@@ -263,7 +263,9 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     || !(choice === SCRATCH || (pool.some((p) => p.id === choice) && peerProjectState(remote, choice) === 'ok'))
     || (peerRows !== null && peerRows.length > 0 && peerRows.find((r) => r.name === peerAccount)?.state !== 'ok')
   );
-  const blocked = blockedHere || peerUnusable || strayAway !== null;
+  // 札の選んだ値が止めているとき（chipBlocked）は、起動のボタンを押せる形のまま止め、押すと原因の札（data-blocking）を揺らす。
+  const chipBlocked = peerUnusable || strayAway !== null;
+  const blocked = blockedHere || chipBlocked;
   // 既存の予定の編集では、アカウントの札に触れない限り、元の target の account をそのまま保つ（無ければ無いまま、一覧から消えた id も黙って替えない）。エージェントを替えたら、組が違うので札の値に従う。
   const [accountTouched, setAccountTouched] = useState(false);
   const keepAccount = initial !== null && !accountTouched && caps.accounts && (initial.agent ?? DEFAULT_AGENT_KIND) === agent;
@@ -441,7 +443,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     <SettingChip name={t('newSession.project.label')} value={chosen?.label ?? ''} icon={chosen?.icon ?? 'folder'} showName={false} tone="muted" locked />
   ) : (
     <Listbox id="new-session-project" label={t('newSession.project.label')} value={choice || null} options={options} groups={groups} onChange={choose} actions={actions} onAction={onAction}
-      searchPlaceholder={t('newSession.project.search')} minWidth={360} align="start" faceClassName="set-chip" faceProps={{ 'data-tone': nested || linking ? 'linked' : 'default', ...(chosen?.disabled ? { 'data-unusable': 'true' } : {}) }}
+      searchPlaceholder={t('newSession.project.search')} minWidth={360} align="start" faceClassName="set-chip" faceProps={{ 'data-tone': nested || linking ? 'linked' : 'default', ...(chosen?.disabled ? { 'data-blocking': 'true' } : {}) }}
       renderFace={(sel) => (
         // 包むプロジェクトで始めるときは、札をそのプロジェクトにして下のフォルダを添える。結び付けるときは、結び付く先の名前にして「ほかの PC」を添える。
         nested ? <><Icon name="folder" /><span className="set-chip-value">{nested.name}</span><small className="set-chip-sub">{nested.relative}</small><Icon name="chevronDown" /></>
@@ -530,5 +532,5 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     </>
   );
 
-  return { name, setName, chips, notes, build, buildPeer, blocked, titleKey, assistProject, agent, account, bypass, forking };
+  return { name, setName, chips, notes, build, buildPeer, blocked, chipBlocked, titleKey, assistProject, agent, account, bypass, forking };
 }

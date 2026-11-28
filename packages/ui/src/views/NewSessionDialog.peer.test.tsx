@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PeerDeviceDto, UiAction } from '@agent-hangar/shared';
 import { ActionRoot } from '../action/chain.tsx';
 import type { NewSessionProps } from '../presenters/newSession.ts';
@@ -24,6 +24,10 @@ const mount = (over: Partial<NewSessionProps> = {}) => {
   return actions;
 };
 const startButton = (name: RegExp | string) => screen.getByRole('button', { name });
+// 札が起動を止めている間、ボタンは disabled にせず aria-disabled にする。押したときに原因の札を揺らすため。
+const expectBlocked = (b: HTMLElement) => expect(b).toHaveAttribute('aria-disabled', 'true');
+const expectOpen = (b: HTMLElement) => { expect(b).toBeEnabled(); expect(b).not.toHaveAttribute('aria-disabled'); };
+const blockingFaces = () => [...document.querySelectorAll('[data-blocking="true"]')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
 const projectOptions = () => {
   fireEvent.click(screen.getByRole('button', { name: /^プロジェクト/ }));
   return screen.getAllByRole('option').map((o) => [o.getAttribute('aria-label'), o.getAttribute('aria-disabled') === 'true'] as const);
@@ -33,7 +37,7 @@ describe('PC のメニュー', () => {
   it('ほかの PC が無ければメニューを出さない', () => {
     mount();
     expect(screen.queryByRole('button', { name: '起動する PC' })).toBeNull();
-    expect(startButton(/^起動$/)).toBeEnabled();
+    expectOpen(startButton(/^起動$/));
   });
   it('見出しの右に出て、「この PC」と、頼めない PC には印（未接続、古いバージョン）を添えて並ぶ', () => {
     mount({ peers: [mac(), old, away] });
@@ -53,7 +57,7 @@ describe('クラウドの Worker が古い PC を選んだとき', () => {
     pick('起動する PC', 'Shed');
     const band = screen.getByRole('alert');
     expect(band).toHaveTextContent('クラウドの Worker が古いため、他の PC にこのリクエストを送信できません（Worker の互換バージョンは 9、必要なのは 10 以上）');
-    expect(startButton('Shed で起動')).toBeDisabled();
+    expectBlocked(startButton('Shed で起動'));
     fireEvent.click(within(band).getByRole('button', { name: 'エージェントで調査…' }));
     expect(actions).toContainEqual(expect.objectContaining({ type: 'investigate.open', op: 'workerOutdated', worker: { feature: 'launch', need: 10 } }));
     pick('起動する PC', 'Mac');
@@ -83,24 +87,24 @@ describe('選んだ PC で使えない項目（テスト 22）', () => {
     mount({ peers: [mac({ projects: [] })], projectId: 'p1' });
     pick('起動する PC', 'Mac');
     expect(screen.getByRole('button', { name: /^プロジェクト/ }).textContent).toContain('alpha');
-    expect(startButton('Mac で起動')).toBeDisabled();
+    expectBlocked(startButton('Mac で起動'));
     expect(projectOptions().find(([n]) => n === 'alpha')).toEqual(['alpha', true]);
     expect(screen.getByRole('option', { name: 'alpha' }).textContent).toContain('ディレクトリなし');
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     pick('起動する PC', 'この PC');
     expect(screen.getByRole('button', { name: /^プロジェクト/ }).textContent).toContain('alpha');
-    expect(startButton(/^起動$/)).toBeEnabled();
+    expectOpen(startButton(/^起動$/));
   });
   it('登録していないフォルダを選んだまま PC を替えても、移さず残し、起動を止める', () => {
     mount({ peers: [mac()], dir: '/w/url-short', projectId: null, dirs: [{ name: 'url-short', path: '/w/url-short' }] });
     pick('起動する PC', 'Mac');
     expect(screen.getByRole('button', { name: /^プロジェクト/ }).textContent).toContain('url-short');
-    expect(startButton('Mac で起動')).toBeDisabled();
+    expectBlocked(startButton('Mac で起動'));
   });
   it('入っていないエージェントも、選んだまま残して起動を止める', () => {
     mount({ peers: [mac()], codex: { options: null }, agent: 'codex' } as never);
     pick('起動する PC', 'Mac');
-    expect(startButton('Mac で起動')).toBeDisabled();
+    expectBlocked(startButton('Mac で起動'));
   });
   it('別の PC を選んだ間は、添付と @ のファイルの札を出さない。この PC に戻すと出る', () => {
     mount({ peers: [mac()] });
@@ -159,7 +163,7 @@ describe('この PC に置き場の無いプロジェクト', () => {
     expect(actions.find((a) => a.type === 'session.new.submitPeer')).toMatchObject({ body: { device: 'pc-b', projectId: 'p4', scratch: false } });
     pick('起動する PC', 'この PC');
     expect(screen.getByRole('button', { name: /^プロジェクト/ }).textContent).toContain('delta');
-    expect(startButton(/^起動$/)).toBeDisabled();
+    expectBlocked(startButton(/^起動$/));
   });
   it('この PC に無いプロジェクトで開くと、既定の PC とそのプロジェクトを選んだまま始め、そのまま頼める', () => {
     const actions = mount({ peers: [macWithDelta()], away, projectId: 'p4', defaultPeer: 'pc-b' });
@@ -171,7 +175,7 @@ describe('この PC に置き場の無いプロジェクト', () => {
   it('頼める PC が無く既定がこの PC でも、この PC に無いプロジェクトをクイックセッションに替えず、起動だけを止める', () => {
     mount({ peers: [macWithDelta()], away, projectId: 'p4', defaultPeer: null });
     expect(screen.getByRole('button', { name: /^プロジェクト/ }).textContent).toContain('delta');
-    expect(startButton(/^起動$/)).toBeDisabled();
+    expectBlocked(startButton(/^起動$/));
   });
 });
 
@@ -181,7 +185,7 @@ describe('開いたときの PC（defaultPeer）', () => {
   it('既定の PC で始める', () => {
     mount({ peers: [mac()], defaultPeer: 'pc-b' });
     expect(face()).toContain('Mac');
-    expect(startButton('Mac で起動')).toBeEnabled();
+    expectOpen(startButton('Mac で起動'));
   });
   it('一覧が後から届いて既定が変われば選び直す。PC のメニューに触れた後は上書きしない', () => {
     const { rerender } = render(view({ peers: [], defaultPeer: null }));
@@ -197,13 +201,13 @@ describe('起動', () => {
   it('頼めない PC（古いバージョン、つながらない）を選ぶと、起動のボタンが押せない', () => {
     mount({ peers: [mac(), old, away] });
     pick('起動する PC', 'Garage');
-    expect(startButton('Garage で起動')).toBeDisabled();
+    expectBlocked(startButton('Garage で起動'));
     pick('起動する PC', 'Attic');
-    expect(startButton('Attic で起動')).toBeDisabled();
+    expectBlocked(startButton('Attic で起動'));
     pick('起動する PC', 'Mac');
-    expect(startButton('Mac で起動')).toBeEnabled();
+    expectOpen(startButton('Mac で起動'));
     pick('起動する PC', 'この PC');
-    expect(startButton(/^起動$/)).toBeEnabled();
+    expectOpen(startButton(/^起動$/));
   });
   it('選んだ PC に起動を頼む（session.new.submitPeer）。この PC の起動（session.new.submit）は送らない', () => {
     const actions = mount({ peers: [mac()] });
@@ -237,12 +241,12 @@ describe('アカウント（名前で突き合わせる）', () => {
     pick('起動する PC', 'Mac');
     const chip = within(screen.getByRole('group', { name: '起動の設定' })).getByRole('button', { name: /^アカウント/ });
     expect(chip.textContent).toContain('Main');
-    expect(startButton('Mac で起動')).toBeDisabled();
+    expectBlocked(startButton('Mac で起動'));
     fireEvent.click(chip);
     const rows = screen.getAllByRole('option').map((o) => [o.textContent, o.getAttribute('aria-disabled')]);
     expect(rows).toEqual([['Work', null], ['Mainなし', 'true'], ['Oldログアウト中', 'true']]);
     fireEvent.click(screen.getByRole('option', { name: 'Work' }));
-    expect(startButton('Mac で起動')).toBeEnabled();
+    expectOpen(startButton('Mac で起動'));
     fireEvent.click(startButton('Mac で起動'));
     expect(actions.find((a) => a.type === 'session.new.submitPeer')).toMatchObject({ body: { account: 'Work' } });
   });
@@ -297,5 +301,62 @@ describe('opencode のモデルは起動先の PC の一覧から（#698）', ()
     expect(sent.body).not.toHaveProperty('model');
     pick('起動する PC', 'この PC');
     expect(modelChip()).not.toBeNull();
+  });
+});
+
+describe('起動を止めている札（赤い縁、押すと揺れる）', () => {
+  const two = { list: [{ id: 'primary', name: 'Main', color: '#2a57b8', current: true, auth: 'ok', loggedIn: true }, { id: 'a2', name: 'Work', color: '#7a4a9e', current: false, auth: 'ok', loggedIn: true }], currentId: 'primary' } as never;
+  const animate = vi.fn();
+  beforeEach(() => {
+    animate.mockClear();
+    (HTMLElement.prototype as { animate?: unknown }).animate = animate;
+    document.documentElement.style.setProperty('--dur', '220ms');
+  });
+  afterEach(() => {
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    document.documentElement.style.removeProperty('--dur');
+  });
+  const accountChip = () => within(screen.getByRole('group', { name: '起動の設定' })).getByRole('button', { name: /^アカウント/ });
+
+  it('相手に無いアカウントは、その札だけに印が付く。選び直すと外れる', () => {
+    mount({ accounts: two, peers: [mac()] });
+    pick('起動する PC', 'Mac');
+    expect(accountChip()).toHaveAttribute('data-blocking', 'true');
+    expect(blockingFaces()).toHaveLength(1);
+    fireEvent.click(accountChip());
+    fireEvent.click(screen.getByRole('option', { name: 'Work' }));
+    expect(blockingFaces()).toEqual([]);
+    expectOpen(startButton('Mac で起動'));
+  });
+  it('押せない起動を押すと、送らずに原因の札を揺らす。⌘↵ でも同じ', () => {
+    const actions = mount({ accounts: two, peers: [mac()] });
+    pick('起動する PC', 'Mac');
+    fireEvent.click(startButton('Mac で起動'));
+    expect(actions.find((a) => a.type === 'session.new.submitPeer')).toBeUndefined();
+    expect(animate.mock.contexts).toEqual([accountChip()]);
+    fireEvent.keyDown(startButton('Mac で起動'), { key: 'Enter', metaKey: true });
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(actions.find((a) => a.type === 'session.new.submitPeer')).toBeUndefined();
+  });
+  it('置き場の無いプロジェクトは、プロジェクトの札に印が付く', () => {
+    mount({ peers: [mac({ projects: [] })], projectId: 'p1' });
+    pick('起動する PC', 'Mac');
+    expect(screen.getByRole('button', { name: /^プロジェクト/ })).toHaveAttribute('data-blocking', 'true');
+    expect(blockingFaces()).toHaveLength(1);
+  });
+  it('入っていないエージェントは、エージェントの札に印が付く', () => {
+    mount({ peers: [mac()], codex: { options: null }, agent: 'codex' } as never);
+    pick('起動する PC', 'Mac');
+    expect(within(screen.getByRole('group', { name: '起動の設定' })).getByRole('button', { name: /^エージェント/ })).toHaveAttribute('data-blocking', 'true');
+  });
+  it('頼めない PC は、PC の札に印が付く', () => {
+    mount({ peers: [mac(), old] });
+    pick('起動する PC', 'Garage');
+    expect(screen.getByRole('button', { name: /^起動する PC/ })).toHaveAttribute('data-blocking', 'true');
+    expect(blockingFaces()).toHaveLength(1);
+  });
+  it('この PC で起こせるときは、どの札にも印が無い', () => {
+    mount({ peers: [mac()] });
+    expect(blockingFaces()).toEqual([]);
   });
 });

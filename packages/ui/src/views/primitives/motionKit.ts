@@ -248,6 +248,15 @@ export function bumpMark(el: HTMLElement): Animation | null {
   return el.animate([{ transform: 'none' }, { transform: 'translateY(-2px) scale(1.12)', offset: 0.4 }, { transform: 'none' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
 }
 
+/** 押せない操作を押したとき、原因の札が小さく横に揺れる（起動を止めている札。NewSessionDialog）。 */
+export function shakeX(el: HTMLElement): Animation | null {
+  if (!motionOn(el)) return null;
+  return el.animate([
+    { transform: 'none' }, { transform: 'translateX(-4px)', offset: 0.2 }, { transform: 'translateX(4px)', offset: 0.4 },
+    { transform: 'translateX(-3px)', offset: 0.6 }, { transform: 'translateX(2px)', offset: 0.8 }, { transform: 'none' },
+  ], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
+}
+
 /** 地を淡い黄から薄れさせる（base.css の [data-hit]）。長さは CSS のトークンが持つ。 */
 export function markHit(el: HTMLElement): void {
   el.setAttribute('data-hit', '');

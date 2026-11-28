@@ -565,4 +565,12 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .account-card-act[data-quiet='true'] { color: var(--ink-3); }
 .account-card-act:hover { text-decoration: underline; }
 .account-pop-foot[data-solo='true'] { justify-content: flex-end; }
-.set-chip[data-unusable='true'] > :not(.listbox-tag) { opacity: 0.55; }
+/* 起動を止めている札（相手の PC に無いアカウント・置き場・エージェント、頼めない PC）。赤い縁と赤い札の 1 語で、どの札が原因かを位置で示す。
+   押せない起動を押すと、この札が揺れる（motionKit の shakeX）。2026-11-29 の試作で利用者が案 B を選んだ。 */
+.set-chip[data-blocking='true'] { color: var(--error); background: color-mix(in srgb, var(--error) 5%, #ffffff); box-shadow: inset 0 0 0 1.5px var(--error); }
+.set-chip[data-blocking='true'] > .icon,
+.set-chip[data-blocking='true'] .set-chip-name { color: color-mix(in srgb, var(--error) 75%, #ffffff); }
+.set-chip[data-blocking='true'] > .listbox-tag,
+.set-chip[data-blocking='true'] > .wt-suffix { margin-left: 0; padding: 1px 6px; border-radius: 99px; font-family: inherit; font-size: 10.5px; font-weight: 600; color: #ffffff; background: var(--error); }
+.dialog-new-session .btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+.dialog-new-session .btn-primary[aria-disabled='true']:hover { filter: none; }
