@@ -12,7 +12,7 @@ import { CancelPrepButton, LaunchPrepAsk, LaunchPrepBox, LaunchPrepFailed } from
 import { PromptComposer } from './primitives/PromptComposer.tsx';
 import { composePrompt, type Attachment } from './primitives/promptComposerModel.ts';
 import { InvestigateButton } from './InvestigateButton.tsx';
-import { collapseOut, fadeIn, growIn, motionOn } from './primitives/motionKit.ts';
+import { collapseOut, fadeIn, growIn, motionOn, shakeX } from './primitives/motionKit.ts';
 import { Segmented } from './primitives/Segmented.tsx';
 import { usePresence } from './primitives/usePresence.ts';
 import { useLaunchChoice } from './useLaunchChoice.tsx';
@@ -117,7 +117,13 @@ export function NewSessionDialog(props: NewSessionProps) {
 
   // answer は、準備が止まって聞かれたことへの答え（LaunchPrepChoice）。同じ詳細に添え、新しい鍵で送り直す。
   const submit = (answer?: LaunchPrepChoice) => {
-    if (props.submitting || (uploading > 0 && !peer) || blocked) return;
+    if (props.submitting || (uploading > 0 && !peer)) return;
+    // 札の選んだ値が起動を止めているときは送らず、原因の札（赤い縁、data-blocking）を揺らして目を向けさせる。
+    if (lc.chipBlocked) {
+      document.querySelectorAll<HTMLElement>('.dialog-new-session [data-blocking="true"]').forEach((el) => shakeX(el));
+      return;
+    }
+    if (blocked) return;
     setStaleError(null);
     if (peer) {
       // 選んだ別の PC へ頼む。添付はこの PC のファイルなので渡さない。準備の鍵も要らない（相手の PC が自分で準備する）。
@@ -188,7 +194,7 @@ export function NewSessionDialog(props: NewSessionProps) {
         <button type="button" className="btn" onClick={close}>{t('common.button.cancel')}</button>
         <span className="spacer" />
         {preparing && prep && <CancelPrepButton onClick={() => emit({ type: 'launchPrep.cancel', key: prep.key })} />}
-        <button type="button" className={`btn ${lc.bypass ? 'btn-danger-fill' : 'btn-primary'}`} disabled={props.submitting || (uploading > 0 && !peer) || blocked} aria-keyshortcuts={isMacClient() ? 'Meta+Enter' : 'Control+Enter'} onClick={() => submit()}>
+        <button type="button" className={`btn ${lc.bypass ? 'btn-danger-fill' : 'btn-primary'}`} disabled={props.submitting || (uploading > 0 && !peer) || (blocked && !lc.chipBlocked)} aria-disabled={lc.chipBlocked && !props.submitting ? 'true' : undefined} aria-keyshortcuts={isMacClient() ? 'Meta+Enter' : 'Control+Enter'} onClick={() => submit()}>
           {preparing ? t('launchPrep.button.preparing') : props.submitting ? t('newSession.button.starting') : uploading > 0 && !peer ? t('newSession.button.uploading') : peer ? t('newSession.pc.start', { device: peer.name }) : <>{lc.bypass ? t('newSession.button.startBypass') : t('newSession.button.start')}<span className="kc" aria-hidden="true">{keyLabel('⌘↵')}</span></>}
         </button>
       </>}

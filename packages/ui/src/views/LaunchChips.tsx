@@ -80,10 +80,11 @@ const dirCount = (text: string) => text.split('\n').filter((d) => d.trim()).leng
  * 札と、押すと開く小さい面。面の見出しは札の名前で、開く元は SettingChip である。
  * 面の高さは開く側の空きまでに抑え（bounded）、見出しを残して中身を送る。長い一覧（Codex のモデル）が窓の外へ出ないためである。
  */
-export function ChipPopover(props: { name: string; value: string; tone?: 'default' | 'muted' | 'danger'; icon?: IconName; lead?: ReactNode; dot?: string; badge?: string; suffix?: string; showName?: boolean; width?: number; defaultOpen?: boolean; agentOnly?: AgentUiCap; children: (close: () => void) => ReactNode }) {
+/** blocking は、選んだ値が起動を止めている札（相手の PC に無いアカウント、入っていないエージェント）。赤い縁にし、押せない起動を押すと揺れる（NewSessionDialog）。 */
+export function ChipPopover(props: { name: string; value: string; tone?: 'default' | 'muted' | 'danger'; icon?: IconName; lead?: ReactNode; dot?: string; badge?: string; suffix?: string; showName?: boolean; width?: number; defaultOpen?: boolean; agentOnly?: AgentUiCap; blocking?: boolean; children: (close: () => void) => ReactNode }) {
   return (
     <Popover label={props.name} width={props.width ?? 240} align="start" className="launch-pop" bounded defaultOpen={props.defaultOpen}
-      face={(p) => <SettingChip name={props.name} value={props.value} showName={props.showName ?? true} tone={props.tone} icon={props.icon} lead={props.lead} dot={props.dot} badge={props.badge} suffix={props.suffix} {...(props.agentOnly ? agentOnlyAttr(props.agentOnly) : {})} {...p} />}>
+      face={(p) => <SettingChip name={props.name} value={props.value} showName={props.showName ?? true} tone={props.tone} icon={props.icon} lead={props.lead} dot={props.dot} badge={props.badge} suffix={props.suffix} {...(props.agentOnly ? agentOnlyAttr(props.agentOnly) : {})} {...(props.blocking ? { 'data-blocking': 'true' } : {})} {...p} />}>
       {({ close }) => (
         <>
           <div className="pick-head">{props.name}</div>
@@ -189,7 +190,7 @@ export function LaunchChips(props: {
       {props.lead}
       {account && props.fixed?.account && <SettingChip name={t('launch.chip.account')} value={accountLabel} dot={accountNow?.color} showName={false} tone="muted" locked />}
       {account && !props.fixed?.account && (
-        <ChipPopover name={t('launch.chip.account')} value={accountLabel} dot={accountNow?.color} showName={false} tone={accountNow?.disabled ? 'muted' : 'default'} suffix={accountNow?.disabled ? accountNow.tag : undefined} width={260} agentOnly="accounts">
+        <ChipPopover name={t('launch.chip.account')} value={accountLabel} dot={accountNow?.color} showName={false} suffix={accountNow?.disabled ? accountNow.tag : undefined} blocking={accountNow?.disabled === true} width={260} agentOnly="accounts">
           {(close) => (
             <PickList label={t('launch.chip.account')} value={account.value}
               items={account.options.map((o) => ({ value: o.value, label: o.label, disabled: o.disabled, tag: o.tag, lead: o.color ? <span className="st-dot" style={{ color: o.color }} aria-hidden="true" /> : undefined }))}
@@ -252,8 +253,9 @@ export function AgentChip(props: LaunchAgentChip) {
   const t = useT();
   const beta = t('launch.agent.beta');
   const label = (v: AgentValue) => t(AGENT_TEXT[v].launchLabel);
+  const missing = props.unavailable?.[props.value];
   return (
-    <ChipPopover name={t('launch.chip.agent')} value={label(props.value)} lead={<AgentIcon kind={props.value} decorative />} badge={AGENT_UI_CAPS[props.value].beta ? beta : undefined} showName={false} width={260}>
+    <ChipPopover name={t('launch.chip.agent')} value={label(props.value)} lead={<AgentIcon kind={props.value} decorative />} badge={AGENT_UI_CAPS[props.value].beta ? beta : undefined} suffix={missing} blocking={missing !== undefined} showName={false} width={260}>
       {(close) => (
         <PickList label={t('launch.chip.agent')} value={props.value}
           items={[...(props.offered ?? DEFAULT_OFFERED)].sort((a, b) => Number(!!props.unavailable?.[a]) - Number(!!props.unavailable?.[b])).map((k) => ({
