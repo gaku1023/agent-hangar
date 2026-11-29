@@ -7,6 +7,7 @@ import { clientPlatform, muxInstallCommand, notifyBlockedKey, type VerifyLine } 
 import type { IntegrationCard, SettingsProps } from '../presenters/settings.ts';
 import { isComposing } from './ime.ts';
 import { MuxSection } from './MuxSection.tsx';
+import { ResidentSettings } from './ResidentSettings.tsx';
 import { EditorSettings } from './EditorSettings.tsx';
 import { OrchestratorSettings } from './OrchestratorSettings.tsx';
 import { InjectionSettings } from './InjectionSettings.tsx';
@@ -322,6 +323,8 @@ export function SettingsScreen(props: SettingsProps) {
             ) : undefined}
         control={<Switch label={t('settings.general.notify.title')} checked={props.notify.on} disabled={!props.notify.available} onChange={(next) => emit({ type: 'notify.set', on: next })} />} />
       <NotifyRulesRow rules={props.notifyRules} />
+      {/* 殻が持つ常駐の設定。デスクトップの殻が無いか、古い殻のときは何も出ない。 */}
+      <ResidentSettings />
       <SetRow title={t('settings.label.sidebarOtherPcs')}
         control={<Switch label={t('settings.label.sidebarOtherPcs')} checked={props.sidebarOtherPcs !== false} onChange={(next) => setNow({ sidebarOtherPcs: next })} />} />
       {/* AI の英語を表示の側で訳す（translateMsg.tsx）。訳すのは本文の見た目だけなので、サイドバーの出し方の下に置く。 */}
