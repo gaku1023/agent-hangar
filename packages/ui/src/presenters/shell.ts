@@ -142,7 +142,9 @@ const wokenFresh = (state: State, id: string, now: number): boolean => state.wak
  */
 export type SideLiveProps = { count: number; ids: string[]; rows: SideLiveRow[]; groups: SideLiveGroup[];
   /** ピン留めした会話（留めた順）。止まっていても並べ、グループと count と ids には入れない。一覧の上の固定の段に置く。 */
-  pins: SideLiveRow[] };
+  pins: SideLiveRow[];
+  /** 完了までスヌーズ中の会話の id。サイドバーは前の描画と比べ、戻った行を 1 度だけ光らせる（presenters/snoozeReturn.ts）。持たなければ空と同じ。 */
+  snoozed?: string[] };
 export type ShellProps = { approvals: DeleteApprovalRow[]; /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget };
 
 /**
@@ -365,7 +367,7 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   }).map((g, i) => ({ g, i, at: firstSeat(g.key) })).sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.g);
   const rows = groups.flatMap((g) => g.rows);
   const alive = rows.filter((r) => !r.dim);
-  return { count: alive.filter((r) => !r.interrupted && !r.returning).length, ids: alive.map((r) => r.id), rows, groups, pins: pinned.map(rowOf) };
+  return { count: alive.filter((r) => !r.interrupted && !r.returning).length, ids: alive.map((r) => r.id), rows, groups, pins: pinned.map(rowOf), snoozed: Object.values(store.sessions).filter((s) => (s.snoozedAt ?? null) !== null).map((s) => s.id).sort() };
 }
 
 /** サイドバーの行の右端の語。入力待ちと許可待ちは待った時間、使用制限はリセットの時刻、リセット済みはその語。 */

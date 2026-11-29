@@ -11,7 +11,8 @@ import { anywhereKeys, ariaKeyShortcuts, KEYMAP } from '../keys.ts';
 import type { MenuAnchor, MenuCloseHow } from './primitives/MenuButton.tsx';
 import { SessionMenuPop } from './sessionMenu.tsx';
 import { ContextRing } from './primitives/ContextGauge.tsx';
-import { StatusDot } from './primitives/StatusDot.tsx';
+import { flashWaitRow, StatusDot } from './primitives/StatusDot.tsx';
+import { returnedFromSnooze } from '../presenters/snoozeReturn.ts';
 import { FoldBox } from './primitives/FoldBox.tsx';
 import { CountBubble } from './primitives/CountBubble.tsx';
 import { motionMs } from './primitives/motion.ts';
@@ -526,6 +527,15 @@ function LiveSection(props: { live: SideLiveProps }) {
   // ピンの段。入れ物ごと出入りさせ、最後の行が外れたら折りたたむ。
   const pinBlock = useMotionList(live.pins.length > 0 ? ['pins'] : [], (k) => k, PIN_BLOCK_MOTION);
   const section = useRef<HTMLElement>(null);
+  // スヌーズから戻った行は、入力待ちになったときと同じ光を 1 度だけ出す。行は戻った描画で出てくる（growIn）ので、描いた後に探して光らせる。
+  const snoozedKey = (live.snoozed ?? []).join('\n');
+  const snoozedPrev = useRef<string[] | null>(null);
+  useEffect(() => {
+    const now = snoozedKey === '' ? [] : snoozedKey.split('\n');
+    const back = returnedFromSnooze(snoozedPrev.current, now);
+    snoozedPrev.current = now;
+    for (const id of back) flashWaitRow([...(section.current?.querySelectorAll<HTMLElement>('.side-live-row[data-id]') ?? [])].find((el) => el.dataset.id === id));
+  }, [snoozedKey]);
   // 段に出入りした行があれば、描き替わる前の位置を測っておき、描いた後に滑らせる（pinSlide.ts）。描き替えの前に読めるのはここだけである。
   const pinIds = live.pins.map((r) => r.id);
   const lastPins = useRef(pinIds);

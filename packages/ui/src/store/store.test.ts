@@ -554,6 +554,11 @@ describe('hotSessions（集計が見る会話だけの並び）', () => {
     expect(liveSessionIds(store)).toEqual(['c']);
     expect(waitingSessionIds(store)).toEqual([]);
   });
+  it('スヌーズ中の会話は、動いていても入力待ちでも、サイドバー（liveSessionIds）に入れない。戻ったら入る', () => {
+    const rows = (z: number | null) => [at(session('a', 'ua'), { live: 'busy', snoozedAt: z }), at(session('b', 'ub'), { live: 'waiting', snoozedAt: z }), at(session('c', 'uc'), { live: 'busy' })];
+    expect(liveSessionIds(applyBootstrap(initialStore(), { ...boot, sessions: rows(1) }))).toEqual(['c']);
+    expect(liveSessionIds(applyBootstrap(initialStore(), { ...boot, sessions: rows(null) })).sort()).toEqual(['a', 'b', 'c']);
+  });
   it('ほかの PC のロックのある会話も、liveSessionIds に入る（run の有無とは別に）', () => {
     const lock = { deviceId: 'd2', deviceName: 'Office', runId: 'r9', heartbeatAt: 1, stale: false };
     const store = applyBootstrap(initialStore(), { ...boot, sessions: [session('a', 'ua'), at(session('b', 'ub'), { lock })] });

@@ -28,6 +28,13 @@ describe('ミュート', () => {
   });
 });
 
+describe('スヌーズ', () => {
+  it('session.snooze は api.setSnoozed を出す', () => {
+    const r = transition(initialState(), storeOf([sess('a')]), act({ type: 'session.snooze', id: 'a', snoozed: true }));
+    expect(r.effects).toContainEqual({ kind: 'api.setSnoozed', id: 'a', snoozed: true });
+  });
+});
+
 describe('未読に戻す', () => {
   it('開いていない会話は、送るだけで印を付けない', () => {
     const r = transition(initialState(), storeOf([sess('a')]), act({ type: 'session.unread.mark', id: 'a' }));
