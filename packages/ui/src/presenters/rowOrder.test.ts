@@ -10,7 +10,7 @@ const H = 3_600_000;
 const DAY = 24 * H;
 const IMPORT_AT = new Date(2026, 9, 1, 8, 0).getTime();
 
-const row = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: id, oneLiner: '', projectName: 'agent-hangar', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '', whenAbs: '', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, ...over });
+const row = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: id, oneLiner: '', projectName: 'agent-hangar', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '', whenAbs: '', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null, ...over });
 const paused = (id: string, returnOn: string | null, over: Partial<SessionRowProps> = {}) => row(id, { state: 'paused', returnOn, setBy: 'user', ...over });
 const cand = (status: 'paused' | 'done') => ({ status, note: '直した', returnOn: status === 'paused' ? '2026-10-03' : null, returnTime: null, source: 'in_session' as const, ago: '1 時間前' });
 
@@ -60,14 +60,12 @@ describe('戻る日が壊れた Paused', () => {
 });
 
 describe('matchesStatus（タブの絞り込み）', () => {
-  it('行の持ち物だけで決める。Active は状態が無いもので、動きも提案も問わない', () => {
+  it('行の持ち物だけで決める。Active は状態が無いもので、動きは問わない', () => {
     const liveDone = row('l', { live: 'idle', state: 'done' });
     expect(matchesStatus(liveDone, 'active')).toBe(false);
     expect(matchesStatus(liveDone, 'done')).toBe(true);
     expect(matchesStatus(row('b', { runId: 'r1' }), 'active')).toBe(true);
     expect(matchesStatus(row('n'), 'active')).toBe(true);
-    expect(matchesStatus(row('c', { candidate: cand('done') }), 'proposed')).toBe(true);
-    expect(matchesStatus(row('c', { candidate: cand('done') }), 'active')).toBe(true);
     expect(matchesStatus(paused('p', '2026-10-09'), 'paused')).toBe(true);
     expect(matchesStatus(paused('p', '2026-10-09'), 'active')).toBe(false);
     expect(matchesStatus(row('z', { state: 'archived' }), 'archived')).toBe(true);

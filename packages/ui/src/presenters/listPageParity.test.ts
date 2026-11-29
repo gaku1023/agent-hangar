@@ -57,7 +57,7 @@ function world(seed: number, n: number): Store {
 
 type Case = { status?: StatusFilter; live?: ListFilter['live']; stop?: ListFilter['stop']; days?: number; projectId?: string };
 const CASES: Case[] = [
-  {}, { status: 'active' }, { status: 'done' }, { status: 'paused' }, { status: 'archived' }, { status: 'proposed' },
+  {}, { status: 'active' }, { status: 'done' }, { status: 'paused' }, { status: 'archived' },
   { live: 'running' }, { live: 'waiting' }, { live: 'ended' }, { stop: 'permission' }, { stop: 'limited' },
   { days: 1 }, { projectId: 'alpha' }, { projectId: 'beta', status: 'done' },
 ];

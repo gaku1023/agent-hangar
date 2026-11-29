@@ -11,8 +11,10 @@ describe('parseQuery', () => {
   it('is: since: project: file: を読み、残りを検索語にする', () => {
     expect(parseQuery('is:paused 動画 since:30d project:agent-h file:rows.css', projects)).toEqual({ text: '動画', filter: { status: 'paused', days: 30, projectId: 'p1', file: 'rows.css' } });
   });
-  it('is: は状態の 5 つと、動きの running と waiting を受け、大文字小文字を問わない', () => {
-    for (const s of ['paused', 'done', 'archived', 'active', 'proposed'] as const) expect(parseQuery(`is:${s}`).filter).toEqual({ status: s });
+  it('is: は状態の 4 つと、動きの running と waiting を受け、大文字小文字を問わない', () => {
+    for (const s of ['paused', 'done', 'archived', 'active'] as const) expect(parseQuery(`is:${s}`).filter).toEqual({ status: s });
+    // 確認待ちのタブをやめたので、is:proposed は読めないトークンになる。
+    expect(parseQuery('is:proposed').filter).toEqual({});
     expect(parseQuery('is:running').filter).toEqual({ live: 'running' });
     expect(parseQuery('is:waiting').filter).toEqual({ live: 'waiting' });
     expect(parseQuery('IS:Paused').filter).toEqual({ status: 'paused' });
@@ -81,7 +83,7 @@ describe('formatQuery と queryTokens', () => {
   });
   it('書いたものを読み直すと同じ条件に戻る', () => {
     const cases: [string, Partial<SearchFilter>][] = [
-      ['動画 本文', { status: 'proposed', days: 30 }],
+      ['動画 本文', { status: 'done', days: 30 }],
       ['', { live: 'running', projectId: 'p4', file: 'docs/a b.md' }],
       ['x', { projectId: 'p3' }],
       ['', { status: 'active', projectId: 'p6' }],

@@ -1,7 +1,7 @@
 import { resumeHereOf } from './resumeHere.ts';
 import { rowAgent } from './agentIcon.ts';
 import { presentSessionMenu, type SessionMenuProps } from './sessionMenu.ts';
-import { AUTO_DONE_IDLE_DAYS, isReturnOn, isReturnTime, overdueDays, resetAtText, returnDue, returnPastMinutes, type CandidateSource, type LiveStatus, type StopReason, type SessionDto, type SessionStateDto, type SessionStatus, type SessionSummaryDto, type StateSetBy, type StatusFilter, type Translate, type AgentIconKind, liveRank, sortForList } from '@agent-hangar/shared';
+import { AUTO_DONE_IDLE_DAYS, isReturnOn, isReturnTime, overdueDays, resetAtText, returnDue, returnPastMinutes, type LiveStatus, type StopReason, type SessionDto, type SessionStateDto, type SessionStatus, type SessionSummaryDto, type StateSetBy, type StatusFilter, type Translate, type AgentIconKind, liveRank, sortForList } from '@agent-hangar/shared';
 import { aliveRunOf, shownAside, shownLive, shownReason, type Store } from '../store/store.ts';
 import { absoluteTime, costLabel, relativeTime, shortModel, stateLabel } from './format.ts';
 import { translatorOf } from './i18n.ts';
@@ -41,8 +41,6 @@ export type SessionRowProps = { id: string; name: string; oneLiner: string; proj
   returnDue: boolean;
   /** 当日の戻る時刻を過ぎてからの分。ラベルに「3 分過ぎ」と出す。時刻の前、時刻なし、前の日に過ぎたものは null。 */
   returnPastMin: number | null;
-  /** Claude の提案。状態が付いていれば null（サーバの toStateDto が状態を正にしている）。 */
-  candidate: { status: 'paused' | 'done'; note: string | null; returnOn: string | null; returnTime: string | null; source: CandidateSource; ago: string } | null;
   /** 状態を誰が付けたか。conversation は会話で利用者が選んだもので、ラベルに「会話で承認」と添える。Active は null。 */
   setBy: StateSetBy | null;
   /** 状態のステータスのツールチップ（ステータスの日本語の説明、自動の Done はその理由）。省けば出さない（statusMark）。 */
@@ -140,7 +138,6 @@ export function presentSessionRow(s: SessionDto, store: Store, now: number, exce
     state: status, returnOn, returnTime, overdueDays: returnOn ? overdueDays(returnOn, now) : null,
     returnDue: status === 'paused' && returnHasCome(st!.returnOn, returnTime, now),
     returnPastMin: returnOn !== null ? returnPastMinutes(returnOn, returnTime, now) : null,
-    candidate: st?.candidate ? { status: st.candidate.status, note: st.candidate.note, returnOn: st.candidate.returnOn, returnTime: st.candidate.returnTime ?? null, source: st.candidate.source, ago: relativeTime(t, st.candidate.at, now) } : null,
     setBy: status ? st!.setBy : null,
     statusTitle: mark.title, autoDone: mark.auto,
     git: presentGitChip(t, store.git, s.id, store.sessions),
@@ -185,11 +182,10 @@ export function returnHasCome(returnOn: string | null | undefined, returnTime: s
   return returnDue(returnOn, typeof returnTime === 'string' && isReturnTime(returnTime) ? returnTime : null, now);
 }
 
-/** タブの絞り込み。行の持ち物だけで決める。Active は状態が無いもので、動いているかも提案の有無も問わない（確認待ちと重なる）。 */
-export function matchesStatus(r: Pick<SessionRowProps, 'state'> & { candidate: unknown }, f: StatusFilter): boolean {
+/** タブの絞り込み。行の持ち物だけで決める。Active は状態が無いもので、動いているかは問わない。 */
+export function matchesStatus(r: Pick<SessionRowProps, 'state'>, f: Exclude<StatusFilter, 'proposed'>): boolean {
   switch (f) {
     case 'active': return r.state === null;
-    case 'proposed': return r.candidate !== null;
     default: return r.state === f;
   }
 }
@@ -214,10 +210,6 @@ export function prNumberOf(url: string | null): string | null {
 export const STATUS_LABEL: Record<SessionStatus, string> = { paused: 'Paused', done: 'Done', archived: 'Archived' };
 /** 状態の無い行（Active）のステータスの語。Active は値として持たないので、STATUS_LABEL とは別に置く。 */
 export const ACTIVE_LABEL = 'Active';
-/** 提案の出どころの語。ポップに「出どころ：会話 · 12 分前」と出す。exit は型に残るだけで、いまは書き手がいない。 */
-const CANDIDATE_SOURCE_KEY = { in_session: 'row.candidateSource.conversation', exit: 'row.candidateSource.exit', post_hoc: 'row.candidateSource.summary' } as const;
-export const candidateSourceLabel = (t: Translate, source: CandidateSource): string => t(CANDIDATE_SOURCE_KEY[source]);
-
 /** 曜日の語。0 が日曜（Date の getUTCDay と同じ並び）。 */
 const WEEKDAY_KEY = ['row.weekday.sun', 'row.weekday.mon', 'row.weekday.tue', 'row.weekday.wed', 'row.weekday.thu', 'row.weekday.fri', 'row.weekday.sat'] as const;
 
@@ -251,14 +243,4 @@ function returnOnText(t: Translate, returnOn: string | null, overdue: number | n
  */
 export function returnOnRowLabel(t: Translate, returnOn: string | null, overdue: number | null, returnTime: string | null, pastMin: number | null = null): string {
   return returnOnText(t, returnOn, overdue, returnTime, pastMin, overdue === null);
-}
-
-/** 行の状態の列に置く提案のラベルの語（F1）。列は 62px なので短く言い、言い切り（candidateLabel）はポインタを乗せると読める。 */
-export function candidateShortLabel(t: Translate, c: { status: 'paused' | 'done' }): string {
-  return t(c.status === 'done' ? 'row.candidate.doneShort' : 'row.candidate.pausedShort');
-}
-
-/** 提案のラベルの文言（Q3 の枠だけのラベル）。 */
-export function candidateLabel(t: Translate, c: { status: 'paused' | 'done'; returnOn: string | null; returnTime?: string | null }): string {
-  return c.status === 'done' ? t('row.candidate.done') : t('row.candidate.paused', { date: returnOnLabel(t, c.returnOn, null, c.returnTime ?? null) });
 }

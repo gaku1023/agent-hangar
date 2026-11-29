@@ -103,7 +103,6 @@ const tidy = (s: string) => s.replace(/\s*[\r\n]+\s*/g, ' ').trim();
  * Paused の入力（B1）。戻る日のチップを 5 つ並べ、下に理由の 1 行を置く。
  * チップは打鍵 1〜5 でも選べる。理由の欄と日付の欄で打った数字はその欄の文字なので、横取りしない。
  * 入力は送るまで外へ出ないので、Mediator ではなくここに持つ（PromoteDialog と同じ）。
- * 提案から開いて理由を変えずに送れば、提案の確定に日を添える。変えたら手で選んだことにする（set_by は user）。
  * 時刻の欄は任意で、空なら「その日のうち」になる。入れたときだけ戻る時刻として送る。
  * 「日付なし」（2026-10-13）はチップの並びの頭の枠だけのチップで、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
  */
@@ -119,10 +118,9 @@ export function PauseDialog(props: PauseProps) {
   const [note, setNote] = useState(props.draft);
   const [time, setTime] = useState(props.initialReturnTime);
   // 再開する条件（#563）。
-  // 提案があれば文のカードで見せ、無ければ点線の「＋」から選ぶ。
+  // 点線の「＋」から選ぶ。
   // props.wake が null（クラウド無し）なら出さない。
-  const suggested = props.wake?.suggested ?? null;
-  const [wake, setWake] = useState<WakeDraft | null>(suggested ? { repo: suggested.repo, pr: String(suggested.pr), when: suggested.when, picked: false } : null);
+  const [wake, setWake] = useState<WakeDraft | null>(null);
   const [removed, setRemoved] = useState(false);
   const wakeOn = wakeOf(wake);
   // 送るのは、画面が見せた結果である。
@@ -141,18 +139,11 @@ export function PauseDialog(props: PauseProps) {
   const close = () => emit({ type: 'session.pause.close' });
   const submit = () => {
     if (!canSubmit) return;
-    const unchanged = props.from === 'candidate' && text === tidy(props.candidateNote ?? '');
     if (none) {
-      // 日付なしの提案を変えずに送れば確定にする。日のある提案を日付なしにしたときは、確定では日を外せないので、手で選んだことにする。
-      if (unchanged && props.initialReturnOn === null) { emit({ type: 'session.state.confirm', id: props.sessionId, ...wakeExtra }); return; }
       emit({ type: 'session.state.set', id: props.sessionId, status: 'paused', ...(text ? { note: text } : {}), ...wakeExtra });
       return;
     }
     if (returnOn === null) return;
-    if (unchanged) {
-      emit({ type: 'session.state.confirm', id: props.sessionId, returnOn, ...returnTime, ...wakeExtra });
-      return;
-    }
     emit({ type: 'session.state.set', id: props.sessionId, status: 'paused', returnOn, ...returnTime, ...(text ? { note: text } : {}), ...wakeExtra });
   };
 
@@ -176,7 +167,6 @@ export function PauseDialog(props: PauseProps) {
   return (
     <Dialog
       title={t('pause.dialog.title')}
-      titleAside={props.from === 'candidate' ? <span className="pause-draft">{t('pause.dialog.draftTag')}</span> : undefined}
       className="dialog-pause"
       onClose={close}
       closeOnBackdrop={false}

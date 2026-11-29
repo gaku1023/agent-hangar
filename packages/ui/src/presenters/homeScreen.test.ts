@@ -21,9 +21,12 @@ function storeOf(list: SessionDto[]): Store {
 const hit = (id: string): SearchHitDto => ({ sessionId: id, matchCount: 1, snippets: [] });
 const withSearch = (search: Omit<State['search'], 'page'>): State => ({ ...initialState(), screen: { name: 'home' }, search: { ...search, page: 1 } });
 const candidate = { status: 'done' as const, note: '直した', returnOn: null, returnTime: null, source: 'in_session' as const, at: NOW - H };
+/** TODO の完了の候補が 1 件ある表。 */
+const todoCandidate = (): Store['todos'] => ({ t1: { id: 't1', projectId: 'alpha', text: 'やる', done: false, position: 1, sessionId: null, updatedAt: 1, candidate: { sessionId: null, note: '片付いた', at: NOW - H }, suggestion: null } });
 
-/** 忙しい朝：入力待ち 1、実行中 1、確認待ち 1、終わったもの 2、Archived 1。 */
-const busyMorning = () => storeOf([
+/** 忙しい朝：入力待ち 1、実行中 1、確認待ち 1（TODO の候補。会話 c1 の古い提案は数えない）、終わったもの 2、Archived 1。 */
+const busyMorning = () => ({ ...busyMorningSessions(), todos: todoCandidate() });
+const busyMorningSessions = () => storeOf([
   dto('w1', 1, { live: 'waiting', activity: { tool: 'AskUserQuestion', summary: '', question: '消してよいですか' } }),
   dto('r1', 0.1, { live: 'busy' }),
   dto('c1', 3, { state: st({ candidate }) }),
@@ -60,7 +63,7 @@ describe('presentHomeScreen のバナー', () => {
   it('朝は要対応の引き出しが開いている。要対応が無ければ実行中、それも無ければ確認待ち', () => {
     expect(presentHomeScreen(initialState(), busyMorning(), NOW).band.morning).toBe('attention');
     // ストアは替えるもので、その場では書き換えない（集計の並びは会話の表ごとに覚える。store.ts の hotSessions）。
-    const without = (store: Store, ...ids: string[]): Store => ({ ...store, sessions: Object.fromEntries(Object.entries(store.sessions).filter(([id]) => !ids.includes(id))) });
+    const without = (store: Store, ...ids: string[]): Store => ({ ...store, todos: ids.includes('c1') ? {} : store.todos, sessions: Object.fromEntries(Object.entries(store.sessions).filter(([id]) => !ids.includes(id))) });
     expect(presentHomeScreen(initialState(), without(busyMorning(), 'w1'), NOW).band.morning).toBe('running');
     expect(presentHomeScreen(initialState(), without(busyMorning(), 'w1', 'r1'), NOW).band.morning).toBe('pending');
     expect(presentHomeScreen(initialState(), without(busyMorning(), 'w1', 'r1', 'c1'), NOW).band.morning).toBeNull();
@@ -79,8 +82,12 @@ describe('presentHomeScreen の空の日（idle）', () => {
     expect(presentHomeScreen(initialState(), quiet, NOW).idle).toBe(true);
   });
   it('確認待ちだけが残っているときは真にしない', () => {
-    const onlyPending = storeOf([dto('c1', 3, { state: st({ candidate }) })]);
+    const onlyPending = { ...storeOf([]), todos: todoCandidate() };
     expect(presentHomeScreen(initialState(), onlyPending, NOW).idle).toBe(false);
+  });
+  it('会話の状態の提案だけが残っていても、確認待ちには数えず、空の日として扱う', () => {
+    const onlyOld = storeOf([dto('c1', 3, { state: st({ candidate }) })]);
+    expect(presentHomeScreen(initialState(), onlyOld, NOW).idle).toBe(true);
   });
 });
 
@@ -127,9 +134,9 @@ describe('presentHomeScreen の一覧', () => {
     expect(p.list.pager).toMatchObject({ page: 1 });
     expect(p.loadMore).toBeNull();
   });
-  it('状態のタブは「確認待ち」の語で出す', () => {
+  it('状態のタブは確認待ちを持たない', () => {
     const p = presentHomeScreen(initialState(), busyMorning(), NOW);
-    expect(p.list.tabs.map((t) => t.label)).toEqual(['すべて', '確認待ち', 'Active', 'Paused', 'Done', 'Archived']);
+    expect(p.list.tabs.map((t) => t.label)).toEqual(['すべて', 'Active', 'Paused', 'Done', 'Archived']);
   });
   it('見出しの件数は、条件に関わらずローカルの全件（Archived を除く）', () => {
     expect(presentHomeScreen(initialState(), busyMorning(), NOW).allCount).toBe(5);

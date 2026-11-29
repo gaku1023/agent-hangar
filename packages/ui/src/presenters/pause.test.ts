@@ -10,7 +10,7 @@ import { sessionDto } from '../test/sessionDto.ts';
 const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 const THU = at(2026, 10, 1);
 const session = (state: SessionDto['state']): SessionDto => (sessionDto({ projectId: 'p1', name: 'Worker の CPU 超過', cwd: '/w', startedAt: 1, lastActivityAt: 2, hasTranscript: true, stats: { turns: 1, model: null, effort: null, filesChanged: 0, prUrl: null, inputTokens: 0, outputTokens: 0, contextPercent: null, costUsd: null }, state }));
-const open = (from: 'menu' | 'candidate'): State => ({ ...initialState(), overlay: { kind: 'pause', sessionId: 's1', from } });
+const open = (from: 'menu'): State => ({ ...initialState(), overlay: { kind: 'pause', sessionId: 's1', from } });
 const storeOf = (s: SessionDto): Store => ({ ...initialStore(), sessions: { [s.id]: s } });
 
 describe('pauseChoices', () => {
@@ -40,15 +40,11 @@ describe('pauseChoices', () => {
 
 describe('presentPause', () => {
   it('「⋯」から開くと、下書きは空で、戻る日は明日を選んでおく', () => {
-    expect(presentPause(open('menu'), storeOf(session(null)), THU)).toMatchObject({ sessionId: 's1', sessionName: 'Worker の CPU 超過', from: 'menu', draft: '', candidateNote: null, initialReturnOn: '2026-10-02', today: '2026-10-01' });
+    expect(presentPause(open('menu'), storeOf(session(null)), THU)).toMatchObject({ sessionId: 's1', sessionName: 'Worker の CPU 超過', from: 'menu', draft: '', initialReturnOn: '2026-10-02', today: '2026-10-01' });
   });
   it('Paused のセッションを開き直すと、今の理由と戻る日を入れておく', () => {
     const s = session({ status: 'paused', note: '数字を見る', returnOn: '2026-10-05', returnTime: null, setBy: 'user', setAt: 1, candidate: null });
     expect(presentPause(open('menu'), storeOf(s), THU)).toMatchObject({ draft: '数字を見る', initialReturnOn: '2026-10-05' });
-  });
-  it('提案から開くと、根拠を下書きに入れ、提案の日を選んでおく', () => {
-    const s = session({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', note: '明日の朝 CPU を見る', returnOn: '2026-10-02', returnTime: null, source: 'exit', at: 1 } });
-    expect(presentPause(open('candidate'), storeOf(s), THU)).toMatchObject({ from: 'candidate', draft: '明日の朝 CPU を見る', candidateNote: '明日の朝 CPU を見る', initialReturnOn: '2026-10-02' });
   });
   it('開いていないか、セッションが無ければ null', () => {
     expect(presentPause(initialState(), storeOf(session(null)), THU)).toBeNull();
@@ -57,29 +53,21 @@ describe('presentPause', () => {
 });
 
 describe('presentPause wake (#563)', () => {
-  const cand = (wakeOn?: { repo: string; pr: number; when: 'ci_done' }) => session({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', note: '直したら起動する', returnOn: '2026-10-02', returnTime: null, source: 'in_session', at: 1, ...(wakeOn ? { wakeOn } : {}) } });
+  const cand = () => session(null);
   const cloud = (s: SessionDto, state: 'idle' | 'off' | null = 'idle', workerCompat: number | null = 12): Store => ({ ...storeOf(s), sync: state === null ? null : ({ state, workerCompat } as Store['sync']) });
   const withPr = (s: SessionDto): SessionDto => ({ ...s, stats: { ...s.stats!, prUrl: 'https://github.com/acme/app/pull/570' } });
   it('is null without cloud (no sync status, or sync off)', () => {
-    expect(presentPause(open('candidate'), cloud(cand(), null), THU)!.wake).toBeNull();
-    expect(presentPause(open('candidate'), cloud(cand(), 'off'), THU)!.wake).toBeNull();
-    expect(presentPause(open('candidate'), storeOf(cand()), THU)!.wake).toBeNull();
+    expect(presentPause(open('menu'), cloud(cand(), null), THU)!.wake).toBeNull();
+    expect(presentPause(open('menu'), cloud(cand(), 'off'), THU)!.wake).toBeNull();
+    expect(presentPause(open('menu'), storeOf(cand()), THU)!.wake).toBeNull();
   });
   it('is null when the Worker compat is below 12 or not yet known', () => {
-    expect(presentPause(open('candidate'), cloud(cand(), 'idle', 11), THU)!.wake).toBeNull();
-    expect(presentPause(open('candidate'), cloud(cand(), 'idle', null), THU)!.wake).toBeNull();
-    expect(presentPause(open('candidate'), cloud(cand(), 'idle', 12), THU)!.wake).not.toBeNull();
+    expect(presentPause(open('menu'), cloud(cand(), 'idle', 11), THU)!.wake).toBeNull();
+    expect(presentPause(open('menu'), cloud(cand(), 'idle', null), THU)!.wake).toBeNull();
+    expect(presentPause(open('menu'), cloud(cand(), 'idle', 12), THU)!.wake).not.toBeNull();
   });
-  it('carries the suggested wake_on of the candidate', () => {
-    const w = { repo: 'acme/app', pr: 567, when: 'ci_done' as const };
-    expect(presentPause(open('candidate'), cloud(cand(w)), THU)!.wake).toEqual({ suggested: w, repo: 'acme/app', pr: 567 });
-  });
-  it('prefills repo and PR from the session pull request when nothing is suggested', () => {
-    expect(presentPause(open('menu'), cloud(withPr(cand())), THU)!.wake).toEqual({ suggested: null, repo: 'acme/app', pr: 570 });
-    expect(presentPause(open('menu'), cloud(cand()), THU)!.wake).toEqual({ suggested: null, repo: '', pr: null });
-  });
-  it('does not offer the candidate wake_on when opened from the menu', () => {
-    const w = { repo: 'acme/app', pr: 567, when: 'ci_done' as const };
-    expect(presentPause(open('menu'), cloud(cand(w)), THU)!.wake!.suggested).toBeNull();
+  it('prefills repo and PR from the session pull request', () => {
+    expect(presentPause(open('menu'), cloud(withPr(cand())), THU)!.wake).toEqual({ repo: 'acme/app', pr: 570 });
+    expect(presentPause(open('menu'), cloud(cand()), THU)!.wake).toEqual({ repo: '', pr: null });
   });
 });

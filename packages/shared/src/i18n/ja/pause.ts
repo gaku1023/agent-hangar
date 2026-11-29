@@ -4,7 +4,6 @@ import type { AreaDictionary } from '../messageSpec.ts';
 export const pauseJa: AreaDictionary<typeof pauseKeys> = {
   'pause.dialog.title': 'Paused にする',
   'pause.dialog.action': 'Paused にする',
-  'pause.dialog.draftTag': '提案',
   'pause.session.unnamed': '（名前なし）',
   'pause.choices.aria': 'リマインダーの日付の候補',
   'pause.choice.today': '今日の夕方',

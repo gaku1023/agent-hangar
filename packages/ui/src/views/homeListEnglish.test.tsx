@@ -6,7 +6,7 @@ import { initialState } from '../mediator/transition.ts';
 import type { PagerProps } from '../presenters/pager.ts';
 import { presentHome } from '../presenters/home.ts';
 import { presentPalette } from '../presenters/palette.ts';
-import { candidateLabel, returnOnLabel, returnOnRowLabel, type SessionRowProps } from '../presenters/row.ts';
+import { returnOnLabel, returnOnRowLabel, type SessionRowProps } from '../presenters/row.ts';
 import { presentShell } from '../presenters/shell.ts';
 import { presentToasts } from '../presenters/toasts.ts';
 import { initialStore, type Store } from '../store/store.ts';
@@ -33,7 +33,7 @@ const jsonOf = (value: unknown) => JSON.stringify(value);
 const session = (id: string, over: Partial<SessionDto> = {}): SessionDto => (sessionDto({ id, providerSessionId: `u-${id}`, name: `name-${id}`, cwd: '/w', live: 'busy', lastActivityAt: NOW - 5 * MIN, startedAt: NOW - 10 * MIN, hasTranscript: true, stats: { turns: 1, model: null, effort: null, filesChanged: 0, prUrl: null, inputTokens: 0, outputTokens: 0, contextPercent: null, costUsd: null }, ...over }) as unknown as SessionDto);
 const storeIn = (list: SessionDto[]): Store => ({ ...initialStore(), bootstrapped: true, settings: { language: 'en' } as SettingsDto, sessions: Object.fromEntries(list.map((s) => [s.id, s])) });
 
-const row = (over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id: 'a', name: 'alpha work', oneLiner: 'one', projectName: null, live: 'waiting', aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 min ago', whenAbs: '2026-09-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, cost: '', runId: null, transcript: 'expiring', state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, menu: { id: 'a', name: 'alpha work', status: over.state ?? null, resumeHere: null, stop: null, moveBlocked: null }, ...over });
+const row = (over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id: 'a', name: 'alpha work', oneLiner: 'one', projectName: null, live: 'waiting', aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 min ago', whenAbs: '2026-09-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, cost: '', runId: null, transcript: 'expiring', state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null, menu: { id: 'a', name: 'alpha work', status: over.state ?? null, resumeHere: null, stop: null, moveBlocked: null }, ...over });
 
 describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () => {
   it('戻る日と提案のラベル：日付、超過の複数形、曜日、時刻', () => {
@@ -48,22 +48,19 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     expect(returnOnLabel(en, '2026-10-02', null)).toBe('Fri 10/2');
     expect(returnOnLabel(en, '2026-10-06', null, '13:30')).toBe('Tue 10/6 13:30');
     expect(returnOnRowLabel(en, '2026-10-06', null, '13:30')).toBe('10/6 13:30');
-    expect(candidateLabel(en, { status: 'done', returnOn: null })).toBe('Mark as Done?');
-    expect(candidateLabel(en, { status: 'paused', returnOn: '2026-10-05' })).toBe('Paused · Mon 10/5?');
   });
 
-  it('ホームのカード：入力待ち、確認待ち、実行中の一言（日本語が混ざらない）', () => {
+  it('ホームのカード：入力待ち、実行中の一言（日本語が混ざらない）', () => {
     const store = storeIn([
       session('w', { live: 'waiting' }),
       session('i', { live: 'idle', lastActivityAt: NOW - 3 * MIN }),
-      session('c', { live: null, state: { status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', returnOn: '2026-10-09', returnTime: null, note: null, source: 'in_session', at: NOW - 2 * MIN } } as never }),
       session('r', { live: 'busy', name: null as never, projectId: null }),
     ]);
     const home = presentHome(initialState(), store, NOW);
     expect(home.attention[0]).toMatchObject({ waited: '5 min', question: 'Waiting for input' });
     expect(home.running.find((r) => r.id === 'i')).toMatchObject({ note: null, idleFor: '3 min' });
     expect(home.running.find((r) => r.id === 'r')).toMatchObject({ name: '(No name)', note: 'Working' });
-    expect(home.confirm[0]).toMatchObject({ kind: 'session', label: 'Paused · Fri 10/9?', note: '', ago: '2 min ago' });
+    expect(home.confirm).toEqual([]);
     noJapanese(jsonOf(home));
   });
 
@@ -132,8 +129,8 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     noJapanese();
   });
 
-  it('一覧の行：ステータス、メニュー、提案のポップ', () => {
-    inEnglish(<SessionRows rows={[row({ state: 'paused', returnOn: '2026-10-09', overdueDays: null, returnTime: '09:30', setBy: 'conversation' }), row({ id: 'b', name: 'beta', live: null, transcript: 'gone', candidate: { status: 'paused', note: null, returnOn: '2026-10-09', returnTime: null, source: 'post_hoc', ago: '2 min ago' } })]} height={400} variant="recent" />);
+  it('一覧の行：ステータスとメニュー', () => {
+    inEnglish(<SessionRows rows={[row({ state: 'paused', returnOn: '2026-10-09', overdueDays: null, returnTime: '09:30', setBy: 'conversation' }), row({ id: 'b', name: 'beta', live: null, transcript: 'gone' })]} height={400} variant="recent" />);
     expect(screen.getByText('Deleting soon')).toBeInTheDocument();
     expect(document.querySelector('.row-live')).toHaveTextContent('Needs input');
     expect(screen.getByText('10/9 09:30')).toHaveAttribute('title', 'Reminder time Fri 10/9 09:30 · Last activity 3 min ago');
@@ -141,13 +138,6 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     expect(screen.getByRole('menu', { name: 'Menu for alpha work' })).toHaveTextContent('Change project…');
     expect(screen.getByRole('menuitem', { name: /Delete…/ })).toBeInTheDocument();
     noJapanese();
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.getByRole('button', { name: 'Paused?' })).toHaveAttribute('title', 'Paused · Fri 10/9?');
-    fireEvent.click(screen.getByRole('button', { name: 'Paused?' }));
-    expect(screen.getByRole('menu', { name: 'Claude\'s suggestion for beta' })).toBeInTheDocument();
-    expect(screen.getByText('Mark as Paused · Fri 10/9?')).toBeInTheDocument();
-    expect(screen.getByText('Summary · 2 min ago')).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /Confirm/ })).toBeInTheDocument();
     noJapanese();
   });
 
