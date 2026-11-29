@@ -49,6 +49,8 @@
 .md a.md-path .icon { width: 13px; height: 13px; vertical-align: -2px; margin: 0 3px 0 0; }
 .md code a.md-path { color: var(--accent); }
 .md-path-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; display: inline-flex; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 1.5); white-space: nowrap; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(30, 40, 90, 0.14); }
+/* 端末の中の実行ファイルの吹き出し。端末は React の外なので、押した所（left・top は pathAsk.ts が書く）に画面へ固定して出す。 */
+.md-path-pop.term-path-pop { position: fixed; z-index: 1000; }
 .md code, .msg-user code { font-family: var(--font-mono); font-size: 0.88em; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .md ul, .md ol { margin: 0 0 calc(var(--u) * 2); padding-left: 22px; }
 .md li { margin: 2px 0; }

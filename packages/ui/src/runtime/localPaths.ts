@@ -1,4 +1,11 @@
 import type { LocalPathDto } from '@agent-hangar/shared';
+import { isMacClient } from '../keys.ts';
+
+/** 「Finder で表示」の文言の鍵。この画面を開いている OS で選ぶ（Windows はエクスプローラー、ほかはディレクトリ）。 */
+export function revealKey(): 'transcript.localPath.revealMac' | 'transcript.localPath.revealWindows' | 'transcript.localPath.revealOther' {
+  if (isMacClient()) return 'transcript.localPath.revealMac';
+  return /win/i.test(navigator.userAgent) ? 'transcript.localPath.revealWindows' : 'transcript.localPath.revealOther';
+}
 
 /**
  * 返答の本文に出たローカルのパスを、会話の PC で確かめた結果の控え。

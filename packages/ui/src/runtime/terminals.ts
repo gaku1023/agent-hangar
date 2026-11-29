@@ -119,7 +119,7 @@ type Entry = { term: TerminalLike; ws: WebSocket | null; status: TerminalStatus;
  * タブごとの xterm と WebSocket を React の外で持つ。
  * xterm とバッファとスクロール位置は残したまま、run の終了とタブを閉じたときとセッション画面を離れたときに接続を切る。
  */
-export function createTerminalHost(deps: { wsUrl: (tabId: string) => string; createTerminal: () => TerminalLike; wsFactory?: (url: string) => WebSocket;
+export function createTerminalHost(deps: { wsUrl: (tabId: string) => string; createTerminal: (tabId: string) => TerminalLike; wsFactory?: (url: string) => WebSocket;
   /** 文字の大きさを覚えておく先。読めなくても書けなくても、大きさはその場では変わる。 */
   fontSize?: { load(): unknown; save(px: number): void };
   /**
@@ -167,7 +167,7 @@ export function createTerminalHost(deps: { wsUrl: (tabId: string) => string; cre
   const ensure = (tabId: string): Entry => {
     let e = entries.get(tabId);
     if (!e) {
-      const term = deps.createTerminal();
+      const term = deps.createTerminal(tabId);
       term.setFontSize(fontSize);
       e = { term, ws: null, status: 'closed', opened: false, subs: [], want: false, fails: 0, dropped: false, gaveUp: false, detached: false, painted: false, remote: null, timer: null, retryAt: null, pending: '', cancelWrite: null, lastWrite: -Infinity, unacked: 0 };
       entries.set(tabId, e);

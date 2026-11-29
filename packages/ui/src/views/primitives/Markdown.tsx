@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import type { LocalPathKind } from '@agent-hangar/shared';
-import { isMacClient } from '../../keys.ts';
-import type { LocalPathResolver } from '../../runtime/localPaths.ts';
+import { revealKey, type LocalPathResolver } from '../../runtime/localPaths.ts';
 import { fadeOut, liftIn, popMark } from './motionKit.ts';
 import { usePresence } from './usePresence.ts';
 import { useEmit } from '../../action/chain.tsx';
@@ -61,11 +60,6 @@ export const LocalPathResolverContext = createContext<LocalPathResolver | null>(
 export const LocalPathSessionContext = createContext<string | null>(null);
 
 const PATH_ICON: Record<LocalPathKind, IconName> = { dir: 'folder', file: 'log', page: 'appWindow', exec: 'shell' };
-
-function revealKey(): 'transcript.localPath.revealMac' | 'transcript.localPath.revealWindows' | 'transcript.localPath.revealOther' {
-  if (isMacClient()) return 'transcript.localPath.revealMac';
-  return /win/i.test(navigator.userAgent) ? 'transcript.localPath.revealWindows' : 'transcript.localPath.revealOther';
-}
 
 /**
  * 本文のローカルのパス。会話の PC で在ると分かったものだけ、先頭に種類のアイコンを付けたリンクにする。

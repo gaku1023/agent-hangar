@@ -3290,7 +3290,11 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   在るかどうかは `POST /api/sessions/:id/local-paths` で聞く（`runtime/localPaths.ts` が同じ会話の候補を 30ms 待ってまとめる。無かった答えは 15 秒で聞き直せる）。サーバは stat で確かめ、候補の後ろに日本語が続いて切れ目が分からないときは、最後の区切りから後ろを 1 文字ずつ削って、在る中でいちばん長い先頭を返す（`sessions/localPaths.ts`）。
   リンクにするのは、この PC に記録のある会話の画面だけである（`SessionScreen` が `remoteOnly` でないときに `LocalPathSessionContext` を渡す）。別の PC の会話、ほかの PC とのチャット、リリースノートなどでは文字のまま描く。
   先頭に種類のアイコン（フォルダ、ファイル、ページ、実行）を付ける。押すと `POST /api/sessions/:id/open-path` で、フォルダは Finder、ほかは既定のアプリで開く（Windows は explorer、Linux は xdg-open）。⌥（Alt）を押しながらなら Finder で表示する。
-  プログラムを実行するファイル（`.app`、`.sh`、`.command`、`.exe` など、拡張子の無い実行権限付きのファイル）は、その場の吹き出しで「Finder で表示」か「実行する」を選ばせる。サーバも、mode が run でなければ 409 で断る。
+  プログラムを実行するファイル（`.app`、`.sh`、`.command`、`.exe` など、拡張子の無い実行権限付きのファイル）は、その場の吹き出しで「Finder で表示」か「実行」を選ばせる。サーバも、mode が run でなければ 409 で断る。
+- ターミナル（xterm）の中のローカルのパスも、同じ口で在るものだけリンクにする（`runtime/terminalLinks.ts` の `createPathLinkProvider`）。
+  開くのは URL と同じく ⌘（ほかは Ctrl）＋クリックだけで、下線とポインタも押している間だけ出る（`createLinkGate` が包む）。⌥ も押せば Finder で表示、実行ファイルは押した所の下に同じ吹き出しを出す（`runtime/pathAsk.ts`）。
+  行は端末の幅で折り返した行（`isWrapped`）をつないで読み、全角の文字の 2 マス目を飛ばして文字とマスを対応させる（`readTermLine`）。Claude Code が自分で改行した長いパスは、つながらないのでリンクにならない。
+  タブの会話はストアから引く（`main.tsx` の `termPathLinks`）。SSH のシェルタブ（`remoteTabs`）は別の PC の中なので聞かない。
 - ⌘+ と ⌘− と ⌘0 はターミナルの文字の大きさを 1px ずつ変える（既定 13、8 から 32）。
   全部のタブに効かせて寸法を合わせ直し、大きさは localStorage に覚える。
   ターミナルが画面に無いときは受けず、ブラウザの拡大に渡す。
