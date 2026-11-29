@@ -117,7 +117,10 @@ a:hover { text-decoration: underline; }
 .del-approval { padding: calc(var(--u) * 1.5) calc(var(--u) * 2); border-radius: var(--r-lg); background: var(--glass-bg-toast); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); }
 .del-approval-bar { display: flex; align-items: center; gap: calc(var(--u) * 2); }
 .del-approval-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 2.5); padding: var(--u); margin: calc(var(--u) * -1) 0; border: 0; border-radius: var(--r); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.del-approval-n { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: var(--r-pill); background: color-mix(in srgb, var(--error) 10%, transparent); color: var(--error); font-size: var(--fs-sm); font-weight: 700; }
+/* 件数はホームの件数のチップ（.count-chip）と同じ形にする：アイコンと太字の数字を同じ色で並べ、丸で囲まない。色は削除のボタンと同じ赤。 */
+.del-approval-n { flex: none; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.25); color: var(--error); font-size: var(--fs-sm); }
+.del-approval-n > .icon { width: 14px; height: 14px; }
+.del-approval-n b { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2em; }
 .del-approval-from { flex: none; max-width: 40%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .del-approval-preview { flex: 1; min-width: 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .del-approval-list { max-height: 40vh; overflow-y: auto; padding: var(--u) 0 0 calc(var(--u) * 8.5); }

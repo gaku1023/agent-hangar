@@ -29,6 +29,12 @@ describe('削除の依頼の束', () => {
     expect(screen.queryByText(/削除しますか/)).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
+  it('件数はホームの件数のチップと同じく、ゴミ箱のアイコンと太字の数字で出す（独自の丸にしない）', () => {
+    const { container } = mount(five());
+    const n = container.querySelector('.del-approval-n')!;
+    expect(n.querySelector('svg')).not.toBeNull();
+    expect(n.querySelector('b')?.textContent).toBe('5');
+  });
   it('依頼元が複数なら会話の数を出す', () => {
     mount([dto({ id: 'a1' }), dto({ id: 'a2', from: '別の会話' })]);
     expect(screen.getByText('2 件の会話')).toBeInTheDocument();
