@@ -599,7 +599,7 @@ function mergeFacts(db: Db, c: ChangeOut, row: Record<string, unknown>, cols: Se
  * 遅延させると違反が commit のときに出るので、1 行の親不明でそのページ全体が巻き戻ってしまう。
  * 即時に検査すれば、親がどこにも無い行だけを飛ばして残りは残せる。
  * SHARED_APPLY_ORDER は親を先に並べてあるので、同じバッチの中の親子は順番で解ける。
- * 親が別の束（写しの後の頁、差分の後の頁）にある行は、ここでは当てられない。`onFailed` で呼び手へ渡す。
+ * 親が別の束（写しの後のページ、差分の後のページ）にある行は、ここでは当てられない。`onFailed` で呼び手へ渡す。
  */
 export function applyRemoteBatch(db: Db, changes: ChangeOut[], o: ApplyOptions): ChangeOut[] {
   const sorted = [...changes].sort((a, b) => (ORDER.get(a.tableName) ?? 99) - (ORDER.get(b.tableName) ?? 99) || a.seq - b.seq);

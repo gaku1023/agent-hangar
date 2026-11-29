@@ -33,7 +33,7 @@ export type NewSessionProps = {
   takenNames: string[];
   /** 新しいフォルダの作り先の表示に使う。設定が読めていなければ null。 */
   workspaceRoot: string | null;
-  /** 殻の中か。Finder の操作は殻の中だけで出す。 */
+  /** デスクトップアプリの中か。Finder の操作はデスクトップアプリの中だけで出す。 */
   desktop: boolean;
   /** Finder で選んだフォルダ。n は選んだ回数で、開いた時点より新しいものだけをダイアログが使う。 */
   picked: { path: string; n: number } | null;
@@ -51,7 +51,7 @@ export type NewSessionProps = {
   dir?: string | null;
   /** 開いたときのエージェント（起動後にモデルが無かった通知カードの「別のモデルでやり直す」から opencode で開く）。無ければ前回値に従う。 */
   agent?: 'opencode';
-  /** opencode のモデルの小窓を開いた状態で出すか（同じ通知カードから開いたとき）。 */
+  /** opencode のモデルのポップオーバーを開いた状態で出すか（同じ通知カードから開いたとき）。 */
   pickModel?: boolean;
   /**
    * 選んだフォルダの事前の問い合わせ（0.6.1）。登録済みのプロジェクトの下か、ほかの PC から届いた同じプロジェクトがあるか。

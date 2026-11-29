@@ -42,7 +42,7 @@ export function assertPortFree(port: number): Promise<void> {
 
 /**
  * CLI に届いた信号を子のサーバへ渡すか。
- * Windows の Ctrl+C と窓の閉じ（SIGINT、SIGHUP）は、同じコンソールにつながる子にも直に届く。
+ * Windows の Ctrl+C とウィンドウの閉じ（SIGINT、SIGHUP）は、同じコンソールにつながる子にも直に届く。
  * Windows の child.kill は信号を送らずにその場で終わらせるので、渡すと、子が自分で受けた後始末（DB を閉じる）を途中で断ち切る。
  * SIGTERM はコンソールからは届かず、プロセスの中から送られたときだけなので、Windows でも渡す（渡さないと子が残り、待ち続ける）。
  */
@@ -61,7 +61,7 @@ export type StartOptions = {
 /**
  * サーバを子プロセスで起こし、起動が済んだら onReady を呼ぶ。
  * 子が終わるまで戻らず、CLI の終了コードにする数を返す。
- * .app の殻（server.rs の spawn_server）と同じく、HANGAR_PORT と HANGAR_PARENT_PID を渡す。
+ * .app の Rust 側（server.rs の spawn_server）と同じく、HANGAR_PORT と HANGAR_PARENT_PID を渡す。
  * HANGAR_PARENT_PID があるので、CLI が強制終了されても、子は main.ts の見張りで自分から降りる。
  */
 export async function runStart(o: StartOptions): Promise<number> {

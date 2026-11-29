@@ -20,7 +20,7 @@ function setup(width: number) {
   return { panel, inner, frames, opts, cancel };
 }
 
-describe('柱の開閉の動き', () => {
+describe('パネルの開閉の動き', () => {
   it('動かない環境では null を返し、印も固定も付けない', () => {
     const panel = document.createElement('section');
     expect(pillarOpen(panel, null)).toBeNull();

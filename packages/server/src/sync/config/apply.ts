@@ -17,7 +17,7 @@ import { targetNameOfId } from './targets/index.ts';
 
 /**
  * 設定の同期の「適用」と「世代へ戻す」。`~/.claude` に書く唯一の場所である（全体計画の D9）。
- * 呼ぶのは、CLI の hangar config apply と hangar config restore、および殻の命令（どちらも同じこの処理を走らせる）だけで、サーバは呼ばない。
+ * 呼ぶのは、CLI の hangar config apply と hangar config restore、および Rust 側の命令（どちらも同じこの処理を走らせる）だけで、サーバは呼ばない。
  *
  * 適用の流れ：
  * 1. 指示書（sync/config/applyOrder.ts）を読み、inbox（他の PC の束を開いた写し）と突き合わせて、全項目が書ける状態かを先に確かめる。
@@ -36,7 +36,7 @@ export type ApplyErrorCode =
   | 'bad-name' | 'no-generation' | 'changed' | 'unknown-target'
   | 'unsupported' | 'no-history' | 'not-in-history' | 'already-undone' | 'not-in-generation';
 
-/** 利用者に見せる失敗。message は日本語の 1 文で、そのまま端末や殻のダイアログに出す。 */
+/** 利用者に見せる失敗。message は日本語の 1 文で、そのまま端末や Rust 側のダイアログに出す。 */
 export class ApplyError extends Error {
   constructor(readonly code: ApplyErrorCode, message: string) {
     super(message);
@@ -395,7 +395,7 @@ export type ApplyResult = {
 };
 
 /**
- * 書く先の入れ物。対象ごとの入れ物は、殻と CLI が渡す（省くと既定の場所。試験は必ず一時のディレクトリを渡す）。
+ * 書く先の入れ物。対象ごとの入れ物は、Rust 側と CLI が渡す（省くと既定の場所。試験は必ず一時のディレクトリを渡す）。
  * 各対象の write と planWrite は、これを受けて自分の入れ物だけを見る。
  */
 export type WritePaths = {
@@ -427,7 +427,7 @@ export type ApplyOptions = WritePaths & {
   now?: () => number;
   /** 試験が書き込みの途中の失敗を起こすための口。ファイルへ触る前に、何番目の操作かを渡す。 */
   onWrite?: (rel: string, index: number) => void;
-  /** 承認の窓で見せたときの、書く先の指紋（planApplyFiles の fingerprint）。違えば何も書かずに changed で断る。 */
+  /** 承認ダイアログで見せたときの、書く先の指紋（planApplyFiles の fingerprint）。違えば何も書かずに changed で断る。 */
   expect?: string;
 };
 
@@ -451,14 +451,14 @@ function buildOps(claudeDir: string, items: Prepared[], read?: PlanReader): File
   return ops;
 }
 
-// ---- 承認の窓に見せる中身と、書く直前の確かめ ----
+// ---- 承認ダイアログに見せる中身と、書く直前の確かめ ----
 
 /** 見立ての中で、前の対象が書くはずの中身を返す読み手（同じファイルを 2 つの対象が書くとき）。無いものは null。 */
 export type PlanReader = (abs: string) => Buffer | null;
 /** 対象ごとの見立ての 1 つの書く先。after は書いた後の中身で、null は消す。volatile は指紋に入れない（サーバが常に書き換えるもの）。 */
 export type PlannedOp = { rel: string; path: string; after: Buffer | string | null; volatile?: true };
 
-/** 承認の窓に見せる 1 つの書く先。op は、create（無いので作る）、modify（書き換える）、remove（消す）。binary は文字でないので差分を出さないもの。 */
+/** 承認ダイアログに見せる 1 つの書く先。op は、create（無いので作る）、modify（書き換える）、remove（消す）。binary は文字でないので差分を出さないもの。 */
 export type PlannedFile = { rel: string; path: string; op: 'create' | 'modify' | 'remove'; lines: RetentionPreviewLine[]; binary: boolean; /** 書く先の対象（Claude だけのときは省く）。 */ target?: string };
 /** fingerprint は、書く先の今の中身の指紋。書く直前に比べ、違えば書かない（hangar config apply と restore の --expect）。 */
 export type PlannedFiles = { files: PlannedFile[]; fingerprint: string };

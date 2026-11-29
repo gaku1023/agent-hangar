@@ -39,7 +39,7 @@ export type ProjectProps = {
   /** git の表示（0.5.0）。パスの行のラベルと、右パネルの「ブランチと worktree」の行。 */
   git?: ProjectGitProps;
   /**
-   * 一覧の末尾に畳む非対話の会話（claude -p など）。total は全件、rows は読み込んだ頁までの行（新しい順）、remaining は未読の件数。
+   * 一覧の末尾に畳む非対話の会話（claude -p など）。total は全件、rows は読み込んだページまでの行（新しい順）、remaining は未読の件数。
    * 1 件も無いときと、語で検索しているときは無い。
    */
   headless?: { total: number; rows: SessionRowProps[]; remaining: number } | null;

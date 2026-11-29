@@ -3,7 +3,7 @@ import { initialStore } from '../store/store.ts';
 import { initialState, transition, type State } from './transition.ts';
 import type { Input } from './types.ts';
 
-// 新しいセッションのモデルの小窓の「プロバイダーを管理…」から設定へ移り、「‹ 新しいセッションに戻る」で戻る（C3 の申し送り）。
+// 新しいセッションのモデルのポップオーバーの「プロバイダーを管理…」から設定へ移り、「‹ 新しいセッションに戻る」で戻る（C3 の申し送り）。
 const action = (i: Extract<Input, { kind: 'action' }>['action']): Input => ({ kind: 'action', action: i });
 const step = (state: State, i: Input) => transition(state, initialStore(), i);
 

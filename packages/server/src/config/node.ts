@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { NODE_API_MIN, NODE_MIN_LABEL, NODE_PROBE_EXPR, nodeFit, parseNodeProbe, type NodeBuild, type NodeFit, type NodeNeed } from './nodeRule.ts';
 
 // 設定の「Node のパス」の確かめ。
-// 殻（apps/desktop/src-tauri/src/node.rs）は、nodePath を絶対パスとして読み、manifest.json の nodeApi 以上の Node-API を持ち、アーキテクチャが同じ Node だけを使う。
+// Rust 側（apps/desktop/src-tauri/src/node.rs）は、nodePath を絶対パスとして読み、manifest.json の nodeApi 以上の Node-API を持ち、アーキテクチャが同じ Node だけを使う。
 // 同梱の CLI（hangar.sh、launch-cli.ts）も同じ条件で選ぶ。規則は nodeRule.ts にある。
 // 設定の保存と準備の確かめも同じ条件で見て、画面では ✓ なのに次の起動で使われない Node を作らない。
 
@@ -20,7 +20,7 @@ export type NodeCheck = {
   platform?: NodeJS.Platform;
 };
 
-/** 候補 1 つを調べてよい時間。殻の PROBE_TIMEOUT と同じ。 */
+/** 候補 1 つを調べてよい時間。Rust 側の PROBE_TIMEOUT と同じ。 */
 const PROBE_TIMEOUT_MS = 5000;
 
 /** manifest.json の nodeApi、nodeMin、arch を読む。無い、壊れている、形が違うときは null。 */
@@ -76,7 +76,7 @@ export function createNodeCheck(o: { manifestFile?: string; timeoutMs?: number; 
 }
 
 /**
- * 殻がそのまま起こせるフルパスか。
+ * Rust 側がそのまま起こせるフルパスか。
  * macOS と Linux は / で始まるもの、Windows はドライブから始まるもの（C:\）か UNC のもの（\\server\share）。
  * 名前だけや相対のパスは、起こす側の作業ディレクトリや PATH で指す先が変わる。
  */
@@ -87,7 +87,7 @@ export function isFullPath(p: string, platform: NodeJS.Platform = process.platfo
 /** 候補の Node が同梱のサーバに合わない理由。合えば null。fit は Node-API が足りない（version）か、アーキが違う（arch）か、Windows で使えない版（unstable）か。 */
 export type NodeBuildIssue = { kind: 'notNode' } | { kind: 'mismatch'; fit: Exclude<NodeFit, 'ok'>; found: NodeBuild; need: NodeNeed };
 
-/** 候補の Node が、殻と同じ条件（Node-API が要る版以上で、アーキが同じ。Windows では 24.0 から 24.15 を除く）で使えるか。上限は付けない。 */
+/** 候補の Node が、Rust 側と同じ条件（Node-API が要る版以上で、アーキが同じ。Windows では 24.0 から 24.15 を除く）で使えるか。上限は付けない。 */
 export async function nodeBuildIssue(file: string, check: NodeCheck): Promise<NodeBuildIssue | null> {
   const found = await check.probe(file);
   if (found === null) return { kind: 'notNode' };

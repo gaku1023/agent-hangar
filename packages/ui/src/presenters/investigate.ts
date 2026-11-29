@@ -96,7 +96,7 @@ export const canLaunchGuide = (store: Store): boolean => !!store.setupGuide && !
 
 /**
  * 「エージェントで診断…」（setupGuide.launch）で開く新しいセッションのダイアログの種。
- * 依頼の文はすゝめの一言（設定のカードとホームの「仕上げ」の行が写させていたもの）で、引用はいまの準備の状況（帯と同じ文）と版と OS である。
+ * 依頼の文はすゝめの一言（設定のカードとホームの「仕上げ」の行が写させていたもの）で、引用はいまの準備の状況（バナーと同じ文）と版と OS である。
  * 引用はエラーではないので中立の色にする。すゝめの写しか準備の確かめがまだ無ければ null。
  */
 export function setupGuideSeed(store: Store, platform: string = clientPlatform()): NewSessionSeed | null {

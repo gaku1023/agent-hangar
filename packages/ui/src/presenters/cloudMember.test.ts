@@ -105,7 +105,7 @@ describe('presentCloudMember', () => {
     expect(p.join.rejoin).toEqual({ current: 'https://n.example', next: 'https://n.example', legacy: true });
   });
 
-  it('殻の中か、クラウドを作った PC か、ターミナルのコマンドを渡す', () => {
+  it('デスクトップアプリの中か、クラウドを作った PC か、ターミナルのコマンドを渡す', () => {
     const p = presentCloudMember(store({ desktop: true, cloudMember: member({ devices: { state: 'ok', devices: [], creator: true, message: null } }) }), NOW);
     expect(p.desktop).toBe(true);
     expect(p.creator).toBe(true);

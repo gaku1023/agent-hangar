@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { resizeFrom } from './primitives/motionKit.ts';
 
-/** 保つ背が右の列の背のこれを超えないようにする。小さい窓で、カードが目次を押しつぶさないため。 */
+/** 保つ背が右の列の背のこれを超えないようにする。小さいウィンドウで、カードが目次を押しつぶさないため。 */
 const HOLD_SHARE = 0.6;
 
 /**

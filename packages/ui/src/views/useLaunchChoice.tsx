@@ -65,7 +65,7 @@ export type LaunchChoiceOpts = {
   freshWorktree?: boolean;
   /** 開く経路が決めたエージェント。 */
   agent?: 'opencode';
-  /** opencode のモデルの小窓を開いた状態で出す。 */
+  /** opencode のモデルのポップアップを開いた状態で出す。 */
   pickModel?: boolean;
   /** 埋めて開いたときの種。アカウントと元の会話の設定だけを使う。 */
   seed?: Pick<NewSessionSeed, 'accounts' | 'settings'> | null;

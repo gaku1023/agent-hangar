@@ -20,7 +20,7 @@ export type OpencodeModelOption = { id: string; label: string; group: string; pr
 
 /**
  * プロバイダーの宛先。device はこの PC（LM Studio、Ollama、127.0.0.1）、lan は内側の網（私用のアドレス、.local など。自前のサーバー）、remote はそれ以外。
- * 小窓は device と lan をローカルとし、device にだけ「PC 外への送信なし」を添える。
+ * ポップオーバーは device と lan をローカルとし、device にだけ「PC 外への送信なし」を添える。
  */
 export type OpencodeProviderWhere = 'device' | 'lan' | 'remote';
 
@@ -32,7 +32,7 @@ export type OpencodeProviderOption = { id: string; name: string; where: Opencode
  * version と verified は手元の opencode の版と、確かめた範囲に入るか。
  * defaultModel は opencode.json の既定のモデル（`provider/model`）で、無ければ null。モデルのチップの「デフォルト」に添える。
  * providers はつないだプロバイダーで、opencode の並びのまま。
- * pricesAt は models.dev から料金を取った時刻（ミリ秒）で、まだ取れていなければ null。モデルの小窓の下端に出す。
+ * pricesAt は models.dev から料金を取った時刻（ミリ秒）で、まだ取れていなければ null。モデルのポップオーバーの下端に出す。
  * fetchedAt は serve から取った時刻（ミリ秒）。stale は、取り直せずに前に取った一覧を返したときに真になる。
  */
 /** OpenCode Zen のプロバイダーの ID。 */

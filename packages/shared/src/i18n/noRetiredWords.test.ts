@@ -4,13 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * 2026-11-29 に廃止した語（意味ごとに、カード、チップ、ラベル、バッジ、通知カード、質問に置き換えた）が、リポジトリの本体に戻っていないかを見張る。
+ * 2026-11-29 に廃止した語（AI が持ち込んだ比喩の名詞。意味ごとに、カード、チップ、ウィンドウ、ページ、ボタン、Rust 側などに置き換えた）が、リポジトリの本体に戻っていないかを見張る。
  * 1 つの語が許可の確認、通知、起動の設定、右パネルのカード、ステータスなどをまとめて指し、利用者に不評だった。
  * 辞書と CLI の文は glossary の試験も見るが、コメント、試験、README、設計書、リリースノートはその外にある。
  * 過去の計画書（docs/plans、docs/superpowers）は当時の記録なので見ない。
  * この試験のファイル自身に語を書かないよう、文字コードで組む。
  */
-const OLD = '\u672d';
+// 語の一覧は用語集の 20 章にある。時間帯、時刻帯、付帯のような普通の熟語は除く。
+const OLD = /\u672d|\u6bbb|\u91e6|\u9801|\u67f1|\u7a93|\u8033|\u7e01|\u6688\u3057|(?<!\u6642\u9593|\u6642\u523b|\u4ed8)\u5e2f/;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'server-dist', 'target', 'gen', '.git', '.claude', 'plans', 'superpowers']);
@@ -37,7 +38,7 @@ describe('廃止した語（2026-11-29）が本体に残っていない', () => 
       ...fs.readdirSync(ROOT).filter((f) => /^README.*\.md$/.test(f)).map((f) => path.join(ROOT, f)),
     ];
     const hits = targets.flatMap((f) =>
-      fs.readFileSync(f, 'utf8').split('\n').flatMap((line, i) => (line.includes(OLD) ? [`${path.relative(ROOT, f)}:${i + 1}`] : [])),
+      fs.readFileSync(f, 'utf8').split('\n').flatMap((line, i) => (OLD.test(line) ? [`${path.relative(ROOT, f)}:${i + 1}`] : [])),
     );
     expect(hits).toEqual([]);
   });

@@ -8,7 +8,7 @@ import { collapseOut, growIn } from './primitives/motionKit.ts';
 import { usePresence } from './primitives/usePresence.ts';
 
 /**
- * 許可と質問の確認の部品（peer chat の列、本文の真上の帯、ホームの行で共用する）。
+ * 許可と質問の確認の部品（peer chat の列、本文の真上のバナー、ホームの行で共用する）。
  * 選択肢は縦 1 列のボタンで、label の下に description を置く。key が数字の選択肢だけ番号を振る。
  * 答えるとキーを onAnswer へ渡す。複数選択（multi）は、選んでから「選んだものを送る」で 1 度に送る。
  * 自由入力（allowText）は、他の答えを書いて「答える」で送る。

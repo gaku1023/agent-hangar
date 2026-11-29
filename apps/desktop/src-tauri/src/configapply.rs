@@ -1,10 +1,10 @@
-//! 設定の同期の適用と、控えの世代へ戻す操作の、殻の側。
+//! 設定の同期の適用と、控えの世代へ戻す操作の、Rust 側。
 //!
-//! 他の PC から届いた設定を `~/.claude` へ書くのは、サーバではなく、殻の命令と CLI（hangar config）だけである（全体計画の D9）。
-//! 殻の命令は、CLI に見立て（`--plan --json`）を出させ、書く先ごとの差分を承認の窓（approve.rs）に見せて、
+//! 他の PC から届いた設定を `~/.claude` へ書くのは、サーバではなく、Rust 側の命令と CLI（hangar config）だけである（全体計画の D9）。
+//! Rust 側の命令は、CLI に見立て（`--plan --json`）を出させ、書く先ごとの差分を承認のウィンドウ（approve.rs）に見せて、
 //! 承認されたときだけ同じ CLI の `--yes --json` を走らせる。書く処理の本体は CLI の側（server の sync/config/apply.ts）にあり、
 //! ここには結果の文の組み立てと、CLI の呼び出し、返事の読み取りだけがある。
-//! 頁（remote）から受け取るのは、戻す世代の名前だけである。
+//! ページ（remote）から受け取るのは、戻す世代の名前だけである。
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -17,7 +17,7 @@ use std::time::Duration;
 /// CLI が返事を返すまで待つ長さ。適用は数十ファイルの書き込みと DB の更新で、数秒で終わる。
 pub const CLI_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// 殻が出す設定の同期の文。言語は殻の頁と同じく `bootfail::page_language` で決め、`words` で引く。
+/// Rust 側が出す設定の同期の文。言語は Rust 側のページと同じく `bootfail::page_language` で決め、`words` で引く。
 /// 日本語の名前は CLI（packages/cli/src/config.ts の KIND_LABEL）と同じ言い方、英語は UI の辞書（configSyncUi）と同じ言い方にする。
 /// 文の中の `{n}` などは、出すときに値へ置き換える。
 /// CLI が返す失敗の文（`Failure::message`）は CLI の文なので、ここでは訳さない。
@@ -262,8 +262,8 @@ pub struct RestoreResult {
     pub safety: Option<String>,
 }
 
-/// 頁へ返す結果。status は applied、restored、cancelled、none、failed、busy のどれか。
-/// message は画面の知らせにそのまま出せる 1 文で、殻の頁と同じ言語で書く（CLI の失敗の文は CLI のまま）。
+/// ページへ返す結果。status は applied、restored、cancelled、none、failed、busy のどれか。
+/// message は画面の知らせにそのまま出せる 1 文で、Rust 側のページと同じ言語で書く（CLI の失敗の文は CLI のまま）。
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Outcome {
     pub status: &'static str,
@@ -354,7 +354,7 @@ impl Outcome {
 }
 
 /// 戻す世代の名前として受け取れるか。`yyyyMMdd-HHmmss`（数字 8 桁、ハイフン、数字 6 桁）だけにする。
-/// 頁から来る値なので、パスの区切りや引数に見える形を CLI へ渡さない。
+/// ページから来る値なので、パスの区切りや引数に見える形を CLI へ渡さない。
 pub fn valid_generation_name(name: &str) -> bool {
     let b = name.as_bytes();
     b.len() == 15
@@ -366,7 +366,7 @@ pub fn valid_generation_name(name: &str) -> bool {
 
 // ---- CLI の呼び出し ----
 
-/// `node cli.mjs <引数>` のコマンド。サーバの子と同じに、受け継いだ Claude Code の印を外し、hangar の置き場を殻の値で入れる。
+/// `node cli.mjs <引数>` のコマンド。サーバの子と同じに、受け継いだ Claude Code の印を外し、hangar の置き場を Rust 側の値で入れる。
 /// パスはサーバの子と同じに、Windows の verbatim の接頭辞を外してから渡す（`paths::plain`）。
 pub fn cli_command(node: &Path, server_dir: &Path, hangar_home: &Path, args: &[&str]) -> Command {
     use crate::paths::plain;
@@ -390,7 +390,7 @@ pub fn cli_command(node: &Path, server_dir: &Path, hangar_home: &Path, args: &[&
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // 窓を持たない殻から起こすと、命令ごとに黒いコンソールの窓が開く。
+        // ウィンドウを持たない Rust 側から起こすと、命令ごとに黒いコンソールのウィンドウが開く。
         cmd.creation_flags(crate::winjob::CREATE_NO_WINDOW);
     }
     cmd
@@ -418,7 +418,7 @@ pub fn run_cli(mut cmd: Command, timeout: Duration, lang: &str) -> Result<String
                 libc::kill(pid as libc::pid_t, libc::SIGKILL);
             }
             // Windows には信号が無い。孫まで含めて、プロセスの木ごと止める。
-            // taskkill も窓の無いコンソールで起こす。
+            // taskkill もウィンドウの無いコンソールで起こす。
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;

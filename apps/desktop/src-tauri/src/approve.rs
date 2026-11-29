@@ -1,32 +1,32 @@
-//! 利用者のファイルへの書き込みを承認する窓（承認のダイアログ）の、殻の側。
+//! 利用者のファイルへの書き込みを承認するウィンドウ（承認のダイアログ）の、Rust 側。
 //!
 //! 連携（MCP の登録、シェル連携、ステータスライン）と、設定の同期の適用と世代へ戻す操作は、
 //! どれも利用者のファイル（`~/.claude.json`、`~/.zshrc`、ステータスラインのスクリプト、`~/.claude`）を書く。
-//! 書くのは殻の命令と CLI だけで、サーバは書かない（全体計画の D9）。
+//! 書くのは Rust 側の命令と CLI だけで、サーバは書かない（全体計画の D9）。
 //!
 //! 流れは次のとおりである。
-//! 1. 頁（サーバの UI）が殻の命令を呼ぶ。頁から受け取るのは、決まった対象の名前（と世代の名前）だけである。
-//! 2. 殻が CLI に見立て（`--dry-run --json`、設定の同期は `--plan --json`）を出させる。
-//! 3. 殻が自分の窓（`approve`。サーバを通らない、殻に同梱した頁 `loading/approve.html`）を開き、見立てを見せる。
-//! 4. 利用者がその窓で「書き込み」を押したときだけ、殻が CLI の `--yes --json --expect <指紋>` を走らせる。
+//! 1. ページ（サーバの UI）が Rust 側の命令を呼ぶ。ページから受け取るのは、決まった対象の名前（と世代の名前）だけである。
+//! 2. Rust 側が CLI に見立て（`--dry-run --json`、設定の同期は `--plan --json`）を出させる。
+//! 3. Rust 側が自分のウィンドウ（`approve`。サーバを通らない、Rust 側に同梱したページ `loading/approve.html`）を開き、見立てを見せる。
+//! 4. 利用者がそのウィンドウで「書き込み」を押したときだけ、Rust 側が CLI の `--yes --json --expect <指紋>` を走らせる。
 //!    CLI は書く直前に見立てを作り直し、指紋が違えば何も書かずに `changed` で断る。
 //!
-//! 承認の窓の命令（`approve_view`、`approve_answer`）は、`approve` の窓の、殻に同梱した頁にだけ許す（capabilities/approve.json）。
-//! サーバの頁（main の窓）からは呼べないので、HTTP の API に穴が開いても、押されずに書かれることは無い。
-//! ここには、対象の名前の確かめ、CLI の引数の組み立て、見立ての読み取り、頁へ渡す材料の組み立てだけを置き、
-//! 窓を開く、CLI を走らせる、といった殻の動きは lib.rs に置く。
+//! 承認のウィンドウの命令（`approve_view`、`approve_answer`）は、`approve` のウィンドウの、Rust 側に同梱したページにだけ許す（capabilities/approve.json）。
+//! サーバのページ（main のウィンドウ）からは呼べないので、HTTP の API に穴が開いても、押されずに書かれることは無い。
+//! ここには、対象の名前の確かめ、CLI の引数の組み立て、見立ての読み取り、ページへ渡す材料の組み立てだけを置き、
+//! ウィンドウを開く、CLI を走らせる、といった Rust 側の動きは lib.rs に置く。
 
 use crate::configapply::{ApplyResult, Failure, Outcome, RestoreResult};
 use serde_json::{json, Value};
 use std::sync::mpsc;
 
-/// 承認の窓の名前（Tauri の窓のラベル）。capabilities/approve.json の windows と同じにする。
+/// 承認のウィンドウの名前（Tauri のウィンドウのラベル）。capabilities/approve.json の windows と同じにする。
 pub const LABEL: &str = "approve";
 
-/// 承認の窓に出す頁。殻に同梱した読み込み画面と同じ置き場（loading/）にある。
+/// 承認のウィンドウに出すページ。Rust 側に同梱した読み込み画面と同じ置き場（loading/）にある。
 pub const PAGE: &str = "approve.html";
 
-/// 頁から受け取れる連携の対象。CLI の setupPlan.ts の SETUP_TARGETS と同じ並びにする（config.test.ts が突き合わせる）。
+/// ページから受け取れる連携の対象。CLI の setupPlan.ts の SETUP_TARGETS と同じ並びにする（config.test.ts が突き合わせる）。
 pub const SETUP_TARGETS: [&str; 6] = [
     "mcp-install",
     "mcp-uninstall",
@@ -36,7 +36,7 @@ pub const SETUP_TARGETS: [&str; 6] = [
     "statusline-uninstall",
 ];
 
-/// 頁から来た項目の id として受け取れる形か。CLI の引数に渡すので、小文字で始まり、制御文字を含まず、長すぎないものだけにする
+/// ページから来た項目の id として受け取れる形か。CLI の引数に渡すので、小文字で始まり、制御文字を含まず、長すぎないものだけにする
 /// （`file:commands/a.md`、`settings:model`、`claude-mcp:name` のような形。形の本当の検査は CLI の側で、この関数は引数に見える形を通さないための門である）。
 pub fn valid_item_id(s: &str) -> bool {
     !s.is_empty()
@@ -45,7 +45,7 @@ pub fn valid_item_id(s: &str) -> bool {
         && !s.chars().any(char::is_control)
 }
 
-/// 頁から来た対象の名前を、決まった一覧の中の名前に直す。一覧に無ければ None。
+/// ページから来た対象の名前を、決まった一覧の中の名前に直す。一覧に無ければ None。
 pub fn setup_target(s: &str) -> Option<&'static str> {
     SETUP_TARGETS.iter().copied().find(|t| *t == s)
 }
@@ -66,7 +66,7 @@ pub enum Job {
 }
 
 impl Job {
-    /// 頁へ渡す対象の名前。
+    /// ページへ渡す対象の名前。
     pub fn target(&self) -> &str {
         match self {
             Job::Setup(t) => t,
@@ -76,7 +76,7 @@ impl Job {
     }
 }
 
-/// 頁から受け取れる、戻す先の対象。CLI の `hangar config restore --target` の名前（サーバの各対象の store.name）と同じにする。
+/// ページから受け取れる、戻す先の対象。CLI の `hangar config restore --target` の名前（サーバの各対象の store.name）と同じにする。
 /// MCP の対象（claude-mcp、codex-mcp、opencode-mcp）も store を持つので並べる。増えたらここに足す。
 pub const RESTORE_TARGETS: [&str; 7] = [
     "claude",
@@ -88,7 +88,7 @@ pub const RESTORE_TARGETS: [&str; 7] = [
     "opencode-mcp",
 ];
 
-/// 頁から来た対象の名前を、決まった一覧の中の名前に直す。一覧に無ければ None（CLI へ渡さない）。
+/// ページから来た対象の名前を、決まった一覧の中の名前に直す。一覧に無ければ None（CLI へ渡さない）。
 pub fn restore_target(s: &str) -> Option<&'static str> {
     RESTORE_TARGETS.iter().copied().find(|t| *t == s)
 }
@@ -98,7 +98,7 @@ fn setup_words(target: &str) -> (&str, &str) {
     target.split_once('-').unwrap_or((target, ""))
 }
 
-/// `--port` を受け取る対象。殻のサーバのポートを渡す（MCP の URL とステータスラインの宛先に埋め込まれる）。
+/// `--port` を受け取る対象。Rust 側のサーバのポートを渡す（MCP の URL とステータスラインの宛先に埋め込まれる）。
 fn takes_port(target: &str) -> bool {
     target == "mcp-install" || target == "statusline-install"
 }
@@ -260,7 +260,7 @@ pub fn plan_state(plan: &Value) -> PlanState {
     }
 }
 
-/// 窓の段。
+/// ウィンドウの段。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     Confirm,
@@ -280,7 +280,7 @@ impl Stage {
     }
 }
 
-/// 開いている承認の窓 1 つ分の状態。窓は同時に 1 つだけで、殻の AppState が持つ。
+/// 開いている承認のウィンドウ 1 つ分の状態。ウィンドウは同時に 1 つだけで、Rust 側の AppState が持つ。
 pub struct Session {
     pub job: Job,
     pub plan: Value,
@@ -290,9 +290,9 @@ pub struct Session {
     pub result: Option<Value>,
     /// 書けなかった理由。
     pub failure: Option<Failure>,
-    /// 頁の命令へ結果を返す口。1 度だけ送る。
+    /// ページの命令へ結果を返す口。1 度だけ送る。
     outcome: Option<mpsc::Sender<Outcome>>,
-    /// 書いている最中に窓が閉じられた。書き終わったところで片付ける。
+    /// 書いている最中にウィンドウが閉じられた。書き終わったところで片付ける。
     pub closed: bool,
 }
 
@@ -310,20 +310,20 @@ impl Session {
         }
     }
 
-    /// 結果を頁の命令へ返す。2 度目からは何もしない。
+    /// 結果をページの命令へ返す。2 度目からは何もしない。
     pub fn finish(&mut self, o: Outcome) {
         if let Some(tx) = self.outcome.take() {
             let _ = tx.send(o);
         }
     }
 
-    /// 書けなかった。窓は失敗の段にし、結果は窓が閉じたときに返す（読み直してから書くこともできるため）。
+    /// 書けなかった。ウィンドウは失敗の段にし、結果はウィンドウが閉じたときに返す（読み直してから書くこともできるため）。
     pub fn fail(&mut self, f: Failure) {
         self.stage = Stage::Fail;
         self.failure = Some(f);
     }
 
-    /// 書いた結果を受け取る。書けたら完了の段にして、すぐ結果を返す（頁の表示がすぐ変わる）。
+    /// 書いた結果を受け取る。書けたら完了の段にして、すぐ結果を返す（ページの表示がすぐ変わる）。
     pub fn written(&mut self, reply: Result<Value, Failure>) {
         match reply {
             Ok(r) => {
@@ -359,7 +359,7 @@ impl Session {
         self.outcome.is_some()
     }
 
-    /// 窓が閉じたときの結果。書けなかった理由があればそれを、無ければ取り消しを返す。
+    /// ウィンドウが閉じたときの結果。書けなかった理由があればそれを、無ければ取り消しを返す。
     pub fn closed_outcome(&self) -> Outcome {
         let w = words(self.lang);
         match &self.failure {
@@ -409,11 +409,11 @@ impl Session {
         }
     }
 
-    /// 頁（loading/approve.js）へ渡す材料。文は頁が自分の表から作る。殻は種類と CLI の見立てをそのまま渡す。
+    /// ページ（loading/approve.js）へ渡す材料。文はページが自分の表から作る。Rust 側は種類と CLI の見立てをそのまま渡す。
     pub fn view(&self, home: &str, hangar_home: &str, windows: bool) -> Value {
         let (name, config_target) = match &self.job {
             Job::Restore { name, target } => (Some(name.clone()), Some(*target)),
-            // 履歴からの戻しは、CLI の見立てが返す世代の名前と対象（置き場が複数なら 1 つ目）を窓に渡す。
+            // 履歴からの戻しは、CLI の見立てが返す世代の名前と対象（置き場が複数なら 1 つ目）をウィンドウに渡す。
             Job::RestoreItems { .. } => (
                 self.plan
                     .get("name")
@@ -443,9 +443,9 @@ impl Session {
     }
 }
 
-/// 殻が出す、承認の窓まわりの文。頁の文は頁（loading/approve.js）が持つ。
+/// Rust 側が出す、承認のウィンドウまわりの文。ページの文はページ（loading/approve.js）が持つ。
 pub struct Words {
-    /// 窓の題。
+    /// ウィンドウの題。
     pub window_title: &'static str,
     pub cancelled: &'static str,
     pub written: &'static str,
@@ -485,7 +485,7 @@ pub fn words(lang: &str) -> &'static Words {
     }
 }
 
-/// 窓の頁が「読み直す」以外で移ってよい URL か。殻に同梱した頁（macOS は tauri://、Windows は http://tauri.localhost）だけにする。
+/// ウィンドウのページが「読み直す」以外で移ってよい URL か。Rust 側に同梱したページ（macOS は tauri://、Windows は http://tauri.localhost）だけにする。
 pub fn allowed_navigation(url: &url::Url) -> bool {
     match url.scheme() {
         "tauri" => true,
@@ -507,7 +507,7 @@ mod tests {
         }
     }
 
-    // 頁から来る対象の名前は、形を確かめる 7 つだけを通す。引数に見える形や、別の対象の名前は通さない。
+    // ページから来る対象の名前は、形を確かめる 7 つだけを通す。引数に見える形や、別の対象の名前は通さない。
     #[test]
     fn only_the_known_restore_targets_are_accepted() {
         for t in [

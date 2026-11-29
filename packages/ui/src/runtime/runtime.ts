@@ -54,24 +54,24 @@ export type RuntimeDeps = {
   terminals: TerminalHost;
   /** terminal だけはランタイムが自分で処理するので、ここへは渡らない。 */
   focus?: (target: Exclude<FocusTarget, 'terminal'>) => void;
-  /** 窓が前面に来たことを知らせる。返り値で購読を外す。 */
+  /** ウィンドウが前面に来たことを知らせる。返り値で購読を外す。 */
   onWindowFocus?: (cb: () => void) => () => void;
   /**
-   * 頁を閉じる間際（pagehide と beforeunload。再読み込みも含む）を知らせる。返り値で購読を外す。
+   * ページを閉じる間際（pagehide と beforeunload。再読み込みも含む）を知らせる。返り値で購読を外す。
    * スマホの解除の「元に戻す」を待っている間に閉じたら、その解除をすぐ送る（runtime/cloudMember.ts の flushPending）。
    */
   onPageHide?: (cb: () => void) => () => void;
   /**
-   * 頁が見える状態に戻ったこと（document の visibilitychange で visible）を知らせる。返り値で購読を外す。
-   * 隠れていた窓を前に出しただけでは focus が来ないことがあるので、通知の許可の読み直しはこちらでも行う。
+   * ページが見える状態に戻ったこと（document の visibilitychange で visible）を知らせる。返り値で購読を外す。
+   * 隠れていたウィンドウを前に出しただけでは focus が来ないことがあるので、通知の許可の読み直しはこちらでも行う。
    */
   onWindowVisible?: (cb: () => void) => () => void;
   /**
-   * 頁が隠れたこと（document の visibilitychange で hidden）を知らせる。返り値で購読を外す。
+   * ページが隠れたこと（document の visibilitychange で hidden）を知らせる。返り値で購読を外す。
    * ほかの PC の会話の見張りは、隠れている間は外し、見えたら（onWindowVisible か onWindowFocus）張り直す。
    */
   onWindowHidden?: (cb: () => void) => () => void;
-  /** 窓が前面を離れたことを知らせる。返り値で購読を外す。見ている会話の知らせ（runtime/viewing.ts）を外すのに使う。 */
+  /** ウィンドウが前面を離れたことを知らせる。返り値で購読を外す。見ている会話の知らせ（runtime/viewing.ts）を外すのに使う。 */
   onWindowBlur?: (cb: () => void) => () => void;
   /**
    * 状態の変化を画面へ出す。
@@ -80,18 +80,18 @@ export type RuntimeDeps = {
    */
   present?: (commit: () => void, prev: State, next: State) => void;
   /**
-   * 窓の外へ入力待ちを知らせる口（runtime/notifier.ts）。
+   * ウィンドウの外へ入力待ちを知らせる口（runtime/notifier.ts）。
    * 無ければ通知もバッジも出さない。
    */
   notifier?: Notifier;
   /**
-   * デスクトップの殻に頼む口。殻の中でだけ渡り、ブラウザでは無い。
+   * デスクトップの Rust 側に頼む口。デスクトップアプリの中でだけ渡り、ブラウザでは無い。
    * 画面はこの有無で、「ログを開く」「再起動」を出すか、ログの場所のコピーと文の案内に落とすかを決める。
    */
   desktop?: DesktopBridge | null;
   /** アプリに同梱したリリースノート（lib/releaseNotesBundle.ts）。設定の履歴と更新後の知らせに使う。無ければ出さない。 */
   releaseNotes?: ReleaseNote[];
-  /** 窓が前にあるか。git の表示の周期が見る。無ければ document.visibilityState を読む。テストが差し替える口である。 */
+  /** ウィンドウが前にあるか。git の表示の周期が見る。無ければ document.visibilityState を読む。テストが差し替える口である。 */
   visible?: () => boolean;
   /** クリップボードに書く。無ければ navigator.clipboard を使う。テストが差し替える口である。 */
   clipboard?: (text: string) => Promise<void>;
@@ -111,7 +111,7 @@ export type Runtime = {
   start(): void; stop(): void;
 };
 
-/** 通知の許可を読み直す間隔の下限。窓に戻ると focus と visibilitychange が続けて来るので、まとめて 1 度にする。 */
+/** 通知の許可を読み直す間隔の下限。ウィンドウに戻ると focus と visibilitychange が続けて来るので、まとめて 1 度にする。 */
 export const NOTIFY_RECHECK_MS = 2000;
 /** 検索の結果から開くとき、跳び先より前にどれだけ（seq の幅）読むか。跳び先の前の文脈が見える程度にする。 */
 const AROUND_BEFORE = 100;
@@ -147,26 +147,26 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   // React が読む状態。present が commit を呼ぶまで、前に描いた state のままでいる。
   // 遷移の計算は常に最新の state で行い、描く側だけを遅らせる。
   let shown = state;
-  // 殻の有無は起動の時に決まり、あとで変わらない。
+  // デスクトップアプリの有無は起動の時に決まり、あとで変わらない。
   let store: Store = { ...initialStore(), desktop: deps.desktop != null, canRestoreHistory: typeof deps.desktop?.restoreConfigHistory === 'function' };
   const listeners = new Set<() => void>();
   const notify = () => { heldStore = false; for (const l of listeners) l(); };
   const commit = () => { if (shown !== state) { shown = state; notify(); } };
-  /** 窓が前にあるか（document.visibilityState）。git の表示の周期と、配信を画面へ出すかが見る。 */
+  /** ウィンドウが前にあるか（document.visibilityState）。git の表示の周期と、配信を画面へ出すかが見る。 */
   const visible = deps.visible ?? (() => typeof document === 'undefined' || document.visibilityState !== 'hidden');
   /**
    * 隠れている間に Store が変わったのに、画面へまだ知らせていないか（2026-10-14、0.6.1）。
    * 隠れている間の配信は Store に当てる（Mediator の入力待ちの知らせは今までどおり動く）が、React へは知らせない。
-   * 見えたときに 1 回だけ知らせて、まとめて描かせる。最小化した窓や裏のタブで、配信のたびに画面全体を描き直さないためである。
+   * 見えたときに 1 回だけ知らせて、まとめて描かせる。最小化したウィンドウや裏のタブで、配信のたびに画面全体を描き直さないためである。
    * 画面の移り変わり（commit）は隠れていても知らせる。通知を押して開いた画面などを、見えた瞬間に出すためである。
    * 溜めたものは、見えたとき（onWindowVisible）と前面に来たとき（onWindowFocus）に出す。
    */
   let heldStore = false;
-  // 前面にある窓は、visibilityState が hidden と言っても溜めない（当てにならない WebView があっても、見ている画面を止めない）。
+  // 前面にあるウィンドウは、visibilityState が hidden と言っても溜めない（当てにならない WebView があっても、見ている画面を止めない）。
   const focused = (): boolean => typeof document !== 'undefined' && document.hasFocus();
   const notifyStore = () => { if (visible() || focused()) notify(); else heldStore = true; };
   const releaseStore = () => { if (heldStore) notify(); };
-  /** 裏にある間に増えた未読は送っていないので、窓が前に出たら、開いているセッションの分を送り直す。 */
+  /** 裏にある間に増えた未読は送っていないので、ウィンドウが前に出たら、開いているセッションの分を送り直す。 */
   const resendSeen = () => {
     const id = state.screen.name === 'session' ? state.screen.id : null;
     if (id && id !== state.unreadKept && (store.sessions[id]?.unread?.count ?? 0) > 0) deps.api.markSeen(id).catch(fail);
@@ -220,7 +220,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   };
   /**
    * 時刻つきの Paused が、その時刻を過ぎたら Mediator へ届ける（mediator/returnDue.ts）。
-   * ストアが変わるたびと、次の戻る時点に入れた予約と、窓が前面に戻ったときに見直す。
+   * ストアが変わるたびと、次の戻る時点に入れた予約と、ウィンドウが前面に戻ったときに見直す。
    * 予約は次の時点が変わったときだけ入れ直す。ストアは本文が伸びるたびに変わるので、そのたびに積むと予約が溜まる。
    * 予約は取り消せないので、古い予約は世代の番号で空振りさせる。
    */
@@ -248,7 +248,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   }
   /**
    * 通知センターに残してよい知らせの顔ぶれ（mediator/notify.ts の notifyKeep）を、変わったときだけ notifier へ渡す。
-   * 残っていない顔ぶれの知らせは、殻（notify_prune）が通知センターから外す。
+   * 残っていない顔ぶれの知らせは、Rust 側（notify_prune）が通知センターから外す。
    * bootstrap の前はセッションが空で、何も待っていないように見える。そこで渡すと、まだ待っている知らせまで外してしまう。
    * bootstrap の後の最初の 1 回は必ず渡す。前の起動の間に出して、もう待っていない知らせを外すためである。
    * 通知を受け取らない設定でも渡す。外すだけなので、受け取らないにする前に出た知らせが残らない。
@@ -264,9 +264,9 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     notifier.prune(keep);
   }
   /**
-   * 通知を受け取るか（store.notify.on）を、変わったときだけ殻へ伝える（notifier.feed）。
-   * デスクトップでは入力待ちと使用制限の通知をサーバが決めて殻が出すので、殻はこの値で出すかを決める（runtime/notifier.ts の serverFed）。
-   * 頁が伝えるまで殻は出さない。受け取ると決まった時点で伝わる。
+   * 通知を受け取るか（store.notify.on）を、変わったときだけ Rust 側へ伝える（notifier.feed）。
+   * デスクトップでは入力待ちと使用制限の通知をサーバが決めて Rust 側が出すので、Rust 側はこの値で出すかを決める（runtime/notifier.ts の serverFed）。
+   * ページが伝えるまで Rust 側は出さない。受け取ると決まった時点で伝わる。
    */
   let feedOn: boolean | null = null;
   function syncFeed(): void {
@@ -278,12 +278,12 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   }
   const notifier = deps.notifier;
   /**
-   * アプリの自動更新（runtime/updater.ts）。殻の中でだけ作る。
+   * アプリの自動更新（runtime/updater.ts）。デスクトップアプリの中でだけ作る。
    * 段階は Store の update に置き、変わったら画面へ出す。
    */
   /**
    * クラウド同期への参加と、PC の一覧と解除と、この PC の参加の解除（runtime/cloudMember.ts）。
-   * 一覧はブラウザでも取る。参加と解除は殻の中でだけ働く（ブラウザでは画面がコマンドを案内する）。
+   * 一覧はブラウザでも取る。参加と解除はデスクトップアプリの中でだけ働く（ブラウザでは画面がコマンドを案内する）。
    */
   const cloudMember = createCloudMemberRunner({
     bridge: deps.desktop?.cloud ?? null,
@@ -325,7 +325,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     delivered: (sessionId) => dispatch({ kind: 'runtime', event: { type: 'peerAnswer.delivered', sessionId } }),
     t: () => tr(),
   });
-  /** 統括の柱の読み込みと送信（runtime/orchestrator.ts）。本文が伸びたら、下の applyServerEvent のあとで読み直す。 */
+  /** 統括のパネルの読み込みと送信（runtime/orchestrator.ts）。本文が伸びたら、下の applyServerEvent のあとで読み直す。 */
   const orchestrator = createOrchestratorRunner({
     sessionId: () => store.settings?.orchestrator?.sessionId ?? null,
     events: (id, q) => deps.api.events(id, q),
@@ -365,12 +365,12 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   const tr = () => translatorOf(store);
   const failWith = (what: string, e: unknown) => dispatch({ kind: 'runtime', event: { type: 'api.failed', message: `${what}: ${errMsg(e)}` } });
   /**
-   * 準備の確かめを取りに行く。設定画面の検証と、ホームの帯の始める前の確認が同じ値を読む。
+   * 準備の確かめを取りに行く。設定画面の検証と、ホームのバナーの始める前の確認が同じ値を読む。
    * Claude Code との互換にずれがあれば、続けてずれの中身（GET /api/compat）も取る。止めた機能の一覧は常に出すので（A4）、開くのを待たない。
    * ずれが無ければ、前に取った中身を捨てる。compat の無い古いサーバの答えでは取りに行かない。
    * 要求には番号を振り、最新の要求の答えだけを取る（検索の searchSeq と同じ作り）。
    * 答えが順番を違えて着いても、古い答えが新しい答えを上書きせず、古い答えに続けて取ったずれの中身も入れない。
-   * 前の答えで帯に直すものがあり、この答えでは無くなっていたら、そろったことをトーストで 1 回知らせる（設計書 2.11.4）。
+   * 前の答えでバナーに直すものがあり、この答えでは無くなっていたら、そろったことをトーストで 1 回知らせる（設計書 2.11.4）。
    * 前の答えが無い（起動して最初に取った）ときは、そろったのではなく、はじめから問題が無いので知らせない。
    */
   const loadReadiness = () => {
@@ -515,12 +515,12 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       }
     }
   }
-  /** 状態を取り直し、そこから決まる件数のある中身を取り直す。適用と戻しは殻が行い、サーバは次の周期まで知らないので、済んだらすぐ呼ぶ。 */
+  /** 状態を取り直し、そこから決まる件数のある中身を取り直す。適用と戻しは Rust 側が行い、サーバは次の周期まで知らないので、済んだらすぐ呼ぶ。 */
   function refreshConfigSync(): void {
     deps.api.configSyncState().then((c) => { setStore({ ...store, configSync: c }); loadConfigDetail(configPartsToLoad(c)); }).catch(fail);
   }
   /**
-   * 殻の結果（適用または戻し）を知らせにする。
+   * Rust 側の結果（適用または戻し）を知らせにする。
    * applied と restored は済んだので状態を取り直す。cancelled、none、busy、failed は書いていないので、そのまま文を知らせる（失敗だけ赤）。
    */
   function shellOutcome(r: { status: string; message: string | null }, fromDialog: boolean): void {
@@ -530,15 +530,15 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     if (fromDialog) dispatch({ kind: 'runtime', event: { type: 'configSync.done', close: wrote } });
   }
   /**
-   * 選んだ項目を指示書にして、殻のネイティブの確認へ進む。entries が null なら、いまある指示書をそのまま使う。
-   * ブラウザには殻が無いので、指示書を書いたところで止め、画面の「適用の待ち」の行が hangar config apply を案内する。
+   * 選んだ項目を指示書にして、Rust 側のネイティブの確認へ進む。entries が null なら、いまある指示書をそのまま使う。
+   * ブラウザにはデスクトップアプリが無いので、指示書を書いたところで止め、画面の「適用の待ち」の行が hangar config apply を案内する。
    */
   function applyConfigSync(entries: ConfigApplyOrderEntryIn[] | null): void {
     const t = translatorOf(store);
     void (async () => {
       try {
         const order = entries ? await deps.api.configPutOrder(entries) : null;
-        // Hangar の設定はサーバが PUT の場で書き、指示書から外す。外したあと何も残らなければ、殻は「適用内容がありません」と断るので呼ばない。
+        // Hangar の設定はサーバが PUT の場で書き、指示書から外す。外したあと何も残らなければ、Rust 側は「適用内容がありません」と断るので呼ばない。
         if (order && order.items.length === 0) {
           toast(t('configTargetsUi.toast.prefsApplied'));
           refreshConfigSync();
@@ -567,7 +567,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   function runEffect(e: Effect): void {
     switch (e.kind) {
       // 履歴を動かすだけで、行き先はハッシュの変化として戻ってくる。
-      // ただしアプリの最初の頁より前へは戻らない。デスクトップではその手前がサーバの起動を待つ頁で、戻ると詰む。
+      // ただしアプリの最初のページより前へは戻らない。デスクトップではその手前がサーバの起動を待つページで、戻ると詰む。
       case 'history.go':
         if (e.delta < 0 && deps.location.depth() <= 0) return;
         deps.location.go(e.delta);
@@ -595,7 +595,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           for (const tab of gone.tabs) dispatch({ kind: 'server', event: { type: 'tab.upsert', tab } });
           // 同期の状態と端末の一覧は applyBootstrap が Store に入れてある。画面は Store から読むので、イベントにして流し直さない。
           dispatch({ kind: 'runtime', event: { type: 'hash.changed', route: parseRoute(deps.location.getHash()) } });
-          // ホームの帯は、直すものがあれば始める前の確認を出す。誰にでも出すので、起動のたびにその中身を取りに行く（遅れは 1 回の which の数回分）。
+          // ホームのバナーは、直すものがあれば始める前の確認を出す。誰にでも出すので、起動のたびにその中身を取りに行く（遅れは 1 回の which の数回分）。
           loadReadiness();
           loadSetupGuide();
           loadOpencodeStatus();
@@ -639,7 +639,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           else if (cur!.total > cur!.items.length && !cur!.olderDone) { q = { beforeSeq: lo, agentId: view.agentId }; older = true; }
           else return;
         } else {
-          // 追記が届いた（か、真ん中の頁から開いた本文の後ろを読み足す）。持っている中でいちばん新しい seq の次から前向きに読み、末尾に足す。
+          // 追記が届いた（か、真ん中のページから開いた本文の後ろを読み足す）。持っている中でいちばん新しい seq の次から前向きに読み、末尾に足す。
           q = { fromSeq: have ? hi + 1 : 0, agentId: view.agentId };
         }
         // 古い側の印は、利用者が押した遡り（-1）のときだけ立てる。追記の読み込みで目次のボタンを動かさない。
@@ -816,7 +816,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       case 'api.peers': deps.api.peers().then((r) => setStore({ ...store, peers: r.peers })).catch(() => {}); return;
       case 'api.workspaceDirs': deps.api.workspaceDirs().then((dirs) => setStore(applyWorkspaceDirs(store, dirs))).catch(() => setStore(applyWorkspaceDirs(store, []))); return;
       case 'desktop.setup': {
-        // ブラウザには殻が無い。画面はその場合ボタンの代わりにコマンドを出すので、ここへは来ないが、来ても何もしない。
+        // ブラウザにはデスクトップアプリが無い。画面はその場合ボタンの代わりにコマンドを出すので、ここへは来ないが、来ても何もしない。
         const shell = deps.desktop;
         const done = () => dispatch({ kind: 'runtime', event: { type: 'setup.done', target: e.target } });
         if (!shell) { done(); return; }
@@ -864,7 +864,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         deps.api.dismissInterrupted(e.runIds, e.dismissed).then((r) => setStore(applyServerEvent(store, { type: 'interrupted.update', interrupted: r.interrupted }))).catch(fail);
         return;
       case 'api.markSeen':
-        // 開いて見ている間に増えた分（ifFront）は、窓が前にあるときだけ送る。裏にある間は、前に出たとき（resendSeen）に送り直す。
+        // 開いて見ている間に増えた分（ifFront）は、ウィンドウが前にあるときだけ送る。裏にある間は、前に出たとき（resendSeen）に送り直す。
         if (e.ifFront && !visible()) return;
         deps.api.markSeen(e.sessionId).catch(fail);
         return;
@@ -934,8 +934,8 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         return;
       case 'toast': dispatch({ kind: 'server', event: { type: 'toast', level: e.level, message: e.message } }); return;
       case 'notify.waiting': {
-        // デスクトップでは、入力待ちの通知はサーバが決めて殻が出す。頁が呼ぶと 2 回出る（runtime/notifier.ts の serverFed）。
-        // 窓が前にあるときは右下のカードで足りる。
+        // デスクトップでは、入力待ちの通知はサーバが決めて Rust 側が出す。ページが呼ぶと 2 回出る（runtime/notifier.ts の serverFed）。
+        // ウィンドウが前にあるときは右下のカードで足りる。
         if (!notifier || notifier.serverFed || !store.notify.on || !notifier.background()) return;
         const s = store.sessions[e.sessionId];
         if (!s) return;
@@ -944,13 +944,13 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           notifier.show({ sessionId: s.id, title: s.name ?? tr()('common.label.noName'), body: permissionNoticeText(tr(), s.permission ?? null), kind: 'waiting' });
           return;
         }
-        // 問いの文が無ければ印（bare）を付ける。殻が問いの文を少し待ち、届けば 1 回にまとめて出す。
+        // 問いの文が無ければ印（bare）を付ける。Rust 側が問いの文を少し待ち、届けば 1 回にまとめて出す。
         const question = s.activity?.question;
         notifier.show({ sessionId: s.id, title: s.name ?? tr()('common.label.noName'), body: question ?? noQuestionText(tr()), kind: 'waiting', ...(question ? {} : { bare: true }) });
         return;
       }
       case 'notify.return': {
-        // 窓が前にあるときは OS の通知は出さない（ホームの帯の要対応に行がある）。
+        // ウィンドウが前にあるときは OS の通知は出さない（ホームのバナーの要対応に行がある）。
         if (!notifier || !store.notify.on || !notifier.background()) return;
         const s = store.sessions[e.sessionId];
         if (!s) return;
@@ -1034,7 +1034,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         // 閉じた状態を書いた経路を残す（#616）。開いた方への書き込みは控えない。
         if (e.key === SIDEBAR_KEY && e.value === true) deps.storage.set(SIDEBAR_TRACE_KEY, traceOf(true, clock()));
         return;
-      // 前面化は静かに失敗させる。窓を触るたびに赤い通知が出ると邪魔になる。
+      // 前面化は静かに失敗させる。ウィンドウを触るたびに赤い通知が出ると邪魔になる。
       case 'api.syncFocus': deps.api.syncFocus().catch(() => {}); return;
       case 'api.resumeHere':
         deps.api.resumeHere(e.sessionId, e.overwrite).then(launched).catch((err: unknown) => {
@@ -1064,14 +1064,14 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       case 'api.configSyncLoad': loadConfigDetail(e.parts); return;
       case 'api.configSyncApply': applyConfigSync(e.entries); return;
       case 'api.configSyncRestore': {
-        // ブラウザでは殻が無い。画面は、その場合は戻すボタンの代わりにコマンドを出すので、ここへは来ない。
+        // ブラウザではデスクトップアプリが無い。画面は、その場合は戻すボタンの代わりにコマンドを出すので、ここへは来ない。
         const shell = deps.desktop;
         if (!shell) return;
         shell.restoreConfigSync(e.name, e.target).then((r) => shellOutcome(r, false)).catch((err: unknown) => failWith(tr()('runtime.shell.restoreFailed'), err));
         return;
       }
       case 'api.configSyncRestoreHistory': {
-        // 殻が履歴の戻しを持たないとき、画面は戻す入口を出さないので、ここへは来ない。
+        // Rust 側が履歴の戻しを持たないとき、画面は戻す入口を出さないので、ここへは来ない。
         const restore = deps.desktop?.restoreConfigHistory;
         if (!restore) return;
         restore.call(deps.desktop, e.history, e.item ?? undefined).then((r) => shellOutcome(r, false)).catch((err: unknown) => failWith(tr()('runtime.shell.restoreFailed'), err));
@@ -1130,7 +1130,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   }
 
   /**
-   * 窓が前面に戻ったときに、通知の許可を読み直す。
+   * ウィンドウが前面に戻ったときに、通知の許可を読み直す。
    * 許可は hangar の外（システム設定、ブラウザの設定）で変わるので、起動とスイッチだけでは追い付かない。
    * 利用者が受け取ると選んでいれば（NOTIFY_KEY、選んでいなければ環境の既定）、許されたら受け取るに戻し、切られたら受け取らないにする。
    * 受け取っていたのに切られたときだけ、許可の仕方を知らせる。
@@ -1156,7 +1156,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   }
 
   /**
-   * git の表示の取り方（runtime/gitWatch.ts）。見えている行と実行中のセッションを、まとめて取り、窓が前にある間は周期で取り直す。
+   * git の表示の取り方（runtime/gitWatch.ts）。見えている行と実行中のセッションを、まとめて取り、ウィンドウが前にある間は周期で取り直す。
    */
   const gitWatch = createGitWatch({
     fetch: (ids) => deps.api.gitSessions(ids),
@@ -1169,11 +1169,11 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   });
 
   /**
-   * 開いているプロジェクト画面のブランチと worktree を読み直す（git の表示の周期と、窓が前に戻ったとき）。
+   * 開いているプロジェクト画面のブランチと worktree を読み直す（git の表示の周期と、ウィンドウが前に戻ったとき）。
    * 画面が開いたときに読むのは ProjectScreen で、ここは開いたままの画面が古くならないようにする役である。
    * この PC にパスの無いプロジェクトとクイックセッションは読まない（ProjectScreen と同じ）。
    * 裏の読み直しなので、失敗は通知カードにしない（30 秒ごとに同じ通知カードが積もる）。開いたときの読み込みの失敗は、今までどおり通知カードにする。
-   * プロジェクトが無い（404）と分かったら、画面の外（別の窓、CLI、同期）で一覧から削除されたので、Store から外す。
+   * プロジェクトが無い（404）と分かったら、画面の外（別のウィンドウ、CLI、同期）で一覧から削除されたので、Store から外す。
    * 外すと一覧から消え、開いている画面は「プロジェクトが見つかりません」の面になり、それ以後は読まない。
    */
   function reloadProjectGit(): void {
@@ -1223,7 +1223,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     const indexDone = input.kind === 'server' && indexFinishedBy(store, input.event);
     // 同期で降りた、この PC に場所を持ったことが無いプロジェクトか。これも、当てる前の Store でしか分からない（初めて見る id かどうか）。
     // 起動の読み込み（bootstrap）で入るものは project.upsert では届かないので、ここには来ない。読み込みが済む前に届いたものも数えない。
-    // 統括が新しい会話に切り替わったか。Store は前の会話の本文を捨てるので、柱を開いたことがあれば新しい会話を読み直す。
+    // 統括が新しい会話に切り替わったか。Store は前の会話の本文を捨てるので、パネルを開いたことがあれば新しい会話を読み直す。
     const orchReload = input.kind === 'server' && input.event.type === 'settings.changed' && store.orchestrator.loaded && (store.settings?.orchestrator?.sessionId ?? null) !== (input.event.settings.orchestrator?.sessionId ?? null);
     const arrivedId = input.kind === 'server' && input.event.type === 'project.upsert' && arrivedFromSync(store, input.event.project) ? input.event.project.id : null;
     if (input.kind === 'server') {
@@ -1239,7 +1239,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       // 見張りの途中で Worker の版が足りなくなった（reason が worker-outdated）会話は、間を空けて開き直す。
       // 全ターンの数（turnCount）が変わった会話は、目次を頼み直す（noteUpdate が見分ける）。
       if (input.event.type === 'peerChat.update') peerChat.noteUpdate(input.event.sessionId);
-      // 統括の本文が伸びた。柱が見せる会話と記録を読み直す（柱を開いたことがある間だけ。load は会話が無ければ何もしない）。
+      // 統括の本文が伸びた。パネルが見せる会話と記録を読み直す（パネルを開いたことがある間だけ。load は会話が無ければ何もしない）。
       if (input.event.type === 'transcript.appended' && input.event.sessionId === store.settings?.orchestrator?.sessionId && store.orchestrator.loaded) void orchestrator.run({ op: 'load' });
       if (orchReload) void orchestrator.run({ op: 'load' });
       // 本文が伸びたセッションは、サブエージェントが増えているかもしれない。
@@ -1328,15 +1328,15 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           }, () => {});
         }
         // 通知を押したら、そのセッションを開いてターミナルにフォーカスする。
-        // 窓を前に出すのは notifier の役目である。
+        // ウィンドウを前に出すのは notifier の役目である。
         unsubNotify = notifier.onOpen((id) => dispatch({ kind: 'action', action: { type: 'session.open', id, focus: 'terminal' } }));
-        // 参加リクエストの通知を押したら、設定のクラウド同期を開き、承認の欄の今の状態を取り直す（殻の window.__hangarOpenJoin）。
+        // 参加リクエストの通知を押したら、設定のクラウド同期を開き、承認の欄の今の状態を取り直す（Rust 側の window.__hangarOpenJoin）。
         unsubJoin = notifier.onOpenJoin?.(() => {
           dispatch({ kind: 'action', action: { type: 'nav.go', to: { name: 'settings', at: 'cloud' } } });
           cloudMember.run({ op: 'load' });
         }) ?? null;
       }
-      // 更新の確認（起動したときに 1 度、その後は数時間おき）。殻が updater を持たなければ何もしない。
+      // 更新の確認（起動したときに 1 度、その後は数時間おき）。Rust 側が updater を持たなければ何もしない。
       updater?.start();
       ws = deps.ws({
         onOpen: () => {

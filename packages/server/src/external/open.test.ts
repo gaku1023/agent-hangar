@@ -80,7 +80,7 @@ describe('openInTerminalApp', () => {
   });
   it('ディレクトリを開くとき、iterm は cd を書いた .command を実行させる（シェルの構文を直に渡さない）', async () => {
     // iTerm2 は command を語に割って起こすだけで、シェルを通さない。
-    // 「cd … && exec …」を直に渡すと cd が実行ファイルとして起こされ、窓ごと開かない。
+    // 「cd … && exec …」を直に渡すと cd が実行ファイルとして起こされ、ウィンドウごと開かない。
     await openDirInTerminalApp({ home, dir: "/w/al pha/it's", app: 'iterm', exec: exec() });
     const script = calls[0]!.args[1]!;
     const command = JSON.parse(script.split('create window with default profile command ')[1]!.split('\n')[0]!) as string;
@@ -90,7 +90,7 @@ describe('openInTerminalApp', () => {
     // .command は Terminal.app の経路と同じもので、shell の決め方も同じ。
     expect(fs.readFileSync(file, 'utf8')).toBe(`#!/usr/bin/env bash\ncd '/w/al pha/it'\\''s' && exec "\${SHELL:-/bin/zsh}" -l\nexit\n`);
   });
-  it('iterm が窓を作れなかったとき（osascript が missing value を返す）も Terminal.app に落とす', async () => {
+  it('iterm がウィンドウを作れなかったとき（osascript が missing value を返す）も Terminal.app に落とす', async () => {
     const failing: Exec = async (cmd, args) => {
       calls.push({ cmd, args });
       return { code: 0, stdout: cmd === 'osascript' ? 'missing value\n' : '', stderr: '' };
@@ -99,7 +99,7 @@ describe('openInTerminalApp', () => {
     expect(r).toEqual({ app: 'terminal', fellBack: true });
     expect(calls.map((c) => c.cmd)).toEqual(['osascript', 'open']);
   });
-  it('iterm の窓が作れたとき（window id を返す）は落とさない', async () => {
+  it('iterm のウィンドウが作れたとき（window id を返す）は落とさない', async () => {
     const ok: Exec = async (cmd, args) => {
       calls.push({ cmd, args });
       return { code: 0, stdout: 'window id 20104\n', stderr: '' };
@@ -135,10 +135,10 @@ describe('openInTerminalApp（Windows）', () => {
     await openInTerminalApp({ home, tmuxPath: 'C:\\Program Files\\psmux\\psmux.exe', tmuxName: '作業 1;2', app: 'windowsTerminal', exec: winExec() });
     expect(seen[0]!.args).toEqual(['-w', '0', 'new-tab', '--title', '作業 1\\;2', '--suppressApplicationTitle', '--', 'C:\\Program Files\\psmux\\psmux.exe', 'attach', '-t', '=作業 1\\;2']);
   });
-  it('既定のターミナルは cmd /c start で新しい窓を開き、パスと名前を二重引用符で包む', async () => {
+  it('既定のターミナルは cmd /c start で新しいウィンドウを開き、パスと名前を二重引用符で包む', async () => {
     const r = await openInTerminalApp({ home, tmuxPath: 'C:\\Program Files\\psmux\\psmux.exe', tmuxName: '日本語 の セッション', app: 'windowsDefault', exec: winExec() });
     expect(r).toEqual({ app: 'windowsDefault', fellBack: false });
-    // start の最初の引用は窓の題名と読まれる。題名を渡さないときは tmux の名前を置く（空にすると窓の題名が実行ファイルのパスになる）。
+    // start の最初の引用はウィンドウの題名と読まれる。題名を渡さないときは tmux の名前を置く（空にするとウィンドウの題名が実行ファイルのパスになる）。
     // 引数は Node に引用させず、そのまま cmd.exe に渡す（Node の \" は cmd.exe に通じない）。
     expect(seen).toEqual([{
       cmd: 'cmd.exe',
@@ -165,7 +165,7 @@ describe('openInTerminalApp（Windows）', () => {
     await expect(openInTerminalApp({ home, tmuxPath: PSMUX, tmuxName: 'a\nb', app: 'windowsTerminal', exec: winExec() })).rejects.toThrow(/開けません/);
     expect(seen).toEqual([]);
   });
-  // 題名を付けないと、Windows Terminal のタブも既定のターミナルの窓も、起こした実行ファイルのフルパスが題名になる。
+  // 題名を付けないと、Windows Terminal のタブも既定のターミナルのウィンドウも、起こした実行ファイルのフルパスが題名になる。
   it('題名を渡すと、Windows Terminal は --title と --suppressApplicationTitle で、既定のターミナルは start の最初の引用で付ける', async () => {
     const tmuxPath = 'C:\\Program Files\\psmux\\psmux.exe';
     await openInTerminalApp({ home, tmuxPath, tmuxName: 'hangar-x', title: '日本語 の 作業 1;2', app: 'windowsTerminal', exec: winExec() });
@@ -262,8 +262,8 @@ describe('execFile', () => {
   });
 });
 
-// 外のターミナルを起こす経路では、起こしたもの（cmd.exe の start が起こした窓、wt.exe が起こした窓）が、
-// 子の出力の管を受け継いで握り続ける。execFile は管が閉じるまで（窓を閉じるか、30 秒のタイムアウトまで）返らない。
+// 外のターミナルを起こす経路では、起こしたもの（cmd.exe の start が起こしたウィンドウ、wt.exe が起こしたウィンドウ）が、
+// 子の出力の管を受け継いで握り続ける。execFile は管が閉じるまで（ウィンドウを閉じるか、30 秒のタイムアウトまで）返らない。
 // 返らない間は HTTP の応答も返らず、Windows Terminal が無かった知らせ（fellBack）が画面に出ない（rc.6 の Windows の実機で見つけた）。
 // untilExit は、子が終われば、孫が管を握っていても返す。sh の & は、管を受け継いだ孫を残して子だけを終わらせる、同じ形を作る。
 describe('execFile の untilExit', () => {
@@ -289,16 +289,16 @@ describe('execFile の untilExit', () => {
   });
 });
 
-// 実物の cmd.exe の start で、窓を開いて残るもの（ping、約 7 秒）を起こす。既定のターミナルで開くときと同じ形である。
+// 実物の cmd.exe の start で、ウィンドウを開いて残るもの（ping、約 7 秒）を起こす。既定のターミナルで開くときと同じ形である。
 describe.skipIf(process.platform !== 'win32')('cmd.exe の start（実物）', () => {
   const line = ['/d', '/v:off', '/s', '/c', '"start "hangar-test" ping -n 8 127.0.0.1"'];
-  it('untilExit を付けると、start が起こした窓の終わりを待たずに返す', async () => {
+  it('untilExit を付けると、start が起こしたウィンドウの終わりを待たずに返す', async () => {
     const t0 = Date.now();
     const r = await execFile('cmd.exe', line, { verbatim: true, untilExit: true });
     expect(r.code).toBe(0);
     expect(Date.now() - t0).toBeLessThan(4000);
   });
-  it('untilExit を付けないと、start が起こした窓が終わるまで返らない（直す前の形）', async () => {
+  it('untilExit を付けないと、start が起こしたウィンドウが終わるまで返らない（直す前の形）', async () => {
     const t0 = Date.now();
     expect((await execFile('cmd.exe', line, { verbatim: true })).code).toBe(0);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(5000);
@@ -337,7 +337,7 @@ describe('openInEditor', () => {
 
 // Windows の VS Code の code は code.cmd で、Node は .cmd をシェル無しでは起こせない。
 describe('openInEditor（Windows の code.cmd）', () => {
-  // Windows では、起こした VS Code の窓が cmd.exe の出力の管を受け継ぐので、子が終わったら返す（untilExit）。
+  // Windows では、起こした VS Code のウィンドウが cmd.exe の出力の管を受け継ぐので、子が終わったら返す（untilExit）。
   it('.cmd はシェル越しに、パスを引用符で包んで起こし、子が終われば返す', async () => {
     const seen: { cmd: string; args: string[]; shell: boolean | undefined; untilExit: boolean | undefined }[] = [];
     const fake: Exec = async (cmd, args, opts) => { seen.push({ cmd, args, shell: opts?.shell, untilExit: opts?.untilExit }); return { code: 0, stdout: '', stderr: '' }; };

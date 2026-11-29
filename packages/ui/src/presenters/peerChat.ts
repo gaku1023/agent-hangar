@@ -18,7 +18,7 @@ import { peerChatDeviceName } from './peerChatDevice.ts';
 /** 会話の中の確認の 1 行。手元の会話のフォルダの信頼の確認も同じ形にして、PeerChatCard を使い回す。 */
 export type PeerChatAskRow = Extract<PeerChatRow, { kind: 'ask' }>;
 /**
- * 許可と質問の確認の部品（views/AskCard.tsx）が描く値。peer chat の列、本文の真上の帯、ホームの行で同じものを使う。
+ * 許可と質問の確認の部品（views/AskCard.tsx）が描く値。peer chat の列、本文の真上のバナー、ホームの行で同じものを使う。
  * hostOnly は、この画面から答えられない確認の案内の文（答えられる確認と、答えが付いた確認は null）。
  * secret は入力を伏せ字にし、答えの行に値を残さない。textKind・min・max は数の欄の確かめ。
  */
@@ -31,7 +31,7 @@ export type AskCardModel = {
 
 export type PeerChatRow =
   | { kind: 'user'; key: string; text: string; from: string | null }
-  | { kind: 'assistant'; key: string; text: string; /** 読み上げている発言（統括の柱）。左に印を出す。 */ speaking?: boolean }
+  | { kind: 'assistant'; key: string; text: string; /** 読み上げている発言（統括のパネル）。左に印を出す。 */ speaking?: boolean }
   | { kind: 'tool'; key: string; name: string; summary: string; ok: boolean }
   // 続けて呼んだ 2 本以上のツールのまとめ（本文の画面の「ツール呼び出し N 回」と同じ）。key は先頭のツールの key のままにし、2 本目が来ても入る動きを出し直さない。
   | { kind: 'tools'; key: string; label: string; failed: string | null; items: { key: string; name: string; summary: string; ok: boolean }[] }
@@ -178,7 +178,7 @@ function foldTools(rows: PeerChatRow[], t: Translate): PeerChatRow[] {
   return out;
 }
 
-/** 確認の部品（views/AskCard.tsx）が描く値にする。peer chat の列と、この PC の確認（本文の真上の帯、ホームの行）で共用する。 */
+/** 確認の部品（views/AskCard.tsx）が描く値にする。peer chat の列と、この PC の確認（本文の真上のバナー、ホームの行）で共用する。 */
 export function askModelOf(t: Translate, ask: PeerChatAsk, o: { text?: string | null; answered: string | null; hostOnly: string | null; pending: boolean; locked: boolean }): AskCardModel {
   return { askId: ask.askId, askKind: ask.kind, title: t(ask.tool === FOLDER_TRUST_TOOL ? 'stop.folder.trust' : ask.kind === 'permission' ? 'peerChat.ask.permission' : 'peerChat.ask.question'), reason: ask.title ?? null, header: ask.header ?? null, input: ask.input ?? o.text ?? null, options: ask.options, multi: ask.multi, allowText: ask.allowText, secret: ask.secret === true, textKind: ask.textKind ?? null, min: ask.min ?? null, max: ask.max ?? null, answered: o.answered, hostOnly: o.hostOnly, pending: o.pending, locked: o.locked };
 }
@@ -219,7 +219,7 @@ function statusOf(store: Store, sessionId: string, slice: PeerChatSlice): PeerCh
  */
 export function presentPeerChat(store: Store, sessionId: string, t: Translate): PeerChatView | null {
   const s = store.sessions[sessionId];
-  // 見張りの頼みが済む前も、読み込み中の殻を出す（読み取り専用の画面が 1 コマ見えてしまうのを避ける）。
+  // 見張りの頼みが済む前も、読み込み中の Rust 側を出す（読み取り専用の画面が 1 コマ見えてしまうのを避ける）。
   const slice = store.peerChat[sessionId] ?? emptySlice('');
   if (!isPeerChatCandidate(s) || slice.phase === 'fallback') return null;
   const device = peerChatDeviceName(store, s!, slice);

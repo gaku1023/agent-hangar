@@ -68,7 +68,7 @@ describe('リリースノートの開き閉じの動き', () => {
 });
 
 describe('見つけた版の行の操作', () => {
-  // リリースページは外へのリンクとして置き、殻が既定のブラウザで開く（runtime/anchorLinks.ts、#617）。
+  // リリースページは外へのリンクとして置き、Rust 側が既定のブラウザで開く（runtime/anchorLinks.ts、#617）。
   it('外へのページはリンクにし、ほかの操作はボタンで送る', () => {
     const href = 'https://github.com/gaku1023/agent-hangar/releases/tag/v1.5.0';
     const onAction = vi.fn();

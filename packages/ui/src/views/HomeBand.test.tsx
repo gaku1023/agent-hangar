@@ -137,13 +137,13 @@ describe('HomeBand の引き出し', () => {
     expect(screen.queryByRole('region', { name: '要対応' })).toBeNull();
     expect(screen.queryByRole('button', { name: '要対応 3' })).toBeNull();
     expect(screen.getByText('要対応').closest('.count-chip')).toHaveTextContent('要対応 3');
-    // 検索中であることは、件数だけになった錠剤が言う。帯の右端に注記は添えない。
+    // 検索中であることは、件数だけになった錠剤が言う。バーの右端に注記は添えない。
     expect(m.container.querySelector('.band-text')).toBeNull();
     act(() => m.rerender(busy, false));
     expect(screen.getByRole('region', { name: '要対応' })).toBeInTheDocument();
   });
 
-  it('帯の右端に、画面が渡した 1 行の注記を出せる', () => {
+  it('バーの右端に、画面が渡した 1 行の注記を出せる', () => {
     mount(busy, { note: '始める前の確認：6 つ中 3 つ' });
     expect(screen.getByText('始める前の確認：6 つ中 3 つ')).toBeInTheDocument();
   });
@@ -224,12 +224,12 @@ describe('HomeBand の始める前の確認（2.11.4）', () => {
     expect(chip).toHaveAttribute('aria-expanded', 'true');
     expect(chip.closest('.count-chip')).toHaveAttribute('data-tone', 'warn');
     expect(container.querySelector('.band-prog > span')).toHaveStyle({ width: '57%' });
-    // tmux と claude が揃っているので、帯の右端の文は出さない。引き出しの見出しに残りの件数も添えない。
+    // tmux と claude が揃っているので、バーの右端の文は出さない。引き出しの見出しに残りの件数も添えない。
     expect(container.querySelector('.band-text')).toBeNull();
     expect(container.querySelector('.drawer-h')).toHaveTextContent(/^セットアップの確認$/);
   });
 
-  it('足りない道具があれば、帯の右端にその名だけを出す', () => {
+  it('足りない道具があれば、バーの右端にその名だけを出す', () => {
     const noClaude: ReadinessDto = { ...READY, tools: { ...READY.tools, claude: { path: null, ok: false, problem: 'unset', version: null } } };
     const b = presentReadiness(noClaude, ja)!;
     const { container } = mount(none, { extra: [b.group], note: b.note });
@@ -504,7 +504,7 @@ describe('HomeBand の動き', () => {
 });
 
 describe('HomeBand の統括の未読', () => {
-  it('統括の行は統括の絵を先頭に置き、名前を押すと統括の柱を開く（会話の画面へは移らない）', () => {
+  it('統括の行は統括の絵を先頭に置き、名前を押すと統括のパネルを開く（会話の画面へは移らない）', () => {
     localStorage.removeItem('hangar.orchestrator.open');
     resetOrchestratorOpen();
     const orch = { id: 'o1', name: '統括', projectName: null, live: null, aside: false, latest: '許可を求めています', ago: '7 時間前', count: 1, orchestrator: 'current' as const };

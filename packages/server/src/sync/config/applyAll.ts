@@ -16,21 +16,21 @@ import { allTargets, targetOfId, type ConfigTarget } from './targets/index.ts';
 import type { TargetStore } from './targets/types.ts';
 
 /**
- * 適用の指示書を、項目の持ち主の対象ごとに分けて書く（CLI の hangar config apply と殻の命令が走らせる）。
+ * 適用の指示書を、項目の持ち主の対象ごとに分けて書く（CLI の hangar config apply と Rust 側の命令が走らせる）。
  *
  * 1. 指示書の項目を targetOfId で対象に振り分ける。持ち主のいない項目、枠だけの対象、書き方を持たない対象の項目があれば、何も書かずに断る。
  *    同じ write を持つ対象（claude と claude-keys2）は 1 回だけ呼ぶ。
  * 2. 全部の対象の見立て（planWrite と planOps）を先に作る。どれか 1 つでも書けない状態なら、何も書かずに断る。
  *    同じファイルを 2 つの対象が書くとき（settings.json を claude と claude-hooks が書く）、後の対象は前の対象の書いた後の中身を読んで見立てる。
- * 3. 承認の窓で見せた指紋（expect）を、全部の書く先で取り直して比べる。違えば何も書かない。
+ * 3. 承認ダイアログで見せた指紋（expect）を、全部の書く先で取り直して比べる。違えば何も書かない。
  * 4. 控えの置き場を全部作れるか確かめる。作れなければ何も書かない。
  * 5. 対象ごとに write を呼ぶ（各対象が自分の控えを取り、失敗したら自分を戻す）。
  *    途中の対象が失敗したら、先に書いた対象を、その世代から戻し、基準も適用の前へ戻す（どこか 1 つが書けなければ、全部書かない）。
  * 6. 全部書けたら、指示書を消す（指示書を消すのはここだけ。各対象の write は消さない）。
- * 7. 適用の履歴（config_history）に 1 行を書く。source を省くと manual（殻の命令と hangar config apply）として既読で書く。
+ * 7. 適用の履歴（config_history）に 1 行を書く。source を省くと manual（Rust 側の命令と hangar config apply）として既読で書く。
  */
 
-/** 承認の窓の見立て。どの対象に書くかを添える。 */
+/** 承認ダイアログの見立て。どの対象に書くかを添える。 */
 export type ApplyAllPlan = ApplyPlan & { targets: string[] };
 export type ApplyAllResult = ApplyResult & { generations: { target: string; name: string }[] };
 

@@ -110,7 +110,7 @@ describe('適用の指示書を読む', () => {
   });
 });
 
-describe('適用の見立て（殻の確認に出す件数と種類）', () => {
+describe('適用の見立て（Rust 側の確認に出す件数と種類）', () => {
   it('操作と種類ごとの件数、実行される指示、フックとコマンド実行の印を数える', () => {
     inbox('dev-b', [
       { id: 'file:skills/a/SKILL.md', kind: 'skills', content: 'a', marks: ['hooks'] },
@@ -496,7 +496,7 @@ describe('指示書の読み書きの補助', () => {
   });
 });
 
-describe('承認の窓に見せる中身（ファイルごとの差分）と、書く直前の確かめ', () => {
+describe('承認ダイアログに見せる中身（ファイルごとの差分）と、書く直前の確かめ', () => {
   function prepared(): void {
     write('commands/over.md', 'old\n');
     write('commands/del.md', 'bye\n');

@@ -24,7 +24,7 @@ export function openableUrl(text: string): string | null {
   }
 }
 
-/** 開く先。デスクトップ版は殻が既定のブラウザで開き、ブラウザで開いた UI では新しいタブで開く。 */
+/** 開く先。デスクトップ版は Rust 側が既定のブラウザで開き、ブラウザで開いた UI では新しいタブで開く。 */
 export function linkOpener(desktop: { openLink(url: string): Promise<void> } | null, open: (url: string, target: string, features: string) => unknown = (u, t, f) => window.open(u, t, f)): (url: string) => void {
   if (desktop) return (url) => { desktop.openLink(url).catch(() => {}); };
   return (url) => { open(url, '_blank', 'noopener,noreferrer'); };

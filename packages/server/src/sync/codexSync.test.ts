@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe('Codex の本文を上げる', () => {
-  it('本文の変化から 30 秒の窓で、rollout 全体を jsonl として上げ、台帳を thread の UUID で引く', async () => {
+  it('本文の変化から 30 秒の期間で、rollout 全体を jsonl として上げ、台帳を thread の UUID で引く', async () => {
     const up = make();
     up.noteChanged(target());
     await timers.advance(30_000);

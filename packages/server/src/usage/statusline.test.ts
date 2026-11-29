@@ -154,7 +154,7 @@ describe('アカウントごとの使用量', () => {
     expect(new UsageTracker(db, { now: () => 0 }).current().fiveHour?.usedPercent).toBe(70);
   });
 
-  it('戻る時刻を過ぎた窓は、新しい値が届かなくても 0% として読む', () => {
+  it('戻る時刻を過ぎた期間は、新しい値が届かなくても 0% として読む', () => {
     const db = openDb(':memory:');
     let t = 100;
     const u = new UsageTracker(db, { now: () => t, accountOf });

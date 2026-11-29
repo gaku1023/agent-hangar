@@ -15,7 +15,7 @@ import { TermTranslations } from './TermTranslate.tsx';
 
 export const TerminalHostContext = createContext<TerminalHost | null>(null);
 
-/** 「中断して渡す」を押したあと、何も動かなければ帯を元に戻すまでの長さ（サーバの急がせの PEER_QUEUE_RUSH_MS に少し足す）。 */
+/** 「中断して渡す」を押したあと、何も動かなければバナーを元に戻すまでの長さ（サーバの急がせの PEER_QUEUE_RUSH_MS に少し足す）。 */
 const PEER_RUSH_SHOW_MS = 12_000;
 
 /** SSH のシェルタブの宛先。deviceName はタブの名前、host は手元で上書きしている Host 名（無ければ null）。 */
@@ -79,7 +79,7 @@ function useSecondsUntil(at: number | null): number | null {
 }
 
 /**
- * 端末の縁の灯（base.css の .term-pane[data-live]）。
+ * 端末の枠線の灯（base.css の .term-pane[data-live]）。
  * 裏だけ動いているものは薄いオレンジ、リセット済みは入力待ちの赤、使用制限は灰の輪で静かに（試作 stop-reason-proto の N1）。
  * 許可待ちは入力待ちと同じ赤である。
  */
@@ -95,16 +95,16 @@ export function liveEdge(live: LiveStatus | null, aside: boolean, reason: StopRe
  * 接続の様子も枠ごとに Host から読む。
  * 分割して 2 つ並べたとき、片方だけが切れることがあるからである。
  * agent は Claude のタブか。
- * transcript は、目次から跳ばした Claude が transcript を見せている間の帯（Claude の枠にだけ渡す）。
- * peer は、ほかの PC から来た文の知らせ（Claude の枠にだけ渡す）。預かっている間は端末の下に帯を出し、渡した直後は右上に通知を数秒出す。
+ * transcript は、目次から跳ばした Claude が transcript を見せている間のバナー（Claude の枠にだけ渡す）。
+ * peer は、ほかの PC から来た文の知らせ（Claude の枠にだけ渡す）。預かっている間は端末の下にバナーを出し、渡した直後は右上に通知を数秒出す。
  * replies は、訳を重ねる英語の返答（終わったターンのもの、古い順）。fields は、答えを待っている質問で訳す英語の文。Claude の枠にだけ渡す（views/TermTranslate.tsx）。
  */
-export function TerminalPane(props: { tabId: string; hint: string | null; live: LiveStatus | null; aside?: boolean; reason?: StopReason | null; agent?: boolean; transcript?: { when: string; onLatest: () => void } | null; peer?: PeerOriginProps | null; /** 預かりの帯の「中断して渡す」。省くとボタンを出さない。 */ onPeerRush?: () => void; replies?: readonly string[] | null; fields?: readonly string[] | null; /** SSH のシェルタブのときの宛先。つなげなかったときは暗幕の代わりに中央の塊を出し、つなぎ直している間は端末を薄める。 */ remote?: RemoteTarget }) {
+export function TerminalPane(props: { tabId: string; hint: string | null; live: LiveStatus | null; aside?: boolean; reason?: StopReason | null; agent?: boolean; transcript?: { when: string; onLatest: () => void } | null; peer?: PeerOriginProps | null; /** 預かりのバナーの「中断して渡す」。省くとボタンを出さない。 */ onPeerRush?: () => void; replies?: readonly string[] | null; fields?: readonly string[] | null; /** SSH のシェルタブのときの宛先。つなげなかったときは暗幕の代わりに中央の塊を出し、つなぎ直している間は端末を薄める。 */ remote?: RemoteTarget }) {
   const host = useContext(TerminalHostContext);
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
-  // 帯の高さが変わる間は端末の寸法を合わせない（設計書 ⑧）。
+  // バナーの高さが変わる間は端末の寸法を合わせない（設計書 ⑧）。
   const withLayout = (run: () => Promise<void>) => {
     const p = paneRef.current;
     if (!p || !motionOn(p)) return null;
@@ -118,12 +118,12 @@ export function TerminalPane(props: { tabId: string; hint: string | null; live: 
   const lastBand = useRef(props.transcript ?? null);
   if (props.transcript) lastBand.current = props.transcript;
   const band = usePresence<HTMLDivElement>(!!props.transcript, (el) => withLayout(() => collapseOut(el)));
-  // 預かりの帯は端末の下に置く。入るときと畳むときは、上の帯と同じ形で動かす。
+  // 預かりのバナーは端末の下に置く。入るときと畳むときは、上のバナーと同じ形で動かす。
   const lastPeer = useRef(props.peer?.band ?? null);
   if (props.peer?.band) lastPeer.current = props.peer.band;
   const peerBand = usePresence<HTMLDivElement>(!!props.peer?.band, (el) => withLayout(() => collapseOut(el)));
   const flash = usePeerFlash(props.peer?.flash ?? null);
-  // 「中断して渡す」を押してから、預かりが動く（帯の文が変わる、帯が畳まれる）までの間。
+  // 「中断して渡す」を押してから、預かりが動く（バナーの文が変わる、バナーが畳まれる）までの間。
   // 断られて何も動かないときのために、PEER_RUSH_SHOW_MS で元に戻す。
   const [rushing, setRushing] = useState(false);
   const peerText = props.peer?.band ?? null;
@@ -155,7 +155,7 @@ export function TerminalPane(props: { tabId: string; hint: string | null; live: 
     const el = ref.current;
     if (!host || !el) return;
     host.mount(props.tabId, el);
-    // 左右の欄や案内の帯が動いている間は本文の幅や高さが毎コマ変わる。合わせ直すたびに寸法をサーバへ送るので、止まってから一度だけ合わせる。
+    // 左右の欄や案内のバナーが動いている間は本文の幅や高さが毎コマ変わる。合わせ直すたびに寸法をサーバへ送るので、止まってから一度だけ合わせる。
     // 止まった知らせは、どの箱の動きが止まっても届く。ほかの外側の箱がまだ動いているなら、それが止まるまで待つ。
     const fitIfStill = () => { if (!el.closest(`[${LAYOUT_MOVING_ATTR}]`)) host.fit(props.tabId); };
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitIfStill);
@@ -183,12 +183,12 @@ export function TerminalPane(props: { tabId: string; hint: string | null; live: 
   const off = !props.remote && (failed || dropped || detached);
   const running = t(props.agent ? 'terminal.off.agentRunning' : 'terminal.off.shellRunning');
 
-  // 帯が出ていても Esc は横取りしない。
+  // バナーが出ていても Esc は横取りしない。
   // Esc は Claude の中断に要るうえ、利用者が xterm で自分で transcript を抜けたことを hangar は知らない。
   // 横取りすると、抜けた後の中断の Esc が「最新へ」に化けて失われる。
-  // 戻る手は帯の「最新へ戻る」と目次の「最新へ」に任せる。
+  // 戻る手はバナーの「最新へ戻る」と目次の「最新へ」に任せる。
 
-  // 縁はそのセッションの状態で灯る（base.css の .term-pane[data-live]）。
+  // 枠線はそのセッションの状態で灯る（base.css の .term-pane[data-live]）。
   // 終わったセッションと切れている間は灯さない。
   return (
     <div ref={paneRef} className="term-pane" data-testid={`term-${props.tabId}`} data-live={liveEdge(props.live, props.aside === true, props.reason ?? null)} data-off={off ? 'true' : undefined} data-dim={rface && (rface.dim || rface.phase === 'failed') ? 'true' : undefined}>

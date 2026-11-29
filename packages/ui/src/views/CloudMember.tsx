@@ -14,8 +14,8 @@ import { InvestigateButton } from './InvestigateButton.tsx';
 /**
  * 設定のクラウド同期の節の、参加と「PC を追加」、PC の一覧と解除、この PC の参加の解除。
  * 参加は試作 cloud-e2e の B2（接続先の確認から参加コード）、「PC を追加」は A1（節の中に開く欄）、参加リクエストの通知は C1（ToastStack）である。
- * PC の一覧は小見出し「PC」と「スマホ」の 2 つの表と行の中の確認（E2）、この PC の参加の解除は節の末尾の帯（0.4.0）のままである。
- * 参加と解除は殻の命令が行う。ブラウザで開いているときは、ボタンの代わりにターミナルのコマンドを出す。
+ * PC の一覧は小見出し「PC」と「スマホ」の 2 つの表と行の中の確認（E2）、この PC の参加の解除は節の末尾のバナー（0.4.0）のままである。
+ * 参加と解除は Rust 側の命令が行う。ブラウザで開いているときは、ボタンの代わりにターミナルのコマンドを出す。
  */
 
 export function Strip(props: { tone?: 'ok' | 'danger' | 'warn'; icon?: IconName; children: ReactNode; role?: 'alert' | 'status' }) {
@@ -71,7 +71,7 @@ export function useSwap<E extends HTMLElement>(group: string) {
  * 参加コードで参加（新しい PC の側、試作 B2）。接続先の URL と「次へ」で接続先を確認し、ホスト名と参加済みの PC の台数を出す。
  * 参加済みの PC の名前は封じた名簿にあり、承認の前は復号できないので出さない（設計書「試作との差」）。
  * 確認が済むと参加コードの欄が growIn で開き、「参加をリクエスト」で承認待ちの段へ resizeFrom で移る。
- * 形の違う参加コードは、その場で「参加コードの形が違います」と出し、殻にも Worker にも送らない。
+ * 形の違う参加コードは、その場で「参加コードの形が違います」と出し、Rust 側にも Worker にも送らない。
  * onClose は段を閉じたときに呼ぶ（見出しのボタンの姿へ戻す）。
  */
 export function CloudJoinSteps(props: { m: CloudMemberProps; onClose: () => void }) {
@@ -103,7 +103,7 @@ export function CloudJoinSteps(props: { m: CloudMemberProps; onClose: () => void
   const send = () => {
     const n = normalizeJoinCode(code);
     if (n === null) { setBad(true); return; }
-    // 送ったら欄を空にする。参加コードは殻へ渡すだけで、画面にも保持しない。
+    // 送ったら欄を空にする。参加コードは Rust 側へ渡すだけで、画面にも保持しない。
     setCode('');
     emit({ type: 'cloud.join.request', code: n });
   };
@@ -222,7 +222,7 @@ const addOpen = (a: CloudAddProps): boolean => a.kind !== 'idle' && a.kind !== '
  * 「PC を追加」の欄（参加済みの PC の側、試作 A1）。ボタンの下に growIn で開く。
  * 参加コード（大きな等幅、コピー）、接続先の URL（コピー）、残り時間（5 分）と、参加リクエストを待つ 1 行を出す。
  * 参加リクエストを受信すると、同じ欄が承認の欄（名前、OS、確認コード、承認、拒否）に切り替わる（resizeFrom と fadeIn）。
- * 承認で欄は collapseOut で閉じ、完了の帯を出す。PC の表には新しい行が growIn で入る（CloudPcTable）。
+ * 承認で欄は collapseOut で閉じ、完了のバナーを出す。PC の表には新しい行が growIn で入る（CloudPcTable）。
  * 参加コードの平文はこの PC の画面にだけ出す（サーバーはこの PC の画面にだけ渡す）。
  */
 export function CloudAddPc(props: { m: CloudMemberProps }) {
@@ -403,7 +403,7 @@ function useAsking(revoke: CloudMemberProps['revoke']) {
   return [asking, setAsking] as const;
 }
 
-/** 行の右端の「解除…」。押すと確認を開き（開いていれば閉じ）、前の失敗の帯を片付ける。 */
+/** 行の右端の「解除…」。押すと確認を開き（開いていれば閉じ）、前の失敗のバナーを片付ける。 */
 function RevokeButton(props: { m: CloudMemberProps; id: string; label: string; asking: string | null; setAsking: (id: string | null) => void }) {
   const emit = useEmit();
   const t = useT();
@@ -495,8 +495,8 @@ function useRowMotion<T extends { id: string }>(rows: T[], live: boolean) {
  * PC の表（試作 cloud-e2e の E2）。名前、OS、参加日、最終同期と、他の PC には「解除…」を置く。IP と所在地は出さない。
  * スマホはこの表に入れず、下の「スマホ」の小見出しに並べる（CloudPhones）。
  * 解除の間は、行の下に暗号鍵を再生成して残りの PC に配っている旨を 1 行出す。
- * 解除の失敗の帯は表の下に出し、行が「解除した PC」へ移っても残す。
- * 帯から試し直したときに行がもう表に無ければ、配布している旨の 1 行も表の下に出す。
+ * 解除の失敗のバナーは表の下に出し、行が「解除した PC」へ移っても残す。
+ * バナーから試し直したときに行がもう表に無ければ、配布している旨の 1 行も表の下に出す。
  * 解除した PC の行は collapseOut で畳んでから表を抜け、下の「解除した PC」へ移る。
  * Worker の一覧が無いとき（Worker が古い、繋がらない、まだ届かない）は、同期の表の一覧を出し、解除は出さない。
  */
@@ -508,10 +508,10 @@ export function CloudPcTable(props: { m: CloudMemberProps; heading: string }) {
   const motion = useRowMotion(pcs.rows, pcs.state === 'ok');
   // 解除の後に暗号鍵を受け取る PC（この PC と、解除するもの以外の PC）。
   const remaining = pcs.rows.filter((r) => r.id !== revoke?.id).length;
-  // 解除に失敗した PC。行が「解除した PC」へ移っていても、帯は表の下に残す。
+  // 解除に失敗した PC。行が「解除した PC」へ移っていても、バナーは表の下に残す。
   const isPc = (id: string) => pcs.rows.some((r) => r.id === id) || pcs.removed.some((r) => r.id === id);
   const failed = revoke?.kind === 'failed' && isPc(revoke.id) ? revoke : null;
-  // 失敗の帯から「もう一度試す」を押したとき、行がもう「解除した PC」へ移っていれば、配布している旨は帯と同じ表の下に出す。
+  // 失敗のバナーから「もう一度試す」を押したとき、行がもう「解除した PC」へ移っていれば、配布している旨はバナーと同じ表の下に出す。
   const busyBelow = revoke?.kind === 'busy' && !pcs.rows.some((r) => r.id === revoke.id) && isPc(revoke.id);
   return (
     <>
@@ -602,7 +602,7 @@ function LeaveConfirm(props: { m: CloudMemberProps; revokeChoice: boolean; onCan
   );
 }
 
-/** 参加の解除の進みと結果。済んだら殻が再起動する（クラウドで解除できなかったときだけ、読んでから押してもらう）。 */
+/** 参加の解除の進みと結果。済んだら Rust 側が再起動する（クラウドで解除できなかったときだけ、読んでから押してもらう）。 */
 function LeaveProgress(props: { m: CloudMemberProps }) {
   const emit = useEmit();
   const t = useT();
@@ -654,7 +654,7 @@ export function CloudLeaveBand(props: { m: CloudMemberProps }) {
 }
 
 /**
- * この PC が同期から解除されたときの帯（節の先頭）。
+ * この PC が同期から解除されたときのバナー（節の先頭）。
  * 参加コードで再参加するか、この PC の同期の設定を削除するかを選ぶ。ブラウザではコマンドを出す。
  */
 export function CloudRevokedBand(props: { m: CloudMemberProps; joinCommand: string }) {
@@ -703,7 +703,7 @@ function Appear(props: { animate: boolean; className?: string; children: ReactNo
 }
 
 /**
- * QR の段（試作 A1）。左に QR、右に 3 つの手順、残り時間の棒、「この QR を人に見せない」の黄色の帯、「文字列をコピー」と「閉じる」。
+ * QR の段（試作 A1）。左に QR、右に 3 つの手順、残り時間の棒、「この QR を人に見せない」の黄色のバナー、「文字列をコピー」と「閉じる」。
  * 5 分を過ぎたら QR を薄くして「新しい QR を出す」を重ね、スマホが参加したら「〈名前〉が接続しました」を重ねる（どちらも fadeIn）。
  */
 function PairPanel(props: { p: PanelStage }) {

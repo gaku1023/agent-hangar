@@ -17,8 +17,8 @@ import type { CodexStatusDto, SharePreviewAgent, SharePreviewDto, EditorMissingD
 /**
  * 本文の読み込んだ分。
  * nextSeq は、持っている分より新しい行がまだあるときの、次に前向きに読む seq（最新の側まで持っていれば null）。
- * 検索の結果から真ん中の頁だけを読んで開いたときに、後ろを読み足すのに使う。
- * olderDone は、過去へ遡って空の頁が返った（もう古い行が無い）ことを表す。
+ * 検索の結果から真ん中のページだけを読んで開いたときに、後ろを読み足すのに使う。
+ * olderDone は、過去へ遡って空のページが返った（もう古い行が無い）ことを表す。
  */
 /**
  * loading は読んでいる最中の全部（追記も含む）。
@@ -108,7 +108,7 @@ export type Store = {
   /** フォルダの信頼の確認へ答えを送っている会話（確認の二度押しを止める。断られたら外す）。 */
   /** この PC の会話の、いま出ている確認（store/localAsk.ts）。bootstrap の peerAsks と session.ask で入る。 */
   localAsks: Record<string, LocalAsk>;
-  /** 統括の柱が読む状態（store/orchestrator.ts）。 */
+  /** 統括のパネルが読む状態（store/orchestrator.ts）。 */
   orchestrator: OrchestratorSlice;
   /** 机の音声の今の状態（GET /api/voice と事象 voice.state）。まだ読めていないか、読めなかったときは null（画面は今のマイクのまま）。 */
   voice: import('@agent-hangar/shared').VoiceStateDto | null;
@@ -139,7 +139,7 @@ export type Store = {
   configSync: ConfigSyncDto | null; configDetail: ConfigDetail;
   // Claude Code の会話の保持期間。下見は確認を開いたときだけ取りに行く値なので、未取得は null である。
   retention: RetentionDto | null; retentionPreview: RetentionPreviewDto | null;
-  // 準備の確かめ。設定画面とホームの帯で取りに行く値なので、未取得は null である。
+  // 準備の確かめ。設定画面とホームのバナーで取りに行く値なので、未取得は null である。
   readiness: ReadinessDto | null;
   // セットアップのすゝめの写し（GET /api/setup-guide）。起動のたびに取る。未取得と、取れなかったときは null で、設定のカードとホームの行を出さない。
   setupGuide: SetupGuideDto | null;
@@ -163,9 +163,9 @@ export type Store = {
   launchPreps: Record<string, LaunchPrepDto>;
   /** 設定のプロバイダー（ベータ）。設定の opencode の面を開くまでは null。 */
   opencodeProviders: OpencodeProvidersState | null;
-  // デスクトップの殻の中で動いているか。殻があれば、ログを開くと再起動を殻に頼める。
+  // デスクトップアプリの中で動いているか。Rust 側があれば、ログを開くと再起動を Rust 側に頼める。
   desktop: boolean;
-  /** 殻が履歴からの戻し（restoreConfigHistory）を持つか。古い殻は持たず、画面は戻す入口を出さない。 */
+  /** Rust 側が履歴からの戻し（restoreConfigHistory）を持つか。古い Rust 側は持たず、画面は戻す入口を出さない。 */
   canRestoreHistory: boolean;
   // Claude Code のアカウント（この PC の中だけにある）。未取得、またはサーバが知らせない間は null である。
   accounts: AccountsDto | null;
@@ -183,7 +183,7 @@ export type Store = {
    * parent は頼んだときの打たれたままのパスで、後から頼んだ親の答えだけを採る（前の答えが遅れて届いても入れ替えない）。
    */
   workspaceChildren: { status: 'loading'; parent: string } | { status: 'ready'; parent: string; data: WorkspaceChildrenDto } | { status: 'failed'; parent: string; message: string } | null;
-  /** Finder で選んだフォルダ。殻が返した値である。n は選んだ回数で、同じパスをもう一度選んでも気付けるようにする。 */
+  /** Finder で選んだフォルダ。Rust 側が返した値である。n は選んだ回数で、同じパスをもう一度選んでも気付けるようにする。 */
   pickedFolder: { path: string; n: number } | null;
   /** 選んだ 1 つのフォルダの事前の問い合わせ（0.6.1）。最後に頼んだ 1 件だけを持つ。頼む前は null（store/folderInspect.ts）。 */
   folderInspect: FolderInspectState | null;
@@ -191,11 +191,11 @@ export type Store = {
   accountPreview: AccountDirPreviewDto | null;
   /** 設定の「Claude Code の指示 / MCP を渡す」の下に出す、入にしたら何を渡すかの一覧（GET /api/share/preview）。取れていないエージェントは無い。 */
   sharePreview: Partial<Record<SharePreviewAgent, SharePreviewDto>>;
-  /** アプリの自動更新（store/update.ts）。殻が updater を持つかと、確認と取得の段階を、Runtime が入れる（runtime/updater.ts）。 */
+  /** アプリの自動更新（store/update.ts）。Rust 側が updater を持つかと、確認と取得の段階を、Runtime が入れる（runtime/updater.ts）。 */
   update: UpdateState;
   /** クラウド同期への参加と、PC の一覧と解除と、この PC の参加の解除（store/cloudMember.ts）。Runtime が入れる（runtime/cloudMember.ts）。 */
   cloudMember: CloudMemberState;
-  /** 中断の群（ホームの帯の「前回実行中」）。bootstrap と interrupted.update で入る。無ければ null。 */
+  /** 中断の群（ホームのバナーの「前回実行中」）。bootstrap と interrupted.update で入る。無ければ null。 */
   interrupted: InterruptedDto | null;
   /**
    * git の表示（0.5.0）。git は一覧と (i) のラベルの値で、取得の答えとサーバの git.upsert を重ねる（セッションごと、作業ツリーの根ごと）。
@@ -209,7 +209,7 @@ export type Store = {
   projectGit: Record<string, ProjectGitDto>;
   /**
    * プロジェクトごとの非対話の会話（claude -p など）。total は全件、ids は読み込んだ分（新しい順）。DTO は sessions に入れる。
-   * 一覧の末尾の畳んだまとまりが開いたときに頁で読み足す。端末ローカルで、同期しない。
+   * 一覧の末尾の畳んだまとまりが開いたときにページで読み足す。端末ローカルで、同期しない。
    */
   headless: Record<string, { total: number; ids: string[] }>;
   /** 設定のエディタの欄の候補（GET /api/editors）。設定の一般の節を開いたときと「再確認」で取り直す。未取得は null。 */
@@ -484,8 +484,8 @@ export function setEventsLoading(store: Store, key: string, loading: boolean, ol
 }
 
 /**
- * 読んだ頁を入れる。append が偽なら置き換える。older は過去へ遡った頁であることを表す。
- * 遡った頁は後ろ向きに読むので続きの印（nextSeq）を持たない。持っている分の後ろの続きの印は残す。
+ * 読んだページを入れる。append が偽なら置き換える。older は過去へ遡ったページであることを表す。
+ * 遡ったページは後ろ向きに読むので続きの印（nextSeq）を持たない。持っている分の後ろの続きの印は残す。
  */
 export function applyEventsPage(store: Store, key: string, page: EventsPageDto, append: boolean, older = false): Store {
   const cur = store.events[key];
@@ -500,7 +500,7 @@ export function applyEventsPage(store: Store, key: string, page: EventsPageDto, 
 /** 非対話の会話を 1 回に読む件数。 */
 export const HEADLESS_PAGE = 50;
 
-/** 非対話の会話の 1 頁を入れる。offset が無ければ件数だけ（読んだ分は残す）。あれば、そこから後ろを読んだ分に置き換える。 */
+/** 非対話の会話の 1 ページを入れる。offset が無ければ件数だけ（読んだ分は残す）。あれば、そこから後ろを読んだ分に置き換える。 */
 export function applyHeadlessPage(store: Store, projectId: string, offset: number | undefined, page: HeadlessPageDto): Store {
   const prev = store.headless[projectId]?.ids ?? [];
   const ids = offset === undefined ? prev.slice(0, page.total) : [...prev.slice(0, offset), ...page.sessions.map((s) => s.id)];

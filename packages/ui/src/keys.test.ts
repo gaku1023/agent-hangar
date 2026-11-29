@@ -34,7 +34,7 @@ describe('キーマップ', () => {
     expect(matchKey({ key: 'N', metaKey: true, shiftKey: true })).toBe('session.newScratch');
   });
 
-  it('⌘⇧J は統括の柱を開け閉めする。⌘J の右パネルとは別で、一覧に載る', () => {
+  it('⌘⇧J は統括のパネルを開け閉めする。⌘J の右パネルとは別で、一覧に載る', () => {
     expect(matchKey({ key: 'J', metaKey: true, shiftKey: true }, { mac: true, terminal: false })).toBe('orchestrator.toggle');
     expect(matchKey({ key: 'J', code: 'KeyJ', metaKey: true, shiftKey: true }, MAC_TERM)).toBe('orchestrator.toggle');
     expect(matchKey({ key: 'j', metaKey: true })).toBe('transcript.toggle');

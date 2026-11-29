@@ -82,7 +82,7 @@ export type ApiClient = {
   subagents(sessionId: string): Promise<string[]>;
   /** 実行中のセッションの右ペインに出すライブの要約。 */
   live(sessionId: string): Promise<LiveDigestDto>;
-  /** そのセッションが編集系のツールで変えたファイル（索引から。読み込んだ本文の窓には依らない）。冒頭の 1 枚の「変更したファイル」が使う。 */
+  /** そのセッションが編集系のツールで変えたファイル（索引から。読み込んだ本文の取得範囲には依らない）。冒頭の 1 枚の「変更したファイル」が使う。 */
   sessionFiles(sessionId: string): Promise<SessionFilesDto>;
   /** git の表示（0.5.0）。見えている行のセッションの git（POST /api/git/sessions）。 */
   gitSessions(ids: string[]): Promise<GitDto>;
@@ -94,7 +94,7 @@ export type ApiClient = {
   sessionEdits(sessionId: string, file: string): Promise<SessionEditsDto>;
   /** プロジェクトのブランチと worktree。 */
   projectGit(projectId: string): Promise<ProjectGitDto>;
-  /** 非対話の会話の頁。limit を省くと件数だけ。 */
+  /** 非対話の会話のページ。limit を省くと件数だけ。 */
   headless(projectId: string, limit?: number, offset?: number): Promise<HeadlessPageDto>;
   search(params: SearchParamsDto): Promise<SearchResultDto>;
   setProjectStatus(id: string, status: ProjectStatus): Promise<ProjectDto>;
@@ -150,7 +150,7 @@ export type ApiClient = {
   usageAggregate(days: number): Promise<UsageAggregateDto>;
   statusline(): Promise<StatuslineStatusDto>;
   shellHook(): Promise<ShellHookDto>;
-  /** 準備の確かめ。設定画面の検証と、ホームの帯の始める前の確認が読む。 */
+  /** 準備の確かめ。設定画面の検証と、ホームのバナーの始める前の確認が読む。 */
   readiness(): Promise<ReadinessDto>;
   /** psmux（tmux）を探し直させ、取り直した準備の確かめを受け取る。 */
   recheckMux(): Promise<MuxRecheckDto>;
@@ -169,13 +169,13 @@ export type ApiClient = {
   peerChatOpen(sessionId: string, viewer: string, after: string): Promise<PeerChatViewDto>;
   /** ほかの PC の会話への操作（POST /api/sessions/:id/peer-chat/ops）。断りは 200 の本文で返る。 */
   peerChatOp(sessionId: string, body: PeerChatOpIn): Promise<PeerChatOpResult>;
-  /** 統括の柱の自動許可の記録（新しい順）。 */
+  /** 統括のパネルの自動許可の記録（新しい順）。 */
   orchestratorApprovals(): Promise<{ approvals: AutoApprovalDto[] }>;
-  /** 統括の柱の入力欄の文を、統括の窓へ送る。origin は由来で、省けば打鍵（印はサーバが付ける）。統括が動いていなければ 409 の一文で投げる。 */
+  /** 統括のパネルの入力欄の文を、統括のウィンドウへ送る。origin は由来で、省けば打鍵（印はサーバが付ける）。統括が動いていなければ 409 の一文で投げる。 */
   orchestratorSend(text: string, origin?: OrchestratorOrigin): Promise<unknown>;
   /** 統括の見張りの状態（GET /api/orchestrator/state）。 */
   orchestratorState(): Promise<OrchestratorStateDto>;
-  /** 柱のメニューの操作（POST /api/orchestrator/fresh・stop・wake）。断られたら 409 の error を投げる。 */
+  /** パネルのメニューの操作（POST /api/orchestrator/fresh・stop・wake）。断られたら 409 の error を投げる。 */
   orchestratorControl(op: 'fresh' | 'stop' | 'wake'): Promise<unknown>;
   /** 机の音声（補助 hangar-voice）。補助が使えないとき、動かす口は 409 で投げる。 */
   voice(): Promise<import('@agent-hangar/shared').VoiceStateDto>;
@@ -305,7 +305,7 @@ export type ApiClient = {
   syncUsage(refresh: boolean): Promise<CloudUsageDto | null>;
   syncNow(): Promise<SyncStatusBody>;
   syncPause(paused: boolean): Promise<SyncStatusBody>;
-  /** 窓が前面に来たことをサーバに伝えて pull を促す。サーバ側で間引く。 */
+  /** ウィンドウが前面に来たことをサーバに伝えて pull を促す。サーバ側で間引く。 */
   syncFocus(): Promise<void>;
   resumeHere(sessionId: string, overwrite: boolean): Promise<LaunchResultDto>;
   /** 「この PC で再開」の確認に出すもの。 */
@@ -330,7 +330,7 @@ export type ApiClient = {
    */
   recoveryKeyReissue(): Promise<RecoveryKeyDraftDto>;
   recoveryKeyConfirm(draftId: string, tail: string): Promise<void>;
-  /** Worker の PC の一覧（参加日、解除日、最後に同期した IP と場所）。解除と参加の口は HTTP に無い（殻の命令だけ）。 */
+  /** Worker の PC の一覧（参加日、解除日、最後に同期した IP と場所）。解除と参加の口は HTTP に無い（Rust 側の命令だけ）。 */
   cloudDevices(): Promise<CloudDevicesDto>;
   /** スマホを接続する QR。押すたびに新しい券を取る。中身にスマホ用の暗号鍵が入るので、QR と「文字列をコピー」にだけ使う。 */
   mobilePairing(): Promise<MobilePairingDto>;

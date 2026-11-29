@@ -1,10 +1,10 @@
-//! 殻が自分で書く起動の失敗の詳細（`BootFailure::detail`）の文を、頁の言語で作る。
-//! カードの見出しや次にすることは頁の表（loading/boot-fail.js）が作るが、`other` の詳細は殻が書く。
+//! Rust 側が自分で書く起動の失敗の詳細（`BootFailure::detail`）の文を、ページの言語で作る。
+//! カードの見出しや次にすることはページの表（loading/boot-fail.js）が作るが、`other` の詳細は Rust 側が書く。
 //! 英語の設定でも詳細だけが日本語のまま出ていた（2026-10-11、Windows の実機の確かめで見つけた）ので、ここで日英を持つ。
 //! 例外の文（`err`）や OS が返した文は記録なので、言語を替えずにそのまま埋める。
 //! Node が見つからないときの文は、調べた場所を並べるので node.rs の `describe_error_in` にある。
 
-/// 殻が書く起動の失敗の詳細。
+/// Rust 側が書く起動の失敗の詳細。
 /// パスは画面に出す形（利用者のホームを `~` に縮めたもの）で渡す。
 #[derive(Debug, Clone, PartialEq)]
 pub enum Msg {
@@ -14,7 +14,7 @@ pub enum Msg {
     NoAnswerWithin { secs: u64, log: String },
     /// 入場の鍵（`token`）が読めない。
     TokenUnreadable { file: String, log: String },
-    /// メインの窓が見つからない。
+    /// メインのウィンドウが見つからない。
     NoWindow,
     /// 入口の URL を組み立てられない。
     BadUrl { err: String },
@@ -37,7 +37,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    /// 頁の言語（`bootfail::page_language` の ja か en）で文にする。en のほかは日本語にする（UI の既定）。
+    /// ページの言語（`bootfail::page_language` の ja か en）で文にする。en のほかは日本語にする（UI の既定）。
     pub fn text(&self, lang: &str) -> String {
         if lang == "en" {
             self.en()
@@ -170,7 +170,7 @@ mod tests {
         ]
     }
 
-    // 英語の設定で、殻の詳細に日本語が混ざらない。
+    // 英語の設定で、Rust 側の詳細に日本語が混ざらない。
     #[test]
     fn every_detail_has_an_english_text_without_japanese() {
         for m in all() {
@@ -187,7 +187,7 @@ mod tests {
         }
     }
 
-    // 頁の言語は ja か en だけが来るが、知らない値は UI の既定の日本語にする。
+    // ページの言語は ja か en だけが来るが、知らない値は UI の既定の日本語にする。
     #[test]
     fn an_unknown_language_falls_back_to_japanese() {
         assert_eq!(Msg::NoWindow.text("fr"), Msg::NoWindow.text("ja"));

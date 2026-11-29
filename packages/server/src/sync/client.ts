@@ -257,13 +257,13 @@ export type Unreadable = { seq: number; epoch: number };
  * 開けなかった行は changes に入れず unreadable に入れる。名簿の印の行はどちらにも入れない。
  */
 export type OpenedPullResponse = Omit<SealedPullChangesResponse, 'changes'> & { changes: ChangeOut[]; unreadable: Unreadable[] };
-/** 開いた写しの頁。nextAfter は線の上の k のままで、次の頁にそのまま渡す。 */
+/** 開いた写しのページ。nextAfter は線の上の k のままで、次のページにそのまま渡す。 */
 export type OpenedSnapshotResponse = Omit<SealedSnapshotResponse, 'changes'> & { changes: ChangeOut[]; unreadable: Unreadable[] };
 
 /**
  * 世代鍵の読み直しの結果。
  * not-needed は、どの世代の鍵も手元にあって読み直さなかった（行が壊れているか書き換えられている）。
- * gained は、読み直して欠けていた世代の鍵が 1 つ以上届いた（頁を読み直せば開ける）。
+ * gained は、読み直して欠けていた世代の鍵が 1 つ以上届いた（ページを読み直せば開ける）。
  * missing は、読み直しても届かなかった。
  */
 export type KeyRefresh = 'not-needed' | 'gained' | 'missing';
@@ -428,7 +428,7 @@ export interface CloudClient extends CloudClientBase {
   listFiles(since: number, limit: number): Promise<ListFilesResponse>;
   /**
    * 開けなかった行の世代（unreadable の epoch）を渡し、手元に無い世代があれば名簿と keybox を読み直す。
-   * 同期のエンジンは 1 巡に 1 度だけ呼び、gained なら同じ頁を読み直す。実装しない偽物は読み直さない。
+   * 同期のエンジンは 1 巡に 1 度だけ呼び、gained なら同じページを読み直す。実装しない偽物は読み直さない。
    */
   refreshKeys?(epochs: number[]): Promise<KeyRefresh>;
 }
@@ -559,7 +559,7 @@ export class HttpCloudClient implements WireCloudClient {
    * 2xx は Worker を通らないと返らないので、古い Worker はどの経路でも最初の 2xx で見分けられる。
    * 行は未送信のまま残り、Worker を上げた後の送り直しは LWW で同じ結果になる。
    * 上限の失敗（共有の readCloudLimit）は、版の検査より先に見る。
-   * 端が返す 1027 の頁は版の見出しを持たないので、版の検査に回すと「Worker が古い」と取り違える。本文は 200 字に切る前に全部で読む。
+   * 端が返す 1027 のページは版の見出しを持たないので、版の検査に回すと「Worker が古い」と取り違える。本文は 200 字に切る前に全部で読む。
    *
    * 解除ではない 401 は、宛先とトークンを読み直し（reloadCredentials）、変わっていれば 1 度だけ試し直す。
    * 本文を流れで送る要求は試し直しで送り直せるよう、init を作る関数で渡す。

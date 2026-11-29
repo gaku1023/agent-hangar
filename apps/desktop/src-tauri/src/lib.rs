@@ -48,9 +48,9 @@ struct AppState {
     /// 今の子を起こす直前の時刻。子が死んだとき、`boot-error.json` がこの子のものかを更新の時刻で見分ける。
     /// 子を起こさずに既存のサーバを採ったときは、前の値のまま使わない（その経路では子の死を見ない）。
     child_started: Mutex<Option<SystemTime>>,
-    /// 設定の同期の確認（適用、世代へ戻す）と、連携の書き込みの確認が出ているか。頁から続けて呼ばれても、確認を重ねて出さない。
+    /// 設定の同期の確認（適用、世代へ戻す）と、連携の書き込みの確認が出ているか。ページから続けて呼ばれても、確認を重ねて出さない。
     config_busy: AtomicBool,
-    /// 開いている承認の窓（`approve`）の状態。窓は同時に 1 つだけである。
+    /// 開いている承認のウィンドウ（`approve`）の状態。ウィンドウは同時に 1 つだけである。
     approve: Mutex<Option<approve::Session>>,
     /// 試験のための書き出しの先（`HANGAR_BOOT_PROBE`、`bootprobe`）。起動のときに一度だけ読む。ふだんは無い。
     /// 試験用の feature（`boot-probe`）を立てていない build では、変数があっても無い。
@@ -58,19 +58,19 @@ struct AppState {
 }
 
 /// ウィンドウが今どの段にいるか。
-/// 評価（`eval`）は、頁の読み込みが終わっていないと捨てられることがある。
+/// 評価（`eval`）は、ページの読み込みが終わっていないと捨てられることがある。
 /// そのため「出せるか」をここで決め、出せないものは貯めて読み込みの合図で流す。
 ///
 /// 起動画面への知らせ（失敗、進み具合、読み込みが終わった合図）は、読み込みの合図でも間に合わない。
 /// macOS では合図（`PageLoadEvent::Finished`）の時点で、起動画面の口を作る boot.js がまだ走っていないことがある。
 /// Node の無い Mac で、起動から 40ms で出た失敗が合図で渡し直しても落ち、読み込み中のまま止まった（2026-10-11）。
-/// なので殻はこの 3 つを状態として持ち、起動画面が口を作り終えてから問い合わせる（`boot_state`）。
+/// なので Rust 側はこの 3 つを状態として持ち、起動画面が口を作り終えてから問い合わせる（`boot_state`）。
 /// その場の評価も続けるので、口が出来た後に起きたことはそのまま届く。
 #[derive(Default)]
 struct Ui {
     /// サーバの URL へ navigate を出したか。
     ready: bool,
-    /// 今出している頁の読み込みが終わったか。
+    /// 今出しているページの読み込みが終わったか。
     loaded: bool,
     pending_hash: Option<String>,
     /// 起動の失敗。起動画面へ渡す材料（`bootfail::payload`）で、やり直すまで持ち続ける。
@@ -81,17 +81,17 @@ struct Ui {
     last_progress: Option<health::Boot>,
     /// 読み込みが終わった合図（`BOOT_FINISH_JS`）を打ったか。
     finishing: bool,
-    /// 起動に失敗した後に殻が見つけた、新しい版。起動画面のカードに出す。やり直しても消さない（新しい版があることは変わらない）。
+    /// 起動に失敗した後に Rust 側が見つけた、新しい版。起動画面のカードに出す。やり直しても消さない（新しい版があることは変わらない）。
     update: Option<String>,
-    /// 起動に失敗した後に、殻が自分で更新を確かめ始めたか（`card_shown`）。確かめるのはアプリが動いている間に 1 度だけで、やり直しても戻さない。
+    /// 起動に失敗した後に、Rust 側が自分で更新を確かめ始めたか（`card_shown`）。確かめるのはアプリが動いている間に 1 度だけで、やり直しても戻さない。
     update_checked: bool,
 }
 
 impl Ui {
     /// 起動画面が問い合わせたときに渡す、起動の今の様子。
     /// `{ failure, progress, finishing, update }` の形で、起動画面（loading/boot.js）が引き取る。
-    /// `update` は殻が見つけた新しい版（`{ version }`）で、無ければ null。
-    /// サーバの頁へ移った後は、何も渡さない。UI の DOM を書き換えないためである。
+    /// `update` は Rust 側が見つけた新しい版（`{ version }`）で、無ければ null。
+    /// サーバのページへ移った後は、何も渡さない。UI の DOM を書き換えないためである。
     fn boot_state(&self) -> serde_json::Value {
         if self.ready {
             return serde_json::json!({ "failure": null, "progress": null, "finishing": false, "update": null });
@@ -104,9 +104,9 @@ impl Ui {
         })
     }
 
-    /// 起動画面が失敗のカードを描いた（`boot_card_shown`）。殻が今、更新を確かめ始めてよければ真を返す。
+    /// 起動画面が失敗のカードを描いた（`boot_card_shown`）。Rust 側が今、更新を確かめ始めてよければ真を返す。
     /// カードを出す前には確かめない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
-    /// 確かめるのは 1 度だけで、やり直して読み込み直した頁が知らせても重ねない。サーバの頁へ移った後も確かめない（UI が自分で確かめる）。
+    /// 確かめるのは 1 度だけで、やり直して読み込み直したページが知らせても重ねない。サーバのページへ移った後も確かめない（UI が自分で確かめる）。
     fn card_shown(&mut self) -> bool {
         if self.ready || self.failure.is_none() || self.update_checked {
             return false;
@@ -115,8 +115,8 @@ impl Ui {
         true
     }
 
-    /// 起動に失敗した後に、殻が新しい版を見つけた。起動画面へ渡してよければ真を返す。
-    /// サーバの頁へ移った後は渡さない（UI が自分で確かめて知らせる）。
+    /// 起動に失敗した後に、Rust 側が新しい版を見つけた。起動画面へ渡してよければ真を返す。
+    /// サーバのページへ移った後は渡さない（UI が自分で確かめて知らせる）。
     fn update_found(&mut self, version: String) -> bool {
         if self.ready {
             return false;
@@ -152,9 +152,9 @@ impl Ui {
     }
 
     /// 起動に失敗した後の「もう一度試す」。
-    /// サーバの頁へ移った後はやり直さないので偽を返す。
-    /// やり直すときは、殻が読み込み画面を読み込み直すので、読み込みの合図まで段を戻す。
-    /// 前の失敗、進み具合、合図は、新しい頁へ持ち込まない。
+    /// サーバのページへ移った後はやり直さないので偽を返す。
+    /// やり直すときは、Rust 側が読み込み画面を読み込み直すので、読み込みの合図まで段を戻す。
+    /// 前の失敗、進み具合、合図は、新しいページへ持ち込まない。
     fn retry(&mut self) -> bool {
         if self.ready {
             return false;
@@ -166,9 +166,9 @@ impl Ui {
         true
     }
 
-    /// 頁の読み込みが終わった。今流してよいハッシュを返す。ハッシュはサーバの頁のものだけを流す。
+    /// ページの読み込みが終わった。今流してよいハッシュを返す。ハッシュはサーバのページのものだけを流す。
     /// 段に合わない合図（navigate の後に届く読み込み画面の側の合図など）は何もしない。
-    /// 消えていく頁へ流すと、そのハッシュはそのまま失われるからである。
+    /// 消えていくページへ流すと、そのハッシュはそのまま失われるからである。
     /// 起動画面への知らせはここで渡し直さない。起動画面が口を作り終えてから問い合わせる（`boot_state`）。
     fn page_loaded(&mut self, server_page: bool) -> Option<String> {
         if self.ready != server_page {
@@ -416,7 +416,7 @@ fn log(line: &str) {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    // 1 行を 1 回の write で書く。糸が同時に書いても行がつながらない（logfile.rs）。
+    // 1 行を 1 回の write で書く。スレッドが同時に書いても行がつながらない（logfile.rs）。
     let _ = logfile::append_line(&logfile::log_path(&home), &format!("{ms} [desktop] {line}"));
 }
 
@@ -429,7 +429,7 @@ fn log_display(home: &std::path::Path) -> String {
     )
 }
 
-/// 殻が書く失敗の詳細を、頁の言語で文にする。
+/// Rust 側が書く失敗の詳細を、ページの言語で文にする。
 /// 言語は失敗のカードと同じく、置き場の設定ファイルか OS から決める（`bootfail::page_language`）。
 fn say(home: &std::path::Path, m: bootmsg::Msg) -> String {
     m.text(bootfail::page_language(home))
@@ -441,7 +441,7 @@ fn eval_main(app: &AppHandle, js: &str) {
     }
 }
 
-/// 失敗のカードの材料のうち、失敗の種類によらないもの。頁の言語、アプリの版、OS、置き場の名前である。
+/// 失敗のカードの材料のうち、失敗の種類によらないもの。ページの言語、アプリの版、OS、置き場の名前である。
 /// 置き場の名前は、利用者のホームを `~` に縮めて渡す（カードの文に、ユーザー名の入ったパスを出さない）。
 fn boot_env(app: &AppHandle, home: &std::path::Path) -> bootfail::Env {
     bootfail::Env {
@@ -466,7 +466,7 @@ fn failure_log_line(f: &bootfail::BootFailure) -> String {
     format!("boot failed ({}): {first}", f.kind)
 }
 
-/// 頁へ渡す失敗。詳細と文字の params から、入場の鍵を伏せ、利用者のホームを `~` に縮める。
+/// ページへ渡す失敗。詳細と文字の params から、入場の鍵を伏せ、利用者のホームを `~` に縮める。
 /// サーバが書く `params` の `file` と `dir`、Node の「調べた場所」、例外の文に、ユーザー名を出さないためである。
 fn for_page(
     failure: bootfail::BootFailure,
@@ -480,7 +480,7 @@ fn for_page(
     failure.map_text(|s| bootfail::shorten_home(s, user_home))
 }
 
-/// 殻が見つけた新しい版を、起動画面へ渡す式（loading/boot.js の __hangarBootUpdate）。
+/// Rust 側が見つけた新しい版を、起動画面へ渡す式（loading/boot.js の __hangarBootUpdate）。
 /// 版は JSON の文字として埋める。
 fn boot_update_js(version: &str) -> String {
     format!(
@@ -489,7 +489,7 @@ fn boot_update_js(version: &str) -> String {
     )
 }
 
-/// 起動に失敗したとき、殻が自分で更新を確かめ、新しい版があれば起動画面のカードに出す。
+/// 起動に失敗したとき、Rust 側が自分で更新を確かめ、新しい版があれば起動画面のカードに出す。
 /// 起動に失敗する版を入れた人は UI まで届かないので、UI の自動の確認では新しい版を受け取れない。
 /// 呼ぶのは、起動画面がカードを描いたと知らせたとき（`boot_card_shown`）の 1 度だけである（`Ui::card_shown`）。
 /// 見つけた版は状態に置き（`Ui::update_found`）、その場の評価でも渡す。失敗はログに残すだけで、カードには出さない。
@@ -519,7 +519,7 @@ fn check_update_after_failure(app: &AppHandle) {
 /// 失敗は状態に置き、起動画面が口を作り終えてから問い合わせたとき（`boot_state`）に渡す。
 /// 口が出来る前の評価は捨てられるからである（`Ui` の説明）。
 /// 口が出来た後の失敗のために、その場の評価も続ける。状態に置くのを先にするので、どちらかで必ず届く。
-/// 詳細に入場の鍵が混じっていたら、頁へ渡す前に伏せ、利用者のホームを `~` に縮める（`for_page`）。
+/// 詳細に入場の鍵が混じっていたら、ページへ渡す前に伏せ、利用者のホームを `~` に縮める（`for_page`）。
 /// 更新はここでは確かめない。カードを描いたと起動画面が知らせてから確かめる（`boot_card_shown`）。
 fn fail(app: &AppHandle, failure: bootfail::BootFailure) {
     let home = paths::hangar_home();
@@ -533,7 +533,7 @@ fn fail(app: &AppHandle, failure: bootfail::BootFailure) {
 }
 
 /// ディープリンクをハッシュとして適用する。
-/// サーバの頁が出来上がる前なら保持して、最初のナビゲーションか読み込みの合図に乗せる。
+/// サーバのページが出来上がる前なら保持して、最初のナビゲーションか読み込みの合図に乗せる。
 /// 読み込みの最中に `location.hash` を評価で書くと、その読み込みでハッシュごと捨てられることがある。
 /// なので一件目は navigate する URL の末尾に付け、出来上がった後のものだけを評価で渡す。
 fn apply_hash(app: &AppHandle, hash: String) {
@@ -552,14 +552,14 @@ fn apply_hash(app: &AppHandle, hash: String) {
     }
 }
 
-/// 読み込みが終わった頁がサーバの頁か。
+/// 読み込みが終わったページがサーバのページか。
 /// 読み込み画面は `tauri://localhost` から出るので、宛先で見分けられる。
 /// この URL には入場の鍵が載っているので、ホストとポート以外は見ないし、どこにも出さない。
 fn is_server_page(u: &url::Url) -> bool {
     u.host_str() == Some("127.0.0.1") && u.port() == Some(server::PORT)
 }
 
-/// 頁の読み込みが終わった合図。
+/// ページの読み込みが終わった合図。
 /// navigate の最中に届いたハッシュをここで流す。
 /// 起動画面への知らせは、起動画面が口を作り終えてから自分で引き取る（`boot_state`）。
 fn page_loaded(app: &AppHandle, server_page: bool) {
@@ -572,12 +572,12 @@ fn page_loaded(app: &AppHandle, server_page: bool) {
         }
         ui.page_loaded(server_page)
     };
-    // 信号の 3 点が窓の中に重なる殻であることの印。画面はこれを見て、信号の 3 点の分だけヘッダの左を空ける。
-    // macOS でだけ付ける。Windows の窓は標準の枠で、信号は窓の中に無い。
+    // 信号の 3 点がウィンドウの中に重なるアプリ本体であることの印。画面はこれを見て、信号の 3 点の分だけヘッダの左を空ける。
+    // macOS でだけ付ける。Windows のウィンドウは標準の枠で、信号はウィンドウの中に無い。
     // 読み込み画面にも付ける（失敗のカードのロゴの位置）。カードを出す合図より先に付くよう、流す文言より前に置く。
     if cfg!(target_os = "macos") {
         eval_main(app, "document.documentElement.dataset.shell = 'desktop'");
-        // 位相を読めるのはこの殻の中だけである。画面はこの印を見て、時間で当てずっぽうに決めるのをやめる。
+        // 位相を読めるのはこのアプリ本体の中だけである。画面はこの印を見て、時間で当てずっぽうに決めるのをやめる。
         if server_page {
             eval_main(app, "window.__hangarPhaseAware = true");
         }
@@ -648,7 +648,7 @@ fn bundled_dir_and_manifest(
 ) -> Result<(std::path::PathBuf, node::Manifest), bootfail::BootFailure> {
     // Windows の resource_dir は `\\?\C:\…`（verbatim）の形で来る。子へ渡す前に普通の形へ直す。
     // Node 22.20 以降はその形の主スクリプトを読めず、起動の直後に落ちる。
-    // 文は失敗したときだけ頁の言語で作る（言語を決めるのに OS へ聞くことがあるので、成功の道では聞かない）。
+    // 文は失敗したときだけページの言語で作る（言語を決めるのに OS へ聞くことがあるので、成功の道では聞かない）。
     let resource_dir = app
         .path()
         .resource_dir()
@@ -677,7 +677,7 @@ fn bundled_dir_and_manifest(
 /// 同梱のサーバの置き場と、それを走らせる Node を決める。
 /// サーバを起こすときと、設定の同期の命令（CLI の cli.mjs は同じ置き場にある）が使う。
 /// 合う Node が無いときは、見つからない、版が古い、アーキテクチャが違うを種類で分けて返し（`node::failure_kind`）、
-/// 頁が入れ方を主にしたカードを出す。
+/// ページが入れ方を主にしたカードを出す。
 fn bundled_node_and_dir(
     app: &AppHandle,
     hangar_home: &std::path::Path,
@@ -720,7 +720,7 @@ fn start_server(
                 "refusing the server on 4177 (compat {theirs}, ours {})",
                 health::COMPAT_VERSION
             ));
-            // カードの文は頁の表が持つ（loading/boot-fail.js）。殻は版の数とポートだけを渡す。
+            // カードの文はページの表が持つ（loading/boot-fail.js）。Rust 側は版の数とポートだけを渡す。
             return Err(bootfail::BootFailure::compat_mismatch(
                 addr.port(),
                 theirs,
@@ -937,7 +937,7 @@ fn boot(app: AppHandle) {
         fail(&app, bootfail::BootFailure::other(say(&hangar_home, msg)));
         return;
     }
-    // 入力待ちと使用制限の通知は、サーバが決めて並べる。頁が背面で止まっていても出るよう、殻のスレッドが読みに行く。
+    // 入力待ちと使用制限の通知は、サーバが決めて並べる。ページが背面で止まっていても出るよう、Rust 側のスレッドが読みに行く。
     watch_notices(app.clone(), addr, token);
     watch_server(app);
 }
@@ -956,15 +956,15 @@ fn spawn_boot(app: AppHandle) -> bool {
     true
 }
 
-// ここから下の 5 つと、入力待ちの知らせの 4 つ（notify_waiting、notify_prune、notify_request、notify_status）と、設定の同期の 2 つ（apply_config_sync、restore_config_sync）と、連携の書き込み（setup_integration）と、承認の窓の 2 つ（approve_view、approve_answer。承認の窓の頁だけ）が、頁から呼べる殻の命令である。
+// ここから下の 5 つと、入力待ちの知らせの 4 つ（notify_waiting、notify_prune、notify_request、notify_status）と、設定の同期の 2 つ（apply_config_sync、restore_config_sync）と、連携の書き込み（setup_integration）と、承認のウィンドウの 2 つ（approve_view、approve_answer。承認のウィンドウのページだけ）が、ページから呼べる Rust 側の命令である。
 // 名前は build.rs の一覧、capabilities、UI（packages/ui/src/runtime/desktop.ts）、起動画面（loading/boot.js）とそろえる。
-// pick_folder、boot_probe、restore_config_sync、setup_integration、approve_answer、save_recovery_key（本文だけ）のほかは引数を受け取らない。開くファイルも、やり直す手順も、殻の側で決まっている。
-// pick_node（起動画面だけ）も引数を受け取らない。選ぶのは利用者で、確かめる条件と書く先は殻が決める。
+// pick_folder、boot_probe、restore_config_sync、setup_integration、approve_answer、save_recovery_key（本文だけ）のほかは引数を受け取らない。開くファイルも、やり直す手順も、Rust 側で決まっている。
+// pick_node（起動画面だけ）も引数を受け取らない。選ぶのは利用者で、確かめる条件と書く先は Rust 側が決める。
 
 /// 起動画面が口を作り終えた時点で引き取る、起動の今の様子（`Ui::boot_state`）。
-/// 口が出来る前に殻が評価で渡した失敗、進み具合、合図は捨てられるので、頁の側から取りに来る。
+/// 口が出来る前に Rust 側が評価で渡した失敗、進み具合、合図は捨てられるので、ページの側から取りに来る。
 /// 引数は受け取らない。返すのは起動画面へ評価で渡すものと同じ材料だけで、入場の鍵や URL は持たない。
-/// 試験のための書き出しが求められていれば（`HANGAR_BOOT_PROBE`）、`probe` を真で添える。頁はそのときだけ `boot_probe` を呼ぶ。
+/// 試験のための書き出しが求められていれば（`HANGAR_BOOT_PROBE`）、`probe` を真で添える。ページはそのときだけ `boot_probe` を呼ぶ。
 #[tauri::command]
 fn boot_state(app: AppHandle) -> serde_json::Value {
     let state = app.state::<AppState>();
@@ -974,8 +974,8 @@ fn boot_state(app: AppHandle) -> serde_json::Value {
     bootprobe::mark(now, state.boot_probe.is_some())
 }
 
-/// 起動画面が失敗のカードを描いた知らせ。描いたコマの後で、頁（loading/boot.js）が 1 度だけ呼ぶ。
-/// 殻はこれを受けてから、1 度だけ更新を確かめる（`Ui::card_shown`、`check_update_after_failure`）。答えは待たせない。
+/// 起動画面が失敗のカードを描いた知らせ。描いたコマの後で、ページ（loading/boot.js）が 1 度だけ呼ぶ。
+/// Rust 側はこれを受けてから、1 度だけ更新を確かめる（`Ui::card_shown`、`check_update_after_failure`）。答えは待たせない。
 /// 引数は受け取らない。
 #[tauri::command]
 fn boot_card_shown(app: AppHandle) {
@@ -987,7 +987,7 @@ fn boot_card_shown(app: AppHandle) {
 
 /// 試験のための書き出し（`bootprobe`）。起動画面が描いた様子を、`HANGAR_BOOT_PROBE` のファイルへ書く。
 /// CI が、Node の無い機械で読み込み画面が失敗のカードに切り替わったことを、これで確かめる。
-/// 殻がその変数を持たずに起きたときは何もしない。
+/// Rust 側がその変数を持たずに起きたときは何もしない。
 #[tauri::command]
 fn boot_probe(app: AppHandle, drawn: serde_json::Value) -> Result<(), String> {
     match &app.state::<AppState>().boot_probe {
@@ -996,9 +996,9 @@ fn boot_probe(app: AppHandle, drawn: serde_json::Value) -> Result<(), String> {
     }
 }
 
-/// フォルダの選択のダイアログに渡す親の窓を決める。渡すのは Windows だけで、窓が取れなければ親なしで開く。
-/// Windows では、ダイアログの持ち主が hangar の窓でないと、入力待ちの知らせの前景の判定（`notify::window_owns_foreground`）が、ダイアログを前にしている利用者を見ているとみなせない。
-/// macOS で親を渡すと、ダイアログが窓に付くシートに変わって見た目が変わるので渡さない。
+/// フォルダの選択のダイアログに渡す親のウィンドウを決める。渡すのは Windows だけで、ウィンドウが取れなければ親なしで開く。
+/// Windows では、ダイアログの持ち主が hangar のウィンドウでないと、入力待ちの知らせの前景の判定（`notify::window_owns_foreground`）が、ダイアログを前にしている利用者を見ているとみなせない。
+/// macOS で親を渡すと、ダイアログがウィンドウに付くシートに変わって見た目が変わるので渡さない。
 fn dialog_parent<W>(windows: bool, window: Option<W>) -> Option<W> {
     if windows {
         window
@@ -1010,7 +1010,7 @@ fn dialog_parent<W>(windows: bool, window: Option<W>) -> Option<W> {
 /// フォルダを 1 つ選ぶダイアログを開き、選んだパスを返す。取り消したら None を返す。
 /// 新しいセッションのダイアログと、プロジェクトを作るダイアログの「ほかの場所を選ぶ…」が呼ぶ。
 /// 既定の場所はワークスペースのルートで、`~/` で始まればホームに展開する。ディレクトリでなければ渡さない。
-/// ダイアログは選び終えるまで戻らないので、非同期の実行の糸を塞がないよう spawn_blocking で待つ。
+/// ダイアログは選び終えるまで戻らないので、非同期の実行のスレッドを塞がないよう spawn_blocking で待つ。
 #[tauri::command]
 async fn pick_folder(app: AppHandle, default_path: Option<String>) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
@@ -1038,10 +1038,10 @@ async fn pick_folder(app: AppHandle, default_path: Option<String>) -> Option<Str
 }
 
 /// 起動の失敗のカード（Node のカード）の「node を選ぶ…」。ファイルの選択を開き、選んだ Node を確かめる。
-/// 確かめる条件は、殻が Node を探すときと、設定の画面の「Node のパス」と同じ（Node-API が manifest.json の nodeApi 以上で、アーキテクチャが同じ）。
-/// 合えば `<HANGAR_HOME>/settings.json` の `nodePath` に書く。頁はその答えを見て起動をやり直す。
+/// 確かめる条件は、Rust 側が Node を探すときと、設定の画面の「Node のパス」と同じ（Node-API が manifest.json の nodeApi 以上で、アーキテクチャが同じ）。
+/// 合えば `<HANGAR_HOME>/settings.json` の `nodePath` に書く。ページはその答えを見て起動をやり直す。
 /// 答えは `node::pick_answer` の形で、取り消したら `{"result":"cancel"}`、書けなければ `{"result":"saveFailed","error":…}` を返す。
-/// 引数は受け取らない。nodePath は次の起動で殻が起こす実行ファイルなので、頁からパスを受け取らず、利用者がダイアログで選んだものだけを書く。
+/// 引数は受け取らない。nodePath は次の起動で Rust 側が起こす実行ファイルなので、ページからパスを受け取らず、利用者がダイアログで選んだものだけを書く。
 /// 起動画面（capabilities/boot-screen.json）だけに与え、UI の出どころには与えない。
 #[tauri::command]
 async fn pick_node(app: AppHandle) -> serde_json::Value {
@@ -1073,7 +1073,7 @@ async fn pick_node(app: AppHandle) -> serde_json::Value {
     let Some(path) = picked else {
         return serde_json::json!({ "result": "cancel" });
     };
-    // 候補を起こして訊くので、最大で PROBE_TIMEOUT（5 秒）かかる。非同期の実行の糸を塞がない。
+    // 候補を起こして訊くので、最大で PROBE_TIMEOUT（5 秒）かかる。非同期の実行のスレッドを塞がない。
     let (p, m) = (path.clone(), manifest.clone());
     let checked =
         tauri::async_runtime::spawn_blocking(move || node::check_picked(&p, &m, node::probe_node))
@@ -1091,7 +1091,7 @@ async fn pick_node(app: AppHandle) -> serde_json::Value {
 
 /// リカバリーキーの「ファイルに保存」（設定のクラウド同期の節、試作 D2）。
 /// 保存のダイアログを既定の名前 `hangar-recovery-key.txt` で開き、利用者が選んだ場所にだけ本文を書く（`recoveryfile::write`、Unix で 0600）。
-/// 引数は本文だけで、パスは受け取らない。頁から書く先を決められないようにするためである。
+/// 引数は本文だけで、パスは受け取らない。ページから書く先を決められないようにするためである。
 /// 書いたら true、取り消したら false を返す（取り消しは失敗にしない）。書けなければ理由の文で失敗にする。
 /// UI の出どころ（capabilities/remote-save-recovery-key.json）だけに与える。
 #[tauri::command]
@@ -1175,7 +1175,7 @@ fn with_config_guard(
     outcome
 }
 
-/// 設定の同期の文の言語。殻の頁と同じく、置き場の設定ファイルか OS から決める（`bootfail::page_language`）。
+/// 設定の同期の文の言語。Rust 側のページと同じく、置き場の設定ファイルか OS から決める（`bootfail::page_language`）。
 fn config_language() -> &'static str {
     bootfail::page_language(&paths::hangar_home())
 }
@@ -1193,7 +1193,7 @@ fn apply_config_flow(app: &AppHandle, lang: &'static str) -> configapply::Outcom
             lang,
         )
     };
-    // 見立ては CLI に出させる。書くものの数と種類を、殻が自分では数えない。
+    // 見立ては CLI に出させる。書くものの数と種類を、Rust 側が自分では数えない。
     let plan_out = match run(&["config", "apply", "--plan", "--json"]) {
         Ok(o) => o,
         Err(e) => return config_runtime_failure(app, title, e),
@@ -1202,7 +1202,7 @@ fn apply_config_flow(app: &AppHandle, lang: &'static str) -> configapply::Outcom
         Ok(p) => p,
         Err(f) => return config_failure(app, title, &f),
     };
-    // 確認は殻の承認の窓で行い、承認されたら、確認したのと同じ指示書（--order）と同じ手元（--expect）にだけ適用する。
+    // 確認は Rust 側の承認のウィンドウで行い、承認されたら、確認したのと同じ指示書（--order）と同じ手元（--expect）にだけ適用する。
     let outcome = approval_flow(app, approve::Job::Apply, plan, lang);
     log(&format!("config sync: apply {}", outcome.status));
     outcome
@@ -1215,7 +1215,7 @@ fn restore_config_flow(
     lang: &'static str,
 ) -> configapply::Outcome {
     let w = configapply::words(lang);
-    // 頁から来る値は、世代の名前の形と、決まった対象の名前だけを受け取る。
+    // ページから来る値は、世代の名前の形と、決まった対象の名前だけを受け取る。
     if !configapply::valid_generation_name(name) {
         return configapply::Outcome::simple("failed", w.bad_generation);
     }
@@ -1229,7 +1229,7 @@ fn restore_config_flow(
     restore_job_flow(app, job, lang)
 }
 
-/// 履歴の 1 回分、または 1 項目を戻す流れ。頁から来る値は、履歴の番号（正の整数）と項目の id（形を確かめる）だけを受け取る。
+/// 履歴の 1 回分、または 1 項目を戻す流れ。ページから来る値は、履歴の番号（正の整数）と項目の id（形を確かめる）だけを受け取る。
 fn restore_history_flow(
     app: &AppHandle,
     history: i64,
@@ -1243,7 +1243,7 @@ fn restore_history_flow(
     restore_job_flow(app, approve::Job::RestoreItems { history, item }, lang)
 }
 
-/// 見立てを CLI に出させ、承認の窓に見せ、承認されたときだけ戻す。世代まるごとも、履歴からの戻しも同じ流れ。
+/// 見立てを CLI に出させ、承認のウィンドウに見せ、承認されたときだけ戻す。世代まるごとも、履歴からの戻しも同じ流れ。
 fn restore_job_flow(
     app: &AppHandle,
     job: approve::Job,
@@ -1278,7 +1278,7 @@ fn restore_job_flow(
 }
 
 /// 設定の同期の適用の履歴から、1 回分（item を省く）または 1 項目を戻す。UI の履歴の「戻す…」が呼ぶ。
-/// 受け取るのは履歴の番号と項目の id だけで、どちらも形を確かめる。戻し方は世代の戻しと同じに、殻の承認の窓に見せてから CLI の `config restore --history` を走らせる。
+/// 受け取るのは履歴の番号と項目の id だけで、どちらも形を確かめる。戻し方は世代の戻しと同じに、Rust 側の承認のウィンドウに見せてから CLI の `config restore --history` を走らせる。
 #[tauri::command]
 async fn restore_config_history(
     app: AppHandle,
@@ -1296,7 +1296,7 @@ async fn restore_config_history(
 
 /// 他の PC から届いて、承認した設定を適用する。UI の設定の「適用…」が呼ぶ。引数は受け取らない。
 /// 適用の指示書（hangar の置き場の claude-config/apply-order.json）を CLI が読み、
-/// 書く先ごとの差分を承認の窓に見せ、承認されたときだけ、控えを取って書く。サーバは `~/.claude` に書かない。
+/// 書く先ごとの差分を承認のウィンドウに見せ、承認されたときだけ、控えを取って書く。サーバは `~/.claude` に書かない。
 #[tauri::command]
 async fn apply_config_sync(app: AppHandle) -> configapply::Outcome {
     let lang = config_language();
@@ -1327,10 +1327,10 @@ async fn restore_config_sync(
     .unwrap_or_else(|_| configapply::Outcome::simple("failed", w.restore_stopped))
 }
 
-// ---- 承認の窓（approve.rs） ----
+// ---- 承認のウィンドウ（approve.rs） ----
 
-/// 承認の窓を開く。もう開いていれば前に出す。窓は main の窓の子にし、閉じたら結果を返す（`approve_closed`）。
-/// 頁は殻に同梱した approve.html で、サーバの頁へは移らせない（`approve::allowed_navigation`）。
+/// 承認のウィンドウを開く。もう開いていれば前に出す。ウィンドウは main のウィンドウの子にし、閉じたら結果を返す（`approve_closed`）。
+/// ページは Rust 側に同梱した approve.html で、サーバのページへは移らせない（`approve::allowed_navigation`）。
 fn open_approve_window(app: &AppHandle, lang: &str) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(approve::LABEL) {
         let _ = w.set_focus();
@@ -1361,7 +1361,7 @@ fn open_approve_window(app: &AppHandle, lang: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// 承認の窓が閉じた。結果をまだ返していなければ、取り消し（書けなかった理由があればその失敗）を返す。
+/// 承認のウィンドウが閉じた。結果をまだ返していなければ、取り消し（書けなかった理由があればその失敗）を返す。
 /// 書いている最中に閉じられたときは、書き終わったところで結果を返す（`approve_answer`）。
 fn approve_closed(app: &AppHandle) {
     let state = app.state::<AppState>();
@@ -1380,7 +1380,7 @@ fn approve_closed(app: &AppHandle) {
     }
 }
 
-/// 承認の窓を開き、利用者が書くか閉じるまで待って、結果を返す。呼び手は別のスレッドで待つ。
+/// 承認のウィンドウを開き、利用者が書くか閉じるまで待って、結果を返す。呼び手は別のスレッドで待つ。
 fn approval_flow(
     app: &AppHandle,
     job: approve::Job,
@@ -1400,7 +1400,7 @@ fn approval_flow(
         .unwrap_or_else(|_| configapply::Outcome::simple("cancelled", words.cancelled))
 }
 
-/// CLI を走らせる。殻の同梱の Node と cli.mjs と、hangar の置き場を使う。
+/// CLI を走らせる。Rust 側の同梱の Node と cli.mjs と、hangar の置き場を使う。
 fn run_hangar_cli(app: &AppHandle, args: &[String], lang: &str) -> Result<String, String> {
     let (node, dir, home) = config_runtime(app)?;
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -1411,7 +1411,7 @@ fn run_hangar_cli(app: &AppHandle, args: &[String], lang: &str) -> Result<String
     )
 }
 
-/// 連携の書き込みの流れ。見立てを出させ、済んでいれば知らせだけ、書けなければ理由を返し、書けるなら承認の窓を開く。
+/// 連携の書き込みの流れ。見立てを出させ、済んでいれば知らせだけ、書けなければ理由を返し、書けるなら承認のウィンドウを開く。
 fn setup_flow(app: &AppHandle, target: &'static str, lang: &'static str) -> configapply::Outcome {
     let job = approve::Job::Setup(target);
     let out = match run_hangar_cli(app, &approve::plan_args(&job, server::PORT), lang) {
@@ -1444,7 +1444,7 @@ fn setup_flow(app: &AppHandle, target: &'static str, lang: &'static str) -> conf
 
 /// 連携を書き込む（MCP の登録と解除、シェル連携のインストールとアンインストール、ステータスラインの設定と解除）。
 /// UI の設定の連携の節と、ホームの始める前の確認のボタンが呼ぶ。受け取るのは決まった対象の名前（`approve::SETUP_TARGETS`）だけである。
-/// 見立てを殻の承認の窓に見せ、承認されたときだけ CLI が書く。サーバは書かない。
+/// 見立てを Rust 側の承認のウィンドウに見せ、承認されたときだけ CLI が書く。サーバは書かない。
 #[tauri::command]
 async fn setup_integration(app: AppHandle, target: String) -> configapply::Outcome {
     let lang = config_language();
@@ -1465,7 +1465,7 @@ async fn setup_integration(app: AppHandle, target: String) -> configapply::Outco
     .unwrap_or_else(|_| configapply::Outcome::simple("failed", words.stopped))
 }
 
-/// 承認の窓の頁に出す材料。承認の窓（approve）の頁だけが呼べる。
+/// 承認のウィンドウのページに出す材料。承認のウィンドウ（approve）のページだけが呼べる。
 fn approve_view_of(app: &AppHandle) -> Result<serde_json::Value, String> {
     let state = app.state::<AppState>();
     let slot = state.approve.lock().unwrap();
@@ -1485,9 +1485,9 @@ fn approve_view(window: tauri::Window, app: AppHandle) -> Result<serde_json::Val
     approve_view_of(&app)
 }
 
-/// 承認の窓の答え。write は書く、reload は見立てを出させ直す、cancel と close は窓を閉じる。
-/// 承認の窓（approve）の頁だけが呼べる（capabilities/approve.json。殻の側でも窓の名前を確かめる）。
-/// 返すのは、答えたあとの頁の材料である。
+/// 承認のウィンドウの答え。write は書く、reload は見立てを出させ直す、cancel と close はウィンドウを閉じる。
+/// 承認のウィンドウ（approve）のページだけが呼べる（capabilities/approve.json。Rust 側でもウィンドウの名前を確かめる）。
+/// 返すのは、答えたあとのページの材料である。
 #[tauri::command]
 async fn approve_answer(
     window: tauri::Window,
@@ -1556,7 +1556,7 @@ async fn approve_answer(
             s.written(parsed);
             log(&format!("approve: {} {:?}", s.job.target(), s.stage));
         }
-        // 書いている最中に窓が閉じられていたら、結果を返したところで片付ける。
+        // 書いている最中にウィンドウが閉じられていたら、結果を返したところで片付ける。
         if s.closed {
             if let Some(mut s) = slot.take() {
                 if s.waiting() {
@@ -1607,7 +1607,7 @@ async fn cloud_join_check(app: AppHandle, url: String) -> serde_json::Value {
 }
 
 /// 参加のリクエストを置き、確認コードと期限の目安を返す。参加コードは CLI の標準入力へ渡す。
-/// 別のクラウドへの上書きの承認（overwrite）は、頁の段で済ませてある。省けば偽で、参加済みなら CLI が overwrite-required で断る。
+/// 別のクラウドへの上書きの承認（overwrite）は、ページの段で済ませてある。省けば偽で、参加済みなら CLI が overwrite-required で断る。
 #[tauri::command]
 async fn cloud_join_request(
     app: AppHandle,
@@ -1636,7 +1636,7 @@ async fn cloud_join_request(
 }
 
 /// 承認されたかを 1 回だけ問い合わせる。承認なら CLI が cloud.json を書き終えてから approved を返す。
-/// 問い合わせの間隔は頁が決める。参加したあとは、サーバを立て直すまで同期が始まらないので、頁が再起動を頼む。
+/// 問い合わせの間隔はページが決める。参加したあとは、サーバを立て直すまで同期が始まらないので、ページが再起動を頼む。
 #[tauri::command]
 async fn cloud_join_poll(app: AppHandle) -> serde_json::Value {
     tauri::async_runtime::spawn_blocking(move || {
@@ -1666,7 +1666,7 @@ async fn cloud_revoke(app: AppHandle, id: String) -> serde_json::Value {
 }
 
 /// この PC の参加を解除する（cloud.json を消す。revoke が真ならクラウドでもこの PC を解除する）。
-/// 解除したあとは、サーバを立て直すまで手元の同期が止まらないので、頁が再起動を頼む。
+/// 解除したあとは、サーバを立て直すまで手元の同期が止まらないので、ページが再起動を頼む。
 #[tauri::command]
 async fn cloud_leave(app: AppHandle, revoke: bool) -> serde_json::Value {
     tauri::async_runtime::spawn_blocking(move || {
@@ -1676,7 +1676,7 @@ async fn cloud_leave(app: AppHandle, revoke: bool) -> serde_json::Value {
     .unwrap_or_else(|_| cloudmember::failure("failed", ""))
 }
 
-/// `~/.agent-hangar/desktop.log` を開く。起動画面と、UI の切断の帯の「ログを開く」が呼ぶ。
+/// `~/.agent-hangar/desktop.log` を開く。起動画面と、UI の切断のバナーの「ログを開く」が呼ぶ。
 #[tauri::command]
 async fn open_log() -> Result<(), String> {
     let home = paths::hangar_home();
@@ -1691,7 +1691,7 @@ async fn open_link(url: String) -> Result<(), String> {
     links::open_link(&url).inspect_err(|e| log(&format!("open link failed: {e}")))
 }
 
-/// アプリを再起動する。UI の切断の帯の「再起動」が呼ぶ。
+/// アプリを再起動する。UI の切断のバナーの「再起動」が呼ぶ。
 /// 終了の手続き（`RunEvent::Exit`）を通るので、子のサーバも止めてから起き直す。
 #[tauri::command]
 fn restart_app(app: AppHandle) {
@@ -1712,7 +1712,7 @@ fn stop_server(app: &AppHandle) -> bool {
     true
 }
 
-/// 動いている版と、取得の進みを返す。頁は起動したときに版を読み、取得の最中は繰り返し呼ぶ。
+/// 動いている版と、取得の進みを返す。ページは起動したときに版を読み、取得の最中は繰り返し呼ぶ。
 #[tauri::command]
 fn update_status(app: AppHandle) -> updater::Status {
     let (done, total) = app.state::<updater::UpdateSlot>().progress.snapshot();
@@ -1725,8 +1725,8 @@ fn update_status(app: AppHandle) -> updater::Status {
 
 /// GitHub の Release の目録を引き、新しい版があればその版を返す。見つけた版は取得のために持っておく。
 /// 取得からインストールまでの途中は、目録を引かずに途中の版を返し、見つけた版を差し替えない（`updater::Flow`）。
-/// UI と起動画面の「更新を確認」が呼ぶ。起動に失敗したときは殻も 1 度だけ自分で呼ぶ（`check_update_after_failure`）。
-/// 頁どうしは互いの途中を知らないので、別の頁の取得の最中にも呼ばれる。
+/// UI と起動画面の「更新を確認」が呼ぶ。起動に失敗したときは Rust 側も 1 度だけ自分で呼ぶ（`check_update_after_failure`）。
+/// ページどうしは互いの途中を知らないので、別のページの取得の最中にも呼ばれる。
 #[tauri::command]
 async fn update_check(app: AppHandle) -> Result<updater::Found, updater::Failure> {
     find_update(&app).await
@@ -1781,7 +1781,7 @@ async fn find_update(app: &AppHandle) -> Result<updater::Found, updater::Failure
             ));
             (version, notes, failed)
         }
-        // 目録を引いている間に、別の頁が取得を始めていた。見つけた版は捨て、途中の版を答える。
+        // 目録を引いている間に、別のページが取得を始めていた。見つけた版は捨て、途中の版を答える。
         updater::Checked::Busy(version) => {
             log(&format!(
                 "update: checked, found {} but kept {version} in progress",
@@ -1851,7 +1851,7 @@ async fn update_install(app: AppHandle) -> Result<(), updater::Failure> {
     let (update, bytes) = begin.map_err(|e| update_refused("install", e))?;
     log(&format!("update: installing {}", update.version));
     let version = update.version.clone();
-    // 入れ替えは管理者の許可を尋ねることがあり、答えを待つので、窓の描画を止めないよう別のスレッドで行う。
+    // 入れ替えは管理者の許可を尋ねることがあり、答えを待つので、ウィンドウの描画を止めないよう別のスレッドで行う。
     let result = tauri::async_runtime::spawn_blocking(move || update.install(bytes))
         .await
         .map_err(|e| updater::Failure::other(e.to_string()))
@@ -1884,9 +1884,9 @@ async fn update_install(app: AppHandle) -> Result<(), updater::Failure> {
 }
 
 /// インストーラを起こせずに updater が戻ってきたとき、渡す直前にしたことを戻す（#617）。
-/// 何を戻すかは `updater::after_failed_install` が決める。`cleanup_before_exit` が Windows で隠した窓を出し直し、止めた子のサーバを起こし直す。
-/// 起こし直しは応答まで待つので別のスレッドで行う。頁はサーバが戻れば自分でつなぎ直す。
-/// 起こせなければログに残すだけにする。頁の切断の帯の「再起動」でアプリごと起こし直せる。
+/// 何を戻すかは `updater::after_failed_install` が決める。`cleanup_before_exit` が Windows で隠したウィンドウを出し直し、止めた子のサーバを起こし直す。
+/// 起こし直しは応答まで待つので別のスレッドで行う。ページはサーバが戻れば自分でつなぎ直す。
+/// 起こせなければログに残すだけにする。ページの切断のバナーの「再起動」でアプリごと起こし直せる。
 fn resume_after_failed_handover(app: &AppHandle, resume: updater::Resume) {
     if resume.show_window {
         log("update: the installer did not start, showing the window again");
@@ -1917,7 +1917,7 @@ fn resume_after_failed_handover(app: &AppHandle, resume: updater::Resume) {
     });
 }
 
-/// インストールの失敗をログに 1 行残し、頁へ返す形にする。
+/// インストールの失敗をログに 1 行残し、ページへ返す形にする。
 /// Smart App Control がオンの PC の拒否（os error 5）は blocked に分ける（`updater::install_failure_kind`）。
 fn install_failed(e: &tauri_plugin_updater::Error) -> updater::Failure {
     let f = updater::Failure {
@@ -1931,13 +1931,13 @@ fn install_failed(e: &tauri_plugin_updater::Error) -> updater::Failure {
     f
 }
 
-/// 段が合わずに断った命令をログに 1 行残し、頁へ返す形にする。
+/// 段が合わずに断った命令をログに 1 行残し、ページへ返す形にする。
 fn update_refused(step: &str, detail: &str) -> updater::Failure {
     log(&format!("update: {step} refused: {detail}"));
     updater::Failure::other(detail)
 }
 
-/// 更新の失敗をログに 1 行残し、頁へ返す形にする。
+/// 更新の失敗をログに 1 行残し、ページへ返す形にする。
 fn update_failed(step: &str, e: &tauri_plugin_updater::Error) -> updater::Failure {
     let f = updater::Failure::from(e);
     log(&format!("update: {step} failed ({}): {}", f.kind, f.detail));
@@ -1983,7 +1983,7 @@ async fn retry_boot(app: AppHandle) -> Result<(), String> {
 /// 速さの落ち込みで当てようとすると、引いている最中に誤って動く（実際にそうなった）。
 /// WebKit の手勢が使っているのと同じ NSEvent の位相をここで読み、合図だけを画面へ送る。
 ///
-/// 打鍵そのものは飲み込まず素通しするので、頁の中の横スクロールはそのまま効く。
+/// 打鍵そのものは飲み込まず素通しするので、ページの中の横スクロールはそのまま効く。
 /// WKWebView 自身の手勢は使わない。あれは前の画面の写しを滑らせる演出まで一式で、演出だけを切る術が無い。
 #[cfg(target_os = "macos")]
 fn watch_swipe_phase(app: &AppHandle) {
@@ -2026,11 +2026,11 @@ fn watch_swipe_phase(app: &AppHandle) {
 fn watch_swipe_phase(_app: &AppHandle) {}
 
 /// 入力待ちと、戻る時刻を過ぎた知らせの通知を出す。
-/// 頁（UI）は、入力待ちになったときと、その問いの文が後から届いたとき、戻る時刻を過ぎたときに呼ぶ。
+/// ページ（UI）は、入力待ちになったときと、その問いの文が後から届いたとき、戻る時刻を過ぎたときに呼ぶ。
 /// 種類（kind）は waiting か return で、種類ごとに通知の枠を分ける（notify::Kind）。渡さなければ入力待ちとみなす。
 /// 問いの文の無い入力待ち（bare）は、問いの文が届くまで少し預かり、1 回にまとめて出す（notify::hold）。
-/// 窓が前にあるかは、頁ではなくここで窓の実物の様子から、出す瞬間に決め、前にあれば出さない（notify::window_in_front）。
-/// 値は頁から来るので、notify::waiting で確かめてから OS に渡す。
+/// ウィンドウが前にあるかは、ページではなくここでウィンドウの実物の様子から、出す瞬間に決め、前にあれば出さない（notify::window_in_front）。
+/// 値はページから来るので、notify::waiting で確かめてから OS に渡す。
 #[tauri::command]
 fn notify_waiting(
     app: AppHandle,
@@ -2052,7 +2052,7 @@ fn notify_waiting(
     )
 }
 
-/// 確かめてから、預かり（notify::hold）を通して出す。頁の `notify_waiting` と、サーバの並び（notify::feed）の両方が通る。
+/// 確かめてから、預かり（notify::hold）を通して出す。ページの `notify_waiting` と、サーバの並び（notify::feed）の両方が通る。
 fn deliver_notice(
     app: &AppHandle,
     kind: notify::Kind,
@@ -2062,7 +2062,7 @@ fn deliver_notice(
     bare: bool,
     even_in_front: bool,
 ) -> Result<(), String> {
-    // 題や本文が空のときの代わりの文は、殻の頁と同じ言語で書く。
+    // 題や本文が空のときの代わりの文は、Rust 側のページと同じ言語で書く。
     let lang = bootfail::page_language(&paths::hangar_home());
     let w = notify::waiting(kind, session_id, title, body, lang)?;
     let app = app.clone();
@@ -2070,7 +2070,7 @@ fn deliver_notice(
     match notify::hold::offer(w, bare) {
         notify::hold::Offer::Show(w) => show_unless_in_front(&app, &w, even_in_front),
         notify::hold::Offer::Hold(token) => {
-            // 頁の時計は絞られるので、殻のスレッドで待つ。
+            // ページの時計は絞られるので、Rust 側のスレッドで待つ。
             std::thread::spawn(move || {
                 std::thread::sleep(notify::hold::HOLD);
                 if let Some(w) = notify::hold::due(&session_id, token) {
@@ -2086,14 +2086,14 @@ fn deliver_notice(
     Ok(())
 }
 
-/// 窓が前になければ通知を出す。項目が前でも出す印（even_in_front）を持てば、前でも出す。
-/// 預かった通知も、出す瞬間の窓の様子で決める。
+/// ウィンドウが前になければ通知を出す。項目が前でも出す印（even_in_front）を持てば、前でも出す。
+/// 預かった通知も、出す瞬間のウィンドウの様子で決める。
 fn show_unless_in_front(app: &AppHandle, w: &notify::Waiting, even_in_front: bool) {
     if let Some(win) = app.get_webview_window("main") {
         let visible = win.is_visible().unwrap_or(false);
         let minimized = win.is_minimized().unwrap_or(false);
         let focused = win.is_focused().unwrap_or(false);
-        // Windows では、フォーカスが WebView2 の子窓にあると is_focused が偽になるので、OS の前景の窓でも見る。
+        // Windows では、フォーカスが WebView2 の子ウィンドウにあると is_focused が偽になるので、OS の前景のウィンドウでも見る。
         #[cfg(windows)]
         let focused = focused || win.hwnd().is_ok_and(notify::window_owns_foreground);
         if notify::skip_in_front(
@@ -2108,10 +2108,10 @@ fn show_unless_in_front(app: &AppHandle, w: &notify::Waiting, even_in_front: boo
 }
 
 /// もう待っていないセッションの知らせを、通知センターから外す。
-/// 頁は、いま入力待ちのセッション（waiting）と、今日の戻る時刻を過ぎてまだ Paused のセッション（returning）と、使用制限でリセットを待っているセッション（limited）を渡す。
-/// limited を渡さない前の版の頁では、使用制限の知らせは残さない。
-/// 頁が呼ぶのは、その顔ぶれが変わったときと、起動して一覧を読み終えたときである。
-/// 窓が前にあっても外す（答えた入力待ちの知らせを通知センターに残さない）。
+/// ページは、いま入力待ちのセッション（waiting）と、今日の戻る時刻を過ぎてまだ Paused のセッション（returning）と、使用制限でリセットを待っているセッション（limited）を渡す。
+/// limited を渡さない前の版のページでは、使用制限の知らせは残さない。
+/// ページが呼ぶのは、その顔ぶれが変わったときと、起動して一覧を読み終えたときである。
+/// ウィンドウが前にあっても外す（答えた入力待ちの知らせを通知センターに残さない）。
 #[tauri::command]
 fn notify_prune(waiting: Vec<String>, returning: Vec<String>, limited: Option<Vec<String>>) {
     let keep = notify::Keep::new(&waiting, &returning).with_limited(&limited.unwrap_or_default());
@@ -2120,15 +2120,15 @@ fn notify_prune(waiting: Vec<String>, returning: Vec<String>, limited: Option<Ve
     notify::prune(keep);
 }
 
-/// 利用者が通知を受け取ると選んでいるかを、頁が殻に伝える（設定のスイッチ、localStorage の `notify.waiting`）。
-/// 頁は起動したときと、スイッチを変えたときに呼ぶ。サーバの並び（notify::feed）の通知は、これが真のときだけ出す。
+/// 利用者が通知を受け取ると選んでいるかを、ページが Rust 側に伝える（設定のスイッチ、localStorage の `notify.waiting`）。
+/// ページは起動したときと、スイッチを変えたときに呼ぶ。サーバの並び（notify::feed）の通知は、これが真のときだけ出す。
 #[tauri::command]
 fn notify_feed(on: bool) {
     notify::feed::set_enabled(on);
 }
 
-/// サーバが組んだ通知（`GET /api/notify/feed`）を読み続け、窓が前になければ OS へ渡す（notify::feed）。
-/// 長いポーリングで読むので、通知が無い間はサーバが応答を待たせ、殻は 25 秒に 1 回だけ聞き直す。
+/// サーバが組んだ通知（`GET /api/notify/feed`）を読み続け、ウィンドウが前になければ OS へ渡す（notify::feed）。
+/// 長いポーリングで読むので、通知が無い間はサーバが応答を待たせ、Rust 側は 25 秒に 1 回だけ聞き直す。
 /// 読めなかったら（サーバが起き直している、止まっている）2 秒おいて読み直す。
 /// 起動のやり直しで 2 本目を起こさない。
 fn watch_notices(app: AppHandle, addr: SocketAddr, token: String) {
@@ -2175,7 +2175,7 @@ fn watch_notices(app: AppHandle, addr: SocketAddr, token: String) {
 
 /// 通知の許可を求め、許されたかを返す。
 /// 決まっていなければ OS が尋ねる。
-/// 利用者が答えるまで待つので、窓の描画を止めないよう別のスレッドで待つ。
+/// 利用者が答えるまで待つので、ウィンドウの描画を止めないよう別のスレッドで待つ。
 #[tauri::command]
 async fn notify_request() -> bool {
     tauri::async_runtime::spawn_blocking(|| {
@@ -2191,7 +2191,7 @@ async fn notify_request() -> bool {
 
 /// 通知の許可の状態を返す（granted、denied、undetermined、unsupported）。
 /// 尋ねはしないので、OS のダイアログは出ない。
-/// 頁はこれを見て、システム設定で切られていれば受け取らないにし、設定に許可の仕方を出す。
+/// ページはこれを見て、システム設定で切られていれば受け取らないにし、設定に許可の仕方を出す。
 #[tauri::command]
 async fn notify_status() -> String {
     tauri::async_runtime::spawn_blocking(|| {
@@ -2210,7 +2210,7 @@ async fn notify_status() -> String {
 }
 
 /// 押された通知のセッションを開く。
-/// 窓を前に出し、頁が出来上がっていれば頁の受け口でターミナルにフォーカスして開く。
+/// ウィンドウを前に出し、ページが出来上がっていればページの受け口でターミナルにフォーカスして開く。
 /// 出来上がる前（押された通知でアプリが起きたときなど）は、ディープリンクと同じくハッシュとして貯める。
 fn open_waiting(app: &AppHandle, session_id: &str) {
     log("waiting notification opened");
@@ -2232,8 +2232,8 @@ fn open_waiting(app: &AppHandle, session_id: &str) {
     }
 }
 
-/// 殻から届く位置を CSS の px にする。
-/// wry は macOS で位置を窓のポイント（CSS の px と同じ）で返し、Tauri はそれを物理の型に包むだけで換算しない。
+/// Rust 側から届く位置を CSS の px にする。
+/// wry は macOS で位置をウィンドウのポイント（CSS の px と同じ）で返し、Tauri はそれを物理の型に包むだけで換算しない。
 /// 倍率で割ると半分の位置を指してしまうので、macOS では値をそのまま使う。
 fn css_point(
     w: &tauri::WebviewWindow,
@@ -2246,7 +2246,7 @@ fn css_point(
     }
 }
 
-/// ドラッグが窓の上にある間の位置を UI へ渡す。出たとき（と落としたとき）は None を渡す。
+/// ドラッグがウィンドウの上にある間の位置を UI へ渡す。出たとき（と落としたとき）は None を渡す。
 fn file_dragged(app: &AppHandle, position: Option<tauri::PhysicalPosition<f64>>) {
     let Some(w) = app.get_webview_window("main") else {
         return;
@@ -2258,8 +2258,8 @@ fn file_dragged(app: &AppHandle, position: Option<tauri::PhysicalPosition<f64>>)
     let _ = w.eval(filedrop::drag_js(over));
 }
 
-/// 窓に落とされたファイルを drops/ に写し、写した先を落とした位置と一緒に UI へ渡す。
-/// 写すのは別のスレッドで行い、窓の描画を止めない。
+/// ウィンドウに落とされたファイルを drops/ に写し、写した先を落とした位置と一緒に UI へ渡す。
+/// 写すのは別のスレッドで行い、ウィンドウの描画を止めない。
 fn file_dropped(
     app: &AppHandle,
     paths: Vec<std::path::PathBuf>,
@@ -2296,7 +2296,7 @@ fn file_dropped(
 /// 二つ目の起動が降りる前に、最初の側で呼ばれる。
 /// 渡された hangar:// は、deep-link のプラグインが先に `on_open_url` へ回している。
 /// トーストの印（`-ToastActivated`）は中身を持たない。押されたセッションは COM の口が最初の側へ直に届ける（notify.rs）。
-/// ここでは、最初の窓を前に出し、何が渡されたかをログに残す。
+/// ここでは、最初のウィンドウを前に出し、何が渡されたかをログに残す。
 #[cfg(not(target_os = "macos"))]
 fn second_launch(app: &AppHandle, args: &[String]) {
     log(&instance::describe(args));
@@ -2307,9 +2307,9 @@ fn second_launch(app: &AppHandle, args: &[String]) {
     }
 }
 
-/// 最初の窓を、いるモニタの作業域（タスクバーを除いた範囲）に収める。
+/// 最初のウィンドウを、いるモニタの作業域（タスクバーを除いた範囲）に収める。
 /// 収まっていれば動かさない。
-/// macOS では呼ばない（窓の位置は OS に任せたままにする）。
+/// macOS では呼ばない（ウィンドウの位置は OS に任せたままにする）。
 #[cfg(not(target_os = "macos"))]
 fn fit_main_window(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else {
@@ -2359,8 +2359,8 @@ const RELOAD_MENU_ID: &str = "hangar-reload";
 
 /// macOS のメニュー。Tauri の既定のメニューの「View」の頭に「Reload」（⌘R）を足す。
 /// 既定のメニューの項目名は英語なので、足す項目も英語でそろえる。
-/// ⌘R は先に頁の keydown が受けて既定を止める（keys.ts の app.reload）ので、打鍵で二度は読み直さない。メニューから選んだときだけここが読み直す。
-/// Windows と Linux の窓はメニューバーを持たないので、足さない（F5 と Ctrl+Shift+R は頁が受ける）。
+/// ⌘R は先にページの keydown が受けて既定を止める（keys.ts の app.reload）ので、打鍵で二度は読み直さない。メニューから選んだときだけここが読み直す。
+/// Windows と Linux のウィンドウはメニューバーを持たないので、足さない（F5 と Ctrl+Shift+R はページが受ける）。
 #[cfg(target_os = "macos")]
 fn app_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -2387,8 +2387,8 @@ pub fn run() {
             eval_main(app, "location.reload()");
         }
     });
-    // 二つ目の起動を最初の殻へまとめる。プラグインの決まりで、ほかのプラグインより先に付ける。
-    // 二つ目の殻は、窓を作る前にここで降りる。
+    // 二つ目の起動を最初のアプリ本体へまとめる。プラグインの決まりで、ほかのプラグインより先に付ける。
+    // 二つ目のアプリ本体は、ウィンドウを作る前にここで降りる。
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
         second_launch(app, &args)
@@ -2396,8 +2396,8 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
-        // 自動更新。目録の URL と公開鍵は tauri.conf.json の plugins.updater にあり、頁からは変えられない。
-        // プラグインの JS の命令は capabilities で与えず、頁は上の update_* の 4 つだけを呼ぶ。
+        // 自動更新。目録の URL と公開鍵は tauri.conf.json の plugins.updater にあり、ページからは変えられない。
+        // プラグインの JS の命令は capabilities で与えず、ページは上の update_* の 4 つだけを呼ぶ。
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::UpdateSlot::default())
         .manage(AppState {
@@ -2410,9 +2410,9 @@ pub fn run() {
             approve: Mutex::new(None),
             boot_probe: bootprobe::target(std::env::var_os(bootprobe::ENV)),
         })
-        // 頁から呼べる殻の命令は、この 1 か所でまとめて登録する。
+        // ページから呼べる Rust 側の命令は、この 1 か所でまとめて登録する。
         // invoke_handler を 2 度呼ぶと後のものだけが残り、先に並べた命令が呼べなくなる。
-        // 頁ごとに許す命令は capabilities/ の remote-shell.json、remote-notify.json、remote-pick-folder.json、remote-config-apply.json、remote-update.json、remote-cloud.json、remote-save-recovery-key.json、boot-screen.json で絞る。
+        // ページごとに許す命令は capabilities/ の remote-shell.json、remote-notify.json、remote-pick-folder.json、remote-config-apply.json、remote-update.json、remote-cloud.json、remote-save-recovery-key.json、boot-screen.json で絞る。
         .invoke_handler(tauri::generate_handler![
             boot_state,
             boot_card_shown,
@@ -2445,10 +2445,10 @@ pub fn run() {
             update_download,
             update_install
         ])
-        // 頁の読み込みが終わる前の評価は捨てられることがある。
+        // ページの読み込みが終わる前の評価は捨てられることがある。
         // 出しそこねた文言と、navigate の最中に届いたリンクをここで流す。
         .on_page_load(|webview, payload| {
-            // 承認の窓（approve）の読み込みは、main の窓の段の数え方に混ぜない。
+            // 承認のウィンドウ（approve）の読み込みは、main のウィンドウの段の数え方に混ぜない。
             if webview.label() != "main" {
                 return;
             }
@@ -2461,7 +2461,7 @@ pub fn run() {
             #[cfg(not(target_os = "macos"))]
             fit_main_window(app.handle());
             watch_swipe_phase(app.handle());
-            // 押された通知でアプリが起きたときも受け取れるよう、窓を動かす前に付ける。
+            // 押された通知でアプリが起きたときも受け取れるよう、ウィンドウを動かす前に付ける。
             let handle = app.handle().clone();
             notify::install(move |id| open_waiting(&handle, &id));
             let handle = app.handle().clone();
@@ -2480,14 +2480,14 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         // 終わったきっかけを 1 行ずつ残す。起動から数秒で終わる件を、ログだけで切り分けられるようにする。
-        // 窓を閉じたときは close requested の後に exit requested が続き、⌘Q では exit requested だけが出る。
+        // ウィンドウを閉じたときは close requested の後に exit requested が続き、⌘Q では exit requested だけが出る。
         .run(|app, event| match event {
             RunEvent::WindowEvent {
                 label,
                 event: tauri::WindowEvent::CloseRequested { .. },
                 ..
             } => log(&format!("window {label} close requested")),
-            // ファイルを落とせるのは main の窓だけである。承認の窓に落とされたものは捨てる。
+            // ファイルを落とせるのは main のウィンドウだけである。承認のウィンドウに落とされたものは捨てる。
             RunEvent::WindowEvent {
                 label,
                 event: tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Enter { position, .. }),
@@ -2527,8 +2527,8 @@ pub fn run() {
 mod tests {
     use super::*;
 
-    // フォルダの選択のダイアログに親の窓を渡すのは Windows だけ。
-    // macOS で渡すと窓に付くシートに変わって見た目が変わる。窓が取れなければ、どちらでも親なしで開く。
+    // フォルダの選択のダイアログに親のウィンドウを渡すのは Windows だけ。
+    // macOS で渡すとウィンドウに付くシートに変わって見た目が変わる。ウィンドウが取れなければ、どちらでも親なしで開く。
     #[test]
     fn the_folder_dialog_gets_a_parent_window_only_on_windows() {
         assert_eq!(dialog_parent(true, Some("w")), Some("w"));
@@ -2548,7 +2548,7 @@ mod tests {
 
     // 起動画面の口（boot.js）が出来る前の評価は捨てられる。
     // macOS では、読み込みの合図（PageLoadEvent::Finished）の時点でもまだ口が無く、合図で渡し直した失敗も落ちた。
-    // 殻は失敗を状態として持ち続け、頁が口を作り終えてから問い合わせたとき（boot_state）に渡す。
+    // Rust 側は失敗を状態として持ち続け、ページが口を作り終えてから問い合わせたとき（boot_state）に渡す。
     #[test]
     fn a_failure_from_before_the_page_is_ready_is_kept_for_the_page_to_take() {
         let mut ui = Ui::default();
@@ -2561,11 +2561,11 @@ mod tests {
         ui.page_loaded(false);
         let want = serde_json::json!({ "kind": "other", "detail": "Node" });
         assert_eq!(ui.boot_state()["failure"], want);
-        // 頁が二度問い合わせても（読み込み直しなど）、同じ失敗を渡す。
+        // ページが二度問い合わせても（読み込み直しなど）、同じ失敗を渡す。
         assert_eq!(ui.boot_state()["failure"], want);
     }
 
-    // 進み具合と、読み込みが終わった合図も、頁が問い合わせたときに渡す。
+    // 進み具合と、読み込みが終わった合図も、ページが問い合わせたときに渡す。
     #[test]
     fn the_progress_and_the_finish_signal_are_kept_for_the_page_to_take() {
         let ui = Ui {
@@ -2584,7 +2584,7 @@ mod tests {
         );
     }
 
-    // 起動に失敗したとき、殻は 1 度だけ自分で更新を確かめる。見つけた版は状態に置き、起動画面が問い合わせたときにも渡す。
+    // 起動に失敗したとき、Rust 側は 1 度だけ自分で更新を確かめる。見つけた版は状態に置き、起動画面が問い合わせたときにも渡す。
     // 起動に失敗する版を入れた人が、UI まで届かなくても、起動画面から新しい版を受け取れるようにするためである。
     #[test]
     fn an_update_found_after_a_failure_is_kept_for_the_page_and_survives_a_retry() {
@@ -2596,7 +2596,7 @@ mod tests {
             ui.boot_state()["update"],
             serde_json::json!({ "version": "0.2.1" })
         );
-        // やり直しても、新しい版があることは変わらない。読み込み直した頁のカードにも出す。
+        // やり直しても、新しい版があることは変わらない。読み込み直したページのカードにも出す。
         assert!(ui.retry());
         assert_eq!(
             ui.boot_state()["update"],
@@ -2604,9 +2604,9 @@ mod tests {
         );
     }
 
-    // サーバの頁へ移った後に見つかった版は、起動画面へ渡さない（UI が自分で知らせる）。
-    // 起動に失敗しても、殻はその場では更新を確かめない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
-    // 起動画面がカードを描いたと知らせてから（boot_card_shown）、1 度だけ確かめる。やり直して読み込み直した頁が知らせても、重ねない。
+    // サーバのページへ移った後に見つかった版は、起動画面へ渡さない（UI が自分で知らせる）。
+    // 起動に失敗しても、Rust 側はその場では更新を確かめない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
+    // 起動画面がカードを描いたと知らせてから（boot_card_shown）、1 度だけ確かめる。やり直して読み込み直したページが知らせても、重ねない。
     #[test]
     fn the_update_check_waits_for_the_card_and_runs_once() {
         let mut ui = Ui::default();
@@ -2622,7 +2622,7 @@ mod tests {
         assert!(!ui.card_shown());
     }
 
-    // サーバの頁へ移った後は、カードを描いた知らせが来ても確かめない（UI が自分で確かめる）。
+    // サーバのページへ移った後は、カードを描いた知らせが来ても確かめない（UI が自分で確かめる）。
     #[test]
     fn the_card_signal_after_the_server_page_does_not_check() {
         let mut ui = Ui {
@@ -2655,7 +2655,7 @@ mod tests {
         );
     }
 
-    // サーバの頁へ移った後は、起動画面の様子を渡さない。UI の DOM を書き換えないためである。
+    // サーバのページへ移った後は、起動画面の様子を渡さない。UI の DOM を書き換えないためである。
     #[test]
     fn the_server_page_gets_no_boot_state() {
         let mut ui = Ui {
@@ -2682,7 +2682,7 @@ mod tests {
         assert_eq!(ui.page_loaded(true), None);
     }
 
-    // ready を立ててから読み込みが終わるまでの窓で届いたリンクも落とさない。
+    // ready を立ててから読み込みが終わるまでの間に届いたリンクも落とさない。
     #[test]
     fn a_hash_arriving_while_navigating_is_flushed_after_the_load() {
         let mut ui = Ui::default();
@@ -2690,7 +2690,7 @@ mod tests {
         assert_eq!(ui.navigating(), "");
         assert_eq!(ui.hash_to_eval("#/session/2".to_string()), None);
         assert_eq!(ui.page_loaded(true), Some("#/session/2".to_string()));
-        // サーバの頁が出来た後は、その場で評価する。
+        // サーバのページが出来た後は、その場で評価する。
         assert_eq!(
             ui.hash_to_eval("#/project/3".to_string()),
             Some("#/project/3".to_string())
@@ -2714,9 +2714,9 @@ mod tests {
         assert_eq!(ui.hash_to_eval("#/session/4".to_string()), None);
     }
 
-    // 起動に失敗した後の「もう一度試す」。殻は読み込み画面を読み込み直してから起動をやり直す。
-    // 前の失敗、進み具合、合図は、新しい頁へ持ち込まない。
-    // やり直しの後の失敗は、読み込み直した頁が問い合わせたときに渡す。
+    // 起動に失敗した後の「もう一度試す」。Rust 側は読み込み画面を読み込み直してから起動をやり直す。
+    // 前の失敗、進み具合、合図は、新しいページへ持ち込まない。
+    // やり直しの後の失敗は、読み込み直したページが問い合わせたときに渡す。
     #[test]
     fn a_retry_reloads_the_loading_page_and_holds_new_failures_for_it() {
         let mut ui = Ui::default();
@@ -2736,7 +2736,7 @@ mod tests {
         );
     }
 
-    // サーバの頁へ移った後は、やり直さない。
+    // サーバのページへ移った後は、やり直さない。
     #[test]
     fn a_retry_after_the_server_page_is_refused() {
         let mut ui = Ui::default();
@@ -2747,7 +2747,7 @@ mod tests {
 
     // 段に合わない読み込みの合図は無視する。
     // navigate を出した後に読み込み画面の側の合図が遅れて届いても、
-    // 貯めたハッシュを消えていく頁へ流さない。
+    // 貯めたハッシュを消えていくページへ流さない。
     #[test]
     fn a_load_signal_from_the_wrong_page_changes_nothing() {
         let mut ui = Ui::default();
@@ -2756,7 +2756,7 @@ mod tests {
         assert_eq!(ui.hash_to_eval("#/session/5".to_string()), None);
         // 読み込み画面の側の遅れた合図。
         assert_eq!(ui.page_loaded(false), None);
-        // サーバの頁の合図でだけ流れる。
+        // サーバのページの合図でだけ流れる。
         assert_eq!(ui.page_loaded(true), Some("#/session/5".to_string()));
     }
 
@@ -2969,7 +2969,7 @@ mod tests {
     }
 
     // 合図の式は決まった文字列で、鍵も行き先も持たない。
-    // 殻は評価する式をログに残さないが、式に鍵が混じれば webview の側で漏れうる。
+    // Rust 側は評価する式をログに残さないが、式に鍵が混じれば webview の側で漏れうる。
     #[test]
     fn the_boot_finish_script_is_fixed_and_carries_no_entry_url() {
         assert_eq!(
@@ -2982,7 +2982,7 @@ mod tests {
         }
     }
 
-    // 起動の失敗は、種類と数を決まった式に埋めて頁へ渡す。文は殻が書かない。
+    // 起動の失敗は、種類と数を決まった式に埋めてページへ渡す。文は Rust 側が書かない。
     #[test]
     fn a_failure_reaches_the_page_as_one_fixed_call_with_kind_and_numbers() {
         let env = bootfail::Env {
@@ -3003,7 +3003,7 @@ mod tests {
         );
     }
 
-    // 入場の鍵が詳細に混じっても、頁へ渡す前に伏せる（`fail` は read_token の値で map_text を通す）。
+    // 入場の鍵が詳細に混じっても、ページへ渡す前に伏せる（`fail` は read_token の値で map_text を通す）。
     #[test]
     fn a_token_in_the_detail_is_hidden_before_it_is_sent_to_the_page() {
         let f = bootfail::BootFailure::other("open http://127.0.0.1:4177/?t=abc123 failed")
@@ -3021,7 +3021,7 @@ mod tests {
         .contains("abc123"));
     }
 
-    // 頁へ渡す前に、鍵を伏せ、ホームを ~ に縮める。サーバが書いた params のパスも同じく縮める。
+    // ページへ渡す前に、鍵を伏せ、ホームを ~ に縮める。サーバが書いた params のパスも同じく縮める。
     #[test]
     fn the_failure_for_the_page_hides_the_token_and_the_user_name() {
         let f = bootfail::parse_boot_error(

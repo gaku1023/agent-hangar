@@ -104,7 +104,7 @@ export async function chatCall(p: Pairing, key: PhoneKey, to: string, op: PeerCh
   }
 }
 
-/** 会話の頁の手元の写し。 */
+/** 会話のページの手元の写し。 */
 export type ChatState = {
   items: PeerChatItem[];
   queued: PeerChatQueued[];

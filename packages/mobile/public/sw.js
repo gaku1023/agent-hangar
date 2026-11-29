@@ -1,5 +1,5 @@
 // スマホの画面のサービスワーカー。ホーム画面のアプリとして入れられるようにするためのもの。
-// 画面の殻（/app/ の下）だけを、先に網から取り、取れないときだけ手元の写しを返す。
+// 画面のファイル（/app/ の下）だけを、先に網から取り、取れないときだけ手元の写しを返す。
 // 受信箱や起動の依頼（/m/）は写さない。中身は封じてあるが、古い一覧を出さないため。
 // もう 1 つの仕事は、Web Push で来たスマホの通知を開いて出すことである（push と notificationclick）。
 const CACHE = 'hangar-app-v1';
@@ -121,7 +121,7 @@ self.addEventListener('notificationclick', (event) => {
   const id = data && typeof data.sessionId === 'string' && data.sessionId ? data.sessionId : null;
   const deviceId = data && typeof data.deviceId === 'string' && data.deviceId ? data.deviceId : null;
   const pcName = data && typeof data.pcName === 'string' && data.pcName ? data.pcName : null;
-  // 会話の頁を開くとき、宛先の PC を決める手がかり（PC の ID、無ければ名前）を添える。
+  // 会話のページを開くとき、宛先の PC を決める手がかり（PC の ID、無ければ名前）を添える。
   const frag = id ? `#open=${encodeURIComponent(id)}${deviceId ? `&device=${encodeURIComponent(deviceId)}` : ''}${pcName ? `&pc=${encodeURIComponent(pcName)}` : ''}` : '';
   const url = new URL(`${SCOPE}${frag}`, self.location.origin).href;
   event.waitUntil(

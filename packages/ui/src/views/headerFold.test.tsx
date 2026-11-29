@@ -27,7 +27,7 @@ describe('chooseFoldLevel（どこまで畳むか）', () => {
   it('どの段でも収まらなければ、いちばん奥まで畳む', () => {
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 100, current: 0, slack: 24 })).toBe(9);
   });
-  it('中身が伸びて今の段で収まらなくなったら、窓の幅が同じでも次の段へ進む', () => {
+  it('中身が伸びて今の段で収まらなくなったら、ウィンドウの幅が同じでも次の段へ進む', () => {
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 830, current: 3, slack: 24 })).toBe(4);
   });
   // 戻すのは、戻した段がゆとりを持って収まるときだけにする。ちょうどの幅で行き来すると、見た目がぴくぴくする。

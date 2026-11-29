@@ -76,7 +76,7 @@ export function collectMcp(spec: McpTargetSpec, ctx: TargetContext): Collected {
       out.unsent.push({ id: uid, kind: 'secret', itemId: id, label: name, reason: `secret:${found}`, contentSha256: hash, allowed } satisfies UnsentCandidate);
       if (!allowed) withheld = 'secret';
     }
-    // 起動するコマンドを足す項目なので、承認の窓で実行の印を付けて見せる。
+    // 起動するコマンドを足す項目なので、承認ダイアログで実行の印を付けて見せる。
     out.items.push({ id, kind: f.itemKind, label: name, sha256: hash, size: content.length, marks: commandOf(f.kind, value) !== null ? ['shell'] : [], content, mtime: r.mtime, target: f.targetOf(name), withheld });
   }
   return out;

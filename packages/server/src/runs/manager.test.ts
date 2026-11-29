@@ -226,7 +226,7 @@ describe('RunManager.start の入力検査（tmux 不要）', async () => {
 
 describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
   it('続けて起こした 2 つの run は、tmux の名前が重ならず、どちらも動く', async () => {
-    // 名前が run の id の先頭 8 桁だけだったときは、約 65 秒の窓の中の 2 つ目が duplicate session で落ちていた。
+    // 名前が run の id の先頭 8 桁だけだったときは、約 65 秒の期間の中の 2 つ目が duplicate session で落ちていた。
     const rm = make();
     const a = await rm.start({ projectId: 'p1', name: 'a' });
     const b = await rm.start({ projectId: 'p1', name: 'b' });

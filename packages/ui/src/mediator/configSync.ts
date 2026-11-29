@@ -12,7 +12,7 @@ const load = (parts: ConfigDetailPart[]): Effect[] => (parts.length > 0 ? [{ kin
  * configSync 領域：設定の同期（作り直した実装）のダイアログ。
  * ダイアログは 1 つの overlay（configSync）で、part が 4 つの顔（送る一覧、適用内容の確認、承認、競合）を決める。
  * 選んだ項目（チェック、採る側）は View が持ち、適用の UiAction で 1 度に渡す。Mediator は、開く、適用の最中に閉じさせない、結果で閉じる、だけを持つ。
- * 適用は、サーバに指示書を書かせてから、殻のネイティブの確認へ進む（runtime）。この領域は ~/.claude に何も書かない。
+ * 適用は、サーバに指示書を書かせてから、Rust 側のネイティブの確認へ進む（runtime）。この領域は ~/.claude に何も書かない。
  * 画面の中身（件数でなく項目）は、設定の画面を見ているあいだと、ダイアログを開いているあいだだけ、状態が動くたびに取り直す。
  */
 export function configSyncStep(state: State, store: Store, input: Input): Step | null {

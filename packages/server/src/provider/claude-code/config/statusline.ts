@@ -390,7 +390,7 @@ function writeWithBackup(scriptPath: string, next: string, now: Date): string {
  * バックアップを取ってから、shebang の直後（無ければ先頭）にスニペットを入れる。
  * 既に入っていて今の形と違えば、その範囲だけを差し替える。
  * 目印だけを見て何もしないと、トークンを argv に載せる古い形が残り続けるためである。
- * 書く中身は planStatuslineSnippet が決める（承認の窓で見せる差分と同じもの）。
+ * 書く中身は planStatuslineSnippet が決める（承認ダイアログで見せる差分と同じもの）。
  */
 export function appendStatuslineSnippet(scriptPath: string, port: number, now: Date = new Date()): { changed: boolean; backup: string | null } {
   // UTF-8 でないスクリプト（UTF-16 など）は、UTF-8 で書き戻すと壊れるので触らない（config/textEncoding.ts）。

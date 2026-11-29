@@ -1,8 +1,8 @@
-// 部品を試作と並べて撮るための頁。`npm run dev -w @agent-hangar/ui` のあと /preview/primitives.html を開く。
+// 部品を試作と並べて撮るためのページ。`npm run dev -w @agent-hangar/ui` のあと /preview/primitives.html を開く。
 // 本番の bundle には入らない（vite の入口は index.html だけ）。
 // ?open=info|perm で、その部品のポップオーバーを開いた形で出す。例の値は作り物である。
 // チップの列（LaunchChips）は ?state=first|regular|bypass|extras と ?w=（列の幅 px。起動ダイアログの本文は 520）で出す。
-// ?only=band で、ホームの帯と引き出しの 4 つの形だけを出す（撮るとき用）。
+// ?only=band で、ホームのバナーと引き出しの 4 つの形だけを出す（撮るとき用）。
 // ?only=session で、セッション画面 C の部品（現在のカード、冒頭の 1 枚、見出しのラベル、目次だけの右パネル）を出す（preview/session.tsx）。
 // ?only=recovery で、設定のクラウド同期の節の「リカバリーキーを再発行」を偽の API で動かす（preview/recovery.tsx、撮るとき用）。
 // ?only=bell で、ヘッダーのベルと知らせの一覧を出す（撮るとき用）。?case=open（既定）|closed|read|empty|en|narrow。例の値は作り物である。
@@ -54,7 +54,7 @@ const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'cen
 const card: CSSProperties = { padding: '16px 20px', borderRadius: 14, background: 'var(--surface)', boxShadow: 'var(--surface-shadow)' };
 const h2: CSSProperties = { margin: '0 0 8px', fontSize: 'var(--fs)' };
 
-/** ホームの帯（試作 B 案の .band と .band-pill）。 */
+/** ホームのバナー（試作 B 案の .band と .band-pill）。 */
 function Band() {
   return (
     <div id="band" style={{ display: 'flex', alignItems: 'center', gap: 8, height: 40, padding: '0 6px 0 12px', borderRadius: 14, background: 'rgba(255, 255, 255, 0.55)', boxShadow: 'var(--glass-edge)' }}>
@@ -144,7 +144,7 @@ function Launch() {
   );
 }
 
-/* ---- ホームの帯と引き出し（試作 B）。例の値は作り物である。 ---- */
+/* ---- ホームのバナーと引き出し（試作 B）。例の値は作り物である。 ---- */
 const T = translator('ja');
 const busyMorning = presentHomeBand({
   attention: [
@@ -210,7 +210,7 @@ function noticeStore(lang: 'ja' | 'en', empty: boolean): Store {
     configSync: { enabled: true, workerPending: false, approval: 'each', incoming: 0, conflicts: 0, held: 0, unsent: 2, backups: 0, applyOrder: null, lastSentAt: NOTICE_NOW - 60_000 },
   };
 }
-/** ヘッダーの右の塊に見立てた帯の中にベルを置く。既読は頁の中だけで動き、開く、既読にする、Esc を手で確かめられる。 */
+/** ヘッダーの右の塊に見立てたバーの中にベルを置く。既読はページの中だけで動き、開く、既読にする、Esc を手で確かめられる。 */
 function BellCase(props: { lang: 'ja' | 'en'; empty?: boolean; allRead?: boolean; open?: boolean; width?: number }) {
   const store = noticeStore(props.lang, props.empty ?? false);
   const [read, setRead] = useState<string[]>(() => (props.allRead ? presentNotices(initialState(), store, NOTICE_NOW).keys : []));
@@ -251,13 +251,13 @@ createRoot(document.getElementById('root')!).render(only === 'session' ? (
   </div>
 ) : only === 'band' ? (
   <div style={{ maxWidth: 960, margin: '0 auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
-    <h1 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>ホームの帯と引き出し</h1>
+    <h1 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>ホームのバナーと引き出し</h1>
     <BandCases />
   </div>
 ) : (
   <div style={{ maxWidth: 960, margin: '0 auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
-    <h1 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>部品の試験用の頁</h1>
-    <section style={card}><h2 style={h2}>数のバッジ（ホームの帯）</h2><Band /></section>
+    <h1 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>部品の試験用のページ</h1>
+    <section style={card}><h2 style={h2}>数のバッジ（ホームのバナー）</h2><Band /></section>
     <section style={card}><h2 style={h2}>数のバッジ（小さい）</h2><Small /></section>
     <section style={card}><h2 style={h2}>設定のチップ（新しいセッション）</h2><Settings /></section>
     <section style={card}><h2 style={h2}>新しいセッションのチップの列（LaunchChips）</h2><Launch /></section>

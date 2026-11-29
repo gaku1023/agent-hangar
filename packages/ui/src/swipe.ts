@@ -7,8 +7,8 @@
  *
  * 作法はブラウザと同じで、**引いて、離したときに動く**。
  * 離したことは呼び出し側が知らせる（`release()` を呼ぶ）。合図は環境で違う。
- * macOS の殻は、OS の指の位相を殻が頁へ渡す（phase）。
- * Windows の殻（gap）は、指を離した瞬間に Chromium が送る 0 の打鍵を合図にし（`createLiftDetector`）、
+ * macOS の Rust 側は、OS の指の位相を Rust 側がページへ渡す（phase）。
+ * Windows の Rust 側（gap）は、指を離した瞬間に Chromium が送る 0 の打鍵を合図にし（`createLiftDetector`）、
  * それが来ない環境のために、打鍵の途切れ（`SWIPE_RELEASE_GAP_MS`）も合図として残す。
  * 打鍵の細りは合図に使わない。指を付けたまま引く速さは途中で普通に落ちるので、
  * 細りで動かすと「離していないのに戻る」ことになる。
@@ -39,8 +39,8 @@ export const SWIPE_VERTICAL_CANCEL = 40;
 export const SWIPE_STALE_HIDE_MS = 2000;
 
 /**
- * Windows の殻で、打鍵がこれだけ途切れたら指が離れたとみなす。
- * Windows の殻は指の位相を送らない（WebView2 にも、頁へ位相を渡す口が無い）。
+ * Windows の Rust 側で、打鍵がこれだけ途切れたら指が離れたとみなす。
+ * Windows の Rust 側は指の位相を送らない（WebView2 にも、ページへ位相を渡す口が無い）。
  * 離した瞬間の 0 の打鍵（`createLiftDetector`）が先に来ればそちらで動くので、これは 0 の打鍵が来ない環境のための保険である。
  * 弾いた回は惰性が途切れずに約 2 秒流れるので、途切れだけを頼ると、そのあいだ遷移が待たされる（2026-10-14 の Windows 11 の記録）。
  * 離した後は、惰性が尽きた（途切れた）ことを知る幅にも使う。
@@ -52,15 +52,15 @@ export const SWIPE_RELEASE_GAP_MS = 150;
 
 /**
  * 手勢の終わりの決め方。
- * phase は殻が送る指の位相（macOS）、gap は打鍵の途切れ（Windows の殻）、off は自前の手勢を持たない（ブラウザ）。
+ * phase は Rust 側が送る指の位相（macOS）、gap は打鍵の途切れ（Windows の Rust 側）、off は自前の手勢を持たない（ブラウザ）。
  */
 export type SwipeMode = 'phase' | 'gap' | 'off';
 
 /**
  * いまの環境での手勢の終わりの決め方。
- * 位相が届けばそれを使う。Windows の殻では途切れで決める。
+ * 位相が届けばそれを使う。Windows の Rust 側では途切れで決める。
  * ブラウザには元から戻る進むの手勢があるので、二重に持たない。
- * macOS の殻で位相の印がまだ立っていないときも、時間では決めない（指を置いたまま動く経路を作らない）。
+ * macOS の Rust 側で位相の印がまだ立っていないときも、時間では決めない（指を置いたまま動く経路を作らない）。
  */
 export function swipeModeOf(env: { phaseAware: boolean; desktop: boolean; platform: 'darwin' | 'win32' | 'linux' }): SwipeMode {
   if (env.phaseAware) return 'phase';
@@ -151,13 +151,13 @@ export function createSwipeDetector(opts: { threshold?: number; idleMs?: number 
   return { feed, begin, release, progress };
 }
 /**
- * Windows の殻（gap）で、打鍵 1 つが手勢の何に当たるか。
+ * Windows の Rust 側（gap）で、打鍵 1 つが手勢の何に当たるか。
  * feed は手勢の中身、lift は指が離れた合図、drop は捨てる打鍵（離した後の惰性と、手勢の外の 0 の打鍵）。
  */
 export type LiftStep = 'feed' | 'lift' | 'drop';
 
 /**
- * Windows の殻で、指が離れたことを打鍵から読む。
+ * Windows の Rust 側で、指が離れたことを打鍵から読む。
  * Windows の Chromium（Edge と WebView2）は、高精度タッチパッドから指を離した瞬間に、deltaX と deltaY がどちらも 0 の打鍵を 1 つ送る。
  * 手勢の最中にそれが来たら、そこで離したとみなす（lift）。
  * 続く惰性は、打鍵が途切れる（呼び出し側が `gap()` を呼ぶ）か、逆向きに本気で引かれるまで捨てる。

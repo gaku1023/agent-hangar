@@ -2,7 +2,7 @@ import type { InterruptCause, InterruptedDto, InterruptedItemDto, LiveStatus, Ru
 import type { Db } from '../db/open.ts';
 
 /**
- * 中断の群（ホームの帯の「前回実行中」）の置き場。端末ローカルの表 interrupted_runs と run_last_live を読み書きする。
+ * 中断の群（ホームのバナーの「前回実行中」）の置き場。端末ローカルの表 interrupted_runs と run_last_live を読み書きする。
  *
  * 中断は、利用者が止めたのではなく、PC の再起動や tmux のサーバの停止で Claude が終わったことである。
  * 群は最後に記録した 1 つの束で、新しい束を記録すると前の束は捨てる。前の束の行は、一覧の「中断」の印（最後の run が lost のもの）としてだけ残る。

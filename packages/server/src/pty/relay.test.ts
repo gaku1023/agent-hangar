@@ -63,14 +63,14 @@ describe('PtyRelay の出力のまとめ送り', () => {
     await waitFor(() => f.procs.length === 1);
     return { f, p: f.procs[0]!, ...c };
   }
-  it('窓より空いた後の先頭は、その場で送る', async () => {
+  it('期間より空いた後の先頭は、その場で送る', async () => {
     const { p, msgs, ws } = await setup({ windowMs: 200, maxBytes: 1 << 20 });
     p.emitData('a');
     await waitFor(() => msgs.length === 1);
     expect(msgs).toEqual([{ t: 'data', d: 'a' }]);
     ws.close();
   });
-  it('窓の中で続いた分は、窓の終わりに 1 通で送る', async () => {
+  it('期間の中で続いた分は、期間の終わりに 1 通で送る', async () => {
     const { p, msgs, ws } = await setup({ windowMs: 150, maxBytes: 1 << 20 });
     p.emitData('a');
     p.emitData('b'); p.emitData('c'); p.emitData('d');
@@ -81,7 +81,7 @@ describe('PtyRelay の出力のまとめ送り', () => {
     expect(msgs[1]).toEqual({ t: 'data', d: 'bcd' });
     ws.close();
   });
-  it('貯めが上限に達したら、窓を待たずに送る', async () => {
+  it('貯めが上限に達したら、期間を待たずに送る', async () => {
     const { p, msgs, ws } = await setup({ windowMs: 5000, maxBytes: 10 });
     p.emitData('a');
     p.emitData('12345'); p.emitData('67890');

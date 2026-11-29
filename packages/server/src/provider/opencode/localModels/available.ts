@@ -21,7 +21,7 @@ export type LocalModelListingDeps = {
   timeoutMs?: number;
 };
 
-/** 取れた一覧を使い回す間。起動のたびと小窓を開くたびに聞くので、その間だけ覚える。 */
+/** 取れた一覧を使い回す間。起動のたびとポップオーバーを開くたびに聞くので、その間だけ覚える。 */
 const TTL_MS = 30_000;
 
 /** baseURL のうち、この PC のものの origin。ほかは null。 */
@@ -42,7 +42,7 @@ export class LocalModelListing {
 
   constructor(private readonly deps: LocalModelListingDeps = {}) {}
 
-  /** baseURL のサーバーにあるモデル。fresh を立てると、覚えた一覧を使わずに聞き直す（小窓の「再読み込み」）。 */
+  /** baseURL のサーバーにあるモデル。fresh を立てると、覚えた一覧を使わずに聞き直す（ポップオーバーの「再読み込み」）。 */
   async list(baseURL: string | null, o: { fresh?: boolean } = {}): Promise<ModelListingResult> {
     const origin = deviceOrigin(baseURL);
     if (!origin || !baseURL) return { kind: 'unknown' };

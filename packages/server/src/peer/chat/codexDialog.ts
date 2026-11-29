@@ -8,7 +8,7 @@
  * - ファイルの変更の承認：`Would you like to make the following edits?`、`Destination:`、選択肢 `(y)` `(a)` `(esc)`。
  * - requestUserInput：`Question 1/2`、問いの文、`› 1. label  description`、足の行 `tab to add notes | enter to submit answer …`。
  *
- * 色には頼らない。釦の見分けは文字だけでする（`(y)` `(a)` `(esc)`、番号）。
+ * 色には頼らない。ボタンの見分けは文字だけでする（`(y)` `(a)` `(esc)`、番号）。
  * 画面に該当の選択肢が無ければ、キーは null を返す（命令の session と deny は画面に無い）。
  * 画面の道で答えるのは、許可と、選択肢 1 つを選ぶだけの質問（問いが 1 つ）に限る。
  */

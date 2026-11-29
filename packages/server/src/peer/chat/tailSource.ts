@@ -98,7 +98,7 @@ const INDEX_PAGE = 2000;
  * codex と opencode の読み口。本文は索引の読み手（transcript/read.ts の readEvents。Codex は readCodexPage、opencode は readStoredPage）で読む。
  * 行の id は `s<seq>`、1 つの事象が 1 行で、利用者の発言（user）の行だけが isUserLine である。
  * key は主線（parent_agent が空）の `max(seq)|件数` で、SQL 1 本で作る（本文は読まない）。主線の行が無ければ null。
- * 読む範囲は末尾の maxEvents 件。窓の頭の seq は、seq の降順で maxEvents 番目の行から引く（seq に抜けがあっても件数で切れる）。
+ * 読む範囲は末尾の maxEvents 件。取得範囲の頭の seq は、seq の降順で maxEvents 番目の行から引く（seq に抜けがあっても件数で切れる）。
  * そこから fromSeq でページをたどる。
  */
 export function indexTailSource(db: Db, o: { maxEvents?: number } = {}): TailSource {

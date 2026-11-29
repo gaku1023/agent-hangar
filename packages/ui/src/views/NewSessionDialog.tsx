@@ -35,7 +35,7 @@ const PROMPT_ID = 'new-session-prompt';
  * 添付があるときの追加ディレクトリ（置き場）は、サーバが claude に渡す引数へ足す。ここでは params.addDirs に混ぜない。
  * アカウントが 2 件以上あるときだけ、プロジェクトの次に「どのアカウントで起こすか」のチップを出し、送るときに選んだ id を params.account に必ず入れる。
  * 選んでもいまのアカウントは変えない（account.choose は出さない）。1 件以下のときはチップも params.account も出さず、今までと変わらない。
- * 権限モードに Bypass permissions を選ぶと、チップが赤い縁になり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログは足さない。
+ * 権限モードに Bypass permissions を選ぶと、チップが赤い枠線になり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログは足さない。
  * opencode（ベータ）を設定で有効にしたとき（props.opencode）だけ、チップの先頭に「エージェント」を出す。opencode を選ぶと、アカウント、モデル、effort、権限モード、worktree、追加ディレクトリのチップと信頼の注記を外し、
  * モード、モデル、自動承認のチップを出す。モードとモデルは、選んだ場所の一覧（opencode.options）から選ぶ。前回のエージェントと opencode のモデルは、プロジェクトごとの前回値から戻す。
  * 前回のモデルが一覧から消えていたら、デフォルトに戻す（opencodeModelChoice）。切り替えの動きは agentSwap.ts（M1）。
@@ -118,7 +118,7 @@ export function NewSessionDialog(props: NewSessionProps) {
   // answer は、準備が止まって聞かれたことへの答え（LaunchPrepChoice）。同じ詳細に添え、新しい鍵で送り直す。
   const submit = (answer?: LaunchPrepChoice) => {
     if (props.submitting || (uploading > 0 && !peer)) return;
-    // チップの選んだ値が起動を止めているときは送らず、原因のチップ（赤い縁、data-blocking）を揺らして目を向けさせる。
+    // チップの選んだ値が起動を止めているときは送らず、原因のチップ（赤い枠線、data-blocking）を揺らして目を向けさせる。
     if (lc.chipBlocked) {
       document.querySelectorAll<HTMLElement>('.dialog-new-session [data-blocking="true"]').forEach((el) => shakeX(el));
       return;
@@ -146,7 +146,7 @@ export function NewSessionDialog(props: NewSessionProps) {
   };
 
   // ⌘Enter（Ctrl+Enter でも）はどこからでも起動する。初期プロンプトの欄の中でも起動できるようにするためである。
-  // 素の Enter は、テキストエリアでは改行、ほかの欄では起動にする。Esc は殻が受けて閉じる。
+  // 素の Enter は、テキストエリアでは改行、ほかの欄では起動にする。Esc は Rust 側が受けて閉じる。
   // 変換中の Enter は確定のための打鍵なので、起動に使わない。
   // 一覧を開いている間の Esc と Enter は、Listbox と Popover が止めるのでここまで来ない。
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -223,7 +223,7 @@ export function NewSessionDialog(props: NewSessionProps) {
 }
 
 /**
- * Worker が古い PC を選んだ時点で、起動を押す前に出す断りの帯。文は MCP の断り（mcp.device.workerOutdated）と同じで、
+ * Worker が古い PC を選んだ時点で、起動を押す前に出す断りのバナー。文は MCP の断り（mcp.device.workerOutdated）と同じで、
  * 「エージェントで調査…」を添える。選び直すと畳んで消え、出るときは growIn で伸びて入る。
  */
 function WorkerOutdatedBand(props: { open: boolean; compat: number | null }) {

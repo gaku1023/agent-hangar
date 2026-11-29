@@ -43,10 +43,10 @@ describe('NSIS のフックで PATH を足し、外す', () => {
     expect(b).toContain(`System::Call 'user32::SendMessageTimeoutW(p 0xFFFF, i 0x1A, p 0, w "Environment", i 0x2, i 5000, p 0)'`);
   });
 
-  // NSIS の SendMessage /TIMEOUT は、応答しない窓 1 つごとに上限まで待つ。
-  // 実機では応答しない窓が 10 個あり、入れるのも消すのも約 50 秒止まった。
-  // SendMessageTimeout に SMTO_ABORTIFHUNG（0x2）を渡し、固まった窓は待たずに飛ばす。
-  it('環境の変化の一斉送信は、固まった窓を待たない（SMTO_ABORTIFHUNG）', () => {
+  // NSIS の SendMessage /TIMEOUT は、応答しないウィンドウ 1 つごとに上限まで待つ。
+  // 実機では応答しないウィンドウが 10 個あり、入れるのも消すのも約 50 秒止まった。
+  // SendMessageTimeout に SMTO_ABORTIFHUNG（0x2）を渡し、固まったウィンドウは待たずに飛ばす。
+  it('環境の変化の一斉送信は、固まったウィンドウを待たない（SMTO_ABORTIFHUNG）', () => {
     expect(hooks).not.toMatch(/^\s*SendMessage\s/m);
     const m = /SendMessageTimeoutW\(([^)]*)\)/.exec(macro('HANGAR_EDIT_USER_PATH'));
     expect(m).not.toBeNull();
@@ -60,7 +60,7 @@ describe('NSIS のフックで PATH を足し、外す', () => {
     expect(macro('NSIS_HOOK_POSTINSTALL').trim()).toBe('!insertmacro HANGAR_EDIT_USER_PATH "add"');
   });
 
-  // Tauri の雛形では、PREUNINSTALL は動いている殻を止める確認（CheckIfAppIsRunning）より前に走る。
+  // Tauri の雛形では、PREUNINSTALL は動いているアプリ本体を止める確認（CheckIfAppIsRunning）より前に走る。
   // そこで外すと、Hangar を開いたまま消そうとして確認で取り消したとき、入ったままの版の hangar が PATH から消えたまま残る。
   // 取り消せる確認の後（POSTUNINSTALL）に外す。$INSTDIR は消したあとも入れた場所を指したままである。
   it('消したあと（POSTUNINSTALL）に外し、消す前（PREUNINSTALL）には外さない', () => {

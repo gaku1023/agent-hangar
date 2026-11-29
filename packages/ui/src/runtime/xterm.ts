@@ -17,7 +17,7 @@ import { clipboardProvider, createKeyHandler, guardEmptyCopy, terminalOptions } 
 
 /**
  * リンクの飾りの見張り（runtime/terminalLinks.ts）。端末が何枚あっても、修飾キーの押し下げは 1 つなので 1 つにする。
- * xterm は打鍵を自分で止めることがあるので、窓の捕捉の段で受ける。窓を離れたら押していないことにする（離したことが届かないため）。
+ * xterm は打鍵を自分で止めることがあるので、ウィンドウの捕捉の段で受ける。ウィンドウを離れたら押していないことにする（離したことが届かないため）。
  */
 let gate: LinkGate | null = null;
 function linkGate(): LinkGate {

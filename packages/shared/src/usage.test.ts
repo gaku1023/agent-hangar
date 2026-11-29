@@ -7,12 +7,12 @@ describe('windowAt', () => {
     expect(windowAt(w, 999)).toBe(w);
   });
 
-  it('戻る時刻を過ぎた窓は 0% にし、次に戻る時刻は分からないので null にする', () => {
+  it('戻る時刻を過ぎた期間は 0% にし、次に戻る時刻は分からないので null にする', () => {
     expect(windowAt({ usedPercent: 35, resetsAt: 1_000 }, 1_000)).toEqual({ usedPercent: 0, resetsAt: null });
     expect(windowAt({ usedPercent: 35, resetsAt: 1_000 }, 5_000)).toEqual({ usedPercent: 0, resetsAt: null });
   });
 
-  it('戻る時刻が無い窓と、窓が無いときはそのまま', () => {
+  it('戻る時刻が無い期間と、期間が無いときはそのまま', () => {
     const w = { usedPercent: 35, resetsAt: null };
     expect(windowAt(w, 5_000)).toBe(w);
     expect(windowAt(null, 5_000)).toBeNull();

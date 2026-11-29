@@ -5,7 +5,7 @@ import { applyHeadlessPage, initialStore, type Store } from '../store/store.ts';
 import { presentProject } from './project.ts';
 import { sessionDto } from '../test/sessionDto.ts';
 
-// 一覧の末尾に畳む非対話の会話（claude -p など）。件数は先に読み、行は読み込んだ頁の分だけ新しい順に持つ。
+// 一覧の末尾に畳む非対話の会話（claude -p など）。件数は先に読み、行は読み込んだページの分だけ新しい順に持つ。
 
 const NOW = new Date(2026, 10, 18, 9, 0).getTime();
 const H = 3_600_000;
@@ -20,7 +20,7 @@ function storeOf(): Store {
 }
 
 describe('presentProject の非対話のまとまり', () => {
-  it('読んだ頁の分だけ行を持ち、残りの件数を言う。ふだんの一覧には混ぜない', () => {
+  it('読んだページの分だけ行を持ち、残りの件数を言う。ふだんの一覧には混ぜない', () => {
     const p = presentProject(initialState(), storeOf(), NOW, 'alpha');
     expect(p.headless?.total).toBe(3);
     expect(p.headless?.rows.map((r) => r.id)).toEqual(['h1', 'h2']);

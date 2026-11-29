@@ -5,7 +5,7 @@ import { safeHref } from './markdown.ts';
 
 /**
  * 本文のツールの行と中身の見せ方。種類ごとに中身を描き分ける。
- * ラベルの色は手の種類（packages/shared の steps.ts）に従い、live-explainer の色帯と同じ種類を同じ色にする。
+ * ラベルの色は手の種類（packages/shared の steps.ts）に従い、live-explainer の色バーと同じ種類を同じ色にする。
  * 生の入力の JSON は「生の記録」のトグルの側にだけ出す（presenters/session.ts）。
  */
 

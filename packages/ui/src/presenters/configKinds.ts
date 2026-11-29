@@ -97,7 +97,7 @@ export type HistoryBatchProps = { id: number; when: string; from: string | null;
 export type InboxProps = {
   ask: InboxItemProps[]; conflicts: InboxItemProps[]; history: HistoryBatchProps[];
   autoError: string | null;
-  /** 戻す入口を出すか（殻が restoreConfigHistory を持つとき）。 */
+  /** 戻す入口を出すか（Rust 側が restoreConfigHistory を持つとき）。 */
   canRestore: boolean;
   /** 自動で入って、まだ開いていない回数。履歴の見出しのバッジと、既読の口を呼ぶかどうかに使う。 */
   unseen: number;

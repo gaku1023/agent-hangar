@@ -113,7 +113,7 @@
 .row-head-count { font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .row-head-more { margin-left: auto; padding: 0 var(--u); border: 0; border-radius: 5px; background: none; font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--accent); cursor: pointer; }
 .row-head-more:hover { text-decoration: underline; }
-/* 検索の結果の組の見出し（名前に一致、トランスクリプトに一致）。仮想スクロールの項目として行のあいだに挟み、淡い地の帯にして行と見分ける。
+/* 検索の結果の組の見出し（名前に一致、トランスクリプトに一致）。仮想スクロールの項目として行のあいだに挟み、淡い地のバーにして行と見分ける。
    高さは --section-head-h で持ち、SessionRows の SECTION_HEAD_H と揃える（rows.test.ts）。 */
 .row-head { display: flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--section-head-h); padding: 0 calc(var(--u) * 5); background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }
 /* Archived の行は名前を淡くする。注記の色（--ink-3）も白地で 4.5 : 1 を超える。 */
@@ -122,12 +122,12 @@
 .badge-link { display: inline-flex; padding: 0; border: 0; border-radius: 5px; background: none; font: inherit; color: inherit; cursor: pointer; }
 
 /* ホームの一覧（タブ、欄、絞り込み、条件の行）。見出し（.page-head）・タブ・検索欄・絞り込み・一覧の間を段ごとに広げる。
-   画面の縁は他の画面と同じく .main-inner の余白だけにし、見出しの位置を揃える。
+   画面の端は他の画面と同じく .main-inner の余白だけにし、見出しの位置を揃える。
    一覧は残りの高さを受け取る（.screen-fill）ので、段の高さは一覧の高さに掛からない。 */
 .sessions-count { font-weight: 400; }
-/* 状態のタブ（★）。件数つきで、入り切らなければ次の行へ送る（900px の窓では 7 つが 1 行に並ばない）。 */
+/* 状態のタブ（★）。件数つきで、入り切らなければ次の行へ送る（900px のウィンドウでは 7 つが 1 行に並ばない）。 */
 .sessions-tabs { position: relative; display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.5); margin-bottom: calc(var(--u) * 3); }
-/* 選んだタブの塗りは 1 つだけ敷き、タブを替えると滑る（useThumb。設定の切替の .seg-thumb と同じ作り）。帯は折り返すので、縦の位置と高さも JS が合わせる。 */
+/* 選んだタブの塗りは 1 つだけ敷き、タブを替えると滑る（useThumb。設定の切替の .seg-thumb と同じ作り）。バーは折り返すので、縦の位置と高さも JS が合わせる。 */
 .sessions-tab-thumb { position: absolute; z-index: 0; top: 0; left: 0; width: 0; height: 0; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .sessions-tabs[data-ready='true'] .sessions-tab-thumb { transition: left var(--dur) var(--ease-out), top var(--dur) var(--ease-out), width var(--dur) var(--ease-out), height var(--dur) var(--ease-out); }
 .sessions-tab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 3); border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
@@ -161,7 +161,7 @@
 .sessions-token-x .icon { width: 12px; height: 12px; }
 /* 読めなかったトークンの知らせ。欄のすぐ下に、本文の色で出す。 */
 .sessions-hint { margin: calc(var(--u) * -1.5) var(--u) calc(var(--u) * 3); font-size: var(--fs-xs); color: var(--ink-2); }
-/* 入り切らなければ次の行へ送る。1 行に詰めると、狭い窓で部品どうしが重なる。 */
+/* 入り切らなければ次の行へ送る。1 行に詰めると、狭いウィンドウで部品どうしが重なる。 */
 .sessions-filters { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 2) calc(var(--u) * 3); margin: calc(var(--u) * -1) 0 calc(var(--u) * 4); }
 /* 条件の行。条件が 1 つでも効いているときだけ、絞り込みの段の下に出す。
    一覧は残りの高さを受け取るので、この行の高さは一覧の高さに掛からない。 */
@@ -172,12 +172,12 @@
 .sessions-cond-clear { flex: none; gap: 3px; padding: 0 var(--u); color: var(--accent); font-weight: 600; }
 .sessions-cond-count { margin-left: auto; flex: none; font-size: var(--fs-xs); }
 /* 検索の続きを読むボタン。最後の行の下に、行と一緒にスクロールして現れる。残りの件数を淡く添える。 */
-/* ページ送りの帯（A4）。一覧の下に貼り、一覧が残りの高さを受け取っても帯は縮まない。
+/* ページ送りのバー（A4）。一覧の下に貼り、一覧が残りの高さを受け取ってもバーは縮まない。
    左に範囲、中ほどに番号、右にページの番号の入力と件数。狭い欄では折り返す。 */
 .pager { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 2) calc(var(--u) * 4); padding: calc(var(--u) * 3) calc(var(--u) * 1); font-size: var(--fs-sm); color: var(--ink-2); }
 .pager-range { white-space: nowrap; font-size: var(--fs-xs); color: var(--ink-3); }
 .pager-range b { color: var(--ink); font-weight: 600; }
-/* 番号の列と跳び先の欄は、帯の中ほどに並べて置く。どちらも「どのページへ行くか」の部品である。 */
+/* 番号の列と跳び先の欄は、バーの中ほどに並べて置く。どちらも「どのページへ行くか」の部品である。 */
 .pager-nums { position: relative; display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .pager-btn { position: relative; z-index: 1; min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 6px; background: none; font: inherit; font-variant-numeric: tabular-nums; color: var(--ink-2); cursor: pointer; }
 .pager-btn:hover:not(:disabled) { background: var(--surface-2); }
@@ -193,7 +193,7 @@
 .pager-jump .input { width: 52px; height: 26px; padding: 0 6px; text-align: center; }
 .load-more { flex: none; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 3) calc(var(--u) * 1); font-size: var(--fs-xs); }
 
-/* Paused の入力（B1）。戻る日のチップを 5 つ並べ、下に理由の 1 行を置く。選んだチップは黄土の地と縁で示す。 */
+/* Paused の入力（B1）。戻る日のチップを 5 つ並べ、下に理由の 1 行を置く。選んだチップは黄土の地と枠線で示す。 */
 /* 時刻の欄（任意）。時刻は 5 字なので、欄を幅いっぱいに広げない。 */
 .pause-time .input { width: 132px; }
 .pause-chips { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.5); }
@@ -283,7 +283,7 @@
 .rows-host[data-status-col='false'] .row-2 { --nest-dot: 4px; }
 .row-2[data-depth] { padding-left: calc(var(--u) * 5 + 14px * var(--depth)); }
 .row-2[data-depth]::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--u) * 5 + var(--nest-dot)); width: calc(14px * var(--depth)); background: repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px 14px); pointer-events: none; }
-/* 開閉の席。行の左の余白に置き、乗せたとき（と焦点のあるとき、カーソルの行）だけ出す（F2）。開いていれば 90 度回す。 */
+/* 開閉の位置。行の左の余白に置き、乗せたとき（と焦点のあるとき、カーソルの行）だけ出す（F2）。開いていれば 90 度回す。 */
 .row-fold { position: absolute; top: 50%; left: calc(var(--u) * 5 + 14px * var(--depth, 0) - 12px); translate: -50% -50%; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .row-fold > svg { width: 12px; height: 12px; transition: rotate var(--dur-fast) var(--ease-out); }
 .row-fold[aria-expanded='true'] > svg { rotate: 90deg; }

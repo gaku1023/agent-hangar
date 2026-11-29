@@ -188,9 +188,9 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
     }
   };
 
-  // 殻（Hangar.app）からのドロップ。殻が置き場に写した先のパスを送ってくるので、落とした位置がこの欄なら添付にする。
+  // Rust 側（Hangar.app）からのドロップ。Rust 側が置き場に写した先のパスを送ってくるので、落とした位置がこの欄なら添付にする。
   // 端末に落としたときは main.tsx の受け口が貼り付ける。行き先が重ならないよう、ここは欄の中だけを見る。
-  // 殻の窓では Web 側にドラッグのイベントが来ないので、運んでいる間の位置も殻から受けて、欄の上かどうかで色を変える。
+  // Rust 側のウィンドウでは Web 側にドラッグのイベントが来ないので、運んでいる間の位置も Rust 側から受けて、欄の上かどうかで色を変える。
   // 位置は 1 秒に何十回も来る。値が変わらなければ React は描き直さない。
   useEffect(() => {
     const onDrag = (e: Event) => {
@@ -199,7 +199,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
       setDropping(!!hit && !!box.current?.contains(hit));
     };
     const onDrop = (e: Event) => {
-      // 殻は写し終わってから届けるので、色はここで確実に戻す。
+      // Rust 側は写し終わってから届けるので、色はここで確実に戻す。
       setDropping(false);
       const d = parseDrop((e as CustomEvent).detail);
       if (!d || !box.current) return;
@@ -276,7 +276,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
     const face = { top: b.top, bottom: b.bottom, left: b.left, width: b.width };
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     const next = place(face, el?.offsetHeight ?? 0, viewport);
-    // 窓の外へ出ると、先頭の行（見出しと選ばれた候補）が見えなくなる。行は一覧の中で送れる。
+    // ウィンドウの外へ出ると、先頭の行（見出しと選ばれた候補）が見えなくなる。行は一覧の中で送れる。
     if (el) el.style.maxHeight = `${fitHeight(face, viewport, next.up, POP_MAX_HEIGHT)}px`;
     if (rows && rows.scrollTop !== scrolled) rows.scrollTop = scrolled;
     setPos(next);

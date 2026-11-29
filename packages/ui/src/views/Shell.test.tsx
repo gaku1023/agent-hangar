@@ -10,8 +10,8 @@ const props = { approvals: [], live: { count: 0, ids: [], rows: [], groups: [], 
 
 describe('Shell の本文の幅', () => {
   // セッション画面だけ幅の上限を外す（案 b）。
-  // CSS は .shell[data-wide] で --main-w を外し、本文に窓の残りの高さを渡す。
-  it('wide の画面だけ殻に印を付ける', () => {
+  // CSS は .shell[data-wide] で --main-w を外し、本文にウィンドウの残りの高さを渡す。
+  it('wide の画面だけ Shell に印を付ける', () => {
     const { container, rerender } = render(<ActionRoot onAction={vi.fn()}><Shell {...props} wide overlays={null}><div>body</div></Shell></ActionRoot>);
     expect(container.querySelector('.shell')).toHaveAttribute('data-wide', 'true');
     rerender(<ActionRoot onAction={vi.fn()}><Shell {...props} overlays={null}><div>body</div></Shell></ActionRoot>);
@@ -20,7 +20,7 @@ describe('Shell の本文の幅', () => {
 });
 
 describe('Shell のサイドバーの幅', () => {
-  it('幅を --sidebar-w に書き、開いているときだけ縁を出す', () => {
+  it('幅を --sidebar-w に書き、開いているときだけ枠線を出す', () => {
     const { container, rerender } = render(<ActionRoot onAction={vi.fn()}><Shell {...props} sidebarWidth={300} overlays={null}><div>body</div></Shell></ActionRoot>);
     const shell = container.querySelector<HTMLElement>('.shell')!;
     expect(shell.style.getPropertyValue('--sidebar-w')).toBe('clamp(208px, 35vw, 300px)');
@@ -43,7 +43,7 @@ describe('Shell のホームの入力待ちの数', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><Shell {...withCount(0)} overlays={null}><div>body</div></Shell></ActionRoot>);
     expect(container.querySelector('.nav-count')).toBeNull();
   });
-  it('畳んだ帯でも同じ印を出す', () => {
+  it('畳んだサイドバーでも同じ印を出す', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><Shell {...withCount(3)} sidebarCollapsed overlays={null}><div>body</div></Shell></ActionRoot>);
     expect(container.querySelector('.shell[data-sidebar="collapsed"] .nav-count')).toHaveTextContent('3');
   });
@@ -90,7 +90,7 @@ describe('Shell', () => {
     fireEvent.click(screen.getByRole('button', { name: '新しいセッション' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.new.open', projectId: 'p1' });
   });
-  // 開閉のボタンはサイドバーが自分で持つ。開いた帯ではホームの行の右端、畳んだ帯では帯の一番上に置く（どちらも同じ DOM で、CSS が並べ替える）。ヘッダには置かない。
+  // 開閉のボタンはサイドバーが自分で持つ。開いたサイドバーではホームの行の右端、畳んだサイドバーではサイドバーの一番上に置く（どちらも同じ DOM で、CSS が並べ替える）。ヘッダには置かない。
   it('サイドバーの中のボタンで開閉し、閉じてもナビの名前は残る', () => {
     const onAction = vi.fn();
     const { container, rerender } = render(<ActionRoot onAction={onAction}><Shell {...props} overlays={null}><div /></Shell></ActionRoot>);
@@ -120,7 +120,7 @@ describe('Shell', () => {
     // ロゴはヘッダにあり、畳んでも残る。
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Hangar' })).toBeInTheDocument();
   });
-  // 今いる場所はヘッダでは示さない（各頁の見出しで示す）。頁ごとに幅の変わる文字があると、検索欄が頁ごとに横へずれる。
+  // 今いる場所はヘッダでは示さない（各ページの見出しで示す）。ページごとに幅の変わる文字があると、検索欄がページごとに横へずれる。
   it('ヘッダにはロゴと検索欄を置き、今いる場所の文字は置かない', () => {
     render(<ActionRoot onAction={() => {}}><Shell {...props} overlays={null}><div /></Shell></ActionRoot>);
     const header = within(screen.getByRole('banner'));
@@ -138,7 +138,7 @@ describe('Shell', () => {
     fireEvent.click(brand);
     expect(onAction).toHaveBeenCalledWith({ type: 'nav.go', to: { name: 'home' } });
   });
-  it('切断の帯と索引の進行を表示する', () => {
+  it('切断のバナーと索引の進行を表示する', () => {
     const onAction = vi.fn();
     const conn = { visible: true, staleLabel: '画面は 2 分前のまま止まっています', retryLabel: '8 秒後に再接続します', hard: false, desktop: false };
     render(<ActionRoot onAction={onAction}><Shell {...props} conn={conn} indexLabel="索引 3 / 9 件" overlays={null}><div /></Shell></ActionRoot>);
@@ -149,7 +149,7 @@ describe('Shell', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'conn.retry' });
     expect(screen.getByText('索引 3 / 9 件')).toBeInTheDocument();
   });
-  it('3 回失敗した帯は、同じ帯のまま濃い赤にし、殻の中ではログを開くと再起動を出す', () => {
+  it('3 回失敗したバナーは、同じバナーのまま濃い赤にし、デスクトップアプリの中ではログを開くと再起動を出す', () => {
     const onAction = vi.fn();
     const conn = { visible: true, staleLabel: '画面の更新が止まっています', retryLabel: '再接続しています', hard: true, desktop: true };
     render(<ActionRoot onAction={onAction}><Shell {...props} conn={conn} overlays={null}><div /></Shell></ActionRoot>);
@@ -165,7 +165,7 @@ describe('Shell', () => {
     fireEvent.click(banner.getByRole('button', { name: '再起動' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'shell.restart' });
   });
-  it('殻の無いブラウザでは、ログの場所のコピーと、再起動の文に落とす', () => {
+  it('デスクトップアプリでないブラウザでは、ログの場所のコピーと、再起動の文に落とす', () => {
     const onAction = vi.fn();
     const conn = { visible: true, staleLabel: '画面の更新が止まっています', retryLabel: '再接続しています', hard: true, desktop: false };
     render(<ActionRoot onAction={onAction}><Shell {...props} conn={conn} overlays={null}><div /></Shell></ActionRoot>);
@@ -182,7 +182,7 @@ describe('Shell', () => {
     render(<ActionRoot onAction={onAction}><Shell {...props} notices={notices} overlays={null}><div /></Shell></ActionRoot>);
     const bell = screen.getByRole('button', { name: '通知、未読 1 件' });
     expect(within(bell).getByText('1')).toBeInTheDocument();
-    // 保持期間の帯はヘッダーの下に出ない。
+    // 保持期間のバナーはヘッダーの下に出ない。
     expect(screen.queryByRole('status', { name: '会話の保持期間' })).toBeNull();
     fireEvent.click(bell);
     const list = within(screen.getByRole('dialog', { name: '通知' }));
@@ -197,7 +197,7 @@ describe('Shell', () => {
     expect(screen.queryByRole('button', { name: '通知' })).toBeNull();
     expect(document.querySelector('.header-bell')).toBeNull();
   });
-  it('つながっている間は帯を出さない', () => {
+  it('つながっている間はバナーを出さない', () => {
     render(<ActionRoot onAction={() => {}}><Shell {...props} overlays={null}><div /></Shell></ActionRoot>);
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -268,12 +268,12 @@ describe('Shell', () => {
     expect(screen.getByRole('meter', { name: '5 時間の使用率' })).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: '5 時間の使用率' }).closest('.gauge')).toHaveAttribute('title', '5 時間の使用率 12%、最終更新 3 分前');
   });
-  // .app ではヘッダの空いた所を掴んで窓を動かす。操作する部品に印が付くと、押しても窓が動くだけになる。
-  it('ヘッダ本体と余白だけを、窓を掴む場所にする', () => {
+  // .app ではヘッダの空いた所を掴んでウィンドウを動かす。操作する部品に印が付くと、押してもウィンドウが動くだけになる。
+  it('ヘッダ本体と余白だけを、ウィンドウを掴む場所にする', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><Shell {...props} overlays={null}><div /></Shell></ActionRoot>);
     const header = container.querySelector('header.header')!;
     expect(header).toHaveAttribute('data-tauri-drag-region');
-    // 部品を包む箱にも印を付ける。印の無い箱の上では、掴んでも窓が動かない。
+    // 部品を包む箱にも印を付ける。印の無い箱の上では、掴んでもウィンドウが動かない。
     for (const sel of ['.spacer', '.header-brand', '.header-row', '.header-end']) expect(header.querySelector(sel), sel).toHaveAttribute('data-tauri-drag-region');
     const controls = header.querySelectorAll('button, input, a');
     expect(controls.length).toBeGreaterThan(0);

@@ -6,7 +6,7 @@ import { SESSION_ALPHA } from '../../../test/fixtures.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
 
-// 中断の群（ホームの帯の「前回実行中」）と、同じファイルの編集の「このファイルでは表示しない」の経路の試験。
+// 中断の群（ホームのバナーの「前回実行中」）と、同じファイルの編集の「このファイルでは表示しない」の経路の試験。
 
 let t: TestWorld;
 let app: ReturnType<typeof createApp>;

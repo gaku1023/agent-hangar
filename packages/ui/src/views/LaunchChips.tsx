@@ -39,7 +39,7 @@ export type LaunchAgentChip = { value: AgentValue; onChange: (value: AgentValue)
 
 /**
  * Codex を選んだときのチップ。モデルの空はデフォルト（params に載せない）。
- * models は Codex から取った一覧（届く前は空）、efforts は選んだモデルで選べる推論の段階。permission は 3 段（読み取りのみ・自動・フルアクセス）の 1 つのチップで、フルアクセスは赤い縁にする。
+ * models は Codex から取った一覧（届く前は空）、efforts は選んだモデルで選べる推論の段階。permission は 3 段（読み取りのみ・自動・フルアクセス）の 1 つのチップで、フルアクセスは赤い枠線にする。
  */
 export type LaunchCodexChips = {
   model: string; models: CodexModelOption[]; onModel: (value: string) => void;
@@ -58,7 +58,7 @@ const CODEX_PERMISSION_TEXT: Record<CodexPermission, { label: 'launch.codexPermi
 /**
  * opencode を選んだときのチップ。mode と model の空は既定（params に載せない）。
  * modelReset は前回のモデルが一覧から消えていてデフォルトに戻したことで、チップに data-reset で持つ（知らせの見せ方は試作で選ぶ途中）。
- * providers、pricesAt、fetchedAt はモデルの小窓（OpencodeModelPicker）が費用の型と取得日に使う。
+ * providers、pricesAt、fetchedAt はモデルのポップオーバー（OpencodeModelPicker）が費用の型と取得日に使う。
  * reloading は一覧の取り直しの途中、onReload は LM Studio の「再読み込み」、onManage は「プロバイダーを管理…」。
  */
 export type LaunchOpencodeChips = {
@@ -66,11 +66,11 @@ export type LaunchOpencodeChips = {
   model: string; models: OpencodeModelOption[]; defaultModel: string | null; modelReset: boolean; onModel: (value: string) => void;
   /** モデルのチップを出さない（一覧を持たない古い版の PC を選んだとき、#698）。幅を畳んで抜け、戻すと伸びて入る。 */
   modelHidden?: boolean;
-  /** 一覧がほかの PC のものなら、その PC の名前（小窓の下端に出す）。 */
+  /** 一覧がほかの PC のものなら、その PC の名前（ポップオーバーの下端に出す）。 */
   device?: string | null;
   providers: OpencodeProviderOption[]; pricesAt: number | null; fetchedAt: number; reloading: boolean; onReload: () => void; onManage: () => void;
   autoApprove: boolean; onAutoApprove: (value: boolean) => void;
-  /** モデルの小窓を開いた状態で出す（起動後にモデルが無かったチップから開いたとき）。 */
+  /** モデルのポップオーバーを開いた状態で出す（起動後にモデルが無かったチップから開いたとき）。 */
   pickModel?: boolean;
 };
 
@@ -78,9 +78,9 @@ const dirCount = (text: string) => text.split('\n').filter((d) => d.trim()).leng
 
 /**
  * チップと、押すと開く小さい面。面の見出しはチップの名前で、開く元は SettingChip である。
- * 面の高さは開く側の空きまでに抑え（bounded）、見出しを残して中身を送る。長い一覧（Codex のモデル）が窓の外へ出ないためである。
+ * 面の高さは開く側の空きまでに抑え（bounded）、見出しを残して中身を送る。長い一覧（Codex のモデル）がウィンドウの外へ出ないためである。
  */
-/** blocking は、選んだ値が起動を止めているチップ（相手の PC に無いアカウント、入っていないエージェント）。赤い縁にし、押せない起動を押すと揺れる（NewSessionDialog）。 */
+/** blocking は、選んだ値が起動を止めているチップ（相手の PC に無いアカウント、入っていないエージェント）。赤い枠線にし、押せない起動を押すと揺れる（NewSessionDialog）。 */
 export function ChipPopover(props: { name: string; value: string; tone?: 'default' | 'muted' | 'danger'; icon?: IconName; lead?: ReactNode; dot?: string; badge?: string; suffix?: string; showName?: boolean; width?: number; defaultOpen?: boolean; agentOnly?: AgentUiCap; blocking?: boolean; children: (close: () => void) => ReactNode }) {
   return (
     <Popover label={props.name} width={props.width ?? 240} align="start" className="launch-pop" bounded defaultOpen={props.defaultOpen}
@@ -131,7 +131,7 @@ export function ModelEditor(props: { value: string; onChange: (v: string) => voi
 
 /**
  * 新しいセッションのチップの列（N2）。プロジェクト、アカウント、モデル、effort レベル、権限モード、worktree を 1 行に並べ、最後に「＋」を置く。
- * チップには値が常に見え、押すと小さい一覧か入力欄が開く。既定のままのチップは薄く、Bypass permissions のチップは赤い縁と警告の印になる。
+ * チップには値が常に見え、押すと小さい一覧か入力欄が開く。既定のままのチップは薄く、Bypass permissions のチップは赤い枠線と警告の印になる。
  * 名前と追加ディレクトリは「＋」から足すチップで、押すとチップが増えて入力欄が開く。値が入っているとき（下書き、前回の値）は、はじめから出す。
  * チップは一度出したら、値を消しても残す。打っている途中でチップが消えないようにするためである。
  * チップの名前は用語集のとおりで、幅が足りなければ折り返す（短い語に替えない）。
@@ -272,8 +272,8 @@ export function AgentChip(props: LaunchAgentChip) {
 }
 
 /**
- * opencode のチップ。モード（primary のエージェント）、モデル（モデルの小窓。プロバイダーごとのまとまりで、費用の型とデータの扱いを添える）、自動承認（オフ／オン（--auto））。
- * 自動承認がオンのチップは赤い縁にする（Bypass permissions と同じ）。
+ * opencode のチップ。モード（primary のエージェント）、モデル（モデルのポップオーバー。プロバイダーごとのまとまりで、費用の型とデータの扱いを添える）、自動承認（オフ／オン（--auto））。
+ * 自動承認がオンのチップは赤い枠線にする（Bypass permissions と同じ）。
  */
 function OpencodeChips(props: LaunchOpencodeChips) {
   const t = useT();
@@ -312,7 +312,7 @@ function OpencodeChips(props: LaunchOpencodeChips) {
 /**
  * Codex のチップ。モデル（Codex が返す一覧。デフォルトは codex の設定に任せる）、推論（選んだモデルで選べる段階）、権限（3 段の 1 枚）。
  * モデルは古い世代（splitCodexModels）を「過去のモデル」に畳んで下に置く。
- * フルアクセスは赤い縁と警告の印にする（Bypass permissions と同じ）。下の注意はダイアログが出す。
+ * フルアクセスは赤い枠線と警告の印にする（Bypass permissions と同じ）。下の注意はダイアログが出す。
  */
 export function CodexChips(props: LaunchCodexChips) {
   const t = useT();

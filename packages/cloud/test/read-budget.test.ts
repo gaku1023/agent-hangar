@@ -182,7 +182,7 @@ describe('要求 1 本が読む行（古い行が多い表）', () => {
     expect(read).toBeLessThanOrEqual(5 + CONST);
   });
 
-  it('GET /rows の 1 頁', async () => {
+  it('GET /rows の 1 ページ', async () => {
     const { read, res } = await measure(tokB, '/rows?after=&limit=10');
     expect(((await res.json()) as { changes: unknown[] }).changes).toHaveLength(10);
     expect(read).toBeGreaterThanOrEqual(10);

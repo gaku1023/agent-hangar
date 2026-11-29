@@ -3,7 +3,7 @@ import { OsNoticeFeed } from '../../sessions/stopNotices.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
 
-// デスクトップ通知の並び（routes/notify.ts）。殻が長いポーリングで読む。
+// デスクトップ通知の並び（routes/notify.ts）。Rust 側が長いポーリングで読む。
 
 let t: TestWorld;
 let feed: OsNoticeFeed;

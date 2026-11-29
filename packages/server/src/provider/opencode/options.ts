@@ -64,7 +64,7 @@ export class OpencodeOptionsService {
 
   /**
    * その場所の選択肢。間もなく取ったものがあればそれを返す。取れなければ手元の一覧を stale で返し、手元にも無ければ投げる。
-   * refresh を立てると、間もなくても取り直す（モデルの小窓の LM Studio の「再読み込み」）。
+   * refresh を立てると、間もなくても取り直す（モデルのポップオーバーの LM Studio の「再読み込み」）。
    */
   async get(dir: string | null, o: { refresh?: boolean } = {}): Promise<OpencodeOptionsDto> {
     const directory = dir || this.deps.home;
@@ -112,7 +112,7 @@ export class OpencodeOptionsService {
   }
 
   /**
-   * モデル（`provider/model` の ID）のコンテキストの長さ（トークン）。右欄のコンテキストの帯の分母になる（計画の C5）。
+   * モデル（`provider/model` の ID）のコンテキストの長さ（トークン）。右欄のコンテキストのバーの分母になる（計画の C5）。
    * 取りに行かない。手元に持ったどこかの場所の一覧にあればその値を、無ければ models.dev のカタログを引く。どちらにも無ければ null。
    * opencode の本文（メッセージ）には文脈の大きさが無いので、索引が使用量を書くときにここから引く。
    */

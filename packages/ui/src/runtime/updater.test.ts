@@ -48,7 +48,7 @@ function setup(opts: { stored?: Record<string, unknown>; bridge?: Partial<Update
 }
 
 describe('更新の確認の頻度', () => {
-  it('起動したら殻の版を読み、すぐ 1 度確認する', async () => {
+  it('起動したら Rust 側の版を読み、すぐ 1 度確認する', async () => {
     const s = setup();
     s.runner.start();
     await flush();
@@ -113,7 +113,7 @@ describe('更新の確認の頻度', () => {
     expect(s.state()).toMatchObject({ manual: true, phase: { kind: 'available', version: '1.5.0' } });
   });
 
-  it('殻が版を答えなければ（古い殻、権限で断られた）、updater は無いものとして何もしない', async () => {
+  it('Rust 側が版を答えなければ（古い Rust 側、権限で断られた）、updater は無いものとして何もしない', async () => {
     const s = setup({ bridge: { status: vi.fn(async () => { throw new Error('not allowed'); }) } });
     s.runner.start();
     await flush();
@@ -174,7 +174,7 @@ describe('取得とインストール', () => {
     expect(s.state().phase).toEqual({ kind: 'failed', step: 'download', version: '1.5.0', reason: 'signature' });
   });
 
-  it('見つけた版が無いときに取得を押しても、殻を呼ばない', async () => {
+  it('見つけた版が無いときに取得を押しても、Rust 側を呼ばない', async () => {
     const s = setup({ bridge: { check: vi.fn(async () => ({ version: null, notes: null })) } });
     s.runner.start();
     await flush();
@@ -185,7 +185,7 @@ describe('取得とインストール', () => {
     expect(s.bridge.install).not.toHaveBeenCalled();
   });
 
-  it('準備ができてから再起動して更新を押すと、殻にインストールを頼む。失敗は失敗にする', async () => {
+  it('準備ができてから再起動して更新を押すと、Rust 側にインストールを頼む。失敗は失敗にする', async () => {
     const s = setup({ bridge: { install: vi.fn(async () => { throw new UpdateFailure('permission'); }) } });
     s.runner.start();
     await flush();

@@ -4,11 +4,11 @@ import { useEmit } from '../action/chain.tsx';
 import type { ParentLink } from '../presenters/heading.ts';
 
 /**
- * 頁の見出し。今いる場所はヘッダではなくここで示す（設計は docs/superpowers/specs/2026-10-01-page-heading-design.md）。
- * 上から、親へのリンクの行、見出しの行、下の線を置く。親の行は親が無くても空けて取り、どの頁でも見出しと線の高さを揃える。
+ * ページの見出し。今いる場所はヘッダではなくここで示す（設計は docs/superpowers/specs/2026-10-01-page-heading-design.md）。
+ * 上から、親へのリンクの行、見出しの行、下の線を置く。親の行は親が無くても空けて取り、どのページでも見出しと線の高さを揃える。
  * lead は見出しの前（セッションの状態の点）、children は見出しの後ろ（件数、絞り込み、操作のボタン）に並ぶ。
  * hero はセッションの上段の印で、一覧の行からこの行へ広がる動き（runtime/present.ts）が探す。
- * 窓が狭くて見出しの行に入り切らないときは、ボタンの名前（.btn-label）を隠して印だけにする（fitRow）。
+ * ウィンドウが狭くて見出しの行に入り切らないときは、ボタンの名前（.btn-label）を隠して印だけにする（fitRow）。
  */
 export function PageHeading(props: { title: string; parent?: ParentLink | null; lead?: ReactNode; children?: ReactNode; titleClassName?: string; rowClassName?: string; hero?: string; /** 親へのリンクの行の、親の右に置くもの（子の画面の、起動元へ戻るリンク）。行の高さは変えない。 */ origin?: ReactNode; /** 見出しの行の下、区切りの線の上に置くもの（セッション画面の押せない理由の行など）。 */ below?: ReactNode }) {
   const emit = useEmit();

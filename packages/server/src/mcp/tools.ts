@@ -824,7 +824,7 @@ function rejectPastReturn(returnOn: string | null, returnTime: string | null, no
 
 export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
   // 止める・消すと同じく、セッション別 URL からもほかの会話を指せる。MCP で立てた子や、利用者が片付けを頼んだ会話を、
-  // 呼んだ会話が Done・Paused にできるようにする。Done・Paused は画面で戻せるので、承認の帯は付けない。
+  // 呼んだ会話が Done・Paused にできるようにする。Done・Paused は画面で戻せるので、承認のバナーは付けない。
   const id = str(args.session_id) ?? sessionIdOf(ctx, args);
   requireSession(deps, id);
   const status = args.status;
@@ -862,7 +862,7 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
   }
 }
 
-/** UsageDto を MCP の応答の形にする。まだ届いていない窓は null になる。 */
+/** UsageDto を MCP の応答の形にする。まだ届いていない期間は null になる。 */
 function usageBody(u: UsageDto) {
   const w = (x: { usedPercent: number; resetsAt: number | null } | null) => (x ? { used_percentage: x.usedPercent, resets_at: x.resetsAt } : null);
   return { five_hour: w(u.fiveHour), seven_day: w(u.sevenDay), updated_at: u.updatedAt };

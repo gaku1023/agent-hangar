@@ -16,7 +16,7 @@ import { anyKindOn, type ConfigTarget } from './types.ts';
  * 運ばないもの（PC ごと）：Codex・opencode の有効と横取り、パス（claudeDir、tmuxPath、nodePath、claudePath、workspaceRoot）、エディタ、
  * 端末アプリ、接続先の準備、使わなくなった旧い入切（configTargets、configApproval）。
  * 種類ごとの状態（configKinds）は運び、全部の PC で共通にする。
- * サーバが settings.json を書くので、殻の承認の窓は通さない。承認が要るかは種類 hangar-pref の状態で決まる。
+ * サーバが settings.json を書くので、Rust 側の承認ダイアログは通さない。承認が要るかは種類 hangar-pref の状態で決まる。
  */
 export const HANGAR_TARGET_NAME = 'hangar';
 
@@ -130,7 +130,7 @@ export const hangarTarget: ConfigTarget = {
     const plan: ApplyPlan = { createdAt: Date.now(), items, counts, byKind: { 'hangar-pref': items.length }, instructions: 0, exec: [] };
     return plan;
   },
-  // 承認の窓には hangar の settings.json の差分として見せる。サーバが常に書き換えるので、書く直前の指紋には入れない（volatile）。
+  // 承認ダイアログには hangar の settings.json の差分として見せる。サーバが常に書き換えるので、書く直前の指紋には入れない（volatile）。
   planOps: (o): PlannedOp[] => {
     const patch: Record<string, unknown> = {};
     for (const e of prepare(o.home)) if (e.act === 'write') patch[e.key] = e.value;

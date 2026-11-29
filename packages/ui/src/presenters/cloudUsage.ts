@@ -88,7 +88,7 @@ export function presentCloudUsage(t: Translate, u: CloudUsageDto | null, sync: S
 
   // 期の初めは請求の行がまだ無く、始まりの日が空になる。そのときは期の添え書きを出さない。
   const monthLegend = u.month && md(u.month.periodStart) ? [t('cloudUsage.legend.month', { from: md(u.month.periodStart), to: u.month.periodEnd ? md(u.month.periodEnd) : '' })] : [];
-  // 止まっている間は帯が戻る時刻を言うので出さない。数が分からないときは戻る時刻を出どころの行に添える。
+  // 止まっている間はバナーが戻る時刻を言うので出さない。数が分からないときは戻る時刻を出どころの行に添える。
   const legend: string[] = paid ? monthLegend
     : limited || d1 === null ? []
     : tone === 'warn' ? [t('cloudUsage.legend.nearLimit', { n: n(Math.max(0, limit - d1)), reset })]

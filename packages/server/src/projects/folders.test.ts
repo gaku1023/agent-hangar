@@ -112,7 +112,7 @@ describe('workspaceChildren', () => {
     expect(r.enclosing).toEqual({ projectId: 'h', name: 'hangar', path: top });
     expect(r.children.find((c) => c.name === 'wt')).toMatchObject({ git: true, worktree: true, link: null, enclosing: { projectId: 'h' } });
     expect(r.children.find((c) => c.name === 'packages')).toMatchObject({ enclosing: { projectId: 'h', path: top } });
-    // 親の下のフォルダを親にしても、帯は包むプロジェクトを指す。
+    // 親の下のフォルダを親にしても、バナーは包むプロジェクトを指す。
     expect(workspaceChildren(db, DEV, path.join(top, 'packages')).enclosing).toEqual({ projectId: 'h', name: 'hangar', path: top });
   });
   it('親は ~ をホームに直す。相対パス、無いフォルダ、ファイルは 400 で断る', () => {

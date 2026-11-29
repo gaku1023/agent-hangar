@@ -13,8 +13,8 @@ type PillApi = { voiceHold(on: boolean): Promise<unknown>; voiceToggle(on: boole
 /**
  * 統括の声の丸（試作 A、docs/design.md「机の音声」）。補助が使えるときに MicButton の代わりに出す。
  * 短く押すと toggle の on と off、押し続けると hold（離すと off）。
- * 状態は data-phase で見せる（切、周りの声、聞いている、窓、会議）。聞き取った文は丸が左へ伸びて字幕になり、送ったあとは縮む帯が付く。
- * 伸びと縮みは motionKit の growIn と collapseOut（x）。モデルを落としている間は縁を進みで満たす（文字は出さない）。
+ * 状態は data-phase で見せる（切、周りの声、聞いている、ウィンドウ、会議）。聞き取った文は丸が左へ伸びて字幕になり、送ったあとは縮むバーが付く。
+ * 伸びと縮みは motionKit の growIn と collapseOut（x）。モデルを落としている間は枠線を進みで満たす（文字は出さない）。
  */
 export function VoicePill(props: { state: VoiceStateDto; api: PillApi }) {
   const { state, api } = props;

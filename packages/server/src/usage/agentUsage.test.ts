@@ -4,7 +4,7 @@ import { AgentUsageTracker } from './agentUsage.ts';
 const W = (usedPercent: number, resetsAt: number | null) => ({ usedPercent, resetsAt });
 
 describe('Claude 以外のエージェントの枠', () => {
-  it('窓を入れると、値と更新の時刻と plan を返す', () => {
+  it('期間を入れると、値と更新の時刻と plan を返す', () => {
     const t = new AgentUsageTracker({ now: () => 5000 });
     t.set('codex', { fiveHour: W(10, 9000), sevenDay: W(20, 99000), plan: 'plus' }, 4000);
     expect(t.of('codex')).toEqual({ fiveHour: W(10, 9000), sevenDay: W(20, 99000), updatedAt: 4000, plan: 'plus' });
@@ -15,7 +15,7 @@ describe('Claude 以外のエージェントの枠', () => {
     expect(t.of('codex')).toBeNull();
     expect(t.all()).toBeUndefined();
   });
-  it('疎な更新は、無い窓と plan を前の値のままにする', () => {
+  it('疎な更新は、無い期間と plan を前の値のままにする', () => {
     const t = new AgentUsageTracker({ now: () => 1 });
     t.set('codex', { fiveHour: W(10, 9000), sevenDay: W(20, 99000), plan: 'plus' }, 100);
     t.set('codex', { fiveHour: W(30, 9500), sevenDay: null, plan: null }, 200);
@@ -34,7 +34,7 @@ describe('Claude 以外のエージェントの枠', () => {
     expect(t.of('codex')?.fiveHour).toEqual(W(30, 9500));
     expect(t.of('codex')?.sevenDay).toBeNull();
   });
-  it('戻る時刻を過ぎた窓は 0% として返す（Claude と同じ読み）', () => {
+  it('戻る時刻を過ぎた期間は 0% として返す（Claude と同じ読み）', () => {
     let now = 1000;
     const t = new AgentUsageTracker({ now: () => now });
     t.set('codex', { fiveHour: W(80, 2000), sevenDay: W(50, 90000), plan: 'plus' }, 900);

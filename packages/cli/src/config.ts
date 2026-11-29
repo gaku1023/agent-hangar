@@ -10,7 +10,7 @@ import { promptYesNo, type Ask } from './statusline.ts';
  * hangar config apply と hangar config restore。
  * 設定の同期で他の PC から届いた項目を、項目の対象ごとの入れ物（`~/.claude`、`$CODEX_HOME`、opencode の設定、`~/.agents/skills`）へ書く、あるいは控えの世代へ戻す。サーバは書かない（全体計画の D9）。
  * 書く処理の本体は server の sync/config/apply.ts で、ここは確認の出し方と、結果の見せ方だけを持つ。
- * 殻の命令（apps/desktop）も、ネイティブの確認を出したあとで、この命令の --yes --json を走らせる。
+ * Rust 側の命令（apps/desktop）も、ネイティブの確認を出したあとで、この命令の --yes --json を走らせる。
  */
 
 type Common = {
@@ -25,7 +25,7 @@ type Common = {
   userHome?: string;
   /** 聞かずに進める。 */
   yes?: boolean;
-  /** 機械が読む JSON を 1 行だけ標準出力へ出す（殻が使う）。 */
+  /** 機械が読む JSON を 1 行だけ標準出力へ出す（Rust 側が使う）。 */
   json?: boolean;
   /** 端末で対話できるか。省くと標準入力が端末かどうか。 */
   interactive?: boolean;
@@ -37,9 +37,9 @@ type Common = {
 export type ConfigApplyOpts = Common & {
   /** 見立てを出すだけで、何も書かない。 */
   plan?: boolean;
-  /** 確認した指示書の作成時刻（見立ての createdAt）。違う指示書に替わっていたら書かない。殻が使う。 */
+  /** 確認した指示書の作成時刻（見立ての createdAt）。違う指示書に替わっていたら書かない。Rust 側が使う。 */
   order?: number;
-  /** 承認の窓で見せた書く先の指紋（見立ての fingerprint）。見せた後に手元が変わっていたら書かない。殻が使う。 */
+  /** 承認ダイアログで見せた書く先の指紋（見立ての fingerprint）。見せた後に手元が変わっていたら書かない。Rust 側が使う。 */
   expect?: string;
 };
 
@@ -54,7 +54,7 @@ export type ConfigRestoreOpts = Common & {
   history?: number;
   /** `--history` の行のうち、戻す 1 項目の id。 */
   item?: string;
-  /** 承認の窓で見せた書く先の指紋。見せた後に手元が変わっていたら戻さない。殻が使う。 */
+  /** 承認ダイアログで見せた書く先の指紋。見せた後に手元が変わっていたら戻さない。Rust 側が使う。 */
   expect?: string;
 };
 
@@ -79,7 +79,7 @@ const MAX_LISTED = 40;
 
 const claudeDirOf = (o: Common, home: string): string => o.claudeDir ?? (loadSettings(home).claudeDir || defaultClaudeDir());
 
-/** 書く先の入れ物を全部そろえる（殻と CLI はいつも渡す。省いた場所を対象が勝手に決めないため）。 */
+/** 書く先の入れ物を全部そろえる（Rust 側と CLI はいつも渡す。省いた場所を対象が勝手に決めないため）。 */
 function pathsOf(o: Common, home: string) {
   const d = defaultTargetPaths(process.env, o.userHome);
   return {
@@ -115,7 +115,7 @@ const opWord = (i: ApplyPlanItem): string => {
   return i.op === 'create' ? '新規' : '上書き';
 };
 
-/** 端末に出す見立て。殻の確認と同じ項目を、件数、種類、実行されるものの順に並べる。 */
+/** 端末に出す見立て。Rust 側の確認と同じ項目を、件数、種類、実行されるものの順に並べる。 */
 export function formatPlan(p: ApplyPlan | ApplyAllPlan): string[] {
   const targets = 'targets' in p ? p.targets : ['claude'];
   const onlyClaude = targets.every((t) => TARGET_LABEL[t] === 'Claude Code');
@@ -151,7 +151,7 @@ export async function runConfigApply(o: ConfigApplyOpts = {}): Promise<number> {
     if (o.order !== undefined && o.order !== plan.createdAt) throw new ApplyError('stale', '確認したあとに、適用内容が変わりました。何も書き込んでいません。適用する項目をもう一度確認してください。');
   } catch (e) { return fail(o, e, log); }
   if (o.plan) {
-    // 機械向けには、書く先ごとの差分と指紋も添える（殻の承認の窓が「何をどこに」と「差分」に出す）。
+    // 機械向けには、書く先ごとの差分と指紋も添える（Rust 側の承認ダイアログが「何をどこに」と「差分」に出す）。
     if (o.json) {
       let files: ReturnType<typeof planApplyFiles>;
       try { files = planApplyFiles(paths); } catch (e) { return fail(o, e, log); }

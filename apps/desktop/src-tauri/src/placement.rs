@@ -1,10 +1,10 @@
-//! 最初の窓を、モニタの作業域（タスクバーを除いた範囲）に収める。
-//! 窓の大きさは tauri.conf.json の論理の大きさ（1400×900）で決まり、位置は OS が決める。
-//! 1920×1080 の Windows では、外形 1416×939 の窓が y=141 に出て、下の端がタスクバーに隠れた。
+//! 最初のウィンドウを、モニタの作業域（タスクバーを除いた範囲）に収める。
+//! ウィンドウの大きさは tauri.conf.json の論理の大きさ（1400×900）で決まり、位置は OS が決める。
+//! 1920×1080 の Windows では、外形 1416×939 のウィンドウが y=141 に出て、下の端がタスクバーに隠れた。
 //! ここには OS を呼ばない純関数だけを置き、どの OS の試験でも同じ答えになるようにする。
 //! 呼ぶのは lib.rs の `fit_main_window` で、macOS では呼ばない（macOS の振る舞いは変えない）。
 
-/// 画面の上の長方形。単位は物理の px で、窓の外形（枠と影を含む）と作業域の両方に使う。
+/// 画面の上の長方形。単位は物理の px で、ウィンドウの外形（枠と影を含む）と作業域の両方に使う。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
     pub x: i32,
@@ -28,8 +28,8 @@ fn fit_axis(pos: i32, len: u32, work_pos: i32, work_len: u32) -> (i32, u32) {
     (pos2 as i32, len2)
 }
 
-/// 窓の外形を作業域に収めた外形を返す。
-/// もう収まっていれば None を返し、呼び手は窓を動かさない。
+/// ウィンドウの外形を作業域に収めた外形を返す。
+/// もう収まっていれば None を返し、呼び手はウィンドウを動かさない。
 /// 作業域の幅か高さが 0（モニタを読めなかった）なら、何もしない。
 pub fn fit(window: Rect, work: Rect) -> Option<Rect> {
     if work.w == 0 || work.h == 0 {
@@ -42,7 +42,7 @@ pub fn fit(window: Rect, work: Rect) -> Option<Rect> {
 }
 
 /// 収めた外形に合う、中身（webview）の大きさ。
-/// 窓の大きさは中身の大きさで指定するので、今の外形と中身の差（枠と見出しの帯）を引く。
+/// ウィンドウの大きさは中身の大きさで指定するので、今の外形と中身の差（枠とタイトルバー）を引く。
 pub fn inner_size(fitted: Rect, outer: (u32, u32), inner: (u32, u32)) -> (u32, u32) {
     let frame_w = outer.0.saturating_sub(inner.0);
     let frame_h = outer.1.saturating_sub(inner.1);
@@ -68,7 +68,7 @@ mod tests {
         h: 1032,
     };
 
-    // 実機で見た窓（外形 1416×939、y=141）は下の端がタスクバーに隠れた。縦だけを作業域の中ほどへ寄せる。
+    // 実機で見たウィンドウ（外形 1416×939、y=141）は下の端がタスクバーに隠れた。縦だけを作業域の中ほどへ寄せる。
     #[test]
     fn the_window_seen_on_a_1080p_screen_moves_up_into_the_work_area() {
         let got = fit(r(252, 141, 1416, 939), WORK_1080).unwrap();
@@ -121,12 +121,12 @@ mod tests {
         assert_eq!(fit(r(0, 500, 1416, 939), r(0, 0, 1920, 0)), None);
     }
 
-    // 窓は中身の大きさで指定する。枠と見出しの帯の分を引く。
+    // ウィンドウは中身の大きさで指定する。枠とタイトルバーの分を引く。
     #[test]
     fn the_inner_size_keeps_the_frame_out_of_the_fitted_outline() {
         let fitted = r(80, 0, 1766, 1032);
         assert_eq!(inner_size(fitted, (1766, 1164), (1750, 1125)), (1750, 993));
-        // 枠の無い窓（外形と中身が同じ）なら、そのまま。
+        // 枠の無いウィンドウ（外形と中身が同じ）なら、そのまま。
         assert_eq!(inner_size(fitted, (10, 10), (10, 10)), (1766, 1032));
     }
 }

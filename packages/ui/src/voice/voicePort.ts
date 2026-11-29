@@ -1,6 +1,6 @@
 /**
  * 音声の口（設計書「机の音声」）。聞く側と話す側を、画面の部品から切り離す。
- * 裏は Web Speech API でも殻の実装でも替えられる。
+ * 裏は Web Speech API でも Rust 側の実装でも替えられる。
  */
 export type ListenHandlers = {
   /** 認識の途中の文（入力欄にそのまま出す）。 */

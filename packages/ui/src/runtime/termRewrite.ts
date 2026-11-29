@@ -42,8 +42,8 @@ export type RewriteTerm = {
   /** buffer の行に印を付ける。付けられなければ null。 */
   mark(line: number): RewriteMarker | null;
   /**
-   * 印の行の x 桁目から、width 桁、height 行（無ければ 1 行）の板を付ける。
-   * 原文に戻すアイコンを置く板と、glow なら訳を待つ段落に重ねる光（押せない）。
+   * 印の行の x 桁目から、width 桁、height 行（無ければ 1 行）のパネルを付ける。
+   * 原文に戻すアイコンを置くパネルと、glow なら訳を待つ段落に重ねる光（押せない）。
    */
   decorate(marker: RewriteMarker, box: { x: number; width: number; height?: number; glow?: boolean; veil?: number }): RewriteDecoration | null;
   /**
@@ -63,7 +63,7 @@ export type CopyDrag = { start: { x: number; y: number }; end: { x: number; y: n
 
 /** 返答ごとの様子。wait は訳を待っている、ja は訳を書いた、orig は利用者が原文に戻した。 */
 export type ReplyState = 'wait' | 'ja' | 'orig';
-/** アイコンを置いた返答。el は xterm が板を描くまで null。 */
+/** アイコンを置いた返答。el は xterm がパネルを描くまで null。 */
 export type PlacedReply = { text: string; state: ReplyState; el: HTMLElement | null };
 
 /**
@@ -83,7 +83,7 @@ export const REWRITE_DELAY_MS = 120;
 const RETRY_MS = 16;
 /** 書き換える左端。Claude Code は返答の印（⏺）を 1 桁目に置き、本文を 2 桁字下げする。印は残し、本文だけを書き換える。 */
 export const INDENT = 2;
-/** アイコンの板の幅（桁）。 */
+/** アイコンのパネルの幅（桁）。 */
 const BUTTON_COLS = 2;
 
 /** 行を width 桁に収め、はみ出すなら末尾を … にし、足りなければ空白で width 桁まで埋める。 */

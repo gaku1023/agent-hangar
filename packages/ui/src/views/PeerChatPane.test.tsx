@@ -317,7 +317,7 @@ describe('確認の再び押せる状態と、受け付けない設定', () => {
     expect(screen.getByText('Mac は、他の PC からの操作を受け付けない設定です')).toBeInTheDocument();
   });
 
-  it('元の PC が答えられないと印を付けた確認は、番号の釦を出さず、元の PC で答える案内を出す', () => {
+  it('元の PC が答えられないと印を付けた確認は、番号のボタンを出さず、元の PC で答える案内を出す', () => {
     mount(viewOf({ status: 'waiting', items: [ask(false, { answerable: false })] }));
     expect(screen.queryByRole('button', { name: /許可/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /拒否/ })).toBeNull();

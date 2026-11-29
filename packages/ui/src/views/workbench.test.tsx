@@ -93,7 +93,7 @@ describe('Header', () => {
     expect(document.querySelector('.header-bell .bell')).not.toBeNull();
     expect(screen.getByRole('button', { name: '注意、未読 1 件' })).toBeTruthy();
   });
-  // 「停止 N」の錠剤は外した（2026-10-13 の決定、9b）。止まっている会話はホームの帯の実行中の行で見る。
+  // 「停止 N」の錠剤は外した（2026-10-13 の決定、9b）。止まっている会話はホームのバナーの実行中の行で見る。
   it('使用制限で止まっている枠は、砂時計の色にして % の代わりにリセットの時刻を出す。「停止 N」の錠剤は置かない', () => {
     render(<ActionRoot onAction={vi.fn()}><Header account={null} notices={{ rows: [], unread: 0, keys: [], label: '注意' }} newSession={{}} indexLabel={null} usage={{ fiveHour: 100, sevenDay: 41, fiveHourResets: '16:50', sevenDayResets: null, updatedLabel: null, fiveHourLimit: '16:50' }} sync={noSync} /></ActionRoot>);
     const five = screen.getByText('5 時間').closest('.gauge')!;

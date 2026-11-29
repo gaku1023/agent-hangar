@@ -279,7 +279,7 @@ describe('createReadiness', () => {
       join: "& 'C:\\Users\\Taro Yamada\\AppData\\Local\\Hangar\\server\\bin\\hangar.cmd' cloud join <URL>",
     });
   });
-  // 殻は manifest.json と同じメジャー版とアーキの Node だけを使う。設定の画面も同じ条件で見て、使われない Node に ✓ を付けない。
+  // Rust 側は manifest.json と同じメジャー版とアーキの Node だけを使う。設定の画面も同じ条件で見て、使われない Node に ✓ を付けない。
   describe('Node の設定', () => {
     const readNode = async (nodePath: string, found: NodeBuild | null) =>
       (await createReadiness({ settings: () => baseSettings({ nodePath }), claudeDir: path.join(tmp, 'claude'), claudeJson: path.join(tmp, '.claude.json'), homeDir: tmp, db, deviceId: 'd', shellCommand: () => 'hangar shell install', nodeCheck: nodeCheckAnswering(found) })()).tools.node;
@@ -307,11 +307,11 @@ describe('createReadiness', () => {
       const node = fakeTool('node', 'v22.9.0');
       expect(await readNode(node, null)).toMatchObject({ path: node, ok: false, problem: 'notNode', auto: false });
     });
-    it('名前だけや相対のパスは、殻が使えないので ✗ にする（PATH からは探さない）', async () => {
+    it('名前だけや相対のパスは、Rust 側が使えないので ✗ にする（PATH からは探さない）', async () => {
       expect(await readNode('node', v22)).toEqual({ path: 'node', ok: false, problem: 'notAbsolute', version: null, auto: false });
       expect(await readNode('./node', v22)).toMatchObject({ ok: false, problem: 'notAbsolute' });
     });
-    it('~ で始まる値は、展開すれば実在しても ✗ にする（殻は ~ を展開しない）', async () => {
+    it('~ で始まる値は、展開すれば実在しても ✗ にする（Rust 側は ~ を展開しない）', async () => {
       const node = fakeTool('node', 'v22.9.0');
       const home = `~/${path.relative(tmp, node).split(path.sep).join('/')}`;
       expect(fs.existsSync(expandHome(home, tmp))).toBe(true);

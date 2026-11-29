@@ -15,10 +15,10 @@ describe('parseRoute', () => {
     expect(parseRoute('#/settings?at=accounts')).toEqual({ name: 'settings', at: 'accounts' });
     expect(parseRoute('#/settings?at=sync')).toEqual({ name: 'settings', at: 'sync' });
     expect(parseRoute('#/settings?at=unsent')).toEqual({ name: 'settings', at: 'unsent' });
-    // 帯の「設定を開く」が指す欄。
+    // バナーの「設定を開く」が指す欄。
     for (const at of ['workspace', 'tmux', 'claude', 'compat'] as const) expect(parseRoute(`#/settings?at=${at}`)).toEqual({ name: 'settings', at });
     for (const at of ['general', 'sessions', 'orchestrator', 'summary', 'cloud', 'environment', 'usage', 'agentClaude', 'agentCodex', 'agentOpencode', 'about'] as const) expect(parseRoute(`#/settings?at=${at}`)).toEqual({ name: 'settings', at });
-    // 0.9.3 までの節の名前も読む（殻のディープリンクと履歴に残っている）。
+    // 0.9.3 までの節の名前も読む（Rust 側のディープリンクと履歴に残っている）。
     for (const at of ['tools', 'update', 'info'] as const) expect(parseRoute(`#/settings?at=${at}`)).toEqual({ name: 'settings', at });
     // 知らない行き先は印なしの設定として読む。
     expect(parseRoute('#/settings?at=nope')).toEqual({ name: 'settings' });
@@ -72,7 +72,7 @@ describe('settingsSectionOf', () => {
     expect(settingsSectionOf('tmux')).toBe('environment');
     for (const at of ['claude', 'compat'] as const) expect(settingsSectionOf(at)).toBe('agentClaude');
   });
-  it('opencode の面は opencode の節にある（モデルの小窓の「プロバイダーを管理…」が開く）', () => {
+  it('opencode の面は opencode の節にある（モデルのポップオーバーの「プロバイダーを管理…」が開く）', () => {
     expect(settingsSectionOf('opencode')).toBe('agentOpencode');
     expect(parseRoute('#/settings?at=opencode')).toEqual({ name: 'settings', at: 'opencode' });
   });

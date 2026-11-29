@@ -28,7 +28,7 @@ describe('AccountSwitcher のボタンの読み上げ', () => {
   it('名前に、5 時間と週の使用率（丸めた値）を添える', () => {
     expect(label({ ...list[0]!, fiveHour: { percent: 82.4, high: true, resets: null }, sevenDay: { percent: 40.6, high: false, resets: null } })).toBe('アカウントを切り替え（現在は 会社、5 時間 82%、週 41%）');
   });
-  it('値の無い窓は言わない', () => {
+  it('値の無い期間は言わない', () => {
     expect(label({ ...list[0]!, fiveHour: { percent: 82, high: true, resets: null }, sevenDay: null })).toBe('アカウントを切り替え（現在は 会社、5 時間 82%）');
     document.body.innerHTML = '';
     expect(label({ ...list[0]!, fiveHour: null, sevenDay: { percent: 41, high: false, resets: null } })).toBe('アカウントを切り替え（現在は 会社、週 41%）');

@@ -190,12 +190,12 @@ function parseNextSteps(raw: string | null): string[] {
 }
 
 let contextSizeHook: ((model: string) => number | null) | null = null;
-/** モデルの文脈の窓を引く口を、全ての一覧と取得に効く形でつなぐ（起動時に 1 回。opencode のモデルの一覧から引く）。 */
+/** モデルのコンテキストウィンドウを引く口を、全ての一覧と取得に効く形でつなぐ（起動時に 1 回。opencode のモデルの一覧から引く）。 */
 export function setContextSizeHook(fn: ((model: string) => number | null) | null): void { contextSizeHook = fn; }
 
 /**
- * そのモデルについて statusline が最後に送った文脈の窓の大きさ。Claude のモデル名は `[1m]` のような接尾辞が付くことがあるので、前方一致も見る。
- * 止まった会話は statusline が届かないので、同じモデルの別の会話の値で窓を出す。
+ * そのモデルについて statusline が最後に送ったコンテキストウィンドウの大きさ。Claude のモデル名は `[1m]` のような接尾辞が付くことがあるので、前方一致も見る。
+ * 止まった会話は statusline が届かないので、同じモデルの別の会話の値でコンテキストウィンドウを出す。
  */
 function lastWindowOf(db: Db, model: string): number | null {
   const row = db.prepare('select context_size s from session_live_stats where (model = ? or model like ?) and context_size is not null order by updated_at desc limit 1').get(model, `${model}[%`) as { s: number } | undefined;
@@ -215,9 +215,9 @@ export function contextPercent(used: number | null, size: number | null): number
  */
 export type SessionQueryOptions = {
   projectId?: string; ids?: string[]; deviceId?: string; spawnedBy?: string; now?: () => number; includeHeadless?: boolean;
-  /** 非対話の会話（isHeadlessSql）だけを返す。limit と offset で頁に分ける（何千件にもなるため）。 */
+  /** 非対話の会話（isHeadlessSql）だけを返す。limit と offset でページに分ける（何千件にもなるため）。 */
   onlyHeadless?: boolean; limit?: number; offset?: number;
-  /** モデルの文脈の窓を引く口。statusline が窓を送っていない会話の contextSize の最後の頼みで、無ければ setContextSizeHook の口を使う。 */
+  /** モデルのコンテキストウィンドウを引く口。statusline がコンテキストウィンドウを送っていない会話の contextSize の最後の頼みで、無ければ setContextSizeHook の口を使う。 */
   contextSizeOf?: (model: string) => number | null;
 };
 
@@ -390,7 +390,7 @@ function toSessionDto(db: Db, r: SessionRow, liveMap: Map<string, LiveSessionDto
         updatedAt: r.sum_updated ?? 0,
       }
     : null;
-  // 文脈の量：statusline の値、無ければ記録から出した値。窓：statusline の値、無ければ同じモデルで statusline が最後に送った値、無ければモデルの一覧から引く値。
+  // 文脈の量：statusline の値、無ければ記録から出した値。コンテキストウィンドウ：statusline の値、無ければ同じモデルで statusline が最後に送った値、無ければモデルの一覧から引く値。
   const ctxUsed = r.ls_used ?? r.st_ctx;
   const ctxModel = r.ls_model ?? r.st_ctx_model ?? r.st_model;
   const ctxSize = r.ls_size ?? (ctxModel === null ? null : lastWindowOf(db, ctxModel) ?? contextSizeOf?.(ctxModel) ?? contextSizeHook?.(ctxModel) ?? null);
@@ -522,7 +522,7 @@ const parkingOn = (db: Db): boolean => parkingSwitches.get(db)?.() ?? true;
 
 /**
  * 統括の系譜の会話の id（設定の orchestrator.sessionId と history、shared の orchestratorLineage）。role は DB の列を持たず、ここから導く。
- * 前の統括の会話にも付けるのは、サイドバーに出さないためである（柱の固定の行は今の 1 本だけで、設定の sessionId から引く）。
+ * 前の統括の会話にも付けるのは、サイドバーに出さないためである（パネルの固定の行は今の 1 本だけで、設定の sessionId から引く）。
  * ほかの PC が宿主の統括の系譜も合わせる（起動の組み立て boot/delivery.ts が orchestrator/peerLineage.ts の orchestratorIdsSource を渡す）。
  * セッションを組む全ての経路（一覧、配信、MCP）に通すため、parkingSwitches と同じく DB に結ぶ。渡していない DB には role を付けない。
  */

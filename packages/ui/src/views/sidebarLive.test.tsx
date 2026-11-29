@@ -111,14 +111,14 @@ describe('サイドバーの「実行中」をプロジェクトごとに分け�
     expect(live.rows.map((r) => r.id)).toEqual(['b', 'e', 'a', 'd', 'c']);
     expect(live.count).toBe(5);
   });
-  it('グループの順は、覚えた並びにある止まった会話の席も数えて決める。先頭の会話を止めても、グループは元の位置に残る', () => {
+  it('グループの順は、覚えた並びにある止まった会話の位置も数えて決める。先頭の会話を止めても、グループは元の位置に残る', () => {
     const s = { ...storeWith([
       session('a1', { projectId: 'p1', live: null }), session('b1', { projectId: 'p2' }), session('a2', { projectId: 'p1' }),
     ]), projects: { p1: project('p1', 'web'), p2: project('p2', 'docs') } };
     const live = liveOf(s, { ...at('projects'), sidebarOrder: ['a1', 'b1', 'a2'] });
     expect(live.groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([['p1', ['a2']], ['p2', ['b1']]]);
     expect(live.ids).toEqual(['a2', 'b1']);
-    // グループを動かしたときに覚え直す席は、止まった会話の席も含めてグループの順に渡す。
+    // グループを動かしたときに覚え直す位置は、止まった会話の位置も含めてグループの順に渡す。
     expect(live.groups.map((g) => g.seats)).toEqual([['a1', 'a2'], ['b1']]);
   });
   it('グループは開いた形で出し、畳んだグループ（sidebarFolded）だけを閉じる。待っている行の数を持つ', () => {
@@ -195,12 +195,12 @@ describe('並びを覚える（sidebar.order）', () => {
       expect(r.effects).toEqual([]);
     }
   });
-  it('抜けていたセッションがまた現れても、覚えた席のまま動かさない', () => {
+  it('抜けていたセッションがまた現れても、覚えた位置のまま動かさない', () => {
     const r = appeared(['a', 'b', 'c'], ['a', 'b', 'c']);
     expect(r.state.sidebarOrder).toEqual(['a', 'b', 'c']);
     expect(r.effects).toEqual([]);
   });
-  it('並べ替えは動いている行の席だけを入れ替え、抜けているセッションの席を残す', () => {
+  it('並べ替えは動いている行の位置だけを入れ替え、抜けているセッションの位置を残す', () => {
     expect(mergeSidebarOrder(['a', 'x', 'b', 'c'], ['c', 'a', 'b'])).toEqual(['c', 'x', 'a', 'b']);
     const r = transition({ ...initialState(), sidebarOrder: ['a', 'x', 'b', 'c'] }, initialStore(), { kind: 'action', action: { type: 'sidebar.order', ids: ['a', 'c', 'b'] } });
     expect(r.state.sidebarOrder).toEqual(['a', 'x', 'c', 'b']);
@@ -256,7 +256,7 @@ const liveOfIds = (ids: string[]): SideLiveProps => shaped(ids.map((id) => row(i
 const remount = (m: ReturnType<typeof mount>, ids: string[]) => m.rerender(<ActionRoot onAction={m.onAction}><Sidebar nav={[]} foot={[]} collapsed={false} live={liveOfIds(ids)} /></ActionRoot>);
 const linkOf = (id: string) => screen.getByRole('link', { name: new RegExp(`name-${id}`) });
 
-// 行の縦の位置。a・b・c を h（既定 30px、畳んだ帯は 26px）ずつ上から並べる。jsdom は配置を測らないので、ここで与える。
+// 行の縦の位置。a・b・c を h（既定 30px、畳んだサイドバーは 26px）ずつ上から並べる。jsdom は配置を測らないので、ここで与える。
 const placeRows = (h = 30, ids = ['a', 'b', 'c']) => {
   ids.forEach((id, i) => {
     const top = 100 + i * h;
@@ -313,7 +313,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
     expect(c).toHaveAttribute('data-lift', 'held');
     expect(c.closest('ul')).toHaveAttribute('data-sorting', 'true');
     expect(c.style.translate).toMatch(/-30px$/);
-    // c は b の席へ入るので、b だけが 1 行下がる。
+    // c は b の位置へ入るので、b だけが 1 行下がる。
     expect(b.style.translate).toMatch(/ 30px$/);
     expect(a.style.translate).toBe('');
     pointerAt('pointerMove', c, 104);
@@ -345,7 +345,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
       pointerAt('pointerUp', c, 104);
       // 離したあとの click（ブラウザは離した直後に送る）では、行を開かない。
       fireEvent.click(c);
-      // 収まる間は、空いた席（2 行上）へ向かい、浮きの印は収まりへ替わる。並びはまだ出さない。
+      // 収まる間は、空いた位置（2 行上）へ向かい、浮きの印は収まりへ替わる。並びはまだ出さない。
       expect(c).toHaveAttribute('data-lift', 'settle');
       expect(c.style.translate).toMatch(/-60px$/);
       expect(a.style.translate).toMatch(/ 30px$/);
@@ -366,7 +366,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
     pointerAt('pointerUp', a, 155);
     expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.order', ids: ['b', 'a', 'c'] });
   });
-  it('行の外まで動かして離しても、端の席に収まる', () => {
+  it('行の外まで動かして離しても、端の位置に収まる', () => {
     const { onAction } = mount(liveProps());
     placeRows();
     const a = screen.getByRole('link', { name: /name-a/ });
@@ -387,7 +387,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 'a' });
     expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'sidebar.order' }));
   });
-  it('元の席のまま離したときは並びを出さない。そのあとの click でも行を開かない', () => {
+  it('元の位置のまま離したときは並びを出さない。そのあとの click でも行を開かない', () => {
     const { onAction } = mount(liveProps());
     placeRows();
     const a = screen.getByRole('link', { name: /name-a/ });
@@ -399,7 +399,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
     fireEvent.click(a);
     expect(onAction).not.toHaveBeenCalled();
   });
-  it('ドラッグが取り消されたら（pointercancel）、元の席へ同じ動きで戻り、並びを出さない', () => {
+  it('ドラッグが取り消されたら（pointercancel）、元の位置へ同じ動きで戻り、並びを出さない', () => {
     const restore = fakeMotionTokens();
     vi.useFakeTimers();
     try {
@@ -433,7 +433,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
     pointerAt('pointerUp', c, 104);
     expect(onAction).not.toHaveBeenCalled();
   });
-  it('ドラッグの途中で Esc を押すと、元の席へ戻り、並びを出さない。離したあとの click でも行を開かない', () => {
+  it('ドラッグの途中で Esc を押すと、元の位置へ戻り、並びを出さない。離したあとの click でも行を開かない', () => {
     const restore = fakeMotionTokens();
     vi.useFakeTimers();
     try {
@@ -443,7 +443,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
       const a = screen.getByRole('link', { name: /name-a/ });
       pointerAt('pointerDown', c, 175);
       pointerAt('pointerMove', c, 104);
-      // WebKit はリンクを押しても焦点を移さないので、Esc は行ではなく窓で受ける。
+      // WebKit はリンクを押しても焦点を移さないので、Esc は行ではなくウィンドウで受ける。
       fireEvent.keyDown(document.body, { key: 'Escape' });
       expect(c).toHaveAttribute('data-lift', 'settle');
       expect(c.style.translate).toMatch(/^0(px)? 0px$/);
@@ -472,7 +472,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
       expect(c.style.translate).toBe('');
     } finally { restore(); }
   });
-  it('畳んだ帯（26px の行）でも、行の間隔を測って同じに動く', () => {
+  it('畳んだサイドバー（26px の行）でも、行の間隔を測って同じに動く', () => {
     const { onAction } = mount(liveProps());
     placeRows(26);
     const [a, , c] = ['a', 'b', 'c'].map((id) => screen.getByRole('link', { name: new RegExp(`name-${id}`) })) as [HTMLElement, HTMLElement, HTMLElement];
@@ -483,7 +483,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
     pointerAt('pointerUp', c, 90);
     expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.order', ids: ['c', 'a', 'b'] });
   });
-  it('行は HTML のドラッグを使わない（デスクトップのアプリでは窓の中の dragover と drop が届かないため）', () => {
+  it('行は HTML のドラッグを使わない（デスクトップのアプリではウィンドウの中の dragover と drop が届かないため）', () => {
     mount(liveProps());
     for (const link of screen.getAllByRole('link')) expect(link).toHaveAttribute('draggable', 'false');
   });
@@ -623,9 +623,9 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
       expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.order', ids: ['c', 'a', 'b'] });
     } finally { vi.useRealTimers(); restore(); }
   });
-  it('並べ替えの途中の Esc は、ほかの Esc の受け手（窓の捕捉と浮上、Root、ダイアログの殻）へ届かせない。並べ替えの外では届く', () => {
-    // Esc を受けるのは、窓の浮上の段の Root（overlay.close）、要素の上のダイアログの殻とポップオーバー、窓の捕捉の段の EditorMissing である。
-    // サイドバーは掴んだときに窓の捕捉の段へ付けるので、それより後に付いた捕捉と、浮上の段の受け手のすべてより先に受ける。
+  it('並べ替えの途中の Esc は、ほかの Esc の受け手（ウィンドウの捕捉と浮上、Root、ダイアログの枠）へ届かせない。並べ替えの外では届く', () => {
+    // Esc を受けるのは、ウィンドウの浮上の段の Root（overlay.close）、要素の上のダイアログの枠とポップオーバー、ウィンドウの捕捉の段の EditorMissing である。
+    // サイドバーは掴んだときにウィンドウの捕捉の段へ付けるので、それより後に付いた捕捉と、浮上の段の受け手のすべてより先に受ける。
     const restore = fakeMotionTokens();
     vi.useFakeTimers();
     const bubble = vi.fn();
@@ -661,7 +661,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
       restore();
     }
   });
-  it('収まる間に節が消えても（アンマウント）、収まりの予約と窓の Esc を片付け、並びを出さない', () => {
+  it('収まる間に節が消えても（アンマウント）、収まりの予約とウィンドウの Esc を片付け、並びを出さない', () => {
     const restore = fakeMotionTokens();
     vi.useFakeTimers();
     const removed = vi.spyOn(window, 'removeEventListener');
@@ -675,7 +675,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
       act(() => { vi.advanceTimersByTime(200); });
       expect(m.onAction).not.toHaveBeenCalled();
       expect(vi.getTimerCount()).toBe(0);
-      // 掴んでいる間に消えたときも、窓の Esc を外す。
+      // 掴んでいる間に消えたときも、ウィンドウの Esc を外す。
       const n = mount(liveProps());
       placeRows();
       pointerAt('pointerDown', linkOf('c'), 175);
@@ -740,7 +740,7 @@ describe('「実行中」のグループ（Sidebar）', () => {
     fireEvent.keyDown(head('未分類'), { key: 'ArrowDown', altKey: true });
     expect(onAction).not.toHaveBeenCalled();
   });
-  it('見出しの ⌥↑↓ は、止まった会話の席（seats）もグループといっしょに動かす', () => {
+  it('見出しの ⌥↑↓ は、止まった会話の位置（seats）もグループといっしょに動かす', () => {
     const groups: SideLiveGroup[] = [
       { key: 'web', name: 'web', open: true, waiting: 0, rows: [row('a')], seats: ['x', 'a'] },
       { key: 'docs', name: 'docs', open: true, waiting: 0, rows: [row('b')], seats: ['b'] },
@@ -920,7 +920,7 @@ describe('サイドバーの「実行中」の見た目', () => {
     expect(base).toMatch(/\.side-live-scroll \{[^}]*overflow-y: auto/);
     expect(base).not.toContain('side-live-more');
   });
-  it('畳んだ帯ではグループの見出しを出さず、畳んだグループの点も出す', () => {
+  it('畳んだサイドバーではグループの見出しを出さず、畳んだグループの点も出す', () => {
     expect(base).toMatch(/\[data-sidebar='collapsed'\] \.side-live-grp-h[^{]*\{ display: none; \}/);
     expect(base).toMatch(/\[data-sidebar='collapsed'\] \.side-live-grp-body\[hidden\] \{ display: block; \}/);
   });
@@ -928,7 +928,7 @@ describe('サイドバーの「実行中」の見た目', () => {
     expect(base).toMatch(/\.side-live-grp\[data-lift='held'\] \{[^}]*box-shadow: var\(--glass-drop\)/);
     expect(base).toMatch(/\.side-live-scroll\[data-sorting='true'\] \.side-live-grp \{[^}]*translate var\(--dur-fast\) var\(--ease-out\)/);
   });
-  it('畳んだ帯では名前を出さず、点だけを並べる', () => {
+  it('畳んだサイドバーでは名前を出さず、点だけを並べる', () => {
     expect(base).toMatch(/\[data-sidebar='collapsed'\] \.side-live-name, [^{]*\{ display: none; \}/);
   });
   it('「実行中」の見出しと件数の形は残さない', () => {

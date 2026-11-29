@@ -25,7 +25,7 @@ export type ProjectRailSection = (typeof PROJECT_RAIL_SECTIONS)[number];
 /**
  * 一覧と検索の絞り込み。
  * 期間は相対の日数（今日を含めて何日分か）で持ち、時刻には問い合わせる瞬間に直す。
- * 絶対の時刻で持つと、時間が経つにつれて選んだ帯と中身が食い違う。
+ * 絶対の時刻で持つと、時間が経つにつれて選んだ期間と中身が食い違う。
  * status はセッションの状態のタブ（★）。active は状態が無いもの（動いているかは問わない）、proposed は Claude の提案が残っているもの。
  * 無ければ「すべて」で、条件を入れたときだけ Archived を除く（presenters/sessions.ts と、サーバの検索の hideArchived）。
  */
@@ -110,13 +110,13 @@ export type UiAction =
   | { type: 'project.candidates.open'; source?: 'talked' | 'folder' } | { type: 'project.candidates.submit'; items: FolderRegisterItem[]; workspaceRoot: string | null }
   // 「フォルダの中から」の親フォルダの直下を読む（GET /api/workspace/children）。parent は打たれたままのパスで、~ はサーバが直す。
   | { type: 'project.folders.load'; parent: string }
-  // 起動と作成のダイアログの「ほかの場所を選ぶ…」と、作成場所が空のときの「作成場所」の「選ぶ…」。殻の中だけで出す。
+  // 起動と作成のダイアログの「ほかの場所を選ぶ…」と、作成場所が空のときの「作成場所」の「選ぶ…」。デスクトップアプリの中だけで出す。
   | { type: 'folder.pick' }
   // 選んだ 1 つのフォルダの事前の問い合わせ（0.6.1）。登録済みのプロジェクトの下か、ほかの PC から届いた同じプロジェクトがあるかを読む。
   // 答えは Store の folderInspect に入り、新しいセッションと作成のダイアログが読む。name は作成のダイアログで名前を直したときだけ添える（弱い一致をその名前で見る）。
   | { type: 'folder.inspect'; path: string; name?: string }
   // 新しいセッションで opencode（ベータ）を選んだときの、モードとモデルの一覧（GET /api/opencode/options）。dir はその場所（opencode.json の重なりが場所で変わる）で、null はホーム。
-  // 答えは Store の opencodeOptions に入る。最後に頼んだ 1 件だけを持つ。refresh は手元の一覧を使わずに取り直す（モデルの小窓の LM Studio の「再読み込み」）。
+  // 答えは Store の opencodeOptions に入る。最後に頼んだ 1 件だけを持つ。refresh は手元の一覧を使わずに取り直す（モデルのポップオーバーの LM Studio の「再読み込み」）。
   | { type: 'opencode.options'; dir: string | null; refresh?: boolean }
   // 新しいセッションで Codex（ベータ）を選んだときの、モデルと推論の段階の一覧（GET /api/codex/options）。答えは Store の codexOptions に入る。refresh は手元の一覧を使わずに取り直す。
   | { type: 'codex.options'; refresh?: boolean }
@@ -128,7 +128,7 @@ export type UiAction =
   | { type: 'opencode.providers.load' } | { type: 'opencode.providers.key'; id: string; key: string } | { type: 'opencode.providers.disconnect'; id: string }
   | { type: 'opencode.providers.model'; id: string; model: string } | { type: 'opencode.providers.custom'; name: string; url: string; apiKey?: string }
   | { type: 'opencode.providers.login'; id: string; method: string } | { type: 'opencode.providers.login.poll' } | { type: 'opencode.providers.login.code'; code: string } | { type: 'opencode.providers.login.cancel' }
-  // 新しいセッションのモデルの小窓の「プロバイダーを管理…」。ダイアログを閉じて設定へ移り、設定に「‹ 新しいセッションに戻る」を出す。back はダイアログを同じ開き方で開き直す。
+  // 新しいセッションのモデルのポップオーバーの「プロバイダーを管理…」。ダイアログを閉じて設定へ移り、設定に「‹ 新しいセッションに戻る」を出す。back はダイアログを同じ開き方で開き直す。
   | { type: 'opencode.providers.manage' } | { type: 'opencode.providers.back' }
   // 作成のダイアログで、選んだフォルダが登録済みのプロジェクトの下だったとき、そのプロジェクトを開く（startSession が偽）か、そのフォルダで始める（真）。
   | { type: 'project.new.enclosing'; projectId: ProjectId; dir: string; startSession: boolean }
@@ -147,7 +147,7 @@ export type UiAction =
   | { type: 'todo.move'; projectId: ProjectId; ids: TodoId[] }
   // Claude の提案を受け入れて一覧の末尾へ入れる／見送る（消す）。
   | { type: 'todo.accept'; id: TodoId } | { type: 'todo.dismiss'; id: TodoId }
-  // 直前の操作を戻す。todoId があれば、その TODO を消した操作を戻す（消した場所の帯の「元に戻す」）。
+  // 直前の操作を戻す。todoId があれば、その TODO を消した操作を戻す（消した場所のバナーの「元に戻す」）。
   | { type: 'todo.undo'; projectId: ProjectId; todoId?: TodoId }
   // 指示とメモリ。load は読み直し（ダイアログを開いたとき）、openEditor はそのファイルをエディタで開く。
   | { type: 'instructions.load'; projectId: ProjectId } | { type: 'instructions.openEditor'; projectId: ProjectId; kind: InstructionFileKind; once?: KnownEditorId }
@@ -186,12 +186,12 @@ export type UiAction =
   // 印を 1 度だけ使って下げる。
   | { type: 'wakeGlow.seen'; id: string }
   | { type: 'deleteApproval.answer'; id: string; answer: 'approve' | 'reject' | 'dismiss' }
-  /** ほかの PC から預かった文を、走っているターンを中断して渡す（端末の下の帯）。 */
+  /** ほかの PC から預かった文を、走っているターンを中断して渡す（端末の下のバナー）。 */
   | { type: 'peerQueue.rush'; sessionId: string }
   /** フォルダの信頼の確認（会話の前に出る）への答え。key は選択肢の key（Yes が 1、No が 2）。確認の askId は押したときに取り直す。 */
-  /** この PC の会話の確認（許可と質問）に、この画面から答える。本文の真上の帯とホームの行が送る。 */
+  /** この PC の会話の確認（許可と質問）に、この画面から答える。本文の真上のバナーとホームの行が送る。 */
   | { type: 'ask.answer'; sessionId: string; askId: string; keys: string[]; text?: string }
-  /** 答えの記録を出し終えた確認を片付ける（帯が一定の間だけ見せたあと）。 */
+  /** 答えの記録を出し終えた確認を片付ける（バナーが一定の間だけ見せたあと）。 */
   | { type: 'ask.settle'; sessionId: string }
   // 移す先を選ぶダイアログと、削除の確認を開く（セッションのメニューの「プロジェクトを変更…」と「削除…」）。決めたら session.move と session.delete を送る。
   | { type: 'session.move.open'; id: SessionId } | { type: 'session.delete.open'; id: SessionId }
@@ -237,7 +237,7 @@ export type UiAction =
   | { type: 'git.watch'; key: string; sessionIds: SessionId[] }
   | { type: 'git.changes.load'; sessionId: SessionId } | { type: 'git.diff.load'; sessionId: SessionId; file: string } | { type: 'git.edits.load'; sessionId: SessionId; file: string }
   | { type: 'project.git.load'; projectId: ProjectId }
-  // 非対話の会話（claude -p など）の頁。offset を省くと件数だけ読み、渡すとそこから 1 頁（HEADLESS_PAGE 件）を読み足す。
+  // 非対話の会話（claude -p など）のページ。offset を省くと件数だけ読み、渡すとそこから 1 ページ（HEADLESS_PAGE 件）を読み足す。
   | { type: 'project.headless.load'; projectId: ProjectId; offset?: number }
   // 差分のダイアログ。open は file を渡すとそのファイルを選んで開く。source は「作業ツリーとの差（git）」か「このセッションの編集」。
   | { type: 'diff.open'; sessionId: SessionId; file?: string } | { type: 'diff.select'; file: string } | { type: 'diff.source'; source: 'git' | 'session' }
@@ -250,7 +250,7 @@ export type UiAction =
   // 待っている間の「取り消す」（頼みを取り下げる）と、返事がないときの「もう少し待つ」（打ち切りを延ばす）。
   | { type: 'session.takeover.extend'; id: SessionId } | { type: 'session.takeover.cancel'; id: SessionId }
   /**
-   * 中断の群（ホームの帯の「前回実行中」）。resume は渡したセッションを順番待ちに足し、同時に 2 本まで再開する（画面は移さない）。
+   * 中断の群（ホームのバナーの「前回実行中」）。resume は渡したセッションを順番待ちに足し、同時に 2 本まで再開する（画面は移さない）。
    * cancel は順番待ちのものだけを外す（再開しかけたものは止めない）。dismiss は「再開しない」（dismissed が偽なら元に戻す）。
    */
   // stray は、まとめて再開の 1 本で残った claude の確認を出したときの選び方。渡した ids の再開に添える。
@@ -262,9 +262,9 @@ export type UiAction =
    */
   | { type: 'overlap.dismiss'; sessionId: SessionId; with: SessionId; paths: string[] } | { type: 'overlap.worktree'; sessionId: SessionId }
   /**
-   * 参加コードでの参加（新しい PC の側、試作 B2）と、PC の解除と、この PC の参加の解除。参加と解除は殻の中でだけ働く（ブラウザでは画面がコマンドを案内する）。
-   * join.check は接続先の URL を殻へ渡してホストと参加済みの PC の台数を確認する。join.request は半角にそろえた参加コードで参加リクエストを送り、承認を待つ。
-   * 参加コードは Runtime から殻へ渡すだけで、Store にも画面にも保持しない。join.reenter は参加コードの段へ戻り、join.cancel は段を閉じる。
+   * 参加コードでの参加（新しい PC の側、試作 B2）と、PC の解除と、この PC の参加の解除。参加と解除はデスクトップアプリの中でだけ働く（ブラウザでは画面がコマンドを案内する）。
+   * join.check は接続先の URL を Rust 側へ渡してホストと参加済みの PC の台数を確認する。join.request は半角にそろえた参加コードで参加リクエストを送り、承認を待つ。
+   * 参加コードは Runtime から Rust 側へ渡すだけで、Store にも画面にも保持しない。join.reenter は参加コードの段へ戻り、join.cancel は段を閉じる。
    * device.revoke は他の PC を解除する。leave はこの PC の参加を解除する（revoke はクラウドでもこの PC を解除するか）。
    */
   | { type: 'cloud.join.check'; url: string } | { type: 'cloud.join.request'; code: string } | { type: 'cloud.join.reenter' } | { type: 'cloud.join.cancel' }
@@ -296,7 +296,7 @@ export type UiAction =
    * open は画面が開いたとき（viewer は画面が振る見ている人の ID）、close は閉じたとき、send は tail 以外の操作（文、答え、止める、取り消し）である。
    */
   | { type: 'orchestrator.open' } | { type: 'orchestrator.pillar'; open: boolean } | { type: 'orchestrator.width'; width: number } |{ type: 'orchestrator.send'; text: string; origin?: import('./orchestrator.ts').OrchestratorOrigin } | { type: 'orchestrator.control'; op: 'fresh' | 'stop' | 'wake' } | { type: 'peerChat.open'; sessionId: SessionId; viewer: string } | { type: 'peerChat.close'; sessionId: SessionId; viewer: string } | { type: 'peerChat.send'; sessionId: SessionId; body: import('./peerChat.ts').PeerChatOpIn } | { type: 'peerChat.turnsMore'; sessionId: SessionId } | { type: 'peerChat.older'; sessionId: SessionId } | { type: 'peerChat.jump'; sessionId: SessionId; uuid: string }
-  // 設定の同期。送る一覧を承認するとスイッチが入り（send.confirm）、適用は選んだ項目を指示書にしてから殻のネイティブの確認へ渡す。
+  // 設定の同期。送る一覧を承認するとスイッチが入り（send.confirm）、適用は選んだ項目を指示書にしてから Rust 側のネイティブの確認へ渡す。
   | { type: 'configSync.open'; part: ConfigSyncPart }
   | { type: 'configSync.send.confirm' }
   | { type: 'configSync.apply'; entries: ConfigApplyOrderEntryIn[] }
@@ -336,7 +336,7 @@ export type UiAction =
   | { type: 'transcript.showRaw'; sessionId: SessionId; show: boolean }
   | { type: 'transcript.follow'; sessionId: SessionId; follow: boolean }
   | { type: 'transcript.loadMore'; sessionId: SessionId }
-  // 検索の結果から、真ん中の頁だけを読んで開いたとき、その後ろ（新しい側）を読み足す。
+  // 検索の結果から、真ん中のページだけを読んで開いたとき、その後ろ（新しい側）を読み足す。
   | { type: 'transcript.loadNewer'; sessionId: SessionId }
   // 本文の中の検索（⌘F）。from は語を打ったときに見ていた行の seq で、そこから後ろの最初の一致から数える。
   | { type: 'transcript.selectAgent'; sessionId: SessionId; agentId: string | null }
@@ -347,7 +347,7 @@ export type UiAction =
   | { type: 'index.rebuild' }
   | { type: 'overlay.close' }
   | { type: 'toast.dismiss'; id: string }
-  // 窓が背面にあるとき、入力待ちを OS やブラウザの通知で知らせるか。
+  // ウィンドウが背面にあるとき、入力待ちを OS やブラウザの通知で知らせるか。
   // 受け取るにするときは許可を求める。
   | { type: 'notify.set'; on: boolean }
   // 他の PC から届いたプロジェクトの通知カード。見るはプロジェクトの画面へ移り、あとで決めるは通知カードだけを下げる。どちらも通知カードを下げる。
@@ -359,7 +359,7 @@ export type UiAction =
   // short は、起動した後にローカルのモデルのコンテキストが足りなかった右下の通知カード。fix は prepKey を添えて整え直しを頼み、dismiss は通知カードを下げる。
   | { type: 'launchPrep.cancel'; key: string }
   | { type: 'launchPrep.short.fix'; sessionId: string; prepKey: string } | { type: 'launchPrep.short.dismiss'; sessionId: string }
-  // missing は、起動した後にこの PC のサーバーに無いモデルで断られた右下の通知カード。retry はその会話のプロジェクトで、モデルの小窓を開いた新しいセッションのダイアログを開き、dismiss は通知カードを下げる。
+  // missing は、起動した後にこの PC のサーバーに無いモデルで断られた右下の通知カード。retry はその会話のプロジェクトで、モデルのポップオーバーを開いた新しいセッションのダイアログを開き、dismiss は通知カードを下げる。
   | { type: 'launchPrep.missing.retry'; sessionId: string; projectId: string | null } | { type: 'launchPrep.missing.dismiss'; sessionId: string }
   // アプリの自動更新（段 5-4）。check は手動の確認、download は取得してインストールの準備、install は再起動して入れる。
   // dismiss は右下の通知カードを閉じ、その版の通知カードを 2 度出さない。notify は新しい版を知らせるか（切ると自動の確認もしない）。
@@ -384,12 +384,12 @@ export type UiAction =
   | { type: 'editors.load' } | { type: 'editor.test' }
   // 設定の「統括の声」。catalog.load は声の一覧（出どころごとの話者）を読み直す。preview は人格の声と速さで試し聞きを鳴らす。engine は VOICEVOX か AivisSpeech のアプリを起こす。
   | { type: 'voice.catalog.load' } | { type: 'voice.preview'; voice: string; speed: number } | { type: 'voice.engine'; source: 'voicevox' | 'aivis' }
-  // 準備の確かめ（設定画面の検証と、ホームの帯の始める前の確認）を取り直す。
+  // 準備の確かめ（設定画面の検証と、ホームのバナーの始める前の確認）を取り直す。
   | { type: 'readiness.check' }
   // psmux（Windows）と tmux の再確認。サーバが探し直し、見つかれば設定の tmuxPath を埋める。
   // proceed は、始める前の案内で止めていた操作（新しいセッション、再開）を、見つかったあとに進める。
   | { type: 'mux.recheck' } | { type: 'mux.guide.proceed' }
-  // 連携の書き込み（MCP、シェル連携、ステータスライン）を殻に頼む。殻が承認の窓で見せ、承認されたときだけ CLI が書く。ブラウザでは何もしない。
+  // 連携の書き込み（MCP、シェル連携、ステータスライン）を Rust 側に頼む。Rust 側が承認のダイアログで見せ、承認されたときだけ CLI が書く。ブラウザでは何もしない。
   | { type: 'setup.run'; target: SetupTarget }
   // Claude Code のアカウント。load は一覧を取り直す。choose は新しいセッションの既定（いまのアカウント）を変える。
   // switchSession はそのセッションを別のアカウントで再開する。working は作業中かで、確認の文に使う。confirmed が無ければ先に確認を出す。
@@ -416,7 +416,7 @@ export type UiAction =
   | { type: 'linkRepair.apply'; entries: { name: string; keep: 'mine' | 'shared' }[] }
   // エラーの通知カードの「エージェントで調査…」。エラーの事情を入れたクイックセッションのダイアログを開く（すぐには起動しない）。
   | ({ type: 'investigate.open' } & InvestigateContext)
-  // デスクトップの殻に頼む操作。殻の無いブラウザでは、画面が場所のコピーと文の案内に落とす。
+  // デスクトップの Rust 側に頼む操作。デスクトップアプリの無いブラウザでは、画面が場所のコピーと文の案内に落とす。
   | { type: 'shell.openLog' } | { type: 'shell.restart' }
   // done は写せたときにトーストで出す知らせ。書けなかったときは出さない。
   | { type: 'clipboard.copy'; text: string; done?: string }

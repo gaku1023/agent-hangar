@@ -4,7 +4,7 @@ import type { AccountsDto } from '@agent-hangar/shared';
  * アカウントの試験の固定データ。2 件（primary の「会社」と a1 の「大学」）で、primary がいまのアカウント。
  * 値は仮のもの。メールアドレスは example のドメインだけを使う。
  */
-/** 枠が戻る時刻。試験の時計がいつでも、まだ戻っていない遠い先にしておく（過ぎた窓は 0% に読まれる）。 */
+/** 枠が戻る時刻。試験の時計がいつでも、まだ戻っていない遠い先にしておく（過ぎた期間は 0% に読まれる）。 */
 export const FIVE_RESETS = 4_000_000_000_000;
 export const SEVEN_RESETS = 4_000_100_000_000;
 

@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-/* 横スワイプで戻る／進むをするとき、頁ごと（サイドバーも）がゴムのように引っ張られないようにする。
+/* 横スワイプで戻る／進むをするとき、ページごと（サイドバーも）がゴムのように引っ張られないようにする。
    動くのは端から出る矢印の丸だけ。中の一覧のスクロールは、それぞれの箱の中で今までどおり動く。 */
 html, body { overscroll-behavior: none; }
 body {
@@ -25,7 +25,7 @@ a:hover { text-decoration: underline; }
 /* レイアウト */
 /* 奥から「光の背景」「読む面」「浮くガラス」の 3 枚で組む。
    光の背景は .shell::before の 1 枚に描き、ゆっくり漂わせる。
-   2 行目は接続が切れているあいだの帯。帯が無いときは auto が 0 に潰れるので、何も描かない。 */
+   2 行目は接続が切れているあいだのバナー。バナーが無いときは auto が 0 に潰れるので、何も描かない。 */
 /* 左の列（サイドバーの列）の幅は --col1 に持つ。ヘッダは subgrid でこの列を使い、本文と検索欄の左の余白もこの値から決める。
    値を登録しておくのは、開閉の動き（views/primitives/sidebarMotion.ts）が列の幅と一緒に --col1 も動かすためである。
    登録していないと途中の値が補間されず、本文と検索欄の余白だけが動きの初めに跳ぶ。 */
@@ -33,26 +33,26 @@ a:hover { text-decoration: underline; }
 /* アプリ全体の箱は clip にする。hidden はスクロールバーが無いだけで、scrollIntoView などからは動く。
    WebKit では目次のターンを開いただけで箱ごと上へずれ、手では戻せなかった。 */
 .shell { --col1: calc(var(--sidebar-w) + var(--float-gap)); position: relative; isolation: isolate; display: grid; grid-template-columns: var(--col1) minmax(0, 1fr); grid-template-rows: auto auto 1fr; height: 100%; overflow: clip; }
-/* ヘッダの左の列に置くもの（信号の 3 点とロゴ）の右端が --head-end である。畳んだ帯は 60px しかなく、ロゴはその外まで伸びる。
-   本文は --main-w を上限に本文の列の中央へ寄り、そこから --gutter-l（16px）空けて始まる。左のナビを畳んでも、帯のすぐ右から始める。
+/* ヘッダの左の列に置くもの（信号の 3 点とロゴ）の右端が --head-end である。畳んだサイドバーは 60px しかなく、ロゴはその外まで伸びる。
+   本文は --main-w を上限に本文の列の中央へ寄り、そこから --gutter-l（16px）空けて始まる。左のナビを畳んでも、サイドバーのすぐ右から始める。
    ヘッダの「移動・操作」のバーは、本文の列の左端から 16px、ロゴに重なる間はロゴの右（--gutter-head）から始める。
-   本文の幅（--main-w）には揃えない。セッション画面だけが --main-w を外すので、揃えると窓が広いときに画面ごとにバーが横へずれたからである。 */
+   本文の幅（--main-w）には揃えない。セッション画面だけが --main-w を外すので、揃えるとウィンドウが広いときに画面ごとにバーが横へずれたからである。 */
 .shell { --head-lead: calc(var(--u) * 4); --head-end: calc(var(--head-lead) + var(--brand-w) + var(--u) * 3); --gutter-l: calc(var(--u) * 4); --gutter-head: max(calc(var(--u) * 4), calc(var(--head-end) - var(--col1))); }
 [data-shell='desktop'] .shell { --head-lead: var(--lights-end); }
 /* 背景の光は 1 色で、動かさない。2 色（青と藤色）を漂わせていたが、読む面が白なので光の仕事は溝を染めることだけで、常に動かす値打ちが無かった。 */
 .shell::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(60% 70% at 18% 8%, var(--aura-1), transparent 72%); }
-/* 浮くガラス。ぼかしはこの節と、切断の帯、ダイアログ、パレット、通知の規則にだけ書く（glass.test.ts が見張る）。 */
-/* 行が増えても全部を覆うように、端から端まで跨がせる。上はヘッダ（窓の上辺に付いた帯）の下に隙間を 1 つ空けて始める。 */
+/* 浮くガラス。ぼかしはこの節と、切断のバナー、ダイアログ、パレット、通知の規則にだけ書く（glass.test.ts が見張る）。 */
+/* 行が増えても全部を覆うように、端から端まで跨がせる。上はヘッダ（ウィンドウの上辺に付いたバー）の下に隙間を 1 つ空けて始める。 */
 .sidebar { grid-column: 1; grid-row: 1 / -1; z-index: 2; margin: calc(var(--header-h) + var(--float-gap)) 0 var(--float-gap) var(--float-gap); padding: calc(var(--u) * 2.5) calc(var(--u) * 2); border-radius: var(--r-xl); overflow: hidden auto; display: flex; flex-direction: column; }
 .sidebar > * { flex: none; }
 /* 下端の組（設定）。項目の列の底に寄せ、「実行中」の節が伸びても押し下げられる（設計書 2.1）。線で節と分ける。 */
 .side-foot { margin-top: auto; padding-top: calc(var(--u) * 2); border-top: 1px solid rgba(30, 40, 90, 0.1); }
-/* 頁を開いたときの入場。デスクトップの起動画面は、読み込みが終わった合図の後、この光の背景だけを描いて終わる。
-   頁が替わった後は、その光の上にサイドバーが左から、ヘッダが上から浮かんで来る。殻は作り直されないので、動くのは最初の 1 回だけである。
+/* ページを開いたときの入場。デスクトップの起動画面は、読み込みが終わった合図の後、この光の背景だけを描いて終わる。
+   ページが替わった後は、その光の上にサイドバーが左から、ヘッダが上から浮かんで来る。Shell は作り直されないので、動くのは最初の 1 回だけである。
    reduced motion では --dur が 0 になり、動かない。 */
 .shell > .sidebar { animation: glass-arrive-side var(--dur) var(--ease-out) backwards; }
 .shell > .header { animation: glass-arrive-head var(--dur) var(--ease-out) backwards; }
-/* サイドバーの開閉のボタン。開いた帯ではホームの行の右端に置き、畳んだ帯では帯の一番上に置く。ガラスの上では地を持たない。持ち上がらない（ナビの項目と同じ）。
+/* サイドバーの開閉のボタン。開いたサイドバーではホームの行の右端に置き、畳んだサイドバーではサイドバーの一番上に置く。ガラスの上では地を持たない。持ち上がらない（ナビの項目と同じ）。
    アイコンは左の余白で置き、中央寄せにしない。開閉の途中は箱の幅が変わるので、中央寄せだとアイコンが幅に引きずられる。 */
 .nav-row { display: flex; align-items: center; gap: 2px; margin-bottom: 2px; }
 .nav-row > .nav-item { flex: 1; min-width: 0; margin-bottom: 0; }
@@ -60,7 +60,7 @@ a:hover { text-decoration: underline; }
 .btn.sidebar-toggle svg { width: 18px; height: 18px; }
 .sidebar .btn.sidebar-toggle:hover { color: var(--ink); background: rgba(255, 255, 255, 0.7); box-shadow: none; transform: none; }
 /* 乗せたとき（キーボードで届いたとき）に出る吹き出し。押すと何が起きるかと近道を添える。
-   開いた帯ではボタンの下に右端を揃えて出し（帯は中身を切るので、帯の中に収める）、畳んだ帯ではナビの項目名と同じく右に出す。
+   開いたサイドバーではボタンの下に右端を揃えて出し（サイドバーは中身を切るので、サイドバーの中に収める）、畳んだサイドバーではナビの項目名と同じく右に出す。
    動いている間は出さない。 */
 .toggle-tip { position: absolute; top: calc(100% + var(--u) * 1.5); right: 0; z-index: 3; display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 0.75) calc(var(--u) * 2); border-radius: var(--r); background: var(--ink); color: var(--surface); font-size: var(--fs-xs); font-weight: 500; line-height: 1.5; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out), visibility var(--dur-fast); }
 .toggle-tip kbd { font-family: var(--font-mono); opacity: 0.65; }
@@ -83,11 +83,11 @@ a:hover { text-decoration: underline; }
 @keyframes glass-arrive-head { from { opacity: 0; transform: translateY(-14px); } }
 /* 読み込み中の文は、ガラスが浮かび終わってから出す。それまでに読み込めれば一度も出ず、光とガラスの間に継ぎ目が見えない。 */
 .boot-wait { animation: enter var(--dur) var(--ease-out) var(--dur) backwards; }
-/* ヘッダは VS Code のタイトルバーと同じく、窓の上辺と左右の端に付いた帯である。浮かせず、角も丸めない。
-   縁は下にだけ置く（白の 1px の線と、下へ落ちる薄い影）。 */
+/* ヘッダは VS Code のタイトルバーと同じく、ウィンドウの上辺と左右の端に付いたバーである。浮かせず、角も丸めない。
+   枠線は下にだけ置く（白の 1px の線と、下へ落ちる薄い影）。 */
 .header { grid-column: 1 / -1; grid-row: 1; z-index: 2; display: grid; grid-template-columns: subgrid; align-items: center; height: var(--header-h); margin: 0; padding: 0; border-radius: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.6), 0 6px 18px -12px rgba(30, 40, 90, 0.3); }
-/* 左の列はロゴ。デスクトップの殻の中では信号の 3 点がヘッダの左端に載るので、その右（--head-lead）から始める。殻が付ける data-shell の印を見て決める。
-   ロゴはサイドバーを開いても畳んでも同じ形、同じ場所に置く。畳んだ帯の列は細く、ロゴはその外まではみ出すので、列の幅に縛らない。 */
+/* 左の列はロゴ。デスクトップアプリの中では信号の 3 点がヘッダの左端に載るので、その右（--head-lead）から始める。Rust 側が付ける data-shell の印を見て決める。
+   ロゴはサイドバーを開いても畳んでも同じ形、同じ場所に置く。畳んだサイドバーの列は細く、ロゴはその外まではみ出すので、列の幅に縛らない。 */
 .header-brand { grid-column: 1 / -1; grid-row: 1; z-index: 1; display: flex; align-items: center; justify-self: start; height: 100%; padding-left: var(--head-lead); pointer-events: none; }
 .header-brand > .brand { pointer-events: auto; }
 /* 右の列は、検索欄と右の塊の 1 行。バーの大きさの段と幅の式が使う大きさの入れ物（container、cqw）は、ヘッダではなくこの行に付ける。
@@ -99,17 +99,17 @@ a:hover { text-decoration: underline; }
 .header-end { display: flex; align-items: center; gap: calc(var(--u) * 4.5); flex: 0 1 auto; min-width: 0; }
 /* 中身はヘッダの下をくぐって流れる。上の余白は、ヘッダの高さと、その下の隙間の分である。
    scroll-padding-top を同じ値にしておくと、j と k の行送りや Shift+Tab で届いた先がヘッダの下に隠れない。
-   スクロールバーの溝は常に取っておく。中身が窓に収まるかどうかで、本文の左右の位置が変わらないようにするためである。 */
+   スクロールバーの溝は常に取っておく。中身がウィンドウに収まるかどうかで、本文の左右の位置が変わらないようにするためである。 */
 .main { grid-column: 2; grid-row: 1 / -1; overflow: auto; scrollbar-gutter: stable; padding-top: calc(var(--header-h) + var(--float-gap)); scroll-padding-top: calc(var(--header-h) + var(--float-gap)); }
-/* 帯（切断）が出ている間は、帯の分も空ける。
-   帯の下端は、ヘッダ header-h、帯の上の隙間 float-gap * 0.75、帯の高さ row-h の和である（ヘッダは窓の上辺に付いているので、上の隙間は無い）。
+/* バナー（切断）が出ている間は、バナーの分も空ける。
+   バナーの下端は、ヘッダ header-h、バナーの上の隙間 float-gap * 0.75、バナーの高さ row-h の和である（ヘッダはウィンドウの上辺に付いているので、上の隙間は無い）。
    そこに float-gap を足して、ヘッダの下と同じ隙間で中身を始める。
    今の値では 44 + 6 + 28 + 8 = 86px になる。
-   scroll-padding-top も同じ値にし、キーボードで届いた先が帯とヘッダの下に隠れないようにする。 */
+   scroll-padding-top も同じ値にし、キーボードで届いた先がバナーとヘッダの下に隠れないようにする。 */
 .shell:has(.banners > :nth-child(1)) .main { padding-top: calc(var(--header-h) + var(--float-gap) * 1.75 + var(--row-h)); scroll-padding-top: calc(var(--header-h) + var(--float-gap) * 1.75 + var(--row-h)); }
 /* MCP の削除の依頼（#547）。本文の真上に置き、本文をスクロールしても見える所に留まる（top の 0 は .main の padding-top の下端から数える）。
-   セッション画面（.main が縦の flex）では、この高さの分だけ端末が縮み、入力の行は窓の中に残る。
-   依頼が多いときは帯の中でスクロールする（端末を押し潰さない）。 */
+   セッション画面（.main が縦の flex）では、この高さの分だけ端末が縮み、入力の行はウィンドウの中に残る。
+   依頼が多いときはバナーの中でスクロールする（端末を押し潰さない）。 */
 .approval-stack { flex: none; position: sticky; top: 0; z-index: 1; }
 .del-approvals { flex: none; display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); box-sizing: border-box; width: 100%; max-width: var(--main-w); max-height: 40vh; overflow-y: auto; margin: 0 auto; padding: calc(var(--u) * 2) calc(var(--u) * 4) 0 var(--gutter-l); }
 .shell[data-wide] .del-approvals { max-width: none; }
@@ -156,16 +156,16 @@ a:hover { text-decoration: underline; }
 /* 現れるものは、ぼかしが晴れながら --rise だけ上がって来る。
    ぼかしは 20% の時点で none にして晴らし切り、残りは薄れと移動だけで入る。
    WebKit は 0 より大きいぼかしを 0.2px でも 1px と同じに描くので、ゆっくり晴らすと、もやが動きの終わりまで残るためである。
-   ダイアログ、通知、切断の帯の keyframes も同じ形にする。
+   ダイアログ、通知、切断のバナーの keyframes も同じ形にする。
    View Transitions がある環境では、出る画面との重ね合わせは runtime/present.ts が受け持ち、入る画面の動きはここが受け持つ。 */
 .screen { animation: enter var(--dur) var(--ease-out); }
-/* 一覧の画面（セッション一覧、プロジェクトの頁）は窓の下端まで伸ばし、一覧が残りの高さを受け取る（.screen-fill）。
-   上の帯（見出し、検索欄、絞り込み）の高さは折り返しで変わるので、100vh から決め打ちで引くと、帯が高いぶん一覧の下端が窓の外へ出る。
-   一覧には下限を持たせ、窓がそれより低いときだけ .main がスクロールする。
+/* 一覧の画面（セッション一覧、プロジェクトのページ）はウィンドウの下端まで伸ばし、一覧が残りの高さを受け取る（.screen-fill）。
+   上のバー（見出し、検索欄、絞り込み）の高さは折り返しで変わるので、100vh から決め打ちで引くと、バーが高いぶん一覧の下端がウィンドウの外へ出る。
+   一覧には下限を持たせ、ウィンドウがそれより低いときだけ .main がスクロールする。
    セッション画面は .screen-fill を使わず、.shell[data-wide] と .session-screen の縦の flex で同じことをする（session.css）。 */
 .main:has(> .main-inner > .screen-fill) > .main-inner { display: flex; flex-direction: column; min-height: 100%; }
 .screen-fill { display: flex; flex-direction: column; flex: 1 0 auto; }
-/* プロジェクトの頁は左の一覧と右の欄の 2 列なので、grid のまま行を伸ばし、左の列の中で一覧が残りを受け取る。 */
+/* プロジェクトのページは左の一覧と右の欄の 2 列なので、grid のまま行を伸ばし、左の列の中で一覧が残りを受け取る。 */
 .project-screen.screen-fill { display: grid; }
 .project-screen.screen-fill > .project-main { display: flex; flex-direction: column; }
 
@@ -197,13 +197,13 @@ a:hover { text-decoration: underline; }
 .brand-word::after { content: ''; display: inline-block; width: calc(var(--u) * 2); height: 2.5px; margin-left: 2px; border-radius: 1.25px; background: #ffb86b; }
 
 /* ナビ。選択中の項目は、ガラスの上に錠剤が浮く。 */
-/* ナビの項目。閉じた帯と同じ 18px のアイコンにして、開閉しても大きさの調子が変わらないようにする。
+/* ナビの項目。閉じたサイドバーと同じ 18px のアイコンにして、開閉しても大きさの調子が変わらないようにする。
    文字は 14px にする。日本語の項目名は字面が四角く詰まるので、15px（--fs-md）では本文やパンくずの 13px より目立ちすぎる（試作は specs/2026-09-29-ui-refresh/sidebar-type.html）。 */
 .nav-item { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 calc(var(--u) * 3); margin-bottom: 2px; font-size: 14px; color: var(--ink-2); border: 0; border-radius: var(--r-pill); background: none; width: 100%; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .nav-item:hover { background: rgba(255, 255, 255, 0.5); }
 .nav-item[aria-current='page'] { color: var(--ink); font-weight: 600; background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 40, 90, 0.1); }
 .nav-item svg { width: 18px; height: 18px; }
-/* ホームに添える入力待ちの数（試作の C1）。開いた帯では項目の右端の錠剤、畳んだ帯ではアイコンの右上の丸にする。 */
+/* ホームに添える入力待ちの数（試作の C1）。開いたサイドバーでは項目の右端の錠剤、畳んだサイドバーではアイコンの右上の丸にする。 */
 .nav-count { margin-left: auto; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--waiting); color: #ffffff; font-size: 11px; font-weight: 700; line-height: 1; }
 .nav-label { white-space: nowrap; transform-origin: 0 0; }
 /* サイドバーの「動いている」。項目の下に、動いているセッションを 1 行ずつ並べる。
@@ -238,7 +238,7 @@ a:hover { text-decoration: underline; }
 .side-live-wait { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--waiting); }
 .side-live-wait[data-reason='limit'] { color: var(--limit); }
 /* 並べ替え（5A）。掴んだ行は白い面と影と 102% で浮き、ポインタに付いて縦だけ動く（translate は Sidebar.tsx が持つ）。
-   ほかの行は入る場所に合わせて行の高さ分ずつ滑ってよける。離すと空いた席へ収まり、影と拡大が消える。
+   ほかの行は入る場所に合わせて行の高さ分ずつ滑ってよける。離すと空いた位置へ収まり、影と拡大が消える。
    動かすのは translate で、transform ではない。scale と重ねたときに、動いた幅まで 102% にならないためである。
    滑りの transition は並べ替えの間（data-sorting）だけ持たせる。並びを確定して行が入れ替わる描画で translate を外すとき、滑らせずに置くためである。 */
 .side-live-list[data-sorting='true'] .side-live-row { transition: background var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out); }
@@ -270,7 +270,7 @@ a:hover { text-decoration: underline; }
 .side-live-kids .side-live-row { padding-left: 9px; }
 .side-live-kids .side-live-kids { margin-left: 13px; }
 .side-live-row[data-dim='true'] { opacity: 0.45; }
-/* 丸の席。子を持つ行は、乗せたとき（と焦点のあるとき）だけ、丸が開閉の印（chevron）に替わる（F2）。席の大きさは丸と同じで、行の頭はそろったままである。 */
+/* 丸の位置。子を持つ行は、乗せたとき（と焦点のあるとき）だけ、丸が開閉の印（chevron）に替わる（F2）。位置の大きさは丸と同じで、行の頭はそろったままである。 */
 .side-live-seat { position: relative; flex: none; display: inline-flex; width: 8px; height: 8px; }
 .side-live-fold { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .side-live-fold > svg { width: 12px; height: 12px; transition: rotate var(--dur-fast) var(--ease-out); }
@@ -278,7 +278,7 @@ a:hover { text-decoration: underline; }
 .side-live-fold:hover { color: var(--ink); }
 .side-live-seat > .dot { transition: background var(--dur) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
 .side-live-row:hover .side-live-fold, .side-live-row:focus-within .side-live-fold { opacity: 1; pointer-events: auto; }
-/* 丸を隠すのは開閉の印を持つ席だけ。子の無い行は、乗せても丸のままにする。 */
+/* 丸を隠すのは開閉の印を持つ位置だけ。子の無い行は、乗せても丸のままにする。 */
 .side-live-row:hover .side-live-seat[data-fold='true'] > .dot, .side-live-row:focus-within .side-live-seat[data-fold='true'] > .dot { opacity: 0; }
 /* 畳んだ起動元の名前の右に並べる、子孫ごとの小さな状態の丸（A1）。 */
 .side-live-kidots { display: inline-flex; align-items: center; gap: 3px; flex: none; }
@@ -293,26 +293,26 @@ a:hover { text-decoration: underline; }
 .side-live-grp[data-lift='held'] .side-live-grp-h { cursor: grabbing; }
 .side-live-grp[data-lift='settle'] { transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out); }
 
-/* 折りたたんだサイドバー（⌘B、サイドバーの開閉のボタン）。アイコンだけの細い帯に縮む。
+/* 折りたたんだサイドバー（⌘B、サイドバーの開閉のボタン）。アイコンだけの細いサイドバーに縮む。
    開閉の動きは views/primitives/sidebarMotion.ts が、ここにある 2 つの形の差を埋めて作る。
-   開閉のボタンは、ホームの行の右端から帯の一番上へ移る。項目名は、乗せたときとキーボードで届いたときに出る吹き出しになる。リンクの名前は項目名のまま残る。
-   吹き出しは帯の外へ出るので、帯は中身を切らない。動いている間だけ切り、薄れていく項目名が本文の上にはみ出さないようにする。 */
+   開閉のボタンは、ホームの行の右端からサイドバーの一番上へ移る。項目名は、乗せたときとキーボードで届いたときに出る吹き出しになる。リンクの名前は項目名のまま残る。
+   吹き出しはサイドバーの外へ出るので、サイドバーは中身を切らない。動いている間だけ切り、薄れていく項目名が本文の上にはみ出さないようにする。 */
 .shell[data-sidebar='collapsed'] { --col1: calc(var(--sidebar-rail-w) + var(--float-gap)); }
 .shell[data-sidebar='collapsed'] .sidebar { --item: 40px; padding: calc(var(--u) * 1.5); overflow: visible; }
-/* 畳んだ帯では、ホームの行を縦に並べ替え、開閉のボタンを帯の一番上に出す。 */
+/* 畳んだサイドバーでは、ホームの行を縦に並べ替え、開閉のボタンをサイドバーの一番上に出す。 */
 .shell[data-sidebar='collapsed'] .nav-row { flex-direction: column-reverse; align-items: flex-start; gap: calc(var(--u) * 1); margin-bottom: 0; }
 /* 縦に並べると flex の伸び縮みは高さに掛かるので、ホームの項目は他の項目と同じ大きさのままにする。 */
 .shell[data-sidebar='collapsed'] .nav-row > .nav-item { flex: none; }
 .shell[data-sidebar='collapsed'] .btn.sidebar-toggle { width: var(--item); height: var(--item); padding: 0 calc(var(--u) * 2.75); border-radius: var(--r-lg); }
 .shell[data-sidebar='collapsed'] .sidebar .btn.sidebar-toggle:hover { background: rgba(255, 255, 255, 0.5); }
-/* 畳んだ帯では、戻る・進むを開閉のボタンの下に縦に並べる（並べ替えた .nav-row の中で、開閉とホームの間に来る）。 */
+/* 畳んだサイドバーでは、戻る・進むを開閉のボタンの下に縦に並べる（並べ替えた .nav-row の中で、開閉とホームの間に来る）。 */
 .shell[data-sidebar='collapsed'] .nav-history { flex-direction: column; margin-left: 0; }
 .shell[data-sidebar='collapsed'] .btn.nav-history-btn { width: var(--item); height: 28px; padding: 0 calc(var(--u) * 2.75); border-radius: var(--r-lg); }
 .shell[data-sidebar='collapsed'] .sidebar .btn.nav-history-btn:not([aria-disabled='true']):hover { background: rgba(255, 255, 255, 0.5); }
 .shell[data-sidebar='collapsed'] .toggle-tip { top: 50%; right: auto; left: calc(var(--item) + var(--u) * 3); translate: 0 -50%; }
 .shell[data-sidebar-moving] .sidebar { overflow: hidden; }
-/* サイドバーの右の縁（views/SidebarGrip.tsx）。ガラスの縁を挟んで 8px の当たりを置き、普段は何も見せない。
-   触れたときと掴んでいる間だけ、縁に沿って細い線を出す（試作 S10 の案 A）。浮いたガラスに常に何かを足さないためである。
+/* サイドバーの右の枠線（views/SidebarGrip.tsx）。ガラスの枠線を挟んで 8px の当たりを置き、普段は何も見せない。
+   触れたときと掴んでいる間だけ、枠線に沿って細い線を出す（試作 S10 の案 A）。浮いたガラスに常に何かを足さないためである。
    位置は --col1 から決めるので、開閉や幅の動きにそのまま付いてくる。 */
 .sidebar-grip { position: absolute; z-index: 3; top: calc(var(--header-h) + var(--float-gap) + var(--u) * 3); bottom: calc(var(--float-gap) + var(--u) * 3); left: calc(var(--col1) - 4px); width: 8px; cursor: col-resize; touch-action: none; }
 .sidebar-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--accent); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
@@ -323,10 +323,10 @@ a:hover { text-decoration: underline; }
 /* 項目の中の位置は、箱の幅に左右されない値で置く。動きの途中は箱の幅が変わるので、中央寄せや 100% で置くと、アイコンと吹き出しが幅に引きずられる。 */
 .shell[data-sidebar='collapsed'] .nav-item { position: relative; width: var(--item); height: var(--item); padding: 0 calc(var(--u) * 2.75); margin: 0 0 calc(var(--u) * 1); border-radius: var(--r-lg); }
 .shell[data-sidebar='collapsed'] .nav-label { position: absolute; left: calc(var(--item) + var(--u) * 3); top: 50%; translate: 0 -50%; padding: calc(var(--u) * 0.75) calc(var(--u) * 2); border-radius: var(--r); background: var(--ink); color: var(--surface); font-size: var(--fs-xs); font-weight: 500; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out), visibility var(--dur-fast); }
-/* 畳んだ帯では、動いているセッションを点だけで縦に並べる。名前は title に持つ。「ほか N 件」は出さない。 */
+/* 畳んだサイドバーでは、動いているセッションを点だけで縦に並べる。名前は title に持つ。「ほか N 件」は出さない。 */
 .shell[data-sidebar='collapsed'] .side-live { margin-top: calc(var(--u) * 2); padding-top: calc(var(--u) * 2); }
 .shell[data-sidebar='collapsed'] .side-live-name, .shell[data-sidebar='collapsed'] .side-live-agent, .shell[data-sidebar='collapsed'] .side-live-wait, .shell[data-sidebar='collapsed'] .side-live-unread, .shell[data-sidebar='collapsed'] .side-live-peer { display: none; }
-/* 畳んだ帯ではグループの見出しを出さず、畳んだグループの点も並べる。グループの境は少しの間だけで見せる。 */
+/* 畳んだサイドバーではグループの見出しを出さず、畳んだグループの点も並べる。グループの境は少しの間だけで見せる。 */
 .shell[data-sidebar='collapsed'] .side-live-grp-h { display: none; }
 .shell[data-sidebar='collapsed'] .side-live-grp-body[hidden] { display: block; }
 .shell[data-sidebar='collapsed'] .side-live-kids[hidden] { display: block; }
@@ -335,13 +335,13 @@ a:hover { text-decoration: underline; }
 .shell[data-sidebar='collapsed'] .side-live-grp-body .side-live-row, .shell[data-sidebar='collapsed'] .side-live-kids .side-live-row { padding: 0; }
 .shell[data-sidebar='collapsed'] .side-live-scroll { -webkit-mask-image: none; mask-image: none; scrollbar-width: none; }
 .shell[data-sidebar='collapsed'] .side-live-row { justify-content: center; width: var(--item); height: 26px; padding: 0; }
-/* 開いた帯でも、ホームの行の数の丸はアイコンの右上に載せる（畳んだ帯と同じ置き方）。
+/* 開いたサイドバーでも、ホームの行の数の丸はアイコンの右上に載せる（畳んだサイドバーと同じ置き方）。
    ホームの行は戻る・進むと開閉に幅を取られ、「ホーム」と 2 桁の丸が入り切らない。右端に置くと ‹ にかぶる（PR #779 の後に見つけた）。 */
 .shell:not([data-sidebar='collapsed']) .nav-row > .nav-item { position: relative; }
 .shell:not([data-sidebar='collapsed']) .nav-row .nav-count { position: absolute; top: 2px; left: 22px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; font-size: 10px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); }
 .shell[data-sidebar='collapsed'] .nav-count { position: absolute; top: 3px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; font-size: 10px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); }
 .shell[data-sidebar='collapsed'] .nav-item:hover .nav-label, .shell[data-sidebar='collapsed'] .nav-item:focus-visible .nav-label { opacity: 1; visibility: visible; }
-/* 閉じる動きの間、項目名は吹き出しの地を持たず、開いた帯のときの文字のまま薄れる。 */
+/* 閉じる動きの間、項目名は吹き出しの地を持たず、開いたサイドバーのときの文字のまま薄れる。 */
 .shell[data-sidebar-moving] .nav-label { padding: 0; background: none; color: inherit; font-size: inherit; font-weight: inherit; }
 
 /* ボタンと入力。ボタンは錠剤の形で、主ボタンだけ上から下へ淡いグラデーションを持つ。 */
@@ -376,7 +376,7 @@ a:where(.btn) { color: inherit; }
 /* 一覧 */
 .list { border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--surface-shadow); overflow: hidden; }
 .list-scroll { overflow: auto; }
-/* 一覧の画面では、一覧が窓の下端までの残りを受け取る（.screen-fill、プロジェクトの頁は .project-main）。下限より低い窓では .main がスクロールする。 */
+/* 一覧の画面では、一覧がウィンドウの下端までの残りを受け取る（.screen-fill、プロジェクトのページは .project-main）。下限より低いウィンドウでは .main がスクロールする。 */
 .screen-fill > .rows-host, .project-main > .rows-host { display: flex; flex-direction: column; flex: 1 1 0; min-height: 200px; }
 .rows-host > .list { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .rows-host > .list > .list-scroll { flex: 1; min-height: 0; }
@@ -387,7 +387,7 @@ a:where(.btn) { color: inherit; }
 .cell-right { text-align: right; }
 
 /* カード */
-/* 列の数は幅で決める。狭い窓で 4 列のまま細くすると、日時や件数が 1 文字ずつ縦に折れる。 */
+/* 列の数は幅で決める。狭いウィンドウで 4 列のまま細くすると、日時や件数が 1 文字ずつ縦に折れる。 */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: calc(var(--u) * 3); }
 .card { border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--surface-shadow); padding: calc(var(--u) * 3); display: flex; flex-direction: column; gap: var(--u); cursor: pointer; transition: box-shadow var(--dur) var(--ease-out); min-width: 0; }
 .card:hover { box-shadow: var(--surface-shadow), 0 8px 20px -12px rgba(30, 40, 90, 0.25); }
@@ -408,9 +408,9 @@ a:where(.btn) { color: inherit; }
 .dot[data-reason='reset'] { background: var(--waiting); }
 
 /* 見出しと区画 */
-/* 頁の見出し（views/PageHeading.tsx）。今いる場所はヘッダではなくここで示す。
-   上から、親へのリンクの行、見出しの行、下の線の順に置く。親の行は親が無い頁でも同じ高さを取り、見出しの行は --row-h を下限にする。
-   どの頁へ移っても、見出しと線の高さが変わらない（検索欄の横の位置が変わらないのと同じ考え）。 */
+/* ページの見出し（views/PageHeading.tsx）。今いる場所はヘッダではなくここで示す。
+   上から、親へのリンクの行、見出しの行、下の線の順に置く。親の行は親が無いページでも同じ高さを取り、見出しの行は --row-h を下限にする。
+   どのページへ移っても、見出しと線の高さが変わらない（検索欄の横の位置が変わらないのと同じ考え）。 */
 .page-head { margin: 0 0 calc(var(--u) * 4); padding-bottom: calc(var(--u) * 3); border-bottom: 1px solid var(--line-strong); }
 .page-parent { display: flex; align-items: center; gap: 3px; height: 18px; margin-bottom: 2px; min-width: 0; font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; }
 .page-parent a { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
@@ -436,7 +436,7 @@ a:where(.btn) { color: inherit; }
 
 /* トランスクリプト */
 /* 高さは決め打ちにせず、入れ物の縦の flex から残りを受け取る（session.css の .session-screen）。
-   窓の高さや帯の数が変わっても下端が窓に収まる。 */
+   ウィンドウの高さやバナーの数が変わっても下端がウィンドウに収まる。 */
 .tr { display: flex; flex-direction: column; gap: calc(var(--u) * 2); flex: 1; min-height: 0; overflow: auto; padding: calc(var(--u) * 2) 0; }
 /* 本文の中身（返答、ツール、Markdown、畳み、検索の印）は transcript.css に置く。 */
 
@@ -454,15 +454,15 @@ a:where(.btn) { color: inherit; }
 /* 見せずに読み上げだけに届ける文。 */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* 切断の帯。浮いたヘッダの下に降りてきて、押せる逃げ道をひとつ添える。通知と同じガラスに、赤を少し混ぜる。
+/* 切断のバナー。浮いたヘッダの下に降りてきて、押せる逃げ道をひとつ添える。通知と同じガラスに、赤を少し混ぜる。
    高さは row-h に決め打ちし、上下の余白は持たない。中身の上の余白（.shell:has(.banners > ...) .main）はこの高さから計算している。
-   置き場所と外側の余白は、帯を縦に積む箱（.banners）が持つ。
+   置き場所と外側の余白は、バナーを縦に積む箱（.banners）が持つ。
    中の小さいボタン（.btn-sm）は row-h より 6px 低いので、上下に 3px ずつ残って収まる。 */
 .banners { grid-column: 2; grid-row: 2; z-index: 2; display: flex; flex-direction: column; gap: calc(var(--float-gap) * 0.75); margin: calc(var(--float-gap) * 0.75) var(--float-gap) 0; }
 .banners:empty { display: none; }
 .conn-banner { display: flex; align-items: center; gap: calc(var(--u) * 2); height: var(--row-h); padding: 0 calc(var(--u) * 3); border-radius: var(--r-lg); font-size: var(--fs-sm); color: var(--error); background: color-mix(in srgb, var(--error) 10%, var(--glass-bg-toast)); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); animation: drop-in var(--dur) var(--ease-out); }
 .conn-retry { color: color-mix(in srgb, var(--error) 70%, var(--ink-3)); }
-/* 幅が足りないときは、折り返して帯の高さを変える代わりに、文言を省略記号で縮める。
+/* 幅が足りないときは、折り返してバナーの高さを変える代わりに、文言を省略記号で縮める。
    「接続が切れています」の見出しは縮めず、次の再接続までの秒数から先に縮める。
    再接続のボタン（.btn）は flex: none で、どの幅でも押せる。 */
 .conn-banner > b, .conn-banner > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -470,7 +470,7 @@ a:where(.btn) { color: inherit; }
 .conn-banner > .conn-retry { flex-shrink: 4; }
 .conn-banner .btn { margin-left: auto; flex: none; }
 .conn-banner .btn + .btn, .conn-banner .btn + .copy-btn { margin-left: 0; }
-/* 再接続が続けて失敗したら、同じ帯のまま濃い赤にする（初回と障害の B1）。高さと置き場所は変えない。 */
+/* 再接続が続けて失敗したら、同じバナーのまま濃い赤にする（初回と障害の B1）。高さと置き場所は変えない。 */
 .conn-banner[data-hard] { color: #ffffff; background: color-mix(in srgb, var(--error) 88%, #000000); box-shadow: 0 8px 20px -10px rgba(179, 38, 30, 0.6); }
 .conn-banner[data-hard] .btn { color: var(--error); }
 .conn-banner[data-hard] .copy-btn { margin-left: auto; color: #ffffff; }
@@ -485,8 +485,8 @@ a:where(.btn) { color: inherit; }
 
 /* オーバーレイ */
 .overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 18%, transparent); display: grid; place-items: center; z-index: 10; }
-/* ダイアログの殻（views/primitives/Dialog.tsx）。見出し、中身、下端のボタンの 3 段で組む（A1）。
-   器は窓の高さから上下 32px ずつを引いた分までにし、器そのものはスクロールしない。
+/* ダイアログの枠（views/primitives/Dialog.tsx）。見出し、中身、下端のボタンの 3 段で組む（A1）。
+   器はウィンドウの高さから上下 32px ずつを引いた分までにし、器そのものはスクロールしない。
    溢れた中身だけが .dialog-body の中でスクロールし、見出しと下端のボタンはいつも見える。
    パレットも同じ器を使い、余白と中身の並びは palette.css が決める。 */
 .dialog { --dialog-pad: calc(var(--u) * 5); --dialog-gap: calc(var(--u) * 3); border-radius: 18px; background: var(--glass-bg-dialog); -webkit-backdrop-filter: var(--glass-blur-dialog); backdrop-filter: var(--glass-blur-dialog); box-shadow: var(--glass-edge), var(--glass-drop-lg); padding: 0; width: 480px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: hidden; outline: none; animation: pop var(--dur) var(--ease-out); display: flex; flex-direction: column; }
@@ -521,7 +521,7 @@ a:where(.btn) { color: inherit; }
 /* 右下に積む知らせ。
    上から error と info のトースト、並べきれない入力待ちの数、入力待ちのカードの順に、右端をそろえて積む。 */
 /* 通知カードの間は gap ではなく、通知カードごとの上の余白で空ける。出る通知カードは自分の余白ごと畳むので、外れた瞬間に間が跳ばない（ToastStack.tsx）。
-   いちばん上の通知カードの上にも余白が付くが、窓の下端に寄せた積みなので見えない。 */
+   いちばん上の通知カードの上にも余白が付くが、ウィンドウの下端に寄せた積みなので見えない。 */
 .toasts { transition: right var(--dur) var(--ease-out); position: fixed; right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); display: flex; flex-direction: column; align-items: flex-end; z-index: 20; max-width: calc(100vw - var(--u) * 8); }
 :root:has(.orch[data-open]) .toasts { right: calc(var(--float-gap) + min(var(--orch-w), 44vw) + var(--u) * 4); }
 :root:has(.shell[data-orch-drag]) .toasts { transition: none; }
@@ -574,7 +574,7 @@ a:where(.btn) { color: inherit; }
 .notice-points > li + li { margin-top: 2px; }
 .btn-link.notice-link { margin-right: auto; font-size: var(--fs-sm); font-weight: 600; }
 .notice-sub { margin-top: calc(var(--u) * 1); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-/* 取得の進み。大きさが分からないときは、短い帯が左右に行き来する（動きを減らす設定では止めて全幅を薄く敷く）。 */
+/* 取得の進み。大きさが分からないときは、短いバーが左右に行き来する（動きを減らす設定では止めて全幅を薄く敷く）。 */
 .update-bar { position: relative; height: 4px; margin-top: calc(var(--u) * 2); border-radius: var(--r-pill); background: var(--line-strong); overflow: hidden; }
 .update-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-hi), var(--accent)); transition: width var(--dur) linear; }
 .update-bar[data-indeterminate] > i { width: 30%; animation: update-sweep var(--dur-flash) var(--ease-out) infinite; }
@@ -636,7 +636,7 @@ a:where(.btn) { color: inherit; }
 .usage-legend { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 3); margin-top: var(--u); font-size: var(--fs-xs); color: var(--ink-2); }
 .usage-warn { color: var(--st-paused); font-weight: 600; }
 
-/* ヘッダの右の塊の畳み方（窓が狭いとき）。
+/* ヘッダの右の塊の畳み方（ウィンドウが狭いとき）。
    決め打ちの幅では畳まない。同期の文や件数のように長さの変わる中身に追いつかず、隣の部品に重なって描かれたからである。
    代わりに、段ごとに要る幅を測り、収まるまで優先度の低い部品から畳む。
    順は headerFold.ts の FOLD_STEPS が決め、useHeaderFold.ts が測って、畳む部品に data-folded の印を付ける。
@@ -656,7 +656,7 @@ a:where(.btn) { color: inherit; }
 .header .gauge-key { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 /* アカウントの切り替え（views/AccountSwitcher.tsx）。アカウントが 2 件以上あるときだけ現れる。
    色の点、名前、計器、▾ の全体が 1 つのボタンで、ゲージの前の仕切りはこのボタンの面に替わる。
-   窓を掴む領域の中の押す部品なので、ボタンにする。ほかの部品と同じく 0 まで縮み、はみ出しは切る。
+   ウィンドウを掴む領域の中の押す部品なので、ボタンにする。ほかの部品と同じく 0 まで縮み、はみ出しは切る。
    切る箱の中でフォーカスの輪が欠けないよう、輪は内側に描く。 */
 .header .account-switch { position: relative; display: inline-flex; align-items: center; gap: calc(var(--u) * 2); flex: 0 100 auto; min-width: 0; overflow: hidden; height: var(--row-h); margin-left: calc(var(--u) * 2); padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .header .account-switch:hover, .header .account-switch[aria-expanded='true'] { background: rgba(255, 255, 255, 0.92); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -729,8 +729,8 @@ a:where(.btn) { color: inherit; }
 .err-acts { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 1.5); margin-top: calc(var(--u) * 2); }
 .error .err-acts .btn, .err-acts .btn { margin-left: 0; }
 
-/* タブは端末の板から生えたフォルダの耳。選んだタブは板と同じ墨色になり、板とつながる。
-   帯と板の間には線も隙間も置かない。 */
+/* タブは端末のパネルから生えたフォルダのタブ。選んだタブはパネルと同じ墨色になり、パネルとつながる。
+   バーとパネルの間には線も隙間も置かない。 */
 .tabs { display: flex; align-items: flex-end; gap: 3px; height: var(--row-h); }
 .tab { display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: 0 calc(var(--u) * 3); height: var(--row-h); border-radius: var(--r) var(--r) 0 0; background: rgba(255, 255, 255, 0.55); cursor: pointer; color: var(--ink-2); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .tab:hover { background: rgba(255, 255, 255, 0.85); }
@@ -739,12 +739,12 @@ a:where(.btn) { color: inherit; }
 .agent-icon svg { display: block; }
 .tab-selected, .tab-selected:hover { color: var(--term-fg); background: var(--term-bg); }
 .tab-close, .tab-add { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; height: calc(var(--u) * 5); width: calc(var(--u) * 5); border-radius: var(--r); }
-/* 列は耳を板に付けるために下揃えなので、列より低い追加ボタンだけは縦の中央に戻す。戻さないと隣の文字と印より下に寄る。 */
+/* 列はタブをパネルに付けるために下揃えなので、列より低い追加ボタンだけは縦の中央に戻す。戻さないと隣の文字と印より下に寄る。 */
 .tab-add { align-self: center; }
 .tab-close:hover, .tab-add:hover { background: var(--surface-2); color: var(--ink); }
 .tab-selected .tab-close { color: var(--term-fg); }
 .tab-selected .tab-close:hover { color: var(--term-fg); background: rgba(255, 255, 255, 0.12); }
-/* ほかの PC の会話の画面の、チャット本体のタブ。選んだ間は、下の白い板（会話）とつなげて明るいままにする。 */
+/* ほかの PC の会話の画面の、チャット本体のタブ。選んだ間は、下の白いパネル（会話）とつなげて明るいままにする。 */
 .tab-chat.tab-selected, .tab-chat.tab-selected:hover { color: var(--ink); background: var(--surface); }
 .tab-chat.tab-selected .tab-close { color: var(--ink-2); }
 /* SSH のシェルタブの頭の印。つないでいる間は輪、つながったら端末の印（RemoteMark）。輪は暗い地では明るい色にする。 */
@@ -753,17 +753,17 @@ a:where(.btn) { color: inherit; }
 .tab-selected .tab-spin { border-color: rgba(255, 255, 255, 0.25); border-top-color: var(--accent-hi); }
 .tab-chat.tab-selected .tab-spin { border-color: var(--line-strong); border-top-color: var(--accent); }
 @keyframes tab-spin { to { transform: rotate(360deg); } }
-/* 端末は墨色の不透明な板。ぼかしは掛けない（xterm の描画を重くしないため）。
-   xterm のスクロールバーや装飾は z-index を持つので、isolation で重なりを板の中に閉じる。
+/* 端末は墨色の不透明なパネル。ぼかしは掛けない（xterm の描画を重くしないため）。
+   xterm のスクロールバーや装飾は z-index を持つので、isolation で重なりをパネルの中に閉じる。
    閉じないと、ヘッダの下をくぐったときに、それらが浮いたヘッダの上に描かれる。 */
 .term-pane { position: relative; isolation: isolate; display: flex; flex-direction: column; min-width: 0; background: var(--term-bg); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--term-lift); transition: box-shadow var(--dur) var(--ease-out); }
-/* 縁の灯。そのセッションの状態の色で 1.5px の輪を置く。休みと終了は灯さず、板を持ち上げる影だけにする。
+/* 枠線の灯。そのセッションの状態の色で 1.5px の輪を置く。休みと終了は灯さず、パネルを持ち上げる影だけにする。
    動かさず、ぼかしも足さない。作業中は長く続き、端末の周りを描き直し続けると重いため。 */
 .term-pane[data-live='busy'] { box-shadow: 0 0 0 1.5px var(--busy), var(--term-lift); }
 .term-pane[data-live='aside'] { box-shadow: 0 0 0 1.5px var(--aside), var(--term-lift); }
 .term-pane[data-live='waiting'] { box-shadow: 0 0 0 1.5px var(--waiting), var(--term-lift); }
 .term-pane[data-live='limit'] { box-shadow: 0 0 0 1.5px var(--limit), var(--term-lift); }
-/* 耳の下の板は、左上だけを角張らせて耳とつなぐ。タブの列は本体（.c-body）の 1 行目にあり、耳の直下はターミナルで、分割しているときは左の板をつなぐ（現在のカードは右の列にあり、耳にはつながない）。 */
+/* タブの下のパネルは、左上だけを角張らせてタブとつなぐ。タブの列は本体（.c-body）の 1 行目にあり、タブの直下はターミナルで、分割しているときは左のパネルをつなぐ（現在のカードは右の列にあり、タブにはつながない）。 */
 .c-body > .tabs + .c-main > :first-child.term-pane, .c-body > .tabs + .c-main > .split-h:first-child > .split-pane:first-child > .term-pane { border-top-left-radius: 0; }
 /* 初めてつなぐときは、最初のデータが届くまで面を透明にし、届いたら --dur で現す（設計書 ⑨）。一度描いたタブは付け替えても透明にしない。 */
 .term-host { flex: 1; min-height: 0; padding: var(--u); overflow: clip; transition: opacity var(--dur) var(--ease-out); }
@@ -783,7 +783,7 @@ a:where(.btn) { color: inherit; }
 .term-tr-toggle[data-state='wait'] { cursor: default; animation: term-tr-wait var(--skel-period) ease-in-out infinite; }
 @keyframes term-tr-wait { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
 @media (prefers-reduced-motion: reduce) { .term-tr-toggle[data-state='wait'] { animation: none; opacity: 0.5; } }
-/* 訳を待つ段落に重ねる光。会話の画面の訳を待つ文（.msg[data-translating]）と同じく、薄く暗い帯が左から右へ流れる。 */
+/* 訳を待つ段落に重ねる光。会話の画面の訳を待つ文（.msg[data-translating]）と同じく、薄く暗いバーが左から右へ流れる。 */
 .term-tr-glow { pointer-events: none; background: linear-gradient(90deg, transparent 0 40%, color-mix(in srgb, var(--term-bg) 70%, transparent) 50%, transparent 60% 100%); background-size: 250% 100%; animation: term-tr-glow var(--skel-period) linear infinite; }
 @keyframes term-tr-glow { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @media (prefers-reduced-motion: reduce) { .term-tr-glow { animation: none; background: color-mix(in srgb, var(--term-bg) 35%, transparent); } }
@@ -797,7 +797,7 @@ a:where(.btn) { color: inherit; }
 .term-hint { padding: var(--u) calc(var(--u) * 3); background: var(--waiting); color: #fff; font-size: var(--fs-sm); }
 .term-status { position: absolute; right: calc(var(--u) * 2); bottom: calc(var(--u) * 2); font-size: var(--fs-xs); color: var(--term-fg); opacity: 0.7; }
 .tr-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: calc(var(--u) * 7); border: 0; background: transparent; cursor: pointer; color: var(--ink-2); height: var(--row-h); align-self: flex-start; }
-/* タブの帯の右端の、右の欄を開くボタン。帯の高さ（row-h）の下端に揃え、入る形で現れる。 */
+/* タブのバーの右端の、右の欄を開くボタン。バーの高さ（row-h）の下端に揃え、入る形で現れる。 */
 .tabs-trailing { margin-left: auto; align-self: center; }
 .tab-pane-open { gap: calc(var(--u) * 1.5); animation: enter var(--dur) var(--ease-out); }
 .tab-pane-open kbd { font-size: var(--fs-xs); color: var(--ink-3); }
@@ -833,7 +833,7 @@ a:where(.btn) { color: inherit; }
 .turns-more { align-self: center; flex: none; margin-bottom: calc(var(--u) * 2); }
 .turn { flex: none; border-radius: var(--r); }
 .turn[data-open='true'] { background: var(--surface-2); }
-/* 目次の仮の行。最初の events が届くまで、淡い帯をゆっくり流す。reduced motion では流さない。 */
+/* 目次の仮の行。最初の events が届くまで、淡いバーをゆっくり流す。reduced motion では流さない。 */
 .turn-skel { flex: none; height: 26px; margin: 2px 0; border-radius: var(--r); background: linear-gradient(90deg, var(--surface-2), #fafbfd, var(--surface-2)); background-size: 200% 100%; animation: skel var(--skel-period) linear infinite; }
 @keyframes skel { to { background-position: -2000% 0; } }
 @media (prefers-reduced-motion: reduce) { .turn-skel { animation: none; } }
@@ -884,7 +884,7 @@ a:where(.btn) { color: inherit; }
 .swipe-hint[data-dir='forward'] { right: 0; transform: translate(calc(50% - var(--swipe-ratio, 0) * 44px), -50%); }
 .swipe-hint[data-armed='true'] { border-color: var(--accent); color: var(--accent); }
 .swipe-hint[data-done='true'] { opacity: 0; transition: opacity var(--dur-exit) var(--ease-in); }
-/* 予定の下の「統括」の行（views/Sidebar.tsx）。状態の丸は柱の丸（orchestrator.css の .orch-dot）と同じ色で、色の切り替えも同じ transition。 */
+/* 予定の下の「統括」の行（views/Sidebar.tsx）。状態の丸はパネルの丸（orchestrator.css の .orch-dot）と同じ色で、色の切り替えも同じ transition。 */
 .nav-orch-dot { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--ended); transition: background var(--dur) var(--ease-out); }
 .nav-orch-dot[data-tone='busy'] { background: var(--busy); }
 .nav-orch-dot[data-tone='idle'] { background: var(--idle); }
@@ -892,12 +892,12 @@ a:where(.btn) { color: inherit; }
 .nav-orch .nav-count { margin-left: 0; }
 .shell[data-sidebar='collapsed'] .nav-orch-dot { position: absolute; right: 6px; bottom: 6px; margin: 0; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); }
 
-/* サイドバーの行の context の輪（試作の案 C）。丸の席（8px）の外へ 3.5px ずつ張り出す 15px の輪で、行の高さと並びは変わらない。
+/* サイドバーの行の context の輪（試作の案 C）。丸の位置（8px）の外へ 3.5px ずつ張り出す 15px の輪で、行の高さと並びは変わらない。
    満ち具合は --p（0 から 100）を数として登録して、変わるとき滑らかに伸ばす。色は段階（none・warn・alert）で替わる。
-   中は抜くので、縁は行の地（選んだ行の白も、乗せたときの色も）がそのまま見える。reduced motion では --dur が 0 になり、動かない。 */
+   中は抜くので、枠線は行の地（選んだ行の白も、乗せたときの色も）がそのまま見える。reduced motion では --dur が 0 になり、動かない。 */
 @property --p { syntax: '<number>'; inherits: false; initial-value: 0; }
 .ctx-ring { --c: var(--ctx-ring); position: absolute; left: -3.5px; top: -3.5px; width: 15px; height: 15px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--ctx-track) 0); -webkit-mask: radial-gradient(circle, transparent 5.5px, black 6px); mask: radial-gradient(circle, transparent 5.5px, black 6px); transition: --p var(--dur) var(--ease-out); }
 .ctx-ring[data-level='warn'] { --c: var(--ctx-warn); }
 .ctx-ring[data-level='alert'] { --c: var(--ctx-alert); }
-/* 開閉の印に替わる席では、丸と同じく輪も隠す。 */
+/* 開閉の印に替わる位置では、丸と同じく輪も隠す。 */
 .side-live-row:hover .side-live-seat[data-fold='true'] > .ctx-ring, .side-live-row:focus-within .side-live-seat[data-fold='true'] > .ctx-ring { opacity: 0; }

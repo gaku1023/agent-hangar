@@ -219,7 +219,7 @@ function collectHooks(ctx: TargetContext, c: Ctx): Collected {
 
 /** 試験が、ホームと OS を差し替えて対象を作る。 */
 export function createClaudeHooksTarget(o: { userHome?: () => string; os?: HostOs } = {}): ConfigTarget {
-  // 書くときは、殻と CLI が渡す利用者のホームとこの PC の OS（WritePaths）を先に使う。
+  // 書くときは、Rust 側と CLI が渡す利用者のホームとこの PC の OS（WritePaths）を先に使う。
   const ctx = (w?: { userHome?: string; hostOs?: HostOs }): Ctx => ({ userHome: w?.userHome ?? (o.userHome ?? os.homedir)(), os: w?.hostOs ?? o.os ?? hostOs() });
   const specs = (w?: { userHome?: string; hostOs?: HostOs }): Map<string, ItemSpec> => new Map(Object.entries(KEY_OF).map(([id, key]) => [id, makeSpec(id, key, ctx(w))]));
   return {

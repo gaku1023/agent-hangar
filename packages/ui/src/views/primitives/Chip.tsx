@@ -46,15 +46,15 @@ export function ChoiceChips(props: { label: string; value: string; options: Choi
 type ButtonProps = ComponentPropsWithRef<'button'>;
 
 /**
- * 数のチップ。名前と件数を小さなチップに畳む（帯の錠剤、いまの列、TODO の見出し、帯と冒頭の 1 枚、目次の要修正）。
+ * 数のチップ。名前と件数を小さなチップに畳む（バーの錠剤、いまの列、TODO の見出し、バーと冒頭の 1 枚、目次の要修正）。
  * onClick があればボタン、無ければ読むだけのチップで、ボタンにしない。
  * expanded を渡すと開閉のチップになり、aria-expanded を出して矢印を向ける（閉じていれば右、開いていれば下）。
  * 読み上げの名前は見える文字（名前と件数）のままにし、開閉は aria-expanded に言わせる。
  * lead を渡すと、アイコンの代わりに名前の前へ置く（サブエージェントのチップの、状態の灯）。
  * 数が 0 なら薄く（data-zero）、tone は件数の色（wait は入力待ちの赤茶、cand は確認待ちの紫、warn は直すものの黄）、size の sm は小さいチップである。
  * countText を渡すと、件数の代わりにその文字を出す（始める前の確認の「6 つ中 3 つ」）。薄くするかは count で決める。
- * rolling を渡すと、件数が替わったときに数字を回す（RollingText。ホームの帯の錠剤）。値が毎秒変わるチップ（セッション画面の現在の帯）には渡さない。
- * mark を渡すと、右肩に琥珀の点を置き、その文を読み上げの名前にする（ホームの帯の「実行中」に、同じファイルを編集中のセッションがあること）。
+ * rolling を渡すと、件数が替わったときに数字を回す（RollingText。ホームのバーの錠剤）。値が毎秒変わるチップ（セッション画面の現在のバー）には渡さない。
+ * mark を渡すと、右肩に琥珀の点を置き、その文を読み上げの名前にする（ホームのバーの「実行中」に、同じファイルを編集中のセッションがあること）。
  * Popover の開く元にもなるので、ボタンの属性と ref をそのまま受ける。
  */
 export function CountChip(props: { label: string; count: number; countText?: string; icon?: IconName; lead?: ReactNode; tone?: 'default' | 'wait' | 'cand' | 'warn' | 'unread'; size?: 'md' | 'sm'; expanded?: boolean; rolling?: boolean; mark?: string | null } & Omit<ButtonProps, 'children' | 'className'>) {
@@ -80,7 +80,7 @@ export function CountChip(props: { label: string; count: number; countText?: str
  * 開く先は呼んだ側が決める（Popover、Listbox の面）。ここはボタンの属性と ref を受けるだけの顔である。
  * name は項目の名前で、読み上げの名前は「名前、値」にする。showName なら名前もチップに見せる（「モデル opus」）。
  * dot は色の点（アカウントの色）で、値の前に置く。suffix は値の後ろに添える淡い文字で、読み上げない（予定の worktree の「-MMDD-HHmm」）。
- * tone の muted は既定のまま（値が薄い）、danger は赤い縁（Bypass permissions）。開いている間（aria-expanded）は青い縁である。
+ * tone の muted は既定のまま（値が薄い）、danger は赤い枠線（Bypass permissions）。開いている間（aria-expanded）は青い枠線である。
  */
 export function SettingChip(props: { name: string; value: string; icon?: IconName; lead?: ReactNode; dot?: string; showName?: boolean; tone?: 'default' | 'muted' | 'danger'; badge?: string; suffix?: string; /** 固定されたチップ。薄くして錠を付け、押せない。 */ locked?: boolean } & Omit<ButtonProps, 'children' | 'className' | 'aria-label'>) {
   const { name, value, icon, lead, dot, showName, tone = 'default', badge, suffix, locked, ...rest } = props;

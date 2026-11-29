@@ -10,7 +10,7 @@ import { killGroup, newServePassword, pickFreePort, READY_PATH, SERVE_HOST, Serv
  * `opencode serve` を tmux（Windows は psmux）の画面の中で起こす（docs/design.md「opencode の serve の管理」）。
  *
  * Windows で hangar が直に起こした serve は、Node のジョブ（`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`）に入り、hangar のサーバが終わると道連れになる。
- * serve の下の子も殻のジョブ（winjob.rs）に残るので、Hangar を閉じると止まる。
+ * serve の下の子も Rust 側のジョブ（winjob.rs）に残るので、Hangar を閉じると止まる。
  * psmux はサーバをジョブの外に起こすので、その画面の中で起こせば、Hangar を閉じても claude と同じく動き続ける。
  *
  * 画面の中では包み（hangar-serve.mjs）が serve を起こす。

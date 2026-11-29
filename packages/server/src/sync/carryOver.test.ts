@@ -12,9 +12,9 @@ import { ORPHAN_KEEP_DAYS, SyncEngine } from './engine.ts';
 /**
  * 親の行より先に降りてきた子の行の持ち越し。
  *
- * 最初の写し（GET /rows）は鍵の辞書順で頁ごとに降りる。
+ * 最初の写し（GET /rows）は鍵の辞書順でページごとに降りる。
  * `runs:`、`session_notes:`、`session_states:`、`session_summaries:` は、どれも親の `sessions:` より前に並ぶ。
- * 親がまだ無い子の行は外部キーで落ちる。落ちた行を頁をまたいで持ち越し、最後に当て直す。
+ * 親がまだ無い子の行は外部キーで落ちる。落ちた行をページをまたいで持ち越し、最後に当て直す。
  */
 
 const N = PULL_LIMIT + 100;
@@ -94,12 +94,12 @@ describe('最初の写しで、親より先に降りた子の行', () => {
   });
 });
 
-describe('差分の頁をまたぐ親子', () => {
-  it('子が前の頁、親が後の頁に来ても、1 巡の終わりに当たる', async () => {
+describe('差分のページをまたぐ親子', () => {
+  it('子が前のページ、親が後のページに来ても、1 巡の終わりに当たる', async () => {
     const b = engine(dbB, 'b');
     await b.start();
     await b.pullNow();
-    // 子を先に、親を頁の外に積む（親を書き直すと、親の方が後ろの連番になる）。
+    // 子を先に、親をページの外に積む（親を書き直すと、親の方が後ろの連番になる）。
     const note = (s: string): ChangeIn => ({ tableName: 'session_notes', rowId: s, op: 'upsert', updatedAt: 100, payload: { session_id: s, name: 'メモ', updated_at: 100, deleted_at: null, origin_device: 'a' } });
     const session = (s: string): ChangeIn => ({ tableName: 'sessions', rowId: s, op: 'upsert', updatedAt: 100, payload: { id: s, provider: 'claude-code', provider_session_id: `u-${s}`, cwd: '/w', home_device: 'a', updated_at: 100, deleted_at: null, origin_device: 'a' } });
     const all = [...Array.from({ length: N }, (_, i) => note(id(i))), ...Array.from({ length: N }, (_, i) => session(id(i)))];
@@ -172,13 +172,13 @@ const quiet = async (fn: (lines: () => string[]) => Promise<void>) => {
 };
 
 describe('持ち越しを抱えたまま落ちる', () => {
-  it('差分の頁の途中でプロセスが落ちても、次の起動で持ち越した行が当たる', async () => {
+  it('差分のページの途中でプロセスが落ちても、次の起動で持ち越した行が当たる', async () => {
     const b1 = engine(dbB, 'b');
     await b1.start();
     await b1.pullNow();
-    // 1 頁目は子だけ、2 頁目に親が来る。
+    // 1 ページ目は子だけ、2 ページ目に親が来る。
     await pushAll([...Array.from({ length: PULL_LIMIT }, (_, i) => note(id(i))), ...Array.from({ length: PULL_LIMIT }, (_, i) => session(id(i)))]);
-    // 2 頁目を返さずに固まる相手。エンジンは 1 頁目を当てて区切りを進めた所で止まる。
+    // 2 ページ目を返さずに固まる相手。エンジンは 1 ページ目を当てて区切りを進めた所で止まる。
     const real = cloud.asDevice('b');
     let pages = 0;
     let reached: () => void = () => {};
@@ -195,7 +195,7 @@ describe('持ち越しを抱えたまま落ちる', () => {
     const dying = engine(dbB, 'b', { client: hanging });
     void dying.pullNow();
     await secondPage;
-    // ここでプロセスが落ちた。後片付け（finally）は走らない。区切りは 1 頁目の先に進んでいる。
+    // ここでプロセスが落ちた。後片付け（finally）は走らない。区切りは 1 ページ目の先に進んでいる。
     expect(Number((dbB.prepare("select value from sync_state where key = 'lastSeq'").get() as { value: string }).value)).toBeGreaterThan(0);
     expect(count(dbB, 'session_notes')).toBe(0);
     const b2 = engine(dbB, 'b');
@@ -210,7 +210,7 @@ describe('持ち越しを抱えたまま落ちる', () => {
       const b = engine(dbB, 'b');
       await b.start();
       await b.pullNow();
-      // 当て直しの最中に DB が失敗する。この pull のトランザクションは、頁の適用が 1 つ目、当て直しが 2 つ目である。
+      // 当て直しの最中に DB が失敗する。この pull のトランザクションは、ページの適用が 1 つ目、当て直しが 2 つ目である。
       const tx = dbB.transaction.bind(dbB) as (fn: () => void) => unknown;
       let calls = 0;
       const spy = vi.spyOn(dbB, 'transaction').mockImplementation(((fn: () => void) => {

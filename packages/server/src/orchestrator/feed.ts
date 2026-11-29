@@ -45,7 +45,7 @@ export const FEED_POLL_MS = 1_500;
 export const FEED_SETTLE_MS = 20_000;
 /** 許可待ちの OS とスマホの通知を預かる長さ。 */
 export const NOTICE_GRACE_MS = 15_000;
-/** 統括の文脈がこれを超えたら、idle の間に新しい会話へ切り替える。柱の文脈の量の線と同じ値。 */
+/** 統括の文脈がこれを超えたら、idle の間に新しい会話へ切り替える。パネルの文脈の量の線と同じ値。 */
 export const AUTO_FRESH_TOKENS = ORCHESTRATOR_CONTEXT_LIMIT;
 /** 切り替えを頼むまでに続いてほしい idle の長さ。 */
 export const AUTO_FRESH_IDLE_MS = 2 * 60_000;

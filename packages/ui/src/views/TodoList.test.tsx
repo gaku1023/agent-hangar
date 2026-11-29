@@ -106,7 +106,7 @@ describe('TodoList', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('消すと、その場に「元に戻す」の帯が出て、押すとその TODO の削除を戻す', () => {
+  it('消すと、その場に「元に戻す」のバナーが出て、押すとその TODO の削除を戻す', () => {
     const { onAction, rerender } = list({ todos: [item('t1', '買う'), item('t2', '書く', { position: 2 })] });
     fireEvent.click(screen.getByRole('button', { name: '買う（1 件目） を削除' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'todo.remove', id: 't1' });
@@ -117,7 +117,7 @@ describe('TodoList', () => {
     expect(screen.queryByText('「買う」 を削除しました')).toBeNull();
   });
 
-  it('消した帯は、しばらくすると畳む', () => {
+  it('消したバナーは、しばらくすると畳む', () => {
     vi.useFakeTimers();
     try {
       const { rerender } = list({ todos: [item('t1', '買う')] });
@@ -176,18 +176,18 @@ describe('TodoList', () => {
 
   it('完了の提案は「完了？」のバッジで、押すと根拠と確定・却下が開く。丸を押しても反転の UiAction を出す', () => {
     const cand = { note: '直して確かめた', sessionId: 's1', sessionName: '起動画面の作り直し', ago: '12 分前' };
-    const { onAction } = list({ todos: [item('t1', '窓を掴める', { candidate: cand }), item('t2', '影の値', { position: 2, candidate: { ...cand, sessionId: null, sessionName: '不明なセッション' } })] });
+    const { onAction } = list({ todos: [item('t1', 'ウィンドウを掴める', { candidate: cand }), item('t2', '影の値', { position: 2, candidate: { ...cand, sessionId: null, sessionName: '不明なセッション' } })] });
     expect(screen.queryByText('直して確かめた')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '窓を掴める（1 件目） の完了の提案' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ウィンドウを掴める（1 件目） の完了の提案' }));
     expect(screen.getByText('直して確かめた')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '起動画面の作り直し' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'session.open', id: 's1' });
-    fireEvent.click(screen.getByRole('button', { name: '窓を掴める（1 件目） を却下' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ウィンドウを掴める（1 件目） を却下' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'todo.reject', id: 't1' });
     // 却下すると中身は閉じる。開き直して確定する。
     expect(screen.queryByText('直して確かめた')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '窓を掴める（1 件目） の完了の提案' }));
-    fireEvent.click(screen.getByRole('button', { name: '窓を掴める（1 件目） を確定' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ウィンドウを掴める（1 件目） の完了の提案' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ウィンドウを掴める（1 件目） を確定' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'todo.confirm', id: 't1' });
     // 開けないセッションは押せる形にしない。
     fireEvent.click(screen.getByRole('button', { name: '影の値（2 件目） の完了の提案' }));
@@ -199,9 +199,9 @@ describe('TodoList', () => {
 
   it('r で完了の提案を却下する', () => {
     const cand = { note: 'n', sessionId: null, sessionName: 'x', ago: '1 分前' };
-    const { onAction } = list({ todos: [item('t1', '窓', { candidate: cand })] });
-    fireEvent.click(row('窓'));
-    fireEvent.keyDown(row('窓'), { key: 'r' });
+    const { onAction } = list({ todos: [item('t1', 'ウィンドウ', { candidate: cand })] });
+    fireEvent.click(row('ウィンドウ'));
+    fireEvent.keyDown(row('ウィンドウ'), { key: 'r' });
     expect(onAction).toHaveBeenLastCalledWith({ type: 'todo.reject', id: 't1' });
   });
 

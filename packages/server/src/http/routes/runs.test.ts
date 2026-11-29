@@ -152,7 +152,7 @@ describe('routes', () => {
     expect((await post('/api/runs/dead/jump', { heads: ['a'], index: 0, from: 'top' })).status).toBe(409);
     expect(await (await post('/api/runs/r1/leave-transcript')).json()).toEqual({ left: true });
   });
-  // Windows のタブや窓の題名に、セッション名を渡す。渡さないと題名が psmux.exe のフルパスになる。
+  // Windows のタブやウィンドウの題名に、セッション名を渡す。渡さないと題名が psmux.exe のフルパスになる。
   it('ターミナルで開くとき、セッション名を題名として渡し、シェルタブには名前の後ろにタブの題名を添える', async () => {
     const post = (p: string, body?: unknown) => app.request(p, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
     const alpha = db.prepare('select id from sessions where provider_session_id = ?').get(SESSION_ALPHA) as { id: string };

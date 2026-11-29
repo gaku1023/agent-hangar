@@ -87,7 +87,7 @@ function NameField(props: { account: AccountView; agent: Agent; onDone: () => vo
   return <input ref={input} className="input account-set-input" aria-label={t('account.settings.nameFor', { name: a.name })} value={v} spellCheck={false} autoComplete="off" onChange={(e) => setV(e.target.value)} onBlur={() => finish(true)} onKeyDown={onKey} />;
 }
 
-/** 色を選ぶ帯。5 色の点が並び、押すと保存して閉じる。いまの色を押したときは何も送らない。 */
+/** 色を選ぶバナー。5 色の点が並び、押すと保存して閉じる。いまの色を押したときは何も送らない。 */
 function ColorBand(props: { account: AccountView; agent: Agent; colors: string[]; onDone: () => void }) {
   const emit = useEmit();
   const t = useT();
@@ -182,7 +182,7 @@ function AccountRow(props: { account: AccountView; agent: Agent; colors: string[
  * 足すのはダイアログ（AddAccountDialog）で、名前と場所を決め、共有するものと分けるものを見せてから登録する。
  * 切り替えは別の画面（ヘッダ、新規セッション）のもので、ここは登録の入口である。
  * hangar はログインの中身を読まず、ログインは account.login を出すだけ。
- * 保持する状態は、名前を直している行と、色の帯を開いている行だけ。
+ * 保持する状態は、名前を直している行と、色のバナーを開いている行だけ。
  */
 export function AccountSettings(props: AccountSettingsProps & { agent?: 'codex' }) {
   const emit = useEmit();

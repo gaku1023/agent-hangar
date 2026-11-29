@@ -518,7 +518,7 @@ describe('答えた確認の手元の見え方（相手の返事を待たない�
   });
 });
 
-describe('窓が隠れている間は見張りを外す', () => {
+describe('ウィンドウが隠れている間は見張りを外す', () => {
   it('pause で全員ぶん unwatch、resume で最後の位置から張り直す。休止中の open は watch を張らない', async () => {
     const t = rig(async () => view());
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'A' });

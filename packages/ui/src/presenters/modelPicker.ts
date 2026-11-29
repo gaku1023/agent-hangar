@@ -5,7 +5,7 @@ import {
 import { costLabel } from './format.ts';
 
 /**
- * opencode のモデルの小窓（新しいセッションの「モデル」のチップ。docs/design.md「opencode のモデルの小窓」）の中身を組む。
+ * opencode のモデルのポップオーバー（新しいセッションの「モデル」のチップ。docs/design.md「opencode のモデルのポップオーバー」）の中身を組む。
  * 並べ方はプロバイダーごとのまとまり（L2）、行はラベルだけの簡潔な形（D1）。
  * 費用の型とデータの扱いは、料金と宛先（OpencodeOptionsDto）と手書きの表（shared/modelFacts.ts）から決める。
  */
@@ -20,7 +20,7 @@ export type ModelRow = { id: string; name: string; tags: ModelTag[]; price: Mode
 /** 1 つのまとまり。key は畳んだ状態を覚える鍵、name は件数つきの名前、kind は見出しの費用の型のラベル、status は接続の状態、reload は再読み込みを置くか。 */
 export type ModelGroup = { key: string; name: string; kind: ModelTag; status: string; rows: ModelRow[]; reload: boolean };
 /**
- * 小窓の中身。def はデフォルトの行（絞り込みの間は null）で、sub は opencode.json のモデル。
+ * ポップオーバーの中身。def はデフォルトの行（絞り込みの間は null）で、sub は opencode.json のモデル。
  * empty は絞り込みに合う行が 1 つも無いこと。footer は下端の料金の出どころと取得日。
  */
 export type ModelPickerView = { def: { selected: boolean; sub: string | null } | null; groups: ModelGroup[]; empty: boolean; footer: string };

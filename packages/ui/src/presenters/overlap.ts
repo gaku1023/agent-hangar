@@ -54,7 +54,7 @@ export function presentOverlap(store: Store, sessionId: string, now: number): Ov
 }
 
 /**
- * 帯の「実行中」の群の行に、同じファイルの編集のバッジを足す。足す行があれば、錠剤に琥珀の点（mark）を付ける。件数は変えない。
+ * バナーの「実行中」の群の行に、同じファイルの編集のバッジを足す。足す行があれば、錠剤に琥珀の点（mark）を付ける。件数は変えない。
  * 行の組み立て（presenters/home.ts の runningRow）は触らず、組んだ後に行の鍵（run:<id>）で引いて重ねる。
  */
 export function withOverlaps(group: BandGroup, store: Store, now: number): BandGroup {

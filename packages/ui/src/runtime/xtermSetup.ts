@@ -68,7 +68,7 @@ export function terminalOptions(theme: { background: string; foreground: string 
     fontFamily: "'JetBrains Mono Variable', Menlo, monospace",
     fontSize: FONT_SIZE.default,
     lineHeight: 1.2,
-    // 点滅させない。点滅の間、xterm は窓が前にあるだけで 600 ミリ秒ごとに端末を描き直す（WebGL の描画と合成が走り続ける）。
+    // 点滅させない。点滅の間、xterm はウィンドウが前にあるだけで 600 ミリ秒ごとに端末を描き直す（WebGL の描画と合成が走り続ける）。
     // tmux は attach のたびに点滅を切る（ESC [ ? 12 l）ので、macOS と Linux の見た目は変わらない。
     cursorBlink: false,
     scrollback: 5000,
@@ -113,7 +113,7 @@ export function clipboardProvider(write: (text: string) => Promise<void>): IClip
       if (!text) return;
       // 書き込みは待たずに投げる。
       // xterm は OSC の処理が Promise を返すと、それが片付くまで後ろの出力の解析を止めるので、書き込みが保留になると端末の出力まで止まる。
-      // WebKit は、直前 5 秒の間に頁の中で打鍵かクリックが無いと書き込みを断る（transient activation）。断られても端末の処理は止めない。
+      // WebKit は、直前 5 秒の間にページの中で打鍵かクリックが無いと書き込みを断る（transient activation）。断られても端末の処理は止めない。
       // 書く口が同期で投げる（navigator.clipboard が無いなど）ときも同じく捨てる。
       try { void write(text).catch(() => { /* 書けなかった写しは捨てる */ }); } catch { /* 同上 */ }
     },

@@ -1,10 +1,10 @@
 import { BEAT_S, FINISH_MS, detailText, dots, finishOf, finishSvg, frameSvg, nearestBoundary, slowSuffix, waitText } from './boot-frames.js';
 import { failView, pickText, updateView } from './boot-fail.js';
 
-// 起動画面の描画。動きの時計は頁の load から数える。
+// 起動画面の描画。動きの時計はページの load から数える。
 // 合図の口（__hangarBootFinish）は、読み込みが終わった合図を打ち、UI の背景の光を画面いっぱいに満たす。
-// 殻は準備ができたらすぐ呼ぶ。周の境目は待たず、合図が今のカードの並びから受け止める（boot-frames.js の finishOf）。
-// 殻はその長さ（FINISH_MS）だけ待ってから画面を移すので、移る直前の絵は UI の背景そのものになる。
+// Rust 側は準備ができたらすぐ呼ぶ。周の境目は待たず、合図が今のカードの並びから受け止める（boot-frames.js の finishOf）。
+// Rust 側はその長さ（FINISH_MS）だけ待ってから画面を移すので、移る直前の絵は UI の背景そのものになる。
 // reduced motion では、静止した原図（logo.svg）と文字だけを出し、合図も文と溶かしだけにする。
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const status = document.getElementById('status');
@@ -18,8 +18,8 @@ if (document.readyState === 'complete') begin();
 else addEventListener('load', begin, { once: true });
 const since = () => (t0 === null ? 0 : performance.now() - t0);
 
-// 待っている間の文の言語。殻が起動の頭で決め（初めての起動なら OS の表示言語を設定に書き）、boot_state で渡す。
-// 届くまでは文を出さない。英語の OS で日本語を一瞬出さないためである。殻に聞けなければ日本語（UI の既定）にする。
+// 待っている間の文の言語。Rust 側が起動の頭で決め（初めての起動なら OS の表示言語を設定に書き）、boot_state で渡す。
+// 届くまでは文を出さない。英語の OS で日本語を一瞬出さないためである。Rust 側に聞けなければ日本語（UI の既定）にする。
 let lang = null;
 const setLang = (l) => {
   lang = l === 'en' ? 'en' : 'ja';
@@ -80,7 +80,7 @@ function finish() {
   status.dataset.level = 'ready';
   status.textContent = waitText(lang ?? 'ja').welcome;
   detail.textContent = '';
-  // 輪と光はロゴの真ん中から広げる。窓の大きさは 1400×900 を基準に、大きい窓ほど遠くまで届かせる。
+  // 輪と光はロゴの真ん中から広げる。ウィンドウの大きさは 1400×900 を基準に、大きいウィンドウほど遠くまで届かせる。
   const box = (svg || document.getElementById('logo')).getBoundingClientRect();
   const S = box.width || LOGO;
   const cx = box.left + box.width / 2;
@@ -98,7 +98,7 @@ function finish() {
     }
     const done = tb * 1000 >= FINISH_MS;
     // F4：ロゴの奥から光が円く滲みながら満ち、ロゴと文字は少し浮きながら溶ける。
-    // 満ち切った絵は縁の暈しを外し、UI の背景（.shell::before）と一致させる。
+    // 満ち切った絵は枠線のぼかしを外し、UI の背景（.shell::before）と一致させる。
     const q = eOut(f.bloom);
     const mask = still || done ? '' : `radial-gradient(circle at ${cx.toFixed(0)}px ${cy.toFixed(0)}px, #000 ${((S * 0.5 + (1900 * k - S * 0.5) * q) * 0.55).toFixed(0)}px, transparent ${(S * 0.5 + (1900 * k - S * 0.5) * q).toFixed(0)}px)`;
     aura.style.webkitMaskImage = mask;
@@ -128,7 +128,7 @@ new MutationObserver(() => {
 window.__hangarBootFinish = finish;
 
 // 待っている間の文。「読み込み中」の後ろの点を増やし、長いときは秒数を、境目を過ぎたら何をしているかを添える。
-// 殻が渡すのは失敗（__hangarBootFail。data-level="error" の印が立つ）と、索引の進み具合（__hangarBootProgress）だけで、ほかの文はここで作る。
+// Rust 側が渡すのは失敗（__hangarBootFail。data-level="error" の印が立つ）と、索引の進み具合（__hangarBootProgress）だけで、ほかの文はここで作る。
 // 失敗や合図の文が出たら、もう触らない。
 let progress = null;
 window.__hangarBootProgress = (p) => { progress = p; };
@@ -144,10 +144,10 @@ const tick = setInterval(() => {
   if (detail.textContent !== d) detail.textContent = d;
 }, 100);
 
-// 起動に失敗したら、殻が種類と数を渡し、頁が 1 枚のカードで出す（2.11.3）。
-// カードの文は boot-fail.js の表から引く。殻の文字列は innerHTML に入れず、textContent だけで書く。
-// 「もう一度試す」と「ログを開く」は殻の命令（lib.rs の retry_boot と open_log）で、この頁（tauri://localhost）からだけ呼べる（capabilities/boot-screen.json）。
-// やり直すと殻がこの頁を読み込み直すので、ボタンは一度押したら押せなくしておく。殻が断ったら戻す。
+// 起動に失敗したら、Rust 側が種類と数を渡し、ページが 1 枚のカードで出す（2.11.3）。
+// カードの文は boot-fail.js の表から引く。Rust 側の文字列は innerHTML に入れず、textContent だけで書く。
+// 「もう一度試す」と「ログを開く」は Rust 側の命令（lib.rs の retry_boot と open_log）で、このページ（tauri://localhost）からだけ呼べる（capabilities/boot-screen.json）。
+// やり直すと Rust 側がこのページを読み込み直すので、ボタンは一度押したら押せなくしておく。Rust 側が断ったら戻す。
 const $ = (id) => document.getElementById(id);
 const card = $('fail');
 const brand = $('fail-brand');
@@ -169,9 +169,9 @@ const expand = (open) => {
 };
 
 // カードの上端を留める。
-// カードは出したときの高さで窓の縦の真ん中に置き、その上端を覚える。後から更新の帯が足されたり詳細を開いたりして高くなっても、上端は動かさずに下へ伸ばす。
-// 真ん中寄せのままだと、殻がカードを描いた後に見つけた版の帯が足されたとき、カードが帯の高さの半分だけ上へ跳ねた（約 37px）。
-// 窓の下端からはみ出すときだけ、収まる分だけ上げる。窓の大きさが変わったら、そのときの高さで真ん中に置き直す。
+// カードは出したときの高さでウィンドウの縦の真ん中に置き、その上端を覚える。後から更新のバナーが足されたり詳細を開いたりして高くなっても、上端は動かさずに下へ伸ばす。
+// 真ん中寄せのままだと、Rust 側がカードを描いた後に見つけた版のバナーが足されたとき、カードがバナーの高さの半分だけ上へ跳ねた（約 37px）。
+// ウィンドウの下端からはみ出すときだけ、収まる分だけ上げる。ウィンドウの大きさが変わったら、そのときの高さで真ん中に置き直す。
 // 余白は index.html の body[data-fail] と同じ（上はヘッダーの高さ 44px、下は 24px）。カードの高さの上限（max-height）も同じ余白から決まる。
 const CARD_TOP = 44;
 const CARD_BOTTOM = 24;
@@ -190,8 +190,8 @@ addEventListener('resize', () => { pinnedTop = null; placeCard(); });
 if (typeof ResizeObserver === 'function') new ResizeObserver(() => placeCard()).observe(card);
 const invoke = (...a) => window.__TAURI_INTERNALS__?.invoke?.(...a);
 
-// 試験のための書き出し（lib.rs の boot_probe）。殻が HANGAR_BOOT_PROBE を持って起きたときだけ、boot_state が probe を真で返す。
-// そのときだけ、頁が描いた様子（カードが出たか、印、種類、見出し、詳細）を DOM から読んで殻へ渡し、殻がファイルに書く。
+// 試験のための書き出し（lib.rs の boot_probe）。Rust 側が HANGAR_BOOT_PROBE を持って起きたときだけ、boot_state が probe を真で返す。
+// そのときだけ、ページが描いた様子（カードが出たか、印、種類、見出し、詳細）を DOM から読んで Rust 側へ渡し、Rust 側がファイルに書く。
 // CI はそれを読んで、Node の無い機械でカードに切り替わったことを確かめる。ふだんの起動では呼ばない。
 let probing = false;
 function report() {
@@ -210,7 +210,7 @@ function report() {
 let view = null;
 const restore = new Map();
 
-// クリップボードの口が無い頁（権限が無い、口そのものが無い）でも写せるよう、選択して copy の命令を打つ。
+// クリップボードの口が無いページ（権限が無い、口そのものが無い）でも写せるよう、選択して copy の命令を打つ。
 function legacyCopy(text) {
   const ta = document.createElement('textarea');
   ta.value = text;
@@ -264,8 +264,8 @@ window.__hangarBootFail = (info) => {
   openLog.textContent = v.labels.openLog;
   retry.textContent = v.labels.tryAgain;
   retry.disabled = false;
-  // 前置きの文のあるカード（Node のカード）は、主の釦を命令のすぐ下へ移し、「node を選ぶ…」と並べる。ほかのカードでは下端に戻す。
-  // コマンドの無いカード（古い Node がある Windows）は、選ぶ釦を主にして先に置く。
+  // 前置きの文のあるカード（Node のカード）は、主のボタンを命令のすぐ下へ移し、「node を選ぶ…」と並べる。ほかのカードでは下端に戻す。
+  // コマンドの無いカード（古い Node がある Windows）は、選ぶボタンを主にして先に置く。
   if (v.lead !== null) {
     if (v.pick?.primary) primary.append(pickNode, retry);
     else primary.append(retry, pickNode);
@@ -285,22 +285,22 @@ window.__hangarBootFail = (info) => {
   // 待っている間の絵はもう進まない。印を立てると、流れと待ちの文が止まり、合図の途中だったなら元へ戻す（上の観察）。
   status.dataset.level = 'error';
   main.hidden = true;
-  // カードを窓の中に収める余白（上はヘッダーの高さ）を効かせる。種類は印として残す。
+  // カードをウィンドウの中に収める余白（上はヘッダーの高さ）を効かせる。種類は印として残す。
   document.body.dataset.fail = v.kind;
   brand.hidden = false;
   card.hidden = false;
   // カードの中の更新も、このカードの言語で描き直す。
   drawUpdate();
-  // Enter で主の釦（ふつうは「もう一度試す」）を押せるよう、焦点をここに置く。
+  // Enter で主のボタン（ふつうは「もう一度試す」）を押せるよう、焦点をここに置く。
   (v.pick?.primary ? pickNode : retry).focus({ preventScroll: true });
   report();
   tellCardShown();
 };
 
-// カードを描いたことを殻に知らせる（lib.rs の boot_card_shown）。殻はこれを受けてから、1 度だけ更新を確かめる。
-// 殻が失敗を知った時点で確かめ始めると、目録の取得と証明書の検証がカードの最初の描画と重なる。
-// 描いたコマの後（requestAnimationFrame の中から次の番）で知らせる。窓が隠れていてコマが来なければ、見えるまで待つ。
-// 答えは待たない。殻が新しい版を見つけたら、__hangarBootUpdate で帯を足す。
+// カードを描いたことを Rust 側に知らせる（lib.rs の boot_card_shown）。Rust 側はこれを受けてから、1 度だけ更新を確かめる。
+// Rust 側が失敗を知った時点で確かめ始めると、目録の取得と証明書の検証がカードの最初の描画と重なる。
+// 描いたコマの後（requestAnimationFrame の中から次の番）で知らせる。ウィンドウが隠れていてコマが来なければ、見えるまで待つ。
+// 答えは待たない。Rust 側が新しい版を見つけたら、__hangarBootUpdate でバナーを足す。
 let cardTold = false;
 function tellCardShown() {
   if (cardTold) return;
@@ -310,7 +310,7 @@ function tellCardShown() {
 
 // カードの中の更新（lib.rs の update_check、update_download、update_status、update_install。起動画面にも与えてある：capabilities/boot-screen.json）。
 // 起動に失敗する版を入れた人は UI まで届かず、UI の自動の確認では新しいバージョンを受け取れない。なのでカードの中から確かめ、ダウンロードしてインストールする。
-// インストールが済むと殻が再起動する。殻はカードを描いた知らせ（boot_card_shown）を受けて 1 度だけ自分でも確かめ、見つけた版を boot_state の update と __hangarBootUpdate で渡す。
+// インストールが済むと Rust 側が再起動する。Rust 側はカードを描いた知らせ（boot_card_shown）を受けて 1 度だけ自分でも確かめ、見つけた版を boot_state の update と __hangarBootUpdate で渡す。
 // 文と見せ方は boot-fail.js の updateView が決め、ここは様子（upd）を持って命令を呼ぶだけにする。
 const updateBox = $('fail-update');
 const updateBar = $('fail-update-bar');
@@ -332,12 +332,12 @@ function drawUpdate() {
   updateCheck.textContent = u.check.label;
   updateNote.hidden = u.note === null;
   updateNote.textContent = u.note ?? '';
-  // 帯が主の釦（ダウンロードしてインストール）を持つ間は、主の釦を 2 つにしない。
-  // 「node を選ぶ…」が主のカードでは、そちらを主の見た目にし、「もう一度試す」は並の釦にする。
+  // バナーが主のボタン（ダウンロードしてインストール）を持つ間は、主のボタンを 2 つにしない。
+  // 「node を選ぶ…」が主のカードでは、そちらを主の見た目にし、「もう一度試す」は並のボタンにする。
   const pickFirst = view.pick?.primary === true;
   retry.classList.toggle('btn-primary', !u.demote && !pickFirst);
   pickNode.classList.toggle('btn-primary', !u.demote && pickFirst);
-  // ダウンロードとインストールの途中は、起動のやり直しで頁を読み込み直させない。済まずに失敗したら戻す。
+  // ダウンロードとインストールの途中は、起動のやり直しでページを読み込み直させない。済まずに失敗したら戻す。
   const busy = upd.phase === 'downloading' || upd.phase === 'installing';
   if (busy) retry.disabled = true;
   else if (retryHeld) retry.disabled = false;
@@ -359,11 +359,11 @@ function drawUpdate() {
   placeCard();
 }
 const setUpdate = (next) => { upd = next; drawUpdate(); };
-// 殻が返した失敗の分類（updater.rs の failure_kind）。知らない形は other と読む（文は updateView が選ぶ）。
+// Rust 側が返した失敗の分類（updater.rs の failure_kind）。知らない形は other と読む（文は updateView が選ぶ）。
 const reasonOf = (e) => (typeof e?.kind === 'string' ? e.kind : 'other');
 const versionOf = (v) => (typeof v?.version === 'string' && v.version !== '' ? v.version : null);
 
-// 殻が見つけた版を帯に出す。ダウンロードとインストールの途中は崩さない。
+// Rust 側が見つけた版をバナーに出す。ダウンロードとインストールの途中は崩さない。
 function offerUpdate(found) {
   const version = versionOf(found);
   if (version === null) return;
@@ -418,8 +418,8 @@ retry.addEventListener('click', () => {
   if (retry.disabled) return;
   retryBoot();
 });
-// 「node を選ぶ…」（lib.rs の pick_node）。殻がファイルの選択を開き、選んだ Node を設定の欄と同じ条件で確かめる。
-// 合えば殻が nodePath に書くので、起動をやり直す。合わなければ理由をカードに添え、もう一度選べるようにする。取り消しなら何もしない。
+// 「node を選ぶ…」（lib.rs の pick_node）。Rust 側がファイルの選択を開き、選んだ Node を設定の欄と同じ条件で確かめる。
+// 合えば Rust 側が nodePath に書くので、起動をやり直す。合わなければ理由をカードに添え、もう一度選べるようにする。取り消しなら何もしない。
 pickNode.addEventListener('click', () => {
   if (pickNode.disabled) return;
   pickNode.disabled = true;
@@ -441,10 +441,10 @@ copyCommand.addEventListener('click', () => { if (view?.command) copy(view.comma
 toggle.addEventListener('click', () => expand(detailBox.hidden));
 copyAll.addEventListener('click', () => { if (view) copy(view.copyText, copyAll, () => view.labels.copyAll); });
 
-// 口を作り終えたので、殻に今の様子を問い合わせ、先に起きたことを引き取る（lib.rs の boot_state）。
-// 殻の評価は、この頁の口が出来る前に届くと捨てられる。macOS では読み込みの合図の時点でもまだこの頁が走っておらず、
-// 起動の直後に出た失敗が落ちて、読み込み中のまま止まった。殻は失敗、進み具合、合図を状態として持っている。
-// 口が出来た後に起きたことは、殻がその場で評価して渡すので、問い合わせは一度でよい。
+// 口を作り終えたので、Rust 側に今の様子を問い合わせ、先に起きたことを引き取る（lib.rs の boot_state）。
+// Rust 側の評価は、このページの口が出来る前に届くと捨てられる。macOS では読み込みの合図の時点でもまだこのページが走っておらず、
+// 起動の直後に出た失敗が落ちて、読み込み中のまま止まった。Rust 側は失敗、進み具合、合図を状態として持っている。
+// 口が出来た後に起きたことは、Rust 側がその場で評価して渡すので、問い合わせは一度でよい。
 // 問い合わせが断られても、待っている間の画面のまま続ける。
 // 試験のための書き出しが求められていれば（probe）、引き取った後の様子を一度渡す。カードと合図は描いた時にも渡す。
 Promise.resolve(invoke('boot_state')).then((s) => {
@@ -452,7 +452,7 @@ Promise.resolve(invoke('boot_state')).then((s) => {
   if (!s) return;
   probing = s.probe === true;
   if (s.progress) progress = s.progress;
-  // 殻が先に見つけていた新しいバージョン。カードを出すときに帯へ載る。
+  // Rust 側が先に見つけていた新しいバージョン。カードを出すときにバナーへ載る。
   if (s.update) offerUpdate(s.update);
   if (s.failure) window.__hangarBootFail(s.failure);
   else if (s.finishing) finish();

@@ -6,12 +6,12 @@ import { useT } from './primitives/language.tsx';
 
 const STEP = 16;
 
-/** いまの窓で出せる一番広い幅。--orch-w の clamp と同じ式。 */
+/** いまのウィンドウで出せる一番広い幅。--orch-w の clamp と同じ式。 */
 const cap = () => Math.max(ORCH_WIDTH_DEFAULT, Math.min(ORCH_WIDTH_MAX, window.innerWidth * ORCH_WIDTH_VIEWPORT));
 
 /**
- * 統括の柱の左の縁。サイドバーの縁（SidebarGrip）と同じ作りで、掴んで左右に動かすと柱の幅が変わり、ダブルクリックで既定の幅に戻る。
- * 柱は右にあるので、左へ動かすと広がる。
+ * 統括のパネルの左端。サイドバーの端（SidebarGrip）と同じ作りで、掴んで左右に動かすとパネルの幅が変わり、ダブルクリックで既定の幅に戻る。
+ * パネルは右にあるので、左へ動かすと広がる。
  * ドラッグの途中は .shell の --orch-w を直に書き換え、状態機械は回さない。離したときに 1 回だけ orchestrator.width を出し、保存は中間層に任せる。
  * 掴んでいる間は .shell に data-orch-drag を立て、本文が動いている扱いにする（layoutMotion）。端末が毎フレーム寸法を合わせて tmux を描き直させないためで、離したら 1 度だけ合わせる。
  */
@@ -24,7 +24,7 @@ export function OrchestratorGrip(props: { width: number }) {
     const shell = e.currentTarget.closest<HTMLElement>('.shell');
     if (!shell) return;
     const x0 = e.clientX;
-    // 窓の幅で頭打ちになっているときは、見えている幅から動かし始める。
+    // ウィンドウの幅で頭打ちになっているときは、見えている幅から動かし始める。
     const w0 = Math.min(props.width, cap());
     let w = w0;
     shell.dataset.orchDrag = 'true';

@@ -28,7 +28,7 @@ function setup(opts: { api: TranslateApi | null }) {
     },
     mark: (line) => ({ line, isDisposed: false, dispose() {} }),
     decorate(_marker, box) {
-      // 訳を待つ段落の光は数えない（アイコンの板だけを見る）。
+      // 訳を待つ段落の光は数えない（アイコンのパネルだけを見る）。
       if (box.glow) return { isDisposed: false, onRender() { return { dispose() {} }; }, dispose() {} };
       const d = { el: document.createElement('div'), disposed: false };
       document.body.appendChild(d.el);

@@ -16,7 +16,7 @@ import { DeleteError } from './trash.ts';
 
 /** 断った依頼を覚えておく長さ。過ぎれば同じ会話をまた頼める。 */
 export const REJECT_HOLD_MS = 24 * 3_600_000;
-/** 答えを待てる依頼の上限。超える依頼は積まない（帯が埋まらないように）。 */
+/** 答えを待てる依頼の上限。超える依頼は積まない（バナーが埋まらないように）。 */
 export const PENDING_MAX = 20;
 
 export type RequestOutcome = { outcome: 'pending'; id: string; created: boolean } | { outcome: 'rejected'; id: string } | { outcome: 'too_many' };

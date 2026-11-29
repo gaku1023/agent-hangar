@@ -2,9 +2,9 @@ import type { CloudDevicesDto, DeviceOut, JoinApproverState, MobilePairingDto } 
 
 /**
  * クラウド同期への参加と、PC の一覧と解除と、この PC の参加の解除の状態。
- * 参加と解除は殻の命令（CLI）が行い、結果は Runtime しか知らない事実なので、Store が持つ（store/update.ts と同じ作り）。
- * Runtime が殻を呼び（runtime/cloudMember.ts）、結果をこの reduceCloudMember に通して Store に置く。
- * 新しい PC が入力した参加コードはここに置かない。Runtime が殻へ渡すだけである。
+ * 参加と解除は Rust 側の命令（CLI）が行い、結果は Runtime しか知らない事実なので、Store が持つ（store/update.ts と同じ作り）。
+ * Runtime が Rust 側を呼び（runtime/cloudMember.ts）、結果をこの reduceCloudMember に通して Store に置く。
+ * 新しい PC が入力した参加コードはここに置かない。Runtime が Rust 側へ渡すだけである。
  * 発行した PC の参加コードは、サーバーの承認の状態（JoinApproverState）の写しとして add に置く。この PC の画面にだけ出すものである。
  */
 
@@ -12,7 +12,7 @@ import type { CloudDevicesDto, DeviceOut, JoinApproverState, MobilePairingDto } 
 /** current.legacy は、今の設定が古い形式（版 1）であること（CLI の JoinCheck と同じ）。 */
 export type JoinCheckView = { url: string; host: string; pcCount: number; current: { url: string; legacy?: true } | null };
 
-/** 殻か CLI が返した失敗。code で画面の言い方を選び、message は CLI か OS の文をそのまま持つ。 */
+/** Rust 側か CLI が返した失敗。code で画面の言い方を選び、message は CLI か OS の文をそのまま持つ。 */
 export type CloudFailure = { code: string; message: string };
 
 /**

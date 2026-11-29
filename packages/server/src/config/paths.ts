@@ -75,7 +75,7 @@ export type Settings = {
   /** ほかの PC で動いている会話をサイドバーに出すか。書かれていなければ入りとして読む。 */
   sidebarOtherPcs?: boolean;
   unreadBadge?: boolean;
-  /** 未読が増えたとき、窓が裏なら OS の通知を出すか。既定は入り。false のときだけ切りとして読む。 */
+  /** 未読が増えたとき、ウィンドウが裏なら OS の通知を出すか。既定は入り。false のときだけ切りとして読む。 */
   unreadOs?: boolean;
   /** 未読が増えたとき、つないだスマホへ知らせるか。既定は入り。false のときだけ切りとして読む。 */
   unreadPhone?: boolean;
@@ -165,7 +165,7 @@ export type Settings = {
   opencodeProviderPrep?: Record<string, ProviderPrep | null>;
   /** ほかの PC の画面からの送信（peer chat）を受けるか。この PC だけの設定で、同期しない。項目が無いうちは入りとして読む（peerChatAcceptOf）。 */
   peerChatAcceptFromPeers?: boolean;
-  /** スマホの会話の頁からの送信を受けるか。この PC だけの設定で、同期しない。項目が無いうちは入りとして読む（phoneChatAcceptOf）。 */
+  /** スマホの会話のページからの送信を受けるか。この PC だけの設定で、同期しない。項目が無いうちは入りとして読む（phoneChatAcceptOf）。 */
   phoneChatAccept?: boolean;
   /** 外のできごと（#563）を使うか。この PC だけの設定で、同期しない。項目が無いうちは切として読む（eventTriggerOf）。 */
   eventTrigger?: boolean;
@@ -229,14 +229,14 @@ function defaultSettings(platform: NodeJS.Platform = process.platform): Settings
  */
 export function loadSettings(home: string, platform: NodeJS.Platform = process.platform, osLanguage: () => Language | undefined = osDisplayLanguage): Settings {
   const file = path.join(home, 'settings.json');
-  // 新しい利用者の作成場所は空（決めていない）にする。初日はホームの帯から、Claude Code と会話したフォルダを選んでもらう（2026-10-13）。
+  // 新しい利用者の作成場所は空（決めていない）にする。初日はホームのバナーから、Claude Code と会話したフォルダを選んでもらう（2026-10-13）。
   // 項目の無い古い settings.json は、今までどおり ~/workspace として読む（既存の利用者の振る舞いを変えない）。
-  // ただし言語だけのファイル（殻が先に書いたもの）は新しい利用者として読む（isNewcomerFile）。
+  // ただし言語だけのファイル（Rust 側が先に書いたもの）は新しい利用者として読む（isNewcomerFile）。
   // 新しく作る設定だけ、設定の同期を入りで始める（2026-11-13 の決定）。既にある設定の configBundleSync は変えない。
   if (!fs.existsSync(file)) return { ...defaultSettings(platform), workspaceRoot: '', language: decideLanguage(undefined, osLanguage).language, configBundleSync: true };
   const text = fs.readFileSync(file, 'utf8');
   const s = { ...defaultSettings(platform), ...(JSON.parse(text) as Partial<Settings>) };
-  // 殻（bootfail.rs の ensure_language）は、初めての起動でサーバより先に言語だけのファイルを書く。
+  // Rust 側（bootfail.rs の ensure_language）は、初めての起動でサーバより先に言語だけのファイルを書く。
   // 言語のほかに何も持たないファイルは利用者の選んだ値を含まないので、無いときと同じく新しい利用者として作成場所を空にする。
   const newcomer = isNewcomerFile(text);
   if (newcomer) { s.workspaceRoot = ''; s.configBundleSync = true; }
@@ -312,7 +312,7 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   return s;
 }
 
-/** 言語のほかに鍵を持たない settings.json か。殻が初めての起動で書いたもので、サーバはまだ一度も書き戻していない。 */
+/** 言語のほかに鍵を持たない settings.json か。Rust 側が初めての起動で書いたもので、サーバはまだ一度も書き戻していない。 */
 function isNewcomerFile(text: string): boolean {
   const raw = JSON.parse(text) as unknown;
   return typeof raw === 'object' && raw !== null && !Array.isArray(raw) && Object.keys(raw).every((k) => k === 'language');

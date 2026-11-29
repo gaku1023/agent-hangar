@@ -37,7 +37,7 @@ describe('この PC で再開の確認', () => {
     render(<ActionRoot onAction={onAction}><ConfirmDialog confirm={{ kind: 'resumeHere', sessionId: 's1', plan: p }} resumeHere={presentResumeHere(translator('ja'), p, '/Users/me', Date.now())} /></ActionRoot>);
     return onAction;
   };
-  it('前の PC とこの PC の 2 枚のカード、最後に使った日時、同期されないものの帯を出し、承認で再開を送る', () => {
+  it('前の PC とこの PC の 2 枚のカード、最後に使った日時、同期されないもののバナーを出し、承認で再開を送る', () => {
     const onAction = mountIt();
     const dialog = screen.getByRole('dialog', { name: '他の PC で進めた会話を、この PC で再開しますか' });
     expect(dialog).toHaveTextContent('この会話は work-pc で進めたものです。');
@@ -445,7 +445,7 @@ describe('NewProjectDialog', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(out.find((i) => i.type === 'project.new.submit')).toEqual({ type: 'project.new.submit', place: { kind: 'newDir', name: 'price-watcher', gitInit: true }, startSession: true });
   });
-  it('「他の場所を選択…」は殻の中だけ。選ばれたパスをパスの欄に入れる。開いた時点の結果は使わない', () => {
+  it('「他の場所を選択…」はデスクトップアプリの中だけ。選ばれたパスをパスの欄に入れる。開いた時点の結果は使わない', () => {
     const { out, view } = collect({ picked: { path: '/old', n: 2 } });
     fireEvent.click(screen.getByRole('radio', { name: '既存のディレクトリを登録' }));
     expect(screen.getByLabelText('ディレクトリのパス')).toHaveValue('');

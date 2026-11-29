@@ -6,11 +6,11 @@ import { useT } from './primitives/language.tsx';
 
 const STEP = 16;
 
-/** いまの窓で出せる一番広い幅。--sidebar-w の clamp と同じ式。 */
+/** いまのウィンドウで出せる一番広い幅。--sidebar-w の clamp と同じ式。 */
 const cap = () => Math.max(SIDEBAR_WIDTH_DEFAULT, Math.min(SIDEBAR_WIDTH_MAX, window.innerWidth * SIDEBAR_WIDTH_VIEWPORT));
 
 /**
- * サイドバーの右の縁。掴んで左右に動かすと幅が変わり、ダブルクリックで既定の幅に戻る。
+ * サイドバーの右端。掴んで左右に動かすと幅が変わり、ダブルクリックで既定の幅に戻る。
  * ドラッグの途中は .shell の --sidebar-w を直に書き換え、状態機械は回さない（SplitPane と同じ理由）。
  * 離したときに 1 回だけ sidebar.width を出し、保存は中間層に任せる。
  * 掴んでいる間は .shell に data-sidebar-drag を立て、離して幅を出すときは data-sidebar-dropped を立てる。Shell はこれを見て、幅の変わり目を動かさない。
@@ -25,7 +25,7 @@ export function SidebarGrip(props: { width: number }) {
     const shell = e.currentTarget.closest<HTMLElement>('.shell');
     if (!shell) return;
     const x0 = e.clientX;
-    // 窓の幅で頭打ちになっているときは、見えている幅から動かし始める。
+    // ウィンドウの幅で頭打ちになっているときは、見えている幅から動かし始める。
     const w0 = Math.min(props.width, cap());
     let w = w0;
     shell.dataset.sidebarDrag = 'true';

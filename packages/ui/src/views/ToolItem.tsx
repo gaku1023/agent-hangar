@@ -139,7 +139,7 @@ function Body(props: { item: ToolItemProps }): ReactNode {
 }
 
 /**
- * ツールの 1 行（T1）。押すと下に中身を開く。ラベルの色は手の種類（K1、色は live-explainer の色帯に合わせる）。
+ * ツールの 1 行（T1）。押すと下に中身を開く。ラベルの色は手の種類（K1、色は live-explainer の色バーに合わせる）。
  * compact は、続けて呼んだツールのまとめ（ToolGroup）を開いた中の 1 行で、字を小さくして同じ中身を開く。
  */
 export function ToolItem({ sessionId, item, compact = false }: { sessionId: string; item: ToolItemProps; compact?: boolean }) {

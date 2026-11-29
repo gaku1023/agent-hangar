@@ -200,7 +200,7 @@ describe('ProjectCandidatesDialog（フォルダの中から）', () => {
     fireEvent.click(screen.getByRole('button', { name: '1 件を登録' }));
     expect(submitted(onAction).items).toEqual([{ path: '/Users/me/src/api-gateway' }]);
   });
-  it('親そのものがプロジェクトの中なら黄の帯で言い、選んだ行は分けることを明示して送る', () => {
+  it('親そのものがプロジェクトの中なら黄のバナーで言い、選んだ行は分けることを明示して送る', () => {
     const { onAction } = mount(folder({ band: 'agent-hangar', parent: { path: '/Users/me/src/agent-hangar/packages', label: '~/src/agent-hangar/packages' }, rows: ['server', 'ui'].map((n) => frow(n, { inside: true, path: `/Users/me/src/agent-hangar/packages/${n}` })) }));
     expect(screen.getByText('agent-hangar 内のディレクトリです')).toBeInTheDocument();
     expect(screen.getByText('ここから登録すると、そのディレクトリの今後の会話は agent-hangar から分かれます。')).toBeInTheDocument();

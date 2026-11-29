@@ -60,7 +60,7 @@ export type SessionRole = 'orchestrator';
  * 統括へ送る文の由来（docs/design.md「統括」の安全の境界と「机の音声」）。端末は本文と由来を送り、印はサーバが付ける。
  * - typed：打鍵。印を付けない。
  * - 強い声（voice-held、voice-called、voice-toggle-first）：押している間、呼びかけ語つき、ショートカットで聞くを入れて最初の発話。`[voice]` を付ける。
- * - 弱い声（voice-window、voice-toggle-rest）：返答の直後の窓、ショートカットで入れたままの 2 つ目以降。`[voice:window]` を付け、読むことと自分の記録だけに縛る。
+ * - 弱い声（voice-window、voice-toggle-rest）：返答の直後の受付期間、ショートカットで入れたままの 2 つ目以降。`[voice:window]` を付け、読むことと自分の記録だけに縛る。
  */
 export const ORCHESTRATOR_ORIGINS = ['typed', 'voice-held', 'voice-called', 'voice-toggle-first', 'voice-window', 'voice-toggle-rest'] as const;
 export type OrchestratorOrigin = (typeof ORCHESTRATOR_ORIGINS)[number];

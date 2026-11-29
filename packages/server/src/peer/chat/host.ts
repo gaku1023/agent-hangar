@@ -133,7 +133,7 @@ export type PeerChatHost = {
   /** 全部の会話の、いまの預かり（会話の id ごと）。画面を開き直したときの最初の状態に使う。 */
   queued(): Record<string, PeerChatQueued[]>;
   /**
-   * この PC の帯の「中断して渡す」。走っているターンに Escape を打ち、先頭の預かりをターンを待たずに渡す。
+   * この PC のバナーの「中断して渡す」。走っているターンに Escape を打ち、先頭の預かりをターンを待たずに渡す。
    * 預かりが無ければ queue-expired、確認が出ていれば ask-mismatch で断る。
    */
   rush(sessionId: string): Promise<PeerChatReply>;
@@ -307,7 +307,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
   const sendDeps: SendDeps = { deps, queue, view, staged, pathsByQueue };
 
   /**
-   * 中断して渡す。by を渡せばその預かり（送った PC だけ）、省けば先頭（この PC の帯）。
+   * 中断して渡す。by を渡せばその預かり（送った PC だけ）、省けば先頭（この PC のバナー）。
    * 預かりを確かめてから Escape を打ち、少し待ってから急がせる。先に急がせると、Escape の前に文を貼ってしまう。
    * 確認が出ているとき（Escape が断りになる）は ask-mismatch で断り、何も打たない。
    */

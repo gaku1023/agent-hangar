@@ -63,7 +63,7 @@ export type SyncListener = {
   toast?(level: 'info' | 'error', message: string): void;
   /**
    * pull の応答に載った、この PC 宛ての起動の依頼（互換の版 7）。1 巡に 1 回、空でなければ呼ぶ。
-   * Worker は差分のどの頁にも同じ依頼を添えるので、ID で重ねずにまとめて渡す。受け手は投げない（受け取りは非同期に扱う）。
+   * Worker は差分のどのページにも同じ依頼を添えるので、ID で重ねずにまとめて渡す。受け手は投げない（受け取りは非同期に扱う）。
    */
   launches?(l: MobileLaunchOut[]): void;
   /**
@@ -144,7 +144,7 @@ export function limitedWhilePausedMessage(language: Language = DEFAULT_LANGUAGE)
 /**
  * 持ち越して覚えておく行の上限。
  * 親が永久に現れない行（クラウドに残った孤児）が溜まり続けないための歯止めである。超えた分は古い方から捨てて記録に出す。
- * 写しの途中で止まったときに 1 頁ぶんより多く持ち越せるよう、頁（500 行）の何倍かにしてある。
+ * 写しの途中で止まったときに 1 ページぶんより多く持ち越せるよう、ページ（500 行）の何倍かにしてある。
  */
 export const MAX_CARRIED_ROWS = 5_000;
 
@@ -349,10 +349,10 @@ export class SyncEngine {
   private shortDeviceId(): string { return this.deps.deviceId.slice(0, 8); }
 
   /**
-   * 解除されて止まったことを、サーバのログ（殻の desktop.log）に 1 行残す。止まっている間は重ねない。
-   * 画面の帯のほかに、記録でも同期が止まったと確かめられるようにする（0.4.0-rc.1 の Windows の実機では 1 行も出なかった）。
+   * 解除されて止まったことを、サーバのログ（Rust 側の desktop.log）に 1 行残す。止まっている間は重ねない。
+   * 画面のバナーのほかに、記録でも同期が止まったと確かめられるようにする（0.4.0-rc.1 の Windows の実機では 1 行も出なかった）。
    * 止めた印（revokedBlock）は残さないが、ログに残したことは sync_state の revokedLogged に残す。
-   * 参加し直すと殻が Hangar を再起動するので、立て直した後の最初の同期でも、戻った旨を残せるようにするためである。
+   * 参加し直すと Rust 側が Hangar を再起動するので、立て直した後の最初の同期でも、戻った旨を残せるようにするためである。
    */
   private noteRevoked(): void {
     if (!this.revokedBlock) console.warn(`[sync] この PC（端末 ${this.shortDeviceId()}…）は、他の PC から同期を解除されました。同期を止めます。他の PC で発行した参加コードで再参加するまで送受信しません`);
@@ -407,7 +407,7 @@ export class SyncEngine {
       error: state === 'error' ? (this.compatBlock ?? (this.revokedBlock ? this.errorText(new RevokedError()) : null) ?? this.rebuildBlock ?? this.lastError) : null,
       deviceCount: this.deviceCount(),
       limitedUntil: shownLimit,
-      // 解除されたことは error の文でも言うが、画面は節の先頭に専用の帯を出すので、印を別に載せる。
+      // 解除されたことは error の文でも言うが、画面は節の先頭に専用のバナーを出すので、印を別に載せる。
       revoked: this.revokedBlock,
       workerCompat: this.deps.client?.lastWorkerCompat?.() ?? null,
       // 古い形式の cloud.json で止まっているときだけ載せる。未参加の off と見分けるためである。
@@ -763,12 +763,12 @@ export class SyncEngine {
   /**
    * 親の行がまだ無くて当てられなかった行の持ち越し。鍵は「表:行 ID」で、同じ行は新しい方だけを持つ。
    *
-   * 最初の写しは鍵の辞書順で頁ごとに降り、`runs:`、`session_notes:`、`session_states:`、`session_summaries:` は親の `sessions:` より前に並ぶ。
-   * 差分でも、親を書き直すと親の連番の方が後ろになり、子が前の頁、親が後の頁に分かれることがある。
-   * 束の中のやり直し（applyRemoteBatch）は同じ頁の親しか待てないので、落ちた行をここに持ち、1 巡の終わりに当て直す。
+   * 最初の写しは鍵の辞書順でページごとに降り、`runs:`、`session_notes:`、`session_states:`、`session_summaries:` は親の `sessions:` より前に並ぶ。
+   * 差分でも、親を書き直すと親の連番の方が後ろになり、子が前のページ、親が後のページに分かれることがある。
+   * 束の中のやり直し（applyRemoteBatch）は同じページの親しか待てないので、落ちた行をここに持ち、1 巡の終わりに当て直す。
    * 表には依らない。外部キーを持つどの表の行も、同じ道を通る。
    * 最後まで当てられなかった行は sync_state の orphans に覚え、次の pull の終わりにもう一度試す。
-   * 区切り（lastSeq と snapshotDone）は止めない。止めると、孤児が 1 行あるだけで、毎回の pull が同じ頁か写しの全部を読み直す。
+   * 区切り（lastSeq と snapshotDone）は止めない。止めると、孤児が 1 行あるだけで、毎回の pull が同じページか写しの全部を読み直す。
    */
   private carried = new Map<string, ChangeOut>();
   /** 持ち越した行を、最初に持ち越した時刻。寿命（ORPHAN_KEEP_DAYS）を数える。鍵は carried と同じ。 */
@@ -787,7 +787,7 @@ export class SyncEngine {
    * done の後も超えていたら、写しを読み直してもそろわない行なので、捨てる。やり直しを繰り返す輪にしない。
    */
   private overflowRedo: 'none' | 'pending' | 'done' = 'none';
-  /** 持ち越しが覚えた後に変わったか。数 MB の JSON を頁ごとに作り直さないためのもの。起動の後の最初の 1 回は必ず書き比べる。 */
+  /** 持ち越しが覚えた後に変わったか。数 MB の JSON をページごとに作り直さないためのもの。起動の後の最初の 1 回は必ず書き比べる。 */
   private carriedDirty = true;
   /** 最後に記録へ出した持ち越しの数。同じ数を pull のたびに出さない。 */
   private carriedLogged = 0;
@@ -829,7 +829,7 @@ export class SyncEngine {
 
   /**
    * 持ち越しを sync_state に覚える。空なら行を消す。
-   * 差分では、頁を当てるたびに、区切り（lastSeq）を進める前に呼ぶ。
+   * 差分では、ページを当てるたびに、区切り（lastSeq）を進める前に呼ぶ。
    * 区切りだけが先に進むと、その間にプロセスが落ちたとき、持ち越していた行は二度と降りてこない。
    *
    * 上限を超えたら、行は捨てずに、最初の写しをやり直す（写しの印を外す）。
@@ -837,7 +837,7 @@ export class SyncEngine {
    * やり直しは 1 回の起動につき 1 度までである。やり直した後も超えていたら、覚えた時刻の古い順に捨てて記録に出す。
    * そのときも session_notes は最後に捨てる。利用者が書いた文章だからである。
    */
-  /** 頁ごとの覚え。上限は見ない（見るのは 1 巡の終わりだけ。頁の途中では、親が後の頁に来るだけのことが多い）。 */
+  /** ページごとの覚え。上限は見ない（見るのは 1 巡の終わりだけ。ページの途中では、親が後のページに来るだけのことが多い）。 */
   private saveCarriedQuietly(): void {
     if (!this.carriedDirty) return;
     this.carriedDirty = false;
@@ -955,17 +955,17 @@ export class SyncEngine {
         this.state.set('snapshotDone', null);
       }
     } finally {
-      // 1 巡の終わり（途中で失敗したときも）に、上限を見てから覚える。頁ごとの覚えは readPass の中にある。
+      // 1 巡の終わり（途中で失敗したときも）に、上限を見てから覚える。ページごとの覚えは readPass の中にある。
       this.saveCarried();
     }
   }
 
   /**
-   * 開けなかった行のある頁を、1 巡に 1 度だけ鍵を読み直してから読み直す。
+   * 開けなかった行のあるページを、1 巡に 1 度だけ鍵を読み直してから読み直す。
    * 知らない世代の行は、世代を回している途中に参加した PC や、keybox を読み損ねた PC に届く。
-   * 読み直しで鍵が届けば（gained）同じ頁をもう 1 度読み、届かなければ、その行は飛ばして数だけを数える。
+   * 読み直しで鍵が届けば（gained）同じページをもう 1 度読み、届かなければ、その行は飛ばして数だけを数える。
    * 手元にある世代の行が開けないのは、行が壊れているか書き換えられているからで、読み直しても開けない（not-needed）。
-   * 読み直しの失敗（通信の失敗）は、その pull の失敗にする。区切りは進めないので、次の pull で同じ頁をもう 1 度試す。
+   * 読み直しの失敗（通信の失敗）は、その pull の失敗にする。区切りは進めないので、次の pull で同じページをもう 1 度試す。
    */
   private async readable<P extends { unreadable: Unreadable[] }>(client: CloudClient, page: P, again: () => Promise<P>, count: PassCount): Promise<P> {
     if ((page.unreadable?.length ?? 0) > 0 && !count.refreshed && client.refreshKeys) {
@@ -1004,7 +1004,7 @@ export class SyncEngine {
         count.applied += this.applyPage(page.changes, false);
         after = page.nextAfter;
       } while (after !== null);
-      // 写しは鍵の辞書順なので、子の表が親の sessions より前の頁に来る。読み切ってから、落ちた行を当て直す。
+      // 写しは鍵の辞書順なので、子の表が親の sessions より前のページに来る。読み切ってから、落ちた行を当て直す。
       count.applied += this.settleCarried(false);
       // 上限を超えてやり直した写しを、読み切った。これでもそろわない行は、次に超えたときに捨てる。
       if (this.overflowRedo === 'pending') this.overflowRedo = 'done';
@@ -1031,7 +1031,7 @@ export class SyncEngine {
         if (!page.more) break;
       }
     } finally {
-      // 途中の頁で倒れても、受け取った依頼は渡す（時間切れまで 75 秒しかない）。
+      // 途中のページで倒れても、受け取った依頼は渡す（時間切れまで 75 秒しかない）。
       this.emitLaunches([...launches.values()]);
       this.emitPeerLaunches([...peerLaunches.values()]);
     }

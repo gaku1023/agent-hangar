@@ -75,7 +75,7 @@ describe('設定の目次（S1）', () => {
     const other = present(store({ settings: { ...SETTINGS, opencodeEnabled: true, orchestrator: { ...o, agent: 'opencode', model: '', effort: '' } }, opencodeOptions: { dir: '/w/alpha', status: 'ready', data } })).orchestrator!;
     expect(other.opencode).toMatchObject({ models: [], reloading: false });
   });
-  it('殻の中では、「Hangar について」が更新の状態を言う。節の並びはブラウザと同じ', () => {
+  it('デスクトップアプリの中では、「Hangar について」が更新の状態を言う。節の並びはブラウザと同じ', () => {
     const update = { ...initialUpdate(), supported: true, current: '1.4.2', phase: { kind: 'latest' as const }, checkedAt: NOW };
     const p = present(store({ desktop: true, update }));
     expect(p.toc.map((r) => r.id)).toEqual(['general', 'phone', 'sessions', 'summary', 'cloud', 'environment', 'usage', 'agentClaude', 'agentCodex', 'agentOpencode', 'about']);
@@ -194,7 +194,7 @@ describe('設定の節の選び方', () => {
     expect(at('integrations').focus).toBeNull();
     expect(at(undefined).focus).toBeNull();
   });
-  it('帯の「設定を開く」が指す欄（at=workspace、tmux、claude、compat）は、その節を開いて、欄へ移る印を立てる', () => {
+  it('バナーの「設定を開く」が指す欄（at=workspace、tmux、claude、compat）は、その節を開いて、欄へ移る印を立てる', () => {
     expect(at('workspace').section).toBe('sessions');
     expect(at('workspace').focus).toBe('workspace');
     expect(at('tmux').section).toBe('environment');

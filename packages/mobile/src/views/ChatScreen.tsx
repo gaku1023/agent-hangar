@@ -7,7 +7,7 @@ import { usePresence } from '../presence.ts';
 import type { Pairing, PhoneKey } from '../store.ts';
 import { Fold, Reveal } from './Fold.tsx';
 
-/** 会話の頁が開く会話。通知から開いて受信箱の素に無い会話は、title が空で waiting が偽になる。 */
+/** 会話のページが開く会話。通知から開いて受信箱の素に無い会話は、title が空で waiting が偽になる。 */
 export type ChatTarget = {
   sessionId: string;
   deviceId: string;
@@ -18,7 +18,7 @@ export type ChatTarget = {
   input: boolean;
   /** 通知から開いた。着いたら問いの位置まで送り、確認を軽く浮かせる（試作 3B）。 */
   focusAsk?: boolean;
-  /** 受信箱の素に無い会話。1 度読めなければ頁を閉じて受信箱に印だけ付ける（onGone）。 */
+  /** 受信箱の素に無い会話。1 度読めなければページを閉じて受信箱に印だけ付ける（onGone）。 */
   speculative?: boolean;
 };
 
@@ -27,7 +27,7 @@ type Call = (op: PeerChatOp, o: { sessionId: string; signal?: AbortSignal }) => 
 type Props = {
   target: ChatTarget;
   pairing: Pairing;
-  /** 頁を開いたときの、いちばん新しい世代のスマホ用の鍵。 */
+  /** ページを開いたときの、いちばん新しい世代のスマホ用の鍵。 */
   phoneKey: PhoneKey;
   /** Worker の時刻からスマホの時刻を引いた差（ms）。 */
   skewMs?: number;

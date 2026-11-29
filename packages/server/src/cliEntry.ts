@@ -36,14 +36,14 @@ export { RosterStore, type ConfigWriter } from './sync/roster.ts';
 export { openSealedFile, SealedCloudClient } from './sync/sealedClient.ts';
 // リカバリーキーの末尾 4 文字の正規化。CLI の setup の確認と、サーバーの再発行の確認が同じ関数で照合する。
 export { normalizeRecoveryTail } from './sync/recoveryTail.ts';
-// 設定の同期の適用と世代へ戻す。CLI の hangar config apply と hangar config restore、および殻の命令が呼ぶ（サーバは `~/.claude` に書かない。全体計画の D9）。
+// 設定の同期の適用と世代へ戻す。CLI の hangar config apply と hangar config restore、および Rust 側の命令が呼ぶ（サーバは `~/.claude` に書かない。全体計画の D9）。
 // 読むのは hangar の置き場の指示書と inbox、書くのは設定の入れ物と、基準の表（DB）だけで、サーバ本体は引かない。
 export { ApplyError, planApply, planApplyFiles, planRestore, planRestoreFiles, runApply, runRestore, type PlannedFile, type PlannedFiles, type ApplyErrorCode, type ApplyPlan, type ApplyPlanItem, type ApplyResult, type RestorePlan, type RestoreResult } from './sync/config/apply.ts';
 export { listBackups } from './sync/config/backups.ts';
 export { planRestoreItem, restoreItem, restoreHistory, restorableItem, withRestorable, type ItemRestorePlan, type ItemRestoreResult } from './sync/config/restoreItem.ts';
 export { listAllBackups, planRestoreTarget, planRestoreTargetFiles, runRestoreTarget, type ApplyAllPlan } from './sync/config/applyAll.ts';
 export { defaultTargetPaths } from './sync/config/targets/paths.ts';
-// 承認の窓に見せる差分（hangar mcp、shell、statusline の --dry-run）。設定の同期の競合と同じ行の形で作る。
+// 承認ダイアログに見せる差分（hangar mcp、shell、statusline の --dry-run）。設定の同期の競合と同じ行の形で作る。
 export { diffLines } from './config/jsonTextEdit.ts';
 export { openDb, type Db } from './db/open.ts';
 // OS の違いを吸う口。CLI の hangar open（ブラウザを開く）と hangar setup（道具を探す）が使う。

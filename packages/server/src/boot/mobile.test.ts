@@ -787,7 +787,7 @@ describe('bootMobile', () => {
       expect(await open(key, aadReply('q3'), replies.get('q3')!.sealed)).toEqual({ error: 'account-missing' });
     });
 
-    describe('スマホの会話の頁（互換の版 13）', () => {
+    describe('スマホの会話のページ（互換の版 13）', () => {
       const chatHost = () => {
         const calls: { sender: unknown; id: string; op: string | null }[] = [];
         return {

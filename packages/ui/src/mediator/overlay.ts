@@ -16,7 +16,7 @@ export function overlayReplaceable(o: Overlay): boolean {
 /**
  * 未解決のプロジェクトのダイアログを開く。利用者が押したときだけ呼ぶ（設計書 2.11.5）。
  * 開いているダイアログが差し替えてよいものでなければ、何もしない。同じプロジェクトのものが開いていても何もしない。
- * 起動時と同期の直後には、サーバの project.unresolved の知らせでも開かない（ホームの帯の錠剤と、プロジェクトの一覧のカードが、その入口になった）。
+ * 起動時と同期の直後には、サーバの project.unresolved の知らせでも開かない（ホームのバナーの錠剤と、プロジェクトの一覧のカードが、その入口になった）。
  */
 function openResolve(state: State, id: string): Step {
   if (!overlayReplaceable(state.overlay)) return { state, effects: [] };
@@ -25,7 +25,7 @@ function openResolve(state: State, id: string): Step {
 
 /**
  * 閉じる手（Esc、背景、×、あとで）で閉じる。
- * 一覧から削除の確認を閉じたときは、そこへ来たダイアログに戻る。帯の行から直に確認を出したときは、ダイアログを開いていないので戻らない。
+ * 一覧から削除の確認を閉じたときは、そこへ来たダイアログに戻る。バナーの行から直に確認を出したときは、ダイアログを開いていないので戻らない。
  */
 function closeOverlay(state: State): State {
   const o = state.overlay;
@@ -82,7 +82,7 @@ export function overlayStep(state: State, input: Input): Step | null {
         const fromDialog = state.overlay.kind === 'resolveProject' && state.overlay.projectId === i.id;
         return { state: { ...state, overlay: { kind: 'confirm', confirm: { kind: 'unlinkProject', projectId: i.id, ...(fromDialog ? { fromDialog: true } : {}) } } }, effects: [] };
       }
-      // 確認から承認したときも、ダイアログから決めたときも、閉じてから送る。帯の行から直に決めたときは、開いているものに触らない。
+      // 確認から承認したときも、ダイアログから決めたときも、閉じてから送る。バナーの行から直に決めたときは、開いているものに触らない。
       // まとめる確認から承認したときも同じく閉じる。
       const closes = state.overlay.kind === 'resolveProject' || (state.overlay.kind === 'confirm' && (state.overlay.confirm.kind === 'unlinkProject' || state.overlay.confirm.kind === 'mergeProject'));
       return { state: closes ? { ...state, overlay: { kind: 'none' } } : state, effects: [{ kind: 'api.resolveProject', projectId: i.id, action: i.action }] };

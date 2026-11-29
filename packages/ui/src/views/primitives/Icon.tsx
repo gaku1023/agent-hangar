@@ -54,7 +54,7 @@ const ICONS = {
   rawLog: FileJson2,
   permissionDefault: Settings2,
   permissionManual: MessageCircleQuestion,
-  // ホームの帯の「未読」のバッジ（notify_user の知らせ）。
+  // ホームのバナーの「未読」のバッジ（notify_user の知らせ）。
   unread: MessageCircle,
   permissionAcceptEdits: FilePenLine,
   permissionPlan: MapIcon,

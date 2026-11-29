@@ -215,7 +215,7 @@ const ENC = new TextEncoder();
  * MAX_ROW_BYTES は封じた sealed（base64url）の字数で測る。
  */
 export const MAX_ROW_BYTES = 180 * 1024;
-/** 1 頁（pull と写し）に載せる sealed の合計の字数の上限。超えた行を入れたところで頁を切る。 */
+/** 1 ページ（pull と写し）に載せる sealed の合計の字数の上限。超えた行を入れたところでページを切る。 */
 export const MAX_PAGE_SEALED_CHARS = 8 * 1024 * 1024;
 export const MAX_BODY_BYTES = 100 * 1024 * 1024;
 /** PUT /m/feed の本文の上限（packages/cloud/src/mobile.ts の MAX_FEED_BODY_BYTES の写し）。 */
@@ -283,7 +283,7 @@ const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInt
 const toOut = (r: FakeRow): SealedChangeOut => ({ seq: r.seq, k: r.k, op: r.op, updatedAt: r.updatedAt, epoch: r.epoch, sealed: toBase64Url(r.sealed), deviceId: r.deviceId });
 
 /**
- * Worker の cutPage と同じ頁の切り方。limit 行に達するか、sealed の合計の字数が上限を超えた行を入れたところで止める。先頭の 1 行は必ず入れる。
+ * Worker の cutPage と同じページの切り方。limit 行に達するか、sealed の合計の字数が上限を超えた行を入れたところで止める。先頭の 1 行は必ず入れる。
  */
 function cutPage(rows: FakeRow[], limit: number): { page: FakeRow[]; more: boolean } {
   const page: FakeRow[] = [];
@@ -589,7 +589,7 @@ export class FakeWireClient implements WireCloudClient {
       .map((d) => ({ id: d.id, lastSeenAt: d.lastSeenAt }));
     const now = this.store.now();
     const res: SealedPullChangesResponse = { changes: page.map(toOut), nextSeq: more ? page[page.length - 1]!.seq : this.maxSeq(), more, peers, now };
-    // 版 7 の Worker は、この PC 宛ての、まだ受け取られていない TTL の内の依頼を、どの頁にも添える。版 6 は載せない。
+    // 版 7 の Worker は、この PC 宛ての、まだ受け取られていない TTL の内の依頼を、どのページにも添える。版 6 は載せない。
     if (this.store.workerCompat >= MOBILE_MIN_WORKER_COMPAT) res.launches = this.pendingLaunches(now);
     // 版 10 の Worker は、この PC 宛ての、まだ受け取られていない期限の内の別の PC からの頼みも添える。
     if (this.store.workerCompat >= PEER_LAUNCH_MIN_WORKER_COMPAT) {

@@ -7,7 +7,7 @@ describe('CLAUDE_CHILD_ENV', () => {
     expect(new Set(CLAUDE_CHILD_ENV).size).toBe(CLAUDE_CHILD_ENV.length);
   });
 
-  // 2026-10-08 に、Claude Code のセッションの Bash から .app を起こしたとき、殻とサーバに入っていた印。
+  // 2026-10-08 に、Claude Code のセッションの Bash から .app を起こしたとき、Rust 側とサーバに入っていた印。
   it('Claude Code の Bash の子に立つ印を持つ', () => {
     for (const n of [
       'CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH',

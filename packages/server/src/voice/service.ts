@@ -5,7 +5,7 @@ import { dropReason } from './filters.ts';
 import type { VoiceHelper } from './helper.ts';
 import { buildHints, hintContext } from './hints.ts';
 
-/** 窓と、呼ばれた後の待ちの期限を見るため、これだけの間隔で tick を入れる。 */
+/** 受付期間と、呼ばれた後の待ちの期限を見るため、これだけの間隔で tick を入れる。 */
 const TICK_MS = 1000;
 /** 離したあと、補助の flushed を待つ上限。 */
 const FLUSH_WAIT_MS = 3000;
@@ -155,7 +155,7 @@ export class VoiceService {
     const p = activePersona(this.cfg());
     this.deps.helper.send({ cmd: 'speak', id, text: spoken, voice: p.voice, speed: p.speed });
     this.lastSpeak = id;
-    // ターンが終わった直後の依頼なら、窓はその読み上げが終わった時刻から数える。
+    // ターンが終わった直後の依頼なら、受付期間はその読み上げが終わった時刻から数える。
     if (this.pendingReply && this.pendingReply.speakId === null) this.pendingReply.speakId = id;
     return true;
   }
@@ -277,7 +277,7 @@ export class VoiceService {
         else {
           if (this.speakingId === e.id) this.speakingId = null;
           if (this.lastSpeak === e.id) this.lastSpeak = null;
-          // 読み上げが終わった時刻が、窓の起点になる。
+          // 読み上げが終わった時刻が、受付期間の起点になる。
           if (this.pendingReply?.speakId === e.id) this.fireReplied(at);
         }
         break;
@@ -310,7 +310,7 @@ export class VoiceService {
   /**
    * 強い声のターンが終わったかを、統括の様子（busy・waiting と idle の行き来）で見る。
    * 送った時点で走っていたターンの途中の文や、その終わりでは開かない（そのターンは送った文への返答ではない）。
-   * 送れたと分かる前の終わりは、送った文のターンではないので数えない。統括が止まったら待ちを捨てる。迷う場合は窓を開かない側に倒す。
+   * 送れたと分かる前の終わりは、送った文のターンではないので数えない。統括が止まったら待ちを捨てる。迷う場合は受付期間を開かない側に倒す。
    */
   private observeTurn(): void {
     const t = this.turn;
@@ -326,7 +326,7 @@ export class VoiceService {
     this.onTurnEnded(this.now());
   }
 
-  /** 強い声のターンが終わった。読み上げ中か、頼まれたばかりの読み上げがあれば、その終わりから窓を数える。 */
+  /** 強い声のターンが終わった。読み上げ中か、頼まれたばかりの読み上げがあれば、その終わりから受付期間を数える。 */
   private onTurnEnded(at: number): void {
     this.pendingReply = { at, speakId: this.speakingId ?? this.lastSpeak };
   }

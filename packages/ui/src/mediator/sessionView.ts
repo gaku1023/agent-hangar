@@ -36,7 +36,7 @@ function patch(state: State, id: string, p: Partial<SessionViewState>): Step {
 
 /**
  * 検索の結果から開くときの跳び先を覚える（jump が null なら忘れる）。
- * 跳ぶ間は末尾を追わない。追っていると窓が末尾に張り付き、跳び先が描かれない。
+ * 跳ぶ間は末尾を追わない。追っていると取得範囲が末尾に張り付き、跳び先が描かれない。
  * 同じ所をもう一度開いたときも跳び直すよう、開いた回数を進める。
  */
 export function jumpStep(state: State, id: string, jump: { seq: number; query: string } | null): State {
@@ -144,7 +144,7 @@ export function sessionViewStep(state: State, store: Store, input: Input): Step 
         return { state: fresh, effects: [{ kind: 'terminal.disconnect', tabId: ev.run.id }] };
       }
       case 'remoteTab.closed': {
-        // 選んでいた画面はチャット本体へ戻す。つなぎは、どの画面で閉じても（別の窓の出来事でも）切る。
+        // 選んでいた画面はチャット本体へ戻す。つなぎは、どの画面で閉じても（別のウィンドウの出来事でも）切る。
         let next = state;
         const effects: Effect[] = [];
         for (const [sid, v] of Object.entries(state.sessionView)) {
@@ -195,7 +195,7 @@ export function sessionViewStep(state: State, store: Store, input: Input): Step 
     case 'transcript.loadMore': return { state, effects: [{ kind: 'api.loadEvents', sessionId: i.sessionId, fromSeq: -1 }] };
     case 'transcript.loadNewer': return { state, effects: [{ kind: 'api.loadEvents', sessionId: i.sessionId, fromSeq: -2 }] };
     case 'transcript.selectAgent': {
-      // 切り替えた窓も、本文は末尾から始める。
+      // 切り替えた取得範囲も、本文は末尾から始める。
       const r = patch(state, i.sessionId, { agentId: i.agentId, follow: true });
       return { state: r.state, effects: [...r.effects, { kind: 'api.loadEvents', sessionId: i.sessionId, fromSeq: 0 }] };
     }

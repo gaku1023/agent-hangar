@@ -1,7 +1,7 @@
 import { pushOrchestratorHistory, type AgentKind, type LiveStatus, type OrchestratorSetting, type OrchestratorSwitchReason, type RunDto } from '@agent-hangar/shared';
 
 /**
- * 統括の見張りの状態。画面の統括の柱が読む。
+ * 統括の見張りの状態。画面の統括のパネルが読む。
  * stopped は見張りが自動では起こさない状態で、failures は失敗が続いたため、user は利用者が止めた（か、休みの印で止まった）ため。
  * switching は新しい会話へ切り替えている間だけ真で付き、contextTokens は統括の会話の文脈の量が分かるときだけ付く。
  */
@@ -76,7 +76,7 @@ const sameSpec = (a: Spec, b: Spec): boolean => a.agent === b.agent && a.account
 /** 引き継いだ run の指定は分からない。どの設定とも一致しない印にして、変更を当てる。 */
 const UNKNOWN_SPEC: Spec = { agent: 'claude-code', account: null, model: '\0', effort: '\0' };
 
-/** 失敗を数える窓と、止まる回数。 */
+/** 失敗を数える期間と、止まる回数。 */
 export const KEEPER_WINDOW_MS = 10 * 60_000;
 export const KEEPER_MAX_FAILURES = 3;
 /** 指定の変更で止めた claude が一覧から消えるのを待つ長さ。過ぎたら再開を試みる。 */

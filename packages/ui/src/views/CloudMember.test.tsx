@@ -161,7 +161,7 @@ describe('PC を追加（試作 A1）', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'investigate.open', op: 'cloud', message: '承認できませんでした（x）。新しい参加コードを発行して、もう一度試してください' });
   });
 
-  it('承認で欄が閉じ、完了の帯を出す', () => {
+  it('承認で欄が閉じ、完了のバナーを出す', () => {
     const { rerender } = render(ui(<AddPc m={props({ add: requested })} />));
     rerender(ui(<AddPc m={props({ add: { kind: 'done', name: 'pc-b' } })} />));
     expect(screen.queryByRole('region', { name: 'PC を追加' })).toBeNull();
@@ -267,7 +267,7 @@ describe('PC の表', () => {
 });
 
 describe('この PC の参加を解除', () => {
-  it('節の末尾の帯から確認を開き、削除するもの・削除しないもの・元に戻すにはを並べる。クラウドでの解除は既定でオン', () => {
+  it('節の末尾のバナーから確認を開き、削除するもの・削除しないもの・元に戻すにはを並べる。クラウドでの解除は既定でオン', () => {
     const onAction = vi.fn();
     render(ui(<CloudLeaveBand m={props()} />, onAction));
     fireEvent.click(screen.getByRole('button', { name: '参加を解除…' }));
@@ -303,7 +303,7 @@ describe('この PC の参加を解除', () => {
 });
 
 describe('この PC が解除されたとき', () => {
-  it('節の先頭に帯を出し、参加し直すか、同期の設定を削除するかを選べる', () => {
+  it('節の先頭にバナーを出し、参加し直すか、同期の設定を削除するかを選べる', () => {
     const onAction = vi.fn();
     render(ui(<CloudRevokedBand m={props({}, { sync: { ...SYNC, state: 'error', revoked: true, pending: 3 } })} joinCommand="hangar cloud join <URL>" />, onAction));
     expect(screen.getByRole('alert')).toHaveTextContent('この PC は同期から解除されました');
@@ -457,7 +457,7 @@ describe('スマホの接続（試作 A1）', () => {
     expect(screen.getByRole('note')).toHaveTextContent('QR に収まりませんでした');
   });
 
-  it('worker-too-old の帯に「エージェントで調査…」を置き、スマホの接続と今の互換値を渡す', () => {
+  it('worker-too-old のバナーに「エージェントで調査…」を置き、スマホの接続と今の互換値を渡す', () => {
     const onAction = vi.fn();
     render(ui(both(props({ phone: { kind: 'old', compat: 6 } })), onAction));
     fireEvent.click(screen.getByRole('button', { name: 'エージェントで調査…' }));
@@ -601,7 +601,7 @@ describe('スマホの接続の動き', () => {
     expect(animations).toHaveLength(0);
   });
 
-  it('解除の失敗の帯は PC の表の下に出し、行が「解除した PC」へ移っても残す', () => {
+  it('解除の失敗のバナーは PC の表の下に出し、行が「解除した PC」へ移っても残す', () => {
     motion('0ms');
     const onAction = vi.fn();
     const devices = (revokedAt: number | null) => ({ state: 'ok' as const, devices: [dev('studio', { self: true }), dev('desk', { revokedAt }), dev('pc-c')], creator: false, message: null });
@@ -613,7 +613,7 @@ describe('スマホの接続の動き', () => {
     expect(band()).toHaveTextContent('暗号鍵の配布が終わっていません。この PC が自動で再試行します。');
     // 行に結び付けない（表の中に置かない）。
     expect(within(screen.getByRole('table', { name: 'PC' })).queryByRole('alert')).toBeNull();
-    // サーバーが端末トークンを無効にした後で一覧を取り直すと、行は「解除した PC」へ移るが、帯は残る。
+    // サーバーが端末トークンを無効にした後で一覧を取り直すと、行は「解除した PC」へ移るが、バナーは残る。
     rerender(view(props({ devices: devices(NOW), revoke })));
     expect(within(screen.getByRole('table', { name: 'PC' })).queryByText('desk')).toBeNull();
     expect(within(screen.getByRole('table', { name: '解除した PC' })).getByText('desk')).toBeInTheDocument();
@@ -715,7 +715,7 @@ describe('設定のクラウド同期の節', () => {
   const SETTINGS = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: null, terminalApp: 'terminal' as const, editor: { id: 'vscode' as const, path: null, fileCmd: '', dirCmd: '', terminal: 'none' as const }, summaryHourlyCap: 20, nodePath: null, claudePath: null };
   const page = (over: Partial<Store>) => presentSettings({ ...initialState(), screen: { name: 'settings', at: 'cloud' } }, { ...initialStore(), settings: SETTINGS, device: { id: 'studio', name: 'studio' }, ...over }, NOW, 'darwin');
 
-  it('殻の中で同期していなければ、参加コードで参加の段を節の中で開く', () => {
+  it('デスクトップアプリの中で同期していなければ、参加コードで参加の段を節の中で開く', () => {
     render(ui(<SettingsScreen {...page({ desktop: true, sync: { ...SYNC, state: 'off', url: null } })} />));
     fireEvent.click(screen.getByRole('button', { name: '参加コードで参加' }));
     expect(screen.getByLabelText('接続先の URL')).toBeInTheDocument();
@@ -754,7 +754,7 @@ describe('設定のクラウド同期の節', () => {
     expect(screen.queryByRole('button', { name: 'スマホを接続' })).toBeNull();
   });
 
-  it('この PC が解除されていれば、節の先頭に帯を出し、参加の解除の帯は出さない', () => {
+  it('この PC が解除されていれば、節の先頭にバナーを出し、参加の解除のバナーは出さない', () => {
     render(ui(<SettingsScreen {...page({ desktop: true, sync: { ...SYNC, state: 'error', revoked: true } })} />));
     expect(screen.getByText('この PC は同期から解除されました')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'この PC の参加を解除' })).toBeNull();

@@ -163,7 +163,7 @@ describe('起動後にモデルが見つからなかった通知カード', () =
     const two = at(at(initialState(), missing).state, server({ type: 'opencode.modelMissing', sessionId: 's2', model: null })).state;
     expect(at(two, action({ type: 'launchPrep.missing.dismiss', sessionId: 's1' })).state.modelMissings.map((c) => c.sessionId)).toEqual(['s2']);
   });
-  it('「別のモデルでやり直す」は通知カードを下げ、その会話のプロジェクトで opencode のモデルの小窓を開いたダイアログを開く', () => {
+  it('「別のモデルでやり直す」は通知カードを下げ、その会話のプロジェクトで opencode のモデルのポップオーバーを開いたダイアログを開く', () => {
     const a = at(initialState(), missing).state;
     const r = at(a, action({ type: 'launchPrep.missing.retry', sessionId: 's1', projectId: 'p1' }));
     expect(r.state.modelMissings).toEqual([]);

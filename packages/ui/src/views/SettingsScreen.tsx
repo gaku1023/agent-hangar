@@ -46,7 +46,7 @@ export const SAVED_TICK_MS = 2000;
 const SECTION_ICON: Record<SettingsSection, IconName> = { general: 'general', phone: 'phone', sessions: 'sessions', orchestrator: 'orchestrator', summary: 'permissionAuto', environment: 'tool', cloud: 'cloud', usage: 'usage', agentClaude: 'agent', agentCodex: 'agent', agentOpencode: 'agent', about: 'info' };
 
 /** 欄の横に「✓ 保存しました」を 2 秒出す。n が進むたびに出し直す（設定の C1）。 */
-/** 外部ターミナルの選択肢の印。製品のアプリは窓の印、OS の素のターミナルはターミナルの印にする。 */
+/** 外部ターミナルの選択肢の印。製品のアプリはウィンドウの印、OS の素のターミナルはターミナルの印にする。 */
 const TERMINAL_ICON: Record<TerminalApp, IconName> = { terminal: 'openTerminal', iterm: 'appWindow', windowsTerminal: 'appWindow', windowsDefault: 'openTerminal' };
 
 function SavedTick(props: { mark: SaveMark | undefined }) {
@@ -100,7 +100,7 @@ function PathField(props: { field: keyof SettingsDto; label: string; info?: Reac
   const [v, setV] = useState(saved);
   // サーバが整えた値（~ を直したパスなど）を欄に映す。
   useEffect(() => { setV(saved); }, [saved]);
-  // 「選ぶ…」（Finder）。押した後に殻が返した選択だけを、この欄の値として保存する（ほかのダイアログで選んだものは当てない）。
+  // 「選ぶ…」（Finder）。押した後に Rust 側が返した選択だけを、この欄の値として保存する（ほかのダイアログで選んだものは当てない）。
   const pickedSeen = useRef(props.pick?.picked?.n ?? 0);
   const waiting = useRef(false);
   const picked = props.pick?.picked;
@@ -137,7 +137,7 @@ function PathField(props: { field: keyof SettingsDto; label: string; info?: Reac
   );
 }
 
-/** 準備の帯が指す欄と、それを包む要素の id。パスの欄は PathField の外箱、互換は節そのもの。 */
+/** 準備のバナーが指す欄と、それを包む要素の id。パスの欄は PathField の外箱、互換は節そのもの。 */
 const FIELD_BOX: Record<SettingsField, string> = { workspace: 'settings-field-workspaceRoot', tmux: 'settings-field-tmuxPath', claude: 'settings-field-claudePath', compat: 'settings-compat', editor: 'settings-field-editor', opencode: 'settings-opencode', codex: 'settings-codex' };
 
 /** ラベル（✓ 登録済み、まだです）。形でも分け、色だけに頼らない。 */
@@ -148,8 +148,8 @@ function Badge(props: { ok: boolean | null; yes: string; no: string }) {
 
 /**
  * 連携のカードの書き込みの段（試作の連携 A）。
- * 殻の中では、書き込む先とバックアップの添え書きをボタンの横に常に出し、コマンドは「ターミナルで行うとき」に畳む。
- * ボタンは殻に頼むだけで、書く中身は殻の承認の窓が見せ、承認されたときだけ書く（D9）。
+ * デスクトップアプリの中では、書き込む先とバックアップの添え書きをボタンの横に常に出し、コマンドは「ターミナルで行うとき」に畳む。
+ * ボタンは Rust 側に頼むだけで、書く中身は Rust 側の承認のダイアログが見せ、承認されたときだけ書く（D9）。
  * ブラウザでは書き込まないので、ボタンを出さずに、その旨とコマンドを出す。
  */
 function IntegrationWrite(props: { card: IntegrationCard; desktop: boolean; extra?: ReactNode }) {
@@ -259,7 +259,7 @@ export function SettingsScreen(props: SettingsProps) {
   const summarizerDirty = claudeModel !== props.summaryClaudeModel || capNumber !== props.summaryHourlyCap;
   const engineName = (id: string) => (id === 'claude-headless' ? t('settings.summary.engine.claude.name') : id);
 
-  // 節を切り替えたら、頁をスクロールする枠の先頭へ戻す。前の節の途中の位置から始めない。
+  // 節を切り替えたら、ページをスクロールする枠の先頭へ戻す。前の節の途中の位置から始めない。
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -275,7 +275,7 @@ export function SettingsScreen(props: SettingsProps) {
     document.getElementById('settings-accounts')?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }, [props.focus, props.section, showAccounts]);
 
-  // ホームの準備の帯の「設定を開く」から来たときは、直す欄が見える所へ移り、淡い黄で一瞬目立たせる（検索から跳んだ行と同じ動き）。
+  // ホームの準備のバナーの「設定を開く」から来たときは、直す欄が見える所へ移り、淡い黄で一瞬目立たせる（検索から跳んだ行と同じ動き）。
   // パスの欄は入力欄へフォーカスも置く。互換の節は入力欄が無いので、移って目立たせるだけにする。
   // 節は目次から切り替えるとここへ入らない（focus が欄の名前でなくなる）。
   useEffect(() => {
@@ -405,7 +405,7 @@ export function SettingsScreen(props: SettingsProps) {
                 <CommandLine command={props.cloud.legacy.statusCommand} />
               </>
             ) : <p className="muted-p">{t('settings.cloud.off.lead')}</p>}
-            {/* 殻の中では、参加コードでの参加を節の中の段で行う（試作 B2）。クラウドの用意はターミナルのまま。 */}
+            {/* デスクトップアプリの中では、参加コードでの参加を節の中の段で行う（試作 B2）。クラウドの用意はターミナルのまま。 */}
             {member?.desktop ? (
               <>
                 <div className="btns">
@@ -519,12 +519,12 @@ export function SettingsScreen(props: SettingsProps) {
         {props.statusline?.scriptPath && (
           <>
             <div className="muted">{props.statusline.installed ? t('settings.integrations.statusline.installed') : t('settings.integrations.statusline.notInstalled')}</div>
-            {/* 殻の中では、書き込む先としてボタンの横に出す。 */}
+            {/* デスクトップアプリの中では、書き込む先としてボタンの横に出す。 */}
             {!props.integrations.desktop && <div className="faint mono">{props.statusline.scriptPath}</div>}
           </>
         )}
         {/* 追記されるスニペットの宛先はこのコマンドの --port で決まる。 */}
-        {/* 既定の 4177 のまま追記すると、別のポートで動かしているサーバには届かない。ボタンは殻のポートを渡すので、添えるのはコマンドの側だけである。 */}
+        {/* 既定の 4177 のまま追記すると、別のポートで動かしているサーバには届かない。ボタンは Rust 側のポートを渡すので、添えるのはコマンドの側だけである。 */}
         <IntegrationWrite card={props.integrations.statusline} desktop={props.integrations.desktop} extra={<div className="faint" style={{ marginTop: 4 }}>{t('settings.integrations.statusline.port')}</div>} />
       </section>
       {/* 包みは zsh のもので、Windows では作らない。Windows のサーバでは節ごと出さない。 */}
@@ -545,7 +545,7 @@ export function SettingsScreen(props: SettingsProps) {
           </div>
         )}
         {props.shell.state === null && <div className="faint" style={{ marginTop: 4 }}>{t('settings.common.loading')}</div>}
-        {/* 殻の中では、ボタンで殻に頼む。書くのは殻の承認の窓を経た CLI で、サーバと画面は書かない（D9）。 */}
+        {/* デスクトップアプリの中では、ボタンで Rust 側に頼む。書くのは Rust 側の承認のダイアログを経た CLI で、サーバと画面は書かない（D9）。 */}
         {props.integrations.desktop && (props.shell.state === 'off' || props.shell.state === 'on') && (
           <>
             {props.shell.state === 'on' && <div className="faint" style={{ marginTop: 8 }}>{t('settings.integrations.shell.installedHintApp')}</div>}

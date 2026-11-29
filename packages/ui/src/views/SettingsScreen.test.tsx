@@ -38,7 +38,7 @@ const updateProps = (over: Partial<SettingsProps['update']> = {}): SettingsProps
   ...over,
 });
 
-/** 連携の 3 枚のカードの書き込み。既定はブラウザ（殻が無い）の形。 */
+/** 連携の 3 枚のカードの書き込み。既定はブラウザ（Rust 側が無い）の形。 */
 const integrationsProps = (over: Partial<SettingsProps['integrations']> = {}): SettingsProps['integrations'] => ({
   desktop: false,
   mcp: { file: '/h/.claude.json', action: { target: 'mcp-install', label: '登録…', primary: true, disabled: false, running: false }, command: 'hangar mcp install' },
@@ -193,7 +193,7 @@ describe('設定の目次（S1）', () => {
     fireEvent.keyDown(rows[0]!, { key: 'End' });
     expect(rows[10]).toHaveFocus();
   });
-  it('節を切り替えたら、頁をスクロールする枠の先頭へ戻す', () => {
+  it('節を切り替えたら、ページをスクロールする枠の先頭へ戻す', () => {
     const scrollTo = vi.fn();
     const main = document.createElement('div');
     main.className = 'main';
@@ -236,7 +236,7 @@ describe('設定の一般', () => {
     expect([...document.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['言語', '通知を有効にする', '知らせ方', '他の PC の会話もサイドバーに出す', 'AI の英語を日本語で表示する', 'ターミナルアプリ', 'エディタ']);
     expect(screen.queryByRole('heading', { level: 3, name: 'ステータスの自動処理' })).toBeNull();
   });
-  it('帯のエディタの行から来たとき（focus が editor）は、エディタの欄を目立たせ、他のエディタを開いて始める', () => {
+  it('バナーのエディタの行から来たとき（focus が editor）は、エディタの欄を目立たせ、他のエディタを開いて始める', () => {
     const { unmount } = render(ui(at('general', { focus: 'editor' })));
     expect(document.getElementById('settings-field-editor')).toHaveAttribute('data-hit');
     expect(screen.getByRole('button', { name: /^他のエディタ/ })).toHaveAttribute('aria-expanded', 'true');
@@ -378,7 +378,7 @@ describe('設定のセッション', () => {
   describe('トランスクリプトの保持', () => {
     const bar = { nowLabel: 'いま 1.5 GB', projLabel: '10 年後に約 178 GB', freeLabel: '空き 400 GB', nowPct: 0.4, projPct: 44, warn: false };
     const retention = { days: 3650, options: [{ value: '30', label: '30 日' }, { value: '90', label: '90 日' }, { value: '365', label: '1 年' }, { value: '3650', label: '10 年' }], writable: true, reason: null, valueLabel: '10 年', bar, syncNote: true };
-    it('切り替えの帯で選ぶと確認を開き、今の値を押しても何も出さない', () => {
+    it('切り替えのバナーで選ぶと確認を開き、今の値を押しても何も出さない', () => {
       const onAction = vi.fn();
       render(ui(at('agentClaude', { retention }), onAction));
       expect(screen.getByText('会話を残す期間')).toBeInTheDocument();
@@ -392,7 +392,7 @@ describe('設定のセッション', () => {
       fireEvent.click(screen.getByRole('radio', { name: '10 年' }));
       expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'retention.edit' }));
     });
-    it('書けないときは帯を出さず、値と理由を出す', () => {
+    it('書けないときはバナーを出さず、値と理由を出す', () => {
       render(ui(at('agentClaude', { retention: { ...retention, days: 14, writable: false, reason: '組織の設定で管理されています', valueLabel: '14 日' } })));
       expect(screen.queryByRole('radio', { name: '1 年' })).toBeNull();
       expect(screen.getByText(/組織の設定で管理されています/)).toBeInTheDocument();
@@ -486,7 +486,7 @@ describe('設定のクラウド同期', () => {
     expect(screen.queryByText(/この PC だけで使用しています/)).toBeNull();
     expect(screen.getByRole('button', { name: '参加コードで参加' })).toBeInTheDocument();
   });
-  it('古い形式の帯は、題の行の右に「エージェントで調査…」を置き、帯の文を入れて調べさせる', () => {
+  it('古い形式のバナーは、題の行の右に「エージェントで調査…」を置き、バナーの文を入れて調べさせる', () => {
     const onAction = vi.fn();
     render(ui(at('cloud', { cloud: cloudProps({ configured: false, url: null, state: 'off', devices: [], legacy: { statusCommand: 'hangar cloud status', docUrl: 'https://example.test/d' } }) }), onAction));
     const band = screen.getByRole('alert');
@@ -495,7 +495,7 @@ describe('設定のクラウド同期', () => {
     expect(sent).toMatchObject({ op: 'cloudLegacy' });
     expect(sent.message).toMatch(/^クラウドの再構築が必要です\n/);
   });
-  it('印の無い未参加の PC には、再構築の帯を出さない', () => {
+  it('印の無い未参加の PC には、再構築のバナーを出さない', () => {
     render(ui(at('cloud', { cloud: cloudProps({ configured: false, url: null, state: 'off', devices: [], legacy: null }) })));
     expect(screen.queryByText('クラウドの再構築が必要です')).toBeNull();
     expect(screen.getByText(/この PC だけで使用しています/)).toBeInTheDocument();
@@ -647,7 +647,7 @@ describe('設定の連携', () => {
       Element.prototype.scrollIntoView = orig;
     }
   });
-  it('帯から来たとき（focus が tmux など）、その欄を淡い黄で目立たせて、入力欄へフォーカスを置く', () => {
+  it('バナーから来たとき（focus が tmux など）、その欄を淡い黄で目立たせて、入力欄へフォーカスを置く', () => {
     for (const [section, focus, label] of [['environment', 'tmux', 'tmux のパス'], ['agentClaude', 'claude', 'claude のパス'], ['sessions', 'workspace', '新しいディレクトリの作成先']] as const) {
       const { unmount } = render(ui(at(section, { focus })));
       const input = screen.getByLabelText(label);
@@ -788,10 +788,10 @@ describe('設定の連携', () => {
       expect(screen.getByRole('heading', { name: /^ステータスライン/ })).toBeInTheDocument();
     });
   });
-  describe('殻の中の連携（ボタンで殻に頼む）', () => {
+  describe('デスクトップアプリの中の連携（ボタンで Rust 側に頼む）', () => {
     const desktop = (over: Partial<SettingsProps['integrations']> = {}) => at('agentClaude', { integrations: integrationsProps({ desktop: true, ...over }) });
     const card = (name: RegExp) => within(screen.getByRole('heading', { name }).closest('section')!);
-    it('書き込む先とバックアップの添え書きをボタンの横に出し、押すと殻に頼む。コマンドは「ターミナルで行うとき」に畳む', () => {
+    it('書き込む先とバックアップの添え書きをボタンの横に出し、押すと Rust 側に頼む。コマンドは「ターミナルで行うとき」に畳む', () => {
       const onAction = vi.fn();
       render(ui(desktop(), onAction));
       const mcp = card(/^MCP/);
@@ -1096,7 +1096,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     // Codex の一覧は、Codex が統括のアプリのときに読む。
     expect(onAction).toHaveBeenCalledWith({ type: 'codex.options' });
   });
-  it('統括のアプリが opencode のときは、モデルの小窓（接続先ごとのまとまり）だけを出し、アカウントと effort のチップは出さない', () => {
+  it('統括のアプリが opencode のときは、モデルのポップオーバー（接続先ごとのまとまり）だけを出し、アカウントと effort のチップは出さない', () => {
     const onAction = vi.fn();
     const models = [{ id: 'lmstudio/qwen3.5-9b', label: 'Qwen3.5 9B', group: 'LM Studio', provider: 'lmstudio', tools: true, context: null, cost: null }];
     render(ui(atOrch({ orchestrator: orch({ agent: 'opencode', agents: ['claude-code', 'opencode'], model: '', effort: '', accounts: [], opencode: { model: '', models, providers: [{ id: 'lmstudio', name: 'LM Studio', where: 'device' }], defaultModel: null, pricesAt: null, fetchedAt: 1, reloading: false } }) }), onAction));
@@ -1546,7 +1546,7 @@ describe('Hangar について（更新）の節', () => {
     mountAt(at('about', { update: updateProps({ pending: { title: 'Hangar 1.5.0', detail: null, progress: { percent: 40, label: '40%' }, actions: [] } }) }));
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
   });
-  it('殻が updater を持たないとき（ブラウザ）は、更新の段の代わりにバージョンの行と 1 文だけを出す', () => {
+  it('Rust 側が updater を持たないとき（ブラウザ）は、更新の段の代わりにバージョンの行と 1 文だけを出す', () => {
     mountAt(at('about', { version: '0.3.0', update: updateProps({ supported: false }) }));
     const row = screen.getByText('バージョン 0.3.0').closest('.set-row')!;
     expect(row).toHaveTextContent('更新の確認はデスクトップアプリで行います。');
@@ -1556,7 +1556,7 @@ describe('Hangar について（更新）の節', () => {
     // 見出しの更新のバッジも出さない。
     expect(screen.getByRole('heading', { level: 2, name: /^Hangar について/ }).querySelector('.badge')).toBeNull();
   });
-  it('殻の中でもブラウザでも、更新の下に「この PC」の名前と ID を出し、agent-hangar の版の行は出さない', () => {
+  it('デスクトップアプリの中でもブラウザでも、更新の下に「この PC」の名前と ID を出し、agent-hangar の版の行は出さない', () => {
     for (const supported of [true, false]) {
       const { unmount } = render(ui(at('about', { version: '0.3.0', update: updateProps({ supported }) })));
       const pc = screen.getByRole('heading', { level: 3, name: 'この PC' }).closest('section')!;

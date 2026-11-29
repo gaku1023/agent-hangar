@@ -1,6 +1,6 @@
 name: Windows のインストーラを作る
 description: >-
-  NSIS のインストーラ（署名なし）を作り、静かに入れて同梱の hangar.cmd が動くことと、殻を起こすとサーバが応えることを見て、
+  NSIS のインストーラ（署名なし）を作り、静かに入れて同梱の hangar.cmd が動くことと、アプリ本体を起こすとサーバが応えることを見て、
   前の版の残りに見立てたファイルが入れ直しで消えることを見てから、静かに消し、何も残らないことを見る。
   ci と release の windows ジョブが同じ手順を使うためにここへまとめてある。
   呼ぶ前に checkout、Node 22、npm ci --ignore-scripts、Rust（target 入り）をそろえておく。
@@ -16,7 +16,7 @@ inputs:
     default: ''
   features:
     description: >-
-      殻の build に立てる cargo の feature（tauri build の --features）。ci は起動の試しの段のために boot-probe を渡す。
+      Rust 側の build に立てる cargo の feature（tauri build の --features）。ci は起動の試しの段のために boot-probe を渡す。
       release からは渡さない（配布の build では試験のための書き出しの口を効かせない）。
     required: false
     default: ''
@@ -90,7 +90,7 @@ runs:
         Add-Content -Path $env:GITHUB_OUTPUT -Value "sig=$env:SETUP.sig"
     # 管理者権限なし（ユーザー単位）で静かに入る。入った先の同梱の hangar.cmd が、Node を見つけて cli.mjs を動かす。
     # 入れた先は %LOCALAPPDATA%\Hangar（NSIS のユーザー単位の既定）。レイアウトを決め打ちしすぎないよう、hangar.cmd は探して使う。
-    # アプリ本体（殻）も一度起こし、同梱のサーバが /health に応えるところまで見てから止める。
+    # アプリ本体も一度起こし、同梱のサーバが /health に応えるところまで見てから止める。
     - name: 静かに入れ、同梱の hangar.cmd を動かし、静かに消す
       shell: pwsh
       env:
@@ -111,7 +111,7 @@ runs:
           return @($v -split ';' | Where-Object { $_.TrimEnd('\') -eq $bin }).Count -gt 0
         }
         if (-not (Test-BinOnPath)) { throw "入れても PATH に $bin が無い" }
-        # 殻が起動のたびに書くトーストの登録と絵を、殻を起こす前にここでも置く（殻が起きなくても消す側を確かめられるように）。
+        # Rust 側が起動のたびに書くトーストの登録と絵を、アプリ本体を起こす前にここでも置く（アプリ本体が起きなくても消す側を確かめられるように）。
         # 消したあとに残っていないことと、利用者のデータには触れないことを、消したあとで見る。
         $appKey = 'HKCU:\Software\Classes\AppUserModelId\dev.agent-hangar.hangar'
         $clsidKey = 'HKCU:\Software\Classes\CLSID\{1CE6AB2A-D79D-49F4-88B0-5A9E624A75E4}'
@@ -138,17 +138,17 @@ runs:
           $null = & $bash -c 'hangar no-such-command-for-ci' 2>&1
           if ($LASTEXITCODE -eq 0) { throw 'Git Bash の hangar が、知らない命令の終了コードを 0 にした' }
         } finally { $env:PATH = $savedPath }
-        # 入れた殻を起こし、殻が同梱のサーバを Node で起こして 127.0.0.1:4177 の /health が応えるまで待つ。
-        # 殻は resource_dir（Windows では \\?\ 付きの verbatim の形）から server.mjs のパスを作って Node に渡す。
+        # 入れたアプリ本体を起こし、Rust 側が同梱のサーバを Node で起こして 127.0.0.1:4177 の /health が応えるまで待つ。
+        # Rust 側は resource_dir（Windows では \\?\ 付きの verbatim の形）から server.mjs のパスを作って Node に渡す。
         # この経路は hangar.cmd では通らず、rc.1 は Node 22.20 以降でここが落ちて起動しなかった。
-        # 既に誰かが 4177 で応えていると、殻はそれを採って自分のサーバを起こさないので、先に空いていることを見る。
+        # 既に誰かが 4177 で応えていると、Rust 側はそれを採って自分のサーバを起こさないので、先に空いていることを見る。
         $health = 'http://127.0.0.1:4177/health'
         $busy = $false
         try { Invoke-RestMethod -Uri $health -TimeoutSec 2 | Out-Null; $busy = $true } catch { }
-        if ($busy) { throw '殻を起こす前から 4177 が応えている' }
+        if ($busy) { throw 'アプリ本体を起こす前から 4177 が応えている' }
         $exe = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -ne 'uninstall.exe' } | Select-Object -First 1
-        if (-not $exe) { throw '殻の exe が入っていない' }
-        # 殻は Node を公式の入れ先（%ProgramFiles%\nodejs）から PATH より先に探すので、放っておくとランナーに初めから入っている Node を使う。
+        if (-not $exe) { throw 'アプリ本体の exe が入っていない' }
+        # Rust 側は Node を公式の入れ先（%ProgramFiles%\nodejs）から PATH より先に探すので、放っておくとランナーに初めから入っている Node を使う。
         # その版が 22.20 より古いと、verbatim のパスで落ちる回帰をこの段では捕まえられない。
         # 一時のホームの settings.json の nodePath で setup-node の Node（22 の最新）を指す。利用者のデータの置き場は使わない。
         $node = (Get-Command node).Source
@@ -166,7 +166,7 @@ runs:
             Start-Sleep -Seconds 1
           }
         } finally {
-          # 殻を止める。サーバと孫は殻のジョブに入っていて、殻が消えるとジョブごと止まる（winjob.rs）。
+          # アプリ本体を止める。サーバと孫は Rust 側のジョブに入っていて、アプリ本体が消えるとジョブごと止まる（winjob.rs）。
           if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
           $app.WaitForExit(15000) | Out-Null
           $gone = (Get-Date).AddSeconds(20)
@@ -174,15 +174,15 @@ runs:
           $log = Join-Path $tmpHome 'desktop.log'
           if (Test-Path $log) { Get-Content $log -Tail 40 }
         }
-        if (-not $ok) { throw "殻を起こしても $health が応えなかった（殻の終了: $($app.HasExited)）" }
-        # 殻が実際に使った Node を desktop.log の起動の行から読み、版を印字して 22.20 以上であることを確かめる。
+        if (-not $ok) { throw "アプリ本体を起こしても $health が応えなかった（アプリ本体の終了: $($app.HasExited)）" }
+        # Rust 側が実際に使った Node を desktop.log の起動の行から読み、版を印字して 22.20 以上であることを確かめる。
         $m = [regex]::Match((Get-Content $log -Raw), '\[desktop\] node (.+) server ')
-        if (-not $m.Success) { throw '殻が使った Node が desktop.log に出ていない' }
+        if (-not $m.Success) { throw 'Rust 側が使った Node が desktop.log に出ていない' }
         $used = $m.Groups[1].Value.Trim()
         $v = (& $used --version | Out-String).Trim()
-        "殻が使った Node: $used $v"
-        if ($used -ne $node) { throw "殻が nodePath の Node を使っていない（使ったのは ${used}、指したのは ${node}）" }
-        if ([version]$v.TrimStart('v') -lt [version]'22.20.0') { throw "殻が使った Node $v は 22.20 より古く、verbatim のパスの回帰を捕まえられない" }
+        "Rust 側が使った Node: $used $v"
+        if ($used -ne $node) { throw "Rust 側が nodePath の Node を使っていない（使ったのは ${used}、指したのは ${node}）" }
+        if ([version]$v.TrimStart('v') -lt [version]'22.20.0') { throw "Rust 側が使った Node $v は 22.20 より古く、verbatim のパスの回帰を捕まえられない" }
         # 更新は、前の版にしか無いファイル（名前に指紋の付いた UI の assets）を消さない。
         # 前の版の残りに見立てた偽のファイルを置いて入れ直し、入れるときのフック（hooks.nsh の NSIS_HOOK_PREINSTALL）が同梱サーバの置き場を一度空にすることを見る。
         $stale = @('server\ui\assets\index-ciStale0.js', 'server\ui\assets\index-ciStale0.css', 'server\ci-stale.txt') | ForEach-Object { Join-Path $dir $_ }

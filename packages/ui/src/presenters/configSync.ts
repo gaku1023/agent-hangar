@@ -210,7 +210,7 @@ export type ConfigReviewDialogProps = {
   awaiting: number; conflicts: number;
   entries: ConfigApplyOrderEntryIn[];
   working: boolean;
-  /** 殻があるか。無ければ、適用の指示書を書いたあと、ターミナルで hangar config apply を実行する。 */
+  /** デスクトップアプリがあるか。無ければ、適用の指示書を書いたあと、ターミナルで hangar config apply を実行する。 */
   native: boolean;
   /** 絞り込みのチップ（4B）。項目のある対象だけを、保留を除いた件数つきで並べる。 */
   targets: { id: ReviewTarget; label: string; count: number }[];
@@ -395,7 +395,7 @@ export function presentConfigDialog(state: State, store: Store): ConfigDialogPro
 
 // ---- 設定の節の「設定を同期」 ----
 
-export type ConfigBackupRowProps = { name: string; /** 世代の対象（claude、codex、opencode、agents-skills）。Claude の世代は claude。 */ target: string; /** 対象の名前（同じ時刻の世代が対象ごとにあるので、行に出す）。 */ targetLabel: string; when: string; files: string; /** 殻が無いときに、ターミナルで戻すコマンド。 */ command: string };
+export type ConfigBackupRowProps = { name: string; /** 世代の対象（claude、codex、opencode、agents-skills）。Claude の世代は claude。 */ target: string; /** 対象の名前（同じ時刻の世代が対象ごとにあるので、行に出す）。 */ targetLabel: string; when: string; files: string; /** デスクトップアプリが無いときに、ターミナルで戻すコマンド。 */ command: string };
 export type ConfigHeldRowProps = { id: string; label: string; /** memory をプロジェクトごとにまとめた行の件数。ほかは null。 */ count: number | null; reason: string };
 export type ConfigSyncSectionProps = {
   /** クラウドに参加していない（または、新しい実装を知らない古いサーバ）。スイッチを押せない。 */
@@ -405,7 +405,7 @@ export type ConfigSyncSectionProps = {
   workerPending: boolean;
   lastSent: string | null;
   native: boolean;
-  /** 適用の待ち（指示書がある）。殻が無いときに打つコマンドと、いつ書かれたか。 */
+  /** 適用の待ち（指示書がある）。デスクトップアプリが無いときに打つコマンドと、いつ書かれたか。 */
   order: { count: number; when: string; command: string } | null;
   incoming: { count: number; from: string | null };
   /** 適用外の変更（保留）。count は行の下のリンクの件数、rows は開いたときの一覧（memory はプロジェクトごとに 1 行）。 */

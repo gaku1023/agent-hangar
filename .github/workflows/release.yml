@@ -168,10 +168,10 @@ jobs:
           set -- apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos/Hangar.app
           if [ "$HAS_MACOS_SIGN" = true ]; then set -- "$@" --expect-signed; fi
           bash apps/desktop/scripts/repack-updater-macos.sh verify "$@"
-      # 署名した .app を起こし、殻が同梱のサーバを起こして本当の画面へ移ることを確かめる（apps/desktop/scripts/ci-boot-normal-macos.sh）。
+      # 署名した .app を起こし、Rust 側が同梱のサーバを起こして本当の画面へ移ることを確かめる（apps/desktop/scripts/ci-boot-normal-macos.sh）。
       # ci の desktop ジョブと同じ台本で、配る .app そのもの（署名の後、dmg の前）を見る。写しを起こすので、配る .app には触らない。
       # 起動画面の書き出し（HANGAR_BOOT_PROBE）は必須にしないので、配布の build から書き出しの口を外しても落ちない。
-      - name: 署名した .app で、殻が同梱のサーバを起こし、本当の画面へ移る
+      - name: 署名した .app で、Rust 側が同梱のサーバを起こし、本当の画面へ移る
         timeout-minutes: 4
         run: bash apps/desktop/scripts/ci-boot-normal-macos.sh --node "$(command -v node)" apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos/Hangar.app "$RUNNER_TEMP/boot-normal-macos"
       # ditto で作った zip は Finder の展開でも .app の属性（署名を含む）が保たれる。
@@ -247,7 +247,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
   # Windows 11 の x64 だけ。署名はしない（利用者の決定）。
-  # 作る手順は ci の windows ジョブと同じ composite action（.github/actions/windows-installer）で、静かに入れて同梱の hangar.cmd が動くところと、殻を起こすとサーバが応えるところまで見る。
+  # 作る手順は ci の windows ジョブと同じ composite action（.github/actions/windows-installer）で、静かに入れて同梱の hangar.cmd が動くところと、アプリ本体を起こすとサーバが応えるところまで見る。
   # npm test は回さない。psmux を相手にする試験は ci の windows-test ジョブが main の同じコミットで回していて、それが成功したことを plan が確かめている。
   # タグと版の照合は plan ジョブが行い、合わなければここまで来ない。
   windows:
@@ -360,7 +360,7 @@ jobs:
             exit 1
           fi
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
-  # Linux（x64 と arm64、glibc）の tar。サーバーだけを常駐させる配布物で、殻（Tauri）は無い。署名はしない。
+  # Linux（x64 と arm64、glibc）の tar。サーバーだけを常駐させる配布物で、Rust 側（Tauri）は無い。署名はしない。
   # tar には、このランナーの Node（setup-node の公式の Node）の実行ファイルを同梱する（install.sh は Node を別に入れさせない）。
   # 作る手順は ci の linux-package ジョブと同じで、入れて、サーバーを起こし、画面とネイティブが読めるところまで見る（apps/desktop/scripts/smoke-linux.sh）。
   # npm test は回さない。Linux の試験は ci の check と check-2 が main の同じコミットで回していて、それが成功したことを plan が確かめている。

@@ -1,8 +1,8 @@
 // CI の「Node の無い機械で、読み込み画面が失敗のカードに切り替わる」段の判定。macOS と Windows の台本（ci-boot-probe-*）が呼ぶ。
-// 殻は HANGAR_BOOT_PROBE を持って起きると、起動画面が描いた様子をそのファイルへ書く（src-tauri/src/bootprobe.rs、loading/boot.js の report）。
+// Rust 側は HANGAR_BOOT_PROBE を持って起きると、起動画面が描いた様子をそのファイルへ書く（src-tauri/src/bootprobe.rs、loading/boot.js の report）。
 // ここはそのファイルを読み、カードが出て、種類と詳細が期待どおりになるまで待つ。
 // 使い方:
-//   node --experimental-strip-types scripts/boot-probe-check.ts wait <ファイル> --kind <種類> --detail <正規表現> --timeout <秒> [--pid <殻の pid>]
+//   node --experimental-strip-types scripts/boot-probe-check.ts wait <ファイル> --kind <種類> --detail <正規表現> --timeout <秒> [--pid <アプリ本体の pid>]
 //     通れば 0、落ちれば 1、使い方が違えば 2 で終わる。最後に読んだ様子を標準出力に書く。
 // CI の段は npm ci の後でなくても動くよう、Node が型を剥がすだけで動く書き方（import は node: だけ）にしておく。
 import fs from 'node:fs';
@@ -20,15 +20,15 @@ const fail = (message: string): Verdict => ({ done: true, ok: false, message });
 
 /** 書き出されたファイルの中身（無ければ null）を判定する。カードが出るまでは done が偽である。 */
 export function judge(raw: string | null, want: Want): Verdict {
-  if (raw === null) return wait('頁はまだ何も書いていない');
+  if (raw === null) return wait('ページはまだ何も書いていない');
   let d: Partial<Drawn>;
   try {
     d = JSON.parse(raw) as Partial<Drawn>;
   } catch {
     return wait('書き出しを読めない');
   }
-  if (d.level === 'ready') return fail('頁は読み込みが終わった合図を描いた。殻が Node を見つけて、サーバーが起きている');
-  if (d.level !== 'error') return wait('頁は待っている間の画面のまま');
+  if (d.level === 'ready') return fail('ページは読み込みが終わった合図を描いた。Rust 側が Node を見つけて、サーバーが起きている');
+  if (d.level !== 'error') return wait('ページは待っている間の画面のまま');
   const wrong: string[] = [];
   if (d.card !== true) wrong.push('カードが見えていない');
   if (!d.title) wrong.push('カードの見出しが空');
@@ -38,7 +38,7 @@ export function judge(raw: string | null, want: Want): Verdict {
   return { done: true, ok: true, message: `カードが出た（${d.title}）` };
 }
 
-/** 殻がまだ生きているか。 */
+/** アプリ本体がまだ生きているか。 */
 function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -92,7 +92,7 @@ async function main(argv: string[]): Promise<number> {
       // 終わる間際に書いたものを拾い直す。
       raw = read(a.file);
       v = judge(raw, a.want);
-      if (!v.done) v = fail(`カードが出る前に殻が終わった（${v.message}）`);
+      if (!v.done) v = fail(`カードが出る前にアプリ本体が終わった（${v.message}）`);
       break;
     }
     if (Date.now() >= deadline) {

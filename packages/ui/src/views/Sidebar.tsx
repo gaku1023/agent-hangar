@@ -29,7 +29,7 @@ const NAV_ICON: Record<string, IconName> = { home: 'home', projects: 'projects',
 
 /**
  * 項目に添える入力待ちの数。
- * 開いた帯では項目の右端の錠剤、畳んだ帯ではアイコンの右上の丸になる（base.css の .nav-count）。
+ * 開いたサイドバーでは項目の右端の錠剤、畳んだサイドバーではアイコンの右上の丸になる（base.css の .nav-count）。
  * 数は入力待ちに未読の合計を足したもので、0 から増えたら伸びて出て、増えたら跳ね、0 に戻ったら畳んで消える（CountBubble）。
  * 見えるのは数字だけなので、読み上げには何の数かを添える。
  */
@@ -43,8 +43,8 @@ function NavCount(props: { n: number; waiting?: number; unread?: number }) {
 }
 
 /**
- * 予定の下の「統括」の行。押すと統括の柱を開閉する（右下の丸と同じ動き）。
- * 右に統括の状態の丸（色は柱の丸と同じ tone）と、判断待ちと未読の数のバッジ。畳んだ帯ではアイコンだけになる（base.css）。
+ * 予定の下の「統括」の行。押すと統括のパネルを開閉する（右下の丸と同じ動き）。
+ * 右に統括の状態の丸（色はパネルの丸と同じ tone）と、判断待ちと未読の数のバッジ。畳んだサイドバーではアイコンだけになる（base.css）。
  */
 function OrchestratorNavRow(props: { orch: OrchestratorNavProps }) {
   const { orch } = props;
@@ -84,7 +84,7 @@ export function nudgeId(ids: string[], id: string, delta: -1 | 1): string[] {
  */
 const DRAG_SLOP = 4;
 
-/** 浮いた行が、両端の席より先へ出られる幅（px）。端に当たったことを、止まる手応えで見せる。 */
+/** 浮いた行が、両端の位置より先へ出られる幅（px）。端に当たったことを、止まる手応えで見せる。 */
 const DRAG_OVERSHOOT = 8;
 
 /** 並べ替えで行を指す id。薄い起動元は rep（動いている最初の子孫）を使う。 */
@@ -109,19 +109,19 @@ function treeOf(rows: SideLiveRow[]): RowNode[] {
 type Press = { id: string; pointer: number; x: number; y: number; active: boolean; cancelled: boolean };
 
 /**
- * 並べ替えの途中の形（5A）。席の添字は持たず、行の id で持つ。途中で一覧の行が増えたり消えたりしても、指す行を取り違えないためである。
- * held はポインタに付いている間で、from0 は掴んだときの席、pointerDy は押した点からのポインタの縦のずれである。
- * settle は離して空いた席へ収まる間（取り消しなら元の席へ戻る間）で、target の行の前（before）か後ろへ入る。target が null なら元の席へ戻る。
- * pitch は行の間隔（開いた帯 30px、畳んだ帯 26px）。
+ * 並べ替えの途中の形（5A）。位置の添字は持たず、行の id で持つ。途中で一覧の行が増えたり消えたりしても、指す行を取り違えないためである。
+ * held はポインタに付いている間で、from0 は掴んだときの位置、pointerDy は押した点からのポインタの縦のずれである。
+ * settle は離して空いた位置へ収まる間（取り消しなら元の位置へ戻る間）で、target の行の前（before）か後ろへ入る。target が null なら元の位置へ戻る。
+ * pitch は行の間隔（開いたサイドバー 30px、畳んだサイドバー 26px）。
  */
 type Sort =
   | { phase: 'held'; id: string; from0: number; pointerDy: number; pitch: number }
   | { phase: 'settle'; id: string; target: string | null; before: boolean; pitch: number };
 
-/** いまの行の並びでの、並べ替えの席。from は掴んだ行の席、to は入る席、dy は浮いた行の縦のずれ。掴んだ行か指した行が無ければ null。 */
+/** いまの行の並びでの、並べ替えの位置。from は掴んだ行の位置、to は入る位置、dy は浮いた行の縦のずれ。掴んだ行か指した行が無ければ null。 */
 type SortAt = { from: number; to: number; dy: number; pitch: number };
 
-/** 掴んだ行の縦のずれから、入る席を決める。両端の先へは出さない。 */
+/** 掴んだ行の縦のずれから、入る位置を決める。両端の先へは出さない。 */
 function sortSlot(from: number, n: number, pitch: number, rawDy: number): { to: number; dy: number } {
   const dy = Math.max(-from * pitch - DRAG_OVERSHOOT, Math.min((n - 1 - from) * pitch + DRAG_OVERSHOOT, rawDy));
   const to = Math.max(0, Math.min(n - 1, Math.round(from + dy / pitch)));
@@ -129,8 +129,8 @@ function sortSlot(from: number, n: number, pitch: number, rawDy: number): { to: 
 }
 
 /**
- * 並べ替えの途中の形を、いまの行の並び（rowIds）の席へ引き直す。描くたびに呼ぶ。
- * 掴んでいる間に前の行が消えたり増えたりすると、掴んだ行の席が動くので、その分だけずれを足してポインタに付いたままにする。
+ * 並べ替えの途中の形を、いまの行の並び（rowIds）の位置へ引き直す。描くたびに呼ぶ。
+ * 掴んでいる間に前の行が消えたり増えたりすると、掴んだ行の位置が動くので、その分だけずれを足してポインタに付いたままにする。
  */
 function sortAt(s: Sort, rowIds: string[]): SortAt | null {
   const from = rowIds.indexOf(s.id);
@@ -142,7 +142,7 @@ function sortAt(s: Sort, rowIds: string[]): SortAt | null {
   return { from, to, dy: (to - from) * s.pitch, pitch: s.pitch };
 }
 
-/** 並べ替えの途中で、席 j の行をずらす幅。掴んだ行が通り過ぎた行は、行の間隔だけ逆へよける。 */
+/** 並べ替えの途中で、位置 j の行をずらす幅。掴んだ行が通り過ぎた行は、行の間隔だけ逆へよける。 */
 function shiftOf(a: SortAt, j: number): number {
   if (j === a.from) return a.dy;
   if (a.from < a.to && j > a.from && j <= a.to) return -a.pitch;
@@ -151,18 +151,18 @@ function shiftOf(a: SortAt, j: number): number {
 }
 
 /**
- * 「実行中」の 1 つのグループの行の一覧。並べ替えはこの一覧の中だけで行い、sidebar.order にはこのグループの行の並びを渡す（覚えた並びの、その行の席だけが入れ替わる）。
+ * 「実行中」の 1 つのグループの行の一覧。並べ替えはこの一覧の中だけで行い、sidebar.order にはこのグループの行の並びを渡す（覚えた並びの、その行の位置だけが入れ替わる）。
  * 行を押すとそのセッションへ移る。行を掴んで上下に動かすと並べ替えられ、並びは端末が覚える（sidebar.order）。
  * 掴んで動かすのは、HTML のドラッグ（draggable と dragover と drop）ではなく、ポインタのイベントで作る。
- * デスクトップのアプリ（Tauri）は、Finder からファイルを落とすために窓のドラッグを殻で受けており、窓の中のドラッグでも dragover と drop が画面へ届かないからである。
+ * デスクトップのアプリ（Tauri）は、Finder からファイルを落とすためにウィンドウのドラッグを Rust 側で受けており、ウィンドウの中のドラッグでも dragover と drop が画面へ届かないからである。
  * 押してから DRAG_SLOP を越えて動いたら並べ替えに入り、離したあとの click では行を開かない。
  * 並べ替えの間は、掴んだ行が浮いてポインタに付き（data-lift）、ほかの行は入る場所に合わせて滑ってよける（5A、base.css）。
- * 離すと空いた席へ収まってから並びを確定する。Esc とポインタの取り消しでは、同じ動きで元の席へ戻る。
+ * 離すと空いた位置へ収まってから並びを確定する。Esc とポインタの取り消しでは、同じ動きで元の位置へ戻る。
  * 確定は離したときに指した行の id で行い、途中で掴んだ行か指した行が一覧から消えたら、並べ替えを捨てる。
  * 並べ替えの間は、⌥↑↓、.、右クリックを受けない。
  * キーボードでは、行に焦点があるときに ⌥↑ と ⌥↓ で 1 つずつ動かす。
  * 動かすのは行だけで、グループの見出しは動かない。並べ替えの途中の形は、ここだけで持つ。グループを動かしている間（blocked）は行を掴まない。
- * 畳んだ帯では点だけを縦に並べ、名前は title に持つ（base.css）。
+ * 畳んだサイドバーでは点だけを縦に並べ、名前は title に持つ（base.css）。
  * 行を右クリックするか、行に焦点があるときに . を押すと、その行のセッションのメニュー（1A）を出す。中身は一覧の行の「⋯」と同じである（views/sessionMenu.tsx）。
  * メニューそのものは節（LiveSection）が 1 つだけ持ち、開いている行には印（data-menu）を付けて、どの行のものかを見せる。
  */
@@ -207,13 +207,13 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
   const tops = props.rows.filter((r) => !r.depth);
   const shapedLive = { rows: tops, ids: tops.map(sidOf) };
   const liveNow = useRef(shapedLive);
-  // 窓の Esc から呼ぶ、いまの描画の settle。
+  // ウィンドウの Esc から呼ぶ、いまの描画の settle。
   const settleRef = useRef<(cancel: boolean) => void>(() => {});
   liveNow.current = shapedLive;
   useEffect(() => () => { if (settleTimer.current) clearTimeout(settleTimer.current); }, []);
   // 並べ替えで離した直後の click を 1 回だけ飲み込む。
   const swallowClick = useRef(false);
-  // いまの行の並びでの席。描くたびに id から引き直す。
+  // いまの行の並びでの位置。描くたびに id から引き直す。
   const rowIds = shapedLive.ids;
   const at = sort ? sortAt(sort, rowIds) : null;
   // できごとで起こした会話の行は、Active に入るときに 1 度だけ地を光らせる（#563 の E4）。
@@ -239,14 +239,14 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
     if (overBody.current) { paneDrag.cancel(); setOverBody(false); }
     setSort(null);
   }, [sortGone]);
-  // 並べ替えの途中の Esc は、並べ替えをやめて元の席へ戻す。離すまでの記録は残し、離したあとの click を飲み込む。
-  // 窓で受けるのは、WebKit（Safari と Tauri の殻）がリンクを押しても焦点を移さず、行が Esc を受け取らないからである。
+  // 並べ替えの途中の Esc は、並べ替えをやめて元の位置へ戻す。離すまでの記録は残し、離したあとの click を飲み込む。
+  // ウィンドウで受けるのは、WebKit（Safari と Tauri アプリ）がリンクを押しても焦点を移さず、行が Esc を受け取らないからである。
   const holding = sort?.phase === 'held';
   useEffect(() => {
     if (!holding) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || !press.current?.active) return;
-      // ほかの Esc の受け手（ダイアログの殻、ポップオーバー、Root の overlay.close、後から窓に付いた捕捉）へは届かせない。
+      // ほかの Esc の受け手（ダイアログの枠、ポップオーバー、Root の overlay.close、後からウィンドウに付いた捕捉）へは届かせない。
       // 届くと、並べ替えを取り消したのと同じ打鍵で、ダイアログを閉じたり画面を戻したりしてしまう。
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -259,7 +259,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
   }, [holding]);
   const live = shapedLive;
   /**
-   * 浮いた行を、空いた席（取り消しなら元の席）へ --dur-fast で収め、収まってから並びを確定する。
+   * 浮いた行を、空いた位置（取り消しなら元の位置）へ --dur-fast で収め、収まってから並びを確定する。
    * 確定（sidebar.order）と浮きを外すのを 1 回の描画にまとめ、行が入れ替わる前後でちらつかせない。
    * reduced motion では長さが 0 なので、待たずにその場で確定する。
    */
@@ -292,7 +292,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
   const onPointerDown = (e: PointerEvent, r: SideLiveRow) => {
     // 右ボタンと control を押しながらの押し下げは、メニューを出すためのものなので掴まない。
     if (e.button !== 0 || e.ctrlKey || e.isPrimary === false) return;
-    // 開閉の席（子を持つ行の丸の席）を押したときは掴まない。
+    // 開閉の位置（子を持つ行の丸の位置）を押したときは掴まない。
     if ((e.target as HTMLElement).closest?.('.side-live-seat button')) return;
     // 収まる途中の行は、収まりきるまで掴み直さない。グループを動かしている間も掴まない。
     if (sortNow.current || props.blocked || props.static) return;
@@ -308,7 +308,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
       p.active = true;
       // 掴んだ行の外へ出ても動きと離したことを受け取れるよう、ポインタをこの行に捕まえる。
       try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* 捕まえられなくても、行の上にいる間は動く */ }
-      // 行の間隔は、並んだ行の上端の差で測る。開いた帯と畳んだ帯で行の高さが違うからである。
+      // 行の間隔は、並んだ行の上端の差で測る。開いたサイドバーと畳んだサイドバーで行の高さが違うからである。
       const boxes = [...list.current?.querySelectorAll<HTMLElement>(':scope > li:not([data-leaving]) > .side-live-row') ?? []].map((el) => el.getBoundingClientRect());
       const first = boxes[0];
       const last = boxes[boxes.length - 1];
@@ -323,13 +323,13 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
       const row = live.rows.find((r) => sidOf(r) === p.id);
       if (!overBody.current) setOverBody(true);
       paneDrag.move({ kind: 'session', sessionId: row?.id ?? p.id, name: row?.name ?? '', live: row?.live ?? null }, e.clientX, e.clientY);
-      // 席に残して並べ替えのずれは 0 に戻す。
+      // 位置に残して並べ替えのずれは 0 に戻す。
       if (!sort || s.pointerDy !== 0) setSort({ ...s, pointerDy: 0 });
       return;
     }
     if (overBody.current) { paneDrag.cancel(); setOverBody(false); }
     const next: Sort = { ...s, pointerDy: e.clientY - p.y };
-    // 席もずれも変わらなければ描き直さない（両端の先で止まっている間など）。掴んだ最初の動きは、まだ描いていないので描く。
+    // 位置もずれも変わらなければ描き直さない（両端の先で止まっている間など）。掴んだ最初の動きは、まだ描いていないので描く。
     const was = sortAt(s, rowIds);
     const now = sortAt(next, rowIds);
     if (sort && was && now && was.to === now.to && was.dy === now.dy) { sortNow.current = next; return; }
@@ -345,7 +345,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
     setTimeout(() => { swallowClick.current = false; }, 0);
     if (p.cancelled) return;
     if (overBody.current) {
-      // 本体の上で離した：落とせる所なら pane.open を出し、並びは変えない（元の席へ収める）。
+      // 本体の上で離した：落とせる所なら pane.open を出し、並びは変えない（元の位置へ収める）。
       const hit = paneDrag.finish();
       setOverBody(false);
       if (hit) emit({ type: 'pane.open', sessionId: live.rows.find((r) => sidOf(r) === p.id)?.id ?? p.id, target: hit.target, side: hit.side });
@@ -392,7 +392,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
     const nest = r.nest;
     const shift = top !== null && at && !m.leaving ? shiftOf(at, top) : 0;
     const lift = top !== null && at && sort?.id === sidOf(r) ? sort.phase : undefined;
-    // 浮いた行には、元の席でも 0 を明示して持たせる（戻る動きの行き先が 0 であるため）。
+    // 浮いた行には、元の位置でも 0 を明示して持たせる（戻る動きの行き先が 0 であるため）。
     const style: CSSProperties | undefined = lift || shift ? { translate: `0 ${shift}px` } : undefined;
     // 子の列を持つ行は、列ごと動かすので、ずらしは行ではなく li に掛ける。
     const withKids = node.kids.length > 0;
@@ -406,7 +406,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
           onClick={(e) => onClick(e, r)} onKeyDown={(e) => onKeyDown(e, r)}
           onContextMenu={(e) => { e.preventDefault(); if (sortNow.current) return; setMenu({ id: r.id, at: { top: e.clientY, bottom: e.clientY, left: e.clientX, width: 0 } }); }}
           onPointerDown={(e) => onPointerDown(e, r)} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
-          {/* 子を持つ行は、乗せたとき（と焦点のあるとき）だけ、丸の席が開閉の印に替わる。押すと子の列を開閉し、行の他の所は今まで通りセッションへ移る。 */}
+          {/* 子を持つ行は、乗せたとき（と焦点のあるとき）だけ、丸の位置が開閉の印に替わる。押すと子の列を開閉し、行の他の所は今まで通りセッションへ移る。 */}
           <span className="side-live-seat" data-fold={nest ? 'true' : undefined}>
             {r.ctx && <ContextRing gauge={r.ctx} />}
             <StatusDot status={r.live} aside={r.aside} reason={r.reason} />
@@ -443,7 +443,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
 }
 
 /**
- * グループを並べ替える途中の形。行の並べ替え（Sort）と同じく、held はポインタに付いている間、settle は離して空いた席（取り消しなら元の席）へ収まる間である。
+ * グループを並べ替える途中の形。行の並べ替え（Sort）と同じく、held はポインタに付いている間、settle は離して空いた位置（取り消しなら元の位置）へ収まる間である。
  * boxes は掴んだときに測ったグループの上端と高さ。グループの高さはまちまちなので、行のように 1 つの間隔では足りない。
  */
 type GroupBox = { top: number; height: number };
@@ -455,7 +455,7 @@ type GroupSort =
 const groupGap = (boxes: GroupBox[]) => (boxes.length > 1 ? boxes[1]!.top - boxes[0]!.top - boxes[0]!.height : 0);
 
 /**
- * 掴んだグループの縦のずれから、入る席と浮いたグループのずれを決める。両端の先へは DRAG_OVERSHOOT までしか出さない。収まる間は、入る席までのずれを返す。
+ * 掴んだグループの縦のずれから、入る位置と浮いたグループのずれを決める。両端の先へは DRAG_OVERSHOOT までしか出さない。収まる間は、入る位置までのずれを返す。
  * 下へ動かすときは掴んだグループの下の端、上へ動かすときは上の端が、相手の真ん中を越えたら、相手を越えたとみなす。
  * 真ん中同士で比べると、行の多い背の高いグループは、端まで動かしても低いグループの真ん中に届かず、下へ動かせなかった（2026-10-24）。
  */
@@ -478,7 +478,7 @@ function groupSlot(g: GroupSort): { to: number; dy: number } {
   return { to: from + down - up, dy };
 }
 
-/** 並べ替えの途中で、席 j のグループをずらす幅。掴んだグループが通り過ぎたグループは、掴んだグループの高さ分だけ逆へよける。 */
+/** 並べ替えの途中で、位置 j のグループをずらす幅。掴んだグループが通り過ぎたグループは、掴んだグループの高さ分だけ逆へよける。 */
 function groupShift(g: GroupSort, j: number): number {
   const { to, dy } = groupSlot(g);
   if (j === g.from) return dy;
@@ -535,7 +535,7 @@ function LiveSection(props: { live: SideLiveProps }) {
     const moved = [...pinIds.filter((id) => !lastPins.current.includes(id)), ...lastPins.current.filter((id) => !pinIds.includes(id))];
     lastPins.current = pinIds;
     const before = section.current && motionOn(section.current) ? measureRows(section.current) : null;
-    // 元の席が見えていて、移った先でも見える行があるときだけ滑らせる。止まった会話を一覧の画面から留めたときなどは、ふつうの出入りにする。
+    // 元の位置が見えていて、移った先でも見える行があるときだけ滑らせる。止まった会話を一覧の画面から留めたときなどは、ふつうの出入りにする。
     if (before && moved.some((id) => before.has(id) && (pinIds.includes(id) || live.rows.some((r) => r.id === id)))) {
       flight.current = { before, moved };
       pinFlight.instant = true;
@@ -558,7 +558,7 @@ function LiveSection(props: { live: SideLiveProps }) {
   };
   /**
    * グループをこの順に並べた並びを覚える。いまの並びと同じなら何もしない。
-   * 止まった会話の席（seats）もグループといっしょに動かす。動いている行だけを動かすと、止まった席でグループの順が決まったままになるからである。
+   * 止まった会話の位置（seats）もグループといっしょに動かす。動いている行だけを動かすと、止まった位置でグループの順が決まったままになるからである。
    */
   const order = (groups: SideLiveGroup[]) => {
     const liveIds = (g: SideLiveGroup) => g.rows.filter((r) => !r.dim).map((r) => r.id);
@@ -566,7 +566,7 @@ function LiveSection(props: { live: SideLiveProps }) {
     const now = liveNow.current.groups.flatMap((g) => { const live = liveIds(g); return g.seats ? [...g.seats, ...live.filter((id) => !g.seats!.includes(id))] : live; });
     if (ids.some((id, i) => id !== now[i])) emit({ type: 'sidebar.order', ids });
   };
-  /** 浮いたグループを空いた席（取り消しなら元の席）へ --dur-fast で収め、収まってからグループの順を確定する。行の settle と同じ組み立てである。 */
+  /** 浮いたグループを空いた位置（取り消しなら元の位置）へ --dur-fast で収め、収まってからグループの順を確定する。行の settle と同じ組み立てである。 */
   const gsettle = (cancel: boolean) => {
     const g = gsortNow.current;
     if (!g || g.phase !== 'held') return;
@@ -575,7 +575,7 @@ function LiveSection(props: { live: SideLiveProps }) {
     const finish = () => {
       gtimer.current = null;
       if (gsortNow.current !== next) return;
-      // 確定は最新のグループで組み立てる。収まる間にグループが増減しても、掴んだグループを入る席へ移すだけにする。
+      // 確定は最新のグループで組み立てる。収まる間にグループが増減しても、掴んだグループを入る位置へ移すだけにする。
       const groups = [...liveNow.current.groups];
       const from = groups.findIndex((x) => x.key === next.key);
       flushSync(() => {
@@ -715,7 +715,7 @@ export function Sidebar(props: { nav: NavItem[]; foot: NavItem[]; collapsed: boo
   const [first, ...rest] = props.nav;
   return (
     <nav id="sidebar" className="sidebar" aria-label={t('sidebar.nav.label')}>
-      {/* ロゴはヘッダへ移した。開閉のボタンは、開いた帯では最初の項目（ホーム）の行の右端に、畳んだ帯では帯の一番上に置く（base.css の .nav-row）。開閉の間は、その 2 か所を滑って移る。
+      {/* ロゴはヘッダへ移した。開閉のボタンは、開いたサイドバーでは最初の項目（ホーム）の行の右端に、畳んだサイドバーではサイドバーの一番上に置く（base.css の .nav-row）。開閉の間は、その 2 か所を滑って移る。
           2 つの形は CSS だけで作り、DOM の組み立ては変えない。開閉の動きは、開閉の印だけを一瞬戻して前の形を測るからである（sidebarMotion.ts）。 */}
       <div className="nav-row">{first && item(first)}<HistoryButtons back={props.history?.back ?? false} forward={props.history?.forward ?? false} />{toggle}</div>
       {rest.map(item)}

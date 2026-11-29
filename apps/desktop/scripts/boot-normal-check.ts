@@ -1,15 +1,15 @@
-// CI の「Node のある Mac で、殻が同梱のサーバを起こし、本当の画面へ移る」段の判定。macOS の台本（ci-boot-normal-macos.sh）が呼ぶ。
-// 殻（build した .app、release では署名した .app）を起こした後、次を順に確かめる。
+// CI の「Node のある Mac で、Rust 側が同梱のサーバを起こし、本当の画面へ移る」段の判定。macOS の台本（ci-boot-normal-macos.sh）が呼ぶ。
+// Rust 側（build した .app、release では署名した .app）を起こした後、次を順に確かめる。
 //   1. 127.0.0.1:<ポート>/health が ok と ready を返す（索引づけまで済む）。
-//   2. 殻が settings.json の nodePath の Node を選び、.app の中の同梱サーバを起こした（desktop.log の node … server … の行）。
-//   3. サーバは殻の子で、殻の server_command が渡す環境（HANGAR_UI_DIST、HANGAR_PARENT_PID、HANGAR_PORT、HANGAR_HOME、足した PATH）を持つ。
+//   2. Rust 側が settings.json の nodePath の Node を選び、.app の中の同梱サーバを起こした（desktop.log の node … server … の行）。
+//   3. サーバは Rust 側の子で、Rust 側の server_command が渡す環境（HANGAR_UI_DIST、HANGAR_PARENT_PID、HANGAR_PORT、HANGAR_HOME、足した PATH）を持つ。
 //   4. 鍵付きの GET / が、HANGAR_UI_DIST の index.html をそのまま返し、そこから読む資産も返る。
-//   5. 殻が画面をサーバへ移し（navigating to the server）、WebKit の通信のプロセスがサーバへつないだ（UI は起動の時に WebSocket を張る）。
-//      起動画面の頁は tauri の中の頁で、サーバへはつながない。なので、サーバへのつなぎはサーバの頁のものである。
+//   5. Rust 側が画面をサーバへ移し（navigating to the server）、WebKit の通信のプロセスがサーバへつないだ（UI は起動の時に WebSocket を張る）。
+//      起動画面のページは tauri の中のページで、サーバへはつながない。なので、サーバへのつなぎはサーバのページのものである。
 //      起動画面の書き出し（HANGAR_BOOT_PROBE）は、失敗のカードが出ていれば落とし、読み込みの合図を描いていれば記録に書く。
-//      合図は必須にしない。サーバが起動画面の読み込みより先に用意できると、殻は合図を打たずに画面を移す（lib.rs の boot の drawing）。
+//      合図は必須にしない。サーバが起動画面の読み込みより先に用意できると、Rust 側は合図を打たずに画面を移す（lib.rs の boot の drawing）。
 //      CI の空のホームでは索引が 0.1 秒で済み、起動画面は何も書かないうちに移った（2026-10-11）。
-//   6. 殻が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の見張り）。
+//   6. アプリ本体が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の見張り）。
 // 使い方:
 //   node --experimental-strip-types scripts/boot-normal-check.ts run --port <n> --hangar-home <dir> --server-dir <dir> --node <path>
 //     --shell-pid <pid> --user-home <dir> --path-base <PATH> --probe <file> --timeout <秒> [--shot <png>]
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 export type DesktopLog = { node: string | null; serverDir: string | null; serverPid: number | null; navigated: boolean; failure: string | null };
 
-/** 殻の記録の行（`<ミリ秒> [desktop] <文>`）から、起動の道筋を拾う。同じ種類の行が複数あれば最後のものを採る。 */
+/** Rust 側の記録の行（`<ミリ秒> [desktop] <文>`）から、起動の道筋を拾う。同じ種類の行が複数あれば最後のものを採る。 */
 export function readDesktopLog(text: string): DesktopLog {
   const out: DesktopLog = { node: null, serverDir: null, serverPid: null, navigated: false, failure: null };
   for (const line of text.split('\n')) {
@@ -59,7 +59,7 @@ export type Verdict = { done: boolean; ok: boolean; message: string };
 
 /** 起動画面の書き出し（loading/boot.js の report）を読む。読み込みの合図を描いたら（印が ready）通す。 */
 export function judgeReady(raw: string | null): Verdict {
-  if (raw === null) return { done: false, ok: false, message: '頁はまだ何も書いていない' };
+  if (raw === null) return { done: false, ok: false, message: 'ページはまだ何も書いていない' };
   let d: { level?: unknown; kind?: unknown; title?: unknown; detail?: unknown };
   try {
     d = JSON.parse(raw) as typeof d;
@@ -68,7 +68,7 @@ export function judgeReady(raw: string | null): Verdict {
   }
   if (d.level === 'ready') return { done: true, ok: true, message: '起動画面が読み込みの合図を描いた' };
   if (d.level === 'error') return { done: true, ok: false, message: `起動画面が失敗のカードを出した（${String(d.kind)}）: ${String(d.title)} / ${String(d.detail)}` };
-  return { done: false, ok: false, message: '頁は待っている間の画面のまま' };
+  return { done: false, ok: false, message: 'ページは待っている間の画面のまま' };
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -87,14 +87,14 @@ export function envMismatches(psLine: string, want: Record<string, string>): str
   return out;
 }
 
-/** 殻がサーバの PATH の後ろへ足す置き場。src-tauri/src/server.rs の augmented_path の写しで、試験が突き合わせる。 */
+/** Rust 側がサーバの PATH の後ろへ足す置き場。src-tauri/src/server.rs の augmented_path の写しで、試験が突き合わせる。 */
 export function extraPathDirs(userHome: string): string[] {
   return [`${userHome}/.local/bin`, '/opt/homebrew/bin', '/usr/local/bin', `${userHome}/.claude/local`];
 }
 
 /**
- * 殻が受け継いだ PATH に置き場を足した、サーバの PATH。元の並びは変えず、既にあるものは足さない。
- * nodeDir は殻が選んだ Node の置き場で、augmented_path の node_dir と同じく最後に足す。
+ * Rust 側が受け継いだ PATH に置き場を足した、サーバの PATH。元の並びは変えず、既にあるものは足さない。
+ * nodeDir は Rust 側が選んだ Node の置き場で、augmented_path の node_dir と同じく最後に足す。
  */
 export function expectedServerPath(base: string, userHome: string, nodeDir?: string): string {
   const out = base.split(':').filter((s) => s !== '');
@@ -206,16 +206,16 @@ async function run(a: Args): Promise<void> {
   const logFile = path.join(a.hangarHome, 'desktop.log');
   const desktop = () => readDesktopLog(read(logFile) ?? '');
   const base = `http://127.0.0.1:${a.port}`;
-  // 待つ輪。殻の失敗の行、殻の終わり、上限のどれかで落とす。
+  // 待つ輪。Rust 側の失敗の行、Rust 側の終わり、上限のどれかで落とす。
   const until = async (what: string, step: () => Promise<string | null>): Promise<void> => {
     let last = '';
     for (;;) {
       const fail = desktop().failure;
-      if (fail) throw new Failed(`殻が起動に失敗した: ${fail}`);
+      if (fail) throw new Failed(`Rust 側が起動に失敗した: ${fail}`);
       const why = await step();
       if (why === null) return;
       last = why;
-      if (!alive(a.shellPid)) throw new Failed(`${what}の前に殻が終わった（${last}）`);
+      if (!alive(a.shellPid)) throw new Failed(`${what}の前にアプリ本体が終わった（${last}）`);
       if (Date.now() >= deadline) throw new Failed(`${a.timeoutS} 秒待っても${what}（${last}）`);
       await sleep(250);
     }
@@ -231,18 +231,18 @@ async function run(a: Args): Promise<void> {
   });
   say('/health が ok と ready を返した');
 
-  // 2. 殻が nodePath の Node で、.app の中の同梱サーバを起こした。
+  // 2. Rust 側が nodePath の Node で、.app の中の同梱サーバを起こした。
   const log = desktop();
-  if (log.node !== a.node) throw new Failed(`殻が nodePath の Node を使っていない（使ったのは ${String(log.node)}、指したのは ${a.node}）`);
-  if (log.serverDir !== a.serverDir) throw new Failed(`殻が起こしたサーバーの置き場が ${String(log.serverDir)}（期待は ${a.serverDir}）`);
-  if (log.serverPid === null) throw new Failed('殻が起こしたサーバーの pid が desktop.log に無い（4177 の別のサーバーを採ったかもしれない）');
+  if (log.node !== a.node) throw new Failed(`Rust 側が nodePath の Node を使っていない（使ったのは ${String(log.node)}、指したのは ${a.node}）`);
+  if (log.serverDir !== a.serverDir) throw new Failed(`Rust 側が起こしたサーバーの置き場が ${String(log.serverDir)}（期待は ${a.serverDir}）`);
+  if (log.serverPid === null) throw new Failed('Rust 側が起こしたサーバーの pid が desktop.log に無い（4177 の別のサーバーを採ったかもしれない）');
   const serverPid = log.serverPid;
-  say(`殻が使った Node: ${log.node}（${output(a.node, ['--version']).trim()}）`);
+  say(`Rust 側が使った Node: ${log.node}（${output(a.node, ['--version']).trim()}）`);
   say(`同梱サーバー: ${log.serverDir}（pid ${serverPid}）`);
 
-  // 3. サーバは殻の子で、殻の server_command が渡す環境を持つ。
+  // 3. サーバは Rust 側の子で、Rust 側の server_command が渡す環境を持つ。
   const ppid = Number(output('ps', ['-o', 'ppid=', '-p', String(serverPid)]).trim());
-  if (ppid !== a.shellPid) throw new Failed(`サーバー（pid ${serverPid}）の親が ${ppid}（殻は ${a.shellPid}）`);
+  if (ppid !== a.shellPid) throw new Failed(`サーバー（pid ${serverPid}）の親が ${ppid}（アプリ本体は ${a.shellPid}）`);
   const ps = output('ps', ['-E', '-ww', '-o', 'command=', '-p', String(serverPid)]).trim();
   const want = {
     HANGAR_UI_DIST: path.join(a.serverDir, 'ui'),
@@ -252,7 +252,7 @@ async function run(a: Args): Promise<void> {
     PATH: expectedServerPath(a.pathBase, a.userHome, path.dirname(a.node)),
   };
   const wrong = envMismatches(ps, want);
-  if (wrong.length > 0) throw new Failed(`サーバーの環境が殻の渡すものと違う: ${wrong.join('、')}`);
+  if (wrong.length > 0) throw new Failed(`サーバーの環境が Rust 側の渡すものと違う: ${wrong.join('、')}`);
   say(`サーバーの環境: ${Object.entries(want).map(([k, v]) => `${k}=${v}`).join(' ')}`);
 
   // 4. 鍵付きの GET / が HANGAR_UI_DIST の index.html を返し、そこから読む資産も返る。
@@ -268,15 +268,15 @@ async function run(a: Args): Promise<void> {
   if (!got || got.status !== 200) throw new Failed(`資産 ${asset} が ${got ? got.status : '応えない'}`);
   say(`UI: GET / は同梱の index.html、${asset} も 200`);
 
-  // 5. 殻が画面をサーバへ移し、WebKit がサーバへつないだ。起動画面が失敗のカードを出していれば落とす。
+  // 5. Rust 側が画面をサーバへ移し、WebKit がサーバへつないだ。起動画面が失敗のカードを出していれば落とす。
   let ready: Verdict = judgeReady(null);
   let clients: { pid: number; command: string }[] = [];
   await until('画面がサーバーへ移らない', async () => {
     ready = judgeReady(read(a.probe));
     if (ready.done && !ready.ok) throw new Failed(ready.message);
-    if (!desktop().navigated) return '殻が画面をまだ移していない';
+    if (!desktop().navigated) return 'Rust 側が画面をまだ移していない';
     clients = webkitClients(output('lsof', ['-nP', `-iTCP@127.0.0.1:${a.port}`, '-sTCP:ESTABLISHED', '-F', 'pc']), serverPid);
-    if (clients.length === 0) return '殻は画面を移したが、WebKit がサーバーへつないでいない';
+    if (clients.length === 0) return 'Rust 側は画面を移したが、WebKit がサーバーへつないでいない';
     return null;
   });
   say(ready.ok ? ready.message : `起動画面は読み込みの合図を描く前に移った（書き出し: ${ready.message}）`);
@@ -293,12 +293,12 @@ async function run(a: Args): Promise<void> {
     }
   }
 
-  // 6. 殻が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の見張りは 5 秒ごと、降りるときの番犬は 8 秒）。
+  // 6. アプリ本体が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の見張りは 5 秒ごと、降りるときの番犬は 8 秒）。
   process.kill(a.shellPid, 'SIGTERM');
   const gone = Date.now() + 20_000;
   while (alive(serverPid) && Date.now() < gone) await sleep(250);
-  if (alive(serverPid)) throw new Failed(`殻が終わって 20 秒たっても、サーバー（pid ${serverPid}）が残っている`);
-  say('殻を止めると、サーバーも降りた');
+  if (alive(serverPid)) throw new Failed(`アプリ本体が終わって 20 秒たっても、サーバー（pid ${serverPid}）が残っている`);
+  say('アプリ本体を止めると、サーバーも降りた');
 }
 
 async function main(argv: string[]): Promise<number> {

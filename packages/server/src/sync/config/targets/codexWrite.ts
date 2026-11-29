@@ -26,7 +26,7 @@ import { defaultTargetPaths } from './paths.ts';
  * 4. 失敗したら、世代から元へ戻し、世代は消し、指示書は残す。
  * 5. 基準（config_base）を更新する。指示書が Codex の項目だけなら消す。古い世代は 20 個までに保つ。
  *
- * 呼ぶのは CLI と殻の適用の口（S11 で繋ぐ）。サーバは呼ばない。
+ * 呼ぶのは CLI と Rust 側の適用の口（S11 で繋ぐ）。サーバは呼ばない。
  */
 
 const KEEP_GENERATIONS = 20;
@@ -45,7 +45,7 @@ const isCodexId = (id: string): boolean => id.startsWith('codex:file:') || id.st
 
 type Prepared = { item: ConfigApplyOrderItemDto; plan: ApplyPlanItem; ref: ItemRef; content: Buffer | null; value: unknown };
 
-/** 承認の窓で「実行や指示」と数える Codex のファイル。 */
+/** 承認ダイアログで「実行や指示」と数える Codex のファイル。 */
 const isInstructionRel = (rel: string): boolean => rel === 'hooks.json' || SCRIPT_ONLY.has(rel.split('/')[0]!) || rel.endsWith('.config.toml');
 
 function prepare(home: string): { createdAt: number; items: Prepared[] } {
@@ -192,7 +192,7 @@ function plannedFile(root: string, rel: string, before: Buffer | null, after: Bu
   return { rel, path: fileOf(root, rel), op, lines, binary };
 }
 
-/** 書く先ごとの、書いた後の中身（承認の窓の差分と指紋）。何も書かない。 */
+/** 書く先ごとの、書いた後の中身（承認ダイアログの差分と指紋）。何も書かない。 */
 export function planCodexOps(o: WritePaths, read?: PlanReader): PlannedOp[] {
   const root = codexHomeOf(o);
   const { items } = prepare(o.home);

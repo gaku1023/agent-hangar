@@ -123,7 +123,7 @@ describe('LaunchChips（チップの列）', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(chip('権限モード、Plan')).toHaveFocus();
     });
-    it('Bypass permissions を選ぶと、チップが赤い縁と警告の印になる。確認のダイアログは出さない', () => {
+    it('Bypass permissions を選ぶと、チップが赤い枠線と警告の印になる。確認のダイアログは出さない', () => {
       render(<Host />);
       fireEvent.click(chip('権限モード、デフォルト'));
       fireEvent.click(screen.getByRole('option', { name: /Bypass permissions/ }));

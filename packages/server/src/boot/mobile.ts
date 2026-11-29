@@ -200,8 +200,8 @@ export function bootMobile(p: {
   const phoneRereadAt = new Map<string, number>();
 
   /**
-   * スマホの会話の頁に答えられるか（caps.chat）。宿主があり、Worker が版 13 を名乗ったときだけ。
-   * input は設定 phoneChatAccept で、切なら頁は読むだけになる。
+   * スマホの会話のページに答えられるか（caps.chat）。宿主があり、Worker が版 13 を名乗ったときだけ。
+   * input は設定 phoneChatAccept で、切ならページは読むだけになる。
    */
   const chatCaps = (): { input: boolean } | null => {
     if (!p.chat?.host || (cur?.link.client.lastWorkerCompat?.() ?? p.sync.mobileLink()?.client.lastWorkerCompat?.() ?? 0) < PHONE_CHAT_MIN_WORKER_COMPAT) return null;

@@ -19,7 +19,7 @@ import { VoiceSettings } from './VoiceSettings.tsx';
  * チップは新しいセッションのダイアログと同じ部品で、選ぶたびに変えた項目だけを保存する。
  * 先頭のアプリのチップ（設定で有効なアプリが 2 つ以上のとき）でアプリを替えると、モデルと effort とアカウントを空に戻して一緒に保存する。
  * Codex のときのチップは新しいセッションの Codex のチップ（モデルの一覧、推論）で、権限のチップは出さない（read-only に固定）。入れ替えの動きは新しいセッションと同じ（agentSwap.ts）。
- * opencode のときは新しいセッションの opencode のモデルの小窓（接続先ごとのまとまり）だけを置き、アカウントと effort とモードと自動承認のチップは出さない。
+ * opencode のときは新しいセッションの opencode のモデルのポップオーバー（接続先ごとのまとまり）だけを置き、アカウントと effort とモードと自動承認のチップは出さない。
  */
 export function OrchestratorSettings(props: { orchestrator: OrchestratorSettingsProps; voice?: SettingsProps['voice']; voiceMark?: SettingsProps['save']['voice'] }) {
   const t = useT();

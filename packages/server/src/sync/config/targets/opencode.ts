@@ -459,7 +459,7 @@ export function writeOpencode(o: ApplyOptions): ApplyResult {
   return result(gen.name);
 }
 
-/** 書く先ごとの、書いた後の中身（承認の窓の差分と指紋）。何も書かない。 */
+/** 書く先ごとの、書いた後の中身（承認ダイアログの差分と指紋）。何も書かない。 */
 export function planOpencodeOps(o: WritePaths, read?: PlanReader): PlannedOp[] {
   const dir = OPENCODE_STORE.root(o);
   const { items } = prepare(o.home);

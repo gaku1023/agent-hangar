@@ -154,7 +154,7 @@ function opencodeDir(d: AskDeps, projectId: string | null): string | null | unde
 /**
  * PC の選択肢（OpencodeOptionsDto）をスマホの形に縮める。
  * モードとモデルは、起動の依頼で PC が受ける形（isMobileMode、isModelName）のものだけを残す。ツール呼び出しに対応しないモデルはエージェントで使えないので載せない。
- * 費用の型とデータの扱いは、PC のモデルの小窓と同じ表（shared/modelFacts.ts）から付ける。この PC のプロバイダーは「PC 外への送信なし」、ほかのローカルは付けない。
+ * 費用の型とデータの扱いは、PC のモデルのポップオーバーと同じ表（shared/modelFacts.ts）から付ける。この PC のプロバイダーは「PC 外への送信なし」、ほかのローカルは付けない。
  */
 export function mobileAgentOptions(dto: OpencodeOptionsDto): MobileAgentOptions {
   const whereOf = new Map(dto.providers.map((p) => [p.id, p.where]));

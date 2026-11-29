@@ -80,7 +80,7 @@ export function useFolderBrowse(b: FolderBrowseProps, active: boolean) {
   // 作成場所にする親の直下で会話のあるフォルダは、保存のときにサーバが自動で登録するので、外せないチェックにする。
   const locked = (r: FolderRow, group: FolderRow | null) => root !== null && group === null && !r.registered && r.sessions > 0;
   const shown = (r: FolderRow) => !gitOnly || r.git || r.children !== null;
-  // 「すべて選択」の対象。登録済み、自動で登録するもの、worktree、別のプロジェクトの中は入れない（親そのものが中にあり帯で言ったときは入れる）。
+  // 「すべて選択」の対象。登録済み、自動で登録するもの、worktree、別のプロジェクトの中は入れない（親そのものが中にありバナーで言ったときは入れる）。
   // 自動で登録するフォルダの 1 段下は、そのフォルダのプロジェクトの中になるので選ばせない（選んでも入れ子で断られる）。
   const underLocked = (group: FolderRow | null) => group !== null && locked(group, null);
   const pickable = (r: FolderRow, group: FolderRow | null) => !r.registered && !locked(r, group) && !underLocked(group) && !r.worktree && (!r.inside || b.band !== null) && (!gitOnly || r.git);

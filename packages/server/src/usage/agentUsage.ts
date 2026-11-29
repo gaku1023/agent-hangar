@@ -4,7 +4,7 @@ import { differsFromShared, type UsageShareLink } from './share.ts';
 /** Claude 以外のエージェントで枠を持てるもの。 */
 export type UsageAgent = keyof AgentUsagesDto;
 
-/** 入れる値。窓が null の項目と plan が null の項目は、前の値を保つ（疎な更新）。 */
+/** 入れる値。期間が null の項目と plan が null の項目は、前の値を保つ（疎な更新）。 */
 /** アカウントの id を渡さない呼び方が指す、最初のアカウント。 */
 export const PRIMARY_ACCOUNT_ID = 'primary';
 
@@ -26,7 +26,7 @@ const same = (a: RateWindowDto | null, b: RateWindowDto | null) => a?.usedPercen
  * Claude 以外のエージェント（いまは Codex）の枠の現在値。Claude の枠（UsageTracker）とは別に持ち、メモリだけに置く。
  * 値は app-server の account/rateLimits（hangar が起こした会話）と、rollout の rate_limits（hangar の外の会話）から届く。
  * 届いた観測の時刻（at）がいちばん新しいものを使う。古い観測は新しい値を上書きしない。
- * 戻る時刻を過ぎた窓は、Claude と同じく 0% として返す（usageAt）。
+ * 戻る時刻を過ぎた期間は、Claude と同じく 0% として返す（usageAt）。
  */
 export class AgentUsageTracker {
   /** 鍵は エージェント + アカウントの id。アカウントごとに枠を持つ。 */
@@ -42,7 +42,7 @@ export class AgentUsageTracker {
     this.enabled = o.enabled ?? (() => true);
   }
 
-  /** 窓を重ねる。受けたら真。週だけの更新は 5 時間の枠が無いとみなし、前の 5 時間を消す（UsageTracker と同じ読み）。切のときと、より新しい観測がすでにあるときは偽。 */
+  /** 期間を重ねる。受けたら真。週だけの更新は 5 時間の枠が無いとみなし、前の 5 時間を消す（UsageTracker と同じ読み）。切のときと、より新しい観測がすでにあるときは偽。 */
   set(agent: UsageAgent, w: AgentWindows, at: number, accountId: string = PRIMARY_ACCOUNT_ID): boolean {
     if (!this.enabled()) return false;
     const key = keyOf(agent, accountId);

@@ -1,4 +1,4 @@
-/* 選ぶ部品（一覧、切り替えの帯、スイッチ、チップ、カード、増減）。
+/* 選ぶ部品（一覧、切り替えのバー、スイッチ、チップ、カード、増減）。
    形と値は docs/superpowers/specs/2026-09-29-ui-refresh/choice-controls.html の試作に合わせる。 */
 
 /* スイッチ。押している間は玉が少し横に伸びる。 */
@@ -124,7 +124,7 @@
 .pc-card-x { position: absolute; top: var(--u); right: var(--u); display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer; }
 .pc-card-x:hover { background: var(--surface-2); color: var(--ink); }
 .pc-card-x .icon { width: 12px; height: 12px; }
-/* PromptComposer.tsx の POP_MAX_HEIGHT と同じ値。測る前の既定で、置いた後は窓の高さに合わせて上書きされる。 */
+/* PromptComposer.tsx の POP_MAX_HEIGHT と同じ値。測る前の既定で、置いた後はウィンドウの高さに合わせて上書きされる。 */
 .pc-pop { max-height: 300px; }
 .pc-cmd { font-family: var(--font-mono); font-weight: 600; font-size: var(--fs-sm); color: var(--ink); }
 .pc-cmd mark, .pc-file mark { background: var(--hit); color: inherit; border-radius: 2px; }
@@ -140,7 +140,7 @@
 .pc-src[data-source='project'] { color: var(--st-active); background: var(--st-active-soft); }
 .pc-src[data-source='plugin'] { color: var(--cand); background: var(--cand-soft); }
 
-/* 切り替えの帯。白い玉は選んだ項目の下を滑る。 */
+/* 切り替えのバー。白い玉は選んだ項目の下を滑る。 */
 .seg { position: relative; display: inline-flex; flex: none; padding: 3px; border-radius: var(--r-pill); background: rgba(30, 40, 90, 0.06); box-shadow: inset 0 1px 2px rgba(30, 40, 90, 0.06); }
 .seg > button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: 22px; max-width: 160px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
 .seg > button[aria-checked='true'] { color: var(--ink); font-weight: 600; }
@@ -206,7 +206,7 @@
 .transcript-toggles-sep { width: 1px; height: 18px; background: var(--line-strong); }
 
 /* 操作のメニュー（views/primitives/MenuButton.tsx）。
-   押すと開くガラスの面で、選ぶ部品の一覧と同じ板にする。
+   押すと開くガラスの面で、選ぶ部品の一覧と同じパネルにする。
    押せない項目は薄くし、下に理由を 1 行添える。
    取り消せない項目は区切りの後ろに危険色で置く。 */
 .menu-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; padding: calc(var(--u) * 1.5); border-radius: var(--r-lg); background: var(--glass-bg-menu); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: var(--glass-edge), var(--glass-drop-lg); transform-origin: top right; animation: listbox-in var(--dur-fast) var(--ease-out); }
@@ -255,7 +255,7 @@
    読むだけのチップは span、押せるチップは button で、開いている間（aria-expanded）は白い地に細い輪を付ける。 */
 .count-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.75); height: var(--row-h); padding: 0 calc(var(--u) * 3) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .count-chip > .icon { width: 14px; height: 14px; }
-/* 行の高さは数字の枠（.roll の 1.2em）に揃える。帯の錠剤は件数を回すので、本文の 1.5 のままだと数字が下がり、下端も欠ける（workbench.css の .gauge-num と同じ）。 */
+/* 行の高さは数字の枠（.roll の 1.2em）に揃える。バナーの錠剤は件数を回すので、本文の 1.5 のままだと数字が下がり、下端も欠ける（workbench.css の .gauge-num と同じ）。 */
 .count-chip b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.2em; }
 button.count-chip { cursor: pointer; }
 button.count-chip:hover { color: var(--ink); background: rgba(255, 255, 255, 0.7); }
@@ -266,13 +266,13 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 .count-chip[data-tone='unread'] b { color: var(--accent); }
 .count-chip[data-tone='warn'], .count-chip[data-tone='warn'] b { color: var(--st-paused); }
 .count-chip[data-zero='true'], .count-chip[data-zero='true'] b { color: var(--ink-3); font-weight: 500; }
-/* 小さいチップ。帯の数のチップと、終わったセッションの冒頭の 1 枚のカードで使う。 */
+/* 小さいチップ。バナーの数のチップと、終わったセッションの冒頭の 1 枚のカードで使う。 */
 .count-chip[data-size='sm'] { gap: var(--u); height: 22px; padding: 0 calc(var(--u) * 2); background: var(--surface); box-shadow: inset 0 0 0 1px rgba(30, 40, 90, 0.08); }
 .count-chip[data-size='sm'] > .icon { width: 13px; height: 13px; }
 .count-chip[data-size='sm'][aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--line-strong), 0 1px 3px rgba(30, 40, 90, 0.1); }
 
 /* 設定のチップ（views/primitives/Chip.tsx の SettingChip）。値をチップに見せ、押すと小さい一覧が開く。
-   開いている間は青い縁、既定のままのチップは薄く、危険な値（Bypass permissions）は赤い縁にする。 */
+   開いている間は青い枠線、既定のままのチップは薄く、危険な値（Bypass permissions）は赤い枠線にする。 */
 .set-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 0 0 1px var(--line-strong); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .set-chip:hover:not(:disabled) { background: var(--surface); }
 .set-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -311,7 +311,7 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 .pick-head { padding: calc(var(--u) * 1) calc(var(--u) * 2.5) calc(var(--u) * 1.5); font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }
 /* 面の高さが空きで抑えられたとき（Popover の bounded）、見出しを残して中身だけを送る。 */
 .pick-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-/* opencode のモデルの小窓（OpencodeModelPicker、試作 model-picker.html の W1・L2・D1）。面は .menu-pop と .launch-pop をそのまま使う。
+/* opencode のモデルのポップアップ（OpencodeModelPicker、試作 model-picker.html の W1・L2・D1）。面は .menu-pop と .launch-pop をそのまま使う。
    行はチップだけの簡潔な形で、右端に値段。費用の型のチップは状態の色のトークンを借りる（ローカルは上限の青、無料は Done の緑、従量は Paused の茶、定額は候補の紫）。
    開くと面は listbox-in で現れ、行は staggerIn で浮き上がる。まとまりの開き閉じは FoldBox（growIn、collapseOut）で、矢印は --dur で回る。 */
 .mpk-pop { padding-bottom: 0; }
@@ -458,7 +458,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .account-sec { display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: 2px calc(var(--u) * 1) 0; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 700; }
 .account-sec-hint { margin-left: auto; color: var(--ink-3); font-weight: 500; }
 .account-group + .account-group { padding-top: calc(var(--u) * 2); border-top: 1px solid var(--line-strong); }
-/* Codex のカードは押せない。押せるカードの青い縁を出さず、Codex の会話を開いているときだけ濃い灰の輪で「このセッション」を示す（青い輪は選べるカードの「いま」に取っておく）。 */
+/* Codex のカードは押せない。押せるカードの青い枠線を出さず、Codex の会話を開いているときだけ濃い灰の輪で「このセッション」を示す（青い輪は選べるカードの「いま」に取っておく）。 */
 .account-card[data-info='true'] { cursor: default; }
 .account-card[data-info='true']:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
 .account-card[data-here='true'], .account-card[data-here='true']:hover { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
@@ -565,7 +565,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .account-card-act[data-quiet='true'] { color: var(--ink-3); }
 .account-card-act:hover { text-decoration: underline; }
 .account-pop-foot[data-solo='true'] { justify-content: flex-end; }
-/* 起動を止めているチップ（相手の PC に無いアカウント・置き場・エージェント、頼めない PC）。赤い縁と赤いチップの 1 語で、どのチップが原因かを位置で示す。
+/* 起動を止めているチップ（相手の PC に無いアカウント・置き場・エージェント、頼めない PC）。赤い枠線と赤いチップの 1 語で、どのチップが原因かを位置で示す。
    押せない起動を押すと、このチップが揺れる（motionKit の shakeX）。2026-11-29 の試作で利用者が案 B を選んだ。 */
 .set-chip[data-blocking='true'] { color: var(--error); background: color-mix(in srgb, var(--error) 5%, #ffffff); box-shadow: inset 0 0 0 1.5px var(--error); }
 .set-chip[data-blocking='true'] > .icon,

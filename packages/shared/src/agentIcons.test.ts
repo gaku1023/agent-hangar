@@ -31,7 +31,7 @@ describe('エージェントの絵の組', () => {
     }
   });
 
-  it('Codex の絵は白い地の上の青紫の雲で、明るい地では縁を足し、暗い地では足さない', () => {
+  it('Codex の絵は白い地の上の青紫の雲で、明るい地では枠線を足し、暗い地では足さない', () => {
     const light = AGENT_ICONS.codex.light;
     const dark = AGENT_ICONS.codex.dark;
     expect(light.viewBox).toBe('0 0 64 64');

@@ -11,7 +11,7 @@ export type SessionMenuStop = { runId: string; working: boolean; aside: boolean;
 export type SessionMenuPeerStop = { peer: true; working: boolean; aside: boolean };
 
 /**
- * セッションのメニュー（1A）の中身。ホームとプロジェクト画面の一覧、ホームの帯、サイドバーで同じものを出す。
+ * セッションのメニュー（1A）の中身。ホームとプロジェクト画面の一覧、ホームのバナー、サイドバーで同じものを出す。
  * status は状態で、Active は null。
  * resumeHere はほかの PC の会話の「この PC で再開」で、disabled は押せない理由。ほかの PC の会話でなければ null。
  * stop は動いている会話の停止。hangar の run があればその中身、ほかの PC で動いていれば peer、hangar の外で動いていれば external、動いていなければ null。

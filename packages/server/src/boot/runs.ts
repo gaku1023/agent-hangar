@@ -127,7 +127,7 @@ export type RunsParts = {
  * 組むのは、tmux の口、手元の claude の読み取り、包みの本体、アカウント、RunManager、休みの見張り、使用量、外のターミナルとエディタである。
  * 実際のポート番号を包みの本体と run の起動が使うので、待ち受けの後に呼ぶ。
  * serverDir は、サーバの入口のファイルがある場所である。同梱の hangar をその隣から探す。
- * launcher は Windows の殻の実行ファイルで、外のターミナルとエディタとブラウザを Hangar のジョブの外で起こすのに使う。
+ * launcher は Windows の Rust 側の実行ファイルで、外のターミナルとエディタとブラウザを Hangar のジョブの外で起こすのに使う。
  */
 export function bootRuns(
   home: Pick<HomeParts, 'home' | 'token' | 'db' | 'device' | 'claudeDir' | 'settings' | 'language' | 'life'>,
@@ -276,7 +276,7 @@ export function bootRuns(
   // 同じファイルの編集の見張り。作業中だったかを、登録の状態の移り変わりから覚える。
   const overlaps = new OverlapWatch({ db, live: () => live.current() });
   live.onChange((l) => overlaps.noteLive(l));
-  // デスクトップ通知のきっかけ（入力待ち、許可待ち、使用制限、リセット済み）。殻が GET /api/notify/feed で読む。
+  // デスクトップ通知のきっかけ（入力待ち、許可待ち、使用制限、リセット済み）。Rust 側が GET /api/notify/feed で読む。
   let noticeHold: (sessionId: string) => boolean = () => false;
   const stopNotices = new StopNoticeWatch({
     db, deviceId: device.id, live: () => live.current(), language: home.language, feed: delivery.osNotices, settings: () => home.settings.current,
@@ -345,7 +345,7 @@ export function bootRuns(
         return true;
       },
     }),
-    // 準備の確かめ。設定画面とホームの帯の始める前の確認が読む。版を読む子プロセスは 3 秒で切る。
+    // 準備の確かめ。設定画面とホームのバナーの始める前の確認が読む。版を読む子プロセスは 3 秒で切る。
     readiness: createReadiness({
       settings: () => settings.current, claudeDir, claudeJson: claudeJsonPath(), db, deviceId: device.id,
       shellCommand: shell.installCommand,

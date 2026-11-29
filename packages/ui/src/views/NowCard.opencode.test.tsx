@@ -87,7 +87,7 @@ describe('opencode の会話の許可と質問', () => {
 });
 
 describe('opencode の会話の使用量', () => {
-  it('カードの下に、コンテキストの帯と、トークン・コスト・モデルのラベルを出す', () => {
+  it('カードの下に、コンテキストのバーと、トークン・コスト・モデルのラベルを出す', () => {
     const { card } = mount(oc());
     const u = card.querySelector('.nc-usage')!;
     expect(u.querySelector('.nc-usage-label')?.textContent).toBe('コンテキスト');
@@ -96,7 +96,7 @@ describe('opencode の会話の使用量', () => {
     expect([...u.querySelectorAll('.nc-usage-chip')].map((c) => c.textContent)).toEqual(['13.6k トークン', '$0.00', 'lmstudio/qwen3.8-27b']);
   });
 
-  it('上限が分からない（割合が無い）ときは帯を出さず、ラベルだけを出す', () => {
+  it('上限が分からない（割合が無い）ときはバーを出さず、ラベルだけを出す', () => {
     const { card } = mount(oc({ usage: { ...usage, contextPercent: null } }));
     expect(card.querySelector('.nc-usage-meter')).toBeNull();
     expect([...card.querySelectorAll('.nc-usage-chip')].map((c) => c.textContent)).toEqual(['13.6k トークン', '$0.00', 'lmstudio/qwen3.8-27b']);

@@ -51,7 +51,7 @@ export type JoinCodesApi = {
 };
 
 export type CloudMemberRunnerDeps = {
-  /** 殻のクラウド同期の命令。ブラウザでは null で、参加と解除は何もしない（画面がコマンドを案内する）。 */
+  /** Rust 側のクラウド同期の命令。ブラウザでは null で、参加と解除は何もしない（画面がコマンドを案内する）。 */
   bridge: CloudBridge | null;
   /** Worker の PC の一覧を取る（GET /api/sync/cloud-devices）。 */
   load: () => Promise<CloudDevicesDto>;
@@ -65,7 +65,7 @@ export type CloudMemberRunnerDeps = {
   recovery: RecoveryKeyApi;
   /** 今の時刻（ms）。QR と参加コードの期限、リカバリーキーを伏せる時刻に使う。 */
   now: () => number;
-  /** アプリを再起動する（殻の restart_app）。 */
+  /** アプリを再起動する（Rust 側の restart_app）。 */
   restart: () => void;
   setTimeout: (fn: () => void, ms: number) => unknown;
   get(): CloudMemberState;
@@ -85,7 +85,7 @@ function requestReason(code: string): JoinFailReason {
   }
 }
 
-/** 問い合わせの失敗のうち、待ち続けるもの。殻が前の問い合わせを走らせている（busy）か、一時的に接続できないもの。 */
+/** 問い合わせの失敗のうち、待ち続けるもの。Rust 側が前の問い合わせを走らせている（busy）か、一時的に接続できないもの。 */
 const KEEP_WAITING = new Set(['busy', 'network', 'timeout', 'unreachable']);
 
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -97,8 +97,8 @@ const statusOf = (e: unknown): number | null => {
 };
 
 /**
- * 殻のクラウド同期の命令とサーバーの参加コードの口を呼び、結果を状態に移す（状態の移り方は store/cloudMember.ts の reduceCloudMember）。
- * 新しい PC が入力した参加コードは、半角にそろえて殻へ渡すだけで、Store にも画面にも保持しない。
+ * Rust 側のクラウド同期の命令とサーバーの参加コードの口を呼び、結果を状態に移す（状態の移り方は store/cloudMember.ts の reduceCloudMember）。
+ * 新しい PC が入力した参加コードは、半角にそろえて Rust 側へ渡すだけで、Store にも画面にも保持しない。
  */
 export function createCloudMemberRunner(d: CloudMemberRunnerDeps) {
   const apply = (e: CloudMemberEvent) => d.set(reduceCloudMember(d.get(), e));
@@ -121,7 +121,7 @@ export function createCloudMemberRunner(d: CloudMemberRunnerDeps) {
     const u = url.trim();
     const k = d.get().join.kind;
     if (!d.bridge || u === '' || k === 'checking' || k === 'requesting' || k === 'waiting') return;
-    // 殻も https で始まらない URL を断る。ここで断れば、殻と CLI を呼ばずに済む。
+    // Rust 側も https で始まらない URL を断る。ここで断れば、Rust 側と CLI を呼ばずに済む。
     if (!/^https:\/\/[^\s/]+/.test(u)) { apply({ type: 'join.checkFailed', failure: { code: 'invalid-url', message: '' } }); return; }
     const gen = ++joinGen;
     apply({ type: 'join.checking', url: u });
@@ -245,8 +245,8 @@ export function createCloudMemberRunner(d: CloudMemberRunnerDeps) {
    * 時間がたつと解除を送る（revoke と同じ道）。「元に戻す」なら予約を無効にして行を戻す。
    * 待っている間に別のスマホを解除したら、前のスマホの解除をすぐ送り、新しいスマホで数え直す。
    * 予約は世代で見分け、無効にした予約が走っても何もしない。
-   * 別の解除を送っている間に 5 秒が過ぎたスマホは、状態の phoneQueued に積み、送り終えたら順に送る（殻の解除は 1 度に 1 台）。
-   * 5 秒の間に頁を閉じるか再読み込みしたら（pagehide、beforeunload）、flushPending で待っている解除をすぐ送る。
+   * 別の解除を送っている間に 5 秒が過ぎたスマホは、状態の phoneQueued に積み、送り終えたら順に送る（Rust 側の解除は 1 度に 1 台）。
+   * 5 秒の間にページを閉じるか再読み込みしたら（pagehide、beforeunload）、flushPending で待っている解除をすぐ送る。
    * 「元に戻す」を押さずに閉じたなら、解除の意思とみなす。
    */
   let undoGen = 0;
@@ -376,9 +376,9 @@ export function createCloudMemberRunner(d: CloudMemberRunnerDeps) {
   }
 
   /**
-   * 頁を閉じる間際（pagehide、beforeunload）に呼ぶ。「元に戻す」を待っている解除があれば、5 秒を待たずにすぐ送る。
-   * 送るのは殻の命令（cloud_revoke）で、殻が CLI を起こしてサーバーに頼むので、頁が消えても殻の側で続く。
-   * 別の解除を送っている間は殻が重ねて走らせないので、列に積むだけになる（その分は頁が消えると送られない）。
+   * ページを閉じる間際（pagehide、beforeunload）に呼ぶ。「元に戻す」を待っている解除があれば、5 秒を待たずにすぐ送る。
+   * 送るのは Rust 側の命令（cloud_revoke）で、Rust 側が CLI を起こしてサーバーに頼むので、ページが消えても Rust 側の側で続く。
+   * 別の解除を送っている間は Rust 側が重ねて走らせないので、列に積むだけになる（その分はページが消えると送られない）。
    */
   function flushPending(): void {
     commitUndo();

@@ -38,7 +38,7 @@
 .lock { color: var(--accent); }
 .warn { color: var(--waiting); }
 
-/* 「この PC で再開」の確認（試作の 2a の A）。前の PC とこの PC の 2 枚のカードを矢印でつなぎ、下に同期されないものの黄の帯を置く。 */
+/* 「この PC で再開」の確認（試作の 2a の A）。前の PC とこの PC の 2 枚のカードを矢印でつなぎ、下に同期されないものの黄のバナーを置く。 */
 .rh-dialog { width: 560px; }
 .rh-cards { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: calc(var(--u) * 2.5); align-items: stretch; }
 .rh-card { min-width: 0; padding: calc(var(--u) * 2.5) calc(var(--u) * 3); border-radius: 12px; background: var(--surface); box-shadow: var(--surface-shadow), inset 0 0 0 1px var(--line); }

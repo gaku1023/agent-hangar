@@ -234,7 +234,7 @@ export function headlessServer(o: { port: number; home: string; args?: string[] 
       const out = fs.openSync(logPath, 'a');
       const win = process.platform === 'win32';
       const c = spawn(process.execPath, o.args ?? serverArgs(), {
-        // Windows には SIGTERM が無いので、殻と同じく標準入力の管を閉じて止める。
+        // Windows には SIGTERM が無いので、Rust 側と同じく標準入力の管を閉じて止める。
         stdio: [win ? 'pipe' : 'ignore', out, out],
         env: { ...process.env, HANGAR_PORT: String(o.port), HANGAR_PARENT_PID: String(process.pid), ...(win ? { HANGAR_STOP_ON_STDIN_END: '1' } : {}) },
       });

@@ -28,7 +28,7 @@ export type ItemSpec = {
   decode(blob: Buffer, from: { senderOs: HostOs | undefined }): { value: unknown; files: FileWrite[] };
   /** 手元の settings.json の中身（cur）と、届いた値（消去なら undefined）から、書く値を決める。undefined なら鍵を消す。 */
   merge(cur: Record<string, unknown>, remote: unknown): unknown;
-  /** 承認の窓に出す印。 */
+  /** 承認ダイアログに出す印。 */
   marks(files: FileWrite[]): ConfigExecMark[];
 };
 
@@ -120,7 +120,7 @@ function buildItemOps(o: { claudeDir: string }, items: Prep[], read?: PlanReader
   return ops;
 }
 
-/** 書く先ごとの、書いた後の中身（承認の窓の差分と指紋）。何も書かない。 */
+/** 書く先ごとの、書いた後の中身（承認ダイアログの差分と指紋）。何も書かない。 */
 export function planItemOps(o: WritePaths, specs: ReadonlyMap<string, ItemSpec>, read?: PlanReader): PlannedOp[] {
   const { items } = prepare(o.home, specs);
   return buildItemOps(o, items, read).map((op) => ({ rel: op.rel, path: fileOf(o.claudeDir, op.rel), after: op.data }));

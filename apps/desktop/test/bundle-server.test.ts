@@ -363,7 +363,7 @@ const emptyDirFor = (name: string): string => {
   return d;
 };
 
-// hangar.sh は macOS の起動スクリプト。Windows の起動は殻の区切りで作る。
+// hangar.sh は macOS の起動スクリプト。Windows の起動はRust 側の区切りで作る。
 describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () => {
   it.each([
     ['空白の無い', 'nd99'],
@@ -411,7 +411,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(JSON.parse(r.stdout).node).toBe(newer);
   });
 
-  // 殻（node.rs の UNIX_NODE_PLACES）と同じ場所を探す。並びの一致は node.rs の試験が hangar.sh を読んで縛る。
+  // Rust 側（node.rs の UNIX_NODE_PLACES）と同じ場所を探す。並びの一致は node.rs の試験が hangar.sh を読んで縛る。
   it.each([
     ['fnm（macOS の既定）', 'Library/Application Support/fnm/node-versions/v99.0.0/installation/bin/node'],
     ['fnm（XDG）', '.local/share/fnm/node-versions/v99.0.0/installation/bin/node'],
@@ -439,7 +439,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(JSON.parse(r.stdout).node).toBe(newer);
   });
 
-  it('mise の別名のディレクトリ（99、lts など）は版と見なさない（殻と同じ）', async () => {
+  it('mise の別名のディレクトリ（99、lts など）は版と見なさない（Rust 側と同じ）', async () => {
     const dist = fakeDist();
     const userHome = emptyDirFor('hangar user home-');
     fakeNode(path.join(userHome, '.local/share/mise/installs/node/99/bin/node'));
@@ -467,7 +467,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(JSON.parse(r.stdout).node).toBe(newer);
   });
 
-  // 殻（node.rs）、launch-cli.ts、設定の確かめ（nodeRule.ts）と同じ見本の表で、採るかどうかと理由が同じになる。
+  // Rust 側（node.rs）、launch-cli.ts、設定の確かめ（nodeRule.ts）と同じ見本の表で、採るかどうかと理由が同じになる。
   it('候補に訊く式と、採る規則は、見本の表（node-rule-cases.json）のとおり', async () => {
     const sh = fs.readFileSync(path.join(repoRoot, 'apps/desktop/scripts/hangar.sh'), 'utf8');
     expect(sh).toContain(`-p '${NODE_PROBE_EXPR}'`);
@@ -549,7 +549,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(r.stderr).toContain('再インストールしてください');
   });
 
-  // 殻（node.rs）は nodePath を絶対パスとしてしか読まない。相対のまま読むと、打った場所にある node を掴み、アプリと CLI で使う Node が食い違う。
+  // Rust 側（node.rs）は nodePath を絶対パスとしてしか読まない。相対のまま読むと、打った場所にある node を掴み、アプリと CLI で使う Node が食い違う。
   it('nodePath が絶対パスでなければ、打った場所の node を掴まず、そう述べる', async () => {
     const dist = fakeDist();
     const here = emptyDirFor('hangar cwd-');
@@ -736,7 +736,7 @@ describe('bundleServer の target 別の同梱物', () => {
     expect(fs.readdirSync(out)).toEqual(['keep.txt']);
   });
 
-  // 起動の失敗のカードは、殻が版を渡さなかったときに同じ値を書く。
+  // 起動の失敗のカードは、Rust 側が版を渡さなかったときに同じ値を書く。
   it('起動の失敗のカード（boot-fail.js）が既定に使う値は、規則の値（nodeRule.ts）と同じ', async () => {
     const bootFail = (await import(pathToFileURL(path.join(repoRoot, 'apps/desktop/loading/boot-fail.js')).href)) as { DEFAULT_NODE_MIN: string; DEFAULT_NODE_API: number };
     expect(bootFail.DEFAULT_NODE_MIN).toBe(NODE_MIN_LABEL);
@@ -994,8 +994,8 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     expect(r.stderr).not.toContain('見つかりません');
   });
 
-  // 英語の OS で入れたばかりの状態（設定が無い）。殻のカード、サーバ、UI と同じく、OS の表示言語で英語になる。
-  it('設定が無ければ OS の表示言語で述べ、設定は書かない（書くのは殻かサーバ）', async () => {
+  // 英語の OS で入れたばかりの状態（設定が無い）。Rust 側のカード、サーバ、UI と同じく、OS の表示言語で英語になる。
+  it('設定が無ければ OS の表示言語で述べ、設定は書かない（書くのはRust 側かサーバ）', async () => {
     const dist = await fakeLaunchDist(unreachable);
     const home = emptyDirFor('hangar home-');
     const r = run(dist, [], { HANGAR_HOME: home, HANGAR_NODE: process.execPath, HANGAR_OS_LANGUAGE: 'en' });
@@ -1063,7 +1063,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     expect((JSON.parse(r.stdout) as { launched: string | null }).launched).toBeNull();
   });
 
-  // 殻（node.rs）は nodePath を絶対パスとしてしか読まない。名前だけの nodePath を PATH から引くと、アプリと CLI で使う Node が食い違う。
+  // Rust 側（node.rs）は nodePath を絶対パスとしてしか読まない。名前だけの nodePath を PATH から引くと、アプリと CLI で使う Node が食い違う。
   it('設定の nodePath が絶対パスでなければ、PATH から引かずに「ありません」と扱う', async () => {
     const dist = await fakeLaunchDist(unreachable);
     const home = emptyDirFor('hangar home-');
@@ -1124,7 +1124,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
       chooseNode(['C:\\a\\node.exe', 'C:\\a\\node.exe', 'c:\\A\\NODE.EXE', 'C:\\b\\node.exe'], want, (p) => (seen.push(p), 'failed'));
       expect(seen).toEqual(['C:\\a\\node.exe', 'C:\\b\\node.exe']);
     });
-    // 殻（node.rs）と設定の確かめ（nodeRule.ts）と同じ見本の表で、同じ答えになる。
+    // Rust 側（node.rs）と設定の確かめ（nodeRule.ts）と同じ見本の表で、同じ答えになる。
     it('見本の表（node-rule-cases.json）のとおりに採る', () => {
       const table = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages/server/src/config/node-rule-cases.json'), 'utf8')) as {
         need: { napi: number; min: string; arch: string };
@@ -1210,8 +1210,8 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
       expect(lines[winget]).toContain('置き換わります');
       expect(WINGET_NODE_LTS).toBe('winget install -e --id OpenJS.NodeJS.LTS');
     });
-    // 探す場所は殻と docs/install.md に合わせる（fnm、Volta、scoop、PATH）。殻の文（node.rs の詳細）と同じ中身である。
-    it('nvm-windows の行は、fnm、Volta、scoop と PATH も探すと言い、殻のカードと同じ文にする', () => {
+    // 探す場所はRust 側と docs/install.md に合わせる（fnm、Volta、scoop、PATH）。Rust 側の文（node.rs の詳細）と同じ中身である。
+    it('nvm-windows の行は、fnm、Volta、scoop と PATH も探すと言い、Rust 側のカードと同じ文にする', () => {
       const me = { path: 'node', result: 'failed' as const };
       expect(describeNotFound(want, me, [], 's.json').split('\n')).toContain('nvm-windows を使う場合は、nvm install 22 でインストールしたバージョンも検出します（fnm、Volta、scoop でインストールしたバージョンと、PATH にあるバージョンも検索します）。');
       expect(describeNotFound(want, me, [], 's.json', 'en').split('\n')).toContain('With nvm-windows, a version installed with nvm install 22 is found too (Hangar also looks in fnm, Volta, scoop, and PATH).');
@@ -1237,10 +1237,10 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     });
   });
 
-  // 見つからないときの文の言語は、殻のカードと同じ決め方にする（bootfail.rs の choose_language）。
+  // 見つからないときの文の言語は、Rust 側のカードと同じ決め方にする（bootfail.rs の choose_language）。
   // 設定の language が ja か en ならそれ、無ければ OS の言語（日本語なら ja、ほかは en）、それも分からなければ日本語。
   describe('cliLanguage', () => {
-    // 決め方はサーバの設定の読み込みと殻のカードと同じ（packages/server/src/i18n/osLanguage.ts の decideLanguage）。
+    // 決め方はサーバの設定の読み込みとRust 側のカードと同じ（packages/server/src/i18n/osLanguage.ts の decideLanguage）。
     it('設定の language、設定はあるが言語が無ければ日本語、設定が無いか読めなければ OS の表示言語（読めなければ英語）', () => {
       expect(cliLanguage('{"language":"en"}', () => 'ja')).toBe('en');
       expect(cliLanguage('{"language":"ja"}', () => 'en')).toBe('ja');
@@ -1255,7 +1255,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
 
   describe('windowsNodeCandidates', () => {
     const exists = (files: string[]) => (p: string) => files.some((f) => f.toLowerCase() === p.toLowerCase());
-    it('HANGAR_NODE、設定の nodePath、公式の入れ先、nvm-windows、PATH の順に並べ、nvm は新しい版から（殻の node.rs と同じ並び）', () => {
+    it('HANGAR_NODE、設定の nodePath、公式の入れ先、nvm-windows、PATH の順に並べ、nvm は新しい版から（Rust 側の node.rs と同じ並び）', () => {
       const env = {
         HANGAR_NODE: 'D:\\mine\\node.exe',
         ProgramFiles: 'C:\\Program Files',
@@ -1306,7 +1306,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
         [`${winget}\\node.exe`, v22],
       ]);
     });
-    // 殻の node.rs の windows_node_paths と同じ並び。fnm、Volta、scoop は版ごとの実体の場所を、新しい版から並べる。
+    // Rust 側の node.rs の windows_node_paths と同じ並び。fnm、Volta、scoop は版ごとの実体の場所を、新しい版から並べる。
     it('nvm-windows のあと PATH の前に、fnm、Volta、scoop の版ごとの Node を新しい版から並べる', () => {
       const env = {
         LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local',

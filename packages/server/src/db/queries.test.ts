@@ -285,18 +285,18 @@ describe('フェーズ 3 の項目', () => {
     const setRecord = (tokens: number | null, model: string | null) => db.prepare('update session_stats set context_tokens = ?, context_model = ? where session_id = ?').run(tokens, model, alphaId());
     const liveRow = (sid: string, model: string, used: number | null, size: number | null, at = 1) =>
       db.prepare('insert into session_live_stats (provider_session_id, model, effort, context_used, context_size, cost_usd, updated_at) values (?,?,?,?,?,?,?)').run(sid, model, null, used, size, null, at);
-    it('statusline が無ければ記録の値を使い、窓が分からなければ contextSize と割合は null', () => {
+    it('statusline が無ければ記録の値を使い、コンテキストウィンドウが分からなければ contextSize と割合は null', () => {
       setRecord(448_000, 'claude-x');
       expect(getSession(db, live, alphaId())!.stats).toMatchObject({ contextTokens: 448_000, contextSize: null, contextPercent: null });
     });
-    it('窓は、同じモデルで statusline が最後に送った大きさから引く', () => {
+    it('コンテキストウィンドウは、同じモデルで statusline が最後に送った大きさから引く', () => {
       setRecord(448_000, 'claude-x');
       liveRow('other-1', 'claude-x', 10, 200_000, 1);
       liveRow('other-2', 'claude-x', 10, 1_000_000, 5);
       liveRow('other-3', 'claude-y', 10, 64_000, 9);
       expect(getSession(db, live, alphaId())!.stats).toMatchObject({ contextTokens: 448_000, contextSize: 1_000_000, contextPercent: 44.8 });
     });
-    it('statusline が窓を持つ会話は、その値を使う（記録より優先）', () => {
+    it('statusline がコンテキストウィンドウを持つ会話は、その値を使う（記録より優先）', () => {
       setRecord(1, 'claude-x');
       liveRow(SESSION_ALPHA, 'claude-x', 50_000, 200_000);
       expect(getSession(db, live, alphaId())!.stats).toMatchObject({ contextTokens: 50_000, contextSize: 200_000, contextPercent: 25 });

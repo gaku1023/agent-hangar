@@ -318,7 +318,7 @@ const MAX_STDIN_BYTES = 64 * 1024;
 /**
  * 参加コードを標準入力から受け取る。
  * argv に載せると ps -axww とシェルの履歴から読めてしまう。
- * 端末なら 1 行を尋ね、パイプなら全部を読む（殻は標準入力で渡す）。
+ * 端末なら 1 行を尋ね、パイプなら全部を読む（Rust 側は標準入力で渡す）。
  */
 export async function readJoinCodeInput(): Promise<string> {
   if (!process.stdin.isTTY) {
@@ -362,7 +362,7 @@ export async function waitForHealth(url: string, o: { fetch: typeof fetch; sleep
 }
 
 /**
- * Worker との話の失敗の種類。殻と画面は、この符号で言い方を選ぶ（CLI の文は日本語のままなので、画面は辞書の文を出す）。
+ * Worker との話の失敗の種類。Rust 側と画面は、この符号で言い方を選ぶ（CLI の文は日本語のままなので、画面は辞書の文を出す）。
  * forbidden は最初の端末トークンが通らない、compat は版が合わない、network は接続できない、timeout は応答が無い、
  * failed はそれ以外（待っても 503 のまま、など）である。
  */

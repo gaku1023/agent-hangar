@@ -35,7 +35,7 @@ describe('行の戻る時刻', () => {
   });
 });
 
-describe('ホームの帯の今日戻るの行の時刻', () => {
+describe('ホームのバナーの今日戻るの行の時刻', () => {
   const ja = translator('ja');
   const ret = (id: string, returnTime: string | null, due: boolean): ReturnCard => ({ id, name: `戻る ${id}`, projectName: 'agent-hangar', reason: `${id} を見る`, returnOn: '2026-10-05', returnTime, overdueDays: 0, due, pastMin: due && returnTime ? 30 : null });
   it('時刻を出し、時刻の前のものは塗らない', () => {

@@ -17,7 +17,7 @@ const countLabel = (n: number): string => (n > 99 ? '99+' : String(n));
  * 開いているかは View の中に持つ（Mediator は読まない）。開いただけでは既読にしない。
  * 既読にするのは、行の操作を押したときと「すべて既読にする」だけである。どちらも鍵を UiAction で送り、保存は Mediator が受ける（mediator/notices.ts）。
  */
-export function Bell(props: NoticesProps & { /** 開いた形で描く（試験用の頁が撮るときだけ使う）。 */ defaultOpen?: boolean }) {
+export function Bell(props: NoticesProps & { /** 開いた形で描く（試験用のページが撮るときだけ使う）。 */ defaultOpen?: boolean }) {
   const t = useT();
   const emit = useEmit();
   if (props.rows.length === 0) return null;

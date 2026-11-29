@@ -20,7 +20,7 @@ export type MenuItem = { key: string; label: string; icon?: IconName; note?: str
   checked?: boolean;
   /** 語の前に添える印（状態の色の点など）。 */
   lead?: ReactNode;
-  /** 押せない理由を項目の下に出さず、title に回す。頭の段（head）が同じことを言っているときに使う（統括の柱の「切り替え中」）。 */
+  /** 押せない理由を項目の下に出さず、title に回す。頭の段（head）が同じことを言っているときに使う（統括のパネルの「切り替え中」）。 */
   quietReason?: boolean };
 
 export type MenuCloseHow = 'select' | 'escape' | 'tab' | 'outside';
@@ -78,7 +78,7 @@ export type MenuAnchor = { top: number; bottom: number; left: number; width: num
 /**
  * メニューの面だけ。開いている間だけ描く部品で、開け閉めは呼んだ側が持つ。
  * ボタンに吊るすとき（MenuButton）と、ボタンを持たずに右クリックした点や行に吊るすとき（サイドバーの行）の両方で使う。
- * anchor は吊るす相手の矩形を返す。窓の大きさやスクロールが変わるたびに呼び直すので、点に吊るすときは同じ値を返し続ければよい。
+ * anchor は吊るす相手の矩形を返す。ウィンドウの大きさやスクロールが変わるたびに呼び直すので、点に吊るすときは同じ値を返し続ければよい。
  * from はフォーカスを送る端。ignore は、押しても「外を押した」に数えない部品（開け閉めのボタン）。
  * 閉じるときは onClose を閉じ方と一緒に呼ぶだけで、フォーカスの戻し先は呼んだ側が決める。項目を選んだときは、閉じてから onSelect を呼ぶ。
  * 面は document.body への portal に描く。
@@ -87,7 +87,7 @@ export function MenuPop(props: { id?: string; label: string; items: MenuItem[]; 
   const [pos, setPos] = useState<Placement | null>(null);
   const pop = useRef<HTMLDivElement>(null);
   const { minWidth = 280, align = 'end', from = 'first', anchor, ignore } = props;
-  // 閉じ方は呼んだ側の関数で、描くたびに作り直される。外を押したときの耳を付け直さないよう、最新のものを ref に持つ。
+  // 閉じ方は呼んだ側の関数で、描くたびに作り直される。外を押したときのリスナーを付け直さないよう、最新のものを ref に持つ。
   const close = useRef(props.onClose);
   close.current = props.onClose;
 

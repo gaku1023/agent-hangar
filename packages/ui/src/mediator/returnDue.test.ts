@@ -69,7 +69,7 @@ describe('returnStep', () => {
     const again = returnStep(gone.state, due(['timer|2026-10-05 15:00']))!;
     expect(again.effects[0]).toEqual({ kind: 'notify.return', sessionId: 'timer' });
   });
-  it('いま開いているセッションでも通知の効果は出す（窓が背面かはランタイムが見る）', () => {
+  it('いま開いているセッションでも通知の効果は出す（ウィンドウが背面かはランタイムが見る）', () => {
     const open: State = { ...initialState(), screen: { name: 'session', id: 'timer' } };
     const r = returnStep(open, due([K1]))!;
     expect(r.effects[0]).toEqual({ kind: 'notify.return', sessionId: 'timer' });

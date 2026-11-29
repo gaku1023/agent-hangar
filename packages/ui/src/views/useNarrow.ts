@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 
-/** 目次の列を、タブの列の「目次 N」のバッジに畳む窓の幅（px）。これより狭いときは畳む（設計書 2.3、900px の窓）。 */
+/** 目次の列を、タブの列の「目次 N」のバッジに畳むウィンドウの幅（px）。これより狭いときは畳む（設計書 2.3、900px のウィンドウ）。 */
 export const NARROW_BELOW = 1000;
 const QUERY = `(max-width: ${NARROW_BELOW - 1}px)`;
 
 const read = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(QUERY).matches;
 
 /**
- * 窓が狭いか。セッション画面が、目次の列をバッジに畳むかどうかに使う。
- * 窓の幅を変えたときに追う。matchMedia の無い環境（jsdom）では、いつも広い。
+ * ウィンドウが狭いか。セッション画面が、目次の列をバッジに畳むかどうかに使う。
+ * ウィンドウの幅を変えたときに追う。matchMedia の無い環境（jsdom）では、いつも広い。
  */
 export function useNarrow(): boolean {
   const [narrow, setNarrow] = useState(read);

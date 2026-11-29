@@ -264,7 +264,7 @@ describe('結果の行（POST /launches/:id/results、GET /launches/:id/results�
     expect((await cloud.env.DB.prepare('select count(*) n from peer_results').first<{ n: number }>())?.n).toBe(1);
   });
 
-  it('after の seq より後だけを昇順で返し、頁の上限を越えたら more を立てる。resultSeq が outbox に出る', async () => {
+  it('after の seq より後だけを昇順で返し、ページの上限を越えたら more を立てる。resultSeq が outbox に出る', async () => {
     await started('l-1', a, b);
     const n = PEER_RESULTS_PAGE + 5;
     for (let i = 1; i <= n; i++) expect((await result(b, 'l-1', i)).status).toBe(200);

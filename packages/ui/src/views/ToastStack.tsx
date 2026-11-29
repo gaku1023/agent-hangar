@@ -45,8 +45,8 @@ const waitingKey = (c: WaitingItem) => (c.kind === 'more' ? 'more' : `waiting:${
  * 画面右下に積む知らせ。
  * 上から error と info のトースト、更新の通知カード、更新したあとの通知カード、未検証の opencode の版の通知カード、他の PC から届いたプロジェクトの通知カード、参加リクエストの通知、スマホの解除の「元に戻す」、並べきれないスマホからの通知の数、スマホから起動した会話の通知、
  * 閉じた後に走り続ける起動前の準備の進み、起動後にコンテキストが足りなかった通知カード、起動後にモデルが見つからなかった通知カード、並べきれない入力待ちの数、入力待ちのカードの順に積む。
- * トーストは操作の結果だけである。戻る時刻のラベルはホームの帯に、通知の誘いは始める前の確認に、保持期間と互換の知らせはヘッダーの注意にある。
- * 入力待ちのカードは新しいものほど下（窓の角に近い側）に来る。
+ * トーストは操作の結果だけである。戻る時刻のラベルはホームのバーに、通知の誘いは始める前の確認に、保持期間と互換の知らせはヘッダーの注意にある。
+ * 入力待ちのカードは新しいものほど下（ウィンドウの角に近い側）に来る。
  * どの通知カードも、種類の色を敷いた見出しと、その下の本文の 2 段でできている。
  * 時間で消すのは info だけで、時間切れはトーストごとに持つ。
  * 通知カードは右から滑って入り（CSS の slide）、出るときは右へ抜けて薄れてから高さを畳む（useMotionList の exit）。ほかの通知カードは押されて詰まる。
@@ -313,7 +313,7 @@ function ContextShortCard(props: { card: ContextShortCardProps; motion: CardMoti
 
 /**
  * 起動した後にモデルが見つからなかった会話の通知カード。同じ会話は 1 枚で、見出し、本文、「別のモデルでやり直す」と「閉じる」を出す。
- * 「別のモデルでやり直す」は通知カードを下げ、その会話のプロジェクトで、opencode のモデルの小窓を開いた新しいセッションのダイアログを開く。
+ * 「別のモデルでやり直す」は通知カードを下げ、その会話のプロジェクトで、opencode のモデルのポップオーバーを開いた新しいセッションのダイアログを開く。
  * 画面を移さないので、ダイアログが開いていても押せる（確認が出ているときは、Mediator が差し替えない）。
  */
 function ModelMissingCard(props: { card: ModelMissingCardProps; motion: CardMotion }) {
@@ -439,7 +439,7 @@ function NoticeActs(props: { actions: UpdateAct[] }) {
     <div className="notice-acts">
       {props.actions.map((a) => {
         const cls = a.link ? 'btn-link notice-link' : `btn btn-sm ${a.primary ? 'btn-primary' : 'btn-ghost'}`;
-        // 外へのページは target="_blank" のリンクにする。殻の中では文書の捕捉が既定のブラウザで開く（runtime/anchorLinks.ts）。
+        // 外へのページは target="_blank" のリンクにする。デスクトップアプリの中では文書の捕捉が既定のブラウザで開く（runtime/anchorLinks.ts）。
         if (a.href !== undefined) return <a key={a.label} className={cls} href={a.href} target="_blank" rel="noreferrer">{a.label}</a>;
         const action = a.action;
         return <button key={a.label} type="button" className={cls} onClick={() => emit(action)}>{a.label}</button>;

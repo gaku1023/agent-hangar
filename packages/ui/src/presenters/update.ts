@@ -7,7 +7,7 @@ import { translatorOf } from './i18n.ts';
 
 /**
  * 通知カードと節の操作 1 つ。primary は主の操作（青いボタン）、link は枠の無い文字だけのボタン（ノートを読む）。
- * action の代わりに href を持つものは外へのページ（リリースページ）で、ボタンの見た目のリンクにし、殻が既定のブラウザで開く（runtime/anchorLinks.ts）。
+ * action の代わりに href を持つものは外へのページ（リリースページ）で、ボタンの見た目のリンクにし、Rust 側が既定のブラウザで開く（runtime/anchorLinks.ts）。
  */
 export type UpdateAct = { label: string; primary: boolean; link?: true } & ({ action: UiAction; href?: undefined } | { href: string; action?: undefined });
 

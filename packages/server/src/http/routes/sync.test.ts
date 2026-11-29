@@ -275,7 +275,7 @@ describe('PC の一覧（Worker の devices）', () => {
     expect(await json(await get('/api/sync/cloud-devices'))).toEqual({ status: 200, body: dto });
   });
 
-  it('解除と参加と参加の解除の口は HTTP に無い（殻の命令と CLI だけが行う）', async () => {
+  it('解除と参加と参加の解除の口は HTTP に無い（Rust 側の命令と CLI だけが行う）', async () => {
     for (const p of ['/api/sync/devices/d/revoke', '/api/sync/join', '/api/sync/leave', '/api/devices/d/revoke']) {
       const r = await app.request(p, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: '{}' });
       expect([p, r.status]).toEqual([p, 404]);

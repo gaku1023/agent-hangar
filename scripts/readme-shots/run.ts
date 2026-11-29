@@ -80,7 +80,7 @@ async function populate(e: Env, data: ReturnType<typeof collect>): Promise<Ids> 
     pastIds[s.title] = id;
     const ctx = CONTEXT_TOKENS[s.title as keyof typeof CONTEXT_TOKENS];
     if (ctx !== undefined) {
-      // 文脈の量の輪を出すため、statusline が届いたことにする（量は見本の値、窓は 100 万）。
+      // 文脈の量の輪を出すため、statusline が届いたことにする（量は見本の値、コンテキストウィンドウは 100 万）。
       await api(e, 'POST', '/ingest/statusline', { session_id: e.pastIds[i], model: { id: 'claude-sonnet-5-5[1m]' }, context_window: { context_window_size: CONTEXT_SIZE, current_usage: { input_tokens: ctx } } });
     }
     if (!s.state) continue;

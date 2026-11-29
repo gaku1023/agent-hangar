@@ -25,8 +25,8 @@ const pane = (peer: PeerOriginProps | null) => (
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
-describe('端末の下の預かりの帯', () => {
-  it('預かりが入ると帯が出て、空になると畳む', () => {
+describe('端末の下の預かりのバナー', () => {
+  it('預かりが入るとバナーが出て、空になると畳む', () => {
     const { rerender } = render(pane(null));
     expect(screen.queryByTestId('peer-band')).toBeNull();
     rerender(pane(origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a'), q('b')] }])));
@@ -40,7 +40,7 @@ describe('端末の下の預かりの帯', () => {
     expect(screen.queryByTestId('peer-band')).toBeNull();
   });
 
-  it('件数が変わったら、帯の文が替わる', () => {
+  it('件数が変わったら、バナーの文が替わる', () => {
     const { rerender } = render(pane(origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] }])));
     expect(screen.getByTestId('peer-band')).toHaveTextContent('1 件');
     rerender(pane(origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a'), q('b'), q('c')] }])));
@@ -115,7 +115,7 @@ describe('「{device} から送信しました」の通知', () => {
     expect(vi.getTimerCount()).toBe(idle);
   });
 
-  it('預かりの帯と通知は同時に出せる（渡した直後に次の預かりが入った）', () => {
+  it('預かりのバナーと通知は同時に出せる（渡した直後に次の預かりが入った）', () => {
     const { rerender } = render(pane(null));
     const both: PeerOriginProps = { band: 'Mac から 1 件を預かっています。止まったら渡します', flash: { text: 'Mac から送信しました', key: 5 } };
     rerender(pane(both));

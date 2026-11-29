@@ -13,8 +13,8 @@ const act = (a: Extract<Input, { kind: 'action' }>['action']): Input => ({ kind:
 const seens = (effects: { kind: string }[]) => effects.filter((e) => e.kind === 'api.markSeen');
 const opened = (): State => ({ ...initialState(), orchestratorOpen: true });
 
-describe('統括の柱を開いたら、統括の会話を既読にする', () => {
-  it('柱を開いた瞬間に、未読があれば api.markSeen を出す', () => {
+describe('統括のパネルを開いたら、統括の会話を既読にする', () => {
+  it('パネルを開いた瞬間に、未読があれば api.markSeen を出す', () => {
     const store = storeOf(sess('o1', { unread: unread(2) }));
     const r = transition(initialState(), store, act({ type: 'orchestrator.pillar', open: true }));
     expect(r.state.orchestratorOpen).toBe(true);
@@ -24,7 +24,7 @@ describe('統括の柱を開いたら、統括の会話を既読にする', () =
     expect(seens(transition(initialState(), storeOf(sess('o1')), act({ type: 'orchestrator.pillar', open: true })).effects)).toEqual([]);
     expect(seens(transition(opened(), storeOf(sess('o1', { unread: unread(2) })), act({ type: 'orchestrator.pillar', open: false })).effects)).toEqual([]);
   });
-  it('開いている間に新しい返答が来たら、窓が前にあるときだけ送る印を付けて 1 度だけ出す', () => {
+  it('開いている間に新しい返答が来たら、ウィンドウが前にあるときだけ送る印を付けて 1 度だけ出す', () => {
     const store = storeOf(sess('o1', { unread: unread(1, 200) }));
     const a = transition(opened(), store, { kind: 'store' });
     expect(seens(a.effects)).toEqual([{ kind: 'api.markSeen', sessionId: 'o1', ifFront: true }]);

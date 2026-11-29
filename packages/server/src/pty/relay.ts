@@ -15,15 +15,15 @@ export type RemoteShellIo = { onStatus(m: import('@agent-hangar/shared').RemoteS
 /** relay から操る、WS 1 本ぶんのつなぎ。detach は ssh の子だけを止め、相手のセッションを残す。 */
 export type RemoteShellHandle = { start(): Promise<void>; retry(): Promise<void>; write(d: string): void; resize(cols: number, rows: number): void; detach(): void };
 export type RemoteShellConnector = { open(io: RemoteShellIo): RemoteShellHandle };
-type Deps = { token: string; /** SSH のシェルタブなら、そのつなぎ口。tmux の検査より先に分ける（tmux が無い PC でも開ける）。 */ remote?: (tabId: string) => RemoteShellConnector | null; /** 待ち受けているポート。許可する Origin をここから組み立てる。 */ port: number; /** hangar の tmux のサーバの組（tmux/servers.ts）。Tmux 1 つなら、そのサーバだけを使う。 */ tmux: Tmux | MuxServers | null; resolveTab: (tabId: string) => string | null; spawn: PtySpawn; /** コントロールモード（tmux/control.ts）でつなぐタブか。シェルのタブだけを真にする。渡さなければ、どのタブも擬似端末の attach。 */ controlTab?: (tabId: string) => boolean; /** コントロールモードのつなぎ。試験で差し替える。 */ controlSpawn?: (tmux: Tmux, name: string) => PtyProcess; /** attach が終わった（tmux の画面が閉じたかもしれない）。run の見張りを急がせる（RunManager.stir）。 */ onExit?: () => void; /** 出力をまとめて送る窓と上限。試験で差し替える。 */ coalesce?: { windowMs: number; maxBytes: number } };
+type Deps = { token: string; /** SSH のシェルタブなら、そのつなぎ口。tmux の検査より先に分ける（tmux が無い PC でも開ける）。 */ remote?: (tabId: string) => RemoteShellConnector | null; /** 待ち受けているポート。許可する Origin をここから組み立てる。 */ port: number; /** hangar の tmux のサーバの組（tmux/servers.ts）。Tmux 1 つなら、そのサーバだけを使う。 */ tmux: Tmux | MuxServers | null; resolveTab: (tabId: string) => string | null; spawn: PtySpawn; /** コントロールモード（tmux/control.ts）でつなぐタブか。シェルのタブだけを真にする。渡さなければ、どのタブも擬似端末の attach。 */ controlTab?: (tabId: string) => boolean; /** コントロールモードのつなぎ。試験で差し替える。 */ controlSpawn?: (tmux: Tmux, name: string) => PtyProcess; /** attach が終わった（tmux の画面が閉じたかもしれない）。run の見張りを急がせる（RunManager.stir）。 */ onExit?: () => void; /** 出力をまとめて送る期間と上限。試験で差し替える。 */ coalesce?: { windowMs: number; maxBytes: number } };
 
 /**
- * pty の出力をまとめて送る窓（ミリ秒）。
+ * pty の出力をまとめて送る期間（ミリ秒）。
  * 出力が多いと通数が増え、画面の描画の負荷が上がる。
- * 窓より空いた後の先頭の出力はその場で送り、窓の中で続いた分だけを 1 通にする。
+ * 期間より空いた後の先頭の出力はその場で送り、期間の中で続いた分だけを 1 通にする。
  */
 export const COALESCE_WINDOW_MS = 16;
-/** 貯めがこの大きさ（文字数）に達したら、窓の終わりを待たずに送る。 */
+/** 貯めがこの大きさ（文字数）に達したら、期間の終わりを待たずに送る。 */
 export const COALESCE_MAX_BYTES = 64 * 1024;
 
 /**

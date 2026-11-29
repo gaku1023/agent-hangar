@@ -32,7 +32,7 @@ function forward(state: State, store: Store, pending: MuxPending): Step {
 
 /**
  * muxGuide 領域：psmux（Windows）と tmux が無いときの案内（段 6）。
- * セッションを始める操作を止めて案内のダイアログを出し（B2）、再確認（帯の B1、ダイアログ、設定の B3 の共通）を受け持つ。
+ * セッションを始める操作を止めて案内のダイアログを出し（B2）、再確認（バナーの B1、ダイアログ、設定の B3 の共通）を受け持つ。
  * 再確認の答えは Runtime が準備の確かめとして Store へ入れてから mux.checked で知らせるので、ここは進みの印だけを持つ。
  * 見つかったあとの「開始」は、止めていた操作を launch か resumeHere の領域へそのまま渡す。
  * 起動の操作を横取りするので、transition では launchStep と resumeHereStep より前に置く。

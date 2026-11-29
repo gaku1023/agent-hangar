@@ -41,7 +41,7 @@ describe('TurnIndex', () => {
     }
   });
 
-  it('見出しは「目次」と、渡された本当のターンの数（数の回転 .roll）を出す。窓の行の数ではない', () => {
+  it('見出しは「目次」と、渡された本当のターンの数（数の回転 .roll）を出す。表示範囲の行の数ではない', () => {
     renderIndex({ rows: [row(0), row(1)], count: { n: 104, plus: false } });
     expect(document.querySelector('.turns-head')).toHaveTextContent('目次');
     expect(document.querySelector('.turns-head .roll')).toHaveTextContent('104 ターン');
@@ -52,7 +52,7 @@ describe('TurnIndex', () => {
     expect(document.querySelector('.turns-head .roll')).toBeNull();
     expect(document.querySelector('.turns-head')).not.toHaveTextContent('ターン');
   });
-  it('サブエージェントの窓のように数が確かでないときは、+ を添えて渡せる', () => {
+  it('サブエージェントの取得範囲のように数が確かでないときは、+ を添えて渡せる', () => {
     renderIndex({ rows: [row(0), row(1)], count: { n: 2, plus: true } });
     expect(document.querySelector('.turns-head .roll')).toHaveTextContent('2+ ターン');
   });
@@ -120,7 +120,7 @@ describe('TurnIndex', () => {
     expect(body.querySelector('.msg-assistant')?.textContent).toBe('まず確かめます');
   });
 
-  it('行の下に手の種類の色帯を出し、手の無いターンには出さない', () => {
+  it('行の下に手の種類の色バーを出し、手の無いターンには出さない', () => {
     const { container } = setup({ rows: [{ ...rows[0]!, band: ['read', 'fail', 'git'] }, rows[1]!] });
     const bands = [...container.querySelectorAll('.turn')].map((t) => [...t.querySelectorAll('.turn-band i')].map((i) => i.getAttribute('data-k')));
     expect(bands).toEqual([['read', 'fail', 'git'], []]);

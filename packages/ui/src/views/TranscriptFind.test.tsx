@@ -155,7 +155,7 @@ describe('一致の印', () => {
 });
 
 describe('一致へ跳ぶ', () => {
-  it('今の一致が窓の外なら、その行まで送り、追うのをやめる', () => {
+  it('今の一致が表示範囲の外なら、その行まで送り、追うのをやめる', () => {
     const list: TranscriptItem[] = [{ kind: 'assistant', seq: 0, text: 'ここに目印', when: '' }, ...many(3000, 1)];
     const t = draw(list, null, true);
     expect(t.seqs()).not.toContain(0);
@@ -178,7 +178,7 @@ describe('検索の結果から開いたとき（J1）', () => {
     expect(row.classList.contains('tr-flash')).toBe(true);
     expect(row.querySelector('mark.hit')?.textContent).toBe('パスワードの条件');
     expect(t.container.querySelector('.tr-row[data-seq="3001"] mark')).toBeNull();
-    // 消し終えたら外す。外さないと、窓の外から戻るたびに光り直す。
+    // 消し終えたら外す。外さないと、表示範囲の外から戻るたびに光り直す。
     fireEvent.animationEnd(row);
     expect(row.classList.contains('tr-flash')).toBe(false);
   });
@@ -188,7 +188,7 @@ describe('検索の結果から開いたとき（J1）', () => {
     act(() => t.redraw({ jump: { seq: 3, query: 'b', n: 1 } }));
     expect(t.container.querySelector('.tr-row[data-seq="5"]')?.classList.contains('tr-flash')).toBe(true);
   });
-  it('真ん中の頁から開いたときは、下に「新しい行を読み込む」を置く', () => {
+  it('真ん中のページから開いたときは、下に「新しい行を読み込む」を置く', () => {
     const t = draw(many(3), null);
     act(() => t.redraw({ hasNewer: true }));
     fireEvent.click(screen.getByRole('button', { name: '新しい行を読み込む' }));
@@ -200,7 +200,7 @@ describe('まとめたツールの中の一致（T1）', () => {
   const grouped: TranscriptItem[] = [
     { kind: 'user', seq: 0, text: '色を調べて', when: '' },
     toolItem(1, 'Bash', { command: 'ls', description: '一覧' }, { text: 'a', isError: false }),
-    toolItem(2, 'Bash', { command: 'grep band', description: '探す' }, { text: 'turn-band は帯', isError: false }),
+    toolItem(2, 'Bash', { command: 'grep band', description: '探す' }, { text: 'turn-band はバー', isError: false }),
     toolItem(3, 'Bash', { command: 'cat x', description: '読む' }, { text: 'b', isError: false }),
     { kind: 'assistant', seq: 4, text: 'おわり', when: '' },
   ];
@@ -214,8 +214,8 @@ describe('まとめたツールの中の一致（T1）', () => {
     expect(row.querySelector('[data-item="1"] .bash')).toBeNull();
   });
   it('今の一致が外にあれば、まとめは畳んだまま、中の一致の数を添える', () => {
-    const list: TranscriptItem[] = [...grouped, { kind: 'user', seq: 5, text: '帯の色', when: '' }];
-    const t = draw(list, { query: '帯', caseSensitive: false, from: 5, step: 0, n: 1 }, false, { groupTools: true });
+    const list: TranscriptItem[] = [...grouped, { kind: 'user', seq: 5, text: 'バーの色', when: '' }];
+    const t = draw(list, { query: 'バー', caseSensitive: false, from: 5, step: 0, n: 1 }, false, { groupTools: true });
     expect(t.container.querySelector('.tr-row[data-seq="1"] .tg-list')).toBeNull();
     expect(t.container.querySelector('.tr-row[data-seq="1"] .hitcount')?.textContent).toBe('一致 1');
   });

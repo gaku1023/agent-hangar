@@ -28,13 +28,13 @@ import { brokenConfigMessage, JoinError, legacyConfigMessage, openFloorFirst, wo
 
 /**
  * クラウド同期への参加（参加コード）と、PC の一覧と解除。
- * 殻（apps/desktop の cloud_* の命令）は、この関数を呼ぶ CLI を `--json` で走らせ、最後の 1 行の JSON を読む。
+ * Rust 側（apps/desktop の cloud_* の命令）は、この関数を呼ぶ CLI を `--json` で走らせ、最後の 1 行の JSON を読む。
  * 端末から実行するときも同じ関数を通る（hangar cloud join、hangar cloud devices、hangar cloud revoke、hangar cloud leave）。
  * 参加コード、秘密鍵、世代鍵、端末トークンは、応答にも例外の文にも載せない。
  */
 
 /**
- * 失敗の種類。殻と画面は、この符号で言い方を選ぶ。
+ * 失敗の種類。Rust 側と画面は、この符号で言い方を選ぶ。
  * invalid-url は接続先の URL の形式が違う、invalid-code は参加コードの形式が違う、code-not-found は参加コードが期限切れか使用済みか無い、
  * rate-limited は参加リクエストが多すぎる、rejected は参加リクエストが拒否された、expired は承認されないまま期限が切れた、
  * join-pending は承認済みで端末トークンを受信した下書きがあり、join-poll で完了するまで新しい参加リクエストを送れない、
@@ -163,7 +163,7 @@ function normalizeUrl(input: string): string {
   return new URL(s).origin;
 }
 
-/** 古いクラウドの /health を待つ長さ。参加の確認は殻の締め切り（90 秒）の中で新しいクラウドにも 2 回問い合わせるので、短めにする。 */
+/** 古いクラウドの /health を待つ長さ。参加の確認は Rust 側の締め切り（90 秒）の中で新しいクラウドにも 2 回問い合わせるので、短めにする。 */
 const LEGACY_PROBE_TIMEOUT_MS = 10_000;
 let legacyProbeTimeoutMs = LEGACY_PROBE_TIMEOUT_MS;
 
@@ -523,7 +523,7 @@ export async function cloudDevicesText(o: { home: string; deviceId: string; fetc
 export const DEFAULT_SERVER_PORT = 4177;
 /**
  * 解除をサーバーに頼んだときに待つ上限。世代の回しは Worker へ 8 回ほど要求するので、ほかの口より長くとる。
- * 殻の締め切り（apps/desktop の CLI_TIMEOUT、90 秒）より短くする。
+ * Rust 側の締め切り（apps/desktop の CLI_TIMEOUT、90 秒）より短くする。
  */
 const REVOKE_TIMEOUT_MS = 80_000;
 const SERVER_CODES = new Set<MembershipErrorCode>(['self', 'revoked', 'not-found', 'not-joined']);
@@ -606,7 +606,7 @@ export async function leaveCloud(o: { home: string; deviceId: string; revoke: bo
   return { revoked, revokeError, creator };
 }
 
-// ---- 端末と殻の入口（--json は殻の命令が読む 1 行） ----
+// ---- 端末と Rust 側の入口（--json は Rust 側の命令が読む 1 行） ----
 
 type Out = { log?: (line: string) => void; json: boolean };
 

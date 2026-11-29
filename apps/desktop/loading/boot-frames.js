@@ -115,7 +115,7 @@ export const BEAT_S = 0.5;
 /** 合図の後、UI の背景の光が画面いっぱいに満ちる長さ（秒）。 */
 export const BLOOM_S = 0.4;
 /** 合図を打ち始めてから光が満ち切るまで。lib.rs の BOOT_FINISH_MS と揃える（config.test.ts が突き合わせる）。
- * 殻はこの長さだけ待ってから画面を移す。 */
+ * Rust 側はこの長さだけ待ってから画面を移す。 */
 export const FINISH_MS = 900;
 // 最後の一枚が掛かるまで。待っている間のカード（掛かるまで周期の 31%）より速く降ろし、「終わった」を詰めて見せる。
 const DROP = BEAT_S * 0.35;
@@ -188,8 +188,8 @@ export const dots = (ms) => '.'.repeat(1 + (Math.floor(ms / (CYCLE_MS / 3)) % 3)
 export const SLOW_AFTER_MS = 3000;
 
 /**
- * 待っている間の文の日英の表。言語は殻が起動の頭で決めて boot_state で渡す（lib.rs）。
- * 頁は UI の辞書を使えないので、ここに持つ。知らない言語は日本語（UI の既定）で出す。
+ * 待っている間の文の日英の表。言語は Rust 側が起動の頭で決めて boot_state で渡す（lib.rs）。
+ * ページは UI の辞書を使えないので、ここに持つ。知らない言語は日本語（UI の既定）で出す。
  */
 const WAIT = {
   ja: {
@@ -221,7 +221,7 @@ export const slowSuffix = (ms, lang = 'ja') => (ms < SLOW_AFTER_MS ? '' : wait(l
 
 const count = (n) => n.toLocaleString('en-US');
 /**
- * 何をしているかの文。殻が渡す索引の進み具合（lib.rs の progress_js）から作る。
+ * 何をしているかの文。Rust 側が渡す索引の進み具合（lib.rs の progress_js）から作る。
  * ふだんは 0.2 秒で済むので、最初の周の境目（CYCLE_MS）までは出さない。一瞬だけ出て消える文は読めない。
  * 進み具合がまだ届いていなければ、サーバの起動を待っているところである。
  */

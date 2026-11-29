@@ -10,7 +10,7 @@ const NO_GRAB = 'button, a, input, select, textarea, [data-slot], [data-pane-toc
 
 /**
  * ペインの見出しをつかんで動かし、別のペインの上へ落とす（pane.move）。
- * ポインタのイベントを窓で受ける（HTML5 の DnD は使わない）。Esc で何も出さずにやめる。
+ * ポインタのイベントをウィンドウで受ける（HTML5 の DnD は使わない）。Esc で何も出さずにやめる。
  * 自分のペインの上は落とせない（paneDrag の hit が blocked）ので、離しても pane.move を出さない。
  * 返す onPointerDown を、見出しの外枠（data-pane-header の要素）に付ける。
  */

@@ -331,7 +331,7 @@ describe('設定の同期（作り直した実装）', () => {
 });
 
 describe('非対話の会話', () => {
-  it('件数だけを読み、頁は後ろへ足し、DTO は sessions に入れる', async () => {
+  it('件数だけを読み、ページは後ろへ足し、DTO は sessions に入れる', async () => {
     const dto = (id: string) => ({ id, projectId: 'p1', headless: true as const }) as never;
     const api = fakeApi({ headless: vi.fn(async (_p: string, limit?: number, offset?: number) => ({ total: 3, sessions: limit === undefined ? [] : offset === 0 ? [dto('a'), dto('b')] : [dto('c')] })) });
     const count = await runRow({ type: 'project.headless.load', projectId: 'p1' }, api);

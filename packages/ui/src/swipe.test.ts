@@ -166,11 +166,11 @@ describe('横スワイプの検出', () => {
 });
 
 describe('手勢の終わりの決め方', () => {
-  it('位相の届く殻では、位相で決める', () => {
+  it('位相の届く Rust 側では、位相で決める', () => {
     expect(swipeModeOf({ phaseAware: true, desktop: true, platform: 'darwin' })).toBe('phase');
   });
 
-  it('Windows の殻では、位相が無いので打鍵の途切れで決める', () => {
+  it('Windows の Rust 側では、位相が無いので打鍵の途切れで決める', () => {
     expect(swipeModeOf({ phaseAware: false, desktop: true, platform: 'win32' })).toBe('gap');
   });
 
@@ -181,7 +181,7 @@ describe('手勢の終わりの決め方', () => {
     expect(swipeModeOf({ phaseAware: false, desktop: false, platform: 'linux' })).toBe('off');
   });
 
-  it('macOS の殻で位相がまだ届いていなければ、時間では決めない', () => {
+  it('macOS の Rust 側で位相がまだ届いていなければ、時間では決めない', () => {
     // macOS は位相の合図で決める作りである。印が立つ前に時間で決めると、指を置いたまま動く。
     expect(swipeModeOf({ phaseAware: false, desktop: true, platform: 'darwin' })).toBe('off');
   });
@@ -196,7 +196,7 @@ describe('手勢の終わりの決め方', () => {
   });
 });
 
-describe('Windows の殻で、0 の打鍵を指が離れた合図にする', () => {
+describe('Windows の Rust 側で、0 の打鍵を指が離れた合図にする', () => {
   it('手勢の最中の 0 の打鍵は lift、続く惰性は途切れるまで捨てる', () => {
     const d = createLiftDetector();
     expect(d.wheel({ deltaX: -40, deltaY: 0 }, false)).toBe('feed');

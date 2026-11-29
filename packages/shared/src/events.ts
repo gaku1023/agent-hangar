@@ -57,10 +57,10 @@ export type ServerEvent =
   | { type: 'git.upsert'; git: import('./git.ts').GitDto }
   /**
    * 設定が保存された。変えた欄の名前（keys）と、保存後の設定を運ぶ。
-   * API やほかの窓から直されても、開いている画面が準備の確かめ（道具のパスと作業フォルダ）を読み直せるようにする。
+   * API やほかのウィンドウから直されても、開いている画面が準備の確かめ（道具のパスと作業フォルダ）を読み直せるようにする。
    */
   | { type: 'settings.changed'; settings: SettingsDto; keys: (keyof SettingsDto)[] }
-  /** 統括の見張りの状態が変わった（動いている、止まった理由、切り替え中）。柱のメニューと上端の棒が読む。 */
+  /** 統括の見張りの状態が変わった（動いている、止まった理由、切り替え中）。パネルのメニューと上端の棒が読む。 */
   | { type: 'orchestrator.state'; state: import('./orchestratorState.ts').OrchestratorStateDto }
   /** 参加コードを発行した PC の承認の状態が変わった（設定のクラウド同期の節が切り替わる）。 */
   | { type: 'join.update'; join: JoinApproverState }
@@ -72,7 +72,7 @@ export type ServerEvent =
   | { type: 'remoteTab.closed'; id: string }
   | { type: 'remoteHost.changed'; deviceId: string; host: string | null }
   /**
-   * ほかの PC から来た文の預かり（peer/chat/queue.ts）が変わった。sessionId の預かりの全体（古い順）を運ぶ。空なら帯を畳む。
+   * ほかの PC から来た文の預かり（peer/chat/queue.ts）が変わった。sessionId の預かりの全体（古い順）を運ぶ。空ならバナーを畳む。
    * 預かった、渡し始めた、渡した、取り消された、10 分で捨てた、会話が消えた、のどれでも配る。
    */
   | { type: 'peerChat.queue'; sessionId: string; queued: PeerChatQueued[] }

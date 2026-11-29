@@ -1,10 +1,10 @@
 import type { RateWindowDto, UsageDto } from './api.ts';
 
 /**
- * 使用率の窓を、いまの時刻で読み直す。
+ * 使用率の期間を、いまの時刻で読み直す。
  * 値は、そのアカウントのセッションが動いている間に statusline から届いたものしか無い。
- * 休んでいる間に戻る時刻を過ぎた窓は、届いた値のままでは古いので 0% にする。
- * 次の窓はそのアカウントを次に使ったときに始まるので、戻る時刻は分からず null にする。
+ * 休んでいる間に戻る時刻を過ぎた期間は、届いた値のままでは古いので 0% にする。
+ * 次の期間はそのアカウントを次に使ったときに始まるので、戻る時刻は分からず null にする。
  */
 export function windowAt(w: RateWindowDto | null, now: number): RateWindowDto | null {
   if (w === null || w.resetsAt === null || now < w.resetsAt) return w;

@@ -7,7 +7,7 @@ hangar がどのファイルに書き、何を足して claude と tmux を起�
 hangar は Claude Code の設定とデータを原則として読むだけで、書き換えません。
 `~/.claude/` の中に書く例外は 4 つです。
 
-1. statusline スクリプトへの追記（「[使用量のゲージ](usage.md#使用量のゲージ)」の節、承認を求めてバックアップを取ります。アプリのボタンからは「書き込みの確認」の窓で承認します）。
+1. statusline スクリプトへの追記（「[使用量のゲージ](usage.md#使用量のゲージ)」の節、承認を求めてバックアップを取ります。アプリのボタンからは「書き込みの確認」ダイアログで承認します）。
 2. 他端末のセッションを「この PC で再開」したときの本文の写し。
 3. Settings で有効にした Claude Code 設定の取り込み（既定は off、取り込む内容を確認してから書きます）。
 4. Settings の保持期間の変更。
@@ -15,7 +15,7 @@ hangar は Claude Code の設定とデータを原則として読むだけで、
 
 2、3、4 は、上書きの前に必ず `~/.agent-hangar/backups/` へ控えを取り、控えが取れなければ 1 バイトも書きません。
 このほかに、`~/.claude/` の外にある `~/.claude.json` の `mcpServers.hangar` を `hangar mcp install` と `uninstall` が書き換え、`~/.zshrc` の 1 行を `hangar shell install` と `uninstall` が書き換えます。
-サーバはどのファイルも書きません。書くのは CLI と、承認の窓を経たアプリだけです。
+サーバはどのファイルも書きません。書くのは CLI と、承認ダイアログを経たアプリだけです。
 索引は `~/.agent-hangar/hangar.db` に置きます。
 
 保持期間は、Claude Code が古い会話の本文を何日で消すかを決める設定です（Claude Code の既定は 30 日）。

@@ -40,7 +40,7 @@ describe('presentHome の今日戻る（C1）', () => {
     const screen = presentHomeScreen(initialState(), storeOf([paused('sync', 24, '2026-10-02'), paused('later', 30, '2026-10-05'), dto('x', 2)]), NOW);
     expect(screen.band.groups[0]).toMatchObject({ id: 'attention', count: 1 });
     expect(screen.idle).toBe(false);
-    // 戻る日が先のものだけなら、帯は空で idle になる。
+    // 戻る日が先のものだけなら、バナーは空で idle になる。
     expect(presentHomeScreen(initialState(), storeOf([paused('later', 30, '2026-10-05')]), NOW).idle).toBe(true);
   });
   it('「今日」の境は手元の暦の 0 時で、期間の「今日」（periodStart(1, now)）と同じ', () => {
@@ -80,7 +80,7 @@ describe('presentHome の、区切りを付けて休みのまま残っている�
   const runOf = (sessionId: string): RunDto => ({ id: `r-${sessionId}`, sessionId, deviceId: 'd', kind: 'start', tmuxName: `hangar-r-${sessionId}`, pid: null, startedAt: NOW - 2 * H, endedAt: null, endReason: null, heartbeatAt: NOW });
   const withRuns = (store: Store, ids: string[]): Store => ({ ...store, runs: Object.fromEntries(ids.map((id) => [`r-${id}`, runOf(id)])) });
 
-  it('帯の実行中には出さず、一覧に印付きの行として出す。hangar の run が生きていても同じ', () => {
+  it('バナーの実行中には出さず、一覧に印付きの行として出す。hangar の run が生きていても同じ', () => {
     const store = withRuns(storeOf([paused('later', 1, '2026-10-05', { live: 'idle', parked: true }), dto('d', 2, { live: 'idle', parked: true, state: st({ status: 'done', setBy: 'conversation', setAt: NOW - H }) }), dto('i', 3, { live: 'idle' })]), ['later']);
     const h = presentHome(initialState(), store, NOW);
     expect(h.running.map((r) => r.id)).toEqual(['i']);
@@ -134,7 +134,7 @@ describe('presentHome の確かめる', () => {
     expect(label('2026-10-03')).toBe('Paused · 10/3（土）？');
     expect(label(null)).toBe('Paused · 日付なし？');
   });
-  it('帯の確認待ちは、TODO の候補もセッションの提案も数える', () => {
+  it('バナーの確認待ちは、TODO の候補もセッションの提案も数える', () => {
     const store = storeOf([proposed('nfd', 'done', NOW - 2 * H), proposed('orphan', 'done', NOW - H, null, { projectId: null })], [todo('a', NOW - 60_000)]);
     expect(presentHomeScreen(initialState(), store, NOW).band.groups[3]).toMatchObject({ id: 'pending', count: 3 });
   });

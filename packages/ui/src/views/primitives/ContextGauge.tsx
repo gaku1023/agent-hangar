@@ -10,7 +10,7 @@ export function ContextRing(props: { gauge: ContextGauge }) {
   return <span className="ctx-ring" data-level={g.level} title={g.label} style={{ '--p': Math.round(g.fraction * 1000) / 10 } as CSSProperties} />;
 }
 
-/** 状態の行の右端の label（試作の案 3）。等幅の小さめの字で、量の数字だけ太字にする。窓があれば「/1000K」が続く。 */
+/** 状態の行の右端の label（試作の案 3）。等幅の小さめの字で、量の数字だけ太字にする。コンテキストウィンドウがあれば「/1000K」が続く。 */
 export function ContextLabel(props: { gauge: ContextGauge }) {
   const g = props.gauge;
   const [used, ...rest] = g.label.split('/');

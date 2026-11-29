@@ -61,16 +61,16 @@ export type DialogProps = {
   footer?: ReactNode;
   /** 器に足す class（dialog-wide など）。 */
   className?: string;
-  /** 器の中の打鍵。殻の Esc と Tab より先に呼ぶ。既定を止めれば殻は何もしない。 */
+  /** 器の中の打鍵。枠の Esc と Tab より先に呼ぶ。既定を止めれば枠は何もしない。 */
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
   children?: ReactNode;
 };
 
 /**
- * ダイアログの共通の殻。見出し、中身、下端のボタンの 3 段で組む（A1）。
+ * ダイアログの共通の枠。見出し、中身、下端のボタンの 3 段で組む（A1）。
  * 器の高さには上限があり、溢れた中身だけがスクロールする。見出しと下端はいつも見える。
  * 開いたら最初の安全な操作へフォーカスを当て、Tab を器の中に閉じ込め、閉じたら開いた元へフォーカスを返す。
- * Esc は殻が受けて onClose を呼び、既定を止める。Root の Esc（何も開いていないときの入力欄を離れる打鍵、器の外の Esc）と重ねないためである。
+ * Esc は枠が受けて onClose を呼び、既定を止める。Root の Esc（何も開いていないときの入力欄を離れる打鍵、器の外の Esc）と重ねないためである。
  */
 export function Dialog(props: DialogProps) {
   const t = useT();
@@ -107,7 +107,7 @@ export function Dialog(props: DialogProps) {
   }, []);
   // 描き直すたびに付け直す。中身の段が増えたり減ったりするのは、描き直しのときだからである。
   useLayoutEffect(shade);
-  // 描き直しを伴わない高さの変化（詳細の開閉、窓の大きさ）でも付け直す。
+  // 描き直しを伴わない高さの変化（詳細の開閉、ウィンドウの大きさ）でも付け直す。
   useLayoutEffect(() => {
     const b = body.current;
     if (!b || typeof ResizeObserver === 'undefined') return;

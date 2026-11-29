@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// ホームの動き（設計書「Home の帯と引き出し」「Home の一覧」「見た目と動き」）のうち、CSS が持つもの。長さと曲線はトークンを通す。
+// ホームの動き（設計書「Home のバナーと引き出し」「Home の一覧」「見た目と動き」）のうち、CSS が持つもの。長さと曲線はトークンを通す。
 const read = (f: string) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 /** 選択子に当たる宣言の塊。 */
 const block = (css: string, selector: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1]!.trim() === selector)?.[2] ?? '';
@@ -31,7 +31,7 @@ describe('ホームの動きの CSS', () => {
     expect(block(base, '.toast-waiting-list')).not.toMatch(/gap:/);
     expect(block(base, '.toasts > .toast, .toast-waiting-list > .toast')).toMatch(/margin-top: calc\(var\(--u\) \* 2\)/);
   });
-  it('統括の柱が開いている間、右下の通知カードは柱の左に出る。柱と同じ --dur と --ease-out で動き、幅のつまみを掴んでいる間は付いて動く', () => {
+  it('統括のパネルが開いている間、右下の通知カードはパネルの左に出る。パネルと同じ --dur と --ease-out で動き、幅のつまみを掴んでいる間は付いて動く', () => {
     const base = read('./base.css');
     const open = block(base, ':root:has(.orch[data-open]) .toasts');
     expect(open).toMatch(/right: calc\(var\(--float-gap\) \+ min\(var\(--orch-w\), 44vw\) \+ var\(--u\) \* 4\)/);

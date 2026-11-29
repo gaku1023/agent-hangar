@@ -45,7 +45,7 @@ describe('presentOverlap', () => {
   });
 });
 
-describe('ホームの帯の実行中の行', () => {
+describe('ホームのバナーの実行中の行', () => {
   it('重なっている行にバッジを足し、錠剤に琥珀の点を付ける。件数は変えない', async () => {
     const { presentHomeScreen } = await import('./home.ts');
     const { initialState } = await import('../mediator/transition.ts');

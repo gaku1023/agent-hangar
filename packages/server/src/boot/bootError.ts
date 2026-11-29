@@ -10,14 +10,14 @@ import { errorText } from '../i18n/message.ts';
 export const BOOT_ERROR_FILE = 'boot-error.json';
 
 /**
- * 起動の失敗の種類。殻はこれで失敗のカードの文を日英の表から引く。
- * 互換の版の合わない別のサーバが 4177 で動いている失敗は、サーバが起きる前に殻が決めるので、ここには入れない。
+ * 起動の失敗の種類。Rust 側はこれで失敗のカードの文を日英の表から引く。
+ * 互換の版の合わない別のサーバが 4177 で動いている失敗は、サーバが起きる前に Rust 側が決めるので、ここには入れない。
  */
 export type BootErrorKind = 'server-exited' | 'port-in-use' | 'db-too-old' | 'db-backup-failed';
 
 /**
  * boot-error.json の中身。文は持たない。
- * 見出しや次にすることの文は、殻の読み込みの頁が kind と params から表で引く。
+ * 見出しや次にすることの文は、Rust 側の読み込みのページが kind と params から表で引く。
  * detail だけは例外の文そのもので、利用者に見せる記録としてカードに添える。
  */
 export type BootError = { kind: BootErrorKind; params: Record<string, string | number>; detail: string };
@@ -60,7 +60,7 @@ function bootLanguage(home: string): Language {
 
 /**
  * 起動に失敗した理由を `<home>/boot-error.json` に書く。書けたら true。
- * 一時のファイルへ書いてから改名するので、殻が書きかけを読むことは無い。
+ * 一時のファイルへ書いてから改名するので、Rust 側が書きかけを読むことは無い。
  * 書けなくても投げない。呼び手は元の失敗の報告と終了コードを守らなければならず、書き込みの失敗がそれを隠してはならないからである。
  * 置き場がまだ無いうちの失敗（置き場を作る前に落ちたとき）でも書けるよう、置き場は作る。
  */
@@ -84,5 +84,5 @@ export function writeBootError(home: string, e: unknown): boolean {
 export function clearBootError(home: string): void {
   try {
     fs.rmSync(bootErrorPath(home), { force: true });
-  } catch { /* 消せなくても起動は止めない。殻は更新の時刻でも古さを見分ける */ }
+  } catch { /* 消せなくても起動は止めない。Rust 側は更新の時刻でも古さを見分ける */ }
 }

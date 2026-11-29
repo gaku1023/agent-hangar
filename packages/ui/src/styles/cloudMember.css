@@ -1,7 +1,7 @@
 /* クラウド同期への参加と、PC の一覧と解除と、この PC の参加の解除（0.4.0。試作 settings-040-proto の推す組み合わせ）。
-   参加は節の中の段、PC は表と行の中の確認、この PC の参加の解除は節の末尾に離した帯。 */
+   参加は節の中の段、PC は表と行の中の確認、この PC の参加の解除は節の末尾に離したバナー。 */
 
-/* 帯。情報、済んだ、危険の 3 つの色を持つ。 */
+/* バナー。情報、済んだ、危険の 3 つの色を持つ。 */
 .cm-strip { display: flex; align-items: flex-start; gap: calc(var(--u) * 2.5); margin-top: calc(var(--u) * 2.5); padding: calc(var(--u) * 2.5) calc(var(--u) * 3); border-radius: var(--r-lg); font-size: var(--fs-sm); line-height: 1.55; color: var(--ink); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .cm-strip[data-tone='ok'] { background: var(--st-done-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-done) 30%, transparent); }
 .cm-strip[data-tone='danger'] { background: color-mix(in srgb, var(--error) 6%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--error) 30%, transparent); }
@@ -14,7 +14,7 @@
 .cm-strip-body p { margin: 0; }
 .cm-strip-body p + p { margin-top: var(--u); }
 .cm-strip .btns { margin-top: calc(var(--u) * 2); }
-/* 節の先頭の帯（この PC が解除された）の下に、状態の行が詰まらないようにする。 */
+/* 節の先頭のバナー（この PC が解除された）の下に、状態の行が詰まらないようにする。 */
 .cm-strip + .stat { margin-top: calc(var(--u) * 3); }
 
 /* 参加コードで参加（試作 B2）。接続先の URL の欄、接続先の確認、参加コードの欄。 */
@@ -102,7 +102,7 @@
 .cm-rowx > .cm-wait { margin-top: 0; padding-top: calc(var(--u) * 1.5); }
 .cm-note { margin-top: calc(var(--u) * 1.5); font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-3); }
 
-/* 狭い窓では、参加日と最終同期を名前の下へ回す。 */
+/* 狭いウィンドウでは、参加日と最終同期を名前の下へ回す。 */
 @media (max-width: 760px) {
   .cm-row { grid-template-columns: minmax(0, 1fr) 72px; }
   .cm-row > .cm-col { display: none; }
@@ -143,7 +143,7 @@
 .cm-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .cm-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
 
-/* 狭い窓では、QR の下に手順を回す。 */
+/* 狭いウィンドウでは、QR の下に手順を回す。 */
 @media (max-width: 760px) {
   .cm-pair-in { flex-direction: column; }
 }

@@ -93,7 +93,7 @@ function makeCtx(browser: Browser, e: Env, ids: Ids, tools: { ffmpeg: string; im
       throw new Error(`サイドバーに無い: ${text}`);
     },
     async openPage(opts: OpenOpts = {}) {
-      // viewport を指定した場面は、context のエミュレーションでなく、その大きさの窓を持つ専用のブラウザで開く
+      // viewport を指定した場面は、context のエミュレーションでなく、その大きさのウィンドウを持つ専用のブラウザで開く
       // （エミュレーションだと xterm の WebGL がセルを測り違えて、端末の文字が小さくなる）。
       const own = opts.viewport
         ? await chromium.launch({ args: ['--force-device-scale-factor=2', `--window-size=${opts.viewport.width},${opts.viewport.height}`, '--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults'] })

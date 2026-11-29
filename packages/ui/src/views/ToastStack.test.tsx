@@ -322,7 +322,7 @@ describe('更新の通知カード', () => {
     fireEvent.click(within(c).getByRole('button', { name: 'あとで' }));
     expect(onAction.mock.calls).toEqual([[{ type: 'update.download' }], [{ type: 'update.dismiss' }]]);
   });
-  // リリースページは外へのリンクとして置き、殻が既定のブラウザで開く（runtime/anchorLinks.ts、#617）。
+  // リリースページは外へのリンクとして置き、Rust 側が既定のブラウザで開く（runtime/anchorLinks.ts、#617）。
   it('外へのページの操作はリンクにし、押しても操作を送らない', () => {
     const href = 'https://github.com/gaku1023/agent-hangar/releases/tag/v1.5.0';
     const { onAction } = mount(props({ update: upd({ kind: 'failed', tone: 'err', actions: [{ label: 'リリースページを開く', href, primary: true }, { label: '閉じる', action: { type: 'update.dismiss' }, primary: false }] }) }));
@@ -364,7 +364,7 @@ describe('更新の通知カード', () => {
     fireEvent.click(within(c).getByRole('button', { name: 'すべて読む' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'update.notesRead' });
   });
-  it('入力待ちのカードより上（窓の角から遠い側）に積む', () => {
+  it('入力待ちのカードより上（ウィンドウの角から遠い側）に積む', () => {
     mount(props({ update: upd(), waiting: [card('s1')] }));
     const kinds = [...document.querySelectorAll<HTMLElement>('.toasts .notice')].map((n) => n.dataset.kind);
     expect(kinds).toEqual(['update', 'waiting']);

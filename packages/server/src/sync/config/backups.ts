@@ -6,7 +6,7 @@ import { configBackupsDir } from './paths.ts';
 /**
  * 適用の前に取った控えの世代の一覧（設定の「この世代に戻す」の元）。
  * 世代の名前は `yyyyMMdd-HHmmss`（手元の時刻。sync/copy.ts の timestampLabel）で、中に `<相対パス>` のファイルが入る。
- * 数えるだけで、書き戻す操作は殻の命令の役目である（D9）。
+ * 数えるだけで、書き戻す操作は Rust 側の命令の役目である（D9）。
  * `removed/` のような時刻の名前でないものは、世代として数えない。
  */
 export const STAMP_RE = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/;

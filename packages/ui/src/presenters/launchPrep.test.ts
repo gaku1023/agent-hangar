@@ -30,7 +30,7 @@ describe('起動前の準備の見せ方', () => {
     expect(presentLaunchPrep(prep({ phase: 'failed', steps: [run()] }), en, null).failureTitle).toBe('Failed to load the model');
   });
 
-  it('いまの段の文を 1 行にし、load と reload の間だけ帯を出す', () => {
+  it('いまの段の文を 1 行にし、load と reload の間だけバーを出す', () => {
     const v = presentLaunchPrep(prep({ steps: [step()] }), t, null);
     expect(v.line).toEqual({ text: 'qwen3.8-27b をロード中…（64K）', bar: true });
     expect(presentLaunchPrep(prep({ steps: [step({ action: 'reload', fromContext: 8_192 })] }), t, null).line).toEqual({ text: 'qwen3.8-27b を再ロード中…（64K）', bar: true });

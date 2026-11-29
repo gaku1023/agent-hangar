@@ -8,7 +8,7 @@ export const PROJECTS = [
   { dir: 'weather-cli', name: 'weather-cli' },
 ];
 
-/** 会話ごとの今の context の量（トークン）。窓は 1,000,000。多くは灰、1 つだけ黄（30〜40 万）。 */
+/** 会話ごとの今の context の量（トークン）。コンテキストウィンドウは 1,000,000。多くは灰、1 つだけ黄（30〜40 万）。 */
 export const CONTEXT_SIZE = 1_000_000;
 export const CONTEXT_TOKENS = {
   'タグの重複を除く': 48_000,

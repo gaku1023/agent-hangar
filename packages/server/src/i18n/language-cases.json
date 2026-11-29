@@ -1,5 +1,5 @@
 {
-  "about": "言語の決め方の表。Node（packages/server/src/i18n/osLanguage.ts）と殻（apps/desktop/src-tauri/src/bootfail.rs）の試験が同じ表を読み、同じ答えを出すことを確かめる。",
+  "about": "言語の決め方の表。Node（packages/server/src/i18n/osLanguage.ts）と Rust 側（apps/desktop/src-tauri/src/bootfail.rs）の試験が同じ表を読み、同じ答えを出すことを確かめる。",
   "tags": [
     ["ja-JP", "ja"],
     ["ja", "ja"],

@@ -6,10 +6,10 @@
 # 2. 版 A（今の版）と版 B（版を一時的に上げたもの）の .app と .app.tar.gz を、その鍵とローカルの目録を重ねて build する（update-rehearsal.ts の config）。
 #    版のファイルは build の後で git checkout で元に戻す。
 # 3. 版 B の .app.tar.gz と目録（latest.json）を 127.0.0.1 で配り、版 A の .app を一時の場所へ写す。
-# 4. 写した版 A の UI に、確認、取得、インストールを殻へ頼む台本を差し込み（update-rehearsal.ts の inject）、殻を起こす。
-#    殻はふだんと同じ updater の経路で .app.tar.gz を取って署名を確かめ、.app を入れ替えてから、終了の手続きを通って起き直す。
-# 5. 起き直した殻のサーバが /health で版 B を名乗ること、入れ替えた .app の Info.plist の版（CFBundleShortVersionString）、desktop.log の印、目録と更新物が取られたことを確かめる。
-# 殻には一時のホーム（HANGAR_HOME）の settings.json の nodePath で setup-node の Node を指す。起き直した殻は環境をそのまま受け継ぐ（tauri の restart）。
+# 4. 写した版 A の UI に、確認、取得、インストールを Rust 側へ頼む台本を差し込み（update-rehearsal.ts の inject）、アプリ本体を起こす。
+#    Rust 側はふだんと同じ updater の経路で .app.tar.gz を取って署名を確かめ、.app を入れ替えてから、終了の手続きを通って起き直す。
+# 5. 起き直したアプリ本体のサーバが /health で版 B を名乗ること、入れ替えた .app の Info.plist の版（CFBundleShortVersionString）、desktop.log の印、目録と更新物が取られたことを確かめる。
+# Rust 側には一時のホーム（HANGAR_HOME）の settings.json の nodePath で setup-node の Node を指す。起き直したアプリ本体は環境をそのまま受け継ぐ（tauri の restart）。
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -22,7 +22,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 desktop="$(cd "$here/.." && pwd)"
 root="$(cd "$desktop/../.." && pwd)"
 helper="$here/update-rehearsal.ts"
-# 殻（Tauri）は、実行ファイルのパスにシンボリックリンクが混じると、リソースの場所を決められずに落ちる。/var はリンクなので実の名前に直す。
+# Rust 側（Tauri）は、実行ファイルのパスにシンボリックリンクが混じると、リソースの場所を決められずに落ちる。/var はリンクなので実の名前に直す。
 work="$(cd "$(mktemp -d)" && pwd -P)"
 port=47180
 health="http://127.0.0.1:4177/health"
@@ -38,7 +38,7 @@ serve_pid=""
 h() { node --experimental-strip-types --no-warnings "$helper" "$@"; }
 
 cleanup() {
-  # 写した .app から起きたもの（殻と、殻が起こしたサーバ）だけを止める。
+  # 写した .app から起きたもの（アプリ本体と、アプリ本体が起こしたサーバ）だけを止める。
   pkill -f "$work/apps/" 2>/dev/null || true
   for _ in $(seq 1 20); do pgrep -f "$work/apps/" >/dev/null || break; sleep 0.5; done
   pkill -9 -f "$work/apps/" 2>/dev/null || true
@@ -107,12 +107,12 @@ fi
 mkdir -p "$work/apps" "$hangar_home"
 ditto "$work/a/Hangar.app" "$app"
 
-# --- 4. 版 A の UI に更新を進める台本を差し込み、殻を起こす ---
+# --- 4. 版 A の UI に更新を進める台本を差し込み、アプリ本体を起こす ---
 h inject "$app/Contents/Resources/server/ui"
 injected="$app/Contents/Resources/server/ui/assets/ci-update-rehearsal.js"
 printf '{ "nodePath": "%s" }\n' "$(command -v node)" >"$hangar_home/settings.json"
 HANGAR_HOME="$hangar_home" "$app/Contents/MacOS/hangar-desktop" >"$out/stdout.log" 2>&1 &
-echo "版 A の殻を起こした（pid $!）"
+echo "版 A のアプリ本体を起こした（pid $!）"
 
 # --- 5. 版 B が起き直すのを待つ ---
 saw_a=0
@@ -124,7 +124,7 @@ while [ $SECONDS -lt $deadline ]; do
   [ "$got" = "$version_b" ] && break
   if [ -f "$log" ] && grep -Eq 'update: (check|download|install) failed' "$log"; then
     grep -E 'update: (check|download|install) failed' "$log" >&2
-    echo "殻の更新が失敗した" >&2
+    echo "Rust 側の更新が失敗した" >&2
     break
   fi
   sleep 1
@@ -136,13 +136,13 @@ cat "$out/serve.log"
 fail() { echo "$1" >&2; exit 1; }
 [ "$saw_a" = 1 ] || fail "版 A のサーバーが応えなかった"
 [ "$got" = "$version_b" ] || fail "更新のあと $health が版 $version_b を名乗らなかった（最後の答え: ${got:-なし}）"
-echo "起き直した殻のサーバーが版 $version_b を名乗った"
+echo "起き直したアプリ本体のサーバーが版 $version_b を名乗った"
 [ "$(plist_version "$app")" = "$version_b" ] || fail "入れ替えた .app の版が $(plist_version "$app")（期待は ${version_b}）"
 [ ! -e "$injected" ] || fail "版 A に差し込んだ台本が残っている（.app が入れ替わっていない）"
 for mark in "update: checked, found $version_b" "update: downloaded $version_b" "update: installed, restarting"; do
   grep -qF "$mark" "$log" || fail "desktop.log に「${mark}」が無い"
 done
-grep -q 'GET /latest.json 200' "$out/serve.log" || fail "殻が目録を取りに来ていない"
-grep -q 'GET /Hangar.app.tar.gz 200' "$out/serve.log" || fail "殻が版 B の .app.tar.gz を取りに来ていない"
-pgrep -f "$app/Contents/MacOS/" >/dev/null || fail "起き直した殻が見つからない"
+grep -q 'GET /latest.json 200' "$out/serve.log" || fail "Rust 側が目録を取りに来ていない"
+grep -q 'GET /Hangar.app.tar.gz 200' "$out/serve.log" || fail "Rust 側が版 B の .app.tar.gz を取りに来ていない"
+pgrep -f "$app/Contents/MacOS/" >/dev/null || fail "起き直したアプリ本体が見つからない"
 echo "更新の経路を通し終えた"

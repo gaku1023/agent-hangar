@@ -621,11 +621,11 @@ describe('PromptComposer の @ の候補', () => {
   });
 });
 
-describe('PromptComposer の候補の高さ（窓に収める）', () => {
-  // jsdom は寸法を持たない。欄の位置、窓の高さ、一覧の高さ（offsetHeight）を差し替えて、置く側の高さの上限を確かめる。
+describe('PromptComposer の候補の高さ（ウィンドウに収める）', () => {
+  // jsdom は寸法を持たない。欄の位置、ウィンドウの高さ、一覧の高さ（offsetHeight）を差し替えて、置く側の高さの上限を確かめる。
   const saved = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
   const innerHeight = window.innerHeight;
-  // 一覧の高さを読む（= 描き直しを強いる）たびに呼ぶ。本物の窓が、上限の変更に合わせて scrollTop を詰める動きを写すのに使う。
+  // 一覧の高さを読む（= 描き直しを強いる）たびに呼ぶ。本物のウィンドウが、上限の変更に合わせて scrollTop を詰める動きを写すのに使う。
   let onLayout: () => void = () => {};
   afterEach(() => {
     vi.restoreAllMocks();
@@ -643,7 +643,7 @@ describe('PromptComposer の候補の高さ（窓に収める）', () => {
     const rows = screen.getByRole('listbox');
     return { pop: rows.parentElement as HTMLElement, rows, rect };
   }
-  it('上に開くときは、欄の上にある高さより高くしない（窓の上へはみ出さない）', async () => {
+  it('上に開くときは、欄の上にある高さより高くしない（ウィンドウの上へはみ出さない）', async () => {
     // 下は 600-380-14=206、上は 260-14=246。300px の一覧は下に入らず、広い上へ開く。
     const { pop } = await openAt(260, 380);
     expect(pop).toHaveAttribute('data-up', 'true');
@@ -663,9 +663,9 @@ describe('PromptComposer の候補の高さ（窓に収める）', () => {
     fireEvent.scroll(document.body);
     expect(rect.mock.calls.length).toBe(calls + 1);
   });
-  it('窓の大きさが変わって置き直しても、上限が効いている一覧のスクロール位置は動かない', async () => {
+  it('ウィンドウの大きさが変わって置き直しても、上限が効いている一覧のスクロール位置は動かない', async () => {
     const { pop, rows } = await openAt(260, 380);
-    // 行は 600px 分。上限 300 のときの scrollTop の最大は 300、上限 246 なら 354。本物の窓は、上限を戻した時点で scrollTop を詰める。
+    // 行は 600px 分。上限 300 のときの scrollTop の最大は 300、上限 246 なら 354。本物のウィンドウは、上限を戻した時点で scrollTop を詰める。
     let stored = 0;
     const clamp = () => { stored = Math.min(stored, Math.max(0, 600 - parseFloat(pop.style.maxHeight || '300'))); };
     Object.defineProperty(rows, 'scrollTop', { configurable: true, get: () => stored, set: (v: number) => { stored = v; clamp(); } });
@@ -841,7 +841,7 @@ describe('PromptComposer の添付', () => {
     if (!document.elementFromPoint) Object.defineProperty(document, 'elementFromPoint', { configurable: true, writable: true, value: () => null });
     return vi.spyOn(document, 'elementFromPoint').mockReturnValue(el);
   };
-  it('殻からのドロップは、落とした位置が欄のときだけ、届いたパスを添付にする', async () => {
+  it('Rust 側からのドロップは、落とした位置が欄のときだけ、届いたパスを添付にする', async () => {
     const onAttachments = vi.fn();
     const { ta } = await mount({}, { onAttachments });
     const hit = pointAt(ta);
@@ -853,7 +853,7 @@ describe('PromptComposer の添付', () => {
     expect(onAttachments).not.toHaveBeenCalled();
     hit.mockRestore();
   });
-  it('殻のドラッグが欄の上にある間だけ、落とせる印を付ける', async () => {
+  it('Rust 側のドラッグが欄の上にある間だけ、落とせる印を付ける', async () => {
     const { ta } = await mount();
     const box = ta.closest('.pc-box')!;
     const hit = pointAt(ta);
@@ -876,7 +876,7 @@ describe('PromptComposer の添付', () => {
     fireEvent.dragLeave(ta);
     expect(box).not.toHaveAttribute('data-drop');
   });
-  it('殻のドロップが届いたら、欄の中でも外でも、落とせる印を消す', async () => {
+  it('Rust 側のドロップが届いたら、欄の中でも外でも、落とせる印を消す', async () => {
     const { ta } = await mount();
     const box = ta.closest('.pc-box')!;
     const hit = pointAt(ta);

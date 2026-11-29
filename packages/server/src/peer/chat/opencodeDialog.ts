@@ -4,14 +4,14 @@
  *
  * 見本は dialogs.opencode.fixtures.ts（opencode 2.2.0、macOS の tmux、120 桁と 80 桁）。
  * 確認は 2 種類。
- * - 許可：`△ Permission required`、`$ 命令`、釦の行 ` Allow once   Always allow   Reject `（横並び）。
- *   → で次の釦へ、Enter で確定する（確認の段は無い）。Always allow を選ぶと本文が「This will always allow the following patterns …」に変わる。
+ * - 許可：`△ Permission required`、`$ 命令`、ボタンの行 ` Allow once   Always allow   Reject `（横並び）。
+ *   → で次のボタンへ、Enter で確定する（確認の段は無い）。Always allow を選ぶと本文が「This will always allow the following patterns …」に変わる。
  * - form（question の道具）：`Questions`、タブの行 `Language  Toppings  Submit`、問いの文、`1. label` と下の行の説明、最後が `Type your own answer`。
  *   複数選択は `1. [ ] label`。
  *
- * 色に頼る所：どの釦が選ばれているか（背景色 48;2;250;178;131 で塗られる）。
+ * 色に頼る所：どのボタンが選ばれているか（背景色 48;2;250;178;131 で塗られる）。
  * 既定が Allow once であることを、この塗りで確かめてからキーを打つ。塗りが見つからなければ null（打たない）。
- * Windows（psmux）の見本は無い。色の出方が違えば、釦の選びが読めず、許可は null になる（安全側）。
+ * Windows（psmux）の見本は無い。色の出方が違えば、ボタンの選びが読めず、許可は null になる（安全側）。
  * 画面の道で答えるのは、許可と、欄が 1 つで選択肢 1 つを選ぶだけの form に限る。
  */
 
@@ -28,7 +28,7 @@ export type OpencodeDialog =
       command: string | null;
       /** Always allow を選んだ後の説明の本文か。 */
       alwaysPreview: boolean;
-      /** 選ばれている釦（塗りの色から）。読めなければ null。 */
+      /** 選ばれているボタン（塗りの色から）。読めなければ null。 */
       selected: OpencodeButton | null;
     }
   | {
@@ -44,7 +44,7 @@ export type OpencodeDialog =
       allowText: boolean;
     };
 
-/** 選ばれている釦の塗り（背景色）。 */
+/** 選ばれているボタンの塗り（背景色）。 */
 const SELECTED_FILL = /\x1b\[48;2;250;178;131m[ ]*(?:\x1b\[[0-9;:]*m)*(Allow once|Always allow|Reject)/;
 const BAR = /^\s*[┃│]\s?/;
 const FORM_OPTION = /^(\d+)\.\s+(?:\[([ ✓xX*])\]\s+)?(\S.*)$/;
@@ -68,7 +68,7 @@ function readPermission(raw: string[], cleaned: string[]): OpencodeDialog | null
       break;
     }
   }
-  // 釦の行は確認の一番下（足の行は同じ行の右にある）。その下に本文が続く画面は、古い確認の残りとみなす。
+  // ボタンの行は確認の一番下（足の行は同じ行の右にある）。その下に本文が続く画面は、古い確認の残りとみなす。
   if (buttons < 0 || !lastNonBlankIndexes(cleaned, 2).some((i) => i >= buttons)) return null;
   const body = cleaned.slice(title + 1, buttons);
   const alwaysPreview = body.some((l) => /always allow the following/i.test(l));

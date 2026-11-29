@@ -7,7 +7,7 @@ rust-version = "1.80"
 
 [lib]
 name = "hangar_desktop_lib"
-# 殻の実行ファイル（main.rs）が読む rlib だけを作る。
+# アプリ本体の実行ファイル（main.rs）が読む rlib だけを作る。
 # ひな形の staticlib と cdylib は Tauri のモバイル（iOS、Android）向けで、hangar は使わない。
 # 残すと、release の build のたびに依存を丸ごと束ねた静的ライブラリと DLL をあわせて作り、CI の build を延ばしていた（2026-11-21）。
 crate-type = ["rlib"]
@@ -25,13 +25,13 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2.11.5", features = [] }
 tauri-plugin-deep-link = "2.4.10"
 # プロジェクトを作るダイアログの「ほかの場所を選ぶ…」で、macOS のフォルダ選択を開く（lib.rs の pick_folder）。
-# 頁からは pick_folder の命令だけを呼ばせ、プラグインの JS の権限は与えない。
+# ページからは pick_folder の命令だけを呼ばせ、プラグインの JS の権限は与えない。
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
 # 自動更新（src/updater.rs）。目録と公開鍵は tauri.conf.json の plugins.updater にある。
-# 頁からはプラグインの JS の命令を呼ばせず、lib.rs の update_* の 4 つだけを呼ばせる。
+# ページからはプラグインの JS の命令を呼ばせず、lib.rs の update_* の 4 つだけを呼ばせる。
 tauri-plugin-updater = "2"
 # 自動更新が %TEMP% に残す置き場の版を、今の版と比べる（src/tempclean.rs）。版は Tauri が既に引いている 1 系に合わせる。
 semver = "1"
@@ -64,7 +64,7 @@ windows-core = "0.62"
 # 版は Tauri が既に引いているものに合わせ、新しい版を持ち込まない。
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }
 
-# 二つ目の起動を、動いている最初の殻へまとめる（lib.rs の run）。
+# 二つ目の起動を、動いている最初のアプリ本体へまとめる（lib.rs の run）。
 # macOS は OS が .app を 1 つにまとめ、ディープリンクも動いている側へ届くので、入れない。
 # deep-link の機能で、二つ目に渡った hangar:// を最初の側の on_open_url へ回す。
 [target.'cfg(not(target_os = "macos"))'.dependencies]
@@ -81,8 +81,8 @@ lto = true
 opt-level = 3
 strip = true
 # panic は既定の unwind のままにする（abort にしない）。
-# wry は頁へ返す応答を objc2::exception::catch で包み、頁が移った後の返事で出る NSException を受ける。
-# abort だとこの catch が例外を受けられず、殻が「panic in a function that cannot unwind」で落ちる。
+# wry はページへ返す応答を objc2::exception::catch で包み、ページが移った後の返事で出る NSException を受ける。
+# abort だとこの catch が例外を受けられず、Rust 側が「panic in a function that cannot unwind」で落ちる。
 
 # proc-macro と build スクリプトは strip しない（アプリ本体は上の strip = true のまま）。
 # Xcode の strip は、配備先 13.0（tauri の minimumSystemVersion）の dylib の LINKEDIT を崩し、dyld が「mis-aligned LINKEDIT string pool」で断る。

@@ -79,9 +79,9 @@ function spawnedChildrenOf(store: Store, id: string, t: Translate): SpawnedChild
 }
 
 export type SessionProps = { id: string; name: string; parent: ParentLink | null; live: LiveStatus | null; aside: boolean;
-  /** 止まっている理由（shared の stopReasonOf）。見出しの点と端末の縁を替える。無ければ null。 */
+  /** 止まっている理由（shared の stopReasonOf）。見出しの点と端末の枠線を替える。無ければ null。 */
   reason?: StopReason | null;
-  /** 開いている会話の確認（許可と質問）。ターミナルの真上の帯に出す。無ければ null か無し。 */
+  /** 開いている会話の確認（許可と質問）。ターミナルの真上のバナーに出す。無ければ null か無し。 */
   ask?: LocalAskBandProps | null;
   /** 見出しの名前の横に出す、要約の 1 文。無ければ null。 */
   oneLiner: string | null;
@@ -89,7 +89,7 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
    * ほかの PC の Claude Code の会話を、チャットの形で見て続ける画面（views/PeerChatPane.tsx）。
    * watch が真の間、画面は見張りを張る。view が null の間（読み込み中、見続けられなかった）は、読み取り専用のトランスクリプトを出す。
    */
-  peerChat?: { watch: boolean; view: PeerChatView | null; /** 右の欄の現在のカード（元の PC の材料から組む）。無ければ右の欄を出さない。 */ card?: NowCardProps | null; /** 右の欄の目次（元の PC の turns から組む）。無ければ（古い相手）目次を出さない。 */ toc?: PeerToc | null; /** クラウドの Worker が古くて見張れず、読み取り専用のままになっている。見出しの下に帯を出す。 */ workerOutdated?: boolean };
+  peerChat?: { watch: boolean; view: PeerChatView | null; /** 右の欄の現在のカード（元の PC の材料から組む）。無ければ右の欄を出さない。 */ card?: NowCardProps | null; /** 右の欄の目次（元の PC の turns から組む）。無ければ（古い相手）目次を出さない。 */ toc?: PeerToc | null; /** クラウドの Worker が古くて見張れず、読み取り専用のままになっている。見出しの下にバナーを出す。 */ workerOutdated?: boolean };
   /** ほかの PC の会話の画面のタブ列（チャット本体と SSH のシェルタブ）。peer chat の候補でなければ省く。 */
   peerShell?: PeerShellProps;
   /** このセッションを起こしたセッション（SessionDto.spawnedBy）。store に無い、または起こされていなければ null、省けば出さない。 */
@@ -121,7 +121,7 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
   promptJump: boolean;
   /** 検索の結果から開いたときの跳び先。 */
   jump: JumpState | null;
-  /** 読んだ頁より新しい行がまだあるか（検索の結果から真ん中の頁だけを読んで開いたとき）。 */
+  /** 読んだページより新しい行がまだあるか（検索の結果から真ん中のページだけを読んで開いたとき）。 */
   hasNewer: boolean;
   /**
    * そのセッションを最後に動かしたアカウントのチップ（名前と色）。
@@ -134,11 +134,11 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
    */
   actions: SessionActions;
   /**
-   * 目次から跳ばした Claude が transcript を表示している間の帯（F1）。
+   * 目次から跳ばした Claude が transcript を表示している間のバナー（F1）。
    * when は跳ばしたターンの時刻。
    */
   transcriptBand: { when: string } | null;
-  /** ほかの PC から来た文の預かりの帯と、渡した直後の通知（presenters/peerOrigin.ts）。Claude の枠にだけ出す。無ければ null か無し。 */
+  /** ほかの PC から来た文の預かりのバナーと、渡した直後の通知（presenters/peerOrigin.ts）。Claude の枠にだけ出す。無ければ null か無し。 */
   peerOrigin?: PeerOriginProps | null;
   /** 今の context の量（状態の行の右端の label）。量が無ければ無し。 */
   ctx?: ContextGauge | null;
@@ -388,7 +388,7 @@ function changedFilesOf(events: TranscriptEvent[], results: Map<string, ToolResu
 
 /* ---- 終わった画面の見出しの下の 1 行と要約のカード、見出しのステータス ---- */
 
-/** 冒頭の 1 枚の「変更したファイル」の 1 行。added と removed は、読み込んだ本文の窓にある分だけ持つ（無ければ null）。 */
+/** 冒頭の 1 枚の「変更したファイル」の 1 行。added と removed は、読み込んだ本文の取得範囲にある分だけ持つ（無ければ null）。 */
 export type LeadFileRow = { path: string; dir: string; base: string; created: boolean; added: number | null; removed: number | null; edits: string; byAgent: string | null; openLabel: string };
 export type LeadCardProps = {
   label: string;
@@ -428,7 +428,7 @@ export type LeadInput = {
   artifacts: ArtifactCardProps[];
   /** サーバの変更したファイルの一覧（`GET /api/sessions/:id/files`）。届く前は null。 */
   files: SessionFilesDto['files'] | null;
-  /** 読み込んだ本文の窓から数えた分（足した行と消した行を持つ）。 */
+  /** 読み込んだ本文の取得範囲から数えた分（足した行と消した行を持つ）。 */
   windowFiles: ChangedFileProps[];
 };
 
@@ -446,8 +446,8 @@ function prLabel(url: string, t: Translate): string {
 
 /**
  * 変更したファイルの行。
- * サーバの一覧（索引から。窓には依らない）を並びと件数の正とし、読み込んだ窓にあるファイルにだけ足した行と消した行を付ける。
- * サーバの一覧が届く前は、窓から数えた分だけを出す。
+ * サーバの一覧（索引から。取得範囲には依らない）を並びと件数の正とし、読み込んだ取得範囲にあるファイルにだけ足した行と消した行を付ける。
+ * サーバの一覧が届く前は、取得範囲から数えた分だけを出す。
  */
 function leadFiles(i: LeadInput, t: Translate): LeadCardProps['files'] {
   const cwd = i.session.cwd;
@@ -600,7 +600,7 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   const items = buildItems(events, itemOpts, t);
   const turnList = buildTurns(events);
   const openTurn = turnList.find((x) => x.seq === view.openTurn) ?? null;
-  // 結果の表は 1 回だけ作り、色帯と現在の帯で使い回す。
+  // 結果の表は 1 回だけ作り、色バーと現在のバナーで使い回す。
   const results = resultsOf(events);
   const bands = bandsOf(events, turnList, results);
   const turnRows: TurnRowProps[] = turnList.map((x, n) => ({ seq: x.seq, when: when(x.ts), text: x.text, head: x.head, tools: x.tools, open: x === openTurn, band: bands[n]! }));
@@ -610,12 +610,12 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   const alive = aliveRunOf(store, id) !== null;
   // 最初の events が届く前。目次は仮の行を出し、見出しの数は出さない。追記の読み込み（loading だけ立つ）は含めない。
   const turnsPending = s.hasTranscript && (!slice || (slice.loading && slice.items.length === 0));
-  // 見出しのターンの数。上の帯と同じ出所（統計の turns）を使い、窓に読んだ行の数は使わない。
-  // サブエージェントには統計が無いので、その窓の行の数にする（古い行が残るなら + を添える）。
+  // 見出しのターンの数。上のバナーと同じ出所（統計の turns）を使い、取得範囲に読んだ行の数は使わない。
+  // サブエージェントには統計が無いので、その取得範囲の行の数にする（古い行が残るなら + を添える）。
   const olderLeft = slice ? slice.total > slice.items.length && !slice.olderDone : false;
   const turnCount: TurnCount | null = turnsPending ? null : view.agentId !== null ? { n: turnList.length, plus: olderLeft } : { n: s.stats.turns, plus: false };
   // 現在のカードは実行中だけ。サブエージェントの transcript を開いている間は、events が主線ではない。
-  // events は最新の 500 件の窓かもしれないので、ターンの頭は digest（サーバが全体から決めた seq）を先に使う。
+  // events は最新の 500 件の取得範囲かもしれないので、ターンの頭は digest（サーバが全体から決めた seq）を先に使う。
   const lastTurn = turnList[turnList.length - 1] ?? null;
   const complete = slice ? slice.total <= slice.items.length : true;
   const open = run ? tabsOf(store, run.id) : [];
@@ -642,7 +642,7 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   const toolResults = new Map<string, ToolResult>();
   for (const e of mainEvents) if (e.kind === 'tool_result') toolResults.set(e.toolId, { text: e.text, isError: e.isError });
   const changedFiles = changedFilesOf(mainEvents, toolResults, s.cwd, t);
-  // transcript を表示中の帯は、今の生きた run を transcript に入れたと確かめられた間だけ出す。
+  // transcript を表示中のバナーは、今の生きた run を transcript に入れたと確かめられた間だけ出す。
   // サーバは着けなかった（notFound）ときも transcript を開いたままにするので、そのときも出す。
   // 答えを待つ間（pending）と、入れなかった（mode）ときと、API が失敗した（failed）ときは出さない。
   // 失敗は目次の開いたターンの中で言う。
@@ -655,8 +655,8 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   const sessionAccount = hasMultipleAccounts(store) && (agentKind === null || AGENT_UI_CAPS[agentKind].accounts) ? accountOfSession(store, id) : null;
   const artifactCards = artifactsOf(store, { sessionId: id }).map((a) => presentArtifactCard(t, a, now));
   const account = sessionAccount ? { name: sessionAccount.name, color: sessionAccount.color } : null;
-  // 現在の帯は生きた run があるときだけ。右パネルの「いま」の段が持っていた中身がここへ移る。
-  // 止まっている理由（許可待ち、使用制限、リセット済み）。現在のカードの欄、見出しの点、端末の縁が使う。
+  // 現在のバナーは生きた run があるときだけ。右パネルの「いま」の段が持っていた中身がここへ移る。
+  // 止まっている理由（許可待ち、使用制限、リセット済み）。現在のカードの欄、見出しの点、端末の枠線が使う。
   const reason = stopReasonOf(s);
   const strip = alive ? presentNowCard({
     digest: store.liveDigests[id] ?? null, events, turnFrom: store.liveDigests[id]?.turnStartSeq ?? lastTurn?.from ?? 0,
@@ -687,7 +687,7 @@ export function presentSession(state: State, store: Store, now: number, id: stri
     gitFix: gitUnsafeFix(store.git, id),
     git: store.git.sessions[id] ? { chip: presentGitChip(t, store.git, id, store.sessions), files: presentGitFiles(t, store.gitChanges[id]) } : null,
     turnRows, turnsComplete: complete, turnsPending, turnCount, loadingOlder: slice?.loadingOlder === true, openTurnItems, turnJump: view.turnJump,
-    // ターミナルの訳の板は、サブエージェントを見ている間も主線の返答に重ねる（ターミナルが描くのは主線である）。
+    // ターミナルの訳のパネルは、サブエージェントを見ている間も主線の返答に重ねる（ターミナルが描くのは主線である）。
     termReplies: alive && translateEnglishOf(store.settings ?? {}) ? finishedReplies(mainEvents, s.live === 'busy') : [],
     termFields: alive && translateEnglishOf(store.settings ?? {}) ? pendingAskTexts(mainEvents) : [],
     promptJump: agentKind !== null && AGENT_UI_CAPS[agentKind].promptJump,

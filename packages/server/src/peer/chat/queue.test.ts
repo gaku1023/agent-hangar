@@ -536,7 +536,7 @@ describe('PeerQueue：中断して渡す（rush）', () => {
     q.dispose();
   });
 
-  it('queueId を省けば先頭を急がせる（元の PC の帯）', async () => {
+  it('queueId を省けば先頭を急がせる（元の PC のバナー）', async () => {
     const { q, st } = setup({ turn: 'busy' });
     q.add(RUN, MAC, 'one', []);
     expect(q.rush(RUN)).toEqual({ ok: true });

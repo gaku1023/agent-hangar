@@ -78,7 +78,7 @@ function PeerToolFold({ row }: { row: Extract<PeerChatRow, { kind: 'tools' }> })
  * 確認（3A）は列の中に置き、答えが付くと答えの行に変わる。
  * 返答は手元の会話の画面と同じ Markdown の部品で描く。
  */
-export function PeerChatLog(props: { rows: PeerChatRow[]; loading: boolean; onCancel: (queueId: string) => void; /** 自分の預かりを、ターンを中断して渡す。省くとボタンを出さない。 */ onRush?: (queueId: string) => void; onAnswer: (askId: string, keys: string[], text?: string) => void; /** 列の名前。省くと「他の PC の会話」。 */ label?: string; /** 会話が空のときの 1 行を出さない（統括の柱）。 */ quietEmpty?: boolean;
+export function PeerChatLog(props: { rows: PeerChatRow[]; loading: boolean; onCancel: (queueId: string) => void; /** 自分の預かりを、ターンを中断して渡す。省くとボタンを出さない。 */ onRush?: (queueId: string) => void; onAnswer: (askId: string, keys: string[], text?: string) => void; /** 列の名前。省くと「他の PC の会話」。 */ label?: string; /** 会話が空のときの 1 行を出さない（統括のパネル）。 */ quietEmpty?: boolean;
   /** さらに古い分が元の PC に残っている。上へスクロールして先頭に着いたら onLoadOlder を呼ぶ。 */ hasMore?: boolean; /** 古い分を読み足している間。 */ loadingOlder?: boolean; onLoadOlder?: () => void;
   /** 目次の行を押した。この項目へ寄せる。n が増えるたびに 1 度寄せる。 */ jump?: { uuid: string; n: number } | null }) {
   const t = useT();

@@ -92,7 +92,7 @@ describe('右の「届いたもの」', () => {
     expect(h.kinds).toContain('スキル');
     expect(h.items.map((i) => [i.id, i.undone, i.canUndo])).toEqual([['file:skills/a', false, true], ['file:skills/b', true, false], ['file:CLAUDE.md', false, false]]);
   });
-  it('restoreConfigHistory を持たない殻（canRestoreHistory が偽）では、戻す入口を全部出さない', () => {
+  it('restoreConfigHistory を持たない Rust 側（canRestoreHistory が偽）では、戻す入口を全部出さない', () => {
     const p = presentInbox(storeOf(dto({ history: [batch()] }), settings(), {}, { canRestoreHistory: false }), NOW, t);
     expect(p.canRestore).toBe(false);
     expect(p.history[0]!.canUndoBatch).toBe(false);

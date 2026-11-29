@@ -41,11 +41,11 @@ type SheetKey = 'project' | 'pc' | 'agent' | 'account' | 'model' | 'effort' | 'p
 /** チップの列のチップ。worktree は欄を、name（＋）は名前の欄を開く。 */
 type ChipKey = SheetKey | 'worktree' | 'name';
 
-/** モデルのチップに添える費用の型（PC のモデルの小窓と同じ語）。 */
+/** モデルのチップに添える費用の型（PC のモデルのポップオーバーと同じ語）。 */
 const COST_LABEL: Record<MobileModelOption['cost'], string> = { local: 'ローカル', free: '無料', metered: '従量', plan: '定額' };
 /**
- * モデルのチップに添えるデータの扱い。判定は PC が shared の modelDataUse で付け（PC のモデルの小窓と同じ）、文も小窓と同じ辞書から引く。
- * 狭いチップに収めるため、PC 外へ出ないこと、学習に使わないこと、気を付けるもの（⚠）を出す。30 日保持は、PC のモデルの小窓で見る。
+ * モデルのチップに添えるデータの扱い。判定は PC が shared の modelDataUse で付け（PC のモデルのポップオーバーと同じ）、文もポップオーバーと同じ辞書から引く。
+ * 狭いチップに収めるため、PC 外へ出ないこと、学習に使わないこと、気を付けるもの（⚠）を出す。30 日保持は、PC のモデルのポップオーバーで見る。
  */
 const DATA_LABEL: Partial<Record<NonNullable<MobileModelOption['data']>, string>> = {
   'on-device': launchJa['launch.model.data.onDevice'],

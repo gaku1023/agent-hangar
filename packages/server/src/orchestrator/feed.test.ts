@@ -316,7 +316,7 @@ describe('文脈の太り', () => {
     feed.bindFresh(() => { fresh++; return freshOk; });
   });
 
-  it('閾値は柱の文脈の量の線と同じ値', () => {
+  it('閾値はパネルの文脈の量の線と同じ値', () => {
     expect(AUTO_FRESH_TOKENS).toBe(ORCHESTRATOR_CONTEXT_LIMIT);
   });
 

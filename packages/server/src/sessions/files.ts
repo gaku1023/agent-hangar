@@ -8,7 +8,7 @@ type Row = { file_path: string; parent_agent: string | null };
  * そのセッションが編集系のツールで変えたファイルを、`event_index` の呼び出しをパスでまとめて返す。
  * 並びは、そのパスへの最初の呼び出しを索引した順（行の id の順）である。
  * agentId は、メイン会話が一度も触れておらず、サブエージェントだけが触ったときの最初のサブエージェントの id。メイン会話が触っていれば null。
- * 足した行と消した行の数は索引に無いので返さない。UI は読み込んだ窓にある分だけ、本文から数える。
+ * 足した行と消した行の数は索引に無いので返さない。UI は読み込んだ取得範囲にある分だけ、本文から数える。
  */
 export function changedFilesOf(db: Db, sessionId: string): SessionFilesDto {
   const marks = EDIT_TOOLS.map(() => '?').join(',');

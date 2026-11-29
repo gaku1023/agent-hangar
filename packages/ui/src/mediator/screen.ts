@@ -37,7 +37,7 @@ export function hasConditions(search: Pick<State['search'], 'text' | 'filter'>):
 /**
  * 期間の始まりの時刻。
  * days 日分は、今日の 0 時から数えて days - 1 日さかのぼった日の 0 時からである。
- * 1 なら今日の 0 時からで、「今日」の帯が暦の今日と一致する。
+ * 1 なら今日の 0 時からで、「今日」の区間が暦の今日と一致する。
  */
 export function periodStart(days: number, now: number): number {
   const d = new Date(now);
@@ -134,7 +134,7 @@ export function searchQueryStep(state: State, text: string, filter?: SearchFilte
 /**
  * 開いているセッションの未読を既読にする。
  * 開いた瞬間（hash.changed）は、未読があれば必ず頼む。
- * 開いて見ている間に増えた分（ストアの変化）は、同じ未読（セッションの id と未読の最後の時刻）へは 1 回だけ頼み、窓が前にあるときだけ送る印（ifFront）を付ける。
+ * 開いて見ている間に増えた分（ストアの変化）は、同じ未読（セッションの id と未読の最後の時刻）へは 1 回だけ頼み、ウィンドウが前にあるときだけ送る印（ifFront）を付ける。
  * 設定 unreadBadge が切でも既読にする（出さないだけで、数えてはいる）。
  */
 export function seenStep(state: State, store: Store, fromStore: boolean): Step {
@@ -230,7 +230,7 @@ export function screenStep(state: State, store: Store, input: Input): Step | nul
   const i = input.action;
   switch (i.type) {
     // 画面を移す UiAction は、確認や入力のあるダイアログの裏では何もしない（canMoveBehind）。
-    // 設定の外へ移ったら、モデルの小窓から来た戻り先（opencodeReturn）を忘れる。
+    // 設定の外へ移ったら、モデルのポップオーバーから来た戻り先（opencodeReturn）を忘れる。
     case 'nav.go': return canMoveBehind(state) ? { state: { ...state, overlay: closeTransient(state), ...(state.opencodeReturn && i.to.name !== 'settings' ? { opencodeReturn: null } : {}) }, effects: [{ kind: 'navigate', route: i.to }] } : { state, effects: [] };
     // 行き先はブラウザの履歴が決めるので、ここでは動かす向きだけを出す。戻った先は hash.changed で入ってくる。
     // 着いた先の hash.changed がパレットや読むだけのダイアログを閉じる。
@@ -238,8 +238,8 @@ export function screenStep(state: State, store: Store, input: Input): Step | nul
     case 'nav.forward': return canMoveBehind(state) ? { state, effects: [{ kind: 'history.go', delta: 1 }] } : { state, effects: [] };
     case 'project.open': return canMoveBehind(state) ? { state: { ...state, overlay: closeTransient(state) }, effects: [{ kind: 'navigate', route: { name: 'project', id: i.id } }] } : { state, effects: [] };
     case 'session.open': {
-      // 入力待ちのカードと通知は、ダイアログの上や窓の外から届く。
-      // 通知のときは、殻が窓を前に出すので、ダイアログが前に出るだけになる。
+      // 入力待ちのカードと通知は、ダイアログの上やウィンドウの外から届く。
+      // 通知のときは、Rust 側がウィンドウを前に出すので、ダイアログが前に出るだけになる。
       if (!canMoveBehind(state)) return { state, effects: [] };
       // 検索の結果から開いたときだけ跳び先を持つ。ほかの開き方では、前の跳び先を忘れる。
       state = jumpStep(state, i.id, i.seq !== undefined ? { seq: i.seq, query: i.q ?? '' } : null);

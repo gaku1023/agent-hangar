@@ -611,7 +611,7 @@ describe('PeerChatHost: 再送と想定外の失敗', () => {
     const frame = { t: 'chat' as const, id, from: 'pc-b', epoch: 1, sealed };
     const first = await s.host.handle(frame);
     expect(await openPeerChatReply(s.ring, route, first!.sealed)).toEqual({ ok: false, reason: 'expired' });
-    // 9 分半進む。期限は窓の中に入り、覚えが無ければ通ってしまう時刻。
+    // 9 分半進む。期限は期間の中に入り、覚えが無ければ通ってしまう時刻。
     s.w.skew = 9.5 * 60_000;
     const replay = await s.host.handle(frame);
     expect(replay!.sealed).toBe(first!.sealed);
@@ -909,7 +909,7 @@ describe('PeerChatHost: 裏の作業の間と、中断して渡す', () => {
     expect(s.w.sent).toEqual([]);
   });
 
-  it('この PC の帯からの rush は、先頭を中断して渡す', async () => {
+  it('この PC のバナーからの rush は、先頭を中断して渡す', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     s.w.pane.plain = RUNNING_SCREEN;
     await s.ask(send('first'));

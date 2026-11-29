@@ -21,7 +21,7 @@ const BACKUP_DIR = '~/.agent-hangar/backups/transcripts/';
  * 見つからないプロジェクトを一覧から削除する場面、アカウントを切り替える場面とアカウントを一覧から外す場面、
  * 終わった扱いの claude が動き続けている会話を再開する場面を扱う。
  * どうするかを決めるのは利用者なので、View は起きることを並べるだけで判断をしない。
- * 開いた時点のフォーカスは、殻がやめる側に置く。Enter の押し違いで押し切らせないためである。
+ * 開いた時点のフォーカスは、Rust 側がやめる側に置く。Enter の押し違いで押し切らせないためである。
  */
 export function ConfirmDialog(props: { confirm: ConfirmRequest; project?: ConfirmProjectProps | null; accountName?: string | null; resumeHere?: ResumeHereProps | null; takeover?: TakeoverProps | null; deleteSession?: ConfirmDeleteSessionProps | null }) {
   const emit = useEmit();
@@ -287,7 +287,7 @@ function TakeoverProgress(props: { p: TakeoverProps }) {
 
 /**
  * 「この PC で再開」の確認（試作の 2a の A、2b の Y、2c の P）。
- * 前の PC とこの PC の 2 枚のカードを矢印でつなぎ、下に同期されないものの黄の帯を置く。毎回出す。
+ * 前の PC とこの PC の 2 枚のカードを矢印でつなぎ、下に同期されないものの黄のバナーを置く。毎回出す。
  * この PC で場所が決まらないときは、再開のボタンを押せなくして理由を添える。
  * この PC のトランスクリプトを置き換えるとき（A → B → A）は、バックアップに残すことを 1 行で言い、承認を上書きつきで送る。
  */

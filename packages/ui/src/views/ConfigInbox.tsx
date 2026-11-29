@@ -15,7 +15,7 @@ const OP_MARK = { create: '+', overwrite: '~', delete: '−', conflict: '!', mer
  * - 確認：承認の流れ（承認のダイアログ）につなぐ。
  * - 競合：手元か相手を選んで「決める」。選んだ側で適用する。
  * - 履歴：1 回ごとに開き、まとめて戻す、1 項目ずつ戻す。戻したものは線を引く。開いたときに、自動で入った回を見たことにする。
- * 戻す入口は、殻が履歴の戻しを持つときだけ出す（presenter の canRestore）。
+ * 戻す入口は、Rust 側が履歴の戻しを持つときだけ出す（presenter の canRestore）。
  */
 export function ConfigInbox(props: { inbox: InboxProps }) {
   const t = useT();

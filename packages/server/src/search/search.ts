@@ -55,7 +55,7 @@ export function likeSnippet(text: string, token: string): string {
 
 /**
  * MATCH の経路の抜粋（snippet()）が、検索語を 1 つも丸ごと含まないときは、本文から最初の長い語の前後を切り出し直す。
- * snippet() の窓は trigram の 12 トークン（14 文字ほど）で、当たりが列の頭に近いと列の頭から切るので、語が途中で切れる。
+ * snippet() の範囲は trigram の 12 トークン（14 文字ほど）で、当たりが列の頭に近いと列の頭から切るので、語が途中で切れる。
  * 短い依頼で起きやすく、14 文字を超える語はいつでも起きうる。
  * 画面は抜粋の中の検索語に印を付ける（ui の markTerms）ので、語が切れると印が付かない。
  * 比べ方は画面の印と同じく、引用符を外し、大文字と小文字を問わない。どれか 1 つでも含めば、snippet() の抜粋をそのまま返す。
@@ -182,13 +182,13 @@ export function searchSessions(db: Db, params: SearchParamsDto, liveOf: (session
   const anchor = long[0] ?? bigrams[0] ?? singles[0]!;
   // seq は主線とサブエージェントで別々に振るので、どの線の行かを agentId で添える（主線は null）。
   // 並びは主線を先に、seq の順にする。決めないと、跳び先（J1）に使う最初の抜粋が挿入の順で揺れる。
-  // 抜粋は、この頁の当たりのセッション全部を 1 回の問い合わせで取り、セッションごとに SNIPPETS_PER_HIT 件までにする。
+  // 抜粋は、このページの当たりのセッション全部を 1 回の問い合わせで取り、セッションごとに SNIPPETS_PER_HIT 件までにする。
   const page = rows.slice(offset, offset + limit);
   const bySession = new Map<string, (SearchHitDto['snippets'][number] & { body?: string })[]>();
   const withText = page.filter((r) => r.n > 0).map((r) => r.sid);
   if (withText.length > 0) {
     const win = (cols: string) => `select ${cols}, row_number() over (partition by f.session_id order by (f.agent_id is not null), cast(f.seq as integer)) rn from event_fts f where f.session_id in (select value from json_each(?)) and ${textWhere.join(' and ')}`;
-    // snippet() は窓関数の中では使えないので、使うときは内側で行（rowid）を選び、外側で MATCH しなおして抜粋を取る。
+    // snippet() はウィンドウ関数の中では使えないので、使うときは内側で行（rowid）を選び、外側で MATCH しなおして抜粋を取る。
     const sql = useSnippet
       ? `select f.session_id sid, seq, role, agent_id agentId, ${column} from event_fts f where f.text match ? and f.rowid in (select rowid from (${win('f.rowid rowid')}) where rn <= ${SNIPPETS_PER_HIT}) order by f.session_id, (f.agent_id is not null), cast(f.seq as integer)`
       : `select sid, seq, role, agentId, text from (${win('f.session_id sid, f.seq seq, f.role role, f.agent_id agentId, f.text text')}) where rn <= ${SNIPPETS_PER_HIT} order by sid, rn`;

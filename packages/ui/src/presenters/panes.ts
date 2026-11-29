@@ -20,7 +20,7 @@ export type PanesProps = {
   zoom: PaneId | null;
   flash: { pane: PaneId; n: number } | null;
   screens: Record<PaneId, SessionProps>;
-  /** ペインごとの右パネルの開閉。統括の柱が開いている間は、全部畳み、その場で開いたもの（tocPeek）だけ開く。 */
+  /** ペインごとの右パネルの開閉。統括のパネルが開いている間は、全部畳み、その場で開いたもの（tocPeek）だけ開く。 */
   toc: Record<PaneId, boolean>;
   picker: PickerRow[];
 };

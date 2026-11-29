@@ -64,7 +64,7 @@ describe('place', () => {
   it('end に揃えると右端を顔の右端に合わせる', () => {
     expect(place({ top: 100, bottom: 128, left: 700, width: 90 }, 100, viewport, { minWidth: 220, align: 'end' }).left).toBe(570);
   });
-  it('窓からはみ出さないよう、左右に 8px を残して寄せる', () => {
+  it('ウィンドウからはみ出さないよう、左右に 8px を残して寄せる', () => {
     expect(place({ top: 100, bottom: 128, left: 900, width: 90 }, 100, viewport, { minWidth: 300 }).left).toBe(692);
     expect(place({ top: 100, bottom: 128, left: 2, width: 90 }, 100, viewport, { minWidth: 300, align: 'end' }).left).toBe(8);
   });
@@ -93,7 +93,7 @@ describe('arrangeSections の searchOnly と hidden', () => {
 describe('roomFor と fitHeight', () => {
   const viewport = { height: 600 };
   const face = { top: 260, bottom: 380 };
-  it('下は窓の下端まで、上は窓の上端まで、顔との隙間（6px）と縁（8px）を引いた高さ', () => {
+  it('下はウィンドウの下端まで、上はウィンドウの上端まで、顔との隙間（6px）と端（8px）を引いた高さ', () => {
     expect(roomFor(face, viewport, false)).toBe(206);
     expect(roomFor(face, viewport, true)).toBe(246);
   });

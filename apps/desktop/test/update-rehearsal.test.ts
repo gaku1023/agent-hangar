@@ -8,7 +8,7 @@ import { VERSION_FILES, compareVersions } from '../scripts/release-plan.ts';
 import { REHEARSAL_SCRIPT, injectRehearsal, nextVersion, rehearsalConfig, stageUpdate } from '../scripts/update-rehearsal.ts';
 
 /**
- * CI で、本当の更新の経路を 1 回通す（版 A の殻を入れて起こし、版 B へ updater で更新し、起き直した殻が版 B を名乗ることを見る）。
+ * CI で、本当の更新の経路を 1 回通す（版 A のアプリ本体を入れて起こし、版 B へ updater で更新し、起き直したアプリ本体が版 B を名乗ることを見る）。
  * 鍵は CI の中で作る使い捨ての鍵で、目録はローカルの HTTP で配る。
  * ここでは、その準備をする台本（scripts/update-rehearsal.ts）と、CI の段の配線を確かめる。
  */
@@ -124,7 +124,7 @@ describe('ローカルの目録', () => {
   });
 });
 
-describe('入れた版 A の UI に差し込む、更新を進める頁の台本', () => {
+describe('入れた版 A の UI に差し込む、更新を進めるページの台本', () => {
   const ui = () => {
     const d = tmp();
     fs.mkdirSync(path.join(d, 'assets'));
@@ -141,14 +141,14 @@ describe('入れた版 A の UI に差し込む、更新を進める頁の台本
     expect(html.indexOf(REHEARSAL_SCRIPT)).toBeLessThan(html.indexOf('</head>'));
     expect(fs.existsSync(path.join(d, 'assets', REHEARSAL_SCRIPT))).toBe(true);
   });
-  it('頁と同じ口（__TAURI_INTERNALS__.invoke）で、確認、取得、インストールの順に殻の命令を呼ぶ', () => {
+  it('ページと同じ口（__TAURI_INTERNALS__.invoke）で、確認、取得、インストールの順にRust 側の命令を呼ぶ', () => {
     const d = ui();
     injectRehearsal(d);
     const js = fs.readFileSync(path.join(d, 'assets', REHEARSAL_SCRIPT), 'utf8');
     expect(js).toContain('__TAURI_INTERNALS__');
     const names = [...js.matchAll(/invoke\('([a-z_]+)'\)/g)].map((m) => m[1]);
     expect(names).toEqual(['update_check', 'update_download', 'update_install']);
-    // 殻の命令の名前と、頁に許した命令（capabilities/remote-update.json）にそろっている。
+    // Rust 側の命令の名前と、ページに許した命令（capabilities/remote-update.json）にそろっている。
     const lib = read('apps/desktop/src-tauri/src/lib.rs');
     const allowed = JSON.parse(read('apps/desktop/src-tauri/capabilities/remote-update.json')).permissions as string[];
     for (const n of names) {
@@ -212,9 +212,9 @@ describe('CI の段', () => {
     }
     expect(job('windows')).toContain('run: npm test -- --project desktop --project cli --project shared --maxWorkers=4');
   });
-  // CI の release の build は、殻のクレートだけ最適化を切る（opt-level 0）。依存は最適化したままなので、キャッシュはそのまま当たる。
-  // 配布の build（release.yml）は切らない。手元の実測で、殻だけの build が 10 秒から 4 秒になった（2026-11-21）。
-  it('Rust の release を build する CI のジョブは、rust-cache の後で殻のクレートだけ opt-level 0 にし、release.yml は切らない', () => {
+  // CI の release の build は、Rust 側のクレートだけ最適化を切る（opt-level 0）。依存は最適化したままなので、キャッシュはそのまま当たる。
+  // 配布の build（release.yml）は切らない。手元の実測で、Rust 側だけの build が 10 秒から 4 秒になった（2026-11-21）。
+  it('Rust の release を build する CI のジョブは、rust-cache の後でRust 側のクレートだけ opt-level 0 にし、release.yml は切らない', () => {
     const line = "mkdir -p apps/desktop/src-tauri/.cargo && printf '[profile.release.package.hangar-desktop]\\nopt-level = 0\\n' >> apps/desktop/src-tauri/.cargo/config.toml";
     for (const j of ['windows', 'windows-update', 'desktop', 'desktop-update']) {
       const t = job(j);
@@ -258,7 +258,7 @@ describe('CI の段', () => {
     expect(ps).toContain('signer generate');
     expect(ps).not.toMatch(/secrets\./);
     expect(ps).toContain('update-rehearsal.ts');
-    // 殻がインストーラに渡す引数（tauri-plugin-updater の nsis の道）。
+    // Rust 側がインストーラに渡す引数（tauri-plugin-updater の nsis の道）。
     for (const a of ['/P', '/UPDATE', '/R', '/ARGS']) expect(ps).toContain(`'${a}'`);
     // on_before_exit でサーバを止め、入れ終えたら起き直して版 B を名乗る。
     expect(ps).toContain('update: handing over to the installer');
@@ -276,14 +276,14 @@ describe('CI の段', () => {
     }
   });
   // 確認で取り消したアンインストールは、PATH も置き場も残す（hooks.nsh の NSIS_HOOK_POSTUNINSTALL）。
-  it('Windows の台本は、殻を開いたまま消そうとして取り消すと、PATH が残ることを見る', () => {
+  it('Windows の台本は、アプリ本体を開いたまま消そうとして取り消すと、PATH が残ることを見る', () => {
     const ps = read('apps/desktop/scripts/ci-update-windows.ps1');
     expect(ps).toContain('uninstall.exe');
-    // 確認の頁で「アンインストール」を押し、動いている殻の問いで「キャンセル」を押す。
+    // 確認のページで「アンインストール」を押し、動いているRust 側の問いで「キャンセル」を押す。
     expect(ps).toMatch(/IDCANCEL/);
     expect(ps).toContain('取り消したのに PATH から');
   });
-  it('macOS の台本は、.app.tar.gz で入れ替えて起き直した殻が版 B を名乗ることを見る', () => {
+  it('macOS の台本は、.app.tar.gz で入れ替えて起き直したアプリ本体が版 B を名乗ることを見る', () => {
     const sh = read('apps/desktop/scripts/ci-update-macos.sh');
     expect(sh).toContain('signer generate');
     expect(sh).toContain('update-rehearsal.ts');

@@ -68,7 +68,7 @@ export function parseOpIn(v: unknown): PeerChatOpIn | null {
 }
 
 export function peerChatRoutes(api: Hono, deps: PeerChatRouteDeps): void {
-  // 元の PC の側。ほかの PC から預かった文の先頭を、ターンを中断して渡す（端末の下の帯）。断りは 200 の本文で返す。
+  // 元の PC の側。ほかの PC から預かった文の先頭を、ターンを中断して渡す（端末の下のバナー）。断りは 200 の本文で返す。
   const rush = deps.peerRush;
   if (rush) api.post('/sessions/:id/peer-queue/rush', async (c) => c.json(await rush(c.req.param('id'))));
   const chat = deps.peerChat;

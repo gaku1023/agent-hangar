@@ -304,7 +304,7 @@ describe('opencode のモデルは起動先の PC の一覧から（#698）', ()
   });
 });
 
-describe('起動を止めているチップ（赤い縁、押すと揺れる）', () => {
+describe('起動を止めているチップ（赤い枠線、押すと揺れる）', () => {
   const two = { list: [{ id: 'primary', name: 'Main', color: '#2a57b8', current: true, auth: 'ok', loggedIn: true }, { id: 'a2', name: 'Work', color: '#7a4a9e', current: false, auth: 'ok', loggedIn: true }], currentId: 'primary' } as never;
   const animate = vi.fn();
   beforeEach(() => {

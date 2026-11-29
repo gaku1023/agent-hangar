@@ -166,8 +166,8 @@ describe('起点より古い版の DB', () => {
 
   // WAL の DB は、読み取り専用の接続でも SQLite が -shm（-wal の索引。中身は DB の内容ではなく、読む側が作り直す）を書く。
   // -wal が無ければ、空の -wal も作る。これは避けられなかった（排他のロックは I/O の失敗になり、この SQLite の組み方は immutable の URI を受けない）。
-  // なので見るのは、DB の中身を持つ本体と -wal の頁が 1 バイトも変わらないことである。
-  it('WAL の DB（きれいに閉じてあり、-wal も -shm も無い）を断っても、本体は変わらず、-wal に頁を書かない', () => {
+  // なので見るのは、DB の中身を持つ本体と -wal のページが 1 バイトも変わらないことである。
+  it('WAL の DB（きれいに閉じてあり、-wal も -shm も無い）を断っても、本体は変わらず、-wal にページを書かない', () => {
     const file = path.join(tmp, 'hangar.db');
     seedDbAt(file, BASELINE_VERSION - 1, (db) => { db.pragma('journal_mode = WAL'); });
     const before = filesOf(file);
@@ -175,12 +175,12 @@ describe('起点より古い版の DB', () => {
     refuse(file);
     const after = filesOf(file);
     expect(after.main).toBe(before.main);
-    // 空の -wal ができることはあるが、頁は 1 つも無い。
+    // 空の -wal ができることはあるが、ページは 1 つも無い。
     expect(after['-wal'] ?? '').toBe('');
     expect(fs.readdirSync(tmp).filter((n) => !/^hangar\.db(-wal|-shm)?$/.test(n))).toEqual([]);
   });
 
-  it('WAL の DB（-wal に本体へ書き戻していない頁が残っている）を断っても、本体と -wal は変わらず、書き戻しも起きない', () => {
+  it('WAL の DB（-wal に本体へ書き戻していないページが残っている）を断っても、本体と -wal は変わらず、書き戻しも起きない', () => {
     // 開いたままの DB の 3 つのファイルを写す。落ちたプロセスが残した形と同じで、版の行は -wal の中にしか無い。
     const src = path.join(tmp, 'src');
     fs.mkdirSync(src);

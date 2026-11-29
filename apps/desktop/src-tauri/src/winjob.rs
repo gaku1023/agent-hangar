@@ -1,4 +1,4 @@
-//! Windows のジョブオブジェクト。殻が起こした子を、その子が起こした孫ごと止めるために使う。
+//! Windows のジョブオブジェクト。Rust 側が起こした子を、その子が起こした孫ごと止めるために使う。
 //!
 //! macOS では、サーバへ SIGTERM を送って待ち、残れば SIGKILL で止める（server.rs）。
 //! 試しに起こす Node の候補は `setsid` で新しいグループの長にして、グループごと止める（node.rs）。
@@ -7,7 +7,7 @@
 //! ジョブの性質は 2 つ。
 //!
 //! 1. 閉じたら中身を止める（`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`）。
-//!    殻が落ちて手綱が閉じたときも、サーバと node-pty の端末などの孫は残らない。
+//!    Rust 側が落ちて手綱が閉じたときも、サーバと node-pty の端末などの孫は残らない。
 //! 2. 自分から抜けることを許す（`JOB_OBJECT_LIMIT_BREAKAWAY_OK`）。
 //!    psmux はサーバを `CREATE_BREAKAWAY_FROM_JOB` で起こし、ジョブの外へ出る（psmux 3.3.8 の `spawn_server_hidden`）。
 //!    psmux のサーバと、その中で動く claude は、Hangar を閉じても止めない。macOS の tmux と同じである。
@@ -24,7 +24,7 @@ use windows_sys::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 
-/// 窓を持たない殻から子を起こすとき、子ごとに黒いコンソールの窓が開かないようにする作成の印。
+/// ウィンドウを持たない Rust 側から子を起こすとき、子ごとに黒いコンソールのウィンドウが開かないようにする作成の印。
 pub const CREATE_NO_WINDOW: u32 = windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 /// ジョブに付ける制限。説明はこのファイルの冒頭にある。
@@ -286,7 +286,7 @@ pub(crate) mod tests {
         assert!(gone, "孫が残った");
     }
 
-    // 殻が落ちて手綱が閉じたときも、子と孫は残らない。
+    // Rust 側が落ちて手綱が閉じたときも、子と孫は残らない。
     #[test]
     fn dropping_the_job_stops_the_child_and_its_grandchildren() {
         let dir = tempfile::tempdir().unwrap();

@@ -64,7 +64,7 @@ describe('VoicePill', () => {
     rerender(<VoicePill state={st({ phase: 'window', caption: 'ねえハンガー' })} api={mkApi()} />);
     expect(container.querySelector('.vp-pill')).toHaveAttribute('data-sending', 'true');
   });
-  it('モデルを落としている間は縁を進みで満たし、文字は出さない', () => {
+  it('モデルを落としている間は枠線を進みで満たし、文字は出さない', () => {
     render(<VoicePill state={st({ models: { state: 'downloading', progress: 0.4 } })} api={mkApi()} />);
     expect(pill().style.getPropertyValue('--vp-progress')).toBe('0.4');
     expect(pill()).toHaveAttribute('data-preparing', 'true');

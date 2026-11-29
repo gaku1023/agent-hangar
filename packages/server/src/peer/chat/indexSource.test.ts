@@ -87,7 +87,7 @@ describe('indexTailSource', () => {
     expect(transcriptTail(sid, 's3', 100, d).truncated).toBe(true);
   });
 
-  it('seq が飛んでいても末尾の窓の頭を正しく決める', () => {
+  it('seq が飛んでいても末尾の取得範囲の頭を正しく決める', () => {
     put(sid, [user(0, 'a'), asst(5, 'b'), user(10, 'c'), asst(20, 'd')]);
     const d: TailDeps = { source: indexTailSource(db, { maxEvents: 2 }), pendingAsk: () => null };
     expect(transcriptTail(sid, null, 100, d).items.map((i) => i.uuid)).toEqual(['s10', 's20']);

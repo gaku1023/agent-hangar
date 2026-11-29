@@ -1,7 +1,7 @@
 import type { VoicePort } from './voicePort.ts';
 
 /**
- * 読み上げの口。返答の文を渡すと speak する。どの返答を読むかは呼び手（統括の柱）が決める。
+ * 読み上げの口。返答の文を渡すと speak する。どの返答を読むかは呼び手（統括のパネル）が決める。
  * 試験では port に FakeVoicePort を渡して差し替える。
  */
 export type Speaker = { speak(text: string): void; stop(): void };

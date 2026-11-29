@@ -1,5 +1,5 @@
 // CI で本当の更新の経路を 1 回通すための準備（更新の通し稽古）。ci-update-windows.ps1 と ci-update-macos.sh が呼ぶ。
-// 版 A の殻を入れて起こし、版 B へ updater で更新して、起き直した殻が版 B を名乗ることを見る。
+// 版 A のアプリ本体を入れて起こし、版 B へ updater で更新して、起き直したアプリ本体が版 B を名乗ることを見る。
 // 鍵は CI の中で `tauri signer generate` で作る使い捨ての鍵で、目録（latest.json）と更新物はローカルの HTTP で配る。
 // 本物の secret も、GitHub の Release も使わない。ここで作る設定は、この稽古の build にだけ重ねる。
 // 使い方:
@@ -12,7 +12,7 @@
 //   node --experimental-strip-types scripts/update-rehearsal.ts serve <置き場> <番号>
 //     置き場のファイルを 127.0.0.1 で配る。受けた要求を 1 行ずつ書く。番号 0 なら空いている番号を使う。
 //   node --experimental-strip-types scripts/update-rehearsal.ts inject <UI の置き場>
-//     入れた版 A の UI に、確認、取得、インストールを順に殻へ頼む台本を差し込む。
+//     入れた版 A の UI に、確認、取得、インストールを順に Rust 側へ頼む台本を差し込む。
 // Node が型を剥がすだけで動く書き方（import は node: と同じ置き場の .ts だけ）にしておく。
 import fs from 'node:fs';
 import http from 'node:http';
@@ -66,9 +66,9 @@ export function stageUpdate(a: { serveDir: string; version: string; platform: st
 }
 
 /**
- * 頁に差し込む台本。頁の Runtime と同じ口（__TAURI_INTERNALS__.invoke）で、殻の更新の命令を順に呼ぶ。
- * 失敗は殻が desktop.log に 1 行残す（lib.rs の update_failed）ので、ここでは console に出すだけにする。
- * 頁が読み込み直されても 2 度は走らない（sessionStorage の印）。
+ * ページに差し込む台本。ページの Runtime と同じ口（__TAURI_INTERNALS__.invoke）で、Rust 側の更新の命令を順に呼ぶ。
+ * 失敗は Rust 側が desktop.log に 1 行残す（lib.rs の update_failed）ので、ここでは console に出すだけにする。
+ * ページが読み込み直されても 2 度は走らない（sessionStorage の印）。
  */
 const PAGE_SCRIPT = `// CI の更新の通し稽古（apps/desktop/scripts/update-rehearsal.ts）が、入れた版 A の UI にだけ差し込む。配る版には入らない。
 (() => {

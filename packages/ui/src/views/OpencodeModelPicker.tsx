@@ -14,16 +14,16 @@ import { revealWithin } from './primitives/revealWithin.ts';
 const DEFAULT_ROW = ':default';
 /** 開いたときに浮き上がらせる行の数。多いと最後の行が遅れて見える。 */
 const RISE_ROWS = 10;
-/** 小窓の幅（試作の W1）。窓が狭ければ place() が縁に収める。 */
+/** ポップオーバーの幅（試作の W1）。ウィンドウが狭ければ place() が端に収める。 */
 const WIDTH = 520;
 /** 一覧の高さの上限と、チップの下に開くために要る最低の高さ。下にこれだけ入らなければ、place() がチップの上に開く。 */
 const BODY_MAX = 360;
 const BODY_MIN = 200;
-/** チップと小窓の間と、窓の下端に残す余白の和。 */
+/** チップとポップオーバーの間と、ウィンドウの下端に残す余白の和。 */
 const BELOW_MARGIN = 16;
 
 export type OpencodeModelPickerProps = {
-  /** チップの名前（「モデル」）。小窓と一覧の名前にも使う。 */
+  /** チップの名前（「モデル」）。ポップオーバーと一覧の名前にも使う。 */
   label: string;
   /** 選んでいるモデル。空はデフォルト。 */
   value: string;
@@ -40,7 +40,7 @@ export type OpencodeModelPickerProps = {
   device?: string | null;
   onChange: (value: string) => void;
   onReload: () => void;
-  /** 「プロバイダーを管理…」。小窓は閉じてから呼ぶ。 */
+  /** 「プロバイダーを管理…」。ポップオーバーは閉じてから呼ぶ。 */
   onManage: () => void;
   /** 開いた状態で出す。 */
   defaultOpen?: boolean;
@@ -49,9 +49,9 @@ export type OpencodeModelPickerProps = {
 };
 
 /**
- * opencode のモデルの小窓（試作 model-picker.html の W1・L2・D1。docs/design.md「opencode のモデルの小窓」）。
- * 「モデル」のチップの下に、幅 520px の小窓を開く。選ぶだけの面で、プロバイダーの接続は設定で行う。
- * 並びはプロバイダーごとのまとまりで、見出しに費用の型と接続の状態を出し、見出しを押すと畳める（growIn と collapseOut）。畳んだまとまりは、小窓を閉じても覚えている。
+ * opencode のモデルのポップオーバー（試作 model-picker.html の W1・L2・D1。docs/design.md「opencode のモデルのポップオーバー」）。
+ * 「モデル」のチップの下に、幅 520px のポップオーバーを開く。選ぶだけの面で、プロバイダーの接続は設定で行う。
+ * 並びはプロバイダーごとのまとまりで、見出しに費用の型と接続の状態を出し、見出しを押すと畳める（growIn と collapseOut）。畳んだまとまりは、ポップオーバーを閉じても覚えている。
  * 絞り込む間は、畳んだまとまりも開いて合う行を見せる。
  * 行はチップだけの簡潔な形で、ツール呼び出しに対応しない行は薄くして選べない。矢印キーは選べる行だけを辿る。
  * 開くときは面が listbox-in で現れ、上の行から --stagger ずつ浮き上がる（staggerIn）。再読み込みで増えた行は growIn で伸びて入る。

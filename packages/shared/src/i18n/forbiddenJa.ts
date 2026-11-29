@@ -59,7 +59,7 @@ export const FORBIDDEN_JA: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   { pattern: /持ち主/, use: '所有者' },
   { pattern: /手元|相手/, use: 'この PC、他の PC' },
   // 2026-11-29 に廃止した語（用語集 20 章）。この行に語を書かないよう文字コードで書く。
-  { pattern: /\u672d/, use: 'カード、チップ、ラベル、バッジ、通知カード、質問、ステータス' },
+  { pattern: /\u672d|\u6bbb|\u91e6|\u9801|\u67f1|\u7a93|\u8033|\u7e01/, use: 'カード、チップ、ラベル、バッジ、通知カード、質問、ステータス、Rust 側、ウィンドウ、期間、ページ、ボタン、パネル、タブ、枠線' },
   { pattern: /読むだけ/, use: '読み取り専用' },
   { pattern: /索引/, use: 'インデックス' },
   { pattern: /既定/, use: 'デフォルト' },

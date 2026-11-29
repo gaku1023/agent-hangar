@@ -7,7 +7,7 @@ import { translatorOf } from './i18n.ts';
 /**
  * 設定の「連携 › opencode › プロバイダー」（試作 model-picker.html の設定の面）。
  * つないだ先の行（各行に「モデル ID を追加」「API キーを変更」「接続を解除」）と、「＋ プロバイダーを追加」の一覧（おすすめが先頭）、
- * OpenAI 互換のサーバーの欄、ログインの進み、モデルの小窓から来たときの「‹ 新しいセッションに戻る」を組む。
+ * OpenAI 互換のサーバーの欄、ログインの進み、モデルのポップオーバーから来たときの「‹ 新しいセッションに戻る」を組む。
  */
 
 /** つないだ先の 1 行。desc は接続の仕方と料金の型、url は baseURL の宛先とパス。busy は送っている操作、error はこの行の失敗、fresh は直前に接続した行。 */
@@ -35,7 +35,7 @@ export type OpencodeProvidersProps = {
   configPath: string;
   custom: { busy: boolean; error: string | null };
   login: OpencodeLoginProps | null;
-  /** 「‹ 新しいセッションに戻る」を出すか（モデルの小窓の「プロバイダーを管理…」から来たとき）。 */
+  /** 「‹ 新しいセッションに戻る」を出すか（モデルのポップオーバーの「プロバイダーを管理…」から来たとき）。 */
   back: boolean;
 };
 

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * 統括の柱の開閉（localStorage に残す。既定は畳む）。
- * 柱（OrchestratorPillar）とサイドバーの「統括」の行（Sidebar）が同じ値を読み書きするので、画面で 1 つだけ持つ。
+ * 統括のパネルの開閉（localStorage に残す。既定は畳む）。
+ * パネル（OrchestratorPillar）とサイドバーの「統括」の行（Sidebar）が同じ値を読み書きするので、画面で 1 つだけ持つ。
  */
 const OPEN_KEY = 'hangar.orchestrator.open';
 const read = (): boolean => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } };

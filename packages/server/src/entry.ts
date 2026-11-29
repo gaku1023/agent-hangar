@@ -11,8 +11,8 @@ export type MainDeps = {
   /** Tauri などの親の pid。あれば、親が消えたときに自分も終わる。 */
   parentPid?: number;
   /**
-   * 閉じたら止める読み口。Windows の殻がつないだ標準入力の管を渡す（HANGAR_STOP_ON_STDIN_END）。
-   * Windows には SIGTERM が無いので、殻は管を閉じることで止める合図を送る（apps/desktop/src-tauri/src/server.rs）。
+   * 閉じたら止める読み口。Windows の Rust 側がつないだ標準入力の管を渡す（HANGAR_STOP_ON_STDIN_END）。
+   * Windows には SIGTERM が無いので、Rust 側は管を閉じることで止める合図を送る（apps/desktop/src-tauri/src/server.rs）。
    * 渡さなければ見張らない。端末から起こしたサーバの標準入力は端末なので、見張ると Ctrl+D で降りてしまう。
    */
   stdin?: NodeJS.ReadableStream & { unref?: () => void };
@@ -25,14 +25,14 @@ export type MainDeps = {
 /**
  * サーバのプロセスの入口の本体。起こし、止める受け口を立て、起動が転んだら理由を出して終了コード 1 で終わる。
  * DB の控えが取れないとき（DbBackupError）と、起点より古い版の DB のとき（DbTooOldError）は、ここで文が出てプロセスが止まる。
- * 理由は殻にも渡す。起こす前に前回の boot-error.json を消し、転んだら理由を書いてから終わる（boot/bootError.ts）。
+ * 理由は Rust 側にも渡す。起こす前に前回の boot-error.json を消し、転んだら理由を書いてから終わる（boot/bootError.ts）。
  * 書き込みの失敗は元の失敗を隠さない。
  * main.ts から切り出したのは、この「理由を出して 1 で終わる」を、子プロセスを起こさずに試験で確かめるためである。
  */
 export function runMain(d: MainDeps): Promise<void> {
   const exit = d.exit ?? ((code: number) => process.exit(code));
   const error = d.error ?? ((e: unknown) => console.error(e));
-  // 前の起動の失敗を残さない。ここで消せば、殻が見るのは今回の失敗だけになる（起動が転ぶ前に落ちたときも、古い理由は拾わない）。
+  // 前の起動の失敗を残さない。ここで消せば、Rust 側が見るのは今回の失敗だけになる（起動が転ぶ前に落ちたときも、古い理由は拾わない）。
   if (d.home) clearBootError(d.home);
   const startup = d.start();
   // 受け口は起動の解決を待たずに立てる。
@@ -40,7 +40,7 @@ export function runMain(d: MainDeps): Promise<void> {
   // 待ってから立てると、その間に届いた SIGTERM が既定の扱いでプロセスを即座に殺し、close() が 1 行も走らない。
   const stop = installShutdown(startup, d.shutdown);
   // 読み口の終わりも、信号と同じく起動の解決を待たずに見張る。起動の途中で閉じられたら、起動が終わってから閉じる。
-  // 管が壊れたとき（殻が落ちた）も止める。unref して、この見張りだけのためにイベントループを生かさない。
+  // 管が壊れたとき（Rust 側が落ちた）も止める。unref して、この見張りだけのためにイベントループを生かさない。
   if (d.stdin) {
     d.stdin.once('end', () => stop('stdin closed'));
     d.stdin.once('error', () => stop('stdin closed'));

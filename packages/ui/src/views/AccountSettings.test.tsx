@@ -256,7 +256,7 @@ describe('AccountSettings の名前を変える', () => {
 });
 
 describe('AccountSettings の色を変える', () => {
-  it('メニューから、5 色の点が並ぶ帯がその行に出て、押すと account.update { color } を出す', () => {
+  it('メニューから、5 色の点が並ぶバナーがその行に出て、押すと account.update { color } を出す', () => {
     const onAction = mount();
     expect(within(row('大学')).queryByRole('radiogroup')).toBeNull();
     choose('大学', '色を変更');
@@ -269,17 +269,17 @@ describe('AccountSettings の色を変える', () => {
     expect(within(band).getByRole('radio', { name: '紫' })).toHaveFocus();
     fireEvent.click(within(band).getByRole('radio', { name: '緑' }));
     expect(onAction.mock.calls).toEqual([[{ type: 'account.update', accountId: 'a1', color: '#2b7048' }]]);
-    // 選んだら帯は閉じる。
+    // 選んだらバナーは閉じる。
     expect(within(row('大学')).queryByRole('radiogroup')).toBeNull();
   });
-  it('選んでいる色を押しても何も出さず、帯を閉じる', () => {
+  it('選んでいる色を押しても何も出さず、バナーを閉じる', () => {
     const onAction = mount();
     choose('大学', '色を変更');
     fireEvent.click(within(row('大学')).getByRole('radio', { name: '紫' }));
     expect(onAction).not.toHaveBeenCalled();
     expect(within(row('大学')).queryByRole('radiogroup')).toBeNull();
   });
-  it('Esc で、何も出さずに帯を閉じる', () => {
+  it('Esc で、何も出さずにバナーを閉じる', () => {
     const onAction = mount();
     choose('大学', '色を変更');
     fireEvent.keyDown(within(row('大学')).getByRole('radiogroup'), { key: 'Escape' });

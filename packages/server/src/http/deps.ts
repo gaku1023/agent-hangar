@@ -42,7 +42,7 @@ export type RunsApi = Pick<RunManager, 'start' | 'startFromTerminal' | 'startOpe
 export type GitApi = Pick<GitService, 'sessions' | 'changes' | 'diff' | 'edits' | 'project'>;
 /** ターミナルとエディタへの受け渡し。設定を読むのは呼び手の役目にして、ここでは結果だけを扱う。 */
 export type ExternalApi = {
-  /** title は Windows のタブや窓の題名（セッション名）。省くと tmux の名前になる。 */
+  /** title は Windows のタブやウィンドウの題名（セッション名）。省くと tmux の名前になる。 */
   openTerminal(o: { tmuxName: string; title?: string }): Promise<{ app: TerminalApp; fellBack: boolean }>;
   openDirTerminal(o: { dir: string }): Promise<{ app: TerminalApp; fellBack: boolean }>;
   /**
@@ -74,7 +74,7 @@ export type SyncApi = Pick<SyncEngine, 'status' | 'syncNow' | 'setPaused' | 'onF
 /**
  * 設定の同期（sync/config/）のうち HTTP から触る部分だけ。
  * 読む操作と、hangar の置き場の適用の指示書を書く操作だけで、~/.claude に書く操作（適用、競合の採り直し、世代へ戻す）は持たない。
- * それは指示書を読む殻の命令と hangar config apply の役目である（D9）。
+ * それは指示書を読む Rust 側の命令と hangar config apply の役目である（D9）。
  */
 export type ConfigBundleApi = Pick<ConfigSyncService, 'dto' | 'outgoing' | 'inbox' | 'conflicts' | 'unsent' | 'sendUnsent' | 'backups' | 'putApplyOrder' | 'applyOrder' | 'deleteApplyOrder' | 'markHistorySeen'>;
 /**
@@ -106,11 +106,11 @@ export type AppDeps = {
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
   /** hook の受け口（/mcp/s/<id>/hook）が本文を読む口。sessions.provider の値から driver の許可と質問の面を返す。無ければ hook の本文は読まない。 */
   asksOf?: AsksOf;
-  /** 統括の見張り（orchestrator/keeper.ts）。柱の始め直す、止める、起こすが使う。無ければ統括は切とみなす。 */
+  /** 統括の見張り（orchestrator/keeper.ts）。パネルの始め直す、止める、起こすが使う。無ければ統括は切とみなす。 */
   orchestratorKeeper?: Pick<OrchestratorKeeper, 'fresh' | 'stopByUser' | 'wake' | 'state' | 'receiveHandoff'>;
   /** notify_user の預かり（live/unreadHold.ts）が動いているか。立っていれば、作業中の未読の数も預かりがターンの終わりに積む。 */
   holdUnread?: boolean;
-  /** デスクトップ通知の並び（sessions/stopNotices.ts）。殻が `GET /api/notify/feed` で読む。無ければ経路を持たない。 */
+  /** デスクトップ通知の並び（sessions/stopNotices.ts）。Rust 側が `GET /api/notify/feed` で読む。無ければ経路を持たない。 */
   osNotices?: Pick<OsNoticeFeed, 'wait'>;
   /** 表の変化に対応しない知らせ（トースト）を渡す先。行のイベントは渡さない。行を書けば、配る層（events/publisher.ts）が配る。 */
   hub: { broadcast(ev: NoticeEvent): void };
@@ -143,7 +143,7 @@ export type AppDeps = {
   askChanged?: (sessionId: string) => void;
   /** SSH のシェルタブ（remote/service.ts）。無ければ経路を持たず、bootstrap にも載せない。 */
   remoteShell?: Pick<import('../remote/service.ts').RemoteShellService, 'open' | 'close' | 'setHost' | 'tabs' | 'hosts'>;
-  /** 預かりの先頭を、走っているターンを中断して渡す（peer/chat/host.ts の rush）。端末の下の帯のボタンが使う。無ければ経路を出さない。 */
+  /** 預かりの先頭を、走っているターンを中断して渡す（peer/chat/host.ts の rush）。端末の下のバナーのボタンが使う。無ければ経路を出さない。 */
   peerRush?: (sessionId: string) => Promise<import('@agent-hangar/shared').PeerChatReply>;
   /** この PC の会話（Claude Code、Codex、opencode）の確認を読み、この PC の中から答える口（peer/chat/host.ts の local）。統括の answer_ask と画面の /api/sessions/:id/ask が使う。無ければ統括はどの確認にも答えず、画面の口も出さない。 */
   askLocal?: Pick<import('../peer/chat/host.ts').PeerChatLocal, 'currentAsk' | 'answer'>;
@@ -212,12 +212,12 @@ export type AppDeps = {
   devices: () => DeviceDto[];
   /**
    * 設定のクラウド同期の節の PC の一覧。Worker の devices を取りに行く（sync/devices.ts）。
-   * 参加と参加の解除は、殻の命令と CLI だけが行い、HTTP の経路は持たない。
+   * 参加と参加の解除は、Rust 側の命令と CLI だけが行い、HTTP の経路は持たない。
    */
   cloudDevices: () => Promise<CloudDevicesDto>;
   /**
    * 他の端末の解除（sync/rotate.ts の revokeMember）。PC なら世代を回す。同期を設定していない端末では null で、経路は 404 を返す。
-   * 世代鍵と回しの途中の記録は動いているサーバーにあるので、殻の命令（CLI の hangar cloud revoke）もこの経路を呼ぶ。
+   * 世代鍵と回しの途中の記録は動いているサーバーにあるので、Rust 側の命令（CLI の hangar cloud revoke）もこの経路を呼ぶ。
    * 渡さなければ null として読む（試験の世界）。
    */
   cloudRevoke?: () => ((id: string) => Promise<DeviceOut>) | null;
@@ -262,7 +262,7 @@ export type AppDeps = {
   /**
    * 新しいセッションで opencode を選んだときのモードとモデル（provider/opencode/options.ts）。dir はその場所で、null はホーム。
    * 起きている serve に聞き、無ければ 1 本起こして聞く。取れなければ投げる（手元に前の一覧があれば stale で返す）。
-   * refresh は、手元の一覧が新しくても取り直すこと（モデルの小窓の LM Studio の「再読み込み」）。
+   * refresh は、手元の一覧が新しくても取り直すこと（モデルのポップオーバーの LM Studio の「再読み込み」）。
    */
   opencodeOptions: (dir: string | null, o?: { refresh?: boolean }) => Promise<OpencodeOptionsDto>;
   /**

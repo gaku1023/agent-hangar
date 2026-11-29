@@ -24,7 +24,7 @@ describe('app-server の枠の読み', () => {
       fiveHour: { usedPercent: 12, resetsAt: 1793040104000 }, sevenDay: { usedPercent: 34, resetsAt: 1793626904000 }, plan: 'plus',
     });
   });
-  it('窓の長さで決める。長さが逆の並びでも取り違えない', () => {
+  it('期間の長さで決める。長さが逆の並びでも取り違えない', () => {
     const r = codexRateLimitsOf({ primary: { usedPercent: 1, windowDurationMins: 10080, resetsAt: 5 }, secondary: { usedPercent: 2, windowDurationMins: 300, resetsAt: 6 } });
     expect(r).toMatchObject({ fiveHour: { usedPercent: 2 }, sevenDay: { usedPercent: 1 } });
   });
@@ -33,7 +33,7 @@ describe('app-server の枠の読み', () => {
       fiveHour: { usedPercent: 3, resetsAt: null }, sevenDay: { usedPercent: 4, resetsAt: null }, plan: null,
     });
   });
-  it('窓が 1 つも読めなければ null', () => {
+  it('期間が 1 つも読めなければ null', () => {
     expect(codexRateLimitsOf({ primary: null, secondary: null })).toBeNull();
     expect(codexRateLimitsOf(undefined)).toBeNull();
     expect(codexRateLimitsOf({ primary: { usedPercent: 'x' } })).toBeNull();
@@ -42,7 +42,7 @@ describe('app-server の枠の読み', () => {
 
 describe('rollout の枠の読み（B5 の meta rate_limits）', () => {
   const rl = { limit_id: 'codex', primary: { used_percent: 7.5, window_minutes: 300, resets_at: 1793040104 }, secondary: { used_percent: 2, window_minutes: 10080, resets_at: 1793626904 }, credits: {}, plan_type: 'plus' };
-  it('meta の値から窓と plan を読み、観測の時刻は行の ts にする', () => {
+  it('meta の値から期間と plan を読み、観測の時刻は行の ts にする', () => {
     expect(codexRolloutRateLimitsOf({ rate_limits: rl, model_context_window: 258400 }, '2026-10-27T01:00:00.000Z')).toEqual({
       fiveHour: { usedPercent: 7.5, resetsAt: 1793040104000 }, sevenDay: { usedPercent: 2, resetsAt: 1793626904000 }, plan: 'plus', at: Date.parse('2026-10-27T01:00:00.000Z'),
     });

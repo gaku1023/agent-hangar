@@ -1,5 +1,5 @@
-/* 統括の柱（views/OrchestratorPillar.tsx、docs/design.md「統括」の案 A）。
-   窓の右端にいつも同じ場所にある。畳むと丸 1 つ（統括の状態の色）で、開くと右の列に柱が入る。
+/* 統括のパネル（views/OrchestratorPillar.tsx、docs/design.md「統括」の案 A）。
+   ウィンドウの右端にいつも同じ場所にある。畳むと丸 1 つ（統括の状態の色）で、開くと右の列にパネルが入る。
    色と動きの値は tokens.css のトークンを通す。開き閉じの幅の動きは pillarMotion.ts が持つ（外側の箱だけ伸び縮みし、中身 .orch-panel-in は開いたときの幅のまま切り抜かれる）。 */
 .shell[data-orch] { grid-template-columns: var(--col1) minmax(0, 1fr) auto; }
 .shell[data-orch] .header-row { grid-column: 2 / -1; }
@@ -20,7 +20,7 @@
 .orch-dot[data-tone='idle'] { background: var(--idle); }
 .orch-dot[data-tone='waiting'] { background: var(--waiting); }
 .orch > .orch-dot { position: absolute; right: calc(var(--u) * 5); bottom: calc(var(--u) * 5); }
-/* 開いた柱の右上の丸。押すとメニュー（MenuButton）が開く。ボタンは押せる幅だけ持ち、色の丸は中の .orch-dot が描く。 */
+/* 開いたパネルの右上の丸。押すとメニュー（MenuButton）が開く。ボタンは押せる幅だけ持ち、色の丸は中の .orch-dot が描く。 */
 .orch-dot-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .orch-dot-close .orch-dot { box-shadow: none; pointer-events: none; }
 .orch-dot-close:hover .orch-dot, .orch-dot-close[aria-expanded='true'] .orch-dot { scale: 1.25; }
@@ -35,7 +35,7 @@
 /* メニューの頭の状態の行。色の点は丸と同じ tone。 */
 .orch-menu-status { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); color: var(--ink); }
 .orch-menu-status .orch-dot { width: 8px; height: 8px; box-shadow: none; cursor: default; }
-/* 文脈の量（試作の A2）。上の帯の下端の細い線で、幅が量、閾値（15 万）を超えると作業中の色。幅は伸び縮みで動く。 */
+/* 文脈の量（試作の A2）。上のバーの下端の細い線で、幅が量、閾値（15 万）を超えると作業中の色。幅は伸び縮みで動く。 */
 .orch-top { position: relative; }
 .orch-context { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 3); bottom: 0; height: 2px; border-radius: 1px; background: var(--line); }
 .orch-context > i { display: block; height: 100%; border-radius: inherit; background: var(--ink-3); opacity: 0.55; transition: width var(--dur) var(--ease-out), background var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out); }
@@ -63,8 +63,8 @@
 .orch-comp .pchat-send { padding: 0 calc(var(--u) * 2); }
 
 /* 統括の声の丸（views/primitives/VoicePill.tsx、試作 A）。補助が使えるときに入力欄の右端のマイクの代わりに出る。
-   状態は丸の見え方で見せる（切、周りの声、聞いている、窓、会議）。聞き取った文は右端を支点に左へ伸びる丸薬になる。
-   伸び縮みは motionKit の growIn と collapseOut が持ち、ここは色と縁だけ。暗い配色は作らない。 */
+   状態は丸の見え方で見せる（切、周りの声、聞いている、ウィンドウ、会議）。聞き取った文は右端を支点に左へ伸びる丸薬になる。
+   伸び縮みは motionKit の growIn と collapseOut が持ち、ここは色と枠線だけ。暗い配色は作らない。 */
 .vp { position: relative; flex: none; display: inline-flex; }
 .vp-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; touch-action: none; user-select: none; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
 .vp-btn:hover { background: var(--surface-2); color: var(--ink); }
@@ -86,7 +86,7 @@
 .vp-bar { flex: none; width: 30px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .vp-bar b { display: block; height: 100%; background: var(--accent); transform-origin: left; animation: vp-bar calc(var(--dur) * 4) linear forwards; }
 @keyframes vp-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-/* 畳んだ丸にも、同じ状態を縁で見せる（窓は輪、会議は灰の輪、周りの声は薄い輪）。 */
+/* 畳んだ丸にも、同じ状態を枠線で見せる（ウィンドウは輪、会議は灰の輪、周りの声は薄い輪）。 */
 .orch-dot[data-phase='ambient'] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent), var(--glass-drop); }
 .orch-dot[data-phase='listening'] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent), var(--glass-drop); }
 .orch-dot[data-phase='window'] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent), var(--glass-drop); }

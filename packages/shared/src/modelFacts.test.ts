@@ -38,7 +38,7 @@ describe('modelFacts（データの扱いと上限の手書きの表）', () => 
     expect(dataUseOf('somebody', 'x')).toBeNull();
   });
 
-  it('チップに出すデータの扱いは、この PC のものは PC 外への送信なし、ほかのローカルは無し、それ以外は表から引く（PC の小窓とスマホの答えが使う）', () => {
+  it('チップに出すデータの扱いは、この PC のものは PC 外への送信なし、ほかのローカルは無し、それ以外は表から引く（PC のポップオーバーとスマホの答えが使う）', () => {
     expect(modelDataUse({ provider: 'lmstudio', id: 'lmstudio/qwen3.6-35b-a3b' }, 'local', 'device')).toBe('on-device');
     expect(modelDataUse({ provider: 'home', id: 'home/qwen3.8-27b-awq' }, 'local', 'lan')).toBeNull();
     expect(modelDataUse({ provider: 'opencode', id: 'opencode/glm-5.3-flash-free' }, 'free', 'remote')).toBe('no-training');

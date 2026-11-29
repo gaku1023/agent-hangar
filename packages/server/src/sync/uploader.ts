@@ -82,17 +82,17 @@ export type UploaderDeps = {
 };
 
 const REAL_TIMERS: Timers = { setTimeout, clearTimeout, setInterval, clearInterval };
-/** 本文の変化のたびにファイル全体を上げ直すので、窓を短くすると転送量が跳ねる。 */
+/** 本文の変化のたびにファイル全体を上げ直すので、待ち時間を短くすると転送量が跳ねる。 */
 const DEBOUNCE_MS = 30_000;
 /**
  * 一度上げた本文を、次に上げ直すまでの最短の間隔。
  *
  * R2 は部分更新ができないので、伸びている本文は上げ直すたびに全体を運ぶ。
- * 30 秒の窓だけで上げ直すと、書き込みの続く数十 MB の本文が 1 時間に 100 回運ばれる。
+ * 30 秒の待ち時間だけで上げ直すと、書き込みの続く数十 MB の本文が 1 時間に 100 回運ばれる。
  * 2026-09-30 はそれで R2 への put が 2,744 回、分けて上げた部分が 744 本になり、
  * Worker の CPU が無料プランの上限を超え、D1 の書き込みも枠の 80% に届いて同期が止まった。
  *
- * まだ一度も上げていない本文には効かない（30 秒の窓で上がる）。
+ * まだ一度も上げていない本文には効かない（30 秒の待ち時間で上がる）。
  * run の終わり（`flushSession`）と `uploadFile` も待たない。止まった本文は間を置かずに届く。
  * hangar の外で動いているセッションは終わりを知らせてこないが、間隔が明ければ最後の中身が上がる。
  */
@@ -202,7 +202,7 @@ export class TranscriptUploader {
 
   /**
    * opencode の会話のターンが終わった（sync/opencodeTurnEnd.ts）。Claude の noteChanged と同じ待ち行列に入れる。
-   * 書き出しはここでは行わず、窓（30 秒）と上げ直しの間隔（10 分）を通ったあと、上げる直前に 1 回だけ行う。
+   * 書き出しはここでは行わず、待ち時間（30 秒）と上げ直しの間隔（10 分）を通ったあと、上げる直前に 1 回だけ行う。
    * ターンの終わりのたびに書き出すと、その都度 opencode を起こすことになるからである。
    */
   noteOpencode(sessionId: string): void {
@@ -242,14 +242,14 @@ export class TranscriptUploader {
     // Codex を有効にしていない間は積まない。
     if (f.provider === 'codex' && this.codexSource() === null) return;
     this.pending.set(f.path, f);
-    // 窓はずらさない。書き込みが続くセッションでも、30 秒に 1 度は見に行く（上げ直すかは REUPLOAD_GAP_MS で決まる）。
+    // 待ち時間はずらさない。書き込みが続くセッションでも、30 秒に 1 度は見に行く（上げ直すかは REUPLOAD_GAP_MS で決まる）。
     this.arm(this.deps.debounceMs ?? DEBOUNCE_MS);
   }
 
   /**
    * 待ち行列を流すタイマーを張る。タイマーは 1 つで、いちばん早い期限に合わせる。
-   * 張ってある期限より遅ければ何もしない（窓をずらさない）。早ければ張り直す。
-   * 張り直さないと、上げ直しの待ち（最大 10 分）が張ったタイマーの下で、新しい本文の 30 秒の窓が埋もれる。
+   * 張ってある期限より遅ければ何もしない（待ち時間をずらさない）。早ければ張り直す。
+   * 張り直さないと、上げ直しの待ち（最大 10 分）が張ったタイマーの下で、新しい本文の 30 秒の待ち時間が埋もれる。
    */
   private arm(ms: number): void {
     if (this.stopped) return;
@@ -289,7 +289,7 @@ export class TranscriptUploader {
 
   /**
    * いま鎖に並んでいる仕事が終わるまで待つ。
-   * タイマー越しに始まった上げ（`noteChanged` の窓）は誰も約束を持たないので、
+   * タイマー越しに始まった上げ（`noteChanged` の待ち時間）は誰も約束を持たないので、
    * テストと終了処理はここで待ち合わせる。マイクロタスクの回数に頼らない。
    */
   async idle(): Promise<void> {
@@ -339,14 +339,14 @@ export class TranscriptUploader {
       const key = this.safeKey(r.uuid, r.agentId);
       if (key === null) continue; // 鍵に使えない ID は上げようがない。走査では黙って飛ばす。
       const rec = this.readSkip(key);
-      // 諦めた項目を毎回また積まない。窓が開くまでは引かない。
+      // 諦めた項目を毎回また積まない。待ち時間が明けるまでは引かない。
       if (rec && !this.mayRetrySkipped(key, rec, r.size, null)) continue;
       this.noteChanged({ path: r.path, sessionId: r.uuid, agentId: r.agentId });
       queued++;
     }
     if (queued < limit) queued += this.sweepCodex(limit - queued);
     if (queued < limit) queued += this.sweepRelays(limit - queued);
-    // 走査で拾ったものは、もう遅れている。デバウンスの窓を待たずに流す。
+    // 走査で拾ったものは、もう遅れている。デバウンスの待ち時間を待たずに流す。
     if (queued > 0) this.startFlush();
     return queued;
   }
@@ -358,7 +358,7 @@ export class TranscriptUploader {
    * 走査は 1 回 20 件ずつなので、この数は「追いつくまでに何周かかるか」の目安になる。
    * 走査と同じ床（使い始めた時刻）で区切る。区切らないと、上げる予定の無い本文が画面に並び続ける。
    * 一度諦めた本文は数に入れない。画面には「諦めた本文 N」として別に出るので、入れると二重に数える。
-   * 走査は窓が開くたびに積み直すので、諦めた本文が上がり直すことはある。
+   * 走査は待ち時間が明けるたびに積み直すので、諦めた本文が上がり直すことはある。
    * そのとき、この数より多くの件数が実際には上がる。
    * 端末の ID が鍵に使えない形のときは、そもそも上げようがないので数えない。
    */
@@ -488,7 +488,7 @@ export class TranscriptUploader {
       where s.provider = 'codex' and s.provider_session_id = ? and t.device_id is null`);
     const rows = this.codexFilesStmt.all(sessionUuid) as { path: string; agentId: string | null }[];
     if (rows.length > 0) return rows.map((r) => ({ provider: 'codex', path: r.path, sessionId: sessionUuid, agentId: r.agentId }));
-    // 索引がまだ見ていない（開始直後、30 秒の窓の中の）会話は、$CODEX_HOME を走査して thread の UUID で探す。
+    // 索引がまだ見ていない（開始直後、30 秒の待ち時間の中の）会話は、$CODEX_HOME を走査して thread の UUID で探す。
     // 引き継ぎの頼みに答える前（sync/takeoverResponder.ts）に、1 度も上がっていない会話を上げるためである。Codex の会話の行があるときだけ探す。
     const known = this.deps.db.prepare("select 1 from sessions where provider = 'codex' and provider_session_id = ? and deleted_at is null").get(sessionUuid) !== undefined;
     if (!known || !AGENT_SYNC.codex.isSessionId(sessionUuid)) return [];
@@ -747,7 +747,7 @@ export class TranscriptUploader {
         rel = unit.syncPath!(f.sessionId);
       } catch (e) { throw new PermanentUploadError(errorMessage(e)); }
       // 消した（ゴミ箱に入れた）会話は書き出さない。消すと書き出しのファイルも消える（sessions/trash.ts）ので、
-      // 遅れて走る書き出し（run の終わりの 2 回目、待ち行列の窓）がファイルを作り直して残すことになる。
+      // 遅れて走る書き出し（run の終わりの 2 回目、待ち行列の待ち時間）がファイルを作り直して残すことになる。
       if (!this.isLiveOpencodeSession(f.sessionId)) return 'skipped';
       // 本文は opencode の DB にあるので、上げる直前に書き出し直す。書き出せなければ（opencode が無い、会話が消えた）今回は上げない。
       const out = await src.export(f.sessionId);
@@ -807,7 +807,7 @@ export class TranscriptUploader {
     const prev = this.deps.db.prepare('select sha256, path from file_sync where key = ?').get(key) as { sha256: string; path: string } | undefined;
     // Codex は、中身が同じでも置き場が変わった（アーカイブした、戻した）なら上げ直す。印は写しの path で運ぶからである。
     if (prev?.sha256 === sha && (!codex || prev.path === rel)) { if (skip) this.clearSkip(key); return 'unchanged'; }
-    // 直りようのない失敗で諦めた相手には、窓が開くまで雲に触らない。
+    // 直りようのない失敗で諦めた相手には、待ち時間が明けるまで雲に触らない。
     // 本文は変化のたびに全体を上げ直すので、送り直すたびに転送量を無料枠から削ることになる。
     if (skip && !this.mayRetrySkipped(key, skip, size, sha)) return 'skipped';
 

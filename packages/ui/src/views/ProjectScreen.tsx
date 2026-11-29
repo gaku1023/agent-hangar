@@ -80,7 +80,7 @@ function GitRail(props: { git: ProjectGitProps }) {
  * 1 つのプロジェクトの画面（Q3、左右に割る）。
  * 左は、ホームと同じ部品（ステータスのタブ、検索の欄、平らな行、ページ送り）で、このプロジェクトのセッションだけを出す。
  * 右パネルは TODO（見出しに確認待ちの数）、指示とメモリ、アーティファクトで、パネルごと閉じられ、節ごとにも折りたためる。
- * 画面は窓の高さに収め、左の一覧が残りの高さを受け取り、右パネルは 1 本でスクロールする（workbench.css）。
+ * 画面はウィンドウの高さに収め、左の一覧が残りの高さを受け取り、右パネルは 1 本でスクロールする（workbench.css）。
  * 右パネルの開閉は、セッション画面の右の列と同じ動き（paneMotion）で、右の列の幅を縮め（広げ）て左の一覧を滑らかに広げる（戻す）。
  * 閉じる間は中身を描き続け、薄れてから外す。開閉の形は画面の中だけで持ち、覚えない。
  * 見出しの (i) に、場所、セッションの数、最後の活動と、場所や名前を直す操作を置く。
@@ -92,12 +92,12 @@ export function ProjectScreen(props: ProjectProps) {
   const editorLabels = useEditorLabels();
   const [railOpen, setRailOpen] = useState(true);
   // ブランチと worktree は、画面を開いたときとプロジェクトを替えたときに読む（git の表示）。
-  // 開いたままの間は、ランタイムが git の表示の周期と窓が前に戻ったときに読み直す（runtime の reloadProjectGit）。
+  // 開いたままの間は、ランタイムが git の表示の周期とウィンドウが前に戻ったときに読み直す（runtime の reloadProjectGit）。
   // この PC にパスの無いプロジェクト（他の PC から同期したもの）は読まない。読む先が無く、右パネルは presenter が「この PC にパスが無い」にする。
   const bg = useBackgroundEmit();
   const hasPath = props.path !== null;
   useEffect(() => { if (!props.isScratch && !props.notFound && hasPath) bg({ type: 'project.git.load', projectId: props.id }); }, [bg, props.id, props.isScratch, props.notFound, hasPath]);
-  // 非対話の会話の件数は、画面を開いたときに読む（行は畳んだ末尾を開いたときに頁で読む）。
+  // 非対話の会話の件数は、画面を開いたときに読む（行は畳んだ末尾を開いたときにページで読む）。
   useEffect(() => { if (!props.notFound) bg({ type: 'project.headless.load', projectId: props.id }); }, [bg, props.id, props.notFound]);
   const boxRef = useRef<HTMLDivElement>(null);
   const pane = usePresence<HTMLElement>(railOpen, (inner) => (boxRef.current ? playPaneMotion(boxRef.current, PANE_SHAPE.rail.open, inner, false) : null));

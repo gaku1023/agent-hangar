@@ -13,7 +13,7 @@ import { Switch } from './primitives/Switch.tsx';
  * 設定の「更新」の節（段 5-4、試作の「共通」）。
  * 版の行（最終確認と「更新を確認」）、見つけた版の行（取得、進み、再起動して更新、もう一度試す）、知らせのスイッチの 3 行と、リリースノートの履歴である。
  * 右下の通知カードを閉じた版も、ここからは入れられる。
- * 殻が updater を持たない（ブラウザ）ときは 1 文だけを出す。
+ * Rust 側が updater を持たない（ブラウザ）ときは 1 文だけを出す。
  */
 export function UpdateSection(props: { update: UpdateSectionProps }) {
   const emit = useEmit();
@@ -41,7 +41,7 @@ export function UpdateSection(props: { update: UpdateSectionProps }) {
             </>}
             control={<>{p.actions.map((a) => {
               const cls = `btn btn-sm${a.primary ? ' btn-primary' : ''}`;
-              // 外へのページ（リリースページ）はリンクにし、殻が既定のブラウザで開く（runtime/anchorLinks.ts）。
+              // 外へのページ（リリースページ）はリンクにし、Rust 側が既定のブラウザで開く（runtime/anchorLinks.ts）。
               if (a.href !== undefined) return <a key={a.label} className={cls} href={a.href} target="_blank" rel="noreferrer">{a.label}</a>;
               const action = a.action;
               return <button key={a.label} type="button" className={cls} onClick={() => emit(action)}>{a.label}</button>;

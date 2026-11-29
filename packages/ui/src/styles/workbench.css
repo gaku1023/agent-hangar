@@ -88,7 +88,7 @@
 .todo-ok:hover { background: var(--cand); color: #ffffff; }
 /* 淡い紫の地では --ink-3 が 3:1 を割る（2.97:1）ので、理由と出したセッションの薄字は --ink-2 にする。 */
 .todo-sugg-note { grid-column: 3 / 5; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.45; }
-/* 消した場所に残す「元に戻す」の帯。 */
+/* 消した場所に残す「元に戻す」のバナー。 */
 .todo-gone { display: flex; align-items: center; gap: calc(var(--u) * 1.5); min-height: var(--row-h); margin: 0 calc(var(--u) * -1); padding: 2px calc(var(--u) * 2); border-radius: calc(var(--r) - 2px); background: var(--surface-2); font-size: var(--fs-sm); color: var(--ink-2); }
 .todo-gone-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 一覧の最後の「＋ TODO を足す」。押すとその場が入力欄になる。 */
@@ -135,7 +135,7 @@
 .artifact-foot .btn { flex: none; }
 
 /* 1 つのプロジェクトの画面（Q3）。左はホームと同じ一覧の部品、右レールは 280px で、隠すと本体が全幅になる。
-   列の幅は ProjectScreen がインラインで当てる（paneMotion の PANE_SHAPE.rail。窓が狭いと右の欄を細くし、左の一覧に幅を残す）。
+   列の幅は ProjectScreen がインラインで当てる（paneMotion の PANE_SHAPE.rail。ウィンドウが狭いと右の欄を細くし、左の一覧に幅を残す）。
    閉じた右の列は 0px にし、列の数を変えない（列の数が替わると、開閉の動きが補間されない）。 */
 .project-screen { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: calc(var(--u) * 4); row-gap: 0; }
 /* 見出しは 1 行目で両方の列にかける。右パネルの開閉のボタンは行の右端にあり、開いても閉じても右パネルの右上の同じ場所に留まる。 */
@@ -151,9 +151,9 @@
 .project-path-warn .icon { width: 12px; height: 12px; }
 .rail { display: flex; flex-direction: column; gap: calc(var(--u) * 4); min-width: 0; }
 /*
- * プロジェクトの頁は窓の高さに収める（C3）。行の高さは左の列（見出し、タブ、欄、一覧の下限）が決め、一覧は残りの高さを受け取る。
+ * プロジェクトのページはウィンドウの高さに収める（C3）。行の高さは左の列（見出し、タブ、欄、一覧の下限）が決め、一覧は残りの高さを受け取る。
  * 右パネルは高さ 0 から行の高さまで伸ばすので、中身がいくら長くても行を押し広げず、パネルの中で 1 本でスクロールする。
- * 窓が左の列の下限より低いときだけ、ほかの一覧の画面と同じく .main がスクロールする（base.css の .screen-fill）。
+ * ウィンドウが左の列の下限より低いときだけ、ほかの一覧の画面と同じく .main がスクロールする（base.css の .screen-fill）。
  * 節の白い面の影が下端で切れないよう、下に影の分だけ余白を残す。
  */
 .project-screen.screen-fill > .rail-slot { height: 0; min-height: 100%; }
@@ -206,7 +206,7 @@
 .instr-info-foot { margin: 0; color: var(--ink-2); }
 .instr-info-foot code { font-family: var(--font-mono); font-size: 0.95em; }
 /* 以前のノート。やめた機能の残りなので、Paused の淡い地で「片付けてほしいもの」として置く。 */
-/* 本文のダイアログ。外枠は箱を作らず、背景と板は Dialog の殻が組む。引っ込める間は押せないようにする。 */
+/* 本文のダイアログ。外枠は箱を作らず、背景とパネルは Dialog の枠が組む。引っ込める間は押せないようにする。 */
 .instr-dialog-host { display: contents; }
 .instr-dialog-host[data-leaving='true'] .overlay { pointer-events: none; }
 /* 長い本文を読む面なので、ほかのダイアログのガラス（90%）より濃い不透明の白にし、裏の一覧の文字を透かさない。 */

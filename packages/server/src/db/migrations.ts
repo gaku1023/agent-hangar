@@ -388,7 +388,7 @@ alter table session_notes drop column memo;
 /**
  * 版 22。中断の再開と、同じファイルの編集の警告に使う端末ローカルの表を足す（0.5.0）。どれも同期しない。
  *
- * - interrupted_runs は、中断の群（ホームの帯の「前回実行中」）の行である。
+ * - interrupted_runs は、中断の群（ホームのバナーの「前回実行中」）の行である。
  *   起動の見回りで tmux のセッションが無かった run（cause が restart）と、hangar が動いている間に tmux のサーバごと消えた run（mux）を、1 つの束として持つ。
  *   at は束を記録した時刻、last_live は止まる前の最後の状態（busy、waiting、idle。分からなければ null）、dismissed_at は「再開しない」と決めた時刻である。
  *   新しい束を記録すると、前の束の行は消す（runs/interrupted.ts）。
@@ -892,7 +892,7 @@ alter table runs add column live_at integer;
 
 /**
  * 版 58。設定の同期の適用の履歴（2026-11-13 の決定 12、13）。手元だけの表で、同期しない。適用 1 回に 1 行。
- * mode は auto（届いた束をサーバが自分で適用した）か manual（殻の命令や hangar config apply で人が適用した）。
+ * mode は auto（届いた束をサーバが自分で適用した）か manual（Rust 側の命令や hangar config apply で人が適用した）。
  * items は適用した項目（id、kind、label、op）の JSON、generations は対象ごとの控えの世代名（target、name）の JSON、undone は戻した項目の id の JSON。
  * seen は既読の印で、自動の適用だけ 0 で始まる（ヘッダのバッジの数）。from_device は届いた元の端末で、項目の元が 1 つでなければ null。
  */
@@ -1247,7 +1247,7 @@ create table remote_ssh_hosts (
  * 版 74。アカウントの使用率（5 時間と週）を、アカウントの名前ごとに 1 行で 2 台に共有する表。
  * 使用率はアカウントに付く値だが、届くのは手元の statusline（Claude）と app-server・rollout（Codex）だけなので、別の PC で使った分が手元の計器に出なかった。
  * 主キーは `<agent>:<アカウントの名前>`（usage/share.ts の usageShareId）。アカウントの一覧は PC ごとの設定なので、名前で結ぶ（#846 の顔と同じ）。
- * 窓は RateWindowDto の JSON（無い窓は null）。observed_at は観測の時刻で、読む側は手元の観測と比べて新しい方を出す。
+ * 期間は RateWindowDto の JSON（無い期間は null）。observed_at は観測の時刻で、読む側は手元の観測と比べて新しい方を出す。
  * 同期する表には check を付けない。古い版の PC は知らない表の行を捨てる（sync/apply.ts）。
  */
 const V74_ACCOUNT_USAGE_SQL = `

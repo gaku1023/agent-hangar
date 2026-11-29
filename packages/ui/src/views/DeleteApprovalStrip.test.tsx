@@ -14,7 +14,7 @@ const mount = (list: DeleteApprovalDto[], onAction = vi.fn()) => {
   return { onAction, ...r };
 };
 
-describe('削除の承認の帯', () => {
+describe('削除の承認のバナー', () => {
   it('依頼が無ければ何も描かない', () => {
     expect(mount([]).container.querySelector('.del-approvals')).toBeNull();
   });

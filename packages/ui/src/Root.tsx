@@ -88,9 +88,9 @@ import { useNow } from './views/primitives/useNow.ts';
 
 /**
  * 指の位相の受け口。
- * macOS のデスクトップの殻（Rust）が、NSEvent の位相から「指が離れた」を `__hangarSwipeEnd` で叩き、
+ * macOS のデスクトップの Rust 側（Rust）が、NSEvent の位相から「指が離れた」を `__hangarSwipeEnd` で叩き、
  * 位相を読める環境であることを `__hangarPhaseAware` で知らせてくる。
- * Windows の殻は位相を送らないので、離した瞬間の 0 の打鍵と、打鍵の途切れを離した合図にする（swipe.ts の swipeModeOf と createLiftDetector）。
+ * Windows の Rust 側は位相を送らないので、離した瞬間の 0 の打鍵と、打鍵の途切れを離した合図にする（swipe.ts の swipeModeOf と createLiftDetector）。
  */
 type PhaseWindow = Window & { __hangarPhaseAware?: boolean; __hangarSwipeBegin?: () => void; __hangarSwipeEnd?: () => void };
 const phaseWindow = (): PhaseWindow => window as PhaseWindow;
@@ -154,7 +154,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
   }, [props.api, rt]);
 
   // AI の英語の返答と思考の翻訳（views/translateMsg.tsx）。設定が切なら null を配り、本文は何も訳さない。
-  // 訳は Root が覚える。本文の行は窓から外れると外れるので、戻ってきたときに訳し直さないため。
+  // 訳は Root が覚える。本文の行は表示範囲から外れると外れるので、戻ってきたときに訳し直さないため。
   const translateOn = translateEnglishOf(store.settings ?? {});
   const [translations] = useState(() => new Map<string, string>());
   const translateApi = useMemo<TranslateApi | null>(() => {
@@ -194,9 +194,9 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
   const peerTabId = shortcutView?.peerTab && store.remoteTabs[shortcutView.peerTab] ? shortcutView.peerTab : null;
   // TabStrip の分割ボタンと同じ条件で、タブが 2 つ無いときは ⌘\ を出さない。
   const canSplit = shortcutTabs.length >= 2;
-  // 統括の柱があるか（有効で、会話がある）。⌘⇧J はあるときだけ開け閉めする。
+  // 統括のパネルがあるか（有効で、会話がある）。⌘⇧J はあるときだけ開け閉めする。
   const orchAvailable = store.settings?.orchestrator?.enabled === true && !!store.settings.orchestrator.sessionId;
-  // 分割のキーが読む、いまの木。キーの耳は rt だけで組むので、最新の値は ref で渡す。
+  // 分割のキーが読む、いまの木。キーのリスナーは rt だけで組むので、最新の値は ref で渡す。
   const panesRef = useRef(state.panes);
   panesRef.current = state.panes;
   // 終わったセッションの本文が画面に出ているか。ターミナルが出ていれば本文は無い（SessionScreen と同じく currentRunOf で決まる）。
@@ -211,7 +211,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
       if (tab) focusedPane.current = tab;
     };
     // 枠の中の xterm にフォーカスが入ったときと、枠を押したときの両方で覚える。
-    // 案内の帯のように、押してもフォーカスの入らない所があるからである。
+    // 案内のバナーのように、押してもフォーカスの入らない所があるからである。
     document.addEventListener('focusin', remember);
     document.addEventListener('pointerdown', remember);
     return () => { document.removeEventListener('focusin', remember); document.removeEventListener('pointerdown', remember); };
@@ -242,7 +242,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
       if (!id) return;
       // 再読み込みは、ターミナルと入力欄とダイアログのどこにフォーカスがあっても受ける（F5 は入力欄の文字でもない）。
       // macOS は ⌘R だけで、Ctrl+R は入力欄とターミナルのものとして渡す。
-      // デスクトップの殻のメニューにも同じ ⌘R の項目があるが、頁が既定を止めるので二度は読み直さない。
+      // デスクトップの Rust 側のメニューにも同じ ⌘R の項目があるが、ページが既定を止めるので二度は読み直さない。
       if (id === 'app.reload') {
         if (mac && !e.metaKey) return;
         e.preventDefault();
@@ -288,7 +288,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
           return;
         }
         case 'tab.close': {
-          // セッション画面では、閉じるものが無くても窓（アプリ）を閉じさせない。
+          // セッション画面では、閉じるものが無くてもウィンドウ（アプリ）を閉じさせない。
           // 押し違いでアプリごと落ちると、同梱サーバまで止まるからである。
           if (!sessionId) return;
           take();
@@ -336,7 +336,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
         case 'session.newScratch': take(); rt.emit({ type: 'session.new.open', scratch: true }); return;
         // 次の入力待ちへ。ダイアログを開いている間は、その裏で画面を移さない。
         case 'session.nextWaiting': if (overlayKind === 'none' || overlayKind === 'palette') { take(); rt.emit({ type: 'session.nextWaiting' }); } return;
-        // 統括の柱の開閉。統括が無効（柱が無い）なら何もしない。
+        // 統括のパネルの開閉。統括が無効（パネルが無い）なら何もしない。
         case 'orchestrator.toggle': if (orchAvailable) { take(); toggleOrchestratorOpen(); } return;
         case 'settings.open': take(); rt.emit({ type: 'nav.go', to: { name: 'settings' } }); return;
         // macOS の入力欄の Ctrl+B（1 字戻る）は、上の入力欄の規則で渡している。
@@ -366,7 +366,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
         case 'nav.back': take(); rt.emit({ type: 'nav.back' }); return;
         case 'nav.forward': take(); rt.emit({ type: 'nav.forward' }); return;
         // Esc はオーバーレイを閉じる。
-        // ダイアログの中にフォーカスがあるときは、ダイアログの殻（views/primitives/Dialog.tsx）が Esc を受けて既定を止めるので、二重に出さない。
+        // ダイアログの中にフォーカスがあるときは、ダイアログの枠（views/primitives/Dialog.tsx）が Esc を受けて既定を止めるので、二重に出さない。
         // 二重に閉じると、確認から戻った先の未解決のダイアログまで閉じてしまう。
         // ここが受けるのは、フォーカスが器の外（body など）にあるときの Esc だけである。
         case 'overlay.close':
@@ -385,17 +385,17 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
   // スワイプの効果は rt だけで組み直さないので、いまの値は ref で読む。
   const swipeBlocked = useRef(false);
   swipeBlocked.current = !canMoveBehind(state);
-  // デスクトップの殻の中か。スワイプの決め方とマウスの戻る進むのボタンは、殻の中だけで自前で持つ。
-  // 殻は起動の時に決まり、途中で変わらないが、効果を rt だけで組むために ref で読む。
+  // デスクトップアプリの中か。スワイプの決め方とマウスの戻る進むのボタンは、デスクトップアプリの中だけで自前で持つ。
+  // Rust 側は起動の時に決まり、途中で変わらないが、効果を rt だけで組むために ref で読む。
   const inShell = useRef(false);
   inShell.current = store.desktop;
 
   // マウスの戻ると進むのボタン（button 3 と 4）。
   // ⌘[ と ⌘] と同じく、入力欄やターミナルの中でも効く。ダイアログの裏で移さないのは Mediator（canMoveBehind）が、
-  // 最初の頁より前へ戻らないのは runtime の history.go が受け持つ。
+  // 最初のページより前へ戻らないのは runtime の history.go が受け持つ。
   // WebView2 は mouseup の既定の動作で履歴を動かすので、それを止めて自前の nav.back に替える。
-  // 既定のままだと、最初の頁の手前の起動を待つ頁まで戻って詰む。
-  // ブラウザでは、ブラウザの戻る進むに任せる。前の頁が hangar の外にあることもあるからである。
+  // 既定のままだと、最初のページの手前の起動を待つページまで戻って詰む。
+  // ブラウザでは、ブラウザの戻る進むに任せる。前のページが hangar の外にあることもあるからである。
   // xterm などが伝搬を止めても取りこぼさないよう、捕捉の段で受ける。
   useEffect(() => {
     const onMouseUp = (e: MouseEvent) => {
@@ -411,10 +411,10 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
   // ネイティブの手勢はスナップショットを滑らせる演出まで付いてくるので使わず、横方向のホイールを自分で積む。
   useEffect(() => {
     const swipe = createSwipeDetector();
-    // Windows の殻で、0 の打鍵から指が離れたことを読む。
+    // Windows の Rust 側で、0 の打鍵から指が離れたことを読む。
     const lift = createLiftDetector();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // 打鍵の途切れで離したとみなす決め方（Windows の殻）の時計。打鍵のたびに張り直す。離した後は、惰性の途切れを待つ時計になる。
+    // 打鍵の途切れで離したとみなす決め方（Windows の Rust 側）の時計。打鍵のたびに張り直す。離した後は、惰性の途切れを待つ時計になる。
     let releaseTimer: ReturnType<typeof setTimeout> | undefined;
     const mode = () => swipeModeOf({ phaseAware: phaseAware(), desktop: inShell.current, platform: clientPlatform() });
     // 矢印は DOM を直に触って動かす。毎打鍵で React を回すと、画面ごと 60 回／秒で描き直すことになる。
@@ -448,7 +448,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
     };
     const navigate = (r: 'back' | 'forward') => {
       clearTimeout(timer);
-      // 戻る先が無いときは動かない。アプリの最初の頁の手前は、デスクトップではサーバの起動を待つ頁である。
+      // 戻る先が無いときは動かない。アプリの最初のページの手前は、デスクトップではサーバの起動を待つページである。
       if ((r === 'back' && !rt.canGoBack()) || swipeBlocked.current) { hide(); return; }
       rt.emit({ type: r === 'back' ? 'nav.back' : 'nav.forward' });
       show(r, 1, true, true);
@@ -466,7 +466,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
     };
     const onWheel = (e: WheelEvent) => {
       // ブラウザには元から手勢がある。二重に持たず、標準の戻る進むに任せる。
-      // この機能はデスクトップの殻の中だけのものである。
+      // この機能はデスクトップアプリの中だけのものである。
       const m = mode();
       if (m === 'off') return;
       if (m === 'gap') {
@@ -481,7 +481,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
           if (step === 'lift') onRelease();
           return;
         }
-        // 位相の無い殻では、途切れた後（か離した後）の最初の打鍵が新しい手勢の始まりである。
+        // 位相の無い Rust 側では、途切れた後（か離した後）の最初の打鍵が新しい手勢の始まりである。
         if (ended) begin();
         // 0 の打鍵が来ない環境（高精度でないタッチパッドなど）のために、打鍵の途切れも離した合図として残す。
         releaseTimer = setTimeout(onRelease, SWIPE_RELEASE_GAP_MS);
@@ -504,10 +504,10 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
       clearTimeout(timer);
       if (p.dir === 0 || (p.dir < 0 && !rt.canGoBack())) { hide(); return; }
       show(p.dir < 0 ? 'back' : 'forward', p.ratio, p.armed, false);
-      // 指が離れたことは、macOS の殻では OS の位相が教えてくれる（__hangarSwipeEnd）。
+      // 指が離れたことは、macOS の Rust 側では OS の位相が教えてくれる（__hangarSwipeEnd）。
       // 手勢の終わりは合図が決める。位相の届く環境では、時間で画面を動かすことはしない。
       // 時間で打ち切る経路を残すと、合図が遅れた回に、指を置いたまま画面が動く。
-      // 位相の無い Windows の殻だけは、上の 0 の打鍵と途切れの時計が合図の代わりになる。
+      // 位相の無い Windows の Rust 側だけは、上の 0 の打鍵と途切れの時計が合図の代わりになる。
       // ただし身構えていない手勢は、合図を取りこぼしても矢印が居残らないように、消すだけの保険を置く。
       if (!p.armed) timer = setTimeout(hide, SWIPE_STALE_HIDE_MS);
     };

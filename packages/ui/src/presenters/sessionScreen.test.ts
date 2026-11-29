@@ -33,23 +33,23 @@ describe('引き継がれた会話の見出しの下の 1 行', () => {
   });
 });
 
-describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出しのラベル、詳細）', () => {
-  describe('帯と冒頭の 1 枚の出し分け', () => {
-    it('生きた run があれば帯を出し、冒頭の 1 枚は出さない', () => {
+describe('セッション画面の C の構成（バナー、冒頭の 1 枚、見出しのラベル、詳細）', () => {
+  describe('バナーと冒頭の 1 枚の出し分け', () => {
+    it('生きた run があればバナーを出し、冒頭の 1 枚は出さない', () => {
       const p = present(store(session({ live: 'busy' }), run()));
       expect(p.strip).toMatchObject({ tone: 'busy', state: '作業中' });
       expect(p.lead).toBeNull();
     });
-    it('run が無ければ冒頭の 1 枚を出し、帯は出さない', () => {
+    it('run が無ければ冒頭の 1 枚を出し、バナーは出さない', () => {
       const p = present(store());
       expect(p.strip).toBeNull();
       expect(p.lead).toMatchObject({ status: { value: 'active' }, turns: '11 ターン' });
     });
-    it('run が終わっていれば帯は出さない（ターミナルは残るが、いまの値は無い）', () => {
+    it('run が終わっていればバナーは出さない（ターミナルは残るが、いまの値は無い）', () => {
       const p = present(store(session(), run({ endedAt: NOW - 1000, endReason: 'exited' })));
       expect(p.strip).toBeNull();
     });
-    it('帯にも冒頭の 1 枚にもノートは無い（ノートは 0.4.0 で外した）', () => {
+    it('バナーにも冒頭の 1 枚にもノートは無い（ノートは 0.4.0 で外した）', () => {
       expect(present(store(session({ live: 'idle' }), run())).strip).not.toHaveProperty('note');
       expect(present(store(session())).lead).not.toHaveProperty('note');
     });
@@ -64,7 +64,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
       const old = session({ hasTranscript: false, lastActivityAt: NOW - 40 * 86_400_000 });
       expect(present(store(old)).lead?.flags).toEqual(['要約のみ']);
     });
-    it('英語では帯も冒頭の 1 枚も英語になる', () => {
+    it('英語ではバナーも冒頭の 1 枚も英語になる', () => {
       const en = store(session({ live: 'busy' }), run());
       en.settings = { language: 'en' } as SettingsDto;
       expect(present(en).strip?.state).toBe('Working');
@@ -92,7 +92,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
       pending.summaryPending = { s1: true };
       expect(present(pending).transcriptOpen).toBe(true);
     });
-    it('統括の柱が開いている間は、実行中でもターンが多くても畳み、その画面で開いた間だけ開く', () => {
+    it('統括のパネルが開いている間は、実行中でもターンが多くても畳み、その画面で開いた間だけ開く', () => {
       const pillar = (tocPeek = false) => ({ ...initialState(), orchestratorOpen: true, sessionView: { s1: { ...defaultSessionView(), tocPeek } } });
       expect(presentSession(pillar(), store(session({ stats: { ...stats, turns: 9 } })), NOW, 's1').transcriptOpen).toBe(false);
       expect(presentSession(pillar(), store(few({ live: 'busy' }), run()), NOW, 's1').transcriptOpen).toBe(false);
@@ -178,7 +178,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
         const loading = { ...live(), events: { [key]: { items: [], total: 0, nextSeq: null, loading: true } } };
         expect(present(loading).turnCount).toBeNull();
       });
-      it('届いたら、(i) の「ターンとトークン」と同じ統計の数を出す。窓に入っている行の数ではない', () => {
+      it('届いたら、(i) の「ターンとトークン」と同じ統計の数を出す。取得範囲に入っている行の数ではない', () => {
         const filled = applyEventsPage(live(), key, { sessionId: 's1', events: [user(1, 'a'), user(2, 'b')], total: 90, nextSeq: null }, false, false);
         const p = present(filled);
         expect(p.turnRows).toHaveLength(2);
@@ -204,7 +204,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
         const older = { ...filled, events: { [key]: { ...filled.events[key]!, loading: true, loadingOlder: true } } };
         expect(present(older).loadingOlder).toBe(true);
       });
-      it('サブエージェントを見ている間は、メインの統計ではなく、その窓の行の数を出す', () => {
+      it('サブエージェントを見ている間は、メインの統計ではなく、その取得範囲の行の数を出す', () => {
         const st = live();
         const sub = eventsKey('s1', 'ag1');
         const filled = applyEventsPage(st, sub, { sessionId: 's1', events: [user(1, 'a')], total: 1, nextSeq: null }, false, false);

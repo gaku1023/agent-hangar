@@ -25,7 +25,7 @@ export type PanesState = {
   zoom: PaneId | null;
   /** 「もう開いている」ペインを光らせる一時状態。n は立てるたびに増え、同じペインをもう一度光らせるときの合図になる。保存しない。 */
   flash: { pane: PaneId; n: number } | null;
-  /** 統括の柱が開いている間に、⌘J やボタンでその場だけ右パネルを開いたペイン。保存しない。柱の開閉で空にする（orchestratorOpen）。 */
+  /** 統括のパネルが開いている間に、⌘J やボタンでその場だけ右パネルを開いたペイン。保存しない。パネルの開閉で空にする（orchestratorOpen）。 */
   tocPeek: PaneId[];
 };
 
@@ -374,7 +374,7 @@ export function paneStep(state: State, store: Store, input: Input): Step | null 
     case 'pane.toc': {
       const leaf = findLeaf(root, i.pane);
       if (!root || !leaf || paneLeaves(root).length < 2) return { state, effects: [] };
-      // 統括の柱が開いている間は、保存する toc を替えず、そのペインだけ覗く（tocPeek）。
+      // 統括のパネルが開いている間は、保存する toc を替えず、そのペインだけ覗く（tocPeek）。
       if (state.orchestratorOpen) {
         const peek = state.panes.tocPeek;
         return { state: withPanes(quiet, { tocPeek: peek.includes(i.pane) ? peek.filter((p) => p !== i.pane) : [...peek, i.pane] }), effects: [] };

@@ -192,7 +192,7 @@ export function matchesStatus(r: Pick<SessionRowProps, 'state'> & { candidate: u
 }
 
 /**
- * 今日戻るの並びの鍵。欠けた日と壊れた日は空にして先頭へ置く（ホームの帯と知らせの一覧が同じ並びに使う）。
+ * 今日戻るの並びの鍵。欠けた日と壊れた日は空にして先頭へ置く（ホームのバナーと知らせの一覧が同じ並びに使う）。
  * 同じ日の中は時刻の早い順にし、時刻なし（その日のうち）はその日の最後に置く（24:00 は時刻として通らない値なので、どの時刻よりも後ろに並ぶ）。
  */
 export const returnKey = (r: { returnOn: string | null; returnTime?: string | null }) =>

@@ -4,7 +4,7 @@ import { turnStrengthOf } from '../../orchestrator/turnMark.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
 
-// 統括の柱が使う口（GET /api/orchestrator/approvals、POST /api/orchestrator/send）の試験。
+// 統括のパネルが使う口（GET /api/orchestrator/approvals、POST /api/orchestrator/send）の試験。
 
 let t: TestWorld;
 let app: ReturnType<typeof createApp>;
@@ -31,7 +31,7 @@ describe('POST /api/orchestrator/send', () => {
     expect(r.status).toBe(409);
     expect(t.runs.sendInput).not.toHaveBeenCalled();
   });
-  it('統括の run の窓へ文を送り、待つ側の印も残す', async () => {
+  it('統括の run へ文を送り、待つ側の印も残す', async () => {
     alive();
     const r = await post('/api/orchestrator/send', { text: '進み具合は' });
     expect(r.status).toBe(200);

@@ -50,7 +50,7 @@ function src(db: Db, o: Partial<FeedSources> = {}): FeedSources {
 }
 
 describe('buildMobileFeed', () => {
-  it('会話の頁に答えられるときだけ caps.chat を載せ、input に設定を写す', () => {
+  it('会話のページに答えられるときだけ caps.chat を載せ、input に設定を写す', () => {
     const db = seed();
     expect(buildMobileFeed(src(db)).caps?.chat).toBeUndefined();
     expect(buildMobileFeed(src(db, { chat: null })).caps?.chat).toBeUndefined();

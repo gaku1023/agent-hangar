@@ -1,9 +1,9 @@
 import type { TranscriptEvent } from './transcript.ts';
 
 export type ToolCallEvent = Extract<TranscriptEvent, { kind: 'tool_call' }>;
-/** 手の種類。色帯と、2 回目で入れる層のタイルに使う。 */
+/** 手の種類。色バーと、2 回目で入れる層のタイルに使う。 */
 export type StepKind = 'read' | 'write' | 'run' | 'git' | 'other';
-/** 色帯の 1 升。失敗は種類より優先する（結果が isError のとき）。 */
+/** 色バーの 1 升。失敗は種類より優先する（結果が isError のとき）。 */
 export type StepCell = StepKind | 'fail';
 
 type Rec = Record<string, unknown>;

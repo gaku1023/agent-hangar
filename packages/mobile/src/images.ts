@@ -10,7 +10,7 @@ import type { Pairing, PhoneKey } from './store.ts';
 export const IMAGE_LONG_EDGE = 2048;
 /** 縮めるときの JPEG の品質。 */
 export const IMAGE_QUALITY = 0.85;
-/** 知らせの帯を出しておく長さ。 */
+/** 知らせのバナーを出しておく長さ。 */
 const NOTICE_MS = 4_500;
 
 type Mime = MobileImageRef['mime'];

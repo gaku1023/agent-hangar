@@ -26,9 +26,9 @@ const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]), select
  * 外側を押すと閉じる。焦点が行き場を失ったとき（空きを押したとき）だけ開く元へ戻し、別の欄を押したときは奪わない。
  * Tab で中の端を越えたら閉じ、焦点を開く元へ戻して、そこから次へ進ませる。
  * 面は document.body への portal に描く。見出しの段やカードの overflow に切られないため。
- * 幅は width（既定 360px）で、窓の縁には place() が収める。
- * fit を立てると、幅を width に固定せず、width を上限にして中身に合わせる（短い説明のポップ）。縁への収め方は width の幅で決める。
- * bounded を立てると、開く側の空きを面の高さの上限にする（長い一覧が窓の外へ出ないように）。中で縮める箱は呼ぶ側が置く。
+ * 幅は width（既定 360px）で、ウィンドウの端には place() が収める。
+ * fit を立てると、幅を width に固定せず、width を上限にして中身に合わせる（短い説明のポップ）。端への収め方は width の幅で決める。
+ * bounded を立てると、開く側の空きを面の高さの上限にする（長い一覧がウィンドウの外へ出ないように）。中で縮める箱は呼ぶ側が置く。
  */
 export function Popover(props: {
   label: string;

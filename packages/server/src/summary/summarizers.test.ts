@@ -73,7 +73,7 @@ describe('要約器の列', () => {
     expect(spawn.mock.calls[1]![1].slice(0, 3)).toEqual(['-p', '--model', 'sonnet']);
   });
 
-  it('Claude の要約器は 1 度だけ作る。毎回作り直すと 1 時間の窓が空になる', () => {
+  it('Claude の要約器は 1 度だけ作る。毎回作り直すと 1 時間の期間が空になる', () => {
     const { set } = setup();
     const first = set.list()[0];
     expect(set.list()[0]).toBe(first);

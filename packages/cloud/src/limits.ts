@@ -35,13 +35,13 @@ export function limitBody(kind: 'd1-read' | 'd1-write', now: number): CloudLimit
 }
 
 /**
- * Worker 全体で数える固定の窓である。
- * meta の 1 行に `{"start": 窓の始まり, "n": 回数}` の JSON を置く。
+ * Worker 全体で数える固定の期間である。
+ * meta の 1 行に `{"start": 期間の始まり, "n": 回数}` の JSON を置く。
  * 端末ごとではなく Worker 全体で数えるのは、認証のない口（参加コードの総当たり）を守るためである。
  */
 export type WindowLimit = { readonly max: number; readonly windowMs: number };
 
-/** meta の値を読んで、窓の中で上限に達しているかを返す。値が無いか壊れていれば、達していないと読む。 */
+/** meta の値を読んで、期間の中で上限に達しているかを返す。値が無いか壊れていれば、達していないと読む。 */
 export function windowFull(value: string | null | undefined, now: number, limit: WindowLimit): boolean {
   if (!value) return false;
   try {
@@ -54,8 +54,8 @@ export function windowFull(value: string | null | undefined, now: number, limit:
 }
 
 /**
- * 窓の回数を 1 つ足す文である。
- * 窓が過ぎていれば、今を始まりにした新しい窓を 1 回目として置く。
+ * 期間の回数を 1 つ足す文である。
+ * 期間が過ぎていれば、今を始まりにした新しい期間を 1 回目として置く。
  * 読んで書く 2 文に分けず、1 つの upsert で足すので、同時に来た要求でも数え落とさない。
  */
 export function countInWindow(db: D1Database, key: string, now: number, limit: WindowLimit): D1PreparedStatement {

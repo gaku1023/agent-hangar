@@ -38,7 +38,7 @@ export type PeerChatSlice = {
   /** 自分が預けた文（queueId から文へ）。渡せずに消えた知らせ（gone）で入力欄へ戻すために持つ。 */
   mine: Record<string, string>;
   /**
-   * 上へ読み足した古い分（古い順）。items は末尾の窓で、tail の update と replace はそちらだけを書き換える。
+   * 上へ読み足した古い分（古い順）。items は末尾の取得範囲で、tail の update と replace はそちらだけを書き換える。
    * 画面に出す本文は joinedItems（older の後ろに items、同じ uuid は重ねない）。
    */
   older: PeerChatItem[];
@@ -108,7 +108,7 @@ export function applyUpdate(s: PeerChatSlice, u: PeerChatUpdate): PeerChatSlice 
   if (u.reason) return { ...s, phase: 'fallback', fallback: u.reason, link: u.link };
   let { older, olderMore } = s;
   let incoming = u.items;
-  // 読み足した古い分にある項目（確認の答えなど）は、その場で置き換え、末尾の窓へは足さない。
+  // 読み足した古い分にある項目（確認の答えなど）は、その場で置き換え、末尾の取得範囲へは足さない。
   if (!u.replace && older.length > 0) {
     const inTail = new Set(s.items.map((i) => i.uuid));
     const inOlder = new Set(older.map((i) => i.uuid));
@@ -159,7 +159,7 @@ export function clearNotice(s: PeerChatSlice): PeerChatSlice {
   return s.notice === null ? s : { ...s, notice: null };
 }
 
-/** 画面に出す本文の項目（古い順）。読み足した古い分の後ろに末尾の窓を続け、同じ uuid は末尾の窓を採る。 */
+/** 画面に出す本文の項目（古い順）。読み足した古い分の後ろに末尾の取得範囲を続け、同じ uuid は末尾の取得範囲を採る。 */
 export function joinedItems(s: PeerChatSlice): PeerChatItem[] {
   if (s.older.length === 0) return s.items;
   const tail = new Set(s.items.map((i) => i.uuid));
@@ -174,8 +174,8 @@ export function applyOlder(s: PeerChatSlice, items: PeerChatItem[], more: boolea
 }
 
 /**
- * 目次の答えを重ねる。before が無い頁は最新の側で、前に読んだ古い行と重なれば古い行を残してつなぎ、重ならなければ差し替える。
- * before がある頁は、その行より前の古い行で、頭に足す。
+ * 目次の答えを重ねる。before が無いページは最新の側で、前に読んだ古い行と重なれば古い行を残してつなぎ、重ならなければ差し替える。
+ * before があるページは、その行より前の古い行で、頭に足す。
  */
 export function applyTurns(s: PeerChatSlice, r: { rows: PeerChatTurn[]; total: number; more: boolean }, before: string | null): PeerChatSlice {
   const done = { loadingTurns: false, turnsLoaded: true };

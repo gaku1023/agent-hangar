@@ -105,7 +105,7 @@ describe('presentConfirm', () => {
 });
 
 describe('presentShell', () => {
-  // 今いる場所はヘッダのパンくずではなく、各頁の見出しで示す。ヘッダには頁ごとに変わる文字を渡さない。
+  // 今いる場所はヘッダのパンくずではなく、各ページの見出しで示す。ヘッダにはページごとに変わる文字を渡さない。
   it('現在のナビ項目と索引の進行を返し、パンくずは返さない', () => {
     const state = { ...initialState(), screen: { name: 'project' as const, id: 'alpha' } };
     const store = storeWith();
@@ -339,7 +339,7 @@ describe('presentHome', () => {
     store.runs = { r2: runDto('r2', 's2') };
     expect(presentHomeScreen(initialState(), store, NOW).idle).toBe(false);
   });
-  it('終わったセッションは帯の実行中から消える（一覧には残る）', () => {
+  it('終わったセッションはバナーの実行中から消える（一覧には残る）', () => {
     const store = homeStore();
     store.sessions.s1 = { ...store.sessions.s1!, live: null, lastActivityAt: NOW - 30_000 };
     const p = presentHome(initialState(), store, NOW);
@@ -431,19 +431,19 @@ describe('presentSession', () => {
     expect(open.turnRows[0]!.open).toBe(true);
     expect(open.openTurnItems.map((i) => i.kind)).toEqual(['user', 'tool', 'assistant']);
   });
-  it('本文の窓がまだ無いか、最初の読み込みの途中で 0 件なら、目次は pending', () => {
+  it('本文の取得範囲がまだ無いか、最初の読み込みの途中で 0 件なら、目次は pending', () => {
     const k = eventsKey('s1', null);
-    expect(presentSession(initialState(), storeWith(), NOW, 's1').turnsPending).toBe(true); // 窓が無い
+    expect(presentSession(initialState(), storeWith(), NOW, 's1').turnsPending).toBe(true); // 取得範囲が無い
     expect(presentSession(initialState(), setEventsLoading(storeWith(), k, true), NOW, 's1').turnsPending).toBe(true);
     expect(presentSession(initialState(), setEventsLoading(storeWith(), k, false), NOW, 's1').turnsPending).toBe(false);
   });
-  it('本文が無い会話は、窓が作られないので pending にしない（仮の行が出続けない）', () => {
+  it('本文が無い会話は、取得範囲が作られないので pending にしない（仮の行が出続けない）', () => {
     const store = storeWith();
     store.sessions.s1 = { ...store.sessions.s1!, hasTranscript: false };
     expect(presentSession(initialState(), store, NOW, 's1').turnsPending).toBe(false);
   });
-  it('最初の読み込みが失敗しても、窓は loading が戻って残るので pending にしない', () => {
-    // runtime の api.loadEvents は、読み込みの前に loading の窓を作り、失敗したら loading を戻す。
+  it('最初の読み込みが失敗しても、取得範囲は loading が戻って残るので pending にしない', () => {
+    // runtime の api.loadEvents は、読み込みの前に loading の取得範囲を作り、失敗したら loading を戻す。
     const k = eventsKey('s1', null);
     const failed = setEventsLoading(setEventsLoading(storeWith(), k, true), k, false);
     expect(presentSession(initialState(), failed, NOW, 's1').turnsPending).toBe(false);
@@ -490,7 +490,7 @@ describe('presentSession', () => {
     expect(line).toContain('OpenAI 互換 / gemma');
     expect(line).toContain(absoluteTime(ja, at));
   });
-  it('真ん中の頁から開いた本文は、新しい行がまだあることと跳び先を持ち、遡り終えたら古い行のボタンを出さない', () => {
+  it('真ん中のページから開いた本文は、新しい行がまだあることと跳び先を持ち、遡り終えたら古い行のボタンを出さない', () => {
     let store = storeWith();
     store = applyEventsPage(store, eventsKey('s1', null), { sessionId: 's1', total: 900, nextSeq: 101, events: [{ kind: 'user', seq: 100, text: 'a' }] }, false);
     const state = { ...initialState(), sessionView: { s1: { ...defaultSessionView(), jump: { seq: 100, query: 'a', n: 1 } } } };
@@ -645,7 +645,7 @@ describe('セッションの並び順', () => {
 });
 
 describe('presentSession（実行中）', () => {
-  it('手元の Claude Code の会話には上部の確認の帯を出さない（ターミナルで答える）。Codex には出す', () => {
+  it('手元の Claude Code の会話には上部の確認のバナーを出さない（ターミナルで答える）。Codex には出す', () => {
     const store = storeWith();
     store.runs = { r1: runDto('r1', 's1') };
     const ask = { askId: 'k1', kind: 'permission' as const, tool: 'Bash', input: 'ls', options: [{ key: '1', label: 'Yes' }], multi: false, allowText: false };
@@ -815,7 +815,7 @@ describe('presentSession（冒頭の 1 枚の変更したファイル）', () =>
   });
 });
 
-describe('presentSession（transcript を表示中の帯、F1）', () => {
+describe('presentSession（transcript を表示中のバナー、F1）', () => {
   it('目次から生きている run の Claude を transcript に入れたと確かめられた間だけ、そのターンの時刻を出す', () => {
     let store = storeWith();
     store.runs = { r1: runDto('r1', 's1') };
@@ -829,7 +829,7 @@ describe('presentSession（transcript を表示中の帯、F1）', () => {
     expect(at({ seq: 0, status: 'notFound', runId: 'r1' })).not.toBeNull();
     // 答えを待つ間は、まだ transcript に入ったか分からない。
     expect(at({ seq: 0, status: 'pending', runId: 'r1' })).toBeNull();
-    // transcript に入れなかったときと、跳ぶ API が失敗したときは、帯を出さない（目次の側で言う）。
+    // transcript に入れなかったときと、跳ぶ API が失敗したときは、バナーを出さない（目次の側で言う）。
     expect(at({ seq: 0, status: 'mode', runId: 'r1' })).toBeNull();
     expect(at({ seq: 0, status: 'failed', runId: 'r1' })).toBeNull();
     // 前の run を跳ばしたまま、その run が終わったとき。
@@ -900,7 +900,7 @@ describe('newSessionDefaultPeer（開いたときの PC）', () => {
 });
 
 describe('presentSession（現在のカードの状態）', () => {
-  // 最新の側から読んだ窓（seq 700 から）。今のターンの頭は窓より新しい 705 で、会話全体は 900 件ある。
+  // 最新の側から読んだ取得範囲（seq 700 から）。今のターンの頭は取得範囲より新しい 705 で、会話全体は 900 件ある。
   const user = (seq: number): TranscriptEvent => ({ kind: 'user', seq, text: `指示 ${seq}` });
   const callAt = (seq: number): TranscriptEvent => ({ kind: 'tool_call', seq, toolId: `t${seq}`, name: 'Read', input: { file_path: '/w/a.ts' }, summary: 'Read' });
   const window = [user(700), ...[701, 702, 703, 704, 705, 706, 707, 708, 709, 710].map(callAt)];
@@ -915,10 +915,10 @@ describe('presentSession（現在のカードの状態）', () => {
   it('全部を読み込んでいなくても、ターンの頭は digest の turnStartSeq から取る', () => {
     const p = presentSession(initialState(), live(900, 7, 705), NOW, 's1');
     expect(p.turnsComplete).toBe(false);
-    // 窓の最初の指示（700）からではなく 705 から数えるので 6 手。行に時刻が無いので経過は添えない。
+    // 取得範囲の最初の指示（700）からではなく 705 から数えるので 6 手。行に時刻が無いので経過は添えない。
     expect(p.strip).toMatchObject({ tone: 'busy', state: '作業中', sub: 'ツール呼び出し 6 回' });
   });
-  it('digest がまだ無ければ、窓の最後のターンの頭から数える', () => {
+  it('digest がまだ無ければ、取得範囲の最後のターンの頭から数える', () => {
     const store = live(900, 7, 705);
     store.liveDigests = {};
     expect(presentSession(initialState(), store, NOW, 's1').strip!.sub).toBe('ツール呼び出し 10 回');
@@ -1190,12 +1190,12 @@ describe('presentShell の接続', () => {
     const s = { ...initialState(), connection: 'disconnected' as const, staleSince: NOW - 30_000, nextRetryAt: NOW + 2_000 };
     expect(presentShell(s, initialStore(), NOW).conn.staleLabel).toBe('画面の更新が停止しています');
   });
-  it('再接続が 3 回続けて失敗したら、同じ帯を強い形に切り替える（初回と障害の B1）', () => {
+  it('再接続が 3 回続けて失敗したら、同じバナーを強い形に切り替える（初回と障害の B1）', () => {
     // 最初の切断で 1、再接続の失敗ごとに 1 ずつ増える。3 回の失敗は 4 である。
     const at = (reconnectAttempt: number) => ({ ...initialState(), connection: 'disconnected' as const, staleSince: NOW, nextRetryAt: NOW + 1000, reconnectAttempt });
     expect(presentShell(at(3), initialStore(), NOW).conn.hard).toBe(false);
     expect(presentShell(at(4), initialStore(), NOW).conn.hard).toBe(true);
-    // 殻の中なら、ログを開くと再起動を殻に頼める。
+    // デスクトップアプリの中なら、ログを開くと再起動を Rust 側に頼める。
     expect(presentShell(at(4), { ...initialStore(), desktop: true }, NOW).conn.desktop).toBe(true);
   });
   it('待ち時間が尽きたら、試している最中だと出す', () => {
@@ -1514,7 +1514,7 @@ describe('presentSettings のフェーズ 3 の項目', () => {
 });
 
 describe('ヘッダーの使用制限（試作の H2）', () => {
-  // 「停止 N」の錠剤は外した（ホームの帯の実行中の行と重なる。2026-10-13 の決定、9b）。ゲージの時刻は残す。
+  // 「停止 N」の錠剤は外した（ホームのバナーの実行中の行と重なる。2026-10-13 の決定、9b）。ゲージの時刻は残す。
   it('使用制限で止まっているセッションがあれば、その枠のゲージに時刻を出す。「停止 N」のバッジは作らない', () => {
     const store = storeWith();
     const resetsAt = new Date(NOW).setHours(new Date(NOW).getHours() + 1, 50, 0, 0);
@@ -1897,8 +1897,8 @@ describe('保持期間の言い方と期限', () => {
 });
 
 describe('presentShell のベル', () => {
-  // 保持期間の帯はヘッダーの下から無くなり、ベルの一覧の行になった（PR 29）。行の組み方は notices.test.ts が試す。
-  it('ベルの props を渡し、保持期間の帯の props は持たない', () => {
+  // 保持期間のバナーはヘッダーの下から無くなり、ベルの一覧の行になった（PR 29）。行の組み方は notices.test.ts が試す。
+  it('ベルの props を渡し、保持期間のバナーの props は持たない', () => {
     const p = presentShell(initialState(), { ...initialStore(), bootstrapped: true }, NOW);
     expect(p.notices).toMatchObject({ rows: [], unread: 0, label: '通知' });
     expect('retention' in p).toBe(false);
@@ -2079,7 +2079,7 @@ describe('presentToasts（入力待ちのカード）', () => {
     expect(presentToasts({ ...base, overlay: { kind: 'confirm', confirm: { kind: 'adoptSession', sessionId: 's1' } } }, store, NOW).blocked).toBe(true);
     expect(presentToasts({ ...base, overlay: { kind: 'newSession', projectId: null, scratch: true } }, store, NOW).blocked).toBe(true);
   });
-  it('起動後にモデルが見つからなかった通知カードは、会話のモデルを provider/model で、接続先を表示名で出す（小窓の一覧がまだ無くても）', () => {
+  it('起動後にモデルが見つからなかった通知カードは、会話のモデルを provider/model で、接続先を表示名で出す（ポップオーバーの一覧がまだ無くても）', () => {
     const store = storeWith();
     store.sessions.oc = session('oc', { provider: 'opencode', projectId: 'alpha', stats: { ...session('oc').stats, model: 'lmstudio/qwen3.6-35b-a3b' } });
     const p = presentToasts({ ...initialState(), modelMissings: [{ sessionId: 'oc', model: 'qwen3.6-35b-a3b' }] }, store, NOW);
@@ -2102,7 +2102,7 @@ describe('presentToasts（入力待ちのカード）', () => {
     expect(p.phoneUndo).toBeNull();
     expect(p.phoneLaunches).toEqual([]);
     expect(p.phoneLaunchMore).toBe(0);
-    // 殻が updater を持たなければ、更新の通知カードも更新後の通知カードも出さない。
+    // Rust 側が updater を持たなければ、更新の通知カードも更新後の通知カードも出さない。
     expect(p.update).toBeNull();
     expect(p.whatsNew).toBeNull();
   });

@@ -14,7 +14,7 @@ describe('findGit', () => {
     expect(findGit(host({ platform: 'darwin', onPath: '/opt/homebrew/bin/git' }))).toBe('/opt/homebrew/bin/git');
     expect(findGit(host({ platform: 'linux', onPath: '/usr/bin/git' }))).toBe('/usr/bin/git');
   });
-  // macOS の /usr/bin/git は入れ物で、コマンドライン・デベロッパツールが無いと、起こしただけで入れる窓が出る。
+  // macOS の /usr/bin/git は入れ物で、コマンドライン・デベロッパツールが無いと、起こしただけで入れるダイアログが出る。
   it('macOS の /usr/bin/git は、開発ツールが入っているときだけ使う', () => {
     expect(findGit(host({ platform: 'darwin', onPath: '/usr/bin/git' }))).toBeNull();
     expect(findGit(host({ platform: 'darwin', onPath: '/usr/bin/git', files: ['/Library/Developer/CommandLineTools/usr/bin/git'] }))).toBe('/usr/bin/git');

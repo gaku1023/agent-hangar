@@ -1,4 +1,4 @@
-// ほかの PC の会話の画面（PeerChatPane）を、状態ごとに撮るための頁。`npm run dev -w @agent-hangar/ui` のあと /preview/peerChat.html?case=busy などで開く。
+// ほかの PC の会話の画面（PeerChatPane）を、状態ごとに撮るためのページ。`npm run dev -w @agent-hangar/ui` のあと /preview/peerChat.html?case=busy などで開く。
 // 本番の bundle には入らない。値はすべて作り物である。
 // ?case=busy|idle|waiting|answered|stopped|offline|hosterror|loading|queued|question|restore|images|mention|en
 // ?play=1 で、作業中から会話が増え、預かりが渡り、確認が閉じる様子を動かす（動きの確認用）。

@@ -19,7 +19,7 @@ function setup(over: { sessionId?: string | null; send?: (t: string) => Promise<
 }
 
 describe('createOrchestratorRunner', () => {
-  it('load は最新の頁と記録を読んで置き換える', async () => {
+  it('load は最新のページと記録を読んで置き換える', async () => {
     const w = setup();
     await w.r.run({ op: 'load' });
     expect(w.events).toHaveBeenCalledWith('o1', { agentId: null, latest: true });

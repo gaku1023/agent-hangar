@@ -52,7 +52,7 @@ describe('Hangar の置き場かどうかを確かめる', () => {
 describe('入れるとき（PREINSTALL）に、同梱サーバの置き場を一度空にする', () => {
   const b = () => lines(macro('NSIS_HOOK_PREINSTALL'));
 
-  it('Hangar の置き場と確かめ、殻が動いていないときだけ、server を丸ごと消す', () => {
+  it('Hangar の置き場と確かめ、Rust 側が動いていないときだけ、server を丸ごと消す', () => {
     const l = b();
     const check = l.indexOf('!insertmacro HANGAR_CHECK_SERVER_OWNED');
     const owned = l.indexOf('${If} $HangarServerOwned = 1');
@@ -64,10 +64,10 @@ describe('入れるとき（PREINSTALL）に、同梱サーバの置き場を一
     expect(rm).toBeGreaterThan(notRunning);
   });
 
-  // 更新では、殻がインストーラを起こしてからすぐ終わる。終わるのを少しだけ待ってから空にする。
+  // 更新では、Rust 側がインストーラを起こしてからすぐ終わる。終わるのを少しだけ待ってから空にする。
   // 手で入れるときは待たない。動いていれば空にせず、Tauri の確認（CheckIfAppIsRunning）に任せる。
   // 空にしたあとで入れるのをやめられると、入っていた版が壊れるからである。
-  it('殻が動いているかは Tauri と同じ道具で見て、待つのは更新（/UPDATE）のときだけ', () => {
+  it('Rust 側が動いているかは Tauri と同じ道具で見て、待つのは更新（/UPDATE）のときだけ', () => {
     const body = macro('NSIS_HOOK_PREINSTALL');
     expect(body).toContain('nsis_tauri_utils::FindProcessCurrentUser "${MAINBINARYNAME}.exe"');
     expect(body).toMatch(/\$\{(If|OrIf)\} \$UpdateMode <> 1/);
@@ -88,7 +88,7 @@ describe('アンインストールで、$INSTDIR の中の Hangar のものを�
   });
 
   // Tauri はファイルを 1 つずつ消したあと、$INSTDIR を中身が空のときだけ消す。古い assets が残ると、$INSTDIR ごと残る。
-  // 動いている殻を止める確認（CheckIfAppIsRunning）のあとなので、ここで消せば、やめられて壊れることも無い。
+  // 動いているアプリ本体を止める確認（CheckIfAppIsRunning）のあとなので、ここで消せば、やめられて壊れることも無い。
   it('消したあと（POSTUNINSTALL）に、確かめた置き場だけ server を丸ごと消し、空になった $INSTDIR を消す', () => {
     const l = lines(macro('NSIS_HOOK_POSTUNINSTALL'));
     const owned = l.indexOf('${If} $HangarServerOwned = 1');

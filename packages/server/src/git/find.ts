@@ -16,7 +16,7 @@ const MAC_DEVELOPER_GIT = ['/Library/Developer/CommandLineTools/usr/bin/git', '/
 
 /**
  * git の実行ファイルを探す。見つからなければ null。
- * macOS の /usr/bin/git は、コマンドライン・デベロッパツールが無いと、起こしただけで入れる窓を出す。開発ツールの git があるときだけ使う。
+ * macOS の /usr/bin/git は、コマンドライン・デベロッパツールが無いと、起こしただけで入れるダイアログを出す。開発ツールの git があるときだけ使う。
  * Windows は PATH（git.exe）に無ければ、Git for Windows の決まった場所（Program Files と、利用者ごとに入れた LOCALAPPDATA）を見る。
  */
 export function findGit(h: GitHost = defaultGitHost()): string | null {

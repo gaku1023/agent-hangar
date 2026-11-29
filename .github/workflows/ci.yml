@@ -60,9 +60,9 @@ jobs:
           tmux -V
       - run: npm ci
       - run: npm test -- --shard=2/2 --maxWorkers=4
-  # 殻と同梱の CLI は、Node-API 10 以上（Node 22.14 以上）の Node を採る。上限は付けない（0.6.1 から）。
+  # Rust 側と同梱の CLI は、Node-API 10 以上（Node 22.14 以上）の Node を採る。上限は付けない（0.6.1 から）。
   # 新しい Node（24）でもサーバが動くことを、サーバの試験で確かめる。
-  # CI の時間を延ばさないよう、ここで回すのはサーバの試験だけにする（殻が Node 24 で同梱のサーバを起こす試験は desktop ジョブにある）。
+  # CI の時間を延ばさないよう、ここで回すのはサーバの試験だけにする（Rust 側が Node 24 で同梱のサーバを起こす試験は desktop ジョブにある）。
   node24:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -247,7 +247,7 @@ jobs:
       # cloud（Miniflare の上の Worker）と ui（jsdom）は OS に依らないので、Linux の check だけで回す。Windows では cloud だけで 6 分近くかかっていた。
       # 4 コアのランナーで既定の 3 本より速かったので、ワーカーは 4 本にする（2026-10-16 の実測）。
       - run: npm test -- --project server --maxWorkers=4 --shard=2/2
-  # 配布物の段。殻（Tauri、Rust）が Windows で組み上がることを clippy と cargo test で見る作業（旧 windows-rust）も、ここで回す。窓や通知の振る舞いまでは見ない（段 6 の 6-2）。
+  # 配布物の段。Rust 側（Tauri）が Windows で組み上がることを clippy と cargo test で見る作業（旧 windows-rust）も、ここで回す。ウィンドウや通知の振る舞いまでは見ない（段 6 の 6-2）。
   # 別のジョブにすると、Windows のランナーを PR ごとにもう 1 本取り、同時実行の上限に当たって待ちが出ていた（2026-11-18 の点検）。
   windows:
     runs-on: windows-latest
@@ -261,7 +261,7 @@ jobs:
       # better-sqlite3 は入れるたびに node-gyp でビルドを始める。ネイティブモジュールは Windows 向けの prebuild を同梱しているので、
       # スクリプト無しで入れる。Linux の node-pty には prebuild が無くビルドが要るので、これは Windows のジョブでだけ行う。
       - run: npm ci --ignore-scripts
-      # 入れた殻とサーバを起こす試しも、利用者の機械と同じく psmux のある状態で回す。版と SHA-256 は windows-test と同じものにする。
+      # 入れたアプリ本体とサーバを起こす試しも、利用者の機械と同じく psmux のある状態で回す。版と SHA-256 は windows-test と同じものにする。
       - name: psmux を入れる
         shell: pwsh
         env:
@@ -296,13 +296,13 @@ jobs:
           # 保存は main だけにする。PR は main のキャッシュを読める。PR ごとに 1GB 前後を保存すると、リポジトリの上限（10GB）を超えて
           # 古いものから消え、main のキャッシュまで当たらなくなっていた（2026-10-15、直近の実行がすべて No cache found）。
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # CI の release の build は、殻のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。殻は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
+      # CI の release の build は、Rust 側のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。Rust 側は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
       # 依存は最適化したままなので、rust-cache の中身はそのまま当たる。clippy と cargo test（dev と test の設定）には効かない。
-      # 手元の実測で、殻だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
-      # 配布の build（release.yml）はここを通らず、Cargo.toml のまま opt-level 3 で作る。環境変数では package ごとの設定を渡せないので、ジョブの中だけ殻の置き場の cargo の設定（コミットしない）に書く。
+      # 手元の実測で、Rust 側だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
+      # 配布の build（release.yml）はここを通らず、Cargo.toml のまま opt-level 3 で作る。環境変数では package ごとの設定を渡せないので、ジョブの中だけ Rust 側の置き場の cargo の設定（コミットしない）に書く。
       # cargo は build を始めた場所から上へ設定を探し、tauri build は src-tauri で cargo を起こすので、ここに置けば効く。
       # rust-cache は鍵を復元の段で決めるので、その後に書けば鍵は変わらない。
-      - name: 殻のクレートだけ最適化を切る
+      - name: Rust 側のクレートだけ最適化を切る
         shell: bash
         run: mkdir -p apps/desktop/src-tauri/.cargo && printf '[profile.release.package.hangar-desktop]\nopt-level = 0\n' >> apps/desktop/src-tauri/.cargo/config.toml
       # clippy が型の検査も兼ねるので、cargo check は回さない。
@@ -310,7 +310,7 @@ jobs:
         working-directory: apps/desktop/src-tauri
       - run: cargo test
         working-directory: apps/desktop/src-tauri
-      # 配布物（NSIS のインストーラ）を作り、入れて、同梱の hangar.cmd が動くところと、殻を起こすとサーバが応えるところまで見る（段 6 の 6-8）。
+      # 配布物（NSIS のインストーラ）を作り、入れて、同梱の hangar.cmd が動くところと、アプリ本体を起こすとサーバが応えるところまで見る（段 6 の 6-8）。
       # 手順は release の windows ジョブと同じものを、composite action の 1 か所で持つ。
       # 署名はしない（利用者の決定）。Release には上げず、この実行の artifact に 7 日だけ残す。
       # 下の起動の試しの段が使うので、試験のための書き出しの口（bootprobe.rs）を効かせる feature を立てる。release は立てない。
@@ -320,7 +320,7 @@ jobs:
           target: x86_64-pc-windows-msvc
           features: boot-probe
         # CI の release の build は LTO を切り、codegen-units を 16 にする（Cargo.toml の release は lto = true、codegen-units = 1）。
-        # 版 A と版 B の build では殻のクレートだけを作り直すが、全体を 1 本で最適化し直すので 1 回に 3 分前後かかっていた。
+        # 版 A と版 B の build では Rust 側のクレートだけを作り直すが、全体を 1 本で最適化し直すので 1 回に 3 分前後かかっていた。
         # 切ると Windows で 171 秒から 85 秒前後、macOS で 180 秒前後から 50〜70 秒になった（2026-10-16 の実測）。thin LTO（codegen-units は 1）では縮まなかった。
         # 配布の build（release.yml）は立てず、配布物はそこで同じ起動と更新の試しを通る。
         # job の env にしないのは、rust-cache がキャッシュの鍵に CARGO_ で始まる環境変数を混ぜ、main のキャッシュに当たらなくなるからである。
@@ -333,9 +333,9 @@ jobs:
           path: ${{ steps.installer.outputs.setup }}
           if-no-files-found: error
           retention-days: 7
-      # Node の無い Windows で、入れた殻が読み込み画面を失敗のカードに切り替えることを確かめる。
-      # 作ったインストーラで入れ直し、殻に渡す環境だけで Node を見えなくして起こす（apps/desktop/scripts/ci-boot-probe-windows.ps1）。
-      # 頁が描いた様子は、殻が HANGAR_BOOT_PROBE のファイルへ書き（bootprobe.rs）、それを読んで判定する。待ちの上限は 60 秒。
+      # Node の無い Windows で、入れたアプリ本体が読み込み画面を失敗のカードに切り替えることを確かめる。
+      # 作ったインストーラで入れ直し、アプリ本体に渡す環境だけで Node を見えなくして起こす（apps/desktop/scripts/ci-boot-probe-windows.ps1）。
+      # ページが描いた様子は、Rust 側が HANGAR_BOOT_PROBE のファイルへ書き（bootprobe.rs）、それを読んで判定する。待ちの上限は 60 秒。
       - name: Node の無い Windows で、読み込み画面が失敗のカードに切り替わる
         timeout-minutes: 4
         shell: pwsh
@@ -361,7 +361,7 @@ jobs:
       # better-sqlite3 は入れるたびに node-gyp でビルドを始める。ネイティブモジュールは Windows 向けの prebuild を同梱しているので、
       # スクリプト無しで入れる。Linux の node-pty には prebuild が無くビルドが要るので、これは Windows のジョブでだけ行う。
       - run: npm ci --ignore-scripts
-      # 入れた殻とサーバを起こす試しも、利用者の機械と同じく psmux のある状態で回す。版と SHA-256 は windows-test と同じものにする。
+      # 入れたアプリ本体とサーバを起こす試しも、利用者の機械と同じく psmux のある状態で回す。版と SHA-256 は windows-test と同じものにする。
       - name: psmux を入れる
         shell: pwsh
         env:
@@ -388,23 +388,23 @@ jobs:
           prefix-key: v1-rust
           shared-key: windows-release
           save-if: false
-      # CI の release の build は、殻のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。殻は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
+      # CI の release の build は、Rust 側のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。Rust 側は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
       # 依存は最適化したままなので、rust-cache の中身はそのまま当たる。clippy と cargo test（dev と test の設定）には効かない。
-      # 手元の実測で、殻だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
-      # 配布の build（release.yml）はここを通らず、Cargo.toml のまま opt-level 3 で作る。環境変数では package ごとの設定を渡せないので、ジョブの中だけ殻の置き場の cargo の設定（コミットしない）に書く。
+      # 手元の実測で、Rust 側だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
+      # 配布の build（release.yml）はここを通らず、Cargo.toml のまま opt-level 3 で作る。環境変数では package ごとの設定を渡せないので、ジョブの中だけ Rust 側の置き場の cargo の設定（コミットしない）に書く。
       # cargo は build を始めた場所から上へ設定を探し、tauri build は src-tauri で cargo を起こすので、ここに置けば効く。
       # rust-cache は鍵を復元の段で決めるので、その後に書けば鍵は変わらない。
-      - name: 殻のクレートだけ最適化を切る
+      - name: Rust 側のクレートだけ最適化を切る
         shell: bash
         run: mkdir -p apps/desktop/src-tauri/.cargo && printf '[profile.release.package.hangar-desktop]\nopt-level = 0\n' >> apps/desktop/src-tauri/.cargo/config.toml
       # tauri build の beforeBuildCommand は同梱のサーバだけを作るので、UI はここで作る（windows ジョブではインストーラの段が作る）。
       - run: npm run build
       # 本当の更新の経路を 1 回通す（apps/desktop/scripts/ci-update-windows.ps1）。
-      # 版 A の殻を入れて起こし、殻の updater がインストーラを /P /UPDATE /R /ARGS で起こして版 B を入れ、起き直した殻のサーバが /health で版 B を名乗るまでを見る。
-      # 途中で、殻がインストーラへ渡す直前（on_before_exit）にサーバを止めることと、入れるときのフック（hooks.nsh）が殻の抜けるのを待って置き場を空にすることも見る。
+      # 版 A のアプリ本体を入れて起こし、Rust 側の updater がインストーラを /P /UPDATE /R /ARGS で起こして版 B を入れ、起き直したアプリ本体のサーバが /health で版 B を名乗るまでを見る。
+      # 途中で、アプリ本体がインストーラへ渡す直前（on_before_exit）にサーバを止めることと、入れるときのフック（hooks.nsh）がアプリ本体の抜けるのを待って置き場を空にすることも見る。
       # 鍵は CI の中で作る使い捨てのもので、目録と更新物はローカルの HTTP で配る。本物の secret は使わない。
       # 版 A と版 B の 2 回の build（release の Rust と NSIS）に、キャッシュに当たって合わせて 8 分ほどかかる。
-      # 版 B が開いている間に、アンインストールを動いている殻の問いで取り消すと、PATH と入れた先が残ることも見る。
+      # 版 B が開いている間に、アンインストールを動いているアプリ本体の問いで取り消すと、PATH と入れた先が残ることも見る。
       - name: 版 A から版 B へ、updater の経路で更新する
         timeout-minutes: 25
         shell: pwsh
@@ -444,13 +444,13 @@ jobs:
           # 保存は main だけにする。PR は main のキャッシュを読める。PR ごとに 1GB 前後を保存すると、リポジトリの上限（10GB）を超えて
           # 古いものから消え、main のキャッシュまで当たらなくなっていた（2026-10-15、直近の実行がすべて No cache found）。
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # CI の release の build は、殻のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。殻は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
+      # CI の release の build は、Rust 側のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。Rust 側は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
       # 依存は最適化したままなので、rust-cache の中身はそのまま当たる。clippy と cargo test（dev と test の設定）には効かない。
-      # 手元の実測で、殻だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
-      # 配布の build（release.yml）はここを通らず、Cargo.toml のまま opt-level 3 で作る。環境変数では package ごとの設定を渡せないので、ジョブの中だけ殻の置き場の cargo の設定（コミットしない）に書く。
+      # 手元の実測で、Rust 側だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
+      # 配布の build（release.yml）はここを通らず、Cargo.toml のまま opt-level 3 で作る。環境変数では package ごとの設定を渡せないので、ジョブの中だけ Rust 側の置き場の cargo の設定（コミットしない）に書く。
       # cargo は build を始めた場所から上へ設定を探し、tauri build は src-tauri で cargo を起こすので、ここに置けば効く。
       # rust-cache は鍵を復元の段で決めるので、その後に書けば鍵は変わらない。
-      - name: 殻のクレートだけ最適化を切る
+      - name: Rust 側のクレートだけ最適化を切る
         shell: bash
         run: mkdir -p apps/desktop/src-tauri/.cargo && printf '[profile.release.package.hangar-desktop]\nopt-level = 0\n' >> apps/desktop/src-tauri/.cargo/config.toml
       - run: cargo fmt --check
@@ -464,12 +464,12 @@ jobs:
       # ubuntu の check では飛ぶので、走る場所はこの macOS のジョブだけである。
       - name: 同梱サーバの試験
         run: npm test -- --project desktop
-      # まっさらな Mac（Node も tmux も無い）で、入れた殻が読み込み画面を失敗のカードに切り替えることを確かめる。
-      # rc.4 では、殻が 40ms で Node が無いと判断したのに、頁の口が出来る前に知らせが落ち、読み込み中のまま止まった（#123）。
+      # まっさらな Mac（Node も tmux も無い）で、入れたアプリ本体が読み込み画面を失敗のカードに切り替えることを確かめる。
+      # rc.4 では、Rust 側が 40ms で Node が無いと判断したのに、ページの口が出来る前に知らせが落ち、読み込み中のまま止まった（#123）。
       # .app を build し、一時の場所へ写して、Node が見つからない状態で起こす（apps/desktop/scripts/ci-boot-probe-macos.sh）。
-      # ランナーの Homebrew の Node は、殻が探す場所のうちホームの外（bin/node と keg-only の node@N）にあるので、この段の間だけ脇へ退ける（--hide-system-node）。
-      # 頁が描いた様子は、殻が HANGAR_BOOT_PROBE のファイルへ書き（bootprobe.rs）、それを読んで判定する。待ちの上限は 60 秒。
-      # 撮れた画面（boot-screen.png）と殻の記録は、実行の artifact に 7 日だけ残す。
+      # ランナーの Homebrew の Node は、Rust 側が探す場所のうちホームの外（bin/node と keg-only の node@N）にあるので、この段の間だけ脇へ退ける（--hide-system-node）。
+      # ページが描いた様子は、Rust 側が HANGAR_BOOT_PROBE のファイルへ書き（bootprobe.rs）、それを読んで判定する。待ちの上限は 60 秒。
+      # 撮れた画面（boot-screen.png）と Rust 側の記録は、実行の artifact に 7 日だけ残す。
       - name: UI とサーバをビルドする
         run: npm run build
       # 試験のための書き出しの口（bootprobe.rs）は、試験用の feature を立てた build だけで効く。配布の build（release.yml）は立てない。
@@ -491,14 +491,14 @@ jobs:
           path: ${{ runner.temp }}/boot-probe-macos
           if-no-files-found: warn
           retention-days: 7
-      # Node のある Mac で、殻が同梱のサーバを起こし、本当の画面へ移ることを確かめる（正常な道）。
-      # 上の段は Node を隠して失敗のカードを見るだけで、殻の server_command（nodePath の Node、HANGAR_UI_DIST、HANGAR_PARENT_PID、PATH の足し方）は通らない。
-      # bundle-server.test.ts の bin/hangar start の経路も、殻のこの経路とは別である。
+      # Node のある Mac で、Rust 側が同梱のサーバを起こし、本当の画面へ移ることを確かめる（正常な道）。
+      # 上の段は Node を隠して失敗のカードを見るだけで、Rust 側の server_command（nodePath の Node、HANGAR_UI_DIST、HANGAR_PARENT_PID、PATH の足し方）は通らない。
+      # bundle-server.test.ts の bin/hangar start の経路も、Rust 側のこの経路とは別である。
       # build した .app を一時の場所へ写し、一時のホームの settings.json の nodePath で setup-node の Node を指し、最小の PATH で起こす（apps/desktop/scripts/ci-boot-normal-macos.sh）。
-      # /health が ok と ready を返すこと、殻がその Node を選んだこと、サーバの環境、UI の配信、殻が画面を移して WebKit がサーバへつないだこと、
-      # 起動画面が失敗のカードを出していないこと（HANGAR_BOOT_PROBE）、殻を止めるとサーバも降りることを見る（判定は boot-normal-check.ts、待ちの上限は 150 秒）。
+      # /health が ok と ready を返すこと、Rust 側がその Node を選んだこと、サーバの環境、UI の配信、Rust 側が画面を移して WebKit がサーバへつないだこと、
+      # 起動画面が失敗のカードを出していないこと（HANGAR_BOOT_PROBE）、アプリ本体を止めるとサーバも降りることを見る（判定は boot-normal-check.ts、待ちの上限は 150 秒）。
       # 上の段が落ちても走らせ、どちらの道が壊れたかを 1 回で見分ける。release の macos ジョブは、署名した .app で同じ台本を回す。
-      - name: Node のある Mac で、殻が同梱のサーバを起こし、本当の画面へ移る
+      - name: Node のある Mac で、Rust 側が同梱のサーバを起こし、本当の画面へ移る
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         timeout-minutes: 4
         run: bash apps/desktop/scripts/ci-boot-normal-macos.sh --node "$(command -v node)" apps/desktop/src-tauri/target/release/bundle/macos/Hangar.app "$RUNNER_TEMP/boot-normal-macos"
@@ -510,13 +510,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       # 同じ .app を、nodePath で Node 24 を指して起こす。
-      # 0.6.1 から、殻は Node-API 10 以上の Node を採る。Node 22 で作った束のネイティブモジュール（Node-API の prebuild）が、Node 24 でも読めることを確かめる。
+      # 0.6.1 から、Rust 側は Node-API 10 以上の Node を採る。Node 22 で作った束のネイティブモジュール（Node-API の prebuild）が、Node 24 でも読めることを確かめる。
       - uses: actions/setup-node@v7
         id: node24
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         with:
           node-version: 24
-      - name: Node 24 を指した Mac で、殻が同梱のサーバを起こし、本当の画面へ移る
+      - name: Node 24 を指した Mac で、Rust 側が同梱のサーバを起こし、本当の画面へ移る
         if: ${{ !cancelled() && steps.node24.outcome == 'success' }}
         timeout-minutes: 4
         run: |
@@ -551,20 +551,20 @@ jobs:
           # 環境の指紋に Rust の版と components が入るので、toolchain は desktop ジョブと同じものを入れる。
           shared-key: desktop
           save-if: false
-      # CI の release の build は、殻のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。殻は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
+      # CI の release の build は、Rust 側のクレート（hangar-desktop）だけ最適化を切る（opt-level 0）。Rust 側は薄く、試すのは起動と更新の経路なので、最適化の有無は結果に効かない。
       # 依存は最適化したままなので、rust-cache の中身はそのまま当たる。clippy と cargo test（dev と test の設定）には効かない。
-      # 手元の実測で、殻だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
-      # 配布の build（release.yml）はここを通らず、Cargo.toml のまま opt-level 3 で作る。環境変数では package ごとの設定を渡せないので、ジョブの中だけ殻の置き場の cargo の設定（コミットしない）に書く。
+      # 手元の実測で、Rust 側だけの build が 10 秒から 4 秒になった（2026-11-21）。Windows の版 A・版 B・インストーラはそれぞれ 1.5〜2 分かかっていた。
+      # 配布の build（release.yml）はここを通らず、Cargo.toml のまま opt-level 3 で作る。環境変数では package ごとの設定を渡せないので、ジョブの中だけ Rust 側の置き場の cargo の設定（コミットしない）に書く。
       # cargo は build を始めた場所から上へ設定を探し、tauri build は src-tauri で cargo を起こすので、ここに置けば効く。
       # rust-cache は鍵を復元の段で決めるので、その後に書けば鍵は変わらない。
-      - name: 殻のクレートだけ最適化を切る
+      - name: Rust 側のクレートだけ最適化を切る
         shell: bash
         run: mkdir -p apps/desktop/src-tauri/.cargo && printf '[profile.release.package.hangar-desktop]\nopt-level = 0\n' >> apps/desktop/src-tauri/.cargo/config.toml
       - run: npm ci
       # tauri build の beforeBuildCommand は同梱のサーバだけを作るので、UI はここで作る。
       - run: npm run build
       # 本当の更新の経路を 1 回通す（apps/desktop/scripts/ci-update-macos.sh）。
-      # 版 A の .app を一時の場所へ写して起こし、殻の updater が版 B の .app.tar.gz を取って .app を入れ替え、起き直した殻のサーバが /health で版 B を名乗るまでを見る。
+      # 版 A の .app を一時の場所へ写して起こし、Rust 側の updater が版 B の .app.tar.gz を取って .app を入れ替え、起き直したアプリ本体のサーバが /health で版 B を名乗るまでを見る。
       # 鍵は CI の中で作る使い捨てのもので、目録と更新物はローカルの HTTP で配る。本物の secret は使わない。
       - name: 版 A から版 B へ、updater の経路で .app を入れ替える
         timeout-minutes: 20

@@ -31,12 +31,12 @@ describe('サイドバーの幅（sidebar.width）', () => {
     expect(cleanSidebarWidth(320)).toBe(320);
     expect(cleanSidebarWidth(5000)).toBe(SIDEBAR_WIDTH_MAX);
   });
-  it('窓が狭いときは窓の幅の 35% で頭打ちにする。ただし既定より狭くはしない', () => {
+  it('ウィンドウが狭いときはウィンドウの幅の 35% で頭打ちにする。ただし既定より狭くはしない', () => {
     expect(sidebarWidthCss(320)).toBe('clamp(208px, 35vw, 320px)');
   });
 });
 
-describe('サイドバーの縁（SidebarGrip）', () => {
+describe('サイドバーの境界（SidebarGrip）', () => {
   const mount = (width = 260, onAction = vi.fn()) => {
     const r = render(<div className="shell" style={{ ['--sidebar-w' as string]: sidebarWidthCss(width) }}><ActionRoot onAction={onAction}><SidebarGrip width={width} /></ActionRoot></div>);
     return { ...r, onAction, grip: screen.getByRole('separator') };

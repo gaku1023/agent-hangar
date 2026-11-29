@@ -19,7 +19,7 @@ import { anyKindOn, type ConfigTarget } from './types.ts';
  * 除外の決まり（node_modules、.git などの名前、同期自身の写し、1 MiB 超、リンク）は Claude の skills と同じ。
  * 古い版は運ばない項目なので別の対象にしてある（古い版の束を受けても消去に見えない）。
  * 書き戻しは Claude と同じ作法（先の元の中身を控える、途中で失敗したら戻す）で、控えは `backups/agents-skills-config/<時刻>/`。
- * 控えを取れなければ書かない。CLI と殻への接続は S11。
+ * 控えを取れなければ書かない。CLI と Rust 側への接続は S11。
  */
 export const AGENTS_SKILLS_NAME = 'agents-skills';
 const PREFIX = `${AGENTS_SKILLS_NAME}:`;
@@ -237,10 +237,10 @@ function fingerprint(root: string, rels: string[]): string {
   return crypto.createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
 
-/** write に渡す口。agentsSkillsDir は殻と CLI が渡す。省くと書かない（既定の場所へ黙って書かない）。 */
+/** write に渡す口。agentsSkillsDir は Rust 側と CLI が渡す。省くと書かない（既定の場所へ黙って書かない）。 */
 export type AgentsSkillsWriteOptions = ApplyOptions;
 
-/** 書く先ごとの、書いた後の中身（承認の窓の差分と指紋）。何も書かない。 */
+/** 書く先ごとの、書いた後の中身（承認ダイアログの差分と指紋）。何も書かない。 */
 export function planAgentsSkillsOps(o: WritePaths): PlannedOp[] {
   const root = o.agentsSkillsDir;
   if (!root) throw new ApplyError('unsafe', '共通のスキルの置き場が指定されていません。書きません。');

@@ -21,7 +21,7 @@ export function hostBundleTarget(platform: string = process.platform, arch: stri
 /**
  * 束を作る Node のメジャー版。build している Node のメジャー版が違えば止める。
  * 束が要る Node は、これではなく規則の値（packages/server/src/config/nodeRule.ts の NODE_API_MIN と NODE_MIN_LABEL）で、`manifest.json` の `nodeApi` と `nodeMin` に書く。
- * 殻（node.rs）、`bin/hangar`、`launch-cli.mjs` は、Node-API が `nodeApi` 以上でアーキが同じ Node を使う。
+ * Rust 側（node.rs）、`bin/hangar`、`launch-cli.mjs` は、Node-API が `nodeApi` 以上でアーキが同じ Node を使う。
  * 同梱のネイティブモジュール（better-sqlite3、node-pty）は Node-API の prebuild なので作る Node の版に縛られないが、CI と配布の build の道筋を 1 つに固めておく。
  * 版を上げるときは、ここと CI の setup-node を一緒に上げる。
  */

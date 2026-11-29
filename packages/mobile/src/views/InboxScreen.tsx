@@ -50,7 +50,7 @@ type Props = {
   /** 受信箱を読めるたびに、読んだものを渡す（起動のシートが、始まった会話の URL をここから探す）。 */
   onView?: (view: InboxView) => void;
   /**
-   * 入力待ちの行を押したときの会話の頁。caps.chat のある PC の Claude Code の会話の行だけが頁へ入り、ほかは今までどおり Remote Control を開く。
+   * 入力待ちの行を押したときの会話のページ。caps.chat のある PC の Claude Code の会話の行だけがページへ入り、ほかは今までどおり Remote Control を開く。
    * 無ければ、どの行も今までどおり。
    */
   onOpenChat?: (target: ChatTarget) => void;
@@ -330,7 +330,7 @@ function RowIcon({ row, icons }: { row: Row; icons: boolean }): ReactNode {
  * 開けない行は押しても何も起きない。
  */
 function RowBox({ row, className, children, onOpen }: { row: Row; className: string; children: ReactNode; onOpen?: () => void }): ReactNode {
-  // 会話の頁へ入る行は、リンクでなく押せる箱にする（頁は自分の中で読み書きする）。
+  // 会話のページへ入る行は、リンクでなく押せる箱にする（ページは自分の中で読み書きする）。
   if (onOpen) {
     return (
       <div
@@ -431,7 +431,7 @@ function SectionRows({ def, now, today, target, icons }: { def: SectionDef; now:
   );
 }
 
-/** コンテキストの使用率がこれを超えたら、帯を作業中の橙にする（試作 U2）。 */
+/** コンテキストの使用率がこれを超えたら、バーを作業中の橙にする（試作 U2）。 */
 const CTX_HOT = 80;
 
 function ThinRow({ kind, row, now, today, target, icons }: { kind: SectionDef['key']; row: Row; now: number; today: string; target: string | null; icons: boolean }): ReactNode {

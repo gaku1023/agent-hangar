@@ -12,12 +12,12 @@ import { useT } from './primitives/language.tsx';
  * 会話の本文を先頭に、指示、スキルとコマンド、記憶を左の段、設定、自動で走るコードを右の段に並べる。
  * 束の見出しにも切り替えを置き、中が揃っていなければつまみを消す。自動で走るコードの束は色を付ける。
  * 保存は settings の configKinds に、変えた鍵だけを送る。
- * 自動で走るコード（束、または種類）を自動にするときだけ、行の下に 1 文の帯を開き、「自動にする」を押すまで保存しない。
+ * 自動で走るコード（束、または種類）を自動にするときだけ、行の下に 1 文のバナーを開き、「自動にする」を押すまで保存しない。
  */
 export function ConfigKindsList(props: { kinds: KindsProps }) {
   const emit = useEmit();
   const t = useT();
-  // 帯を開いている先。種類の鍵か、束の id。保存する鍵の組と、帯の文に入れる名前を持つ。
+  // バナーを開いている先。種類の鍵か、束の id。保存する鍵の組と、バナーの文に入れる名前を持つ。
   const [pending, setPending] = useState<{ at: string; keys: ConfigKindKey[]; name: string } | null>(null);
   const [linkOpen, setLinkOpen] = useState<string | null>(null);
 

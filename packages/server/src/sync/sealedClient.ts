@@ -328,8 +328,8 @@ export class SealedCloudClient implements CloudClient {
   }
 
   /**
-   * 頁の行を開く。
-   * 名簿の印の行があれば、先に onRoster を走らせる。新しい世代の鍵が届けば、同じ頁のその世代の行も開ける。
+   * ページの行を開く。
+   * 名簿の印の行があれば、先に onRoster を走らせる。新しい世代の鍵が届けば、同じページのその世代の行も開ける。
    */
   private async openPage(ring: RowKeyring, rows: SealedChangeOut[]): Promise<{ changes: ChangeOut[]; unreadable: Unreadable[] }> {
     const marker = rows.filter((r) => r.k === ROSTER_MARKER_K).reduce((m, r) => Math.max(m, r.seq), 0);

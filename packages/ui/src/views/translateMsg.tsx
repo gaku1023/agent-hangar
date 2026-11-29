@@ -40,7 +40,7 @@ export function TranslatableMsg(props: { className: string; seq: number; text: s
     if (api) for (const b of blocks) { const hit = api.cached(b); if (hit !== null) m.set(b, hit); }
     return m;
   });
-  // 原文に戻したかは行の開閉と同じ置き場に持つ（窓から外れて戻っても保つ）。useOpen は使わない。useOpen は検索や会話を開いたときの跳び先（revealed）で開いた扱いになり、最新の返答が原文のまま出てしまう。
+  // 原文に戻したかは行の開閉と同じ置き場に持つ（表示範囲から外れて戻っても保つ）。useOpen は使わない。useOpen は検索や会話を開いたときの跳び先（revealed）で開いた扱いになり、最新の返答が原文のまま出てしまう。
   const opens = useContext(OpenContext);
   const [localOrig, setLocalOrig] = useState(false);
   const orig = opens ? (opens.get(props.seq, 'orig') ?? false) : localOrig;

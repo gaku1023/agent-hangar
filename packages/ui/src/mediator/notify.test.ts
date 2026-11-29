@@ -21,7 +21,7 @@ describe('notifyKeep', () => {
     );
     expect(notifyKeep(store, at(14))).toEqual({ waiting: ['w1', 'w2'], returning: ['due'], limited: [] });
   });
-  it('入力待ちの並びが変わっても、同じ顔ぶれなら同じ答えにする（殻を呼び直さない）', () => {
+  it('入力待ちの並びが変わっても、同じ顔ぶれなら同じ答えにする（Rust 側を呼び直さない）', () => {
     const a = storeOf(session('a', { live: 'waiting', lastActivityAt: 1 }), session('b', { live: 'waiting', lastActivityAt: 2 }));
     const b = storeOf(session('a', { live: 'waiting', lastActivityAt: 3 }), session('b', { live: 'waiting', lastActivityAt: 2 }));
     expect(notifyKeep(a, at(9))).toEqual(notifyKeep(b, at(9)));

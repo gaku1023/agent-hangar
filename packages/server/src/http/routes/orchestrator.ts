@@ -8,13 +8,13 @@ import { listAutoApprovals } from '../../orchestrator/autoApprovals.ts';
 import type { AppDeps, LanguageDeps } from '../deps.ts';
 import { BODY_LIMITS, readJson, tooLargeResult } from './common.ts';
 
-/** 統括の柱が使う経路の依存。 */
+/** 統括のパネルが使う経路の依存。 */
 export type OrchestratorRouteDeps = Pick<AppDeps, 'db' | 'settings' | 'runs' | 'orchestratorKeeper'> & LanguageDeps;
 
 export type SendToOrchestratorResult = { ok: true } | { ok: false; status: 400 | 409 | 500; error: string };
 
 /**
- * 統括の会話へ 1 本の文を送る。柱の入力欄の経路と、声のサービスが同じ道を通る。
+ * 統括の会話へ 1 本の文を送る。パネルの入力欄の経路と、声のサービスが同じ道を通る。
  * 頭の印は由来からここで付け直し（端末や声の補助からは受けない）、弱い声は索引が読む前から弱いターンと残す。
  */
 export async function sendToOrchestrator(deps: OrchestratorRouteDeps, text: string, origin: OrchestratorOrigin): Promise<SendToOrchestratorResult> {
@@ -38,8 +38,8 @@ export async function sendToOrchestrator(deps: OrchestratorRouteDeps, text: stri
 }
 
 /**
- * 統括の柱の口。
- * GET /orchestrator/approvals は自動許可の記録（新しい順）、POST /orchestrator/send は柱の入力欄の文を統括の窓へ送る。
+ * 統括のパネルの口。
+ * GET /orchestrator/approvals は自動許可の記録（新しい順）、POST /orchestrator/send はパネルの入力欄の文を統括の会話へ送る。
  * GET /orchestrator/state と POST /orchestrator/fresh、/stop、/wake は見張り（orchestrator/keeper.ts）の口。
  * 送るのは統括の会話だけで、ほかの会話へは送れない（宛先は設定の orchestrator.sessionId で、本文からは受けない）。
  */

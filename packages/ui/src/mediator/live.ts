@@ -12,16 +12,16 @@ import type { Effect, State, Step } from './types.ts';
  *
  * 問いの文は、入力待ちより少し遅れて届くことがある（hook の台本や本文の索引が後になる）。
  * 問いの文なしで知らせたもの（waitingBare）に問いの文が届いたら、同じセッションの通知の効果をもう一度出す。
- * 通知の数を 1 回にまとめるのは殻である。
- * macOS と Windows は同じ識別子（タグ）の通知を置き換えるが、置き換えのたびにバナーと音を出し直すので、殻は問いの文の無い通知を少し預かる（notify::hold）。
+ * 通知の数を 1 回にまとめるのは Rust 側である。
+ * macOS と Windows は同じ識別子（タグ）の通知を置き換えるが、置き換えのたびにバナーと音を出し直すので、Rust 側は問いの文の無い通知を少し預かる（notify::hold）。
  * 預かっている間に 2 回目が届けば問いの文の通知を 1 回だけ出し、預かりの時間を過ぎてから届いた 2 回目は出し直さない。
  * ブラウザは同じ tag の通知を黙って置き換える。
- * 頁は待つ時計（timer）を持たない。頁の時計は、窓を最小化すると絞られるからである。
+ * ページは待つ時計（timer）を持たない。ページの時計は、ウィンドウを最小化すると絞られるからである。
  *
  * 開き直す前に知らせた入力待ちは、開き直しても知らせ直さない。
- * 頁の waitingSeen は起動のたびに空から始まるので、そのままでは起動の直後の一覧の入力待ちをどれも新しく入力待ちになったと読む。
+ * ページの waitingSeen は起動のたびに空から始まるので、そのままでは起動の直後の一覧の入力待ちをどれも新しく入力待ちになったと読む。
  * そこで、入力待ちの 1 回ごとの鍵（waitingKeys）を localStorage に残し、起動のときに waitingCarried へ読み戻す。
- * この頁で初めて入力待ちと見たセッションの鍵が waitingCarried にあれば、カードとバッジは出すが、通知の効果は出さない。
+ * このページで初めて入力待ちと見たセッションの鍵が waitingCarried にあれば、カードとバッジは出すが、通知の効果は出さない。
  */
 export function liveStep(state: State, store: Store): Step {
   const ids = waitingSessionIds(store);
@@ -53,8 +53,8 @@ export function liveStep(state: State, store: Store): Step {
   const waitingToasts = [...kept, ...added.filter((id) => id !== open)];
   // 通知しなかったものは、問いの文が遅れて届いても書き換えない。
   const waitingBare = [...state.waitingBare.filter((id) => now.has(id) && !asked(id)), ...told.filter((id) => !asked(id))];
-  // 窓が背面にあれば、開いているセッションも見えていない。
-  // 通知を出すかどうかは、ランタイムと殻が窓の様子と設定を見て決める。
+  // ウィンドウが背面にあれば、開いているセッションも見えていない。
+  // 通知を出すかどうかは、ランタイムと Rust 側がウィンドウの様子と設定を見て決める。
   const effects: Effect[] = [...late.filter((id) => now.has(id)), ...told].map((sessionId) => ({ kind: 'notify.waiting', sessionId }));
   if (ids.length + unread !== state.waitingSeen.length + state.unreadSeen) effects.push({ kind: 'badge', count: ids.length + unread });
   if (!keysSame || waitingCarried.length !== state.waitingCarried.length) effects.push(saveKeys(waitingCarried, keys));

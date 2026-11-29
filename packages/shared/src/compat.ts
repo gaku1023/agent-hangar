@@ -1,11 +1,11 @@
 /**
  * 互換の版番号（作り替えの全体計画の D10）。
  *
- * hangar の部品のうち、別々に上がりうるのは、端末どうし（同期で Worker を挟む）、端末と Worker、殻と 4177 のサーバである。
- * それぞれが 1 つの整数を名乗り、相手に下限を持つ（殻と既存のサーバだけは、下限ではなく一致で比べる）。下限より古い相手とは話さずに、理由を出して止まる。
+ * hangar の部品のうち、別々に上がりうるのは、端末どうし（同期で Worker を挟む）、端末と Worker、Rust 側と 4177 のサーバである。
+ * それぞれが 1 つの整数を名乗り、相手に下限を持つ（Rust 側と既存のサーバだけは、下限ではなく一致で比べる）。下限より古い相手とは話さずに、理由を出して止まる。
  * UI とサーバと CLI は同じ束で配るので、この番号を持たない。
  *
- * 上げるのは、同期の形、Worker の API、殻とサーバの合図を、古い相手と話せない形で変えるときだけである。
+ * 上げるのは、同期の形、Worker の API、Rust 側とサーバの合図を、古い相手と話せない形で変えるときだけである。
  * 項目を足すだけで古い相手も読める変更では上げない（docs/design.md「互換の版番号」）。
  * 版 2（段 2 の PR 11）：セッションの名前とメモを、sessions の payload ではなく session_notes の行で運ぶ。
  * 版 1 の端末は session_notes を知らずに捨て、名前とメモを sessions の payload に載せるので、混ざると名前とメモが消える。
@@ -18,9 +18,9 @@
  * 版 3 までの端末は旧実装を積んでいて、同じ Worker の旧い置き場を使い続ける。版 4 の Worker は、旧い置き場を掃除し、版 4 未満の端末を 426 で断る（MIN_DEVICE_COMPAT を 4 に上げた）。
  *
  * 版 5（0.4.0）：Worker が PC の一覧（GET /devices）と解除（POST /devices/:id/revoke）を持ち、解除した PC の端末トークンを 401 の revoked で断る。
- * 殻は、参加と解除の命令（cloud_join_plan、cloud_join、cloud_revoke、cloud_leave）を持ち、UI がそれを呼ぶ。
+ * Rust 側は、参加と解除の命令（cloud_join_plan、cloud_join、cloud_revoke、cloud_leave）を持ち、UI がそれを呼ぶ。
  * 版 4 の端末は一覧と解除を呼ばないので、混ざっても困らない（MIN_DEVICE_COMPAT は 4 のまま）。端末は、Worker が名乗る版が DEVICE_ADMIN_MIN_WORKER_COMPAT に届くまで、一覧と解除を「Worker の更新が要る」と出す。
- * 版を上げたのは殻とサーバの合図のためでもある。版 4 の殻が版 5 のサーバを採ると、画面が殻に無い命令を呼ぶ。
+ * 版を上げたのは Rust 側とサーバの合図のためでもある。版 4 の Rust 側が版 5 のサーバを採ると、画面が Rust 側に無い命令を呼ぶ。
  *
  * 版 6（同期の版 6、2026-10-16）：Worker の変更ログ（changes）と圧縮と 410 をやめ、rows に連番を持たせて差分を引く。
  * pull の応答に、解除していない PC の最終確認（peers）と Worker の時刻（now）を添え、端末は他の PC の生存をこれで見る。
@@ -61,8 +61,8 @@
  * 共有表にも MIN_DEVICE_COMPAT にも触れないので、版 12 の端末は今までどおり同期できる（MIN_DEVICE_COMPAT は 9 のまま）。
  * PC は、Worker が名乗る版が PHONE_CHAT_MIN_WORKER_COMPAT に届くまで、受信箱の素の caps に chat を載せない。スマホは chat の無い PC の会話を今までどおり Remote Control で開く。
  *
- * 殻は同梱するサーバと同じ版を名乗る写しを持つ（apps/desktop/src-tauri/src/health.rs の COMPAT_VERSION）。apps/desktop/test/config.test.ts がこの値と突き合わせる。
- * 殻は 4177 の既存のサーバと下限ではなく一致で比べるので、この版を上げると、上げた殻は上げる前のサーバを採らず、上げる前の殻は上げた後のサーバを採らない。
+ * Rust 側は同梱するサーバと同じ版を名乗る写しを持つ（apps/desktop/src-tauri/src/health.rs の COMPAT_VERSION）。apps/desktop/test/config.test.ts がこの値と突き合わせる。
+ * Rust 側は 4177 の既存のサーバと下限ではなく一致で比べるので、この版を上げると、上げた Rust 側は上げる前のサーバを採らず、上げる前の Rust 側は上げた後のサーバを採らない。
  */
 export const COMPAT_VERSION = 13;
 
@@ -128,7 +128,7 @@ export const EVENT_INBOX_MIN_WORKER_COMPAT = 12;
 /**
  * スマホから PC の会話への問い合わせの口（POST /m/chat）を持つ Worker の版。
  * 版 12 までの Worker はこの口を 404 で返す。
- * PC は、Worker が名乗る版がこの値に届くまで、スマホに会話の頁を出させない（受信箱の素の caps.chat を載せない）。
+ * PC は、Worker が名乗る版がこの値に届くまで、スマホに会話のページを出させない（受信箱の素の caps.chat を載せない）。
  * 端末に求める下限（MIN_DEVICE_COMPAT）は上げない。
  */
 export const PHONE_CHAT_MIN_WORKER_COMPAT = 13;

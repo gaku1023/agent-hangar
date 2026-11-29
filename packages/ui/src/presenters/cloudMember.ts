@@ -6,8 +6,8 @@ import { translatorOf } from './i18n.ts';
 
 /**
  * 設定のクラウド同期の節の、参加と、PC の一覧と解除と、この PC の参加の解除（0.4.0。試作 settings-040-proto の推す組み合わせ）。
- * 参加は節の中の段（貼る → 宛先の確認 → 参加）、PC は表と行の中の確認、この PC の参加の解除は節の末尾に離した帯で出す。
- * 参加と解除は殻の中でだけ行い、ブラウザではターミナルのコマンドを案内する（desktop が偽）。
+ * 参加は節の中の段（貼る → 宛先の確認 → 参加）、PC は表と行の中の確認、この PC の参加の解除は節の末尾に離したバナーで出す。
+ * 参加と解除はデスクトップアプリの中でだけ行い、ブラウザではターミナルのコマンドを案内する（desktop が偽）。
  */
 
 /**
@@ -175,7 +175,7 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 const ymd = (ms: number): string => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const md = (ms: number): string => { const d = new Date(ms); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
-/** 殻と CLI の失敗の符号を、画面の文にする（参加の段のほかで使う短い文）。 */
+/** Rust 側と CLI の失敗の符号を、画面の文にする（参加の段のほかで使う短い文）。 */
 export function failureMessage(t: Translate, f: CloudFailure): string {
   switch (f.code) {
     case 'busy': return t('cloudMember.fail.busy');

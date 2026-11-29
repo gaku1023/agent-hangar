@@ -130,7 +130,7 @@ describe('見る側の部品を持たない組み立て', () => {
   });
 });
 
-describe('POST /api/sessions/:id/peer-queue/rush（元の PC の帯）', () => {
+describe('POST /api/sessions/:id/peer-queue/rush（元の PC のバナー）', () => {
   it('会話の id で rush を呼び、断りも 200 の本文で返す。認証が要る', async () => {
     const calls: string[] = [];
     let reply: { ok: true } | { ok: false; reason: 'queue-expired' } = { ok: true };

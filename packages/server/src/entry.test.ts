@@ -98,7 +98,7 @@ describe('サーバの入口（runMain）', () => {
     expect(bootError()).toEqual({ kind: 'server-exited', params: {}, detail: 'boom' });
   });
 
-  // 殻は子が死んだときにこのファイルを読む。古い失敗を拾わないよう、起こす前に消す（起動が成功するのを待たない）。
+  // Rust 側は子が死んだときにこのファイルを読む。古い失敗を拾わないよう、起こす前に消す（起動が成功するのを待たない）。
   it('起こす前に古い boot-error.json を消す。起動できたときは何も残さない', async () => {
     fs.writeFileSync(path.join(home, BOOT_ERROR_FILE), JSON.stringify({ kind: 'port-in-use', params: {}, detail: 'old' }));
     let closed = 0;
@@ -134,7 +134,7 @@ describe('サーバの入口（runMain）', () => {
   });
 });
 
-// Windows には SIGTERM が無い。殻（server.rs）はサーバの標準入力を管でつなぎ、止めるときにそれを閉じる。
+// Windows には SIGTERM が無い。Rust 側（server.rs）はサーバの標準入力を管でつなぎ、止めるときにそれを閉じる。
 // サーバはその「読み口の終わり」を SIGTERM と同じ止める合図として受け取り、DB を閉じてから降りる。
 describe('標準入力が閉じたら止める（runMain の stdin）', () => {
   it('読み口が終わると close() を走らせて 0 で降り、理由を 1 行残す', async () => {
@@ -179,7 +179,7 @@ describe('標準入力が閉じたら止める（runMain の stdin）', () => {
     expect(exits).toEqual([0]);
   });
 
-  it('stdin を渡さなければ見張らない（macOS の殻と、端末から起こしたサーバ）', async () => {
+  it('stdin を渡さなければ見張らない（macOS の Rust 側と、端末から起こしたサーバ）', async () => {
     const exits: number[] = [];
     await runMain({
       start: async () => ({ close: async () => {} }),

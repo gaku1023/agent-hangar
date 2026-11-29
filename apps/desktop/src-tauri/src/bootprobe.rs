@@ -1,9 +1,9 @@
 //! 試験のための書き出しの口。
-//! 起動画面が実際に描いた様子（カードが出たか、印、種類、見出し、詳細）を、殻がファイルへ書く。
+//! 起動画面が実際に描いた様子（カードが出たか、印、種類、見出し、詳細）を、Rust 側がファイルへ書く。
 //! CI の「Node の無い機械で、読み込み画面が失敗のカードに切り替わる」段が、それを読んで確かめる。
-//! 試験用の feature（`boot-probe`）を立てた build で、殻が `HANGAR_BOOT_PROBE`（書き出す先のファイル）を持って起きたときだけ働き、ふだんの起動では何もしない。
+//! 試験用の feature（`boot-probe`）を立てた build で、Rust 側が `HANGAR_BOOT_PROBE`（書き出す先のファイル）を持って起きたときだけ働き、ふだんの起動では何もしない。
 //! 配布の build は feature を立てないので、環境変数を渡されても書き出さない。
-//! 頁も、殻が `boot_state` で `probe` を真で返したときだけ書き出しを頼む（loading/boot.js の report）。
+//! ページも、Rust 側が `boot_state` で `probe` を真で返したときだけ書き出しを頼む（loading/boot.js の report）。
 use serde_json::Value;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 /// 書き出す先のファイルを渡す環境変数。
 pub const ENV: &str = "HANGAR_BOOT_PROBE";
 
-/// 書き出す様子の大きさの上限（バイト）。頁が渡すのは短い文の 6 つだけなので、これを越えたら書かない。
+/// 書き出す様子の大きさの上限（バイト）。ページが渡すのは短い文の 6 つだけなので、これを越えたら書かない。
 pub const LIMIT: usize = 16 * 1024;
 
 /// 書き出しの口が効く build か。CI の起動の試しの段の build だけが `--features boot-probe` で立てる。
@@ -39,7 +39,7 @@ pub fn mark(mut state: Value, on: bool) -> Value {
     state
 }
 
-/// 頁が描いた様子を書き出す。中身は JSON のオブジェクトだけを受け取り、上限を越えたら書かない。
+/// ページが描いた様子を書き出す。中身は JSON のオブジェクトだけを受け取り、上限を越えたら書かない。
 /// 読む側が書きかけを読まないよう、隣の一時のファイルに書いてから名前を替える。
 pub fn write(path: &Path, drawn: &Value) -> Result<(), String> {
     if !drawn.is_object() {

@@ -117,7 +117,7 @@ export function planMcp(f: McpFlavor, o: { home: string }, env: McpHoldEnv = {})
     if (p.op === 'conflict') counts[p.take === 'mine' ? 'conflictMine' : 'conflictRemote']++;
     else counts[p.op as ConfigInboxOp & ('create' | 'overwrite' | 'delete')]++;
   }
-  // 起動コマンドを足す設定なので、承認の窓では実行の印を付けて見せる。
+  // 起動コマンドを足す設定なので、承認ダイアログでは実行の印を付けて見せる。
   const writes = plans.filter((p) => p.act === 'write');
   return { createdAt, items: plans, counts, byKind: { [f.itemKind]: plans.length }, instructions: 0, exec: writes.filter((p) => p.marks.length > 0) };
 }

@@ -63,7 +63,7 @@ describe('ルートの復帰', () => {
     }
   });
 
-  it('消えたルートの検出は前のまま。project.unresolved に加えて、帯の件数のために project.upsert（missing）も配る', () => {
+  it('消えたルートの検出は前のまま。project.unresolved に加えて、バナーの件数のために project.upsert（missing）も配る', () => {
     const gone = path.join(ws, 'no-such-dir');
     const db = openDb(':memory:');
     const sent: ServerEvent[] = [];

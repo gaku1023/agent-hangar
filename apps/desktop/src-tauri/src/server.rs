@@ -60,7 +60,7 @@ const _: () = assert!(ServerProcess::STOP_GRACE.as_secs() > SERVER_WATCHDOG_SECS
 /// 足すのは後ろで、元の並びは変えない。利用者が選んだ優先順を覆さないためである。
 /// これは念のための備えで、claude の場所を決める正本はサーバ側の `which` と Settings の `claudePath` である。
 ///
-/// `node_dir` は殻が選んだ Node（`node.rs` の `choose_node`）の置き場で、最後に足す。
+/// `node_dir` は Rust 側が選んだ Node（`node.rs` の `choose_node`）の置き場で、最後に足す。
 /// nvm、fnm、Homebrew の keg のように PATH に無い場所で見つけた Node でサーバを起こしても、
 /// ペインの claude が使う `node` や、npx で起こす MCP が見つからなくならないようにするためである。
 /// 置き場は Windows でも足す。Windows で足すのはこれだけで、ほかの置き場は POSIX のものなので足さない。
@@ -108,16 +108,16 @@ pub fn augmented_path(current: Option<&str>, user_home: &Path, node_dir: Option<
     out.join(":")
 }
 
-/// サーバへ渡さない、殻が受け継いだ変数。
+/// サーバへ渡さない、Rust 側が受け継いだ変数。
 ///
-/// 殻を Claude Code のセッションの Bash から起こすと（`open` や osascript の launch）、
-/// 呼び手のセッションの印が殻に入る。そのまま渡すと、サーバが起こす tmux サーバと claude まで届き、
+/// Rust 側を Claude Code のセッションの Bash から起こすと（`open` や osascript の launch）、
+/// 呼び手のセッションの印が Rust 側に入る。そのまま渡すと、サーバが起こす tmux サーバと claude まで届き、
 /// hangar の claude が別のセッションの子として振る舞う（再開の一覧から外れる、別のセッションのソケットへ話しかける）。
-/// 後ろの 10 個は hangar の部品のあいだの受け渡しの変数で、殻が自分の値を入れ直すか、サーバが読まないものである。
+/// 後ろの 10 個は hangar の部品のあいだの受け渡しの変数で、Rust 側が自分の値を入れ直すか、サーバが読まないものである。
 ///
 /// 正本は `packages/server/src/launch/env.ts` の `SERVER_DROPPED_ENV` で、ここはその写しである。
 /// サーバも起動の最初に同じ名前を自分の環境から消す。
-/// 片方だけ変えると `apps/desktop/test/config.test.ts` の「殻がサーバへ渡さない変数」が落ちる。
+/// 片方だけ変えると `apps/desktop/test/config.test.ts` の「Rust 側がサーバへ渡さない変数」が落ちる。
 pub const INHERITED_ENV_DROPPED: &[&str] = &[
     "CLAUDECODE",
     "CLAUDE_CODE_CHILD_SESSION",
@@ -149,7 +149,7 @@ pub const INHERITED_ENV_DROPPED: &[&str] = &[
     "HANGAR_LAUNCHED",
 ];
 
-/// `node server.mjs` のコマンド。受け継いだ印を外してから、殻が渡す値を入れる。
+/// `node server.mjs` のコマンド。受け継いだ印を外してから、Rust 側が渡す値を入れる。
 /// 外すのを先にする。逆の順だと、入れた `HANGAR_PORT` などまで消える。
 ///
 /// 子へ渡すパスは、どれも `paths::plain` で Windows の verbatim の接頭辞（`\\?\`）を外してから渡す。
@@ -183,12 +183,12 @@ fn server_command(node: &Path, dir: &Path, hangar_home: &Path) -> Command {
         use std::os::windows::process::CommandExt;
         // 標準入力の閉じを止める合図にするよう頼む（ServerProcess::stop_within）。
         cmd.env("HANGAR_STOP_ON_STDIN_END", "1");
-        // 外のアプリを Hangar のジョブの外で起こす起こし役として、殻自身の場所を渡す（breakaway.rs）。
+        // 外のアプリを Hangar のジョブの外で起こす起こし役として、Rust 側自身の場所を渡す（breakaway.rs）。
         if let Ok(exe) = std::env::current_exe() {
             cmd.env("HANGAR_LAUNCHER", plain(&exe));
         }
-        // 窓を持たない殻から Node を起こすと、黒いコンソールの窓が開いたままになる。
-        // 窓の無いコンソールを持たせておけば、サーバが起こす孫（psmux の CLI、PowerShell）もそれを継ぎ、窓を開かない。
+        // ウィンドウを持たない Rust 側から Node を起こすと、黒いコンソールのウィンドウが開いたままになる。
+        // ウィンドウの無いコンソールを持たせておけば、サーバが起こす孫（psmux の CLI、PowerShell）もそれを継ぎ、ウィンドウを開かない。
         cmd.creation_flags(crate::winjob::CREATE_NO_WINDOW);
     }
     cmd
@@ -417,7 +417,7 @@ mod tests {
         assert_eq!(get(&cmd), Some(Some(bin.into_os_string())));
     }
 
-    // 外す一覧のどの名前も、子へは「消す」として渡る。殻が入れ直す 3 つだけは、殻の値になる。
+    // 外す一覧のどの名前も、子へは「消す」として渡る。Rust 側が入れ直す 3 つだけは、Rust 側の値になる。
     // 試験のプロセスの環境に頼らずに、組み立てたコマンドそのものを見る。
     #[test]
     fn server_command_drops_inherited_markers_and_sets_its_own() {
@@ -443,7 +443,7 @@ mod tests {
             envs.get(std::ffi::OsStr::new("HANGAR_PORT")),
             Some(&Some(std::ffi::OsStr::new("4177")))
         );
-        // statusline の台本と hangar の CLI が claude の中で読む置き場は、殻の値で渡す。
+        // statusline の台本と hangar の CLI が claude の中で読む置き場は、Rust 側の値で渡す。
         assert_eq!(
             envs.get(std::ffi::OsStr::new("HANGAR_HOME")),
             Some(&Some(home.path().as_os_str()))
@@ -547,7 +547,7 @@ mod tests {
         text
     }
 
-    // Windows には SIGTERM が無い。殻は標準入力の管を閉じ、サーバはそれを合図に自分で降りる（entry.ts の runMain）。
+    // Windows には SIGTERM が無い。Rust 側は標準入力の管を閉じ、サーバはそれを合図に自分で降りる（entry.ts の runMain）。
     // 猶予（10 秒）を使い切らずに終わることで、力ずくの経路を踏んでいないことを見る。
     #[cfg(windows)]
     #[test]
@@ -568,7 +568,7 @@ mod tests {
     }
 
     // 合図を聞かないサーバは、猶予を使い切ってから孫ごと止める。
-    // 孫は detached で起こす。Node（libuv）が自分の子を道連れにする仕組みには乗らないので、残れば殻のジョブの落ち度である。
+    // 孫は detached で起こす。Node（libuv）が自分の子を道連れにする仕組みには乗らないので、残れば Rust 側のジョブの落ち度である。
     #[cfg(windows)]
     #[test]
     fn stop_kills_the_whole_tree_when_the_server_does_not_leave() {
@@ -706,7 +706,7 @@ mod tests {
             "C:\\a;C:\\b"
         );
         assert_eq!(augmented_path(None, home, None), "");
-        // 殻が選んだ Node の置き場は、元の並びを変えずに後ろへ足す。
+        // Rust 側が選んだ Node の置き場は、元の並びを変えずに後ろへ足す。
         let fnm = Path::new(
             "C:\\Users\\me\\AppData\\Roaming\\fnm\\node-versions\\v22.14.0\\installation",
         );
@@ -754,7 +754,7 @@ mod tests {
         );
     }
 
-    // 殻が nvm、fnm、keg-only の場所で見つけた Node でサーバを起こしても、ペインの claude が使う node や npx の MCP が引けるよう、
+    // Rust 側が nvm、fnm、keg-only の場所で見つけた Node でサーバを起こしても、ペインの claude が使う node や npx の MCP が引けるよう、
     // その置き場を後ろに足す。元の並びと、手元の置き場の並びは変えない。
     #[cfg(unix)]
     #[test]
@@ -777,7 +777,7 @@ mod tests {
         );
     }
 
-    // サーバへ渡す PATH の最後は、殻が選んだ Node の置き場である。
+    // サーバへ渡す PATH の最後は、Rust 側が選んだ Node の置き場である。
     #[test]
     fn server_command_puts_the_chosen_node_dir_on_the_path() {
         let dir = tempfile::tempdir().unwrap();

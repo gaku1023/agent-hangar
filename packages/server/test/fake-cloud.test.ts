@@ -75,7 +75,7 @@ describe('FakeCloudClient', () => {
     const p2 = await b.pullChanges(p1.nextSeq, 2);
     expect(p2.changes.map((c) => c.seq)).toEqual([3]);
     expect(p2).toMatchObject({ nextSeq: 3, more: false });
-    // 写しは k（HMAC）の順なので、行 ID の順とは限らない。nextAfter は頁の最後の行の k である。
+    // 写しは k（HMAC）の順なので、行 ID の順とは限らない。nextAfter はページの最後の行の k である。
     const s1 = await b.snapshot(null, 2);
     expect(s1.changes).toHaveLength(2);
     const ks = [...a.rows.keys()].sort();
@@ -131,7 +131,7 @@ describe('FakeCloudClient', () => {
     expect((await b.snapshot(null, 500)).changes.map((c) => c.k).at(-1)).toBe(ROSTER_MARKER_K);
   });
 
-  it('1 頁の sealed の合計が上限を超えた行を入れたところで頁を切る', async () => {
+  it('1 ページの sealed の合計が上限を超えた行を入れたところでページを切る', async () => {
     const a = new FakeWireClient({ deviceId: 'a' });
     const bytes = (MAX_ROW_BYTES * 3) / 4;
     for (let i = 0; i < 50; i += 25) await a.pushChanges(Array.from({ length: 25 }, (_, j) => sealedRow(i + j + 1, { bytes })));

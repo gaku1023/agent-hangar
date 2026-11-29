@@ -5,7 +5,7 @@ import type { Language } from '@agent-hangar/shared';
 /**
  * 言語の決め方の、Node の側の読み口。
  * サーバの設定の読み込み（config/paths.ts の loadSettings）と、Windows の CLI の入口（apps/desktop/scripts/launch-cli.ts）が使う。
- * 殻（apps/desktop/src-tauri/src/bootfail.rs）も同じ決め方を持ち、両方の試験が同じ表（language-cases.json）を読む。
+ * Rust 側（apps/desktop/src-tauri/src/bootfail.rs）も同じ決め方を持ち、両方の試験が同じ表（language-cases.json）を読む。
  * このファイルは Node の組み込みのほかに依存を持たない（launch-cli.mjs へ 1 ファイルとして束ねるため）。
  *
  * 決め方は次の順である。
@@ -13,10 +13,10 @@ import type { Language } from '@agent-hangar/shared';
  * 2. settings.json はあるが language が無い（知らない値も含む）なら日本語。
  *    OS に合わせる前から使っている人は、これまで日本語で見ていたからである。
  * 3. settings.json が無い（初めての起動）か読めなければ、OS の表示言語。日本語なら ja、ほかと読めないときは en。
- * 初めての起動で決めた値は、最初に動いたもの（殻かサーバ）が settings.json に書く。以後は 1 で決まる。
+ * 初めての起動で決めた値は、最初に動いたもの（Rust 側かサーバ）が settings.json に書く。以後は 1 で決まる。
  */
 
-/** OS の表示言語の代わりに使う値（ja か en）。試験と、英語の OS を真似て画面を確かめるときに使う。殻も同じ名前を読む。 */
+/** OS の表示言語の代わりに使う値（ja か en）。試験と、英語の OS を真似て画面を確かめるときに使う。Rust 側も同じ名前を読む。 */
 export const OS_LANGUAGE_ENV = 'HANGAR_OS_LANGUAGE';
 
 /** 言語の名前（ja-JP、ja_JP.UTF-8 など）を ja か en に寄せる。日本語のほかは英語にする（辞書は 2 つだけである）。 */

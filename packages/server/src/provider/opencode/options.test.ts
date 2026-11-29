@@ -269,7 +269,7 @@ posixDescribe('OpencodeOptionsService（この PC に無いモデル）', () => 
     expect(calls).toEqual(['http://127.0.0.1:1234/api/v1/models']);
   });
 
-  posixIt('LM Studio につながらなければ、立てない（小窓では確かめられないので、起動の口で断る）', async () => {
+  posixIt('LM Studio につながらなければ、立てない（ポップオーバーでは確かめられないので、起動の口で断る）', async () => {
     const { listing } = fake({ down: true });
     expect(missingOf(await service(listing).get('/w'))).toEqual({ 'lmstudio/gemma': false, 'lmstudio/qwen3.6-35b-a3b': false, 'anthropic/claude-sonnet-4-5': false });
   });

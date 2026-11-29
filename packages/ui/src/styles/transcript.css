@@ -55,7 +55,7 @@
 .md blockquote { margin: 0 0 calc(var(--u) * 2); padding: 2px 12px; border-left: 3px solid var(--line-strong); color: var(--ink-2); }
 .md hr { border: 0; border-top: 1px solid var(--line-strong); margin: calc(var(--u) * 3) 0; }
 
-/* 囲みのコード。上の帯に言語名とコピー。 */
+/* 囲みのコード。上のバーに言語名とコピー。 */
 .codeblock { margin: 6px 0 10px; border-radius: var(--r); background: #f7f8fb; box-shadow: 0 0 0 1px var(--line-strong); overflow: hidden; font-style: normal; }
 .codeblock-h { display: flex; align-items: center; gap: calc(var(--u) * 2); height: var(--row-h); padding: 0 var(--u) 0 calc(var(--u) * 3); border-bottom: 1px solid var(--line); font: 500 var(--fs-xs) var(--font-mono); color: var(--ink-3); }
 .code-note { color: var(--ink-3); }
@@ -113,7 +113,7 @@
 .tbody { margin: 2px 0 6px 28px; display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); }
 .sub { margin: 2px 0 4px 28px; }
 
-/* ラベル（K1）。色は手の種類で、live-explainer の色帯と同じ種類を同じ色にする（読む＝灰、書く＝藍、走らせる＝杏、コミット＝緑、失敗＝赤、その他＝薄い灰）。 */
+/* ラベル（K1）。色は手の種類で、live-explainer の色バーと同じ種類を同じ色にする（読む＝灰、書く＝藍、走らせる＝杏、コミット＝緑、失敗＝赤、その他＝薄い灰）。 */
 /* ラベルも狭い欄では縮めて省略する（mcp__hangar__set_turn_intent のような長い名前がある）。省略記号を効かせるため inline-block にする。 */
 .trow .badge { flex: 0 1 auto; display: inline-block; min-width: 4ch; max-width: 22ch; height: 20px; white-space: nowrap; padding: 0 7px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; font: 600 var(--fs-xs)/20px var(--font-mono); letter-spacing: 0.01em; }
 .trow .badge[data-k='read'] { color: var(--ink-2); background: #e6e8f0; }
@@ -201,14 +201,14 @@
 .tr-ticks i { position: absolute; left: 0; width: 6px; height: 3px; border-radius: 2px; background: #e8b400; }
 .tr-ticks i[data-cur='true'] { height: 4px; background: var(--busy); }
 
-/* 一致の印。淡い黄（--hit）が一致、濃い黄と杏の縁が今の一致。青い吹き出しの上では地を透かす。 */
+/* 一致の印。淡い黄（--hit）が一致、濃い黄と杏の枠線が今の一致。青い吹き出しの上では地を透かす。 */
 .tr mark.hit { background: var(--hit); color: inherit; border-radius: 3px; padding: 0 1px; }
 .tr mark.hit.cur { background: #ffd35c; box-shadow: 0 0 0 1.5px var(--busy); }
 .tr .msg-user mark.hit { background: rgba(255, 243, 196, 0.35); color: var(--accent-ink); }
 .tr .msg-user mark.hit.cur { background: rgba(255, 211, 92, 0.75); color: var(--ink); }
 .hitcount { flex: none; display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-pill); background: var(--hit); color: #6b4a10; font: 600 10.5px var(--font-mono); }
 
-/* 検索の結果から開いたとき（J1）。跳んだ行の地を淡い黄から薄れさせる。reduced motion では動かさず、縁の印だけを残す。 */
+/* 検索の結果から開いたとき（J1）。跳んだ行の地を淡い黄から薄れさせる。reduced motion では動かさず、枠線の印だけを残す。 */
 .tr-flash > * { border-radius: var(--r-lg); animation: tr-flash var(--dur-flash) var(--ease-out) var(--dur-exit) both; }
 @keyframes tr-flash { 0% { box-shadow: 0 0 0 3px #ffd35c; background-color: #fff3c4; } 100% { box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { .tr-flash > * { animation: none; box-shadow: 0 0 0 2px #ffd35c; } }

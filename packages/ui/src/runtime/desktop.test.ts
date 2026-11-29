@@ -2,19 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { createDesktopBridge } from './desktop.ts';
 
 describe('createDesktopBridge', () => {
-  it('殻が差し込む口が無ければ null を返す', () => {
+  it('Rust 側が差し込む口が無ければ null を返す', () => {
     expect(createDesktopBridge({})).toBeNull();
     expect(createDesktopBridge(null)).toBeNull();
     expect(createDesktopBridge({ __TAURI_INTERNALS__: {} })).toBeNull();
   });
-  it('殻の中では、決まった命令だけを呼ぶ', async () => {
+  it('デスクトップアプリの中では、決まった命令だけを呼ぶ', async () => {
     const invoke = vi.fn(async () => null);
     const b = createDesktopBridge({ __TAURI_INTERNALS__: { invoke } })!;
     await b.openLog();
     await b.restart();
     expect(invoke.mock.calls).toEqual([['open_log'], ['restart_app']]);
   });
-  it('ターミナルのリンクは open_link に URL を渡して殻に開かせる', async () => {
+  it('ターミナルのリンクは open_link に URL を渡して Rust 側に開かせる', async () => {
     const invoke = vi.fn(async () => null);
     const b = createDesktopBridge({ __TAURI_INTERNALS__: { invoke } })!;
     await b.openLink!('https://example.com/');
@@ -61,7 +61,7 @@ describe('createDesktopBridge', () => {
     invoke.mockResolvedValueOnce({ status: 'wrote-it' });
     expect(await b.setupIntegration('shell-install')).toEqual({ status: 'failed', message: null, code: null });
   });
-  it('殻が知らない形を返したら、適用したとは言わず失敗として返す', async () => {
+  it('Rust 側が知らない形を返したら、適用したとは言わず失敗として返す', async () => {
     const invoke = vi.fn(async (): Promise<unknown> => ({ status: 'maybe', message: 5 }));
     const b = createDesktopBridge({ __TAURI_INTERNALS__: { invoke } })!;
     expect((await b.applyConfigSync()).status).toBe('failed');
@@ -89,7 +89,7 @@ describe('createDesktopBridge', () => {
     invoke.mockResolvedValueOnce({ current: '1.4.2', done: 'x', total: null });
     expect(await b.update.status()).toEqual({ current: '1.4.2', done: 0, total: null });
   });
-  it('更新の失敗は、殻の分けた理由に直して投げる。知らない形は other にする', async () => {
+  it('更新の失敗は、Rust 側の分けた理由に直して投げる。知らない形は other にする', async () => {
     const invoke = vi.fn(async (): Promise<unknown> => { throw { kind: 'signature', detail: 'bad sig' }; });
     const b = createDesktopBridge({ __TAURI_INTERNALS__: { invoke } })!;
     await expect(b.update.download()).rejects.toMatchObject({ reason: 'signature' });

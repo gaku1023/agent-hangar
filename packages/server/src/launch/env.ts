@@ -1,19 +1,19 @@
 import { CLAUDE_CHILD_ENV } from '../provider/claude-code/compat/childEnv.ts';
 
 // hangar が起こすものへ持ち込まない環境変数。
-// 殻やターミナルから受け継いだ環境は、サーバ、tmux サーバ、claude の run、シェルのタブへ順に流れていく。
+// Rust 側やターミナルから受け継いだ環境は、サーバ、tmux サーバ、claude の run、シェルのタブへ順に流れていく。
 // 途中の段で外さないと、Claude Code のセッションの印や、hangar の部品のあいだの受け渡しの値が、関係の無い claude まで届く。
 
 /**
- * hangar の部品のあいだで受け渡す変数。殻と `hangar start` がサーバに渡し、サーバは起動のときに 1 度だけ読む。
+ * hangar の部品のあいだで受け渡す変数。Rust 側と `hangar start` がサーバに渡し、サーバは起動のときに 1 度だけ読む。
  * claude の中では誰も読まない。残すと、claude の Bash で起こした試しのサーバ（npm run dev や tsx main.ts）が、
- * アプリのポートで待とうとし、アプリの殻を親と見て見張り、アプリの UI を配る。
+ * アプリのポートで待とうとし、アプリ本体を親と見て見張り、アプリの UI を配る。
  * HANGAR_PORT もここに入れる。statusline の台本はポートを書き込み時に埋め、MCP の設定はファイルに URL を持ち、
  * hangar の CLI は --port（既定 4177）で決めるので、claude の中で HANGAR_PORT を読むものは無い。
- * HANGAR_STOP_ON_STDIN_END は Windows の殻が立てる。標準入力が閉じたら止める合図にせよ、という意味である（entry.ts の runMain）。
+ * HANGAR_STOP_ON_STDIN_END は Windows の Rust 側が立てる。標準入力が閉じたら止める合図にせよ、という意味である（entry.ts の runMain）。
  * 残すと、claude の中で起こした試しのサーバが、標準入力の閉じで勝手に降りる。
- * HANGAR_LAUNCHER も Windows の殻が立てる。外のアプリをジョブの外で起こす起こし役（殻の実行ファイル）の場所である（external/breakaway.ts）。
- * 残すと、claude の中で起こした試しのサーバが、ジョブに入っていないのに殻を起こし役に使う。
+ * HANGAR_LAUNCHER も Windows の Rust 側が立てる。外のアプリをジョブの外で起こす起こし役（Rust 側の実行ファイル）の場所である（external/breakaway.ts）。
+ * 残すと、claude の中で起こした試しのサーバが、ジョブに入っていないのに Rust 側を起こし役に使う。
  */
 const HANGAR_HANDOFF_ENV = ['HANGAR_PARENT_PID', 'HANGAR_PORT', 'HANGAR_UI_DIST', 'HANGAR_STOP_ON_STDIN_END', 'HANGAR_LAUNCHER'];
 
@@ -31,7 +31,7 @@ const HANGAR_HANDOFF_ENV = ['HANGAR_PARENT_PID', 'HANGAR_PORT', 'HANGAR_UI_DIST'
 const HANGAR_STRAY_ENV = ['HANGAR_RUN_ID', 'HANGAR_UNSET_ENV', 'HANGAR_SECRET_ENV', 'HANGAR_ARGV_FILE', 'HANGAR_CLOUD_DIR', 'HANGAR_LAUNCHED'];
 
 /**
- * サーバが起動の最初に自分の環境から消す名前。殻もサーバを起こすときに外す（server.rs の INHERITED_ENV_DROPPED）。
+ * サーバが起動の最初に自分の環境から消す名前。Rust 側もサーバを起こすときに外す（server.rs の INHERITED_ENV_DROPPED）。
  * 消しておけば、サーバが起こす tmux サーバの全体の環境にも、サーバが直に起こす claude（--help、agents、-p の要約、auth status）にも残らない。
  * HANGAR_HOME、HANGAR_CLAUDE_DIR、HANGAR_CLAUDE_BIN、HANGAR_DEV は、サーバが動いている間ずっと読むので消さない。
  */

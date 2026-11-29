@@ -56,7 +56,7 @@ export function isDelimRow(line: string): boolean {
 /**
  * 見出しの段と中身。見出しでなければ null。
  * 閉じの # と前後の空白を正規表現（`\s*#*\s*$` のような並び）で落とすと、長い空白で時間が入力の長さの 3 乗に膨らむ。
- * 頁を固まらせないよう、開きだけを正規表現で読み、残りは端から削って入力の長さに比例する時間で済ませる。
+ * ページを固まらせないよう、開きだけを正規表現で読み、残りは端から削って入力の長さに比例する時間で済ませる。
  */
 function heading(line: string): { level: number; text: string } | null {
   const m = HEADING_OPEN.exec(line);

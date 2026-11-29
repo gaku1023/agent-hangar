@@ -5,7 +5,7 @@ import { useThumb } from './useThumb.ts';
 export type SegmentedOption = { value: string; label: string; lead?: ReactNode; dim?: boolean };
 
 /**
- * 切り替えの帯。選んだ項目の下に白い玉を置き、選び直すと玉が滑る。
+ * 切り替えのバー。選んだ項目の下に白い玉を置き、選び直すと玉が滑る。
  * 最初の配置で玉が端から滑ってこないよう、1 フレーム置いてから動きを有効にする（data-ready）。玉の置き方は useThumb が持つ。
  */
 export function Segmented(props: { label: string; value: string; options: SegmentedOption[]; onChange: (value: string) => void; size?: 'sm' | 'xs'; disabled?: boolean }) {

@@ -2,8 +2,8 @@ import { motionEase, motionMs } from './primitives/motion.ts';
 import { fadeIn, motionOn, slideFrom } from './primitives/motionKit.ts';
 
 /**
- * ピン留めの「滑って移る」（試作 issue550 の A）。留めた行は元の場所からピンの段へ、外した行はグループの席へ滑る。
- * 段とスクロールする一覧をまたいで動くので、一覧の overflow に切られないよう、行の複製を body に置いて飛ばす。残りの行は前の位置から滑らせて席を詰める。
+ * ピン留めの「滑って移る」（試作 issue550 の A）。留めた行は元の場所からピンの段へ、外した行はグループの位置へ滑る。
+ * 段とスクロールする一覧をまたいで動くので、一覧の overflow に切られないよう、行の複製を body に置いて飛ばす。残りの行は前の位置から滑らせて位置を詰める。
  * instant が真の間（行が移る 1 回の描画）は、一覧の出入りの動き（Sidebar の hangIn と hangOut）を止める。移った後の並びを測るために、すぐ最後の形にしておくためである。
  */
 export const pinFlight = { instant: false };

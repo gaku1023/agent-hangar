@@ -1,5 +1,5 @@
 {
-  "note": "Node を採るかどうかの規則の見本。殻（node.rs）、同梱の CLI（hangar.sh、launch-cli.ts）、設定の確かめ（nodeRule.ts）の試験が同じこの表を読み、同じ答えを出すことを確かめる。answer は候補の Node の標準出力、fit は ok（採る）、version（Node-API が足りない）、arch（アーキテクチャが違う）、null（Node の答えとして読めない）。fit はどの OS でも同じ答えで、fitOnWindows は Windows でだけ答えが変わる行に付ける。unstable は、Windows で Node 24.0 から 24.15 を使わない規則（nodejs/node#63620）である。",
+  "note": "Node を採るかどうかの規則の見本。Rust 側（node.rs）、同梱の CLI（hangar.sh、launch-cli.ts）、設定の確かめ（nodeRule.ts）の試験が同じこの表を読み、同じ答えを出すことを確かめる。answer は候補の Node の標準出力、fit は ok（採る）、version（Node-API が足りない）、arch（アーキテクチャが違う）、null（Node の答えとして読めない）。fit はどの OS でも同じ答えで、fitOnWindows は Windows でだけ答えが変わる行に付ける。unstable は、Windows で Node 24.0 から 24.15 を使わない規則（nodejs/node#63620）である。",
   "need": { "napi": 10, "min": "22.14", "arch": "arm64" },
   "cases": [
     { "answer": "v22.14.0 arm64 10", "version": "22.14.0", "napi": 10, "arch": "arm64", "fit": "ok" },

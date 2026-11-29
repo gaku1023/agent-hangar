@@ -520,7 +520,7 @@ describe('上限の失敗', () => {
     }
   });
 
-  it('JSON でなく 1027 を含む頁は、200 字より後ろにあっても LimitError にする', async () => {
+  it('JSON でなく 1027 を含むページは、200 字より後ろにあっても LimitError にする', async () => {
     const page = `<html>${'x'.repeat(300)}<p>error code: 1027</p></html>`;
     const { fetch } = fakeFetch(() => new Response(page, { status: 429 }));
     const c = new HttpCloudClient({ url: 'https://h', token: 't', fetch });

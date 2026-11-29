@@ -46,7 +46,7 @@ export type RuntimeEvent =
   | { type: 'return.due'; keys: string[] }
   // 同期で、この PC に場所を持ったことが無いプロジェクトが降りてきた（Runtime が project.upsert から見分ける）。ids は降りたプロジェクト。起動の読み込みで入るものは届けない。
   | { type: 'projects.arrived'; ids: string[] }
-  // 窓が前面に戻ったら、寝ていた間の変更をすぐ取りに行く。
+  // ウィンドウが前面に戻ったら、寝ていた間の変更をすぐ取りに行く。
   | { type: 'window.focus' }
   // 目次から左のターミナルを跳ばした結果。
   | { type: 'turnJump.done'; sessionId: string; seq: number; status: TurnJumpStatus }
@@ -67,11 +67,11 @@ export type RuntimeEvent =
   | { type: 'settings.saved'; field: string } | { type: 'settings.failed'; field: string; message: string }
   // クリップボードに写せた。写せなかったときはランタイムがトーストで知らせ、これは届かない。
   | { type: 'clipboard.copied'; text: string }
-  // 設定の同期の適用（指示書を書き、殻のネイティブの確認を待った）の結果。close が真ならダイアログを閉じる。
+  // 設定の同期の適用（指示書を書き、Rust 側のネイティブの確認を待った）の結果。close が真ならダイアログを閉じる。
   | { type: 'configSync.done'; close: boolean }
   // psmux（tmux）の再確認の答え。found は、答えの準備の確かめで tmux の行が動かせるか。答えは Runtime が先に Store へ入れてある。
   | { type: 'mux.checked'; found: boolean }
-  // 連携の書き込みを殻に頼んだ返事が来た（書いた、取り消した、失敗した、のどれでも）。
+  // 連携の書き込みを Rust 側に頼んだ返事が来た（書いた、取り消した、失敗した、のどれでも）。
   | { type: 'setup.done'; target: SetupTarget }
   // まとめて再開（中断の群）の 1 本が起きた、または断られた。
   | { type: 'resumeQueue.done'; sessionId: string } | { type: 'resumeQueue.failed'; sessionId: string; message: string };
@@ -117,7 +117,7 @@ export type Effect =
   | { kind: 'api.resumeQueued'; sessionId: string; stray?: ResumeStray }
   // 中断の群の「再開しない」と、その取り消し。返った群を Store に入れる。
   | { kind: 'api.dismissInterrupted'; runIds: string[]; dismissed: boolean }
-  // セッションの未読を既読にする（POST /api/sessions/:id/seen）。ifFront は、開いて見ている間に増えた分のためで、窓が前にあるときだけ送る（裏にある間は、前に出たときに送り直す）。
+  // セッションの未読を既読にする（POST /api/sessions/:id/seen）。ifFront は、開いて見ている間に増えた分のためで、ウィンドウが前にあるときだけ送る（裏にある間は、前に出たときに送り直す）。
   | { kind: 'api.markSeen'; sessionId: string; ifFront?: boolean }
   | { kind: 'api.killRun'; runId: string } | { kind: 'api.openTab'; sessionId: string } | { kind: 'api.closeTab'; tabId: string }
   | { kind: 'api.jumpToPrompt'; sessionId: string; runId: string; seq: number; heads: string[]; index: number; from: 'top' | 'bottom' }
@@ -131,7 +131,7 @@ export type Effect =
   | { kind: 'focus'; target: FocusTarget }
   | { kind: 'toast'; level: 'info' | 'error'; message: string }
   // 入力待ちになったセッションを通知で知らせる。
-  // 受け取る設定か、窓が背面かはランタイムが見る。
+  // 受け取る設定か、ウィンドウが背面かはランタイムが見る。
   | { kind: 'notify.waiting'; sessionId: string }
   // 戻る時刻を過ぎた Paused を通知で知らせる。出すかどうかは notify.waiting と同じくランタイムが見る。
   | { kind: 'notify.return'; sessionId: string }
@@ -140,15 +140,15 @@ export type Effect =
   | { kind: 'notify.request' }
   // 通知を受け取らないにする。Runtime がその場で切り替えて覚える。
   | { kind: 'notify.off' }
-  // アプリの自動更新の操作。Runtime が殻の updater に頼み、結果を Store の update に置く（runtime/updater.ts）。
+  // アプリの自動更新の操作。Runtime が Rust 側の updater に頼み、結果を Store の update に置く（runtime/updater.ts）。
   | { kind: 'update'; command: UpdateCommand }
-  // クラウド同期への参加と、PC の解除と、この PC の参加の解除。Runtime が殻の命令に頼み、結果を Store の cloudMember に置く（runtime/cloudMember.ts）。
+  // クラウド同期への参加と、PC の解除と、この PC の参加の解除。Runtime が Rust 側の命令に頼み、結果を Store の cloudMember に置く（runtime/cloudMember.ts）。
   | { kind: 'cloudMember'; command: CloudMemberCommand }
   // ほかの PC の会話の見張りと操作。Runtime が runtime/peerChat.ts に渡し、結果は Store の peerChat に置く。
   | { kind: 'peerChat'; command: PeerChatCommand }
   // この PC の会話の確認への答えと、答えの記録の片付け。Runtime が runtime/localAsk.ts に渡し、結果は Store の localAsks に置く。
   | { kind: 'localAsk'; command: LocalAskCommand }
-  // 統括の柱の読み込みと送信。Runtime が runtime/orchestrator.ts に渡し、結果は Store の orchestrator に置く。
+  // 統括のパネルの読み込みと送信。Runtime が runtime/orchestrator.ts に渡し、結果は Store の orchestrator に置く。
   | { kind: 'orchestrator'; command: OrchestratorCommand }
   // Dock（ブラウザならアプリ）のバッジに入力待ちの数を出す。
   // 0 で消す。
@@ -184,7 +184,7 @@ export type Effect =
   | { kind: 'api.registerFolders'; items: FolderRegisterItem[]; workspaceRoot: string | null }
   // Finder でフォルダを選ぶ。defaultPath を省けば、ワークスペースのルートから開く（プロジェクトの作成）。
   | { kind: 'desktop.pickFolder'; defaultPath?: string | null }
-  // 連携の書き込みを殻に頼む（setup_integration）。殻が承認の窓を出す。ブラウザでは殻が無いので、すぐ setup.done を返す。
+  // 連携の書き込みを Rust 側に頼む（setup_integration）。Rust 側が承認のダイアログを出す。ブラウザではデスクトップアプリが無いので、すぐ setup.done を返す。
   | { kind: 'desktop.setup'; target: SetupTarget }
   | { kind: 'api.loadSettingsExtras' }
   | { kind: 'api.syncFocus' }
@@ -195,7 +195,7 @@ export type Effect =
   | { kind: 'api.takeoverStart'; sessionId: string; force: boolean }
   | { kind: 'api.takeoverExtend'; sessionId: string }
   | { kind: 'api.takeoverCancel'; sessionId: string }
-  // 設定の同期（作り直した実装）。Load は中身を取る。Apply は指示書を書き（entries が null なら、いまある指示書を使い）、殻のネイティブの確認へ進む。Restore は控えの世代へ戻す。
+  // 設定の同期（作り直した実装）。Load は中身を取る。Apply は指示書を書き（entries が null なら、いまある指示書を使い）、Rust 側のネイティブの確認へ進む。Restore は控えの世代へ戻す。
   | { kind: 'api.configSyncLoad'; parts: ConfigDetailPart[] }
   | { kind: 'api.configSyncApply'; entries: ConfigApplyOrderEntryIn[] | null }
   | { kind: 'api.configSyncRestore'; name: string; target: string }
@@ -359,13 +359,13 @@ export type State = {
   nextRetryAt: number | null;
   sessionView: Record<string, SessionViewState>;
   /**
-   * 統括の柱が開いているか。柱（views/orchestratorOpen.ts が localStorage に持つ）が変わるたびに orchestrator.pillar で写す。
+   * 統括のパネルが開いているか。パネル（views/orchestratorOpen.ts が localStorage に持つ）が変わるたびに orchestrator.pillar で写す。
    * 開いている間は、どの会話も右の欄を畳む（presenters の tocFolds と、ペインの右パネル）。保存した開閉は替えない。
    */
   orchestratorOpen: boolean;
-  /** 開いた統括の柱の幅（px）。左の縁を掴んで変え、端末ごとに保存して起動時に読み戻す。 */
+  /** 開いた統括のパネルの幅（px）。左の枠線を掴んで変え、端末ごとに保存して起動時に読み戻す。 */
   orchestratorWidth: number;
-  /** 統括の会話の既読を頼んだ未読の鍵（「セッションの id|未読の最後の時刻」）。柱を開いている間に同じ未読へ何度も頼まないために覚える。 */
+  /** 統括の会話の既読を頼んだ未読の鍵（「セッションの id|未読の最後の時刻」）。パネルを開いている間に同じ未読へ何度も頼まないために覚える。 */
   orchSeenAsked: string | null;
   /**
    * 一覧の語と絞り込み、平らな一覧のいまのページ（1 から）。ページは条件を変えるか画面に入り直すと 1 に戻る。
@@ -390,7 +390,7 @@ export type State = {
    */
   wakeGlow: { id: string; at: number }[];
   /**
-   * 新しいセッションのモデルの小窓の「プロバイダーを管理…」で設定へ移ったときの、ダイアログの開き方。
+   * 新しいセッションのモデルのポップオーバーの「プロバイダーを管理…」で設定へ移ったときの、ダイアログの開き方。
    * 設定の opencode の面に「‹ 新しいセッションに戻る」を出し、押すと同じ開き方で開き直す。設定の外へ移ったら忘れる。持っていなければ null か無し。
    */
   opencodeReturn?: { projectId: string | null; scratch: boolean; dir?: string } | null;
@@ -412,8 +412,8 @@ export type State = {
   waitingKeys: string[];
   /**
    * 開き直す前に残した入力待ちの鍵のうち、まだ引き当てていないもの。起動のときに localStorage から読み戻す。
-   * この頁で初めて入力待ちと見たセッションの鍵がここにあれば、開き直す前に知らせ終えているので、通知の効果を出さない。
-   * 引き当てたセッションの鍵は、当たっても外れても外す。この頁で解けてまた入力待ちになったときは、鍵が同じでも知らせる。
+   * このページで初めて入力待ちと見たセッションの鍵がここにあれば、開き直す前に知らせ終えているので、通知の効果を出さない。
+   * 引き当てたセッションの鍵は、当たっても外れても外す。このページで解けてまた入力待ちになったときは、鍵が同じでも知らせる。
    */
   waitingCarried: string[];
   /** Dock のバッジに数えた未読の合計。入力待ちの数と合わせて出すので、どちらかが変わったときにバッジを出し直すために覚える。 */
@@ -431,7 +431,7 @@ export type State = {
   /**
    * 同期で他の PC から降りてきたプロジェクトで、まだ通知カードを下げていないもの（降りた順）。
    * 右下に「他の PC のプロジェクト N 件が届きました」の通知カードを 1 枚だけ出す（設計書 2.11.5）。N は、いまも他の PC から届いたままのものを数える。
-   * 「プロジェクトで見る」か「あとで決める」で空にする。帯の件数には入らない。
+   * 「プロジェクトで見る」か「あとで決める」で空にする。バナーの件数には入らない。
    */
   arrivedProjects: string[];
   /**
@@ -454,7 +454,7 @@ export type State = {
   toasts: Toast[]; nextToastId: number;
   /** 履歴を戻れるか・進めるか。サイドバーの戻る・進むのボタンが、行けないほうを薄くするのに使う。runtime が段の動くたびに知らせる。 */
   history: { back: boolean; forward: boolean };
-  /** サイドバーを図とアイコンだけの帯に縮めているか。開閉のたびに保存し、起動時に読み戻す。 */
+  /** サイドバーを図とアイコンだけの細いバーに縮めているか。開閉のたびに保存し、起動時に読み戻す。 */
   sidebarCollapsed: boolean;
   /** 開いたサイドバーの幅（px）。境目を掴んで変え、端末ごとに保存して起動時に読み戻す。 */
   sidebarWidth: number;
@@ -511,13 +511,13 @@ export type State = {
    * 写せなかったときは進まない。
    */
   copied: { text: string; n: number } | null;
-  /** psmux（tmux）の再確認の進み。帯、案内のダイアログ、設定のツールの行が同じものを読む。 */
+  /** psmux（tmux）の再確認の進み。バナー、案内のダイアログ、設定のツールの行が同じものを読む。 */
   muxCheck: MuxCheck;
-  /** 連携の書き込みで、殻の返事を待っている対象。待っていなければ null。 */
+  /** 連携の書き込みで、Rust 側の返事を待っている対象。待っていなければ null。 */
   setupRunning: SetupTarget | null;
   /**
    * TODO の取り消しの積み（古いものが先、mediator/todos.ts）。操作の前の行の写しを持つ。
-   * removed は、その操作で消した TODO の ID（消した場所の帯の「元に戻す」が引く）。端末には残さない。
+   * removed は、その操作で消した TODO の ID（消した場所のバナーの「元に戻す」が引く）。端末には残さない。
    */
   todoUndo: TodoUndoEntry[];
   /** まとめて再開（中断の群）の進み（mediator/interrupted.ts）。端末には残さない。 */

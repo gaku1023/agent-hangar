@@ -31,7 +31,7 @@ const realExecAsync = (env: NodeJS.ProcessEnv | undefined): TmuxExecAsync => (fi
  * psmux はセッションのサーバを起こすと、次の new-session を速めるための控えのサーバ（`__warm__`）と予備のシェルを、
  * そのセッションの cwd のまま起こす。控えは最後のセッションを止めた後も残り、そのフォルダを掴み続ける（消せなくなる）。
  * hangar の new-session は -c、-x、-y、-e とコマンドを渡すので、psmux が控えを引き取る条件に当たらず、控えは一度も使われない。
- * 予備のシェルも、コマンドを渡す窓には使われない。
+ * 予備のシェルも、コマンドを渡すウィンドウには使われない。
  * PSMUX_NO_WARM=1 は、控えのサーバと予備のシェルの両方を止める（psmux の help には出ないが、原典の types.rs と main.rs が読む）。
  * サーバは起こした psmux の環境を継ぐので、new-session を起こすときに渡せば、そのサーバが控えを起こさなくなる。
  */

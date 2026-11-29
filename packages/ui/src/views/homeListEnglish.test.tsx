@@ -83,7 +83,7 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     noJapanese();
   });
 
-  it('ヘッダーとサイドバー、切断の帯', () => {
+  it('ヘッダーとサイドバー、切断のバナー', () => {
     const store = storeIn([session('w', { live: 'waiting' }), session('b', { live: 'busy' })]);
     const shell = presentShell({ ...initialState(), connection: 'disconnected', staleSince: NOW - 5 * MIN, nextRetryAt: NOW + 8_000 }, store, NOW);
     expect(shell.nav.map((n) => n.label)).toEqual(['Home', 'Projects', 'Schedules']);
@@ -120,7 +120,7 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     noJapanese();
   });
 
-  it('ページ送りの帯：範囲、番号、1 ページの件数', () => {
+  it('ページ送りのバー：範囲、番号、1 ページの件数', () => {
     const pager: PagerProps = { page: 3, pageCount: 25, size: 50, sizes: [25, 50, 100, 200], from: 101, to: 150, total: 1223 };
     inEnglish(<Pager label="Sessions" pager={pager} onPage={vi.fn()} onSize={vi.fn()} />);
     const nav = screen.getByRole('navigation', { name: 'Sessions pages' });

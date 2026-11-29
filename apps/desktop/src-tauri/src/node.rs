@@ -152,7 +152,7 @@ pub enum NodeError {
 }
 
 /// 同梱の `manifest.json` を読む。
-/// 読めないときの文は、呼び手が頁の言語で作る（bootmsg.rs）。
+/// 読めないときの文は、呼び手がページの言語で作る（bootmsg.rs）。
 pub fn read_manifest(server_dir: &Path) -> Result<Manifest, Msg> {
     let file = server_dir.join("manifest.json");
     let text = std::fs::read_to_string(&file).map_err(|e| Msg::ManifestUnreadable {
@@ -557,7 +557,7 @@ pub fn probe_node(path: &Path) -> ProbeOutcome {
 /// 標準出力は別のスレッドで上限つきに読む。
 /// 読み手を本体に置くと、出し続ける相手で本体が戻らなくなるためである。
 pub fn probe_node_within(path: &Path, timeout: Duration) -> ProbeOutcome {
-    // 名前や相対のパスは、殻の作業ディレクトリしだいで指す先が変わる（Command は名前を PATH からも引く）。
+    // 名前や相対のパスは、Rust 側の作業ディレクトリしだいで指す先が変わる（Command は名前を PATH からも引く）。
     // `nodePath` は絶対パスだけを受けるので、そうでない値は無いものとして扱う。
     if !path.is_absolute() || !path.is_file() {
         return ProbeOutcome::Missing;
@@ -570,7 +570,7 @@ pub fn probe_node_within(path: &Path, timeout: Duration) -> ProbeOutcome {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // 窓を持たない殻から起こすと、候補ごとに黒い窓が一瞬開く（CREATE_NO_WINDOW）。
+        // ウィンドウを持たない Rust 側から起こすと、候補ごとに黒いウィンドウが一瞬開く（CREATE_NO_WINDOW）。
         cmd.creation_flags(crate::winjob::CREATE_NO_WINDOW);
     }
     #[cfg(unix)]
@@ -706,7 +706,7 @@ fn found_of(e: &NodeError) -> Found<'_> {
     }
 }
 
-/// 起動の失敗の種類（ログの `boot failed (<種類>)` と頁のカード）。
+/// 起動の失敗の種類（ログの `boot failed (<種類>)` とページのカード）。
 /// 見つからない（`node-missing`）、版が古い（`node-version-mismatch`）、アーキテクチャが違う（`node-arch-mismatch`）を分ける。
 /// 0.6.0 までは、Node 24 だけがある PC でも `node-missing` と「見つかりません」を出していた（2026-10-13 の報告）。
 pub fn failure_kind(e: &NodeError) -> &'static str {
@@ -775,7 +775,7 @@ pub fn check_picked_on(
     }
 }
 
-/// 頁（loading/boot-fail.js の pickText）へ返す形。
+/// ページ（loading/boot-fail.js の pickText）へ返す形。
 pub fn pick_answer(path: &Path, picked: &Picked, manifest: &Manifest) -> serde_json::Value {
     let path = path.display().to_string();
     match picked {
@@ -846,14 +846,14 @@ pub fn save_node_path(hangar_home: &Path, node: &Path) -> Result<(), String> {
 }
 
 /// 利用者に見せる文言。読み込み画面の詳細にそのまま出す。
-/// `lang` は頁の言語（`bootfail::page_language` の ja か en）である。
+/// `lang` はページの言語（`bootfail::page_language` の ja か en）である。
 pub fn describe_error(e: &NodeError, lang: &str) -> String {
     describe_error_in(e, &crate::paths::hangar_home(), lang)
 }
 
 /// 同上。設定の置き場所を引数で受け取る形。
 /// `HANGAR_HOME` を使っている利用者に、存在しない場所を直せと案内しないためである。
-/// 英語の設定でも日本語のまま出ていた（2026-10-11、Windows の実機の確かめで見つけた）ので、文は頁の言語で作る。
+/// 英語の設定でも日本語のまま出ていた（2026-10-11、Windows の実機の確かめで見つけた）ので、文はページの言語で作る。
 pub fn describe_error_in(e: &NodeError, hangar_home: &Path, lang: &str) -> String {
     describe_error_for(e, hangar_home, lang, InstallHint::current())
 }
@@ -861,9 +861,9 @@ pub fn describe_error_in(e: &NodeError, hangar_home: &Path, lang: &str) -> Strin
 /// 見つからないときに案内する入れ方。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum InstallHint {
-    /// macOS。何も無ければ `brew install node`、古い Node があれば既定の node を置き換えない `brew install node@22`（殻は keg の場所も探す）。
+    /// macOS。何も無ければ `brew install node`、古い Node があれば既定の node を置き換えない `brew install node@22`（Rust 側は keg の場所も探す）。
     Homebrew,
-    /// Windows。何も無ければ `winget install -e --id OpenJS.NodeJS.LTS`（公式のインストーラで `%ProgramFiles%\nodejs` に入り、殻はそこを先に探す）。
+    /// Windows。何も無ければ `winget install -e --id OpenJS.NodeJS.LTS`（公式のインストーラで `%ProgramFiles%\nodejs` に入り、Rust 側はそこを先に探す）。
     /// 古い Node があれば、winget は今の Node を置き換えるので、公式の zip を別のフォルダに展開して選ぶ道を先に案内する。
     Winget,
     /// Linux。nvm で入れる。
@@ -882,7 +882,7 @@ impl InstallHint {
     }
 }
 
-/// Windows で、何も無いときに Node（いまの LTS）を入れる命令。頁（boot-fail.js）、launch-cli.ts、hangar.cmd、docs/install.md と同じ形にする。
+/// Windows で、何も無いときに Node（いまの LTS）を入れる命令。ページ（boot-fail.js）、launch-cli.ts、hangar.cmd、docs/install.md と同じ形にする。
 pub const WINGET_LTS: &str = "winget install -e --id OpenJS.NodeJS.LTS";
 
 /// 詳細の文に埋める値。
@@ -1288,7 +1288,7 @@ mod tests {
         );
     }
 
-    /// 同梱の CLI（`scripts/hangar.sh`）の探索先は、殻の `UNIX_NODE_PLACES` と同じ並びでなければならない。
+    /// 同梱の CLI（`scripts/hangar.sh`）の探索先は、Rust 側の `UNIX_NODE_PLACES` と同じ並びでなければならない。
     /// 片方だけ足すと、アプリは起動するのに `hangar` コマンドだけが Node を見失う（またはその逆）。
     /// hangar.sh の印の間の行を読み、表と 1 行ずつ突き合わせる。
     #[test]
@@ -1703,7 +1703,7 @@ mod tests {
         })
     }
 
-    // 見つからない理由ごとに、ログの種類と頁のカードを分ける（Node 24 だけの Windows で node-missing と出ていた、2026-10-13）。
+    // 見つからない理由ごとに、ログの種類とページのカードを分ける（Node 24 だけの Windows で node-missing と出ていた、2026-10-13）。
     // 要る作りの別のアーキの Node があればそれを先に言う。入れ直すものがその作りだからである。
     #[test]
     fn failure_kind_says_missing_version_or_arch() {
@@ -1723,7 +1723,7 @@ mod tests {
             ("/b/node", ok("24.18.0", "x64", 10)),
         ]);
         assert_eq!(failure_kind(&arch), "node-arch-mismatch");
-        // 種類は頁の表（bootfail.rs の KINDS）にあるものである。
+        // 種類はページの表（bootfail.rs の KINDS）にあるものである。
         for e in [&missing, &old, &arch] {
             assert!(crate::bootfail::KINDS.contains(&failure_kind(e)));
         }
@@ -2045,7 +2045,7 @@ mod tests {
         assert!(no_kana(&en), "{en}");
     }
 
-    // 手で選んだ Node も同じ規則で断る。頁（boot-fail.js の pickText）へ unstable と見つけた版を返す。
+    // 手で選んだ Node も同じ規則で断る。ページ（boot-fail.js の pickText）へ unstable と見つけた版を返す。
     #[test]
     fn a_picked_unstable_node_is_refused_on_windows_only() {
         let m = manifest();
@@ -2071,7 +2071,7 @@ mod tests {
         assert_eq!(v["path"], p.display().to_string());
     }
 
-    /// 何も無いときに案内する、winget で Node の LTS を入れる命令。頁（boot-fail.js）、launch-cli.ts、hangar.cmd、docs/install.md と同じ。
+    /// 何も無いときに案内する、winget で Node の LTS を入れる命令。ページ（boot-fail.js）、launch-cli.ts、hangar.cmd、docs/install.md と同じ。
     const WINGET_LTS: &str = "winget install -e --id OpenJS.NodeJS.LTS";
 
     // 「node を選ぶ…」で選んだ 1 つを、設定の欄と同じ条件で確かめる。
@@ -2101,7 +2101,7 @@ mod tests {
         ] {
             assert_eq!(answer(o), Picked::NotNode);
         }
-        // 頁（boot-fail.js の pickText）が読む形。
+        // ページ（boot-fail.js の pickText）が読む形。
         let path = p.display().to_string();
         assert_eq!(
             pick_answer(
@@ -2211,7 +2211,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(read_manifest(dir.path()).unwrap(), manifest());
-        // 0.6.0 までの形（メジャー版だけ）は壊れているとみなす。殻と束は同じ版で配るので、混ざらない。
+        // 0.6.0 までの形（メジャー版だけ）は壊れているとみなす。Rust 側と束は同じ版で配るので、混ざらない。
         std::fs::write(
             dir.path().join("manifest.json"),
             r#"{ "version": "0.1.0", "nodeMajor": 22, "arch": "arm64" }"#,
@@ -2239,7 +2239,7 @@ mod tests {
     }
 
     // nodePath は絶対パスだけを受ける（設定の画面も保存のときに断る）。
-    // 名前や相対のパスは、殻の作業ディレクトリしだいで指す先が変わるので、そこにファイルがあっても起こさない。
+    // 名前や相対のパスは、Rust 側の作業ディレクトリしだいで指す先が変わるので、そこにファイルがあっても起こさない。
     #[test]
     fn probe_node_is_missing_for_a_relative_path_even_if_it_exists_here() {
         let cwd = std::env::current_dir().unwrap();

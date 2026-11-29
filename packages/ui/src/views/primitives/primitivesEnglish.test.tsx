@@ -97,7 +97,7 @@ async function mountComposer(assist: Partial<PromptAssist>, projectId: string | 
 const type = (ta: HTMLTextAreaElement, value: string) => { fireEvent.focus(ta); fireEvent.change(ta, { target: { value, selectionStart: value.length, selectionEnd: value.length } }); };
 
 describe('初期プロンプト欄（英語）', () => {
-  it('道具の釦、案内、添付のチップが英語で出る。プロジェクト未選択のファイルの釦は理由を添える', async () => {
+  it('道具のボタン、案内、添付のチップが英語で出る。プロジェクト未選択のファイルのボタンは理由を添える', async () => {
     await mountComposer({}, null);
     expect(screen.getByRole('button', { name: 'Skills' })).toBeInTheDocument();
     const files = screen.getByRole('button', { name: 'Files' });

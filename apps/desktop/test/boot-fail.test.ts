@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { updateEn } from '../../../packages/shared/src/i18n/en/update.ts';
 import { updateJa } from '../../../packages/shared/src/i18n/ja/update.ts';
 
-// 起動の失敗のカードの文（loading/boot-fail.js）。頁は UI の辞書を持たないので、この小さい日英の表がカードの文を全部持つ。
-// 殻は種類と数だけを渡し、文はここで作る（殻は文を書かない）。
+// 起動の失敗のカードの文（loading/boot-fail.js）。ページは UI の辞書を持たないので、この小さい日英の表がカードの文を全部持つ。
+// Rust 側は種類と数だけを渡し、文はここで作る（Rust 側は文を書かない）。
 type Info = { kind: string; params?: Record<string, string | number>; detail?: string; lang?: string; version?: string; os?: string; home?: string; sep?: string };
 type View = {
   kind: string; lang: string; title: string; what: string; steps: string[]; lead: string | null; command: string | null; detail: string; collapsed: boolean; footer: string; copyText: string;
@@ -36,7 +36,7 @@ const view = (kind: string, extra: Partial<Info> = {}) => m.failView({ kind, lan
 const KANA_KANJI = /[぀-ヿ㐀-鿿]/;
 
 describe('失敗の種類', () => {
-  it('殻が決める 10 種類を持つ（サーバが書く 4 種類、互換の別のサーバ、Node の 4 つ、殻のそれ以外の失敗）', () => {
+  it('Rust 側が決める 10 種類を持つ（サーバが書く 4 種類、互換の別のサーバ、Node の 4 つ、Rust 側のそれ以外の失敗）', () => {
     expect([...m.FAIL_KINDS].sort()).toEqual(['compat-mismatch', 'db-backup-failed', 'db-too-old', 'node-arch-mismatch', 'node-missing', 'node-unstable', 'node-version-mismatch', 'other', 'port-in-use', 'server-exited']);
     expect(m.NODE_KINDS).toEqual(['node-missing', 'node-version-mismatch', 'node-arch-mismatch', 'node-unstable']);
   });
@@ -82,13 +82,13 @@ describe('種類ごとの文', () => {
     expect(v.command).toBe('node --version');
     expect(v.steps[0]).toContain('もう一度試す');
   });
-  // 殻と CLI は Node-API が要る版以上の Node を採る（上限は無い）。確かめる版は「以上」で書く。
+  // Rust 側と CLI は Node-API が要る版以上の Node を採る（上限は無い）。確かめる版は「以上」で書く。
   it('サーバが起きない：確かめる Node は、要る版以上', () => {
     expect(m.DEFAULT_NODE_MIN).toBe('22.14');
     expect(m.DEFAULT_NODE_API).toBe(10);
     expect(view('server-exited').steps).toContain('Node 22.14 以上がインストールされているか確認します');
     expect(view('server-exited', { lang: 'en' }).steps).toContain('Check that Node 22.14 or later is installed');
-    // 殻が要る版を渡せば、それを書く。
+    // Rust 側が要る版を渡せば、それを書く。
     expect(view('server-exited', { params: { min: '24.1' } }).steps).toContain('Node 24.1 以上がインストールされているか確認します');
   });
   it('ポートが使われている：ポートを文と命令に入れ、動いているプロセスを止めないと言う', () => {
@@ -238,7 +238,7 @@ describe('Node のカード', () => {
       expect(v.detail).toContain('確認したパス');
       expect(v.pick).toEqual({ label: 'node を選択…', primary: false });
     });
-    it('Windows では PowerShell で winget の LTS を入れるコマンドを出し、選ぶ釦は node.exe と言う', () => {
+    it('Windows では PowerShell で winget の LTS を入れるコマンドを出し、選ぶボタンは node.exe と言う', () => {
       const v = node('node-missing', {}, win);
       expect(v.lead).toBe('PowerShell で次を実行してください：');
       expect(v.command).toBe('winget install -e --id OpenJS.NodeJS.LTS');
@@ -266,7 +266,7 @@ describe('Node のカード', () => {
       expect(v.pick).toEqual({ label: 'node を選択…', primary: false });
     });
     // winget の Node は C:\Program Files\nodejs に入り、今ある Node を置き換える。公式の zip を別のフォルダに展開して選ぶ道を先に出す。
-    it('Windows では、winget を出さず、公式の zip を別のフォルダに展開して node.exe を選ぶ手順を出し、選ぶ釦を主にする', () => {
+    it('Windows では、winget を出さず、公式の zip を別のフォルダに展開して node.exe を選ぶ手順を出し、選ぶボタンを主にする', () => {
       const v = node('node-version-mismatch', { found: '20.18.0', arch: 'x64' }, win);
       expect(v.lead).toBe('現在の Node.js を置き換えずにインストールするには：');
       expect(v.command).toBeNull();
@@ -326,7 +326,7 @@ describe('Node のカード', () => {
     });
   });
 
-  it('版は殻が渡したものを使い、渡されなければ規則の既定（22.14、Node-API 10）と読む', () => {
+  it('版は Rust 側が渡したものを使い、渡されなければ規則の既定（22.14、Node-API 10）と読む', () => {
     const v = node('node-missing', { min: '24.1', napi: 11 });
     expect(v.what).toBe('Hangar のデータベースとターミナルのネイティブモジュールは Node-API 11 を使うため、Node.js 24.1 以上が必要です。');
     expect(node('node-version-mismatch', { min: '24.1', found: '22.14.0' }).command).toBe('brew install node@24');
@@ -369,7 +369,7 @@ describe('Node のカード', () => {
       }
     }
   });
-  it('ほかの種類は、前置きの文と選ぶ釦を持たず、詳細を開いたまま、主の釦は「もう一度試す」のまま', () => {
+  it('ほかの種類は、前置きの文と選ぶボタンを持たず、詳細を開いたまま、主のボタンは「もう一度試す」のまま', () => {
     for (const kind of m.FAIL_KINDS.filter((k) => !m.NODE_KINDS.includes(k))) {
       const v = view(kind);
       expect(v.lead, kind).toBeNull();
@@ -383,7 +383,7 @@ describe('Node のカード', () => {
     expect(node('node-version-mismatch', { found: '20.18.0' }).copyText.split('\n')[1]).toBe('node-version-mismatch');
   });
 
-  // 「node を選ぶ…」で選んだ Node が合わなかったとき、カードに添える文（殻の pick_node の答えから作る）。
+  // 「node を選ぶ…」で選んだ Node が合わなかったとき、カードに添える文（Rust 側の pick_node の答えから作る）。
   describe('選んだ Node が合わないときの文', () => {
     it('Node として答えない、版が古い、アーキテクチャが違う、保存できない、を分けて言う', () => {
       expect(m.pickText('ja', { result: 'notNode', path: '/x/node' })).toBe('/x/node は Node.js として応答しませんでした。node の実行ファイルを選択してください。');
@@ -408,11 +408,11 @@ describe('Node のカード', () => {
 describe('パスの区切り', () => {
   // Windows では置き場が ~\.agent-hangar で届く。記録の場所が `\.agent-hangar/desktop.log` のように区切りを混ぜて出ていた。
   const win = { os: 'Windows 11', home: '~\\.agent-hangar', sep: '\\' };
-  it('記録の場所は、殻が渡した区切りで置き場とつなぐ', () => {
+  it('記録の場所は、Rust 側が渡した区切りで置き場とつなぐ', () => {
     expect(view('other', win).labels.logAt).toBe('ログはこの PC の ~\\.agent-hangar\\desktop.log にあります');
     expect(view('other', { ...win, lang: 'en' }).labels.logAt).toBe('The log is at ~\\.agent-hangar\\desktop.log on this computer');
   });
-  it('区切りが渡されなければ / でつなぐ（macOS と、前の版の殻）', () => {
+  it('区切りが渡されなければ / でつなぐ（macOS と、前の版の Rust 側）', () => {
     expect(view('other').labels.logAt).toBe('ログはこの PC の ~/.agent-hangar/desktop.log にあります');
     expect(view('other', { sep: 'x' }).labels.logAt).toBe('ログはこの PC の ~/.agent-hangar/desktop.log にあります');
   });
@@ -502,14 +502,14 @@ describe('カードの中の更新', () => {
     expect(ja({ phase: 'checking' }).check).toEqual({ hidden: false, disabled: true, label: '確認中…' });
     expect(en({ phase: 'checking' }).check.label).toBe('Checking…');
   });
-  it('新しいバージョンが無ければ、確認の釦を退けて「最新」と添える', () => {
+  it('新しいバージョンが無ければ、確認のボタンを退けて「最新」と添える', () => {
     const v = ja({ phase: 'latest' });
     expect(v.check.hidden).toBe(true);
     expect(v.note).toBe('最新');
     expect(v.band).toBeNull();
     expect(en({ phase: 'latest' }).note).toBe('Up to date');
   });
-  it('新しいバージョンがあれば、カードの中に帯を出し、ダウンロードしてインストールを主の釦にする', () => {
+  it('新しいバージョンがあれば、カードの中にバナーを出し、ダウンロードしてインストールを主のボタンにする', () => {
     const v = ja({ phase: 'available', version: '0.2.1' });
     expect(v.check.hidden).toBe(true);
     expect(v.demote).toBe(true);
@@ -537,7 +537,7 @@ describe('カードの中の更新', () => {
     expect(v.band!.detail).toContain('インストール中…');
     expect(v.band!.detail).toContain('再起動');
   });
-  it('確認に失敗したら、理由を帯に出し、もう一度確かめられるよう確認の釦を戻す', () => {
+  it('確認に失敗したら、理由をバナーに出し、もう一度確かめられるよう確認のボタンを戻す', () => {
     const v = ja({ phase: 'failed', step: 'check', version: null, reason: 'network' });
     expect(v.check).toEqual({ hidden: false, disabled: false, label: '更新を確認' });
     expect(v.demote).toBe(false);
@@ -571,13 +571,13 @@ describe('カードの中の更新', () => {
     }
   });
   // Smart App Control などにブロックされたときだけは、UI と文を変える（#617）。
-  // 起動画面のカードにはリリースページの釦が無いので、行き先も文に書く。
+  // 起動画面のカードにはリリースページのボタンが無いので、行き先も文に書く。
   it('アプリの制御にブロックされたら、リリースページから手動で入れるよう言う', () => {
     const blocked: Upd = { phase: 'failed', step: 'install', version: '9.9.9', reason: 'blocked' };
     expect(ja(blocked).band!.detail).toBe('現在のバージョン 0.2.0-rc.5 は変わりません。Smart App Control などにブロックされた可能性があります。リリースページから手動でインストールしてください。');
     expect(en(blocked).band!.detail).toBe("You're still on 0.2.0-rc.5. Smart App Control or a similar policy may have blocked the update. Install it manually from the release page.");
   });
-  it('英語の帯と釦には日本語が混ざらない', () => {
+  it('英語のバナーとボタンには日本語が混ざらない', () => {
     const all: Upd[] = [{ phase: 'idle' }, { phase: 'checking' }, { phase: 'latest' }, { phase: 'available', version: '1' }, { phase: 'downloading', version: '1', done: 1, total: 2 }, { phase: 'installing', version: '1' }, { phase: 'failed', step: 'check', version: null, reason: 'network' }, { phase: 'failed', step: 'download', version: '1', reason: 'signature' }, { phase: 'failed', step: 'install', version: '1', reason: 'blocked' }];
     for (const u of all) {
       const v = en(u);
@@ -588,7 +588,7 @@ describe('カードの中の更新', () => {
   it('知らない言語は日本語で出す', () => {
     expect(m.updateView('fr', { phase: 'idle' }, cur).check.label).toBe('更新を確認');
   });
-  it('カードの材料は、殻が渡した動いている版をそのまま持つ（帯の文に使う）', () => {
+  it('カードの材料は、Rust 側が渡した動いている版をそのまま持つ（バナーの文に使う）', () => {
     expect(view('other', { version: '0.2.0-rc.5' }).current).toBe('0.2.0-rc.5');
     expect(view('other', { version: undefined }).current).toBe('');
   });

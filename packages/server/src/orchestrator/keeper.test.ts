@@ -130,7 +130,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.calls).toEqual(['start:orch-1']);
   });
 
-  it('10 分に 3 回失敗したら止まり、自動では再試行しない。画面の柱が読める状態に理由を出す', async () => {
+  it('10 分に 3 回失敗したら止まり、自動では再試行しない。画面のパネルが読める状態に理由を出す', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();

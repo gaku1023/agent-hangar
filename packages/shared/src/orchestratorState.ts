@@ -8,5 +8,5 @@ export type OrchestratorStateDto =
   ({ status: 'off' } | { status: 'running' } | { status: 'stopped'; reason: 'failures' | 'user' })
   & { switching?: true; contextTokens?: number };
 
-/** 自動の切り替え（設計の「太ったとき」）の閾値。柱の文脈の量の棒は、これを超えると作業中の色になる。 */
+/** 自動の切り替え（設計の「太ったとき」）の閾値。パネルの文脈の量の棒は、これを超えると作業中の色になる。 */
 export const ORCHESTRATOR_CONTEXT_LIMIT = 150_000;

@@ -22,8 +22,8 @@ const VERSIONED: ReadonlySet<KnownEditorId> = new Set(['vscode', 'cursor', 'wind
  * 設定は書き替わるので、呼ばれた時点の settings を読む。
  * 外部ターミナルは、別の OS の値が残っていても、動いている OS で開ける値に読み替えてから渡す。
  *
- * launcher は Windows の殻が渡す、殻の実行ファイルの場所である（HANGAR_LAUNCHER）。
- * 渡されたら、外のアプリは殻を起こし役にして Hangar のジョブの外で起こす（breakaway.ts）。
+ * launcher は Windows の Rust 側が渡す、Rust 側の実行ファイルの場所である（HANGAR_LAUNCHER）。
+ * 渡されたら、外のアプリは Rust 側を起こし役にして Hangar のジョブの外で起こす（breakaway.ts）。
  * 端末から起こしたサーバはジョブに入っていないので、渡されず、直に起こす。
  *
  * openShellTab は、ターミナルの中で動くエディタ（任意のコマンドの「シェルタブで開く」）を、そのセッションの実行中の run のシェルタブで起こす口である。

@@ -31,13 +31,13 @@ describe('breakawayExec', () => {
   beforeEach(() => { seen.length = 0; });
   const launcher = 'C:\\Users\\me\\AppData\\Local\\Hangar\\Hangar.exe';
 
-  it('起こしたいものと引数を、殻の起こし役に 1 行で渡し、結果はそのまま返す', async () => {
+  it('起こしたいものと引数を、Rust 側の起こし役に 1 行で渡し、結果はそのまま返す', async () => {
     const exec = breakawayExec(inner, launcher);
     expect(await exec('wt.exe', ['-w', '0', 'new-tab', '-d', 'D:\\work space'], { timeoutMs: 5000 })).toEqual({ code: 7, stdout: 'o', stderr: 'e' });
     expect(seen).toEqual([{ cmd: launcher, args: [BREAKAWAY_FLAG, 'wt.exe', '-w 0 new-tab -d "D:\\work space"'], opts: { timeoutMs: 5000 } }]);
   });
 
-  // 起こし役は子（cmd.exe や wt.exe）の終わりを待って降りるが、孫の窓は起こし役の出力の管も受け継ぐ。untilExit は起こし役にも要る。
+  // 起こし役は子（cmd.exe や wt.exe）の終わりを待って降りるが、孫のウィンドウは起こし役の出力の管も受け継ぐ。untilExit は起こし役にも要る。
   it('untilExit は起こし役の呼び出しへ渡す', async () => {
     await breakawayExec(inner, launcher)('cmd.exe', ['/c', 'start'], { verbatim: true, untilExit: true });
     expect(seen[0]!.opts).toEqual({ untilExit: true });
@@ -55,7 +55,7 @@ describe('breakawayExec', () => {
     expect(seen[0]!.args).toEqual([BREAKAWAY_FLAG, 'C:\\Windows\\system32\\cmd.exe', '/d /s /c ""C:\\VS Code\\bin\\code.cmd" "D:\\a b""']);
   });
 
-  // Smart App Control は署名の無い殻を起こさせないことがある（#615）。起こし役を起こせなければ、ジョブの中でも開けるよう直に起こす。
+  // Smart App Control は署名の無い Rust 側を起こさせないことがある（#615）。起こし役を起こせなければ、ジョブの中でも開けるよう直に起こす。
   // 止められるたびに Windows セキュリティの通知が出るので、一度起こせなかった起こし役は、それ以降は試さない。
   it('起こし役を起こせなかったら、同じ呼び出しを直に起こし、それ以降は起こし役を試さない', async () => {
     const calls: { cmd: string; args: string[]; opts: unknown }[] = [];
@@ -102,7 +102,7 @@ describe('execFile の起こせなかった印', () => {
   });
 });
 
-// 引用の組み立てを、実物の Windows の規則で読み戻して確かめる。殻の起こし役（Rust）は、受け取った 1 行をそのまま子のコマンド行の後ろに付ける。
+// 引用の組み立てを、実物の Windows の規則で読み戻して確かめる。Rust 側の起こし役（Rust）は、受け取った 1 行をそのまま子のコマンド行の後ろに付ける。
 describe.skipIf(process.platform !== 'win32')('quoteWindowsArg（実物）', () => {
   it('並べた 1 行を、子は元の語の並びとして受け取る', async () => {
     const script = path.join(home, 'argv.cjs');

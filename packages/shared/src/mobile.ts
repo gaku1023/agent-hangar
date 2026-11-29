@@ -85,10 +85,10 @@ export type MobileProject = { id: string; name: string; lastUsedAt: number | nul
  * 無ければ Claude Code だけの PC である。古い PC は依頼の知らない欄（agent）を断らずに Claude を起こしてしまうので、スマホは agents にそのエージェントのある PC にだけ、そのエージェントの依頼を出す。
  *
  * launchExtras は、起動の依頼の worktree と name を読む PC の印（互換の版 13 と同じ頃に足した）。古い PC は知らない欄を捨てて起こすので、スマホは印のある PC にだけ 2 つの欄を出す。
- * chat は、スマホの会話の頁（POST /m/chat）に答える PC の印である。Worker が版 13（PHONE_CHAT_MIN_WORKER_COMPAT）に届いたときだけ載せる。
- * input は設定「スマホからの送信を受ける」（phoneChatAccept）で、偽なら頁は読むだけにし、入力欄と中断を出さない。
+ * chat は、スマホの会話のページ（POST /m/chat）に答える PC の印である。Worker が版 13（PHONE_CHAT_MIN_WORKER_COMPAT）に届いたときだけ載せる。
+ * input は設定「スマホからの送信を受ける」（phoneChatAccept）で、偽ならページは読むだけにし、入力欄と中断を出さない。
  * 画像を送れる印は、PC が受けるようになってから chat に足す。
- * chat.agents は、会話の頁で受ける provider（PEER_CHAT_AGENT_PROVIDERS）。無い古い PC は Claude Code の会話だけを受ける。
+ * chat.agents は、会話のページで受ける provider（PEER_CHAT_AGENT_PROVIDERS）。無い古い PC は Claude Code の会話だけを受ける。
  */
 export type MobileCaps = { asks: boolean; images: boolean; effort: boolean; agents?: AgentKind[]; launchExtras?: boolean; chat?: { input: boolean; agents?: string[] } };
 
@@ -194,7 +194,7 @@ export type MobileCodexOptions = { version: string | null; verified: boolean; mo
 
 /**
  * スマホに渡す opencode のモデル 1 つ。id は `provider/model`、label は opencode の表示名、group はプロバイダーの表示名。
- * cost は費用の型、data はデータの扱い（分からなければ null）で、PC がモデルの小窓と同じ決め方で付ける。ツール呼び出しに対応しないモデルは載せない。
+ * cost は費用の型、data はデータの扱い（分からなければ null）で、PC がモデルのポップオーバーと同じ決め方で付ける。ツール呼び出しに対応しないモデルは載せない。
  */
 export type MobileModelOption = { id: string; label: string; group: string; cost: ModelCostKind; data: ModelDataUse | null };
 
@@ -294,7 +294,7 @@ export type MobileLaunchStatus = { id: string; status: 'pending' | 'claimed' | '
  * count は新しく要対応に入った会話の数で、2 以上なら「〈題〉ほか n 件」と出す。題と ID は先頭の 1 件のもの。
  * kind が 'unread' のときは notify_user の知らせで、題は会話の名前、body が本文、count はまとめた回数である（出し方は本文を使い、「ほか n 件」は付けない）。
  * kind が無いものは今までどおり入力待ちとして読む（古いスマホは kind と body を無視して入力待ちの文で出す）。
- * deviceId は通知を送った PC の ID（互換の版 13 と同じ頃に足した）。スマホは通知から会話の頁を開くとき、これで宛先の PC を決める。無ければ（古い PC）pcName で探す。
+ * deviceId は通知を送った PC の ID（互換の版 13 と同じ頃に足した）。スマホは通知から会話のページを開くとき、これで宛先の PC を決める。無ければ（古い PC）pcName で探す。
  */
 export type PhoneNotice = { title: string; pcName: string; sessionId: string; count: number; kind?: 'waiting' | 'unread'; body?: string; deviceId?: string };
 /** 通知の題と PC の名前の字数の上限。封じる前に切る。 */

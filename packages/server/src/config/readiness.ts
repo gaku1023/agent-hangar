@@ -15,7 +15,7 @@ import { findPlamoTranslate } from '../translate/plamo.ts';
 import { createNodeCheck, isFullPath, nodeBuildIssue, type NodeCheck } from './node.ts';
 
 // 準備の確かめ。
-// 設定画面の欄の下の検証と、ホームの帯の始める前の確認が、同じこの読み取りを使う。
+// 設定画面の欄の下の検証と、ホームのバナーの始める前の確認が、同じこの読み取りを使う。
 // ここは読むだけで、~/.claude も ~/.claude.json も書き換えない。
 
 /** 先頭の ~ だけをホームに直す。途中の ~ は名前の一部として残す。 */
@@ -185,10 +185,10 @@ export function createReadiness(o: ReadinessOptions): () => Promise<ReadinessDto
   };
   const nodeCheck = o.nodeCheck ?? createNodeCheck();
   /**
-   * 設定した Node を、殻（node.rs）と同じ条件で見る。
-   * 殻は nodePath を名前として PATH から引かず、manifest.json と同じメジャー版とアーキの Node だけを使う。
-   * それ以外に ✓ を付けると、画面では使えるように見えて、次の起動で殻はほかの Node を探す。
-   * 殻と CLI は ~ を展開しない。展開前の値が絶対パスでなければ、展開すれば実在しても ✗ にする。
+   * 設定した Node を、Rust 側（node.rs）と同じ条件で見る。
+   * Rust 側は nodePath を名前として PATH から引かず、manifest.json と同じメジャー版とアーキの Node だけを使う。
+   * それ以外に ✓ を付けると、画面では使えるように見えて、次の起動で Rust 側はほかの Node を探す。
+   * Rust 側と CLI は ~ を展開しない。展開前の値が絶対パスでなければ、展開すれば実在しても ✗ にする。
    */
   const nodeTool = async (raw: string): Promise<NodeCheckDto> => {
     const p = raw.trim();

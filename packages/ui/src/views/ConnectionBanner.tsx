@@ -5,10 +5,10 @@ import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
 
 /**
- * 接続が切れているあいだだけ降りてくる帯。
+ * 接続が切れているあいだだけ降りてくるバナー。
  * 健全なときは何も出さない。常に出ている報せは読まれなくなり、本当に出したい切断の瞬間まで素通りされるからである。
  * 文言はすべて presenter が組み立てていて、この View は状態を持たない。
- * 再接続が続けて失敗したら（hard）、同じ帯のまま濃い赤にして再起動を促す（初回と障害の B1）。
+ * 再接続が続けて失敗したら（hard）、同じバナーのまま濃い赤にして再起動を促す（初回と障害の B1）。
  */
 export function ConnectionBanner(props: ConnProps) {
   const emit = useEmit();
@@ -28,7 +28,7 @@ export function ConnectionBanner(props: ConnProps) {
           )
           : (
             <>
-              {/* 殻の無いブラウザからはアプリを起こし直せない。場所を写して、ログを自分で開けるようにする。 */}
+              {/* Rust 側の無いブラウザからはアプリを起こし直せない。場所を写して、ログを自分で開けるようにする。 */}
               <span>{t('conn.hard.browserHint', { path: DESKTOP_LOG_PATH })}</span>
               <CopyButton text={DESKTOP_LOG_PATH} name={t('conn.hard.logName')} label={t('conn.hard.copyLocation')} />
             </>

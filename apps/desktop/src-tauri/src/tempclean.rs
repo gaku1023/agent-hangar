@@ -68,7 +68,7 @@ pub fn sweep(temp: &Path, app_name: &str, current: &Version) -> Vec<PathBuf> {
         .collect()
 }
 
-/// 殻の起動で呼ぶ。Windows でだけ、`%TEMP%` の片付けを別の糸で行い、消したものを 1 行ずつ記録する。
+/// Rust 側の起動で呼ぶ。Windows でだけ、`%TEMP%` の片付けを別のスレッドで行い、消したものを 1 行ずつ記録する。
 pub fn sweep_in_background(info: &tauri::PackageInfo, log: fn(&str)) {
     if !cfg!(windows) {
         return;

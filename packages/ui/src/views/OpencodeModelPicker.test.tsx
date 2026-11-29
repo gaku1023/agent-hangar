@@ -29,7 +29,7 @@ function mount(over: Partial<OpencodeModelPickerProps> = {}) {
 }
 const list = () => screen.getByRole('listbox', { name: 'モデル' });
 
-describe('OpencodeModelPicker（モデルの小窓）', () => {
+describe('OpencodeModelPicker（モデルのポップオーバー）', () => {
   it('チップは名前を「モデル」で読ませ、値（選んだモデルの名前かデフォルト）を見せる', () => {
     mount({ value: 'opencode/big-pickle' });
     expect(screen.getByRole('button', { name: 'モデル' })).toHaveTextContent('Big Pickle');
@@ -149,7 +149,7 @@ describe('OpencodeModelPicker（モデルの小窓）', () => {
     expect(screen.getByRole('button', { name: '取得中…' })).toBeDisabled();
   });
 
-  it('「プロバイダーを管理…」は小窓を閉じて設定へ移ることを頼む', () => {
+  it('「プロバイダーを管理…」はポップオーバーを閉じて設定へ移ることを頼む', () => {
     const { open, props } = mount();
     open();
     fireEvent.click(screen.getByRole('button', { name: 'プロバイダーを管理…' }));

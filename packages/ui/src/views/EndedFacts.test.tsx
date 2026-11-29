@@ -14,7 +14,7 @@ const en = translator('en');
 const NOW = Date.UTC(2026, 9, 9, 3, 0, 0);
 const DAY = 86_400_000;
 
-const session = (p: Partial<SessionDto> = {}): SessionDto => (sessionDto({ providerSessionId: 'u', projectId: 'p1', name: '画像の遅延読み込み', cwd: '/w/web-shop', startedAt: NOW - 4 * DAY, lastActivityAt: NOW - 3 * DAY, hasTranscript: true, summary: { title: 't', oneLiner: 'o', body: '商品一覧の画像を遅延読み込みにした。', state: 'done', nextSteps: ['詳細の頁の画像にも同じ部品を使う'], source: 'post_hoc', sourceId: null, sourceModel: null, basedOnTurns: 11, updatedAt: NOW - 3 * DAY }, stats: { turns: 11, model: null, effort: null, filesChanged: 3, prUrl: 'https://github.com/o/r/pull/88', inputTokens: 12_000, outputTokens: 8_000, contextPercent: null, costUsd: 0.42 }, state: { status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: NOW - 3 * DAY, candidate: null }, ...p }));
+const session = (p: Partial<SessionDto> = {}): SessionDto => (sessionDto({ providerSessionId: 'u', projectId: 'p1', name: '画像の遅延読み込み', cwd: '/w/web-shop', startedAt: NOW - 4 * DAY, lastActivityAt: NOW - 3 * DAY, hasTranscript: true, summary: { title: 't', oneLiner: 'o', body: '商品一覧の画像を遅延読み込みにした。', state: 'done', nextSteps: ['詳細のページの画像にも同じ部品を使う'], source: 'post_hoc', sourceId: null, sourceModel: null, basedOnTurns: 11, updatedAt: NOW - 3 * DAY }, stats: { turns: 11, model: null, effort: null, filesChanged: 3, prUrl: 'https://github.com/o/r/pull/88', inputTokens: 12_000, outputTokens: 8_000, contextPercent: null, costUsd: 0.42 }, state: { status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: NOW - 3 * DAY, candidate: null }, ...p }));
 const art = (id: string, p: Partial<ArtifactCardProps> = {}): ArtifactCardProps => ({ id, title: `成果 ${id}`, description: null, icon: 'document', url: 'https://x', lastPublished: '3 日前', versionCount: 1, canOpenEditor: false, ...p });
 const input = (p: Partial<LeadInput> = {}): LeadInput => ({
   session: session(), now: NOW, gone: false, summaryPending: false, summaryError: null, artifacts: [art('a1')],
@@ -91,7 +91,7 @@ describe('見出しの下の 1 行のバッジ', () => {
     expect(within(facts()).queryByRole('region', { name: '変更したファイル' })).toBeNull();
   });
 
-  it('ファイルの行は、足した行と消した行（窓にある分だけ）、新規の印、サブエージェントの名を出し、押すと VS Code で開く', () => {
+  it('ファイルの行は、足した行と消した行（取得範囲にある分だけ）、新規の印、サブエージェントの名を出し、押すと VS Code で開く', () => {
     const m = mount();
     fireEvent.click(within(facts()).getByRole('button', { name: '変更したファイル 3' }));
     const panel = within(facts()).getByRole('region', { name: '変更したファイル' });
@@ -141,7 +141,7 @@ describe('要約のカード（S5）', () => {
     const c = within(card());
     expect(c.getByText('商品一覧の画像を遅延読み込みにした。')).toBeInTheDocument();
     expect(c.getByText('次のステップ')).toBeInTheDocument();
-    expect(c.getByText('詳細の頁の画像にも同じ部品を使う')).toBeInTheDocument();
+    expect(c.getByText('詳細のページの画像にも同じ部品を使う')).toBeInTheDocument();
     expect(c.getByText('進捗 完了、11 ターン時点')).toHaveAttribute('title', expect.stringMatching(/^作成元 事後、/));
     expect(c.queryByText(/^作成元/)).toBeNull();
   });

@@ -1,7 +1,7 @@
-// ほかの PC から来た文の知らせ（試作 peer-chat の 5B）を、本物の部品で出す頁（撮るとき用）。
+// ほかの PC から来た文の知らせ（試作 peer-chat の 5B）を、本物の部品で出すページ（撮るとき用）。
 // `npm run dev -w @agent-hangar/ui` のあと /preview/peerOrigin.html を開く。本番の bundle には入らない。
 // ?only=terminal|sidebar|setting で一つだけ出す（既定は全部）。?lang=en で英語。
-// 動かすときは window.__peer.dispatch({ type: 'peerChat.queue', ... }) か、頁のボタンで知らせを送る。例の値は作り物である。
+// 動かすときは window.__peer.dispatch({ type: 'peerChat.queue', ... }) か、ページのボタンで知らせを送る。例の値は作り物である。
 import { useReducer } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';

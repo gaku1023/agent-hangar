@@ -8,7 +8,7 @@
 .pane-slot { display: flex; min-width: 0; min-height: 0; flex-basis: 0; transition: flex-grow var(--dur) var(--ease-out); }
 /* 境目や角を掴んでいる間は切る。transition があると、ポインタに遅れて追いつくまで 150ms ほどかかる（右欄の .split-h と同じ）。reduced motion では --dur が 0 になり、動かない。 */
 .pane-node[data-dragging='true'] > .pane-slot { transition: none; }
-/* 境目。掴める帯は 8px で、見える線は乗せたときと掴んだときだけ出す。 */
+/* 境目。掴めるバナーは 8px で、見える線は乗せたときと掴んだときだけ出す。 */
 .pane-divider { flex: none; position: relative; z-index: 2; }
 .pane-divider:focus { outline: none; }
 .pane-divider[data-dir='row'] { width: 8px; cursor: col-resize; }
@@ -95,7 +95,7 @@
 .pane-drop-ghost { position: fixed; z-index: 71; pointer-events: none; padding: 4px 10px; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.94); box-shadow: var(--glass-drop); font-size: var(--fs-xs); display: flex; gap: 6px; align-items: center; transform: translate(10px, 10px); }
 /* 見出しは掴んで動かす。選択は始めない。 */
 .pane-head { user-select: none; }
-/* サイドバーの行を本体へ引いている間、元の行は薄くして席に残す。 */
+/* サイドバーの行を本体へ引いている間、元の行は薄くして位置に残す。 */
 .side-live-list .side-live-row[data-pane-drag] { opacity: 0.45; }
 
 /* ドラッグの表示は、出るとき少し縮みから戻る。 */

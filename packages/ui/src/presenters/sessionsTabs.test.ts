@@ -126,7 +126,7 @@ describe('presentSessionList のタブと平らな一覧（★）', () => {
     expect(ids({ projectId: 'deleted' }, store)).toEqual(['gone']);
     expect(ids({ projectId: 'alpha' }, store)).toEqual(['ok']);
   });
-  it('期間の帯に無い値（since:14d）は、チップと条件の行には出て、帯のための値はそのまま 14 日で持つ', () => {
+  it('期間のバーに無い値（since:14d）は、チップと条件の行には出て、バーのための値はそのまま 14 日で持つ', () => {
     const p = presentSessionList(withSearch({ text: '', filter: { days: 14 } }), scene(), NOW);
     expect(p.tokens).toEqual([{ key: 'days', token: 'since:14d' }]);
     expect(p.conditions).toEqual(['14 日']);

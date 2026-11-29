@@ -30,7 +30,7 @@ const openInfo = () => { fireEvent.click(screen.getByRole('button', { name: '詳
 
 describe('一覧の末尾に畳んだ非対話の会話', () => {
   const hl = (over: Partial<NonNullable<ProjectProps['headless']>> = {}) => ({ total: 3214, rows: [row('h1', { name: 'claude -p "list todo"' })], remaining: 3213, ...over });
-  it('開くまで行を描かず、開くとき（まだ読んでいなければ）先頭の頁を読む。件数は画面を開いたときに読む', () => {
+  it('開くまで行を描かず、開くとき（まだ読んでいなければ）先頭のページを読む。件数は画面を開いたときに読む', () => {
     const onAction = vi.fn();
     const background = vi.fn();
     const { container } = render(<ActionRoot onAction={onAction} background={background}><ProjectScreen {...props({ headless: hl({ rows: [], remaining: 3214 }) })} /></ActionRoot>);
@@ -383,7 +383,7 @@ describe('ProjectScreen の指示とメモリ', () => {
 
 });
 
-// 窓に収めた右パネル（A1 + B + C3 + D1）。節の見出しの左のシェブロンで折りたたみ、アーティファクトは新しい方から 3 件だけ出す。
+// ウィンドウに収めた右パネル（A1 + B + C3 + D1）。節の見出しの左のシェブロンで折りたたみ、アーティファクトは新しい方から 3 件だけ出す。
 const artN = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 'a' + (i + 1), title: '題名 a' + (i + 1), description: null, icon: 'chart' as const, url: 'https://claude.ai/code/artifact/a' + (i + 1), lastPublished: '1 分前', versionCount: 1, canOpenEditor: false }));
 const headOf = (name: RegExp) => screen.getByRole('heading', { name });
 // 見出しには ⓘ（説明）のボタンも並ぶので、折りたたみのボタンを名指しで取る。

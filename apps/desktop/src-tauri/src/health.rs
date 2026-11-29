@@ -21,10 +21,10 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
 /// 進まない時計を渡されても必ず終わるための歯止めである。
 const MAX_TRIES: u32 = 10_000;
 
-/// 殻が名乗る互換の版。同梱するサーバと同じ版である。
+/// Rust 側が名乗る互換の版。同梱するサーバと同じ版である。
 /// 正本は `packages/shared/src/compat.ts` の `COMPAT_VERSION` で、ここはその写しである。
-/// 片方だけ変えると `apps/desktop/test/config.test.ts` の「殻が名乗る互換の版」が落ちる。
-/// 殻は 4177 で動いている既存のサーバを、この版と同じ版を名乗るときだけ採る（`judge_existing`）。
+/// 片方だけ変えると `apps/desktop/test/config.test.ts` の「Rust 側が名乗る互換の版」が落ちる。
+/// Rust 側は 4177 で動いている既存のサーバを、この版と同じ版を名乗るときだけ採る（`judge_existing`）。
 pub const COMPAT_VERSION: u64 = 13;
 
 /// chunked 転送のボディを連結する。
@@ -92,7 +92,7 @@ pub fn http_get(addr: SocketAddr, path: &str, timeout: Duration) -> Option<(u16,
 }
 
 /// 見出しを足して GET する（`http_get` と同じ読み方）。
-/// 鍵の要る経路（通知の並び）を読むのに使う。見出しの名前と値は殻が決めたものだけを渡し、改行を含めない。
+/// 鍵の要る経路（通知の並び）を読むのに使う。見出しの名前と値は Rust 側が決めたものだけを渡し、改行を含めない。
 pub fn http_get_with(
     addr: SocketAddr,
     path: &str,
@@ -207,7 +207,7 @@ pub enum Existing {
 /// `/health` の応答から、既存のサーバを採るかを決める。
 /// hangar の応答（`is_healthy`）でなければ、版を問わずに「居ない」とする。
 /// `compat` が無いか、0 以上の整数として読めない応答は、版 0 として読む（`packages/shared/src/compat.ts` の `parseCompat` と同じ）。
-/// 比べ方は一致である。版の違うサーバの UI を出すと、殻とサーバの合図（起動の進み具合、殻の命令）が食い違っても気付けない。
+/// 比べ方は一致である。版の違うサーバの UI を出すと、Rust 側とサーバの合図（起動の進み具合、Rust 側の命令）が食い違っても気付けない。
 pub fn judge_existing(status: u16, body: &str, ours: u64) -> Existing {
     if !is_healthy(status, body) {
         return Existing::Absent;
@@ -262,7 +262,7 @@ pub struct Boot {
 }
 
 /// `/health` の応答から起動の進み具合を読む。hangar の応答でなければ None。
-/// `ready` を真偽値で持たない応答も None にする。殻が採るのは互換の版の合うサーバだけで、それは必ず `ready` を持つ。
+/// `ready` を真偽値で持たない応答も None にする。Rust 側が採るのは互換の版の合うサーバだけで、それは必ず `ready` を持つ。
 /// 数は信用せず、整数でなければ 0、済んだ数が全体を超えれば全体に丸める。知らない段階は Idle にする。
 pub fn boot_state(status: u16, body: &str) -> Option<Boot> {
     if !is_healthy(status, body) {
@@ -515,7 +515,7 @@ mod tests {
     }
 
     /// `ready` を真偽値で持たない応答（進み具合を載せる前の古いサーバなど）は読まない。
-    /// 殻は互換の版の合うサーバだけを採り、それは必ず `ready` を持つ。
+    /// Rust 側は互換の版の合うサーバだけを採り、それは必ず `ready` を持つ。
     #[test]
     fn boot_state_does_not_read_a_response_without_ready() {
         assert_eq!(boot_state(200, r#"{"ok":true,"version":"1.2.3"}"#), None);
@@ -847,7 +847,7 @@ mod tests {
         }
     }
 
-    /// hangar でない相手は、版を問う前に「居ない」とする。殻は採らずに、同梱のサーバを起こしにいく。
+    /// hangar でない相手は、版を問う前に「居ない」とする。Rust 側は採らずに、同梱のサーバを起こしにいく。
     #[test]
     fn judge_existing_treats_another_program_as_absent() {
         assert_eq!(

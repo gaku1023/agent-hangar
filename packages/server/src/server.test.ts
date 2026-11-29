@@ -766,7 +766,7 @@ describe('終了の受け口', () => {
 
   it('起動が終わる前に SIGTERM が来ても close() が走る', async () => {
     // /health は startServer の解決より早く 200 を返し、.app はそれを準備完了の合図にしている。
-    // 解決を待ってから受け口を立てると、その窓で届いた信号が close() を 1 行も走らせずにプロセスを殺す。
+    // 解決を待ってから受け口を立てると、その期間で届いた信号が close() を 1 行も走らせずにプロセスを殺す。
     const h = host();
     let closed = 0;
     let ready: (s: { close(): Promise<void> }) => void = () => {};

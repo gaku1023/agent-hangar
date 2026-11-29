@@ -48,7 +48,7 @@ describe('presentAccount', () => {
     expect([first.auth, first.loggedIn]).toEqual(['running', false]);
     expect(view({ loginRunning: true, auth: null }).loggedIn).toBe(false);
   });
-  it('計器：80 以上は high、resets は resetsLabel の文、値の無い窓は null', () => {
+  it('計器：80 以上は high、resets は resetsLabel の文、値の無い期間は null', () => {
     const v = view({ usage: { fiveHour: { usedPercent: 82, resetsAt: NOW + 3 * HOUR }, sevenDay: { usedPercent: 41, resetsAt: NOW + 30 * HOUR }, updatedAt: NOW - MIN } });
     expect(v.fiveHour).toEqual({ percent: 82, high: true, resets: resetsLabel(NOW + 3 * HOUR, NOW) });
     expect(v.sevenDay).toEqual({ percent: 41, high: false, resets: resetsLabel(NOW + 30 * HOUR, NOW) });
@@ -69,7 +69,7 @@ describe('presentAccount', () => {
     expect(view({ usage: usage(79, HOUR + MIN) }).note).toEqual({ tone: 'stale', text: '1 時間前の値' });
     expect(view({ usage: usage(79, 26 * HOUR) }).note).toEqual({ tone: 'stale', text: '1 日前の値' });
   });
-  it('戻る時刻を過ぎた窓は 0% で、戻る時刻は出さない。上限の注記も出さず、古い値の注記だけ残る', () => {
+  it('戻る時刻を過ぎた期間は 0% で、戻る時刻は出さない。上限の注記も出さず、古い値の注記だけ残る', () => {
     const v = view({ usage: { fiveHour: { usedPercent: 85, resetsAt: NOW - 2 * HOUR }, sevenDay: { usedPercent: 41, resetsAt: NOW + 30 * HOUR }, updatedAt: NOW - 3 * HOUR } });
     expect(v.fiveHour).toEqual({ percent: 0, high: false, resets: null });
     expect(v.sevenDay).toEqual({ percent: 41, high: false, resets: resetsLabel(NOW + 30 * HOUR, NOW) });

@@ -178,7 +178,7 @@ describe('見出しの段（A1、C1）', () => {
     expect(buttons[0]).toHaveClass('btn-primary');
     expect(screen.getAllByText('ONE')).toHaveLength(1);
   });
-  it('見出しの下に、情報の行を置かない（属性は (i)、いまの値は帯、終わった後は冒頭の 1 枚へ移った）', () => {
+  it('見出しの下に、情報の行を置かない（属性は (i)、いまの値はバー、終わった後は冒頭の 1 枚へ移った）', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} /></ActionRoot>);
     expect(container.querySelector('.session-info')).toBeNull();
   });
@@ -233,7 +233,7 @@ describe('見出しの段（A1、C1）', () => {
     expect(resume).toHaveAttribute('title', 'トランスクリプトがありません');
     expect(resume).toHaveAccessibleDescription('トランスクリプトがありません');
   });
-  it('主の操作の名前は .btn-label に入れ、狭い窓では見出しの行（PageHeading の fitRow）が印だけに縮められる', () => {
+  it('主の操作の名前は .btn-label に入れ、狭いウィンドウでは見出しの行（PageHeading の fitRow）が印だけに縮められる', () => {
     render(<ActionRoot onAction={() => {}}><SS {...base} /></ActionRoot>);
     expect(screen.getByRole('button', { name: '再開' }).querySelector(':scope > .btn-label')).toHaveTextContent('再開');
   });
@@ -436,7 +436,7 @@ describe('SessionScreen（実行中）', () => {
     expect([...side.children].map((c) => c.className.split(' ')[0])).toEqual(['toc-slot-head', 'now-card', 'toc-pane']);
     expect(within(side as HTMLElement).getByRole('region', { name: 'セッションの現在の状態' })).toBeInTheDocument();
   });
-  it('開いている会話のカードの帯は、見出しの下のタブの列の上（目次の左の列）に出て、見出しの上には出ない', () => {
+  it('開いている会話のカードのバーは、見出しの下のタブの列の上（目次の左の列）に出て、見出しの上には出ない', () => {
     const ask = { sessionId: 's1', row: { askId: 'a1', askKind: 'permission' as const, title: '許可', reason: null, header: null, input: 'ls', options: [{ key: 'once', label: '1 回だけ許可' }], multi: false, allowText: false, secret: false, textKind: null, min: null, max: null, answered: null, hostOnly: null, pending: false, locked: false } };
     const { container } = render(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} ask={ask} /></TerminalHostContext.Provider></ActionRoot>);
     const band = container.querySelector('.ask-band')!;
@@ -465,7 +465,7 @@ describe('SessionScreen（実行中）', () => {
     expect(document.querySelector('.session-hero .nc-note')).toBeNull();
   });
   it('目次のターンを押すと、跳べるエージェント（Claude Code）だけ左のターミナルを跳ばす', () => {
-    // opencode の画面に Claude Code の跳び方のキー（ctrl+o など）を送ると、opencode の別の小窓が開く。
+    // opencode の画面に Claude Code の跳び方のキー（ctrl+o など）を送ると、opencode の別のポップオーバーが開く。
     // 跳べないエージェントでは run を渡さず、終わった会話と同じく、目次のターンを開くだけにする。
     const turnRows = [{ seq: 0, when: '10:00', text: 'hi', head: 'hi', tools: 0, open: false, band: [] }, { seq: 5, when: '10:05', text: 'next', head: 'next', tools: 0, open: false, band: [] }];
     const claude = withHost(<SS {...running} turnRows={turnRows} turnsComplete />);
@@ -487,7 +487,7 @@ describe('SessionScreen（実行中）', () => {
     expect(document.querySelector('.live-divider')).toBeNull();
     expect(screen.queryByRole('separator')).toBeNull();
   });
-  it('実行中も終わった後も、画面は窓の残りの高さを受け取る縦の器（session-screen）になる', () => {
+  it('実行中も終わった後も、画面はウィンドウの残りの高さを受け取る縦の器（session-screen）になる', () => {
     withHost(<SessionScreen {...running} />);
     expect(document.querySelector('.screen')).toHaveClass('session-screen');
     cleanup();
@@ -503,7 +503,7 @@ describe('SessionScreen（実行中）', () => {
     expect(b.container.querySelector('.c-body > .toc-slot .toc-pane')).not.toBeNull();
     expect(tocCols(b.container)).toBe('minmax(0, 1fr) 240px');
   });
-  it('実行中に右の欄を閉じたら、列ごと 0px にし（本体が右端まで広がる）、「目次 N」のバッジをタブの帯の右端に出す', () => {
+  it('実行中に右の欄を閉じたら、列ごと 0px にし（本体が右端まで広がる）、「目次 N」のバッジをタブバーの右端に出す', () => {
     withHost(<SS {...running} transcriptOpen={false} />);
     expect((document.querySelector('.c-body') as HTMLElement).style.gridTemplateColumns).toBe('minmax(0, 1fr) 0px');
     const open = screen.getByRole('button', { name: /目次 104/ });
@@ -517,7 +517,7 @@ describe('SessionScreen（実行中）', () => {
     expect((document.querySelector('.c-body') as HTMLElement).style.gridTemplateColumns).toBe('minmax(0, 1fr) 0px');
     expect(document.querySelector('.toc-pane')).toBeNull();
   });
-  it('開いている間は、畳むボタンを右の列の頭の行（タブの列と同じ高さ）の右端に置き、カードにも目次の見出しにもタブの帯にも出さない', () => {
+  it('開いている間は、畳むボタンを右の列の頭の行（タブの列と同じ高さ）の右端に置き、カードにも目次の見出しにもタブバーにも出さない', () => {
     withHost(<SS {...running} />);
     const close = screen.getByRole('button', { name: '右パネルを閉じる' });
     const head = close.closest('.toc-slot-head')!;
@@ -560,7 +560,7 @@ describe('SessionScreen（実行中）', () => {
     withHost(<SS {...running} transcriptOpen={false} />);
     expect(screen.queryByText('hi')).toBeNull();
   });
-  describe('狭い窓（目次をバッジに畳む）', () => {
+  describe('狭いウィンドウ（目次をバッジに畳む）', () => {
     let restore: () => void = () => {};
     beforeEach(() => {
       const original = window.matchMedia;
@@ -581,7 +581,7 @@ describe('SessionScreen（実行中）', () => {
       expect(document.querySelector('.toc-slot')).toHaveAttribute('data-drawer', 'true');
       expect(document.querySelector('.toc-pane .turn-row')).not.toBeNull();
       expect(onAction).not.toHaveBeenCalled();
-      // 上乗せの頭の行（「目次 N」のバッジがあった場所）のボタンで閉じる。狭い窓ではキーの表示を添えない。
+      // 上乗せの頭の行（「目次 N」のバッジがあった場所）のボタンで閉じる。狭いウィンドウではキーの表示を添えない。
       const close = screen.getByRole('button', { name: '右パネルを閉じる' });
       expect(close.closest('.toc-slot-head')).not.toBeNull();
       expect(close.closest('.toc-slot-head')).not.toHaveTextContent('⌘J');
@@ -683,7 +683,7 @@ describe('SessionScreen（実行中）', () => {
     expect(screen.getByRole('button', { name: '再開' })).toBeEnabled();
     expect(menu().queryByRole('menuitem', { name: /^停止/ })).toBeNull();
   });
-  it('分割の指定があれば 2 つのターミナルを並べ、帯は 1 つだけ置く', () => {
+  it('分割の指定があれば 2 つのターミナルを並べ、バナーは 1 つだけ置く', () => {
     withHost(<SS {...running} canSplit split={{ left: 'r1', right: 't1' }} />);
     expect(screen.getByTestId('split')).toBeInTheDocument();
     expect(screen.getAllByTestId(/^term-/)).toHaveLength(2);
@@ -708,7 +708,7 @@ describe('ターミナルの知らせ（F1）', () => {
     fireEvent.click(right.getByRole('button', { name: '再接続' }));
     expect(h.reconnect).toHaveBeenCalledWith('t1');
   });
-  it('目次から跳ばしている間は、Claude の枠の上端に帯と「最新へ戻る」を出す', () => {
+  it('目次から跳ばしている間は、Claude の枠の上端にバナーと「最新へ戻る」を出す', () => {
     const onAction = withHost(<SS {...running} canSplit split={{ left: 'r1', right: 't1' }} transcriptBand={{ when: '12:09' }} />);
     const left = within(screen.getByTestId('term-r1'));
     expect(left.getByText('トランスクリプト表示中')).toBeInTheDocument();
@@ -717,12 +717,12 @@ describe('ターミナルの知らせ（F1）', () => {
     fireEvent.click(left.getByRole('button', { name: /最新へ移動/ }));
     expect(onAction).toHaveBeenCalledWith({ type: 'turn.latest', sessionId: 's1', runId: 'r1' });
   });
-  it('ほかの PC から来た文の帯と通知は、Claude の枠にだけ出し、シェルの枠には出さない', () => {
+  it('ほかの PC から来た文のバナーと通知は、Claude の枠にだけ出し、シェルの枠には出さない', () => {
     withHost(<SS {...running} canSplit split={{ left: 'r1', right: 't1' }} peerOrigin={{ band: 'Mac から 1 件を預かっています。止まったら渡します', flash: null }} />);
     expect(within(screen.getByTestId('term-r1')).getByTestId('peer-band')).toBeInTheDocument();
     expect(within(screen.getByTestId('term-t1')).queryByTestId('peer-band')).toBeNull();
   });
-  it('帯が出ていても、枠の中の Esc は横取りせずに Claude へ渡す', () => {
+  it('バナーが出ていても、枠の中の Esc は横取りせずに Claude へ渡す', () => {
     // Esc は Claude の中断に要る。
     // 利用者が xterm で自分で transcript を抜けた後に横取りすると、中断が「最新へ」に化けて失われる。
     const onAction = withHost(<SS {...running} transcriptBand={{ when: '12:09' }} />);
@@ -1007,7 +1007,7 @@ describe('SessionScreen の読む面の印', () => {
     expect(sheet!.querySelector('.tr')).not.toBeNull();
     expect(sheet).toContainElement(screen.getByLabelText('思考を表示'));
   });
-  // 画面は縦の flex で窓の残りを取る。
+  // 画面は縦の flex でウィンドウの残りを取る。
   // 本体の段がその残りを受け取る印。
   it('画面の器と、残りの高さを受け取る段に印を付ける', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><SS {...base} /></ActionRoot>);
@@ -1079,7 +1079,7 @@ describe('SessionScreen（英語）', () => {
     expect(screen.getByRole('note')).toHaveTextContent('Claude Code retention period (30 days)');
     expect(screen.getByRole('button', { name: 'Extend retention period…' })).toBeInTheDocument();
   });
-  it('実行中の画面：タブ、案内、ターミナルの帯と切断のカードが英語で出る', () => {
+  it('実行中の画面：タブ、案内、ターミナルのバナーと切断のカードが英語で出る', () => {
     const h: TerminalHost = { ...host, status: (id) => (id === 't1' ? 'closed' : 'connected'), link: (id) => (id === 't1' ? { retryAt: Date.now() + 5000, dropped: true, gaveUp: false, detached: false } : { retryAt: null, dropped: false, gaveUp: false, detached: false }) };
     const props = enProps({ live: 'busy', run: { id: 'r1', kind: 'start', alive: true, started: '1 minute ago' }, selectedTab: 'r1', canSplit: true, split: { left: 'r1', right: 't1' }, trustHint: true, transcriptBand: { when: '12:09' },
       tabs: [{ id: 'r1', title: 'Claude', kind: 'agent', selected: true, closable: false }, { id: 't1', title: 'Shell 1', kind: 'shell', selected: false, closable: true }] });

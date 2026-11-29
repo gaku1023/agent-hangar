@@ -209,7 +209,7 @@ export function bootHttp(p: {
     // 再開できる会話か（orchestrator/resumable.ts）。Claude Code は本文の写しがあるとき、Codex と opencode は相手の会話の id があるとき。
     resumable: (id) => orchestratorResumable(db, id),
   });
-  // 見張りの状態（止まった、切り替え中）が変わったら、全部の画面へ配る。柱のメニューと上端の棒が読む。
+  // 見張りの状態（止まった、切り替え中）が変わったら、全部の画面へ配る。パネルのメニューと上端の棒が読む。
   orchestrator.onState((state) => { delivery.hub.broadcast({ type: 'orchestrator.state', state }); });
   // 統括の文脈が太ったら、送り込みの側が idle を見て、新しい会話への切り替え（reason auto）を頼む（docs/design.md「統括」の太ったとき）。
   p.orchestratorFeed?.feed.bindFresh(() => orchestrator.fresh('auto').ok);

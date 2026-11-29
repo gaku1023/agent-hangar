@@ -26,11 +26,11 @@ import { presentOpencodeVersionCard, type OpencodeVersionCardProps } from './ope
 export type WaitingCardProps = { sessionId: string; name: string; waited: string; question: string | null; reason: 'permission' | 'reset' | null; ask: { tool: string; input: string } | null };
 /**
  * 右下に積む知らせ。
- * waiting は入力待ちのカードで、古いものが上、新しいものが下（窓の角に近い側）に来る。
+ * waiting は入力待ちのカードで、古いものが上、新しいものが下（ウィンドウの角に近い側）に来る。
  * ホームと、そのセッション自身の画面では、その件のカードは出さない（shownOnScreen）。
  * more は並べきれなかった入力待ちの数で、ホームへの案内に使う。
  * toasts は操作の結果（保存しました、コピーしました）と、操作の失敗である。
- * 戻る時刻の通知カード、通知の誘い、保持期間の帯、互換の知らせは右下に積まない。戻る時刻はホームの帯に、通知の誘いは始める前の確認に、残りはヘッダーの注意の行にある（presenters/notices.ts）。
+ * 戻る時刻の通知カード、通知の誘い、保持期間のバナー、互換の知らせは右下に積まない。戻る時刻はホームのバナーに、通知の誘いは始める前の確認に、残りはヘッダーの注意の行にある（presenters/notices.ts）。
  * blocked は、確認や入力のあるダイアログが開いていてカードを押せないことを表す。
  * 押しても Mediator が画面を移さないので、押せないように見せる。
  * arrived は、同期で他の PC から届いたプロジェクトの通知カード（設計書 2.11.5）で、count は、いまも届いたままのものの数である。0 なら null で、通知カードは出さない。
@@ -74,7 +74,7 @@ function presentOpenPrompts(state: State, store: Store, t: Translate): Record<st
 export type ContextShortCardProps = { sessionId: string; fix: { text: string; startedAt: number | null } | null; done: boolean };
 
 /**
- * この画面が起こした準備を先に出す。無ければ、ほかから起こした準備（MCP の create_session、ほかの窓）のうち、
+ * この画面が起こした準備を先に出す。無ければ、ほかから起こした準備（MCP の create_session、ほかのウィンドウ）のうち、
  * 会話に結び付いて段が動いている最新のものを同じ通知カードで出す。MCP の起動は準備を待たずに返るので、進みはここでしか見えない（#545）。
  */
 function presentPrepProgress(state: State, store: Store, t: Translate): PrepProgressCardProps | null {
@@ -104,7 +104,7 @@ function presentModelMissings(state: State, store: Store): ModelMissingCardProps
     // 会話のモデルが provider/model で分かり、文から取れた名前と合うときだけ使う（合わなければ、文の名前のまま出す）。
     const ref = known && known.includes('/') && (!c.model || known.endsWith(`/${c.model}`)) ? known : c.model ?? '';
     const provider = ref.includes('/') ? ref.slice(0, ref.indexOf('/')) : '';
-    // 表示名は小窓のまとまりの見出しと同じ順（手書きの表、opencode の一覧、ID）。一覧は小窓を開くまで無いことがある。
+    // 表示名はポップアップのまとまりの見出しと同じ順（手書きの表、opencode の一覧、ID）。一覧はポップアップを開くまで無いことがある。
     const name = (provider ? providerFactOf(provider).name : null) ?? providers.find((p) => p.id === provider)?.name ?? (provider || 'opencode');
     return { sessionId: c.sessionId, model: ref, name, projectId: s?.projectId ?? null };
   });
@@ -150,7 +150,7 @@ const SHOWN = 3;
 
 /**
  * いま見ている画面が、その入力待ちを既に知らせているか。
- * ホームは「要対応」のカードが、そのセッション自身の画面は端末の縁の灯と端末そのものが言っている。
+ * ホームは「要対応」のカードが、そのセッション自身の画面は端末の枠線の灯と端末そのものが言っている。
  * 同じ件を右下にも積むと、一覧や右の欄を覆うだけになる。ほかの画面では今までどおり出す。
  */
 function shownOnScreen(state: State, sessionId: string): boolean {

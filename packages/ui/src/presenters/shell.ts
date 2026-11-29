@@ -57,16 +57,16 @@ export type HeaderAccountProps = { shown: AccountView; /** 顔に出すアカウ
  * visible が偽なのは、状態がまだ届いていない間だけである。同期を使っていない端末は、state が off で「同期オフ」と言う。
  */
 export type SyncProps = { visible: boolean; state: SyncStateKind; label: string; title: string; pending: string | null; sweepPending: string | null; skipped: string | null; /** quota は Cloudflare の上限で退いている、user は利用者が止めた。 */ reason: 'quota' | 'user' | null; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; /** 設定の同期のバッジ（確認の件数と、自動で入った件数）。0 件のバッジは null。 */ badge?: SyncBadgeProps };
-/** 切れているあいだだけ出す帯。つながっている間は visible が false で、文言も空である。 */
+/** 切れているあいだだけ出すバナー。つながっている間は visible が false で、文言も空である。 */
 /**
- * 切断の帯。
- * hard は再接続が続けて失敗し、待っても戻らないと見た状態で、帯は同じ場所のまま濃い赤にして再起動を促す。
- * desktop は殻の中かどうかで、殻があれば「ログを開く」「再起動」を、無ければログの場所のコピーと文を出す。
+ * 切断のバナー。
+ * hard は再接続が続けて失敗し、待っても戻らないと見た状態で、バナーは同じ場所のまま濃い赤にして再起動を促す。
+ * desktop はデスクトップアプリの中かどうかで、デスクトップアプリがあれば「ログを開く」「再起動」を、無ければログの場所のコピーと文を出す。
  */
 export type ConnProps = { visible: boolean; staleLabel: string; retryLabel: string; hard: boolean; desktop: boolean };
-/** 殻とサーバがともに書くログ。殻の中でもブラウザでも同じ場所を言う。 */
+/** Rust 側とサーバがともに書くログ。デスクトップアプリの中でもブラウザでも同じ場所を言う。 */
 export const DESKTOP_LOG_PATH = '~/.agent-hangar/desktop.log';
-/** 帯を強い形に切り替えるまでに許す、再接続の失敗の回数。 */
+/** バナーを強い形に切り替えるまでに許す、再接続の失敗の回数。 */
 export const HARD_AFTER_FAILURES = 3;
 /**
  * newSession はヘッダーの新規ボタンで開くダイアログの、最初の選択である。
@@ -80,7 +80,7 @@ const peerInOf = (store: Store, id: string, t: Translate): { peerIn?: PeerOrigin
  * サイドバーの「実行中」の 1 行。waited は入力待ちのときだけ（「待ち 4 分」）。current はいま見ているセッション。
  * reason は止まっている理由で、点を盾（許可待ち）か砂時計（使用制限）に替える。waited も「許可待ち 4 分」、リセットの時刻（16:50）、「リセット済み」に替える。
  * aside は裏だけ動いていること。丸を薄いオレンジにするだけで、名前の横に語は添えない（利用者の決定）。
- * menu は行の右クリックと . で開くセッションのメニュー（1A）。一覧とホームの帯と同じものである。
+ * menu は行の右クリックと . で開くセッションのメニュー（1A）。一覧とホームのバナーと同じものである。
  */
 export type SideLiveRow = {
   /** ほかの PC で動いている会話で、その PC が黙っている（lock.stale）。点を輪にする。 */
@@ -118,7 +118,7 @@ export type SideLiveRow = {
 /** 「実行中」のグループ。key はプロジェクトの id で、未分類は空の文字列。waiting は入力待ちの行の数（畳んだ見出しに出す）。 */
 /**
  * seats は、覚えた並びにあるこのプロジェクトの会話の id を並びの順にしたもの（止まった会話も含む）。
- * グループを動かすときは、これをグループの順につないで覚え直す。止まった会話の席も動かさないと、グループの順が戻ってしまうからである。
+ * グループを動かすときは、これをグループの順につないで覚え直す。止まった会話の位置も動かさないと、グループの順が戻ってしまうからである。
  * 無ければ（試験の形など）、動いている行だけを動かす。
  */
 export type SideLiveGroup = { key: string; name: string; open: boolean; waiting: number; rows: SideLiveRow[]; seats?: string[] };
@@ -136,11 +136,11 @@ const wokenFresh = (state: State, id: string, now: number): boolean => state.wak
 export type SideLiveProps = { count: number; ids: string[]; rows: SideLiveRow[]; groups: SideLiveGroup[];
   /** ピン留めした会話（留めた順）。止まっていても並べ、グループと count と ids には入れない。一覧の上の固定の段に置く。 */
   pins: SideLiveRow[] };
-export type ShellProps = { approvals: DeleteApprovalRow[]; /** 統括の柱。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括の柱の幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget };
+export type ShellProps = { approvals: DeleteApprovalRow[]; /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget };
 
 /**
- * 切れているあいだの帯。
- * connecting では出さない。最初の接続は読み込み中の画面が担っていて、そこに帯を重ねても言うことが増えないからである。
+ * 切れているあいだのバナー。
+ * connecting では出さない。最初の接続は読み込み中の画面が担っていて、そこにバナーを重ねても言うことが増えないからである。
  * 言うのは「WebSocket の状態」ではなく、その結果である「画面がいつのまま止まっているか」と「次にいつ試すか」の 2 つにする。
  */
 function connProps(state: State, store: Store, now: number): ConnProps {
@@ -242,9 +242,9 @@ const footDefs = (t: Translate): NavDef[] => [
  * 覚えた並びにまだ無いもの（いま動き始めたもの）は、始めた順で末尾に置く。Mediator が同じ順で並びに書き足すので（sidebar.ts の sidebarLiveStep）、書き足す前と後で行は動かない。
  * 入力待ちになっても行は動かさない。待ちは色と太字と待った時間で知らせる。
  * 行はプロジェクトごとのグループに分ける。グループの中は並びの順である。
- * グループの順は、覚えた並びの中でそのプロジェクトの会話が先に出てくる順で、止まった会話の席も数える。
- * 動いている行だけで決めると、先頭の会話を止めたときに、グループが次の行の席まで下がってほかのグループと入れ替わるためである（再開すると戻る）。
- * グループの順を別に持たない。グループを動かしたときは、止まった会話の席も含めてつないだ並び（seats）を sidebar.order で覚え直す（views/Sidebar.tsx）。
+ * グループの順は、覚えた並びの中でそのプロジェクトの会話が先に出てくる順で、止まった会話の位置も数える。
+ * 動いている行だけで決めると、先頭の会話を止めたときに、グループが次の行の位置まで下がってほかのグループと入れ替わるためである（再開すると戻る）。
+ * グループの順を別に持たない。グループを動かしたときは、止まった会話の位置も含めてつないだ並び（seats）を sidebar.order で覚え直す（views/Sidebar.tsx）。
  * 行の数に上限は無く、入りきらない分は節の中でスクロールする。
  */
 function sideLive(state: State, store: Store, now: number): SideLiveProps {
@@ -396,7 +396,7 @@ function limitTimes(t: Translate, list: SessionDto[], now: number): Pick<UsagePr
 
 const gaugePercent = (g: AccountGauge | null): number | null => g?.percent ?? null;
 
-/** Codex の枠。リセット済みの窓は 0% に読む（usageAt）。使用制限で止まった会話の時刻は Claude の枠のものなので付けない。 */
+/** Codex の枠。リセット済みの期間は 0% に読む（usageAt）。使用制限で止まった会話の時刻は Claude の枠のものなので付けない。 */
 function codexUsage(t: Translate, c: AgentUsageDto, now: number): UsageProps {
   const u = usageAt(c, now);
   return { fiveHour: u.fiveHour?.usedPercent ?? null, sevenDay: u.sevenDay?.usedPercent ?? null, fiveHourResets: resetsLabel(u.fiveHour?.resetsAt ?? null, now), sevenDayResets: resetsLabel(u.sevenDay?.resetsAt ?? null, now), updatedLabel: u.updatedAt === null ? null : relativeTime(t, u.updatedAt, now), agent: { key: 'codex' } };

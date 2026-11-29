@@ -70,7 +70,7 @@ describe('presentProjectCandidates（フォルダの中から）', () => {
     ]);
     expect(b.rows.map((r) => r.note)).toEqual([null, null, null, null]);
   });
-  it('親そのものがプロジェクトの中なら、帯で 1 回だけ言い、同じプロジェクトの中の行には添えない', () => {
+  it('親そのものがプロジェクトの中なら、バナーで 1 回だけ言い、同じプロジェクトの中の行には添えない', () => {
     const mono = { projectId: 'p2', name: 'agent-hangar', path: '/Users/me/src/agent-hangar' };
     const b = browse(withChildren({ parent: '/Users/me/src/agent-hangar/packages', enclosing: mono, children: [child('ui', { git: false, enclosing: mono })] }));
     expect(b.band).toBe('agent-hangar');

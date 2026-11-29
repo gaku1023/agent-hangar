@@ -1,4 +1,4 @@
-/* 準備の確かめの見た目。設定画面の欄の下の検証が使う。ホームの帯の確認は home.css（.drawer[data-group='readiness']）。 */
+/* 準備の確かめの見た目。設定画面の欄の下の検証が使う。ホームのバナーの確認は home.css（.drawer[data-group='readiness']）。 */
 /* 値の正本は試作 docs/superpowers/specs/2026-10-01-ux-refresh/settings-layout.html。 */
 
 /* ターミナルで打つコマンドの行（設定の D1）。薄い地のコードと、右端のコピー。 */

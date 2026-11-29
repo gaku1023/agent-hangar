@@ -39,14 +39,14 @@ describe('unresolvedKind', () => {
   });
 });
 
-describe('presentUnresolved（帯の 4 つ目の錠剤）', () => {
+describe('presentUnresolved（バナーの 4 つ目の錠剤）', () => {
   it('この PC で場所が消えたものだけを数える。他の PC から届いただけのものは数えない', () => {
     const g = presentUnresolved(storeOf([missing('a'), elsewhere('b'), elsewhere('c'), elsewhere('d'), project('e')]), ja)!;
     expect(g.count).toBe(1);
     expect(g.rows.map((r) => r.key)).toEqual(['unresolved:a']);
   });
 
-  it('届いただけのものしか無いときは、群を出さない（帯が消えなくならない）', () => {
+  it('届いただけのものしか無いときは、群を出さない（バナーが消えなくならない）', () => {
     expect(presentUnresolved(storeOf([elsewhere('a'), elsewhere('b'), elsewhere('c')]), ja)).toBeNull();
     expect(presentUnresolved(storeOf([]), ja)).toBeNull();
   });
@@ -113,7 +113,7 @@ describe('presentSameFolder（同じフォルダのプロジェクトの群）',
     expect(presentSameFolder(storeOf([project('a'), project('b')]), ja)).toBeNull();
     expect(presentSameFolder(storeOf([project('a', { sameFolder: { projectId: 'b', name: 'b' }, path: null })]), ja)).toBeNull();
   });
-  it('ホームの帯では、場所の不明なプロジェクトの次に並ぶ', () => {
+  it('ホームのバナーでは、場所の不明なプロジェクトの次に並ぶ', () => {
     const store = storeOf([missing('lost'), project('p-mac', { path: '/w/shop' }), dup('p-win', 'p-mac')]);
     expect(presentHomeScreen(initialState(), store, 1).band.groups.map((g) => g.id)).toEqual(['unresolved', 'sameFolder']);
   });

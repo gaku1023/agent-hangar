@@ -1,4 +1,4 @@
-// Paused のダイアログ（PauseDialog）の、起こす条件（#563 A4）を撮るための頁。
+// Paused のダイアログ（PauseDialog）の、起こす条件（#563 A4）を撮るためのページ。
 // `npm run dev -w @agent-hangar/ui` のあと /preview/pause.html
 // 本番の bundle には入らない。
 // 値はすべて作り物である。

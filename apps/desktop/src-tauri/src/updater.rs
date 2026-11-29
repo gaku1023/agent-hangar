@@ -1,8 +1,8 @@
 //! アプリの自動更新（段 5-4）。
 //! 更新は「知らせて、押して入れる」で、勝手には入れない。
-//! 頁（UI）が `update_check`、`update_download`、`update_install` を順に呼び、取得の最中は `update_status` で進みを読む。
+//! ページ（UI）が `update_check`、`update_download`、`update_install` を順に呼び、取得の最中は `update_status` で進みを読む。
 //! 目録（latest.json）は GitHub の Release の最新から引き、更新物は tauri.conf.json の公開鍵（minisign）で確かめる。
-//! ここには、命令の間で持ち回る状態（段の移り方の `Flow`）と、頁へ返す形と、失敗の分け方だけを置く。命令そのものは lib.rs にある。
+//! ここには、命令の間で持ち回る状態（段の移り方の `Flow`）と、ページへ返す形と、失敗の分け方だけを置く。命令そのものは lib.rs にある。
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -21,7 +21,7 @@ pub struct UpdateSlot {
 }
 
 /// インストーラへ渡す直前（`on_before_exit`）にしたこと。
-/// 合図が来れば、`cleanup_before_exit` が Windows で窓を隠している。止めた子のサーバがいたときだけ ServerStopped になる。
+/// 合図が来れば、`cleanup_before_exit` が Windows でウィンドウを隠している。止めた子のサーバがいたときだけ ServerStopped になる。
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Handover {
     None,
@@ -38,7 +38,7 @@ impl UpdateSlot {
 
     /// 覚えていたことを返し、忘れる。
     /// Windows の updater は、合図の後でインストーラを起こせないと誤りを返して戻ってくる（Smart App Control に止められたときなど）。
-    /// そのとき隠した窓と止めたサーバを 1 度だけ戻すために読む（#617）。
+    /// そのとき隠したウィンドウと止めたサーバを 1 度だけ戻すために読む（#617）。
     pub fn take_handover(&self) -> Handover {
         match self.handed_over.swap(0, Ordering::SeqCst) {
             1 => Handover::WindowHidden,
@@ -56,7 +56,7 @@ pub struct Resume {
 }
 
 /// インストールに失敗したあとに戻すものを決める。
-/// 窓は合図が来ていれば出し直す。サーバは、止めた子がいて、起動の本体（`boot`）が走っておらず、頁がサーバの頁へ移っていたときだけ起こし直す。
+/// ウィンドウは合図が来ていれば出し直す。サーバは、止めた子がいて、起動の本体（`boot`）が走っておらず、ページがサーバのページへ移っていたときだけ起こし直す。
 /// 起動画面からの更新の失敗では、起動画面の「もう一度試す」（`retry_boot`）がサーバを起こすので、ここで二重に起こさない。
 pub fn after_failed_install(h: Handover, booting: bool, on_server_page: bool) -> Resume {
     Resume {
@@ -87,7 +87,7 @@ impl Versioned for Update {
 /// 見つけた版から入れ終えるまでの段。
 /// 確認は待ち（Idle）のときだけ見つけた版を差し替え、取得中、取得済み、インストール中は差し替えない。
 /// 取得した中身は取得済み（Downloaded）の段に版と一緒に持つので、中身と版が食い違うことはない。
-/// 確認、取得、インストールは別々の頁（UI、起動画面）と殻自身から呼ばれ、互いの途中に割り込みうる（2026-10-11）。
+/// 確認、取得、インストールは別々のページ（UI、起動画面）と Rust 側自身から呼ばれ、互いの途中に割り込みうる（2026-10-11）。
 #[derive(Debug)]
 pub enum Flow<U> {
     Idle { found: Option<U> },
@@ -208,7 +208,7 @@ impl<U: Versioned + Clone> Flow<U> {
     }
 }
 
-/// 取得の進み。チャンクが届くたびに足し、頁が `update_status` で読む。
+/// 取得の進み。チャンクが届くたびに足し、ページが `update_status` で読む。
 #[derive(Default)]
 pub struct Progress {
     done: AtomicU64,
@@ -246,10 +246,10 @@ pub struct Status {
 }
 
 /// `update_check` の答え。新しい版が無ければ version は None。
-/// notes は目録（latest.json）の notes で、正式な版ならリリースノートの md が入る。頁が新しい版の通知カードと設定の「更新」の節に出す。
+/// notes は目録（latest.json）の notes で、正式な版ならリリースノートの md が入る。ページが新しい版の通知カードと設定の「更新」の節に出す。
 /// 試しの版の空の notes と、取得の途中で途中の版だけを答えるときは None にする。
 /// failed は、見つけた版を前に入れようとして失敗していたら、その失敗の種類（`remembered_failure`）。
-/// 頁は自動の確認でこれを見たら、新しい版の通知カードではなく失敗のカードを出し、同じ版を勧め直さない。
+/// ページは自動の確認でこれを見たら、新しい版の通知カードではなく失敗のカードを出し、同じ版を勧め直さない。
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Found {
     pub version: Option<String>,
@@ -314,7 +314,7 @@ pub fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-/// 命令の失敗。kind は頁が文を選ぶための分類（network、signature、permission、blocked、other）、detail はログ向けの英語の 1 行である。
+/// 命令の失敗。kind はページが文を選ぶための分類（network、signature、permission、blocked、other）、detail はログ向けの英語の 1 行である。
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Failure {
     pub kind: &'static str,
@@ -409,7 +409,7 @@ fn policy_state() -> Option<u32> {
 /// インストールの失敗を分ける。`failure_kind` に加えて、Smart App Control がオンのときの拒否（os error 5）を blocked にする。
 /// 今の updater は ShellExecuteW の戻り値の SE_ERR_ACCESSDENIED を os error 5 にするので、
 /// Smart App Control に止められたのか、管理者の許可の確認で断ったのかを、誤りだけでは見分けられない。
-/// オンの PC では止められたことの方が多いと見て blocked にし、頁の文でもそう言い切らない（#617）。
+/// オンの PC では止められたことの方が多いと見て blocked にし、ページの文でもそう言い切らない（#617）。
 pub fn install_failure_kind(e: &Error, sac: SmartAppControl) -> &'static str {
     match e {
         Error::Io(io) if sac == SmartAppControl::On && io.raw_os_error() == Some(5) => "blocked",
@@ -417,7 +417,7 @@ pub fn install_failure_kind(e: &Error, sac: SmartAppControl) -> &'static str {
     }
 }
 
-/// updater の誤りを、頁が利用者に言える種類に分ける。
+/// updater の誤りを、ページが利用者に言える種類に分ける。
 /// 目録や更新物を取れない（接続できない、目録が無い、この OS の更新物が無い）は network、
 /// 署名が合わない、読めないは signature、管理者の許可を断られた、書けないは permission、
 /// Windows のアプリの制御がインストーラを止めた（os error 4551 など）は blocked、ほかは other である。
@@ -479,7 +479,7 @@ mod tests {
         assert_eq!(none.begin_download(), Err(NOTHING_TO_DOWNLOAD));
     }
 
-    // 取得の最中に別の頁（UI の起動時の確認、起動画面の「更新を確認」、殻の起動失敗の後の確認）が確かめても、取得中の版を差し替えない。
+    // 取得の最中に別のページ（UI の起動時の確認、起動画面の「更新を確認」、Rust 側の起動失敗の後の確認）が確かめても、取得中の版を差し替えない。
     // 確かめた答えは取得中の版にする（2026-10-11、CI の通し稽古で、取得の終わりに pending が別の Update に替わっていた）。
     #[test]
     fn a_check_during_a_download_keeps_the_update_being_downloaded() {
@@ -702,7 +702,7 @@ mod tests {
     }
 
     // インストーラへ渡す直前にしたことを覚え、1 度だけ取り出す（#617）。
-    // 合図が来れば窓は隠れている（cleanup_before_exit）。止めた子のサーバがいたときだけ、サーバも止めたと覚える。
+    // 合図が来ればウィンドウは隠れている（cleanup_before_exit）。止めた子のサーバがいたときだけ、サーバも止めたと覚える。
     #[test]
     fn the_handover_is_taken_once() {
         let slot = UpdateSlot::default();
@@ -716,7 +716,7 @@ mod tests {
     }
 
     // インストールに失敗したあとに戻すもの（#617 の見直し）。
-    // 窓は合図が来ていれば出し直す。サーバは、止めた子がいて、起動の本体が走っておらず、頁がサーバの頁へ移っていたときだけ起こし直す。
+    // ウィンドウは合図が来ていれば出し直す。サーバは、止めた子がいて、起動の本体が走っておらず、ページがサーバのページへ移っていたときだけ起こし直す。
     // 起動画面からの更新の失敗では、起動画面の「もう一度試す」（retry_boot）がサーバを起こすので、二重に起こさない。
     #[test]
     fn what_to_bring_back_after_a_failed_install() {

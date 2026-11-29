@@ -119,16 +119,16 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       // ./x や bin/x のような相対パスは、サーバの作業ディレクトリで読むとどこを指すかが分からないので弾く。
       const raw = v.trim();
       const name = isCommandName(raw);
-      // Node のパスは、殻（node.rs）が次の起動でそのまま起こす。殻は名前を PATH から引かず、相対のパスも読めないので、フルパスだけを受ける。
-      // 殻と CLI は ~ も展開しないので、展開前の値で見る（~/x は、展開すれば保存できても使われない）。
+      // Node のパスは、Rust 側（node.rs）が次の起動でそのまま起こす。Rust 側は名前を PATH から引かず、相対のパスも読めないので、フルパスだけを受ける。
+      // Rust 側と CLI は ~ も展開しないので、展開前の値で見る（~/x は、展開すれば保存できても使われない）。
       if (key === 'nodePath' && (name || !isFullPath(raw))) return c.json({ error: tr('settings.node.notAbsolute', { label: label(key) }) }, 400);
       if (!name && !path.isAbsolute(expandHome(raw))) return c.json({ error: tr('settings.path.badForm', { label: label(key) }) }, 400);
       // 判定は起動の前の確かめ（RunManager の precheck）と同じ toolPathIssue を使う。
       const issue = toolPathIssue(raw);
       if (issue) return c.json({ error: issue.key === 'settings.path.notOnPath' ? tr(issue.key, { label: label(key), name: issue.name }) : tr(issue.key, { label: label(key), path: issue.path }) }, 400);
       const t = checkToolPath(raw);
-      // Node は、殻と同じ条件（Node-API が manifest.json の nodeApi 以上で、アーキテクチャが同じ）で確かめる。
-      // 合わない Node を保存すると、画面では ✓ に見えても、次の起動で殻はその Node を使わず、ほかの場所を探す。
+      // Node は、Rust 側と同じ条件（Node-API が manifest.json の nodeApi 以上で、アーキテクチャが同じ）で確かめる。
+      // 合わない Node を保存すると、画面では ✓ に見えても、次の起動で Rust 側はその Node を使わず、ほかの場所を探す。
       if (key === 'nodePath' && t.path !== null) {
         const bad = await nodeBuildIssue(t.path, nodeCheck);
         if (bad?.kind === 'notNode') return c.json({ error: tr('settings.node.notNode', { label: label(key), path: t.path }) }, 400);
@@ -351,7 +351,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.peerChatAcceptFromPeers') }) }, 400);
       patch.peerChatAcceptFromPeers = v;
     }
-    // スマホの会話の頁からの送信を受けるか。この PC だけの設定で、同期しない。受ける側が送信のたびに読み、受信箱の素の caps.chat にも載せる。
+    // スマホの会話のページからの送信を受けるか。この PC だけの設定で、同期しない。受ける側が送信のたびに読み、受信箱の素の caps.chat にも載せる。
     if ('phoneChatAccept' in body) {
       const v = body.phoneChatAccept;
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.phoneChatAccept') }) }, 400);
@@ -409,7 +409,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
     // 自動の停止を替えると、休みのまま残る Done と Archived を実行中に数えるか（parked）が変わる。
     // 行は変わらないので、動いているもののうち印の付いたものを名指しして配り直してもらう。
     if (patch.autoPark !== undefined && patch.autoPark !== (before.autoPark !== false)) touchParkable(db, deps.live().map((l) => l.sessionId));
-    // 変えた欄を全部の画面へ知らせる。道具のパスや作業フォルダが変わると、準備の確かめ（ホームの帯、設定の欄の下）の答えも変わるので、画面は読み直す。
+    // 変えた欄を全部の画面へ知らせる。道具のパスや作業フォルダが変わると、準備の確かめ（ホームのバナー、設定の欄の下）の答えも変わるので、画面は読み直す。
     // 保存の知らせは画面が欄の横に出す（設定の C1）。サーバからはトーストを配らない。
     deps.hub.broadcast({ type: 'settings.changed', settings: toSettingsDto(s), keys: Object.keys(patch) as (keyof SettingsDto)[] });
     return c.json(toSettingsDto(s));

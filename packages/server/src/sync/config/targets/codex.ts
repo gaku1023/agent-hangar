@@ -23,7 +23,7 @@ export { planCodexFiles, writeCodex, type CodexApplyOptions } from './codexWrite
  * - `[mcp_servers.*]`（`codex:mcp:`）は別の対象の持ち分（S7）で、ここでは読まない。
  *
  * 入切は設定の configTargets と、その PC で Codex が有効か。有効でない PC では何も集めない。
- * 書き戻しは codexWrite.ts。CLI と殻の適用の口に繋ぐのは S11 で、ここは関数まで。
+ * 書き戻しは codexWrite.ts。CLI と Rust 側の適用の口に繋ぐのは S11 で、ここは関数まで。
  */
 
 export const CODEX_TARGET_NAME = 'codex';

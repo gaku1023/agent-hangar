@@ -51,7 +51,7 @@ describe('presentLocalAsk', () => {
     expect(localAnsweredLine(t(s), trust, 'Yes, I trust this folder', 'Mac')).toBe('Mac で「Yes, I trust this folder」');
   });
 
-  it('帯は会話の id と確認を持つ', () => {
+  it('バナーは会話の id と確認を持つ', () => {
     const s = askUpdated(base(), 's1', ask());
     expect(presentLocalAskBand(s, 's1', t(s))).toMatchObject({ sessionId: 's1', row: { askId: 'a1' } });
   });

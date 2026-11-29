@@ -50,7 +50,7 @@ export function arrangeCommands(t: Translate, commands: PromptCommandDto[], quer
 
 /**
  * 候補を確定したときの文とカーソル。きっかけからカーソルまでを置き換え、後ろに空白を 1 つ置く。
- * カーソルの後ろの文は、ひとつも消さない。「ファイル」や「スキル」の釦はカーソルの前に記号だけを入れるので、後ろには利用者が打った文が続いている。
+ * カーソルの後ろの文は、ひとつも消さない。「ファイル」や「スキル」のボタンはカーソルの前に記号だけを入れるので、後ろには利用者が打った文が続いている。
  * 日本語の文では「語」が文の残り全部になりうるため、語の末尾まで置き換えると、打った文を黙って消すことになる（ユーザーが打った文を黙って消さないため）。
  * 後ろがすでに空白で始まるなら足さない。そこにカーソルを置く。
  */
@@ -63,7 +63,7 @@ export function acceptText(text: string, caret: number, trigger: Trigger, value:
   return { text: head + sep + kept, caret: head.length + 1 };
 }
 
-/** 初期プロンプトに添えるファイル。size は、殻から届いたもの（大きさが分からない）では null。 */
+/** 初期プロンプトに添えるファイル。size は、Rust 側から届いたもの（大きさが分からない）では null。 */
 export type Attachment = { path: string; name: string; size: number | null };
 
 /**
@@ -89,7 +89,7 @@ export function dropFileName(path: string): string | null {
   return parent.base === 'drops' && parent.dir !== '' ? base : null;
 }
 
-/** 殻から届いたパスを添付にする。置き場の名前の頭（時刻と連番）は、チップに出す名前から落とす。 */
+/** Rust 側から届いたパスを添付にする。置き場の名前の頭（時刻と連番）は、チップに出す名前から落とす。 */
 export function attachmentFromPath(path: string): Attachment {
   const base = baseName(path);
   const name = dropFileName(path) ? base.replace(/^\d+-\d+-/, '') : base;

@@ -647,7 +647,7 @@ describe('leaveCloud（この PC の参加を解除）', () => {
   });
 });
 
-describe('殻から呼ぶ形（--json の 1 行）', () => {
+describe('Rust 側から呼ぶ形（--json の 1 行）', () => {
   const lines = (): { out: string[]; log: (l: string) => void } => { const out: string[] = []; return { out, log: (l) => out.push(l) }; };
   const last = (out: string[]) => JSON.parse(out.at(-1)!) as Record<string, unknown>;
 

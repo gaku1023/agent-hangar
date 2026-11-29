@@ -57,7 +57,7 @@ import { judge, type Action, type RemoteSnapshot } from './threeWay.ts';
  * - DB：config_snapshots（共有。PC ごとに 1 行）、config_base、config_unsent。
  * - hangar の置き場：inbox、適用の指示書（sync/config/paths.ts）。
  * - クラウド：束の 1 オブジェクト。R2 の鍵名は `configBlobKey(/index, 端末, 端末, .hangar/config-bundle.hgr)` の HMAC で、相対パスは Worker に見えない。
- * 人が確認して適用する分（~/.claude への書き込み、控え、基準の更新、競合の採り直し、世代へ戻す）は、指示書を読む殻の命令と hangar config apply の役目である。
+ * 人が確認して適用する分（~/.claude への書き込み、控え、基準の更新、競合の採り直し、世代へ戻す）は、指示書を読む Rust 側の命令と hangar config apply の役目である。
  * ただし種類の状態が自動の項目は、受け取りのあとにこのクラスが自分で指示書を書き、runApplyAll で控えを取って書く（autoApply、2026-11-13 の決定 1）。
  *
  * 既定は切である（settings.json の configBundleSync）。
@@ -154,7 +154,7 @@ export class ConfigSyncService {
   private stopped = false;
   /** 前に見たときの「Worker の更新待ち」。変わったら画面へ配り直す。 */
   private lastWorkerPending: boolean | null = null;
-  /** 前に見たときの「指示書の有無と世代の数」。適用と戻しはサーバの外（殻の命令、hangar config）で行われるので、変わったら画面へ配り直す。 */
+  /** 前に見たときの「指示書の有無と世代の数」。適用と戻しはサーバの外（Rust 側の命令、hangar config）で行われるので、変わったら画面へ配り直す。 */
   private lastApplyState: string | null = null;
   /** 開けなかった束の、端末ごとの行の指紋と時刻。起こし直すと忘れる。 */
   private readonly failed = new Map<string, { sha: string; at: number }>();
@@ -639,9 +639,9 @@ export class ConfigSyncService {
   }
 
   /**
-   * hangar の好み（hangar:）は、サーバが自分の設定として書く（殻の承認の窓は通さない）。
+   * hangar の好み（hangar:）は、サーバが自分の設定として書く（Rust 側の承認ダイアログは通さない）。
    * 走っているサーバは設定を自分の入れ物に持つので、書くのはサーバの中で、setHangarPrefsApplier で登録した口（applySettingsPatch）を通す。
-   * 書けたら指示書から外し、残りを殻と hangar config apply に渡す。書けなければ指示書ごと消して断る（何も適用しない）。
+   * 書けたら指示書から外し、残りを Rust 側と hangar config apply に渡す。書けなければ指示書ごと消して断る（何も適用しない）。
    */
   private applyHangarPrefs(order: ConfigApplyOrderDto): ConfigApplyOrderDto {
     const prefs = order.items.filter((i) => targetNameOfId(i.id) === HANGAR_TARGET_NAME);

@@ -84,7 +84,7 @@ describe('styles.css の動き', () => {
     expect(css).toContain('--ease-out: cubic-bezier(0.16, 1, 0.3, 1);');
     expect(css).toContain('--ease-in: cubic-bezier(0.4, 0, 1, 1);');
   });
-  it('下の帯は動かさない', () => {
+  it('下のバナーは動かさない', () => {
     const bar = /\.bottom-bar \{[^}]*\}/.exec(css)?.[0] ?? '';
     expect(bar).toContain('position: fixed');
     expect(bar).not.toMatch(/animation|transition/);

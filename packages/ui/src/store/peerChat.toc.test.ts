@@ -45,7 +45,7 @@ describe('目次と古い分の継ぎ目（store/peerChat）', () => {
     expect(gap.olderMore).toBe(true);
   });
 
-  it('目次の最新の頁は、前に読んだ古い行を残してつなぐ。つながらなければ差し替える', () => {
+  it('目次の最新のページは、前に読んだ古い行を残してつなぐ。つながらなければ差し替える', () => {
     let s = applyTurns({ ...live(['a']), turnCount: 3 }, { rows: [turn('t1'), turn('t2'), turn('t3')], total: 3, more: true }, null);
     expect(ids(s.turns)).toEqual(['t1', 't2', 't3']);
     expect(s.turnsMore).toBe(true);

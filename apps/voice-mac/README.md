@@ -31,7 +31,7 @@ Mac の .app では `Contents/Resources/voice/` に入ります（`apps/desktop/
 tauri build の前に `apps/desktop/scripts/build-voice.sh` が `scripts/build.sh` を呼び、`dist/` の中身を `apps/desktop/voice-dist/` へ写します。
 そのため、手元で .app を作るときも Metal Toolchain が要ります。
 `HANGAR_SKIP_VOICE=1` を立てると補助を作らず、補助の無い .app になります（CI の .app の試験はこれで作ります）。
-殻は `voice/hangar-voice` が在るときだけ、その場所を `HANGAR_VOICE_BIN` でサーバへ渡します。
+Rust 側は `voice/hangar-voice` が在るときだけ、その場所を `HANGAR_VOICE_BIN` でサーバへ渡します。
 署名の台本（`apps/desktop/scripts/sign-macos.ts`）は、補助と束も .app と同じ身元で署名します。
 
 芯（VoiceCore）は MLX に依らない別のパッケージ（`Core/`）に分けてあり、試験は MLX を作らずにモデルなしで回ります。

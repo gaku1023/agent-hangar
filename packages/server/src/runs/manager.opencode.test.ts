@@ -800,7 +800,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(noIntercept.log()).toEqual([]);
   });
   posixIt('opencode の画面には目次の跳び方のキーを送らず、Claude Code の画面の互換のずれとしても数えない', async () => {
-    // 跳び方（ctrl+o、G、{）は Claude Code の画面の操作である。opencode の TUI に送ると、opencode の別の小窓が開く。
+    // 跳び方（ctrl+o、G、{）は Claude Code の画面の操作である。opencode の TUI に送ると、opencode の別のダイアログが開く。
     // 画面は Claude の transcript に見えるものにしておく。読みに行けば、指示の行の記号が見つからないことを 3 回目に互換のずれとして記録してしまう。
     const seen: Drift[] = [];
     const { rm, touched } = make({ screen: '  返答だけが見えている\n\n  Showing detailed transcript · ctrl+o to toggle', compat: { note: (d) => seen.push(d) } });

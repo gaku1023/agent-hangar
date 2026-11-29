@@ -1,4 +1,4 @@
-// 設定のクラウド同期の節の「リカバリーキーを再発行」（試作 cloud-e2e の D2）を、偽の API で動かす頁。primitives.tsx の ?only=recovery から使う。
+// 設定のクラウド同期の節の「リカバリーキーを再発行」（試作 cloud-e2e の D2）を、偽の API で動かすページ。primitives.tsx の ?only=recovery から使う。
 // 画面と Runtime（runtime/cloudMember.ts）は本物で、サーバーの /api/sync/recovery-key だけを偽物にする。値はすべて作り物である。
 // ?fail=502 で確認を Worker の失敗にし、?fail=409 で下書きが無い答えにする。
 import { useMemo, useRef, useState } from 'react';

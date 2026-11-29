@@ -1,8 +1,8 @@
-//! 窓に落とされたファイルを、どのプロセスからも読める場所へ写してから UI に渡す。
+//! ウィンドウに落とされたファイルを、どのプロセスからも読める場所へ写してから UI に渡す。
 //!
 //! 撮影直後のスクリーンショットは `TemporaryItems` の保護された一時フォルダに置かれ、
 //! macOS は落とした先のアプリにしか読ませない（ファイルの `com.apple.macl` に記録される）。
-//! 殻はそのアプリなので読めるが、端末の向こうの Claude が読めるとは限らない。
+//! Rust 側はそのアプリなので読めるが、端末の向こうの Claude が読めるとは限らない。
 //! そこで `~/.agent-hangar/drops/` に写し、写した先のパスを渡す。
 
 use std::path::{Path, PathBuf};
@@ -88,8 +88,8 @@ pub fn drop_js(paths: &[PathBuf], x: f64, y: f64) -> String {
     format!("window.dispatchEvent(new CustomEvent(\"hangar:drop\",{{detail:{lit}}}));")
 }
 
-/// UI に `hangar:drag` を投げる式。窓の上をドラッグしている間は位置（CSS の px）を、出たら null を渡す。
-/// 殻が Web 側のドラッグのイベントを止めているので、落とせる場所の色を変えるにはここから知らせる。
+/// UI に `hangar:drag` を投げる式。ウィンドウの上をドラッグしている間は位置（CSS の px）を、出たら null を渡す。
+/// Rust 側が Web 側のドラッグのイベントを止めているので、落とせる場所の色を変えるにはここから知らせる。
 pub fn drag_js(over: Option<(f64, f64)>) -> String {
     let detail = match over {
         Some((x, y)) => serde_json::json!({ "x": x, "y": y }),

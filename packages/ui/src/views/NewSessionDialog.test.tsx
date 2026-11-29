@@ -774,7 +774,7 @@ describe('NewSessionDialog から作って始める', () => {
     start();
     expect(out.find((i) => i.type === 'session.new.submit')).toMatchObject({ params: { projectId: 'p9' } });
   });
-  it('「他の場所を選ぶ…」は殻の中だけで出て、押すと folder.pick を送る', () => {
+  it('「他の場所を選ぶ…」はデスクトップアプリの中だけで出て、押すと folder.pick を送る', () => {
     const { out, view } = collect();
     openList();
     fireEvent.click(screen.getByRole('option', { name: '他のディレクトリを選択…' }));
@@ -1201,7 +1201,7 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
     expect(screen.getByText('LM Studio（1）')).toBeInTheDocument();
     expect(screen.getByText('OpenCode Zen（1）')).toBeInTheDocument();
   });
-  it('モデルの小窓の再読み込みは、同じ場所の一覧の取り直しを頼み、「プロバイダーを管理…」は閉じて設定の opencode の面へ移る', async () => {
+  it('モデルのポップオーバーの再読み込みは、同じ場所の一覧の取り直しを頼み、「プロバイダーを管理…」は閉じて設定の opencode の面へ移る', async () => {
     const { actions } = collect({ projectId: 'p1', opencode: ready() });
     await toOpencode();
     fireEvent.click(chip('モデル'));
@@ -1396,7 +1396,7 @@ describe('NewSessionDialog の起動前の準備（opencode のローカルの�
     fireEvent.click(cancel);
     expect(actions).toContainEqual({ type: 'launchPrep.cancel', key: 'key-12345678' });
   });
-  it('帯は load と reload の間だけ。確かめや起動中の行には出さない', () => {
+  it('バーは load と reload の間だけ。確かめや起動中の行には出さない', () => {
     mount({ submitting: true, prep: prepView({ line: { text: 'opencode を起動中…', bar: false } }) });
     expect(box()!.querySelector('[role="progressbar"]')).toBeNull();
   });

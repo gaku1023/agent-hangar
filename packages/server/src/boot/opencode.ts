@@ -102,7 +102,7 @@ export function bootOpencode(
   serves.adopt(adoptable);
   // models.dev の料金の保存。取りに行くのは選択肢を取ったときだけ（1 日 1 回まで）。
   const catalog = new ModelsDevCatalog({ file: catalogPath(p.home), log });
-  // 小窓に出すモデルのうち、この PC の LM Studio などに無いものに印を付ける。
+  // ポップオーバーに出すモデルのうち、この PC の LM Studio などに無いものに印を付ける。
   const options = new OpencodeOptionsService({ serves, status: () => local.status(), home: os.homedir(), catalog, listing: new LocalModelListing() });
   const providers = new OpencodeProvidersService({ serves, home: os.homedir(), configFile: opencodeConfigPath(os.homedir()), catalog, onChange: () => options.forget() });
   // serve は hangar の会話の ID で持つので、opencode の会話の ID から引き直す。DB が無ければ（試験）serve につながず私用のサーバで書き出す。

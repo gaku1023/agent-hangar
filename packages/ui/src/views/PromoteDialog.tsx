@@ -30,7 +30,7 @@ export function PromoteDialog(props: PromoteProps) {
     emit({ type: 'session.promote.submit', id: props.sessionId, name, gitInit, moveFiles: willMove, ...(rootless ? { parent: parent.trim() } : {}) });
   };
 
-  // Enter で送る。Esc は殻が受けて閉じる。
+  // Enter で送る。Esc は Rust 側が受けて閉じる。
   // 変換中の Enter は確定のための打鍵なので、送信に使わない。
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter' || isComposing(e)) return;

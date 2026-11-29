@@ -110,7 +110,7 @@ describe('ターミナルの上のタブ', () => {
   });
 });
 
-describe('ホームの上の帯（実行中と要対応）の行のアイコン', () => {
+describe('ホームの上のバナー（実行中と要対応）の行のアイコン', () => {
   const homeRows = (store: Store) => {
     const h = presentHome(initialState(), store, NOW);
     return { running: h.running, attention: h.attention };
@@ -129,7 +129,7 @@ describe('ホームの上の帯（実行中と要対応）の行のアイコン'
     const { running } = homeRows(storeWith([session('a', { live: 'busy' })], { enabled: true }));
     expect(running.map((r) => r.agent)).toEqual(['claude-code']);
   });
-  it('帯の行にもそのまま渡る', () => {
+  it('バナーの行にもそのまま渡る', () => {
     const h = presentHome(initialState(), storeWith([session('o', { provider: 'opencode', live: 'busy' })]), NOW);
     const band = presentHomeBand(h, translator('ja'));
     expect(band.groups.find((g) => g.id === 'running')!.rows.map((r) => r.agent)).toEqual(['opencode']);

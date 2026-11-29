@@ -36,7 +36,7 @@ pub fn hangar_home_from(hangar_home: Option<OsString>, user_home: &Path) -> Path
 ///
 /// Tauri の `resource_dir()` は Windows で `\\?\C:\…` の形を返す（current_exe を canonicalize するため）。
 /// Node 22.20 以降はこの形の主スクリプトを読めず、`lstat 'C:'` の EISDIR で落ちる。
-/// 殻が子（Node、CLI）や登録へ渡すパスは、ここを通して普通の形にしてから渡す。
+/// Rust 側が子（Node、CLI）や登録へ渡すパスは、ここを通して普通の形にしてから渡す。
 ///
 /// 外すのは、外しても同じものを指すときだけである（`strip_verbatim`）。
 /// macOS と Linux には verbatim の形が無いので、何も変えない。

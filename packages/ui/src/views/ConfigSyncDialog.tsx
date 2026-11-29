@@ -10,7 +10,7 @@ import { useT } from './primitives/language.tsx';
 
 const MARK = { ctx: ' ', add: '+', del: '-' } as const;
 
-/** 適用の指示書を書き、殻のネイティブの確認へ進む。ブラウザでは、指示書を書いたあとにターミナルで hangar config apply を実行する。 */
+/** 適用の指示書を書き、Rust 側のネイティブの確認へ進む。ブラウザでは、指示書を書いたあとにターミナルで hangar config apply を実行する。 */
 function NativeNote(props: { native: boolean }) {
   const t = useT();
   return props.native ? null : <span className="faint">{t('configSyncUi.dialog.browserNote')}</span>;
@@ -48,7 +48,7 @@ function SendDialog(props: ConfigSendDialogProps) {
 
 /**
  * (b) 2 台目：適用内容の確認。操作ごとの折りたたみで、競合、削除、上書き、新規の順に置く。各群の見出しの下に、その操作で何が起きるかを 1 文で書く。
- * 「適用…」を押すと、承認できる項目が指示書になり、殻がネイティブの確認を出す（D9）。
+ * 「適用…」を押すと、承認できる項目が指示書になり、Rust 側がネイティブの確認を出す（D9）。
  */
 function ReviewDialog(props: ConfigReviewDialogProps) {
   const t = useT();

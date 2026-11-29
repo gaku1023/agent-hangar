@@ -1,7 +1,7 @@
 // 起動に失敗したときのカードの文。
-// この頁は殻の中の静的な頁で、UI の辞書（packages/shared/src/i18n）を持たない。
+// このページは Rust 側の中の静的なページで、UI の辞書（packages/shared/src/i18n）を持たない。
 // なので、失敗のカードの文だけを入れた小さい日英の表をここに持つ。用語は UI の辞書と同じ用語集の語に合わせる。
-// 殻は種類と数だけを渡し（lib.rs の fail_js と bootfail.rs）、文はここで作る。殻はカードの文を書かない（詳細だけを頁の言語で書く）。
+// Rust 側は種類と数だけを渡し（lib.rs の fail_js と bootfail.rs）、文はここで作る。Rust 側はカードの文を書かない（詳細だけをページの言語で書く）。
 
 /** カードを出せる失敗の種類。bootfail.rs の KINDS と同じ並びにする（config.test.ts が突き合わせる）。 */
 export const FAIL_KINDS = ['server-exited', 'port-in-use', 'db-too-old', 'db-backup-failed', 'compat-mismatch', 'node-missing', 'node-version-mismatch', 'node-arch-mismatch', 'node-unstable', 'other'];
@@ -20,7 +20,7 @@ export const LANGS = ['ja', 'en'];
 
 const DEFAULT_PORT = 4177;
 /**
- * 同梱のサーバが要る Node（Node-API の版と、それを持つ最初の Node の版）。殻が渡さなかったときだけ使う（殻は server-dist/manifest.json の nodeApi と nodeMin を渡す）。
+ * 同梱のサーバが要る Node（Node-API の版と、それを持つ最初の Node の版）。Rust 側が渡さなかったときだけ使う（Rust 側は server-dist/manifest.json の nodeApi と nodeMin を渡す）。
  * 規則の値（packages/server/src/config/nodeRule.ts の NODE_API_MIN と NODE_MIN_LABEL）と同じにする（bundle-server.test.ts が突き合わせる）。
  */
 export const DEFAULT_NODE_MIN = '22.14';
@@ -70,9 +70,9 @@ const POWERSHELL = {
 };
 
 // Node を入れるコマンド。
-// 何も入っていないとき（fresh）は一般の入れ方にする。macOS は Homebrew で Node と tmux を一度に入れ、Windows は winget の LTS（psmux はホームの帯と始める前の案内が別に出す）、ほか（Linux）は nvm の LTS。
+// 何も入っていないとき（fresh）は一般の入れ方にする。macOS は Homebrew で Node と tmux を一度に入れ、Windows は winget の LTS（psmux はホームのバナーと始める前の案内が別に出す）、ほか（Linux）は nvm の LTS。
 // 合わない Node がすでにあるとき（beside）は、今の Node を置き換えない入れ方にする。
-// macOS は Homebrew の node@<版>（版つきの formula は既定の node を置き換えない。殻は opt/node@N も探す）、Linux は nvm。
+// macOS は Homebrew の node@<版>（版つきの formula は既定の node を置き換えない。Rust 側は opt/node@N も探す）、Linux は nvm。
 // Windows の winget の Node は C:\Program Files\nodejs に入り、今の Node を置き換えるので出さない。代わりに公式の zip を別のフォルダに展開して選ぶ手順を出す。
 // node.rs の詳細の文と同じ命令にする。
 const NODE_INSTALL = {
@@ -163,7 +163,7 @@ function nodeEn(c) {
   return { title, what, lead: 'To install it without replacing your current Node.js, run this in Terminal:', steps: [], command: c.node.install.beside(lts), tryAgain };
 }
 
-/** 「node を選ぶ…」の釦の名前。Windows では実行ファイルの名前どおり node.exe と言う。 */
+/** 「node を選ぶ…」のボタンの名前。Windows では実行ファイルの名前どおり node.exe と言う。 */
 const PICK_LABEL = {
   ja: (windows) => (windows ? 'node.exe を選択…' : 'node を選択…'),
   en: (windows) => (windows ? 'Choose node.exe…' : 'Choose node…'),
@@ -176,7 +176,7 @@ const TABLE = {
     'server-exited': (c) => ({
       title: 'サーバーを起動できませんでした',
       what: `同梱のサーバーが起動の途中で終了しました。主な原因は、Node が見つからないか、${c.home} に書き込めないことです。`,
-      // 殻と hangar コマンドは、Node-API が要る版以上の Node を使う（上限は無い）。
+      // Rust 側と hangar コマンドは、Node-API が要る版以上の Node を使う（上限は無い）。
       steps: ['「もう一度試す」をクリックします', '解決しない場合は、ログを開いて最後の数行を確認します', `Node ${c.node.min} 以上がインストールされているか確認します`, 'それでも解決しない場合は、ログの全文を添えて報告してください'],
       command: 'node --version',
     }),
@@ -282,7 +282,7 @@ const LABELS = {
 };
 
 /**
- * Node のカードの材料。殻（node.rs の failure_params）が渡す min、napi、arch、found、foundArch を読む。
+ * Node のカードの材料。Rust 側（node.rs の failure_params）が渡す min、napi、arch、found、foundArch を読む。
  * 理由は種類から決める。版が古いのに見つかった版が無い、アーキテクチャが違うのに見つかった作りが無いときは、見つからないカードに落とす。
  * 版は数と点だけ、作りは英小文字と数字だけを採る（文に埋めるので、ほかの字が混じったら捨てる）。
  */
@@ -299,9 +299,9 @@ function nodeOf(kind, p, install, pickLabel) {
 }
 
 /**
- * 殻が渡した失敗から、カードに並べるものを作る。
+ * Rust 側が渡した失敗から、カードに並べるものを作る。
  * info は { kind, params, detail, lang, version, os, home, sep }。知らない種類は other、知らない言語は日本語で出す。
- * sep はパスの区切りで、殻が OS のもの（Windows は \\）を渡す。\\ のほかは / と読む（前の版の殻は渡さない）。
+ * sep はパスの区切りで、Rust 側が OS のもの（Windows は \\）を渡す。\\ のほかは / と読む（前の版の Rust 側は渡さない）。
  * params の値は文字か数だけを読み、ほかは捨てる。
  */
 export function failView(info) {
@@ -350,7 +350,7 @@ export function failView(info) {
     detail,
     // 詳細を畳んでおくか。Node のカードは、入れ方を主にし、調べた場所は畳む。
     collapsed: isNode,
-    // 「node を選ぶ…」の釦（Node のカードだけ）。コマンドの無いカード（Windows で古い Node があるとき）は、これを主の釦にする。
+    // 「node を選ぶ…」のボタン（Node のカードだけ）。コマンドの無いカード（Windows で古い Node があるとき）は、これを主のボタンにする。
     pick: isNode ? { label: PICK_LABEL[lang](windows), primary: row.command === null } : null,
     footer,
     // 報告にそのまま貼れる形。版と OS、種類、詳細の順に置く。
@@ -363,7 +363,7 @@ export function failView(info) {
 
 // カードの中の更新の文。起動に失敗する版を入れた人が、UI まで届かなくても新しいバージョンを受け取れるようにする。
 // 語は UI の辞書（packages/shared の update.*）と同じものを使う（boot-fail.test.ts が突き合わせる）。
-// reason.blocked だけは UI と変える。このカードにはリリースページの釦が無いので、行き先も文に書く（#617）。
+// reason.blocked だけは UI と変える。このカードにはリリースページのボタンが無いので、行き先も文に書く（#617）。
 const UPDATE = {
   ja: {
     check: '更新を確認',
@@ -406,11 +406,11 @@ const UPDATE = {
 };
 
 /**
- * カードの中の更新の見せ方。u は頁が持つ更新の様子で、phase は次のどれか。
+ * カードの中の更新の見せ方。u はページが持つ更新の様子で、phase は次のどれか。
  * idle（まだ確かめていない）、checking（確かめている）、latest（新しいバージョンが無い）、available（version がある）、
- * downloading（version、done、total）、installing（version）、failed（step は check、download、install のどれか。reason は殻の分けた種類で、network、signature、permission、blocked、other のどれか）。
- * 返すのは、下端の「更新を確認」の釦（check）、版の横の添え書き（note）、カードの中の帯（band）、「もう一度試す」を主の釦から外すか（demote）。
- * 帯が主の釦を持つ間（ダウンロードしてインストール）は、主の釦を 2 つにしないよう「もう一度試す」を外す。
+ * downloading（version、done、total）、installing（version）、failed（step は check、download、install のどれか。reason は Rust 側の分けた種類で、network、signature、permission、blocked、other のどれか）。
+ * 返すのは、下端の「更新を確認」のボタン（check）、版の横の添え書き（note）、カードの中のバナー（band）、「もう一度試す」を主のボタンから外すか（demote）。
+ * バナーが主のボタンを持つ間（ダウンロードしてインストール）は、主のボタンを 2 つにしないよう「もう一度試す」を外す。
  * kind はカードの種類。Node のカードでは新しいバージョンを入れても Node は入らないので、直るとは言わない。
  */
 export function updateView(lang, u, current, kind) {
@@ -442,7 +442,7 @@ export function updateView(lang, u, current, kind) {
   }
 }
 
-// 「node を選ぶ…」で選んだ Node が合わなかったときの文。殻（lib.rs の pick_node）の答えから作る。
+// 「node を選ぶ…」で選んだ Node が合わなかったときの文。Rust 側（lib.rs の pick_node）の答えから作る。
 const PICK = {
   ja: {
     notNode: (r) => `${r.path} は Node.js として応答しませんでした。node の実行ファイルを選択してください。`,

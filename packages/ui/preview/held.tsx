@@ -1,4 +1,4 @@
-// 閉じている間に溜まったイベントの通知カード（#563 の C4 と C6）と、起こした行の光り（E4）を、本物の部品で出す頁（撮るとき用）。
+// 閉じている間に溜まったイベントの通知カード（#563 の C4 と C6）と、起こした行の光り（E4）を、本物の部品で出すページ（撮るとき用）。
 // `npm run dev -w @agent-hangar/ui` のあと /preview/held.html を開く。
 // 本番の bundle には入らない。
 // 値はすべて作り物である。
@@ -6,7 +6,7 @@
 // ?click=押すボタンの名前（コンマ区切り）で、群の選びまで進める。
 // 例：?case=choose&click=すべて（先頭の群が「すべて」）
 // wake は ?at=行が入るまでのミリ秒（既定 700）。
-// もう一度見るときは頁のボタンか window.__held.wake() を呼ぶ。
+// もう一度見るときはページのボタンか window.__held.wake() を呼ぶ。
 // ?motion=off で動きを止めた形（prefers-reduced-motion 相当）。
 import { useReducer } from 'react';
 import { createRoot } from 'react-dom/client';

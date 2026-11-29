@@ -10,7 +10,7 @@ import { RollingNumber } from './primitives/RollingNumber.tsx';
 
 /** 完了にした行を、もとの場所に済みの形で残す長さ。押せたことを見せ、押し間違いをその場で戻せるようにする。 */
 export const TODO_SETTLE_MS = 1500;
-/** 消した場所の「元に戻す」の帯を出しておく長さ。 */
+/** 消した場所の「元に戻す」のバナーを出しておく長さ。 */
 export const TODO_GONE_MS = 6000;
 /** 並べ替えを送ってから、サーバの並びが追いつくのを待つ上限。追いつかなければ、手元の並びを捨ててサーバの並びに戻す。 */
 const ORDER_HOLD_MS = 3000;
@@ -23,7 +23,7 @@ type Gone = { id: string; text: string; list: 'open' | 'done'; index: number; se
 /**
  * 行の出入りと並びの動き。
  * 描画のたびに行の位置（欄の左上からの相対）を測り、前の位置から今の位置へ滑らせ（FLIP）、新しく入った行はぼかしが晴れながら上がって来る。
- * 欄の外がスクロールしても動かないよう、窓ではなく欄からの位置で比べる。
+ * 欄の外がスクロールしても動かないよう、ウィンドウではなく欄からの位置で比べる。
  * ドラッグを離したときと、畳んで出した行を外すときは、snapshot で今見えている位置（transform を含む）を前の位置にする。
  * そうしないと、前の描画の位置へいったん戻ってから滑り直す。
  * paused が真の間（ドラッグの間）と、leave で畳んでいる間は測りも動かしもしない。
@@ -88,8 +88,8 @@ const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every
  * プロジェクトの TODO（右の欄）。
  * 未完は position の順に並び、全文を折り返して出す。完了は下の「完了 N」に畳み、Claude の提案は上の「Claude の提案」の節に置く。
  * 行を押すと選び、キーで動かせる（表は keys.ts の todo の群）。文言はダブルクリックか Enter で、その場で直す。
- * 完了にした行は、少しの間もとの場所に済みの形で残してから畳む。消した行は、その場に「元に戻す」の帯を残す。
- * ここで持つのは見た目の途中の状態（選択、編集中の文、残している行、帯、送ったばかりの並び）だけで、TODO の正は props である。
+ * 完了にした行は、少しの間もとの場所に済みの形で残してから畳む。消した行は、その場に「元に戻す」のバナーを残す。
+ * ここで持つのは見た目の途中の状態（選択、編集中の文、残している行、バナー、送ったばかりの並び）だけで、TODO の正は props である。
  * 取り消しの積みは Mediator が持つ（mediator/todos.ts）。
  */
 export function TodoList(props: { projectId: string; todos: TodoItemProps[]; done: TodoItemProps[]; suggestions: TodoSuggestionProps[] }) {
@@ -145,7 +145,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
     const left = Object.entries(texts).filter(([id, v]) => all.find((x) => x.id === id)?.text !== v);
     if (left.length !== Object.keys(texts).length) setTexts(Object.fromEntries(left));
   }, [props.todos, props.done, props.suggestions, texts]);
-  // 消した帯：サーバの知らせで消えたことを見届け、そのあと ⌘Z などで戻ってきたら帯を外す。
+  // 消したバナー：サーバの知らせで消えたことを見届け、そのあと ⌘Z などで戻ってきたらバナーを外す。
   useEffect(() => {
     const has = (id: string) => props.todos.some((x) => x.id === id) || props.done.some((x) => x.id === id) || props.suggestions.some((x) => x.id === id);
     let changed = false;
@@ -179,7 +179,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
     const el = motion.nodes.current.get(id);
     if (!el) return;
     el.focus({ preventScroll: true });
-    // 右パネルは自分でスクロールする（プロジェクトの頁は窓に収める）。パネルの外に置かれたときは .main を動かす。
+    // 右パネルは自分でスクロールする（プロジェクトのページはウィンドウに収める）。パネルの外に置かれたときは .main を動かす。
     const box = el.closest<HTMLElement>('.rail, .main');
     if (box) revealWithin(box, el);
   });
@@ -421,7 +421,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
       <button type="button" className="btn btn-sm" aria-label={t('projectScreen.todo.undoLabel', { text: g.text })} onClick={() => undoGone(g)}>{t('projectScreen.todo.undo')}</button>
     </li>
   );
-  /** 消した帯を、消えた行のあった場所へ差し込む。 */
+  /** 消したバナーを、消えた行のあった場所へ差し込む。 */
   const withGone = (rows: ReactNode[], list: Gone['list']) => {
     const out = rows.slice();
     for (const g of gone.filter((x) => x.list === list).sort((a, b) => a.index - b.index)) out.splice(Math.min(g.index, out.length), 0, goneRow(g));

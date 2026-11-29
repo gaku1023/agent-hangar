@@ -11,7 +11,7 @@ const foot = (
   </>
 );
 
-describe('Dialog の殻', () => {
+describe('Dialog の枠', () => {
   it('器（覆いではなくパネル）が modal なダイアログで、見出しを名前にする', () => {
     const { container } = render(<Dialog title="取り込みますか" footer={foot}>本文</Dialog>);
     const dialog = screen.getByRole('dialog', { name: '取り込みますか' });

@@ -1,6 +1,6 @@
 /* タブの分割（Task 23） */
 
-/* 幅は grid のトラックで持ち、仕切りは 6px の掴める帯にする。
+/* 幅は grid のトラックで持ち、仕切りは 6px の掴めるバーにする。
    高さは外側から受け取る。フェーズ 2 の .split（ターミナルとトランスクリプトの 2 列）の
    左の列に入るので、100% でその高さをそのまま受け継ぐ。
    既存の .split は上書きしない。 */
@@ -9,13 +9,13 @@
    実測（Chrome、幅 1000px、0.5 から 0.3 へ）では、transition があると 21ms で 418px、73ms で 317px と遅れ、
    目的の 298px に届くのは 154ms 後だった。transition なしでは 21ms の時点で 298px である。 */
 .split-h[data-dragging='true'] { transition: none; }
-/* 枠は外側の光（端末の縁の灯）を切らないように overflow を見せたままにする。はみ出す中身は、中の .term-pane が自分で切る。 */
+/* 枠は外側の光（端末の枠線の灯）を切らないように overflow を見せたままにする。はみ出す中身は、中の .term-pane が自分で切る。 */
 .split-pane { min-width: 0; min-height: 0; overflow: visible; display: flex; flex-direction: column; }
 .split-pane > .term-pane { flex: 1; min-height: 0; }
 .split-divider { cursor: col-resize; background: var(--line); transition: background var(--dur) var(--ease-out); }
 .split-divider:hover { background: var(--line-strong); }
 /* base.css の :focus-visible（--accent の 2px の輪郭、offset 1px）を消さない。
-   帯そのものも --accent で塗り、輪郭との間の 1px を --surface で抜く。
+   バーそのものも --accent で塗り、輪郭との間の 1px を --surface で抜く。
    こうすると、左が暗いターミナル（--term-bg）でも右が白い面でも、隣り合う色との差が 3:1 を超える。
    --accent #4a63e8 と --surface #ffffff の比は 4.95:1、--line #eceef5 からの変化の比は 4.27:1 である。 */
 .split-divider:focus-visible { background: var(--accent); box-shadow: 0 0 0 1px var(--surface); }
@@ -24,7 +24,7 @@
 .tab-action { padding: 0 6px; }
 
 /* トランスクリプトの仮想スクロール（フェーズ 3 の繰り越し） */
-/* 窓の外にある行の高さは .tr-rows の上下の余白で持つ。
+/* 表示範囲の外にある行の高さは .tr-rows の上下の余白で持つ。
    base.css の .tr は gap で行を離しているが、gap は測った高さに入らないので、
    間隔を行の器の下余白に移し、offsetHeight がそのまま行の占める高さになるようにする。
    .msg は align-self で左右と中央に寄るので、器も縦の flex にして寄せ方を保つ。

@@ -50,7 +50,7 @@ function DoneRow(props: { text: string }) {
 }
 
 /**
- * 進みの箱。1 行の今の段、load と reload の間だけの進みの帯（中身は不定）、済んだ段の一覧を出す。
+ * 進みの箱。1 行の今の段、load と reload の間だけの進みのバー（中身は不定）、済んだ段の一覧を出す。
  * open は、準備が走っていて起動を待っている間（呼び手が決める）。経過時間は準備を始めた時刻から数える。
  */
 export function LaunchPrepBox(props: { open: boolean; view: LaunchPrepView | null }) {

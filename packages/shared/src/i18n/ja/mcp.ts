@@ -120,7 +120,7 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.notifyPref.badField': "{field} が足りないか、形が違います。text は空でない文字列、unread・os・phone は 'done'、'ask'、'progress' の配列（空の配列はオフ）、whileFocused と merge は真偽値です",
   'mcp.notifyPref.textParam': "ユーザーの言葉そのまま（画面が引用して見せる）",
   'mcp.notifyPref.unreadParam': "未読に数える場面の配列。空の配列はオフ",
-  'mcp.notifyPref.osParam': "窓が裏のとき OS の通知を出す場面の配列。空の配列はオフ",
+  'mcp.notifyPref.osParam': "ウィンドウが裏のとき OS の通知を出す場面の配列。空の配列はオフ",
   'mcp.notifyPref.phoneParam': "スマホへ知らせる場面の配列。空の配列はオフ",
   'mcp.notifyPref.whileFocusedParam': "見ている間もこの PC に出すか。省くと今の値を保つ",
   'mcp.notifyPref.mergeParam': "返答と入力待ちを 1 通にまとめるか。省くと今の値を保つ",

@@ -134,7 +134,7 @@ function storeChanged(prev: State, store: Store): Step {
   const live = sidebarLiveStep(waiting.state, store);
   // 開いて見ているセッションに未読が増えたら、すぐ既読にする。
   const seen = seenStep(live.state, store, true);
-  // 統括の柱を開いている間は、統括の会話の未読も同じく既読にする。
+  // 統括のパネルを開いている間は、統括の会話の未読も同じく既読にする。
   const orchSeen = orchestratorSeenStep(seen.state, store, true);
   // Store から消えたセッションのペインは外す。
   const pruned = prunePanes(orchSeen.state, store);

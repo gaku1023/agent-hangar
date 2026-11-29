@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** 窓が見えているかを読む口。ふつうは document。試験が差し替える。 */
+/** ウィンドウが見えているかを読む口。ふつうは document。試験が差し替える。 */
 export type VisibilitySource = {
   visibilityState: string;
   addEventListener(type: 'visibilitychange', cb: () => void): void;
@@ -11,8 +11,8 @@ const defaultSource = (): VisibilitySource | null => (typeof document === 'undef
 
 /**
  * 相対時刻や残り秒数のために、現在時刻を intervalMs ごとに進める。
- * 窓が隠れている間（visibilityState が hidden）は時計を止め、描き直さない（2026-10-14、0.6.1）。
- * 見えたときに 1 回だけ今の時刻へ進める。最小化した窓で、30 秒ごとに画面全体を描き直さないためである。
+ * ウィンドウが隠れている間（visibilityState が hidden）は時計を止め、描き直さない（2026-10-14、0.6.1）。
+ * 見えたときに 1 回だけ今の時刻へ進める。最小化したウィンドウで、30 秒ごとに画面全体を描き直さないためである。
  * active が偽の間は時計を回さない（待っていない間の残り秒数など）。回し始めたときに今の時刻へ合わせる。
  * sync が変わったときも今の時刻へ合わせ直す（残り秒数の目標の時刻が変わったときなど）。
  */

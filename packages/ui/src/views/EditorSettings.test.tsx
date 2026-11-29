@@ -56,7 +56,7 @@ describe('エディタの欄（試作の 1-1 の A）', () => {
     expect(screen.getByRole('radiogroup', { name: '他のエディタ' })).not.toHaveTextContent('未検出');
     expect(toggle()).toHaveTextContent('他のエディタ（検出済み 1 · 未検出 0）');
   });
-  it('準備の帯から飛んできたとき（open）と、選んでいるエディタが見つからないときは、開いて始める', () => {
+  it('準備のバナーから飛んできたとき（open）と、選んでいるエディタが見つからないときは、開いて始める', () => {
     const { unmount } = ui(props(), undefined, true);
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('radio', { name: /Zed/ })).toBeInTheDocument();

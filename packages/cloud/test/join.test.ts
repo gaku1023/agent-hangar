@@ -460,7 +460,7 @@ describe('参加コード', () => {
     for (let i = 0; i < JOIN_GUESS_LIMIT.max; i++) expect((await request(await joinCodeHash(generateJoinCode(), CLOUD), `pc-${i}`)).status).toBe(404);
     expect((await request(await joinCodeHash(generateJoinCode(), CLOUD), 'pc-x')).status).toBe(429);
     expect((await request(hash, 'pc-b')).status).toBe(429);
-    // 窓を過ぎれば戻る。
+    // 期間を過ぎれば戻る。
     await cloud.env.DB.prepare("update meta set value = json_set(value, '$.start', json_extract(value, '$.start') - ?) where key = 'join_guess'").bind(JOIN_GUESS_LIMIT.windowMs).run();
     expect((await request(hash, 'pc-b')).status).toBe(202);
   });

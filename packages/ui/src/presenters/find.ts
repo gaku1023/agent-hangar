@@ -13,7 +13,7 @@ export type FindState = { query: string; caseSensitive: boolean; from: number | 
 
 /**
  * 本文の中の検索（⌘F）。
- * 本文は仮想スクロールで、窓の外の行は DOM に無い。一致はデータで数え、描いた印の何番目かへ跳ぶ。
+ * 本文は仮想スクロールで、取得範囲の外の行は DOM に無い。一致はデータで数え、描いた印の何番目かへ跳ぶ。
  * 数える単位は、描くときに印の部品（views/primitives/Hl.tsx）へ渡す文字の葉である。
  * 検索語は 1 行なので、葉を行で割っても数は変わらない。
  */

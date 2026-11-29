@@ -70,7 +70,7 @@ describe('読み込みが終わった合図', () => {
   // 周の頭（境目）、カードが降りている途中、掛かって揺れている間、送りの途中、送りの終わり際。
   const starts = [0, 0.1, 0.3, 0.45, 0.55, 0.62, 0.7, 0.8, 0.9, 0.97].map((x) => Tb + x * m.CYCLE_MS / 1000);
   const cardsById = (T: number, tb: number) => new Map(m.finishOf(T, tb).cards.map((c) => [c.id, c]));
-  it('合図と光が満ちるまでの長さを足すと、殻が待つ長さになる', () => {
+  it('合図と光が満ちるまでの長さを足すと、Rust 側が待つ長さになる', () => {
     expect(m.BEAT_S).toBe(0.5);
     expect(m.BLOOM_S).toBe(0.4);
     expect(m.FINISH_MS).toBe(Math.round((m.BEAT_S + m.BLOOM_S) * 1000));

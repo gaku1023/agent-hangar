@@ -44,7 +44,7 @@ const HOUR = 3_600_000;
 /** 既存の計器（UsageGauge）の警告色と同じ線。 */
 const HIGH = 80;
 
-/** 戻る時刻を過ぎた窓は 0% として出す（windowAt）。 */
+/** 戻る時刻を過ぎた期間は 0% として出す（windowAt）。 */
 const gauge = (raw: RateWindowDto | null, now: number): AccountGauge | null => {
   const w = windowAt(raw, now);
   return w === null ? null : { percent: w.usedPercent, high: w.usedPercent >= HIGH, resets: resetsLabel(w.resetsAt, now) };
@@ -112,7 +112,7 @@ export const isPickableAccount = (a: AccountView): boolean => a.auth !== 'out' &
 
 /**
  * ヘッダの切り替えボタンの読み上げ。
- * 名前に 5 時間と週の使用率（丸めた値）を添える。値が無い窓は言わない。メールアドレスは入れない。
+ * 名前に 5 時間と週の使用率（丸めた値）を添える。値が無い期間は言わない。メールアドレスは入れない。
  */
 export function switchLabel(t: Translate, a: Pick<AccountView, 'name' | 'fiveHour' | 'sevenDay'>): string {
   const parts = [a.name];

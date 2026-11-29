@@ -223,7 +223,7 @@ describe('PeerLaunchInbox', () => {
     await inbox.resendAnswers();
     expect(await answerOf('l1')).toMatchObject({ ok: true });
     expect(db.prepare('select answered from peer_launches where id = ?').get('l1')).toEqual({ answered: 1 });
-    // 送り直しの窓を過ぎたら送らない。
+    // 送り直しの期間を過ぎたら送らない。
     db.prepare('insert into peer_launches (id, from_device, handled_at, result, sealed_answer, ok, answered) values (?, ?, ?, ?, ?, 1, 0)').run('old', 'pc-a', T0, 'started', '1.eA', );
     setNow(T0 + PEER_ANSWER_RESEND_WINDOW_MS + 1);
     const spy = vi.spyOn(b.peerLaunch, 'answer');

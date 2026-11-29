@@ -611,7 +611,7 @@ describe('開けない行（封じた行、世代鍵の欠け）', () => {
     await b.pullNow();
     expect(nameB('p1')).toBe('p1');
     expect(onRoster).toHaveBeenCalledTimes(1);
-    // 同じ頁を 1 度だけ読み直す。
+    // 同じページを 1 度だけ読み直す。
     expect(pulls() - before).toBe(2);
     expect(b.state.getNumber('lastSeq', -1)).toBe(1);
     expect(b.status()).toMatchObject({ state: 'idle', error: null });
@@ -729,7 +729,7 @@ describe('他の PC の生存（同期の版 6）', () => {
     e.stop();
   });
 
-  it('engine は pull の応答の launches を listener に渡す。頁をまたいでも 1 巡に 1 回で、空なら呼ばない', async () => {
+  it('engine は pull の応答の launches を listener に渡す。ページをまたいでも 1 巡に 1 回で、空なら呼ばない', async () => {
     const e = make();
     const got: string[][] = [];
     e.on({ launches: (l) => got.push(l.map((x) => x.id)) });
@@ -737,7 +737,7 @@ describe('他の PC の生存（同期の版 6）', () => {
     expect(got).toEqual([]);
     cloud.asDevice('phone').postLaunch({ id: 'l1', targetDevice: 'a', sealed: 'x', epoch: 1 });
     cloud.asDevice('phone').postLaunch({ id: 'l2', targetDevice: 'b', sealed: 'y', epoch: 1 });
-    // 2 頁にまたがる pull（どの頁にも同じ依頼が載る）。
+    // 2 ページにまたがる pull（どのページにも同じ依頼が載る）。
     const b = cloud.asDevice('b');
     const bdb = openDb(':memory:');
     const eb = settled(new SyncEngine({ db: bdb, deviceId: 'b', client: b, now: () => timers.now, timers, url: 'https://h' }));
@@ -1259,7 +1259,7 @@ describe('この PC の解除', () => {
       await first.idle();
       first.stop();
       expect(lines()).toHaveLength(1);
-      // 再参加すると、殻は Hangar を再起動する。新しいエンジンが最初に通った同期で、戻った旨を残す。
+      // 再参加すると、Rust 側は Hangar を再起動する。新しいエンジンが最初に通った同期で、戻った旨を残す。
       cloud.unrevoke(ID);
       const second = make({ deviceId: ID });
       await second.start();

@@ -76,7 +76,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     const days = finite(c.req.query('days'));
     return c.json(sessionCounts(db, { retentionDays: days ?? deps.retention.current().days, now: Date.now() }));
   });
-  // 非対話の会話だけを、新しい順の頁で返す（プロジェクトの画面の末尾に畳んだまとまりが使う）。limit を渡さなければ件数だけ。
+  // 非対話の会話だけを、新しい順のページで返す（プロジェクトの画面の末尾に畳んだまとまりが使う）。limit を渡さなければ件数だけ。
   // :id より先に置く（headless が id として読まれないように）。
   api.get('/sessions/headless', (c) => {
     const projectId = c.req.query('projectId') || undefined;
@@ -110,7 +110,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     }
   });
   api.get('/sessions/:id/subagents', (c) => c.json(subagentIds(db, c.req.param('id'))));
-  // そのセッションが編集系のツールで変えたファイル。索引だけから引くので、読み込んだ本文の窓には依らず、本文のファイルが無くても返せる。
+  // そのセッションが編集系のツールで変えたファイル。索引だけから引くので、読み込んだ本文の取得範囲には依らず、本文のファイルが無くても返せる。
   api.get('/sessions/:id/files', (c) => {
     const id = c.req.param('id');
     if (!session(id)) return c.json({ error: tr('session.error.notFound') }, 404);

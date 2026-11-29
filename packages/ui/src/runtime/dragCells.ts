@@ -20,7 +20,7 @@ export function trackDrag(el: EventTarget, win: EventTarget, toCell: (clientX: n
     start = null;
   };
   el.addEventListener('mousedown', down, true);
-  // 放すのは端末の外のこともあるので、窓で受ける。
+  // 放すのは端末の外のこともあるので、ウィンドウで受ける。
   win.addEventListener('mouseup', up, true);
   return {
     /** 放してから DRAG_COPY_MS 以内のドラッグ。無ければ null。 */

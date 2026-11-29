@@ -1,6 +1,6 @@
 /* 設定の同期（作り直した実装）の画面。値の正本は試作 docs/superpowers/specs/2026-10-09-settings-screen/options.html の設定の同期の流れ（a1、b1、c2、d1、e2）。 */
 
-/* 設定の節の中の補助の 1 行と、注意の帯（Worker の更新待ち、自動にするときの注意）。 */
+/* 設定の節の中の補助の 1 行と、注意のバナー（Worker の更新待ち、自動にするときの注意）。 */
 .cfg-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u) calc(var(--u) * 2); margin-top: calc(var(--u) * 1); }
 .cfg-strip { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 1); padding: calc(var(--u) * 2) calc(var(--u) * 3); border-radius: var(--r); font-size: var(--fs-sm); line-height: 1.45; }
 .cfg-strip .icon { flex: none; width: 16px; height: 16px; }
@@ -13,7 +13,7 @@
 /* 行の中の一覧（送らなかった項目、バックアップの世代）。 */
 .cfg-list { margin-top: calc(var(--u) * 1); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 
-/* ダイアログは試作に合わせて 800px にする。窓が狭いときは .dialog の max-width が縮める。 */
+/* ダイアログは試作に合わせて 800px にする。ウィンドウが狭いときは .dialog の max-width が縮める。 */
 .dialog-config { width: 800px; }
 .dialog-config .dialog-body { gap: calc(var(--u) * 2); }
 
@@ -108,7 +108,7 @@
 .cfg-chip-n { margin-left: calc(var(--u) * 1.5); font-weight: 500; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
 /* 種類ごとの行（C 性質ごと）と、右の「届いたもの」。値の正本は試作 docs/superpowers/specs/2026-11-13-config-sync-default-on/options.html。 */
-/* 設定の頁は左に節の一覧を持つので、画面の幅ではなく入れ物の幅で折り返す。
+/* 設定のページは左に節の一覧を持つので、画面の幅ではなく入れ物の幅で折り返す。
    種類の一覧が 680px を取れないときは「受信したもの」を下へ回し、種類の 2 段は 1 段が 320px を取れるときだけ並べる。 */
 .cfg-cols { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 4); align-items: flex-start; margin: calc(var(--u) * 2) 0; }
 .cfg-cols > :first-child { flex: 1 1 680px; min-width: 0; }
@@ -179,7 +179,7 @@
 .cfg-first-s { padding: calc(var(--u) * 2.5) calc(var(--u) * 3); border-radius: var(--r); background: var(--surface-2); font-size: var(--fs-sm); color: var(--ink-2); }
 .cfg-first-n { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
 
-/* 行の下に開く注意の帯は、段が狭いと文が 1 字ずつ折れるので、ボタンを次の行へ回す。 */
+/* 行の下に開く注意のバナーは、段が狭いと文が 1 字ずつ折れるので、ボタンを次の行へ回す。 */
 .klist .cfg-strip { flex-wrap: wrap; }
 .klist .cfg-strip > span:not(.spacer):not(.cfg-strip-acts) { flex: 1 1 200px; min-width: 0; }
 .klist .cfg-strip .cfg-strip-acts { margin-left: auto; }

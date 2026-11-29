@@ -36,7 +36,7 @@ describe('ハッシュの履歴', () => {
   });
 
   it('印の無い段は深さ 0 とみなす', () => {
-    // アプリの外から来た段（起動直後の頁など）には印が無い。
+    // アプリの外から来た段（起動直後のページなど）には印が無い。
     const f = fake();
     const loc = createHashLocation(f.history, f.location, () => () => {});
     loc.setHash('#/projects');

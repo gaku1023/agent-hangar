@@ -92,7 +92,7 @@ describe('適用内容の確認（b1）', () => {
     if (r?.part !== 'review') throw new Error('part');
     expect(r.entries).toEqual([{ id: 'file:skills/a/SKILL.md' }]);
   });
-  it('適用の返事を待つあいだは working で、殻が無ければ native が偽', () => {
+  it('適用の返事を待つあいだは working で、デスクトップアプリが無ければ native が偽', () => {
     const r = presentConfigDialog(open('review', true), storeOf(dto(), { inbox: { items, approval: 'each' } }));
     expect(r).toMatchObject({ working: true, native: false });
   });

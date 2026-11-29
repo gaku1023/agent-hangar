@@ -4,13 +4,13 @@ import { quotePath } from '@agent-hangar/shared';
 export { quotePath };
 
 /**
- * Hangar.app の殻から届く、ファイルを落とした知らせ（`hangar:drop`）。
- * 殻は落とされたファイルを `~/.agent-hangar/drops/` に写し、写した先のパスと落とした位置（CSS の px）を送ってくる。
+ * Hangar.app の Rust 側から届く、ファイルを落とした知らせ（`hangar:drop`）。
+ * Rust 側は落とされたファイルを `~/.agent-hangar/drops/` に写し、写した先のパスと落とした位置（CSS の px）を送ってくる。
  * 撮影直後のスクリーンショットは保護された一時フォルダにあり、落とした先のアプリにしか読めないので、写した先を渡す。
  */
 export const FILE_DROP_EVENT = 'hangar:drop';
 
-/** Hangar.app の殻から届く、ファイルを窓の上で運んでいる知らせ。detail は位置（CSS の px）で、窓から出たら null。 */
+/** Hangar.app の Rust 側から届く、ファイルをウィンドウの上で運んでいる知らせ。detail は位置（CSS の px）で、ウィンドウから出たら null。 */
 export const FILE_DRAG_EVENT = 'hangar:drag';
 
 /** 運んでいる位置の形を確かめる。出たとき（null）と形の合わないものは null。 */
@@ -23,7 +23,7 @@ export function parseDrag(detail: unknown): { x: number; y: number } | null {
 
 export type Drop = { paths: string[]; x: number; y: number };
 
-/** 殻の知らせの形を確かめる。形の合わないものは null（欄からも端末からも無視する）。 */
+/** Rust 側の知らせの形を確かめる。形の合わないものは null（欄からも端末からも無視する）。 */
 export function parseDrop(detail: unknown): Drop | null {
   if (typeof detail !== 'object' || detail === null) return null;
   const d = detail as { paths?: unknown; x?: unknown; y?: unknown };

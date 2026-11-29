@@ -13,7 +13,7 @@ const run = (id: string, sessionId: string, endedAt: number | null = null) => ({
 const en = { language: 'en' } as unknown as SettingsDto;
 
 describe('presentUpdateCard：右下の通知カード', () => {
-  it('新しいバージョンが無いとき、殻が updater を持たないときは通知カードを出さない', () => {
+  it('新しいバージョンが無いとき、Rust 側が updater を持たないときは通知カードを出さない', () => {
     expect(presentUpdateCard(storeOf(up({ kind: 'latest' })))).toBeNull();
     expect(presentUpdateCard(storeOf({ ...up({ kind: 'available', version: '1.5.0' }), supported: false }))).toBeNull();
   });
@@ -144,7 +144,7 @@ describe('presentUpdateSection：設定の「Hangar について」の更新の�
     expect(p.pending?.actions).toEqual([{ label: 'もう一度試す', action: { type: 'update.download' }, primary: true }]);
   });
 
-  it('殻が updater を持たないとき（ブラウザ）は、デスクトップのアプリで確認すると言う', () => {
+  it('Rust 側が updater を持たないとき（ブラウザ）は、デスクトップのアプリで確認すると言う', () => {
     const p = presentUpdateSection(storeOf(initialUpdate()), NOW);
     expect(p.supported).toBe(false);
     expect(p.unsupported).toBe('更新の確認はデスクトップアプリで行います。');

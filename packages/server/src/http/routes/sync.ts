@@ -156,7 +156,7 @@ export function syncRoutes(api: Hono, deps: SyncRouteDeps): void {
   });
 
   // 設定の同期。~/.claude に書く操作は持たない。
-  // 書くのは hangar の置き場の「適用の指示書」だけで、適用は殻の命令と hangar config apply が行う。
+  // 書くのは hangar の置き場の「適用の指示書」だけで、適用は Rust 側の命令と hangar config apply が行う。
   const bundle = async (c: Context, fn: (api: NonNullable<typeof deps.configBundle>) => unknown | Promise<unknown>, empty = false) => {
     const api = deps.configBundle;
     if (!api) return c.json({ error: tr('sync.error.notConfigured') }, 404);

@@ -73,7 +73,7 @@ export type PeerQueueDeps = {
 };
 
 /**
- * 預かりの変化。T5b が送り主への返事に、T8 が画面の帯と「{device} から送信しました」のラベルに使う。
+ * 預かりの変化。T5b が送り主への返事に、T8 が画面のバナーと「{device} から送信しました」のラベルに使う。
  * item は、そのときの写し（text を含む）。
  * - queued：預かった。
  * - delivering：入力欄へ送り始めた。
@@ -186,7 +186,7 @@ export class PeerQueue {
 
   /**
    * 中断して渡す（呼び手が Escape を打ったあとに呼ぶ）。
-   * by を渡せば、その預かりを先頭へ移す。送った PC（deviceId が同じ）だけができる。省けば先頭（元の PC の帯）。
+   * by を渡せば、その預かりを先頭へ移す。送った PC（deviceId が同じ）だけができる。省けば先頭（元の PC のバナー）。
    * PEER_QUEUE_RUSH_MS の間は、作業中（busy）でも先頭を渡す。確認が出ている間（waiting）と、入力欄に打ちかけがあるときは渡さない。
    */
   rush(runId: string, by?: { queueId: string; byDeviceId: string }): PeerQueueRush {

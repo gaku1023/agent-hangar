@@ -31,7 +31,7 @@ describe('Claude Code の設定の同期の節', () => {
     fireEvent.click(sw());
     expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configBundleSync: false } });
   });
-  it('入っているとき、最後に送った時刻と「送るものを表示」を出し、Worker の更新待ちを注意の帯で言う', () => {
+  it('入っているとき、最後に送った時刻と「送るものを表示」を出し、Worker の更新待ちを注意のバナーで言う', () => {
     const onAction = vi.fn();
     render(ui(propsOf(dto({ lastSentAt: NOW - 120_000, workerPending: true })), onAction));
     expect(screen.getByText(/最終送信: 2 分前/)).toBeInTheDocument();
@@ -40,13 +40,13 @@ describe('Claude Code の設定の同期の節', () => {
     fireEvent.click(screen.getByRole('button', { name: '送信する項目を表示' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'configSync.open', part: 'send' });
   });
-  it('Worker の更新待ちの帯に「エージェントで調査…」を置き、止まった機能と必要な互換値を渡す', () => {
+  it('Worker の更新待ちのバナーに「エージェントで調査…」を置き、止まった機能と必要な互換値を渡す', () => {
     const onAction = vi.fn();
     render(ui(propsOf(dto({ workerPending: true })), onAction));
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'エージェントで調査…' }));
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'investigate.open', op: 'workerOutdated', worker: { feature: 'config', need: 3 } }));
   });
-  it('Worker の更新待ちでなければ帯は出さず、切のときも出さない', () => {
+  it('Worker の更新待ちでなければバナーは出さず、切のときも出さない', () => {
     const { rerender } = render(ui(propsOf(dto())));
     expect(screen.queryByRole('status')).toBeNull();
     rerender(ui(propsOf(dto({ enabled: false, workerPending: true }))));
@@ -87,7 +87,7 @@ describe('Claude Code の設定の同期の節', () => {
     expect(screen.getByText('skills/x/SKILL.md')).toBeInTheDocument();
     expect(screen.getByText(/^送信しなかった項目 1 件$/).closest('.set-row')).toHaveAttribute('id', 'settings-config-unsent');
   });
-  it('バックアップの世代は、殻があれば戻すボタンを、無ければターミナルのコマンドを出す', () => {
+  it('バックアップの世代は、Rust 側があれば戻すボタンを、無ければターミナルのコマンドを出す', () => {
     const onAction = vi.fn();
     const backups = { generations: [{ name: '20261010-110000', at: NOW - 3_600_000, files: 3 }] };
     const rowBtn = () => within(screen.getByText(/^バックアップ \d+ 世代$/).closest('.set-row') as HTMLElement).getByRole('button');
@@ -101,7 +101,7 @@ describe('Claude Code の設定の同期の節', () => {
     expect(screen.queryByRole('button', { name: /の世代に戻す$/ })).toBeNull();
     expect(screen.getByText('hangar config restore 20261010-110000')).toBeInTheDocument();
   });
-  it('適用の待ち（指示書）は、殻があれば適用と取り消し、無ければコマンドと取り消しを出す', () => {
+  it('適用の待ち（指示書）は、Rust 側があれば適用と取り消し、無ければコマンドと取り消しを出す', () => {
     const onAction = vi.fn();
     const order = dto({ applyOrder: { count: 5, createdAt: NOW - 60_000 } });
     const { unmount } = render(ui(propsOf(order, {}, true), onAction));
@@ -128,14 +128,14 @@ describe('Claude Code の設定の同期の節', () => {
       fireEvent.click(g.getByRole('button', { name: '切' }));
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { transcript: 'off' } } });
     });
-    it('指示・スキルなどの種類は、その場で保存する（帯は出さない）', () => {
+    it('指示・スキルなどの種類は、その場で保存する（バナーは出さない）', () => {
       const onAction = vi.fn();
       render(ui(kindsProps(), onAction));
       fireEvent.click(row('スキル').getByRole('button', { name: '確認' }));
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { skills: 'confirm' } } });
       expect(screen.queryByRole('group', { name: '自動にする' })).toBeNull();
     });
-    it('自動で走るコードを自動にするときだけ、行の下に帯を開き、「自動にする」を押すまで保存しない', () => {
+    it('自動で走るコードを自動にするときだけ、行の下にバナーを開き、「自動にする」を押すまで保存しない', () => {
       const onAction = vi.fn();
       render(ui(kindsProps(), onAction));
       fireEvent.click(row('Claude のフック').getByRole('button', { name: '自動' }));
@@ -148,14 +148,14 @@ describe('Claude Code の設定の同期の節', () => {
       fireEvent.click(within(screen.getByRole('group', { name: '自動にする' })).getByRole('button', { name: '自動にする' }));
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { 'claude-hooks': 'auto' } } });
     });
-    it('自動で走るコードを確認や切に替えるときは、帯なしですぐ保存する', () => {
+    it('自動で走るコードを確認や切に替えるときは、バナーなしですぐ保存する', () => {
       const onAction = vi.fn();
       render(ui(kindsProps({ 'claude-hooks': 'auto' }), onAction));
       fireEvent.click(row('Claude のフック').getByRole('button', { name: '切' }));
       expect(screen.queryByRole('group', { name: '自動にする' })).toBeNull();
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { 'claude-hooks': 'off' } } });
     });
-    it('束の見出しの切り替えで、束の中の鍵をまとめて替える。自動で走るコードの束を自動にするときは帯を挟む', () => {
+    it('束の見出しの切り替えで、束の中の鍵をまとめて替える。自動で走るコードの束を自動にするときはバナーを挟む', () => {
       const onAction = vi.fn();
       render(ui(kindsProps(), onAction));
       fireEvent.click(row('設定').getByRole('button', { name: '切' }));
@@ -202,7 +202,7 @@ describe('Claude Code の設定の同期の節', () => {
       fireEvent.click(screen.getByRole('button', { name: 'まとめて戻す' }));
       expect(onAction).toHaveBeenCalledWith({ type: 'configSync.history.restore', history: 7 });
     });
-    it('殻が履歴の戻しを持たないときは、戻す入口を出さない', () => {
+    it('Rust 側が履歴の戻しを持たないときは、戻す入口を出さない', () => {
       render(ui(inboxProps(false)));
       fireEvent.click(screen.getByRole('button', { name: /MacBook/ }));
       expect(screen.queryByRole('button', { name: 'まとめて戻す' })).toBeNull();

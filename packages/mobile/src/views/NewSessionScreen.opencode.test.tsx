@@ -169,7 +169,7 @@ describe('NewSessionScreen のエージェント', () => {
     expect(onLaunch).toHaveBeenCalledTimes(1);
   });
 
-  it('学習に使わないモデル（GLM と DeepSeek の無料など）には、PC の小窓と同じ「学習への利用なし」を添える', async () => {
+  it('学習に使わないモデル（GLM と DeepSeek の無料など）には、PC のポップオーバーと同じ「学習への利用なし」を添える', async () => {
     const models: MobileAgentOptions['models'] = [
       { id: 'opencode/glm-5.3-flash-free', label: 'GLM-5.3-Flash Free', group: 'OpenCode Zen', cost: 'free', data: 'no-training' },
       { id: 'opencode/deepseek-v4-flash-free', label: 'DeepSeek V4 Flash Free', group: 'OpenCode Zen', cost: 'free', data: 'no-training' },

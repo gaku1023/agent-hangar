@@ -32,7 +32,7 @@ describe('サイドバーの「統括」の行', () => {
     const { container } = mount(orch({ tone: 'waiting', waiting: 1, unread: 2, count: 3 }));
     expect(container.querySelector('.nav-orch .nav-count')?.textContent).toContain('3');
   });
-  it('押すと柱の開閉が反転する（柱と同じ値）', () => {
+  it('押すとパネルの開閉が反転する（パネルと同じ値）', () => {
     mount(orch());
     expect(screen.getByTestId('open').textContent).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: /統括/ }));

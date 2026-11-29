@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NODE_API_MIN, NODE_MIN_LABEL, NODE_PROBE_EXPR, isUnstableNodeOnWindows, nodeFit, nodeLtsMajor, parseNodeProbe, type NodeFit, type NodeNeed } from './nodeRule.ts';
 
-// Node を採るかどうかの規則。殻（node.rs）、同梱の CLI（hangar.sh、launch-cli.ts）、設定の確かめが同じ規則を使う。
-// 見本の表（node-rule-cases.json）は、殻の試験と同梱の CLI の試験も読む。
+// Node を採るかどうかの規則。Rust 側（node.rs）、同梱の CLI（hangar.sh、launch-cli.ts）、設定の確かめが同じ規則を使う。
+// 見本の表（node-rule-cases.json）は、Rust 側の試験と同梱の CLI の試験も読む。
 
 type Case = { answer: string; version?: string; napi?: number; arch?: string; fit: 'ok' | 'version' | 'arch' | null; fitOnWindows?: NodeFit };
 const table = JSON.parse(fs.readFileSync(new URL('./node-rule-cases.json', import.meta.url), 'utf8')) as { need: NodeNeed; cases: Case[] };

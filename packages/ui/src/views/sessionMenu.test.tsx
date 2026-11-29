@@ -16,7 +16,7 @@ import { MoveSessionDialog } from './MoveSessionDialog.tsx';
 import { SessionRows } from './SessionRows.tsx';
 import { sessionDto } from '../test/sessionDto.ts';
 
-// セッションのメニュー（1A）を、一覧の行とホームの帯の行で出す。サイドバーは sidebarLive.test.tsx で確かめる。
+// セッションのメニュー（1A）を、一覧の行とホームのバナーの行で出す。サイドバーは sidebarLive.test.tsx で確かめる。
 // 移す先のダイアログ（2A）と削除の確認（3A）もここで確かめる。
 
 afterEach(cleanup);
@@ -85,7 +85,7 @@ describe('一覧の行のメニュー（SessionRows）', () => {
   });
 });
 
-describe('ホームの帯の行のメニュー（BandRowView）', () => {
+describe('ホームのバナーの行のメニュー（BandRowView）', () => {
   const group: BandGroup = {
     id: 'running', label: '実行中', icon: 'tool', tone: 'default', count: 2, summary: '', morning: true,
     rows: [

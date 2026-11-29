@@ -41,7 +41,7 @@ describe('セッション画面: ほかの PC の Claude Code の会話', () => 
     expect(screen.getByText('終わりました')).toBeInTheDocument();
   });
 
-  it('読み込み中は、読み込み中の殻を出す（読み取り専用の画面を一瞬見せない）', () => {
+  it('読み込み中は、読み込み中の枠を出す（読み取り専用の画面を一瞬見せない）', () => {
     const { container } = screenOf(session(), { phase: 'loading' });
     expect(container.querySelector('.pchat-pane')).not.toBeNull();
     expect(screen.getByRole('log')).toHaveAttribute('aria-busy', 'true');
@@ -57,7 +57,7 @@ describe('セッション画面: ほかの PC の Claude Code の会話', () => 
     }
   });
 
-  it('Worker が古くて読み取り専用になったときだけ、見出しの下にその旨の帯を出し、「エージェントで調査…」を添える', () => {
+  it('Worker が古くて読み取り専用になったときだけ、見出しの下にその旨のバナーを出し、「エージェントで調査…」を添える', () => {
     const { actions, container } = screenOf(session(), { phase: 'fallback', fallback: 'worker-outdated' });
     expect(container.querySelector('.pchat-pane')).toBeNull();
     const band = container.querySelector('.session-reason')!;

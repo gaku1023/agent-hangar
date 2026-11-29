@@ -1,11 +1,11 @@
-//! 殻の実行ファイルを「ジョブの外で子を起こす役」として使う口（Windows だけ）。
+//! アプリ本体の実行ファイルを「ジョブの外で子を起こす役」として使う口（Windows だけ）。
 //!
-//! Windows の殻はサーバとその孫をジョブに入れ、Hangar を閉じるとジョブごと止める（winjob.rs）。
+//! Windows の Rust 側はサーバとその孫をジョブに入れ、Hangar を閉じるとジョブごと止める（winjob.rs）。
 //! サーバがそのまま起こした外のアプリ（Windows Terminal、既定のターミナル、VS Code、ブラウザ）もジョブに入り、道連れになる。
 //! Node は子を起こすときに `CREATE_BREAKAWAY_FROM_JOB` を付けられない。
-//! そこでサーバは、殻の実行ファイルを `--hangar-breakaway <起こすもの> <引数の 1 行>` で起こす
+//! そこでサーバは、アプリ本体の実行ファイルを `--hangar-breakaway <起こすもの> <引数の 1 行>` で起こす
 //! （packages/server/src/external/breakaway.ts）。
-//! 殻はこの印を見たら Tauri を立ち上げず、印を付けて子を起こし、子の終わりを待ってその終了コードで降りる。
+//! Rust 側はこの印を見たら Tauri を立ち上げず、印を付けて子を起こし、子の終わりを待ってその終了コードで降りる。
 //! 子とその子孫はジョブの外にいるので、Hangar を閉じても残る。macOS の `open` で開いたアプリと同じである。
 //!
 //! 引数の 1 行は、サーバが Windows の規則で引用し終えたものを、そのまま子のコマンド行の後ろに付ける（`raw_arg`）。
@@ -41,7 +41,7 @@ fn command(program: &OsString, line: &OsString, flags: u32) -> Command {
     if !line.is_empty() {
         cmd.raw_arg(line);
     }
-    // 窓の無いコンソールを持たせる。cmd.exe を経て start で開く端末の窓は、start が別に作るので出る。
+    // ウィンドウの無いコンソールを持たせる。cmd.exe を経て start で開く端末のウィンドウは、start が別に作るので出る。
     cmd.creation_flags(crate::winjob::CREATE_NO_WINDOW | flags);
     cmd
 }

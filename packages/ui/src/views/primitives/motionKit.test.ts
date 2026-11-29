@@ -126,7 +126,7 @@ describe('motionKit', () => {
     expect(calls[0]!.opts).toMatchObject({ duration: 200, easing: 'ease-in', fill: 'forwards' });
     expect(calls[0]!.frames.at(-1)).toMatchObject({ height: '0px', opacity: 0 });
   });
-  it('ダイアログを引っ込める形は、背景を薄れさせ、板を少し縮める。--dur-exit と --ease-in で、最後の形を残す', async () => {
+  it('ダイアログを引っ込める形は、背景を薄れさせ、パネルを少し縮める。--dur-exit と --ease-in で、最後の形を残す', async () => {
     tokens('100ms');
     const calls = fakeAnimate();
     const overlay = document.createElement('div');

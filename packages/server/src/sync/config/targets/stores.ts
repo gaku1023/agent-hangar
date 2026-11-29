@@ -7,7 +7,7 @@ import type { TargetStore } from './types.ts';
 /**
  * 対象ごとの書き戻しの入れ物と、控えの世代の置き場（`<hangar の置き場>/backups/<backups>/<時刻>/`）。
  * 同じ入れ物に書く対象は、同じものを持つ（claude、claude-keys2、claude-hooks、claude-plugins は CLAUDE_STORE）。
- * 入れ物を省いたときは、この PC の既定の場所（殻と CLI は必ず渡す。試験は一時のディレクトリを渡す）。
+ * 入れ物を省いたときは、この PC の既定の場所（Rust 側と CLI は必ず渡す。試験は一時のディレクトリを渡す）。
  * ほかの対象のファイルを読まない葉の部品にしてある（対象の登録の循環に入れないため）。
  */
 const defaults = (o: WritePaths) => defaultTargetPaths(process.env, o.userHome ?? os.homedir());

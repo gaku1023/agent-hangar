@@ -1737,7 +1737,7 @@ export class RunManager {
         if (e) out.push(e);
       }
     }
-    // lost で閉じた run は、ホームの帯の「前回実行中」の群になる。無ければ前の群を残す。
+    // lost で閉じた run は、ホームのバナーの「前回実行中」の群になる。無ければ前の群を残す。
     if (out.length) {
       this.interrupted(out, 'restart', this.now());
       this.reviveWatchUntil = this.now() + REVIVE_WATCH_MS;

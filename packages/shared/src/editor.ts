@@ -18,7 +18,7 @@ export const EDITOR_NAMES: Record<KnownEditorId, string> = {
 /**
  * 任意のコマンドが、ターミナルの中で動くエディタ（vim、nvim、hx など）のとき、どこで起こすか。
  * none はふつうのアプリとしてそのまま起こす。shell はそのセッションのシェルタブを 1 枚足してその中で起こす（実行中の run が無いときは外部ターミナル）。
- * ext は設定のターミナルアプリの新しい窓で起こす。
+ * ext は設定のターミナルアプリの新しいウィンドウで起こす。
  */
 export const EDITOR_TERMINALS = ['none', 'shell', 'ext'] as const;
 export type EditorTerminal = (typeof EDITOR_TERMINALS)[number];

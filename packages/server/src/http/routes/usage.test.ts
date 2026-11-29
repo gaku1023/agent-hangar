@@ -45,7 +45,7 @@ describe('routes', () => {
     expect(ingest).toHaveBeenLastCalledWith(second, undefined);
     // 認証は他の /api と同じ。トークンが無ければ受け付けない。
     expect((await app.request('/api/ingest/statusline', { method: 'POST', body: '{}' })).status).toBe(401);
-    // 集計は今日から遡る窓で数えるので、時計を fixture の日付（2026-09-01）の近くに止めて測る。
+    // 集計は今日から遡る期間で数えるので、時計を fixture の日付（2026-09-01）の近くに止めて測る。
     // 止めないと、fixture から 30 日を過ぎた日にこの試験だけが落ちる。
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-09-10T12:00:00'));

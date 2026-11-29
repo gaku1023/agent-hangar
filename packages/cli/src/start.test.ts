@@ -74,7 +74,7 @@ describe('forwardsSignal', () => {
     }
   });
 
-  it('Windows は、コンソールが子にも直に届ける Ctrl+C と窓の閉じを渡さない', () => {
+  it('Windows は、コンソールが子にも直に届ける Ctrl+C とウィンドウの閉じを渡さない', () => {
     // Windows の child.kill は信号を送らずにその場で終わらせる。渡すと、子が自分で受けた Ctrl+C の後始末（DB を閉じる）を途中で断ち切る。
     expect(forwardsSignal('SIGINT', 'win32')).toBe(false);
     expect(forwardsSignal('SIGHUP', 'win32')).toBe(false);

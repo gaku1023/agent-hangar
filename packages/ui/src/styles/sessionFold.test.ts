@@ -16,7 +16,7 @@ const decl = (sel: string, prop: string) => {
 };
 
 describe('右の列の頭の行（session.css）', () => {
-  it('タブの列のある本体は、1 行目をタブの列の高さにし、行の隙間を持たない（耳と板がつながる）', () => {
+  it('タブの列のある本体は、1 行目をタブの列の高さにし、行の隙間を持たない（タブとパネルがつながる）', () => {
     expect(decl(".c-body[data-strip]", 'grid-template-rows')).toBe('var(--row-h) minmax(0, 1fr)');
     expect(decl(".c-body[data-strip]", 'row-gap')).toBe('0');
     expect(decl('.c-body[data-strip] > .tabs', 'grid-row')).toBe('1');
@@ -33,14 +33,14 @@ describe('右の列の頭の行（session.css）', () => {
     expect(decl('.toc-slot-inner', 'gap')).toBe('calc(var(--u) * 2)');
     expect(decl('.toc-slot-head', 'margin-bottom')).toBe('calc(var(--u) * -2)');
   });
-  it('狭い窓の上乗せは、列の行の決まりを外して本体の上端（タブの列の行）から重ねる', () => {
+  it('狭いウィンドウの上乗せは、列の行の決まりを外して本体の上端（タブの列の行）から重ねる', () => {
     expect(decl('.c-body[data-narrow] .toc-slot', 'top')).toBe('0');
     expect(decl('.c-body[data-narrow] .toc-slot', 'grid-row')).toBe('auto');
     expect(decl('.c-body[data-narrow] .toc-slot', 'grid-column')).toBe('auto');
     // 現在のカードが長い文の幅まで広がらないよう、上乗せも列と同じ幅に留める。
     expect(decl('.c-body[data-narrow] .toc-slot', 'width')).toBe('240px');
   });
-  it('耳の下の板の角は、本体の中のタブの列に続くターミナルで角張らせる', () => {
+  it('タブの下のパネルの角は、本体の中のタブの列に続くターミナルで角張らせる', () => {
     expect(rules.some((r) => r.sel.includes('.c-body > .tabs + .c-main > :first-child.term-pane'))).toBe(true);
   });
 });

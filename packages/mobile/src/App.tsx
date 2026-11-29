@@ -64,7 +64,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   // 開いている hangar で通知を押したときは、サービスワーカーが message で会話の ID を渡すので、受信箱を読み直してから探す。
   // stale は、押したときの受信箱の読み込み（開いている hangar に message で届いたときだけ持つ。読み直した新しいものを待つ）。
   const [openTarget, setOpenTarget] = useState<(OpenTarget & { n: number; stale: InboxView | null }) | null>(() => (openSession ? { ...openSession, n: 1, stale: null } : null));
-  // 通知の会話を受信箱の行で示す印（会話の頁を開けないとき）。
+  // 通知の会話を受信箱の行で示す印（会話のページを開けないとき）。
   const [mark, setMark] = useState<{ id: string; n: number } | null>(null);
 
   useEffect(() => {
@@ -121,7 +121,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   useEffect(() => () => run.current?.cancel(), []);
   // 設定の画面。n は開くたびに増やす番号で、開き直すたびに一覧から始める（key に使う）。
   const [settings, setSettings] = useState<{ open: boolean; n: number } | null>(null);
-  // 会話の頁。n は開くたびに増やす番号（key に使う）。鍵は開いたときのものに固める。
+  // 会話のページ。n は開くたびに増やす番号（key に使う）。鍵は開いたときのものに固める。
   const [chat, setChat] = useState<{ target: ChatTarget; key: PhoneKey; leaving: boolean; n: number } | null>(null);
   const chatNo = useRef(0);
   const toJoin = useCallback((notice: JoinNotice | null) => {
@@ -173,7 +173,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
     setChat((c) => (c ? { ...c, leaving: true } : c));
     setTimeout(() => setChat((c) => (c?.leaving && c.n === n ? null : c)), ms);
   }, []);
-  // 通知から開いた会話。受信箱の素から宛先を決めて会話の頁を開く。決められなければ受信箱のその行に印だけ付ける。
+  // 通知から開いた会話。受信箱の素から宛先を決めて会話のページを開く。決められなければ受信箱のその行に印だけ付ける。
   const handled = useRef(0);
   useEffect(() => {
     if (!openTarget || !inboxView || handled.current === openTarget.n) return;
@@ -190,7 +190,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
     const t = setTimeout(() => setOpenTarget((o) => (o && o.n === n ? { ...o, stale: null } : o)), 6000);
     return () => clearTimeout(t);
   }, [openTarget]);
-  // 読めなかった会話は頁を閉じ、受信箱に印だけ付ける（今までの振る舞い）。
+  // 読めなかった会話はページを閉じ、受信箱に印だけ付ける（今までの振る舞い）。
   const onChatGone = useCallback(() => {
     setChat(null);
     setOpenTarget((o) => {

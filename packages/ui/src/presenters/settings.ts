@@ -170,7 +170,7 @@ export type CloudSettingsProps = { configured: boolean; url: string | null; stat
   legacy?: { statusCommand: string; docUrl: string } | null;
   /** ほかの PC の画面からの送信（文・答え・止める・再開して送る）を受けるか（設定 peerChatAcceptFromPeers、この PC だけの設定）。省くと入りとして読む。 */
   peerChatAccept?: boolean;
-  /** スマホの会話の頁からの送信を受けるか（設定 phoneChatAccept、この PC だけの設定）。省くと入りとして読む。 */
+  /** スマホの会話のページからの送信を受けるか（設定 phoneChatAccept、この PC だけの設定）。省くと入りとして読む。 */
   phoneChatAccept?: boolean;
   /** 外のできごと（設定 eventTrigger、この PC だけの設定）を使うか。省くと切として読む。 */
   eventTrigger?: boolean };
@@ -188,9 +188,9 @@ export type ShellSettingsProps = { state: ShellHookStateDto | null; zshrc: strin
 
 /**
  * 連携の 1 枚のカード（MCP サーバー、ステータスライン、シェル連携）の書き込み。
- * 殻の中では、ボタン（action）と書き込む先（file）を出し、コマンドは「ターミナルで行うとき」に畳む。
+ * デスクトップアプリの中では、ボタン（action）と書き込む先（file）を出し、コマンドは「ターミナルで行うとき」に畳む。
  * ブラウザでは書き込まない（D9）ので、ボタンを出さずにコマンド（command）を出す。
- * action は押せる操作で、状態が分からないとき（読み込み前、tmux が無いなど）は null。running は殻の返事を待っているもの。
+ * action は押せる操作で、状態が分からないとき（読み込み前、tmux が無いなど）は null。running は Rust 側の返事を待っているもの。
  */
 export type IntegrationAction = { target: SetupTarget; label: string; primary: boolean; disabled: boolean; running: boolean };
 export type IntegrationCard = { file: string | null; action: IntegrationAction | null; command: string };
@@ -279,7 +279,7 @@ export type VoiceSettingsProps = { voice: import('@agent-hangar/shared').VoiceSe
  * 統括の節の props。agent は統括を動かすアプリ、agents はチップに並べるアプリ（設定で有効にしたもの。1 つだけならチップを出さない）。
  * accounts は agent のアカウントの組。codex は agent が Codex のときだけ、モデルの一覧と推論の段階（Codex から取った一覧が届くまでは空）。
  * agentNote はチップの一覧の Codex の行に、opencodeNote は opencode の行に添える版の確かめ。
- * opencode は agent が opencode のときだけ、新しいセッションの opencode のモデルの小窓に渡すもの（場所を決めない一覧。届くまでは空）。opencode にはアカウントと effort が無い。
+ * opencode は agent が opencode のときだけ、新しいセッションの opencode のモデルのポップアップに渡すもの（場所を決めない一覧。届くまでは空）。opencode にはアカウントと effort が無い。
  */
 export type OrchestratorSettingsProps = {
   on: boolean; agent: AgentKind; agents: AgentKind[]; agentNote: string | null; opencodeNote: string | null; account: string | null; model: string; effort: string; accounts: NewSessionAccountOption[];
@@ -344,7 +344,7 @@ export type SettingsProps = {
   /** ツールの節の先頭の psmux（tmux）の状態の行（段 6 の B3）。準備の確かめが届く前は null。 */
   mux?: MuxStatus | null;
   /**
-   * 新しいフォルダの作成場所の「選ぶ…」（Finder）。desktop は殻の中か（ブラウザでは出さない）、picked は殻が返した最後の選択である。
+   * 新しいフォルダの作成場所の「選ぶ…」（Finder）。desktop はデスクトップアプリの中か（ブラウザでは出さない）、picked は Rust 側が返した最後の選択である。
    * 省けば出さない。
    */
   workspacePick?: { desktop: boolean; picked: { path: string; n: number } | null };
@@ -380,7 +380,7 @@ export type SettingsProps = {
   language: { value: Language };
   /**
    * 開いたとき、節の中の位置へ移る印。
-   * accounts はヘッダーのアカウントの設定から、unsent はベルの行から、欄の名前はホームの準備の帯の「設定を開く」から来たときだけ入る。
+   * accounts はヘッダーのアカウントの設定から、unsent はベルの行から、欄の名前はホームの準備のバナーの「設定を開く」から来たときだけ入る。
    */
   focus: 'accounts' | 'unsent' | SettingsField | null;
   /** アプリの更新の節（presenters/update.ts）。 */
@@ -406,7 +406,7 @@ function presentIntegrations(t: Translate, state: State, store: Store, install: 
   const act = (target: SetupTarget, label: string, primary: boolean, disabled = false): IntegrationAction => ({
     target, primary, running: running === target,
     label: running === target ? t('settings.integrations.waiting') : label,
-    // 返事を待っているあいだは、ほかのカードも押せなくする（殻は承認の窓を 1 つしか出さない）。
+    // 返事を待っているあいだは、ほかのカードも押せなくする（Rust 側は承認のダイアログを 1 つしか出さない）。
     disabled: disabled || running !== null,
   });
   const mcpOn = r?.mcp.registered ?? null;
@@ -521,12 +521,12 @@ function presentToc(a: {
     sessions: { state: a.retentionDays === null ? t('settings.toc.sessions', { n: a.sessionCount.toLocaleString('en-US') }) : t('settings.toc.sessionsRetention', { n: a.sessionCount.toLocaleString('en-US'), days: daysLabel(t, a.retentionDays) }), tone: 'default' },
     // セッションの数は、プロジェクト別の件数を足す（日ごとの件数は日をまたぐ会話を重ねて数える）。
     usage: a.usageAggregate === null ? checking : { state: t('settings.toc.usage', { n: a.usageAggregate.projects.reduce((n, p) => n + p.sessions, 0).toLocaleString('en-US') }), tone: 'default' },
-    // 殻の中では更新の状態、ブラウザではバージョンだけを言う。失敗と再起動待ちは注意の色にする（見出しのバッジの stop と warn）。
+    // デスクトップアプリの中では更新の状態、ブラウザではバージョンだけを言う。失敗と再起動待ちは注意の色にする（見出しのバッジの stop と warn）。
     about: a.desktop
       ? { state: a.update.tocState, tone: a.update.badge?.tone === 'stop' || a.update.badge?.tone === 'warn' ? 'warn' : 'default' }
       : { state: t('settings.toc.version', { version: a.version }), tone: 'default' },
   };
-  // 「Hangar について」はブラウザでも出す。更新の段は殻の中だけで、ブラウザではバージョンとこの PC を出す。
+  // 「Hangar について」はブラウザでも出す。更新の段はデスクトップアプリの中だけで、ブラウザではバージョンとこの PC を出す。
   return SETTINGS_SECTIONS.filter((id) => id !== 'orchestrator' || a.orchestrator !== null).map((id) => {
     const title = t(`settings.section.${id}`);
     // クラウド同期は上級者向けのベータ。バッジは状態の段を潰さないよう、名前の横に添える（試作の 5 節の案 A）。

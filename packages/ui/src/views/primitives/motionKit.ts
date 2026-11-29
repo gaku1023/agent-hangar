@@ -28,7 +28,7 @@ export function staggerIn(els: readonly HTMLElement[]): (Animation | null)[] {
   return els.map((el, i) => riseIn(el, i * motionMs('--stagger', el)));
 }
 
-/** 薄れから現すだけ（一覧を一度に入れたとき、端末の最初の描画）。中身を入れ替えるとき（ホームの引き出しの群、帯の注記）は --dur-fast で短く現す。 */
+/** 薄れから現すだけ（一覧を一度に入れたとき、端末の最初の描画）。中身を入れ替えるとき（ホームの引き出しの群、バナーの注記）は --dur-fast で短く現す。 */
 export function fadeIn(el: HTMLElement, token: DurationToken = '--dur'): Animation | null {
   if (!motionOn(el)) return null;
   return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs(token, el), easing: motionEase('--ease-out', el) });
@@ -43,14 +43,14 @@ export function liftIn(el: HTMLElement): Animation | null {
   return el.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: motionMs('--dur-fast', el), easing: motionEase('--ease-out', el) });
 }
 
-/** 薄れて消えるだけ（ホームの帯の注記）。最後の形を残し、終わったら解決する。動かないときはすぐ解決する。 */
+/** 薄れて消えるだけ（ホームのバナーの注記）。最後の形を残し、終わったら解決する。動かないときはすぐ解決する。 */
 export function fadeOut(el: HTMLElement, token: DurationToken = '--dur-fast'): Promise<void> {
   if (!motionOn(el)) return Promise.resolve();
   return el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionMs(token, el), easing: motionEase('--ease-in', el), fill: 'forwards' }).finished.then(() => undefined, () => undefined);
 }
 
 /**
- * 高さの補間。中身を入れ替えた箱を、前の高さ（from、px）から今の高さへ --dur で動かし、下の要素を押して滑らせる（ホームの引き出しの群の切替、帯と 1 行の入れ替え）。
+ * 高さの補間。中身を入れ替えた箱を、前の高さ（from、px）から今の高さへ --dur で動かし、下の要素を押して滑らせる（ホームの引き出しの群の切替、バナーと 1 行の入れ替え）。
  * 前の高さは入れ替える前に呼び手が測って渡す。高さが同じなら動かさない。動く間は中身をはみ出させない。
  * axis が x なら幅を動かす（新しいセッションのエージェントのチップ。名前の長さで幅が変わる）。
  */
@@ -187,7 +187,7 @@ export function hangOut(box: HTMLElement, face: HTMLElement = box): Promise<void
 }
 
 /**
- * ダイアログを引っ込める形。背景（.overlay）を薄れさせ、板（.dialog）を少し沈めて縮める。開くときの pop を逆にたどる。
+ * ダイアログを引っ込める形。背景（.overlay）を薄れさせ、パネル（.dialog）を少し沈めて縮める。開くときの pop を逆にたどる。
  * 終わったら解決する。取り消されたとき（引っ込める途中で開き直したとき）と、動かないときも解決する。
  */
 export function popOut(overlay: HTMLElement): Promise<void> {

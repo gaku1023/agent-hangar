@@ -65,7 +65,7 @@ export type AnswerRefusal = Extract<PeerChatRefusal, 'ask-mismatch' | 'already-a
  * sent が真の断りは、答えが画面に届いたかもしれない。呼び手は「打っていない断り」と同じに扱わない。
  * 残る危険：古い ask への答えが、同じ見た目の新しい確認に当たりうる。
  * 照合は画面の文字だけなので、同じ命令の確認が続けて出れば区別できない。
- * この窓は、頼みの期限（60 秒）と、答えた askId の記録（ANSWERED_TTL_MS）で抑える。
+ * この期間は、頼みの期限（60 秒）と、答えた askId の記録（ANSWERED_TTL_MS）で抑える。
  */
 export type AnswerResult = { ok: true; label: string } | { ok: false; reason: AnswerRefusal; sent?: boolean };
 /**
@@ -276,7 +276,7 @@ const TITLE_LINES = 8;
 const COMMAND_TITLES = new Set(['bash command']);
 export const isCommandTitle = (title: string): boolean => COMMAND_TITLES.has(title);
 /**
- * 見出しの窓の行数（確認の最初の罫線の上）。
+ * 見出しの範囲の行数（確認の最初の罫線の上）。
  */
 const HEADER_WINDOW = 4;
 /**
@@ -409,7 +409,7 @@ export function parseDialog(screen: string): Dialog | null {
   // つなぐのは、その問いがファイルの確認として読めるときだけにする（質問を許可の確認に変えない）。
   let qTop = q;
   // 折り返す長い質問の問いは、各行の頭に縦線（│ ）が付く（2.1.325）。
-  // 左端から続く縦線の行を 1 つの問いとして読み、縦線を外す（見出しの窓の照合にも外した文を使う）。
+  // 左端から続く縦線の行を 1 つの問いとして読み、縦線を外す（見出しの範囲の照合にも外した文を使う）。
   const barred = q >= 0 && QUOTE_BAR_RE.test(lines[q]!);
   if (barred) {
     while (qTop > 0 && QUOTE_BAR_RE.test(lines[qTop - 1]!)) qTop--;
@@ -429,7 +429,7 @@ export function parseDialog(screen: string): Dialog | null {
   }
   const question = q >= 0 ? lines.slice(qTop, q + 1).map((l) => l.trim()).join(' ') : '';
   const aboveLines = lines.slice(Math.max(0, first.i - ABOVE_LINES), first.i);
-  // 確認の最初の罫線（許可の確認は命令を 2 本の罫線で挟む）の上の数行を、見出しの窓にする。
+  // 確認の最初の罫線（許可の確認は命令を 2 本の罫線で挟む）の上の数行を、見出しの範囲にする。
   const rules = aboveLines.map((l, i) => (RULE_RE.test(l) ? i : -1)).filter((i) => i >= 0);
   const top = rules.length >= 2 ? rules[rules.length - 2]! : aboveLines.length;
   // 罫線で挟んだ本体は、2 本が同じ幅で、下の罫線のすぐ下が問いの行（間は空行か決まった案内の行だけ）のときだけ読む。

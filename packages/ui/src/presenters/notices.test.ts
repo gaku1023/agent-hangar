@@ -73,7 +73,7 @@ describe('presentNotices：事実から行を組む', () => {
     expect(quota).toMatchObject({ key: `sync|paused|quota|${until}`, tone: 'warn', title: '無料枠の上限で停止 · 9:00 にリセット' });
   });
 
-  // リマインダーはホームの帯（要対応）にあるので、注意には入れない（2026-10-13 の決定、9a）。
+  // リマインダーはホームのバナー（要対応）にあるので、注意には入れない（2026-10-13 の決定、9a）。
   it('Paused のリマインダーは、今日でも過ぎていても行にしない', () => {
     const store = storeOf(withSessions([paused('pay', '2026-10-02', '08:35'), paused('stale', '2026-09-29'), paused('x', null)]));
     expect(presentNotices(initialState(), store, NOW).rows).toEqual([]);

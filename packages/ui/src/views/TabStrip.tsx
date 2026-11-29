@@ -58,7 +58,7 @@ export function TabStrip(props: { sessionId: string; tabs: TabItemProps[]; canAd
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(props.tabs[i]!.id); }
   };
 
-  // タブの頭の印。Claude Code 以外のタブはそのエージェントの公式ロゴで、選んだタブ（板と同じ墨色）には暗い地用、選んでいないタブ（白い地）には明るい地用を置く。
+  // タブの頭の印。Claude Code 以外のタブはそのエージェントの公式ロゴで、選んだタブ（パネルと同じ墨色）には暗い地用、選んでいないタブ（白い地）には明るい地用を置く。
   // 名前は隣の語が言うので、絵は読み上げから外す。
   const mark = (t: TabItemProps) => (t.kind === 'remote' ? <RemoteMark busy={t.busy === true} label={tr('remoteShell.tab.connecting')} /> : t.agent
     ? <AgentIcon kind={t.agent} tone={t.selected ? 'dark' : 'light'} decorative />
@@ -92,7 +92,7 @@ export function TabStrip(props: { sessionId: string; tabs: TabItemProps[]; canAd
       {props.canAdd && <button className="tab-add" aria-label={tr('terminal.tab.addShell')} onClick={() => emit({ type: 'tab.open', sessionId: props.sessionId, kind: props.addKind ?? 'shell' })}><Icon name="add" /></button>}
       {/* 横に並べるのはタブが 2 つ以上あるときだけ押せる。左は選択中のタブ、右は Mediator が選ぶ。 */}
       {props.showSplit !== false && <button className="btn tab-action" aria-label={tr('terminal.tab.split')} aria-pressed={props.split} aria-keyshortcuts={ariaKeyShortcuts('split.toggle')} disabled={!props.canSplit} title={props.canSplit ? tr('terminal.tab.splitTitle', { keys: shortcutHint(tr, 'split.toggle', '⌘\\') }) : tr('terminal.tab.splitNeedsTwo')} onClick={() => emit({ type: 'split.toggle' })}><Icon name="split" /></button>}
-      {/* 右の欄を閉じている間の、開くボタン（設計書 ②）。帯の右端に寄せる。 */}
+      {/* 右の欄を閉じている間の、開くボタン（設計書 ②）。タブバーの右端に寄せる。 */}
       {props.trailing && <span className="tabs-trailing">{props.trailing}</span>}
     </div>
   );

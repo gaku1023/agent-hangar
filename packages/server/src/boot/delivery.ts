@@ -46,7 +46,7 @@ export type DeliveryParts = AgentParts & {
   permissionAsks: PermissionAsks;
   /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。質問に答える手（peer/chat）が決め、台本が受け取る。 */
   hookDecisions: HookDecisions;
-  /** デスクトップ通知の並び（sessions/stopNotices.ts）。書くのは知らせの見張り（boot/runs.ts）、読むのは殻（GET /api/notify/feed）。 */
+  /** デスクトップ通知の並び（sessions/stopNotices.ts）。書くのは知らせの見張り（boot/runs.ts）、読むのは Rust 側（GET /api/notify/feed）。 */
   osNotices: OsNoticeFeed;
   /** 溜まっている知らせを出し切ってから配る層を止め、WebSocket を畳む。止めた後は DB を読みに行かない。 */
   stopPublishing(): Promise<void>;
@@ -104,7 +104,7 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
     ...agents,
     sockets, publisher, hub: publisher, toast: toastVia(publisher), compatLog, claudeVersion, live, folderTrust, digester, permissionAsks, hookDecisions, osNotices,
     stopPublishing: async () => {
-      // 殻の長いポーリングを先に返す。開いたままの要求が、待ち受けを閉じるのを遅らせないためである。
+      // Rust 側の長いポーリングを先に返す。開いたままの要求が、待ち受けを閉じるのを遅らせないためである。
       osNotices.close();
       publisher.flush();
       publisher.stop();

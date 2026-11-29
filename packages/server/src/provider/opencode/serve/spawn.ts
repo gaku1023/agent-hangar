@@ -16,8 +16,8 @@ import { spawnRun, type ProcRun } from '../../../platform/proc.ts';
  *   会話と関わりの無い場所をもう 1 つ起こすことになる。
  * - macOS と Linux は、プロセスのまとまりの頭として起こす（detached）。止めるときは、serve が起こした子（LSP など）ごとまとまりに信号を送る。
  * - Windows は detached にせず、windowsHide で起こす。標準入出力を 1 つも継がないので、libuv はこれを `CREATE_NO_WINDOW` にし、
- *   serve は見えないコンソールを持つ。serve の上で動く道具（シェル、git など）はそのコンソールを継ぐので、黒い窓を開かない。
- *   detached（`DETACHED_PROCESS`）にするとコンソールが無くなり、道具を起こすたびに新しい窓が開く。
+ *   serve は見えないコンソールを持つ。serve の上で動く道具（シェル、git など）はそのコンソールを継ぐので、黒いウィンドウを開かない。
+ *   detached（`DETACHED_PROCESS`）にするとコンソールが無くなり、道具を起こすたびに新しいウィンドウが開く。
  *   止めるときは taskkill でプロセスの木ごと止める（killGroup）。Windows にはまとまりへの信号が無いからである。
  */
 

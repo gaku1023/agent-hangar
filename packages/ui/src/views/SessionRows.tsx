@@ -358,7 +358,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
       data-depth={depth > 0 ? depth : undefined} data-nest={toggle ? 'true' : undefined} style={depth > 0 ? ({ '--depth': depth } as CSSProperties) : undefined}
       onClick={(e) => emit(e.altKey ? splitRightAction(r) : openAction(r))} onFocus={() => setCursorId(r.id)}
       onContextMenu={r.menu ? (e) => { e.preventDefault(); setCursorId(r.id); setCtx({ id: r.id, at: pointAnchor(e.clientX, e.clientY) }); } : undefined}>
-      {/* 子を持つ行の開閉の席。行の左の余白に置き、乗せたときと焦点のあるときだけ見える。押すと子の列を開閉し、行は開かない。 */}
+      {/* 子を持つ行の開閉の位置。行の左の余白に置き、乗せたときと焦点のあるときだけ見える。押すと子の列を開閉し、行は開かない。 */}
       {toggle && (
         <button type="button" className="row-fold" aria-expanded={toggle.open} aria-label={t('sidebar.live.nest', { name: r.name })} tabIndex={-1}
           onClick={(e) => { e.stopPropagation(); emit({ type: 'sidebar.fold', key: spawnFoldKey(r.id), open: !toggle.open }); }}>

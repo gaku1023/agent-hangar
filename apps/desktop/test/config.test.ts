@@ -25,16 +25,16 @@ describe('tauri.windows.conf.json', () => {
     const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
     expect(conf.bundle.targets).toEqual(['app']);
     expect(conf.bundle.windows).toBeUndefined();
-    // 重ねる側が、読み込み画面や同梱サーバの置き場まで書き換えていない。重ねるのは配布物と窓の装飾だけである。
+    // 重ねる側が、読み込み画面や同梱サーバの置き場まで書き換えていない。重ねるのは配布物とウィンドウの装飾だけである。
     expect(Object.keys(win).sort()).toEqual(['$schema', 'app', 'bundle']);
     expect(Object.keys(win.app)).toEqual(['windows']);
     expect(Object.keys(win.bundle).sort()).toEqual(['targets', 'windows']);
-    // macOS の窓は、信号の 3 点をヘッダに重ねる装飾のまま。
+    // macOS のウィンドウは、信号の 3 点をヘッダに重ねる装飾のまま。
     expect(conf.app.windows[0]).toMatchObject({ titleBarStyle: 'Overlay', hiddenTitle: true, trafficLightPosition: { x: 11, y: 24 } });
   });
   // titleBarStyle、hiddenTitle、trafficLightPosition は macOS の装飾である。Windows では標準の枠（タイトルバーと閉じるなどのボタン）にする。
-  // 配列は丸ごと置き換わるので、窓の名前と大きさは tauri.conf.json の写しを持つ。片方だけ変えるとここが落ちる。
-  it('Windows の窓は標準の枠にし、名前と大きさは macOS の窓と同じにする', () => {
+  // 配列は丸ごと置き換わるので、ウィンドウの名前と大きさは tauri.conf.json の写しを持つ。片方だけ変えるとここが落ちる。
+  it('Windows のウィンドウは標準の枠にし、名前と大きさは macOS のウィンドウと同じにする', () => {
     const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
     expect(win.app.windows).toHaveLength(1);
     const { titleBarStyle, hiddenTitle, trafficLightPosition, ...shared } = conf.app.windows[0];
@@ -43,7 +43,7 @@ describe('tauri.windows.conf.json', () => {
   });
 });
 
-// 殻は起動のたびに、トーストのための登録（AppUserModelId と COM の口の CLSID）と絵（notify-icon.png）を利用者の領域へ書く（notify.rs の mod toast）。
+// Rust 側は起動のたびに、トーストのための登録（AppUserModelId と COM の口の CLSID）と絵（notify-icon.png）を利用者の領域へ書く（notify.rs の mod toast）。
 // アンインストールで消さないと、消したあとも登録が残る。消す側（NSIS のフック）の値が、書く側の定数と食い違わないことを見る。
 describe('NSIS のアンインストールの後片付け', () => {
   const win = JSON.parse(read('src-tauri/tauri.windows.conf.json'));
@@ -120,11 +120,11 @@ describe('tauri.conf.json', () => {
     expect(fs.existsSync(path.join(app, 'src-tauri', conf.build.frontendDist, 'index.html'))).toBe(true);
     expect(conf.app.windows[0]).toMatchObject({ label: 'main', title: 'Hangar', width: 1400, height: 900, titleBarStyle: 'Overlay', hiddenTitle: true });
   });
-  // 入力待ちの通知は、頁が WebSocket で受けて殻の notify_waiting を呼ぶ。
-  // WKWebView は窓が隠れると既定で頁を止める（suspend）ので、最小化している間に入力待ちを受けても通知を呼べない。
+  // 入力待ちの通知は、ページが WebSocket で受けてRust 側の notify_waiting を呼ぶ。
+  // WKWebView はウィンドウが隠れると既定でページを止める（suspend）ので、最小化している間に入力待ちを受けても通知を呼べない。
   // throttle は止めずに絞るだけで、電池への響きは disabled より小さい。効くのは macOS 14 から（wry の with_background_throttling）。
-  // Windows の WebView2 には効かない。頁が Web Lock を握って凍らないようにする（packages/ui/src/runtime/notifier.ts の holdPageAwake）。
-  it('窓が隠れても頁を止めず、絞るだけにする（macOS の入力待ちの通知のため）', () => {
+  // Windows の WebView2 には効かない。ページが Web Lock を握って凍らないようにする（packages/ui/src/runtime/notifier.ts の holdPageAwake）。
+  it('ウィンドウが隠れてもページを止めず、絞るだけにする（macOS の入力待ちの通知のため）', () => {
     expect(conf.app.windows[0].backgroundThrottling).toBe('throttle');
   });
   // csp を null にしてあるのは、ウィンドウが読み込み画面から離れたあとはサーバ自身の
@@ -152,10 +152,10 @@ describe('tauri.conf.json', () => {
     expect(section, '[package] が見つかりません').toBeDefined();
     expect(/^version = "(.+)"$/m.exec(section!)?.[1]).toBe(pkg.version);
   });
-  // wry は、カスタムプロトコルの応答（頁が呼んだ async の command の返事）を objc2::exception::catch で包み、
-  // 頁が移った後の「もう止まった要求」への返事で出る NSException を受ける。
-  // panic = "abort" だと、この catch は例外を受けられず、殻が「panic in a function that cannot unwind」で落ちる（CI の起動確認で揺れた）。
-  it('release の殻は panic を unwind にする（wry が ObjC の例外を受けられるように）', () => {
+  // wry は、カスタムプロトコルの応答（ページが呼んだ async の command の返事）を objc2::exception::catch で包み、
+  // ページが移った後の「もう止まった要求」への返事で出る NSException を受ける。
+  // panic = "abort" だと、この catch は例外を受けられず、Rust 側が「panic in a function that cannot unwind」で落ちる（CI の起動確認で揺れた）。
+  it('release のRust 側は panic を unwind にする（wry が ObjC の例外を受けられるように）', () => {
     const cargo = read('src-tauri/Cargo.toml');
     const section = cargo.split(/^\[/m).find((s) => s.startsWith('profile.release]'));
     expect(section, '[profile.release] が見つかりません').toBeDefined();
@@ -206,27 +206,27 @@ describe('tauri.conf.json', () => {
   });
 });
 
-// 殻が resource_dir（Windows では \\?\ 付き）から作ったパスで Node を起こす経路は、同梱の hangar.cmd では通らない。
-// 0.2.0-rc.1 はこの経路で起動しなかったので、入れた殻そのものを起こして /health が応えるまで見る段を外さない。
+// Rust 側が resource_dir（Windows では \\?\ 付き）から作ったパスで Node を起こす経路は、同梱の hangar.cmd では通らない。
+// 0.2.0-rc.1 はこの経路で起動しなかったので、入れたアプリ本体そのものを起こして /health が応えるまで見る段を外さない。
 describe('Windows のインストーラの action', () => {
   const action = fs.readFileSync(path.resolve(app, '../../.github/actions/windows-installer/action.yml'), 'utf8');
-  it('入れた殻を起こし、同梱のサーバが /health に応えるまで待ってから止める', () => {
+  it('入れたアプリ本体を起こし、同梱のサーバが /health に応えるまで待ってから止める', () => {
     expect(action).toContain("http://127.0.0.1:4177/health");
     expect(action).toMatch(/\$app = Start-Process -FilePath \$exe\.FullName -PassThru/);
     expect(action).toContain('Stop-Process -Id $app.Id -Force');
-    // 止めるのはアンインストールの前でなければならない（動いている殻の exe は消せない）。
+    // 止めるのはアンインストールの前でなければならない（動いているRust 側の exe は消せない）。
     expect(action.indexOf('Stop-Process -Id $app.Id')).toBeLessThan(action.indexOf("'uninstall.exe') -ArgumentList"));
   });
-  // 殻は Node を公式の入れ先から PATH より先に探すので、放っておくとランナーに初めから入っている Node を使う。
+  // Rust 側は Node を公式の入れ先から PATH より先に探すので、放っておくとランナーに初めから入っている Node を使う。
   // その版が 22.20 より古いと、verbatim のパスで落ちる回帰をこの段では捕まえられない。
-  // 一時のホームの settings.json の nodePath で setup-node の Node を指し、殻が使った版を確かめる。
-  it('殻には一時のホームで setup-node の Node を使わせ、その版が 22.20 以上であることを確かめる', () => {
+  // 一時のホームの settings.json の nodePath で setup-node の Node を指し、Rust 側が使った版を確かめる。
+  it('Rust 側には一時のホームで setup-node の Node を使わせ、その版が 22.20 以上であることを確かめる', () => {
     expect(action).toContain('$env:HANGAR_HOME = $tmpHome');
     expect(action).toMatch(/nodePath = \$node/);
     expect(action).toContain("[version]'22.20.0'");
-    // 確かめるのは殻が実際に使った Node で、desktop.log の起動の行から読む。
+    // 確かめるのはRust 側が実際に使った Node で、desktop.log の起動の行から読む。
     expect(action).toContain(String.raw`'\[desktop\] node (.+) server '`);
-    // 一時のホームは殻を起こす前に作り、起こしたあとは元に戻す。
+    // 一時のホームはアプリ本体を起こす前に作り、起こしたあとは元に戻す。
     expect(action.indexOf('$env:HANGAR_HOME = $tmpHome')).toBeLessThan(action.indexOf('$app = Start-Process'));
     expect(action.indexOf('Remove-Item Env:HANGAR_HOME')).toBeGreaterThan(action.indexOf('$app = Start-Process'));
   });
@@ -241,7 +241,7 @@ describe('Windows のインストーラの action の、入れ直しと消し切
     expect(i, s).toBeGreaterThanOrEqual(0);
     return i;
   };
-  it('殻を止めたあと、古い名前の偽の assets を置いてから入れ直し、偽のものが消えて本物が残ることを見る', () => {
+  it('アプリ本体を止めたあと、古い名前の偽の assets を置いてから入れ直し、偽のものが消えて本物が残ることを見る', () => {
     const stop = at('Stop-Process -Id $app.Id');
     const fake = at('$stale = @(');
     const reinstall = at("$p2 = Start-Process -FilePath (Resolve-Path $env:SETUP).Path -ArgumentList '/S' -Wait -PassThru");
@@ -267,14 +267,14 @@ describe('Windows のインストーラの action の、入れ直しと消し切
   });
 });
 
-// 自動更新は %TEMP% の <アプリ名>-<版>-updater-* にインストーラを残す。殻は起動のたびに、今の版より新しくないものを片付ける（tempclean.rs）。
+// 自動更新は %TEMP% の <アプリ名>-<版>-updater-* にインストーラを残す。Rust 側は起動のたびに、今の版より新しくないものを片付ける（tempclean.rs）。
 describe('更新の残りの片付け', () => {
-  it('殻の setup から、片付けを 1 行で呼ぶ', () => {
+  it('Rust 側の setup から、片付けを 1 行で呼ぶ', () => {
     const lib = read('src-tauri/src/lib.rs');
     const setup = lib.slice(lib.indexOf('.setup(|app| {'), lib.indexOf('.build(tauri::generate_context!())'));
     expect(setup).toContain('tempclean::sweep_in_background(app.package_info(), log);');
   });
-  // updater の置き場の名前は、アプリの名前（productName）から始まる。殻の package_info().name も productName である。
+  // updater の置き場の名前は、アプリの名前（productName）から始まる。Rust 側の package_info().name も productName である。
   it('updater の置き場の名前の頭（productName）は Hangar', () => {
     expect(JSON.parse(read('src-tauri/tauri.conf.json')).productName).toBe('Hangar');
   });
@@ -311,7 +311,7 @@ describe('読み込み画面', () => {
     expect(js).toContain("svg.setAttribute('height', String(LOGO));");
     expect(js).toContain('const LOGO = 128;');
   });
-  // ロゴの中心を窓の中心に置く。名前と文は流れから外してロゴの下に下げる。
+  // ロゴの中心をウィンドウの中心に置く。名前と文は流れから外してロゴの下に下げる。
   // 失敗は 1 枚のカード（#fail）で出し、そのとき読み込みの絵（main）ごと退ける。
   it('起動画面は、ロゴだけで真ん中を決め、名前と文をその下に下げる', () => {
     const html = read('loading/index.html');
@@ -320,9 +320,9 @@ describe('読み込み画面', () => {
     expect(html).not.toContain("main:has(#status[data-level='error'])");
     expect(html).not.toMatch(/main \{[^}]*white-space/);
   });
-  // macOS の窓の左上には信号の 3 点が重なる。失敗のカードのロゴは、UI のヘッダーの左の空き（--lights-end）と同じだけ右に置く。
-  // Windows の窓は標準の枠で、窓の中に信号は無い。殻は印を付けないので、UI の既定（--head-lead、16px）と同じ位置から始める。
-  it('失敗のカードのロゴは、macOS の殻の中では信号の 3 点の右（--lights-end）から、それ以外では 16px から始める', () => {
+  // macOS のウィンドウの左上には信号の 3 点が重なる。失敗のカードのロゴは、UI のヘッダーの左の空き（--lights-end）と同じだけ右に置く。
+  // Windows のウィンドウは標準の枠で、ウィンドウの中に信号は無い。Rust 側は印を付けないので、UI の既定（--head-lead、16px）と同じ位置から始める。
+  it('失敗のカードのロゴは、macOS のTauri アプリの中では信号の 3 点の右（--lights-end）から、それ以外では 16px から始める', () => {
     const tokens = fs.readFileSync(path.resolve(app, '../../packages/ui/src/styles/tokens.css'), 'utf8');
     const lights = tokens.match(/--lights-end: (\d+)px;/)?.[1];
     expect(lights).toBeDefined();
@@ -369,30 +369,30 @@ describe('読み込み画面', () => {
     expect(at.every((i) => i > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
-  // 殻は準備ができたら合図の口を呼び、光が満ち切るまで待ってから画面を移す。
+  // Rust 側は準備ができたら合図の口を呼び、光が満ち切るまで待ってから画面を移す。
   // 口の名前が食い違うと合図が打たれず、長さが食い違うと光が満ちる途中で画面が替わる。
-  it('殻が呼ぶ合図の口（__hangarBootFinish）を、起動画面が持つ', () => {
+  it('Rust 側が呼ぶ合図の口（__hangarBootFinish）を、起動画面が持つ', () => {
     const rust = read('src-tauri/src/lib.rs').match(/const BOOT_FINISH_JS: &str = "([^"]+)";/)?.[1];
     expect(rust).toBe('window.__hangarBootFinish && window.__hangarBootFinish()');
     expect(read('loading/boot.js')).toContain('window.__hangarBootFinish = ');
   });
-  // 殻は索引づけが済むまで起動画面に残り、その進み具合を渡す。口の名前が食い違うと、件数が出ないまま待たされる。
-  it('殻が進み具合を渡す口（__hangarBootProgress）を、起動画面が持つ', () => {
+  // Rust 側は索引づけが済むまで起動画面に残り、その進み具合を渡す。口の名前が食い違うと、件数が出ないまま待たされる。
+  it('Rust 側が進み具合を渡す口（__hangarBootProgress）を、起動画面が持つ', () => {
     expect(read('src-tauri/src/lib.rs')).toContain('"window.__hangarBootProgress && window.__hangarBootProgress({{');
     expect(read('loading/boot.js')).toContain('window.__hangarBootProgress = ');
   });
-  // 殻は起動の失敗を、種類と数だけ決まった式で渡す。口の名前が食い違うと、カードが出ないまま読み込み中の絵が残る。
-  it('殻が失敗を渡す口（__hangarBootFail）を、起動画面が持つ', () => {
+  // Rust 側は起動の失敗を、種類と数だけ決まった式で渡す。口の名前が食い違うと、カードが出ないまま読み込み中の絵が残る。
+  it('Rust 側が失敗を渡す口（__hangarBootFail）を、起動画面が持つ', () => {
     expect(read('src-tauri/src/bootfail.rs')).toContain('"window.__hangarBootFail && window.__hangarBootFail({})"');
     expect(read('loading/boot.js')).toContain('window.__hangarBootFail = ');
   });
-  // 殻は起動に失敗したとき 1 度だけ自分で更新を確かめ、見つけた版を決まった式で渡す。口の名前が食い違うと、カードに新しい版が出ない。
-  it('殻が見つけた更新を渡す口（__hangarBootUpdate）を、起動画面が持つ', () => {
+  // Rust 側は起動に失敗したとき 1 度だけ自分で更新を確かめ、見つけた版を決まった式で渡す。口の名前が食い違うと、カードに新しい版が出ない。
+  it('Rust 側が見つけた更新を渡す口（__hangarBootUpdate）を、起動画面が持つ', () => {
     expect(read('src-tauri/src/lib.rs')).toContain('"window.__hangarBootUpdate && window.__hangarBootUpdate({})"');
     expect(read('loading/boot.js')).toContain('window.__hangarBootUpdate = ');
   });
-  // カードの種類は、殻（bootfail.rs の KINDS）と頁の表（boot-fail.js の FAIL_KINDS）と、サーバが書く 4 種類（bootError.ts）で揃える。
-  it('失敗の種類は、殻と頁の表で同じ並びで、サーバが書く種類はその部分になる', async () => {
+  // カードの種類は、Rust 側（bootfail.rs の KINDS）とページの表（boot-fail.js の FAIL_KINDS）と、サーバが書く 4 種類（bootError.ts）で揃える。
+  it('失敗の種類は、Rust 側とページの表で同じ並びで、サーバが書く種類はその部分になる', async () => {
     const rust = [...(read('src-tauri/src/bootfail.rs').match(/pub const KINDS: &\[&str\] = &\[([^\]]*)\]/)?.[1] ?? '').matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
     const page = (await import(pathToFileURL(path.join(app, 'loading', 'boot-fail.js')).href)) as { FAIL_KINDS: string[] };
     expect(rust.length).toBeGreaterThan(0);
@@ -401,19 +401,19 @@ describe('読み込み画面', () => {
     const written = [...(serverSource.match(/export type BootErrorKind = ([^;]+);/)?.[1] ?? '').matchAll(/'([a-z-]+)'/g)].map((m) => m[1]!);
     expect(written).toHaveLength(4);
     for (const k of written) expect(page.FAIL_KINDS).toContain(k);
-    // サーバが書かない 6 種類は、殻が決める。
+    // サーバが書かない 6 種類は、Rust 側が決める。
     expect(page.FAIL_KINDS.filter((k) => !written.includes(k)).sort()).toEqual(['compat-mismatch', 'node-arch-mismatch', 'node-missing', 'node-unstable', 'node-version-mismatch', 'other']);
-    // 殻が読むファイルの名前は、サーバが書く名前と同じ。
+    // Rust 側が読むファイルの名前は、サーバが書く名前と同じ。
     const file = serverSource.match(/export const BOOT_ERROR_FILE = '([^']+)'/)?.[1];
     expect(file).toBeDefined();
     expect(read('src-tauri/src/bootfail.rs')).toContain(`pub const BOOT_ERROR_FILE: &str = "${file}";`);
   });
-  // 頁の言語は、設定の言語（shared の LANGUAGES）と同じで、先頭が既定である。
+  // ページの言語は、設定の言語（shared の LANGUAGES）と同じで、先頭が既定である。
   it('失敗のカードの言語は、shared の LANGUAGES と同じ', async () => {
     const page = (await import(pathToFileURL(path.join(app, 'loading', 'boot-fail.js')).href)) as { LANGS: string[] };
     expect(page.LANGS).toEqual([...LANGUAGES]);
   });
-  it('殻が待つ長さ（lib.rs の BOOT_FINISH_MS）は、合図と光が満ちる長さ（boot-frames.js の FINISH_MS）と同じ', () => {
+  it('Rust 側が待つ長さ（lib.rs の BOOT_FINISH_MS）は、合図と光が満ちる長さ（boot-frames.js の FINISH_MS）と同じ', () => {
     const rust = read('src-tauri/src/lib.rs').match(/const BOOT_FINISH_MS: u64 = (\d+);/)?.[1];
     const js = read('loading/boot-frames.js').match(/export const FINISH_MS = (\d+);/)?.[1];
     expect(rust).toBeDefined();
@@ -424,12 +424,12 @@ describe('読み込み画面', () => {
 describe('capabilities', () => {
   const dir = path.join(app, 'src-tauri', 'capabilities');
   const cap = (f: string) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-  it('置くのは既定と、窓を動かすためと、入力待ちを知らせるためと、起動画面の操作と、UI から殻に頼む操作と、フォルダの選択と、設定の同期の適用と、連携の書き込みと、承認の窓と、更新と、クラウド同期の参加と解除と、ターミナルのリンクを開くことと、リカバリーキーのファイルへの保存の 13 だけ', () => {
+  it('置くのは既定と、ウィンドウを動かすためと、入力待ちを知らせるためと、起動画面の操作と、UI からRust 側に頼む操作と、フォルダの選択と、設定の同期の適用と、連携の書き込みと、承認ウィンドウと、更新と、クラウド同期の参加と解除と、ターミナルのリンクを開くことと、リカバリーキーのファイルへの保存の 13 だけ', () => {
     expect(fs.readdirSync(dir).sort()).toEqual(['approve.json', 'boot-screen.json', 'default.json', 'remote-cloud.json', 'remote-config-apply.json', 'remote-drag.json', 'remote-link.json', 'remote-notify.json', 'remote-pick-folder.json', 'remote-save-recovery-key.json', 'remote-setup.json', 'remote-shell.json', 'remote-update.json']);
   });
-  // 利用者のファイルを書く承認は、殻の承認の窓（approve）の、殻に同梱した頁だけが答えられる。
-  // サーバの頁（main の窓、127.0.0.1:4177）に承認の命令を与えると、HTTP の API に穴が開いたとき、押されずに書かれうる（D9）。
-  it('承認の窓の 2 つの命令は、approve の窓の同梱の頁だけに与え、サーバの頁には与えない', () => {
+  // 利用者のファイルを書く承認は、Rust 側の承認ウィンドウ（approve）の、Rust 側に同梱したページだけが答えられる。
+  // サーバのページ（main のウィンドウ、127.0.0.1:4177）に承認の命令を与えると、HTTP の API に穴が開いたとき、押されずに書かれうる（D9）。
+  it('承認ウィンドウの 2 つの命令は、approve のウィンドウの同梱のページだけに与え、サーバのページには与えない', () => {
     const c = cap('approve.json');
     expect(c.windows).toEqual(['approve']);
     expect(c.remote).toBeUndefined();
@@ -439,13 +439,13 @@ describe('capabilities', () => {
       expect(cap(f).windows, f).not.toContain('approve');
     }
   });
-  it('UI の出どころには、連携の書き込みの 1 つだけを別に与える（書くかどうかは承認の窓で決まる）', () => {
+  it('UI の出どころには、連携の書き込みの 1 つだけを別に与える（書くかどうかは承認ウィンドウで決まる）', () => {
     const c = cap('remote-setup.json');
     expect(c.windows).toEqual(['main']);
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
     expect(c.permissions).toEqual(['allow-setup-integration']);
   });
-  it('殻が受け取る連携の対象は、画面と CLI の対象（shared の setup.ts の SETUP_TARGETS）と同じ', () => {
+  it('Rust 側が受け取る連携の対象は、画面と CLI の対象（shared の setup.ts の SETUP_TARGETS）と同じ', () => {
     const rust = read('src-tauri/src/approve.rs').match(/pub const SETUP_TARGETS: \[&str; \d+\] = \[([^\]]*)\]/)?.[1] ?? '';
     const ts = fs.readFileSync(path.resolve(app, '../../packages/shared/src/setup.ts'), 'utf8').match(/export const SETUP_TARGETS = \[([^\]]*)\]/)?.[1] ?? '';
     const names = (s: string) => [...s.matchAll(/["']([a-z-]+)["']/g)].map((m) => m[1]);
@@ -456,8 +456,8 @@ describe('capabilities', () => {
     expect(cap('default.json').permissions).toEqual(['core:default']);
     expect(cap('default.json').remote).toBeUndefined();
   });
-  // UI はサーバ（127.0.0.1:4177）から読み込む。そこから呼べる殻の機能は、窓を動かす権限と、ダブルクリックで拡大する権限の 2 つだけにする。
-  it('UI の出どころには、窓を動かす権限と、ダブルクリックで拡大する権限の 2 つだけ与える', () => {
+  // UI はサーバ（127.0.0.1:4177）から読み込む。そこから呼べるRust 側の機能は、ウィンドウを動かす権限と、ダブルクリックで拡大する権限の 2 つだけにする。
+  it('UI の出どころには、ウィンドウを動かす権限と、ダブルクリックで拡大する権限の 2 つだけ与える', () => {
     const c = cap('remote-drag.json');
     expect(c.windows).toEqual(['main']);
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
@@ -470,8 +470,8 @@ describe('capabilities', () => {
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
     expect(c.permissions).toEqual(['allow-notify-waiting', 'allow-notify-prune', 'allow-notify-feed', 'allow-notify-request', 'allow-notify-status', 'core:window:allow-set-badge-count']);
   });
-  // 権限の出どころのポートと、殻がサーバを立てるポートは別のファイルにある。片方だけ変えると、ヘッダを掴んでも窓が動かなくなる。
-  it('権限の出どころのポートは、殻がサーバを立てるポート（server.rs の PORT）と同じ', () => {
+  // 権限の出どころのポートと、Rust 側がサーバを立てるポートは別のファイルにある。片方だけ変えると、ヘッダを掴んでもウィンドウが動かなくなる。
+  it('権限の出どころのポートは、Rust 側がサーバを立てるポート（server.rs の PORT）と同じ', () => {
     const port = read('src-tauri/src/server.rs').match(/pub const PORT: u16 = (\d+);/)?.[1];
     expect(port).toBeDefined();
     expect(cap('remote-drag.json').remote.urls).toEqual([`http://127.0.0.1:${port}/*`]);
@@ -484,9 +484,9 @@ describe('capabilities', () => {
     expect(cap('remote-cloud.json').remote.urls).toEqual([`http://127.0.0.1:${port}/*`]);
     expect(cap('remote-link.json').remote.urls).toEqual([`http://127.0.0.1:${port}/*`]);
   });
-  // 殻のコマンドの名前は、殻（build.rs と lib.rs）と画面（notifier.ts）に分かれている。
+  // Rust 側のコマンドの名前は、Rust 側（build.rs と lib.rs）と画面（notifier.ts）に分かれている。
   // 片方だけ変えると、通知が黙って出なくなる。
-  it('画面が呼ぶ殻のコマンドは、殻が並べて登録したものと同じ', () => {
+  it('画面が呼ぶRust 側のコマンドは、Rust 側が並べて登録したものと同じ', () => {
     const ui = fs.readFileSync(path.resolve(app, '../../packages/ui/src/runtime/notifier.ts'), 'utf8');
     const build = read('src-tauri/build.rs');
     const lib = read('src-tauri/src/lib.rs');
@@ -497,23 +497,23 @@ describe('capabilities', () => {
     }
     expect(ui).toContain("'plugin:window|set_badge_count'");
   });
-  // 起動画面は殻の中の頁（tauri://localhost）なので、remote を持たない。もう一度試すは起動画面からだけ呼べる。
-  // 起動の様子の問い合わせ（boot_state）も起動画面だけが使う。頁の口が出来る前に起きた失敗を引き取るためである。
-  // 試験のための書き出し（boot_probe）も起動画面だけに与える。殻は試験用の build で HANGAR_BOOT_PROBE を持って起きたときだけ書き、ふだんは何もしない。
+  // 起動画面はTauri アプリの中のページ（tauri://localhost）なので、remote を持たない。もう一度試すは起動画面からだけ呼べる。
+  // 起動の様子の問い合わせ（boot_state）も起動画面だけが使う。ページの口が出来る前に起きた失敗を引き取るためである。
+  // 試験のための書き出し（boot_probe）も起動画面だけに与える。Rust 側は試験用の build で HANGAR_BOOT_PROBE を持って起きたときだけ書き、ふだんは何もしない。
   // 更新の 4 つも起動画面に与える。起動に失敗する版を入れた人が、UI まで届かなくてもカードから新しい版を受け取れるようにするためである。
-  // カードを描いたことの知らせ（boot_card_shown）も起動画面だけに与える。殻はこれを受けてから 1 度だけ更新を確かめる。
-  // Node のカードの「node を選ぶ…」（pick_node）も起動画面だけに与える。選んだ Node は殻が確かめ、合えば設定の nodePath に書く。
+  // カードを描いたことの知らせ（boot_card_shown）も起動画面だけに与える。Rust 側はこれを受けてから 1 度だけ更新を確かめる。
+  // Node のカードの「node を選ぶ…」（pick_node）も起動画面だけに与える。選んだ Node はRust 側が確かめ、合えば設定の nodePath に書く。
   it('起動画面には、起動の様子の問い合わせ、カードを描いた知らせ、試験のための書き出し、もう一度試す、ログを開く、Node を選ぶ、更新の 4 つだけを与える', () => {
     const c = cap('boot-screen.json');
     expect(c.windows).toEqual(['main']);
     expect(c.remote).toBeUndefined();
     expect(c.permissions).toEqual(['allow-boot-state', 'allow-boot-card-shown', 'allow-boot-probe', 'allow-retry-boot', 'allow-open-log', 'allow-pick-node', 'allow-update-status', 'allow-update-check', 'allow-update-download', 'allow-update-install']);
-    // UI の出どころには与えない。nodePath は次の起動で殻が起こす実行ファイルなので、書く口を増やさない。
+    // UI の出どころには与えない。nodePath は次の起動でRust 側が起こす実行ファイルなので、書く口を増やさない。
     for (const f of fs.readdirSync(path.join(app, 'src-tauri/capabilities')).filter((x) => x !== 'boot-screen.json')) expect(JSON.stringify(cap(f)), f).not.toContain('allow-pick-node');
   });
-  // 起動に失敗したとき、殻はカードを出す前に更新を確かめ始めない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
+  // 起動に失敗したとき、Rust 側はカードを出す前に更新を確かめ始めない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
   // 確かめるのは、起動画面がカードを描いたと知らせてから（boot_card_shown）で、1 度だけである（Ui::card_shown）。
-  it('殻は失敗をカードへ渡すところでは更新を確かめず、カードを描いた知らせを受けてから確かめる', () => {
+  it('Rust 側は失敗をカードへ渡すところでは更新を確かめず、カードを描いた知らせを受けてから確かめる', () => {
     const lib = read('src-tauri/src/lib.rs');
     const fail = lib.slice(lib.indexOf('\nfn fail('), lib.indexOf('\n}\n', lib.indexOf('\nfn fail(')));
     expect(fail).toContain('fail_js');
@@ -522,13 +522,13 @@ describe('capabilities', () => {
     expect(shown).toContain('card_shown()');
     expect(shown).toContain('check_update_after_failure');
   });
-  // サーバの頁から頼めるのは、ログを開くことと、アプリの再起動だけにする。起動のやり直しは与えない。
+  // サーバのページから頼めるのは、ログを開くことと、アプリの再起動だけにする。起動のやり直しは与えない。
   it('UI の出どころには、ログを開くと再起動だけを与える', () => {
     const c = cap('remote-shell.json');
     expect(c.windows).toEqual(['main']);
     expect(c.permissions).toEqual(['allow-open-log', 'allow-restart-app']);
   });
-  // ターミナルのリンクは、修飾キー付きのクリックで頁が URL を渡す。殻は http と https だけを開く（links.rs）。
+  // ターミナルのリンクは、修飾キー付きのクリックでページが URL を渡す。Rust 側は http と https だけを開く（links.rs）。
   it('UI の出どころには、リンクを開くことだけを別に与える', () => {
     const c = cap('remote-link.json');
     expect(c.windows).toEqual(['main']);
@@ -542,7 +542,7 @@ describe('capabilities', () => {
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
     expect(c.permissions).toEqual(['allow-pick-folder']);
   });
-  // リカバリーキーの「ファイルに保存」は、殻の保存のダイアログで利用者が選んだ場所にだけ書く。頁から渡すのは本文だけで、パスは受け取らない。
+  // リカバリーキーの「ファイルに保存」は、Rust 側の保存のダイアログで利用者が選んだ場所にだけ書く。ページから渡すのは本文だけで、パスは受け取らない。
   it('UI の出どころには、リカバリーキーのファイルへの保存だけを別に与える。命令はパスを受け取らない', () => {
     const c = cap('remote-save-recovery-key.json');
     expect(c.windows).toEqual(['main']);
@@ -551,15 +551,15 @@ describe('capabilities', () => {
     const lib = read('src-tauri/src/lib.rs');
     expect(lib).toMatch(/async fn save_recovery_key\(app: AppHandle, text: String\)/);
   });
-  // 設定の同期の適用と世代へ戻す操作は、どちらも殻がネイティブの確認を出し、承認されたときだけ CLI（hangar config）を走らせる。
-  // 頁から渡せるのは、戻す世代の名前だけで、殻が形を確かめる。サーバは `~/.claude` に書かない（D9）。
+  // 設定の同期の適用と世代へ戻す操作は、どちらもRust 側がネイティブの確認を出し、承認されたときだけ CLI（hangar config）を走らせる。
+  // ページから渡せるのは、戻す世代の名前だけで、Rust 側が形を確かめる。サーバは `~/.claude` に書かない（D9）。
   it('UI の出どころには、設定の同期の適用と世代へ戻す 3 つだけを別に与える', () => {
     const c = cap('remote-config-apply.json');
     expect(c.windows).toEqual(['main']);
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
     expect(c.permissions).toEqual(['allow-apply-config-sync', 'allow-restore-config-sync', 'allow-restore-config-history']);
   });
-  // 更新は殻の 4 つの命令だけで行う。プラグインの JS の権限（updater:default）は与えず、目録の URL も頁からは変えられない。
+  // 更新はRust 側の 4 つの命令だけで行う。プラグインの JS の権限（updater:default）は与えず、目録の URL もページからは変えられない。
   it('UI の出どころには、更新の確認、進み、取得、インストールの 4 つだけを別に与える', () => {
     const c = cap('remote-update.json');
     expect(c.windows).toEqual(['main']);
@@ -567,7 +567,7 @@ describe('capabilities', () => {
     expect(c.permissions).toEqual(['allow-update-status', 'allow-update-check', 'allow-update-download', 'allow-update-install']);
     for (const f of fs.readdirSync(dir)) expect(JSON.stringify(cap(f))).not.toContain('updater:');
   });
-  // 参加コードはサーバの HTTP API に載せず、殻の命令で受け取る。参加、PC の解除、この PC の参加の解除は、CLI（hangar cloud join-check、join-request、join-poll、revoke、leave）を走らせる。
+  // 参加コードはサーバの HTTP API に載せず、Rust 側の命令で受け取る。参加、PC の解除、この PC の参加の解除は、CLI（hangar cloud join-check、join-request、join-poll、revoke、leave）を走らせる。
   it('UI の出どころには、クラウド同期の参加の確認、リクエスト、問い合わせ、PC の解除、この PC の参加の解除の 5 つだけを別に与える', () => {
     const c = cap('remote-cloud.json');
     expect(c.windows).toEqual(['main']);
@@ -588,9 +588,9 @@ describe('capabilities', () => {
     expect(req).toContain('Some(&code)');
     expect(req).not.toMatch(/join_request_args\([^)]*code/);
   });
-  it('設定の同期と連携の命令は、見立てを承認の窓に見せてから CLI を走らせ、書く操作を殻の中で完結させない', () => {
+  it('設定の同期と連携の命令は、見立てを承認ウィンドウに見せてから CLI を走らせ、書く操作をTauri アプリの中で完結させない', () => {
     const lib = read('src-tauri/src/lib.rs');
-    // 窓を開く前に --plan で見立てだけを取る。--yes は承認の窓の答え（approve_answer）からだけ渡す。
+    // ウィンドウを開く前に --plan で見立てだけを取る。--yes は承認ウィンドウの答え（approve_answer）からだけ渡す。
     const apply = lib.slice(lib.indexOf('fn apply_config_flow'), lib.indexOf('fn restore_config_flow'));
     expect(apply.indexOf('"--plan"')).toBeGreaterThan(-1);
     expect(apply.indexOf('"--plan"')).toBeLessThan(apply.indexOf('approval_flow'));
@@ -601,17 +601,17 @@ describe('capabilities', () => {
     const setup = lib.slice(lib.indexOf('fn setup_flow'), lib.indexOf('async fn setup_integration'));
     expect(setup).toContain('plan_args');
     expect(setup).not.toContain('write_args');
-    // 書く引数を作るのは、承認の窓の答えの write だけである。
+    // 書く引数を作るのは、承認ウィンドウの答えの write だけである。
     const answer = lib.slice(lib.indexOf('async fn approve_answer'), lib.indexOf('\n}\n', lib.indexOf('async fn approve_answer')));
     expect(answer).toContain('approve::LABEL');
     expect(answer.indexOf('window.label() != approve::LABEL')).toBeLessThan(answer.indexOf('write_args'));
     expect(lib.match(/write_args\(/g)).toHaveLength(1);
-    // 承認の窓はネイティブの確認に戻さない。
+    // 承認ウィンドウはネイティブの確認に戻さない。
     expect(lib).not.toContain('confirm_natively');
   });
   // 命令の名前は、build.rs の一覧、lib.rs の #[tauri::command]、UI と起動画面の呼び出しの 4 か所にある。
   // 入力待ちの知らせの 4 つは、上の notifier.ts との突き合わせでも確かめる。
-  it('殻の命令の名前は、build.rs と lib.rs と UI と起動画面でそろっている', () => {
+  it('Rust 側の命令の名前は、build.rs と lib.rs と UI と起動画面でそろっている', () => {
     const listed = [...(read('src-tauri/build.rs').match(/const COMMANDS: &\[&str\] = &\[([^\]]*)\]/)?.[1] ?? '').matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).sort();
     expect(listed).toEqual(['apply_config_sync', 'approve_answer', 'approve_view', 'boot_card_shown', 'boot_probe', 'boot_state', 'cloud_join_check', 'cloud_join_poll', 'cloud_join_request', 'cloud_leave', 'cloud_revoke', 'notify_feed', 'notify_prune', 'notify_request', 'notify_status', 'notify_waiting', 'open_link', 'open_log', 'pick_folder', 'pick_node', 'restart_app', 'restore_config_history', 'restore_config_sync', 'retry_boot', 'save_recovery_key', 'setup_integration', 'update_check', 'update_download', 'update_install', 'update_status']);
     const defined = [...read('src-tauri/src/lib.rs').matchAll(/#\[tauri::command\]\s*(?:pub )?(?:async )?fn ([a-z_]+)/g)].map((m) => m[1]).sort();
@@ -638,15 +638,15 @@ describe('capabilities', () => {
     for (const cmd of ['update_status', 'update_check', 'update_download', 'update_install']) expect(boot).toContain(`'${cmd}'`);
   });
   // invoke_handler を 2 度呼ぶと、後のものだけが残り、先に並べた命令が黙って呼べなくなる。
-  it('殻の命令は invoke_handler の 1 か所でまとめて登録する', () => {
+  it('Rust 側の命令は invoke_handler の 1 か所でまとめて登録する', () => {
     expect(read('src-tauri/src/lib.rs').match(/\.invoke_handler\(/g)).toHaveLength(1);
   });
 });
 
-describe('殻がサーバへ渡す環境', () => {
-  // サーバへ渡さない変数の正本はサーバの側（launch/env.ts）にあり、殻はその写しを持つ。
-  // 片方だけ足すと、殻とサーバで外す名前が食い違い、殻の側では新しい印が素通りする。
-  it('殻がサーバへ渡さない変数（server.rs の INHERITED_ENV_DROPPED）は、サーバの正本（SERVER_DROPPED_ENV）と同じ', () => {
+describe('Rust 側がサーバへ渡す環境', () => {
+  // サーバへ渡さない変数の正本はサーバの側（launch/env.ts）にあり、Rust 側はその写しを持つ。
+  // 片方だけ足すと、Rust 側とサーバで外す名前が食い違い、Rust 側では新しい印が素通りする。
+  it('Rust 側がサーバへ渡さない変数（server.rs の INHERITED_ENV_DROPPED）は、サーバの正本（SERVER_DROPPED_ENV）と同じ', () => {
     const block = read('src-tauri/src/server.rs').match(/pub const INHERITED_ENV_DROPPED: &\[&str\] = &\[([^\]]*)\];/)?.[1];
     expect(block, 'INHERITED_ENV_DROPPED が見つかりません').toBeDefined();
     const names = [...block!.matchAll(/"([A-Za-z_][A-Za-z0-9_]*)"/g)].map((m) => m[1]!);
@@ -655,13 +655,13 @@ describe('殻がサーバへ渡す環境', () => {
   });
 });
 
-describe('殻の印', () => {
-  // 殻が付ける印と、画面がそれを読む規則は別の言語に分かれている。片方だけ直すと、ブラウザか殻のどちらかで余白が崩れる。
-  // ヘッダの左の列はロゴから始まる。ロゴの始まり（--head-lead）を、殻の中でだけ信号の 3 点の右にする。
-  it('殻は頁に data-shell="desktop" を付け、画面はそれでヘッダの左を信号の 3 点の分だけ空ける', () => {
+describe('Rust 側の印', () => {
+  // Rust 側が付ける印と、画面がそれを読む規則は別の言語に分かれている。片方だけ直すと、ブラウザかRust 側のどちらかで余白が崩れる。
+  // ヘッダの左の列はロゴから始まる。ロゴの始まり（--head-lead）を、Tauri アプリの中でだけ信号の 3 点の右にする。
+  it('Rust 側はページに data-shell="desktop" を付け、画面はそれでヘッダの左を信号の 3 点の分だけ空ける', () => {
     expect(read('src-tauri/src/lib.rs')).toContain("document.documentElement.dataset.shell = 'desktop'");
-    // 印は macOS の殻でだけ付ける。Windows の窓は標準の枠で、信号の 3 点が無いので空けない。
-    // 読み込み画面（失敗のカードのロゴ）にもサーバの頁にも、同じ条件で付ける。
+    // 印は macOS のRust 側でだけ付ける。Windows のウィンドウは標準の枠で、信号の 3 点が無いので空けない。
+    // 読み込み画面（失敗のカードのロゴ）にもサーバのページにも、同じ条件で付ける。
     const lib = read('src-tauri/src/lib.rs');
     const mark = lib.indexOf("document.documentElement.dataset.shell = 'desktop'");
     const guard = lib.lastIndexOf('if cfg!(target_os = "macos") {', mark);
@@ -674,9 +674,9 @@ describe('殻の印', () => {
 });
 
 describe('外のアプリの起こし役', () => {
-  // サーバは外のアプリを、殻の実行ファイルに印を付けて起こさせる（Windows で Hangar のジョブの外に出すため）。
-  // 印は殻（breakaway.rs の FLAG）とサーバ（external/breakaway.ts の BREAKAWAY_FLAG）の 2 か所にある。片方だけ変えると、殻は印に気付かず窓を開く。
-  it('殻とサーバの印が同じで、殻は Tauri を立ち上げる前に印を見る', async () => {
+  // サーバは外のアプリを、Rust 側の実行ファイルに印を付けて起こさせる（Windows で Hangar のジョブの外に出すため）。
+  // 印はRust 側（breakaway.rs の FLAG）とサーバ（external/breakaway.ts の BREAKAWAY_FLAG）の 2 か所にある。片方だけ変えると、Rust 側は印に気付かずウィンドウを開く。
+  it('Rust 側とサーバの印が同じで、Rust 側は Tauri を立ち上げる前に印を見る', async () => {
     const rust = read('src-tauri/src/breakaway.rs').match(/pub const FLAG: &str = "([^"]+)";/)?.[1];
     expect(rust, 'breakaway.rs の FLAG が見つかりません').toBeDefined();
     const { BREAKAWAY_FLAG } = await import('../../../packages/server/src/external/breakaway.ts');
@@ -688,10 +688,10 @@ describe('外のアプリの起こし役', () => {
 });
 
 describe('互換の版', () => {
-  // 殻は 4177 の既存のサーバを、自分が名乗る版と同じ版のときだけ採る（health.rs の judge_existing）。
-  // 殻の版は同梱するサーバの版と同じでなければならないので、shared の正本と突き合わせる。
-  // 片方だけ変えると、殻は自分と同じ束のサーバまで採らなくなるか、版の違うサーバを採る。
-  it('殻が名乗る互換の版（health.rs の COMPAT_VERSION）は shared の正本と同じ', () => {
+  // Rust 側は 4177 の既存のサーバを、自分が名乗る版と同じ版のときだけ採る（health.rs の judge_existing）。
+  // Rust 側の版は同梱するサーバの版と同じでなければならないので、shared の正本と突き合わせる。
+  // 片方だけ変えると、Rust 側は自分と同じ束のサーバまで採らなくなるか、版の違うサーバを採る。
+  it('Rust 側が名乗る互換の版（health.rs の COMPAT_VERSION）は shared の正本と同じ', () => {
     const rust = read('src-tauri/src/health.rs').match(/pub const COMPAT_VERSION: u64 = (\d+);/)?.[1];
     expect(rust, 'health.rs の COMPAT_VERSION が見つかりません').toBeDefined();
     expect(Number(rust)).toBe(COMPAT_VERSION);

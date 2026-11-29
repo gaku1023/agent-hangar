@@ -1,16 +1,16 @@
 //! 問いの文の無い入力待ちの通知を、問いの文が届くまで少し預かる。
 //!
 //! 入力待ちの合図（Claude の登録の `waiting`）は、問いの文（hook の台本や本文の索引）より先に届くことがある。
-//! サーバ（`feed`）と頁はそのとき、問いの文の無い通知（bare）を渡し、問いの文が届いたら同じセッションの通知をもう一度渡す。
+//! サーバ（`feed`）とページはそのとき、問いの文の無い通知（bare）を渡し、問いの文が届いたら同じセッションの通知をもう一度渡す。
 //! OS は同じ識別子（macOS）や同じタグと組（Windows）の通知を置き換えるが、置き換えのたびにバナーと音を出し直す。
-//! そこで殻は、問いの文の無い通知をセッションごとに `HOLD` だけ預かる。
+//! そこで Rust 側は、問いの文の無い通知をセッションごとに `HOLD` だけ預かる。
 //! 預かっている間に問いの文の入った通知が来たら、預かった分を捨てて、問いの文の通知を 1 回だけ出す。
 //! 来なければ、預かった分（代わりの文）を出す。
 //! 預かりの時間を過ぎてから届いた問いの文は、出し直さない（右下の通知カードとホームに出る）。
 //! 戻る時刻と使用制限の知らせは預からない。
 //! 許可待ちとわかる入力待ち（登録の waitingFor が許可）も預からない。問いの文は来ないので、待つだけ遅れる。
 //! サーバは許可待ちを bare を付けずに渡すので、ここではすぐ出す。
-//! 時計は殻（Rust のスレッド）が持つ。頁の時計は窓を最小化すると絞られるからである。
+//! 時計は Rust 側（Rust のスレッド）が持つ。ページの時計はウィンドウを最小化すると絞られるからである。
 
 use super::{Keep, Kind, Waiting};
 use std::collections::{HashMap, HashSet};
@@ -18,13 +18,13 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 /// 問いの文の無い入力待ちの通知を預かる時間。
-/// 2026-10-12 に macOS の通知の記録と殻のログで、問いの文の無い呼び出しから問いの文の入った呼び出しまでの間を測った。
+/// 2026-10-12 に macOS の通知の記録と Rust 側のログで、問いの文の無い呼び出しから問いの文の入った呼び出しまでの間を測った。
 /// 19 回のうち 18 回は 0.07〜1.2 秒で、1 回だけ 2.5 秒だった。
 /// 2 秒あればほとんどを 1 回にまとめられる。
 /// 許可待ちは、サーバが登録の waitingFor で見分けて bare を付けずに渡すので、この遅れを受けない（0.5.0）。
 pub const HOLD: Duration = Duration::from_secs(2);
 
-/// 頁から届いた通知をどうするか。
+/// ページから届いた通知をどうするか。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Offer {
     /// いま出す。
@@ -42,14 +42,14 @@ pub enum Offer {
 pub struct Holds {
     /// 預かっている通知と、その番号。
     held: HashMap<String, (u64, Waiting)>,
-    /// 預かりの時間を過ぎて、問いの文の無いまま出した（か、窓が前にあって出さなかった）セッション。
+    /// 預かりの時間を過ぎて、問いの文の無いまま出した（か、ウィンドウが前にあって出さなかった）セッション。
     /// この後に届いた問いの文は出し直さない。
     settled: HashSet<String>,
     next: u64,
 }
 
 impl Holds {
-    /// 頁から届いた通知を受け取る。
+    /// ページから届いた通知を受け取る。
     /// `bare` は、問いの文が取れず代わりの文で出す入力待ちの通知であることを表す。
     pub fn offer(&mut self, w: Waiting, bare: bool) -> Offer {
         if w.kind != Kind::Waiting {
@@ -95,7 +95,7 @@ impl Holds {
 
 static HOLDS: LazyLock<Mutex<Holds>> = LazyLock::new(|| Mutex::new(Holds::default()));
 
-/// 殻の全体で 1 つの預かりに通知を渡す（`Holds::offer`）。
+/// Rust 側の全体で 1 つの預かりに通知を渡す（`Holds::offer`）。
 /// 預かりの錠が壊れていたら、預からずにいま出す。
 pub fn offer(w: Waiting, bare: bool) -> Offer {
     match HOLDS.lock() {
@@ -104,12 +104,12 @@ pub fn offer(w: Waiting, bare: bool) -> Offer {
     }
 }
 
-/// 殻の全体で 1 つの預かりの時間が過ぎた（`Holds::due`）。
+/// Rust 側の全体で 1 つの預かりの時間が過ぎた（`Holds::due`）。
 pub fn due(session_id: &str, token: u64) -> Option<Waiting> {
     HOLDS.lock().ok()?.due(session_id, token)
 }
 
-/// 殻の全体で 1 つの預かりから、残してよい顔ぶれに無いものを捨てる（`Holds::prune`）。
+/// Rust 側の全体で 1 つの預かりから、残してよい顔ぶれに無いものを捨てる（`Holds::prune`）。
 pub fn prune(keep: &Keep) {
     if let Ok(mut h) = HOLDS.lock() {
         h.prune(keep);

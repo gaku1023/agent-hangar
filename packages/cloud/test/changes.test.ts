@@ -22,7 +22,7 @@ const push = (tok: string, changes: unknown): Promise<Response> =>
 const pushed = async (tok: string, changes: unknown): Promise<PushChangesResponse> =>
   (await (await push(tok, changes)).json()) as { seq: number; accepted: number; skipped: number };
 
-/** pull の応答のうち、変更の頁の部分。生存の知らせ（peers と now）は別の試験で見る。 */
+/** pull の応答のうち、変更のページの部分。生存の知らせ（peers と now）は別の試験で見る。 */
 const pageOf = (o: SealedPullChangesResponse) => ({ changes: o.changes, nextSeq: o.nextSeq, more: o.more });
 
 const pullRaw = (tok: string, since: number, limit = 500): Promise<Response> =>
@@ -273,8 +273,8 @@ describe('1 行の大きさ', () => {
   });
 });
 
-describe('1 頁の大きさ', () => {
-  /** 上限いっぱいの行を 50 行置く。合わせて約 9 MiB で、1 頁の上限（8 MiB）を超える。 */
+describe('1 ページの大きさ', () => {
+  /** 上限いっぱいの行を 50 行置く。合わせて約 9 MiB で、1 ページの上限（8 MiB）を超える。 */
   const fill = async (): Promise<string[]> => {
     const names = Array.from({ length: 50 }, (_, i) => `big${String(i).padStart(2, '0')}`);
     for (let i = 0; i < names.length; i += 25) expect((await push(tokA, names.slice(i, i + 25).map((n) => sized(n, MAX_ROW_BYTES)))).status).toBe(200);
@@ -282,7 +282,7 @@ describe('1 頁の大きさ', () => {
   };
   const charsOf = (cs: { sealed: string }[]): number => cs.reduce((a, c) => a + c.sealed.length, 0);
 
-  it('pull の頁は sealed の合計が上限を超えたところで切り、続きは nextSeq から読める', async () => {
+  it('pull のページは sealed の合計が上限を超えたところで切り、続きは nextSeq から読める', async () => {
     const names = await fill();
     const p1 = await pull(tokB, 0);
     expect(p1.more).toBe(true);
@@ -300,7 +300,7 @@ describe('1 頁の大きさ', () => {
     expect(p2.nextSeq).toBe(names.length);
   });
 
-  it('GET /rows の頁も同じ上限で切り、続きは nextAfter から読める', async () => {
+  it('GET /rows のページも同じ上限で切り、続きは nextAfter から読める', async () => {
     const names = await fill();
     const r1 = await rows(tokB);
     expect(r1.nextAfter).toBe(r1.changes.at(-1)!.k);
@@ -312,7 +312,7 @@ describe('1 頁の大きさ', () => {
   });
 
   it('小さい行と大きい行が混ざっても、中身はそのまま往復する（大きい行が 100 を超えても）', async () => {
-    // 16 KiB を超える行は、頁に入ると決まってから主キーで読み直す。1 つの文に並べる数を超える数を置く。
+    // 16 KiB を超える行は、ページに入ると決まってから主キーで読み直す。1 つの文に並べる数を超える数を置く。
     const big = Array.from({ length: 110 }, (_, i) => ({ ...ch(`m${String(i).padStart(3, '0')}`, 1), sealed: Buffer.alloc(17 * 1024, i).toString('base64url') }));
     const small = Array.from({ length: 30 }, (_, i) => ch(`s${String(i).padStart(3, '0')}`, 1));
     const all = [...big, ...small];
@@ -325,7 +325,7 @@ describe('1 頁の大きさ', () => {
     expect(new Map(r.changes.map((c) => [c.k, c.sealed]))).toEqual(new Map(all.map((c) => [c.k, c.sealed])));
   });
 
-  it('頁の上限は 8 MiB で、1 行の上限より大きい（頁には必ず 1 行以上が載る）', () => {
+  it('ページの上限は 8 MiB で、1 行の上限より大きい（ページには必ず 1 行以上が載る）', () => {
     expect(MAX_ROW_BYTES).toBeLessThan(MAX_PAGE_SEALED_CHARS);
     expect(MAX_PAGE_SEALED_CHARS).toBe(8 * 1024 * 1024);
   });
@@ -361,7 +361,7 @@ describe('行の書き込み（rows）', () => {
 });
 
 describe('差分の取り出し（GET /changes）', () => {
-  it('頁を送っている間に書き換えられた行は、後ろの頁で降りてくる', async () => {
+  it('ページを送っている間に書き換えられた行は、後ろのページで降りてくる', async () => {
     await push(tokA, Array.from({ length: 5 }, (_, i) => ch(`p${i}`, 1)));
     const r1 = await pull(tokB, 0, 2);
     expect(r1.changes.map((c) => c.k)).toEqual([K('p0'), K('p1')]);

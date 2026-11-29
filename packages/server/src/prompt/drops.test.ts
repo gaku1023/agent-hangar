@@ -8,12 +8,12 @@ let dir: string;
 beforeEach(() => { dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-drops-')), 'drops'); });
 
 describe('sanitizeDropName', () => {
-  it('殻（filedrop.rs）と同じく、空白と引用符とシェルの記号を _ にし、日本語は残す', () => {
+  it('Rust 側（filedrop.rs）と同じく、空白と引用符とシェルの記号を _ にし、日本語は残す', () => {
     expect(sanitizeDropName('スクリーンショット 2026-09-30 19.51.52.png')).toBe('スクリーンショット_2026-09-30_19.51.52.png');
     expect(sanitizeDropName('a\'b"c$d`e\\f.png')).toBe('a_b_c_d_e_f.png');
     expect(sanitizeDropName('../../etc/passwd')).toBe('.._.._etc_passwd');
   });
-  it('殻（Rust の is_control と is_whitespace）と同じく、C1 の制御文字は _ にし、U+FEFF は残す', () => {
+  it('Rust 側（Rust の is_control と is_whitespace）と同じく、C1 の制御文字は _ にし、U+FEFF は残す', () => {
     expect(sanitizeDropName('a\u0085b\u009fc.png')).toBe('a_b_c.png');
     expect(sanitizeDropName('a\u007fb.png')).toBe('a_b.png');
     expect(sanitizeDropName('a b　c.png')).toBe('a_b_c.png');

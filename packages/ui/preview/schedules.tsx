@@ -1,4 +1,4 @@
-// 予定の画面のイベントの節（#563）を撮るための頁。
+// 予定の画面のイベントの節（#563）を撮るためのページ。
 // `npm run dev -w @agent-hangar/ui` のあと /preview/schedules.html
 // 本番の bundle には入らない。
 // 値はすべて作り物である。

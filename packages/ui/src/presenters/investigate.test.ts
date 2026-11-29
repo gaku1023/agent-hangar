@@ -34,7 +34,7 @@ describe('investigateSeed workerOutdated', () => {
     expect(en.quote.split('\n').slice(0, 3)).toEqual(["Stopped feature: Viewing another PC's session", 'Worker compat version: 9 (11 or newer required)', 'This PC: not the one where setup was run']);
   });
 
-  it('ctx に互換値があれば（スマホの帯）、同期の状態より先に使う', () => {
+  it('ctx に互換値があれば（スマホのバナー）、同期の状態より先に使う', () => {
     const seed = investigateSeed({ ...base, sync: sync(true, null) }, { ...ctx, worker: { feature: 'phone', need: 7, have: 6 } }, 'darwin');
     expect(seed.quote).toContain('Worker の今の互換バージョン：6（必要なのは 7 以上）');
   });

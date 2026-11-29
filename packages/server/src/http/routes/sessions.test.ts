@@ -102,7 +102,7 @@ describe('routes', () => {
     expect(body.hits.map((h: { sessionId: string }) => h.sessionId)).toEqual([hit]);
     expect(body.sessions.map((s: { id: string; headless?: boolean }) => [s.id, s.headless])).toEqual([[hit, true]]);
   });
-  it('非対話の会話だけを、プロジェクトごとに新しい順の頁で引ける（/sessions/headless）', async () => {
+  it('非対話の会話だけを、プロジェクトごとに新しい順のページで引ける（/sessions/headless）', async () => {
     const hit = (await json(await get('/api/search?q=' + encodeURIComponent('チャンネル')))).body.hits[0].sessionId as string;
     const pid = list0ProjectId();
     const none = (await json(await get(`/api/sessions/headless?projectId=${pid}`))).body;

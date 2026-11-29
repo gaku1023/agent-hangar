@@ -241,7 +241,7 @@ describe('TranscriptUploader', () => {
     const f = { path: mainFile(), sessionId: UUID, agentId: null };
     expect(await up.uploadFile(f)).toBe('uploaded');
     const syncedAt = timers.now;
-    // 書き込みの続くセッションは 30 秒の窓のたびに知らせてくる。
+    // 書き込みの続くセッションは 30 秒の期間のたびに知らせてくる。
     for (let i = 2; i <= 19; i++) {
       fs.appendFileSync(mainFile(), `{"a":${i}}\n`);
       up.noteChanged(f);
@@ -258,7 +258,7 @@ describe('TranscriptUploader', () => {
     up.stop();
   });
 
-  it('まだ上げていない本文は、間隔を待たずに 30 秒の窓で上げる', async () => {
+  it('まだ上げていない本文は、間隔を待たずに 30 秒の期間で上げる', async () => {
     const other = path.join(projDir(), '22222222-2222-4222-8222-222222222222.jsonl');
     write(other, '{"b":1}\n');
     const up = make();
@@ -270,7 +270,7 @@ describe('TranscriptUploader', () => {
     up.stop();
   });
 
-  it('上げ直しを待っている本文があっても、新しい本文は 30 秒の窓で上げる', async () => {
+  it('上げ直しを待っている本文があっても、新しい本文は 30 秒の期間で上げる', async () => {
     const otherUuid = '22222222-2222-4222-8222-222222222222';
     const other = path.join(projDir(), `${otherUuid}.jsonl`);
     const up = make();
@@ -472,7 +472,7 @@ describe('TranscriptUploader', () => {
     expect(await up.uploadFile(f)).toBe('skipped');
     expect(puts()).toBe(2);
     expect(errors).toHaveLength(1);
-    // 中身が伸びても窓は開かない。大きすぎて断られた相手に、大きくなった本文を送り直す意味は無い。
+    // 中身が伸びても期間は開かない。大きすぎて断られた相手に、大きくなった本文を送り直す意味は無い。
     fs.appendFileSync(mainFile(), '{"a":2}\n');
     expect(await up.uploadFile(f)).toBe('skipped');
     expect(puts()).toBe(2);
@@ -671,7 +671,7 @@ describe('TranscriptUploader の取り残しの走査', () => {
     expect(up.sweep()).toBe(0);
     expect(up.sweep()).toBe(0);
     expect(puts()).toBe(1);
-    // 窓が開いたら、走査からも 1 度だけ試す。
+    // 期間が開いたら、走査からも 1 度だけ試す。
     timers.now += 30 * 60_000;
     expect(up.sweep()).toBe(1);
     await up.idle();
@@ -853,7 +853,7 @@ describe('TranscriptUploader の opencode の本文', () => {
     addOpencodeSession(SES);
   });
 
-  it('ターンの終わりから 30 秒の窓で書き出して上げる。path は projects/ の外、種類は transcript のまま', async () => {
+  it('ターンの終わりから 30 秒の期間で書き出して上げる。path は projects/ の外、種類は transcript のまま', async () => {
     const up = makeOc();
     up.noteOpencode(SES);
     await timers.advance(29_000);
@@ -946,7 +946,7 @@ describe('TranscriptUploader の opencode の本文', () => {
     expect(exports).toEqual([SES]);
     db.prepare('update sessions set deleted_at = 5 where provider_session_id = ?').run(SES);
     fs.rmSync(file, { force: true });
-    // 5 秒後の 2 回目と、待ち行列の 30 秒の窓。
+    // 5 秒後の 2 回目と、待ち行列の 30 秒の期間。
     await up.flushSession(SES);
     up.noteOpencode(SES);
     await timers.advance(30_000);

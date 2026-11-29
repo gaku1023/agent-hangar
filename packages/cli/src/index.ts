@@ -82,7 +82,7 @@ program
   });
 
 // 参加トークンは廃止した（参加コードと承認に置き換えた）。
-// 古い手順を覚えている人と古い殻のために、コマンドは残して案内だけを出す。引数も標準入力も読まない。
+// 古い手順を覚えている人と古い Rust 側のために、コマンドは残して案内だけを出す。引数も標準入力も読まない。
 program
   .command('join [args...]')
   .description('廃止しました。hangar cloud join <接続先の URL> を使ってください')
@@ -398,14 +398,14 @@ function tmuxPathFor(home: string): string | null {
   return loadSettings(home).tmuxPath ?? whichMuxCmd();
 }
 
-/** 連携の書き込みの、--dry-run と --json と --expect の道（setupPlan.ts）。殻の承認の窓が使う。 */
+/** 連携の書き込みの、--dry-run と --json と --expect の道（setupPlan.ts）。Rust 側の承認ダイアログが使う。 */
 function setupCommand(target: SetupTarget, port: number, flags: SetupCommandFlags): Promise<number> {
   const home = hangarHome();
   const env = setupEnvFor({ home, claudeDir: loadSettings(home).claudeDir || defaultClaudeDir(), claudeJson: claudeJsonPath(), zshrc: zshrcPath(), port, tmuxPath: tmuxPathFor(home) });
   return runSetupCommand(target, env, flags, { ask: promptYesNo });
 }
 
-/** 連携の書き込みの旗。殻の承認の窓が使う。 */
+/** 連携の書き込みの旗。Rust 側の承認ダイアログが使う。 */
 function setupFlags(c: Command): Command {
   return c
     .option('--dry-run', '書き込まずに、書き込み先と差分だけを表示する')

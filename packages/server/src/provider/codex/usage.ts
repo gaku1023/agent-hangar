@@ -11,7 +11,7 @@ import type { CodexNotification, CodexRpc } from './appServer.ts';
  *   通知 `account/rateLimits/updated`（ターン中に届く疎な更新）から、hangar の外の会話は rollout の `token_count.rate_limits`（B5 の meta rate_limits）から取る。
  * - 会話のコンテキストとトークン：`thread/tokenUsage/updated` から session_live_stats（opencode と同じ欄）へ。
  *
- * 窓は長さで決める（300 分が 5 時間、10080 分が週）。長さが無ければ primary を 5 時間、secondary を週とみなす。
+ * 期間は長さで決める（300 分が 5 時間、10080 分が週）。長さが無ければ primary を 5 時間、secondary を週とみなす。
  * resets_at は epoch 秒で、ミリ秒に直して持つ（Claude の枠と同じ）。
  */
 
@@ -32,7 +32,7 @@ function windowOf(v: unknown, usedKey: string, minsKey: string, resetsKey: strin
   return { w: { usedPercent: used, resetsAt: resets === null ? null : resetsAtMs(resets) }, mins: num(v[minsKey]) };
 }
 
-/** primary と secondary を、窓の長さで 5 時間と週に割り振る。 */
+/** primary と secondary を、期間の長さで 5 時間と週に割り振る。 */
 function assign(p: Win | null, s: Win | null, plan: string | null): AgentWindows | null {
   let fiveHour: RateWindowDto | null = null;
   let sevenDay: RateWindowDto | null = null;
@@ -47,7 +47,7 @@ function assign(p: Win | null, s: Win | null, plan: string | null): AgentWindows
   return fiveHour === null && sevenDay === null ? null : { fiveHour, sevenDay, plan };
 }
 
-/** app-server の RateLimitSnapshot（`account/rateLimits/read` の rateLimits、通知の rateLimits）を読む。窓が 1 つも読めなければ null。 */
+/** app-server の RateLimitSnapshot（`account/rateLimits/read` の rateLimits、通知の rateLimits）を読む。期間が 1 つも読めなければ null。 */
 export function codexRateLimitsOf(snapshot: unknown): AgentWindows | null {
   if (!isRec(snapshot)) return null;
   return assign(

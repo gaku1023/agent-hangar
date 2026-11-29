@@ -12,7 +12,7 @@ function done(state: State, rows: TodoDto[], removed: string | null, call: TodoC
 }
 
 /**
- * todos 領域：TODO の操作と、その取り消し（⌘Z と、消した場所の帯の「元に戻す」）。
+ * todos 領域：TODO の操作と、その取り消し（⌘Z と、消した場所のバナーの「元に戻す」）。
  * 操作の前の行の写しを積み、戻すときはサーバへ写しのまま書き戻す（POST /api/todos/restore）。
  * 逆の操作を組み立てない。完了の候補を確定した後の「戻す」で候補まで戻すには、写しを書き戻すのが一番確かだからである。
  * 写しは Store から取る。Store に無い TODO（消えた後に届いた操作）には何もしない。

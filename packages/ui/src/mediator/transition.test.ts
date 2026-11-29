@@ -328,7 +328,7 @@ describe('セッション画面の開き方（本文は最新の末尾から）'
     const r = run([action({ type: 'session.open', id: 's1', seq: 9, q: 'x' }), runtime({ type: 'hash.changed', route: { name: 'session', id: 's1' } })], initialState(), stored('s1'));
     expect(r.state.sessionView.s1).toMatchObject({ jump: { seq: 9, query: 'x', n: 1 }, follow: false });
   });
-  it('サブエージェントの窓へ切り替えたときも、その窓の末尾から始める', () => {
+  it('サブエージェントの取得範囲へ切り替えたときも、その取得範囲の末尾から始める', () => {
     const away = { ...initialState(), sessionView: { s1: { ...defaultSessionView(), follow: false } } };
     const r = run([action({ type: 'transcript.selectAgent', sessionId: 's1', agentId: 'abc' })], away);
     expect(r.state.sessionView.s1).toMatchObject({ agentId: 'abc', follow: true });
@@ -686,7 +686,7 @@ describe('タブと接続', () => {
     const many: Store = { ...st, sessions: { s1: { ...few, stats: { turns: 3 } } as SessionDto } };
     expect(run([action({ type: 'transcript.toggle' })], onSession(), many).state.sessionView.s1).toMatchObject({ transcriptOpen: false, tocPeek: false });
   });
-  it('統括の柱が開いている間は、どの会話も右の欄を畳み、⌘J はその場だけ開閉する。保存した開閉は替えない', () => {
+  it('統括のパネルが開いている間は、どの会話も右の欄を畳み、⌘J はその場だけ開閉する。保存した開閉は替えない', () => {
     const many = { id: 's1', hasTranscript: true, live: null, summary: null, stats: { turns: 5 } } as SessionDto;
     const st: Store = { ...initialStore(), sessions: { s1: many } };
     const opened = run([action({ type: 'orchestrator.pillar', open: true })], onSession(), st);
@@ -694,13 +694,13 @@ describe('タブと接続', () => {
     const a = run([action({ type: 'transcript.toggle' })], opened.state, st);
     expect(a.state.sessionView.s1).toMatchObject({ transcriptOpen: true, tocPeek: true });
     expect(a.effects).toEqual([]);
-    // 柱を閉じると、覗いていた分は戻り、保存した開閉に従う。
+    // パネルを閉じると、覗いていた分は戻り、保存した開閉に従う。
     const closed = run([action({ type: 'orchestrator.pillar', open: false })], a.state, st);
     expect(closed.state.orchestratorOpen).toBe(false);
     expect(closed.state.sessionView.s1).toMatchObject({ transcriptOpen: true, tocPeek: false });
-    // 柱が閉じていれば、⌘J は今までどおり保存する開閉を替える。
+    // パネルが閉じていれば、⌘J は今までどおり保存する開閉を替える。
     expect(run([action({ type: 'transcript.toggle' })], closed.state, st).state.sessionView.s1).toMatchObject({ transcriptOpen: false });
-    // 自分で閉じていた会話は、柱を閉じても閉じたまま。
+    // 自分で閉じていた会話は、パネルを閉じても閉じたまま。
     const shut = run([action({ type: 'transcript.toggle' }), action({ type: 'orchestrator.pillar', open: true }), action({ type: 'orchestrator.pillar', open: false })], onSession(), st);
     expect(shut.state.sessionView.s1?.transcriptOpen).toBe(false);
   });
@@ -747,7 +747,7 @@ describe('入力待ちの知らせ', () => {
   // 問いの文は、入力待ちより少し遅れて届くことがある（本文の索引や hook の台本が後になる）。
   const withQuestion = (store: Store, id: string, question: string | null): Store =>
     ({ ...store, sessions: { ...store.sessions, [id]: { ...store.sessions[id]!, activity: { tool: 'AskUserQuestion', summary: 'AskUserQuestion', question } } } });
-  // 2 回目は殻へ渡すだけで、殻が預かった代わりの文を捨てて 1 回にまとめる（預かりの時間を過ぎていれば出し直さない）。
+  // 2 回目は Rust 側へ渡すだけで、Rust 側が預かった代わりの文を捨てて 1 回にまとめる（預かりの時間を過ぎていれば出し直さない）。
   it('問いの文なしで知らせた入力待ちに、後から問いの文が届いたら、同じセッションの通知の効果をもう一度出す', () => {
     const a = run([waiting('s1', 's2')]);
     expect(a.state.waitingBare).toEqual(['s1', 's2']);
@@ -773,7 +773,7 @@ describe('入力待ちの知らせ', () => {
     expect(a.state.waitingToasts).toEqual(['s1']);
     expect(a.effects.filter((e) => (e as { kind: string }).kind === 'notify.waiting')).toHaveLength(2);
   });
-  it('いま開いているセッションの入力待ちはカードにしない。通知の効果は出す（窓が背面なら見えていないため）', () => {
+  it('いま開いているセッションの入力待ちはカードにしない。通知の効果は出す（ウィンドウが背面なら見えていないため）', () => {
     const a = run([waiting('s1', 's2')], onSession('s1'));
     expect(a.state.waitingToasts).toEqual(['s2']);
     expect(a.effects).toContainEqual({ kind: 'notify.waiting', sessionId: 's1' });
@@ -1335,14 +1335,14 @@ describe('プロジェクトを一覧から削除する確認', () => {
     expect(b.effects).toEqual([{ kind: 'api.resolveProject', projectId: 'p1', action: { kind: 'unlink' } }]);
     expect(b.state.overlay).toEqual({ kind: 'none' });
   });
-  it('帯の行から直に「一覧から削除」を押しても、確認を出す。やめれば何も出ない', () => {
+  it('バナーの行から直に「一覧から削除」を押しても、確認を出す。やめれば何も出ない', () => {
     const a = run([action({ type: 'project.resolve', id: 'p1', action: { kind: 'unlink' } })]);
     expect(a.effects).toEqual([]);
     expect(a.state.overlay).toEqual({ kind: 'confirm', confirm: { kind: 'unlinkProject', projectId: 'p1' } });
     // ダイアログから来たのではないので、やめてもダイアログには戻らない。
     expect(run([action({ type: 'overlay.close' })], a.state).state.overlay).toEqual({ kind: 'none' });
   });
-  it('帯の行から直に「Archived にする」を押すと、確認を挟まず送る', () => {
+  it('バナーの行から直に「Archived にする」を押すと、確認を挟まず送る', () => {
     const a = run([action({ type: 'project.resolve', id: 'p1', action: { kind: 'archive' } })]);
     expect(a.effects).toEqual([{ kind: 'api.resolveProject', projectId: 'p1', action: { kind: 'archive' } }]);
     expect(a.state.overlay).toEqual({ kind: 'none' });
@@ -1534,7 +1534,7 @@ describe('この PC で再開', () => {
 });
 
 describe('ダイアログを開いている間の入力待ちのカードと通知', () => {
-  // カードと通知は、ダイアログの上（右下の知らせ）や窓の外から来る。
+  // カードと通知は、ダイアログの上（右下の知らせ）やウィンドウの外から来る。
   // 確認や入力のあるダイアログを開いたまま裏の画面だけを移すと、何に答えているのかが分からなくなる（⌘I と同じ考え方）。
   it('確認や入力のあるダイアログが開いていれば、画面を移さない', () => {
     const at = run([runtime({ type: 'hash.changed', route: { name: 'home' } })]).state;
@@ -1856,7 +1856,7 @@ describe('プロジェクトを作る', () => {
     expect(state.overlay).toMatchObject({ kind: 'newSession', projectId: null });
     expect(state.launchPrefs.p9).toEqual({ model: 'opus' });
   });
-  it('Finder を頼むと殻に頼む。選ばれたパスと未登録の一覧は State に持たない（Store が持つ）', () => {
+  it('Finder を頼むと Rust 側に頼む。選ばれたパスと未登録の一覧は State に持たない（Store が持つ）', () => {
     const start = initialState();
     expect(start).not.toHaveProperty('pickedFolder');
     expect(start).not.toHaveProperty('workspaceDirs');

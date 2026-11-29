@@ -23,10 +23,10 @@ describe('View から辞書を引く', () => {
   });
 });
 
-describe('頁の lang', () => {
+describe('ページの lang', () => {
   afterEach(() => { document.documentElement.lang = 'ja'; });
 
-  it('いまの言語を頁の lang に書く（読み上げの声と字形の選びが言語に従う）', () => {
+  it('いまの言語をページの lang に書く（読み上げの声と字形の選びが言語に従う）', () => {
     const { rerender } = render(<LanguageRoot language="en"><span /></LanguageRoot>);
     expect(document.documentElement.lang).toBe('en');
     rerender(<LanguageRoot language="ja"><span /></LanguageRoot>);

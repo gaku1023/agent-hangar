@@ -13,7 +13,7 @@ describe('元の PC の側の表示（presentPeerOrigin）', () => {
     expect(presentPeerOrigin(initialStore(), 's1', t)).toBeNull();
   });
 
-  it('peerChat.queue で帯の文が出て、空の知らせで畳む', () => {
+  it('peerChat.queue でバナーの文が出て、空の知らせで畳む', () => {
     let s = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a'), q('b')] });
     expect(presentPeerOrigin(s, 's1', t)).toEqual({ band: 'Mac から 2 件を預かっています。止まったら渡します', flash: null });
     s = applyServerEvent(s, { type: 'peerChat.queue', sessionId: 's1', queued: [] });
@@ -58,10 +58,10 @@ describe('元の PC の側の表示（presentPeerOrigin）', () => {
     expect(b).toBe(a);
   });
 
-  it('bootstrap が預かりを運べば、帯の元が戻る。運ばなければ（古いサーバ）空になる', () => {
+  it('bootstrap が預かりを運べば、バナーの元が戻る。運ばなければ（古いサーバ）空になる', () => {
     const a = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     const empty = { device: { id: 'd', name: 'm' }, settings: {}, projects: [], sessions: [], live: [], runs: [], tabs: [], todos: [], artifacts: [], summaryPending: [], deleteApprovals: [], schedules: [], index: { phase: 'idle', done: 0, total: 0 }, version: '0', sync: null, devices: [], retention: null, cloudUsage: null, accounts: null, home: '/h', interrupted: null };
-    // 取りこぼした空の知らせで古い帯が残らないよう、bootstrap の値で置き換える。
+    // 取りこぼした空の知らせで古いバナーが残らないよう、bootstrap の値で置き換える。
     expect(applyBootstrap(a, empty as never).peerQueued).toEqual({});
     const b = applyBootstrap(initialStore(), { ...empty, peerQueued: { s1: [q('a'), q('b')] } } as never);
     expect(presentPeerOrigin(b, 's1', t)).toEqual({ band: 'Mac から 2 件を預かっています。止まったら渡します', flash: null });

@@ -150,17 +150,17 @@ describe('他の PC で動いている会話を引き継ぐ確認（presentResum
     replace: null,
     lock: lockOver === null ? null : { deviceName: 'pc-b', stale: false, heartbeatAt: NOW - 10_000, ...lockOver },
   });
-  it('ロックが無ければ今のまま（mode: resume、赤みの帯なし）', () => {
+  it('ロックが無ければ今のまま（mode: resume、赤みのバナーなし）', () => {
     expect(presentResumeHere(ja, plan(null), null, NOW)).toMatchObject({ mode: 'resume', title: '他の PC で進めた会話を、この PC で再開しますか', action: 'この PC で再開', takeover: null });
   });
-  it('生きた相手には実行中の帯 1 本と「停止して引き継ぐ」（作業中かどうかは共有しないので出し分けない）', () => {
+  it('生きた相手には実行中のバナー 1 本と「停止して引き継ぐ」（作業中かどうかは共有しないので出し分けない）', () => {
     const p = presentResumeHere(ja, plan({ stale: false }), null, NOW);
     expect(p).toMatchObject({ mode: 'takeover', title: '他の PC で実行中の会話を、この PC で引き継ぎますか', action: '停止して引き継ぐ' });
     expect(p.takeover).toEqual({ strong: 'pc-b で実行中です', text: '停止すると、作業中のターンは中断されます。そのあと、この PC で再開します。' });
-    // カードと黄の帯は今のまま。
+    // カードと黄のバナーは今のまま。
     expect(p.band.strong).toBe('プロジェクトのファイル、未コミットの変更、開発環境（ツール、環境変数、シークレット）は同期されません。');
   });
-  it('英語の帯は take over と言わない', () => {
+  it('英語のバナーは take over と言わない', () => {
     const p = presentResumeHere(translator('en'), plan({ stale: false }), null, NOW);
     expect(p.takeover).toEqual({ strong: 'Running on pc-b', text: 'Stopping cuts any turn in progress short. Then the conversation resumes on this computer.' });
     expect(`${p.takeover!.strong} ${p.takeover!.text}`).not.toMatch(/take over/i);

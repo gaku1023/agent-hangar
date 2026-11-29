@@ -33,7 +33,7 @@ describe('欄の下の検証（設定の B1）', () => {
   it('Node の設定が空なら、自動で見つけた Node だと添える', () => {
     expect(toolLine(ja, 'node', READY.tools.node)).toEqual({ ok: true, soft: false, text: '/opt/homebrew/bin/node', note: 'v22.9.0、自動で検出しました', fix: null, fixCommand: null });
   });
-  // 殻は Node-API が要る版以上で、アーキが同じ Node だけを使う。合わない Node は、版が古いのか、アーキが違うのかを分けて言う。
+  // Rust 側は Node-API が要る版以上で、アーキが同じ Node だけを使う。合わない Node は、版が古いのか、アーキが違うのかを分けて言う。
   it('Node の設定が使えないときは、フルパスでない、Node でない、版が古い、アーキが違う、を分けて言う', () => {
     expect(toolLine(ja, 'node', { path: 'node', ok: false, problem: 'notAbsolute', version: null, auto: false })).toMatchObject({ ok: false, text: 'node は絶対パスではありません', fix: '同梱のサーバーに対応するバージョンとアーキテクチャの Node を、node の実行ファイルの絶対パスで入力してください' });
     expect(toolLine(ja, 'node', { path: '/x/node', ok: false, problem: 'notNode', version: null, auto: false })).toMatchObject({ ok: false, text: '/x/node は Node として応答しません' });
@@ -100,7 +100,7 @@ const noTmux: ReadinessDto = { ...READY, tools: { ...READY.tools, tmux: { path: 
 const noClaude: ReadinessDto = { ...READY, tools: { ...READY.tools, claude: { path: null, ok: false, problem: 'unset', version: null } } };
 const noBoth: ReadinessDto = { ...READY, tools: { ...noTmux.tools, claude: noClaude.tools.claude } };
 
-describe('始める前の確認の帯の群（設計書 2.11.4）', () => {
+describe('始める前の確認のバナーの群（設計書 2.11.4）', () => {
   it('済んだ数を「準備完了 N / M」で錠剤に、直すものの数を件数に、済んだ割合を進みに持つ。残りの件数の要約は持たない', () => {
     const b = presentReadiness(READY, ja)!;
     expect(b.group).toMatchObject({ id: 'readiness', label: 'セットアップの確認', countText: '準備完了 4 / 7', count: 3, progress: 57, tone: 'warn', morning: true, summary: '' });
@@ -156,21 +156,21 @@ describe('始める前の確認の帯の群（設計書 2.11.4）', () => {
   it('「仕上げ」の行のために群を出し続けない。必須が済めば、一言があっても群ごと消える', () => {
     expect(presentReadiness(ALL_OK, ja, 'darwin', 'idle', { desktop: false, running: null, guide: 'p' })).toBeNull();
   });
-  // 帯の右端の文は、始めるのに要る道具（tmux と claude）のうち足りないものだけを名指しする。揃っていれば出さない。
-  it('帯の文は、足りない道具だけを名指しし、揃っていれば出さない', () => {
+  // バナーの右端の文は、始めるのに要る道具（tmux と claude）のうち足りないものだけを名指しする。揃っていれば出さない。
+  it('バナーの文は、足りない道具だけを名指しし、揃っていれば出さない', () => {
     expect(presentReadiness(READY, ja)!.note).toBeNull();
     expect(presentReadiness(noTmux, ja)!.note).toBe('始めるには tmux が必要です');
     expect(presentReadiness(noClaude, ja)!.note).toBe('始めるには claude が必要です');
     expect(presentReadiness(noBoth, ja)!.note).toBe('始めるには tmux と claude が必要です');
   });
-  it('英語の帯の文も、足りない道具だけを名指しする', () => {
+  it('英語のバナーの文も、足りない道具だけを名指しする', () => {
     expect(presentReadiness(READY, en)!.note).toBeNull();
     expect(presentReadiness(noTmux, en)!.note).toBe('You need tmux to start');
     expect(presentReadiness(noClaude, en)!.note).toBe('You need claude to start');
     expect(presentReadiness(noBoth, en)!.note).toBe('You need tmux and claude to start');
     expect(presentReadiness(noBoth, en)!.group.countText).toBe('Ready 2 / 7');
   });
-  it('親フォルダが無いだけなら、帯は出すが右端の文は出さない', () => {
+  it('親フォルダが無いだけなら、バナーは出すが右端の文は出さない', () => {
     const b = presentReadiness({ ...READY, workspace: { ...READY.workspace, exists: false } }, ja)!;
     expect(b.group.rows[0]!.key).toBe('ready:workspace');
     expect(b.note).toBeNull();
@@ -185,7 +185,7 @@ describe('始める前の確認の帯の群（設計書 2.11.4）', () => {
     expect(r2).toMatchObject({ text: '/x/tmux には実行権限がありません', detail: null });
     expect(r2.actions[0]).toMatchObject({ label: '設定を開く', send: { type: 'nav.go', to: { name: 'settings', at: 'tmux' } } });
   });
-  it('必須が済んで任意の行だけが残ったときは、帯ごと出さない（分母は任意を含めて数える）', () => {
+  it('必須が済んで任意の行だけが残ったときは、バナーごと出さない（分母は任意を含めて数える）', () => {
     const optionalOnly: ReadinessDto = { ...READY, workspace: { ...READY.workspace, projectCount: 12 } };
     expect(readinessPending(optionalOnly)).toBe(false);
     expect(presentReadiness(optionalOnly, ja)).toBeNull();
@@ -195,7 +195,7 @@ describe('始める前の確認の帯の群（設計書 2.11.4）', () => {
     expect(readinessPending(ALL_OK)).toBe(false);
     expect(presentReadiness(ALL_OK, ja)).toBeNull();
   });
-  it('互換のずれは、止めた機能のある直すものとして帯に残る。任意のバッジは付けず、設定を開く', () => {
+  it('互換のずれは、止めた機能のある直すものとしてバナーに残る。任意のバッジは付けず、設定を開く', () => {
     const drifting = withCompat({ localVersion: '2.1.300', driftCount: 2 });
     expect(readinessPending({ ...ALL_OK, compat: drifting.compat })).toBe(true);
     const b = presentReadiness({ ...ALL_OK, compat: drifting.compat }, ja)!;
@@ -227,7 +227,7 @@ describe('始める前の確認の帯の群（設計書 2.11.4）', () => {
   });
 });
 
-// 段 6 の psmux の案内。帯（B1）、始める前のダイアログ（B2）、設定の状態の行（B3）が同じ事実を読む。
+// 段 6 の psmux の案内。バナー（B1）、始める前のダイアログ（B2）、設定の状態の行（B3）が同じ事実を読む。
 describe('psmux と tmux の案内', () => {
   it('Windows は psmux、ほかは tmux と呼ぶ', () => {
     expect(muxName('win32')).toBe('psmux');
@@ -243,7 +243,7 @@ describe('psmux と tmux の案内', () => {
     // 見つかったあとは、前の「まだ見つかりません」を引きずらない。
     expect(presentMux(READY, 'missing', 'win32')).toMatchObject({ installed: true, stillMissing: false });
   });
-  it('帯の行は、Windows では psmux の名で、コピーと再確認の 2 つのボタンを持つ', () => {
+  it('バナーの行は、Windows では psmux の名で、コピーと再確認の 2 つのボタンを持つ', () => {
     const row = presentReadiness(noTmux, ja, 'win32')!.group.rows[0]!;
     expect(row).toMatchObject({ name: 'psmux', text: 'psmux がインストールされていません', detail: 'winget install marlocarlo.psmux' });
     expect(row.actions.map((a) => [a.label, a.send])).toEqual([
@@ -256,11 +256,11 @@ describe('psmux と tmux の案内', () => {
     expect(presentReadiness(noTmux, ja, 'win32', 'checking')!.group.rows[0]!.actions[1]!.label).toBe('確認中…');
     expect(presentReadiness(noTmux, en, 'win32', 'missing')!.group.rows[0]!.text).toBe('psmux still not found. You may need to restart Hangar after installing it');
   });
-  it('見つかったら、帯から psmux の行が消える', () => {
+  it('見つかったら、バナーから psmux の行が消える', () => {
     const rows = presentReadiness(READY, ja, 'win32', 'idle')!.group.rows.map((r) => r.key);
     expect(rows).not.toContain('ready:tmux');
   });
-  it('帯の右端の文も、Windows では psmux の名で言う', () => {
+  it('バナーの右端の文も、Windows では psmux の名で言う', () => {
     expect(presentReadiness(noTmux, ja, 'win32')!.note).toBe('始めるには psmux が必要です');
     expect(presentReadiness(noTmux, en, 'win32')!.note).toBe('You need psmux to start');
     expect(presentReadiness(noBoth, ja, 'win32')!.note).toBe('始めるには psmux と claude が必要です');
@@ -269,7 +269,7 @@ describe('psmux と tmux の案内', () => {
   // psmux 3.4.0 未満（issue #245）。動かせるので始めるのは止めず、注意の行で設定の手順へ案内する。
   describe('古い psmux', () => {
     const OLD: ReadinessDto = { ...ALL_OK, tools: { ...ALL_OK.tools, tmux: { path: 'C:\\x\\psmux.exe', ok: true, problem: null, version: '3.3.8', outdated: { min: '3.4.0' } } } };
-    it('準備が全部済んでいても、帯に注意の行を出す（既存の利用者にも届く）', () => {
+    it('準備が全部済んでいても、バナーに注意の行を出す（既存の利用者にも届く）', () => {
       expect(readinessPending(ALL_OK)).toBe(false);
       expect(readinessPending(OLD)).toBe(true);
       const band = presentReadiness(OLD, ja, 'win32')!;
@@ -402,9 +402,9 @@ describe('始める前の確認の翻訳の行', () => {
   });
 });
 
-describe('帯の行から設定の欄への対応（READINESS_AT）', () => {
+describe('バナーの行から設定の欄への対応（READINESS_AT）', () => {
   const KEYS: ReadinessKey[] = ['tmux', 'claude', 'workspace', 'projects', 'git', 'mcp', 'statusline', 'editor', 'compat', 'notify', 'translate'];
-  it('帯の行のすべてが、設定の節を持つ', () => {
+  it('バナーの行のすべてが、設定の節を持つ', () => {
     expect(Object.keys(READINESS_AT).sort()).toEqual([...KEYS].sort());
     for (const k of KEYS) expect(SETTINGS_SECTIONS).toContain(settingsSectionOf(READINESS_AT[k]));
   });
@@ -422,7 +422,7 @@ describe('帯の行から設定の欄への対応（READINESS_AT）', () => {
     expect(row.actions[0]).toMatchObject({ label: 'コマンドをコピー', send: { type: 'clipboard.copy', text: 'xcode-select --install' } });
     expect(presentReadiness(noGit, ja, 'win32')!.group.rows.find((r) => r.key === 'ready:git')!.detail).toBe('winget install --id Git.Git -e');
     expect(presentReadiness(noGit, ja, 'linux')!.group.rows.find((r) => r.key === 'ready:git')!.actions[0]).toMatchObject({ send: { type: 'nav.go', to: { name: 'settings', at: 'environment' } } });
-    // git とエディタだけが残るなら、帯は出さない（任意の行）。
+    // git とエディタだけが残るなら、バナーは出さない（任意の行）。
     expect(readinessPending({ ...ALL_OK, tools: noGit.tools, editor: { id: 'cursor', name: 'Cursor', state: 'none', path: null } })).toBe(false);
     const noEditor: ReadinessDto = { ...READY, editor: { id: 'cursor', name: 'Cursor', state: 'none', path: null } };
     const e = presentReadiness(noEditor, ja)!.group.rows.find((r) => r.key === 'ready:editor')!;
@@ -440,7 +440,7 @@ describe('帯の行から設定の欄への対応（READINESS_AT）', () => {
   });
 });
 
-describe('始める前の確認の MCP とステータスラインの行（殻の中）', () => {
+describe('始める前の確認の MCP とステータスラインの行（デスクトップアプリの中）', () => {
   const app: { desktop: boolean; running: SetupTarget | null } = { desktop: true, running: null };
   const rowOf = (r: ReadinessDto, key: string, setup = app) => presentReadiness(r, ja, 'darwin', 'idle', setup)!.group.rows.find((x) => x.key === key)!;
   it('設定の連携の節と同じボタンにし、書き込む先を添える', () => {
@@ -481,7 +481,7 @@ describe('始める前の確認の「プロジェクト」の行', () => {
   });
   it('1 件以上なら済みに数え、畳んだ行に件数を出す。作成場所は問わない', () => {
     const ok: ReadinessDto = { ...READY, workspace: { path: '', exists: false, projectCount: 0 }, projects: { resolved: 3, candidates: 0 } };
-    // 任意の行だけが残るので、帯は出さない。済んだ行を表示ため、tmux が無いときで見る。
+    // 任意の行だけが残るので、バナーは出さない。済んだ行を表示ため、tmux が無いときで見る。
     expect(presentReadiness(ok, ja)).toBeNull();
     const b = presentReadiness({ ...ok, tools: noTmux.tools }, ja)!;
     expect(b.group.rows.map((r) => r.key)).toEqual(['ready:tmux', 'ready:mcp', 'ready:statusline']);
@@ -490,8 +490,8 @@ describe('始める前の確認の「プロジェクト」の行', () => {
     expect(readinessPending(ok)).toBe(false);
     expect(readinessPending(day1(2))).toBe(true);
   });
-  // 既存の利用者（~/workspace にプロジェクトがある）は、見た目も振る舞いも変わらない（3e）。帯は出ない。
-  it('作成場所にプロジェクトがある今の利用者は、帯を出さない', () => {
+  // 既存の利用者（~/workspace にプロジェクトがある）は、見た目も振る舞いも変わらない（3e）。バナーは出ない。
+  it('作成場所にプロジェクトがある今の利用者は、バナーを出さない', () => {
     expect(presentReadiness({ ...ALL_OK, projects: { resolved: 12, candidates: 0 } }, ja)).toBeNull();
   });
   it('サーバーの数より、画面が持っているプロジェクトの数を優先する（登録した直後に行を消す）', () => {

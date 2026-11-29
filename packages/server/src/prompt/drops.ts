@@ -4,12 +4,12 @@ import type { DropDto } from '@agent-hangar/shared';
 
 /** 添付 1 件の上限。 */
 export const MAX_DROP_BYTES = 20 * 1024 * 1024;
-/** 置いたファイルを残す期間。殻（filedrop.rs の KEEP_FOR）と同じ 7 日。 */
+/** 置いたファイルを残す期間。Rust 側（filedrop.rs の KEEP_FOR）と同じ 7 日。 */
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 const UNSAFE = new Set([...'\'"\\`$!*?;&|<>(){}[]#~/']);
 
 /**
- * 置く先の名前に使えない文字を _ にする。殻の filedrop.rs の sanitize と同じ規則である。
+ * 置く先の名前に使えない文字を _ にする。Rust 側の filedrop.rs の sanitize と同じ規則である。
  * 空白や引用符を落としておくと、起動の文にパスをそのまま書ける。日本語は残す。
  */
 export function sanitizeDropName(name: string): string {

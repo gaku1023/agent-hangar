@@ -3,8 +3,8 @@
  * hangar が起こすもの（4177 のサーバ、tmux サーバ、claude の run、シェルのタブ、外の端末からの run）へは持ち込まない。
  *
  * hangar を Claude Code のセッションの Bash から起こすと（`open`、osascript の launch、`hangar start`）、
- * 呼び手の環境が殻とサーバに入り、サーバが起こした tmux サーバの全体の環境に残って、hangar の claude がそれを継ぐ。
- * 2026-10-08 に、利用者の手元の殻とサーバと既定の tmux サーバで、別のセッションのこの印を見つけた。
+ * 呼び手の環境が Rust 側とサーバに入り、サーバが起こした tmux サーバの全体の環境に残って、hangar の claude がそれを継ぐ。
+ * 2026-10-08 に、利用者の手元の Rust 側とサーバと既定の tmux サーバで、別のセッションのこの印を見つけた。
  * 印を持って始まった claude は、別のセッションの子として振る舞う。
  * CLAUDE_CODE_CHILD_SESSION があると再開の一覧と履歴から外れ、CLAUDE_CODE_SESSION_KIND=bg なら裏のセッションと見なし、
  * CLAUDE_CODE_SESSION_NAME はそのままレジストリの名前になる。
@@ -16,7 +16,7 @@
  * 名前だけでは誰が立てたか分からないので入れない。
  *
  * これも Claude Code が公開を約束していない形なので、互換の契約のそばに置く。確かめたのは 2.1.295 である。
- * 正本はこの一覧で、殻（apps/desktop/src-tauri/src/server.rs の INHERITED_ENV_DROPPED）はその写しを試験で縛る。
+ * 正本はこの一覧で、Rust 側（apps/desktop/src-tauri/src/server.rs の INHERITED_ENV_DROPPED）はその写しを試験で縛る。
  */
 export const CLAUDE_CHILD_ENV: readonly string[] = [
   // 文書が「Claude Code が子に立てる」と書くもの。手元の Claude Code の Bash の環境にもあった。

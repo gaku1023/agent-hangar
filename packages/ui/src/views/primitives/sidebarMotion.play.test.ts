@@ -35,7 +35,7 @@ describe('サイドバーの開閉の動き（長さがあるとき）', () => {
     const cols = calls.find((c) => c.el === shell)!;
     expect(Object.keys(cols.keyframes[0]!)).toEqual(expect.arrayContaining(['--col1', 'gridTemplateColumns']));
   });
-  // ロゴはヘッダにあって開閉では動かさない。図のハンガーだけが、帯に引かれて揺れる。
+  // ロゴはヘッダにあって開閉では動かさない。図のハンガーだけが、サイドバーに引かれて揺れる。
   it('ヘッダの図を、閉じると右へ、開くと左へ揺らし、ロゴの箱は動かさない', () => {
     for (const collapsed of [true, false]) {
       const { shell, calls } = mount(collapsed);

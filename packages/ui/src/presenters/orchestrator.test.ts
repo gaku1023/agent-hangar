@@ -73,7 +73,7 @@ function store(over: { enabled?: boolean; sessionId?: string | null; live?: Live
 }
 
 describe('presentOrchestrator', () => {
-  it('無効か、会話がまだ無ければ柱を出さない', () => {
+  it('無効か、会話がまだ無ければパネルを出さない', () => {
     expect(presentOrchestrator(store({ enabled: false }), ja)).toBeNull();
     expect(presentOrchestrator(store({ sessionId: null }), ja)).toBeNull();
   });
@@ -98,7 +98,7 @@ describe('presentOrchestrator', () => {
   });
 });
 
-describe('presentOrchestrator の見張りの状態（柱のメニュー）', () => {
+describe('presentOrchestrator の見張りの状態（パネルのメニュー）', () => {
   it('動いているときは止まった印が無く、文脈の量を棒の割合とラベルにする', () => {
     const p = presentOrchestrator(store({ keeper: { status: 'running', contextTokens: 77_264 } }), ja)!;
     expect(p.keeper).toEqual({ stopped: null, switching: false });

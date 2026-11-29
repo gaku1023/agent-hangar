@@ -11,14 +11,14 @@ const root = path.resolve(app, '../..');
 const script = path.join(app, 'scripts/boot-probe-check.ts');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'boot-probe-'));
 
-// CI の「Node の無い機械で、読み込み画面が失敗のカードに切り替わる」段は、殻が書き出した頁の様子（lib.rs の boot_probe）を読んで判定する。
+// CI の「Node の無い機械で、読み込み画面が失敗のカードに切り替わる」段は、Rust 側が書き出したページの様子（lib.rs の boot_probe）を読んで判定する。
 // 判定は macOS と Windows で同じものを使う。
-describe('頁が描いた様子の判定', () => {
+describe('ページが描いた様子の判定', () => {
   const want = { kind: 'node-missing', detail: /Node \d+/ };
   const card = { level: 'error', card: true, kind: 'node-missing', lang: 'ja', title: '起動できませんでした', detail: 'Node 22（arm64）が見つかりません。' };
   const text = (o: unknown) => JSON.stringify(o);
 
-  it('頁がまだ何も書いていなければ、待ち続ける', () => {
+  it('ページがまだ何も書いていなければ、待ち続ける', () => {
     expect(judge(null, want)).toMatchObject({ done: false });
     expect(judge('{"level":', want)).toMatchObject({ done: false });
   });
@@ -60,9 +60,9 @@ describe('待つ口（wait）', () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(r.stderr).toContain('1 秒');
   });
-  it('見張る殻が先に終わったら、上限を待たずに落とす', async () => {
+  it('見張るアプリ本体が先に終わったら、上限を待たずに落とす', async () => {
     const d = tmp();
-    // 終わって回収された殻。spawnSync の間はこの試験の側が子を回収できないので、先に終わりを待つ。
+    // 終わって回収されたアプリ本体。spawnSync の間はこの試験の側が子を回収できないので、先に終わりを待つ。
     const child = spawn(process.execPath, ['-e', '']);
     await new Promise((r) => child.on('exit', r));
     const started = Date.now();
@@ -77,7 +77,7 @@ describe('待つ口（wait）', () => {
   });
 });
 
-// 段は CI の 2 つのジョブにある。build した殻を、Node が見つからない環境で起こす。
+// 段は CI の 2 つのジョブにある。build したアプリ本体を、Node が見つからない環境で起こす。
 describe('CI の段', () => {
   const ci = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
   const job = (name: string) => {
@@ -95,7 +95,7 @@ describe('CI の段', () => {
     // 段の上限。待ちが固まってもジョブの上限まで引きずらない。
     expect(d.slice(d.lastIndexOf('- name:', probe))).toMatch(/timeout-minutes: [1-5]\n/);
   });
-  it('windows ジョブは、作ったインストーラで入れた殻を Node の無い状態で起こしてカードを確かめる', () => {
+  it('windows ジョブは、作ったインストーラで入れたアプリ本体を Node の無い状態で起こしてカードを確かめる', () => {
     const w = job('windows');
     const installer = w.indexOf('./.github/actions/windows-installer');
     const probe = w.indexOf('run: pwsh -NoProfile -File apps/desktop/scripts/ci-boot-probe-windows.ps1');
@@ -126,7 +126,7 @@ describe('CI の段', () => {
     expect(release).not.toContain('boot-probe');
     expect(release).not.toMatch(/\n\s+features:/);
   });
-  it('macOS の台本は、一時のホームと最小の PATH で、殻に書き出しの先を渡して起こし、判定を通す', () => {
+  it('macOS の台本は、一時のホームと最小の PATH で、Rust 側に書き出しの先を渡して起こし、判定を通す', () => {
     const sh = fs.readFileSync(path.join(app, 'scripts/ci-boot-probe-macos.sh'), 'utf8');
     expect(sh).toContain('env -i');
     expect(sh).toContain('HANGAR_HOME=');
@@ -138,9 +138,9 @@ describe('CI の段', () => {
     expect(sh).toContain('--kind node-missing');
     expect(sh).not.toContain('--kind other');
   });
-  // 殻が探す場所のうちホームの外にあるもの（node.rs の UNIX_NODE_PLACES の / で始まるもの）は、一時のホームでは外れない。
-  // ランナーの Homebrew の Node がそこにあると殻が見つけてしまうので、台本はその全部を脇へ退ける。
-  it('macOS の台本は、殻が探す場所のうちホームの外のものを、すべて脇へ退ける候補に入れる', () => {
+  // Rust 側が探す場所のうちホームの外にあるもの（node.rs の UNIX_NODE_PLACES の / で始まるもの）は、一時のホームでは外れない。
+  // ランナーの Homebrew の Node がそこにあるとRust 側が見つけてしまうので、台本はその全部を脇へ退ける。
+  it('macOS の台本は、Rust 側が探す場所のうちホームの外のものを、すべて脇へ退ける候補に入れる', () => {
     const sh = fs.readFileSync(path.join(app, 'scripts/ci-boot-probe-macos.sh'), 'utf8');
     const places = fs.readFileSync(path.join(app, 'src-tauri/src/node.rs'), 'utf8').match(/pub const UNIX_NODE_PLACES: &\[Place\] = &\[([\s\S]*?)\n\];/)?.[1];
     expect(places, 'UNIX_NODE_PLACES が見つかりません').toBeDefined();

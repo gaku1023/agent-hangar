@@ -16,7 +16,7 @@
  *
  * xterm の内側に頼るのは、公開の CSS にもある .composition-view と .xterm-screen の名前と、xterm が left、top、line-height を直に書くことと、変換中に active の組を付けることだけである。
  * 知らせの順（xterm の compositionupdate の後か前か）に頼らないよう、箱の変化を MutationObserver で見て、そのたびに当て直す。
- * 変換中にターミナルの大きさが変わったとき（窓や分割の変更）は、.xterm-screen を ResizeObserver で見て当て直す。
+ * 変換中にターミナルの大きさが変わったとき（ウィンドウや分割の変更）は、.xterm-screen を ResizeObserver で見て当て直す。
  * アプリはターミナルを捨てずに取っておき、別の画面へ移ると文書から外し、戻ると付け直す（terminals.ts）。
  * そのため文書から外れても見張りは止めず、外れている間の ResizeObserver の知らせは何もしないで返す。
  * 見張りを止めるのは返す関数（ターミナルを捨てるとき）だけである。

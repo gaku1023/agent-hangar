@@ -53,7 +53,7 @@ describe('サイドバーの未読', () => {
   });
 });
 
-describe('ホームの帯の「未読」', () => {
+describe('ホームのバナーの「未読」', () => {
   const card = { id: 'u1', name: '依存を更新する', projectName: 'web-shop', live: 'busy' as const, aside: false, latest: '調査が終わりました', ago: '2 分前', count: 2 };
   const none = { attention: [], returning: [], running: [], confirm: [] };
   function mount(unread: (typeof card)[]) {

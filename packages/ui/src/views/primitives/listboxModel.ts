@@ -67,12 +67,12 @@ export function highlight(text: string, query: string): Segment[] {
 /** 一覧の高さの下限。これより狭いと、行が 1 つも読めない。 */
 export const POPUP_FLOOR = 96;
 
-/** 顔の上、または下に、一覧が使える高さ。顔との隙間と窓の縁を除く。place が上下を決める数と同じである。 */
+/** 顔の上、または下に、一覧が使える高さ。顔との隙間とウィンドウの端を除く。place が上下を決める数と同じである。 */
 export function roomFor(face: { top: number; bottom: number }, viewport: { height: number }, up: boolean): number {
   return up ? face.top - GAP - EDGE : viewport.height - face.bottom - GAP - EDGE;
 }
 
-/** 開く側の高さに収める一覧の高さ。上限と使える高さの小さいほうだが、下限は割らない（窓が極端に低いときは、はみ出すより読める行を優先する）。 */
+/** 開く側の高さに収める一覧の高さ。上限と使える高さの小さいほうだが、下限は割らない（ウィンドウが極端に低いときは、はみ出すより読める行を優先する）。 */
 export function fitHeight(face: { top: number; bottom: number }, viewport: { height: number }, up: boolean, max: number): number {
   return Math.max(POPUP_FLOOR, Math.min(max, roomFor(face, viewport, up)));
 }

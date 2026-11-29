@@ -4,7 +4,7 @@ import type { Store } from './store.ts';
 /**
  * ほかの PC の会話の確認に、この PC から答えたあとの手元の見え方。
  * 答えを送った時点で、相手の返事を待たずに待ちを外す（許可は実行中、拒否は入力待ち）。
- * ロック（SessionDto.lock）を書き換えて持つので、行、ホームの帯の数、検索の is:permission が一緒に変わる。
+ * ロック（SessionDto.lock）を書き換えて持つので、行、ホームのバナーの数、検索の is:permission が一緒に変わる。
  * sig は答えた時のロックの状態の印（鼓動の時刻は含めない）、raw は相手から届いた最新のロックで、解くときに戻す値である。
  */
 export type PeerAnswerHold = { askId: string; sig: string; raw: SessionLockDto; live: 'busy' | 'waiting'; at: number; /** 会話の更新で、答えが相手に届いたと分かった。時間切れでも知らせずに解く。 */ delivered?: true };

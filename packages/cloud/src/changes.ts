@@ -60,34 +60,34 @@ function isChange(v: unknown): v is SealedChangeIn {
 }
 
 /**
- * 1 頁（pull と GET /rows）に載せる `sealed` の合計の上限（base64url の字数）である。
+ * 1 ページ（pull と GET /rows）に載せる `sealed` の合計の上限（base64url の字数）である。
  *
- * 1 頁は 500 行までで、1 行は 180 KiB までなので、上限が無いと 1 頁が 90 MiB になりうる。
- * それだけの値を D1 から受け取ると、Worker の記憶（128 MB）を使い切って要求ごと落ち、端末は同じ頁を読み直し続ける。
- * 合計がこの値を超えた行を入れたところで頁を切り、続きは今までどおり nextSeq（GET /rows は nextAfter）から読ませる。
+ * 1 ページは 500 行までで、1 行は 180 KiB までなので、上限が無いと 1 ページが 90 MiB になりうる。
+ * それだけの値を D1 から受け取ると、Worker の記憶（128 MB）を使い切って要求ごと落ち、端末は同じページを読み直し続ける。
+ * 合計がこの値を超えた行を入れたところでページを切り、続きは今までどおり nextSeq（GET /rows は nextAfter）から読ませる。
  * 先頭の 1 行は必ず載せるので、1 行の上限より小さくしてはいけない。
  */
 export const MAX_PAGE_SEALED_CHARS = 8 * 1024 * 1024;
 
 /**
- * 頁の問い合わせでそのまま受け取る `sealed` の大きさ（BLOB のバイト数）の上限である。
- * これより大きい行は、頁に入ると決まってから主キーで読み直す。
- * 頁の問い合わせが D1 から受け取る量は、500 行でも 8 MiB ほどに収まる。
+ * ページの問い合わせでそのまま受け取る `sealed` の大きさ（BLOB のバイト数）の上限である。
+ * これより大きい行は、ページに入ると決まってから主キーで読み直す。
+ * ページの問い合わせが D1 から受け取る量は、500 行でも 8 MiB ほどに収まる。
  */
 const INLINE_SEALED_BYTES = 16 * 1024;
 /** 大きい行を主キーで読み直すときの、1 つの文に並べる連番の数。D1 の 1 文の引数は 100 個までである。 */
 const REFETCH_CHUNK = 90;
 
 type ChangeRow = { seq: number; k: string; op: 'upsert' | 'delete'; updated_at: number; device_id: string; epoch: number; sealed: unknown };
-/** 頁の問い合わせの行。`n` は `sealed` のバイト数で、大きい行は `sealed` を null で受け取る。 */
+/** ページの問い合わせの行。`n` は `sealed` のバイト数で、大きい行は `sealed` を null で受け取る。 */
 type PagedRow = ChangeRow & { n: number };
 
 const META_COLS = 'seq, k, op, updated_at, device_id, epoch';
 
 /**
- * 頁を読む文である。`where` と `order` に合う行を `limit + 1` 行まで読む。
+ * ページを読む文である。`where` と `order` に合う行を `limit + 1` 行まで読む。
  * どの行も `sealed` のバイト数（`n`）を添え、`INLINE_SEALED_BYTES` を超える行の `sealed` は返さない（null にする）。
- * 窓関数で合計を数える形は、D1 の数える読み取りの行が返した行の約 3 倍になったので採らない。
+ * ウィンドウ関数で合計を数える形は、D1 の数える読み取りの行が返した行の約 3 倍になったので採らない。
  */
 const pageStmt = (db: D1Database, where: string, order: string, binds: unknown[], limit: number): D1PreparedStatement =>
   db
@@ -95,13 +95,13 @@ const pageStmt = (db: D1Database, where: string, order: string, binds: unknown[]
     .bind(INLINE_SEALED_BYTES, ...binds, limit + 1);
 
 /**
- * 読んだ行から頁を切り出す。
+ * 読んだ行からページを切り出す。
  * 行の数の上限に達するか、`sealed` の合計（base64url の字数）が上限を超えた行を入れたところで止める。先頭の 1 行は必ず入れる。
- * `last` は頁が受け持った最後の行で、続きの読み位置（nextSeq と nextAfter）はこの行で決める。
+ * `last` はページが受け持った最後の行で、続きの読み位置（nextSeq と nextAfter）はこの行で決める。
  *
- * 頁に入った大きい行は、主キーで `sealed` を読み直す。
- * 頁の問い合わせとの間に書き換えられた行は、消えて表の末尾の連番で入り直しているので、ここでは見つからない。
- * その行は頁から外す。入り直した行は、頁の問い合わせと同じ batch で読んだ高水位より後ろの連番なので、続きの pull で降りる。
+ * ページに入った大きい行は、主キーで `sealed` を読み直す。
+ * ページの問い合わせとの間に書き換えられた行は、消えて表の末尾の連番で入り直しているので、ここでは見つからない。
+ * その行はページから外す。入り直した行は、ページの問い合わせと同じ batch で読んだ高水位より後ろの連番なので、続きの pull で降りる。
  */
 async function cutPage(db: D1Database, rows: PagedRow[], limit: number): Promise<{ page: ChangeRow[]; more: boolean; last: ChangeRow | undefined }> {
   const taken: PagedRow[] = [];
@@ -154,7 +154,7 @@ const firstNum = (r: D1Result<{ s: number }> | undefined): number => Number(r?.r
  * 同着（`updated_at` が等しい）は消さないので書き換えない。端末の取り込みの `prev >= updatedAt` も先に着いた方を残すので、その決着とそろえてある。
  *
  * 書き換えた行は、表の末尾の新しい連番で入り直す。連番は SQLite が書き込みのロックの中で振るので、commit の順と連番の順がそろい、
- * `GET /changes?since=` で頁を送っている途中に書き換えられた行も、後ろの頁で必ず降りてくる。JS で連番を計算しない。
+ * `GET /changes?since=` でページを送っている途中に書き換えられた行も、後ろのページで必ず降りてくる。JS で連番を計算しない。
  * 2 文目が実際に入れたかどうか（`meta.changes`）で、採った数を数える。
  *
  * 2 文目の `where not exists` は連番の欠番を防ぐためにある。
@@ -279,7 +279,7 @@ const PULL_LAUNCH_LIMIT = 50;
 
 /**
  * 自端末以外の行を連番の昇順で返す。
- * 頁は `limit` 行か、`sealed` の合計が `MAX_PAGE_SEALED_CHARS` を超えたところで切り、続きがあれば `more` を立てる。
+ * ページは `limit` 行か、`sealed` の合計が `MAX_PAGE_SEALED_CHARS` を超えたところで切り、続きがあれば `more` を立てる。
  * 名簿の印の行（`~roster`）もほかの行と同じく返す。見た PC だけが名簿と keybox を読み直す。
  * 解除していない PC の最終確認（peers）と、Worker の時刻（now）を添える。端末は「now − lastSeenAt」を PC の年齢として、他の PC の生存を見る。
  * この PC 宛ての起動の依頼（launches）も添える。要求を増やさずに、PC の 30 秒ごとの pull で依頼を受け取るためである。
@@ -293,7 +293,7 @@ changesApp.get('/', async (c) => {
   const limit = clampLimit(c.req.query('limit'));
   const now = Date.now();
   const touch = touchIfDue(db, device, now);
-  // 頁と高水位と生存を 1 つの batch（1 つの取引）で読む。
+  // ページと高水位と生存を 1 つの batch（1 つの取引）で読む。
   // 別々に読むと、間に入った push の行を高水位だけが越えて、この端末がその行を読み飛ばす。
   const stmts: D1PreparedStatement[] = [
     ...(touch ? [touch] : []),

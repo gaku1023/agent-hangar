@@ -852,7 +852,7 @@ describe('古い Worker のあいだは束の行を書かない', () => {
     } finally { off(); }
   });
 
-  it('殻の命令や hangar config apply が指示書を消し、世代を足したら、画面へ配り直す（サーバの外で起きる変化）', async () => {
+  it('Rust 側の命令や hangar config apply が指示書を消し、世代を足したら、画面へ配り直す（サーバの外で起きる変化）', async () => {
     const a = pc('dev-a', 'mac');
     const touched: string[] = [];
     const off = onRowChange((c) => { if (c.db === a.db && c.table === 'config_state') touched.push('t'); });

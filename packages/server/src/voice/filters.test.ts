@@ -16,7 +16,7 @@ describe('dropReason', () => {
   it('定番の文を含むだけの長い文は通る', () => {
     expect(dropReason({ text: 'おやすみなさいの通知を直して', dbfs: -20 }, ctx)).toBeNull();
   });
-  it('窓の中の はい だけは ack、窓の外は通る', () => {
+  it('受付期間の中の はい だけは ack、受付期間の外は通る', () => {
     expect(dropReason({ text: 'はい。', dbfs: -20 }, { ...ctx, inWindow: true })).toBe('ack');
     expect(dropReason({ text: 'はい', dbfs: -20 }, ctx)).toBeNull();
     expect(dropReason({ text: 'はい、お願いします', dbfs: -20 }, { ...ctx, inWindow: true })).toBeNull();

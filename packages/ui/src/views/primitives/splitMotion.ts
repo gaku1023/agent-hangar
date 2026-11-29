@@ -57,7 +57,7 @@ export function afterHeavyFrames(run: () => void): void {
 /**
  * root の中の画面（.screen）の入場（CSS の enter）を、すぐ終わらせる。
  * 分割の形が替わると、ペインの中の画面は描き直されて入場をやり直し、不透明度 0 から出る。その間、ペインの白い地が透ける。
- * 出入りは分割の動きが受け持つので、画面の入場は重ねない。ほかの CSS の動き（端末の縁の明滅など）には触れない。
+ * 出入りは分割の動きが受け持つので、画面の入場は重ねない。ほかの CSS の動き（端末の枠線の明滅など）には触れない。
  */
 export function settleEntrance(root: Element): void {
   if (typeof root.getAnimations !== 'function') return;

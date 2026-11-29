@@ -206,8 +206,8 @@ describe('routes', () => {
     const r3 = await app.request('/api/settings', { method: 'PATCH', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ nodePath: 7 }) });
     expect(r3.status).toBe(400);
   });
-  // 殻（node.rs）は nodePath を絶対パスとして読み、Node-API が manifest.json の nodeApi 以上で、アーキが同じ Node だけを使う。
-  // 保存のときに同じ条件で確かめ、殻が使わない Node を保存しない。
+  // Rust 側（node.rs）は nodePath を絶対パスとして読み、Node-API が manifest.json の nodeApi 以上で、アーキが同じ Node だけを使う。
+  // 保存のときに同じ条件で確かめ、Rust 側が使わない Node を保存しない。
   const NEED = { napi: 10, min: '22.14', arch: 'arm64' };
   it('nodePath は node の実行ファイルの絶対パスだけを受け、Node-API が足りてアーキが同じ Node だけを保存する', async () => {
     const node = exe('node');
@@ -218,7 +218,7 @@ describe('routes', () => {
       return ((await r.json()) as { error: string }).error;
     };
     const right = withNode({ version: '22.14.0', napi: 10, arch: 'arm64' });
-    // ~ で始まる値も弾く。殻は ~ を展開しないので、展開すれば保存できても殻は使えない。
+    // ~ で始まる値も弾く。Rust 側は ~ を展開しないので、展開すれば保存できても Rust 側は使えない。
     for (const p of ['node', './node', 'bin/node', '~/bin/node', '~']) expect(await error(right, p), p).toBe('「Node のパス」には node の実行ファイルのフルパスを入力してください');
     expect(await error(withNode({ version: '20.18.0', napi: 9, arch: 'arm64' }), node)).toBe(`「Node のパス」の ${node} は Node 20.18.0 です。hangar のデータベースとターミナルのネイティブモジュールは Node-API 10 を使うため、Node 22.14 以上が必要です`);
     expect(await error(withNode({ version: '22.14.0', napi: 10, arch: 'x64' }), node)).toBe(`「Node のパス」の ${node} は x64 用の Node です。hangar には arm64 用の Node が必要です`);

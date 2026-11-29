@@ -448,7 +448,7 @@ describe('InboxScreen', () => {
       expect(screen.getAllByText('PC で答えてください')).toHaveLength(1);
     });
 
-    it('実行中の opencode の行はリンクにせず、右端の 2 段目に使用量、下端にコンテキストの帯を出す。80% を超えると帯が橙', async () => {
+    it('実行中の opencode の行はリンクにせず、右端の 2 段目に使用量、下端にコンテキストのバーを出す。80% を超えるとバーが橙', async () => {
       await serveFeeds([
         feedOf('pc-1', 'Mac', {
           caps: OC_CAPS,
@@ -474,13 +474,13 @@ describe('InboxScreen', () => {
       const row3 = screen.getByText('使用量なし').closest('.thin')!;
       expect(row3.tagName).toBe('DIV');
       expect(row3.querySelector('.ctx-band, .thin-usage')).toBeNull();
-      // Claude の行はリンクのままで、使用量も帯も出さない。
+      // Claude の行はリンクのままで、使用量もバーも出さない。
       const claude = screen.getByText('Claude の作業').closest('a')!;
       expect(claude.querySelector('.ctx-band, .thin-usage')).toBeNull();
       expect(container.querySelectorAll('.ctx-band')).toHaveLength(2);
     });
 
-    it('コンテキストの量が分からない（ctx が null）行は、数字だけ出して帯を出さない', async () => {
+    it('コンテキストの量が分からない（ctx が null）行は、数字だけ出してバーを出さない', async () => {
       await serveFeeds([feedOf('pc-1', 'Mac', { caps: OC_CAPS, live: [liveItem({ sessionId: 's-oc', status: 'busy', agent: 'opencode', intent: 'ローカル', usage: usage(null, 9_000, null) })] })]);
       render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
       const row = (await screen.findByText('ローカル')).closest('.thin')!;
@@ -521,10 +521,10 @@ describe('InboxScreen', () => {
 });
 
 
-describe('InboxScreen の会話の頁への入口', () => {
+describe('InboxScreen の会話のページへの入口', () => {
   const waiting = (id: string, extra = {}) => liveItem({ sessionId: id, status: 'waiting', statusAt: now() - 5 * MIN, rcUrl: 'https://claude.ai/code/session_x', ...extra });
 
-  it('caps.chat のある PC の Claude Code の行は、リンクでなく押せる箱になり、押すと会話の頁の宛先を渡す', async () => {
+  it('caps.chat のある PC の Claude Code の行は、リンクでなく押せる箱になり、押すと会話のページの宛先を渡す', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { caps: { asks: true, images: true, effort: true, chat: { input: true } }, live: [waiting('s-1')] })]);
     const onOpenChat = vi.fn();
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);
@@ -536,7 +536,7 @@ describe('InboxScreen の会話の頁への入口', () => {
     expect(onOpenChat).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 's-1', deviceId: 'pc-1', deviceName: 'Mac', input: true }));
   });
 
-  it('input が偽の PC は、頁は開くが input を偽で渡す', async () => {
+  it('input が偽の PC は、ページは開くが input を偽で渡す', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { caps: { asks: true, images: true, effort: true, chat: { input: false } }, live: [waiting('s-1')] })]);
     const onOpenChat = vi.fn();
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);
@@ -557,7 +557,7 @@ describe('InboxScreen の会話の頁への入口', () => {
     expect(onOpenChat).not.toHaveBeenCalled();
   });
 
-  it('caps.chat が agents を名乗らない古い PC の opencode の行は、頁に入らない', async () => {
+  it('caps.chat が agents を名乗らない古い PC の opencode の行は、ページに入らない', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { caps: { asks: true, images: true, effort: true, chat: { input: true }, agents: ['claude-code', 'opencode'] }, live: [waiting('s-1', { agent: 'opencode' })] })]);
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={vi.fn()} />);
     await screen.findByText('project-a');
@@ -565,7 +565,7 @@ describe('InboxScreen の会話の頁への入口', () => {
     expect(screen.getByText('PC で答えてください')).toBeTruthy();
   });
 
-  it('caps.chat.agents に入っている Codex と opencode の行は、押すと会話の頁の宛先を渡し、「開く」を出す', async () => {
+  it('caps.chat.agents に入っている Codex と opencode の行は、押すと会話のページの宛先を渡し、「開く」を出す', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { caps: { asks: true, images: true, effort: true, chat: { input: true, agents: ['claude-code', 'codex', 'opencode'] }, agents: ['claude-code', 'codex', 'opencode'] }, live: [waiting('s-1', { agent: 'codex' }), waiting('s-2', { agent: 'opencode' })] })]);
     const onOpenChat = vi.fn();
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);

@@ -1,16 +1,16 @@
 //! サーバが組んだデスクトップ通知を読みに行く（`GET /api/notify/feed`）。
 //!
-//! これまでは頁（UI）が入力待ちの出入りを見て `notify_waiting` を呼んでいた。
-//! 0.3.0-rc.4 の VM の確かめで、Hangar を別のアプリの裏に置いたまま問いを約 7 秒おきに出すと、4 分のあいだ頁が反応せず、通知が 3 回出なかった。
+//! これまではページ（UI）が入力待ちの出入りを見て `notify_waiting` を呼んでいた。
+//! 0.3.0-rc.4 の VM の確かめで、Hangar を別のアプリの裏に置いたまま問いを約 7 秒おきに出すと、4 分のあいだページが反応せず、通知が 3 回出なかった。
 //! 背面の WebView の JS が止まっていたとみる。
-//! そこで、きっかけはサーバ（`sessions/stopNotices.ts`）が決めて並べ、殻のスレッドが長いポーリングで読んで OS へ渡す。
-//! サーバも殻のスレッドも背面で止まらないので、頁が止まっていても入力待ちになったら 1 回だけ通知が出る。
-//! 頁はデスクトップでは入力待ちの通知を呼ばない。受け取るかどうか（設定のスイッチ）だけを `notify_feed` で殻に伝える。
+//! そこで、きっかけはサーバ（`sessions/stopNotices.ts`）が決めて並べ、Rust 側のスレッドが長いポーリングで読んで OS へ渡す。
+//! サーバも Rust 側のスレッドも背面で止まらないので、ページが止まっていても入力待ちになったら 1 回だけ通知が出る。
+//! ページはデスクトップでは入力待ちの通知を呼ばない。受け取るかどうか（設定のスイッチ）だけを `notify_feed` で Rust 側に伝える。
 
 use super::Kind;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// 長いポーリングでサーバに待たせる秒数。殻の要求の締め切りはこれより長くする（`READ_TIMEOUT`）。
+/// 長いポーリングでサーバに待たせる秒数。Rust 側の要求の締め切りはこれより長くする（`READ_TIMEOUT`）。
 pub const WAIT_SECS: u64 = 25;
 /// 1 回の要求の締め切り。サーバが待たせる長さに余裕を足す。
 pub const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(WAIT_SECS + 10);
@@ -24,9 +24,9 @@ pub struct Item {
     pub session_id: String,
     pub title: String,
     pub body: String,
-    /// 問いの文がまだ無い入力待ち。殻が問いの文を少し待つ（`hold`）。
+    /// 問いの文がまだ無い入力待ち。Rust 側が問いの文を少し待つ（`hold`）。
     pub bare: bool,
-    /// 窓が前でも出す（決まりの whileFocused）。サーバが未読にだけ付ける。印が無い古いサーバでは偽。
+    /// ウィンドウが前でも出す（決まりの whileFocused）。サーバが未読にだけ付ける。印が無い古いサーバでは偽。
     pub even_in_front: bool,
 }
 
@@ -101,8 +101,8 @@ fn item_of(v: &serde_json::Value) -> Option<Item> {
     })
 }
 
-/// 利用者が通知を受け取ると選んでいるか。頁が起動したときと、設定のスイッチを変えたときに `notify_feed` で伝える。
-/// 頁が伝えるまでは出さない。頁は起動の直後に必ず伝える。
+/// 利用者が通知を受け取ると選んでいるか。ページが起動したときと、設定のスイッチを変えたときに `notify_feed` で伝える。
+/// ページが伝えるまでは出さない。ページは起動の直後に必ず伝える。
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
 pub fn set_enabled(on: bool) {

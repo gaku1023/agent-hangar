@@ -91,7 +91,7 @@ describe.skipIf(process.platform === 'win32')('サーバの起動（main.ts）',
   }, 90_000);
 });
 
-// Windows の殻はサーバを SIGTERM で止められない。代わりに標準入力の管を閉じる（apps/desktop/src-tauri/src/server.rs）。
+// Windows の Rust 側はサーバを SIGTERM で止められない。代わりに標準入力の管を閉じる（apps/desktop/src-tauri/src/server.rs）。
 // 本物の管とプロセスで、閉じたらサーバが自分で後始末をして 0 で降りることを見る。Windows の CI でもここは走る。
 describe('標準入力を閉じて止める（main.ts、HANGAR_STOP_ON_STDIN_END）', () => {
   it('HANGAR_STOP_ON_STDIN_END=1 のとき、標準入力が閉じたら後始末をして 0 で降りる', async () => {

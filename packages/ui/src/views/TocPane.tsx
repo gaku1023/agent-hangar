@@ -18,7 +18,7 @@ export function TocPane(props: { children: ReactNode }) {
  * 右パネルの開閉のボタン（⌘J と同じ `transcript.toggle`）。
  * タブの列のある画面では右の列の頭の行（タブの列と同じ高さ）の右端に、タブの列の無い画面では目次の見出しの行の右端に置く。
  * どちらも、畳んだ後の「目次 N」のバッジが出る右上の場所と重なる。
- * onToggle を渡すと、その関数を呼ぶ（狭い窓で、目次を上乗せの形で開閉するとき）。
+ * onToggle を渡すと、その関数を呼ぶ（狭いウィンドウで、目次を上乗せの形で開閉するとき）。
  */
 export function TocToggle(props: { open: boolean; onToggle?: () => void }) {
   const t = useT();

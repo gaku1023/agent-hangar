@@ -22,7 +22,7 @@ const UNREADABLE = msg('retention.unwritable.unreadable');
 const MANAGED = msg('retention.unwritable.managed');
 const NO_DIR = msg('retention.unwritable.noDir');
 const DAY = 86_400_000;
-/** 増え方を見積もる窓。既定の保持期間と同じ長さにする。 */
+/** 増え方を見積もる期間。既定の保持期間と同じ長さにする。 */
 const RATE_WINDOW_DAYS = 30;
 
 /** Claude Code が受け付ける値か。1 以上の整数だけである（0 は検証で弾かれる）。 */
@@ -89,7 +89,7 @@ function readRawRetention(o: { claudeDir: string; managedDir: string | null }): 
   if (managed !== null) return { days: managed, source: 'managed', userValue, writable: false, reason: MANAGED };
   if (user === 'broken') return { days: DEFAULT_RETENTION_DAYS, source: 'default', userValue: null, writable: false, reason: UNREADABLE };
   // JSON として読めても、書き込みが断る形（同じキーが 2 つ、値がオブジェクト、UTF-8 でないバイト）がある。
-  // 書けるかどうかは、書き込みと同じ手順を空回しして決める。帯を出してから下見で断ると、利用者は行き止まりに着く。
+  // 書けるかどうかは、書き込みと同じ手順を空回しして決める。バナーを出してから下見で断ると、利用者は行き止まりに着く。
   const blocked = editBlocked(o.claudeDir);
   if (blocked !== null) return { days: userValue ?? DEFAULT_RETENTION_DAYS, source: userValue !== null ? 'user' : 'default', userValue, writable: false, reason: blocked };
   if (userValue !== null) return { days: userValue, source: 'user', userValue, writable: true, reason: null };

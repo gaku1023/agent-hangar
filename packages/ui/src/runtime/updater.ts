@@ -4,7 +4,7 @@ import { UpdateFailure, type UpdateBridge } from './desktop.ts';
 
 /** 自動の確認の間隔。起動したときに 1 度、その後はこの間隔で GitHub の Release の目録を引く（控えめにする）。 */
 export const UPDATE_CHECK_INTERVAL_MS = 6 * 3_600_000;
-/** 取得の最中に、殻へ進みを読みに行く間隔。 */
+/** 取得の最中に、Rust 側へ進みを読みに行く間隔。 */
 export const UPDATE_PROGRESS_POLL_MS = 500;
 /** 通知カードを閉じた版を残す localStorage の鍵。端末ごとで、同期しない。 */
 export const UPDATE_DISMISSED_KEY = 'update.dismissed';
@@ -30,11 +30,11 @@ export type UpdateRunnerDeps = {
 };
 
 /**
- * 殻の updater を呼び、結果を状態に移す（状態の移り方は store/update.ts の reduceUpdate）。
- * 起動したら殻の版を読み、知らせを入れていればすぐ 1 度確認し、その後は UPDATE_CHECK_INTERVAL_MS おきに確認する。
+ * Rust 側の updater を呼び、結果を状態に移す（状態の移り方は store/update.ts の reduceUpdate）。
+ * 起動したら Rust 側の版を読み、知らせを入れていればすぐ 1 度確認し、その後は UPDATE_CHECK_INTERVAL_MS おきに確認する。
  * 知らせを切っていれば自動では確認しない（手動の確認は常に使える）。
  * 取得からインストールまでの途中は、見つけた版を差し替えないよう、確認をしない。
- * 殻が版を答えなければ（ブラウザ、updater の無い殻、権限で断られた）、何もしない。
+ * Rust 側が版を答えなければ（ブラウザ、updater の無い Rust 側、権限で断られた）、何もしない。
  */
 export function createUpdateRunner(d: UpdateRunnerDeps) {
   const apply = (e: UpdateEvent) => d.set(reduceUpdate(d.get(), e));
@@ -58,7 +58,7 @@ export function createUpdateRunner(d: UpdateRunnerDeps) {
     }, UPDATE_CHECK_INTERVAL_MS);
   }
 
-  /** 取得の最中だけ、殻へ進みを読みに行く。 */
+  /** 取得の最中だけ、Rust 側へ進みを読みに行く。 */
   function poll(): void {
     d.setTimeout(() => {
       if (d.get().phase.kind !== 'downloading') return;
@@ -83,7 +83,7 @@ export function createUpdateRunner(d: UpdateRunnerDeps) {
   function install(): void {
     apply({ type: 'install.start' });
     if (d.get().phase.kind !== 'installing') return;
-    // 入れ終えると殻がアプリを再起動するので、成功の答えは戻らないことがある。
+    // 入れ終えると Rust 側がアプリを再起動するので、成功の答えは戻らないことがある。
     d.bridge.install().catch((e: unknown) => apply({ type: 'install.failed', reason: reasonOf(e) }));
   }
 

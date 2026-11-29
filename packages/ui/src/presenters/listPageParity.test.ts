@@ -8,7 +8,7 @@ import { presentSessionList } from './sessions.ts';
 import { sessionDto } from '../test/sessionDto.ts';
 
 // サーバの一覧の形の検索（shared の listPageOf）が、画面が手元の全件から組む一覧（presentSessionList）と同じ並び、同じ件数になることを見張る。
-// 食い違うと、画面を頁の取得に切り替えたときに、頁を送ると行が抜けたり重なったりする（RB-12）。
+// 食い違うと、画面をページの取得に切り替えたときに、ページを送ると行が抜けたり重なったりする（RB-12）。
 
 const NOW = Date.parse('2026-11-18T12:00:00Z');
 const H = 3_600_000;
@@ -68,7 +68,7 @@ function screen(c: Case, page: number, size: number): State {
   return { ...s, pageSize: size, search: { ...s.search, text: '', page, filter: { ...rest, ...(days ? { days } : {}) } } };
 }
 
-describe('一覧の頁はサーバと画面で同じになる', () => {
+describe('一覧のページはサーバと画面で同じになる', () => {
   for (const seed of [1, 7, 42]) {
     const store = world(seed, 240);
     for (const c of CASES) {
@@ -92,7 +92,7 @@ describe('一覧の頁はサーバと画面で同じになる', () => {
 });
 
 describe('見張りの試験の作り', () => {
-  it('頁が 2 枚以上になり、入れ子の子も並ぶ（比べる中身が空にならない）', () => {
+  it('ページが 2 つ以上になり、入れ子の子も並ぶ（比べる中身が空にならない）', () => {
     const store = world(1, 240);
     const ui = presentSessionList(screen({}, 1, 25), store, NOW);
     expect(ui.pager?.pageCount ?? 1).toBeGreaterThan(2);

@@ -159,7 +159,7 @@ function tabOf(step: DialogStep, question: string, first: string | null): PeerCh
 /**
  * この PC が答えられない確認には answerable: false を付ける。
  * 判定は答えるとき（answer.ts の answerAsk）が使う dialogMatches そのものである。
- * 規則を二重に持たないので、見る側の釦と、答えたときの ask-mismatch が食い違わない。
+ * 規則を二重に持たないので、見る側のボタンと、答えたときの ask-mismatch が食い違わない。
  * 答えられる確認には欄を付けない（印を知らない古い見る側と同じ形のまま）。
  */
 function markUnanswerable(pending: PeerPendingAsk, d: Dialog, cwd: string): PeerPendingAsk {

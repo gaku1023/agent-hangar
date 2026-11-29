@@ -13,8 +13,8 @@
 .tag-beta { display: inline-flex; align-items: center; height: 16px; margin-left: calc(var(--u) * 1.5); padding: 0 6px; border-radius: 4px; vertical-align: 1px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; color: var(--st-paused); background: var(--st-paused-soft); }
 .settings-toc-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--ink-3); }
 .settings-toc-s[data-tone='warn'] { color: var(--st-paused); font-weight: 600; }
-/* 目次を縦に置く幅が無い窓では、頁の上に 3 列 2 段で並べる。目次は消さない（節を切り替える道は目次だけである）。
-   殻の中は「更新」が加わって 7 つになるので、4 列 2 段にする（3 列だと最後の段に 1 つだけ残る）。 */
+/* 目次を縦に置く幅が無いウィンドウでは、ページの上に 3 列 2 段で並べる。目次は消さない（節を切り替える道は目次だけである）。
+   デスクトップアプリの中は「更新」が加わって 7 つになるので、4 列 2 段にする（3 列だと最後の段に 1 つだけ残る）。 */
 @media (max-width: 1000px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 3); }
   .settings-toc { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -32,7 +32,7 @@
 .settings-group > section > .h2:first-child { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-top: 0; }
 .settings-group > section > .h2:first-child > .badge { margin-left: auto; }
 
-/* 面に敷いた使用量の節（.cu）は、頁の中の 1 枚の面である。区切りの線とすき間は面の側が持つ。 */
+/* 面に敷いた使用量の節（.cu）は、ページの中の 1 枚の面である。区切りの線とすき間は面の側が持つ。 */
 .settings-group > section.cu { border-top: 0; }
 
 /* 設定の 1 行（試作の set-row）。名前と説明を左、操作を右端に置く。below は行の下いっぱいの中身。 */
@@ -66,7 +66,7 @@
 .badge[data-tone='warn'] { color: var(--st-paused); background: var(--st-paused-soft); }
 .badge[data-tone='off'] { color: var(--ink-3); background: var(--surface-2); }
 .badge[data-tone='stop'] { color: var(--error); background: color-mix(in srgb, var(--error) 10%, var(--surface)); }
-/* 未確認の版（Claude Code との互換）。止めてはいないので、印の無い灰色の地と縁にする。 */
+/* 未確認の版（Claude Code との互換）。止めてはいないので、印の無い灰色の地と枠線にする。 */
 .badge[data-tone='info'] { color: var(--ink-2); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .badge .icon { width: 12px; height: 12px; stroke-width: 2; }
 
@@ -87,7 +87,7 @@
 .mini td.cell-right, .mini th.cell-right { text-align: right; }
 
 
-/* 外部の要約エンジンを許可する前の確かめの帯。 */
+/* 外部の要約エンジンを許可する前の確かめのバナー。 */
 .confirm-strip { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 2); padding: calc(var(--u) * 2) calc(var(--u) * 3); border-radius: var(--r-lg); font-size: var(--fs-sm); color: var(--ink); background: color-mix(in srgb, var(--error) 6%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--error) 30%, transparent); }
 
 /* 設定の「使用量と費用」（2026-10-02 の決定。試作 usage-merged.html）。 */
@@ -119,7 +119,7 @@
 .cu-cmd { margin-top: calc(var(--u) * 1.5); }
 .cu-cmd-where { margin-top: calc(var(--u) * 1.5); }
 .cu-cmd-where + .cu-cmd { margin-top: calc(var(--u) * 0.5); }
-/* 狭い窓では、名前と数の列を縮めて棒を残す。 */
+/* 狭いウィンドウでは、名前と数の列を縮めて棒を残す。 */
 @media (max-width: 700px) { .cu-row { grid-template-columns: 110px minmax(0, 1fr) 120px; } }
 
 /* 設定の「アカウント」の節（2026-10-06）。行の作りはクラウド同期の PC の一覧と同じ（.list の中に 1 行ずつ）。 */
@@ -150,7 +150,7 @@
 /* 確認コードの文は、URL とコードを切らずに折り返す（行は 1 行の決まりだが、読めないコードは役に立たない）。 */
 .account-set-approve[data-wrap='true'] { white-space: normal; overflow-wrap: anywhere; color: var(--ink-2); }
 .account-set-state:has(.account-set-approve[data-wrap='true']) { white-space: normal; }
-/* 色を選ぶ帯。点は大きめの押せる面に載せ、選んでいる色に輪を付ける。 */
+/* 色を選ぶバー。点は大きめの押せる面に載せ、選んでいる色に輪を付ける。 */
 .account-set-colors { display: flex; align-items: center; gap: calc(var(--u) * 2); padding: 0 calc(var(--u) * 3) calc(var(--u) * 2) calc(var(--u) * 3 + 8px + var(--u) * 3); }
 .account-set-color { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: box-shadow var(--dur-fast) var(--ease-out); }
 .account-set-color .st-dot { width: 14px; height: 14px; }
@@ -176,7 +176,7 @@
 @media (max-width: 700px) {
   .add-account-fields, .add-account-cols { grid-template-columns: minmax(0, 1fr); }
 }
-/* 狭い窓では、置き場と状態を 2 行目へ回す。 */
+/* 狭いウィンドウでは、置き場と状態を 2 行目へ回す。 */
 @media (max-width: 700px) {
   .account-set-list { grid-template-columns: calc(8px + var(--u) * 3) minmax(0, 1fr) auto; }
   .account-set-row { row-gap: 0; padding-top: var(--u); padding-bottom: var(--u); }
@@ -252,7 +252,7 @@
 /* 更新の節の取得の進み（棒は右下の通知カードと同じ .update-bar）。 */
 .update-progress { display: block; max-width: 280px; }
 
-/* 連携のカードの書き込みの段（試作の連携 A）。書き込む先とバックアップの添え書きを左に、ボタンを右に置く。狭い窓ではボタンが下の行へ回る。 */
+/* 連携のカードの書き込みの段（試作の連携 A）。書き込む先とバックアップの添え書きを左に、ボタンを右に置く。狭いウィンドウではボタンが下の行へ回る。 */
 .integ-write { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 2) calc(var(--u) * 3); margin-top: calc(var(--u) * 2); }
 .integ-dest { flex: 1; min-width: 200px; display: flex; flex-wrap: wrap; gap: 0 calc(var(--u) * 2); overflow-wrap: anywhere; }
 .integ-dest > span + span::before { content: '\00b7'; margin-right: calc(var(--u) * 2); }

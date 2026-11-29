@@ -104,7 +104,7 @@ const TABLES: Record<string, TableRule> = {
   },
   projects: { to: self('project') },
   // ルートの行は、そのプロジェクトの DTO（この端末のパスと、解決しているか、場所が無いものの内訳）に載る。
-  // この端末のルートが未解決になった書き込みも、project.upsert で配る。ホームの帯の件数と、プロジェクトの一覧の表示は、それで変わる。
+  // この端末のルートが未解決になった書き込みも、project.upsert で配る。ホームのバナーの件数と、プロジェクトの一覧の表示は、それで変わる。
   // 遷移の知らせ project.unresolved は、ルートの確かめ（projects/rootCheck.ts の checkRoots）が別に出す。画面はそれでダイアログを開かない（設計書 2.11.5）。
   project_roots: {
     to: (c, ctx) => {

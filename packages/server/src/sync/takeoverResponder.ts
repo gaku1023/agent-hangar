@@ -108,7 +108,7 @@ export class TakeoverResponder {
       const codex = row?.provider === 'codex';
       // 止める前に端末へ残す。止めたあとは画面が閉じる。
       this.deps.notePane?.(run.tmuxName, render(this.deps.language(), msg(codex ? 'sync.takeover.paneNoteCodex' : 'sync.takeover.paneNote', { device: this.deps.deviceName(ask.fromDevice) })));
-      // Codex の会話は止める前にも上げる。開始直後の会話は、索引がまだ見ていないか 30 秒の窓の中で、1 度も上がっていないことがある。
+      // Codex の会話は止める前にも上げる。開始直後の会話は、索引がまだ見ていないか 30 秒の期間の中で、1 度も上がっていないことがある。
       // 止める途中で落ちても、頼んだ側が降ろせる版を先に置いておく（止めたあとの 2 度の上げで最後の版に追いつく）。
       if (codex && uuid) await this.deps.flushSession(uuid);
       runs.kill(run.id, 'taken_over');

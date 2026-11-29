@@ -9,7 +9,7 @@ import { localViewing, onLocalViewingChange, setRemoteViewing } from './viewing.
  * この PC の画面で前に出して見ている会話（live/viewing.ts の localViewing）を、devices のこの PC の行の viewing（会話の id の JSON の配列）と viewing_at に書く。
  * 組が変わったら急ぎで書き（db/shared.ts の isUrgentWrite、ほかの PC を呼び鈴で鳴らす）、もう 1 台には 2 秒ほどで届く。
  * 見ている間は VIEWING_SHARE_REFRESH_MS ごとに viewing_at を刻み直す（急がない）。
- * ほかの PC の行は、viewing_at が REMOTE_VIEWING_TTL_MS より古ければ見ていないとみなす。窓を閉じずに眠った PC が、いつまでも知らせを止めないためである。
+ * ほかの PC の行は、viewing_at が REMOTE_VIEWING_TTL_MS より古ければ見ていないとみなす。ウィンドウを閉じずに眠った PC が、いつまでも知らせを止めないためである。
  * どちらかの PC で見ている会話には、どちらの PC からも未読を積まず、OS にもスマホにも知らせない（live/viewing.ts の isViewing）。
  * devices の列を足しただけなので、列を知らない古い版の PC は取り込みで捨てる（sync/apply.ts）。
  */

@@ -3,8 +3,8 @@ import path from 'node:path';
 import type { OpencodeModelCost } from '@agent-hangar/shared';
 
 /**
- * models.dev のカタログ（docs/design.md「opencode のモデルの小窓」）。
- * opencode の `/api/model` が料金やコンテキストを返さないモデルを埋めるのと、小窓の下端の「（{日付} 取得）」に使う。
+ * models.dev のカタログ（docs/design.md「opencode のモデルのポップオーバー」）。
+ * opencode の `/api/model` が料金やコンテキストを返さないモデルを埋めるのと、ポップオーバーの下端の「（{日付} 取得）」に使う。
  * 取りに行くのは、opencode の選択肢を取ったとき（新しいセッションで opencode を選んだとき）だけで、hangar の起動では取りに行かない。
  * 取ってから 1 日は取り直さない。失敗したら前のものを残し、1 時間は取り直さない（投げない）。
  * api.json は大きいので、料金、コンテキスト、ツール呼び出しの対応だけに削って `<home>/opencode/models-dev.json` に保存する。

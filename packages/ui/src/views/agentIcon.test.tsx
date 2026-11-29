@@ -72,7 +72,7 @@ describe('サイドバーの行のアイコン', () => {
 
 describe('ターミナルの上のタブ', () => {
   const tabs = (selected: boolean): TabItemProps[] => [{ id: 'r1', title: 'opencode', kind: 'agent', agent: 'opencode', selected, closable: false }, { id: 't1', title: 'シェル t1', kind: 'shell', selected: !selected, closable: true }];
-  it('opencode のタブは公式ロゴと「opencode」。選んだタブ（板とつながる暗い地）は暗い地用の絵', () => {
+  it('opencode のタブは公式ロゴと「opencode」。選んだタブ（パネルとつながる暗い地）は暗い地用の絵', () => {
     render(<ActionRoot onAction={vi.fn()}><TabStrip sessionId="s1" tabs={tabs(true)} canAdd canSplit split={false} /></ActionRoot>);
     const tab = screen.getByRole('tab', { name: 'opencode' });
     const logo = tab.querySelector('.agent-icon[data-agent="opencode"]')!;
@@ -91,7 +91,7 @@ describe('ターミナルの上のタブ', () => {
   });
 });
 
-describe('ホームの上の帯の行のアイコン', () => {
+describe('ホームの上のバーの行のアイコン', () => {
   const bandRow = (key: string, agent?: BandRow['agent']): BandRow => ({ key, lead: { kind: 'dot', live: 'busy', aside: false }, name: 'n' + key, context: 'alpha', text: '', detail: null, tone: null, trail: [], open: null, actions: [], ...(agent !== undefined ? { agent } : {}) });
   const mountBand = (rows: BandRow[]) => render(
     <ActionRoot onAction={vi.fn()}>

@@ -13,12 +13,12 @@ import { AGENT_DISPLAY_NAME, AGENT_KINDS, type AgentKind } from './agents.ts';
 /** 絵の種類は AgentKind と同じ。どの種類にも絵がある。知らない種類（古いサーバの値）は agentIconKindOf が null を返し、描く側は枠だけを置く。 */
 export const AGENT_ICON_KINDS = AGENT_KINDS;
 export type AgentIconKind = AgentKind;
-/** light は明るい地（一覧、サイドバー、選んでいないタブ）、dark は暗い地（ターミナルの板につながる、選んだタブ）に置く絵。 */
+/** light は明るい地（一覧、サイドバー、選んでいないタブ）、dark は暗い地（ターミナルのパネルにつながる、選んだタブ）に置く絵。 */
 export type AgentIconTone = 'light' | 'dark';
 
 /**
  * 1 つの絵。width と height は描く大きさ（px）。
- * stretch は縦横比を保たずに枠いっぱいに伸ばす（Clawd の縦 2 倍）。crisp は升の縁をぼかさない。
+ * stretch は縦横比を保たずに枠いっぱいに伸ばす（Clawd の縦 2 倍）。crisp は升の枠線をぼかさない。
  */
 export type AgentIconArt = { viewBox: string; width: number; height: number; stretch: boolean; crisp: boolean; paths: { d: string; fill: string }[] };
 
@@ -63,7 +63,7 @@ const opencode = (inner: string, outer: string): AgentIconArt => ({ viewBox: '0 
 /**
  * Codex の公式のアイコン（64×64 の png）を、20×14 の枠に 14px で置いて読める SVG に起こし直したもの。
  * 白い角丸の地、青紫の雲（円の重なり）、白い `>` と `_`。勾配は使わず、雲は 1 色にした。
- * 地が白いので暗い地でもそのまま読める。明るい地では、白が溶けないよう灰色の細い縁を 1 枚下に敷く。
+ * 地が白いので暗い地でもそのまま読める。明るい地では、白が溶けないよう灰色の細い枠線を 1 枚下に敷く。
  */
 const CODEX_TILE = (inset: number) => {
   const r = 14 - inset;

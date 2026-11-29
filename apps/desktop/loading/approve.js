@@ -1,10 +1,10 @@
-// 承認の窓（承認のダイアログ）。殻が自分の窓（approve）で開く、殻に同梱した頁である。サーバを通らない。
-// 殻は CLI の見立て（--dry-run --json、設定の同期は --plan --json）をそのまま渡し（approve_view）、頁はここで文を作って出す。
-// 利用者が「書き込み」を押したときだけ、頁は殻に write を答え（approve_answer）、殻が CLI を --yes で走らせる。
-// この頁は UI の辞書（packages/shared/src/i18n）を持たないので、承認の窓の文（approve.*）を写した小さい日英の表をここに持つ。
+// 承認のウィンドウ（承認のダイアログ）。Rust 側が自分のウィンドウ（approve）で開く、Rust 側に同梱したページである。サーバを通らない。
+// Rust 側は CLI の見立て（--dry-run --json、設定の同期は --plan --json）をそのまま渡し（approve_view）、ページはここで文を作って出す。
+// 利用者が「書き込み」を押したときだけ、ページは Rust 側に write を答え（approve_answer）、Rust 側が CLI を --yes で走らせる。
+// このページは UI の辞書（packages/shared/src/i18n）を持たないので、承認のウィンドウの文（approve.*）を写した小さい日英の表をここに持つ。
 // 表は辞書と同じでなければならない（apps/desktop/test/approve.test.ts が突き合わせる）。
 
-/** 承認の窓の文。packages/shared/src/i18n/{ja,en}/approve.ts の写しである。 */
+/** 承認のウィンドウの文。packages/shared/src/i18n/{ja,en}/approve.ts の写しである。 */
 export const WORDS = {
   ja: {
     'approve.title.mcpInstall': 'MCP サーバーを登録',
@@ -192,7 +192,7 @@ export const SECRET_MASK = '\u0000';
 /** バックアップの名前の日時の置き場。CLI の setupPlan.ts の BACKUP_STAMP と同じ。 */
 export const BACKUP_STAMP = 'YYYYMMDDhhmmss';
 
-/** 対象ごとの、題と主の釦と完了の文と書いた後の文の鍵の頭。危ない（消す）操作は赤い釦にする。 */
+/** 対象ごとの、題と主のボタンと完了の文と書いた後の文の鍵の頭。危ない（消す）操作は赤いボタンにする。 */
 const TARGETS = {
   'mcp-install': { key: 'mcpInstall', button: 'write', done: 'write', danger: false },
   'mcp-uninstall': { key: 'mcpUninstall', button: 'unregister', done: 'unregister', danger: true },
@@ -244,7 +244,7 @@ function configFile(job, f) {
   };
 }
 
-/** 頁に出すものを、殻の材料（approve.rs の Session::view）から作る。DOM に触らない（試験が読む）。 */
+/** ページに出すものを、Rust 側の材料（approve.rs の Session::view）から作る。DOM に触らない（試験が読む）。 */
 export function model(view, tab = 'what') {
   const w = words(view.lang);
   const t = (k, p) => fill(w[k] ?? k, p);
@@ -254,7 +254,7 @@ export function model(view, tab = 'what') {
   const sep = view.windows ? '\\' : '/';
   const label = (name) => (name in TARGET_WORD ? t(`approve.target.${TARGET_WORD[name]}`) : String(name));
   const config = view.job === 'apply' || view.job === 'restore';
-  // 戻す先の対象。対象を持たない見立て（古い殻）は Claude の世代として読む。
+  // 戻す先の対象。対象を持たない見立て（古い Rust 側）は Claude の世代として読む。
   const restoreTarget = view.job === 'restore' ? storeOf(view.configTarget ?? 'claude') : null;
   // 書く対象（重複と別名をまとめた並び）。見立ての targets を先に、無ければ書く先のファイルから拾う。
   const targets = [];
@@ -334,7 +334,7 @@ export function model(view, tab = 'what') {
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-/** 差分の行の文。伏せた値は黒い帯にする（中身は頁にも渡っていない）。 */
+/** 差分の行の文。伏せた値は黒いバーにする（中身はページにも渡っていない）。 */
 const lineHtml = (t) => String(t).split(SECRET_MASK).map(esc).join('<span class="mask" aria-label="•••"></span>');
 
 const OP_MARK = { create: '+', modify: '±', remove: '−', own: '·' };
@@ -349,7 +349,7 @@ export function diffHtml(m) {
   }).join('');
 }
 
-/** 頁の中身の HTML。段（確認、書き込み中、完了、失敗）ごとに出し分ける。 */
+/** ページの中身の HTML。段（確認、書き込み中、完了、失敗）ごとに出し分ける。 */
 export function render(m) {
   const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v).replace(/\n/g, '<br>')}</dd>`).join('')}</dl>`;
   let body;
@@ -375,7 +375,7 @@ export function render(m) {
   return `<header class="${m.warn ? 'warn' : ''}"><h1>${esc(m.title)}</h1></header><main>${body}</main><footer>${foot}</footer>`;
 }
 
-// ---- ここから下は頁の中だけで動く（試験は上の関数だけを読む）。 ----
+// ---- ここから下はページの中だけで動く（試験は上の関数だけを読む）。 ----
 
 const internals = typeof window === 'undefined' ? null : window.__TAURI_INTERNALS__;
 let view = null;
@@ -396,7 +396,7 @@ async function answer(choice) {
     const next = await internals.invoke('approve_answer', { choice });
     if (next && typeof next === 'object') { view = next; if (view.stage === 'confirm') tab = tab || 'what'; draw(); }
   } catch {
-    // 窓が閉じていくところ。何もしない。
+    // ウィンドウが閉じていくところ。何もしない。
   }
 }
 

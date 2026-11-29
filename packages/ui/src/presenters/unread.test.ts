@@ -39,7 +39,7 @@ describe('ホームの項目の丸とサイドバーの行', () => {
   });
 });
 
-describe('ホームの帯の「未読」', () => {
+describe('ホームのバナーの「未読」', () => {
   it('要対応と実行中の間に置き、数は未読の合計。引き出しは知らせの新しい会話が先で、最後の文と時刻と数を持つ', () => {
     const store = storeOf([dto('a', { live: 'busy', unread: unread(2, NOW - 120_000) }), dto('b', { live: null, unread: unread(1, NOW - 60_000) }), dto('c', { live: 'waiting' })]);
     const band = presentHomeScreen(stateWith(store), store, NOW).band;

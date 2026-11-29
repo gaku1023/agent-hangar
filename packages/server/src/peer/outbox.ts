@@ -45,7 +45,7 @@ export const PEER_TICK_MS = 30_000;
 export const PEER_OUTBOX_OVERLAP_MS = 5_000;
 /** 1 回の取得で outbox を続けて読む回数の上限。 */
 const OUTBOX_PAGES = 10;
-/** 1 件の頼みで、1 回の取得に続けて読む結果の頁の上限。 */
+/** 1 件の頼みで、1 回の取得に続けて読む結果のページの上限。 */
 const RESULT_PAGES = 50;
 const CURSOR_KEY = 'peerOutboxSince';
 /** 入力を待っている呼び出し元に、画面の都合（打ちかけ、登録に出ない確認）で打てないまま、この長さがたったら利用者に知らせる。 */

@@ -156,7 +156,7 @@ export function runRoutes(api: Hono, deps: RunRouteDeps): void {
     if (!t || t.runId !== run.id) return c.json({ error: tr('run.tab.notFound') }, 404);
     // 終了した run の Claude のタブは繋ぎ先がもう無い。シェルタブは終了後も開いてよい。
     if (!deps.runs.attachTarget(tabId)) return c.json({ error: tr('run.error.alreadyEnded') }, 409);
-    // Windows のタブや窓の題名にするセッション名。シェルタブは、どのタブかが分かるよう名前の後ろにタブの題名を添える。
+    // Windows のタブやウィンドウの題名にするセッション名。シェルタブは、どのタブかが分かるよう名前の後ろにタブの題名を添える。
     const name = session(run.sessionId)?.name;
     const title = name ? (t.kind === 'shell' ? `${name} (${t.title})` : name) : undefined;
     return external(c, () => deps.external.openTerminal({ tmuxName: t.tmuxName, title }));

@@ -1,12 +1,12 @@
-//! クラウド同期への参加と、PC の解除と、この PC の参加の解除の、殻の側。
+//! クラウド同期への参加と、PC の解除と、この PC の参加の解除の、Rust 側。
 //!
 //! 新しい PC の参加は参加コードで行う（E2E の作り直し）。
-//! 画面（127.0.0.1:4177 の頁）は殻の命令に渡し、殻は同梱の CLI（hangar cloud join-check、join-request、join-poll、
-//! hangar cloud revoke、hangar cloud leave）を `--json` で走らせて、最後の 1 行の JSON をそのまま頁へ返す。
+//! 画面（127.0.0.1:4177 のページ）は Rust 側の命令に渡し、Rust 側は同梱の CLI（hangar cloud join-check、join-request、join-poll、
+//! hangar cloud revoke、hangar cloud leave）を `--json` で走らせて、最後の 1 行の JSON をそのままページへ返す。
 //! 参加コードは CLI の引数に載せず、標準入力で渡す（引数は ps から読める）。ログにも失敗の文にも載せない。
-//! 1 回の命令は Worker への短い問い合わせで済ませる。承認を待つ間の問い合わせ（join-poll）の間隔は頁が決める。
-//! 宛先の確認と、別のクラウドへの上書きの承認は、頁の段で済ませてある。
-//! ここには、頁から来た値の形の検査と、CLI の呼び出しと、返事の読み取りだけがある。
+//! 1 回の命令は Worker への短い問い合わせで済ませる。承認を待つ間の問い合わせ（join-poll）の間隔はページが決める。
+//! 宛先の確認と、別のクラウドへの上書きの承認は、ページの段で済ませてある。
+//! ここには、ページから来た値の形の検査と、CLI の呼び出しと、返事の読み取りだけがある。
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -27,7 +27,7 @@ pub const MAX_JOIN_CODE_CHARS: usize = 36;
 /// 走っている間は印を立て、重ねて走らせない。
 static BUSY: AtomicBool = AtomicBool::new(false);
 
-/// 失敗の返事。頁は `code` で言い方を選び、`message` は CLI か OS の文をそのまま添える。
+/// 失敗の返事。ページは `code` で言い方を選び、`message` は CLI か OS の文をそのまま添える。
 pub fn failure(code: &str, message: &str) -> Value {
     json!({ "ok": false, "code": code, "message": message })
 }
@@ -71,7 +71,7 @@ pub fn valid_join_url(url: &str) -> bool {
 }
 
 /// 参加コードの形。ASCII の英数字と `-` と空白（貼るときに混じる）だけで、36 字まで。
-/// 全角の字は受けない。頁は送る前に共有の `normalizeJoinCode`（packages/shared/src/e2e/joinCode.ts）で半角にそろえる。
+/// 全角の字は受けない。ページは送る前に共有の `normalizeJoinCode`（packages/shared/src/e2e/joinCode.ts）で半角にそろえる。
 /// 字の並びの検査（8 字、使える字）は CLI が行い、形が違えば Worker に送らずに `invalid-code` を返す。
 pub fn valid_join_code(code: &str) -> bool {
     !code.trim().is_empty()

@@ -105,7 +105,7 @@ function CustomCommand(props: { fileCmd: string; dirCmd: string; terminal: Edito
 /**
  * 設定の一般の節のエディタの欄（試作の 1-1 の A、2026-10-25 の案 D）。
  * ふだんは選んでいる 1 本の行だけを出し、ほかの候補は「他のエディタ」に畳む。開くと検出済みが上、未検出が下に並ぶ。
- * 選んだ時点で保存し、畳みを閉じる。選んでいるエディタが見つからないときと、準備の帯から飛んできたとき（open）は開いて始める。
+ * 選んだ時点で保存し、畳みを閉じる。選んでいるエディタが見つからないときと、準備のバナーから飛んできたとき（open）は開いて始める。
  * 場所は「パスを指定…」に畳み、ふだんは自動で見つけた場所を使う。テストは見本のファイルを 3 行目で開く。
  */
 export function EditorSettings(props: { editor: EditorSettingsProps; mark: SaveMark | undefined; open?: boolean }) {

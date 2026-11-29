@@ -23,7 +23,7 @@ export function PcMenu(props: { peers: PeerDeviceDto[]; value: string | null; on
     { value: HERE, label: t('newSession.pc.here'), icon: 'otherPc' },
     ...props.peers.map((p) => ({ value: p.id, label: p.name, icon: 'otherPc' as const, ...(tagOf(p) ? { tag: tagOf(p)! } : {}) })),
   ];
-  // 選んだ PC に頼めなければ、このチップが起動を止めている。赤い縁にし、押せない起動を押すと揺れる（NewSessionDialog）。
+  // 選んだ PC に頼めなければ、このチップが起動を止めている。赤い枠線にし、押せない起動を押すと揺れる（NewSessionDialog）。
   const chosen = props.peers.find((p) => p.id === props.value);
   const blocking = chosen !== undefined && peerMark(chosen) !== null;
   return (

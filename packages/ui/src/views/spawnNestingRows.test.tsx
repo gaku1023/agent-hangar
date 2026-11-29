@@ -15,7 +15,7 @@ describe('一覧の入れ子', () => {
     expect(rowsEl('c').style.getPropertyValue('--depth')).toBe('1');
     expect(rowsEl('x').hasAttribute('data-depth')).toBe(false);
   });
-  it('子を持つ行だけに開閉の席がある。押すと sidebar.fold を出し、行は開かない', () => {
+  it('子を持つ行だけに開閉の位置がある。押すと sidebar.fold を出し、行は開かない', () => {
     const { onAction } = mount([row('p', { nest: { depth: 0, toggle: { open: true, dots: [] } } }), row('c', { nest: { depth: 1, toggle: null } })]);
     expect(document.querySelectorAll('.row-fold')).toHaveLength(1);
     const btn = rowsEl('p').querySelector('.row-fold') as HTMLElement;

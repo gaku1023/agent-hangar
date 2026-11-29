@@ -3,7 +3,7 @@
  * 画面も VoiceMode と VoicePhase を使う。
  */
 
-/** 聞き方。off は押している間だけ、toggle は丸を押して入れる、always は呼びかけ語と窓。 */
+/** 聞き方。off は押している間だけ、toggle は丸を押して入れる、always は呼びかけ語と受付期間。 */
 export type VoiceMode = 'off' | 'toggle' | 'always';
 
 /** いまの聞き取りの状態。画面の丸の見せ方が受ける。 */

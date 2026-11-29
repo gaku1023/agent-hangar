@@ -88,7 +88,7 @@ export class UsageTracker {
 
   /** 最初のアカウントの値。事後の要約の止める判定と、古い呼び手が使う。 */
   current(): UsageDto { return this.of(PRIMARY_ACCOUNT_ID); }
-  /** 戻る時刻を過ぎた窓は 0% として返す（usageAt）。持っている値そのものは次の payload まで変えない。 */
+  /** 戻る時刻を過ぎた期間は 0% として返す（usageAt）。持っている値そのものは次の payload まで変えない。 */
   of(accountId: string): UsageDto { return usageAt(this.merged(accountId), this.now()); }
 
   /**
@@ -108,8 +108,8 @@ export class UsageTracker {
   }
 
   /**
-   * アカウントごとに新しい順に読み、両方の窓が埋まるか行が尽きるまで辿る。
-   * 5 時間の窓を持たずに週を持つ行より古い行では、5 時間を探さない（その時点で 5 時間の枠は撤廃されている。ingest と同じ読み）。
+   * アカウントごとに新しい順に読み、両方の期間が埋まるか行が尽きるまで辿る。
+   * 5 時間の期間を持たずに週を持つ行より古い行では、5 時間を探さない（その時点で 5 時間の枠は撤廃されている。ingest と同じ読み）。
    */
   private restore(): void {
     const accounts = (this.db.prepare('select distinct coalesce(account, ?) a from usage_snapshots').all(PRIMARY_ACCOUNT_ID) as { a: string }[]).map((r) => r.a);

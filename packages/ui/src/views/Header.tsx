@@ -22,7 +22,7 @@ const SETTINGS = { name: 'settings' } as const;
 
 /**
  * ヘッダ。左の列（サイドバーの列）にロゴ、右の列（本文の列）に「移動・操作」の錠剤と右の塊を置く（base.css の .header）。
- * 今いる場所はヘッダではなく、各頁の見出し（PageHeading）で示す。頁ごとに幅の変わる文字をここに置くと、錠剤が頁ごとに横へずれるからである。
+ * 今いる場所はヘッダではなく、各ページの見出し（PageHeading）で示す。ページごとに幅の変わる文字をここに置くと、錠剤がページごとに横へずれるからである。
  */
 export function Header(props: { indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: ShellProps['notices']; newSession: ShellProps['newSession'] }) {
   const emit = useEmit();
@@ -79,7 +79,7 @@ export function Header(props: { indexLabel: string | null; usage: UsageProps; ac
             // 値が一度も届いていない間は、空の棒を 2 本並べない。1 語にまとめ、押すと設定へ行く。
             <a className="gauges gauges-none" data-fold-at={foldAt('gauges')} href={formatRoute(SETTINGS)} title={t('header.gauge.noneTitle')} onClick={(e) => { e.preventDefault(); emit({ type: 'nav.go', to: SETTINGS }); }}>{t('header.gauge.noneLink')}</a>
           ) : gauges}
-          {/* 使用制限で止まっているセッションの数（「停止 N」の錠剤）は置かない。ホームの帯の実行中の行と重なるからである（2026-10-13 の決定、9b）。
+          {/* 使用制限で止まっているセッションの数（「停止 N」の錠剤）は置かない。ホームのバーの実行中の行と重なるからである（2026-10-13 の決定、9b）。
               注意（もとのベル）は使用率の後ろに置く。畳まない（未読の数が読めなくなるため）。区切りの線は .header-bell が持つ。
               中身が無いときは、区切りの線ごと描かない。 */}
           {props.notices.rows.length > 0 && <span className="header-bell"><Bell {...props.notices} /></span>}

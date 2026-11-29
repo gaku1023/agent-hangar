@@ -28,7 +28,7 @@ export type LiveInput = {
   droppedCalls?: number;
 };
 
-/** 意図の帯を薄くする手数。仕様書の試作の値で、使ってみて見直す。 */
+/** 意図のバーを薄くする手数。仕様書の試作の値で、使ってみて見直す。 */
 export const STALE_STEPS = 30;
 const BAND_CELLS = 40;
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
@@ -91,14 +91,14 @@ export type NowStop =
   | { kind: 'limit'; head: string; at: string; meter: number | null; hint: string }
   | { kind: 'reset'; head: string; body: string };
 /**
- * opencode の会話の使用量（試作の C1）。カードの下に、コンテキストの使用率の細い帯と、トークン・コスト・モデルのチップを置く。
- * percent は帯の幅（0 から 100 に収めたもの）で、上限が分からなければ null で帯を出さない。percentLabel は帯の右の数。
+ * opencode の会話の使用量（試作の C1）。カードの下に、コンテキストの使用率の細いバーと、トークン・コスト・モデルのチップを置く。
+ * percent はバーの幅（0 から 100 に収めたもの）で、上限が分からなければ null でバーを出さない。percentLabel はバーの右の数。
  * chips はチップの語（「13.6k トークン」「$0.00」「lmstudio/qwen3.8-27b」）で、届いていない値のチップは持たない。
  * Claude の会話は、使用量をヘッダ（5 時間・週）と見出しの (i) に出すので、ここは null である。
  */
 export type NowUsage = { percent: number | null; percentLabel: string; chips: string[] };
 export type NowCardProps = {
-  /** カードの左の縁と灯の色。limit は使用制限の青みの灰である。 */
+  /** カードの左の枠線と灯の色。limit は使用制限の青みの灰である。 */
   tone: 'busy' | 'aside' | 'wait' | 'idle' | 'limit';
   /** 状態の語。画面はこれだけを知らせの領域（role="status"）にする。カードの全体は追記のたびに読み上げない。 */
   state: string;

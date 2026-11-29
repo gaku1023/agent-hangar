@@ -65,10 +65,10 @@ async function loadVapid(db: D1Database): Promise<VapidKeys> {
   return importVapidKeys(JSON.parse(value) as StoredVapid);
 }
 
-/** PC ごとの回数の窓（isolate の記憶）。 */
+/** PC ごとの回数の期間（isolate の記憶）。 */
 const noticeWindows = new Map<string, { start: number; n: number }>();
 
-/** 回数を 1 つ数え、上限の内なら true。窓の過ぎたものは、表が膨らんだときに掃く。 */
+/** 回数を 1 つ数え、上限の内なら true。期間の過ぎたものは、表が膨らんだときに掃く。 */
 function takeNotice(deviceId: string, now: number): boolean {
   if (noticeWindows.size > 1000) for (const [k, w] of noticeWindows) if (now - w.start >= NOTICE_RATE.windowMs) noticeWindows.delete(k);
   const w = noticeWindows.get(deviceId);

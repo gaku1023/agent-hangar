@@ -50,7 +50,7 @@ const ACTION_ICON: Record<SessionActionId, IconName> = {
  * 右の列はカードも目次もひとまとめに、⌘J と列の右上のボタンで畳める。畳むと列が 0px になり、本文（ターミナル）が右端まで広がる。
  * 畳むボタンは、タブの列のある画面では右の列の頭の行（タブの列と同じ高さ、2026-10-12 の試作の A）の右端に、タブの列の無い画面では目次の見出しの行の右端に置く。
  * 畳むと、同じ右上の場所に、タブの列（終わった後は切り替えの行）の「目次 N」のバッジが出る。開閉はセッションごとに覚える（sessionView.transcriptOpen）。
- * 窓が狭いとき（useNarrow）は、右の列を持たず、バッジを押すとカードと目次が上に重なって開く（上乗せの頭の行がバッジの場所を覆う）。
+ * ウィンドウが狭いとき（useNarrow）は、右の列を持たず、バッジを押すとカードと目次が上に重なって開く（上乗せの頭の行がバッジの場所を覆う）。
  */
 export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: PaneView }) {
   // variant="pane" は画面の分割の 1 区画。大きな見出しの代わりに PaneHeader を出し、右パネルはペインの toc に従う（PaneWorkspace が渡す）。
@@ -61,9 +61,9 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   const reasonId = useId();
   // 狭いペイン（tiny）で、⋯ の「詳しく」から ⓘ の面を開く合図。増えるたびに ⓘ の面を開いた状態で作り直す。
   const [infoNonce, setInfoNonce] = useState(0);
-  // 目次の開閉。狭い窓では列にせず、バッジから開く上乗せ（drawer）にする。はじめは閉じている。
+  // 目次の開閉。狭いウィンドウでは列にせず、バッジから開く上乗せ（drawer）にする。はじめは閉じている。
   // フックなので、下の早い return より前に置く。
-  // ペインの中は窓の幅ではなくペインの toc で開閉する。狭い窓の上乗せ（drawer）は使わない。
+  // ペインの中はウィンドウの幅ではなくペインの toc で開閉する。狭いウィンドウの上乗せ（drawer）は使わない。
   const narrow = useNarrow() && !pv;
   const [drawer, setDrawer] = useState(false);
   // 見ている間に動いていた会話か。終わった画面の 1 行（E1）は、見ている間に終わったときだけ伸ばして入れ、開いたときにもう終わっていた会話では動かさない。
@@ -86,7 +86,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   const tocOpen = pv ? pv.toc : narrow ? drawer : props.transcriptOpen;
   // 現在のカードは生きた run があるときだけ。カードは目次と同じ右の列に入っていて、列ごと畳まれる。
   const hasCard = props.strip !== null && props.run?.alive === true;
-  // ⌘J（transcript.toggle）は、狭い窓では上乗せの開閉にする。セッションが替わった描画は切り替えなので、開閉とは見なさない。
+  // ⌘J（transcript.toggle）は、狭いウィンドウでは上乗せの開閉にする。セッションが替わった描画は切り替えなので、開閉とは見なさない。
   const seen = useRef({ id: props.id, open: props.transcriptOpen });
   useEffect(() => {
     const was = seen.current;
@@ -281,7 +281,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   }
 
   if (run && props.selectedTab) {
-    // 案内と transcript の帯は Claude のタブにだけ出す。
+    // 案内と transcript のバナーは Claude のタブにだけ出す。
     // 分割で 2 つ並ぶときも、シェルの側には出さない。
     const terminal = (tabId: string) => {
       const agentTab = tabId === run.id;
@@ -297,7 +297,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
         {header}
         {/* 右は会話の全文ではなくターンの目次にする。
             全文は左のターミナルと重なるので、押したターンだけを開き、左もそこへ跳ばす。
-            .c-body は縦の flex で窓の残りの高さを全部受け取る（session.css）。
+            .c-body は縦の flex でウィンドウの残りの高さを全部受け取る（session.css）。
             タブの列は本体の 1 行目に入れ、右の列はその行から下端までを占める。列の頭の畳むボタンと、畳んだ後の「目次 N」が同じ右上に来る。 */}
         <div ref={boxRef} className="c-body" data-strip="true" data-ask-row="true" data-folded={tocOpen ? undefined : 'true'} data-narrow={narrow ? 'true' : undefined} style={bodyStyle}>
           <AskBand ask={props.ask ?? null} />
@@ -309,8 +309,8 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
     );
   }
 
-  // サブエージェントは、メイン会話と 3 つまでなら帯に並べ、それより多ければ一覧にする。
-  // 帯が横にあふれないようにするため。
+  // サブエージェントは、メイン会話と 3 つまでならタブバーに並べ、それより多ければ一覧にする。
+  // タブバーが横にあふれないようにするため。
   const agentOptions = [{ value: '', label: t('session.screen.mainConversation') }, ...props.subagents.map((a) => ({ value: a, label: a }))];
   const selectAgent = (v: string) => emit({ type: 'transcript.selectAgent', sessionId: id, agentId: v || null });
   const toggles = (

@@ -11,15 +11,15 @@ import { Pacer } from '../platform/pacer.ts';
 /**
  * デスクトップ通知のきっかけをサーバに置く（2026-10-12、0.5.0）。
  *
- * これまでは頁（UI の mediator/live.ts の liveStep）が入力待ちの出入りを見て、殻の notify_waiting を呼んでいた。
- * 0.3.0-rc.4 の VM の確かめで、Hangar を別のアプリの裏に置いたまま問いを約 7 秒おきに出すと、4 分のあいだ頁が入力待ちの出入りに反応せず、通知が 3 回出なかった。
- * 前に出すと追いついたので、背面の WebView の JS が止まっていたとみる（macOS の backgroundThrottling を throttle にしても、窓が隠れると WebKit は頁を止めうる）。
- * そこで、通知にする出来事はサーバが決めて並べ（OsNoticeFeed）、殻が `GET /api/notify/feed` で読みに来て OS へ渡す。
- * サーバも殻も背面で止まらないので、頁が止まっていても、入力待ちになったら通知が 1 回出る。
- * 頁は、デスクトップでは入力待ちの通知を呼ばない（呼ぶと 2 回出る）。ブラウザでは今までどおり頁が出す。
+ * これまではページ（UI の mediator/live.ts の liveStep）が入力待ちの出入りを見て、Rust 側の notify_waiting を呼んでいた。
+ * 0.3.0-rc.4 の VM の確かめで、Hangar を別のアプリの裏に置いたまま問いを約 7 秒おきに出すと、4 分のあいだページが入力待ちの出入りに反応せず、通知が 3 回出なかった。
+ * 前に出すと追いついたので、背面の WebView の JS が止まっていたとみる（macOS の backgroundThrottling を throttle にしても、ウィンドウが隠れると WebKit はページを止めうる）。
+ * そこで、通知にする出来事はサーバが決めて並べ（OsNoticeFeed）、Rust 側が `GET /api/notify/feed` で読みに来て OS へ渡す。
+ * サーバも Rust 側も背面で止まらないので、ページが止まっていても、入力待ちになったら通知が 1 回出る。
+ * ページは、デスクトップでは入力待ちの通知を呼ばない（呼ぶと 2 回出る）。ブラウザでは今までどおりページが出す。
  */
 
-/** 並べておく件数の上限。殻は 1 秒もかけずに読み終えるので、少しあれば足りる。 */
+/** 並べておく件数の上限。Rust 側は 1 秒もかけずに読み終えるので、少しあれば足りる。 */
 const FEED_MAX = 100;
 
 /** 通知の並び。サーバの起動ごとに boot を変える。 */
@@ -47,7 +47,7 @@ export class OsNoticeFeed {
 
   /**
    * after より後の通知。boot が違う（サーバが起こし直された）か、after が今の番号の外なら、今の番号だけを返す。
-   * 殻は返った seq を覚えて、次からその続きを読む。起動の前に並んだものは出さない。
+   * Rust 側は返った seq を覚えて、次からその続きを読む。起動の前に並んだものは出さない。
    */
   read(after: number, boot: string | null): OsNoticeFeedDto {
     if (boot !== this.boot || after < 0 || after > this.seq) return { boot: this.boot, seq: this.seq, items: [] };
@@ -82,7 +82,7 @@ export type StopNoticeDeps = {
   now?: () => number;
   /** 許可待ちになってから、許可の中身（hook）を待つ長さ。 */
   permissionWaitMs?: number;
-  /** 問いの文の無いまま知らせてから、問いの文を待つ長さ。殻の預け（notify::hold の 2 秒）より長くする。 */
+  /** 問いの文の無いまま知らせてから、問いの文を待つ長さ。Rust 側の預け（notify::hold の 2 秒）より長くする。 */
   bareSettleMs?: number;
   /**
    * その会話の許可待ちの知らせを、統括が預かっているか（orchestrator/feed.ts の held、15 秒の猶予）。
@@ -125,8 +125,8 @@ const LIMIT_FRESH_MS = 10 * 60_000;
 
 /**
  * 通知にする出来事を見張る。登録が変わったときと、短い周期で tick を呼ぶ。
- * - 入力待ちになった：1 回だけ知らせる。問いの文があればそれを、無ければ印（bare）を付けて代わりの文を出し、問いの文が届いたらもう 1 回知らせる（殻が 1 回にまとめる）。
- * - 許可待ちになった：殻に預けさせず（bare を付けず）、許可の中身（道具と命令）で知らせる。
+ * - 入力待ちになった：1 回だけ知らせる。問いの文があればそれを、無ければ印（bare）を付けて代わりの文を出し、問いの文が届いたらもう 1 回知らせる（Rust 側が 1 回にまとめる）。
+ * - 許可待ちになった：Rust 側に預けさせず（bare を付けず）、許可の中身（道具と命令）で知らせる。
  * - 使用制限に当たった：アカウントとリセットの時刻ごとに 1 通。同じアカウントの会話はまとめて止まるからである。
  * - リセットから猶予を過ぎても続かない：SessionDto の limit.reset が変わるので行を配り直し、Active のものはリセット済みとして知らせる。
  * 最初の tick は、そのとき既にある入力待ちと使用制限を覚えるだけで知らせない。サーバを起こし直す前に知らせ終えているからである。
@@ -157,7 +157,7 @@ export class StopNoticeWatch {
   /**
    * notify_user の知らせを購読し、出し先に os があるものを OS の通知の並びへ積む（kind unread）。
    * 聞くのはターンの終わりまで預かった後の知らせ（live/unreadHold.ts の UnreadHold が流す onUnreadReady）である。
-   * 入力待ちとは別の kind なので、殻は別の枠に入れ、同じ会話の入力待ちの通知を置き換えない。戻り値を呼ぶと外す。
+   * 入力待ちとは別の kind なので、Rust 側は別の枠に入れ、同じ会話の入力待ちの通知を置き換えない。戻り値を呼ぶと外す。
    */
   subscribeUnread(): () => void {
     return onUnreadReady((sessionId, text, _count, sent) => {
@@ -167,14 +167,14 @@ export class StopNoticeWatch {
       if (!s) return;
       const rules = notifyRulesOf(this.deps.settings?.() ?? {});
       this.unreadAt.set(s.id, now);
-      // evenInFront は、窓が前でも出す印。知らない古い殻は読み捨てるので、付けても壊れない。
+      // evenInFront は、ウィンドウが前でも出す印。知らない古い Rust 側は読み捨てるので、付けても壊れない。
       this.deps.feed.push({ kind: 'unread', sessionId: s.id, title: this.titleOf(s), body: text, bare: false, evenInFront: rules.whileFocused });
     });
   }
 
   /**
    * セッションに紐づかない知らせ（live/appNotice.ts の notifyApp）のうち、出し先に os があるものを OS の通知の並びへ積む。
-   * kind は unread で、sessionId は APP_NOTICE_ID である。押したときに開くのは、今の殻ではアプリの前面までである。戻り値を呼ぶと外す。
+   * kind は unread で、sessionId は APP_NOTICE_ID である。押したときに開くのは、今の Rust 側ではアプリの前面までである。戻り値を呼ぶと外す。
    */
   subscribeAppNotice(): () => void {
     return onAppNotice((n) => {

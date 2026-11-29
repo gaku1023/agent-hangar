@@ -33,7 +33,7 @@ describe('一覧の絞り込みと欄', () => {
     fireEvent.keyDown(kw, { key: 'Enter' });
     expect(onAction).toHaveBeenCalledWith({ type: 'search.query', text: 'x y', filter: {} });
   });
-  it('絞り込みは、何で絞っているかを帯とラベルで見せる', () => {
+  it('絞り込みは、何で絞っているかをバーとラベルで見せる', () => {
     render(<ActionRoot onAction={() => {}}><List text="" filter={{ projectId: 'p1', live: 'ended' }} projects={[{ id: 'p1', name: 'alpha' }]} rows={[]} total={0} loading={false} mode="all" conditions={[]} /></ActionRoot>);
     openFilters();
     expect(screen.getByRole('button', { name: 'プロジェクト' })).toHaveTextContent('alpha');
@@ -64,7 +64,7 @@ describe('一覧の絞り込みと欄', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
   // 期間は相対の日数で持つ。絶対の時刻で持つと、時間が経つにつれて表示の日数がずれ、半日ほどで「全期間」に見えていた。
-  it('期間は日数で持ち、時間が経っても選んだ帯のまま見える', () => {
+  it('期間は日数で持ち、時間が経っても選んだ期間のまま見える', () => {
     const onAction = vi.fn();
     const { rerender } = render(<ActionRoot onAction={onAction}><List text="" filter={{}} projects={[]} rows={[]} total={0} loading={false} mode="all" conditions={[]} /></ActionRoot>);
     openFilters();
@@ -74,7 +74,7 @@ describe('一覧の絞り込みと欄', () => {
     fireEvent.click(screen.getByRole('radio', { name: '全期間' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'search.filter', patch: { days: undefined } });
   });
-  it('選んだ期間の帯に印が付く', () => {
+  it('選んだ期間のバーに印が付く', () => {
     const { rerender } = render(<ActionRoot onAction={() => {}}><List text="" filter={{ days: 1 }} projects={[]} rows={[]} total={0} loading={false} mode="all" conditions={[]} /></ActionRoot>);
     openFilters();
     const period = () => within(screen.getByRole('radiogroup', { name: '期間' }));
@@ -86,8 +86,8 @@ describe('一覧の絞り込みと欄', () => {
     render(<ActionRoot onAction={() => {}}><List text="q" filter={{}} projects={[]} rows={[row('s1')]} total={1320} loading={false} mode="search" conditions={['『q』']} /></ActionRoot>);
     expect(screen.getByRole('status', { name: '絞り込みの条件' })).toHaveTextContent('1,320 件');
   });
-  // 条件の無い一覧は、一覧の下のページ送りの帯（A4）で移る。件数は条件の行が全件を言い、範囲は帯が言う。
-  it('ページ送りの帯で移り、件数を変える', () => {
+  // 条件の無い一覧は、一覧の下のページ送りのバー（A4）で移る。件数は条件の行が全件を言い、範囲はバーが言う。
+  it('ページ送りのバーで移り、件数を変える', () => {
     const onAction = vi.fn();
     const pager = { page: 2, pageCount: 3, size: 50, sizes: [25, 50, 100, 200], from: 51, to: 100, total: 132 };
     render(<ActionRoot onAction={onAction}><List text="" filter={{ days: 7 }} projects={[]} rows={[row('s1'), row('s2')]} total={132} loading={false} mode="all" conditions={['7 日']} pager={pager} /></ActionRoot>);
@@ -100,7 +100,7 @@ describe('一覧の絞り込みと欄', () => {
     fireEvent.click(screen.getByRole('option', { name: '100 件ずつ' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'list.pageSize', size: 100 });
   });
-  it('ページ送りが無ければ帯を出さない', () => {
+  it('ページ送りが無ければバーを出さない', () => {
     render(<ActionRoot onAction={() => {}}><List text="q" filter={{}} projects={[]} rows={[row('s1')]} total={1} loading={false} mode="search" conditions={['『q』']} /></ActionRoot>);
     expect(screen.queryByRole('navigation', { name: 'セッションのページ' })).toBeNull();
   });
@@ -255,7 +255,7 @@ describe('CloudUsage', () => {
     expect(within(sec).getByText('3 GB')).toBeTruthy();
     expect(within(sec).getByText('Cloudflare の実測値 · 2 分前')).toBeTruthy();
   });
-  it('停止の帯は alert、案内のコマンドは等幅で出し、どこで打つかを前に添える', () => {
+  it('停止のバナーは alert、案内のコマンドは等幅で出し、どこで打つかを前に添える', () => {
     render(<CloudUsage {...USAGE} strip={{ tone: 'stop', text: 'Cloudflare の無料枠の上限に達したため、同期を停止しています。9:00 に枠がリセットされると、自動で再開します。' }} command="npm run hangar -- setup cloud --usage-token" commandWhere="リポジトリをクローンして npm install したディレクトリで、次を実行してください。" />);
     expect(screen.getByText('リポジトリをクローンして npm install したディレクトリで、次を実行してください。')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('同期を停止しています');
