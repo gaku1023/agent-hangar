@@ -34,6 +34,7 @@ import { createRuntime } from './runtime/runtime.ts';
 import { RELEASE_NOTES } from './lib/releaseNotesBundle.ts';
 import { createSafeStorage } from './runtime/safeStorage.ts';
 import { createDesktopBridge } from './runtime/desktop.ts';
+import { createResidentBridge } from './runtime/resident.ts';
 import { FONT_SIZE_KEY, createTerminalHost } from './runtime/terminals.ts';
 import { createWs } from './runtime/ws.ts';
 import { createXterm } from './runtime/xterm.ts';
@@ -156,4 +157,4 @@ const runtime = createRuntime({
   releaseNotes: RELEASE_NOTES,
 });
 runtime.start();
-createRoot(document.getElementById('root')!).render(<Root runtime={runtime} api={api} terminals={terminals} />);
+createRoot(document.getElementById('root')!).render(<Root runtime={runtime} api={api} terminals={terminals} resident={createResidentBridge(window)} />);

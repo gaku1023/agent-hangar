@@ -24,7 +24,7 @@ import { clientPlatform, notifyBlockedKey, readinessComplete, readinessPending }
 import { unresolvedKind } from '../presenters/unresolved.ts';
 import type { FocusTarget, MediatedAction, SessionViewState, TodoCall, TurnJumpStatus } from '../mediator/types.ts';
 import { staleRemoteTabs } from '../store/remoteShell.ts';
-import { applyGit, shownLive, aliveRunOf, appendSearchResult, configPartsToLoad, applyBootstrap, applyConfigDetail, applyEventsPage, applyLaunch, applyLiveDigest, applyNotify, applyPickedFolder, applySearch, applySessionFiles, applyServerEvent, applySubagents, applyWorkspaceDirs, currentRunOf, eventsKey, indexFinishedBy, initialStore, pruneEvents, pruneRuns, setEventsLoading, tabsOf, vanishedOnBootstrap, withoutProject, type ConfigDetailPart, type Store } from '../store/store.ts';
+import { applyGit, shownLive, aliveRunOf, appendSearchResult, configPartsToLoad, applyBootstrap, applyConfigDetail, applyEventsPage, applyLaunch, applyLiveDigest, applyNotify, applyPickedFolder, applySearch, applySessionFiles, applyServerEvent, applySubagents, applyWorkspaceDirs, currentRunOf, eventsKey, indexFinishedBy, initialStore, pruneEvents, pruneRuns, setEventsLoading, tabsOf, vanishedOnBootstrap, waitingSessionIds, withoutProject, type ConfigDetailPart, type Store } from '../store/store.ts';
 import { AccountLinkConflictApiError, ApiConflictError, ApiNotFoundError, LaunchPrepAskApiError, LaunchPrepCancelledApiError, ProjectNestedApiError, ProjectSameFolderApiError, RetentionConflictApiError, StrayProcessApiError, type ApiClient, type EventsQuery } from './api.ts';
 import { nestedInspect } from '../store/folderInspect.ts';
 import type { DesktopBridge } from './desktop.ts';
@@ -187,7 +187,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   // 画面の描き直しと Mediator の見直しは、どちらも全セッションをなめるので、1 件ごとに走らせると重い（5,000 セッションで 1 件 60〜90ms）。
   let batching = 0;
   let storeDirty = false;
-  const storeChanged = () => { notifyStore(); dispatch({ kind: 'store' }); syncReturns(); syncPrune(); syncFeed(); };
+  const storeChanged = () => { notifyStore(); dispatch({ kind: 'store' }); syncReturns(); syncPrune(); syncWaiting(); syncFeed(); };
   const setStore = (next: Store) => {
     if (next === store) return;
     store = next;
@@ -262,6 +262,20 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     if (key === pruneKey) return;
     pruneKey = key;
     notifier.prune(keep);
+  }
+  /**
+   * 入力待ちの一覧（id と題名。数え方はバッジと同じ waitingSessionIds）を、変わったときだけ殻へ渡す（notifier.waiting。常駐のメニューと印）。
+   * 一覧を読み終えるまでは渡さない。読み終えた最初の 1 回は、空でも渡す。
+   * 通知を受け取らない設定でも渡す。通知とは別に、メニューが入力待ちを出すためである。
+   */
+  let waitingKey: string | null = null;
+  function syncWaiting(): void {
+    if (!notifier?.waiting || !store.bootstrapped) return;
+    const items = waitingSessionIds(store).map((id) => ({ sessionId: id, title: store.sessions[id]?.name ?? tr()('common.label.noName') }));
+    const key = JSON.stringify(items);
+    if (key === waitingKey) return;
+    waitingKey = key;
+    notifier.waiting(items);
   }
   /**
    * 通知を受け取るか（store.notify.on）を、変わったときだけ殻へ伝える（notifier.feed）。

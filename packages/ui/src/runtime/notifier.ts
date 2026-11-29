@@ -79,6 +79,11 @@ export type Notifier = {
    */
   prune(keep: NotifyKeep): void;
   /**
+   * 入力待ちの会話の一覧（id と題名）を殻へ渡す（デスクトップの殻だけ。resident_waiting）。
+   * 常駐のトレイのメニューと印の元で、殻は渡されるたびに作り直す。メニューから会話を開く道は殻が持つ。
+   */
+  waiting?(items: { sessionId: string; title: string }[]): void;
+  /**
    * 入力待ちの数をバッジに出す。
    * 0 で消す。
    */
@@ -140,6 +145,8 @@ export function createDesktopNotifier(env: DesktopEnv): Notifier {
     feed: (on) => { invoke('notify_feed', { on }).catch(() => {}); },
     show: (n) => { invoke('notify_waiting', { sessionId: n.sessionId, title: n.title, body: n.body, kind: n.kind, bare: n.bare === true }).catch(() => {}); },
     prune: (keep) => { invoke('notify_prune', { waiting: keep.waiting, returning: keep.returning, limited: keep.limited ?? [] }).catch(() => {}); },
+    // 命令を知らない古い殻の失敗は握る。
+    waiting: (items) => { invoke('resident_waiting', { items }).catch(() => {}); },
     badge: (count) => { invoke('plugin:window|set_badge_count', { value: count > 0 ? count : null }).catch(() => {}); },
     onOpen: (cb) => {
       env.__hangarOpenWaiting = cb;

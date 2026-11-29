@@ -104,6 +104,10 @@ Var HangarServerOwned
   nsExec::ExecToLog `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "${HANGAR_TOAST_CLEAR_PS}"`
   Pop $0
   Pop $0
+  ; The login item the app registers for "open at login" (resident app). The name must match LOGIN_ITEM_NAME in resident.rs.
+  ; StartupApproved holds the on/off flag Task Manager keeps for the same name. A missing value is not an error.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Hangar"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Hangar"
   DeleteRegKey HKCU "Software\Classes\AppUserModelId\dev.agent-hangar.hangar"
   DeleteRegKey HKCU "Software\Classes\CLSID\{1CE6AB2A-D79D-49F4-88B0-5A9E624A75E4}"
   Delete "$PROFILE\.agent-hangar\notify-icon.png"

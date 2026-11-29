@@ -83,6 +83,18 @@ describe('NSIS のアンインストールの後片付け', () => {
     expect(m, 'HANGAR_TOAST_CLEAR_PS が見つかりません').not.toBeNull();
     expect(m![1]).toContain(`::History.Clear('${conf.identifier}')`);
   });
+  // 常駐の「ログイン時に起動」は、HKCU の Run に値を書く（resident.rs の LOGIN_ITEM_NAME が値の名前）。消し忘れると、消したアプリを起こそうとし続ける。
+  it('ログイン項目（Run の値）を、書く側と同じ名前で消す。フックは ASCII だけ', () => {
+    const name = /LOGIN_ITEM_NAME: &str = "([^"]+)";/.exec(read('src-tauri/src/resident.rs'))?.[1];
+    expect(name).toBeTruthy();
+    const b = body();
+    expect(b).toContain(`DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${name}"`);
+    expect(b).toContain(`DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run" "${name}"`);
+    // Run の鍵ごと消すと、ほかのアプリの項目まで消える。
+    expect(b).not.toMatch(/DeleteRegKey[^\r\n]*CurrentVersion\\Run/);
+    // eslint-disable-next-line no-control-regex
+    expect(/^[\x00-\x7f]*$/.test(read(path.join('src-tauri', hooksPath)))).toBe(true);
+  });
   it('トーストの絵だけを消し、利用者のデータ（~\\.agent-hangar の DB など）は消さない', () => {
     const b = body();
     expect(b).toContain('Delete "$PROFILE\\.agent-hangar\\notify-icon.png"');
@@ -424,8 +436,8 @@ describe('読み込み画面', () => {
 describe('capabilities', () => {
   const dir = path.join(app, 'src-tauri', 'capabilities');
   const cap = (f: string) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-  it('置くのは既定と、窓を動かすためと、入力待ちを知らせるためと、起動画面の操作と、UI から殻に頼む操作と、フォルダの選択と、設定の同期の適用と、連携の書き込みと、承認の窓と、更新と、クラウド同期の参加と解除と、ターミナルのリンクを開くことと、リカバリーキーのファイルへの保存の 13 だけ', () => {
-    expect(fs.readdirSync(dir).sort()).toEqual(['approve.json', 'boot-screen.json', 'default.json', 'remote-cloud.json', 'remote-config-apply.json', 'remote-drag.json', 'remote-link.json', 'remote-notify.json', 'remote-pick-folder.json', 'remote-save-recovery-key.json', 'remote-setup.json', 'remote-shell.json', 'remote-update.json']);
+  it('置くのは既定と、窓を動かすためと、入力待ちを知らせるためと、起動画面の操作と、UI から殻に頼む操作と、フォルダの選択と、設定の同期の適用と、連携の書き込みと、承認の窓と、更新と、クラウド同期の参加と解除と、ターミナルのリンクを開くことと、リカバリーキーのファイルへの保存と、常駐の設定の 14 だけ', () => {
+    expect(fs.readdirSync(dir).sort()).toEqual(['approve.json', 'boot-screen.json', 'default.json', 'remote-cloud.json', 'remote-config-apply.json', 'remote-drag.json', 'remote-link.json', 'remote-notify.json', 'remote-pick-folder.json', 'remote-resident.json', 'remote-save-recovery-key.json', 'remote-setup.json', 'remote-shell.json', 'remote-update.json']);
   });
   // 利用者のファイルを書く承認は、殻の承認の窓（approve）の、殻に同梱した頁だけが答えられる。
   // サーバの頁（main の窓、127.0.0.1:4177）に承認の命令を与えると、HTTP の API に穴が開いたとき、押されずに書かれうる（D9）。
@@ -470,6 +482,28 @@ describe('capabilities', () => {
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
     expect(c.permissions).toEqual(['allow-notify-waiting', 'allow-notify-prune', 'allow-notify-feed', 'allow-notify-request', 'allow-notify-status', 'core:window:allow-set-badge-count']);
   });
+  // 常駐の設定は、頁（設定の「全般」）が読み書きし、入力待ちの一覧をトレイへ渡す。窓を隠す、トレイ、ログイン項目の登録は殻の中だけで行い、頁には権限を与えない。
+  it('UI の出どころには、常駐の設定と入力待ちの一覧の 3 つだけを別に与える', () => {
+    const c = cap('remote-resident.json');
+    expect(c.windows).toEqual(['main']);
+    expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
+    expect(c.permissions).toEqual(['allow-resident-get', 'allow-resident-set', 'allow-resident-waiting']);
+    for (const f of fs.readdirSync(dir)) expect(JSON.stringify(cap(f)), f).not.toContain('autostart');
+    const build = read('src-tauri/build.rs');
+    const lib = read('src-tauri/src/lib.rs');
+    for (const cmd of ['resident_get', 'resident_set', 'resident_waiting']) {
+      expect(build).toContain(`"${cmd}"`);
+      expect(lib).toMatch(new RegExp(`generate_handler!\\[[^\\]]*\\b${cmd}\\b`));
+    }
+  });
+  it('ログイン項目の引数と名前は、殻の定数と同じで、macOS は LaunchAgent で登録する', () => {
+    const r = read('src-tauri/src/resident.rs');
+    expect(r).toContain('HIDDEN_ARG: &str = "--hidden"');
+    expect(r).toContain('FILE: &str = "shell.json"');
+    const lib = read('src-tauri/src/lib.rs');
+    expect(lib).toContain('MacosLauncher::LaunchAgent');
+    expect(lib).toContain('.args([resident::HIDDEN_ARG])');
+  });
   // 権限の出どころのポートと、殻がサーバを立てるポートは別のファイルにある。片方だけ変えると、ヘッダを掴んでも窓が動かなくなる。
   it('権限の出どころのポートは、殻がサーバを立てるポート（server.rs の PORT）と同じ', () => {
     const port = read('src-tauri/src/server.rs').match(/pub const PORT: u16 = (\d+);/)?.[1];
@@ -483,6 +517,7 @@ describe('capabilities', () => {
     expect(cap('remote-setup.json').remote.urls).toEqual([`http://127.0.0.1:${port}/*`]);
     expect(cap('remote-cloud.json').remote.urls).toEqual([`http://127.0.0.1:${port}/*`]);
     expect(cap('remote-link.json').remote.urls).toEqual([`http://127.0.0.1:${port}/*`]);
+    expect(cap('remote-resident.json').remote.urls).toEqual([`http://127.0.0.1:${port}/*`]);
   });
   // 殻のコマンドの名前は、殻（build.rs と lib.rs）と画面（notifier.ts）に分かれている。
   // 片方だけ変えると、通知が黙って出なくなる。
@@ -613,7 +648,7 @@ describe('capabilities', () => {
   // 入力待ちの知らせの 4 つは、上の notifier.ts との突き合わせでも確かめる。
   it('殻の命令の名前は、build.rs と lib.rs と UI と起動画面でそろっている', () => {
     const listed = [...(read('src-tauri/build.rs').match(/const COMMANDS: &\[&str\] = &\[([^\]]*)\]/)?.[1] ?? '').matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).sort();
-    expect(listed).toEqual(['apply_config_sync', 'approve_answer', 'approve_view', 'boot_card_shown', 'boot_probe', 'boot_state', 'cloud_join_check', 'cloud_join_poll', 'cloud_join_request', 'cloud_leave', 'cloud_revoke', 'notify_feed', 'notify_prune', 'notify_request', 'notify_status', 'notify_waiting', 'open_link', 'open_log', 'pick_folder', 'pick_node', 'restart_app', 'restore_config_history', 'restore_config_sync', 'retry_boot', 'save_recovery_key', 'setup_integration', 'update_check', 'update_download', 'update_install', 'update_status']);
+    expect(listed).toEqual(['apply_config_sync', 'approve_answer', 'approve_view', 'boot_card_shown', 'boot_probe', 'boot_state', 'cloud_join_check', 'cloud_join_poll', 'cloud_join_request', 'cloud_leave', 'cloud_revoke', 'notify_feed', 'notify_prune', 'notify_request', 'notify_status', 'notify_waiting', 'open_link', 'open_log', 'pick_folder', 'pick_node', 'resident_get', 'resident_set', 'resident_waiting', 'restart_app', 'restore_config_history', 'restore_config_sync', 'retry_boot', 'save_recovery_key', 'setup_integration', 'update_check', 'update_download', 'update_install', 'update_status']);
     const defined = [...read('src-tauri/src/lib.rs').matchAll(/#\[tauri::command\]\s*(?:pub )?(?:async )?fn ([a-z_]+)/g)].map((m) => m[1]).sort();
     expect(defined).toEqual(listed);
     const ui = fs.readFileSync(path.resolve(app, '../../packages/ui/src/runtime/desktop.ts'), 'utf8');
