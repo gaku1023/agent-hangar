@@ -59,6 +59,16 @@ describe('parseLoginCode', () => {
 });
 
 describe('loginCodeRejected', () => {
+  it('claude auth login が違うコードで終わる直前の画面（Couldn\'t log in）も見分ける（2.1.332 の実物、終了コード 1 で終わる）', () => {
+    const authLoginRejected = [
+      AUTH_LOGIN.replace('Paste code here if prompted >', 'Paste code here if prompted > abc#bogus'),
+      'Signing in…',
+      "Couldn't log in: That code wasn't accepted. It may be incomplete, expired, already used, or from an earlier sign-in atte",
+      'mpt. Sign in again to get a new code.',
+    ].join('\n');
+    expect(loginCodeRejected(authLoginRejected)).toBe(true);
+    expect(loginCodeRejected("● Couldn't log in という語を本文で話している\n❯ ")).toBe(false);
+  });
   it('違うコードの後の画面を見分ける', () => {
     expect(loginCodeRejected(REJECTED)).toBe(true);
     expect(loginCodeRejected(INTERACTIVE)).toBe(false);

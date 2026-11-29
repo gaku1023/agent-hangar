@@ -36,10 +36,16 @@ export function parseLoginCode(screen: string): LoginCodeScreen | null {
   return null;
 }
 
-/** 違うコードを送った後の画面（誤りと、Enter でやり直す案内がそろった画面）か。画面の末尾だけを見る。 */
+/** claude auth login は違うコードで、この行を出して終了コード 1 で終わる（やり直しの画面は出ない）。 */
+const AUTH_LOGIN_FAILED = /^Couldn't log in: .*code wasn't accepted/;
+
+/**
+ * 違うコードを送った後の画面か。画面の末尾だけを見る。
+ * 対話の /login は誤りと Enter でやり直す案内がそろった画面、claude auth login は「Couldn't log in: …」の行（行頭）。
+ */
 export function loginCodeRejected(screen: string): boolean {
   const tail = screen.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter((l) => l !== '').slice(-6);
-  return tail.some((l) => ERROR.test(l)) && tail.some((l) => RETRY.test(l));
+  return (tail.some((l) => ERROR.test(l)) && tail.some((l) => RETRY.test(l))) || tail.some((l) => AUTH_LOGIN_FAILED.test(l));
 }
 
 /** コードを打つ画面。gone は画面が閉じたか（分からなければ持たない）。 */
