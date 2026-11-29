@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEmit } from '../action/chain.tsx';
 import type { DeleteApprovalBundle, DeleteApprovalItem } from '../presenters/deleteApprovals.ts';
+import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
 import { collapseOut, growIn, motionOn } from './primitives/motionKit.ts';
 import { useMotionList } from './primitives/useMotionList.ts';
@@ -68,7 +69,7 @@ function Bundle({ bundle }: { bundle: DeleteApprovalBundle }) {
     <>
       <div className="del-approval-bar">
         <button type="button" className="del-approval-toggle" aria-expanded={open} onClick={() => setUserOpen((o) => !o)}>
-          <span className="del-approval-n">{bundle.count}</span>
+          <span className="del-approval-n"><Icon name="trash" /><b>{bundle.count}</b></span>
           {bundle.from !== null && <span className="del-approval-from">{bundle.from}</span>}
           {!open && <span className="del-approval-preview">{bundle.preview}</span>}
         </button>
