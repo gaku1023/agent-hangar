@@ -116,7 +116,7 @@ export const settingsJa: AreaDictionary<typeof settingsKeys> = {
   'settings.general.autoDoneIdle.never': 'しない',
   'settings.general.autoDoneIdle.days': '{days} 日',
   'settings.general.autoPark.title': 'Done と Archived にしたセッションを停止する',
-  'settings.general.resident.keep': 'ウィンドウを閉じても動かし続ける',
+  'settings.general.resident.keep': 'ウィンドウを閉じてもバックグラウンドで実行',
   'settings.general.resident.login': 'ログイン時に起動',
   'settings.general.resident.failed': '設定を変更できませんでした。',
   'settings.general.autoPark.desc':'アイドルになって 10 秒後に停止します。Paused は停止しません。停止したセッションは「再開」で続けられます。',

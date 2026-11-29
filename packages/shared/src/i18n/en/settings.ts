@@ -116,7 +116,7 @@ export const settingsEn: AreaDictionary<typeof settingsKeys> = {
   'settings.general.autoDoneIdle.never': 'Never',
   'settings.general.autoDoneIdle.days': '{days} days',
   'settings.general.autoPark.title': 'Stop conversations marked Done or Archived',
-  'settings.general.resident.keep': 'Keep running when the window is closed',
+  'settings.general.resident.keep': 'Keep running in the background after closing the window',
   'settings.general.resident.login': 'Launch at login',
   'settings.general.resident.failed': 'Could not change the setting.',
   'settings.general.autoPark.desc':'Stops it 10 seconds after it goes idle. Paused conversations keep running. Continue a stopped one with Resume.',

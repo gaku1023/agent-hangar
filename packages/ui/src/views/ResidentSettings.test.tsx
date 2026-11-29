@@ -26,13 +26,13 @@ describe('設定の常駐の節', () => {
   });
   it('切のときはスイッチだけで、ログイン時に起動は出さない', async () => {
     setup(bridgeOf());
-    expect(await screen.findByRole('switch', { name: 'ウィンドウを閉じても動かし続ける' })).toHaveAttribute('aria-checked', 'false');
+    expect(await screen.findByRole('switch', { name: 'ウィンドウを閉じてもバックグラウンドで実行' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByRole('switch', { name: 'ログイン時に起動' })).toBeNull();
   });
   it('入にすると殻へ送り、下にログイン時に起動が開く', async () => {
     const b = bridgeOf();
     setup(b);
-    fireEvent.click(await screen.findByRole('switch', { name: 'ウィンドウを閉じても動かし続ける' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'ウィンドウを閉じてもバックグラウンドで実行' }));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'ログイン時に起動' })).toHaveAttribute('aria-checked', 'false'));
     expect(b.set).toHaveBeenCalledWith({ keepRunning: true, openAtLogin: false });
     fireEvent.click(screen.getByRole('switch', { name: 'ログイン時に起動' }));
@@ -43,7 +43,7 @@ describe('設定の常駐の節', () => {
     const b = bridgeOf({ keepRunning: true, openAtLogin: true });
     setup(b);
     expect(await screen.findByRole('switch', { name: 'ログイン時に起動' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('switch', { name: 'ウィンドウを閉じても動かし続ける' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'ウィンドウを閉じてもバックグラウンドで実行' }));
     await waitFor(() => expect(screen.queryByRole('switch', { name: 'ログイン時に起動' })).toBeNull());
     expect(b.set).toHaveBeenCalledWith({ keepRunning: false, openAtLogin: false });
   });
@@ -51,8 +51,8 @@ describe('設定の常駐の節', () => {
     const b = bridgeOf();
     b.set.mockRejectedValueOnce(new Error('登録できませんでした'));
     setup(b);
-    fireEvent.click(await screen.findByRole('switch', { name: 'ウィンドウを閉じても動かし続ける' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'ウィンドウを閉じてもバックグラウンドで実行' }));
     expect(await screen.findByText('登録できませんでした')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'ウィンドウを閉じても動かし続ける' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: 'ウィンドウを閉じてもバックグラウンドで実行' })).toHaveAttribute('aria-checked', 'false');
   });
 });
