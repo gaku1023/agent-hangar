@@ -11,10 +11,11 @@ export function presentLocalAsk(store: Store, sessionId: string, t: Translate): 
   const cur = store.localAsks[sessionId];
   if (!cur) return null;
   const hostOnly = cur.answered === null && cur.ask.answerable === false ? t('peerChat.ask.unanswerable', { device: store.device?.name ?? '' }) : null;
-  return askModelOf(t, cur.ask, { answered: cur.answered, hostOnly, pending: cur.pending, locked: false });
+  return askModelOf(t, cur.ask, { answered: cur.answered, hostOnly, pending: cur.pending, locked: false, rejected: cur.rejected ?? 0 });
 }
 
 /** 答えが通ったあとの記録の文（「Mac で 1 回だけ許可」）。 */
 export function localAnsweredLine(t: Translate, ask: PeerChatAsk, label: string, device: string): string {
+  if (ask.loginUrl !== undefined) return t('peerChat.ask.loginDone');
   return answeredText(t, ask.tool === FOLDER_TRUST_TOOL ? 'question' : ask.kind, ask.secret === true, device, label);
 }

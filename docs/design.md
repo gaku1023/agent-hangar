@@ -3285,6 +3285,12 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   状態はストアから読む（`Root` が `SessionLinkContext` で渡す。チップだけが読むので、ストアが変わっても Markdown 全体は描き直さない）。変われば丸も変わる。
   この PC で分からない会話は、ふつうのリンクのまま（押せば同じく開く）。ターミナル（xterm）はチップにしない。
   本文の中の検索は葉ごとに一致を数えるので、チップは題だけを葉として描く（リンクの元の文字は描かない）。
+- 本文の Markdown のローカルのパス（`/Users/…`、`~/…`、`C:\…`）は、会話の PC に在るものだけリンクにする。
+  候補は `presenters/markdown.ts` が形だけで拾う（`splitLocalPaths`。直前が語の文字でない所から、空白・引用符・日本語の句読点と括弧の手前まで。`/` で始まるものは 2 段以上）。中身がまるごとパスのインラインのコードも候補にする。
+  在るかどうかは `POST /api/sessions/:id/local-paths` で聞く（`runtime/localPaths.ts` が同じ会話の候補を 30ms 待ってまとめる。無かった答えは 15 秒で聞き直せる）。サーバは stat で確かめ、候補の後ろに日本語が続いて切れ目が分からないときは、最後の区切りから後ろを 1 文字ずつ削って、在る中でいちばん長い先頭を返す（`sessions/localPaths.ts`）。
+  リンクにするのは、この PC に記録のある会話の画面だけである（`SessionScreen` が `remoteOnly` でないときに `LocalPathSessionContext` を渡す）。別の PC の会話、ほかの PC とのチャット、リリースノートなどでは文字のまま描く。
+  先頭に種類のアイコン（フォルダ、ファイル、ページ、実行）を付ける。押すと `POST /api/sessions/:id/open-path` で、フォルダは Finder、ほかは既定のアプリで開く（Windows は explorer、Linux は xdg-open）。⌥（Alt）を押しながらなら Finder で表示する。
+  プログラムを実行するファイル（`.app`、`.sh`、`.command`、`.exe` など、拡張子の無い実行権限付きのファイル）は、その場の吹き出しで「Finder で表示」か「実行する」を選ばせる。サーバも、mode が run でなければ 409 で断る。
 - ⌘+ と ⌘− と ⌘0 はターミナルの文字の大きさを 1px ずつ変える（既定 13、8 から 32）。
   全部のタブに効かせて寸法を合わせ直し、大きさは localStorage に覚える。
   ターミナルが画面に無いときは受けず、ブラウザの拡大に渡す。
@@ -3721,8 +3727,8 @@ TODO を片付けたと判断したら、update_project の propose_done に TOD
 ・頼まれたことが全部済み、このセッションでやることはもう残っていないと、自分で判断したとき
 一回の操作が済んだだけのとき、直しのやりとりの途中、利用者が次の指示を続けているとき、このセッションでやる次のステップが残っているときは聞かないでください。
 「まだ続ける」を選ばれたあとは、利用者がもう一度終わりを告げるか、外の出来事を待つと言うまで、聞き直さないでください。
-聞かないときは、set_session_summary の進捗を正直に書いてください。待ちが明らかなら、propose_session_status に confirmed なしで提案だけ出してください。
-利用者が Done か Paused を選んだら、propose_session_status に confirmed: true で渡してください。答えずに次の指示へ進んだら、confirmed なしで提案だけ出してください。
+聞かないときは、set_session_summary の進捗を正直に書いてください。外部の出来事を待つことが明らかなときだけ、propose_session_status に status: "paused" とリマインダーの日付を付け、confirmed なしで提案だけ出してください。Done は confirmed なしで提案しないでください。
+利用者が Done か Paused を選んだら、propose_session_status に confirmed: true で渡してください。答えずに次の指示へ進んだら、「まだ続ける」を選んだときと同じに扱い、提案は出さないでください。
 Paused のリマインダーの日付は return_on（YYYY-MM-DD）に、確認する時刻が決まっているときは return_time（HH:MM、ローカルの時刻）にも渡してください。時刻を note の文だけに書かないでください。
 ```
 
@@ -3772,7 +3778,8 @@ MCP の URL はセッション別（`/mcp/s/<sessionId>`）なので、ツール
 Paused の戻る時点は、日付（`return_on`、YYYY-MM-DD）と、任意の時刻（`return_time`、HH:MM）で持つ。
 どちらもローカルの暦と時計で読み、時刻が無ければ「その日のうち」として扱う。
 日付も任意である（2026-10-13）。日付なしの Paused は、ホームの「今日戻る」とベルには出さず、一覧の Paused で見る。
-画面のダイアログ、`PUT /api/sessions/:id/state`、`propose_session_status` のどれも、日付を省けば日付なしとして受ける。
+画面のダイアログ、`PUT /api/sessions/:id/state`、`propose_session_status` の `confirmed: true` は、日付を省けば日付なしとして受ける。
+`propose_session_status` の `confirmed` なしの Paused（提案）は、日付が無ければ断り、日付を付けるか Done を選ぶよう返す（`mcp.sessionStatus.pausedNeedsDate`、2026-11-30）。止まったときの精算で、日付の無い提案は Paused にできず消えるだけになるためである。事後の要約も、日数の無い Paused の提案は書かない（`summary/types.ts` の `parseProposal`）。
 時刻だけでは戻る時点にならないので、日付の無い時刻は断る（`session.status.returnTimeNeedsDate`）。
 DB の列には、もともと日付を必須にする制約は無い（検査は `sessions/states.ts` の入口だけだった）。
 Paused にするダイアログは、日のある選択肢の頭に枠だけの「日付なし」（打鍵は 0、日のある選択肢は今までどおり 1 から）を置き、選ぶと時刻の欄を押せなくする。
@@ -3785,18 +3792,20 @@ Paused は自動で止めない（#206）ので、戻る時点が来たときに
 時刻を過ぎたら、通知を受け取る設定でウィンドウが背面なら OS の通知を 1 回出す。この通知は、同じセッションの入力待ちの通知とは別の枠に入れる（「入力待ちの知らせ」の節）。右下の通知カードは出さない。ヘッダーの注意には入れない。今日戻るの行はホームのバナー（要対応）にある（「注意と知らせの出し分け」の節）。OS の通知で知らせ終えた時点は localStorage に覚える（画面の時計で見るので、hangar を開いていない間は出ない。開いたときに、その日に過ぎた分を 1 回知らせる）。
 日付だけの Paused は知らせない。
 
-状態の問いは、利用者が終わりを告げたとき、利用者が外の出来事を待つと言ったとき、このセッションでやることが残っていないと自分で判断したときに AskUserQuestion で聞かせる。利用者が選んだものは `propose_session_status` の `confirmed: true` でそのまま状態になり、答えずに進めたものは候補として残る。
+状態の問いは、利用者が終わりを告げたとき、利用者が外の出来事を待つと言ったとき、このセッションでやることが残っていないと自分で判断したときに AskUserQuestion で聞かせる。利用者が選んだものは `propose_session_status` の `confirmed: true` でそのまま状態になる。答えずに次の指示へ進んだものは「まだ続ける」と同じに扱い、提案を出させない（2026-11-30 の利用者の決定）。
+「Done で提案してあります」と言われても、問いで聞かれていないので、利用者が改めて Done を頼む手間になっていたためである。
+確定なしの提案を出させるのは、外の出来事を待つときのリマインダーの日付つきの Paused と、人のいない起動の区切り（下の無人の段）だけである。
 以前は「頼まれたことを終えたと判断したターン」で聞かせていたが、2026-10-13 に、聞く場面を明確に終わったとき（上の 2 つと、頼まれたことが全部済んで次のステップが残っていないとき）に絞った。
 2026-11-18 に、自分で済んだと判断しただけのときを外し、「迷ったら聞かない」を足したが、それでは利用者が終わりを告げない限り一度も聞かれなくなった。2026-11-21 に、自分で判断したときを戻し、「迷ったら聞かない」を外した。
 2026-11-18 に、3 つめの「全部済んだ」を外した。エージェントが自分で済んだと判断して聞いた回の多くで、利用者は答えの欄に続きの依頼を書いており、1 つの会話で何度も聞く回もあった。
-自分で済んだと判断しただけのときは、確定なしの提案だけを出させる。提案は画面に候補として残るので、利用者は区切りで選べる。
+自分で済んだと判断しただけのときに確定なしの提案だけを出させていた時期もあったが、2026-11-30 にやめた（上の段落）。
 「まだ続ける」を選ばれたら、利用者がもう一度終わりを告げるか、外の出来事を待つと言うまで聞き直させない。迷ったら聞かない。
-聞かないときは要約の進捗を正直に書かせ、待ちが明らかなら確定なしの提案だけを出させる。
+聞かないときは要約の進捗を正直に書かせ、外の出来事を待つことが明らかなときだけ、日付つきの Paused の確定なしの提案を出させる。
 
 予定や出来事による自動の実行と、別の会話から起動した会話には、答える人がいない。
 区切りの問いで止まると、その会話はそこから進まない。
 そこで、起動元を指示の組み立てに渡し（`LaunchParams` の `launchedBy`、`schedule` か `session`）、区切りの問いの段と知らせ方を聞く段の代わりに、無人の段（`launch.injection.unattended`、Codex と opencode の最小限は AskUserQuestion の語を持たない `launch.injection.unattendedText`）を足す（2026-11-18）。
-無人の段は、問いでターンを終えず、決めかねることは妥当な方を選んで理由を書き、区切りでは要約と確定なしの提案で終えるよう頼む。
+無人の段は、問いでターンを終えず、決めかねることは妥当な方を選んで理由を書き、区切りでは要約と確定なしの提案で終えるよう頼む。Paused で提案するときはリマインダーの日付を付けさせる。
 `askStatusAtEnd` を切っていても足す。止まらないための段だからである。
 `schedule` は予定の起動（`schedule/launch.ts`、出来事の起動も同じ道）が付ける。
 `session` は、MCP の `create_session` を会話から呼んだとき（引き継ぎの `handoff` を除く）と、ほかの PC の会話から頼まれた起動（`peer/launchInbox.ts`、画面からの頼みは除く）で付ける。
@@ -3822,11 +3831,13 @@ Active を「続きがあるもの」に保つためで、誰も片付けない�
 
 対象は、この端末で動いたもの（`home_device`）で、Claude の登録に無く、どの端末の run も生きていないものである。
 Paused の提案があるもの、却下したもの、「Active に戻す」の後に動きが無いもの、要約を待っているものは除く。
+最後の run（どの PC のものも含む）が `lost`（PC の再起動や異常で切れた）か `taken_over`（ほかの PC へ移った）の会話は、使い捨てと要約では Done にしない（2026-11-30 の利用者の決定）。
+中断なので、要約が完了でも続きがあるかもしれないためである。長く動いていないものは、中断でも日数で Done にする。中断の行がサイドバーと Active に残り続けないためである。
 15 秒ごとに見回り、60 秒続けて対象だったものだけを書く。再起動や「hangar に移動」で一瞬止まって見えるものを検出しないためである。
 `set_by` は `import`（利用者が決めたものではない）にする。新しい値を足すと、上げていない PC が同期で受け取った行を CHECK で弾くためである。
 画面では、`set_by` が `import` の Done を自動で付いたものとして見分ける（2026-10-13 の利用者の決定、4a）。
 一覧の行とセッション画面の冒頭のステータスで、Done のステータスの頭に ✦ を置き、枠を点線にする。理由はステータスのツールチップで言う（`presenters/row.ts` の `statusMark`）。
-理由は残していないので、ローカルの事実から読み直す。提案の理由を持つものは放っておかれた Done の提案を確定したもの、3 ターン以下なら使い捨て、要約が「完了」か「中止」なら要約で決めたもの、付けた時点で最後の動きから 3 日以上たっていれば長く動いていなかったもの（その日数を言う）で、どれでもなければ自動で付いたことだけを言う。
+理由は残していないので、ローカルの事実から読み直す。提案の理由を持つものは Done の提案を hangar が確定したもの（下の精算。2026-11-30 より前は 7 日の期限）、3 ターン以下なら使い捨て、要約が「完了」か「中止」なら要約で決めたもの、付けた時点で最後の動きから 3 日以上たっていれば長く動いていなかったもの（その日数を言う）で、どれでもなければ自動で付いたことだけを言う。
 resume した後に発言すれば、手で付けた Done と同じく外れる。
 
 ステータス（Active、Paused、Done、Archived）は日本語版でも英語のままにし、日本語の説明（用語集の「ステータスの説明」）をツールチップで添える。会話で利用者が選んだものは「会話で承認」を足す。
@@ -3834,6 +3845,33 @@ hangar の外で起動した 4 ターン以上のものは、止まったとき�
 自動の Done は設定の `autoDone`（一般の節の「hangar が自分で行うこと」の「止まった会話を自動で Done にする」、既定は入り）で切れる。
 切っている間は、候補も引かず、Done にせず、そのための事後要約も回さない（使用量を食わないため）。入れ直したら、60 秒の数えを最初からやり直す。
 長く動いていないものの日数は、そのすぐ下の「長く動きの無い会話も Done にする」の行で選ぶ（試作の案 A）。上のスイッチを切っている間は選べない。
+
+#### 止まったときの精算
+
+会話の提案（Done・Paused の確定なしの提案）は、会話が止まったときに 1 回だけ決める（2026-11-30 の利用者の決定。`sessions/autoDone.ts` の `settleCandidates` と `sessions/states.ts` の `settleCandidate`）。
+それまでの、提案から 7 日で Done の提案を確定し Paused の提案を却下として消す期限（`expireCandidates`）は廃止した。
+期限で付いた `rejected_at` は自動の Done を止めたので、日付の無い Paused の提案の会話が Active に残り続けていた。
+
+対象は、この PC が持つ（`home_device`）会話で、ステータスが無く、提案があり、最後の run が `exited` か `killed` で終わって止まっているものである。
+止まっているかは自動の Done と同じに見る（この PC の生きた run、Claude の登録、ほかの PC の生きた run の `peerRunAlive`）。
+提案のあとに利用者の発言（主線の `user` のイベント）があるものは精算しない。人のいない起動の提案は新しい発言で消えない（`clearOnNewPrompt`）ので、ここで見る。
+`lost` と `taken_over` は中断なので、何もしない。run の無い会話（外部ターミナルで起動したもの）は止まり方が分からないので、精算しない。
+自動の Done と同じ 15 秒の見回りと 60 秒の落ち着きで回す（同じ `AutoDoneWatch` をもう 1 つ作る、`boot/summary.ts`）。止めた直後に再開した会話は、落ち着きの間に生きた run ができるので精算しない。
+同じ見回りでは精算を先に回すので、自動の Done の対象でもある会話は、提案の理由のまま決まる。
+設定の `autoDone` には従わない。提案は会話が出したもので、精算しなければ提案が残り続けるためである（廃止した期限も設定に従わなかった）。
+
+- Done の提案：提案の理由のまま Done にする。
+- リマインダーの日付が今日以降の Paused の提案：日付と時刻のまま Paused にする。
+- リマインダーの日付が過ぎた Paused の提案と、日付の無い Paused の提案：提案を消すだけにする。却下ではないので `rejected_at` は付けない。
+
+どちらのステータスも `set_by` は `import` にする。利用者が決めたものではなく、`conversation` や `user` にすると、開き直した run を Done の自動の停止（`isParked`）が止めるためである。
+提案の `wake_on` は写さない。GitHub の webhook の結び付けは、画面で利用者が Paused を確定したときだけ作る（「サーバの HTTP の道」の `wake_on`）。
+精算で Done になった会話は止まっているので、サイドバーには無い。行を人の操作以外で動かさない決まり（サイドバーの節）には触れない。
+`session_states` の行は同期に載るので、ほかの PC には結果だけが到達する。
+
+廃止した期限で付いた `rejected_at` は、この版を入れた後の最初の見回りの前に 1 回だけ外す（`clearExpiredRejections`、済んだ印は `settings_local` の `candidateExpiry.rejectionsCleared`）。
+期限の印は本物の却下と同じ形で、提案の時刻も消えている。見分けは、最後の動きから 7 日（から 1 時間を引いた間）以上たって付いた印かどうかで行う。本物の却下は期限の前に画面で付けるので、ほぼ当たらない。
+2 回目からは行わない。期限が無くなった後は、本物の却下を何日たってからでも付けられるためである。
 
 ### エージェント間の共有
 
@@ -3949,6 +3987,7 @@ Claude Code 2.1 の `claude -r <uuid>` は、cwd が前と違っても、どの�
 実行中から中断に変わる瞬間は、行を動かさず、点と名前の色だけが `--dur-state`（240ms、`--ease-state`）で移る。
 再開すれば、同じ席で普通の実行中の行に戻る。
 サイドバーから外れるのは、ステータス（Done、Paused、Archived）を付けたとき、削除したとき、再開して普通に終えたとき、静かな会話にしたときで、既存の放置の日数による自動 Done もそのまま効く。外す操作は足さない。
+中断した会話は、要約が完了でも要約による自動 Done にはせず、提案の精算もしない（2026-11-30、「止まったときの精算」の節と、その前の自動の Done の段落）。
 ホームの群で「再開しない」にしても、サイドバーの行は残る（`SessionDto.interrupted` はそれを持たないため）。
 
 まとめて再開は、Mediator の順番待ち（`mediator/interrupted.ts`）で、既存の再開（`POST /api/sessions/:id/resume`）を同時に 2 本まで呼ぶ。
@@ -4538,7 +4577,9 @@ MCP のツールは hangar の外のエージェントにも、プロンプト�
 - 画面：`POST /api/delete-approvals/:id/approve`（`reject`、`dismiss`）。一覧は bootstrap と `deleteApprovals.update` で到達する。
 - スマホ：受信箱の素の `approvals` で届き、常時接続の問い合わせ（`kind: 'delete-approval'`）で答える。中身は封をしてあるので Worker は読めず、Worker の変更は要らない。PC が見えないときは押せない。消すのが 4 秒を超えたら `accepted` と答え、結果は素が運ぶ。
 
-画面では、どの画面でも本文の真上にバナー（`DeleteApprovalStrip`）を出す。スマホでは受信箱の一番上に、入力待ちと分けて置く。どちらも入力の焦点を奪わず、動きは行の出入り（`growIn` と `collapseOut`）だけである。
+画面では、どの画面でも本文の真上にバナー（`DeleteApprovalStrip`）を出す。何件来ても 1 行に束ね、件数、依頼元（複数なら会話の数）、先頭の名前と、「残す」「ゴミ箱へ移動」だけを並べる。依頼が 1 件ずつ縦に積み重なると、本文が押し下げられて読めなくなったためである。
+行を押すと一覧が下に伸び、全部に印が付いた状態から外せる。「ゴミ箱へ移動」は、印のあるものを `approve`、印を外したものを `reject` で一度に答える。消せなかったものがあれば一覧を開き、理由と「閉じる」（`dismiss`）を出す。
+スマホでは受信箱の一番上に、入力待ちと分けて置く。どちらも入力の焦点を奪わず、動きは束と一覧の出入り（`growIn` と `collapseOut`）と、一覧の行の出入りだけである。
 ダイアログにしなかったのは、入力中の Enter で誤って承認するおそれがあるためである。
 
 ## 作者への問い合わせ
@@ -5789,6 +5830,7 @@ Claude に渡す指示の段（`launch.injection.body`、`status`、`live`）と
 | `settings.path.notOnPath` | `label`、`name` | 設定の保存の検査 |
 | `common.field.required` | `field` | 本文の項目の検査（経路をまたぐ） |
 | `mcp.sessionStatus.pastReturnAt` | `returnOn`、`returnTime`、`now` | MCP の `propose_session_status` |
+| `mcp.sessionStatus.pausedNeedsDate` | なし | MCP の `propose_session_status`（日付の無い Paused の提案） |
 | `mcp.tool.setTurnIntent` | なし | MCP のツールの説明 |
 | `launch.injection.body` | `projectName`、`projectPath`、`todos` | `--append-system-prompt`（常に足す段） |
 | `launch.injection.status` | なし | `--append-system-prompt`（区切りの問いの段、`askStatusAtEnd`） |
@@ -6329,13 +6371,8 @@ Windows のパス（`C:\…`、`\\server\…`、`~\…`）も同じに縮め、�
 TODO の行は半分塗りの印、本文、プロジェクト名と経過時間、根拠の一文（無ければ「根拠は書かれていません」）、「確定」「却下」を置き、本文を押すとそのプロジェクトの画面へ移る。
 群の見出しには、中断の群と同じ並びで「すべて確定」「すべて却下」を置く（確定が先、却下は控えめ）。いまある TODO の候補を全部渡す（`pending.resolve`。`sessionIds` は常に空）。TODO の取り消し（⌘Z）の積みは作らない。
 
-放っておかれた提案は、サーバが片付ける（2026-10-13 の決定、知らせの 9d、`sessions/states.ts` の `expireCandidates` と `sessions/candidateExpiry.ts`）。
-提案から 7 日（`CANDIDATE_EXPIRE_DAYS`）たった Done の提案は、提案の理由のまま Done にし、`set_by` を `import` にする（自動の Done と同じ印）。
-同じだけたった Paused の提案は、戻る日の当てが外れているので消し、却下と同じく `rejected_at` を刻む。
-対象はこの端末が持つ（`home_device`）セッションだけで、自動の Done と同じ 15 秒の見回りで回す。
-この版を入れた直後の 1 回目は、溜まっていた提案がまとめて確定することがあるので、確定した件数をトースト（「7 日たった Done の提案 N 件を、自動で確定しました」）で 1 度だけ知らせる。
-トーストは今つながっている画面にしか到達しないので、1 回目は画面がつながるまで片付けを待つ。済んだ印は端末だけの表（`settings_local` の `candidateExpiry.announced`）に置く。
-2 回目からは、行の「あと N 日で確定」が前もって言っているので、知らせずに片付ける。
+放っておかれた提案を 7 日で片付ける期限（2026-10-13 の決定、知らせの 9d）は、2026-11-30 に廃止した。
+提案は、会話が止まったときにサーバが 1 回だけ精算する（「止まったときの精算」の節）。
 ボタンの読み上げの名前は見える語と相手の名前を含む（「確定、ウィンドウを掴める（alpha）」）。別のプロジェクトに同じ本文の候補があっても、名前は 1 つに決まる。
 
 バナーと引き出しの動きは、2026-10-11 に利用者が試作（要素ごとに今と案を並べて再生で比べるページ）から選んだ（`views/HomeBand.tsx`、`views/HomeScreen.tsx`）。
@@ -8076,7 +8113,7 @@ reduced motion では長さと移動のトークンが 0 になり、端末の�
 使う動きは次のとおりである。
 
 - 画面遷移。入る画面は、`--rise` だけ上がりながら薄れから現れる。View Transitions がある環境では、出る画面と入る画面を同じ長さと曲線で重ねて替える。長さを揃えるのは、変わらないヘッダとサイドバーが途中で明滅しないためである。
-  - 重ねている間（`runtime/present.ts` が root に `data-vt` を付ける）は、`.screen` の enter を止める。root の重ねと同じ長さの enter が重なると、中ほどで全体がくすむためである。重ねる側に一本化し、View Transitions が無い環境と reduced motion では `data-vt` が付かず、enter が唯一の動きになる。
+  - 遷移で描いた `.screen` には、`runtime/present.ts` が update の中で `data-no-enter` を付け、enter を止める（`.screen[data-no-enter] { animation: none }`）。root の重ねと同じ長さの enter が重なると、中ほどで全体がくすむためである。重ねる側に一本化し、View Transitions が無い環境と reduced motion では印が付かず、enter が唯一の動きになる。印を root の一時の属性にしなかったのは、遷移が終わって属性が外れた瞬間に animation の指定が戻り、enter が最初から再生し直される（不透明度 0.18 ほどから 420ms で入り直す）ためである。印は要素に付くので外れず、次の画面は新しい要素なので enter が働く。
   - 遷移の update が走る前に来た次の `present` は、遷移を始めず何もしない。1 回の切り替えで、クリックの dispatch と `hash.changed` の dispatch が数 ms 差で続けて来る。描いた状態（`shown`）は update が走るまで古いままなので、2 回目も画面が替わって見え、1 回目を捨てて中身の空の画面（題名なし、空の端末）を古い側に撮ってしまうからである。update が呼ぶ `commit` は、その時点の最後の状態に追いつくので、2 回目の中身も漏れない。
 - 会話から会話への切り替え。全画面の重ねは使わず、中身をすぐ替える（上段の部品を `--stagger` ずつ出す動きもしない）。動きはサイドバーの選択の背景（`.side-live-row[aria-current='page']::before`）が、前の行から次の行へ `--dur-swap`（150ms）と `--ease-enter` で滑るだけである（`views/currentSlide.ts`）。サイドバーの行を押した直後で、前の行も次の行も見えているときに限る。⌘K やホームなど別の場所から開いたとき、前の行が畳まれているか一覧の外にあるとき、reduced motion では、即時に替える。
 - 行を開いてセッション画面へ（決めの動き）。一覧の行を押すか Enter で開くと、その行がセッション画面の上段へ広がり、戻ると上段が縮んで元の行へ帰る。`runtime/present.ts` が画面の替わり目を View Transitions で包み、React の描画を `flushSync` で同期させる。パレットやキーボードの近道から開いたときは広げない。
@@ -11540,6 +11577,15 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   2026-11-17 に、質問が出て 2〜3 秒の、画面に確認がまだ描かれていない間に一覧を引き、本文も選択肢も空で伝えたことがあった。`not-on-screen` は数秒おいて引き直せば答えられることがある。
   `ask_id` は hangar の会話の id と、答え手の askId（確認のツールの呼び出しから決まる）から作る。
   答え手の無い確認は、会話の id、種類、ツール、主な引数、待ちに入った時刻から作る。
+- **ログインのコード入力：** 会話のログインが切れて `/login` に入ると、方法の選択（`Select login method:`）の次に、URL を開いてコードを貼る画面（`Paste code here if prompted`）が出る。
+  `parseLoginCode`（`provider/claude-code/screen/loginCode.ts`）が画面から URL を読み、`pendingAskFrom` が質問として出す。
+  種類は互換のため `question` のままで、選択肢は空、`allowText` は true、URL は `loginUrl`（`PeerChatAsk` と `PeerPendingAsk`。https で claude.ai か anthropic.com の下のホストだけ）に載せる。`loginUrl` を知らない古い見る側は、題と自由入力の質問として答えられる。
+  askId に URL を含めるので、URL が変われば別の確認になる。`claude auth login` の形（`Paste code here if prompted >`）も読む。
+  答えは `answerLoginCode`（`answer.ts`）で、打つ前に画面を読み直して同じ URL の画面かを確かめ（違えば `ask-mismatch`）、制御文字を除いたコードを `sendText` で打って Enter を送る。
+  画面がログインの画面でなくなれば成功で、答えの `label` は空にする。コードはログにも答えの記録にも残さない。
+  違うコードの誤りの画面（`OAuth error`、`Press Enter to retry`）が出たら、Enter を 1 回送って方法の選択へ戻し、`code-rejected`（`PeerChatRefusal`）で断る。見る側はコード欄を `aria-invalid` にして揺らす。
+  この枠の入力欄は、会話の入力欄の判定（`inputBox.ts`）には当たらないので、ほかの PC の文はこの欄に渡らない。
+  見る側（`AskCard.tsx`、スマホの `ChatScreen.tsx`）は、1 行目に「ブラウザで開く」と URL のコピー、2 行目にコード欄と「送る」を出し、済むと「ログインしました」だけを残す。
 - **問いが複数ある質問：** AskUserQuestion の 1 回の呼び出しに問いが 2 つ以上あると、Claude Code は頭の行（`← ☒ voicebox ☐ 進め方 ✔ Submit →`）のタブで 1 問ずつ出す。
   hangar も 1 問ずつ確認にする（`peer/chat/answer.ts` の `parseDialog` の `step`、`peer/chat/hostView.ts` の `pendingAskFrom`）。
   本文は画面の今のタブの問いの文で、登録の問い（hook と本文。いつも 1 問目）は使わない。
@@ -11563,6 +11609,13 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   一覧の状態はタブが進んでも waiting/question のまま変わらないので、出来事の送り込みは、質問を待つ会話がある間だけ 1.5 秒ごとに確認の id を読み直す（下の項）。
 - **確認への貼り付けの断り：** `send_to_session` は、会話が許可か質問で待っている（live の `waiting` で `waitingFor` が `permission` か `question`）とき、貼らずに断り、`answer_ask` を使うよう返す（`mcp.sendToSession.askOpen`）。
   貼った文が確認の自由入力の欄に入って確定し、別の問いの答えになるのを防ぐ。
+- **別の PC の会話（2026-11-30）：** 統括は PC ごとに 1 つである（2026-11-14 の「全体で 1 つ」を改めた）。2 台とも開いておけば、どちらの統括からでも両方の PC の会話を操作できる。閉じている PC の会話は操作できない。
+  出来事（`[hangar]`）は、その PC の会話の分だけを送り込む。2 台とも統括が動いているとき、同じ待ちに 2 つの統括が反応しないためである。別の PC の会話は、利用者に頼まれて統括がツールを呼んだときだけ扱う。
+  `list_pending_asks` は、ほかの PC で入力待ちの会話（ロックの `live` が waiting で黙っていない PC。使用制限のリセット待ちは除く）を、待ちに入った新しい順に 6 件まで、peer chat の見る側（`PeerChatViewer.open`、見る人の ID は `orchestrator`）で元の PC から読み、答えていない確認を `device`（その PC の名前）付きで足す（`orchestrator/peerAsks.ts`）。読み終えたらすぐ見る人を外す。つながらない PC の許可待ちは `unanswerable.reason` が `peer-unreachable` の行で載せ、許可待ちでない入力待ちは載せない。
+  `answer_ask` は、`device` の付いた確認を peer chat の `answer` の op で元の PC へ運ぶ。`by: 'policy'` は断る（方針で押すのは確認が出た PC の統括だけ）。`by: 'user'` は手元と同じく利用者のターンだけである。元の PC の断りは `refused-by-setting`（その PC の `peerChatAcceptFromPeers` が切）と `peer-unreachable`（つながらない。答えが返らなかったときは `sent: true`）に読み替える。
+  `send_to_session` は、統括のセッション別 URL からに限り、ほかの PC で動いている会話（ロックがある）へ peer chat の `send` の op で送る（`mcp/peerSessionTools.ts`）。起動元は問わない。`submit: false` と許可待ちの会話は断る。作業中なら元の PC が保留し、ターンの終わりに渡す（返り値の `queued`）。
+  `stop_session` は、統括に限り、サイドバーのメニューの停止と同じ道（`peer/screenStop.ts`）でその PC へ停止を頼む。
+  `read_session_screen` と `wait_for_session` は、別の PC の会話を今までどおり断る。
 - **方針：** 設定の `permissionPolicy`（`{ text, autoTools, updatedAt }`、この PC だけで同期しない）。
   `null` のときは、ファイルの読み取りと検索（`Read`、`Glob`、`Grep`、`LS`）だけを許すものとして読む（`permissionAutoToolsOf`）。
   空の `autoTools` は何も許さない（既定には戻さない）。

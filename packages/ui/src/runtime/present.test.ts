@@ -314,31 +314,25 @@ describe('createPresent', () => {
     expect(commit).toHaveBeenCalledTimes(1);
     expect(f.start).not.toHaveBeenCalled();
   });
-  it('遷移の間だけ root に印を付け、終わるか捨てられたら外す。会話同士の切り替えでは付けない', async () => {
-    const f = fake();
-    const present = createPresent(f.env);
-    const on = () => document.documentElement.hasAttribute('data-vt');
-    present(() => {}, at({ name: 'home' }), at({ name: 'projects' }));
-    expect(on()).toBe(true);
-    f.run();
-    f.finish();
-    await flush();
-    expect(on()).toBe(false);
-    present(() => {}, at({ name: 'session', id: 's1' }), at({ name: 'session', id: 's2' }));
-    expect(on()).toBe(false);
-  });
-  it('割り込まれて 2 つ目の遷移が始まっても、1 つ目が終わった時点では印を外さない', async () => {
-    const f = fake();
-    const present = createPresent(f.env);
-    present(() => {}, at({ name: 'home' }), at({ name: 'projects' }));
-    f.run();
-    present(() => {}, at({ name: 'projects' }), at({ name: 'settings' }));
-    f.skip(0);
-    await flush();
-    expect(document.documentElement.hasAttribute('data-vt')).toBe(true);
-    f.run();
-    f.finish(1);
-    await flush();
+  it('遷移で描いた .screen に入りを止める印を付け、遷移が終わっても外さない。root には印を付けない', async () => {
     expect(document.documentElement.hasAttribute('data-vt')).toBe(false);
+    // update の commit が .screen を作った後に印が付く
+    const f2 = fake();
+    const p2 = createPresent(f2.env);
+    p2(() => { document.body.innerHTML = '<main class="screen" id="drawn"></main>'; }, at({ name: 'home' }), at({ name: 'projects' }));
+    f2.run();
+    expect($('#drawn').hasAttribute('data-no-enter')).toBe(true);
+    f2.finish();
+    await flush();
+    expect($('#drawn').hasAttribute('data-no-enter')).toBe(true);
+  });
+  it('会話同士の切り替えと、包まない描き替えでは .screen に印を付けない', () => {
+    const f = fake();
+    document.body.innerHTML = '<main class="screen" id="s"></main>';
+    createPresent(f.env)(() => {}, at({ name: 'session', id: 's1' }), at({ name: 'session', id: 's2' }));
+    expect($('#s').hasAttribute('data-no-enter')).toBe(false);
+    const g = fake({ reducedMotion: () => true });
+    createPresent(g.env)(() => {}, at({ name: 'home' }), at({ name: 'projects' }));
+    expect($('#s').hasAttribute('data-no-enter')).toBe(false);
   });
 });

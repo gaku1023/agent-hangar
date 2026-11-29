@@ -282,6 +282,11 @@ function lockMap(db: Db, selfDeviceId: string | undefined, now: number): Map<str
   return out;
 }
 
+/** ほかの PC で動いている会話の全部とそのロック（lockMap と同じ規則）。統括が別の PC の待ちを探すのに使う。 */
+export function remoteLocks(db: Db, selfDeviceId: string, now: number): { sessionId: string; lock: SessionLockDto }[] {
+  return [...lockMap(db, selfDeviceId, now)].map(([sessionId, e]) => ({ sessionId, lock: e.dto }));
+}
+
 /** 1 つのセッションのロック。lockMap と同じ規則（ほかの PC の生きた run のうち最後に起きた 1 件）。無ければ null。 */
 export function sessionLock(db: Db, selfDeviceId: string, sessionId: string, now: number): SessionLockDto | null {
   const r = db.prepare(`${LOCK_SELECT} and r.session_id = ? order by r.started_at desc, r.id desc limit 1`).get(selfDeviceId, sessionId) as LockRow | undefined;

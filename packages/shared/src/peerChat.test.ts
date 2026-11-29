@@ -292,6 +292,24 @@ describe('答えの封', () => {
     expect(shared.parsePeerChatReply(withAsk({ answerable: 'no' }))).toBeNull();
   });
 
+  it('確認の loginUrl は、claude.ai か anthropic.com の https の URL だけが往復し、ほかは欄ごと落とす', () => {
+    const withAsk = (over: Record<string, unknown>) => ({ ok: true as const, state: { ...state, items: [{ ...state.items[2]!, ask: { ...state.items[2]!.ask!, ...over } }] } });
+    const urlOf = (r: unknown) => (r as { state: PeerChatState }).state.items[0]!.ask!.loginUrl;
+    const good = 'https://claude.ai/oauth/authorize?z-EXAMPLE0123456789';
+    expect(urlOf(shared.parsePeerChatReply(withAsk({ loginUrl: good })))).toBe(good);
+    expect(urlOf(shared.parsePeerChatReply(withAsk({ loginUrl: 'https://console.anthropic.com/oauth/authorize?x=1' })))).toBe('https://console.anthropic.com/oauth/authorize?x=1');
+    for (const bad of ['http://claude.ai/oauth/authorize?x', 'https://evil.example/oauth/authorize?x', 'https://claude.ai.evil.example/x', 'https://notclaude.ai/x', 'javascript:alert(1)', 'https://user@claude.ai/x', 5]) {
+      const r = shared.parsePeerChatReply(withAsk({ loginUrl: bad }));
+      expect(r).not.toBeNull();
+      expect('loginUrl' in (r as { state: PeerChatState }).state.items[0]!.ask!).toBe(false);
+    }
+    expect('loginUrl' in (shared.parsePeerChatReply(withAsk({})) as { state: PeerChatState }).state.items[0]!.ask!).toBe(false);
+  });
+
+  it('断りの理由 code-rejected を読める', () => {
+    expect(shared.parsePeerChatReply({ ok: false, reason: 'code-rejected' })).toEqual({ ok: false, reason: 'code-rejected' });
+  });
+
   it('確認の replaces（言い換え前の askId）は往復し、型違いは断る', async () => {
     const ring = await ringOf({ 1: randomEpochKey() }, 1);
     const withAsk = (over: Record<string, unknown>) => ({ ok: true as const, state: { ...state, items: [{ ...state.items[2]!, ask: { ...state.items[2]!.ask!, ...over } }] } });
@@ -301,8 +319,8 @@ describe('答えの封', () => {
     expect(shared.parsePeerChatReply(withAsk({ replaces: 3 }))).toBeNull();
   });
 
-  it('断りの理由は計画の 11 個と、switch-account の account-unavailable', () => {
-    expect([...PEER_CHAT_REFUSALS]).toEqual(['offline', 'refused-by-setting', 'not-claude', 'session-unknown', 'expired', 'already-answered', 'ask-mismatch', 'resume-failed', 'queue-expired', 'too-large', 'rate', 'host-error', 'account-unavailable']);
+  it('断りの理由は計画の 11 個と、switch-account の account-unavailable、ログインのコードの code-rejected', () => {
+    expect([...PEER_CHAT_REFUSALS]).toEqual(['offline', 'refused-by-setting', 'not-claude', 'session-unknown', 'expired', 'already-answered', 'ask-mismatch', 'resume-failed', 'queue-expired', 'too-large', 'rate', 'host-error', 'account-unavailable', 'code-rejected']);
   });
 
   it('AAD が違えば開けず、形が不正な答えは封じも開けもしない', async () => {

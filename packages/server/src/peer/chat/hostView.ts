@@ -1,6 +1,7 @@
 import { FOLDER_TRUST_TOOL, PEER_CHAT_REPLY_SEALED_MAX, peerAskBase, peerAskInsertIndex, type PeerChatAsk, type PeerChatAskStep, type PeerChatDevice, type PeerChatGone, type PeerChatItem, type PeerChatQueued, type PeerChatState, type PeerChatStatus } from '@agent-hangar/shared';
 import { createHash } from 'node:crypto';
 import { buildPeerChatCard } from './hostCard.ts';
+import { parseLoginCode } from '../../provider/claude-code/screen/loginCode.ts';
 import { parseTrustDialog } from '../../provider/claude-code/screen/trustDialog.ts';
 import { dialogMatches, isCommandTitle, parseDialog, strip, type Dialog, type DialogStep } from './answer.ts';
 import type { HostPane, HostSession } from './hostTypes.ts';
@@ -100,6 +101,8 @@ const norm = (s: string): string => s.replace(/\s+/g, ' ').trim();
  */
 const OTHER_ROW = /^(?:type something|other)\b/i;
 const CHAT_ROW = /^chat about this\b/i;
+/** ログインのコード入力の確認の題。loginUrl を知らない古い見る側は、この文と自由入力の欄だけで答える。 */
+const LOGIN_QUESTION = 'Log in to Claude Code: open the URL in a browser and paste the code it shows';
 
 /**
  * 画面の確認と、登録の許可の中身から、いま出ている確認（PeerPendingAsk）を組む。
@@ -116,6 +119,9 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
   // 会話の前に出るフォルダの信頼の確認は、番号が無い形があり、登録も hook も無い。専用の確認にする（key は Yes が 1、No が 2）。
   const trust = parseTrustDialog(screen);
   if (trust) return { kind: 'permission', tool: FOLDER_TRUST_TOOL, input: trust.path, description: null, options: trust.options.map((o) => ({ key: o.key, label: o.label })).sort((a, b) => a.key.localeCompare(b.key)), multi: false, allowText: false };
+  // ログイン切れの /login のコード入力の画面。選択肢は無く、URL を開いてコードを貼る。互換のため種類は質問のままで、URL は loginUrl に載せる。
+  const login = parseLoginCode(screen);
+  if (login) return { kind: 'question', tool: 'AskUserQuestion', input: LOGIN_QUESTION, question: LOGIN_QUESTION, options: [], multi: false, allowText: true, loginUrl: login.url };
   const d = parseDialog(screen);
   if (!d) return null;
   const rows = d.options.filter((o) => !CHAT_ROW.test(o.first));

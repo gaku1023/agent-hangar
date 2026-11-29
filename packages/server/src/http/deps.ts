@@ -56,6 +56,8 @@ export type ExternalApi = {
   testEditor(): Promise<EditorTestDto>;
   /** 既定のブラウザで URL を開く。アーティファクトの「開く」で使う。 */
   openUrl(url: string): Promise<void>;
+  /** 本文のローカルのパスを開く。open は既定のアプリ（フォルダは Finder）、reveal は Finder で選んで見せる。 */
+  openPath(o: { target: string; reveal: boolean }): Promise<void>;
 };
 /**
  * 要約の受け付け方。
@@ -151,7 +153,7 @@ export type AppDeps = {
    * ほかの PC の Claude Code の会話を、チャットの形で見て続ける、見る側の部品（peer/chat/viewer.ts）。
    * 無ければ GET と POST の経路を出さない。
    */
-  peerChat?: Pick<PeerChatViewer, 'open' | 'op'>;
+  peerChat?: Pick<PeerChatViewer, 'open' | 'op' | 'unwatch'>;
   promote: (o: { sessionId: string; name: string; gitInit: boolean; moveFiles: boolean; parent?: string }) => { projectId: string; moved: boolean; reason: string | null; /** reason と同じ理由の、言語を決めていない文。あれば経路がこちらを応答の言語で出す。 */ reasonMessage?: Message | null };
   /**
    * Claude Code と会話したフォルダの候補を探すときの、ホームと一時フォルダの差し替え（projects/candidates.ts）。

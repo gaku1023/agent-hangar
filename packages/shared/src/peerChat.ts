@@ -67,6 +67,12 @@ export type PeerChatAsk = {
   multi: boolean;
   allowText: boolean;
   answerable?: false;
+  /**
+   * ログイン切れで /login に入った会話の、ブラウザで開く URL（Claude Code のコード入力の画面）。
+   * 付くときの確認は、選択肢が空で allowText が true の質問のまま（古い見る側も、題と自由入力の質問として答えられる）。
+   * 見る側は URL を開くボタンと、コードの入力欄を出す。コードは答えの text で送る。
+   */
+  loginUrl?: string;
   /** 伏せる自由記述（Codex の isSecret）。見る側は入力を伏せ字にし、答えの記録には値を残さない。 */
   secret?: true;
   /** 問いの見出し（Codex の header、opencode の title）。 */
@@ -298,8 +304,9 @@ export type PeerChatRequest = { v: 1; askId: string; expiresAt: number; sessionI
  * host-error は、元の PC の中の想定外の失敗である（つながっていないことを示す offline とは別）。
  * account-unavailable は、switch-account の名前のアカウントが元の PC に無いか、ログインしていないとき。
  * 画面は「他の PC で問題が起きた」と出し、つながっていないとは出さない。
+ * code-rejected は、ログインのコードが受け付けられなかったとき（古い見る側は読めずに host-error と同じ扱いになる）。
  */
-export const PEER_CHAT_REFUSALS = ['offline', 'refused-by-setting', 'not-claude', 'session-unknown', 'expired', 'already-answered', 'ask-mismatch', 'resume-failed', 'queue-expired', 'too-large', 'rate', 'host-error', 'account-unavailable'] as const;
+export const PEER_CHAT_REFUSALS = ['offline', 'refused-by-setting', 'not-claude', 'session-unknown', 'expired', 'already-answered', 'ask-mismatch', 'resume-failed', 'queue-expired', 'too-large', 'rate', 'host-error', 'account-unavailable', 'code-rejected'] as const;
 export type PeerChatRefusal = (typeof PEER_CHAT_REFUSALS)[number];
 
 /**
@@ -512,6 +519,16 @@ export function checkPeerChatRequest(req: PeerChatRequest, now: number): { ok: t
   return { ok: true };
 }
 
+/** ログインの URL として読む形。https で、claude.ai か anthropic.com（とその下）のホストだけ。 */
+export function loginUrlValid(v: unknown): v is string {
+  if (typeof v !== 'string' || v.length > 2048 || /[\s\x00-\x1f]/.test(v)) return false;
+  let u: URL;
+  try { u = new URL(v); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || u.port !== '') return false;
+  const h = u.hostname.toLowerCase();
+  return ['claude.ai', 'anthropic.com'].some((d) => h === d || h.endsWith(`.${d}`));
+}
+
 const isDevice = (v: unknown): v is PeerChatDevice => isObj(v) && isStr(v.deviceId) && isStr(v.deviceName);
 
 function readAsk(v: unknown): PeerChatAsk | null {
@@ -530,6 +547,7 @@ function readAsk(v: unknown): PeerChatAsk | null {
   if (isStr(v.title) && v.title !== '') out.title = v.title;
   if (v.answerable === false) out.answerable = false;
   if (v.replaces !== undefined) out.replaces = v.replaces as string;
+  if (loginUrlValid(v.loginUrl)) out.loginUrl = v.loginUrl;
   // 足した欄は、形の違うものを欄ごと落とす（確認は捨てない）。
   if (v.secret === true) out.secret = true;
   if (isStr(v.header) && v.header !== '' && byteLength(v.header) <= PEER_CHAT_ASK_HEADER_MAX_BYTES) out.header = v.header;

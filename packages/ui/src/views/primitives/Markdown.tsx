@@ -1,4 +1,9 @@
-import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import type { LocalPathKind } from '@agent-hangar/shared';
+import { isMacClient } from '../../keys.ts';
+import type { LocalPathResolver } from '../../runtime/localPaths.ts';
+import { fadeOut, liftIn, popMark } from './motionKit.ts';
+import { usePresence } from './usePresence.ts';
 import { useEmit } from '../../action/chain.tsx';
 import { parseMarkdown, type Block, type Inline } from '../../presenters/markdown.ts';
 import { presentSessionChip } from '../../presenters/sessionLink.ts';
@@ -7,8 +12,8 @@ import type { Store } from '../../store/store.ts';
 import { StatusDot } from './StatusDot.tsx';
 import { useT } from './language.tsx';
 import { CopyButton } from './CopyButton.tsx';
-import { Hl } from './Hl.tsx';
-import { Icon } from './Icon.tsx';
+import { Hl, HlRange } from './Hl.tsx';
+import { Icon, type IconName } from './Icon.tsx';
 
 /**
  * Claude の書いた Markdown を描く。読み方は presenters/markdown.ts が決める。
@@ -50,6 +55,81 @@ function MdLink(props: { href: string; children: ReactNode }) {
   );
 }
 
+/** 本文のローカルのパスを確かめる控え。Root が 1 つ作って渡す。 */
+export const LocalPathResolverContext = createContext<LocalPathResolver | null>(null);
+/** パスをリンクにしてよい会話。この PC で動いている会話の画面だけが渡す。無ければパスは文字のまま描く。 */
+export const LocalPathSessionContext = createContext<string | null>(null);
+
+const PATH_ICON: Record<LocalPathKind, IconName> = { dir: 'folder', file: 'log', page: 'appWindow', exec: 'shell' };
+
+function revealKey(): 'transcript.localPath.revealMac' | 'transcript.localPath.revealWindows' | 'transcript.localPath.revealOther' {
+  if (isMacClient()) return 'transcript.localPath.revealMac';
+  return /win/i.test(navigator.userAgent) ? 'transcript.localPath.revealWindows' : 'transcript.localPath.revealOther';
+}
+
+/**
+ * 本文のローカルのパス。会話の PC で在ると分かったものだけ、先頭に種類のアイコンを付けたリンクにする。
+ * フォルダは Finder、ほかは既定のアプリで開き、⌥（Alt）を押しながらなら Finder で表示する。
+ * プログラムを実行するファイルは、その場の吹き出しで「Finder で表示」か「実行する」を選ばせてから開く。
+ * 在るか分からない間と、無いパスは、文字のまま描く。
+ */
+function MdPath(props: { text: string; code: boolean }) {
+  const resolver = useContext(LocalPathResolverContext);
+  const sessionId = useContext(LocalPathSessionContext);
+  const plain = props.code ? <code><Hl text={props.text} /></code> : <Hl text={props.text} />;
+  if (!resolver || !sessionId) return plain;
+  return <MdPathLink resolver={resolver} sessionId={sessionId} text={props.text} code={props.code} plain={plain} />;
+}
+
+function MdPathLink(props: { resolver: LocalPathResolver; sessionId: string; text: string; code: boolean; plain: ReactNode }) {
+  const { resolver, sessionId, text } = props;
+  const emit = useEmit();
+  const t = useT();
+  const dto = useSyncExternalStore(resolver.subscribe, () => resolver.get(sessionId, text));
+  useEffect(() => { resolver.request(sessionId, text); }, [resolver, sessionId, text]);
+  const [asking, setAsking] = useState(false);
+  const wrap = useRef<HTMLSpanElement | null>(null);
+  const pop = usePresence<HTMLSpanElement>(asking, (el) => fadeOut(el));
+  useLayoutEffect(() => { if (asking && pop.ref.current) liftIn(pop.ref.current); }, [asking, pop.ref]);
+  useEffect(() => {
+    if (!asking) return;
+    const away = (e: Event) => { if (!wrap.current?.contains(e.target as Node)) setAsking(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAsking(false); };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', esc, true);
+    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true); };
+  }, [asking]);
+  if (!dto) return props.plain;
+  const target = text.slice(0, dto.length);
+  const send = (mode: 'open' | 'reveal' | 'run') => emit({ type: 'localPath.open', sessionId, path: target, mode });
+  const click = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    popMark(e.currentTarget);
+    if (e.altKey) { setAsking(false); send('reveal'); return; }
+    if (dto.kind === 'exec') { setAsking((v) => !v); return; }
+    send('open');
+  };
+  const choose = (mode: 'reveal' | 'run') => { setAsking(false); send(mode); };
+  const link = (
+    <a className="md-path" href="#" title={target} data-kind={dto.kind} onClick={click}>
+      <Icon name={PATH_ICON[dto.kind]} />
+      <HlRange text={text} from={0} to={dto.length} />
+    </a>
+  );
+  return (
+    <span className="md-path-wrap" ref={wrap}>
+      {props.code ? <code>{link}</code> : link}
+      {pop.mounted && (
+        <span ref={pop.ref} className="md-path-pop" role="dialog">
+          <button type="button" className="btn" onClick={() => choose('reveal')}>{t(revealKey())}</button>
+          <button type="button" className="btn btn-danger" onClick={() => choose('run')}>{t('transcript.localPath.run')}</button>
+        </span>
+      )}
+      {dto.length < text.length && <HlRange text={text} from={dto.length} to={text.length} />}
+    </span>
+  );
+}
+
 function inline(nodes: Inline[]): ReactNode[] {
   return nodes.map((n, i) => {
     switch (n.t) {
@@ -61,6 +141,7 @@ function inline(nodes: Inline[]): ReactNode[] {
       case 'del': return <del key={i}>{inline(n.children)}</del>;
       // 宛先は http と https、hangar://session/… と hangar://project/… だけが来る（safeHref）。
       case 'link': return <MdLink key={i} href={n.href}>{inline(n.children)}</MdLink>;
+      case 'path': return <MdPath key={i} text={n.text} code={n.code} />;
     }
   });
 }

@@ -1,7 +1,7 @@
 import { resumeHereOf } from './resumeHere.ts';
 import { rowAgent } from './agentIcon.ts';
 import { presentSessionMenu, type SessionMenuProps } from './sessionMenu.ts';
-import { AUTO_DONE_IDLE_DAYS, CANDIDATE_EXPIRE_DAYS, isReturnOn, isReturnTime, overdueDays, resetAtText, returnDue, returnPastMinutes, type LiveStatus, type StopReason, type SessionDto, type SessionStateDto, type SessionStatus, type SessionSummaryDto, type StateSetBy, type StatusFilter, type Translate, type AgentIconKind, liveRank, sortForList } from '@agent-hangar/shared';
+import { AUTO_DONE_IDLE_DAYS, isReturnOn, isReturnTime, overdueDays, resetAtText, returnDue, returnPastMinutes, type LiveStatus, type StopReason, type SessionDto, type SessionStateDto, type SessionStatus, type SessionSummaryDto, type StateSetBy, type StatusFilter, type Translate, type AgentIconKind, liveRank, sortForList } from '@agent-hangar/shared';
 import { aliveRunOf, shownAside, shownLive, shownReason, type Store } from '../store/store.ts';
 import { absoluteTime, costLabel, relativeTime, shortModel, stateLabel } from './format.ts';
 import { translatorOf } from './i18n.ts';
@@ -98,7 +98,7 @@ const STATUS_TIP = { active: 'row.status.tip.active', paused: 'row.status.tip.pa
 /**
  * 状態のステータスのツールチップと自動の印（2026-10-13 の決定、4a）。一覧の行とセッション画面の冒頭のカードが使う。
  * 自動の Done は set_by が import の Done で、理由を言う。理由は残していないので、この PCの事実から読み直す。
- * 提案の理由（note）を持つものは、放っておかれた Done の提案を確定したもの（sessions/states.ts の expireCandidates）である。
+ * 提案の理由（note）を持つものは、Done の提案を hangar が確定したもの（止まったときの精算、sessions/states.ts の settleCandidate。前は 7 日の期限）である。
  * ターンが 3 以下なら使い捨て、会話の中か事後の要約が「完了」か「中止」なら要約で決めたもの（sessions/autoDone.ts）。
  * 付けた時点で最後の動きから 3 日（選べる日数の最小）以上たっていれば、長く動いていなかったもので、その日数を言う。
  * どれにも当たらないもの（導入時の一括 Done など）は、自動で付いたことだけを言う。
@@ -106,7 +106,7 @@ const STATUS_TIP = { active: 'row.status.tip.active', paused: 'row.status.tip.pa
 export function statusMark(t: Translate, state: SessionStateDto | null, stats: { turns: number }, summary: SessionSummaryDto | null, lastActivityAt: number | null = null): { title: string; auto: boolean } {
   const status = state?.status ?? null;
   if (status === 'done' && state!.setBy === 'import') {
-    if (state!.note) return { title: t('row.status.auto.expired', { days: CANDIDATE_EXPIRE_DAYS }), auto: true };
+    if (state!.note) return { title: t('row.status.auto.expired'), auto: true };
     if (stats.turns <= 3) return { title: t('row.status.auto.disposable'), auto: true };
     if (summary && summary.source !== 'baseline' && (summary.state === 'done' || summary.state === 'abandoned')) return { title: t('row.status.auto.summary'), auto: true };
     const idleDays = state!.setAt !== null && lastActivityAt !== null ? Math.floor((state!.setAt - lastActivityAt) / DAY_MS) : 0;

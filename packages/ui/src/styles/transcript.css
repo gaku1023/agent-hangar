@@ -42,6 +42,13 @@
 .sess-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sess-chip-meta { flex: none; font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
 .md a .icon { width: 12px; height: 12px; vertical-align: -1px; margin-left: 1px; }
+/* 本文のローカルのパス。先頭に種類のアイコン、下線なし、hover で薄い地。実行するファイルは、すぐ下に吹き出し。 */
+.md-path-wrap { position: relative; }
+.md a.md-path { text-decoration: none; word-break: break-all; border-radius: 3px; transition: background var(--dur-fast) var(--ease-out); }
+.md a.md-path:hover { background: var(--accent-soft); }
+.md a.md-path .icon { width: 13px; height: 13px; vertical-align: -2px; margin: 0 3px 0 0; }
+.md code a.md-path { color: var(--accent); }
+.md-path-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; display: inline-flex; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 1.5); white-space: nowrap; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(30, 40, 90, 0.14); }
 .md code, .msg-user code { font-family: var(--font-mono); font-size: 0.88em; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .md ul, .md ol { margin: 0 0 calc(var(--u) * 2); padding-left: 22px; }
 .md li { margin: 2px 0; }

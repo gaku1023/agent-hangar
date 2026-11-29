@@ -110,4 +110,82 @@ describe('AskCard（確認の部品）', () => {
     expect(container.querySelector('.pchat-ask')).toHaveAttribute('data-done', 'true');
     await waitFor(() => expect(container.querySelector('.pchat-opt')).toBeNull());
   });
+
+  describe('ログインのコード（loginUrl）', () => {
+    const URL_ = 'https://claude.ai/oauth/authorize?z-EXAMPLEexampleEXAMPLE0123456789';
+    const login = (over: Partial<AskCardModel> = {}) => model({ title: 'ログイン', loginUrl: URL_, rejected: 0, ...over });
+
+    it('1 行目は「ブラウザで開く」の主ボタン（URL への外部リンク）と URL をコピーするボタン。2 行目はコード欄と「送信」', () => {
+      const { container } = mount(login());
+      const open = screen.getByRole('link', { name: 'ブラウザで開く' });
+      expect(open).toHaveAttribute('href', URL_);
+      expect(open).toHaveAttribute('target', '_blank');
+      expect(open.getAttribute('rel')).toContain('noopener');
+      expect(open).toHaveClass('btn-primary');
+      expect(screen.getByRole('button', { name: 'URL をコピー' })).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('認証コード')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '送信' })).toBeDisabled();
+      // 選択肢も、補助の説明も出さない。URL の文字そのものも出さない（配置で見せる）。
+      expect(container.querySelector('.pchat-opt')).toBeNull();
+      expect(container.querySelector('.pchat-ask-input')).toBeNull();
+      expect(container.textContent).not.toContain('https://');
+      const rows = container.querySelectorAll('.pchat-login-row');
+      expect(rows).toHaveLength(2);
+      expect(rows[0]!.contains(open)).toBe(true);
+      expect(rows[1]!.contains(screen.getByPlaceholderText('認証コード'))).toBe(true);
+    });
+
+    it('URL をコピーするボタンは、クリップボードに URL を書く', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      mount(login());
+      fireEvent.click(screen.getByRole('button', { name: 'URL をコピー' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(URL_));
+    });
+
+    it('コードを書くと送れる。「送信」でも Enter でも、空白を除いたコードを text で送る', () => {
+      const { onAnswer } = mount(login());
+      const input = screen.getByPlaceholderText('認証コード');
+      fireEvent.change(input, { target: { value: ' abc#state ' } });
+      fireEvent.click(screen.getByRole('button', { name: '送信' }));
+      expect(onAnswer).toHaveBeenCalledWith('a1', [], 'abc#state');
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onAnswer).toHaveBeenCalledTimes(2);
+    });
+
+    it('IME の確定中の Enter では送らない。空のときも送らない', () => {
+      const { onAnswer } = mount(login());
+      const input = screen.getByPlaceholderText('認証コード');
+      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.change(input, { target: { value: 'abc' } });
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+      expect(onAnswer).not.toHaveBeenCalled();
+    });
+
+    it('送っている間（pending）は押せず、欄も無効', () => {
+      mount(login({ pending: true }));
+      expect(screen.getByPlaceholderText('認証コード')).toBeDisabled();
+    });
+
+    it('コードが断られたら（rejected が増える）、欄を aria-invalid にする。書き直すと外れる', () => {
+      const { update } = mount(login());
+      const input = screen.getByPlaceholderText('認証コード');
+      expect(input).not.toHaveAttribute('aria-invalid');
+      update(login({ rejected: 1 }));
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      fireEvent.change(input, { target: { value: 'x' } });
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('最初から rejected が付いていても、揺れず無効の印も付けない（画面を開いただけで断った扱いにしない）', () => {
+      mount(login({ rejected: 2 }));
+      expect(screen.getByPlaceholderText('認証コード')).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('済むと「ログインしました」の記録に替わる', () => {
+      const { update } = mount(login());
+      update(login({ answered: 'ログインしました' }));
+      expect(screen.getByText('ログインしました')).toBeInTheDocument();
+    });
+  });
 });

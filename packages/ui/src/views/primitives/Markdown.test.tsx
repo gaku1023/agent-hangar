@@ -7,7 +7,65 @@ import type { ProjectDto, SessionDto } from '@agent-hangar/shared';
 import { ActionRoot } from '../../action/chain.tsx';
 import { initialStore, type Store } from '../../store/store.ts';
 import { sessionDto } from '../../test/sessionDto.ts';
-import { Markdown, SessionLinkContext } from './Markdown.tsx';
+import { LocalPathResolverContext, LocalPathSessionContext, Markdown, SessionLinkContext } from './Markdown.tsx';
+import { createLocalPathResolver } from '../../runtime/localPaths.ts';
+import type { LocalPathDto } from '@agent-hangar/shared';
+
+describe('Markdown のローカルのパス', () => {
+  const DIR = '/Users/a/本番_v1/';
+  const SH = '/Users/a/run.sh';
+  const known: Record<string, LocalPathDto> = {
+    [`${DIR}にあります`]: { path: `${DIR}にあります`, length: DIR.length, kind: 'dir' },
+    [SH]: { path: SH, length: SH.length, kind: 'exec' },
+  };
+  const setup = (sessionId: string | null) => {
+    const fetch = vi.fn(async (_sid: string, paths: string[]) => ({ paths: paths.flatMap((p) => (known[p] ? [known[p]!] : [])) }));
+    const resolver = createLocalPathResolver(fetch, { schedule: (fn) => queueMicrotask(fn) });
+    const onAction = vi.fn();
+    const text = `置き場所：${DIR}にあります。台本は \`${SH}\`、前の版は /Users/a/old/ です`;
+    const r = render(
+      <ActionRoot onAction={onAction}><LocalPathResolverContext.Provider value={resolver}><LocalPathSessionContext.Provider value={sessionId}>
+        <Markdown text={text} />
+      </LocalPathSessionContext.Provider></LocalPathResolverContext.Provider></ActionRoot>,
+    );
+    return { ...r, fetch, onAction, text };
+  };
+
+  it('在ると分かったパスだけを、存在する長さでリンクにし、文字は変えない', async () => {
+    const { container, fetch, text } = setup('s1');
+    await vi.waitFor(() => expect(container.querySelectorAll('a.md-path')).toHaveLength(2));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [dir, sh] = [...container.querySelectorAll('a.md-path')];
+    expect(dir!.textContent).toBe(DIR);
+    expect(dir!.getAttribute('data-kind')).toBe('dir');
+    expect(sh!.closest('code')).not.toBeNull();
+    expect(container.textContent).toBe(text.replace(/`/g, ''));
+  });
+
+  it('フォルダは開き、⌥ で表示し、実行するファイルは吹き出しで選んでから送る', async () => {
+    const { container, onAction } = setup('s1');
+    await vi.waitFor(() => expect(container.querySelectorAll('a.md-path')).toHaveLength(2));
+    const [dir, sh] = [...container.querySelectorAll('a.md-path')];
+    fireEvent.click(dir!);
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'localPath.open', sessionId: 's1', path: DIR, mode: 'open' });
+    fireEvent.click(dir!, { altKey: true });
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'localPath.open', sessionId: 's1', path: DIR, mode: 'reveal' });
+    onAction.mockClear();
+    fireEvent.click(sh!);
+    expect(onAction).not.toHaveBeenCalled();
+    const buttons = container.querySelectorAll('.md-path-pop button');
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]!);
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'localPath.open', sessionId: 's1', path: SH, mode: 'run' });
+  });
+
+  it('会話が渡されない（別の PC の会話など）ときは、聞かずに文字のまま', async () => {
+    const { container, fetch } = setup(null);
+    await act(async () => { await Promise.resolve(); });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(container.querySelector('a.md-path')).toBeNull();
+  });
+});
 
 afterEach(cleanup);
 

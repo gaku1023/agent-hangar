@@ -27,8 +27,8 @@ const STATUS_JA = [
   '・頼まれたことが全部済み、このセッションでやることはもう残っていないと、自分で判断したとき',
   '作業が 1 つ完了しただけのとき、修正のやりとりの途中、ユーザーが次の指示を続けているとき、このセッションでやる次のステップが残っているときは聞かないでください。',
   '「まだ続ける」を選ばれたあとは、ユーザーがもう一度終わりを告げるか、外部の出来事を待つと言うまで、聞き直さないでください。',
-  '聞かないときは、set_session_summary の進捗を正直に書いてください。待ちが明らかなら、propose_session_status に confirmed なしで提案だけ出してください。',
-  'ユーザーが Done か Paused を選んだら、propose_session_status に confirmed: true で渡してください。答えずに次の指示へ進んだら、confirmed なしで提案だけ出してください。',
+  '聞かないときは、set_session_summary の進捗を正直に書いてください。外部の出来事を待つことが明らかなときだけ、propose_session_status に status: "paused" とリマインダーの日付を付け、confirmed なしで提案だけ出してください。Done は confirmed なしで提案しないでください。',
+  'ユーザーが Done か Paused を選んだら、propose_session_status に confirmed: true で渡してください。答えずに次の指示へ進んだら、「まだ続ける」を選んだときと同じに扱い、提案は出さないでください。',
   'Paused のリマインダーの日付は return_on（YYYY-MM-DD）に、確認する時刻が決まっているときは return_time（HH:MM、この PC の時刻）にも渡してください。時刻を note の文だけに書かないでください。',
 ];
 /** ターンの意図と短い手の説明の段（launch.injection.live）。 */
@@ -301,7 +301,7 @@ describe('renderOpencodeInjectionEntries（opencode に足す段）', () => {
       + '依頼を完了したとき、方針が大きく変わったとき、作業を中断するときは、execute で `await tools.hangar.set_session_summary({ title, one_liner, body, state, next_steps })` を呼び、題名、2〜3 文の要約、進捗（state）、次のステップを更新してください。\n'
       + 'ユーザーがこのセッションを Done か Paused にしてと言ったら、execute で `await tools.hangar.propose_session_status({ status, note, confirmed: true })` を呼んでください。status は "done" か "paused"、note は根拠の一文です。Paused でリマインダーの日付があれば return_on（YYYY-MM-DD）に渡します。set_session_summary の state を変えても、セッションの状態は変わりません。\n');
     expect(entries.find((e) => e.key === 'status')!.text).toBe(
-      '頼まれたことが全部済んで次のステップが残っていないとき、ユーザーが終わりを告げたとき（「ありがとう」「ここまで」など）は、ターンの終わりに execute で `await tools.hangar.propose_session_status({ status: "done", note })` を confirmed なしで呼び、提案だけ出してください。ユーザーが外部の出来事（CI、レビュー、明日の確認など）を待つと言ったときは status: "paused" で同じようにします。\n'
+      '頼まれたことが全部済んで次のステップが残っていないとき、ユーザーが終わりを告げたとき（「ありがとう」「ここまで」など）は、ターンの終わりに execute で `await tools.hangar.propose_session_status({ status: "done", note })` を confirmed なしで呼び、提案だけ出してください。ユーザーが外部の出来事（CI、レビュー、明日の確認など）を待つと言ったときは status: "paused" とリマインダーの日付（return_on、YYYY-MM-DD）を付けて同じようにします。\n'
       + 'ユーザーが Done か Paused にしてと言っていないのに、confirmed: true を渡さないでください。\n');
     // 英語も同じツールと同じ時機を指す。
     const en = renderOpencodeInjectionEntries(input, 'en', DEFAULT_INJECTION_PARTS, 'minimal');
@@ -448,7 +448,7 @@ const UNATTENDED_JA = (origin: string) => [
   `このセッションは${origin}から起動されました。画面を見て答える人はいません。`,
   'AskUserQuestion で聞いたり、ユーザーの答えを待つ問いでターンを終えたりしないでください。答える人がいないので、そこで止まります。',
   '決めかねることは、妥当な方を選んで進め、選んだことと理由を返答に書いてください。進められないときは、何が足りないかを書いて終えてください。',
-  '区切りでは、set_session_summary を更新し、propose_session_status に confirmed なしで提案だけ出して、要約の返答でターンを終えてください。',
+  '区切りでは、set_session_summary を更新し、propose_session_status に confirmed なしで提案だけ出して、要約の返答でターンを終えてください。Paused で提案するときは、リマインダーの日付（return_on）を付けてください。',
 ];
 
 /** 予定から起動した会話に、人が話しかけてきたときの一文（launch.injection.unattendedHumanJoins）。 */
