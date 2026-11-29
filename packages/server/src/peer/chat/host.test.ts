@@ -67,6 +67,8 @@ type World = {
   acceptFromPeers: boolean;
   /** スマホからの入力を受けるか（設定 phoneChatAccept）。 */
   acceptFromPhones: boolean;
+  /** 起動を受けるか（設定 peerLaunchAccept、phoneLaunchAccept）。 */
+  acceptLaunch: boolean;
   /** 時計の進み（ミリ秒）。期限を過ぎた後の再送の試験に使う。 */
   skew: number;
   blobs: Map<string, Uint8Array>;
@@ -82,12 +84,13 @@ async function setup(o: Partial<World> & { deps?: Partial<PeerChatHostDeps> } = 
   const ring: PeerKeyring = { current: () => keys, at: (e) => (e === 1 ? keys : null) };
   const dropsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-host-'));
   dirs.push(dropsDir);
-  const w: World = { session: idleSession(), run: { tmuxName: 'hangar-1' }, pane: new FakePane(), lines: [userLine('first'), asstLine('hello')], sent: [], resumed: 0, resumeFails: false, events: [], acceptFromPeers: true, acceptFromPhones: true, skew: 0, blobs: new Map(), ...o };
+  const w: World = { session: idleSession(), run: { tmuxName: 'hangar-1' }, pane: new FakePane(), lines: [userLine('first'), asstLine('hello')], sent: [], resumed: 0, resumeFails: false, events: [], acceptFromPeers: true, acceptFromPhones: true, acceptLaunch: true, skew: 0, blobs: new Map(), ...o };
   const deps: PeerChatHostDeps = {
     deviceId: 'pc-a',
     now: () => Date.now() + w.skew,
     ring: async () => ring,
     acceptFrom: (kind) => (kind === 'phone' ? w.acceptFromPhones : w.acceptFromPeers),
+    acceptLaunchFrom: () => w.acceptLaunch,
     deviceName: (id) => (id === 'pc-b' ? 'Mac' : id === 'pc-c' ? 'Linux' : id),
     session: () => w.session,
     run: () => w.run,
@@ -1458,5 +1461,20 @@ describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の確認（API 
     const a = await agentSetup(provider, null);
     expect(a.s.state(await a.s.ask(tailOp())).items.some((i) => i.ask)).toBe(false);
     expect(await a.answer('x', ['once'])).toEqual({ ok: false, reason: 'ask-mismatch' });
+  });
+});
+
+describe('PeerChatHost: 起動を受けない設定', () => {
+  it('止まった会話の resume-send と switch-account は refused-by-setting で、再開しない', async () => {
+    const s = await setup({ acceptLaunch: false, run: null });
+    expect(await s.ask({ t: 'resume-send', text: 'x', images: [] })).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(await s.ask({ t: 'switch-account', account: 'work' })).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(s.w.resumed).toBe(0);
+  });
+
+  it('動いている会話への送信は通る', async () => {
+    const s = await setup({ acceptLaunch: false });
+    expect((await s.ask(send('x'))).ok).toBe(true);
+    expect((await s.ask({ t: 'resume-send', text: 'y', images: [] })).ok).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ export const newSessionJa: AreaDictionary<typeof newSessionKeys> = {
   'newSession.title.default': '新しいセッション',
   'newSession.pc.label': '起動する PC',
   'newSession.pc.here': 'この PC',
+  'newSession.pc.refusing': '起動を受けない',
   'newSession.pc.offline': '未接続',
   'newSession.pc.outdated': '古いバージョン',
   'newSession.pc.workerOutdated': 'クラウドが古い',

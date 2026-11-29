@@ -247,6 +247,7 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 .ns-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .choice { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-line); text-align: left; font-size: 14px; cursor: pointer; transition: box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .choice:active { transform: scale(0.99); }
+.choice:disabled { opacity: 0.45; cursor: default; transform: none; transition: opacity var(--dur) var(--ease-out); }
 .choice.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 700; }
 .choice.danger .choice-title { color: var(--error); }
 .choice-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

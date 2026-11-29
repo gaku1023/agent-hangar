@@ -8070,6 +8070,39 @@ tar は展開すると `hangar/` の下に、同梱の Node（`node/bin/node`）
 
 Claude Code の初回の問い（テーマ、フォルダの信頼）は、越えないと会話が待ちで止まる（実測）。hangar は Claude Code の内部の設定（`~/.claude.json`）を書かない。最初に 1 度、SSH で `claude` を対話で開いて済ませる。
 
+## アプリの常駐（Windows と macOS）
+
+ウィンドウを閉じても、サーバーを動かし続ける。ログオンしていれば、ウィンドウを開かなくても、別の PC やスマホからこの PC に会話を起動できる。予定と通知も、ウィンドウを閉じた後に動く。設計の経緯と不採用の案は `docs/superpowers/specs/2026-11-29-resident-app-design.md` にある。
+
+方式は、アプリ自体を常駐させる。サーバーは今までどおりアプリ本体の子プロセスで、更新、版ずれ、Node 探し、ジョブの道は変えない。アプリ本体を終了するか、落ちると止まる。Linux は `hangar service` がある。
+
+設定はRust 側が持つ（`<HANGAR_HOME>/shell.json`、`apps/desktop/src-tauri/src/resident.rs`）。サーバーが止まっていても読め、ログイン項目の登録はRust 側にしかできないためで、サーバーの設定と同期には載せない。
+- `keepRunning`（デフォルトはオフ）：ウィンドウを閉じても動かし続ける。
+- `openAtLogin`（デフォルトはオフ）：ログイン時に起動する。`keepRunning` が切なら、いつも切になる（書くときも読むときも切に直す）。
+- ファイルが無い、壊れている、型が違うときは、両方切として読む。知らない鍵は書き直しても残す。
+
+ページ（設定の「全般」、デスクトップのアプリでだけ出す）は、Tauri の命令 3 つでRust 側に頼む。権限は `capabilities/remote-resident.json` で、4177 の main のウィンドウにだけ与える。JSON の鍵は camelCase である。
+- `resident_get() -> { keepRunning, openAtLogin }`。古いアプリ本体には命令が無いので、ページは失敗したら節を出さない。
+- `resident_set({ keepRunning, openAtLogin }) -> 同じ形`。ログイン項目の登録に失敗したら、設定は書かずに文字列のエラーを返す。
+- `resident_waiting({ items: [{ sessionId, title }] })`。ページが入力待ちの一覧を渡す。Rust 側は id と題を確かめ（`notify::waiting` と同じ整え方）、10 件までに絞って、トレイのメニューと印を作り直す。
+
+`keepRunning` が入のときの動き：
+- main のウィンドウの閉じるは、ウィンドウを壊さずに隠す（`hides_on_close`）。承認のウィンドウなどほかのウィンドウは今までどおり閉じる。
+- トレイ（macOS はメニューバー）にアイコンを出す。メニューは、入力待ちの会話の題（押すとウィンドウを出してその会話を開く）、区切り、「Hangar を開く」、「終了」。macOS のアイコンは黒と透明だけの専用の絵（`icons/tray-mac.svg`、template image）で、色はシステムが付ける。Windows はアプリのアイコンを使う。入力待ちがあれば、macOS は右上の点（件数は出さない）、Windows は右下の赤い印を足す。件数はアイコンの説明とメニューで分かる。切のときはトレイを作らない。
+- 「終了」、macOS の ⌘Q とアプリメニューの終了は、今と同じでサーバーも止める。
+- macOS は Dock のアイコンを残し、押すとウィンドウが戻る（`RunEvent::Reopen`）。Windows は、トレイのアイコンの左クリックか、2 回目の起動（single-instance）でウィンドウが戻る。
+- サーバーが自分で落ちたら起こし直す。10 分の間に 3 回まで（`RestartLimiter`）で、起こし直しが起動に失敗したときも 1 回に数える。超えたら諦め、ウィンドウが見えたとき（その場で見えていればすぐ、隠れていれば次にウィンドウを出したとき）に、確認のウィンドウで 1 度だけ知らせる。終了の手続きに入った後と、`keepRunning` がオフのときは、起こし直さない。
+
+ログイン項目は `tauri-plugin-autostart` で、引数 `--hidden` を付けて登録する。macOS は LaunchAgent、Windows は HKCU の `...\CurrentVersion\Run`（値の名前は `Hangar`）である。登録するのは `resident_set` と、`openAtLogin` が入のときの起動だけで、ページにはプラグインの JS の命令を与えない。`--hidden` で起きたときは、`keepRunning` がオンならウィンドウを隠す。オフなら（設定が戻っていた、ファイルが消えたなど）ウィンドウを出す。起動に失敗したときは、失敗の通知が見えるようウィンドウを出す（`fail`）。
+
+Windows のアンインストールは、Run の値と StartupApproved の値を消す（`windows/hooks.nsh`）。Run の鍵そのものは、ほかのアプリの項目があるので消さない。
+
+`keepRunning` がオフのときは、ウィンドウの閉じる、終了、サーバーの落ち方とも、この変更の前と同じに動く。更新しただけでは、既存の利用者の動きは変わらない。
+
+Rust 側の文言は、設定の language（ja か en、ほかは ja）に合わせる。
+- トレイ：「Hangar を開く」「終了」（en は "Open Hangar"、"Quit"）。説明は「Hangar（入力待ち N 件）」（en は "Hangar (N waiting)"）。
+- 起こし直しを諦めた知らせ：「サーバーが短時間に何度も停止したため、自動再起動を停止しました。Hangar を終了し、もう一度起動してください。」（en は "The server stopped repeatedly in a short period, so automatic restart was turned off. Quit Hangar and start it again."）
+
 ## クラウド同期
 
 フェーズ 4 で実装した。
@@ -8766,7 +8799,7 @@ resume しただけで rollout に 1 行足されるので、開始の直後に�
 Claude の走査と数は `sessions.provider` が `claude-code` の行だけを見る。
 
 Codex を有効にしていない PC（設定の `codexEnabled` が切）では、上げもダウンロードもしない。
-上げる側の Codex の口（`UploaderDeps.codex`）は、設定が入のときだけ保存先を返す。
+上げる側の Codex の口（`UploaderDeps.codex`）は、設定がオンのときだけ保存先を返す。
 ダウンロード側は、Codex の行をダウンロードせずに区切りを先へ進め、越えた行のいちばん小さい連番を `sync_state` の `codexSkippedFrom` に控える。
 有効にしたあとの最初のダウンロードで、控えた連番からいまの区切りまでの一覧を引き直し、会話ごとの最新の 1 件だけをダウンロードする（`RemotePuller.catchUpCodex`）。
 取り直し終えたら控えを消し、2 度目からは頭から読み直さない。
@@ -9070,7 +9103,7 @@ MCP サーバーの設定は、名前ごとに 1 項目で運ぶ。URL も stdio
 - 確認：到着した項目の `needsApproval` が真になり、画面の確認から適用する。消去も確認に掛ける。
 - 自動：`needsApproval` は偽。到着した束の判定のあと、サーバが自分で適用する（下の「自動の適用」）。
 `settings` の種類は複数の対象（`claude`、`claude-keys2`）にまたがるので、状態は対象でなく id の種類（`parseItemId(id).kind`）で引く。
-会話の本文（`transcript`）が切のときは、`TranscriptUploader` の送り（`noteChanged`、`sweep`、`flushSession`、`flushAll`、`uploadFile`。deps の `isEnabled`）と、`RemotePuller.pullNowInner`（deps の `transcriptEnabled`）を止める。
+会話の本文（`transcript`）がオフのときは、`TranscriptUploader` の送り（`noteChanged`、`sweep`、`flushSession`、`flushAll`、`uploadFile`。deps の `isEnabled`）と、`RemotePuller.pullNowInner`（deps の `transcriptEnabled`）を止める。
 どちらも `boot/sync.ts` が `configKindModeOf(settings.current, 'transcript') !== 'off'` で組む。
 `isPaused`（`syncHalted`）には混ぜない。メタの行の同期と設定の同期は続く。
 切の間は `noteChanged` が積まず、ダウンロードは `filesSeq` を進めない。入に戻すと、送りは次の `sweep` が台帳から取得し、ダウンロードは区切りの続きからダウンロードするので、止めていた間の分が漏れない。
@@ -11393,7 +11426,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   `sessionId` があり、行が消えておらず本文があれば `resumeWith`、無ければ新しく起動して設定に書く。
   10 分に 3 回失敗したら止まり、自動では再試行しない（状態は `stopped`、理由は `failures`）。
   設定を切にして入れ直すと、失敗の数を捨てて始める。
-  設定で切にしたときは、動いている統括の run を画面の停止と同じ `kill` で止める（終わりの知らせでは再起動さず、`sessionId` は残る）。入れ直せば、その会話を再開する。
+  設定でオフにしたときは、動いている統括の run を画面の停止と同じ `kill` で止める（終わりの知らせでは再起動さず、`sessionId` は残る）。入れ直せば、その会話を再開する。
   利用者が止めたとき（`killed`）は再起動さず、`enabled` を false にする。
   引き継ぎで止められたとき（`taken_over`）と休みで止まったとき（`parked`）は、再起動さずに止まった状態（理由は `user`）で残す。
   指定（`account`、`model`、`effort`）が変わったときは、keeper が起動した統括が動いていれば、実行中の一覧の status が `idle` になったときに `kill` して、同じ会話を新しい指定で再開する。
@@ -12138,3 +12171,26 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - 権限確認ダイアログの待ちがレジストリで `waiting` になるか `busy` のままかは、auto モード以外で確かめる。
 - 使わなくなった端末の始末。`transcripts/<端末 ID>/` と `config/<端末 ID>/` と `devices` の行を折りたたむ操作が無い。
 - `findSession` と `ensureSession` が `deleted_at` を見ていないこと。削除の見え方そのものを変える話なので、ローカルとコピーで規則がずれないように一度にまとめて直す。
+
+## 別の端末からの起動を、受ける側で断る
+
+常駐（`2026-11-29-resident-app-design.md`）で PC が起動を受け付ける時間が延びたので、受ける側で断る設定を持つ。
+`Settings.peerLaunchAccept`（ほかの PC）と `Settings.phoneLaunchAccept`（スマホ）で、どちらも既定は入り、PC ごとの設定で同期しない。
+画面では、クラウド同期の節とスマホの節の、それぞれ送信のスイッチの直前に置く。
+
+切のときに断るのは、プロセスが新しく立つ操作である。
+
+- 新しい会話の起動（`peer/launchInbox.ts`、`mobile/launchInbox.ts`）。
+- 「今すぐ試す」（wake）。頼んだ PC は、今までの断りと同じく手元で起こす。
+- 止まっている会話への「再開して送る」と、アカウントの切り替え（`peer/chat/host.ts`）。
+
+停止と、動いている会話への送信は、この設定に縛られない。
+断りの理由は `refused-by-setting`。この理由を知らない古い版の PC には、起動の失敗として届く。
+
+起動の受け口の `send`（起こした会話への追加の指示）は、`peerChatAcceptFromPeers` が切なら断る。
+
+頼む側は、選ぶ前に分かる。
+
+- ほかの PC：受けない PC だけが、同期の PC の様子に `accepts_launch: false` を載せる。設定を変えたらすぐ書き直す。`PeerDeviceDto.state` は `refusing` になり、新規ダイアログの PC の一覧では末尾に置いて選べない。選んでいた PC が変われば「この PC」に戻す。MCP の `create_session` は頼みを置く前に断る。
+- スマホ：受けない PC の受信箱の素だけが `caps.launch: false` を持つ。起動画面の PC の候補では末尾に薄く出して押せない。このページは Worker が配るので、Worker を配り直すまで古いページは印を読まない（依頼は PC が断る）。
+

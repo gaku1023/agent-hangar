@@ -360,3 +360,29 @@ describe('起動を止めているチップ（赤い枠線、押すと揺れる�
     expect(blockingFaces()).toEqual([]);
   });
 });
+
+describe('起動を受けない PC', () => {
+  const closed = mac({ id: 'pc-f', name: 'Den', state: 'refusing' });
+  const rows = () => screen.getAllByRole('option').map((o) => [o.getAttribute('aria-label'), o.getAttribute('aria-disabled') === 'true'] as const);
+
+  it('印を添えて末尾に置き、選べない。「未接続」の PC の扱いは変えない', () => {
+    mount({ peers: [closed, mac(), away] });
+    fireEvent.click(screen.getByRole('button', { name: '起動する PC' }));
+    expect(rows()).toEqual([['この PC', false], ['Mac', false], ['Attic', false], ['Den', true]]);
+    expect(screen.getByRole('option', { name: 'Den' }).textContent).toContain('起動を受けない');
+    fireEvent.click(screen.getByRole('option', { name: 'Den' }));
+    expect(screen.getByRole('button', { name: '起動する PC' }).textContent).toContain('この PC');
+  });
+
+  it('選んでいた PC が受けない設定に変わったら「この PC」に戻し、戻っても選び直さない', () => {
+    const actions: UiAction[] = [];
+    const ui = (peers: PeerDeviceDto[]) => <ActionRoot onAction={(a) => { actions.push(a); }}><NewSessionDialog {...base} peers={peers} /></ActionRoot>;
+    const view = render(ui([mac()]));
+    pick('起動する PC', 'Mac');
+    view.rerender(ui([mac({ state: 'refusing' })]));
+    expect(screen.getByRole('button', { name: '起動する PC' }).textContent).toContain('この PC');
+    expectOpen(startButton(/^起動$/));
+    view.rerender(ui([mac()]));
+    expect(screen.getByRole('button', { name: '起動する PC' }).textContent).toContain('この PC');
+  });
+});

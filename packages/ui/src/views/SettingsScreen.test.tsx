@@ -447,7 +447,7 @@ describe('設定のクラウド同期', () => {
     fireEvent.click(off);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { peerChatAcceptFromPeers: true } });
     fireEvent.click(screen.getByRole('button', { name: '他の PC からの送信を受けるの説明' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('オフにすると、他の PC からは閲覧のみになります。');
+    expect(screen.getByRole('dialog')).toHaveTextContent('オフにすると、送信、回答、中断を受け付けません。');
   });
   it('クラウドに参加していない PC には、このスイッチを出さない', () => {
     render(ui(at('cloud', { cloud: cloudProps({ configured: false, url: null, state: 'off', devices: [], peerChatAccept: true }) })));
@@ -1693,5 +1693,25 @@ describe('context の量の色の境目（使用量の節）', () => {
       act(() => { vi.advanceTimersByTime(1000); });
       expect(onAction).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('起動を受けるかのスイッチ', () => {
+  const joined = (over: Partial<CloudSettingsProps> = {}) => cloudProps({ member: presentCloudMember({ ...initialStore(), desktop: true, device: { id: 'a', name: 'a' } }), ...over });
+  it.each([
+    ['cloud', '他の PC からの起動を受ける', '他の PC からの送信を受ける', 'peerLaunchAccept'],
+    ['phone', 'スマホからの起動を受ける', 'スマホからの送信を受ける', 'phoneLaunchAccept'],
+  ] as const)('%s の節の、送信のスイッチの直前に置き、押すと切る設定を送る', (section, name, below, key) => {
+    const onAction = vi.fn();
+    const { unmount } = render(ui(at(section, { cloud: joined() }), onAction));
+    const all = screen.getAllByRole('switch').map((s) => s.getAttribute('aria-label'));
+    expect(all.indexOf(name)).toBe(all.indexOf(below) - 1);
+    const sw = screen.getByRole('switch', { name });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(sw);
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { [key]: false } });
+    unmount();
+    render(ui(at(section, { cloud: joined({ [key]: false }) }), onAction));
+    expect(screen.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'false');
   });
 });

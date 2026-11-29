@@ -1,4 +1,4 @@
-import { notifyRulesOf, type AgentKind, type PeerBellKind, type PeerKeyring, type PeerLaunchApi, type PeerLaunchIncoming, type ServerEvent } from '@agent-hangar/shared';
+import { notifyRulesOf, type AgentKind, type PeerBellKind, type PeerKeyring, type PeerLaunchApi, type PeerLaunchIncoming, type ServerEvent, peerChatAcceptOf, peerLaunchAcceptOf } from '@agent-hangar/shared';
 import { AGENT_ENTRY } from '../agent/entry.ts';
 import type { LiveHub } from '../agent/liveHub.ts';
 import { getSession } from '../db/queries.ts';
@@ -217,6 +217,7 @@ export function bootPeer(p: {
     hasAgent: agentUsable,
     canProcess,
     now,
+    accept: () => ({ launch: peerLaunchAcceptOf(p.home.settings.current), send: peerChatAcceptOf(p.home.settings.current) }),
     onStarted: (e) => relay.onStarted(e),
     control,
   });

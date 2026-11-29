@@ -1,6 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
-import { AGENT_KINDS, isQuietStatus, orchestratorLineage, orchestratorOf, activePersona, voiceOf, codexInjectionOf, notifyRulesOf, opencodeInjectionOf, PRIMARY_ACCOUNT_ID, type AgentKind, type CompatDto, type DeviceStatus, type OpencodeOptionsDto, type ReadinessDto, type ShellHookDto, type WorkspaceTrustDto } from '@agent-hangar/shared';
+import { AGENT_KINDS, isQuietStatus, orchestratorLineage, orchestratorOf, peerLaunchAcceptOf, activePersona, voiceOf, codexInjectionOf, notifyRulesOf, opencodeInjectionOf, PRIMARY_ACCOUNT_ID, type AgentKind, type CompatDto, type DeviceStatus, type OpencodeOptionsDto, type ReadinessDto, type ShellHookDto, type WorkspaceTrustDto } from '@agent-hangar/shared';
 import { AccountAuth } from '../provider/claude-code/config/accountAuth.ts';
 import { AccountStore } from '../config/accounts.ts';
 import { claudeJsonFor, claudeJsonPath } from '../provider/claude-code/config/claudeJson.ts';
@@ -410,6 +410,7 @@ export function bootRuns(
         ...(opencode ? { opencode } : {}),
         // 統括の系譜。ほかの PC はこれで統括の会話を見分け、サイドバーから外す（統括の設定は同期しない）。切っても系譜は残る。
         orchestratorIds: () => orchestratorLineage(orchestratorOf(settings.current.orchestrator)),
+        acceptsLaunch: () => peerLaunchAcceptOf(settings.current),
       }));
       const refresh = (): void => { refreshDeviceStatus({ db, device, collect }); };
       refreshStatus = refresh;

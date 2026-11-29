@@ -167,6 +167,10 @@ export type Settings = {
   peerChatAcceptFromPeers?: boolean;
   /** スマホの会話のページからの送信を受けるか。この PC だけの設定で、同期しない。項目が無いうちは入りとして読む（phoneChatAcceptOf）。 */
   phoneChatAccept?: boolean;
+  /** ほかの PC からの起動を受けるか。この PC だけの設定で、同期しない。項目が無いうちは入りとして読む（peerLaunchAcceptOf）。 */
+  peerLaunchAccept?: boolean;
+  /** スマホからの起動を受けるか。読み方は peerLaunchAccept と同じ（phoneLaunchAcceptOf）。 */
+  phoneLaunchAccept?: boolean;
   /** 外のできごと（#563）を使うか。この PC だけの設定で、同期しない。項目が無いうちは切として読む（eventTriggerOf）。 */
   eventTrigger?: boolean;
   /** AI の英語の返答と思考を、ローカルの PLaMo 翻訳で日本語にして見せるか。この PC だけの設定で、同期しない。項目が無いうちは切として読む（translateEnglishOf）。 */
@@ -289,6 +293,8 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   if (s.opencodeProviderPrep !== undefined) s.opencodeProviderPrep = providerPrepsOf(s.opencodeProviderPrep);
   if (s.peerChatAcceptFromPeers !== undefined && typeof s.peerChatAcceptFromPeers !== 'boolean') delete s.peerChatAcceptFromPeers;
   if (s.phoneChatAccept !== undefined && typeof s.phoneChatAccept !== 'boolean') delete s.phoneChatAccept;
+  if (s.peerLaunchAccept !== undefined && typeof s.peerLaunchAccept !== 'boolean') delete s.peerLaunchAccept;
+  if (s.phoneLaunchAccept !== undefined && typeof s.phoneLaunchAccept !== 'boolean') delete s.phoneLaunchAccept;
   if (s.eventTrigger !== undefined && typeof s.eventTrigger !== 'boolean') delete s.eventTrigger;
   if (s.translateEnglish !== undefined && typeof s.translateEnglish !== 'boolean') delete s.translateEnglish;
   if (s.translateHintDeclined !== undefined && typeof s.translateHintDeclined !== 'boolean') delete s.translateHintDeclined;

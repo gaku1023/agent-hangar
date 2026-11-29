@@ -301,7 +301,9 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
     if (!r.ok) {
       write(sessionId, (s) => {
         // 設定で受け付けない PC には、このあとも送れない。入力欄と確認を閉じ、会話は読めるままにする。
-        const locked = r.reason === 'refused-by-setting' || s.locked;
+        // 停止した会話を再開する頼みの断りは、起動だけを受けない設定のこともある。会話が動き出せば送れるので閉じず、理由を知らせる。
+        const shut = r.reason === 'refused-by-setting' && body.t !== 'resume-send' && body.t !== 'switch-account';
+        const locked = shut || s.locked;
         let done: PeerChatSlice = { ...s, sending: false, locked };
         // 断られた答えの確認は、また押せるようにする。
         if (body.t === 'answer') done = unpick(done, body.askId);
@@ -309,7 +311,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
         // 取り消しが間に合わなかった（もう渡した、または保留に無い）ときは、渡せなかったとは言わない。
         // 中断して渡すの ask-mismatch は、元の PC に確認が出ていて Escape を打たなかったこと（host.ts の rush）。
         const shown = body.t === 'cancel' && r.reason === 'queue-expired' ? 'cancel-late' : body.t === 'rush' && r.reason === 'ask-mismatch' ? 'rush-ask-open' : r.reason;
-        if (!(r.reason === 'refused-by-setting')) done = showNotice(done, shown);
+        if (!shut) done = showNotice(done, shown);
         // 送れなかった文は、入力欄へ戻す（画像も、保存先の名前のまま戻す）。
         return sends ? restoreText(done, text, images) : done;
       });

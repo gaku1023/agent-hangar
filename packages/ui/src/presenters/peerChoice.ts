@@ -9,8 +9,8 @@ import type { PeerDeviceDto } from '@agent-hangar/shared';
 /** 選べるか。ok は選べる、missing はその PC に無い、loggedOut はその PC でログインしていない。 */
 export type PeerItemState = 'ok' | 'missing' | 'loggedOut';
 
-/** PC の印。頼める PC は印を持たない。offline はいま接続できない、outdated は hangar が古い、worker-outdated はクラウドの Worker が古い。 */
-export function peerMark(p: PeerDeviceDto): 'offline' | 'outdated' | 'worker-outdated' | null {
+/** PC の印。頼める PC は印を持たない。offline はいま接続できない、outdated は hangar が古い、worker-outdated はクラウドの Worker が古い、refusing は相手の設定で起動を受けない（この印の PC だけは末尾に置き、選べない）。 */
+export function peerMark(p: PeerDeviceDto): 'offline' | 'outdated' | 'worker-outdated' | 'refusing' | null {
   return p.state === 'ready' ? null : p.state;
 }
 

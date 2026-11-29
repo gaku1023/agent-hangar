@@ -1808,6 +1808,7 @@ describe('入力待ちの知らせ', () => {
       background: () => o.background ?? true,
       show: vi.fn(),
       prune: vi.fn(),
+      waiting: vi.fn(),
       badge: vi.fn(),
       onOpen: (cb: (id: string) => void) => { open = cb; return () => { open = null; }; },
       fireOpen: (id: string) => open?.(id),
@@ -1856,6 +1857,24 @@ describe('入力待ちの知らせ', () => {
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'busy')] });
     expect(n.prune).toHaveBeenCalledTimes(2);
     expect(n.prune).toHaveBeenLastCalledWith({ waiting: [], returning: [], limited: [] });
+  });
+  // 常駐のメニューと印は、入力待ち（バッジを決めるのと同じ waitingSessionIds）の id と題名をRust 側へ渡して作らせる。
+  it('入力待ちの一覧（id と題名）を、読み終えたら 1 回、変わるたびにRust 側へ渡す。同じなら呼ばない', async () => {
+    const n = fakeNotifier();
+    const { wsHandlers } = await started(n, [waitingSession({ live: 'waiting', name: '調べもの' })]);
+    expect(n.waiting).toHaveBeenCalledTimes(1);
+    expect(n.waiting).toHaveBeenLastCalledWith([{ sessionId: 's1', title: '調べもの' }]);
+    wsHandlers[0]!.onEvent({ type: 'session.upsert', session: waitingSession({ live: 'waiting', name: '調べもの' }) });
+    expect(n.waiting).toHaveBeenCalledTimes(1);
+    wsHandlers[0]!.onEvent({ type: 'session.upsert', session: waitingSession({ live: 'waiting', name: '改名' }) });
+    expect(n.waiting).toHaveBeenLastCalledWith([{ sessionId: 's1', title: '改名' }]);
+    wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'busy')] });
+    expect(n.waiting).toHaveBeenLastCalledWith([]);
+  });
+  it('通知を受け取らない設定でも、入力待ちの一覧はRust 側へ渡す', async () => {
+    const n = fakeNotifier();
+    await started(n, [waitingSession({ live: 'waiting' })], false);
+    expect(n.waiting).toHaveBeenLastCalledWith([{ sessionId: 's1', title: expect.any(String) }]);
   });
   it('通知を受け取らない設定でも、残った通知は外す', async () => {
     const n = fakeNotifier();

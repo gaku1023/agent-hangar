@@ -401,6 +401,14 @@ describe('受け付けない設定と、断られた答え', () => {
     expect(t.slice().locked).toBe(true);
   });
 
+  it('止まった会話を起こす頼み（resume-send）が断られたら、閉じずに理由を知らせて文を戻す。起動だけを受けない PC があるため', async () => {
+    const t = await opened(async () => ({ ok: false, reason: 'refused-by-setting' }));
+    t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'resume-send', text: '起こす文', images: [] } });
+    await t.tick();
+    expect(t.slice()).toMatchObject({ locked: false, restore: { text: '起こす文' } });
+    expect(t.slice().notice).not.toBeNull();
+  });
+
   it('答えが refused-by-setting で断られても閉じる', async () => {
     const t = await opened(async () => ({ ok: false, reason: 'refused-by-setting' }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });

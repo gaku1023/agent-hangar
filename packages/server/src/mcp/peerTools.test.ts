@@ -220,6 +220,12 @@ describe('create_session の device', () => {
     expect(await call('create_session', { device: 'Mac' })).not.toHaveProperty('fix');
   });
 
+  it('起動を受けない PC には、頼みを置かずに refused-by-setting で断る', async () => {
+    putPeer({ status: { ...status(), accepts_launch: false } });
+    expect(await call('create_session', { device: 'Mac' })).toMatchObject({ status: 'refused', reason: 'refused-by-setting' });
+    expect((await a.peerLaunch.outbox(0)).launches).toHaveLength(0);
+  });
+
   it('last_seen_at が古ければ device-offline', async () => {
     putPeer({ lastSeen: NOW - PEER_ONLINE_MS - 1 });
     expect(await call('create_session', { device: 'Mac' })).toMatchObject({ status: 'refused', reason: 'device-offline' });

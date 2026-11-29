@@ -15,9 +15,11 @@ type Props = {
   badge?: string;
   /** 題名の下に説明を置く（モデルのチップ。プロバイダーと費用の型を添える）。 */
   stack?: boolean;
+  /** 選べない。薄く出して、押せなくする。 */
+  disabled?: boolean;
 };
 
-export function Choice({ checked, onPick, title, sub, dot, value, danger, small, icon, badge, stack }: Props): ReactNode {
+export function Choice({ checked, onPick, title, sub, dot, value, danger, small, icon, badge, stack, disabled }: Props): ReactNode {
   return (
     <button
       type="button"
@@ -26,6 +28,7 @@ export function Choice({ checked, onPick, title, sub, dot, value, danger, small,
       data-value={value}
       className={`choice ${checked ? 'on' : ''} ${danger ? 'danger' : ''} ${small ? 'sm' : ''} ${stack ? 'stack' : ''}`}
       onClick={onPick}
+      disabled={disabled}
     >
       {dot !== undefined && <span className="acct-dot" style={dot ? { background: dot } : undefined} aria-hidden="true" />}
       {icon !== undefined && <span aria-hidden="true">{icon}</span>}

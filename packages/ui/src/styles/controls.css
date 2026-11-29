@@ -59,6 +59,7 @@
 .listbox-opt[data-active='true'] { background: rgba(255, 255, 255, 0.92); box-shadow: inset 0 1px 0 #ffffff, 0 2px 8px -2px rgba(30, 40, 90, 0.16); }
 .listbox-opt[data-disabled='true'] { cursor: not-allowed; }
 .listbox-opt[data-disabled='true'] > :not(.listbox-tag) { opacity: 0.55; }
+.listbox-opt > * { transition: opacity var(--dur) var(--ease-out); }
 .listbox-opt[data-disabled='true'][data-active='true'] { background: transparent; box-shadow: none; }
 .listbox-opt-main { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
 .listbox-opt-main b { font-weight: 600; }

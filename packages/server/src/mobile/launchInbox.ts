@@ -55,6 +55,8 @@ export type MobileLaunchInboxDeps = {
   dropsDir: string;
   /** 会話を起動する（RunManager.start）。tmux と psmux の違いは RunManager が持つ。 */
   start: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>;
+  /** この PC がスマホからの起動を受けるか（設定 phoneLaunchAccept）。依頼のたびに読み直す。省けば受ける。 */
+  acceptLaunch?: () => boolean;
   /** この PC に場所のある（未解決でない）プロジェクトか。 */
   hasProjectHere: (projectId: string) => boolean;
   /** この PC に登録したアカウントか。 */
@@ -346,6 +348,7 @@ export class MobileLaunchInbox {
     if (!isPayload(p)) return fail('bad-payload');
     opened.p = p;
     if (p.createdAt < this.deps.now() - LAUNCH_TTL_MS - LAUNCH_CLOCK_SLACK_MS) return fail('expired');
+    if (this.deps.acceptLaunch?.() === false) return fail('refused-by-setting');
     if (!p.scratch && (p.projectId === null || !this.deps.hasProjectHere(p.projectId))) return fail('project-missing');
     if (isOpencode(p) || isCodex(p)) {
       if (!this.deps.hasAgent?.(p.agent as MobileAgent)) return fail('agent-missing');

@@ -156,7 +156,10 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
   // 候補が 1 つなら選んだことにし、候補から外れた選択は外す（選び直したプロジェクトに PC が無いなど）。
   const project = sel && !sel.scratch ? (choices.projects.find((p) => p.id === sel.id) ?? null) : null;
   const pcOptions = sel ? (sel.scratch ? choices.scratchDeviceIds : (project?.deviceIds ?? NO_PCS)) : NO_PCS;
-  const pc = pcPicked && pcOptions.includes(pcPicked) ? pcPicked : pcOptions.length === 1 ? pcOptions[0]! : null;
+  // 起動を受けない設定の PC（caps.launch が false）は、候補の末尾に薄く出すだけで、選ばない。
+  const refusing = useMemo(() => new Set(view.feeds.filter((f) => f.caps?.launch === false).map((f) => f.deviceId)), [view]);
+  const usablePcs = pcOptions.filter((d) => !refusing.has(d));
+  const pc = pcPicked && usablePcs.includes(pcPicked) ? pcPicked : usablePcs.length === 1 ? usablePcs[0]! : null;
   const accounts = pc ? choices.accountsOf(pc) : NO_ACCOUNTS;
   const account = acctPicked && accounts.some((a) => a.id === acctPicked) ? acctPicked : accounts.length === 1 ? accounts[0]!.id : null;
   const accountOf = account ? (accounts.find((a) => a.id === account) ?? null) : null;
@@ -350,9 +353,10 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
           title: 'PC',
           body: (
             <PickList label="PC">
-              {pcOptions.map((d) => {
+              {[...usablePcs, ...pcOptions.filter((d) => refusing.has(d))].map((d) => {
                 const n = running.get(d) ?? 0;
-                return <Choice key={d} checked={pc === d} onPick={choose('pc', () => setPcPicked(d))} title={names.get(d) ?? d} sub={n > 0 ? `実行中 ${n}` : undefined} />;
+                const no = refusing.has(d);
+                return <Choice key={d} checked={pc === d} disabled={no} onPick={choose('pc', () => setPcPicked(d))} title={names.get(d) ?? d} sub={no ? '起動を受けない' : n > 0 ? `実行中 ${n}` : undefined} />;
               })}
             </PickList>
           ),

@@ -78,7 +78,7 @@ export const PEER_LAUNCH_OPS = ['launch', 'send', 'stop', 'wake'] as const;
 export type PeerLaunchOp = (typeof PEER_LAUNCH_OPS)[number];
 
 /** 頼まれた PC が起動を断る理由（計画の断る理由のうち、頼まれた PC が決めるもの）。 */
-export const PEER_LAUNCH_REFUSALS = ['project-missing', 'account-missing', 'account-logged-out', 'agent-missing', 'depth-exceeded', 'bad-payload', 'expired', 'launch-failed', 'not-spawned-by-caller'] as const;
+export const PEER_LAUNCH_REFUSALS = ['project-missing', 'account-missing', 'account-logged-out', 'agent-missing', 'depth-exceeded', 'bad-payload', 'expired', 'launch-failed', 'not-spawned-by-caller', 'refused-by-setting'] as const;
 export type PeerLaunchRefusal = (typeof PEER_LAUNCH_REFUSALS)[number];
 
 /** 頼みへの答え（封の中身）。 */

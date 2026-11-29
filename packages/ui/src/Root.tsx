@@ -82,6 +82,8 @@ import { editorName, presentEditorMissing } from './presenters/editor.ts';
 import { EditorMissing } from './views/EditorMissing.tsx';
 import { PromptAssistContext, type PromptAssist } from './views/primitives/promptAssist.ts';
 import { EventHookApiContext, type EventHookApi } from './views/eventHookApi.ts';
+import { ResidentContext } from './views/residentApi.ts';
+import type { ResidentBridge } from './runtime/resident.ts';
 import { TranslateContext, type TranslateApi } from './views/translateMsg.tsx';
 import { ToastStack } from './views/ToastStack.tsx';
 import { useNow } from './views/primitives/useNow.ts';
@@ -105,7 +107,7 @@ function useTerminalHost(host: TerminalHost): void {
 /** 画面全体を読み直す。試験は偽物を渡す。 */
 const reloadPage = () => location.reload();
 
-export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: TerminalHost; reload?: () => void }) {
+export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: TerminalHost; reload?: () => void; resident?: ResidentBridge | null }) {
   const rt = props.runtime;
   const reload = props.reload ?? reloadPage;
   const { state, store } = useRuntime(rt);
@@ -607,6 +609,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
           <PaneOfContext.Provider value={paneOf}>
           <PromptAssistContext.Provider value={promptAssist}>
            <EventHookApiContext.Provider value={eventHookApi}>
+           <ResidentContext.Provider value={props.resident ?? null}>
            <TranslateContext.Provider value={translateApi}>
             <LanguageRoot language={storeLanguage(store)}>
               <EditorNameRoot name={editorName(store.settings)}>
@@ -614,6 +617,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
               </EditorNameRoot>
             </LanguageRoot>
            </TranslateContext.Provider>
+           </ResidentContext.Provider>
            </EventHookApiContext.Provider>
           </PromptAssistContext.Provider>
           </PaneOfContext.Provider>

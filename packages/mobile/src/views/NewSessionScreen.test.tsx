@@ -503,3 +503,24 @@ describe('accountUsageSub', () => {
     expect(accountUsageSub({ fiveHour: null, sevenDay: null })).toBeUndefined();
   });
 });
+
+describe('起動を受けない PC', () => {
+  const closedMini = (): MobileFeed[] => twoPcs().map((f) => (f.deviceId === 'pc-2' ? { ...f, caps: { ...f.caps!, launch: false as const } } : f));
+
+  it('PC の候補の末尾に薄く出し、押せない。受ける PC が 1 台なら、それを選んだことにする', async () => {
+    await setup(closedMini());
+    pick('プロジェクト', /project-a/);
+    const options = within(group('PC')).getAllByRole('radio');
+    expect(options.map((o) => o.textContent)).toEqual([expect.stringContaining('Mac'), 'Mini起動を受けない']);
+    expect(options[0]).toHaveAttribute('aria-checked', 'true');
+    expect(options[1]).toBeDisabled();
+  });
+
+  it('受けない PC にしか無いプロジェクトは、PC が選ばれないまま始められない', async () => {
+    await setup(closedMini());
+    pick('プロジェクト', /project-b/);
+    expect(chipOf('PC')!.textContent).toBe('PC');
+    expect(screen.getByRole('button', { name: /選んでください/ })).toBeDisabled();
+    expect(within(group('PC')).getByRole('radio', { name: /Mini/ })).toBeDisabled();
+  });
+});

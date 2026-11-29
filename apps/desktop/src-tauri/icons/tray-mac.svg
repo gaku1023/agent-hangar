@@ -1,0 +1,9 @@
+<!-- macOS のメニューバー用。黒と透明だけで描く（template image）。直したら scripts/tray-icons.mjs で PNG を作り直す。 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 22 22">
+  <mask id="prompt" maskUnits="userSpaceOnUse" x="0" y="0" width="22" height="22">
+    <rect width="22" height="22" fill="#fff"/>
+    <path d="M6 12.5l2.6 2.3L6 17.1M11.2 17.1h4.4" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </mask>
+  <path d="M9 3.2a2 2 0 1 1 2 2v1L3.8 10M11 6.2L18.2 10" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="2.5" y="9.6" width="17" height="10.4" rx="2.2" fill="#000" mask="url(#prompt)"/>
+</svg>

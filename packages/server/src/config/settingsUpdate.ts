@@ -22,6 +22,8 @@ export type SettingsUpdateDeps = {
   publishConfigSync: (s: Settings) => void;
   /** opencodeEnabled などエージェントの入り切りと phoneChatAccept の欄が来たとき。スマホの一覧（受信箱の素）の中身が変わるので、作り直させる。 */
   onOpencodeEnabled?: () => void;
+  /** peerLaunchAccept の欄が来たとき。 */
+  onPeerLaunchAccept?: () => void;
   /** orchestrator の欄が来たとき。統括の keeperが、入り切りとモデルの変更を受けて起動する・止まる。 */
   onOrchestrator?: () => void;
   /** voice の欄が来たとき。声のサービスが、聞く状態と語彙のヒントを合わせる。 */
@@ -43,7 +45,9 @@ export function applySettingsPatch(deps: SettingsUpdateDeps, patch: Partial<Sett
   if (patch.codexPath !== undefined || patch.opencodePath !== undefined) setAgentBinPaths(settings);
   if (patch.summaryHourlyCap !== undefined) deps.onSummaryCap();
   // スマホから会話に入力する（phoneChatAccept）も、受信箱の素の caps.chat の input に載るので作り直させる。
-  if (ENABLED_KEYS.some((k) => patch[k] !== undefined) || patch.phoneChatAccept !== undefined) deps.onOpencodeEnabled?.();
+  if (ENABLED_KEYS.some((k) => patch[k] !== undefined) || patch.phoneChatAccept !== undefined || patch.phoneLaunchAccept !== undefined) deps.onOpencodeEnabled?.();
+  // ほかの PC からの起動を受けるかは PC の様子に載るので、すぐ書き直して同期に載せる。
+  if (patch.peerLaunchAccept !== undefined) deps.onPeerLaunchAccept?.();
   if (patch.orchestrator !== undefined) deps.onOrchestrator?.();
   if (patch.voice !== undefined) deps.onVoice?.();
   deps.publishConfigSync(settings);

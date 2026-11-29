@@ -33,6 +33,13 @@ export const peerChatAcceptOf = (s: { peerChatAcceptFromPeers?: boolean }): bool
  * PC どうしの peerChatAcceptFromPeers とは分ける。この PC だけの設定で、設定の同期には載せない。項目が無いときは受ける（既定は入り）。
  */
 export const phoneChatAcceptOf = (s: { phoneChatAccept?: boolean }): boolean => s.phoneChatAccept !== false;
+/**
+ * 起動を受けるか（設定 peerLaunchAccept はほかの PC から、phoneLaunchAccept はスマホから）。
+ * 切なら、新しい会話の起動、「今すぐ試す」、止まった会話の再開（再開して送る、アカウントの切り替え）を断る。停止と、動いている会話への送信は縛らない。
+ * どちらもこの PC だけの設定で、同期しない。項目が無いときは受ける（既定は入り）。
+ */
+export const peerLaunchAcceptOf = (s: { peerLaunchAccept?: boolean }): boolean => s.peerLaunchAccept !== false;
+export const phoneLaunchAcceptOf = (s: { phoneLaunchAccept?: boolean }): boolean => s.phoneLaunchAccept !== false;
 
 // ---- 型 ----
 

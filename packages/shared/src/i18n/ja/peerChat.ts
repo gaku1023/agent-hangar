@@ -67,7 +67,7 @@ export const peerChatJa: AreaDictionary<typeof peerChatKeys> = {
   'peerChat.toast.answerFailed': '{name} が答えを受信しませんでした',
   'peerChat.toast.open': '開く',
   'peerChat.refusal.offline': '{device} に接続できません',
-  'peerChat.refusal.refusedBySetting': '{device} は、他の PC からの操作を受け付けない設定です',
+  'peerChat.refusal.refusedBySetting': '{device} は、この操作を受け付けない設定です',
   'peerChat.refusal.notClaude': 'Claude Code の会話ではないため送れません',
   'peerChat.refusal.sessionUnknown': '{device} にこの会話が見つかりません',
   'peerChat.refusal.expired': '送信の期限が切れました。もう一度送ってください',

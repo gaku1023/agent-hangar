@@ -67,7 +67,7 @@ export const peerChatEn: AreaDictionary<typeof peerChatKeys> = {
   'peerChat.toast.answerFailed': "Your answer in {name} didn't go through",
   'peerChat.toast.open': 'Open',
   'peerChat.refusal.offline': '{device} is not connected',
-  'peerChat.refusal.refusedBySetting': '{device} is set not to accept actions from other computers',
+  'peerChat.refusal.refusedBySetting': '{device} is set not to accept this action',
   'peerChat.refusal.notClaude': 'This is not a Claude Code conversation, so it cannot be sent to',
   'peerChat.refusal.sessionUnknown': 'Conversation not found on {device}',
   'peerChat.refusal.expired': 'The request expired. Send it again',

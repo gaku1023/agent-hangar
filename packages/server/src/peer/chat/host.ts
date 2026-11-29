@@ -395,6 +395,8 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     // この PC が会話の所有者でなければ（ほかの PC で動いている、続きが新しい、本文が無い、引き継がれた）、この PC の古いコピーを見せも動かしもしない。
     if (session.lock || session.newerElsewhere || session.remoteOnly || session.takenOver) return refuse(op.t === 'resume-send' || op.t === 'switch-account' ? 'resume-failed' : 'session-unknown');
     if (SENDING.has(op.t) && !deps.acceptFrom(sender.kind)) return refuse('refused-by-setting');
+    // 止まっている会話を起こす頼みは、起動の受け付けにも従う。
+    if ((op.t === 'resume-send' || op.t === 'switch-account') && !deps.run(sessionId) && deps.acceptLaunchFrom?.(sender.kind) === false) return refuse('refused-by-setting');
     // スマホからは、まず文だけを受ける（画像は、受信箱の素の caps に印を載せてから足す）。
     if (sender.kind === 'phone' && (op.t === 'send' || op.t === 'resume-send') && op.images.length > 0) return refuse('too-large');
     const from: PeerChatDevice = { deviceId: fromId, deviceName: sender.name ?? deps.deviceName(fromId) };

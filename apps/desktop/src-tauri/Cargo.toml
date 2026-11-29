@@ -22,7 +22,12 @@ boot-probe = []
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2.11.5", features = [] }
+tauri = { version = "2.11.5", features = ["tray-icon"] }
+# ログイン時の起動（src/resident.rs）。macOS は LaunchAgent、Windows は HKCU の Run に登録する。
+# ページからはプラグインの JS の命令を呼ばせず、resident_set だけを呼ばせる。
+tauri-plugin-autostart = "2"
+# Windows のログイン項目を HKCU に固定するため、プラグインの下の auto-launch を直に使う（resident::windows_login_builder）。
+auto-launch = "0.6"
 tauri-plugin-deep-link = "2.4.10"
 # プロジェクトを作るダイアログの「ほかの場所を選ぶ…」で、macOS のフォルダ選択を開く（lib.rs の pick_folder）。
 # ページからは pick_folder の命令だけを呼ばせ、プラグインの JS の権限は与えない。

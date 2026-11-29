@@ -3,6 +3,9 @@ dist/
 coverage/
 *.tsbuildinfo
 .DS_Store
+# BSD の sed で `-i -e` と打つと残る控え。
+*.ts-e
+*.tsx-e
 apps/desktop/server-dist/*
 !apps/desktop/server-dist/.gitkeep
 apps/desktop/src-tauri/target/

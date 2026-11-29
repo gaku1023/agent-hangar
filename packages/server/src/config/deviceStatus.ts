@@ -26,6 +26,8 @@ export type StatusSources = {
   opencode?: () => OpencodeOptionsDto | null;
   /** この PC が宿主になった統括の系譜（設定の orchestrator の sessionId と history）。省けば載せない。 */
   orchestratorIds?: () => readonly string[];
+  /** 別の PC からの起動を受けるか（設定 peerLaunchAccept）。省けば受ける。 */
+  acceptsLaunch?: () => boolean;
   /** SSH のシェルタブの宛先に要る様子。省けば載せない。 */
   ssh?: () => DeviceSshStatus | null;
   /** Tailscale の IPv4（100.64.0.0/10）。省けば載せない。 */
@@ -85,6 +87,7 @@ export function collectDeviceStatus(s: StatusSources): DeviceStatus {
     ...(ssh ? { ssh } : {}),
     ...(tailnetIps.length > 0 ? { tailnet_ips: tailnetIps } : {}),
     peer_chat_agents: [...PEER_CHAT_AGENT_PROVIDERS],
+    ...(s.acceptsLaunch?.() === false ? { accepts_launch: false as const } : {}),
   };
 }
 
@@ -255,6 +258,7 @@ export function liveStatusSources(o: {
   opencode?: () => OpencodeOptionsDto | null;
   /** 統括の系譜（設定の orchestrator から）。 */
   orchestratorIds?: () => readonly string[];
+  acceptsLaunch?: () => boolean;
   /** hangar が使う tmux（Windows は psmux）の絶対パス。設定の tmuxPath。 */
   tmuxPath?: () => string | null;
   /** DefaultShell の読み口（試験で差し替える）。 */
@@ -286,5 +290,6 @@ export function liveStatusSources(o: {
     version: o.version,
     ...(o.opencode ? { opencode: o.opencode } : {}),
     ...(o.orchestratorIds ? { orchestratorIds: o.orchestratorIds } : {}),
+    ...(o.acceptsLaunch ? { acceptsLaunch: o.acceptsLaunch } : {}),
   };
 }

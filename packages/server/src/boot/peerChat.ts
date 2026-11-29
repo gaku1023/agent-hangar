@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { PRIMARY_ACCOUNT_ID, peerChatAcceptOf, phoneChatAcceptOf, type PeerChatBellAsk, type PeerChatBellReply, type SessionDto } from '@agent-hangar/shared';
+import { PRIMARY_ACCOUNT_ID, peerChatAcceptOf, peerLaunchAcceptOf, phoneChatAcceptOf, phoneLaunchAcceptOf, type PeerChatBellAsk, type PeerChatBellReply, type SessionDto } from '@agent-hangar/shared';
 import type { AgentAskPort } from '../agent/pendingAsk.ts';
 import type { LiveHub } from '../agent/liveHub.ts';
 import { onRowChange } from '../db/notify.ts';
@@ -106,6 +106,7 @@ export function bootPeerChat(p: {
     now,
     ring: async () => link()?.ring() ?? null,
     acceptFrom: (kind) => (kind === 'phone' ? phoneChatAcceptOf(p.home.settings.current) : peerChatAcceptOf(p.home.settings.current)),
+    acceptLaunchFrom: (kind) => (kind === 'phone' ? phoneLaunchAcceptOf(p.home.settings.current) : peerLaunchAcceptOf(p.home.settings.current)),
     deviceName: (id) => (deviceName.get(id) as { name: string } | undefined)?.name ?? id.slice(0, 8),
     session: (sessionId): HostSession | null => {
       const s = sessionOf(sessionId);

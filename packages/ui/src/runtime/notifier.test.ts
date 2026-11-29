@@ -5,6 +5,20 @@ function doc(visible: boolean, focused: boolean) {
   return { visibilityState: visible ? 'visible' : 'hidden', hasFocus: () => focused };
 }
 
+describe('デスクトップの常駐の入力待ち', () => {
+  it('入力待ちの一覧をRust 側の resident_waiting へ渡す。失敗は握る', async () => {
+    const invoke = vi.fn(async () => { throw new Error('unknown command'); });
+    const n = createDesktopNotifier({ __TAURI_INTERNALS__: { invoke }, document: { visibilityState: 'visible', hasFocus: () => true } });
+    n.waiting?.([{ sessionId: 's1', title: '題名' }]);
+    expect(invoke).toHaveBeenCalledWith('resident_waiting', { items: [{ sessionId: 's1', title: '題名' }] });
+    await Promise.resolve();
+  });
+  it('ブラウザの notifier は持たない', () => {
+    const n = createBrowserNotifier({ navigator: {}, document: { visibilityState: 'visible', hasFocus: () => true }, focus: () => {} });
+    expect(n.waiting).toBeUndefined();
+  });
+});
+
 describe('デスクトップの通知', () => {
   function env(over: Partial<DesktopEnv> = {}) {
     const invoke = vi.fn(async (cmd: string) => (cmd === 'notify_request' ? true : cmd === 'notify_status' ? 'denied' : null));

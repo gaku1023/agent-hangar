@@ -35,7 +35,7 @@ const started = (sessionId: string): LaunchResult => ({ run: { id: 'run-1', sess
 
 const ACCOUNTS: Record<string, PeerAccount> = { 'claude-code:work': { id: 'acc-work', loggedIn: true }, 'claude-code:out': { id: 'acc-out', loggedIn: false }, 'codex:cx': { id: 'acc-cx', loggedIn: true } };
 
-async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; ownRing?: PeerKeyring; canProcess?: () => boolean; db?: ReturnType<typeof openDb>; hasAgent?: PeerLaunchInboxDeps['hasAgent']; control?: PeerLaunchInboxDeps['control']; onStarted?: PeerLaunchInboxDeps['onStarted'] } = {}) {
+async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; ownRing?: PeerKeyring; canProcess?: () => boolean; db?: ReturnType<typeof openDb>; hasAgent?: PeerLaunchInboxDeps['hasAgent']; control?: PeerLaunchInboxDeps['control']; onStarted?: PeerLaunchInboxDeps['onStarted']; accept?: PeerLaunchInboxDeps['accept'] } = {}) {
   const db = o.db ?? openDb(':memory:');
   const key = randomEpochKey();
   const callerRing = await ringOf({ 1: key }, 1);
@@ -54,6 +54,7 @@ async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<La
     canProcess: o.canProcess ?? (() => true),
     now: () => now,
     ...(o.control ? { control: o.control } : {}),
+    ...(o.accept ? { accept: o.accept } : {}),
     ...(o.onStarted ? { onStarted: o.onStarted } : {}),
   });
   /** pc-a が頼みを置き、pc-b の pull で到着する形を返す。 */
@@ -375,5 +376,54 @@ describe('PeerLaunchInbox', () => {
     const db = openDb(':memory:');
     expect((db.prepare("select name from pragma_table_info('peer_launches')").all() as { name: string }[]).map((r) => r.name)).toEqual(['id', 'from_device', 'handled_at', 'result', 'sealed_answer', 'ok', 'answered', 'session_id', 'parent_session_id']);
     void upsertShared;
+  });
+});
+
+describe('PeerLaunchInbox: 受ける側の設定', () => {
+  const noLaunch = () => ({ launch: false, send: true });
+
+  it('起動を受けない設定なら、起こさずに refused-by-setting と答え、結び付きを作らない', async () => {
+    const { db, inbox, post, start, answerOf } = await setup({ accept: noLaunch });
+    await inbox.receive(await post('l1', request()));
+    await inbox.receive(await post('l2', request({ parentSessionId: '' })));
+    expect(start).not.toHaveBeenCalled();
+    expect(await answerOf('l1')).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(await answerOf('l2')).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(db.prepare('select result from peer_launches where id = ?').get('l1')).toEqual({ result: 'refused-by-setting' });
+  });
+
+  it('起動を受けない設定なら wake も断る。stop と send は通る', async () => {
+    const control = { send: vi.fn(async () => {}), stop: vi.fn(), wake: vi.fn() };
+    const { db, inbox, post, answerOf } = await setup({ accept: noLaunch, control });
+    recordSpawn(db, 'pc-b', 's-child', 'parent-1', T0, { parentDeviceId: 'pc-a' });
+    await inbox.receive(await post('w1', request({ op: 'wake', targetSessionId: 's-child', parentSessionId: '', prompt: '' })));
+    expect(await answerOf('w1')).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(control.wake).not.toHaveBeenCalled();
+    await inbox.receive(await post('s1', request({ op: 'send', targetSessionId: 's-child', prompt: '続けて' })));
+    await inbox.receive(await post('k1', request({ op: 'stop', targetSessionId: 's-child', prompt: '' })));
+    expect(control.send).toHaveBeenCalledWith('s-child', '続けて');
+    expect(control.stop).toHaveBeenCalledWith('s-child');
+  });
+
+  it('送信を受けない設定なら send を断る。起動と stop は通る', async () => {
+    const control = { send: vi.fn(async () => {}), stop: vi.fn() };
+    const { db, inbox, post, start, answerOf } = await setup({ accept: () => ({ launch: true, send: false }), control });
+    recordSpawn(db, 'pc-b', 's-child', 'parent-1', T0, { parentDeviceId: 'pc-a' });
+    await inbox.receive(await post('s1', request({ op: 'send', targetSessionId: 's-child', prompt: '続けて' })));
+    expect(await answerOf('s1')).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(control.send).not.toHaveBeenCalled();
+    await inbox.receive(await post('k1', request({ op: 'stop', targetSessionId: 's-child', prompt: '' })));
+    expect(control.stop).toHaveBeenCalled();
+    await inbox.receive(await post('l1', request()));
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('設定は頼みのたびに読み直す', async () => {
+    let launch = false;
+    const { inbox, post, start } = await setup({ accept: () => ({ launch, send: true }) });
+    await inbox.receive(await post('l1', request()));
+    launch = true;
+    await inbox.receive(await post('l2', request()));
+    expect(start).toHaveBeenCalledTimes(1);
   });
 });

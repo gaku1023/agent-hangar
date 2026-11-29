@@ -169,6 +169,7 @@ export function bootHttp(p: {
     // 統括の入り切りとモデルの変更を、keeper が受けて起動する・止まる。
     // 系譜が変わったら、devices の自分の行の様子に載せ直す（ほかの PC がサイドバーから外すため）。
     onOrchestrator: () => { orchestrator.apply(); runs.refreshStatus(); },
+    onPeerLaunchAccept: () => { runs.refreshStatus(); },
     onVoice: () => { voice.onSettingsChanged(); },
   }, patch);
   // 実行中の一覧にある、その会話（hangar の id）のいまの status。動いていなければ null。

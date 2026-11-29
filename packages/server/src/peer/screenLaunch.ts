@@ -26,7 +26,7 @@ function stateOf(p: PeerDeviceStatus, deps: RouteDeps, now: number): PeerDeviceD
   if (!deps.workerOk()) return 'worker-outdated';
   if (p.outdated || (deps.version !== undefined && !versionAtLeast(p.status?.hangar_version, deps.version))) return 'outdated';
   const route = choosePeerRoute(p, deps, now);
-  if (!('refuse' in route)) return 'ready';
+  if (!('refuse' in route)) return p.status?.accepts_launch === false ? 'refusing' : 'ready';
   return route.refuse === 'device-outdated' ? 'outdated' : route.refuse === 'worker-outdated' ? 'worker-outdated' : 'offline';
 }
 
@@ -78,6 +78,7 @@ export async function launchFromScreen(deps: ScreenLaunchDeps, body: PeerLaunchB
   const launchRefusal = (reason: PeerLaunchRefusal, p: PeerDeviceStatus, detail?: string) => refuse(reason, p.name, screenRefusalText(lang(), { device: p.name, reason, ...(detail ? { detail } : {}) }));
   if (!peer) return refuse('device-unknown', body.device, render(lang(), msg('mcp.device.unknown', { device: body.device.slice(0, 40), names })));
   const state = stateOf(peer, deps.peer, now);
+  if (state === 'refusing') return launchRefusal('refused-by-setting', peer);
   if (state !== 'ready') {
     const reason: PeerCallRefusal = state === 'outdated' ? 'device-outdated' : state === 'worker-outdated' ? 'worker-outdated' : 'device-offline';
     return refuse(reason, peer.name, render(lang(), peerRefusalMessage(reason, peer.name, deps.peer)));
