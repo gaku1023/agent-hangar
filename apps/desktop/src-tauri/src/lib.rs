@@ -2460,40 +2460,42 @@ fn respawn_server(app: AppHandle) {
 }
 
 /// ログイン項目を入れる、または外す。外すのは、登録されているときだけ（何も無いのに外して失敗しない）。
-fn set_login_item(app: &AppHandle, on: bool) -> Result<(), String> {
-    // Windows は、プラグインの既定（昇格すると HKLM に書く）を避け、HKCU の Run に固定した自前の登録を使う。
-    #[cfg(windows)]
-    {
-        let _ = app;
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let login = resident::windows_login_builder(&exe.display().to_string())
-            .build()
-            .map_err(|e| e.to_string())?;
-        return if on {
-            login.enable().map_err(|e| e.to_string())
-        } else if login.is_enabled().unwrap_or(false) {
-            match login.disable() {
-                Err(auto_launch::Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
-                    Ok(())
-                }
-                r => r.map_err(|e| e.to_string()),
-            }
-        } else {
-            Ok(())
-        };
-    }
-    #[cfg(not(windows))]
-    {
-        use tauri_plugin_autostart::ManagerExt;
-        let login = app.autolaunch();
-        if on {
-            login.enable().map_err(|e| e.to_string())
-        } else if login.is_enabled().unwrap_or(false) {
-            login.disable().map_err(|e| e.to_string())
-        } else {
-            Ok(())
+/// Windows は、プラグインの既定（昇格すると HKLM に書く）を避け、HKCU の Run に固定した自前の登録を使う。
+#[cfg(windows)]
+fn set_login_item(_app: &AppHandle, on: bool) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let login = resident::windows_login_builder(&exe.display().to_string())
+        .build()
+        .map_err(|e| e.to_string())?;
+    if on {
+        login.enable().map_err(|e| e.to_string())
+    } else if login.is_enabled().unwrap_or(false) {
+        match login.disable() {
+            Err(auto_launch::Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            r => r.map_err(|e| e.to_string()),
         }
+    } else {
+        Ok(())
     }
+}
+
+#[cfg(target_os = "macos")]
+fn set_login_item(app: &AppHandle, on: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let login = app.autolaunch();
+    if on {
+        login.enable().map_err(|e| e.to_string())
+    } else if login.is_enabled().unwrap_or(false) {
+        login.disable().map_err(|e| e.to_string())
+    } else {
+        Ok(())
+    }
+}
+
+/// 配布しない OS（試験の Linux の build）では登録しない。
+#[cfg(not(any(windows, target_os = "macos")))]
+fn set_login_item(_app: &AppHandle, _on: bool) -> Result<(), String> {
+    Err("open at login is supported on Windows and macOS only".to_string())
 }
 
 /// トレイのアイコン。入力待ちがあれば印を足す。
@@ -2783,18 +2785,20 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
         second_launch(app, &args)
     }));
+    // ログイン時の起動。macOS は LaunchAgent に `--hidden` を付けて登録する（Windows は set_login_item が自分で書く）。
+    // 登録は resident_set だけが行い、頁にはプラグインの JS の命令を与えない。
+    // `macos_launcher` は macOS にしか無いので、プラグインごと macOS に限る。
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(
+        tauri_plugin_autostart::Builder::new()
+            .app_name(resident::LOGIN_ITEM_NAME)
+            .args([resident::HIDDEN_ARG])
+            .macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent)
+            .build(),
+    );
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
-        // ログイン時の起動。macOS は LaunchAgent、Windows は HKCU の Run に、`--hidden` を付けて登録する。
-        // 登録は resident_set だけが行い、頁にはプラグインの JS の命令を与えない。
-        .plugin(
-            tauri_plugin_autostart::Builder::new()
-                .app_name(resident::LOGIN_ITEM_NAME)
-                .args([resident::HIDDEN_ARG])
-                .macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent)
-                .build(),
-        )
         // 自動更新。目録の URL と公開鍵は tauri.conf.json の plugins.updater にあり、頁からは変えられない。
         // プラグインの JS の命令は capabilities で与えず、頁は上の update_* の 4 つだけを呼ぶ。
         .plugin(tauri_plugin_updater::Builder::new().build())
