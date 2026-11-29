@@ -2606,7 +2606,9 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
         });
     }
     if let Some(img) = tray_image(app, !items.is_empty()) {
-        builder = builder.icon(img).icon_as_template(cfg!(target_os = "macos"));
+        builder = builder
+            .icon(img)
+            .icon_as_template(cfg!(target_os = "macos"));
     }
     builder.build(app).map_err(|e| e.to_string())?;
     refresh_tray(app);
