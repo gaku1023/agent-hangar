@@ -17,6 +17,8 @@ export type SearchQuery = Omit<SearchParamsDto, 'since'> & { days?: number };
 export type RuntimeEvent =
   // ws.close は時刻を運ぶ。Mediator は純粋な遷移なので、いつ切れたかを自分では測れない。
   | { type: 'ws.open' } | { type: 'ws.close'; at: number } | { type: 'hash.changed'; route: Route; moved?: number; /** 履歴の段が動いた後の、戻れるか・進めるか。runtime が URL の変化を受けたときだけ添える。 */ history?: { back: boolean; forward: boolean } }
+  // 今すぐ試すの送信の結果。device は、別の PC で再開したときの PC の名前。
+  | { type: 'tryNow.done'; sessionId: string; device?: string } | { type: 'tryNow.failed'; sessionId: string; message: string }
   | { type: 'api.failed'; message: string; holdMs?: number; /** あれば、トーストに「エージェントで調査…」を付ける。 */ investigate?: InvestigateContext } | { type: 'search.done'; params: SearchParamsDto }
   | { type: 'peerAnswer.failed'; sessionId: string }
   | { type: 'peerAnswer.delivered'; sessionId: string }
@@ -112,6 +114,7 @@ export type Effect =
   | { kind: 'api.launch'; params: LaunchParams } | { kind: 'api.peerLaunch'; body: PeerLaunchBody } | { kind: 'api.peerStop'; sessionId: string } | { kind: 'api.resume'; sessionId: string; stray?: ResumeStray; prepKey?: string }
   // 起動した後にコンテキストが足りなかった会話のローカルのモデルを整え直す。進みは prepKey の鍵の launch.prep で届き、結果は contextShort.done か contextShort.failed で返る。
   | { kind: 'api.fixContextShort'; sessionId: string; prepKey: string }
+  | { kind: 'api.tryNow'; sessionId: string }
   | { kind: 'api.attach'; sessionId: string } | { kind: 'api.adopt'; sessionId: string }
   // まとめて再開（中断の群）の 1 本。起きても画面は移さず、結果は resumeQueue.done か resumeQueue.failed で返る。
   | { kind: 'api.resumeQueued'; sessionId: string; stray?: ResumeStray }
@@ -381,6 +384,8 @@ export type State = {
   launchPrep: LaunchPrepMark | null;
   /** 起動した後にコンテキストが足りなかった会話の右下の通知カード（opencode.contextShort）。同じ会話は 1 枚で、古いものが先。 */
   contextShorts: ContextShort[];
+  /** 今すぐ試すの、会話ごとの送信の状態（mediator/tryNow.ts）。押した順。 */
+  tryNows: TryNow[];
   /** 起動した後にモデルが見つからなかった会話の右下の通知カード（opencode.modelMissing）。同じ会話は 1 枚で、古いものが先。 */
   modelMissings: ModelMissing[];
   /**
@@ -524,3 +529,5 @@ export type State = {
   resumeQueue: ResumeQueue;
 };
 export type Step = { state: State; effects: Effect[] };
+/** 今すぐ試すの 1 件。pausedAt は押した時点の Paused の時刻、device は別の PC で再開したときの名前、message は失敗の理由、cardClosed は右下のカードを下げたこと。 */
+export type TryNow = { sessionId: string; pausedAt: number | null; phase: 'sending' | 'sent' | 'failed'; device: string | null; message: string | null; cardClosed: boolean };

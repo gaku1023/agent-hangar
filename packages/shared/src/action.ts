@@ -168,8 +168,9 @@ export type UiAction =
   | { type: 'session.delete'; id: SessionId }
   // MCP の削除の依頼への答え（#547）。approve は承認、reject は残す、dismiss は消せなかった行を閉じる。
   // 定期の実行（#549）。画面の正は後から到着する schedules.update である。
-  // Paused の会話を今すぐ再開する。止まっていれば再開し、理由を入力として渡して、Active にする。
-  | { type: 'session.tryNow'; id: SessionId }
+  // Paused の会話を今すぐ再開する。止まっていれば再開し、理由を入力として渡して、Active にする。画面は移さない。
+  // tryNow.dismiss は、その結果のカードを下げる。
+  | { type: 'session.tryNow'; id: SessionId } | { type: 'tryNow.dismiss'; sessionId: SessionId }
   // place があるときは、先にそのフォルダをプロジェクトに登録し（新しいセッションの起動と同じ道筋）、その id を新しい会話の送り先の projectId にして送る。
   | { type: 'schedule.create'; input: ScheduleInput; place?: ProjectPlace } | { type: 'schedule.update'; id: string; patch: SchedulePatch; place?: ProjectPlace }
   | { type: 'schedule.delete'; id: string } | { type: 'schedule.run'; id: string }

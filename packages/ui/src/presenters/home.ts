@@ -4,7 +4,7 @@ import { asideFree, asideHead, asideOf } from '../lib/aside.ts';
 import { presentGitChip, type GitChipProps } from './git.ts';
 import { permissionToolLabel, setupGuidePrompt, candidateDaysLeft, isReturnOn, isReturnTime, limitKindText, liveWithLimit, overdueDays, quietLive, resetAtText, returnDue, returnPastMinutes, stopReasonOf, type CandidateSource, type UiAction, type LiveStatus, type AgentIconKind, type PermissionAskDto, type ProjectStatus, type SessionDto, type StopReason, type Translate } from '@agent-hangar/shared';
 import { SEARCH_STEP, usesServerSearch } from '../mediator/screen.ts';
-import type { State } from '../mediator/types.ts';
+import type { State, TryNow } from '../mediator/types.ts';
 import type { IconName } from '../views/primitives/Icon.tsx';
 import type { OverlapProps } from './overlap.ts';
 import { rowAgent } from './agentIcon.ts';
@@ -61,7 +61,7 @@ export type RunningCard = { id: string; name: string; live: LiveStatus | null; a
  * 動いているセッションは入力待ちか実行中のカードに出るので、ここには重ねない。
  * Paused は休みになっても止めない（parked にならない）ので、Claude が残っている間は実行中のカードに出て、ここには出ない。
  */
-export type ReturnCard = { id: string; name: string; projectName: string | null; reason: string; returnOn: string | null; returnTime: string | null; overdueDays: number | null; due: boolean; pastMin: number | null };
+export type ReturnCard = { id: string; name: string; projectName: string | null; reason: string; returnOn: string | null; returnTime: string | null; overdueDays: number | null; due: boolean; pastMin: number | null; /** 今すぐ試すの送信中か失敗。 */ send?: 'sending' | 'failed' };
 /** 確かめるの行のうち、TODO の完了の候補。押すとそのプロジェクトへ移る。 */
 export type TodoConfirmCard = { kind: 'todo'; id: string; text: string; projectId: string; projectName: string; sessionName: string; ago: string; note: string };
 /**
@@ -123,7 +123,9 @@ export function returnsNow(store: Store, s: SessionDto, now: number, alive: Set<
  * 今日戻るのカードの並び。ホームのバナーが読む。ヘッダーの注意（presenters/notices.ts）には入れない（2026-10-13 の決定、9a）。
  * alive は hangar の run が生きているセッションで、生きているものは出さない。
  */
-export function returningCards(store: Store, now: number, alive: Set<string> = runningSessionIds(store)): ReturnCard[] {
+export function returningCards(store: Store, now: number, alive: Set<string> = runningSessionIds(store), tryNows: TryNow[] = []): ReturnCard[] {
+  // 今すぐ試すの結果は、押した時点の Paused の間だけ行に効かせる。
+  const tried = (s: SessionDto) => tryNows.find((x) => x.sessionId === s.id && s.state?.status === 'paused' && (s.state.setAt ?? null) === x.pausedAt)?.phase;
   const tr = translatorOf(store);
   const name = (s: SessionDto) => s.name ?? tr('common.label.noName');
   const projectName = (s: SessionDto) => (s.projectId && store.projects[s.projectId] ? projectDisplayName(store.projects[s.projectId]!, tr) : null);
@@ -132,18 +134,20 @@ export function returningCards(store: Store, now: number, alive: Set<string> = r
   const keyOf = (s: SessionDto) => returnKey({ returnOn: s.state?.returnOn ?? null, returnTime: s.state?.returnTime ?? null });
   // 戻るカードは Paused だけなので、集計の並び（hotSessions）から取得する。
   return hotSessions(store.sessions)
-    .filter((s) => returnsNow(store, s, now, alive))
+    // 送信中の行は、再開した会話が作業中になっても残す。送れた行は、状態の更新が到着する前に消す。
+    .filter((s) => tried(s) === 'sending' || (tried(s) !== 'sent' && returnsNow(store, s, now, alive)))
     .sort((a, b) => keyOf(a).localeCompare(keyOf(b)) || (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0))
     .map((s): ReturnCard => {
       const on = s.state?.returnOn ?? null;
       const r = on !== null && isReturnOn(on) ? on : null;
       const t = r !== null && typeof s.state?.returnTime === 'string' && isReturnTime(s.state.returnTime) ? s.state.returnTime : null;
       // 当日の時刻つきは、時刻を過ぎてからカードに出す（2026-10-13。時刻の前は一覧の行に枠だけのラベルが出る）。
-      return { id: s.id, name: name(s), projectName: projectName(s), reason: s.state?.note || tr('home.card.noReason'), returnOn: r, returnTime: t, overdueDays: r ? overdueDays(r, now) : null, due: r === null || returnDue(r, t, now), pastMin: r ? returnPastMinutes(r, t, now) : null };
+      const send = tried(s);
+      return { ...(send === 'sending' || send === 'failed' ? { send } : {}), id: s.id, name: name(s), projectName: projectName(s), reason: s.state?.note || tr('home.card.noReason'), returnOn: r, returnTime: t, overdueDays: r ? overdueDays(r, now) : null, due: r === null || returnDue(r, t, now), pastMin: r ? returnPastMinutes(r, t, now) : null };
     });
 }
 
-export function presentHome(_state: State, store: Store, now: number): HomeCards {
+export function presentHome(state: State, store: Store, now: number): HomeCards {
   const t = translatorOf(store);
   const projectName = (s: SessionDto) => (s.projectId && store.projects[s.projectId] ? projectDisplayName(store.projects[s.projectId]!, t) : null);
   const name = (s: SessionDto) => s.name ?? t('common.label.noName');
@@ -170,7 +174,7 @@ export function presentHome(_state: State, store: Store, now: number): HomeCards
     return { id: s.id, name: name(s), projectName: projectName(s), waited: durationLabel(t, Math.max(0, now - since)), question: s.activity?.question ?? noQuestionText(t), answer: aliveRunOf(store, s.id) ? 'terminal' as const : outsideOpenOf(store, s), reason: shown, permission: shown === 'permission' ? s.permission : null, ...(agent !== undefined ? { agent } : {}), ...(ask !== null && ask.hostOnly === null ? { ask } : {}) };
   });
 
-  const returning = returningCards(store, now, alive);
+  const returning = returningCards(store, now, alive, state.tryNows);
 
   // 確かめる。TODO の完了の候補とセッションの状態の提案を、候補になった時刻の古い順に混ぜる。
   // 放っておくと溜まるので、長く待っているものほど先に出す。
@@ -238,8 +242,8 @@ export function presentHome(_state: State, store: Store, now: number): HomeCards
  * primary は青いボタン、ghost は地の無いボタンで、どちらでもなければ枠のボタンである。
  */
 export type BandAction = { id: string; label: string; ariaLabel: string; primary: boolean; ghost: boolean; send: UiAction;
-  /** send の続けて送るもの（今すぐ試すの後に会話を開く）。 */
-  then?: UiAction;
+  /** 文字の前に回る印を添える（今すぐ試すの送信中）。 */
+  spin?: boolean;
   /** 押せない形にする（未ログインのアカウントの「再開」など）。 */
   disabled?: boolean;
   /** 文字の代わりに出す絵（行の「再開しない」の ×）。読み上げの名前は ariaLabel のまま。 */
@@ -281,6 +285,8 @@ export type BandTrail = { text: string; tone?: 'wait' | 'busy' | 'limit' | 'unre
 export type BandRow = { /** 行の下に開く確認（要対応の行）。 */ answerCard?: { sessionId: string; row: AskCardModel }; key: string; lead: BandLead; name: string; badge?: string | null; context: string | null; text: string; detail: string | null; tone: 'wait' | null; trail: BandTrail[]; open: UiAction | null; actions: BandAction[]; ask?: { tool: string; input: string } | null; agent?: AgentIconKind | null;
   /** 名前を押すと統括のパネルを開く（統括の未読の行）。パネルの開閉は View の状態なので、open（UiAction）ではなく印で渡す。 */
   opensOrchestrator?: true;
+  /** 今すぐ試すが失敗した行。地とボタンを赤くする。 */
+  failed?: true;
   /** 本文の頭に添える色の語（中断の行の「作業中だった」「再開中」「失敗」）。 */
   textHead?: { text: string; tone: 'busy' | 'wait' | 'faint' | 'error' };
   /** 行の上に小見出しを置く区切り。key が前の行と替わったところで見出しを出す（中断の群のアカウントごとの小見出し）。 */
@@ -367,9 +373,12 @@ function returnRow(t: Translate, r: ReturnCard): BandRow {
   const text = r.returnOn === null ? t('home.band.noDate') : returnOnLabel(t, r.returnOn, r.overdueDays, r.returnTime, r.pastMin);
   const lead: BandLead = { kind: 'tag', text, tone: r.due ? 'due' : 'soon', ...(r.returnTime ? { title: t('home.band.reminderTime', { time: r.returnTime }) } : {}) };
   return {
+    ...(r.send === 'failed' ? { failed: true as const } : {}),
     key: `return:${r.id}`, lead, name: r.name, context: r.projectName ?? t('common.label.uncategorized'), text: r.reason, detail: null, tone: null, trail: [], open,
     actions: [
-      { ...action(t, 'tryNow', t('home.tryNow.action'), r.name, { type: 'session.tryNow', id: r.id }), then: open },
+      r.send === 'sending'
+        ? { ...action(t, 'tryNow', t('home.tryNow.sending'), r.name, { type: 'session.tryNow', id: r.id }), disabled: true, spin: true }
+        : action(t, 'tryNow', t(r.send === 'failed' ? 'home.tryNow.retry' : 'home.tryNow.action'), r.name, { type: 'session.tryNow', id: r.id }),
       action(t, 'open', t('home.band.open'), r.name, open),
       action(t, 'changeDate', t('home.band.changeDate'), r.name, { type: 'session.pause.open', id: r.id, from: 'menu' }, 'ghost'),
       action(t, 'done', 'Done', r.name, { type: 'session.state.set', id: r.id, status: 'done' }, 'ghost'),

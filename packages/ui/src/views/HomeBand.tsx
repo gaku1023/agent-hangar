@@ -206,7 +206,8 @@ function BandPlainButton(props: { action: BandAction }) {
   const a = props.action;
   const cls = bandButtonClass(a);
   return (
-    <button type="button" className={cls} aria-label={a.ariaLabel} title={a.icon ? a.label : a.title} disabled={a.disabled} onClick={() => { emit(a.send); if (a.then) emit(a.then); }}>
+    <button type="button" className={cls} aria-label={a.ariaLabel} title={a.icon ? a.label : a.title} disabled={a.disabled} onClick={() => emit(a.send)}>
+      {a.spin && <span className="btn-spin" aria-hidden="true" />}
       {a.icon ? <Icon name={a.icon} /> : a.label}
     </button>
   );
@@ -270,6 +271,7 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
     <>
     <li ref={setLi} className="crow" data-k={r.tone ?? (r.lead.kind === 'check' ? 'check' : r.lead.kind === 'place' ? 'place' : r.lead.kind === 'guide' ? 'guide' : undefined)} aria-hidden={props.leaving ? true : undefined} inert={props.leaving || undefined}
       data-menu={menuAt ? 'true' : undefined}
+      data-fail={r.failed ? 'true' : undefined}
       onContextMenu={r.menu && !props.leaving ? onContextMenu : undefined}
       onKeyDown={r.menu ? onKeyDown : undefined}>
       <Lead lead={r.lead} />

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEmit } from '../action/chain.tsx';
 import type { Toast } from '../mediator/types.ts';
-import type { ContextShortCardProps, JoinCardProps, OpenPromptCardProps, ModelMissingCardProps, PhoneLaunchCardProps, PrepProgressCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
+import type { TryNowCardProps, ContextShortCardProps, JoinCardProps, OpenPromptCardProps, ModelMissingCardProps, PhoneLaunchCardProps, PrepProgressCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
 import { newPrepKey } from '../lib/prepKey.ts';
 import { PrepLine } from './LaunchPrepBox.tsx';
 import type { UpdateAct, UpdateCardProps, WhatsNewCardProps } from '../presenters/update.ts';
@@ -10,7 +10,7 @@ import type { OpencodeVersionCardProps } from '../presenters/opencodeNotice.ts';
 import { ReasonGlyph, StatusDot } from './primitives/StatusDot.tsx';
 import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
-import { collapseOut, slideAway } from './primitives/motionKit.ts';
+import { collapseOut, fadeIn, resizeFrom, slideAway } from './primitives/motionKit.ts';
 import { useMotionList } from './primitives/useMotionList.ts';
 import { HeldEventsCard } from './HeldEventsCard.tsx';
 import type { HeldEventsCardProps } from '../presenters/heldEvents.ts';
@@ -33,9 +33,9 @@ const CARD_MOTION = { enter: 'none', flip: false, exit: exitCard, exitWhenEmpty:
 type CardMotion = { ref: (el: HTMLElement | null) => void; leaving: boolean };
 const motionAttrs = (m: CardMotion) => ({ ref: m.ref, 'aria-hidden': m.leaving ? true : undefined, inert: m.leaving || undefined });
 
-type TopCard = { kind: 'toast'; toast: Toast } | { kind: 'update'; card: UpdateCardProps } | { kind: 'whatsNew'; card: WhatsNewCardProps } | { kind: 'opencodeVersion'; card: OpencodeVersionCardProps } | { kind: 'codexVersion'; card: CodexVersionCardProps } | { kind: 'arrived'; count: number } | { kind: 'join'; card: JoinCardProps } | { kind: 'phoneUndo'; name: string } | { kind: 'phoneLaunchMore'; n: number } | { kind: 'phoneLaunch'; card: PhoneLaunchCardProps } | { kind: 'prepProgress'; card: PrepProgressCardProps } | { kind: 'contextShort'; card: ContextShortCardProps } | { kind: 'modelMissing'; card: ModelMissingCardProps } | { kind: 'heldEvents'; card: HeldEventsCardProps };
+type TopCard = { kind: 'toast'; toast: Toast } | { kind: 'update'; card: UpdateCardProps } | { kind: 'whatsNew'; card: WhatsNewCardProps } | { kind: 'opencodeVersion'; card: OpencodeVersionCardProps } | { kind: 'codexVersion'; card: CodexVersionCardProps } | { kind: 'arrived'; count: number } | { kind: 'join'; card: JoinCardProps } | { kind: 'phoneUndo'; name: string } | { kind: 'phoneLaunchMore'; n: number } | { kind: 'phoneLaunch'; card: PhoneLaunchCardProps } | { kind: 'prepProgress'; card: PrepProgressCardProps } | { kind: 'contextShort'; card: ContextShortCardProps } | { kind: 'modelMissing'; card: ModelMissingCardProps } | { kind: 'heldEvents'; card: HeldEventsCardProps } | { kind: 'tryNow'; card: TryNowCardProps };
 type WaitingItem = { kind: 'more'; n: number } | { kind: 'waiting'; card: WaitingCardProps };
-const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.kind === 'phoneLaunch' ? `phoneLaunch:${c.card.sessionId}` : c.kind === 'contextShort' ? `contextShort:${c.card.sessionId}` : c.kind === 'modelMissing' ? `modelMissing:${c.card.sessionId}` : c.kind);
+const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.kind === 'phoneLaunch' ? `phoneLaunch:${c.card.sessionId}` : c.kind === 'contextShort' ? `contextShort:${c.card.sessionId}` : c.kind === 'modelMissing' ? `modelMissing:${c.card.sessionId}` : c.kind === 'tryNow' ? `tryNow:${c.card.sessionId}` : c.kind);
 
 /** スマホから起動した会話の通常の通知が出ている時間（Bypass permissions の通知は時間では消さない）。読む文が info より長いので、その 2 倍にする。 */
 export const PHONE_LAUNCH_TOAST_MS = INFO_TOAST_MS * 2;
@@ -70,6 +70,8 @@ export function ToastStack(props: ToastsProps) {
     ...(props.contextShorts ?? []).map((card) => ({ kind: 'contextShort' as const, card })),
     ...(props.modelMissings ?? []).map((card) => ({ kind: 'modelMissing' as const, card })),
     ...(props.heldEvents ? [{ kind: 'heldEvents' as const, card: props.heldEvents }] : []),
+    // 押したばかりの操作の結果なので、角に近い側に置く。
+    ...(props.tryNows ?? []).map((card) => ({ kind: 'tryNow' as const, card })),
   ];
   const waits: WaitingItem[] = [
     ...(props.more > 0 ? [{ kind: 'more' as const, n: props.more }] : []),
@@ -94,6 +96,7 @@ export function ToastStack(props: ToastsProps) {
         if (item.kind === 'contextShort') return <ContextShortCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'modelMissing') return <ModelMissingCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'heldEvents') return <HeldEventsCard key={key} card={item.card} attrs={motionAttrs(m)} />;
+        if (item.kind === 'tryNow') return <TryNowCard key={key} card={item.card} blocked={props.blocked} motion={m} />;
         // 並べきれないスマホからの通知の数。押す先は無いので、ボタンにせず文だけの 1 行にする。
         if (item.kind === 'phoneLaunchMore') return <div key={key} className="toast toast-pill" data-kind="phone-launch-more" {...motionAttrs(m)}>{t('phoneLaunch.notice.more', { n: item.n })}</div>;
         return <ArrivedCard key={key} count={item.count} blocked={props.blocked} motion={m} />;
@@ -335,6 +338,56 @@ function ModelMissingCard(props: { card: ModelMissingCardProps; motion: CardMoti
 }
 
 /**
+ * 今すぐ試すのカード（試作の A3・B1・C2）。送信中の 1 枚が、その場で成功か失敗に替わる（高さを補間し、中身を薄れから現す）。
+ * 成功は PHONE_LAUNCH_TOAST_MS で下がる（乗せている間は止める）。失敗は閉じるまで残る。本文を押しても消えない。
+ * 「開く」は画面を移すので、確認や入力のあるダイアログが開いている間（blocked）は押せない。
+ */
+function TryNowCard(props: { card: TryNowCardProps; blocked: boolean; motion: CardMotion }) {
+  const emit = useEmit();
+  const t = useT();
+  const c = props.card;
+  const dismiss = () => emit({ type: 'tryNow.dismiss', sessionId: c.sessionId });
+  const pause = useAutoDismiss(c.phase === 'sent' ? PHONE_LAUNCH_TOAST_MS : null, dismiss);
+  const el = useRef<HTMLDivElement | null>(null);
+  const shown = useRef({ phase: c.phase, height: 0 });
+  const listRef = props.motion.ref;
+  useLayoutEffect(() => {
+    const box = el.current;
+    if (!box) return;
+    if (shown.current.phase !== c.phase) {
+      resizeFrom(box, shown.current.height);
+      for (const child of box.children) fadeIn(child as HTMLElement);
+    }
+    shown.current = { phase: c.phase, height: box.offsetHeight };
+  });
+  const head = t(c.phase === 'sending' ? 'home.tryNow.sending' : c.phase === 'sent' ? 'home.tryNow.sent' : 'home.tryNow.failed');
+  const open = (primary: boolean) => (
+    <button type="button" className={primary ? 'btn btn-sm btn-primary' : 'btn btn-sm'} disabled={props.blocked} title={props.blocked ? t('toasts.blocked.title') : undefined} onClick={() => { emit({ type: 'session.open', id: c.sessionId }); dismiss(); }}>{t('home.band.open')}</button>
+  );
+  return (
+    <div className="toast notice" data-kind="try-now" data-tone={c.phase === 'sent' ? 'ok' : c.phase === 'failed' ? 'err' : undefined} role={c.phase === 'failed' ? 'alert' : 'status'} aria-label={head} {...motionAttrs(props.motion)} ref={(node) => { el.current = node; listRef(node); }} {...pause}>
+      <div className="notice-head">
+        {c.phase === 'sending' ? <span className="btn-spin" aria-hidden="true" /> : <Icon name={c.phase === 'sent' ? 'check' : 'alert'} />}
+        <span className="notice-label">{head}</span>
+        {c.phase !== 'sending' && <button type="button" className="notice-close" aria-label={t('common.button.close')} onClick={dismiss}><Icon name="close" /></button>}
+      </div>
+      <div className="notice-body">
+        <div className="notice-title">{c.name}</div>
+        <div className="notice-sub">{c.where}</div>
+        {c.phase === 'failed' && c.message !== null && <div className="notice-reason">{c.message}</div>}
+        {c.phase === 'sent' && <div className="notice-acts">{open(true)}</div>}
+        {c.phase === 'failed' && (
+          <div className="notice-acts">
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => emit({ type: 'session.tryNow', id: c.sessionId })}>{t('home.tryNow.retry')}</button>
+            {open(false)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * アプリの更新の通知カード（段 5-4、試作の A2）。新しい版が出たこと、取得の進み、再起動の確認、失敗までを、この 1 枚の中で移す。
  * 時間では消えず、「あとで」か「閉じる」で下げる（その版の通知カードは 2 度出さない）。取得中とインストール中は操作を持たない。
  * 画面を移さないので、ダイアログが開いていても押せる。
@@ -457,12 +510,15 @@ function useAutoDismiss(ms: number | null, onDone: () => void) {
   const left = useRef(ms);
   const done = useRef(onDone);
   done.current = onDone;
+  const given = useRef(ms);
   useEffect(() => {
+    // 出ている途中で時間が決まった（替わった）カードは、そこから数え始める。
+    if (given.current !== ms) { given.current = ms; left.current = ms; }
     if (paused || left.current === null) return;
     const started = Date.now();
     const t = setTimeout(() => done.current(), left.current);
     return () => { clearTimeout(t); left.current = Math.max(0, (left.current ?? 0) - (Date.now() - started)); };
-  }, [paused]);
+  }, [paused, ms]);
   const hold = () => setPaused(true);
   const release = () => setPaused(false);
   return { onMouseEnter: hold, onMouseLeave: release, onFocus: hold, onBlur: release };

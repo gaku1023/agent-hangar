@@ -539,6 +539,58 @@ describe('起動後にコンテキストが足りなかった通知カード', (
   });
 });
 
+describe('今すぐ試すのカード', () => {
+  type TryCard = NonNullable<ToastsProps['tryNows']>[number];
+  const tc = (over: Partial<TryCard> = {}): TryCard => ({ sessionId: 's1', phase: 'sending', name: '名前 s1', where: 'alpha', message: null, ...over });
+  const el = () => document.querySelector<HTMLElement>('[data-kind="try-now"]')!;
+  it('送信中は、見出し、会話の名前、送り先を出し、閉じるボタンも時間切れも持たない', () => {
+    vi.useFakeTimers();
+    try {
+      const { onAction } = mount(props({ tryNows: [tc()] }));
+      expect(within(el()).getByText('送信中')).toBeInTheDocument();
+      expect(within(el()).getByText('名前 s1')).toBeInTheDocument();
+      expect(within(el()).getByText('alpha')).toBeInTheDocument();
+      expect(within(el()).queryByRole('button')).toBeNull();
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(onAction).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+  it('送信中のカードがその場で成功に替わり、8 秒で下がる', () => {
+    vi.useFakeTimers();
+    try {
+      const { onAction, rerender } = mount(props({ tryNows: [tc()] }));
+      const first = el();
+      rerender(props({ tryNows: [tc({ phase: 'sent' })] }));
+      expect(el()).toBe(first);
+      expect(within(el()).getByText('送信しました')).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(PHONE_LAUNCH_TOAST_MS - 1); });
+      expect(onAction).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(onAction).toHaveBeenCalledWith({ type: 'tryNow.dismiss', sessionId: 's1' });
+    } finally { vi.useRealTimers(); }
+  });
+  it('「開く」は会話を開いて、カードを下げる', () => {
+    const { onAction } = mount(props({ tryNows: [tc({ phase: 'sent' })] }));
+    fireEvent.click(within(el()).getByRole('button', { name: '開く' }));
+    expect(onAction.mock.calls.map((c) => c[0])).toEqual([{ type: 'session.open', id: 's1' }, { type: 'tryNow.dismiss', sessionId: 's1' }]);
+  });
+  it('失敗は alert で理由を出し、時間では消えず、本文を押しても消えない。送り直しと閉じるを持つ', () => {
+    vi.useFakeTimers();
+    try {
+      const { onAction } = mount(props({ tryNows: [tc({ phase: 'failed', message: '理由です' })] }));
+      expect(el()).toHaveAttribute('role', 'alert');
+      expect(within(el()).getByText('送信できませんでした')).toBeInTheDocument();
+      fireEvent.click(within(el()).getByText('理由です'));
+      act(() => { vi.advanceTimersByTime(600_000); });
+      expect(onAction).not.toHaveBeenCalled();
+      fireEvent.click(within(el()).getByRole('button', { name: 'もう一度試す' }));
+      expect(onAction).toHaveBeenLastCalledWith({ type: 'session.tryNow', id: 's1' });
+      fireEvent.click(within(el()).getByRole('button', { name: '閉じる' }));
+      expect(onAction).toHaveBeenLastCalledWith({ type: 'tryNow.dismiss', sessionId: 's1' });
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe('起動後にモデルが見つからなかった通知カード', () => {
   const card = (over: Partial<NonNullable<ToastsProps['modelMissings']>[number]> = {}) => ({ sessionId: 's1', model: 'lmstudio/qwen3.6-35b-a3b', name: 'LM Studio', projectId: 'p1', ...over });
   it('見出しと本文と、「別のモデルでやり直す」「閉じる」を出す', () => {

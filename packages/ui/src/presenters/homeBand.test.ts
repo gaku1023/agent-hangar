@@ -171,7 +171,6 @@ describe('行（要対応）', () => {
       ['changeDate', '日付を変更', '日付を変更、戻る r', false, true],
       ['done', 'Done', 'Done、戻る r', false, true],
     ]);
-    expect(row.actions[0]!.then).toEqual({ type: 'session.open', id: 'r' });
     expect(row.actions.map((a) => a.send)).toEqual([
       { type: 'session.tryNow', id: 'r' },
       { type: 'session.open', id: 'r' },
