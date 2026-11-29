@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type WebSocket from 'ws';
-import { codexEnabledOf, languageOf, EVENT_INBOX_MIN_WORKER_COMPAT, MOBILE_BELL_MIN_WORKER_COMPAT, opencodeEnabledOf, PHONE_CHAT_MIN_WORKER_COMPAT, phoneChatAcceptOf, type PhoneChatBellAsk, type PeerBellKind, type PeerChatBellAsk, type PeerChatBellReply, type AccountsDto, type CloudDevicesDto, type MobileLaunchOut, type ServerEvent } from '@agent-hangar/shared';
+import { codexEnabledOf, languageOf, EVENT_INBOX_MIN_WORKER_COMPAT, MOBILE_BELL_MIN_WORKER_COMPAT, opencodeEnabledOf, PHONE_CHAT_MIN_WORKER_COMPAT, phoneChatAcceptOf, phoneLaunchAcceptOf, type PhoneChatBellAsk, type PeerBellKind, type PeerChatBellAsk, type PeerChatBellReply, type AccountsDto, type CloudDevicesDto, type MobileLaunchOut, type ServerEvent } from '@agent-hangar/shared';
 import type { AccountStore } from '../config/accounts.ts';
 import type { Settings } from '../config/paths.ts';
 import type { Db } from '../db/open.ts';
@@ -103,7 +103,7 @@ type Link = { client: CloudClient; phoneKeys: PhoneKeySource };
  */
 export function bootMobile(p: {
   /** home は hangar の home（置き場 drops の親）。 */
-  home: { db: Db; device: { id: string; name: string }; home: string; settings?: { readonly current: Pick<Settings, 'opencodeEnabled' | 'codexEnabled' | 'phoneChatAccept' | 'language'> } };
+  home: { db: Db; device: { id: string; name: string }; home: string; settings?: { readonly current: Pick<Settings, 'opencodeEnabled' | 'codexEnabled' | 'phoneChatAccept' | 'phoneLaunchAccept' | 'language'> } };
   /** hub は画面への配り口。スマホから起こした会話の右下の通知（phone.launch、試作 F1）を配る。無ければ配らない。 */
   delivery: { live: Pick<LiveHub, 'current' | 'onChange'>; hub?: { broadcast(ev: Extract<ServerEvent, { type: 'phone.launch' }>): void } };
   runs: { runs: Pick<RunManager, 'start' | 'on'>; accounts: { store: Pick<AccountStore, 'list'>; usage: Pick<UsageTracker, 'of'>; broadcast: (accounts: AccountsDto) => void } };
@@ -219,6 +219,7 @@ export function bootMobile(p: {
     // 見つからない Codex は caps に載せない（スマホに選ばせて agent-missing で断るより、段ごと出さない）。
     codexEnabled: codexOn(),
     chat: chatCaps(),
+    acceptsLaunch: !p.home.settings || phoneLaunchAcceptOf(p.home.settings.current),
   });
 
   /** 今の engine を購読する。組み直されていたら前の購読を外す。 */
@@ -253,6 +254,7 @@ export function bootMobile(p: {
       hasProjectHere: (projectId) => !!placeHere.get(projectId, deviceId),
       hasAccount: (id) => accounts.store.list().some((a) => a.id === id),
       hasAgent: (agent) => (agent === 'opencode' && opencodeOn() && (p.findOpencode ?? findOpencode)() !== null) || (agent === 'codex' && codexOn()),
+      acceptLaunch: () => !p.home.settings || phoneLaunchAcceptOf(p.home.settings.current),
       canProcess: () => p.sync.canCarryMobile(),
       now: Date.now,
       onStarted: (e) => { void announceLaunch(e).catch((err: unknown) => console.error('[mobile] could not announce the started session', err instanceof Error ? err.constructor.name : typeof err)); },

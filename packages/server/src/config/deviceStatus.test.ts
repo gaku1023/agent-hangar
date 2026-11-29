@@ -277,3 +277,13 @@ describe('SSH のシェルタブ向けの様子', () => {
     expect(collectDeviceStatus(sources({})).peer_chat_agents).toEqual(['claude-code', 'codex', 'opencode']);
   });
 });
+
+describe('起動を受けるかの印', () => {
+  it('受けない PC だけが accepts_launch: false を持ち、読み戻せる。受ける PC の様子は今までと同じ形', () => {
+    const off = collectDeviceStatus(sources({ acceptsLaunch: () => false }));
+    expect(off.accepts_launch).toBe(false);
+    expect(parseDeviceStatus(JSON.stringify(off))).toEqual(off);
+    expect(collectDeviceStatus(sources({ acceptsLaunch: () => true }))).not.toHaveProperty('accepts_launch');
+    expect(collectDeviceStatus(sources())).not.toHaveProperty('accepts_launch');
+  });
+});

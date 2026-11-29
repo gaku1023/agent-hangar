@@ -63,6 +63,8 @@ function answerFailure(pc: string, a: MobileLaunchAnswer | undefined, agent?: Mo
       return pcFail('その PC に選んだアカウントがありません。アカウントを選び直してください。');
     case 'images-missing':
       return pcFail(`画像を ${pc} に渡せませんでした。もう一度送信してください。`);
+    case 'refused-by-setting':
+      return pcFail(`${pc} は、起動を受け付けない設定です。`);
     case 'bad-payload':
       return pcFail(`${pc} で依頼を開けませんでした。キーが合っていません。PC の設定 › クラウド同期 で新しい QR を表示し、このスマホを接続し直してください。`, { reconnect: true });
     case 'expired':

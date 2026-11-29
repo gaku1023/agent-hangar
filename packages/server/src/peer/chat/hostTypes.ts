@@ -85,6 +85,11 @@ export type PeerChatHostDeps = {
    */
   acceptFrom(kind: PeerChatSenderKind): boolean;
   /**
+   * 送り主の種類ごとの、起動を受けるか（pc は設定 peerLaunchAccept、phone は phoneLaunchAccept）。
+   * 偽なら、止まっている会話を起こす頼み（resume-send、switch-account）を断る。動いている会話への頼みは縛らない。省けば受ける。
+   */
+  acceptLaunchFrom?(kind: PeerChatSenderKind): boolean;
+  /**
    * 端末の名前。
    * 「Mac で許可」の札に使う。
    * 知らない ID は ID の先頭を返してよい。

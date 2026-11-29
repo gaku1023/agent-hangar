@@ -31,6 +31,8 @@ export type FeedSources = {
    * input は設定 phoneChatAccept。
    */
   chat?: { input: boolean } | null;
+  /** 設定 phoneLaunchAccept。偽のときだけ caps.launch: false を載せる。省略は受ける。 */
+  acceptsLaunch?: boolean;
   /** 利用者の答えを待っている削除の依頼（sessions/deleteApprovals.ts）。無ければ載せない。 */
   approvals?: MobileApproval[];
 };
@@ -217,5 +219,5 @@ export function buildMobileFeed(src: FeedSources): MobileFeed {
     return { id: a.id, name: a.name, color: a.color, fiveHour: u?.fiveHour?.usedPercent ?? null, sevenDay: u?.sevenDay?.usedPercent ?? null };
   });
 
-  return { v: 1, deviceId, deviceName: src.deviceName, caps: feedCaps(src.opencodeEnabled === true, src.codexEnabled === true, src.chat ?? null), accounts, projects, live: liveItems, returns, done, ...(src.approvals && src.approvals.length > 0 ? { approvals: src.approvals } : {}) };
+  return { v: 1, deviceId, deviceName: src.deviceName, caps: { ...feedCaps(src.opencodeEnabled === true, src.codexEnabled === true, src.chat ?? null), ...(src.acceptsLaunch === false ? { launch: false as const } : {}) }, accounts, projects, live: liveItems, returns, done, ...(src.approvals && src.approvals.length > 0 ? { approvals: src.approvals } : {}) };
 }

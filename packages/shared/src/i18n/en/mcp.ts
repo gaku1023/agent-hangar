@@ -146,6 +146,7 @@ export const mcpEn: AreaDictionary<typeof mcpKeys> = {
   'mcp.peer.refused': '[hangar] The launch on {device} was rejected. Reason: {reason}',
   'mcp.peer.refusedSend': '[hangar] The input request to {device} was rejected. Reason: {reason}',
   'mcp.peer.refusedStop': '[hangar] The stop request to {device} was rejected. Reason: {reason}',
+  'mcp.peer.refusal.refusedBySetting': 'That PC is set not to accept launches.',
   'mcp.peer.refusal.projectMissing': 'That PC has no location for the project.',
   'mcp.peer.refusal.accountMissing': 'That PC has no account with the same name.',
   'mcp.peer.refusal.accountLoggedOut': 'The account on that PC is not logged in.',

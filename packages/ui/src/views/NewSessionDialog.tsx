@@ -63,6 +63,9 @@ export function NewSessionDialog(props: NewSessionProps) {
   const forkSeed = seed?.fork ?? null;
   const [continuing, setContinuing] = useState(false);
   const peer = continuing ? null : peers.find((p) => p.id === peerId) ?? null;
+  // 選んでいた PC が起動を受けない設定に変わったら「この PC」に戻す。その PC は一覧でも選べない。
+  const refusingPick = peers.some((p) => p.id === peerId && p.state === 'refusing');
+  useEffect(() => { if (refusingPick) setPeerId(null); }, [refusingPick]);
   const lc = useLaunchChoice({
     peer,
     data: props, projectId: props.projectId, scratch: props.scratch, dir: props.dir ?? null, freshWorktree: props.worktree === true,

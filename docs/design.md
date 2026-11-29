@@ -12171,3 +12171,26 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - 権限確認ダイアログの待ちがレジストリで `waiting` になるか `busy` のままかは、auto モード以外で確かめる。
 - 使わなくなった端末の始末。`transcripts/<端末 ID>/` と `config/<端末 ID>/` と `devices` の行を畳む操作が無い。
 - `findSession` と `ensureSession` が `deleted_at` を見ていないこと。削除の見え方そのものを変える話なので、手元と写しで規則がずれないように一度にまとめて直す。
+
+## 別の端末からの起動を、受ける側で断る
+
+常駐（`2026-11-29-resident-app-design.md`）で PC が起動を受け付ける時間が延びたので、受ける側で断る設定を持つ。
+`Settings.peerLaunchAccept`（ほかの PC）と `Settings.phoneLaunchAccept`（スマホ）で、どちらも既定は入り、PC ごとの設定で同期しない。
+画面では、クラウド同期の節とスマホの節の、それぞれ送信のスイッチの直前に置く。
+
+切のときに断るのは、プロセスが新しく立つ操作である。
+
+- 新しい会話の起動（`peer/launchInbox.ts`、`mobile/launchInbox.ts`）。
+- 「今すぐ試す」（wake）。頼んだ PC は、今までの断りと同じく手元で起こす。
+- 止まっている会話への「再開して送る」と、アカウントの切り替え（`peer/chat/host.ts`）。
+
+停止と、動いている会話への送信は、この設定に縛られない。
+断りの理由は `refused-by-setting`。この理由を知らない古い版の PC には、起動の失敗として届く。
+
+起動の受け口の `send`（起こした会話への追加の指示）は、`peerChatAcceptFromPeers` が切なら断る。
+
+頼む側は、選ぶ前に分かる。
+
+- ほかの PC：受けない PC だけが、同期の PC の様子に `accepts_launch: false` を載せる。設定を変えたらすぐ書き直す。`PeerDeviceDto.state` は `refusing` になり、新規ダイアログの PC の一覧では末尾に置いて選べない。選んでいた PC が変われば「この PC」に戻す。MCP の `create_session` は頼みを置く前に断る。
+- スマホ：受けない PC の受信箱の素だけが `caps.launch: false` を持つ。起動画面の PC の候補では末尾に薄く出して押せない。この頁は Worker が配るので、Worker を配り直すまで古い頁は印を読まない（依頼は PC が断る）。
+

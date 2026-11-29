@@ -26,7 +26,7 @@ const result = (sessionId: string): LaunchResult => ({ run: { id: 'run-1', sessi
 const tmpDirs: string[] = [];
 afterEach(() => { for (const d of tmpDirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 
-function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; phoneKeys?: Pick<PhoneKeySource, 'at'>; onStarted?: MobileLaunchInboxDeps['onStarted']; opencodeReady?: boolean; codexReady?: boolean } = {}) {
+function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; phoneKeys?: Pick<PhoneKeySource, 'at'>; onStarted?: MobileLaunchInboxDeps['onStarted']; opencodeReady?: boolean; codexReady?: boolean; acceptLaunch?: () => boolean } = {}) {
   const db = openDb(':memory:');
   const dropsDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-inbox-')), 'drops');
   tmpDirs.push(path.dirname(dropsDir));
@@ -40,6 +40,7 @@ function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchRe
     hasAccount: (id) => id === 'primary', canProcess: () => canProcess, now: () => now,
     hasAgent: (a) => (a === 'opencode' && (o.opencodeReady ?? true)) || (a === 'codex' && (o.codexReady ?? true)),
     ...(o.onStarted ? { onStarted: o.onStarted } : {}),
+    ...(o.acceptLaunch ? { acceptLaunch: o.acceptLaunch } : {}),
   });
   /** スマホの依頼を置き、pull で届く形（launches）を返す。key は封じる M（省けば M[1]）、epoch は依頼が名乗る世代（省けば 1）。置くのはスマホ phone-1 である。 */
   const post = async (id: string, p: unknown, o2: { key?: string; epoch?: number; aadTarget?: string; target?: string } = {}) => {
@@ -806,5 +807,19 @@ describe('MobileLaunchInbox の Codex', () => {
     await inbox.receive(await post('l3', cxPayload({ permissionMode: 'auto' })));
     expect(started).toEqual(['bypassPermissions', '']);
     expect(recorded('l2')).toBeDefined();
+  });
+});
+
+describe('MobileLaunchInbox: 受ける側の設定', () => {
+  it('起動を受けない設定なら、起こさずに refused-by-setting と答えて記録する。設定は依頼のたびに読み直す', async () => {
+    let accept = false;
+    const { inbox, post, start, answerOf, recorded } = setup({ acceptLaunch: () => accept });
+    await inbox.receive(await post('l1', payload()));
+    expect(start).not.toHaveBeenCalled();
+    expect(await answerOf('l1')).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(recorded('l1')?.result).toBe('refused-by-setting');
+    accept = true;
+    await inbox.receive(await post('l2', payload()));
+    expect(start).toHaveBeenCalledTimes(1);
   });
 });
