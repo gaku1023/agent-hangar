@@ -60,7 +60,7 @@ function parts(shell: HTMLElement): Parts {
     side: shell.querySelector<HTMLElement>('.sidebar'),
     mark: shell.querySelector<HTMLElement>('.header .brand-mark'),
     // 開閉のボタンも、項目と同じく箱とアイコンを移す（ホームの行の右端からサイドバーの一番上へ）。項目の後ろに並べる。
-    // ボタンはサイドバーの右端に寄せて置く（edge）。横はサイドバーの右端に付いて動かし、ホームの項目名の上を横切らないようにする。
+    // ボタンはサイドバーの右端に揃えて置く（edge）。横はサイドバーの右端に付いて動かし、ホームの項目名の上を横切らないようにする。
     items: [
       ...[...shell.querySelectorAll<HTMLElement>('.sidebar .nav-item')].map((el) => ({ box: el, icon: el.querySelector('svg'), label: el.querySelector<HTMLElement>('.nav-label'), edge: false })),
       ...[...shell.querySelectorAll<HTMLElement>('.sidebar .sidebar-toggle')].map((el) => ({ box: el, icon: el.querySelector('svg'), label: null, edge: true })),
@@ -119,7 +119,7 @@ export function playSidebarMotion(shell: HTMLElement): void {
   const shown = { visibility: 'visible' } as const;
   p.items.forEach((it, i) => {
     const a = F.items[i]!, b = L.items[i]!;
-    // 右端に寄せた箱は、サイドバーの幅に付いて横へ動くので、サイドバーの右端からの位置の差だけを埋める。
+    // 右端に揃えた箱は、サイドバーの幅に付いて横へ動くので、サイドバーの右端からの位置の差だけを埋める。
     const dx = it.edge ? (a.box.x + a.box.w - F.sideW) - (b.box.x + b.box.w - L.sideW) : a.box.x - b.box.x;
     it.box.animate([
       { transform: `translate(${dx}px, ${a.box.y - b.box.y}px)`, width: `${a.box.w}px`, height: `${a.box.h}px`, borderRadius: a.radius },

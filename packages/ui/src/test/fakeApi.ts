@@ -155,7 +155,7 @@ export function fakeApiExtras(): Extras {
     regenerateSummary: vi.fn(async () => {}),
     testSummarizer: vi.fn(async () => ({ ok: false as const, tried: [] })),
     // フェーズ 4 の同期。状態を返すものは、使うテストが自分で上書きする。
-    // 使用量は届いていない状態（null）が既定である。
+    // 使用量は到着していない状態（null）が既定である。
     syncUsage: vi.fn(async () => null),
     syncNow: vi.fn(async () => unused()),
     syncPause: vi.fn(async () => unused()),

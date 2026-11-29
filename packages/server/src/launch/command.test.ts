@@ -2,23 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { ARGV_INLINE_MAX, commandBytes, runCommand, shellTabCommand } from './command.ts';
 
 describe('runCommand', () => {
-  it('macOS と Linux は env で HANGAR_RUN_ID を渡し、bash で包みを起こす', () => {
+  it('macOS と Linux は env で HANGAR_RUN_ID を渡し、bash で包みを起動する', () => {
     const r = runCommand({ runId: 'r1', wrapper: '/h/bin/hangar-run.sh', log: '/h/logs/run-r1.log', command: ['/x/claude', '-p', 'やること'], platform: 'darwin' });
     expect(r.command).toEqual(['env', 'HANGAR_RUN_ID=r1', 'bash', '/h/bin/hangar-run.sh', '/h/logs/run-r1.log', '/x/claude', '-p', 'やること']);
     expect(r.env).toEqual({});
   });
-  // Windows には env コマンドも bash も無い。包みは Node のスクリプトで、サーバを動かしている Node で起こす。
-  it('Windows は Node で包みを起こし、HANGAR_RUN_ID はセッションの環境で渡す', () => {
+  // Windows には env コマンドも bash も無い。包みは Node のスクリプトで、サーバを動かしている Node で起動する。
+  it('Windows は Node で包みを起動し、HANGAR_RUN_ID はセッションの環境で渡す', () => {
     const r = runCommand({ runId: 'r1', wrapper: 'C:\\h\\bin\\hangar-run.mjs', log: 'C:\\h\\logs\\run-r1.log', command: ['C:\\Program Files\\x\\claude.exe', '-p', 'やること'], platform: 'win32', node: 'C:\\Program Files\\nodejs\\node.exe' });
     expect(r.command).toEqual(['C:\\Program Files\\nodejs\\node.exe', 'C:\\h\\bin\\hangar-run.mjs', 'C:\\h\\logs\\run-r1.log', 'C:\\Program Files\\x\\claude.exe', '-p', 'やること']);
     expect(r.env).toEqual({ HANGAR_RUN_ID: 'r1' });
   });
-  // tmux の新しいセッションは、tmux サーバを起こしたシェルの環境を継ぐ。最初のアカウントで起こすときに、その CLAUDE_CONFIG_DIR を持ち込まない。
+  // tmux の新しいセッションは、tmux サーバを起動したシェルの環境を継ぐ。最初のアカウントで起動するときに、その CLAUDE_CONFIG_DIR を持ち込まない。
   it('外す変数は、macOS と Linux では env -u で外す', () => {
     const r = runCommand({ runId: 'r1', wrapper: '/h/bin/hangar-run.sh', log: '/h/logs/run-r1.log', command: ['/x/claude'], platform: 'darwin', unset: ['CLAUDE_CONFIG_DIR'] });
     expect(r.command).toEqual(['env', '-u', 'CLAUDE_CONFIG_DIR', 'HANGAR_RUN_ID=r1', 'bash', '/h/bin/hangar-run.sh', '/h/logs/run-r1.log', '/x/claude']);
   });
-  it('外す変数は、Windows では包みに名前を渡して、包みが消してから起こす', () => {
+  it('外す変数は、Windows では包みに名前を渡して、包みが消してから起動する', () => {
     const r = runCommand({ runId: 'r1', wrapper: 'C:\\h\\bin\\hangar-run.mjs', log: 'C:\\h\\logs\\run-r1.log', command: ['claude.exe'], platform: 'win32', node: 'node.exe', unset: ['CLAUDE_CONFIG_DIR'] });
     expect(r.env).toEqual({ HANGAR_RUN_ID: 'r1', HANGAR_UNSET_ENV: 'CLAUDE_CONFIG_DIR' });
   });
@@ -53,7 +53,7 @@ describe('runCommand', () => {
 
 describe('shellTabCommand', () => {
   // 任意のコマンドの「シェルタブで開く」。エディタを閉じたら、そのままシェルに戻す。
-  it('先に起こすコマンドを渡すと、それを起こしてからシェルに戻す', () => {
+  it('先に起動するコマンドを渡すと、それを起動してからシェルに戻す', () => {
     expect(shellTabCommand({ env: { SHELL: '/bin/zsh' }, platform: 'darwin', then: ['/usr/local/bin/nvim', '+3', "/w/it's a.ts"] }))
       .toEqual(['/bin/zsh', '-l', '-c', "'/usr/local/bin/nvim' '+3' '/w/it'\\''s a.ts'; exec '/bin/zsh' -l"]);
     expect(shellTabCommand({ env: {}, platform: 'win32', then: ['C:\\x\\hx.exe', "D:\\w\\it's.ts:3"] }))
@@ -69,12 +69,12 @@ describe('shellTabCommand', () => {
     expect(shellTabCommand({ shell: 'pwsh.exe', env: {}, platform: 'win32' })).toEqual(['pwsh.exe', '-NoLogo']);
   });
   // シェルのタブも tmux サーバの環境を継ぐ。別のセッションの印を持ったシェルで claude を打つと、その claude は子のセッションと見なされる。
-  it('外す変数は、macOS と Linux では env -u で外してからシェルを起こす', () => {
+  it('外す変数は、macOS と Linux では env -u で外してからシェルを起動する', () => {
     expect(shellTabCommand({ env: { SHELL: '/bin/zsh' }, platform: 'darwin', unset: ['CLAUDECODE', 'HANGAR_PORT'] })).toEqual(['env', '-u', 'CLAUDECODE', '-u', 'HANGAR_PORT', '/bin/zsh', '-l']);
     expect(shellTabCommand({ env: { SHELL: '/bin/zsh' }, platform: 'darwin', unset: [] })).toEqual(['/bin/zsh', '-l']);
   });
   // PowerShell の前に置ける env コマンドが無い。Windows のタブは外さない（claude の run は包みが外す）。
-  it('Windows では外す変数を受けても、PowerShell をそのまま起こす', () => {
+  it('Windows では外す変数を受けても、PowerShell をそのまま起動する', () => {
     expect(shellTabCommand({ env: {}, platform: 'win32', unset: ['CLAUDECODE'] })).toEqual(['powershell.exe', '-NoLogo']);
   });
 });

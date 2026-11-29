@@ -3,7 +3,7 @@ import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
 import { RollingText } from './primitives/RollingText.tsx';
 
-/** バッジを一度でも描いた行。初めて値が届いたときだけ薄れから現し、一覧を送るたびに描き直しで光らせない。 */
+/** バッジを一度でも描いた行。初めて値が到着したときだけ薄れから現し、一覧を送るたびに描き直しで光らせない。 */
 const shown = new Set<string>();
 
 /**
@@ -11,7 +11,7 @@ const shown = new Set<string>();
  * 終わったセッションのバッジは、そのときのブランチだけで、「・」と件数を出さない。
  * worktree は分かれ道の印と worktree の名前とラベル「worktree」、他の PC は画面の印と本文の gitBranch。
  * 同じ作業ツリーで実行中のセッションがほかにあれば「共有 N」を添える。件数が変わったら、その語だけを回す（RollingText）。
- * 取得中はバッジを出さない。届いたら --dur-fast で薄れから現す（シマーやスケルトンは使わない）。
+ * 取得中はバッジを出さない。到着したら --dur-fast で薄れから現す（シマーやスケルトンは使わない）。
  * id は薄れの覚えの鍵で、同じ行のバッジが 2 度現れないようにする。
  */
 export function GitChip(props: { id: string; chip: GitChipProps; className?: string }) {

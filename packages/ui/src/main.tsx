@@ -48,7 +48,7 @@ import { createPresent } from './runtime/present.ts';
 import { FILE_DROP_EVENT, handleFileDrop } from './runtime/fileDrop.ts';
 import { holdPageAwake, pickNotifier, type BrowserEnv, type DesktopEnv, type LockEnv } from './runtime/notifier.ts';
 
-// 鍵付きの URL で開かれたときは、サーバがもうクッキーを配り終えている。
+// トークン付きの URL で開かれたときは、サーバがもうクッキーを配り終えている。
 // 履歴に鍵を残さないよう、ここで URL から消す。ハッシュの経路は残す。
 stripEntryToken(location.href, (u) => history.replaceState(null, '', u));
 
@@ -111,7 +111,7 @@ const present = createPresent({
   focused: () => document.activeElement,
   visible: visibleInMain,
 });
-// 遷移の写しに当たったクリックは、遷移を終わらせて下の部品へ通す。
+// 遷移のコピーに当たったクリックは、遷移を終わらせて下の部品へ通す。
 document.addEventListener('click', (e) => clickThrough(e, { root: document.documentElement, skip: present.skip, hit: (x, y) => document.elementFromPoint(x, y) }), true);
 const runtime = createRuntime({
   api,
@@ -119,7 +119,7 @@ const runtime = createRuntime({
   location: createHashLocation(history, location, (cb) => { window.addEventListener('hashchange', cb); return () => window.removeEventListener('hashchange', cb); }),
   storage: createSafeStorage(() => localStorage),
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-  // サーバの配信は 1 コマ（約 16ms）ぶん溜めてまとめて当てる。プロジェクトの配り直しのように何十件も続けて届いても、描き直しは 1 回で済む。
+  // サーバの配信は 1 コマ（約 16ms）ぶん溜めてまとめて当てる。プロジェクトの配り直しのように何十件も続けて到着しても、描き直しは 1 回で済む。
   // requestAnimationFrame は隠れたウィンドウで止まり、入力待ちの知らせが遅れるので使わない。
   batchServerEvents: (fn) => { window.setTimeout(fn, 16); },
   terminals,
@@ -141,7 +141,7 @@ const runtime = createRuntime({
     document.addEventListener('visibilitychange', h);
     return () => document.removeEventListener('visibilitychange', h);
   },
-  // ページが隠れたら、ほかの PC の会話の見張りを外す。
+  // ページが隠れたら、ほかの PC の会話の監視を外す。
   onWindowHidden: (cb) => {
     const h = () => { if (document.visibilityState === 'hidden') cb(); };
     document.addEventListener('visibilitychange', h);

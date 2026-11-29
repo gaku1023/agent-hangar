@@ -1,27 +1,27 @@
 import { runSettingsPath, writePrivateFile } from './mcpConfig.ts';
 
 /**
- * hangar が起こす claude に `--settings` で渡す hook の設定。
+ * hangar が起動する claude に `--settings` で渡す hook の設定。
  *
  * 入力待ちの問いの文を、トランスクリプトに頼らずに受け取るためのものである（hooks/question.ts）。
- * 許可待ちの中身（道具と命令）も、ここで受け取る（hooks/permission.ts）。
+ * 許可待ちの中身（ツールと命令）も、ここで受け取る（hooks/permission.ts）。
  * Windows の実機で、AskUserQuestion だけを呼んだ回に、入力待ちの間はトランスクリプトから問いの文が取れなかった。
  * hook は呼び出しの入力をそのまま渡すので、問いを出す直前（PreToolUse）に問いの文を受け取り、答えた後（PostToolUse、取り消しは PostToolUseFailure）に消す。
  *
- * 起こすのは hangar の台本（launch/hookScript.ts）で、shell を通さず（`args` を持つ exec の形）に node で直に起こす。
+ * 起動するのは hangar のスクリプト（launch/hookScript.ts）で、shell を通さず（`args` を持つ exec の形）に node で直に起動する。
  * Windows の PowerShell と Git Bash の引用の違いに左右されないためである。
  * 問いの出入りは裏で（`async`）走らせるので、問いの表示を待たせず、hangar が止まっていても claude の画面に失敗を出さない。
- * 鍵は書かない。台本は、引数に渡した MCP の設定ファイル（0600）から宛先と鍵を読む。
+ * 鍵は書かない。スクリプトは、引数に渡した MCP の設定ファイル（0600）から宛先と鍵を読む。
  */
 export type HookSettingsInput = {
-  /** 台本を走らせる node。サーバ自身の node（process.execPath）を渡す。 */
+  /** スクリプトを走らせる node。サーバ自身の node（process.execPath）を渡す。 */
   node: string;
   /** hangar-hook.mjs の絶対パス。 */
   script: string;
   /** この run の MCP の設定ファイル。 */
   mcpConfigPath: string;
   /**
-   * 統括の会話（docs/design.md「統括」）にだけ渡す、道具の許可と禁止。hook と同じファイルに `permissions` として書く。
+   * 統括の会話（docs/design.md「統括」）にだけ渡す、ツールの許可と禁止。hook と同じファイルに `permissions` として書く。
    * 渡さなければ鍵ごと足さない（統括でない会話の設定は変わらない）。
    */
   permissions?: { allow: string[]; deny: string[] };
@@ -36,11 +36,11 @@ const HOOK_TIMEOUT_SECONDS = 10;
 const PERMISSION_WAIT_SECONDS = 3600;
 
 /**
- * PermissionRequest は、道具の許可を求める画面が出るときに走る（hooks/permission.ts）。
- * 許可の確認と通知に、何の許可か（道具と命令）を出すために受け取る。全部の道具に当てる。
- * これだけは同期（async なし）で走らせる。台本は、別の PC や統括からの答えが決まるまで待ち、答えを出力する（launch/hookScript.ts）。
- * 待っている間も確認は画面に出ていて、画面で先に答えてもよい（台本は待ちが閉じたと分かって抜ける）。答えが無ければ何も出力しない。
- * PostToolUse を全部の道具に広げると、呼び出しのたびに台本が走るので広げない。許可待ちを抜けたことは登録でわかる。
+ * PermissionRequest は、ツールの許可を求める画面が出るときに走る（hooks/permission.ts）。
+ * 許可の確認と通知に、何の許可か（ツールと命令）を出すために受け取る。全部のツールに当てる。
+ * これだけは同期（async なし）で走らせる。スクリプトは、別の PC や統括からの答えが決まるまで待ち、答えを出力する（launch/hookScript.ts）。
+ * 待っている間も確認は画面に出ていて、画面で先に答えてもよい（スクリプトは待ちが閉じたと分かって抜ける）。答えが無ければ何も出力しない。
+ * PostToolUse を全部のツールに広げると、呼び出しのたびにスクリプトが走るので広げない。許可待ちを抜けたことは登録でわかる。
  */
 export function hookSettingsJson(o: HookSettingsInput): string {
   const hook = { type: 'command', command: o.node, args: [o.script, o.mcpConfigPath], async: true, timeout: HOOK_TIMEOUT_SECONDS };

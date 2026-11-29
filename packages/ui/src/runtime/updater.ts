@@ -2,7 +2,7 @@ import type { ReleaseNote } from '../lib/releaseNotes.ts';
 import { reduceUpdate, updateBusy, type UpdateEvent, type UpdateState } from '../store/update.ts';
 import { UpdateFailure, type UpdateBridge } from './desktop.ts';
 
-/** 自動の確認の間隔。起動したときに 1 度、その後はこの間隔で GitHub の Release の目録を引く（控えめにする）。 */
+/** 自動の確認の間隔。起動したときに 1 度、その後はこの間隔で GitHub の Release の一覧を引く（控えめにする）。 */
 export const UPDATE_CHECK_INTERVAL_MS = 6 * 3_600_000;
 /** 取得の最中に、Rust 側へ進みを読みに行く間隔。 */
 export const UPDATE_PROGRESS_POLL_MS = 500;

@@ -19,17 +19,17 @@ export type TailSource = {
 /** 本文のファイルの手がかり。key が合わないとき（初めて、または変わったとき）だけ read が呼ばれる。 */
 export type TranscriptHandle = { key: string; read(): Buffer };
 
-/** 本文のファイルを読む大きさの上限。これより大きいファイルは末尾だけを読み、手前の項目は after からも届かない（truncated になる）。 */
+/** 本文のファイルを読む大きさの上限。これより大きいファイルは末尾だけを読み、手前の項目は after からも到達しない（truncated になる）。 */
 export const PEER_CHAT_TAIL_READ_MAX_BYTES = 16 * 1024 * 1024;
 
 // ---- Claude Code（jsonl + uuid） ----
 
 /**
  * 索引（transcript_files）から、この PC にある本体の jsonl の手がかりを作る。
- * 他の端末から降ろした写し（device_id がある）とサブエージェントのファイル（agent_id がある）は使わない。
+ * 他の端末からダウンロードしたコピー（device_id がある）とサブエージェントのファイル（agent_id がある）は使わない。
  * ファイルが PEER_CHAT_TAIL_READ_MAX_BYTES より大きければ末尾だけを読み、最初の改行までを捨てて行の頭に合わせる。
  * 手がかりを作るときに stat だけをして、中身は読まない。
- * copies を真にすると、他の端末から降ろした写しも使う（見る側の PC が、手元の写しの最後の uuid を知るのに使う）。
+ * copies を真にすると、他の端末からダウンロードしたコピーも使う（見る側の PC が、ローカルのコピーの最後の uuid を知るのに使う）。
  * mtime が新しいものを選ぶ。
  */
 export function dbTranscriptReader(db: Db, o: { copies?: boolean } = {}): (sessionId: string) => TranscriptHandle | null {
@@ -60,7 +60,7 @@ const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 /**
  * jsonl の全体を、行（uuid 付き）の並びにする。
  * 同じ uuid の行は先の 1 行だけを読む（再開で行が写されたときは、先に出たものだけを残す）。
- * 重複は行の中身を見る前に落とすので、再開で写された利用者の行が、開いている道具を閉じることはない。
+ * 重複は行の中身を見る前に落とすので、再開でコピーされた利用者の行が、開いているツールを閉じることはない。
  * サブエージェント（sidechain）、要約の継続の行、落とす種類の行は読まない。
  */
 export function claudeRowsOf(buf: Buffer): TailRow[] {
@@ -87,7 +87,7 @@ export function claudeRowsOf(buf: Buffer): TailRow[] {
  * 索引から読む本文の事象の数の上限（主線）。
  * Claude の読み口は大きさ（PEER_CHAT_TAIL_READ_MAX_BYTES）で末尾を切るが、索引の側は事象の数で切る。
  * 末尾からこの数だけを読み、手前は読まない（項目の組み立ては全件の走査なので、大きな会話で全部は読まない）。
- * 手前の項目は after からも届かず、after が見つからないときと同じ truncated になる。
+ * 手前の項目は after からも到達せず、after が見つからないときと同じ truncated になる。
  */
 export const PEER_CHAT_INDEX_READ_MAX_EVENTS = 20_000;
 

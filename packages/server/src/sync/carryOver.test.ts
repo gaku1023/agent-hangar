@@ -12,7 +12,7 @@ import { ORPHAN_KEEP_DAYS, SyncEngine } from './engine.ts';
 /**
  * 親の行より先に降りてきた子の行の持ち越し。
  *
- * 最初の写し（GET /rows）は鍵の辞書順でページごとに降りる。
+ * 最初のコピー（GET /rows）は鍵の辞書順でページごとに降りる。
  * `runs:`、`session_notes:`、`session_states:`、`session_summaries:` は、どれも親の `sessions:` より前に並ぶ。
  * 親がまだ無い子の行は外部キーで落ちる。落ちた行をページをまたいで持ち越し、最後に当て直す。
  */
@@ -55,7 +55,7 @@ async function seedA(child: (sessionId: string, i: number) => void): Promise<voi
   expect(cloud.rows.size).toBe(N * 2);
 }
 
-describe('最初の写しで、親より先に降りた子の行', () => {
+describe('最初のコピーで、親より先に降りた子の行', () => {
   it(`${N} 本のセッションの名前とメモを、空の PC が全部受け取る`, async () => {
     await seedA((s, i) => setSessionName(dbA, 'a', s, `メモ ${i}`));
     const b = engine(dbB, 'b');
@@ -95,7 +95,7 @@ describe('最初の写しで、親より先に降りた子の行', () => {
 });
 
 describe('差分のページをまたぐ親子', () => {
-  it('子が前のページ、親が後のページに来ても、1 巡の終わりに当たる', async () => {
+  it('子が前のページ、親が後のページに来ても、1 周の終わりに当たる', async () => {
     const b = engine(dbB, 'b');
     await b.start();
     await b.pullNow();
@@ -129,7 +129,7 @@ describe('最後まで親が現れなかった行', () => {
     } finally { err.mockRestore(); }
   });
 
-  it('持ち越して覚えておき、後の pull で親が届いたら当てる', async () => {
+  it('持ち越して覚えておき、後の pull で親が到着したら当てる', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await cloud.pushChanges([orphan]);
@@ -137,7 +137,7 @@ describe('最後まで親が現れなかった行', () => {
       await b.start();
       await b.pullNow();
       expect(count(dbB, 'session_notes')).toBe(0);
-      // 親は後から、別の pull で届く。子はもう差分には載らない。
+      // 親は後から、別の pull で到着する。子はもう差分には載らない。
       await cloud.pushChanges([parent]);
       await b.pullNow();
       expect(dbB.prepare('select name from session_notes where session_id = ?').get('ghost')).toEqual({ name: '親のいないメモ' });
@@ -171,14 +171,14 @@ const quiet = async (fn: (lines: () => string[]) => Promise<void>) => {
   try { await fn(() => err.mock.calls.map((c) => c.join(' '))); } finally { err.mockRestore(); }
 };
 
-describe('持ち越しを抱えたまま落ちる', () => {
+describe('持ち越しを保持したまま落ちる', () => {
   it('差分のページの途中でプロセスが落ちても、次の起動で持ち越した行が当たる', async () => {
     const b1 = engine(dbB, 'b');
     await b1.start();
     await b1.pullNow();
     // 1 ページ目は子だけ、2 ページ目に親が来る。
     await pushAll([...Array.from({ length: PULL_LIMIT }, (_, i) => note(id(i))), ...Array.from({ length: PULL_LIMIT }, (_, i) => session(id(i)))]);
-    // 2 ページ目を返さずに固まる相手。エンジンは 1 ページ目を当てて区切りを進めた所で止まる。
+    // 2 ページ目を返さずに固まる接続先。エンジンは 1 ページ目を当てて区切りを進めた所で止まる。
     const real = cloud.asDevice('b');
     let pages = 0;
     let reached: () => void = () => {};
@@ -263,7 +263,7 @@ describe('親が現れない行の寿命', () => {
       await b.pullNow();
       expect(dbB.prepare("select 1 from sync_state where key = 'orphans'").get()).toBeUndefined();
       expect(lines().filter((l) => l.includes(`${ORPHAN_KEEP_DAYS} 日`) && l.includes('1 件'))).toHaveLength(1);
-      // 捨てた後に親が届いても、もう当たらない。
+      // 捨てた後に親が到着しても、もう当たらない。
       await cloud.pushChanges([session('ghost')]);
       await b.pullNow();
       expect(count(dbB, 'session_notes')).toBe(0);
@@ -272,11 +272,11 @@ describe('親が現れない行の寿命', () => {
 });
 
 describe('持ち越しの上限を超えたとき', () => {
-  /** 版 17 の写しと同じく、時刻が 1 の名前とメモ。いちばん古い時刻なので、古い順に捨てると真っ先に消える。 */
+  /** 版 17 のコピーと同じく、時刻が 1 の名前とメモ。いちばん古い時刻なので、古い順に捨てると真っ先に消える。 */
   const copies = Array.from({ length: 30 }, (_, i) => note(id(i), 1, `メモ ${i}`));
   const parents = Array.from({ length: 30 }, (_, i) => session(id(i)));
 
-  it('行を捨てずに、最初の写しをやり直す。やり直しで名前とメモが全部届く', async () => {
+  it('行を捨てずに、最初のコピーをやり直す。やり直しで名前とメモが全部到着する', async () => {
     await quiet(async () => {
       const b = engine(dbB, 'b', { maxCarriedRows: 10 });
       await b.start();
@@ -302,12 +302,12 @@ describe('持ち越しの上限を超えたとき', () => {
       await b.start();
       await b.pullNow();
       const run = (i: number): ChangeIn => ({ tableName: 'runs', rowId: `r${i}`, op: 'upsert', updatedAt: 5000 + i, payload: { id: `r${i}`, session_id: `nope${i}`, device_id: 'a', kind: 'start', tmux_name: 't', pid: null, launch_params: '{}', started_at: 1, ended_at: 2, end_reason: 'exit', heartbeat_at: 1, updated_at: 5000 + i, deleted_at: null, origin_device: 'a' } });
-      // 親が永久に現れない行だけがクラウドにある。写しをやり直しても、そろわない。
+      // 親が永久に現れない行だけがクラウドにある。コピーをやり直しても、そろわない。
       await pushAll([...copies.slice(0, 8), ...Array.from({ length: 8 }, (_, i) => run(i))]);
       await b.pullNow();
       expect(dbB.prepare("select value from sync_state where key = 'snapshotDone'").get()).toBeUndefined();
       await b.pullNow();
-      // やり直した後も超えているので、今度は捨てる。輪にならないよう、写しの印は付いたままである。
+      // やり直した後も超えているので、今度は捨てる。輪にならないよう、コピーの印は付いたままである。
       expect(dbB.prepare("select value from sync_state where key = 'snapshotDone'").get()).toEqual({ value: '1' });
       const kept = (JSON.parse((dbB.prepare("select value from sync_state where key = 'orphans'").get() as { value: string }).value) as { c: { tableName: string } }[]).map((x) => x.c.tableName);
       expect(kept).toHaveLength(10);

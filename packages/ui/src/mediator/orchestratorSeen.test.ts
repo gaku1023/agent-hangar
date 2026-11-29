@@ -20,7 +20,7 @@ describe('統括のパネルを開いたら、統括の会話を既読にする'
     expect(r.state.orchestratorOpen).toBe(true);
     expect(seens(r.effects)).toEqual([{ kind: 'api.markSeen', sessionId: 'o1' }]);
   });
-  it('未読が無ければ出さない。畳むときも出さない', () => {
+  it('未読が無ければ出さない。折りたたむときも出さない', () => {
     expect(seens(transition(initialState(), storeOf(sess('o1')), act({ type: 'orchestrator.pillar', open: true })).effects)).toEqual([]);
     expect(seens(transition(opened(), storeOf(sess('o1', { unread: unread(2) })), act({ type: 'orchestrator.pillar', open: false })).effects)).toEqual([]);
   });
@@ -33,7 +33,7 @@ describe('統括のパネルを開いたら、統括の会話を既読にする'
     // 次の返答（未読の時刻が進んだ）には、また頼む。
     expect(seens(transition(a.state, storeOf(sess('o1', { unread: unread(1, 300) })), { kind: 'store' }).effects)).toHaveLength(1);
   });
-  it('畳んでいる間の未読は既読にしない', () => {
+  it('折りたたんでいる間の未読は既読にしない', () => {
     expect(seens(transition(initialState(), storeOf(sess('o1', { unread: unread(1) })), { kind: 'store' }).effects)).toEqual([]);
   });
   it('入力待ち（waiting）は既読では消えないので、触らない', () => {

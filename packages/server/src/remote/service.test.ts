@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 
 describe('open', () => {
-  it('会話の持ち主が別の PC なら行を作り、upsert を配って DTO を返す', () => {
+  it('会話の所有者が別の PC なら行を作り、upsert を配って DTO を返す', () => {
     putRun(PEER);
     const dto = svc.open('s1');
     expect(dto).toEqual({ id: 't1', sessionId: 's1', deviceId: PEER, title: 'Win', createdAt: 1000 });
@@ -64,13 +64,13 @@ describe('open', () => {
     expect(events).toEqual([{ type: 'remoteTab.upsert', tab: dto }]);
     expect(svc.tabs()).toEqual([dto]);
   });
-  it('持ち主が手元か、引けなければ null', () => {
+  it('所有者がローカルか、引けなければ null', () => {
     expect(svc.open('s1')).toBeNull();
     putRun(ME);
     expect(svc.open('s1')).toBeNull();
     expect(events).toEqual([]);
   });
-  it('相手の status が無くても（sshd が無くても）開ける', () => {
+  it('接続先の status が無くても（sshd が無くても）開ける', () => {
     upsertShared(db, 'devices', { id: PEER, name: 'Win', platform: 'win32', last_seen_at: 1, status: null }, PEER); putRun(PEER);
     expect(svc.open('s1')).not.toBeNull();
   });
@@ -96,7 +96,7 @@ describe('connector', () => {
     await svc.close(tab.id);
     expect(svc.connector(tab.id)).toBeNull();
   });
-  it('相手のシェルが終わったら（onEnded）、画面に伝えてからタブを閉じる', async () => {
+  it('接続先のシェルが終わったら（onEnded）、画面に伝えてからタブを閉じる', async () => {
     putRun(PEER);
     const tab = svc.open('s1')!;
     const { io: i, got } = io();
@@ -130,7 +130,7 @@ describe('close', () => {
   it('知らないタブは null', () => {
     expect(svc.close('nope')).toBeNull();
   });
-  it('detach した handle は close の相手から外れる', async () => {
+  it('detach した handle は close の対象から外れる', async () => {
     putRun(PEER);
     const tab = svc.open('s1')!;
     svc.connector(tab.id)!.open(io().io).detach();

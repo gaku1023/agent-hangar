@@ -16,9 +16,9 @@ import { copyFixtureClaudeDir, SESSION_ALPHA } from '../../test/fixtures.ts';
 import { Publisher } from './publisher.ts';
 
 /**
- * 本物の書き手（TODO、置き場の選び直し、MCP の道具、事後要約のジョブ）と配る層をつなぎ、
- * 「書いたら、その行のイベントが 1 回、最新の中身で届く」を書き手ごとに押さえる。
- * サーバは起こさない。経路（HTTP）は書き手を呼ぶだけなので、ここで押さえれば足りる。
+ * 本物の書き手（TODO、ディレクトリの選び直し、MCP のツール、事後要約のジョブ）と配る層をつなぎ、
+ * 「書いたら、その行のイベントが 1 回、最新の中身で配信される」を書き手ごとに押さえる。
+ * サーバは起動しない。経路（HTTP）は書き手を呼ぶだけなので、ここで押さえれば足りる。
  */
 
 const ME = 'dev-me';
@@ -51,7 +51,7 @@ function seedSession(id: string, projectId: string | null, cwd: string, homeDevi
 describe('TODO の候補', () => {
   beforeEach(() => { seedProject('p1', path.join(tmp, 'p1')); });
 
-  it('確定すると、完了になった一覧と、未完の数が減ったプロジェクトが 1 回ずつ届く', () => {
+  it('確定すると、完了になった一覧と、未完の数が減ったプロジェクトが 1 回ずつ配信される', () => {
     const t = addTodo(db, ME, { projectId: 'p1', text: 'やる' });
     proposeTodoDone(db, ME, t.id, { sessionId: null, note: '済んだ' });
     reset();
@@ -63,7 +63,7 @@ describe('TODO の候補', () => {
     ]);
   });
 
-  it('却下すると、候補の外れた一覧と、未完のままのプロジェクトが 1 回ずつ届く', () => {
+  it('却下すると、候補の外れた一覧と、未完のままのプロジェクトが 1 回ずつ配信される', () => {
     const t = addTodo(db, ME, { projectId: 'p1', text: 'やる' });
     proposeTodoDone(db, ME, t.id, { sessionId: null, note: '済んだ' });
     reset();
@@ -75,7 +75,7 @@ describe('TODO の候補', () => {
     ]);
   });
 
-  it('候補でない TODO の確定と却下は、書かないので何も届かない', () => {
+  it('候補でない TODO の確定と却下は、書かないので何も配信されない', () => {
     const t = addTodo(db, ME, { projectId: 'p1', text: 'やる' });
     reset();
     expect(confirmTodo(db, ME, t.id)?.result).toBe('not_candidate');
@@ -85,18 +85,18 @@ describe('TODO の候補', () => {
   });
 });
 
-describe('置き場の選び直し', () => {
-  // SessionDto の fromScratch は、クイックセッション用のプロジェクトの置き場（project_roots）から決まる。
-  // その置き場を選び直すと、セッションの行は変わらないのに fromScratch が変わる。
-  it('クイックセッション用のプロジェクトの置き場を選び直すと、fromScratch が変わるセッションが最新の中身で 1 回ずつ届く', () => {
+describe('ディレクトリの選び直し', () => {
+  // SessionDto の fromScratch は、クイックセッション用のプロジェクトのディレクトリ（project_roots）から決まる。
+  // そのディレクトリを選び直すと、セッションの行は変わらないのに fromScratch が変わる。
+  it('クイックセッション用のプロジェクトのディレクトリを選び直すと、fromScratch が変わるセッションが最新の中身で 1 回ずつ配信される', () => {
     const oldRoot = path.join(tmp, 'scratch-old');
     const newRoot = path.join(tmp, 'scratch-new');
     seedProject('scratch', oldRoot, true);
     seedProject('p1', path.join(tmp, 'p1'));
-    // 昇格済み（ふつうのプロジェクトに属する）で、作業の場所だけがクイックセッションの置き場の下に残っているセッション。
+    // 昇格済み（ふつうのプロジェクトに属する）で、作業の場所だけがクイックセッションのディレクトリの下に残っているセッション。
     seedSession('was', 'p1', path.join(oldRoot, 'a'));
     seedSession('becomes', 'p1', path.join(newRoot, 'b'));
-    // 置き場に関わらないセッションと、他の端末のセッションは配らない。
+    // ディレクトリに関わらないセッションと、他の端末のセッションは配らない。
     seedSession('unrelated', 'p1', path.join(tmp, 'p1'));
     seedSession('remote', 'p1', path.join(newRoot, 'c'), 'dev-other');
     reset();
@@ -107,7 +107,7 @@ describe('置き場の選び直し', () => {
     expect(of('project.upsert').map((e) => e.project.id)).toEqual(['scratch']);
   });
 
-  it('ふつうのプロジェクトの置き場を選び直しても、紐づけの変わらないセッションは配らない', () => {
+  it('ふつうのプロジェクトのディレクトリを選び直しても、紐づけの変わらないセッションは配らない', () => {
     seedProject('scratch', path.join(tmp, 'scratch'), true);
     seedProject('p1', path.join(tmp, 'p1'));
     seedSession('s1', 'p1', path.join(tmp, 'p1'));
@@ -119,7 +119,7 @@ describe('置き場の選び直し', () => {
   });
 });
 
-describe('MCP の道具', () => {
+describe('MCP のツール', () => {
   let deps: ToolDeps;
   const call = (name: string, args: Record<string, unknown>) => { try { return callTool(deps, { sessionId: 's1' }, name, args) as Record<string, unknown>; } finally { publisher.flush(); } };
   beforeEach(() => {
@@ -130,18 +130,18 @@ describe('MCP の道具', () => {
     reset();
   });
 
-  it('set_session_summary は、要約の載った session.upsert が 1 回だけ届く', () => {
+  it('set_session_summary は、要約の載った session.upsert が 1 回だけ配信される', () => {
     call('set_session_summary', { title: 'T', one_liner: 'O', body: 'B', state: 'blocked', next_steps: ['n1'] });
     expect(sent).toEqual([{ type: 'session.upsert', session: expect.objectContaining({ id: 's1', summary: expect.objectContaining({ title: 'T', state: 'blocked', source: 'in_session', nextSteps: ['n1'] }) }) }]);
   });
 
-  it('propose_session_status は、提案でも確定でも、状態の載った session.upsert が 1 回だけ届く', () => {
+  it('propose_session_status は、提案でも確定でも、状態の載った session.upsert が 1 回だけ配信される', () => {
     expect(call('propose_session_status', { status: 'done', note: '終わった' }).outcome).toBe('proposed');
     expect(sent).toEqual([{ type: 'session.upsert', session: expect.objectContaining({ id: 's1', state: expect.objectContaining({ status: null, candidate: expect.objectContaining({ status: 'done', note: '終わった' }) }) }) }]);
     sent.length = 0;
     expect(call('propose_session_status', { status: 'done', note: '選んだ', confirmed: true }).outcome).toBe('set');
     expect(sent).toEqual([{ type: 'session.upsert', session: expect.objectContaining({ id: 's1', state: expect.objectContaining({ status: 'done', note: '選んだ', candidate: null }) }) }]);
-    // 同じ状態をもう一度選んでも、書かないので届かない。
+    // 同じ状態をもう一度選んでも、書かないので配信されない。
     sent.length = 0;
     expect(call('propose_session_status', { status: 'done', note: '選んだ', confirmed: true }).outcome).toBe('already_set');
     expect(sent).toEqual([]);
@@ -152,7 +152,7 @@ describe('事後要約のジョブ', () => {
   let claudeDir: string;
   afterEach(() => { fs.rmSync(claudeDir, { recursive: true, force: true }); });
 
-  it('要約と状態の提案を書いても、session.upsert は両方の載った 1 回で、summary.updated の前に届く', async () => {
+  it('要約と状態の提案を書いても、session.upsert は両方の載った 1 回で、summary.updated の前に配信される', async () => {
     claudeDir = copyFixtureClaudeDir();
     await new IndexerService({ db, deviceId: ME, transcript: claudeTranscriptSource({ claudeDir }), isRunning: () => false }).fullScan();
     const id = (db.prepare('select id from sessions where provider_session_id = ?').get(SESSION_ALPHA) as { id: string }).id;

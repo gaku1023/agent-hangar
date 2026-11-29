@@ -13,7 +13,7 @@ export type MotionListOpts = {
   ignorePrepended?: boolean;
   /** 同じ key が別のものを指す範囲（セッション、サブエージェントなど）。替わった描画は、新しい出来事ではなく切り替えとして動かさない。 */
   scope?: string;
-  /** 出る形。既定は collapseOut（畳んで出る）。返す Promise が解決したら行を落とす。取り消されたとき（出る途中で戻ったとき）も解決させる。 */
+  /** 出る形。既定は collapseOut（折りたたんで出る）。返す Promise が解決したら行を落とす。取り消されたとき（出る途中で戻ったとき）も解決させる。 */
   exit?: (el: HTMLElement) => Promise<unknown>;
   /** 並びが替わった描画で、上がった行の地を淡い黄から薄れさせる（ホームの引き出し。flip: false と組み、滑らせずに知らせる）。 */
   hitRisen?: boolean;
@@ -28,9 +28,9 @@ type Ghost<T> = { item: T; after: string | null };
 
 /**
  * リストの出入り（設計書「共通の部品」）。
- * 新しい key は入る形で入れ、消えた key は leaving のまま元の位置に残して、畳んで出る形が終わってから落とす。
+ * 新しい key は入る形で入れ、消えた key は leaving のまま元の位置に残して、折りたたんで出る形が終わってから落とす。
  * 最初の描画、前の描画が空だった描画、key が全部入れ替わった描画では動かさない（一度に入れ替わったものは、新しい出来事ではない）。
- * 空になる描画と scope が替わった描画も、同じく切り替えとして扱う（消えた行を畳まず、次の描画の入りも動かさない）。ただし exitWhenEmpty なら、空になる描画でも消えた行を出す。
+ * 空になる描画と scope が替わった描画も、同じく切り替えとして扱う（消えた行を折りたたまず、次の描画の入りも動かさない）。ただし exitWhenEmpty なら、空になる描画でも消えた行を出す。
  * 動かない環境（jsdom、reduced motion）では、消えた key をすぐ落とす。
  * 出る途中で戻った key は、動きを取り消して元の姿に戻す。並べ替えの滑りは、残った行の並びが替わった描画だけで出す（スクロールや resize で位置が替わっただけの描画では出さない）。
  * 描画の中で ref を書き換えるので、StrictMode や、捨てられる並行描画のもとでは安全ではない（この画面では使っていない）。
@@ -81,7 +81,7 @@ export function useMotionList<T>(items: T[], keyOf: (t: T) => string, opts: Moti
     const now = new Map<string, DOMRect | null>();
     for (const [k, el] of nodes.current) now.set(k, flip ? el.getBoundingClientRect() : null);
     const wasEmpty = rects.current.size === 0;
-    // 出る途中で戻った行は、畳む動きの最後の形（高さ 0、薄れ切り）を残さず取り消す。中の要素を倒す形（hangOut）も一緒に取り消す。
+    // 出る途中で戻った行は、折りたたむ動きの最後の形（高さ 0、薄れ切り）を残さず取り消す。中の要素を倒す形（hangOut）も一緒に取り消す。
     for (const k of revived) nodes.current.get(k)?.getAnimations?.({ subtree: true }).forEach((a) => a.cancel());
     const lone = opts.enterFromEmpty === true && mounted.current && cur.length === 1;
     mounted.current = true;

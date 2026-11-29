@@ -9,7 +9,7 @@ import { readShareSources } from '../../share/sources.ts';
 
 /**
  * 起動のたびに、Claude Code の指示と MCP の登録を読み、Codex の app-server に渡す形にする（計画 2026-10-28-agent-share の T3）。
- * 読む置き場は、起こす会話のアカウントのもの（Claude は CLAUDE_CONFIG_DIR、無ければ ~/.claude。Codex は CODEX_HOME、無ければ ~/.codex）。
+ * 読むディレクトリは、起動する会話のアカウントのもの（Claude は CLAUDE_CONFIG_DIR、無ければ ~/.claude。Codex は CODEX_HOME、無ければ ~/.codex）。
  * どちらも何も書かない。
  */
 export type CodexShareDeps = {

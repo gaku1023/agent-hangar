@@ -10,7 +10,7 @@ import { deleteIndexed, sessionRow, skipWrite, writeBatch, type ProcessStartOf, 
 export const INDEXER_VERSION = 1;
 
 /**
- * remote が true なら他端末から降ろした写しである。sessions と session_summaries には書かない。
+ * remote が true なら他端末から取得したコピーである。sessions と session_summaries には書かない。
  * reader は本文を束にする口で、索引（indexer/service.ts）はエージェントのトランスクリプトの面をそのまま渡す。
  * stat は呼び手が直前に取ったファイルの大きさと更新時刻である。渡せば、ここでもう一度 statSync しない。
  */
@@ -48,18 +48,18 @@ export function forgetTranscriptFile(db: Db, filePath: string, o: { keepUsage?: 
   const run = db.transaction(() => {
     deleteIndexed(db, row.session_id, agentKey);
     // 日別の集計はこのファイル由来のぶんを鍵に持っている。
-    // 残すと、同じ会話を別のパス（写しから手元へ切り替わったとき）で積み直したぶんと足し合わさり、
+    // 残すと、同じ会話を別のパス（コピーからこの PC へ切り替わったとき）で積み直したぶんと足し合わさり、
     // event_index が正しいのに使用量のゲージだけが静かに倍になる。indexFile の reset 側と同じ 1 文である。
     if (!o.keepUsage) stmt(db, 'delete from usage_daily where session_id = ? and file_path = ?').run(row.session_id, filePath);
-    // 「いま何をしているか」は主線の行だけが持つ。主線のファイルそのものを手放すときは、
+    // 「いま何をしているか」は主線の行だけが持つ。主線のファイルそのものを解除するときは、
     // 残すと後で息を吹き返したセッションに、答え済みの問いなど古い「いま」を見せてしまう。
-    // サブエージェントのファイルを手放すだけなら、主線の行はそのまま正しいので触らない。
+    // サブエージェントのファイルを解除するだけなら、主線の行はそのまま正しいので触らない。
     if (row.agent_id === null) stmt(db, 'delete from session_activity where session_id = ?').run(row.session_id);
     // 使用制限の行も主線のものである。
     if (row.agent_id === null) stmt(db, 'delete from session_limits where session_id = ?').run(row.session_id);
     stmt(db, 'delete from transcript_files where path = ?').run(filePath);
     // 上の deleteIndexed は位置ごとに消すので、同じ位置を別のパスで読んでいたぶんも消える。
-    // EnterWorktree は本文を worktree 用の projects の下へ移すので、移った先を読み終えた後に元のパスを手放す順がありうる。
+    // EnterWorktree は本文を worktree 用の projects の下へ移すので、移った先を読み終えた後に元のパスを解除する順がありうる。
     // そのパスの読み進めた位置だけが残ると、続きしか積まれず、最初の依頼が目次から抜ける。版を 0 にして先頭から読み直させる。
     stmt(db, "update transcript_files set indexer_version = 0 where session_id = ? and ifnull(agent_id, '') = ?").run(row.session_id, agentKey);
   });
@@ -93,7 +93,7 @@ export function indexFile(db: Db, file: TranscriptFile, opts: IndexFileOptions):
     tf = undefined;
   }
   const remote = opts.remote === true;
-  // 論理削除したセッションと、行のまだ届いていない他端末の写しは、読まずに見送る（write.ts の skipWrite）。
+  // 論理削除したセッションと、行のまだ到着していない他端末のコピーは、読まずに見送る（write.ts の skipWrite）。
   const known = tf
     ? (stmt(db, 'select id, deleted_at from sessions where id = ?').get(tf.session_id) as SessionRow | undefined)
     : sessionRow(db, file.sessionId, opts.reader.agent);

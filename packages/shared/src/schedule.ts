@@ -2,7 +2,7 @@ import type { AgentKind } from './agents.ts';
 
 /**
  * 定期の実行（#549）。予定は作った PC のローカルにだけ置き、同期しない。
- * days は Date.getDay() と同じ数え方で、0 が日曜である。time は手元の時刻の HH:MM。
+ * days は Date.getDay() と同じ数え方で、0 が日曜である。time はローカルの時刻の HH:MM。
  */
 export type ScheduleSpec =
   | { kind: 'once'; at: number }

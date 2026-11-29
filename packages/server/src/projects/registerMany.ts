@@ -20,7 +20,7 @@ export type DescribeError = (e: ProjectCreateError) => string;
 
 /**
  * いま未分類の会話（プロジェクトが無いか、消したプロジェクトに紐づいたまま）の id。
- * assignSessions が拾うのと同じ集まりで、登録の前後で比べて、その場で紐づいた数を数える。
+ * assignSessions が取得するのと同じ集まりで、登録の前後で比べて、その場で紐づいた数を数える。
  */
 export function unassignedSessionIds(db: Db): Set<string> {
   return new Set((db.prepare(`select s.id from sessions s where s.deleted_at is null
@@ -40,7 +40,7 @@ export function newlyAssignedCounts(db: Db, before: Set<string>): Map<string, nu
  * 作成場所を root にしたときの、直下のフォルダの自動の登録（syncProjectsFromWorkspace）と紐づけ直しを走らせ、登録したものを返す。
  * 設定の保存（PATCH /api/settings）と同じ 2 つの関数を通す。
  * 試し（hangar workspace set --dry-run）は、これを tryWrites で包んで呼ぶ。
- * status は added（新しく作る）か linked（ほかの PC から届いたプロジェクトへ結び付ける）で、並びはパスの順である。
+ * status は added（新しく作る）か linked（ほかの PC から到着したプロジェクトへ結び付ける）で、並びはパスの順である。
  */
 export function workspaceSyncOutcomes(db: Db, deviceId: string, root: string): FolderRegisterOutcomeDto[] {
   const before = unassignedSessionIds(db);

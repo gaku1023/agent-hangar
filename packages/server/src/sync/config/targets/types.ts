@@ -7,7 +7,7 @@ import type { ItemRef } from '../ids.ts';
 /**
  * 設定の同期の「対象」。Claude、Codex、opencode のように、設定の入れ物ごとに 1 つ持つ。
  * 対象は、自分の id（`owns`）、集め方、書き戻しの見立てと書き方、承認の要否、PC に依る項目の判定を持つ。
- * 3 方向の判定（threeWay.ts）は、id の持ち主の対象を `owns` で決め、その対象を扱う相手の束だけを数える。
+ * 3 方向の判定（threeWay.ts）は、id の所有者の対象を `owns` で決め、その対象を扱う他の PC の束だけを数える。
  */
 
 /** 集めるときに渡す、この PC の事情。 */
@@ -38,13 +38,13 @@ export type TargetContext = {
 };
 
 /**
- * 書き戻しの入れ物と、控えの世代の置き場。
+ * 書き戻しの入れ物と、控えの世代の保存先。
  * 同じ入れ物に書く対象（claude と claude-hooks など）は、同じ name と backups を持つ。
  */
 export type TargetStore = {
   /** 控えを数えるときの名前（hangar config restore --target に渡す名前）。 */
   name: string;
-  /** 控えの世代の置き場の名前。`<hangar の置き場>/backups/<backups>/<時刻>/`。 */
+  /** 控えの世代の保存先の名前。`<hangar のディレクトリ>/backups/<backups>/<時刻>/`。 */
   backups: string;
   /** 書く入れ物。 */
   root(o: WritePaths): string;
@@ -54,7 +54,7 @@ export type TargetStore = {
 export type ParsedId = { kind: ConfigItemKind; ref: ItemRef };
 
 export interface ConfigTarget {
-  /** 対象名。束の目録の `targets` に載る名前で、一度出したら変えない。 */
+  /** 対象名。束のマニフェストの `targets` に載る名前で、一度出したら変えない。 */
   readonly name: string;
   /** 枠だけで、まだ何も運ばない対象（placeholder.ts）。束の `targets` に載せない。本物にするときは外す。 */
   readonly placeholder?: true;
@@ -70,7 +70,7 @@ export interface ConfigTarget {
   readonly kinds: readonly ConfigItemKind[];
   /** この PC がこの対象を集めて送るか。切なら束の `targets` に入れず、この対象の項目は create もしない。 */
   enabled(ctx: TargetContext): boolean;
-  /** 手元の項目を集める。読むだけで、何も書かない。 */
+  /** ローカルの項目を集める。読むだけで、何も書かない。 */
   collect(ctx: TargetContext): Collected;
   /** 書き戻しの見立て。何も書かない。 */
   planWrite(o: PlanPaths): ApplyPlan;
@@ -82,7 +82,7 @@ export interface ConfigTarget {
   planOps?(o: WritePaths, read: PlanReader): PlannedOp[];
   /** write が、別の対象の write と同じ項目をまとめて書くときの、その対象名。適用は同じ write を 1 回だけ呼ぶ。 */
   readonly writesWith?: string;
-  /** 書き戻しの入れ物と控えの置き場。持たない対象は控えを取らない（hangar の好み）。 */
+  /** 書き戻しの入れ物と控えの保存先。持たない対象は控えを取らない（hangar の好み）。 */
   readonly store?: TargetStore;
   /** 指示書のとおりに書く。 */
   write(o: ApplyOptions): ApplyResult;

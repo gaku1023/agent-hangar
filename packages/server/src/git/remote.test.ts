@@ -30,7 +30,7 @@ describe('normalizeRemote', () => {
   it('ホストは小文字にし、パスの大文字小文字は残す', () => {
     expect(normalizeRemote('HTTPS://GitHub.COM/Owner/Repo.git')).toBe('github.com/Owner/Repo');
   });
-  it('手元のパスと、読めないものは null', () => {
+  it('ローカルのパスと、読めないものは null', () => {
     for (const url of ['', '   ', '/srv/git/repo.git', 'file:///srv/git/repo.git', '../other', './x', 'C:\\repos\\x', 'C:/repos/x', 'https://github.com/', 'https://github.com']) {
       expect(normalizeRemote(url), url).toBeNull();
     }
@@ -46,7 +46,7 @@ describe('sameRemote', () => {
   });
 });
 
-/** .git/config を持つリポジトリを作る（git は起こさない）。 */
+/** .git/config を持つリポジトリを作る（git は起動しない）。 */
 function repo(name: string, config: string): string {
   const dir = path.join(tmp, name);
   fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
@@ -63,7 +63,7 @@ describe('gitRemoteOf', () => {
     const dir = repo('b', '[remote "upstream"]\n\turl=https://github.com/up/b\n[remote "fork"]\n\turl = https://github.com/fork/b\n');
     expect(gitRemoteOf(dir)).toBe('github.com/up/b');
   });
-  it('remote が無いリポジトリ、手元のパスの remote は null', () => {
+  it('remote が無いリポジトリ、ローカルのパスの remote は null', () => {
     expect(gitRemoteOf(repo('c', '[core]\n\tbare = false\n'))).toBeNull();
     expect(gitRemoteOf(repo('d', '[remote "origin"]\n\turl = /srv/git/d.git\n'))).toBeNull();
   });

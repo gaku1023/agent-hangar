@@ -181,7 +181,7 @@ describe('searchSessions', () => {
     expect(searchSessions(db, { q: '', file: 'a.md', live: 'running' }).total).toBe(0);
     expect(searchSessions(db, { q: '', file: 'a.md', live: 'waiting' }, () => 'waiting').total).toBe(1);
     expect(searchSessions(db, { q: '', file: 'a.md', since: Date.parse('2026-09-02T00:00:00Z') }).total).toBe(0);
-    // ファイルも無ければ、これまでどおり空の結果である。一覧は手元で組む。
+    // ファイルも無ければ、これまでどおり空の結果である。一覧はローカルで組む。
     expect(searchSessions(db, { q: '', projectId: 'p1' })).toEqual({ hits: [], total: 0 });
   });
   it('キーワードが空の経路も新しい順に並べる', () => {

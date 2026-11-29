@@ -11,7 +11,7 @@ import { useT } from './language.tsx';
  * 棒は UsageGauge と同じ形（.gauge-bar と .gauge-fill）で、警告の印（data-high）は presenter が決めた high に従う。
  * showResets のときは、枠が戻る時刻を右に添える。
  * 値が 1 つも無ければ、棒の代わりに 1 行で言う。
- * 5 時間の枠が無いアカウント（週だけが届いた）では、5 時間の行を出さない。値が届いて枠が消えたときは、行を畳んで外す。
+ * 5 時間の枠が無いアカウント（週だけが到着した）では、5 時間の行を出さない。値が到着して枠が消えたときは、行を折りたたんで外す。
  * 認証は、未ログインと初めてのログインの途中だけメールの行で言い、未読のときは空のままにする。
  * ログインし直しの途中（running で loggedIn が真）は、メールを消さずに出したまま、承認の添え書きを 1 行足す。
  */
@@ -47,7 +47,7 @@ export function AccountMeters(props: { account: AccountView; showResets: boolean
 
 /**
  * カードの中の 1 本の行（見出し、棒、%、戻る時刻）。切り替えの面の Codex のカード（AccountSwitcher.tsx）も使う。
- * present が偽になったら（5 時間の枠が無くなった）、行を collapseOut で畳んでから外す。畳む間は最後の値のまま出す。
+ * present が偽になったら（5 時間の枠が無くなった）、行を collapseOut で折りたたんでから外す。折りたたむ間は最後の値のまま出す。
  */
 export function MeterRow(props: { name: string; label: string; short: string; gauge: AccountGauge | null; showResets: boolean; present?: boolean }) {
   const t = useT();

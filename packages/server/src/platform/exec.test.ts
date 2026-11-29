@@ -57,10 +57,10 @@ describe('needsShell と MUX_NAMES', () => {
 });
 
 describe('knownDirs', () => {
-  it('macOS は Homebrew と手元の置き場', () => {
+  it('macOS は Homebrew とローカルのディレクトリ', () => {
     expect(knownDirs({ HOME: '/Users/me' }, 'darwin', '/x')).toEqual(['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', path.join('/Users/me', '.local', 'bin'), path.join('/Users/me', '.claude', 'local')]);
   });
-  it('Windows は claude の置き場と winget の置き場。LOCALAPPDATA が無ければ足さない', () => {
+  it('Windows は claude のディレクトリと winget のディレクトリ。LOCALAPPDATA が無ければ足さない', () => {
     expect(knownDirs({ USERPROFILE: 'C:\\Users\\me', LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' }, 'win32', 'C:\\x')).toEqual([
       path.join('C:\\Users\\me', '.local', 'bin'),
       path.join('C:\\Users\\me\\AppData\\Local', 'Microsoft', 'WinGet', 'Links'),
@@ -78,7 +78,7 @@ describe('findInDirs（実物のファイル）', () => {
     expect(findInDirs('nope', [a, b])).toBeNull();
     expect(findInDirs('mytool', [])).toBeNull();
   });
-  // 空白と日本語を含む置き場（C:\Program Files、C:\Users\山田）でも見つける。
+  // 空白と日本語を含むディレクトリ（C:\Program Files、C:\Users\山田）でも見つける。
   it('空白と日本語を含むディレクトリでも見つける', () => {
     const d = path.join(tmp(), 'Program Files 山田');
     fs.mkdirSync(d);
@@ -121,7 +121,7 @@ describe('resolveNpmExeShim', () => {
     expect(resolveNpmExeShim(cmd, 'win32')).toBe(exe);
   });
 
-  it('.exe でない先（node の台本）、指す先が無い、npm の形でない、.cmd でない、Windows でない、はそのまま返す', () => {
+  it('.exe でない先（node のスクリプト）、指す先が無い、npm の形でない、.cmd でない、Windows でない、はそのまま返す', () => {
     const dir = tmp();
     exeOf(dir);
     const cases: [string, string][] = [
@@ -143,7 +143,7 @@ describe('resolveNpmExeShim', () => {
 });
 
 describe('resolveCodexNpmShim', () => {
-  // @openai/codex の cmd-shim は node の台本（bin/codex.js）を指し、台本が対の包み（@openai/codex-win32-x64）の vendor の codex.exe を起こす。
+  // @openai/codex の cmd-shim は node のスクリプト（bin/codex.js）を指し、スクリプトが対の包み（@openai/codex-win32-x64）の vendor の codex.exe を起動する。
   const shim = `@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n`;
   const put = (file: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, ''); return file; };
   const setup = () => {

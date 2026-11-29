@@ -5,8 +5,8 @@ import { codexBaseEnv } from './env.ts';
 
 /**
  * 新しいセッションで Codex を選んだときの選択肢（docs/design.md「Codex の起動の画面」）。
- * モデルの一覧と、モデルごとに選べる推論の段階は `codex debug models` から読む。app-server を起こさずに済み、ログインの有無にも左右されない。
- * 出力は 500KB ほどあるので、読むのはモデルの名前と推論の段階だけにして、取った一覧を手元に持つ。
+ * モデルの一覧と、モデルごとに選べる推論の段階は `codex debug models` から読む。app-server を起動せずに済み、ログインの有無にも左右されない。
+ * 出力は 500KB ほどあるので、読むのはモデルの名前と推論の段階だけにして、取った一覧をローカルに持つ。
  */
 
 /** 一覧を取り直さずに返す間。 */
@@ -38,7 +38,7 @@ export function parseCodexModels(out: string): CodexModelOption[] {
 export type CodexOptionsDeps = {
   /** いまの codex の場所。見つからなければ null。呼ばれた時点の値を読む。 */
   bin: () => string | null;
-  /** 手元の codex の版と確かめの結果（設定の検出と同じ口）。 */
+  /** ローカルの codex の版と確かめの結果（設定の検出と同じ口）。 */
   status: () => Promise<CodexStatusDto>;
   /** `codex debug models` を打って出力を返す口。試験が差し替える。 */
   run?: (bin: string) => Promise<string>;
@@ -53,7 +53,7 @@ export class CodexOptionsService {
 
   constructor(private readonly deps: CodexOptionsDeps) {}
 
-  /** 選択肢。間もなければ手元の一覧を返す。取り直しに失敗しても、手元に前の一覧があればそれを返す。 */
+  /** 選択肢。間もなければローカルの一覧を返す。取り直しに失敗しても、ローカルに前の一覧があればそれを返す。 */
   async get(o: { refresh?: boolean } = {}): Promise<CodexOptionsDto> {
     const now = (this.deps.now ?? Date.now)();
     if (!o.refresh && this.cached && now - this.cached.fetchedAt < (this.deps.freshMs ?? FRESH_MS)) return this.cached;
@@ -64,8 +64,8 @@ export class CodexOptionsService {
   }
 
   /**
-   * 手元の一覧を待たずに返す。無ければ null で、裏で取り始める。間が空いていれば、手元の一覧を返したあとで裏で取り直す。
-   * スマホの問い合わせ（呼び鈴は 5 秒しか待てない）が使う。取り直しの失敗は捨てる（手元の一覧が残る）。
+   * ローカルの一覧を待たずに返す。無ければ null で、裏で取り始める。間が空いていれば、ローカルの一覧を返したあとで裏で取り直す。
+   * スマホの問い合わせ（常時接続は 5 秒しか待てない）が使う。取り直しの失敗は捨てる（ローカルの一覧が残る）。
    */
   last(): CodexOptionsDto | null {
     const now = (this.deps.now ?? Date.now)();

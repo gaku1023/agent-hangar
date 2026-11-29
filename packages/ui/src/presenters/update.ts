@@ -22,7 +22,7 @@ export type UpdateProgress = { percent: number | null; label: string };
 /**
  * 右下の更新の通知カード（試作の A2）。新しい版が出たこと、取得の進み、再起動の確認、失敗までを、同じ通知カードの中で済ませる。
  * tone は見出しの色で、info は青、ok は緑、err は赤である。
- * 新しい版の通知カードには、目録のノートから注意（before、「更新の前に」の節）と要点（points）を載せる（試作の C1）。ノートが無ければ null と空である。
+ * 新しい版の通知カードには、一覧のノートから注意（before、「更新の前に」の節）と要点（points）を載せる（試作の C1）。ノートが無ければ null と空である。
  */
 export type UpdateCardProps = {
   kind: 'available' | 'downloading' | 'installing' | 'ready' | 'failed'; tone: 'info' | 'ok' | 'err';
@@ -65,7 +65,7 @@ const INSTALL: UiAction = { type: 'update.install' };
 const DISMISS: UiAction = { type: 'update.dismiss' };
 const READ_NOTES: UiAction = { type: 'nav.go', to: { name: 'settings', at: 'about' } };
 
-/** 見つけた版のノート。目録にノートが無いか、版が食い違えば null。 */
+/** 見つけた版のノート。一覧にノートが無いか、版が食い違えば null。 */
 function foundNote(u: UpdateState, version: string): ReleaseNote | null {
   return u.foundNotes && u.foundNotes.version === version ? parseNote(version, u.foundNotes.text) : null;
 }
@@ -155,7 +155,7 @@ export function presentWhatsNew(store: Store): WhatsNewCardProps | null {
 }
 
 /**
- * 節に並べるノート。見つけた版（目録にノートがあるとき）を先頭に、同梱のノートのうちいまの版までを新しい順に置く。
+ * 節に並べるノート。見つけた版（一覧にノートがあるとき）を先頭に、同梱のノートのうちいまの版までを新しい順に置く。
  * はじめから開くのは、見つけた版と、更新後の通知カードで見せた版（無ければいまの版）である。
  */
 function noteRows(t: Translate, u: UpdateState): UpdateNoteRow[] {

@@ -58,10 +58,10 @@ describe('設定の目次（S1）', () => {
     expect(present(store({ settings: { ...SETTINGS, codexEnabled: true, orchestrator: o } })).orchestrator).toMatchObject({ agents: ['claude-code', 'codex'], codex: null });
     const data = { models: [{ id: 'gpt-x', label: 'GPT X', description: '', efforts: [{ id: 'low', description: '' }, { id: 'medium', description: '' }], defaultEffort: 'medium' }], version: '0.164.0', verified: true, fetchedAt: 0 };
     const cx = present(store({ settings: { ...SETTINGS, codexEnabled: true, orchestrator: { ...o, agent: 'codex', model: 'gone-model', effort: '' } }, codexOptions: { status: 'ready', data } })).orchestrator!;
-    // 一覧から消えたモデルは既定（空）に戻して見せ、推論はそのモデルで選べる段階に寄せる。
+    // 一覧から消えたモデルは既定（空）に戻して見せ、推論はそのモデルで選べる段階に揃える。
     expect(cx).toMatchObject({ agent: 'codex', agentNote: 'codex 0.164.0 · 検証済み', codex: { model: '', effort: 'medium' } });
     expect(cx.codex!.models.map((m) => m.id)).toEqual(['gpt-x']);
-    // 保存した値そのものは変えない（見せ方だけ寄せる）。
+    // 保存した値そのものは変えない（見せ方だけ揃える）。
     expect(cx.model).toBe('gone-model');
   });
   it('統括のチップのアプリに opencode は設定で有効にしたときだけ並び、opencode のときはモデルの一覧（場所を決めない一覧）を渡し、アカウントは出さない', () => {
@@ -93,7 +93,7 @@ describe('設定の目次（S1）', () => {
   it('どの行も、読み上げの名前に節の名前と今の状態を含む', () => {
     expect(row(present(store()).toc, 'cloud').label).toBe('クラウド同期 ベータ、同期オフ');
   });
-  it('準備の確かめが届く前、Claude Code の節と環境は「確認中」と言う', () => {
+  it('準備の確かめが到着する前、Claude Code の節と環境は「確認中」と言う', () => {
     const p = present(store());
     expect(row(p.toc, 'agentClaude')).toMatchObject({ state: '確認中', tone: 'default' });
     expect(row(p.toc, 'environment')).toMatchObject({ state: '確認中', tone: 'default' });
@@ -103,7 +103,7 @@ describe('設定の目次（S1）', () => {
     expect(row(fix.toc, 'agentClaude')).toMatchObject({ state: '要修正 2', tone: 'warn', label: 'Claude Code、要修正 2' });
     expect(row(present(store({ readiness: READY })).toc, 'agentClaude')).toMatchObject({ state: '問題なし', tone: 'default' });
   });
-  it('環境は、動かせない道具（code は数えない）の数を「要修正 N」で、そろっていれば「すべて検出」と言う', () => {
+  it('環境は、動かせないツール（code は数えない）の数を「要修正 N」で、そろっていれば「すべて検出」と言う', () => {
     expect(row(present(store({ readiness: READY })).toc, 'environment')).toMatchObject({ state: 'すべて検出', tone: 'default' });
     const bad = { ...READY, tools: { ...READY.tools, tmux: { path: null, ok: false, problem: 'unset' as const, version: null } } };
     expect(row(present(store({ readiness: bad })).toc, 'environment')).toMatchObject({ state: '要修正 1', tone: 'warn' });
@@ -150,7 +150,7 @@ describe('設定の目次（S1）', () => {
     const year = store({ settings: { ...SETTINGS, language: 'en' }, retention: { days: 365, source: 'user', userValue: 365, writable: true, unwritableReason: null, usage: null } });
     expect(row(present(year).toc, 'sessions').state).toBe('Retention 1 year · 0 sessions');
   });
-  it('使用量は、直近 30 日のセッションの数をプロジェクト別の件数の和で言い、届く前は「確認中」', () => {
+  it('使用量は、直近 30 日のセッションの数をプロジェクト別の件数の和で言い、到着する前は「確認中」', () => {
     expect(row(present(store()).toc, 'usage')).toMatchObject({ state: '確認中', tone: 'default' });
     const proj = (name: string, sessions: number) => ({ projectId: name, name, inputTokens: 0, outputTokens: 0, costUsd: null, sessions });
     // 日ごとの件数は日をまたぐ会話を重ねて数えるので、使わない。

@@ -65,7 +65,7 @@ function commandsIn(dir: string, source: PromptCommandSource, prefix = '', depth
   return out;
 }
 
-/** 有効なプラグインの置き場。enabledPlugins があれば true のものだけ、無ければ入っているもの全部。 */
+/** 有効なプラグインのディレクトリ。enabledPlugins があれば true のものだけ、無ければ入っているもの全部。 */
 function pluginRoots(claudeDir: string): { plugin: string; root: string }[] {
   const installed = readJson(path.join(claudeDir, 'plugins', 'installed_plugins.json')) as { plugins?: Record<string, { installPath?: unknown }[]> } | null;
   const settings = readJson(path.join(claudeDir, 'settings.json')) as { enabledPlugins?: Record<string, unknown> } | null;

@@ -41,7 +41,7 @@ function RailSection(props: { section: ProjectRailSection; title: string; aside?
         <button type="button" className="rail-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => emit({ type: 'project.railFold', id: props.projectId, section: props.section, open: !open })}>
           <Icon name="chevron" /><span className="rail-title">{props.title}</span>{props.aside}
         </button>
-        {/* 説明は見出しの横の ⓘ に隠す。押しても節は畳まない（折りたたみのボタンの外に置く）。 */}
+        {/* 説明は見出しの横の ⓘ に隠す。押しても節は折りたたまない（折りたたみのボタンの外に置く）。 */}
         {props.info != null && <InfoTip label={props.title}>{props.info}</InfoTip>}
       </h2>
       <FoldBox open={open} keep id={bodyId} className="rail-body">{props.children}</FoldBox>
@@ -97,7 +97,7 @@ export function ProjectScreen(props: ProjectProps) {
   const bg = useBackgroundEmit();
   const hasPath = props.path !== null;
   useEffect(() => { if (!props.isScratch && !props.notFound && hasPath) bg({ type: 'project.git.load', projectId: props.id }); }, [bg, props.id, props.isScratch, props.notFound, hasPath]);
-  // 非対話の会話の件数は、画面を開いたときに読む（行は畳んだ末尾を開いたときにページで読む）。
+  // 非対話の会話の件数は、画面を開いたときに読む（行は折りたたんだ末尾を開いたときにページで読む）。
   useEffect(() => { if (!props.notFound) bg({ type: 'project.headless.load', projectId: props.id }); }, [bg, props.id, props.notFound]);
   const boxRef = useRef<HTMLDivElement>(null);
   const pane = usePresence<HTMLElement>(railOpen, (inner) => (boxRef.current ? playPaneMotion(boxRef.current, PANE_SHAPE.rail.open, inner, false) : null));

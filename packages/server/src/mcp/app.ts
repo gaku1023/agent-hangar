@@ -34,9 +34,9 @@ export function mcpAllowedOrigins(port: number): string[] {
 }
 
 /**
- * 遅延させずに最初から読み込ませる道具（Claude Code の道具の _meta の `anthropic/alwaysLoad`、2.1.326 で確かめた）。
+ * 遅延させずに最初から読み込ませるツール（Claude Code のツールの _meta の `anthropic/alwaysLoad`、2.1.326 で確かめた）。
  * 起動時の指示が毎ターン呼ぶよう頼む 4 本だけにする。遅延のままだと、呼ぶたびに先に ToolSearch で定義を引く 1 往復が要る。
- * 全部を載せると、使わない道具の定義で毎回の要求が太るので、ほかは遅延のまま検索で引かせる。
+ * 全部を載せると、使わないツールの定義で毎回の要求が太るので、ほかは遅延のまま検索で引かせる。
  * Codex と opencode は知らない印なので読み飛ばす。
  */
 export const ALWAYS_LOADED_TOOLS: readonly string[] = ['notify_user', 'set_turn_intent', 'set_session_summary', 'propose_session_status'];
@@ -48,7 +48,7 @@ const STATE = z.enum(['in_progress', 'done', 'blocked', 'abandoned']);
 
 export function buildMcpServer(deps: ToolDeps, ctx: ToolContext): McpServer {
   const server = new McpServer({ name: 'agent-hangar', version: VERSION });
-  // 道具の説明と、失敗の文は、いまの言語で出す。サーバは要求ごとに作るので、設定を変えれば次の要求から変わる。
+  // ツールの説明と、失敗の文は、いまの言語で出す。サーバは要求ごとに作るので、設定を変えれば次の要求から変わる。
   const language = deps.language ?? defaultLanguage;
   const tr = translatorOf(language);
   const reg = (name: string, description: string, inputSchema: Record<string, z.ZodTypeAny>) => {
@@ -80,7 +80,7 @@ export function buildMcpServer(deps: ToolDeps, ctx: ToolContext): McpServer {
   reg('set_session_summary', D(tr('mcp.tool.setSessionSummary')), { session_id: z.string().optional(), title: z.string(), one_liner: z.string(), body: z.string(), state: STATE, next_steps: z.array(z.string()) });
   reg('set_turn_intent', D(tr('mcp.tool.setTurnIntent')), { session_id: z.string().optional(), text: z.string() });
   reg('notify_user', D(tr('mcp.tool.notifyUser')), { session_id: z.string().optional(), text: z.string(), kind: z.string().optional().describe(tr('mcp.notify.kindParam')), to: z.array(z.string()).optional() });
-  // 必須の欠けは SDK の型の失敗でなく、tools.ts の断りの文で返すため、いずれも任意にして検査は道具に任せる。
+  // 必須の欠けは SDK の型の失敗でなく、tools.ts の断りの文で返すため、いずれも任意にして検査はツールに任せる。
   reg('set_notify_preference', D(tr('mcp.tool.setNotifyPreference')), { session_id: z.string().optional(), text: z.string().optional().describe(tr('mcp.notifyPref.textParam')), unread: z.array(z.string()).optional().describe(tr('mcp.notifyPref.unreadParam')), os: z.array(z.string()).optional().describe(tr('mcp.notifyPref.osParam')), phone: z.array(z.string()).optional().describe(tr('mcp.notifyPref.phoneParam')), whileFocused: z.boolean().optional().describe(tr('mcp.notifyPref.whileFocusedParam')), merge: z.boolean().optional().describe(tr('mcp.notifyPref.mergeParam')) });
   reg('propose_session_status', D(tr('mcp.tool.proposeSessionStatus')), { session_id: z.string().optional(), status: z.enum(['done', 'paused']), note: z.string().describe(tr('mcp.sessionStatus.noteParam')), return_on: z.string().optional().describe(tr('mcp.sessionStatus.returnOnParam')), return_time: z.string().optional().describe(tr('mcp.sessionStatus.returnTimeParam')), confirmed: z.boolean().optional().describe(tr('mcp.sessionStatus.confirmedParam')), wake_on: z.object({ repo: z.string(), pr: z.number().int(), when: z.enum(['ci_done', 'ci_failed', 'review', 'merged']) }).optional().describe(tr('mcp.sessionStatus.wakeOnParam')) });
   reg('stop_session', D(tr('mcp.tool.stopSession')), { session_id: z.string() });
@@ -111,7 +111,7 @@ export function buildMcpServer(deps: ToolDeps, ctx: ToolContext): McpServer {
   reg('create_project', D(tr('mcp.tool.createProject')), { name: z.string().optional().describe(tr('mcp.project.nameParam')), path: z.string().optional().describe(tr('mcp.project.pathParam')), git_init: z.boolean().optional().describe(tr('mcp.project.gitInitParam')), confirmed: z.boolean().optional().describe(tr('mcp.project.confirmedParam')) });
   reg('promote_session', D(tr('mcp.tool.promoteSession')), { session_id: z.string().optional().describe(tr('mcp.project.sessionParam')), name: z.string().describe(tr('mcp.project.nameParam')), git_init: z.boolean().optional().describe(tr('mcp.project.gitInitParam')), move_files: z.boolean().optional().describe(tr('mcp.project.moveFilesParam')), confirmed: z.boolean().optional().describe(tr('mcp.project.confirmedParam')) });
   reg('claim_pr', D(tr('mcp.tool.claimPr')), { session_id: z.string().optional(), repo: z.string().describe(tr('mcp.event.repoParam')), pr: z.number().int().describe(tr('mcp.event.prParam')) });
-  // 元と動きの形の検査は道具に任せ、断りの文で足りない所を名指しする。
+  // 元と動きの形の検査はツールに任せ、断りの文で足りない所を名指しする。
   reg('draft_event_binding', D(tr('mcp.tool.draftEventBinding')), {
     source: z.object({ kind: z.enum(['github', 'hook']), repo: z.string().optional(), when: z.array(z.string()).optional(), pr: z.number().int().optional(), labels: z.array(z.string()).optional() }).describe(tr('mcp.event.sourceParam')),
     action: z.object({ kind: z.enum(['send', 'send_pr_owner', 'new']), session_id: z.string().optional(), project_id: z.string().optional(), scratch: z.boolean().optional(), agent: z.string().optional(), name: z.string().optional(), account: z.string().optional(), model: z.string().optional(), effort: z.string().optional(), permission_mode: z.string().optional(), worktree: z.string().optional(), add_dirs: z.array(z.string()).optional(), mode: z.string().optional(), auto_approve: z.boolean().optional() }).describe(tr('mcp.event.actionParam')),
@@ -125,8 +125,8 @@ export function buildMcpServer(deps: ToolDeps, ctx: ToolContext): McpServer {
   });
   // confirmed を任意にするのは、渡し忘れを SDK の型の失敗でなく、承認を求める断りの文で返すためである。
   reg('submit_issue_report', D(tr('report.tool.submit')), { draft_id: z.string(), confirmed: z.boolean().optional().describe(tr('report.param.confirmed')) });
-  // 統括だけの道具（orchestratorTools.ts）。統括のセッション別 URL のほかには一覧にも出さない。
-  // 引数の検査は道具に任せ、断りの文で足りない所を名指しする。
+  // 統括だけのツール（orchestratorTools.ts）。統括のセッション別 URL のほかには一覧にも出さない。
+  // 引数の検査はツールに任せ、断りの文で足りない所を名指しする。
   if (isOrchestratorCtx(deps, ctx)) {
     reg('list_pending_asks', D(tr('mcp.tool.listPendingAsks')), {});
     reg('answer_ask', D(tr('mcp.tool.answerAsk')), { ask_id: z.string(), option: z.union([z.string(), z.array(z.string())]).describe(tr('mcp.orchestrator.optionParam')), by: z.string().describe(tr('mcp.orchestrator.byParam')), reason: z.string().optional().describe(tr('mcp.orchestrator.reasonParam')), text: z.string().optional().describe(tr('mcp.orchestrator.textParam')) });
@@ -144,7 +144,7 @@ export function buildMcpServer(deps: ToolDeps, ctx: ToolContext): McpServer {
  * 鍵は 2 種類ある。
  * 本体のトークンはどちらの入口も開ける。`hangar mcp install` が user スコープに登録する共通の URL がこれを使う。
  * run に配るセッション別の秘密は、その run のセッションの入口だけを開ける。
- * hangar が起こした claude には後者しか渡さない。
+ * hangar が起動した claude には後者しか渡さない。
  * 本体のトークンを渡すと、その claude は自分の `--mcp-config`（自分は読める）から鍵を取り出し、
  * 共通の `/mcp` と `/api` に回れてしまう。URL で閉じ込めても、鍵が共通なら閉じない。
  *
@@ -166,8 +166,8 @@ function mcpGuard(c: Context, deps: { token: string; port: number; db: ToolDeps[
  * 要求ごとに作ったトランスポートの流れには、送るものが何も無い。
  * それでいて開いておくと、hangar が止まったときに流れが切れ、Claude Code はサーバが落ちたと見て、
  * 繋ぎ直しを 5 回（1、2、4、8 秒おき）試したあとに諦める。
- * 諦めた後は、hangar を起こし直しても、利用者が /mcp で繋ぎ直すまで ECONNREFUSED のままになる。
- * 開かなければ、止まっている間に呼ばれなかった claude は切れたことに気付かず、起こし直した後の次の呼び出しがそのまま通る。
+ * 諦めた後は、hangar を起動し直しても、利用者が /mcp で繋ぎ直すまで ECONNREFUSED のままになる。
+ * 開かなければ、止まっている間に呼ばれなかった claude は切れたことに気付かず、起動し直した後の次の呼び出しがそのまま通る。
  */
 /** ブラウザで開く口が渡されなかったときの開き方。 */
 async function openWithOs(url: string): Promise<void> {
@@ -182,7 +182,7 @@ async function openWithOs(url: string): Promise<void> {
  */
 export type AsksOf = (provider: string) => AskSource;
 
-/** 要求が長く待つ道具の呼び出しか。読めない本文は、ふつうの要求としてトランスポートの断りに任せる。 */
+/** 要求が長く待つツールの呼び出しか。読めない本文は、ふつうの要求としてトランスポートの断りに任せる。 */
 async function isLongCall(req: Request): Promise<boolean> {
   try {
     const m = await req.json() as { method?: unknown; params?: { name?: unknown } };
@@ -230,7 +230,7 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
   const app = new Hono();
   const handle = async (req: Request, sessionId: string | null, sessionSecret = false) => {
     if (req.method === 'GET') return new Response(null, { status: 405, headers: { allow: 'POST, DELETE' } });
-    // 長く待つ道具だけ SSE で返す。Claude Code は POST の応答の見出しを 60 秒しか待たないので、JSON で答えると待っている間に切られる（2.1.316 で実測）。
+    // 長く待つツールだけ SSE で返す。Claude Code は POST の応答の見出しを 60 秒しか待たないので、JSON で答えると待っている間に切られる（2.1.316 で実測）。
     const stream = req.method === 'POST' && await isLongCall(req.clone());
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: !stream });
     await buildMcpServer(deps, { sessionId, sessionSecret }).connect(transport);
@@ -243,14 +243,14 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
     const denied = mcpGuard(c, deps, id);
     if (denied) return denied;
     if (!deps.db.prepare('select 1 from sessions where id = ? and deleted_at is null').get(id)) return c.json({ error: 'session not found' }, 404);
-    // そのセッションの秘密で開けたか（本体のトークンでないか）。統括だけの道具は、統括の秘密で開けたときだけ出す（orchestratorTools.ts）。
+    // そのセッションの秘密で開けたか（本体のトークンでないか）。統括だけのツールは、統括の秘密で開けたときだけ出す（orchestratorTools.ts）。
     const viaSecret = mcpSecretMatches(deps.db, id, tokenFromRequest(c.req.raw.headers, c.req.header('cookie')));
     return handle(c.req.raw, id, viaSecret);
   });
   /**
-   * hook の受け口。hangar が起こしたエージェントの hook（Claude は provider/claude-code/launch/hookSettings.ts）が、台本を通して入力を送ってくる。
+   * hook の受け口。hangar が起動したエージェントの hook（Claude は provider/claude-code/launch/hookSettings.ts）が、スクリプトを通して入力を送ってくる。
    * MCP の入口と同じ鍵で開く。エージェントが持っているのは run の秘密だけだからである。
-   * 本文は、セッションの provider の driver の parseHook で読む。いま読むのは質問の出入りと、道具の許可の確認だけで、ほかの出来事は書かずに 204 を返す。
+   * 本文は、セッションの provider の driver の parseHook で読む。いま読むのは質問の出入りと、ツールの許可の確認だけで、ほかの出来事は書かずに 204 を返す。
    * 無いセッションと消したセッションは、読まずに 204 を返す（書く側も、そのセッションの行が無ければ書かない）。
    */
   app.post('/s/:sessionId/hook', async (c) => {
@@ -269,11 +269,11 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
     for (const a of asks) {
       if (a.kind === 'question') {
         applyQuestionHook(deps.db, id, a.hook, now);
-        // 画面で先に答えられた（または取り消した）。PermissionRequest の hook はそのまま走り続けるので、待ちを閉じて台本を抜けさせる。
+        // 画面で先に答えられた（または取り消した）。PermissionRequest の hook はそのまま走り続けるので、待ちを閉じてスクリプトを抜けさせる。
         if (a.hook.kind === 'answered') deps.hookDecisions?.closeTool(id, 'AskUserQuestion');
       } else if (deps.permissionAsks) applyPermissionHook(deps.db, id, { providerSessionId: a.providerSessionId, ask: a.ask }, deps.permissionAsks, now);
     }
-    // 許可の確認（Claude）には、答えを待つ id を返す。台本は /decision でその答えを待つ。
+    // 許可の確認（Claude）には、答えを待つ id を返す。スクリプトは /decision でその答えを待つ。
     const wait = row?.provider === 'claude-code' && deps.hookDecisions ? readPermissionDecisionInput(body) : null;
     if (wait) {
       const s = deps.db.prepare('select provider_session_id from sessions where id = ? and deleted_at is null').get(id) as { provider_session_id: string } | undefined;
@@ -282,7 +282,7 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
     return c.body(null, 204);
   });
   /**
-   * PermissionRequest の hook の台本が、答えを待つ口（sessions/hookDecisions.ts）。/hook と同じ鍵で開く。
+   * PermissionRequest の hook のスクリプトが、答えを待つ口（sessions/hookDecisions.ts）。/hook と同じ鍵で開く。
    * 本文は { id, waitMs }。決まっていれば答え、waitMs まで決まらなければ pending、待ちが閉じていれば gone を返す。
    */
   app.post('/s/:sessionId/decision', async (c) => {

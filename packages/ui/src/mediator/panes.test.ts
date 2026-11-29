@@ -110,7 +110,7 @@ describe('ペインの木：外す', () => {
     const s = one();
     const r = run(s, [act({ type: 'pane.remove', pane: s.panes.focus! })]);
     expect(ids(r.state)).toEqual(['s1']);
-    expect(r.effects).toEqual([{ kind: 'toast', level: 'info', message: '最後のペインは外せません' }]);
+    expect(r.effects).toEqual([{ kind: 'toast', level: 'info', message: '最後のペインは分割から除外できません' }]);
   });
   it('ほかのペインを全部外す', () => {
     const s = three();
@@ -282,7 +282,7 @@ describe('消されたセッション', () => {
 });
 
 // 並べたペインの端末は、操作中でなくても接続を保つ。
-// 切ると、データが届かず描画が止まり、寸法が tmux へ届かず右端が欠け、ホイールが tmux へ届かずスクロールできない。
+// 切ると、データが到着せず描画が止まり、寸法が tmux へ到着せず右端が欠け、ホイールが tmux へ到着せずスクロールできない。
 describe('ペインの木：端末の接続', () => {
   type Eff = { kind: string; sessionId?: string; tabId?: string | null };
   const offs = (effects: Eff[]) => effects.filter((e) => e.kind === 'terminal.disconnectSession').map((e) => e.sessionId);

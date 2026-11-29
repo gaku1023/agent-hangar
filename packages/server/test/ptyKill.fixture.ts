@@ -1,4 +1,4 @@
-// pty/nodePty.win.test.ts が別のプロセスで起こす。実物の node-pty で pty を閉じ、その標準エラーに node-pty の補助が何を出すかを見る。
+// pty/nodePty.win.test.ts が別のプロセスで起動する。実物の node-pty で pty を閉じ、その標準エラーに node-pty の補助が何を出すかを見る。
 // 標準出力には、何がいつ起きたかの記録を出す。試験が落ちたとき、その記録を添えて原因を追えるようにする。
 import { nodePtySpawn } from '../src/pty/nodePty.ts';
 

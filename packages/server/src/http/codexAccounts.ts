@@ -15,7 +15,7 @@ import type { AccountsDeps } from './accounts.ts';
 /** Codex のアカウントの口が頼るもの。設定の codexEnabled が切の間は、DTO にも口にも出さない。 */
 export type CodexAccountsDeps = {
   store: AccountStore;
-  /** 最初のアカウントの置き場（~/.codex）。 */
+  /** 最初のアカウントのディレクトリ（~/.codex）。 */
   primaryDir: string;
   auth: CodexAccountAuth;
   service: CodexAccountService;
@@ -194,7 +194,7 @@ export function codexAccountsRoutes(api: Hono, deps: AccountsDeps, changed: (che
     const memo = loginMemoOf(cx.store);
     memo.methods.set(a.id, method);
     memo.latest = a.id;
-    // 最初のアカウントの置き場は CODEX_HOME を渡さない（null）。
+    // 最初のアカウントのディレクトリは CODEX_HOME を渡さない（null）。
     const state = await cx.service.startLogin(a.id, a.id === PRIMARY_ACCOUNT_ID ? null : a.dir, method);
     if (state.status === 'failed') return c.json({ error: state.error }, 400);
     return c.json(changed(true), 202);

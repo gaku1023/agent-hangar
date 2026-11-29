@@ -101,7 +101,7 @@ describe('close の同期の押し出し待ち', () => {
   });
 
   it('上限を超えたら警告して止める', async () => {
-    // クラウドへ届かないときは毎回この道を通る。滅多に起きない保険ではない。
+    // クラウドへ到着しないときは毎回この道を通る。滅多に起きない保険ではない。
     const job = { ...fakeJob(), idle: () => new Promise<void>(() => {}) };
     const warned: string[] = [];
     const real = console.warn;
@@ -121,7 +121,7 @@ describe('close の同期の押し出し待ち', () => {
     expect(warned[0]).toContain('50');
   });
 
-  it('相手が無ければ何もしない', async () => {
+  it('対象が無ければ何もしない', async () => {
     expect(await stopAfterIdle(null, 'config')).toBe(true);
   });
 });

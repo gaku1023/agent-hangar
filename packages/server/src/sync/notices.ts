@@ -29,10 +29,10 @@ export function sessionMemoBackupMessage(o: SessionMemoBackup): string {
 
 /**
  * 同期の適用がメモで負けたときの後始末。SyncEngine に渡す 2 つの口を作る。
- * プロジェクトのメモは、負けた手元の内容を隣に残してから知らせる。
- * 名前の組み立ても既存の写しの守りも writeMemoConflictCopy が持っている。
+ * プロジェクトのメモは、負けたローカルの内容を隣に残してから知らせる。
+ * 名前の組み立ても既存のコピーの守りも writeMemoConflictCopy が持っている。
  * ここで投げれば、その行は適用されない（控えの無いまま利用者の文章を消さない）。
- * セッションのメモは、控えがもうファイルになっているので、置き場を知らせて世代を刈るだけである。
+ * セッションのメモは、控えがもうファイルになっているので、保存先を知らせて世代を刈るだけである。
  * 知らせの文は、language が返す言語で出す。
  */
 export function memoLossHandlers(o: { memoPath: (projectId: string) => string; toast: Toast; pruneMemos: () => void; language: GetLanguage }): Required<Pick<SyncEngineDeps, 'onMemoConflict' | 'onSessionMemoBackup'>> {

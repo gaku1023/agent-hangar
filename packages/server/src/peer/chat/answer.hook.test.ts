@@ -5,7 +5,7 @@ import { createPeerAnswerer, type AnswerPane } from './answer.ts';
 
 /**
  * hook の待ちがあれば、画面にキーを打たずに hook で答える（answer.ts の deps.hook）。
- * 言えない答え（いつも許可、複数の問いのタブ）と、台本が受け取らないときは、今までどおりキーを打つ。
+ * 言えない答え（いつも許可、複数の問いのタブ）と、スクリプトが受け取らないときは、今までどおりキーを打つ。
  */
 const RULE = '╌'.repeat(44);
 class Pane implements AnswerPane {
@@ -92,7 +92,7 @@ describe('answerAsk: hook で答える', () => {
     expect(pane.keys).toEqual(['text:1']);
   });
 
-  it('台本が答えを受け取らず確認も閉じないときは、取り下げてキーを打つ', async () => {
+  it('スクリプトが答えを受け取らず確認も閉じないときは、取り下げてキーを打つ', async () => {
     const pane = new Pane('permission');
     const t = setup(pane, { decide: () => true, delivered: false, closeOnDecide: false });
     await t.answerAsk('r1', perm, ['1']);
@@ -100,7 +100,7 @@ describe('answerAsk: hook で答える', () => {
     expect(pane.keys).toEqual(['text:1']);
   });
 
-  it('台本は受け取ったのに確認が閉じないときは、sent 付きで断る（キーは打たない）', async () => {
+  it('スクリプトは受け取ったのに確認が閉じないときは、sent 付きで断る（キーは打たない）', async () => {
     const pane = new Pane('permission');
     const t = setup(pane, { decide: () => true, closeOnDecide: false });
     expect(await t.answerAsk('r1', perm, ['1'])).toEqual({ ok: false, reason: 'ask-mismatch', sent: true });
@@ -116,7 +116,7 @@ describe('answerAsk: hook で答える', () => {
 
   it('画面から読めない確認（照合できない）でも、hook の待ちが合えば hook で答える。待ちが無ければ断る', async () => {
     const pane = new Pane('permission');
-    pane.open = false; // 読める確認が出ていない画面（ファイルの道具や、読めない形の確認）を真似る
+    pane.open = false; // 読める確認が出ていない画面（ファイルのツールや、読めない形の確認）を真似る
     const t = setup(pane, { decide: () => true, closeOnDecide: false });
     expect(await t.answerAsk('r1', perm, ['1'])).toEqual({ ok: true, label: 'Yes' });
     expect(t.decided).toEqual([{ kind: 'permission', behavior: 'allow' }]);
@@ -127,7 +127,7 @@ describe('answerAsk: hook で答える', () => {
     expect(await v.answerAsk('r1', perm, ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
   });
 
-  it('読めない確認で、台本が答えを受け取らなければ、取り下げて断る（キーは打たない）', async () => {
+  it('読めない確認で、スクリプトが答えを受け取らなければ、取り下げて断る（キーは打たない）', async () => {
     const pane = new Pane('permission');
     pane.open = false;
     const t = setup(pane, { decide: () => true, delivered: false, closeOnDecide: false });

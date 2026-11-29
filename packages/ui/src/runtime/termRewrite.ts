@@ -47,8 +47,8 @@ export type RewriteTerm = {
    */
   decorate(marker: RewriteMarker, box: { x: number; width: number; height?: number; glow?: boolean; veil?: number }): RewriteDecoration | null;
   /**
-   * 端末が OSC 52 で写したもの（Claude Code の選択や tmux のコピーモードの写し）を、クリップボードへ書く前に通す口。null で外す。
-   * drag は、写しの直前に端末の上でドラッグした範囲（無ければ null）。
+   * 端末が OSC 52 でコピーしたもの（Claude Code の選択や tmux のコピーモードのコピー）を、クリップボードへ書く前に通す口。null で外す。
+   * drag は、コピーの直前に端末の上でドラッグした範囲（無ければ null）。
    */
   setCopyMap(map: ((text: string, drag: CopyDrag | null) => string) | null): void;
   /**
@@ -67,14 +67,14 @@ export type ReplyState = 'wait' | 'ja' | 'orig';
 export type PlacedReply = { text: string; state: ReplyState; el: HTMLElement | null };
 
 /**
- * 訳が届いたときのにじみ（2026-11-26 の試作で利用者が「にじみ」の「ゆっくり」を選んだ）。
- * 待っていた段落に訳が届いたら、訳はふつうの色で一度だけ書き、その行の上に端末の背景の色の幕（decoration、`.term-tr-veil`）を重ねて、FADE_MS かけて幕を消す。下の行ほど FADE_STAGGER_MS ずつ遅らせる。
- * 文字の色を変えて書き直さないのは、WebGL の描画が色ごとに文字の画像を作って置き場に溜め、置き場が溢れると文字が欠けて描かれたためである（2026-11-26、利用者の画面で起きた）。
+ * 訳が到着したときのにじみ（2026-11-26 の試作で利用者が「にじみ」の「ゆっくり」を選んだ）。
+ * 待っていた段落に訳が到着したら、訳はふつうの色で一度だけ書き、その行の上に端末の背景の色の幕（decoration、`.term-tr-veil`）を重ねて、FADE_MS かけて幕を消す。下の行ほど FADE_STAGGER_MS ずつ遅らせる。
+ * 文字の色を変えて書き直さないのは、WebGL の描画が色ごとに文字の画像を作ってアトラスに溜め、アトラスが溢れると文字が欠けて描かれたためである（2026-11-26、利用者の画面で起きた）。
  */
 export const FADE_MS = 480;
 export const FADE_STAGGER_MS = 60;
 
-/** fade は、訳が届いたときににじませるか（動きを減らす設定なら偽）。 */
+/** fade は、訳が到着したときににじませるか（動きを減らす設定なら偽）。 */
 export type RewriteOptions = { fade?: boolean };
 
 /** 出力が流れ続けるときに、最初の変化から見回りまで待つ上限。 */
@@ -395,7 +395,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
       if (keep) rows[rows.length - 1] = clipCells(rows[rows.length - 1]!, keep.from - INDENT, cellW);
       const keys = g.map((f) => f.u.key);
       const text = keys.join('\u0000');
-      // 待っていた段落に訳が届いた。にじませる。
+      // 待っていた段落に訳が到着した。にじませる。
       if (fade && !veiled.has(text) && keys.some((k) => wasWaiting.has(k))) { veiled.add(text); arriving.push({ start, rows: rows.length, x: INDENT, width }); }
       // 中のアプリが選択を描いていれば（影の端末の同じ桁の背景と反転）、その色を訳の文字に移す。選んだことが見えるように。
       rows.forEach((r, n) => {
@@ -461,9 +461,9 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
   };
 
   /**
-   * ドラッグで写したもの（OSC 52）を、画面に見えている文字に取り直す。
-   * 写しを作るのは中のアプリ（Claude Code の選択、tmux のコピーモード）で、どちらも英語の本文から写す。
-   * ドラッグの範囲が訳を書いた行にかかっていれば、その範囲のマスの文字（訳）を写しにする。かかっていなければ写しのまま。
+   * ドラッグでコピーしたもの（OSC 52）を、画面に見えている文字に取り直す。
+   * コピーを作るのは中のアプリ（Claude Code の選択、tmux のコピーモード）で、どちらも英語の本文から写す。
+   * ドラッグの範囲が訳を書いた行にかかっていれば、その範囲のマスの文字（訳）をコピーにする。かかっていなければコピーのまま。
    * 訳の行は折り返しなので、同じ返答の中の続く行は改行を挟まずにつなぎ、字下げ（印の 2 桁）は落とす。
    */
   const mapCopy = (copied: string, drag: CopyDrag | null): string => {
@@ -498,7 +498,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
       if (next.length === replies.length && next.every((x, n) => x === replies[n])) return;
       replies = [...next];
       units = replies.flatMap((reply) => splitBlocks(reply).map((key, n) => ({ key, reply, head: n === 0 })));
-      // 段落の訳を先に頼んでおく。スクロールで初めて見えた段落が、訳の届くまで英語で出るのを避けるため。
+      // 段落の訳を先に頼んでおく。スクロールで初めて見えた段落が、訳の到着するまで英語で出るのを避けるため。
       // 翻訳は後から頼んだものを先に訳す（後入れ先出し）ので、古い順に頼み、新しい返答から訳されるようにする。
       for (const u of units) translated(u.key);
       scan();

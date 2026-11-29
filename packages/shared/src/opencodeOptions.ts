@@ -29,7 +29,7 @@ export type OpencodeProviderOption = { id: string; name: string; where: Opencode
 
 /**
  * 選択肢の一式。
- * version と verified は手元の opencode の版と、確かめた範囲に入るか。
+ * version と verified はローカルの opencode の版と、確かめた範囲に入るか。
  * defaultModel は opencode.json の既定のモデル（`provider/model`）で、無ければ null。モデルのチップの「デフォルト」に添える。
  * providers はつないだプロバイダーで、opencode の並びのまま。
  * pricesAt は models.dev から料金を取った時刻（ミリ秒）で、まだ取れていなければ null。モデルのポップオーバーの下端に出す。

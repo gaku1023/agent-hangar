@@ -30,7 +30,7 @@ export function claudeJsonPath(homeDir: string = os.homedir()): string {
 type JsonObject = Record<string, unknown>;
 
 export type UpsertOptions = {
-  /** 控えの置き場。~/.agent-hangar/backups を渡す。hangar 自身の置き場なので ~/.claude の外である。 */
+  /** 控えのディレクトリ。~/.agent-hangar/backups を渡す。hangar 自身のディレクトリなので ~/.claude の外である。 */
   backupDir: string;
   /** 控えの名前に使う時刻。 */
   now?: Date;
@@ -157,9 +157,9 @@ export function removeUserMcpServer(file: string, name: string, o: UpsertOptions
 }
 
 /**
- * その置き場で動く claude が読む user スコープの設定ファイル。
+ * そのディレクトリで動く claude が読む user スコープの設定ファイル。
  * configDir は起動に付ける CLAUDE_CONFIG_DIR で、付けない（最初のアカウント）なら null。
- * claudeJsonPath と違い、このプロセスの環境ではなく、起こす claude の環境で決める。
+ * claudeJsonPath と違い、このプロセスの環境ではなく、起動する claude の環境で決める。
  */
 export function claudeJsonFor(configDir: string | null, homeDir: string): string {
   return path.join(configDir ?? homeDir, '.claude.json');
@@ -191,13 +191,13 @@ const isTrusted = (projects: JsonObject, key: string): boolean => {
 };
 
 /**
- * 置き場のフォルダがまだ無いか。
- * アカウントを登録しただけで、まだその置き場のフォルダが作られていないことがある。
+ * ディレクトリのフォルダがまだ無いか。
+ * アカウントを登録しただけで、まだそのディレクトリのフォルダが作られていないことがある。
  * resolveRealFile は親を realpath で解くので、そのままでは ENOENT で投げる。ファイルが無いときと同じく、書かずに済ませる。
  */
 const parentMissing = (file: string): boolean => !fs.existsSync(path.dirname(file));
 
-/** dirs のうち、まだ自分の鍵で信頼済みになっていないものの鍵。ファイル（か置き場のフォルダ）が無ければ null。読むだけで書かない。 */
+/** dirs のうち、まだ自分の鍵で信頼済みになっていないものの鍵。ファイル（かディレクトリのフォルダ）が無ければ null。読むだけで書かない。 */
 export function untrustedFolders(file: string, dirs: string[]): string[] | null {
   if (parentMissing(file)) return null;
   const realFile = resolveRealFile(file);
@@ -244,7 +244,7 @@ function pruneTrustBackups(backupDir: string, keep: number): void {
  * 同じ行のほかの項目（allowedTools など）とほかの鍵には触らない。
  * MCP の登録と同じ 4 つの守り（ロック、リンクの実体、権限、控え）で書く。
  * 全部すでに信頼済みなら、書かず、控えも取らない（起動のたびに呼ばれても控えが溜まらない）。
- * ファイルが無ければ作らない。まだ一度も claude を起こしていない置き場で、Claude Code の初回の流れより先にファイルを置かないためである。置き場のフォルダが無いときも同じ。
+ * ファイルが無ければ作らない。まだ一度も claude を起動していないディレクトリで、Claude Code の初回の流れより先にファイルを置かないためである。ディレクトリのフォルダが無いときも同じ。
  * 控えは claude.json-trust-<時刻> の名前で取り、新しいものから TRUST_BACKUPS_KEPT 個だけ残す（起動のたびに書くことがあるので、溜めない）。
  * 読み直したら書き足すものが無くなっていたときは、書かず、取った控えも消す。
  */

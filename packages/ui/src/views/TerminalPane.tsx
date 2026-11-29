@@ -18,12 +18,12 @@ export const TerminalHostContext = createContext<TerminalHost | null>(null);
 /** 「中断して渡す」を押したあと、何も動かなければバナーを元に戻すまでの長さ（サーバの急がせの PEER_QUEUE_RUSH_MS に少し足す）。 */
 const PEER_RUSH_SHOW_MS = 12_000;
 
-/** SSH のシェルタブの宛先。deviceName はタブの名前、host は手元で上書きしている Host 名（無ければ null）。 */
+/** SSH のシェルタブの宛先。deviceName はタブの名前、host はローカルで上書きしている Host 名（無ければ null）。 */
 export type RemoteTarget = { deviceId: string; deviceName: string; host: string | null };
 
 /**
  * SSH のシェルタブがつなげなかったときの、端末の中央の塊。
- * 理由、相手の PC の名前、3 つの操作の順に並べる。「住所を変える」は塊をそのまま伸ばして、入力欄と「つなぐ」を足す（Enter でも決まる）。
+ * 理由、他の PC の名前、3 つの操作の順に並べる。「住所を変える」は塊をそのまま伸ばして、入力欄と「つなぐ」を足す（Enter でも決まる）。
  * 入力欄を空にして決めると上書きを解く。
  */
 function RemoteFailed(props: { tabId: string; target: RemoteTarget; why: string; reason: string; detail: string | null; address: string | null; leaving: boolean; boxRef: (el: HTMLDivElement | null) => void }) {
@@ -96,10 +96,10 @@ export function liveEdge(live: LiveStatus | null, aside: boolean, reason: StopRe
  * 分割して 2 つ並べたとき、片方だけが切れることがあるからである。
  * agent は Claude のタブか。
  * transcript は、目次から跳ばした Claude が transcript を見せている間のバナー（Claude の枠にだけ渡す）。
- * peer は、ほかの PC から来た文の知らせ（Claude の枠にだけ渡す）。預かっている間は端末の下にバナーを出し、渡した直後は右上に通知を数秒出す。
+ * peer は、ほかの PC から来た文の知らせ（Claude の枠にだけ渡す）。保留している間は端末の下にバナーを出し、渡した直後は右上に通知を数秒出す。
  * replies は、訳を重ねる英語の返答（終わったターンのもの、古い順）。fields は、答えを待っている質問で訳す英語の文。Claude の枠にだけ渡す（views/TermTranslate.tsx）。
  */
-export function TerminalPane(props: { tabId: string; hint: string | null; live: LiveStatus | null; aside?: boolean; reason?: StopReason | null; agent?: boolean; transcript?: { when: string; onLatest: () => void } | null; peer?: PeerOriginProps | null; /** 預かりのバナーの「中断して渡す」。省くとボタンを出さない。 */ onPeerRush?: () => void; replies?: readonly string[] | null; fields?: readonly string[] | null; /** SSH のシェルタブのときの宛先。つなげなかったときは暗幕の代わりに中央の塊を出し、つなぎ直している間は端末を薄める。 */ remote?: RemoteTarget }) {
+export function TerminalPane(props: { tabId: string; hint: string | null; live: LiveStatus | null; aside?: boolean; reason?: StopReason | null; agent?: boolean; transcript?: { when: string; onLatest: () => void } | null; peer?: PeerOriginProps | null; /** 保留のバナーの「中断して渡す」。省くとボタンを出さない。 */ onPeerRush?: () => void; replies?: readonly string[] | null; fields?: readonly string[] | null; /** SSH のシェルタブのときの宛先。つなげなかったときは暗幕の代わりに中央の塊を出し、つなぎ直している間は端末を薄める。 */ remote?: RemoteTarget }) {
   const host = useContext(TerminalHostContext);
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
@@ -118,12 +118,12 @@ export function TerminalPane(props: { tabId: string; hint: string | null; live: 
   const lastBand = useRef(props.transcript ?? null);
   if (props.transcript) lastBand.current = props.transcript;
   const band = usePresence<HTMLDivElement>(!!props.transcript, (el) => withLayout(() => collapseOut(el)));
-  // 預かりのバナーは端末の下に置く。入るときと畳むときは、上のバナーと同じ形で動かす。
+  // 保留のバナーは端末の下に置く。入るときと折りたたむときは、上のバナーと同じ形で動かす。
   const lastPeer = useRef(props.peer?.band ?? null);
   if (props.peer?.band) lastPeer.current = props.peer.band;
   const peerBand = usePresence<HTMLDivElement>(!!props.peer?.band, (el) => withLayout(() => collapseOut(el)));
   const flash = usePeerFlash(props.peer?.flash ?? null);
-  // 「中断して渡す」を押してから、預かりが動く（バナーの文が変わる、バナーが畳まれる）までの間。
+  // 「中断して渡す」を押してから、保留が動く（バナーの文が変わる、バナーが折りたたまれる）までの間。
   // 断られて何も動かないときのために、PEER_RUSH_SHOW_MS で元に戻す。
   const [rushing, setRushing] = useState(false);
   const peerText = props.peer?.band ?? null;
@@ -156,7 +156,7 @@ export function TerminalPane(props: { tabId: string; hint: string | null; live: 
     if (!host || !el) return;
     host.mount(props.tabId, el);
     // 左右の欄や案内のバナーが動いている間は本文の幅や高さが毎コマ変わる。合わせ直すたびに寸法をサーバへ送るので、止まってから一度だけ合わせる。
-    // 止まった知らせは、どの箱の動きが止まっても届く。ほかの外側の箱がまだ動いているなら、それが止まるまで待つ。
+    // 止まった知らせは、どの箱の動きが止まっても到着する。ほかの外側の箱がまだ動いているなら、それが止まるまで待つ。
     const fitIfStill = () => { if (!el.closest(`[${LAYOUT_MOVING_ATTR}]`)) host.fit(props.tabId); };
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitIfStill);
     ro?.observe(el);

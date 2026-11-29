@@ -37,8 +37,8 @@ import type { SyncStateStore } from './state.ts';
  * (4) 名簿からその PC を外し、同じ書き換えで新しい世代の番号を確保する（名簿の epochClaim）。
  * (5) 残りの PC とリカバリーキーに、世代 1 から n＋1 の全部を封じた keybox を置く。
  * (6) 以後の書き込みを新しい世代にし、名簿を新しい世代で封じ直す。
- *     同じ書き換えで、名簿のスマホ用の鍵 M を次の世代にする。解除した PC は、手元の M で受信箱と起動のリクエストを開けるからである。
- *     新しい M は新しい世代で封じた名簿にだけ入れるので、解除した PC は D1 の写しからも読めない。
+ *     同じ書き換えで、名簿のスマホ用の鍵 M を次の世代にする。解除した PC は、ローカルの M で受信箱と起動のリクエストを開けるからである。
+ *     新しい M は新しい世代で封じた名簿にだけ入れるので、解除した PC は D1 のコピーからも読めない。
  *     M は、名簿の M がそのとき何の世代でも必ず 1 度回す（(5) と (6) の間に他の PC がスマホの解除で M を進めていても飛ばさない）。
  *     回し終えた印は記録の phoneRotated に残し、落ちた後の続きで 2 度回さない（switchRoster）。
  *     (5) の後で名簿に足された PC（参加の承認と重なった）がいれば、その PC にも keybox を置く。
@@ -127,7 +127,7 @@ export type RotateDeps = {
    * 自分で作った世代では呼ばない。その世代で封じた行は、まだどこにも無いからである。
    */
   onGained?: () => void;
-  /** 試し直しの間を待つ。試験が差し替える。 */
+  /** 再試行の間を待つ。試験が差し替える。 */
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   /** スマホの解除で作る次の世代の M。既定は 32 バイトの乱数。試験が差し替える。 */
@@ -213,9 +213,9 @@ export function readPhoneRevoke(state: SyncStateStore, cloudId: string): { id: s
  * (4) 名簿に残るスマホのうち Worker が解除していないものの公開鍵に M[m+1] を封じ、`PUT /phone-keyboxes` に置く。
  * (5) 記録を消す。
  * PC の世代鍵は回さない。解除したスマホは PC の行を読めないからである。
- * 残りのスマホは受信箱の素の世代が手元より新しいと keybox を読み直すので、接続は切れない。
+ * 残りのスマホは受信箱の素の世代がこの PC より新しいと keybox を読み直すので、接続は切れない。
  * 受信箱の書き手は、世代が進むと同じ中身でも書き直す（mobile/publisher.ts。次のきっかけか、60 秒の安全網で）。
- * 失敗は投げ、記録は残す。次の起動の resumeRotation と、5 分おきの試し直しが続きを行う。
+ * 失敗は投げ、記録は残す。次の起動の resumeRotation と、5 分おきの再試行が続きを行う。
  */
 export async function revokePhone(o: RevokePcOptions): Promise<DeviceOut | null> {
   if (o.id === o.deviceId) throw new RevokeSelfError();
@@ -374,8 +374,8 @@ async function revokeKnown(o: RevokePcOptions, known: DeviceOut | undefined): Pr
 
 /**
  * 途中の回しが、越えた世代の鍵を待って止まっているときの解除。
- * 待っている相手（世代を確保した PC）を利用者が解除しようとしているなら、記録の (5) の前で止まったままでは解除に着けない。
- * そこで、その PC を記録の next に積み、(2) の端末トークンの無効化だけを先に行ってから、途中の回しを試し直す。
+ * 待っている側（世代を確保した PC）を利用者が解除しようとしているなら、記録の (5) の前で止まったままでは解除に着けない。
+ * そこで、その PC を記録の next に積み、(2) の端末トークンの無効化だけを先に行ってから、途中の回しを再試行する。
  * 確保した PC が解除済みになれば、待ちは配りに進む。続けて、積んだ PC の回しを行う。
  * 別の PC の解除でも同じ順で行う。待ちがまだ解けなければ投げるが、積んだ解除は記録の続きで行う。
  */
@@ -409,18 +409,18 @@ export function rotationPending(state: SyncStateStore, cloudId: string): boolean
   return readRotation(state, cloudId) !== null || readPhoneRevoke(state, cloudId) !== null;
 }
 
-/** 回しの続きを、間を置いて試し直してよい失敗か。解除済みの自分（RevokedError）では試し直さない。 */
+/** 回しの続きを、間を置いて再試行してよい失敗か。解除済みの自分（RevokedError）では再試行しない。 */
 export function retriesRotation(e: unknown): boolean {
   return !(e instanceof RevokedError);
 }
 
-/** 試し直しの予約の口。試験は手で回す。 */
+/** 再試行の予約の口。試験は手で回す。 */
 export type RotationRetryTimers = { set(fn: () => void, ms: number): unknown; clear(handle: unknown): void };
 
 /**
- * 回しの続きの試し直し（boot/sync.ts）。
- * start は起動のときに 1 回だけ続きを試し、失敗したら ROTATION_RETRY_MS 後に試し直す。
- * failed は、動いている間の解除が失敗したときに呼ぶ。記録が残っていれば、同じ間で試し直しを予約する。
+ * 回しの続きの再試行（boot/sync.ts）。
+ * start は起動のときに 1 回だけ続きを試し、失敗したら ROTATION_RETRY_MS 後に再試行する。
+ * failed は、動いている間の解除が失敗したときに呼ぶ。記録が残っていれば、同じ間で再試行を予約する。
  * 解除済みの自分（RevokedError）では予約しない。予約は 1 つだけ持つ。
  */
 export function rotationRetrier(o: { resume: () => Promise<boolean>; pending: () => boolean; timers: RotationRetryTimers }): { start(): void; failed(e: unknown): void; stop(): void } {
@@ -499,7 +499,7 @@ async function run(o: RotateDeps, start: Rotation): Promise<DeviceOut | null> {
       // 他の PC のより新しい世代を受け取っていれば、そちらで書き続ける（その箱には、この世代の鍵も入っている）。
       if (ring.current().epoch < rec.newEpoch) ring.useEpoch(rec.newEpoch);
       o.cfg.write(ring.toConfigPatch());
-      // 名簿を新しい世代で封じ直し、同じ書き換えで M を次の世代にする。(4) の名簿は前の世代で封じてあり、解除した PC の手元の鍵で開ける。
+      // 名簿を新しい世代で封じ直し、同じ書き換えで M を次の世代にする。(4) の名簿は前の世代で封じてあり、解除した PC のローカルの鍵で開ける。
       // 版の条件付き更新なので、返る名簿はこの時点の最新である。
       const latest = await switchRoster(o, rec);
       rec = latest.rec;
@@ -672,7 +672,7 @@ async function claimedByOther(o: RotateDeps, ring: Keyring, newEpoch: number): P
  * 名簿の PC のうち、Worker が解除済みとするものには置かない。
  * PUT /keyboxes は知らない受け手が 1 つでも混ざると全部を断るので、断られた塊は Worker が今いるとする PC だけで置き直す。
  * Worker にまだいない PC は、承認の途中（端末トークンをまだ受け取っていない）なので捨てない。
- * DELIVER_RETRY_MS おきに DELIVER_RETRIES 回まで試し直し、置けなければ投げる（記録は残し、続きの試し直しが拾う）。
+ * DELIVER_RETRY_MS おきに DELIVER_RETRIES 回まで再試行し、置けなければ投げる（記録は残し、続きの再試行が受け取る）。
  * 名簿に入ってから JOIN_STALE_MS を過ぎた PC だけは、承認の途中で止まった名残として飛ばす。
  */
 async function deliver(o: RotateDeps, ring: Keyring, rec: Rotation, roster: Roster, only: Set<string> | null): Promise<string[]> {

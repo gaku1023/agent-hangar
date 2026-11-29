@@ -92,7 +92,7 @@ describe('SessionRows のステータス（★ の E）', () => {
 
 // 裁定 2B：フォーカスのあった行が一覧から消えたり、DOM が作り直されたりしても、フォーカスを body に落とさない。
 // 一覧の打鍵は器が受けるので、body に落ちると j・Enter・. が効かなくなる。
-describe('SessionRows のフォーカスの拾い直し（裁定 2B）', () => {
+describe('SessionRows のフォーカスの再取得（裁定 2B）', () => {
   const ui = (rows: SessionRowProps[], onAction = vi.fn()) => <ActionRoot onAction={onAction}><SessionRows rows={rows} height={400} variant="project" /></ActionRoot>;
   const rowOf = (name: string) => screen.getByText(name).closest<HTMLElement>('[role="row"]')!;
   const without = (id: string) => ROWS.filter((r) => r.id !== id);
@@ -124,7 +124,7 @@ describe('SessionRows のフォーカスの拾い直し（裁定 2B）', () => {
     expect(document.activeElement).toBe(rowOf('nd'));
   });
 
-  it('ダイアログを閉じたときに開いた元の行が消えていたら、一覧がフォーカスを拾う', () => {
+  it('ダイアログを閉じたときに開いた元の行が消えていたら、一覧がフォーカスを受け取る', () => {
     const onAction = vi.fn();
     const { rerender } = render(ui(ROWS, onAction));
     act(() => rowOf('nb').focus());

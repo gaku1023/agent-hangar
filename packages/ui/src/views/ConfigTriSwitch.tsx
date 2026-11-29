@@ -4,7 +4,7 @@ import { useT } from './primitives/language.tsx';
 /**
  * 切、確認、自動の切り替え。つまみは横へ滑り（transform の transition、長さと曲線は --dur と --ease-out）、色が替わる。
  * 会話の本文は切と自動の 2 つだけ（two）。束の中が揃っていないときは mixed で、つまみを消す。
- * 手元と相手を選ぶときは options を渡して語を替える（初回の突き合わせ、競合）。
+ * この PC と他の PC を選ぶときは options を渡して語を替える（初回の突き合わせ、競合）。
  */
 export type TriOption<V extends string> = { value: V; label: string };
 

@@ -19,9 +19,9 @@ export type StartOptions = {
   uiDist?: string;
   /**
    * Claude の登録のうち、消えたプロセスの残りと見る pid。既定は OS で決める（provider/claude-code/registry.ts の goneOn）。
-   * テストの見本の登録は実在しない pid を持つので、テストは「残りは無い」を渡す。
+   * テストのサンプルの登録は実在しない pid を持つので、テストは「残りは無い」を渡す。
    */
   registryIsGone?: IsGone;
-  /** Windows の Rust 側の実行ファイル。外のアプリをジョブの外で起こす起こし役に使う（external/breakaway.ts）。 */
+  /** Windows の Rust 側の実行ファイル。外のアプリをジョブの外で起動する起動役に使う（external/breakaway.ts）。 */
   launcher?: string;
 };

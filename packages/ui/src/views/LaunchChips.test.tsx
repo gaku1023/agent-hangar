@@ -322,7 +322,7 @@ describe('LaunchChips の Codex のモデル', () => {
         codex={{ model: value, models: MODELS, onModel: () => {}, effort: 'medium', efforts: [], onEffort: () => {}, permission: 'auto', onPermission: () => {} }} />
     </LanguageRoot>,
   );
-  it('古い世代を「過去のモデル」に畳み、面は見出しを残して中身を送る', () => {
+  it('古い世代を「過去のモデル」に折りたたみ、面は見出しを残して中身を送る', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: /^モデル、/ }));
     const pop = screen.getByRole('dialog', { name: 'モデル' });

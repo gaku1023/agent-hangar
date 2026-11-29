@@ -19,11 +19,11 @@ type SessionRow = {
   cwd: string;
   first_prompt: string | null;
   ai_title: string | null;
-  // 索引が本文から拾った題名（Claude Code の側で付けた名前）。
+  // 索引が本文から取得した題名（Claude Code の側で付けた名前）。
   custom_title: string | null;
   started_at: number | null;
   last_activity_at: number | null;
-  /** 画面に出す最後の動き。共有の last_activity_at と、手元の統計の last_ts（間引かない値）の新しい方。 */
+  /** 画面に出す最後の動き。共有の last_activity_at と、この PC の統計の last_ts（間引かない値）の新しい方。 */
   activity_at: number | null;
   // session_notes の左結合。hangar で付けた名前と、メモ。行が無ければどちらも null。
   sn_name: string | null;
@@ -81,14 +81,14 @@ type SessionRow = {
   ss_c_source: CandidateSource | null;
   ss_c_at: number | null;
   ss_c_wake_on: string | null;
-  // 最後に起こした run の終わり方と終わった時刻。run が無いか、まだ動いていれば null。
+  // 最後に起動した run の終わり方と終わった時刻。run が無いか、まだ動いていれば null。
   last_end_reason: string | null;
   last_ended_at: number | null;
-  // 最後に起こした run の PC。run が無ければ null。
+  // 最後に起動した run の PC。run が無ければ null。
   last_device: string | null;
   // 最後の run をこの PC が中断として記録していれば、その原因（interrupted_runs の cause）。
   last_interrupt_cause: InterruptCause | null;
-  // 同じファイルの編集の写し（session_overlaps の payload）。無ければ null。
+  // 同じファイルの編集のコピー（session_overlaps の payload）。無ければ null。
   overlap_payload: string | null;
   ss_pinned_at: number | null;
   ss_muted_at: number | null;
@@ -97,10 +97,10 @@ type SessionRow = {
   unread_at: number | null;
   /** 未読を数えた PC（版 67）。この PC でなければ、ほかの PC の会話の未読である。 */
   unread_device: string | null;
-  /** MCP の create_session で起こした会話の起動元（session_spawns）。無ければ null。 */
+  /** MCP の create_session で起動した会話の起動元（session_spawns）。無ければ null。 */
   spawned_by: string | null;
   sp_parent_dev: string | null; sp_child_dev: string | null; sp_relay: string | null; sp_parent_name: string | null; sp_child_name: string | null;
-  /** この PC がスマホの依頼で起こした会話なら、その依頼の権限モード（既定は空）。それ以外は null。 */
+  /** この PC がスマホの依頼で起動した会話なら、その依頼の権限モード（既定は空）。それ以外は null。 */
   ml_mode: string | null;
   /** 非対話の会話（isHeadlessSql）なら 1。 */
   headless: number;
@@ -109,7 +109,7 @@ type SessionRow = {
 /**
  * 非対話の会話（claude -p などのバッチ）かを言う SQL の条件。alias は sessions の別名である。
  * 索引が本文の entrypoint から付けた印（session_stats.headless、indexer/headless.ts）が 1 で、hangar の run が 1 つも付いていない会話を指す。
- * hangar で起こしたか再開した会話は、本文が sdk の入口でも隠さない。
+ * hangar で起動したか再開した会話は、本文が sdk の入口でも隠さない。
  * 一覧・未読・サイドバー・「最近」（listSessions の既定）はこれを外す。件数の集計も `not ${isHeadlessSql('s')}` を足せば同じ数え方になる。
  */
 export function isHeadlessSql(alias: string): string {
@@ -158,7 +158,7 @@ where s.deleted_at is null`;
 
 /**
  * 表示名を決める。
- * 実行中の Claude Code が持つ利用者の名前、本文から拾った題名（custom_title）、hangar で付けた名前（name）、ai_title、最初の発言の先頭 40 字の順に採る。
+ * 実行中の Claude Code が持つ利用者の名前、本文から取得した題名（custom_title）、hangar で付けた名前（name）、ai_title、最初の発言の先頭 40 字の順に採る。
  *
  * 本文の題名を hangar の名前より先に採るのは、2 つが同じ列（sessions.name）にあった頃と同じ見え方にするためである。
  * その頃は後から書いた方が残り、hangar が名前を書くのは起動のときだけだったので、本文に題名が現れれば必ずそれが残った。
@@ -195,7 +195,7 @@ export function setContextSizeHook(fn: ((model: string) => number | null) | null
 
 /**
  * そのモデルについて statusline が最後に送ったコンテキストウィンドウの大きさ。Claude のモデル名は `[1m]` のような接尾辞が付くことがあるので、前方一致も見る。
- * 止まった会話は statusline が届かないので、同じモデルの別の会話の値でコンテキストウィンドウを出す。
+ * 止まった会話は statusline が到着しないので、同じモデルの別の会話の値でコンテキストウィンドウを出す。
  */
 function lastWindowOf(db: Db, model: string): number | null {
   const row = db.prepare('select context_size s from session_live_stats where (model = ? or model like ?) and context_size is not null order by updated_at desc limit 1').get(model, `${model}[%`) as { s: number } | undefined;
@@ -264,7 +264,7 @@ function asideOfRow(v: string | null): LiveAsideDto | null {
 }
 
 /**
- * 他端末で生きている run を、セッションごとに 1 つ拾う。
+ * 他端末で生きている run を、セッションごとに 1 つ取得する。
  * 自端末の run は「実行中」として live に出るので、ロックには含めない。
  * 生死は、その run の PC を Worker が最後に見た時刻で決める（pull の応答の peers、sync/peers.ts、同期の版 6）。
  * 年齢が PEER_STALE_MS を超えた PC、peers に居ない PC、まだ peers を受け取っていないときは、ロックのまま stale を立てて「応答がありません」と見せる。
@@ -289,7 +289,7 @@ export function sessionLock(db: Db, selfDeviceId: string, sessionId: string, now
 
 /**
  * ほかの PC にこの PC より新しい続きがあるセッション（SessionDto.newerElsewhere、A → B → A）。
- * 最後の run（started_at の降順、同じなら id の降順）がほかの PC のもので、手元に降ろしたほかの PC の主線の写しのどれかが、手元の主線より大きいもの。
+ * 最後の run（started_at の降順、同じなら id の降順）がほかの PC のもので、この PC にダウンロードしたほかの PC の主線のコピーのどれかが、この PC の主線より大きいもの。
  * 大きさだけで決める。先頭部分か枝分かれかは、確認の 1 枚を出すときに本文を読んで決める（sync/copy.ts の compareForResume）。
  * PC を渡さなければ空にする。
  */
@@ -309,7 +309,7 @@ function newerElsewhereSet(db: Db, selfDeviceId: string | undefined): Set<string
 
 /**
  * ほかの PC に引き継がれた、この PC の会話（SessionDto.takenOver）。
- * この PC の最後の run（started_at の降順、同じなら id の降順）が taken_over で終わっているものだけ。この PC で後から run を起こせば、最後の run が替わって消える。
+ * この PC の最後の run（started_at の降順、同じなら id の降順）が taken_over で終わっているものだけ。この PC で後から run を起動できば、最後の run が替わって消える。
  * PC の名前は、その run を指す takeovers の from_device、無ければその後に始まったほかの PC の run の PC。devices に行が無ければ ID をそのまま使う。どちらの手がかりも無ければ載せない。
  * PC を渡さなければ空にする。一覧の 1 回の問い合わせで引く（会話ごとには引かない）。
  */
@@ -347,7 +347,7 @@ export function processStartedAt(live: { procStart?: string } | undefined, alive
 
 /**
  * ほかの PC のロックだけがある会話に、その run の始まりより後で Done か Archived を付けたか（isParked）。
- * 動きは届いたもの（lock.live）を使い、まだ届いていなければ休みとみなす。作業中と入力待ちは手元と同じく外さない。
+ * 動きは到着したもの（lock.live）を使い、まだ到着していなければ休みとみなす。作業中と入力待ちはこの PC と同じく外さない。
  */
 function remoteParked(r: SessionRow, lock: LockEntry | undefined): boolean {
   return lock !== undefined && isParked({ status: r.ss_status, setBy: r.ss_set_by, setAt: r.ss_set_at, live: lock.dto.live ?? 'idle', aside: (lock.dto.aside ?? null) !== null, processStartedAt: lock.startedAt });
@@ -366,7 +366,7 @@ function aliveRunStarts(db: Db, deviceId: string | undefined): Map<string, numbe
 /**
  * 使用制限の行を DTO にする。実行中のときだけ載せる。終わった run の使用制限は意味を持たない（実行中から外れたときに消す）。
  * reset は、リセットの時刻から猶予を過ぎても続きが始まっていないこと。時刻で変わるので、読むたびに now で決める。
- * 猶予を過ぎたときに配り直すのは、知らせの見張り（sessions/stopNotices.ts）である。
+ * 猶予を過ぎたときに配り直すのは、知らせの監視（sessions/stopNotices.ts）である。
  */
 function limitOf(r: SessionRow, live: LiveSessionDto | undefined, now: number): SessionLimitDto | null {
   if (!live || r.lim_kind === null || r.lim_resets_at === null) return null;
@@ -408,10 +408,10 @@ function toSessionDto(db: Db, r: SessionRow, liveMap: Map<string, LiveSessionDto
     contextTokens: ctxUsed,
     contextSize: ctxSize,
   };
-  // クイックセッションの置き場の下で始まり、なお別のプロジェクトに属しているセッションを昇格の対象として印す。
+  // クイックセッションのディレクトリの下で始まり、なお別のプロジェクトに属しているセッションを昇格の対象として印す。
   // cwd はそのセッションを持つ端末のパスなので、ルートも同じ端末のものだけを見る。
   // クイックセッションの起動は必ず <root>/<yyyymmdd-HHmmss> に入るので、ルート自身は下に含めない。
-  // 場所が quick-sessions なら、同じ hangar のホームの前の置き場（scratch）の下も含める（projects/scratch.ts の scratchPlacesOf）。
+  // 場所が quick-sessions なら、同じ hangar のホームの前のディレクトリ（scratch）の下も含める（projects/scratch.ts の scratchPlacesOf）。
   // projects/scratch.ts の isUnderScratch と同じ判定である。
   const underScratch = r.scratch_root !== null && scratchPlacesOf(r.scratch_root).some((root) => isStrictlyUnder(r.cwd, root));
   return {
@@ -433,7 +433,7 @@ function toSessionDto(db: Db, r: SessionRow, liveMap: Map<string, LiveSessionDto
     summary,
     stats,
     lock: locks.get(r.id)?.dto ?? null,
-    // 本文はあるが手元の主線が無いとき、閲覧の前に本文を降ろす必要がある。
+    // 本文はあるがこの PC の主線が無いとき、閲覧の前に本文をダウンロードする必要がある。
     remoteOnly: r.has_transcript === 1 && r.has_local === 0,
     // 保持期間の期限を UI が数えるための、この PC の本文の更新時刻。Claude Code もこれで古さを測るとみなす。
     transcriptMtime: r.local_mtime,
@@ -445,24 +445,24 @@ function toSessionDto(db: Db, r: SessionRow, liveMap: Map<string, LiveSessionDto
     // 使用制限でリセットを待っている間は、区切りを付けていても止めない（自動の続きの予約が消える）。
     // 自動の停止を切っている間は偽（setParkingSwitch）。
     // ほかの PC でだけ動いている会話（この PC の登録が無く、ロックだけがある）は、その run の始まりより後に印を付けたら、
-    // 向こうの PC が止めるのを待たずに parked にする。向こうの見張り（ParkWatch）は休みが 10 秒続いてから止める。
+    // 向こうの PC が止めるのを待たずに parked にする。向こうの監視（ParkWatch）は休みが 10 秒続いてから止める。
     parked: parking && (live
       ? isParked({ status: r.ss_status, setBy: r.ss_set_by, setAt: r.ss_set_at, live: live.status, aside: live.aside !== undefined, processStartedAt: processStartedAt(live, runStarts.get(r.id) ?? null), limited: limit !== null && !limit.reset })
       : remoteParked(r, locks.get(r.id))),
-    // 止めた後に起こした run があれば、last_end_reason はその run のもの（動いている間は null）になるので偽に戻る。
+    // 止めた後に起動した run があれば、last_end_reason はその run のもの（動いている間は null）になるので偽に戻る。
     // 止めた後に付け直した印でも偽にする。その印のために止めたのではない。
     // 状態を付けた後に休みから動き出したか（sessions/wake.ts）。状態の無いものは偽。
     woke: r.ss_status !== null && wokeSince(db, r.id, r.ss_set_at),
     stoppedByStatus: r.ss_status !== null && r.last_end_reason === 'parked' && r.last_ended_at !== null && r.ss_set_at !== null && r.last_ended_at >= r.ss_set_at,
     // 最後に呼んだツールと待っている問いは、実行中のときだけ載せる。終わったセッションの古い呼び出しは出さず、null にする。
     activity: live && r.a_tool !== null ? { tool: r.a_tool, summary: r.a_summary ?? '', question: r.a_question } : null,
-    // 何を待っているかと、求めている許可の中身。実行中の一覧の写し（LiveHub の足し付けで許可の中身を足したもの）である。
+    // 何を待っているかと、求めている許可の中身。実行中の一覧のコピー（LiveHub の足し付けで許可の中身を足したもの）である。
     waitingFor: live?.waitingFor ?? null,
     permission: live?.permission ?? null,
     limit,
-    // 中断の印。利用者がステータスを付けたら出さない（過去のセッションに散らばらないように）。後から起こした run があれば、最後の run はそちらなので出ない。
+    // 中断の印。利用者がステータスを付けたら出さない（過去のセッションに散らばらないように）。後から起動した run があれば、最後の run はそちらなので出ない。
     interrupted: r.ss_status === null && r.last_end_reason === 'lost' && r.last_ended_at !== null ? { at: r.last_ended_at, cause: r.last_interrupt_cause } : null,
-    // 同じファイルの編集は、実行中の間だけの警告である。終わった後に古い写しが残っていても出さない。
+    // 同じファイルの編集は、実行中の間だけの警告である。終わった後に古いコピーが残っていても出さない。
     overlap: live ? overlapOf(r.overlap_payload) : null,
     unread: unreadOf(r, self),
     pinnedAt: r.ss_pinned_at,
@@ -475,10 +475,10 @@ function toSessionDto(db: Db, r: SessionRow, liveMap: Map<string, LiveSessionDto
     ...(isOrchestratorId(db, r.id) ? { role: 'orchestrator' as const } : {}),
     // 非対話の会話（isHeadlessSql）にだけ付ける。ほかは鍵ごと送らない。
     ...(r.headless === 1 ? { headless: true as const } : {}),
-    // ほかの PC の続きの方が新しい（A → B → A）。手元に本文が無いものは remoteOnly の側で扱う。
+    // ほかの PC の続きの方が新しい（A → B → A）。この PC に本文が無いものは remoteOnly の側で扱う。
     newerElsewhere: r.has_local === 1 && newer.has(r.id),
     takenOver: taken.get(r.id) ?? null,
-    // スマホの依頼で起こした会話（試作 F1）。印は起こした PC の手元の mobile_launches にだけある。
+    // スマホの依頼で起動した会話（試作 F1）。印は起動した PC の mobile_launches にだけある。
     fromPhone: r.ml_mode === null ? null : { bypass: r.ml_mode === 'bypassPermissions' },
   };
 }
@@ -528,7 +528,7 @@ const parkingOn = (db: Db): boolean => parkingSwitches.get(db)?.() ?? true;
  */
 const orchestratorSources = new WeakMap<Db, () => string | null | readonly string[]>();
 export function setOrchestratorSource(db: Db, ids: () => string | null | readonly string[]): void { orchestratorSources.set(db, ids); }
-/** 統括の系譜（手元とほかの PC）の会話か。一覧の DTO の role と、MCP の orchestrator の印が同じ判定を使う。 */
+/** 統括の系譜（この PC とほかの PC）の会話か。一覧の DTO の role と、MCP の orchestrator の印が同じ判定を使う。 */
 export const isOrchestratorId = (db: Db, id: string): boolean => {
   const v = orchestratorSources.get(db)?.() ?? null;
   return v === null ? false : typeof v === 'string' ? v === id : v.includes(id);
@@ -537,7 +537,7 @@ export const isOrchestratorId = (db: Db, id: string): boolean => {
 /**
  * セッション一覧。
  * 最後の動き（activity_at）の降順で、null は末尾に置く。
- * 最後の動きは、共有の last_activity_at と手元の統計（session_stats.last_ts）の新しい方である。
+ * 最後の動きは、共有の last_activity_at とこの PC の統計（session_stats.last_ts）の新しい方である。
  * 共有の値は 5 分未満の進みを間引く（indexer/write.ts の ACTIVITY_SHARE_MS）ので、この PC の本文がある会話は統計の方が新しい。
  */
 export function listSessions(db: Db, live: LiveSessionDto[], opts: SessionQueryOptions = {}): SessionDto[] {

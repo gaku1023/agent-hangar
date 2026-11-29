@@ -73,7 +73,7 @@ describe('クラウドの Worker が古い PC を選んだとき', () => {
 });
 
 describe('選んだ PC で使えない項目（テスト 22）', () => {
-  it('置き場の無いプロジェクトは末尾に集まり、薄く（disabled）、選んでも変わらない', () => {
+  it('ディレクトリの無いプロジェクトは末尾に集まり、薄く（disabled）、選んでも変わらない', () => {
     mount({ peers: [mac()] });
     pick('起動する PC', 'Mac');
     expect(projectOptions()).toEqual([['クイックセッション', false], ['alpha', false], ['beta', false], ['gamma', true]]);
@@ -83,7 +83,7 @@ describe('選んだ PC で使えない項目（テスト 22）', () => {
     // 選べないので一覧は閉じず、チップの値も変わらない。
     expect(screen.getByRole('option', { name: 'alpha' })).toBeInTheDocument();
   });
-  it('選んでいたプロジェクトが相手に無ければ、黙って移さず選んだまま残し（薄く、末尾の印）、起動を止める。この PC に戻すと押せる', () => {
+  it('選んでいたプロジェクトが他の PC に無ければ、黙って移さず選んだまま残し（薄く、末尾の印）、起動を止める。この PC に戻すと押せる', () => {
     mount({ peers: [mac({ projects: [] })], projectId: 'p1' });
     pick('起動する PC', 'Mac');
     expect(screen.getByRole('button', { name: /^プロジェクト/ }).textContent).toContain('alpha');
@@ -126,8 +126,8 @@ describe('選んだ PC で使えない項目（テスト 22）', () => {
   });
 });
 
-describe('この PC に置き場の無いプロジェクト', () => {
-  // delta は相手（Mac）にだけ置き場がある。epsilon はどちらにも無い。
+describe('この PC にディレクトリの無いプロジェクト', () => {
+  // delta は他の PC（Mac）にだけディレクトリがある。epsilon はどちらにも無い。
   const away: NewSessionProps['away'] = [
     { id: 'p4', name: 'delta', path: null, status: 'active', lastActivity: '5 分前' },
     { id: 'p5', name: 'epsilon', path: null, status: 'active', lastActivity: '' },
@@ -140,14 +140,14 @@ describe('この PC に置き場の無いプロジェクト', () => {
     expect(names).not.toContain('delta');
     expect(names).not.toContain('epsilon');
   });
-  it('相手の PC を選ぶと、相手に置き場があるものを名前の順に混ぜて、相手のパスで出す。どちらにも無いものは出さない', () => {
+  it('他の PC を選ぶと、他の PC にディレクトリがあるものを名前の順に混ぜて、他の PC のパスで出す。どちらにも無いものは出さない', () => {
     mount({ peers: [macWithDelta()], away });
     pick('起動する PC', 'Mac');
     expect(projectOptions()).toEqual([['クイックセッション', false], ['alpha', false], ['beta', false], ['delta', false], ['gamma', true]]);
     expect(screen.getByRole('option', { name: 'delta' }).textContent).toContain('/m/delta');
     expect(screen.getByRole('option', { name: 'alpha' }).textContent).toContain('/m/alpha');
   });
-  it('最近は、相手の PC を選んだ間は両方の PC のプロジェクトから数える', () => {
+  it('最近は、他の PC を選んだ間は両方の PC のプロジェクトから数える', () => {
     mount({ peers: [macWithDelta()], away, recentIds: ['p1'], recentAnywhere: ['p4', 'p1'] });
     pick('起動する PC', 'Mac');
     fireEvent.click(screen.getByRole('button', { name: /^プロジェクト/ }));
@@ -187,7 +187,7 @@ describe('開いたときの PC（defaultPeer）', () => {
     expect(face()).toContain('Mac');
     expectOpen(startButton('Mac で起動'));
   });
-  it('一覧が後から届いて既定が変われば選び直す。PC のメニューに触れた後は上書きしない', () => {
+  it('一覧が後から到着して既定が変われば選び直す。PC のメニューに触れた後は上書きしない', () => {
     const { rerender } = render(view({ peers: [], defaultPeer: null }));
     rerender(view({ peers: [mac()], defaultPeer: 'pc-b' }));
     expect(face()).toContain('Mac');
@@ -233,7 +233,7 @@ describe('起動', () => {
 
 describe('アカウント（名前で突き合わせる）', () => {
   const two = { list: [{ id: 'primary', name: 'Main', color: '#2a57b8', current: true, auth: 'ok', loggedIn: true }, { id: 'a2', name: 'Work', color: '#7a4a9e', current: false, auth: 'ok', loggedIn: true }], currentId: 'primary' } as never;
-  it('相手に無い名前とログアウト中の名前は末尾に集まり選べない。この PC のいまのアカウントが相手に無ければ、そのまま残して起動を止め、選べる名前を選ぶと押せる', () => {
+  it('他の PC に無い名前とログアウト中の名前は末尾に集まり選べない。この PC のいまのアカウントが他の PC に無ければ、そのまま残して起動を止め、選べる名前を選ぶと押せる', () => {
     const actions = mount({
       accounts: two,
       peers: [mac({ accounts: [{ name: 'Work', agent: 'claude-code', loggedIn: true }, { name: 'Old', agent: 'claude-code', loggedIn: false }] })],
@@ -318,7 +318,7 @@ describe('起動を止めているチップ（赤い枠線、押すと揺れる�
   });
   const accountChip = () => within(screen.getByRole('group', { name: '起動の設定' })).getByRole('button', { name: /^アカウント/ });
 
-  it('相手に無いアカウントは、そのチップだけに印が付く。選び直すと外れる', () => {
+  it('他の PC に無いアカウントは、そのチップだけに印が付く。選び直すと外れる', () => {
     mount({ accounts: two, peers: [mac()] });
     pick('起動する PC', 'Mac');
     expect(accountChip()).toHaveAttribute('data-blocking', 'true');
@@ -338,7 +338,7 @@ describe('起動を止めているチップ（赤い枠線、押すと揺れる�
     expect(animate).toHaveBeenCalledTimes(2);
     expect(actions.find((a) => a.type === 'session.new.submitPeer')).toBeUndefined();
   });
-  it('置き場の無いプロジェクトは、プロジェクトのチップに印が付く', () => {
+  it('ディレクトリの無いプロジェクトは、プロジェクトのチップに印が付く', () => {
     mount({ peers: [mac({ projects: [] })], projectId: 'p1' });
     pick('起動する PC', 'Mac');
     expect(screen.getByRole('button', { name: /^プロジェクト/ })).toHaveAttribute('data-blocking', 'true');
@@ -355,7 +355,7 @@ describe('起動を止めているチップ（赤い枠線、押すと揺れる�
     expect(screen.getByRole('button', { name: /^起動する PC/ })).toHaveAttribute('data-blocking', 'true');
     expect(blockingFaces()).toHaveLength(1);
   });
-  it('この PC で起こせるときは、どのチップにも印が無い', () => {
+  it('この PC で起動できるときは、どのチップにも印が無い', () => {
     mount({ peers: [mac()] });
     expect(blockingFaces()).toEqual([]);
   });

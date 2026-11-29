@@ -13,7 +13,7 @@ export function contextShortStep(state: State, _store: Store, input: Input): Ste
   if (input.kind === 'server' && input.event.type === 'opencode.contextShort') {
     const id = input.event.sessionId;
     const have = state.contextShorts.find((c) => c.sessionId === id);
-    // 整え直しの最中に届いても、進みを消さない。済んだあとにまた足りなくなったら、もう一度出す。
+    // 整え直しの最中に到着しても、進みを消さない。済んだあとにまた足りなくなったら、もう一度出す。
     if (have && !have.done) return { state, effects: [] };
     return set(have ? patch(id, { fix: null, done: false }) : [...state.contextShorts, { sessionId: id, fix: null, done: false }]);
   }

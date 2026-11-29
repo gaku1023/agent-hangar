@@ -4,7 +4,7 @@ import { usePresence } from './usePresence.ts';
 
 /**
  * 数の丸（ホームの項目の .nav-count、サイドバーの行の .side-live-n）。
- * 0 から増えたら横に伸びて出て（growIn）、増えたら小さく跳ね（bumpMark）、0 に戻ったら畳んで消える（collapseOut）。
+ * 0 から増えたら横に伸びて出て（growIn）、増えたら小さく跳ね（bumpMark）、0 に戻ったら折りたたんで消える（collapseOut）。
  * 見えるのは数字だけなので、読み上げの文（sr）を添える。消える間は最後の数と文のまま、読み上げから外す。
  */
 export function CountBubble(props: { n: number; sr: string; className: string }) {

@@ -1,5 +1,5 @@
 /**
- * 用語集（docs/superpowers/specs/2026-10-09-glossary.md の 13 章「使わない語」と、その後の章）のうち、機械で見張れるもの。
+ * 用語集（docs/superpowers/specs/2026-10-09-glossary.md の 13 章「使わない語」と、その後の章）のうち、機械で監視できるもの。
  * 辞書の文の試験（i18n/glossary.test.ts）と、CLI の文の試験（packages/cli/src/glossary.test.ts）が使う。
  * 画面には出さない。
  */
@@ -70,7 +70,7 @@ export const FORBIDDEN_JA: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   { pattern: /困って|代わりの案|直し方の案/, use: '課題、代替案、修正案' },
   { pattern: /最後の活動|審査|聞いたこと/, use: '最終アクティビティ、レビュー、プロンプト' },
   { pattern: /\} 本/, use: '{n} 件' },
-  // 2026-10-17 の文言の洗い直し（用語集 18 章）。造語と擬人化、揺れを見張る。
+  // 2026-10-17 の文言の洗い直し（用語集 18 章）。造語と擬人化、揺れを監視する。
   { pattern: /届(?:い|く)/, use: '受信する' },
   { pattern: /らしい/, use: 'と思われる' },
   { pattern: /延ばす/, use: '延長' },

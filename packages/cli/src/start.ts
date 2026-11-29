@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { oneLineError, probeReady, startErrorMessage } from './probe.ts';
 
 /**
- * この CLI のファイルの置き場。
- * 配布版では esbuild が CLI を cli.mjs 1 本にまとめるので、ここは cli.mjs の置き場になる。
+ * この CLI のファイルのディレクトリ。
+ * 配布版では esbuild が CLI を cli.mjs 1 本にまとめるので、ここは cli.mjs のディレクトリになる。
  */
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -15,9 +15,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const READY_POLL_MS = 200;
 
 /**
- * サーバを起こす node の引数。
- * 配布版は cli.mjs の隣の server.mjs を起こす。bundle-server が 2 つを同じ置き場へ出すので、隣に必ずある。
- * リポジトリでは packages/server/src/main.ts を tsx で起こす（bin/hangar.mjs が CLI を起こすのと同じ形）。
+ * サーバを起動する node の引数。
+ * 配布版は cli.mjs の隣の server.mjs を起動する。bundle-server が 2 つを同じディレクトリへ出すので、隣に必ずある。
+ * リポジトリでは packages/server/src/main.ts を tsx で起動する（bin/hangar.mjs が CLI を起動するのと同じ形）。
  * CLI がサーバのコードを import しないのは、cli.mjs にサーバを二重に束ねないためである。
  */
 export function serverArgs(here: string = HERE): string[] {
@@ -30,7 +30,7 @@ export function serverArgs(here: string = HERE): string[] {
  * そのポートを自分で一度だけ開いて閉じる。
  * 開けなければ、その失敗（EADDRINUSE など）をそのまま投げる。
  * サーバは子プロセスなので、子が待ち受けに転ぶと端末に出るのは子の生のスタックになる。
- * よくある失敗は、子を起こす前にここで拾って日本語の 1 行にする。
+ * よくある失敗は、子を起動する前にここで検出して日本語の 1 行にする。
  */
 export function assertPortFree(port: number): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -41,10 +41,10 @@ export function assertPortFree(port: number): Promise<void> {
 }
 
 /**
- * CLI に届いた信号を子のサーバへ渡すか。
- * Windows の Ctrl+C とウィンドウの閉じ（SIGINT、SIGHUP）は、同じコンソールにつながる子にも直に届く。
+ * CLI が受信した信号を子のサーバへ渡すか。
+ * Windows の Ctrl+C とウィンドウの閉じ（SIGINT、SIGHUP）は、同じコンソールにつながる子にも直に到着する。
  * Windows の child.kill は信号を送らずにその場で終わらせるので、渡すと、子が自分で受けた後始末（DB を閉じる）を途中で断ち切る。
- * SIGTERM はコンソールからは届かず、プロセスの中から送られたときだけなので、Windows でも渡す（渡さないと子が残り、待ち続ける）。
+ * SIGTERM はコンソールからは到着せず、プロセスの中から送られたときだけなので、Windows でも渡す（渡さないと子が残り、待ち続ける）。
  */
 export function forwardsSignal(sig: 'SIGINT' | 'SIGTERM' | 'SIGHUP', platform: NodeJS.Platform = process.platform): boolean {
   return platform !== 'win32' || sig === 'SIGTERM';
@@ -52,17 +52,17 @@ export function forwardsSignal(sig: 'SIGINT' | 'SIGTERM' | 'SIGHUP', platform: N
 
 export type StartOptions = {
   port: number;
-  /** 起動が済んだときに 1 度だけ呼ぶ。鍵付きの URL の印字とブラウザを開くことは呼び手が持つ。 */
+  /** 起動が済んだときに 1 度だけ呼ぶ。トークン付きの URL の印字とブラウザを開くことは呼び手が持つ。 */
   onReady: () => void;
   /** 子の node に渡す引数。試験が差し替える。既定は serverArgs()。 */
   args?: string[];
 };
 
 /**
- * サーバを子プロセスで起こし、起動が済んだら onReady を呼ぶ。
+ * サーバを子プロセスで起動し、起動が済んだら onReady を呼ぶ。
  * 子が終わるまで戻らず、CLI の終了コードにする数を返す。
  * .app の Rust 側（server.rs の spawn_server）と同じく、HANGAR_PORT と HANGAR_PARENT_PID を渡す。
- * HANGAR_PARENT_PID があるので、CLI が強制終了されても、子は main.ts の見張りで自分から降りる。
+ * HANGAR_PARENT_PID があるので、CLI が強制終了されても、子は main.ts の監視で自分から終了する。
  */
 export async function runStart(o: StartOptions): Promise<number> {
   // 0 を渡すと子は空いているポートを自分で選ぶが、CLI はその番号を知る手が無く、起動を待ち続けてしまう。
@@ -92,7 +92,7 @@ export async function runStart(o: StartOptions): Promise<number> {
       resolve(1);
     });
   });
-  // 端末の Ctrl-C は process group に届くので子にも直に届くが、kill で CLI だけに送られた信号は子へ渡す。
+  // 端末の Ctrl-C は process group に到着するので子にも直に到着するが、kill で CLI だけに送られた信号は子へ渡す。
   // サーバの installShutdown は 2 度目の信号を無視するので、重なっても構わない。
   // 信号が来たら止める途中とみなす。起動の途中で止めても失敗とは言わず、行き違いで起動が済んでも URL を出さない。
   let stopping = false;

@@ -239,7 +239,7 @@ describe('createRuntime', () => {
     await flush();
     expect(events).toHaveBeenLastCalledWith('s1', { fromSeq: 802, agentId: null });
   });
-  it('追記が届いたら、持っている中でいちばん新しい seq の次から前向きに読む', async () => {
+  it('追記が到着したら、持っている中でいちばん新しい seq の次から前向きに読む', async () => {
     const { rt, api, setHash } = harness();
     rt.start();
     setHash('#/session/s1');
@@ -249,7 +249,7 @@ describe('createRuntime', () => {
     expect(api.events).toHaveBeenLastCalledWith('s1', { fromSeq: 3, agentId: null });
     expect([...rt.getStore().events['s1:']!.items.map((e) => e.seq)].sort()).toEqual([2, 3]);
   });
-  it('検索の「さらに読み込む」は、届いた行を持っている行の後ろに足す', async () => {
+  it('検索の「さらに読み込む」は、到着した行を持っている行の後ろに足す', async () => {
     const hit = (id: string) => ({ sessionId: id, matchCount: 1, snippets: [] });
     const search = vi.fn(async (p: { offset?: number }) => (p.offset ? { hits: [hit('s2'), hit('s3')], total: 3 } : { hits: [hit('s1'), hit('s2')], total: 3 }));
     const { rt, setHash } = harness({ search });
@@ -388,7 +388,7 @@ describe('createRuntime', () => {
       await flush();
       expect(rt.getState().overlay).toEqual({ kind: 'none' });
       expect(Object.keys(rt.getStore().projects).sort()).toEqual(['p1', 'p2', 'p3']);
-      // 起動の読み込みで入ったものは、届いた知らせにしない。
+      // 起動の読み込みで入ったものは、到着した知らせにしない。
       expect(rt.getState().arrivedProjects).toEqual([]);
     });
 
@@ -463,7 +463,7 @@ describe('createRuntime', () => {
       expect(rt.getState().toasts).toEqual([expect.objectContaining({ level: 'info', message: 'shop に統合しました' })]);
     });
 
-    it('同期で他の PC のプロジェクトが降りたら、降りた分を覚える。3 件が別々の知らせで届いても、1 つの通知カードにまとまる', async () => {
+    it('同期で他の PC のプロジェクトが降りたら、降りた分を覚える。3 件が別々の知らせで到着しても、1 つの通知カードにまとまる', async () => {
       const { rt, wsHandlers } = harness();
       rt.start();
       wsHandlers[0]!.onOpen();
@@ -473,7 +473,7 @@ describe('createRuntime', () => {
       expect(rt.getState().toasts).toEqual([]);
     });
 
-    it('すでに知っているプロジェクトの更新、この PC に場所のあるもの、この PC で消えたものは、届いた知らせにしない', async () => {
+    it('すでに知っているプロジェクトの更新、この PC に場所のあるもの、この PC で消えたものは、到着した知らせにしない', async () => {
       const { rt, wsHandlers } = harness({ bootstrap: vi.fn(async () => ({ ...boot, projects: [arrived('known')] })) });
       rt.start();
       wsHandlers[0]!.onOpen();
@@ -657,7 +657,7 @@ describe('配信のまとめ', () => {
     return { ...h, batches, renders: () => renders };
   };
 
-  it('続けて届いた配信は溜めて、区切りで当てる。画面へは 1 回だけ知らせる', async () => {
+  it('続けて到着した配信は溜めて、区切りで当てる。画面へは 1 回だけ知らせる', async () => {
     const { rt, wsHandlers, batches, renders } = await setup();
     for (const id of ['a', 'b', 'c']) wsHandlers[0]!.onEvent({ type: 'project.upsert', project: project(id) });
     // 区切りの予約は 1 つだけで、まだ当てていない。
@@ -1056,7 +1056,7 @@ describe('起動とターミナル', () => {
     setHash('#/session/s1');
     expect(terminals.focus).not.toHaveBeenCalled();
   });
-  it('tab.open は run を引いて API を呼び、届いたタブに繋ぐ', async () => {
+  it('tab.open は run を引いて API を呼び、到着したタブに繋ぐ', async () => {
     const tab = { id: 't1', runId: 'r1', sessionId: 's1', kind: 'shell' as const, title: 'シェル 1', tmuxName: 'hangar-r1-t1', createdAt: 2, closedAt: null };
     const { rt, api, terminals, setHash } = harness({ openTab: vi.fn(async () => tab) });
     rt.start();
@@ -1095,7 +1095,7 @@ describe('起動とターミナル', () => {
     expect(terminals.disconnected).toEqual(['r-s1', 'r-s2', 'r-s3']);
   });
   it('取り直した bootstrap から消えた run は終わったものとし、そのタブの接続を切る', async () => {
-    // サーバーの再起動中に Claude が終わると、run.ended は届かない。
+    // サーバーの再起動中に Claude が終わると、run.ended は到着しない。
     const shell = { ...launched.tabs[0]!, id: 't1', kind: 'shell' as const, title: 'zsh', tmuxName: 'hangar-r1-t1', createdAt: 2 };
     const other = { ...launched.run, id: 'r2', sessionId: 's2', tmuxName: 'hangar-r2' };
     const { rt, terminals, wsHandlers, setHash } = harness({ bootstrap: vi.fn(async () => ({ ...boot, runs: [other], tabs: [{ ...launched.tabs[0]!, id: 'r2', runId: 'r2', sessionId: 's2' }] })) });
@@ -1208,7 +1208,7 @@ describe('フェーズ 3 の効果', () => {
     rt.emit({ type: 'todo.add', projectId: 'p1', text: '  牛乳を買う  ' });
     await flush();
     expect(addTodo).toHaveBeenCalledWith('p1', '牛乳を買う');
-    // 空白だけの入力は API まで届かない。
+    // 空白だけの入力は API まで到着しない。
     rt.emit({ type: 'todo.add', projectId: 'p1', text: '   ' });
     await flush();
     expect(addTodo).toHaveBeenCalledTimes(1);
@@ -1419,13 +1419,13 @@ describe('フェーズ 3 の効果', () => {
     await flush();
     expect(testSummarizer).toHaveBeenCalledTimes(1);
     expect(rt.getStore().summarizerTest).toMatchObject({ ok: true, id: 'claude-headless', ms: 12 });
-    // もう一度試すと、結果が届くまでの間は前回の結果が消えている。
+    // もう一度試すと、結果が到着するまでの間は前回の結果が消えている。
     rt.emit({ type: 'summarizer.test' });
     expect(rt.getStore().summarizerTest).toBeNull();
     await flush();
     expect(rt.getStore().summarizerTest).toMatchObject({ ok: true });
   });
-  it('事後要約の作り直しは呼ぶだけで、進みはサーバから届く', async () => {
+  it('事後要約の作り直しは呼ぶだけで、進みはサーバから到着する', async () => {
     const regenerateSummary = vi.fn(async () => {});
     const { rt, wsHandlers } = harness({ regenerateSummary });
     rt.start();
@@ -1488,7 +1488,7 @@ describe('履歴', () => {
     expect(rt.getState().screen).toEqual({ name: 'projects' });
     expect(rt.getState().overlay.kind).toBe('confirm');
     expect(go).toHaveBeenCalledWith(1);
-    // 戻し直した変化が届いても、同じ画面なので何も変わらない。
+    // 戻し直した変化が到着しても、同じ画面なので何も変わらない。
     browse('#/projects', 1);
     expect(rt.getState().screen).toEqual({ name: 'projects' });
     expect(rt.getState().overlay.kind).toBe('confirm');
@@ -1603,7 +1603,7 @@ describe('同期とこの PC で再開', () => {
     expect(rt.getStore().devices).toEqual([device]);
   });
   it('websocket の sync.status で、片付いた取り残しと回復した失敗が画面から消える', async () => {
-    // レビュアの再現筋である。焦点が戻ると 202 だけが返り、状態は websocket だけで届く。
+    // レビュアの再現筋である。焦点が戻ると 202 だけが返り、状態は websocket だけで到着する。
     // その通知が付録を運ばないと、画面の件数は一度受け取った値のまま固まる。
     const stuck = { ...syncStatus, sweepPending: 3, skipped: [{ key: 'transcripts/mini/u1.jsonl.gz', attempts: 3, message: '復号できません' }] };
     const { rt, wsHandlers } = harness({ bootstrap: vi.fn(async () => ({ ...boot, sync: stuck })) });
@@ -1898,8 +1898,8 @@ describe('入力待ちの知らせ', () => {
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'waiting')] });
     expect(n.show).toHaveBeenCalledWith({ sessionId: 's1', title: '（名前なし）', body: '入力待ちです', kind: 'waiting', bare: true });
   });
-  // ページは 2 回渡すが、1 回目に問いの文が無い印（bare）を付ける。Rust 側はそれを少し預かり、問いの文が届けば 1 回にまとめて出す（notify::hold）。
-  it('問いの文が入力待ちより遅れて届いたら、印の無い問いの文の通知を同じセッションでもう一度渡す（ページは待つ時計を持たない）', async () => {
+  // ページは 2 回渡すが、1 回目に問いの文が無い印（bare）を付ける。Rust 側はそれを少し保留、問いの文が到着すれば 1 回にまとめて出す（notify::hold）。
+  it('問いの文が入力待ちより遅れて到着したら、印の無い問いの文の通知を同じセッションでもう一度渡す（ページは待つ時計を持たない）', async () => {
     const n = fakeNotifier();
     const { wsHandlers } = await started(n);
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'waiting')] });
@@ -1915,7 +1915,7 @@ describe('入力待ちの知らせ', () => {
     expect(n.show).toHaveBeenCalledWith({ sessionId: 's1', title: '請求書の書き出し', body: '許可待ち：Bash rm -rf ./build/cache', kind: 'waiting' });
   });
   // デスクトップでは入力待ちの通知をサーバーが決めて Rust 側が出す。ページが背面で止まっていても出るようにするためで、ページも呼ぶと 2 回出る。
-  it('サーバから通知が届く環境（デスクトップ）では、ページは入力待ちの通知を呼ばず、受け取るかどうかだけを伝える', async () => {
+  it('サーバから通知が到着する環境（デスクトップ）では、ページは入力待ちの通知を呼ばず、受け取るかどうかだけを伝える', async () => {
     const n = { ...fakeNotifier(), serverFed: true, feed: vi.fn() };
     const { rt, wsHandlers } = await started(n);
     expect(n.feed).toHaveBeenLastCalledWith(true);
@@ -2055,7 +2055,7 @@ describe('入力待ちの知らせ', () => {
     expect(rt.getStore().notify).toEqual({ available: true, on: true, blocked: false });
   });
   describe('戻る時刻を過ぎた知らせ', () => {
-    /** 2026-10-05 の手元の時刻。 */
+    /** 2026-10-05 のこの PC の時刻。 */
     const at = (h: number, min = 0) => new Date(2026, 9, 5, h, min).getTime();
     const timed = (id: string, returnTime: string | null, note = 'timer の初回を表示'): SessionDto => ({ ...waitingSession(), id, providerSessionId: 'u-' + id, name: '会話 ' + id, live: null, state: { status: 'paused', note, returnOn: '2026-10-05', returnTime, setBy: 'conversation', setAt: 1, candidate: null } });
     async function startedAt(clock: { now: number }, sessions: SessionDto[], n = fakeNotifier(), seen?: string[]) {
@@ -2225,8 +2225,8 @@ describe('入力待ちの知らせ', () => {
       await flush();
       expect(h.rt.getStore().notify).toEqual({ available: false, on: false, blocked: false });
     });
-    it('読んでいる間にスイッチを切られたら、答えが届いた時点の選んだ値と状態で決める', async () => {
-      // 許可されたと届いても、切った後なので受け取るに戻さない。
+    it('読んでいる間にスイッチを切られたら、答えが到着した時点の選んだ値と状態で決める', async () => {
+      // 許可されたと到着しても、切った後なので受け取るに戻さない。
       const n = mutableNotifier('desktop', 'granted');
       const h = await boot2(n, true);
       let answer!: (p: NotifyPermission) => void;
@@ -2237,7 +2237,7 @@ describe('入力待ちの知らせ', () => {
       answer('granted');
       await flush();
       expect(h.rt.getStore().notify).toEqual({ available: true, on: false, blocked: false });
-      // 切られたと届いても、もう受け取っていないので設定の仕方は知らせない。
+      // 切られたと到着しても、もう受け取っていないので設定の仕方は知らせない。
       const m = mutableNotifier('desktop', 'granted');
       const k = await boot2(m, true);
       m.status.mockImplementationOnce(() => new Promise<NotifyPermission>((r) => { answer = r; }));
@@ -2348,7 +2348,7 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
       expect(rt.getStore().readiness).toEqual(READY);
     }
   });
-  it('起動のたびに、セットアップのすゝめの写しの場所と版を取る。取れなくても知らせず、カードを出さない（null のまま）', async () => {
+  it('起動のたびに、セットアップのすゝめのコピーの場所と版を取る。取れなくても知らせず、カードを出さない（null のまま）', async () => {
     const guide = { path: '~/.agent-hangar/setup-guide.md', version: '0.7.0', sha: '3f9a1c2e', prompt: 'p' };
     const setupGuide = vi.fn(async () => guide);
     const { rt, wsHandlers } = harness({ setupGuide });
@@ -2453,7 +2453,7 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
     expect(rt.getStore().readiness).toEqual(older);
     expect(rt.getStore().compat).toBeNull();
   });
-  it('ずれ有りの答えのずれの中身が遅れて着いても、その後に届いた「ずれ無し」の答えの後では store に入れない', async () => {
+  it('ずれ有りの答えのずれの中身が遅れて着いても、その後に到着した「ずれ無し」の答えの後では store に入れない', async () => {
     const DETAIL = { verifiedVersion: '2.1.292', localVersion: '2.1.300', drifts: [{ contract: 'registry' as const, value: 'status=compacting', version: '2.1.300', count: 1, firstSeenAt: 1, lastSeenAt: 2 }] };
     const withDrifts = { ...READY, compat: { verifiedVersion: '2.1.292', localVersion: '2.1.300', driftCount: 1 } };
     let resolveCompat: (v: typeof DETAIL) => void = () => {};
@@ -2598,7 +2598,7 @@ describe('セッションの状態', () => {
     expect(rejectSessionState).toHaveBeenCalledWith('s1');
     expect(rt.getState().toasts.at(-1)).toMatchObject({ level: 'error', message: 'Paused にはリマインダーの日付が要ります' });
   });
-  // #563：起こす条件は明示で送り、結び付けを作れなかったときだけ、Paused は確定したまま一文で知らせる。
+  // #563：起動する条件は明示で送り、結び付けを作れなかったときだけ、Paused は確定したまま一文で知らせる。
   it('wakeOn を本文に載せて送り、wake の失敗は一文のトーストにする（作れたときは出さない）', async () => {
     const wakeOn = { repo: 'acme/app', pr: 567, when: 'ci_done' as const };
     const answers: ({ wake?: { status: 'created' | 'no_admin' | 'failed'; message?: string } })[] = [{ wake: { status: 'created' } }, { wake: { status: 'failed', message: 'other_pc' } }, { wake: { status: 'no_admin' } }, {}];
@@ -2619,7 +2619,7 @@ describe('セッションの状態', () => {
     expect(rt.getState().toasts.at(-1)).toMatchObject({ level: 'error', message: '他の PC で実行中' });
     rt.emit({ type: 'session.state.confirm', id: 's1', wakeOn });
     await flush();
-    expect(rt.getState().toasts.at(-1)).toMatchObject({ level: 'error', message: '起こす設定を登録できませんでした' });
+    expect(rt.getState().toasts.at(-1)).toMatchObject({ level: 'error', message: '再開の設定を登録できませんでした' });
   });
 });
 
@@ -3187,7 +3187,7 @@ describe('隠れている間の配信', () => {
     // 見えている間は今までどおりその場で知らせる。
     h.wsHandlers[0]!.onEvent({ type: 'session.upsert', session: { ...base, name: 'z' } });
     expect(notified).toBe(2);
-    // 隠れている間に何も届かなければ、見えても知らせない。
+    // 隠れている間に何も到着しなければ、見えても知らせない。
     for (const cb of visible) cb();
     expect(notified).toBe(2);
   });

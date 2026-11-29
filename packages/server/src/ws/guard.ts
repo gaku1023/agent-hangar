@@ -10,7 +10,7 @@ export const WS_PATHS = new Set(['/ws', '/ws/pty']);
 /**
  * 未知の経路への upgrade を切る番人を置く。
  * 経路を握る側は path が違えば黙って返すので、握る側を全部 attach した後に、最後に置く。
- * upgrade を受けた時点でこの接続は HTTP 側の管理から外れるため、誰も引き取らないと相手が待ち続ける。
+ * upgrade を受けた時点でこの接続は HTTP 側の管理から外れるため、誰も引き取らないと接続先が待ち続ける。
  */
 export function guardUpgrades(server: Pick<http.Server, 'on'>): void {
   server.on('upgrade', (req, socket) => {

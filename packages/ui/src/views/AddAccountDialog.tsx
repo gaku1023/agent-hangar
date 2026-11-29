@@ -74,7 +74,7 @@ export function AddAccountDialog(props: AddAccountProps) {
   const canSubmit = name.trim() !== '' && !props.submitting && !blocked;
   const submit = () => {
     if (!canSubmit) return;
-    // 候補で埋まっているときは、見せている場所（の絶対パス）をそのまま送る。答えが届く前なら、サーバが名前から決める。
+    // 候補で埋まっているときは、見せている場所（の絶対パス）をそのまま送る。答えが到着する前なら、サーバが名前から決める。
     emit({ type: 'account.add', name, dir: dirTouched ? dir : pv?.dir ?? '', ...agent });
   };
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {

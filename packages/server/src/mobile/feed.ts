@@ -20,7 +20,7 @@ export type FeedSources = {
   now: number;
   /** 待ちの文の言語。省略は既定（日本語）。 */
   language?: Language;
-  /** 「明日」を決める暦のタイムゾーン（IANA 名）。省略すると、この PC の手元の暦。 */
+  /** 「明日」を決める暦のタイムゾーン（IANA 名）。省略すると、この PC の暦。 */
   tz?: string;
   /** 設定の「opencode を有効にする」。真のときだけ caps.agents に opencode を載せる。省略は切。 */
   opencodeEnabled?: boolean;
@@ -62,7 +62,7 @@ function titleOf(s: SessionRow, live?: LiveSessionDto): string {
   return displayName({ custom_title: s.custom_title, name: s.note_name, ai_title: s.ai_title, first_prompt: s.first_prompt }, live) ?? '';
 }
 
-/** tz の暦の日付（YYYY-MM-DD）。tz が無ければ手元の暦。 */
+/** tz の暦の日付（YYYY-MM-DD）。tz が無ければこの PC の暦。 */
 function dateIn(now: number, tz: string | undefined): string {
   if (!tz) return localDate(now);
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
@@ -71,7 +71,7 @@ function dateIn(now: number, tz: string | undefined): string {
 }
 
 /**
- * Remote Control の URL（mobile/remoteUrl.ts が画面から拾ったもの）。今の run の起動より後に拾ったものだけを使う。
+ * Remote Control の URL（mobile/remoteUrl.ts が画面から読み取ったもの）。今の run の起動より後に読み取ったものだけを使う。
  * 前の run の URL は、その claude が終わった今はつながらない。claude.ai のものでなければ出さない。
  */
 function rcUrlOf(db: Db, sessionId: string, runStartedAt: number): string | null {
@@ -97,7 +97,7 @@ export const FEED_CAPS: MobileCaps = { asks: true, images: true, effort: true, l
 /**
  * この PC のできること。設定で opencode か Codex を有効にしているときだけ agents を載せる（どちらも切なら今までと同じ形）。
  * agents は Claude Code と有効なエージェントを AGENT_KINDS の並びで入れる。
- * 古い PC は依頼の agent を断らずに Claude を起こしてしまうので、スマホは agents にそのエージェントのある PC にだけ、そのエージェントの依頼を出す。
+ * 古い PC は依頼の agent を断らずに Claude を起動してしまうので、スマホは agents にそのエージェントのある PC にだけ、そのエージェントの依頼を出す。
  */
 export function feedCaps(opencodeEnabled: boolean, codexEnabled = false, chat: { input: boolean } | null = null): MobileCaps {
   // 会話のページで受ける provider も添える（スマホは、ここに無い provider の行をページに入れない）。
@@ -131,7 +131,7 @@ export function sessionTitleOf(db: Db, sessionId: string): string | null {
 }
 
 /**
- * 受信箱の素を、手元の DB と実行中の状態から組む。純粋な関数で、同じ入力からは同じ JSON になる。
+ * 受信箱の素を、この PC の DB と実行中の状態から組む。純粋な関数で、同じ入力からは同じ JSON になる。
  * 引くのは索引のある列だけで、events のような大きい表は読まない。本文は、許可でない待ちの会話の末尾の数件だけを読む（agent/waiting.ts の answered）。
  * session_states には status の索引が無いが、行は状態を付けた会話だけで小さい。
  * 実行中の一覧は、どのエージェントの行も同じ形で受ける（opencode の行は agent が付く）。会話は provider と provider_session_id の組で引く。

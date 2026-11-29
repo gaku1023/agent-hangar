@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * 統括のパネルの開閉（localStorage に残す。既定は畳む）。
+ * 統括のパネルの開閉（localStorage に残す。既定は折りたたむ）。
  * パネル（OrchestratorPillar）とサイドバーの「統括」の行（Sidebar）が同じ値を読み書きするので、画面で 1 つだけ持つ。
  */
 const OPEN_KEY = 'hangar.orchestrator.open';

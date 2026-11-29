@@ -150,7 +150,7 @@ describe('HomeBand の引き出し', () => {
 });
 
 describe('HomeBand の行', () => {
-  it('行のボタンは、見える語と相手の名前を読み上げの名前にし、押すと UiAction を発行する', () => {
+  it('行のボタンは、見える語と他の PC の名前を読み上げの名前にし、押すと UiAction を発行する', () => {
     const m = mount(busy);
     const drawer = screen.getByRole('region', { name: '要対応' });
     fireEvent.click(within(drawer).getByRole('button', { name: 'ターミナルで回答、待ち a' }));
@@ -229,7 +229,7 @@ describe('HomeBand の始める前の確認（2.11.4）', () => {
     expect(container.querySelector('.drawer-h')).toHaveTextContent(/^セットアップの確認$/);
   });
 
-  it('足りない道具があれば、バーの右端にその名だけを出す', () => {
+  it('足りないツールがあれば、バーの右端にその名だけを出す', () => {
     const noClaude: ReadinessDto = { ...READY, tools: { ...READY.tools, claude: { path: null, ok: false, problem: 'unset', version: null } } };
     const b = presentReadiness(noClaude, ja)!;
     const { container } = mount(none, { extra: [b.group], note: b.note });
@@ -265,7 +265,7 @@ describe('HomeBand の始める前の確認（2.11.4）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'clipboard.copy', text: 'hangar mcp install' });
   });
 
-  it('済んだものは 1 行に畳む。押すと見つかった場所の行が開き、もう一度押すと閉じる', () => {
+  it('済んだものは 1 行に折りたたむ。押すと見つかった場所の行が開き、もう一度押すと閉じる', () => {
     open();
     const fold = screen.getByRole('button', { name: 'tmux、claude、git、Claude Code との互換性 は準備完了' });
     expect(fold).toHaveAttribute('aria-expanded', 'false');
@@ -278,7 +278,7 @@ describe('HomeBand の始める前の確認（2.11.4）', () => {
     expect(screen.queryByText('/opt/homebrew/bin/tmux（3.4）')).toBeNull();
   });
 
-  it('すゝめの一言があれば、畳んだ行の後ろ（最後）に「仕上げ」の行を置く。押すと一言を写し、写せたら「コピーしました」にする', () => {
+  it('すゝめの一言があれば、折りたたんだ行の後ろ（最後）に「仕上げ」の行を置く。押すと一言をコピーし、コピーできたら「コピーしました」にする', () => {
     const prompt = '~/.agent-hangar/setup-guide.md（v0.7.0 sha256:3f9a1c2e）を読んで';
     const g = presentReadiness(READY, ja, 'darwin', 'idle', { desktop: false, running: null, guide: prompt })!.group;
     const onAction = vi.fn<(i: UiAction) => void>();
@@ -290,7 +290,7 @@ describe('HomeBand の始める前の確認（2.11.4）', () => {
     const last = items[items.length - 1]!;
     expect(last).toHaveTextContent('仕上げ：Claude Code で環境を診断');
     expect(last).toHaveTextContent('診断の結果から、会話のディレクトリの登録と連携を提案します');
-    // 畳んだ「準備完了」の行より後ろにある。
+    // 折りたたんだ「準備完了」の行より後ろにある。
     const fold = screen.getByRole('button', { name: /は準備完了$/ });
     expect(fold.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(last).getByRole('button', { name: 'プロンプトをコピー、仕上げ：Claude Code で環境を診断' }));
@@ -395,7 +395,7 @@ describe('HomeBand の動き', () => {
     expect(animations).toHaveLength(0);
   });
 
-  it('閉じると、引き出しは畳み終わるまで前の中身のまま残り、終わったら外れる', async () => {
+  it('閉じると、引き出しは折りたたみ終わるまで前の中身のまま残り、終わったら外れる', async () => {
     const { container } = mount(busy);
     const d = drawerEl(container);
     fireEvent.click(pill('要対応 3'));
@@ -422,7 +422,7 @@ describe('HomeBand の動き', () => {
     expect(animations.filter((a) => a.el.tagName === 'LI')).toHaveLength(0);
   });
 
-  it('群を替えると、引き出しの高さを補間し、中身を --dur-fast で薄く入れ替える。伸びも畳みもしない', () => {
+  it('群を替えると、引き出しの高さを補間し、中身を --dur-fast で薄く入れ替える。伸びも折りたたみもしない', () => {
     const { container } = mount(busy);
     const d = drawerEl(container)!;
     fireEvent.click(pill('実行中 1'));
@@ -433,7 +433,7 @@ describe('HomeBand の動き', () => {
     expect(animations.filter((a) => a.el.tagName === 'LI')).toHaveLength(0);
   });
 
-  it('引き出しの行は、来たら伸びて入り、解けたら畳んで出る', async () => {
+  it('引き出しの行は、来たら伸びて入り、解けたら折りたたんで出る', async () => {
     const m = mount(busy);
     act(() => m.rerender({ ...busy, attention: [waiting('c'), waiting('a'), waiting('b')] }));
     const c = screen.getByText('待ち c').closest('li')!;
@@ -465,7 +465,7 @@ describe('HomeBand の動き', () => {
     expect(pill('要対応 2').querySelector('.roll')).toHaveAttribute('data-rolling', 'true');
   });
 
-  it('開いている群が 0 件になったら、引き出しは畳んで出る', async () => {
+  it('開いている群が 0 件になったら、引き出しは折りたたんで出る', async () => {
     const m = mount(busy);
     const d = drawerEl(m.container)!;
     act(() => m.rerender({ ...busy, attention: [], returning: [] }));
@@ -475,7 +475,7 @@ describe('HomeBand の動き', () => {
     expect(drawerEl(m.container)).toBeNull();
   });
 
-  it('検索に入ると引き出しは畳んで出て、注記は出さない。抜けると引き出しは伸びて戻る', async () => {
+  it('検索に入ると引き出しは折りたたんで出て、注記は出さない。抜けると引き出しは伸びて戻る', async () => {
     const m = mount(busy);
     const d = drawerEl(m.container)!;
     act(() => m.rerender(busy, true));

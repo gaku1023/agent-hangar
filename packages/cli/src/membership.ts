@@ -154,7 +154,7 @@ function removePending(home: string): void {
   fs.rmSync(pendingJoinPath(home), { force: true });
 }
 
-/** 入力された接続先の URL を origin の形にそろえる。https の origin（手元の試験では loopback の http）だけを通す。 */
+/** 入力された接続先の URL を origin の形にそろえる。https の origin（ローカルの試験では loopback の http）だけを通す。 */
 function normalizeUrl(input: string): string {
   const s = String(input ?? '').trim().replace(/\/+$/, '');
   if (!isAllowedJoinUrl(s)) {
@@ -288,7 +288,7 @@ export async function joinCheck(o: { home: string; url: string; fetch?: typeof f
 
 /**
  * 参加リクエストを置く（新しい PC の手順 3）。
- * 参加コードの形を手元で確かめてから、鍵ペアを作り、公開鍵と名前と OS を参加コードで封じて Worker に置く。
+ * 参加コードの形をローカルで確かめてから、鍵ペアを作り、公開鍵と名前と OS を参加コードで封じて Worker に置く。
  * 形の違うコードは Worker に送らない（一致しないコードへのリクエストは Worker 全体の上限に数えられる）。
  * 鍵ペアは、送る前に下書き（0600）に書く。送った後に止まっても、秘密鍵を失わない。
  * 確認コードは、参加コードとクラウドの ID から重い KDF で導いた種と、この PC の公開鍵から導く。発行した PC にも同じ確認コードが表示される。
@@ -481,7 +481,7 @@ function membershipErrorOf(e: unknown): MembershipError {
 const outdatedError = (): MembershipError =>
   new MembershipError('outdated', 'クラウドの Worker が古いため、PC の一覧と解除を使えません。クラウドを作成した PC で hangar setup cloud をもう一度実行して、Worker を更新してください');
 
-/** Worker が版を名乗っていて、一覧と解除の口に届かなければ断る。 */
+/** Worker が版を名乗っていて、一覧と解除の口に達しなければ断る。 */
 function requireAdmin(client: HttpCloudClient): void {
   const seen = client.lastWorkerCompat();
   if (seen !== null && seen < DEVICE_ADMIN_MIN_WORKER_COMPAT) throw outdatedError();
@@ -499,7 +499,7 @@ export async function listCloudDevices(o: { home: string; fetch?: typeof fetch }
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
-/** 手元の時刻の日付（YYYY-MM-DD）。画面の参加日と同じく、UTC ではなくこの PC の時間帯で数える。 */
+/** ローカルの時刻の日付（YYYY-MM-DD）。画面の参加日と同じく、UTC ではなくこの PC の時間帯で数える。 */
 const day = (ms: number | null): string => {
   if (ms === null) return '-';
   const d = new Date(ms);
@@ -533,7 +533,7 @@ const SERVER_CODES = new Set<MembershipErrorCode>(['self', 'revoked', 'not-found
  * 自分自身は断り、hangar cloud leave へ案内する（cloud.json が残ったまま自分の端末トークンだけを無効にすると、同期が止まったままになる）。
  *
  * 動いているサーバーの経路（POST /api/sync/cloud-devices/:id/revoke）に頼む。
- * PC の解除は世代鍵を作り直して残りの PC に配る（sync/rotate.ts）。世代鍵と回しの途中の記録は動いているサーバーの手元にあり、CLI が別に回すと食い違うからである。
+ * PC の解除は世代鍵を作り直して残りの PC に配る（sync/rotate.ts）。世代鍵と回しの途中の記録は動いているサーバーのローカルにあり、CLI が別に回すと食い違うからである。
  * サーバーが止まっていれば、スマホだけは Worker で直に解除し、PC は起動を求めて断る（server-down）。
  */
 export async function revokeCloudDevice(o: { home: string; deviceId: string; id: string; port?: number; fetch?: typeof fetch }): Promise<DeviceOut> {
@@ -585,7 +585,7 @@ export type LeaveResult = {
  * この PC の参加を解除する。
  * revoke が真なら、先にクラウドでもこの PC を解除する（端末トークンを無効にする）。接続できなくても cloud.json は削除し、解除できなかったことを返す。
  * 削除するのは cloud.json だけで、受信済みのトランスクリプト（~/.agent-hangar/remote）と、クラウドのトランスクリプトと、他の PC の同期は削除しない。
- * 壊れた cloud.json は削除しない（読めない理由を確かめる前に、暗号鍵の写しを失わせない）。
+ * 壊れた cloud.json は削除しない（読めない理由を確かめる前に、暗号鍵のコピーを失わせない）。
  */
 export async function leaveCloud(o: { home: string; deviceId: string; revoke: boolean; fetch?: typeof fetch }): Promise<LeaveResult> {
   const { client, creator } = clientOf(o.home, o.fetch);

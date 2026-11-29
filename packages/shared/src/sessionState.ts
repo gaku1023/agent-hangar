@@ -3,7 +3,7 @@ import type { WakeOn } from './eventTrigger.ts';
  * セッションの状態（Active・Paused・Done・Archived）と Claude の提案。
  * 設計は docs/superpowers/specs/2026-10-01-session-status-design.md と 2026-10-02-unmarked-to-active-design.md。サーバと UI が同じ型と日付の数え方を使う。
  * Active（既定）は status の null で表し、値としては持たない。動いているかどうかは状態ではなく動きである。
- * 戻る時点は、日付（returnOn）と、任意の時刻（returnTime、HH:MM）で持つ。どちらも手元の暦と時計で読む。時刻が無ければ「その日のうち」である。
+ * 戻る時点は、日付（returnOn）と、任意の時刻（returnTime、HH:MM）で持つ。どちらもローカルの暦と時計で読む。時刻が無ければ「その日のうち」である。
  */
 export type SessionStatus = 'paused' | 'done' | 'archived';
 /** 誰が付けたか。user は hangar の画面で選んだもの、conversation は会話の中で利用者が選んだもの、import は導入時の一括。 */
@@ -11,7 +11,7 @@ export type StateSetBy = 'user' | 'conversation' | 'import';
 /** 提案の出どころ。会話の中、事後の要約。exit は取りやめた claude.zsh の問いの名残で、いまは書き手がいない（v14 を切るときに CHECK ごと落とす）。 */
 export type CandidateSource = 'in_session' | 'exit' | 'post_hoc';
 /**
- * wakeOn は、Paused の提案に添えた起こす条件（#563）。
+ * wakeOn は、Paused の提案に添えた起動する条件（#563）。
  * 無ければ持たない。
  */
 export type SessionCandidateDto = { status: 'paused' | 'done'; note: string | null; returnOn: string | null; returnTime: string | null; source: CandidateSource; at: number; wakeOn?: WakeOn };
@@ -33,7 +33,7 @@ export function candidateExpired(at: number, now: number): boolean {
 
 /**
  * Done の提案が自動で確定するまでの残りの日数（切り上げ、0 以上、CANDIDATE_EXPIRE_DAYS 以下）。
- * 画面の now は 30 秒ごとにしか進まない（Root の useNow）ので、届いたばかりの提案では at より手前のことがある。
+ * 画面の now は 30 秒ごとにしか進まない（Root の useNow）ので、到着したばかりの提案では at より手前のことがある。
  * そのまま切り上げると「あと 8 日」になるので、期限の日数で抑える。
  */
 export function candidateDaysLeft(at: number, now: number): number {
@@ -60,7 +60,7 @@ export function isReturnOn(s: string): boolean {
   return Number.isFinite(t) && fmtUtc(t) === s;
 }
 
-/** 手元の暦の日付（YYYY-MM-DD）。 */
+/** ローカルの暦の日付（YYYY-MM-DD）。 */
 export function localDate(now: number): string {
   const d = new Date(now);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -88,13 +88,13 @@ export function isReturnTime(s: string): boolean {
   return TIME_RE.test(s);
 }
 
-/** 手元の時刻（HH:MM）。 */
+/** ローカルの時刻（HH:MM）。 */
 export function localTime(now: number): string {
   const d = new Date(now);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** 戻る日と時刻を、手元の時刻として読んだ時点。どちらかの形が違えば NaN。 */
+/** 戻る日と時刻を、ローカルの時刻として読んだ時点。どちらかの形が違えば NaN。 */
 export function returnAtMs(returnOn: string, returnTime: string): number {
   const t = TIME_RE.exec(returnTime);
   if (!t || !isReturnOn(returnOn)) return Number.NaN;
@@ -102,7 +102,7 @@ export function returnAtMs(returnOn: string, returnTime: string): number {
   return new Date(y!, m! - 1, d!, Number(t[1]), Number(t[2])).getTime();
 }
 
-/** 戻る時点を、手元のオフセット付きで書く（2026-10-05T13:30+09:00）。どのゾーンで読んだかを相手に残す。形が違えば null。 */
+/** 戻る時点を、ローカルのオフセット付きで書く（2026-10-05T13:30+09:00）。どのゾーンで読んだかを相手に残す。形が違えば null。 */
 export function returnAtIso(returnOn: string, returnTime: string): string | null {
   const ms = returnAtMs(returnOn, returnTime);
   if (!Number.isFinite(ms)) return null;

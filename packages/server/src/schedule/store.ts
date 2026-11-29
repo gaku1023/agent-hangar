@@ -8,7 +8,7 @@ import { sessionTitleOf } from '../mobile/feed.ts';
 import { nextOccurrence } from './timing.ts';
 
 /**
- * 予定と実行の履歴（#549）。手元だけの表で同期しない。device_id は、DB を別の PC へ写したときに二重に実行しないための印である。
+ * 予定と実行の履歴（#549）。ローカルだけの表で同期しない。device_id は、DB を別の PC へ写したときに二重に実行しないための印である。
  * 一覧は表の知らせで画面へ配る（events/publisher.ts）。履歴を書いたときも schedules の行として知らせる。
  */
 export type ScheduleRow = {

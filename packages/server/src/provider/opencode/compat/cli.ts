@@ -5,7 +5,7 @@ import { splitDriftValue, type Drift } from '../../claude-code/compat/types.ts';
  * --help を読めないときに使う、opencode の包みがそのまま渡すサブコマンド。2.1.4 の `opencode --help` の SUBCOMMANDS の全部である。
  * 別名（upgrade, update）は両方を入れる。並びは名前の順にする（parseOpencodeHelp の返す順と同じ）。
  * 1.x にだけあった attach、export、import、db、agent、github、pr、web は入れない（2.1.4 で打つと root の help が出る）。
- * 見本を足すときは、最も新しい見本の help.txt と揃える（cli.test.ts の見本の試験が突き合わせる）。
+ * サンプルを足すときは、最も新しいサンプルの help.txt と揃える（cli.test.ts のサンプルの試験が突き合わせる）。
  */
 export const BUILTIN_OPENCODE_SUBCOMMANDS: readonly string[] = [
   'acp', 'api', 'auth', 'debug', 'mcp', 'mini', 'models', 'pair', 'plugin', 'reload',

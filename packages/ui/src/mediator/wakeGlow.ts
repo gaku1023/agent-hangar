@@ -7,13 +7,13 @@ import type { Input, State, Step } from './types.ts';
 export const WAKE_GLOW_KEPT = 8;
 
 /**
- * wakeGlow 領域：できごとで Paused の会話を起こしたとき、サイドバーの行が Active に入る瞬間に 1 度だけ光らせる印（#563 の E4）。
+ * wakeGlow 領域：できごとで Paused の会話を起動したとき、サイドバーの行が Active に入る瞬間に 1 度だけ光らせる印（#563 の E4）。
  * サーバの session.woken（会話の id と時刻）を受けて覚え、同じ会話は 1 つにまとめる。
  * 行が光り終えたら wakeGlow.seen で下げる。
  * 下げたあとに同じ会話が動き出しても、光らせない。
  * 行が出ないまま残る印は、WAKE_GLOW_KEPT を越えたら古い方から落とす。
  * 見せるときは時刻を見て、古い印は使わない（presenters/shell.ts）。
- * 起こしたのが利用者の操作かできごとかは、状態の setBy では分からない（どちらも user）ので、この知らせだけが手掛かりである。
+ * 起動したのが利用者の操作かできごとかは、状態の setBy では分からない（どちらも user）ので、この知らせだけが手掛かりである。
  */
 export function wakeGlowStep(state: State, input: Input): Step | null {
   if (input.kind === 'server' && input.event.type === 'session.woken') {

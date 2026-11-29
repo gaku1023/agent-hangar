@@ -27,7 +27,7 @@ export const PEER_RESEND_MS = 30_000;
 export type PeerParts = {
   start(): void;
   stop(): void;
-  /** 呼び鈴に鳴った、答えと結果の知らせ。呼ぶ側の取得（PeerOutbox）をすぐ回す。boot/mobile.ts の onPeer へ渡す。 */
+  /** 常時接続で通知された、答えと結果の知らせ。呼ぶ側の取得（PeerOutbox）をすぐ回す。boot/mobile.ts の onPeer へ渡す。 */
   onBell(kind: PeerBellKind, id: string): void;
   /** 取得を今すぐ回す。画面の「今すぐ試す」が、別の PC の答えを待つ間に呼ぶ。 */
   syncNow(): Promise<void>;
@@ -37,7 +37,7 @@ export type PeerParts = {
  * 呼び出し元の会話の画面が、hangar の知らせを打ってよい状態か（PeerOutbox の screenReady）。
  * Claude Code の会話だけ画面を読み、確認が出ておらず入力欄が空なら true にする（peer/chat/inputBox.ts の inputReadyFromCapture）。
  * 入力欄の形を知らないほかのエージェントは true で、登録の状態だけで決める。
- * この PC で動いていない、画面の裏が無い、画面が読めないときは false で、知らせは捨てずに預かったままにする。
+ * この PC で動いていない、画面の裏が無い、画面が読めないときは false で、知らせは捨てずに保留したままにする。
  */
 export function callerScreenReady(o: { db: Db; deviceId: string; now: () => number; panes: () => Pick<PaneOps, 'captureStyled'> | null }): (sessionId: string) => Promise<boolean> {
   return async (sessionId) => {
@@ -55,12 +55,12 @@ export function callerScreenReady(o: { db: Db; deviceId: string; now: () => numb
 
 /**
  * 別の PC からの起動の頼みを受ける持ち場（peer/launchInbox.ts）を組む。
- * 頼みは同期の engine の pull（peerLaunches）で届く。呼び鈴の知らせも pull を前倒しするだけである（boot/mobile.ts）。
+ * 頼みは同期の engine の pull（peerLaunches）で到着する。常時接続の知らせも pull を前倒しするだけである（boot/mobile.ts）。
  * 同期を設定していない、または Worker の版が足りないあいだは何もしない（canCarryPeer）。
  * 呼ぶ側（peer/outbox.ts の PeerOutbox）もここで組む。別の PC へ頼んだ答えと結果を取り、呼び出し元の会話へ入力として送り込む。
- * 取得は 30 秒ごとと、呼び鈴の answer と result で回り、実行中の一覧が変わるたびに預かりを渡し直す。
+ * 取得は 30 秒ごとと、常時接続の answer と result で回り、実行中の一覧が変わるたびに保留分を渡し直す。
  * 組み立てた受け口は inbox() で引ける。
- * 起こした会話のターンの止まりは、結果の見張り（peer/relay.ts）が呼び出し元へ書く。登録の変化（live）と run の終わりを聞き、返す。
+ * 起動した会話のターンの止まりは、結果の監視（peer/relay.ts）が呼び出し元へ書く。登録の変化（live）と run の終わりを聞き、返す。
  * send と stop の頼み（D16）は、受け口が結び付きを確かめたうえで、この組みの入力の口と run の停止に渡す。
  */
 export function bootPeer(p: {
@@ -73,7 +73,7 @@ export function bootPeer(p: {
   /** 実行中の一覧と、画面への知らせの口。呼ぶ側が使う。 */
   delivery: { live: Pick<LiveHub, 'current' | 'onChange'>; hub: { broadcast(ev: Extract<ServerEvent, { type: 'toast' }>): void } };
   sync: Pick<SyncParts, 'engine' | 'peerLink' | 'canCarryPeer'> & Partial<Pick<SyncParts, 'workerCompat' | 'creator'>>;
-  /** 別の PC から頼まれた「今すぐ試す」を、この PC で起こす（sessions/wakePaused.ts の wakePaused と同じ道）。状態の確認は呼ぶ前にしてある。 */
+  /** 別の PC から頼まれた「今すぐ試す」を、この PC で再開する（sessions/wakePaused.ts の wakePaused と同じ道）。状態の確認は呼ぶ前にしてある。 */
   wake?: (sessionId: string) => Promise<unknown>;
   now?: () => number;
   setInterval?: typeof setInterval;
@@ -110,7 +110,7 @@ export function bootPeer(p: {
       const run = ownRun(sessionId);
       const clean = sanitizeInput(text);
       if (!clean.trim() || clean.length > MAX_SEND_CHARS) throw new Error('the text cannot be sent');
-      // 入れる直前に印を付ける。届いた直後の止まりを取りこぼさず、前のターンの idle を結果にしないためである。
+      // 入れる直前に印を付ける。到着した直後の止まりを取りこぼさず、前のターンの idle を結果にしないためである。
       relay.arm(sessionId);
       noteTurnStart(db, sessionId, { at: now() });
       try {
@@ -123,7 +123,7 @@ export function bootPeer(p: {
     stop(sessionId: string): void {
       p.runs.runs.kill(ownRun(sessionId).id);
     },
-    // Paused でなければ断る。起こす（再開して入力を待つ）のは最大 60 秒かかるので、待たずに裏で走らせてすぐ答える。失敗は Paused のまま残る。
+    // Paused でなければ断る。再開する（入力を待つ状態まで戻す）のは最大 60 秒かかるので、待たずに裏で走らせてすぐ答える。失敗は Paused のまま残る。
     wake(sessionId: string): void {
       if (!p.wake) throw new Error('unsupported');
       if (getSessionState(db, sessionId)?.status !== 'paused') throw new Error('the session is not paused');
@@ -148,7 +148,7 @@ export function bootPeer(p: {
       console.error('[peer] could not read the peer keys', e instanceof Error ? e.constructor.name : typeof e);
     }
   };
-  // 利用者への知らせ。会話があれば未読と通知、消えていれば起こした会話を軸に OS とスマホだけ（D14）。出し先は ask の決まりに従う。
+  // 利用者への知らせ。会話があれば未読と通知、消えていれば起動した会話を軸に OS とスマホだけ（D14）。出し先は ask の決まりに従う。
   const notify = (sessionId: string | null, text: string, anchor?: string | null): void => {
     const rules = notifyRulesOf(p.home.settings.current);
     const clipped = [...text].slice(0, INTENT_MAX).join('');
@@ -157,7 +157,7 @@ export function bootPeer(p: {
     if (sessionId === null) {
       const out = sent.filter((x) => x !== 'unread');
       if (out.length === 0) return;
-      // 消えた会話には未読を積めないので、起こした会話を軸に OS とスマホの通知を出す（押すと、その報告元の会話が開く）。軸が無いときだけ画面の通知カードに落とす。
+      // 消えた会話には未読を積めないので、起動した会話を軸に OS とスマホの通知を出す（押すと、その報告元の会話が開く）。軸が無いときだけ画面の通知カードに落とす。
       if (anchor) noteUnread(anchor, clipped, 0, out, { kind: 'ask', immediate: true });
       else p.delivery.hub.broadcast({ type: 'toast', level: 'info', message: clipped });
       return;
@@ -177,7 +177,7 @@ export function bootPeer(p: {
     live: () => p.delivery.live.current(),
     language: p.home.language,
     now,
-    // 呼び出し元の会話は、この PC で動かしているものだけに入力できる。届けられなければ false で、預かったまま次に渡す。
+    // 呼び出し元の会話は、この PC で動かしているものだけに入力できる。送信できなければ false で、保留したまま次に渡す。
     inject: async (sessionId, text) => {
       const run = aliveRunForSession(db, sessionId, deviceId);
       if (!run || run.deviceId !== deviceId) return false;
@@ -221,7 +221,7 @@ export function bootPeer(p: {
     control,
   });
 
-  /** 今の同期の口に合う受け口を返す。口が変わっていたら組み直す。 */
+  /** 今の同期の口に合う受け口を返す。口が変わっていたら作り直す。 */
   const ensure = (): PeerLaunchInbox | null => {
     if (stopped) return null;
     const link = p.sync.peerLink();
@@ -263,7 +263,7 @@ export function bootPeer(p: {
       offRuns = p.runs.runs.on({ runEnded: (run) => relay.onProcessEnded(run.sessionId) });
       tick();
       stopOutbox = outbox.start();
-      // 実行中の一覧が変わったら、預かっている入力を渡し直す（止められていた呼び出し元が再開したときなど）。
+      // 実行中の一覧が変わったら、保留している入力を渡し直す（止められていた呼び出し元が再開したときなど）。
       offLive = p.delivery.live.onChange(() => { void outbox.flush(); });
       void refreshRing().then(() => outbox.tick()).catch(() => {});
       timer = (p.setInterval ?? setInterval)(tick, PEER_RESEND_MS);

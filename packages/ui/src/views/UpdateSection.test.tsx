@@ -43,11 +43,11 @@ describe('リリースノートの開き閉じの動き', () => {
     expect(animations.map((a) => a.el)).toContain(body);
   });
 
-  it('閉じた版は畳み終えてから外れる', async () => {
+  it('閉じた版は折りたたみ終えてから外れる', async () => {
     mount([row('1.4.2', true)]);
     fireEvent.click(screen.getByRole('button', { name: /1\.4\.2/ }));
     expect(screen.getByRole('button', { name: /1\.4\.2/ })).toHaveAttribute('aria-expanded', 'false');
-    // 畳んでいる間は、中身を残す。
+    // 折りたたんでいる間は、中身を残す。
     const body = screen.getByText('1.4.2 の要点').closest('.note-body')!;
     const fold = animations.find((a) => a.el === body)!;
     expect(fold.frames.at(-1)).toMatchObject({ height: '0px' });

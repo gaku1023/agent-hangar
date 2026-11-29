@@ -32,7 +32,7 @@ describe('設定の opencode の面', () => {
     expect(present(store({ opencodeEnabled: true, opencodeInjection: 'none' })).claudeNote).toBeNull();
   });
 
-  it('検証済みの版は、手元の版と確かめた範囲と「検証済み」のバッジを出す', () => {
+  it('検証済みの版は、この PCの版と確かめた範囲と「検証済み」のバッジを出す', () => {
     const p = present(store({ opencodeEnabled: true }));
     expect(p.version).toEqual({ kind: 'verified', installed: '2.2.4', verified: '2.2.x', note: null });
     expect(p.badge).toEqual({ text: '検証済み', tone: 'ok' });
@@ -62,7 +62,7 @@ describe('設定の opencode の面', () => {
     expect(p.badge).toEqual({ text: 'バージョン不明', tone: 'info' });
   });
 
-  it('答えが届く前は版を null にし、バッジを出さない', () => {
+  it('答えが到着する前は版を null にし、バッジを出さない', () => {
     const p = present(store({ opencodeEnabled: true }, null));
     expect(p.version).toBeNull();
     expect(p.badge).toBeNull();
@@ -87,7 +87,7 @@ describe('設定の opencode の面', () => {
     expect(mine).toEqual({ on: false, byConfig: true, note: 'opencode.json の permission 設定が適用されています。' });
   });
 
-  it('この PC にシェル連携が入っていなければ、横取りの行に入れ方を添える。状態が届く前と入っているときは添えない', () => {
+  it('この PC にシェル連携が入っていなければ、横取りの行に入れ方を添える。状態が到着する前と入っているときは添えない', () => {
     const hook = (state: 'on' | 'off' | 'unsupported'): Store => ({ ...store({ opencodeEnabled: true }), shellHook: { state, zshrc: '/u/.zshrc', line: 'x', command: 'hangar shell install', osSupported: true } });
     expect(present(hook('off')).intercept.note).toBe('この PC にシェル連携をインストールすると使えます。');
     expect(present(hook('unsupported')).intercept.note).toBe('この PC にシェル連携をインストールすると使えます。');

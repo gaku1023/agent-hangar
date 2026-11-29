@@ -6,7 +6,7 @@ import { addPcDevice, joinPhoneDevice, startCloud, type CloudHarness } from './h
 
 /**
  * スマホから PC の会話への問い合わせの口（POST /m/chat、互換の版 13）。
- * /peer/ask の写しで、スマホのトークンだけを通す。封はスマホ用の鍵で、Worker は開かない。
+ * /peer/ask のコピーで、スマホのトークンだけを通す。封はスマホ用の鍵で、Worker は開かない。
  */
 
 /** 試験では、waitMs に足す余裕の 5 秒を短くする。 */
@@ -46,7 +46,7 @@ const openBell = async (token: string): Promise<Bell> => {
     new Promise<string>((resolve, reject) => {
       const m = queue.shift();
       if (m !== undefined) return resolve(m);
-      const t = setTimeout(() => reject(new Error('呼び鈴に何も届きませんでした')), ms);
+      const t = setTimeout(() => reject(new Error('常時接続に何も届きませんでした')), ms);
       waiters.push((v) => {
         clearTimeout(t);
         resolve(v);
@@ -74,7 +74,7 @@ afterEach(async () => {
 });
 
 describe('POST /m/chat（スマホから PC の会話への問い合わせ）', () => {
-  it('宛先の呼び鈴に phone-chat の枠が届き、宛先の phone-chat-reply がスマホの応答になる', async () => {
+  it('宛先の常時接続に phone-chat の枠が届き、宛先の phone-chat-reply がスマホの応答になる', async () => {
     const a = await addPcDevice(cloud.env, 'pc-a');
     const b = await addPcDevice(cloud.env, 'pc-b');
     const phone = await joinPhoneDevice(cloud, a, { deviceId: 'phone-1' });

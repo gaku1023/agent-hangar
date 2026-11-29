@@ -10,7 +10,7 @@ const MAX_WAIT_S = 25;
 /**
  * デスクトップ通知の並び（sessions/stopNotices.ts の OsNoticeFeed）。デスクトップの Rust 側だけが読む。
  * after は Rust 側が最後に読んだ番号、boot はそのときのサーバの起動の印で、どちらも無ければ今の番号だけを返す。
- * 続きが無ければ、届くか wait 秒（既定と上限は 25 秒）が過ぎるまで応答を待たせる。
+ * 続きが無ければ、到着するか wait 秒（既定と上限は 25 秒）が過ぎるまで応答を待たせる。
  * 他の /api と同じく鍵（Bearer）で開く。Rust 側は ~/.agent-hangar/token を読む。
  */
 export function notifyRoutes(api: Hono, deps: NotifyRouteDeps): void {

@@ -17,7 +17,7 @@ type Capture = (file: string, args: string[], o: CaptureOptions) => Promise<Capt
 const VERSION_TIMEOUT_MS = 5_000;
 const CREATE_TIMEOUT_MS = 30_000;
 
-/** コマンドを PATH と既知の置き場から探す。Windows の gh は MSI が Program Files に入れ、PATH が古いままのことがある。 */
+/** コマンドを PATH と既知のディレクトリから探す。Windows の gh は MSI が Program Files に入れ、PATH が古いままのことがある。 */
 export function findTool(name: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | null {
   const dirs = [...splitPathEnv(env.PATH ?? env.Path, platform), ...knownDirs(env, platform)];
   if (platform === 'win32' && name === 'gh' && env.ProgramFiles) dirs.push(path.join(env.ProgramFiles, 'GitHub CLI'));

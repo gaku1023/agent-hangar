@@ -17,7 +17,7 @@ export type ConfirmProps = { confirm: ConfirmRequest; project: ConfirmProjectPro
 /**
  * 確認のダイアログ。
  * 確認の要求は Mediator が持つ id だけなので、文に要る名前と件数を store から添える。
- * 件数は store に届いているセッションで数える。
+ * 件数は store に到着しているセッションで数える。
  * アカウントの確認には、指す id の名前を添える。
  */
 export function presentConfirm(state: State, store: Store, now: number): ConfirmProps | null {

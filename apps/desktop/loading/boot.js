@@ -19,7 +19,7 @@ else addEventListener('load', begin, { once: true });
 const since = () => (t0 === null ? 0 : performance.now() - t0);
 
 // 待っている間の文の言語。Rust 側が起動の頭で決め（初めての起動なら OS の表示言語を設定に書き）、boot_state で渡す。
-// 届くまでは文を出さない。英語の OS で日本語を一瞬出さないためである。Rust 側に聞けなければ日本語（UI の既定）にする。
+// 到達するまでは文を出さない。英語の OS で日本語を一瞬出さないためである。Rust 側に聞けなければ日本語（UI の既定）にする。
 let lang = null;
 const setLang = (l) => {
   lang = l === 'en' ? 'en' : 'ja';
@@ -80,7 +80,7 @@ function finish() {
   status.dataset.level = 'ready';
   status.textContent = waitText(lang ?? 'ja').welcome;
   detail.textContent = '';
-  // 輪と光はロゴの真ん中から広げる。ウィンドウの大きさは 1400×900 を基準に、大きいウィンドウほど遠くまで届かせる。
+  // 輪と光はロゴの真ん中から広げる。ウィンドウの大きさは 1400×900 を基準に、大きいウィンドウほど遠くまで到達させる。
   const box = (svg || document.getElementById('logo')).getBoundingClientRect();
   const S = box.width || LOGO;
   const cx = box.left + box.width / 2;
@@ -137,7 +137,7 @@ const tick = setInterval(() => {
   if (status.dataset.level === 'ready') { clearInterval(tick); return; }
   if (t0 === null || lang === null) return;
   const ms = performance.now() - t0;
-  // 点の数が変わっても語が左右に揺れないよう、点の置き場の幅を取り、左にも同じ幅の空きを置く。
+  // 点の数が変わっても語が左右に揺れないよう、点のディレクトリの幅を取り、左にも同じ幅の空きを置く。
   const html = `<span class="dots-pad"></span>${waitText(lang).loading}<span class="dots">${still ? '...' : dots(ms)}</span>${slowSuffix(ms, lang)}`;
   if (status.dataset.html !== html) { status.innerHTML = html; status.dataset.html = html; }
   const d = detailText(progress, ms, lang);
@@ -161,7 +161,7 @@ const pickNode = $('boot-pick-node');
 const pickNote = $('fail-pick-note');
 const toggle = $('fail-detail-toggle');
 const detailBox = $('fail-detail-box');
-// 畳んだ詳細の開閉。開いているときだけ、詳細の枠を見せる。
+// 折りたたんだ詳細の開閉。開いているときだけ、詳細の枠を見せる。
 const expand = (open) => {
   detailBox.hidden = !open;
   toggle.setAttribute('aria-expanded', String(open));
@@ -170,7 +170,7 @@ const expand = (open) => {
 
 // カードの上端を留める。
 // カードは出したときの高さでウィンドウの縦の真ん中に置き、その上端を覚える。後から更新のバナーが足されたり詳細を開いたりして高くなっても、上端は動かさずに下へ伸ばす。
-// 真ん中寄せのままだと、Rust 側がカードを描いた後に見つけた版のバナーが足されたとき、カードがバナーの高さの半分だけ上へ跳ねた（約 37px）。
+// 中央揃えのままだと、Rust 側がカードを描いた後に見つけた版のバナーが足されたとき、カードがバナーの高さの半分だけ上へ跳ねた（約 37px）。
 // ウィンドウの下端からはみ出すときだけ、収まる分だけ上げる。ウィンドウの大きさが変わったら、そのときの高さで真ん中に置き直す。
 // 余白は index.html の body[data-fail] と同じ（上はヘッダーの高さ 44px、下は 24px）。カードの高さの上限（max-height）も同じ余白から決まる。
 const CARD_TOP = 44;
@@ -278,7 +278,7 @@ window.__hangarBootFail = (info) => {
   pickNode.disabled = false;
   pickNote.hidden = true;
   pickNote.textContent = '';
-  // 詳細を畳むカードは、開く 1 行を出して畳んだ状態から始める。ほかのカードは開いたまま。
+  // 詳細を折りたたむカードは、開く 1 行を出して折りたたんだ状態から始める。ほかのカードは開いたまま。
   $('fail-detail-toggle-label').textContent = v.labels.detailsToggle;
   toggle.hidden = !v.collapsed;
   expand(!v.collapsed);
@@ -298,7 +298,7 @@ window.__hangarBootFail = (info) => {
 };
 
 // カードを描いたことを Rust 側に知らせる（lib.rs の boot_card_shown）。Rust 側はこれを受けてから、1 度だけ更新を確かめる。
-// Rust 側が失敗を知った時点で確かめ始めると、目録の取得と証明書の検証がカードの最初の描画と重なる。
+// Rust 側が失敗を知った時点で確かめ始めると、マニフェストの取得と証明書の検証がカードの最初の描画と重なる。
 // 描いたコマの後（requestAnimationFrame の中から次の番）で知らせる。ウィンドウが隠れていてコマが来なければ、見えるまで待つ。
 // 答えは待たない。Rust 側が新しい版を見つけたら、__hangarBootUpdate でバナーを足す。
 let cardTold = false;
@@ -309,7 +309,7 @@ function tellCardShown() {
 }
 
 // カードの中の更新（lib.rs の update_check、update_download、update_status、update_install。起動画面にも与えてある：capabilities/boot-screen.json）。
-// 起動に失敗する版を入れた人は UI まで届かず、UI の自動の確認では新しいバージョンを受け取れない。なのでカードの中から確かめ、ダウンロードしてインストールする。
+// 起動に失敗する版を入れた人は UI まで到達せず、UI の自動の確認では新しいバージョンを受け取れない。なのでカードの中から確かめ、ダウンロードしてインストールする。
 // インストールが済むと Rust 側が再起動する。Rust 側はカードを描いた知らせ（boot_card_shown）を受けて 1 度だけ自分でも確かめ、見つけた版を boot_state の update と __hangarBootUpdate で渡す。
 // 文と見せ方は boot-fail.js の updateView が決め、ここは様子（upd）を持って命令を呼ぶだけにする。
 const updateBox = $('fail-update');
@@ -442,7 +442,7 @@ toggle.addEventListener('click', () => expand(detailBox.hidden));
 copyAll.addEventListener('click', () => { if (view) copy(view.copyText, copyAll, () => view.labels.copyAll); });
 
 // 口を作り終えたので、Rust 側に今の様子を問い合わせ、先に起きたことを引き取る（lib.rs の boot_state）。
-// Rust 側の評価は、このページの口が出来る前に届くと捨てられる。macOS では読み込みの合図の時点でもまだこのページが走っておらず、
+// Rust 側の評価は、このページの口が出来る前に到達すると捨てられる。macOS では読み込みの合図の時点でもまだこのページが走っておらず、
 // 起動の直後に出た失敗が落ちて、読み込み中のまま止まった。Rust 側は失敗、進み具合、合図を状態として持っている。
 // 口が出来た後に起きたことは、Rust 側がその場で評価して渡すので、問い合わせは一度でよい。
 // 問い合わせが断られても、待っている間の画面のまま続ける。

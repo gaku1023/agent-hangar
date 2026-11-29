@@ -12,7 +12,7 @@ export const COMPAT_FLUSH_MS = 5_000;
 export const COMPAT_MAX_VALUE = 200;
 const FILE_VERSION = 1;
 
-/** ずれの記録の置き場。端末ごとのもので、同期しない。 */
+/** ずれの記録のディレクトリ。端末ごとのもので、同期しない。 */
 export function compatPath(home: string): string {
   return path.join(home, 'compat.json');
 }
@@ -33,7 +33,7 @@ function isEntry(v: unknown): v is CompatDriftDto {
  */
 export class CompatLog implements CompatSink {
   private readonly entries = new Map<string, CompatDriftDto>();
-  /** 記録したときの手元の claude の版。分からない（新しい記録か、版を持たない古い形のファイル）ときは null。 */
+  /** 記録したときのローカルの claude の版。分からない（新しい記録か、版を持たない古い形のファイル）ときは null。 */
   private seenVersion: string | null = null;
   private dirty = false;
   private timer: NodeJS.Timeout | null = null;
@@ -69,7 +69,7 @@ export class CompatLog implements CompatSink {
 
   /**
    * 今の hangar の契約ではずれでない値を落とし、落としたら書き戻す（書けなくても投げない）。
-   * 記録は手元の claude の版が変わるまで残るので、前の hangar が記録した値が、知っている集合を広げた後も残りうる。
+   * 記録はローカルの claude の版が変わるまで残るので、前の hangar が記録した値が、知っている集合を広げた後も残りうる。
    */
   private prune(): void {
     let dropped = false;
@@ -84,11 +84,11 @@ export class CompatLog implements CompatSink {
   }
 
   /**
-   * 手元の claude の版を知らせる。版が変わったら、ずれを全部消して数え直す。
+   * ローカルの claude の版を知らせる。版が変わったら、ずれを全部消して数え直す。
    * 前の版で出たずれが、新しい版でも出るとは限らないためである。
    * 読めない版（null）では消さない。前の版が分からないときは「変わった」と言えないので、持つだけにする。
    * 持った版は、ずれが増えなくても書き出す。書かないと、次の起動でまた前の版が分からなくなる。
-   * 消したかを返す。消したときは、呼び手が 1 度しか数えない元（置き場の項目、サブコマンド、登録）から数え直す。
+   * 消したかを返す。消したときは、呼び手が 1 度しか数えない元（ディレクトリの項目、サブコマンド、登録）から数え直す。
    */
   setLocalVersion(v: string | null): boolean {
     if (v === null || v === this.seenVersion) return false;

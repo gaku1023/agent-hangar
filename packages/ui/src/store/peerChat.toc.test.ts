@@ -9,7 +9,7 @@ const live = (items: string[]) => applyUpdate(emptySlice('v'), upd({ items: item
 const ids = (xs: { uuid: string }[]) => xs.map((x) => x.uuid);
 
 describe('目次と古い分の継ぎ目（store/peerChat）', () => {
-  it('turnCount を覚える。無い更新（古い相手）では null のまま', () => {
+  it('turnCount を覚える。無い更新（古い接続先）では null のまま', () => {
     expect(applyUpdate(emptySlice('v'), upd()).turnCount).toBeNull();
     const s = applyUpdate(emptySlice('v'), upd({ turnCount: 5 }));
     expect(s.turnCount).toBe(5);

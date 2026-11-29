@@ -15,7 +15,7 @@ const enterFrames = (el: Element): Keyframe[] => [
   { opacity: 1, transform: 'none', filter: 'none' },
 ];
 
-/** 入る形。delay は ms で、トークンから読んだ値を渡す。token は長さ（訳が届いた段落は --dur-reveal でゆっくり入る）。 */
+/** 入る形。delay は ms で、トークンから読んだ値を渡す。token は長さ（訳が到着した段落は --dur-reveal でゆっくり入る）。 */
 export function riseIn(el: HTMLElement, delay = 0, token: DurationToken = '--dur'): Animation | null {
   if (!motionOn(el)) return null;
   return el.animate(enterFrames(el), { duration: motionMs(token, el), delay, easing: motionEase('--ease-out', el), fill: 'backwards' });
@@ -87,9 +87,9 @@ const edgesNow = (el: HTMLElement, axis: 'y' | 'x'): Keyframe => {
 
 /**
  * 伸び縮みの間だけ、はみ出しを隠す（overflow: hidden）。元の指定は要素ごとに 1 つだけ控え、外すのはいちばん新しい動きの後始末だけにする。
- * 畳み終えた箱は隠したまま置かれる（外される要素ではそのまま消え、FoldBox の keep やホームの引き出しでは次に伸ばすまで残る）。
- * そのときも控えは残し、次に伸ばした動きが終わったら畳む前の指定へ戻す。
- * 畳む途中で開き直すと、取り消した畳みの後始末は非同期に遅れて届く。世代を比べ、伸びている最中の hidden を外させない。
+ * 折りたたみ終えた箱は隠したまま置かれる（外される要素ではそのまま消え、FoldBox の keep やホームの引き出しでは次に伸ばすまで残る）。
+ * そのときも控えは残し、次に伸ばした動きが終わったら折りたたむ前の指定へ戻す。
+ * 折りたたむ途中で開き直すと、取り消した折りたたみの後始末は非同期に遅れて到着する。世代を比べ、伸びている最中の hidden を外させない。
  */
 const clipped = new WeakMap<HTMLElement, { overflow: string; gen: number }>();
 function clip(el: HTMLElement): number {
@@ -109,7 +109,7 @@ function unclip(el: HTMLElement, gen?: number): void {
 
 /**
  * いまの形。高さ（横なら幅）、不透明度、その向きの余白の計算済みの値で、動きの途中なら途中の値を読む。
- * 畳む途中で開き直すとき、畳む動きを取り消す前に読んで growIn に渡すと、0 へ跳ばずにその形から伸び直す。
+ * 折りたたむ途中で開き直すとき、折りたたむ動きを取り消す前に読んで growIn に渡すと、0 へ跳ばずにその形から伸び直す。
  */
 export function shapeNow(el: HTMLElement, axis: 'y' | 'x' = 'y'): Keyframe {
   const r = el.getBoundingClientRect();
@@ -140,8 +140,8 @@ export function growIn(el: HTMLElement, axis: 'y' | 'x' = 'y', from?: Keyframe):
 }
 
 /**
- * 畳んで出る形。薄れながら高さ（横なら幅）を 0 にする。終わったら解決する。動かないときはすぐ解決する。
- * fade が偽なら不透明度に触れず、高さだけを畳む（先に別の形で薄れ切った通知カードの後始末。右下の知らせ）。
+ * 折りたたんで出る形。薄れながら高さ（横なら幅）を 0 にする。終わったら解決する。動かないときはすぐ解決する。
+ * fade が偽なら不透明度に触れず、高さだけを折りたたむ（先に別の形で薄れ切った通知カードの後始末。右下の知らせ）。
  */
 export function collapseOut(el: HTMLElement, axis: 'y' | 'x' = 'y', opts: { fade?: boolean } = {}): Promise<void> {
   if (!motionOn(el)) return Promise.resolve();
@@ -176,7 +176,7 @@ export function hangIn(box: HTMLElement, face: HTMLElement = box): void {
   face.animate([{ transform: HUNG_BACK, opacity: 0, transformOrigin: HANG_ORIGIN }, { transform: 'none', opacity: 1, transformOrigin: HANG_ORIGIN }], opts);
 }
 
-/** 垂れて出る形。面を奥へ倒し切ってから、箱の高さを畳む。終わったら解決する。途中で取り消されたら畳まずに解決する。 */
+/** 垂れて出る形。面を奥へ倒し切ってから、箱の高さを折りたたむ。終わったら解決する。途中で取り消されたら折りたたまずに解決する。 */
 export function hangOut(box: HTMLElement, face: HTMLElement = box): Promise<void> {
   if (!motionOn(box)) return Promise.resolve();
   const size = box.offsetHeight;
@@ -200,8 +200,8 @@ export function popOut(overlay: HTMLElement): Promise<void> {
 
 /**
  * 横へ抜ける形。薄れながら dx（px）だけ横へ動き、最後の形を残す。--dur-exit、--ease-in で動かす。
- * 右下の知らせが出るときに使い、そのあと collapseOut の fade: false で高さを畳む。
- * 抜け切ったら真で、途中で取り消された（出る途中で戻った）ら偽で解決する。呼び手は偽なら続きの畳みを始めない。動かないときはすぐ真で解決する。
+ * 右下の知らせが出るときに使い、そのあと collapseOut の fade: false で高さを折りたたむ。
+ * 抜け切ったら真で、途中で取り消された（出る途中で戻った）ら偽で解決する。呼び手は偽なら続きの折りたたみを始めない。動かないときはすぐ真で解決する。
  */
 export function slideAway(el: HTMLElement, dx: number): Promise<boolean> {
   if (!motionOn(el)) return Promise.resolve(true);

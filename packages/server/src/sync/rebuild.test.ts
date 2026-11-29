@@ -18,7 +18,7 @@ import { kindsOf } from '../../test/configKinds.ts';
 
 /**
  * 作り直しの 3 つの道（設計書「作り直しの手順」）。
- * 接続先（cloudId）が変わったら、台帳を捨てて本文を上げ直し、共有テーブルの全行を積み直し、remote/ の写しも上げる。
+ * 接続先（cloudId）が変わったら、台帳を捨てて本文を上げ直し、共有テーブルの全行を積み直し、remote/ のコピーも上げる。
  */
 
 const UUID_A = 'aaaaaaaa-1111-4111-8111-111111111111';
@@ -46,13 +46,13 @@ const addIndexed = (uuid: string, text: string): void => {
     .run(file, `s-${uuid}`, null, null, st.size, Math.floor(st.mtimeMs), st.size, 2);
 };
 
-/** 前のクラウドへ上げ済みの印を台帳に残す（指紋も大きさも手元と同じ）。 */
+/** 前のクラウドへ上げ済みの印を台帳に残す（指紋も大きさもローカルと同じ）。 */
 const markUploaded = (uuid: string, text: string): void => {
   db.prepare('insert into file_sync (key, kind, path, device_id, sha256, size, mtime, remote_seq, synced_at) values (?,?,?,?,?,?,?,?,?)')
     .run(`transcripts/dev-a/${uuid}.jsonl.gz`, 'transcript', `projects/${FOLDER}/${uuid}.jsonl`, 'dev-a', sha256Hex(Buffer.from(text)), Buffer.byteLength(text), 1, 7, 1);
 };
 
-/** 名簿の写し（RosterStore.cached の代わり）。ids は名簿に居る PC の ID。null は「まだ読んでいない」。 */
+/** 名簿のコピー（RosterStore.cached の代わり）。ids は名簿に居る PC の ID。null は「まだ読んでいない」。 */
 const rosterOf = (ids: string[] | null): { cached(): RosterRead | null } => ({
   cached: () => (ids === null ? null : { version: 1, roster: { v: 1, entries: ids.map((id) => ({ id, kind: 'pc' as const, name: id, os: 'darwin', pub: '', joinedAt: 1 })), recoveryPub: '', phoneKey: null } }),
 });
@@ -132,12 +132,12 @@ describe('rebuildIfCloudChanged', () => {
     engine.stop();
   });
 
-  it('remote/ の写しが自分の device_id の下に、origin つきで上がる', async () => {
+  it('remote/ のコピーが自分の device_id の下に、origin つきで上がる', async () => {
     const rel = `projects/${FOLDER}/${UUID_R}.jsonl`;
     const sub = `projects/${FOLDER}/${UUID_R}/subagents/agent-a1b2.jsonl`;
     write(remoteTranscriptPath(home, 'dev-b', rel), '{"from":"b"}\n');
     write(remoteTranscriptPath(home, 'dev-b', sub), '{"sub":"b"}\n');
-    // 書きかけの一時ファイルと、自分の ID の下の写しは上げない。
+    // 書きかけの一時ファイルと、自分の ID の下のコピーは上げない。
     write(`${remoteTranscriptPath(home, 'dev-b', rel)}.part`, 'half');
     write(remoteTranscriptPath(home, 'dev-a', `projects/${FOLDER}/${UUID_A}.jsonl`), '{"mine":1}\n');
 
@@ -156,7 +156,7 @@ describe('rebuildIfCloudChanged', () => {
     expect(up.pendingSweep()).toBe(0);
     up.stop();
 
-    // 3 台目は元の PC の ID（origin）の下へ降ろす。
+    // 3 台目は元の PC の ID（origin）の下へダウンロードする。
     const dbC = openDb(':memory:');
     const homeC = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-rebuild-c-'));
     try {
@@ -169,7 +169,7 @@ describe('rebuildIfCloudChanged', () => {
       fs.rmSync(homeC, { recursive: true, force: true });
     }
 
-    // 元の PC は、自分の本文の写しを降ろさない（原本が手元にある）。
+    // 元の PC は、自分の本文のコピーをダウンロードしない（原本がこの PC にある）。
     const dbB = openDb(':memory:');
     const homeB = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-rebuild-b-'));
     try {
@@ -198,7 +198,7 @@ describe('rebuildIfCloudChanged', () => {
     expect(rebuildIfCloudChanged({ db, state, health: { cloudId: '' }, home, deviceId: 'dev-a' }).rebuilt).toBe(false);
   });
 
-  it('降ろした写しの台帳は残す（同じ本文を新しいクラウドから降ろし直さない）', () => {
+  it('ダウンロードしたコピーの台帳は残す（同じ本文を新しいクラウドからダウンロードし直さない）', () => {
     db.prepare('insert into file_sync (key, kind, path, device_id, sha256, size, mtime, remote_seq, synced_at) values (?,?,?,?,?,?,?,?,?)')
       .run(`transcripts/dev-b/${UUID_R}.jsonl.gz`, 'transcript', `projects/${FOLDER}/${UUID_R}.jsonl`, 'dev-b', 'f'.repeat(64), 1, 1, 3, 1);
     rebuildIfCloudChanged({ db, state, health: { cloudId: 'cloud-new' }, home, deviceId: 'dev-a' });
@@ -231,7 +231,7 @@ describe('rebuildIfCloudChanged', () => {
   });
 });
 
-describe('remote/ の写しの保留', () => {
+describe('remote/ のコピーの保留', () => {
   const rel = `projects/${FOLDER}/${UUID_R}.jsonl`;
   const relayRows = (): unknown[] => db.prepare("select key from file_sync where kind = 'remote_copy'").all();
   const placeCopy = (): void => {
@@ -269,7 +269,7 @@ describe('remote/ の写しの保留', () => {
     up.stop();
   });
 
-  it('名簿の写しがまだ無ければ、今回は上げない（GET /roster を増やさない）', async () => {
+  it('名簿のコピーがまだ無ければ、今回は上げない（GET /roster を増やさない）', async () => {
     placeCopy();
     roster = rosterOf(null);
     timers.now += RELAY_HOLD_MS + 1;
@@ -281,7 +281,7 @@ describe('remote/ の写しの保留', () => {
     up.stop();
   });
 
-  it('ファイルの消えた写しは数えず、台帳から落とす', async () => {
+  it('ファイルの消えたコピーは数えず、台帳から落とす', async () => {
     placeCopy();
     fs.rmSync(remoteTranscriptPath(home, 'dev-b', rel));
     timers.now += RELAY_HOLD_MS + 1;

@@ -16,7 +16,7 @@ const EXAMPLES = ['subl {path}:{line}', 'nvim +{line} {path}', 'hx {path}:{line}
 const PATH_TOKEN = '{path}';
 const LINE_TOKEN = '{line}';
 
-/** 見本に使うパス。画面を開いている OS の形にする。 */
+/** サンプルに使うパス。画面を開いている OS の形にする。 */
 const SAMPLE = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
   ? { file: 'C:\\Users\\you\\work\\alpha\\src\\app.ts', dir: 'C:\\Users\\you\\work\\alpha' }
   : { file: '~/work/alpha/src/app.ts', dir: '~/work/alpha' };
@@ -44,7 +44,7 @@ function Choice(props: { c: EditorChoice; loading: boolean; testing: boolean; on
 }
 
 /**
- * 任意のコマンドの欄（試作の 1-4 の A）。2 つの欄と、打つそばから変わる見本。
+ * 任意のコマンドの欄（試作の 1-4 の A）。2 つの欄と、打つそばから変わるサンプル。
  * 欄を出たら保存する。{path} が無ければ保存せず、欄の下に言う（サーバも断る）。
  */
 function CustomCommand(props: { fileCmd: string; dirCmd: string; terminal: EditorTerminal; save: (patch: { fileCmd?: string; dirCmd?: string; terminal?: EditorTerminal }) => void }) {
@@ -104,9 +104,9 @@ function CustomCommand(props: { fileCmd: string; dirCmd: string; terminal: Edito
 
 /**
  * 設定の一般の節のエディタの欄（試作の 1-1 の A、2026-10-25 の案 D）。
- * ふだんは選んでいる 1 本の行だけを出し、ほかの候補は「他のエディタ」に畳む。開くと検出済みが上、未検出が下に並ぶ。
- * 選んだ時点で保存し、畳みを閉じる。選んでいるエディタが見つからないときと、準備のバナーから飛んできたとき（open）は開いて始める。
- * 場所は「パスを指定…」に畳み、ふだんは自動で見つけた場所を使う。テストは見本のファイルを 3 行目で開く。
+ * ふだんは選んでいる 1 本の行だけを出し、ほかの候補は「他のエディタ」に折りたたむ。開くと検出済みが上、未検出が下に並ぶ。
+ * 選んだ時点で保存し、折りたたみを閉じる。選んでいるエディタが見つからないときと、準備のバナーから飛んできたとき（open）は開いて始める。
+ * 場所は「パスを指定…」に折りたたみ、ふだんは自動で見つけた場所を使う。テストはサンプルのファイルを 3 行目で開く。
  */
 export function EditorSettings(props: { editor: EditorSettingsProps; mark: SaveMark | undefined; open?: boolean }) {
   const emit = useEmit();

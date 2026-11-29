@@ -17,7 +17,7 @@ export type ModelTag = { label: string; tone: ModelTagTone };
 export type ModelPrice = { main: string; sub: string | null };
 /** 1 行。disabled は選べない行（ツール呼び出しに対応しない）で、note はその理由。 */
 export type ModelRow = { id: string; name: string; tags: ModelTag[]; price: ModelPrice; disabled: boolean; note: string | null; selected: boolean };
-/** 1 つのまとまり。key は畳んだ状態を覚える鍵、name は件数つきの名前、kind は見出しの費用の型のラベル、status は接続の状態、reload は再読み込みを置くか。 */
+/** 1 つのまとまり。key は折りたたんだ状態を覚える鍵、name は件数つきの名前、kind は見出しの費用の型のラベル、status は接続の状態、reload は再読み込みを置くか。 */
 export type ModelGroup = { key: string; name: string; kind: ModelTag; status: string; rows: ModelRow[]; reload: boolean };
 /**
  * ポップオーバーの中身。def はデフォルトの行（絞り込みの間は null）で、sub は opencode.json のモデル。

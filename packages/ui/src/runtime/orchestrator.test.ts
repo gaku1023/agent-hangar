@@ -50,8 +50,8 @@ describe('createOrchestratorRunner', () => {
   });
 });
 
-describe('createOrchestratorRunner の見張りの状態と操作', () => {
-  it('load は見張りの状態も読む', async () => {
+describe('createOrchestratorRunner の監視の状態と操作', () => {
+  it('load は監視の状態も読む', async () => {
     const w = setup();
     await w.r.run({ op: 'load' });
     expect(w.slice().keeper).toEqual({ status: 'running', contextTokens: 5 });

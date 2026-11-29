@@ -34,7 +34,7 @@ const RESOLVE_KINDS = new Set(['repoint', 'archive', 'unlink']);
 
 /**
  * プロジェクトの経路。
- * 一覧と 1 件、状態と名前の変更、置き場の候補と選び直し、作成と登録、未登録のフォルダの一覧、
+ * 一覧と 1 件、状態と名前の変更、ディレクトリの候補と選び直し、作成と登録、未登録のフォルダの一覧、
  * Claude Code と会話したフォルダの候補とまとめての登録、親フォルダの直下の一覧と 1 つのフォルダの事前の問い合わせ、エディタとターミナルで開く、を持つ。
  */
 export function projectRoutes(api: Hono, deps: ProjectRouteDeps): void {
@@ -134,7 +134,7 @@ export function projectRoutes(api: Hono, deps: ProjectRouteDeps): void {
         if (typeof body.path !== 'string') return c.json({ error: tr('project.create.pathNotDir') }, 400);
         if (body.linkTo !== undefined && typeof body.linkTo !== 'string') return c.json({ error: tr('common.field.required', { field: 'linkTo' }) }, 400);
         // allowNested は登録済みのプロジェクトの下のフォルダを分けることの明示で、無ければ 409（ProjectNestedDto）で包むプロジェクトを返す。
-        // linkTo は、ほかの PC から届いたプロジェクトへ結び付けることの指定である（新しく作らない）。
+        // linkTo は、ほかの PC から受信したプロジェクトへ結び付けることの指定である（新しく作らない）。
         ({ projectId, created } = registerProjectDir({ db, deviceId, workspaceRoot: deps.settings().workspaceRoot }, {
           path: body.path, name: typeof body.name === 'string' ? body.name : undefined,
           allowNested: body.allowNested === true, linkTo: typeof body.linkTo === 'string' ? body.linkTo : undefined,
@@ -179,12 +179,12 @@ export function projectRoutes(api: Hono, deps: ProjectRouteDeps): void {
   });
   // 候補からまとめて登録する。1 件ずつ POST /api/projects の dir と同じ規則で登録し、最後に未分類の会話をまとめて紐づけ直す。
   // 本文は paths（パスの配列）か items（行ごとに結び付け先 linkTo と入れ子の明示 allowNested を持つ）のどちらか一方である。
-  // paths（hangar project add）は、作成場所の自動の登録と同じ規則で、ほかの PC から届いた同じプロジェクトがあれば結び付ける（issue #403）。
+  // paths（hangar project add）は、作成場所の自動の登録と同じ規則で、ほかの PC から受信した同じプロジェクトがあれば結び付ける（issue #403）。
   // items（画面）は、利用者が行ごとに結び付けるかを選んでいるので、linkTo の無い行は新しく作る。
   // 登録できなかったものは、断らずに理由を添えて返す（ほかの登録は残す）。プロジェクトと紐づけ直した会話は、書いた行から配る層が配る。
   // 作業フォルダのフォルダの信頼（hangar workspace set --trust）。セットアップのすゝめが利用者の同意を取ってから呼ぶ。
   // 本番はいまの作業フォルダだけを受け、同意を設定（trustedWorkspaceRoot）に残してから、登録したアカウントの .claude.json に書く。
-  // 同意を残すので、後から作業フォルダの下に置いたリポジトリも、hangar から起こすときに信頼済みにする（runs/manager.ts の trustFolder）。
+  // 同意を残すので、後から作業フォルダの下に置いたリポジトリも、hangar から起動するときに信頼済みにする（runs/manager.ts の trustFolder）。
   // 試しは、作業フォルダを保存する前の見せ方にも使うので、まだ作業フォルダにしていない場所も受ける。何も書かず、同意も残さない。
   api.post('/workspace/trust', async (c) => {
     const b = await readJson(c, BODY_LIMITS.default);
@@ -204,7 +204,7 @@ export function projectRoutes(api: Hono, deps: ProjectRouteDeps): void {
     const current = deps.settings().workspaceRoot;
     if (!hasWorkspaceRoot(current)) return c.json({ error: tr('settings.trust.noRoot') }, 400);
     if (!samePath(normalizeDir(root), normalizeDir(current))) return c.json({ error: tr('settings.trust.notRoot', { path: root, root: current }) }, 400);
-    // 同意は、書き込みが全部失敗しても残す。以後の起動で、起こすアカウントの設定に書くからである（runs/manager.ts の trustFolder）。
+    // 同意は、書き込みが全部失敗しても残す。以後の起動で、起動するアカウントの設定に書くからである（runs/manager.ts の trustFolder）。
     // そのことを返事の note で明示し、失敗の行だけを見て「同意も取り消された」と読まれないようにする。
     deps.updateSettings({ trustedWorkspaceRoot: current });
     return c.json({ ...deps.trustWorkspace(current, false), consentRecorded: true, note: tr('settings.trust.consentRecorded') });

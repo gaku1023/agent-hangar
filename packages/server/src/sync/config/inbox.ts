@@ -6,9 +6,9 @@ import type { ManifestItem, UnpackedBundle } from './bundle.ts';
 import { inboxDir, mergedDir } from './paths.ts';
 
 /**
- * 他の PC の束を開いた写し（inbox）。~/.claude には触れない。
+ * 他の PC の束を開いたコピー（inbox）。~/.claude には触れない。
  * 1 台 1 ディレクトリで、`meta.json`、`manifest.json`（検査を通った項目の一覧）、`blobs/<指紋>`（項目の中身）を持つ。
- * 書くときは一時のディレクトリに作ってから置き換える。途中までの写しを読まれないようにするためである。
+ * 書くときは一時のディレクトリに作ってから置き換える。途中までのコピーを読まれないようにするためである。
  */
 
 export type InboxMeta = {
@@ -20,11 +20,11 @@ export type InboxMeta = {
   at: number;
   itemCount: number;
   skipped: number;
-  /** その束で集めた対象。欄の無い写し（古い版の束、この欄を足す前の写し）は Claude だけと読む。 */
+  /** その束で集めた対象。欄の無いコピー（古い版の束、この欄を足す前のコピー）は Claude だけと読む。 */
   targets?: string[];
   /** 送り手の OS。 */
   os?: 'darwin' | 'win32' | 'linux';
-  /** 送り手で切の種類（束の目録の offKinds）。その種類は、相手の束に無くても消去と読まない。 */
+  /** 送り手で切の種類（束のマニフェストの offKinds）。その種類は、他の PC の束に無くても消去と読まない。 */
   offKinds?: string[];
 };
 
@@ -70,7 +70,7 @@ export function readInboxMeta(home: string, deviceId: string): InboxMeta | null 
   return isMeta(m) ? m : null;
 }
 
-/** 写しのある端末を、端末 ID の順に全部読む。壊れたものは飛ばす。 */
+/** コピーのある端末を、端末 ID の順に全部読む。壊れたものは飛ばす。 */
 export function readInbox(home: string): InboxEntry[] {
   let names: string[];
   try { names = fs.readdirSync(inboxDir(home)); } catch { return []; }
@@ -89,7 +89,7 @@ export function readInboxBlob(home: string, deviceId: string, sha256: string): B
   try { return fs.readFileSync(path.join(dirOf(home, deviceId), 'blobs', sha256)); } catch { return null; }
 }
 
-/** 行の無くなった端末の写しを消す。途中で残った一時のディレクトリも消す。 */
+/** 行の無くなった端末のコピーを消す。途中で残った一時のディレクトリも消す。 */
 export function pruneInbox(home: string, keep: ReadonlySet<string>): void {
   let names: string[];
   try { names = fs.readdirSync(inboxDir(home)); } catch { return; }

@@ -21,7 +21,7 @@ export type AddrInput =
   | { kind: 'segment'; text: string; at: number }
   | { kind: 'holdStart' | 'holdEnd' | 'toggleOn' | 'toggleOff'; at: number }
   | { kind: 'replied'; at: number }
-  /** 送った文が統括へ届かなかった。送った扱いを取り消す（返答の待ちを立てない）。 */
+  /** 送った文が統括へ到達しなかった。送った扱いを取り消す（返答の待ちを立てない）。 */
   | { kind: 'sendFailed'; at: number }
   | { kind: 'meeting'; on: boolean; at: number }
   | { kind: 'tick'; at: number };
@@ -57,7 +57,7 @@ export function isWindowOpen(state: AddrState, at: number): boolean {
 
 /**
  * 区間の文の頭が「ねえ＋名前の読み」なら、その後ろの残り（頭の句読点と空白を除く）を返す。呼ばれていなければ null。
- * 比べるのはひらがなに寄せ、句読点と空白を除いた形で、返す残りは元の文から切り出す。
+ * 比べるのはひらがなに変換し、句読点と空白を除いた形で、返す残りは元の文から切り出す。
  */
 export function matchCall(text: string, callReading: string): string | null {
   const reading = fold(callReading);
@@ -175,7 +175,7 @@ export function isStrongOrigin(origin: OrchestratorOrigin): boolean {
   return origin === 'voice-held' || origin === 'voice-called' || origin === 'voice-toggle-first';
 }
 
-/** 期限を過ぎた待ちと受付期間を閉じた写しを返す。 */
+/** 期限を過ぎた待ちと受付期間を閉じたコピーを返す。 */
 function expire(state: AddrState, at: number): AddrState {
   const s = { ...state, heldTexts: [...state.heldTexts] };
   if (s.calledUntil !== null && at >= s.calledUntil) s.calledUntil = null;

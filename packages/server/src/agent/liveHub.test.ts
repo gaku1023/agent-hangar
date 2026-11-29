@@ -5,7 +5,7 @@ import type { LiveSource } from './types.ts';
 
 const entry = (sessionId: string, pid = 1): LiveSessionDto => ({ sessionId, status: 'busy', name: null, nameSource: null, cwd: '/w', pid });
 
-/** 写しを手で差し替えられる偽の LiveSource。呼ばれた start、stop、kick を順に覚える。 */
+/** ソースを手で差し替えられる偽の LiveSource。呼ばれた start、stop、kick を順に覚える。 */
 function fakeSource(initial: LiveSessionDto[]) {
   let live = initial;
   const listeners = new Set<(l: LiveSessionDto[]) => void>();
@@ -22,7 +22,7 @@ function fakeSource(initial: LiveSessionDto[]) {
 }
 
 describe('LiveHub', () => {
-  it('複数の写しを合わせて 1 つの current() にする。並びはセッションの id の順', () => {
+  it('複数のソースを合わせて 1 つの current() にする。並びはセッションの id の順', () => {
     const a = fakeSource([entry('s3'), entry('s1')].sort((x, y) => x.sessionId.localeCompare(y.sessionId)));
     const b = fakeSource([entry('s2')]);
     const hub = new LiveHub();
@@ -33,14 +33,14 @@ describe('LiveHub', () => {
     expect(hub.isLive('s9')).toBe(false);
   });
 
-  it('写しが 1 つなら、その写しをそのまま返す', () => {
+  it('ソースが 1 つなら、そのソースをそのまま返す', () => {
     const a = fakeSource([entry('s1')]);
     const hub = new LiveHub();
     hub.add(a.source);
     expect(hub.current()).toBe(a.source.current());
   });
 
-  it('写しが 2 つでも、どちらも変わらなければ同じ配列を返す。変われば新しい配列にする', () => {
+  it('ソースが 2 つでも、どちらも変わらなければ同じ配列を返す。変われば新しい配列にする', () => {
     const a = fakeSource([entry('s1')]);
     const b = fakeSource([entry('s2')]);
     const hub = new LiveHub();
@@ -55,11 +55,11 @@ describe('LiveHub', () => {
     expect(hub.current()).toBe(second);
   });
 
-  it('写しが無ければ空を返す', () => {
+  it('ソースが無ければ空を返す', () => {
     expect(new LiveHub().current()).toEqual([]);
   });
 
-  it('どれかの写しが変わったら、合わせた一覧で 1 つの onChange を出す。外したら出さない', () => {
+  it('どれかのソースが変わったら、合わせた一覧で 1 つの onChange を出す。外したら出さない', () => {
     const a = fakeSource([entry('s1')]);
     const b = fakeSource([entry('s2')]);
     const hub = new LiveHub();
@@ -75,7 +75,7 @@ describe('LiveHub', () => {
     expect(seen).toHaveLength(2);
   });
 
-  it('start、stop、kick はすべての写しへ渡す', () => {
+  it('start、stop、kick はすべてのソースへ渡す', () => {
     const a = fakeSource([]);
     const b = fakeSource([]);
     const hub = new LiveHub();

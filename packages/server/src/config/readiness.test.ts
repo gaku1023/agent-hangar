@@ -87,7 +87,7 @@ describe('checkToolPath', () => {
   });
   it('~ で始まるパスはホームから読む', () => {
     const ok = fakeTool('claude', '2.3.1 (Claude Code)');
-    // Windows の偽の道具は claude.cmd になる。拡張子まで書いたパスで指す。
+    // Windows の偽のツールは claude.cmd になる。拡張子まで書いたパスで指す。
     expect(checkToolPath(`~/bin/${path.basename(ok)}`, tmp)).toEqual({ path: ok, ok: true, problem: null });
   });
 });
@@ -132,7 +132,7 @@ describe('toolPathIssue', () => {
 });
 
 describe('ToolVersions', () => {
-  it('出力の最初の版らしい語を拾う', async () => {
+  it('出力の最初の版らしい語を検出する', async () => {
     const v = new ToolVersions(3000);
     expect(await v.get(fakeTool('tmux', 'tmux 3.4'), ['-V'])).toBe('3.4');
     expect(await v.get(fakeTool('claude', '2.3.1 (Claude Code)'), ['--version'])).toBe('2.3.1');
@@ -145,7 +145,7 @@ describe('ToolVersions', () => {
     expect(await new ToolVersions(200).get(p, ['--version'])).toBeNull();
     expect(Date.now() - t0).toBeLessThan(2000);
   });
-  it('同じファイルは起こし直さず、覚えた版を返す', async () => {
+  it('同じファイルは起動し直さず、覚えた版を返す', async () => {
     const log = path.join(tmp, 'count.log');
     const p = writeFakeTool(path.join(tmp, 'bin'), 'count', { sh: `echo x >> '${log}'\necho 1.0`, cmd: `echo x>> "${log}"\r\necho 1.0` });
     const v = new ToolVersions(3000);
@@ -348,14 +348,14 @@ describe('createReadiness', () => {
     expect(r.mcp.registered).toBe(false);
     expect(r.statusline).toEqual({ command: null, scriptPath: null, installed: false });
   });
-  it('Claude Code との互換の要約に、確かめた版、手元の claude の版、ずれの件数を載せる', async () => {
+  it('Claude Code との互換の要約に、確かめた版、この PC の claude の版、ずれの件数を載せる', async () => {
     const claude = fakeTool('claude', '2.1.300 (Claude Code)');
     const read = createReadiness({ settings: () => baseSettings({ claudePath: claude }), claudeDir: path.join(tmp, 'claude'), claudeJson: path.join(tmp, '.claude.json'), homeDir: tmp, db, deviceId: 'd', shellCommand: () => 'hangar shell install', compatDriftCount: () => 3 });
     expect((await read()).compat).toEqual({ verifiedVersion: VERIFIED_CLAUDE_VERSION, localVersion: '2.1.300', driftCount: 3 });
     const none = createReadiness({ settings: () => baseSettings(), claudeDir: path.join(tmp, 'claude'), claudeJson: path.join(tmp, '.claude.json'), homeDir: tmp, db, deviceId: 'd', shellCommand: () => 'hangar shell install' });
     expect((await none()).compat).toEqual({ verifiedVersion: VERIFIED_CLAUDE_VERSION, localVersion: null, driftCount: 0 });
   });
-  it('手元の版を返す口を渡せば、設定の claude ではなくその版を互換の要約に載せ、件数は版を読んでから数える', async () => {
+  it('この PC の版を返す口を渡せば、設定の claude ではなくその版を互換の要約に載せ、件数は版を読んでから数える', async () => {
     // 設定の claudePath が空でも、サーバは環境変数や PATH から claude を引く。/api/compat と同じ引き方にそろえる。
     let drifts = 2;
     const read = createReadiness({

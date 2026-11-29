@@ -21,7 +21,7 @@ const node = (args: string[], env: Record<string, string> = {}) => spawnSync(pro
 
 // タグを打つと release.yml が走る。
 // アプリの版はリポジトリのファイル（tauri.conf.json ほか）にあり、タグはそれを名指すだけである。
-// 食い違ったまま配ると、更新の目録の版と、アプリが自分を名乗る版と、更新物の署名に入る版がずれ、更新が見つからないか署名の照合で落ちる。
+// 食い違ったまま配ると、更新のマニフェストの版と、アプリが自分を名乗る版と、更新物の署名に入る版がずれ、更新が見つからないか署名の照合で落ちる。
 describe('タグから版を読む', () => {
   it('v に semver が続くタグだけを受ける', () => {
     expect(versionOfTag('v0.2.0')).toBe('0.2.0');
@@ -37,7 +37,7 @@ describe('タグから版を読む', () => {
     expect(() => versionOfTag('v0.2.0+1')).toThrow(/build metadata/);
     expect(() => versionOfTag('v0.2.0-rc.1+abc')).toThrow(/build metadata/);
   });
-  it('- の後ろ（プレリリース）があれば試しの版とみなす', () => {
+  it('- の後ろ（プレリリース）があればRC 版とみなす', () => {
     expect(isPrerelease('0.2.0-rc.1')).toBe(true);
     expect(isPrerelease('0.2.0-beta')).toBe(true);
     expect(isPrerelease('0.2.0')).toBe(false);
@@ -45,7 +45,7 @@ describe('タグから版を読む', () => {
 });
 
 describe('semver の順序（tauri-plugin-updater と NSIS の比べ方と同じ）', () => {
-  it('試しの版は同じ数字の正式な版より古く、rc.10 は rc.9 より新しい', () => {
+  it('RC 版は同じ数字の正式な版より古く、rc.10 は rc.9 より新しい', () => {
     const ordered = ['0.1.0', '0.2.0-alpha', '0.2.0-alpha.1', '0.2.0-beta', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.0-rc.9', '0.2.0-rc.10', '0.2.0', '0.2.1', '0.10.0', '1.0.0'];
     for (let i = 0; i < ordered.length; i++) {
       for (let j = 0; j < ordered.length; j++) {
@@ -64,10 +64,10 @@ describe('release の計画', () => {
     return { read, asked };
   };
   const withNotes = (v: string) => notes({ [`docs/release-notes/${v}.md`]: `# Hangar ${v}\n` }).read;
-  it('正式な版は、最新の Release にして、目録は安定版の道（Release の最新）だけに置く', () => {
+  it('正式な版は、最新の Release にして、マニフェストは安定版チャンネル（Release の最新）だけに置く', () => {
     expect(planRelease('v0.2.0', same('0.2.0'), withNotes('0.2.0'))).toEqual({ version: '0.2.0', prerelease: false, tauriConfig: '', releaseNotes: 'docs/release-notes/0.2.0.md' });
   });
-  it('試しの版は prerelease にして、試しの道の endpoint を焼き込む設定を重ねる', () => {
+  it('RC 版は prerelease にして、RC チャンネルの endpoint を焼き込む設定を重ねる', () => {
     expect(planRelease('v0.2.0-rc.1', same('0.2.0-rc.1'), withNotes('0.2.0-rc.1'))).toEqual({ version: '0.2.0-rc.1', prerelease: true, tauriConfig: PRERELEASE_TAURI_CONFIG, releaseNotes: '' });
   });
   it('どれか 1 つのファイルの版がタグと違えば、どのファイルが何かを挙げて止める', () => {
@@ -88,7 +88,7 @@ describe('release の計画', () => {
     // 別の版の本文は数えない。
     expect(() => planRelease('v0.2.1', same('0.2.1'), withNotes('0.2.0'))).toThrow(/docs\/release-notes\/0\.2\.1\.md/);
   });
-  it('試しの版は本文のファイルを見ず、GitHub の自動生成に任せる', () => {
+  it('RC 版は本文のファイルを見ず、GitHub の自動生成に任せる', () => {
     const n = notes();
     expect(planRelease('v0.2.0-rc.1', same('0.2.0-rc.1'), n.read).releaseNotes).toBe('');
     expect(n.asked).toEqual([]);
@@ -96,17 +96,17 @@ describe('release の計画', () => {
 });
 
 // 安定版の利用者は Release の最新（prerelease は入らない）の latest.json を引く。
-// 試しの版の利用者は、固定の名前の prerelease（PRERELEASE_CHANNEL_TAG）の latest.json を引く。
-describe('更新の目録の行き先', () => {
-  it('安定版の道は Release の最新、試しの道は固定のタグの Release である', () => {
+// RC 版の利用者は、固定の名前の prerelease（PRERELEASE_CHANNEL_TAG）の latest.json を引く。
+describe('更新のマニフェストの行き先', () => {
+  it('安定版チャンネルは Release の最新、RC チャンネルは固定のタグの Release である', () => {
     expect(manifestUrl('owner/repo', 'stable')).toBe('https://github.com/owner/repo/releases/latest/download/latest.json');
     expect(manifestUrl('owner/repo', 'prerelease')).toBe(`https://github.com/owner/repo/releases/download/${PRERELEASE_CHANNEL_TAG}/latest.json`);
-    // 固定のタグは release.yml の on.push.tags（v*）に当たらない。当たると、目録を置くたびに release が走る。
+    // 固定のタグは release.yml の on.push.tags（v*）に当たらない。当たると、マニフェストを置くたびに release が走る。
     expect(PRERELEASE_CHANNEL_TAG.startsWith('v')).toBe(false);
   });
-  // 試しの道には、試しの版も正式な版も、より新しいものだけを置く。
-  // 試しの版の利用者は、次の rc も、その後の正式な版も受け取れる。古い版の再実行で道が巻き戻らない。
-  it('試しの道の目録は、今より新しいか同じ版のときだけ置き換える', () => {
+  // RC チャンネルには、RC 版も正式な版も、より新しいものだけを置く。
+  // RC 版の利用者は、次の rc も、その後の正式な版も受け取れる。古い版の再実行で道が巻き戻らない。
+  it('RC チャンネルのマニフェストは、今より新しいか同じ版のときだけ置き換える', () => {
     expect(shouldUpdateChannel(null, '0.2.0-rc.1')).toBe(true);
     expect(shouldUpdateChannel('0.2.0-rc.1', '0.2.0-rc.2')).toBe(true);
     expect(shouldUpdateChannel('0.2.0-rc.2', '0.2.0')).toBe(true);
@@ -114,7 +114,7 @@ describe('更新の目録の行き先', () => {
     expect(shouldUpdateChannel('0.2.0-rc.2', '0.2.0-rc.1')).toBe(false);
     expect(shouldUpdateChannel('0.2.0', '0.1.9')).toBe(false);
   });
-  it('リポジトリの設定が、安定版の道と試しの道をそれぞれ指す', () => {
+  it('リポジトリの設定が、安定版チャンネルとRC チャンネルをそれぞれ指す', () => {
     const conf = JSON.parse(fs.readFileSync(path.join(app, 'src-tauri/tauri.conf.json'), 'utf8'));
     const repo = /^https:\/\/github\.com\/([^/]+\/[^/]+)\//.exec(conf.plugins.updater.endpoints[0])?.[1];
     expect(repo).toBeDefined();
@@ -125,8 +125,8 @@ describe('更新の目録の行き先', () => {
   });
 });
 
-// 本家で署名の secret が無いまま走ると、証明書の署名の無い .app（入れ替えのたびに許可が外れる）や、目録の無い Release を配ってしまう。
-// 本家では、正式な版も試しの版も止める。試しの版は正式な版の通し稽古で、試す人の許可も同じ証明書で保たれなければならない。
+// 本家で署名の secret が無いまま走ると、証明書の署名の無い .app（入れ替えのたびに許可が外れる）や、マニフェストの無い Release を配ってしまう。
+// 本家では、正式な版もRC 版も止める。RC 版は正式な版の通し稽古で、試す人の許可も同じ証明書で保たれなければならない。
 // fork には secret が無いのがふつうなので、警告だけで続ける。
 describe('署名の secret', () => {
   const both = { macosSign: true, updaterKey: true };
@@ -182,7 +182,7 @@ describe('タグのコミットの関門', () => {
   });
 });
 
-// Release は下書きで作り、資産と目録がそろってから最後に公開する。
+// Release は下書きで作り、資産とマニフェストがそろってから最後に公開する。
 // 公開の前に、そろうべき資産の名前を照らす（途中で落ちたら公開しないが、そろわないまま公開する誤りも防ぐ）。
 describe('公開の前にそろう資産', () => {
   const tag = 'v9.9.9';
@@ -195,7 +195,7 @@ describe('公開の前にそろう資産', () => {
     'install.sh',
   ];
   const updater = ['Hangar-v9.9.9-macos-arm64.app.tar.gz', 'Hangar-v9.9.9-macos-arm64.app.tar.gz.sig', 'Hangar-v9.9.9-windows-x64-setup.exe.sig', 'latest.json'];
-  it('更新の署名鍵があれば、配布物と更新物と目録のすべてが要る', () => {
+  it('更新の署名鍵があれば、配布物と更新物とマニフェストのすべてが要る', () => {
     expect(missingAssets(tag, [...base, ...updater], true)).toEqual([]);
     expect(missingAssets(tag, [...base, ...updater.filter((n) => n !== 'latest.json')], true)).toEqual(['latest.json']);
     expect(missingAssets(tag, base, true)).toEqual(updater);
@@ -276,7 +276,7 @@ describe('リポジトリの版', () => {
     expect(pkg.scripts['set-version']).toBe('node --experimental-strip-types --no-warnings scripts/release-plan.ts set-version');
     expect(fs.readFileSync(path.join(root, 'docs/release.md'), 'utf8')).toContain('npm run set-version -w apps/desktop -- ');
   });
-  it('書き換えた版を読み直せる（置き場で試す）', () => {
+  it('書き換えた版を読み直せる（ディレクトリで試す）', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-plan-'));
     for (const f of VERSION_FILES) {
       fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
@@ -321,7 +321,7 @@ describe('release.yml の配線', () => {
     // 照合は plan の 1 か所にする（tauri.conf.json だけを見る古い段は残さない）。
     expect(release).not.toContain("require('./apps/desktop/src-tauri/tauri.conf.json').version");
   });
-  it('Linux の tar は x64 と arm64 の実機のランナーで作り、入れて起こす確かめを通してから Release に添える', () => {
+  it('Linux の tar は x64 と arm64 の実機のランナーで作り、入れて起動する確かめを通してから Release に添える', () => {
     const l = job('linux');
     expect(l).toContain('runner: ubuntu-24.04\n');
     expect(l).toContain('runner: ubuntu-24.04-arm');
@@ -384,16 +384,16 @@ describe('release.yml の配線', () => {
     const publish = at(p, '--draft=false');
     expect(manifest).toBeLessThan(check);
     expect(check).toBeLessThan(publish);
-    // 正式な版だけを最新にし、試しの版は prerelease のまま最新にしない。
+    // 正式な版だけを最新にし、RC 版は prerelease のまま最新にしない。
     expect(p).toContain('--prerelease --latest=false');
     expect(p).toMatch(/--draft=false --latest\n/);
     // 公開した後に資産を足す段は無い（公開は最後）。
     expect(p.slice(publish)).not.toContain('gh release upload');
     for (const name of ['macos', 'windows-upload', 'channel']) expect(job(name), name).not.toContain('--draft=false');
   });
-  // 正式な版は docs/release-notes/<版>.md を本文にし、試しの版は GitHub の自動生成にする。
+  // 正式な版は docs/release-notes/<版>.md を本文にし、RC 版は GitHub の自動生成にする。
   // 本文と自動生成を両方渡すと、GitHub は本文の後ろに自動生成を足すので、どちらか一方だけにする。
-  it('Release の本文は、plan が決めた本文のファイルを使い、無いとき（試しの版）だけ自動生成にする', () => {
+  it('Release の本文は、plan が決めた本文のファイルを使い、無いとき（RC 版）だけ自動生成にする', () => {
     expect(job('plan')).toContain('release-notes: ${{ steps.plan.outputs.release-notes }}');
     const m = job('macos');
     expect(m).toContain('body_path: ${{ needs.plan.outputs.release-notes }}');
@@ -402,7 +402,7 @@ describe('release.yml の配線', () => {
     // 公開の段は本文に触らない（下書きに入れた本文がそのまま公開される）。
     expect(job('publish')).not.toMatch(/--notes/);
   });
-  it('試しの道の目録の置き換えは 1 本ずつ走り、取得の失敗を「目録が無い」と取り違えない', () => {
+  it('RC チャンネルのマニフェストの置き換えは 1 本ずつ走り、取得の失敗を「マニフェストが無い」と取り違えない', () => {
     const c = job('channel');
     expect(c).toMatch(/concurrency:\n {6}group: release-channel-\$\{\{ needs\.plan\.outputs\.channel-tag \}\}\n {6}cancel-in-progress: false\n/);
     expect(c).not.toContain('|| true');
@@ -410,11 +410,11 @@ describe('release.yml の配線', () => {
     expect(c).toContain('isPrerelease');
     expect(c).toContain('release-plan.ts channel');
     expect(c).toContain('CHANNEL: ${{ needs.plan.outputs.channel-tag }}');
-    // 目録が無いと決めるのは、Release の資産の一覧に latest.json が無いときだけ。
+    // マニフェストが無いと決めるのは、Release の資産の一覧に latest.json が無いときだけ。
     expect(c).toContain("--json assets -q '.assets[].name'");
     expect(c).toContain('set -euo pipefail');
   });
-  it('試しの版の build は、macOS も Windows も試しの道の endpoint を重ねる', () => {
+  it('RC 版の build は、macOS も Windows もRC チャンネルの endpoint を重ねる', () => {
     expect(job('macos')).toContain('EXTRA_CONFIG: ${{ needs.plan.outputs.tauri-config }}');
     expect(job('macos')).toContain('--config "$EXTRA_CONFIG"');
     expect(job('windows')).toContain('extra-config: ${{ needs.plan.outputs.tauri-config }}');
@@ -554,14 +554,14 @@ describe('release.yml から呼ぶ形', () => {
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain('latest.json');
   });
-  it('channel は、試しの道の目録を置き換えるかを true か false で書く（目録が無ければ true）', () => {
+  it('channel は、RC チャンネルのマニフェストを置き換えるかを true か false で書く（マニフェストが無ければ true）', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-plan-'));
     const existing = path.join(dir, 'latest.json');
     expect(node(['channel', existing, '0.2.0-rc.1']).stdout).toBe('true\n');
     fs.writeFileSync(existing, JSON.stringify({ version: '0.2.0-rc.2' }));
     expect(node(['channel', existing, '0.2.0-rc.1']).stdout).toBe('false\n');
     expect(node(['channel', existing, '0.2.0']).stdout).toBe('true\n');
-    // 読めない目録は「無い」と取り違えずに止める（古い版で置き換えない）。
+    // 読めないマニフェストは「無い」と取り違えずに止める（古い版で置き換えない）。
     fs.writeFileSync(existing, '<html>rate limited</html>');
     expect(node(['channel', existing, '0.2.0']).status).not.toBe(0);
     fs.writeFileSync(existing, '{}');

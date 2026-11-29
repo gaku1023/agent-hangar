@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { COMMON_WATCH, matcher } from '../../../scripts/readme-shots/watch.ts';
 
-// README の画像（docs/images）と、撮る台本（scripts/readme-shots/scenes）と、撮った記録（docs/images/shots.json）のつじつまの試験。
-// 画像は撮らない。場面のファイルは import せず、kind と watch を文字から読む（作りかけの場面や撮影の道具に引きずられないため）。
+// README の画像（docs/images）と、撮るスクリプト（scripts/readme-shots/scenes）と、撮った記録（docs/images/shots.json）のつじつまの試験。
+// 画像は撮らない。場面のファイルは import せず、kind と watch を文字から読む（作りかけの場面や撮影のツールに引きずられないため）。
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const read = (rel: string): string => fs.readFileSync(path.join(repo, rel), 'utf8');
@@ -44,7 +44,7 @@ describe('README の画像', () => {
   });
 });
 
-describe('台本の場面', () => {
+describe('スクリプトの場面', () => {
   it('場面の name はファイル名と同じで、kind が読める', () => {
     for (const s of scenes) {
       expect(s.name, `${s.file}.ts の name`).toBe(s.file);

@@ -65,7 +65,7 @@ describe('Tmux と MuxServers の待たない一覧', () => {
     expect(exec).not.toHaveBeenCalled();
   });
 
-  it('起こせなければ null、サーバが無ければ空である（listSessions と同じ）', async () => {
+  it('起動できなければ null、サーバが無ければ空である（listSessions と同じ）', async () => {
     const failed = new Tmux({ tmuxPath: 'tmux', execAsync: async () => ({ status: null, stdout: '', stderr: '', error: new Error('ENOENT') }) });
     await expect(failed.listSessionsAsync()).resolves.toBeNull();
     const none = new Tmux({ tmuxPath: 'tmux', execAsync: async () => ({ status: 1, stdout: '', stderr: 'no server running on /tmp/x' }) });

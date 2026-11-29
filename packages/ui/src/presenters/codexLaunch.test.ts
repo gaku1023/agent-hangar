@@ -25,7 +25,7 @@ describe('codexEffortsOf', () => {
 });
 
 describe('codexModelChoice', () => {
-  it('一覧にあれば前回のまま、無ければデフォルト（空）に戻す。一覧が届く前は前回のまま', () => {
+  it('一覧にあれば前回のまま、無ければデフォルト（空）に戻す。一覧が到着する前は前回のまま', () => {
     expect(codexModelChoice('m-full', DATA)).toBe('m-full');
     expect(codexModelChoice('gone', DATA)).toBe('');
     expect(codexModelChoice('m-full', null)).toBe('m-full');
@@ -42,7 +42,7 @@ describe('codexEffortChoice', () => {
   it('medium も選べないモデルは、そのモデルの既定の段階', () => {
     expect(codexEffortChoice('ultra', DATA, 'm-nomedium')).toBe('high');
   });
-  it('一覧が届く前は、選んだ値か medium', () => {
+  it('一覧が到着する前は、選んだ値か medium', () => {
     expect(codexEffortChoice('high', null, 'x')).toBe('high');
     expect(codexEffortChoice('', null, '')).toBe('medium');
   });

@@ -9,15 +9,15 @@ import { startServer } from '../server.ts';
 import { copyFixtureClaudeDir, SESSION_ALPHA } from '../../test/fixtures.ts';
 
 /**
- * サーバを丸ごと起こし、WebSocket の購読者に届くイベントの数と中身を押さえる。
- * 書き込みの経路（索引、HTTP、MCP）ごとに、同じ行のイベントが重なって届かないことを見る。
+ * サーバを丸ごと起動し、WebSocket の購読者に配信されるイベントの数と中身を押さえる。
+ * 書き込みの経路（索引、HTTP、MCP）ごとに、同じ行のイベントが重なって配信されないことを見る。
  * 数は、配る層（events/publisher.ts）を入れる前の main と同じである。
  * ただし、同じ tick に同じ行を 2 回配っていた所（MCP の update_project の project.upsert）は、1 回になっている。
  */
 
-/** 見本の登録の pid は実在しない。Windows の既定は動いていない pid の登録を読まないので、試験では全部読ませる。 */
+/** サンプルの登録の pid は実在しない。Windows の既定は動いていない pid の登録を読まないので、試験では全部読ませる。 */
 const ALL_ALIVE = (): boolean => false;
-/** 遅れて届く重なりを拾うための待ち。メモの監視の取り込み（300 ミリ秒）より長くする。 */
+/** 遅れて配信される重なりを検出するための待ち。メモの監視の取り込み（300 ミリ秒）より長くする。 */
 const SETTLE_MS = 700;
 
 let home: string;
@@ -28,7 +28,7 @@ beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-home-'));
   claudeDir = copyFixtureClaudeDir();
   ws = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-ws-'));
-  // 手元の本物の claude を起こさないよう、無いパスに向ける。
+  // この PC の本物の claude を起動しないよう、無いパスに向ける。
   prevClaudeBin = process.env.HANGAR_CLAUDE_BIN;
   process.env.HANGAR_CLAUDE_BIN = path.join(home, 'no-claude');
 });
@@ -76,7 +76,7 @@ type ProjectUpsert = Extract<ServerEvent, { type: 'project.upsert' }>;
 const sessionUpserts = (evs: readonly ServerEvent[], id: string) => evs.filter((e): e is Upsert => e.type === 'session.upsert' && e.session.id === id);
 const projectUpserts = (evs: readonly ServerEvent[], id: string) => evs.filter((e): e is ProjectUpsert => e.type === 'project.upsert' && e.project.id === id);
 
-/** ワークスペースにプロジェクト alpha があり、そこにセッションが 1 つある状態でサーバを起こす。 */
+/** ワークスペースにプロジェクト alpha があり、そこにセッションが 1 つある状態でサーバを起動する。 */
 async function boot() {
   const dir = path.join(ws, 'alpha');
   fs.mkdirSync(dir);
@@ -95,7 +95,7 @@ async function boot() {
   const projects = async () => (await (await api('/api/projects')).json()) as ProjectDto[];
   const alpha = (await projects()).find((p) => p.name === 'alpha')!;
   const first = (await sessions()).find((x) => x.providerSessionId === 'bbbbbbbb-0000-4000-8000-000000000001')!;
-  /** MCP の道具を 1 つ呼ぶ。 */
+  /** MCP のツールを 1 つ呼ぶ。 */
   const tool = async (name: string, args: Record<string, unknown>) => {
     const res = await fetch(`http://127.0.0.1:${s.port}/mcp`, {
       method: 'POST', headers: { ...headers, accept: 'application/json, text/event-stream' },
@@ -108,13 +108,13 @@ async function boot() {
   return { s, c, api, dir, sessions, projects, alpha, first, tool, since: () => c.all().slice(boot0), close: async () => { c.close(); await s.close(); } };
 }
 
-describe('届くイベントの数と中身', () => {
+describe('配信されるイベントの数と中身', () => {
   it('索引が書いた行：新しいセッションは session.upsert が 1 つ、紐づいたプロジェクトは project.upsert が 1 つ', async () => {
     const t = await boot();
     try {
       const uuid = 'bbbbbbbb-0000-4000-8000-000000000002';
       // 前のセッションより新しい時刻にして、プロジェクトの最後の動きを進める。
-      // 中身が変わらない project.upsert は送らない（ws/hub.ts）ので、同じ時刻だと 1 つも届かない。
+      // 中身が変わらない project.upsert は送らない（ws/hub.ts）ので、同じ時刻だと 1 つも配信されない。
       writeTranscript(t.dir, uuid, 'second', '2026-09-02T10:00:00.000Z');
       const ev = await t.c.waitFor((e): e is Upsert => e.type === 'session.upsert' && e.session.providerSessionId === uuid);
       await settle();
@@ -169,7 +169,7 @@ describe('届くイベントの数と中身', () => {
       expect(ups[0]!.session).toEqual((await t.sessions()).find((x) => x.id === t.first.id));
 
       // status と TODO を 1 回で変えても、project.upsert は最後の中身で 1 つである。
-      // 道具が手で配っていた頃は、status の直後と最後に 1 つずつ出ていた。同じ tick の同じ行なので、配る層は 1 つに畳む。
+      // ツールが手で配っていた頃は、status の直後と最後に 1 つずつ出ていた。同じ tick の同じ行なので、配る層は 1 つにまとめる。
       const from = t.c.all().length;
       await t.tool('update_project', { project_id: t.alpha.id, status: 'paused', add_todos: ['やること'] });
       await t.c.waitFor((e): e is ProjectUpsert => e.type === 'project.upsert' && e.project.id === t.alpha.id && e.project.status === 'paused');

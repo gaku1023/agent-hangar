@@ -14,7 +14,7 @@ export type SummarySource = 'baseline' | 'in_session' | 'post_hoc';
 /**
  * この PC で場所が無いプロジェクトの内訳（設計書 2.11.5）。
  * missing は、この PC に場所を持っていたが消えたもの（ルートの行が未解決）で、前のパスはこの PC のものである。ホームのバナーの件数に数える。
- * elsewhere は、この PC に場所を持ったことが無いもの（他の PC から届いただけ）で、前のパスと PC の名前は他の PC のものである。バナーの件数には数えない。
+ * elsewhere は、この PC に場所を持ったことが無いもの（他の PC から受信しただけ）で、前のパスと PC の名前は他の PC のものである。バナーの件数には数えない。
  * 前のパスと PC の名前は、分からなければ null である。
  */
 export type ProjectUnresolvedDto = { kind: 'missing' | 'elsewhere'; previousPath: string | null; deviceName: string | null };
@@ -35,7 +35,7 @@ export type SessionSummaryDto = { title: string; oneLiner: string; body: string;
  * Claude のレジストリ（~/.claude/sessions/<pid>.json）の 1 件。
  * background は Claude のバックグラウンドのサービスが持つセッションにだけ付く。jobId は `claude attach` に渡す短い id である。
  * procStart はそのプロセスの起動時刻（UTC の ps の lstart の書式）。pid の使い回しを見分けるのに使う。古い Claude は書かない。
- * entrypoint は claude を起こしたもの。ターミナルの CLI は cli、VS Code の拡張は claude-vscode になる。
+ * entrypoint は claude を起動したもの。ターミナルの CLI は cli、VS Code の拡張は claude-vscode になる。
  * aside は、本体は入力を受け付けていて、裏の作業だけが動いていることの印（LiveAsideDto）。無ければ付かない。
  * statusAt は動きが最後に変わった時刻（登録の statusUpdatedAt、ミリ秒）。裏だけかを決めるのに使う（server の live/aside.ts）。古い Claude は書かない。
  * address は SendMessage の宛先（ListAgents の名前）。名前が重なるときだけ `名前 [ref]` にする。名前の無い登録には付かない。
@@ -55,14 +55,14 @@ export type WaitKind = 'permission' | 'question' | 'other';
  */
 export type SessionWaitState = 'finished' | 'waiting' | 'timeout' | 'failed';
 /**
- * Claude が求めている許可の中身。hangar が起こした claude の PermissionRequest の hook から届く（server の hooks/permission.ts）。
- * tool は道具の名前、input は命令やファイルなどの短い形（Bash は命令の全文）、description は Claude が書いた説明（Bash の description）である。
- * hook を持たない run（外のターミナル）では届かない。
+ * Claude が求めている許可の中身。hangar が起動した claude の PermissionRequest の hook から到着する（server の hooks/permission.ts）。
+ * tool はツールの名前、input は命令やファイルなどの短い形（Bash は命令の全文）、description は Claude が書いた説明（Bash の description）である。
+ * hook を持たない run（外のターミナル）では到着しない。
  */
 export type PermissionAskDto = { tool: string; input: string; description: string | null };
 /**
- * フォルダの信頼の確認（Claude Code が会話の前に出す）の確認の道具の名前。
- * 登録も本文も無い間の確認なので hook は届かず、server が画面から読む。permission の tool と、別の PC へ配る確認（PeerChatAsk）の tool に、この値を入れる。
+ * フォルダの信頼の確認（Claude Code が会話の前に出す）の確認のツールの名前。
+ * 登録も本文も無い間の確認なので hook は到着せず、server が画面から読む。permission の tool と、別の PC へ配る確認（PeerChatAsk）の tool に、この値を入れる。
  * input はフォルダのパス、選択肢の key は Yes が 1、No が 2 である。
  */
 export const FOLDER_TRUST_TOOL = 'FolderTrust';
@@ -131,12 +131,12 @@ export type SessionActivityDto = { tool: string; summary: string; question: stri
  * state はセッションの状態と提案で、null は Active である。
  * parked は、区切りを付けたのにプロセスが休みのまま残っていること（shared の isParked）。真なら画面では実行中に数えない。
  * stoppedByStatus は、区切りを付けたので hangar が Claude を止め、その印がまだ残っていること。
- * woke は、状態（Done・Archived・Paused）を付けた後に、この PC のサーバが休みから作業中へ移るのを見たこと（server の sessions/wake.ts）。真なら知らせを止めない（shared の quietLive）。手元の覚えで、サーバを起こし直すと偽に戻る。古いサーバは返さないので、読む側は偽として読む。
- * liveAside は登録の aside を写したもの（LiveSessionDto）で、無ければ null である。
+ * woke は、状態（Done・Archived・Paused）を付けた後に、この PC のサーバが休みから作業中へ移るのを見たこと（server の sessions/wake.ts）。真なら知らせを止めない（shared の quietLive）。ローカルの記録で、サーバを再起動すると偽に戻る。古いサーバは返さないので、読む側は偽として読む。
+ * liveAside は登録の aside をコピーしたもの（LiveSessionDto）で、無ければ null である。
  * activity は実行中のときだけ値を持ち、実行中でなければ null である。
- * waitingFor と permission は登録の同じ欄を写したもので、入力待ちの間だけ付く（LiveSessionDto）。
+ * waitingFor と permission は登録の同じ欄をコピーしたもので、入力待ちの間だけ付く（LiveSessionDto）。
  * limit は使用制限で止まっていることで、実行中のときだけ値を持つ（SessionLimitDto）。
- * lastTurnAt は最後の入力・返答の時刻（手元の統計）で、終わった会話の見出しの「終了」に使う。統計の無い会話は null。
+ * lastTurnAt は最後の入力・返答の時刻（ローカルの統計）で、終わった会話の見出しの「終了」に使う。統計の無い会話は null。
  * provider は会話を動かすエージェントで、一覧とサイドバーのアイコンを決める（agentIcons.ts）。古いサーバは opencode を知らないので、読む側は agentIconKindOf で読む。
  */
 export type SessionDto = { id: string; provider: AgentKind; providerSessionId: string; projectId: string | null; name: string | null; cwd: string; firstPrompt: string | null; aiTitle: string | null; startedAt: number | null; lastActivityAt: number | null; lastTurnAt: number | null; hasTranscript: boolean; live: LiveStatus | null; summary: SessionSummaryDto | null; stats: SessionStatsDto; fromScratch: boolean; lock: SessionLockDto | null; remoteOnly: boolean; transcriptMtime: number | null; activity: SessionActivityDto | null; state: SessionStateDto | null; parked: boolean; stoppedByStatus: boolean; woke: boolean; liveAside: LiveAsideDto | null; waitingFor: WaitKind | null; permission: PermissionAskDto | null; limit: SessionLimitDto | null;
@@ -146,8 +146,8 @@ export type SessionDto = { id: string; provider: AgentKind; providerSessionId: s
   overlap: SessionOverlapDto | null;
   /**
    * ほかの PC に、この PC のトランスクリプトより新しい続きがあること（A → B → A と戻ったとき）。
-   * 最後の run がほかの PC のもので、手元に降ろしたその写しが手元のトランスクリプトより大きいときだけ真。
-   * 真のとき、画面は手元にトランスクリプトがあっても「この PC で再開」を主にする。
+   * 最後の run がほかの PC のもので、ローカルにダウンロードしたそのコピーがローカルのトランスクリプトより大きいときだけ真。
+   * 真のとき、画面はローカルにトランスクリプトがあっても「この PC で再開」を主にする。
    */
   newerElsewhere: boolean;
   /**
@@ -161,8 +161,8 @@ export type SessionDto = { id: string; provider: AgentKind; providerSessionId: s
   /** ミュートした時刻（session_states.muted_at、同期する）。ミュートした会話は未読・OS・スマホの知らせを出さず、サイドバーに載らない。していなければ null。 */
   mutedAt: number | null;
   /**
-   * MCP の create_session で起こした会話の起動元のセッション id（この PC の手元の表 session_spawns）。
-   * 引き継ぎ（handoff）で起こした会話と、画面や共通の URL から起こした会話は null。他の PC では null である。
+   * MCP の create_session で起動した会話の起動元のセッション id（この PC のローカルの表 session_spawns）。
+   * 引き継ぎ（handoff）で起動した会話と、画面や共通の URL から起動した会話は null。他の PC では null である。
    * この項目を知らない古いサーバは返さないので、読む側は null として読む。
    */
   spawnedBy: string | null;
@@ -173,7 +173,7 @@ export type SessionDto = { id: string; provider: AgentKind; providerSessionId: s
    */
   spawnPeer: { parent: string | null; child: string | null; closed: boolean } | null;
   /**
-   * 最後の run（started_at が最新）の PC の id。手元の PC か、run が無ければ null。
+   * 最後の run（started_at が最新）の PC の id。ローカルの PC か、run が無ければ null。
    * 新規のダイアログが、止まった会話の PC を既定に選ぶのに使う。
    */
   lastDevice: string | null;
@@ -186,18 +186,18 @@ export type SessionDto = { id: string; provider: AgentKind; providerSessionId: s
   headless?: true;
   /**
    * ほかの PC に引き継がれたこの PC の会話。この PC の最後の run が taken_over で終わっているときだけ値を持ち、ほかは null である。
-   * deviceName は引き継いだ PC の名前、at はこの PC の run が終わった時刻。この PC で後から run を起こせば null に戻る。
+   * deviceName は引き継いだ PC の名前、at はこの PC の run が終わった時刻。この PC で後から run を起動できば null に戻る。
    */
   takenOver: { deviceName: string; at: number } | null;
   /**
-   * この PC がスマホの依頼で起こした会話（試作 F1）。bypass は Bypass permissions で起こしたこと。PC で起こした会話は null。
-   * 印は起こした PC の手元の表（mobile_launches）にだけあり、共有の sessions には載せないので、他の PC では null である。
+   * この PC がスマホの依頼で起動した会話（試作 F1）。bypass は Bypass permissions で起動したこと。PC で起動した会話は null。
+   * 印は起動した PC のローカルの表（mobile_launches）にだけあり、共有の sessions には載せないので、他の PC では null である。
    */
   fromPhone: { bypass: boolean } | null };
 /**
- * スマホからの依頼でこの PC が会話を起こした知らせ（ServerEvent の phone.launch、右下の通知、試作 F1）。
+ * スマホからの依頼でこの PC が会話を起動した知らせ（ServerEvent の phone.launch、右下の通知、試作 F1）。
  * phone は名簿のスマホの名前で、分からなければ null。projectId は依頼のプロジェクトで、すぐ始める（scratch）では null。
- * permissionMode は依頼の権限モード（空は既定）、title は起こしたときの会話の名前、at はこの PC の時計で起こした時刻。
+ * permissionMode は依頼の権限モード（空は既定）、title は起動したときの会話の名前、at はこの PC の時計で起動した時刻。
  */
 export type PhoneLaunchDto = { sessionId: string; phone: string | null; projectId: string | null; scratch: boolean; permissionMode: string; title: string; at: number };
 /**
@@ -209,22 +209,22 @@ export type InterruptCause = 'restart' | 'mux';
 /** セッションの中断。at は run が閉じた時刻、cause はこの PC で中断を記録していれば原因で、分からなければ null（他の PC の run など）。 */
 export type SessionInterruptDto = { at: number; cause: InterruptCause | null };
 /**
- * 中断の群の 1 件。lastLive は止まる前の最後の状態で、分からなければ null。endedAt は run が閉じた時刻、account は run を起こしたアカウント（記録が無ければ null）。
+ * 中断の群の 1 件。lastLive は止まる前の最後の状態で、分からなければ null。endedAt は run が閉じた時刻、account は run を起動したアカウント（記録が無ければ null）。
  */
 export type InterruptedItemDto = { sessionId: string; runId: string; lastLive: LiveStatus | null; endedAt: number; account: string | null };
 /**
- * ホームのバナーの「前回実行中」の群。この PC で最後に記録した中断の束で、再開しないと決めた行（dismissed）と、その後に起こし直した行は含まない。
+ * ホームのバナーの「前回実行中」の群。この PC で最後に記録した中断の束で、再開しないと決めた行（dismissed）と、その後に再開した行は含まない。
  * 群が無ければ null である。
  */
 export type InterruptedDto = { at: number; cause: InterruptCause; items: InterruptedItemDto[] };
 /**
  * 同じファイルを別のセッションが編集していること（止めない警告）。
- * files の 1 件は、相手（with）と重なったパス、このセッションと相手が最後にそのパスを編集した時刻である。
- * alternating は、交互に書いたこと（このセッション、相手、このセッションの順など）。偽なら、後から書いた側の編集の時点で先の側が作業中だった。
+ * files の 1 件は、もう一方のセッション（with）と重なったパス、このセッションともう一方が最後にそのパスを編集した時刻である。
+ * alternating は、交互に書いたこと（このセッション、もう一方、このセッションの順など）。偽なら、後から書いた側の編集の時点で先の側が作業中だった。
  */
 export type OverlapFileDto = { path: string; with: string; mineAt: number; theirsAt: number; alternating: boolean };
 export type SessionOverlapDto = { with: string[]; files: OverlapFileDto[] };
-export type SettingsDto = { workspaceRoot: string; /** 利用者がフォルダの信頼に同意した作業フォルダ（hangar workspace set --trust）。いまの workspaceRoot と同じときだけ効く。作業フォルダを変えると空に戻る。この項目を知らない古いサーバは返さない。 */ trustedWorkspaceRoot?: string | null; claudeDir: string; tmuxPath: string | null; terminalApp: TerminalApp; /** エディタの選択（editor.ts）。0.4.0 までの codePath は、サーバが読むときに editor へ読み替える。 */ editor: import('./editor.ts').EditorSetting; /** 事後の要約を作るもの（0.6.0）。この項目を知らない古いサーバは返さないので、読む側は 'off' に寄せる。 */ summaryEngine?: import('./summaryEngine.ts').SummaryEngine; /** 要約に claude -p を使うときのモデル。既定は haiku。 */ summaryClaudeModel?: string; summaryHourlyCap: number; /** 使わなくなった（承認は configKinds の確認で決まる）。移行が読むまで受け口を残す。 */ configApproval?: ConfigApproval; /** 設定の同期（作り直した実装）のスイッチ。切が既定。この項目を知らない古いサーバは返さないので、読む側は ConfigSyncDto.enabled を見る。 */ configBundleSync?: boolean; /** 使わなくなった（configKinds に移した）。移行が読むまで受け口を残す。旧：設定の同期の対象ごとの入切（対象名から真偽）。無い対象は切。PATCH は全体の置き換えで、知らない対象名と真偽でない値は捨てる。この項目を知らない古いサーバは返さない。 */ configTargets?: Record<string, boolean>; /** 設定の同期の種類ごとの状態（configKinds.ts）。サーバは 21 鍵を全部埋めて返す。PATCH は届いた鍵だけを替え、知らない鍵と取れない値は 400。読む側は `configKindModeOf` で引く。この項目を知らない古いサーバは返さない。 */ configKinds?: Record<import('./configKinds.ts').ConfigKindKey, import('./configKinds.ts').ConfigKindMode>; /** hangar が起動する claude に、区切りで Done か Paused を聞く段を足すか（既定は入り）。この項目を知らない古いサーバは返さないので、読む側は入りとして読む。 */ askStatusAtEnd?: boolean; /** 同じく、ターンの意図と短い手の説明を求める段を足すか（既定は入り）。読み方は askStatusAtEnd と同じ。 */ liveHints?: boolean; /** 同じく、利用者に見てほしい出力を出したとき notify_user で知らせる段を足すか（既定は入り）。読み方は askStatusAtEnd と同じ。 */ notifyUser?: boolean; /** 未読の数（サイドバー、ホーム、Dock のバッジ）を出すか（既定は入り）。 */ unreadBadge?: boolean; /** 未読が増えたとき、ウィンドウが裏なら OS の通知を出すか（既定は入り）。 */ unreadOs?: boolean; /** 未読が増えたとき、つないだスマホへ知らせるか（既定は入り）。 */ unreadPhone?: boolean; /** ほかの PC で動いている会話をサイドバーの「実行中」に出すか（既定は入り）。この項目を知らない古いサーバは返さないので入りとして読む。 */ sidebarOtherPcs?: boolean; /** 知らせ方の決まり（利用者の言葉と、出し先ごとの場面）。null は既定。あれば上の 3 つのスイッチより先に効く。読む側は `notifyRulesOf` で既定と古いスイッチを読み替える。この項目を知らない古いサーバは返さない。 */ notifyPreference?: import('./notifyPreference.ts').NotifyPreference | null; /** 新しいセッションのモデルのチップの初めの値。null は Claude Code の既定。プロジェクトの前回の値があれば、画面はそちらを先に使う。 */ defaultModel?: string | null; /** hangar が止まった会話を自動で Done にするか（既定は入り）。読み方は askStatusAtEnd と同じ。 */ autoDone?: boolean; /** 止まってから何日動きが無ければ Done にするか。0 はしない。この項目を知らない古いサーバは返さないので、読む側は 7 に寄せる。 */ autoDoneIdleDays?: import('./sessionState.ts').AutoDoneIdleDays; /** hangar が Done か Archived にした会話の Claude を、休みが続いたら止めるか（既定は入り）。読み方は askStatusAtEnd と同じ。 */ autoPark?: boolean; /** hangar が起動する claude を、スマホの Claude アプリや claude.ai/code から開けるようにするか（--remote-control、既定は入り）。claude.ai のログインのアカウントだけで効く。この項目を知らない古いサーバは返さないので、読む側は入りとして読む。 */ remoteControl?: boolean; nodePath: string | null; claudePath: string | null; /** codex の場所（ベータ）。空は PATH と既知の置き場から探す。この項目を知らない古いサーバは返さない。 */ codexPath?: string | null; /** opencode の場所（ベータ）。空は PATH と既知の置き場から探す。この項目を知らない古いサーバは返さない。 */ opencodePath?: string | null; /** 画面とサーバの文の言語。この項目を知らない古いサーバは返さないので、読む側は `languageOf` で既定の日本語に寄せる。 */ language?: import('./i18n/language.ts').Language; /** opencode を有効にするか（ベータ）。既定は切で、切のままなら opencode の入口はどこにも出さない。この項目を知らない古いサーバは返さないので、読む側は `opencodeEnabledOf` で切に寄せる。 */ opencodeEnabled?: boolean; /** hangar が起動する opencode のシステムプロンプトへの追記（既定は最小限）。読む側は `opencodeInjectionOf` で既定に寄せる。 */ opencodeInjection?: import('./opencodeCompat.ts').OpencodeInjection; /** シェルで打った opencode を hangar のセッションとして起こすか（既定は切、macOS と Linux だけ）。opencodeEnabled と両方が入りのときだけ、包みの本体に opencode() を書く。読む側は `opencodeInterceptOf` で切に寄せる。 */ opencodeIntercept?: boolean; /** hangar が起動する opencode に、許可のひな形（読むだけのコマンドのほかは shell を確認する）を重ねるか（既定は入り）。利用者の opencode.json に許可の規則があれば、入りでも重ねない。読む側は `opencodePermissionPresetOf` で入りに寄せる。 */ opencodePermissionPreset?: boolean; /** 起動前に LM Studio のモデルを載せる長さ（launchPrep.ts の LOCAL_CONTEXT_CHOICES）。読む側は `localContextOf` で既定の 64K に寄せる。 */ opencodeLocalContext?: number; /** 使っていないローカルのモデルを外すまでの分（launchPrep.ts の IDLE_UNLOAD_CHOICES、0 は外さない）。読む側は `idleUnloadOf` で既定の 5 分に寄せる。 */ opencodeIdleUnload?: number; /** 文脈の量の色の境目（トークン、contextGauge.ts）。これを超えると黄。読む側は `contextWarnTokensOf` で既定の 300000 に寄せる。この項目を知らない古いサーバは返さない。 */ contextWarnTokens?: number; /** 同じく、これを超えると赤。既定は 400000（`contextAlertTokensOf`）。 */ contextAlertTokens?: number; /** opencode の接続先ごとの準備のコマンド（providerPrep.ts）。この PC だけの設定で、同期しない。PATCH は届いた接続先だけを替え、null で外す。この項目を知らない古いサーバは返さない。 */ opencodeProviderPrep?: Record<string, import('./providerPrep.ts').ProviderPrep | null>; /** Codex を有効にするか（ベータ）。既定は切で、切のままなら Codex の入口はどこにも出さない。この項目を知らない古いサーバは返さないので、読む側は `codexEnabledOf` で切に寄せる。 */ codexEnabled?: boolean; /** シェルで打った codex を hangar のセッションとして起こすか（既定は切、macOS と Linux だけ）。codexEnabled と両方が入りのときだけ、包みの本体に codex() を書く。読む側は `codexInterceptOf` で切に寄せる。 */ codexIntercept?: boolean; /** hangar が起動する codex のシステムプロンプトへの追記（既定は最小限）。読む側は `codexInjectionOf` で既定に寄せる。 */ codexInjection?: import('./codexCompat.ts').CodexInjection; /** Claude Code の指示（CLAUDE.md）を Codex に渡すか（既定は入）。読む側は `codexShareOf` で寄せる。 */ codexShareInstructions?: boolean; /** Claude Code の MCP の登録を Codex に渡すか（既定は切）。 */ codexShareMcp?: boolean; /** 同じく opencode へ指示を渡すか（既定は入）。 */ opencodeShareInstructions?: boolean; /** 同じく opencode へ MCP を渡すか（既定は切）。 */ opencodeShareMcp?: boolean; /** ほかの PC の画面からの送信（文・答え・止める・再開して送る）を受けるか（既定は入り）。この PC だけの設定で、同期しない。読む側は `peerChatAcceptOf` で入りに寄せる。この項目を知らない古いサーバは返さない。 */ peerChatAcceptFromPeers?: boolean; /** スマホの会話のページからの送信（文・答え・中断）を受けるか（既定は入り）。この PC だけの設定で、同期しない。読む側は `phoneChatAcceptOf` で入りに寄せる。この項目を知らない古いサーバは返さない。 */ phoneChatAccept?: boolean; /** 外のできごと（GitHub などで会話を起こす機能）を使うか。この PC だけの設定で、同期しない。既定は切。読む側は `eventTriggerOf` で切に寄せる。この項目を知らない古いサーバは返さない。 */ eventTrigger?: boolean; /** AI の英語の返答と思考を、ローカルの PLaMo 翻訳で日本語にして見せるか。この PC だけの設定で、同期しない。既定は切。読む側は `translateEnglishOf` で切に寄せる。この項目を知らない古いサーバは返さない。 */ translateEnglish?: boolean; /** ホームの始める前の確認の翻訳の行で「使わない」を選んだか。この PC だけの設定で、同期しない。既定は偽。この項目を知らない古いサーバは返さない。 */ translateHintDeclined?: boolean; /** 統括（全セッションを統括する常駐の会話）の設定。この PC だけで、同期しない。PATCH は enabled、model、effort だけを受ける。この項目を知らない古いサーバは返さない。 */ orchestrator?: import('./orchestrator.ts').OrchestratorSetting; /** 統括が自分で許可してよい範囲（利用者の言葉と道具の名前）。この PC だけで、同期しない。null は既定（読み取りと検索だけ）。書くのは統括の set_permission_policy だけで、PATCH は受けない。この項目を知らない古いサーバは返さない。 */ permissionPolicy?: import('./permissionPolicy.ts').PermissionPolicy | null; /** 机の音声の設定（聞き方、人格）。この PC だけで、同期しない。PATCH は届いた項目だけを替える。この項目を知らない古いサーバは返さない。 */ voice?: import('./voice.ts').VoiceSetting };
+export type SettingsDto = { workspaceRoot: string; /** 利用者がフォルダの信頼に同意した作業フォルダ（hangar workspace set --trust）。いまの workspaceRoot と同じときだけ効く。作業フォルダを変えると空に戻る。この項目を知らない古いサーバは返さない。 */ trustedWorkspaceRoot?: string | null; claudeDir: string; tmuxPath: string | null; terminalApp: TerminalApp; /** エディタの選択（editor.ts）。0.4.0 までの codePath は、サーバが読むときに editor へ読み替える。 */ editor: import('./editor.ts').EditorSetting; /** 事後の要約を作るもの（0.6.0）。この項目を知らない古いサーバは返さないので、読む側は 'off' に揃える。 */ summaryEngine?: import('./summaryEngine.ts').SummaryEngine; /** 要約に claude -p を使うときのモデル。既定は haiku。 */ summaryClaudeModel?: string; summaryHourlyCap: number; /** 使わなくなった（承認は configKinds の確認で決まる）。移行が読むまで受け口を残す。 */ configApproval?: ConfigApproval; /** 設定の同期（作り直した実装）のスイッチ。切が既定。この項目を知らない古いサーバは返さないので、読む側は ConfigSyncDto.enabled を見る。 */ configBundleSync?: boolean; /** 使わなくなった（configKinds に移した）。移行が読むまで受け口を残す。旧：設定の同期の対象ごとの入切（対象名から真偽）。無い対象は切。PATCH は全体の置き換えで、知らない対象名と真偽でない値は捨てる。この項目を知らない古いサーバは返さない。 */ configTargets?: Record<string, boolean>; /** 設定の同期の種類ごとの状態（configKinds.ts）。サーバは 21 鍵を全部埋めて返す。PATCH は到着した鍵だけを替え、知らない鍵と取れない値は 400。読む側は `configKindModeOf` で引く。この項目を知らない古いサーバは返さない。 */ configKinds?: Record<import('./configKinds.ts').ConfigKindKey, import('./configKinds.ts').ConfigKindMode>; /** hangar が起動する claude に、区切りで Done か Paused を聞く段を足すか（既定は入り）。この項目を知らない古いサーバは返さないので、読む側は入りとして読む。 */ askStatusAtEnd?: boolean; /** 同じく、ターンの意図と短い手の説明を求める段を足すか（既定は入り）。読み方は askStatusAtEnd と同じ。 */ liveHints?: boolean; /** 同じく、利用者に見てほしい出力を出したとき notify_user で知らせる段を足すか（既定は入り）。読み方は askStatusAtEnd と同じ。 */ notifyUser?: boolean; /** 未読の数（サイドバー、ホーム、Dock のバッジ）を出すか（既定は入り）。 */ unreadBadge?: boolean; /** 未読が増えたとき、ウィンドウが裏なら OS の通知を出すか（既定は入り）。 */ unreadOs?: boolean; /** 未読が増えたとき、つないだスマホへ知らせるか（既定は入り）。 */ unreadPhone?: boolean; /** ほかの PC で動いている会話をサイドバーの「実行中」に出すか（既定は入り）。この項目を知らない古いサーバは返さないので入りとして読む。 */ sidebarOtherPcs?: boolean; /** 知らせ方の決まり（利用者の言葉と、出し先ごとの場面）。null は既定。あれば上の 3 つのスイッチより先に効く。読む側は `notifyRulesOf` で既定と古いスイッチを読み替える。この項目を知らない古いサーバは返さない。 */ notifyPreference?: import('./notifyPreference.ts').NotifyPreference | null; /** 新しいセッションのモデルのチップの初めの値。null は Claude Code の既定。プロジェクトの前回の値があれば、画面はそちらを先に使う。 */ defaultModel?: string | null; /** hangar が止まった会話を自動で Done にするか（既定は入り）。読み方は askStatusAtEnd と同じ。 */ autoDone?: boolean; /** 止まってから何日動きが無ければ Done にするか。0 はしない。この項目を知らない古いサーバは返さないので、読む側は 7 に揃える。 */ autoDoneIdleDays?: import('./sessionState.ts').AutoDoneIdleDays; /** hangar が Done か Archived にした会話の Claude を、休みが続いたら止めるか（既定は入り）。読み方は askStatusAtEnd と同じ。 */ autoPark?: boolean; /** hangar が起動する claude を、スマホの Claude アプリや claude.ai/code から開けるようにするか（--remote-control、既定は入り）。claude.ai のログインのアカウントだけで効く。この項目を知らない古いサーバは返さないので、読む側は入りとして読む。 */ remoteControl?: boolean; nodePath: string | null; claudePath: string | null; /** codex の場所（ベータ）。空は PATH と既知のディレクトリから探す。この項目を知らない古いサーバは返さない。 */ codexPath?: string | null; /** opencode の場所（ベータ）。空は PATH と既知のディレクトリから探す。この項目を知らない古いサーバは返さない。 */ opencodePath?: string | null; /** 画面とサーバの文の言語。この項目を知らない古いサーバは返さないので、読む側は `languageOf` で既定の日本語に揃える。 */ language?: import('./i18n/language.ts').Language; /** opencode を有効にするか（ベータ）。既定は切で、切のままなら opencode の入口はどこにも出さない。この項目を知らない古いサーバは返さないので、読む側は `opencodeEnabledOf` で切に揃える。 */ opencodeEnabled?: boolean; /** hangar が起動する opencode のシステムプロンプトへの追記（既定は最小限）。読む側は `opencodeInjectionOf` で既定に揃える。 */ opencodeInjection?: import('./opencodeCompat.ts').OpencodeInjection; /** シェルで打った opencode を hangar のセッションとして起動するか（既定は切、macOS と Linux だけ）。opencodeEnabled と両方が入りのときだけ、包みの本体に opencode() を書く。読む側は `opencodeInterceptOf` で切に揃える。 */ opencodeIntercept?: boolean; /** hangar が起動する opencode に、許可のひな形（読むだけのコマンドのほかは shell を確認する）を重ねるか（既定は入り）。利用者の opencode.json に許可の規則があれば、入りでも重ねない。読む側は `opencodePermissionPresetOf` で入りに揃える。 */ opencodePermissionPreset?: boolean; /** 起動前に LM Studio のモデルを載せる長さ（launchPrep.ts の LOCAL_CONTEXT_CHOICES）。読む側は `localContextOf` で既定の 64K に揃える。 */ opencodeLocalContext?: number; /** 使っていないローカルのモデルを外すまでの分（launchPrep.ts の IDLE_UNLOAD_CHOICES、0 は外さない）。読む側は `idleUnloadOf` で既定の 5 分に揃える。 */ opencodeIdleUnload?: number; /** 文脈の量の色の境目（トークン、contextGauge.ts）。これを超えると黄。読む側は `contextWarnTokensOf` で既定の 300000 に揃える。この項目を知らない古いサーバは返さない。 */ contextWarnTokens?: number; /** 同じく、これを超えると赤。既定は 400000（`contextAlertTokensOf`）。 */ contextAlertTokens?: number; /** opencode の接続先ごとの準備のコマンド（providerPrep.ts）。この PC だけの設定で、同期しない。PATCH は到着した接続先だけを替え、null で外す。この項目を知らない古いサーバは返さない。 */ opencodeProviderPrep?: Record<string, import('./providerPrep.ts').ProviderPrep | null>; /** Codex を有効にするか（ベータ）。既定は切で、切のままなら Codex の入口はどこにも出さない。この項目を知らない古いサーバは返さないので、読む側は `codexEnabledOf` で切に揃える。 */ codexEnabled?: boolean; /** シェルで打った codex を hangar のセッションとして起動するか（既定は切、macOS と Linux だけ）。codexEnabled と両方が入りのときだけ、包みの本体に codex() を書く。読む側は `codexInterceptOf` で切に揃える。 */ codexIntercept?: boolean; /** hangar が起動する codex のシステムプロンプトへの追記（既定は最小限）。読む側は `codexInjectionOf` で既定に揃える。 */ codexInjection?: import('./codexCompat.ts').CodexInjection; /** Claude Code の指示（CLAUDE.md）を Codex に渡すか（既定は入）。読む側は `codexShareOf` で揃える。 */ codexShareInstructions?: boolean; /** Claude Code の MCP の登録を Codex に渡すか（既定は切）。 */ codexShareMcp?: boolean; /** 同じく opencode へ指示を渡すか（既定は入）。 */ opencodeShareInstructions?: boolean; /** 同じく opencode へ MCP を渡すか（既定は切）。 */ opencodeShareMcp?: boolean; /** ほかの PC の画面からの送信（文・答え・止める・再開して送る）を受けるか（既定は入り）。この PC だけの設定で、同期しない。読む側は `peerChatAcceptOf` で入りに揃える。この項目を知らない古いサーバは返さない。 */ peerChatAcceptFromPeers?: boolean; /** スマホの会話のページからの送信（文・答え・中断）を受けるか（既定は入り）。この PC だけの設定で、同期しない。読む側は `phoneChatAcceptOf` で入りに揃える。この項目を知らない古いサーバは返さない。 */ phoneChatAccept?: boolean; /** 外のできごと（GitHub などで会話を起動する機能）を使うか。この PC だけの設定で、同期しない。既定は切。読む側は `eventTriggerOf` で切に揃える。この項目を知らない古いサーバは返さない。 */ eventTrigger?: boolean; /** AI の英語の返答と思考を、ローカルの PLaMo 翻訳で日本語にして見せるか。この PC だけの設定で、同期しない。既定は切。読む側は `translateEnglishOf` で切に揃える。この項目を知らない古いサーバは返さない。 */ translateEnglish?: boolean; /** ホームの始める前の確認の翻訳の行で「使わない」を選んだか。この PC だけの設定で、同期しない。既定は偽。この項目を知らない古いサーバは返さない。 */ translateHintDeclined?: boolean; /** 統括（全セッションを統括する常駐の会話）の設定。この PC だけで、同期しない。PATCH は enabled、model、effort だけを受ける。この項目を知らない古いサーバは返さない。 */ orchestrator?: import('./orchestrator.ts').OrchestratorSetting; /** 統括が自分で許可してよい範囲（利用者の言葉とツールの名前）。この PC だけで、同期しない。null は既定（読み取りと検索だけ）。書くのは統括の set_permission_policy だけで、PATCH は受けない。この項目を知らない古いサーバは返さない。 */ permissionPolicy?: import('./permissionPolicy.ts').PermissionPolicy | null; /** 机の音声の設定（聞き方、人格）。この PC だけで、同期しない。PATCH は受信した項目だけを替える。この項目を知らない古いサーバは返さない。 */ voice?: import('./voice.ts').VoiceSetting };
 /**
  * Claude Code の会話の保持期間。
  * source は値がどこで決まったかで、default はユーザー設定にキーが無い（既定の 30 日）ことを表す。
@@ -249,17 +249,17 @@ export type DeleteApprovalDto = { id: string; sessionId: string; title: string; 
 /**
  * 新規ダイアログの PC の選択（GET /api/peers）。ほかの PC 1 台につき 1 件で、自分は含めない。
  * state は起動を頼めるか。ready は頼める、offline はいま接続できない、outdated は hangar が古くこの機能を持たない、worker-outdated はクラウドの Worker が古くて送れない。
- * accounts は相手のアカウントの名前とログインの可否、agents は相手で起こせるエージェント、projects は相手に置き場があるプロジェクトの id。
+ * accounts は他の PC のアカウントの名前とログインの可否、agents は他の PC で起動できるエージェント、projects は他の PC に保存先があるプロジェクトの id。
  */
 export type PeerDeviceDto = {
   id: string; name: string; platform: string; state: 'ready' | 'offline' | 'outdated' | 'worker-outdated';
   accounts: { name: string; agent: string; loggedIn: boolean | null }[]; agents: string[]; projects: string[];
-  /** projects の各 id の、相手の PC での置き場（パス）。この PC に置き場の無いプロジェクトも、作成画面がこのパスで出す。この欄を知らない古いサーバは返さない。 */
+  /** projects の各 id の、他の PC での保存先（パス）。この PC に保存先の無いプロジェクトも、作成画面がこのパスで出す。この欄を知らない古いサーバは返さない。 */
   paths?: Record<string, string>;
-  /** 相手の opencode の選択肢（#698）。相手が opencode を起こせない、まだ一覧を取れていない、この欄を知らない古い版のときは省く。省いた PC では、作成画面はモデルのチップを出さない。 */
+  /** 他の PC の opencode の選択肢（#698）。他の PC が opencode を起動できない、まだ一覧を取れていない、この欄を知らない古い版のときは省く。省いた PC では、作成画面はモデルのチップを出さない。 */
   opencode?: import('./deviceStatus.ts').DeviceOpencodeStatus;
 };
-/** 画面から別の PC へ起動を頼む本体（POST /api/peer-launch）。人が選んだので承認は要らない（D8）。account は相手のアカウントの名前で、省けば相手の既定。 */
+/** 画面から別の PC へ起動を頼む本体（POST /api/peer-launch）。人が選んだので承認は要らない（D8）。account は他の PC のアカウントの名前で、省けば他の PC の既定。 */
 export type PeerLaunchBody = {
   device: string; projectId: string | null; scratch: boolean; agent: AgentKind; account?: string; permissionMode?: string; model?: string; effort?: string; mode?: string; autoApprove?: boolean; name?: string; prompt?: string;
 };
@@ -267,7 +267,7 @@ export type PeerLaunchBody = {
 export type PeerLaunchOutcomeDto = { status: 'requested'; requestId: string; device: string } | { status: 'refused'; reason: string; message: string };
 /** 画面から、ほかの PC で動いている会話の停止を頼む本体（POST /api/peer-stop）。止める先の PC は会話のロックで決める。答えは PeerLaunchOutcomeDto と同じ形。 */
 export type PeerStopBody = { sessionId: string };
-export type BootstrapDto = { /** 開いている SSH のシェルタブ（手元だけ）。この項目を知らない古いサーバは返さない。 */ remoteTabs?: import('./remoteShell.ts').RemoteTabDto[]; /** 別の PC ごとの上書きの Host 名（device id から Host 名）。 */ remoteHosts?: Record<string, string>; /** ほかの PC から来た文の、まだ渡していない預かり（会話の id ごと、古い順）。この項目を知らない古いサーバは返さないので、読む側は空として読む。 */ peerQueued?: Record<string, import('./peerChat.ts').PeerChatQueued[]>; /** この PC の会話の、いま出ている確認（会話の id ごと。peer/chat/host.ts の local.currentAsk）。この項目を知らない古いサーバは返さないので、読む側は空として読む。 */ peerAsks?: Record<string, import('./peerChat.ts').PeerChatAsk>; schedules: ScheduleDto[]; device: { id: string; name: string }; settings: SettingsDto; projects: ProjectDto[]; sessions: SessionDto[]; live: LiveSessionDto[]; runs: RunDto[]; tabs: TabDto[]; todos: TodoDto[]; artifacts: ArtifactDto[]; summaryPending: string[]; /** MCP の削除の依頼のうち、利用者の答えを待っているもの。 */ deleteApprovals: DeleteApprovalDto[]; index: IndexProgressDto; version: string; sync: SyncStatusBody; devices: DeviceDto[]; retention: RetentionDto | null; cloudUsage: CloudUsageDto | null; accounts: AccountsDto; /** 設定の同期（新しい実装）の状態。この項目を知らない古いサーバは返さない。 */ configSync?: ConfigSyncDto; /** サーバのホーム（os.homedir()）。画面はホームの下の置き場を ~ に縮めるときにだけ使う。 */ home: string; /** 中断の群（InterruptedDto）。 */ interrupted: InterruptedDto | null; /** 会話の件数の集計。 */ sessionCounts: import('./sessionList.ts').SessionCountsDto; /** 一覧の 1 ページ目（絞り込みなし、最近の 50 件）。2 回目の取得をせずに一覧を出すため。 */ firstPage: import('./sessionList.ts').ListPageDto };
+export type BootstrapDto = { /** 開いている SSH のシェルタブ（ローカルだけ）。この項目を知らない古いサーバは返さない。 */ remoteTabs?: import('./remoteShell.ts').RemoteTabDto[]; /** 別の PC ごとの上書きの Host 名（device id から Host 名）。 */ remoteHosts?: Record<string, string>; /** ほかの PC から来た文の、まだ渡していない保留（会話の id ごと、古い順）。この項目を知らない古いサーバは返さないので、読む側は空として読む。 */ peerQueued?: Record<string, import('./peerChat.ts').PeerChatQueued[]>; /** この PC の会話の、いま出ている確認（会話の id ごと。peer/chat/host.ts の local.currentAsk）。この項目を知らない古いサーバは返さないので、読む側は空として読む。 */ peerAsks?: Record<string, import('./peerChat.ts').PeerChatAsk>; schedules: ScheduleDto[]; device: { id: string; name: string }; settings: SettingsDto; projects: ProjectDto[]; sessions: SessionDto[]; live: LiveSessionDto[]; runs: RunDto[]; tabs: TabDto[]; todos: TodoDto[]; artifacts: ArtifactDto[]; summaryPending: string[]; /** MCP の削除の依頼のうち、利用者の答えを待っているもの。 */ deleteApprovals: DeleteApprovalDto[]; index: IndexProgressDto; version: string; sync: SyncStatusBody; devices: DeviceDto[]; retention: RetentionDto | null; cloudUsage: CloudUsageDto | null; accounts: AccountsDto; /** 設定の同期（新しい実装）の状態。この項目を知らない古いサーバは返さない。 */ configSync?: ConfigSyncDto; /** サーバのホーム（os.homedir()）。画面はホームの下のディレクトリを ~ に縮めるときにだけ使う。 */ home: string; /** 中断の群（InterruptedDto）。 */ interrupted: InterruptedDto | null; /** 会話の件数の集計。 */ sessionCounts: import('./sessionList.ts').SessionCountsDto; /** 一覧の 1 ページ目（絞り込みなし、最近の 50 件）。2 回目の取得をせずに一覧を出すため。 */ firstPage: import('./sessionList.ts').ListPageDto };
 export type EventsPageDto = { sessionId: string; events: TranscriptEvent[]; total: number; nextSeq: number | null };
 /**
  * 実行中のセッションの右ペインに出すライブの要約。サーバが主線とサブエージェントを読んで作る。
@@ -296,7 +296,7 @@ export type SearchHitDto = { sessionId: string; matchCount: number; snippets: { 
 export type HeadlessPageDto = { sessions: SessionDto[]; total: number };
 /**
  * 検索の結果。total は条件に合う全件の数で、hits は offset から limit 件だけを持つ。
- * sessions は rows=1 で求めたときだけ持ち、hits（と一覧の形の rows）の会話の行そのもの。手元に無い会話の行を出すために使う。
+ * sessions は rows=1 で求めたときだけ持ち、hits（と一覧の形の rows）の会話の行そのもの。ローカルに無い会話の行を出すために使う。
  * 当たった会話のうち一覧（bootstrap）に載らない非対話の会話（SessionDto.headless）の DTO も、ここに入る。画面は行を組むのにこれを使う。
  * 語も触ったファイルも無いときは一覧の形になる。hits はページの根の会話で、rows は根の下に子を深さ優先で並べたページの行（shared の ListPageDto）、
  * total は条件に合う行の数（子も 1 件）、roots は根の数（ページ送りはこの数で数える）である。一覧の形でないときは rows と roots を持たない。
@@ -304,8 +304,8 @@ export type HeadlessPageDto = { sessions: SessionDto[]; total: number };
 export type SearchResultDto = { hits: SearchHitDto[]; total: number; sessions?: SessionDto[]; rows?: import('./sessionList.ts').ListRowDto[]; roots?: number };
 /**
  * 場所の無いプロジェクトの扱い。
- * repoint の merge は、選んだフォルダがこの PC で別のプロジェクトの置き場になっているときに、そのプロジェクトへまとめること。
- * 付けずに送ると、サーバは 409（ProjectSameFolderDto）で相手を返す。
+ * repoint の merge は、選んだフォルダがこの PC で別のプロジェクトの保存先になっているときに、そのプロジェクトへまとめること。
+ * 付けずに送ると、サーバは 409（ProjectSameFolderDto）で競合するプロジェクトを返す。
  */
 export type ResolveAction = { kind: 'repoint'; path: string; merge?: boolean } | { kind: 'archive' } | { kind: 'unlink' };
 export type RunKind = 'start' | 'resume' | 'fork';
@@ -339,7 +339,7 @@ export type SessionFilesDto = { files: { path: string; edits: number; agentId: s
 export type TabDto = { id: string; runId: string; sessionId: string; kind: 'agent' | 'shell'; title: string; tmuxName: string; createdAt: number; closedAt: number | null };
 export type LaunchResultDto = { run: RunDto; sessionId: string; tabs: TabDto[] };
 
-/** statusline の payload から得た使用率。期間の値が無いときは null で、updatedAt は使用率が届いた時刻。 */
+/** statusline の payload から得た使用率。期間の値が無いときは null で、updatedAt は使用率が到着した時刻。 */
 export type RateWindowDto = { usedPercent: number; resetsAt: number | null };
 export type UsageDto = { fiveHour: RateWindowDto | null; sevenDay: RateWindowDto | null; updatedAt: number | null };
 /**
@@ -348,23 +348,23 @@ export type UsageDto = { fiveHour: RateWindowDto | null; sevenDay: RateWindowDto
  * 画面の切り替え（開いている会話のエージェントの枠を出す）はこの値を読む。
  */
 export type AgentUsageDto = UsageDto & { plan: string | null };
-/** エージェントごとの枠。値が 1 度も届いていないエージェントと、設定で切のエージェントは持たない。Claude の枠は AccountDto.usage のまま変えない。 */
+/** エージェントごとの枠。値が 1 度も到着していないエージェントと、設定で切のエージェントは持たない。Claude の枠は AccountDto.usage のまま変えない。 */
 export type AgentUsagesDto = { codex?: AgentUsageDto };
 /** `claude auth status --json` から読んだもの。hangar が認証について知るのはこれだけで、トークンは含まない。 */
 export type AccountAuthDto = { loggedIn: boolean; email: string | null; plan: string | null; orgName: string | null; checkedAt: number };
 /**
- * Claude Code のアカウント。置き場（CLAUDE_CONFIG_DIR）と 1 対 1 で、この PC の中だけにある。
- * primary は最初のアカウント（既定の置き場）で、消せない。
- * linkProblem は置き場のリンクが壊れている理由で、起動できるときは null。
+ * Claude Code のアカウント。ディレクトリ（CLAUDE_CONFIG_DIR）と 1 対 1 で、この PC の中だけにある。
+ * primary は最初のアカウント（既定のディレクトリ）で、消せない。
+ * linkProblem はディレクトリのリンクが壊れている理由で、起動できるときは null。
  */
 export type AccountDto = { id: string; name: string; dir: string; color: string; primary: boolean; auth: AccountAuthDto | null; usage: UsageDto; loginRunning: boolean; linkProblem: string | null;
   /** リンクの場所にあるファイルが共有側と中身が違い、選んで直せる項目の名前（GET /api/accounts/:id/link-conflicts で詳細）。ディレクトリや張れなかった項目は入れない。 */
   linkConflicts: string[];
-  /** ログイン中だけ持つ（Codex）。userCode と verificationUrl は確認コードの方法のとき。cancelledBy は後から始めたログインに取り消されたときの相手の名前。 */
+  /** ログイン中だけ持つ（Codex）。userCode と verificationUrl は確認コードの方法のとき。cancelledBy は後から始めたログインに取り消した側の名前。 */
   login?: { method: 'browser' | 'deviceCode'; userCode?: string; verificationUrl?: string; cancelledBy?: string } };
 /** 衝突したファイルの片側。text は 256KB を超えるか NUL を含むと null。 */
 export type LinkConflictSideDto = { text: string | null; mtimeMs: number; size: number };
-/** 衝突した 1 項目の両側（手元 = そのアカウントの置き場、共有 = 最初の置き場）。 */
+/** 衝突した 1 項目の両側（ローカル = そのアカウントのディレクトリ、共有 = 最初のディレクトリ）。 */
 export type LinkConflictDetailDto = { name: string; kind: 'file' | 'dir'; mine: LinkConflictSideDto; shared: LinkConflictSideDto };
 /** GET /api/accounts/:id/link-conflicts と GET /api/codex/accounts/:id/link-conflicts の答え。 */
 export type LinkConflictsDto = { accountId: string; agent: 'claude-code' | 'codex'; entries: LinkConflictDetailDto[] };
@@ -381,14 +381,14 @@ export type AccountsDto = { currentId: string; accounts: AccountDto[]; sessions:
   /** Claude 以外のエージェントの枠（AgentUsagesDto）。何も無ければ項目ごと付けない。この項目を知らない古いサーバは送らず、古い画面は読まない。 */
   agents?: AgentUsagesDto;
   /**
-   * 手元に無い名前の Claude のアカウントの使用率。キーはアカウントの名前で、ほかの PC が観測して共有表（account_usage）に書いた値である。
-   * ほかの PC の会話の顔が手元に無い名前のとき、計器をこの値で作る。行が無ければ項目ごと付けない。
+   * ローカルに無い名前の Claude のアカウントの使用率。キーはアカウントの名前で、ほかの PC が観測して共有表（account_usage）に書いた値である。
+   * ほかの PC の会話の顔がローカルに無い名前のとき、計器をこの値で作る。行が無ければ項目ごと付けない。
    */
   peerUsage?: Record<string, UsageDto> };
-/** 最初のアカウント（既定の置き場）の id。 */
+/** 最初のアカウント（既定のディレクトリ）の id。 */
 export const PRIMARY_ACCOUNT_ID = 'primary';
 /**
- * アカウントを足す前の確かめ（GET /api/accounts/preview）の答え。name と input は問いの写しで、画面は今の欄と合う答えだけを使う。
+ * アカウントを足す前の確かめ（GET /api/accounts/preview）の答え。name と input は問いのコピーで、画面は今の欄と合う答えだけを使う。
  * dir は使う場所の絶対パスで、input が空ならサーバが名前から作った候補（suggested が真）。
  * exists は場所が既にあるか、conflicts はリンクを張る名前に実ファイルや実フォルダがあるもの（触らずに残す）、registeredAs はその場所を使っている登録済みのアカウントの名前。
  */
@@ -404,7 +404,7 @@ export const ACCOUNT_LINK_GROUPS = [
   { key: 'history', entries: ['projects', 'history.jsonl', 'file-history', 'paste-cache', 'session-env', 'shell-snapshots', 'sessions', 'jobs'] },
 ] as const satisfies readonly { key: string; entries: readonly string[] }[];
 /**
- * Codex の 2 つ目以降の置き場で、最初の置き場（~/.codex）へのリンクにする項目の組。
+ * Codex の 2 つ目以降のディレクトリで、最初のディレクトリ（~/.codex）へのリンクにする項目の組。
  * 組の中身を合わせると、サーバのリンクの一覧（provider/codex/config/accountLinks.ts の CODEX_LINKED_ENTRIES）とちょうど同じになる（試験で見る）。
  */
 export const CODEX_ACCOUNT_LINK_GROUPS = [
@@ -449,7 +449,7 @@ export type NodeCheckDto = ToolCheckDto & { auto: boolean; found?: NodeBuildDto;
  * compat は Claude Code との互換の要約で、設定の互換の節と、始める前の確認の互換の行が読む。ずれの中身は GET /api/compat で取る。
  */
 export type ReadinessDto = {
-  tools: { tmux: ToolCheckDto; claude: ToolCheckDto; node: NodeCheckDto; /** git。設定の欄は無く、PATH と既知の置き場（Windows は Git for Windows の場所）から探す。この項目を知らない古いサーバは返さない。 */ git?: ToolCheckDto };
+  tools: { tmux: ToolCheckDto; claude: ToolCheckDto; node: NodeCheckDto; /** git。設定の欄は無く、PATH と既知のディレクトリ（Windows は Git for Windows の場所）から探す。この項目を知らない古いサーバは返さない。 */ git?: ToolCheckDto };
   /** 選んだエディタで開けるか。この項目を知らない古いサーバは返さない。 */
   editor?: { id: import('./editor.ts').EditorId; name: string | null; state: import('./editor.ts').EditorDetectState; path: string | null };
   workspace: { path: string; exists: boolean; projectCount: number };
@@ -499,7 +499,7 @@ export type PromoteResultDto = { project: ProjectDto; session: SessionDto; moved
  * プロジェクトを作る場所。newDir は新しいフォルダを作り、dir は既存のディレクトリを登録する。
  * newDir の parent は作る場所で、省けば設定の作成場所（workspaceRoot）の下に作る。作成場所は任意なので、空のときは画面が Finder で選ばせて parent に入れる。
  * dir の allowNested は、登録済みのプロジェクトの下のフォルダを別のプロジェクトにすることの明示で、無ければサーバは 409（ProjectNestedDto）で断る。
- * dir の linkTo は、ほかの PC から届いたプロジェクトの id で、渡すと新しく作らずにそのプロジェクトのこの PC の場所にする（名前は変えない）。
+ * dir の linkTo は、ほかの PC から受信したプロジェクトの id で、渡すと新しく作らずにそのプロジェクトのこの PC の場所にする（名前は変えない）。
  */
 export type ProjectPlace = { kind: 'newDir'; name: string; gitInit: boolean; parent?: string } | { kind: 'dir'; path: string; name?: string; allowNested?: boolean; linkTo?: string };
 /**
@@ -543,7 +543,7 @@ export type FolderCandidateHintsDto = {
 export type FolderCandidatesDto = { candidates: FolderCandidateDto[]; suggestedRoot: string | null; unassignedTotal?: number; workspaceRoot?: string | null };
 /**
  * まとめて登録の 1 行の結果（2026-10-15）。
- * status は added（新しく登録した。試しなら登録する）、already（登録済み。失敗ではない）、linked（ほかの PC から届いたプロジェクトへ結び付けた）、
+ * status は added（新しく登録した。試しなら登録する）、already（登録済み。失敗ではない）、linked（ほかの PC から受信したプロジェクトへ結び付けた）、
  * nested（登録済みのプロジェクトの下なので断った。enclosing が包むプロジェクト）、error（そのほかの理由で断った。error が理由）である。
  * name は登録する名前、sessionCount はその場で紐づく未分類の会話の数、restored はアーカイブから戻すことである。
  */
@@ -583,14 +583,14 @@ export type WorkspaceRootPreviewDto = { dryRun: true; workspaceRoot: string; pre
 /**
  * 作業フォルダの信頼（POST /api/workspace/trust）の結果。
  * dirs は信頼済みにするフォルダ（作業フォルダと、直下の git のリポジトリ）。
- * files は書く先（登録したアカウントごとの .claude.json）で、added は新しく信頼済みにした（dryRun ならする）鍵、missing はファイル（か置き場のフォルダ）が無くて書かなかったこと、error はそのファイルだけの失敗である。
+ * files は書く先（登録したアカウントごとの .claude.json）で、added は新しく信頼済みにした（dryRun ならする）鍵、missing はファイル（かディレクトリのフォルダ）が無くて書かなかったこと、error はそのファイルだけの失敗である。
  * consentRecorded は同意を設定に残したか（本番は書き込みが全部失敗しても残す。以後の起動で書くため）。試しは false。
  * note は、同意を残したときに利用者へ見せる 1 文（書けなかった分も含め、次の書き込みは起動のときに行う）。
  */
 export type WorkspaceTrustDto = { dryRun: boolean; workspaceRoot: string; dirs: string[]; files: { file: string; added: string[]; missing: boolean; error?: string }[]; consentRecorded?: boolean; note?: string };
 /**
  * まとめて登録の 1 行（POST /api/workspace/register の items）。
- * linkTo はほかの PC から届いたプロジェクトの id で、渡すと新しく作らずにそのプロジェクトのこの PC の場所にする。省けば新しく作る。
+ * linkTo はほかの PC から受信したプロジェクトの id で、渡すと新しく作らずにそのプロジェクトのこの PC の場所にする。省けば新しく作る。
  * allowNested は、登録済みのプロジェクトの下のフォルダを別のプロジェクトにすることを明示する。無ければ、その行は失敗に入る。
  */
 export type FolderRegisterItem = { path: string; linkTo?: string; allowNested?: boolean };
@@ -599,7 +599,7 @@ export type ProjectRefDto = { projectId: string; name: string };
 /** フォルダを下に持つ、この PC のプロジェクト（いちばん深いもの）。path はそのプロジェクトのこの PC の場所である。 */
 export type EnclosingProjectDto = ProjectRefDto & { path: string };
 /**
- * フォルダと結び付く、この PC に場所の無いプロジェクト（ほかの PC から届いたもの、この PC で場所が見つからなくなったもの）。
+ * フォルダと結び付く、この PC に場所の無いプロジェクト（ほかの PC から受信したもの、この PC で場所が見つからなくなったもの）。
  * match は一致の強さで、remote は git の remote が同じ（強い一致）、name は名前が同じで remote が食い違わない（弱い一致）。
  * remote はそのプロジェクトの remote（正規化した形、例 `github.com/owner/repo`）。
  * deviceName と previousPath は、そのプロジェクトの場所を持つ PC の名前とそこでのパス。この PC で見つからなくなったものは、deviceName が null で previousPath がこの PC の前のパスである。分からなければ null。
@@ -648,17 +648,17 @@ export type SummarizerTestDto = { ok: true; id: SummarizerId; ms: number; summar
  * heartbeatAt は、同期の版 6 からその PC の最終接続（この PC の時計）で、知らなければ run の行の heartbeat_at である。名前は版 5 までのまま。
  * live・liveAt・reason は、その run の PC が見ている状態（作業中、入力待ち、休み）と、その状態になった時刻（その PC の時計）、止まっている理由である。
  * aside は、本体は入力を受け付けていて裏の作業だけが動いている印（run の行の live_aside、LiveAsideDto）で、busy の間だけ付く。
- * run の行の live_status・live_at・live_reason・live_aside を写したもので、未知なら null。古いサーバは返さないので、読む側は null として読む。
+ * run の行の live_status・live_at・live_reason・live_aside をコピーしたもので、未知なら null。古いサーバは返さないので、読む側は null として読む。
  */
 export type SessionLockDto = { deviceId: string; deviceName: string; runId: string; heartbeatAt: number; stale: boolean; live?: LiveStatus | null; liveAt?: number | null; reason?: StopReason | null; aside?: LiveAsideDto | null };
 /**
  * 「この PC で再開」が、ほかの PC で動いている会話を止めて引き継ぐ流れ（server/src/sync/takeover.ts）。
- * asking は頼みを書いて送っている間、waiting は相手の応答を待っている間、receiving は相手が止まったあと本文が降りきるのを待っている間である。
+ * asking は頼みを書いて送っている間、waiting は他の PC の応答を待っている間、receiving は他の PC が止まったあと本文がダウンロードし終えるのを待っている間である。
  * ready は引き継げる、timeout は打ち切り（TAKEOVER_TIMEOUT_MS）または頼みを運べない、cancelled は取り下げである。
  */
 export type TakeoverStage = 'asking' | 'waiting' | 'receiving' | 'ready' | 'timeout' | 'cancelled';
 export type TakeoverDto = { sessionId: string; deviceName: string; stage: TakeoverStage; startedAt: number; deadline: number };
-/** 相手の応答を待つ長さ。「もう少し待つ」はその時点から同じ長さを足す。 */
+/** 他の PC の応答を待つ長さ。「もう少し待つ」はその時点から同じ長さを足す。 */
 export const TAKEOVER_TIMEOUT_MS = 90_000;
 /** 生きたロックのある会話を、頼まずに「この PC で再開」しようとして断られたときの本文（409）。 */
 export type TakeoverLockedDto = { error: string; code: 'locked' };
@@ -693,8 +693,8 @@ export type SyncStateKind = 'off' | 'idle' | 'pushing' | 'pulling' | 'paused' | 
  */
 export type SyncStatusDto = { state: SyncStateKind; paused: boolean; url: string | null; lastPushAt: number | null; lastPullAt: number | null; pending: number; error: string | null; deviceCount: number; limitedUntil: number | null; revoked?: boolean; legacyConfig?: boolean; workerCompat?: number | null; creator?: boolean; workerBlocked?: { need: number | null } };
 /**
- * 降ろすのを諦めた本文。key は雲の中の鍵、attempts は試した回数、message は最後の理由。
- * 載るのは降ろす側（RemotePuller）の諦めだけである。
+ * ダウンロードするのを諦めた本文。key は雲の中の鍵、attempts は試した回数、message は最後の理由。
+ * 載るのはダウンロードする側（RemotePuller）の諦めだけである。
  * 上げる側の諦めは TranscriptUploader が sync_state に残していて、ここには出てこない。
  */
 export type SyncSkippedDto = { key: string; attempts: number; message: string };
@@ -709,10 +709,10 @@ export type SyncDiskShortDto = { sessions: number; needBytes: number; freeBytes:
  * 諦めた本文を覚えているのは RemotePuller で、取り残しを数えられるのは TranscriptUploader だけである。
  * そこで、配るところで添える。HTTP の応答（bootstrap と /sync/status と /sync/now と /sync/pause）も、
  * websocket の sync.status も、同じ付録を運ぶ。片方だけにすると、画面の件数が古いまま貼り付く。
- * sweepPending は、これから上がる本文の件数である。
+ * sweepPending は、今後上がる本文の件数である。
  * 消したセッションの本文と、上げるのを諦めた本文は入らない（諦めた本文は skipped として別に出るので、入れると二重に数える）。
  * 数えられないときは null になる（同期を設定していない端末）。
- * oncePass は、一時停止のまま利用者が「今すぐ同期」で頼んだ 1 巡の最中かどうかである。
+ * oncePass は、一時停止のまま利用者が「今すぐ同期」で頼んだ 1 周の最中かどうかである。
  * そのあいだも state は paused のままなので、進んでいることはこの印でしか分からない。
  */
 export type SyncDetailDto = {
@@ -759,7 +759,7 @@ export type MobilePairingDto =
   | { state: 'rate-limited' };
 /**
  * QR を出している間に設定の画面が見る口（GET /api/sync/mobile-pairing/:pairId）。
- * paired は、その券で接続し、PC が keybox を置き終えたスマホ。まだなら null。サーバーは手元の覚えだけを返し、Worker には問い合わせない。
+ * paired は、その券で接続し、PC が keybox を置き終えたスマホ。まだなら null。サーバーはローカルの記録だけを返し、Worker には問い合わせない。
  */
 export type MobilePairedDto = { paired: { id: string; name: string } | null };
 /** shell はその端末の包み方（hangar shell install）の状態。まだ知らせてこない古い版の端末は null になる。 */
@@ -780,7 +780,7 @@ export type ConfigItemKind = 'claude-md' | 'settings' | 'keybindings' | 'skills'
   | 'claude-mcp' | 'claude-hooks' | 'claude-statusline' | 'plugins' | 'codex-file' | 'codex-config' | 'codex-mcp' | 'opencode-file' | 'opencode-config' | 'opencode-cli' | 'opencode-mcp' | 'agents-skills' | 'hangar-pref';
 /** 実行の印。hooks はフロントマターの hooks、shell は本文のコマンド実行（`!`）、script は skills の下の本文でないファイル。 */
 export type ConfigExecMark = 'hooks' | 'shell' | 'script';
-/** 他の PC から届いた skills、commands、agents の承認の仕方。each は項目ごとに毎回、auto は自動。 */
+/** 他の PC から受信した skills、commands、agents の承認の仕方。each は項目ごとに毎回、auto は自動。 */
 export type ConfigApproval = 'each' | 'auto';
 /** settings.json の鍵を運ばない理由。 */
 export type ConfigDropReason = 'execution' | 'path' | 'auth' | 'machine' | 'unknown';
@@ -796,11 +796,11 @@ export type ConfigOutgoingDto = {
   unknownKeyCount?: number;
   lastSentAt: number | null;
 };
-/** 届いた変更の操作。conflict は手元と相手の両方が変えた（または片方が消した）もの。 */
+/** 受信した変更の操作。conflict はローカルと他の PC の両方が変えた（または片方が消した）もの。 */
 export type ConfigInboxOp = 'create' | 'overwrite' | 'delete' | 'conflict';
-/** 適用できない理由。no-project は、そのプロジェクトがこの PC に無いメモリ。local-blocked は、手元に同名のものがあるが運べない（リンク、大きすぎる、読めない、件数の上限）ので、黙って上書きしない。 */
+/** 適用できない理由。no-project は、そのプロジェクトがこの PC に無いメモリ。local-blocked は、ローカルに同名のものがあるが運べない（リンク、大きすぎる、読めない、件数の上限）ので、黙って上書きしない。 */
 /**
- * 届いた項目をこの PC に書けない理由。no-project は対応するプロジェクトが無い、local-blocked は手元の同名のものが運べない。
+ * 受信した項目をこの PC に書けない理由。no-project は対応するプロジェクトが無い、local-blocked はローカルの同名のものが運べない。
  * other-os は送り手と OS が違う（フックとステータス行）、outside-claude はフックが `~/.claude` の外を指す、hangar-wrapper は Hangar の包みを指す、
  * local-marketplace はプラグインの配布元が送り手の PC のフォルダを指す、command-missing は MCP の起動するコマンドがこの PC に無い、
  * marketplace-missing は Codex のプラグインの配布元（`[marketplaces.*]` と plugins/cache）がこの PC に無い。
@@ -819,32 +819,32 @@ export type ConfigInboxItemDto = {
 };
 /**
  * 書き戻しの入れ物 1 つの、適用内容の確認に出す場所。name は入れ物の名前（claude、claude-mcp、codex、codex-mcp、opencode、opencode-mcp、agents-skills、hangar）。
- * dir は書き込み先、backup は控えの世代の置き場（末尾に区切りを付ける）で、どちらも利用者のホームの下なら `~` で始めた表示用の形。控えを取らない入れ物（hangar）は backup が null。
+ * dir は書き込み先、backup は控えの世代の保存先（末尾に区切りを付ける）で、どちらも利用者のホームの下なら `~` で始めた表示用の形。控えを取らない入れ物（hangar）は backup が null。
  */
 export type ConfigStoreDto = { name: string; dir: string; backup: string | null };
-/** stores と backupsRoot（控えの世代の置き場の親、表示用の形）は適用内容の確認の説明文に使う。この項目を知らない古いサーバは返さない。 */
+/** stores と backupsRoot（控えの世代の保存先の親、表示用の形）は適用内容の確認の説明文に使う。この項目を知らない古いサーバは返さない。 */
 export type ConfigInboxDto = { items: ConfigInboxItemDto[]; approval: ConfigApproval; stores?: ConfigStoreDto[]; backupsRoot?: string };
 export type ConfigConflictSideDto = { deviceName: string; at: number | null; size: number };
-export type ConfigConflictDto = { id: string; kind: ConfigItemKind; label: string; marks: ConfigExecMark[]; local: ConfigConflictSideDto | null; remote: ConfigConflictSideDto | null; /** 手元から相手への差分。 */ diff: RetentionPreviewLine[] };
+export type ConfigConflictDto = { id: string; kind: ConfigItemKind; label: string; marks: ConfigExecMark[]; local: ConfigConflictSideDto | null; remote: ConfigConflictSideDto | null; /** ローカルから他の PC への差分。 */ diff: RetentionPreviewLine[] };
 export type ConfigUnsentKind = 'permission-rule' | 'secret' | 'unknown-key';
 export type ConfigUnsentItemDto = { id: string; kind: ConfigUnsentKind; itemId: string; label: string; reason: string; allowed: boolean };
 export type ConfigUnsentDto = { items: ConfigUnsentItemDto[] };
 /** target は世代の対象（claude、codex、opencode、agents-skills など）。この項目を知らない古いサーバは返さないので、読む側は省かれたら claude として読む。 */
 export type ConfigBackupGenerationDto = { name: string; at: number | null; files: number; target?: string };
 export type ConfigBackupsDto = { generations: ConfigBackupGenerationDto[] };
-/** 承認の選択 1 件。take が remote なら相手の中身を採り、mine なら手元を採る（手元は書き換えず、基準だけを進める）。 */
+/** 承認の選択 1 件。take が remote なら他の PC の中身を採り、mine ならローカルを採る（ローカルは書き換えず、基準だけを進める）。 */
 export type ConfigApplyOrderEntryIn = { id: string; take?: 'remote' | 'mine' };
 export type ConfigApplyOrderItemDto = {
   id: string; kind: ConfigItemKind; op: ConfigInboxOp; take: 'remote' | 'mine'; fromDeviceId: string; sha256: string; /** 書き込み先。ファイルは設定の入れ物からの相対パス、settings は `settings.json#<鍵>`。 */ target: string;
   /**
-   * 手元と相手を合わせた中身の指紋（メモリの索引 MEMORY.md の競合を、サーバが自動で行の和にしたときだけ）。
-   * 中身は hangar の置き場（claude-config/merged/<指紋>）にあり、書くのはこの中身で、基準は相手の指紋（sha256）へ進める。
+   * ローカルと他の PC を合わせた中身の指紋（メモリの索引 MEMORY.md の競合を、サーバが自動で行の和にしたときだけ）。
+   * 中身は hangar の保存先（claude-config/merged/<指紋>）にあり、書くのはこの中身で、基準は他の PC の指紋（sha256）へ進める。
    */
   merged?: string;
 };
 /** 適用の指示書。サーバは ~/.claude に書かず、Rust 側の命令と hangar config apply が読む。 */
 export type ConfigApplyOrderDto = { createdAt: number; items: ConfigApplyOrderItemDto[] };
-/** 設定の入れ物を管理している道具（SPEC 8 章）。表示のためだけで、同期は止めない。 */
+/** 設定の入れ物を管理しているツール（SPEC 8 章）。表示のためだけで、同期は止めない。 */
 export type ConfigVcsTool = 'git' | 'chezmoi' | 'yadm' | 'stow';
 /** 入れ物ごとの検出。tools が空の入れ物は載せない。 */
 export type ConfigVcsDto = { target: string; tools: ConfigVcsTool[] };
@@ -852,7 +852,7 @@ export type ConfigVcsDto = { target: string; tools: ConfigVcsTool[] };
 export type ConfigNoticeDto = { target: string; code: 'both-json-jsonc' };
 export type ConfigSyncDto = {
   enabled: boolean;
-  /** スイッチは入っているが、Worker がまだ束の行を知る版に届いていないので、送っていない（Worker の更新待ち）。Worker の版がまだ分からないあいだは偽。 */
+  /** スイッチは入っているが、Worker がまだ束の行を知る版に到達していないので、送っていない（Worker の更新待ち）。Worker の版がまだ分からないあいだは偽。 */
   workerPending: boolean;
   approval: ConfigApproval;
   /** 適用できる変更の数（競合と保留を除く）。 */
@@ -866,7 +866,7 @@ export type ConfigSyncDto = {
   backups: number;
   applyOrder: { count: number; createdAt: number } | null;
   lastSentAt: number | null;
-  /** 入れ物が git や dotfiles の道具で管理されているか（対象ごと、管理されているものだけ。印が無ければ欄ごと省く）。この項目を知らない古いサーバは返さないので、読む側は空として読む。 */
+  /** 入れ物が git や dotfiles のツールで管理されているか（対象ごと、管理されているものだけ。印が無ければ欄ごと省く）。この項目を知らない古いサーバは返さないので、読む側は空として読む。 */
   vcs?: ConfigVcsDto[];
   /** 対象ごとの知らせ。無ければ欄ごと省く。 */
   notices?: ConfigNoticeDto[];
@@ -884,11 +884,11 @@ export type ConfigSyncDto = {
   lastAutoError?: { at: number; message: string } | null;
 };
 /** 適用の履歴の 1 項目。 */
-/** 履歴の項目の操作。merge は、競合を手元と相手の行の和で解いたもの（メモリの索引）。 */
+/** 履歴の項目の操作。merge は、競合をローカルと他の PC の行の和で解いたもの（メモリの索引）。 */
 export type ConfigHistoryOp = ConfigInboxOp | 'merge';
 export type ConfigHistoryItemDto = { id: string; kind: ConfigItemKind; label: string; op: ConfigHistoryOp; /** いま 1 項目だけ戻せるか（控えの世代が残っていて、戻し済みでなく、戻し方がある項目）。hangar の好みは控えが無いので偽。サーバが dto を作るときに足す。この項目を知らない古いサーバは返さない。 */ restorable?: boolean };
 /**
- * 適用の履歴の 1 回（config_history の 1 行）。mode は auto（届いた束をサーバが適用した）か manual（人が Rust 側の命令や hangar config apply で適用した）。
+ * 適用の履歴の 1 回（config_history の 1 行）。mode は auto（到着した束をサーバが適用した）か manual（人が Rust 側の命令や hangar config apply で適用した）。
  * generations は対象ごとの控えの世代名で、undone はあとから戻した項目の id。fromDeviceId は項目の元の端末で、元が 1 つでなければ null。
  */
 export type ConfigHistoryDto = {
@@ -935,17 +935,17 @@ export type ResumeHerePlanDto = {
    * createsFolder は、そのフォルダを再開の前に作るか（ほかの PC のクイックセッションを quick-sessions/<元のフォルダ名> で再開するとき）。古いサーバは送らない。
    */
   to: { deviceName: string | null; platform: string | null; path: string | null; createsFolder?: boolean };
-  /** この PC のトランスクリプトをほかの PC の写しで置き換えるとき（ResumeHereReplaceDto）。手元に無いか、手元の方が大きいか同じなら null。 */
+  /** この PC のトランスクリプトをほかの PC のコピーで置き換えるとき（ResumeHereReplaceDto）。ローカルに無いか、ローカルの方が大きいか同じなら null。 */
   replace: ResumeHereReplaceDto | null;
   /**
-   * ほかの PC の run が生きているとき（応答が途絶えたものを含む）。確認の 1 枚が、停止して引き継ぐか、応答のない相手を引き継ぐかを決める。
-   * 相手が作業中かどうかは共有しないので載せない。生きた run が無ければ null。
+   * ほかの PC の run が生きているとき（応答が途絶えたものを含む）。確認の 1 枚が、停止して引き継ぐか、応答のない他の PC を引き継ぐかを決める。
+   * 他の PC が作業中かどうかは共有しないので載せない。生きた run が無ければ null。
    */
   lock: { deviceName: string; stale: boolean; heartbeatAt: number } | null;
 };
 /**
- * 「この PC で再開」で、手元のトランスクリプトを置き換えること（A → B → A と戻ったとき）。
- * ahead は手元がほかの PC の写しの先頭部分（ほかの PC がこの続きを進めた）、diverged は先頭部分でない（この PC でも別の続きを進めた）。
+ * 「この PC で再開」で、ローカルのトランスクリプトを置き換えること（A → B → A と戻ったとき）。
+ * ahead はローカルがほかの PC のコピーの先頭部分（ほかの PC がこの続きを進めた）、diverged は先頭部分でない（この PC でも別の続きを進めた）。
  * どちらも置き換える前に控えを取る。確認の 1 枚が 1 行で言い、承認は上書きつきで送る。
  */
 export type ResumeHereReplaceDto = { kind: 'ahead' | 'diverged'; localSize: number; remoteSize: number };

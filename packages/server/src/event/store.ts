@@ -5,8 +5,8 @@ import { MessageError, msg } from '../i18n/message.ts';
 import { sessionTitleOf } from '../mobile/feed.ts';
 
 /**
- * 外のできごとで動く結び付けと、その実行の履歴、PR の持ち主（#563）。
- * 手元だけの表で同期しない。
+ * 外のできごとで動く結び付けと、その実行の履歴、PR の所有者（#563）。
+ * ローカルだけの表で同期しない。
  * 秘密（受け箱の秘密鍵と GitHub の webhook の秘密の値）は表にだけ置く。
  * DTO には出さず、引き取る側の行（BindingRow）でだけ読める。
  * 画面への配信（表の知らせ）は、画面の道を作る後続の作業でつなぐ。
@@ -112,7 +112,7 @@ export function setBindingInbox(db: Db, id: string, o: { inboxId: string; inboxP
 }
 
 /**
- * 後片付けを預かっている受け箱。
+ * 後片付けを保留している受け箱。
  * repo を渡すと、その repo の分だけ。
  */
 export type HookOrphan = { inboxId: string; repo: string | null; webhookId: number | null };
@@ -164,11 +164,11 @@ export function countDrafts(db: Db): number {
 /**
  * 作る。
  * 下書きでない結び付けが上限を越えるときは断る。
- * 起こす結び付けには 30 日の期限を付ける。
+ * 起動する結び付けには 30 日の期限を付ける。
  */
 export function createBinding(db: Db, input: BindingInput, now: number): EventBindingDto {
   // 上限は下書きでない結び付けを数える。
-  // 下書きは MCP の道具が別の上限で止める。
+  // 下書きは MCP のツールが別の上限で止める。
   if ((input.state ?? 'draft') !== 'draft' && countBindings(db) >= EVENT_BINDINGS_MAX) throw new MessageError(msg('schedules.event.error.max', { max: EVENT_BINDINGS_MAX }));
   const id = randomUUID();
   const expiresAt = input.action.kind === 'wake' ? now + WAKE_BINDING_TTL_MS : null;
@@ -184,10 +184,10 @@ const STATES: readonly EventBindingState[] = ['draft', 'active', 'held', 'error'
 /**
  * 変える。
  * 動きを変えたときは、期限も決め直す。
- * 起こす結び付けだけが 30 日の期限を持つ。
- * 送る、作るから起こすへ変えたら、いまから 30 日。
- * 起こすから別の動きへ変えたら期限を外す。
- * 起こすから起こすへは元の期限のまま。
+ * 起動する結び付けだけが 30 日の期限を持つ。
+ * 送る、作るから起動するへ変えたら、いまから 30 日。
+ * 起動するから別の動きへ変えたら期限を外す。
+ * 起動するから起動するへは元の期限のまま。
  */
 export function updateBinding(db: Db, id: string, p: BindingPatch, now: number = Date.now()): EventBindingDto {
   const r = bindingRow(db, id);
@@ -215,9 +215,9 @@ function remove(db: Db, id: string, now: number): boolean {
 }
 
 /**
- * 受け箱を使う最後の結び付けが消えたとき、その受け箱と webhook の後片付けを預かる。
+ * 受け箱を使う最後の結び付けが消えたとき、その受け箱と webhook の後片付けを保留する。
  * 同じ受け箱を使う結び付けがまだ残っていれば、何もしない。
- * まだ受け箱を持たない結び付け（inbox_id が空）にも預かるものは無い。
+ * まだ受け箱を持たない結び付け（inbox_id が空）にも保留するものは無い。
  */
 function leaveOrphan(db: Db, r: BindingDbRow, now: number): void {
   if (!r.inbox_id) return;
@@ -287,9 +287,9 @@ export function finishEventRun(db: Db, runId: string, o: { now: number; result: 
 }
 
 /**
- * 届いた荷物の x-github-delivery を覚える。
+ * 到着した荷物の x-github-delivery を覚える。
  * 初めて見たなら true、再送なら false。
- * 受け箱は荷物を 7 日しか預からないので、それより古い覚えは落とす。
+ * 受け箱は荷物を 7 日しか保持しないので、それより古い覚えは落とす。
  */
 export function markDelivery(db: Db, bindingId: string, deliveryId: string, now: number): boolean {
   return db.transaction(() => {
@@ -299,7 +299,7 @@ export function markDelivery(db: Db, bindingId: string, deliveryId: string, now:
 }
 
 /**
- * 届いた荷物の x-github-delivery を、覚えずに見る。
+ * 到着した荷物の x-github-delivery を、覚えずに見る。
  * 覚えているなら true。
  * 覚えるのは markDelivery（渡し終えてから）。
  */

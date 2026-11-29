@@ -5,19 +5,19 @@ import { addUnread, noteUnreadReady, onUnread, type NotifyTarget, type UnreadMet
 import { isViewing } from './viewing.ts';
 
 /**
- * notify_user の知らせを、そのターンが終わるまで預かる（2026-11-05、未読の数も 2026-11-11）。
+ * notify_user の知らせを、そのターンが終わるまで保留する（2026-11-05、未読の数も 2026-11-11）。
  *
  * エージェントは、最後の返答を書く前に notify_user を呼ぶ（起動時の指示がそう頼む）。
  * 呼ばれた時点で出すと、知らせを見て開いても、返答がまだ書かれていない。
- * そこで done と ask は、その会話の登録が作業中（busy、または許可待ち）を抜けるまで預かり、抜けたら出す。
+ * そこで done と ask は、その会話の登録が作業中（busy、または許可待ち）を抜けるまで保留、抜けたら出す。
  * 抜けるのは、返答を書き終えて入力を待つとき（idle、問いの waiting）、本体が入力を受け付けていて裏だけが動くとき（aside）、run が居なくなったときである。
  * 許可待ちでは出さない。返答はまだ途中で、許可の通知は別に出るからである。
  * progress は途中の報告なので、預からずにすぐ出す（利用者が 2026-11-05 に選んだ）。
- * 未読の数は、書いた側（notifyUserTool）が unreadHeld の印を付けて渡したときだけ預かり、抜けたときに 1 つ積む。
+ * 未読の数は、書いた側（notifyUserTool）が unreadHeld の印を付けて渡したときだけ保留、抜けたときに 1 つ積む。
  * 同じターンに何度呼ばれても、返答は 1 つなので 1 つだけ積む。
  */
 
-/** 預かっている知らせ。同じ会話の分は 1 つにまとめ、本文は最後のもの、出し先は合わせたものにする。unread は未読の数を積む番がこちらにあること。 */
+/** 保留している知らせ。同じ会話の分は 1 つにまとめ、本文は最後のもの、出し先は合わせたものにする。unread は未読の数を積む番がこちらにあること。 */
 type Held = { text: string; sent: Set<NotifyTarget>; unread: boolean; count: number; meta: UnreadMeta };
 
 export type UnreadHoldDeps = {
@@ -47,18 +47,18 @@ export class UnreadHold {
 
   constructor(private readonly deps: UnreadHoldDeps) {}
 
-  /** notify_user の知らせ（onUnread）を聞き始める。戻り値を呼ぶと外す。前のサーバが預かったまま止まった分は表から読み戻す。 */
+  /** notify_user の知らせ（onUnread）を聞き始める。戻り値を呼ぶと外す。前のサーバが保留したまま止まった分は表から読み戻す。 */
   start(): () => void {
     this.restore();
     return onUnread((sessionId, text, count, sent, meta) => this.take(sessionId, text, count, sent, meta));
   }
 
-  /** 預かっている会話があるか。 */
+  /** 保留している会話があるか。 */
   pending(): boolean {
     return this.held.size > 0;
   }
 
-  /** 登録が変わったときに呼ぶ。ターンを抜けた会話の預かりを出す。 */
+  /** 登録が変わったときに呼ぶ。ターンを抜けた会話の保留を出す。 */
   check(): void {
     if (this.held.size === 0) return;
     const live = this.deps.live();
@@ -70,7 +70,7 @@ export class UnreadHold {
     }
   }
 
-  /** 表に残した預かりを読み戻す。会話が消えていたら捨てる。読めない行も捨てる（出せない知らせで止まらないため）。 */
+  /** 表に残した保留を読み戻す。会話が消えていたら捨てる。読めない行も捨てる（出せない知らせで止まらないため）。 */
   private restore(): void {
     const rows = this.deps.db.prepare('select session_id, text, sent, unread, count, meta from unread_hold').all() as { session_id: string; text: string; sent: string; unread: number; count: number; meta: string }[];
     for (const r of rows) {
@@ -113,7 +113,7 @@ export class UnreadHold {
     this.persist(sessionId, next);
   }
 
-  /** 預かりを出す。未読の数を積む番なら積んで画面へ配り、OS とスマホの出し先があれば流す。 */
+  /** 保留を出す。未読の数を積む番なら積んで画面へ配り、OS とスマホの出し先があれば流す。 */
   private release(sessionId: string, h: Held): void {
     let count = h.count;
     const now = this.deps.now?.() ?? Date.now();

@@ -1,14 +1,14 @@
 // agent-hangar: claude を包んで、終了コードと標準エラーをログに残す。hangar-run.sh の Windows 版。
 // 使い方: node hangar-run.mjs <logfile> <command> [args...]
-// tmux で claude を直に起こすと、異常終了のときの出力がペインごと消える。
-// 標準エラーをログに複写し、終了コードを記録し、異常終了のときは Enter を待ってから閉じる。
+// tmux で claude を直に起動すると、異常終了のときの出力がペインごと消える。
+// 標準エラーをログに複コピー、終了コードを記録し、異常終了のときは Enter を待ってから閉じる。
 // 依存を持たない。hangar が置いた 1 ファイルだけで動く。
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const [log, ...given] = process.argv.slice(2);
-// HANGAR_ARGV_FILE があれば、起こすコマンドと引数は NUL 区切りでそのファイルから読んで消す。
+// HANGAR_ARGV_FILE があれば、起動するコマンドと引数は NUL 区切りでそのファイルから読んで消す。
 // 長い最初の指示を tmux の引数に入れないためである（launch/command.ts の ARGV_INLINE_MAX）。
 const argvFile = process.env.HANGAR_ARGV_FILE;
 delete process.env.HANGAR_ARGV_FILE;
@@ -30,7 +30,7 @@ if (!log || (!cmd && !argvMissing)) {
 }
 
 const stamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-// ログを書けなくても claude は起こす。書けないことは 1 度だけ画面に出す。
+// ログを書けなくても claude は起動する。書けないことは 1 度だけ画面に出す。
 let warned = false;
 const cannotLog = (e) => {
   if (warned) return;
@@ -54,7 +54,7 @@ const finish = (code) => {
 };
 
 // HANGAR_SECRET_ENV は秘密の環境（opencode の TUI のパスワードなど）を書いた 0600 のファイル。
-// 1 行に 1 つの 名前=値 を読んで環境に入れ、起こす前に消す。値を tmux の環境に載せないためである（launch/secretEnv.ts）。
+// 1 行に 1 つの 名前=値 を読んで環境に入れ、起動する前に消す。値を tmux の環境に載せないためである（launch/secretEnv.ts）。
 const secretFile = process.env.HANGAR_SECRET_ENV;
 delete process.env.HANGAR_SECRET_ENV;
 if (secretFile) {
@@ -73,7 +73,7 @@ if (secretFile) {
 for (const name of (process.env.HANGAR_UNSET_ENV ?? '').split(';').filter(Boolean)) delete process.env[name];
 delete process.env.HANGAR_UNSET_ENV;
 
-// 引数のファイルを読めなければ起こさない。引数の欠けたエージェントを起こすと、指示の無い会話が始まって気づきにくい。
+// 引数のファイルを読めなければ起動しない。引数の欠けたエージェントを起動すると、指示の無い会話が始まって気づきにくい。
 if (argvMissing) {
   append(`${stamp()} argv file missing\n`);
   process.stderr.write('[agent-hangar] 起動の引数のファイルを読めませんでした。\n');

@@ -11,7 +11,7 @@ export type PauseChoice = { key: 'none' | 'today' | 'tomorrow' | 'monday' | 'nex
 /**
  * Paused の入力。draft は理由の欄の下書き、candidateNote は提案から開いたときの Claude の根拠（変えたかを見るのに使う）。
  * today は暦の欄の下限で、initialReturnOn は開いたときに選んでおく日である（null は日付なし）。
- * wake は起こす条件（#563、A4）。
+ * wake は起動する条件（#563、A4）。
  * クラウドを設定していなければ null で、画面は条件の欄を出さない。
  * suggested は提案の wake_on、repo と pr は自分で選ぶときの下書き（会話の PR から読む）である。
  * initialReturnTime は時刻の欄に入れておく時刻（HH:MM）で、無ければ空（その日のうち）。candidateReturnTime は提案の時刻で、変えたかを見るのに使う。
@@ -20,7 +20,7 @@ export type PauseWake = { suggested: WakeOn | null; repo: string; pr: number | n
 export type PauseProps = { wake: PauseWake | null; sessionId: string; sessionName: string; from: 'menu' | 'candidate'; draft: string; candidateNote: string | null; initialReturnOn: string | null; initialReturnTime: string; candidateReturnTime: string | null; today: string; choices: PauseChoice[] };
 
 /**
- * 戻る日のチップを今の手元の暦から作る。
+ * 戻る日のチップを今のローカルの暦から作る。
  * 戻る日は日付だけで持つので、「今日の夕方」は今日、「明日」は明日として扱う。
  * 月曜は次の月曜で、今日が月曜なら 7 日後にする。来週は 7 日後である。
  */
@@ -61,7 +61,7 @@ export function presentPause(state: State, store: Store, now: number): PauseProp
   const own = st?.status === 'paused' ? st : null;
   const t = translatorOf(store);
   const choices = pauseChoices(now, t);
-  // クラウドを設定していない、解除された、Worker の版が足りない PC には、起こす条件を出さない（eventsAvailable）。
+  // クラウドを設定していない、解除された、Worker の版が足りない PC には、起動する条件を出さない（eventsAvailable）。
   const cloud = eventsAvailable(store.sync);
   return {
     wake: cloud ? { suggested: cand?.wakeOn ?? null, ...(cand?.wakeOn ? { repo: cand.wakeOn.repo, pr: cand.wakeOn.pr } : prefillOf(s)) } : null,

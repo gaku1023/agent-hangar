@@ -1,5 +1,5 @@
 /**
- * hangar が起こせるエージェントの一覧。種類、表示名、UI の分岐で要る能力は、ここを正本にする。
+ * hangar が起動できるエージェントの一覧。種類、表示名、UI の分岐で要る能力は、ここを正本にする。
  * 型の直書き（'claude-code' | 'opencode'）を各所に書かず、ここから導く。
  * 並びはチップの一覧の順で、先頭が既定である。値は sessions.provider の列に入る値と同じ。
  */
@@ -8,7 +8,7 @@ export type AgentKind = (typeof AGENT_KINDS)[number];
 
 /** 既定のエージェント（チップの先頭）。前回の選択が無いとき、設定で他が無効なときに使う。 */
 export const DEFAULT_AGENT_KIND: AgentKind = AGENT_KINDS[0];
-/** 既定でないエージェント。前回の選択や、実行中の写しや、タブの印で「既定ではない」と言うときの型。 */
+/** 既定でないエージェント。前回の選択や、実行中のコピーや、タブの印で「既定ではない」と言うときの型。 */
 export type NonDefaultAgentKind = Exclude<AgentKind, 'claude-code'>;
 
 export function isAgentKind(v: unknown): v is AgentKind {

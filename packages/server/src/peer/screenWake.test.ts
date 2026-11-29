@@ -52,7 +52,7 @@ beforeEach(async () => {
 afterEach(() => { db.close(); });
 
 describe('ownerOf', () => {
-  it('最後の run の PC を返す。手元か run が無ければ null', () => {
+  it('最後の run の PC を返す。ローカルか run が無ければ null', () => {
     expect(ownerOf(db, ME, 's1')).toEqual({ deviceId: PEER, name: 'Mac' });
     putRun('r3', ME, T0 - 10);
     expect(ownerOf(db, ME, 's1')).toBeNull();
@@ -61,7 +61,7 @@ describe('ownerOf', () => {
 });
 
 describe('wakeOnOwner', () => {
-  it('親の空の wake を封じて置き、相手が ok で答えれば woken-remote', async () => {
+  it('親の空の wake を封じて置き、接続先が ok で答えれば woken-remote', async () => {
     onSync = answer('done');
     expect(await wake()).toBe('woken-remote');
     expect(getPeerRequest(db, 'req-1')).toMatchObject({ caller_session_id: SCREEN_CALLER, to_device: PEER, op: 'wake', child_session_id: 's1' });
@@ -84,7 +84,7 @@ describe('wakeOnOwner', () => {
     expect(syncs).toBeGreaterThanOrEqual(3);
   });
 
-  it('相手が古い版、黙っている、引けない、手元の run のときは、送らずに fallback', async () => {
+  it('接続先が古い版、黙っている、引けない、ローカルの run のときは、送らずに fallback', async () => {
     putPeer({ status: status({ hangar_version: '0.0.1' }) });
     expect(await wake()).toBe('fallback');
     putPeer({ lastSeen: T0 - PEER_ONLINE_MS - 1 });

@@ -41,7 +41,7 @@ const lang: Language = params.get('lang') === 'en' ? 'en' : 'ja';
 const t = translator(lang);
 
 const LOG = [
-  '● 原因が分かりました。Artifact の行が親より先に届くと、同期が止まります。',
+  '● 原因が分かりました。Artifact の行が親より先に到着すると、同期が止まります。',
   '  ⎿ Bash(npm test -- sync/apply)',
   '✻ Working… (12s · esc to interrupt)',
 ];
@@ -51,7 +51,7 @@ const LOG_EN = [
   '✻ Working… (12s · esc to interrupt)',
 ];
 
-/** 端末の代わり。本物の xterm は使わず、台本の行を面に書く。 */
+/** 端末の代わり。本物の xterm は使わず、スクリプトの行を面に書く。 */
 const host: TerminalHost = {
   connect() {}, disconnect() {}, fit() {}, focus() {}, paste() {}, input: () => false, zoom() {}, fontSize: () => 13, painted: () => true, subscribe: () => () => {}, dispose() {}, reconnect() {},
   status: () => 'connected', link: () => ({ retryAt: null, dropped: false, gaveUp: false, detached: false }),

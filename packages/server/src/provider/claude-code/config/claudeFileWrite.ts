@@ -9,7 +9,7 @@ import { MessageError, msg, render } from '../../../i18n/message.ts';
  * `~/.claude.json`（claudeJson.ts）と `settings.json` の保持期間（retention.ts）が使う。
  */
 
-/** ロックが取れないときの文言。相手はたいてい Claude Code なので、次の一手を書く。 */
+/** ロックが取れないときの文言。ロックの保持者はたいてい Claude Code なので、次の一回の操作を書く。 */
 const LOCK_BUSY = msg('config.lock.busy');
 /** ロックを取れなかった失敗の `message`（日本語）。呼び手はこれと比べて、この失敗を見分ける。 */
 export const LOCK_BUSY_MESSAGE = render(DEFAULT_LANGUAGE, LOCK_BUSY);

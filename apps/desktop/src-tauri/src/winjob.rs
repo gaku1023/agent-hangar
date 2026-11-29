@@ -1,7 +1,7 @@
-//! Windows のジョブオブジェクト。Rust 側が起こした子を、その子が起こした孫ごと止めるために使う。
+//! Windows のジョブオブジェクト。Rust 側が起動した子を、その子が起動した孫ごと止めるために使う。
 //!
 //! macOS では、サーバへ SIGTERM を送って待ち、残れば SIGKILL で止める（server.rs）。
-//! 試しに起こす Node の候補は `setsid` で新しいグループの長にして、グループごと止める（node.rs）。
+//! 試しに起動する Node の候補は `setsid` で新しいグループの長にして、グループごと止める（node.rs）。
 //! Windows には信号もプロセスのグループの一斉停止も無いので、子をジョブに入れ、ジョブごと止める。
 //!
 //! ジョブの性質は 2 つ。
@@ -9,7 +9,7 @@
 //! 1. 閉じたら中身を止める（`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`）。
 //!    Rust 側が落ちて手綱が閉じたときも、サーバと node-pty の端末などの孫は残らない。
 //! 2. 自分から抜けることを許す（`JOB_OBJECT_LIMIT_BREAKAWAY_OK`）。
-//!    psmux はサーバを `CREATE_BREAKAWAY_FROM_JOB` で起こし、ジョブの外へ出る（psmux 3.3.8 の `spawn_server_hidden`）。
+//!    psmux はサーバを `CREATE_BREAKAWAY_FROM_JOB` で起動し、ジョブの外へ出る（psmux 3.3.8 の `spawn_server_hidden`）。
 //!    psmux のサーバと、その中で動く claude は、Hangar を閉じても止めない。macOS の tmux と同じである。
 //!    抜けるのを黙って許す `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK` は付けない。
 //!    付けると孫がすべてジョブの外に出て、ジョブで止められるのがサーバ 1 つだけになる。
@@ -24,7 +24,7 @@ use windows_sys::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 
-/// ウィンドウを持たない Rust 側から子を起こすとき、子ごとに黒いコンソールのウィンドウが開かないようにする作成の印。
+/// ウィンドウを持たない Rust 側から子を起動するとき、子ごとに黒いコンソールのウィンドウが開かないようにする作成の印。
 pub const CREATE_NO_WINDOW: u32 = windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 /// ジョブに付ける制限。説明はこのファイルの冒頭にある。
@@ -62,10 +62,10 @@ impl Job {
         Ok(job)
     }
 
-    /// 子をジョブに入れる。入れた後に子が起こす孫は、抜ける印を付けない限りジョブに入る。
+    /// 子をジョブに入れる。入れた後に子が起動する孫は、抜ける印を付けない限りジョブに入る。
     ///
-    /// 起こしてから入れるまでの間に子が孫を起こすと、その孫はジョブの外に残る。
-    /// サーバの Node も Node の候補も、起き上がるまでに孫を起こさないので、ここでは間に合う。
+    /// 起動してから入れるまでの間に子が孫を起動すると、その孫はジョブの外に残る。
+    /// サーバの Node も Node の候補も、立ち上がるまでに孫を起動しないので、ここでは間に合う。
     pub fn assign(&self, child: &Child) -> io::Result<()> {
         let ok = unsafe { AssignProcessToJobObject(self.0, child.as_raw_handle() as HANDLE) };
         if ok == 0 {
@@ -74,7 +74,7 @@ impl Job {
         Ok(())
     }
 
-    /// ジョブの中のプロセスをすべて止める。抜けた孫（psmux のサーバ）には届かない。
+    /// ジョブの中のプロセスをすべて止める。抜けた孫（psmux のサーバ）には到達しない。
     pub fn terminate(&self) {
         unsafe {
             TerminateJobObject(self.0, 1);
@@ -167,8 +167,8 @@ pub(crate) mod tests {
     }
 
     // 子と孫の役は、この試験の実行ファイル自身に演じさせる。
-    // PowerShell などの外の道具を挟まないので、孫を起こす瞬間と、起こすときの印を試験の側で決められる。
-    // 役の関数は #[ignore] の試験として置き、名指しで `--ignored --exact` を付けて起こす。
+    // PowerShell などの外のツールを挟まないので、孫を起動する瞬間と、起動するときの印を試験の側で決められる。
+    // 役の関数は #[ignore] の試験として置き、名指しで `--ignored --exact` を付けて起動する。
     const ROLE_ENV: &str = "HANGAR_WINJOB_ROLE";
     const DIR_ENV: &str = "HANGAR_WINJOB_DIR";
 
@@ -183,8 +183,8 @@ pub(crate) mod tests {
         cmd
     }
 
-    /// 子の役。`go` が置かれるのを待ってから孫を起こし、孫の番号を `grandchild` に書いて居座る。
-    /// `breakaway` が置かれていれば、孫を psmux と同じく `CREATE_BREAKAWAY_FROM_JOB` で起こす。
+    /// 子の役。`go` が置かれるのを待ってから孫を起動し、孫の番号を `grandchild` に書いて居座る。
+    /// `breakaway` が置かれていれば、孫を psmux と同じく `CREATE_BREAKAWAY_FROM_JOB` で起動する。
     #[test]
     #[ignore]
     fn role_parent() {
@@ -206,7 +206,7 @@ pub(crate) mod tests {
         {
             Ok(c) => c,
             Err(e) => {
-                // 起こせなかった理由を試験の側へ返す。待ちぼうけの期限切れで落ちるより読みやすい。
+                // 起動できなかった理由を試験の側へ返す。待ちぼうけの期限切れで落ちるより読みやすい。
                 std::fs::write(dir.join("error"), e.to_string()).unwrap();
                 return;
             }
@@ -226,7 +226,7 @@ pub(crate) mod tests {
         std::thread::sleep(Duration::from_secs(60));
     }
 
-    /// 子をジョブに入れてから孫を起こさせ、孫の番号を返す。
+    /// 子をジョブに入れてから孫を起動させ、孫の番号を返す。
     fn spawn_family(job: &Job, dir: &Path) -> (Child, u32) {
         use std::os::windows::process::CommandExt;
         let child = role("winjob::tests::role_parent", dir)
@@ -243,7 +243,7 @@ pub(crate) mod tests {
             "孫が起きない"
         );
         if let Ok(e) = std::fs::read_to_string(&error) {
-            panic!("孫を起こせない: {e}");
+            panic!("孫を起動できない: {e}");
         }
         (child, read_pid(&file).unwrap())
     }
@@ -269,7 +269,7 @@ pub(crate) mod tests {
         assert!(flags & JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK == 0);
     }
 
-    // サーバが起こした孫（node-pty の端末、PowerShell の確かめなど）は、ジョブごと止まる。
+    // サーバが起動した孫（node-pty の端末、PowerShell の確かめなど）は、ジョブごと止まる。
     #[test]
     fn terminating_the_job_stops_the_child_and_its_grandchildren() {
         let dir = tempfile::tempdir().unwrap();
@@ -301,7 +301,7 @@ pub(crate) mod tests {
         assert!(gone, "孫が残った");
     }
 
-    // psmux のサーバのように、自分から抜けて起こされた孫は止めない。
+    // psmux のサーバのように、自分から抜けて起動された孫は止めない。
     #[test]
     fn a_grandchild_that_breaks_away_survives_the_job() {
         let dir = tempfile::tempdir().unwrap();
@@ -319,7 +319,7 @@ pub(crate) mod tests {
     }
 
     // ここからは実物の psmux を相手にする。psmux が PATH に無ければ飛ぶ（CI の windows ジョブには入れてある）。
-    // 利用者の psmux に触れないよう、置き場（PSMUX_DATA_DIR）と名前空間（-L）を分ける。
+    // 利用者の psmux に触れないよう、ディレクトリ（PSMUX_DATA_DIR）と名前空間（-L）を分ける。
     // 予備のサーバを残さないよう PSMUX_NO_WARM を立てる。後始末は kill-session で、kill-server は呼ばない。
     // 分け方の正本は packages/server/test/psmux.ts である。
     const PSMUX_NS_ENV: &str = "HANGAR_WINJOB_PSMUX_NS";
@@ -348,7 +348,7 @@ pub(crate) mod tests {
     }
 
     /// 子の役（psmux）。`go` が置かれるのを待ってから psmux のセッションを作り、`done` を置いて居座る。
-    /// hangar のサーバが psmux を起こすのと同じく、psmux の CLI はジョブの中で走り、psmux のサーバを起こす。
+    /// hangar のサーバが psmux を起動するのと同じく、psmux の CLI はジョブの中で走り、psmux のサーバを起動する。
     #[test]
     #[ignore]
     fn role_psmux() {
@@ -370,7 +370,7 @@ pub(crate) mod tests {
     }
 
     // psmux のサーバは、Hangar を閉じても止めない（macOS の tmux と同じ）。
-    // ジョブの中から起こされても、psmux は自分からジョブを抜けるので、ジョブを止めても残る。
+    // ジョブの中から起動されても、psmux は自分からジョブを抜けるので、ジョブを止めても残る。
     #[test]
     fn the_psmux_server_outlives_the_job() {
         if !has_psmux() {

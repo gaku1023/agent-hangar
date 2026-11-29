@@ -6,7 +6,7 @@ import { recordFacts } from '../provider/claude-code/transcript/normalize.ts';
 /**
  * 版 72 より前に索引へ入った Claude の会話の、文脈の量（session_stats.context_tokens、context_model）を埋める背面の仕事。
  * 値は索引が本文を読み直したときに付くが、止まった会話の大半は読み直されない。そこで起動の後に一度だけ、
- * 値が null で手元に本文のファイルがある会話（手元の会話と、他端末から降ろした写し）の本文を末尾から読み、主線の最後の usage を拾う。
+ * 値が null でこの PC に本文のファイルがある会話（ローカルの会話と、他端末から取得したコピー）の本文を末尾から読み、主線の最後の usage を検出する。
  * 式は索引（recordFacts の contextTokens）と同じ。ファイルは末尾の一部だけを読み、見つからなければ範囲を広げる。
  * 済んだことは settings_local の印（CONTEXT_BACKFILL_DONE_KEY）に覚え、次の起動では動かない。途中の位置も印（CONTEXT_BACKFILL_CURSOR_KEY）に持つので、止まっても続きから進む。
  * 値が見つからなかった会話は null のまま残す（その会話の本文が次に読み直されれば、索引が書く）。Codex と opencode は対象外である。

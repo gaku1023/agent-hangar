@@ -35,7 +35,7 @@ export function parkedSessionIds(db: Db, live: readonly LiveSession[], deviceId?
 const resting = (l: LiveSession): boolean => l.status === 'idle' || (l.status === 'busy' && l.aside !== undefined);
 
 /**
- * 読み直した登録の作業中の行に、写し（足し付けの済んだ live.current()）の裏だけの印を移す。
+ * 読み直した登録の作業中の行に、コピー（足し付けの済んだ live.current()）の裏だけの印を移す。
  * 登録はシェルだけの裏（shell）しか書かず、裏のサブエージェントは本文から推した印（live/aside.ts）でしか分からないためである。
  * 移すのは、読み直しても作業中で、同じプロセス（pid）のものだけにする。休みに変わったものや、入れ替わったプロセスには古い印を付けない。
  */
@@ -65,7 +65,7 @@ function markedIdle(db: Db, live: readonly LiveSession[]): Set<string> {
 
 /**
  * 止める候補になりうる会話（Done か Archived の付いた休みの会話）があるか。
- * 休みの見張りは、これが偽の間は登録を読み直さない（boot/runs.ts）。待機中に 2 秒ごとに登録とセッションの行を読まないためである。
+ * 休みの監視は、これが偽の間は登録を読み直さない（boot/runs.ts）。待機中に 2 秒ごとに登録とセッションの行を読まないためである。
  */
 export function hasMarkedIdle(db: Db, live: readonly LiveSession[]): boolean {
   return markedIdle(db, live).size > 0;
@@ -92,7 +92,7 @@ export type ParkWatchDeps = {
 };
 
 /**
- * 区切りを付けたセッションが休みになったら、Claude を止める見張り。
+ * 区切りを付けたセッションが休みになったら、Claude を止める監視。
  * 会話の中で Done を選んだ時点では Claude はまだ最後の返答を書いているので、休みになるのを待つ。
  * 止めにいくのは、休みが続く間に 1 回だけである。外のターミナルの会話のように止められないものを、周期のたびに触らない。
  */
@@ -102,7 +102,7 @@ export class ParkWatch {
 
   constructor(private readonly deps: ParkWatchDeps) {}
 
-  /** そのセッションの動きが変わった。休みの数え直しにする。見回りの合間に一瞬だけ作業中になった場合を拾う。 */
+  /** そのセッションの動きが変わった。休みの数え直しにする。見回りの合間に一瞬だけ作業中になった場合を検出する。 */
   reset(sessionId: string): void {
     this.seen.delete(sessionId);
   }

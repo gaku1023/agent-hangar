@@ -73,7 +73,7 @@ const openBell = async (token: string): Promise<Bell> => {
     new Promise<PeerBellMessage | { t: string }>((resolve, reject) => {
       const m = queue.shift();
       if (m !== undefined) return resolve(JSON.parse(m));
-      const t = setTimeout(() => reject(new Error('呼び鈴に何も届きませんでした')), ms);
+      const t = setTimeout(() => reject(new Error('常時接続に何も届きませんでした')), ms);
       waiters.push((v) => {
         clearTimeout(t);
         resolve(JSON.parse(v));
@@ -254,7 +254,7 @@ describe('結果の行（POST /launches/:id/results、GET /launches/:id/results�
     expect((await result(b, 'l-1', 1)).status).toBe(409);
   });
 
-  it('同じ seq の再送は冪等で、行も増えず呼び鈴も鳴らさない', async () => {
+  it('同じ seq の再送は冪等で、行も増えず常時接続でも通知しない', async () => {
     await started('l-1', a, b);
     expect(await (await result(b, 'l-1', 1)).json()).toEqual({ ok: true, duplicate: false });
     const bell = await openBell(a);
@@ -314,8 +314,8 @@ describe('outbox（GET /launches/mine）', () => {
   });
 });
 
-describe('呼び鈴（{ t: "peer" }）', () => {
-  it('頼みを置くと宛先、答えが付くと送り手、結果を書くと送り手の呼び鈴が鳴る', async () => {
+describe('常時接続（{ t: "peer" }）', () => {
+  it('頼みを置くと宛先へ、答えが付くと送り手へ、結果を書くと送り手へ、常時接続で通知する', async () => {
     const bellA = await openBell(a);
     const bellB = await openBell(b);
     await put(a, { id: 'l-1', to: 'pc-b', sealed: SEALED });
@@ -331,15 +331,15 @@ describe('呼び鈴（{ t: "peer" }）', () => {
     bellB.close();
   });
 
-  it('呼び鈴が切れていても頼みも結果も成功し、pull と outbox で届く', async () => {
+  it('常時接続が切れていても頼みも結果も成功し、pull と outbox で到着する', async () => {
     await started('l-1', a, b);
     expect((await result(b, 'l-1', 1)).status).toBe(200);
     expect((await outbox(a)).launches[0]).toMatchObject({ status: 'started', resultSeq: 1 });
   });
 });
 
-describe('呼び鈴を持たない Worker（BELL の束縛なし）', () => {
-  it('鳴らせなくても頼みと結果は通る', async () => {
+describe('常時接続を持たない Worker（BELL の束縛なし）', () => {
+  it('通知できなくても頼みと結果は通る', async () => {
     await cloud.dispose();
     cloud = await startCloud({ bell: false });
     resetSchemaCache();

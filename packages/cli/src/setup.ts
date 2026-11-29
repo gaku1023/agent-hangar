@@ -16,8 +16,8 @@ export type SetupReport = {
 };
 
 /**
- * PATH と既知の置き場からコマンドの場所を返す。見つからなければ null を返す。
- * which を起こさない。Windows には which が無く、PATHEXT の拡張子（.exe など）を補って探す必要がある（サーバの config/tools.ts の which と同じ探し方）。
+ * PATH と既知のディレクトリからコマンドの場所を返す。見つからなければ null を返す。
+ * which を起動しない。Windows には which が無く、PATHEXT の拡張子（.exe など）を補って探す必要がある（サーバの config/tools.ts の which と同じ探し方）。
  */
 export function whichCmd(cmd: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | null {
   // Windows の環境変数は大文字小文字を区別しないが、試験が渡す素のオブジェクトは区別する。
@@ -25,7 +25,7 @@ export function whichCmd(cmd: string, env: NodeJS.ProcessEnv = process.env, plat
   return findInDirs(cmd, [...splitPathEnv(pathEnv, platform), ...knownDirs(env, platform)], env, platform);
 }
 
-/** tmux の役を担う道具を探す。Windows では psmux を先に見る。 */
+/** tmux の役を担うツールを探す。Windows では psmux を先に見る。 */
 export function whichMuxCmd(which: (cmd: string) => string | null = whichCmd, platform: NodeJS.Platform = process.platform): string | null {
   for (const name of MUX_NAMES(platform)) {
     const found = which(name);

@@ -26,7 +26,7 @@ type StateRow = {
   status: SessionStatus | null; note: string | null; return_on: string | null; return_time: string | null; set_by: StateSetBy | null; set_at: number | null;
   candidate_status: 'paused' | 'done' | null; candidate_note: string | null; candidate_return_on: string | null; candidate_return_time: string | null; candidate_source: CandidateSource | null; candidate_at: number | null;
   /**
-   * Paused の提案に添えた起こす条件（版 55、WakeOn の JSON）。
+   * Paused の提案に添えた起動する条件（版 55、WakeOn の JSON）。
    * 提案と一緒に消える。
    */
   candidate_wake_on: string | null;
@@ -108,8 +108,8 @@ function returnOnOf(status: SessionStatus, v: string | null | undefined): string
 }
 
 /**
- * 戻る時刻（HH:MM、手元の時刻）。Paused だけが持ち、省けば null（その日のうち）。ほかの状態では渡されても捨てる（捨てる前に形は検査する）。
- * 過去かどうかはここでは見ない。時刻を過ぎた提案を画面で確定でき、同期で届いた行も弾かないようにするためで、過去を断るのは MCP の入口だけである。
+ * 戻る時刻（HH:MM、ローカルの時刻）。Paused だけが持ち、省けば null（その日のうち）。ほかの状態では渡されても捨てる（捨てる前に形は検査する）。
+ * 過去かどうかはここでは見ない。時刻を過ぎた提案を画面で確定でき、同期で到着した行も弾かないようにするためで、過去を断るのは MCP の入口だけである。
  */
 function returnTimeOf(status: SessionStatus, v: string | null | undefined): string | null {
   const given = v !== null && v !== undefined && v !== '';
@@ -154,7 +154,7 @@ export function setSessionState(db: Db, deviceId: string, sessionId: string, o: 
 /**
  * 知らせを止める状態（Done、Archived、Paused）にしたら、残っていた未読を消す。
  * その会話はサイドバーから消えるので、残すとホームの未読のバナーから開くまで消せない（2026-10-31）。
- * ここは手元で付けたときだけ通る。消した未読は同期で届くので、ほかの PC でも消える（版 67）。
+ * ここはローカルで付けたときだけ通る。消した未読は同期で到着するので、ほかの PC でも消える（版 67）。
  */
 function settleUnread(db: Db, sessionId: string, status: SessionStatus): void {
   if (isQuietStatus(status)) markSeen(db, sessionId);
@@ -173,8 +173,8 @@ export function setSessionPlacement(db: Db, deviceId: string, sessionId: string,
  * 印を外すときは restored_at に今の時刻を書く。印は明示の復元でしか外れず、ほかの PC はこの時刻が印より新しいときだけ印を外す（sync/apply.ts）。
  * 状態、提案、移した先の列はそのまま残す。戻したときに、消す前の状態のまま戻るためである。
  *
- * 行の updated_at は、今と、手元の行の updated_at より 1 だけ後の、遅い方にする。
- * 手元の行は時計の進んだほかの PC が書いたことがある。クラウドは行ごとの後勝ち（packages/cloud/src/changes.ts）なので、今の時刻で書くと印や復元がその行に負ける。
+ * 行の updated_at は、今と、ローカルの行の updated_at より 1 だけ後の、遅い方にする。
+ * ローカルの行は時計の進んだほかの PC が書いたことがある。クラウドは行ごとの後勝ち（packages/cloud/src/changes.ts）なので、今の時刻で書くと印や復元がその行に負ける。
  */
 export function setSessionPinned(db: Db, deviceId: string, sessionId: string, pinned: boolean, now = Date.now()): void {
   const cur = db.prepare('select pinned_at, updated_at from session_states where session_id = ?').get(sessionId) as Pick<StateRow, 'updated_at'> & { pinned_at: number | null } | undefined;
@@ -273,7 +273,7 @@ export function proposeSessionState(db: Db, deviceId: string, sessionId: string,
 }
 
 /**
- * 提案を確定する。提案の中身を状態に写し、set_by を user にする。
+ * 提案を確定する。提案の中身を状態にコピー、set_by を user にする。
  * 日を変えたときだけ returnOn を渡す。Done の提案では戻る日を持たないので捨てる。
  * 日を変えたら、時刻は一緒に渡されたものにする（渡されなければ時刻なし）。前の日の時刻を新しい日へ持ち越さない。
  */
@@ -313,7 +313,7 @@ function stateClears(cur: StateRow, promptTs: number, processStartOf: () => numb
 
 /**
  * 提案を出した時に動いていた run が、人のいない起動（予定や出来事、別の会話。launch_params の launchedBy）だったか。
- * そうした run の区切りの提案は、人が見る前に出たものなので、あとから来た人の一言で消すと、人は一度も見られない（2026-11-21、予定から起こした会話で Done の提案が消えた）。
+ * そうした run の区切りの提案は、人が見る前に出たものなので、あとから来た人の一言で消すと、人は一度も見られない（2026-11-21、予定から起動した会話で Done の提案が消えた）。
  * 見るのは提案の時刻までに始まった最後の run で、そのあと人が再開した run の提案は今までどおり消す。読めない指定は人の起動とみなす。
  */
 function candidateFromUnattendedRun(db: Db, sessionId: string, candidateAt: number): boolean {

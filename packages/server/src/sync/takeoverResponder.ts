@@ -45,7 +45,7 @@ export type TakeoverResponderDeps = {
  * ほかの PC から「この会話を止めてほしい」と頼まれたとき、止めて応答を書く。
  * 頼みの行は pull で届き、この PC あてで、取り下げも応答もされていないものだけを扱う（asksForMe）。
  * 頼んだ側は、応答の版（本文の sha256 と size）が台帳に降りてくるのを待ってから引き継ぐ。
- * 応答の版は、止めたあとの手元の本文のファイルから作る（手元に無ければ台帳の版）。
+ * 応答の版は、止めたあとのローカルの本文のファイルから作る（この PC に無ければ台帳の版）。
  * 先に頼みを扱った方が止め、同じ run への後の頼みは、すでに動いていないので not_running になる。
  *
  * opencode の会話は順番を変える（docs/design.md「opencode の本文の同期」）。
@@ -109,7 +109,7 @@ export class TakeoverResponder {
       // 止める前に端末へ残す。止めたあとは画面が閉じる。
       this.deps.notePane?.(run.tmuxName, render(this.deps.language(), msg(codex ? 'sync.takeover.paneNoteCodex' : 'sync.takeover.paneNote', { device: this.deps.deviceName(ask.fromDevice) })));
       // Codex の会話は止める前にも上げる。開始直後の会話は、索引がまだ見ていないか 30 秒の期間の中で、1 度も上がっていないことがある。
-      // 止める途中で落ちても、頼んだ側が降ろせる版を先に置いておく（止めたあとの 2 度の上げで最後の版に追いつく）。
+      // 止める途中で落ちても、頼んだ側がダウンロードできる版を先に置いておく（止めたあとの 2 度の上げで最後の版に追いつく）。
       if (codex && uuid) await this.deps.flushSession(uuid);
       runs.kill(run.id, 'taken_over');
       result = 'stopped';
@@ -125,7 +125,7 @@ export class TakeoverResponder {
       askId: ask.id, runId: ask.runId, result, answeredAt: now(),
       transcriptSha256: version?.sha256 ?? null, transcriptSize: version?.size ?? null,
     });
-    // 送れなくても応答の行は手元に書いてある。次の押し出しで届くので、ここでは失敗にしない。
+    // 送れなくても応答の行はこの PC に書いてある。次の押し出しで到着するので、ここでは失敗にしない。
     await this.deps.pushNow().catch((e: unknown) => console.error('[takeover] 応答をすぐには送れませんでした', e instanceof Error ? e.message : e));
   }
 
@@ -170,7 +170,7 @@ export class TakeoverResponder {
     return { sha256, size };
   }
 
-  /** 台帳（file_sync）にある、この PC の主線の本文の版。上げていなければ null。手元のファイルが無いときだけ使う。 */
+  /** 台帳（file_sync）にある、この PC の主線の本文の版。上げていなければ null。ローカルのファイルが無いときだけ使う。 */
   private transcriptVersion(provider: AgentKind, uuid: string): { sha256: string; size: number } | null {
     let key: string;
     try { key = ledgerKeyFor(provider, this.deps.deviceId, uuid, null); } catch { return null; }

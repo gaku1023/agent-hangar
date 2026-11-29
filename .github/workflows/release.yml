@@ -4,13 +4,13 @@ on:
     tags: ['v*']
 # 既定の権限に頼らず、何も渡さない。
 # 書き込みが要るのは、下書きの Release を作る macos ジョブ、そこへ Windows のインストーラを添える windows-upload ジョブ、
-# 更新物と目録を添えて公開する publish ジョブ、試しの道の目録を置き換える channel ジョブだけなので、権限はその 4 つに置く。
+# 更新物とマニフェストを添えて公開する publish ジョブ、RC チャンネルのマニフェストを置き換える channel ジョブだけなので、権限はその 4 つに置く。
 # Release を作るのは macos ジョブだけにする。
 # windows ジョブは書き込みなしでインストーラを作って artifact に置き、windows-upload が macos の後でそれを同じ Release に添える。
 #
 # Release は下書きで作り、最新にもしない。
-# 資産と目録（latest.json）がそろったことを publish ジョブの最後の段で確かめてから、公開し、正式な版なら最新に上げる。
-# 途中のジョブが落ちたら、Release は下書きのまま残り、利用者には見えない（最新が目録の無い Release になる穴を作らない）。
+# 資産とマニフェスト（latest.json）がそろったことを publish ジョブの最後の段で確かめてから、公開し、正式な版なら最新に上げる。
+# 途中のジョブが落ちたら、Release は下書きのまま残り、利用者には見えない（最新がマニフェストの無い Release になる穴を作らない）。
 permissions: {}
 # 同じタグを二重に走らせない。
 # 走っている途中で止めると資産が半端なまま Release に載りかねないので、先に走っているほうを優先する。
@@ -18,19 +18,19 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 # 自動更新（段 5-4）の署名鍵（minisign）が secret にあるか。
-# あれば macos と windows のジョブが build の後で更新物の署名（.sig）を作り、publish ジョブが目録（latest.json）を Release に添える。
+# あれば macos と windows のジョブが build の後で更新物の署名（.sig）を作り、publish ジョブがマニフェスト（latest.json）を Release に添える。
 # macOS の署名（段 5-2）の証明書が secret にあるか。あれば、作った更新物の .app が証明書で署名されていることまで確かめる。
 # 本家（release-plan.ts の UPSTREAM_REPO）では、どちらかが無ければ plan ジョブで止まる。
-# fork では、無いものを飛ばして（更新物と目録を作らず、未署名のまま）Release を作る。
+# fork では、無いものを飛ばして（更新物とマニフェストを作らず、未署名のまま）Release を作る。
 env:
   HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
   HAS_MACOS_SIGN: ${{ secrets.HANGAR_SIGN_P12_BASE64 != '' }}
 jobs:
   # タグと版の在りかのファイル（tauri.conf.json ほか、apps/desktop/scripts/release-plan.ts の VERSION_FILES）を照らす。
   # 1 つでも違えば、何も作らずに止まる（食い違ったまま配らない）。版はリポジトリで上げてからタグを打つ（docs/release.md）。
-  # タグに - が入っていれば（v0.2.0-rc.1 など）試しの版で、Release を prerelease にし、updater の endpoint を試しの道に替えて焼き込む。
-  # 本家で署名の secret が無ければ止まる（正式な版も試しの版も）。
-  # 正式な版は、Release の本文（docs/release-notes/<版>.md）が無いか空なら止まる。試しの版の本文は GitHub の自動生成にする。
+  # タグに - が入っていれば（v0.2.0-rc.1 など）RC 版で、Release を prerelease にし、updater の endpoint をRC チャンネルに替えて焼き込む。
+  # 本家で署名の secret が無ければ止まる（正式な版もRC 版も）。
+  # 正式な版は、Release の本文（docs/release-notes/<版>.md）が無いか空なら止まる。RC 版の本文は GitHub の自動生成にする。
   # タグのコミットが origin/main の祖先で、そのコミットへの main の push で走った ci.yml が成功していなければ止まる。
   # ci がまだ走っていれば止まるので、終わってから、この release を Re-run する。
   plan:
@@ -132,7 +132,7 @@ jobs:
       # workspace の script を通せば、動くのは npm ci が入れた @tauri-apps/cli だけになる。
       # 更新の署名鍵は渡さない。build は beforeBuildCommand（npm run bundle-server）や依存のコードを走らせるからである。
       # 更新物（Hangar.app.tar.gz と .sig）は build では作らず、署名の段の後で、署名済みの .app から作る。
-      # 試しの版は、plan が決めた設定（updater の endpoint を試しの道に替える）を重ねる。
+      # RC 版は、plan が決めた設定（updater の endpoint をRC チャンネルに替える）を重ねる。
       - name: .app をビルドする（beforeBuildCommand が server-dist を作る）
         env:
           EXTRA_CONFIG: ${{ needs.plan.outputs.tauri-config }}
@@ -145,14 +145,14 @@ jobs:
       # dmg と zip の両方に署名済みの .app が入るように、tauri build と dmg のあいだに置く。
       # secret が無いとき、本家（plan の signing-required が true）なら止まり、fork なら警告を出して未署名のまま続ける。
       # secret があれば、署名に入った証明書の指紋が signing/certificate-sha1.txt と違うときに止まる。
-      # 一時のキーチェーンは台本が終わりに消す。公証はしない。
+      # 一時のキーチェーンはスクリプトが終わりに消す。公証はしない。
       - name: 署名する
         env:
           HANGAR_SIGN_P12_BASE64: ${{ secrets.HANGAR_SIGN_P12_BASE64 }}
           HANGAR_SIGN_P12_PASSWORD: ${{ secrets.HANGAR_SIGN_P12_PASSWORD }}
           HANGAR_SIGN_REQUIRED: ${{ needs.plan.outputs.signing-required }}
         run: bash apps/desktop/scripts/ci-sign-macos.sh apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos/Hangar.app
-      # 署名済みの .app を tauri と同じ形の tar.gz に詰め、更新の署名（.sig）を付ける（後の「更新物と署名に名前を付ける」がそれを拾う）。
+      # 署名済みの .app を tauri と同じ形の tar.gz に詰め、更新の署名（.sig）を付ける（後の「更新物と署名に名前を付ける」がそれを取得する）。
       # 更新の署名鍵を受け取るのは、このワークフローでこの段だけである。
       - name: 更新物を署名済みの .app から作る
         if: env.HAS_UPDATER_KEY == 'true'
@@ -168,10 +168,10 @@ jobs:
           set -- apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos/Hangar.app
           if [ "$HAS_MACOS_SIGN" = true ]; then set -- "$@" --expect-signed; fi
           bash apps/desktop/scripts/repack-updater-macos.sh verify "$@"
-      # 署名した .app を起こし、Rust 側が同梱のサーバを起こして本当の画面へ移ることを確かめる（apps/desktop/scripts/ci-boot-normal-macos.sh）。
-      # ci の desktop ジョブと同じ台本で、配る .app そのもの（署名の後、dmg の前）を見る。写しを起こすので、配る .app には触らない。
+      # 署名した .app を起動し、Rust 側が同梱のサーバを起動して本当の画面へ移ることを確かめる（apps/desktop/scripts/ci-boot-normal-macos.sh）。
+      # ci の desktop ジョブと同じスクリプトで、配る .app そのもの（署名の後、dmg の前）を見る。コピーを起動するので、配る .app には触らない。
       # 起動画面の書き出し（HANGAR_BOOT_PROBE）は必須にしないので、配布の build から書き出しの口を外しても落ちない。
-      - name: 署名した .app で、Rust 側が同梱のサーバを起こし、本当の画面へ移る
+      - name: 署名した .app で、Rust 側が同梱のサーバを起動し、本当の画面へ移る
         timeout-minutes: 4
         run: bash apps/desktop/scripts/ci-boot-normal-macos.sh --node "$(command -v node)" apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos/Hangar.app "$RUNNER_TEMP/boot-normal-macos"
       # ditto で作った zip は Finder の展開でも .app の属性（署名を含む）が保たれる。
@@ -189,8 +189,8 @@ jobs:
           cat "$name.zip.sha256"
           echo "ASSET_DIR=$PWD" >> "$GITHUB_ENV"
       # Release は下書きで作る。公開と、正式な版を最新にするのは publish ジョブの最後の段である。
-      # 試しの版は prerelease にする。安定版の利用者が引く目録（Release の最新の latest.json）に、試しの版が入らないようにするためである。
-      # 本文は、正式な版なら plan が確かめた docs/release-notes/<版>.md、試しの版なら GitHub の自動生成にする。
+      # RC 版は prerelease にする。安定版の利用者が引くマニフェスト（Release の最新の latest.json）に、RC 版が入らないようにするためである。
+      # 本文は、正式な版なら plan が確かめた docs/release-notes/<版>.md、RC 版なら GitHub の自動生成にする。
       # 両方を渡すと GitHub は本文の後ろに自動生成を足すので、本文のファイルがあるときは自動生成を切る。
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
@@ -247,7 +247,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
   # Windows 11 の x64 だけ。署名はしない（利用者の決定）。
-  # 作る手順は ci の windows ジョブと同じ composite action（.github/actions/windows-installer）で、静かに入れて同梱の hangar.cmd が動くところと、アプリ本体を起こすとサーバが応えるところまで見る。
+  # 作る手順は ci の windows ジョブと同じ composite action（.github/actions/windows-installer）で、静かに入れて同梱の hangar.cmd が動くところと、アプリ本体を起動するとサーバが応えるところまで見る。
   # npm test は回さない。psmux を相手にする試験は ci の windows-test ジョブが main の同じコミットで回していて、それが成功したことを plan が確かめている。
   # タグと版の照合は plan ジョブが行い、合わなければここまで来ない。
   windows:
@@ -362,7 +362,7 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
   # Linux（x64 と arm64、glibc）の tar。サーバーだけを常駐させる配布物で、Rust 側（Tauri）は無い。署名はしない。
   # tar には、このランナーの Node（setup-node の公式の Node）の実行ファイルを同梱する（install.sh は Node を別に入れさせない）。
-  # 作る手順は ci の linux-package ジョブと同じで、入れて、サーバーを起こし、画面とネイティブが読めるところまで見る（apps/desktop/scripts/smoke-linux.sh）。
+  # 作る手順は ci の linux-package ジョブと同じで、入れて、サーバーを起動し、画面とネイティブが読めるところまで見る（apps/desktop/scripts/smoke-linux.sh）。
   # npm test は回さない。Linux の試験は ci の check と check-2 が main の同じコミットで回していて、それが成功したことを plan が確かめている。
   linux:
     needs: plan
@@ -395,7 +395,7 @@ jobs:
           cp install.sh "$out/install.sh"
           ls -la "$out"
           echo "ASSET_DIR=$out" >> "$GITHUB_ENV"
-      - name: 入れて、サーバーを起こして確かめる
+      - name: 入れて、サーバーを起動して確かめる
         run: sh apps/desktop/scripts/smoke-linux.sh "$ASSET_DIR/Hangar-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}.tar.gz" "$ASSET_DIR/install.sh"
       - uses: actions/upload-artifact@v7
         with:
@@ -429,12 +429,12 @@ jobs:
             exit 1
           fi
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
-  # 自動更新の目録（latest.json）を作って、macOS の更新物と各 OS の署名と一緒に下書きの Release に添え、最後に公開する。
+  # 自動更新のマニフェスト（latest.json）を作って、macOS の更新物と各 OS の署名と一緒に下書きの Release に添え、最後に公開する。
   # 安定版のアプリは tauri.conf.json の endpoints（Release の最新の latest.json）を引くので、正式な版が公開されて最新になった時点で新しい版が知らされる。
-  # 公開は、資産と目録がそろったことを確かめた後の、このジョブの最後の段だけで行う。
-  # だから、どこかのジョブが落ちても、最新が目録の無い Release になることはない（下書きのまま残る）。
+  # 公開は、資産とマニフェストがそろったことを確かめた後の、このジョブの最後の段だけで行う。
+  # だから、どこかのジョブが落ちても、最新がマニフェストの無い Release になることはない（下書きのまま残る）。
   # Windows の更新物はインストーラそのもので、windows-upload が添えたものを指す。だから windows-upload の後に回す。
-  # 署名鍵が無ければ（fork）、更新物と目録は作らず、配布物がそろったことだけを確かめて公開する。
+  # 署名鍵が無ければ（fork）、更新物とマニフェストは作らず、配布物がそろったことだけを確かめて公開する。
   publish:
     needs: [plan, macos, macos-test, windows-upload, linux-upload]
     runs-on: ubuntu-latest
@@ -454,10 +454,10 @@ jobs:
           pattern: updater-*
           path: updater
           merge-multiple: true
-      # 目録の形と platform の決め方は apps/desktop/scripts/updater-manifest.ts（試験は apps/desktop/test/updater-manifest.test.ts）。
-      # 目録は更新物の後に添える。先に添えると、更新物がまだ無い版をアプリが知ってしまう。
-      # 正式な版は、目録の notes に Release の本文と同じ md を入れる（アプリが新しい版の通知カードに要点と「更新の前に」を出す）。試しの版は空のまま。
-      - name: 目録を作り、更新物と署名と目録を下書きの Release に添える
+      # マニフェストの形と platform の決め方は apps/desktop/scripts/updater-manifest.ts（試験は apps/desktop/test/updater-manifest.test.ts）。
+      # マニフェストは更新物の後に添える。先に添えると、更新物がまだ無い版をアプリが知ってしまう。
+      # 正式な版は、マニフェストの notes に Release の本文と同じ md を入れる（アプリが新しい版の通知カードに要点と「更新の前に」を出す）。RC 版は空のまま。
+      - name: マニフェストを作り、更新物と署名とマニフェストを下書きの Release に添える
         if: env.HAS_UPDATER_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -470,7 +470,7 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" updater/* --clobber --repo "$GITHUB_REPOSITORY"
           gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/latest.json" --clobber --repo "$GITHUB_REPOSITORY"
       # 資産の名前は release-plan.ts の expectedAssets。そろっていなければ公開しない。
-      # 正式な版は公開と同時に最新にする。試しの版は prerelease のまま、最新にしない。
+      # 正式な版は公開と同時に最新にする。RC 版は prerelease のまま、最新にしない。
       - name: 資産がそろったことを確かめ、Release を公開する
         env:
           GH_TOKEN: ${{ github.token }}
@@ -484,9 +484,9 @@ jobs:
           else
             gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           fi
-  # 試しの版のアプリは tauri.prerelease.conf.json の endpoints（固定のタグ updater-prerelease の Release の latest.json）を引く。
-  # その目録を、試しの版でも正式な版でも、今より新しいか同じ版のときだけ置き換える（試しの版の利用者は、次の rc もその後の正式な版も受け取る）。
-  # 目録が指す資産は公開の後でなければ落とせないので、publish の後に回す。
+  # RC 版のアプリは tauri.prerelease.conf.json の endpoints（固定のタグ updater-prerelease の Release の latest.json）を引く。
+  # そのマニフェストを、RC 版でも正式な版でも、今より新しいか同じ版のときだけ置き換える（RC 版の利用者は、次の rc もその後の正式な版も受け取る）。
+  # マニフェストが指す資産は公開の後でなければ落とせないので、publish の後に回す。
   # 置き換えは、読んで比べて書くので、タグが重なって走ると古いほうが勝ちうる。concurrency で、どのタグの run からでも 1 本ずつにする。
   # GitHub の concurrency は待ちを 1 本しか持たないので、3 本以上重なると、待っていた古いほうは取り消される。
   # Release の公開は済んでいるので、そのときはこのジョブだけを Re-run する。
@@ -503,7 +503,7 @@ jobs:
     steps:
       - name: 署名鍵が無ければ飛ばす
         if: env.HAS_UPDATER_KEY != 'true'
-        run: echo "::notice::TAURI_SIGNING_PRIVATE_KEY が無いので、試しの道の目録を置き換えない"
+        run: echo "::notice::TAURI_SIGNING_PRIVATE_KEY が無いので、RC チャンネルのマニフェストを置き換えない"
       - uses: actions/checkout@v7
         if: env.HAS_UPDATER_KEY == 'true'
         with:
@@ -512,11 +512,11 @@ jobs:
         if: env.HAS_UPDATER_KEY == 'true'
         with:
           node-version: 22
-      # 試しの道の Release は prerelease で作る。prerelease でないと Release の最新になり、安定版の利用者の目録を奪う。
+      # RC チャンネルの Release は prerelease で作る。prerelease でないと Release の最新になり、安定版の利用者のマニフェストを奪う。
       # 無ければここで作る（タグは v で始まらないので release.yml は走らない）。
-      # 今の目録が無いとみなすのは、その Release の資産の一覧に latest.json が無いときだけである。
-      # 一覧や取得の失敗を「目録が無い」と取り違えると、古い版で置き換えて試しの道を巻き戻すので、失敗は止める。
-      - name: 試しの道の目録を置き換える
+      # 今のマニフェストが無いとみなすのは、その Release の資産の一覧に latest.json が無いときだけである。
+      # 一覧や取得の失敗を「マニフェストが無い」と取り違えると、古い版で置き換えてRC チャンネルを巻き戻すので、失敗は止める。
+      - name: RC チャンネルのマニフェストを置き換える
         if: env.HAS_UPDATER_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -541,7 +541,7 @@ jobs:
           replace="$(node --experimental-strip-types --no-warnings apps/desktop/scripts/release-plan.ts channel "$RUNNER_TEMP/channel/latest.json" "$VERSION")"
           if [ "$replace" = true ]; then
             gh release upload "$CHANNEL" "$RUNNER_TEMP/release/latest.json" --clobber --repo "$GITHUB_REPOSITORY"
-            echo "::notice::$CHANNEL の目録を $VERSION にした"
+            echo "::notice::$CHANNEL のマニフェストを $VERSION にした"
           else
-            echo "::notice::$CHANNEL の目録はより新しい版なので、$VERSION では置き換えない"
+            echo "::notice::$CHANNEL のマニフェストはより新しい版なので、$VERSION では置き換えない"
           fi

@@ -1,6 +1,6 @@
 /**
  * Codex の TUI（codex-cli 0.167.0、Mac の tmux 3.x）の capture-pane -p -e の実物。末尾の行だけを切り出した。
- * 統括へ [hangar] を渡す前の、入力欄の空の判定（inputBox.ts の codexInputEmptyFromCapture）の見本である。
+ * 統括へ [hangar] を渡す前の、入力欄の空の判定（inputBox.ts の codexInputEmptyFromCapture）のサンプルである。
  */
 
 /** 何度かターンを終えた後の空の入力欄。上に、直前のユーザーの入力（背景色つきの › の行）が残る。 */

@@ -15,8 +15,8 @@ import { ConfigSyncService } from './service.ts';
 import { kindsOf } from '../../../test/configKinds.ts';
 
 /**
- * SPEC 5 章の鍵（S3）。見本は実物の settings.json の鍵の名前だけを写した形で、値は型に合う作り物にしてある。
- * Mac の実物の並びを写した。Windows の実物は手元に無いので、同じ鍵の部分集合で足りることだけを確かめる。
+ * SPEC 5 章の鍵（S3）。サンプルは実物の settings.json の鍵の名前だけを写した形で、値は型に合う作り物にしてある。
+ * Mac の実物の並びを写した。Windows の実物はローカルに無いので、同じ鍵の部分集合で足りることだけを確かめる。
  */
 const MAC_SHAPE: Record<string, unknown> = {
   cleanupPeriodDays: 30, permissions: { ask: ['Bash(x)'], defaultMode: 'default' }, model: 'm', deniedMcpServers: [{ serverName: 's' }],
@@ -73,7 +73,7 @@ describe('対象 claude-keys2', () => {
     // 新しい版が持っていないなら、これまでどおり消去
     const neu: RemoteSnapshot = { deviceId: 'C', at: 10, items: new Map([['settings:model', { sha256: 'm' }]]), targets: new Set(['claude', CLAUDE_KEYS2_NAME]) };
     expect(judge({ local, base, remotes: [neu], localTargets }).actions.map((a) => `${a.op}:${a.id}`)).toEqual(['delete:settings:tui']);
-    // 手元で切なら、相手が持っていても create しない
+    // ローカルで切なら、他の PC が持っていても create しない
     const has: RemoteSnapshot = { deviceId: 'C', at: 10, items: new Map([['settings:tui', { sha256: 'y' }]]), targets: new Set(['claude', CLAUDE_KEYS2_NAME]) };
     expect(judge({ local: new Map(), base: new Map(), remotes: [has], localTargets: new Set(['claude']) }).actions).toEqual([]);
   });

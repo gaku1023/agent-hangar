@@ -43,7 +43,7 @@ describe('presentHome の今日戻る（C1）', () => {
     // 戻る日が先のものだけなら、バナーは空で idle になる。
     expect(presentHomeScreen(initialState(), storeOf([paused('later', 30, '2026-10-05')]), NOW).idle).toBe(true);
   });
-  it('「今日」の境は手元の暦の 0 時で、期間の「今日」（periodStart(1, now)）と同じ', () => {
+  it('「今日」の境はローカルの暦の 0 時で、期間の「今日」（periodStart(1, now)）と同じ', () => {
     const midnight = periodStart(1, NOW);
     const store = storeOf([paused('p', 24, '2026-10-02')]);
     expect(presentHome(initialState(), store, midnight).returning.map((r) => r.id)).toEqual(['p']);
@@ -93,7 +93,7 @@ describe('presentHome の、区切りを付けて休みのまま残っている�
     expect(h.running).toEqual([]);
   });
   // Paused は自動で止めない（#206）。戻る時点が来た Paused は、Claude Code が休みのまま生きていても今日戻るに出し、実行中には出さない（二重にしない）。
-  it('戻る時点が来た Paused は、プロセスが休みのまま生きていても今日戻るに寄せ、実行中から外す。来る前は実行中のまま', () => {
+  it('戻る時点が来た Paused は、プロセスが休みのまま生きていても今日戻るに分類し、実行中から外す。来る前は実行中のまま', () => {
     const store = withRuns(storeOf([paused('due', 24, '2026-10-02', { live: 'idle' }), paused('later', 1, '2026-10-05', { live: 'idle' }), paused('none', 1, null, { live: 'idle' })]), ['due', 'later', 'none']);
     const h = presentHome(initialState(), store, NOW);
     expect(h.returning.map((r) => r.id)).toEqual(['due']);

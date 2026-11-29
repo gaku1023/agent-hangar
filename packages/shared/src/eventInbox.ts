@@ -1,6 +1,6 @@
 /**
  * 受け箱（#563）の DTO と上限である。
- * 受け箱は、外から来る webhook を Worker が封じて預かる箱で、PC が引き取る。
+ * 受け箱は、外から来る webhook を Worker が封じて保留する箱で、PC が引き取る。
  * 中身（見出しと本文）は受け箱の公開鍵で封じ、Worker は読まない（e2e/inbox.ts）。
  */
 
@@ -10,12 +10,12 @@
  */
 export const EVENT_BODY_MAX_BYTES = 64 * 1024;
 /**
- * 受け箱 1 つに預かる荷物の上限。
+ * 受け箱 1 つに保留する荷物の上限。
  * 越えた分は捨てて、数だけ dropped に残す。
  */
 export const EVENT_INBOX_PENDING_MAX = 100;
 /**
- * 引き取られない荷物を預かる期間。
+ * 引き取られない荷物を保留する期間。
  * Worker の掃除が、これより古い荷物を消す。
  */
 export const EVENT_INBOX_KEEP_MS = 7 * 24 * 60 * 60_000;
@@ -50,7 +50,7 @@ export type EventInboxCreate = { publicKey: string };
 export type EventInboxCreated = { inboxId: string };
 
 /**
- * 預かっている荷物。
+ * 保留している荷物。
  * sealed は受け箱の公開鍵で封じた InboxParcel（e2e/inbox.ts）。
  */
 export type EventInboxItem = { id: string; inboxId: string; sealed: string; receivedAt: number };

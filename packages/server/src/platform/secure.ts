@@ -3,7 +3,7 @@ import fs from 'node:fs';
 // 本人だけが読めるファイルの扱い。
 // macOS と Linux はモード（0600、0700）で絞る。
 // Windows の Node はモードを 0666 か 0444 としか返さず、chmod も読み取り専用の切り替えしかできない。
-// Windows では置き場をユーザーのプロファイルの下にして、その権限を受け継ぐことで守る。ここではモードを読まないし、直さない。
+// Windows ではディレクトリをユーザーのプロファイルの下にして、その権限を受け継ぐことで守る。ここではモードを読まないし、直さない。
 
 /** モードの下 9 ビット。Windows と、無いファイルは null。 */
 export function modeOf(file: string, platform: NodeJS.Platform = process.platform): number | null {

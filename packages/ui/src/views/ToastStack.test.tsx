@@ -40,7 +40,7 @@ describe('入力待ちのカード', () => {
     expect(c.querySelector('.notice-title')).toHaveTextContent('名前 s1');
     expect(within(c.querySelector<HTMLElement>('.notice-head')!).getByText('2 分')).toBeInTheDocument();
   });
-  it('許可待ちは見出しを「許可待ち」と盾にし、問いの場所に道具と命令を出す（試作の K1）', () => {
+  it('許可待ちは見出しを「許可待ち」と盾にし、問いの場所にツールと命令を出す（試作の K1）', () => {
     mount(props({ waiting: [card('s1', { question: null, reason: 'permission', ask: { tool: 'Bash', input: 'rm -rf ./build/cache' } })] }));
     const c = screen.getByRole('button', { name: '名前 s1 が許可待ちです：Bash rm -rf ./build/cache' });
     const head = within(c.querySelector<HTMLElement>('.notice-head')!);
@@ -125,7 +125,7 @@ describe('スマホの解除の「元に戻す」（試作 E2）', () => {
     const c = screen.getByRole('status', { name: 'スマホ' });
     // 5 秒の間はまだ送っていないので、もうすぐ起きることの形で書く。秒数は PHONE_UNDO_MS と二重に持たないので入れない。
     expect(c).toHaveTextContent('iPhone を解除します');
-    expect(c).toHaveTextContent('このあと iPhone からセッションを起動できなくなります。');
+    expect(c).toHaveTextContent('以降、iPhone からセッションを起動できなくなります。');
     expect(c).not.toHaveTextContent('解除しました');
     act(() => { vi.advanceTimersByTime(INFO_TOAST_MS * 3); });
     expect(onAction).not.toHaveBeenCalled();
@@ -393,7 +393,7 @@ describe('知らせの出る動き（⑨ の b）', () => {
   const info: Toast = { id: 't1', level: 'info', message: '要約を作り直しました' };
   const step = async (i: number) => { await act(async () => { animations[i]!.resolve(); await Promise.resolve(); await Promise.resolve(); }); };
 
-  it('出る通知カードは右へ 28px 抜けて薄れ、そのあと高さだけを畳み、終わったら外れる。最後の 1 枚でも同じ', async () => {
+  it('出る通知カードは右へ 28px 抜けて薄れ、そのあと高さだけを折りたたみ、終わったら外れる。最後の 1 枚でも同じ', async () => {
     const m = mount(props({ toasts: [info] }));
     // 入りは今のまま（CSS の slide）で、JS では動かさない。
     expect(animations).toHaveLength(0);

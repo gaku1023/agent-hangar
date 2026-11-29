@@ -11,12 +11,12 @@ import { currentPendingAsk, onlyRepliesBetween, peerAskId, transcriptPosition, t
 /**
  * 見る側へ返す会話の状態を作り、長いポーリング（tail）を待たせる。
  *
- * 状態は、トランスクリプトの項目（tail.ts）、登録の状態、預かり、そして元の PC が覚えている 3 つの記録でできる。
+ * 状態は、トランスクリプトの項目（tail.ts）、登録の状態、キュー、そして元の PC が覚えている 3 つの記録でできる。
  * - 答えた記録：どの PC がどの選択肢で答えたか。
  *   確認の項目に answered を足して返す（両方の PC に「Mac で許可」が出る）。
- * - 渡した記録：預かりから渡した文の送り主。
+ * - 渡した記録：キューから渡した文の送り主。
  *   本文に出た利用者の行に from を付ける。
- * - 消えた記録：渡せずに消えた預かり（queue-expired、session-unknown）。
+ * - 消えた記録：渡せずに消えたキュー（queue-expired、session-unknown）。
  *   送り主の state.gone に載せる。
  * 記録はどれもメモリだけで、数分で忘れる。
  *
@@ -50,7 +50,7 @@ const SIG_MAX = 256;
  */
 export const STATE_JSON_MAX = Math.floor((PEER_CHAT_REPLY_SEALED_MAX * 3) / 4) - 2048;
 /**
- * 預かりの本文を状態に載せるときの上限（バイト）。
+ * キューの本文を状態に載せるときの上限（バイト）。
  * 全文は元の PC が持つ。
  */
 const QUEUED_TEXT_MAX_BYTES = 2048;
@@ -70,7 +70,7 @@ export type ViewDeps = {
   liveHints?(): boolean;
   tail: Omit<TailDeps, 'pendingAsk'>;
   queued(sessionId: string): PeerChatQueued[];
-  /** この PC（手元で確認に答えた記録の by に使う）。 */
+  /** この PC（確認に答えた記録の by に使う）。 */
   self(): PeerChatDevice;
   /** この hangar の起動ごとの印（state.hostId）。 */
   hostId: string;
@@ -106,10 +106,10 @@ const CHAT_ROW = /^chat about this\b/i;
  * 画面に確認が無ければ null。
  * 選択肢の label は画面の行そのままにする（answer.ts が label で行を当てる）。
  * key は画面の番号。
- * 許可の tool と input は、登録に中身（hook の届いた許可）があればそれ。
- * 無ければ、2 本の罫線に挟まれた文字を input にして、道具は付けない。
- * ファイルの道具の確認（Edit、Write、NotebookEdit、Read）は、画面から tool と input を組まない。
- * 画面の見出しは命令の本文でも書けるので、hook の届いた許可がないとき、この確認は答えられない（answer.ts が断る）。
+ * 許可の tool と input は、登録に中身（hook の到着した許可）があればそれ。
+ * 無ければ、2 本の罫線に挟まれた文字を input にして、ツールは付けない。
+ * ファイルのツールの確認（Edit、Write、NotebookEdit、Read）は、画面から tool と input を組まない。
+ * 画面の見出しは命令の本文でも書けるので、hook の到着した許可がないとき、この確認は答えられない（answer.ts が断る）。
  * 質問の input は問いの文（answer.ts が画面の問いと突き合わせる）。
  */
 export function pendingAskFrom(session: HostSession, screen: string): PeerPendingAsk | null {
@@ -134,7 +134,7 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
     return markUnanswerable(asked, d, session.cwd);
   }
   const p = session.permission;
-  // ファイルの道具の確認は、罫線の間が差分なので、画面からは組まない。
+  // ファイルのツールの確認は、罫線の間が差分なので、画面からは組まない。
   // 画面から input を組むのは、命令の確認（Bash command）だけにする。
   const fromScreen = !d.file && d.title !== null && isCommandTitle(d.title) ? d.ruled?.trim() : undefined;
   const input = p?.input || fromScreen || undefined;
@@ -193,7 +193,7 @@ export class ChatView {
   private gone: GoneRec[] = [];
   private deliveries: DeliveryRec[] = [];
   private readonly fromByUuid = new Map<string, PeerChatDevice>();
-  /** 会話ごとに、最後に出ていた確認の項目。確認が消えたとき、ほかの PC の答えが無ければ、この PC の手元で答えたと記録する。 */
+  /** 会話ごとに、最後に出ていた確認の項目。確認が消えたとき、ほかの PC の答えが無ければ、この PC で答えたと記録する。 */
   private readonly lastAsk = new Map<string, PeerChatItem>();
   /** askId が言い換わった確認の、言い換え前から言い換え後への対応。言い換え前の askId で来た答えを、今の確認へ読み替えるのに使う。 */
   private readonly rekeys = new Map<string, string>();
@@ -232,10 +232,10 @@ export class ChatView {
     const sig = JSON.stringify([session.waitingFor, session.permission, session.activity?.question ?? null, fromHook]);
     const t = this.d.now();
     const hit = this.captured.get(sessionId);
-    // 取り込みの覚えは、登録の状態が変わるか、poke（実行中の一覧の変化、預かりの変化、答え）が消すまで使い続ける。
-    // 答えられないと印を付けた結果は、描き途中の画面（hook が先に届いた）の読み違いかもしれない。
+    // 取り込みの覚えは、登録の状態が変わるか、poke（実行中の一覧の変化、キューの変化、答え）が消すまで使い続ける。
+    // 答えられないと印を付けた結果は、描き途中の画面（hook が先に到着した）の読み違いかもしれない。
     // 覚えを使い続けず、同じ確認について UNANSWERABLE_RECHECK_MS に 1 回だけ取り直す（見る人数ぶん capture が増えないように）。
-    // 問いが複数ある質問も、同じ間隔で取り直す。手元でタブを進めても、登録の状態は変わらないからである。
+    // 問いが複数ある質問も、同じ間隔で取り直す。この PC でタブを進めても、登録の状態は変わらないからである。
     const stale = (hit?.ask?.answerable === false || hit?.ask?.step !== undefined) && t - hit.at >= UNANSWERABLE_RECHECK_MS;
     if (!fresh && hit && hit.sig === sig && !stale) return hit.ask;
     const run = this.d.run(sessionId);
@@ -244,7 +244,7 @@ export class ChatView {
     if (pane) {
       try { ask = pendingAskFrom(session, pane.capture()); } catch { ask = null; }
     }
-    // 画面から読めない確認（ファイルの道具の確認など）は、hook の入力から作った確認で代える。答えは hook で返すので、画面の照合は要らない。
+    // 画面から読めない確認（ファイルのツールの確認など）は、hook の入力から作った確認で代える。答えは hook で返すので、画面の照合は要らない。
     if ((ask === null || ask.answerable === false) && fromHook) ask = fromHook;
     else if (ask && fromHook) ask = withDescriptions(ask, fromHook);
     this.captured.set(sessionId, { at: t, sig, ask });
@@ -296,13 +296,13 @@ export class ChatView {
 
   /**
    * 答えた記録。
-   * 答える前に取った確認の項目（askItem）に answered を付けた写しを覚える。
+   * 答える前に取った確認の項目（askItem）に answered を付けたコピーを覚える。
    */
   recordAnswer(sessionId: string, asked: PeerChatItem, by: PeerChatDevice, label: string): void {
     if (!asked.ask) return;
     const askId = asked.ask.askId;
     const item: PeerChatItem = { ...asked, ask: { ...asked.ask, answered: { by, label, at: this.d.now() } } };
-    // 同じ確認の記録は 1 つにする。答える最中に、確認が消えたことを見て先にこの PC の手元の記録が入ったときは、選んだ行の分かる、後の記録で置き換える。
+    // 同じ確認の記録は 1 つにする。答える最中に、確認が消えたことを見て先にこの PC の記録が入ったときは、選んだ行の分かる、後の記録で置き換える。
     this.answers = this.answers.filter((a) => !(a.askId === askId && a.sessionId === sessionId));
     this.answers.push({ askId, sessionId, item, at: this.d.now() });
     if (this.answers.length > RECORD_MAX) this.answers.shift();
@@ -311,9 +311,9 @@ export class ChatView {
 
   /**
    * 確認の出入りを見る（build と答えの前に呼ぶ）。
-   * 出ている確認を覚え、その確認が消えたのに、ほかの PC の答えの記録が無ければ、この PC の手元で答えた記録を足す。
+   * 出ている確認を覚え、その確認が消えたのに、ほかの PC の答えの記録が無ければ、この PC で答えた記録を足す。
    * 確認が閉じたことを見る側に伝え、遅れて来たほかの PC の答えを already-answered で断るためである。
-   * label は空にする（手元で選んだ行は分からない）。画面は「{device} で答えました」と読ませる。
+   * label は空にする（この PC で選んだ行は分からない）。画面は「{device} で答えました」と読ませる。
    * 確認が消えただけで答えたとは言えない場合は、記録せず覚えも保つ。
    * 画面の読み取りが一度失敗しただけ（登録はまだ入力待ち）のときは、次の確かめまで待つ。
    * 会話が動いていないときは、答えたのではなく止まったので、記録せずに忘れる。
@@ -344,9 +344,9 @@ export class ChatView {
    * prev が、今出ている確認の、拠り所が決まる前の姿か。
    * 拠り所なしの askId で計算し直した値が prev の askId と一致し、種類も同じなら、同じ確認である。
    * 位置（uuid の @ask: より前）も同じでなければならない。
-   * 同じ命令の 2 回目の確認は、内容が同じで askId だけ違うので、位置まで見ないと言い換えと取り違える（1 件目は手元で答えられている）。
+   * 同じ命令の 2 回目の確認は、内容が同じで askId だけ違うので、位置まで見ないと言い換えと取り違える（1 件目はこの PC で答えられている）。
    * ただし、確認を呼ぶ前の一言（返答の文）が tool_use より先に載ると、位置が後ろへずれる。
-   * ずれた先までの間が返答の文だけなら、間に道具も発言も無いので 2 回目の確認ではありえず、言い換えと見なす。
+   * ずれた先までの間が返答の文だけなら、間にツールも発言も無いので 2 回目の確認ではありえず、言い換えと見なす。
    * 言い換えと見ずに settle すると、古い確認を見ている PC の答えが、誰も答えていないのに already-answered で断られる。
    * 内容が違う確認や、拠り所が付いていた確認の入れ替わりは、別の確認として扱う。
    */
@@ -413,7 +413,7 @@ export class ChatView {
   // ---- 状態 ----
 
   /**
-   * 利用者の行に、預かりから渡した文の送り主を付ける。
+   * 利用者の行に、キューから渡した文の送り主を付ける。
    * 本文の頭が渡した文と合い、渡した後に書かれた最初の行に付く。
    */
   private annotate(items: PeerChatItem[], sessionId: string): PeerChatItem[] {
@@ -500,8 +500,8 @@ export class ChatView {
   }
 
   /**
-   * 待っている tail を起こす。
-   * 会話の状態、預かり、答えが変わったときに呼ぶ。
+   * 待っている tail を再開させる。
+   * 会話の状態、キュー、答えが変わったときに呼ぶ。
    * sessionId を省けば全部。
    */
   poke(sessionId?: string): void {
@@ -526,7 +526,7 @@ export class ChatView {
 
 /**
  * 状態の JSON を STATE_JSON_MAX に収める。
- * 古い項目から落とし（最新の 1 つは残す）、それでも大きければ預かりの本文を縮め、最後に答えた記録の項目を落とす。
+ * 古い項目から落とし（最新の 1 つは残す）、それでも大きければキューの本文を縮め、最後に答えた記録の項目を落とす。
  * 項目を落としたときは truncated にする（cursor は変えない。
  * 見る側は次の tail で足りない分を取り戻せる）。
  */

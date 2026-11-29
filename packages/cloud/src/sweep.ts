@@ -3,10 +3,10 @@ import type { Env } from './env.ts';
 import { IMAGE_KEEP_MS } from './mobileBlobs.ts';
 
 /**
- * R2 と D1 の食い違いを後から拾う掃除である。
+ * R2 と D1 の食い違いを後から検出する掃除である。
  *
  * `PUT /files/<key>` は R2 に本体を置いてから D1 の索引を書く（順は入れ替えられない。
- * 先に索引を書くと、倒れたときに「索引にあるのに降ろせない」になり、降ろす側が永久に 404 を踏む）。
+ * 先に索引を書くと、倒れたときに「索引にあるのにダウンロードできない」になり、ダウンロードする側が永久に 404 を踏む）。
  * 途中で倒れると、索引に無い本体が R2 に残る。倒れた回数だけ R2 の使用量が増える。
  *
  * 掃除そのものが無料枠を食っては本末転倒なので、次の 3 つで抑えている。
@@ -15,7 +15,7 @@ import { IMAGE_KEEP_MS } from './mobileBlobs.ts';
  * - 1 回に見るのは R2 の 50 件と索引の 50 行までで、続きは `meta` に控えた続きから読む。
  * - 置いてから 1 時間たっていないものには触らない。書いている最中の 1 本を消さないためである。
  *
- * 猶予と参照の判定は「読んだ時点の写し」なので、読んでから消すまでの間に同じ鍵の `PUT` が着地すると、
+ * 猶予と参照の判定は「読んだ時点のスナップショット」なので、読んでから消すまでの間に同じ鍵の `PUT` が着地すると、
  * 生きているものを消しうる（レビューの要修正 2 と 3）。
  * 索引の方は `delete` に猶予の条件を持たせて、消す文そのものが新しい行を外す形にした（空白期間は無い）。
  * R2 の方は条件付きの削除が無いので、消す直前に索引と `head` を取り直して空白期間を 1 往復ぶんまで縮めてある。
@@ -27,13 +27,13 @@ import { IMAGE_KEEP_MS } from './mobileBlobs.ts';
  * 1 か月に直しても class A が 4 千分の 1 ほどにしかならない。
  *
  * 見るのは `b/` の下の鍵（互換の版 9 の鍵名、shared の e2e/names.ts）と、`mobile/` の下のスマホの画像だけである。
- * 利用者が削除したセッションの写しは、Worker では消さない（行の中身を読めないため）。
- * 30 日の判定は PC が手元で行い、`DELETE /blobs`（files.ts）で消す。
+ * 利用者が削除したセッションのコピーは、Worker では消さない（行の中身を読めないため）。
+ * 30 日の判定は PC がローカルで行い、`DELETE /blobs`（files.ts）で消す。
  */
 
 /** 最後に掃除を始めた時刻。これを条件付きで書き換えられた 1 本だけが掃除に進む。 */
 export const META_SWEEP_AT = 'last_sweep_at';
-/** R2 の一覧の続き。1 巡したら空に戻す。 */
+/** R2 の一覧の続き。1 周したら空に戻す。 */
 export const META_SWEEP_CURSOR = 'sweep_cursor';
 /** 索引（`files`）の続き。末尾まで読んだら 0 に戻す。 */
 export const META_SWEEP_SEQ = 'sweep_seq';
@@ -104,7 +104,7 @@ export async function sweepIfDue(env: Env, now: number): Promise<SweepResult | n
 
 /**
  * 1 回ぶん掃除する。当番の取り合いは見ないので、呼ぶのは `sweepIfDue` かテストからだけにすること。
- * 例外は呼び手へ投げる。掃除は落ちても次の回で続きから拾えるので、握り潰す必要は無い。
+ * 例外は呼び手へ投げる。掃除は落ちても次の回で続きから検出できるので、握り潰す必要は無い。
  */
 export async function sweepOnce(env: Env, now: number): Promise<SweepResult> {
   const db = env.DB;
@@ -128,10 +128,10 @@ async function sweepBodies(env: Env, now: number): Promise<{ deleted: string[]; 
   const doomed = await unreferenced(env, old);
   if (doomed.length === 0) return { deleted: [], cursor: next };
   // 消す直前にもう一度確かめる。
-  // 一覧と索引の引き当てはどちらも読んだ時点の写しなので、その間に着地した `PUT` を見ていない。
+  // 一覧と索引の引き当てはどちらも読んだ時点のスナップショットなので、その間に着地した `PUT` を見ていない。
   // R2 に条件付きの削除は無いので空白期間を 0 にはできないが、ここで取り直せば 1 往復ぶんまで縮む。
-  // `PUT` は R2 を先に、索引を後に書くので、索引まで終わっていれば引き当てが拾い、
-  // 索引の手前で止まっていれば `uploaded` の新しさが拾う。
+  // `PUT` は R2 を先に、索引を後に書くので、索引まで終わっていれば引き当てが検出し、
+  // 索引の手前で止まっていれば `uploaded` の新しさが検出する。
   const still = await unreferenced(env, doomed);
   const heads = await Promise.all(still.map((k) => env.BUCKET.head(k)));
   const safe = still.filter((_, i) => {

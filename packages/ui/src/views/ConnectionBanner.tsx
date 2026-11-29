@@ -28,7 +28,7 @@ export function ConnectionBanner(props: ConnProps) {
           )
           : (
             <>
-              {/* Rust 側の無いブラウザからはアプリを起こし直せない。場所を写して、ログを自分で開けるようにする。 */}
+              {/* Rust 側の無いブラウザからはアプリを再起動できない。場所をコピーして、ログを自分で開けるようにする。 */}
               <span>{t('conn.hard.browserHint', { path: DESKTOP_LOG_PATH })}</span>
               <CopyButton text={DESKTOP_LOG_PATH} name={t('conn.hard.logName')} label={t('conn.hard.copyLocation')} />
             </>

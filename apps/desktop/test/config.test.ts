@@ -25,7 +25,7 @@ describe('tauri.windows.conf.json', () => {
     const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
     expect(conf.bundle.targets).toEqual(['app']);
     expect(conf.bundle.windows).toBeUndefined();
-    // 重ねる側が、読み込み画面や同梱サーバの置き場まで書き換えていない。重ねるのは配布物とウィンドウの装飾だけである。
+    // 重ねる側が、読み込み画面や同梱サーバのディレクトリまで書き換えていない。重ねるのは配布物とウィンドウの装飾だけである。
     expect(Object.keys(win).sort()).toEqual(['$schema', 'app', 'bundle']);
     expect(Object.keys(win.app)).toEqual(['windows']);
     expect(Object.keys(win.bundle).sort()).toEqual(['targets', 'windows']);
@@ -33,7 +33,7 @@ describe('tauri.windows.conf.json', () => {
     expect(conf.app.windows[0]).toMatchObject({ titleBarStyle: 'Overlay', hiddenTitle: true, trafficLightPosition: { x: 11, y: 24 } });
   });
   // titleBarStyle、hiddenTitle、trafficLightPosition は macOS の装飾である。Windows では標準の枠（タイトルバーと閉じるなどのボタン）にする。
-  // 配列は丸ごと置き換わるので、ウィンドウの名前と大きさは tauri.conf.json の写しを持つ。片方だけ変えるとここが落ちる。
+  // 配列は丸ごと置き換わるので、ウィンドウの名前と大きさは tauri.conf.json のコピーを持つ。片方だけ変えるとここが落ちる。
   it('Windows のウィンドウは標準の枠にし、名前と大きさは macOS のウィンドウと同じにする', () => {
     const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
     expect(win.app.windows).toHaveLength(1);
@@ -86,7 +86,7 @@ describe('NSIS のアンインストールの後片付け', () => {
   it('トーストの絵だけを消し、利用者のデータ（~\\.agent-hangar の DB など）は消さない', () => {
     const b = body();
     expect(b).toContain('Delete "$PROFILE\\.agent-hangar\\notify-icon.png"');
-    // RMDir は同梱サーバの置き場と $INSTDIR だけに使う（nsis-cleanup.test.ts）。利用者のホームには向けない。
+    // RMDir は同梱サーバのディレクトリと $INSTDIR だけに使う（nsis-cleanup.test.ts）。利用者のホームには向けない。
     expect(b).not.toMatch(/RMDir[^\r\n]*\$PROFILE/i);
     expect(b).not.toMatch(/Delete\s+"[^"]*\*/);
     expect(b).not.toMatch(/\.db/);
@@ -98,7 +98,7 @@ describe('NSIS のアンインストールの後片付け', () => {
 describe('tauri.macos.conf.json', () => {
   const mac = JSON.parse(read('src-tauri/tauri.macos.conf.json'));
   const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
-  it('補助の束を voice/ に足す。同梱サーバの置き場は共通の設定に残し、Windows には足さない', () => {
+  it('補助の束を voice/ に足す。同梱サーバのディレクトリは共通の設定に残し、Windows には足さない', () => {
     expect(mac.bundle.resources).toEqual({ '../voice-dist': 'voice' });
     expect(conf.bundle.resources['../voice-dist']).toBeUndefined();
     expect(JSON.parse(read('src-tauri/tauri.windows.conf.json')).bundle.resources).toBeUndefined();
@@ -163,7 +163,7 @@ describe('tauri.conf.json', () => {
   });
   // proc-macro と build スクリプトは build-override の設定で作られる。
   // Xcode の strip は、配備先 13.0（tauri の minimumSystemVersion）の dylib の LINKEDIT を崩し、dyld が「mis-aligned LINKEDIT string pool」で断る。
-  // rustc は proc-macro を読めずに E0463（can't find crate）を出すので、作り直す新しい置き場でだけ build が落ちる。
+  // rustc は proc-macro を読めずに E0463（can't find crate）を出すので、作り直す新しいディレクトリでだけ build が落ちる。
   it('release でも proc-macro と build スクリプトは strip しない（Xcode の strip が dylib を壊すため）', () => {
     const cargo = read('src-tauri/Cargo.toml');
     const release = cargo.split(/^\[/m).find((s) => s.startsWith('profile.release]'));
@@ -172,9 +172,9 @@ describe('tauri.conf.json', () => {
     expect(override, '[profile.release.build-override] が見つかりません').toBeDefined();
     expect(/^strip = (.+)$/m.exec(override!)?.[1]).toBe('false');
   });
-  // 自動更新（段 5-4）。目録は GitHub の Release の最新から引き、更新物は minisign の公開鍵で確かめる。
+  // 自動更新（段 5-4）。マニフェストは GitHub の Release の最新から引き、更新物は minisign の公開鍵で確かめる。
   // 公開鍵は本物の鍵のもので、秘密鍵は CI の secret だけにある。
-  it('updater は Release の最新の目録を https で引き、公開鍵で更新物を確かめる', () => {
+  it('updater は Release の最新のマニフェストを https で引き、公開鍵で更新物を確かめる', () => {
     const u = conf.plugins.updater;
     expect(u.endpoints).toEqual(['https://github.com/gaku1023/agent-hangar/releases/latest/download/latest.json']);
     expect(typeof u.pubkey).toBe('string');
@@ -187,9 +187,9 @@ describe('tauri.conf.json', () => {
     expect(u.allowDowngrades).toBeUndefined();
   });
   // 更新物の署名には秘密鍵が要る。build は npm の script や依存のコードを走らせるので、鍵を持たせない。
-  // tauri build の更新物づくり（createUpdaterArtifacts）は鍵が無いと落ちるので、どの build でも入れない。
+  // tauri build の更新物の作成（createUpdaterArtifacts）は鍵が無いと落ちるので、どの build でも入れない。
   // 更新物とその署名は、release.yml が build の後で作る（macOS は署名済みの .app を詰め直して signer sign、Windows はインストーラに signer sign）。
-  it('更新物づくり（createUpdaterArtifacts）はどの build にも入れず、署名は build の後で付ける', () => {
+  it('更新物の作成（createUpdaterArtifacts）はどの build にも入れず、署名は build の後で付ける', () => {
     expect(conf.bundle.createUpdaterArtifacts).toBeUndefined();
     expect(fs.existsSync(path.join(app, 'src-tauri/tauri.updater.conf.json'))).toBe(false);
     const release = fs.readFileSync(path.resolve(app, '../../.github/workflows/release.yml'), 'utf8');
@@ -206,11 +206,11 @@ describe('tauri.conf.json', () => {
   });
 });
 
-// Rust 側が resource_dir（Windows では \\?\ 付き）から作ったパスで Node を起こす経路は、同梱の hangar.cmd では通らない。
-// 0.2.0-rc.1 はこの経路で起動しなかったので、入れたアプリ本体そのものを起こして /health が応えるまで見る段を外さない。
+// Rust 側が resource_dir（Windows では \\?\ 付き）から作ったパスで Node を起動する経路は、同梱の hangar.cmd では通らない。
+// 0.2.0-rc.1 はこの経路で起動しなかったので、入れたアプリ本体そのものを起動して /health が応えるまで見る段を外さない。
 describe('Windows のインストーラの action', () => {
   const action = fs.readFileSync(path.resolve(app, '../../.github/actions/windows-installer/action.yml'), 'utf8');
-  it('入れたアプリ本体を起こし、同梱のサーバが /health に応えるまで待ってから止める', () => {
+  it('入れたアプリ本体を起動し、同梱のサーバが /health に応えるまで待ってから止める', () => {
     expect(action).toContain("http://127.0.0.1:4177/health");
     expect(action).toMatch(/\$app = Start-Process -FilePath \$exe\.FullName -PassThru/);
     expect(action).toContain('Stop-Process -Id $app.Id -Force');
@@ -226,7 +226,7 @@ describe('Windows のインストーラの action', () => {
     expect(action).toContain("[version]'22.20.0'");
     // 確かめるのはRust 側が実際に使った Node で、desktop.log の起動の行から読む。
     expect(action).toContain(String.raw`'\[desktop\] node (.+) server '`);
-    // 一時のホームはアプリ本体を起こす前に作り、起こしたあとは元に戻す。
+    // 一時のホームはアプリ本体を起動する前に作り、起動したあとは元に戻す。
     expect(action.indexOf('$env:HANGAR_HOME = $tmpHome')).toBeLessThan(action.indexOf('$app = Start-Process'));
     expect(action.indexOf('Remove-Item Env:HANGAR_HOME')).toBeGreaterThan(action.indexOf('$app = Start-Process'));
   });
@@ -274,8 +274,8 @@ describe('更新の残りの片付け', () => {
     const setup = lib.slice(lib.indexOf('.setup(|app| {'), lib.indexOf('.build(tauri::generate_context!())'));
     expect(setup).toContain('tempclean::sweep_in_background(app.package_info(), log);');
   });
-  // updater の置き場の名前は、アプリの名前（productName）から始まる。Rust 側の package_info().name も productName である。
-  it('updater の置き場の名前の頭（productName）は Hangar', () => {
+  // updater のディレクトリの名前は、アプリの名前（productName）から始まる。Rust 側の package_info().name も productName である。
+  it('updater のディレクトリの名前の頭（productName）は Hangar', () => {
     expect(JSON.parse(read('src-tauri/tauri.conf.json')).productName).toBe('Hangar');
   });
 });
@@ -361,7 +361,7 @@ describe('読み込み画面', () => {
     expect(rule).toContain('overflow-wrap: anywhere');
   });
   // カードの操作の並びは Tab の順（命令のコピー、詳細を開く、詳細、全文をコピー、ログを開く、もう一度試す）で、DOM もこの順に置く。
-  // Node が無いときのカードは、もう一度試すを命令のすぐ下の置き場（fail-primary）へ移す（boot.js）。
+  // Node が無いときのカードは、もう一度試すを命令のすぐ下の位置（fail-primary）へ移す（boot.js）。
   it('失敗のカードの操作は、DOM を Tab の順に置く', () => {
     const html = read('loading/index.html');
     const tag = (id: string) => (id === 'fail-detail' ? 'pre' : id === 'fail-primary' ? 'div' : 'button');
@@ -500,7 +500,7 @@ describe('capabilities', () => {
   // 起動画面はTauri アプリの中のページ（tauri://localhost）なので、remote を持たない。もう一度試すは起動画面からだけ呼べる。
   // 起動の様子の問い合わせ（boot_state）も起動画面だけが使う。ページの口が出来る前に起きた失敗を引き取るためである。
   // 試験のための書き出し（boot_probe）も起動画面だけに与える。Rust 側は試験用の build で HANGAR_BOOT_PROBE を持って起きたときだけ書き、ふだんは何もしない。
-  // 更新の 4 つも起動画面に与える。起動に失敗する版を入れた人が、UI まで届かなくてもカードから新しい版を受け取れるようにするためである。
+  // 更新の 4 つも起動画面に与える。起動に失敗する版を入れた人が、UI まで到達しなくてもカードから新しい版を受け取れるようにするためである。
   // カードを描いたことの知らせ（boot_card_shown）も起動画面だけに与える。Rust 側はこれを受けてから 1 度だけ更新を確かめる。
   // Node のカードの「node を選ぶ…」（pick_node）も起動画面だけに与える。選んだ Node はRust 側が確かめ、合えば設定の nodePath に書く。
   it('起動画面には、起動の様子の問い合わせ、カードを描いた知らせ、試験のための書き出し、もう一度試す、ログを開く、Node を選ぶ、更新の 4 つだけを与える', () => {
@@ -508,10 +508,10 @@ describe('capabilities', () => {
     expect(c.windows).toEqual(['main']);
     expect(c.remote).toBeUndefined();
     expect(c.permissions).toEqual(['allow-boot-state', 'allow-boot-card-shown', 'allow-boot-probe', 'allow-retry-boot', 'allow-open-log', 'allow-pick-node', 'allow-update-status', 'allow-update-check', 'allow-update-download', 'allow-update-install']);
-    // UI の出どころには与えない。nodePath は次の起動でRust 側が起こす実行ファイルなので、書く口を増やさない。
+    // UI の出どころには与えない。nodePath は次の起動でRust 側が起動する実行ファイルなので、書く口を増やさない。
     for (const f of fs.readdirSync(path.join(app, 'src-tauri/capabilities')).filter((x) => x !== 'boot-screen.json')) expect(JSON.stringify(cap(f)), f).not.toContain('allow-pick-node');
   });
-  // 起動に失敗したとき、Rust 側はカードを出す前に更新を確かめ始めない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
+  // 起動に失敗したとき、Rust 側はカードを出す前に更新を確かめ始めない。カードの最初の描画と、マニフェストの取得や証明書の検証を重ねないためである。
   // 確かめるのは、起動画面がカードを描いたと知らせてから（boot_card_shown）で、1 度だけである（Ui::card_shown）。
   it('Rust 側は失敗をカードへ渡すところでは更新を確かめず、カードを描いた知らせを受けてから確かめる', () => {
     const lib = read('src-tauri/src/lib.rs');
@@ -559,7 +559,7 @@ describe('capabilities', () => {
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
     expect(c.permissions).toEqual(['allow-apply-config-sync', 'allow-restore-config-sync', 'allow-restore-config-history']);
   });
-  // 更新はRust 側の 4 つの命令だけで行う。プラグインの JS の権限（updater:default）は与えず、目録の URL もページからは変えられない。
+  // 更新はRust 側の 4 つの命令だけで行う。プラグインの JS の権限（updater:default）は与えず、マニフェストの URL もページからは変えられない。
   it('UI の出どころには、更新の確認、進み、取得、インストールの 4 つだけを別に与える', () => {
     const c = cap('remote-update.json');
     expect(c.windows).toEqual(['main']);
@@ -644,7 +644,7 @@ describe('capabilities', () => {
 });
 
 describe('Rust 側がサーバへ渡す環境', () => {
-  // サーバへ渡さない変数の正本はサーバの側（launch/env.ts）にあり、Rust 側はその写しを持つ。
+  // サーバへ渡さない変数の正本はサーバの側（launch/env.ts）にあり、Rust 側はそのコピーを持つ。
   // 片方だけ足すと、Rust 側とサーバで外す名前が食い違い、Rust 側では新しい印が素通りする。
   it('Rust 側がサーバへ渡さない変数（server.rs の INHERITED_ENV_DROPPED）は、サーバの正本（SERVER_DROPPED_ENV）と同じ', () => {
     const block = read('src-tauri/src/server.rs').match(/pub const INHERITED_ENV_DROPPED: &\[&str\] = &\[([^\]]*)\];/)?.[1];
@@ -673,8 +673,8 @@ describe('Rust 側の印', () => {
   });
 });
 
-describe('外のアプリの起こし役', () => {
-  // サーバは外のアプリを、Rust 側の実行ファイルに印を付けて起こさせる（Windows で Hangar のジョブの外に出すため）。
+describe('外のアプリの起動役', () => {
+  // サーバは外のアプリを、Rust 側の実行ファイルに印を付けて起動させる（Windows で Hangar のジョブの外に出すため）。
   // 印はRust 側（breakaway.rs の FLAG）とサーバ（external/breakaway.ts の BREAKAWAY_FLAG）の 2 か所にある。片方だけ変えると、Rust 側は印に気付かずウィンドウを開く。
   it('Rust 側とサーバの印が同じで、Rust 側は Tauri を立ち上げる前に印を見る', async () => {
     const rust = read('src-tauri/src/breakaway.rs').match(/pub const FLAG: &str = "([^"]+)";/)?.[1];
@@ -698,9 +698,9 @@ describe('互換の版', () => {
   });
 });
 
-// 手元の build を署名せずに /Applications へ入れると、macOS 27 は通知の許可の求めをダイアログも出さずにエラーで断る（2026-10-24 に実測）。
-// システム設定では許可のままに見えるので気づきにくい。手元向けの build は、署名までを 1 つの台本にする。
-describe('手元向けの macOS の build', () => {
+// ローカルの build を署名せずに /Applications へ入れると、macOS 27 は通知の許可の求めをダイアログも出さずにエラーで断る（2026-10-24 に実測）。
+// システム設定では許可のままに見えるので気づきにくい。ローカル向けの build は、署名までを 1 つのスクリプトにする。
+describe('ローカル向けの macOS の build', () => {
   const pkg = JSON.parse(read('package.json'));
   it('tauri build のあと、build の出力の .app に 署名する（専用のキーチェーンがあれば証明書、無ければ ad-hoc）', () => {
     const script: string = pkg.scripts['build-mac-local'];

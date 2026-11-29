@@ -131,14 +131,14 @@ describe('横スワイプの検出', () => {
   });
 
   it('縦の揺れが混じっても引き切れる', () => {
-    // 指を置いている間もトラックパッドは微動を拾う。縦の揺れ 1 発で積みを捨てると、身構えた直後に消える。
+    // 指を置いている間もトラックパッドは微動を検出する。縦の揺れ 1 発で積みを捨てると、身構えた直後に消える。
     const { feed, release, progress } = createSwipeDetector();
     let at = 0;
     for (const [dx, dy] of [[-10, 1], [-12, -2], [-9, 3], [-11, -1], [-13, 2], [-10, -3], [-12, 1], [-14, -2], [-11, 2], [-9, -1], [-12, 3], [-10, -2]] as const) {
       feed({ deltaX: dx, deltaY: dy, at: (at += 12) });
     }
     expect(progress().armed).toBe(true);
-    // 身構えたまま指を置いていると、微動だけが届く。これで消えてはいけない。
+    // 身構えたまま指を置いていると、微動だけが到着する。これで消えてはいけない。
     for (const [dx, dy] of [[0, 1], [-1, 2], [1, -1], [0, 2], [-1, -2], [1, 1]] as const) {
       feed({ deltaX: dx, deltaY: dy, at: (at += 40) });
     }
@@ -166,7 +166,7 @@ describe('横スワイプの検出', () => {
 });
 
 describe('手勢の終わりの決め方', () => {
-  it('位相の届く Rust 側では、位相で決める', () => {
+  it('位相の到着する Rust 側では、位相で決める', () => {
     expect(swipeModeOf({ phaseAware: true, desktop: true, platform: 'darwin' })).toBe('phase');
   });
 
@@ -181,7 +181,7 @@ describe('手勢の終わりの決め方', () => {
     expect(swipeModeOf({ phaseAware: false, desktop: false, platform: 'linux' })).toBe('off');
   });
 
-  it('macOS の Rust 側で位相がまだ届いていなければ、時間では決めない', () => {
+  it('macOS の Rust 側で位相がまだ到着していなければ、時間では決めない', () => {
     // macOS は位相の合図で決める作りである。印が立つ前に時間で決めると、指を置いたまま動く。
     expect(swipeModeOf({ phaseAware: false, desktop: true, platform: 'darwin' })).toBe('off');
   });
@@ -228,7 +228,7 @@ describe('Windows の Rust 側で、0 の打鍵を指が離れた合図にする
 
 /**
  * 記録の再生。Windows 11 の高精度タッチパッドを Edge で左右に 28 回引いたときの wheel の列（時刻、deltaX、deltaY だけ）。
- * 弾いた回は「指の動き → 0 の打鍵 1 つ → 約 2 秒の惰性」の形で届く。
+ * 弾いた回は「指の動き → 0 の打鍵 1 つ → 約 2 秒の惰性」の形で到着する。
  * Root の gap 分岐と同じ手順を、擬似の時計で流す。lift が false なら、途切れだけで離したとみなす前の作りである。
  */
 type WheelRec = { n: number; result: 'back' | 'forward' | null; events: [number, number, number][] };

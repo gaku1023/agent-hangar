@@ -21,7 +21,7 @@ export type SummaryStateTag = { label: string; tone: 'blocked' | 'abandoned' | n
 
 /** summaryState は 2 段目の頭に置く見立てのラベル。要約が無いときと、土台の要約のときは null。 */
 export type SessionRowProps = { id: string; name: string; oneLiner: string; projectName: string | null; live: LiveStatus | null; aside: boolean; reason?: StopReason | null; reasonWord?: string | null; stateLabel: string; summaryState: SummaryStateTag | null; model: string; effort: string; when: string; whenAbs: string; filesChanged: number; prUrl: string | null; hasTranscript: boolean; transcript: TranscriptMark; cost: string; runId: string | null; excerpt?: Segment[];
-  /** 入れ子の位置（MCP の create_session で起こした子は起動元の下に並ぶ）。depth は深さ。toggle は子を持つ行だけが持ち、open は子を並べているか、dots は子孫ごとの状態の丸。 */
+  /** 入れ子の位置（MCP の create_session で起動した子は起動元の下に並ぶ）。depth は深さ。toggle は子を持つ行だけが持ち、open は子を並べているか、dots は子孫ごとの状態の丸。 */
   nest?: { depth: number; toggle: { open: boolean; dots: NestDot[] } | null };
   /** 検索の結果の行を開いたときの跳び先（抜粋の seq と検索語）。 */
   jump?: { seq: number; q: string };
@@ -33,7 +33,7 @@ export type SessionRowProps = { id: string; name: string; oneLiner: string; proj
   state: SessionStatus | null;
   /** Paused の戻る日（YYYY-MM-DD）。Paused 以外は null。 */
   returnOn: string | null;
-  /** Paused の戻る時刻（HH:MM、手元の時刻）。時刻の無い Paused（その日のうち）と、Paused 以外は null。 */
+  /** Paused の戻る時刻（HH:MM、この PCの時刻）。時刻の無い Paused（その日のうち）と、Paused 以外は null。 */
   returnTime: string | null;
   /** 戻る日が今日か過ぎていれば過ぎた日数（今日は 0）、先なら null。 */
   overdueDays: number | null;
@@ -55,21 +55,21 @@ export type SessionRowProps = { id: string; name: string; oneLiner: string; proj
   interrupted?: { label: string; title: string };
   /** ミュートした会話（静かな会話）の印の名前（右端のベルの斜線、試作の L1）。ミュートしていなければ持たない。 */
   muted?: string;
-  /** スマホから起動した会話のラベル（試作 F1、名前の後ろ）。bypass は Bypass permissions で、赤い枠にする。PC で起こした会話は持たない。 */
+  /** スマホから起動した会話のラベル（試作 F1、名前の後ろ）。bypass は Bypass permissions で、赤い枠にする。PC で起動した会話は持たない。 */
   phone?: { label: string; title: string; bypass: boolean };
   /** 題名の左のエージェントのアイコン（B10、agentIcon.ts）。null は空の枠（絵の無い種類）。アイコンを出さないとき（opencode が切で、その会話も無い）は持たない。 */
   agent?: AgentIconKind | null;
 
-  /** 別の PC に起こした会話の PC の名前（spawnPeer.child）。あれば、git のラベルの「他の PC」の代わりに PC のラベルを出す。 */
+  /** 別の PC に起動した会話の PC の名前（spawnPeer.child）。あれば、git のラベルの「他の PC」の代わりに PC のラベルを出す。 */
   peer?: { name: string; ended: boolean };
-  /** git のラベル（2 段目の右端、試作の 2-1 の A）。まだ届いていないものと git でないものは null。 */
+  /** git のラベル（2 段目の右端、試作の 2-1 の A）。まだ到着していないものと git でないものは null。 */
   git?: GitChipProps | null;
   /** 行の「⋯」と右クリックで開くセッションのメニュー（1A）。無ければ「⋯」を置かない。 */
   menu?: SessionMenuProps };
 
 /**
  * 見立てのラベルを作る。ラベルにするのは「ブロック中」だけで、進行中、完了、中止は出さない（2026-10-24 の決定。ステータスと時刻が既に言っている）。
- * 土台の要約の state は Claude の見立てではなく、プロセスが生きているかどうかの写しなのでラベルにしない。
+ * 土台の要約の state は Claude の見立てではなく、プロセスが生きているかどうかの反映なのでラベルにしない。
  */
 function summaryStateTag(t: Translate, summary: SessionSummaryDto | null): SummaryStateTag | null {
   if (!summary || summary.source === 'baseline' || summary.state !== 'blocked') return null;
@@ -97,7 +97,7 @@ const STATUS_TIP = { active: 'row.status.tip.active', paused: 'row.status.tip.pa
 
 /**
  * 状態のステータスのツールチップと自動の印（2026-10-13 の決定、4a）。一覧の行とセッション画面の冒頭のカードが使う。
- * 自動の Done は set_by が import の Done で、理由を言う。理由は残していないので、手元の事実から読み直す。
+ * 自動の Done は set_by が import の Done で、理由を言う。理由は残していないので、この PCの事実から読み直す。
  * 提案の理由（note）を持つものは、放っておかれた Done の提案を確定したもの（sessions/states.ts の expireCandidates）である。
  * ターンが 3 以下なら使い捨て、会話の中か事後の要約が「完了」か「中止」なら要約で決めたもの（sessions/autoDone.ts）。
  * 付けた時点で最後の動きから 3 日（選べる日数の最小）以上たっていれば、長く動いていなかったもので、その日数を言う。
@@ -122,7 +122,7 @@ export function presentSessionRow(s: SessionDto, store: Store, now: number, exce
   // state が null なら Active として読む。
   const st = s.state;
   const status = st?.status ?? null;
-  // 戻る日が欠けた・暦に無い・形の違う Paused（同期や古い端末から届く）は null にして、undefined や壊れた文字列を行に流さない。
+  // 戻る日が欠けた・暦に無い・形の違う Paused（同期や古い端末から到着する）は null にして、undefined や壊れた文字列を行に流さない。
   const returnOn = status === 'paused' && typeof st!.returnOn === 'string' && isReturnOn(st!.returnOn) ? st!.returnOn : null;
   // 時刻は日があってはじめて意味を持つ。古いサーバは returnTime を送らないので、欠けたものと形の違うものは時刻なしとして読む。
   const returnTime = returnOn !== null && typeof st!.returnTime === 'string' && isReturnTime(st!.returnTime) ? st!.returnTime : null;
@@ -174,7 +174,7 @@ export { sortForList };
  * 戻る時点が来たか（ホームの今日戻るに出すか）。
  * 日付だけのものはその日の朝から、時刻つきのものはその時刻を過ぎてから来たものとする（2026-10-13。時刻の前は一覧の行に枠だけのラベルが出る）。
  * 日付なし（null と空）は利用者が選んだもので、来ることはない（ホームには出さず、一覧の Paused で見る）。
- * 暦に無い日や形の違う日の Paused（同期や古い端末から届いた行）は、来ているとみなす。黙って埋もれると、しおりとして挟んだものを見失うからである。
+ * 暦に無い日や形の違う日の Paused（同期や古い端末から到着した行）は、来ているとみなす。黙って埋もれると、しおりとして挟んだものを見失うからである。
  */
 export function returnHasCome(returnOn: string | null | undefined, returnTime: string | null | undefined, now: number): boolean {
   if (returnOn === null || returnOn === undefined || returnOn === '') return false;

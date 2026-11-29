@@ -21,7 +21,7 @@ import { readLimitedJson, ringBell } from './mobile.ts';
 /**
  * PC から PC への起動の頼みの口（互換の版 10）。app.ts が `/launches` に載せる。
  *
- * 認証と種類の検査（PC だけ）は app.ts の一覧が付ける。スマホのトークンはここへ届かない（403）。
+ * 認証と種類の検査（PC だけ）は app.ts の一覧が付ける。スマホのトークンはここへ到着しない（403）。
  * 頼み・答え・結果の中身（sealed）は PC どうしの鍵で封じたまま置き、Worker は開かない（shared の e2e/peer.ts）。
  * 封は不透明な文字列で、頭の世代と形だけを見る。
  *
@@ -32,7 +32,7 @@ import { readLimitedJson, ringBell } from './mobile.ts';
  * 向きが PC から PC で、鍵の世代の持ち方（封の頭）も、結果の行があることも違い、広げるとスマホの経路の条件に触れるためである。
  * 頼まれた PC は pull（changes.ts の peerLaunches）で受け取り、claim と answer で状態を進める。
  * 頼んだ PC は `GET /launches/mine` で自分の頼みの状態と結果の数を取り、`GET /launches/:id/results` で結果の行を読む。
- * どれも呼び鈴が切れていても 30 秒ごとの取得で届く。呼び鈴は速くするだけである。
+ * どれも常時接続が切れていても 30 秒ごとの取得で到着する。常時接続は速くするだけである。
  */
 
 /** 頼みと結果の行を残す期間。最後に動いた時刻（updated_at）から数え、過ぎた行は頼みを置くついでに消す。 */
@@ -62,13 +62,13 @@ const isSealed = (v: unknown, max: number): v is string => typeof v === 'string'
 const expireStale = (db: D1Database, from: string, now: number): D1PreparedStatement =>
   db.prepare("update peer_launches set status = 'expired', updated_at = ? where from_device = ? and status = 'pending' and created_at <= ?").bind(now, from, now - PEER_LAUNCH_TTL_MS);
 
-/** 鳴らすのは応答を待たず、失敗しても頼みは成功のまま返す（相手は 30 秒の取得で拾う）。 */
+/** 通知は応答を待たず、失敗しても頼みは成功のまま返す（他の PC は 30 秒の取得で受け取る）。 */
 function ring(c: Ctx, target: string, kind: 'launch' | 'answer' | 'result', id: string): void {
   const rang = ringBell(c.env, target, { kind, id });
   try {
     c.executionCtx.waitUntil(rang);
   } catch {
-    // 実行の文脈が無い（Worker の外で app を叩いた）。鳴らすのは捨ててよい。
+    // 実行の文脈が無い（Worker の外で app を叩いた）。通知は捨ててよい。
   }
 }
 
@@ -121,7 +121,7 @@ peerApp.post('/', async (c) => {
 });
 
 /**
- * 呼ぶ側が、since 以降に動いた自分の頼みを読む（呼び鈴が切れていても届く 30 秒の取得）。
+ * 呼ぶ側が、since 以降に動いた自分の頼みを読む（常時接続が切れていても到着する 30 秒の取得）。
  * 受け取られないまま期限を過ぎた頼みは、ここで expired に書き換えてから返す。
  * now は次に渡す since の元で、同じ ms の書き込みを取りこぼさないよう、端末は数秒の重なりを取って読み直す（読み直しは冪等）。
  * `/:id` より先に置く。
@@ -164,7 +164,7 @@ peerApp.post('/:id/claim', async (c) => {
 /**
  * 受け取った PC が答える。答えの中身（sealedAnswer）は封をしたまま置く。
  * 自分が受け取った（claimed の）自分宛ての行だけを started か failed にする。それ以外は 409 である。
- * 通ったら、頼んだ PC の呼び鈴を鳴らす。
+ * 通ったら、頼んだ PC へ常時接続で通知する。
  */
 peerApp.post('/:id/answer', async (c) => {
   const read = await readLimitedJson(c, MAX_PEER_ANSWER_BODY_BYTES);
@@ -185,9 +185,9 @@ peerApp.post('/:id/answer', async (c) => {
 /**
  * 頼まれた PC が結果の行を書く。本文は `{ seq, sealed }` で、seq は 1 から。
  * 書けるのは頼みの宛先の PC だけで、頼みは started のときに限る（答えの付く前と failed には書けない）。それ以外は 409 である。
- * 同じ seq の再送は何も変えずに `{ ok: true, duplicate: true }` で返し、呼び鈴も鳴らさない（上限に達していても通る）。
+ * 同じ seq の再送は何も変えずに `{ ok: true, duplicate: true }` で返し、常時接続でも通知しない（上限に達していても通る）。
  * 1 件の頼みに積める行は PEER_RESULTS_MAX までで、新しい seq が超えるときは 429 である。数えるのと入れるのは 1 つの文である。
- * 書けたら頼んだ PC の呼び鈴を鳴らす。
+ * 書けたら頼んだ PC へ常時接続で通知する。
  */
 peerApp.post('/:id/results', async (c) => {
   const read = await readLimitedJson(c, MAX_PEER_RESULT_BODY_BYTES);

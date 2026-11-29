@@ -26,7 +26,7 @@ describe('Popover', () => {
     expect(opener).toHaveAttribute('aria-expanded', 'true');
     expect(opener).toHaveAttribute('aria-controls', pop.id);
     expect(pop).toHaveTextContent('中身');
-    // 閉じているときは aria-controls を付けない（相手が無い）。
+    // 閉じているときは aria-controls を付けない（対象が無い）。
     fireEvent.keyDown(pop, { key: 'Escape' });
     expect(opener).not.toHaveAttribute('aria-controls');
   });

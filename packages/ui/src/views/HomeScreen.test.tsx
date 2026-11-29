@@ -280,7 +280,7 @@ describe('HomeScreen の欄（欄が正）', () => {
     fireEvent.click(screen.getByRole('button', { name: /^絞り込み/ }));
     expect(within(screen.getByRole('radiogroup', { name: '期間' })).queryAllByRole('radio', { checked: true })).toHaveLength(0);
   });
-  it('語が変わったら欄を作り直す（外からの文言のリセットが欄に届く）', () => {
+  it('語が変わったら欄を作り直す（外からの文言のリセットが欄に到着する）', () => {
     const onAction = vi.fn();
     const ui = (text: string) => <LanguageRoot language="ja"><ActionRoot onAction={onAction}><HomeScreen {...props({ list: listProps({ text }) })} /></ActionRoot></LanguageRoot>;
     const { rerender } = render(ui('動画'));

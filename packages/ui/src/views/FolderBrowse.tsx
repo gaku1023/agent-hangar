@@ -39,7 +39,7 @@ export function useFolderBrowse(b: FolderBrowseProps, active: boolean) {
   // 作成場所にするチェックは、開いた時点では入れない。入れると直下の会話のある行が自動の登録でチェックされ、開いた時点で何もチェックしない決まり（利用者の答え）と食い違うからである。
   const [useRoot, setUseRoot] = useState(false);
   const loaded = useRef<string | null>(null);
-  // Finder の結果は、この欄の「選ぶ…」を押した後に届いたものだけを入れる（ParentField と同じ）。
+  // Finder の結果は、この欄の「選ぶ…」を押した後に到着したものだけを入れる（ParentField と同じ）。
   const seen = useRef(b.picked?.n ?? 0);
   const waiting = useRef(false);
 

@@ -21,7 +21,7 @@ export const INFO_TOAST_MS = 4000;
 /** 通知カードが出るときに右へ抜ける距離（px）。ガラスの面が横から入る距離（base.css の glass-arrive-side）と同じ値にする。 */
 const EXIT_DX = 28;
 
-/** 出る形（⑨ の b）。右へ抜けて薄れ、そのあと高さだけを畳む。抜ける途中で戻ったら、畳みは始めない。 */
+/** 出る形（⑨ の b）。右へ抜けて薄れ、そのあと高さだけを折りたたむ。抜ける途中で戻ったら、折りたたみは始めない。 */
 async function exitCard(el: HTMLElement): Promise<void> {
   if (await slideAway(el, EXIT_DX)) await collapseOut(el, 'y', { fade: false });
 }
@@ -43,13 +43,13 @@ const waitingKey = (c: WaitingItem) => (c.kind === 'more' ? 'more' : `waiting:${
 
 /**
  * 画面右下に積む知らせ。
- * 上から error と info のトースト、更新の通知カード、更新したあとの通知カード、未検証の opencode の版の通知カード、他の PC から届いたプロジェクトの通知カード、参加リクエストの通知、スマホの解除の「元に戻す」、並べきれないスマホからの通知の数、スマホから起動した会話の通知、
+ * 上から error と info のトースト、更新の通知カード、更新したあとの通知カード、未検証の opencode の版の通知カード、他の PC から到着したプロジェクトの通知カード、参加リクエストの通知、スマホの解除の「元に戻す」、並べきれないスマホからの通知の数、スマホから起動した会話の通知、
  * 閉じた後に走り続ける起動前の準備の進み、起動後にコンテキストが足りなかった通知カード、起動後にモデルが見つからなかった通知カード、並べきれない入力待ちの数、入力待ちのカードの順に積む。
  * トーストは操作の結果だけである。戻る時刻のラベルはホームのバーに、通知の誘いは始める前の確認に、保持期間と互換の知らせはヘッダーの注意にある。
  * 入力待ちのカードは新しいものほど下（ウィンドウの角に近い側）に来る。
  * どの通知カードも、種類の色を敷いた見出しと、その下の本文の 2 段でできている。
  * 時間で消すのは info だけで、時間切れはトーストごとに持つ。
- * 通知カードは右から滑って入り（CSS の slide）、出るときは右へ抜けて薄れてから高さを畳む（useMotionList の exit）。ほかの通知カードは押されて詰まる。
+ * 通知カードは右から滑って入り（CSS の slide）、出るときは右へ抜けて薄れてから高さを折りたたむ（useMotionList の exit）。ほかの通知カードは押されて詰まる。
  * 出る間の通知カードは前の中身のまま描き、役も焦点も持たない。
  */
 export function ToastStack(props: ToastsProps) {
@@ -98,7 +98,7 @@ export function ToastStack(props: ToastsProps) {
         if (item.kind === 'phoneLaunchMore') return <div key={key} className="toast toast-pill" data-kind="phone-launch-more" {...motionAttrs(m)}>{t('phoneLaunch.notice.more', { n: item.n })}</div>;
         return <ArrivedCard key={key} count={item.count} blocked={props.blocked} motion={m} />;
       })}
-      {/* 新しく積まれたカードを読み上げに届ける。 */}
+      {/* 新しく積まれたカードを読み上げへ通知する。 */}
       <div className="toast-waiting-list" aria-live="polite">
         {wait.list.map(({ item, key, leaving }) => {
           const m = { ref: wait.ref(key), leaving };
@@ -123,7 +123,7 @@ function WaitingCard(props: { card: WaitingCardProps; blocked: boolean; motion: 
   const emit = useEmit();
   const t = useT();
   const c = props.card;
-  // 許可待ちは、問いの代わりに道具と命令を出す（試作 stop-reason-proto の K1）。リセット済みは、続きを指示するよう言う。
+  // 許可待ちは、問いの代わりにツールと命令を出す（試作 stop-reason-proto の K1）。リセット済みは、続きを指示するよう言う。
   const ask = c.reason === 'permission' ? c.ask : null;
   const label = c.reason === 'permission'
     ? (ask ? t('stop.toast.permissionLabel', { name: c.name, what: `${ask.tool} ${ask.input}`.trim() }) : t('stop.toast.permissionLabelBare', { name: c.name }))
@@ -150,7 +150,7 @@ function WaitingCard(props: { card: WaitingCardProps; blocked: boolean; motion: 
 
 /**
 /**
- * 他の PC から届いたプロジェクトの通知カード（設計書 2.11.5）。
+ * 他の PC から到着したプロジェクトの通知カード（設計書 2.11.5）。
  * 同期で降りた分を 1 枚にまとめ、件数を出す。時間では消えず、「あとで決める」で下げる。ダイアログは開かない。
  * 「プロジェクトで見る」はプロジェクトの一覧へ移る。そこで、各行の「この PC にパスがありません」のラベルから場所を再指定できる。
  * 確認や入力のあるダイアログが開いている間（blocked）は、画面を移せないので「プロジェクトで見る」を押せない。
@@ -221,7 +221,7 @@ function PhoneUndoCard(props: { name: string; motion: CardMotion }) {
 
 /**
  * スマホから起動した会話の通知（試作 F1）。見出し「スマホから起動」、題「〈スマホの名前〉から起動：〈プロジェクト〉（〈権限モード〉）」、その下に会話の名前、「開く」。
- * Bypass permissions で起こしたものは赤い通知（data-tone="err"、role="alert"）にし、注意の文と「停止」を置く。
+ * Bypass permissions で起動したものは赤い通知（data-tone="err"、role="alert"）にし、注意の文と「停止」を置く。
  * 時間では消さず、見出しの閉じるボタンで下げる（run が終わって「停止」が消えた後も閉じられるように）。閉じるは画面を移さないので、ダイアログの間も押せる。
  * 通常の通知は PHONE_LAUNCH_TOAST_MS で消える（乗せている間は止める）。
  * 確認や入力のあるダイアログが開いている間（blocked）は、画面を移せず停止の確認も出せないので押せない。
@@ -431,7 +431,7 @@ function NotePoints(props: { beforeLabel: string; before: string | null; points:
   );
 }
 
-/** 通知カードの操作の段。link の操作は枠の無い文字だけにして、左に寄せる。 */
+/** 通知カードの操作の段。link の操作は枠の無い文字だけにして、左に揃える。 */
 function NoticeActs(props: { actions: UpdateAct[] }) {
   const emit = useEmit();
   if (props.actions.length === 0) return null;

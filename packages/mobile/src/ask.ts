@@ -7,7 +7,7 @@ import type { Pairing, PhoneKey } from './store.ts';
 
 /**
  * 問い合わせが答えを返さなかった理由。
- * - pc-offline：宛先の PC が呼び鈴につないでいない（503）。眠っている PC、止まった hangar、呼び鈴を知らない古い hangar もここに入る。
+ * - pc-offline：宛先の PC が常時接続につないでいない（503）。眠っている PC、止まった hangar、常時接続を知らない古い hangar もここに入る。
  * - pc-timeout：PC が 5 秒のうちに答えなかった（504）。
  * - unsupported：口の無い古い Worker（応答の版の見出しが MOBILE_BELL_MIN_WORKER_COMPAT 未満）。
  * - not-found：宛先の PC が無いか、解除された（404）。

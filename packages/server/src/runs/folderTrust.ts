@@ -7,11 +7,11 @@ import { parseTrustDialog, type TrustDialog } from '../provider/claude-code/scre
 export const TRUST_WATCH_EVERY_MS = 1_500;
 
 /**
- * hangar が起こした claude が、会話の前に出す「フォルダの信頼」の確認を、実行中の一覧へ載せる写し。
+ * hangar が起動した claude が、会話の前に出す「フォルダの信頼」の確認を、実行中の一覧へ載せるコピー。
  * claude は確認に答えるまで登録（~/.claude/sessions）も本文も作らないので、確認が出ている間は live が無く、
- * サイドバーは灰色の休み、別の PC は「まだ会話がありません」と読む。ここで入力待ち（waitingFor が permission、道具が FolderTrust）の行を足す。
+ * サイドバーは灰色の休み、別の PC は「まだ会話がありません」と読む。ここで入力待ち（waitingFor が permission、ツールが FolderTrust）の行を足す。
  * 画面から確認が消えるか、登録が現れたら外す（登録の行が正しい。LiveHub は同じ会話の行が重なったら、こちらを捨てる）。
- * 手元の一時の事実なので、DB にも同期にも載せない。
+ * ローカルの一時の事実なので、DB にも同期にも載せない。
  */
 export class FolderTrustLive implements LiveSource {
   private rows = new Map<string, LiveSessionDto>();
@@ -54,11 +54,11 @@ export class FolderTrustLive implements LiveSource {
   isRunning(): boolean { return false; }
 }
 
-/** 実行中の一覧の行が、この写しが足した行か。 */
+/** 実行中の一覧の行が、このコピーが足した行か。 */
 export const isFolderTrustRow = (l: LiveSessionDto): boolean => l.pid === 0 && l.permission?.tool === FOLDER_TRUST_TOOL;
 
 /**
- * 起こした run の画面を読み、信頼の確認が出ているかを知らせる。
+ * 起動した run の画面を読み、信頼の確認が出ているかを知らせる。
  * 登録が現れる（registered が真）まで everyMs ごとに読み、確認の有無かパスが変わったときだけ onDialog を呼ぶ（消えたら null）。
  * 登録が現れたら、確認を外して止まる。run の終わりでは、返す関数で止める。何度呼んでもよい。
  * 読めなかった回は、投げずに次を待つ。遅い読みの上に次の読みを重ねない。

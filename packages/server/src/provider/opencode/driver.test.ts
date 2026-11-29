@@ -18,7 +18,7 @@ import { ServeManager } from './serve/manager.ts';
 
 const ev = <K extends FakeOpencodeEvent['ev']>(log: FakeOpencodeEvent[], k: K) => log.filter((e): e is Extract<FakeOpencodeEvent, { ev: K }> => e.ev === k);
 
-describe('opencode の driver（serve を起こさない面）', () => {
+describe('opencode の driver（serve を起動しない面）', () => {
   const driver = createOpencodeDriver({ serves: () => null, droppedEnv: [] });
   it('Claude にしか無い操作は caps で持たない', () => {
     expect(driver.kind).toBe('opencode');
@@ -41,7 +41,7 @@ describe('opencode の driver（serve を起こさない面）', () => {
     expect(driver.transcript.readPage(db, 'h1', {})).toEqual({ sessionId: 'h1', events: [], total: 0, nextSeq: null });
     db.close();
   });
-  it('serve の管理がまだ無ければ、起こさずに断る', async () => {
+  it('serve の管理がまだ無ければ、起動せずに断る', async () => {
     await expect(driver.launch.materialize!({ kind: 'start' }, spec('/w'))).rejects.toThrow();
   });
 });
@@ -50,16 +50,16 @@ function spec(cwd: string, over: Partial<LaunchSpec> = {}): LaunchSpec {
   return {
     cwd, hangarSessionId: 'h1', name: '名前', model: 'lmstudio/qwen3.8', mode: 'plan',
     mcp: { url: 'http://127.0.0.1:4177/mcp/s/h1', secret: 'run-secret' },
-    instructions: [{ key: 'body', text: 'あなたは agent-hangar から起動されたセッションです。\n' }, { key: 'live', text: '各ターンの最初の一手で。\n' }],
+    instructions: [{ key: 'body', text: 'あなたは agent-hangar から起動されたセッションです。\n' }, { key: 'live', text: '各ターンの最初のステップで。\n' }],
     env: {},
     ...over,
   };
 }
 
-// 偽の opencode の serve を本当に起こす。
+// 偽の opencode の serve を本当に起動する。
 // serve の pid を偽の opencode の記録の pid と突き合わせる試験と、SIGTERM の記録（term）で止めた順を見る試験がある。
 // Windows では偽の opencode が .cmd の包みの下の子になり（serve の pid は cmd.exe）、taskkill で止めるので term も残らない。Windows では飛ばす。
-// serve の起こし方と止め方そのものの Windows の試験は serve/ の試験が受け持つ。
+// serve の起動し方と止め方そのものの Windows の試験は serve/ の試験が受け持つ。
 posixDescribe('opencode の driver の materialize', () => {
   let dir: string;
   let cwd: string;
@@ -87,7 +87,7 @@ posixDescribe('opencode の driver の materialize', () => {
     return { driver, serves, bin, logFile, reports, log: () => readFakeOpencodeLog(logFile), requests: () => readFakeOpencodeRequests(requestsFile) };
   };
 
-  posixIt('serve を起こし、ID を付けずに会話を作り、追記を PUT し、MCP がつながるのを待ってから返す', async () => {
+  posixIt('serve を起動し、ID を付けずに会話を作り、追記を PUT し、MCP がつながるのを待ってから返す', async () => {
     const { driver, serves, log } = make({ mcpPendingPolls: 2 });
     const r = await driver.launch.materialize!({ kind: 'start' }, spec(cwd));
     const l = log();
@@ -98,7 +98,7 @@ posixDescribe('opencode の driver の materialize', () => {
     expect(create[0]!.body).not.toHaveProperty('id');
     expect(create[0]!.body).toEqual({ location: { directory: cwd }, title: '名前', agent: 'plan', model: { providerID: 'lmstudio', id: 'qwen3.8' } });
     // 段はつないで 1 つの鍵で送る（検証した条件と同じく <context key="hangar"> の 1 つになる）。
-    expect(ev(l, 'instructions')).toEqual([expect.objectContaining({ id: create[0]!.id, key: 'hangar', body: { value: 'あなたは agent-hangar から起動されたセッションです。\n各ターンの最初の一手で。\n' } })]);
+    expect(ev(l, 'instructions')).toEqual([expect.objectContaining({ id: create[0]!.id, key: 'hangar', body: { value: 'あなたは agent-hangar から起動されたセッションです。\n各ターンの最初のステップで。\n' } })]);
     const mcp = ev(l, 'mcp');
     expect(mcp.map((m) => m.status)).toEqual(['pending', 'pending', 'connected']);
     expect(mcp.every((m) => m.directory === cwd)).toBe(true);
@@ -109,7 +109,7 @@ posixDescribe('opencode の driver の materialize', () => {
     expect(JSON.parse(env.OPENCODE_CONFIG_CONTENT!)).toEqual({ mcp: { servers: { hangar: { type: 'remote', url: 'http://127.0.0.1:4177/mcp/s/h1', headers: { Authorization: 'Bearer run-secret' } } } } });
     expect(Object.keys(env).filter((k) => k.startsWith('CLAUDE') || k.startsWith('HANGAR_'))).toEqual([]);
     expect(ev(l, 'start')[0]!.argv.join(' ')).not.toContain('run-secret');
-    // plan は起こした serve につなぐ。
+    // plan は起動した serve につなぐ。
     const info = serves.get('h1')!;
     const plan = driver.launch.plan('/bin/oc', { kind: 'start', id: r!.providerSessionId }, spec(cwd));
     expect(plan.argv).toEqual(['/bin/oc', cwd, '--server', info.url, '-s', r!.providerSessionId]);
@@ -130,7 +130,7 @@ posixDescribe('opencode の driver の materialize', () => {
     expect(JSON.parse(ev(off.log(), 'start').at(-1)!.env.OPENCODE_CONFIG_CONTENT!)).not.toHaveProperty('permissions');
   });
 
-  posixIt('serve は会話のフォルダで起こし、hangar から serve への要求はどれも会話のフォルダを指す', async () => {
+  posixIt('serve は会話のフォルダで起動し、hangar から serve への要求はどれも会話のフォルダを指す', async () => {
     const { driver, serves, log, requests } = make({ activeIds: ['ses_busy'] });
     await driver.launch.materialize!({ kind: 'start' }, spec(cwd));
     expect(fs.realpathSync(ev(log(), 'start')[0]!.cwd)).toBe(fs.realpathSync(cwd));
@@ -194,7 +194,7 @@ posixDescribe('opencode の driver の materialize', () => {
     expect(serves.get('h1')).toBeNull();
   });
 
-  posixIt('会話を作れなければ投げて、起こした serve を止める', async () => {
+  posixIt('会話を作れなければ投げて、起動した serve を止める', async () => {
     const { driver, serves, log } = make({ failCreate: true });
     await expect(driver.launch.materialize!({ kind: 'start' }, spec(cwd))).rejects.toThrow();
     expect(serves.get('h1')).toBeNull();
@@ -239,7 +239,7 @@ posixDescribe('opencode の driver の materialize', () => {
     expect(ev(log(), 'start')).toEqual([]);
   });
 
-  posixIt('再開は serve を止めて新しい MCP の秘密で起こし直し、会話は作らず、追記を PUT し直し、MCP を待ち、写しに載せ直す', async () => {
+  posixIt('再開は serve を止めて新しい MCP の秘密で再起動、会話は作らず、追記を PUT し直し、MCP を待ち、コピーに載せ直す', async () => {
     const { driver, serves, log } = make();
     const r = await driver.launch.materialize!({ kind: 'start' }, spec(cwd));
     const id = r!.providerSessionId;
@@ -247,7 +247,7 @@ posixDescribe('opencode の driver の materialize', () => {
     const again = await driver.launch.materialize!({ kind: 'resume', id }, spec(cwd, { mcp: { url: 'http://127.0.0.1:4177/mcp/s/h1', secret: 'run-secret-2' } }));
     expect(again).toEqual({ providerSessionId: id });
     const l = log();
-    // 前の serve は止め、新しい秘密で起こし直す（起きている serve には新しい設定を当て直せない）。
+    // 前の serve は止め、新しい秘密で再起動する（起きている serve には新しい設定を当て直せない）。
     const starts = ev(l, 'start');
     expect(starts).toHaveLength(2);
     expect(isAlive(first.pid)).toBe(false);
@@ -267,7 +267,7 @@ posixDescribe('opencode の driver の materialize', () => {
     expect(plan.secretEnv).toEqual({ OPENCODE_PASSWORD: second.password });
   });
 
-  posixIt('再開で serve を起こせなければ投げる。追記の差し込みも写しへの載せ直しもしない', async () => {
+  posixIt('再開で serve を起動できなければ投げる。追記の差し込みもコピーへの載せ直しもしない', async () => {
     const { driver, serves, log } = make();
     const r = await driver.launch.materialize!({ kind: 'start' }, spec(cwd));
     await driver.launch.release({ sessionId: 'h1', providerSessionId: r!.providerSessionId, cwd }, 'tui-gone');
@@ -278,7 +278,7 @@ posixDescribe('opencode の driver の materialize', () => {
   });
 
   for (const cause of ['tui-gone', 'parked', 'killed'] as const) {
-    posixIt(`release（${cause}）は走っている作業を interrupt してから serve を止め、写しから外す`, async () => {
+    posixIt(`release（${cause}）は走っている作業を interrupt してから serve を止め、コピーから外す`, async () => {
       const { driver, serves, log } = make({ activeIds: ['ses_busy'] });
       const r = await driver.launch.materialize!({ kind: 'start' }, spec(cwd));
       const pid = serves.get('h1')!.pid;
@@ -300,7 +300,7 @@ posixDescribe('opencode の driver の materialize', () => {
     expect(serves.get('h1')).toBeNull();
   });
 
-  posixIt('serve の無い会話の release は何も起こさない（開いていない会話の serve を起こさない）', async () => {
+  posixIt('serve の無い会話の release は何も起動しない（開いていない会話の serve を起動しない）', async () => {
     const { driver, log } = make();
     expect(await driver.launch.release({ sessionId: 'h-old', providerSessionId: 'ses_old', cwd }, 'tui-gone')).toBe(false);
     expect(log()).toEqual([]);
@@ -326,7 +326,7 @@ posixDescribe('opencode の driver の materialize', () => {
     expect(driver.live.isRunning(r!.providerSessionId, pid)).toBe(false);
   });
 
-  posixIt('作った会話の本文を写しに載せて読み（/message）、release では serve を止める前にもう一度読む', async () => {
+  posixIt('作った会話の本文をコピーに載せて読み（/message）、release では serve を止める前にもう一度読む', async () => {
     const { driver, log } = make();
     const batches: unknown[] = [];
     driver.transcript.start({ batch: (b) => batches.push(b), named: () => {}, rescan: () => {}, historyChanged: () => {}, error: () => {} });

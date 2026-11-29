@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * git のリポジトリの根を、子プロセスを起こさずに探す。
+ * git のリポジトリの根を、子プロセスを起動せずに探す。
  * dir から上へたどり、最初に見つけた .git の場所を根にする。
  * worktree（.git がファイル）は gitdir の commondir をたどり、元のリポジトリの根にする（worktree は true）。
  * git の外なら dir そのものを返す（found は false）。

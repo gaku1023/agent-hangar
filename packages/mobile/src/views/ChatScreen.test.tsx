@@ -88,7 +88,7 @@ describe('ChatScreen', () => {
     expect(box.value).toBe('続けて');
   });
 
-  it('送った文と同じ項目が届いたら、仮の行を外す', async () => {
+  it('送った文と同じ項目が到着したら、仮の行を外す', async () => {
     let items = [as('a1', 'x')];
     const f = fake(() => state(items));
     await show(f);
@@ -102,7 +102,7 @@ describe('ChatScreen', () => {
     });
   });
 
-  it('許可の確認の選択肢を押すと answer を送り、選択肢が畳まれて答えが残る', async () => {
+  it('許可の確認の選択肢を押すと answer を送り、選択肢が折りたたまれて答えが残る', async () => {
     const f = fake(state([as('a1', 'x'), permission()]));
     await show(f);
     await screen.findByText('npm test');

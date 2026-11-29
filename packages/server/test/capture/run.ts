@@ -16,10 +16,10 @@ import { PLACEHOLDER, SCENARIO } from './scenario.ts';
 import { createTrustAnswerer, screenClues } from './trust.ts';
 import { failureSummary, hasBashSleep } from './transcript.ts';
 
-// 見本を採る道具。本物の claude を一時ディレクトリで動かすので、Claude の使用量を少し使う。CI では動かさない。
+// サンプルを採取ツール。本物の claude を一時ディレクトリで動かすので、Claude の使用量を少し使う。CI では動かさない。
 // 動かす前に利用者に聞く。入口は scripts/capture-claude-fixtures.ts（npm run capture-claude-fixtures）。
 
-/** 見本の置き場。版ごとのディレクトリを作る。 */
+/** サンプルのディレクトリ。版ごとのディレクトリを作る。 */
 const FIXTURES = fileURLToPath(new URL('../fixtures/claude', import.meta.url));
 /** 専用の tmux サーバの中のセッション名。止めるのはこの名前だけである。 */
 const TMUX_SESSION = 'hangar-fixture';
@@ -33,7 +33,7 @@ const UNREGISTER_WAIT_MS = 10_000;
 const sleep = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
 const readText = (file: string): string => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
-/** 利用者の CLAUDE.md の行（前後の空白を除いて 20 文字以上、重複なし）。見本に残っていないかを見る網に使う。値はどこにも書かない。 */
+/** 利用者の CLAUDE.md の行（前後の空白を除いて 20 文字以上、重複なし）。サンプルに残っていないかを見る網に使う。値はどこにも書かない。 */
 function contextLinesOf(claudeDir: string): string[] {
   const lines = readText(path.join(claudeDir, 'CLAUDE.md')).split('\n').map((l) => l.trim()).filter((l) => l.length >= 20);
   return [...new Set(lines)];
@@ -45,10 +45,10 @@ const ABORT_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
 /**
  * 子の claude と tmux に渡す環境。
- * この道具は Claude Code のセッションの中から動かすことが多い。その親が子に立てる印（CLAUDE_CHILD_ENV の名前）と、外の tmux と IDE を指す変数を外す。
- * 外さないと、採る claude が別のセッションの子として振る舞い、見本の形が変わる。
- * CLAUDE_CONFIG_DIR は、利用者が選んだアカウントの置き場なので残す。
- * 自動更新は止める。採っている途中で版が変わると、見本の版がずれる。
+ * このツールは Claude Code のセッションの中から動かすことが多い。その親が子に立てる印（CLAUDE_CHILD_ENV の名前）と、外の tmux と IDE を指す変数を外す。
+ * 外さないと、採る claude が別のセッションの子として振る舞い、サンプルの形が変わる。
+ * CLAUDE_CONFIG_DIR は、利用者が選んだアカウントのディレクトリなので残す。
+ * 自動更新は止める。採っている途中で版が変わると、サンプルの版がずれる。
  */
 function childEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
@@ -64,7 +64,7 @@ export async function main(argv: string[]): Promise<void> {
   const tmuxPath = which('tmux');
   if (!bin || !tmuxPath) throw new Error('claude と tmux が要ります');
   // claude は標準出力がパイプだと書き切る前に終わることがある。出力は一時ファイル経由で読む（captureOutputSync）。
-  // 起こせないときと時間切れは投げる。
+  // 起動できないときと時間切れは投げる。
   const claude = (args: string[]): string => captureOutputSync(bin, args, { timeoutMs: CLI_TIMEOUT_MS, env }).stdout;
   const versionText = claude(['--version']);
   const version = claudeVersionOf(versionText);
@@ -126,8 +126,8 @@ export async function main(argv: string[]): Promise<void> {
     const workDir = path.join(real, 'work');
     fs.mkdirSync(workDir);
     work = workDir;
-    // 専用のソケットを -S で名指しする。exec を自分で渡すのは、上の環境（変数を外したもの）で tmux サーバを起こすためである。
-    // -f /dev/null で、利用者の tmux.conf を読ませない。-f はサーバを起こすときだけ効く。
+    // 専用のソケットを -S で名指しする。exec を自分で渡すのは、上の環境（変数を外したもの）で tmux サーバを起動するためである。
+    // -f /dev/null で、利用者の tmux.conf を読ませない。-f はサーバを起動するときだけ効く。
     const exec: TmuxExec = (file, args) => {
       const r = spawnSync(file, ['-f', '/dev/null', ...args], { encoding: 'utf8', env });
       return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error };
@@ -222,7 +222,7 @@ export async function main(argv: string[]): Promise<void> {
       return done && idleSince !== null && Date.now() - idleSince >= 5000;
     }, { timeoutMs: 300_000 });
     // 対話のセッションは動いているあいだだけ agents --json に並ぶので、終える前に読む。
-    // 起こせない、時間切れのときは空として扱う。下の筋書きの確かめで、この会話の行が無いとして落ちる。
+    // 起動できない、時間切れのときは空として扱う。下の筋書きの確かめで、この会話の行が無いとして落ちる。
     const agentsText = (() => { try { return claude(['agents', '--json', '--all']); } catch { return ''; } })();
     // 終える。休みの入力の欄で Ctrl+C を、間を置いて 2 回送ると終わる（/exit は --disable-slash-commands の下では指示として渡り、余計なターンと使用量になる）。
     // 終わるとセッションも消えるので、消えたら成功とする。待ちきれなければ、もう一度 2 回送ってから待つ。
@@ -306,8 +306,8 @@ export async function main(argv: string[]): Promise<void> {
     // claude が登録を消すのを待つ。残ったまま purge すると、動いている会話の記録を消すことになる。待ちきれなくても先へ進む。
     const unregisterLimit = Date.now() + UNREGISTER_WAIT_MS;
     while (readRegistryText() !== null && Date.now() < unregisterLimit) await sleep(250);
-    // その会話の記録を設定の置き場から消す。--all は決して渡さない。名指しのパスが一時ディレクトリの下であることを確かめてから渡す。
-    // purge が投げても（起こせない、時間切れ）、次の一時ディレクトリの削除まで必ず進む。
+    // その会話の記録を設定のディレクトリから消す。--all は決して渡さない。名指しのパスが一時ディレクトリの下であることを確かめてから渡す。
+    // purge が投げても（起動できない、時間切れ）、次の一時ディレクトリの削除まで必ず進む。
     if (work !== null && tmpReal !== null && work.startsWith(tmpReal + path.sep)) {
       try {
         const r = captureOutputSync(bin, ['purge', work, '-y'], { timeoutMs: CLI_TIMEOUT_MS, env, stderr: true });

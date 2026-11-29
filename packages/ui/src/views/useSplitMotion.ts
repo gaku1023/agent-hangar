@@ -48,7 +48,7 @@ type PaneSnap = { el: HTMLElement; rect: Rect; session: string | null; title: Na
 /** 替わる前の姿。 */
 export type Snap = {
   frame: Frame;
-  /** 1 つのときの大きな見出し（.page-head）。外れたあとも中身は残るので、畳むときに戻して使う。 */
+  /** 1 つのときの大きな見出し（.page-head）。外れたあとも中身は残るので、折りたたむときに戻して使う。 */
   head: { el: HTMLElement; rect: Rect; title: NameSnap | null } | null;
   /** 1 つのときのセッション画面の矩形。 */
   screen: Rect | null;
@@ -78,7 +78,7 @@ function split(pre: Snap, next: Frame, root: ParentNode): void {
   if (!ws) return;
   const origin = pre.frame.single;
   const anims = [];
-  // 大きな見出しは、外れたあとの中身を元の位置へ戻して高さ 0 へ畳む。本体は同じ拍で上へ寄る。
+  // 大きな見出しは、外れたあとの中身を元の位置へ戻して高さ 0 へ折りたたむ。本体は同じ拍で上へ近づく。
   if (pre.head) {
     const title = pre.head.el.querySelector<HTMLElement>('.page-title');
     if (title) title.style.visibility = 'hidden';

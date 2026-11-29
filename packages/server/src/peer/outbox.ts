@@ -13,33 +13,33 @@ import { expiredText, goneNotice, heldNotice, PEER_TEXT_MAX, refusalText, result
  * 呼ぶ側（T7）。別の PC へ置いた頼みの答えと結果を受け取り、呼び出し元の会話へ送り込む。
  *
  * 取り方は 2 つで、どちらも同じ道（sync）を通る。
- * - 呼び鈴（`{t:'peer', kind:'answer'|'result'}`）が鳴ったら、すぐ sync を呼ぶ。
- * - 呼び鈴が切れていても、tick が 30 秒ごとに sync と flush を回す。
+ * - 常時接続（`{t:'peer', kind:'answer'|'result'}`）で通知を受けたら、すぐ sync を呼ぶ。
+ * - 常時接続が切れていても、tick が 30 秒ごとに sync と flush を回す。
  * 取得の口は PeerLaunchApi の形で受け取る。クラウドでも、SSH のトンネルでも、同じ記録（peer_outbox の received_seq）で二重に入れない。
  *
- * 流れは、答え（started なら結び付きを残す、断りと期限切れは文にする）、結果（開いて、受けてよいものだけを預かりに積む）、
+ * 流れは、答え（started なら結び付きを残す、断りと期限切れは文にする）、結果（開いて、受けてよいものだけを保留に積む）、
  * 送り込み（flush）の順である。送り込みは、呼び出し元の状態で分ける（D14）。
  * - 消されている：入力にせず、利用者への通知だけを出す。
- * - ターンの最中（作業中）と、確認（許可、AskUserQuestion などの質問）が出ている間：預かる。止まって確認が閉じたら渡す。
- * - 止められている（実行中の一覧に居ない）：預かったまま、未読と通知で 1 度だけ知らせる。再開して入力を待つようになったら渡す。
- * - 入力を待っている：画面を読み、確認が無く入力欄が空なら、預かっている分を 1 通にまとめて入れる。
+ * - ターンの最中（作業中）と、確認（許可、AskUserQuestion などの質問）が出ている間：保留する。止まって確認が閉じたら渡す。
+ * - 止められている（実行中の一覧に居ない）：保留したまま、未読と通知で 1 度だけ知らせる。再開して入力を待つようになったら渡す。
+ * - 入力を待っている：画面を読み、確認が無く入力欄が空なら、保留している分を 1 通にまとめて入れる。
  *
  * 確認の間に打つと、確認の「その他」の自由入力に入り、利用者の答えの代わりに確定してしまう（v0.20.0-rc で 3 回起きた）。
  * 登録の状態は遅れることがあるので、打つ直前に画面も読む（screenReady）。
- * 画面の都合で打てない知らせは捨てずに預かり続け、打てるようになったら渡す。
+ * 画面の都合で打てない知らせは捨てずに保留し続け、打てるようになったら渡す。
  * 画面で止めている間は短い間隔で読み直し、PEER_DELIVERY_NOTICE_MS たっても打てなければ、「質問に答えるか入力欄を空にすると渡す」と 1 度だけ利用者に知らせ、以後は 30 秒ごとの取得と登録の変化で見直す。
  * 数えるのは、登録では入力を待っているのに画面で止めている間だけで、作業中、確認の間、止められている間は数えない（peer/chat/queue.ts の PeerQueue と同じ考え方）。
- * 預かりは呼び出し元ごとに PEER_DELIVERY_MAX_PER_CALLER 件までで、超えた古いものは、外したと利用者に知らせてから預かりから外し、ログに 1 行ずつ残す。
+ * 保留は呼び出し元ごとに PEER_DELIVERY_MAX_PER_CALLER 件までで、超えた古いものは、外したと利用者に知らせてから保留から外し、ログに 1 行ずつ残す。
  * 画面を読んでから打つまでの間（capture と inject の間）に人が打ち始める余地は残る。仕様として受け入れる（PeerQueue も同じ）。
  *
  * 頼みの記録（peer_outbox.state）は requested から started を経て done へ、または refused、expired へ、一方向にだけ進む。
  * 期限と掃除は tick ごとの sweep が受け持つ（peer/approvals.ts の承認待ちと同じ形）。
  * - requested のまま PEER_REQUEST_ANSWER_MS を過ぎた頼みは expired にし、呼び出し元に返す。
  * - started のまま結び付きが消えた頼み（子が消された、切り離した）は done にする。呼び出し元が消えたときは最初の報告を待ち、PEER_OUTBOX_KEEP_MS を過ぎたら done にする。
- * - 終わった頼みの記録と渡し終えた預かりは PEER_OUTBOX_KEEP_MS の後に消す。渡せないまま過ぎた預かりも、ログに残して外す。
+ * - 終わった頼みの記録と渡し終えた保留は PEER_OUTBOX_KEEP_MS の後に消す。渡せないまま過ぎた保留も、ログに残して外す。
  */
 
-/** 取得の間隔。呼び鈴が無くても、頼みと結果はこの間隔で届く。 */
+/** 取得の間隔。常時接続が無くても、頼みと結果はこの間隔で到着する。 */
 export const PEER_TICK_MS = 30_000;
 /** 呼び出し元の取得で、起点から戻して読み直す長さ。読み直しは冪等で、時計の食い違いと取りこぼしを埋める。 */
 export const PEER_OUTBOX_OVERLAP_MS = 5_000;
@@ -50,27 +50,27 @@ const RESULT_PAGES = 50;
 const CURSOR_KEY = 'peerOutboxSince';
 /** 入力を待っている呼び出し元に、画面の都合（打ちかけ、登録に出ない確認）で打てないまま、この長さがたったら利用者に知らせる。 */
 export const PEER_DELIVERY_NOTICE_MS = PEER_QUEUE_EXPIRE_MS;
-/** 呼び出し元 1 つに預かれる知らせの件数。超えた古いものは、利用者への知らせに替えて預かりから外す。 */
+/** 呼び出し元 1 つに保留できる知らせの件数。超えた古いものは、利用者への知らせに替えて保留から外す。 */
 export const PEER_DELIVERY_MAX_PER_CALLER = 50;
 /** 画面の都合で打てなかったとき、読み直すまでの間隔。 */
 export const PEER_DELIVERY_RECHECK_MS = PEER_QUEUE_POLL_MS;
 /**
  * 受け取られた頼みの答えを待てる長さ。過ぎたら expired として呼び出し元に返す。
- * Worker は受け取られない頼みだけを期限切れにするので、受け取ったまま答えない相手（落ちた、古い版）を待ち続けないためである。
+ * Worker は受け取られない頼みだけを期限切れにするので、受け取ったまま答えない接続先（落ちた、古い版）を待ち続けないためである。
  * 期限は置いた時刻から決まるので、再起動をまたいでも同じである。
  */
 export const PEER_REQUEST_ANSWER_MS = 24 * 60 * 60_000;
-/** 終わった頼みの記録と、渡し終えた預かりを残す長さ。Worker の行の保持（7 日）に揃える。渡せないまま過ぎた預かりも外す。 */
+/** 終わった頼みの記録と、渡し終えた保留を残す長さ。Worker の行の保持（7 日）に揃える。渡せないまま過ぎた保留も外す。 */
 export const PEER_OUTBOX_KEEP_MS = 7 * 24 * 60 * 60_000;
-/** 預かりから外した知らせをログに残すときの長さ。 */
+/** 保留から外した知らせをログに残すときの長さ。 */
 const DROP_LOG_CHARS = 300;
 
-/** 画面から人が頼んだ起動の呼び出し元。会話が無いので空で、答えは画面の通知カードで知らせ、結び付きも結果の預かりも作らない。 */
+/** 画面から人が頼んだ起動の呼び出し元。会話が無いので空で、答えは画面の通知カードで知らせ、結び付きも結果の保留も作らない。 */
 export const SCREEN_CALLER = '';
 
 export type PeerRequestState = 'requested' | 'started' | 'refused' | 'expired' | 'done';
 
-/** 頼みの種類。launch は起動、send と stop は起こした会話への入力と停止（D16）。 */
+/** 頼みの種類。launch は起動、send と stop は起動した会話への入力と停止（D16）。 */
 export type PeerRequestOp = 'launch' | 'send' | 'stop' | 'wake';
 
 export type PeerRequestRow = {
@@ -83,11 +83,11 @@ export type PeerRequestRow = {
 };
 
 /**
- * 頼みを置いたら、手元に記録する（T8 の create_session が、POST /launches の後に呼ぶ）。
+ * 頼みを置いたら、ローカルに記録する（T8 の create_session が、POST /launches の後に呼ぶ）。
  * 記録が無い頼みの答えと結果は読まない。同じ ID なら何もしない。
  */
 export function recordPeerRequest(db: Db, o: { requestId: string; to: string; callerSessionId: string; now: number; op?: PeerRequestOp; childSessionId?: string }): void {
-  // send と stop は、対象の会話（相手の PC で起こした子）の ID も残す。結果は最初の launch の request_id の下に届くので、ここには答えだけが来る。
+  // send と stop は、対象の会話（他の PC で起動した子）の ID も残す。結果は最初の launch の request_id の下に到着するので、ここには答えだけが来る。
   db.prepare('insert into peer_outbox (request_id, to_device, caller_session_id, op, child_session_id, created_at, updated_at, via) values (?, ?, ?, ?, ?, ?, ?, ?) on conflict(request_id) do nothing')
     .run(o.requestId, o.to, o.callerSessionId, o.op ?? 'launch', o.childSessionId ?? null, o.now, o.now, 'cloud');
 }
@@ -107,18 +107,18 @@ export type PeerOutboxDeps = {
   /** いまの実行中の一覧（agent/liveHub.ts の LiveHub.current）。 */
   live: () => LiveSessionDto[];
   /**
-   * 呼び出し元の会話へ、1 つの入力として貼り、Enter で確定する。届けられなければ false を返すか投げる（預かったまま次に渡す）。
+   * 呼び出し元の会話へ、1 つの入力として貼り、Enter で確定する。配信できなければ false を返すか投げる（保留したまま次に渡す）。
    * 貼る前に noteTurnStart を残すのは、この口の側である（mcp/screenTools.ts の sendToSessionTool と同じ）。
    */
   inject: (sessionId: string, text: string) => Promise<boolean>;
   /**
    * 呼び出し元の画面が、知らせを打ってよい状態か（確認が出ていない、かつ入力欄が空。peer/chat/inputBox.ts の inputReadyFromCapture）。
-   * 読めなければ false を返すか投げる（打たずに預かる）。inject の直前に呼ぶ。渡さなければ画面は読まず、登録の状態だけで決める。
+   * 読めなければ false を返すか投げる（打たずに保留する）。inject の直前に呼ぶ。渡さなければ画面は読まず、登録の状態だけで決める。
    */
   screenReady?: (sessionId: string) => Promise<boolean>;
   /**
    * 利用者への知らせ。sessionId があれば、その会話の未読と OS・スマホの通知（ターンの終わりを待たない ask）にする。
-   * null なら、会話が消えているので、OS とスマホの通知だけにする。そのとき anchorSessionId は、通知が開く先（起こした相手の会話）で、無ければ null である。
+   * null なら、会話が消えているので、OS とスマホの通知だけにする。そのとき anchorSessionId は、通知が開く先（起動した会話）で、無ければ null である。
    */
   notify: (sessionId: string | null, text: string, anchorSessionId?: string | null) => void;
   /** 画面から人が頼んだ起動（SCREEN_CALLER）の答えを、画面の通知カードで知らせる。渡さなければ知らせない。 */
@@ -172,8 +172,8 @@ export class PeerOutbox {
   }
 
   /**
-   * 呼び鈴が鳴ったときと、tick から呼ぶ。答えと結果を取って預かりに積み、渡せるものを渡す。
-   * 待っている取得があれば、それに相乗りする（続けて鳴っても 1 回分で済む）。投げない。
+   * 常時接続で通知を受けたときと、tick から呼ぶ。答えと結果を取って保留に積み、渡せるものを渡す。
+   * 待っている取得があれば、それに相乗りする（続けて通知されても 1 回分で済む）。投げない。
    */
   sync(): Promise<void> {
     if (this.queuedSync) return this.queuedSync;
@@ -186,7 +186,7 @@ export class PeerOutbox {
     return p;
   }
 
-  /** 預かっている入力を、呼び出し元の状態に合わせて渡す。実行中の一覧が変わったときにも呼ぶ。投げない。 */
+  /** 保留している入力を、呼び出し元の状態に合わせて渡す。実行中の一覧が変わったときにも呼ぶ。投げない。 */
   flush(): Promise<void> {
     return this.serial(() => this.flushOnce());
   }
@@ -199,7 +199,7 @@ export class PeerOutbox {
 
   // ---- 期限と掃除 ----
 
-  /** 答えの期限を過ぎた頼み、結び付きが消えた頼み、古い記録と預かりを片付ける。投げない。 */
+  /** 答えの期限を過ぎた頼み、結び付きが消えた頼み、古い記録と保留を片付ける。投げない。 */
   private sweep(): void {
     const db = this.deps.db;
     const now = this.now();
@@ -290,19 +290,19 @@ export class PeerOutbox {
       this.refuse(row, ans.reason, ans.detail);
       return true;
     }
-    // send と stop の答えは、受け取られたというだけで、結び付きも預かりも作らない。
+    // send と stop の答えは、受け取られたというだけで、結び付きも保留も作らない。
     if (row.op !== 'launch') {
       db.prepare("update peer_outbox set state = 'done', title = ?, updated_at = ? where request_id = ?").run(ans.title, this.now(), row.request_id);
       return true;
     }
-    // 画面から人が頼んだ起動は、起きたと知らせて終わる（結び付きも結果の預かりも作らない。相手の会話は、同期でサイドバーに出る）。
+    // 画面から人が頼んだ起動は、起きたと知らせて終わる（結び付きも結果の保留も作らない。接続先の会話は、同期でサイドバーに出る）。
     if (row.caller_session_id === SCREEN_CALLER) {
       db.prepare("update peer_outbox set state = 'done', child_session_id = ?, title = ?, updated_at = ? where request_id = ?").run(ans.sessionId, ans.title, this.now(), row.request_id);
       this.safeToast('info', screenStartedText(this.language(), { device: this.nameOf(row.to_device), title: ans.title }));
       return true;
     }
     db.prepare("update peer_outbox set state = 'started', child_session_id = ?, title = ?, updated_at = ? where request_id = ?").run(ans.sessionId, ans.title, this.now(), row.request_id);
-    // 呼び出し元がもう消えていれば、結び付きは作らない（相手の PC の側は、結果の行が受け取られないまま切れる）。
+    // 呼び出し元がもう消えていれば、結び付きは作らない（他の PC の側は、結果の行が受け取られないまま切れる）。
     if (this.callerState(row.caller_session_id) !== 'gone') {
       recordSpawn(db, this.deps.deviceId, ans.sessionId, row.caller_session_id, this.now(), { childDeviceId: row.to_device });
     }
@@ -315,7 +315,7 @@ export class PeerOutbox {
     // 画面から人が頼んだ起動の断りは、入力にせず画面の通知カードで知らせる。
     if (row.caller_session_id === SCREEN_CALLER) {
       if (!this.settle(row, expired ? 'expired' : 'refused', expired ? 'expired' : reason)) return;
-      // wake（今すぐ試す）の断りは通知カードにしない。呼ぶ側（peer/screenWake.ts）が、断りを見て手元で起こす。
+      // wake（今すぐ試す）の断りは通知カードにしない。呼ぶ側（peer/screenWake.ts）が、断りを見てローカルで再開する。
       if (row.op === 'wake') return;
       this.safeToast('error', expired ? screenExpiredText(lang, { device }) : screenRefusalText(lang, { device, reason, op: row.op, ...(detail ? { detail } : {}) }));
       return;
@@ -347,7 +347,7 @@ export class PeerOutbox {
   }
 
   /**
-   * 結果 1 件を開いて、受けてよければ預かりに積み、連番を進める。世代の鍵が足りずに開けなければ false（進めない）。
+   * 結果 1 件を開いて、受けてよければ保留に積み、連番を進める。世代の鍵が足りずに開けなければ false（進めない）。
    * 開けない封、答えと違う会話の結果、結び付きが切れた後の結果は、捨てて連番だけ進める。
    */
   private async takeResult(ring: PeerKeyring, row: PeerRequestRow, seq: number, sealed: string): Promise<boolean> {
@@ -402,7 +402,7 @@ export class PeerOutbox {
   /**
    * 呼び出し元の会話の状態。gone は消されている、running はターンの途中か確認が出ている、stopped は実行中の一覧に居ない、ready は入力を待っている。
    * 確認は、許可に限らず質問（AskUserQuestion）も名前の無いものも、登録の waiting をすべて running に数える。
-   * notify_user の預かり（live/unreadHold.ts の turnRunning）は質問を返答の終わりとみなすが、入力を打つこちらは確認の間は打てないので、見方を分ける。
+   * notify_user の保留（live/unreadHold.ts の turnRunning）は質問を返答の終わりとみなすが、入力を打つこちらは確認の間は打てないので、見方を分ける。
    */
   private callerState(sessionId: string): 'gone' | 'running' | 'stopped' | 'ready' {
     const r = this.deps.db.prepare('select provider, provider_session_id, deleted_at from sessions where id = ?').get(sessionId) as { provider: string; provider_session_id: string; deleted_at: number | null } | undefined;
@@ -412,7 +412,7 @@ export class PeerOutbox {
     return l.status === 'idle' ? 'ready' : 'running';
   }
 
-  /** 画面が打ってよい状態か。口が無ければ見ない（true）。読めなければ false（打たずに預かる）。 */
+  /** 画面が打ってよい状態か。口が無ければ見ない（true）。読めなければ false（打たずに保留する）。 */
   private async screenOk(caller: string): Promise<boolean> {
     if (!this.deps.screenReady) return true;
     try {
@@ -424,7 +424,7 @@ export class PeerOutbox {
   }
 
   /**
-   * 預かっている知らせを、利用者に 1 度だけ知らせる（未読と OS・スマホの通知）。知らせ済みの行には何もしない。
+   * 保留している知らせを、利用者に 1 度だけ知らせる（未読と OS・スマホの通知）。知らせ済みの行には何もしない。
    * stopped は積んだときの文（再開で渡す）、blocked は確認か打ちかけで止めて長引いたときの文にする。
    */
   private noteHeld(caller: string, d: Delivery, scene: 'stopped' | 'blocked'): void {
@@ -445,7 +445,7 @@ export class PeerOutbox {
     return heldNotice(this.language(), { device, title, scene });
   }
 
-  /** 上限を超えた古い知らせを、外したと利用者に知らせてから預かりから外す。外した知らせは、ログに 1 行ずつ残す。 */
+  /** 上限を超えた古い知らせを、外したと利用者に知らせてから保留から外す。外した知らせは、ログに 1 行ずつ残す。 */
   private overflow(caller: string, rows: Delivery[]): void {
     const done = this.deps.db.prepare('update peer_deliveries set delivered_at = ? where id = ?');
     for (const d of rows) {
@@ -490,7 +490,7 @@ export class PeerOutbox {
       } else if (state === 'stopped') {
         for (const d of rows) this.noteHeld(caller, d, 'stopped');
       } else if (state === 'ready') {
-        // 確認が出ているか打ちかけがあれば打たない。捨てずに預かり、登録では入力を待っている間だけ数えて、長引いたら利用者に 1 度だけ知らせる。
+        // 確認が出ているか打ちかけがあれば打たない。捨てずに保留、登録では入力を待っている間だけ数えて、長引いたら利用者に 1 度だけ知らせる。
         if (!(await this.screenOk(caller))) {
           const now = this.now();
           const since = this.blockedSince.get(caller) ?? now;
@@ -517,7 +517,7 @@ export class PeerOutbox {
     }
   }
 
-  /** 呼び出し元が消えているときの通知が開く先。頼みで起こした会話が、この PC にまだあれば、その ID。 */
+  /** 呼び出し元が消えているときの通知が開く先。頼みで起動した会話が、この PC にまだあれば、その ID。 */
   private anchorOf(requestId: string): string | null {
     const r = this.deps.db.prepare('select s.id from peer_outbox o join sessions s on s.id = o.child_session_id and s.deleted_at is null where o.request_id = ?').get(requestId) as { id: string } | undefined;
     return r?.id ?? null;

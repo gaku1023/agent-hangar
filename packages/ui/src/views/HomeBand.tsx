@@ -26,9 +26,9 @@ import { setOrchestratorOpen } from './orchestratorOpen.ts';
  * searching の間は引き出しを閉じ、錠剤を件数だけのバッジにする（注記は添えない。押せない錠剤がそれを言う）。検索が終われば、元の開き方へ戻る。
  * どの群も 0 件のときは何も描かない。「実行中のセッションはありません」の 1 行は、画面の側が出す。
  * note はバーの右端に添える 1 行の注記で、画面が渡す（始める前の確認の要約など）。
- * 群が progress を持てば錠剤の横に進みの棒を、fold を持てば引き出しの末尾に畳んだ 1 行を出す（始める前の確認）。畳んだ行を押すと、済んだものの行が開く。
- * 動き（設計書「Home のバーと引き出し」）：引き出しは伸びて開き、畳んで閉じる（閉じる間は前の中身のまま、役も焦点も持たない）。
- * 群を替えたら、引き出しの高さを補間し、中身を --dur-fast で薄れから現す。引き出しの行は伸びて入り、畳んで出る。並びが替わったら滑らせず、上がった行に淡い黄の印を付ける。件数は回す。注記は薄く出入りする。
+ * 群が progress を持てば錠剤の横に進みの棒を、fold を持てば引き出しの末尾に折りたたんだ 1 行を出す（始める前の確認）。折りたたんだ行を押すと、済んだものの行が開く。
+ * 動き（設計書「Home のバーと引き出し」）：引き出しは伸びて開き、折りたたんで閉じる（閉じる間は前の中身のまま、役も焦点も持たない）。
+ * 群を替えたら、引き出しの高さを補間し、中身を --dur-fast で薄れから現す。引き出しの行は伸びて入り、折りたたんで出る。並びが替わったら滑らせず、上がった行に淡い黄の印を付ける。件数は回す。注記は薄く出入りする。
  */
 export function HomeBand(props: HomeBandProps & { searching?: boolean; note?: string | null }) {
   const t = useT();
@@ -114,7 +114,7 @@ export function HomeBand(props: HomeBandProps & { searching?: boolean; note?: st
                 {foldOpen && <BandRows rows={d.fold.rows} scope={`${d.id}:fold`} folded id={`${drawerId(d)}-fold`} />}
               </>
             )}
-            {/* 最後に置く行（始める前の確認の「仕上げ」）。済んだものの畳みより後ろに置き、件数には数えない。 */}
+            {/* 最後に置く行（始める前の確認の「仕上げ」）。済んだものの折りたたみより後ろに置き、件数には数えない。 */}
             {d.tail && d.tail.length > 0 && <div className="drawer-tail"><BandRows rows={d.tail} scope={`${d.id}:tail`} /></div>}
           </div>
         </div>
@@ -142,9 +142,9 @@ function BandNote(props: { text: string | null }) {
 }
 
 /**
- * 引き出しの行の並び。来た行は伸びて入り、解けた行は畳んで出る（useMotionList の grow）。
+ * 引き出しの行の並び。来た行は伸びて入り、解けた行は折りたたんで出る（useMotionList の grow）。
  * 並びが替わっても滑らせず、上がった行の地だけを淡い黄から薄れさせる（一覧の ⑤ の c と同じ。実行中の並びは数秒おきに替わるので、滑らせると目がうるさい）。
- * scope は群で、群を替えた描画は出入りに見せない。畳んで出る行は、役も焦点も持たない見た目だけにする。
+ * scope は群で、群を替えた描画は出入りに見せない。折りたたんで出る行は、役も焦点も持たない見た目だけにする。
  */
 function BandRows(props: { rows: BandRow[]; scope: string; folded?: boolean; id?: string }) {
   const { list, ref } = useMotionList(props.rows, (r) => r.key, { enter: 'grow', flip: false, hitRisen: true, scope: props.scope });
@@ -189,7 +189,7 @@ function BandButton(props: { action: BandAction }) {
 
 const bandButtonClass = (a: BandAction) => `btn btn-sm${a.primary ? ' btn-primary' : ''}${a.ghost ? ' btn-ghost' : ''}${a.icon ? ' btn-icon' : ''}`;
 
-/** 写したら COPIED_MS のあいだ「コピーしました」に替わるボタン（始める前の確認の「仕上げ」の行）。読み上げの名前は ariaLabel のまま。 */
+/** コピーしたら COPIED_MS のあいだ「コピーしました」に替わるボタン（始める前の確認の「仕上げ」の行）。読み上げの名前は ariaLabel のまま。 */
 function BandCopyButton(props: { action: BandAction; text: string }) {
   const t = useT();
   const a = props.action;
@@ -287,7 +287,7 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
         // 確認の行は、説明を先に切り、命令（コピーする文）を残す。
         ? <span className="c-text"><span className="c-desc">{r.text}</span>{r.detail !== null && <i>{r.detail}</i>}</span>
         : r.ask
-          // 許可待ちは、道具のラベルと命令（等幅）を先に、Claude の説明を後ろに置く（試作の B1）。
+          // 許可待ちは、ツールのラベルと命令（等幅）を先に、Claude の説明を後ろに置く（試作の B1）。
           ? <span className="c-text"><span className="c-tool">{r.ask.tool}</span>{r.ask.input !== '' && <code className="c-cmd">{r.ask.input}</code>}{r.text !== '' && <span className="c-why">{r.text}</span>}</span>
           : <span className="c-text">{r.text}{r.text !== '' && r.detail !== null && '　'}{r.detail !== null && <i>{r.detail}</i>}</span>}
       <span className="c-end">

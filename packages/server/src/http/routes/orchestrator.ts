@@ -25,7 +25,7 @@ export async function sendToOrchestrator(deps: OrchestratorRouteDeps, text: stri
   const sessionId = deps.settings().orchestrator?.sessionId ?? null;
   const run = sessionId ? deps.runs.listAlive().runs.find((r) => r.sessionId === sessionId) : undefined;
   if (!sessionId || !run) return { ok: false, status: 409, error: tr('orchestratorPane.error.notRunning') };
-  // 届ける前に残す。mcp の send_to_session と同じで、wait_for_session が前のターンの idle を終わりと読まないためである。
+  // 送信する前に残す。mcp の send_to_session と同じで、wait_for_session が前のターンの idle を終わりと読まないためである。
   noteTurnStart(deps.db, sessionId, { at: Date.now() });
   // 弱い声は、索引がこの文を読む前から弱いターンと読ませる（orchestrator/turnMark.ts）。
   if (marked.startsWith(VOICE_WINDOW_MARK)) noteWeakTurn(deps.db, sessionId);
@@ -40,7 +40,7 @@ export async function sendToOrchestrator(deps: OrchestratorRouteDeps, text: stri
 /**
  * 統括のパネルの口。
  * GET /orchestrator/approvals は自動許可の記録（新しい順）、POST /orchestrator/send はパネルの入力欄の文を統括の会話へ送る。
- * GET /orchestrator/state と POST /orchestrator/fresh、/stop、/wake は見張り（orchestrator/keeper.ts）の口。
+ * GET /orchestrator/state と POST /orchestrator/fresh、/stop、/wake はkeeper（orchestrator/keeper.ts）の口。
  * 送るのは統括の会話だけで、ほかの会話へは送れない（宛先は設定の orchestrator.sessionId で、本文からは受けない）。
  */
 export function orchestratorRoutes(api: Hono, deps: OrchestratorRouteDeps): void {
@@ -66,7 +66,7 @@ export function orchestratorRoutes(api: Hono, deps: OrchestratorRouteDeps): void
     return c.json({ ok: true });
   });
 
-  // 見張りの状態（動いている、止まった理由、切り替え中、文脈の量）。見張りが無ければ切。
+  // 監視の状態（動いている、止まった理由、切り替え中、文脈の量）。監視が無ければ切。
   api.get('/orchestrator/state', (c) => c.json(deps.orchestratorKeeper?.state() ?? { status: 'off' }));
 
   const refused = (error: 'off' | 'switching') => ({ error: tr(error === 'off' ? 'orchestratorPane.error.off' : 'orchestratorPane.error.switching'), code: error });
@@ -78,7 +78,7 @@ export function orchestratorRoutes(api: Hono, deps: OrchestratorRouteDeps): void
     return c.json({ ok: true }, 202);
   });
 
-  // 止める（enabled は切らず、見張りは stopped: user）と、止まった状態を捨てて起こす。
+  // 止める（enabled は切らず、監視は stopped: user）と、止まった状態を捨てて起動する。
   for (const [path, act] of [['/orchestrator/stop', 'stopByUser'], ['/orchestrator/wake', 'wake']] as const) {
     api.post(path, (c) => {
       const r = deps.orchestratorKeeper?.[act]() ?? { ok: false as const, error: 'off' as const };

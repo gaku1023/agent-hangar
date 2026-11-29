@@ -456,8 +456,8 @@ describe('セッションの移動', () => {
 });
 
 // 経路は行を書くだけで、画面へのイベントは配る層（events/publisher.ts）が組む。
-// 書いた行のイベントが、1 回だけ、最新の中身で届くことを経路ごとに押さえる。
-describe('書いた行のイベントは配る層から届く', () => {
+// 書いた行のイベントが、1 回だけ、最新の中身で到着することを経路ごとに押さえる。
+describe('書いた行のイベントは配る層から到着する', () => {
   const send = (p: string, body?: unknown, method = 'POST') => app.request(p, { method, headers: { ...H, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const of = <T extends ServerEvent['type']>(type: T) => sent.filter((e): e is Extract<ServerEvent, { type: T }> => e.type === type);
   const sessionsOf = async () => (await json(await get('/api/sessions'))).body as { id: string; projectId: string | null; providerSessionId: string }[];
@@ -465,7 +465,7 @@ describe('書いた行のイベントは配る層から届く', () => {
   describe('セッション', () => {
     const alpha = async () => (await sessionsOf()).find((s) => s.providerSessionId === SESSION_ALPHA)!;
 
-    it('状態を付ける、提案を確定する、却下する、のどれでも session.upsert が 1 回だけ届く', async () => {
+    it('状態を付ける、提案を確定する、却下する、のどれでも session.upsert が 1 回だけ到着する', async () => {
       const { id } = await alpha();
       await send(`/api/sessions/${id}/state`, { status: 'done' }, 'PUT');
       expect(sent).toEqual([{ type: 'session.upsert', session: expect.objectContaining({ id, state: expect.objectContaining({ status: 'done' }) }) }]);
@@ -475,13 +475,13 @@ describe('書いた行のイベントは配る層から届く', () => {
       sent.length = 0;
       await send(`/api/sessions/${id}/state/confirm`, {});
       expect(sent).toEqual([{ type: 'session.upsert', session: expect.objectContaining({ id, state: expect.objectContaining({ status: 'done', candidate: null }) }) }]);
-      // 確かめる提案が無ければ、書かないので何も届かない。
+      // 確かめる提案が無ければ、書かないので何も到達しない。
       sent.length = 0;
       expect((await send(`/api/sessions/${id}/state/reject`)).status).toBe(409);
       expect(sent).toEqual([]);
     });
 
-    it('昇格すると、新しいプロジェクト、移ったセッション、1 件減った元のプロジェクトが 1 回ずつ届く', async () => {
+    it('昇格すると、新しいプロジェクト、移ったセッション、1 件減った元のプロジェクトが 1 回ずつ到着する', async () => {
       const s = await alpha();
       const from = s.projectId!;
       app = createApp({ ...deps, promote: (o) => {
@@ -497,7 +497,7 @@ describe('書いた行のイベントは配る層から届く', () => {
       expect(r.status).toBe(201);
       expect(await r.json()).toMatchObject({ project: { id: 'promoted' }, session: { id: s.id, projectId: 'promoted' } });
       expect(of('project.upsert').map((e) => e.project.id).sort()).toEqual([from, 'promoted'].sort());
-      // 元のプロジェクトは、セッションが抜けた後の中身で届く。
+      // 元のプロジェクトは、セッションが抜けた後の中身で到着する。
       expect(of('project.upsert').find((e) => e.project.id === from)!.project.lastActivityAt).toBeNull();
       expect(of('session.upsert')).toEqual([{ type: 'session.upsert', session: expect.objectContaining({ id: s.id, projectId: 'promoted' }) }]);
     });

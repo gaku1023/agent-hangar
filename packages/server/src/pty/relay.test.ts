@@ -199,14 +199,14 @@ describe('PtyRelay の SSH のシェルタブ（remote）', () => {
     expect(c.msgs[1]).toEqual({ t: 'data', d: 'hello' });
     c.ws.close();
   });
-  it('WS を閉じたら link を detach する（相手のセッションは残す）', async () => {
+  it('WS を閉じたら link を detach する（接続先のセッションは残す）', async () => {
     const { r } = await setup(null);
     const c = await connect('tab=rt1');
     await waitFor(() => r.calls.length === 1);
     c.ws.close();
     await waitFor(() => r.calls.includes('detach'));
   });
-  it('相手のシェルが終わったら 1000 exited で閉じる', async () => {
+  it('接続先のシェルが終わったら 1000 exited で閉じる', async () => {
     const { r } = await setup(null);
     const c = await connect('tab=rt1');
     await waitFor(() => r.calls.length === 1);
@@ -271,12 +271,12 @@ describe('PtyRelay（偽の spawn）', () => {
     const again = await connect(`tab=t1`);
     expect(await again.closed).toBe(1011);
   });
-  it('close フレームに応えない相手でも、猶予のあとに pty を落とす', async () => {
+  it('close フレームに応えない接続先でも、猶予のあとに pty を落とす', async () => {
     const f = fakeSpawn();
     relay.close(); await new Promise<void>((r) => server.close(() => r()));
     relay = new PtyRelay({ token: TOKEN, port: 0, tmux, resolveTab: () => 'hangar-a', spawn: f.spawn });
     await listen(relay);
-    // close フレームに応えない相手。止まったタブや代理を挟んだときに起こる。
+    // close フレームに応えない接続先。止まったタブや代理を挟んだときに起こる。
     const stalled = net.connect(port, '127.0.0.1');
     await new Promise<void>((r) => stalled.once('connect', r));
     stalled.write(`GET /ws/pty?tab=t1 HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer ${TOKEN}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`);
@@ -372,7 +372,7 @@ describe('PtyRelay（偽の spawn）', () => {
     expect(await closed).toBe(1000);
   });
 
-  it('attach が終わったら onExit で知らせる。tmux の画面が閉じたかもしれないので、run の見張りを急がせる', async () => {
+  it('attach が終わったら onExit で知らせる。tmux の画面が閉じたかもしれないので、run の監視を急がせる', async () => {
     const f = fakeSpawn();
     let exits = 0;
     relay.close(); await new Promise<void>((r) => server.close(() => r()));
@@ -443,7 +443,7 @@ describe.skipIf(!TMUX)('PtyRelay（実物の tmux と node-pty）', () => {
     await waitFor(() => tmux.hasSession('hangar-pty-real'));
     fs.rmSync(cwd, { recursive: true, force: true });
   });
-  it('UI の Shift+Enter が送る ESC CR は、tmux を越えてそのまま中のアプリに届く', async () => {
+  it('UI の Shift+Enter が送る ESC CR は、tmux を越えてそのまま中のアプリに到達する', async () => {
     // Claude Code はこの列を改行として読む。tmux が素の CR に変えると送信になってしまう。
     const { nodePtySpawn } = await import('./nodePty.ts');
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-pty-real-'));
@@ -462,10 +462,10 @@ describe.skipIf(!TMUX)('PtyRelay（実物の tmux と node-pty）', () => {
     tmux.killSession('hangar-pty-keys');
     fs.rmSync(cwd, { recursive: true, force: true });
   }, 20000);
-  it('中のアプリが OSC 52 で写したものが UI まで届く', async () => {
+  it('中のアプリが OSC 52 でコピーしたものが UI まで到達する', async () => {
     const { nodePtySpawn } = await import('./nodePty.ts');
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-pty-real-'));
-    // 利用者の ~/.tmux.conf に左右されないよう、tmux の既定の external に揃える。external のままでは届かない。
+    // 利用者の ~/.tmux.conf に左右されないよう、tmux の既定の external に揃える。external のままでは到達しない。
     tmux.newSession({ name: 'hangar-pty-osc52', cwd, command: ['sh', '-c', "read x; printf '\\033]52;c;aGVsbG8=\\007'; sleep 30"] });
     tmux.run('set-option', '-s', 'set-clipboard', 'external');
     relay = new PtyRelay({ token: TOKEN, port: 0, tmux, resolveTab: () => 'hangar-pty-osc52', spawn: nodePtySpawn });

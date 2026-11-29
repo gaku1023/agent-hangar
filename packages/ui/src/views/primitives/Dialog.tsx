@@ -5,7 +5,7 @@ import { useT } from './language.tsx';
 
 const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]';
 
-/** 畳んだ詳細（details）の中にあって、見えていない要素か。見出し（summary）だけは畳んでいても押せる。 */
+/** 折りたたんだ詳細（details）の中にあって、見えていない要素か。見出し（summary）だけは折りたたんでいても押せる。 */
 function hiddenInClosedDetails(el: HTMLElement): boolean {
   for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
     if (d.open) continue;

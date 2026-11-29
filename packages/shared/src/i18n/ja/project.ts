@@ -25,7 +25,7 @@ export const projectJa: AreaDictionary<typeof projectKeys> = {
   'project.name.quick': 'クイックセッション',
   'project.promote.scratchUnverified': 'クイックセッションの保存先を確認できなかったため、ファイルを移動しませんでした（{reason}）',
   'project.promote.sourceMissing': '{from} が見つかりませんでした',
-  'project.promote.outsideScratch': '{from} はクイックセッションの保存先の外（{real}）を指しているため、ファイルを移動しませんでした',
+  'project.promote.outsideScratch': '{from} はクイックセッションの保存先の外部（{real}）を指しているため、ファイルを移動しませんでした',
   'project.promote.unreadable': '{from} の内容を読み取れませんでした（{reason}）',
   'project.promote.clash': '移動先に {name} がすでにあるため、ファイルを移動しませんでした。手動で移動してください',
   'project.promote.sourceNotRemoved': 'ファイルを {to} へ移動しましたが、{from} を削除できませんでした（{reason}）',

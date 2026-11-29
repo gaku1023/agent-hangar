@@ -9,7 +9,7 @@ describe('統括の役の文', () => {
     expect(en['launch.injection.orchestrator']).toContain('after notify_user end the turn without writing one');
   });
   it('伝えた待ちは、まだ一覧に載っていても、もう一度伝えない', () => {
-    expect(ja['launch.injection.orchestrator']).toContain('list_pending_asks にまだ載っていても、もう一度伝えません');
+    expect(ja['launch.injection.orchestrator']).toContain('list_pending_asks にまだ含まれていても、もう一度伝えません');
     expect(en['launch.injection.orchestrator']).toContain('is not told again, even if it still appears in list_pending_asks');
   });
   it('同じ決まりの文が重ならない', () => {

@@ -56,7 +56,7 @@ describe('溜まったイベントの通知カード', () => {
     const { onAction } = mount(props({ heldEvents: card() }));
     expect(screen.queryByText('octo/demo #7')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '選ぶ' }));
-    // 結び付けごとに畳んだ群。
+    // 結び付けごとに折りたたんだ群。
     // 群の見出しに名前と件数、選びは「最新のみ / すべて / 実行しない」。
     const g1 = screen.getByRole('group', { name: 'octo/demo #7' });
     expect(within(g1).getByText('3')).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('溜まったイベントの通知カード', () => {
     fireEvent.click(screen.getByRole('button', { name: '今すぐ実行' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'all' }, { bindingId: 'b2', mode: 'latest' }, { bindingId: 'b3', mode: 'latest' }] });
   });
-  it('見出しを押すと、広げた群を畳める', () => {
+  it('見出しを押すと、広げた群を折りたためる', () => {
     mount(props({ heldEvents: card() }));
     const choose = screen.getByRole('button', { name: '選ぶ' });
     fireEvent.click(choose);

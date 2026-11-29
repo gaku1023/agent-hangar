@@ -59,7 +59,7 @@ export function summarizerLabel(sourceId: string | null, sourceModel: string | n
   return sourceModel && sourceModel !== kind ? `${kind} / ${sourceModel}` : kind;
 }
 
-/** 起動元の画面の、起こしたセッションのカード。 */
+/** 起動元の画面の、起動したセッションのカード。 */
 export type SpawnedChild = { id: string; name: string; live: LiveStatus | null; aside: boolean; reason: StopReason | null;
   /** 子が別の PC にあるとき、その PC の名前と、結び付きが終わったか（案 3A）。 */
   peer?: { name: string; ended: boolean } };
@@ -87,14 +87,14 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
   oneLiner: string | null;
   /**
    * ほかの PC の Claude Code の会話を、チャットの形で見て続ける画面（views/PeerChatPane.tsx）。
-   * watch が真の間、画面は見張りを張る。view が null の間（読み込み中、見続けられなかった）は、読み取り専用のトランスクリプトを出す。
+   * watch が真の間、画面は監視する。view が null の間（読み込み中、見続けられなかった）は、読み取り専用のトランスクリプトを出す。
    */
-  peerChat?: { watch: boolean; view: PeerChatView | null; /** 右の欄の現在のカード（元の PC の材料から組む）。無ければ右の欄を出さない。 */ card?: NowCardProps | null; /** 右の欄の目次（元の PC の turns から組む）。無ければ（古い相手）目次を出さない。 */ toc?: PeerToc | null; /** クラウドの Worker が古くて見張れず、読み取り専用のままになっている。見出しの下にバナーを出す。 */ workerOutdated?: boolean };
+  peerChat?: { watch: boolean; view: PeerChatView | null; /** 右の欄の現在のカード（元の PC の材料から組む）。無ければ右の欄を出さない。 */ card?: NowCardProps | null; /** 右の欄の目次（元の PC の turns から組む）。無ければ（古い接続先）目次を出さない。 */ toc?: PeerToc | null; /** クラウドの Worker が古くて見張れず、読み取り専用のままになっている。見出しの下にバナーを出す。 */ workerOutdated?: boolean };
   /** ほかの PC の会話の画面のタブ列（チャット本体と SSH のシェルタブ）。peer chat の候補でなければ省く。 */
   peerShell?: PeerShellProps;
-  /** このセッションを起こしたセッション（SessionDto.spawnedBy）。store に無い、または起こされていなければ null、省けば出さない。 */
+  /** このセッションを起動したセッション（SessionDto.spawnedBy）。store に無い、または起動されていなければ null、省けば出さない。 */
   spawnedFrom?: SpawnedFromView | null;
-  /** このセッションが起こしたセッション（起動の古い順）。無ければ空、省けば出さない。 */
+  /** このセッションが起動したセッション（起動の古い順）。無ければ空、省けば出さない。 */
   spawned?: SpawnedChild[];
   hasTranscript: boolean; items: TranscriptItem[]; total: number; loaded: number; loading: boolean; hasMore: boolean; showThinking: boolean; showRaw: boolean; follow: boolean; agentId: string | null; subagents: string[]; notFound: boolean; loadingSession: boolean; run: { id: string; kind: RunKind; alive: boolean; started: string } | null; tabs: TabItemProps[]; selectedTab: string | null; transcriptOpen: boolean; trustHint: boolean; canResume: boolean; summaryPending: boolean; summaryError: string | null; fromScratch: boolean; canPromote: boolean; split: { left: string; right: string } | null; canSplit: boolean; lock: SessionLockProps | null; remoteOnly: boolean; canResumeHere: boolean; outsideOpen: 'attach' | 'adopt' | null;
   /** この PC にプロジェクトのフォルダが無いほかの PC の会話の、押せない理由と場所を指定する先（presenters/resumeHere.ts）。省けば null として読む。 */
@@ -138,7 +138,7 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
    * when は跳ばしたターンの時刻。
    */
   transcriptBand: { when: string } | null;
-  /** ほかの PC から来た文の預かりのバナーと、渡した直後の通知（presenters/peerOrigin.ts）。Claude の枠にだけ出す。無ければ null か無し。 */
+  /** ほかの PC から来た文の保留のバナーと、渡した直後の通知（presenters/peerOrigin.ts）。Claude の枠にだけ出す。無ければ null か無し。 */
   peerOrigin?: PeerOriginProps | null;
   /** 今の context の量（状態の行の右端の label）。量が無ければ無し。 */
   ctx?: ContextGauge | null;
@@ -164,10 +164,10 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
   statusPick?: StatusPick | null;
   /** 見出しの (i) のポップオーバーの行。 */
   details: DetailRow[];
-  /** 持ち主の違いで git が断ったときの、許すコマンド。(i) の行の下に、訳と一緒に写せる形で出す。断っていなければ null か無し。 */
+  /** 所有者の違いで git が断ったときの、許すコマンド。(i) の行の下に、訳と一緒に写せる形で出す。断っていなければ null か無し。 */
   gitFix?: string | null;
   /**
-   * git の表示（0.5.0）。chip は現在のカードと冒頭の 1 枚に置くラベル（まだ届いていないものと git でないものは null）、files は「変更したファイル」の差分の一覧。
+   * git の表示（0.5.0）。chip は現在のカードと冒頭の 1 枚に置くラベル（まだ到着していないものと git でないものは null）、files は「変更したファイル」の差分の一覧。
    * まだ git を読んでいないセッションは null。
    */
   git?: SessionGitView | null };
@@ -277,7 +277,7 @@ export function buildItems(events: TranscriptEvent[], opts: { showThinking: bool
         // 生の記録を出すときは、手を加えずにそのまま見せる。
         // 種類の名前しか持たない行（turn_duration と stop_hook_summary は毎ターン 1 つずつ出る）は、読む中身が無いので落とす。
         if (!opts.showRaw && e.subtype !== undefined && e.text === e.subtype) break;
-        // 要約の頭とエージェントの報告は、ツールと同じ畳んだ行にする。
+        // 要約の頭とエージェントの報告は、ツールと同じ折りたたんだ行にする。
         if (!opts.showRaw && (e.subtype === 'compact_summary' || e.subtype === 'agent_message')) {
           const { name, view } = noteView({ subtype: e.subtype, text: e.text, ...(e.from ? { from: e.from } : {}) }, t);
           items.push({ kind: 'tool', seq: e.seq, summary: view.head.main, name, view, raw: null, result: null, when: when(e.ts), subagent: null });
@@ -330,7 +330,7 @@ export function sessionActions(f: ActionFacts, t: Translate, editorLabel: string
     if (!f.hasTranscript) return t('session.action.reason.noTranscript');
     return t('session.action.reason.starting');
   };
-  // ほかの PC の続きの方が新しいときの素の再開は、手元の古いトランスクリプトで起きる。そう分かる名前と注記にする。
+  // ほかの PC の続きの方が新しいときの素の再開は、この PCの古いトランスクリプトで起きる。そう分かる名前と注記にする。
   const stale = f.newerElsewhere === true && f.canResume;
   const resume: SessionAction = { id: 'resume', label: t(stale ? 'session.action.resumeLocal' : 'session.action.resume'), disabled: f.canResume ? null : why(), note: stale ? t('session.action.resumeLocalNote') : null, title: !stale && f.fromScratch ? t('session.action.resumeQuickNote') : null };
   const regenerate: SessionAction[] = f.gone || f.summaryOff ? [] : [{ id: 'regenerate', label: t('session.action.regenerate'), disabled: null, note: f.summaryPending ? t('session.action.regenerateBusy') : f.summaryError ? t('session.action.regenerateFailed') : null }];
@@ -426,7 +426,7 @@ export type LeadInput = {
   /** 設定の要約エンジンが「使わない」か。事後の要約を作らないので、空の文で設定へ誘い、作り直しを出さない。省けば偽。 */
   summaryOff?: boolean;
   artifacts: ArtifactCardProps[];
-  /** サーバの変更したファイルの一覧（`GET /api/sessions/:id/files`）。届く前は null。 */
+  /** サーバの変更したファイルの一覧（`GET /api/sessions/:id/files`）。到着する前は null。 */
   files: SessionFilesDto['files'] | null;
   /** 読み込んだ本文の取得範囲から数えた分（足した行と消した行を持つ）。 */
   windowFiles: ChangedFileProps[];
@@ -447,7 +447,7 @@ function prLabel(url: string, t: Translate): string {
 /**
  * 変更したファイルの行。
  * サーバの一覧（索引から。取得範囲には依らない）を並びと件数の正とし、読み込んだ取得範囲にあるファイルにだけ足した行と消した行を付ける。
- * サーバの一覧が届く前は、取得範囲から数えた分だけを出す。
+ * サーバの一覧が到着する前は、取得範囲から数えた分だけを出す。
  */
 function leadFiles(i: LeadInput, t: Translate): LeadCardProps['files'] {
   const cwd = i.session.cwd;
@@ -551,7 +551,7 @@ export function presentDetails(s: SessionDto, run: RunDto | null, account: { nam
   if (account) rows.push({ name: t('session.details.account'), value: account.name, dot: account.color });
   if (run) rows.push({ name: t('session.details.launch'), value: t('session.details.launchValue', { kind: t(LAUNCH_KEY[run.kind]), when: when(run.startedAt) }) });
   rows.push({ name: t('session.details.usage'), value: t('session.details.usageValue', { turns: turnsText(s.stats.turns, t), tokens: t('session.stats.tokens', { n: tokensLabel(s.stats.inputTokens + s.stats.outputTokens) }) }) });
-  // 実行中のカードに置かなくなった数（2026-10-11）。届いているときだけ出す。
+  // 実行中のカードに置かなくなった数（2026-10-11）。到着しているときだけ出す。
   if (s.stats.contextPercent !== null) rows.push({ name: t('session.stats.context'), value: percentLabel(t, s.stats.contextPercent) });
   if (s.stats.costUsd !== null) rows.push({ name: t('session.stats.cost'), value: costLabel(s.stats.costUsd) });
   if (s.stats.filesChanged > 0) rows.push({ name: t('session.details.files'), value: t('session.details.filesValue', { n: s.stats.filesChanged }) });
@@ -566,7 +566,7 @@ const liveOf = (store: Store, s: SessionDto) => (s.live === null ? undefined : s
 /**
  * 別の Claude に渡す、そのセッションを指す 1 行（セッション画面の「宛先をコピー」）。
  * 動いていれば SendMessage の宛先（登録の名前。重なるときは [ref] 付き、LiveSessionDto.address）と hangar の session_id、
- * 終わっていれば session_id だけにして終了と添える（宛先はもう届かない）。session_id は get_transcript などの MCP で使う。
+ * 終わっていれば session_id だけにして終了と添える（宛先はもう到着しない）。session_id は get_transcript などの MCP で使う。
  * 知らないセッションは null。
  */
 export function sessionAddressLine(store: Store, id: string): string | null {
@@ -583,15 +583,15 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   const s = store.sessions[id];
   const t = translatorOf(store);
   const view = state.sessionView[id] ?? defaultSessionView();
-  // ターンの少ない終わった会話は、右の欄をはじめ畳み、その画面だけの開閉（tocPeek）に従う。
+  // ターンの少ない終わった会話は、右の欄をはじめ折りたたみ、その画面だけの開閉（tocPeek）に従う。
   const transcriptOpen = tocFolds(store, view, id, state.orchestratorOpen) ? view.tocPeek : view.transcriptOpen;
   const base = { id, parent: null, live: null, aside: false, oneLiner: null, hasTranscript: false, items: [], total: 0, loaded: 0, loading: false, hasMore: false, showThinking: view.showThinking, showRaw: view.showRaw, follow: view.follow, agentId: view.agentId, subagents: store.subagents[id] ?? [], loadingSession: false, run: null, tabs: [], selectedTab: null, transcriptOpen, trustHint: false, canResume: false, summaryPending: false, summaryError: null, fromScratch: false, canPromote: false, split: null, canSplit: false, lock: null, remoteOnly: false, canResumeHere: false, outsideOpen: null, turnRows: [], turnsComplete: true, turnsPending: false, turnCount: null, loadingOlder: false, openTurnItems: [], turnJump: null, termReplies: [], promptJump: false, strip: null, lead: null, badges: [], details: [], git: null, account: null, gone: null, jump: null, hasNewer: false, actions: { primary: openEditor(openLabel(t, store.settings)), menu: [] }, transcriptBand: null };
-  // 起動の応答は HTTP で先に返り、session.upsert は WebSocket で遅れて届く。
+  // 起動の応答は HTTP で先に返り、session.upsert は WebSocket で遅れて到着する。
   // run だけ知っている間は「見つかりません」ではなく読み込み中にする。
   if (!s) { const loading = hasRunOf(store, id); return { ...base, name: id, notFound: !loading, loadingSession: loading }; }
   const slice = store.events[eventsKey(id, view.agentId)];
   // 本文は最新の側から読み、遡ったページは store の後ろに足される。並びは表示の直前にここで戻す。
-  // 走査して崩れているときだけ並べ直すので、遡っていない間は写しも取らない。
+  // 走査して崩れているときだけ並べ直すので、遡っていない間はコピーも取らない。
   const raw = slice?.items ?? [];
   let sorted = true;
   for (let i = 1; i < raw.length; i++) if (raw[i]!.seq < raw[i - 1]!.seq) { sorted = false; break; }
@@ -608,7 +608,7 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   const project = s.projectId ? store.projects[s.projectId] ?? null : null;
   const run = currentRunOf(store, id);
   const alive = aliveRunOf(store, id) !== null;
-  // 最初の events が届く前。目次は仮の行を出し、見出しの数は出さない。追記の読み込み（loading だけ立つ）は含めない。
+  // 最初の events が到着する前。目次は仮の行を出し、見出しの数は出さない。追記の読み込み（loading だけ立つ）は含めない。
   const turnsPending = s.hasTranscript && (!slice || (slice.loading && slice.items.length === 0));
   // 見出しのターンの数。上のバナーと同じ出所（統計の turns）を使い、取得範囲に読んだ行の数は使わない。
   // サブエージェントには統計が無いので、その取得範囲の行の数にする（古い行が残るなら + を添える）。
@@ -620,7 +620,7 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   const complete = slice ? slice.total <= slice.items.length : true;
   const open = run ? tabsOf(store, run.id) : [];
   const selectedTab = run ? (view.selectedTab && open.some((x) => x.id === view.selectedTab) ? view.selectedTab : run.id) : null;
-  // Claude Code 以外の会話のエージェントのタブは、そのエージェントの名前と公式ロゴにする。サーバの題も同じ名前だが、写し（live）だけでエージェントが分かる会話もあるので、ここで決める。
+  // Claude Code 以外の会話のエージェントのタブは、そのエージェントの名前と公式ロゴにする。サーバの題も同じ名前だが、コピー（live）だけでエージェントが分かる会話もあるので、ここで決める。
   const agentKind = agentOfSession(store, s);
   const otherAgent: NonDefaultAgentKind | null = agentKind !== null && agentKind !== 'claude-code' ? agentKind : null;
   // 最初の入力の前に終わった会話。rollout が無く、再開もフォークもできない（サーバも断る）。
@@ -694,11 +694,11 @@ export function presentSession(state: State, store: Store, now: number, id: stri
     jump: view.jump,
     run: run ? { id: run.id, kind: run.kind, alive: run.endedAt === null, started: relativeTime(t, run.startedAt, now) } : null,
     tabs, selectedTab, trustHint: alive && s.live === null,
-    // 他端末が動かしている間は再開もフォークもさせない。手元に写ししか無いセッションも同じである。
-    // 手元で続けたいときは「この PC で再開」に回して、本文を降ろしてから新しい run を立てる。
+    // 他端末が動かしている間は再開もフォークもさせない。この PCにコピーしか無いセッションも同じである。
+    // この PCで続けたいときは「この PC で再開」に回して、本文をダウンロードしてから新しい run を立てる。
     canResume: s.hasTranscript && !pending && idle && s.lock === null && !s.remoteOnly,
     // Ruling 14。heartbeat が途絶えたロック（stale）は行き止まりにせず、「この PC で再開」だけを開ける。
-    // 相手の run は止めに行かないので、同じ run の続きである再開とフォークは閉じたままにする。
+    // 接続先の run は止めに行かないので、同じ run の続きである再開とフォークは閉じたままにする。
     lock: lockProps(s.lock, now, t), remoteOnly: s.remoteOnly, canResumeHere: s.lock !== null || s.remoteOnly || s.newerElsewhere === true, newerElsewhere: s.newerElsewhere === true,
     // この PC にプロジェクトのフォルダが無いほかの PC の会話。「この PC で再開」を閉じ、見出しの下に理由と場所の指定を出す（1a）。
     noRoot: resumeHereOf(store, s, t)?.noRoot ?? null,

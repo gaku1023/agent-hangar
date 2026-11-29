@@ -10,9 +10,9 @@ import type { LocalModelsDeps } from './localModels/prepare.ts';
 /**
  * opencode の driver に呼び手が渡すもの。
  * serves は会話ごとの serve の管理（boot/opencode.ts の ServeManager）。driver は配る層と一緒に組むが、serve の管理はその後で組むので、呼ばれた時点で引く。まだ無ければ null。
- * droppedEnv は TUI へ持ち込まない変数（launch/env.ts の RUN_DROPPED_ENV と hangar の変数）。この置き場から hangar の層を読まないよう、呼び手が渡す。
+ * droppedEnv は TUI へ持ち込まない変数（launch/env.ts の RUN_DROPPED_ENV と hangar の変数）。このディレクトリから hangar の層を読まないよう、呼び手が渡す。
  * report は、指示を差し込めなかったときと、hangar の MCP がつながらなかったときに呼ぶ（どちらも起動は止めない）。
- * enrich は実行中の一覧の足し付けの鎖（agent/liveHub.ts の LiveHub.enrich）で、状態の面が組み直すたびに通す。
+ * enrich は実行中の一覧の足し付けの鎖（agent/liveHub.ts の LiveHub.enrich）で、状態の面が再構成すたびに通す。
  * permissions は会話のフォルダで重ねる許可のひな形（permissionPreset.ts）。呼び手が設定と利用者の opencode.json から決める。
  */
 export type OpencodeDriverDeps = {
@@ -30,7 +30,7 @@ export type OpencodeDriverDeps = {
  * 同期の上げる側が、ターンの終わりを本文の書き出しの契機に使う（sync/opencodeTurnEnd.ts）。流れを別に開かないためである。
  */
 export type OpencodeDriver = AgentDriver & {
-  /** 写しの持っている許可と form と、答えを送る client（peer chat の確認の口と、API での中断が使う。live.ts の pendingOf）。 */
+  /** コピーの持っている許可と form と、答えを送る client（peer chat の確認の口と、API での中断が使う。live.ts の pendingOf）。 */
   pendingOf: OpencodeLive['pendingOf'];
   events: (cb: OpencodeEventListener) => () => void;
   /** モデルの長さが足りずに断られた失敗を、hangar の会話の ID で受ける（live.ts の onContextShort）。起動後の通知カードに使う。 */
@@ -60,7 +60,7 @@ export function createOpencodeDriver(deps: OpencodeDriverDeps): OpencodeDriver {
   };
   /** opencode の会話の ID から hangar の会話の ID を引く。serve は hangar の ID で持つので、追記の差し替えに使う。 */
   const hangarIdOf = new Map<string, string>();
-  /** 状態の面。作った会話を載せ、serve の出来事の流れで写しを持つ（live.ts）。許可と質問もここから流す。 */
+  /** 状態の面。作った会話を載せ、serve の出来事の流れでコピーを持つ（live.ts）。許可と質問もここから流す。 */
   const live = new OpencodeLive({ enrich: deps.enrich, log: (line) => { console.log(line); } });
   /**
    * トランスクリプトの面。作った会話の本文を serve の API から読み、索引へ束で渡す（transcript/source.ts）。
@@ -72,9 +72,9 @@ export function createOpencodeDriver(deps: OpencodeDriverDeps): OpencodeDriver {
     kind: 'opencode',
     caps: { accounts: false, effort: false, permissionMode: false, remoteControl: false, fork: false, attachExternal: false, promptJump: false },
     launch: {
-      // TUI は hangar が起こした serve につなぐ。状態の面の行の pid は serve の pid である。
+      // TUI は hangar が起動した serve につなぐ。状態の面の行の pid は serve の pid である。
       servedByHangar: true,
-      // ID は opencode に振らせる（materialize が返す）。再開は serve を起こし直して、状態とトランスクリプトの面に載せ直す。
+      // ID は opencode に振らせる（materialize が返す）。再開は serve を再起動て、状態とトランスクリプトの面に載せ直す。
       async materialize(mode, spec) {
         const s = serves();
         const localModels = deps.localModels ? { ...deps.localModels, isRunning: (id: string) => s.get(id) !== null } : undefined;
@@ -84,8 +84,8 @@ export function createOpencodeDriver(deps: OpencodeDriverDeps): OpencodeDriver {
         transcript.track({ providerSessionId: r.providerSessionId, cwd: spec.cwd, serve: r.serve });
         return { providerSessionId: r.providerSessionId };
       },
-      // hangar を起こし直したとき、前の hangar から引き継いだ serve（ServeManager.adopt）に、状態とトランスクリプトの面を載せ直す。
-      // 本文は全部を作り直しの束として読み直す（どこまで写したかはメモリにだけ持つ）。
+      // hangar を再起動たとき、前の hangar から引き継いだ serve（ServeManager.adopt）に、状態とトランスクリプトの面を載せ直す。
+      // 本文は全部を作り直しの束として読み直す（どこまでコピーしたかはメモリにだけ持つ）。
       reattach(target) {
         const serve = deps.serves()?.get(target.sessionId);
         if (!serve) return false;
@@ -106,8 +106,8 @@ export function createOpencodeDriver(deps: OpencodeDriverDeps): OpencodeDriver {
        * 止める前に本文をもう一度読む。serve が止まると本文を読めなくなるためである（読めなくても止める）。
        * 止め方は、TUI が閉じた（tui-gone）、区切りで止めた（parked）、利用者が止めた（killed）のどれでも同じである（決定 2）。
        * TUI を閉じてもサーバ側の作業は続くので、TUI だけが閉じたときも作業を interrupt し、serve も止める。
-       * serve は hangar の会話の ID で持つ。RunManager は sessionId を渡すので、hangar を起こし直した後（hangarIdOf が空）も引ける。
-       * serve の無い会話（開いていない会話）では何も起こさない。
+       * serve は hangar の会話の ID で持つ。RunManager は sessionId を渡すので、hangar を再起動た後（hangarIdOf が空）も引ける。
+       * serve の無い会話（開いていない会話）では何も起動しない。
        */
       async prepare(target, prep) {
         const serve = serves().get(target.sessionId);

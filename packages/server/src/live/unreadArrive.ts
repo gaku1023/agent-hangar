@@ -4,13 +4,13 @@ import { noteUnreadReady, onUnreadArrived, readUnread } from './unread.ts';
 import { isViewing } from './viewing.ts';
 
 /**
- * ほかの PC から届いた未読の OS の通知（2026-11-21、未読の同期）。
+ * ほかの PC から受信した未読の OS の通知（2026-11-21、未読の同期）。
  *
  * 会話を動かしている PC は、notify_user とターンの終わりで自分の決まりどおりに OS とスマホへ出す。
  * 受け取った PC も、自分の知らせ方の決まりの os の列どおりに OS の通知を出す（2 台で同時に鳴ってよい）。
  * スマホへは出さない。スマホの通知は動かしている PC だけが出し、2 通にしない。
  * 設定 sidebarOtherPcs が切なら、ほかの PC の会話の未読は数えず鳴らさないので、ここでも出さない。
- * 流す先は onUnreadReady で、OS の通知の並び（sessions/stopNotices.ts の subscribeUnread）が拾う。返答は書き終わった後に届くので、預かり（unreadHold）は通さない。
+ * 流す先は onUnreadReady で、OS の通知の並び（sessions/stopNotices.ts の subscribeUnread）が検出する。返答は書き終わった後に到達するので、保留（unreadHold）は通さない。
  */
 export type ArriveDeps = {
   db: Db;
@@ -20,7 +20,7 @@ export type ArriveDeps = {
   session: (sessionId: string) => { role: string | null; quiet: boolean } | null;
 };
 
-/** 届いた 1 件を、決まりに照らして OS の通知へ流す。 */
+/** 到着した 1 件を、決まりに照らして OS の通知へ流す。 */
 export function noticeArrivedUnread(deps: ArriveDeps, sessionId: string): void {
   const s = deps.settings();
   if (s.sidebarOtherPcs === false) return;
@@ -34,7 +34,7 @@ export function noticeArrivedUnread(deps: ArriveDeps, sessionId: string): void {
   noteUnreadReady(sessionId, u.latest, u.count, ['os'], { kind: u.kind });
 }
 
-/** 届いた未読の購読を始める。戻り値を呼ぶと外す。 */
+/** 受信した未読の購読を始める。戻り値を呼ぶと外す。 */
 export function watchArrivedUnread(deps: ArriveDeps): () => void {
   return onUnreadArrived((db, sessionId) => { if (db === deps.db) noticeArrivedUnread(deps, sessionId); });
 }

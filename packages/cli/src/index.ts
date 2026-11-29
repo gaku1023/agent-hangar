@@ -186,7 +186,7 @@ cloud
       home,
       deviceId: readOrCreateDevice(home).id,
       claudeDir: loadSettings(home).claudeDir || defaultClaudeDir(),
-      // Codex の会話の原本の置き場（索引と同じ、CODEX_HOME か ~/.codex）。
+      // Codex の会話の原本のディレクトリ（索引と同じ、CODEX_HOME か ~/.codex）。
       codexHome: defaultCodexHome(),
       confirm: promptWord,
     });
@@ -200,7 +200,7 @@ program
   .option('--no-open', 'ブラウザを開かない')
   .action(async (o: { port: string; open: boolean }) => {
     const port = Number(o.port);
-    // サーバは子プロセスで起こす（start.ts）。CLI がサーバのコードを import すると、cli.mjs にサーバが二重に入る。
+    // サーバは子プロセスで起動する（start.ts）。CLI がサーバのコードを import すると、cli.mjs にサーバが二重に入る。
     process.exitCode = await runStart({
       port,
       onReady: () => {
@@ -260,7 +260,7 @@ program
     console.log((await openInBrowser(url)) ? openedMessage(port) : openFailedMessage(port));
   });
 
-// スクリプトから会話を動かす入口。動いているサーバが無ければ、画面なしで起こして終わりに止める。
+// スクリプトから会話を動かす入口。動いているサーバが無ければ、画面なしで起動して終わりに止める。
 // 終了の符号は run.ts の EXIT（0 終わった、1 失敗、2 サーバを使えない、3 時間切れ、4 入力待ち）。
 program
   .command('run [prompt]')
@@ -292,7 +292,7 @@ program
     const home = hangarHome();
     const port = Number(o.port);
     const server = headlessServer({ port, home });
-    // Ctrl-C で待ちをやめても、起こしたサーバを残さない。会話は tmux で動き続ける。
+    // Ctrl-C で待ちをやめても、起動したサーバを残さない。会話は tmux で動き続ける。
     for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, () => { void server.stop().finally(() => process.exit(130)); });
     process.exitCode = await runCommand({
       port, token: readOrCreateToken(home), json: o.json ?? false, timeoutSeconds, cwd: process.cwd(), prompt: prompt?.trim() ? prompt : undefined, server,
@@ -304,7 +304,7 @@ program
 // プロジェクトの候補と登録（セットアップのすゝめ、2026-10-15）。
 // Claude Code が Bash から叩くので、対話の問いは作らない。
 // 書く前の見せ方は --dry-run だけで、承認は Claude の会話の中で取る。
-// どれも動いているサーバの API を鍵付きで呼び、サーバは起こさない。
+// どれも動いているサーバの API を鍵付きで呼び、サーバは起動しない。
 // 終了の符号は、全部成功が 0、一部でも失敗が 1、サーバが止まっているときが 2 である。
 const apiOptions = (o: { port: string; json?: boolean }) => ({ port: Number(o.port), token: readOrCreateToken(hangarHome()), json: o.json ?? false });
 
@@ -441,13 +441,13 @@ shell
 
 const service = program.command('service').description('サーバーを systemd のユニットとして常駐させる（Linux だけ）');
 
-/** cli.mjs（リポジトリでは index.ts）の置き場。 */
+/** cli.mjs（リポジトリでは index.ts）のディレクトリ。 */
 const CLI_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 function serviceOptions(o: { system?: boolean; ephemeral?: boolean; uiDist?: string }): ServiceOptions {
   const args = serverArgs();
   const entry = args[args.length - 1]!;
-  // 配布版は server.mjs の置き場、リポジトリは tsx が解決できるリポジトリの根（packages/server/src の 3 つ上）で起こす。
+  // 配布版は server.mjs のディレクトリ、リポジトリは tsx が解決できるリポジトリの根（packages/server/src の 3 つ上）で起動する。
   let workingDir = args[0] === '--import' ? path.resolve(path.dirname(entry), '../../..') : path.dirname(entry);
   let nodePath = process.execPath;
   let serverArgsForUnit = args;

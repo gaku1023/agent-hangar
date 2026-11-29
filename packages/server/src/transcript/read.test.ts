@@ -57,7 +57,7 @@ describe('readEvents', () => {
     expect(p.events.map((e) => e.seq)).toEqual([7, 8, 9, 10, 11]);
     expect(p.nextSeq).toBeNull();
   });
-  it('beforeSeq が先頭に届いたら残りだけを返す', () => {
+  it('beforeSeq が先頭に到達したら残りだけを返す', () => {
     expect(readEvents(db, alphaId, { beforeSeq: 3, limit: 10 }).events.map((e) => e.seq)).toEqual([0, 1, 2]);
   });
   it('beforeSeq より古い行が無ければ空', () => {

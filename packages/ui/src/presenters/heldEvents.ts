@@ -4,8 +4,8 @@ import { absoluteTime } from './format.ts';
 
 /**
  * 閉じている間に溜まったイベントのカード（#563 の C4 と C6）。
- * 結び付けごとに畳んだ群で、items は古い順の 1 件ずつの行（種類と届いた時刻）である。
- * 本文と題名は外から来た文なので、カードには出さない。
+ * 結び付けごとに折りたたんだ群で、items は古い順の 1 件ずつの行（種類と到着した時刻）である。
+ * 本文と題名は外部のテキストなので、カードには出さない。
  */
 export type HeldGroupProps = { bindingId: string; label: string; count: number; items: { text: string; at: string }[] };
 export type HeldEventsCardProps = { head: string; groups: HeldGroupProps[] };

@@ -1,5 +1,5 @@
 /**
- * 起動前の準備（docs/design.md「起動前の準備」）。opencode の会話を起こす前に hangar が走らせる段の進みである。
+ * 起動前の準備（docs/design.md「起動前の準備」）。opencode の会話を起動する前に hangar が走らせる段の進みである。
  * 段は 2 種類。local-model は LM Studio のモデルを足りる長さで載せる段、command は接続先の準備のコマンドを走らせる段。
  * 画面は起動のたびに作る鍵（key）で進みを受け取る。鍵は起動の要求（LaunchParams.prepKey）に添えて送る。
  */
@@ -31,7 +31,7 @@ export type LaunchPrepInstance = { instanceId: string; model: string; sizeBytes:
 /**
  * 準備が止まって、利用者に 1 問だけ聞くこと。
  * unload-manual：手で載せたモデル（同じモデルが短い長さで載っているものを含む）を外さないと載らない。外すかを聞く。
- * memory：会話と agent が別々のモデルを使う設定で、合わせるとメモリに収まらない。1 モデルに寄せるかを聞く（既定の案内）。
+ * memory：会話と agent が別々のモデルを使う設定で、合わせるとメモリに収まらない。1 モデルに統一するかを聞く（既定の案内）。
  * suggest は勧めるモデル（LM Studio の名前）、suggestRef はその opencode の指定（`provider/model`、答えの singleModel に入れる）。
  * uses は、そのモデルを使う agent の名前。会話の既定のモデルは '$session'、opencode の small_model は '$small' と書く。
  */
@@ -41,7 +41,7 @@ export type LaunchPrepAsk =
 
 /**
  * 問いへの答え。起動の要求（LaunchParams.prepChoice）に添えて送り直す。
- * skip は準備をせずに始める。unload は外してよい手で載せたもの（instanceId）。singleModel は、会話と全部の agent をこのモデルに寄せる。
+ * skip は準備をせずに始める。unload は外してよい手で載せたもの（instanceId）。singleModel は、会話と全部の agent をこのモデルに統一する。
  */
 export type LaunchPrepChoice = { skip?: boolean; unload?: string[]; singleModel?: string };
 
@@ -54,16 +54,16 @@ export type LaunchPrepDto = {
   ask: LaunchPrepAsk | null;
   /** 失敗の理由（phase が failed のとき）。 */
   reason: string | null;
-  /** 準備している会話の ID。画面が自分で起こしていない準備（MCP の起動）を会話に結び付ける。分からなければ無い。 */
+  /** 準備している会話の ID。画面が自分で起動していない準備（MCP の起動）を会話に結び付ける。分からなければ無い。 */
   sessionId?: string;
 };
 
-/** 準備で問いが出て起動を止めたときの 409 の本文の code。画面は届いている進み（ask）を読んで問いを出す。 */
+/** 準備で問いが出て起動を止めたときの 409 の本文の code。画面は到着している進み（ask）を読んで問いを出す。 */
 export const LAUNCH_PREP_ASK_CODE = 'prep-ask';
 /** 利用者が準備をやめたときの code。 */
 export const LAUNCH_PREP_CANCELLED_CODE = 'prep-cancelled';
 
-/** 届いた答えを読む。形の違う項目は捨てる。 */
+/** 受信した答えを読む。形の違う項目は捨てる。 */
 export function prepChoiceOf(v: unknown): LaunchPrepChoice {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
   const r = v as Record<string, unknown>;

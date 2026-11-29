@@ -15,7 +15,7 @@ export type AccountView = {
   /** 認証が読めていて、ログイン済みか。未読は false。ログインし直しの途中（auth が running）でも、元がログイン済みなら true。 */
   loggedIn: boolean;
   fiveHour: AccountGauge | null; sevenDay: AccountGauge | null;
-  /** 値の時刻の文（「3 分前」）。1 度も届いていなければ null。 */
+  /** 値の時刻の文（「3 分前」）。1 度も到着していなければ null。 */
   updatedLabel: string | null;
   /** カードに添える一言。上限が近い、値が古い、のどちらか 1 つ（上限が近いほうを優先）。無ければ null。 */
   note: { tone: 'warn' | 'stale'; text: string } | null;
@@ -25,7 +25,7 @@ export type AccountView = {
   /** ログイン中の Codex の方法と確認コード、取り消されたときの相手の名前。無ければ null（Claude は常に null）。 */
   login: AccountDto['login'] | null;
   dir: string;
-  /** 画面に出す置き場。サーバが返したホームの下なら ~ で始まる形に縮める。ホームが分からなければ dir のまま。 */
+  /** 画面に出すディレクトリ。サーバが返したホームの下なら ~ で始まる形に縮める。ホームが分からなければ dir のまま。 */
   dirLabel: string;
 };
 
@@ -51,8 +51,8 @@ const gauge = (raw: RateWindowDto | null, now: number): AccountGauge | null => {
 };
 
 /**
- * 5 時間の枠が無いアカウント（週だけが届いた）。5 時間の枠は順に撤廃されているので、5 時間の行や計器を出さない。
- * どちらも届いていないときは、まだ読めていないだけなので、枠が無いとは言わない。
+ * 5 時間の枠が無いアカウント（週だけが到着した）。5 時間の枠は順に撤廃されているので、5 時間の行や計器を出さない。
+ * どちらも到着していないときは、まだ読めていないだけなので、枠が無いとは言わない。
  */
 export const fiveHourDropped = (u: { fiveHour: unknown; sevenDay: unknown }): boolean => u.fiveHour === null && u.sevenDay !== null;
 
@@ -145,5 +145,5 @@ export function codexAccountIdOfSession(store: Store, sessionId: string): string
   return (id ? c.accounts.find((a) => a.id === id) : undefined)?.id ?? c.accounts.find((a) => a.primary)?.id ?? c.accounts[0]?.id ?? null;
 }
 
-/** ホームの下の置き場を、~ で始まる形に縮める（macOS、Linux、Windows。lib/paths.ts）。ホームはサーバが返したものを渡す。 */
+/** ホームの下のディレクトリを、~ で始まる形に縮める（macOS、Linux、Windows。lib/paths.ts）。ホームはサーバが返したものを渡す。 */
 export { homePath };

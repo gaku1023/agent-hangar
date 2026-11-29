@@ -17,7 +17,7 @@ export function placeholdersOf(text: string): string[] {
 
 /**
  * 辞書から文を引き、`{名前}` を渡された値で置き換える。UI とサーバが同じこの関数で引く。
- * 鍵と引数は型で決まる。型をすり抜けて届いたものは落とさずに、辞書に無い鍵は鍵のまま、渡されなかった引数は `{名前}` のまま返す。
+ * 鍵と引数は型で決まる。型をすり抜けて渡されたものは落とさずに、辞書に無い鍵は鍵のまま、渡されなかった引数は `{名前}` のまま返す。
  * 置き換えは 1 回だけ走るので、値の中の `{名前}` は置き換わらない。
  */
 export function t<K extends MessageKey>(language: Language, key: K, ...args: MessageArgs<K>): string {

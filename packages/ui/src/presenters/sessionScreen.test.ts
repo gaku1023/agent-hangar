@@ -77,10 +77,10 @@ describe('セッション画面の C の構成（バナー、冒頭の 1 枚、�
   describe('ターンの少ない終わった会話の右の欄', () => {
     const peek = (open: boolean) => ({ ...initialState(), sessionView: { s1: { ...defaultSessionView(), tocPeek: open } } });
     const few = (over: Partial<SessionDto> = {}) => session({ stats: { ...stats, turns: 2 }, ...over });
-    it('ターンが 2 つ以下で要約のカードが無ければ、はじめは畳み、その画面で開いた間だけ開く', () => {
+    it('ターンが 2 つ以下で要約のカードが無ければ、はじめは折りたたみ、その画面で開いた間だけ開く', () => {
       expect(present(store(few())).transcriptOpen).toBe(false);
       expect(presentSession(peek(true), store(few()), NOW, 's1').transcriptOpen).toBe(true);
-      // 土台の要約はカードにならないので、畳む。
+      // 土台の要約はカードにならないので、折りたたむ。
       const baseline = { title: 't', oneLiner: 'o', body: '最初の依頼', state: 'done' as const, nextSteps: [], source: 'baseline' as const, sourceId: null, sourceModel: null, basedOnTurns: 2, updatedAt: NOW };
       expect(present(store(few({ summary: baseline }))).transcriptOpen).toBe(false);
     });
@@ -92,13 +92,13 @@ describe('セッション画面の C の構成（バナー、冒頭の 1 枚、�
       pending.summaryPending = { s1: true };
       expect(present(pending).transcriptOpen).toBe(true);
     });
-    it('統括のパネルが開いている間は、実行中でもターンが多くても畳み、その画面で開いた間だけ開く', () => {
+    it('統括のパネルが開いている間は、実行中でもターンが多くても折りたたみ、その画面で開いた間だけ開く', () => {
       const pillar = (tocPeek = false) => ({ ...initialState(), orchestratorOpen: true, sessionView: { s1: { ...defaultSessionView(), tocPeek } } });
       expect(presentSession(pillar(), store(session({ stats: { ...stats, turns: 9 } })), NOW, 's1').transcriptOpen).toBe(false);
       expect(presentSession(pillar(), store(few({ live: 'busy' }), run()), NOW, 's1').transcriptOpen).toBe(false);
       expect(presentSession(pillar(true), store(session({ stats: { ...stats, turns: 9 } })), NOW, 's1').transcriptOpen).toBe(true);
     });
-    it('実行中の画面は畳まない', () => {
+    it('実行中の画面は折りたたまない', () => {
       expect(present(store(few({ live: 'busy' }), run())).transcriptOpen).toBe(true);
     });
   });
@@ -127,7 +127,7 @@ describe('セッション画面の C の構成（バナー、冒頭の 1 枚、�
       expect(row('変更したファイル').value).toBe('3 件');
       expect(row('PR').value).toBe('PR #88');
     });
-    it('コンテキスト使用量とコストは、届いていればターンとトークンの後に並べる（実行中のカードには置かない）', () => {
+    it('コンテキスト使用量とコストは、到着していればターンとトークンの後に並べる（実行中のカードには置かない）', () => {
       const p = present(store(session({ live: 'busy', stats: { ...session().stats, contextPercent: 41.6, costUsd: 0.86 } }), run()));
       const at = names(p).indexOf('ターンとトークン');
       expect(names(p).slice(at, at + 3)).toEqual(['ターンとトークン', 'コンテキスト使用量', 'コスト']);
@@ -173,12 +173,12 @@ describe('セッション画面の C の構成（バナー、冒頭の 1 枚、�
     describe('見出しの数と読み込みの印', () => {
       const key = eventsKey('s1', null);
       const live = () => store(session({ live: 'idle' }), run());
-      it('最初の events が届くまでは数を出さない（仮の 0 を出さない）', () => {
+      it('最初の events が到着するまでは数を出さない（仮の 0 を出さない）', () => {
         expect(present(live()).turnCount).toBeNull();
         const loading = { ...live(), events: { [key]: { items: [], total: 0, nextSeq: null, loading: true } } };
         expect(present(loading).turnCount).toBeNull();
       });
-      it('届いたら、(i) の「ターンとトークン」と同じ統計の数を出す。取得範囲に入っている行の数ではない', () => {
+      it('到着したら、(i) の「ターンとトークン」と同じ統計の数を出す。取得範囲に入っている行の数ではない', () => {
         const filled = applyEventsPage(live(), key, { sessionId: 's1', events: [user(1, 'a'), user(2, 'b')], total: 90, nextSeq: null }, false, false);
         const p = present(filled);
         expect(p.turnRows).toHaveLength(2);
@@ -289,7 +289,7 @@ describe('opencode の会話の「いま」のカード（計画の C5）', () =
   });
 });
 
-describe('起動元と起こしたセッション（spawnedBy）', () => {
+describe('起動元と起動したセッション（spawnedBy）', () => {
   const many = (...ss: SessionDto[]): Store => { const st = store(ss[0]!); st.sessions = Object.fromEntries(ss.map((s) => [s.id, s])); return st; };
   it('子の画面は起動元の id と名前を持ち、起動元が無ければ null（古いサーバの undefined も null）', () => {
     const parent = session({ id: 'p', name: '親の会話' });
@@ -299,7 +299,7 @@ describe('起動元と起こしたセッション（spawnedBy）', () => {
     expect(present(many(session({ spawnedBy: null, spawnPeer: null }))).spawnedFrom).toBeNull();
     expect(present(many(session())).spawnedFrom).toBeNull();
   });
-  it('起動元の画面は、起こしたセッションを起動の古い順に並べ、状態を添える。無ければ空', () => {
+  it('起動元の画面は、起動したセッションを起動の古い順に並べ、状態を添える。無ければ空', () => {
     const me = session({ id: 's1' });
     const b = session({ id: 'b', name: 'B', spawnedBy: 's1', startedAt: NOW - 100, live: 'busy' });
     const a = session({ id: 'a', name: 'A', spawnedBy: 's1', startedAt: NOW - 200 });

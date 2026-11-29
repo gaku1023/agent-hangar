@@ -55,7 +55,7 @@ export function PeerBadge(props: { flash: Flash | null }) {
 
 /**
  * サイドバーの行の小さな印。
- * 預かりがある間と、渡した直後のラベルと同じ間だけ出す。説明は title と読み上げに持つ。
+ * 保留がある間と、渡した直後のラベルと同じ間だけ出す。説明は title と読み上げに持つ。
  */
 export function PeerMark(props: { origin: PeerOriginProps | null | undefined }) {
   const flash = usePeerFlash(props.origin?.flash ?? null);

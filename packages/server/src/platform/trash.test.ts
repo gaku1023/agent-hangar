@@ -40,7 +40,7 @@ describe('trashCommand（OS ごとのコマンド）', () => {
     expect(c.args[1]).toBe('JavaScript');
     expect(c.args[2]).toBe('-e');
     expect(c.args[3]).toContain('trashItemAtURLResultingItemURLError');
-    // パスは台本に埋めず、run(argv) の引数で渡す。引用符や空白を含むパスで台本が壊れないようにするためである。
+    // パスはスクリプトに埋めず、run(argv) の引数で渡す。引用符や空白を含むパスでスクリプトが壊れないようにするためである。
     expect(c.args[3]).not.toContain('x y.jsonl');
     expect(c.args.at(-1)).toBe('/Users/a/x y.jsonl');
   });
@@ -55,7 +55,7 @@ describe('trashCommand（OS ごとのコマンド）', () => {
     expect(script).not.toContain('x\'y.jsonl');
     expect(c.env.HANGAR_TRASH_PATH).toBe('C:\\Users\\a\\x\'y.jsonl');
   });
-  it('Windows の台本は if と elseif と else を 1 つの文にする（文の区切りの後の elseif はコマンド名と読まれて落ちる）', () => {
+  it('Windows のスクリプトは if と elseif と else を 1 つの文にする（文の区切りの後の elseif はコマンド名と読まれて落ちる）', () => {
     const script = trashCommand('C:\\x.jsonl', 'win32').args.at(-1)!;
     expect(script).toMatch(/\bif \(/);
     expect(script).toMatch(/\} elseif \(/);
@@ -97,7 +97,7 @@ describe('moveToTrash（偽の実行）', () => {
     await expect(moveToTrash(path.join(dir, 'nope.jsonl'), { platform: 'darwin', run })).rejects.toThrow(TrashError);
     expect(calls).toHaveLength(0);
   });
-  it('起こせなかった（コマンドが無い）ときも TrashError にする', async () => {
+  it('起動できなかった（コマンドが無い）ときも TrashError にする', async () => {
     const f = path.join(dir, 'a.jsonl');
     fs.writeFileSync(f, 'x');
     const run: TrashRun = async () => ({ code: null, stdout: '', stderr: '', error: new Error('spawn gio ENOENT') });
@@ -140,7 +140,7 @@ describe('moveToTrash（本物の子プロセスを上限で止める）', () =>
   it('上限を過ぎたら子プロセスを殺して TrashError にする', async () => {
     const f = path.join(dir, 'a.jsonl');
     fs.writeFileSync(f, 'x');
-    // ゴミ箱のコマンドの代わりに、眠り続ける node を本物の実行の口で起こす。
+    // ゴミ箱のコマンドの代わりに、眠り続ける node を本物の実行の口で起動する。
     const sleeper: TrashRun = (_file, _args, env, signal) => realTrashRun(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], env, signal);
     const started = Date.now();
     await expect(moveToTrash(f, { run: sleeper, timeoutMs: 300 })).rejects.toThrow(/timed out/);

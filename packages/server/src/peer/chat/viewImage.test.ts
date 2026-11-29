@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readDropImage } from './viewImage.ts';
 
-// 画面が POST /api/drops で置いた画像を、置き場の中のファイルだけから読む。
+// 画面が POST /api/drops で置いた画像を、保存先の中のファイルだけから読む。
 
 let dir: string;
 let outside: string;
@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe('readDropImage', () => {
-  it('置き場のファイルを、名前でも絶対パス（DropDto.path）でも読み、種類を拡張子から決める', () => {
+  it('保存先のファイルを、名前でも絶対パス（DropDto.path）でも読み、種類を拡張子から決める', () => {
     fs.writeFileSync(path.join(dir, '1-0-shot.png'), Buffer.from([1, 2, 3]));
     fs.writeFileSync(path.join(dir, '2-0-photo.JPG'), Buffer.from([4]));
     fs.writeFileSync(path.join(dir, '3-0-pic.webp'), Buffer.from([5]));
@@ -29,7 +29,7 @@ describe('readDropImage', () => {
     expect(readDropImage(dir, '3-0-pic.webp')?.mime).toBe('image/webp');
   });
 
-  it('置き場の外のパス、区切りを含む名前、フォルダ、無いファイルは読まない', () => {
+  it('保存先の外のパス、区切りを含む名前、フォルダ、無いファイルは読まない', () => {
     fs.writeFileSync(path.join(outside, 'secret.png'), Buffer.from([9]));
     fs.mkdirSync(path.join(dir, 'sub.png'));
     expect(readDropImage(dir, path.join(outside, 'secret.png'))).toBeNull();

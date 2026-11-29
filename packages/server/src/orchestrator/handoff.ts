@@ -15,9 +15,9 @@ const WORD_MAX = 300;
 export type HandoffInput = {
   /** 前の統括の会話の id。 */
   previousId: string;
-  /** 前の統括が起こした・送った会話のうち、動いているもの。 */
+  /** 前の統括が起動した・送った会話のうち、動いているもの。 */
   active: { id: string; title: string }[];
-  /** 預かり中の問い（許可の確認と質問）。 */
+  /** 保留中の問い（許可の確認と質問）。 */
   asks: { kind: string; id: string; title: string }[];
   /** 許可の方針（利用者の言葉）。無ければ null。 */
   policy: string | null;

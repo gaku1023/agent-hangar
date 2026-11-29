@@ -11,7 +11,7 @@ import { hookChoiceOf } from './hookAnswer.ts';
  * PermissionRequest hook で決定を返す方式も実機で確かめた（PR の説明を見る）。
  * こちらを選んだのは、どの会話にも効き（hook は起動時の設定にしか載らない）、hook の作りを変えずに済み、画面の確認を消さないからである。
  * 確認は 1 つの事実で、先に打った方が勝つ。
- * 利用者が手元で先に答えれば、画面の確認は変わり、ここは打たずに断る。
+ * 利用者がこの PC で先に答えれば、画面の確認は変わり、ここは打たずに断る。
  *
  * 安全のために、打つ前に必ず画面を取り込む。
  * 出ている確認が ask と同じか（許可はツールと主な引数、質問は質問の文と選択肢のラベル）を確かめ、違えば何も打たずに ask-mismatch を返す。
@@ -35,7 +35,7 @@ import { hookChoiceOf } from './hookAnswer.ts';
 const CLOSE_WAIT_MS = 4000;
 const CLOSE_STEP_MS = 100;
 /**
- * hook で答えを決めてから、台本が受け取る（または確認が閉じる）のを待つ長さ。
+ * hook で答えを決めてから、スクリプトが受け取る（または確認が閉じる）のを待つ長さ。
  * 過ぎたら決めた答えを取り下げて、画面のキーで打つ。
  */
 const HOOK_DELIVER_MS = 1500;
@@ -62,7 +62,7 @@ export type AnswerRefusal = Extract<PeerChatRefusal, 'ask-mismatch' | 'already-a
  * 断りの理由は計画の一覧のままにし、sent だけを足す。
  * sent が真は、キーを打った後に断ったこと（確認が閉じなかった、確認の画面が出なかった）。
  * 偽か無しは、何も打っていないこと。
- * sent が真の断りは、答えが画面に届いたかもしれない。呼び手は「打っていない断り」と同じに扱わない。
+ * sent が真の断りは、答えが画面に到着したかもしれない。呼び手は「打っていない断り」と同じに扱わない。
  * 残る危険：古い ask への答えが、同じ見た目の新しい確認に当たりうる。
  * 照合は画面の文字だけなので、同じ命令の確認が続けて出れば区別できない。
  * この期間は、頼みの期限（60 秒）と、答えた askId の記録（ANSWERED_TTL_MS）で抑える。
@@ -80,8 +80,8 @@ export type PeerAnswererDeps = {
    */
   pane: (runId: string) => AnswerPane | null;
   /**
-   * run の作業ディレクトリ（Claude Code を起こした場所）。
-   * ファイルの道具の確認は、cwd からの相対のパスを出すので、絶対の ask と突き合わせるのに使う。
+   * run の作業ディレクトリ（Claude Code を起動した場所）。
+   * ファイルのツールの確認は、cwd からの相対のパスを出すので、絶対の ask と突き合わせるのに使う。
    * 分からなければ null（相対と絶対は突き合わせられず、同じ文字のときだけ通す）。
    */
   cwd?: (runId: string) => string | null;
@@ -148,7 +148,7 @@ export type DialogOption = {
 
 export type DialogFile = {
   /**
-   * 題がさす道具。
+   * 題がさすツール。
    * Edit file は Edit と MultiEdit、Create file と Overwrite file は Write。
    */
   tools: string[];
@@ -196,7 +196,7 @@ export type Dialog = {
    */
   title: string | null;
   /**
-   * ファイルの道具（Edit、Write、NotebookEdit、Read）の確認のとき、その中身。
+   * ファイルのツール（Edit、Write、NotebookEdit、Read）の確認のとき、その中身。
    * 見出しの題で決める（Bash などの命令の確認は null）。
    * 罫線の間は差分で引数ではないので、パスは見出しの 2 行目（Read は罫線の間の Read(パス)）から読む。
    */
@@ -293,11 +293,11 @@ export const strip = (s: string): string => s.replace(/\s+/g, '');
 export const stripControl = (s: string): string => s.replace(/[\r\n\t]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '');
 
 /**
- * ファイルの道具の確認の題。
+ * ファイルのツールの確認の題。
  * 見出しの 1 行目がこれと等しいときだけ、ファイルの確認と読む（知らない題は読まず、照合は断る）。
  * lead は問いの文の頭で、null は問いが Do you want to proceed? の確認（罫線の間が ツール名(引数) の 1 行になる Read）。
  * 2.1.319 の実機で確かめた（fileDialogs.fixtures.ts）。
- * MultiEdit の道具はこの版には無く、Edit file に MultiEdit の名も当てておく。
+ * MultiEdit のツールはこの版には無く、Edit file に MultiEdit の名も当てておく。
  */
 const FILE_TITLES: Record<string, { tools: string[]; lead: string | null }> = {
   'edit file': { tools: ['Edit', 'MultiEdit'], lead: 'Do you want to make this edit to ' },
@@ -566,7 +566,7 @@ const isAbsolute = (p: string): boolean => /^(?:[A-Za-z]:)?\//.test(p);
 const collapse = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 /**
- * パスを、cwd を根にした絶対のパス（区切りは /、. と .. は畳む）にする。
+ * パスを、cwd を根にした絶対のパス（区切りは /、. と .. は正規化する）にする。
  * ドライブ文字つきは大小を無視する（Windows）。
  * 相対なのに cwd が無いとき、左が … で切れているとき、~ で始まるとき、.. が根より上へ出るときは null。
  */
@@ -593,7 +593,7 @@ export function resolvePath(p: string, cwd: string | null): string | null {
 }
 
 /**
- * ask のパス（hook が届けた絶対パス）が、確認に出ているパスと同じファイルか。
+ * ask のパス（hook が送信した絶対パス）が、確認に出ているパスと同じファイルか。
  * 確認のパスは cwd からの相対で出ることがあるので、cwd を根にして絶対にしてから比べる。
  * 確認のパスは長いと左が … で切れる。
  * 切れていれば、ask の絶対パスがその末尾で終わることを求める（切れ目は区切りの途中でもよい）。
@@ -639,7 +639,7 @@ function fileMatches(ask: PeerChatAsk, f: DialogFile, d: Dialog, cwd: string | n
 /**
  * 画面の確認が ask と同じか（種類、ツールと主な引数または質問の文、複数選択か）。
  * 選択肢のラベルは行を当てるときに見る。
- * ファイルの道具の確認は、差分でなくパスで照合する（cwd は相対のパスを絶対にするのに使う）。
+ * ファイルのツールの確認は、差分でなくパスで照合する（cwd は相対のパスを絶対にするのに使う）。
  */
 export function dialogMatches(ask: PeerChatAsk, d: Dialog, cwd: string | null = null): boolean {
   if (d.kind !== ask.kind || d.multi !== ask.multi) return false;
@@ -753,7 +753,7 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
   };
 
   /**
-   * hook に決めた答えを台本が受け取る（または、確認がもう閉じた）のを待つ。受け取らなければ false。
+   * hook に決めた答えをスクリプトが受け取る（または、確認がもう閉じた）のを待つ。受け取らなければ false。
    * pane が null は、画面から確認が読めないとき（閉じたかどうかを画面では見られない）で、受け取りだけを見る。
    */
   async function waitHookDelivered(pane: AnswerPane | null, ask: PeerChatAsk, cwd: string | null, id: string): Promise<boolean> {
@@ -792,8 +792,8 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     const dialog = parseDialog(pane.capture());
     const cwd = deps.cwd?.(runId) ?? null;
     if (!dialog || !dialogMatches(ask, dialog, cwd)) {
-      // 画面から読めない確認（ファイルの道具の確認など）は、hook の待ちが同じ確認なら、hook で答える。待ちが無ければ断る。
-      // 待ちは道具と主な引数（質問は問いの文）で確認と突き合わせる。待ちは登録が許可の待ちを抜けたら閉じるので、古い確認には合わない。
+      // 画面から読めない確認（ファイルのツールの確認など）は、hook の待ちが同じ確認なら、hook で答える。待ちが無ければ断る。
+      // 待ちはツールと主な引数（質問は問いの文）で確認と突き合わせる。待ちは登録が許可の待ちを抜けたら閉じるので、古い確認には合わない。
       const choice = deps.hook ? hookChoiceOf(ask, labels, hasText ? text : undefined) : null;
       const hooked = choice ? deps.hook!.decide(runId, ask, choice) : null;
       if (!hooked) return refuse('ask-mismatch');
@@ -820,7 +820,7 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
         if (!(await waitUntil(pane, closed(ask, cwd), CLOSE_WAIT_MS))) return refuse('ask-mismatch', true);
         return { ok: true, label: [...labels, ...(hasText ? [text!] : [])].join(', ') };
       }
-      // 台本が来ない。決めた答えを取り下げて、画面のキーで打つ。
+      // スクリプトが来ない。決めた答えを取り下げて、画面のキーで打つ。
       deps.hook!.withdraw(hooked.id);
     }
     // 番号は数字 1 つで打つ。2 桁の行は 2 回のキーになり、別の行に当たるので断る。
@@ -919,7 +919,7 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
    * その下の番号の無い行（Next、最後の問いは Submit）で Enter を押すと、次のタブへ進む。
    * toggles は打つ数字（選んだ行の箱が付き、ほかの行の箱が外れるように、今の印と違う行だけ）。
    * toOther はカーソルから自由入力の行までの Down の数。
-   * カーソルが読めない、自由入力の行が無い、自由入力の行に手元の文字が入っている（箱が付いている）ときは null。
+   * カーソルが読めない、自由入力の行が無い、自由入力の行にこの PC の文字が入っている（箱が付いている）ときは null。
    */
   function multiTabPlan(d: Dialog, chosen: DialogOption[]): { toggles: number[]; toOther: number } | null {
     const other = otherRow(d);

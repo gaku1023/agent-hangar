@@ -419,7 +419,7 @@ function RevokeButton(props: { m: CloudMemberProps; id: string; label: string; a
 
 /**
  * 表の 1 台分（行と、その下に開く確認）。enter なら、現れたときに growIn で伸びて入る。
- * leave になったら collapseOut で畳み、畳み終えたら onGone を呼ぶ（動かない設定では、すぐ呼ぶ）。
+ * leave になったら collapseOut で折りたたみ、折りたたみ終えたら onGone を呼ぶ（動かない設定では、すぐ呼ぶ）。
  */
 function RowGroup(props: { enter: boolean; leave: boolean; onGone: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -433,7 +433,7 @@ function RowGroup(props: { enter: boolean; leave: boolean; onGone: () => void; c
     const el = ref.current;
     const was = wasLeaving.current;
     wasLeaving.current = props.leave;
-    // 畳む途中で戻った（スマホの「元に戻す」）。畳む動きを取り消して、伸ばして戻す。
+    // 折りたたむ途中で戻った（スマホの「元に戻す」）。折りたたむ動きを取り消して、伸ばして戻す。
     if (!props.leave && was && el) {
       el.getAnimations?.().forEach((a) => a.cancel());
       growIn(el);
@@ -450,13 +450,13 @@ function RowGroup(props: { enter: boolean; leave: boolean; onGone: () => void; c
 
 /**
  * 表の行の出入り。Worker の一覧に新しく現れた行（承認した新しい PC、QR で接続したスマホ）は growIn で入り、
- * 一覧から抜けた行（解除した PC とスマホ）は、前の位置のまま collapseOut で畳んでから外す。
+ * 一覧から抜けた行（解除した PC とスマホ）は、前の位置のまま collapseOut で折りたたんでから外す。
  * live（Worker の一覧を出している）でない描画と、同期の表の一覧から Worker の一覧へ替わった描画では、どちらも動かさない。
  */
 function useRowMotion<T extends { id: string }>(rows: T[], live: boolean) {
   const prev = useRef<{ live: boolean; rows: T[]; shown: T[] } | null>(null);
   const leaving = useRef(new Map<string, T>());
-  // 畳み終えた ID。同じ描画の中で控えより先に畳み終える（動かない設定）ことがあるので、別に持つ。
+  // 折りたたみ終えた ID。同じ描画の中で控えより先に折りたたみ終える（動かない設定）ことがあるので、別に持つ。
   const finished = useRef(new Set<string>());
   const [, setTick] = useState(0);
   const p = prev.current;
@@ -483,7 +483,7 @@ function useRowMotion<T extends { id: string }>(rows: T[], live: boolean) {
   useLayoutEffect(() => {
     prev.current = { live, rows, shown: shown.map((s) => s.row) };
     leaving.current = out;
-    // 参加し直して戻った ID は、次に解除したときにまた畳めるよう控えから外す。
+    // 参加し直して戻った ID は、次に解除したときにまた折りたためるよう控えから外す。
     for (const id of finished.current) if (ids.has(id)) finished.current.delete(id);
   });
   const isNew = (id: string) => live && p !== null && p.live && !p.rows.some((r) => r.id === id) && !out.has(id);
@@ -496,9 +496,9 @@ function useRowMotion<T extends { id: string }>(rows: T[], live: boolean) {
  * スマホはこの表に入れず、下の「スマホ」の小見出しに並べる（CloudPhones）。
  * 解除の間は、行の下に暗号鍵を再生成して残りの PC に配っている旨を 1 行出す。
  * 解除の失敗のバナーは表の下に出し、行が「解除した PC」へ移っても残す。
- * バナーから試し直したときに行がもう表に無ければ、配布している旨の 1 行も表の下に出す。
- * 解除した PC の行は collapseOut で畳んでから表を抜け、下の「解除した PC」へ移る。
- * Worker の一覧が無いとき（Worker が古い、繋がらない、まだ届かない）は、同期の表の一覧を出し、解除は出さない。
+ * バナーから再試行したときに行がもう表に無ければ、配布している旨の 1 行も表の下に出す。
+ * 解除した PC の行は collapseOut で折りたたんでから表を抜け、下の「解除した PC」へ移る。
+ * Worker の一覧が無いとき（Worker が古い、繋がらない、まだ到着しない）は、同期の表の一覧を出し、解除は出さない。
  */
 export function CloudPcTable(props: { m: CloudMemberProps; heading: string }) {
   const t = useT();
@@ -682,7 +682,7 @@ export function CloudRevokedBand(props: { m: CloudMemberProps; joinCommand: stri
   );
 }
 
-/** QR の段が開いている段。段を開いたまま新しい券を待つ間（loading の renew）も、段を畳まずに薄い図で待つ。 */
+/** QR の段が開いている段。段を開いたまま新しい券を待つ間（loading の renew）も、段を折りたたまずに薄い図で待つ。 */
 type PanelStage = Extract<CloudPhoneProps, { kind: 'ready' | 'expired' | 'paired' }> | { kind: 'loading'; renew: true };
 const isPanel = (p: CloudPhoneProps): p is PanelStage => p.kind === 'ready' || p.kind === 'expired' || p.kind === 'paired' || (p.kind === 'loading' && p.renew === true);
 
@@ -774,7 +774,7 @@ function PairPanel(props: { p: PanelStage }) {
 /**
  * スマホの表（試作 cloud-e2e の E2）。名前と、その下に残りの日数の細い棒と、残りの日数と再接続の日付の 1 行、参加日、最終同期、「解除」を置く。
  * 残りの日数と再接続の日付は、Worker が期限を返す行だけに出す。
- * 「解除」は確認を開かない。1 クリックで行が collapseOut で畳まれ、右下に「元に戻す」が 5 秒出る（ToastStack）。
+ * 「解除」は確認を開かない。1 クリックで行が collapseOut で折りたたまれ、右下に「元に戻す」が 5 秒出る（ToastStack）。
  * その間は Worker に何も送らず、元に戻すと行は growIn で戻る。解除に失敗したら行が戻り、行の下に理由を出す。0 台なら、表の代わりに 1 行で言う。
  */
 function PhoneTable(props: { m: CloudMemberProps; heading: string }) {

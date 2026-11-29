@@ -251,7 +251,7 @@
 .pop-row dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .pop-row dd[data-mono='true'] { font-family: var(--font-mono); font-size: var(--fs-sm); }
 
-/* 数のチップ（views/primitives/Chip.tsx の CountChip）。名前と件数を小さなチップに畳む。
+/* 数のチップ（views/primitives/Chip.tsx の CountChip）。名前と件数を小さなチップに折りたたむ。
    読むだけのチップは span、押せるチップは button で、開いている間（aria-expanded）は白い地に細い輪を付ける。 */
 .count-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.75); height: var(--row-h); padding: 0 calc(var(--u) * 3) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .count-chip > .icon { width: 14px; height: 14px; }
@@ -300,7 +300,7 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 /* 新しいセッションのチップの列（views/LaunchChips.tsx）。幅が足りなければ折り返す。
    「＋」は、足せるチップが残っている間だけ末尾に出る小さい丸いチップである。 */
 .launch-chips { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 1.5); }
-/* 出したり引っ込めたりするチップの入れ物（LaunchChips の ChipSlot）。畳む間は幅を切り詰める。 */
+/* 出したり引っ込めたりするチップの入れ物（LaunchChips の ChipSlot）。折りたたむ間は幅を切り詰める。 */
 .launch-chips > .chip-slot { display: inline-flex; min-width: 0; }
 .set-add { display: inline-flex; align-items: center; justify-content: center; width: var(--row-h); height: var(--row-h); padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-3); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .set-add:hover { color: var(--accent); background: var(--surface); }
@@ -425,7 +425,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .pick-li[aria-disabled='true'] > :not(.pick-end), .pick-li[aria-disabled='true'] .pick-label { opacity: 0.55; }
 .pick-li > .st-dot { justify-self: center; }
 .pick-sep { height: 1px; margin: 5px calc(var(--u) * 1.5); background: var(--line-strong); }
-/* 一覧の下に畳む行の見出し（PickList の more、Codex の過去のモデル）。行と同じ高さで、矢印は開くと下を向く。開き閉じは FoldBox が動かす。 */
+/* 一覧の下に折りたたむ行の見出し（PickList の more、Codex の過去のモデル）。行と同じ高さで、矢印は開くと下を向く。開き閉じは FoldBox が動かす。 */
 .pick-more { display: flex; align-items: center; gap: calc(var(--u) * 1.5); width: 100%; height: 30px; margin-top: 2px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: 8px; background: none; font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-align: left; cursor: pointer; }
 .pick-more > .icon { width: 12px; height: 12px; color: var(--ink-3); transition: transform var(--dur) var(--ease-out); }
 .pick-more[aria-expanded='false'] > .icon { transform: rotate(-90deg); }
@@ -453,7 +453,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 /* カードの右上の一言（Codex のカードの「このセッション」だけ。Claude のカードには置かない）。名前の行が重ならないよう、行の右に余地を空ける。 */
 .account-card-tag { position: absolute; top: 9px; right: 11px; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
 .account-card[data-here='true'] .account-meters-head { padding-right: 96px; }
-/* Codex の枠が届いているときの節（Claude Code と Codex）。見出しはエージェントの絵と名前で、Claude Code の右に「クリックで切り替え」を小さく添える。 */
+/* Codex の枠が到着しているときの節（Claude Code と Codex）。見出しはエージェントの絵と名前で、Claude Code の右に「クリックで切り替え」を小さく添える。 */
 .account-group { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .account-sec { display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: 2px calc(var(--u) * 1) 0; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 700; }
 .account-sec-hint { margin-left: auto; color: var(--ink-3); font-weight: 500; }
@@ -554,7 +554,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .reg-note { font-size: var(--fs-xs); color: var(--ink-3); }
 .reg-sum { font-size: var(--fs-xs); color: var(--ink-2); }
 .reg-sum b { font-weight: 600; color: var(--ink); }
-/* Codex のアカウントが届いているときの面（U1）。節の見出しの右の「＋」、承認待ちのカードの操作、設定だけになった下の段。 */
+/* Codex のアカウントが到着しているときの面（U1）。節の見出しの右の「＋」、承認待ちのカードの操作、設定だけになった下の段。 */
 .account-sec-add { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--accent); cursor: pointer; }
 .account-sec-hint + .account-sec-add { margin-left: 0; }
 .account-sec-add .icon { width: 12px; height: 12px; stroke-width: 2.4; }
@@ -565,7 +565,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .account-card-act[data-quiet='true'] { color: var(--ink-3); }
 .account-card-act:hover { text-decoration: underline; }
 .account-pop-foot[data-solo='true'] { justify-content: flex-end; }
-/* 起動を止めているチップ（相手の PC に無いアカウント・置き場・エージェント、頼めない PC）。赤い枠線と赤いチップの 1 語で、どのチップが原因かを位置で示す。
+/* 起動を止めているチップ（他の PC に無いアカウント・保存先・エージェント、頼めない PC）。赤い枠線と赤いチップの 1 語で、どのチップが原因かを位置で示す。
    押せない起動を押すと、このチップが揺れる（motionKit の shakeX）。2026-11-29 の試作で利用者が案 B を選んだ。 */
 .set-chip[data-blocking='true'] { color: var(--error); background: color-mix(in srgb, var(--error) 5%, #ffffff); box-shadow: inset 0 0 0 1.5px var(--error); }
 .set-chip[data-blocking='true'] > .icon,

@@ -70,7 +70,7 @@ describe('cloud.json（版 2）', () => {
     expect(broken({ ...SAMPLE, epochs: {} })).toBe('broken');
     expect(broken({ ...SAMPLE, epochs: { '0': testKey(3) }, currentEpoch: 0 })).toBe('broken');
     expect(broken({ ...SAMPLE, epochs: { '1': 'short' } })).toBe('broken');
-    // 今の世代の鍵が手元に無いなら、書くことも読むこともできない。
+    // 今の世代の鍵がこの PC に無いなら、書くことも読むこともできない。
     expect(broken({ ...SAMPLE, currentEpoch: 2 })).toBe('broken');
     expect(broken({ ...SAMPLE, phoneKey: { epoch: 1 } })).toBe('broken');
     expect(broken({ ...SAMPLE, phoneKey: { epoch: 0, key: testKey(9) } })).toBe('broken');
@@ -173,7 +173,7 @@ describe('一時ファイルの残骸', () => {
   it('次に書くときに古い残骸を掃き、いま書いている最中のものは残す', () => {
     const home = tmpHome();
     saveCloudConfig(home, SAMPLE);
-    // SIGKILL で openSync と renameSync の間に落ちた残骸。中身は古い鍵の写しである。
+    // SIGKILL で openSync と renameSync の間に落ちた残骸。中身は古い鍵のコピーである。
     const stale = path.join(home, 'cloud.json.tmp-9999-deadbeefdead');
     fs.writeFileSync(stale, JSON.stringify({ ...SAMPLE, deviceToken: 'OLD-TOKEN' }), { mode: 0o600 });
     const old = Date.now() / 1000 - 3600;

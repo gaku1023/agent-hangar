@@ -118,7 +118,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     if (o.dir) return DIR + o.dir;
     // サーバも scratch を projectId より優先する。選んでいない（一覧に無い id を含む）ときはクイックセッションである。
     if (o.scratch) return SCRATCH;
-    // この PC に置き場の無いプロジェクト（away）も選んでおく。置き場のある PC を選べば起こせ、この PC のままなら strayAway で起動だけを止める。
+    // この PC にディレクトリの無いプロジェクト（away）も選んでおく。ディレクトリのある PC を選べば起動でき、この PC のままなら strayAway で起動だけを止める。
     return o.projectId && (data.projects.some((p) => p.id === o.projectId) || (data.away ?? []).some((p) => p.id === o.projectId)) ? o.projectId : SCRATCH;
   });
   const scratch = choice === SCRATCH;
@@ -129,11 +129,11 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   // 作成場所（設定）が空のときに選ぶ、新しいフォルダを作る場所（2026-10-13）。
   const [parent, setParent] = useState('');
   const rootless = data.workspaceRoot === '';
-  // 作る場所。作成場所が空なら選んだ場所で、設定が届く前は仮の場所にする。区切りは画面の OS に合わせる。
+  // 作る場所。作成場所が空なら選んだ場所で、設定が到着する前は仮の場所にする。区切りは画面の OS に合わせる。
   const root = rootless ? parent.trim() : data.workspaceRoot ?? joinPath('~', 'workspace');
   // 選んだフォルダの事前の問い合わせ（0.6.1、試作の 6 と 7 の A）。
-  // 登録済みのプロジェクトの下なら、既定は包むプロジェクトのセッションとしてそのフォルダで起こす（利用者の答え）。「別のプロジェクトにする」で分けて登録する。
-  // ほかの PC から届いた同じプロジェクトがあれば、既定はそれに結び付けて始める。「新しく作る」で新しいプロジェクトにする。
+  // 登録済みのプロジェクトの下なら、既定は包むプロジェクトのセッションとしてそのフォルダで起動する（利用者の答え）。「別のプロジェクトにする」で分けて登録する。
+  // ほかの PC から到着した同じプロジェクトがあれば、既定はそれに結び付けて始める。「新しく作る」で新しいプロジェクトにする。
   // 切り替えは選んだフォルダごとで、フォルダを選び直したら既定に戻る。
   const { data: inspected, loading: inspecting } = inspectOf(data.inspect, dirPath);
   const [splitAt, setSplitAt] = useState<string | null>(null);
@@ -146,7 +146,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   // チップの値の前回値を引く鍵。包むプロジェクトで始めるときは、そのプロジェクトの前回値を使う。
   const prefKey = nested ? nested.projectId : choice;
   // 作成場所が空で、新しいフォルダを作る場所をまだ選んでいなければ起動できない。
-  // 選んだフォルダの事前の問い合わせを待つ間も起動できない（包むプロジェクトで起こすか、登録するかが決まらないため）。
+  // 選んだフォルダの事前の問い合わせを待つ間も起動できない（包むプロジェクトで起動するか、登録するかが決まらないため）。
   // 選んだ別の PC へ頼めないとき（つながらない、古い版）も、起動できない。
   const blockedHere = (newDir && !parentReady(data.workspaceRoot, parent)) || inspecting;
   const titleKey = newDir ? 'newSession.title.newDir' as const : dirPath && !nested && !linking ? 'newSession.title.dir' as const : 'newSession.title.default' as const;
@@ -196,7 +196,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     if (!data.dirs.some((d) => d.path === p.path)) setExtraDir(p.path);
     choose(DIR + p.path);
   }, [data.picked?.n]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // 既存のフォルダを選んだら、事前の問い合わせを頼む（答えは data.inspect に届く）。
+  // 既存のフォルダを選んだら、事前の問い合わせを頼む（答えは data.inspect に到着する）。
   useEffect(() => {
     if (dirPath) emit({ type: 'folder.inspect', path: dirPath });
   }, [dirPath]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -205,7 +205,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   useEffect(() => {
     if (registeredId && data.projects.some((p) => p.id === registeredId)) choose(registeredId);
   }, [registeredId]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // 前回値を引く鍵が変わったら（包むプロジェクトの答えが届いた、「別のプロジェクトにする」を押した）、チップに触れる前ならその前回値に入れ替える。
+  // 前回値を引く鍵が変わったら（包むプロジェクトの答えが到着した、「別のプロジェクトにする」を押した）、チップに触れる前ならその前回値に入れ替える。
   const lastPrefKey = useRef(choice);
   useEffect(() => {
     if (lastPrefKey.current === prefKey) return;
@@ -242,13 +242,13 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   // いまのエージェントのアカウントの組（opencode は無し）。2 件未満なら null で、チップも params.account も出さない。
   const accountSet = !caps.accounts ? null : codex ? data.codexAccounts ?? null : data.accounts;
   const account = accountSet ? accountChoice(accountSet, codex ? pickedCxAccount : pickedAccount) : null;
-  // 別の PC を選んだときのアカウント。この PC の id は相手に通じないので、名前で突き合わせる。
-  // 選べる既定は、この PC のいまのアカウントと同じ名前（D7）。相手に選べるものが無ければ null で、相手の既定に任せる。
+  // 別の PC を選んだときのアカウント。この PC の id は接続先に通じないので、名前で突き合わせる。
+  // 選べる既定は、この PC のいまのアカウントと同じ名前（D7）。接続先に選べるものが無ければ null で、接続先の既定に任せる。
   const [pickedPeerAccount, setPickedPeerAccount] = useState<string | null>(null);
   const peerRows = remote && caps.accounts ? peerAccountOptions(remote, agent, accountSet?.list.map((a) => ({ name: a.name, id: a.id })) ?? []) : null;
   const peerAccount = peerRows ? peerAccountPick(peerRows, pickedPeerAccount, accountSet?.list.find((a) => a.id === account)?.name ?? null) : null;
-  // 選んだ別の PC で使えない項目を選んだままのとき（置き場の無いプロジェクト、入っていないエージェント、選べないアカウント）、黙って別の項目へ移さず、起動だけを止める。
-  // 候補のプロジェクト。別の PC を選んだ間は、この PC に置き場が無くても、その PC に置き場があるものを名前の順に混ぜる（アーカイブは後ろ）。
+  // 選んだ別の PC で使えない項目を選んだままのとき（ディレクトリの無いプロジェクト、入っていないエージェント、選べないアカウント）、黙って別の項目へ移さず、起動だけを止める。
+  // 候補のプロジェクト。別の PC を選んだ間は、この PC にディレクトリが無くても、その PC にディレクトリがあるものを名前の順に混ぜる（アーカイブは後ろ）。
   const pool = remote === null ? data.projects : (() => {
     const there = (data.away ?? []).filter((p) => peerProjectState(remote, p.id) === 'ok');
     if (there.length === 0) return data.projects;
@@ -256,7 +256,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     const byName = (list: typeof all) => [...list].sort((a, b) => a.name.localeCompare(b.name));
     return [...byName(all.filter((p) => p.status !== 'archived')), ...byName(all.filter((p) => p.status === 'archived'))];
   })();
-  // この PC に置き場の無いプロジェクトを選んだまま この PC に戻したとき。黙って移さず残し、起動を止める。
+  // この PC にディレクトリの無いプロジェクトを選んだまま この PC に戻したとき。黙って移さず残し、起動を止める。
   const strayAway = remote === null ? data.away?.find((p) => p.id === choice) ?? null : null;
   const peerUnusable = remote !== null && (
     remote.state !== 'ready' || peerAgentState(remote, agent) !== 'ok'
@@ -270,12 +270,12 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const [accountTouched, setAccountTouched] = useState(false);
   const keepAccount = initial !== null && !accountTouched && caps.accounts && (initial.agent ?? DEFAULT_AGENT_KIND) === agent;
   const pickAccount = (v: string) => { setAccountTouched(true); (codex ? setPickedCxAccount : setPickedAccount)(v); };
-  // opencode の一覧を聞く場所。opencode.json の重なりが場所で変わるので、起こす場所で聞く。新しいフォルダとクイックセッションはホームで聞く。
+  // opencode の一覧を聞く場所。opencode.json の重なりが場所で変わるので、起動する場所で聞く。新しいフォルダとクイックセッションはホームで聞く。
   const ocDir = dirPath ?? (scratch || newDir ? null : data.projects.find((p) => p.id === choice)?.path ?? null);
   const ocState = oc?.options && oc.options.dir === ocDir ? oc.options : null;
   const ocData = ocState?.data ?? null;
   useEffect(() => { if (opencode) emit({ type: 'opencode.options', dir: ocDir }); }, [opencode, ocDir]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // モードは選んだものが一覧にあればそれ、無ければ一覧の既定（build）。一覧が届く前は空（params に載せず、opencode の既定に任せる）。
+  // モードは選んだものが一覧にあればそれ、無ければ一覧の既定（build）。一覧が到着する前は空（params に載せず、opencode の既定に任せる）。
   const seededOc = seeded?.agent === 'opencode' ? seeded : null;
   const seededCx = seeded?.agent === 'codex' ? seeded : null;
   const [pickedMode, setPickedMode] = useState<string | null>((initial?.agent === 'opencode' ? initial.mode : undefined) ?? seededOc?.mode ?? null);
@@ -340,12 +340,12 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     if (scratch) params.scratch = true;
     // 新しいフォルダと未登録のフォルダは、Mediator がプロジェクトを作ってから起動する。
     else if (newDir) place = { kind: 'newDir', name: newName.trim(), gitInit, ...(rootless ? { parent: parent.trim() } : {}) };
-    // 登録済みのプロジェクトの下のフォルダは、包むプロジェクトのセッションとして、そのフォルダで起こす（cwd は前回値に残さない）。
+    // 登録済みのプロジェクトの下のフォルダは、包むプロジェクトのセッションとして、そのフォルダで起動する（cwd は前回値に残さない）。
     else if (nested && dirPath) { params.projectId = nested.projectId; params.cwd = dirPath; }
     // 分けると決めたら allowNested、ほかの PC のプロジェクトに結び付けるなら linkTo を添えて登録してから起動する。
     else if (dirPath) place = { kind: 'dir', path: dirPath, ...(enclosing ? { allowNested: true } : {}), ...(linking ? { linkTo: linking.projectId } : {}) };
     else if (choice) params.projectId = choice;
-    // 開いてから送るまでにいまのアカウントが変わっても、選んだとおりに起こすため、いまのアカウントと同じでも入れる。
+    // 開いてから送るまでにいまのアカウントが変わっても、選んだとおりに起動するため、いまのアカウントと同じでも入れる。
     // opencode にはアカウントを効かせない（サーバも断る）。
     if (keepAccount) { if (initial.account !== undefined) params.account = initial.account; }
     else if (account !== null) params.account = account;
@@ -379,7 +379,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
 
   /**
    * 選んだ別の PC への頼みの本体。build() の値のうち、別の PC に渡せるものだけを取る（worktree、追加ディレクトリ、準備の鍵は渡さない）。
-   * アカウントは名前で渡す。この PC の id は相手に通じない。prompt は呼び手が添える。
+   * アカウントは名前で渡す。この PC の id は接続先に通じない。prompt は呼び手が添える。
    */
   const buildPeer = (prompt: string): PeerLaunchBody | null => {
     if (!remote || !(scratch || pool.some((p) => p.id === choice))) return null;
@@ -399,8 +399,8 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const options: ListboxOption[] = [
     { value: SCRATCH, label: t('newSession.project.quick'), sub: t('newSession.project.quickSub'), subKind: 'prose', icon: 'scratch' },
     // アーカイブは語に一致したときだけ、ラベル付きで出す。presenter が後ろに並べてあるので、検索の結果でもほかのプロジェクトの後に来る。
-    // 別の PC を選んでいるときは、その PC に置き場の無いプロジェクトを末尾へ集めて選べなくする（理由はラベルの 1 語）。
-    // 別の PC を選んでいる間のパスは、その PC の置き場（古いサーバは返さないので、この PC のパス）。
+    // 別の PC を選んでいるときは、その PC にディレクトリの無いプロジェクトを末尾へ集めて選べなくする（理由はラベルの 1 語）。
+    // 別の PC を選んでいる間のパスは、その PC のディレクトリ（古いサーバは返さないので、この PC のパス）。
     ...[...pool.filter(placedOn), ...pool.filter((p) => !placedOn(p))].map((p) => ({ value: p.id, label: p.name, sub: remote?.paths?.[p.id] ?? p.path ?? undefined, meta: p.lastActivity || undefined, status: p.status, ...(placedOn(p) ? {} : { disabled: true, tag: t('newSession.peer.noFolder') }), ...(p.status === 'archived' && placedOn(p) ? { tag: STATUS_LABEL.archived, searchOnly: true } : {}) })),
     // 登録していないフォルダは、別の PC には頼めない。選んだまま PC を替えたときに見えるよう、選べない行として残す。
     ...data.dirs.map((d) => ({ value: DIR + d.path, label: d.name, sub: d.path, icon: 'folder' as const, tag: t('newSession.project.unregistered'), searchOnly: true, ...(remote ? { disabled: true, tag: t('newSession.peer.noFolder') } : {}) })),
@@ -474,7 +474,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
       } : undefined}
       lead={projectChip}
       account={peerRows
-        // 別の PC のアカウントは名前で選ぶ。選べないもの（相手に無い、ログアウト中）は末尾に集め、ラベルの 1 語で理由を言う。2 件以上あるときだけ出す。
+        // 別の PC のアカウントは名前で選ぶ。選べないもの（接続先に無い、ログアウト中）は末尾に集め、ラベルの 1 語で理由を言う。2 件以上あるときだけ出す。
         ? peerRows.length >= 2 ? { value: peerAccount ?? '', options: peerRows.map((r) => ({ value: r.name, label: r.name, ...(r.localId !== null && accountSet?.list.find((a) => a.id === r.localId)?.color ? { color: accountSet.list.find((a) => a.id === r.localId)!.color } : {}), ...(r.state === 'ok' ? {} : { disabled: true, tag: t(r.state === 'missing' ? 'newSession.peer.noAccount' : 'newSession.peer.loggedOut') }) })), onChange: setPickedPeerAccount } : undefined
         : accountSet && account !== null ? { value: account, options: accountOptions(t, accountSet), onChange: pickAccount } : undefined}
       values={{ model, effort, permissionMode, worktree, addDirs, name }}

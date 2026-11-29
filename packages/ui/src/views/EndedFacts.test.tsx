@@ -165,8 +165,8 @@ describe('要約のカード（S5）', () => {
     expect(screen.queryByRole('region', { name: '要約' })).toBeNull();
     m.rerender({ session: session({ summary: null }), summaryPending: true });
     expect(within(card()).getByText('要約を作成中…')).toBeInTheDocument();
-    m.rerender({ session: session({ summary: null }), summaryError: 'LM Studio に届かない' });
-    expect(within(card()).getByText('要約を作成できませんでした')).toHaveAttribute('title', 'LM Studio に届かない');
+    m.rerender({ session: session({ summary: null }), summaryError: 'LM Studio に接続できない' });
+    expect(within(card()).getByText('要約を作成できませんでした')).toHaveAttribute('title', 'LM Studio に接続できない');
   });
 });
 

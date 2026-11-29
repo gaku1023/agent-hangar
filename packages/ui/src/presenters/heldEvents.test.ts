@@ -21,18 +21,18 @@ describe('溜まったイベントのカード（presentHeldEvents）', () => {
       expect(present(store(h, sync))).toBeNull();
     }
   });
-  it('見出しは全体の件数（決めた文面 w22）で、結び付けごとに畳んだ群を古い順のまま並べる', () => {
+  it('見出しは全体の件数（決めた文面 w22）で、結び付けごとに折りたたんだ群を古い順のまま並べる', () => {
     const p = present(store([
       held('b1', fact({ number: 7 }), fact({ number: 7, outcome: 'failure' }), fact({ number: 7, event: 'merged', outcome: undefined })),
       held('b2', fact({ source: 'hook', event: 'hook', repo: undefined, number: undefined, outcome: undefined })),
     ]))!;
-    expect(p.head).toBe('閉じている間に 4 件のイベントが届きました');
+    expect(p.head).toBe('終了していた間に 4 件のイベントが発生しました');
     expect(p.groups.map((g) => [g.bindingId, g.label, g.count])).toEqual([['b1', 'octo/demo #7', 3], ['b2', 'webhook', 1]]);
     expect(p.groups[0]!.items.map((i) => i.text)).toEqual(['CI 完了', 'CI 失敗', 'マージ']);
     expect(p.groups[1]!.items.map((i) => i.text)).toEqual(['webhook']);
     expect(p.groups[0]!.items.every((i) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(i.at))).toBe(true);
   });
-  it('本文や題名は見せない（外から来た文をカードに出さない）', () => {
+  it('本文や題名は見せない（外部のテキストをカードに出さない）', () => {
     const p = present(store([held('b1', fact({ title: '悪意のある題名', body: '本文', actor: 'someone' }))]))!;
     expect(JSON.stringify(p)).not.toContain('悪意');
     expect(JSON.stringify(p)).not.toContain('本文');

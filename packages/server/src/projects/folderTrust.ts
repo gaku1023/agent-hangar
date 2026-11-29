@@ -14,15 +14,15 @@ import { orchestratorCwd } from '../orchestrator/role.ts';
  * - 作業フォルダから上へ親をたどり、どれかの projects.<path>.hasTrustDialogAccepted が true なら信頼済みとみなす。子の行に false が書いてあっても、親の true が効く。
  * - ただし git のリポジトリの中では、たどるのはリポジトリの根までである。リポジトリの外の親を信頼しても、中には及ばない。
  *
- * そこで、信頼する場所（置き場）は置き場そのものを信頼し、作業フォルダが置き場の下の git のリポジトリの中なら、その根も信頼する。
- * 置き場は、クイックセッションの 2 つの置き場（いつも）と、利用者が同意した作業フォルダ（hangar workspace set --trust）である。
+ * そこで、信頼する場所（ディレクトリ）はディレクトリそのものを信頼し、作業フォルダがディレクトリの下の git のリポジトリの中なら、その根も信頼する。
+ * ディレクトリは、クイックセッションの 2 つのディレクトリ（いつも）と、利用者が同意した作業フォルダ（hangar workspace set --trust）である。
  */
 
 export type TrustPlacesInput = { hangarHome: string; trustedWorkspace: string | null };
 
 /**
- * 信頼する置き場。クイックセッションの置き場（quick-sessions と前の scratch）と統括の置き場はいつも、作業フォルダは同意したときだけ。
- * 統括の置き場は hangar が作る空のフォルダで、信頼の確認が出ると統括が起きたまま止まり、誰も答えられないため。
+ * 信頼するディレクトリ。クイックセッションのディレクトリ（quick-sessions と前の scratch）と統括のディレクトリはいつも、作業フォルダは同意したときだけ。
+ * 統括のディレクトリは hangar が作る空のフォルダで、信頼の確認が出ると統括が起きたまま止まり、誰も答えられないため。
  */
 export function trustedPlaces(o: TrustPlacesInput): string[] {
   const quick = [quickSessionsRoot(o.hangarHome), legacyScratchRoot(o.hangarHome), orchestratorCwd(o.hangarHome)];
@@ -50,10 +50,10 @@ const realOf = (p: string): string => {
 };
 
 /**
- * cwd で claude を起こす前に信頼済みにするフォルダ。置き場の外なら空。
- * 置き場そのものと、cwd から置き場までの間（置き場は除く）でいちばん近い git のリポジトリの根を返す。
- * cwd と置き場は、リンクを実体まで解いてから比べる。claude は getcwd の実体で信頼を引くので、
- * 置き場の下のリンクが置き場の外のリポジトリを指していても、その実体は置き場の外として書かない。
+ * cwd で claude を起動する前に信頼済みにするフォルダ。ディレクトリの外なら空。
+ * ディレクトリそのものと、cwd からディレクトリまでの間（ディレクトリは除く）でいちばん近い git のリポジトリの根を返す。
+ * cwd とディレクトリは、リンクを実体まで解いてから比べる。claude は getcwd の実体で信頼を引くので、
+ * ディレクトリの下のリンクがディレクトリの外のリポジトリを指していても、その実体はディレクトリの外として書かない。
  */
 export function launchTrustDirs(cwd: string, places: string[]): string[] {
   const c = realOf(cwd);
@@ -68,7 +68,7 @@ export function launchTrustDirs(cwd: string, places: string[]): string[] {
 
 /**
  * 作業フォルダに同意したときに信頼済みにするフォルダ。作業フォルダそのものと、直下の git のリポジトリである。
- * 直下のふつうのフォルダは親の信頼が及ぶので書かない。後から置いたリポジトリは、hangar から起こすときに launchTrustDirs が足す。
+ * 直下のふつうのフォルダは親の信頼が及ぶので書かない。後から置いたリポジトリは、hangar から起動するときに launchTrustDirs が足す。
  */
 export function workspaceTrustDirs(root: string): string[] {
   if (!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()) return [];
@@ -90,7 +90,7 @@ export type FolderTrustDeps = {
 };
 
 /**
- * claude を起こす直前に呼ぶ。cwd が置き場の下なら、起こす置き場（configDir、最初のアカウントは null）の .claude.json に信頼を書く。
+ * claude を起動する直前に呼ぶ。cwd がディレクトリの下なら、起動するディレクトリ（configDir、最初のアカウントは null）の .claude.json に信頼を書く。
  * 全部すでに信頼済みなら書かない。控えは hangar のホームの backups に置く。
  */
 export function trustBeforeLaunch(deps: FolderTrustDeps, configDir: string | null, cwd: string): string[] {

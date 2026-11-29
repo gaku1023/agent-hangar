@@ -27,11 +27,11 @@ const SETTINGS = { name: 'settings' } as const;
 export function Header(props: { indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: ShellProps['notices']; newSession: ShellProps['newSession'] }) {
   const emit = useEmit();
   const t = useT();
-  // 右の列は、収まるまで優先度の低い部品から畳む（headerFold.ts）。部品の data-fold-at が、何段目で畳むかを示す。
+  // 右の列は、収まるまで優先度の低い部品から折りたたむ（headerFold.ts）。部品の data-fold-at が、何段目で折りたたむかを示す。
   const row = useRef<HTMLDivElement>(null);
   useHeaderFold(row);
   const noUsage = props.usage.fiveHour === null && props.usage.sevenDay === null;
-  // 5 時間の枠が無いアカウント（週だけが届いた）では、5 時間の計器を出さない。その枠で止まっている間だけは出す。
+  // 5 時間の枠が無いアカウント（週だけが到着した）では、5 時間の計器を出さない。その枠で止まっている間だけは出す。
   // 開いている会話のエージェントが変わったら（Claude と Codex の枠の切り替え、U1）、計器を fadeIn で入れ替える。最初の描画では動かさない。
   const gaugesEl = useRef<HTMLSpanElement>(null);
   const agentKey = props.usage.agent?.key ?? null;
@@ -49,7 +49,7 @@ export function Header(props: { indexLabel: string | null; usage: UsageProps; ac
   );
   return (
     <header className="header" data-tauri-drag-region="">
-      {/* ロゴはサイドバーを開いても畳んでも同じ形、同じ場所に置く。開閉のたびに図のハンガーが揺れる（sidebarMotion.ts）。 */}
+      {/* ロゴはサイドバーを開いても折りたたんでも同じ形、同じ場所に置く。開閉のたびに図のハンガーが揺れる（sidebarMotion.ts）。 */}
       <div className="header-brand" data-tauri-drag-region="">
         <a className="brand" href={formatRoute(HOME)} onClick={(e) => { e.preventDefault(); emit({ type: 'nav.go', to: HOME }); }}><img className="brand-mark" src={markUrl} width={26} height={26} alt="" /><span className="brand-word">Hangar</span></a>
       </div>
@@ -59,15 +59,15 @@ export function Header(props: { indexLabel: string | null; usage: UsageProps; ac
             大きさは行の幅で 3 段に変わる（base.css）。狭い行では虫眼鏡だけ、中くらいは「移動・操作」とキー帽、広い行では何を探せるかの文とキー帽の長い欄になる。
             読み上げの名前は、どの段でも「移動・操作」である（.sr-only の文）。見える文字と案内の文は見た目のためのもので、読み上げから外す。
             aria-label にしないのは、パレットの入力欄も同じ名前を持ち、名前で探すと 2 つが重なるからである。
-            右の塊が入り切らないときは、さらに文字とキー帽を畳み、虫眼鏡だけを残す。 */}
+            右の塊が入り切らないときは、さらに文字とキー帽を折りたたみ、虫眼鏡だけを残す。 */}
         <button id="global-search" type="button" className="search-pill" aria-keyshortcuts={ariaKeyShortcuts('palette.open')} title={t('header.search.title', { keys: keyLabel('⌘K') })} onClick={() => emit({ type: 'palette.open' })}>
           <Icon name="search" /><span className="sr-only">{t('header.search.label')}</span><span className="search-pill-label" aria-hidden="true" data-fold-at={foldAt('search-label')}>{t('header.search.label')}</span><span className="search-pill-hint" aria-hidden="true" data-fold-at={foldAt('search-label')}>{t('header.search.hint')}</span><kbd className="search-kbd" aria-hidden="true" data-fold-at={foldAt('search-label')}>{keyLabel('⌘K')}</kbd>
         </button>
         <span className="spacer" data-tauri-drag-region="" />
         <div className="header-end" data-tauri-drag-region="">
           <SyncStatus {...props.sync} />
-          {/* 使用率は Claude が動いている間だけ届くので、最終更新を添えて古さを見せる。
-              最終更新を畳んでも読めるよう、各ゲージの title にも添える。 */}
+          {/* 使用率は Claude が動いている間だけ到着するので、最終更新を添えて古さを見せる。
+              最終更新を折りたたんでも読めるよう、各ゲージの title にも添える。 */}
           {props.account ? (
             // アカウントが 1 件でもあれば、計器の前に色の点と名前を置き、全体を 1 つのボタンにする（AccountSwitcher.tsx）。1 件でも 2 件以上でも同じ顔と面である。
             // 値が無い間も、押せる。リンクはボタンの中に入れられないので、設定への道は開いた先の「アカウントの設定」に任せる。
@@ -75,12 +75,12 @@ export function Header(props: { indexLabel: string | null; usage: UsageProps; ac
               {noUsage ? <span className="account-none" data-fold-at={foldAt('gauges')}>{t('header.gauge.none')}</span> : gauges}
             </AccountSwitcher>
           ) : noUsage ? (
-            // アカウントの一覧がまだ届いていない間だけ、ここへ来る。
-            // 値が一度も届いていない間は、空の棒を 2 本並べない。1 語にまとめ、押すと設定へ行く。
+            // アカウントの一覧がまだ到着していない間だけ、ここへ来る。
+            // 値が一度も到着していない間は、空の棒を 2 本並べない。1 語にまとめ、押すと設定へ行く。
             <a className="gauges gauges-none" data-fold-at={foldAt('gauges')} href={formatRoute(SETTINGS)} title={t('header.gauge.noneTitle')} onClick={(e) => { e.preventDefault(); emit({ type: 'nav.go', to: SETTINGS }); }}>{t('header.gauge.noneLink')}</a>
           ) : gauges}
           {/* 使用制限で止まっているセッションの数（「停止 N」の錠剤）は置かない。ホームのバーの実行中の行と重なるからである（2026-10-13 の決定、9b）。
-              注意（もとのベル）は使用率の後ろに置く。畳まない（未読の数が読めなくなるため）。区切りの線は .header-bell が持つ。
+              注意（もとのベル）は使用率の後ろに置く。折りたたまない（未読の数が読めなくなるため）。区切りの線は .header-bell が持つ。
               中身が無いときは、区切りの線ごと描かない。 */}
           {props.notices.rows.length > 0 && <span className="header-bell"><Bell {...props.notices} /></span>}
           {/* 狭いときは「＋」だけになる。名前は aria-label に残す。 */}

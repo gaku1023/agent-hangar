@@ -35,8 +35,8 @@ export function TabStrip(props: { sessionId: string; tabs: TabItemProps[]; canAd
   const emit = useEmit();
   const select = (id: string) => emit(id === PEER_CHAT_TAB ? { type: 'remote.select', tabId: null } : { type: 'tab.select', tabId: id });
   const tr = useT();
-  // タブの出入り。足したタブは幅も伸ばして隣を押し、閉じたタブは畳んでから外す。
-  // セッションが替わる描画は、前のセッションのタブを畳まず入れ替える。
+  // タブの出入り。足したタブは幅も伸ばして隣を押し、閉じたタブは折りたたんでから外す。
+  // セッションが替わる描画は、前のセッションのタブを折りたたまず入れ替える。
   const { list, ref: tabRef } = useMotionList(props.tabs, (t) => t.id, { enter: 'grow', axis: 'x', scope: props.sessionId });
   const listRef = useRef<HTMLDivElement>(null);
   // 矢印で移った先のタブ。列を離れたら忘れて、次に入ってきたときは選ばれたタブに止まる。
@@ -71,7 +71,7 @@ export function TabStrip(props: { sessionId: string; tabs: TabItemProps[]; canAd
         if (!tab || !e.currentTarget.contains(tab)) setFocusId(null);
       }}>
       {list.map(({ item: t, key, leaving }) => {
-        // 畳んで出ているタブは、見た目だけを残す。役も、フォーカスも、クリックも、閉じるボタンも持たせない。
+        // 折りたたんで出ているタブは、見た目だけを残す。役も、フォーカスも、クリックも、閉じるボタンも持たせない。
         // 選択の形も持たせない（閉じた時点の選択は、もう次のタブへ移っている）。
         if (leaving) {
           return (
@@ -92,7 +92,7 @@ export function TabStrip(props: { sessionId: string; tabs: TabItemProps[]; canAd
       {props.canAdd && <button className="tab-add" aria-label={tr('terminal.tab.addShell')} onClick={() => emit({ type: 'tab.open', sessionId: props.sessionId, kind: props.addKind ?? 'shell' })}><Icon name="add" /></button>}
       {/* 横に並べるのはタブが 2 つ以上あるときだけ押せる。左は選択中のタブ、右は Mediator が選ぶ。 */}
       {props.showSplit !== false && <button className="btn tab-action" aria-label={tr('terminal.tab.split')} aria-pressed={props.split} aria-keyshortcuts={ariaKeyShortcuts('split.toggle')} disabled={!props.canSplit} title={props.canSplit ? tr('terminal.tab.splitTitle', { keys: shortcutHint(tr, 'split.toggle', '⌘\\') }) : tr('terminal.tab.splitNeedsTwo')} onClick={() => emit({ type: 'split.toggle' })}><Icon name="split" /></button>}
-      {/* 右の欄を閉じている間の、開くボタン（設計書 ②）。タブバーの右端に寄せる。 */}
+      {/* 右の欄を閉じている間の、開くボタン（設計書 ②）。タブバーの右端に揃える。 */}
       {props.trailing && <span className="tabs-trailing">{props.trailing}</span>}
     </div>
   );

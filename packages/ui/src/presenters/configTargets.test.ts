@@ -56,7 +56,7 @@ describe('適用内容の確認を対象のチップで 1 つに（4B、4a、4α
     if (p?.part !== 'review') throw new Error('part');
     return p;
   };
-  it('競合、承認が必要なもの、そのまま適用するもの、保留（畳む）の順に群を作る', () => {
+  it('競合、承認が必要なもの、そのまま適用するもの、保留（折りたたむ）の順に群を作る', () => {
     expect(r().groups.map((g) => [g.id, g.count, g.open])).toEqual([['conflict', 1, true], ['approve', 1, true], ['auto', 3, true]]);
     expect(r().groups[1]!.title).toBe('承認が必要なもの');
   });
@@ -136,7 +136,7 @@ describe('適用内容の確認の説明文をチップごとに（rc.2 B2、B3�
   it('そのまま書き込む項目が無いチップは、そう言う', () => {
     expect(view('all', [inb('file:CLAUDE.md', 'claude-md', 'CLAUDE.md', 'conflict')]).lead).toBe('そのまま書き込む項目はありません。');
   });
-  it('畳んだ「そのまま適用するもの」の抜粋は、チップの対象の項目だけから作る（B3）', () => {
+  it('折りたたんだ「そのまま適用するもの」の抜粋は、チップの対象の項目だけから作る（B3）', () => {
     const many = [...Array.from({ length: 14 }, (_, i) => inb(`settings:k${i}`, 'settings', `k${i}`, 'overwrite')), inb('hangar:language', 'hangar-pref', 'language', 'overwrite')];
     const auto = (id: string) => view(id, many).groups.find((g) => g.id === 'auto')!;
     expect(auto('all')).toMatchObject({ count: 15, open: false, peek: 'k0、k1、k2、ほか 12' });

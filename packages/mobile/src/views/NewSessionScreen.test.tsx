@@ -209,7 +209,7 @@ describe('NewSessionScreen', () => {
   });
 
   describe('権限モード、モデル、effort のチップ', () => {
-    it('「詳しい設定」の畳みは無く、チップが既定の値を薄く出す。押すとシートに選択肢が並ぶ', async () => {
+    it('「詳しい設定」の折りたたみは無く、チップが既定の値を薄く出す。押すとシートに選択肢が並ぶ', async () => {
       await setup();
       expect(screen.queryByRole('button', { name: /詳しい設定/ })).not.toBeInTheDocument();
       expect(chipOf('権限モード')).toHaveTextContent('権限 デフォルト');
@@ -442,7 +442,7 @@ describe('NewSessionScreen と古い PC、古い Worker', () => {
     expect(screen.getByRole('button', { name: 'この PC では画像を添付できません' })).toBeDisabled();
   });
 
-  it('Worker が呼び鈴の版に届かなければ「＋」を出さず、/ は問い合わせずに「この PC は候補を返せません」', async () => {
+  it('Worker が常時接続の版に達しなければ「＋」を出さず、/ は問い合わせずに「この PC は候補を返せません」', async () => {
     const a = asker();
     await setup(twoPcs(), undefined, { asker: a }, { workerCompat: MOBILE_BELL_MIN_WORKER_COMPAT - 1 });
     pick('プロジェクト', /project-a/);

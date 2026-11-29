@@ -134,20 +134,20 @@ describe('ナビゲーション', () => {
     expect(toSearchParams({ q: 'x', days: 1, projectId: 'p1' }, now)).toEqual({ q: 'x', projectId: 'p1', since: new Date(2026, 9, 1).getTime() });
     expect(toSearchParams({ q: 'x' }, now)).toEqual({ q: 'x' });
   });
-  // 「条件をクリア」は語と絞り込みをまとめて外し、手元の全件の一覧へ戻す。語は URL にも乗っているので、URL からも外す。
+  // 「条件をクリア」は語と絞り込みをまとめて外し、ローカルの全件の一覧へ戻す。語は URL にも乗っているので、URL からも外す。
   it('search.clear は語と絞り込みを外し、語の無い一覧の URL へ移る', () => {
     const a = run([runtime({ type: 'hash.changed', route: { name: 'home', q: '動画' } }), action({ type: 'search.filter', patch: { projectId: 'p1', days: 7, file: 'a.md' } })]);
     const b = run([action({ type: 'search.clear' })], a.state);
     expect(b.state.search).toEqual({ text: '', filter: {}, page: 1 });
     expect(b.effects).toEqual([{ kind: 'navigate', route: { name: 'home' } }]);
-    // 着いた先では手元の一覧を組むので、問い合わせない。
+    // 着いた先ではローカルの一覧を組むので、問い合わせない。
     expect(run([runtime({ type: 'hash.changed', route: { name: 'home' } })], b.state).effects).toEqual([]);
   });
   it('状態の絞り込みは live としてサーバへ渡す', () => {
     const a = run([runtime({ type: 'hash.changed', route: { name: 'home', q: '動画' } }), action({ type: 'search.filter', patch: { live: 'waiting' } })]);
     expect(a.effects).toContainEqual({ kind: 'api.search', params: { q: '動画', live: 'waiting', hideArchived: true, limit: 50 } });
   });
-  // 触ったファイルは手元のセッションに無い情報なので、キーワードが無くてもサーバーに問い合わせる。
+  // 触ったファイルはローカルのセッションに無い情報なので、キーワードが無くてもサーバーに問い合わせる。
   it('キーワードが無くても、触ったファイルがあれば検索効果になる', () => {
     const a = run([runtime({ type: 'hash.changed', route: { name: 'home' } })]);
     expect(a.effects).toEqual([]);
@@ -156,9 +156,9 @@ describe('ナビゲーション', () => {
     // 他の画面から戻ってきたときも、同じ絞り込みで問い合わせ直す。
     const c = run([runtime({ type: 'hash.changed', route: { name: 'projects' } }), runtime({ type: 'hash.changed', route: { name: 'home' } })], b.state);
     expect(c.effects).toEqual([{ kind: 'api.search', params: { q: '', file: 'a.md', hideArchived: true, limit: 50 } }]);
-    // ファイルを外せば手元の一覧に戻るので、問い合わせない。
+    // ファイルを外せばローカルの一覧に戻るので、問い合わせない。
     expect(run([action({ type: 'search.filter', patch: { file: undefined } })], b.state).effects).toEqual([]);
-    // 他の絞り込みだけなら、これまでどおり手元で絞る。
+    // 他の絞り込みだけなら、これまでどおりローカルで絞る。
     expect(run([action({ type: 'search.filter', patch: { projectId: 'p1' } })], a.state).effects).toEqual([]);
   });
 });
@@ -577,10 +577,10 @@ describe('タブと接続', () => {
     expect(a.state.sessionView.s1).toMatchObject({ openTurn: 7, turnJump: { seq: 7, status: 'pending', runId: 'r1' }, selectedTab: null });
     expect(a.effects).toContainEqual({ kind: 'terminal.connect', sessionId: 's1', tabId: null });
     expect(a.effects).toContainEqual({ kind: 'api.jumpToPrompt', sessionId: 's1', runId: 'r1', seq: 7, ...jump });
-    // 結果が届いたら、そのターンの注記に使う。
+    // 結果が到着したら、そのターンの注記に使う。
     const b = run([runtime({ type: 'turnJump.done', sessionId: 's1', seq: 7, status: 'notFound' })], a.state);
     expect(b.state.sessionView.s1?.turnJump).toEqual({ seq: 7, status: 'notFound', runId: 'r1' });
-    // 別のターンを開いた後に届いた古い結果は捨てる。
+    // 別のターンを開いた後に到着した古い結果は捨てる。
     const c = run([action({ type: 'turn.open', sessionId: 's1', seq: 9, runId: 'r1', jump }), runtime({ type: 'turnJump.done', sessionId: 's1', seq: 7, status: 'found' })], b.state);
     expect(c.state.sessionView.s1?.turnJump).toEqual({ seq: 9, status: 'pending', runId: 'r1' });
   });
@@ -679,14 +679,14 @@ describe('タブと接続', () => {
     expect(a.effects).toEqual([]);
     expect(persistedSessionView(a.state.sessionView.s1!)).not.toHaveProperty('tocPeek');
     expect(run([action({ type: 'transcript.toggle' })], a.state, st).state.sessionView.s1).toMatchObject({ transcriptOpen: true, tocPeek: false });
-    // 画面を離れて開き直すと、はじめの畳んだ形に戻る。
+    // 画面を離れて開き直すと、はじめの折りたたんだ形に戻る。
     const back = run([runtime({ type: 'hash.changed', route: { name: 'projects' } }), runtime({ type: 'hash.changed', route: { name: 'session', id: 's1' } })], a.state, st);
     expect(back.state.sessionView.s1?.tocPeek).toBe(false);
     // ターンが 3 つ以上なら、今までどおり保存する開閉を替える。
     const many: Store = { ...st, sessions: { s1: { ...few, stats: { turns: 3 } } as SessionDto } };
     expect(run([action({ type: 'transcript.toggle' })], onSession(), many).state.sessionView.s1).toMatchObject({ transcriptOpen: false, tocPeek: false });
   });
-  it('統括のパネルが開いている間は、どの会話も右の欄を畳み、⌘J はその場だけ開閉する。保存した開閉は替えない', () => {
+  it('統括のパネルが開いている間は、どの会話も右の欄を折りたたみ、⌘J はその場だけ開閉する。保存した開閉は替えない', () => {
     const many = { id: 's1', hasTranscript: true, live: null, summary: null, stats: { turns: 5 } } as SessionDto;
     const st: Store = { ...initialStore(), sessions: { s1: many } };
     const opened = run([action({ type: 'orchestrator.pillar', open: true })], onSession(), st);
@@ -744,11 +744,11 @@ describe('入力待ちの知らせ', () => {
     expect(c.state.waitingSeen).toEqual([]);
     expect(c.effects).toEqual([{ kind: 'badge', count: 0 }, keys()]);
   });
-  // 問いの文は、入力待ちより少し遅れて届くことがある（本文の索引や hook の台本が後になる）。
+  // 問いの文は、入力待ちより少し遅れて到着することがある（本文の索引や hook のスクリプトが後になる）。
   const withQuestion = (store: Store, id: string, question: string | null): Store =>
     ({ ...store, sessions: { ...store.sessions, [id]: { ...store.sessions[id]!, activity: { tool: 'AskUserQuestion', summary: 'AskUserQuestion', question } } } });
-  // 2 回目は Rust 側へ渡すだけで、Rust 側が預かった代わりの文を捨てて 1 回にまとめる（預かりの時間を過ぎていれば出し直さない）。
-  it('問いの文なしで知らせた入力待ちに、後から問いの文が届いたら、同じセッションの通知の効果をもう一度出す', () => {
+  // 2 回目は Rust 側へ渡すだけで、Rust 側が保留した代わりの文を捨てて 1 回にまとめる（保留の時間を過ぎていれば出し直さない）。
+  it('問いの文なしで知らせた入力待ちに、後から問いの文が到着したら、同じセッションの通知の効果をもう一度出す', () => {
     const a = run([waiting('s1', 's2')]);
     expect(a.state.waitingBare).toEqual(['s1', 's2']);
     const later = withQuestion(waitingStore('s1', 's2'), 's1', '色は？');
@@ -804,7 +804,7 @@ describe('入力待ちの知らせ', () => {
     expect(a.state).toBe(start);
     expect(a.effects).toEqual([]);
   });
-  it('live.update そのものではカードを積まない（ストアに入り、ストアが変わったと届いてから積む）', () => {
+  it('live.update そのものではカードを積まない（ストアに入り、ストアが変わったと到着してから積む）', () => {
     const live = { sessionId: 'u1', status: 'waiting' as const, name: 'alpha', nameSource: null, cwd: '/x', pid: 1 };
     const a = run([server({ type: 'live.update', live: [live] })]);
     expect(a.state.waitingToasts).toEqual([]);
@@ -854,7 +854,7 @@ describe('入力待ちの知らせ', () => {
       const a = run([waiting('s1')], carried('s1|0'));
       expect(notifies(a.effects)).toEqual([{ kind: 'notify.waiting', sessionId: 's1' }]);
     });
-    it('通知しなかった入力待ちには、問いの文が遅れて届いても通知しない', () => {
+    it('通知しなかった入力待ちには、問いの文が遅れて到着しても通知しない', () => {
       const a = run([waiting('s1')], carried('s1|1'));
       expect(a.state.waitingBare).toEqual([]);
       const later = withQuestion(waitingStore('s1'), 's1', '色は？');
@@ -1027,7 +1027,7 @@ describe('昇格', () => {
     const un = run([action({ type: 'project.resolve.open', id: 'p1' })]).state;
     expect(run([action({ type: 'nav.go', to: { name: 'home' } })], un).state.overlay).toEqual({ kind: 'resolveProject', projectId: 'p1' });
   });
-  // 送信していないのに届いた完了や失敗で、開いているものを書き換えない。
+  // 送信していないのに到着した完了や失敗で、開いているものを書き換えない。
   // ただし黙って捨てると、送信の直後に閉じた利用者が結果を知れないので、トーストでは知らせる。
   it('昇格の最中でなければ状態は変えず、結果をトーストで知らせる', () => {
     const base = run([action({ type: 'project.resolve.open', id: 'p1' })]).state;
@@ -1044,7 +1044,7 @@ describe('昇格', () => {
     const c = run([runtime({ type: 'promote.done', projectId: 'p9', moved: true, reason: null })], open);
     expect(c.state.overlay).toEqual({ kind: 'promote', sessionId: 's1' });
   });
-  // 送信の直後にダイアログを閉じても、失敗はトーストで届く。
+  // 送信の直後にダイアログを閉じても、失敗はトーストで配信される。
   it('送信の直後に閉じても、失敗のトーストは出る', () => {
     const sent = run([
       action({ type: 'session.promote.open', id: 's1' }),
@@ -1159,7 +1159,7 @@ describe('パレット', () => {
     expect(a.state.search.text).toBe('索引 再構築');
     expect(a.effects).toEqual([{ kind: 'navigate', route: { name: 'home', q: '索引 再構築' } }, { kind: 'focus', target: 'results' }]);
   });
-  // パレットが開いていないのにコマンドが届いても、開いている別のダイアログを消さない。
+  // パレットが開いていないのにコマンドが到着しても、開いている別のダイアログを消さない。
   it('パレットが開いていなければオーバーレイを閉じない', () => {
     const un = run([action({ type: 'project.resolve.open', id: 'p1' })]).state;
     const a = run([action({ type: 'palette.run', command: { id: 'settings:cloud', label: 'クラウド同期' } })], un);
@@ -1232,23 +1232,23 @@ describe('分割', () => {
     const r = run([action({ type: 'tab.select', tabId: 't2' })], split('t1', 't2'));
     expect(r.state.sessionView.s1).toMatchObject({ selectedTab: 't2', splitTab: 't1' });
   });
-  it('右のタブが閉じたら分割を畳む', () => {
+  it('右のタブが閉じたら分割を撤去する', () => {
     const s = split('t1', 't2');
     const a = run([server({ type: 'tab.upsert', tab: { ...tabDto('t2', 'r1', 5), sessionId: 's1' } })], s);
     expect(a.state.sessionView.s1).toMatchObject({ selectedTab: 't1', split: false, splitTab: null });
     expect(a.effects).toEqual([{ kind: 'storage.save', key: 'sv:s1', value: persistedSessionView(a.state.sessionView.s1!) }, { kind: 'terminal.disconnect', tabId: 't2' }]);
   });
-  it('tab.close で右のタブを閉じても分割を畳む', () => {
+  it('tab.close で右のタブを閉じても分割を撤去する', () => {
     const s = split('t1', 't2');
     const a = run([action({ type: 'tab.close', tabId: 't2' })], s);
     expect(a.state.sessionView.s1).toMatchObject({ selectedTab: 't1', split: false, splitTab: null });
     expect(a.effects).toEqual([{ kind: 'storage.save', key: 'sv:s1', value: persistedSessionView(a.state.sessionView.s1!) }, { kind: 'api.closeTab', tabId: 't2' }]);
   });
-  it('左のタブが閉じたら分割を畳み、次のタブで復活させない', () => {
+  it('左のタブが閉じたら分割を撤去し、次のタブで復活させない', () => {
     const s = split('t1', 't2');
     const a = run([action({ type: 'tab.close', tabId: 't1' })], s);
     expect(a.state.sessionView.s1).toMatchObject({ selectedTab: null, split: false, splitTab: null });
-    // 畳んだ後にシェルタブが増えても、押していない ⌘\ の分割を勝手に復活させない。
+    // 撤去した後にシェルタブが増えても、押していない ⌘\ の分割を勝手に復活させない。
     const b = run([server({ type: 'tab.upsert', tab: tabDto('t3', 'r1') })], a.state);
     expect(b.state.sessionView.s1).toMatchObject({ selectedTab: 't3', split: false, splitTab: null });
   });
@@ -1347,7 +1347,7 @@ describe('プロジェクトを一覧から削除する確認', () => {
     expect(a.effects).toEqual([{ kind: 'api.resolveProject', projectId: 'p1', action: { kind: 'archive' } }]);
     expect(a.state.overlay).toEqual({ kind: 'none' });
   });
-  // 確認の最初のフォーカスは「やめる」なので、修飾の無い / や ? も Root に届く。
+  // 確認の最初のフォーカスは「やめる」なので、修飾の無い / や ? も Root に到達する。
   // パレットやキーの一覧、新しいセッションで確認を差し替えると、やめたときに戻る先の未解決のダイアログが消える。
   it('確認の上でパレットや新規セッションを開こうとしても、確認を差し替えない', () => {
     const a = run([action({ type: 'project.resolve.open', id: 'p1' }), action({ type: 'project.resolve', id: 'p1', action: { kind: 'unlink' } })]);
@@ -1375,7 +1375,7 @@ describe('同じフォルダのプロジェクトをまとめる確認', () => {
     merged: { roots: [{ deviceName: null, path: '/w/shop', here: true }, { deviceName: 'DESKTOP-01', path: 'D:\\shop', here: false }], sessions: 98, fromSessions: 1 },
   };
   const merge = { kind: 'mergeProject' as const, projectId: 'p-win', path: '/w/shop', into: { projectId: 'p-mac', name: 'shop' }, roots: conflict.merged.roots, sessions: 98, fromSessions: 1 };
-  it('409 が届くと確認を出し、承認で merge を付けて送り直して閉じる', () => {
+  it('409 が到着すると確認を出し、承認で merge を付けて送り直して閉じる', () => {
     const a = run([action({ type: 'project.resolve.open', id: 'p-win' }), action({ type: 'project.resolve', id: 'p-win', action: { kind: 'repoint', path: '/w/shop/' } })]);
     expect(a.effects).toEqual([{ kind: 'api.resolveProject', projectId: 'p-win', action: { kind: 'repoint', path: '/w/shop/' } }]);
     const b = run([runtime({ type: 'api.conflict', kind: 'sameFolder', conflict })], a.state);
@@ -1481,7 +1481,7 @@ describe('この PC で再開', () => {
     const c = run([action({ type: 'session.resumeHere', id: 's1', overwrite: true }), action({ type: 'session.resumeHere', id: 's1', overwrite: true })], b.state);
     expect(c.effects).toEqual([{ kind: 'api.resumeHere', sessionId: 's1', overwrite: true }]);
     expect(c.state.launch).toEqual({ kind: 'submitting' });
-    // 起動と同じ状態を使うので、結果が届けば launchStep が idle に戻す。
+    // 起動と同じ状態を使うので、結果が到着すれば launchStep が idle に戻す。
     const d = run([runtime({ type: 'launch.done', sessionId: 's1', runId: 'r1' })], c.state);
     expect(d.state.launch).toEqual({ kind: 'idle' });
     // 解けたあとはまた押せる。
@@ -1504,7 +1504,7 @@ describe('この PC で再開', () => {
     expect(r.state.overlay).toEqual({ kind: 'palette' });
     expect(r.effects).toEqual([{ kind: 'api.resumeHere', sessionId: 's1', overwrite: true }]);
   });
-  it('押したら確認に出すものを取りに行き、届いたら確認の 1 枚を出し、承認で写して再開する', () => {
+  it('押したら確認に出すものを取りに行き、到着したら確認の 1 枚を出し、承認でコピーして再開する', () => {
     const plan = { sessionId: 's1', from: { deviceName: 'work-pc', platform: 'win32', path: 'D:\\src\\a', lastAt: 1 }, to: { deviceName: 'mac', platform: 'darwin', path: '/w/a' }, replace: null, lock: null };
     const a = run([action({ type: 'session.resumeHere.open', id: 's1' })]);
     expect(a.effects).toEqual([{ kind: 'api.resumeHerePlan', sessionId: 's1' }]);
@@ -1588,7 +1588,7 @@ describe('ダイアログを開いている間の画面の移動', () => {
       expect(r.effects).toEqual([]);
     }
   });
-  // ブラウザの戻る・進む（マウスの戻るボタンなど）は UiAction を通らず、URL の変化として届く。何段動いたか（moved）が添えてある。
+  // ブラウザの戻る・進む（マウスの戻るボタンなど）は UiAction を通らず、URL の変化として到着する。何段動いたか（moved）が添えてある。
   it.each(holding)('%s の上でブラウザの戻る・進むが来たら、画面を移さず履歴を同じ段だけ戻す', (_name, before) => {
     const back = run([runtime({ type: 'hash.changed', route: { name: 'settings' }, moved: -1 })], before);
     expect(back.state).toEqual(before);
@@ -1709,9 +1709,9 @@ describe('開いたら端末にフォーカス', () => {
     expect(state.sessionView.s1!.selectedTab).toBeNull();
     expect(effects).toEqual([{ kind: 'storage.save', key: 'sv:s1', value: persistedSessionView(state.sessionView.s1!) }, { kind: 'terminal.connect', sessionId: 's1', tabId: null }, focus]);
   });
-  it('分割中なら分割を畳んで、Claude のタブだけにする', () => {
+  it('分割中なら分割を撤去して、Claude のタブだけにする', () => {
     // 右に Claude のタブが居たまま左も Claude にすると、同じ端末が左右に重なる。
-    // どちらが Claude のタブかは run を知らない mediator には分からないので、畳むのが確かである。
+    // どちらが Claude のタブかは run を知らない mediator には分からないので、撤去するのが確かである。
     for (const [selectedTab, splitTab] of [['sh1', 'r1'], ['r1', 'sh1']] as const) {
       const start: State = { ...initialState(), sessionView: { s1: { ...defaultSessionView(), selectedTab, split: true, splitTab } } };
       const v = run([action({ type: 'session.open', id: 's1', focus: 'terminal' })], start).state.sessionView.s1!;
@@ -1822,7 +1822,7 @@ describe('プロジェクトを作る', () => {
     expect(state.launch).toEqual({ kind: 'idle' });
     expect(effects).toContainEqual({ kind: 'focus', target: 'newSessionName' });
   });
-  it('失敗したらダイアログに残して文言を持つ。閉じた後に届いた失敗はトーストにする', () => {
+  it('失敗したらダイアログに残して文言を持つ。閉じた後に到着した失敗はトーストにする', () => {
     const a = run([action({ type: 'project.new.open' }), action({ type: 'project.new.submit', place, startSession: false }), runtime({ type: 'project.create.failed', message: '/w/fresh は既にあります' })]);
     expect(a.state.overlay).toEqual({ kind: 'newProject' });
     expect(a.state.projectCreate).toEqual({ kind: 'failed', message: '/w/fresh は既にあります' });
@@ -1969,7 +1969,7 @@ describe('アカウント', () => {
     const failed = run([runtime({ type: 'account.add.failed', message: 'この場所はもう登録されています' })], sent);
     expect(failed.state.overlay).toEqual({ kind: 'addAccount' });
     expect(failed.state.accountAdd).toEqual({ kind: 'failed', message: 'この場所はもう登録されています' });
-    // 閉じたあとに届いた失敗は、トーストで知らせる。
+    // 閉じたあとに到着した失敗は、トーストで知らせる。
     const closed = run([action({ type: 'overlay.close' })], sent).state;
     expect(closed.overlay).toEqual({ kind: 'none' });
     expect(closed.accountAdd).toEqual({ kind: 'idle' });
@@ -2046,8 +2046,8 @@ describe('使われていない口を消した後', () => {
   });
 });
 
-describe('他の PC から届いたプロジェクトの知らせ（2.11.5）', () => {
-  it('Runtime が届けた id を覚える。同じ id は 1 度だけ、順は届いた順', () => {
+describe('他の PC から到着したプロジェクトの知らせ（2.11.5）', () => {
+  it('Runtime が送信した id を覚える。同じ id は 1 度だけ、順は到着した順', () => {
     const a = run([runtime({ type: 'projects.arrived', ids: ['p1'] })]);
     expect(a.state.arrivedProjects).toEqual(['p1']);
     expect(a.effects).toEqual([]);

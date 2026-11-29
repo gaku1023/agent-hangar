@@ -21,7 +21,7 @@ function block(css: string, at: number): string {
   throw new Error('閉じていない塊');
 }
 
-/** 選択子と宣言の組（入れ子の中も拾う）。 */
+/** 選択子と宣言の組（入れ子の中も取得する）。 */
 const rules = (css: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.trim(), body: m[2]! }));
 const decl = (body: string, prop: string) => body.match(new RegExp(`(?:^|;)\\s*${prop.replace(/[-]/g, '\\-')}\\s*:\\s*([^;]+)`))?.[1]?.trim();
 const containerBlock = (min: number) => {
@@ -120,12 +120,12 @@ describe('移動・操作のバーの大きさ（行の幅で 3 段）', () => {
     // 長い欄では「移動・操作」の代わりに、何を探せるかの文を出す。
     expect(last(wide, '.search-pill-label', 'display')).toBe('none');
     expect(last(wide, '.search-pill-hint', 'display')).toBe('block');
-    // 畳んだときは、背と同じ幅の丸になる。
+    // 折りたたんだときは、背と同じ幅の丸になる。
     expect(last(wide, '.header .search-pill:has(> [data-folded])', 'width')).toBe('34px');
     const deps = dependsOn(width!);
     for (const v of wideVars()) expect(deps.has(v), v).toBe(false);
   });
-  it('段は行の幅が広がる向きにだけ書き、決め打ちの幅で畳む向き（max-width）には書かない', () => {
+  it('段は行の幅が広がる向きにだけ書き、決め打ちの幅で折りたたむ向き（max-width）には書かない', () => {
     expect(base).not.toMatch(/@container header \((max-width|width <)/);
   });
 });

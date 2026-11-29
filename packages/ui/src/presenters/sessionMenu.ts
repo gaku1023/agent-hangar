@@ -7,7 +7,7 @@ import { ACTIVE_LABEL, STATUS_LABEL } from './row.ts';
 
 /** 停止に要るもの。止めるときの確認（作業中、裏の作業、シェルタブ）はセッション画面の「停止」と同じに数える。 */
 export type SessionMenuStop = { runId: string; working: boolean; aside: boolean; shellTabs: number };
-/** ほかの PC で動いている会話の停止に要るもの。その PC に頼む（POST /api/peer-stop）。working は相手の PC の動きで決める。 */
+/** ほかの PC で動いている会話の停止に要るもの。その PC に頼む（POST /api/peer-stop）。working は他の PC の動きで決める。 */
 export type SessionMenuPeerStop = { peer: true; working: boolean; aside: boolean };
 
 /**
@@ -59,7 +59,7 @@ export function moveTargetIds(store: Store, current: string | null): string[] {
  * サーバの削除は、この PC で run が生きているか Claude が見えていれば 409 で断るので、削除を出すかどうかも同じ見方（stop の有無）にする。
  * 区切りを付けて休みのまま残っているもの（parked）も、プロセスが残っている間は動いているものとして扱う。
  * ほかの PC で動いている（この PC の run も live も無く、黙っていないロックがある）会話は、その PC に停止を頼む。
- * 黙った PC（stale）には頼みが届かないので、今までどおり削除を出す。
+ * 黙った PC（stale）には頼みが到着しないので、今までどおり削除を出す。
  */
 export function presentSessionMenu(store: Store, s: SessionDto, t: Translate): SessionMenuProps {
   const run = aliveRunOf(store, s.id);

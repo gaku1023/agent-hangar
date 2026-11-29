@@ -106,7 +106,7 @@ const ICONS = {
   prev: ArrowUp,
   next: ArrowDown,
   matchCase: CaseSensitive,
-  // セッション画面の組み直し（UX 刷新 2 の 1）。
+  // セッション画面の再構成（UX 刷新 2 の 1）。
   more: Ellipsis,
   disconnected: Unplug,
   reconnect: RefreshCw,
@@ -116,7 +116,7 @@ const ICONS = {
   fileEdited: FilePenLine,
   // git の表示（0.5.0）。ブランチは枝、worktree は分かれ道、差分はファイルの差、他の PC は画面。
   branch: GitBranch,
-  // エディタの「テスト」。見本のファイルを開いてみる。
+  // エディタの「テスト」。サンプルのファイルを開いてみる。
   play: Play,
   worktree: GitFork,
   diff: FileDiff,

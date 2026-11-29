@@ -58,7 +58,7 @@ describe('presentHomeBand の群', () => {
 });
 
 describe('presentHomeBand の止まっている理由（試作 stop-reason-proto の B1）', () => {
-  it('許可待ちは要対応に、道具と命令を添えて出し、「ターミナルで許可」で答える', () => {
+  it('許可待ちは要対応に、ツールと命令を添えて出し、「ターミナルで許可」で答える', () => {
     const band = presentHomeBand({ ...none, attention: [waiting('p', { reason: 'permission', permission: { tool: 'Bash', input: 'rm -rf ./build/cache', description: '古いキャッシュを消す' } }), waiting('q')] }, ja);
     const g = band.groups[0]!;
     expect(g.summary).toBe('入力待ち 1、許可待ち 1、今日のリマインダー 0');
@@ -70,12 +70,12 @@ describe('presentHomeBand の止まっている理由（試作 stop-reason-proto
     expect(row.actions.map((a) => a.label)).toEqual(['ターミナルで許可']);
   });
 
-  it('ディレクトリの信頼の確認は、道具の名前を「ディレクトリの信頼」に言い換える', () => {
+  it('ディレクトリの信頼の確認は、ツールの名前を「ディレクトリの信頼」に言い換える', () => {
     const row = presentHomeBand({ ...none, attention: [waiting('p', { reason: 'permission', permission: { tool: 'FolderTrust', input: '/w/app', description: null } })] }, ja).groups[0]!.rows[0]!;
     expect(row.ask).toEqual({ tool: 'ディレクトリの信頼', input: '/w/app' });
   });
 
-  it('許可の中身が届いていなければ、ターミナルに出ていると言う', () => {
+  it('許可の中身が到着していなければ、ターミナルに出ていると言う', () => {
     const row = presentHomeBand({ ...none, attention: [waiting('p', { reason: 'permission', permission: null })] }, ja).groups[0]!.rows[0]!;
     expect(row.ask ?? null).toBeNull();
     expect(row.text).toBe('許可を待っています（内容はターミナルに表示されています）');

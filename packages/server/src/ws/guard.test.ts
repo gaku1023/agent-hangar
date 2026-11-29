@@ -24,7 +24,7 @@ describe('upgrade の番人', () => {
   });
 
   it('握らない経路への upgrade 要求は切る', () => {
-    // upgrade を受けた時点でこの接続は HTTP 側の管理から外れるため、誰も引き取らないと相手が待ち続ける。
+    // upgrade を受けた時点でこの接続は HTTP 側の管理から外れるため、誰も引き取らないと接続先が待ち続ける。
     expect(upgrade('/nope')).toBe(true);
     expect(upgrade('/ws/other')).toBe(true);
     expect(upgrade(undefined)).toBe(true);

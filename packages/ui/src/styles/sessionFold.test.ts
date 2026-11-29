@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// セッション画面の右の列を畳むボタンの置き場所（2026-10-12、利用者が選んだ試作の A「列の頭の行」）。
+// セッション画面の右の列を折りたたむボタンの置き場所（2026-10-12、利用者が選んだ試作の A「列の頭の行」）。
 // タブの列を本体（.c-body）の 1 行目に入れ、右の列はその行から下端までを占める。
-// 列の上端の頭の行（.toc-slot-head）はタブの列と同じ高さで、右端に畳むボタンを置く。畳むと、同じ右上にタブの列の「目次 N」のバッジが出る。
+// 列の上端の頭の行（.toc-slot-head）はタブの列と同じ高さで、右端に折りたたむボタンを置く。折りたたむと、同じ右上にタブの列の「目次 N」のバッジが出る。
 // jsdom は配置を計算しないので、ここでは規則の形を押さえ、実際の位置は WebKit で撮って確かめる。
 const read = (f: string) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const css = read('./session.css') + read('./base.css');
@@ -22,7 +22,7 @@ describe('右の列の頭の行（session.css）', () => {
     expect(decl('.c-body[data-strip] > .tabs', 'grid-row')).toBe('1');
     expect(decl('.c-body[data-strip] > .c-main', 'grid-row')).toBe('2');
   });
-  it('右の列はタブの列の行から下端までを占め、畳んでいる間はタブの列が全幅にかかる', () => {
+  it('右の列はタブの列の行から下端までを占め、折りたたんでいる間はタブの列が全幅にかかる', () => {
     expect(decl('.c-body[data-strip] > .toc-slot', 'grid-row')).toBe('1 / -1');
     expect(decl('.c-body[data-strip] > .toc-slot', 'grid-column')).toBe('2');
     expect(decl('.c-body[data-strip] > .tabs', 'grid-column')).toBe('1');

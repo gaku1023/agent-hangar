@@ -16,12 +16,12 @@ import {
 
 /**
  * 週に 1 度の照合（.github/workflows/opencode-compat.yml）だけが HANGAR_LIVE_OPENCODE=1 を立てる。ふだんの npm test では飛ぶ。
- * 本物の opencode を、試しの置き場（XDG_*_HOME を一時ディレクトリへ）と空の環境で動かし、hangar が頼る形が残っているかを見る（docs/design.md「opencode との互換」）。
- * - --help：サブコマンドとフラグ（値を取るかも）が、最も新しい見本の help.txt と同じか。外のターミナルの横取りに使うフラグもここで見る。
+ * 本物の opencode を、試験用ディレクトリ（XDG_*_HOME を一時ディレクトリへ）と空の環境で動かし、hangar が頼る形が残っているかを見る（docs/design.md「opencode との互換」）。
+ * - --help：サブコマンドとフラグ（値を取るかも）が、最も新しいサンプルの help.txt と同じか。外のターミナルの横取りに使うフラグもここで見る。
  * - serve：hangar が使う道（provider/opencode/client.ts）が、応答の形ごと残っているか。包みの読み方（client.ts、asks.ts、transcript/convert.ts）をそのまま通して確かめる。
  * - CLI の session export と import（同期とほかの PC での再開）が ID を保つか。
- * LLM は呼ばない。OpenAI 互換の模擬を手元に立て、決まった並びで道具を呼ばせる（opencodeHarness.ts）。
- * どれかが落ちたら、見本を採り直す合図である（npm run capture-opencode-fixtures）。版が新しいだけなら落とさない。
+ * LLM は呼ばない。OpenAI 互換の模擬をローカルに立て、決まった並びでツールを呼ばせる（opencodeHarness.ts）。
+ * どれかが落ちたら、サンプルを採り直す合図である（npm run capture-opencode-fixtures）。版が新しいだけなら落とさない。
  */
 const LIVE = process.env.HANGAR_LIVE_OPENCODE === '1';
 const CLI_TIMEOUT_MS = 60_000;
@@ -40,16 +40,16 @@ function systemOf(body: string): string {
 /** システムプロンプトへの追記の試しの文。 */
 const INSTRUCTION = 'Hangar live check: the instructions entry reached the model.';
 
-describe.skipIf(!LIVE)('いまの opencode と最も新しい見本', () => {
-  it('サブコマンドとフラグが、最も新しい見本の --help と同じ', () => {
+describe.skipIf(!LIVE)('いまの opencode と最も新しいサンプル', () => {
+  it('サブコマンドとフラグが、最も新しいサンプルの --help と同じ', () => {
     const f = newestOpencodeFixture();
-    expect(f, '見本がありません。npm run capture-opencode-fixtures で採ってください').not.toBeNull();
+    expect(f, 'サンプルがありません。npm run capture-opencode-fixtures で採ってください').not.toBeNull();
     const bin = opencodeBin();
     expect(bin, 'opencode が見つかりません').not.toBeNull();
     const env = opencodeProbeEnv(bin!);
     const version = opencodeVersionOf(captureOutputSync(bin!, ['--version'], { env, timeoutMs: CLI_TIMEOUT_MS }).stdout);
     const text = captureOutputSync(bin!, ['--help'], { env, timeoutMs: CLI_TIMEOUT_MS }).stdout;
-    console.log(`opencode ${version ?? '(版を読めない)'}（${judgeOpencodeVersion(version)}）、最も新しい見本 ${f!.version}`);
+    console.log(`opencode ${version ?? '(版を読めない)'}（${judgeOpencodeVersion(version)}）、最も新しいサンプル ${f!.version}`);
     const now = parseOpencodeHelp(text);
     const want = parseOpencodeHelp(readOpencodeFixture(f!, 'help.txt'))!;
     expect(now).not.toBeNull();
@@ -91,7 +91,7 @@ describe.skipIf(!LIVE)('いまの opencode と最も新しい見本', () => {
       if (serve) await stopLiveServe(serve);
       await llm?.close();
       await mcp?.close();
-      // 試しの会話と設定は、置き場ごと消える（利用者の置き場には書いていない）。
+      // 試しの会話と設定は、ディレクトリごと消える（利用者のディレクトリには書いていない）。
       if (world) fs.rmSync(world.root, { recursive: true, force: true });
     }, STEP_MS);
 
@@ -131,7 +131,7 @@ describe.skipIf(!LIVE)('いまの opencode と最も新しい見本', () => {
       sid = await client.createSession({ directory: world.repo });
       expect(sid).toMatch(/^ses_/);
       await tap!.waitFor(of('session.created'));
-      // 差し込んだだけでは出来事は流れない。モデルまで届いたかは、次のターンの要求の本文で見る。
+      // 差し込んだだけでは出来事は流れない。モデルまで到達したかは、次のターンの要求の本文で見る。
       await client.putInstruction(sid, 'hangar', INSTRUCTION);
     }, STEP_MS);
 
@@ -178,11 +178,11 @@ describe.skipIf(!LIVE)('いまの opencode と最も新しい見本', () => {
       expect(await client.permissionRequests(world.repo)).toEqual([]);
       expect(await client.forms(world.repo)).toEqual([]);
 
-      // 本文の写し（transcript/source.ts）が契機にする出来事。
+      // 本文のコピー（transcript/source.ts）が契機にする出来事。
       for (const t of ['session.step.ended', 'session.text.ended', 'session.usage.updated']) await tap!.waitFor(of(t));
-      // 差し込んだ追記が、システムプロンプトの `<context key="hangar">` としてモデルまで届く。
+      // 差し込んだ追記が、システムプロンプトの `<context key="hangar">` としてモデルまで到達する。
       expect(llm.chats.some((b) => systemOf(b).includes(`<context key="hangar">\n${INSTRUCTION}\n</context>`))).toBe(true);
-      // Code Mode の execute の中から hangar の MCP の道具を呼べる。
+      // Code Mode の execute の中から hangar の MCP のツールを呼べる。
       expect(mcp.calls.map((c) => c.name)).toContain('set_turn_intent');
     }, STEP_MS * 2);
 
@@ -207,7 +207,7 @@ describe.skipIf(!LIVE)('いまの opencode と最も新しい見本', () => {
       expect(events).toContainEqual(expect.objectContaining({ kind: 'system', subtype: 'idle' }));
       const calls = events.flatMap((e) => (e.kind === 'tool_call' ? [e.name] : []));
       for (const name of ['Bash', 'mcp__hangar__set_turn_intent', 'Write', 'Edit', 'Read', 'AskUserQuestion']) expect(calls, name).toContain(name);
-      // 道具の引数の名前が変わると、opencode が道具の呼び出しを断る。
+      // ツールの引数の名前が変わると、opencode がツールの呼び出しを断る。
       expect(events.filter((e) => e.kind === 'tool_result' && e.isError)).toEqual([]);
       expect(fs.readFileSync(path.join(world.repo, 'notes.txt'), 'utf8')).toBe('alpha\ngamma\n');
     }, STEP_MS);

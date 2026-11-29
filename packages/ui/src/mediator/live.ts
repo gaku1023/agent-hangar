@@ -4,17 +4,17 @@ import type { Effect, State, Step } from './types.ts';
 /**
  * live 領域：入力待ちの知らせ。
  * 入力待ちのセッションの一覧は、ストアから読む（store.ts の waitingSessionIds）。
- * live.update はプロバイダの id で届くので、hangar のセッションへの引き当てはストアが済ませている。
+ * live.update はプロバイダの id で到着するので、hangar のセッションへの引き当てはストアが済ませている。
  * ストアが変わるたびに呼ばれ、前に見た顔ぶれ（waitingSeen）と違うときだけ動く。並びの順だけが変わっても動かない。
  * 新たに入力待ちになったものを右下のカードに積み、通知の効果を出す。
  * 解けたものはカードから下げる。
  * 数が変わったら、バッジの効果を出す。バッジの数は入力待ちの数に未読の合計（store.ts の unreadTotal、設定 unreadBadge が切なら 0）を足したものである。
  *
- * 問いの文は、入力待ちより少し遅れて届くことがある（hook の台本や本文の索引が後になる）。
- * 問いの文なしで知らせたもの（waitingBare）に問いの文が届いたら、同じセッションの通知の効果をもう一度出す。
+ * 問いの文は、入力待ちより少し遅れて到着することがある（hook のスクリプトや本文の索引が後になる）。
+ * 問いの文なしで知らせたもの（waitingBare）に問いの文が到着したら、同じセッションの通知の効果をもう一度出す。
  * 通知の数を 1 回にまとめるのは Rust 側である。
- * macOS と Windows は同じ識別子（タグ）の通知を置き換えるが、置き換えのたびにバナーと音を出し直すので、Rust 側は問いの文の無い通知を少し預かる（notify::hold）。
- * 預かっている間に 2 回目が届けば問いの文の通知を 1 回だけ出し、預かりの時間を過ぎてから届いた 2 回目は出し直さない。
+ * macOS と Windows は同じ識別子（タグ）の通知を置き換えるが、置き換えのたびにバナーと音を出し直すので、Rust 側は問いの文の無い通知を少し保留する（notify::hold）。
+ * 保留している間に 2 回目が到着すれば問いの文の通知を 1 回だけ出し、保留の時間を過ぎてから到着した 2 回目は出し直さない。
  * ブラウザは同じ tag の通知を黙って置き換える。
  * ページは待つ時計（timer）を持たない。ページの時計は、ウィンドウを最小化すると絞られるからである。
  *
@@ -51,7 +51,7 @@ export function liveStep(state: State, store: Store): Step {
   const open = state.screen.name === 'session' ? state.screen.id : null;
   const kept = state.waitingToasts.filter((id) => now.has(id));
   const waitingToasts = [...kept, ...added.filter((id) => id !== open)];
-  // 通知しなかったものは、問いの文が遅れて届いても書き換えない。
+  // 通知しなかったものは、問いの文が遅れて到着しても書き換えない。
   const waitingBare = [...state.waitingBare.filter((id) => now.has(id) && !asked(id)), ...told.filter((id) => !asked(id))];
   // ウィンドウが背面にあれば、開いているセッションも見えていない。
   // 通知を出すかどうかは、ランタイムと Rust 側がウィンドウの様子と設定を見て決める。
@@ -82,7 +82,7 @@ const sameList = (a: string[], b: string[]) => a.length === b.length && a.every(
 
 /**
  * 残す値は、まだ引き当てていない前の鍵と、いまの入力待ちの鍵である。
- * 前の鍵も残すのは、起動の直後でストアがまだ空か、セッションの動きがまだ届いていない間に、前の鍵を消してしまわないためである。
+ * 前の鍵も残すのは、起動の直後でストアがまだ空か、セッションの動きがまだ到着していない間に、前の鍵を消してしまわないためである。
  */
 function saveKeys(carried: string[], keys: string[]): Effect {
   return { kind: 'storage.save', key: WAITING_NOTIFIED_KEY, value: [...carried, ...keys] };

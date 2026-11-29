@@ -75,7 +75,7 @@ describe('失敗の種類', () => {
 });
 
 describe('種類ごとの文', () => {
-  it('サーバが起きない：Node の確認の命令を添え、置き場の名前を文に入れる', () => {
+  it('サーバが起動しない：Node の確認の命令を添え、ディレクトリ名を文に入れる', () => {
     const v = view('server-exited', { home: '~/h' });
     expect(v.title).toBe('サーバーを起動できませんでした');
     expect(v.what).toContain('~/h');
@@ -136,18 +136,18 @@ describe('種類ごとの文', () => {
     const v = view('db-too-old', { params: { file: '~/My Data/hangar.db', found: 6, baseline: 10 } });
     expect(v.command).toBe("mv ~/'My Data/hangar.db' ~/'My Data/hangar-v6.db'");
   });
-  it('DB が古いとき、ファイルが渡されなければ置き場の hangar.db を指す', () => {
+  it('DB が古いとき、ファイルが渡されなければディレクトリの hangar.db を指す', () => {
     const v = view('db-too-old', { home: '~/h', params: {} });
     expect(v.command).toBe('mv ~/h/hangar.db ~/h/hangar-old.db');
     expect(v.what).not.toContain('undefined');
     expect(v.what).not.toContain('NaN');
   });
-  it('DB の控えが取れない：置き場を確かめる命令を出す', () => {
+  it('DB の控えが取れない：ディレクトリを確かめる命令を出す', () => {
     const v = view('db-backup-failed', { params: { dir: '~/.agent-hangar/backups/db' } });
     expect(v.what).toContain('~/.agent-hangar/backups/db');
     expect(v.command).toBe('ls -la ~/.agent-hangar/backups/db');
   });
-  it('DB の控えの置き場が渡されなければ、置き場の backups/db を指す', () => {
+  it('DB の控えのディレクトリが渡されなければ、ディレクトリの backups/db を指す', () => {
     expect(view('db-backup-failed', { home: '~/h' }).command).toBe('ls -la ~/h/backups/db');
   });
   it('それ以外の失敗：命令は無く、詳細を読んで報告する手順を出す', () => {
@@ -166,11 +166,11 @@ describe('種類ごとの文', () => {
     const v = view('db-too-old', { os: 'Windows 11', sep: '\\', params: { file: '~\\.agent-hangar\\hangar.db', found: 6 } });
     expect(v.command).toBe('Move-Item -LiteralPath "$HOME\\.agent-hangar\\hangar.db" -Destination "$HOME\\.agent-hangar\\hangar-v6.db"');
   });
-  it('Windows では控えの置き場を Get-ChildItem で見る', () => {
+  it('Windows では控えのディレクトリを Get-ChildItem で見る', () => {
     const v = view('db-backup-failed', { os: 'Windows 11', sep: '\\', params: { dir: 'D:\\hangar data\\backups\\db' } });
     expect(v.command).toBe("Get-ChildItem -Force -LiteralPath 'D:\\hangar data\\backups\\db'");
   });
-  it('Windows でも、置き場が渡されなければ既定の置き場を $HOME から指す', () => {
+  it('Windows でも、ディレクトリが渡されなければ既定のディレクトリを $HOME から指す', () => {
     const v = view('db-backup-failed', { os: 'Windows 11', sep: '\\', home: '~\\.agent-hangar' });
     expect(v.command).toBe('Get-ChildItem -Force -LiteralPath "$HOME\\.agent-hangar\\backups\\db"');
   });
@@ -216,7 +216,7 @@ describe('種類ごとの文', () => {
 // Node のカード（利用者が選んだ形、2026-10-11。版の規則を Node-API に変えて 3 つに分けた、2026-10-13）。
 // 見つからない（node-missing）、版が古い（node-version-mismatch）、アーキテクチャが違う（node-arch-mismatch）で、見出しを分ける。
 // 何も無いときは一般の入れ方のコマンドを 1 つ出し、古い Node があるときは今の Node を置き換えない入れ方を先に出す。
-// どのカードにも「node を選ぶ…」（Windows は「node.exe を選ぶ…」）を出す。調べた場所と別の入れ方は畳んだ詳細に置く。
+// どのカードにも「node を選ぶ…」（Windows は「node.exe を選ぶ…」）を出す。調べた場所と別の入れ方は折りたたんだ詳細に置く。
 describe('Node のカード', () => {
   const need = { min: '22.14', napi: 10, arch: 'arm64' };
   const node = (kind: string, params: Record<string, string | number> = {}, extra: Partial<Info> = {}) =>
@@ -406,9 +406,9 @@ describe('Node のカード', () => {
 });
 
 describe('パスの区切り', () => {
-  // Windows では置き場が ~\.agent-hangar で届く。記録の場所が `\.agent-hangar/desktop.log` のように区切りを混ぜて出ていた。
+  // Windows ではディレクトリが ~\.agent-hangar で到達する。記録の場所が `\.agent-hangar/desktop.log` のように区切りを混ぜて出ていた。
   const win = { os: 'Windows 11', home: '~\\.agent-hangar', sep: '\\' };
-  it('記録の場所は、Rust 側が渡した区切りで置き場とつなぐ', () => {
+  it('記録の場所は、Rust 側が渡した区切りでディレクトリとつなぐ', () => {
     expect(view('other', win).labels.logAt).toBe('ログはこの PC の ~\\.agent-hangar\\desktop.log にあります');
     expect(view('other', { ...win, lang: 'en' }).labels.logAt).toBe('The log is at ~\\.agent-hangar\\desktop.log on this computer');
   });
@@ -416,7 +416,7 @@ describe('パスの区切り', () => {
     expect(view('other').labels.logAt).toBe('ログはこの PC の ~/.agent-hangar/desktop.log にあります');
     expect(view('other', { sep: 'x' }).labels.logAt).toBe('ログはこの PC の ~/.agent-hangar/desktop.log にあります');
   });
-  it('DB のファイルと控えの置き場の既定も、同じ区切りでつなぐ', () => {
+  it('DB のファイルと控えのディレクトリの既定も、同じ区切りでつなぐ', () => {
     const old = view('db-too-old', { ...win, params: { found: 6, baseline: 10 } });
     expect(old.what).toContain('~\\.agent-hangar\\hangar.db');
     expect(old.command).toContain('$HOME\\.agent-hangar\\hangar-v6.db');
@@ -426,7 +426,7 @@ describe('パスの区切り', () => {
     expect(backup.steps.join('\n')).toContain('backups\\db');
     expect(backup.steps.join('\n')).not.toContain('backups/db');
   });
-  it('サーバが渡した Windows のパスでも、隣の名前は同じ置き場に作る', () => {
+  it('サーバが渡した Windows のパスでも、隣の名前は同じディレクトリに作る', () => {
     const v = view('db-too-old', { ...win, params: { file: 'D:\\data\\hangar.db', found: 6 } });
     expect(v.command).toContain('D:\\data\\hangar-v6.db');
   });
@@ -487,7 +487,7 @@ describe('命令の引用（shellQuote）', () => {
   });
 });
 
-// カードの中の更新（起動に失敗する版を入れた人が、UI まで届かなくても新しいバージョンを受け取る口）。
+// カードの中の更新（起動に失敗する版を入れた人が、UI まで到達しなくても新しいバージョンを受け取る口）。
 // 語は UI の辞書（packages/shared の update.*）と同じものを使う。
 describe('カードの中の更新', () => {
   const cur = '0.2.0-rc.5';

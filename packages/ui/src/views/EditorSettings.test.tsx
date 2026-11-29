@@ -25,7 +25,7 @@ const withMissing = (over: Partial<EditorSettingsProps> = {}): EditorSettingsPro
 const toggle = () => screen.getByRole('button', { name: /^他のエディタ/ });
 
 describe('エディタの欄（試作の 1-1 の A）', () => {
-  it('開いたら候補を読み直し、選んでいる 1 本の行だけを出して、ほかの候補は数を添えたボタンに畳む', () => {
+  it('開いたら候補を読み直し、選んでいる 1 本の行だけを出して、ほかの候補は数を添えたボタンに折りたたむ', () => {
     const onAction = vi.fn();
     ui(withMissing(), onAction);
     expect(onAction).toHaveBeenCalledWith({ type: 'editors.load' });
@@ -35,12 +35,12 @@ describe('エディタの欄（試作の 1-1 の A）', () => {
     // 検出済みの数に任意のコマンドは数えない。
     expect(toggle()).toHaveTextContent('他のエディタ（検出済み 1 · 未検出 1）');
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-    // 何に使うかは見出しの横の ⓘ に畳む。見つかり方はラベルで読めるので、文では言わない。
+    // 何に使うかは見出しの横の ⓘ に折りたたむ。見つかり方はラベルで読めるので、文では言わない。
     expect(screen.queryByText(/検出状況/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'エディタの説明' }));
-    expect(screen.getByRole('dialog', { name: 'エディタの説明' })).toHaveTextContent('変更したファイルを該当の行から開くときに使います');
+    expect(screen.getByRole('dialog', { name: 'エディタの説明' })).toHaveTextContent('変更したファイルを該当の行から開く操作で使用します');
   });
-  it('畳みを開くと、検出済み（任意のコマンドを含む）が上、「未検出 n」の見出しの下に未検出が並び、見つかり方のラベルと場所を出す', () => {
+  it('折りたたみを開くと、検出済み（任意のコマンドを含む）が上、「未検出 n」の見出しの下に未検出が並び、見つかり方のラベルと場所を出す', () => {
     ui(withMissing());
     fireEvent.click(toggle());
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
@@ -70,7 +70,7 @@ describe('エディタの欄（試作の 1-1 の A）', () => {
     ui(props({ loading: true }));
     expect(toggle()).toHaveTextContent(/^他のエディタ$/);
   });
-  it('選んだ時点で保存して畳みを閉じ、前のエディタのパスは持ち越さない。テストは選んだ行にだけある', async () => {
+  it('選んだ時点で保存して折りたたみを閉じ、前のエディタのパスは持ち越さない。テストは選んだ行にだけある', async () => {
     const onAction = vi.fn();
     ui(props({ setting: { id: 'vscode', path: '/opt/code', fileCmd: '', dirCmd: '', terminal: 'none' } }), onAction);
     fireEvent.click(toggle());
@@ -84,7 +84,7 @@ describe('エディタの欄（試作の 1-1 の A）', () => {
     fireEvent.click(screen.getByRole('button', { name: '再確認' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'editors.load' });
   });
-  it('パスは畳んであり、開いて欄を出たら保存する', () => {
+  it('パスは折りたたんであり、開いて欄を出たら保存する', () => {
     const onAction = vi.fn();
     ui(props(), onAction);
     expect(screen.queryByLabelText(/VS Code のパス/)).toBeNull();
@@ -109,7 +109,7 @@ describe('エディタの欄（試作の 1-1 の A）', () => {
     ui(props({ test: { running: false, result: { tone: 'ok', text: '開きました' } } }));
     expect(screen.queryByRole('button', { name: 'エージェントで調査…' })).toBeNull();
   });
-  it('畳みを開いても、テストの答えは選んだ行のすぐ下にある', () => {
+  it('折りたたみを開いても、テストの答えは選んだ行のすぐ下にある', () => {
     ui(props({ test: { running: false, result: { tone: 'ok', text: '開きました' } } }), undefined, true);
     expect(screen.getByRole('radio', { name: /VS Code/ }).nextElementSibling).toBe(screen.getByRole('status'));
   });
@@ -121,7 +121,7 @@ describe('エディタの欄（試作の 1-1 の A）', () => {
 
 describe('任意のコマンド（試作の 1-4 の A）', () => {
   const custom = () => props({ name: null, setting: { id: 'custom', path: null, fileCmd: 'subl {path}:{line}', dirCmd: '', terminal: 'none' } });
-  it('見本は打つそばから変わり、{path} が無ければ言うだけで保存しない', () => {
+  it('サンプルは打つそばから変わり、{path} が無ければ言うだけで保存しない', () => {
     const onAction = vi.fn();
     ui(custom(), onAction);
     const preview = document.querySelector('.editor-preview')!;

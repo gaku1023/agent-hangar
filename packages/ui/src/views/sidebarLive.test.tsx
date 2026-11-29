@@ -13,7 +13,7 @@ import { initialStore, liveSessionIds, type Store } from '../store/store.ts';
 import { fakeMotionTokens } from '../test/motion.ts';
 import { moveId, nudgeId, Sidebar } from './Sidebar.tsx';
 import { sessionDto } from '../test/sessionDto.ts';
-// 前の版が DB に付けた名前（旧称）。表示がこれを出さないことを見るための見本で、文字コードで書く（noScratchWord.test.ts）。
+// 前の版が DB に付けた名前（旧称）。表示がこれを出さないことを見るためのサンプルで、文字コードで書く（noScratchWord.test.ts）。
 const LEGACY = '\u30b9\u30af\u30e9\u30c3\u30c1';
 
 
@@ -25,7 +25,7 @@ const at = (name: 'home' | 'projects') => ({ ...initialState(), screen: { name }
 
 describe('サイドバーの「動いている」の並び（presentShell）', () => {
   const store = storeWith([session('a', { live: 'idle' }), session('b', { live: 'busy' }), session('c', { live: 'waiting', lastActivityAt: NOW - 240_000 }), session('z', { live: null })]);
-  it('動いているセッションだけを並べる。入力待ちを上へ寄せない。終わったものは入れない', () => {
+  it('動いているセッションだけを並べる。入力待ちを上へまとめない。終わったものは入れない', () => {
     const live = liveOf(store, at('projects'));
     expect(live.rows.map((r) => r.id)).toEqual(['a', 'b', 'c']);
     expect(live.count).toBe(3);
@@ -121,7 +121,7 @@ describe('サイドバーの「実行中」をプロジェクトごとに分け�
     // グループを動かしたときに覚え直す位置は、止まった会話の位置も含めてグループの順に渡す。
     expect(live.groups.map((g) => g.seats)).toEqual([['a1', 'a2'], ['b1']]);
   });
-  it('グループは開いた形で出し、畳んだグループ（sidebarFolded）だけを閉じる。待っている行の数を持つ', () => {
+  it('グループは開いた形で出し、折りたたんだグループ（sidebarFolded）だけを閉じる。待っている行の数を持つ', () => {
     const live = grouped({ ...at('projects'), sidebarFolded: ['p1'] });
     expect(live.groups.map((g) => [g.key, g.open, g.waiting])).toEqual([['p2', true, 0], ['p1', false, 1], ['', true, 1]]);
   });
@@ -138,8 +138,8 @@ describe('サイドバーの「実行中」をプロジェクトごとに分け�
   });
 });
 
-describe('グループを畳む（sidebar.fold）', () => {
-  it('畳んだグループを状態に入れて localStorage に残し、開くと外す。同じ形なら何もしない', () => {
+describe('グループを折りたたむ（sidebar.fold）', () => {
+  it('折りたたんだグループを状態に入れて localStorage に残し、開くと外す。同じ形なら何もしない', () => {
     const fold = (state: ReturnType<typeof initialState>, key: string, open: boolean) => transition(state, initialStore(), { kind: 'action', action: { type: 'sidebar.fold', key, open } });
     const a = fold(initialState(), 'p1', false);
     expect(a.state.sidebarFolded).toEqual(['p1']);
@@ -168,9 +168,9 @@ describe('並びを覚える（sidebar.order）', () => {
   });
   // 動いているセッションが、この順（始めた順）でストアにある。
   const liveStore = (ids: string[]) => storeWith(ids.map((id, n) => session(id, { startedAt: NOW + n })));
-  // ストアが変わったと Mediator に届いた。
+  // ストアが変わったと Mediator に到着した。
   const appeared = (order: string[], ids: string[]) => transition({ ...initialState(), sidebarOrder: order }, liveStore(ids), { kind: 'store' });
-  it('初めて現れたセッションを、届いた順で並びの末尾に書き足し、保存する', () => {
+  it('初めて現れたセッションを、到着した順で並びの末尾に書き足し、保存する', () => {
     const r = appeared(['a'], ['c', 'a', 'b']);
     expect(r.state.sidebarOrder).toEqual(['a', 'c', 'b']);
     expect(r.effects).toContainEqual({ kind: 'storage.save', key: SIDEBAR_ORDER_KEY, value: ['a', 'c', 'b'] });
@@ -256,7 +256,7 @@ const liveOfIds = (ids: string[]): SideLiveProps => shaped(ids.map((id) => row(i
 const remount = (m: ReturnType<typeof mount>, ids: string[]) => m.rerender(<ActionRoot onAction={m.onAction}><Sidebar nav={[]} foot={[]} collapsed={false} live={liveOfIds(ids)} /></ActionRoot>);
 const linkOf = (id: string) => screen.getByRole('link', { name: new RegExp(`name-${id}`) });
 
-// 行の縦の位置。a・b・c を h（既定 30px、畳んだサイドバーは 26px）ずつ上から並べる。jsdom は配置を測らないので、ここで与える。
+// 行の縦の位置。a・b・c を h（既定 30px、折りたたんだサイドバーは 26px）ずつ上から並べる。jsdom は配置を測らないので、ここで与える。
 const placeRows = (h = 30, ids = ['a', 'b', 'c']) => {
   ids.forEach((id, i) => {
     const top = 100 + i * h;
@@ -472,7 +472,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
       expect(c.style.translate).toBe('');
     } finally { restore(); }
   });
-  it('畳んだサイドバー（26px の行）でも、行の間隔を測って同じに動く', () => {
+  it('折りたたんだサイドバー（26px の行）でも、行の間隔を測って同じに動く', () => {
     const { onAction } = mount(liveProps());
     placeRows(26);
     const [a, , c] = ['a', 'b', 'c'].map((id) => screen.getByRole('link', { name: new RegExp(`name-${id}`) })) as [HTMLElement, HTMLElement, HTMLElement];
@@ -623,7 +623,7 @@ describe('サイドバーの「実行中」の節（Sidebar）', () => {
       expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.order', ids: ['c', 'a', 'b'] });
     } finally { vi.useRealTimers(); restore(); }
   });
-  it('並べ替えの途中の Esc は、ほかの Esc の受け手（ウィンドウの捕捉と浮上、Root、ダイアログの枠）へ届かせない。並べ替えの外では届く', () => {
+  it('並べ替えの途中の Esc は、ほかの Esc の受け手（ウィンドウの捕捉と浮上、Root、ダイアログの枠）へ渡さない。並べ替えの外では渡される', () => {
     // Esc を受けるのは、ウィンドウの浮上の段の Root（overlay.close）、要素の上のダイアログの枠とポップオーバー、ウィンドウの捕捉の段の EditorMissing である。
     // サイドバーは掴んだときにウィンドウの捕捉の段へ付けるので、それより後に付いた捕捉と、浮上の段の受け手のすべてより先に受ける。
     const restore = fakeMotionTokens();
@@ -705,7 +705,7 @@ describe('「実行中」のグループ（Sidebar）', () => {
     const web = head('web').closest('[data-group]')!;
     expect([...web.querySelectorAll('a')].map((a) => a.dataset.id)).toEqual(['a', 'b']);
   });
-  it('見出しを押すと畳む手を出し、畳んだグループの見出しを押すと開く手を出す。畳んだグループの行は見せない', () => {
+  it('見出しを押すと折りたたむ手を出し、折りたたんだグループの見出しを押すと開く手を出す。折りたたんだグループの行は見せない', () => {
     const { onAction } = mount(three({ docs: { open: false } }));
     fireEvent.click(head('web'));
     expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.fold', key: 'web', open: false });
@@ -714,7 +714,7 @@ describe('「実行中」のグループ（Sidebar）', () => {
     expect(head('docs')).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('link', { name: /name-c/ })).toBeNull();
   });
-  it('畳んだグループに入力待ちがあれば、見出しに印を付け、読み上げにも待ちの数を添える。開いているときは付けない', () => {
+  it('折りたたんだグループに入力待ちがあれば、見出しに印を付け、読み上げにも待ちの数を添える。開いているときは付けない', () => {
     mount(three({ web: { open: false } }));
     expect(head('web')).toHaveAttribute('data-waiting', 'true');
     expect(head('web')).toHaveAccessibleName(/入力待ち 1/);
@@ -749,7 +749,7 @@ describe('「実行中」のグループ（Sidebar）', () => {
     fireEvent.keyDown(head('web'), { key: 'ArrowDown', altKey: true });
     expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.order', ids: ['b', 'x', 'a'] });
   });
-  it('見出しを掴んで動かすとグループごと浮き、ほかのグループはその高さ分よける。離すとグループの順を確定し、離したあとの click では畳まない', () => {
+  it('見出しを掴んで動かすとグループごと浮き、ほかのグループはその高さ分よける。離すとグループの順を確定し、離したあとの click では折りたたまない', () => {
     const { onAction } = mount(three());
     // web は 100〜190、docs は 190〜250、未分類は 250〜310。
     const boxes: Record<string, [number, number]> = { web: [100, 90], docs: [190, 60], '': [250, 60] };
@@ -772,7 +772,7 @@ describe('「実行中」のグループ（Sidebar）', () => {
     expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'sidebar.fold' }));
     expect(box('web')).not.toHaveAttribute('data-lift');
   });
-  it('背の高いグループも、背の低いグループの下へ動かせる。下へは下の端、上へは上の端が相手の真ん中を越えたら入れ替わる', () => {
+  it('背の高いグループも、背の低いグループの下へ動かせる。下へは下の端、上へは上の端が対象グループの真ん中を越えたら入れ替わる', () => {
     const { onAction } = mount(three());
     // web は行の多い背の高いグループ（100〜400）、docs（400〜460）と未分類（460〜520）は低い。
     const boxes: Record<string, [number, number]> = { web: [100, 300], docs: [400, 60], '': [460, 60] };
@@ -920,7 +920,7 @@ describe('サイドバーの「実行中」の見た目', () => {
     expect(base).toMatch(/\.side-live-scroll \{[^}]*overflow-y: auto/);
     expect(base).not.toContain('side-live-more');
   });
-  it('畳んだサイドバーではグループの見出しを出さず、畳んだグループの点も出す', () => {
+  it('折りたたんだサイドバーではグループの見出しを出さず、折りたたんだグループの点も出す', () => {
     expect(base).toMatch(/\[data-sidebar='collapsed'\] \.side-live-grp-h[^{]*\{ display: none; \}/);
     expect(base).toMatch(/\[data-sidebar='collapsed'\] \.side-live-grp-body\[hidden\] \{ display: block; \}/);
   });
@@ -928,7 +928,7 @@ describe('サイドバーの「実行中」の見た目', () => {
     expect(base).toMatch(/\.side-live-grp\[data-lift='held'\] \{[^}]*box-shadow: var\(--glass-drop\)/);
     expect(base).toMatch(/\.side-live-scroll\[data-sorting='true'\] \.side-live-grp \{[^}]*translate var\(--dur-fast\) var\(--ease-out\)/);
   });
-  it('畳んだサイドバーでは名前を出さず、点だけを並べる', () => {
+  it('折りたたんだサイドバーでは名前を出さず、点だけを並べる', () => {
     expect(base).toMatch(/\[data-sidebar='collapsed'\] \.side-live-name, [^{]*\{ display: none; \}/);
   });
   it('「実行中」の見出しと件数の形は残さない', () => {
@@ -976,7 +976,7 @@ describe('サイドバーの行の出入りの動き', () => {
     rerender(view([groupOf('p', [rowOf('a'), rowOf('b')])]));
     expect(flips(anims).map((a) => a.el.getAttribute('data-id'))).toEqual(['b']);
   }));
-  it('消えた行は倒れてから畳まれ、終わるまで操作を受けない', withMotion(async (anims) => {
+  it('消えた行は倒れてから折りたたまれ、終わるまで操作を受けない', withMotion(async (anims) => {
     const { container, rerender } = render(view([groupOf('p', [rowOf('a'), rowOf('b')])]));
     rerender(view([groupOf('p', [rowOf('a')])]));
     const row = container.querySelector('[data-id="b"]')!;

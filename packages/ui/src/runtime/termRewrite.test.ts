@@ -143,7 +143,7 @@ describe('createReplyRewrites', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('訳を待つ間は英語のままアイコンを wait で置き、届いたら印を残して 2 桁目から上書きする', async () => {
+  it('訳を待つ間は英語のままアイコンを wait で置き、到着したら印を残して 2 桁目から上書きする', async () => {
     const term = fakeTerm(screen(2));
     const seen: PlacedReply[][] = [];
     const t = api({ [A]: JA_A, [B]: JA_B });
@@ -216,7 +216,7 @@ describe('createReplyRewrites', () => {
     o.dispose();
   });
 
-  it('ドラッグの範囲が訳の行にかかっていれば、写し（英語）を画面に見えている訳に取り直す', () => {
+  it('ドラッグの範囲が訳の行にかかっていれば、コピー（英語）を画面に見えている訳に取り直す', () => {
     // 訳が 2 行に折り返る返答。
     const LONG = 'ビルドは5つのジョブすべてで通り、枝はマージできる状態になった。続けて横の欄の幅を変えた。';
     const term = fakeTerm(screen(2), 40);
@@ -232,11 +232,11 @@ describe('createReplyRewrites', () => {
     expect(term.copy(english, { start: { x: 0, y: 2 }, end: { x: 39, y: 5 } })).toBe(`${rows[2]!.slice(2)}${rows[3]!.slice(2)}\n\n${rows[5]!.slice(2)}`);
     // 行の途中から途中まで（逆向きのドラッグでも同じ）。
     expect(term.copy(english, { start: { x: 6, y: 2 }, end: { x: 4, y: 2 } })).toBe(rows[2]!.slice(4, 7));
-    // 訳の行にかからないドラッグ、ドラッグの無い写し、クリックだけは、写しのまま。
+    // 訳の行にかからないドラッグ、ドラッグの無いコピー、クリックだけは、コピーのまま。
     expect(term.copy('❯', { start: { x: 0, y: 8 }, end: { x: 3, y: 8 } })).toBe('❯');
     expect(term.copy(english, null)).toBe(english);
     expect(term.copy(english, { start: { x: 3, y: 2 }, end: { x: 3, y: 2 } })).toBe(english);
-    // 原文に戻した返答は写しのまま。
+    // 原文に戻した返答はコピーのまま。
     o.setOriginal(new Set([A, B]));
     expect(term.copy(english, { start: { x: 0, y: 2 }, end: { x: 39, y: 3 } })).toBe(english);
     o.dispose();
@@ -308,11 +308,11 @@ describe('createReplyRewrites', () => {
     expect(term.copy('⏺ The build passed on all five jobs, and the branch is')).toContain('The build');
   });
 
-  describe('訳が届いたときのにじみ', () => {
+  describe('訳が到着したときのにじみ', () => {
     const veils = (term: ReturnType<typeof fakeTerm>) => term.decos.filter((d) => d.box.veil !== undefined && !d.isDisposed).map((d) => [d.marker.line, d.box.x, d.box.veil]);
     const colored = (term: ReturnType<typeof fakeTerm>, line: number) => term.viewCode(line).some((s) => /(^|;)38;/.test(s ?? ''));
 
-    it('待っていた段落に訳が届くと、訳はふつうの色で書き、行ごとに遅らせた幕を重ねて、消え終わったら外す', async () => {
+    it('待っていた段落に訳が到着すると、訳はふつうの色で書き、行ごとに遅らせた幕を重ねて、消え終わったら外す', async () => {
       const term = fakeTerm(screen(2));
       const t = api({ [A]: JA_A });
       const o = createReplyRewrites(term, t, () => {}, { fade: true });
@@ -320,7 +320,7 @@ describe('createReplyRewrites', () => {
       t.settle();
       await vi.advanceTimersByTimeAsync(0);
       expect(term.now()[2]).toContain('ビルド');
-      // 文字の色は書き換えない（WebGL の文字の画像の置き場を溢れさせない）。
+      // 文字の色は書き換えない（WebGL の文字の画像のアトラスを溢れさせない）。
       expect(colored(term, 2)).toBe(false);
       expect(veils(term)).toEqual([[2, 2, 0], [3, 2, FADE_STAGGER_MS]]);
       const paints = term.paints;
@@ -335,7 +335,7 @@ describe('createReplyRewrites', () => {
       o.dispose();
     });
 
-    it('初めて見えた時に訳が手元にあれば（会話を開いた、先に訳しておいた段落へスクロールした）、にじませない', () => {
+    it('初めて見えた時に訳がこの PCにあれば（会話を開いた、先に訳しておいた段落へスクロールした）、にじませない', () => {
       const term = fakeTerm(screen(2));
       const o = createReplyRewrites(term, api({ [A]: JA_A }, { cached: true }), () => {}, { fade: true });
       o.setReplies([A]);
@@ -392,7 +392,7 @@ describe('createReplyRewrites', () => {
       expect(term.now()[3]).toContain('Both reverse');
     });
 
-    it('待つ間は質問の文の幅に光を重ね、届いたら文の頭の桁から幕を重ねる', async () => {
+    it('待つ間は質問の文の幅に光を重ね、到着したら文の頭の桁から幕を重ねる', async () => {
       const term = fakeTerm(card(), 90);
       term.setStyle(7, 5, '38;5;246');
       const t = api({ [D]: JD });

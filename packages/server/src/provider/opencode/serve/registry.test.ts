@@ -15,7 +15,7 @@ describe('ServeRegistry', () => {
   beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-serve-reg-')); });
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-  it('pid と起動時刻を書き、消せる。置き場が無ければ作る', () => {
+  it('pid と起動時刻を書き、消せる。ディレクトリが無ければ作る', () => {
     const reg = new ServeRegistry(path.join(dir, 'opencode', 'serves.json'));
     expect(reg.list()).toEqual([]);
     reg.add({ sessionId: 's1', pid: 10, port: 4100, startedAt: 1000 });
@@ -33,7 +33,7 @@ describe('ServeRegistry', () => {
   });
 });
 
-// 本物のプロセスを起こして止める。macOS と Linux は ps で見てまとまりへ信号を送り、Windows は PowerShell で見て taskkill で木ごと止める。
+// 本物のプロセスを起動して止める。macOS と Linux は ps で見てまとまりへ信号を送り、Windows は PowerShell で見て taskkill で木ごと止める。
 describe('sweepLeftoverServes', () => {
   let dir: string;
   const pids: number[] = [];

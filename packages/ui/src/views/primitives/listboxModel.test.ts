@@ -64,7 +64,7 @@ describe('place', () => {
   it('end に揃えると右端を顔の右端に合わせる', () => {
     expect(place({ top: 100, bottom: 128, left: 700, width: 90 }, 100, viewport, { minWidth: 220, align: 'end' }).left).toBe(570);
   });
-  it('ウィンドウからはみ出さないよう、左右に 8px を残して寄せる', () => {
+  it('ウィンドウからはみ出さないよう、左右に 8px を残して収める', () => {
     expect(place({ top: 100, bottom: 128, left: 900, width: 90 }, 100, viewport, { minWidth: 300 }).left).toBe(692);
     expect(place({ top: 100, bottom: 128, left: 2, width: 90 }, 100, viewport, { minWidth: 300, align: 'end' }).left).toBe(8);
   });

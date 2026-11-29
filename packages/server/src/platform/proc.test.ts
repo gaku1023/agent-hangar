@@ -43,7 +43,7 @@ describe('startTimeOf（偽の実行）', () => {
     expect(startTimeOf(6196, 'win32', () => ({ status: 0, stdout: 'Get-Process : ...' }))).toBeNull();
     expect(startTimeOf(6196, 'darwin', () => ({ status: 1, stdout: '' }))).toBeNull();
   });
-  it('整数でない pid は、何も起こさずに null', () => {
+  it('整数でない pid は、何も起動せずに null', () => {
     let called = false;
     const run: ProcRun = () => { called = true; return { status: 0, stdout: '1' }; };
     expect(startTimeOf(1.5, 'win32', run)).toBeNull();
@@ -82,7 +82,7 @@ describe('startTimeOf の聞き直し（偽の実行）', () => {
     expect(startTimeOf(6196, 'win32', run)).toBeNull();
     expect(calls).toHaveLength(2);
   });
-  // 居ない、読めない答えが返った、起こせなかった、はどれも聞き直しても変わらない。止めた後の確かめが 2 倍かかるだけになる。
+  // 居ない、読めない答えが返った、起動できなかった、はどれも聞き直しても変わらない。止めた後の確かめが 2 倍かかるだけになる。
   it('一度目が締め切り以外で失敗したら、二度目なら読めるとしても聞き直さずに null', () => {
     for (const first of [{ status: 1, stdout: '' }, { status: 0, stdout: 'Get-Process : ...' }, { status: null, stdout: '', timedOut: false }]) {
       const { run, calls } = answers(first);
@@ -123,7 +123,7 @@ describe('spawnRun（実物の実行）', () => {
     const r = spawnRun(10_000)(process.execPath, ['-e', 'process.stdout.write("out"); process.stderr.write("err"); process.exitCode = 3']);
     expect(r).toEqual({ status: 3, stdout: 'out', stderr: 'err', timedOut: false });
   });
-  it('起こせなければ status は null だが、締め切りではない', () => {
+  it('起動できなければ status は null だが、締め切りではない', () => {
     const r = spawnRun(10_000)('hangar-no-such-command', []);
     expect(r.status).toBeNull();
     expect(r.timedOut).toBe(false);
@@ -133,7 +133,7 @@ describe('spawnRun（実物の実行）', () => {
 describe('実物のプロセス', () => {
   // 聞き直しまで含めると、起動時刻の 1 回の読み取りは最悪 20 秒かかる。その後に止めて、もう 2 回読むので、既定の 20 秒では足りない。
   it('起動時刻を読み、止めて終わるまで待つ', async () => {
-    // 起動時刻は秒に切り下げて返るので、起こす前の時刻も秒に切り下げて比べる。
+    // 起動時刻は秒に切り下げて返るので、起動する前の時刻も秒に切り下げて比べる。
     const before = Math.floor(Date.now() / 1000) * 1000;
     const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
     const pid = child.pid!;
@@ -143,7 +143,7 @@ describe('実物のプロセス', () => {
       const probe = probeStartTime(pid);
       expect(probe.value, JSON.stringify(probe.tries)).not.toBeNull();
       const started = probe.value;
-      // 起こす前から読み終わるまでの間に収まる。読み取りにかかった時間に左右されないよう、今の時刻との差では比べない。
+      // 起動する前から読み終わるまでの間に収まる。読み取りにかかった時間に左右されないよう、今の時刻との差では比べない。
       // ps の lstart は起動からの経過で求めるので、壁時計と数秒ずれることがある。その分の幅を持たせる。
       const at = parseStartTime(started!)!;
       expect(at).toBeGreaterThanOrEqual(before - 5000);
@@ -172,7 +172,7 @@ describe('bootedAt', () => {
 });
 
 describe('startTimesWin（偽の実行）', () => {
-  // WMI の CreationDate は、手元の時刻と UTC からの分の差を書いた DMTF の文字列で返る（2026-11-09 実測）。
+  // WMI の CreationDate は、ローカルの時刻と UTC からの分の差を書いた DMTF の文字列で返る（2026-11-09 実測）。
   it('pid をまとめて 1 回の PowerShell で聞き、DMTF の文字列を UTC の 100 ナノ秒単位の整数に読む', async () => {
     const calls: string[][] = [];
     const run = async (file: string, args: string[]) => {
@@ -194,7 +194,7 @@ describe('startTimesWin（偽の実行）', () => {
     const got = await startTimesWin([5], async () => ({ status: 0, stdout: '5 \r\n7 20261109171915.590147+540\r\n5 20261109171915.590147\r\nnoise\r\n' }));
     expect(got.size).toBe(0);
   });
-  it('整数でない pid は聞かない。聞くものが無ければ起こさない', async () => {
+  it('整数でない pid は聞かない。聞くものが無ければ起動しない', async () => {
     let n = 0;
     const got = await startTimesWin([0, -1, 1.5], async () => { n++; return { status: 0, stdout: '' }; });
     expect(got.size).toBe(0);

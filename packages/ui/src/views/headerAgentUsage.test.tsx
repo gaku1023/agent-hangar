@@ -36,7 +36,7 @@ describe('ヘッダの使用量の頭のラベル（U1）', () => {
 });
 
 describe('ヘッダの 5 時間の計器', () => {
-  it('週だけが届いたら 5 時間の計器を出さない。止まっている間は出す', () => {
+  it('週だけが到着したら 5 時間の計器を出さない。止まっている間は出す', () => {
     const { container, rerender } = render(header({ ...base, fiveHour: null }));
     expect(container.querySelector('[aria-label="5 時間の使用率"]')).toBeNull();
     expect(container.querySelector('[aria-label="週の使用率"]')).not.toBeNull();

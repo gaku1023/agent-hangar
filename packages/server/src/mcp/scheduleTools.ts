@@ -7,8 +7,8 @@ import { parseSpec } from '../schedule/timing.ts';
 import { accountNamed, projectIdOf, ToolError, type ToolContext, type ToolDeps } from './tools.ts';
 
 /**
- * 予定の MCP の道具（#549）。作る、変える、止める（enabled: false）までで、消す道具は持たない。
- * 消すと履歴ごと戻せないので、画面だけに置く（mcp/toolClasses.ts）。セッション別の URL では、そのプロジェクトの予定にだけ届く。
+ * 予定の MCP のツール（#549）。作る、変える、止める（enabled: false）までで、消すツールは持たない。
+ * 消すと履歴ごと戻せないので、画面だけに置く（mcp/toolClasses.ts）。セッション別の URL では、そのプロジェクトの予定にだけ作用する。
  */
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v : undefined);
 
@@ -71,7 +71,7 @@ export function targetArg(deps: ToolDeps, ctx: ToolContext, args: Record<string,
   return { target, projectId: target.projectId };
 }
 
-/** MessageError を道具の断りにする。 */
+/** MessageError をツールの断りにする。 */
 function guarded<T>(f: () => T): T {
   try {
     return f();
@@ -103,7 +103,7 @@ export function updateScheduleTool(deps: ToolDeps, ctx: ToolContext, args: Recor
     const names = namesOf(deps);
     const cur = getSchedule(deps.db, deps.deviceId, id, names);
     if (!cur) throw new ToolError(msg('schedules.error.notFound', { id }));
-    // 宛先か起動の項目が渡されたら宛先を組み直す。新しい会話の予定の項目は、渡されなかったものを引き継ぐ。
+    // 宛先か起動の項目が渡されたら宛先を再構成する。新しい会話の予定の項目は、渡されなかったものを引き継ぐ。
     const touched = str(args.session_id) || str(args.project_id) || args.scratch !== undefined || hasLaunchArgs(args);
     const moved = touched ? targetArg(deps, ctx, args, cur.target.kind === 'new' ? cur.target : { kind: 'new', projectId: cur.projectId }) : null;
     return updateSchedule(deps.db, id, {

@@ -9,10 +9,10 @@ import { usePresence } from './primitives/usePresence.ts';
 
 /**
  * 起動前の準備の見せ方（docs/design.md「起動前の準備」、試作 s5-launch-prep の案 1）。新しいセッションのダイアログの本文の末尾に置く 3 つの箱。
- * どれも出るときは高さを 0 から伸ばし（growIn）、消えるときは高さを畳んでから外れる（collapseOut）。畳む間は前の中身のまま描き、読み上げからは外す。
+ * どれも出るときは高さを 0 から伸ばし（growIn）、消えるときは高さを折りたたんでから外れる（collapseOut）。折りたたむ間は前の中身のまま描き、読み上げからは外す。
  */
 
-/** 伸びて入り、畳んで出る箱の出入り。open の向きが変わった描画でだけ動かす。 */
+/** 伸びて入り、折りたたんで出る箱の出入り。open の向きが変わった描画でだけ動かす。 */
 function useGrow<E extends HTMLElement>(open: boolean) {
   const p = usePresence<E>(open, (el) => (motionOn(el) ? collapseOut(el) : null));
   useLayoutEffect(() => {
@@ -23,7 +23,7 @@ function useGrow<E extends HTMLElement>(open: boolean) {
   return p;
 }
 
-/** 畳む間も中身を読めるように、最後に渡されたものを控えておく。 */
+/** 折りたたむ間も中身を読めるように、最後に渡されたものを控えておく。 */
 function useLast<T>(value: T | null): T | null {
   const last = useRef(value);
   if (value !== null) last.current = value;

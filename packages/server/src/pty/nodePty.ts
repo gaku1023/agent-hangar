@@ -35,7 +35,7 @@ function destroyConin(a: ConptyAgent): void {
 }
 
 /**
- * Windows の pty の pseudoconsole を閉じ、conout の Worker と入力の pipe を放す。node-pty の kill のうち、補助のプロセスを起こす所だけを抜いたもの。
+ * Windows の pty の pseudoconsole を閉じ、conout の Worker と入力の pipe を放す。node-pty の kill のうち、補助のプロセスを起動する所だけを抜いたもの。
  * native の kill は ClosePseudoConsole と pipe の後始末をする。conhost が終わり、つながっている子も終わる。
  * conout の Worker は dispose の 1 秒後に terminate される（出力を流し切るための node-pty の待ち）。
  * 入力の pipe は pseudoconsole を閉じた後に閉じる（destroyConin）。
@@ -46,7 +46,7 @@ export function releaseConpty(p: unknown): boolean {
   if (!a) return false;
   const native = a._ptyNative;
   // 閉じた pseudoconsole の handle を、待ちの後に落ちる node-pty の kill がもう一度閉じないよう、この pty の native の kill だけを空にする。
-  // 子が生きている間は native の表に baton が残るので、そのまま呼ぶと同じ handle に ClosePseudoConsole が 2 回届く。
+  // 子が生きている間は native の表に baton が残るので、そのまま呼ぶと同じ handle に ClosePseudoConsole が 2 回到達する。
   // ほかの呼び出し（resize など）は元の native へそのまま通す。
   a._ptyNative = Object.assign(Object.create(native) as ConptyAgent['_ptyNative'], { kill: () => {} });
   try { native.kill(a._pty, a._useConptyDll); } catch { /* 既に閉じている */ }
@@ -69,7 +69,7 @@ export function disposeAfterExit(p: unknown): void {
 
 /**
  * Windows で、子が本当に終わったときにだけ markExited を呼ぶようにする。返す関数は node-pty の 'exit' で呼ぶ。
- * node-pty の 'exit' は、出力の socket が閉じたことから出る。解放（releaseConpty）で conout の Worker を放すと、その 1 秒後に socket が閉じ、子が生きていても 'exit' が届く。
+ * node-pty の 'exit' は、出力の socket が閉じたことから出る。解放（releaseConpty）で conout の Worker を放すと、その 1 秒後に socket が閉じ、子が生きていても 'exit' が到着する。
  * 最初の出力より前に閉じると、pseudoconsole を閉じても conhost と子（tmux attach）が終わらないことがまれにある。
  * これを終わりとみなすと、close.ts の待ちの後に子を止める手が取り消され、attach と conhost が残る。
  * 子の終わりは、native の終了の知らせ（WindowsPtyAgent._$onProcessExit。終了コードを _exitCode に置く）だけが確かなので、そこに差し込む。
@@ -91,7 +91,7 @@ export function trackConptyExit(p: unknown, markExited: () => void): () => void 
 export const nodePtySpawn: PtySpawn = (file, args, opts) => {
   const p = pty.spawn(file, args, { name: opts.name, cols: opts.cols, rows: opts.rows, cwd: opts.cwd, env: opts.env as Record<string, string> });
   const win = process.platform === 'win32';
-  // Windows の kill は補助のプロセスを起こすので、閉じ方を close.ts に任せる。つないだ後なら、pseudoconsole と conout の Worker を直に放す。
+  // Windows の kill は補助のプロセスを起動するので、閉じ方を close.ts に任せる。つないだ後なら、pseudoconsole と conout の Worker を直に放す。
   // node-pty 1.2 の Windows の pid は、子を pseudoconsole につないだ後で決まる。spawn の直後に写さず、閉じる時に読む。
   const closer = createPtyCloser({ pid: () => p.pid, hardKill: () => p.kill(), killPid: (pid) => process.kill(pid), release: () => releaseConpty(p) });
   let closed = false;
@@ -109,7 +109,7 @@ export const nodePtySpawn: PtySpawn = (file, args, opts) => {
     // 閉じた後の書き込みは捨てる。Windows で pseudoconsole を閉じた後に書くと、入力の pipe が閉じていて投げうる。
     write: (d) => { if (!closed) p.write(d); },
     // 子が終わった後の resize は投げる（Unix は ioctl の EBADF、Windows は "Cannot resize a pty that has already exited"）。
-    // 大きさの知らせは WebSocket の受け口から届くので、投げるとサーバごと落ちる。終わった端末の大きさは要らないので捨てる。
+    // 大きさの知らせは WebSocket の受け口から到着するので、投げるとサーバごと落ちる。終わった端末の大きさは要らないので捨てる。
     resize: (c, r) => { try { p.resize(c, r); } catch { /* 終わっている */ } },
     kill: () => { closed = true; closer.close(); },
   };

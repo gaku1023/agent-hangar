@@ -72,7 +72,7 @@ describe('NewSessionScreen の Codex', () => {
     expect(chipOf('エージェント')).toBeNull();
   });
 
-  it('Codex を選ぶとアカウントと権限モードの段が畳まれ、詳しい設定が権限、モデル、推論の強さに変わる。一覧は PC ごとに問い合わせる', async () => {
+  it('Codex を選ぶとアカウントと権限モードの段が折りたたまれ、詳しい設定が権限、モデル、推論の強さに変わる。一覧は PC ごとに問い合わせる', async () => {
     const { asker } = await setup();
     pick('プロジェクト', /project-a/);
     pick('エージェント', /Codex/);

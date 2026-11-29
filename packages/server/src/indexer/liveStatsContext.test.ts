@@ -86,8 +86,8 @@ describe('IndexerService の contextSizeOf', () => {
     expect(stats(db)).toEqual({ model: 'mock/mock', context_used: 12, context_size: 200, cost_usd: 0 });
   });
 
-  // スマホの一覧（boot/mobile.ts の FEED_TABLES）は session_live_stats を見ない。使用量の変化は、束を書いた後の sessions の名指しで届く（計画の F1）。
-  it('使用量を書いた束の後に sessions の行を名指しする（スマホの一覧の組み直しの契機）', async () => {
+  // スマホの一覧（boot/mobile.ts の FEED_TABLES）は session_live_stats を見ない。使用量の変化は、束を書いた後の sessions の名指しで到着する（計画の F1）。
+  it('使用量を書いた束の後に sessions の行を名指しする（スマホの一覧の再構成の契機）', async () => {
     const seen: RowChange[] = [];
     const off = onRowChange((c) => { if (c.db === db) seen.push(c); });
     try {

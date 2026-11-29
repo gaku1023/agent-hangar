@@ -5,7 +5,7 @@ import { applyHeadlessPage, initialStore, type Store } from '../store/store.ts';
 import { presentProject } from './project.ts';
 import { sessionDto } from '../test/sessionDto.ts';
 
-// 一覧の末尾に畳む非対話の会話（claude -p など）。件数は先に読み、行は読み込んだページの分だけ新しい順に持つ。
+// 一覧の末尾に折りたたむ非対話の会話（claude -p など）。件数は先に読み、行は読み込んだページの分だけ新しい順に持つ。
 
 const NOW = new Date(2026, 10, 18, 9, 0).getTime();
 const H = 3_600_000;

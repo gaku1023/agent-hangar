@@ -6,7 +6,7 @@ import { DbBackupError } from '../db/backup.ts';
 import { DbTooOldError } from '../db/open.ts';
 import { errorText } from '../i18n/message.ts';
 
-/** 置き場に書く、起動の失敗のファイルの名前。 */
+/** ディレクトリに書く、起動の失敗のファイルの名前。 */
 export const BOOT_ERROR_FILE = 'boot-error.json';
 
 /**
@@ -62,11 +62,11 @@ function bootLanguage(home: string): Language {
  * 起動に失敗した理由を `<home>/boot-error.json` に書く。書けたら true。
  * 一時のファイルへ書いてから改名するので、Rust 側が書きかけを読むことは無い。
  * 書けなくても投げない。呼び手は元の失敗の報告と終了コードを守らなければならず、書き込みの失敗がそれを隠してはならないからである。
- * 置き場がまだ無いうちの失敗（置き場を作る前に落ちたとき）でも書けるよう、置き場は作る。
+ * ディレクトリがまだ無いうちの失敗（ディレクトリを作る前に落ちたとき）でも書けるよう、ディレクトリは作る。
  */
 export function writeBootError(home: string, e: unknown): boolean {
   const file = bootErrorPath(home);
-  // 同じ置き場で同時に起きた 2 つのサーバが、互いの一時ファイルを壊さないよう PID を添える
+  // 同じディレクトリで同時に起きた 2 つのサーバが、互いの一時ファイルを壊さないよう PID を添える
   const tmp = `${file}.${process.pid}.tmp`;
   try {
     fs.mkdirSync(home, { recursive: true, mode: 0o700 });

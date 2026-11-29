@@ -7,25 +7,25 @@ import { OpencodeClient, formOf, permissionRequestOf, type OpencodeForm, type Op
 /**
  * opencode の状態の面（docs/design.md「opencode の状態」）。
  *
- * hangar の会話 1 つに serve が 1 本あり（serve/manager.ts）、その serve の出来事の流れ（`GET /api/event`、SSE）を読んで、実行中の一覧の写しを持つ。
+ * hangar の会話 1 つに serve が 1 本あり（serve/manager.ts）、その serve の出来事の流れ（`GET /api/event`、SSE）を読んで、実行中の一覧のコピーを持つ。
  * 流れだけに頼ると、切れている間の取りこぼしが直らない。そこで、つないだとき（つなぎ直しも）と kick のときは、
  * `GET /api/session/active`・`GET /api/permission/request`・`GET /api/form` で全体を取り直す。
- * 取り直しの答えが来るまでに届いた出来事は、答えの上にもう一度当てる（出来事は当て直しても同じ結果になる形だけを使う）。
+ * 取り直しの答えが来るまでに到着した出来事は、答えの上にもう一度当てる（出来事は当て直しても同じ結果になる形だけを使う）。
  *
- * 行は、serve を起こして会話を作った（track）ときから、止めた（untrack）か serve の pid が消えたときまで載る。
+ * 行は、serve を起動して会話を作った（track）ときから、止めた（untrack）か serve の pid が消えたときまで載る。
  * Claude の登録と同じく、休み（idle）の会話も載る。opencode の `/api/session/active` は動いている間の会話しか持たないので、そこから休みと作業中を分ける。
  * 許可と form が出ている間は入力待ち（waiting）で、許可なら waitingFor は permission（tool は `shell` など）、form なら question にする。
  * 行の pid は serve の pid で、isRunning もそれで答える（RunManager の stillRunning）。
  */
 
-/** 写しに載せる会話。serve は会話の serve（url、パスワード、pid）。 */
+/** コピーに載せる会話。serve は会話の serve（url、パスワード、pid）。 */
 export type OpencodeLiveTarget = { providerSessionId: string; cwd: string; serve: { url: string; password: string; pid: number } };
 
 /** つなぎ直すまでの間。切れるたびに次の値へ進み、最後の値で止まる。つながったら最初に戻す。 */
 export const OPENCODE_RECONNECT_DELAYS_MS: readonly number[] = [500, 1000, 2000, 5000];
 
 export type OpencodeLiveOptions = {
-  /** 足し付けの鎖（agent/liveHub.ts の LiveHub.enrich）。組み直すたびに通す。 */
+  /** 足し付けの鎖（agent/liveHub.ts の LiveHub.enrich）。再構成すたびに通す。 */
   enrich?: (live: LiveSessionDto[]) => LiveSessionDto[];
   /** serve の pid が生きているか。既定は OS に聞く。 */
   pidAlive?: (pid: number) => boolean;
@@ -43,7 +43,7 @@ export type OpencodeEventListener = (providerSessionId: string, type: string) =>
 
 /**
  * 失敗の文が「モデルの長さが足りない」ことを言っているか（docs/design.md「起動前の準備」）。
- * LM Studio が JIT で短く載せたモデルに、opencode の最初の一手（システムプロンプトと道具の定義）が収まらなかったときの文を見る。
+ * LM Studio が JIT で短く載せたモデルに、opencode の最初のステップ（システムプロンプトとツールの定義）が収まらなかったときの文を見る。
  */
 export function isContextShortError(message: string): boolean {
   return /greater than the context length|when context the overflows|context length of only|exceeds the (available )?context( size| length| window)|maximum context length/i.test(message);
@@ -71,11 +71,11 @@ type Conn = {
   ac: AbortController | null;
   retry: number;
   timer: ReturnType<typeof setTimeout> | null;
-  /** 取り直しの途中なら、その間に届いた出来事。取り直していなければ null。 */
+  /** 取り直しの途中なら、その間に到着した出来事。取り直していなければ null。 */
   syncing: Ev[] | null;
   /** 取り直しの途中にもう一度頼まれた。 */
   again: boolean;
-  /** subscribe へ流した許可の ID と、form の ID から道具の呼び出しの ID。 */
+  /** subscribe へ流した許可の ID と、form の ID からツールの呼び出しの ID。 */
   saidPerms: Set<string>;
   saidForms: Map<string, string>;
 };
@@ -102,7 +102,7 @@ export class OpencodeLive implements LiveSource, AskFeed {
     this.delays = o.reconnectDelaysMs?.length ? o.reconnectDelaysMs : OPENCODE_RECONNECT_DELAYS_MS;
   }
 
-  /** 会話を写しに載せる。動いていれば、その serve の流れを読み始める。同じ会話を載せ直したら、前の serve の流れは閉じる。 */
+  /** 会話をコピーに載せる。動いていれば、その serve の流れを読み始める。同じ会話を載せ直したら、前の serve の流れは閉じる。 */
   track(t: OpencodeLiveTarget): void {
     if (this.conns.has(t.providerSessionId)) this.drop(t.providerSessionId);
     const c: Conn = {
@@ -115,12 +115,12 @@ export class OpencodeLive implements LiveSource, AskFeed {
     if (this.started) this.connect(c);
   }
 
-  /** 会話を写しから外し、流れを閉じる。答えを待っていた問いは、答えたと流す（もう答えられない）。 */
+  /** 会話をコピーから外し、流れを閉じる。答えを待っていた問いは、答えたと流す（もう答えられない）。 */
   untrack(providerSessionId: string): void {
     if (this.drop(providerSessionId)) this.rebuild();
   }
 
-  /** いま答えを待っている許可と form（写しの持っているまま）と、答えを送る client。写しに無い会話は null。確認の面（answer.ts）が使う。 */
+  /** いま答えを待っている許可と form（コピーの持っているまま）と、答えを送る client。コピーに無い会話は null。確認の面（answer.ts）が使う。 */
   pendingOf(providerSessionId: string): { client: OpencodeClient; perms: OpencodePermissionRequest[]; forms: OpencodeForm[] } | null {
     const c = this.conns.get(providerSessionId);
     return c ? { client: c.client, perms: [...c.perms.values()], forms: [...c.forms.values()] } : null;
@@ -156,7 +156,7 @@ export class OpencodeLive implements LiveSource, AskFeed {
   /**
    * serve の出来事を 1 件ずつ受ける口。トランスクリプトの面（transcript/source.ts）が、本文を読み直す契機に使う。
    * providerSessionId は流れを読んでいる serve の会話（hangar の会話）で、出来事の data.sessionID（サブエージェントの会話のことがある）とは限らない。
-   * つないだとき（つなぎ直しも）は、流れの頭の `server.connected` が届く。
+   * つないだとき（つなぎ直しも）は、流れの頭の `server.connected` が到着する。
    */
   onEvent(cb: OpencodeEventListener): () => void {
     this.eventListeners.add(cb);
@@ -266,7 +266,7 @@ export class OpencodeLive implements LiveSource, AskFeed {
     c.timer = null;
   }
 
-  /** 会話を外す。外したら true。行の組み直しは呼び手が行う。 */
+  /** 会話を外す。外したら true。行の再構成しは呼び手が行う。 */
   private drop(providerSessionId: string): boolean {
     const c = this.conns.get(providerSessionId);
     if (!c) return false;
@@ -341,7 +341,7 @@ export class OpencodeLive implements LiveSource, AskFeed {
     return false;
   }
 
-  /** 全体を取り直す。答えの上に、待つ間に届いた出来事を当て直す。取り直せなければ、出来事で持っている状態のまま組み直す。 */
+  /** 全体を取り直す。答えの上に、待つ間に到着した出来事を当て直す。取り直せなければ、出来事で持っている状態のまま再構成す。 */
   private resync(c: Conn): void {
     if (c.syncing) { c.again = true; return; }
     const buffered: Ev[] = [];
@@ -362,7 +362,7 @@ export class OpencodeLive implements LiveSource, AskFeed {
       });
   }
 
-  /** 状態が変わったかもしれない。動きを決め直し、許可と問いを流し、行を組み直す。 */
+  /** 状態が変わったかもしれない。動きを決め直し、許可と問いを流し、行を再構成す。 */
   private update(c: Conn): void {
     const status: LiveStatus = c.perms.size || c.forms.size ? 'waiting' : c.running ? 'busy' : 'idle';
     if (status !== c.status) { c.status = status; c.statusAt = this.now(); }
@@ -391,7 +391,7 @@ export class OpencodeLive implements LiveSource, AskFeed {
     for (const cb of this.askListeners) cb(a);
   }
 
-  /** 行を組み直し、足し付けを通して、変わったときだけ差し替えて知らせる。 */
+  /** 行を再構成し、足し付けを通して、変わったときだけ差し替えて知らせる。 */
   private rebuild(): void {
     const rows = [...this.conns.values()].map((c) => rowOf(c)).sort((a, b) => a.sessionId.localeCompare(b.sessionId));
     const live = this.o.enrich ? this.o.enrich(rows) : rows;
@@ -403,7 +403,7 @@ export class OpencodeLive implements LiveSource, AskFeed {
   }
 }
 
-/** 写しの 1 行。名前は hangar の会話の名前を使うので持たない。待ちは許可を先に見せる。 */
+/** コピーの 1 行。名前は hangar の会話の名前を使うので持たない。待ちは許可を先に見せる。 */
 function rowOf(c: Conn): LiveSessionDto {
   const l: LiveSessionDto = { sessionId: c.t.providerSessionId, status: c.status, name: null, nameSource: null, cwd: c.t.cwd, pid: c.t.serve.pid, statusAt: c.statusAt, agent: 'opencode' };
   const perm = c.perms.values().next().value;

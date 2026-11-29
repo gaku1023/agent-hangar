@@ -26,7 +26,7 @@ const DEBOUNCE_MS = 2_000;
 /** 1 つのファイルの編集として返す呼び出しの上限。 */
 const MAX_EDITS = 50;
 
-/** 根の見つけ方の覚え。unsafe は持ち主の違いで git が断った場所、null は git のリポジトリではない。 */
+/** 根の見つけ方の覚え。unsafe は所有者の違いで git が断った場所、null は git のリポジトリではない。 */
 type Located = TreeLocation | { unsafe: string } | null;
 type TreeEntry = { tree: GitTreeDto; entries: StatusEntry[]; at: number };
 type SessionRow = { id: string; cwd: string; provider_session_id: string; has_local: number; has_transcript: number; main_path: string | null; locked: number };
@@ -37,7 +37,7 @@ export type GitServiceDeps = {
   live: () => LiveSessionDto[];
   /** 値が変わったときに配る（git.upsert）。 */
   broadcast: (git: GitDto) => void;
-  /** git を起こす口。git が見つからなければ null で、どのセッションも nogit にする。 */
+  /** git を起動する口。git が見つからなければ null で、どのセッションも nogit にする。 */
   exec: () => GitExec | null;
   now?: () => number;
   debounceMs?: number;
@@ -83,7 +83,7 @@ export class GitService {
     this.now = deps.now ?? Date.now;
   }
 
-  /** セッションの行（cwd、他の PC で動いているか、手元の本文があるか、本文の場所）。 */
+  /** セッションの行（cwd、他の PC で動いているか、ローカルの本文があるか、本文の場所）。 */
   private rows(ids: string[]): SessionRow[] {
     if (ids.length === 0) return [];
     const marks = ids.map(() => '?').join(',');
@@ -147,7 +147,7 @@ export class GitService {
     }
     const loc = exec ? await this.locate(cwd, exec) : null;
     if (!loc || !exec) return { session: { state: 'nogit', root: null, branch: null, worktree: null }, tree: null };
-    // 持ち主の違いで git が断った。git でないとはせず、断った場所を持たせる（画面が訳と許し方を言う）。
+    // 所有者の違いで git が断った。git でないとはせず、断った場所を持たせる（画面が訳と許し方を言う）。
     if ('unsafe' in loc) return { session: { state: 'unsafe', root: loc.unsafe, branch: hint.branch, worktree: null }, tree: null };
     const tree = await this.tree(loc, exec, maxAge ?? (this.isLive(row) ? LIVE_MAX_AGE_MS : IDLE_MAX_AGE_MS));
     // branch は本文の gitBranch だけにする。今のブランチ（tree.branch）で埋めると、git でなかった頃の終わったセッションに、そのときではないブランチが出る。
@@ -190,7 +190,7 @@ export class GitService {
   private async refresh(row: SessionRow): Promise<void> {
     const exec = this.deps.exec();
     if (!exec) return;
-    // 読み直す前の値と比べる。覚えは読み直しで書き替わるので、先に写しておく。
+    // 読み直す前の値と比べる。覚えは読み直しで書き替わるので、先にコピーしておく。
     const snapshot = new Map(this.trees);
     const r = await this.one(row, exec, 0);
     if (!r.tree) return;
@@ -269,7 +269,7 @@ export class GitService {
 
   /**
    * プロジェクトの作業ツリーと、git worktree で足した作業ツリー。
-   * フォルダがこの PC に無ければ missing、持ち主の違いで git が断れば unsafe を blocked に持たせる。
+   * フォルダがこの PC に無ければ missing、所有者の違いで git が断れば unsafe を blocked に持たせる。
    */
   async project(dir: string): Promise<ProjectGitDto> {
     if (!fs.existsSync(dir)) return { root: null, worktrees: [], blocked: { kind: 'missing' } };

@@ -24,7 +24,7 @@ describe('現れたセッションをプロジェクトに紐づける', () => {
   let started: boolean;
 
   beforeEach(() => {
-    // 置き場の比較は正規化した道で行うので、試験の道も同じ形にしておく（macOS の一時ディレクトリはリンクである）。
+    // ディレクトリの比較は正規化した道で行うので、試験の道も同じ形にしておく（macOS の一時ディレクトリはリンクである）。
     ws = normalizeDir(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-ws-'))));
     outside = normalizeDir(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-outside-'))));
     db = openDb(':memory:');
@@ -136,7 +136,7 @@ describe('現れたセッションをプロジェクトに紐づける', () => {
     expect(projectOf(s)).toBeNull();
   });
 
-  it('手元の本文だけを上げ手へ知らせる。他端末の写しは持ち主が上げる', () => {
+  it('ローカルの本文だけを上げ手へ知らせる。他端末のコピーは所有者が上げる', () => {
     const s = ensureSession(db, '11111111-1111-4111-8111-111111111117', outside, 'd');
     const h = handler();
     h(changed(s, { uuid: 'mine' }));
@@ -176,7 +176,7 @@ describe('現れたセッションをプロジェクトに紐づける', () => {
     expect(sent.filter((e) => e.type === 'toast' || e.type === 'transcript.appended')).toEqual([]);
   });
 
-  it('ワークスペース直下の新しいフォルダが、ほかの PC から届いたプロジェクトと同じ remote なら、作らずに結び付けて配る', () => {
+  it('ワークスペース直下の新しいフォルダが、ほかの PC から到着したプロジェクトと同じ remote なら、作らずに結び付けて配る', () => {
     const dir = path.join(ws, 'notes-app');
     fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
     fs.writeFileSync(path.join(dir, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:me/notes-app.git\n');

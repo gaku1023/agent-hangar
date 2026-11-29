@@ -28,7 +28,7 @@ const scene: Scene = {
   },
   async shoot(c) {
     const { e } = c;
-    // 見本のファイルとスキル。@ と / の候補に出る。
+    // サンプルのファイルとスキル。@ と / の候補に出る。
     const cwd = e.cwdOf[PROJECT]!;
     for (const [f, body] of [['notes.ts', 'export const notes = [];\n'], ['search.ts', 'export function search() {}\n'], ['storage.ts', 'export function save() {}\n']] as const) {
       fs.writeFileSync(path.join(cwd, 'src', f), body);
@@ -86,7 +86,7 @@ const scene: Scene = {
       await box.pressSequentially('の変更に、抜けがないか見てください。', { delay: 70 });
       await c.sleep(900);
 
-      // 台本は、入った本文そのもので選ぶ（偽の claude が起動の引数の末尾から読む）。
+      // スクリプトは、入った本文そのもので選ぶ（偽の claude が起動の引数の末尾から読む）。
       const prompt = (await box.inputValue()).trim();
       fs.writeFileSync(path.join(e.root, 'by-prompt.json'), JSON.stringify([{
         prompt,
@@ -105,7 +105,7 @@ const scene: Scene = {
       await page.locator('.xterm').first().waitFor();
       await c.sleep(1800);
       c.gate('new-session');
-      await c.until('new-session の台本', c.transcriptHas('空のメモを保存したときの扱い'), 40_000);
+      await c.until('new-session のスクリプト', c.transcriptHas('空のメモを保存したときの扱い'), 40_000);
       await c.sleep(2200);
       await rec.save('new-session');
     } catch (err) {
@@ -114,7 +114,7 @@ const scene: Scene = {
     } finally {
       await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
       await close();
-      // 起こしたセッションを止めて消す。後の場面のサイドバーに残さない。
+      // 起動したセッションを止めて消す。後の場面のサイドバーに残さない。
       const runs = (await api<Runs>(e, 'GET', '/runs').catch(() => ({ runs: [] }))).runs;
       for (const r of runs) {
         if (before.has(r.id)) continue;

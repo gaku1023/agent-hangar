@@ -57,7 +57,7 @@ describe('wake', () => {
     expect(launched[0]!.prompt).toContain('ci_done octo/demo#7');
     expect(getSessionState(db, 's-1')?.status ?? null).toBeNull();
     expect(getBinding(db, b.id)).toBeNull();
-    // もう一度届いても、結び付けが無いので何も起きない。
+    // もう一度到着しても、結び付けが無いので何も起きない。
     await d.handle([ev(b.id)]);
     await d.idle();
     expect(launched).toHaveLength(1);
@@ -169,7 +169,7 @@ describe('wake', () => {
     pause('s-2');
     pause('s-3');
     const { d, launched } = make();
-    // 閉じられた PR（マージなし）は、起こさずに消す。
+    // 閉じられた PR（マージなし）は、再開せずに消す。
     await d.handle([{ bindingId: closing.id, atStart: false, facts: { source: 'github', event: 'closed', repo: 'octo/demo', number: 7, receivedAt: now } }]);
     await d.idle();
     expect(launched).toEqual([]);
@@ -211,12 +211,12 @@ describe('merged wake that fails', () => {
     const { d, notices } = make({ launch: slow.launch });
     await d.handle([ev(b.id, { event: 'merged' })]);
     await flush();
-    // 起こしている最中は、後始末で消されない。
+    // 再開している最中は、後始末で消されない。
     expect(getBindingRow(db, b.id)).not.toBeNull();
     slow.release();
     await d.idle();
     expect(getSessionState(db, 's-1')?.status).toBe('paused');
-    // 起こせなかったことを、会話の名前を添えて知らせる。
+    // 再開できなかったことを、会話の名前を添えて知らせる。
     expect(notices).toEqual([`Couldn't wake "Retry work"`]);
     // 閉じた PR にはもう事実が来ないので、知らせたあとで消える。
     expect(getBindingRow(db, b.id)).toBeNull();
@@ -370,7 +370,7 @@ describe('send and new', () => {
     expect(getBinding(db, b.id)!.state).toBe('held');
     expect(runs(b.id)[0]).toMatchObject({ result: 'skipped', error: 'held:hourly' });
     expect(notices).toEqual([`Stopped after the hourly limit (${EVENT_HOURLY_MAX})`]);
-    // 止まったあとは、届いても動かない。
+    // 止まったあとは、到着しても動かない。
     await d.handle([ev(b.id, { event: 'comment' })]);
     await d.idle();
     expect(launched).toHaveLength(EVENT_HOURLY_MAX);
@@ -467,7 +467,7 @@ describe('send and new', () => {
     expect(launched.map((l) => l.target)).toEqual([{ kind: 'session', sessionId: 's-owner' }]);
     waits[0]!({ result: 'finished' });
     await d.idle();
-    // 持ち主が見つからない PR は、履歴に宛先なしを残す。
+    // 所有者が見つからない PR は、履歴に宛先なしを残す。
     await d.handle([ev(b.id, { event: 'review', number: 8 }), ev(b.id, { event: 'review', number: 99 })]);
     await d.idle();
     expect(launched).toHaveLength(1);
@@ -503,7 +503,7 @@ describe('webhook の後片付け', () => {
     pause();
     await d.handle([ev(b.id)]);
     await d.idle();
-    // handle の頭の 1 回と、起こして結び付けを消した 1 回。
+    // handle の頭の 1 回と、再開して結び付けを消した 1 回。
     expect(n).toBe(3);
   });
 

@@ -58,7 +58,7 @@ function presentPhone(p: PhoneStage): CloudPhoneProps {
 
 /**
  * PC の一覧。state の ok は Worker の一覧、fallback は Worker が古いか繋がらないので同期の表（共有テーブルの devices）に戻したもの、
- * loading はまだ Worker の一覧が届いていないもの（同期の表を出しておく）。fallback と loading では解除を出さない。
+ * loading はまだ Worker の一覧が到着していないもの（同期の表を出しておく）。fallback と loading では解除を出さない。
  */
 export type CloudPcsProps = { state: 'ok' | 'fallback' | 'loading'; rows: CloudPcRow[]; removed: CloudPcRow[]; note: string | null };
 
@@ -288,7 +288,7 @@ export function presentCloudMember(store: Store, now: number = Date.now()): Clou
       ? { state: 'fallback', rows: shared(), removed: [], note: cloud.message }
       : { state: 'loading', rows: shared(), removed: [], note: null };
   // 解除したスマホは出さない。再接続は新しい QR で別の行になるので、解除した PC のように並べておく意味が無い。
-  // 「元に戻す」を待っているスマホと、解除を送っているスマホと、送る順を待っているスマホも出さない（1 クリックで行を畳む。試作 E2）。失敗したら行を戻す。
+  // 「元に戻す」を待っているスマホと、解除を送っているスマホと、送る順を待っているスマホも出さない（1 クリックで行を折りたたむ。試作 E2）。失敗したら行を戻す。
   const hidden = new Set([m.phoneUndo?.id, m.revoke?.kind === 'busy' ? m.revoke.id : undefined, ...m.phoneQueued].filter((x): x is string => x !== undefined));
   const phones = listed.filter((d) => d.kind === 'mobile' && d.revokedAt === null && !hidden.has(d.id)).map(phoneRow);
   const names = new Map((cloud?.devices ?? []).map((d) => [d.id, d.name]));

@@ -6,7 +6,7 @@
 
 export type HostOs = 'darwin' | 'win32' | 'linux';
 
-/** ホームの絶対パスの代わりに束へ入れる目印。降ろすときに各 PC のホームへ戻す。 */
+/** ホームの絶対パスの代わりに束へ入れる目印。ダウンロードするときに各 PC のホームへ戻す。 */
 export const HOME_MARK = '__HANGAR_HOME__';
 
 export const hostOs = (): HostOs => (process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux');
@@ -127,7 +127,7 @@ export function analyzeCommand(cmd: string, home: string, os: HostOs = hostOs())
   return refs;
 }
 
-/** 運んでよいファイルの置き場か。他の項目の置き場（skills など）、状態、秘密は運ばない。 */
+/** 運んでよいファイルの保存先か。他の項目の保存先（skills など）、状態、秘密は運ばない。 */
 const DENY_NAMES = new Set(['settings.json', 'settings.local.json', '.credentials.json', '.claude.json']);
 const DENY_TOP = new Set(['projects', 'plugins', 'todos', 'shell-snapshots', 'statsig', 'ide', 'sessions', 'cache', 'logs', 'skills', 'commands', 'agents', 'memory', 'backups', 'node_modules', '.git']);
 export function isCarriedHookFile(rel: string): boolean {

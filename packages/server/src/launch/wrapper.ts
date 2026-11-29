@@ -9,18 +9,18 @@ export const WRAPPER_NAME_WIN = 'hangar-run.mjs';
 /**
  * tmux 内で claude を包むスクリプト。
  * tmux で claude を直接起動すると異常終了時の出力が失われるので、
- * 標準エラーをログに複写し、終了コードを記録し、異常終了のときは Enter を待ってから閉じる。
+ * 標準エラーをログに複コピー、終了コードを記録し、異常終了のときは Enter を待ってから閉じる。
  *
  * 標準エラーを写す tee はプロセス置換の中で動くので、bash は放っておくとその終わりを待たない。
  * ペインの先頭の bash が抜けると、カーネルが同じプロセス群へ SIGHUP を送るので、
  * 込んだ機械で tee が後回しになると、書きかけの tee が落ちて終わり際の標準エラーが消えていた
- * （Linux で負荷を掛けると 200 回中 74 回）。そこで tee は SIGHUP を無視する形で起こし、
+ * （Linux で負荷を掛けると 200 回中 74 回）。そこで tee は SIGHUP を無視する形で起動し、
  * bash は tee が書き終えるのを待ってから exit= を書く。
  * tee は書き手が全部閉じるまで終わらないので、claude の残した子が標準エラーを握り続けても、2 秒で見切る。
  * macOS の bash 3.2 でも動くように、プロセス置換を exec でつないで $! を取り、kill -0 で待つ（3.2 の wait はこれを待てない）。
  * HANGAR_SECRET_ENV があれば、そのファイルの `名前=値` を環境に入れてから消し、HANGAR_SECRET_ENV そのものは渡さない（launch/secretEnv.ts）。
- * HANGAR_ARGV_FILE があれば、起こすコマンドと引数を NUL 区切りでそのファイルから読んで消す。長い最初の指示を tmux の引数に入れないため（launch/command.ts の ARGV_INLINE_MAX）。
- * 読めなければ起こさずに 127 で終わる。引数の欠けたエージェントを起こすと、指示の無い会話が始まって気づきにくい。
+ * HANGAR_ARGV_FILE があれば、起動するコマンドと引数を NUL 区切りでそのファイルから読んで消す。長い最初の指示を tmux の引数に入れないため（launch/command.ts の ARGV_INLINE_MAX）。
+ * 読めなければ起動せずに 127 で終わる。引数の欠けたエージェントを起動すると、指示の無い会話が始まって気づきにくい。
  */
 export function wrapperScript(): string {
   return [
@@ -87,7 +87,7 @@ export function wrapperScriptWin(): string {
 /**
  * <home>/bin に包みを置く。macOS と Linux は hangar-run.sh を 0o755 で、Windows は hangar-run.mjs を置く。中身が同じなら書かない。
  * macOS と Linux では、別のファイルに書いてから rename で入れ替える。
- * bash は台本を読みながら走るので、走っている run の包みをその場で書き換えると、
+ * bash はスクリプトを読みながら走るので、走っている run の包みをその場で書き換えると、
  * claude が終わったあと残りを新しい中身の途中から読み、構文の誤りで落ちる（exit= も残らない）。
  * rename なら、走っている bash は古い中身を開いたまま最後まで読める。
  * Windows の包みは node が最初に全部読むので、その場で書く。
@@ -118,17 +118,17 @@ function replaceFile(file: string, body: string): void {
   }
 }
 
-/** run のログの置き場所。 */
+/** run のログのディレクトリ所。 */
 export function runLogPath(home: string, runId: string): string {
   return path.join(home, 'logs', `run-${runId}.log`);
 }
 
-/** 残す run のログの件数。個人用の道具なので、件数の上限だけで足りる。 */
+/** 残す run のログの件数。個人用のツールなので、件数の上限だけで足りる。 */
 export const MAX_RUN_LOGS = 50;
 
 type LogFile = { name: string; path: string; runId: string; mtime: number };
 
-/** logs ディレクトリの run-<id>.log を、日時付きで拾う。読めないものは黙って飛ばす。 */
+/** logs ディレクトリの run-<id>.log を、日時付きで検出する。読めないものは黙って飛ばす。 */
 function listRunLogs(dir: string): LogFile[] {
   let names: string[];
   try {

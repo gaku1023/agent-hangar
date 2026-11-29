@@ -12,14 +12,14 @@ export type TranscriptRow = { key: number; items: TranscriptItem[]; tools: boole
 /**
  * 本文の行の並び（2026-10-16 の試作の T1）。
  * 続けて並ぶツールの呼び出し（間に利用者や Claude の文、思考、知らせが挟まらないもの）を 1 つの行にまとめる。
- * サブエージェントを起こした呼び出しは、畳んだままでも「見る」を押せるよう、まとめずに 1 つで置く。
+ * サブエージェントを起動した呼び出しは、折りたたんだままでも「見る」を押せるよう、まとめずに 1 つで置く。
  * group が偽（詳細表示）なら、1 件ずつの行にし、ツールの行も今までの形で描く。
  */
 export function groupRows(items: TranscriptItem[], group: boolean): TranscriptRow[] {
   const rows: TranscriptRow[] = [];
   let open: TranscriptRow | null = null;
   for (const it of items) {
-    // 質問（AskUserQuestion）は会話の一部なので、まとめに畳まず、ほかの行と同じ形で残す。
+    // 質問（AskUserQuestion）は会話の一部なので、まとめに折りたたまず、ほかの行と同じ形で残す。
     // 要約の頭とエージェントの報告（note）も、読む本文なので 1 つで置く。
     if (!group || it.kind !== 'tool' || it.name === 'AskUserQuestion' || it.view.body.kind === 'note') { rows.push({ key: it.seq, items: [it], tools: false }); open = null; continue; }
     if (it.subagent) { rows.push({ key: it.seq, items: [it], tools: true }); open = null; continue; }

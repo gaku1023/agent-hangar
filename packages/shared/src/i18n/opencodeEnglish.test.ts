@@ -4,7 +4,7 @@ import { ja } from './ja.ts';
 
 /*
  * opencode の文の英語（ベータ 1 の終わりの文面の直し、2026-10-25）。
- * Gemini に 2 回当てて決めた英語を見張る。日本語は変えない（です・ます調のまま）。
+ * Gemini に 2 回当てて決めた英語を監視する。日本語は変えない（です・ます調のまま）。
  */
 const DECIDED: Record<string, string> = {
   'settings.opencode.enabledDesc': 'Let new sessions use opencode.',

@@ -59,7 +59,7 @@ class FakeResizeObserver {
   static watching(el: Element) { return FakeResizeObserver.all.some((o) => o.targets.has(el)); }
 }
 
-/** MutationObserver の知らせは microtask で届く。 */
+/** MutationObserver の知らせは microtask で到着する。 */
 const flush = () => new Promise<void>((r) => { setTimeout(r, 0); });
 const px = (v: string) => parseFloat(v);
 
@@ -204,14 +204,14 @@ describe('wrapComposition（ターミナルの大きさが変わったら当て�
     FakeResizeObserver.fire(x.screen);
     expect(px(x.view.style.width)).toBe(640);
   });
-  it('止めると大きさの見張りも外す', () => {
+  it('止めると大きさの監視も外す', () => {
     const x = fakeXterm(640, 200);
     const stop = wrapComposition(x.root);
     expect(FakeResizeObserver.watching(x.screen)).toBe(true);
     stop();
     expect(FakeResizeObserver.watching(x.screen)).toBe(false);
   });
-  it('文書から外れても見張りを止めず、付け直したあとの変換で幅と字下げを当てる', async () => {
+  it('文書から外れても監視を止めず、付け直したあとの変換で幅と字下げを当てる', async () => {
     // アプリはターミナルを捨てずに取っておき、別の画面へ移ると文書から外し、戻ると付け直す（terminals.ts）。
     const x = fakeXterm(640, 200);
     wrapComposition(x.root);
@@ -291,7 +291,7 @@ describe('wrapComposition（取っておいたターミナルを付け直す流�
     expect(px(x.view.style.marginLeft)).toBe(-200);
     expect(px(x.view.style.textIndent)).toBe(200);
   });
-  it('ターミナルを捨てると見張りを止める', () => {
+  it('ターミナルを捨てると監視を止める', () => {
     const { host, xs } = hostWithFakeXterm();
     const el = document.createElement('div');
     document.body.append(el);

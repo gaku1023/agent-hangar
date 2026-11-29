@@ -77,7 +77,7 @@ describe('同じファイルの編集', () => {
     expect(pop.textContent).toContain('src/rank.ts');
     expect(pop.textContent).toContain('交互');
     expect(pop.textContent).toContain('Bash での変更は含みません');
-    // 相手は名前の押下で開く。行ごとの「開く」と worktree の言い直しは置かない。
+    // 競合先は名前の押下で開く。行ごとの「開く」と worktree の言い直しは置かない。
     expect(within(pop).queryByRole('button', { name: /^開く/ })).toBeNull();
     expect(pop.textContent).not.toContain('互いの変更を上書きしません');
     fireEvent.click(within(pop).getByRole('button', { name: 'worktree で新しいセッション' }));
@@ -87,7 +87,7 @@ describe('同じファイルの編集', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'overlap.dismiss', sessionId: 'x', with: 'y', paths: ['/w/alpha/src/rank.ts'] });
   });
 
-  it('現在のカードの 1 節は、相手の名前を押すとそのセッションを開く', () => {
+  it('現在のカードの 1 節は、競合先の名前を押すとそのセッションを開く', () => {
     const onAction = vi.fn<(i: UiAction) => void>();
     render(<LanguageRoot language="ja"><ActionRoot onAction={onAction}><OverlapBlock overlap={presentOverlap(overlapStore(), 'x', NOW)!} /></ActionRoot></LanguageRoot>);
     expect(screen.getByRole('note').textContent).toContain('も rank.ts を編集しています（直近 10 分）');
@@ -95,7 +95,7 @@ describe('同じファイルの編集', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'session.open', id: 'y' });
   });
 
-  it('サイドバーの行は、語を出さずに印と相手の名前だけを持つ', () => {
+  it('サイドバーの行は、語を出さずに印と競合先の名前だけを持つ', () => {
     const rows = presentShell(initialState(), overlapStore(), NOW).live.rows;
     expect(rows.find((r) => r.id === 'x')?.overlap).toBe('n-y と同じファイルを編集中');
     expect(rows.find((r) => r.id === 'y')?.overlap).toBeNull();

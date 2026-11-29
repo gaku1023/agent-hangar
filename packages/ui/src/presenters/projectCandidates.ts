@@ -20,7 +20,7 @@ export type CandidateRow = { path: string; label: string; parent: string; count:
  * registered はこのフォルダを場所にしているプロジェクトがあること（外せない灰のチェック）、worktree はほかのリポジトリの worktree であること。
  * inside は、登録済みのプロジェクトの中のフォルダであること（分けるには allowNested を明示して送る）。
  * note は名前の下の 1 行で、押すと何が起きるかを言う（登録済み、worktree、別のプロジェクトの中、git のフォルダを含む）。親そのものを包むプロジェクトの中の行は、バナーで 1 回だけ言うので添えない。
- * link は、ほかの PC から届いたプロジェクトに結び付く候補と、その理由と行き先の 1 行である。
+ * link は、ほかの PC から到着したプロジェクトに結び付く候補と、その理由と行き先の 1 行である。
  * children は、git でなく中に git のフォルダを持つときの 1 段下の行である。
  */
 export type FolderRow = {
@@ -57,7 +57,7 @@ export type FolderBrowseProps = {
  * まとめて登録のダイアログ（初日のプロジェクト。2026-10-13）。
  * source は開いた時点の見方（talked は Claude Code と会話したフォルダ、folder はフォルダの中から。0.6.1）で、browse はフォルダの中からの中身である。
  * 以下は Claude Code と会話したフォルダの見方の中身である。
- * frequent は会話が FREQUENT_MIN 件以上のもの（初めからチェック）、others はそのほか（畳む）である。
+ * frequent は会話が FREQUENT_MIN 件以上のもの（初めからチェック）、others はそのほか（折りたたむ）である。
  * suggestedRoot は作成場所の候補（過半が同じ親にあるときだけ。label は ~ に縮めたもの）。
  * status は候補の読み込みの進みで、submitting と error は登録の送信の進みである。
  */

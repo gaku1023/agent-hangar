@@ -80,7 +80,7 @@ describe('buildLiveDigest', () => {
     expect(d.turnStartSeq).toBe(seq[1]);
   });
 
-  it('レーンは今のターンに起こした本と、前のターンから動き続けている本', () => {
+  it('レーンは今のターンに起動した本と、前のターンから動き続けている本', () => {
     const d = buildLiveDigest(db, sid);
     expect(d.agents.map((a) => [a.agentId, a.title, a.state, a.linked])).toEqual([
       ['aaa1', 'クラウドを査読', 'running', true],
@@ -98,7 +98,7 @@ describe('buildLiveDigest', () => {
     expect(by('aaa1').report).toBeNull();
     expect(by('aaa1')).toMatchObject({ startedAt: at(2.5), lastAt: at(11) });
     expect(by('aaa2').report).toBe('済：README を 3 か所直した');
-    // まだ transcript の無い本は、起こした時刻だけを持ち、落ちない。
+    // まだ transcript の無い本は、起動した時刻だけを持ち、落ちない。
     expect(by('aaa9')).toMatchObject({ last: null, report: null, startedAt: at(7.5), lastAt: at(7.5) });
   });
 
@@ -146,7 +146,7 @@ describe('LiveDigester', () => {
   });
   it('主線かサブエージェントの本文が伸びて索引が進んだら、作り直す', async () => {
     write(path.join(proj(), `${SID}.jsonl`), [
-      user(1, '担当を起こして'),
+      user(1, '担当を起動して'),
       toolUse(2, 'toolu_k1', 'Agent', { description: '裏の担当', prompt: 'p', run_in_background: true }),
       result(3, 'toolu_k1', 'Async agent launched', launched('kkk1')),
     ]);
@@ -271,7 +271,7 @@ describe('仮の知らせと SubagentHandback', () => {
   const append = (file: string, rows: unknown[]) => fs.appendFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
   const mainFile = () => path.join(proj(), `${SID}.jsonl`);
   const lane = () => buildLiveDigest(db, sid).agents.find((a) => a.agentId === 'hhh1')!;
-  /** 起こした本と、その本が背景で sleep を始めて「待ちます」と言ったところまで。 */
+  /** 起動した本と、その本が背景で sleep を始めて「待ちます」と言ったところまで。 */
   const start = () => {
     write(mainFile(), [
       user(1, '待たせて'),

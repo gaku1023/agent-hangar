@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useNow, type VisibilitySource } from './useNow.ts';
 
-/** document の代わり。visibilityState を書き換え、visibilitychange を起こす。 */
+/** document の代わり。visibilityState を書き換え、visibilitychange を発火する。 */
 function fakeDoc(): VisibilitySource & { set(state: 'visible' | 'hidden'): void; listeners: number } {
   const ls = new Set<() => void>();
   const d = {

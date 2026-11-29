@@ -35,12 +35,12 @@ const ctx = (sid: string) => db.prepare('select context_tokens t, context_model 
 const run = () => { while (backfillContextStep(db, { batch: 2 })) { /* 全部済むまで */ } };
 
 describe('既存の会話の文脈の量の補完', () => {
-  it('本文の末尾から、最後の usage の和とモデルを拾う', () => {
+  it('本文の末尾から、最後の usage の和とモデルを検出する', () => {
     const a = addSession(asst(100, 'claude-a') + asst(250, 'claude-b') + line({ type: 'user', message: { role: 'user', content: 'x' } }));
     run();
     expect(ctx(a.sid)).toEqual({ t: 250, m: 'claude-b' });
   });
-  it('末尾の 256KB に無ければ範囲を広げて拾う', () => {
+  it('末尾の 256KB に無ければ範囲を広げて検出する', () => {
     const filler = line({ type: 'user', message: { role: 'user', content: 'y'.repeat(1000) } });
     const a = addSession(asst(777) + filler.repeat(600));
     run();

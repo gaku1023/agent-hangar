@@ -18,8 +18,8 @@ function mount(p: ToastsProps, language: 'ja' | 'en' = 'ja') {
   return { onAction };
 }
 
-describe('presentToasts の他の PC から届いたプロジェクト（2.11.5）', () => {
-  it('覚えてある id のうち、いまも届いたままのものを数えて 1 枚にする', () => {
+describe('presentToasts の他の PC から到着したプロジェクト（2.11.5）', () => {
+  it('覚えてある id のうち、いまも到着したままのものを数えて 1 枚にする', () => {
     const state = { ...initialState(), arrivedProjects: ['a', 'b', 'c'] };
     expect(presentToasts(state, storeOf([arrived('a'), arrived('b'), arrived('c')]), 0).arrived).toEqual({ count: 3 });
     // 場所を決めたもの、Archived にしたもの、消えたものは数えない。
@@ -32,7 +32,7 @@ describe('presentToasts の他の PC から届いたプロジェクト（2.11.5�
   });
 });
 
-describe('他の PC から届いたプロジェクトの通知カード', () => {
+describe('他の PC から到着したプロジェクトの通知カード', () => {
   it('件数の入った 1 文と、「プロジェクトで表示」「あとで決める」の 2 つのボタンを出す', () => {
     mount(props({ arrived: { count: 3 } }));
     const card = screen.getByRole('status');

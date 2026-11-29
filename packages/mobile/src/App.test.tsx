@@ -74,7 +74,7 @@ describe('App', () => {
       pick('プロジェクト', /project-a/);
       expect(chipOf('プロジェクト')).toHaveTextContent('project-a');
       fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
-      // まだ畳んでいる間に開き直す。
+      // まだ折りたたんでいる間に開き直す。
       fireEvent.click(screen.getByRole('button', { name: '＋ 新しい会話' }));
       expect(screen.getAllByRole('dialog')).toHaveLength(1);
       expect(chipOf('プロジェクト')).not.toHaveTextContent('project-a');
@@ -239,7 +239,7 @@ describe('App', () => {
     expect(screen.queryByText(/接続の期限が切れました/)).not.toBeInTheDocument();
   });
 
-  it('受信箱の素の世代が手元より新しければ keybox を読み直し、その世代で起動の依頼を封じる', async () => {
+  it('受信箱の素の世代がローカルより新しければ keybox を読み直し、その世代で起動の依頼を封じる', async () => {
     const pair = (await store.loadPhonePair())!;
     const m2 = globalThis.crypto.getRandomValues(new Uint8Array(32));
     const key2 = await globalThis.crypto.subtle.importKey('raw', m2 as BufferSource, 'AES-GCM', false, ['encrypt', 'decrypt']);

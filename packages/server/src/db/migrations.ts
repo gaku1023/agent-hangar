@@ -2,20 +2,20 @@ export type Migration = { version: number; sql: string };
 
 /**
  * 起点の版。
- * 版 1 から版 16 までのマイグレーションを、版 16 と同じスキーマを作る 1 本に畳んだ（2026-10-09）。
+ * 版 1 から版 16 までのマイグレーションを、版 16 と同じスキーマを作る 1 本にまとめた（2026-10-09）。
  * 新しい DB は起点を当てるとこの版になる。
  * これより古い版の DB は、上げる道を持たないので、openDb が開かずに断る（db/open.ts の DbTooOldError）。
- * 畳む前のマイグレーションは試験の側（packages/server/test/legacyMigrations.ts）に残してあり、
+ * まとめる前のマイグレーションは試験の側（packages/server/test/legacyMigrations.ts）に残してあり、
  * 起点が同じスキーマを作ることを db/baseline.test.ts が突き合わせる。
  */
 export const BASELINE_VERSION = 16;
 
 /**
  * 起点のスキーマ。行は 1 つも入れない。
- * 畳む前のマイグレーションのうち行を書き換えていたもの（版 6、版 13、版 16）は、空の DB では何もしないので、ここには無い。
+ * まとめる前のマイグレーションのうち行を書き換えていたもの（版 6、版 13、版 16）は、空の DB では何もしないので、ここには無い。
  *
  * 注記は create 文の外に書く。文の中に書くと、sqlite_master が持つ SQL に注記まで残る。
- * 列の並びは、畳む前に `alter table add column` で足した順のまま（足した列が末尾）にしてある。
+ * 列の並びは、まとめる前に `alter table add column` で足した順のまま（足した列が末尾）にしてある。
  * 版 1 から上がってきた DB と、起点から作った DB で、表の形を同じにするためである。
  */
 const BASELINE_SQL = `
@@ -122,7 +122,7 @@ create table takeover_requests (
 -- セッションの状態（Paused、Done、Archived）と Claude の提案。設計は docs/superpowers/specs/2026-10-01-session-status-design.md。
 -- sessions の列にしないのは、sessions の行が索引のたびに全列で書き直され、同期が行ごとの後勝ちなので、
 -- 別の PC で付けた状態が、本文を持つ PC の索引で上書きされるからである。
--- return_time と candidate_return_time は Paused の戻る時刻（HH:MM、手元の時刻）で、日付は return_on のまま持つ。
+-- return_time と candidate_return_time は Paused の戻る時刻（HH:MM、この PC の時刻）で、日付は return_on のまま持つ。
 -- 同じ列に日時を入れると、上げていない PC が同期で受け取ったときに日付として読めなくなる。
 create table session_states (
   session_id text primary key references sessions(id),
@@ -152,7 +152,7 @@ create table changes (
 );
 
 -- ここから下は端末ローカルの表。共有テーブルの列を持たないので、同期の changes には載らない。
--- device_id は、その本文がどの端末のものかを持つ（他端末から降ろした本文と自分の本文を分けるため）。
+-- device_id は、その本文がどの端末のものかを持つ（他端末からダウンロードした本文と自分の本文を分けるため）。
 -- この列ができる前の行は null である。端末の id は DB ではなく device.json にあり、マイグレーションからは読めない。
 create table transcript_files (
   path text primary key, session_id text not null, agent_id text,
@@ -188,7 +188,7 @@ create table session_stats (
   first_ts integer, last_ts integer,
   last_prompt text
 );
--- account は、どのアカウントのセッションから届いたか。null は最初のアカウントとして読む。
+-- account は、どのアカウントのセッションから到着したか。null は最初のアカウントとして読む。
 create table usage_snapshots (
   at integer primary key, payload text not null,
   account text
@@ -213,7 +213,7 @@ create table usage_daily (
   input_tokens integer not null default 0, output_tokens integer not null default 0,
   primary key (session_id, file_path, day)
 );
--- run ごとの MCP の秘密。本体のトークンとは別の鍵を claude に配るための置き場である。
+-- run ごとの MCP の秘密。本体のトークンとは別の鍵を claude に配るための保存先である。
 -- サーバの再起動をまたいで生きる run があるので、メモリではなくここに置く。
 create table mcp_secrets (
   session_id text primary key,
@@ -248,15 +248,15 @@ create table turn_intents (
 `;
 
 /**
- * 版 17 が sessions から写した名前とメモ（session_notes の行）に付ける updated_at。写しの印である。
+ * 版 17 が sessions からコピーした名前とメモ（session_notes の行）に付ける updated_at。コピーの印である。
  *
  * どの PC でも同じ、固定の小さな値にする。本物の書き込みの時刻（Date.now()）より必ず古い。
- * - 上げた後の本物の書き込みは、どの PC がいつ上がっても、その PC の写しに必ず勝つ。
+ * - 上げた後の本物の書き込みは、どの PC がいつ上がっても、その PC のコピーに必ず勝つ。
  *   元の sessions の行の時刻を使うと、まだ上げていない PC では索引がその時刻を進め続けるので、
- *   後から上がった PC の古い写しが、先に上がった PC で書き直した名前やメモに勝ちうる。
- * - 2 台の写しは必ず同じ時刻になる。中身が違うときの決着は sync/apply.ts の applyRemoteChange にある
- *   （先にクラウドへ上がった写しに、どの PC も揃える）。
- * - クラウドに残る古い形の sessions の payload から名前とメモを拾って作る行も、この時刻にする（同じく写しである）。
+ *   後から上がった PC の古いコピーが、先に上がった PC で書き直した名前やメモに勝ちうる。
+ * - 2 台のコピーは必ず同じ時刻になる。中身が違うときの決着は sync/apply.ts の applyRemoteChange にある
+ *   （先にクラウドへ上がったコピーに、どの PC も揃える）。
+ * - クラウドに残る古い形の sessions の payload から名前とメモを取得して作る行も、この時刻にする（同じくコピーである）。
  * 0 は「時刻なし」と紛れるので使わない。
  */
 export const MIGRATED_NOTE_AT = 1;
@@ -270,14 +270,14 @@ export const MIGRATED_NOTE_AT = 1;
  *
  * - 写すのは、名前かメモのどちらかに中身がある行だけである。空の行は作らない。
  *   空の行を作ると、後から上がった PC の空の行が、先に上がった PC の名前やメモに勝ちうる。
- * - 写した行の updated_at は、どの PC でも同じ固定の定数（MIGRATED_NOTE_AT）にする。当てた時刻にも、元の sessions の行の時刻にもしない。
- *   どちらも、後から上がった PC の写し（古い中身）が、先に上がった PC で上げた後に付けた名前やメモに勝ちうる。
+ * - コピーした行の updated_at は、どの PC でも同じ固定の定数（MIGRATED_NOTE_AT）にする。当てた時刻にも、元の sessions の行の時刻にもしない。
+ *   どちらも、後から上がった PC のコピー（古い中身）が、先に上がった PC で上げた後に付けた名前やメモに勝ちうる。
  *   origin_device は、元の sessions の行のものをそのまま使う。
- * - 写した行は、まだ送っていない差分として changes に積む。積まないと、クラウドには名前もメモも上がらない。
+ * - コピーした行は、まだ送っていない差分として changes に積む。積まないと、クラウドには名前もメモも上がらない。
  *   端末の id はマイグレーションから読めないので、差分の device_id には元の行の origin_device を入れる（送るときには使わない）。
- * - sessions.custom_title は、索引が本文から拾う題名（Claude Code の側で付けた名前）である。
+ * - sessions.custom_title は、索引が本文から取得する題名（Claude Code の側で付けた名前）である。
  *   これまでは同じ name の列に索引も書いていた。索引が書く事実として sessions の側に分ける。
- *   過去の name がどちらの由来かは見分けられないので、全部を session_notes へ写し、custom_title は空から始める。
+ *   過去の name がどちらの由来かは見分けられないので、全部を session_notes へコピー、custom_title は空から始める。
  */
 const V17_SESSION_NOTES_SQL = `
 create table session_notes (
@@ -308,8 +308,8 @@ alter table sessions drop column memo;
  * 版 18。Claude Code の設定の同期の作り直し（docs/superpowers/specs/2026-10-09-config-sync-rebuild-design.md）の 3 表。
  * 旧実装は file_sync の行と R2 の config/<端末>/<相対パス>で動いていた（版 19 が、その記録を消す）。この 3 表は旧実装の記録とは別である。
  *
- * - config_snapshots は共有テーブルで、PC ごとに 1 行（主キーは端末の ID）。その PC がいま送っている束の指紋と、目録（manifest）を持つ。
- *   目録の JSON が大きすぎる（クラウドの 1 行の上限 128 KiB に近い）ときは null にする。束の中にも同じ目録があり、受け手はそちらを読む。
+ * - config_snapshots は共有テーブルで、PC ごとに 1 行（主キーは端末の ID）。その PC がいま送っている束の指紋と、マニフェスト（manifest）を持つ。
+ *   マニフェストの JSON が大きすぎる（クラウドの 1 行の上限 128 KiB に近い）ときは null にする。束の中にも同じマニフェストがあり、受け手はそちらを読む。
  * - config_base は端末ローカルで、項目ごとに「最後に両方の PC で同じだった中身の指紋」を持つ。3 方向の判定の共通の祖先である。
  * - config_unsent は端末ローカルで、送らなかった項目（落とした絶対パスの権限の規則、秘密らしい文字列のあった項目）。
  *   allowed は「それでも送る」を押した印で、content_sha256 が変わったら無効になる（呼び手が見る）。
@@ -343,10 +343,10 @@ create table config_unsent (
 /**
  * 版 19。旧実装の設定の同期（段 4 の PR 18 で消した）が端末に残した記録を、1 回だけ消す。
  *
- * - file_sync の kind が config の行は、旧実装が取り込んだ相手の設定ファイルの台帳だった。
- * - sync_state の configPullConfirmed（取り込みの確認の印）と configPending（まだ取り込んでいない相手の設定の一覧）も旧実装のものである。
- * - sync_state の skipped:(config) は、旧実装の取り込みが 3 回続けて失敗したときの降ろしの諦めの控えである。
- *   残すと「諦めた本文」として画面に出続け、取り直しが設定の項目を本文として降ろそうとする。
+ * - file_sync の kind が config の行は、旧実装が取り込んだ他の PC の設定ファイルの台帳だった。
+ * - sync_state の configPullConfirmed（取り込みの確認の印）と configPending（まだ取り込んでいない他の PC の設定の一覧）も旧実装のものである。
+ * - sync_state の skipped:(config) は、旧実装の取り込みが 3 回続けて失敗したときのダウンロードの諦めの控えである。
+ *   残すと「諦めた本文」として画面に出続け、取り直しが設定の項目を本文としてダウンロードしようとする。
  * 設定の同期の作り直しの表（config_*）と、本文の記録（kind が transcript の file_sync、ほかの skipped:）には触らない。
  */
 const V19_DROP_LEGACY_CONFIG_SQL = `
@@ -373,12 +373,12 @@ alter table todos add column suggested_note text;
  * 列を残さずに落とすのは、読み書きする口が無いのに列だけがあると、後から誰かが読んで、もう書かれない値を正と取り違えるからである。
  * - 中身は、当てる前に取る DB の控え（backups/db、db/backup.ts）に残る。ほかの表へは写さない。
  * - 行は消さない。名前が空でノートだけがあった行も、名前が null の行として残す。
- *   消すと、同じセッションの古い形の sessions の payload が降りたときに、手元に行が無いと見て作り直す（sync/apply.ts の adoptNoteFromOldSession）など、
+ *   消すと、同じセッションの古い形の sessions の payload が降りたときに、この PC に行が無いと見て作り直す（sync/apply.ts の adoptNoteFromOldSession）など、
  *   名前の同期の決着が変わる。名前が null の行は、画面にも MCP にも何も出さない。
  * - changes には積まない。表の形をこの PC で変えるだけで、他の PC の行には触らない。
  * - 古い版の PC と同期で混ざっても壊れない。
- *   古い版が送ってくる payload の memo は、適用（sync/apply.ts の applyRemoteChange）が手元の表に無い列として捨てる。
- *   この版が送る payload は行の全列なので memo の項目を持たず、古い版の適用は payload に無い列を上書きしないので、古い版の手元のノートは消えない。
+ *   古い版が送ってくる payload の memo は、適用（sync/apply.ts の applyRemoteChange）がローカルの表に無い列として捨てる。
+ *   この版が送る payload は行の全列なので memo の項目を持たず、古い版の適用は payload に無い列を上書きしないので、古い版のこの PC のノートは消えない。
  *   クラウド（Worker）は行を JSON の payload のまま運ぶので、マイグレーションは要らない。
  */
 const V21_DROP_SESSION_MEMO_SQL = `
@@ -393,8 +393,8 @@ alter table session_notes drop column memo;
  *   at は束を記録した時刻、last_live は止まる前の最後の状態（busy、waiting、idle。分からなければ null）、dismissed_at は「再開しない」と決めた時刻である。
  *   新しい束を記録すると、前の束の行は消す（runs/interrupted.ts）。
  * - run_last_live は、生きた run ごとの最後の状態（Claude の登録の status）である。中断の群の並びと行の文に使う。
- * - session_overlaps は、同じファイルを別のセッションと編集していることの写しで、payload は SessionOverlapDto の JSON である。
- *   見張り（sessions/overlap.ts）が書き直し、セッションの行に左結合して配る。
+ * - session_overlaps は、同じファイルを別のセッションと編集していることのコピーで、payload は SessionOverlapDto の JSON である。
+ *   監視（sessions/overlap.ts）が書き直し、セッションの行に左結合して配る。
  * - overlap_dismissals は「このファイルでは表示しない」の印である。2 つのセッションの id は小さい方を session_a に置く。
  */
 const V22_RESUME_CONFLICT_SQL = `
@@ -448,7 +448,7 @@ create table session_limits (
  * 版 24。projects に git の remote（git_remote）を足す（0.6.1）。
  *
  * 値は正規化した形（`github.com/owner/repo`。ssh と https を同じに読み、資格情報とトークンは入れない。git/remote.ts の normalizeRemote）。
- * ほかの PC から届いたプロジェクトと、この PC のフォルダを同じものと見分けるのに使う（projects/link.ts）。
+ * ほかの PC から到着したプロジェクトと、この PC のフォルダを同じものと見分けるのに使う（projects/link.ts）。
  * 場所を持つ PC が、登録と結び付けと索引の起動のときに、空のものだけを埋める。git でないフォルダのプロジェクトは null のままである。
  * 同期は行を JSON の payload のまま運ぶので、クラウド（Worker）にマイグレーションは要らず、互換の版も変えない（版 20 の TODO の提案の列と同じ）。
  * 列を持たない古い PC は、適用のときに自分の表に無い列を捨てる。古い PC が送る payload はこの列を持たず、適用は payload に無い列を上書きしないので、埋めた値は消えない。
@@ -463,7 +463,7 @@ alter table projects add column git_remote text;
  * 所属と削除は利用者が決めることなので、本文から読み取れる事実を置く sessions ではなく、利用者の操作でしか書かれない session_states に置く。
  * 索引の書き直しや、古い所属を持った sessions の後勝ちで戻らないようにするためである。
  * - project_id は移した先。null なら cwd からの自動の振り分けに従う。sessions.project_id はこれに合わせ直す（sessions/move.ts）。
- *   外部キーは付けない。同期の最初の写しは session_states が projects より先に降りることがあり、一覧から削除した先を指す行も残りうるからである。読む側が生きているプロジェクトだけを採る。
+ *   外部キーは付けない。同期の最初のコピーは session_states が projects より先に降りることがあり、一覧から削除した先を指す行も残りうるからである。読む側が生きているプロジェクトだけを採る。
  * - trashed_at は削除の印。null なら生きている。行の論理削除の deleted_at とは別物である。
  * 同期は行を JSON の payload のまま運ぶので、クラウド（Worker）にマイグレーションは要らず、互換の版も変えない（版 24 と同じ）。
  * 列を持たない古い PC は、適用のときに自分の表に無い列を捨てる。
@@ -498,8 +498,8 @@ create table trash_applied (
 /**
  * 版 27。session_states に restored_at（明示の復元の時刻）を足す（2026-10-16）。
  * 削除の印（trashed_at）は、明示の復元でしか外れない。
- * 印を受け取る前のほかの PC が同じ行を書く（自動の Done、状態の変更）と、印の無い行が後勝ちで届く。
- * 取り込み（sync/apply.ts）は、届いた行の restored_at が手元の印より新しいときだけ印を外し、そうでなければ印を保って上げ直す。
+ * 印を受け取る前のほかの PC が同じ行を書く（自動の Done、状態の変更）と、印の無い行が後勝ちで到着する。
+ * 取り込み（sync/apply.ts）は、到着した行の restored_at がこの PC の印より新しいときだけ印を外し、そうでなければ印を保って上げ直す。
  * 版 25 と同じく列を足すだけなので、クラウド（Worker）にマイグレーションは要らず、互換の版も変えない。
  */
 const V27_SESSION_RESTORED_SQL = `
@@ -508,10 +508,10 @@ alter table session_states add column restored_at integer;
 
 /**
  * 版 28。ほかの PC で動いている会話を止めて引き継ぐための共有表を 2 つ足す（2026-10-16）。
- * - takeovers は、引き継ぐ側が書く「止めて」の頼みである。mode が ask なら相手の返事を待ち、force なら待たずに引き継ぐ印である。
+ * - takeovers は、引き継ぐ側が書く「止めて」の頼みである。mode が ask なら他の PC の返事を待ち、force なら待たずに引き継ぐ印である。
  * - takeover_answers は、頼まれた側が書く応答である。止めたか（stopped）、すでに動いていなかったか（not_running）と、最後に上げた本文の sha256 と大きさを載せる。
  * 同期する表には check を付けない。後の版が値を足しても、古い PC の適用が落ちないようにするためである。
- * 外部キーも付けない。頼みは相手の行より先に届きうる一時の行だからである。
+ * 外部キーも付けない。頼みは他の PC の行より先に到着しうる一時の行だからである。
  * クラウド（Worker）のマイグレーションは要らない（行は JSON の payload のまま運ぶ）。表を知る版は、同期の版 6 に含めた（互換の版 6）。
  * run の状態（作業中、入力待ち、アイドル）は共有の行に載せない。同期の版 6 で heartbeat を共有しなくなり、載せる機会が無いためである。
  */
@@ -532,7 +532,7 @@ create table takeover_answers (
 
 /**
  * スマホからの起動の依頼のうち、この PC が扱い終えたもの（版 29）。同期しない（この PC だけの記録）。
- * 起こす前に Worker で claim し、起こしたら答えを送る前にここへ書く。答えを送れなくても、同じ依頼を二度起こさない。
+ * 起動する前に Worker で claim し、起動したら答えを送る前にここへ書く。答えを送れなくても、同じ依頼を二度起動しない。
  * result は started か、断った理由（bad-payload、expired、project-missing、account-missing、launch-failed）。
  */
 const V29_MOBILE_LAUNCHES_SQL = `
@@ -540,8 +540,8 @@ create table mobile_launches (id text primary key, handled_at integer not null, 
 `;
 
 /**
- * --remote-control で起こした run の画面から拾った Remote Control の URL（mobile/remoteUrl.ts）。
- * 会話ごとに最新の 1 つを残す。at は拾った時刻で、受信箱は今の run の起動より後に拾ったものだけを使う。
+ * --remote-control で起動した run の画面から検出した Remote Control の URL（mobile/remoteUrl.ts）。
+ * 会話ごとに最新の 1 つを残す。at は検出した時刻で、受信箱は今の run の起動より後に検出したものだけを使う。
  * その PC の claude につなぐ URL なので、同期しない。
  */
 const V30_RUN_REMOTE_URLS_SQL = `
@@ -572,10 +572,10 @@ create table blob_uploads (ledger_key text not null, epoch integer not null, pri
 `;
 
 /**
- * スマホの依頼で起こした会話の印（版 33、試作 F1）。
- * session_id は起こした会話の ID、permission_mode は依頼の権限モード（空は既定）。起こせなかった依頼はどちらも null。
+ * スマホの依頼で起動した会話の印（版 33、試作 F1）。
+ * session_id は起動した会話の ID、permission_mode は依頼の権限モード（空は既定）。起動できなかった依頼はどちらも null。
  * 会話の一覧はこれを引いて SessionDto.fromPhone を載せる（ラベル「スマホから」）。
- * 共有の sessions に列を足すと同期の形が変わるので、起こした PC の手元の表に置く。他の PC ではラベルが付かない。
+ * 共有の sessions に列を足すと同期の形が変わるので、起動した PC のローカルの表に置く。他の PC ではラベルが付かない。
  */
 const V33_MOBILE_LAUNCH_SESSION_SQL = `
 alter table mobile_launches add column session_id text;
@@ -585,8 +585,8 @@ create index mobile_launches_session on mobile_launches(session_id);
 
 /**
  * 同じ URL の Artifact を、2 台が別々の ID で記録したときの付け替え（版 34）。
- * artifacts.url は unique なので、同期で届いた方と手元の方のどちらかしか残せない。ID の小さい方を残す（sync/apply.ts の settleArtifactUrl）。
- * alias_id は残さなかった方の ID、artifact_id は残した方の ID である。その ID を指す版が後から届いたら、残した方へ付け替える。
+ * artifacts.url は unique なので、同期で到着した方とこの PC の方のどちらかしか残せない。ID の小さい方を残す（sync/apply.ts の settleArtifactUrl）。
+ * alias_id は残さなかった方の ID、artifact_id は残した方の ID である。その ID を指す版が後から到着したら、残した方へ付け替える。
  * 端末ローカルの表で、同期しない。どの PC も、両方の行を受け取った時点で同じ表を作る。
  */
 const V34_ARTIFACT_ALIASES_SQL = `
@@ -626,7 +626,7 @@ update session_stats set last_turn_ts = (select max(e.ts) from event_index e
 
 /**
  * 本文の索引（transcript_files）に、どのエージェントの本文かを持たせる列（版 37）。
- * 索引が複数のファイル型のエージェントを受けるので、置き場から消えた本文の片付けや読み手の選び分けが、エージェントごとにできるようにする。
+ * 索引が複数のファイル型のエージェントを受けるので、保存先から消えた本文の片付けや読み手の選び分けが、エージェントごとにできるようにする。
  * 今ある行はすべて Claude Code の本文である（ファイル型は Claude だけだった）。端末ローカルの表で、同期しない。
  */
 const V37_TRANSCRIPT_FILES_AGENT_SQL = `
@@ -655,17 +655,17 @@ alter table config_unsent_new rename to config_unsent;
 
 /**
  * 版 39 は、エージェントが notify_user で知らせた未読の表を足す。
- * 手元だけの表で、同期しない。count は開くまでにたまった回数、latest_text と latest_at は最後の知らせである。
+ * ローカルだけの表で、同期しない。count は開くまでにたまった回数、latest_text と latest_at は最後の知らせである。
  * session_activity とは分ける。あちらは索引の作り直しで積み直すが、未読は利用者がまだ見ていないという事実なので、作り直しで消えてはならない。
  * セッションを消すとき（sessions/trash.ts）に、行も片付ける。
  */
 /**
- * MCP の create_session で起こした会話の起動元（呼んだセッション）。手元だけの表で、同期しない。
- * 引き継ぎ（handoff）で起こした会話は残さない。画面は起動元の下に入れ子で並べる。
+ * MCP の create_session で起動した会話の起動元（呼んだセッション）。ローカルだけの表で、同期しない。
+ * 引き継ぎ（handoff）で起動した会話は残さない。画面は起動元の下に入れ子で並べる。
  */
 /**
  * 同じ会話がほかの PC で別の ID を持つときの読み替え（版 42）。
- * alias_id は届いた ID、session_id は手元の ID、merged_at は読み替えを覚えた時刻である（sync/apply.ts の settleSessionId）。
+ * alias_id は到着した ID、session_id はこの PC の ID、merged_at は読み替えを覚えた時刻である（sync/apply.ts の settleSessionId）。
  * 端末ローカルの表で、同期しない。
  */
 const V42_SESSION_ALIASES_SQL = `
@@ -689,10 +689,10 @@ create table session_spawns (
  * 版 47。session_spawns を同期の共有表にする（別の PC への起動と結果の返却、D17）。
  * 足す列：parent_device_id と child_device_id（親と子の会話がある PC）、relay（結果を返し続けるか、on か off）、closed_at（off にした時刻）、
  * 共有表の三つ組（updated_at、deleted_at、origin_device）。
- * 既存の行の親と子の PC は、マイグレーションからは自分の device_id が読めないので null のまま置き、起動時に手元の ID で埋める（sessions/spawns.ts の backfillSpawnDevices）。
+ * 既存の行の親と子の PC は、マイグレーションからは自分の device_id が読めないので null のまま置き、起動時にこの PC の ID で埋める（sessions/spawns.ts の backfillSpawnDevices）。
  * 埋める前の行は、同期の行としてまだ上げない。
  * 同期する表には check を付けない。後の版が値を足しても、古い PC の適用が落ちないようにするためである。
- * 古い版の PC はこの表を共有表として知らないので、届いた行を知らない表として捨てる（sync/apply.ts）。手元の表の中身は触られない。
+ * 古い版の PC はこの表を共有表として知らないので、到着した行を知らない表として捨てる（sync/apply.ts）。ローカルの表の中身は触られない。
  * 列の追加に not null の既定が要るので、表を作り直す。
  */
 const V49_PEER_LAUNCHES_SQL = `
@@ -711,10 +711,10 @@ create index peer_launches_session on peer_launches(session_id);
 `;
 
 /**
- * 別の PC から起こされた会話の、結果の返却の状態（手元だけの表、T6）。
+ * 別の PC から起動された会話の、結果の返却の状態（ローカルだけの表、T6）。
  * peer_relay は会話 1 つに 1 行で、頼みの ID と頼んだ PC、結果の連番（seq）の最後の値、呼び出し元が入れたターンの印（armed_at）、終わりを返したか（ended）を持つ。
  * seq はここに持つので、再起動をまたいでも重複しない。
- * peer_relay_out は書いた結果の封で、Worker へ届くまで送り直す。
+ * peer_relay_out は書いた結果の封で、Worker へ到着するまで送り直す。
  */
 const V50_PEER_RELAY_SQL = `
 create table peer_relay (
@@ -757,9 +757,9 @@ alter table session_spawns_v47 rename to session_spawns;
 `;
 
 /**
- * 版 48。別の PC へ置いた起動の頼みと、呼び出し元の会話へまだ渡していない報告（T7）。手元だけの表で、同期には載らない。
+ * 版 48。別の PC へ置いた起動の頼みと、呼び出し元の会話へまだ渡していない報告（T7）。ローカルだけの表で、同期には載らない。
  * peer_outbox は頼み 1 件に 1 行で、受け取り済みの結果の連番（received_seq）を覚えて二重に入れないために使う。
- * peer_deliveries は送り込む入力の預かりで、呼び出し元がターンの最中や停止中のときに残す。seq が 0 の行は答え（断りと期限切れ）である。
+ * peer_deliveries は送り込む入力の保留分で、呼び出し元がターンの最中や停止中のときに残す。seq が 0 の行は答え（断りと期限切れ）である。
  * notice_held は呼び出し元が止まっているときに、notice_gone は呼び出し元が消えているときに、未読と通知へ出す短い文である。
  */
 const V48_PEER_OUTBOX_SQL = `
@@ -793,7 +793,7 @@ create index peer_deliveries_open on peer_deliveries (caller_session_id) where d
 `;
 
 /**
- * 版 54。呼ぶ側の頼みの種類（T8 の続き）。launch は起動、send と stop は起こした会話への入力と停止（D16）。
+ * 版 54。呼ぶ側の頼みの種類（T8 の続き）。launch は起動、send と stop は起動した会話への入力と停止（D16）。
  * send と stop の答えは、起動の答えと違って結び付きを作らない。受け取ったら終わりで、断られたときだけ呼び出し元へ理由を返す。
  */
 const V54_PEER_OUTBOX_OP_SQL = `
@@ -803,12 +803,12 @@ alter table peer_outbox add column op text not null default 'launch';
 /**
  * 版 55。
  * 外のできごとで動く結び付け（#563）。
- * 手元だけの表で、同期には載らない。
+ * ローカルだけの表で、同期には載らない。
  * event_bindings の inbox_private_key と hook_secret は秘密で、DTO にも同期にもログにも出さない。
  * event_deliveries は、GitHub の x-github-delivery を結び付けごとに覚え、再送された荷物を二度動かさないための表である。
  * session_prs は、会話が持つ PR の印である。
  * state が active のものだけが、レビューの宛先になる。
- * session_states.candidate_wake_on は、Paused の提案に添えた起こす条件（WakeOn の JSON）である。
+ * session_states.candidate_wake_on は、Paused の提案に添えた起動する条件（WakeOn の JSON）である。
  */
 const V55_EVENT_BINDINGS_SQL = `
 create table event_bindings (
@@ -861,8 +861,8 @@ alter table session_states add column candidate_wake_on text;
 
 /**
  * 版 56。
- * GitHub の webhook と Worker の受け箱の後片付けの預かり（#563）。
- * 手元だけの表で、同期には載らない。
+ * GitHub の webhook と Worker の受け箱の後片付けの保留分（#563）。
+ * ローカルだけの表で、同期には載らない。
  * 受け箱を使う最後の結び付けが消えたとき、その受け箱（と GitHub の webhook）を外す仕事をここに預ける。
  * 外すのに失敗しても、結び付けの行はもう無いので、この行が次の試しの手がかりになる。
  * 秘密の値は持たない。
@@ -891,10 +891,10 @@ alter table runs add column live_at integer;
 `;
 
 /**
- * 版 58。設定の同期の適用の履歴（2026-11-13 の決定 12、13）。手元だけの表で、同期しない。適用 1 回に 1 行。
- * mode は auto（届いた束をサーバが自分で適用した）か manual（Rust 側の命令や hangar config apply で人が適用した）。
+ * 版 58。設定の同期の適用の履歴（2026-11-13 の決定 12、13）。ローカルだけの表で、同期しない。適用 1 回に 1 行。
+ * mode は auto（到着した束をサーバが自分で適用した）か manual（Rust 側の命令や hangar config apply で人が適用した）。
  * items は適用した項目（id、kind、label、op）の JSON、generations は対象ごとの控えの世代名（target、name）の JSON、undone は戻した項目の id の JSON。
- * seen は既読の印で、自動の適用だけ 0 で始まる（ヘッダのバッジの数）。from_device は届いた元の端末で、項目の元が 1 つでなければ null。
+ * seen は既読の印で、自動の適用だけ 0 で始まる（ヘッダのバッジの数）。from_device は到着した元の端末で、項目の元が 1 つでなければ null。
  */
 const V58_CONFIG_HISTORY_SQL = `
 create table config_history (
@@ -911,9 +911,9 @@ create index idx_config_history_at on config_history (at);
 `;
 
 /**
- * 版 59。統括が許可の方針に沿って自分で出した許可の記録（docs/design.md「統括」）。手元だけの表で、同期しない。答え 1 回に 1 行。
+ * 版 59。統括が許可の方針に沿って自分で出した許可の記録（docs/design.md「統括」）。ローカルだけの表で、同期しない。答え 1 回に 1 行。
  * 書いてからキーを打ち、打てなければ消す（記録の無い自動の許可を残さない）。90 日より古い行は書くときに捨てる。
- * title はその時点の会話の題名、input は道具の主な引数（2000 字まで）、label は押した行、reason は統括が書いた 1 行、policy_text はその時点の方針の言葉（既定のときは null）。
+ * title はその時点の会話の題名、input はツールの主な引数（2000 字まで）、label は押した行、reason は統括が書いた 1 行、policy_text はその時点の方針の言葉（既定のときは null）。
  */
 const V59_AUTO_APPROVALS_SQL = `
 create table auto_approvals (
@@ -931,7 +931,7 @@ create index idx_auto_approvals_at on auto_approvals (at);
 `;
 
 /**
- * MCP の delete_session の依頼を、利用者が答えるまで預かる表（#547）。手元だけの表で、同期しない。会話 1 つに 1 行。
+ * MCP の delete_session の依頼を、利用者が答えるまで保留する表（#547）。ローカルだけの表で、同期しない。会話 1 つに 1 行。
  */
 const V44_DELETE_APPROVALS_SQL = `
 create table delete_approvals (
@@ -946,7 +946,7 @@ create table delete_approvals (
 `;
 
 /**
- * 版 45。定期の実行の予定と履歴（#549）。手元だけの表で、同期には載らない。
+ * 版 45。定期の実行の予定と履歴（#549）。ローカルだけの表で、同期には載らない。
  */
 const V45_SCHEDULES_SQL = `
 create table schedules (
@@ -979,15 +979,15 @@ create index schedule_runs_of on schedule_runs(schedule_id, started_at);
 
 /**
  * 版 46。各 PC が自分の様子（アカウントとログインの可否、入っているエージェント、LAN の IP、ホスト鍵の指紋、hangar の版）を JSON で載せる列。
- * 同期の行の鍵で封じて送られるので、Worker は読めない。この列を知らない古い版は、届いた行の列を落とす（sync/apply.ts）。
+ * 同期の行の鍵で封じて送られるので、Worker は読めない。この列を知らない古い版は、到着した行の列を落とす（sync/apply.ts）。
  */
 const V46_DEVICE_STATUS_SQL = `
 alter table devices add column status text;
 `;
 
 /**
- * 版 61。notify_user の預かり（live/unreadHold.ts）を残す表。手元だけで、同期しない。
- * 預かりはターンを抜けるまでのメモリの値で、サーバを止めると消えて知らせも未読の数も出なかった。起動時に読み戻す。
+ * 版 61。notify_user の保留分（live/unreadHold.ts）を残す表。ローカルだけで、同期しない。
+ * 保留分はターンを抜けるまでのメモリの値で、サーバを止めると消えて知らせも未読の数も出なかった。起動時に読み戻す。
  */
 const V61_UNREAD_HOLD_SQL = `
 create table unread_hold (
@@ -1019,7 +1019,7 @@ alter table session_states add column pinned_at integer;
 `;
 
 /**
- * 版 52。別の PC への起動の承認待ち（D8）。手元だけの表で、同期しない。頼みの 1 件に 1 行（id は頼みの request_id）。
+ * 版 52。別の PC への起動の承認待ち（D8）。ローカルだけの表で、同期しない。頼みの 1 件に 1 行（id は頼みの request_id）。
  * request は封じる前の頼みの中身（JSON）で、承認されたら封じて置く。承認待ちの間は呼び出し元の PC にだけ残る。
  * state は pending、approved、denied、timeout、failed。答えた行は、画面が結果を見せる間だけ残して外す。
  * 期限は created_at から決まるので、hangar を再起動しても同じに決まる。
@@ -1041,10 +1041,10 @@ create index peer_approvals_state on peer_approvals (state);
 `;
 
 /**
- * 版 53。SSH の予備の経路（T11）。手元だけの表で、同期には載らない。
+ * 版 53。SSH の予備の経路（T11）。ローカルだけの表で、同期には載らない。
  * peer_outbox.via は頼みを置いたときに決めた経路（cloud か ssh）で、送った後に乗り換えない。
- * peer_ssh_requests は SSH のトンネル越しに受けた頼みの置き場（Worker の peer_launches の代わり）で、
- * 受け取り（claimed）、答え（sealed_answer）、結果の行（peer_ssh_results）を手元で持つ。呼ぶ側は /peer の outbox と results で取りに来る。
+ * peer_ssh_requests は SSH のトンネル越しに受けた頼みの保存先（Worker の peer_launches の代わり）で、
+ * 受け取り（claimed）、答え（sealed_answer）、結果の行（peer_ssh_results）をこの PC で保持する。呼ぶ側は /peer の outbox と results で取りに来る。
  */
 const V53_PEER_SSH_SQL = `
 alter table peer_outbox add column via text not null default 'cloud';
@@ -1081,19 +1081,19 @@ alter table event_index add column fts_rowid integer;
 /**
  * 版 62。session_states に事実ごとの書いた時刻を足す（2026-11-18）。
  * 1 行に独立した事実（状態、提案、移した先、ピン、削除の印）が入っているので、行ごとの後勝ちでは、
- * 同期が届く前に 2 台が別の事実を書くと片方が消える。取り込みは事実ごとに新しい方を採る（sync/apply.ts の mergeFacts）。
+ * 同期が到着する前に 2 台が別の事実を書くと片方が消える。取り込みは事実ごとに新しい方を採る（sync/apply.ts の mergeFacts）。
  * 削除の印は trashed_at と restored_at で合わせる（mergeTrash）ので、ここには足さない。
  * 既存の行は null のままにする。null は時刻 0 として比べ、同じ時刻は行の時刻で決めるので、移る前の行はこれまでどおり行ごとの後勝ちになる。
  * 列を足すだけなので、クラウド（Worker）にマイグレーションは要らず、互換の版も変えない。
  */
 /**
  * 版 67。未読を 2 台で同期する（2026-11-21、未読の同期）。
- * 手元だけの表（session_unread）をやめ、session_states の 1 つの事実（unread_changed_at が時刻）として持つ。
- * 事実ごとの後勝ち（sync/apply.ts の mergeFacts）に乗るので、積むのも既読も、どちらの PC で書いても届いた側で同じになる。
+ * ローカルだけの表（session_unread）をやめ、session_states の 1 つの事実（unread_changed_at が時刻）として持つ。
+ * 事実ごとの後勝ち（sync/apply.ts の mergeFacts）に乗るので、積むのも既読も、どちらの PC で書いても到着した側で同じになる。
  * unread_kind は最後の知らせの場面（done・ask・progress、未読に戻したときは null）、unread_device は数えた PC である。
  * 受け取った PC は、場面で自分の知らせ方の決まりを引き、数えた PC でほかの PC の会話の未読かを見分ける。
  * 列を足すだけなので、クラウド（Worker）にマイグレーションは要らない（行は封じて運ぶ）。
- * 写した行は changes に積まない。次に積むか既読にしたときに、行ごと送る。
+ * コピーした行は changes に積まない。次に積むか既読にしたときに、行ごと送る。
  */
 const V67_UNREAD_SYNC_SQL = `
 alter table session_states add column unread_count integer;
@@ -1123,8 +1123,8 @@ alter table session_states add column pinned_changed_at integer;
 `;
 
 /**
- * 版 63。別の PC から起こされた会話の、結果の返却の行に、終わった時刻を足す（peer/relay.ts）。
- * 掃除は終わった時刻から数え、届いていない控えがある行は消さない。前は作った時刻から数えたので、起動から 7 日を過ぎて終えると、控えより先に行が消えて ended が届かなかった。
+ * 版 63。別の PC から起動された会話の、結果の返却の行に、終わった時刻を足す（peer/relay.ts）。
+ * 掃除は終わった時刻から数え、到着していない控えがある行は消さない。前は作った時刻から数えたので、起動から 7 日を過ぎて終えると、控えより先に行が消えて ended が到着しなかった。
  * 終わっている行は、作った時刻を終わった時刻とみなす。
  * 行が先に消えて送れなくなった控えは、受けた頼みの記録（peer_launches）から頼んだ PC が分かれば、終わった行を作り直して送れるようにする。分からなければ外す。
  */
@@ -1190,7 +1190,7 @@ alter table session_states add column muted_changed_at integer;
 /**
  * 版 71。別の PC への起動の承認待ちの表（版 52）を外す。
  * 別のプロジェクトやクイックセッションへの起動も承認を挟まず頼みとして通すので、承認待ちの行は作らなくなった（2026-11-21）。
- * 手元だけの表で同期しないので、クラウド（Worker）のマイグレーションは要らない。
+ * ローカルだけの表で同期しないので、クラウド（Worker）のマイグレーションは要らない。
  */
 const V71_DROP_PEER_APPROVALS_SQL = `
 drop index if exists peer_approvals_state;
@@ -1214,7 +1214,7 @@ alter table runs add column live_aside text;
 
 /**
  * 版 72。session_stats に、記録から出した文脈の量（context_tokens）とそのモデル（context_model）を足す。
- * statusline は動いている間しか届かないので、止まった会話、hangar の外で動かした会話、別 PC の会話の輪と数字はこの値で出す。
+ * statusline は動いている間しか到着しないので、止まった会話、hangar の外で動かした会話、別 PC の会話の輪と数字はこの値で出す。
  * 値は索引が最後の返答から付ける。今ある行は null のまま残り、次に本文が読み直されたときに埋まる。
  */
 const V72_SESSION_CONTEXT_SQL = `
@@ -1223,7 +1223,7 @@ alter table session_stats add column context_model text;
 create index session_live_stats_model on session_live_stats (model, updated_at);
 `;
 
-/** ほかの PC の会話から開く SSH のシェルタブ（手元だけの表、同期しない）と、PC ごとの上書きの Host 名。 */
+/** ほかの PC の会話から開く SSH のシェルタブ（ローカルだけの表、同期しない）と、PC ごとの上書きの Host 名。 */
 const V73_REMOTE_SHELL_SQL = `
 create table remote_tabs (
   id text primary key,
@@ -1245,9 +1245,9 @@ create table remote_ssh_hosts (
 
 /**
  * 版 74。アカウントの使用率（5 時間と週）を、アカウントの名前ごとに 1 行で 2 台に共有する表。
- * 使用率はアカウントに付く値だが、届くのは手元の statusline（Claude）と app-server・rollout（Codex）だけなので、別の PC で使った分が手元の計器に出なかった。
+ * 使用率はアカウントに付く値だが、到着するのはこの PC の statusline（Claude）と app-server・rollout（Codex）だけなので、別の PC で使った分がこの PC の計器に出なかった。
  * 主キーは `<agent>:<アカウントの名前>`（usage/share.ts の usageShareId）。アカウントの一覧は PC ごとの設定なので、名前で結ぶ（#846 の顔と同じ）。
- * 期間は RateWindowDto の JSON（無い期間は null）。observed_at は観測の時刻で、読む側は手元の観測と比べて新しい方を出す。
+ * 期間は RateWindowDto の JSON（無い期間は null）。observed_at は観測の時刻で、読む側はこの PC の観測と比べて新しい方を出す。
  * 同期する表には check を付けない。古い版の PC は知らない表の行を捨てる（sync/apply.ts）。
  */
 const V74_ACCOUNT_USAGE_SQL = `

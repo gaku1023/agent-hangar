@@ -2,7 +2,7 @@
 
 Status: the Windows releases are not code signed at this time.
 agent-hangar applied to SignPath Foundation for free code signing, but the application was not approved.
-The Windows installer is unsigned, as described in [install.md](install.md#smart-app-control-に止められたとき).
+The Windows installer is unsigned, as described in [install.md](install.md#smart-app-control-にブロックされたとき).
 The signing rules below describe how signing would work if it starts. The privacy policy describes how the app behaves today.
 
 ## What is signed

@@ -1,4 +1,4 @@
-//! サーバ子プロセスの起動と停止、同梱サーバの置き場所、ウィンドウが開く入場 URL。
+//! サーバ子プロセスの起動と停止、同梱サーバのディレクトリ、ウィンドウが開く入場 URL。
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 pub const PORT: u16 = 4177;
 
 /// 同梱サーバのディレクトリ。開発時は `HANGAR_SERVER_DIR` で差し替える。
-/// 置き場所は `tauri.conf.json` の `bundle.resources`（`"../server-dist": "server"`）で `server/` に決めてある。
+/// ディレクトリは `tauri.conf.json` の `bundle.resources`（`"../server-dist": "server"`）で `server/` に決めてある。
 pub fn server_dir(resource_dir: &Path) -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("HANGAR_SERVER_DIR") {
         let p = PathBuf::from(p);
@@ -21,7 +21,7 @@ pub fn server_dir(resource_dir: &Path) -> Option<PathBuf> {
     p.join("server.mjs").is_file().then_some(p)
 }
 
-/// 同梱の声の補助 `hangar-voice`（macOS だけ）。置き場はサーバの隣の `voice/` で、
+/// 同梱の声の補助 `hangar-voice`（macOS だけ）。ディレクトリはサーバの隣の `voice/` で、
 /// `tauri.macos.conf.json` の `bundle.resources`（`"../voice-dist": "voice"`）で決めてある。
 /// 補助の無い build（`HANGAR_SKIP_VOICE=1`）では None で、サーバは声の口を「使えない」と答える。
 #[cfg(target_os = "macos")]
@@ -42,28 +42,28 @@ pub struct ServerProcess {
 }
 
 /// サーバの番犬が `process.exit(0)` を呼ぶまでの秒数。
-/// 正本は `packages/server/src/server.ts` の `STOP_WATCHDOG_MS` で、ここはその写しである。
+/// 正本は `packages/server/src/server.ts` の `STOP_WATCHDOG_MS` で、ここはそのコピーである。
 /// 片方だけ変えると `packages/server/src/server.test.ts` の「終了の時間の予算」が落ちる。
 pub const SERVER_WATCHDOG_SECS: u64 = 8;
 
 /// 猶予は番犬より後でなければならない。
-/// 逆にすると、サーバが自分で降りて `db.close()` を呼ぶ前に SIGKILL が届く。
+/// 逆にすると、サーバが自分で降りて `db.close()` を呼ぶ前に SIGKILL が到達する。
 const _: () = assert!(ServerProcess::STOP_GRACE.as_secs() > SERVER_WATCHDOG_SECS);
 
 /// サーバの子が継ぐ PATH。
 ///
-/// .app を Finder から起こすと PATH は `/usr/bin:/bin:/usr/sbin:/sbin` だけになる。
-/// サーバが起こす claude は tmux のペインでこの PATH を継ぐので、
+/// .app を Finder から起動すると PATH は `/usr/bin:/bin:/usr/sbin:/sbin` だけになる。
+/// サーバが起動する claude は tmux のペインでこの PATH を継ぐので、
 /// `~/.local/bin` に入るネイティブ版の claude が名前では引けず、ペインの中で 127 で落ちる。
-/// 手元のツールの置き場所を後ろに足しておく。
+/// ローカルのツールのディレクトリを後ろに足しておく。
 ///
 /// 足すのは後ろで、元の並びは変えない。利用者が選んだ優先順を覆さないためである。
 /// これは念のための備えで、claude の場所を決める正本はサーバ側の `which` と Settings の `claudePath` である。
 ///
-/// `node_dir` は Rust 側が選んだ Node（`node.rs` の `choose_node`）の置き場で、最後に足す。
-/// nvm、fnm、Homebrew の keg のように PATH に無い場所で見つけた Node でサーバを起こしても、
-/// ペインの claude が使う `node` や、npx で起こす MCP が見つからなくならないようにするためである。
-/// 置き場は Windows でも足す。Windows で足すのはこれだけで、ほかの置き場は POSIX のものなので足さない。
+/// `node_dir` は Rust 側が選んだ Node（`node.rs` の `choose_node`）のディレクトリで、最後に足す。
+/// nvm、fnm、Homebrew の keg のように PATH に無い場所で見つけた Node でサーバを起動しても、
+/// ペインの claude が使う `node` や、npx で起動する MCP が見つからなくならないようにするためである。
+/// ディレクトリは Windows でも足す。Windows で足すのはこれだけで、ほかのディレクトリは POSIX のものなので足さない。
 pub fn augmented_path(current: Option<&str>, user_home: &Path, node_dir: Option<&Path>) -> String {
     let node_dir = node_dir
         .map(|d| d.to_string_lossy().to_string())
@@ -110,12 +110,12 @@ pub fn augmented_path(current: Option<&str>, user_home: &Path, node_dir: Option<
 
 /// サーバへ渡さない、Rust 側が受け継いだ変数。
 ///
-/// Rust 側を Claude Code のセッションの Bash から起こすと（`open` や osascript の launch）、
-/// 呼び手のセッションの印が Rust 側に入る。そのまま渡すと、サーバが起こす tmux サーバと claude まで届き、
+/// Rust 側を Claude Code のセッションの Bash から起動すると（`open` や osascript の launch）、
+/// 呼び手のセッションの印が Rust 側に入る。そのまま渡すと、サーバが起動する tmux サーバと claude まで到達し、
 /// hangar の claude が別のセッションの子として振る舞う（再開の一覧から外れる、別のセッションのソケットへ話しかける）。
 /// 後ろの 10 個は hangar の部品のあいだの受け渡しの変数で、Rust 側が自分の値を入れ直すか、サーバが読まないものである。
 ///
-/// 正本は `packages/server/src/launch/env.ts` の `SERVER_DROPPED_ENV` で、ここはその写しである。
+/// 正本は `packages/server/src/launch/env.ts` の `SERVER_DROPPED_ENV` で、ここはそのコピーである。
 /// サーバも起動の最初に同じ名前を自分の環境から消す。
 /// 片方だけ変えると `apps/desktop/test/config.test.ts` の「Rust 側がサーバへ渡さない変数」が落ちる。
 pub const INHERITED_ENV_DROPPED: &[&str] = &[
@@ -153,7 +153,7 @@ pub const INHERITED_ENV_DROPPED: &[&str] = &[
 /// 外すのを先にする。逆の順だと、入れた `HANGAR_PORT` などまで消える。
 ///
 /// 子へ渡すパスは、どれも `paths::plain` で Windows の verbatim の接頭辞（`\\?\`）を外してから渡す。
-/// 置き場は Tauri の resource_dir から来るので、Windows ではその形をしている。
+/// ディレクトリは Tauri の resource_dir から来るので、Windows ではその形をしている。
 /// Node 22.20 以降はその形の主スクリプトを読めない。
 fn server_command(node: &Path, dir: &Path, hangar_home: &Path) -> Command {
     use crate::paths::plain;
@@ -183,20 +183,20 @@ fn server_command(node: &Path, dir: &Path, hangar_home: &Path) -> Command {
         use std::os::windows::process::CommandExt;
         // 標準入力の閉じを止める合図にするよう頼む（ServerProcess::stop_within）。
         cmd.env("HANGAR_STOP_ON_STDIN_END", "1");
-        // 外のアプリを Hangar のジョブの外で起こす起こし役として、Rust 側自身の場所を渡す（breakaway.rs）。
+        // 外のアプリを Hangar のジョブの外で起動する起動役として、Rust 側自身の場所を渡す（breakaway.rs）。
         if let Ok(exe) = std::env::current_exe() {
             cmd.env("HANGAR_LAUNCHER", plain(&exe));
         }
-        // ウィンドウを持たない Rust 側から Node を起こすと、黒いコンソールのウィンドウが開いたままになる。
-        // ウィンドウの無いコンソールを持たせておけば、サーバが起こす孫（psmux の CLI、PowerShell）もそれを継ぎ、ウィンドウを開かない。
+        // ウィンドウを持たない Rust 側から Node を起動すると、黒いコンソールのウィンドウが開いたままになる。
+        // ウィンドウの無いコンソールを持たせておけば、サーバが起動する孫（psmux の CLI、PowerShell）もそれを継ぎ、ウィンドウを開かない。
         cmd.creation_flags(crate::winjob::CREATE_NO_WINDOW);
     }
     cmd
 }
 
 /// `node server.mjs` を起動する。標準出力と標準エラーはログファイルに追記する。
-/// UI の置き場は、同梱の場所を環境変数で教える。
-/// 単一ファイルにまとめた server.mjs からは、相対では届かないためである。
+/// UI のディレクトリは、同梱の場所を環境変数で教える。
+/// 単一ファイルにまとめた server.mjs からは、相対では到達しないためである。
 ///
 /// Windows では標準入力を管でつなぎ（止める合図に閉じる）、サーバをジョブに入れる（孫ごと止める）。
 /// macOS では標準入力は空のままで、止めるのは SIGTERM である。
@@ -249,7 +249,7 @@ impl ServerProcess {
     /// 決め方の正本は `packages/server/src/server.ts` の `CLOSE_DEADLINE_MS` の説明である。
     ///
     /// 1. `close()` 全体の締め切り（5 秒）。
-    /// 2. サーバの番犬（`SERVER_WATCHDOG_SECS`、8 秒）。締め切りより後でなければ `db.close()` に届かない。
+    /// 2. サーバの番犬（`SERVER_WATCHDOG_SECS`、8 秒）。締め切りより後でなければ `db.close()` に到達しない。
     /// 3. この猶予。番犬より後でなければ、サーバが自分で降りる前に殺される。
     ///
     /// 普段は待つものが無いので合図の直後に終わり、この猶予は使い切らない。
@@ -307,13 +307,13 @@ pub fn strip_quarantine(dir: &Path) {
 }
 
 /// App Translocation で走っているか。
-/// zip を展開してそのままダブルクリックすると、macOS は `.app` を読み取り専用のマウントに写して起動する。
-/// その写しでは `strip_quarantine` が書き込めず、検疫属性を外せない。
+/// zip を展開してそのままダブルクリックすると、macOS は `.app` を読み取り専用のマウントにコピーして起動する。
+/// そのコピーでは `strip_quarantine` が書き込めず、検疫属性を外せない。
 /// つまり検疫属性が問題になる唯一の経路でだけ、外す手立てが効かない。
 /// 先に見分けて、利用者に `/Applications` へ移してもらう。
-/// 写しの置き場は `/private/var/folders/.../AppTranslocation/<番号>/d/<名前>.app` の形で、
+/// コピーのディレクトリは `/private/var/folders/.../AppTranslocation/<番号>/d/<名前>.app` の形で、
 /// 段の名前として `AppTranslocation` が現れる。
-/// 字面の一致だけで見ると、この語を名前に含む置き場から起動した利用者が、
+/// 字面の一致だけで見ると、この語を名前に含むディレクトリから起動した利用者が、
 /// 正しく `/Applications` へ移した `.app` でも移動を案内されて止まる。
 pub fn is_translocated(exe: &Path) -> bool {
     exe.starts_with("/private/var/folders")
@@ -366,7 +366,7 @@ mod tests {
     fn server_dir_finds_the_bundled_server_only_under_server() {
         let res = tempfile::tempdir().unwrap();
         assert_eq!(server_dir(res.path()), None);
-        // 古い置き場所（_up_/server-dist）は見ない。
+        // 古いディレクトリ（_up_/server-dist）は見ない。
         std::fs::create_dir_all(res.path().join("_up_/server-dist")).unwrap();
         std::fs::write(res.path().join("_up_/server-dist/server.mjs"), "").unwrap();
         assert_eq!(server_dir(res.path()), None);
@@ -375,7 +375,7 @@ mod tests {
         assert_eq!(server_dir(res.path()), Some(res.path().join("server")));
     }
 
-    // server_dir が見る置き場所と、バンドルが置く場所を 1 か所でつなぐ。
+    // server_dir が見るディレクトリと、バンドルが置く場所を 1 か所でつなぐ。
     // tauri.conf.json の resources を変えたら、ここが落ちる。
     #[test]
     fn the_bundle_puts_the_server_where_server_dir_looks() {
@@ -392,7 +392,7 @@ mod tests {
         assert_eq!(conf["bundle"]["resources"]["../voice-dist"], "voice");
     }
 
-    // 補助が在るときだけ HANGAR_VOICE_BIN を渡す。無ければ触らない（開発の手元で外から渡した値はそのまま届く）。
+    // 補助が在るときだけ HANGAR_VOICE_BIN を渡す。無ければ触らない（開発のローカルで外から渡した値はそのまま到達する）。
     #[cfg(target_os = "macos")]
     #[test]
     fn server_command_passes_the_voice_helper_only_when_bundled() {
@@ -443,7 +443,7 @@ mod tests {
             envs.get(std::ffi::OsStr::new("HANGAR_PORT")),
             Some(&Some(std::ffi::OsStr::new("4177")))
         );
-        // statusline の台本と hangar の CLI が claude の中で読む置き場は、Rust 側の値で渡す。
+        // statusline のスクリプトと hangar の CLI が claude の中で読むディレクトリは、Rust 側の値で渡す。
         assert_eq!(
             envs.get(std::ffi::OsStr::new("HANGAR_HOME")),
             Some(&Some(home.path().as_os_str()))
@@ -482,8 +482,8 @@ mod tests {
             text.contains(&format!("home={}", home.path().display())),
             "{text}"
         );
-        // 子が継ぐ PATH には手元のツールの置き場所が入っている。
-        // Finder から起こすと PATH は /usr/bin:/bin:/usr/sbin:/sbin だけになり、
+        // 子が継ぐ PATH にはローカルのツールのディレクトリが入っている。
+        // Finder から起動すると PATH は /usr/bin:/bin:/usr/sbin:/sbin だけになり、
         // これが無いとサーバは claude を名前で引けない。
         assert!(
             text.contains(
@@ -568,7 +568,7 @@ mod tests {
     }
 
     // 合図を聞かないサーバは、猶予を使い切ってから孫ごと止める。
-    // 孫は detached で起こす。Node（libuv）が自分の子を道連れにする仕組みには乗らないので、残れば Rust 側のジョブの落ち度である。
+    // 孫は detached で起動する。Node（libuv）が自分の子を道連れにする仕組みには乗らないので、残れば Rust 側のジョブの落ち度である。
     #[cfg(windows)]
     #[test]
     fn stop_kills_the_whole_tree_when_the_server_does_not_leave() {
@@ -601,9 +601,9 @@ mod tests {
         assert!(gone, "孫が残った");
     }
 
-    // Tauri の resource_dir は Windows で `\\?\C:\…` を返し、置き場はそれに server を足したものになる。
+    // Tauri の resource_dir は Windows で `\\?\C:\…` を返し、ディレクトリはそれに server を足したものになる。
     // Node 22.20 以降はその形の主スクリプトを読めない（lstat 'C:' の EISDIR）。
-    // 子へ渡すパス（主スクリプト、UI の置き場、hangar の置き場、起こし役）は、どれも普通の形にして渡す。
+    // 子へ渡すパス（主スクリプト、UI のディレクトリ、hangar のディレクトリ、起動役）は、どれも普通の形にして渡す。
     #[cfg(windows)]
     #[test]
     fn server_command_passes_plain_paths_to_node() {
@@ -637,8 +637,8 @@ mod tests {
         }
     }
 
-    // 実物の Node（CI の windows ジョブでは 22 の最新）に、verbatim の置き場から server.mjs を走らせる。
-    // 置き場は実物の canonicalize で作る。Tauri の resource_dir と同じ作り方である。
+    // 実物の Node（CI の windows ジョブでは 22 の最新）に、verbatim のディレクトリから server.mjs を走らせる。
+    // ディレクトリは実物の canonicalize で作る。Tauri の resource_dir と同じ作り方である。
     // 外さずに渡すと、Node 22.20 以降は主スクリプトを読む前に落ち、何も書かない。
     #[cfg(windows)]
     #[test]
@@ -706,7 +706,7 @@ mod tests {
             "C:\\a;C:\\b"
         );
         assert_eq!(augmented_path(None, home, None), "");
-        // Rust 側が選んだ Node の置き場は、元の並びを変えずに後ろへ足す。
+        // Rust 側が選んだ Node のディレクトリは、元の並びを変えずに後ろへ足す。
         let fnm = Path::new(
             "C:\\Users\\me\\AppData\\Roaming\\fnm\\node-versions\\v22.14.0\\installation",
         );
@@ -733,7 +733,7 @@ mod tests {
     #[test]
     fn augmented_path_adds_the_local_tool_dirs_without_duplicates() {
         let home = Path::new("/Users/me");
-        // Finder から起こした .app の PATH。手元の置き場所がどれも入っていない。
+        // Finder から起動した .app の PATH。ローカルのディレクトリがどれも入っていない。
         assert_eq!(
             augmented_path(Some("/usr/bin:/bin:/usr/sbin:/sbin"), home, None),
             "/usr/bin:/bin:/usr/sbin:/sbin:/Users/me/.local/bin:/opt/homebrew/bin:/usr/local/bin:/Users/me/.claude/local"
@@ -754,8 +754,8 @@ mod tests {
         );
     }
 
-    // Rust 側が nvm、fnm、keg-only の場所で見つけた Node でサーバを起こしても、ペインの claude が使う node や npx の MCP が引けるよう、
-    // その置き場を後ろに足す。元の並びと、手元の置き場の並びは変えない。
+    // Rust 側が nvm、fnm、keg-only の場所で見つけた Node でサーバを起動しても、ペインの claude が使う node や npx の MCP が引けるよう、
+    // そのディレクトリを後ろに足す。元の並びと、ローカルのディレクトリの並びは変えない。
     #[cfg(unix)]
     #[test]
     fn augmented_path_adds_the_chosen_node_dir_last() {
@@ -765,19 +765,19 @@ mod tests {
             augmented_path(Some("/usr/bin:/bin"), home, Some(nvm)),
             "/usr/bin:/bin:/Users/me/.local/bin:/opt/homebrew/bin:/usr/local/bin:/Users/me/.claude/local:/Users/me/.nvm/versions/node/v22.14.0/bin"
         );
-        // 既に入っている置き場（Homebrew の bin など）は足さない。
+        // 既に入っているディレクトリ（Homebrew の bin など）は足さない。
         assert_eq!(
             augmented_path(Some("/usr/bin"), home, Some(Path::new("/opt/homebrew/bin"))),
             augmented_path(Some("/usr/bin"), home, None)
         );
-        // 空の置き場（名前だけの node の親）は足さない。
+        // 空のディレクトリ（名前だけの node の親）は足さない。
         assert_eq!(
             augmented_path(Some("/usr/bin"), home, Some(Path::new(""))),
             augmented_path(Some("/usr/bin"), home, None)
         );
     }
 
-    // サーバへ渡す PATH の最後は、Rust 側が選んだ Node の置き場である。
+    // サーバへ渡す PATH の最後は、Rust 側が選んだ Node のディレクトリである。
     #[test]
     fn server_command_puts_the_chosen_node_dir_on_the_path() {
         let dir = tempfile::tempdir().unwrap();
@@ -809,7 +809,7 @@ mod tests {
         assert!(!is_translocated(Path::new(
             "/Users/me/workspace/agent-hangar/apps/desktop/src-tauri/target/debug/hangar-desktop"
         )));
-        // 字面だけを見ると、この語を名前に含む置き場から起動した利用者が、
+        // 字面だけを見ると、この語を名前に含むディレクトリから起動した利用者が、
         // 正しく /Applications へ移した .app でも移動を案内されて止まる。
         assert!(!is_translocated(Path::new(
             "/Users/me/AppTranslocation/Hangar.app/Contents/MacOS/Hangar"

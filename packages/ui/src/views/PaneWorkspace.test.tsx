@@ -97,7 +97,7 @@ describe('PaneWorkspace', () => {
     expect(within(h).getByRole('button', { name: '他の操作' })).toBeInTheDocument();
     expect(within(h).getByRole('button', { name: '詳細' })).toBeInTheDocument();
     expect(within(h).getByRole('button', { name: '右パネルを開く' })).toBeInTheDocument();
-    expect(within(h).getByRole('button', { name: '分割から外す' })).toBeInTheDocument();
+    expect(within(h).getByRole('button', { name: '分割から除外' })).toBeInTheDocument();
     expect(h.textContent).toContain('name-s1');
     expect(h.textContent).toContain('alpha');
   });
@@ -115,7 +115,7 @@ describe('PaneWorkspace', () => {
     m.emit.mockClear();
     fireEvent.click(within(headers()[0]!).getByRole('button', { name: '右パネルを開く' }));
     expect(m.emit).toHaveBeenCalledWith({ type: 'pane.toc', pane: first });
-    fireEvent.click(within(headers()[0]!).getByRole('button', { name: '分割から外す' }));
+    fireEvent.click(within(headers()[0]!).getByRole('button', { name: '分割から除外' }));
     expect(m.emit).toHaveBeenCalledWith({ type: 'pane.remove', pane: first });
   });
 
@@ -340,12 +340,12 @@ describe('ペインの見出しの右クリックとキー', () => {
   const itemTexts = () => screen.getAllByRole('menuitem').map((i) => i.querySelector('.menu-item-text > span')?.textContent);
   const pick = (label: string) => fireEvent.click(screen.getAllByRole('menuitem').find((i) => i.querySelector('.menu-item-text > span')?.textContent === label)!);
 
-  it('見出しを右クリックすると、ステータス、ID をコピー、最大化、右と下に空のペイン、均等、分割から外す、ほかを外すの順に出す', async () => {
+  it('見出しを右クリックすると、ステータス、ID をコピー、最大化、右と下に空のペイン、均等、分割から除外、他のペインを分割から除外の順に出す', async () => {
     const m = await mounted();
     await m.open('s2');
     const h = headers()[0]!;
     fireEvent.contextMenu(h);
-    expect(itemTexts()).toEqual(['ステータス', 'セッション ID をコピー', 'ペインを最大化', '右に空のペインを開く', '下に空のペインを開く', 'ペインのサイズを均等にする', '分割から外す', 'ほかのペインを外す']);
+    expect(itemTexts()).toEqual(['ステータス', 'セッション ID をコピー', 'ペインを最大化', '右に空のペインを開く', '下に空のペインを開く', 'ペインのサイズを均等にする', '分割から除外', '他のペインを分割から除外']);
   });
 
   it('各項目が、押したペインの id で入力を出す', async () => {
@@ -369,23 +369,23 @@ describe('ペインの見出しの右クリックとキー', () => {
     }
   });
 
-  it('分割から外すとほかを外すは、押したペインの id で入力を出す', async () => {
+  it('分割から除外と他のペインの除外は、押したペインの id で入力を出す', async () => {
     const m = await mounted();
     await m.open('s2');
     const first = document.querySelector<HTMLElement>('[data-pane]')!.dataset.pane!;
     fireEvent.contextMenu(headers()[0]!);
     m.emit.mockClear();
-    pick('ほかのペインを外す');
+    pick('他のペインを分割から除外');
     expect(m.emit).toHaveBeenCalledWith({ type: 'pane.removeOthers', pane: first });
   });
 
-  it('分割から外すは pane.remove を出す', async () => {
+  it('分割から除外は pane.remove を出す', async () => {
     const m = await mounted();
     await m.open('s2');
     const first = document.querySelector<HTMLElement>('[data-pane]')!.dataset.pane!;
     fireEvent.contextMenu(headers()[0]!);
     m.emit.mockClear();
-    pick('分割から外す');
+    pick('分割から除外');
     expect(m.emit).toHaveBeenCalledWith({ type: 'pane.remove', pane: first });
   });
 
@@ -408,7 +408,7 @@ describe('ペインの見出しの右クリックとキー', () => {
     await flush();
     const empty = document.querySelector<HTMLElement>('[data-pane-header][data-empty="true"]')!;
     fireEvent.contextMenu(empty);
-    expect(itemTexts()).toEqual(['ペインを最大化', '右に空のペインを開く', '下に空のペインを開く', 'ペインのサイズを均等にする', '分割から外す', 'ほかのペインを外す']);
+    expect(itemTexts()).toEqual(['ペインを最大化', '右に空のペインを開く', '下に空のペインを開く', 'ペインのサイズを均等にする', '分割から除外', '他のペインを分割から除外']);
   });
 
   it('最大化中は「最大化を解除」になる', async () => {

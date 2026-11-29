@@ -72,7 +72,7 @@ describe('normalizeRecord', () => {
     const rec = { ...base, type: 'attachment', attachment: { type: 'queued_command', commandMode: 'prompt', origin: { kind: 'human' }, prompt: '作業中に打った指示' } };
     expect(normalizeRecord(rec, 3, null)).toEqual([{ kind: 'user', seq: 3, ts: Date.parse(base.timestamp), text: '作業中に打った指示' }]);
   });
-  it('作業中に打った指示が配列でも本文を拾う', () => {
+  it('作業中に打った指示が配列でも本文を読み取る', () => {
     const rec = { ...base, type: 'attachment', attachment: { type: 'queued_command', commandMode: 'prompt', humanTurn: true, origin: { kind: 'human' }, prompt: [{ type: 'text', text: '画像つき' }, { type: 'image', source: {} }] } };
     expect(normalizeRecord(rec, 3, null)).toMatchObject([{ kind: 'user', text: '画像つき' }]);
   });
@@ -122,7 +122,7 @@ describe('recordFacts', () => {
     expect(recordFacts({ ...base, type: 'attachment', attachment: { type: 'queued_command', commandMode: 'prompt', origin: { kind: 'human' }, prompt: '続けて' } }).isUserTurn).toBe(true);
     expect(recordFacts({ ...base, type: 'attachment', attachment: { type: 'queued_command', commandMode: 'task-notification', prompt: 'x' } }).isUserTurn).toBe(false);
   });
-  it('形だけの返事の <synthetic> はモデルとして拾わない', () => {
+  it('形だけの返事の <synthetic> はモデルとして読み取らない', () => {
     expect(recordFacts({ ...base, type: 'assistant', message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'No response requested.' }] } }).model).toBeUndefined();
   });
   it('assistant からモデル、effort、トークンを取る', () => {
@@ -187,7 +187,7 @@ describe('Agent の結果', () => {
     message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'Async agent launched successfully.' }] },
     ...(toolUseResult === undefined ? {} : { toolUseResult }),
   });
-  it('バックグラウンドで起こした Agent の結果に agentId を残す', () => {
+  it('バックグラウンドで起動した Agent の結果に agentId を残す', () => {
     const [ev] = normalizeRecord(rec({ agentId: 'a020716d1a6ca2caa', status: 'async_launched', isAsync: true }), 0, null);
     expect(ev).toMatchObject({ kind: 'tool_result', toolId: 'toolu_1', agentLaunch: { agentId: 'a020716d1a6ca2caa', async: true } });
   });

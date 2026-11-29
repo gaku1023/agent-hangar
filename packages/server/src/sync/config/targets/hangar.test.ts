@@ -64,7 +64,7 @@ describe('hangar の好み：集める', () => {
     expect(collectAll(ctx({ kinds: kindsOf({}) })).items).toEqual([]);
   });
 
-  it('本物の対象になり、束の targets に載る。項目の持ち主は hangar', () => {
+  it('本物の対象になり、束の targets に載る。項目の所有者は hangar', () => {
     expect(hangarTarget.placeholder).toBeUndefined();
     expect(allTargets().map((t) => t.name)).toContain('hangar');
     expect(enabledTargetNames(ctx())).toContain('hangar');
@@ -140,7 +140,7 @@ describe('hangar の好み：書く', () => {
     expect(loadSettings(tmp).language).toBe('ja');
   });
 
-  it('相手が消した鍵は、手元を消さず基準だけ外す', () => {
+  it('他の PC が消した鍵は、ローカル側を消さず基準だけ外す', () => {
     put({ language: 'en' });
     new ConfigBase(db).set('hangar:language', 'old', NOW);
     writeApplyOrder(tmp, 'dev-a', [{ id: 'hangar:language', kind: 'hangar-pref', op: 'delete', take: 'remote', fromDeviceId: 'dev-b', sha256: '', target: 'hangar-settings.json#language' }], NOW);

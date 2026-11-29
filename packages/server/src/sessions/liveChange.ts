@@ -12,14 +12,14 @@ export type LiveChangeDeps = {
   hub: { broadcast(ev: NoticeEvent): void };
   /** 休みの数え直し（ParkWatch.reset）。動きが変わった会話に呼ぶ。 */
   resetPark: (sessionId: string) => void;
-  /** hangar が起こした run に Claude の pid を書き込む（RunManager.linkRegistry）。書き込むのはここだけである。 */
+  /** hangar が起動した run に Claude の pid を書き込む（RunManager.linkRegistry）。書き込むのはここだけである。 */
   linkRegistry: (live: LiveSessionDto[]) => void;
 };
 
 /**
  * 実行中の一覧（Claude の登録）が変わったときの受け手を作る。実行中の一覧（agent/liveHub.ts の LiveHub）の onChange に渡す。
  *
- * 持っているのは、直前の一覧の写しである。
+ * 持っているのは、直前の一覧のコピーである。
  * 出入りしたセッションを見て土台の要約と問いを直し、動きが変わった印付きのセッションを配り直す。
  * 最初の読み取りは onChange を通らないので、一覧を読み始めた直後に prime で覚えさせる。
  */

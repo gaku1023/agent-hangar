@@ -8,9 +8,9 @@ import { DEFAULT_FINGERPRINT_FILE, readFingerprintFile } from '../scripts/sign-m
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cerPath = path.resolve(here, '../signing/hangar-signing.cer');
 
-// 置き場の公開の証明書と指紋が食い違うと、署名の DR が別の身元を指してしまう。
+// 保存先の公開の証明書と指紋が食い違うと、署名の DR が別の身元を指してしまう。
 describe('署名の証明書の公開分', () => {
-  it('指紋の置き場に、40 桁の 16 進の値が入っている', () => {
+  it('指紋のファイルに、40 桁の 16 進の値が入っている', () => {
     const fp = readFingerprintFile(DEFAULT_FINGERPRINT_FILE);
     expect(fp).toBeDefined();
     expect(fp).toMatch(/^[0-9a-f]{40}$/);

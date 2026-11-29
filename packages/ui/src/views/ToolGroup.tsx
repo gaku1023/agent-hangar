@@ -13,8 +13,8 @@ type ToolItemProps = Extract<TranscriptItem, { kind: 'tool' }>;
 
 /**
  * 続けて呼んだツールのまとめ（2026-10-16 の試作の T1）。
- * 畳んだ 1 行は「ツール呼び出し 5 回」だけ（説明と時刻は出さない、案 A）。失敗があればその数も添える。
- * 開くときは growIn、畳むときは collapseOut で動かす（開いた状態で描き始めたときは動かさない）。
+ * 折りたたんだ 1 行は「ツール呼び出し 5 回」だけ（説明と時刻は出さない、案 A）。失敗があればその数も添える。
+ * 開くときは growIn、折りたたむときは collapseOut で動かす（開いた状態で描き始めたときは動かさない）。
  * 押すと、左の細い線の下に呼び出しを 1 つずつ小さい行（ToolItem の compact）で開き、各行は押すと入出力が開く。
  * 1 回だけの呼び出しは、押すとまとめも中身もいっしょに開く（1 行だけの一覧をもう一度押させない）。
  * 本文の中の検索や検索の結果が中の呼び出しへ跳んだときは開く（transcriptOpen の revealed）。
@@ -55,7 +55,7 @@ export function ToolGroup({ sessionId, items }: { sessionId: string; items: Tool
           {items.map((it) => <div key={it.seq} data-item={it.seq}><ToolItem sessionId={sessionId} item={it} compact /></div>)}
         </div>
       )}
-      {/* サブエージェントを起こした呼び出しは 1 つで置かれる。畳んでいる間も、その会話へ移るボタンを出す（開くと中の行が出す）。 */}
+      {/* サブエージェントを起動した呼び出しは 1 つで置かれる。折りたたんでいる間も、その会話へ移るボタンを出す（開くと中の行が出す）。 */}
       {!open && single?.subagent && <div className="sub"><button className="btn btn-sm" onClick={() => emit({ type: 'transcript.selectAgent', sessionId, agentId: single.subagent!.agentId })}><Icon name="subagent" /><span className="btn-label">{t('transcript.tool.viewSubagent', { id: single.subagent.agentId })}</span></button></div>}
     </div>
   );

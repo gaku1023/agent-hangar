@@ -27,7 +27,7 @@ import { execCli, runMcpInstall, runMcpUninstall, type CliExec, type PortProbe }
 export { SETUP_TARGETS, type SetupTarget } from '@agent-hangar/shared';
 import type { SetupTarget } from '@agent-hangar/shared';
 
-/** 伏せた値の置き場。承認ダイアログは、この文字を黒いバーにして出す。トークンそのものは見立てに載せない。 */
+/** 伏せた値のディレクトリ。承認ダイアログは、この文字を黒いバーにして出す。トークンそのものは見立てに載せない。 */
 export const SECRET_MASK = '\u0000';
 
 /** 差分の 1 行。add は足す、del は消す、ctx は前後の文脈、gap は省いた行の印。 */
@@ -35,7 +35,7 @@ export type PlanLine = { k: 'add' | 'del' | 'ctx' | 'gap'; t: string };
 
 /**
  * 書く先の 1 つ。
- * op は、create（無いので作る）、modify（足すか差し替える）、remove（消す）、own（hangar 自身の置き場。利用者のファイルではない）。
+ * op は、create（無いので作る）、modify（足すか差し替える）、remove（消す）、own（hangar 自身のディレクトリ。利用者のファイルではない）。
  * what は承認ダイアログが文を選ぶ鍵で、n はその文に入れる数（足す行の数など）。
  * where は差分がファイルのどこか（head は先頭、tail は末尾、json は mcpServers の中）。
  * watch は見せた部分の指紋で、書く直前に比べる。own は比べない。
@@ -45,7 +45,7 @@ export type PlanFile = { path: string; op: 'create' | 'modify' | 'remove' | 'own
 /**
  * 見立て。state は、ready（書ける）、noop（もう済んでいる）、blocked（この PC では書けない）。
  * reason は noop と blocked の理由で、code は承認ダイアログや画面が文を選ぶ鍵、message は端末に出す日本語の 1 文である。
- * backup は、書く前に取るバックアップの置き場（もとのファイルが無ければ null）。secret は、差分に伏せた値があるか。
+ * backup は、書く前に取るバックアップのディレクトリ（もとのファイルが無ければ null）。secret は、差分に伏せた値があるか。
  * backup の名前の末尾の日時は、書いたときに決まる。見立てでは BACKUP_STAMP（YYYYMMDDhhmmss）の形のまま見せる。
  * 見立てを作った時刻で名前を決めると、承認ダイアログを開いた時刻の名前を見せて、押した時刻の名前で書くことになり、食い違う。
  */
@@ -82,7 +82,7 @@ const MAX_LINES = 120;
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 
-/** 見立てで見せるバックアップの名前の、日時の置き場。書いたときに、その時刻の 14 桁（年月日時分秒）になる。 */
+/** 見立てで見せるバックアップの名前の、日時のディレクトリ。書いたときに、その時刻の 14 桁（年月日時分秒）になる。 */
 export const BACKUP_STAMP = 'YYYYMMDDhhmmss';
 
 function cap(lines: PlanLine[]): PlanLine[] {
@@ -128,7 +128,7 @@ function entryLines(name: string, value: unknown): string[] {
 
 /**
  * mcpServers の差分。~/.claude.json は大きく、ほかのサーバの秘密も入っているので、ファイルの全体の差分にはしない。
- * mcpServers の中だけを見せ、ほかのサーバは名前だけにして中身を畳む。
+ * mcpServers の中だけを見せ、ほかのサーバは名前だけにして中身を折りたたむ。
  */
 function mcpLines(servers: Record<string, unknown> | null, name: string, before: unknown, after: unknown): PlanLine[] {
   const out: PlanLine[] = [{ k: 'ctx', t: '"mcpServers": {' }];
@@ -253,7 +253,7 @@ function planStatusline(target: 'statusline-install' | 'statusline-uninstall', e
   });
 }
 
-/** 見立てを作る。何も書かない（hangar 自身の置き場とトークンは、無ければ用意する）。 */
+/** 見立てを作る。何も書かない（hangar 自身のディレクトリとトークンは、無ければ用意する）。 */
 export function planSetup(target: SetupTarget, env: SetupEnv): SetupPlan {
   switch (target) {
     case 'mcp-install':
@@ -354,7 +354,7 @@ export function formatSetupPlan(p: SetupPlan): string[] {
 export function setupEnvFor(o: { home: string; claudeDir: string; claudeJson: string; zshrc: string; port: number; tmuxPath: string | null }): SetupEnv {
   return {
     ...o,
-    // アプリから起こされた CLI には SHELL が無いことがある。そのときは利用者の記録から読む。
+    // アプリから起動された CLI には SHELL が無いことがある。そのときは利用者の記録から読む。
     loginShell: process.env.SHELL || os.userInfo().shell || '',
     platform: process.platform,
     homeDir: os.homedir(),

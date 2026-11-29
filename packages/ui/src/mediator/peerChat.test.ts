@@ -36,11 +36,11 @@ describe('mediator: ほかの PC の会話の目次と古い分', () => {
   });
 });
 
-describe('mediator: ほかの PC への答えが届かなかった知らせ', () => {
+describe('mediator: ほかの PC への答えが到着しなかった知らせ', () => {
   it('会話の名前を入れた知らせを積み、押すとその会話を開く', () => {
     const store = { ...initialStore(), sessions: { s1: sessionDto({ id: 's1', providerSessionId: 'u1', name: 'ビルドの直し', startedAt: 1, lastActivityAt: 1, hasTranscript: true }) } };
     const r = transition(initialState(), store, { kind: 'runtime', event: { type: 'peerAnswer.failed', sessionId: 's1' } });
-    expect(r.state.toasts.at(-1)).toMatchObject({ level: 'error', message: 'ビルドの直し への答えが届きませんでした', action: { label: '開く', send: { type: 'session.open', id: 's1' } } });
+    expect(r.state.toasts.at(-1)).toMatchObject({ level: 'error', message: 'ビルドの直し が答えを受信しませんでした', action: { label: '開く', send: { type: 'session.open', id: 's1' } } });
   });
 
   it('同じ会話への答えがあとで通ったら、その会話の断りの知らせだけを外す', () => {

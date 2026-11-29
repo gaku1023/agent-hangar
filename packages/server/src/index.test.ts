@@ -4,8 +4,8 @@ import * as api from './index.ts';
 
 /**
  * CLI は、このパッケージの内側を個々にたどらず、cliEntry.ts から取る。
- * index.ts は server.ts（HTTP、MCP、tmux、node-pty）まで抱えるので、CLI がそこから取ると cli.mjs にサーバが二重に入る。
- * 名前が消えると CLI の hangar cloud teardown が「R2 にしか無い本文を降ろす」経路ごと落ちるので、輸出の一覧を検査として置いておく。
+ * index.ts は server.ts（HTTP、MCP、tmux、node-pty）まで含むので、CLI がそこから取ると cli.mjs にサーバが二重に入る。
+ * 名前が消えると CLI の hangar cloud teardown が「R2 にしか無い本文を取得する」経路ごと落ちるので、輸出の一覧を検査として置いておく。
  */
 describe('パッケージの入口', () => {
   it('CLI の入口が、CLI の使う名前を出している', () => {

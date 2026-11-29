@@ -96,7 +96,7 @@ describe('CloudUsagePoller', () => {
     const p = new CloudUsagePoller({ client: null, isPaused: () => false, broadcast: () => {}, now: () => NOW });
     expect(await p.refresh()).toBeNull();
   });
-  it('stop の後に届いた結果は配らず、refresh も落ちない', async () => {
+  it('stop の後に到着した結果は配らず、refresh も落ちない', async () => {
     for (const outcome of ['resolve', 'reject'] as const) {
       let settle!: { resolve: (b: CloudUsageBody) => void; reject: (e: Error) => void };
       const client = { usage: () => new Promise<CloudUsageBody>((resolve, reject) => { settle = { resolve, reject }; }) } as unknown as ConstructorParameters<typeof CloudUsagePoller>[0]['client'];

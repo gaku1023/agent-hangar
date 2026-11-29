@@ -9,7 +9,7 @@ const SYNC_SETTINGS = { name: 'settings', at: 'sync' } as const;
 
 /**
  * ヘッダの同期の横のバッジ（P1）。確認の件数（kind=ask）は waiting の色、自動で入った件数（kind=quiet）は静かな色。
- * 0 から増えたら横に伸びて出て（growIn）、数が替わるときは数字だけ下から差し替わり（RollingText）、0 に戻ったら畳んで消える（collapseOut）。
+ * 0 から増えたら横に伸びて出て（growIn）、数が替わるときは数字だけ下から差し替わり（RollingText）、0 に戻ったら折りたたんで消える（collapseOut）。
  * 押すと設定の同期の節を開く。見えるのは数字だけなので、label を読み上げに添える。消える間は最後の数と文のまま置く。
  */
 export function CountBadge(props: { n: number; label: string; kind: 'ask' | 'quiet'; icon: IconName }) {

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /**
- * インストーラが、同梱の hangar.cmd の置き場（$INSTDIR\server\bin）を利用者単位の PATH に足し、アンインストールで外す。
+ * インストーラが、同梱の hangar.cmd のディレクトリ（$INSTDIR\server\bin）を利用者単位の PATH に足し、アンインストールで外す。
  * 書き換えは NSIS の文字列（長さに上限がある）を通さず、PowerShell が HKCU\Environment の Path を直に読み書きする。
  * 長い PATH を切り詰めたり、%USERPROFILE% のような展開前の項目を展開して書き戻したりしないためである。
  */
@@ -34,7 +34,7 @@ describe('NSIS のフックで PATH を足し、外す', () => {
   // 同梱サーバは resources で server/ に置かれ、hangar.cmd はその bin に入る（bundle-server.ts）。
   const binDir = `$INSTDIR\\${conf.bundle.resources['../server-dist']}\\bin`;
 
-  it('置き場と、足すか外すかを環境変数で渡して PowerShell を動かし、開いているプログラムに環境が変わったことを知らせる', () => {
+  it('ディレクトリと、足すか外すかを環境変数で渡して PowerShell を動かし、開いているプログラムに環境が変わったことを知らせる', () => {
     const b = macro('HANGAR_EDIT_USER_PATH');
     expect(b).toContain(`SetEnvironmentVariable(t "HANGAR_PATH_DIR", t "${binDir}")`);
     expect(b).toContain('SetEnvironmentVariable(t "HANGAR_PATH_OP", t "${OP}")');
@@ -78,8 +78,8 @@ describe('NSIS のフックで PATH を足し、外す', () => {
     expect(psScript()).not.toContain('"');
   });
 
-  // 配布物の段（windows-installer の action）は、入れたあと PATH に置き場があり、消したあと外れていることを実物で見る。
-  it('配布物の段は、入れたあと PATH に置き場があり、静かに消したあと外れていることを見る', () => {
+  // 配布物の段（windows-installer の action）は、入れたあと PATH にディレクトリがあり、消したあと外れていることを実物で見る。
+  it('配布物の段は、入れたあと PATH にディレクトリがあり、静かに消したあと外れていることを見る', () => {
     const action = fs.readFileSync(path.resolve(app, '../../.github/actions/windows-installer/action.yml'), 'utf8');
     const install = action.indexOf("-ArgumentList '/S' -Wait -PassThru");
     const onPath = action.indexOf('入れても PATH に');

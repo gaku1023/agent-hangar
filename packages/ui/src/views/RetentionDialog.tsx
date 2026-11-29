@@ -8,7 +8,7 @@ const MARK = { ctx: ' ', add: '+', del: '-' } as const;
 
 /**
  * Claude Code の設定ファイルに書く前の確認。
- * 書く 1 行をそのまま差分で見せ、バックアップの置き場と、もう削除されたトランスクリプトは戻らないことを並べる。
+ * 書く 1 行をそのまま差分で見せ、バックアップの保存先と、もう削除されたトランスクリプトは戻らないことを並べる。
  */
 export function RetentionDialog(props: RetentionDialogProps) {
   const emit = useEmit();

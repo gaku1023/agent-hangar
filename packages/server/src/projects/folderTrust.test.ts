@@ -9,7 +9,7 @@ import { launchTrustDirs, trustBeforeLaunch, trustedPlaces, trustedWorkspaceOf, 
 let root: string;
 let home: string;
 beforeEach(() => {
-  // 実装と同じく native で解く。Windows の一時の置き場は 8.3 の短い名前（RUNNER~1）で返り、native だけが長い名前に直す。
+  // 実装と同じく native で解く。Windows の一時のディレクトリは 8.3 の短い名前（RUNNER~1）で返り、native だけが長い名前に直す。
   root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-ft-')));
   home = path.join(root, '.agent-hangar');
   fs.mkdirSync(home);
@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe('trustedPlaces', () => {
-  it('クイックセッションの 2 つの置き場と統括の置き場はいつも、作業フォルダは同意したときだけ', () => {
+  it('クイックセッションの 2 つのディレクトリと統括のディレクトリはいつも、作業フォルダは同意したときだけ', () => {
     const quick = [path.join(home, 'quick-sessions'), path.join(home, 'scratch'), path.join(home, 'orchestrator')];
     expect(trustedPlaces({ hangarHome: home, trustedWorkspace: null })).toEqual(quick);
     expect(trustedPlaces({ hangarHome: home, trustedWorkspace: '/w' })).toEqual([...quick, '/w']);
@@ -27,7 +27,7 @@ describe('trustedPlaces', () => {
 });
 
 describe('trustBeforeLaunch（統括）', () => {
-  it('統括の置き場で起こす前に、その置き場を信頼済みにする', () => {
+  it('統括のディレクトリで起動する前に、そのディレクトリを信頼済みにする', () => {
     const userHome = path.join(root, 'user');
     fs.mkdirSync(userHome);
     const file = path.join(userHome, '.claude.json');
@@ -55,14 +55,14 @@ describe('trustedWorkspaceOf', () => {
 });
 
 describe('launchTrustDirs', () => {
-  it('置き場の下のふつうのフォルダは、置き場そのものだけ（親の信頼が子に及ぶ）', () => {
+  it('ディレクトリの下のふつうのフォルダは、ディレクトリそのものだけ（親の信頼が子に及ぶ）', () => {
     const quick = path.join(home, 'quick-sessions');
     const cwd = path.join(quick, '20261016-120000');
     fs.mkdirSync(cwd, { recursive: true });
     expect(launchTrustDirs(cwd, trustedPlaces({ hangarHome: home, trustedWorkspace: null }))).toEqual([quick]);
   });
 
-  it('前の置き場（scratch）の下も同じ', () => {
+  it('前のディレクトリ（scratch）の下も同じ', () => {
     const legacy = path.join(home, 'scratch');
     const cwd = path.join(legacy, 'old');
     fs.mkdirSync(cwd, { recursive: true });
@@ -101,7 +101,7 @@ describe('launchTrustDirs', () => {
     expect(launchTrustDirs(path.join(outer, 'vendor'), places)).toEqual([ws, outer]);
   });
 
-  posixIt('置き場の下のリンクが置き場の外を指すときは書かない（リンクの先の実体で判定する）', () => {
+  posixIt('ディレクトリの下のリンクがディレクトリの外を指すときは書かない（リンクの先の実体で判定する）', () => {
     const ws = path.join(root, 'workspace');
     const outside = path.join(root, 'elsewhere', 'repo');
     fs.mkdirSync(path.join(outside, '.git'), { recursive: true });
@@ -115,7 +115,7 @@ describe('launchTrustDirs', () => {
     expect(launchTrustDirs(path.join(quick, 'link'), places)).toEqual([]);
   });
 
-  posixIt('置き場そのものがリンクでも、実体どうしで比べるので書く', () => {
+  posixIt('ディレクトリそのものがリンクでも、実体どうしで比べるので書く', () => {
     const real = path.join(root, 'real-ws');
     const repo = path.join(real, 'app');
     fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
@@ -126,7 +126,7 @@ describe('launchTrustDirs', () => {
     expect(launchTrustDirs(repo, places)).toEqual([real, repo]);
   });
 
-  it('置き場の外は何もしない。同意していない作業フォルダの下も、名前が scratch なだけのフォルダも', () => {
+  it('ディレクトリの外は何もしない。同意していない作業フォルダの下も、名前が scratch なだけのフォルダも', () => {
     const ws = path.join(root, 'workspace');
     const mine = path.join(root, 'workspace', 'scratch', 'x');
     fs.mkdirSync(mine, { recursive: true });
@@ -153,10 +153,10 @@ describe('workspaceTrustDirs', () => {
   });
 });
 
-describe('trustBeforeLaunch（起こすアカウントの .claude.json に書く）', () => {
+describe('trustBeforeLaunch（起動するアカウントの .claude.json に書く）', () => {
   const projects = (file: string) => (JSON.parse(fs.readFileSync(file, 'utf8')) as { projects: Record<string, { hasTrustDialogAccepted?: boolean }> }).projects;
 
-  it('最初のアカウントはホームの直下、ほかのアカウントは置き場の直下に書き、もう一方には書かない', () => {
+  it('最初のアカウントはホームの直下、ほかのアカウントはディレクトリの直下に書き、もう一方には書かない', () => {
     const userHome = path.join(root, 'user');
     const univ = path.join(userHome, '.claude-univ');
     fs.mkdirSync(univ, { recursive: true });
@@ -183,7 +183,7 @@ describe('trustBeforeLaunch（起こすアカウントの .claude.json に書く
     expect(fs.readdirSync(path.join(home, 'backups')).length).toBe(backups);
   });
 
-  it('置き場の外では何も読まず、何も書かない', () => {
+  it('ディレクトリの外では何も読まず、何も書かない', () => {
     const userHome = path.join(root, 'user');
     fs.mkdirSync(userHome);
     fs.writeFileSync(path.join(userHome, '.claude.json'), '{ broken');

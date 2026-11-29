@@ -61,7 +61,7 @@ export function PromoteDialog(props: PromoteProps) {
   );
 }
 
-/** 昇格の完了。次の一手として、その場所での新規セッションを勧める。 */
+/** 昇格の完了。次のステップとして、その場所での新規セッションを勧める。 */
 export function PromotedDialog(props: PromotedProps) {
   const emit = useEmit();
   const t = useT();

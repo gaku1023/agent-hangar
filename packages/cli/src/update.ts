@@ -5,7 +5,7 @@ import path from 'node:path';
 export type TarLayout = { prefix: string; version: string; current: string };
 
 /**
- * cli.mjs の置き場（here）から、tar で入れた形かを調べる。
+ * cli.mjs のディレクトリ（here）から、tar で入れた形かを調べる。
  * 版ごとのディレクトリの下（versions/<版>）で、VERSION があるときだけ tar の入れ方とみなす。
  * リポジトリや .app の束は VERSION を持たないので null になり、hangar update は使えない。
  */
@@ -66,7 +66,7 @@ export function latestTagFrom(json: unknown): string {
 export type RestartResult = 'restarted' | 'none' | 'failed';
 
 export type UpdateOptions = {
-  /** cli.mjs の置き場。 */
+  /** cli.mjs のディレクトリ。 */
   here: string;
   platform: NodeJS.Platform;
   /** 指定すると最新を引かず、その版を入れる（古い版にも戻せる）。 */

@@ -19,7 +19,7 @@ import { usePresence } from './primitives/usePresence.ts';
 /** 見出しの右に「エージェントで調査…」を置く版の区分。その場で直す口が無く、入れ直すか上げるか PATH を直すもの。 */
 const INVESTIGATE_KINDS: ReadonlySet<string> = new Set(['legacy', 'unknown', 'missing']);
 
-/** 版の行の本文。手元の版と確かめた範囲を並べ、範囲の外や見つからないときはその下に文を添える。届く前は「読み込み中…」。 */
+/** 版の行の本文。この PC の版と確かめた範囲を並べ、範囲の外や見つからないときはその下に文を添える。到着する前は「読み込み中…」。 */
 function OpencodeVersion(props: { version: OpencodeSettingsProps['version'] }) {
   const t = useT();
   const v = props.version;
@@ -39,11 +39,11 @@ function OpencodeVersion(props: { version: OpencodeSettingsProps['version'] }) {
 
 /**
  * 設定の「連携 › opencode」（ベータ、試作の D1）。Claude Code との互換性の節のすぐ下に置く。
- * 有効にする行だけを常に出し、入れたときだけバージョンとシステムプロンプトへの追記の行を growIn で伸ばして入れる（切ると collapseOut で畳んでから外す）。
+ * 有効にする行だけを常に出し、入れたときだけバージョンとシステムプロンプトへの追記の行を growIn で伸ばして入れる（切ると collapseOut で折りたたんでから外す）。
  * 見出しの右端のラベルも入のときだけ出し、fadeIn と fadeOut で出入りさせる。
  * 入のときの行は、バージョン、コマンドの横取り（段 D2、macOS と Linux だけ）、コマンドの実行前の確認（許可のひな形）、システムプロンプトへの追記の順。
  * 実行前の確認は、利用者の opencode.json が許可を決めていればスイッチを無効にし、注記を出す（試作 S4 の案 A）。
- * 追記の行の下には、選んでいる量で送る全文の畳みを Claude の「システムプロンプトの追記」と同じ形で置く（views/InjectionFull.tsx）。追記しないときは出さない。
+ * 追記の行の下には、選んでいる量で送る全文の折りたたみを Claude の「システムプロンプトの追記」と同じ形で置く（views/InjectionFull.tsx）。追記しないときは出さない。
  * その下に「プロバイダー」（つないだ先と追加、views/OpencodeProviders.tsx）を置く。providers を渡さなければ出さない。
  * available が偽なら面ごと出さない（いまはどの OS でも真）。横取りの行は Windows では出さない（intercept.available）。どれも選んだ時点で保存する。
  */

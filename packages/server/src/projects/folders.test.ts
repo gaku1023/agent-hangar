@@ -135,7 +135,7 @@ describe('inspectFolder', () => {
     });
     expect(inspectFolder(db, DEV, top)).toMatchObject({ registered: { projectId: 'h', name: 'agent-hangar' }, enclosing: null, link: null });
   });
-  it('ほかの PC から届いた同じプロジェクトがあれば、結び付く候補を返す。name を渡せばその名前で弱い一致を見る', () => {
+  it('ほかの PC から到着した同じプロジェクトがあれば、結び付く候補を返す。name を渡せばその名前で弱い一致を見る', () => {
     const dir = path.join(src, 'notes-app');
     repo(dir, 'git@github.com:me/notes-app.git');
     elsewhere('far', 'notes', 'github.com/me/notes-app');

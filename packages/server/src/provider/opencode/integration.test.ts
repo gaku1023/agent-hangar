@@ -26,7 +26,7 @@ function filesWith(dir: string, needle: string): string[] {
   return hits;
 }
 
-// 偽の opencode の serve を本当に起こして聞く。止め方が POSIX のものなので、Windows では飛ばす。
+// 偽の opencode の serve を本当に起動して聞く。止め方が POSIX のものなので、Windows では飛ばす。
 posixDescribe('OpencodeProvidersService', () => {
   let dir: string;
   let hangarHome: string;
@@ -248,7 +248,7 @@ posixDescribe('OpencodeProvidersService', () => {
     await expect(service.login('deepseek', 'device')).rejects.toMatchObject({ code: 'login-unsupported' });
   });
 
-  posixIt('問い合わせのための serve は 1 本だけ起こし、使い終えて間が空いたら止める', async () => {
+  posixIt('問い合わせのための serve は 1 本だけ起動し、使い終えて間が空いたら止める', async () => {
     const { service, serves, logFile } = make({}, { idleMs: 150 });
     await service.list();
     await service.list();

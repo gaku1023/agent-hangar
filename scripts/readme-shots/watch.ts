@@ -1,6 +1,6 @@
 // watch の指定（相対パスか glob）と、全場面に効く共通の watch。import するものを持たない（packages/server の試験からも読むため）。
 
-/** 全場面の見た目に効くファイル。共通の見た目（styles、primitives、ヘッダー、サイドバー、ホーム）と、見本のデータ・偽の claude・撮影の土台。変わったら全場面が古い。 */
+/** 全場面の見た目に効くファイル。共通の見た目（styles、primitives、ヘッダー、サイドバー、ホーム）と、サンプルのデータ・偽の claude・撮影の土台。変わったら全場面が古い。 */
 export const COMMON_WATCH: string[] = [
   'packages/ui/src/styles/*.css',
   'packages/ui/src/views/primitives/*.{ts,tsx}',

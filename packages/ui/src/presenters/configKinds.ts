@@ -43,7 +43,7 @@ const shown = (kind: ConfigKindKey, s: SettingsDto | null): boolean => {
 
 export type KindRowProps = {
   key: ConfigKindKey; name: string;
-  /** 手元の項目の数。送るものの一覧がまだ無ければ null（会話の本文は数えない）。 */
+  /** ローカルの項目の数。送るものの一覧がまだ無ければ null（会話の本文は数えない）。 */
   count: number | null;
   mode: ConfigKindMode;
   /** 切と自動の 2 つだけを取る（会話の本文）。 */

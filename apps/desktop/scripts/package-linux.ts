@@ -24,8 +24,8 @@ export type PackageLinuxOptions = {
 
 /**
  * Linux 用の tar を作る。展開すると hangar/ の下に、同梱の Node（node/bin/node）、束（app/）、
- * 同梱の Node で起こす台本（bin/hangar）、版（VERSION）が並ぶ。
- * Mac 用の bin/hangar は Node を探して回る台本なので持ち込まず、置き換える。
+ * 同梱の Node で起動するスクリプト（bin/hangar）、版（VERSION）が並ぶ。
+ * Mac 用の bin/hangar は Node を探して回るスクリプトなので持ち込まず、置き換える。
  */
 export function packageLinux(o: PackageLinuxOptions): { tarball: string; sha256File: string } {
   if (!fs.existsSync(o.nodeBinary)) throw new Error(`同梱する node の実行ファイルがありません: ${o.nodeBinary}`);

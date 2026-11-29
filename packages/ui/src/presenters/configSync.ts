@@ -19,14 +19,14 @@ export const KIND_ORDER: readonly ConfigItemKind[] = ['claude-md', 'settings', '
 export const OP_ORDER: readonly ConfigInboxOp[] = ['conflict', 'delete', 'overwrite', 'create'];
 /** そのまま書き込む項目の操作（競合は採る側を選んでから書くので入れない）。 */
 const WRITE_OPS: readonly ConfigInboxOp[] = ['delete', 'overwrite', 'create'];
-/** 項目が多いとき、最初から畳む種類（実行される指示とメモリ）。 */
+/** 項目が多いとき、最初から折りたたむ種類（実行される指示とメモリ）。 */
 const FOLDED_WHEN_BIG: ReadonlySet<ConfigItemKind> = new Set(['skills', 'commands', 'agents', 'memory']);
-/** 「多い」の境目。これを超えたら、畳む種類を最初から畳む。 */
+/** 「多い」の境目。これを超えたら、折りたたむ種類を最初から折りたたむ。 */
 export const BIG = 12;
-/** 畳んだ群の見出しに添える名前の数。 */
+/** 折りたたんだ群の見出しに添える名前の数。 */
 const PEEK = 3;
 
-/** 他の PC から届いた設定を適用するときの、ターミナルの呼び方。hangar の呼び方は、シェル連携の取得で届いた入れ方のコマンドからそろえる。 */
+/** 他の PC から到着した設定を適用するときの、ターミナルの呼び方。hangar の呼び方は、シェル連携の取得で到着した入れ方のコマンドからそろえる。 */
 const hangarCommand = (store: Store, tail: string): string => {
   const base = store.shellHook?.command ?? 'hangar shell install';
   return /\sshell install$/.test(base) ? base.replace(/\sshell install$/, ` ${tail}`) : `hangar ${tail}`;
@@ -48,7 +48,7 @@ function shortName(label: string): string {
   return parts.length >= 2 ? parts[1]! : label;
 }
 
-/** 畳んだ群の見出しに添える、先頭の名前（「a、b、c、ほか 4」）。 */
+/** 折りたたんだ群の見出しに添える、先頭の名前（「a、b、c、ほか 4」）。 */
 function peekOf(t: Translate, labels: string[]): string | null {
   if (labels.length === 0) return null;
   const names = labels.slice(0, PEEK).map(shortName).join(t('configSyncUi.peek.sep'));
@@ -76,7 +76,7 @@ export type ConfigRowProps = {
 };
 export type ConfigGroupProps = {
   id: string; title: string; count: number;
-  /** 畳んだときに見出しへ添える先頭の名前。 */
+  /** 折りたたんだときに見出しへ添える先頭の名前。 */
   peek: string | null;
   /** 群が何をするかの 1 文。無ければ null。 */
   note: string | null;
@@ -247,7 +247,7 @@ function presentReview(state: State, store: Store, t: Translate): ConfigReviewDi
     const r = inboxRow(t, x);
     return { ...r, side: `${t(`configSyncUi.op.${x.op}`)}${sep}${r.side}` };
   };
-  // チップごとに群を作る。畳むかどうかと抜粋は、そのチップの項目だけで決める（B3）。
+  // チップごとに群を作る。折りたたむかどうかと抜粋は、そのチップの項目だけで決める（B3）。
   const groupsOf = (xs: ConfigInboxItemDto[]): ConfigGroupProps[] => {
     const live = xs.filter((i) => i.held === null);
     const conflicts = live.filter((i) => i.op === 'conflict');
@@ -401,7 +401,7 @@ export type ConfigSyncSectionProps = {
   /** クラウドに参加していない（または、新しい実装を知らない古いサーバ）。スイッチを押せない。 */
   needsCloud: boolean;
   enabled: boolean;
-  /** Worker がまだ束の行を知る版に届いていない。スイッチは入っているが、送っていない。 */
+  /** Worker がまだ束の行を知る版に達していない。スイッチは入っているが、送っていない。 */
   workerPending: boolean;
   lastSent: string | null;
   native: boolean;

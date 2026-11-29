@@ -5,7 +5,7 @@ import { EXIT, exitCodeOf, runCommand, type RunCommandOptions, type RunServer } 
 type ToolCall = { name: string; args: Record<string, unknown> };
 type Handler = (c: ToolCall) => unknown;
 
-/** /mcp の偽物。道具ごとの答えを返し、呼ばれた順に控える。throw すると isError の応答になる。 */
+/** /mcp の偽物。ツールごとの答えを返し、呼ばれた順に控える。throw すると isError の応答になる。 */
 function fakeMcp(handler: Handler) {
   const calls: ToolCall[] = [];
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -66,7 +66,7 @@ async function run(handler: Handler, opts: Partial<RunCommandOptions> = {}) {
 }
 
 describe('exitCodeOf', () => {
-  it('終わった 0、失敗 1、時間切れ 3、入力待ち 4。2 はサーバを起こせないとき', () => {
+  it('終わった 0、失敗 1、時間切れ 3、入力待ち 4。2 はサーバを起動できないとき', () => {
     expect(exitCodeOf('finished')).toBe(0);
     expect(exitCodeOf('failed')).toBe(1);
     expect(exitCodeOf('timeout')).toBe(3);
@@ -165,7 +165,7 @@ describe('hangar run', () => {
     expect(r.err).toEqual([]);
   });
 
-  it('サーバを起こせなければ 2', async () => {
+  it('サーバを起動できなければ 2', async () => {
     const mcp = fakeMcp(basicHandler());
     const out: string[] = [];
     const code = await runCommand({
@@ -176,7 +176,7 @@ describe('hangar run', () => {
     expect(JSON.parse(out[0]!)).toMatchObject({ state: 'failed', reason: 'server_unavailable', exit_code: 2 });
   });
 
-  it('自分で起こしたサーバは終わりに止める。元から居たサーバは止めない', async () => {
+  it('自分で起動したサーバは終わりに止める。元から居たサーバは止めない', async () => {
     const mcp = fakeMcp(basicHandler());
     const stops: string[] = [];
     await runCommand({ port: 4177, token: 'tok', json: false, timeoutSeconds: 10, cwd: path.resolve('/w/alpha'), prompt: 'x', fetch: mcp.fetchFn, log: () => undefined, error: () => undefined,
@@ -186,7 +186,7 @@ describe('hangar run', () => {
     expect(r.serverLog).toEqual([]);
   });
 
-  it('待っている途中でサーバが消えたら（ほかの hangar run が止めた）、起こし直して待ち続ける', async () => {
+  it('待っている途中でサーバが消えたら（ほかの hangar run が止めた）、起動し直して待ち続ける', async () => {
     let waits = 0;
     let ensures = 0;
     const inner = fakeMcp(basicHandler());

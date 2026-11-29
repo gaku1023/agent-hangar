@@ -10,7 +10,7 @@ const closePause = (state: State, id: string): State => (state.overlay.kind === 
 /** 状態の本文。渡されたものだけを載せる（省いた理由で、サーバの今の理由を消さないため）。 */
 /**
  * wakeOn は、画面が見せた結果を明示で送る（外したなら null）。
- * 送らないと、サーバは起こす結び付けを作らない。
+ * 送らないと、サーバは起動する結び付けを作らない。
  */
 const wakeBody = (i: { wakeOn?: WakeOn | null }) => (i.wakeOn !== undefined ? { wakeOn: i.wakeOn } : {});
 const stateBody = (i: { status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null }) => ({ status: i.status, ...(i.note !== undefined ? { note: i.note } : {}), ...(i.returnOn !== undefined ? { returnOn: i.returnOn } : {}), ...(i.returnTime !== undefined ? { returnTime: i.returnTime } : {}), ...wakeBody(i) });

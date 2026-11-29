@@ -12,7 +12,7 @@ import { defaultPeerPick } from './peerChoice.ts';
 export type NewSessionProject = { id: string; name: string; path: string | null; status: ProjectStatus; lastActivity: string };
 export type NewSessionProps = {
   projects: NewSessionProject[];
-  /** この PC に置き場の無いプロジェクト。別の PC を選んだときだけ、その PC に置き場があれば候補に混ぜる。省けば無し。 */
+  /** この PC にディレクトリの無いプロジェクト。別の PC を選んだときだけ、その PC にディレクトリがあれば候補に混ぜる。省けば無し。 */
   away?: NewSessionProject[];
   recentIds: string[];
   /** 別の PC を選んだときの「最近」。この PC と ほかの PC のプロジェクトを合わせて数える。省けば recentIds。 */
@@ -39,7 +39,7 @@ export type NewSessionProps = {
   picked: { path: string; n: number } | null;
   /** 作ってから起動する送信で、作れた後に起動だけ失敗したときのプロジェクト。ダイアログはこれを選び直す。 */
   createdProjectId: string | null;
-  /** どのアカウントで起こすかのチップ。アカウントが 1 件以下なら null で、段ごと出さず、起動の params にも account を入れない。 */
+  /** どのアカウントで起動するかのチップ。アカウントが 1 件以下なら null で、段ごと出さず、起動の params にも account を入れない。 */
   accounts: NewSessionAccounts | null;
   /** Codex を選んだときのアカウントのチップ。決まりは accounts と同じ（2 件以上のときだけ）。opencode にはチップを出さない。 */
   codexAccounts?: NewSessionAccounts | null;
@@ -54,7 +54,7 @@ export type NewSessionProps = {
   /** opencode のモデルのポップオーバーを開いた状態で出すか（同じ通知カードから開いたとき）。 */
   pickModel?: boolean;
   /**
-   * 選んだフォルダの事前の問い合わせ（0.6.1）。登録済みのプロジェクトの下か、ほかの PC から届いた同じプロジェクトがあるか。
+   * 選んだフォルダの事前の問い合わせ（0.6.1）。登録済みのプロジェクトの下か、ほかの PC から到着した同じプロジェクトがあるか。
    * ダイアログは path が選んだフォルダと同じときだけ使う。無ければ null で、今までどおり登録して始める。
    */
   inspect?: FolderInspectState | null;
@@ -69,8 +69,8 @@ export type NewSessionProps = {
    */
   codex?: NewSessionCodex | null;
   /**
-   * 送った起動の準備の進み（起動前の準備、docs/design.md）。段の無い準備と、まだ何も届かないうちは null で、今までどおりの見た目になる。
-   * 進みの箱、問いのカード、失敗のカードはこれから出す。
+   * 送った起動の準備の進み（起動前の準備、docs/design.md）。段の無い準備と、まだ何も到着しないうちは null で、今までどおりの見た目になる。
+   * 進みの箱、問いのカード、失敗のカードは今後出す。
    */
   prep?: LaunchPrepView | null;
   /**
@@ -80,7 +80,7 @@ export type NewSessionProps = {
   peers?: PeerDeviceDto[];
   /**
    * 開いたときに選んでおく PC（peerChoice.ts の defaultPeerPick）。null はこの PC。
-   * 一覧が後から届いて値が変わったときは、利用者が PC のメニューに触れていなければ、ダイアログが選び直す。
+   * 一覧が後から到着して値が変わったときは、利用者が PC のメニューに触れていなければ、ダイアログが選び直す。
    */
   defaultPeer?: string | null;
   /** Worker が最後に名乗った互換値（分からなければ null）。Worker が古い PC を選んだときの断りの文に添える。 */
@@ -163,13 +163,13 @@ export function presentLaunchChoice(store: Store, now: number, prefs: Record<str
   const row = (p: (typeof resolved)[number]): NewSessionProject => ({ id: p.id, name: p.name, path: p.path, status: p.status, lastActivity: p.lastActivityAt === null ? '' : relativeTime(t, p.lastActivityAt, now) });
   const ordered = (list: typeof resolved) => [...byName(list.filter((p) => p.status !== 'archived')), ...byName(list.filter((p) => p.status === 'archived'))];
   const projects = ordered(resolved).map(row);
-  // この PC に置き場の無いプロジェクト（ほかの PC から届いたもの）。別の PC を選んだときだけ、その PC に置き場があれば候補に混ぜる。
+  // この PC にディレクトリの無いプロジェクト（ほかの PC から到着したもの）。別の PC を選んだときだけ、その PC にディレクトリがあれば候補に混ぜる。
   const elsewhere = Object.values(store.projects).filter((p) => !p.isScratch && !p.resolved);
   const away = ordered(elsewhere).map((p) => ({ ...row(p), path: null }));
   // 最近は最後に使った時刻の新しい順。使ったことのないプロジェクトは入れない。
   const recentOf = (list: typeof resolved) => list.filter((p) => p.status !== 'archived' && p.lastActivityAt !== null).sort((a, b) => b.lastActivityAt! - a.lastActivityAt!).slice(0, RECENT_COUNT).map((p) => p.id);
   const recentIds = recentOf(live);
-  // 別の PC を選んだときの最近。両方の PC のプロジェクトから数える（選んだ PC に置き場の無いものは、ダイアログが除く）。
+  // 別の PC を選んだときの最近。両方の PC のプロジェクトから数える（選んだ PC にディレクトリの無いものは、ダイアログが除く）。
   const recentAnywhere = recentOf([...resolved, ...elsewhere]);
   const taken = new Set(Object.values(store.projects).map((p) => p.path).filter((p): p is string => !!p));
   const dirs = (store.workspaceDirs ?? []).filter((d) => !taken.has(d.path));
@@ -229,10 +229,10 @@ export function presentNewSession(state: State, store: Store, now: number): NewS
 
 /**
  * opencode のモデルのチップの値。remembered は前回の値（利用者がいま選んだ値も同じ扱い）で、空はデフォルト。
- * 一覧が届いていて、そこから前回のモデルが消えていたら（無料枠の終わり、別の PC を選んだなど）、デフォルトに戻し、reset を真にする。
+ * 一覧が到着していて、そこから前回のモデルが消えていたら（無料枠の終わり、別の PC を選んだなど）、デフォルトに戻し、reset を真にする。
  * ただし opencode.json の既定がその PC で動かせない（一覧に無い、ローカルのサーバーに無い）ときは、デフォルトではなく代わりのモデル（opencodeFallbackModel）にする（#698）。
  * reset はダイアログが「デフォルトに戻した」ことをチップの下に 1 行で知らせるための印である。
- * 一覧がまだ無いときは、消えたかどうか分からないので前回のままにする。options は手元の一覧か、別の PC の一覧（PeerDeviceDto.opencode）。
+ * 一覧がまだ無いときは、消えたかどうか分からないので前回のままにする。options はローカルの一覧か、別の PC の一覧（PeerDeviceDto.opencode）。
  */
 export function opencodeModelChoice(remembered: string, options: Pick<OpencodeOptionsDto, 'models' | 'defaultModel'> | null): { model: string; reset: boolean } {
   if (!options) return { model: remembered, reset: false };

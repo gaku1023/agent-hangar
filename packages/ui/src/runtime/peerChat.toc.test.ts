@@ -33,7 +33,7 @@ describe('ほかの PC の会話の目次を頼む時機（runtime/peerChat）',
     expect(t.slice().turnsLoaded).toBe(true);
   });
 
-  it('turnCount が無い（古い相手）ときは目次を頼まない', async () => {
+  it('turnCount が無い（古い接続先）ときは目次を頼まない', async () => {
     const op = vi.fn(async (): Promise<PeerChatOpResult> => ({ ok: true }));
     const t = rig(async () => view(), op);
     await t.opened();
@@ -156,7 +156,7 @@ describe('目次の行を押したときの跳びと、古い分の読み足し�
     expect(op).toHaveBeenCalledTimes(1);
   });
 
-  it('古い相手（older の答えが空）は more を偽にして、頼み続けない', async () => {
+  it('古い接続先（older の答えが空）は more を偽にして、頼み続けない', async () => {
     const op = vi.fn(noTurns);
     const t = rig(async () => view(), op);
     await t.opened();

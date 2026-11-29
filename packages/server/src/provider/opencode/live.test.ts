@@ -29,7 +29,7 @@ async function setup(o: { alive?: (pid: number) => boolean; reconnectDelaysMs?: 
 
 /** 取り直しの 3 本（作業中、許可、form）が、どれも requests にあるか。 */
 const resynced = (requests: string[]) => ['/api/session/active', '/api/permission/request', '/api/form'].every((p) => requests.some((r) => r.split('?')[0] === p));
-/** 写しの 1 行を、変化を見るのに要る欄だけにする。 */
+/** コピーの 1 行を、変化を見るのに要る欄だけにする。 */
 const shape = (l: LiveSessionDto | undefined) => (l ? { status: l.status, waitingFor: l.waitingFor ?? null, tool: l.permission?.tool ?? null } : null);
 /** 続けて同じ形が出たものを 1 つにまとめる。 */
 const steps = (changes: LiveSessionDto[][], id: string) => changes.map((c) => JSON.stringify(shape(c.find((l) => l.sessionId === id)))).filter((s, i, a) => i === 0 || a[i - 1] !== s).map((s) => JSON.parse(s) as ReturnType<typeof shape>);
@@ -54,7 +54,7 @@ describe('OpencodeLive', () => {
     ]);
   });
 
-  it('許可待ちの行は、道具と命令を permission に持ち、opencode の印と serve の pid を付ける', async () => {
+  it('許可待ちの行は、ツールと命令を permission に持ち、opencode の印と serve の pid を付ける', async () => {
     const { serve, live } = await setup();
     live.track({ providerSessionId: TURN_ID, cwd: CWD, serve });
     live.start();
@@ -101,12 +101,12 @@ describe('OpencodeLive', () => {
     expect(serve.requests).toContain(`/api/form?${encodeURIComponent('location[directory]')}=${encodeURIComponent(CWD)}`);
   });
 
-  it('切れたら間をあけてつなぎ直し、切れている間の変化を取り直しで拾う', async () => {
+  it('切れたら間をあけてつなぎ直し、切れている間の変化を取り直しで取得する', async () => {
     const { serve, live } = await setup();
     live.track({ providerSessionId: TURN_ID, cwd: CWD, serve });
     live.start();
-    // つないだときの取り直しの 3 本が serve に届くまで待つ。
-    // 届く前に下で state を変えると、その取り直しが変化を拾ってしまい、つなぎ直しの取り直しを確かめられない（CPU が遅いときに起きた）。
+    // つないだときの取り直しの 3 本が serve に到着するまで待つ。
+    // 到着する前に下で state を変えると、その取り直しが変化を検出してしまい、つなぎ直しの取り直しを確かめられない（CPU が遅いときに起きた）。
     await until(() => serve.open() === 1 && resynced(serve.requests));
     expect(live.current()[0]!.status).toBe('idle');
     const before = serve.requests.length;
@@ -116,14 +116,14 @@ describe('OpencodeLive', () => {
     serve.state.forms = fixtureRest().form.data;
     await until(() => live.current()[0]?.status === 'waiting');
     expect(live.current()[0]).toMatchObject({ status: 'waiting', waitingFor: 'question' });
-    // 問い待ちは、つなぎ直してからの取り直しで拾ったものである。
+    // 問い待ちは、つなぎ直してからの取り直しで取得したものである。
     const after = serve.requests.slice(before);
     expect(after[0]).toBe('/api/event');
     expect(resynced(after)).toBe(true);
     expect(serve.opened()).toBe(2);
   });
 
-  it('kick で取り直す。流れに載らなかった変化も写しに入る', async () => {
+  it('kick で取り直す。流れに載らなかった変化もコピーに入る', async () => {
     const { serve, live } = await setup();
     live.track({ providerSessionId: TURN_ID, cwd: CWD, serve });
     live.start();

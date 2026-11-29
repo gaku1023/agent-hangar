@@ -32,7 +32,7 @@ describe('メモで負けたときの後始末', () => {
     return { h, toasts, pruned: () => pruned };
   };
 
-  it('プロジェクトのメモは、負けた手元の内容をメモの隣に残し、残したファイルの名前を知らせる', () => {
+  it('プロジェクトのメモは、負けたローカルの内容をメモの隣に残し、残したファイルの名前を知らせる', () => {
     const { h, toasts, pruned } = setup();
     h.onMemoConflict({ projectId: 'p1', markdown: '手元の文章', deviceName: 'mini' });
     const files = fs.readdirSync(path.join(dir, 'projects', 'p1'));
@@ -40,11 +40,11 @@ describe('メモで負けたときの後始末', () => {
     expect(files[0]).toMatch(/^memo\.conflict-mini-/);
     expect(fs.readFileSync(path.join(dir, 'projects', 'p1', files[0]!), 'utf8')).toBe('手元の文章');
     expect(toasts).toEqual([{ level: 'info', message: `ノートが競合しました。この PC の内容を ${files[0]} に保存しました` }]);
-    // 写しはメモの隣に置く。控えの世代には数えないので、刈らない。
+    // コピーはメモの隣に置く。控えの世代には数えないので、刈らない。
     expect(pruned()).toBe(0);
   });
 
-  it('セッションのメモは、置き場を知らせてから控えの世代を刈る', () => {
+  it('セッションのメモは、保存先を知らせてから控えの世代を刈る', () => {
     const { h, toasts, pruned } = setup();
     h.onSessionMemoBackup({ sessionId: 's1', markdown: 'x', deviceName: 'mini', backupFile: '/b/session-s1.md' });
     expect(toasts.length).toBe(1);

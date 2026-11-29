@@ -145,7 +145,7 @@ describe('スマホの接続の QR', () => {
     expect(x.paired).not.toHaveBeenCalled();
   });
 
-  it('QR の段を開いたまま新しい QR を頼むと renew つきの loading にし（段を畳まない）、届いたら ready に戻る', async () => {
+  it('QR の段を開いたまま新しい QR を頼むと renew つきの loading にし（段を折りたたまない）、到着したら ready に戻る', async () => {
     const x = phoneRig();
     x.r.run({ op: 'pair' });
     await flush();
@@ -568,7 +568,7 @@ describe('createCloudMemberRunner', () => {
     expect(x.get().recovery).toEqual({ kind: 'failed', message: MESSAGE });
   });
 
-  it('リカバリーキーの再発行：作成の失敗は failed。閉じたら暗号鍵を捨て、閉じた後に届いた答えは何もしない', async () => {
+  it('リカバリーキーの再発行：作成の失敗は failed。閉じたら暗号鍵を捨て、閉じた後に到着した答えは何もしない', async () => {
     const x = rig(null, { now: () => NOW, recovery: fakeRecovery({ reissue: vi.fn(async () => { throw statusError(502, 'Worker に接続できません'); }) }) });
     x.r.run({ op: 'recoveryReissue' });
     await flush();

@@ -75,25 +75,25 @@ describe('seenLabel', () => {
 });
 
 describe('presentCompat', () => {
-  it('問題なしは、確かめた版だけを添えて、見張っていると言う', () => {
+  it('問題なしは、確かめた版だけを添えて、監視していると言う', () => {
     expect(presentCompat(ja, { verifiedVersion: '2.1.292', localVersion: '2.1.292', driftCount: 0 }, null, '0.3.0')).toEqual({
       state: 'ok', note: null, lead: null, badge: '問題なし',
       localVersion: '2.1.292', verifiedVersion: '2.1.292', count: 0, stops: null, rows: null, report: null,
     });
   });
-  it('未確認の版は、手元の版と確かめた版を出し、止めていないと言う', () => {
+  it('未確認の版は、ローカルの版と確かめた版を出し、止めていないと言う', () => {
     expect(presentCompat(ja, { verifiedVersion: '2.1.292', localVersion: '2.1.300', driftCount: 0 }, null, '')).toEqual({
       state: 'unverified', note: '2.1.300（検証済みのバージョンは 2.1.292）', lead: '未検証のバージョンです。無効にした機能はありません', badge: '未検証のバージョン',
       localVersion: '2.1.300', verifiedVersion: '2.1.292', count: 0, stops: null, rows: null, report: null,
     });
   });
-  it('ずれの中身が届く前は、件数だけを出して読み込み中と言う', () => {
+  it('ずれの中身が到着する前は、件数だけを出して読み込み中と言う', () => {
     expect(presentCompat(ja, SUM, null, '')).toEqual({
       state: 'drift', note: '変更点 3 件（2.1.300）', lead: '変更点の詳細を読み込み中…', badge: '変更点 3 件',
       localVersion: '2.1.300', verifiedVersion: '2.1.292', count: 3, stops: null, rows: null, report: null,
     });
   });
-  it('止めた機能は機能ごとに 1 行にまとめて常に出し、表は 1 件ずつ届いた順に並べる', () => {
+  it('止めた機能は機能ごとに 1 行にまとめて常に出し、表は 1 件ずつ到着した順に並べる', () => {
     const more: CompatDto = { ...DETAIL, drifts: [...DETAIL.drifts, drift('registry', 'status=thinking'), drift('screen', 'transcript-footer=(missing)')] };
     const p = presentCompat(ja, { ...SUM, driftCount: 5 }, more, '0.3.0');
     expect(p.stops).toEqual(['ターンの目次からターミナルの指示へのジャンプを無効にしています', 'アイドルのセッションの自動停止を無効にしています']);
@@ -105,7 +105,7 @@ describe('presentCompat', () => {
       { key: 'transcript:system.subtype=turn_summary', contract: 'トランスクリプト', value: 'system.subtype=turn_summary', version: '2.1.298', firstSeen: '10/06 22:15', stop: null },
     ]);
   });
-  it('中身が届いていれば、件数は中身の数にそろえる', () => {
+  it('中身が到着していれば、件数は中身の数にそろえる', () => {
     expect(presentCompat(ja, { ...SUM, driftCount: 1 }, DETAIL, '')).toMatchObject({ count: 3, note: '変更点 3 件（2.1.300）', badge: '変更点 3 件' });
   });
   it('ずれはあっても止めた機能が無ければ、一覧を空にして、記録だけだと言う', () => {
@@ -114,7 +114,7 @@ describe('presentCompat', () => {
     expect(p).toMatchObject({ state: 'drift', badge: '変更点 2 件', stops: [], lead: '未知の形式を記録しました。無効にした機能はありません' });
     expect(p.rows!.map((r) => [r.version, r.stop])).toEqual([['不明', null], ['2.1.300', null]]);
   });
-  it('手元の版が分からなければ「不明」と書き、6 行目の件数には版を添えない', () => {
+  it('ローカルの版が分からなければ「不明」と書き、6 行目の件数には版を添えない', () => {
     expect(presentCompat(ja, { ...SUM, localVersion: null }, DETAIL, '')).toMatchObject({ state: 'drift', note: '変更点 3 件', localVersion: '不明' });
     expect(presentCompat(ja, { verifiedVersion: '2.1.292', localVersion: null, driftCount: 0 }, null, '')).toMatchObject({ state: 'ok', localVersion: '不明' });
   });

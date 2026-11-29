@@ -28,7 +28,7 @@
 .inrow { display: flex; align-items: center; gap: calc(var(--u) * 2); }
 .inrow > .input { flex: 1; min-width: 0; }
 
-/* Claude Code との互換のずれの中身（A4）。止めた機能は常に出し、細目だけ「ずれ N 件の中身」で畳む。 */
+/* Claude Code との互換のずれの中身（A4）。止めた機能は常に出し、細目だけ「ずれ N 件の中身」で折りたたむ。 */
 /* 設定の互換の節が使う。値の正本は試作 docs/superpowers/specs/2026-10-07-stage0-claude-compat/checks.html。 */
 .cp-stops { margin: calc(var(--u) * 1.5) 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: var(--fs-sm); color: var(--ink); }
 .cp-stops li { position: relative; padding-left: 14px; }

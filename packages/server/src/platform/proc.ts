@@ -7,7 +7,7 @@ import os from 'node:os';
 // Windows は 1601 年からの 100 ナノ秒単位の整数（134354040350009738）である。
 
 /**
- * 外のコマンドを 1 回打った結果。status は締め切りで止められたときと、起こせなかったときに null になる。
+ * 外のコマンドを 1 回打った結果。status は締め切りで止められたときと、起動できなかったときに null になる。
  * timedOut は締め切りで止められたこと。stderr は読めなかった理由を残すためだけに使う。
  */
 export type ProcRunResult = { status: number | null; stdout: string; stderr?: string; timedOut?: boolean };
@@ -37,7 +37,7 @@ const START_TIME_TRIES = 2;
  * 締め切りで止められたときだけ、同じ問いでもう 1 度だけ聞く。
  * CI の Windows では、PowerShell が 10 秒の締め切りを越えて止められ、生きているプロセスが居ないことになった（2026-10-07、08）。
  * 同じ時に並んで走った別の読み取りが数秒で終わっていた回もあったので、止められた 1 回は外れ値と見て、締め切りを延ばすより聞き直す。
- * 居ない（終了コード 1）、読めない答えが返った、起こせなかった、は聞き直しても変わらないので、そのまま null にする。
+ * 居ない（終了コード 1）、読めない答えが返った、起動できなかった、は聞き直しても変わらないので、そのまま null にする。
  */
 export function probeStartTime(pid: number, platform: NodeJS.Platform = process.platform, run: ProcRun = realRun): StartTimeProbe {
   const tries: StartTimeTry[] = [];
@@ -47,7 +47,7 @@ export function probeStartTime(pid: number, platform: NodeJS.Platform = process.
     const at = Date.now();
     const r = platform === 'win32'
       ? run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `try { (Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToFileTimeUtc() } catch { exit 1 }`])
-      // Claude は procStart を UTC で書く。手元の時刻帯で読むと、同じプロセスでも時刻がずれる。
+      // Claude は procStart を UTC で書く。ローカルの時刻帯で読むと、同じプロセスでも時刻がずれる。
       : run('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { ...process.env, TZ: 'UTC', LC_ALL: 'C' });
     const out = r.stdout.trim();
     tries.push({ status: r.status, timedOut: r.timedOut === true, stdout: out.slice(0, 200), stderr: (r.stderr ?? '').trim().slice(0, 500), ms: Date.now() - at });
@@ -95,7 +95,7 @@ export function parseStartTime(s: string): number | null {
 }
 
 /**
- * OS が起動した時刻（epoch のミリ秒）。いまから稼働時間（os.uptime）を引いて求める。外のコマンドは起こさない。
+ * OS が起動した時刻（epoch のミリ秒）。いまから稼働時間（os.uptime）を引いて求める。外のコマンドは起動しない。
  * libuv の稼働時間は、Windows は GetTickCount64、macOS は kern.boottime、Linux は CLOCK_BOOTTIME から数える。
  * どれもスリープの間を含むので、起動した時刻は動かない。Windows では LastBootUpTime と 1 秒以内で合った（2026-11-09 実測）。
  */
@@ -118,7 +118,7 @@ const START_TIMES_CHUNK = 100;
 
 /**
  * WMI の DMTF の時刻（yyyymmddHHMMSS.ffffff±UUU、UUU は UTC からの分の差）を、1601 年からの 100 ナノ秒単位の整数の文字列に読む。
- * 差を文字列から読むので、夏時間が戻る重複の 1 時間でも、手元の時刻の読み違いが起きない。読めなければ null。
+ * 差を文字列から読むので、夏時間が戻る重複の 1 時間でも、ローカルの時刻の読み違いが起きない。読めなければ null。
  */
 export function dmtfToFileTime(s: string): string | null {
   const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\.(\d{6})([+-])(\d{3})$/.exec(s.trim());
@@ -135,7 +135,7 @@ export function dmtfToFileTime(s: string): string | null {
  * Windows で、いくつかの pid の起動時刻を PowerShell でまとめて読む。待つ間もイベントループを止めない。
  * 返すのは pid ごとの、Claude の procStart と同じ 1601 年からの 100 ナノ秒単位の整数。居ない pid と読めない pid は入れない。
  * Get-Process の StartTime は、権限の無いプロセス（svchost など）では読めない。使い回しの相手はそういうプロセスが多いので、WMI の CreationDate で読む。
- * Get-CimInstance は CreationDate を手元の時刻に直してしまい、夏時間が戻る 1 時間で UTC が 1 時間ずれうる。
+ * Get-CimInstance は CreationDate をローカルの時刻に直してしまい、夏時間が戻る 1 時間で UTC が 1 時間ずれうる。
  * Get-WmiObject なら UTC からの差つきの DMTF の文字列のまま受け取れるので、差は自分で読む（dmtfToFileTime）。
  * CreationDate はマイクロ秒までなので、末尾の桁は procStart と違う。比べるときは秒で比べる（parseStartTime）。
  * pid は START_TIMES_CHUNK ずつに区切って聞く。失敗した区切りの pid は入れない。全部の区切りで失敗したら投げる。

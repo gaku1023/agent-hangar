@@ -34,7 +34,7 @@ const tidy = (html: string) => { const el = document.createElementNS('http://www
 const drawn = (T: number) => tidy(m.frameSvg(T));
 const finished = (Tb: number, tb: number) => tidy(m.finishSvg(Tb, tb));
 const $ = (id: string) => document.getElementById(id)!;
-// MutationObserver の知らせは、今の処理が終わった後に届く。
+// MutationObserver の知らせは、今の処理が終わった後に到達する。
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
@@ -75,7 +75,7 @@ describe('待っている間の文', () => {
     at(3200);
     expect(text()).toMatch(/^読み込み中\.+（3 秒）$/);
   });
-  it('最初の周の境目を過ぎても済んでいなければ、Rust 側から届いた進み具合を下に出す', async () => {
+  it('最初の周の境目を過ぎても済んでいなければ、Rust 側から受信した進み具合を下に出す', async () => {
     await boot();
     win.__hangarBootProgress!({ phase: 'indexing', done: 412, total: 987 });
     at(m.CYCLE_MS - 100);
@@ -86,7 +86,7 @@ describe('待っている間の文', () => {
     at(m.CYCLE_MS + 200);
     expect($('detail').textContent).toBe('インデックスを作成中 600 / 987 件');
   });
-  it('進み具合が届く前は、サーバの起動を待っていると出す', async () => {
+  it('進み具合が到達する前は、サーバの起動を待っていると出す', async () => {
     await boot();
     at(m.CYCLE_MS + 100);
     expect($('detail').textContent).toBe('サーバーを起動中');
@@ -248,7 +248,7 @@ describe('起動の失敗のカード', () => {
     expect($('fail').hidden).toBe(true);
     expect(document.querySelector('main')!.hidden).toBe(false);
   });
-  it('失敗が届いたら、読み込みの絵を退けてカードを出し、流れを止める', async () => {
+  it('失敗が受信したら、読み込みの絵を退けてカードを出し、流れを止める', async () => {
     await boot();
     step(500);
     await fail();
@@ -298,7 +298,7 @@ describe('起動の失敗のカード', () => {
     expect($('boot-log').textContent).toBe('Open log');
     expect($('fail-copy-all').textContent).toBe('Copy all');
   });
-  it('二度届いたら、カードを作り直す（前の種類の文を残さない）', async () => {
+  it('二度受信したら、カードを作り直す（前の種類の文を残さない）', async () => {
     await boot();
     await fail();
     await fail({ kind: 'db-backup-failed', params: { dir: '~/.agent-hangar/backups/db' }, detail: 'ENOSPC' });
@@ -357,7 +357,7 @@ describe('起動の失敗のカード', () => {
     later.forEach((fn) => fn());
     expect($('fail-copy-all').textContent).toBe('全文をコピー');
   });
-  // Node のカード（利用者が選んだ形）。入れるコマンドを主にし、主のボタンをその下に、調べた場所は畳んだ詳細に置く。
+  // Node のカード（利用者が選んだ形）。入れるコマンドを主にし、主のボタンをその下に、調べた場所は折りたたんだ詳細に置く。
   // どの Node のカードにも「node を選ぶ…」を置き、選んだ Node をRust 側が確かめて nodePath に書く（lib.rs の pick_node）。
   describe('Node のカード', () => {
     const params = { min: '22.14', napi: 10, arch: 'arm64' };
@@ -389,7 +389,7 @@ describe('起動の失敗のカード', () => {
       expect($('boot-pick-node').classList.contains('btn-primary')).toBe(false);
       expect(document.activeElement).toBe($('boot-retry'));
     });
-    it('詳細は畳んで出し、押すと開き、もう一度押すと畳む', async () => {
+    it('詳細は折りたたんで出し、押すと開き、もう一度押すと折りたたむ', async () => {
       await boot();
       await nodeFail();
       const toggle = $('fail-detail-toggle');
@@ -487,7 +487,7 @@ describe('起動の失敗のカード', () => {
       await flush();
       expect(($('boot-pick-node') as HTMLButtonElement).disabled).toBe(false);
     });
-    it('続けて別の種類が届いたら、元の並び（次にすること、開いた詳細、下端のボタン）に戻し、選ぶボタンと添えた文を退ける', async () => {
+    it('続けて別の種類が受信したら、元の並び（次にすること、開いた詳細、下端のボタン）に戻し、選ぶボタンと添えた文を退ける', async () => {
       const invoke = vi.fn(async (cmd: string) => (cmd === 'pick_node' ? { result: 'notNode', path: '/x' } : null));
       tauri.__TAURI_INTERNALS__ = { invoke };
       await boot();
@@ -507,7 +507,7 @@ describe('起動の失敗のカード', () => {
       expect($('boot-retry').classList.contains('btn-primary')).toBe(true);
       expect(tabOrder()).toEqual(['fail-command-copy', 'fail-detail', 'fail-copy-all', 'boot-update', 'boot-log', 'boot-retry']);
     });
-    it('二度目の Node のカードは、開いていた詳細を畳み直す', async () => {
+    it('二度目の Node のカードは、開いていた詳細を折りたたみ直す', async () => {
       await boot();
       await nodeFail();
       click('fail-detail-toggle');
@@ -529,7 +529,7 @@ describe('起動の失敗のカード', () => {
   });
 });
 
-// Rust 側の知らせ（評価）は、ページの口が出来る前に届くと落ちる。
+// Rust 側の知らせ（評価）は、ページの口が出来る前に到達すると落ちる。
 // macOS では、読み込みの合図（PageLoadEvent::Finished）の時点でまだ boot.js が走っておらず、合図で渡し直した失敗も落ちた（2026-10-11、Node の無い Mac で再現）。
 // なのでページは、口を作り終えた時点でRust 側に今の様子を問い合わせ（boot_state）、先に起きた失敗、進み具合、合図を引き取る。
 describe('Rust 側が先に知らせた分を引き取る', () => {
@@ -560,7 +560,7 @@ describe('Rust 側が先に知らせた分を引き取る', () => {
     expect($('fail-detail').textContent).toBe('Node 22（arm64）が見つかりません。');
     expect(document.body.dataset.fail).toBe('other');
   });
-  it('先に届いていた進み具合を引き取り、待っている間の文に使う', async () => {
+  it('先に到着していた進み具合を引き取り、待っている間の文に使う', async () => {
     answer({ failure: null, progress: { phase: 'indexing', done: 412, total: 987 }, finishing: false });
     await boot();
     await flush();
@@ -590,7 +590,7 @@ describe('Rust 側が先に知らせた分を引き取る', () => {
     win.__hangarBootFinish!();
     expect($('status').textContent).toBe('Welcome');
   });
-  it('Rust 側の言語が届くまでは、待っている間の文を出さない（日本語を一瞬出さない）', async () => {
+  it('Rust 側の言語が到達するまでは、待っている間の文を出さない（日本語を一瞬出さない）', async () => {
     let reply: (v: unknown) => void = () => {};
     tauri.__TAURI_INTERNALS__ = { invoke: vi.fn((cmd: string) => (cmd === 'boot_state' ? new Promise((r) => { reply = r; }) : Promise.resolve(null))) };
     await boot();
@@ -659,7 +659,7 @@ describe('試験のために、描いた様子をRust 側へ渡す', () => {
     });
     expect(String(got.at(-1)!.title)).not.toBe('');
   });
-  it('probe が真で、まだ何も起きていなければ待っている様子を渡し、後から届いた失敗のカードも渡す', async () => {
+  it('probe が真で、まだ何も起きていなければ待っている様子を渡し、後から受信した失敗のカードも渡す', async () => {
     const invoke = answer({ failure: null, progress: null, finishing: false, probe: true });
     await boot();
     await flush();
@@ -687,7 +687,7 @@ describe('試験のために、描いた様子をRust 側へ渡す', () => {
   });
 });
 
-// 起動に失敗する版を入れた人が、UI まで届かなくても新しいバージョンを受け取れるよう、カードの中から更新を確かめ、ダウンロードしてインストールする。
+// 起動に失敗する版を入れた人が、UI まで到達しなくても新しいバージョンを受け取れるよう、カードの中から更新を確かめ、ダウンロードしてインストールする。
 // 命令は UI と同じRust 側の 4 つ（update_check、update_download、update_status、update_install）で、起動画面にも与えてある（boot-screen.json）。
 // Rust 側は起動に失敗したとき 1 度だけ自分でも確かめ、見つけた版を boot_state の update と __hangarBootUpdate で渡す。
 describe('カードの中の更新', () => {
@@ -824,7 +824,7 @@ describe('カードの中の更新', () => {
     // 焦点は「もう一度試す」のまま動かさない。
     expect(document.activeElement).toBe($('boot-retry'));
   });
-  it('カードが出た後にRust 側が見つけた版（__hangarBootUpdate）もバナーに出す。カードの前に届いたものはカードを出すときに出す', async () => {
+  it('カードが出た後にRust 側が見つけた版（__hangarBootUpdate）もバナーに出す。カードの前に受信したものはカードを出すときに出す', async () => {
     state = { failure: null, progress: null, finishing: false };
     await boot();
     await flush();
@@ -836,7 +836,7 @@ describe('カードの中の更新', () => {
     w.__hangarBootUpdate!({ version: '0.2.2' });
     expect($('fail-update-title').textContent).toBe('Hangar 0.2.2 を利用できます');
   });
-  it('取得の途中にRust 側の知らせが届いても、取得の様子を崩さない。形の違う知らせは捨てる', async () => {
+  it('取得の途中にRust 側の知らせを受信しても、取得の様子を崩さない。形の違う知らせは捨てる', async () => {
     await boot();
     await flush();
     btn('boot-update').click();
@@ -911,7 +911,7 @@ describe('カードの中の更新', () => {
 });
 
 // 起動に失敗したら、カードはその場で出す。Rust 側が更新を確かめるのは、カードを描いたと知らせてから（lib.rs の boot_card_shown）である。
-// カードを描く前に確かめ始めると、目録の取得と証明書の検証がカードの最初の描画と重なる。確かめの結果は待たず、見つかったら後からバナーを足す（__hangarBootUpdate）。
+// カードを描く前に確かめ始めると、マニフェストの取得と証明書の検証がカードの最初の描画と重なる。確かめの結果は待たず、見つかったら後からバナーを足す（__hangarBootUpdate）。
 describe('カードは更新の確認を待たずに出し、描いた後に確かめを頼む', () => {
   type Invoke = (cmd: string, args?: unknown) => Promise<unknown>;
   const tauri = window as unknown as { __TAURI_INTERNALS__?: { invoke: Invoke } };
@@ -947,7 +947,7 @@ describe('カードは更新の確認を待たずに出し、描いた後に確�
     // 答えが返らなくても、カードはそのまま押せる。
     expect(($('boot-retry') as HTMLButtonElement).disabled).toBe(false);
     expect(document.activeElement).toBe($('boot-retry'));
-    // 別の種類の失敗が続けて届いても、知らせは重ねない。
+    // 別の種類の失敗が続けて到着しても、知らせは重ねない。
     w.__hangarBootFail!({ ...failure, kind: 'server-exited', params: {}, detail: 'exit 1' });
     step(32);
     await flush();

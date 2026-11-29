@@ -9,8 +9,8 @@ import { RelativeTime } from './primitives/RelativeTime.tsx';
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 /**
- * 一覧の末尾に畳んだ、非対話の会話（claude -p など）のまとまり。件数と端末の記号だけの 1 行で、押すと行が開く。
- * 数千件ありうるので、開いたときに 1 ページだけ読み、残りは末尾の 1 行でページごとに足す。畳んだままなら行は 1 つも描かない。
+ * 一覧の末尾に折りたたんだ、非対話の会話（claude -p など）のまとまり。件数と端末の記号だけの 1 行で、押すと行が開く。
+ * 数千件ありうるので、開いたときに 1 ページだけ読み、残りは末尾の 1 行でページごとに足す。折りたたんだままなら行は 1 つも描かない。
  * 開閉は FoldBox（growIn と collapseOut）。行は背を低く、等幅の字で、淡い地に左の罫を付ける（rows.css の .headless-*）。
  */
 export function HeadlessFold(props: { projectId: string; headless: NonNullable<ProjectProps['headless']> }) {

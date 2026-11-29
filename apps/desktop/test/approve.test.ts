@@ -6,7 +6,7 @@ import { approveJa } from '../../../packages/shared/src/i18n/ja/approve.ts';
 import { BACKUP_STAMP as CLI_STAMP, SECRET_MASK as CLI_MASK } from '../../../packages/cli/src/setupPlan.ts';
 
 // 承認のウィンドウ（loading/approve.js）。Rust 側が自分のウィンドウで開く、Rust 側に同梱したページで、サーバを通らない。
-// ページは UI の辞書を持たないので、承認のウィンドウの文の写しを持つ。写しが辞書とずれていないことと、見立てからの出し方をここで見る。
+// ページは UI の辞書を持たないので、承認のウィンドウの文のコピーを持つ。コピーが辞書とずれていないことと、見立てからの出し方をここで見る。
 type Line = { k: string; t: string };
 type View = Record<string, unknown>;
 type Model = {
@@ -47,14 +47,14 @@ const applyView = (lang: string): View => ({
 });
 
 describe('承認のウィンドウの文', () => {
-  it('写しの表は、UI の辞書（approve.*）とちょうど同じ', () => {
+  it('コピーの表は、UI の辞書（approve.*）とちょうど同じ', () => {
     expect(m.WORDS.ja).toEqual(approveJa);
     expect(m.WORDS.en).toEqual(approveEn);
   });
   it('伏せ字の印は CLI と同じ', () => {
     expect(m.SECRET_MASK).toBe(CLI_MASK);
   });
-  it('バックアップの名前の日時の置き場は CLI と同じ', () => {
+  it('バックアップの名前の日時のディレクトリは CLI と同じ', () => {
     expect(m.BACKUP_STAMP).toBe(CLI_STAMP);
   });
 });
@@ -74,7 +74,7 @@ const multiView = (lang: string, extra: View = {}): View => ({
 });
 
 describe('承認のウィンドウ：対象ごと', () => {
-  it('適用：書く先のファイルに対象の名前を付け、対象の一覧と、対象ごとのバックアップの置き場を出す', () => {
+  it('適用：書く先のファイルに対象の名前を付け、対象の一覧と、対象ごとのバックアップのディレクトリを出す', () => {
     const v = m.model(multiView('ja'));
     expect(v.showTargets).toBe(true);
     expect(v.files.map((f) => f.targetLabel)).toEqual(['Claude Code', 'Codex', '共通のスキル']);
@@ -98,7 +98,7 @@ describe('承認のウィンドウ：対象ごと', () => {
     expect(only.showTargets).toBe(true);
     expect(only.kv[0]).toEqual(['対象', 'Codex']);
   });
-  it('完了：対象ごとの世代の置き場を出し、古い CLI の generation だけの結果も読む', () => {
+  it('完了：対象ごとの世代のディレクトリを出し、古い CLI の generation だけの結果も読む', () => {
     const done = m.model(multiView('ja', { stage: 'done', result: { generation: '20261012-104002', generations: [{ target: 'claude', name: '20261012-104002' }, { target: 'codex', name: '20261012-104003' }] } }));
     expect(done.done.backups).toEqual(['~/.agent-hangar/backups/claude-config/20261012-104002', '~/.agent-hangar/backups/codex-config/20261012-104003']);
     const old = m.model(applyView('ja'));
@@ -106,7 +106,7 @@ describe('承認のウィンドウ：対象ごと', () => {
     const oldDone = m.model({ ...applyView('ja'), stage: 'done', result: { generation: '20261012-104002' } });
     expect(oldDone.done.backups).toEqual(['~/.agent-hangar/backups/claude-config/20261012-104002']);
   });
-  it('戻す：題と置き場と同じコマンドに対象を出す。Windows の区切りも守る', () => {
+  it('戻す：題とディレクトリと同じコマンドに対象を出す。Windows の区切りも守る', () => {
     const base = { ...applyView('ja'), job: 'restore', target: 'restore', name: '20261011-210400', configTarget: 'opencode' };
     const v = m.model(base);
     expect(v.title).toBe('opencode のバックアップから復元（2026-10-11 21:04）');

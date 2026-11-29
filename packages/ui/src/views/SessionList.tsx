@@ -193,7 +193,7 @@ export type SessionListOptions = {
   /** 行の一覧の id と、開いたときにフォーカスを取るか。 */
   id?: string;
   autoFocus?: boolean;
-  /** 一覧の末尾に置くもの（プロジェクトの画面の、非対話の会話を畳んだまとまり）。 */
+  /** 一覧の末尾に置くもの（プロジェクトの画面の、非対話の会話を折りたたんだまとまり）。 */
   foot?: ReactNode;
 };
 
@@ -201,7 +201,7 @@ export type SessionListOptions = {
  * セッションの一覧。上から、件数つきの状態のタブ、欄と絞り込みのボタン、（開いていれば）絞り込み、読めなかったトークンの知らせ、条件の行、行、ページ送りの順に置く。
  * 見出しと器（.screen）は持たない。呼び手の器に直接並べ、一覧は器の高さを受け取る。
  * 一覧はいつも平らで、状態のタブで絞る。条件が無いときも節には分けない。
- * 動きの切替は外した。入力待ちと実行中は Home のバーが出し、ここでは is:running と is:waiting で届く。
+ * 動きの切替は外した。入力待ちと実行中は Home のバーが出し、ここでは is:running と is:waiting で到達できる。
  */
 export function SessionList(props: SessionListProps & SessionListOptions) {
   const emit = useEmit();

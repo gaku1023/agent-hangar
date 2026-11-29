@@ -4,20 +4,20 @@ import { pickFilePath, toolSummary, type RecordFacts } from '../../claude-code/t
 
 /**
  * opencode（2.x）の本文のメッセージを、hangar の共通の形（TranscriptEvent と RecordFacts）に直す（docs/design.md「opencode のトランスクリプト」）。
- * 変換はここ 1 本にする。serve の `/api/session/{id}/message` の写し（source.ts）も、ほかの PC の export を閲覧する写し（段 E3）も、ここを通す。
+ * 変換はここ 1 本にする。serve の `/api/session/{id}/message` のコピー（source.ts）も、ほかの PC の export を閲覧するコピー（段 E3）も、ここを通す。
  *
  * メッセージの形（2.1.4 で確かめた。test/fixtures/opencode/2.1.4/messages.json）：
  * - user：`{ id, type: 'user', time: { created }, text }`
  * - assistant：1 回のモデルの呼び出し（手順）が 1 つ。`content` に reasoning・text・tool が並び、`model`、`tokens`、`cost`、`finish` を持つ。
- *   終わると `time.completed` が付く。interrupt で止まった手順は `error`（type が aborted）を持ち、終わった道具は `state.status` が error になる。
+ *   終わると `time.completed` が付く。interrupt で止まった手順は `error`（type が aborted）を持ち、終わったツールは `state.status` が error になる。
  * - model-switched：会話のモデルの切り替え。`model`（`{ id, providerID }`）と `previous` を持つ。TUI の /models の後の最初の送信で入る。
  * - idle：ターンの終わりの印。`outcome` は succeeded、interrupted など。
- * - system：hangar の外から差し込まれた知らせ（Code Mode の目録の変化など）。`metadata.notice` が種類である。
+ * - system：hangar の外から差し込まれた知らせ（Code Mode の一覧の変化など）。`metadata.notice` が種類である。
  *
- * 道具の名前と引数は、hangar の画面と索引が読む共通の形（Claude Code の名前）に直す。
+ * ツールの名前と引数は、hangar の画面と索引が読む共通の形（Claude Code の名前）に直す。
  * 編集したファイルの数（EDIT_TOOLS）、手の表示、問いの「いま」は、その名前と引数の形で読んでいるためである。
- * 直すのは 2.1.4 で形を確かめた道具だけで、ほかは名前と引数をそのまま持つ。
- * Code Mode の `execute` は、中で呼んだ MCP の道具（`metadata.toolCalls`）を、Claude と同じ `mcp__<サーバ>__<道具>` の呼び出しに展開する。
+ * 直すのは 2.1.4 で形を確かめたツールだけで、ほかは名前と引数をそのまま持つ。
+ * Code Mode の `execute` は、中で呼んだ MCP のツール（`metadata.toolCalls`）を、Claude と同じ `mcp__<サーバ>__<ツール>` の呼び出しに展開する。
  */
 
 type Rec = Record<string, unknown>;
@@ -39,8 +39,8 @@ export function messageIdOf(m: unknown): string | null {
 /**
  * 古い順に並べたメッセージのうち、頭から何件が確定しているか（未作成の扱い）。
  * まだ終わっていない返答（`time.completed` の無い assistant）は、まだ無いものとして扱い、そこから後ろは数えない。
- * 写しは続きを足していくだけにするので、変わりうるものを先に写さないためである。
- * ただし、後ろにターンの終わり（idle）があれば、その返答はもう変わらないので確定とする（completed の付かないまま止まった返答で、写しが止まらないように）。
+ * コピーは続きを足していくだけにするので、変わりうるものを先にコピーしないためである。
+ * ただし、後ろにターンの終わり（idle）があれば、その返答はもう変わらないので確定とする（completed の付かないまま止まった返答で、コピーが止まらないように）。
  */
 export function settledCount(oldestFirst: readonly unknown[]): number {
   let lastIdle = -1;
@@ -116,7 +116,7 @@ export function convertMessage(m: unknown, seqStart: number): IndexRecord {
       return rec;
     }
     case 'idle':
-      // 読む中身の無い印（Claude の turn_duration と同じく、text を subtype と同じにして画面では畳む）。
+      // 読む中身の無い印（Claude の turn_duration と同じく、text を subtype と同じにして画面では折りたたむ）。
       push({ kind: 'system', subtype: 'idle', text: 'idle' });
       rec.endsTurn = true;
       return rec;
@@ -145,7 +145,7 @@ export function modelOf(v: unknown): string | undefined {
 
 type Ev = Unseq<Call | Result>;
 
-/** 道具の呼び出し 1 つを、呼び出しと結果のイベントにする。結果は呼び出しのすぐ後に置く。終わっていない道具は呼び出しだけにする。 */
+/** ツールの呼び出し 1 つを、呼び出しと結果のイベントにする。結果は呼び出しのすぐ後に置く。終わっていないツールは呼び出しだけにする。 */
 function toolEvents(b: Rec): Ev[] {
   const toolId = str(b.id) ?? '';
   const raw = str(b.name) ?? 'tool';
@@ -159,7 +159,7 @@ function toolEvents(b: Rec): Ev[] {
   const result = (id: string, text: string, isError: boolean): Omit<Result, 'seq'> => ({ kind: 'tool_result', toolId: id, text, isError, ...(done !== undefined ? { ts: done } : {}) });
   const ended = status === 'completed' || status === 'error';
 
-  // Code Mode の execute は、中で呼んだ MCP の道具に展開する。中の呼び出しには個別の結果が無いので、execute の結果は最後の呼び出しに付ける。
+  // Code Mode の execute は、中で呼んだ MCP のツールに展開する。中の呼び出しには個別の結果が無いので、execute の結果は最後の呼び出しに付ける。
   const inner = raw === 'execute' && isRec(state.metadata) && Array.isArray(state.metadata.toolCalls) ? state.metadata.toolCalls.filter(isRec) : [];
   if (inner.length > 0) {
     return inner.flatMap((c, i): Ev[] => {
@@ -181,13 +181,13 @@ function toolEvents(b: Rec): Ev[] {
   return [call, result(toolId, status === 'error' ? errorText : outText, status === 'error')];
 }
 
-/** Code Mode の道具の名前（`サーバ.道具`）を、Claude と同じ MCP の名前（`mcp__サーバ__道具`）にする。 */
+/** Code Mode のツールの名前（`サーバ.ツール`）を、Claude と同じ MCP の名前（`mcp__サーバ__ツール`）にする。 */
 function mcpName(tool: string): string {
   const k = tool.indexOf('.');
   return k > 0 ? `mcp__${tool.slice(0, k)}__${tool.slice(k + 1)}` : `mcp__${tool}`;
 }
 
-/** 道具の結果の content（text の並び）を本文にする。 */
+/** ツールの結果の content（text の並び）を本文にする。 */
 function textOf(content: unknown): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
@@ -203,7 +203,7 @@ function rename(input: unknown, keys: Record<string, string>): unknown {
 }
 
 /**
- * 2.1.4 で形を確かめた道具を、共通の名前と引数の形にする。
+ * 2.1.4 で形を確かめたツールを、共通の名前と引数の形にする。
  * shell には description が無いので、summary は命令から作る（toolSummary が命令の 1 行目を使う）。
  */
 function commonTool(name: string, input: unknown): { name: string; input: unknown } {

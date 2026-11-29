@@ -15,7 +15,7 @@ import {
 import { promptYesNo, type Ask } from './statusline.ts';
 
 type ShellOpts = {
-  /** hangar 自身の置き場。テストは一時ディレクトリを渡す。 */
+  /** hangar 自身のディレクトリ。テストは一時ディレクトリを渡す。 */
   home?: string;
   /** 書き換える ~/.zshrc。テストは一時ファイルを渡す。 */
   zshrc?: string;
@@ -39,7 +39,7 @@ const WINDOWS_NOTE = 'Windows ではシェル連携を使えません。claude �
  * 外のターミナルで起動した claude を hangar で開けるようにする。
  * 包み方の本体を ~/.agent-hangar/shell/claude.zsh に置き、~/.zshrc の末尾に読み込む 1 行を足す。
  * 足す前に行を見せて承認を得て、~/.zshrc の控えを取る。
- * tmux が無い PC では入れない。包み方は hangar の tmux の中で claude を起こすので、入れても素の claude に戻るだけで、効き目が無い。
+ * tmux が無い PC では入れない。包み方は hangar の tmux の中で claude を起動するので、入れても素の claude に戻るだけで、効き目が無い。
  */
 export async function runShellInstall(o: ShellOpts): Promise<{ installed: boolean }> {
   const log = o.log ?? ((s: string) => console.log(s));

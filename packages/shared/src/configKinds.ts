@@ -2,7 +2,7 @@ import type { ConfigItemKind } from './api.ts';
 
 /**
  * 設定の同期の、種類ごとの状態（2026-11-13 の決定 2〜4）。
- * off は送らず受けない、confirm は画面の確認から適用する、auto は届いたらサーバが適用する。
+ * off は送らず受けない、confirm は画面の確認から適用する、auto は受信したらサーバが適用する。
  * 会話の本文（transcript）は off と auto だけを取る。
  * 選んだ内容は hangar の好み（hangar:configKinds）に乗り、全部の PC で共通になる。
  */
@@ -36,7 +36,7 @@ export function isConfigKindsPatch(v: unknown): v is ConfigKinds {
   return Object.entries(v).every(([k, x]) => isConfigKindKey(k) && isConfigKindModeFor(k, x));
 }
 
-/** 種類の状態。書かれていない、または形の悪い値は既定に寄せる。server の Settings と ui の SettingsDto の両方が使う。 */
+/** 種類の状態。書かれていない、または形の悪い値は既定に揃える。server の Settings と ui の SettingsDto の両方が使う。 */
 export function configKindModeOf(s: { configKinds?: ConfigKinds | null } | null | undefined, kind: ConfigKindKey): ConfigKindMode {
   const v = s?.configKinds?.[kind];
   return isConfigKindModeFor(kind, v) ? v : defaultConfigKindMode(kind);

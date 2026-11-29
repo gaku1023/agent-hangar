@@ -37,12 +37,12 @@ describe('冒頭の 1 枚の 1 行目', () => {
     expect(c.status).toEqual({ value: 'active', label: 'Active', since: null, title: '進行中のもの', auto: false });
     expect(present({ session: session({ state: state({ status: 'paused', setAt: null }) }) }).status).toMatchObject({ value: 'paused', label: 'Paused', since: null });
   });
-  it('コストが届いていなければ null（行の桁を崩さない）', () => {
+  it('コストが到着していなければ null（行の桁を崩さない）', () => {
     expect(present({ session: session({ stats: { ...session().stats, costUsd: null } }) }).cost).toBeNull();
   });
   it('終了の時刻は最後の入力・返答の時刻（lastTurnAt）で数える。後の system の記録や再開の時刻で進んだ最後の動きは使わない', () => {
     expect(present({ session: session({ lastActivityAt: NOW - 60_000, lastTurnAt: NOW - 2 * DAY }) }).ended).toBe('最終メッセージ 2 日前');
-    // 最後の入力・返答の時刻を持たない会話（ほかの PC の写しで統計がまだ無いなど）は、最後の動きで数える。
+    // 最後の入力・返答の時刻を持たない会話（ほかの PC のコピーで統計がまだ無いなど）は、最後の動きで数える。
     expect(present({ session: session({ lastTurnAt: null }) }).ended).toBe('最終メッセージ 3 日前');
     expect(present({ session: session({ lastTurnAt: NOW - 2 * DAY }) }, en).ended).toBe('Last message 2 days ago');
   });
@@ -145,7 +145,7 @@ describe('冒頭の 1 枚のカード（変更したファイル、アーティ�
     const c = present({ files: [{ path: '/w/web-shop/a.ts', edits: 1, agentId: null }], windowFiles: [win('/w/web-shop/a.ts')] }).files;
     expect(c.note).toBeNull();
   });
-  it('サーバーの一覧が届く前は、取得範囲から数えた分だけを出し、件数は統計の数を使う', () => {
+  it('サーバーの一覧が到着する前は、取得範囲から数えた分だけを出し、件数は統計の数を使う', () => {
     const c = present({ files: null, windowFiles: [win('/w/web-shop/a.ts'), win('/w/web-shop/b.ts')] }).files;
     expect(c.rows.map((r) => r.base)).toEqual(['a.ts', 'b.ts']);
     expect(c.count).toBe(5);

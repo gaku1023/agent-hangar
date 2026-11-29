@@ -152,7 +152,7 @@ describe('app-server の起動と接続', () => {
     await expect(rpc.threadResume({ threadId: thread.id, excludeTurns: true })).resolves.toMatchObject({ thread: { id: thread.id } });
   });
 
-  it('TUI がつないだ時点の thread/started から ID を拾う。ephemeral のものは拾わない', async () => {
+  it('TUI がつないだ時点の thread/started から ID を取得する。ephemeral のものは取得しない', async () => {
     const s = await start();
     const rpc = await connect(s);
     // 別の thread/start（ephemeral でないが cwd が違う）と、題名生成の ephemeral が先に来ても、cwd の合うものだけを採る。
@@ -212,7 +212,7 @@ describe('app-server の起動と接続', () => {
     expect(fs.readdirSync(tokenDir)).toEqual([]);
   });
 
-  it('launchCodexAppServer は 1 本ずつ起こし、つないで initialize まで済ませる', async () => {
+  it('launchCodexAppServer は 1 本ずつ起動し、つないで initialize まで済ませる', async () => {
     const bin = writeFakeCodex(path.join(dir, 'bin'));
     const queue = new LaunchQueue();
     const opts = { bin, env: codexBaseEnv(bin), directory: work, tokenDir: path.join(dir, 'tok'), queue };

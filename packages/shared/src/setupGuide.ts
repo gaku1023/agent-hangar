@@ -1,10 +1,10 @@
 import type { Translate } from './i18n/t.ts';
 
 /**
- * セットアップのすゝめ（`docs/setup-guide.md`）の写し。
- * サーバは同梱の md を起動のたびに hangar の置き場へ写し、`GET /api/setup-guide` でこの形を返す。
- * path は表示用に縮めた写しの場所（`~/.agent-hangar/setup-guide.md`、Windows は `%USERPROFILE%\.agent-hangar\setup-guide.md`）。
- * version はアプリの版、sha は写した本文（版の行を除く）の sha256 の先頭 8 桁、prompt は Claude Code に貼る一言である。
+ * セットアップのすゝめ（`docs/setup-guide.md`）のコピー。
+ * サーバは同梱の md を起動のたびに hangar のディレクトリへコピー、`GET /api/setup-guide` でこの形を返す。
+ * path は表示用に縮めたコピーの場所（`~/.agent-hangar/setup-guide.md`、Windows は `%USERPROFILE%\.agent-hangar\setup-guide.md`）。
+ * version はアプリの版、sha はコピーした本文（版の行を除く）の sha256 の先頭 8 桁、prompt は Claude Code に貼る一言である。
  */
 export type SetupGuideDto = { path: string; version: string; sha: string; prompt: string };
 

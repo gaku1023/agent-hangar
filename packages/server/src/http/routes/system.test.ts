@@ -70,14 +70,14 @@ describe('opencode の選択肢', () => {
     await a.request('/api/opencode/options', { headers: H });
     expect(asked).toEqual(['/w/alpha', null]);
   });
-  it('refresh=1 を付けると、手元の一覧を使わずに取り直すよう頼む', async () => {
+  it('refresh=1 を付けると、ローカルの一覧を使わずに取り直すよう頼む', async () => {
     const asked: unknown[] = [];
     const a = withOptions(async (dir, o) => { asked.push([dir, o?.refresh ?? false]); return OPTIONS; });
     await a.request(`/api/opencode/options?dir=${encodeURIComponent('/w/alpha')}&refresh=1`, { headers: H });
     await a.request('/api/opencode/options', { headers: H });
     expect(asked).toEqual([['/w/alpha', true], [null, false]]);
   });
-  it('設定で有効にしていなければ 409 で断り、serve を起こさない', async () => {
+  it('設定で有効にしていなければ 409 で断り、serve を起動しない', async () => {
     let asked = 0;
     const a = withOptions(async () => { asked++; return OPTIONS; }, false);
     const r = await json(await a.request('/api/opencode/options', { headers: H }));

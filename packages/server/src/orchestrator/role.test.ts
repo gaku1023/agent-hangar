@@ -78,11 +78,11 @@ describe('役の文', () => {
   });
 });
 
-describe('統括の置き場と禁止', () => {
-  it('cwd は hangar の置き場の下の orchestrator', () => {
+describe('統括の保存先と禁止', () => {
+  it('cwd は hangar の保存先の下の orchestrator', () => {
     expect(orchestratorCwd('/h')).toMatch(/[\\/]h[\\/]orchestrator$/);
   });
-  it('手を動かす道具を禁じ、hangar の道具だけを許す', () => {
+  it('手を動かすツールを禁じ、hangar のツールだけを許す', () => {
     expect(ORCHESTRATOR_PERMISSIONS.deny).toEqual(expect.arrayContaining(['Bash', 'Edit', 'Write', 'NotebookEdit', 'WebFetch']));
     expect(ORCHESTRATOR_PERMISSIONS.allow).toEqual(['mcp__hangar']);
   });

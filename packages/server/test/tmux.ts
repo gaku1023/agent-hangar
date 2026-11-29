@@ -11,7 +11,7 @@ import { which } from '../src/config/tools.ts';
  */
 export const TMUX: string | null = process.platform === 'win32' ? null : which('tmux');
 
-/** 作ったソケットの置き場。ワーカーが終わるときにまとめて消す。 */
+/** 作ったソケットのディレクトリ。ワーカーが終わるときにまとめて消す。 */
 const socketDirs: string[] = [];
 let hooked = false;
 
@@ -33,7 +33,7 @@ export function testSocketPath(): string {
   return path.join(dir, 'tmux.sock');
 }
 
-/** そのソケットの置き場ごと消す。tmux サーバを落としてから呼ぶ。 */
+/** そのソケットのディレクトリごと消す。tmux サーバを落としてから呼ぶ。 */
 export function removeTestSocket(socketPath: string): void {
   fs.rmSync(path.dirname(socketPath), { recursive: true, force: true });
 }

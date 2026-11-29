@@ -14,9 +14,9 @@ describe('paths', () => {
     expect(hangarHome()).toBe(tmp);
     expect(dbPath(tmp)).toBe(path.join(tmp, 'hangar.db'));
   });
-  it('置き場所は 0700 で作り、既にあるものも 0700 に直す', () => {
-    // 中の hangar.db と desktop.log は 0644 なので、置き場所が 0755 だと同じ機械の別の利用者に記録が読める。
-    // デスクトップの .app が先に作った置き場所が 0755 のままでも、起動のたびにここで直る。
+  it('保存先は 0700 で作り、既にあるものも 0700 に直す', () => {
+    // 中の hangar.db と desktop.log は 0644 なので、保存先が 0755 だと同じ機械の別の利用者に記録が読める。
+    // デスクトップの .app が先に作った保存先が 0755 のままでも、起動のたびにここで直る。
     const home = path.join(tmp, 'home');
     ensureHome(home);
     expectMode(home, 0o700);
@@ -174,7 +174,7 @@ describe('paths', () => {
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ workspaceRoot: '/w', summaryEngine: 'openai' }));
     expect(loadSettings(tmp).summaryEngine).toBe('off');
   });
-  it('古い settings.json に remoteControl が無ければ true で、保存した false を読め、真偽値でない値は true に寄せる', () => {
+  it('古い settings.json に remoteControl が無ければ true で、保存した false を読め、真偽値でない値は true に揃える', () => {
     ensureHome(tmp);
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ workspaceRoot: '/w' }));
     expect(loadSettings(tmp).remoteControl).toBe(true);
@@ -197,7 +197,7 @@ describe('paths', () => {
     expect('opencodeEnabled' in bad).toBe(false);
     expect('opencodeInjection' in bad).toBe(false);
   });
-  it('手で書き換えた要約エンジンとモデルの値は、既定に寄せる', () => {
+  it('手で書き換えた要約エンジンとモデルの値は、既定に揃える', () => {
     ensureHome(tmp);
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ workspaceRoot: '/w', summaryEngine: 'lmstudio', summaryClaudeModel: '--tools', defaultModel: '' }));
     expect(loadSettings(tmp)).toMatchObject({ summaryEngine: 'off', summaryClaudeModel: 'haiku', defaultModel: null });
@@ -208,10 +208,10 @@ describe('paths', () => {
     expect(loadSettings(tmp)).toMatchObject({ autoDone: true, autoPark: true });
     saveSettings(tmp, { ...loadSettings(tmp), autoDone: false, autoPark: false });
     expect(loadSettings(tmp)).toMatchObject({ autoDone: false, autoPark: false });
-    // 手で書き換えた真偽値でない値は、既定（入り）に寄せる。
+    // 手で書き換えた真偽値でない値は、既定（入り）に揃える。
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ workspaceRoot: '/w', autoDone: 'no', autoPark: 0 }));
     expect(loadSettings(tmp)).toMatchObject({ autoDone: true, autoPark: true });
-    // 長く動いていない会話の日数も、選べる値でなければ既定の 7 日に寄せる。
+    // 長く動いていない会話の日数も、選べる値でなければ既定の 7 日に揃える。
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ workspaceRoot: '/w', autoDoneIdleDays: 5 }));
     expect(loadSettings(tmp)).toMatchObject({ autoDoneIdleDays: 7 });
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ workspaceRoot: '/w', autoDoneIdleDays: 0 }));
@@ -235,7 +235,7 @@ describe('paths', () => {
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ workspaceRoot: '/w', voice: 7 }));
     expect('voice' in loadSettings(tmp)).toBe(false);
   });
-  it('統括の設定は、無ければ持たず、保存した値を読め、手で書き換えた形の違う値は既定に寄せる', () => {
+  it('統括の設定は、無ければ持たず、保存した値を読め、手で書き換えた形の違う値は既定に揃える', () => {
     ensureHome(tmp);
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ workspaceRoot: '/w' }));
     expect(loadSettings(tmp).orchestrator).toBeUndefined();

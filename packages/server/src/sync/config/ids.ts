@@ -5,7 +5,7 @@ import { isCarriedPath } from './targets/codexKeys.ts';
 import { ocPathId, OC_CLI_PREFIX, OC_JSON_PREFIX } from './targets/opencodeKeys.ts';
 
 /**
- * 設定の同期の項目の id。端末をまたいで同じ項目を指す名前で、束の目録にも基準の表にも載る。
+ * 設定の同期の項目の id。端末をまたいで同じ項目を指す名前で、束のマニフェストにも基準の表にも載る。
  *
  * - `file:<設定の入れ物からの相対パス>`：CLAUDE.md、keybindings.json、skills、commands、agents、~/.claude/memory の下のファイル。
  * - `settings:<鍵>`：settings.json の鍵 1 つ（権限は `permissions.allow` のように 1 段下まで）。
@@ -13,10 +13,10 @@ import { ocPathId, OC_CLI_PREFIX, OC_JSON_PREFIX } from './targets/opencodeKeys.
  *   Claude Code はメモリを `projects/<パスの slug>/memory/` に置き、slug は PC ごとのパスから決まる。
  *   PC をまたぐので、hangar のプロジェクトの id で運び、受け手が自分のパスから slug を作る。
  *
- * 他の PC から届いた id は外から来た入力である。parseItemId が形と置き場を検査し、通らないものは受け取らない。
+ * 他の PC から受信した id は外から来た入力である。parseItemId が形と保存先を検査し、通らないものは受け取らない。
  */
 
-/** 運ばない名前。ほかのツールの置き場と、同期そのものが作る名前。 */
+/** 運ばない名前。ほかのツールの保存先と、同期そのものが作る名前。 */
 const EXCLUDE_SEGMENTS = new Set(['node_modules', '.git', '__pycache__', '.venv', '.DS_Store']);
 const OURS_RE = /\.conflict-[^/]*$|\.hangar-tmp-[^/]*$|\.part$/;
 
@@ -25,7 +25,7 @@ export function kindOfRel(rel: string): ConfigItemKind | null {
   if (!isSafeRelPath(rel)) return null;
   const segs = rel.split('/');
   if (segs.some((s) => EXCLUDE_SEGMENTS.has(s) || OURS_RE.test(s))) return null;
-  // skills/synced/ は Claude のデスクトップアプリが組織やアカウントの skills を写す置き場（<id>_<id>/manifest.json）。アプリが作り直すので運ばない。
+  // skills/synced/ は Claude のデスクトップアプリが組織やアカウントの skills を写す保存先（<id>_<id>/manifest.json）。アプリが作り直すので運ばない。
   if (segs[0] === 'skills' && segs[1] === 'synced') return null;
   if (rel === 'CLAUDE.md') return 'claude-md';
   if (rel === 'keybindings.json') return 'keybindings';
@@ -61,7 +61,7 @@ export type ItemRef =
   | { type: 'codex-mcp'; name: string }
   | { type: 'opencode-mcp'; name: string };
 
-/** id を解く。持ち主の対象に任せる薄い関数。形が悪い、運ばない場所を指す、知らない頭、のどれかなら null。 */
+/** id を解く。所有者の対象に任せる薄い関数。形が悪い、運ばない場所を指す、知らない頭、のどれかなら null。 */
 export function parseItemId(id: string): { kind: ConfigItemKind; ref: ItemRef } | null {
   return parseTargetItemId(id);
 }

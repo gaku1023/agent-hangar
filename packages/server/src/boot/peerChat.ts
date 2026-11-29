@@ -34,31 +34,31 @@ import type { SyncParts } from './sync.ts';
 const SESSION_MEMO_MS = 1500;
 
 export type PeerChatParts = {
-  /** 呼び鈴の chat の枠に答える（boot/mobile.ts の onChat へ渡す）。 */
+  /** 常時接続の chat の枠に答える（boot/mobile.ts の onChat へ渡す）。 */
   handle(frame: PeerChatBellAsk): Promise<PeerChatBellReply | null>;
   /**
    * 実行中の一覧と行の変化を聞き始める。
-   * ターンが変わったら預かりを確かめ、会話が消えたら預かりを捨てる。
+   * ターンが変わったら保留分を確かめ、会話が消えたら保留分を捨てる。
    */
   start(): void;
   stop(): void;
   /** 試験と確認のために、中の host を返す。 */
   host: PeerChatHost;
-  /** この PC の会話の確認の変化を拾って session.ask を流す（boot/askWatch.ts）。bootstrap の peerAsks と、画面が答えた後の読み直しに使う。 */
+  /** この PC の会話の確認の変化を検出して session.ask を流す（boot/askWatch.ts）。bootstrap の peerAsks と、画面が答えた後の読み直しに使う。 */
   asks: AskWatch;
   /**
    * 索引に本文が書き足されたときに呼ぶ（boot/indexing.ts の onAppended）。
-   * codex と opencode の会話なら、待っている tail を起こす（本文の読み口が索引なので、書き終わりが変化の知らせになる）。
-   * claude-code は jsonl の stat を RECHECK_MS ごとに見る今の作りのままで、起こさない。
+   * codex と opencode の会話なら、待っている tail を再開する（本文の読み口が索引なので、書き終わりが変化の知らせになる）。
+   * claude-code は jsonl の stat を RECHECK_MS ごとに見る今の作りのままで、再開しない。
    */
   onIndexed(sessionId: string): void;
 };
 
 /**
  * ほかの PC の会話の頼み（PeerChatHost、peer/chat/host.ts）を、この PC の DB、画面、run、同期の口につなぐ。
- * 呼び鈴（boot/mobile.ts）が chat の枠を渡し、答えを返す。
+ * 常時接続（boot/mobile.ts）が chat の枠を渡し、答えを返す。
  * 頼みを受けてよいか（ほかの PC は設定 peerChatAcceptFromPeers、スマホは設定 phoneChatAccept）は、頼みのたびに設定を読み直す。
- * 預かりと答えた記録はメモリだけに持つ（再起動では残さない）。
+ * 保留分と答えた記録はメモリだけに持つ（再起動では残さない）。
  */
 export function bootPeerChat(p: {
   home: Pick<HomeParts, 'db' | 'device' | 'settings' | 'home' | 'language'>;
@@ -185,9 +185,9 @@ export function bootPeerChat(p: {
     start() {
       if (offs.length > 0) return;
       // 実行中の一覧が変わったら、ターンの状態が変わったかもしれない。
-      // 預かりが渡せるか確かめ、待っている tail を起こす。
+      // 保留分が渡せるか確かめ、待っている tail を再開する。
       offs.push(p.delivery.live.onChange(() => { memo.clear(); host.turnChanged(); asks.checkAll(); }));
-      // 会話が消えた（ゴミ箱へ入れた）ら、その会話の預かりを捨てる。
+      // 会話が消えた（ゴミ箱へ入れた）ら、その会話の保留分を捨てる。
       const gone = db.prepare('select 1 from sessions where id = ? and deleted_at is not null');
       offs.push(onRowChange((c) => {
         if (c.db !== db || (c.table !== 'sessions' && c.table !== 'runs')) return;
@@ -257,7 +257,7 @@ export function agentAskOf(
 /**
  * Codex と opencode の走っているターンを API で止める（peer/chat/hostTypes.ts の interruptApi）。
  * opencode は POST /api/session/{id}/interrupt、Codex は live の今のターンの ID で turn/interrupt。
- * 止めにいったら true。会話が写しに無い、Codex でターンの ID が分からない（購読していない）ときは false（host は画面の Escape に落ちる）。
+ * 止めにいったら true。会話がコピーに無い、Codex でターンの ID が分からない（購読していない）ときは false（host は画面の Escape に落ちる）。
  */
 export function interruptApiOf(
   d: { codexLive?: Pick<CodexLive, 'turnHandle'>; opencode?: Pick<OpencodeDriver, 'pendingOf'> },

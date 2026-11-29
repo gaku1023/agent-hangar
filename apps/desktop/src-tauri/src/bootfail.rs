@@ -65,7 +65,7 @@ impl BootFailure {
 
     /// 合う Node が無い。種類は node.rs の `failure_kind` で、見つからない（`node-missing`）、版が古い（`node-version-mismatch`）、
     /// アーキテクチャが違う（`node-arch-mismatch`）、Windows で使えない版（`node-unstable`）のどれか。知らない種類は `node-missing` にする。
-    /// ページは params（node.rs の `failure_params`）から見出しと入れ方を作り、詳細（調べた場所と別の入れ方）は畳んで出す。
+    /// ページは params（node.rs の `failure_params`）から見出しと入れ方を作り、詳細（調べた場所と別の入れ方）は折りたたんで出す。
     pub fn node(kind: &str, params: Map<String, Value>, detail: impl Into<String>) -> Self {
         let kind = match kind {
             "node-version-mismatch" => "node-version-mismatch",
@@ -157,12 +157,12 @@ pub fn parse_boot_error(text: &str) -> Option<BootFailure> {
     Some(BootFailure::new(kind, params, detail))
 }
 
-/// 更新の時刻が、子を起こした時刻以後か。それより古いファイルは前の起動のものなので捨てる。
+/// 更新の時刻が、子を起動した時刻以後か。それより古いファイルは前の起動のものなので捨てる。
 pub fn is_fresh(modified: SystemTime, child_started: SystemTime) -> bool {
     modified >= child_started
 }
 
-/// 置き場の `boot-error.json` を、今の子の失敗として読む。無い、読めない、子の起動より古い、のどれかなら None。
+/// ディレクトリの `boot-error.json` を、今の子の失敗として読む。無い、読めない、子の起動より古い、のどれかなら None。
 pub fn read_boot_error(home: &Path, child_started: SystemTime) -> Option<BootFailure> {
     let file = home.join(BOOT_ERROR_FILE);
     let modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok()?;
@@ -306,11 +306,11 @@ pub struct Env {
     pub version: String,
     pub os: String,
     pub home: String,
-    /// パスの区切り（`std::path::MAIN_SEPARATOR_STR`）。ページは置き場の名前とファイルの名前をこれでつなぐ。
+    /// パスの区切り（`std::path::MAIN_SEPARATOR_STR`）。ページはディレクトリ名とファイルの名前をこれでつなぐ。
     pub sep: &'static str,
 }
 
-/// ページに渡す JSON。種類、数、詳細、言語、版、OS、置き場の名前、パスの区切り。
+/// ページに渡す JSON。種類、数、詳細、言語、版、OS、ディレクトリ名、パスの区切り。
 pub fn payload(f: &BootFailure, env: &Env) -> String {
     payload_value(f, env).to_string()
 }
@@ -338,7 +338,7 @@ pub fn fail_js(f: &BootFailure, env: &Env) -> String {
     )
 }
 
-/// 言語の名前（`ja-JP`、`ja_JP.UTF-8` など）を ja か en に寄せる。日本語以外は英語にする（画面の辞書は 2 つだけである）。
+/// 言語の名前（`ja-JP`、`ja_JP.UTF-8` など）を ja か en に揃える。日本語以外は英語にする（画面の辞書は 2 つだけである）。
 fn language_of_tag(tag: &str) -> &'static str {
     if tag.to_ascii_lowercase().starts_with("ja") {
         "ja"
@@ -347,7 +347,7 @@ fn language_of_tag(tag: &str) -> &'static str {
     }
 }
 
-/// macOS の `defaults read -g AppleLanguages` の出力から、先頭の言語を ja か en に寄せる。
+/// macOS の `defaults read -g AppleLanguages` の出力から、先頭の言語を ja か en に揃える。
 pub fn language_from_apple_languages(out: &str) -> Option<&'static str> {
     let first = out
         .split(|c: char| matches!(c, '(' | ')' | ',' | '"') || c.is_whitespace())
@@ -418,7 +418,7 @@ pub fn decide_language(
     (os().unwrap_or("en"), LanguageFrom::Os)
 }
 
-/// Windows の表示言語の並び（NUL で区切った名前、`ja-JP\0en-US\0\0`）から、先頭の言語を ja か en に寄せる。
+/// Windows の表示言語の並び（NUL で区切った名前、`ja-JP\0en-US\0\0`）から、先頭の言語を ja か en に揃える。
 pub fn language_from_ui_languages(names: &str) -> Option<&'static str> {
     let first = names.split('\0').find(|t| !t.is_empty())?;
     Some(language_of_tag(first))
@@ -476,14 +476,14 @@ fn os_language() -> Option<&'static str> {
         .find_map(|v| language_from_locale(&v))
 }
 
-/// 置き場の設定ファイルと OS から、ページの言語を決める（`decide_language`）。
+/// ディレクトリの設定ファイルと OS から、ページの言語を決める（`decide_language`）。
 /// 設定で決まれば、OS には聞かない（失敗の最中に外のコマンドを呼ばない）。
 pub fn page_language(home: &Path) -> &'static str {
     let settings = std::fs::read_to_string(home.join("settings.json")).ok();
     decide_language(settings.as_deref(), os_language).0
 }
 
-/// 初めての起動の言語を決めて、`settings.json` に書く。起動の頭で、サーバを起こす前に呼ぶ。
+/// 初めての起動の言語を決めて、`settings.json` に書く。起動の頭で、サーバを起動する前に呼ぶ。
 /// 書くのは `settings.json` が無いとき（初めての起動）だけで、OS の表示言語の `{"language": …}` だけのファイルを作る。
 /// サーバはこのファイルに既定の値を足して読み、起動が通ってから自分の形で書き戻す。
 /// 設定がある人のファイルには触らない。言語の無い設定はサーバが日本語で書き戻す（`decide_language` の 2）。
@@ -920,7 +920,7 @@ mod tests {
             shorten_home(r"D:\c\users\taro\x", home),
             r"D:\c\users\taro\x"
         );
-        // ページへ渡す置き場の名前も、同じ比べ方で縮める。
+        // ページへ渡すディレクトリ名も、同じ比べ方で縮める。
         assert_eq!(
             tilde(r"c:\users\taro\.agent-hangar", home),
             r"~\.agent-hangar"

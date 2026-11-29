@@ -5,7 +5,7 @@ import { createPeerAnswerer, dialogMatches, parseDialog } from './answer.ts';
 import { pendingAskFrom } from './hostView.ts';
 import { LONG_QUESTION_TEXT, LONG_QUESTION_WIN, SHORT_QUESTION_MAC } from './questionDialogs.fixtures.ts';
 
-// 質問を、実機の見本（questionDialogs.fixtures.ts）で読み、hook の問いの文と照合する試験。
+// 質問を、実機のサンプル（questionDialogs.fixtures.ts）で読み、hook の問いの文と照合する試験。
 
 const ask = (input: string, labels: string[]): PeerChatAsk => ({
   askId: 'a1', kind: 'question', tool: 'AskUserQuestion', input,

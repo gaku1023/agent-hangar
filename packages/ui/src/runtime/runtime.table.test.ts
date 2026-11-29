@@ -6,7 +6,7 @@ import type { ApiClient } from './api.ts';
 import { LONG_TOAST_MS, actionTable } from './actionTable.ts';
 import { createRuntime, type RuntimeDeps } from './runtime.ts';
 
-// transition を見張る。中身は本物のままにして、何が渡ったかだけを数える。
+// transition を監視する。中身は本物のままにして、何が渡ったかだけを数える。
 vi.mock('../mediator/transition.ts', async (original) => {
   const real = await original<typeof import('../mediator/transition.ts')>();
   return { ...real, transition: vi.fn(real.transition) };
@@ -116,7 +116,7 @@ describe('表にある UiAction', () => {
     expect(served.filter((t) => t === 'sync.status' || t === 'devices.update')).toEqual([]);
   });
   it('表の鍵はどれも、transition に渡しても何も起きない（二重に扱っていない）', () => {
-    // 型でも止めているが、default で拾って何かをする領域が紛れ込まないことを実行でも確かめる。
+    // 型でも止めているが、default で受け取って何かをする領域が紛れ込まないことを実行でも確かめる。
     const state = mediator.initialState();
     const { rt } = harness();
     for (const type of Object.keys(actionTable)) {

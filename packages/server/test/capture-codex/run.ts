@@ -9,9 +9,9 @@ import {
 } from '../codexHarness.ts';
 import { FIXTURE_CODEX_COMPAT_DIR } from '../codexCompatFixtures.ts';
 
-// codex の見本を採る道具。入口は scripts/capture-codex-fixtures.ts（npm run capture-codex-fixtures）。
-// 本物の codex を、試しの置き場（HOME と CODEX_HOME を一時ディレクトリへ）と空の環境で動かす。ログインはせず、モデルも使わない
-// （手元の 127.0.0.1 に立てた Responses API の模擬が決まった文を返す）。利用者の ~/.codex には触らず、終わったら置き場ごと消す。
+// codex のサンプルを採取ツール。入口は scripts/capture-codex-fixtures.ts（npm run capture-codex-fixtures）。
+// 本物の codex を、試験用ディレクトリ（HOME と CODEX_HOME を一時ディレクトリへ）と空の環境で動かす。ログインはせず、モデルも使わない
+// （ローカルの 127.0.0.1 に立てた Responses API の模擬が決まった文を返す）。利用者の ~/.codex には触らず、終わったらディレクトリごと消す。
 // 照合は codexLive.test.ts（週に 1 度の .github/workflows/codex-compat.yml）。
 
 type Options = { force: boolean; out: string | null };
@@ -34,10 +34,10 @@ export function subsetText(s: SchemaSubset): string {
   return `{\n "methods": {\n${block(s.methods)}\n },\n "definitions": {\n${block(s.definitions)}\n }\n}\n`;
 }
 
-export const readmeFor = (version: string, date: string): string => `# codex ${version} の見本
+export const readmeFor = (version: string, date: string): string => `# codex ${version} のサンプル
 
 - 採った日：${date}
-- 採り方：\`npm run capture-codex-fixtures\`（採り直すときは \`-- --force\`）。空の環境と試しの置き場で、ログインもモデルも使わずに採る。
+- 採り方：\`npm run capture-codex-fixtures\`（採り直すときは \`-- --force\`）。空の環境と試験用ディレクトリで、ログインもモデルも使わずに採る。
   手で直さない。
 
 | ファイル | 中身 |
@@ -47,7 +47,7 @@ export const readmeFor = (version: string, date: string): string => `# codex ${v
 | \`app-server-schema.json\` | \`codex app-server generate-json-schema\` の束のうち、hangar が使う要求・通知・承認の要求（\`compat/schemaSubset.ts\` の \`HANGAR_CODEX_METHODS\`）の包みと、参照をたどった定義。説明文は入れない。 |
 | \`app-server-probe.json\` | ログイン無しの app-server に話した答えのキーの名前（initialize、thread/start、thread/started、thread/resume がターンの前は no rollout found になること）。 |
 | \`features.json\` | \`codex features list\` のうち、rollout を zst に切り替える \`local_thread_store_compression\` の段階と既定。既定が true になると、同じ会話が jsonl と zst で名前を変える。 |
-| \`rollout-shape.json\` | 模擬のモデルで \`codex exec\` を 2 本（文で答えるターン、道具を呼ぶターン）走らせてできた rollout の、行の種類ごとの形（キーの道と型）。値は入れない。 |
+| \`rollout-shape.json\` | 模擬のモデルで \`codex exec\` を 2 本（文で答えるターン、ツールを呼ぶターン）走らせてできた rollout の、行の種類ごとの形（キーの道と型）。値は入れない。 |
 
 照合の仕組みは docs/design.md の「Codex の互換の見張り」にある。
 `;
@@ -65,7 +65,7 @@ export async function main(argv: string[]): Promise<void> {
     if (!version) throw new Error(`codex の版を読めません：${versionOut.trim().slice(0, 200)}`);
     const target = o.out ? path.resolve(o.out) : path.join(FIXTURE_CODEX_COMPAT_DIR, version);
     if (fs.existsSync(target) && !o.force) throw new Error(`${target} はもうあります。採り直すときは --force を付けてください`);
-    console.log(`codex ${version}（${bin}）の見本を ${target} に採ります`);
+    console.log(`codex ${version}（${bin}）のサンプルを ${target} に採ります`);
 
     const files = new Map<string, string>();
     files.set('version.txt', versionOut);
@@ -81,7 +81,7 @@ export async function main(argv: string[]): Promise<void> {
     files.set('rollout-shape.json', json(shapeOfRollout([...turn.lines, ...tool.lines])));
     files.set('README.md', readmeFor(version, new Date().toISOString().slice(0, 10)));
 
-    // 試しの置き場のパスや利用者のホームが紛れ込んでいないか、書く前に確かめる。
+    // 試験用ディレクトリのパスや利用者のホームが紛れ込んでいないか、書く前に確かめる。
     const leaks = [...files].flatMap(([name, text]) => [world.root, world2.root, process.env.HOME ?? '', process.env.USER ? `/${process.env.USER}/` : ''].filter((s) => s.length > 3 && text.includes(s)).map((s) => `${name} に ${s} が残っています`));
     if (leaks.length > 0) throw new Error(leaks.join('\n'));
 

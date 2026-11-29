@@ -1,11 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { applyFold, chooseFoldLevel, FOLD_LEVELS } from './headerFold.ts';
 
-/** 戻すときに見るゆとり（px）。これだけ空くまでは、畳んだ段を戻さない。 */
+/** 戻すときに見るゆとり（px）。これだけ空くまでは、折りたたんだ段を戻さない。 */
 const SLACK = 24;
 
 /**
- * ヘッダーの右の列（.header-row）を、はみ出さない段まで畳む。
+ * ヘッダーの右の列（.header-row）を、はみ出さない段まで折りたたむ。
  * 測るあいだは行に data-fold-measuring を付け、部品が縮まない形（base.css）で、段ごとの要る幅を測る。
  * 要る幅は、行の左端から最後の子の右の外側の端までである。
  * 段を決め終えたら印を外し、決めた段の印だけを残す。

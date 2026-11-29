@@ -4,7 +4,7 @@ import { pendingAskFromHook } from './hookCard.ts';
 const uq = (questions: unknown) => ({ providerSessionId: 'u1', tool: 'AskUserQuestion', input: '', toolInput: { questions }, suggestions: [] as unknown[] });
 
 describe('pendingAskFromHook', () => {
-  it('許可は、道具と主な引数と、Yes・No の 2 行の確認にする（いつも許可は出さない）', () => {
+  it('許可は、ツールと主な引数と、Yes・No の 2 行の確認にする（いつも許可は出さない）', () => {
     const a = pendingAskFromHook({ providerSessionId: 'u1', tool: 'Write', input: '/w/a.txt', toolInput: { file_path: '/w/a.txt' }, suggestions: [{ type: 'addRules' }] }, 'write a file');
     expect(a).toEqual({ kind: 'permission', tool: 'Write', input: '/w/a.txt', description: 'write a file', options: [{ key: 'allow', label: 'Yes' }, { key: 'deny', label: 'No' }], multi: false, allowText: false });
   });
@@ -25,7 +25,7 @@ describe('pendingAskFromHook', () => {
     expect(pendingAskFromHook(uq('x'), null)).toBeNull();
   });
 
-  it('許可で主な引数が読めない道具（input が空）は確認にしない（どの確認とも照合できない）', () => {
+  it('許可で主な引数が読めないツール（input が空）は確認にしない（どの確認とも照合できない）', () => {
     expect(pendingAskFromHook({ providerSessionId: 'u1', tool: 'Weird', input: '', toolInput: {}, suggestions: [] }, null)).toBeNull();
   });
 });

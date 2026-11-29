@@ -46,7 +46,7 @@ export function ChoiceChips(props: { label: string; value: string; options: Choi
 type ButtonProps = ComponentPropsWithRef<'button'>;
 
 /**
- * 数のチップ。名前と件数を小さなチップに畳む（バーの錠剤、いまの列、TODO の見出し、バーと冒頭の 1 枚、目次の要修正）。
+ * 数のチップ。名前と件数を小さなチップに折りたたむ（バーの錠剤、いまの列、TODO の見出し、バーと冒頭の 1 枚、目次の要修正）。
  * onClick があればボタン、無ければ読むだけのチップで、ボタンにしない。
  * expanded を渡すと開閉のチップになり、aria-expanded を出して矢印を向ける（閉じていれば右、開いていれば下）。
  * 読み上げの名前は見える文字（名前と件数）のままにし、開閉は aria-expanded に言わせる。

@@ -5,7 +5,7 @@ import type { OpencodeModelOption, OpencodeModeOption, OpencodeProviderOption } 
 export type DeviceAccountStatus = { agent: 'claude-code' | 'codex'; name: string; logged_in: boolean | null };
 
 /**
- * 各 PC が載せる opencode の選択肢（#698）。別の PC へ opencode を起こすとき、作成画面はこの一覧からモードとモデルを出す。
+ * 各 PC が載せる opencode の選択肢（#698）。別の PC へ opencode を起動するとき、作成画面はこの一覧からモードとモデルを出す。
  * models はその PC でいま動かせるモデルだけ（ローカルのサーバーに無いモデルは載せない）。defaultModel はその PC の opencode.json の既定。
  * 料金を取った時刻は持たない（DeviceStatus は時刻を持たない決まり）。
  */
@@ -16,11 +16,11 @@ export const DEVICE_OPENCODE_MODELS_MAX = 300;
 
 /**
  * 各 PC が devices.status（JSON）に載せる自分の様子。同期の行の鍵で封じられるので、Worker は読めない。
- * 別の PC へセッションを起こす前の検査（アカウント、エージェント）と、SSH の宛先の照合（lan_ips、ssh_host_key）が読む。
- * agents は、その PC で起こせるエージェント（入っていて、設定で有効なもの）である。
+ * 別の PC へセッションを起動する前の検査（アカウント、エージェント）と、SSH の宛先の照合（lan_ips、ssh_host_key）が読む。
+ * agents は、その PC で起動できるエージェント（入っていて、設定で有効なもの）である。
  * ssh_host_key は ssh-keygen -lf と同じ SHA256:... の形で、ホスト鍵が無ければ null。
  * 時刻は持たない。変わっていなければ書かない比較のためである（鮮度は devices.last_seen_at を見る）。
- * opencode はその PC の opencode の選択肢で、opencode を起こせない PC、まだ一覧を取れていない PC、この欄を知らない古い版は持たない。
+ * opencode はその PC の opencode の選択肢で、opencode を起動できない PC、まだ一覧を取れていない PC、この欄を知らない古い版は持たない。
  * orchestrator_ids はその PC が宿主になった統括の系譜（今と前の会話の hangar の id、shared の orchestratorLineage）である。
  * 統括の設定は PC ごとで同期しないので、ほかの PC はこの欄で統括の会話を見分け、サイドバーから外す（docs/design.md「統括」）。
  * 系譜が無い PC と、この欄を知らない古い版は持たない。

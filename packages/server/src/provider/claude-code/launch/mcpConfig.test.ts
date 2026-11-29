@@ -25,7 +25,7 @@ describe('writeMcpConfig', () => {
     expect(file).toBe(mcpConfigPath(home, 's1'));
     expectMode(file, 0o600);
     expect(fs.readFileSync(file, 'utf8')).toBe(mcpConfigJson('http://x/mcp/s/s1', 'tok'));
-    // 置き場も他人に読ませない。
+    // ディレクトリも他人に読ませない。
     if (!isWindows) expect(fs.statSync(path.dirname(file)).mode & 0o077).toBe(0);
   });
 
@@ -50,7 +50,7 @@ describe('removeMcpConfig と pruneMcpConfigs', () => {
     expect(() => removeMcpConfig(home, 's1')).not.toThrow();
   });
 
-  it('生きている run のもの以外を消す。置き場が無くても投げない', () => {
+  it('生きている run のもの以外を消す。ディレクトリが無くても投げない', () => {
     writeMcpConfig(home, 's1', 'http://x', 'tok');
     writeMcpConfig(home, 's2', 'http://x', 'tok');
     writeMcpConfig(home, 's3', 'http://x', 'tok');

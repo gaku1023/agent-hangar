@@ -14,7 +14,7 @@ const session = (over: Partial<HostSession> = {}): HostSession => ({ provider: '
 const RULE = '╌'.repeat(44);
 
 describe('ChatView.recordAnswer', () => {
-  it('同じ確認の記録は 1 つ。手元の記録が先に入っても、後から答えた PC の記録で置き換え、同じ uuid の項目を 2 つ出さない', () => {
+  it('同じ確認の記録は 1 つ。この PC の記録が先に入っても、後から答えた PC の記録で置き換え、同じ uuid の項目を 2 つ出さない', () => {
     const SELF = { deviceId: 'pc-a', deviceName: 'Win' };
     const MAC = { deviceId: 'pc-b', deviceName: 'Mac' };
     const view = new ChatView({
@@ -93,7 +93,7 @@ describe('pendingAskFrom', () => {
     expect(a.options).toEqual([{ key: '1', label: 'Yes' }, { key: '2', label: 'No' }]);
   });
 
-  it('登録に許可の中身が無ければ、罫線に挟まれた文字を input にして道具は付けない', () => {
+  it('登録に許可の中身が無ければ、罫線に挟まれた文字を input にしてツールは付けない', () => {
     const a = pendingAskFrom(session(), perm)!;
     expect(a.tool).toBeUndefined();
     expect(a.input).toBe('ls -la');
@@ -151,7 +151,7 @@ describe('pendingAskFrom: 問いが複数ある質問', () => {
   });
 });
 
-describe('pendingAskFrom: ファイルの道具の確認', () => {
+describe('pendingAskFrom: ファイルのツールの確認', () => {
   const CWD = 'C:\\Users\\dev\\work\\proj';
   const at = (over: Partial<HostSession> = {}) => session({ cwd: CWD, ...over });
   const hookPayload = (tool: string, input: Record<string, unknown>) => ({ hook_event_name: 'PermissionRequest', session_id: 's1', tool_name: tool, tool_input: input });
@@ -206,7 +206,7 @@ describe('pendingAskFrom: ファイルの道具の確認', () => {
     });
   }
 
-  it('hook の許可の道具と画面の題が合わなければ、答えられない', async () => {
+  it('hook の許可のツールと画面の題が合わなければ、答えられない', async () => {
     const perm = permissionOf('Bash', { command: 'ls' });
     const p = pendingAskFrom(at({ permission: perm }), EDIT_SUBDIR)!;
     const sent: string[] = [];
@@ -258,7 +258,7 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
     expect(asks(view)[0]!.ask!.answered).toBeUndefined();
   });
 
-  it('live が waiting を抜けたあとにだけ、この PC の手元で答えた記録が付く', () => {
+  it('live が waiting を抜けたあとにだけ、この PC で答えた記録が付く', () => {
     const { w, view } = make();
     asks(view);
     w.lines.push(useL);
@@ -283,10 +283,10 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
     expect(view.resolveAskId('unrelated', cur.askId)).toBe('unrelated');
   });
 
-  it('同じ命令の 2 回目の確認は言い換えにしない。1 件目は手元の記録になり、1 件目の askId は 2 件目に読み替えない', () => {
+  it('同じ命令の 2 回目の確認は言い換えにしない。1 件目はこの PC の記録になり、1 件目の askId は 2 件目に読み替えない', () => {
     const { w, view } = make();
     const a0 = asks(view)[0]!.ask!.askId;
-    // 1 枚目は手元で答えられ（結果が載る）、同じ命令の 2 枚目が観察の間に出た（登録はずっと waiting のまま）。
+    // 1 枚目はこの PC で答えられ（結果が載る）、同じ命令の 2 枚目が観察の間に出た（登録はずっと waiting のまま）。
     const resultL = jl({ type: 'user', uuid: 'u-res', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'ok', is_error: false }] } });
     const use2L = jl({ type: 'assistant', uuid: 'u-use2', message: { role: 'assistant', model: 'm', content: [{ type: 'tool_use', id: 'toolu_2', name: 'Bash', input: { command: 'ls -la' } }] } });
     w.lines.push(useL, resultL, use2L);
@@ -300,10 +300,10 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
     expect(cards.find((c) => c.ask!.askId === a2)!.ask!.replaces).toBeUndefined();
   });
 
-  it('tool_use より先に返答の文が載って確認の位置がずれても、言い換えとして読み替え、古い確認を手元の記録にしない', () => {
+  it('tool_use より先に返答の文が載って確認の位置がずれても、言い換えとして読み替え、古い確認をこの PC の記録にしない', () => {
     const { w, view } = make();
     const oldId = asks(view)[0]!.ask!.askId;
-    // hook が先に届いて確認が出たあと、確認を呼ぶ前の一言と tool_use がまとめて載る。確認の直前の項目は u-asst から u-say に変わる。
+    // hook が先に到着して確認が出たあと、確認を呼ぶ前の一言と tool_use がまとめて載る。確認の直前の項目は u-asst から u-say に変わる。
     const sayL = jl({ type: 'assistant', uuid: 'u-say', message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: 'これから聞きます' }] } });
     w.lines.push(sayL, useL);
     view.poke('s1');
@@ -337,11 +337,11 @@ describe('pendingAskFrom: 元の PC で答えられない確認の印（answerab
   const hookBash = { tool: 'Bash', input: 'ls -la', description: null };
   const hookMcp = { tool: 'mcp__hangar__notify_user', input: '{"title":"done"}', description: null };
 
-  it('MCP の道具の確認は、hook の許可があっても false（画面の本体が input と合わない）', () => {
+  it('MCP のツールの確認は、hook の許可があっても false（画面の本体が input と合わない）', () => {
     expect(pendingAskFrom(session({ permission: hookMcp }), mcp)!.answerable).toBe(false);
   });
 
-  it('MCP の道具の確認は、hook の許可が無くても false（題が Bash command でない）', () => {
+  it('MCP のツールの確認は、hook の許可が無くても false（題が Bash command でない）', () => {
     expect(pendingAskFrom(session(), mcp)!.answerable).toBe(false);
   });
 
@@ -522,7 +522,7 @@ describe('ChatView.build: 答えの記録は、呼んだ位置に並ぶ（transc
   };
   const permItem = (uuid: string, askId: string, extra: Record<string, unknown> = {}) => ({ uuid, at: 1, kind: 'permission' as const, text: askId, ask: { askId, kind: 'permission' as const, options: [{ key: '1', label: 'Yes' }], multi: false, allowText: false, ...extra } });
 
-  it('手元で答えた確認は、あとの返答（42）より前に並ぶ', () => {
+  it('この PC で答えた確認は、あとの返答（42）より前に並ぶ', () => {
     const { w, view } = make();
     expect(keys(view)).toEqual(['run it', 'ok', 'ask:open']);
     finish(w, view);

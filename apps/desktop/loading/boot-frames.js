@@ -21,7 +21,7 @@ const bump = (t, a, b) => Math.sin(Math.PI * clamp((t - a) / (b - a)));
 const R = 0.85;
 const K = 0.13 * 62;
 const UP = 0.035 * 72;
-/** 奥への位置 u（0 が手前、小数も取る）のカードの置き場所と倍率。 */
+/** 奥への位置 u（0 が手前、小数も取る）のカードの配置位置と倍率。 */
 export const geo = (u) => { const g = (1 - Math.pow(R, u)) / (1 - R); return { x: K * g, y: -UP * g, s: Math.pow(R, u) }; };
 
 // 振り子の角速度（約 1 往復／秒）と減衰。
@@ -223,7 +223,7 @@ const count = (n) => n.toLocaleString('en-US');
 /**
  * 何をしているかの文。Rust 側が渡す索引の進み具合（lib.rs の progress_js）から作る。
  * ふだんは 0.2 秒で済むので、最初の周の境目（CYCLE_MS）までは出さない。一瞬だけ出て消える文は読めない。
- * 進み具合がまだ届いていなければ、サーバの起動を待っているところである。
+ * 進み具合がまだ到着していなければ、サーバの起動を待っているところである。
  */
 export function detailText(p, ms, lang = 'ja') {
   const w = wait(lang);

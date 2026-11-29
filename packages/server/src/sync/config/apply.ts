@@ -20,15 +20,15 @@ import { targetNameOfId } from './targets/index.ts';
  * 呼ぶのは、CLI の hangar config apply と hangar config restore、および Rust 側の命令（どちらも同じこの処理を走らせる）だけで、サーバは呼ばない。
  *
  * 適用の流れ：
- * 1. 指示書（sync/config/applyOrder.ts）を読み、inbox（他の PC の束を開いた写し）と突き合わせて、全項目が書ける状態かを先に確かめる。
+ * 1. 指示書（sync/config/applyOrder.ts）を読み、inbox（他の PC の束を開いたコピー）と突き合わせて、全項目が書ける状態かを先に確かめる。
  *    1 つでも合わなければ何も書かずに断る（束が更新されて指示書が古くなったとき、書き込み先が id と合わないとき、リンクや通常でないファイルが途中にあるとき）。
- * 2. 書き込む先の元の中身を、世代（`<hangar の置き場>/backups/claude-config/<時刻>/`）に控える。新しく作る先の印も世代の記録に残す。
+ * 2. 書き込む先の元の中身を、世代（`<hangar のディレクトリ>/backups/claude-config/<時刻>/`）に控える。新しく作る先の印も世代の記録に残す。
  * 3. 書く（一時ファイルに書いて rename）。途中で失敗したら、世代から元へ戻し、世代は消し、指示書は残す。
  * 4. 基準（config_base）を更新する。ここで失敗しても、書いたファイルを元へ戻す。
  * 5. 指示書を消す。古い世代は 20 個までに保つ。
  *
  * 運ばれてきた項目に実行の許可は付けない（旧実装は降りたスクリプトに付けていたが、他の PC からの実行経路になる）。
- * 手元の絶対パスの権限の規則は、届いた規則で消さずに残す（その規則は他の PC に運ばれないので、届いた側には元から無い）。
+ * ローカルの絶対パスの権限の規則は、受信した規則で消さずに残す（その規則は他の PC に運ばれないので、受信した側には元から無い）。
  */
 
 export type ApplyErrorCode =
@@ -58,7 +58,7 @@ export type ApplyPlanItem = {
   /** 画面に出す名前。ファイルは設定の入れ物からの相対パス、settings は鍵、メモリは memory/ の下のパス。 */
   label: string;
   marks: ConfigExecMark[];
-  /** write は中身を書く、remove は消す、keep は手元を残す（競合で自分を採る）。 */
+  /** write は中身を書く、remove は消す、keep はローカル側を残す（競合で自分を採る）。 */
   act: ApplyAct;
 };
 
@@ -114,7 +114,7 @@ function prepare(home: string): { createdAt: number; items: Prepared[] } {
   const seen = new Set<string>();
   const items: Prepared[] = [];
   for (const item of order.items) {
-    // 持ち主の無い id は、対象が Claude だけだった頃と同じに claude として数え、下の parseItemId で断る。
+    // 所有者の無い id は、対象が Claude だけだった頃と同じに claude として数え、下の parseItemId で断る。
     if (!CLAUDE_WRITERS.has(targetNameOfId(item.id))) continue;
     const parsed = parseItemId(item.id);
     if (!parsed || seen.has(item.id)) throw new ApplyError('broken-order', '適用内容が壊れています（項目が重なっています）。Hangar の設定で、適用する項目を選び直してください。');
@@ -123,7 +123,7 @@ function prepare(home: string): { createdAt: number; items: Prepared[] } {
     const remoteGone = item.sha256 === '';
     if (item.take === 'mine' && item.op !== 'conflict') throw new ApplyError('broken-order', '適用内容が壊れています（競合でない項目でこの PC の内容を採用する指定があります）。');
     if (item.take === 'remote' && (item.op === 'delete') !== remoteGone && item.op !== 'conflict') throw new ApplyError('broken-order', '適用内容が壊れています（操作と指紋が合いません）。');
-    // 合わせた中身を書くのは、メモリの索引の競合で相手を採る形のときだけ（サーバの自動の統合が書く）。
+    // 合わせた中身を書くのは、メモリの索引の競合で他の PC 側を採る形のときだけ（サーバの自動の統合が書く）。
     if (item.merged !== undefined && (item.take !== 'remote' || item.op !== 'conflict' || remoteGone || parsed.ref.type !== 'memory' || parsed.ref.rel !== 'MEMORY.md')) {
       throw new ApplyError('broken-order', '適用内容が壊れています（統合した中身を書けない項目です）。');
     }
@@ -364,7 +364,7 @@ export function editSettings(text: string | null, edits: SettingsEdit[]): string
     if (obj.permissions !== undefined && !isObject(obj.permissions)) throw unreadable('permissions がオブジェクトではありません');
     const perms = (obj.permissions as Record<string, unknown> | undefined) ?? {};
     if (PERMISSION_LISTS.has(sub)) {
-      // 手元の絶対パスの規則は、他の PC には運ばれていない。届いた規則で消さずに残す。
+      // ローカルの絶対パスの規則は、他の PC には運ばれていない。受信した規則で消さずに残す。
       const local = Array.isArray(perms[sub]) ? (perms[sub] as unknown[]).filter((r): r is string => typeof r === 'string' && isAbsolutePathRule(r)) : [];
       const incoming = e.remove ? [] : (e.value as string[]);
       const merged = [...incoming, ...local.filter((r) => !incoming.includes(r))];
@@ -383,7 +383,7 @@ export function editSettings(text: string | null, edits: SettingsEdit[]): string
 type FileOp = { rel: string; remove: boolean; data: Buffer | string | null };
 
 export type ApplyResult = {
-  /** 控えた世代の名前。書くものが無かった（手元を残すだけの）ときは null。 */
+  /** 控えた世代の名前。書くものが無かった（ローカル側を残すだけの）ときは null。 */
   generation: string | null;
   written: number;
   removed: number;
@@ -403,9 +403,9 @@ export type WritePaths = {
   claudeDir: string;
   /** `$CODEX_HOME`、既定 `~/.codex`。 */
   codexHome?: string;
-  /** opencode の設定の置き場、既定 `~/.config/opencode`。 */
+  /** opencode の設定の保存先、既定 `~/.config/opencode`。 */
   opencodeDir?: string;
-  /** 共通の skills の置き場、`~/.agents/skills`。 */
+  /** 共通の skills の保存先、`~/.agents/skills`。 */
   agentsSkillsDir?: string;
   /** Claude の `~/.claude.json`（MCP の対象が書く）。 */
   claudeJsonPath?: string;
@@ -413,7 +413,7 @@ export type WritePaths = {
   userHome?: string;
   /** ファイルがあるかの判定の差し替え口（MCP の起動コマンドの保留）。省くとこの PC の fs。 */
   exists?: (p: string) => boolean;
-  /** この PC の OS（届いたフックの送り手の OS と比べる。送り手の OS は inbox の meta.os）。省くと process.platform。 */
+  /** この PC の OS（受信したフックの送り手の OS と比べる。送り手の OS は inbox の meta.os）。省くと process.platform。 */
   hostOs?: HostOs;
 };
 
@@ -425,7 +425,7 @@ export type ApplyOptions = WritePaths & {
   /** 試験が、書いた直後に別のプロセスが書き換えたことにする口（Codex の config.toml の読み直し）。 */
   afterWrite?: (rel: string) => void;
   now?: () => number;
-  /** 試験が書き込みの途中の失敗を起こすための口。ファイルへ触る前に、何番目の操作かを渡す。 */
+  /** 試験が書き込みの途中の失敗を発生させるための口。ファイルへ触る前に、何番目の操作かを渡す。 */
   onWrite?: (rel: string, index: number) => void;
   /** 承認ダイアログで見せたときの、書く先の指紋（planApplyFiles の fingerprint）。違えば何も書かずに changed で断る。 */
   expect?: string;
@@ -504,8 +504,8 @@ function updateBase(db: Db, items: Prepared[], now: number): void {
   const base = new ConfigBase(db);
   db.transaction(() => {
     for (const p of items) {
-      // 書いた項目は、手元と相手が同じになった。消した項目と、競合で相手が消していた手元を残す項目は、行を消す（手元だけの項目になる）。
-      // 競合で手元を採る項目は、基準を相手の指紋に合わせる。手元が相手と前回の共通より新しいことになり、次の同期で手元が送られる。
+      // 書いた項目は、ローカルと他の PC が同じになった。消した項目と、競合で他の PC が消していたローカル側を残す項目は、行を消す（ローカルだけの項目になる）。
+      // 競合でローカル側を採る項目は、基準を他の PC の指紋に合わせる。ローカル側が他の PC と前回の共通より新しいことになり、次の同期でローカル側が送られる。
       if (p.item.sha256 !== '' && p.plan.act !== 'remove') base.set(p.item.id, p.item.sha256, now);
       else base.remove(p.item.id);
     }
@@ -513,7 +513,7 @@ function updateBase(db: Db, items: Prepared[], now: number): void {
 }
 
 /**
- * 指示書のとおりに書く。項目を持ち主の対象ごとに分けて、各対象の write を呼ぶ（applyAll.ts）。
+ * 指示書のとおりに書く。項目を所有者の対象ごとに分けて、各対象の write を呼ぶ（applyAll.ts）。
  * 失敗したら元へ戻し、指示書は残して ApplyError を投げる。全部書けたら指示書を消す。
  */
 export function runApply(o: ApplyOptions): ApplyResult { return runApplyAll(o); }
@@ -543,7 +543,7 @@ export function writeClaude(o: ApplyOptions): ApplyResult {
       const dest = fileOf(o.claudeDir, op.rel);
       if (op.remove) { fs.rmSync(dest, { force: true }); return; }
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      // 権限は手元のものを保つ。新しいファイルは、settings.json だけ自分専用にする。実行の許可は付けない。
+      // 権限はローカルのものを保つ。新しいファイルは、settings.json だけ自分専用にする。実行の許可は付けない。
       let mode = op.rel === 'settings.json' ? 0o600 : 0o644;
       try { mode = fs.statSync(dest).mode & 0o777; } catch { /* 新しいファイル */ }
       writeAtomic(dest, op.data as Buffer | string, mode);
@@ -566,7 +566,7 @@ export type RestorePlan = {
   remove: string[];
 };
 
-/** 世代へ戻す口。claudeDir は戻す先の入れ物（対象ごとに違う）、backups は世代の置き場（省くと Claude の置き場）。 */
+/** 世代へ戻す口。claudeDir は戻す先の入れ物（対象ごとに違う）、backups は世代の保存先（省くと Claude の保存先）。 */
 export type RestoreOptions = { home: string; claudeDir: string; name: string; backups?: string };
 
 export function openGeneration(home: string, name: string, backups?: string): { dir: string; meta: GenerationMeta | null; files: string[] } {

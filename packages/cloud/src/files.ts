@@ -51,7 +51,7 @@ const ownPrefix = (deviceId: string): string | null => (isSafeKeyId(deviceId) ? 
  * 鍵の形と権限である（互換の版 9）。
  * 鍵は `b/<端末 ID>/<HMAC の base64url>`（shared の e2e/names.ts）だけを受け、パスを平文で持つ鍵名は受けない。
  * 書けるのは自端末の下（`b/<自分>/`）だけである。
- * `GET` は形さえ合っていれば誰でもよい。他端末の本文と設定を降ろすのが同期の目的だからである。
+ * `GET` は形さえ合っていれば誰でもよい。他端末の本文と設定をダウンロードするのが同期の目的だからである。
  * 前方一致は末尾の `/` まで見るので、`dev-a` が `dev-ab` の下に書くことはできない。
  */
 export function validKey(key: string, deviceId: string, method: 'PUT' | 'GET'): boolean {
@@ -95,8 +95,8 @@ const maxFileSeq = async (db: D1Database): Promise<number> =>
 /** 索引を連番の昇順で返す。自端末の分も返す（この端末が作り直したときの取り直しに要る）。 */
 filesApp.get('/', async (c) => {
   // 孤児の掃除はここから始める。応答は待たせない（waitUntil に逃がす）。
-  // 端末が pull のたびに叩く経路なので、6 時間に 1 回という間隔を当てにできる相手がここしかいない。
-  // executionCtx を持たない土台（テストの一部）では黙って見送る。掃除は次の回で拾える。
+  // 端末が pull のたびに叩く経路なので、6 時間に 1 回という間隔を当てにできる呼び出し元がここしかいない。
+  // executionCtx を持たない土台（テストの一部）では黙って見送る。掃除は次の回で検出できる。
   try {
     c.executionCtx.waitUntil(sweepIfDue(c.env, Date.now()).catch((e: unknown) => { console.error('sweep failed', e instanceof Error ? e.name : typeof e); }));
   } catch {
@@ -162,7 +162,7 @@ filesApp.put('/:key{.+}', async (c) => {
   return c.json({ seq }, 201);
 });
 
-/** 本文を返す。どの端末の分でも降ろせる。中身は暗号化されたままで、鍵は端末しか持たない。 */
+/** 本文を返す。どの端末の分でもダウンロードできる。中身は暗号化されたままで、鍵は端末しか持たない。 */
 filesApp.get('/:key{.+}', async (c) => {
   const key = c.req.param('key');
   if (!validKey(key, c.get('device').id, 'GET')) return c.json({ error: 'invalid key' }, 400);
@@ -195,7 +195,7 @@ function countOf(row: CountRow | undefined, day: string): number {
 /**
  * PC が決めた本文の削除（互換の版 9）。
  *
- * ゴミ箱の 30 日の判定は PC が手元の DB で行い、消す鍵だけを渡す（設計書「掃除」）。
+ * ゴミ箱の 30 日の判定は PC がローカルの DB で行い、消す鍵だけを渡す（設計書「掃除」）。
  * Worker は中身を読めないので、守るのは次の 3 つだけである。
  *
  * - 自端末の下（`b/<自分>/`）の鍵だけを消す。ほかの端末の下の鍵は `refused` に入れる。

@@ -55,12 +55,12 @@ export function writeStatuslineHeaderFile(home: string, token: string): string {
  * ヘッダのファイルが無いか、トークンと食い違うか、他人に読める権限なら置き直す。
  *
  * サーバの起動のたびに呼ぶ。
- * 置き場ごと消した利用者は、statusline install をやり直すまでヘッダのファイルを持たない。
+ * ディレクトリごと消した利用者は、statusline install をやり直すまでヘッダのファイルを持たない。
  * スニペットは読めなければ何も送らずに素通しするので、使用量が静かに止まり、利用者には何も見えない。
  * トークンと同じところで用意すれば、トークンが作り直されたときも次の起動で揃う。
  *
  * 中身も権限も合っているときは触らない。
- * 毎回書き直すと mtime だけが動き、ファイルを見張っている道具に無駄な知らせが出る。
+ * 毎回書き直すと mtime だけが動き、ファイルを監視しているツールに無駄な知らせが出る。
  */
 export function ensureStatuslineHeaderFile(home: string, token: string): string {
   const file = statuslineHeaderPath(home);
@@ -74,14 +74,14 @@ export function ensureStatuslineHeaderFile(home: string, token: string): string 
 }
 
 /**
- * スニペットが送る、claude の設定の置き場（CLAUDE_CONFIG_DIR）のヘッダ。
- * statusline の payload にはアカウントが載らず、hangar の外で起こした claude（hangar の会話の中で起こした子の claude を含む）は
- * 会話の id から run を引けない。statusline のコマンドは claude の環境で走るので、置き場はここで読める。
- * 置き場は日本語を含みうるので、UTF-8 の base64 にして `b64:` を頭に付ける。空（変数が無い）は既定の置き場を指す。
+ * スニペットが送る、claude の設定のディレクトリ（CLAUDE_CONFIG_DIR）のヘッダ。
+ * statusline の payload にはアカウントが載らず、hangar の外で起動した claude（hangar の会話の中で起動した子の claude を含む）は
+ * 会話の id から run を引けない。statusline のコマンドは claude の環境で走るので、ディレクトリはここで読める。
+ * ディレクトリは日本語を含みうるので、UTF-8 の base64 にして `b64:` を頭に付ける。空（変数が無い）は既定のディレクトリを指す。
  */
 export const CONFIG_DIR_HEADER = 'X-Hangar-Claude-Config-Dir';
 
-/** ヘッダを置き場に戻す。ヘッダが無い（古いスニペット）か形が違えば undefined、空なら ''（既定の置き場）を返す。 */
+/** ヘッダをディレクトリに戻す。ヘッダが無い（古いスニペット）か形が違えば undefined、空なら ''（既定のディレクトリ）を返す。 */
 export function decodeConfigDirHeader(v: string | undefined | null): string | undefined {
   if (typeof v !== 'string') return undefined;
   const m = /^b64:([A-Za-z0-9+/=]*)$/.exec(v.trim());
@@ -99,7 +99,7 @@ export function decodeConfigDirHeader(v: string | undefined | null): string | un
  * `-H "Authorization: Bearer $(cat ...)"` と書くとシェルが先に展開するので、
  * 64 桁が curl の argv に載り、statusline が走るたびに ps から読める。
  * `-H @<ファイル>` は中身をヘッダの行として読むので、argv にはファイルの名前しか出ない。
- * この書き方は curl 7.55 以降にある（手元の 8.7.1 で実測した）。
+ * この書き方は curl 7.55 以降にある（ローカルの 8.7.1 で実測した）。
  * --variable と --expand-header でも隠せるが、そちらは curl 8.3 以降にしか無く、
  * 古い curl では要求を出す前に終わるうえ、失敗が >/dev/null 2>&1 に消えて利用者に何も見えない。
  *
@@ -240,11 +240,11 @@ export function isPowerShellScript(scriptPath: string): boolean {
  * 送り終えたら、読んだ内容を [Console]::SetIn で標準入力に戻す。元のスクリプトは [Console]::In.ReadToEnd() で同じ内容を読める。
  * 全体を ASCII だけで書く（PS_STATUSLINE_MARKER）。
  * 標準入力はバイトのまま読んで UTF-8 で解釈する。5.1 の [Console]::In はコンソールのコードページで読むので、
- * session_name などの日本語が化けて届く。
+ * session_name などの日本語が化けて到着する。
  * バイトで読み切った後は、元のスクリプトが [Console]::OpenStandardInput() で読んでも 0 バイトしか残らない。
  * そのため OpenStandardInput で読むスクリプトには自動では入れない（powershellBlock の ps-input）。
  * トークンはどのプロセスの引数にも載せない（同じプロセスの中で、ヘッダのファイルから読む）。
- * PowerShell には裏で送る軽い道が無い（Start-Job は別のプロセスを起こして 1 秒近くかかる）ので、送るのは待つ。宛先は同じ PC なので短い。
+ * PowerShell には裏で送る軽い道が無い（Start-Job は別のプロセスを起動して 1 秒近くかかる）ので、送るのは待つ。宛先は同じ PC なので短い。
  */
 export function powershellStatuslineSnippet(port: number): string {
   return [

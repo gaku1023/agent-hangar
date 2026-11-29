@@ -73,7 +73,7 @@ describe('連携の末尾の「Claude Code に環境を見てもらう」のカ�
     expect(of(store({ setupGuide: guide, readiness: tools(false) }))?.launch).toBe(false);
   });
 
-  it('写しが取れていなければ null', () => {
+  it('コピーが取れていなければ null', () => {
     expect(of(store())).toBeNull();
   });
 });

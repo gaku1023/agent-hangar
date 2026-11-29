@@ -7,7 +7,7 @@ import { msg, render } from '../i18n/message.ts';
  */
 export const PEER_TEXT_MAX = 7_800;
 
-/** 相手の PC から来た文字を、貼り付けに入れてよい形にする。ESC を含む制御文字を落とし、改行とタブだけ残す。 */
+/** 他の PC から来た文字を、貼り付けに入れてよい形にする。ESC を含む制御文字を落とし、改行とタブだけ残す。 */
 const clean = (s: string): string => s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
 const oneLine = (s: string, max: number): string => clean(s).replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -47,7 +47,7 @@ const REFUSAL_KEY = {
   'not-spawned-by-caller': 'mcp.peer.refusal.notSpawnedByCaller',
 } as const satisfies Record<PeerLaunchRefusal, string>;
 
-/** 断られた答えの文。detail は相手の PC が添えた短い説明で、あれば末尾に足す。 */
+/** 断られた答えの文。detail は他の PC が添えた短い説明で、あれば末尾に足す。 */
 export function refusalText(lang: Language, o: { device: string; reason: PeerLaunchRefusal; detail?: string; op?: 'launch' | 'send' | 'stop' | 'wake' }): string {
   const why = render(lang, msg(REFUSAL_KEY[o.reason]));
   const detail = o.detail ? ` (${oneLine(o.detail, 200)})` : '';
@@ -61,7 +61,7 @@ export function expiredText(lang: Language, o: { device: string }): string {
 }
 
 /**
- * 預かっている知らせについて、未読と通知へ出す短い文。title が null なら起動の答え、あれば報告の文にする。
+ * 保留している知らせについて、未読と通知へ出す短い文。title が null なら起動の答え、あれば報告の文にする。
  * scene は場面で、stopped は呼び出し元が止まっている（再開で渡る）、blocked は確認か打ちかけで止めて長引いた、dropped は上限を超えて外した。
  */
 export function heldNotice(lang: Language, o: { device: string; title: string | null; scene?: 'stopped' | 'blocked' | 'dropped' }): string {
@@ -75,14 +75,14 @@ export function heldNotice(lang: Language, o: { device: string; title: string | 
   return render(lang, msg(key, { device, title: oneLine(o.title, 80) }));
 }
 
-/** 画面から人が頼んだ起動が、相手で起きたときの通知カードの文。 */
+/** 画面から人が頼んだ起動が、接続先で起きたときの通知カードの文。 */
 export function screenStartedText(lang: Language, o: { device: string; title: string }): string {
   const device = oneLine(o.device, 80);
   const title = oneLine(o.title, 80);
   return title === '' ? render(lang, msg('mcp.peer.screenStartedPlain', { device })) : render(lang, msg('mcp.peer.screenStarted', { device, title }));
 }
 
-/** 画面から人が頼んだ起動か停止（op が stop）が断られた（相手の答え、置く前の検査）ときの通知カードの文。 */
+/** 画面から人が頼んだ起動か停止（op が stop）が断られた（接続先の答え、置く前の検査）ときの通知カードの文。 */
 export function screenRefusalText(lang: Language, o: { device: string; reason: PeerLaunchRefusal; detail?: string; op?: 'launch' | 'send' | 'stop' | 'wake' }): string {
   const why = render(lang, msg(REFUSAL_KEY[o.reason]));
   const detail = o.detail ? ` (${oneLine(o.detail, 200)})` : '';

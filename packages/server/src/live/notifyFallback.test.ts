@@ -65,7 +65,7 @@ describe('NotifyFallback', () => {
     turn(f, 'idle');
     expect(unread(s1)).toEqual({ count: 1, text: '調べ終えました。' });
     expect(unread(s2)).toBeUndefined();
-    // 預かり（onUnread）は通さず、出してよい知らせ（onUnreadReady）として直に流す。
+    // 保留（onUnread）は通さず、出してよい知らせ（onUnreadReady）として直に流す。
     expect(fired).toEqual([`ready:${s1}:調べ終えました。:1:os,phone:done`]);
     // 同じ終わりを何度見ても、積むのは 1 回だけ。
     f.check();

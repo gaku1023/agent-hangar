@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * 台本の中の「$名前」の直後に、ASCII でない字（全角のかっこや読点）を置かない。
+ * スクリプトの中の「$名前」の直後に、ASCII でない字（全角のかっこや読点）を置かない。
  * bash は、ロケールが UTF-8 のとき、$名前 の直後の多バイトの字を変数名の続きとして読む（macOS の bash 3.2 で起きる）。
- * set -u の台本はそこで「unbound variable」と止まる。手元の試験はロケールを渡さないので通ってしまい、release で初めて落ちた。
+ * set -u のスクリプトはそこで「unbound variable」と止まる。ローカルの試験はロケールを渡さないので通ってしまい、release で初めて落ちた。
  * 直すときは ${名前} と書く。PowerShell も同じ書き方にそろえる。
  */
 
@@ -24,8 +24,8 @@ function scriptFiles(): string[] {
     .filter((f) => fs.existsSync(path.join(ROOT, f)));
 }
 
-describe('台本の変数名の直後', () => {
-  it('台本と workflow と action が見つかる（探し方が空振りしていない）', () => {
+describe('スクリプトの変数名の直後', () => {
+  it('スクリプトと workflow と action が見つかる（探し方が空振りしていない）', () => {
     const files = scriptFiles();
     expect(files).toContain('apps/desktop/scripts/repack-updater-macos.sh');
     expect(files).toContain('.github/workflows/release.yml');

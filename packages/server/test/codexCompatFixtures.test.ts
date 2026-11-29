@@ -10,18 +10,18 @@ import { judgeCodexVersion } from '../src/provider/codex/compat/version.ts';
 import { newestCodexFixture, readCodexFixture, readCodexFixtureJson } from './codexCompatFixtures.ts';
 
 /**
- * 控え（test/fixtures/codex-compat/<版>/）の自己点検。ふだんの npm test で走る（codex は起こさない）。
+ * 控え（test/fixtures/codex-compat/<版>/）の自己点検。ふだんの npm test で走る（codex は起動しない）。
  * 本物の codex との突き合わせは codexLive.test.ts（週に 1 度の .github/workflows/codex-compat.yml）。
  */
-describe('codex の見本', () => {
+describe('codex のサンプル', () => {
   const f = newestCodexFixture();
-  it('確かめた範囲（CODEX_VERIFIED_RANGE）の版の見本がある', () => {
-    expect(f, '見本がありません。npm run capture-codex-fixtures で採ってください').not.toBeNull();
+  it('確かめた範囲（CODEX_VERIFIED_RANGE）の版のサンプルがある', () => {
+    expect(f, 'サンプルがありません。npm run capture-codex-fixtures で採ってください').not.toBeNull();
     expect(judgeCodexVersion(f!.version)).toBe('verified');
     expect(readCodexFixture(f!, 'version.txt')).toContain(f!.version);
   });
 
-  it('使う要求と通知を全部含む（HANGAR_CODEX_METHODS に足したら、見本を採り直す）', () => {
+  it('使う要求と通知を全部含む（HANGAR_CODEX_METHODS に足したら、サンプルを採り直す）', () => {
     const s = readCodexFixtureJson<SchemaSubset>(f!, 'app-server-schema.json');
     for (const m of HANGAR_CODEX_METHODS) {
       const entry = s.methods[`${m.kind} ${m.method}`];
@@ -30,7 +30,7 @@ describe('codex の見本', () => {
     }
   });
 
-  it('見本に、試しの置き場のパスや利用者のホームが残っていない', () => {
+  it('サンプルに、試験用ディレクトリのパスや利用者のホームが残っていない', () => {
     for (const name of ['app-server-schema.json', 'app-server-probe.json', 'rollout-shape.json', 'help.txt']) {
       const text = readCodexFixture(f!, name);
       expect(text, name).not.toMatch(/\/(Users|home)\/[^/\s"]+\//);
@@ -38,9 +38,9 @@ describe('codex の見本', () => {
     }
   });
 
-  it('rollout の圧縮は、見本の版で既定が切れている（local_thread_store_compression）', () => {
+  it('rollout の圧縮は、サンプルの版で既定が切れている（local_thread_store_compression）', () => {
     const feature = readCodexFixtureJson<Record<string, FeatureRow>>(f!, 'features.json')[COMPRESSION_FEATURE];
-    expect(feature, 'features.json に圧縮の行がありません。見本を採り直してください').toBeDefined();
+    expect(feature, 'features.json に圧縮の行がありません。サンプルを採り直してください').toBeDefined();
     expect(feature!.enabled).toBe(false);
   });
 

@@ -2,7 +2,7 @@
  * Codex の TUI の確認（承認と requestUserInput）の capture-pane -p -e の実物。確認とその周りの行だけを切り出した。
  * 版：Codex 0.171.0（`codex -a on-request -s read-only`）。OS：macOS（tmux 3.8）。幅：120 桁、名前に _80 が付くものは 80 桁。採った日：2026-11-26。
  * 作業の場所のパスは置き換えてある（折り返しの形は保つ）。
- * Windows（psmux）の見本はまだ無い。罫線と色の差は未確認である。
+ * Windows（psmux）のサンプルはまだ無い。罫線と色の差は未確認である。
  */
 
 /** 命令の承認（120 桁）。1 が既定。 */
@@ -11,7 +11,7 @@ export const CODEX_EXEC_ASK = "\n\u001b[1m\u001b[38;2;128;128;128m•\u001b[0m \
 /** 命令の承認（80 桁）。 */
 export const CODEX_EXEC_ASK_80 = "\n\u001b[1m\u001b[38;2;138;138;138m•\u001b[0m \u001b[1mRunning\u001b[0m \u001b[38;2;137;180;250mecho\u001b[38;2;205;214;244m hi \u001b[38;2;148;226;213m>\u001b[38;2;205;214;244m a.txt\u001b[39m\n\n\n  \u001b[1mWould you like to run the following command?\u001b[0m\n\n  Environment: \u001b[1mlocal\n\u001b[0m\n  Reason: \u001b[3mMay I retry the requested command with permission to write a.txt?\u001b[0m\n\n  $ \u001b[38;2;137;180;250mecho\u001b[38;2;205;214;244m hi \u001b[38;2;148;226;213m>\u001b[38;2;205;214;244m a.txt\u001b[39m\n\n\n\u001b[1;7m› 1. Yes, proceed (y)\n\u001b[0m  2. Yes, and don't ask again for commands that start with `echo hi > a.txt` (\u001b[1mp\u001b[0m)\n  3. No, and tell Codex what to do differently (\u001b[1mesc\u001b[0m)\n\n  \u001b[2mPress \u001b[0;1menter\u001b[0;2m to confirm or \u001b[0;1mesc\u001b[0;2m to cancel";
 
-/** 別の命令の承認（echo two > c.txt）。命令の文が違う見本。 */
+/** 別の命令の承認（echo two > c.txt）。命令の文が違うサンプル。 */
 export const CODEX_EXEC_ASK_OTHER = "\n\u001b[1m\u001b[38;2;167;167;167m•\u001b[0m \u001b[1mRunning\u001b[0m \u001b[38;2;137;180;250mecho\u001b[38;2;205;214;244m two \u001b[38;2;148;226;213m>\u001b[38;2;205;214;244m c.txt\u001b[39m\n\n\n  \u001b[1mWould you like to run the following command?\u001b[0m\n\n  Environment: \u001b[1mlocal\u001b[0m\n\n  Reason: \u001b[3mMay I run the requested command with permission to write c.txt?\u001b[0m\n\n  $ \u001b[38;2;137;180;250mecho\u001b[38;2;205;214;244m two \u001b[38;2;148;226;213m>\u001b[38;2;205;214;244m c.txt\u001b[39m\n\n\n\u001b[1;7m› 1. Yes, proceed (y)\n\u001b[0m  2. Yes, and don't ask again for commands that start with `echo two > c.txt` (\u001b[1mp\u001b[0m)\n  3. No, and tell Codex what to do differently (\u001b[1mesc\u001b[0m)\n\n  \u001b[2mPress \u001b[0;1menter\u001b[0;2m to confirm or \u001b[0;1mesc\u001b[0;2m to cancel";
 
 /** y の後の、確認が閉じた画面。 */

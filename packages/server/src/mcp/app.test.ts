@@ -57,7 +57,7 @@ describe('createMcpApp', () => {
     expect((await rpc('/', 'initialize', INIT, 1, { ...H, origin: 'http://127.0.0.1:4177' })).status).toBe(200);
     expect((await app.request('/', { method: 'POST', headers: { ...H, origin: 'http://localhost:5173' }, body: '{}' })).status).toBe(403);
   });
-  it('wait_for_session だけ SSE で答え、ほかの道具は JSON で答える', async () => {
+  it('wait_for_session だけ SSE で答え、ほかのツールは JSON で答える', async () => {
     const call = (name: string, args: unknown) => app.request('/', { method: 'POST', headers: H, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
     const wait = await call('wait_for_session', { session_id: alphaId, timeout_seconds: 0 });
     expect(wait.headers.get('content-type')).toContain('text/event-stream');
@@ -98,7 +98,7 @@ describe('createMcpApp', () => {
     const always = tools.filter((t) => t._meta?.['anthropic/alwaysLoad'] === true).map((t) => t.name).sort();
     expect(always).toEqual([...ALWAYS_LOADED_TOOLS].sort());
     expect(always).toEqual(['notify_user', 'propose_session_status', 'set_session_summary', 'set_turn_intent']);
-    // ほかの道具には印を付けない（偽の印も付けない）。付けると、そのぶんだけ毎回の要求が太る。
+    // ほかのツールには印を付けない（偽の印も付けない）。付けると、そのぶんだけ毎回の要求が太る。
     for (const t of tools.filter((x) => !always.includes(x.name))) expect(t._meta?.['anthropic/alwaysLoad'], t.name).toBeUndefined();
   });
   it('tools/call は結果を text に包む', async () => {
@@ -110,7 +110,7 @@ describe('createMcpApp', () => {
   });
   it('GET の SSE は開かず 405 を返す。鍵の検査は先に済ませる', async () => {
     // 開いたままの GET が切れると、Claude Code はサーバが落ちたと見て、15 秒ほど繋ぎ直しを試した後に諦める。
-    // hangar は状態を持たないので、GET の流れで送るものが無い。開かなければ、サーバを起こし直した後の次の呼び出しがそのまま通る。
+    // hangar は状態を持たないので、GET の流れで送るものが無い。開かなければ、サーバを起動し直した後の次の呼び出しがそのまま通る。
     const get = (p: string, headers: Record<string, string>) => app.request(p, { method: 'GET', headers });
     const sse = { authorization: `Bearer ${TOKEN}`, accept: 'text/event-stream' };
     for (const p of ['/', `/s/${alphaId}`]) {
@@ -143,14 +143,14 @@ describe('createMcpApp', () => {
     expect(tool.inputSchema.properties.whileFocused!.description).not.toMatch(/Mac/);
     expect(tool.description).not.toContain('notify on the Mac');
   });
-  it('セッションのノート（set_session_memo）は道具ごと無い。古い一覧を持つ Claude が呼んでも、書かずに isError で返る', async () => {
+  it('セッションのノート（set_session_memo）はツールごと無い。古い一覧を持つ Claude が呼んでも、書かずに isError で返る', async () => {
     const list = await rpc('/', 'tools/list', {}, 12);
     expect((list.body.result!.tools as { name: string }[]).map((t) => t.name)).not.toContain('set_session_memo');
     const r = await rpc(`/s/${alphaId}`, 'tools/call', { name: 'set_session_memo', arguments: { text: 'from mcp' } }, 13);
     expect(r.body.result!.isError).toBe(true);
     expect(db.prepare('select count(*) n from session_notes').get()).toEqual({ n: 0 });
   });
-  it('対になる道具の名前は、説明の頭 120 字に書く（opencode の Code Mode の目録は説明を 120 字で切り、引数の多い道具を載せない）', async () => {
+  it('対になるツールの名前は、説明の頭 120 字に書く（opencode の Code Mode の一覧は説明を 120 字で切り、引数の多いツールを載せない）', async () => {
     const PAIRS: [string, 'mcp.tool.waitForSession' | 'mcp.tool.readSessionScreen' | 'mcp.tool.stopSession', string[]][] = [
       ['wait_for_session', 'mcp.tool.waitForSession', ['send_to_session', 'create_session']],
       ['read_session_screen', 'mcp.tool.readSessionScreen', ['send_to_session']],
@@ -210,7 +210,7 @@ describe('言語', () => {
       usage: () => ({ fiveHour: null, sevenDay: null, updatedAt: null }), language: () => language });
   });
 
-  it('英語では、道具の説明と引数の説明がすべて英語になる', async () => {
+  it('英語では、ツールの説明と引数の説明がすべて英語になる', async () => {
     const list = await rpc('/', 'tools/list', {}, 2);
     const tools = list.body.result!.tools as { name: string; description: string; inputSchema: { properties: Record<string, { description?: string }> } }[];
     expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES].sort());
@@ -223,7 +223,7 @@ describe('言語', () => {
     expect(propose.inputSchema.properties.return_on!.description).toBe('Reminder date. YYYY-MM-DD (local calendar; past dates are not allowed). Optional even for paused; leave it out for no date (it then does not show under Today on Home)');
   });
 
-  it('英語では、道具の失敗が英語で返り、下の層の検査の文も同じ言語で出る', async () => {
+  it('英語では、ツールの失敗が英語で返り、下の層の検査の文も同じ言語で出る', async () => {
     const missing = await rpc('/', 'tools/call', { name: 'get_project', arguments: { project_id: 'nope' } }, 3);
     expect(missing.body.result!.isError).toBe(true);
     expect(textOf(missing)).toBe('Project not found: nope');

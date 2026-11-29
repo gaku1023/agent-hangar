@@ -3,7 +3,7 @@ import type { Store } from '../store/store.ts';
 
 /**
  * いまの言語。設定（この PC の `SettingsDto.language`）から読む。
- * 設定が届く前と、項目を知らない古いサーバにつないだときは、既定の日本語になる。
+ * 設定が到着する前と、項目を知らない古いサーバにつないだときは、既定の日本語になる。
  */
 export const storeLanguage = (store: Store): Language => languageOf(store.settings?.language);
 

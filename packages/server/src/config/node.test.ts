@@ -46,11 +46,11 @@ describe('createNodeCheck', () => {
     expect(createNodeCheck({ manifestFile: path.join(d, 'manifest.json') }).need()).toEqual({ napi: 10, min: '22.14', arch: 'x64' });
     expect(createNodeCheck({ manifestFile: path.join(d, 'none.json') }).need()).toEqual({ napi: NODE_API_MIN, min: NODE_MIN_LABEL, arch: process.arch });
   });
-  it('実物の Node を起こして、版、Node-API の版、アーキを読む', async () => {
+  it('実物の Node を起動して、版、Node-API の版、アーキを読む', async () => {
     expect(await probeNodeBuild(process.execPath)).toEqual(running);
     expect(await createNodeCheck().probe(process.execPath)).toEqual(running);
   });
-  it('起こせないものは null', async () => {
+  it('起動できないものは null', async () => {
     expect(await probeNodeBuild(path.join(tmp(), 'no-node'))).toBeNull();
   });
 });

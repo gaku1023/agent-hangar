@@ -6,7 +6,7 @@ import { authHeader } from '../src/provider/opencode/serve/spawn.ts';
 
 /**
  * 状態の面（provider/opencode/live.ts）の試験に使う、serve の出来事の流れのふり。
- * 実物の opencode は起こさず、試験の中で HTTP を立てる。basic 認証（ユーザー名は opencode）を見て、合わなければ 401 を返す。
+ * 実物の opencode は起動せず、試験の中で HTTP を立てる。basic 認証（ユーザー名は opencode）を見て、合わなければ 401 を返す。
  * - `GET /api/event`：SSE を開き、send で渡した 1 件を書く。開いた直後は実物と同じく `server.connected` だけを書く。
  * - `GET /api/session/active`、`GET /api/permission/request`、`GET /api/form`：state の中身を答える（取り直しの道）。
  * - `GET /api/session/{id}/message`：state.messages の会話の本文を、実物の 2.1.4 と同じく新しい順に、limit と cursor でページに切って答える。

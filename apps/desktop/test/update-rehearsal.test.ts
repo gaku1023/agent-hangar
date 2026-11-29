@@ -8,9 +8,9 @@ import { VERSION_FILES, compareVersions } from '../scripts/release-plan.ts';
 import { REHEARSAL_SCRIPT, injectRehearsal, nextVersion, rehearsalConfig, stageUpdate } from '../scripts/update-rehearsal.ts';
 
 /**
- * CI で、本当の更新の経路を 1 回通す（版 A のアプリ本体を入れて起こし、版 B へ updater で更新し、起き直したアプリ本体が版 B を名乗ることを見る）。
- * 鍵は CI の中で作る使い捨ての鍵で、目録はローカルの HTTP で配る。
- * ここでは、その準備をする台本（scripts/update-rehearsal.ts）と、CI の段の配線を確かめる。
+ * CI で、本当の更新の経路を 1 回通す（版 A のアプリ本体を入れて起動し、版 B へ updater で更新し、起き直したアプリ本体が版 B を名乗ることを見る）。
+ * 鍵は CI の中で作る使い捨ての鍵で、マニフェストはローカルの HTTP で配る。
+ * ここでは、その準備をするスクリプト（scripts/update-rehearsal.ts）と、CI の段の配線を確かめる。
  */
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.resolve(app, '../..');
@@ -40,24 +40,24 @@ describe('版 B の版', () => {
 
 describe('試しの build に重ねる設定', () => {
   const conf = JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json'));
-  it('使い捨ての公開鍵と、ローカルの目録を指し、更新物を作る', () => {
+  it('使い捨ての公開鍵と、ローカルのマニフェストを指し、更新物を作る', () => {
     const c = rehearsalConfig('PUBKEY', 47181);
     expect(c.plugins.updater.pubkey).toBe('PUBKEY');
     expect(c.plugins.updater.endpoints).toEqual(['http://127.0.0.1:47181/latest.json']);
-    // ローカルの目録は http なので、updater に許させる。この設定は試しの build にだけ重ねる。
+    // ローカルのマニフェストは http なので、updater に許させる。この設定は試しの build にだけ重ねる。
     expect(c.plugins.updater.dangerousInsecureTransportProtocol).toBe(true);
     expect(c.bundle.createUpdaterArtifacts).toBe(true);
     // 版は重ねない。版 B は set-version で 5 つの在りかをそろえて上げる（サーバの版も上がる）。
     expect(JSON.stringify(c)).not.toContain('"version"');
   });
-  // ふだんの build（手元、ci の配布物、release）には効かない。目録は https の GitHub だけで、http は許さない。
-  it('ふだんの設定は http の目録を許さず、配布の道は試しの設定を重ねない', () => {
+  // ふだんの build（ローカル、ci の配布物、release）には効かない。マニフェストは https の GitHub だけで、http は許さない。
+  it('ふだんの設定は http のマニフェストを許さず、配布の道は試しの設定を重ねない', () => {
     expect(conf.plugins.updater.dangerousInsecureTransportProtocol).toBeUndefined();
     for (const e of conf.plugins.updater.endpoints as string[]) expect(e).toMatch(/^https:\/\/github\.com\//);
     expect(read('.github/workflows/release.yml')).not.toContain('update-rehearsal');
     expect(read('.github/actions/windows-installer/action.yml')).not.toContain('update-rehearsal');
   });
-  it('台本は鍵の置き場と番号から、設定のファイルを書く', async () => {
+  it('スクリプトは鍵のディレクトリと番号から、設定のファイルを書く', async () => {
     const d = tmp();
     fs.writeFileSync(path.join(d, 'k.pub'), 'PUBKEY\n');
     const out = path.join(d, 'rehearsal.conf.json');
@@ -67,8 +67,8 @@ describe('試しの build に重ねる設定', () => {
   });
 });
 
-describe('ローカルの目録', () => {
-  it('更新物を配る置き場へ写し、署名の中身と、置き場の URL を目録に書く', () => {
+describe('ローカルのマニフェスト', () => {
+  it('更新物を配るディレクトリへコピーし、署名の中身と、ディレクトリの URL をマニフェストに書く', () => {
     const d = tmp();
     const src = path.join(d, 'build');
     const serve = path.join(d, 'serve');
@@ -92,7 +92,7 @@ describe('ローカルの目録', () => {
     fs.writeFileSync(artifact, 'x');
     expect(() => stageUpdate({ serveDir: path.join(d, 's'), version: '0.2.1', platform: 'darwin-aarch64', artifact, port: 1 })).toThrow(/\.sig/);
   });
-  it('置き場のファイルだけを配り、外へ抜ける道は 404 にして、受けた要求を 1 行ずつ書く', async () => {
+  it('ディレクトリのファイルだけを配り、外へ抜ける道は 404 にして、受けた要求を 1 行ずつ書く', async () => {
     const d = tmp();
     fs.writeFileSync(path.join(d, 'latest.json'), '{"version":"0.2.1"}');
     fs.writeFileSync(path.join(path.dirname(d), `${path.basename(d)}-outside.txt`), 'secret');
@@ -124,14 +124,14 @@ describe('ローカルの目録', () => {
   });
 });
 
-describe('入れた版 A の UI に差し込む、更新を進めるページの台本', () => {
+describe('入れた版 A の UI に差し込む、更新を進めるページのスクリプト', () => {
   const ui = () => {
     const d = tmp();
     fs.mkdirSync(path.join(d, 'assets'));
     fs.writeFileSync(path.join(d, 'index.html'), '<!doctype html><html><head><title>Hangar</title><script type="module" crossorigin src="/assets/index-abc.js"></script></head><body></body></html>');
     return d;
   };
-  it('assets に台本を置き、index.html の head の終わりに 1 度だけ読み込ませる', () => {
+  it('assets にスクリプトを置き、index.html の head の終わりに 1 度だけ読み込ませる', () => {
     const d = ui();
     injectRehearsal(d);
     injectRehearsal(d);
@@ -213,7 +213,7 @@ describe('CI の段', () => {
     expect(job('windows')).toContain('run: npm test -- --project desktop --project cli --project shared --maxWorkers=4');
   });
   // CI の release の build は、Rust 側のクレートだけ最適化を切る（opt-level 0）。依存は最適化したままなので、キャッシュはそのまま当たる。
-  // 配布の build（release.yml）は切らない。手元の実測で、Rust 側だけの build が 10 秒から 4 秒になった（2026-11-21）。
+  // 配布の build（release.yml）は切らない。ローカルの実測で、Rust 側だけの build が 10 秒から 4 秒になった（2026-11-21）。
   it('Rust の release を build する CI のジョブは、rust-cache の後でRust 側のクレートだけ opt-level 0 にし、release.yml は切らない', () => {
     const line = "mkdir -p apps/desktop/src-tauri/.cargo && printf '[profile.release.package.hangar-desktop]\\nopt-level = 0\\n' >> apps/desktop/src-tauri/.cargo/config.toml";
     for (const j of ['windows', 'windows-update', 'desktop', 'desktop-update']) {
@@ -252,7 +252,7 @@ describe('CI の段', () => {
     expect(d).toContain('shared-key: desktop');
     expect(d).toContain('save-if: false');
   });
-  it('Windows の台本は、本当の更新の経路の印を確かめる', () => {
+  it('Windows のスクリプトは、本当の更新の経路の印を確かめる', () => {
     const ps = read('apps/desktop/scripts/ci-update-windows.ps1');
     // 使い捨ての鍵を CI の中で作る。本物の secret は使わない。
     expect(ps).toContain('signer generate');
@@ -266,7 +266,7 @@ describe('CI の段', () => {
     expect(ps).toContain('/health');
   });
   // 版 B は set-version で 5 つの在りかをそろえて上げ、build の後で git checkout で元に戻す。戻し漏れが無いよう、名簿は VERSION_FILES と同じにする。
-  it('両方の台本は、版 B の build の後で、版の在りかをすべて元に戻す', () => {
+  it('両方のスクリプトは、版 B の build の後で、版の在りかをすべて元に戻す', () => {
     for (const f of ['apps/desktop/scripts/ci-update-windows.ps1', 'apps/desktop/scripts/ci-update-macos.sh']) {
       const text = read(f);
       expect(text, f).toMatch(/git (-C \S+ )?checkout -- /);
@@ -275,15 +275,15 @@ describe('CI の段', () => {
       for (const v of VERSION_FILES) expect(text, `${f}: ${v}`).toContain(v);
     }
   });
-  // 確認で取り消したアンインストールは、PATH も置き場も残す（hooks.nsh の NSIS_HOOK_POSTUNINSTALL）。
-  it('Windows の台本は、アプリ本体を開いたまま消そうとして取り消すと、PATH が残ることを見る', () => {
+  // 確認で取り消したアンインストールは、PATH もディレクトリも残す（hooks.nsh の NSIS_HOOK_POSTUNINSTALL）。
+  it('Windows のスクリプトは、アプリ本体を開いたまま消そうとして取り消すと、PATH が残ることを見る', () => {
     const ps = read('apps/desktop/scripts/ci-update-windows.ps1');
     expect(ps).toContain('uninstall.exe');
     // 確認のページで「アンインストール」を押し、動いているRust 側の問いで「キャンセル」を押す。
     expect(ps).toMatch(/IDCANCEL/);
     expect(ps).toContain('取り消したのに PATH から');
   });
-  it('macOS の台本は、.app.tar.gz で入れ替えて起き直したアプリ本体が版 B を名乗ることを見る', () => {
+  it('macOS のスクリプトは、.app.tar.gz で入れ替えて起き直したアプリ本体が版 B を名乗ることを見る', () => {
     const sh = read('apps/desktop/scripts/ci-update-macos.sh');
     expect(sh).toContain('signer generate');
     expect(sh).toContain('update-rehearsal.ts');

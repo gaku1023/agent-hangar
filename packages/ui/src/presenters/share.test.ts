@@ -22,15 +22,15 @@ describe('presentShare', () => {
     expect(p.instructions.on).toBe(true);
     expect(p.mcp.on).toBe(false);
     expect(p.mcp.list).toBeNull();
-    expect(p.instructions.desc).toBe('起動時に CLAUDE.md の内容を Codex に渡します。Codex の設定ファイルは変更しません。');
+    expect(p.instructions.desc).toBe('起動時に CLAUDE.md の内容を Codex と共有します。Codex の設定ファイルは変更しません。');
   });
-  it('答えが届く前は、入でも一覧を作らない', () => {
+  it('答えが到着する前は、入でも一覧を作らない', () => {
     expect(presentShare(t, 'codex', {}, undefined, HOME).instructions.list).toBeNull();
   });
   it('指示：ホームを ~ に縮め、Codex だけ長い指示の注記を添える', () => {
     const codex = presentShare(t, 'codex', {}, PREVIEW, HOME).instructions.list!;
     expect(codex.files).toEqual([{ path: '~/.claude/CLAUDE.md' }]);
-    expect(codex.notes).toEqual(['作業ディレクトリの CLAUDE.md と CLAUDE.local.md は、セッションごとに読み込みます。', '長い指示はファイルのパスだけを渡し、Codex に読み込ませます。']);
+    expect(codex.notes).toEqual(['作業ディレクトリの CLAUDE.md と CLAUDE.local.md は、セッションごとに読み込みます。', '長い指示はファイルのパスだけを指定し、Codex に読み込ませます。']);
     expect(presentShare(t, 'opencode', {}, PREVIEW, HOME).instructions.list!.notes).toHaveLength(1);
   });
   it('MCP：渡すものにラベル（コマンド、URL）、渡さないものに理由を付ける', () => {
@@ -43,9 +43,9 @@ describe('presentShare', () => {
       { name: 'noenv', reason: '環境変数が設定されていないため' },
     ]);
   });
-  it('何も無ければ「渡すものはありません。」', () => {
+  it('何も無ければ「共有するものはありません。」', () => {
     const p = presentShare(t, 'opencode', { opencodeShareMcp: true }, { files: [], mcp: [] }, HOME);
-    expect(p.instructions.list!.empty).toBe('渡すものはありません。');
-    expect(p.mcp.list!.empty).toBe('渡すものはありません。');
+    expect(p.instructions.list!.empty).toBe('共有するものはありません。');
+    expect(p.mcp.list!.empty).toBe('共有するものはありません。');
   });
 });

@@ -64,11 +64,11 @@ describe('claudeDirDrifts', () => {
     expect(isClaudeDirDrift('entry=teams')).toBe(false);
     expect(isClaudeDirDrift('entry=mcp-needs-auth-cache.json')).toBe(false);
   });
-  it('共有の項目やアカウントごとの項目を手で退避した写し（<名前>.bak…）は見ない', () => {
+  it('共有の項目やアカウントごとの項目を手で退避したコピー（<名前>.bak…）は見ない', () => {
     const dir = path.join(tmp, 'second');
     fs.mkdirSync(dir);
     for (const n of ['history.jsonl.bak-20261024', 'settings.json.bak', '.claude.json.bak.1']) fs.writeFileSync(path.join(dir, n), '');
-    // 知らない項目の写しと、.bak だけの名前はずれのまま。
+    // 知らない項目のコピーと、.bak だけの名前はずれのまま。
     fs.writeFileSync(path.join(dir, 'brand-new.json.bak-1'), '');
     fs.writeFileSync(path.join(dir, '.bak'), '');
     expect(claudeDirDrifts(dir)).toEqual([entry('.bak'), entry('brand-new.json.bak-1')]);
@@ -84,7 +84,7 @@ describe('claudeDirDrifts', () => {
     expect(isClaudeDirDrift('entry=.claude.json.tmp.12345.abcdef0123')).toBe(false);
     expect(isClaudeDirDrift('entry=.claude.json.tmp.x')).toBe(true);
   });
-  it('読めない置き場は空', () => {
+  it('読めないディレクトリは空', () => {
     expect(claudeDirDrifts(path.join(tmp, 'none'))).toEqual([]);
   });
 });
@@ -100,7 +100,7 @@ describe('ClaudeDirWatch', () => {
     expect(seen).toEqual([entry('brand-new')]);
   });
   it('reset() の後は、見た名前を忘れてもう一度知らせる', () => {
-    // ずれの記録が手元の版の変化で空になったとき、まだある項目を数え直すために使う。
+    // ずれの記録がローカルの版の変化で空になったとき、まだある項目を数え直すために使う。
     const dir = path.join(tmp, 'second');
     fs.mkdirSync(path.join(dir, 'brand-new'), { recursive: true });
     const seen: Drift[] = [];

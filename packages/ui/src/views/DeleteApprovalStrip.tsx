@@ -10,7 +10,7 @@ const BUSY_GIVE_UP_MS = 30_000;
 /**
  * MCP の削除の依頼（#547）。どの画面でも本文の真上に並ぶバナーで、依頼が無ければ何も描かない。
  * 入力の焦点は奪わない。答えるまで消えない。動きは行の出入り（growIn と collapseOut）だけである。
- * 移動中かは View の中に持つ。結果は deleteApprovals.update で届き、消せたら行が畳んで出て、消せなければ failure が付く。
+ * 移動中かは View の中に持つ。結果は deleteApprovals.update で到着し、消せたら行が折りたたんで出て、消せなければ failure が付く。
  */
 export function DeleteApprovalStrip({ rows }: { rows: DeleteApprovalRow[] }) {
   const { list, ref } = useMotionList(rows, (r) => r.id, { enter: 'grow', enterFromEmpty: true, exitWhenEmpty: true });

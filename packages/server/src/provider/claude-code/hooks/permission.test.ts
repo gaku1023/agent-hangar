@@ -9,12 +9,12 @@ describe('readPermissionHook', () => {
     expect(readPermissionHook(bash)).toEqual({ providerSessionId: 'u1', ask: { tool: 'Bash', input: 'rm -rf ./build/cache', description: '古いキャッシュを消す' } });
   });
 
-  it('ファイルを触る道具はパス、取りに行く道具は URL を取る', () => {
+  it('ファイルを触るツールはパス、取りに行くツールは URL を取る', () => {
     expect(readPermissionHook({ ...bash, tool_name: 'Write', tool_input: { file_path: '/w/a.ts', content: 'x' } })?.ask).toEqual({ tool: 'Write', input: '/w/a.ts', description: null });
     expect(readPermissionHook({ ...bash, tool_name: 'WebFetch', tool_input: { url: 'https://example.com/', prompt: 'p' } })?.ask).toEqual({ tool: 'WebFetch', input: 'https://example.com/', description: null });
   });
 
-  it('知らない形の入力は道具の名前だけにする', () => {
+  it('知らない形の入力はツールの名前だけにする', () => {
     expect(readPermissionHook({ ...bash, tool_name: 'mcp__x__y', tool_input: { a: 1 } })?.ask).toEqual({ tool: 'mcp__x__y', input: '', description: null });
     expect(readPermissionHook({ ...bash, tool_input: null })?.ask).toEqual({ tool: 'Bash', input: '', description: null });
   });

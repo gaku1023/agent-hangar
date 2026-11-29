@@ -10,14 +10,14 @@ export type PaneKey = 'ctrl+o' | 'enter' | 'escape' | 'down' | 'up' | 'left' | '
 
 /**
  * run とシェルタブが動く画面（ペイン）に触る口。
- * RunManager はこの口だけを通して画面を作り、見張り、止める。
+ * RunManager はこの口だけを通して画面を作り、監視し、止める。
  * いまの裏は tmux で、Windows では別の実装に替える。
- * なので、名前と引数に裏の道具の言葉を出さない。
+ * なので、名前と引数に裏のツールの言葉を出さない。
  * name は呼び手が決める画面の名前で、どの操作も完全一致で当てる。
  */
 export interface PaneOps {
   /**
-   * 画面を作り、その中で command を起こす。作れなかったら投げる。
+   * 画面を作り、その中で command を起動する。作れなかったら投げる。
    * env は、その画面の中のプロセスに足す環境変数である。
    */
   open(opts: { name: string; cwd: string; command: string[]; env?: Record<string, string> }): void;
@@ -34,7 +34,7 @@ export interface PaneOps {
   capture(name: string): string;
   /**
    * 端末の幅で折り返した行をつないだ画面。裏がつなげないときは折り返したままの画面と、その幅（width）を返す。つないだときの width は null。
-   * Remote Control の URL を拾うのに使う（mobile/remoteUrl.ts）。持たない裏（試験の偽物など）は capture で代える。
+   * Remote Control の URL を検出するのに使う（mobile/remoteUrl.ts）。持たない裏（試験の偽物など）は capture で代える。
    */
   captureUnwrapped?(name: string): { text: string; width: number | null } | Promise<{ text: string; width: number | null }>;
   /** 色と属性（SGR）つきの画面。読めなかったら null。持たない裏（試験の偽物など）は無い。 */
@@ -42,15 +42,15 @@ export interface PaneOps {
   /** 文字をそのまま打ち込む。キーの名前としては読ませない。 */
   sendText(name: string, text: string): void;
   /**
-   * 文字列を 1 回の貼り付けとして届ける。複数行でも 1 つの入力になり、途中の改行で確定されない。
-   * 確定はしない（確定は sendKey の enter）。届けられなかったら投げる。
+   * 文字列を 1 回の貼り付けとして送信する。複数行でも 1 つの入力になり、途中の改行で確定されない。
+   * 確定はしない（確定は sendKey の enter）。送信できなかったら投げる。
    */
   pasteText?(name: string, text: string): void;
   /** 名前の付いたキーを 1 つ送る。 */
   sendKey(name: string, key: PaneKey): void;
   /**
    * 外の端末（利用者のターミナル）からこの画面につなぐ人のための設定を確かめる。
-   * 裏の道具の全体に効く設定なので、利用者の値は覆さない。要らない裏では何もしない。
+   * 裏のツールの全体に効く設定なので、利用者の値は覆さない。要らない裏では何もしない。
    */
   prepareForOutsideTerminals(): void;
 }
@@ -96,7 +96,7 @@ export function tmuxPaneOps(tmux: Tmux | MuxServers): PaneOps {
 
 /**
  * psmux（Windows）を裏にした PaneOps。
- * 画面の作り方、止め方、文字とキーの送り方は tmux と同じ口で通る（psmux 3.3.8 の実機で確かめた。psmux.win.test.ts が CI で見張る）。
+ * 画面の作り方、止め方、文字とキーの送り方は tmux と同じ口で通る（psmux 3.3.8 の実機で確かめた。psmux.win.test.ts が CI で監視する）。
  * 違うのは、外の端末のための設定を何も入れないことである。
  * copy-command の pbcopy は Windows に無く、Shift+Enter は Windows Terminal からそのまま通る。
  */

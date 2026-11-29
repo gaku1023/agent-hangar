@@ -16,8 +16,8 @@ describe('足す指示の全文', () => {
     // notify の文に、保存の段と、未設定のときだけ聞く段がこの順に続く。
     expect(notify.startsWith(translate('ja', 'launch.injection.notify'))).toBe(true);
     expect(notify.indexOf('set_notify_preference で保存してください。text には')).toBeGreaterThan(translate('ja', 'launch.injection.notify').length - 1);
-    expect(notify).toContain('今の決まり：unread は done・ask・progress、os は done・ask、phone は done・ask。');
-    expect(notify.indexOf('今の決まり')).toBeLessThan(notify.indexOf('知らせ方がまだ決まっていません'));
+    expect(notify).toContain('現在の設定：unread は done・ask・progress、os は done・ask、phone は done・ask。');
+    expect(notify.indexOf('現在の設定')).toBeLessThan(notify.indexOf('通知方法がまだ設定されていません'));
     expect(notify.endsWith('その決まりは当てはまりません。\n')).toBe(true);
   });
   it('notify_user の段も、切ったら消さずに「足しません」と言う', () => {
@@ -60,11 +60,11 @@ describe('opencode に足す指示の全文', () => {
     expect(parts.map((p) => p.label)).toEqual([translate('ja', 'settings.opencode.injection.minimal'), '見てほしい出力を notify_user で知らせる（オン）', '作業の区切りで Done／Paused を確認する（オン）']);
     expect(parts.map((p) => p.off)).toEqual([false, false, false]);
     expect(parts[0]).toMatchObject({ mark: null });
-    // 本文の後ろに、目録に載らない道具を挙げる段が続く（サーバの toolsEntry）。
+    // 本文の後ろに、一覧に載らないツールを挙げる段が続く（サーバの toolsEntry）。
     expect(textOf(parts[0]!.pieces)).toBe(translate('ja', 'launch.injection.opencode.minimal') + translate('ja', 'launch.injection.opencode.tools'));
     expect(textOf(parts[1]!.pieces).startsWith(translate('ja', 'launch.injection.opencode.notify'))).toBe(true);
     expect(textOf(parts[1]!.pieces)).toContain('tools.hangar.set_notify_preference');
-    expect(textOf(parts[1]!.pieces)).toContain('知らせ方がまだ決まっていません');
+    expect(textOf(parts[1]!.pieces)).toContain('通知方法がまだ設定されていません');
     expect(textOf(parts[2]!.pieces)).toBe(translate('ja', 'launch.injection.opencode.status'));
   });
   it('最小限でも、切った状態の段は打ち消しで残す', () => {
@@ -80,7 +80,7 @@ describe('opencode に足す指示の全文', () => {
     expect(parts.slice(2, 5)).toEqual(claude.slice(2, 5));
     expect(textOf(parts[1]!.pieces).startsWith(translate('ja', 'launch.injection.opencode.notify'))).toBe(true);
     expect(textOf(parts[1]!.pieces)).toContain('tools.hangar.set_notify_preference');
-    expect(textOf(parts[1]!.pieces)).toContain('知らせ方がまだ決まっていません');
+    expect(textOf(parts[1]!.pieces)).toContain('通知方法がまだ設定されていません');
     expect(textOf(parts[5]!.pieces)).toBe(translate('ja', 'launch.injection.opencode.live'));
   });
   it('Claude Code と同じでも、切った段は打ち消しで残す', () => {

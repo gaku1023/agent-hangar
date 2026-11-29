@@ -1,7 +1,7 @@
 /**
  * ほかの PC の Claude Code の会話を、チャットの形で見て続けるための共有の型と封（互換の版 11）。
  *
- * 経路はすべて呼び鈴の問い合わせである。
+ * 経路はすべて常時接続の問い合わせである。
  * 見る側の PC が POST /peer/ask で頼みを置き、Worker が元の PC へ渡し、答えを待って返す。
  * 中身（頼みも答えも）は PC どうしの鍵（e2e/peer.ts の鍵束）で封じ、Worker は読まない。
  * 封の形は e2e/peer.ts と同じ `<世代>.<base64url>` で、AAD の頭の印だけが違う（peer-chat、peer-chat-reply）。
@@ -46,7 +46,7 @@ export type PeerChatItemKind = (typeof PEER_CHAT_ITEM_KINDS)[number];
  * options は番号の選択肢（key は画面に打つキー）。
  * answered は、どの PC がどの選択肢で答えたか。
  * answerable は、元の PC が画面の確認を照合して答えられるか。
- * 答えられない確認（MCP の道具の確認など）にだけ false が付く。無ければ答えられる（印を知らない古い相手の確認も同じ）。
+ * 答えられない確認（MCP のツールの確認など）にだけ false が付く。無ければ答えられる（印を知らない古い接続先の確認も同じ）。
  */
 export type PeerChatAsk = {
   askId: string;
@@ -149,7 +149,7 @@ export function peerAskInsertIndex(items: readonly { uuid: string; ask?: { answe
   return i;
 }
 
-/** 預かり（元の PC が、ターンが止まって入力欄が空くまで持っている、ほかの PC からの文）。 */
+/** 保留（元の PC が、ターンが止まって入力欄が空くまで持っている、ほかの PC からの文）。 */
 export type PeerChatQueued = { queueId: string; from: PeerChatDevice; text: string; images: number; at: number; state: 'waiting' | 'delivering' };
 
 export const PEER_CHAT_STATUSES = ['busy', 'idle', 'waiting', 'stopped'] as const;
@@ -158,10 +158,10 @@ export type PeerChatStatus = (typeof PEER_CHAT_STATUSES)[number];
 /**
  * 送った文が渡されないまま消えた知らせ（送り主の PC に返す）。
  * queue-expired は止まってから 10 分渡せなかったとき、session-unknown は会話が消えたとき。
- * 受け取った側は、自分の預かりの queueId を探し、文を入力欄に戻す。
- * 届くのは、その会話の画面が開いていて、見張りが動いている間だけである（元の PC は数分のあいだ同じ知らせを載せ続けるが、見る側の画面が無ければ誰も受け取らない）。
+ * 受け取った側は、自分の保留の queueId を探し、文を入力欄に戻す。
+ * 到着するのは、その会話の画面が開いていて、監視が動いている間だけである（元の PC は数分のあいだ同じ知らせを載せ続けるが、見る側の画面が無ければ誰も受け取らない）。
  * 画面を閉じたあとに渡せなくなった文は、知らせない（渡せたかどうかは、会話を開き直して見るしかない）。
- * 見張りが動いていても、元の PC の再起動で消えた文は、見る側が hostId の変わりで見つけて同じ知らせにする（PeerChatState.hostId）。
+ * 監視が動いていても、元の PC の再起動で消えた文は、見る側が hostId の変わりで見つけて同じ知らせにする（PeerChatState.hostId）。
  * 受けない設定への切り替えで捨てた文も、reason は queue-expired で知らせる。
  */
 export type PeerChatGone = { queueId: string; reason: 'queue-expired' | 'session-unknown' };
@@ -186,7 +186,7 @@ export type PeerChatCardEvent =
   | { kind: 'tool_result'; seq: number; ts?: number; toolId: string; isError: boolean };
 
 /**
- * 現在のカードの材料。見る側が手元の会話と同じ presenter（presentNowCard）に通してカードを組む。
+ * 現在のカードの材料。見る側がローカルの会話と同じ presenter（presentNowCard）に通してカードを組む。
  * aside は本体が入力を受け付けていて裏だけが動いていること（status は busy のまま）。
  * digest はサブエージェントの行と意図、events は今のターンの頭の発言と直近の手と答え、droppedCalls は events より前に落とした手の数である。
  * hints は元の PC が意図を書かせる設定か。artifacts はカードに出す数である。
@@ -212,28 +212,28 @@ export type PeerChatState = {
   queued: PeerChatQueued[];
   cursor: string | null;
   truncated: boolean;
-  /** その頼み主の預かりのうち、渡せずに消えたもの（元の PC が数分のあいだ載せる。無ければ付かない）。 */
+  /** その頼み主の保留のうち、渡せずに消えたもの（元の PC が数分のあいだ載せる。無ければ付かない）。 */
   gone?: PeerChatGone[];
   /**
    * 元の PC の hangar の起動ごとの印（プロセスごとの乱数）。
-   * 預かりはメモリだけなので、再起動で消える。
-   * 見る側は、この値が前と替わったとき、自分が預けた文で新しい預かりに無いものを、渡せなかったとして文を戻す。
-   * 無い（古い相手）ときは何もしない。
+   * 保留はメモリだけなので、再起動で消える。
+   * 見る側は、この値が前と替わったとき、自分が預けた文で新しい保留に無いものを、渡せなかったとして文を戻す。
+   * 無い（古い接続先）ときは何もしない。
    */
   hostId?: string;
   /**
    * 会話の全ターンの数。見る側は、これが変わったときだけ turns を頼み直す。
-   * 無い（古い相手）ときは目次を頼まない。
+   * 無い（古い接続先）ときは目次を頼まない。
    */
   turnCount?: number;
   /**
    * 元の PC で、この会話が動いているアカウントの名前（ID は PC ごとに違うので名前）。
-   * 見る側はヘッダのアカウントの顔に、同じ名前の手元のアカウントを出す。Claude でない会話と古い相手は付かない。
+   * 見る側はヘッダのアカウントの顔に、同じ名前のローカルのアカウントを出す。Claude でない会話と古い接続先は付かない。
    */
   account?: string;
   /**
    * 現在のカードの材料。実行中の会話にだけ付く。
-   * 無い（古い相手、止まっている会話）ときは、見る側は右の欄を出さない。
+   * 無い（古い接続先、止まっている会話）ときは、見る側は右の欄を出さない。
    */
   card?: PeerChatCard;
 };
@@ -261,7 +261,7 @@ export type PeerChatOp =
   | { t: 'turns'; before?: string }
   /**
    * waitMs は、頼み主が答えを待つ長さ（Worker に渡す waitMs と同じ値）。
-   * 元の PC は、画像の取り込みと再開を含む全体をこの長さに収め、過ぎたら expired で断って何も預からない（頼み主が諦めたあとで預けて、二重に渡さないため）。
+   * 元の PC は、画像の取り込みと再開を含む全体をこの長さに収め、過ぎたら expired で断って何も保留しない（頼み主が諦めたあとで預けて、二重に渡さないため）。
    * 省くと PEER_CHAT_SEND_WAIT_DEFAULT_MS。
    */
   | { t: 'send'; text: string; images: PeerBlobRef[]; waitMs?: number }
@@ -290,7 +290,7 @@ export type PeerChatRequest = { v: 1; askId: string; expiresAt: number; sessionI
  * 断りの理由。
  * host-error は、元の PC の中の想定外の失敗である（つながっていないことを示す offline とは別）。
  * account-unavailable は、switch-account の名前のアカウントが元の PC に無いか、ログインしていないとき。
- * 画面は「相手の PC で問題が起きた」と出し、つながっていないとは出さない。
+ * 画面は「他の PC で問題が起きた」と出し、つながっていないとは出さない。
  */
 export const PEER_CHAT_REFUSALS = ['offline', 'refused-by-setting', 'not-claude', 'session-unknown', 'expired', 'already-answered', 'ask-mismatch', 'resume-failed', 'queue-expired', 'too-large', 'rate', 'host-error', 'account-unavailable'] as const;
 export type PeerChatRefusal = (typeof PEER_CHAT_REFUSALS)[number];
@@ -310,7 +310,7 @@ export type PeerChatCommand = PromptCommandDto;
 /**
  * 目次の 1 行（ターン = 利用者の指示の項目）。
  * uuid はその指示の項目の uuid（older の from にそのまま使える）。
- * text は指示の 1 行目（PEER_CHAT_TURN_TEXT_MAX_BYTES で切る）、tools は次の指示までの道具の呼び出しの数。
+ * text は指示の 1 行目（PEER_CHAT_TURN_TEXT_MAX_BYTES で切る）、tools は次の指示までのツールの呼び出しの数。
  */
 export type PeerChatTurn = { uuid: string; at: number; text: string; tools: number };
 /** turns の答え。rows は古い順、total は会話の全ターンの数、more は予算で落とした古い行があること。 */
@@ -476,7 +476,7 @@ function readOp(v: unknown): PeerChatOp | null {
 }
 
 /**
- * 頼みの形を検べ、知らない欄を捨てた写しを返す。
+ * 頼みの形を検べ、知らない欄を捨てたコピーを返す。
  * 形が違えば null。
  * 期限と大きさは見ない（checkPeerChatRequest）。
  */
@@ -599,7 +599,7 @@ function readCard(v: unknown): PeerChatCard | null {
   const a = v.activity;
   if (!(a === null || (isObj(a) && isStr(a.tool) && isStr(a.summary) && (a.question === null || isStr(a.question))))) return null;
   const out = v as unknown as PeerChatCard;
-  // 知らない欄は捨てた写しを返す。
+  // 知らない欄は捨てたコピーを返す。
   return {
     aside: out.aside === null ? null : { shell: out.aside.shell, agents: out.aside.agents },
     digest: { sessionId: out.digest.sessionId, turnStartSeq: out.digest.turnStartSeq, intent: out.digest.intent, agents: out.digest.agents },
@@ -642,7 +642,7 @@ function readState(v: unknown): PeerChatState | null {
 }
 
 /**
- * 答えの形を検べ、知らない欄を捨てた写しを返す。
+ * 答えの形を検べ、知らない欄を捨てたコピーを返す。
  * 形が違う、知らない断りの理由は null。
  */
 export function parsePeerChatReply(v: unknown): PeerChatReply | null {
@@ -743,15 +743,15 @@ export async function openPeerChatReply(ring: PeerKeyring, route: PeerRoute, sea
 }
 
 /**
- * 呼び鈴の枠（Worker の Durable Object と PC の間）。中身の sealed は封のまま運び、Worker は開かない。
- * 頼まれた PC に届く枠。
+ * 常時接続の枠（Worker の Durable Object と PC の間）。中身の sealed は封のまま運び、Worker は開かない。
+ * 頼まれた PC に到着する枠。
  * id は頼みの askId（封の AAD の ask_id と同じ値）、from は頼んだ PC の端末 ID、epoch は封の世代である。
  * PC は from と id から route（{ requestId: id, from, to: 自分 }）を組んで開く。
  */
 export type PeerChatBellAsk = { t: 'chat'; id: string; from: string; epoch: number; sealed: string };
 /**
  * 頼まれた PC が返す枠。
- * id と from は届いた枠のものをそのまま返す。
+ * id と from は到着した枠のものをそのまま返す。
  * Durable Object は、この 2 つが待ちの鍵と合い、送ってきた WebSocket が宛先の PC のものであるときだけ答えにする。
  */
 export type PeerChatBellReply = { t: 'chat-reply'; id: string; from: string; sealed: string };
@@ -815,9 +815,9 @@ export async function openPeerChatBlob(ring: PeerKeyring, route: PeerRoute, n: n
 
 /**
  * 画面が見る前に、見る側の PC が断る理由。
- * not-remote はこの PC の会話（相手の PC が無い）、device-unknown は相手の PC が名簿に無い、
- * device-outdated は相手の hangar がこの機能の版に届かない、worker-outdated はクラウドの Worker の版が足りない、
- * no-link は同期に参加していない、unreachable は Worker に届かなかった、image-missing は添えた画像が読めない、
+ * not-remote はこの PC の会話（他の PC が無い）、device-unknown は他の PC が名簿に無い、
+ * device-outdated は他の PC の hangar がこの機能の版に達しない、worker-outdated はクラウドの Worker の版が足りない、
+ * no-link は同期に参加していない、unreachable は Worker に到達できなかった、image-missing は添えた画像が読めない、
  * too-many は同時に見られる会話の数の上限（接続ごと、全体）を超えた。
  * 画面は、これらのときは読み取り専用のトランスクリプトのままにする。
  */
@@ -830,23 +830,23 @@ export type PeerChatViewRefusal = (typeof PEER_CHAT_VIEW_REFUSALS)[number];
 export type PeerChatReason = PeerChatRefusal | PeerChatViewRefusal;
 
 /**
- * 相手の PC とのつながり。
- * offline は呼び鈴がつながっていない（または届かない）。
- * host-error は、つながっているが元の PC の中で想定外の失敗が続いている（見張りは間を空けて頼み直している）。
+ * 他の PC とのつながり。
+ * offline は常時接続がつながっていない（または到達しない）。
+ * host-error は、つながっているが元の PC の中で想定外の失敗が続いている（監視は間を空けて頼み直している）。
  * 画面は「PC がつながらない」ではなく「いまは届かない、頼み直します」と読ませる。
  * clock は、つながっているが、2 台の時計がずれていて、元の PC が頼みを期限切れと断っている（tail が expired で返る）。
- * 画面は「時計を合わせてください」と読ませる。見張りは間を空けて頼み直す。
+ * 画面は「時計を合わせてください」と読ませる。監視は間を空けて頼み直す。
  */
 export type PeerChatLink = 'online' | 'offline' | 'host-error' | 'clock';
 
 /**
  * 見ている会話の更新（WebSocket の peerChat.update、GET /api/sessions/:id/peer-chat の update）。
  * items は uuid で重ね書きする（同じ uuid は置き換え、新しい uuid は末尾に足す）。
- * 許可と質問は、答えが付いたときに同じ uuid で届く。
- * replace が真のときは、手元の写しを捨てて items で差し替える（元の PC が truncated を返した、またはこの側の覚えが溢れた）。
+ * 許可と質問は、答えが付いたときに同じ uuid で到着する。
+ * replace が真のときは、ローカルのコピーを捨てて items で差し替える（元の PC が truncated を返した、またはこの側の覚えが溢れた）。
  * status と queued は、そのときの全体である（差分ではない）。
  * つながっていない間は、最後に知った値のまま link だけが offline になる。
- * reason があるときは、この会話を見続けられない（見張りは止まっている）。
+ * reason があるときは、この会話を見続けられない（監視は止まっている）。
  */
 export type PeerChatUpdate = {
   sessionId: string;
@@ -856,25 +856,25 @@ export type PeerChatUpdate = {
   items: PeerChatItem[];
   queued: PeerChatQueued[];
   cursor: string | null;
-  /** 渡せずに消えた預かり（今回新しく分かったもの。GET では数分以内のもの全部）。画面は queueId で重ねず、文を入力欄に戻す。 */
+  /** 渡せずに消えた保留（今回新しく分かったもの。GET では数分以内のもの全部）。画面は queueId で重ねず、文を入力欄に戻す。 */
   gone?: PeerChatGone[];
   /** 現在のカードの材料（PeerChatState.card）。そのときの全体で、無ければカードは無い。 */
   card?: PeerChatCard;
   reason?: PeerChatReason;
-  /** 元の PC が知らせた全ターンの数。変わったときだけ目次を頼み直す。古い相手は付かない。 */
+  /** 元の PC が知らせた全ターンの数。変わったときだけ目次を頼み直す。古い接続先は付かない。 */
   turnCount?: number;
-  /** 元の PC での会話のアカウントの名前（PeerChatState.account）。古い相手と Claude でない会話は付かない。 */
+  /** 元の PC での会話のアカウントの名前（PeerChatState.account）。古い接続先と Claude でない会話は付かない。 */
   account?: string;
 };
 
-/** 相手の PC。 */
+/** 他の PC。 */
 export type PeerChatTargetDto = { deviceId: string; deviceName: string };
 
 /**
  * GET /api/sessions/:id/peer-chat の答え。
- * startedAfter は、この見張りが元の PC から取り始めた位置（after）。
- * 手元の写しの続きなら、update.items は写しの後ろの項目である。
- * 見張りがすでに動いていれば、動き始めてから貯めた項目の全部が update.items に入る。
+ * startedAfter は、この監視が元の PC から取り始めた位置（after）。
+ * ローカルのコピーの続きなら、update.items はコピーの後ろの項目である。
+ * 監視がすでに動いていれば、動き始めてから貯めた項目の全部が update.items に入る。
  */
 export type PeerChatViewDto = { ok: true; device: PeerChatTargetDto; startedAfter: string | null; update: PeerChatUpdate } | { ok: false; reason: PeerChatReason; device?: PeerChatTargetDto };
 
@@ -899,7 +899,7 @@ export function parsePeerChatReadIn(v: unknown): PeerChatReadIn | null {
 
 /**
  * peerChat.read の答え（ServerEvent）。
- * 相手が古くてこの頼みを知らないときは、ok が真で older も turns も付かない（無いものとして扱う）。
+ * 接続先が古くてこの頼みを知らないときは、ok が真で older も turns も付かない（無いものとして扱う）。
  */
 export type PeerChatReadEvent = { sessionId: string; viewer: string; req: string } & ({ ok: true; older?: PeerChatOlder; turns?: PeerChatTurns } | { ok: false; reason: PeerChatReason });
 
@@ -950,7 +950,7 @@ export type PeerChatOpIn =
  */
 export type PeerChatOpResult = { ok: true; state?: PeerChatState; queueId?: string; files?: PeerChatFile[]; commands?: PeerChatCommand[]; older?: PeerChatOlder; turns?: PeerChatTurns } | { ok: false; reason: PeerChatReason };
 
-/** 見る側の PC が、見張りの 1 周で元の PC に頼む tail の待ち（ミリ秒）。 */
+/** 見る側の PC が、監視の 1 周で元の PC に頼む tail の待ち（ミリ秒）。 */
 export const PEER_CHAT_TAIL_WAIT_MS = PEER_CHAT_WAIT_MAX_MS;
 
 // ---- 頼みの口（Worker との線） ----

@@ -143,7 +143,7 @@ describe('ダイアログ類（英語）', () => {
     expect(screen.getByText('Add account')).toBeInTheDocument();
   });
 
-  it('未解決のプロジェクト：この PC で消えたものと、他の PC から届いただけのもの', () => {
+  it('未解決のプロジェクト：この PC で消えたものと、他の PC から到着しただけのもの', () => {
     const { unmount } = inEnglish(<ResolveProjectDialog projectId="p1" name="demo" previousPath="/w/demo" candidates={['/w/demo2']} onQueryCandidates={() => {}} />);
     expect(screen.getByRole('dialog', { name: 'demo: folder not found' })).toBeInTheDocument();
     expect(screen.getByText('Previous path')).toBeInTheDocument();

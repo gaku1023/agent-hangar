@@ -12,7 +12,7 @@ const rawBundle = (manifest: unknown, texts: string[] = ['hi']) => writeTar([
 ]);
 const base = { version: 1, deviceId: 'A', createdAt: 5, items: [it1] };
 
-describe('束の目録の targets と os', () => {
+describe('束のマニフェストの targets と os', () => {
   it('往復で残る', () => {
     const man: BundleManifest = { version: 1, deviceId: 'A', createdAt: 5, items: [it1], targets: ['claude', 'codex'], os: 'darwin' };
     const back = unpackBundle(packBundle(man, blobs('hi'))).manifest;
@@ -20,7 +20,7 @@ describe('束の目録の targets と os', () => {
     expect(back.os).toBe('darwin');
   });
 
-  it('欄の無い目録（古い版の束）は undefined で、claude だけと読む', () => {
+  it('欄の無いマニフェスト（古い版の束）は undefined で、claude だけと読む', () => {
     const back = unpackBundle(rawBundle(base)).manifest;
     expect(back.targets).toBeUndefined();
     expect(back.os).toBeUndefined();
@@ -49,14 +49,14 @@ describe('束の目録の targets と os', () => {
     expect(parseItemId('future-target:file:AGENTS.md')).toBeNull(); // 対象が無い頭は null（codex は S4 で本物になった）
   });
 
-  it('壊れた目録そのものは、今までどおり断る', () => {
+  it('壊れたマニフェストそのものは、今までどおり断る', () => {
     expect(() => unpackBundle(rawBundle({ ...base, items: 'x' }))).toThrow(BundleError);
   });
 });
 
 /**
- * 古い版（この PR より前の main）の unpackBundle の目録の読み方の写し。
- * 知らない欄（targets、os）を見ず、目録を作り直して返す。新しい版の束を古い版が受けても壊れないことの確かめ。
+ * 古い版（この PR より前の main）の unpackBundle のマニフェストの読み方のコピー。
+ * 知らない欄（targets、os）を見ず、マニフェストを作り直して返す。新しい版の束を古い版が受けても壊れないことの確かめ。
  */
 function legacyManifest(tarBytes: Buffer): { version: 1; deviceId: string; createdAt: number; items: unknown[] } {
   const entry = unpackBundle(tarBytes); // blobs と tar の検査は今の実装のものを使う（その部分は変えていない）

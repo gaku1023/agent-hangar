@@ -9,18 +9,18 @@ import { findInDirs, knownDirs, splitPathEnv } from '../platform/exec.ts';
 /**
  * AI の英語の返答と思考を、表示する側で日本語にする翻訳の口。PFN の `plamo-translate`（PLaMo 翻訳の CLI）を使う。
  *
- * - `plamo-translate server` は MCP のサーバ（streamable-http）で、`plamo-translate` という道具を 1 つ持つ。
+ * - `plamo-translate server` は MCP のサーバ（streamable-http）で、`plamo-translate` というツールを 1 つ持つ。
  *   待ち受けのポートはモデルを載せ終えてから決まり、一時フォルダの `plamo-translate-config.json` に書かれる。
- *   hangar はそのファイルからポートを読み、MCP の道具を呼ぶ。
- * - 利用者が自分で起こしたサーバがすでに居れば、それを使い、止めない。
- *   居なければ hangar が起こし、しばらく使わなければ（IDLE_STOP_MS）止める。止めないとモデルがメモリに残る（2B の 4bit で 2.6GB 前後）。
+ *   hangar はそのファイルからポートを読み、MCP のツールを呼ぶ。
+ * - 利用者が自分で起動したサーバがすでに居れば、それを使い、止めない。
+ *   居なければ hangar が起動し、しばらく使わなければ（IDLE_STOP_MS）止める。止めないとモデルがメモリに残る（2B の 4bit で 2.6GB 前後）。
  * - 翻訳は 1 本ずつ順に回す。サーバは 1 本のモデルで順に訳すので、並べて投げても速くならない。
  * - Windows は plamo-translate が動かない（WSL だけ）ので、使えないものとして扱う。
  */
 
-/** 使わない時間がこれを超えたら、hangar が起こしたサーバを止める。 */
+/** 使わない時間がこれを超えたら、hangar が起動したサーバを止める。 */
 export const IDLE_STOP_MS = 10 * 60_000;
-/** 起こしてから応答するまで待つ上限。初回はモデル（5.8GB）を落とすので長く取る。 */
+/** 起動してから応答するまで待つ上限。初回はモデル（5.8GB）を落とすので長く取る。 */
 export const START_TIMEOUT_MS = 20 * 60_000;
 /** 起動を待つ間の見回りの間隔。 */
 const START_POLL_MS = 1000;
@@ -35,11 +35,11 @@ export type PlamoDeps = {
   platform: NodeJS.Platform;
   /** plamo-translate の場所。無ければ null。 */
   find(): string | null;
-  /** `plamo-translate server` を起こす。 */
+  /** `plamo-translate server` を起動する。 */
   spawn(bin: string): PlamoProc;
   /** 一時フォルダの設定ファイルに書かれたポート。無ければ null。 */
   readPort(): number | null;
-  /** そのポートに plamo-translate の道具を持つサーバが居るか。 */
+  /** そのポートに plamo-translate のツールを持つサーバが居るか。 */
   probe(port: number): Promise<boolean>;
   /** 英語を日本語に訳す。 */
   call(port: number, text: string): Promise<string>;
@@ -57,7 +57,7 @@ export class PlamoUnavailableError extends Error {
 
 export class PlamoTranslator {
   private port: number | null = null;
-  /** hangar が起こしたサーバ。利用者が起こしたものは持たない（止めない）。 */
+  /** hangar が起動したサーバ。利用者が起動したものは持たない（止めない）。 */
   private owned: PlamoProc | null = null;
   private starting: Promise<number> | null = null;
   /** 待っている翻訳。新しく頼まれたものから訳す（後入れ先出し）。 */
@@ -75,7 +75,7 @@ export class PlamoTranslator {
   /**
    * 英語を日本語に訳す。1 本ずつ回し、待っているものは新しく頼まれたものから訳す。
    * 画面は会話を上から順に描いて頼むので、いちばん下（最新）の返答が最後に頼まれる。古い順に訳すと、見ている最新の返答が最後まで英語のまま残る。
-   * サーバが落ちていたら 1 度だけ起こし直してやり直す。
+   * サーバが落ちていたら 1 度だけ再起動してやり直す。
    */
   translate(text: string): Promise<string> {
     return new Promise<string>((resolve, reject) => {
@@ -129,7 +129,7 @@ export class PlamoTranslator {
     if (this.deps.platform === 'win32') throw new PlamoUnavailableError();
     const bin = this.deps.find();
     if (!bin) throw new PlamoUnavailableError();
-    // 前に起こしたものが残っていれば止めてから起こす（応答しなくなったサーバ）。
+    // 前に起動したものが残っていれば止めてから起動する（応答しなくなったサーバ）。
     this.stopOwned();
     const proc = this.deps.spawn(bin);
     this.owned = proc;
@@ -152,7 +152,7 @@ export class PlamoTranslator {
     throw new Error('plamo-translate server did not become ready');
   }
 
-  /** 見回り。使わない時間が長いか、設定が切なら、hangar が起こしたサーバを止める。 */
+  /** 見回り。使わない時間が長いか、設定が切なら、hangar が起動したサーバを止める。 */
   tick(): void {
     if (!this.owned || this.starting || this.working) return;
     if (!this.enabled() || this.deps.now() - this.lastUsed > IDLE_STOP_MS) {
@@ -167,7 +167,7 @@ export class PlamoTranslator {
     this.timer.unref?.();
   }
 
-  /** hangar の終わり。見回りを止め、hangar が起こしたサーバを止める。 */
+  /** hangar の終わり。見回りを止め、hangar が起動したサーバを止める。 */
   stop(): void {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
     this.stopOwned();
@@ -207,7 +207,7 @@ async function withClient<T>(port: number, ms: number, f: (c: Client) => Promise
   }
 }
 
-/** plamo-translate を探す。`~/.local/bin`（uv tool の置き場）、PATH、既知の置き場の順に見る。無ければ null。 */
+/** plamo-translate を探す。`~/.local/bin`（uv tool のディレクトリ）、PATH、既知のディレクトリの順に見る。無ければ null。 */
 export function findPlamoTranslate(env: NodeJS.ProcessEnv = process.env, homeDir: string = os.homedir(), known: string[] = knownDirs()): string | null {
   return findInDirs('plamo-translate', [path.join(homeDir, '.local', 'bin'), ...splitPathEnv(env.PATH), ...known]);
 }

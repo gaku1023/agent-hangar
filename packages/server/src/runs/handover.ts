@@ -85,10 +85,10 @@ function relativeToAnyRoot(roots: string[], p: string): string[] | null {
   return null;
 }
 
-/** 再開とフォークの作業ディレクトリと、そこを起こす前に作る必要があるか（ほかの PC のクイックセッション）。 */
+/** 再開とフォークの作業ディレクトリと、そこを起動する前に作る必要があるか（ほかの PC のクイックセッション）。 */
 export type ResumeTarget = { path: string; createsFolder: boolean };
 
-/** この PC のクイックセッションの置き場（クイックセッションのプロジェクトのこの PC の場所）。起動時に quick-sessions にそろえてある。行が無ければ null。 */
+/** この PC のクイックセッションのディレクトリ（クイックセッションのプロジェクトのこの PC の場所）。起動時に quick-sessions にそろえてある。行が無ければ null。 */
 function hereScratchRoot(db: Db, selfDeviceId: string): string | null {
   const r = db.prepare(`select r.path from project_roots r join projects p on p.id = r.project_id
     where r.device_id = ? and r.deleted_at is null and r.resolved = 1 and p.deleted_at is null and p.is_scratch = 1
@@ -97,7 +97,7 @@ function hereScratchRoot(db: Db, selfDeviceId: string): string | null {
 }
 
 /**
- * すべての PC のクイックセッションの置き場（quick-sessions と前の scratch）の完全なパス。
+ * すべての PC のクイックセッションのディレクトリ（quick-sessions と前の scratch）の完全なパス。
  * クイックセッションのプロジェクトの場所の行から組む（projects/scratch.ts の scratchPlacesOf）。深い順に並べる。
  */
 function quickPlaces(db: Db): string[] {
@@ -110,8 +110,8 @@ function quickPlaces(db: Db): string[] {
 const WINDOWS_INVALID = /[<>:"/\\|?*\u0000-\u001f]/g;
 
 /**
- * ほかの PC のクイックセッションの元のフォルダ名を、この PC で作れる名前にする。segment は置き場の直下の段（<yyyymmdd-HHmmss>）である。
- * 段が無い、`.` か `..`、ドライブ文字だけ（`C:`）なら null を返す。置き場そのものや、置き場の外へ出る名前を作らないためである。
+ * ほかの PC のクイックセッションの元のフォルダ名を、この PC で作れる名前にする。segment はディレクトリの直下の段（<yyyymmdd-HHmmss>）である。
+ * 段が無い、`.` か `..`、ドライブ文字だけ（`C:`）なら null を返す。ディレクトリそのものや、ディレクトリの外へ出る名前を作らないためである。
  * Windows で使えない文字（<>:"/\|?* と制御文字）と、末尾の点と空白は、どの PC でも同じ名前になるよう _ に置き換える。
  */
 export function scratchFolderName(segment: string | undefined): string | null {
@@ -140,7 +140,7 @@ function projectsHolding(db: Db, cwd: string): string[] {
  * 所属より先に、cwd を含む場所を持つプロジェクトのうち、この PC に場所があるものでいちばん深いものを使う。
  * 利用者が移した会話は、cwd が移した先の場所の下に無いか、移した先が親のワークスペースで浅すぎるからである。
  * そういうプロジェクトが無いとき、移していない会話は所属するプロジェクトに倒す（前の cwd が場所の外にあった会話や、cwd を含むプロジェクトがこの PC に無い会話）。
- * 移した会話は倒さずに null を返す。再開の cwd は元のままで、移した先の場所で起こすと別の作業ディレクトリになるからである。
+ * 移した会話は倒さずに null を返す。再開の cwd は元のままで、移した先の場所で起動すると別の作業ディレクトリになるからである。
  * 移したかどうかは pinnedProjectOf で見る。移した先が一覧から消えていれば、移していない会話と同じに読む。
  */
 function baseProjectOf(db: Db, selfDeviceId: string, s: { id?: string; cwd: string; project_id: string }): string | null {
@@ -152,19 +152,19 @@ function baseProjectOf(db: Db, selfDeviceId: string, s: { id?: string; cwd: stri
 
 /**
  * 再開とフォークの作業ディレクトリ。
- * 前の cwd（sessions.cwd）がこの PC にあれば、そのまま使う（前の置き場 ~/.agent-hangar/scratch の下の会話も）。
- * cwd がどれかの PC のクイックセッションの置き場（quick-sessions と前の scratch）の下にあれば、この PC の quick-sessions/<元のフォルダ名> にする。
+ * 前の cwd（sessions.cwd）がこの PC にあれば、そのまま使う（前のディレクトリ ~/.agent-hangar/scratch の下の会話も）。
+ * cwd がどれかの PC のクイックセッションのディレクトリ（quick-sessions と前の scratch）の下にあれば、この PC の quick-sessions/<元のフォルダ名> にする。
  * 決めるのは cwd で、所属がクイックセッションかどうかでは分けない。ほかのプロジェクトへ移した会話も、クイックセッションへ移した普通の会話もあるからである。
- * 元のフォルダ名は置き場の直下の段で、下位のフォルダで動いていた会話も同じフォルダにまとめる。
- * 無ければ起こす前に作る（createsFolder）。ここでは作らない。確認の 1 枚の見積もりにも使うからである。
- * cwd が置き場そのもの（直下の段が無い）か、名前を決められなければ null（場所が無い）にする。
+ * 元のフォルダ名はディレクトリの直下の段で、下位のフォルダで動いていた会話も同じフォルダにまとめる。
+ * 無ければ起動する前に作る（createsFolder）。ここでは作らない。確認の 1 枚の見積もりにも使うからである。
+ * cwd がディレクトリそのもの（直下の段が無い）か、名前を決められなければ null（場所が無い）にする。
  * ほかのプロジェクトは、前の PC のプロジェクトの場所からの相対パスを、この PC のプロジェクトの場所に継ぐ（worktree や下位のフォルダも）。
  * 継いだ先がこの PC に無ければ、いちばん近いある親（プロジェクトの場所まで）に倒す。
- * 前の cwd がどの場所の下にも無ければ、この PC のプロジェクトの場所にする。ただし、その場所がクイックセッションの置き場そのものなら null にする。
- * 置き場の外の cwd を置き場で起こさないためである。
- * 読み替えに使うプロジェクトは、所属より先に、cwd を含む場所を持つもののうちこの PC に場所があるいちばん深いもの（baseProjectOf）である。利用者が移した会話でも、元の場所で起こす。
+ * 前の cwd がどの場所の下にも無ければ、この PC のプロジェクトの場所にする。ただし、その場所がクイックセッションのディレクトリそのものなら null にする。
+ * ディレクトリの外の cwd をディレクトリで起動しないためである。
+ * 読み替えに使うプロジェクトは、所属より先に、cwd を含む場所を持つもののうちこの PC に場所があるいちばん深いもの（baseProjectOf）である。利用者が移した会話でも、元の場所で起動する。
  * プロジェクトに属さない会話と、この PC に場所が無い会話は読み替えられないので null を返す。
- * 共有の行の sessions.cwd は書き換えない。本文の写しの置き場（sync/copy.ts）がその cwd から決まるからである。
+ * 共有の行の sessions.cwd は書き換えない。本文のコピーの保存先（sync/copy.ts）がその cwd から決まるからである。
  * id を渡すと、移した会話かどうかを見る。渡さなければ移していない会話として読む。
  */
 export function resumeTarget(db: Db, selfDeviceId: string, s: { id?: string; cwd: string; project_id: string | null }): ResumeTarget | null {
@@ -217,7 +217,7 @@ function deviceRoot(db: Db, deviceId: string, projectId: string): string | null 
   return r?.path ?? null;
 }
 
-/** その PC から降ろした主線の写しの末尾の cwd（Claude Code がその PC で動いた作業ディレクトリ）。写しが無いか読めなければ null。 */
+/** その PC からダウンロードした主線のコピーの末尾の cwd（Claude Code がその PC で動いた作業ディレクトリ）。コピーが無いか読めなければ null。 */
 function lastCwdOn(db: Db, sessionId: string, deviceId: string): string | null {
   const f = db.prepare('select path from transcript_files where session_id = ? and agent_id is null and device_id = ? order by mtime desc limit 1').get(sessionId, deviceId) as { path: string } | undefined;
   if (!f) return null;
@@ -227,10 +227,10 @@ function lastCwdOn(db: Db, sessionId: string, deviceId: string): string | null {
 /**
  * 前の PC の作業ディレクトリ（引き継ぎの段の prevPath と、確認の 1 枚の前の PC のパス）。
  * sessions.cwd は会話を作った PC のパスなので、A → B → A と戻ったとき、前の PC（B）のパスにはならない。
- * そこで、前の PC の最後の run が動いた作業ディレクトリを、その PC から降ろした写しの末尾の cwd から取る。
- * runs は作業ディレクトリを持たないので、写しの末尾で代える。その run がターンを残さなかったときは、末尾が別の PC の cwd になりうるので、
+ * そこで、前の PC の最後の run が動いた作業ディレクトリを、その PC からダウンロードしたコピーの末尾の cwd から取る。
+ * runs は作業ディレクトリを持たないので、コピーの末尾で代える。その run がターンを残さなかったときは、末尾が別の PC の cwd になりうるので、
  * その PC のプロジェクトの場所の下にあるときだけ使う。
- * 使えなければ、前の PC が会話を作った PC なら sessions.cwd、そうでなければ、クイックセッションならその PC の置き場の下の会話のフォルダ（prevQuickPath）、
+ * 使えなければ、前の PC が会話を作った PC なら sessions.cwd、そうでなければ、クイックセッションならその PC のディレクトリの下の会話のフォルダ（prevQuickPath）、
  * ほかはその PC のプロジェクトの場所、どれも無ければ sessions.cwd に倒す。
  */
 function prevPathOf(db: Db, sessionId: string, prev: DeviceRef | null, s: { cwd: string; project_id: string | null; home_device: string }): string {
@@ -242,7 +242,7 @@ function prevPathOf(db: Db, sessionId: string, prev: DeviceRef | null, s: { cwd:
   return prevQuickPath(db, prev.id, s.cwd) ?? root ?? s.cwd;
 }
 
-/** その PC のクイックセッションの置き場（消していないもの）。行が無ければ null。フォルダの有無は見ない（ほかの PC のパスである）。 */
+/** その PC のクイックセッションのディレクトリ（消していないもの）。行が無ければ null。フォルダの有無は見ない（ほかの PC のパスである）。 */
 function deviceScratchRoot(db: Db, deviceId: string): string | null {
   const r = db.prepare(`select r.path from project_roots r join projects p on p.id = r.project_id
     where r.device_id = ? and r.deleted_at is null and p.deleted_at is null and p.is_scratch = 1
@@ -251,9 +251,9 @@ function deviceScratchRoot(db: Db, deviceId: string): string | null {
 }
 
 /**
- * cwd がどれかの PC のクイックセッションの置き場の下なら、前の PC の置き場の下の会話のフォルダ（resumeTarget と同じ、置き場の直下の段）を返す。
- * 置き場そのものは会話の cwd ではないので、写しの末尾の cwd が無いとき（opencode の会話、前の PC がターンを残さなかった run）でも、置き場に倒さない。
- * 前の PC のパスの形（Windows か、それ以外か）の区切りで継ぐ。置き場の下でない、名前を決められない、前の PC に置き場の行が無いときは null。
+ * cwd がどれかの PC のクイックセッションのディレクトリの下なら、前の PC のディレクトリの下の会話のフォルダ（resumeTarget と同じ、ディレクトリの直下の段）を返す。
+ * ディレクトリそのものは会話の cwd ではないので、コピーの末尾の cwd が無いとき（opencode の会話、前の PC がターンを残さなかった run）でも、ディレクトリに倒さない。
+ * 前の PC のパスの形（Windows か、それ以外か）の区切りで継ぐ。ディレクトリの下でない、名前を決められない、前の PC にディレクトリの行が無いときは null。
  */
 function prevQuickPath(db: Db, deviceId: string, cwd: string): string | null {
   const rel = relativeToAnyRoot(quickPlaces(db), cwd);
@@ -272,11 +272,11 @@ function lastBranch(db: Db, sessionId: string): string | null {
 }
 
 /**
- * 引き継ぎの事実。起こす run の直前の run がほかの PC のもの、または run が無くて会話を作ったのがほかの PC のときだけ返す。
+ * 引き継ぎの事実。起動する run の直前の run がほかの PC のもの、または run が無くて会話を作ったのがほかの PC のときだけ返す。
  * この PC で 1 度動いた後は null（直前の run がこの PC になる）。
  * 編集したファイルは event_index の編集系のツールのパスで、プロジェクトの場所からの相対にして、この PC の場所の下で有無を見る。
  * どの場所の下でもないファイルは、有無を決められないので数にだけ入れる。
- * cwd はこの PC で起こす作業ディレクトリ（resumeCwd の値）である。
+ * cwd はこの PC で起動する作業ディレクトリ（resumeCwd の値）である。
  */
 export function handoverFacts(db: Db, o: { sessionId: string; selfDeviceId: string; cwd: string }): HandoverFacts | null {
   const prev = deviceOfSession(db, o.sessionId);
@@ -307,7 +307,7 @@ export function handoverFacts(db: Db, o: { sessionId: string; selfDeviceId: stri
 
 /**
  * プロジェクトを使っている PC の数。消していない場所の行を PC ごとに数える。
- * 抜けた PC（devices の行を消したもの）は数えない。PC の行がまだ届いていない場所は数える。
+ * 抜けた PC（devices の行を消したもの）は数えない。PC の行がまだ到着していない場所は数える。
  */
 export function projectDeviceCount(db: Db, projectId: string): number {
   const r = db.prepare(`select count(distinct r.device_id) c from project_roots r
@@ -318,7 +318,7 @@ export function projectDeviceCount(db: Db, projectId: string): number {
 
 /**
  * 「この PC で再開」の確認に出すもの（ResumeHerePlanDto）。無いセッションは null。
- * replace は、手元のトランスクリプトをほかの PC の写しで置き換えるかを答える（sync/copy.ts の compareForResume）。渡さなければ null。
+ * replace は、ローカルのトランスクリプトをほかの PC のコピーで置き換えるかを答える（sync/copy.ts の compareForResume）。渡さなければ null。
  */
 export function resumeHerePlan(db: Db, selfDeviceId: string, sessionId: string, o: { replace?: (sessionId: string) => ResumeHereReplaceDto | null; now?: number } = {}): ResumeHerePlanDto | null {
   const s = db.prepare('select cwd, project_id, last_activity_at, home_device from sessions where id = ? and deleted_at is null').get(sessionId) as { cwd: string; project_id: string | null; last_activity_at: number | null; home_device: string } | undefined;
@@ -337,7 +337,7 @@ export function resumeHerePlan(db: Db, selfDeviceId: string, sessionId: string, 
 
 /**
  * ほかの PC の生きたロック（応答が途絶えたものを含む）を、確認の 1 枚に出す形にする。無ければ null。
- * 相手の run が作業中かどうかは共有の行に載らないので、生きていれば「実行中」とだけ読む。
+ * 他の PC の run が作業中かどうかは共有の行に載らないので、生きていれば「実行中」とだけ読む。
  */
 function takeoverLock(db: Db, selfDeviceId: string, sessionId: string, now: number): ResumeHerePlanDto['lock'] {
   const l = sessionLock(db, selfDeviceId, sessionId, now);

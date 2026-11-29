@@ -139,7 +139,7 @@ describe('メモリの索引の統合', () => {
     for (const p of [a, b]) expect(p.service.dto().conflicts).toBe(0);
   });
 
-  it('戻すと、合わせる前の手元の索引に戻る', async () => {
+  it('戻すと、合わせる前のローカルの索引に戻る', async () => {
     const [a, b] = await start();
     const mine = doc('# Memory', line('x'), line('y'), line('a1'));
     a.write('a1.md', 'a1'); a.write('MEMORY.md', mine);

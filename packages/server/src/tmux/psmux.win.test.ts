@@ -12,9 +12,9 @@ import { psmuxPaneOps } from './pane.ts';
 import { MuxServers } from './servers.ts';
 import { Tmux } from './tmux.ts';
 
-// Windows の psmux を相手にした確かめ。macOS と Linux、psmux の無い Windows では丸ごと飛ぶ。
+// Windows の psmux を対象にした確かめ。macOS と Linux、psmux の無い Windows では丸ごと飛ぶ。
 describe.skipIf(!PSMUX)('Tmux（実物の psmux）', () => {
-  // describe の本体は飛ばすときにも走るので、置き場を作るのは psmux があるときだけにする。
+  // describe の本体は飛ばすときにも走るので、ディレクトリを作るのは psmux があるときだけにする。
   const env = PSMUX ? psmuxTestEnv() : {};
   const tmux = new Tmux({ tmuxPath: PSMUX ?? 'psmux', socketName: psmuxNamespace(), env });
   const made: string[] = [];
@@ -31,7 +31,7 @@ describe.skipIf(!PSMUX)('Tmux（実物の psmux）', () => {
   });
 
   // 試験が利用者の psmux に触れないことの確かめ。psmux を上げたら、まずこれを見る。
-  it('置き場を分けたセッションは、利用者の置き場からは見えず、予備のサーバも残さない', async () => {
+  it('ディレクトリを分けたセッションは、利用者のディレクトリからは見えず、予備のサーバも残さない', async () => {
     start('hangar-iso', ['cmd.exe']);
     const ns = (tmux as unknown as { socketName: string }).socketName;
     const users = new Tmux({ tmuxPath: PSMUX!, socketName: ns });
@@ -88,7 +88,7 @@ describe.skipIf(!PSMUX)('Tmux（実物の psmux）', () => {
   });
 
   // psmux はセッションごとに別のサーバを立て、宛先の無い set-buffer は最後に作ったセッションのサーバに入る。
-  // 前に作ったセッションへ貼ると「no buffer」で断られていた（別の PC からの報告が、一番新しい会話にしか届かなかった）。
+  // 前に作ったセッションへ貼ると「no buffer」で断られていた（別の PC からの報告が、一番新しい会話にしか到着しなかった）。
   it('前に作ったセッションにも、複数行を貼れる', async () => {
     start('hangar-paste-old', ['cmd.exe']);
     start('hangar-paste-new', ['cmd.exe']);
@@ -119,7 +119,7 @@ describe.skipIf(!PSMUX)('Tmux（実物の psmux）', () => {
   }, 40_000);
 
   // Remote Control の URL は端末の幅で折り返す。PaneOps の captureUnwrapped と extractRemoteUrl で 1 つの URL に戻る。
-  // psmux 3.3.8 は -J を受けて 0 で終わるがつながないので、-J の画面を信じると URL が 2 行に割れたまま拾えない（以前はここで 10 秒の時間切れになった）。
+  // psmux 3.3.8 は -J を受けて 0 で終わるがつながないので、-J の画面を信じると URL が 2 行に割れたまま読み取れない（以前はここで 10 秒の時間切れになった）。
   it('幅で折り返した URL を、captureUnwrapped で読んで取り出せる', async () => {
     const url = 'https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQrStUv';
     made.push('hangar-wrap');
@@ -135,7 +135,7 @@ describe.skipIf(!PSMUX)('Tmux（実物の psmux）', () => {
     expect(tmux.hasSession('hangar-nocwd')).toBe(false);
   });
 
-  // hangar の画面の端末は、接続ごとに node-pty で attach を起こす。2 つのタブで同じセッションを開ける必要がある。
+  // hangar の画面の端末は、接続ごとに node-pty で attach を起動する。2 つのタブで同じセッションを開ける必要がある。
   it('node-pty 越しに 2 つの口からつなぎ、片方が抜けてもセッションは残る', async () => {
     // 打ち始めるのは、両方の口が画面の中身（ATT_READY）を描いてからにする。
     // psmux の attach は、画面を描く前に、外の端末へ色の問い合わせ（OSC 10/11/4 など）を書き、最大 500ms のあいだ入力を答えとして読み捨てる。
@@ -167,8 +167,8 @@ describe.skipIf(!PSMUX)('Tmux（実物の psmux）', () => {
     }
   }, 40_000);
 
-  // hangar が claude を起こすときと同じ組み立てを、psmux の上で通す。
-  it('Node の包み越しにコマンドを起こし、終了コードと HANGAR_RUN_ID を受け取る', async () => {
+  // hangar が claude を起動するときと同じ組み立てを、psmux の上で通す。
+  it('Node の包み越しにコマンドを起動し、終了コードと HANGAR_RUN_ID を受け取る', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar home 空白-'));
     const out = path.join(home, 'got.json');
     const wrapper = ensureWrapperScript(home);

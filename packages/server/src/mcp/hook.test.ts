@@ -15,7 +15,7 @@ import { createOpencodeDriver } from '../provider/opencode/driver.ts';
 
 /**
  * hook の受け口（/mcp/s/<id>/hook）。
- * hangar が起こした claude は、run の秘密だけを持っている。受け口はその秘密で開き、ほかのセッションの入口は開かない。
+ * hangar が起動した claude は、run の秘密だけを持っている。受け口はその秘密で開き、ほかのセッションの入口は開かない。
  */
 let home: string;
 let db: Db;

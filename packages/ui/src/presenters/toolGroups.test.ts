@@ -27,7 +27,7 @@ describe('本文の行のまとめ（T1）', () => {
     const sys: TranscriptItem = { kind: 'system', seq: 4, text: 's', when: '' };
     expect(groupRows([bash(1), think, bash(3), sys, bash(5)], true).map(tools)).toEqual([[1], [2], [3], [4], [5]]);
   });
-  it('サブエージェントを起こした呼び出しは、まとめずに 1 つで置く（「見る」のボタンを常に出すため）', () => {
+  it('サブエージェントを起動した呼び出しは、まとめずに 1 つで置く（「見る」のボタンを常に出すため）', () => {
     const agent = toolItem(2, 'Agent', { description: 'x' }, null, { subagent: { agentId: 'abc', label: 'x' } });
     expect(groupRows([bash(1), agent, bash(3), bash(4)], true).map(tools)).toEqual([[1], [2], [3, 4]]);
   });

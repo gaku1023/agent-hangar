@@ -7,8 +7,8 @@ import type { CodexNotification, CodexRpc } from './appServer.ts';
 /**
  * Codex の使用量の面（docs/design.md「Codex の使用量」）。
  *
- * - ChatGPT のプランの枠（5 時間と週）：hangar が起こした会話は app-server の `account/rateLimits/read`（接続したとき 1 回）と
- *   通知 `account/rateLimits/updated`（ターン中に届く疎な更新）から、hangar の外の会話は rollout の `token_count.rate_limits`（B5 の meta rate_limits）から取る。
+ * - ChatGPT のプランの枠（5 時間と週）：hangar が起動した会話は app-server の `account/rateLimits/read`（接続したとき 1 回）と
+ *   通知 `account/rateLimits/updated`（ターン中に到着する疎な更新）から、hangar の外の会話は rollout の `token_count.rate_limits`（B5 の meta rate_limits）から取る。
  * - 会話のコンテキストとトークン：`thread/tokenUsage/updated` から session_live_stats（opencode と同じ欄）へ。
  *
  * 期間は長さで決める（300 分が 5 時間、10080 分が週）。長さが無ければ primary を 5 時間、secondary を週とみなす。
@@ -94,11 +94,11 @@ export type CodexUsageRpc = Pick<CodexRpc, 'request' | 'onAny' | 'onClose' | 'is
 export type CodexUsageTarget = {
   providerSessionId: string;
   rpc: CodexUsageRpc;
-  /** 会話のモデル（thread/start の応答など、起こした側が知っているもの）。session_live_stats の model に書く。 */
+  /** 会話のモデル（thread/start の応答など、起動した側が知っているもの）。session_live_stats の model に書く。 */
   model?: string | null;
   /** この会話のアカウントの id。渡されなければ最初のアカウント。 */
   accountId?: string;
-  /** 起こしたときの CODEX_HOME（最初のアカウントは null）。accountId が無いとき、accountOfCodexHome でアカウントに引く。 */
+  /** 起動したときの CODEX_HOME（最初のアカウントは null）。accountId が無いとき、accountOfCodexHome でアカウントに引く。 */
   codexHome?: string | null;
 };
 
@@ -170,7 +170,7 @@ export function createCodexUsage(o: CodexUsageOptions): CodexUsage {
       });
       offs.set(id, [on]);
       t.rpc.onClose(() => release(id));
-      // 起こしたときの 1 回。ターンが無くても読める。読めなくても、通知で埋まる。
+      // 起動したときの 1 回。ターンが無くても読める。読めなくても、通知で埋まる。
       void t.rpc.request<{ rateLimits?: unknown; rateLimitsByLimitId?: unknown }>('account/rateLimits/read', null).then(
         (r) => {
           if (!enabled() || !isRec(r)) return;

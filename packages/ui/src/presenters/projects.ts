@@ -43,7 +43,7 @@ const SHOWN_STATUSES = ['active', 'paused', 'done'] as const;
 
 /**
  * プロジェクトの実行中と入力待ちの数。
- * ホームと同じ数え方にするため、サーバの runningCount（入力待ちを含み、起動中を含まない）は使わず、手元のセッションから数える。
+ * ホームと同じ数え方にするため、サーバの runningCount（入力待ちを含み、起動中を含まない）は使わず、ローカルのセッションから数える。
  */
 export function liveCountsOf(store: Store, projectId: string, alive: Set<string> = aliveAnywhere(store)): { running: number; waiting: number } {
   let running = 0;
@@ -59,8 +59,8 @@ export function liveCountsOf(store: Store, projectId: string, alive: Set<string>
 
 /**
  * 親フォルダの外にあるときのパス。下にあるものは null（直下でも深くても、場所は出さない）。
- * 親フォルダがまだ分からないとき（設定が届く前）は、下にあるかを言えないので、パスをそのまま返す。
- * フォルダ名は NFD で届くことがあるので、比べるときは NFC にそろえる。
+ * 親フォルダがまだ分からないとき（設定が到着する前）は、下にあるかを言えないので、パスをそのまま返す。
+ * フォルダ名は NFD で到着することがあるので、比べるときは NFC にそろえる。
  * Windows のパスは、区切りの違いと大文字小文字を同じとみなす（lib/paths.ts の isUnder）。
  */
 export function placeOutside(path: string | null, workspaceRoot: string): string | null {

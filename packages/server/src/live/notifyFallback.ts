@@ -126,7 +126,7 @@ export class NotifyFallback {
     // 終わりの後に呼ばれた notify_user（裏の作業の間など）があれば、それに任せる。
     if (this.notified.has(id)) return;
     // 読み直しの間に次のターンが始まったら、その終わりに任せる。
-    // 起動直後の短い作業中→入力待ち（返答の無い擬似のターン）が、次のターンの返答を拾って 2 つ積まないためである。
+    // 起動直後の短い作業中→入力待ち（返答の無い擬似のターン）が、次のターンの返答を検出して 2 つ積まないためである。
     if ((this.turns.get(id) ?? 0) !== turn) return;
     const reply = this.deps.lastReply(id);
     if (reply && reply.ts !== null && reply.ts >= started - START_SLACK_MS) {

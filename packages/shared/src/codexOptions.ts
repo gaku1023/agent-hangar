@@ -1,6 +1,6 @@
 /**
  * 新しいセッションで Codex を選んだときの選択肢（GET /api/codex/options）。
- * 中身は `codex debug models`（codex が持つモデルの一覧）から作る。app-server を起こさずに取れる。
+ * 中身は `codex debug models`（codex が持つモデルの一覧）から作る。app-server を起動せずに取れる。
  */
 
 /** 推論の段階 1 つ。id は起動の params.effort に入れる値（low、medium、high など）、description は codex の説明。 */
@@ -12,5 +12,5 @@ export type CodexEffortOption = { id: string; description: string };
  */
 export type CodexModelOption = { id: string; label: string; description: string; efforts: CodexEffortOption[]; defaultEffort: string | null };
 
-/** 選択肢の一式。version と verified は手元の codex の版と、確かめた範囲に入るか。fetchedAt は取った時刻（ミリ秒）。 */
+/** 選択肢の一式。version と verified はローカルの codex の版と、確かめた範囲に入るか。fetchedAt は取った時刻（ミリ秒）。 */
 export type CodexOptionsDto = { version: string | null; verified: boolean; models: CodexModelOption[]; fetchedAt: number };

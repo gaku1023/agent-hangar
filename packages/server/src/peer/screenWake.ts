@@ -6,21 +6,21 @@ import { getPeerRequest, recordPeerRequest, SCREEN_CALLER } from './outbox.ts';
 import type { ScreenLaunchDeps } from './screenLaunch.ts';
 import { versionAtLeast } from './version.ts';
 
-/** 答えを待つ長さ。過ぎたら手元で起こす。受け側は、頼みが作られてから 15 秒より古い wake を断る（peer/launchInbox.ts）。 */
+/** 答えを待つ長さ。過ぎたらローカルで再開する。受け側は、頼みが作られてから 15 秒より古い wake を断る（peer/launchInbox.ts）。 */
 export const WAKE_WAIT_MS = 20_000;
 const POLL_MS = 500;
 const SYNC_EVERY_MS = 3_000;
 
 export type ScreenWakeDeps = ScreenLaunchDeps & {
-  /** 答えを取りに行く（PeerOutbox.sync）。呼び鈴が切れていても答えを拾うため、待つ間に数秒ごとに回す。投げてよい。 */
+  /** 答えを取りに行く（PeerOutbox.sync）。常時接続が切れていても答えを取得するため、待つ間に数秒ごとに回す。投げてよい。 */
   sync(): Promise<void>;
   /** 待ち方。試験で差し替える。 */
   sleep?(ms: number): Promise<void>;
 };
 
 /**
- * 「今すぐ試す」を起こす PC。その会話の最後の run（started_at が最新）の PC が、手元でなければその PC を返す。
- * run が無い、最後が手元、PC の名前が引けないときは null（手元で起こす）。
+ * 「今すぐ試す」を再開する PC。その会話の最後の run（started_at が最新）の PC が、ローカルでなければその PC を返す。
+ * run が無い、最後がローカル、PC の名前が引けないときは null（ローカルで再開する）。
  */
 export function ownerOf(db: Db, selfId: string, sessionId: string): { deviceId: string; name: string } | null {
   const run = db.prepare('select device_id from runs where session_id = ? and deleted_at is null order by started_at desc, id desc limit 1').get(sessionId) as { device_id: string } | undefined;
@@ -30,10 +30,10 @@ export function ownerOf(db: Db, selfId: string, sessionId: string): { deviceId: 
 }
 
 /**
- * Paused の会話を、最後に動いた PC で起こすよう頼み、答えを待つ。
+ * Paused の会話を、最後に動いた PC で再開するよう頼み、答えを待つ。
  * 送る前に決まる断り（PC が引けない、黙っている、版が古い、経路が無い）は、送らずに fallback を返す。
- * 送ったあとは WAKE_WAIT_MS まで待ち、相手の答えが ok でなければ（断り、期限切れ、返事なし）fallback を返す。
- * fallback は、呼び手が手元で起こす印である。投げない。
+ * 送ったあとは WAKE_WAIT_MS まで待ち、接続先の答えが ok でなければ（断り、期限切れ、返事なし）fallback を返す。
+ * fallback は、呼び手がローカルで再開する印である。投げない。
  */
 export async function wakeOnOwner(deps: ScreenWakeDeps, sessionId: string): Promise<'woken-remote' | 'fallback'> {
   try {

@@ -4,16 +4,16 @@ import { writeFakeNodeTool } from './fake-bin.ts';
 
 /**
  * 実物の opencode の代わり（serve のふりだけ）。
- * `serve --hostname H --port P` で起こされると、`OPENCODE_SERVER_PASSWORD` を basic 認証（ユーザー名は opencode）に使う最小の HTTP を立てる。
+ * `serve --hostname H --port P` で起動されると、`OPENCODE_SERVER_PASSWORD` を basic 認証（ユーザー名は opencode）に使う最小の HTTP を立てる。
  * 認証つきの `GET /api/session/active` に 200、認証が無ければ 401、`POST /api/session/{id}/interrupt` を受ける。
  * 起動の面（materialize）のために、`POST /api/session`（ID を opencode が振る）、指示の `PUT …/instructions/entries/{key}`、
- * MCP の状態の `GET /api/mcp?location[directory]=…` も受ける。本文の `GET /api/session/{id}/message` は空の一覧を答える（写しの試験は test/fake-opencode-events.ts で行う）。MCP の一覧は、起こされたときの `OPENCODE_CONFIG_CONTENT` の `mcp.servers` から作る。
+ * MCP の状態の `GET /api/mcp?location[directory]=…` も受ける。本文の `GET /api/session/{id}/message` は空の一覧を答える（コピーの試験は test/fake-opencode-events.ts で行う）。MCP の一覧は、起動されたときの `OPENCODE_CONFIG_CONTENT` の `mcp.servers` から作る。
  * 新しいセッションの選択肢のために、`GET /api/agent`、`/api/model`、`/api/provider`（どれも `location[directory]=…` を受け、`{ location, data }` で答える）と、
  * 設定の層の配列を返す `GET /api/config` も受ける。実物の 2.1.4 と同じく、場所ごとの最初の `/api/agent` は空の一覧を返せる（agentsEmptyFirst）。
  * 設定のプロバイダーのために、`GET /api/integration`（と `/{id}`）、`POST /api/integration/{id}/connect/key`、`DELETE /api/credential/{id}`、
  * ログインの `POST …/connect/oauth`、`GET …/connect/oauth/{attempt}`、`POST …/complete`、`DELETE …/connect/oauth/{attempt}` も受ける。
  * API キーはメモリにだけ持ち（実物は opencode の DB に書く）、`GET /api/integration` の connections には載せない（実物と同じ）。
- * configFile を渡すと、その opencode.json の `providers` と `provider` のプロバイダーを、API キーの方法を持つ integration と、`/api/provider` の行として足す（実物は書き換えを見張って読み直す）。
+ * configFile を渡すと、その opencode.json の `providers` と `provider` のプロバイダーを、API キーの方法を持つ integration と、`/api/provider` の行として足す（実物は書き換えを監視して読み直す）。
  *
  * 起動から止まるまでの出来事を、1 行 1 件の JSON で logFile に書く。
  * - `start`：pid、argv、環境変数の全部、作業フォルダ（cwd）、時刻。
@@ -32,13 +32,13 @@ import { writeFakeNodeTool } from './fake-bin.ts';
  *
  * serve が受けた認証つきの要求は、logFile とは別の requestsFile に 1 行 1 件で書く（readFakeOpencodeRequests で読む）。
  * 要求の場所（directory）は、実物の 2.1.4 と同じ順で読む。`location[directory]` の問い、無ければ `x-opencode-directory` の header（URL の符号を解く）、
- * どちらも無ければ null（実物は serve の作業フォルダに寄せる）。
+ * どちらも無ければ null（実物は serve の作業フォルダに揃える）。
  *
  * 会話の記録は、実物の SQLite の代わりに dir の `store.json` に置く（import、delete、export、`GET /api/session/{id}` が同じものを見る）。
  * 実物の 2.1.4 と同じく、既にある ID への import は標準エラーに `Session already exists` を書いて何も変えずに 0 で終わり、
  * 無い `--directory` への import は `LocationNotFoundError` で 1 で終わる。
  *
- * 実物と同じく、ほかの 1 本が起動の途中（`starting` の印がある間）に起こされると、`database is locked` で落ちる。
+ * 実物と同じく、ほかの 1 本が起動の途中（`starting` の印がある間）に起動されると、`database is locked` で落ちる。
  * 待ち受けのポートが塞がっていれば、実物と同じ文で落ちる。
  */
 export type FakeOpencodeOptions = {
@@ -105,7 +105,7 @@ export type FakeOpencodeOptions = {
   exportFailStderr?: string;
   /** interrupt を受けたら、その会話を `GET /api/session/active` から外す（作業が止まって idle になったふり）。 */
   activeUntilInterrupt?: boolean;
-  /** import が `--directory` を無視して、起こされた場所を会話の場所にする（場所の確かめの試験に使う）。 */
+  /** import が `--directory` を無視して、起動された場所を会話の場所にする（場所の確かめの試験に使う）。 */
   importIgnoresDirectory?: boolean;
 };
 
@@ -290,7 +290,7 @@ const configProviders = () => {
   try {
     const raw = fs.readFileSync(OPTS.configFile, 'utf8');
     const t = raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
-    // 文字列の外のコメントと、閉じ括弧の前のカンマを除く（台本はテンプレート文字列の中なので、逆斜線を使わずに書く）。
+    // 文字列の外のコメントと、閉じ括弧の前のカンマを除く（スクリプトはテンプレート文字列の中なので、逆斜線を使わずに書く）。
     const BS = String.fromCharCode(92);
     const NL = String.fromCharCode(10);
     let text = '';

@@ -15,7 +15,7 @@ describe('空きが足りずに取得を止めた通知カード', () => {
     const a = changed(initialState(), storeOf(sync({ diskShort: short })));
     expect(a.toasts).toEqual([{ id: '1', level: 'info', message: TITLE_JA }]);
     expect(a.diskShortToasted).toBe(true);
-    // 止めている間に状態が何度届いても、二度は出さない。
+    // 止めている間に状態が何度到着しても、二度は出さない。
     const b = changed(a, storeOf(sync({ diskShort: { ...short, freeBytes: 5.5 * GB } })));
     expect(b.toasts).toHaveLength(1);
   });

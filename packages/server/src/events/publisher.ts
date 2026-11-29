@@ -22,7 +22,7 @@ import { sessionCounts } from '../sessions/counts.ts';
  * 表の変化に対応しない知らせ（トースト、run の起動と終了、索引の進み、同期の状態など）は、呼び手が `broadcast` で渡す。
  * それらも同じ列に並べて tick の終わりに渡すので、行のイベントとの前後は呼んだ順のまま保たれる。
  * 行のイベント（下の `RowEvent`）は `broadcast` では受けない。組むのはこの層だけである。
- * 行は書いていないが中身が変わった（実行中の一覧が動いた、手元だけの表を書いた）ときは、呼び手は `touchRow` でその行を名指しする。
+ * 行は書いていないが中身が変わった（実行中の一覧が動いた、ローカルだけの表を書いた）ときは、呼び手は `touchRow` でその行を名指しする。
  */
 
 /** この層だけが組む、行のイベント。 */
@@ -34,7 +34,7 @@ export type NoticeEvent = Exclude<ServerEvent, RowEvent>;
 type Ctx = { db: Db; deviceId: string; live: () => LiveSessionDto[]; configSync: () => ConfigSyncDto | null; accountName?: AccountNamer };
 
 /**
- * 配るイベントの種類。行のイベントは、種類と ID の組（鍵）で 1 つに畳む。
+ * 配るイベントの種類。行のイベントは、種類と ID の組（鍵）で 1 つにまとめる。
  * 行を読み直してイベントを組む。行が無い（消えた）ときは null を返し、何も配らない。
  */
 type Kind = (ctx: Ctx, id: string) => RowEvent | null;
@@ -80,7 +80,7 @@ const LOCAL: readonly RowOrigin[] = ['write', 'touch'];
 
 /**
  * 表からイベントへの対応。画面へ配る表を足すときは、ここへ 1 行を足す。
- * ここに無い表（run_tabs、artifact_versions、手元だけの表）の知らせは、何も配らない。
+ * ここに無い表（run_tabs、artifact_versions、ローカルだけの表）の知らせは、何も配らない。
  */
 const TABLES: Record<string, TableRule> = {
   // 依頼の行は消す会話の題名を載せる。会話が変わった（消えた）ときに、依頼のある会話だけ配り直す。
@@ -113,7 +113,7 @@ const TABLES: Record<string, TableRule> = {
     },
   },
   // ほかの PC の行が統括の系譜（様子の orchestrator_ids）を載せていれば、その会話も配り直す。role が付いてサイドバーから外れる（docs/design.md「統括」）。
-  // 自分の行は配り直さない。手元の設定で印はもう付いている。系譜から落ちた id は配り直さない（前の統括の会話は隠したままでよい）。
+  // 自分の行は配り直さない。この PC の設定で印はもう付いている。系譜から落ちた id は配り直さない（前の統括の会話は隠したままでよい）。
   devices: {
     to: (c, ctx) => {
       const out: Target[] = [['devices', '']];
@@ -257,7 +257,7 @@ export class Publisher {
 
   /**
    * 会話の行が変わった。件数の集計を数え直して配る。
-   * 画面は手元に無い行の前の状態を知らないので、件数を自分で足し引きできない。だからサーバが数え直して配る。
+   * 画面はこの PC に無い行の前の状態を知らないので、件数を自分で足し引きできない。だからサーバが数え直して配る。
    * 続けて変わるときは、COUNTS_INTERVAL_MS に 1 回までに間引き、間の変化は最後にまとめて 1 回配る。
    */
   private countsChanged(): void {

@@ -160,14 +160,14 @@ describe('リリースノート', () => {
   ];
   const withNotes = (phase: UpdatePhase, over: Partial<UpdateState> = {}) => up(phase, { notes: bundled, seenNotes: '1.4.2', ...over });
 
-  it('新しいバージョンの通知カードに、目録のノートの注意と要点を 3 つまで載せ、ノートを読むで設定の「Hangar について」の節へ移す', () => {
+  it('新しいバージョンの通知カードに、一覧のノートの注意と要点を 3 つまで載せ、ノートを読むで設定の「Hangar について」の節へ移す', () => {
     const c = presentUpdateCard(storeOf(withNotes({ kind: 'available', version: '1.5.0' }, { foundNotes: { version: '1.5.0', text: NOTE_150 } })))!;
     expect(c.before).toBe('すべての PC を 1.5.0 に上げてください。');
     expect(c.points).toEqual(['一つ目', '二つ目', '三つ目']);
     expect(c.actions[0]).toEqual({ label: 'ノートを読む', action: { type: 'nav.go', to: { name: 'settings', at: 'about' } }, primary: false, link: true });
   });
 
-  it('目録にノートが無ければ、注意も要点もノートを読むも出さない', () => {
+  it('一覧にノートが無ければ、注意も要点もノートを読むも出さない', () => {
     const c = presentUpdateCard(storeOf(withNotes({ kind: 'available', version: '1.5.0' })))!;
     expect(c).toMatchObject({ before: null, points: [] });
     expect(c.actions.map((a) => a.label)).toEqual(['ダウンロードしてインストール', 'あとで']);

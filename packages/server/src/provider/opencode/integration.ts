@@ -12,17 +12,17 @@ import type { ServeInfo } from './serve/manager.ts';
  * API キーは opencode の integration に渡すだけで、hangar はファイル、DB、ログ、応答のどこにも書かない（opencode が自分の DB に保存する）。
  * `GET /api/credential` は API キーの値を返すので呼ばない。接続の記録は `/api/integration` の connections（値を含まない）から読む。
  * OpenAI 互換のサーバーとモデル ID の追加は、利用者の opencode.json に書く（configFile.ts。書く前にバックアップする）。
- * 問い合わせには専用の serve を 1 本起こし、使い終えて間が空いたら止める（ログインの途中の状態は serve のメモリにあるので、毎回は止めない）。
+ * 問い合わせには専用の serve を 1 本起動し、使い終えて間が空いたら止める（ログインの途中の状態は serve のメモリにあるので、毎回は止めない）。
  */
 
-/** 設定のプロバイダーの面のためだけに起こす serve の鍵。hangar の会話の ID とは重ならない綴りにする。 */
+/** 設定のプロバイダーの面のためだけに起動する serve の鍵。hangar の会話の ID とは重ならない綴りにする。 */
 export const PROVIDERS_SERVE_KEY = ':providers';
 /** OpenAI 互換のサーバーを足すときの opencode の package（2.1.4 の LM Studio と同じもの）。 */
 export const OPENAI_COMPATIBLE_PACKAGE = '@opencode/ai/providers/openai-compatible';
 
 /** 使い終えてから serve を止めるまでの間。 */
 const IDLE_MS = 60_000;
-/** opencode.json に足したプロバイダーが integration に現れるまで待つ長さ（opencode は書き換えを見張って読み直す）。 */
+/** opencode.json に足したプロバイダーが integration に現れるまで待つ長さ（opencode は書き換えを監視して読み直す）。 */
 const APPEAR_MS = 10_000;
 /** /v1/models を聞く時間の上限。 */
 const MODELS_TIMEOUT_MS = 10_000;
@@ -131,7 +131,7 @@ export class OpencodeProvidersService {
       const inConfig = configProviders(this.deps.configFile).find((p) => p.id === id);
       if (inConfig) {
         this.editConfig((t) => removeJsoncPath(t, [inConfig.legacy ? 'provider' : 'providers', id]));
-        // opencode は書き換えを見張って読み直すが、すぐではない。消えたのを見てから一覧を返す。
+        // opencode は書き換えを監視して読み直すが、すぐではない。消えたのを見てから一覧を返す。
         await this.waitRows(c, (rows) => !rows.some((r) => r.id === id));
       }
       this.changed();

@@ -22,7 +22,7 @@ describe('parseJobs', () => {
 });
 
 describe('realProcOpsWith', () => {
-  // 偽の claude は sh で書く。Windows の .cmd は spawnSync で直に起こせないので飛ばす。
+  // 偽の claude は sh で書く。Windows の .cmd は spawnSync で直に起動できないので飛ばす。
   posixIt('agents --json の形が違えば、読まずにずれとして知らせる', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-procs-'));
     try {
@@ -34,7 +34,7 @@ describe('realProcOpsWith', () => {
   });
   // バックグラウンドのセッションが多いと、agents --json はパイプの容量（8KB〜16KB）を越える。
   // claude はパイプへ非同期に書いて書き切る前に終わるので、パイプで読むと JSON が途中で切れ、1 件も拾えなくなる。
-  posixIt('agents --json がパイプの容量を越えても、最後まで読んで全部拾う', () => {
+  posixIt('agents --json がパイプの容量を越えても、最後まで読んで全部取得する', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-procs-'));
     try {
       const rows = Array.from({ length: 500 }, (_, i) => ({ id: `job${i}`, cwd: `/work/project-${i}`, kind: 'background', sessionId: `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`, state: 'done' }));
@@ -71,7 +71,7 @@ describe('parseProcStart', () => {
 describe('realProcOps', () => {
   // 起動時刻の読み取りは、締め切りで止められて聞き直すと最悪 20 秒かかる。その後に止めて、もう 1 回読むので、既定の 20 秒では足りない。
   it('起動時刻を読み、止めて終わるまで待つ', async () => {
-    // 起動時刻は秒に切り下げて返るので、起こす前の時刻も秒に切り下げて比べる。
+    // 起動時刻は秒に切り下げて返るので、起動する前の時刻も秒に切り下げて比べる。
     const before = Math.floor(Date.now() / 1000) * 1000;
     // sleep は Windows に無いので、どの OS にもある Node を待たせる。
     const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore' });
@@ -84,8 +84,8 @@ describe('realProcOps', () => {
       expect(started, started === null ? `直後の聞き直し: ${JSON.stringify(probeStartTime(pid))}` : undefined).not.toBeNull();
       // macOS と Linux は ps の lstart、Windows は 100 ナノ秒単位の整数。
       expect(started).toMatch(process.platform === 'win32' ? /^\d{17,19}$/ : /^\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4}$/);
-      // 読み取りは UTC で行う。手元の時刻帯で読むと、時刻帯の分だけずれる。
-      // 起こす前から読み終わるまでの間に収まることを見る。読み取りにかかった時間に左右されないよう、今の時刻との差では比べない。
+      // 読み取りは UTC で行う。ローカルの時刻帯で読むと、時刻帯の分だけずれる。
+      // 起動する前から読み終わるまでの間に収まることを見る。読み取りにかかった時間に左右されないよう、今の時刻との差では比べない。
       // ps の lstart は起動からの経過で求めるので、壁時計と数秒ずれることがある。その分の幅を持たせる。
       const at = parseProcStart(started!)!;
       expect(at).toBeGreaterThanOrEqual(before - 5000);

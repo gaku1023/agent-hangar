@@ -31,14 +31,14 @@ import { transcriptOlder, transcriptTurns } from './tail.ts';
 import { PeerQueue, type TurnState } from './queue.ts';
 
 /**
- * この PC で動く Claude Code の会話に、ほかの PC からの頼み（呼び鈴の chat の問い合わせ）を受けて答える。
+ * この PC で動く Claude Code の会話に、ほかの PC からの頼み（常時接続の chat の問い合わせ）を受けて答える。
  *
  * 流れ。
  * 頼みの封を開く（開けなければ答えない）、期限と大きさを見る、会話を見つける、op ごとに処理して、封じた答えを返す。
  * 開けた頼みには、断りも含めて必ず 1 つ答える。
  * 同じ askId の再送には、同じ答えを返し、効果は 1 回にする。
  *
- * 頼みは、ほかの PC からは呼び鈴の chat の枠（handle）で、スマホからは phone-chat の枠を mobile/chatHost.ts が開いて（handleRequest）届く。
+ * 頼みは、ほかの PC からは常時接続の chat の枠（handle）で、スマホからは phone-chat の枠を mobile/chatHost.ts が開いて（handleRequest）到着する。
  * どちらも同じ op の処理を通る。入り切りの設定は送り主の種類（pc か phone）ごとに読む（deps.acceptFrom）。
  *
  * 断る順番。
@@ -49,19 +49,19 @@ import { PeerQueue, type TurnState } from './queue.ts';
  * op の道。
  * - tail：hostView.ts の長いポーリング。
  * - send、resume-send：hostSend.ts。
- *   預かり（queue.ts）を通す。
+ *   キュー（queue.ts）を通す。
  * - answer：画面の確認が頼みの確認と同じと確かめて打つ（answer.ts）。
  *   答えた PC を覚え、tail の確認に「answered」を足す。
  * - interrupt：走っているターンに Escape を打つ（answer.ts）。
- * - cancel：預かりの送り主だけが取り消せる。
+ * - cancel：キューの送り主だけが取り消せる。
  * - files：スマホの files と同じ本体。
  * - commands：新しいセッションの欄と同じ `/` の候補（fitCommands で上限に収める）。
  * - switch-account：同じ名前のアカウントで再開し直す（deps.switchAccount、RunManager.switchAccount と同じ道）。
  *
  * 画面への知らせ（emit）。
- * 預かりが変わるたびに peerChat.queue、渡したときに peerChat.delivered を出す。
- * 預かりは会話の ID（sessionId）で持つ。
- * run が替わっても（再開）、同じ会話の預かりが続く。
+ * キューが変わるたびに peerChat.queue、渡したときに peerChat.delivered を出す。
+ * キューは会話の ID（sessionId）で持つ。
+ * run が替わっても（再開）、同じ会話のキューが続く。
  */
 
 /**
@@ -70,7 +70,7 @@ import { PeerQueue, type TurnState } from './queue.ts';
  * 期限を過ぎた再送は、覚えが無くても expired で断られるので、時計のずれの幅までは延ばさない。
  * 実行の覚えが上限に達したら、その頼み主の新しい頼みを rate で断る（生きている覚えを追い出して、再送を通さないため）。
  * 上限は、Worker が 1 分に通す回数（120）を、期限までの 65 秒ほどの寿命で保てる数にする（120 回 × 65 秒 ÷ 60 秒 = 130）。
- * 読むだけの頼み（tail、files）は、SEEN_READ_KEEP_MS だけ覚える。見張りは 2 秒おきに頼むので、忙しい会話が覚えを埋めない。
+ * 読むだけの頼み（tail、files）は、SEEN_READ_KEEP_MS だけ覚える。監視は 2 秒おきに頼むので、忙しい会話が覚えを埋めない。
  * 断りの覚え（答えが小さい）は、別の上限を持つ。
  */
 const SEEN_PER_SENDER = 160;
@@ -103,7 +103,7 @@ const SEEN_REFUSALS_PER_SENDER = 512;
 
 export type PeerChatHost = {
   /**
-   * 呼び鈴の chat の枠に答える。
+   * 常時接続の chat の枠に答える。
    * 開けない頼みは null（答えない）。
    * 投げない。
    */
@@ -116,25 +116,25 @@ export type PeerChatHost = {
   handleRequest(sender: PeerChatSender, id: string, open: () => Promise<PeerChatRequest | null>, seal: (reply: PeerChatReply) => Promise<string>): Promise<string | null>;
   /**
    * 会話の状態が変わった。
-   * 待っている tail を起こす。
+   * 待っている tail を再開させる。
    * sessionId を省けば全部。
    */
   poke(sessionId?: string): void;
   /**
    * 会話のターンが変わった（登録の状態の変化）。
-   * 預かりが渡せるか確かめ、待っている tail を起こす。
+   * キューが渡せるか確かめ、待っている tail を再開させる。
    */
   turnChanged(): void;
   /**
    * 会話が消えた。
-   * 預かりを捨て、送り主に session-unknown を知らせる。
+   * キューを捨て、送り主に session-unknown を知らせる。
    */
   dropSession(sessionId: string): void;
-  /** 全部の会話の、いまの預かり（会話の id ごと）。画面を開き直したときの最初の状態に使う。 */
+  /** 全部の会話の、いまのキュー（会話の id ごと）。画面を開き直したときの最初の状態に使う。 */
   queued(): Record<string, PeerChatQueued[]>;
   /**
-   * この PC のバナーの「中断して渡す」。走っているターンに Escape を打ち、先頭の預かりをターンを待たずに渡す。
-   * 預かりが無ければ queue-expired、確認が出ていれば ask-mismatch で断る。
+   * この PC のバナーの「中断して渡す」。走っているターンに Escape を打ち、先頭のキューをターンを待たずに渡す。
+   * キューが無ければ queue-expired、確認が出ていれば ask-mismatch で断る。
    */
   rush(sessionId: string): Promise<PeerChatReply>;
   /**
@@ -156,7 +156,7 @@ export type PeerChatLocal = {
 const refuse = (reason: Extract<PeerChatReply, { ok: false }>['reason']): PeerChatReply => ({ ok: false, reason });
 /**
  * 送り主の種類の設定（peerChatAcceptFromPeers か phoneChatAccept）が切れていると断る op。
- * cancel は入れない（送り主が自分の預かりを取り戻すだけで、この PC の入力には触れない。
+ * cancel は入れない（送り主が自分のキューを取り戻すだけで、この PC の入力には触れない。
  * 設定を切ったあとも、預けた文を取り戻せるようにする）。
  */
 const SENDING: ReadonlySet<PeerChatRequest['op']['t']> = new Set(['send', 'answer', 'interrupt', 'resume-send', 'rush', 'switch-account']);
@@ -179,16 +179,16 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
   };
   const pathsByQueue = new Map<string, string[]>();
   /**
-   * 次に預かる文の画像のパス。
-   * newId が預かりの ID と結び付ける（add の中で同期に呼ばれる）。
+   * 次にキューに入れる文の画像のパス。
+   * newId がキューの ID と結び付ける（add の中で同期に呼ばれる）。
    */
   const staged: { paths: string[] | null } = { paths: null };
   const newId = deps.newId ?? randomUUID;
   const active = new Set<string>();
   /**
-   * スマホの送り主の ID。スマホの入口から頼みが届いたときに覚える。
+   * スマホの送り主の ID。スマホの入口から頼みが到着したときに覚える。
    * 送り主の ID は Worker が端末トークンで決めるので、PC の ID とスマホの ID は重ならず、頼みの中身では名乗れない。
-   * 預かりを渡す直前の確かめ（deliver）と預かりの見直し（accepting）が、送り主の種類を引くのに使う。
+   * キューを渡す直前の確かめ（deliver）とキューの見直し（accepting）が、送り主の種類を引くのに使う。
    */
   const phones = new Set<string>();
   const acceptsSender = (fromId: string): boolean => deps.acceptFrom(phones.has(fromId) ? 'phone' : 'pc');
@@ -201,7 +201,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
       const cap = await paneOf(sessionId)?.captureStyled();
       return cap != null && inputEmptyOf(deps, sessionId, cap);
     },
-    // 貼る直前にもう一度、入力欄が空であることを確かめる（人が打ち始めたら渡さず、預かりに戻す）。
+    // 貼る直前にもう一度、入力欄が空であることを確かめる（人が打ち始めたら渡さず、キューに戻す）。
     deliver: async (sessionId, text, _images, queueId, fromId) => {
       // 預けたあとに送り主の種類の設定が切れたら、渡さない（次の確認で捨てて、送り主に文を返す）。
       if (!acceptsSender(fromId)) return false;
@@ -239,14 +239,14 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     tail: { readTranscript: deps.readTranscript, ...(deps.source ? { source: deps.source } : {}), ...(deps.cache ? { cache: deps.cache } : {}) },
     queued: (sessionId) => queue.list(sessionId),
     self: () => ({ deviceId: deps.deviceId, deviceName: deps.deviceName(deps.deviceId) }),
-    // 起動ごとに替わる印。預かりはメモリだけなので、再起動を見る側に知らせる。
+    // 起動ごとに替わる印。キューはメモリだけなので、再起動を見る側に知らせる。
     hostId: randomUUID(),
     ...(deps.hookDecisions ? { hookAsk: (sessionId: string) => { const d = deps.hookDecisions!.peek(sessionId); return d ? pendingAskFromHook(d, deps.session(sessionId)?.permission?.description ?? null) : null; } } : {}),
   });
 
   const answerer = createPeerAnswerer({
     pane: (sessionId): AnswerPane | null => paneOf(sessionId),
-    // ファイルの道具の確認は cwd からの相対のパスを出すので、cwd で絶対にして突き合わせる。
+    // ファイルのツールの確認は cwd からの相対のパスを出すので、cwd で絶対にして突き合わせる。
     cwd: (sessionId) => deps.session(sessionId)?.cwd || null,
     now: deps.now,
     ...(deps.hookDecisions ? { hook: { decide: (runId: string, ask: PeerChatAsk, choice: HookChoice) => deps.hookDecisions!.decide(runId, ask, choice), delivered: (id: string) => deps.hookDecisions!.isDelivered(id), withdraw: (id: string) => { deps.hookDecisions!.withdraw(id); } } } : {}),
@@ -279,7 +279,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     const paths = pathsByQueue.get(queueId);
     pathsByQueue.delete(queueId);
     // 渡した画像は、Claude が読むので残す。
-    // 渡さずに消えた預かりの画像だけ片付ける。
+    // 渡さずに消えたキューの画像だけ片付ける。
     if (remove) for (const f of paths ?? []) { try { fs.unlinkSync(f); } catch { /* 無ければよい */ } }
   };
 
@@ -307,8 +307,8 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
   const sendDeps: SendDeps = { deps, queue, view, staged, pathsByQueue };
 
   /**
-   * 中断して渡す。by を渡せばその預かり（送った PC だけ）、省けば先頭（この PC のバナー）。
-   * 預かりを確かめてから Escape を打ち、少し待ってから急がせる。先に急がせると、Escape の前に文を貼ってしまう。
+   * 中断して渡す。by を渡せばそのキュー（送った PC だけ）、省けば先頭（この PC のバナー）。
+   * キューを確かめてから Escape を打ち、少し待ってから急がせる。先に急がせると、Escape の前に文を貼ってしまう。
    * 確認が出ているとき（Escape が断りになる）は ask-mismatch で断り、何も打たない。
    */
   async function rush(sessionId: string, by?: { queueId: string; byDeviceId: string }): Promise<PeerChatReply> {
@@ -342,7 +342,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
 
   /** ほかの PC からの答えと、この PC の中からの答え（local.answer）が通る道。 */
   async function answerCurrent(sessionId: string, from: PeerChatDevice, askId: string, keys: string[], text: string | undefined): Promise<AnswerResult> {
-    // 手元で答えた確認が、まだ tail に見られていなくても、記録にしてから見る。
+    // この PC で答えた確認が、まだ tail に見られていなくても、記録にしてから見る。
     view.observe(sessionId);
     // 同じ確認に先に答えた PC があれば、画面を見るまでもなく断る（確認が閉じた後に遅れて来た答えも）。
     if (view.answeredAsk(sessionId, askId)) return { ok: false, reason: 'already-answered' };
@@ -353,7 +353,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     if (current.askId !== askId && view.answeredAsk(sessionId, current.askId)) return { ok: false, reason: 'already-answered' };
     const asked = view.askItem(sessionId, current.askId);
     const provider = deps.session(sessionId)?.provider;
-    // Codex と opencode は確認の口（API）を先に使い、届かなければ画面の道へ（agentAsk.ts）。Claude は今のまま（hook → 画面）。
+    // Codex と opencode は確認の口（API）を先に使い、到着しなければ画面の道へ（agentAsk.ts）。Claude は今のまま（hook → 画面）。
     const r = provider && provider !== 'claude-code' && agentAsks?.handles(provider)
       ? await agentAnswer(sessionId, provider, current, keys, text)
       : await answerer.answerAsk(sessionId, current, keys, text);
@@ -368,7 +368,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     return r.ok ? { ok: true } : refuse(r.reason);
   }
 
-  /** この PC が持ち主の、host が受ける provider の会話か（dispatch の断りと同じ条件。入り切りの設定は見ない）。 */
+  /** この PC が所有者の、host が受ける provider の会話か（dispatch の断りと同じ条件。入り切りの設定は見ない）。 */
   const ownedHere = (sessionId: string): boolean => {
     const session = deps.session(sessionId);
     return !!session && peerChatAgent(session.provider) && !session.lock && !session.newerElsewhere && !session.remoteOnly && !session.takenOver;
@@ -392,7 +392,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     const session = deps.session(sessionId);
     if (!session) return refuse('session-unknown');
     if (!peerChatAgent(session.provider)) return refuse('not-claude');
-    // この PC が会話の持ち主でなければ（ほかの PC で動いている、続きが新しい、本文が無い、引き継がれた）、手元の古い写しを見せも動かしもしない。
+    // この PC が会話の所有者でなければ（ほかの PC で動いている、続きが新しい、本文が無い、引き継がれた）、この PC の古いコピーを見せも動かしもしない。
     if (session.lock || session.newerElsewhere || session.remoteOnly || session.takenOver) return refuse(op.t === 'resume-send' || op.t === 'switch-account' ? 'resume-failed' : 'session-unknown');
     if (SENDING.has(op.t) && !deps.acceptFrom(sender.kind)) return refuse('refused-by-setting');
     // スマホからは、まず文だけを受ける（画像は、受信箱の素の caps に印を載せてから足す）。
@@ -418,9 +418,9 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
       }
       case 'cancel': {
         const r = queue.cancel(op.queueId, fromId);
-        // 無い（渡した、捨てた）、ほかの PC の預かり、渡している最中は、どれも取り消せない。
-        // ほかの PC の預かりの有無は教えない。
-        // どれも queue-expired で返す（もう渡した、または預かりに無い）。already-answered は確認の答えの断りで、取り消しには合わない。
+        // 無い（渡した、捨てた）、ほかの PC のキュー、渡している最中は、どれも取り消せない。
+        // ほかの PC のキューの有無は教えない。
+        // どれも queue-expired で返す（もう渡した、またはキューに無い）。already-answered は確認の答えの断りで、取り消しには合わない。
         return r.ok ? { ok: true } : refuse('queue-expired');
       }
       case 'rush':
@@ -482,7 +482,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     for (const [k, v] of seen) if (t > v.until) seen.delete(k);
     const hit = seen.get(key);
     if (hit) return hit.reply;
-    // 覚えは期限の少し先まで残す（期限を過ぎた再送は expired で断られる）。時計のずれの幅までは延ばさない（延ばすと、忙しい見張りの覚えが上限を埋める）。
+    // 覚えは期限の少し先まで残す（期限を過ぎた再送は expired で断られる）。時計のずれの幅までは延ばさない（延ばすと、忙しい監視の覚えが上限を埋める）。
     // 読むだけの頼み（tail、files）は、再送されても害が無いので、短い間だけ覚える。
     const keep = req.expiresAt + SEEN_MARGIN_MS;
     const until = req.op.t === 'tail' || req.op.t === 'files' || req.op.t === 'commands' || req.op.t === 'older' || req.op.t === 'turns' ? Math.min(keep, t + SEEN_READ_KEEP_MS) : keep;

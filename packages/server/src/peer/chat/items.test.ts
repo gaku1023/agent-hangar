@@ -16,13 +16,13 @@ describe('items', () => {
     expect(items.map((i) => i.uuid)).toEqual(['s1', 's1:1', 's1:2']);
   });
 
-  it('結果の来ていない道具とその後ろは出さず、waiting に残す', () => {
+  it('結果の来ていないツールとその後ろは出さず、waiting に残す', () => {
     const { items, waiting } = settle(buildScan([row('s1', [asst(1, 'a')]), row('s2', [call(2, 't1')]), row('s3', [asst(3, 'later')])]));
     expect(items.map((i) => i.uuid)).toEqual(['s1']);
     expect(waiting.map((w) => w.toolId)).toEqual(['t1']);
   });
 
-  it('利用者の行が続くと、開いた道具を ok:false で閉じる', () => {
+  it('利用者の行が続くと、開いたツールを ok:false で閉じる', () => {
     const items = itemsOf([row('s1', [call(1, 't1')]), row('s2', [user(2, 'stop')], true)]);
     expect(items.map((i) => [i.kind, i.tool?.ok])).toEqual([['tool', false], ['user', undefined]]);
   });

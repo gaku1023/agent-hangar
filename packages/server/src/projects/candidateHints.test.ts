@@ -76,7 +76,7 @@ describe('candidateNotes（候補の注記の符号）', () => {
   });
   it('Windows で OneDrive がデスクトップとダウンロードを握っているときは、OneDrive の下のものも直下とみなす（2026-10-15）', () => {
     const od = (p: string, env: Record<string, string | undefined> = {}) => candidateNotes(c(p), { homeDir: WIN_HOME, now: NOW, env });
-    // 環境変数の置き場の下。
+    // 環境変数のディレクトリの下。
     expect(od('C:\\Users\\Taro\\OneDrive\\Desktop\\週報', { OneDrive: 'C:\\Users\\Taro\\OneDrive' })).toEqual(['desktop-direct']);
     expect(od('D:\\Sync\\Desktop', { OneDriveConsumer: 'd:\\sync\\' })).toEqual(['desktop-direct']);
     expect(od('C:\\Users\\Taro\\OneDrive - Contoso\\Downloads\\x', { OneDriveCommercial: 'C:\\Users\\Taro\\OneDrive - Contoso' })).toEqual(['downloads-direct']);

@@ -71,7 +71,7 @@ afterEach(() => { vi.useRealTimers(); for (const p of pcs) p.db.close(); fs.rmSy
 const hooks = (command: string): string => JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command }] }] } });
 
 describe('設定の同期の知らせ', () => {
-  it('confirm の項目が新しく届くと、その件数で 1 回呼ぶ', async () => {
+  it('confirm の項目が新しく到着すると、その件数で 1 回呼ぶ', async () => {
     const a = pc('dev-a'); const b = pc('dev-b'); addDevices();
     a.write('settings.json', hooks('echo hi'));
     await sync(a, b);
@@ -121,7 +121,7 @@ describe('設定の同期の知らせ', () => {
     fs.writeFileSync(path.join(b.home, 'backups'), 'not a dir');
     await sync(a, b);
     expect(b.attention).toEqual([{ asks: 0, conflicts: 0, autoFailed: true }]);
-    // 間を置く前の受け取りは試し直さず、at も変わらない。
+    // 間を置く前の受け取りは再試行せず、at も変わらない。
     await b.service.receive();
     expect(b.attention).toHaveLength(1);
     // 間を置いて、また失敗すると at が変わる。

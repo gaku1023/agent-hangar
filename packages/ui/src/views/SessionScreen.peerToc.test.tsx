@@ -56,13 +56,13 @@ describe('セッション画面: ほかの PC の会話の右の欄（目次）'
     expect(now.parentElement).toBe(toc.parentElement);
   });
 
-  it('turnCount が無い（古い相手）ときは目次もカードも無く、右の欄を出さない', () => {
+  it('turnCount が無い（古い接続先）ときは目次もカードも無く、右の欄を出さない', () => {
     const { container } = screenOf({ card: null, turnCount: null });
     expect(container.querySelector('.toc-slot')).toBeNull();
     expect(container.querySelector('.c-body')).toHaveAttribute('data-toc', 'none');
   });
 
-  it('目次の行を押すと、その項目の uuid で跳ぶ頼みを出す（手元の turn.open は出さない）', () => {
+  it('目次の行を押すと、その項目の uuid で跳ぶ頼みを出す（この PC の turn.open は出さない）', () => {
     const { actions } = screenOf({ card: null, turnCount: 2, turnsLoaded: true, turns });
     fireEvent.click(screen.getByRole('button', { name: /指示 u1/ }));
     expect(actions).toContainEqual({ type: 'peerChat.jump', sessionId: 's1', uuid: 'u1' });

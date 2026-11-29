@@ -34,7 +34,7 @@ beforeEach(() => {
 afterEach(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 describe('resolveViewTarget', () => {
-  it('ほかの PC で動いている会話は、その PC を相手にする。版と名前を様子の欄から引く', () => {
+  it('ほかの PC で動いている会話は、その PC を接続先にする。版と名前を様子の欄から引く', () => {
     run('r1', PEER, 1_000, false);
     expect(resolveViewTarget(db, ME, sid, NOW)).toEqual({ ok: true, target: { deviceId: PEER, deviceName: 'Mac', hangarVersion: '1.2.3', outdated: false } });
   });
@@ -44,14 +44,14 @@ describe('resolveViewTarget', () => {
     expect(resolveViewTarget(db, ME, sid, NOW)).toEqual({ ok: false, reason: 'not-remote' });
   });
 
-  it('動いていなければ、最後の run の PC を相手にする。最後がこの PC なら not-remote', () => {
+  it('動いていなければ、最後の run の PC を接続先にする。最後がこの PC なら not-remote', () => {
     run('r1', PEER, 1_000, true);
     expect(resolveViewTarget(db, ME, sid, NOW)).toMatchObject({ ok: true, target: { deviceId: PEER } });
     run('r2', ME, 2_000, true);
     expect(resolveViewTarget(db, ME, sid, NOW)).toEqual({ ok: false, reason: 'not-remote' });
   });
 
-  it('run が無くても、ほかの PC から降ろした本文の写しがあれば、その PC を相手にする。自分の本文だけなら not-remote', () => {
+  it('run が無くても、ほかの PC からダウンロードした本文のコピーがあれば、その PC を接続先にする。自分の本文だけなら not-remote', () => {
     expect(resolveViewTarget(db, ME, sid, NOW)).toEqual({ ok: false, reason: 'not-remote' });
     file('/own.jsonl', null);
     expect(resolveViewTarget(db, ME, sid, NOW)).toEqual({ ok: false, reason: 'not-remote' });
@@ -72,19 +72,19 @@ describe('resolveViewTarget', () => {
     expect(resolveViewTarget(db, ME, 'nope', NOW)).toEqual({ ok: false, reason: 'session-unknown' });
   });
 
-  it.each(['codex', 'opencode'] as const)('%s の会話は、相手が peer_chat_agents にその provider を載せているときだけ peer chat に入る。欄が無い古い相手は not-remote', (provider) => {
+  it.each(['codex', 'opencode'] as const)('%s の会話は、接続先が peer_chat_agents にその provider を載せているときだけ peer chat に入る。欄が無い古い接続先は not-remote', (provider) => {
     const other = ensureSession(db, `x-${provider}`, '/w', PEER, provider);
     upsertShared(db, 'runs', { id: `rr-${provider}`, session_id: other, device_id: PEER, kind: 'start', tmux_name: 't', pid: null, launch_params: '{}', started_at: 1_000, ended_at: null, end_reason: null, heartbeat_at: NOW }, PEER);
-    // 欄が無い相手（今の status）
+    // 欄が無い接続先（今の status）
     expect(resolveViewTarget(db, ME, other, NOW)).toEqual({ ok: false, reason: 'not-remote' });
-    // 別の provider だけを名乗る相手
+    // 別の provider だけを名乗る接続先
     upsertShared(db, 'devices', { id: PEER, name: 'Mac', platform: 'darwin', last_seen_at: NOW, status: JSON.stringify({ ...status, peer_chat_agents: ['claude-code', provider === 'codex' ? 'opencode' : 'codex'] }) }, PEER);
     expect(resolveViewTarget(db, ME, other, NOW)).toEqual({ ok: false, reason: 'not-remote' });
     upsertShared(db, 'devices', { id: PEER, name: 'Mac', platform: 'darwin', last_seen_at: NOW, status: JSON.stringify({ ...status, peer_chat_agents: ['claude-code', 'codex', 'opencode'] }) }, PEER);
     expect(resolveViewTarget(db, ME, other, NOW)).toMatchObject({ ok: true, target: { deviceId: PEER } });
   });
 
-  it('Claude の会話は、peer_chat_agents が無い相手でも peer chat に入る', () => {
+  it('Claude の会話は、peer_chat_agents が無い接続先でも peer chat に入る', () => {
     run('r1', PEER, 1_000, false);
     expect(resolveViewTarget(db, ME, sid, NOW)).toMatchObject({ ok: true });
   });
@@ -93,7 +93,7 @@ describe('resolveViewTarget', () => {
 describe('localCursorOf', () => {
   const line = (uuid: string, text: string) => JSON.stringify({ uuid, type: 'user', isSidechain: false, timestamp: '2026-01-01T00:00:00.000Z', message: { role: 'user', content: text } });
 
-  it('降ろした写しの最後の項目の uuid を返す（自分の本文より新しい写しも使う）', () => {
+  it('ダウンロードしたコピーの最後の項目の uuid を返す（自分の本文より新しいコピーも使う）', () => {
     const p = path.join(dir, 'copy.jsonl');
     fs.writeFileSync(p, `${line('11111111-1111-4111-8111-111111111111', 'a')}\n${line('22222222-2222-4222-8222-222222222222', 'b')}\n`);
     file(p, PEER, 5);
@@ -110,7 +110,7 @@ describe('localCursorOf', () => {
     }
   });
 
-  it('写しが無い、読めない、空なら null', () => {
+  it('コピーが無い、読めない、空なら null', () => {
     expect(localCursorOf(db, sid)).toBeNull();
     file(path.join(dir, 'missing.jsonl'), PEER, 5);
     expect(localCursorOf(db, sid)).toBeNull();

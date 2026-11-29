@@ -102,7 +102,7 @@ describe('右の「届いたもの」', () => {
     const p = presentInbox(storeOf(dto({ history: [batch({ undone: ['file:skills/a', 'file:skills/b'] })] }), settings(), {}, { canRestoreHistory: true }), NOW, t);
     expect(p.history[0]!.canUndoBatch).toBe(false);
   });
-  it('確認は届いた項目の承認待ちから、競合は競合の一覧から取る。件数はサーバの値を使う', () => {
+  it('確認は到着した項目の承認待ちから、競合は競合の一覧から取る。件数はサーバの値を使う', () => {
     const inbox = { items: [{ id: 'settings:hooks', kind: 'claude-hooks' as const, label: 'PreToolUse', op: 'create' as const, fromDeviceId: 'm', fromDevice: 'MacBook', size: 1, marks: [], head: '', held: null, needsApproval: true }, { id: 'file:x', kind: 'skills' as const, label: 'x', op: 'create' as const, fromDeviceId: 'm', fromDevice: 'MacBook', size: 1, marks: [], head: '', held: null, needsApproval: false }], approval: 'each' as const };
     const conflicts = [{ id: 'file:keybindings.json', kind: 'keybindings' as const, label: 'keybindings.json', marks: [], local: { at: 1, deviceName: 'ここ' }, remote: { at: 2, deviceName: 'MacBook' }, diff: [] }];
     const p = presentInbox(storeOf(dto({ askCount: 1, conflicts: 1 }), settings(), { inbox, conflicts: conflicts as unknown as ConfigDetail['conflicts'] }), NOW, t);

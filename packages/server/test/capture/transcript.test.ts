@@ -42,7 +42,7 @@ describe('failureSummary', () => {
     expect(s).not.toContain('secret');
     expect(s).not.toContain('someone');
   });
-  it('名前の形でない type と道具の名前は (other) にまとめる', () => {
+  it('名前の形でない type とツールの名前は (other) にまとめる', () => {
     const s = failureSummary([], line({ type: '/Users/someone/x' }) + '\n' + asst({ type: 'tool_use', name: 'a b/c' }));
     expect(s).not.toContain('someone');
     expect(s).toContain('(other)');

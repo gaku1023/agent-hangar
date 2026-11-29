@@ -8,7 +8,7 @@ let tmp: string;
 beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-update-')); });
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
-/** tar で入れたときの形（prefix/versions/<版>/app/cli.mjs）を作り、cli.mjs の置き場（app）を返す。 */
+/** tar で入れたときの形（prefix/versions/<版>/app/cli.mjs）を作り、cli.mjs のディレクトリ（app）を返す。 */
 function installed(version: string): { prefix: string; here: string } {
   const prefix = path.join(tmp, 'prefix');
   const root = path.join(prefix, 'versions', version);
@@ -30,7 +30,7 @@ describe('tarLayout', () => {
     expect(tarLayout(dir)).toBeNull();
   });
 
-  it('versions/ の下でなければ null（VERSION だけあっても、更新の置き場と見なさない）', () => {
+  it('versions/ の下でなければ null（VERSION だけあっても、更新のディレクトリと見なさない）', () => {
     const root = path.join(tmp, 'odd/hangar');
     fs.mkdirSync(path.join(root, 'app'), { recursive: true });
     fs.writeFileSync(path.join(root, 'VERSION'), 'v1.0.0\n');

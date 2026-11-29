@@ -7,7 +7,7 @@
 #   HANGAR_PREFIX    展開先（既定は ~/.local/share/agent-hangar）
 #   HANGAR_BIN       hangar コマンドを置く場所（既定は ~/.local/bin）
 #   HANGAR_NO_SERVICE=1  常駐（systemd のユニット）まで入れない
-#   HANGAR_TARBALL   手元の tar を使う（同じ場所の .sha256 で確かめる。ネットに出ない）
+#   HANGAR_TARBALL   ローカルの tar を使う（同じ場所の .sha256 で確かめる。ネットに出ない）
 # HANGAR_INSTALL_OS、HANGAR_INSTALL_ARCH、HANGAR_INSTALL_UID、HANGAR_DRY_RUN は試験用の上書きである。
 set -eu
 
@@ -73,7 +73,7 @@ fi
 [ -f "$tarball" ] || die "tar が見つかりません: $tarball"
 [ -f "$sha_file" ] || die "checksum のファイルが見つかりません: $sha_file"
 
-# ファイルの名前は、手元の tar でも取得したものでも、sha256 の行に書かれた名前に合わせて確かめる。
+# ファイルの名前は、ローカルの tar でも取得したものでも、sha256 の行に書かれた名前に合わせて確かめる。
 expected="$(cut -d' ' -f1 "$sha_file")"
 if command -v sha256sum >/dev/null 2>&1; then
   actual="$(sha256sum "$tarball" | cut -d' ' -f1)"
@@ -84,7 +84,7 @@ else
 fi
 [ "$expected" = "$actual" ] || die "checksum が合いません（${tarball}）。壊れているか、書き換えられています。何も入れていません。"
 
-# 版は tar の中の VERSION から読む（手元の tar でも正しい名前で置く）。
+# 版は tar の中の VERSION から読む（ローカルの tar でも正しい名前で置く）。
 extract="$(mktemp -d)"
 trap 'rm -rf "$extract" "${work:-}"' EXIT
 tar -xzf "$tarball" -C "$extract"
@@ -115,5 +115,5 @@ if [ -n "${HANGAR_NO_SERVICE:-}" ]; then
 elif command -v systemctl >/dev/null 2>&1; then
   "$bindir/hangar" service install || echo "常駐は入れられませんでした。あとで hangar service install を実行してください。"
 else
-  echo "systemd が無いので、常駐は入れていません。hangar start で起こせます。"
+  echo "systemd が無いので、常駐は入れていません。hangar start で起動できます。"
 fi

@@ -5,8 +5,8 @@ import { readEvents } from '../transcript/read.ts';
 
 // Codex の会話の NowCard に出す、サブエージェントの行。
 // 子の rollout は親の会話のサブエージェントとして索引されている（event_index の parent_agent に子の id。provider/codex/transcript/subagent.ts）ので、
-// 行の元はその索引と、主線の <subagent_notification>（親の user の発言として届く終わりの知らせ）である。
-// Claude のように起こした呼び出しの結果から id を結ばないのは、Codex の子は Code Mode の JS の中（tools.multi_agent_v1__spawn_agent）で起こされ、呼び出しが 1 つの exec に埋もれるため。
+// 行の元はその索引と、主線の <subagent_notification>（親の user の発言として到着する終わりの知らせ）である。
+// Claude のように起動した呼び出しの結果から id を結ばないのは、Codex の子は Code Mode の JS の中（tools.multi_agent_v1__spawn_agent）で起動され、呼び出しが 1 つの exec に埋もれるため。
 
 const NOTIFICATION = '<subagent_notification>';
 /** 子の末尾から読む数。最後の手と最後の発言が入れば足りる。 */
@@ -95,7 +95,7 @@ function read(db: Db, sessionId: string, agentId: string): Tail {
 
 /**
  * Codex の会話の、今のターンのサブエージェントの行。
- * 今のターンに動いた子（rollout の最初か最後の時刻が since 以降）と、今のターンに終わりの知らせが届いた子を出す。そのターンに終わった子も done で残す。
+ * 今のターンに動いた子（rollout の最初か最後の時刻が since 以降）と、今のターンに終わりの知らせが到着した子を出す。そのターンに終わった子も done で残す。
  * state は知らせで決める。completed は done、errored は error、interrupted など分からない終わりは done にして endNote に status を残し、知らせが無ければ running。
  */
 export function codexAgentsOf(db: Db, sessionId: string, main: TranscriptEvent[], since: number): LiveAgentDto[] {

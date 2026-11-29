@@ -16,7 +16,7 @@ export function measureRows(section: Element): Map<string, DOMRect> {
   return out;
 }
 
-/** 行の複製を元の場所から行き先へ飛ばす。飛ぶ間は本物を隠す。行き先が見えない（畳んだグループの中）なら、元の場所で薄れて消える。 */
+/** 行の複製を元の場所から行き先へ飛ばす。飛ぶ間は本物を隠す。行き先が見えない（折りたたんだグループの中）なら、元の場所で薄れて消える。 */
 function fly(el: HTMLElement, from: DOMRect): void {
   const to = el.getBoundingClientRect();
   const hiddenTarget = to.height === 0;

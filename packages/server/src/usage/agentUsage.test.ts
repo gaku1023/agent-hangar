@@ -10,7 +10,7 @@ describe('Claude 以外のエージェントの枠', () => {
     expect(t.of('codex')).toEqual({ fiveHour: W(10, 9000), sevenDay: W(20, 99000), updatedAt: 4000, plan: 'plus' });
     expect(t.all()).toEqual({ codex: t.of('codex') });
   });
-  it('届いていない間は何も返さない', () => {
+  it('受信していない間は何も返さない', () => {
     const t = new AgentUsageTracker();
     expect(t.of('codex')).toBeNull();
     expect(t.all()).toBeUndefined();

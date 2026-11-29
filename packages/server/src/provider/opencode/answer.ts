@@ -3,7 +3,7 @@ import type { OpencodeClient, OpencodeForm, OpencodeFormField, OpencodePermissio
 
 /**
  * opencode の確認の面（agent/pendingAsk.ts の AgentAskPort の実装）。
- * 許可と form は live.ts の写し（perms、forms）から拾い、答えは serve の API（OpencodeClient の replyPermission、replyForm）へ 1 回で送る。
+ * 許可と form は live.ts のコピー（perms、forms）から取得し、答えは serve の API（OpencodeClient の replyPermission、replyForm）へ 1 回で送る。
  * opencode に「止める」は無いので、許可の選択肢は 3 つ（once、session、deny）である。
  */
 
@@ -22,7 +22,7 @@ const DECISION: Record<'once' | 'session' | 'deny', OpencodePermissionDecision> 
 /** 答えを送る口（OpencodeClient の一部）。 */
 export type OpencodeAskClient = Pick<OpencodeClient, 'replyPermission' | 'replyForm'>;
 
-/** 写しの持っている待ち。live.ts の OpencodeLive.pendingOf がこの形で返す。 */
+/** コピーの持っている待ち。live.ts の OpencodeLive.pendingOf がこの形で返す。 */
 export type OpencodeAskSource = {
   pending(sessionId: string): { client: OpencodeAskClient; perms: OpencodePermissionRequest[]; forms: OpencodeForm[] } | null;
 };
@@ -41,7 +41,7 @@ const permissionOf = (p: OpencodePermissionRequest): AgentPendingAsk => ({
 
 /**
  * form の 1 欄を問いにする。type の無い欄（2.1.4）は string。知らない type は external にして、答えない。
- * required が無いときは、question の道具の form なら必須、それ以外は任意にする（question の道具は答えが無いと進めない）。
+ * required が無いときは、question のツールの form なら必須、それ以外は任意にする（question のツールは答えが無いと進めない）。
  */
 function questionOf(f: OpencodeFormField, isQuestionTool: boolean): AgentAskQuestion {
   const type = f.type ?? 'string';

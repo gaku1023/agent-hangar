@@ -8,10 +8,10 @@ import { captureOutput, captureOutputSync } from '../src/platform/capture.ts';
 import { codexBaseEnv } from '../src/provider/codex/env.ts';
 
 /**
- * 本物の codex を、ログイン無し・モデル無しで動かす道具（docs/design.md「Codex の互換の見張り」）。
- * 照合の試験（codexLive.test.ts）と見本を採る台本（capture-codex/run.ts）が使う。
- * codex は空の環境（codexBaseEnv）と、試しの置き場（HOME と CODEX_HOME を一時ディレクトリへ）で起こす。利用者の ~/.codex は読まず、書かない。
- * モデルは、手元に立てた Responses API の模擬（startMockLlm）で、決まった文を返す。ネットワークの先の OpenAI には届かない。
+ * 本物の codex を、ログイン無し・モデル無しで動かすツール（docs/design.md「Codex の互換の見張り」）。
+ * 照合の試験（codexLive.test.ts）とサンプルを採るスクリプト（capture-codex/run.ts）が使う。
+ * codex は空の環境（codexBaseEnv）と、試験用ディレクトリ（HOME と CODEX_HOME を一時ディレクトリへ）で起動する。利用者の ~/.codex は読まず、書かない。
+ * モデルは、ローカルに立てた Responses API の模擬（startMockLlm）で、決まった文を返す。ネットワークの先の OpenAI には到達しない。
  */
 
 export const CLI_TIMEOUT_MS = 60_000;
@@ -29,7 +29,7 @@ export function codexBin(): string | null {
 
 export type CodexWorld = { root: string; home: string; codexHome: string; cwd: string; env: NodeJS.ProcessEnv };
 
-/** 試しの置き場。codex の記録も設定も、この下に閉じる。 */
+/** 試験用ディレクトリ。codex の記録も設定も、この下に閉じる。 */
 export function makeCodexWorld(bin: string, prefix = 'hangar-codex-live-'): CodexWorld {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   const home = path.join(root, 'home');
@@ -57,7 +57,7 @@ export type MockLlm = { port: number; requests: number; close(): Promise<void> }
 export const PROMPT_TOOL = 'CALLTOOL please';
 export const MOCK_REPLY = 'MOCK-REPLY';
 
-/** Responses API の模擬。プロンプトに CALLTOOL があれば道具の呼び出しを 1 つ返し、次の要求で文を返して終わる。 */
+/** Responses API の模擬。プロンプトに CALLTOOL があればツールの呼び出しを 1 つ返し、次の要求で文を返して終わる。 */
 export async function startMockLlm(): Promise<MockLlm> {
   const state = { n: 0 };
   const server = http.createServer((req, res) => {
@@ -126,10 +126,10 @@ export async function runMockExec(bin: string, w: CodexWorld, port: number, prom
   return { path: p, lines, stdout: r.stdout };
 }
 
-/** `codex features list` の出力。CODEX_HOME が無いと断られるので、試しの置き場で打つ。 */
+/** `codex features list` の出力。CODEX_HOME が無いと断られるので、試験用ディレクトリで打つ。 */
 export const codexFeaturesText = (bin: string, w: CodexWorld): string => captureOutputSync(bin, ['features', 'list'], { env: w.env, cwd: w.cwd, timeoutMs: CLI_TIMEOUT_MS }).stdout;
 
-/** 置き場の下の rollout を、zst も含めて全部数える（圧縮に切り替わったかを見る）。 */
+/** ディレクトリの下の rollout を、zst も含めて全部数える（圧縮に切り替わったかを見る）。 */
 export function rolloutNamesOf(codexHome: string): string[] {
   const found: string[] = [];
   const walk = (d: string) => {
@@ -153,7 +153,7 @@ export async function runMockResume(bin: string, w: CodexWorld, port: number, ro
   if (r.code !== 0) throw new Error(`codex exec resume が ${r.code} で終わりました：${r.stderr.slice(0, 400)}`);
 }
 
-/** app-server を標準入出力（JSON の行）で 1 本起こして話す。ログイン無し。 */
+/** app-server を標準入出力（JSON の行）で 1 本起動して話す。ログイン無し。 */
 export class StdioRpc {
   private nextId = 1;
   private readonly pending = new Map<number, (m: { result?: unknown; error?: { code: number; message: string } }) => void>();
@@ -198,7 +198,7 @@ export class StdioRpc {
 const keysOf = (v: unknown): string[] => (typeof v === 'object' && v !== null ? Object.keys(v).sort() : []);
 
 /**
- * app-server に、ログイン無しで話して、hangar が頼る答えの形を採る（キーの名前だけ。値は版や置き場で変わる）。
+ * app-server に、ログイン無しで話して、hangar が頼る答えの形を採る（キーの名前だけ。値は版やディレクトリで変わる）。
  * ターンが無い間は rollout が書かれないこと（thread/resume が no rollout found で断られること）も、B4 の再購読が頼る振る舞いなのでここで見る。
  */
 export async function probeAppServer(bin: string, w: CodexWorld): Promise<Record<string, unknown>> {

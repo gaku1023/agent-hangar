@@ -5,7 +5,7 @@ import type { Input, Overlay, State, Step } from './types.ts';
  * 黙って別のものに差し替えてよいオーバーレイか。
  * 何も出ていないとき、パレット、読むだけのダイアログ（キーの一覧、昇格の完了、差分）である。
  * 確認、未解決のプロジェクト、入力のあるダイアログ（新しいセッション、昇格、保持期間、設定の同期）は、決めるか閉じるまで差し替えない。
- * 確認の最初のフォーカスは「やめる」なので、修飾の無い / や ? も Root に届く。
+ * 確認の最初のフォーカスは「やめる」なので、修飾の無い / や ? も Root に到達する。
  * 差し替えると、一覧から削除の確認から戻る先の未解決のダイアログが消えるからである。
  * Root のキーだけでなく、どの経路から来た開く操作もここで止める。
  */
@@ -35,7 +35,7 @@ function closeOverlay(state: State): State {
 
 /**
  * 同じフォルダのプロジェクトをまとめる確認（サーバの 409）を開く。
- * 「場所を再指定」のダイアログは送るときに閉じているので、ふつうは差し替えてよい状態で届く。
+ * 「場所を再指定」のダイアログは送るときに閉じているので、ふつうは差し替えてよい状態で到着する。
  * 決めるまで閉じないダイアログが開いていれば差し替えず、null を返す（transition の残りが理由をトーストで出す）。
  */
 function openMerge(state: State, c: ProjectSameFolderDto): Step | null {
@@ -51,7 +51,7 @@ function overlayOfSession(o: Overlay, id: string): boolean {
 }
 
 /**
- * セッションが消えた（この PC で消した、ほかの PC で消した印が届いた）。
+ * セッションが消えた（この PC で消した、ほかの PC で消した印が到着した）。
  * その画面を開いていたらホームへ戻る。そのセッションについてのダイアログが開いていれば閉じる。
  * どちらでもなければ応答しない（ほかの領域に任せる）。
  */
@@ -88,8 +88,8 @@ export function overlayStep(state: State, input: Input): Step | null {
       return { state: closes ? { ...state, overlay: { kind: 'none' } } : state, effects: [{ kind: 'api.resolveProject', projectId: i.id, action: i.action }] };
     }
     case 'overlay.close': {
-      // 引き継ぎの 1 枚（takeover）は、黙って閉じるとサーバに待ちが残り、相手の claude が後から停止される。
-      // ボタンのフォーカスが外れたあとの Esc は Root からこの形で届くので、取り消し（session.takeover.cancel）と同じに読む。
+      // 引き継ぎの 1 枚（takeover）は、黙って閉じるとサーバに待ちが残り、他の PC の claude が後から停止される。
+      // ボタンのフォーカスが外れたあとの Esc は Root からこの形で到着するので、取り消し（session.takeover.cancel）と同じに読む。
       const o = state.overlay;
       if (o.kind === 'confirm' && o.confirm.kind === 'takeover') return { state: { ...state, overlay: { kind: 'none' } }, effects: [{ kind: 'api.takeoverCancel', sessionId: o.confirm.sessionId }] };
       return { state: closeOverlay(state), effects: [] };

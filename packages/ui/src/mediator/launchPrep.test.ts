@@ -61,7 +61,7 @@ describe('準備のあとの起動の結果', () => {
     const r = transition(closed(sent(params(), store), store), store, done);
     expect(r.state.toasts[0]!.message).toBe('「調べもの」を開始しました');
   });
-  it('段の無い準備（何も届いていない）は、閉じた後でも今までどおり画面を移す', () => {
+  it('段の無い準備（何も到着していない）は、閉じた後でも今までどおり画面を移す', () => {
     const r = transition(closed(sent()), initialStore(), done);
     expect(r.effects).toContainEqual({ kind: 'navigate', route: { name: 'session', id: 's1' } });
     expect(r.state.toasts).toEqual([]);
@@ -114,7 +114,7 @@ describe('起動後にコンテキストが足りなかった通知カード', (
   const short = server({ type: 'opencode.contextShort', sessionId: 's1' });
   const at = (s: State, i: Input) => transition(s, initialStore(), i);
 
-  it('届いたら 1 枚出し、同じ会話の通知カードは 1 枚にまとめる', () => {
+  it('到着したら 1 枚出し、同じ会話の通知カードは 1 枚にまとめる', () => {
     const a = at(initialState(), short).state;
     expect(a.contextShorts).toEqual([{ sessionId: 's1', fix: null, done: false }]);
     expect(at(a, short).state.contextShorts).toHaveLength(1);
@@ -153,7 +153,7 @@ describe('起動後にモデルが見つからなかった通知カード', () =
   const missing = server({ type: 'opencode.modelMissing', sessionId: 's1', model: 'qwen3.6-35b-a3b' });
   const at = (s: State, i: Input) => transition(s, initialStore(), i);
 
-  it('届いたら 1 枚出し、同じ会話の通知カードは 1 枚にまとめる', () => {
+  it('到着したら 1 枚出し、同じ会話の通知カードは 1 枚にまとめる', () => {
     const a = at(initialState(), missing).state;
     expect(a.modelMissings).toEqual([{ sessionId: 's1', model: 'qwen3.6-35b-a3b' }]);
     expect(at(a, missing).state.modelMissings).toHaveLength(1);

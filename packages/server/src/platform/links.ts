@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * アカウントの置き場から最初の置き場へ張るリンク（Claude と Codex の accountLinks が使う）。
+ * アカウントのディレクトリから最初のディレクトリへ張るリンク（Claude と Codex の accountLinks が使う）。
  *
  * Windows では、開発者モードが切で管理者でないプロセスはシンボリックリンクを作れない（EPERM）。
  * ジャンクションは管理者なしで張れるので、ディレクトリはジャンクションにする。
@@ -72,7 +72,7 @@ function sameFile(f: LinkFs, a: string, b: string): boolean {
   try { return f.readFileSync(a).equals(f.readFileSync(b)); } catch { return false; }
 }
 
-/** 一時名。同じ置き場の中に置くので、rename が同じ区画で済む。 */
+/** 一時名。同じディレクトリの中に置くので、rename が同じ区画で済む。 */
 const tempNameOf = (link: string): string => `${link}.hangar-relink-${process.pid}`;
 
 /**
@@ -91,8 +91,8 @@ function replaceWithLink(f: LinkFs, platform: NodeJS.Platform, target: string, l
 
 /**
  * names の各項目について、dir/<name> が primaryDir/<name> を指すかを見る。make なら欠けているリンクを張る。
- * 最初の置き場に無い項目は飛ばす。リンクの場所に別のもの（実ファイル、実ディレクトリ、別の先を指すリンク）があれば、触らずに conflicts へ挙げる。
- * ただし、リンクの場所がファイル（別の先を指すリンクならその先）で、最初の置き場のファイルとバイト単位で同じなら、失うものが無いので、
+ * 最初のディレクトリに無い項目は飛ばす。リンクの場所に別のもの（実ファイル、実ディレクトリ、別の先を指すリンク）があれば、触らずに conflicts へ挙げる。
+ * ただし、リンクの場所がファイル（別の先を指すリンクならその先）で、最初のディレクトリのファイルとバイト単位で同じなら、失うものが無いので、
  * make のときは張り直して created に入れ、make でないときは conflicts に入れない。ディレクトリは中身を統合できないので conflicts のまま。
  */
 export function linkEntries(primaryDir: string, dir: string, names: readonly string[], make: boolean, opts: LinkOptions = {}): LinkResult {
@@ -184,9 +184,9 @@ function backupPathOf(f: LinkFs, base: string, now: Date): string {
 
 /**
  * 中身が違うファイルの衝突を、どちらかを残して直す。選ばなかった側は .bak-hangar-日時 に退避するので、何も失わない。
- * shared を残す：手元の dir/<name> を退避してリンクを張る。
- * mine を残す：最初の置き場のファイルを退避（写し）し、手元の中身を最初の置き場に書く（書き先がさらにリンクなら、たどって書く）。そのあとリンクを張る。
- * リンクが張れなければ手元のファイルを戻して投げる。ディレクトリは断る。既に共有へのリンクなら何もしない（backup は null）。
+ * shared を残す：ローカルの dir/<name> を退避してリンクを張る。
+ * mine を残す：最初のディレクトリのファイルを退避（コピー）し、ローカルの中身を最初のディレクトリに書く（書き先がさらにリンクなら、たどって書く）。そのあとリンクを張る。
+ * リンクが張れなければローカルのファイルを戻して投げる。ディレクトリは断る。既に共有へのリンクなら何もしない（backup は null）。
  */
 export function resolveLinkConflict(primaryDir: string, dir: string, name: string, keep: 'mine' | 'shared', now: Date, opts: LinkOptions = {}): { name: string; keep: 'mine' | 'shared'; backup: string | null } {
   checkName(name);

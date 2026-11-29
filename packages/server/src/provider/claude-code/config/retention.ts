@@ -29,8 +29,8 @@ const RATE_WINDOW_DAYS = 30;
 const validDays = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1;
 
 /**
- * 組織の設定の置き場。macOS、Linux、Windows のファイルだけを読む。MDM とコンソールから配る設定、Windows のレジストリの設定は読まない。
- * Windows の置き場は、Claude Code 2.1.296 の本体が持つ値である。
+ * 組織の設定のディレクトリ。macOS、Linux、Windows のファイルだけを読む。MDM とコンソールから配る設定、Windows のレジストリの設定は読まない。
+ * Windows のディレクトリは、Claude Code 2.1.296 の本体が持つ値である。
  */
 export function defaultManagedDir(platform: NodeJS.Platform = process.platform): string | null {
   if (platform === 'darwin') return '/Library/Application Support/ClaudeCode';
@@ -60,7 +60,7 @@ function managedDays(dir: string | null): number | null {
   try {
     for (const f of fs.readdirSync(path.join(dir, 'managed-settings.d')).filter((n) => n.endsWith('.json')).sort()) files.push(path.join(dir, 'managed-settings.d', f));
   } catch {
-    // drop-in の置き場が無いのは普通である。
+    // drop-in のディレクトリが無いのは普通である。
   }
   let days: number | null = null;
   for (const f of files) {
@@ -141,7 +141,7 @@ export async function measureUsage(o: { claudeDir: string; now: number }): Promi
     const s = fs.statfsSync(fs.existsSync(o.claudeDir) ? o.claudeDir : path.dirname(o.claudeDir));
     freeBytes = s.bavail * s.bsize;
   } catch {
-    // 空きを測れない置き場。0 として出し、画面は空きの欄を「分かりません」にする。
+    // 空きを測れないディレクトリ。0 として出し、画面は空きの欄を「分かりません」にする。
   }
   return { bytes, dailyBytes: Math.round(recent / RATE_WINDOW_DAYS), freeBytes, measuredAt: o.now };
 }
@@ -279,7 +279,7 @@ export class RetentionService {
   }
 
   write(days: number, baseSha256: string): RetentionDto {
-    // 画面が書き込みの手を出さない状態でも、API を直に叩けば届く。サーバの側でも断る。
+    // 画面が書き込みの手を出さない状態でも、API を直に叩けば到着する。サーバの側でも断る。
     const now = readRawRetention(this.o);
     if (!now.writable) throw new RetentionUnwritableError(now.reason ?? msg('retention.unwritable.generic'));
     writeRetention({ claudeDir: this.o.claudeDir, home: this.o.home, days, baseSha256 });

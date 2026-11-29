@@ -15,7 +15,7 @@ import { deleteAutoApproval, insertAutoApproval } from './autoApprovals.ts';
  *
  * 安全の境界は hangar が機械で守る（統括の読みに頼らない）。
  * - 統括自身の確認は一覧に載せず、答えない。
- * - by: 'policy' は、方針の道具（無ければ読み取りと検索の 4 つ）の、許可の確認の、「今回だけ許す」の行（Yes）だけを押せる。質問は押せない。
+ * - by: 'policy' は、方針のツール（無ければ読み取りと検索の 4 つ）の、許可の確認の、「今回だけ許す」の行（Yes）だけを押せる。質問は押せない。
  *   押す前に記録を書き、書けなければ打たず、打てなければ記録を消す。1 分に ORCHESTRATOR_POLICY_RATE 回まで。
  * - by: 'user' は、統括の今のターンが利用者の入力で始まったときだけ通す（userTurn）。
  * - Claude Code、Codex、opencode の会話に答える（確認は host.local の口から読む）。口に確認が無い会話は answerable: false で載せ、伝えるだけにする。
@@ -41,7 +41,7 @@ const ONE_TIME_ALLOW = /^yes$/i;
 /**
  * 統括が答えられない理由。
  * - agent：使わなくなった（Codex と opencode にも答えられるようになった。型は古い呼び手のために残す）。
- * - outside-hangar：hangar が起こしていない端末で動いている（この PC の hangar の画面が無い）。その端末で答えてもらう。
+ * - outside-hangar：hangar が起動していない端末で動いている（この PC の hangar の画面が無い）。その端末で答えてもらう。
  * - not-on-screen：hangar の画面はあるが、確認がまだ読めない（出た直後の描き途中など）。数秒おいて一覧を引き直すと答えられることがある。
  * - screen：画面の確認は読めたが、中身が合わないか、統括が押せない形（タブの中の複数選択など）。
  */
@@ -125,7 +125,7 @@ export function createOrchestratorAsks(deps: OrchestratorAsksDeps): Orchestrator
   const questionOf = deps.questionOf ?? ((id: string) => pendingQuestionOf(deps.db, id));
   const deviceRow = deps.db.prepare('select name from devices where id = ?');
   const deviceName = (): string | null => (deviceRow.get(deps.deviceId) as { name: string } | undefined)?.name ?? null;
-  /** hangar がこの PC で起こした run（画面のある tmux）があるか。 */
+  /** hangar がこの PC で起動した run（画面のある tmux）があるか。 */
   const hasPane = (sessionId: string): boolean => aliveRunForSession(deps.db, sessionId, deps.deviceId, now())?.deviceId === deps.deviceId;
 
   const sessionRow = deps.db.prepare(`select s.id, s.custom_title, sn.name, s.ai_title, s.first_prompt, p.name project from sessions s
@@ -155,7 +155,7 @@ export function createOrchestratorAsks(deps: OrchestratorAsksDeps): Orchestrator
         });
         continue;
       }
-      // 口に確認が無い会話（画面に確認が読めない Claude Code、まだ要求が届いていない Codex と opencode）は、伝えるだけにする。
+      // 口に確認が無い会話（画面に確認が読めない Claude Code、まだ要求が到着していない Codex と opencode）は、伝えるだけにする。
       // 問いは hook と本文に残ったものから出す（答えるのは画面の確認を見てからなので、ここで出す選択肢では押さない）。
       const kind = l.waitingFor;
       const tool = l.permission?.tool ?? null;
@@ -227,7 +227,7 @@ export function createOrchestratorAsks(deps: OrchestratorAsksDeps): Orchestrator
       const r = await deps.local.answer(ask.session_id, ask.peerAskId, keys, args.by === 'user' ? args.text : undefined);
       if (r.ok || r.sent || r.reason === 'already-answered') answered.set(args.askId, now() + ANSWERED_KEEP_MS);
       if (r.ok) return { ok: true, label: r.label };
-      // キーが届いたかもしれない断り（sent）は、記録を残す。何も打っていない断りは消す。
+      // キーが到着したかもしれない断り（sent）は、記録を残す。何も打っていない断りは消す。
       if (recordId !== null && !r.sent) deleteAutoApproval(deps.db, recordId);
       const reason: AnswerAskRefusal = r.reason === 'already-answered' ? 'already-answered' : 'ask-mismatch';
       return r.sent ? { ok: false, reason, sent: true } : { ok: false, reason };

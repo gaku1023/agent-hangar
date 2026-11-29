@@ -19,7 +19,7 @@ function normalizeSql(sql: string | null): string | null {
 }
 
 /**
- * スキーマと中身の写し。
+ * スキーマと中身のコピー。
  * sqlite_master の全行（表、索引、トリガー、ビュー、FTS の仮想表とその影の表）と、
  * 表ごとの列（順、型、not null、既定値、主キー、隠し列）、外部キー、索引の列を持つ。
  * rootpage は作る順で変わるので見ない。
@@ -43,7 +43,7 @@ function snapshot(db: Raw): { master: Row[]; tables: Record<string, Row>; data: 
   return { master, tables, data };
 }
 
-/** 畳む前のマイグレーションを、版 1 から順に全部当てた DB。 */
+/** まとめる前のマイグレーションを、版 1 から順に全部当てた DB。 */
 function legacyDb(): Raw {
   const db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
@@ -60,7 +60,7 @@ beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-baseline-
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('起点のマイグレーション', () => {
-  it('畳む前のマイグレーションは版 1 から起点の版まで抜けなく並んでいる', () => {
+  it('まとめる前のマイグレーションは版 1 から起点の版まで抜けなく並んでいる', () => {
     expect(LEGACY_MIGRATIONS.map((m) => m.version)).toEqual(Array.from({ length: BASELINE_VERSION }, (_, i) => i + 1));
     expect(BASELINE_DB_VERSION).toBe(BASELINE_VERSION);
   });

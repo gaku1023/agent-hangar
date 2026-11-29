@@ -12,7 +12,7 @@ import { sessionDto } from '../test/sessionDto.ts';
 /**
  * 入力待ちの数え方の規則。
  * 問いで待っている最中に Done、Archived、Paused にしたセッションは、Claude が止まらず live が waiting のまま残るが、利用者の注意を求める数や印には入れない。
- * 付けた後に休みから動き出したもの（woke）は入れる。見本の p は動き出した Paused である。
+ * 付けた後に休みから動き出したもの（woke）は入れる。サンプルの p は動き出した Paused である。
  * 数や印は、どの画面でも同じ 1 つの規則（quietLive）を通す。
  */
 const NOW = 1_800_000_000_000;

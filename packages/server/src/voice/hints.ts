@@ -4,7 +4,7 @@ const FIXED = ['Claude Code', 'Codex', 'opencode', 'hangar', 'Sonnet', 'Opus', '
 const MAX_HINTS = 60;
 const MAX_TITLE = 40;
 
-/** カタカナをひらがなに寄せる。呼びかけ語の名前と読みを同じ形で比べるため。 */
+/** カタカナをひらがなに変換する。呼びかけ語の名前と読みを同じ形で比べるため。 */
 export function fold(s: string): string {
   return normalize(s).replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }

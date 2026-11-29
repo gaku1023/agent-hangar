@@ -46,7 +46,7 @@ describe('main の古いキャッシュを選ぶ', () => {
     const b = staleCaches([{ id: 2, key: 'node-cache-Linux-x64-npm-b', lastAccessedAt: at }, { id: 1, key: 'node-cache-Linux-x64-npm-a', lastAccessedAt: at }]);
     expect(a.map((c) => c.id)).toEqual(b.map((c) => c.id));
   });
-  it('台本は gh cache list の JSON を読み、消す id を 1 行に 1 つ書く', () => {
+  it('スクリプトは gh cache list の JSON を読み、消す id を 1 行に 1 つ書く', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cache-prune-'));
     const file = path.join(dir, 'caches.json');
     fs.writeFileSync(file, JSON.stringify([

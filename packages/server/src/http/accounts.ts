@@ -34,7 +34,7 @@ type LinkProblem = Message | string | null;
 type LinkState = { problem: LinkProblem; fixable: string[] };
 const NO_PROBLEM: LinkState = { problem: null, fixable: [] };
 
-/** 置き場のリンクの具合。欠けているリンクや中身が同じ実ファイルはここで張り直し、別のものが置かれている項目だけを問題として返す。 */
+/** ディレクトリのリンクの具合。欠けているリンクや中身が同じ実ファイルはここで張り直し、別のものが置かれている項目だけを問題として返す。 */
 function problemOf(primaryDir: string, a: Account): LinkState {
   if (a.id === PRIMARY_ACCOUNT_ID) return NO_PROBLEM;
   try {
@@ -83,7 +83,7 @@ export function buildAccountsDto(deps: AccountsDeps, opts: { checkLinks?: boolea
   };
 }
 
-/** 共有表の Claude の行のうち、手元に無い名前のものだけを UsageDto にする。1 件も無ければ null。 */
+/** 共有表の Claude の行のうち、この PC に無い名前のものだけを UsageDto にする。1 件も無ければ null。 */
 function peerUsageOf(db: Db, localNames: Set<string>): Record<string, UsageDto> | null {
   const out: Record<string, UsageDto> = {};
   for (const [name, u] of sharedUsagesOf(db, 'claude')) if (!localNames.has(name)) out[name] = { fiveHour: u.fiveHour, sevenDay: u.sevenDay, updatedAt: u.observedAt };
@@ -132,7 +132,7 @@ export function accountsRoutes(api: Hono, deps: AccountsDeps): void {
   }));
 
   api.get('/accounts', (c) => {
-    // まだ読んでいない認証は裏で読み、終わったら accounts.update で届く。応答は待たない。
+    // まだ読んでいない認証は裏で読み、終わったら accounts.update で到着する。応答は待たない。
     for (const a of deps.store.list()) deps.auth.ensureChecked(a);
     if (deps.codex?.enabled()) for (const a of deps.codex.store.list()) deps.codex.auth.ensureChecked(a);
     return c.json(buildAccountsDto(deps, { checkLinks: true }));
@@ -154,7 +154,7 @@ export function accountsRoutes(api: Hono, deps: AccountsDeps): void {
     if (typeof b.name !== 'string' || (b.dir !== undefined && typeof b.dir !== 'string')) throw new AccountError(400, msg('account.request.nameAndDir'));
     // 場所は画面で打ったままの形（~/.claude-x）でも受ける。
     const a = deps.store.add({ name: b.name, dir: typeof b.dir === 'string' ? deps.store.resolveDir(b.dir) : undefined });
-    // 置き場とリンクはここで作る（点検と同じ）。リンクの場所に別のものがあっても、作れなくても、登録は通し、linkProblem として見せる。
+    // ディレクトリとリンクはここで作る（点検と同じ）。リンクの場所に別のものがあっても、作れなくても、登録は通し、linkProblem として見せる。
     checkLinks(deps);
     await deps.auth.refresh(a);
     return c.json(changed(), 201);

@@ -46,7 +46,7 @@ describe('TurnIndex', () => {
     expect(document.querySelector('.turns-head')).toHaveTextContent('目次');
     expect(document.querySelector('.turns-head .roll')).toHaveTextContent('104 ターン');
   });
-  it('数が届くまでは、見出しに数も「0 ターン」も出さない', () => {
+  it('数が到着するまでは、見出しに数も「0 ターン」も出さない', () => {
     renderIndex({ rows: [], pending: true, count: null });
     expect(document.querySelector('.turns-head')).toHaveTextContent('目次');
     expect(document.querySelector('.turns-head .roll')).toBeNull();
@@ -74,7 +74,7 @@ describe('TurnIndex', () => {
     expect(list.scrollTop).toBe(500);
   });
 
-  it('動かない環境では、開いたターンをすぐ見える位置へ寄せる', () => {
+  it('動かない環境では、開いたターンをすぐ見える位置へスクロールする', () => {
     const { container, rerender } = renderIndex({ rows: [row(0), row(1)] });
     const list = container.querySelector('.turns-list') as HTMLElement;
     const had = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'getBoundingClientRect');
@@ -274,7 +274,7 @@ describe('TurnIndex のキー操作（C3）', () => {
 });
 
 describe('TurnIndex の仮の行', () => {
-  it('届くまでは仮の行を 6 つ出し、「まだ指示がありません」は出さない', () => {
+  it('到着するまでは仮の行を 6 つ出し、「まだ指示がありません」は出さない', () => {
     renderIndex({ rows: [], pending: true });
     expect(document.querySelectorAll('.turn-skel')).toHaveLength(6);
     expect(screen.queryByText('まだ指示がありません')).toBeNull();
@@ -306,7 +306,7 @@ describe('TurnIndex の動き', () => {
   });
   const turns = (c: HTMLElement) => [...c.querySelectorAll('.turn')];
 
-  it('数は届いたときに薄れから現し、以後は数字だけを回す（再び現し直さない）', () => {
+  it('数は到着したときに薄れから現し、以後は数字だけを回す（再び現し直さない）', () => {
     const { container, rerender } = renderIndex({ rows: [], pending: true, count: null });
     expect(animations).toHaveLength(0);
     rerender(indexUi({ rows: [row(0)], count: { n: 7, plus: false } }));
@@ -411,7 +411,7 @@ describe('TurnIndex の動き', () => {
     rerender(indexUi({ rows: [row(0), { ...row(1), open: true }] }));
     expect(animations.map((a) => a.el)).toEqual([container.querySelector('.turn-body')]);
   });
-  it('閉じたターンの中身は、畳んで出るまで控えで描き続け、終わったら外す', async () => {
+  it('閉じたターンの中身は、折りたたんで出るまで控えで描き続け、終わったら外す', async () => {
     const openItems: TranscriptItem[] = [{ kind: 'assistant', seq: 2, text: '返答です', when: '10:00' }];
     const { container, rerender } = renderIndex({ rows: [row(0), { ...row(1), open: true }], openItems });
     rerender(indexUi({ rows: [row(0), row(1)], openItems: [] }));
@@ -439,7 +439,7 @@ describe('TurnIndex の動き', () => {
     fireEvent.keyDown(b[0]!, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(b[2]);
   });
-  it('開いたターンの寄せは、伸び切ったあとの大きさで行う（伸びる前には動かさない）', async () => {
+  it('開いたターンのスクロールは、伸び切ったあとの大きさで行う（伸びる前には動かさない）', async () => {
     const { container, rerender } = renderIndex({ rows: [row(0), row(1)] });
     const list = container.querySelector('.turns-list') as HTMLElement;
     HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
@@ -455,7 +455,7 @@ describe('TurnIndex の動き', () => {
       delete (HTMLElement.prototype as { getBoundingClientRect?: unknown }).getBoundingClientRect;
     }
   });
-  it('エージェントの切り替え（途中で行が空になる）では、行を畳みも入れもせず、前の中身も残さない', async () => {
+  it('エージェントの切り替え（途中で行が空になる）では、行を折りたたみも入れもせず、前の中身も残さない', async () => {
     const openItems: TranscriptItem[] = [{ kind: 'assistant', seq: 2, text: '前の返答', when: '10:00' }];
     const { container, rerender } = renderIndex({ rows: [row(0), { ...row(1), open: true }], openItems });
     animations = [];
@@ -467,7 +467,7 @@ describe('TurnIndex の動き', () => {
     expect(turns(container)).toHaveLength(2);
     expect(container.querySelector('.turn-body')).toBeNull();
   });
-  it('scope が替わった描画では、前の scope の閉じた中身を畳まない', () => {
+  it('scope が替わった描画では、前の scope の閉じた中身を折りたたまない', () => {
     const openItems: TranscriptItem[] = [{ kind: 'assistant', seq: 2, text: '前の返答', when: '10:00' }];
     const { container, rerender } = renderIndex({ sessionId: 's1', rows: [row(0), { ...row(1), open: true }], openItems });
     animations = [];

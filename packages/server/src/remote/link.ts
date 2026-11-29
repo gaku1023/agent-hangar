@@ -12,9 +12,9 @@ import { listPendingKills, markKillDone, setKillPending } from './store.ts';
 
 /**
  * 別 PC のシェルタブの 1 本のつなぎ（docs/design.md「ほかの PC の会話のシェルタブ（SSH）」）。
- * 住所を決め、ホスト鍵を用意し、tty なしの準備の ssh で相手の mux のセッションを作ってから、本番の ssh を pty で起こす。
+ * 住所を決め、ホスト鍵を用意し、tty なしの準備の ssh で接続先の mux のセッションを作ってから、本番の ssh を pty で起動する。
  * 切れたら 1、2、4、8、16 秒の間を置いて最初から 5 回やり直し、だめなら failed（dropped）にして retry() を待つ。
- * 閉じたら別の ssh で kill-session を 1 回打ち、届かなければ kill_pending を立てて、次にその PC へつながったときに消す。
+ * 閉じたら別の ssh で kill-session を 1 回打ち、到達しなければ kill_pending を立てて、次にその PC へつながったときに消す。
  */
 
 export const RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000, 8000, 16000];
@@ -30,7 +30,7 @@ export type AddressBook = ReturnType<typeof createAddressBook>;
 export type RemoteShellLinkOptions = {
   tabId: string;
   deviceId: string;
-  /** devices.platform。status に ssh の欄が無い古めの相手のシェルを決める。 */
+  /** devices.platform。status に ssh の欄が無い古めの接続先のシェルを決める。 */
   peerPlatform: string;
   status: DeviceStatus | null;
   override: string | null;
@@ -39,7 +39,7 @@ export type RemoteShellLinkOptions = {
   rows: number;
   onStatus(m: RemoteShellStatusMsg): void;
   onData(d: string): void;
-  /** 相手のシェルが 0 で終わり、セッションも無かった（利用者が exit した）。やり直さない。 */
+  /** 接続先のシェルが 0 で終わり、セッションも無かった（利用者が exit した）。やり直さない。 */
   onEnded?(): void;
 };
 
@@ -51,11 +51,11 @@ export type RemoteShellLinkDeps = {
   timers?: LinkTimers;
   probe?: AddressProbe;
   hostKeys?: (i: HostKeyInput) => Promise<HostKeyResult>;
-  /** 手元に ssh があるか。 */
+  /** ローカルに ssh があるか。 */
   hasClient?: () => boolean;
-  /** 手元の OS。 */
+  /** ローカルの OS。 */
   platform?: NodeJS.Platform;
-  /** hangar 専用の known_hosts の置き場（既定は ~/.agent-hangar/ssh）。 */
+  /** hangar 専用の known_hosts のディレクトリ（既定は ~/.agent-hangar/ssh）。 */
   sshDir?: string;
   env?: NodeJS.ProcessEnv;
 };
@@ -71,7 +71,7 @@ const defaultExec: LinkExec = (file, args, opts) => new Promise((resolve) => {
 
 const realTimers: LinkTimers = { now: () => Date.now(), set: (fn, ms) => setTimeout(fn, ms), clear: (h) => { clearTimeout(h as NodeJS.Timeout); } };
 
-/** ssh が手元にあるか。決まった場所に無ければ PATH を探す。 */
+/** ssh がローカルにあるか。決まった場所に無ければ PATH を探す。 */
 export function sshClientAvailable(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): boolean {
   const { ssh } = sshBinaries(platform, env);
   if (path.isAbsolute(ssh)) return fs.existsSync(ssh);
@@ -79,7 +79,7 @@ export function sshClientAvailable(platform: NodeJS.Platform = process.platform,
   return (env.PATH ?? env.Path ?? '').split(sep).some((d) => d !== '' && fs.existsSync(path.join(d, ssh)));
 }
 
-/** ssh 自体が届かなかった終わり方か。ssh は自分の失敗を 255 で返し、それ以外は相手のコマンドの終了コードを返す。 */
+/** ssh 自体が到達しなかった終わり方か。ssh は自分の失敗を 255 で返し、それ以外は接続先のコマンドの終了コードを返す。 */
 const reached = (code: number): boolean => code !== 255;
 const lastLine = (s: string): string => s.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '').at(-1) ?? '';
 const FATAL: ReadonlySet<RemoteShellFailure> = new Set(['auth', 'host-key', 'bad-cwd', 'no-mux', 'no-client', 'outdated']);
@@ -134,7 +134,7 @@ export class RemoteShellLink {
     this.pty?.resize(cols, rows);
   }
 
-  /** ssh の子を止め、相手のセッションを kill-session で消す。届かなければ kill_pending を立てる。 */
+  /** ssh の子を止め、接続先のセッションを kill-session で消す。到達しなければ kill_pending を立てる。 */
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
@@ -151,7 +151,7 @@ export class RemoteShellLink {
     if (!ok) setKillPending(this.deps.db, this.opts.tabId, true);
   }
 
-  /** 画面の WS が閉じた。ssh の子だけを止め、相手のセッションは残す。この link はもう使わない。 */
+  /** 画面の WS が閉じた。ssh の子だけを止め、接続先のセッションは残す。この link はもう使わない。 */
   detach(): void {
     if (this.closed) return;
     this.closed = true;
@@ -160,7 +160,7 @@ export class RemoteShellLink {
 
   /**
    * つないでいない link でタブを閉じる（どの画面も開いていないタブの DELETE）。
-   * 本番の ssh は起こさず、住所と鍵だけを用意して kill-session を打つ。宛先が決まらなければ kill_pending を立てる。
+   * 本番の ssh は起動せず、住所と鍵だけを用意して kill-session を打つ。宛先が決まらなければ kill_pending を立てる。
    */
   async closeUnattached(): Promise<void> {
     if (this.closed) return;
@@ -262,7 +262,7 @@ export class RemoteShellLink {
     const mark = parsePrepareMark(prep.stdout);
     if (!mark) return { ok: false, reason: 'no-mux', detail: lastLine(prep.stderr) || lastLine(prep.stdout), fatal: true };
     if (mark.created && !mark.cwdMatches) {
-      try { await this.exec(this.ssh, cdArgv(target, spec), { timeoutMs: SIDE_TIMEOUT_MS }); } catch { /* 場所の保険が届かなくても本番へ進む */ }
+      try { await this.exec(this.ssh, cdArgv(target, spec), { timeoutMs: SIDE_TIMEOUT_MS }); } catch { /* 場所の保険が到達しなくても本番へ進む */ }
       if (g !== this.gen) return { ok: true };
     }
     this.target = target;
@@ -295,8 +295,8 @@ export class RemoteShellLink {
   }
 
   /**
-   * 本番の ssh が 0 で終わった。シェルの exit なら相手のセッションは無く、tmux の detach なら残っている。
-   * 別の ssh（tty なし）で有無を見て、残っていれば閉じずにすぐつなぎ直す。届かなければ dropped と同じ道。
+   * 本番の ssh が 0 で終わった。シェルの exit なら接続先のセッションは無く、tmux の detach なら残っている。
+   * 別の ssh（tty なし）で有無を見て、残っていれば閉じずにすぐつなぎ直す。到達しなければ dropped と同じ道。
    */
   private async afterCleanExit(g: number, target: SshTarget, spec: RemoteSpec): Promise<void> {
     let code = 255;
@@ -329,7 +329,7 @@ export class RemoteShellLink {
     }, delay);
   }
 
-  /** 前に閉じて届かなかった、この PC のタブの相手のセッションを消す。 */
+  /** 前に閉じて到達しなかった、この PC のタブの接続先のセッションを消す。 */
   private async killPending(target: SshTarget): Promise<void> {
     for (const row of listPendingKills(this.deps.db, this.opts.deviceId)) {
       if (row.id === this.opts.tabId) continue;

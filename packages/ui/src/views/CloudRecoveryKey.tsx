@@ -18,7 +18,7 @@ import { usePresence } from './primitives/usePresence.ts';
  * 暗号鍵は 120 秒たつと伏せる。「保存しました」で入力の欄が伸びて開き（growIn）、暗号鍵を伏せ字にする。
  * 入力の段では、コピー、ファイルに保存、残り時間を出さない。保存先を開いて読み返させるためで、コピーで末尾を確かめられないようにする。
  * ファイルに保存は、デスクトップアプリの中なら Rust 側の保存のダイアログ、ブラウザならダウンロード（runtime/recoveryKeyOut.ts）。
- * コピーは、60 秒たってクリップボードが写した値のままなら空にする。
+ * コピーは、60 秒たってクリップボードにコピーした値のままなら空にする。
  * 末尾 4 文字が合うまで「完了」は押せない。確認が済むまで、サーバーは名簿も keybox も差し替えない。
  */
 
@@ -35,7 +35,7 @@ export function CloudRecoveryButton(props: { m: CloudMemberProps }) {
 }
 
 /**
- * リカバリーキーの欄。ボタンの下に growIn で開き、閉じると collapseOut で畳んでから外す。
+ * リカバリーキーの欄。ボタンの下に growIn で開き、閉じると collapseOut で折りたたんでから外す。
  * 節が外れたら（設定の画面を離れたなど）、リカバリーキーの文字列を Store から捨てる。
  */
 export function CloudRecoveryKey(props: { m: CloudMemberProps }) {

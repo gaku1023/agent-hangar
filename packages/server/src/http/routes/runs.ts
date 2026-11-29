@@ -16,7 +16,7 @@ export type RunRouteDeps = Pick<AppDeps, 'runs' | 'sync' | 'resumeHere' | 'resum
 
 /**
  * run の経路。
- * 起動と停止、タブ、ターミナルで開く、指示へ跳ぶ、に加えて、セッションから run を起こす口（resume-here、resume、fork、attach、adopt）を持つ。
+ * 起動と停止、タブ、ターミナルで開く、指示へ跳ぶ、に加えて、セッションから run を起動する口（resume-here、resume、fork、attach、adopt）を持つ。
  */
 export function runRoutes(api: Hono, deps: RunRouteDeps): void {
   const language = deps.language;
@@ -25,13 +25,13 @@ export function runRoutes(api: Hono, deps: RunRouteDeps): void {
   const beforeLaunch = beforeLaunchOf(deps);
   const session = sessionOf(deps);
 
-  // 「この PC で再開」の確認に出すもの。前の PC と最後に使った日時、この PC と読み替えた作業ディレクトリ、手元のトランスクリプトを置き換えるかを返す（runs/handover.ts）。
+  // 「この PC で再開」の確認に出すもの。前の PC と最後に使った日時、この PC と読み替えた作業ディレクトリ、ローカルのトランスクリプトを置き換えるかを返す（runs/handover.ts）。
   api.get('/sessions/:id/resume-here', (c) => {
     const plan = resumeHerePlan(deps.db, deps.deviceId, c.req.param('id'), { replace: deps.resumeHereReplace, now: Date.now() });
     return plan ? c.json(plan) : c.json({ error: tr('session.error.notFound') }, 404);
   });
 
-  // 他端末の本文を手元に写してから再開する。手元の方が小さいときだけ 409 で確認を求める。
+  // 他端末の本文をこの PC にコピーしてから再開する。この PC の方が小さいときだけ 409 で確認を求める。
   api.post('/sessions/:id/resume-here', async (c) => {
     const b = await readJson(c, BODY_LIMITS.default);
     if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
@@ -64,7 +64,7 @@ export function runRoutes(api: Hono, deps: RunRouteDeps): void {
     const force = ((b.value ?? {}) as { force?: unknown }).force;
     if (force !== undefined && typeof force !== 'boolean') return c.json({ error: tr('http.request.badShape') }, 400);
     if (!hasSession(id)) return c.json({ error: tr('session.error.notFound') }, 404);
-    // 頼むと相手の会話は停止する。この PC で起こせない（tmux や psmux、会話のエージェントの claude か opencode が無い）なら、頼む前に起動と同じ理由で断る。
+    // 頼むと接続先の会話は停止する。この PC で起動できない（tmux や psmux、会話のエージェントの claude か opencode が無い）なら、頼む前に起動と同じ理由で断る。
     try {
       deps.runs.assertCanStart(id);
     } catch (e) {
@@ -137,7 +137,7 @@ export function runRoutes(api: Hono, deps: RunRouteDeps): void {
   // タブの追加と削除は本文を取らない。UI は content-type だけを付けた空の要求を送る。
   api.post('/runs/:id/tabs', (c) => runResult(c, language, () => deps.runs.openTab(c.req.param('id')), 201));
   api.delete('/runs/:id/tabs/:tabId', (c) => {
-    // closeTab は持ち主を確かめないので、ここで URL の run のタブかを見る。
+    // closeTab は所有者を確かめないので、ここで URL の run のタブかを見る。
     // 見ないと、別の run の URL から他人のタブの tmux セッションを落とせてしまう。
     const tabId = c.req.param('tabId');
     const t = deps.runs.getTab(tabId);

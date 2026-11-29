@@ -99,7 +99,7 @@ describe('NewSessionScreen の worktree と名前', () => {
     expect('worktree' in p).toBe(false);
   });
 
-  it('worktree の欄を開いたまま opencode にすると、欄は畳まれ、依頼に入らない', async () => {
+  it('worktree の欄を開いたまま opencode にすると、欄は折りたたまれ、依頼に入らない', async () => {
     const onLaunch = await setup(feed({ ...ALL, agents: ['claude-code', 'opencode'] }));
     fireEvent.click(wt()!);
     fireEvent.change(screen.getByRole('textbox', { name: 'worktree' }), { target: { value: 'fix-login' } });

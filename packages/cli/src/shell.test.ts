@@ -16,7 +16,7 @@ beforeEach(() => {
   home = path.join(dir, '.agent-hangar');
   zshrc = path.join(dir, '.zshrc');
   fs.writeFileSync(zshrc, 'export A=1\n');
-  // 実行できる tmux と、実行できないファイル。包み方は hangar の tmux の中で claude を起こすので、tmux が要る。
+  // 実行できる tmux と、実行できないファイル。包み方は hangar の tmux の中で claude を起動するので、tmux が要る。
   ok = path.join(dir, 'tmux-ok');
   fs.writeFileSync(ok, '#!/bin/sh\n', { mode: 0o755 });
   off = path.join(dir, 'tmux-off');

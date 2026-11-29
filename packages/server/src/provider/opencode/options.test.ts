@@ -9,9 +9,9 @@ import { OPTIONS_SERVE_KEY, OpencodeOptionsService, type OpencodeOptionsDeps } f
 import { ServeManager } from './serve/manager.ts';
 import { ServeRegistry } from './serve/registry.ts';
 
-// 偽の opencode の serve を本当に起こして一覧を取る。
+// 偽の opencode の serve を本当に起動して一覧を取る。
 // 止めたことを偽の opencode の SIGTERM の記録（term）で見る試験があり、Windows は taskkill で強制で止めるので記録が残らない。Windows では飛ばす。
-// serve の起こし方と止め方そのものの Windows の試験は serve/ の試験が受け持つ。
+// serve の起動し方と止め方そのものの Windows の試験は serve/ の試験が受け持つ。
 posixDescribe('OpencodeOptionsService', () => {
   let dir: string;
   let managers: ServeManager[];
@@ -41,7 +41,7 @@ posixDescribe('OpencodeOptionsService', () => {
   };
   const starts = (logFile: string) => readFakeOpencodeLog(logFile).filter((e) => e.ev === 'start').length;
 
-  posixIt('serve が無ければ 1 本起こして一覧を取り、取り終えたら止める', async () => {
+  posixIt('serve が無ければ 1 本起動して一覧を取り、取り終えたら止める', async () => {
     const { service, serves, logFile } = make();
     const o = await service.get('/w/alpha');
     expect(o).toEqual({
@@ -67,7 +67,7 @@ posixDescribe('OpencodeOptionsService', () => {
     expect(serves.get(OPTIONS_SERVE_KEY)).toBeNull();
   });
 
-  posixIt('起きている serve があれば、それに聞き、起こしも止めもしない', async () => {
+  posixIt('起きている serve があれば、それに聞き、起動しも止めもしない', async () => {
     const { service, serves, logFile } = make();
     await serves.ensure('h1');
     await service.get('/w/alpha');
@@ -91,7 +91,7 @@ posixDescribe('OpencodeOptionsService', () => {
     expect(o.defaultModel).toBeNull();
   });
 
-  posixIt('取ってから間もなければ、手元に持った一覧を返し、serve を起こさない。間が空いたら取り直す', async () => {
+  posixIt('取ってから間もなければ、ローカルに持った一覧を返し、serve を起動しない。間が空いたら取り直す', async () => {
     const { service, logFile, advance } = make();
     await service.get('/w/alpha');
     advance(10_000);
@@ -102,13 +102,13 @@ posixDescribe('OpencodeOptionsService', () => {
     expect(starts(logFile)).toBe(2);
   });
 
-  posixIt('取れず、手元にも無ければ投げる。起こした serve は止める', async () => {
+  posixIt('取れず、ローカルにも無ければ投げる。起動した serve は止める', async () => {
     const { service, serves } = make({ failLists: true });
     await expect(service.get('/w/alpha')).rejects.toThrow(/500/);
     expect(serves.get(OPTIONS_SERVE_KEY)).toBeNull();
   });
 
-  posixIt('一覧と一緒に、コマンドとスキルを読んで手元に持つ。lastCommands は取りに行かずにそれを返す（スマホの / の候補）', async () => {
+  posixIt('一覧と一緒に、コマンドとスキルを読んでローカルに持つ。lastCommands は取りに行かずにそれを返す（スマホの / の候補）', async () => {
     const { service, logFile, advance } = make();
     expect(service.lastCommands('/w/alpha')).toBeNull();
     await service.get('/w/alpha');
@@ -133,7 +133,7 @@ posixDescribe('OpencodeOptionsService', () => {
     expect(service.lastCommands('/w/alpha')).toEqual([]);
   });
 
-  posixIt('last は手元の一覧を返す。無ければ null、間が空いていれば stale', async () => {
+  posixIt('last はローカルの一覧を返す。無ければ null、間が空いていれば stale', async () => {
     const { service, advance } = make();
     expect(service.last('/w/alpha')).toBeNull();
     await service.get('/w/alpha');
@@ -213,7 +213,7 @@ posixDescribe('OpencodeOptionsService', () => {
 });
 
 posixDescribe('OpencodeOptionsService（取り直しの失敗）', () => {
-  posixIt('一度取れた場所は、取り直しに失敗しても手元の一覧を stale で返す', async () => {
+  posixIt('一度取れた場所は、取り直しに失敗してもローカルの一覧を stale で返す', async () => {
     let fail = false;
     let now = 0;
     const serve = { url: 'http://127.0.0.1:1', password: 'p', pid: 1 };

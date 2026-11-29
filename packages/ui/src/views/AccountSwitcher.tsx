@@ -23,7 +23,7 @@ const SETTINGS = { name: 'settings', at: 'accounts' } as const;
  * ヘッダはウィンドウを掴む領域なので、押す部品はボタンにする。
  * 一覧はアカウントごとに 1 枚のカードで、選ぶと、ホームなら「いまのアカウント」を、セッション画面ならそのセッションのアカウントを替える。
  * いまのカードを押しても何も出さず、閉じるだけにする。未ログインのカードと初めてのログインの途中のカードは押せない（理由はカードの中身が言う）。ログインし直しの途中のカードは、いまのログインが生きているので押せる。
- * Codex の枠が届いていれば、面を Claude Code と Codex の節に分け、Codex の枠も並べる（顔は開いている会話のエージェントの枠だけを出すので、ほかの枠はここで見る）。
+ * Codex の枠が到着していれば、面を Claude Code と Codex の節に分け、Codex の枠も並べる（顔は開いている会話のエージェントの枠だけを出すので、ほかの枠はここで見る）。
  * 開くたびに accounts.load を出し、認証を読み直させる。
  * 面は document.body への portal に描く（ヘッダの重なりに切られないため）。
  * 位置は place() で決め、Esc と外側の押下で閉じる。Esc ではボタンへフォーカスを戻す。
@@ -157,7 +157,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
     <>
       <button ref={face} type="button" className="account-switch" aria-label={switchLabel(t, shown)} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? popId : undefined}
         onClick={() => (open ? hide(false) : show())}>
-        {/* 顔の頭は、エージェントの印と、アカウントの色で書いた名前（大学・会社など）。名前は畳まず、狭いときは末尾を縮める。
+        {/* 顔の頭は、エージェントの印と、アカウントの色で書いた名前（大学・会社など）。名前は折りたたまず、狭いときは末尾を縮める。
             どのエージェントの枠かは印で分かるので、計器の前に Claude・Codex のカードは置かない。 */}
         <span className="account-face-agent" data-agent={agent} aria-hidden="true"><AgentIcon kind={agent === 'codex' ? 'codex' : 'claude-code'} decorative /></span>
         <span className="account-name" style={{ color: shown.color }}>{shown.name}</span>
@@ -167,7 +167,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
       {open && createPortal(
         <div ref={pop} id={popId} role="dialog" aria-label={t('accountSwitcher.dialog.aria')} tabIndex={-1} className="menu-pop account-pop" data-up={pos?.up ? 'true' : undefined} onKeyDown={onKey}
           style={pos ? { left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom } : { visibility: 'hidden', left: 0, top: 0, width: WIDTH }}>
-          {/* Codex の枠が届いていれば、Claude Code と Codex の見出しで節を分ける（試作 usage-pop-proto の B）。届いていなければ、見出しを出さず Claude のカードだけにする。 */}
+          {/* Codex の枠が到着していれば、Claude Code と Codex の見出しで節を分ける（試作 usage-pop-proto の B）。到着していなければ、見出しを出さず Claude のカードだけにする。 */}
           {codexAccounts ? (
             <div className="account-cards">
               <div role="group" aria-labelledby={`${popId}-claude`} className="account-group">
@@ -192,7 +192,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
             </div>
           ) : claudeMenu}
           {/* 下の段は、左に「アカウントを追加」、右に「アカウントの設定」（試作の 1A）。追加は設定の画面にある「アカウントを足す」のダイアログを直接開く。
-              Codex のアカウントが届いているときは、追加は節の見出しの「＋」に移り、下の段は「アカウントの設定」だけにする。 */}
+              Codex のアカウントが到着しているときは、追加は節の見出しの「＋」に移り、下の段は「アカウントの設定」だけにする。 */}
           <div className="account-pop-foot" data-solo={codexAccounts ? 'true' : undefined}>
             {!codexAccounts && <button type="button" className="account-add" onClick={() => { hide(true); emit({ type: 'account.add.open' }); }}><Icon name="add" />{t('accountSwitcher.footer.add')}</button>}
             <button type="button" className="account-settings" onClick={() => { hide(true); emit({ type: 'nav.go', to: SETTINGS }); }}>{t('accountSwitcher.footer.settings')}</button>

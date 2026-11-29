@@ -64,7 +64,7 @@ describe('planLocalModels', () => {
     expect(planLocalModels(input({ models, choice: { unload: ['gemma'] } })).actions).toEqual([{ kind: 'unload', model: 'gemma', instanceId: 'gemma' }, { kind: 'load', model: 'qwen', to: 65_536 }]);
   });
 
-  it('会話と agent が別のモデルで、合わせると収まらなければ、1 モデルに寄せるかを聞く（会話のモデルを勧める）', () => {
+  it('会話と agent が別のモデルで、合わせると収まらなければ、1 モデルに集約するかを聞く（会話のモデルを勧める）', () => {
     const wanted = [{ model: 'qwen', uses: ['$session', 'build'], limit: null }, { model: 'gemma', uses: ['scout', 'fetcher'], limit: null }];
     const p = planLocalModels(input({ wanted }));
     expect(p.actions).toEqual([]);

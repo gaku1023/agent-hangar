@@ -53,7 +53,7 @@ describe('AccountMeters', () => {
     expect(screen.getByText(`${v.fiveHour!.resets} にリセット`)).toBeInTheDocument();
     expect(screen.getByText(`${v.sevenDay!.resets} にリセット`)).toBeInTheDocument();
   });
-  it('戻る時刻の届いていない枠には、時刻を添えない', () => {
+  it('戻る時刻の到着していない枠には、時刻を添えない', () => {
     render(<AccountMeters account={view({ usage: { fiveHour: { usedPercent: 10, resetsAt: null }, sevenDay: { usedPercent: 20, resetsAt: null }, updatedAt: NOW } })} showResets />);
     expect(screen.queryByText(/に戻る/)).toBeNull();
   });

@@ -37,7 +37,7 @@ describe('entryUrl', () => {
 });
 
 describe('openInBrowser', () => {
-  it('鍵付きの URL を argv に載せず、標準入力から osascript に渡す', () => {
+  it('トークン付きの URL を argv に載せず、標準入力から osascript に渡す', () => {
     const calls: { cmd: string; args: readonly string[] }[] = [];
     const written: string[] = [];
     const token = 'a'.repeat(64);
@@ -57,7 +57,7 @@ describe('openInBrowser', () => {
   });
 
   // ps で argv を読む実測。ブラウザを開く経路の Windows 版は次の区切りで作る。
-  posixIt('実測。起こしたプロセスの argv に鍵は現れない（argv に載せた場合は現れる）', () => {
+  posixIt('実測。起動したプロセスの argv に鍵は現れない（argv に載せた場合は現れる）', () => {
     const token = crypto.randomBytes(32).toString('hex');
     const url = entryUrl(4177, token);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-open-'));
@@ -79,7 +79,7 @@ describe('openInBrowser', () => {
       expect(ps).toContain(`${leaky} ${url}`);
       expect(ps.split('\n').filter((l) => l.includes(token) && !l.includes('leaky'))).toEqual([]);
     } finally {
-      // 自分が起こした PID だけを止める。ポート番号では止めない。
+      // 自分が起動した PID だけを止める。ポート番号では止めない。
       for (const c of children) if (c.pid) try { process.kill(c.pid, 'SIGKILL'); } catch { /* 既に終わっている */ }
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -102,7 +102,7 @@ describe('openInBrowser の結果', () => {
   it('macOS は osascript が 0 以外で終われば、開けなかった', async () => {
     expect(await openInBrowser(url, { platform: 'darwin', spawnFn: child((c) => c.emit('exit', 1, null)) })).toBe(false);
   });
-  it('起こせなければ（ENOENT）、開けなかった', async () => {
+  it('起動できなければ（ENOENT）、開けなかった', async () => {
     expect(await openInBrowser(url, { platform: 'darwin', spawnFn: child((c) => c.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }))) })).toBe(false);
   });
   it('Windows は rundll32 が 0 で終われば開けた、0 以外なら開けなかった', async () => {
@@ -124,7 +124,7 @@ describe('openInBrowser（macOS の外）', () => {
 
   const token = 'b'.repeat(64);
   const url = entryUrl(4177, token);
-  /** 起こしたコマンドを覚え、起動に失敗したことにもできる偽の spawn。 */
+  /** 起動したコマンドを覚え、起動に失敗したことにもできる偽の spawn。 */
   const fakeSpawn = (o: { fail?: boolean } = {}) => {
     const calls: { cmd: string; args: readonly string[] }[] = [];
     const fn = ((cmd: string, args: readonly string[]) => {
@@ -136,7 +136,7 @@ describe('openInBrowser（macOS の外）', () => {
     return { fn, calls };
   };
 
-  it('Windows は、鍵を書いた転送のページを置き場に書き、そのファイルを既定のブラウザで開く', () => {
+  it('Windows は、鍵を書いた転送のページをディレクトリに書き、そのファイルを既定のブラウザで開く', () => {
     const f = fakeSpawn();
     openInBrowser(url, { spawnFn: f.fn, platform: 'win32', home });
     const page = path.join(home, 'open.html');
@@ -157,7 +157,7 @@ describe('openInBrowser（macOS の外）', () => {
     expectMode(path.join(home, 'open.html'), 0o600);
   });
 
-  it('開く道具が無くても、CLI を落とさない', async () => {
+  it('開くツールが無くても、CLI を落とさない', async () => {
     const f = fakeSpawn({ fail: true });
     expect(() => openInBrowser(url, { spawnFn: f.fn, platform: 'win32', home })).not.toThrow();
     // error を受け手なしで投げると、プロセスごと落ちる。受け手があれば、ここまで進む。

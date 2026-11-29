@@ -10,7 +10,7 @@ import { fadeIn } from './primitives/motionKit.ts';
  * 押すと一言と準備の状況を入れたクイックセッションのダイアログが開く（setupGuide.launch）。
  * 起動できないときは、貼る一言を等幅の枠でそのまま見せ、右の主ボタンでコピーする。写せたら COPIED_MS（1.6 秒）「コピーしました」にする。
  * コピーは書き込みではないので、ブラウザで開いた画面でも押せる。
- * 「手引きの中身を見る」は写した md を設定のエディタで開く（エディタが無ければ、ほかの「<名前> で開く」と同じ面が出る）。
+ * 「手引きの中身を見る」はコピーした md を設定のエディタで開く（エディタが無ければ、ほかの「<名前> で開く」と同じ面が出る）。
  */
 export function SetupGuideCard(props: { prompt: string; version: string; launch: boolean }) {
   const t = useT();

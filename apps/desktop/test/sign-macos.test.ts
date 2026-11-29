@@ -30,7 +30,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
 
-// 台本は macOS の道具と bash の前提なので、Windows では組み立ての単体試験だけ走らせる。
+// スクリプトは macOS のツールと bash の前提なので、Windows では組み立ての単体試験だけ走らせる。
 const posix = process.platform !== 'win32';
 
 const FP = 'ABCDEF0123456789ABCDEF0123456789ABCDEF01';
@@ -64,7 +64,7 @@ describe('指紋と DR の組み立て', () => {
     expect(designatedRequirement(FP)).toBe(`certificate leaf = H"${FP_LC}"`);
     expect(expectedDrLine(FP)).toBe(`designated => certificate leaf = H"${FP_LC}"`);
   });
-  it('指紋の置き場は # の行と空行を読み飛ばし、値が無ければ undefined', () => {
+  it('指紋のファイルは # の行と空行を読み飛ばし、値が無ければ undefined', () => {
     const d = tmp('hangar-sign-fp-');
     dirs.push(d);
     const p = path.join(d, 'fp.txt');
@@ -100,7 +100,7 @@ describe('引数の扱い', () => {
     const o = parseArgs(['/x/Hangar.app'], { HANGAR_SIGN_CERT_SHA1: FP, HANGAR_SIGN_KEYCHAIN: '/k.keychain-db', HANGAR_SIGN_KEYCHAIN_PASSWORD: 'pw' }, base);
     expect(o).toMatchObject({ mode: 'cert', fingerprint: FP_LC, keychain: '/k.keychain-db', keychainPassword: 'pw' });
   });
-  it('環境変数に無ければリポジトリの指紋の置き場を使う', () => {
+  it('環境変数に無ければリポジトリの指紋のファイルを使う', () => {
     const d = tmp('hangar-sign-args-');
     dirs.push(d);
     const f = path.join(d, 'fp.txt');
@@ -116,7 +116,7 @@ describe('引数の扱い', () => {
   });
 });
 
-describe('手元の build（--local）', () => {
+describe('ローカルの build（--local）', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-sign-local-'));
   const fp = path.join(d, 'fp.txt');
   fs.writeFileSync(fp, `${FP}\n`);
@@ -196,8 +196,8 @@ function makeApp(root: string, identifier = 'dev.example.fixture'): string {
   return app;
 }
 
-describe('Mach-O の拾い出し', () => {
-  it.skipIf(!posix)('Mach-O だけを、深いところから先に並べる。テキストと、シンボリックリンクは拾わない', () => {
+describe('Mach-O の検出', () => {
+  it.skipIf(!posix)('Mach-O だけを、深いところから先に並べる。テキストと、シンボリックリンクは検出しない', () => {
     const d = tmp('hangar-sign-find-');
     dirs.push(d);
     const app = makeApp(d);
@@ -268,7 +268,7 @@ describe('署名の手順（偽の codesign）', () => {
     const { run } = fakeRunner((cmd, args) => (args.includes('--verify') ? { status: 1, stderr: 'a sealed resource is missing' } : okResponder(FP_LC)(cmd, args)));
     expect(() => signApp(certOpts, run, found)).toThrow(/verify/);
   });
-  it('識別が見つからないときは、信頼と検索リストを整える台本を案内する', () => {
+  it('識別が見つからないときは、信頼と検索リストを整えるスクリプトを案内する', () => {
     const { run } = fakeRunner((cmd, args) => (args.includes('--force') ? { status: 1, stderr: 'no identity found' } : {}));
     expect(() => signApp(certOpts, run, found)).toThrow(/prepare-signing-keychain/);
   });
@@ -378,7 +378,7 @@ describe('キーチェーンを開ける', () => {
 const script = (name: string): string => path.resolve(here, '../scripts', name);
 const repoRoot = path.resolve(here, '../../..');
 
-describe('台本の入口（CLI）', () => {
+describe('スクリプトの入口（CLI）', () => {
   const cli = (args: string[], env: Record<string, string> = {}): { status: number; out: string } => {
     const r = spawnSync(process.execPath, ['--import', 'tsx', script('sign-macos.ts'), ...args], {
       encoding: 'utf8',
@@ -392,7 +392,7 @@ describe('台本の入口（CLI）', () => {
     expect(r.status).not.toBe(0);
     expect(r.out).toMatch(/\.app/);
   });
-  it('指紋の置き場が # の行だけで値が空なら、ad-hoc に落とさず止まる', () => {
+  it('指紋のファイルが # の行だけで値が空なら、ad-hoc に落とさず止まる', () => {
     const d = tmp('hangar-sign-cli-');
     dirs.push(d);
     const empty = path.join(d, 'certificate-sha1.txt');
@@ -411,7 +411,7 @@ describe('台本の入口（CLI）', () => {
   });
 });
 
-describe.skipIf(!posix)('証明書を作る台本', () => {
+describe.skipIf(!posix)('証明書を作るスクリプト', () => {
   const make = (args: string[], env: Record<string, string> = {}): { status: number; out: string } => {
     const r = spawnSync('bash', [script('make-signing-cert.sh'), ...args], {
       encoding: 'utf8',

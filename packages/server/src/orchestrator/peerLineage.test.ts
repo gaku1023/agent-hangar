@@ -38,7 +38,7 @@ describe('ほかの PC の統括の系譜', () => {
     expect([...read()].sort()).toEqual(['new', 'now']);
   });
 
-  it('手元の系譜と合わせる。手元の系譜だけなら今までと同じ並び', () => {
+  it('この PC の系譜と合わせる。この PC の系譜だけなら今までと同じ並び', () => {
     let local: string[] = ['here', 'before'];
     const ids = orchestratorIdsSource(db, ME, () => local);
     expect(ids()).toEqual(['here', 'before']);

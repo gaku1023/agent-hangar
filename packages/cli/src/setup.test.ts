@@ -87,7 +87,7 @@ describe('runSetup（Windows）', () => {
 });
 
 describe('whichCmd', () => {
-  it('which を起こさず、PATH から探す。Windows では PATHEXT の拡張子を補う', () => {
+  it('which を起動せず、PATH から探す。Windows では PATHEXT の拡張子を補う', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-which-'));
     fs.writeFileSync(path.join(dir, 'psmux.exe'), '');
     const env = { PATH: `C:\\nowhere;${dir}`, PATHEXT: '.COM;.EXE' };

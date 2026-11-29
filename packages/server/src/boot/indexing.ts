@@ -42,7 +42,7 @@ export type IndexingParts = {
    * 渡すまでに読んだ束の枠は、使わない。
    */
   bindCodexRateLimits(on: (value: unknown, ts: unknown, creatorAccountId: string | null) => void): void;
-  /** 設定の「Codex を有効にする」が変わったとき。Codex の本文の見張りを付け外しして、全件の見比べを頼む。 */
+  /** 設定の「Codex を有効にする」が変わったとき。Codex の本文の監視を付け外しして、全件の見比べを頼む。 */
   onSettingsChanged(): void;
   /** 本文が伸びた会話の知らせを、もう 1 つ受ける（声のサービスが統括の返答の到着を見る）。 */
   onAppended(listener: (sessionId: string) => void): void;
@@ -50,9 +50,9 @@ export type IndexingParts = {
 
 /**
  * 索引と、索引から決まるプロジェクトの持ち場を組む。
- * 索引は、本文のファイルを読んでセッションの行を書く。行は配る層が画面へ届ける。
+ * 索引は、本文のファイルを読んでセッションの行を書く。行は配る層が画面へ配信する。
  * ここで結ぶのは、行に対応しない知らせ（進み、本文の伸び）と、現れたセッションのプロジェクトへの紐づけである。
- * 手元の本文が動いたら、同期の上げ手へ知らせる。
+ * ローカルの本文が動いたら、同期の上げ手へ知らせる。
  */
 export function bootIndexing(
   home: Pick<HomeParts, 'home' | 'db' | 'device' | 'settings' | 'language' | 'life'>,
@@ -64,20 +64,20 @@ export function bootIndexing(
   const deviceId = home.device.id;
   // opencode のモデルのコンテキストの長さ。opencode の部品を組んだら bindContextSize で渡される。
   let contextSize: ((model: string) => number | null) | null = null;
-  // ほかの PC から降ろした opencode の本文の写し（export の JSON）を、閲覧のために索引へ入れる。
+  // ほかの PC からダウンロードした opencode の本文のコピー（export の JSON）を、閲覧のために索引へ入れる。
   const remoteOpencode = new RemoteOpencodeTranscripts({
     db, remoteRoot: remoteRoot(home.home), exportDir: opencodeExportDir(home.home),
     marks: { get: (id) => sync.syncState.get(`opencodeView:${id}`), set: (id, v) => { sync.syncState.set(`opencodeView:${id}`, v); } },
     isRunningHere: (id) => live.current().some((l) => l.sessionId === id),
   });
-  // Codex の本文（$CODEX_HOME の sessions）と、ほかの PC から降ろした写し（remote/<PC>/codex）。設定の codexEnabled が切なら、何も取り込まず、見張りも付けない。
+  // Codex の本文（$CODEX_HOME の sessions）と、ほかの PC からダウンロードしたコピー（remote/<PC>/codex）。設定の codexEnabled が切なら、何も取り込まず、監視も付けない。
   const codex = codexTranscriptSource({
     codexHome: () => defaultCodexHome(),
     remoteRoot: remoteRoot(home.home),
     enabled: () => codexEnabledOf(settings.current),
-    // hangar が起こして動いている会話は、取り込みの上限に数えない。
+    // hangar が起動して動いている会話は、取り込みの上限に数えない。
     isLive: (id) => live.current().some((l) => l.agent === 'codex' && l.sessionId === id),
-    // hangar の外で動いた会話の枠も、使用量の面へ渡す（hangar が起こした会話の分は app-server から届く）。
+    // hangar の外で動いた会話の枠も、使用量の面へ渡す（hangar が起動した会話の分は app-server から到着する）。
     onRateLimits: (value, ts, creator) => { rateLimits?.(value, ts, creator); },
   });
   let rateLimits: ((value: unknown, ts: unknown, creatorAccountId: string | null) => void) | null = null;
@@ -85,15 +85,15 @@ export function bootIndexing(
   const indexer = new IndexerService({
     db, deviceId,
     contextSizeOf: (model) => contextSize?.(model) ?? null,
-    // ファイル型の本文の発見と見張りは、各 driver のトランスクリプトの面が受け持つ。他端末から降ろした本文は、Claude と Codex の面がそれぞれ見つける。
+    // ファイル型の本文の発見と監視は、各 driver のトランスクリプトの面が受け持つ。他端末からダウンロードした本文は、Claude と Codex の面がそれぞれ見つける。
     // Codex の面は driver（段 B2〜B3）より先に、hangar の外で始まった会話の取り込みのために足す（設定が切なら空）。
     transcripts: [delivery.claude.transcript, codex],
-    // opencode（ベータ）の本文は serve の API から読んで束で押し込む。hangar が起こした会話だけを読むので、設定が切なら何も読まない。
-    // ほかの PC の opencode の会話は、降ろした export の写しから読む（設定に依らず閲覧できる）。
+    // opencode（ベータ）の本文は serve の API から読んで束で押し込む。hangar が起動した会話だけを読むので、設定が切なら何も読まない。
+    // ほかの PC の opencode の会話は、ダウンロードした export のコピーから読む（設定に依らず閲覧できる）。
     stored: [delivery.opencode.transcript, remoteOpencode],
     // 実行中の一覧の agent は Claude のとき省かれている。ID が別のエージェントと重ならないよう、agent も合わせる。
     isRunning: (id, agent) => live.current().some((l) => l.sessionId === id && (agent === undefined || (l.agent ?? 'claude-code') === agent)),
-    // 譲ったセッションは相手が持ち主なので見ない。
+    // 譲ったセッションは他の PC が所有者なので見ない。
     isYielded: (uuid) => sync.syncState.isYielded(uuid),
     // 実行中のセッションの本文は、通知に頼らず 2 秒ごとにも見る。Windows では開いたままの追記で通知が遅れうる。
     liveSessions: () => live.current().map((l) => ({ sessionId: l.sessionId, cwd: l.cwd, agent: l.agent ?? 'claude-code' })),
@@ -119,11 +119,11 @@ export function bootIndexing(
     }),
     error: (e) => console.error('[indexer]', e.path, e.message),
   });
-  // 実行中のセッションが増えたり減ったりしたら、見張りの周期を張り直す（0 本なら張らない）。
+  // 実行中のセッションが増えたり減ったりしたら、監視の周期を張り直す（0 本なら張らない）。
   live.onChange(() => indexer.noteLiveChanged());
-  // 他の PC の行や本文の写しが届いたら、全件走査を 1 回予約する。予約済みなら重ねない。
+  // 他の PC の行や本文のコピーが到着したら、全件走査を 1 回予約する。予約済みなら重ねない。
   sync.onRemoteChange(() => indexer.requestSweep());
-  // 写しが降りたときと会話の行が届いたときに、opencode の写しも見直す（行が後から届いた写しも、ここで入る）。
+  // コピーがダウンロードされたときと会話の行が到着したときに、opencode のコピーも見直す（行が後から受信したコピーも、ここで入る）。
   sync.onRemoteChange(() => { remoteOpencode.refresh(); });
   let rootTimer: ReturnType<typeof setInterval> | null = null;
   return {
@@ -132,7 +132,7 @@ export function bootIndexing(
     bindContextSize(of) { contextSize = of; setContextSizeHook(of); },
     bindCodexRateLimits(on) { rateLimits = on; },
     onSettingsChanged() {
-      // opencode の入り切りでも呼ばれるので、Codex の値が変わったときだけ見張りを付け替える。
+      // opencode の入り切りでも呼ばれるので、Codex の値が変わったときだけ監視を付け替える。
       const on = codexEnabledOf(settings.current);
       if (on === codexWasOn) return;
       codexWasOn = on;

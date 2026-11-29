@@ -41,12 +41,12 @@ describe('版 17：名前とメモを session_notes へ移す', () => {
     expect(columns(db, 'session_notes')).toEqual(['session_id', 'name', 'memo', 'updated_at', 'deleted_at', 'origin_device']);
     expect(columns(db, 'sessions')).not.toContain('name');
     expect(columns(db, 'sessions')).not.toContain('memo');
-    // 索引が本文から拾う題名は、sessions の側の別の事実として持つ。
+    // 索引が本文から取得する題名は、sessions の側の別の事実として持つ。
     expect(columns(db, 'sessions')).toContain('custom_title');
     db.close();
   });
 
-  it('いまの名前とメモを、写しの定数の時刻と、sessions の行の書き手で写し、sessions の列を落とす', () => {
+  it('いまの名前とメモを、コピーの定数の時刻と、sessions の行の書き手でコピー、sessions の列を落とす', () => {
     const db = migrate([
       { id: 's1', name: '名前だけ', updatedAt: 100 },
       { id: 's2', memo: 'メモだけ', updatedAt: 200, origin: 'dev-b' },
@@ -82,7 +82,7 @@ describe('版 17：名前とメモを session_notes へ移す', () => {
     db.close();
   });
 
-  it('写した行を、まだ送っていない差分として changes に積む（クラウドへ上げるため）', () => {
+  it('コピーした行を、まだ送っていない差分として changes に積む（クラウドへ上げるため）', () => {
     const db = migrate([
       { id: 's1', name: 'N', memo: 'M', updatedAt: 100, origin: 'dev-b' },
       { id: 's2', updatedAt: 200 },
@@ -113,7 +113,7 @@ describe('版 17：名前とメモを session_notes へ移す', () => {
     backup.close();
   });
 
-  it('もう一度開いても、写しも差分も増えない', () => {
+  it('もう一度開いても、コピーも差分も増えない', () => {
     const db = migrate([{ id: 's1', name: 'N', updatedAt: 100 }]);
     db.close();
     const again = openDb(path.join(tmp, 'hangar.db'), { backupDir: path.join(tmp, 'backups'), migrations: UP_TO_17 });

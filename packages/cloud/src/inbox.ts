@@ -23,11 +23,11 @@ import { randomToken } from './util.ts';
  * 受け箱の ID は 128 ビットの乱数で、URL を知っていることが送る資格である。
  * 署名の検証は PC が行う（Worker は秘密を持たない）。
  *
- * 届いた見出しと本文は、受け箱の公開鍵で封じてから D1 に置く（shared の e2e/inbox.ts）。
+ * 受信した見出しと本文は、受け箱の公開鍵で封じてから D1 に置く（shared の e2e/inbox.ts）。
  * Worker は平文を置かず、返り値にも中身を入れない。
  * 受け箱は PC ごとの鍵の対を持ち、秘密鍵は PC から出ない。
  *
- * 荷物は引き取られる（POST /inboxes/ack）まで預かり、受け箱 1 つにつき EVENT_INBOX_PENDING_MAX 通までである。
+ * 荷物は引き取られる（POST /inboxes/ack）まで保留し、受け箱 1 つにつき EVENT_INBOX_PENDING_MAX 通までである。
  * 越えた荷物は捨てて 202 を返し、数だけ dropped に残す。
  * 外へは捨てたことを教えない。
  * 引き取られない荷物は sweep.ts が 7 日で消す。
@@ -119,14 +119,14 @@ async function readCapped(req: Request, max: number): Promise<string | null> {
   return new TextDecoder().decode(all);
 }
 
-/** 鳴らすのは応答を待たず、失敗しても荷物は預かったまま返す（PC は 30 秒の取得で拾う）。 */
+/** 通知は応答を待たず、失敗しても荷物は保留したまま返す（PC は 30 秒の取得で受け取る）。 */
 function ring(c: Ctx, target: string, inboxId: string): void {
   const rang = ringBell(c.env, target, { kind: 'event', id: inboxId });
   try {
     c.executionCtx.waitUntil(rang);
   } catch {
     // 実行の文脈が無い（Worker の外で app を叩いた）。
-    // 鳴らすのは捨ててよい。
+    // 通知は捨ててよい。
   }
 }
 
@@ -158,7 +158,7 @@ inboxApp.post('/', async (c) => {
 });
 
 /**
- * 預かっている荷物を、古い順に 1 ページ分返す（EVENT_INBOX_PULL_PAGE 通）。
+ * 保留している荷物を、古い順に 1 ページ分返す（EVENT_INBOX_PULL_PAGE 通）。
  * 自分の受け箱の分だけである。
  * dropped は、捨てた荷物がある自分の受け箱だけを並べる。
  * ack で 0 に戻る。
@@ -202,7 +202,7 @@ inboxApp.post('/ack', async (c) => {
 
 /**
  * 受け箱を消す。
- * 預かっていた荷物も消す。
+ * 保留していた荷物も消す。
  * 自分の受け箱だけで、ほかの PC の ID と無い ID は 404 である。
  */
 inboxApp.delete('/:id', async (c) => {
@@ -210,7 +210,7 @@ inboxApp.delete('/:id', async (c) => {
   const device = c.get('device');
   const db = c.env.DB;
   // 荷物を先に消す。
-  // 受け箱を先に消すと、荷物の持ち主を引けなくなる。
+  // 受け箱を先に消すと、荷物の所有者を引けなくなる。
   const [, gone] = await db.batch([
     db.prepare('delete from event_parcels where inbox_id in (select id from event_inboxes where id = ? and device_id = ?)').bind(id, device.id),
     db.prepare('delete from event_inboxes where id = ? and device_id = ?').bind(id, device.id),
@@ -226,8 +226,8 @@ type InboxRow = { id: string; device_id: string; public_key: string };
  * 本文は何であってもよい（JSON とは限らない）。
  * 知らない ID と、解除された PC の受け箱は 404 である。
  * 本文が EVENT_BODY_MAX_BYTES を超えれば 413、1 分の枠を越えれば 429 を返す。
- * 預かりが上限なら 202 を返して捨て、dropped を 1 増やす。
- * それ以外は封じて置き、持ち主の呼び鈴を鳴らして 202 を返す。
+ * 保留が上限なら 202 を返して捨て、dropped を 1 増やす。
+ * それ以外は封じて置き、所有者へ常時接続で通知して 202 を返す。
  * 返り値は `{ ok: true }` だけで、中身も捨てたかどうかも入れない。
  */
 hooksApp.post('/:inboxId', async (c) => {
@@ -263,7 +263,7 @@ hooksApp.post('/:inboxId', async (c) => {
     return c.json({ ok: true }, 202);
   }
   // 入らなかった。
-  // 受け箱が消えたか、預かりが上限である。
+  // 受け箱が消えたか、保留が上限である。
   const dropped = await db.prepare('update event_inboxes set dropped = dropped + 1 where id = ?').bind(inbox.id).run();
   if (Number(dropped.meta?.changes ?? 0) !== 1) return c.json({ error: 'not found' }, 404);
   return c.json({ ok: true }, 202);

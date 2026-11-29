@@ -53,7 +53,7 @@ describe('エージェントの絵の組', () => {
     }
   });
 
-  it('Clawd は文字絵 ▐▛███▜▌ / ▝▜█████▛▘ / ▘▘ ▝▝ を升に起こし、縦を 2 倍にして描く', () => {
+  it('Clawd は文字絵 ▐▛███▜▌ / ▝▜█████▛▘ / ▘▘ ▝▝ を升に変換し、縦を 2 倍にして描く', () => {
     expect(CLAWD_ROWS).toEqual(decode(CLAWD_GLYPHS, 18));
     const art = AGENT_ICONS['claude-code'].light;
     expect(art.viewBox).toBe('0 0 18 6');

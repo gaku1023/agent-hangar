@@ -310,7 +310,7 @@ export function createCloudMemberRunner(d: CloudMemberRunnerDeps) {
   }
 
   /**
-   * 「リカバリーキーを再発行」（試作 D2）。作るたびと閉じるたびに世代を進め、閉じた後に届いた答えは何もしない。
+   * 「リカバリーキーを再発行」（試作 D2）。作るたびと閉じるたびに世代を進め、閉じた後に到着した答えは何もしない。
    * 新しい鍵ペアはサーバーのメモリにだけあり、確認（末尾 4 文字）が済むまで名簿も keybox も差し替えない。
    * 確認の 400（末尾の違い）は入力の段のまま理由を出し、409（下書きが無い）は下書きを捨てて再発行し直してもらう。
    * それ以外（Worker の失敗、接続できない）は下書きを残し、同じ下書きと末尾 4 文字のまま送り直せるようにする。
@@ -377,7 +377,7 @@ export function createCloudMemberRunner(d: CloudMemberRunnerDeps) {
 
   /**
    * ページを閉じる間際（pagehide、beforeunload）に呼ぶ。「元に戻す」を待っている解除があれば、5 秒を待たずにすぐ送る。
-   * 送るのは Rust 側の命令（cloud_revoke）で、Rust 側が CLI を起こしてサーバーに頼むので、ページが消えても Rust 側の側で続く。
+   * 送るのは Rust 側の命令（cloud_revoke）で、Rust 側が CLI を起動してサーバーに頼むので、ページが消えても Rust 側の側で続く。
    * 別の解除を送っている間は Rust 側が重ねて走らせないので、列に積むだけになる（その分はページが消えると送られない）。
    */
   function flushPending(): void {

@@ -51,17 +51,17 @@ export function bootstrapRoutes(api: Hono, deps: BootstrapRouteDeps): void {
       retention,
       cloudUsage: deps.cloudUsage.current(),
       accounts: buildAccountsDto(accountsDeps, { checkLinks: true }),
-      // 画面は置き場をホームの下なら ~ に縮めて出す。/Users/<誰か> の形から推測しないよう、本当のホームを渡す。
+      // 画面はディレクトリをホームの下なら ~ に縮めて出す。/Users/<誰か> の形から推測しないよう、本当のホームを渡す。
       home: os.homedir(),
       // ホームのバナーの「前回実行中」の群。
       interrupted: interruptedGroup(db),
       // 作り直した設定の同期は、クラウドに参加している端末だけが持つ。持たない端末には項目ごと送らない。
       ...(deps.configBundle ? { configSync: deps.configBundle.dto() } : {}),
-      // ほかの PC から来た文の預かり。画面を開き直しても、渡すまではバナーと印を出し続けるために運ぶ。
+      // ほかの PC から来た文の保留。画面を開き直しても、渡すまではバナーと印を出し続けるために運ぶ。
       ...(deps.peerQueued ? { peerQueued: deps.peerQueued() } : {}),
       // この PC の会話の、いま出ている確認。画面を開き直しても、答えるまでは確認を出し続けるために運ぶ。
       ...(deps.peerAsks ? { peerAsks: deps.peerAsks() } : {}),
-      // 開いている SSH のシェルタブと上書きの Host 名。どちらも手元だけの表で、同期しない。
+      // 開いている SSH のシェルタブと上書きの Host 名。どちらもこの PC だけの表で、同期しない。
       ...(deps.remoteShell ? { remoteTabs: deps.remoteShell.tabs(), remoteHosts: deps.remoteShell.hosts() } : {}),
     };
     return c.json(body);

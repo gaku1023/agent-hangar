@@ -89,7 +89,7 @@ describe('opencodeScreenKeys（許可）', () => {
     }
   });
 
-  it('命令の文が違う見本では打たない', () => {
+  it('命令の文が違うサンプルでは打たない', () => {
     expect(opencodeScreenKeys(OPENCODE_PERM_OTHER, permAsk('echo hi > a.txt'), perm('once'))).toBeNull();
     expect(opencodeScreenKeys(OPENCODE_PERM_ASK, permAsk('touch z.txt'), perm('once'))).toBeNull();
     expect(opencodeScreenKeys(OPENCODE_PERM_ASK, permAsk(''), perm('once'))).toBeNull();

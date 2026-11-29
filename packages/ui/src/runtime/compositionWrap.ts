@@ -18,8 +18,8 @@
  * 知らせの順（xterm の compositionupdate の後か前か）に頼らないよう、箱の変化を MutationObserver で見て、そのたびに当て直す。
  * 変換中にターミナルの大きさが変わったとき（ウィンドウや分割の変更）は、.xterm-screen を ResizeObserver で見て当て直す。
  * アプリはターミナルを捨てずに取っておき、別の画面へ移ると文書から外し、戻ると付け直す（terminals.ts）。
- * そのため文書から外れても見張りは止めず、外れている間の ResizeObserver の知らせは何もしないで返す。
- * 見張りを止めるのは返す関数（ターミナルを捨てるとき）だけである。
+ * そのため文書から外れても監視は止めず、外れている間の ResizeObserver の知らせは何もしないで返す。
+ * 監視を止めるのは返す関数（ターミナルを捨てるとき）だけである。
  */
 export function wrapComposition(root: HTMLElement): () => void {
   const view = root.querySelector<HTMLElement>('.composition-view');

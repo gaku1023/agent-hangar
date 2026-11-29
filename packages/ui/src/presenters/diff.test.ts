@@ -38,7 +38,7 @@ describe('diffHunk', () => {
     expect(r.hunk.header).toBeNull();
     expect(r.hunk.lines).toEqual([{ t: 'del', old: null, new: null, text: 'a' }, { t: 'add', old: null, new: null, text: 'b' }]);
   });
-  it('変わらない行は変わった所の前後 2 行だけ残し、間は畳んだ数にする', () => {
+  it('変わらない行は変わった所の前後 2 行だけ残し、間は折りたたんだ数にする', () => {
     const old = ['h1', 'h2', 'h3', 'h4', 'x', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'y', 't1', 't2', 't3'].join('\n');
     const now = old.replace('x', 'X').replace('y', 'Y');
     const lines = diffHunk(old, now, { start: null }).hunk.lines;
@@ -46,7 +46,7 @@ describe('diffHunk', () => {
       '…2', 'ctx:h3', 'ctx:h4', 'del:x', 'add:X', 'ctx:m1', 'ctx:m2', '…2', 'ctx:m5', 'ctx:m6', 'del:y', 'add:Y', 'ctx:t1', 'ctx:t2', 'ctx:t3',
     ]);
   });
-  it('畳むと 1 行しか隠れないときは畳まずに出す', () => {
+  it('折りたたむと 1 行しか隠れないときは折りたたまずに出す', () => {
     const old = ['a', 'b', 'c', 'x', 'd', 'e', 'f', 'g', 'y'].join('\n');
     const now = old.replace('x', 'X').replace('y', 'Y');
     const lines = diffHunk(old, now, { start: null }).hunk.lines;

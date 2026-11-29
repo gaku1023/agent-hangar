@@ -33,7 +33,7 @@ export function eventRoutes(api: Hono, deps: EventRouteDeps): void {
 
   /**
    * 動きを検査する。
-   * 起こす（wake）は Paused の確定からだけ作るので、ここでは受けない。
+   * 再開（wake）は Paused の確定からだけ作るので、ここでは受けない。
    */
   const actionOf = (v: unknown, source: EventSource): EventAction => {
     const o = (typeof v === 'object' && v !== null ? v : {}) as { kind?: unknown; sessionId?: unknown };
@@ -103,7 +103,7 @@ export function eventRoutes(api: Hono, deps: EventRouteDeps): void {
   });
 
   // 外の webhook の URL には秘密が入っている。
-  // MCP の道具には繋がず、画面のこの道だけが返す。
+  // MCP のツールには繋がず、画面のこの道だけが返す。
   api.get('/events/bindings/:id/hook-url', (c) => {
     try {
       return c.json({ url: svc().hookUrl(c.req.param('id')) });

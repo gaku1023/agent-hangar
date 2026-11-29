@@ -48,7 +48,7 @@ const scene: Scene = {
     await page.getByText(TODOS[0]!).first().waitFor();
     await c.sleep(1500);
     c.gate('todo');
-    await c.until('todo の台本', c.transcriptHas('済んだと提案しておきます'), 40_000);
+    await c.until('todo のスクリプト', c.transcriptHas('済んだと提案しておきます'), 40_000);
     await c.sleep(3000);
     await page.getByRole('checkbox').first().click();
     await c.sleep(2200);

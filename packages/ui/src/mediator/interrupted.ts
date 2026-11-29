@@ -4,10 +4,10 @@ import { overlayReplaceable } from './overlay.ts';
 import type { ResumeStray } from '@agent-hangar/shared';
 import type { Effect, Input, ResumeQueue, State, Step } from './types.ts';
 
-/** まとめて再開で、同時に頼む本数。多く起こすと、使用量とマシンの負荷が一度に跳ねる。 */
+/** まとめて再開で、同時に頼む本数。多く起動すると、使用量とマシンの負荷が一度に跳ねる。 */
 export const RESUME_CONCURRENCY = 2;
 
-/** 順番待ちから、空いた分だけ起こす。 */
+/** 順番待ちから、空いた分だけ起動する。 */
 function pump(q: ResumeQueue): { queue: ResumeQueue; effects: Effect[] } {
   const free = Math.max(0, RESUME_CONCURRENCY - q.active.length);
   const start = q.queued.slice(0, free);

@@ -4,7 +4,7 @@ import { dueReturnKeys, nextReturnAt, readReturnSeen, RETURN_SEEN_KEY, returnSte
 import { initialState } from './transition.ts';
 import type { State } from './types.ts';
 
-/** 2026-10-05（月）。時刻は手元の時刻で作る。 */
+/** 2026-10-05（月）。時刻はローカルの時刻で作る。 */
 const at = (h: number, min = 0, d = 5) => new Date(2026, 9, d, h, min).getTime();
 const st = (o: Partial<SessionStateDto>): SessionStateDto => ({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: null, ...o });
 const paused = (id: string, returnOn: string | null, returnTime: string | null): SessionDto => ({ id, name: id, state: st({ status: 'paused', note: `${id} を見る`, returnOn, returnTime, setBy: 'user', setAt: 1 }) } as unknown as SessionDto);
@@ -35,7 +35,7 @@ describe('dueReturnKeys', () => {
 });
 
 describe('nextReturnAt', () => {
-  it('これから来るいちばん近い時点を返す。無ければ null', () => {
+  it('今後来るいちばん近い時点を返す。無ければ null', () => {
     const all = sessions(paused('timer', '2026-10-05', '13:30'), paused('night', '2026-10-05', '21:50'), paused('next', '2026-10-06', '09:00'), paused('allday', '2026-10-07', null));
     expect(nextReturnAt(all, at(12))).toBe(at(13, 30));
     expect(nextReturnAt(all, at(13, 30))).toBe(at(21, 50));
@@ -58,7 +58,7 @@ describe('returnStep', () => {
     const seen: State = { ...initialState(), returnSeen: [K1] };
     const r = returnStep(seen, due([K1, K2]))!;
     expect(r.effects).toEqual([{ kind: 'notify.return', sessionId: 'night' }, { kind: 'storage.save', key: RETURN_SEEN_KEY, value: [K1, K2] }]);
-    // 同じ並びがもう一度届いても何もしない。
+    // 同じ並びがもう一度到着しても何もしない。
     expect(returnStep(r.state, due([K1, K2]))).toEqual({ state: r.state, effects: [] });
   });
   it('過ぎたものから外れたら（resume や付け直し）、鍵を忘れる。時刻を付け直せばまた知らせる', () => {

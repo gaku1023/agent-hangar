@@ -46,7 +46,7 @@ export class OsNoticeFeed {
   }
 
   /**
-   * after より後の通知。boot が違う（サーバが起こし直された）か、after が今の番号の外なら、今の番号だけを返す。
+   * after より後の通知。boot が違う（サーバが再起動された）か、after が今の番号の外なら、今の番号だけを返す。
    * Rust 側は返った seq を覚えて、次からその続きを読む。起動の前に並んだものは出さない。
    */
   read(after: number, boot: string | null): OsNoticeFeedDto {
@@ -54,7 +54,7 @@ export class OsNoticeFeed {
     return { boot: this.boot, seq: this.seq, items: this.items.filter((i) => i.seq > after) };
   }
 
-  /** read と同じだが、続きがまだ無ければ、届くか ms が過ぎるまで待つ（長いポーリング）。 */
+  /** read と同じだが、続きがまだ無ければ、到着するか ms が過ぎるまで待つ（長いポーリング）。 */
   async wait(after: number, boot: string | null, ms: number): Promise<OsNoticeFeedDto> {
     const first = this.read(after, boot);
     if (this.closed || ms <= 0 || first.items.length > 0 || boot !== this.boot || after < 0 || after > this.seq) return first;
@@ -85,14 +85,14 @@ export type StopNoticeDeps = {
   /** 問いの文の無いまま知らせてから、問いの文を待つ長さ。Rust 側の預け（notify::hold の 2 秒）より長くする。 */
   bareSettleMs?: number;
   /**
-   * その会話の許可待ちの知らせを、統括が預かっているか（orchestrator/feed.ts の held、15 秒の猶予）。
-   * 真の間は知らせず、知らせる前のまま残す。猶予の間に待ちが消えれば知らせない。省けば預からない。
+   * その会話の許可待ちの知らせを、統括が保留しているか（orchestrator/feed.ts の held、15 秒の猶予）。
+   * 真の間は知らせず、知らせる前のまま残す。猶予の間に待ちが消えれば知らせない。省けば保留しない。
    */
   held?: (sessionId: string) => boolean;
 };
 
 /**
- * hook と登録のどちらが先に届くかは決まらない。hook を持つ run では、ふつう 0.5 秒の読み直しの間に届く。
+ * hook と登録のどちらが先に到着するかは決まらない。hook を持つ run では、ふつう 0.5 秒の読み直しの間に到着する。
  * 待つのは中身の無い許可待ちだけで、その分だけ通知が遅れる（hook を持たない外部ターミナルの run）。
  */
 export const PERMISSION_WAIT_MS = 800;
@@ -100,9 +100,9 @@ const BARE_SETTLE_MS = 5000;
 
 /**
  * merge（返答と入力待ちを 1 通にまとめる）で、notify_user の OS の通知の後に来る入力待ちを同じ 1 通とみなす長さ。
- * notify_user の done と ask は、ターンを抜けるまで預かり（live/unreadHold.ts）、抜けた登録の変わり目で積む。
- * 入力待ちの見張り（watchWaiting）は同じ変わり目の後に回るので、ふつうは同じ瞬間に並ぶ。
- * progress のように預からずに積んだものの後で入力待ちになる場合のために、幅を残す。
+ * notify_user の done と ask は、ターンを抜けるまで保留（live/unreadHold.ts）、抜けた登録の変わり目で積む。
+ * 入力待ちの監視（watchWaiting）は同じ変わり目の後に回るので、ふつうは同じ瞬間に並ぶ。
+ * progress のように保留せずに積んだものの後で入力待ちになる場合のために、幅を残す。
  * 長すぎると、続けて別の用事で入力待ちになったものを落とす。10 秒に置く。
  */
 export const MERGE_WINDOW_MS = 10_000;
@@ -124,12 +124,12 @@ const LIMIT_KEY_TTL_MS = 86_400_000;
 const LIMIT_FRESH_MS = 10 * 60_000;
 
 /**
- * 通知にする出来事を見張る。登録が変わったときと、短い周期で tick を呼ぶ。
- * - 入力待ちになった：1 回だけ知らせる。問いの文があればそれを、無ければ印（bare）を付けて代わりの文を出し、問いの文が届いたらもう 1 回知らせる（Rust 側が 1 回にまとめる）。
- * - 許可待ちになった：Rust 側に預けさせず（bare を付けず）、許可の中身（道具と命令）で知らせる。
+ * 通知にする出来事を監視する。登録が変わったときと、短い周期で tick を呼ぶ。
+ * - 入力待ちになった：1 回だけ知らせる。問いの文があればそれを、無ければ印（bare）を付けて代わりの文を出し、問いの文が到着したらもう 1 回知らせる（Rust 側が 1 回にまとめる）。
+ * - 許可待ちになった：Rust 側に保留させず（bare を付けず）、許可の中身（ツールと命令）で知らせる。
  * - 使用制限に当たった：アカウントとリセットの時刻ごとに 1 通。同じアカウントの会話はまとめて止まるからである。
  * - リセットから猶予を過ぎても続かない：SessionDto の limit.reset が変わるので行を配り直し、Active のものはリセット済みとして知らせる。
- * 最初の tick は、そのとき既にある入力待ちと使用制限を覚えるだけで知らせない。サーバを起こし直す前に知らせ終えているからである。
+ * 最初の tick は、そのとき既にある入力待ちと使用制限を覚えるだけで知らせない。サーバを再起動する前に知らせ終えているからである。
  * Done、Archived、Paused にしたものは、付けた後に動き出すまで、入力待ちでも知らせない（shared の quietLive）。
  */
 export class StopNoticeWatch {
@@ -156,7 +156,7 @@ export class StopNoticeWatch {
 
   /**
    * notify_user の知らせを購読し、出し先に os があるものを OS の通知の並びへ積む（kind unread）。
-   * 聞くのはターンの終わりまで預かった後の知らせ（live/unreadHold.ts の UnreadHold が流す onUnreadReady）である。
+   * 聞くのはターンの終わりまで保留した後の知らせ（live/unreadHold.ts の UnreadHold が流す onUnreadReady）である。
    * 入力待ちとは別の kind なので、Rust 側は別の枠に入れ、同じ会話の入力待ちの通知を置き換えない。戻り値を呼ぶと外す。
    */
   subscribeUnread(): () => void {
@@ -238,14 +238,14 @@ export class StopNoticeWatch {
         continue;
       }
       // merge：同じ会話の notify_user の OS の通知の直後なら、本文の方が中身があるので、入力待ちの通知は積まない。
-      // done と ask の預かりは、登録の変わり目でこの見張りより先に出す（boot/runs.ts の並び）ので、ここで重なりが分かる。
+      // done と ask の保留は、登録の変わり目でこの監視より先に出す（boot/runs.ts の並び）ので、ここで重なりが分かる。
       if (this.merged(s.id, now)) { ep.phase = 'done'; continue; }
       if (question) { push(question, false); ep.phase = 'done'; } else { push(this.tr('home.card.noQuestion'), true); ep.phase = 'bare'; }
     }
     for (const id of [...this.episodes.keys()]) if (!waiting.has(id)) this.episodes.delete(id);
   }
 
-  /** 統括が預かっているか。読めなければ預からない（知らせる側に倒す）。 */
+  /** 統括が保留しているか。読めなければ保留しない（知らせる側に倒す）。 */
   private heldNow(sessionId: string): boolean {
     try { return this.deps.held?.(sessionId) === true; } catch { return false; }
   }
@@ -293,17 +293,17 @@ export class StopNoticeWatch {
   }
 }
 
-/** 待っているもの（StopNoticeWatch.pending）がある間の、知らせの見張りの間隔。 */
+/** 待っているもの（StopNoticeWatch.pending）がある間の、知らせの監視の間隔。 */
 export const NOTICE_POLL_MS = 500;
 /**
  * 待っているものが無い間の間隔。
- * この周期が拾うのは、使用制限の行が索引から届いたことと、リセットの時刻を過ぎたことだけである。どちらも数秒の遅れは差し支えない。
+ * この周期が検出するのは、使用制限の行が索引から受信したことと、リセットの時刻を過ぎたことだけである。どちらも数秒の遅れは差し支えない。
  * 入力待ちになったことは、登録が変わったとき（onLiveChange）にその場で見る。
  */
 export const NOTICE_IDLE_MS = 5000;
 
 /**
- * 知らせの見張り（StopNoticeWatch）の回し方（2026-10-14、0.6.1）。
+ * 知らせの監視（StopNoticeWatch）の回し方（2026-10-14、0.6.1）。
  * 0.6.0 までは 500 ミリ秒ごとに見ていて、待機中も使用制限の表を毎回読んでいた。
  * 待っているものがある間だけ NOTICE_POLL_MS ごとに見て、無い間は NOTICE_IDLE_MS ごとに見る。
  * 登録が変わったら onLiveChange でその場で見て、待つものができたら次の回を短い周期に繰り上げる。

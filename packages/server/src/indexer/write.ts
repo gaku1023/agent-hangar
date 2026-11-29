@@ -24,7 +24,7 @@ const FTS_MAX_CHARS = 20000;
  * 共有の sessions.last_activity_at を書き直すまでの最小の進み（同期の版 6）。
  * 実行中のセッションは本文が伸びるたびに進むので、毎回書くと端末が送る変更の 3 割ほどを占めていた。
  * ほかの事実が変わったときとターンの終わりには、5 分未満でも書く。
- * この PC の画面の時刻と並びは、手元の統計（session_stats.last_ts）で進む（db/queries.ts の SESSION_SELECT）。
+ * この PC の画面の時刻と並びは、この PC の統計（session_stats.last_ts）で進む（db/queries.ts の SESSION_SELECT）。
  */
 export const ACTIVITY_SHARE_MS = 5 * 60_000;
 
@@ -35,10 +35,10 @@ export const ACTIVITY_SHARE_MS = 5 * 60_000;
 export type ProcessStartOf = (q: { sessionId: string; providerSessionId: string; promptTs: number }) => number | null;
 
 /**
- * remote が真なら他端末から降ろした写しである。sessions と session_summaries には書かない。
+ * remote が真なら他端末から取得したコピーである。sessions と session_summaries には書かない。
  * origin は束の出どころで、日別の使用量の鍵（usage_daily.file_path）と、本文を DB に持つ束の event_paths.path（event_index.path_id が指す）に入る。
  * ファイルの束ではファイルのパスを渡す。省けば storedOrigin で決める。
- * sessionId は、呼び手が既に引いた hangar の会話の id である（transcript_files の行など）。渡せば、削除と写しの見送りの確かめを省く。
+ * sessionId は、呼び手が既に引いた hangar の会話の id である（transcript_files の行など）。渡せば、削除とコピーの見送りの確かめを省く。
  */
 export type WriteOptions = {
   deviceId: string; remote?: boolean; cwdFallback?: string; processStartOf?: ProcessStartOf; origin?: string; sessionId?: string;
@@ -48,7 +48,7 @@ export type WriteOptions = {
    */
   contextSizeOf?: (model: string) => number | null;
 };
-/** skipped は、論理削除した会話か、まだ行の届いていない他端末の写しなので書かなかったこと。 */
+/** skipped は、論理削除した会話か、まだ行の到着していない他端末のコピーなので書かなかったこと。 */
 export type WriteResult = { sessionId: string; appended: number; artifactIds: string[]; skipped: boolean };
 
 /** 本文を DB に持つ束の出どころの名前。主線とサブエージェントで分ける。 */
@@ -104,7 +104,7 @@ export function ensureSession(db: Db, providerSessionId: string, cwd: string, de
 
 /**
  * provider と provider_session_id の組で sessions を引く。無ければ null。
- * 論理削除された行は「無い」として扱う。他端末から降りてきた写しを、消したはずの会話に積み直さないためである。
+ * 論理削除された行は「無い」として扱う。他端末から降りてきたコピーを、消したはずの会話に積み直さないためである。
  */
 export function findSession(db: Db, providerSessionId: string, provider: AgentKind = 'claude-code'): string | null {
   const row = sessionRow(db, providerSessionId, provider);
@@ -118,7 +118,7 @@ export function findSession(db: Db, providerSessionId: string, provider: AgentKi
  * 使用量のゲージは usage_daily を見るので、消したはずの会話のトークンが数え直される。
  * 消えたセッションの本文が再び現れても、ここで見送るだけにする。
  * 既にある索引の行は消さない。行を消すかどうかは利用者の決めごとで、索引が勝手に決めてよいことではない。
- * 他端末の写しは sessions を作らない。行がまだ届いていなければ次の走査に回す。
+ * 他端末のコピーは sessions を作らない。行がまだ到着していなければ次の走査に回す。
  */
 export function skipWrite(known: SessionRow | undefined, remote: boolean): WriteResult | null {
   if (known && known.deleted_at !== null) return { sessionId: known.id, appended: 0, artifactIds: [], skipped: true };
@@ -160,7 +160,7 @@ export function writeBatch(db: Db, b: IndexBatch, opts: WriteOptions): WriteResu
   const origin = opts.origin ?? storedOrigin(b);
   const reset = b.reset;
   const agentKey = b.agentId ?? '';
-  // 「いま何をしているか」は手元の主線だけから取る。サブエージェントと他端末の写しは見ない。
+  // 「いま何をしているか」はローカルの主線だけから取る。サブエージェントと他端末のコピーは見ない。
   const mainLocal = b.agentId === null && !remote;
 
   const insEv = stmt(db, 'insert into event_index (session_id, seq, kind, ts, byte_offset, byte_length, path_id, file_path_ref, parent_agent, tool_name, file_path, fts_rowid) values (?,?,?,?,?,?,?,\'\',?,?,?,?)');
@@ -185,8 +185,8 @@ export function writeBatch(db: Db, b: IndexBatch, opts: WriteOptions): WriteResu
     // 鍵に出どころ（ファイルのパス）を持たせてあるので、消すのはこの出どころのぶんだけでよい。
     // 主線を作り直しても、サブエージェントのファイル由来の日別はそのまま残る。
     if (reset) stmt(db, 'delete from usage_daily where session_id = ? and file_path = ?').run(sessionId, origin);
-    // 本文を DB に持つ束は、同じ位置を手元の束（`opencode:<会話>`）とほかの PC の写しの束（`opencode:<会話>@<PC>`）が書き替え合う。
-    // 作り直しでは、どちらの出どころの日別も消してから積む（ファイルの束が写しを選び替えたときに前の写しの日別を消すのと同じ。二重に数えない）。
+    // 本文を DB に持つ束は、同じ位置をこの PC の束（`opencode:<会話>`）とほかの PC のコピーの束（`opencode:<会話>@<PC>`）が書き替え合う。
+    // 作り直しでは、どちらの出どころの日別も消してから積む（ファイルの束がコピーを選び替えたときに前のコピーの日別を消すのと同じ。二重に数えない）。
     const storedBase = storedOrigin(b);
     if (reset && (origin === storedBase || origin.startsWith(`${storedBase}@`))) {
       stmt(db, 'delete from usage_daily where session_id = ? and (file_path = ? or substr(file_path, 1, ?) = ?)').run(sessionId, storedBase, storedBase.length + 1, `${storedBase}@`);
@@ -278,7 +278,7 @@ export function writeBatch(db: Db, b: IndexBatch, opts: WriteOptions): WriteResu
     else applySessionFacts(db, sessionId, acc, reset, opts.deviceId);
     // 利用者が新しく打った発言があれば、古くなった提案と却下の印を外す。resume した後の発言なら、状態も外して Active に戻す。
     // 同じプロセスの続きの発言かどうかは、発言を出したプロセスの起動時刻で見分ける。引く口が無ければ状態は外さない。
-    // 手元の主線だけが書く。他端末の写しから外すと、持ち主の PC と同じ書き込みを二重に D1 へ送る。
+    // ローカルの主線だけが書く。他端末のコピーから外すと、所有者の PC と同じ書き込みを二重に D1 へ送る。
     // 作り直しで前からある発言を読み直しても、状態を付けた時刻より前なので外れない。
     const promptTs = acc.lastTypedPromptTs;
     if (mainLocal && promptTs !== undefined) {
@@ -310,7 +310,7 @@ function writeLiveStats(db: Db, providerSessionId: string, acc: Acc, reset: bool
     .run(providerSessionId, acc.model ?? null, null, acc.contextTokens ?? null, size, cost, Date.now());
 }
 
-/** 「いま何をしているか」を畳んで書く。新しい問いが出たら真を返す。 */
+/** 「いま何をしているか」をまとめて書く。新しい問いが出たら真を返す。 */
 function writeActivity(db: Db, sessionId: string, reset: boolean, fold: (prev: Activity | null) => { next: Activity | null; asked: boolean }): boolean {
   const saved = reset ? undefined : (stmt(db, 'select tool, summary, tool_id, question from session_activity where session_id = ?').get(sessionId) as { tool: string; summary: string; tool_id: string; question: string | null } | undefined);
   const start: Activity | null = saved ? { tool: saved.tool, summary: saved.summary, toolId: saved.tool_id, question: saved.question } : null;
@@ -324,7 +324,7 @@ function writeActivity(db: Db, sessionId: string, reset: boolean, fold: (prev: A
   return asked;
 }
 
-/** 使用制限で止まっているかを畳んで書く。作り直しでは先頭から畳み直す。 */
+/** 使用制限で止まっているかをまとめて書く。作り直しでは先頭からまとめ直す。 */
 function writeLimit(db: Db, sessionId: string, reset: boolean, fold: (prev: Limit | null) => Limit | null): void {
   const saved = reset ? undefined : (stmt(db, 'select kind, resets_at, auto, hit_at from session_limits where session_id = ?').get(sessionId) as { kind: Limit['kind']; resets_at: number; auto: number; hit_at: number } | undefined);
   const start: Limit | null = saved ? { kind: saved.kind, resetsAt: saved.resets_at, auto: saved.auto === 1, hitAt: saved.hit_at } : null;
@@ -334,7 +334,7 @@ function writeLimit(db: Db, sessionId: string, reset: boolean, fold: (prev: Limi
   else stmt(db, `insert into session_limits (session_id, kind, resets_at, auto, hit_at) values (?,?,?,?,?)
     on conflict(session_id) do update set kind = excluded.kind, resets_at = excluded.resets_at, auto = excluded.auto, hit_at = excluded.hit_at`)
     .run(sessionId, next.kind, next.resetsAt, next.auto ? 1 : 0, next.hitAt);
-  // 行は手元だけの表なので、SessionDto（limit）を配り直してもらう。
+  // 行はこの PC だけの表なので、SessionDto（limit）を配り直してもらう。
   touchRow(db, 'sessions', sessionId);
 }
 
@@ -346,7 +346,7 @@ function refreshFilesChanged(db: Db, sessionId: string): void {
 }
 
 /**
- * 主線から得た事実を sessions と session_stats に重ねる。sessions は全列を読んでから差分を乗せて upsertShared に渡す。他端末の写しではこの関数を呼ばない。
+ * 主線から得た事実を sessions と session_stats に重ねる。sessions は全列を読んでから差分を乗せて upsertShared に渡す。他端末のコピーではこの関数を呼ばない。
  * 本文の題名（エージェントの側で付けた名前）は sessions.custom_title に書く。hangar で付けた名前（session_notes）には触らない。
  * 利用者が移したセッションは、所属を移した先に合わせ直す。
  */
@@ -374,7 +374,7 @@ function applySessionFacts(db: Db, sessionId: string, acc: Acc, reset: boolean, 
 
 /**
  * 変わったのが last_activity_at の小さな進み（ACTIVITY_SHARE_MS 未満）だけか。そうなら共有の行を書かない。
- * 比べる相手は手元の sessions の値で、それは最後に共有した値である（間引いた進みは手元にも書かない）。
+ * 比べる対象はこの PC の sessions の値で、それは最後に共有した値である（間引いた進みはこの PC にも書かない）。
  * ターンの終わりと、作り直し（reset）では間引かない。
  */
 function onlyActivityCreeps(base: Record<string, unknown>, next: Record<string, unknown>, acc: Acc, reset: boolean): boolean {
@@ -386,7 +386,7 @@ function onlyActivityCreeps(base: Record<string, unknown>, next: Record<string, 
   return JSON.stringify({ ...next, last_activity_at: prev }) === JSON.stringify(base);
 }
 
-/** 索引から導いた統計。session_stats は端末ローカルの表なので、他端末の写しから書いてよい。 */
+/** 索引から導いた統計。session_stats は端末ローカルの表なので、他端末のコピーから書いてよい。 */
 function writeSessionStats(db: Db, sessionId: string, acc: Acc, reset: boolean): void {
   const st = stmt(db, 'select * from session_stats where session_id = ?').get(sessionId) as Record<string, unknown> | undefined;
   const base = reset || !st ? { turns: 0, input_tokens: 0, output_tokens: 0 } : { turns: st.turns as number, input_tokens: st.input_tokens as number, output_tokens: st.output_tokens as number };

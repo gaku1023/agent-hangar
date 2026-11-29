@@ -1,5 +1,5 @@
 // スマホの画面のサービスワーカー。ホーム画面のアプリとして入れられるようにするためのもの。
-// 画面のファイル（/app/ の下）だけを、先に網から取り、取れないときだけ手元の写しを返す。
+// 画面のファイル（/app/ の下）だけを、先に網から取り、取れないときだけローカルのコピーを返す。
 // 受信箱や起動の依頼（/m/）は写さない。中身は封じてあるが、古い一覧を出さないため。
 // もう 1 つの仕事は、Web Push で来たスマホの通知を開いて出すことである（push と notificationclick）。
 const CACHE = 'hangar-app-v1';
@@ -41,7 +41,7 @@ function openDb() {
   });
 }
 
-/** 手元のスマホ用の鍵 M[epoch]。無ければ null。 */
+/** ローカルのスマホ用の鍵 M[epoch]。無ければ null。 */
 async function phoneKey(epoch) {
   const db = await openDb();
   try {

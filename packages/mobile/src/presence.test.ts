@@ -29,7 +29,7 @@ describe('usePresence', () => {
     expect(phases(result.current)).toEqual(['b:initial']);
   });
 
-  it('動きがあるときは、消えたものを畳み終わるまで元の位置に残す', () => {
+  it('動きがあるときは、消えたものを折りたたみ終わるまで元の位置に残す', () => {
     vi.useFakeTimers();
     document.documentElement.style.setProperty('--dur-exit', '250ms');
     document.documentElement.style.setProperty('--dur-fast', '200ms');
@@ -42,7 +42,7 @@ describe('usePresence', () => {
     expect(phases(result.current)).toEqual(['a:initial', 'c:initial']);
   });
 
-  it('畳んでいる間に新しい空の配列を渡され続けても、描き直しが止まる', () => {
+  it('折りたたんでいる間に新しい空の配列を渡され続けても、描き直しが止まる', () => {
     const root = document.documentElement.style;
     root.setProperty('--dur-exit', '250ms');
     root.setProperty('--dur-fast', '200ms');

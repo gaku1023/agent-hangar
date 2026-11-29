@@ -36,7 +36,7 @@ describe('reduceCloudMember', () => {
     expect(reduceCloudMember(s, { type: 'join.reset' }).join).toEqual({ kind: 'url', failure: null });
   });
 
-  it('PC を追加の段は、サーバーの承認の状態の写しを持つ。拒否の後に受信した idle では、拒否の知らせを保持する', () => {
+  it('PC を追加の段は、サーバーの承認の状態のコピーを持つ。拒否の後に受信した idle では、拒否の知らせを保持する', () => {
     let s = reduceCloudMember(initialCloudMember(), { type: 'add.issuing' });
     expect(s.add).toEqual({ kind: 'issuing' });
     const open = { kind: 'open' as const, code: 'K7QM-2XFD', expiresAt: 9 };

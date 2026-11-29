@@ -8,9 +8,9 @@ import { TOOL_CLASSES } from './toolClasses.ts';
 import { ToolError, type ToolContext, type ToolDeps } from './tools.ts';
 
 /**
- * 統括（docs/design.md「統括」）だけが使う許可の道具。
+ * 統括（docs/design.md「統括」）だけが使う許可のツール。
  * 統括のセッション別 URL（ctx.sessionId が設定の orchestrator.sessionId で、統括が入り）からだけ通す。
- * ほかの URL では道具の一覧に出さず（mcp/app.ts）、呼ばれても「知らない道具」と同じ断りを返す（ここ）。
+ * ほかの URL ではツールの一覧に出さず（mcp/app.ts）、呼ばれても「知らないツール」と同じ断りを返す（ここ）。
  */
 export const ORCHESTRATOR_TOOL_NAMES = ['list_pending_asks', 'answer_ask', 'set_permission_policy', 'list_auto_approvals', 'write_handoff'] as const;
 export type OrchestratorToolName = (typeof ORCHESTRATOR_TOOL_NAMES)[number];
@@ -19,7 +19,7 @@ export const isOrchestratorToolName = (name: string): name is OrchestratorToolNa
 
 /**
  * この呼び出しが統括のセッション別 URL からか。共通 URL（sessionId が null）は統括とみなさない。
- * 統括の会話の秘密で開けたときだけ通す。本体のトークン（hangar mcp install が user スコープに配る）を持つほかのエージェントが、統括の URL を名乗って道具を使えないようにする。
+ * 統括の会話の秘密で開けたときだけ通す。本体のトークン（hangar mcp install が user スコープに配る）を持つほかのエージェントが、統括の URL を名乗ってツールを使えないようにする。
  */
 export function isOrchestratorCtx(deps: Pick<ToolDeps, 'settings'>, ctx: ToolContext): boolean {
   if (ctx.sessionId === null || ctx.sessionSecret !== true) return false;
@@ -27,18 +27,18 @@ export function isOrchestratorCtx(deps: Pick<ToolDeps, 'settings'>, ctx: ToolCon
   return o.enabled && o.sessionId === ctx.sessionId;
 }
 
-/** 弱い声のターンでも通す、自分の記録の道具（kind が write のうち、自分の会話のことだけを書くもの）。 */
+/** 弱い声のターンでも通す、自分の記録のツール（kind が write のうち、自分の会話のことだけを書くもの）。 */
 const SELF_RECORD_TOOLS: ReadonlySet<string> = new Set(['set_session_summary', 'set_turn_intent', 'notify_user', 'propose_session_status']);
 
 /**
- * 弱い声のターンの縛り（docs/design.md「統括」の安全の境界）。道具の振り分け（tools.ts の callTool）の入口で、どの道具より先に呼ぶ。
+ * 弱い声のターンの縛り（docs/design.md「統括」の安全の境界）。ツールの振り分け（tools.ts の callTool）の入口で、どのツールより先に呼ぶ。
  * 統括の会話からの呼び出しで、今のターンが弱い声で始まっていれば（orchestrator/turnMark.ts）、
- * kind が read の道具、自分の記録の道具、answer_ask の by: 'policy' だけを通し、ほかは断る。
+ * kind が read のツール、自分の記録のツール、answer_ask の by: 'policy' だけを通し、ほかは断る。
  * 出来事のターン（fed）と利用者のターン（user）には掛けない。
  */
 export function guardWeakTurn(deps: Pick<ToolDeps, 'settings' | 'db'>, ctx: ToolContext, name: string, args: Record<string, unknown>): void {
   if (!isOrchestratorCtx(deps, ctx)) return;
-  // propose_session_status はほかの会話も指せるので、自分を指すときだけ記録の道具として通す。
+  // propose_session_status はほかの会話も指せるので、自分を指すときだけ記録のツールとして通す。
   const self = name !== 'propose_session_status' || args.session_id === undefined || args.session_id === ctx.sessionId;
   if (TOOL_CLASSES[name as keyof typeof TOOL_CLASSES]?.kind === 'read' || (SELF_RECORD_TOOLS.has(name) && self)) return;
   if (name === 'answer_ask' && args.by === 'policy') return;
@@ -56,7 +56,7 @@ export function callOrchestratorTool(deps: ToolDeps, ctx: ToolContext, name: Orc
   if (!isOrchestratorCtx(deps, ctx)) throw unknown(name);
   const self = ctx.sessionId!;
   if (name === 'write_handoff') {
-    // 切り替えのときに見張りが頼んだ申し送り（orchestrator/keeper.ts の receiveHandoff）。頼んでいなければ断る。
+    // 切り替えのときに keeper が頼んだ申し送り（orchestrator/keeper.ts の receiveHandoff）。頼んでいなければ断る。
     if (!deps.orchestratorHandoff) throw unknown(name);
     const text = typeof args.text === 'string' ? args.text.trim() : '';
     if (text === '' || text.length > HANDOFF_MEMO_MAX) throw bad('text');

@@ -85,9 +85,9 @@ function syncState(s: SyncStatusBody, base: SyncBase, t: Translate, language: La
 }
 
 /**
- * 本文を降ろせず、諦めた項目（同期の状態の skipped）。
- * 以前はサーバが、降ろせなかった 1 回目と諦めたときに error の toast を流していた。今は事実だけを出し、文は画面が組む（PR 29）。
- * 同期の状態の行とは別の行にする。止まってはいなくても、降ろせない本文が残るからである。
+ * 本文をダウンロードできず、諦めた項目（同期の状態の skipped）。
+ * 以前はサーバが、ダウンロードできなかった 1 回目と諦めたときに error の toast を流していた。今は事実だけを出し、文は画面が組む（PR 29）。
+ * 同期の状態の行とは別の行にする。止まってはいなくても、ダウンロードできない本文が残るからである。
  * 理由は先頭の項目のものを添える。数が変われば鍵が変わり、また未読になる。
  */
 function syncSkipped(s: SyncStatusBody, base: SyncBase, t: Translate): Draft[] {
@@ -122,7 +122,7 @@ export const diskShortTitle = (t: Translate, d: SyncDiskShortDto): string => t('
 
 /**
  * Claude Code との互換の変更点。変更点が 1 件以上あるときだけ行にする（未検証の版は止めた機能が無いので行にしない）。
- * 件数は、中身（GET /api/compat）が届いていればその数にそろえる。要約より後に読んだ分だけ新しいからである。
+ * 件数は、中身（GET /api/compat）が到着していればその数にそろえる。要約より後に読んだ分だけ新しいからである。
  * 設定の互換の節へ移りたいが、設定の切り替え先（Route の at）にまだ無いので、いまは設定の頭へ移る。
  */
 function compat({ store, now, t }: Ctx): Draft[] {

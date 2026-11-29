@@ -12,8 +12,8 @@ import { createApp } from '../app.ts';
 import { H, launched, testDeps, type TestWorld } from '../testing.ts';
 
 /**
- * 「この PC で再開」の写しが失敗したとき、経路は生の 500 ではなく、いまの言語の文を JSON で返す。
- * 写しは本物（sync/copy.ts）を通し、~/.claude の途中をリンクにして失敗させる。
+ * 「この PC で再開」のコピーが失敗したとき、経路は生の 500 ではなく、いまの言語の文を JSON で返す。
+ * コピーは本物（sync/copy.ts）を通し、~/.claude の途中をリンクにして失敗させる。
  */
 
 const UUID = '11111111-1111-4111-8111-111111111111';
@@ -31,7 +31,7 @@ beforeEach(async () => {
   claudeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-claude-'));
   outside = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-outside-'));
   upsertShared(db, 'sessions', { id: 's1', provider: 'claude-code', provider_session_id: UUID, cwd: '/w/alpha', home_device: 'dev-b' }, 'dev-b');
-  // 他の PC から降ろした写しを 1 つ置く。
+  // 他の PC から取得したコピーを 1 つ置く。
   const rel = `projects/-w-alpha/${UUID}.jsonl`;
   const p = remoteTranscriptPath(home, 'dev-b', rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -54,7 +54,7 @@ const post = (language: Language, sessionId = 's1') => {
 };
 const body = async (r: Response): Promise<{ error: string }> => (await r.json()) as { error: string };
 
-describe('この PC で再開の写しの失敗', () => {
+describe('この PC で再開のコピーの失敗', () => {
   it('projects の途中がリンクなら、409 でいまの言語の文を返す（500 にしない）', async () => {
     fs.mkdirSync(path.join(claudeDir, 'projects'), { recursive: true });
     fs.symlinkSync(outside, path.join(claudeDir, 'projects', '-w-alpha'));

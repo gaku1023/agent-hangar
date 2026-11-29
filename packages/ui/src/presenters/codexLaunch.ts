@@ -5,7 +5,7 @@ export const CODEX_DEFAULT_EFFORT = 'medium';
 
 /**
  * そのモデルで選べる推論の段階。モデルが空（デフォルト）のときは、一覧の先頭（codex が先に勧めるモデル）の段階を使う。
- * 一覧が届く前と、一覧に無いモデルは空。
+ * 一覧が到着する前と、一覧に無いモデルは空。
  */
 export function codexEffortsOf(data: CodexOptionsDto | null, model: string): CodexEffortOption[] {
   if (!data) return [];
@@ -15,7 +15,7 @@ export function codexEffortsOf(data: CodexOptionsDto | null, model: string): Cod
 
 /**
  * モデルのチップの値。remembered は前回の値（利用者がいま選んだ値も同じ扱い）で、空はデフォルト。
- * 一覧が届いていて、そこから前回のモデルが消えていたら、デフォルトに戻す。一覧がまだ無いときは、消えたかどうか分からないので前回のままにする。
+ * 一覧が到着していて、そこから前回のモデルが消えていたら、デフォルトに戻す。一覧がまだ無いときは、消えたかどうか分からないので前回のままにする。
  */
 export function codexModelChoice(remembered: string, data: CodexOptionsDto | null): string {
   if (!remembered || !data) return remembered;
@@ -24,7 +24,7 @@ export function codexModelChoice(remembered: string, data: CodexOptionsDto | nul
 
 /**
  * 推論のチップの値。選んだ段階がそのモデルで選べればそのまま、選べなければ medium に戻す。
- * medium も選べないモデルは、そのモデルの既定の段階（それも無ければ先頭）にする。一覧が届く前は、選んだ値か medium のまま。
+ * medium も選べないモデルは、そのモデルの既定の段階（それも無ければ先頭）にする。一覧が到着する前は、選んだ値か medium のまま。
  */
 export function codexEffortChoice(picked: string, data: CodexOptionsDto | null, model: string): string {
   const efforts = codexEffortsOf(data, model);

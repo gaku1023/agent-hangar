@@ -1,10 +1,10 @@
 // 承認のウィンドウ（承認のダイアログ）。Rust 側が自分のウィンドウ（approve）で開く、Rust 側に同梱したページである。サーバを通らない。
 // Rust 側は CLI の見立て（--dry-run --json、設定の同期は --plan --json）をそのまま渡し（approve_view）、ページはここで文を作って出す。
 // 利用者が「書き込み」を押したときだけ、ページは Rust 側に write を答え（approve_answer）、Rust 側が CLI を --yes で走らせる。
-// このページは UI の辞書（packages/shared/src/i18n）を持たないので、承認のウィンドウの文（approve.*）を写した小さい日英の表をここに持つ。
+// このページは UI の辞書（packages/shared/src/i18n）を持たないので、承認のウィンドウの文（approve.*）をコピーした小さい日英の表をここに持つ。
 // 表は辞書と同じでなければならない（apps/desktop/test/approve.test.ts が突き合わせる）。
 
-/** 承認のウィンドウの文。packages/shared/src/i18n/{ja,en}/approve.ts の写しである。 */
+/** 承認のウィンドウの文。packages/shared/src/i18n/{ja,en}/approve.ts のコピーである。 */
 export const WORDS = {
   ja: {
     'approve.title.mcpInstall': 'MCP サーバーを登録',
@@ -189,7 +189,7 @@ export const WORDS = {
 /** 伏せた値の印。CLI の setupPlan.ts の SECRET_MASK と同じ（NUL の 1 字）。 */
 export const SECRET_MASK = '\u0000';
 
-/** バックアップの名前の日時の置き場。CLI の setupPlan.ts の BACKUP_STAMP と同じ。 */
+/** バックアップの名前の日時のディレクトリ。CLI の setupPlan.ts の BACKUP_STAMP と同じ。 */
 export const BACKUP_STAMP = 'YYYYMMDDhhmmss';
 
 /** 対象ごとの、題と主のボタンと完了の文と書いた後の文の鍵の頭。危ない（消す）操作は赤いボタンにする。 */
@@ -220,7 +220,7 @@ export function shortPath(p, home) {
 const storeOf = (name) => (typeof name === 'string' && name.startsWith('claude') && name !== 'claude-mcp' ? 'claude' : name);
 /** 対象の名前の文の鍵。知らない名前は None で、名前をそのまま出す。 */
 const TARGET_WORD = { claude: 'claude', codex: 'codex', opencode: 'opencode', 'agents-skills': 'agentsSkills', 'claude-mcp': 'claudeMcp', 'codex-mcp': 'codexMcp', 'opencode-mcp': 'opencodeMcp', hangar: 'hangar' };
-/** 控えの世代の置き場の名前（<hangar の置き場>/backups/<これ>/）。サーバの targets/stores.ts の backups と同じ。hangar は置き場を持たない。 */
+/** 控えの世代のディレクトリ名（<hangar のディレクトリ>/backups/<これ>/）。サーバの targets/stores.ts の backups と同じ。hangar はディレクトリを持たない。 */
 export const BACKUP_DIRS = { claude: 'claude-config', codex: 'codex-config', opencode: 'opencode-config', 'agents-skills': 'agents-skills-config', 'claude-mcp': 'claude-mcp-config', 'codex-mcp': 'codex-mcp-config', 'opencode-mcp': 'opencode-mcp-config' };
 
 /** 世代の名前（yyyyMMdd-HHmmss）を読める形にする。形が違えばそのまま返す。 */
@@ -256,7 +256,7 @@ export function model(view, tab = 'what') {
   const config = view.job === 'apply' || view.job === 'restore';
   // 戻す先の対象。対象を持たない見立て（古い Rust 側）は Claude の世代として読む。
   const restoreTarget = view.job === 'restore' ? storeOf(view.configTarget ?? 'claude') : null;
-  // 書く対象（重複と別名をまとめた並び）。見立ての targets を先に、無ければ書く先のファイルから拾う。
+  // 書く対象（重複と別名をまとめた並び）。見立ての targets を先に、無ければ書く先のファイルから読み取る。
   const targets = [];
   if (view.job === 'apply') {
     for (const n of [...(plan.targets ?? []), ...(plan.files ?? []).map((f) => f.target)]) {
@@ -274,7 +274,7 @@ export function model(view, tab = 'what') {
     : view.job === 'apply' ? 'hangar config apply'
       : `hangar config restore ${restoreTarget && restoreTarget !== 'claude' ? `--target ${restoreTarget} ` : ''}${view.name ?? ''}`;
   const backupRoot = `${shortPath(view.hangarHome, view.home)}${sep}backups${sep}`;
-  /** 対象の世代の置き場。置き場を持たない対象（hangar）は None。 */
+  /** 対象の世代のディレクトリ。ディレクトリを持たない対象（hangar）は None。 */
   const generationsOf = (name) => (BACKUP_DIRS[storeOf(name)] ? `${backupRoot}${BACKUP_DIRS[storeOf(name)]}${sep}` : null);
   let backup;
   // 連携の書き込みのバックアップの名前は、末尾の日時が書いたときに決まる。CLI の見立ては日時の形（BACKUP_STAMP）のまま渡すので、何の日時かを添える。

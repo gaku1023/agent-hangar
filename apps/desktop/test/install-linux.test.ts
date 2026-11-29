@@ -31,9 +31,9 @@ function run(env: Record<string, string>): { code: number; out: string } {
   return { code: r.status ?? 1, out: `${r.stdout}${r.stderr}` };
 }
 
-// install.sh は sh の台本で、Windows のランナーでは動かさない。
+// install.sh は sh のスクリプトで、Windows のランナーでは動かさない。
 describe.skipIf(process.platform === 'win32')('install.sh', () => {
-  it('手元の tar（と同じ場所の .sha256）を、版ごとのディレクトリに展開し、current と ~/.local/bin/hangar を張る', () => {
+  it('ローカルの tar（と同じ場所の .sha256）を、版ごとのディレクトリに展開し、current と ~/.local/bin/hangar を張る', () => {
     const tarball = makeTarball('v1.2.3');
     const r = run({ HANGAR_TARBALL: tarball });
     expect(r.code, r.out).toBe(0);
@@ -42,7 +42,7 @@ describe.skipIf(process.platform === 'win32')('install.sh', () => {
     expect(fs.readlinkSync(path.join(prefix, 'current'))).toBe('versions/v1.2.3');
     const bin = path.join(tmp, '.local/bin/hangar');
     expect(fs.lstatSync(bin).isSymbolicLink()).toBe(true);
-    // 張ったリンク経由で、同梱の node が cli.mjs を起こす。
+    // 張ったリンク経由で、同梱の node が cli.mjs を起動する。
     const out = execFileSync(bin, ['status'], { encoding: 'utf8' });
     expect(out).toContain('arg=status');
     expect(out).toMatch(/arg=.*\/current\/app\/cli\.mjs/);

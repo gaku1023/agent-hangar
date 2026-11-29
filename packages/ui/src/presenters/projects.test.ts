@@ -137,7 +137,7 @@ describe('presentProjects の「いま」', () => {
     };
     expect(nowOf(store).map((n) => [n.kind, n.text])).toEqual([['pending', '確認待ち 1'], ['suggested', '提案 3'], ['todo', 'TODO 1']]);
   });
-  it('実行中と入力待ちはホームと同じに、手元のセッションと run から数える', () => {
+  it('実行中と入力待ちはホームと同じに、ローカルのセッションと run から数える', () => {
     const store = storeWith();
     // サーバの runningCount は入力待ちを含み、起動中を含まないので使わない。
     store.projects.alpha = project('alpha', 'active', { runningCount: 99 });
@@ -246,7 +246,7 @@ describe('placeOutside', () => {
     expect(placeOutside('/Users/a/workspace/agent-hangar', '/Users/a/workspace/')).toBeNull();
     expect(placeOutside('/Users/a/workspace/tools/hangar', '/Users/a/workspace')).toBeNull();
   });
-  it('フォルダ名が NFD で届いても、下にあるものとして読む', () => {
+  it('フォルダ名が NFD で到着しても、下にあるものとして読む', () => {
     const nfd = 'ご注文ガイド'.normalize('NFD');
     expect(placeOutside(`/Users/a/workspace/${nfd}`, '/Users/a/workspace')).toBeNull();
     expect(placeOutside('/Users/a/workspace/x', '/Users/a/ワークス'.normalize('NFD'))).toBe('/Users/a/workspace/x');

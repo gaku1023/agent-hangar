@@ -49,14 +49,14 @@ async function waitForFile(file: string): Promise<void> {
 }
 
 /**
- * SIGTERM を受け手で拾って 0 で終わる子の終了コード。
+ * SIGTERM を受け手で検出して 0 で終わる子の終了コード。
  * Windows の child.kill は信号を送らずにその場で終わらせるので、子は受け手を通らず、runStart は 1 を返す。
  */
 const STOPPED_CODE = process.platform === 'win32' ? 1 : 0;
 
 /**
- * CLI に SIGTERM が届いたことにする。
- * vitest の worker が先に持っていた受け手は外しておき、runStart の受け手にだけ届ける。
+ * CLI に SIGTERM が到着したことにする。
+ * vitest の worker が先に持っていた受け手は外しておき、runStart の受け手にだけ送信する。
  */
 function emitSigtermToRunStart(before: NodeJS.SignalsListener[]): void {
   for (const l of before) process.off('SIGTERM', l);
@@ -68,29 +68,29 @@ function emitSigtermToRunStart(before: NodeJS.SignalsListener[]): void {
 }
 
 describe('forwardsSignal', () => {
-  it('macOS と Linux は、届いた信号をどれも子へ渡す', () => {
+  it('macOS と Linux は、受信した信号をどれも子へ渡す', () => {
     for (const platform of ['darwin', 'linux'] as const) {
       for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) expect([platform, sig, forwardsSignal(sig, platform)]).toEqual([platform, sig, true]);
     }
   });
 
-  it('Windows は、コンソールが子にも直に届ける Ctrl+C とウィンドウの閉じを渡さない', () => {
+  it('Windows は、コンソールが子にも直に送信する Ctrl+C とウィンドウの閉じを渡さない', () => {
     // Windows の child.kill は信号を送らずにその場で終わらせる。渡すと、子が自分で受けた Ctrl+C の後始末（DB を閉じる）を途中で断ち切る。
     expect(forwardsSignal('SIGINT', 'win32')).toBe(false);
     expect(forwardsSignal('SIGHUP', 'win32')).toBe(false);
-    // SIGTERM はコンソールからは届かない。プロセスの中から送られたときだけなので、子へ渡す（止めないと待ち続ける）。
+    // SIGTERM はコンソールからは到着しない。プロセスの中から送られたときだけなので、子へ渡す（止めないと待ち続ける）。
     expect(forwardsSignal('SIGTERM', 'win32')).toBe(true);
   });
 });
 
 describe('serverArgs', () => {
-  it('隣に server.mjs があれば（配布版）、それだけを起こす', () => {
+  it('隣に server.mjs があれば（配布版）、それだけを起動する', () => {
     const dir = tempDir();
     fs.writeFileSync(path.join(dir, 'server.mjs'), '');
     expect(serverArgs(dir)).toEqual([path.join(dir, 'server.mjs')]);
   });
 
-  it('隣に無ければ（リポジトリ）、packages/server の main.ts を tsx で起こす', () => {
+  it('隣に無ければ（リポジトリ）、packages/server の main.ts を tsx で起動する', () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const args = serverArgs(here);
     expect(args.slice(0, 2)).toEqual(['--import', 'tsx']);
@@ -107,7 +107,7 @@ describe('assertPortFree', () => {
 });
 
 describe('runStart', () => {
-  it('ポートが使われていれば、子を起こさずに日本語の 1 行を出して 1 を返す', async () => {
+  it('ポートが使われていれば、子を起動せずに日本語の 1 行を出して 1 を返す', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const onReady = vi.fn();
     const marker = path.join(tempDir(), 'spawned');
@@ -118,7 +118,7 @@ describe('runStart', () => {
     expect(errors(err)).toContain('はすでに使われています');
   });
 
-  it('ポートが 1 から 65535 の整数でなければ、子を起こさずに断る。0 で起こすと、子の選んだポートを知る手が無く待ち続けてしまう', async () => {
+  it('ポートが 1 から 65535 の整数でなければ、子を起動せずに断る。0 で起動すると、子の選んだポートを知る手が無く待ち続けてしまう', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const onReady = vi.fn();
     for (const port of [0, -1, 65536, 1.5, Number.NaN]) {

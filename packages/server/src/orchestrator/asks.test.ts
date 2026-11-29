@@ -6,7 +6,7 @@ import { createOrchestratorAsks, ORCHESTRATOR_POLICY_RATE } from './asks.ts';
 import { listAutoApprovals } from './autoApprovals.ts';
 
 /**
- * 統括の許可の道具の芯（list_pending_asks と answer_ask の中身）。
+ * 統括の許可のツールの芯（list_pending_asks と answer_ask の中身）。
  * 画面へのキー入力は偽の口（local）に置き換え、何が打たれたかだけを見る。
  */
 
@@ -179,13 +179,13 @@ describe('list_pending_asks', () => {
 describe('answer_ask(by: policy)', () => {
   const policy = (option = '1', over: Record<string, unknown> = {}) => ({ askId: askOf('s1').ask_id, option, by: 'policy' as const, reason: '読むだけ', ...over });
 
-  it('方針の道具の「今回だけ許す」の行は通り、打つ前に記録が 1 行増える', async () => {
+  it('方針のツールの「今回だけ許す」の行は通り、打つ前に記録が 1 行増える', async () => {
     const s = svc();
     expect(await s.answer('orch', policy())).toEqual({ ok: true, label: 'Yes' });
     expect(w.typed).toEqual([{ sessionId: 's1', askId: 'peer-s1', keys: ['1'] }]);
     expect(listAutoApprovals(w.db, {})).toMatchObject([{ sessionId: 's1', title: 'ログイン修正', tool: 'Read', input: '/w/a.txt', label: 'Yes', reason: '読むだけ', policyText: null, at: w.now }]);
   });
-  it('autoTools に無い道具は not-allowed で、キーを打たず、記録も無い', async () => {
+  it('autoTools に無いツールは not-allowed で、キーを打たず、記録も無い', async () => {
     w.asks.set('s1', permAsk('peer-s1', 'Bash', 'rm -rf /'));
     expect(await svc().answer('orch', policy())).toEqual({ ok: false, reason: 'not-allowed' });
     expect(w.typed).toEqual([]);
@@ -279,7 +279,7 @@ describe('answer_ask(by: policy)', () => {
 });
 
 describe('answer_ask(by: user)', () => {
-  it('利用者の入力で始まったターンなら、方針に無い道具や断る行も押せ、記録は書かない', async () => {
+  it('利用者の入力で始まったターンなら、方針に無いツールや断る行も押せ、記録は書かない', async () => {
     w.asks.set('s1', permAsk('peer-s1', 'Bash', 'rm -rf build'));
     w.result = { ok: true, label: 'No' };
     expect(await svc().answer('orch', { askId: askOf('s1').ask_id, option: '3', by: 'user' })).toEqual({ ok: true, label: 'No' });

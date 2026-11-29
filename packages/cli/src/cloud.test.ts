@@ -322,7 +322,7 @@ describe('runSetupCloud', () => {
     expect(err!.message).not.toContain('端末');
   });
 
-  it('名簿を置いた後、cloud.json を書く前に止まっていたら、再実行で名簿の版を写して cloud.json を書く', async () => {
+  it('名簿を置いた後、cloud.json を書く前に止まっていたら、再実行で名簿の版をコピーして cloud.json を書く', async () => {
     const { home, cloudDir } = dirs();
     const ff = fakeFetch(0);
     const w = fakeWrangler({
@@ -520,7 +520,7 @@ describe('runSetupCloud', () => {
     ).rejects.toThrow(/キャンセル/);
     expect(asked).toHaveLength(1);
     expect(asked[0]!.word).toBe(RENAME_WORD);
-    // 置き去りになる資源を名指しで見せる。teardown は cloud.json しか見ないので、届かなくなる。
+    // 置き去りになる資源を名指しで見せる。teardown は cloud.json しか見ないので、到達できなくなる。
     const out = lines.join('\n');
     expect(out).toContain('hangar-dev');
     expect(out).toContain('hangar-dev-files');
@@ -671,7 +671,7 @@ function fakeConfirm(answers: boolean[]) {
 
 describe('DB の控えが取れないとき', () => {
   /**
-   * いまの版の DB を置き、控えの置き場（backups/db）を通常のファイルにして作れなくする。
+   * いまの版の DB を置き、控えのディレクトリ（backups/db）を通常のファイルにして作れなくする。
    * 当てるものがあるように、呼ぶ側は仮の次の版を足して走らせる（withPendingMigration）。
    */
   const blockBackup = (home: string): string => {
@@ -826,7 +826,7 @@ const MTIME = 1_700_000_000_000;
 async function fileFixture(o: { secret: string; deviceId: string; uuid: string; text: string; seq: number; encrypted?: boolean }): Promise<{ entry: LegacyFileEntry; body: Buffer }> {
   const plain = Buffer.from(o.text, 'utf8');
   const encrypted = o.encrypted ?? true;
-  // 秘密を持たない相手は暗号化できない。平文の gzip をそのまま置く形も作れるようにしておく。
+  // 秘密を持たない宛先は暗号化できない。平文の gzip をそのまま置く形も作れるようにしておく。
   const body = encrypted ? await encryptBuffer(legacyFileKey(o.secret), gzipSync(plain)) : gzipSync(plain);
   return {
     entry: {
@@ -868,18 +868,18 @@ function cloudFetch(files: { entry: LegacyFileEntry; body: Buffer }[], o: { toke
 }
 
 describe('runTeardown', () => {
-  it('R2 にしか無い本文を降ろし、2 段の確認の後に、ファイル、バケット、Worker、D1 を消す', async () => {
+  it('R2 にしか無い本文をダウンロードし、2 段の確認の後に、ファイル、バケット、Worker、D1 を消す', async () => {
     const { home, cloudDir } = dirs();
     const secret = 'join-secret-0000';
     const claudeDir = path.join(home, 'claude');
     fs.mkdirSync(path.join(home, 'cloud'), { recursive: true });
     fs.writeFileSync(path.join(home, 'cloud', 'wrangler.jsonc'), '{}');
     saveLegacyCloudConfig(home, legacyConf({ joinSecret: secret, deviceToken: 'dt', workerName: 'hangar-dev', accountId: 'a'.repeat(32), dbName: 'hangar-dev', bucketName: 'hangar-dev-files' }));
-    // 自分が上げた本文は、原本が手元にある。降ろし直さない。
+    // 自分が上げた本文は、原本がローカルにある。再ダウンロードしない。
     const mine = await fileFixture({ secret, deviceId: 'dev-a', uuid: 'u-mine', text: '{"mine":1}\n', seq: 1 });
     fs.mkdirSync(path.join(claudeDir, 'projects', '-w-p'), { recursive: true });
     fs.writeFileSync(path.join(claudeDir, mine.entry.path), '{"mine":1}\n');
-    // 他端末の本文は、手元に写しが無ければ降ろす。
+    // 他端末の本文は、ローカルにコピーが無ければダウンロードする。
     const theirs = await fileFixture({ secret, deviceId: 'dev-b', uuid: 'u-theirs', text: '{"theirs":1}\n', seq: 2 });
     const cf = cloudFetch([mine, theirs], { token: 'dt' });
     const w = fakeWrangler({ 'r2 object delete': () => ok(), 'r2 bucket delete': () => ok(), 'delete --name': () => ok(), 'd1 delete': () => ok() });
@@ -897,7 +897,7 @@ describe('runTeardown', () => {
     });
     expect(done).toBe(true);
 
-    // 降ろしたのは他端末の 1 件だけである。
+    // ダウンロードしたのは他端末の 1 件だけである。
     const saved = path.join(home, 'remote', 'dev-b', 'projects', '-w-p', 'u-theirs.jsonl');
     expect(fs.readFileSync(saved, 'utf8')).toBe('{"theirs":1}\n');
     expect(fs.existsSync(path.join(home, 'remote', 'dev-a'))).toBe(false);
@@ -928,7 +928,7 @@ describe('runTeardown', () => {
     expect(out).not.toMatch(/残って/);
   });
 
-  it('teardown は版 1 の cloud.json でも R2 の本文を remote/ に降ろしてから消す（旧い Worker の互換の版のままでも）', async () => {
+  it('teardown は版 1 の cloud.json でも R2 の本文を remote/ にダウンロードしてから消す（旧い Worker の互換の版のままでも）', async () => {
     const { home, cloudDir } = dirs();
     const secret = 'join-secret-0000';
     saveLegacyCloudConfig(home, legacyConf({ joinSecret: secret, deviceToken: 'dt', workerName: 'hangar-dev', accountId: 'a'.repeat(32), dbName: 'hangar-dev', bucketName: 'hangar-dev-files' }));
@@ -936,7 +936,7 @@ describe('runTeardown', () => {
     // 0.8.x の Worker は互換の版 7 を返す。0.9.0 の PC はふだん断るが、片付けでは読むだけなので断らない。
     const cf = cloudFetch([theirs], { token: 'dt', compat: 7 });
     const saved = path.join(home, 'remote', 'dev-b', 'projects', '-w-p', 'u-theirs.jsonl');
-    // 降ろし終えてから消し始める。
+    // ダウンロードし終えてから消し始める。
     const savedWhenDeleting: boolean[] = [];
     const w = fakeWrangler({ 'r2 object delete': () => { savedWhenDeleting.push(fs.existsSync(saved)); return ok(); }, 'r2 bucket delete': () => ok(), 'delete --name': () => ok(), 'd1 delete': () => ok() });
     const done = await runTeardown({ home, deviceId: 'dev-a', wrangler: w.runner('a'.repeat(32), cloudDir), fetch: cf.fetch, confirm: fakeConfirm([true, true]).fn, log: () => {} });
@@ -959,7 +959,7 @@ describe('runTeardown', () => {
     expect(loadLegacyCloudConfig(home)).toEqual(before);
   });
 
-  it('降ろせない本文があれば、確認も聞かずに消すのをやめる', async () => {
+  it('ダウンロードできない本文があれば、確認も聞かずに消すのをやめる', async () => {
     const { home, cloudDir } = dirs();
     const secret = 'join-secret-0000';
     saveLegacyCloudConfig(home, legacyConf({ joinSecret: secret, deviceToken: 'dt', workerName: 'hangar-dev', accountId: 'a'.repeat(32), dbName: 'hangar-dev', bucketName: 'hangar-dev-files' }));
@@ -993,7 +993,7 @@ describe('runTeardown', () => {
     expect(w.calls).toEqual([]);
   });
 
-  it('R2 を空にできなければ Worker も D1 も消さず、手元の設定を残す', async () => {
+  it('R2 を空にできなければ Worker も D1 も消さず、ローカルの設定を残す', async () => {
     const { home, cloudDir } = dirs();
     fs.mkdirSync(path.join(home, 'cloud'), { recursive: true });
     fs.writeFileSync(path.join(home, 'cloud', 'wrangler.jsonc'), '{}');
@@ -1012,7 +1012,7 @@ describe('runTeardown', () => {
       log: (l) => lines.push(l),
     });
     expect(done).toBe(false);
-    // Worker は R2 の中身へ手が届く唯一の入口である。オブジェクトが残っているうちは消さない。
+    // Worker は R2 の中身へアクセスできる唯一の入口である。オブジェクトが残っているうちは消さない。
     expect(w.calls.map((x) => x.args[0])).toEqual(['r2']);
     // 在り処（Worker 名、アカウント、参加用の秘密）を消さない。消すとやり直せなくなる。
     expect(loadLegacyCloudConfig(home)).toEqual(before);
@@ -1036,7 +1036,7 @@ describe('runTeardown', () => {
     expect(fs.existsSync(path.join(home, 'cloud.json'))).toBe(false);
   });
 
-  it('Worker の削除に失敗したら、手元の設定を残して 消えたものと残ったものを並べる', async () => {
+  it('Worker の削除に失敗したら、ローカルの設定を残して 消えたものと残ったものを並べる', async () => {
     const { home, cloudDir } = dirs();
     fs.mkdirSync(path.join(home, 'cloud'), { recursive: true });
     fs.writeFileSync(path.join(home, 'cloud', 'wrangler.jsonc'), '{}');
@@ -1067,7 +1067,7 @@ describe('runTeardown', () => {
     expect(out).toContain(`Worker ${before.workerName}`);
   });
 
-  it('鍵と相対パスが食い違う本文は、手元に置く先を決めない', () => {
+  it('鍵と相対パスが食い違う本文は、ローカルに置く先を決めない', () => {
     const { home } = dirs();
     const base: LegacyFileEntry = { key: '', path: '', kind: 'transcript', sha256: 'x', size: 1, mtime: MTIME, encrypted: true, seq: 1, deviceId: 'dev-b', uploadedAt: 1, storedSize: 1 };
     // 正しく暗号化された別のファイルへの差し替えを、復号と SHA-256 だけでは見抜けない。
@@ -1087,7 +1087,7 @@ describe('runTeardown', () => {
     ).rejects.toThrow('setup cloud を実行した PC');
   });
 
-  it('版 2 の cloud.json では、封じた索引を開いて本文を元の PC の下へ降ろしてから消す', async () => {
+  it('版 2 の cloud.json では、封じた索引を開いて本文を元の PC の下へダウンロードしてから消す', async () => {
     const { home, cloudDir } = dirs();
     const claudeDir = path.join(home, 'claude');
     fs.mkdirSync(path.join(home, 'cloud'), { recursive: true });
@@ -1097,11 +1097,11 @@ describe('runTeardown', () => {
     const keyring = Keyring.fromConfig(cfg);
     const cloudB = new FakeCloudClient({ deviceId: 'dev-b', keyring });
     await cloudB.putText({ path: 'projects/-w-p/u-theirs.jsonl' }, '{"theirs":1}\n');
-    // 作り直しで dev-b が上げ直した dev-c の写し。元の PC の下へ戻す。
+    // 作り直しで dev-b が上げ直した dev-c のコピー。元の PC の下へ戻す。
     await cloudB.putText({ path: 'projects/-w-p/u-c.jsonl', origin: 'dev-c' }, '{"c":1}\n');
     await cloudB.putText({ path: 'CLAUDE.md', kind: 'config' }, '# b\n');
     const cloudA = cloudB.asDevice('dev-a', { keyring });
-    // 自分の本文は原本が手元にあるので降ろさない。
+    // 自分の本文は原本がローカルにあるのでダウンロードしない。
     await cloudA.putText({ path: 'projects/-w-p/u-mine.jsonl' }, '{"mine":1}\n');
     fs.mkdirSync(path.join(claudeDir, 'projects', '-w-p'), { recursive: true });
     fs.writeFileSync(path.join(claudeDir, 'projects', '-w-p', 'u-mine.jsonl'), '{"mine":1}\n');
@@ -1127,7 +1127,7 @@ describe('runTeardown', () => {
     expect(fs.existsSync(path.join(home, 'cloud.json'))).toBe(false);
   });
 
-  it('opencode の本文の写しも降ろす。自分の会話で、書き出しが手元にあるものは降ろし直さない', async () => {
+  it('opencode の本文のコピーもダウンロードする。自分の会話で、書き出しがローカルにあるものは再ダウンロードしない', async () => {
     const { home, cloudDir } = dirs();
     fs.mkdirSync(path.join(home, 'cloud'), { recursive: true });
     fs.writeFileSync(path.join(home, 'cloud', 'wrangler.jsonc'), '{}');
@@ -1138,7 +1138,7 @@ describe('runTeardown', () => {
     await cloudB.putText({ path: 'opencode/ses_theirs.json' }, '{"info":{"id":"ses_theirs"},"messages":[]}\n');
     const cloudA = cloudB.asDevice('dev-a', { keyring });
     await cloudA.putText({ path: 'opencode/ses_mine.json' }, '{"info":{"id":"ses_mine"},"messages":[]}\n');
-    // 自分の会話の原本は opencode の記録の置き場にあり、上げた書き出しも手元にある。
+    // 自分の会話の原本は opencode の記録のディレクトリにあり、上げた書き出しもローカルにある。
     fs.mkdirSync(path.join(home, 'opencode', 'export'), { recursive: true });
     fs.writeFileSync(path.join(home, 'opencode', 'export', 'ses_mine.json'), '{"info":{"id":"ses_mine"},"messages":[]}\n');
     const w = fakeWrangler({ 'r2 object delete': () => ok(), 'r2 bucket delete': () => ok(), 'delete --name': () => ok(), 'd1 delete': () => ok() });
@@ -1151,7 +1151,7 @@ describe('runTeardown', () => {
     expect(lines.join('\n')).toContain('1 件をこの PC にダウンロードしました');
   });
 
-  it('Codex の本文の写しも降ろす。自分の会話で、原本が $CODEX_HOME にあるものは降ろし直さない', async () => {
+  it('Codex の本文のコピーもダウンロードする。自分の会話で、原本が $CODEX_HOME にあるものは再ダウンロードしない', async () => {
     const { home, cloudDir } = dirs();
     fs.mkdirSync(path.join(home, 'cloud'), { recursive: true });
     fs.writeFileSync(path.join(home, 'cloud', 'wrangler.jsonc'), '{}');
@@ -1165,7 +1165,7 @@ describe('runTeardown', () => {
     await cloudB.putText({ path: `codex/archived_sessions/${theirs}` }, '{"b":1}\n');
     const cloudA = cloudB.asDevice('dev-a', { keyring });
     await cloudA.putText({ path: `codex/sessions/2026/10/26/${mine}` }, '{"a":1}\n');
-    // 自分の会話でも、原本が $CODEX_HOME に無いものは降ろす（消すと失われる）。
+    // 自分の会話でも、原本が $CODEX_HOME に無いものはダウンロードする（消すと失われる）。
     await cloudA.putText({ path: `codex/sessions/2026/10/26/${gone}` }, '{"c":1}\n');
     // 原本は圧縮された .jsonl.zst のこともある。
     const codexHome = path.join(home, 'codex-home');
@@ -1211,7 +1211,7 @@ describe('runTeardown', () => {
     expect(lines.join('\n')).toContain(`${setupPendingPath(home)} は削除していません`);
   });
 
-  it('版 2 で開けない本文（手元に鍵の無い世代）があれば、確認も聞かずに消すのをやめる', async () => {
+  it('版 2 で開けない本文（ローカルに鍵の無い世代）があれば、確認も聞かずに消すのをやめる', async () => {
     const { home, cloudDir } = dirs();
     const cfg = v2conf({ workerName: 'hangar', accountId: 'a'.repeat(32), dbName: 'hangar', bucketName: 'hangar-files' });
     saveCloudConfig(home, cfg);
@@ -1256,14 +1256,14 @@ async function withStdin<T>(stream: Readable, fn: () => Promise<T>): Promise<T> 
 describe('promptWord', () => {
   it('標準入力が空（EOF）なら、断った扱いで返る', async () => {
     // /dev/null を渡された場面である。
-    // question の callback は EOF では呼ばれないので、close を拾わないと約束が解けないまま node が落ちる。
+    // question の callback は EOF では呼ばれないので、close を検出しないと約束が解けないまま node が落ちる。
     // 落ちると 中止しました も出ず、終了コードが 0 になって「消えた」と取り違えられる。
     const empty = Readable.from([]);
     const answered = await withStdin(empty, () => promptWord('本当に消しますか。', 'delete'));
     expect(answered).toBe(false);
   }, 3000);
 
-  it('聞いているあいだだけ標準入力を掴み、答えた後は手放す', async () => {
+  it('聞いているあいだだけ標準入力を掴み、答えた後は解放する', async () => {
     // 掴んだままだと、最後の行まで印字してもプロセスが終わらない（実物の片付けで踏んだ）。
     // pause だけでは足りず、unref まで要ることは実測で確かめてある。
     const calls: string[] = [];
@@ -1342,7 +1342,7 @@ describe('設定の退避先', () => {
   });
 });
 
-describe('Worker のソースの置き場', () => {
+describe('Worker のソースのディレクトリ', () => {
   const saved = process.env.HANGAR_CLOUD_DIR;
   afterEach(() => {
     if (saved === undefined) delete process.env.HANGAR_CLOUD_DIR;
@@ -1384,7 +1384,7 @@ describe('Worker のソースの置き場', () => {
       fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: d, version: '0.0.0', main: 'index.js' }));
       fs.writeFileSync(path.join(dir, 'index.js'), 'module.exports = {};\n');
     }
-    // .app の置き場に相当する一段下に、cloud/ を作る。
+    // .app のディレクトリに相当する一段下に、cloud/ を作る。
     const dir = path.join(root, 'app', 'cloud');
     fs.mkdirSync(dir, { recursive: true });
     if (o.bundled) {
@@ -1412,7 +1412,7 @@ describe('Worker のソースの置き場', () => {
     expect(() => requireCloudDir()).toThrow(/hono が/);
   });
 
-  it('配布版に同梱した cloud/（Worker の束だけ）を指されたら、親から wrangler を拾える置き場でも、clone を案内して止まる', () => {
+  it('配布版に同梱した cloud/（Worker の束だけ）を指されたら、親から wrangler を検出できるディレクトリでも、clone を案内して止まる', () => {
     // レビューでの事故の再現。
     // .app を node_modules のあるディレクトリの下に置くと、親をたどった wrangler で依存の検査が素通りし、実物のアカウントに資源を作ってしまった。
     // 同梱の cloud/ は源を持たないので、依存を見る前に源の検査で止まる。
@@ -1659,7 +1659,7 @@ describe('互換の版', () => {
     expect(slept).toHaveLength(0);
   });
 
-  it('426 の見出しだけ返して本文が閉じない相手でも、締め切りで打ち切って止まる', async () => {
+  it('426 の見出しだけ返して本文が閉じないサーバでも、締め切りで打ち切って止まる', async () => {
     const f = (async () => new Response(new ReadableStream({ start() {} }), { status: 426 })) as typeof fetch;
     const slept: number[] = [];
     const e: Error = await bootstrapDevice('https://h', 't', device.id, { fetch: f, sleep: async (ms) => { slept.push(ms); }, timeoutMs: 50 }).then(
@@ -1704,7 +1704,7 @@ describe('setup cloud の書く wrangler の設定', () => {
     expect(cfg.r2_buckets.map((b) => b.binding)).toEqual(bindingNames(meta, 'r2_bucket'));
   });
 
-  it('呼び鈴（Durable Object）の束縛と migrations を書き、同梱の定義と同じである（既存の束縛は変えない）', () => {
+  it('常時接続（Durable Object）の束縛と migrations を書き、同梱の定義と同じである（既存の束縛は変えない）', () => {
     const { home } = dirs();
     const file = writeWranglerConfig(home, { name: 'hangar', main: '/x/src/index.ts', dbName: 'hangar', dbId: DB_ID, bucketName: 'hangar-files', assetsDir: '/x/mobile/dist' });
     const cfg = JSON.parse(fs.readFileSync(file, 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')) as {

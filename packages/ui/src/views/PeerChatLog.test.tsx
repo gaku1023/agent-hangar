@@ -17,7 +17,7 @@ const rows: PeerChatRow[] = [
 const draw = () => render(<LanguageRoot language="ja"><PeerChatLog rows={rows} loading={false} onCancel={() => {}} onAnswer={() => {}} /></LanguageRoot>);
 
 describe('別の PC の会話の列のツールのまとめ', () => {
-  it('畳んだ行は件数だけで、押すと 1 本ずつの行が開き、もう一度押すと畳む', () => {
+  it('折りたたんだ行は件数だけで、押すと 1 本ずつの行が開き、もう一度押すと折りたたむ', () => {
     draw();
     const row = screen.getByRole('button', { name: /ツール呼び出し 2 回/ });
     expect(row.getAttribute('aria-expanded')).toBe('false');

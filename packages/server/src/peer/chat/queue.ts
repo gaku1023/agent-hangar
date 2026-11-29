@@ -1,37 +1,37 @@
 import type { PeerBlobRef, PeerChatDevice, PeerChatQueued } from '@agent-hangar/shared';
 
 /**
- * ほかの PC から来た文の預かり（U4、U11）。
+ * ほかの PC から来た文のキュー（U4、U11）。
  *
- * 作業中の会話に送られた文は、ターンが止まり、この PC の入力欄が空になるまで預かる。
+ * 作業中の会話に送られた文は、ターンが止まり、この PC の入力欄が空になるまでキューに入れる。
  * 裏の作業（シェル、サブエージェント）だけが動いている間は、本体が入力を受け付けているので止まっているのと同じに扱う（host.ts の turnState が idle を返す）。
  * 待たずに渡したいときは rush を使う。呼び手（host.ts）が Escape でターンを中断してから呼び、PEER_QUEUE_RUSH_MS の間は作業中でも渡す。
  * 入力欄に打ちかけがあれば渡さない（人が打っている最中に、ほかの PC の文が混ざらないように）。
- * ターンが止まってから 10 分たっても渡せなければ、預かりを捨てて送り主に知らせる（queue-expired）。
- * 預かりはメモリだけに持ち、再起動では残さない。
+ * ターンが止まってから 10 分たっても渡せなければ、キューを捨てて送り主に知らせる（queue-expired）。
+ * キューはメモリだけに持ち、再起動では残さない。
  *
  * 外のものは全部、口から入れる。
  * turnState は会話のターンの状態、inputEmpty は入力欄が空か、deliver は入力欄へ送ってよいか確かめたうえで送る処理である。
  *
- * 渡すか捨てるかの確認は、預かりのある間だけ回る時計（pollMs ごと）と、notifyTurnChanged（ターンの状態が変わった知らせ）で行う。
- * 時計は預かりが空になれば止まる。
+ * 渡すか捨てるかの確認は、キューのある間だけ回る時計（pollMs ごと）と、notifyTurnChanged（ターンの状態が変わった知らせ）で行う。
+ * 時計はキューが空になれば止まる。
  *
  * 10 分の数え方。
  * 数えるのは、ターンが止まっている（idle か stopped）間だけで、作業中（busy）と確認が出ている間（waiting）は数えない。
  * 途中でターンがまた始まれば、数え直す。
- * 預かった時刻ではなく、止まった時刻から数える。作業が 30 分続いたあとに止まっても、そこから 10 分待つ。
- * 止まっている会話へ、打ちかけのまま来た文は、預かった時刻から数える（止まって何時間もたつ会話で、すぐ捨てないため）。
+ * キューに入れた時刻ではなく、止まった時刻から数える。作業が 30 分続いたあとに止まっても、そこから 10 分待つ。
+ * 止まっている会話へ、打ちかけのまま来た文は、キューに入れた時刻から数える（止まって何時間もたつ会話で、すぐ捨てないため）。
  *
  * 1 度に 1 件だけ渡す。
  * 渡した直後は、ターンの状態の更新が遅れて、まだ idle に見えることがある。
  * そこで、渡したあとは、ターンが動き出す（idle でなくなる）のを一度見るか、settleMs がたつまで、次を渡さない。
  */
 
-/** 止まってから渡せないままの預かりを捨てるまでの長さ（U11）。 */
+/** 止まってから渡せないままのキューを捨てるまでの長さ（U11）。 */
 export const PEER_QUEUE_EXPIRE_MS = 10 * 60_000;
-/** 預かりがある間の確認の間隔。 */
+/** キューがある間の確認の間隔。 */
 export const PEER_QUEUE_POLL_MS = 1500;
-/** 1 つの会話に預かれる件数の上限。超えた add は null を返す（T5b は rate で断る）。 */
+/** 1 つの会話にキューに入れられる件数の上限。超えた add は null を返す（T5b は rate で断る）。 */
 export const PEER_QUEUE_MAX_PER_RUN = 20;
 /**
  * 急がせ（rush）が効く長さ。
@@ -52,18 +52,18 @@ export type PeerQueueDeps = {
   /** この PC の入力欄が空か。読めなかったら投げるか false を返す（渡さない側に倒れる）。 */
   inputEmpty(runId: string): Promise<boolean>;
   /**
-   * 入力欄へ送る。送れたら true。偽や投げたときは預かりに戻し、次の確認で試す。
+   * 入力欄へ送る。送れたら true。偽や投げたときはキューに戻し、次の確認で試す。
    * 呼ばれる直前に、キューは inputEmpty を読み直し、打ちかけがあれば呼ばない。
    * それでも、読んでから貼り付けるまでの間に人が打ち始める余地は残る。
    * だから実装は、貼り付ける直前にもう一度、入力欄が空であることを確かめ、空でなければ送らずに false を返す。
    */
   deliver(runId: string, text: string, images: PeerBlobRef[], queueId: string, from: string): Promise<boolean>;
-  /** 預かりの ID を作る。 */
+  /** キューの ID を作る。 */
   newId(): string;
   /**
    * その送り主（端末の ID）からの送信を受ける設定が入っているか。
-   * 偽になったら、確認のたびに、その送り主の預かっていた文を渡さずに捨てる（expired、reason は queue-expired）。
-   * 送り主には、文が戻る知らせ（gone）として届く。省けば常に受ける。
+   * 偽になったら、確認のたびに、その送り主のキューに入れていた文を渡さずに捨てる（expired、reason は queue-expired）。
+   * 送り主には、文が戻る知らせ（gone）として到着する。省けば常に受ける。
    */
   accepting?(from: string): boolean;
   pollMs?: number;
@@ -73,11 +73,11 @@ export type PeerQueueDeps = {
 };
 
 /**
- * 預かりの変化。T5b が送り主への返事に、T8 が画面のバナーと「{device} から送信しました」のラベルに使う。
- * item は、そのときの写し（text を含む）。
- * - queued：預かった。
+ * キューの変化。T5b が送り主への返事に、T8 が画面のバナーと「{device} から送信しました」のラベルに使う。
+ * item は、そのときのコピー（text を含む）。
+ * - queued：キューに入れた。
  * - delivering：入力欄へ送り始めた。
- * - delivered：送れて、預かりから消えた。from は送り主。
+ * - delivered：送れて、キューから消えた。from は送り主。
  * - expired：渡せないまま捨てた。reason は常に queue-expired。送り主へ返し、文は送り主の入力欄に戻す。
  * - cancelled：送り主が取り消した。
  * - dropped：会話が消えたなどで、dropRun が消した。T5b は送り主へ session-unknown を返し、文は送り主の入力欄に戻す。
@@ -98,7 +98,7 @@ type RunState = {
   items: Item[];
   /** 止まって（idle か stopped）から続けて確かめた最初の時刻。ターンが動けば null。 */
   idleSince: number | null;
-  /** 渡した直後の見張り。ターンが動くのを見るまでは次を渡さない。 */
+  /** 渡した直後の監視。ターンが動くのを見るまでは次を渡さない。 */
   settle: { at: number; sawNonIdle: boolean } | null;
   /** 急がせた時刻。PEER_QUEUE_RUSH_MS の間は、作業中でも先頭を渡す。渡したら消す。 */
   rushAt: number | null;
@@ -116,15 +116,15 @@ export class PeerQueue {
 
   constructor(private readonly deps: PeerQueueDeps) {}
 
-  /** 変化の知らせを受ける。戻り値で外す。受ける側が投げても、預かりは壊れない。 */
+  /** 変化の知らせを受ける。戻り値で外す。受ける側が投げても、キューは壊れない。 */
   subscribe(fn: (e: PeerQueueEvent) => void): () => void {
     this.listeners.add(fn);
     return () => { this.listeners.delete(fn); };
   }
 
   /**
-   * 文を預かる。ID を返す。すぐに渡せるか確かめる。
-   * 預かれなかったら null を返す。dispose のあと、または、その会話の預かりが PEER_QUEUE_MAX_PER_RUN 件に達しているとき。
+   * 文をキューに入れる。ID を返す。すぐに渡せるか確かめる。
+   * キューに入れられなかったら null を返す。dispose のあと、または、その会話のキューが PEER_QUEUE_MAX_PER_RUN 件に達しているとき。
    */
   add(runId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[]): string | null {
     if (this.disposed) return null;
@@ -140,7 +140,7 @@ export class PeerQueue {
   }
 
   /**
-   * 会話が消えたなどで、その会話の預かりを全部消す。消した件数を返す。
+   * 会話が消えたなどで、その会話のキューを全部消す。消した件数を返す。
    * 1 件ごとに dropped を出す（送り主へ早く返すため）。渡している最中の 1 件には触らない。
    */
   dropRun(runId: string): number {
@@ -153,21 +153,21 @@ export class PeerQueue {
     return gone.length;
   }
 
-  /** 全部の会話の預かり（古い順、会話の id ごと）。空の会話は含めない。画面を開き直したときの最初の状態（bootstrap）に使う。 */
+  /** 全部の会話のキュー（古い順、会話の id ごと）。空の会話は含めない。画面を開き直したときの最初の状態（bootstrap）に使う。 */
   listAll(): Record<string, PeerChatQueued[]> {
     const out: Record<string, PeerChatQueued[]> = {};
     for (const [runId, rs] of this.runs) if (rs.items.length > 0) out[runId] = rs.items.map(snap);
     return out;
   }
 
-  /** runId の預かり（古い順）。PeerChatState.queued に使う。 */
+  /** runId のキュー（古い順）。PeerChatState.queued に使う。 */
   list(runId: string): PeerChatQueued[] {
     return (this.runs.get(runId)?.items ?? []).map(snap);
   }
 
   /**
    * 送り主が取り消す。送った PC（deviceId が同じ）だけができる。文を返すので、送り主の入力欄に戻す。
-   * 渡している最中（delivering）は取り消せない。渡し終えた預かりは無いので not-found になる。
+   * 渡している最中（delivering）は取り消せない。渡し終えたキューは無いので not-found になる。
    */
   cancel(queueId: string, byDeviceId: string): PeerQueueCancel {
     for (const [runId, rs] of this.runs) {
@@ -186,7 +186,7 @@ export class PeerQueue {
 
   /**
    * 中断して渡す（呼び手が Escape を打ったあとに呼ぶ）。
-   * by を渡せば、その預かりを先頭へ移す。送った PC（deviceId が同じ）だけができる。省けば先頭（元の PC のバナー）。
+   * by を渡せば、そのキューを先頭へ移す。送った PC（deviceId が同じ）だけができる。省けば先頭（元の PC のバナー）。
    * PEER_QUEUE_RUSH_MS の間は、作業中（busy）でも先頭を渡す。確認が出ている間（waiting）と、入力欄に打ちかけがあるときは渡さない。
    */
   rush(runId: string, by?: { queueId: string; byDeviceId: string }): PeerQueueRush {
@@ -215,7 +215,7 @@ export class PeerQueue {
     if (this.runs.has(runId)) this.kick(runId);
   }
 
-  /** 時計を止めて、預かりを捨てる。知らせは出さない（終了のときに呼ぶ）。 */
+  /** 時計を止めて、キューを捨てる。知らせは出さない（終了のときに呼ぶ）。 */
   dispose(): void {
     this.disposed = true;
     this.runs.clear();
@@ -225,7 +225,7 @@ export class PeerQueue {
 
   private emit(e: PeerQueueEvent): void {
     for (const fn of [...this.listeners]) {
-      try { fn(e); } catch { /* 受ける側の失敗で預かりを止めない */ }
+      try { fn(e); } catch { /* 受ける側の失敗でキューを止めない */ }
     }
   }
 
@@ -239,7 +239,7 @@ export class PeerQueue {
     this.timer = null;
   }
 
-  /** 預かりも見張りも無くなった会話を忘れ、会話が 1 つも無ければ時計を止める。 */
+  /** キューも監視も無くなった会話を忘れ、会話が 1 つも無ければ時計を止める。 */
   private cleanup(runId: string, rs: RunState): void {
     if (rs.items.length === 0 && !rs.settle && this.runs.get(runId) === rs) this.runs.delete(runId);
     if (this.runs.size === 0) this.stopTimer();
@@ -300,7 +300,7 @@ export class PeerQueue {
   /**
    * 先頭の 1 件を渡す。
    * 渡す直前に、入力欄を読み直し、ターンの状態も見直す。最初に読んでから時間がたつと、人が打ち始めているかもしれない。
-   * 空でなくなっていたら、渡さずに預かりに残す。
+   * 空でなくなっていたら、渡さずにキューに残す。
    */
   private async deliverHead(runId: string, rs: RunState, item: Item): Promise<void> {
     const stillEmpty = await this.emptyOf(runId);
@@ -327,12 +327,12 @@ export class PeerQueue {
     return turn === 'idle' || (rs.rushAt !== null && turn === 'busy');
   }
 
-  /** 送り主ごとに受ける設定を読む。読めなければ（投げたら）受けるとみなす（設定の読み出しの失敗で、預かりを捨てない）。 */
+  /** 送り主ごとに受ける設定を読む。読めなければ（投げたら）受けるとみなす（設定の読み出しの失敗で、キューを捨てない）。 */
   private acceptingFrom(from: string): boolean {
     try { return this.deps.accepting ? this.deps.accepting(from) !== false : true; } catch { return true; }
   }
 
-  /** 受けない設定になった送り主の、渡していない預かりを捨てる（渡している最中の 1 件には触らない）。ほかの送り主の預かりは残す。 */
+  /** 受けない設定になった送り主の、渡していないキューを捨てる（渡している最中の 1 件には触らない）。ほかの送り主のキューは残す。 */
   private refuseWaiting(runId: string, rs: RunState): void {
     for (const item of [...rs.items]) {
       if (item.state !== 'waiting' || this.acceptingFrom(item.from.deviceId)) continue;
@@ -341,7 +341,7 @@ export class PeerQueue {
     }
   }
 
-  /** 止まってから expireMs たっても渡せない預かりを捨てる。数え始めは、止まった時刻と預かった時刻の遅いほう。 */
+  /** 止まってから expireMs たっても渡せないキューを捨てる。数え始めは、止まった時刻とキューに入れた時刻の遅いほう。 */
   private expire(runId: string, rs: RunState): void {
     if (rs.idleSince === null) return;
     const now = this.now();

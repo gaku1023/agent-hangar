@@ -56,7 +56,7 @@ async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<La
     ...(o.control ? { control: o.control } : {}),
     ...(o.onStarted ? { onStarted: o.onStarted } : {}),
   });
-  /** pc-a が頼みを置き、pc-b の pull で届く形を返す。 */
+  /** pc-a が頼みを置き、pc-b の pull で到着する形を返す。 */
   const post = async (id: string, req: PeerLaunchRequest, sealWith: PeerKeyring = callerRing) => {
     await a.peerLaunch.put({ id, to: 'pc-b', sealed: await sealPeerLaunch(sealWith, { requestId: id, from: 'pc-a', to: 'pc-b' }, req) });
     return (await b.pullChanges(0, 10)).peerLaunches ?? [];
@@ -69,7 +69,7 @@ async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<La
 }
 
 describe('PeerLaunchInbox', () => {
-  it('同じプロジェクトに起こして started と session_id を答え、結び付きを書く（テスト 2）', async () => {
+  it('同じプロジェクトに起動して started と session_id を答え、結び付きを書く（テスト 2）', async () => {
     const { db, inbox, post, start, answerOf } = await setup();
     await inbox.receive(await post('l1', request()));
     expect(start).toHaveBeenCalledWith({ projectId: 'project-a', launchedBy: 'session', permissionMode: 'acceptEdits', model: 'sonnet', prompt: 'TODO の先頭をやって' });
@@ -78,7 +78,7 @@ describe('PeerLaunchInbox', () => {
     expect(db.prepare('select result, session_id, answered from peer_launches where id = ?').get('l1')).toEqual({ result: 'started', session_id: 's-new', answered: 1 });
   });
 
-  it('画面から人が頼んだ起動（親の会話が空）は、起こして started と答えるが、結び付きも結果の見張りも作らない', async () => {
+  it('画面から人が頼んだ起動（親の会話が空）は、起動して started と答えるが、結び付きも結果の監視も作らない', async () => {
     const onStarted = vi.fn();
     const { db, inbox, post, start, answerOf } = await setup({ onStarted });
     await inbox.receive(await post('l1', request({ parentSessionId: '' })));
@@ -88,7 +88,7 @@ describe('PeerLaunchInbox', () => {
     expect(await answerOf('l1')).toEqual({ ok: true, sessionId: 's-new', title: 'TODO の先頭をやって' });
     expect(getSpawn(db, 'pc-b', 's-new')).toBeNull();
     expect(onStarted).not.toHaveBeenCalled();
-    // send と stop は、起こした会話が要るので、親が空では受けない。
+    // send と stop は、起動した会話が要るので、親が空では受けない。
     await inbox.receive(await post('l2', request({ parentSessionId: '', op: 'send', targetSessionId: 's-new', prompt: 'x' })));
     expect(await answerOf('l2')).toEqual({ ok: false, reason: 'bad-payload' });
   });
@@ -103,7 +103,7 @@ describe('PeerLaunchInbox', () => {
     expect(start.mock.calls[2]![0]).toEqual({ projectId: 'project-a', launchedBy: 'session', agent: 'codex', mode: 'full-access', prompt: 'TODO の先頭をやって' });
   });
 
-  it('silent の頼みは、起こした会話をミュートする。付いていなければしない', async () => {
+  it('silent の頼みは、起動した会話をミュートする。付いていなければしない', async () => {
     const db = openDb(':memory:');
     for (const id of ['s-new', 's-two']) upsertShared(db, 'sessions', { id, provider: 'claude-code', provider_session_id: `u-${id}`, cwd: '/w', home_device: 'pc-b' }, 'pc-b');
     let n = 0;
@@ -156,11 +156,11 @@ describe('PeerLaunchInbox', () => {
     expect((start.mock.calls[2]![0] as LaunchParams).account).toBeUndefined();
   });
 
-  it('起こされた会話から別の PC への頼みは depth-exceeded（テスト 8）。申告でも同期で届いた結び付きでも断り、同じ PC の入れ子は影響しない', async () => {
+  it('起動された会話から別の PC への頼みは depth-exceeded（テスト 8）。申告でも同期で到着した結び付きでも断り、同じ PC の入れ子は影響しない', async () => {
     const { db, inbox, post, start, answerOf } = await setup();
     await inbox.receive(await post('l1', request({ spawnedRemotely: true })));
     expect(await answerOf('l1')).toEqual({ ok: false, reason: 'depth-exceeded' });
-    // pc-a の会話 p-x は、pc-c から起こされたものと同期で届いている。
+    // pc-a の会話 p-x は、pc-c から起動されたものと同期で到着している。
     recordSpawn(db, 'pc-a', 'p-x', 'q', T0, { parentDeviceId: 'pc-c', childDeviceId: 'pc-a' });
     await inbox.receive(await post('l2', request({ parentSessionId: 'p-x' })));
     expect(await answerOf('l2')).toEqual({ ok: false, reason: 'depth-exceeded' });
@@ -180,7 +180,7 @@ describe('PeerLaunchInbox', () => {
     expect(db.prepare('select count(*) as n from peer_launches').get()).toEqual({ n: 0 });
   });
 
-  it('同じ頼みを二度起こさない。同じ DB を使う作り直し（再起動）の後も', async () => {
+  it('同じ頼みを二度起動しない。同じ DB を使う作り直し（再起動）の後も', async () => {
     const first = await setup();
     const list = await first.post('l1', request());
     await first.inbox.receive(list);
@@ -263,7 +263,7 @@ describe('PeerLaunchInbox', () => {
     const sendReq = (over: Partial<PeerLaunchRequest> = {}): PeerLaunchRequest => request({ op: 'send', targetSessionId: 's-new', scratch: true, projectId: null, account: '', permissionMode: '', model: '', prompt: '続きをお願い', ...over });
     const stopReq = (over: Partial<PeerLaunchRequest> = {}): PeerLaunchRequest => sendReq({ op: 'stop', prompt: '', ...over });
 
-    it('自分が起こした会話への send は入力を入れ、stop は止める。起動はしない', async () => {
+    it('自分が起動した会話への send は入力を入れ、stop は止める。起動はしない', async () => {
       const control = { send: vi.fn(async () => {}), stop: vi.fn(async () => {}) };
       const { db, inbox, post, start, answerOf } = await setup({ control });
       await inbox.receive(await post('l1', request()));
@@ -277,7 +277,7 @@ describe('PeerLaunchInbox', () => {
       expect(db.prepare('select result, session_id from peer_launches where id = ?').get('s1')).toEqual({ result: 'send', session_id: 's-new' });
     });
 
-    it('起こしていない会話、別の親の会話、別の PC の親の会話は not-spawned-by-caller で断る', async () => {
+    it('起動していない会話、別の親の会話、別の PC の親の会話は not-spawned-by-caller で断る', async () => {
       const control = { send: vi.fn(async () => {}), stop: vi.fn(async () => {}) };
       const { db, inbox, post, answerOf } = await setup({ control });
       await inbox.receive(await post('l1', request()));
@@ -335,7 +335,7 @@ describe('PeerLaunchInbox', () => {
       expect(await answerOf('w1')).toMatchObject({ ok: true, sessionId: 's-paused' });
     });
 
-    it('wake は作られてから 15 秒より古ければ expired で断り、起こさない', async () => {
+    it('wake は作られてから 15 秒より古ければ expired で断り、起動しない', async () => {
       const control = { send: vi.fn(async () => {}), stop: vi.fn(async () => {}), wake: vi.fn(async () => {}) };
       const { inbox, post, answerOf, setNow } = await setup({ control });
       setNow(T0 + 15_001);

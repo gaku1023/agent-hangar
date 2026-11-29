@@ -36,7 +36,7 @@ describe('wrangler の出力の解釈', () => {
     // --json を知らない古い wrangler の出力や表は JSON ではない。
     expect(parseWhoamiJson('✘ [ERROR] Unknown argument: json')).toBeNull();
     expect(parseWhoamiJson(TABLE([['Personal', A]]))).toBeNull();
-    // ID の形でないものは拾わない。
+    // ID の形でないものは読み取らない。
     expect(parseWhoamiJson(JSON.stringify({ loggedIn: true, accounts: [{ id: 'nope', name: 'x' }, { id: A }] }))).toEqual({ loggedIn: true, accounts: [{ id: A, name: '' }] });
   });
 
@@ -91,7 +91,7 @@ describe('WranglerRunner', () => {
     expect(r.calls[0]!.o.env.WRANGLER_SEND_METRICS).toBe('false');
   });
 
-  it('アカウント ID が無いうちは手元の環境をそのまま渡す', async () => {
+  it('アカウント ID が無いうちはローカルの環境をそのまま渡す', async () => {
     const r = recorder();
     await new WranglerRunner({ cloudDir: '/tmp/x', accountId: null, exec: r.exec }).run(['whoami']);
     // 立てていないので、利用者の環境にあればそれが、無ければ無いままになる。
@@ -120,7 +120,7 @@ describe('WranglerRunner', () => {
     }
   });
 
-  it('外す変数は wrangler の判定に使う印で、手元の環境は書き換えない', () => {
+  it('外す変数は wrangler の判定に使う印で、ローカルの環境は書き換えない', () => {
     const base: NodeJS.ProcessEnv = { PATH: '/bin', CLAUDECODE: '1', CLAUDE_CODE_SSE_PORT: '1', CODEX_THREAD_ID: 't', OPENCODE: '1', CLAUDE_CONFIG_DIR: '/c', CLOUDFLARE_ACCOUNT_ID: 'u' };
     const env = wranglerEnv(base, null);
     expect(env.CLAUDECODE).toBeUndefined();
@@ -144,7 +144,7 @@ describe('WranglerRunner', () => {
     expect(bin.endsWith(path.join('wrangler', 'bin', 'wrangler.js'))).toBe(true);
   });
 
-  it('withAccount は元を変えずに写しを返す', async () => {
+  it('withAccount は元を変えずにコピーを返す', async () => {
     const r = recorder();
     const base = new WranglerRunner({ cloudDir: '/tmp/x', accountId: null, exec: r.exec });
     const withAcc = base.withAccount(ACCOUNT);

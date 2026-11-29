@@ -54,7 +54,7 @@ describe('computeOverlaps（判定）', () => {
     expect(out.get('a')?.files.map((f) => f.path)).toEqual(['/w/x.ts']);
   });
 
-  it('相手が 2 本なら、相手ごとに行を持つ', () => {
+  it('他の会話が 2 本なら、会話ごとに行を持つ', () => {
     const always = () => true;
     const out = computeOverlaps([e('a', 1 * MIN), e('b', 2 * MIN), e('c', 3 * MIN)], always, new Set(), 4 * MIN);
     expect(out.get('a')?.with).toEqual(['c', 'b']);
@@ -62,7 +62,7 @@ describe('computeOverlaps（判定）', () => {
   });
 });
 
-describe('OverlapWatch（見張り）', () => {
+describe('OverlapWatch（監視）', () => {
   let db: Db;
   let now: number;
   let live: LiveSessionDto[];
@@ -79,7 +79,7 @@ describe('OverlapWatch（見張り）', () => {
     addSession('a'); addSession('b');
     live = [liveOf('a', 'busy'), liveOf('b', 'busy')];
   });
-  /** 見張りを作り、編集より前から 2 本とも作業中だったことを覚えさせる。 */
+  /** 監視を作り、編集より前から 2 本とも作業中だったことを覚えさせる。 */
   const watch = () => {
     const w = new OverlapWatch({ db, live: () => live, now: () => now });
     now = 8 * MIN;
@@ -89,7 +89,7 @@ describe('OverlapWatch（見張り）', () => {
   };
   const count = () => db.prepare('select count(*) n from session_overlaps').get();
 
-  it('作業中の 2 本が同じファイルを書いたら写しを書き、両方のセッションを名指しする', () => {
+  it('作業中の 2 本が同じファイルを書いたらコピーを書き、両方のセッションを名指しする', () => {
     const w = watch();
     edit('a', 9 * MIN);
     // 後の側の編集はサブエージェントのものでも数える。パスの綴りは NFC にそろえる。
@@ -109,7 +109,7 @@ describe('OverlapWatch（見張り）', () => {
     expect(again).toEqual([]);
   });
 
-  it('どちらかが実行中でなくなったら写しを消す', () => {
+  it('どちらかが実行中でなくなったらコピーを消す', () => {
     const w = watch();
     edit('a', 9 * MIN); edit('b', 9.5 * MIN);
     w.tick();

@@ -15,7 +15,7 @@ import { CONFIG_ITEM_KINDS, type ConfigInboxOp, type ConfigItemKind, type Config
 import { kindModeIn, type ConfigTarget, type ParsedId, type TargetContext } from './types.ts';
 
 /**
- * 対象の登録。後の対象は、ここの配列に足す（順は id の持ち主を決める順で、先に当たった対象が持ち主）。
+ * 対象の登録。後の対象は、ここの配列に足す（順は id の所有者を決める順で、先に当たった対象が所有者）。
  * 試験は registerTarget で仮の対象を足し、戻り値で外す。
  */
 // claudeKeys2、claudeHooks、claudePlugins は claude の settings: の一部を分けた対象なので、claude より前に置く。
@@ -32,13 +32,13 @@ export function registerTarget(t: ConfigTarget): () => void {
   return () => { const i = registry.indexOf(t); if (i >= 0) registry.splice(i, 1); };
 }
 
-/** id の持ち主。どの対象も持たない id は null。 */
+/** id の所有者。どの対象も持たない id は null。 */
 export const targetOfId = (id: string): ConfigTarget | null => registry.find((t) => t.owns(id)) ?? null;
 
-/** 3 方向の判定で使う、id の持ち主の名前。持ち主の無い id は、対象が Claude だけだった頃と同じに claude として扱う。 */
+/** 3 方向の判定で使う、id の所有者の名前。所有者の無い id は、対象が Claude だけだった頃と同じに claude として扱う。 */
 export const targetNameOfId = (id: string): string => targetOfId(id)?.name ?? CLAUDE_TARGET_NAME;
 
-/** id を解く。持ち主の対象に任せる。知らない頭は null。 */
+/** id を解く。所有者の対象に任せる。知らない頭は null。 */
 export function parseTargetItemId(id: string): ParsedId | null {
   return targetOfId(id)?.parseId(id) ?? null;
 }
@@ -47,13 +47,13 @@ export function parseTargetItemId(id: string): ParsedId | null {
 export const enabledTargetNames = (ctx: TargetContext): string[] => registry.filter((t) => !t.placeholder && t.enabled(ctx)).map((t) => t.name);
 
 /**
- * 届いた項目に承認（確認）が要るか。種類が確認なら要る。種類が自動でも、権限の鍵（対象の alwaysConfirm）は要る。
+ * 受信した項目に承認（確認）が要るか。種類が確認なら要る。種類が自動でも、権限の鍵（対象の alwaysConfirm）は要る。
  * 種類が切の項目は判定に載らないので、ここには来ない。自動の適用（T2）もこの判定で外す。
  */
 export const itemNeedsConfirm = (item: { id: string; kind: ConfigItemKind; op: ConfigInboxOp }, mode: ConfigKindMode): boolean =>
   mode === 'confirm' || (mode === 'auto' && (targetOfId(item.id)?.alwaysConfirm?.(item) ?? false));
 
-/** この PC で切の種類（configKinds が off）。束の目録の offKinds に載せ、3 方向の判定で読み飛ばす。 */
+/** この PC で切の種類（configKinds が off）。束のマニフェストの offKinds に載せ、3 方向の判定で読み飛ばす。 */
 export const offKindsOf = (ctx: Pick<TargetContext, 'kinds'>): ConfigItemKind[] => CONFIG_ITEM_KINDS.filter((k) => kindModeIn(ctx, k) === 'off');
 
 /**

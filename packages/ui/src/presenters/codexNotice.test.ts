@@ -20,7 +20,7 @@ describe('未検証の Codex の版の通知カード（C4、opencode の C7 と
     expect(presentCodexVersionCard({ ...initialState(), codexVersionSeen: '0.170.0' }, storeOf(found('0.170.0')))).toBeNull();
     expect(presentCodexVersionCard({ ...initialState(), codexVersionSeen: '0.170.0' }, storeOf(found('0.171.0')))).not.toBeNull();
   });
-  it('設定で有効にしていないとき、検証済み、版が読めない、見つからない、答えが届く前は出さない', () => {
+  it('設定で有効にしていないとき、検証済み、版が読めない、見つからない、答えが到着する前は出さない', () => {
     expect(presentCodexVersionCard(initialState(), storeOf(found('0.170.0'), false))).toBeNull();
     for (const s of [found('0.172.2', true), found(null), { found: false, version: null, verified: false, loggedIn: false }, null]) expect(presentCodexVersionCard(initialState(), storeOf(s)), JSON.stringify(s)).toBeNull();
   });

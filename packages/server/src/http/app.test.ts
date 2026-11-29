@@ -47,7 +47,7 @@ describe('auth', () => {
     expect((await get('/api/bootstrap', { cookie: `hangar_token=${TOKEN}` })).status).toBe(200);
     expect((await get('/health', {})).status).toBe(200);
   });
-  // 画面は置き場をホームの下なら ~ に縮めて出す。ホームを /Users/<誰か> の形から推測しないよう、サーバが本当のホームを渡す。
+  // 画面はディレクトリをホームの下なら ~ に縮めて出す。ホームを /Users/<誰か> の形から推測しないよう、サーバが本当のホームを渡す。
   it('bootstrap はサーバのホーム（os.homedir()）を返す', async () => {
     const { body } = await json(await get('/api/bootstrap'));
     expect(body.home).toBe(os.homedir());
@@ -118,7 +118,7 @@ describe('auth', () => {
   it('本文を送る要求は application/json だけを受ける', async () => {
     expect((await cookieOnlyPost({ 'sec-fetch-site': 'same-origin', 'content-type': 'text/plain;charset=UTF-8' })).status).toBe(415);
     expect((await cookieOnlyPost({ 'sec-fetch-site': 'same-origin', 'content-type': 'application/x-www-form-urlencoded' })).status).toBe(415);
-    // 型が正しければ今までどおり経路まで届く（存在しない path なので 400 になる）。
+    // 型が正しければ今までどおり経路まで到達する（存在しない path なので 400 になる）。
     expect((await cookieOnlyPost({ 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' })).status).toBe(400);
   });
 
@@ -217,7 +217,7 @@ describe('routes', () => {
     try {
       fs.writeFileSync(path.join(dist, 'index.html'), '<html>hi</html>');
       const ui = createApp({ ...deps, uiDist: dist });
-      // SameSite=Strict はポートを数えない。手元の別のポートに置かれたページが、認証済みの UI を枠に入れられてしまう。
+      // SameSite=Strict はポートを数えない。ローカルの別のポートに置かれたページが、認証済みの UI を枠に入れられてしまう。
       for (const r of [await ui.request(`/?t=${TOKEN}`), await ui.request('/', { headers: { cookie: `hangar_token=${TOKEN}` } }), await ui.request('/')]) {
         expect(r.headers.get('x-frame-options')).toBe('DENY');
         const csp = r.headers.get('content-security-policy') ?? '';
@@ -257,7 +257,7 @@ describe('失敗の理由', () => {
     // クッキーは UI の HTML を配る経路で発行するので、トークンが変わった後に
     // 開きっぱなしのタブが API を叩くと 401 になり、この文がそのままトーストに出る。
     expect(await reason(await get('/api/bootstrap', {}))).toBe('認証の有効期限が切れました。ページを再読み込みしてください');
-    // Origin の拒否は別サイトからの要求を入口で断る応答で、利用者の画面には届かない。
+    // Origin の拒否は別サイトからの要求を入口で断る応答で、利用者の画面には到達しない。
     expect(await reason(await get('/api/bootstrap', { ...H, origin: 'https://evil.example' }))).toBe('origin not allowed');
   });
 });
@@ -370,7 +370,7 @@ describe('アカウントの取り付け', () => {
     expect(calls).toEqual(['beforeLaunch']);
   });
 
-  it('使用量は、動かしたアカウントの accounts.update で配る。最初のアカウントも同じ道で届く', async () => {
+  it('使用量は、動かしたアカウントの accounts.update で配る。最初のアカウントも同じ道で到着する', async () => {
     sent.length = 0;
     const limits = { rate_limits: { five_hour: { used_percentage: 47, resets_at: 4_000_000_000 }, seven_day: { used_percentage: 7, resets_at: 4_000_100_000 } } };
     expect((await post('/api/ingest/statusline', { session_id: SESSION_ALPHA, ...limits })).status).toBe(204);
@@ -385,7 +385,7 @@ describe('組み立ての必須の口', () => {
   it('アカウントと使用量の口は、どの組み立ても必ず渡す', () => {
     expectTypeOf<undefined>().not.toExtend<AppDeps['accounts']>();
     expectTypeOf<undefined>().not.toExtend<AppDeps['cloudUsage']>();
-    // 起動の済み具合、同期の付録、互換、UI の置き場も、どの組み立ても必ず渡す。
+    // 起動の済み具合、同期の付録、互換、UI の保存先も、どの組み立ても必ず渡す。
     expectTypeOf<undefined>().not.toExtend<AppDeps['ready']>();
     expectTypeOf<undefined>().not.toExtend<AppDeps['syncSkipped']>();
     expectTypeOf<undefined>().not.toExtend<AppDeps['syncSweep']>();

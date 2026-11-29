@@ -27,7 +27,7 @@ let notices: { id: string | null; text: string; anchor: string | null }[];
 let injectOk: boolean;
 /** 呼び出し元の画面が、知らせを打ってよい状態か（確認が無く、入力欄が空）。 */
 let screen: boolean;
-/** 預かりの見直しの時計に積まれた処理（試験の中では自分で回す）。 */
+/** 保留の見直しの時計に積まれた処理（試験の中では自分で回す）。 */
 let later: (() => void)[];
 let caller: string;
 let ob: PeerOutbox;
@@ -45,7 +45,7 @@ async function place(id = REQ): Promise<void> {
   await a.peerLaunch.put({ id, to: PEER, sealed: SEALED });
   recordPeerRequest(db, { requestId: id, to: PEER, callerSessionId: caller, now: clock.t });
 }
-/** 相手の PC が受け取って started と答えたところまで。 */
+/** 他の PC が受け取って started と答えたところまで。 */
 async function started(sessionId = 'child-1', id = REQ): Promise<void> {
   await b.peerLaunch.claim(id);
   await b.peerLaunch.answer(id, true, await sealPeerAnswer(ring, { ...route, requestId: id }, { ok: true, sessionId, title: 'worker' }));
@@ -108,7 +108,7 @@ describe('PeerOutbox の画面からの頼み（呼び出し元の会話が無�
     recordPeerRequest(db, { requestId: id, to: PEER, callerSessionId: SCREEN_CALLER, now: clock.t });
   };
 
-  it('started は画面の通知カードで知らせ、結び付きも結果の預かりも作らない。頼みは終わる', async () => {
+  it('started は画面の通知カードで知らせ、結び付きも結果の保留も作らない。頼みは終わる', async () => {
     await placeScreen();
     await started('child-9');
     await ob.sync();
@@ -133,7 +133,7 @@ describe('PeerOutbox の画面からの頼み（呼び出し元の会話が無�
     expect(notices).toEqual([]);
   });
 
-  it('wake の断りと期限切れは通知カードを出さず、頼みだけ終える（呼ぶ側が手元に切り替える）。受け取られれば done', async () => {
+  it('wake の断りと期限切れは通知カードを出さず、頼みだけ終える（呼ぶ側がローカルに切り替える）。受け取られれば done', async () => {
     const W = 'req-wake';
     await a.peerLaunch.put({ id: W, to: PEER, sealed: SEALED });
     recordPeerRequest(db, { requestId: W, to: PEER, callerSessionId: SCREEN_CALLER, now: clock.t, op: 'wake', childSessionId: 'child-1' });
@@ -192,7 +192,7 @@ describe('PeerOutbox の答え', () => {
     expect(injected).toHaveLength(1);
   });
 
-  it('呼び鈴が無くても、30 秒ごとの取得（tick）で届く。受け取られないまま期限を過ぎたら expired が入る（受け入れ 15）', async () => {
+  it('常時接続が無くても、30 秒ごとの取得（tick）で到着する。受け取られないまま期限を過ぎたら expired が入る（受け入れ 15）', async () => {
     await place();
     await ob.tick();
     expect(injected).toEqual([]);
@@ -235,7 +235,7 @@ describe('PeerOutbox の結果の送り込み（D14）', () => {
     await started();
   });
 
-  it('idle で止まったら、相手の PC 名・会話の名前と ID・要約・最後の返答が 1 通で入る（受け入れ 9）', async () => {
+  it('idle で止まったら、他の PC 名・会話の名前と ID・要約・最後の返答が 1 通で入る（受け入れ 9）', async () => {
     await result(1);
     await ob.sync();
     expect(injected).toHaveLength(1);
@@ -260,7 +260,7 @@ describe('PeerOutbox の結果の送り込み（D14）', () => {
     expect(injected[0]!.text).toContain('途中までです');
   });
 
-  it('呼び出し元がターンの最中なら預かり、止まってから 1 通にまとめて入る（受け入れ 11）', async () => {
+  it('呼び出し元がターンの最中なら保留、止まってから 1 通にまとめて入る（受け入れ 11）', async () => {
     live = [entry('u1', 'busy')];
     await result(1, { lastReply: '一つ目' });
     await result(2, { lastReply: '二つ目' });
@@ -280,7 +280,7 @@ describe('PeerOutbox の結果の送り込み（D14）', () => {
     expect(injected).toHaveLength(1);
   });
 
-  it('止められていれば、預かったまま未読と通知で 1 度だけ知らせ、再開したら渡す', async () => {
+  it('止められていれば、保留したまま未読と通知で 1 度だけ知らせ、再開したら渡す', async () => {
     live = [];
     await result(1);
     await ob.sync();
@@ -296,7 +296,7 @@ describe('PeerOutbox の結果の送り込み（D14）', () => {
     expect(notices).toHaveLength(1);
   });
 
-  it('入力の口が届けられなかったら、預かったままにして次に渡す', async () => {
+  it('入力の口が配信できなかったら、保留したままにして次に渡す', async () => {
     injectOk = false;
     await result(1);
     await ob.sync();
@@ -315,9 +315,9 @@ describe('PeerOutbox の結果の送り込み（D14）', () => {
     expect(injected).toEqual([]);
     expect(notices).toHaveLength(1);
     expect(notices[0]!.id).toBeNull();
-    // 軸は、起こした会話（OS とスマホの通知がそれを開く）。
+    // 軸は、起動した会話（OS とスマホの通知がそれを開く）。
     expect(notices[0]!.anchor).toBe('child-1');
-    expect(notices[0]!.text).toContain('消えている');
+    expect(notices[0]!.text).toContain('存在しない');
     // 2 回目以降の報告では通知しない。
     await result(2, { lastReply: '二つ目' });
     await ob.sync();
@@ -363,7 +363,7 @@ describe('PeerOutbox の確認と打ちかけ（知らせが利用者の答え�
     expect(injected).toHaveLength(1);
   });
 
-  it('預かった複数の知らせは、届いた順のまま 1 通で入る', async () => {
+  it('保留した複数の知らせは、到着した順のまま 1 通で入る', async () => {
     screen = false;
     await result(1, { lastReply: '一つ目' });
     await ob.sync();
@@ -423,7 +423,7 @@ describe('PeerOutbox の確認と打ちかけ（知らせが利用者の答え�
     await ob.flush();
     expect(notices).toHaveLength(1);
     expect(notices[0]!.id).toBe(caller);
-    expect(notices[0]!.text).toBe('Mac の「worker」からの報告を預かっています。質問に答えるか入力欄を空にすると渡します。');
+    expect(notices[0]!.text).toBe('Mac の「worker」からの報告を保留しています。質問に答えるか入力欄を空にすると、この会話に送信します。');
     // 知らせたあとは短い間隔の読み直しをやめ、繰り返し知らせない。
     const queued = later.length;
     clock.t += PEER_DELIVERY_NOTICE_MS * 10;
@@ -437,7 +437,7 @@ describe('PeerOutbox の確認と打ちかけ（知らせが利用者の答え�
     expect(injected[0]!.text).toContain('一つ目');
   });
 
-  it('預かりが上限を超えたら、古いものは利用者に知らせてから外し、ログに残す。止められている間も同じ', async () => {
+  it('保留が上限を超えたら、古いものは利用者に知らせてから外し、ログに残す。止められている間も同じ', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       live = [];
@@ -447,9 +447,9 @@ describe('PeerOutbox の確認と打ちかけ（知らせが利用者の答え�
       expect(warn).toHaveBeenCalledTimes(2);
       // 止められている間は 1 件ずつ知らせる。外した 2 件は、外したと知らせる。
       expect(notices).toHaveLength(n);
-      const dropped = notices.filter((x) => x.text === '預かりが上限を超えたため、Mac の「worker」からの古い報告を取り除きました。');
+      const dropped = notices.filter((x) => x.text === '保留の件数が上限を超えたため、Mac の「worker」からの古い報告を削除しました。');
       expect(dropped).toHaveLength(2);
-      expect(notices.filter((x) => x.text.includes('再開すると渡します'))).toHaveLength(n - 2);
+      expect(notices.filter((x) => x.text.includes('再開すると、この会話に送信します'))).toHaveLength(n - 2);
       live = [entry('u1', 'idle')];
       for (let i = 0; i < 20; i++) await ob.flush();
       const all = injected.map((x) => x.text).join('\n');
@@ -462,7 +462,7 @@ describe('PeerOutbox の確認と打ちかけ（知らせが利用者の答え�
     }
   });
 
-  it('画面で止めている間だけ読み直しの時計を積み、預かりが空になったら積まない', async () => {
+  it('画面で止めている間だけ読み直しの時計を積み、保留が空になったら積まない', async () => {
     screen = false;
     await result(1);
     await ob.sync();
@@ -477,7 +477,7 @@ describe('PeerOutbox の確認と打ちかけ（知らせが利用者の答え�
     expect(later).toEqual([]);
   });
 
-  it('再起動を挟んでも、DB に預かった知らせは新しい送り込みから渡る', async () => {
+  it('再起動を挟んでも、DB に保留した知らせは新しい送り込みから渡る', async () => {
     screen = false;
     await result(1, { lastReply: '再起動前' });
     await ob.sync();
@@ -587,7 +587,7 @@ describe('PeerOutbox の終わりと二重の防ぎ', () => {
     expect(injected[0]!.text).not.toContain('偽の封');
   });
 
-  it('知らない世代の封は、連番を進めずに残し、鍵が届いたら入る', async () => {
+  it('知らない世代の封は、連番を進めずに残し、鍵が到着したら入る', async () => {
     const other = await ringOf();
     const real = ring;
     ring = { current: () => real.current(), at: () => null };
@@ -630,7 +630,7 @@ describe('PeerOutbox の send と stop の答え', () => {
     expect(getSpawn(db, ME, 'child-1')!.childDeviceId).toBe(PEER);
   });
 
-  it('断られれば、その理由を呼び出し元に入力で返す。起こした相手の結び付きには触れない', async () => {
+  it('断られれば、その理由を呼び出し元に入力で返す。起動した会話の結び付きには触れない', async () => {
     await placeSend();
     await b.peerLaunch.answer(SEND, false, await sealPeerAnswer(ring, sendRoute, { ok: false, reason: 'not-spawned-by-caller' }));
     await ob.sync();
@@ -663,7 +663,7 @@ describe('PeerOutbox の期限と掃除', () => {
     expect(getPeerRequest(db, REQ)?.state).toBe('expired');
     expect(injected).toHaveLength(1);
     expect(injected[0]!.text).toContain('タイムアウトしました');
-    // 期限の後に答えが来ても、起こした相手として結び付けない。
+    // 期限の後に答えが来ても、起動した会話として結び付けない。
     await b.peerLaunch.answer(REQ, true, await sealPeerAnswer(ring, route, { ok: true, sessionId: 'child-1', title: 'worker' }));
     await ob.tick();
     expect(getSpawn(db, ME, 'child-1')).toBeNull();
@@ -692,7 +692,7 @@ describe('PeerOutbox の期限と掃除', () => {
     expect(getPeerRequest(db, REQ)?.state).toBe('done');
   });
 
-  it('渡し終えた預かりと、終わった頼みの記録は、保持の期間を過ぎたら消す', async () => {
+  it('渡し終えた保留と、終わった頼みの記録は、保持の期間を過ぎたら消す', async () => {
     await place();
     await refused('project-missing');
     await ob.sync();
@@ -703,7 +703,7 @@ describe('PeerOutbox の期限と掃除', () => {
     expect(getPeerRequest(db, REQ)).toBeNull();
   });
 
-  it('渡せないまま保持の期間を過ぎた預かりは外し、あとで再開しても入れない', async () => {
+  it('渡せないまま保持の期間を過ぎた保留は外し、あとで再開しても入れない', async () => {
     live = [];
     await place();
     await refused('project-missing');

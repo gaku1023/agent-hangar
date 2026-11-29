@@ -44,7 +44,7 @@ describe('ピン留め（setSessionPinned）', () => {
     setSessionPinned(db, 'd', 's1', false, 300);
     expect(pinned(db)).toBeUndefined();
   });
-  it('同期の変更に載り、相手の PC で読める', () => {
+  it('同期の変更に載り、他の PC で読める', () => {
     const a = seed();
     const b = seed();
     setSessionPinned(a, 'a', 's1', true, Date.now() + 1000);

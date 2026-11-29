@@ -11,8 +11,8 @@ import { SuggestSheet, type SuggestView } from './SuggestSheet.tsx';
 export type Trigger = { kind: '/' | '@'; q: string; start: number; caret: number };
 
 /**
- * 打っている所の手前にある打ちかけ。行頭か空白の直後の `/` と `@` だけを拾う（PC の指示欄と同じ）。
- * `/` の後ろに `/` が入ったら、パスを書いているとみなして拾わない。
+ * 打っている所の手前にある打ちかけ。行頭か空白の直後の `/` と `@` だけを検出する（PC の指示欄と同じ）。
+ * `/` の後ろに `/` が入ったら、パスを書いているとみなして検出しない。
  */
 export function findTrigger(value: string, caret: number): Trigger | null {
   const m = /(?:^|\s)([/@])(\S*)$/.exec(value.slice(0, caret));
@@ -107,7 +107,7 @@ export const FILE_QUERY_MAX = 200;
 type Result = { key: string; ok: true; list: CommandHit[] | FileHit[] } | { key: string; ok: false; reason: AskFailure; expired: boolean };
 
 /**
- * 初期プロンプトの欄。欄の上に添付した画像、下に道具の列（「＋」「/」「@」）。
+ * 初期プロンプトの欄。欄の上に添付した画像、下にツールバー（「＋」「/」「@」）。
  * `/` と `@` の候補は、キーボードの上のシート（SuggestSheet）に出す。
  */
 export function Composer({ id, value, onChange, asker, pc, pcName, projectId, projectName, accountId, accountName, agent, attachments: att, canAsk = true, canAttach = true }: Props): ReactNode {
@@ -138,7 +138,7 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
   }, [trigKey]);
   const open = !!trig && dismissed !== trigKey;
 
-  // 候補のシートが欄を覆わないよう、開いたら欄を流れの上の端へ寄せる。
+  // 候補のシートが欄を覆わないよう、開いたら欄を流れの上の端へ揃える。
   // 下の空き（cm-spacer）は欄にフォーカスがある間ずっと置く。シートの開け閉めのたびに流れの長さが変わり、欄が上下に跳ねないため。
   useEffect(() => {
     if (!open) return;
@@ -153,7 +153,7 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
       else sc.scrollTop += dy;
     });
     return () => cancelAnimationFrame(raf);
-    // 打ちかけが変わるたび（開いた、別の打ちかけに移った）に寄せ直す。
+    // 打ちかけが変わるたび（開いた、別の打ちかけに移った）に揃え直す。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open ? trigKey : null]);
 
@@ -236,7 +236,7 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
     onChange(r.value);
   };
 
-  /** 道具の列の「/」「@」。打ちかけが同じ種類なら候補を出し直し、そうでなければ打っている所に記号を入れる。 */
+  /** ツールバーの「/」「@」。打ちかけが同じ種類なら候補を出し直し、そうでなければ打っている所に記号を入れる。 */
   const startTrigger = (k: Trigger['kind']): void => {
     const el = ta.current;
     const c = focused && el ? (el.selectionStart ?? caret) : value.length;

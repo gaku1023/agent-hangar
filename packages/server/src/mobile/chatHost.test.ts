@@ -5,7 +5,7 @@ import type { PeerChatSender } from '../peer/chat/hostTypes.ts';
 import { createPhoneChatEntry, type PhoneChatHost } from './chatHost.ts';
 
 /**
- * スマホの会話の頼みの入口（呼び鈴の phone-chat の枠）。
+ * スマホの会話の頼みの入口（常時接続の phone-chat の枠）。
  * スマホ用の鍵 M で開き、peer chat の宿主の同じ処理へ通し、答えを M で封じて返す。
  */
 
@@ -72,7 +72,7 @@ describe('スマホの会話の頼みの入口', () => {
     expect(await entry.handle(await frame('c-1', { body: { v: 1, askId: 'c-1' } }))).toBeNull();
   });
 
-  it('答えの封が呼び鈴の上限を超えるなら too-large の断りを封じて返す', async () => {
+  it('答えの封が常時接続の上限を超えるなら too-large の断りを封じて返す', async () => {
     const big: PeerChatReply = { ok: true, files: Array.from({ length: 2000 }, (_, i) => ({ path: `${'x'.repeat(40)}-${i}`, changed: false })) };
     const { entry } = setup(big);
     const out = await entry.handle(await frame('c-1'));

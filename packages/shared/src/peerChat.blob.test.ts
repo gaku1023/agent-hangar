@@ -14,7 +14,7 @@ async function ringOf(epochs: Record<number, string>, cur: number): Promise<Peer
 
 const route: PeerRoute = { requestId: 'ask-1', from: 'pc-a', to: 'pc-b' };
 
-describe('state.gone（送り主への、預かりが消えた知らせ）', () => {
+describe('state.gone（送り主への、保留が消えた知らせ）', () => {
   const base: PeerChatState = { sessionId: 's', status: 'idle', items: [], queued: [], cursor: null, truncated: false };
   it('封の往復で残り、知らない理由は形の違いになる', async () => {
     const ring = await ringOf({ 1: randomEpochKey() }, 1);

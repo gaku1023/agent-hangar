@@ -25,7 +25,7 @@ export type LocalAskRunnerDeps = {
 /**
  * この PC の会話の確認に、この画面から答える。
  * 送っている間は pending（押せない）。通れば答えの記録を持ち（確認が閉じても片付けるまで見せる）、断られれば押せる形に戻して知らせる。
- * 確認の最新の状態は session.ask の知らせで届く（store/localAsk.ts）。
+ * 確認の最新の状態は session.ask の知らせで到着する（store/localAsk.ts）。
  */
 export function createLocalAskRunner(deps: LocalAskRunnerDeps): { run(cmd: LocalAskCommand): Promise<void> } {
   async function answer(cmd: Extract<LocalAskCommand, { op: 'answer' }>): Promise<void> {

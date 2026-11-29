@@ -7,7 +7,7 @@ import { upsertShared } from '../db/shared.ts';
  * sessions の列にしないのは、sessions の行が索引のたびに全列で書き直され、同期が行ごとの後勝ちなので、
  * 別の PC で付けた名前が、本文を持つ PC の索引で上書きされるからである（session_states と同じ理由）。
  * 書き手は、起動のときの名前（runs/manager.ts）である。
- * 索引が本文から拾う題名（Claude Code の側で付けた名前）は別の事実で、sessions.custom_title にある。
+ * 索引が本文から取得する題名（Claude Code の側で付けた名前）は別の事実で、sessions.custom_title にある。
  * 表の名前が notes なのは、ノート（memo）の列も持っていた頃の名残である。ノートは 0.4.0 で外した（版 21）。
  *
  * ここの書き込みは upsertShared を通るので、行の変化の口（db/notify.ts）へ自動で知らされ、
@@ -37,7 +37,7 @@ export function setSessionName(db: Db, deviceId: string, sessionId: string, name
 }
 
 /**
- * 要約の題名の手がかりにする名前。本文から拾った題名（sessions.custom_title）、hangar で付けた名前の順に採る。
+ * 要約の題名の手がかりにする名前。本文から取得した題名（sessions.custom_title）、hangar で付けた名前の順に採る。
  * 表示名（db/queries.ts の displayName）と同じ順である。どちらも無いか、セッションが無ければ null。
  */
 export function sessionTitleOf(db: Db, sessionId: string): string | null {

@@ -7,10 +7,10 @@ import { parseItemId } from './ids.ts';
  * 呼び手が gzip して暗号化してから、クラウドの `config/<端末>/.hangar/config-bundle` に 1 オブジェクトとして置く。
  *
  * 中身は 2 種類だけである。
- * - `manifest.json`：目録。項目の id、種類、指紋、大きさ、実行の印。
+ * - `manifest.json`：マニフェスト。項目の id、種類、指紋、大きさ、実行の印。
  * - `blobs/<sha256>`：項目の中身。指紋で名前を付けるので、同じ中身の項目は 1 つを共有し、名前に外から来た文字が入らない。
  *
- * 束は他の PC から届く外からの入力である。開くときに、名前、大きさ、指紋、id の形を全部検査する。
+ * 束は他の PC から到着する外からの入力である。開くときに、名前、大きさ、指紋、id の形を全部検査する。
  * tar は自前で書く（普通のファイル 1 種類だけで、名前は 100 バイト以内の ustar）。標準の tar コマンドでも読める。
  */
 
@@ -94,8 +94,8 @@ export function readTar(tar: Buffer, o: { maxEntries?: number; maxEntryBytes?: n
 }
 
 /**
- * 目録の項目。base と baseAt は、送り手が競合で手元を採ったときだけ付く（threeWay.ts の冒頭）。
- * base はそのとき基準に付け替えた相手の指紋、baseAt はその時刻。古い版は知らない欄を捨てる。
+ * マニフェストの項目。base と baseAt は、送り手が競合でローカル側を採ったときだけ付く（threeWay.ts の冒頭）。
+ * base はそのとき基準に付け替えた他の PC の指紋、baseAt はその時刻。古い版は知らない欄を捨てる。
  */
 export type ManifestItem = { id: string; kind: ConfigItemKind; sha256: string; size: number; marks: ConfigExecMark[]; base?: string; baseAt?: number };
 /** 送り手の OS。 */
@@ -105,7 +105,7 @@ const TARGET_NAME_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const MAX_TARGETS = 64;
 
 /**
- * 目録。`targets` は、その束で実際に集めた対象（入切が切の対象は入れない）、`os` は送り手の OS。
+ * マニフェスト。`targets` は、その束で実際に集めた対象（入切が切の対象は入れない）、`os` は送り手の OS。
  * どちらも任意で、`version` は 1 のまま。古い版は知らない欄を捨てるので、受けても壊れない。
  */
 export type BundleManifest = {
@@ -117,10 +117,10 @@ export type BundleManifest = {
   offKinds?: ConfigItemKind[];
 };
 
-/** 欄の無い目録（古い版の束）は、Claude だけを扱う相手と読む。 */
+/** 欄の無いマニフェスト（古い版の束）は、Claude だけを扱う他の PC と読む。 */
 export const bundleTargetsOf = (m: Pick<BundleManifest, 'targets'>): string[] => m.targets ?? ['claude'];
 
-/** 目録の targets を検査する。形が悪ければ undefined（古い版の束として読む）。 */
+/** マニフェストの targets を検査する。形が悪ければ undefined（古い版の束として読む）。 */
 function readTargets(v: unknown): string[] | undefined {
   if (!Array.isArray(v) || v.length > MAX_TARGETS) return undefined;
   const out: string[] = [];
@@ -130,7 +130,7 @@ function readTargets(v: unknown): string[] | undefined {
   }
   return out;
 }
-/** 目録の offKinds を読む。知らない種類（新しい版の種類）は捨てる。配列でなければ undefined。 */
+/** マニフェストの offKinds を読む。知らない種類（新しい版の種類）は捨てる。配列でなければ undefined。 */
 function readOffKinds(v: unknown): ConfigItemKind[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = CONFIG_ITEM_KINDS.filter((k) => v.includes(k));
@@ -140,7 +140,7 @@ const readOs = (v: unknown): BundleOs | undefined => ((OS_VALUES as readonly unk
 
 const sha256 = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
 
-/** 目録と中身（指紋から中身）を包む。 */
+/** マニフェストと中身（指紋から中身）を包む。 */
 export function packBundle(manifest: BundleManifest, blobs: ReadonlyMap<string, Buffer>): Buffer {
   const entries: TarEntry[] = [{ name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) }];
   const wanted = new Set(manifest.items.map((i) => i.sha256));
@@ -149,7 +149,7 @@ export function packBundle(manifest: BundleManifest, blobs: ReadonlyMap<string, 
 }
 
 export type UnpackedBundle = {
-  /** 検査を通った項目だけの目録。 */
+  /** 検査を通った項目だけのマニフェスト。 */
   manifest: BundleManifest;
   blobs: Map<string, Buffer>;
   /** 知らない id や種類の食い違いで飛ばした項目の数。新しい版の hangar が足した種類は、ここで静かに飛ばす。 */
@@ -159,7 +159,7 @@ export type UnpackedBundle = {
 const isMarks = (v: unknown): v is ConfigExecMark[] => Array.isArray(v) && v.every((m) => (MARKS as readonly unknown[]).includes(m));
 
 /**
- * 束を開く。中身の指紋が目録と合わない、目録が読めない、版が違う、名前が決まりの外、のどれかなら BundleError。
+ * 束を開く。中身の指紋がマニフェストと合わない、マニフェストが読めない、版が違う、名前が決まりの外、のどれかなら BundleError。
  * 項目の id が知らない形のものと、id と種類が食い違うものは、束ごとは断らずにその項目だけ飛ばす。
  */
 export function unpackBundle(tar: Buffer, o: { maxBlobBytes?: number; maxEntries?: number } = {}): UnpackedBundle {
@@ -199,7 +199,7 @@ export function unpackBundle(tar: Buffer, o: { maxBlobBytes?: number; maxEntries
     const base = typeof it.base === 'string' && SHA_RE.test(it.base) && typeof it.baseAt === 'number' && Number.isFinite(it.baseAt) ? { base: it.base, baseAt: it.baseAt } : {};
     items.push({ id: it.id, kind: parsedId.kind, sha256: it.sha256, size: it.size, marks: it.marks ?? [], ...base });
   }
-  // 壊れた targets と os は、束ごとは断らずにその欄だけ捨てる（古い版の束として読む。対象を扱う相手と見なさないので、安全な側に倒れる）。
+  // 壊れた targets と os は、束ごとは断らずにその欄だけ捨てる（古い版の束として読む。対象を扱う他の PC と見なさないので、安全な側に倒れる）。
   const targets = readTargets(m.targets);
   const os = readOs(m.os);
   const offKinds = readOffKinds(m.offKinds);

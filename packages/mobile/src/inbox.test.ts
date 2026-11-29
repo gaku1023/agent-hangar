@@ -296,7 +296,7 @@ describe('opencode の行（F1）', () => {
 describe('スマホ用の鍵の世代', () => {
   const pairing = { url: WORKER, token: 't', deviceId: 'phone-1' };
 
-  it('素はその世代の鍵で開き、手元に無い世代の素は開けない PC に入れる', async () => {
+  it('素はその世代の鍵で開き、ローカルに無い世代の素は開けない PC に入れる', async () => {
     const k1 = await makeKey();
     const k2 = await makeKey();
     const r1 = await inboxOf(k1, [feedOf('pc-1', 'Mac')], { epoch: 1 });
@@ -308,7 +308,7 @@ describe('スマホ用の鍵の世代', () => {
     expect(v.unreadable).toEqual(['PC pc-3']);
   });
 
-  it('受信箱の素の世代が手元より新しいと keybox を読み直し、読み直した鍵で開く', async () => {
+  it('受信箱の素の世代がローカルより新しいと keybox を読み直し、読み直した鍵で開く', async () => {
     const k1 = await makeKey();
     const k2 = await makeKey();
     vi.stubGlobal('fetch', vi.fn(async () => json(await inboxOf(k2, [feedOf('pc-1', 'Mac')], { epoch: 2 }))));
@@ -320,7 +320,7 @@ describe('スマホ用の鍵の世代', () => {
     expect([...got.keys.keys()]).toEqual([1, 2]);
   });
 
-  it('手元の世代と同じか古い素なら keybox を読まない', async () => {
+  it('ローカルの世代と同じか古い素なら keybox を読まない', async () => {
     const k2 = await makeKey();
     const k1 = await makeKey();
     vi.stubGlobal('fetch', vi.fn(async () => json(await inboxOf(k1, [feedOf('pc-1', 'Mac')], { epoch: 1 }))));

@@ -9,7 +9,7 @@ import { OpencodeExporter, opencodeExportDir } from './export.ts';
 const SES = 'ses_f55764078ffeDvMj180Fvan87g';
 const exportOf = (id: string, text = 'hello') => ({ info: { id, title: 't' }, messages: [{ info: { id: 'msg_1' }, parts: [{ type: 'text', text }] }] });
 
-// 偽の opencode は sh の台本から node を起こす。Windows での書き出しは段 G で確かめる。
+// 偽の opencode は sh のスクリプトから node を起動する。Windows での書き出しは段 G で確かめる。
 posixDescribe('OpencodeExporter', () => {
   let dir: string;
   let home: string;
@@ -50,7 +50,7 @@ posixDescribe('OpencodeExporter', () => {
     expect(leftovers()).toEqual([]);
   });
 
-  posixIt('空の環境から起こす。呼び手の印も API キーも渡さない', async () => {
+  posixIt('空の環境から起動する。呼び手の印も API キーも渡さない', async () => {
     const { exporter, log } = make({ exports: { [SES]: exportOf(SES) } });
     await exporter.export(SES);
     const start = log().find((e) => e.ev === 'start');
@@ -62,7 +62,7 @@ posixDescribe('OpencodeExporter', () => {
     expect(start.env.OPENCODE_PASSWORD).toBeUndefined();
   });
 
-  posixIt('利用者の XDG の置き場は渡す（ふだんの opencode と同じ DB から書き出す）', async () => {
+  posixIt('利用者の XDG のディレクトリは渡す（ふだんの opencode と同じ DB から書き出す）', async () => {
     const { exporter, log } = make({ exports: { [SES]: exportOf(SES) } }, { env: { XDG_DATA_HOME: '/d/data', XDG_CONFIG_HOME: '/d/config' } });
     await exporter.export(SES);
     const start = log().find((e) => e.ev === 'start');
@@ -143,7 +143,7 @@ posixDescribe('OpencodeExporter', () => {
     expect(leftovers()).toEqual([]);
   });
 
-  posixIt('鍵に使えない ID と、opencode が見つからないときは起こさない', async () => {
+  posixIt('鍵に使えない ID と、opencode が見つからないときは起動しない', async () => {
     const { exporter, log } = make({ exports: {} });
     expect(await exporter.export('../evil')).toBeNull();
     expect(await exporter.export('a/b')).toBeNull();

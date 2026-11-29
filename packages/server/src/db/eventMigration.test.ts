@@ -9,7 +9,7 @@ let tmp: string;
 beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-event-migration-')); });
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
-describe('版 55：結び付けと履歴と PR の持ち主の表', () => {
+describe('版 55：結び付けと履歴と PR の所有者の表', () => {
   it('migration 55 creates tables on a v54 db', () => {
     const file = path.join(tmp, 'hangar.db');
     seedDbAt(file, 54, () => undefined);
@@ -24,7 +24,7 @@ describe('版 55：結び付けと履歴と PR の持ち主の表', () => {
   });
 });
 
-describe('版 56：webhook と受け箱の後片付けの預かり', () => {
+describe('版 56：webhook と受け箱の後片付けの保留分', () => {
   it('migration 56 creates the orphan table on a v55 db', () => {
     const file = path.join(tmp, 'hangar.db');
     seedDbAt(file, 55, () => undefined);

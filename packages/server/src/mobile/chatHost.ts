@@ -3,12 +3,12 @@ import type { PeerChatHost } from '../peer/chat/host.ts';
 import type { PhoneKeySource } from '../sync/phoneKeys.ts';
 
 /**
- * スマホの会話の頼み（呼び鈴の phone-chat の枠、互換の版 13）の入口。
+ * スマホの会話の頼み（常時接続の phone-chat の枠、互換の版 13）の入口。
  *
  * 封はスマホ用の鍵 M の、枠が名乗る世代で開く。AAD は aadPhoneChat(頼みの ID, この PC) で、別の PC に渡った頼みや、問い合わせ（ask:）の封は開けない。
  * 中身は peer chat の PeerChatRequest と同じ形で、開けたら peer chat の宿主の同じ op の処理へ通す（PeerChatHost.handleRequest）。
  * 送り主は枠の from（Worker が端末トークンで決めたスマホの ID）で、名前は名簿から引く。
- * 答えは同じ世代の M と aadPhoneChatReply(頼みの ID) で封じ、呼び鈴の上限（PEER_CHAT_REPLY_SEALED_MAX）を超えるなら too-large の断りに替える。
+ * 答えは同じ世代の M と aadPhoneChatReply(頼みの ID) で封じ、常時接続の上限（PEER_CHAT_REPLY_SEALED_MAX）を超えるなら too-large の断りに替える。
  * 開けない頼みには答えない（スマホの待ちは Worker が切る）。投げない。
  */
 

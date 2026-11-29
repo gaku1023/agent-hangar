@@ -19,7 +19,7 @@ import type { Language } from '@agent-hangar/shared';
 /** OS の表示言語の代わりに使う値（ja か en）。試験と、英語の OS を真似て画面を確かめるときに使う。Rust 側も同じ名前を読む。 */
 export const OS_LANGUAGE_ENV = 'HANGAR_OS_LANGUAGE';
 
-/** 言語の名前（ja-JP、ja_JP.UTF-8 など）を ja か en に寄せる。日本語のほかは英語にする（辞書は 2 つだけである）。 */
+/** 言語の名前（ja-JP、ja_JP.UTF-8 など）を ja か en に揃える。日本語のほかは英語にする（辞書は 2 つだけである）。 */
 export function languageOfTag(tag: string): Language {
   return tag.toLowerCase().startsWith('ja') ? 'ja' : 'en';
 }
@@ -42,7 +42,7 @@ export function fromOverride(v: string | undefined): Language | undefined {
   return v === 'ja' || v === 'en' ? v : undefined;
 }
 
-/** OS に聞く手立て。試験は run を差し替える。省けば本物のコマンドを起こす。 */
+/** OS に聞く手立て。試験は run を差し替える。省けば本物のコマンドを起動する。 */
 export type OsReaders = {
   platform: NodeJS.Platform;
   env: NodeJS.ProcessEnv;

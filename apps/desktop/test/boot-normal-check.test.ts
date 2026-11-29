@@ -9,7 +9,7 @@ import { envMismatches, expectedServerPath, extraPathDirs, firstAsset, judgeHeal
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.resolve(app, '../..');
 
-// CI の「Node のある Mac で、Rust 側が同梱のサーバを起こし、本当の画面へ移る」段の判定。
+// CI の「Node のある Mac で、Rust 側が同梱のサーバを起動し、本当の画面へ移る」段の判定。
 // Rust 側の server_command の経路（nodePath の Node、HANGAR_UI_DIST、HANGAR_PARENT_PID、PATH の足し方）を、build した .app で通す。
 describe('Rust 側の記録（desktop.log）を読む', () => {
   const log = [
@@ -20,7 +20,7 @@ describe('Rust 側の記録（desktop.log）を読む', () => {
     '1700000002000 [desktop] navigating to the server',
   ].join('\n');
 
-  it('Rust 側が使った Node、サーバの置き場、サーバの pid、画面を移したことを拾う', () => {
+  it('Rust 側が使った Node、サーバのディレクトリ、サーバの pid、画面を移したことを検出する', () => {
     expect(readDesktopLog(log)).toEqual({
       node: '/opt/hostedtoolcache/node/22.20.0/arm64/bin/node',
       serverDir: '/tmp/w/Hangar.app/Contents/Resources/server',
@@ -32,11 +32,11 @@ describe('Rust 側の記録（desktop.log）を読む', () => {
   it('まだ何も書いていなければ、どれも無い', () => {
     expect(readDesktopLog('')).toEqual({ node: null, serverDir: null, serverPid: null, navigated: false, failure: null });
   });
-  it('起動の失敗の行を拾う', () => {
+  it('起動の失敗の行を検出する', () => {
     const r = readDesktopLog(`${log}\n1700000003000 [desktop] boot failed (server-exited): first line`);
     expect(r.failure).toBe('boot failed (server-exited): first line');
   });
-  it('サーバが書いた行の [desktop] に似た文字は拾わない', () => {
+  it('サーバが書いた行の [desktop] に似た文字は検出しない', () => {
     expect(readDesktopLog('x navigating to the server\nnode a server b').navigated).toBe(false);
     expect(readDesktopLog('node a server b').node).toBeNull();
   });
@@ -88,9 +88,9 @@ describe('サーバの環境', () => {
   });
 });
 
-// Rust 側は Finder から起きたときの最小の PATH に、手元のツールの置き場を後ろへ足してサーバへ渡す（server.rs の augmented_path）。
+// Rust 側は Finder から起動したときの最小の PATH に、ローカルのツールのディレクトリを後ろへ足してサーバへ渡す（server.rs の augmented_path）。
 describe('サーバへ渡る PATH', () => {
-  it('server.rs の augmented_path が足す置き場と同じものを、同じ順で足す', () => {
+  it('server.rs の augmented_path が足すディレクトリと同じものを、同じ順で足す', () => {
     const rs = fs.readFileSync(path.join(app, 'src-tauri/src/server.rs'), 'utf8');
     const body = rs.match(/pub fn augmented_path[\s\S]*?let extra = \[([\s\S]*?)\];/)?.[1];
     expect(body, 'augmented_path の extra が見つかりません').toBeDefined();
@@ -99,19 +99,19 @@ describe('サーバへ渡る PATH', () => {
     expect(want.length).toBeGreaterThan(0);
     expect(extraPathDirs(home)).toEqual(want);
   });
-  it('元の並びを保ち、既にある置き場は足さない', () => {
+  it('元の並びを保ち、既にあるディレクトリは足さない', () => {
     expect(expectedServerPath('/usr/bin:/bin:/usr/sbin:/sbin', '/h')).toBe('/usr/bin:/bin:/usr/sbin:/sbin:/h/.local/bin:/opt/homebrew/bin:/usr/local/bin:/h/.claude/local');
     expect(expectedServerPath('/opt/homebrew/bin:/usr/bin', '/h')).toBe('/opt/homebrew/bin:/usr/bin:/h/.local/bin:/usr/local/bin:/h/.claude/local');
   });
-  // Rust 側は選んだ Node の置き場も最後に足す（server.rs の augmented_path の node_dir）。
-  it('Rust 側が選んだ Node の置き場を最後に足し、既にあれば足さない', () => {
+  // Rust 側は選んだ Node のディレクトリも最後に足す（server.rs の augmented_path の node_dir）。
+  it('Rust 側が選んだ Node のディレクトリを最後に足し、既にあれば足さない', () => {
     expect(expectedServerPath('/usr/bin:/bin', '/h', '/n/v22/bin')).toBe('/usr/bin:/bin:/h/.local/bin:/opt/homebrew/bin:/usr/local/bin:/h/.claude/local:/n/v22/bin');
     expect(expectedServerPath('/usr/bin:/usr/local/bin', '/h', '/usr/local/bin')).toBe('/usr/bin:/usr/local/bin:/h/.local/bin:/opt/homebrew/bin:/h/.claude/local');
   });
 });
 
 describe('UI のページと資産', () => {
-  it('index.html が読み込む最初の資産のパスを拾う', () => {
+  it('index.html が読み込む最初の資産のパスを取得する', () => {
     const html = '<!doctype html><link rel="icon" href="/favicon.svg"><script type="module" crossorigin src="/assets/index-AbC123.js"></script><link rel="stylesheet" href="/assets/index-x.css">';
     expect(firstAsset(html)).toBe('/assets/index-AbC123.js');
     expect(firstAsset('<html></html>')).toBeNull();
@@ -172,7 +172,7 @@ describe('CI の段', () => {
   };
   const stepOf = (j: string, at: number) => j.slice(j.lastIndexOf('- name:', at), j.indexOf('\n      - ', at) < 0 ? undefined : j.indexOf('\n      - ', at));
 
-  it('desktop ジョブは build した .app を setup-node の Node で起こし、上限を付け、記録を残す', () => {
+  it('desktop ジョブは build した .app を setup-node の Node で起動し、上限を付け、記録を残す', () => {
     const d = job(ci, 'desktop');
     const build = d.indexOf('run: npm run tauri -- build --bundles app');
     const probe = d.indexOf('run: bash apps/desktop/scripts/ci-boot-normal-macos.sh');
@@ -199,7 +199,7 @@ describe('CI の段', () => {
     expect(step).toContain('release/bundle/macos/Hangar.app');
     expect(step).toMatch(/timeout-minutes: [1-5]\n/);
   });
-  it('台本は、一時のホームと最小の PATH で、nodePath と書き出しの先を渡して起こし、判定を通す', () => {
+  it('スクリプトは、一時のホームと最小の PATH で、nodePath と書き出しの先を渡して起動し、判定を通す', () => {
     expect(sh).toContain('env -i');
     expect(sh).toContain('HANGAR_HOME=');
     expect(sh).toContain('HANGAR_BOOT_PROBE=');

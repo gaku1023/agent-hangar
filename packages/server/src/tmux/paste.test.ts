@@ -63,16 +63,16 @@ afterAll(() => {
 });
 
 describe.skipIf(!TMUX)('Tmux.pasteText（実物）', () => {
-  it('複数行を 1 回の貼り付けとして届ける', async () => {
+  it('複数行を 1 回の貼り付けとして送信する', async () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-tmux-'));
     const name = 'hangar-test-paste';
-    // 貼り付けのモード（2004）を有効にして、届いたバイトを見えるように写す。
+    // 貼り付けのモード（2004）を有効にして、到着したバイトを見えるようにエコーする。
     tmux!.newSession({ name, cwd, command: ['sh', '-c', `printf '\\033[?2004h'; cat -v`] });
     await new Promise((r) => setTimeout(r, 400));
     tmux!.pasteText(name, 'one\ntwo\n\nfour');
     await waitFor(() => tmux!.capturePane(name).includes('four'));
     const screen = tmux!.capturePane(name);
-    // 括弧（^[[200~ と ^[[201~）で囲まれて、1 回の貼り付けとして届く。
+    // 括弧（^[[200~ と ^[[201~）で囲まれて、1 回の貼り付けとして到着する。
     expect(screen).toContain('^[[200~one');
     expect(screen).toContain('four^[[201~');
     tmux!.killSession(name);

@@ -1,6 +1,6 @@
 import type { MessageSpec } from '../messageSpec.ts';
 
-/** 設定の同期の種類ごとの行、束、届いたもの、ヘッダのバッジ（2026-11-13、設定の同期を基本は同期されるものに直す）。 */
+/** 設定の同期の種類ごとの行、束、受信したもの、ヘッダのバッジ（2026-11-13、設定の同期を基本は同期されるものに直す）。 */
 export const configKindsUiKeys = {
   'configKindsUi.kind.transcript': [],
   'configKindsUi.bundle.instr': [],

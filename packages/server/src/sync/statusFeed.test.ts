@@ -27,7 +27,7 @@ function setup(o: { paused?: boolean; oncePass?: boolean; withParts?: boolean } 
 }
 
 describe('同期の状態の配り', () => {
-  it('websocket の sync.status が付録を運び、件数が減れば画面にも届く', () => {
+  it('websocket の sync.status が付録を運び、件数が減れば画面にも到着する', () => {
     // 付録を運ぶのが HTTP だけだと、サーバの取り残しが 0 になっても画面は 3 のまま固まる。
     // 諦めた本文の赤い行も、回復したあと消えなくなる。
     const t = setup();
@@ -40,7 +40,7 @@ describe('同期の状態の配り', () => {
     expect(t.sent[1]).toMatchObject({ type: 'sync.status', status: { sweepPending: 0, skipped: [] } });
   });
 
-  it('空きが足りずに取得を止めている事実も付録で運び、降ろし手が無ければ null にする', () => {
+  it('空きが足りずに取得を止めている事実も付録で運び、ダウンロード担当が無ければ null にする', () => {
     const t = setup();
     const short = { sessions: 3, needBytes: 100, freeBytes: 5, reserveBytes: 10 };
     t.setDiskShort(short);
@@ -56,7 +56,7 @@ describe('同期の状態の配り', () => {
     const t = setup({ withParts: false });
     expect(t.feed.skipped()).toEqual([]);
     expect(t.feed.sweep()).toBeNull();
-    // 降ろし手が無くても、頼むだけなら落ちない。
+    // ダウンロード担当が無くても、頼むだけなら落ちない。
     t.feed.pullFiles();
   });
 
@@ -81,7 +81,7 @@ describe('同期の状態の配り', () => {
     expect(t.calls).toEqual(['pull']);
   });
 
-  it('頼まれた 1 巡の最中は、その巡が自分で降ろすので、pull の合図では降ろしに行かない', () => {
+  it('頼まれた 1 周の最中は、その周が自分でダウンロードするので、pull の合図ではダウンロードに行かない', () => {
     const t = setup({ oncePass: true });
     t.feed.listener().pulled!();
     expect(t.calls).toEqual([]);

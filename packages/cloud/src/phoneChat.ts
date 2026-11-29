@@ -8,8 +8,8 @@ import { bellOf, readLimitedJson } from './mobile.ts';
 /**
  * スマホから PC の会話への問い合わせの口（互換の版 13）。app.ts が `/m/chat` に載せる。
  *
- * PC どうしの /peer/ask（peerAsk.ts）の写しで、スマホのトークンだけを通す。
- * スマホが `POST /m/chat` で頼み、Durable Object（bell.ts）が宛先の PC の呼び鈴の WebSocket に枠を渡し、答えを待って返す。
+ * PC どうしの /peer/ask（peerAsk.ts）のコピーで、スマホのトークンだけを通す。
+ * スマホが `POST /m/chat` で頼み、Durable Object（bell.ts）が宛先の PC の常時接続の WebSocket に枠を渡し、答えを待って返す。
  * 頼みも答えもスマホ用の鍵で封じたままで、Worker も Durable Object も開かない。D1 には書かない。
  * 宛先が解除していない PC であることだけを D1 で 1 行読んで確かめる（/m/ask と同じ）。
  * 送り手は端末トークンで決め、Durable Object へ渡す見出しのスマホの ID が送り手になる。

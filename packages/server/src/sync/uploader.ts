@@ -24,26 +24,26 @@ import type { SyncStateStore } from './state.ts';
 import { transcriptsFrom } from './transcriptsFrom.ts';
 
 /**
- * 上げる 1 件。origin は remote/ の写しを上げ直すとき（作り直し、sync/rebuild.ts）だけ付け、元の PC の ID を入れる。
- * 付けたときの path は remote/<origin>/ の下の写しで、台帳は relay: の鍵で引く。
+ * 上げる 1 件。origin は remote/ のコピーを上げ直すとき（作り直し、sync/rebuild.ts）だけ付け、元の PC の ID を入れる。
+ * 付けたときの path は remote/<origin>/ の下のコピーで、台帳は relay: の鍵で引く。
  * provider は本文のエージェントで、省くと Claude である。
- * opencode の path は書き出しの置き場の `<会話>.json` で、待ち行列の見分けにだけ使う（上げる直前に書き出し直したファイルを読む）。
+ * opencode の path は書き出しの保存先の `<会話>.json` で、待ち行列の見分けにだけ使う（上げる直前に書き出し直したファイルを読む）。
  * Codex の path は `$CODEX_HOME` の中の rollout の論理パス（`…/rollout-<時刻>-<UUID>.jsonl`）で、実体が .jsonl.zst なら展開して上げる。
  */
 export type UploadTarget = { path: string; sessionId: string; agentId: string | null; origin?: string; provider?: AgentKind };
 
 /**
  * opencode の本文の書き出しの口（provider/opencode/export.ts の OpencodeExporter）。
- * opencode の本文は opencode の SQLite にあり、見張れるファイルが無い。上げる直前に `session export` で JSON に書き出し、そのファイルを上げる。
+ * opencode の本文は opencode の SQLite にあり、監視できるファイルが無い。上げる直前に `session export` で JSON に書き出し、そのファイルを上げる。
  */
 export type OpencodeExportSource = {
-  /** 書き出しの置き場（`~/.agent-hangar/opencode/export`）。 */
+  /** 書き出しの保存先（`~/.agent-hangar/opencode/export`）。 */
   dir: string;
   /** 会話を書き出し直し、書いたファイルの絶対パスを返す。書けなければ null（前に書いたファイルは残る）。 */
   export(sessionId: string): Promise<string | null>;
 };
 
-/** Codex（ベータ）の本文の置き場。Codex を有効にしている間だけ渡す。 */
+/** Codex（ベータ）の本文の保存先。Codex を有効にしている間だけ渡す。 */
 export type CodexRolloutSource = {
   /** `$CODEX_HOME`。rollout は sessions/YYYY/MM/DD/ と archived_sessions/ の下にある。 */
   home: string;
@@ -51,8 +51,8 @@ export type CodexRolloutSource = {
 
 export type UploaderDeps = {
   /**
-   * 本文の置き場の基準。Claude の本文は claudeDir（`~/.claude`）からの相対パスを封じたメタの path にする。
-   * opencode の本文は書き出しの置き場（opencode）から読み、path は `opencode/<会話>.json` にする（sync/ledgerKey.ts の opencodeSyncPath）。
+   * 本文の保存先の基準。Claude の本文は claudeDir（`~/.claude`）からの相対パスを封じたメタの path にする。
+   * opencode の本文は書き出しの保存先（opencode）から読み、path は `opencode/<会話>.json` にする（sync/ledgerKey.ts の opencodeSyncPath）。
    */
   db: Db; deviceId: string; claudeDir: string; client: CloudClient;
   /**
@@ -61,18 +61,18 @@ export type UploaderDeps = {
    */
   opencode?: () => OpencodeExportSource | null;
   /**
-   * Codex の本文の置き場。呼ばれた時点の値を読む（設定の codexEnabled は途中で変わる）。
+   * Codex の本文の保存先。呼ばれた時点の値を読む（設定の codexEnabled は途中で変わる）。
    * 省くか null なら、Codex の本文は上げない（Codex を有効にしていない PC の振る舞いを変えない）。
    */
   codex?: () => CodexRolloutSource | null;
-  /** hangar の home。remote/ の写しを上げ直すのに使う。省くと写しは上げない。 */
+  /** hangar の home。remote/ のコピーを上げ直すのに使う。省くとコピーは上げない。 */
   home?: string;
   /** R2 の鍵名を求める鍵の束。client（SealedCloudClient）と同じものを渡す。 */
   keyring: RowKeyring | Promise<RowKeyring>;
   state: SyncStateStore;
   /**
-   * 名簿の写し。remote/ の写しを上げる前に、元の PC が新しいクラウドに居るかを見る。
-   * 手元に持っている写し（cached）だけを読み、Worker には読みに行かない。省くと写しは上げない。
+   * 名簿のコピー。remote/ のコピーを上げる前に、元の PC が新しいクラウドに居るかを見る。
+   * この PC に持っているコピー（cached）だけを読み、Worker には読みに行かない。省くとコピーは上げない。
    */
   roster?: Pick<RosterStore, 'cached'>;
   now?: () => number; debounceMs?: number; timers?: Timers; isPaused: () => boolean;
@@ -90,10 +90,10 @@ const DEBOUNCE_MS = 30_000;
  * R2 は部分更新ができないので、伸びている本文は上げ直すたびに全体を運ぶ。
  * 30 秒の待ち時間だけで上げ直すと、書き込みの続く数十 MB の本文が 1 時間に 100 回運ばれる。
  * 2026-09-30 はそれで R2 への put が 2,744 回、分けて上げた部分が 744 本になり、
- * Worker の CPU が無料プランの上限を超え、D1 の書き込みも枠の 80% に届いて同期が止まった。
+ * Worker の CPU が無料プランの上限を超え、D1 の書き込みも枠の 80% に達して同期が止まった。
  *
  * まだ一度も上げていない本文には効かない（30 秒の待ち時間で上がる）。
- * run の終わり（`flushSession`）と `uploadFile` も待たない。止まった本文は間を置かずに届く。
+ * run の終わり（`flushSession`）と `uploadFile` も待たない。止まった本文は間を置かずに送信される。
  * hangar の外で動いているセッションは終わりを知らせてこないが、間隔が明ければ最後の中身が上がる。
  */
 export const REUPLOAD_GAP_MS = 10 * 60_000;
@@ -114,13 +114,13 @@ const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 const SKIP_PREFIX = 'skipped:';
 /**
  * 諦めた項目をもう一度試す間隔。
- * RemotePuller と同じ値にしてある（降ろす側と上げる側で挙動を揃える）。
+ * RemotePuller と同じ値にしてある（ダウンロード側と上げる側で挙動を揃える）。
  */
 export const RETRY_SKIPPED_AFTER_MS = 30 * 60_000;
 
 /**
  * 何度やり直しても同じ答えが返る失敗かどうか。
- * 4xx は相手が「この要求は受け取らない」と言っているので、送り直しても結果は変わらない。
+ * 4xx はサーバが「この要求は受け取らない」と言っているので、送り直しても結果は変わらない。
  * 408（時間切れ）と 429（多すぎる）は後で通るので除く。
  * 426 は互換の版が合わないときで、この PC か Worker のどちらかを上げれば通るので除く（client.ts の CompatError）。
  * 上限の失敗（client.ts の LimitError）は、状態番号に依らず一時の失敗として扱う。端の 1027 は 4xx で届きうる。
@@ -131,7 +131,7 @@ const isPermanentStatus = (status: number): boolean => status >= 400 && status <
 /**
  * 何度やり直しても上がらない失敗。
  * 鍵に使えない ID と、4xx で断られた本文がそれで、待ち行列に残して繰り返しても結果は変わらない。
- * silent は「同じ相手で既に知らせた」印で、そのときだけ onError を鳴らさない。
+ * silent は「同じ接続先で既に知らせた」印で、そのときだけ onError を鳴らさない。
  */
 class PermanentUploadError extends Error {
   constructor(message: string, readonly silent = false) { super(message); }
@@ -140,13 +140,13 @@ class PermanentUploadError extends Error {
 /**
  * 上げるのを諦めた項目の控え。
  * sync_state の skipped:<R2 の鍵> に JSON で残す。
- * メモリに置くと起こし直した時点で消え、諦めたことを利用者に答えられなくなる。
+ * メモリに置くと再起動した時点で消え、諦めたことを利用者に答えられなくなる。
  * RemotePuller の控えと同じ鍵の並びに置くが、鍵に自端末の ID が入るので互いの行は交わらない
  * （形も違うので、取り違えて読んでも parse ではじかれる）。
  */
 type SkipRecord = { sha: string; size: number; status: number; message: string; at: number };
 
-/** 控えを読む。手で書き換えられた行や、降ろす側の形の行は、同期を止めずに黙って捨てる。 */
+/** 控えを読む。手で書き換えられた行や、ダウンロード側の形の行は、同期を止めずに黙って捨てる。 */
 function parseSkip(raw: string): SkipRecord | null {
   try {
     const v = JSON.parse(raw) as Partial<SkipRecord>;
@@ -177,15 +177,15 @@ const hashTap = (h: Hash): Transform =>
   });
 
 /**
- * 手元の本文を R2 に上げる。gzip と暗号化、メタの封は client（SealedCloudClient）が行う。
+ * ローカルの本文を R2 に上げる。gzip と暗号化、メタの封は client（SealedCloudClient）が行う。
  * R2 の鍵名は今の世代の `/index` の鍵で求めた HMAC（`b/<自端末>/...`）で、パスとセッションの UUID は Worker に見えない。
  * 鍵名は端末ごとに分かれているので、他端末の本文を上書きすることはない。
- * 手元の台帳（file_sync）と諦めた控えは、R2 の鍵名ではなく台帳の鍵（sync/ledgerKey.ts）で引く。
+ * ローカルの台帳（file_sync）と諦めた控えは、R2 の鍵名ではなく台帳の鍵（sync/ledgerKey.ts）で引く。
  * ログを一切出さない（本文も鍵も秘密も、例外の文言にも載せない）。
  */
 export class TranscriptUploader {
   private readonly pending = new Map<string, UploadTarget>();
-  /** この処理系で、諦めた項目を試し直した鍵。起こし直すと空に戻る。 */
+  /** この処理系で、諦めた項目を再試行した鍵。再起動すると空に戻る。 */
   private readonly retriedSinceBoot = new Set<string>();
   private sweepStmt: ReturnType<Db['prepare']> | null = null;
   private timer: NodeJS.Timeout | null = null;
@@ -203,7 +203,7 @@ export class TranscriptUploader {
   /**
    * opencode の会話のターンが終わった（sync/opencodeTurnEnd.ts）。Claude の noteChanged と同じ待ち行列に入れる。
    * 書き出しはここでは行わず、待ち時間（30 秒）と上げ直しの間隔（10 分）を通ったあと、上げる直前に 1 回だけ行う。
-   * ターンの終わりのたびに書き出すと、その都度 opencode を起こすことになるからである。
+   * ターンの終わりのたびに書き出すと、その都度 opencode を起動することになるからである。
    */
   noteOpencode(sessionId: string): void {
     const t = this.opencodeTarget(sessionId);
@@ -237,7 +237,7 @@ export class TranscriptUploader {
   /** 索引化が変化を見たファイルを待ち行列に入れる。1 件目から 30 秒後にまとめて上げる。 */
   noteChanged(f: UploadTarget): void {
     if (this.stopped) return;
-    // 本文の同期が切の間は積まない。止めている間に動いた分は、入に戻したあとの走査（sweep）が台帳から拾う。
+    // 本文の同期が切の間は積まない。止めている間に動いた分は、入に戻したあとの走査（sweep）が台帳から検出する。
     if (!this.transcriptOn()) return;
     // Codex を有効にしていない間は積まない。
     if (f.provider === 'codex' && this.codexSource() === null) return;
@@ -300,11 +300,11 @@ export class TranscriptUploader {
     }
   }
 
-  /** 誰も戻り値を待たない上げを始める。約束を捨てるので、拾い漏れた失敗で落ちないように畳んでおく。 */
+  /** 誰も戻り値を待たない上げを始める。約束を捨てるので、未処理の失敗で落ちないように、ここで受け止めておく。 */
   private startFlush(): void { void this.flushAll().catch(() => {}); }
 
   /**
-   * 走査が拾う本文の下限（mtime）。
+   * 走査が検出する本文の下限（mtime）。
    * クラウドを使い始めた時刻で、sync_state から毎回読み直す。
    * 読み直すのは、hangar cloud backfill が床を落としたときに、立て直しを待たず次の走査から効かせるためである。
    * 0 は床なしで、刻む前から参加していた端末はここに来る。
@@ -313,18 +313,18 @@ export class TranscriptUploader {
 
   /**
    * 取り残しの走査。
-   * 手元の台帳（transcript_files）と上げた台帳（file_sync）を突き合わせ、まだ上がっていない本文を積む。
+   * ローカルの台帳（transcript_files）と上げた台帳（file_sync）を突き合わせ、まだ上がっていない本文を積む。
    * 索引は「変化したファイル」しか知らせないので、これが無いと、いま動いている本文でも
    * 索引が先に済んでいた分は取り残される（設定の同期の pushChanged と同じ役目である）。
    *
-   * 拾うのは、クラウドを使い始めた時刻より後に動いた本文だけである（sync/transcriptsFrom.ts の床）。
-   * 参加より前に止まっている本文まで上げると、手元に溜まった何百件かをそのまま R2 へ押し込むことになる。
+   * 検出するのは、クラウドを使い始めた時刻より後に動いた本文だけである（sync/transcriptsFrom.ts の床）。
+   * 参加より前に止まっている本文まで上げると、この PC に溜まった何百件かをそのまま R2 へ押し込むことになる。
    * 上げたければ、そのセッションを再開すればよい（ファイルが動くので索引が noteChanged を鳴らす）。
    * 全部まとめて上げ直したいときは hangar cloud backfill で床を落とす。
    * 戻り値は新たに積んだ件数である。
    *
    * limit に Infinity を渡すと、取り残しを 1 度に全部積む。
-   * 一時停止中の「今すぐ同期」の 1 巡がそう呼ぶ（次の走査が来ないので、ここで上げきる）。
+   * 一時停止中の「今すぐ同期」の 1 周がそう呼ぶ（次の走査が来ないので、ここで上げきる）。
    */
   sweep(limit: number = SWEEP_BATCH): number {
     if (this.stopped || limit <= 0 || !this.transcriptOn()) return 0;
@@ -346,7 +346,7 @@ export class TranscriptUploader {
     }
     if (queued < limit) queued += this.sweepCodex(limit - queued);
     if (queued < limit) queued += this.sweepRelays(limit - queued);
-    // 走査で拾ったものは、もう遅れている。デバウンスの待ち時間を待たずに流す。
+    // 走査で検出したものは、もう遅れている。デバウンスの待ち時間を待たずに流す。
     if (queued > 0) this.startFlush();
     return queued;
   }
@@ -354,7 +354,7 @@ export class TranscriptUploader {
   /**
    * 取り残しが何件あるかを数える。数えられないときは null を返す。
    *
-   * 画面に出す「未送信の本文 N」は、これから上がるものの数である。
+   * 画面に出す「未送信の本文 N」は、今後上がるものの数である。
    * 走査は 1 回 20 件ずつなので、この数は「追いつくまでに何周かかるか」の目安になる。
    * 走査と同じ床（使い始めた時刻）で区切る。区切らないと、上げる予定の無い本文が画面に並び続ける。
    * 一度諦めた本文は数に入れない。画面には「諦めた本文 N」として別に出るので、入れると二重に数える。
@@ -406,7 +406,7 @@ export class TranscriptUploader {
 
   /**
    * 上がっていない本文を引く 1 文。
-   * file_sync に行が無いものと、索引が見た大きさより小さいものしか上げていないものを拾う。
+   * file_sync に行が無いものと、索引が見た大きさより小さいものしか上げていないものを検出する。
    * 本文は末尾に足されるだけなので、上げた大きさが索引の見た大きさ以上なら取り残しは無い。
    * @from はクラウドを使い始めた時刻で、それより前に止まった本文は引かない。
    * 突き合わせを大きさで先に絞っておくと、走査のたびに全部の指紋を取り直さずに済む。
@@ -480,7 +480,7 @@ export class TranscriptUploader {
     return row?.n ?? 0;
   }
 
-  /** この PC の Codex の会話の、手元の rollout（論理パス）。run の終わりと引き継ぎが会話の ID だけを渡してくるので、索引の台帳から引く。 */
+  /** この PC の Codex の会話の、ローカルの rollout（論理パス）。run の終わりと引き継ぎが会話の ID だけを渡してくるので、索引の台帳から引く。 */
   private codexTargets(sessionUuid: string): UploadTarget[] {
     if (this.codexSource() === null) return [];
     // 子（サブエージェント）の rollout も、親の会話の行（agent_id が子）に入っている。
@@ -500,10 +500,10 @@ export class TranscriptUploader {
   private codexFilesStmt: ReturnType<Db['prepare']> | null = null;
 
   /**
-   * 作り直しで置いた remote/ の写し（sync/rebuild.ts の RELAY_KIND の行）のうち、まだ上げていないものを積む。
-   * 写しは元の PC の ID を origin にして、自分の device_id の下へ上げる。床（transcriptsFrom）は見ない。作り直しが名指しで置いたものだからである。
+   * 作り直しで置いた remote/ のコピー（sync/rebuild.ts の RELAY_KIND の行）のうち、まだ上げていないものを積む。
+   * コピーは元の PC の ID を origin にして、自分の device_id の下へ上げる。床（transcriptsFrom）は見ない。作り直しが名指しで置いたものだからである。
    * 上げるのは、作り直しから RELAY_HOLD_MS が過ぎ、元の PC が新しいクラウドの名簿に居ないものだけである（relayGate）。
-   * 名簿に居る PC の写しと、ファイルの消えた写しは、台帳から落とす。
+   * 名簿に居る PC のコピーと、ファイルの消えたコピーは、台帳から落とす。
    * 戻り値は新たに積んだ件数である。
    */
   private sweepRelays(limit: number): number {
@@ -517,13 +517,13 @@ export class TranscriptUploader {
     let queued = 0;
     for (const r of rows) {
       if (queued >= limit) break;
-      // 元の PC が新しいクラウドに参加し直していれば、その PC が自分で上げる。写しは上げずに台帳から落とす。
+      // 元の PC が新しいクラウドに参加し直していれば、その PC が自分で上げる。コピーは上げずに台帳から落とす。
       if (present.has(r.origin)) { this.dropRelay(r.key); continue; }
       const t = relayTargetOf(r.path);
       if (t === null) continue;
       let abs: string;
       try { abs = remoteTranscriptPath(home, r.origin, r.path); } catch { continue; }
-      // 写しのファイルが消えていれば上げようがない。残すと「未送信」に数え続けるので落とす。
+      // コピーのファイルが消えていれば上げようがない。残すと「未送信」に数え続けるので落とす。
       if (!fs.existsSync(abs)) { this.dropRelay(r.key); continue; }
       if (this.pending.has(abs)) continue;
       const rec = this.readSkip(r.key);
@@ -535,9 +535,9 @@ export class TranscriptUploader {
   }
 
   /**
-   * remote/ の写しを今上げてよいかの関所。
+   * remote/ のコピーを今上げてよいかの関所。
    * 作り直し（sync_state の rebuiltAt）から RELAY_HOLD_MS のうちは null を返す。元の PC が参加し直して自分で上げるのを待つ。
-   * 名簿の写しをまだ持っていないときも null を返す（今回は上げない）。走査のたびに GET /roster を増やさないよう、Worker には読みに行かない。
+   * 名簿のコピーをまだ持っていないときも null を返す（今回は上げない）。走査のたびに GET /roster を増やさないよう、Worker には読みに行かない。
    * どちらでもなければ、新しいクラウドの名簿に居る PC の ID の集まりを返す。
    */
   private relayGate(): Set<string> | null {
@@ -546,16 +546,16 @@ export class TranscriptUploader {
     return read === null ? null : new Set(read.roster.entries.map((e) => e.id));
   }
 
-  /** 上げない写しを台帳から落とす。諦めた控えも一緒に消す（諦めた本文 N に残さない）。 */
+  /** 上げないコピーを台帳から落とす。諦めた控えも一緒に消す（諦めた本文 N に残さない）。 */
   private dropRelay(key: string): void {
     this.deps.db.prepare('delete from file_sync where key = ? and kind = ?').run(key, RELAY_KIND);
     this.clearSkip(key);
   }
 
   /**
-   * 未送信に数える写しの数。sweepRelays が積むものと同じ条件で数える。
-   * 保留の間と名簿の写しが無い間は 0 である（走査が積まないので、数に残すと「未送信 N」が減らない）。
-   * 名簿に居る PC の写しと、ファイルの消えた写しと、諦めた写しは数えない。
+   * 未送信に数えるコピーの数。sweepRelays が積むものと同じ条件で数える。
+   * 保留の間と名簿のコピーが無い間は 0 である（走査が積まないので、数に残すと「未送信 N」が減らない）。
+   * 名簿に居る PC のコピーと、ファイルの消えたコピーと、諦めたコピーは数えない。
    */
   private countRelays(): number {
     const home = this.deps.home;
@@ -608,7 +608,7 @@ export class TranscriptUploader {
     });
   }
 
-  /** file_sync に残っている自端末の鍵から、そのセッションの手元のファイルを引き直す。 */
+  /** file_sync に残っている自端末の鍵から、そのセッションのローカルのファイルを引き直す。 */
   private knownTargets(sessionUuid: string): UploadTarget[] {
     if (!this.safeKey(sessionUuid, null)) return [];
     const head = `transcripts/${this.deps.deviceId}/${sessionUuid}`;
@@ -624,12 +624,12 @@ export class TranscriptUploader {
     try { return transcriptLedgerKey(this.deps.deviceId, sessionUuid, agentId); } catch { return null; }
   }
 
-  /** remote/ の写しか。元の PC の ID が自分と違うときだけ写しとして上げる。opencode の写し（remote/<PC>/opencode/）は上げ直さない（作り直しが上げ直すのは projects/ の下だけ。sync/rebuild.ts）。 */
+  /** remote/ のコピーか。元の PC の ID が自分と違うときだけコピーとして上げる。opencode のコピー（remote/<PC>/opencode/）は上げ直さない（作り直しが上げ直すのは projects/ の下だけ。sync/rebuild.ts）。 */
   private isRelay(f: UploadTarget): f is UploadTarget & { origin: string } {
     return AGENT_SYNC[f.provider ?? 'claude-code'].relays && f.origin !== undefined && f.origin !== this.deps.deviceId;
   }
 
-  /** remote/ の写しの、remote/<origin>/ から見た相対パス。外を指すものは null。 */
+  /** remote/ のコピーの、remote/<origin>/ から見た相対パス。外を指すものは null。 */
   private relayRel(f: UploadTarget & { origin: string }): string | null {
     if (this.deps.home === undefined || !isSafeKeyId(f.origin)) return null;
     const rel = toPosix(path.relative(path.join(remoteRoot(this.deps.home), f.origin), f.path));
@@ -637,7 +637,7 @@ export class TranscriptUploader {
     return rel;
   }
 
-  /** 上げる 1 件の台帳の鍵。自分の本文は transcripts/<自分>/...（opencode と Codex はその行の鍵）、remote/ の写しは relay: の鍵である。使えなければ null。 */
+  /** 上げる 1 件の台帳の鍵。自分の本文は transcripts/<自分>/...（opencode と Codex はその行の鍵）、remote/ のコピーは relay: の鍵である。使えなければ null。 */
   private ledgerKeyOf(f: UploadTarget): string | null {
     if (f.provider !== undefined && f.provider !== 'claude-code') {
       try { return AGENT_SYNC[f.provider].ledgerKey(this.deps.deviceId, f.sessionId, f.agentId); } catch { return null; }
@@ -656,20 +656,20 @@ export class TranscriptUploader {
 
   /**
    * 諦めた項目を残し、知らせるかどうかを決める。
-   * 同じ中身で同じ相手に断られたときは鳴らさない（30 分ごとに同じ知らせが出ると、本当の失敗が埋もれる）。
+   * 同じ中身で同じ接続先に断られたときは鳴らさない（30 分ごとに同じ知らせが出ると、本当の失敗が埋もれる）。
    */
   private noteSkip(key: string, rec: SkipRecord, prev: SkipRecord | null): boolean {
     this.deps.state.set(`${SKIP_PREFIX}${key}`, JSON.stringify(rec));
-    this.retriedSinceBoot.add(key); // いま試したので、この処理系での「起こし直しの 1 回」は使い切っている。
+    this.retriedSinceBoot.add(key); // いま試したので、この処理系での「再起動の 1 回」は使い切っている。
     return !prev || prev.sha !== rec.sha || prev.status !== rec.status;
   }
 
   /**
    * 諦めた項目を、もう一度雲に出してよいか。
    * 直りようのない失敗なので、次のどれかに当たるまでは雲に触らない。
-   * 1. この処理系で起こしてから一度も試していない（起こし直したら 1 度だけ試す）。
+   * 1. この処理系で起動してから一度も試していない（再起動したら 1 度だけ試す）。
    * 2. 前の失敗から 30 分たった。
-   * 3. 中身が入れ替わって前より小さくなった（大きすぎて断られた相手が、通るようになりうる唯一の変化である）。
+   * 3. 中身が入れ替わって前より小さくなった（大きすぎて断られた項目が、通るようになりうる唯一の変化である）。
    */
   private mayRetrySkipped(key: string, rec: SkipRecord, size: number, sha: string | null): boolean {
     // 数えるのは noteSkip の側だけにする。ここで印を付けると、走査の判定が上げる側の 1 回分を食ってしまう。
@@ -680,7 +680,7 @@ export class TranscriptUploader {
 
   /**
    * 上げるのを諦めた項目。利用者に見せるために残してある。
-   * sync_state から読むので、サーバを起こし直した後も答えられる。
+   * sync_state から読むので、サーバを再起動した後も答えられる。
    */
   skippedUploads(): { key: string; status: number; message: string; at: number }[] {
     const rows = this.deps.db.prepare('select key, value from sync_state where key like ? order by key').all(`${SKIP_PREFIX}%`) as { key: string; value: string }[];
@@ -692,7 +692,7 @@ export class TranscriptUploader {
     return out;
   }
 
-  /** 失敗を利用者へ知らせる。同じ相手で既に知らせた諦めだけは、鳴らさずに控えの更新で済ませる。 */
+  /** 失敗を利用者へ知らせる。同じ接続先で既に知らせた諦めだけは、鳴らさずに控えの更新で済ませる。 */
   private report(p: string, e: unknown): void {
     if (e instanceof PermanentUploadError && e.silent) return;
     this.deps.onError?.(p, errorMessage(e));
@@ -727,7 +727,7 @@ export class TranscriptUploader {
   private async upload(f: UploadTarget): Promise<'uploaded' | 'unchanged' | 'skipped'> {
     if (this.deps.isPaused()) return 'skipped';
     const relay = this.isRelay(f);
-    // 「この PC で再開」で譲ったセッションは、相手が持ち主なので上げない。remote/ の写しは元の PC の本文なので、譲ったかどうかに依らない。
+    // 「この PC で再開」で譲ったセッションは、他の PC が所有者なので上げない。remote/ のコピーは元の PC の本文なので、譲ったかどうかに依らない。
     if (!relay && this.deps.state.isYielded(f.sessionId)) return 'skipped';
     const exported = isExportAgent(f.provider);
     const codex = f.provider === 'codex';
@@ -741,7 +741,7 @@ export class TranscriptUploader {
       const unit = AGENT_SYNC[f.provider!];
       const src = this.deps.opencode?.() ?? null;
       if (src === null) return 'skipped';
-      // 鍵に使えない ID は書き出す前に断る（置き場の外を指す名前で opencode を起こさない）。
+      // 鍵に使えない ID は書き出す前に断る（保存先の外を指す名前で opencode を起動しない）。
       try {
         key = unit.ledgerKey(this.deps.deviceId, f.sessionId, null);
         rel = unit.syncPath!(f.sessionId);
@@ -763,7 +763,7 @@ export class TranscriptUploader {
       const src = this.codexSource();
       if (src === null) return 'skipped';
       try { key = AGENT_SYNC.codex.ledgerKey(this.deps.deviceId, f.sessionId, f.agentId); } catch (e) { throw new PermanentUploadError(errorMessage(e)); }
-      // 置き場（sessions/YYYY/MM/DD/ か archived_sessions/）と名前から写しの path を組む。$CODEX_HOME の外と rollout でない名前は上げない。
+      // 保存先（sessions/YYYY/MM/DD/ か archived_sessions/）と名前からコピーの path を組む。$CODEX_HOME の外と rollout でない名前は上げない。
       const r = codexSyncPathOfFile(src.home, f.path);
       if (r === null || AGENT_SYNC.codex.sessionOfPath(r) !== (f.agentId ?? f.sessionId)) return 'skipped';
       rel = r;
@@ -782,9 +782,9 @@ export class TranscriptUploader {
     let st: fs.Stats;
     try { st = fs.statSync(file); } catch { return 'skipped'; }
     if (!st.isFile()) return 'skipped';
-    // 本文の origin は、自分の本文なら自分、remote/ の写しなら元の PC である。R2 の鍵名と封じたメタに入る。
+    // 本文の origin は、自分の本文なら自分、remote/ のコピーなら元の PC である。R2 の鍵名と封じたメタに入る。
     const origin = relay ? f.origin! : this.deps.deviceId;
-    // opencode の本文の鍵と path は、書き出しの前に決めてある（opencode の写しは relay にならない）。
+    // opencode の本文の鍵と path は、書き出しの前に決めてある（opencode のコピーは relay にならない）。
     if (relay) {
       const r = this.relayRel(f as UploadTarget & { origin: string });
       if (r === null) return 'skipped';
@@ -805,9 +805,9 @@ export class TranscriptUploader {
     const sha = await sha256Stream(source());
     const skip = this.readSkip(key);
     const prev = this.deps.db.prepare('select sha256, path from file_sync where key = ?').get(key) as { sha256: string; path: string } | undefined;
-    // Codex は、中身が同じでも置き場が変わった（アーカイブした、戻した）なら上げ直す。印は写しの path で運ぶからである。
+    // Codex は、中身が同じでも保存先が変わった（アーカイブした、戻した）なら上げ直す。印はコピーの path で運ぶからである。
     if (prev?.sha256 === sha && (!codex || prev.path === rel)) { if (skip) this.clearSkip(key); return 'unchanged'; }
-    // 直りようのない失敗で諦めた相手には、待ち時間が明けるまで雲に触らない。
+    // 直りようのない失敗で諦めた接続先には、待ち時間が明けるまで雲に触らない。
     // 本文は変化のたびに全体を上げ直すので、送り直すたびに転送量を無料枠から削ることになる。
     if (skip && !this.mayRetrySkipped(key, skip, size, sha)) return 'skipped';
 
@@ -824,8 +824,8 @@ export class TranscriptUploader {
     const body = new PassThrough();
     const sent = createHash('sha256');
     let pumpError: unknown = null;
-    // pipeline で繋ぐ（裸の pipe だと途中の error が誰にも拾われずプロセスごと落ちる）。
-    // 先に putFile が倒れたときも body を壊して確実に畳む。
+    // pipeline で繋ぐ（裸の pipe だと途中の error が誰にも受け取られずプロセスごと落ちる）。
+    // 先に putFile が倒れたときも body を壊して確実に終了する。
     const pump = pipeline(source(), hashTap(sent), body)
       .catch((e: unknown) => { pumpError = e; });
     let seq: number;
@@ -850,16 +850,16 @@ export class TranscriptUploader {
     // 食い違ったら file_sync に書かない。書くと「上げ済み」と見なして二度と直らない。
     if (sent.digest('hex') !== sha) throw new Error('上げている最中に本文が入れ替わりました');
 
-    // file_sync の sha256 は平文の指紋である。降ろす側（puller）は R2 の鍵とこの値を突き合わせて、
+    // file_sync の sha256 は平文の指紋である。ダウンロード側（puller）は R2 の鍵とこの値を突き合わせて、
     // 丸ごと別の暗号文に差し替えられていないことを確かめる（形式の検査だけでは検出できない）。
-    // remote/ の写しは、kind を RELAY_KIND、device_id を元の PC にして残す（本文の台帳を引く問い合わせに混ざらない）。
+    // remote/ のコピーは、kind を RELAY_KIND、device_id を元の PC にして残す（本文の台帳を引く問い合わせに混ざらない）。
     this.deps.db.prepare(`insert into file_sync (key, kind, path, device_id, sha256, size, mtime, remote_seq, synced_at) values (?,?,?,?,?,?,?,?,?)
       on conflict(key) do update set path = excluded.path, sha256 = excluded.sha256, size = excluded.size, mtime = excluded.mtime, remote_seq = excluded.remote_seq, synced_at = excluded.synced_at`)
       .run(key, relay ? RELAY_KIND : 'transcript', rel, origin, sha, size, meta.mtime, seq, this.now());
     // 上げた世代を控える。ゴミ箱の掃除が、世代ごとに残る鍵名を求め直して消す（sync/trashSweep.ts）。
-    // remote/ の写しは掃除が名指ししない（掃除はこの PC の本文の鍵名だけを求める）ので控えない。
-    // 写しの鍵名も世代で変わるが、写しを上げるのは元の PC が名簿に居ないときだけで、本文はもう伸びない。
-    // 世代を回した後に上げ直すことはまず無いので、古い世代の鍵名の写しは消さずに残す。
+    // remote/ のコピーは掃除が名指ししない（掃除はこの PC の本文の鍵名だけを求める）ので控えない。
+    // コピーの鍵名も世代で変わるが、コピーを上げるのは元の PC が名簿に居ないときだけで、本文はもう伸びない。
+    // 世代を回した後に上げ直すことはまず無いので、古い世代の鍵名のコピーは消さずに残す。
     if (!relay) {
       const firstInEpoch = noteBlobUpload(this.deps.db, key, cur.epoch);
       // 世代を回した後に初めて上げ直したなら、古い世代の鍵名の本文を消す。新しい鍵名で上げた後なので本文は失われない。

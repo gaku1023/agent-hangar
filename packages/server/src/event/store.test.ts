@@ -61,7 +61,7 @@ describe('結び付けの保存', () => {
     expect(() => createBinding(db, input({ state: 'active' }), T0)).toThrow(MessageError);
     expect(() => createBinding(db, input({ state: 'active' }), T0)).toThrow(`${EVENT_BINDINGS_MAX}`);
     expect(listBindings(db)).toHaveLength(EVENT_BINDINGS_MAX);
-    // 下書きは数えない（MCP の道具が別の上限で止める）。
+    // 下書きは数えない（MCP のツールが別の上限で止める）。
     expect(() => createBinding(db, input(), T0)).not.toThrow();
   });
 
@@ -152,7 +152,7 @@ describe('実行の履歴', () => {
   });
 });
 
-describe('届いた荷物の重複', () => {
+describe('到着した荷物の重複', () => {
   it('hasDelivery reads without remembering, and forgets what markDelivery would prune', () => {
     const a = createBinding(db, input(), T0);
     expect(hasDelivery(db, a.id, 'd-1', T0)).toBe(false);
@@ -181,7 +181,7 @@ describe('届いた荷物の重複', () => {
   });
 });
 
-describe('PR の持ち主', () => {
+describe('PR の所有者', () => {
   it('prOwner matches the repo whatever its case', () => {
     claimPr(db, { sessionId: 's-1', repo: 'Octo/Demo', pr: 7, state: 'active' });
     expect(prOwner(db, 'octo/demo', 7)).toBe('s-1');
@@ -222,7 +222,7 @@ describe('PR の持ち主', () => {
   });
 });
 
-describe('webhook と受け箱の後片付けの預かり', () => {
+describe('webhook と受け箱の後片付けの保留分', () => {
   const hookInput = (over: Partial<BindingInput> = {}): BindingInput => input({ inboxId: 'in-shared', webhookId: 11, hookSecret: 'S', ...over });
 
   it('leaves an orphan only when the last binding of an inbox goes', () => {

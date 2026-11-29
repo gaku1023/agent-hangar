@@ -2,7 +2,7 @@
  * Codex の TUI の確認を、画面（capture-pane -p -e）から読む純粋な関数と、決定からキーを決める純粋な関数。
  * API で答えられないとき（AgentAskPort.answer が 'unreachable'、または api が null）の、画面の道である。
  *
- * 見本は dialogs.codex.fixtures.ts（Codex 0.171.0、macOS の tmux、120 桁と 80 桁）。
+ * サンプルは dialogs.codex.fixtures.ts（Codex 0.171.0、macOS の tmux、120 桁と 80 桁）。
  * 確認は 3 種類。
  * - 命令の承認：`Would you like to run the following command?`、`$ 命令`、選択肢 `1. Yes, proceed (y)` ほか。
  * - ファイルの変更の承認：`Would you like to make the following edits?`、`Destination:`、選択肢 `(y)` `(a)` `(esc)`。

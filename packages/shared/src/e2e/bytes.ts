@@ -1,5 +1,5 @@
 /**
- * E2E の部品が使う、バイト列の小道具（base64url、base32、hex、UTF-8、連結）。
+ * E2E の部品が使う、バイト列の小ツール（base64url、base32、hex、UTF-8、連結）。
  *
  * PC とスマホの両方から読むので、`node:crypto` や Buffer を使わない。
  * スマホ版の封じ（mobileCrypto.ts）の base64url もここのものを使う。

@@ -13,7 +13,7 @@ export const PEER_STALE_MS = 180_000;
  * この PC が最後に peers を受け取ってからこの長さを過ぎたら、他の PC の生死は分からないとする。
  * pull は 30 秒ごと、一時停止中の生存の知らせは 1 分ごとなので、同期が通っていればこの幅に収まる。
  * 起動直後の最初の pull までと、版や上限や回線で同期が止まっている間は、この PC の目が古い。
- * そのときに相手を古い（応答がない）と言うと、生きている PC の会話を頼まずに引き継げてしまうので、安全な側（ふさいでいる）に倒す。
+ * そのときに他の PC を古い（応答がない）と言うと、生きている PC の会話を頼まずに引き継げてしまうので、安全な側（ふさいでいる）に倒す。
  */
 export const PEERS_FRESH_MS = 90_000;
 
@@ -34,7 +34,7 @@ const KEY = 'peers';
 
 /**
  * 最後に受け取った peers を読む。
- * 置き場は sync_state（端末ローカル、共有の changes に積まない）である。
+ * 保存先は sync_state（端末ローカル、共有の changes に積まない）である。
  * プロセスを立て直しても残る。受け取ってから PEERS_FRESH_MS を過ぎた覚えは、生死を決めるのに使わない（peerStale）。
  */
 export function readPeers(db: Db): PeerBook | null {
@@ -74,7 +74,7 @@ export function peerStale(book: PeerBook | null, deviceId: string, now: number):
  * 2 つの Worker の時刻の差だけを使うので、PC どうしの時計のずれが入らない。
  *
  * 他の PC の生きた run を持つセッションのうち、その PC の生死が変わったものと、最終接続が進んだものを画面へ配り直す（touchRow）。
- * 生死は時間が経つだけでも変わる（最終接続が進まないまま 3 分を過ぎる）。その変わり目も、次の pull（30 秒ごと、一時停止中は 1 分ごと）で拾う。
+ * 生死は時間が経つだけでも変わる（最終接続が進まないまま 3 分を過ぎる）。その変わり目も、次の pull（30 秒ごと、一時停止中は 1 分ごと）で検出する。
  * 版 5 までは、他の PC の heartbeat の行が降りるたびに配り直していた。最終接続は Worker が 1 分おきにしか書かないので、配り直しもそれより増えない。
  */
 export function recordPeers(db: Db, o: { selfDeviceId: string; peers: CloudPeer[]; workerNow: number; localNow: number }): void {
@@ -90,7 +90,7 @@ export function recordPeers(db: Db, o: { selfDeviceId: string; peers: CloudPeer[
   const touch = new Set<string>();
   for (const r of runs) {
     // 前の回の生死は、前の回に受け取った時刻で数える。画面が最後に受け取ったのはその時点の生死だからである。
-    // 前の覚えが古くなっていた（分からない）ところから、受け取り直して古いと分かった変わり目も、ここで拾う。
+    // 前の覚えが古くなっていた（分からない）ところから、受け取り直して古いと分かった変わり目も、ここで検出する。
     const flipped = peerStale(before, r.device_id, before?.at ?? o.localNow) !== peerStale(after, r.device_id, o.localNow);
     const moved = (before?.peers.get(r.device_id)?.lastSeenAt ?? null) !== (after.peers.get(r.device_id)?.lastSeenAt ?? null);
     if (flipped || moved) touch.add(r.session_id);

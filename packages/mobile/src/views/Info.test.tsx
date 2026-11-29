@@ -48,7 +48,7 @@ describe('ⓘ（InfoButton と InfoPanel）', () => {
     expect(screen.queryByText('30 日使わないと切れます')).not.toBeInTheDocument();
   });
 
-  it('動きの長さがあるときは、畳む動き（m-collapse）の間だけ残してから外す', () => {
+  it('動きの長さがあるときは、折りたたむ動き（m-collapse）の間だけ残してから外す', () => {
     vi.useFakeTimers();
     document.documentElement.style.setProperty('--dur-exit', '250ms');
     document.documentElement.style.setProperty('--dur-fast', '200ms');

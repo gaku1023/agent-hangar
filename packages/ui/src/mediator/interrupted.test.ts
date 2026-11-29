@@ -12,7 +12,7 @@ const store: Store = initialStore();
 const resumes = (effects: { kind: string }[]) => effects.filter((e): e is { kind: 'api.resumeQueued'; sessionId: string } => e.kind === 'api.resumeQueued').map((e) => e.sessionId);
 
 describe('まとめて再開', () => {
-  it('同時に 2 本まで起こし、残りは順番待ちにする。画面は移さない', () => {
+  it('同時に 2 本まで起動し、残りは順番待ちにする。画面は移さない', () => {
     const r = transition(initialState(), store, action({ type: 'interrupted.resume', ids: ['a', 'b', 'c'] }));
     expect(r.state.resumeQueue).toEqual({ queued: ['c'], active: ['a', 'b'], failed: {} });
     expect(resumes(r.effects)).toEqual(['a', 'b']);
@@ -20,7 +20,7 @@ describe('まとめて再開', () => {
     expect(r.state.launch).toEqual({ kind: 'idle' });
   });
 
-  it('1 本済むと次を起こし、失敗は理由を残して次へ進む', () => {
+  it('1 本済むと次を起動し、失敗は理由を残して次へ進む', () => {
     const a = transition(initialState(), store, action({ type: 'interrupted.resume', ids: ['a', 'b', 'c', 'd'] })).state;
     const b = transition(a, store, runtime({ type: 'resumeQueue.done', sessionId: 'a' }));
     expect(b.state.resumeQueue).toEqual({ queued: ['d'], active: ['b', 'c'], failed: {} });
@@ -37,7 +37,7 @@ describe('まとめて再開', () => {
     expect(r.effects).toEqual([]);
   });
 
-  it('残りをキャンセルすると、順番待ちだけを外す（起こしかけたものは止めない）', () => {
+  it('残りをキャンセルすると、順番待ちだけを外す（起動しかけたものは止めない）', () => {
     const s: State = { ...initialState(), resumeQueue: { queued: ['c', 'd'], active: ['a'], failed: { x: 'だめ' } } };
     expect(transition(s, store, action({ type: 'interrupted.cancel' })).state.resumeQueue).toEqual({ queued: [], active: ['a'], failed: { x: 'だめ' } });
   });

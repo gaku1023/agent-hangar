@@ -8,11 +8,11 @@ import { needsShell } from '../../platform/exec.ts';
 import { killGroup, pickFreePort, ServeStartError, SERVE_HOST } from '../opencode/serve/spawn.ts';
 
 /**
- * `codex app-server` を 1 本起こし、JSON-RPC（WebSocket）でつなぐ（計画の B2、B2-PROBE.md）。
+ * `codex app-server` を 1 本起動し、JSON-RPC（WebSocket）でつなぐ（計画の B2、B2-PROBE.md）。
  *
  * - 待ち受けは 127.0.0.1 の WebSocket と `--ws-auth capability-token`。token は起動ごとに 32 バイトの乱数で、0600 のファイルに書いて `--ws-token-file` で渡す。
  *   argv にも app-server の環境にも載せない。TUI には環境変数の名前（`--remote-auth-token-env`）で渡し、値は TUI の環境に足す。
- *   env -i から起こすので、TUI の環境へ token を明示で足さないと消える（B2-PROBE D）。
+ *   env -i から起動するので、TUI の環境へ token を明示で足さないと消える（B2-PROBE D）。
  * - フォルダの信頼の画面は、app-server の起動時の `-c projects=…` で消す（`--remote` の TUI 側の `-c` は効かない）。
  * - daemon は起きない。旗は付けない。
  * - 止め方は、呼び手が TUI を先に閉じる前提で、app-server に SIGTERM、猶予のあと SIGKILL。孫（シェルの子、code mode の host）は SIGTERM で全部消える。
@@ -284,7 +284,7 @@ export class CodexRpc {
   }
 }
 
-// ---- 初期プロンプトが無いときの ID の拾い方 ----
+// ---- 初期プロンプトが無いときの ID の取得方法 ----
 
 function sameDir(a: string, b: string): boolean {
   const norm = (p: string): string => {
@@ -301,8 +301,8 @@ export function threadCwd(t: CodexThread): string | null {
 
 /**
  * `thread/started` のうち `ephemeral:false` のものだけを採る（題名の生成用の ephemeral は採らない）。
- * TUI をつなぐ前に作り、TUI を起こしてから待つ（通知は TUI がつないだ時点で全接続へ来る。後から作ると取り逃す）。
- * cwd を渡すと、スレッドの cwd がそれと同じものだけを採る（複数のセッションを同時に起こしたときの取り違え対策）。cwd の分からないスレッドは採る。
+ * TUI をつなぐ前に作り、TUI を起動してから待つ（通知は TUI がつないだ時点で全接続へ来る。後から作ると取り逃す）。
+ * cwd を渡すと、スレッドの cwd がそれと同じものだけを採る（複数のセッションを同時に起動したときの取り違え対策）。cwd の分からないスレッドは採る。
  */
 export function watchStartedThread(rpc: CodexRpc, o: { cwd?: string; timeoutMs?: number } = {}): { promise: Promise<CodexThread>; cancel: () => void } {
   let off: () => void = () => undefined;
@@ -355,7 +355,7 @@ export type StartAppServerOptions = {
 const PORT_IN_USE = /EADDRINUSE|address already in use|in use/i;
 const TAIL_BYTES = 8192;
 
-/** app-server を起こし、`/healthz` が 200 を返すまで待つ。ポートが塞がっていたら取り直す。失敗は ServeStartError。 */
+/** app-server を起動し、`/healthz` が 200 を返すまで待つ。ポートが塞がっていたら取り直す。失敗は ServeStartError。 */
 export async function startAppServer(o: StartAppServerOptions): Promise<AppServerProcess> {
   const token = newAppServerToken();
   const dir = o.tokenDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-cx-'));

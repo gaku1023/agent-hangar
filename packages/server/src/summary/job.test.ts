@@ -31,7 +31,7 @@ const publishers: Publisher[] = [];
 afterEach(() => { for (const p of publishers.splice(0)) p.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
 /**
  * 本物と同じく、ジョブの hub は配る層である。
- * ジョブは要約の進み（summary.*）だけを渡し、書いた行の session.upsert は配る層が組む。どちらも tick の終わりに sent へ届く。
+ * ジョブは要約の進み（summary.*）だけを渡し、書いた行の session.upsert は配る層が組む。どちらも tick の終わりに sent へ到着する。
  */
 const hubFor = (live: LiveSessionDto[]): Publisher => {
   const p = new Publisher({ db, deviceId: 'd', live: () => live, hub: { broadcast: (e) => { sent.push(e); } } });
@@ -202,7 +202,7 @@ describe('SummaryJob', () => {
 });
 
 describe('事後の要約からの状態の提案', () => {
-  // 手元の暦で 10 月 1 日の 23 時 30 分。日をまたぐ直前でも、戻る日は書いた日から数える。
+  // ローカルの暦で 10 月 1 日の 23 時 30 分。日をまたぐ直前でも、戻る日は書いた日から数える。
   const NOW = new Date(2026, 9, 1, 23, 30).getTime();
   const proposing = (proposal?: SummaryProposal): Summarizer => ({ id: 'claude-headless', available: async () => true, summarize: async () => (proposal ? { ...out, proposal } : out) });
   const runWith = async (s: Summarizer, live: LiveSessionDto[] = []) => {
@@ -219,7 +219,7 @@ describe('事後の要約からの状態の提案', () => {
     expect(upserts[0]!.type === 'session.upsert' && upserts[0]!.session.state?.candidate?.status).toBe('done');
     expect(sent.map((e) => e.type)).toEqual(['summary.pending', 'session.upsert', 'summary.updated']);
   });
-  it('paused の戻る日は、書いたときの手元の暦から数える', async () => {
+  it('paused の戻る日は、書いたときのローカルの暦から数える', async () => {
     await runWith(proposing({ status: 'paused', note: '本番で確かめる', returnInDays: 3 }));
     expect(getSessionState(db, alphaId)?.candidate).toMatchObject({ status: 'paused', note: '本番で確かめる', returnOn: '2026-10-04', source: 'post_hoc' });
   });

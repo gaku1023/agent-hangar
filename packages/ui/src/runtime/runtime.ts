@@ -68,7 +68,7 @@ export type RuntimeDeps = {
   onWindowVisible?: (cb: () => void) => () => void;
   /**
    * ページが隠れたこと（document の visibilitychange で hidden）を知らせる。返り値で購読を外す。
-   * ほかの PC の会話の見張りは、隠れている間は外し、見えたら（onWindowVisible か onWindowFocus）張り直す。
+   * ほかの PC の会話の監視は、隠れている間は外し、見えたら（onWindowVisible か onWindowFocus）張り直す。
    */
   onWindowHidden?: (cb: () => void) => () => void;
   /** ウィンドウが前面を離れたことを知らせる。返り値で購読を外す。見ている会話の知らせ（runtime/viewing.ts）を外すのに使う。 */
@@ -120,9 +120,9 @@ const AROUND_BEFORE = 100;
 /**
  * 同期で他の PC から降りてきたプロジェクトか（設計書 2.11.5）。
  * 起動の読み込みが済んでいて、この Store がまだ知らない id で、この PC に場所を持ったことが無いもの（elsewhere）である。
- * 同じ id の更新（他の PC での改名など）は、届いたことにしない。
+ * 同じ id の更新（他の PC での改名など）は、到着したことにしない。
  */
-/** TODO の呼び出しを API に引く。返り値は使わない（画面の正は後から届く todos.update）。 */
+/** TODO の呼び出しを API に引く。返り値は使わない（画面の正は後から到着する todos.update）。 */
 function todoCall(api: ApiClient, c: TodoCall): Promise<unknown> {
   switch (c.op) {
     case 'setDone': return api.setTodoDone(c.id, c.done);
@@ -181,7 +181,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   const present = deps.present ?? ((c: () => void) => c());
   // ストアが変わったら、そのことだけを Mediator へ知らせる。
   // ストアから決まる状態（入力待ちの知らせ、サイドバーの「動いている」の並び）は、Mediator がストアを読んで合わせる。
-  // 戻る時刻だけは時計が要るので、ここで見て届ける（syncReturns）。
+  // 戻る時刻だけは時計が要るので、ここで見て送る（syncReturns）。
   //
   // 配信をまとめて当てている間（batching > 0）は、ストアだけを替えて、知らせと見直しは当て終わりの 1 回にする。
   // 画面の描き直しと Mediator の見直しは、どちらも全セッションをなめるので、1 件ごとに走らせると重い（5,000 セッションで 1 件 60〜90ms）。
@@ -204,8 +204,8 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   };
   /**
    * 溜めているサーバの配信。
-   * プロジェクトの配り直しのように、続けて何十件も届くことがある。
-   * 区切り（deps.batchServerEvents）が来たら、届いた順にまとめて当てる。
+   * プロジェクトの配り直しのように、続けて何十件も到着することがある。
+   * 区切り（deps.batchServerEvents）が来たら、到着した順にまとめて当てる。
    */
   let queued: ServerEvent[] = [];
   const flushQueued = () => {
@@ -219,7 +219,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     if (queued.length === 1) deps.batchServerEvents(flushQueued);
   };
   /**
-   * 時刻つきの Paused が、その時刻を過ぎたら Mediator へ届ける（mediator/returnDue.ts）。
+   * 時刻つきの Paused が、その時刻を過ぎたら Mediator へ送る（mediator/returnDue.ts）。
    * ストアが変わるたびと、次の戻る時点に入れた予約と、ウィンドウが前面に戻ったときに見直す。
    * 予約は次の時点が変わったときだけ入れ直す。ストアは本文が伸びるたびに変わるので、そのたびに積むと予約が溜まる。
    * 予約は取り消せないので、古い予約は世代の番号で空振りさせる。
@@ -228,7 +228,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   let returnTimerAt: number | null = null;
   let returnTimerGen = 0;
   function syncReturns(): void {
-    // bootstrap の前はセッションが空で、過ぎたものが無いように見える。そこで届けると、覚えてある鍵を消してしまう。
+    // bootstrap の前はセッションが空で、過ぎたものが無いように見える。そこで送ると、覚えてある鍵を消してしまう。
     if (!store.bootstrapped) return;
     const now = clock();
     const keys = dueReturnKeys(store.sessions, now);
@@ -298,15 +298,15 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     get: () => store.cloudMember,
     set: (c) => { if (c !== store.cloudMember) setStore({ ...store, cloudMember: c }); },
   });
-  /** ほかの PC の会話の見張りと操作（runtime/peerChat.ts）。更新は WebSocket の peerChat.update で届き、Store へは applyEvent が入れる。 */
+  /** ほかの PC の会話の監視と操作（runtime/peerChat.ts）。更新は WebSocket の peerChat.update で到着し、Store へは applyEvent が入れる。 */
   const peerChat = createPeerChatRunner({
     open: (sessionId, viewer, after) => deps.api.peerChatOpen(sessionId, viewer, after),
     op: (sessionId, body) => deps.api.peerChatOp(sessionId, body),
     send: (msg) => ws?.send?.(msg),
     get: () => store.peerChat,
-    // 操作の答えに付いてきた会話の状態で、答えが届いたと分かることがある（store/peerAnswer.ts の confirmPeerAnswer）。
+    // 操作の答えに付いてきた会話の状態で、答えが到着したと分かることがある（store/peerAnswer.ts の confirmPeerAnswer）。
     set: (next) => setStore(confirmPeerAnswers({ ...store, peerChat: next })),
-    // 確認に答えたら、相手の返事を待たずに待ちを外す。断られたか時間切れなら戻して、画面の下に知らせる（store/peerAnswer.ts）。
+    // 確認に答えたら、接続先の返事を待たずに待ちを外す。断られたか時間切れなら戻して、画面の下に知らせる（store/peerAnswer.ts）。
     hold: (sessionId, askId, live) => setStore(holdPeerAnswer(store, sessionId, askId, live, clock())),
     release: (sessionId, askId) => {
       const unconfirmed = peerAnswerUnconfirmed(store, sessionId, askId);
@@ -348,7 +348,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   let readinessSeq = 0;
   let unsubHash: (() => void) | null = null;
   // ハッシュの変化が、アプリが自分で書いたもの（navigate）か、ブラウザの戻る・進むかを見分けるための控え。
-  // 自分で書いた先は wrote に控え、届いたら消す。それ以外の変化には、履歴の段がいくつ動いたか（moved）を添える。
+  // 自分で書いた先は wrote に控え、到着したら消す。それ以外の変化には、履歴の段がいくつ動いたか（moved）を添える。
   let wrote: string | null = null;
   let lastDepth = 0;
   let unsubFocus: (() => void) | null = null;
@@ -378,8 +378,8 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     deps.api.readiness().then((r) => takeReadiness(seq, r)).catch(fail);
   };
   /**
-   * セットアップのすゝめの写しの場所と版を取りに行く（設定の連携のカードと、ホームの始める前の確認の最後の行が読む）。
-   * サーバは起動のたびに写し直すので、bootstrap を取り直すたびに取る（アプリを入れ替えた後の版とハッシュに合わせる）。
+   * セットアップのすゝめのコピーの場所と版を取りに行く（設定の連携のカードと、ホームの始める前の確認の最後の行が読む）。
+   * サーバは起動のたびにコピーし直すので、bootstrap を取り直すたびに取る（アプリを入れ替えた後の版とハッシュに合わせる）。
    * 取れないのは同梱物が壊れているときだけで、そのときはカードも行も出さない。知らせは出さない（直す手が利用者に無いため）。
    */
   /**
@@ -410,7 +410,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     } else setStore({ ...store, readiness: r, compat: null });
   };
   /**
-   * 起こす結び付けの結果。
+   * 起動する結び付けの結果。
    * 会話がほかの PC で動いているときは other_pc、webhook を付けられなかったときはその旨。
    */
   const wakeToast = (r: { wake?: WakeResultDto }) => {
@@ -419,7 +419,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   };
   const toast = (message: string, holdMs?: number) => dispatch({ kind: 'server', event: { type: 'toast', level: 'info', message, ...(holdMs !== undefined ? { holdMs } : {}) } });
   const launched = (r: LaunchResultDto) => { setStore(applyLaunch(store, r)); dispatch({ kind: 'runtime', event: { type: 'launch.done', sessionId: r.sessionId, runId: r.run.id } }); };
-  // 準備が問いで止まったことと、利用者がやめたことは失敗ではない（launch.halted）。進みと問いは launch.prep で届いている。
+  // 準備が問いで止まったことと、利用者がやめたことは失敗ではない（launch.halted）。進みと問いは launch.prep で到着している。
   const launchFailed = (e: unknown) => {
     if (e instanceof LaunchPrepAskApiError) dispatch({ kind: 'runtime', event: { type: 'launch.halted', why: 'ask', message: e.message } });
     else if (e instanceof LaunchPrepCancelledApiError) dispatch({ kind: 'runtime', event: { type: 'launch.halted', why: 'cancel', message: e.message } });
@@ -475,7 +475,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
 
   /**
    * 変更したファイルの一覧を取る。終わったセッションの冒頭の 1 枚が使う補助の表示なので、失敗は知らせない。
-   * 画面を開いたときに 1 回、見ているセッションの run が終わったときにもう 1 回取る（実行中に増えた分を拾う）。
+   * 画面を開いたときに 1 回、見ているセッションの run が終わったときにもう 1 回取る（実行中に増えた分を取得する）。
    */
   function loadFiles(sessionId: string): void {
     deps.api.sessionFiles(sessionId).then((d) => setStore(applySessionFiles(store, sessionId, d.files))).catch(() => {});
@@ -486,7 +486,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
    * 終了した run の Claude タブには繋がない。
    */
   function resolveTab(sessionId: string, tabId: string | null): string | null {
-    // SSH のシェルタブは run のタブではない（手元に run が無い会話でも開ける）ので、開いている（ストアにある）ものはそのまま渡す。
+    // SSH のシェルタブは run のタブではない（この PCに run が無い会話でも開ける）ので、開いている（ストアにある）ものはそのまま渡す。
     // 指定が無いときは、選んでいる peerTab があればそれ。
     const remote = tabId ?? state.sessionView[sessionId]?.peerTab ?? null;
     if (remote !== null && store.remoteTabs[remote]?.sessionId === sessionId) return remote;
@@ -500,7 +500,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
   }
 
   /**
-   * 設定の同期の中身を取る。件数と状態は config.update と bootstrap で届く値が正なので、ここは項目の一覧だけを入れる。
+   * 設定の同期の中身を取る。件数と状態は config.update と bootstrap で到着する値が正なので、ここは項目の一覧だけを入れる。
    * 同期を組んでいない端末では 404 になるので、取りに来る前に configSync があることを見る（呼ぶ側の Mediator が見る）。
    * 失敗は 1 つの部分ごとに知らせる。
    */
@@ -586,11 +586,11 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           // 本文も同じ基準で落とす。
           // 並べたペインのセッションも、見えているので残す。
           const open = paneSessions(state);
-          // サーバの再起動中に終わった run は、run.ended が届かないまま bootstrap から消える。
-          // 取り直す前に生きていたのに今は無い run とタブを拾っておき、混ぜた後で終わったことにする。
+          // サーバの再起動中に終わった run は、run.ended が到着しないまま bootstrap から消える。
+          // 取り直す前に生きていたのに今は無い run とタブを検出しておき、混ぜた後で終わったことにする。
           const gone = vanishedOnBootstrap(store, b, (deps.now ?? Date.now)());
           setStore(pruneEvents(pruneRuns(applyBootstrap(store, b), open), open));
-          // run.ended と tab.upsert を通すのは、届いていれば起きたこと（接続を切る、跳び先を忘れる）を同じ道で起こすためである。
+          // run.ended と tab.upsert を通すのは、到着していれば起きたこと（接続を切る、跳び先を忘れる）を同じ道で起動するためである。
           for (const run of gone.runs) dispatch({ kind: 'server', event: { type: 'run.ended', run } });
           for (const tab of gone.tabs) dispatch({ kind: 'server', event: { type: 'tab.upsert', tab } });
           // 同期の状態と端末の一覧は applyBootstrap が Store に入れてある。画面は Store から読むので、イベントにして流し直さない。
@@ -639,7 +639,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           else if (cur!.total > cur!.items.length && !cur!.olderDone) { q = { beforeSeq: lo, agentId: view.agentId }; older = true; }
           else return;
         } else {
-          // 追記が届いた（か、真ん中のページから開いた本文の後ろを読み足す）。持っている中でいちばん新しい seq の次から前向きに読み、末尾に足す。
+          // 追記が到着した（か、真ん中のページから開いた本文の後ろを読み足す）。持っている中でいちばん新しい seq の次から前向きに読み、末尾に足す。
           q = { fromSeq: have ? hi + 1 : 0, agentId: view.agentId };
         }
         // 古い側の印は、利用者が押した遡り（-1）のときだけ立てる。追記の読み込みで目次のボタンを動かさない。
@@ -651,7 +651,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         const seq = ++searchSeq;
         // 期間の日数は、送るこの瞬間の時刻で since に直す。
         const params = toSearchParams(e.params, (deps.now ?? Date.now)());
-        // 読んでいる間も持っている行は消さない。届いたら、置き換える（append なら後ろに足す）。
+        // 読んでいる間も持っている行は消さない。到着したら、置き換える（append なら後ろに足す）。
         setStore(applySearch(store, params, store.search.result, true));
         // 失敗したら読み込み中を解く。解かないと「さらに読み込む」が「読み込んでいます」のまま残る。
         deps.api.search(params)
@@ -723,7 +723,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       }
       case 'api.rebuildIndex': deps.api.rebuildIndex().catch(fail); return;
       case 'api.launch': deps.api.launch(e.params).then(launched).catch(launchFailed); return;
-      // ほかの PC で動いている会話の停止。置けたら頼んだことを通知カードで知らせる。止まったことはロックが外れてサイドバーに出て、相手の断りは後からサーバが通知カードで知らせる。
+      // ほかの PC で動いている会話の停止。置けたら頼んだことを通知カードで知らせる。止まったことはロックが外れてサイドバーに出て、接続先の断りは後からサーバが通知カードで知らせる。
       case 'api.peerStop':
         deps.api.peerStop(e.sessionId)
           .then((r) => { if (r.status === 'requested') toast(tr()('mcp.peer.screenStopAsked', { device: r.device })); else fail(new Error(r.message)); })
@@ -735,7 +735,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           .then((r) => dispatch({ kind: 'runtime', event: r.status === 'requested' ? { type: 'peerLaunch.sent', device: r.device } : { type: 'launch.failed', message: r.message } }))
           .catch(launchFailed);
         return;
-      // 起動後にコンテキストが足りなかった会話のローカルのモデルの整え直し。進みは prepKey の鍵の launch.prep で届く。
+      // 起動後にコンテキストが足りなかった会話のローカルのモデルの整え直し。進みは prepKey の鍵の launch.prep で到着する。
       case 'api.fixContextShort':
         deps.api.prepareModels(e.sessionId, e.prepKey)
           .then(() => dispatch({ kind: 'runtime', event: { type: 'contextShort.done', sessionId: e.sessionId } }))
@@ -753,7 +753,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           .catch((err: unknown) => { keepNested(e.place, err); launchFailed(err); });
         return;
       case 'api.saveSchedule': {
-        // 予定の作成と更新。place があれば、登録できたプロジェクトを新しい会話の送り先にして送る。画面の正は後から届く schedules.update。
+        // 予定の作成と更新。place があれば、登録できたプロジェクトを新しい会話の送り先にして送る。画面の正は後から到着する schedules.update。
         const save = e.save;
         const send = (projectId: string | null) => {
           const withProject = <T extends { target?: ScheduleTarget }>(body: T): T => (projectId !== null && body.target?.kind === 'new' ? { ...body, target: { ...body.target, projectId } } : body);
@@ -785,7 +785,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           .then((data) => setStore({ ...store, folderCandidates: { status: 'ready', data } }))
           .catch(() => setStore({ ...store, folderCandidates: { status: 'failed' } }));
         return;
-      // 「フォルダの中から」の親の直下。後から頼んだ親の答えだけを採る（打ち直しや Finder で親を変えたとき、前の答えが遅れて届いても入れ替えない）。
+      // 「フォルダの中から」の親の直下。後から頼んだ親の答えだけを採る（打ち直しや Finder で親を変えたとき、前の答えが遅れて到着しても入れ替えない）。
       case 'api.workspaceChildren': {
         const parent = e.parent;
         const latest = () => store.workspaceChildren?.status === 'loading' && store.workspaceChildren.parent === parent;
@@ -944,7 +944,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           notifier.show({ sessionId: s.id, title: s.name ?? tr()('common.label.noName'), body: permissionNoticeText(tr(), s.permission ?? null), kind: 'waiting' });
           return;
         }
-        // 問いの文が無ければ印（bare）を付ける。Rust 側が問いの文を少し待ち、届けば 1 回にまとめて出す。
+        // 問いの文が無ければ印（bare）を付ける。Rust 側が問いの文を少し待ち、到着すれば 1 回にまとめて出す。
         const question = s.activity?.question;
         notifier.show({ sessionId: s.id, title: s.name ?? tr()('common.label.noName'), body: question ?? noQuestionText(tr()), kind: 'waiting', ...(question ? {} : { bare: true }) });
         return;
@@ -987,7 +987,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       case 'orchestrator': void orchestrator.run(e.command); return;
       case 'api.addTodo': deps.api.addTodo(e.projectId, e.text).catch(fail); return;
       case 'api.todo': todoCall(deps.api, e.call).catch(fail); return;
-      // セッションの状態。画面の正は後から届く session.upsert なので、返り値はストアに入れない。失敗の一文はトーストに出す。
+      // セッションの状態。画面の正は後から到着する session.upsert なので、返り値はストアに入れない。失敗の一文はトーストに出す。
       case 'api.detachSpawn': deps.api.detachSpawn(e.id).catch(fail); return;
       case 'api.setPinned': deps.api.setPinned(e.id, e.pinned).catch(fail); return;
       case 'api.setMuted': deps.api.setMuted(e.id, e.muted).catch(fail); return;
@@ -995,7 +995,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       case 'api.loadDuplicate':
         deps.api.launchSettings(e.id).then((settings) => { dispatch({ kind: 'action', action: duplicateOpenAction(store, e.id, settings) }); }).catch(fail);
         return;
-      // Paused は確定したまま、起こす結び付けを作れなかったときだけ、応答の wake を一文のトーストで知らせる（#563）。
+      // Paused は確定したまま、起動する結び付けを作れなかったときだけ、応答の wake を一文のトーストで知らせる（#563）。
       case 'api.setSessionState': deps.api.setSessionState(e.id, e.body).then(wakeToast).catch(fail); return;
       case 'api.confirmSessionState': deps.api.confirmSessionState(e.id, e.body).then(wakeToast).catch(fail); return;
       case 'api.rejectSessionState': deps.api.rejectSessionState(e.id).catch(fail); return;
@@ -1038,7 +1038,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       case 'api.syncFocus': deps.api.syncFocus().catch(() => {}); return;
       case 'api.resumeHere':
         deps.api.resumeHere(e.sessionId, e.overwrite).then(launched).catch((err: unknown) => {
-          // 手元の本文の方が小さいときの 409 だけは、トーストではなく確認ダイアログにする。
+          // この PCの本文の方が小さいときの 409 だけは、トーストではなく確認ダイアログにする。
           if (err instanceof ApiConflictError) dispatch({ kind: 'runtime', event: { type: 'api.conflict', kind: 'resumeHere', sessionId: e.sessionId, localSize: err.body.localSize, remoteSize: err.body.remoteSize } });
           // それ以外は起動の失敗である。launch.failed でないと送信中が解けず、二度と押せなくなる。
           else launchFailed(err);
@@ -1136,7 +1136,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
    * 受け取っていたのに切られたときだけ、許可の仕方を知らせる。
    * 利用者の選んだ値は書き換えない。
    * 最後に読んでから NOTIFY_RECHECK_MS の間は読まない。
-   * 選んだ値と状態は答えが届いた時点のものを使う。読んでいる間にスイッチが押されても、その結果を古い値で戻さないためである。
+   * 選んだ値と状態は答えが到着した時点のものを使う。読んでいる間にスイッチが押されても、その結果を古い値で戻さないためである。
    */
   function recheckNotify(): void {
     if (!notifier) return;
@@ -1222,7 +1222,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     // 索引の走査がこの知らせで終わるかは、当てる前の Store でしか分からない。
     const indexDone = input.kind === 'server' && indexFinishedBy(store, input.event);
     // 同期で降りた、この PC に場所を持ったことが無いプロジェクトか。これも、当てる前の Store でしか分からない（初めて見る id かどうか）。
-    // 起動の読み込み（bootstrap）で入るものは project.upsert では届かないので、ここには来ない。読み込みが済む前に届いたものも数えない。
+    // 起動の読み込み（bootstrap）で入るものは project.upsert では到着しないので、ここには来ない。読み込みが済む前に到着したものも数えない。
     // 統括が新しい会話に切り替わったか。Store は前の会話の本文を捨てるので、パネルを開いたことがあれば新しい会話を読み直す。
     const orchReload = input.kind === 'server' && input.event.type === 'settings.changed' && store.orchestrator.loaded && (store.settings?.orchestrator?.sessionId ?? null) !== (input.event.settings.orchestrator?.sessionId ?? null);
     const arrivedId = input.kind === 'server' && input.event.type === 'project.upsert' && arrivedFromSync(store, input.event.project) ? input.event.project.id : null;
@@ -1236,7 +1236,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       // 山の中身は画面が読み直す（本文を知らせの道に載せない）。
       // Worker の版が起動のあとに分かって使えるようになったときも、積まれていたかもしれないので読む。
       if (input.event.type === 'events.held' || (input.event.type === 'sync.status' && !couldHold && eventsAvailable(store.sync))) emit({ type: 'heldEvents.load' });
-      // 見張りの途中で Worker の版が足りなくなった（reason が worker-outdated）会話は、間を空けて開き直す。
+      // 監視の途中で Worker の版が足りなくなった（reason が worker-outdated）会話は、間を空けて開き直す。
       // 全ターンの数（turnCount）が変わった会話は、目次を頼み直す（noteUpdate が見分ける）。
       if (input.event.type === 'peerChat.update') peerChat.noteUpdate(input.event.sessionId);
       // 統括の本文が伸びた。パネルが見せる会話と記録を読み直す（パネルを開いたことがある間だけ。load は会話が無ければ何もしない）。

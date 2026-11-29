@@ -139,7 +139,7 @@ describe('PromptComposer の / の候補', () => {
     type(ta, '/Users/x');
     expect(screen.queryByRole('listbox')).toBeNull();
   });
-  it('道具の段の「スキル」を押すと、カーソルの位置に / を入れて候補を開く。前が空白でなければ空白を挟む', async () => {
+  it('ツールの段の「スキル」を押すと、カーソルの位置に / を入れて候補を開く。前が空白でなければ空白を挟む', async () => {
     const onValue = vi.fn();
     const { ta } = await mount({}, { onValue });
     type(ta, '速くする');
@@ -258,7 +258,7 @@ describe('PromptComposer の @ の候補', () => {
     fireEvent.keyDown(ta, { key: 'Enter' });
     expect(onValue).toHaveBeenLastCalledWith('見て @src/views/Dialog.tsx ');
   });
-  it('古い問いの返事が後から届いても、いまの問いの結果を上書きしない', async () => {
+  it('古い問いの返事が後から到着しても、いまの問いの結果を上書きしない', async () => {
     let slow: (v: string[]) => void = () => {};
     const f = vi.fn((_: string, q: string) => (q === 'd' ? new Promise<string[]>((r) => { slow = r; }) : Promise.resolve(['docs/dialogs.md'])));
     const { ta } = await mount({ files: f }, { projectId: 'p1' });
@@ -282,7 +282,7 @@ describe('PromptComposer の @ の候補', () => {
     expect(b).toBeDisabled();
     expect(b).toHaveAttribute('title', 'プロジェクトを選択すると使えます');
   });
-  it('道具の段の「ファイル」は、カーソルの位置に @ を入れて候補を開く。前が空白でなければ空白を挟む', async () => {
+  it('ツールの段の「ファイル」は、カーソルの位置に @ を入れて候補を開く。前が空白でなければ空白を挟む', async () => {
     const onValue = vi.fn();
     const { ta } = await mount({ files: files() }, { projectId: 'p1', onValue });
     type(ta, '見て');
@@ -678,7 +678,7 @@ describe('PromptComposer の候補の高さ（ウィンドウに収める）', (
   });
 });
 
-describe('PromptComposer の道具の段と、カーソルの後ろの文', () => {
+describe('PromptComposer のツールの段と、カーソルの後ろの文', () => {
   it('「スキル」を押した文の後ろの文は、候補を入れても残る', async () => {
     const onValue = vi.fn();
     const { ta } = await mount({}, { onValue });
@@ -706,7 +706,7 @@ describe('PromptComposer の添付', () => {
   const png = () => new File([new Uint8Array([1, 2, 3])], '画面 1.png', { type: 'image/png' });
   const upload = () => vi.fn((f: File) => Promise.resolve({ path: `/Users/a/.agent-hangar/drops/1700-0-${f.name.replaceAll(' ', '_')}`, name: f.name, size: f.size }));
 
-  it('貼り付けたファイルを置き場に送り、絵のチップで出す', async () => {
+  it('貼り付けたファイルを保存先に送り、絵のチップで出す', async () => {
     const up = upload();
     const onAttachments = vi.fn();
     const { ta } = await mount({ upload: up }, { onAttachments });
@@ -841,7 +841,7 @@ describe('PromptComposer の添付', () => {
     if (!document.elementFromPoint) Object.defineProperty(document, 'elementFromPoint', { configurable: true, writable: true, value: () => null });
     return vi.spyOn(document, 'elementFromPoint').mockReturnValue(el);
   };
-  it('Rust 側からのドロップは、落とした位置が欄のときだけ、届いたパスを添付にする', async () => {
+  it('Rust 側からのドロップは、落とした位置が欄のときだけ、到着したパスを添付にする', async () => {
     const onAttachments = vi.fn();
     const { ta } = await mount({}, { onAttachments });
     const hit = pointAt(ta);
@@ -876,7 +876,7 @@ describe('PromptComposer の添付', () => {
     fireEvent.dragLeave(ta);
     expect(box).not.toHaveAttribute('data-drop');
   });
-  it('Rust 側のドロップが届いたら、欄の中でも外でも、落とせる印を消す', async () => {
+  it('Rust 側のドロップが到着したら、欄の中でも外でも、落とせる印を消す', async () => {
     const { ta } = await mount();
     const box = ta.closest('.pc-box')!;
     const hit = pointAt(ta);
@@ -935,7 +935,7 @@ describe('PromptComposer の添付', () => {
     expect(onAttachments).not.toHaveBeenCalled();
     hit.mockRestore();
   });
-  it('開いたときに置き場から消えていた添付は、チップから外す', async () => {
+  it('開いたときに保存先から消えていた添付は、チップから外す', async () => {
     const onAttachments = vi.fn();
     await mount({ existing: (paths) => Promise.resolve(paths.filter((p) => p.endsWith('b.png'))) }, { initial: [{ path: '/d/a.png', name: 'a.png', size: 1 }, { path: '/d/b.png', name: 'b.png', size: 1 }], onAttachments });
     expect(onAttachments).toHaveBeenLastCalledWith([{ path: '/d/b.png', name: 'b.png', size: 1 }]);

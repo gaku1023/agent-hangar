@@ -55,7 +55,7 @@ describe('対象 opencode の登録', () => {
     expect(enabledTargetNames(ctx({ opencodeEnabled: false }))).not.toContain('opencode');
     expect(enabledTargetNames(ctx({ kinds: kindsOf({}) }))).not.toContain('opencode');
   });
-  it('id の持ち主。opencode:mcp: は S7 のもので、この対象は持たない', () => {
+  it('id の所有者。opencode:mcp: は S7 のもので、この対象は持たない', () => {
     expect(targetNameOfId('opencode:file:AGENTS.md')).toBe('opencode');
     expect(targetNameOfId(jid('model'))).toBe('opencode');
     expect(opencodeTarget.owns('opencode:mcp:x')).toBe(false);
@@ -132,7 +132,7 @@ describe('opencode.json(c) の鍵（SPEC 3 章）', () => {
     expect(reasons[jid('agent', 'build', 'model')]).toBe('machine');
     expect(reasons[jid('model')]).toBe('machine');
     expect(reasons[jid('small_model')]).toBe('machine');
-    // 古い版の PC から届いた既定のモデルは受けない（#698）。
+    // 古い版の PC から受信した既定のモデルは受けない（#698）。
     expect(opencodeTarget.parseId(jid('model'))).toBeNull();
     expect(opencodeTarget.parseId(jid('small_model'))).toBeNull();
     expect(reasons[jid('instructions')]).toBe('path');
@@ -144,7 +144,7 @@ describe('opencode.json(c) の鍵（SPEC 3 章）', () => {
     put('opencode.jsonc', FULL);
     expect(valueOf(jid('instructions'))).toEqual(['rules.md', '~/.claude/CLAUDE.md', 'https://example.com/r.md']);
   });
-  it('絶対パスだけの instructions は項目を作らず、手元の項目として塞ぐ', () => {
+  it('絶対パスだけの instructions は項目を作らず、ローカルの項目として塞ぐ', () => {
     put('opencode.json', '{"instructions":["/a.md"]}');
     const c = collect();
     expect(c.items).toEqual([]);
@@ -219,7 +219,7 @@ describe('{env:} と {file:}', () => {
     expect(c.items.map((i) => i.id)).toEqual(['opencode:file:prompts/a.md', jid('agent', 'a', 'prompt')]);
     expect(c.items[0]!.kind).toBe('opencode-file');
   });
-  it('{file:p} が入れ物の外（絶対、~、..）なら項目ごと保留にし、手元の項目として塞ぐ', () => {
+  it('{file:p} が入れ物の外（絶対、~、..）なら項目ごと保留にし、ローカルの項目として塞ぐ', () => {
     put('opencode.json', '{"agent":{"a":{"prompt":"{file:/etc/x}"},"b":{"prompt":"{file:~/x}"},"c":{"prompt":"{file:../x}"},"d":{"prompt":"ok"}}}');
     const c = collect();
     expect(c.items.map((i) => i.id)).toEqual([jid('agent', 'd', 'prompt')]);
@@ -232,7 +232,7 @@ describe('{env:} と {file:}', () => {
     put('opencode.json', '{"agent":{"a":{"prompt":"{file:./opencode.json}"}}}');
     expect(idsOf()).toEqual([]);
   });
-  it('受け手に届いた値が外を指していれば、機械固有として扱う', () => {
+  it('受け手に到着した値が外を指していれば、機械固有として扱う', () => {
     const bad = { id: jid('agent', 'a', 'prompt'), kind: 'opencode-config' as const, content: Buffer.from(JSON.stringify('{file:/x}')) };
     expect(opencodeTarget.isMachineBound(bad)).toBe(true);
     expect(opencodeTarget.isMachineBound({ ...bad, content: Buffer.from(JSON.stringify('{file:./x}')) })).toBe(false);
@@ -347,13 +347,13 @@ describe('書き戻し：jsonc は体裁を保ち、json は整形し直す', ()
     run();
     expect(JSON.parse(get('opencode.jsonc')!)).toEqual({ agent: { b: { mode: 'x' } } });
   });
-  it('instructions は手元の絶対パスの要素を残して差し替える', () => {
+  it('instructions はローカルの絶対パスの要素を残して差し替える', () => {
     put('opencode.jsonc', '{"instructions":["old.md","/mine/abs.md"]}');
     setup([{ id: jid('instructions'), kind: 'opencode-config', op: 'overwrite', content: val(['new.md']) }]);
     run();
     expect(JSON.parse(get('opencode.jsonc')!).instructions).toEqual(['new.md', '/mine/abs.md']);
   });
-  it('手元の provider や知らない鍵は、鍵を書いても消えない', () => {
+  it('ローカルの provider や知らない鍵は、鍵を書いても消えない', () => {
     put('opencode.jsonc', '{\n  "provider": {"x": {"options": {"apiKey": "local"}}}\n}\n');
     setup([{ id: jid('autoupdate'), kind: 'opencode-config', op: 'create', content: val('m') }]);
     run();
@@ -447,7 +447,7 @@ describe('書き戻し：控えと安全', () => {
     run();
     expect(fs.existsSync(path.join(home, 'claude-config', 'apply-order.json'))).toBe(true);
   });
-  it('競合で手元を採る項目は書かず、控えも作らない', () => {
+  it('競合でローカル側を採る項目は書かず、控えも作らない', () => {
     put('opencode.jsonc', '{"autoupdate":"mine"}');
     inbox([{ id: jid('autoupdate'), kind: 'opencode-config', content: val('theirs') }]);
     order({ id: jid('autoupdate'), kind: 'opencode-config', op: 'conflict', content: val('theirs'), take: 'mine' });

@@ -10,7 +10,7 @@ const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
 const name = (sel: string) => $(sel).style.viewTransitionName || '';
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-/** View Transitions の偽物。本物は写しを取ってから非同期に update を呼ぶので、呼ぶ時を試験が決める。
+/** View Transitions の偽物。本物はコピーを取ってから非同期に update を呼ぶので、呼ぶ時を試験が決める。
  * 遷移ごとに終わり方を持ち、finish と skip は既定で最後の遷移を、引数で i 番目の遷移を終わらせる。 */
 function fake(over: Partial<PresentEnv> = {}) {
   const updates: (() => void)[] = [];
@@ -117,8 +117,8 @@ describe('createPresent', () => {
     f.run();
     expect(name('#hero')).toBe('');
   });
-  // 隠れた錠剤に名前を付けても行き先にならず、パレットの写しがその場に残って薄れていく。
-  it('戻る先の錠剤が見えていなければ、パレットに名前を付けない。写しが残らない', () => {
+  // 隠れた錠剤に名前を付けても行き先にならず、パレットのコピーがその場に残って薄れていく。
+  it('戻る先の錠剤が見えていなければ、パレットに名前を付けない。コピーが残らない', () => {
     document.body.innerHTML = '<div class="dialog palette"></div><button id="global-search" style="display: none"></button>';
     const f = fake();
     createPresent(f.env)(() => { $('.palette').remove(); }, at({ name: 'home' }, { kind: 'palette' }), at({ name: 'home' }));
@@ -142,7 +142,7 @@ describe('createPresent', () => {
     await flush();
     expect(name('#global-search')).toBe('');
   });
-  // 遷移の間は写しが画面を覆い、クリックが下の部品に届かない。押されたら遷移を終わらせて、クリックを通す（clickThrough.ts）。
+  // 遷移の間はコピーが画面を覆い、クリックが下の部品に到着しない。押されたら遷移を終わらせて、クリックを通す（clickThrough.ts）。
   it('skip は動いている遷移を終わらせて true を返し、遷移が無ければ何もせず false を返す', async () => {
     const f = fake();
     const present = createPresent(f.env);

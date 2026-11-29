@@ -26,7 +26,7 @@ export function fetchSiteAllowed(site: string | undefined, method: string): bool
 /**
  * 本文の型の検査。
  * text/plain は前検査の要らない「単純な要求」で送れるので、本文を取る経路では断る。
- * application/json を名乗った時点で前検査が起き、別のサイトからは届かなくなる。
+ * application/json を名乗った時点で前検査が起き、別のサイトからは到達しなくなる。
  */
 export function jsonContentType(contentType: string | undefined): boolean {
   return (contentType ?? '').split(';')[0]?.trim().toLowerCase() === 'application/json';
@@ -36,7 +36,7 @@ export function jsonContentType(contentType: string | undefined): boolean {
  * 本文の型の例外。動詞と経路が完全に一致する要求にだけ、JSON のほかに 1 つの型を認める。
  * 初期プロンプト欄の添付は、ファイルのバイト列をそのまま送るので JSON にできない。
  * application/octet-stream は「単純な要求」で使える型（text/plain など）ではないので、
- * 別のサイトのページから送ると前検査が起き、CORS の許可を返さないここでは届かない。
+ * 別のサイトのページから送ると前検査が起き、CORS の許可を返さないここでは到達しない。
  * JSON だけにしている理由（前検査を必ず挟ませる）は、この型でも保たれる。
  * 「単純でない型なら通す」に広げない。通す型は、ここに書いた 1 つだけである。
  */

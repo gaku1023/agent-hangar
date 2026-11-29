@@ -10,7 +10,7 @@ import { readUtf8Text } from './textEncoding.ts';
 /** ~/.zshrc に足す行の目印。外すときはこの目印の付いた行だけを消す。 */
 export const SHELL_MARKER = '# agent-hangar';
 
-/** 包み方の本体の置き場。hangar が起動のたびに書き直す。 */
+/** 包み方の本体のディレクトリ。hangar が起動のたびに書き直す。 */
 export function shellScriptPath(home: string): string {
   return path.join(home, 'shell', 'claude.zsh');
 }
@@ -23,7 +23,7 @@ export function zshrcPath(env: NodeJS.ProcessEnv = process.env, homedir: string 
 /**
  * ~/.zshrc に足す 1 行。
  * 本体のファイルが無ければ何もしない形にする。hangar を消した後でも、新しいターミナルがエラーを出さないようにするため。
- * ホームの下なら $HOME からの相対で書く。同期で設定を写した先の PC でも、同じ行がそのまま通る。
+ * ホームの下なら $HOME からの相対で書く。同期で設定をコピーした先の PC でも、同じ行がそのまま通る。
  */
 export function shellHookLine(home: string, homedir: string = os.homedir()): string {
   const file = shellScriptPath(home);
@@ -78,7 +78,7 @@ function subcommandPattern(list: readonly string[] | undefined): string {
  * opencode の包みの本体。許可リスト方式である（docs/design.md「外のターミナルの opencode」）。
  * hangar が写せる引数（--auto、--prompt、-s と --session、ディレクトリ 1 つ）だけなら包み、ほかのフラグやサブコマンドが 1 つでもあれば素の opencode を起動する。
  * Claude の包みは素通しの拒否リストだが、opencode は TUI へ渡せる引数が限られ、知らないフラグを hangar の組み立てに混ぜると起動が壊れるからである。
- * opencode の置き場や設定を環境変数で変えた起動も、hangar の管理に入れない。hangar は serve を自分の空の環境で起こし、ふだんの置き場と設定だけを使うからである。
+ * opencode のディレクトリや設定を環境変数で変えた起動も、hangar の管理に入れない。hangar は serve を自分の空の環境で起動し、ふだんのディレクトリと設定だけを使うからである。
  * alias で opencode を包んでいる人がいても読み込みで壊れないよう、関数は function の形で書く。
  */
 function opencodeScript(o: ShellOpencodeOptions): string {
@@ -94,8 +94,8 @@ function opencodeScript(o: ShellOpencodeOptions): string {
     ...(bare.length > 0 ? [`      ${bare.join('|')}) ;;`] : []),
   ];
   return `
-# opencode の置き場や設定を環境変数で変えているか。変えていれば hangar の管理に入れない。hangar の opencode は、ふだんの置き場と設定で動くからである。
-# OPENCODE_ で始まる変数は 1 つでもあれば変えているとみる。XDG の置き場（_HOME で終わる 4 つ）は、既定と違う場所のときだけ変えているとみる。
+# opencode のディレクトリや設定を環境変数で変えているか。変えていれば hangar の管理に入れない。hangar の opencode は、ふだんのディレクトリと設定で動くからである。
+# OPENCODE_ で始まる変数は 1 つでもあれば変えているとみる。XDG のディレクトリ（_HOME で終わる 4 つ）は、既定と違う場所のときだけ変えているとみる。
 __agent_hangar_opencode_env() {
   local k v
   for k in \${(k)parameters[(I)OPENCODE_*]}; do [[ \${parameters[$k]} == *export* ]] && return 0; done
@@ -109,12 +109,12 @@ __agent_hangar_opencode_env() {
   return 1
 }
 
-# ターミナルで対話として起動した opencode を、hangar の tmux の中で起こし、すぐこのターミナルからつなぐ（ベータ）。
+# ターミナルで対話として起動した opencode を、hangar の tmux の中で起動し、すぐこのターミナルからつなぐ（ベータ）。
 # hangar が写せる引数（--auto、--prompt、-s、ディレクトリ 1 つ）だけなら包み、ほかのフラグやサブコマンドが 1 つでもあれば素の opencode を起動する。
 # -s は会話の ID の形のときだけ hangar に頼む。hangar の会話でなければ hangar が断るので、素の opencode になる。
 # 1 回だけ包まずに起動するときは \`command opencode\` です。
 function opencode {
-  # 端末でないとき、HANGAR_NO_WRAP を立てたとき、tmux が無いとき、置き場や設定を変えたときは包まない。
+  # 端末でないとき、HANGAR_NO_WRAP を立てたとき、tmux が無いとき、ディレクトリや設定を変えたときは包まない。
   if [[ ! -t 0 || ! -t 1 || -n "$HANGAR_NO_WRAP" || ! -x "$__agent_hangar_tmux" ]]; then command opencode "$@"; return; fi
   if __agent_hangar_opencode_env; then command opencode "$@"; return; fi
   local a want="" sess="" dir=""
@@ -145,7 +145,7 @@ ${cases.join('\n')}
  * codex の包みの本体。許可リスト方式である（docs/design.md「外のターミナルの codex」）。
  * hangar が写せる引数（プロンプト 1 つ、-m、-c、-s、-a、resume <ID>）だけなら包み、ほかのフラグやサブコマンドが 1 つでもあれば素の codex を起動する。
  * 写せるかの細かい判定（-c の中身、-s と -a の組）は hangar が行い、断られたら素の codex になる。
- * codex の置き場を環境変数で変えた起動（CODEX_ で始まる変数）も、hangar の管理に入れない。hangar は自分の app-server を、ふだんの置き場で起こすからである。
+ * codex のディレクトリを環境変数で変えた起動（CODEX_ で始まる変数）も、hangar の管理に入れない。hangar は自分の app-server を、ふだんのディレクトリで起動するからである。
  * alias で codex を包んでいる人がいても読み込みで壊れないよう、関数は function の形で書く。
  */
 function codexScript(o: ShellCodexOptions): string {
@@ -190,14 +190,14 @@ function codex {
 
 /**
  * 包み方の本体。
- * ターミナルで対話として起動した claude を、hangar に頼んで hangar の tmux の中で起こし、すぐこのターミナルからつなぐ。
- * hangar の画面から起こした run と同じものになるので、hangar からも同じ tmux を開ける。
+ * ターミナルで対話として起動した claude を、hangar に頼んで hangar の tmux の中で起動し、すぐこのターミナルからつなぐ。
+ * hangar の画面から起動した run と同じものになるので、hangar からも同じ tmux を開ける。
  * Claude のバックグラウンドのサービスには移さない。バックグラウンドのセッションは、利用上限の後に自動で続かないからである。
  * hangar がつながらないか断ったとき、tmux が無いとき、包むと意味が変わる起動は、素の claude を起動する。
  */
 export function shellScript(o: ShellScriptOptions): string {
   return `# agent-hangar が置くファイルです。hangar が起動のたびに書き直すので、手で直しても戻ります。
-# ターミナルで起動した claude を、hangar の tmux の中で起こし、すぐこのターミナルからつなぎます。
+# ターミナルで起動した claude を、hangar の tmux の中で起動し、すぐこのターミナルからつなぎます。
 # そうしておくと、hangar からも同じセッションを開けます。利用上限に当たっても、上限が戻れば Claude Code が自分で続けます。
 # 抜けるときは claude を終えるか、Ctrl+B の後に D で tmux から切り離します。切り離したものは hangar から開けます。
 # hangar の tmux は利用者の tmux と別のサーバです。\`tmux -L ${HANGAR_SOCKET} ls\` で hangar のセッションが見えます。
@@ -213,9 +213,9 @@ __agent_hangar_b64() { command base64 | command tr -d '\\n'; }
 
 # hangar に起動を頼み、つなぐ tmux のセッション名を出す。頼めなければ 1 で終わる。
 # 作業ディレクトリ（シンボリックリンクを解いたもの。claude が記録するのと同じ）、引数、環境変数は base64 にして送る。引数と環境変数は NUL で区切る（環境変数は env -0 の出力のまま）。
-# 1 つ目の引数はコマンドの名前（claude、opencode、codex）。opencode と codex は本文に agent を足し、環境変数は送らない（hangar が自分の空の環境で起こす）。
+# 1 つ目の引数はコマンドの名前（claude、opencode、codex）。opencode と codex は本文に agent を足し、環境変数は送らない（hangar が自分の空の環境で起動する）。
 # claude の本文は agent を持たない。古いサーバも新しいサーバも Claude Code として読む。
-# opencode と codex は hangar が serve（app-server）と会話の下ごしらえを済ませてから答えるので、待つ上限を長くする。待ち切れずに素の opencode を起こすと、hangar の会話と 2 つになる。
+# opencode と codex は hangar が serve（app-server）と会話の下ごしらえを済ませてから答えるので、待つ上限を長くする。待ち切れずに素の opencode を起動すると、hangar の会話と 2 つになる。
 # 断られたときは理由を 1 行見せる。つながらないときは黙る。
 __agent_hangar_launch() {
   local agent=$1; shift
@@ -303,7 +303,7 @@ function readText(file: string): string | null {
 export type ShellHookState = 'on' | 'off' | 'unsupported';
 
 /**
- * この PC で包めるか。包み方は hangar の tmux の中で claude を起こすので、tmux を実行できることが要る。
+ * この PC で包めるか。包み方は hangar の tmux の中で claude を起動するので、tmux を実行できることが要る。
  * Claude のバックグラウンドのサービスは使わない。
  * Windows では包みを作らない（2026-10-10 の決定）。包みは zsh のもので、PowerShell の同じ形は壊れやすい。
  */
@@ -336,7 +336,7 @@ export function shellHookState(zshrc: string, supported: boolean): ShellHookStat
  */
 export function shellInstallCommand(o: { hangarOnPath: string | null; bundledHangar: string | null; platform?: NodeJS.Platform }): string {
   const windows = (o.platform ?? process.platform) === 'win32';
-  // npm から起こしたサーバの PATH には node_modules/.bin が入る。そこの hangar は利用者のターミナルからは引けない。
+  // npm から起動したサーバの PATH には node_modules/.bin が入る。そこの hangar は利用者のターミナルからは引けない。
   if (o.hangarOnPath && !o.hangarOnPath.replaceAll('\\', '/').includes('/node_modules/.bin/')) return 'hangar shell install';
   if (o.bundledHangar) {
     const p = o.bundledHangar;
@@ -363,7 +363,7 @@ const stamp = (d: Date) =>
 
 /**
  * 足した後の中身を決める。書かない。今の形の行がちょうど 1 行あれば null。
- * もう目印の行があれば、その行を外してから末尾に今の形を足す（置き場を変えたときに古い行を残さない）。
+ * もう目印の行があれば、その行を外してから末尾に今の形を足す（ディレクトリを変えたときに古い行を残さない）。
  */
 export function planShellHook(cur: string | null, line: string): string | null {
   const lines = cur === null ? [] : cur.split('\n');

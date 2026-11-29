@@ -41,7 +41,7 @@ describe('GitChip', () => {
 });
 
 describe('GitFileList', () => {
-  it('行を押すと選ぶ。ほかに変わったファイルは畳んだ行で、開くと注記を添える', () => {
+  it('行を押すと選ぶ。ほかに変わったファイルは折りたたんだ行で、開くと注記を添える', () => {
     const onPick = vi.fn();
     mount(<GitFileList files={files} onPick={onPick} />);
     fireEvent.click(screen.getByRole('button', { name: 'b.ts の差分を表示' }));

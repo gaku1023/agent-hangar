@@ -4,13 +4,13 @@ import { quotePath } from '@agent-hangar/shared';
 export { quotePath };
 
 /**
- * Hangar.app の Rust 側から届く、ファイルを落とした知らせ（`hangar:drop`）。
- * Rust 側は落とされたファイルを `~/.agent-hangar/drops/` に写し、写した先のパスと落とした位置（CSS の px）を送ってくる。
- * 撮影直後のスクリーンショットは保護された一時フォルダにあり、落とした先のアプリにしか読めないので、写した先を渡す。
+ * Hangar.app の Rust 側から到着する、ファイルを落とした知らせ（`hangar:drop`）。
+ * Rust 側は落とされたファイルを `~/.agent-hangar/drops/` にコピーし、コピー先のパスと落とした位置（CSS の px）を送ってくる。
+ * 撮影直後のスクリーンショットは保護された一時フォルダにあり、落とした先のアプリにしか読めないので、コピー先を渡す。
  */
 export const FILE_DROP_EVENT = 'hangar:drop';
 
-/** Hangar.app の Rust 側から届く、ファイルをウィンドウの上で運んでいる知らせ。detail は位置（CSS の px）で、ウィンドウから出たら null。 */
+/** Hangar.app の Rust 側から到着する、ファイルをウィンドウの上で運んでいる知らせ。detail は位置（CSS の px）で、ウィンドウから出たら null。 */
 export const FILE_DRAG_EVENT = 'hangar:drag';
 
 /** 運んでいる位置の形を確かめる。出たとき（null）と形の合わないものは null。 */

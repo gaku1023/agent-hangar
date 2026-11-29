@@ -39,7 +39,7 @@ describe('サーバの入口（runMain）', () => {
   it('DB の控えが取れなければ、理由を出して終了コード 1 で終わり、マイグレーションを当てない', async () => {
     const file = path.join(home, 'hangar.db');
     seedDbAt(file, LATEST_DB_VERSION);
-    // 控えの置き場（backups/db）を通常のファイルにして作れなくする。
+    // 控えの保存先（backups/db）を通常のファイルにして作れなくする。
     fs.mkdirSync(path.join(home, 'backups'));
     fs.writeFileSync(path.join(home, 'backups', 'db'), 'x');
     const r = await withPendingMigration(() => run(start));
@@ -98,8 +98,8 @@ describe('サーバの入口（runMain）', () => {
     expect(bootError()).toEqual({ kind: 'server-exited', params: {}, detail: 'boom' });
   });
 
-  // Rust 側は子が死んだときにこのファイルを読む。古い失敗を拾わないよう、起こす前に消す（起動が成功するのを待たない）。
-  it('起こす前に古い boot-error.json を消す。起動できたときは何も残さない', async () => {
+  // Rust 側は子が死んだときにこのファイルを読む。古い失敗を読み取らないよう、起動する前に消す（起動が成功するのを待たない）。
+  it('起動する前に古い boot-error.json を消す。起動できたときは何も残さない', async () => {
     fs.writeFileSync(path.join(home, BOOT_ERROR_FILE), JSON.stringify({ kind: 'port-in-use', params: {}, detail: 'old' }));
     let closed = 0;
     const r = await run(async () => {
@@ -179,7 +179,7 @@ describe('標準入力が閉じたら止める（runMain の stdin）', () => {
     expect(exits).toEqual([0]);
   });
 
-  it('stdin を渡さなければ見張らない（macOS の Rust 側と、端末から起こしたサーバ）', async () => {
+  it('stdin を渡さなければ監視しない（macOS の Rust 側と、端末から起動したサーバ）', async () => {
     const exits: number[] = [];
     await runMain({
       start: async () => ({ close: async () => {} }),

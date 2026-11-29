@@ -5,7 +5,7 @@ import { isRec, splitDriftValue, type Drift } from './types.ts';
 /**
  * --help を読めないときに使う、シェルの包みがそのまま渡すサブコマンド。2.1.295 の `claude --help` の Commands である。
  * 別名（plugin|plugins、stop|kill、update|upgrade）は両方を入れる。
- * 見本を足すときは、最も新しい見本の help.txt と揃える（見本の試験が突き合わせる）。
+ * サンプルを足すときは、最も新しいサンプルの help.txt と揃える（サンプルの試験が突き合わせる）。
  */
 export const BUILTIN_SUBCOMMANDS: readonly string[] = [
   'agents', 'attach', 'auth', 'auto-mode', 'doctor', 'gateway', 'import', 'install', 'kill', 'logs', 'mcp',
@@ -76,7 +76,7 @@ export function subcommandsFromHelp(text: string | null): { subcommands: readonl
  * 標準出力はファイルへ書かせて読む（platform/capture.ts）。2.1.293 の --help は 22KB あり、パイプで読むと Commands の節の手前で切れた。
  */
 export async function readClaudeHelp(bin: string, timeoutMs = 5_000): Promise<string | null> {
-  // .cmd と .bat は cmd.exe を通さないと起こせない。引数は固定の --help だけなので、引用の心配は無い。
+  // .cmd と .bat は cmd.exe を通さないと起動できない。引数は固定の --help だけなので、引用の心配は無い。
   // 空や NUL 入りのパス、ENOTDIR などで投げても、「読めない」にする。
   try {
     const r = await captureOutput(bin, ['--help'], { timeoutMs, shell: needsShell(bin) });
@@ -93,7 +93,7 @@ function parseJson(stdout: string): unknown {
 
 /**
  * `claude auth status --json` の形。必ずある loggedIn だけを見る（未ログインと API キーでは、ほかの項目が無い）。
- * 出力が空なら見ない（claude を起こせなかったのは形のずれではない）。
+ * 出力が空なら見ない（claude を起動できなかったのは形のずれではない）。
  */
 export function authStatusDrifts(stdout: string): Drift[] {
   if (stdout.trim() === '') return [];

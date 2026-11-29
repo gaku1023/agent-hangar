@@ -80,7 +80,7 @@ describe('NewSessionDialog（N2）', () => {
     expect(prompt().closest('.pc')).toHaveAttribute('data-hero', 'true');
     expect(prompt()).toHaveAttribute('placeholder', '何をしますか。/ でスキル、@ でファイル、画像やファイルはドロップ');
   });
-  it('名前の欄も詳細の畳みも無く、設定はチップの 1 行に並ぶ', () => {
+  it('名前の欄も詳細の折りたたみも無く、設定はチップの 1 行に並ぶ', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} /></ActionRoot>);
     expect(screen.queryByLabelText('名前（任意）')).toBeNull();
     expect(screen.queryByText(/^詳細/)).toBeNull();
@@ -217,7 +217,7 @@ describe('NewSessionDialog（N2）', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} projectId="p1" error="tmux が未検出" /></ActionRoot>);
     expect(screen.queryByRole('button', { name: '修復…' })).toBeNull();
   });
-  // クイックセッションの置き場は hangar が前もって信頼済みにするので、信頼確認の注意は出さない。
+  // クイックセッションの保存先は hangar が前もって信頼済みにするので、信頼確認の注意は出さない。
   it('クイックセッションでは信頼確認の注意を出さない', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} scratch /></ActionRoot>);
     expect(screen.queryByText(/信頼確認/)).toBeNull();
@@ -442,7 +442,7 @@ describe('NewSessionDialog の下書き（C1）', () => {
     unmount();
     expect(onAction).toHaveBeenCalledWith({ type: 'session.new.draft', name: 'なまえ', prompt: 'やって', attachments: [] });
   });
-  it('添付があると、本文の後に空行とパスを足して起動する。追加ディレクトリは画面では足さない（置き場はサーバーが足す）', () => {
+  it('添付があると、本文の後に空行とパスを足して起動する。追加ディレクトリは画面では足さない（保存先はサーバーが足す）', () => {
     const params = collectParams({ projectId: 'p1', draft: { name: '', prompt: '見て', attachments: [{ path: '/h/.agent-hangar/drops/1-0-a.png', name: 'a.png', size: 3 }] } });
     start();
     expect(params).toEqual([{ projectId: 'p1', prompt: '見て\n\n/h/.agent-hangar/drops/1-0-a.png' }]);
@@ -801,7 +801,7 @@ describe('NewSessionDialog から作って始める', () => {
     view.rerender(<ActionRoot onAction={(i) => out.push(i)}><NewSessionDialog {...base} picked={{ path: '/Users/me/thesis', n: 1 }} /></ActionRoot>);
     expect(screen.getByRole('dialog')).toHaveAccessibleName('ディレクトリを登録して開始');
     expect(chip('プロジェクト')).toHaveTextContent('thesis');
-    expect(screen.getByText(/新しいディレクトリの作成先の外のディレクトリです。この PC でのパスだけを保存します/)).toBeInTheDocument();
+    expect(screen.getByText(/新しいディレクトリの作成先の外部にあるディレクトリです。この PC でのパスだけを保存します/)).toBeInTheDocument();
     start();
     expect(out.find((i) => i.type === 'session.new.submit')).toEqual({ type: 'session.new.submit', params: {}, place: { kind: 'dir', path: '/Users/me/thesis' } });
   });
@@ -832,7 +832,7 @@ describe('NewSessionDialog から作って始める', () => {
     start();
     expect(out.filter((i) => i.type === 'session.new.submit')).toEqual([{ type: 'session.new.submit', params: {}, place: { kind: 'newDir', name: '価格', gitInit: true } }]);
   });
-  it('親フォルダがまだ届いていないときの仮の場所は、Windows では \\ で書く', () => {
+  it('親フォルダがまだ到着していないときの仮の場所は、Windows では \\ で書く', () => {
     setClientUserAgent(WINDOWS_UA);
     collect({ workspaceRoot: null });
     openList();
@@ -969,7 +969,7 @@ describe('NewSessionDialog のアカウントのチップ', () => {
     start();
     expect(params()).toEqual([{ projectId: 'p1', account: 'primary' }]);
   });
-  it('開いてから送るまでにいまのアカウントが変わっても、選んだとおりに起こす', () => {
+  it('開いてから送るまでにいまのアカウントが変わっても、選んだとおりに起動する', () => {
     const { params, rerender } = collect({ projectId: 'p1', accounts: accountsOf() });
     chooseAccount('会社', '大学');
     rerender({ projectId: 'p1', accounts: accountsOf([{}, {}], 'a1') });
@@ -1012,7 +1012,7 @@ describe('NewSessionDialog のアカウントのチップ', () => {
   });
 });
 
-// 0.6.1：登録済みのプロジェクトの下のフォルダと、他の PC から届いた同じプロジェクト（試作の 6 と 7 の A）。
+// 0.6.1：登録済みのプロジェクトの下のフォルダと、他の PC から到着した同じプロジェクト（試作の 6 と 7 の A）。
 describe('NewSessionDialog の選んだフォルダとプロジェクトの結び付き', () => {
   const ui = '/w/alpha/packages/ui';
   type Inspect = NonNullable<NewSessionProps['inspect']>;
@@ -1038,7 +1038,7 @@ describe('NewSessionDialog の選んだフォルダとプロジェクトの結�
     expect(screen.getByRole('dialog')).toHaveAccessibleName('新しいセッション');
     expect(chip('プロジェクト')).toHaveTextContent('alpha');
     expect(chip('プロジェクト')).toHaveTextContent('packages/ui');
-    expect(note()).toHaveTextContent('alpha の中のディレクトリのため、alpha のセッションとして packages/ui で開始します。');
+    expect(note()).toHaveTextContent('alpha 内のディレクトリのため、alpha のセッションとして packages/ui で開始します。');
     expect(screen.queryByText(/はまだプロジェクトではありません/)).toBeNull();
     start();
     expect(submits(out)).toEqual([{ type: 'session.new.submit', params: { projectId: 'p1', cwd: ui } }]);
@@ -1060,7 +1060,7 @@ describe('NewSessionDialog の選んだフォルダとプロジェクトの結�
     pickWith(ui, nested, { prefs: { p1: { model: 'opus' } } });
     expect(chip('モデル、opus')).toBeInTheDocument();
   });
-  it('他の PC から届いた同じリポジトリのプロジェクトがあれば、チップに「他の PC」を添え、理由と行き先を 1 行で言い、結び付けて始める', () => {
+  it('他の PC から到着した同じリポジトリのプロジェクトがあれば、チップに「他の PC」を添え、理由と行き先を 1 行で言い、結び付けて始める', () => {
     const link = ready('/w/notes-app', { link: { projectId: 'p7', name: 'notes-app', match: 'remote', remote: 'github.com/me/notes-app', deviceName: 'work-pc', previousPath: 'D:\\src\\notes-app' } });
     const { out } = pickWith('/w/notes-app', link, { dirs: [{ name: 'notes-app', path: '/w/notes-app' }] });
     expect(screen.getByRole('dialog')).toHaveAccessibleName('新しいセッション');
@@ -1229,7 +1229,7 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
     start();
     expect(params()).toEqual([{ projectId: 'p1', agent: 'opencode', mode: 'build', autoApprove: false, prepKey: expect.any(String) }]);
   });
-  it('一覧が届く前は、モードを載せない（opencode の既定に任せる）。届かなければチップの下で言う', async () => {
+  it('一覧が到着する前は、モードを載せない（opencode の既定に任せる）。到着しなければチップの下で言う', async () => {
     const view = collect({ projectId: 'p1', opencode: { options: { dir: '/w/alpha', status: 'loading', data: null } } });
     await toOpencode();
     expect(screen.getByText('opencode から一覧を取得しています…')).toBeInTheDocument();
@@ -1305,14 +1305,14 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
       delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate;
       delete (HTMLElement.prototype as unknown as { getAnimations?: unknown }).getAnimations;
     });
-    it('高さを 0 から伸ばして入り（growIn）、✕ で高さを畳んでから外れる（collapseOut）', async () => {
+    it('高さを 0 から伸ばして入り（growIn）、✕ で高さを折りたたんでから外れる（collapseOut）', async () => {
       collect({ projectId: 'p1', opencode: ready(), prefs: { p1: { agent: 'opencode', opencodeModel: 'opencode/gone-free' } } });
       const note = resetNote()!;
       expect(animations.filter((a) => a.el === note).map((a) => a.frames[0])).toEqual([expect.objectContaining({ height: '0px', opacity: 0 })]);
       fireEvent.click(within(note).getByRole('button', { name: '閉じる' }));
       const out = animations.filter((a) => a.el === note).at(-1)!;
       expect(out.frames.at(-1)).toMatchObject({ height: '0px', opacity: 0 });
-      // 畳み終わるまでは前の中身のまま残り、読み上げからは外す。
+      // 折りたたみ終わるまでは前の中身のまま残り、読み上げからは外す。
       expect(resetNote()).toBe(note);
       expect(note).toHaveAttribute('aria-hidden', 'true');
       await act(async () => { out.resolve(); await Promise.resolve(); await Promise.resolve(); });
@@ -1477,7 +1477,7 @@ describe('NewSessionDialog の起動前の準備（opencode のローカルの�
       delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate;
       delete (HTMLElement.prototype as unknown as { getAnimations?: unknown }).getAnimations;
     });
-    it('進みの箱は高さを 0 から伸ばして入り（growIn）、準備が済んだら畳んでから外れる（collapseOut）', async () => {
+    it('進みの箱は高さを 0 から伸ばして入り（growIn）、準備が済んだら折りたたんでから外れる（collapseOut）', async () => {
       const { rerender } = mount({ submitting: false, prep: null });
       rerender({ submitting: true, prep: prepView() });
       const el = box()!;
@@ -1690,7 +1690,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     choose('権限、フルアクセス', /^自動/);
     expect(screen.queryByText('確認なしでコマンドを実行します。信頼できるディレクトリでだけ使ってください。')).toBeNull();
   });
-  it('前回 Codex で起こしたプロジェクトは、Codex と前回のモデルと推論で開く', () => {
+  it('前回 Codex で起動したプロジェクトは、Codex と前回のモデルと推論で開く', () => {
     const { params, asked } = collect({ projectId: 'p1', codex: ready(), prefs: { p1: { agent: 'codex', codexModel: 'gpt-nomedium', codexEffort: 'low' } } });
     expect(names()).toEqual(['エージェント、Codex', 'プロジェクト', 'モデル、GPT NoMedium', '推論、low', '権限、自動', '設定を追加']);
     expect(asked()).toBe(1);
@@ -1702,7 +1702,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     expect(names()).toContain('モデル、デフォルト');
     expect(names()).toContain('推論、medium');
   });
-  it('一覧が届く前は、前回のモデルと推論をそのまま見せる', () => {
+  it('一覧が到着する前は、前回のモデルと推論をそのまま見せる', () => {
     collect({ projectId: 'p1', codex: { options: null }, prefs: { p1: { agent: 'codex', codexModel: 'gpt-nomedium', codexEffort: 'low' } } });
     expect(names()).toContain('モデル、gpt-nomedium');
     expect(names()).toContain('推論、low');
@@ -1714,7 +1714,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     collect({ projectId: 'p2', codex: ready(), prefs: { p1: { agent: 'codex' } } });
     expect(screen.getAllByRole('button', { name: 'エージェント、Claude Code' }).length).toBeGreaterThan(0);
   });
-  it('一覧が届かなければ、チップの下で言う', () => {
+  it('一覧が到着しなければ、チップの下で言う', () => {
     collect({ projectId: 'p1', codex: { options: { status: 'failed', data: null } }, prefs: { p1: { agent: 'codex' } } });
     expect(screen.getByText('codex から一覧を取得できませんでした。')).toBeInTheDocument();
   });
@@ -1759,7 +1759,7 @@ describe('NewSessionDialog の失敗の行の「エージェントで調査…�
     const accounts = { list: presentAccounts({ ...initialStore(), accounts: accountsFixture }, 0), currentId: 'primary' };
     render(<ActionRoot onAction={onAction}><NewSessionDialog {...base} projectId="p1" error="tmux が未検出" accounts={accounts} /></ActionRoot>);
     const button = within(screen.getByRole('alert')).getByRole('button', { name: 'エージェントで調査…' });
-    expect(button).toHaveAttribute('title', 'エラーの内容を入れた新しいセッションのダイアログを開きます。');
+    expect(button).toHaveAttribute('title', 'エラーの内容を入力した状態で、新しいセッションのダイアログを開きます。');
     fireEvent.click(button);
     expect(onAction).toHaveBeenCalledWith({ type: 'investigate.open', op: 'launch', message: 'tmux が未検出', agent: 'claude-code', accountId: 'primary' });
   });

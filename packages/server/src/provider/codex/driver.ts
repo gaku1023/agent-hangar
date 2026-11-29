@@ -15,9 +15,9 @@ import { codexAppServerConfig, codexFlagsOf, codexPermissionOf, HANGAR_MCP_NAME,
 
 /**
  * Codex の driver の起動の面（計画の B3a、docs/design.md「Codex の起動（ベータ）」）。
- * hangar の会話 1 つに app-server を 1 本起こし、TUI（tmux の中）を `--remote` でそれにつなぐ。
+ * hangar の会話 1 つに app-server を 1 本起動し、TUI（tmux の中）を `--remote` でそれにつなぐ。
  * 状態の面と許可・質問の面は B4、トランスクリプトの面は B5 が載せる。それまでは空の面を持つ（deps で差し替える）。
- * 再開（thread/resume）とフォーク（thread/fork）は同じ組み立てで app-server を起こし、既にある会話を開く（B3b）。
+ * 再開（thread/resume）とフォーク（thread/fork）は同じ組み立てで app-server を起動し、既にある会話を開く（B3b）。
  */
 
 export type CodexServeEvent = { type: 'up' | 'thread' | 'down'; sessionId: string; threadId?: string };
@@ -31,7 +31,7 @@ export type CodexServed = {
   token: string;
   /** hangar の接続。引き継いだ app-server は、必要になるまで持たない。 */
   rpc: CodexRpc | null;
-  /** スレッドの ID。初期プロンプトが無い会話は、TUI がつないで拾えるまで null。 */
+  /** スレッドの ID。初期プロンプトが無い会話は、TUI がつないで取得できるまで null。 */
   threadId: string | null;
 };
 
@@ -40,16 +40,16 @@ export type CodexDriverDeps = {
   bin: () => string | null;
   /** ログイン済みか（`codex login status`）。偽のときだけ、起動の前に断る（null は分からないので断らない）（run.agent.codex.loggedOut）。無ければ確かめない。 */
   loggedIn?: () => Promise<boolean | null>;
-  /** hangar の置き場（~/.agent-hangar）。app-server の記録と token のファイルを置く。 */
+  /** hangar のディレクトリ（~/.agent-hangar）。app-server の記録と token のファイルを置く。 */
   home: string;
   /** TUI へ持ち込まない変数（launch/env.ts の AGENT_RUN_DROPPED_ENV）。 */
   droppedEnv: readonly string[];
-  /** 知らせ。hangar の MCP がつながらなかった（mcp）、止められなかった（stop）、スレッドの ID を拾えなかった（thread）。どれも起動は止めない。 */
+  /** 知らせ。hangar の MCP がつながらなかった（mcp）、止められなかった（stop）、スレッドの ID を取得できなかった（thread）。どれも起動は止めない。 */
   report?: (what: 'mcp' | 'stop' | 'thread', e: unknown) => void;
   mcpWaitMs?: number;
   mcpPollMs?: number;
   requestTimeoutMs?: number;
-  /** 初期プロンプトが無いとき、TUI がつないで thread/started が届くのを待つ上限。 */
+  /** 初期プロンプトが無いとき、TUI がつないで thread/started が到着するのを待つ上限。 */
   threadWaitMs?: number;
   /** 止めるとき、動いているターンの interrupt を待つ上限と、SIGTERM から SIGKILL までの猶予。 */
   interruptMs?: number;
@@ -78,7 +78,7 @@ export type CodexDriver = AgentDriver & {
   onServe(cb: (e: CodexServeEvent) => void): () => void;
 };
 
-type Served = CodexServed & { server: AppServerProcess; turnId: string | null; offs: (() => void)[]; cancelWatch: (() => void) | null; /** 起こしたときに指定したモデル（使用量の記録用）。 */ model?: string; /** 起こしたときの CODEX_HOME（最初のアカウントは無し）。使用量をアカウントに結ぶ。 */ codexHome?: string };
+type Served = CodexServed & { server: AppServerProcess; turnId: string | null; offs: (() => void)[]; cancelWatch: (() => void) | null; /** 起動したときに指定したモデル（使用量の記録用）。 */ model?: string; /** 起動したときの CODEX_HOME（最初のアカウントは無し）。使用量をアカウントに結ぶ。 */ codexHome?: string };
 
 /** 上限までに終わらなければ、待つのをやめて true を返す（interrupt が返らなくても止める）。 */
 function withTimeout(p: Promise<boolean>, ms: number): Promise<boolean> {
@@ -142,7 +142,7 @@ export function createCodexDriver(deps: CodexDriverDeps): CodexDriver {
   }
 
   /**
-   * thread/resume。アーカイブ済みの会話（`codex archive` したもの、ほかの PC でアーカイブ済みの写しを置いたもの）は、実物が -32600 `session … is archived` で断る。
+   * thread/resume。アーカイブ済みの会話（`codex archive` したもの、ほかの PC でアーカイブ済みのコピーを置いたもの）は、実物が -32600 `session … is archived` で断る。
    * そのときは thread/unarchive で sessions/ へ戻してから 1 度だけ resume し直す（「この PC で再開」はアーカイブ済みの会話を戻して開く、計画の E2）。
    * ファイルを sessions/ へ動かすだけでは、codex の DB のアーカイブの印が残って断られる（0.164.0 で確かめた）。
    */
@@ -157,13 +157,13 @@ export function createCodexDriver(deps: CodexDriverDeps): CodexDriver {
   }
 
   async function materialize(mode: MaterializeMode, spec: LaunchSpec): Promise<{ providerSessionId: string; lateSessionId?: Promise<string> }> {
-    // ID の無い会話（最初の入力の前）は、app-server を起こす前に断る。
+    // ID の無い会話（最初の入力の前）は、app-server を起動する前に断る。
     if (mode.kind !== 'start' && mode.id.startsWith(PENDING_PREFIX)) throw noRolloutError();
     const bin = deps.bin();
     if (!bin) throw new Error('codex was not found');
-    // ログインしていない codex は、起こしてから落ちる。起こす前に分かる文で断る。
+    // ログインしていない codex は、起動してから落ちる。起動する前に分かる文で断る。
     if (deps.loggedIn && (await deps.loggedIn()) === false) throw loggedOutError();
-    // app-server を起こす前に、指定が通るかを確かめる（通らなければ何も起こさない）。
+    // app-server を起動する前に、指定が通るかを確かめる（通らなければ何も起動しない）。
     const perm = codexPermissionOf(spec.mode);
     // Claude Code の共有。追記の段は hangar の段の後ろに足し、thread/start の developerInstructions にも同じものが入る。
     const share = deps.share ? codexShareFor(spec, { share: deps.share, ...(deps.shareHome ? { homeDir: deps.shareHome } : {}) }) : null;
@@ -191,7 +191,7 @@ export function createCodexDriver(deps: CodexDriverDeps): CodexDriver {
     emit({ type: 'up', sessionId: s.sessionId });
     try {
       if (mode.kind !== 'start') {
-        // 既にある会話を開く。hangar の外で作られたものも同じ道である。cwd は、そのプロセスの最初の resume だけ上書きできる（E0）ので、起こしたてのここで渡す。
+        // 既にある会話を開く。hangar の外で作られたものも同じ道である。cwd は、そのプロセスの最初の resume だけ上書きできる（E0）ので、起動直後のここで渡す。
         const open = { cwd: spec.cwd, ...(spec.model?.trim() ? { model: spec.model.trim() } : {}), approvalPolicy: flags.approval, sandbox: flags.sandbox };
         const th = mode.kind === 'resume'
           ? await resumeUnarchiving(handle.rpc, mode.id, open)
@@ -220,13 +220,13 @@ export function createCodexDriver(deps: CodexDriverDeps): CodexDriver {
         record();
         trackLive(s, true);
         emit({ type: 'thread', sessionId: s.sessionId, threadId: s.threadId });
-        // MCP がつながる前に最初の入力を流すと、1 歩目の道具の目録に hangar の道具が載らない。
+        // MCP がつながる前に最初の入力を流すと、1 歩目のツールの一覧に hangar のツールが載らない。
         await waitForMcp(handle.rpc, s.threadId);
         await handle.rpc.turnStart({ threadId: s.threadId, input: [{ type: 'text', text: spec.prompt, text_elements: [] }], ...(spec.effort?.trim() ? { effort: spec.effort.trim() } : {}) });
         return { providerSessionId: s.threadId };
       }
-      // 初期プロンプトが無いときは、TUI を resume なしでつなぐ。つないだ時点で全接続へ届く thread/started から ID を拾う。
-      // 通知は TUI がつなぐ前に見張りを作らないと取り逃すので、TUI を起こす前（ここ）で作る。
+      // 初期プロンプトが無いときは、TUI を resume なしでつなぐ。つないだ時点で全接続へ到着する thread/started から ID を取得する。
+      // 通知は TUI がつなぐ前に監視を作らないと取り逃すので、TUI を起動する前（ここ）で作る。
       const watch = watchStartedThread(handle.rpc, { cwd: spec.cwd, timeoutMs: deps.threadWaitMs ?? 60_000 });
       s.cancelWatch = watch.cancel;
       const late = watch.promise.then((t) => {
@@ -250,7 +250,7 @@ export function createCodexDriver(deps: CodexDriverDeps): CodexDriver {
     }
   }
 
-  /** hangar を起こし直したとき、前の hangar が残した app-server を記録から引き継ぐ。接続は、止めるときまで開かない。 */
+  /** hangar を再起動たとき、前の hangar が残した app-server を記録から引き継ぐ。接続は、止めるときまで開かない。 */
   function reattach(target: { sessionId: string; providerSessionId: string; cwd: string }): boolean {
     const rec = registry.get(target.sessionId);
     if (!rec) return false;
@@ -344,7 +344,7 @@ export function createCodexDriver(deps: CodexDriverDeps): CodexDriver {
     // アカウントは CODEX_HOME で分ける。推論と権限の 3 段は持つ。フォークは driver が thread/fork まで持ち、RunManager.fork の materialize の道（B3c）で受ける。外の会話の引き取りは E 段。
     caps: { accounts: true, effort: true, permissionMode: true, remoteControl: false, fork: true, attachExternal: false, promptJump: false },
     launch: {
-      // TUI は hangar が起こした app-server につなぐ。run の pid は TUI の包みで、RunManager は包みの生死で TUI の終わりを見る。
+      // TUI は hangar が起動した app-server につなぐ。run の pid は TUI の包みで、RunManager は包みの生死で TUI の終わりを見る。
       servedByHangar: true,
       materialize,
       reattach,

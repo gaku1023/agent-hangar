@@ -3,7 +3,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { ServerEvent } from '@agent-hangar/shared';
 import { originAllowed, tokenFromRequest } from '../auth/request.ts';
 
-/** close フレームに応えない相手を待つ上限。これを過ぎたら接続を切る。 */
+/** close フレームに応えない接続先を待つ上限。これを過ぎたら接続を切る。 */
 const CLOSE_GRACE_MS = 500;
 /** 画面から受ける本文の大きさの上限（バイト）。 */
 const MAX_CLIENT_MESSAGE_BYTES = 16 * 1024;
@@ -18,7 +18,7 @@ export class EventHub {
   constructor(private readonly version: string) {}
 
   /**
-   * 画面から来た本文を受ける（ほかの PC の会話の見張りの peerChat.watch と peerChat.unwatch など）。
+   * 画面から来た本文を受ける（ほかの PC の会話の監視の peerChat.watch と peerChat.unwatch など）。
    * client は接続ごとの番号で、onClose に同じ番号が渡る。
    * handler が投げても、接続とサーバは続ける。
    */
@@ -32,7 +32,7 @@ export class EventHub {
 
   /** upgrade 要求のうち path が一致するものだけを受け、Origin とトークンで検査する。 */
   attach(server: http.Server, opts: { path: string; token: string; port: number }): void {
-    // 画面から来る本文は、見張りの開始と終了の知らせだけである。
+    // 画面から来る本文は、監視の開始と終了の知らせだけである。
     // 大きいものは受けずに接続を切る（1009）。
     this.wss = new WebSocketServer({ noServer: true, maxPayload: MAX_CLIENT_MESSAGE_BYTES });
     server.on('upgrade', (req, socket, head) => {
@@ -73,7 +73,7 @@ export class EventHub {
 
   /**
    * プロジェクトごとに、最後に送った project.upsert の本文。
-   * live が変わるたびに全プロジェクトを配り直す経路がある（server.ts の registry の見張りなど）。
+   * live が変わるたびに全プロジェクトを配り直す経路がある（server.ts の registry の監視など）。
    * 変わっていないものまで送ると、画面は 1 件ごとに描き直すので、まとめて数秒固まる（2026-11-10、5,000 セッションで 1 件 60〜90ms）。
    * 前に送ったものと同じなら送らない。
    * 後からつないだ画面は、つないだ直後に bootstrap を取り直すので、ここで送らなかった分も持っている。
@@ -93,7 +93,7 @@ export class EventHub {
 
   /**
    * 全員に close フレームを送り、閉じ終わるのを待つ。
-   * 応えない相手は CLOSE_GRACE_MS で terminate するので、止まったタブが終了を妨げない。
+   * 応答しない接続先は CLOSE_GRACE_MS で terminate するので、止まったタブが終了を妨げない。
    */
   close(): Promise<void> {
     const clients = [...this.clients];

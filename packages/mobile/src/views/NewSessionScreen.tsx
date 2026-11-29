@@ -74,7 +74,7 @@ const safeColor = (c: string): string | null => (COLOR.test(c) ? c : null);
 type Props = {
   /** 受信箱で読んだもの。PC ごとのプロジェクトとアカウント、生きている PC をここから読む。 */
   view: InboxView;
-  /** 候補の問い合わせと画像の置き場に使う。 */
+  /** 候補の問い合わせと画像の保存先に使う。 */
   pairing: Pairing;
   /**
    * 開いたときの、いちばん新しい世代のスマホ用の鍵。
@@ -92,7 +92,7 @@ type Props = {
 };
 
 /** 新しい会話の画面（B1 プロジェクト、C3 詳しい設定）。 */
-/** アカウントのチップの下の使用率。5 時間があれば 5 時間、5 時間の枠が無い（週だけが届いた）なら週。 */
+/** アカウントのチップの下の使用率。5 時間があれば 5 時間、5 時間の枠が無い（週だけが到着した）なら週。 */
 export function accountUsageSub(a: { fiveHour: number | null; sevenDay: number | null }): string | undefined {
   if (typeof a.fiveHour === 'number') return `5 時間 ${Math.round(a.fiveHour)}%`;
   if (typeof a.sevenDay === 'number') return `週 ${Math.round(a.sevenDay)}%`;
@@ -170,7 +170,7 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
   const canEffort = !pc || !!caps?.effort;
   const canExtras = !!pc && !!caps?.launchExtras;
   // opencode は、選んだ PC が caps.agents に opencode を載せているときだけ選べる。
-  // 載せていない PC（古い PC、opencode を無効にした PC）は依頼の agent を知らずに Claude を起こしてしまうので、段ごと出さず、依頼にも agent を入れない。
+  // 載せていない PC（古い PC、opencode を無効にした PC）は依頼の agent を知らずに Claude を起動してしまうので、段ごと出さず、依頼にも agent を入れない。
   const canOpencode = !!pc && !!caps?.agents?.includes('opencode');
   const oc = canOpencode && agentPicked === 'opencode';
   // Codex も同じ決まり。caps.agents に codex の無い PC には、段ごと出さず、依頼にも agent を入れない。
@@ -178,7 +178,7 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
   const cx = canCodex && agentPicked === 'codex';
   const effortSent = canEffort && !oc && !cx ? effort : '';
 
-  // opencode の選択肢は、opencode を選んでいる間だけ問い合わせる。PC は手元に持った一覧を答える（取りに行かない）。
+  // opencode の選択肢は、opencode を選んでいる間だけ問い合わせる。PC はローカルに持った一覧を答える（取りに行かない）。
   const ocKey = oc && pc ? `${pc}\n${sel && !sel.scratch ? sel.id : ''}` : null;
   const ocProject = sel && !sel.scratch ? sel.id : null;
   useEffect(() => {

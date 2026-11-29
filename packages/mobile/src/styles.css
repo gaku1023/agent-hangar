@@ -55,9 +55,9 @@ button, input, textarea { font: inherit; color: inherit; }
 #root { min-height: 100dvh; }
 .boot { min-height: 100dvh; }
 
-/* 出入りの形（PC の motionKit の fadeIn、growIn、collapseOut を CSS で写した）。
+/* 出入りの形（PC の motionKit の fadeIn、growIn、collapseOut を CSS でコピーした）。
    .fold は 1 行の箱で、grid の行の高さを 0fr と 1fr の間で動かして伸び縮みさせる。
-   行の間の空きは .fold-pad の内側に持ち、畳んだときに空きも一緒に消える。 */
+   行の間の空きは .fold-pad の内側に持ち、折りたたんだときに空きも一緒に消える。 */
 @keyframes m-fade { from { opacity: 0; } }
 @keyframes m-grow {
   from { grid-template-rows: 0fr; opacity: 0; filter: blur(var(--blur-in)); }
@@ -335,7 +335,7 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 a.ns-start { display: flex; align-items: center; justify-content: center; }
 .ls-err { display: flex; flex-direction: column; gap: 8px; }
 
-/* 初期プロンプトの欄（composer-proto の / 案 1、@ 案 1、画像 案 2）。欄の上に添付、下に道具の列。 */
+/* 初期プロンプトの欄（composer-proto の / 案 1、@ 案 1、画像 案 2）。欄の上に添付、下にツールバー。 */
 .vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; opacity: 0; }
 .cm-box { position: relative; background: var(--surface); border-radius: 16px; box-shadow: var(--surface-shadow), inset 0 0 0 1px var(--card-line); transition: box-shadow var(--dur-fast) var(--ease-out); }
 .cm-box.on { box-shadow: var(--surface-shadow), inset 0 0 0 2px var(--accent); }
@@ -467,7 +467,7 @@ button.set-it:active { background: var(--surface-2); }
 .set-saved.hide { opacity: 0; }
 
 /* ⓘ（views/Info.tsx）。押す的は 44px 四方、見た目の丸は 18px。
-   開いた説明は見出しのすぐ下に .fold で伸びて出て、畳んで消える。 */
+   開いた説明は見出しのすぐ下に .fold で伸びて出て、折りたたんで消える。 */
 .info-head { display: flex; align-items: center; margin-bottom: 10px; }
 .info-head > .set-h { margin: 0; }
 .info-btn { flex: none; width: 44px; height: 44px; margin: -10px -10px -10px -4px; border: 0; padding: 0; border-radius: 50%; background: none; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
@@ -497,7 +497,7 @@ button.set-it:active { background: var(--surface-2); }
 .set-danger-btn:disabled, .set-cancel-btn:disabled { opacity: 0.55; cursor: default; transform: none; }
 
 /* 会話のページ（入力待ちの行を押す、通知を押して開く）。設定のページと同じ横の入りで、右から出る。
-   届いた項目は riseIn（PC の motionKit と同じ）で軽く浮かせる。 */
+   受信した項目は riseIn（PC の motionKit と同じ）で軽く浮かせる。 */
 @keyframes m-rise {
   from { opacity: 0; transform: translateY(var(--rise)); filter: blur(var(--blur-in)); }
   20% { filter: blur(0.2px); }

@@ -76,7 +76,7 @@ const openAction = (r: SessionRowProps) => (r.jump ? { type: 'session.open' as c
 
 /**
  * いまのフォーカスを一覧が奪ってはいけないか。
- * 入力欄で打っている最中、ターミナルの中、ダイアログの中にあるフォーカスは、その持ち主のものである。
+ * 入力欄で打っている最中、ターミナルの中、ダイアログの中にあるフォーカスは、その所有者のものである。
  * モーダルのダイアログが開いているあいだも奪わない。
  * 起動時の未解決ダイアログのようにフォーカスがまだ body にあっても、裏の一覧が取ると j や Enter で裏の画面が動くからである。
  * ただし一覧そのものがそのダイアログの中にあるなら、それは奪うことにならない。
@@ -99,7 +99,7 @@ function holdsFocus(el: Element | null, host: HTMLElement | null): boolean {
  * id は一覧の器に付ける。Mediator の focus の効果が、この id で一覧を探す（runtime/focusSoon.ts の FOCUS_IDS）。
  * items を渡すと、行のあいだに検索の結果の組の見出しを挟む。見出しは行ではないので、カーソルとフォーカスは見出しを飛ばす。
  * badgeAction を渡すと、行のステータスがそのタブへ移るボタンになる（Home の ★）。
- * statusColumn が偽なら、状態の列（F1）を畳む。状態がどれも同じ一覧（Done のタブなど）で使う。動きの点は、列があればステータスの中に、無ければ行の頭に置く。
+ * statusColumn が偽なら、状態の列（F1）を折りたたむ。状態がどれも同じ一覧（Done のタブなど）で使う。動きの点は、列があればステータスの中に、無ければ行の頭に置く。
  */
 /** ミュートした会話の印（試作の L1）。未読の丸が出ない代わりに、右端にベルの斜線を置く。語は添えない。 */
 export function MutedMark(props: { label: string }) {
@@ -148,7 +148,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
     byKey.current = false;
   }, [cursorId]);
 
-  // 画面に入ったら一覧にフォーカスする。行が後から届く画面もあるので、初めて並んだときに一度だけ当てる。
+  // 画面に入ったら一覧にフォーカスする。行が後から到着する画面もあるので、初めて並んだときに一度だけ当てる。
   // 行はまだ選ばない。最初の j や ↓ で先頭の行に入る。
   const autoPending = useRef(!!props.autoFocus);
   const hasRows = rows.length > 0;
@@ -189,14 +189,14 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
   };
 
   // 一覧の中で最後にフォーカスを持っていた要素（裁定 2B）。
-  // 行が別の節へ移る、畳んだ節へ入る、タブから外れると、その行の DOM は消えるか並び替えで付け直され、フォーカスは body に落ちる。
+  // 行が別の節へ移る、折りたたんだ節へ入る、タブから外れると、その行の DOM は消えるか並び替えで付け直され、フォーカスは body に落ちる。
   // ダイアログを閉じたときも、開いた元の行が消えていれば Dialog はフォーカスを返せない。
-  // 一覧の打鍵は器が受けるので、body に落ちたままでは j・Enter・. が効かない。描き直しのたびに確かめて拾い直す。
+  // 一覧の打鍵は器が受けるので、body に落ちたままでは j・Enter・. が効かない。描き直しのたびに確かめて取得し直す。
   const lastInside = useRef<HTMLElement | null>(null);
   const onHostFocus = (e: ReactFocusEvent) => { lastInside.current = e.target as HTMLElement; };
   // 利用者が何も無いところを押してフォーカスを外したとき（行き先が無く、要素は残っている）は、奪い返さないよう忘れる。
-  // 一覧の外の欄（検索欄など）へ移ったときも忘れる。そこから先の blur は一覧の React の木の外で起き、ここへは届かないからである。
-  // モーダルのダイアログ（Paused の入力など）へ移ったときだけは覚えておき、閉じて body に落ちたら拾う。
+  // 一覧の外の欄（検索欄など）へ移ったときも忘れる。そこから先の blur は一覧の React の木の外で起き、ここへは到達しないからである。
+  // モーダルのダイアログ（Paused の入力など）へ移ったときだけは覚えておき、閉じて body に落ちたら再取得する。
   // 「⋯」のメニューの項目は portal で器の外に描くが、そのフォーカスは React の木を通って onHostFocus へ上がり、覚え直される。
   const onHostBlur = (e: ReactFocusEvent) => {
     const to = e.relatedTarget as Element | null;
@@ -231,7 +231,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
       case 'j': case 'ArrowDown': moveTo(Math.min(max, cursor + 1)); break;
       case 'k': case 'ArrowUp': moveTo(Math.max(0, cursor - 1)); break;
       case 'Enter': if (cur) emit(openAction(cur)); break;
-      // 子を持つ行は、→ で子の列を開き、← で畳む。
+      // 子を持つ行は、→ で子の列を開き、← で折りたたむ。
       case 'ArrowRight': case 'ArrowLeft': {
         const toggle = cur?.nest?.toggle;
         if (!cur || !toggle || toggle.open !== (e.key === 'ArrowLeft')) return;
@@ -305,7 +305,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
     </span>
   );
 
-  // 時刻の列（F1）。幅を決めて右に寄せ、行ごとに位置がずれないようにする。
+  // 時刻の列（F1）。幅を決めて右に揃え、行ごとに位置がずれないようにする。
   // Paused の行は戻る日を出す（その行にとって意味のある日だから）。今日と過ぎたものと、暦に無い日のものは塗る。
   // 時刻つきは時刻も出し、当日でも時刻の前は塗らない（塗るかどうかは presenters/row.ts の returnDue が決める）。
   // 日付なし（利用者が選んだもの）は塗らず、淡く「日付なし」と出す。
@@ -320,7 +320,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
 
   // 状態の列（F1）。状態の語（Active・Paused・Done・Archived）を同じ幅で置き、どの行も空にしない。
   // 状態の無い行は Active のステータスで、Claude の提案があればその提案を代わりに置く。状態と提案の両方を持つ行は無い（状態を正とし、提案は無いものとする。presenters/row.ts）。
-  // 動いている行は、ステータスの中の左に点を畳む（作業中は脈打つ、rows.css）。点はステータスの外の兄弟にし、ステータスがボタンでも点の読み上げを残す。止まった行には点を置かない。
+  // 動いている行は、ステータスの中の左に点を折りたたむ（作業中は脈打つ、rows.css）。点はステータスの外の兄弟にし、ステータスがボタンでも点の読み上げを残す。止まった行には点を置かない。
   const status = (r: SessionRowProps) => (
     <span className="row-status" data-live={r.live ?? undefined}>
       {r.live && <StatusDot status={r.live} aside={r.aside} reason={r.reason ?? null} />}

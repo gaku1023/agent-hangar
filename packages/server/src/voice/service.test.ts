@@ -74,7 +74,7 @@ describe('声のサービス', () => {
     expect(sent).toEqual([]);
   });
 
-  it('補助は always のとき起こし、off のときは hold が来るまで起こさない', () => {
+  it('補助は always のとき起動し、off のときは hold が来るまで起動しない', () => {
     voice = voiceOf({ mode: 'always' });
     make();
     expect(helper.started).toBe(1);
@@ -349,7 +349,7 @@ describe('声のサービス', () => {
     expect(broadcasts.some((e) => (e as { type: string }).type === 'voice.state')).toBe(true);
   });
 
-  it('形の合わない出来事が届いても投げず、ログに出して続ける', async () => {
+  it('形の合わない出来事が到着しても投げず、ログに出して続ける', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const svc = make();
     expect(() => helper.emit('event', { ev: 'micUsers' })).not.toThrow();

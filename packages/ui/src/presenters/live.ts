@@ -70,7 +70,7 @@ const TONE_ORDER = { error: 0, running: 1, done: 2 } as const;
 
 /* ---- 現在のカード（セッション画面の右の欄の上、目次の上） ---- */
 
-/** カードに並べるツール呼び出し 1 つ。name は道具の名前（固有名詞なのでそのまま）、arg は引数の短い形。 */
+/** カードに並べるツール呼び出し 1 つ。name はツールの名前（固有名詞なのでそのまま）、arg は引数の短い形。 */
 export type CardStep = { key: string; name: string; arg: string; mark: 'done' | 'now' | 'fail' | 'wait' };
 /** サブエージェント 1 本。stateLabel は状態の語（実行中、完了、失敗）。 */
 export type CardLane = LaneProps & { stateLabel: string };
@@ -82,7 +82,7 @@ export type CardLane = LaneProps & { stateLabel: string };
 export type CardIntent = { kind: 'said'; text: string; label: string; title: string; stale: boolean } | { kind: 'request'; text: string; label: string } | { kind: 'none'; text: string };
 /**
  * 止まっている理由の欄（試作 stop-reason-proto の N1）。問いと同じ場所に置く。
- * permission は許可待ちで、command は命令の全文（折り返す）、why は Claude の説明、hint は答え方。中身が届いていなければ command と why は null で、hint がその旨を言う。
+ * permission は許可待ちで、command は命令の全文（折り返す）、why は Claude の説明、hint は答え方。中身が到着していなければ command と why は null で、hint がその旨を言う。
  * limit は使用制限で、at はリセットの時刻と残り、meter は枠の時間のうち過ぎた割合（0 から 100、枠の長さが分からなければ null）、hint は自動で続くか。
  * reset はリセット済みで、続きを指示するよう言う。
  */
@@ -93,7 +93,7 @@ export type NowStop =
 /**
  * opencode の会話の使用量（試作の C1）。カードの下に、コンテキストの使用率の細いバーと、トークン・コスト・モデルのチップを置く。
  * percent はバーの幅（0 から 100 に収めたもの）で、上限が分からなければ null でバーを出さない。percentLabel はバーの右の数。
- * chips はチップの語（「13.6k トークン」「$0.00」「lmstudio/qwen3.8-27b」）で、届いていない値のチップは持たない。
+ * chips はチップの語（「13.6k トークン」「$0.00」「lmstudio/qwen3.8-27b」）で、到着していない値のチップは持たない。
  * Claude の会話は、使用量をヘッダ（5 時間・週）と見出しの (i) に出すので、ここは null である。
  */
 export type NowUsage = { percent: number | null; percentLabel: string; chips: string[] };
@@ -139,7 +139,7 @@ export type CardInput = LiveInput & {
   agent?: AgentKind;
   /** opencode の使用量の素（SessionStatsDto の contextPercent、contextTokens、costUsd、model）。Claude では使わない。 */
   usage?: { contextPercent: number | null; contextTokens: number | null; costUsd: number | null; model: string | null } | null;
-  /** 会話の最初の依頼（SessionDto.firstPrompt）。opencode で本文がまだ届かない最初のターンに、意図の代わりに出す。 */
+  /** 会話の最初の依頼（SessionDto.firstPrompt）。opencode で本文がまだ到着しない最初のターンに、意図の代わりに出す。 */
   firstPrompt?: string | null;
   /** 今のターンが会話の最初のターンか。opencode で意図が無いときの見出し（「初期プロンプト」か「プロンプト · 時刻」）を分ける。 */
   firstTurn?: boolean;
@@ -174,7 +174,7 @@ function turnFilter(i: LiveInput): (e: TranscriptEvent) => boolean {
   return (e) => e.seq >= i.turnFrom || (typeof e.ts === 'number' && e.ts >= headTs);
 }
 
-/** 今のターンの、メイン会話の手（サブエージェントの起こしと hangar 自身の MCP を除く）。 */
+/** 今のターンの、メイン会話の手（サブエージェントの起動しと hangar 自身の MCP を除く）。 */
 function turnCalls(i: LiveInput, opts: { agents: boolean } = { agents: false }): Call[] {
   const inTurn = turnFilter(i);
   return i.events.filter((e): e is Call => isCall(e) && inTurn(e) && (opts.agents || !AGENT_TOOLS.has(e.name)) && !OWN_MCP.test(e.name));
@@ -202,8 +202,8 @@ function turnElapsed(i: LiveInput, t: Translate): string | null {
 function stopState(i: CardInput, t: Translate): Pick<NowCardProps, 'tone' | 'state' | 'sub' | 'detail' | 'question' | 'stop'> | null {
   if (i.reason === 'permission') {
     const p = i.permission ?? null;
-    // opencode の許可は道具の名前（shell など）を「許可を待っています · shell」の見出しにする（HANDOFF の 4 節）。
-    // フォルダの信頼の確認は道具の名前を見せず、「フォルダの信頼」を見出しにする。
+    // opencode の許可はツールの名前（shell など）を「許可を待っています · shell」の見出しにする（HANDOFF の 4 節）。
+    // フォルダの信頼の確認はツールの名前を見せず、「フォルダの信頼」を見出しにする。
     const head = p?.tool === FOLDER_TRUST_TOOL ? permissionToolLabel(t, p.tool) : AGENT_TEXT[i.agent ?? DEFAULT_AGENT_KIND].permissionHead(t, p ? p.tool : null);
     const stop: NowStop = p
       ? { kind: 'permission', head, command: p.input || null, why: p.description, hint: t('stop.card.permissionHint') }
@@ -256,7 +256,7 @@ function plainState(i: CardInput, t: Translate, results: ResultMap): Pick<NowCar
   const running = (i.digest?.agents ?? []).filter((a) => a.state === 'running').length;
   if (i.live === 'busy' || running > 0) {
     // サブエージェントの transcript を開いている間は、呼び出しの数も経過もメイン会話のものではないので出さない。
-    // 「ツール呼び出し n 回」はメイン会話の呼び出しの数。Agent の起こしは数え、hangar 自身の MCP は数えない。経過は今のターンの頭から。
+    // 「ツール呼び出し n 回」はメイン会話の呼び出しの数。Agent の起動は数え、hangar 自身の MCP は数えない。経過は今のターンの頭から。
     const n = turnCalls(i, { agents: true }).length + (i.droppedCalls ?? 0);
     const time = turnElapsed(i, t);
     const sub = i.viewingAgent ? '' : time === null ? t('session.strip.progressNoTime', { n }) : t('session.strip.progress', { n, time });
@@ -298,7 +298,7 @@ function turnRequest(i: LiveInput, t: Translate): { text: string; ts: number | u
 /**
  * opencode の意図。このターンの意図があれば「opencode の意図 · 時刻」で出し、無ければ依頼を出す（決定 6。モデルが MCP を呼ばなくても困らない作り）。
  * 依頼は、最初のターンなら「初期プロンプト」、2 ターン目からは「プロンプト · 時刻」の見出しにする。
- * 最初のターンで本文がまだ届いていなければ、会話の最初の依頼（firstPrompt）を出す。
+ * 最初のターンで本文がまだ到着していなければ、会話の最初の依頼（firstPrompt）を出す。
  */
 function opencodeIntent(i: CardInput, t: Translate): CardIntent {
   const it = i.digest?.intent;
@@ -314,7 +314,7 @@ function opencodeIntent(i: CardInput, t: Translate): CardIntent {
   return { kind: 'none', text: '' };
 }
 
-/** opencode の使用量の欄。届いた値だけをチップにし、何も無ければ null（欄ごと出さない）。 */
+/** opencode の使用量の欄。到着した値だけをチップにし、何も無ければ null（欄ごと出さない）。 */
 function stripUsage(i: CardInput, t: Translate): NowUsage | null {
   const u = i.usage;
   if (!AGENT_UI_CAPS[i.agent ?? DEFAULT_AGENT_KIND].usagePanel || !u) return null;
@@ -330,8 +330,8 @@ function stripUsage(i: CardInput, t: Translate): NowUsage | null {
 function stripIntent(i: CardInput, t: Translate): CardIntent {
   if (!AGENT_UI_CAPS[i.agent ?? DEFAULT_AGENT_KIND].digestIntent) return opencodeIntent(i, t);
   const it = i.digest?.intent;
-  // 意図を送らない設定では、Claude は意図を書かない。「まだ意図が届いていません」は出さず、利用者の依頼の冒頭を出す（1f）。
-  // 切る前に起こした run がこのターンの意図を書いていれば、そちらを先に出す。
+  // 意図を送らない設定では、Claude は意図を書かない。「まだ意図が到着していません」は出さず、利用者の依頼の冒頭を出す（1f）。
+  // 切る前に起動した run がこのターンの意図を書いていれば、そちらを先に出す。
   if (i.liveHints === false && !it?.inThisTurn) {
     const r = turnRequest(i, t);
     if (!r) return { kind: 'none', text: '' };

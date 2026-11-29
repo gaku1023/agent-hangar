@@ -1,5 +1,5 @@
-// 実機（Claude Code 2.1.319、psmux 3.4.0、Windows）の capture-pane -p から、許可の確認とその周りだけを切り出した見本。
-// ファイルの道具（Edit、Write、NotebookEdit、Read）の確認は、題（Edit file など）、パス、罫線に挟まれた差分、問いの順に出る。
+// 実機（Claude Code 2.1.319、psmux 3.4.0、Windows）の capture-pane -p から、許可の確認とその周りだけを切り出したサンプル。
+// ファイルのツール（Edit、Write、NotebookEdit、Read）の確認は、題（Edit file など）、パス、罫線に挟まれた差分、問いの順に出る。
 // 利用者名と作業の場所は、C:\Users\dev\work に置き換えた。
 
 export type FileDialogFixture = { name: string; screen: string };

@@ -122,7 +122,7 @@ async function setup(o: Partial<World> & { deps?: Partial<PeerChatHostDeps> } = 
   const host = createPeerChatHost(deps);
   cleanups.push(() => host.dispose());
   let seq = 0;
-  /** 封じた頼みを呼び鈴の枠で渡し、答えを開いて返す。 */
+  /** 封じた頼みを常時接続の枠で渡し、答えを開いて返す。 */
   async function ask(op: PeerChatOp, over: { from?: string; expiresAt?: number; sessionId?: string; id?: string } = {}): Promise<PeerChatReply> {
     const r = await askRaw(op, over);
     if (!r) throw new Error('no reply');
@@ -175,7 +175,7 @@ describe('PeerChatHost: 入口と断り', () => {
     expect(await s.host.handle({ t: 'chat', id: 'x', from: 'pc-b', epoch: 1, sealed: 'x.y' })).toBeNull();
   });
 
-  it('期限切れは expired で断り、何もしない（預かりも入力も無い）', async () => {
+  it('期限切れは expired で断り、何もしない（キューも入力も無い）', async () => {
     const s = await setup();
     const r = await s.ask(send('late'), { expiresAt: Date.now() - 1 });
     expect(r).toEqual({ ok: false, reason: 'expired' });
@@ -195,7 +195,7 @@ describe('PeerChatHost: 入口と断り', () => {
     const s = await setup({ acceptFromPeers: false });
     const sending: PeerChatOp[] = [send('x'), { t: 'answer', askId: 'a', keys: ['1'] }, { t: 'interrupt' }, { t: 'resume-send', text: 'x', images: [] }];
     for (const op of sending) expect(await s.ask(op)).toEqual({ ok: false, reason: 'refused-by-setting' });
-    // 取り消しは、送った文を取り戻すだけなので、設定が切れていても断らない（ここでは預かりが無いので queue-expired）。
+    // 取り消しは、送った文を取り戻すだけなので、設定が切れていても断らない（ここではキューが無いので queue-expired）。
     expect(await s.ask({ t: 'cancel', queueId: 'q' })).toEqual({ ok: false, reason: 'queue-expired' });
     expect((await s.ask(tailOp())).ok).toBe(true);
     expect(await s.ask({ t: 'files', query: 'a' })).toEqual({ ok: true, files: [{ path: '/proj:a', changed: false }] });
@@ -296,7 +296,7 @@ describe('PeerChatHost: 古い分と目次', () => {
     expect(f.ok && f.older?.items.map((i) => i.text)).toEqual(['b', 'y']);
   });
 
-  it('持ち主でない PC では読ませない（session-unknown）', async () => {
+  it('所有者でない PC では読ませない（session-unknown）', async () => {
     const s = await setup({ session: idleSession({ lock: true } as never) });
     expect(await s.ask({ t: 'turns' })).toEqual({ ok: false, reason: 'session-unknown' });
     expect(await s.ask({ t: 'older', before: 'x' })).toEqual({ ok: false, reason: 'session-unknown' });
@@ -333,8 +333,8 @@ describe('PeerChatHost: 起動ごとの印', () => {
   });
 });
 
-describe('PeerChatHost: send と預かり', () => {
-  it('作業中の send は預かり、止まって入力欄が空なら渡す。渡した文に送り主が付く', async () => {
+describe('PeerChatHost: send とキュー', () => {
+  it('作業中の send はキューに入れ、止まって入力欄が空なら渡す。渡した文に送り主が付く', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     s.w.pane.plain = RUNNING_SCREEN;
     const r = await s.ask(send('from the mac'));
@@ -344,7 +344,7 @@ describe('PeerChatHost: send と預かり', () => {
     const queued = s.state(await s.ask(tailOp())).queued;
     expect(queued).toMatchObject([{ queueId: (r as { queueId: string }).queueId, from: { deviceId: 'pc-b', deviceName: 'Mac' }, text: 'from the mac', images: 0, state: 'waiting' }]);
     expect(s.w.events.at(-1)).toMatchObject({ type: 'peerChat.queue', sessionId: 's1' });
-    // 画面を開き直したときの最初の状態（bootstrap）は、同じ預かりを会話の id ごとに返す。
+    // 画面を開き直したときの最初の状態（bootstrap）は、同じキューを会話の id ごとに返す。
     expect(s.host.queued()).toMatchObject({ s1: [{ text: 'from the mac', from: { deviceName: 'Mac' } }] });
     // ターンが止まる。
     s.w.session!.live = 'idle';
@@ -362,7 +362,7 @@ describe('PeerChatHost: send と預かり', () => {
     expect(st.items.filter((i) => i.kind === 'user').map((i) => [i.text, i.from?.deviceName])).toEqual([['first', undefined], ['from the mac', 'Mac']]);
   });
 
-  it('止まって入力欄が空なら、すぐ渡す（預かりを通る）', async () => {
+  it('止まって入力欄が空なら、すぐ渡す（キューを通る）', async () => {
     const s = await setup();
     const r = await s.ask(send('now'));
     expect(r.ok).toBe(true);
@@ -411,7 +411,7 @@ describe('PeerChatHost: send と預かり', () => {
     expect(await s.ask({ t: 'cancel', queueId: r.queueId })).toEqual({ ok: false, reason: 'queue-expired' });
   });
 
-  it('設定を切ったら、預かっていた文は渡さずに捨て、送り主の state.gone に載せる（止まって空いていても渡さない）', async () => {
+  it('設定を切ったら、キューに入れていた文は渡さずに捨て、送り主の state.gone に載せる（止まって空いていても渡さない）', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     const r = (await s.ask(send('queued before off'))) as { ok: true; queueId: string };
     s.w.acceptFromPeers = false;
@@ -437,14 +437,14 @@ describe('PeerChatHost: send と預かり', () => {
     expect(s.state(await s.ask(tailOp())).gone).toEqual([{ queueId: r.queueId, reason: 'queue-expired' }]);
   });
 
-  it('設定が切れていても、送り主は預かりを取り消せる（文が戻る）', async () => {
+  it('設定が切れていても、送り主はキューを取り消せる（文が戻る）', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }), deps: { queue: { pollMs: 60_000, settleMs: 20 } } });
     const r = (await s.ask(send('mine'))) as { ok: true; queueId: string };
     s.w.acceptFromPeers = false;
     expect(await s.ask({ t: 'cancel', queueId: r.queueId })).toEqual({ ok: true });
   });
 
-  it('預かりが上限なら rate', async () => {
+  it('キューが上限なら rate', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     for (let i = 0; i < 20; i++) expect((await s.ask(send(`m${i}`))).ok).toBe(true);
     expect(await s.ask(send('one more'))).toEqual({ ok: false, reason: 'rate' });
@@ -455,7 +455,7 @@ describe('PeerChatHost: send と預かり', () => {
     expect(await s.ask(send('x'))).toEqual({ ok: false, reason: 'session-unknown' });
   });
 
-  it('会話が消えたら預かりを捨て、送り主に session-unknown を載せる', async () => {
+  it('会話が消えたらキューを捨て、送り主に session-unknown を載せる', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     const r = (await s.ask(send('x'))) as { ok: true; queueId: string };
     s.host.dropSession('s1');
@@ -479,7 +479,7 @@ describe('PeerChatHost: send と預かり', () => {
     expect(Array.from(fs.readFileSync(path.join(s.dropsDir, files[0]!)))).toEqual([1, 2, 3]);
   });
 
-  it('画像が取れなければ、何も預からずに断る', async () => {
+  it('画像が取れなければ、何もキューに入れずに断る', async () => {
     const s = await setup();
     const r = await s.ask(send('see', [{ n: 0, mime: 'image/png', bytes: 3 }]));
     expect(r).toEqual({ ok: false, reason: 'expired' });
@@ -506,7 +506,7 @@ describe('PeerChatHost: send と預かり', () => {
     expect(s.w.sent).toEqual([text]);
   });
 
-  it('預かりに入れた画像は、預かりの ID で結び付く（別の文の画像を取り違えない）', async () => {
+  it('キューに入れた画像は、キューの ID で結び付く（別の文の画像を取り違えない）', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     const route = (id: string) => ({ requestId: id, from: 'pc-b', to: 'pc-a' });
     s.w.blobs.set('a1/0', await sealPeerChatBlob(s.ring, route('a1'), 0, new Uint8Array([1])));
@@ -575,7 +575,7 @@ describe('PeerChatHost: 再送と想定外の失敗', () => {
     expect(s.w.sent).toHaveLength(1);
   });
 
-  it('忙しい会話の見張りを 3 つ（1 分に 90 回、ここでは 1 分に 180 回）続けても、覚えの上限で rate にならない', async () => {
+  it('忙しい会話の監視を 3 つ（1 分に 90 回、ここでは 1 分に 180 回）続けても、覚えの上限で rate にならない', async () => {
     const s = await setup();
     const reasons = new Set<string>();
     for (let i = 0; i < 300; i++) {
@@ -702,12 +702,12 @@ describe('PeerChatHost: answer と interrupt', () => {
     const answered = st.items.find((i) => i.ask?.askId === ask.askId);
     expect(answered?.uuid).toBe(askItemUuid);
     expect(answered?.ask?.answered).toMatchObject({ by: { deviceId: 'pc-b', deviceName: 'Mac' }, label: 'Yes' });
-    // 答えた記録は cursor を動かさず、待っていた tail を空振りで起こし続けない。
+    // 答えた記録は cursor を動かさず、待っていた tail を空振りで再開させ続けない。
     const again = s.state(await s.ask(tailOp(st.cursor, 120)));
     expect(again.items.filter((i) => !i.ask)).toEqual([]);
   });
 
-  it('ファイルの道具の確認（Edit）も、hook の絶対パスと cwd で相対の画面のパスを突き合わせて答える', async () => {
+  it('ファイルのツールの確認（Edit）も、hook の絶対パスと cwd で相対の画面のパスを突き合わせて答える', async () => {
     const cwd = 'C:\\Users\\dev\\work\\proj';
     const s = await setup({ session: idleSession({ cwd, live: 'waiting', waitingFor: 'permission', permission: { tool: 'Edit', input: `${cwd}\\sub\\m.txt`, description: null } }) });
     s.w.pane.plain = EDIT_SUBDIR;
@@ -718,7 +718,7 @@ describe('PeerChatHost: answer と interrupt', () => {
     expect(s.w.pane.events).toEqual(['text:1']);
   });
 
-  it('ファイルの道具の確認で、hook のパスと画面のパスが違えば、何も打たずに断る', async () => {
+  it('ファイルのツールの確認で、hook のパスと画面のパスが違えば、何も打たずに断る', async () => {
     const cwd = 'C:\\Users\\dev\\work\\proj';
     const s = await setup({ session: idleSession({ cwd, live: 'waiting', waitingFor: 'permission', permission: { tool: 'Edit', input: `${cwd}\\sub\\other.txt`, description: null } }) });
     s.w.pane.plain = EDIT_SUBDIR;
@@ -799,7 +799,7 @@ describe('PeerChatHost: answer と interrupt', () => {
       expect(s.w.pane.events).toEqual([]);
     });
 
-    it('同じ命令の 2 枚目が出る前に 1 枚目が手元で答えられたとき、1 枚目の askId の答えは 2 枚目に入らない', async () => {
+    it('同じ命令の 2 枚目が出る前に 1 枚目がこの PC で答えられたとき、1 枚目の askId の答えは 2 枚目に入らない', async () => {
       const { s, ask } = await withPermission();
       const first = s.state(await s.ask(tailOp()));
       // 1 枚目の tool_use と結果、同じ命令の 2 回目の tool_use が、観察の間に載る（登録はずっと waiting のまま）。
@@ -820,7 +820,7 @@ describe('PeerChatHost: answer と interrupt', () => {
     expect(s.w.pane.events).toEqual([]);
   });
 
-  it('画面の確認が替わっていたら（人が手元で先に答えた）打たずに断る', async () => {
+  it('画面の確認が替わっていたら（人がこの PC で先に答えた）打たずに断る', async () => {
     const { s, ask } = await withPermission();
     // 登録はまだ waiting のまま、画面だけが閉じた。
     s.w.pane.plain = RUNNING_SCREEN;
@@ -829,10 +829,10 @@ describe('PeerChatHost: answer と interrupt', () => {
     expect(s.w.pane.events).toEqual([]);
   });
 
-  it('この PC の手元で確認に答えたら、確認を「この PC で答えた」記録にして閉じ、遅れて来た答えは already-answered', async () => {
+  it('この PC で確認に答えたら、確認を「この PC で答えた」記録にして閉じ、遅れて来た答えは already-answered', async () => {
     const { s, ask, askItemUuid } = await withPermission();
     const before = s.state(await s.ask(tailOp()));
-    // 手元の画面で人が答えた（登録も動き出す）。
+    // この PC の画面で人が答えた（登録も動き出す）。
     s.w.pane.plain = RUNNING_SCREEN;
     s.w.session!.live = 'busy';
     s.host.poke('s1');
@@ -899,7 +899,7 @@ describe('PeerChatHost: 裏の作業の間と、中断して渡す', () => {
     expect(s.w.sent).toEqual(['now please']);
   });
 
-  it('ほかの PC の預かりの rush は断り、Escape も打たない', async () => {
+  it('ほかの PC のキューの rush は断り、Escape も打たない', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     s.w.pane.plain = RUNNING_SCREEN;
     const r = await s.ask(send('mine'));
@@ -933,7 +933,7 @@ describe('PeerChatHost: resume-send', () => {
     expect(s.w.sent).toEqual(['wake up']);
   });
 
-  it('再開に失敗したら resume-failed で、何も預からない', async () => {
+  it('再開に失敗したら resume-failed で、何もキューに入れない', async () => {
     const s = await setup({ run: null, session: idleSession({ live: null }), resumeFails: true });
     expect(await s.ask({ t: 'resume-send', text: 'x', images: [] })).toEqual({ ok: false, reason: 'resume-failed' });
     expect(s.state(await s.ask(tailOp())).queued).toEqual([]);
@@ -954,7 +954,7 @@ describe('PeerChatHost: resume-send', () => {
     expect(fs.readdirSync(s.dropsDir)).toEqual([]);
   });
 
-  it('頼み主の待ち（waitMs）を過ぎたら、expired で断り、あとで画面が現れても預からない（二重に渡さない）', async () => {
+  it('頼み主の待ち（waitMs）を過ぎたら、expired で断り、あとで画面が現れてもキューに入れない（二重に渡さない）', async () => {
     const s = await setup({
       run: null,
       session: idleSession({ live: null }),
@@ -974,7 +974,7 @@ describe('PeerChatHost: resume-send', () => {
     expect(s.state(await s.ask(tailOp())).queued).toEqual([]);
   });
 
-  it('画像の取り込みが待ちを過ぎたら、expired で断り、預からず、置いた画像も残さない', async () => {
+  it('画像の取り込みが待ちを過ぎたら、expired で断り、キューに入れず、置いた画像も残さない', async () => {
     const s = await setup({ deps: { fetchBlob: async () => { await new Promise((res) => setTimeout(res, 250)); return sealed; } } });
     const sealed = await sealPeerChatBlob(s.ring, { requestId: 'slow', from: 'pc-b', to: 'pc-a' }, 0, new Uint8Array([1, 2, 3]));
     const r = await s.ask({ t: 'send', text: 'slow image', images: [{ n: 0, mime: 'image/png', bytes: 3 }], waitMs: 100 }, { id: 'slow' });
@@ -985,7 +985,7 @@ describe('PeerChatHost: resume-send', () => {
     expect(fs.readdirSync(s.dropsDir)).toEqual([]);
   });
 
-  it('待ちの中で済めば（waitMs 内）、これまでどおり預かる', async () => {
+  it('待ちの中で済めば（waitMs 内）、これまでどおりキューに入れる', async () => {
     const s = await setup({ run: null, session: idleSession({ live: null }) });
     expect((await s.ask({ t: 'resume-send', text: 'in time', images: [], waitMs: 5000 })).ok).toBe(true);
     await settle(() => s.w.sent.length === 1);
@@ -1007,7 +1007,7 @@ describe('PeerChatHost: switch-account', () => {
     expect(got).toEqual([['s1', '会社']]);
   });
 
-  it('付け替えの断り（無い名前、ログインしていない、起こせない）をそのまま返す', async () => {
+  it('付け替えの断り（無い名前、ログインしていない、起動できない）をそのまま返す', async () => {
     for (const reason of ['account-unavailable', 'resume-failed'] as const) {
       const s = await setup({ deps: { switchAccount: async () => reason } });
       expect(await s.ask({ t: 'switch-account', account: 'x' })).toEqual({ ok: false, reason });
@@ -1035,7 +1035,7 @@ describe('PeerChatHost: switch-account', () => {
 });
 
 describe('PeerChatHost: 答えの大きさ', () => {
-  it('大きな預かりと本文があっても、封じられる大きさに収める', async () => {
+  it('大きなキューと本文があっても、封じられる大きさに収める', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }), lines: Array.from({ length: 300 }, (_, i) => asstLine(`line ${i} ${'x'.repeat(3000)}`)) });
     for (let i = 0; i < 20; i++) await s.ask(send('q'.repeat(30_000)), { from: 'pc-b' });
     const r = await s.ask(tailOp());
@@ -1125,7 +1125,7 @@ describe('PeerChatHost: 送り主ごとの入り切り（スマホと PC）', ()
     expect(delivered).toMatchObject({ from: { deviceId: 'phone-1', deviceName: 'iPhone' } });
   });
 
-  it('預かりの途中でスマホだけ切ると、スマホの文は捨て、PC の文は渡す', async () => {
+  it('キューの途中でスマホだけ切ると、スマホの文は捨て、PC の文は渡す', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     const phone = (await s.askPhone(send('phone queued'))) as { ok: true; queueId: string };
     expect(phone.ok).toBe(true);
@@ -1234,7 +1234,7 @@ describe.each([
     expect(await s.ask({ t: 'switch-account', account: 'work' })).toEqual({ ok: false, reason: 'account-unavailable' });
   });
 
-  it('持ち主でない PC は、Claude と同じく session-unknown で断る', async () => {
+  it('所有者でない PC は、Claude と同じく session-unknown で断る', async () => {
     const s = await setup({ session: agentSession({ lock: true }) });
     expect(await s.ask(send('x'))).toEqual({ ok: false, reason: 'session-unknown' });
     expect(await s.host.rush('s1')).toEqual({ ok: false, reason: 'session-unknown' });
@@ -1252,7 +1252,7 @@ describe.each([
 });
 
 describe('PeerChatHost: Claude の commands と作業中の Codex', () => {
-  it('Codex の作業中（入力欄は出ている）でも、busy の間は預かる', async () => {
+  it('Codex の作業中（入力欄は出ている）でも、busy の間はキューに入れる', async () => {
     const s = await setup({ session: idleSession({ provider: 'codex', live: 'busy' }) });
     s.w.pane.styled = CODEX_WORKING;
     await s.ask(send('queued'));
@@ -1323,7 +1323,7 @@ describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の確認（API 
     expect(a.port.calls.length).toBe(1);
   });
 
-  it('手元の口（local）も同じ確認と答えの道を通る', async () => {
+  it('この PC の口（local）も同じ確認と答えの道を通る', async () => {
     const a = await agentSetup(provider, permAsk(provider));
     const ask = a.s.host.local.currentAsk('s1')!;
     expect(ask.askId).toBe(toPeerChatAsk(permAsk(provider), {}).askId);

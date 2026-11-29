@@ -1,7 +1,7 @@
 import type { PeerChatAsk } from '@agent-hangar/shared';
 
 /**
- * この PC の会話の確認の変化を拾い、画面へ session.ask を流す。
+ * この PC の会話の確認の変化を検出し、画面へ session.ask を流す。
  * 確認の中身が前に流したものと同じなら流さない（実行中の一覧が変わるたびに呼ばれるため）。
  * 確認が出た、替わった（askId や選択肢、答えの記録が変わった）、閉じた（null を 1 回だけ）ときに流す。
  * 流した確認は覚えておき、bootstrap の peerAsks（snapshot）に使う。

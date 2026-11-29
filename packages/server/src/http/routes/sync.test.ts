@@ -58,7 +58,7 @@ describe('同期の経路', () => {
     expect(calls).toEqual(['syncNow', 'pause:true', 'focus']);
   });
 
-  it('降ろすのを諦めた項目が同期の状態に乗る', async () => {
+  it('取得するのを諦めた項目が同期の状態に乗る', async () => {
     // onError は 1 度しか鳴らないので、鳴った後に画面を開いた利用者はここでしか気付けない。
     t.sync.skipped = [{ key: 'transcripts/mini/u1.jsonl.gz', attempts: 3, message: '復号できません' }];
     expect((await json(await get('/api/sync/status'))).body.skipped).toEqual(t.sync.skipped);

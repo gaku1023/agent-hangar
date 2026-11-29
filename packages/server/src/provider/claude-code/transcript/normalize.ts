@@ -62,7 +62,7 @@ export function toolSummary(name: string, input: unknown): string {
 /**
  * Claude が作業している間に打った指示の本文。それ以外は null。
  * この指示は user の行ではなく queued_command の添付として残るので、読まないと会話から抜け落ちる。
- * タスクの知らせとサブエージェントの報告も同じ形で来るので、人の指示だけを拾う。
+ * タスクの知らせとサブエージェントの報告も同じ形で来るので、人の指示だけを読み取る。
  */
 function queuedPrompt(raw: Record<string, unknown>): string | null {
   if (raw.type !== 'attachment' || !isRec(raw.attachment)) return null;
@@ -73,7 +73,7 @@ function queuedPrompt(raw: Record<string, unknown>): string | null {
   return text || null;
 }
 
-/** Agent の結果の記録が持つ、起こしたサブエージェントの id。記録の最上位の toolUseResult にある。 */
+/** Agent の結果の記録が持つ、起動したサブエージェントの id。記録の最上位の toolUseResult にある。 */
 function agentLaunchOf(raw: Rec): { agentId: string; async: boolean } | undefined {
   const r = raw.toolUseResult;
   if (!isRec(r)) return undefined;
@@ -85,7 +85,7 @@ function agentLaunchOf(raw: Rec): { agentId: string; async: boolean } | undefine
 const HAND_BACK_HEAD = 'The report follows:\n';
 
 /**
- * ほかのエージェント（サブエージェント、チームの仲間、別の Claude のセッション）から届いた文。
+ * ほかのエージェント（サブエージェント、チームの仲間、別の Claude のセッション）から受信した文。
  * Claude Code は isMeta の user として書き、origin に送り手の名前と本文を持たせる。
  * 本文の前置きの注意書きと字下げは、モデル向けの枠なので外す。
  */
@@ -178,12 +178,12 @@ export function recordFacts(raw: unknown): RecordFacts {
   const msg = isRec(raw.message) ? raw.message : null;
   switch (raw.type) {
     case 'assistant': {
-      // <synthetic> は Claude が形だけの返事に付ける印で、モデルではない。拾うと、問いを閉じた後のモデル名が <synthetic> になる。
+      // <synthetic> は Claude が形だけの返事に付ける印で、モデルではない。読み取ると、問いを閉じた後のモデル名が <synthetic> になる。
       const model = str(msg?.model); if (model && model !== '<synthetic>') facts.model = model;
       const effort = str(raw.effort); if (effort) facts.effort = effort;
       const u = isRec(msg?.usage) ? msg.usage : null;
       if (u) facts.usage = { input: num(u.input_tokens) + num(u.cache_creation_input_tokens) + num(u.cache_read_input_tokens), output: num(u.output_tokens) };
-      // 会話の今の文脈の量。statusline の台本と同じ 4 つの和（索引は主線の最後の値だけを使う）。
+      // 会話の今の文脈の量。statusline のスクリプトと同じ 4 つの和（索引は主線の最後の値だけを使う）。
       if (u) facts.contextTokens = num(u.input_tokens) + num(u.cache_read_input_tokens) + num(u.cache_creation_input_tokens) + num(u.output_tokens);
       break;
     }

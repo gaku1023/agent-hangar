@@ -45,7 +45,7 @@ describe('デスクトップの通知', () => {
     await Promise.resolve();
   });
   // 入力待ちと使用制限の通知は、サーバが決めて Rust 側が読みに行く。ページが背面で止まっていても出るようにするためである。
-  it('入力待ちの通知はサーバから Rust 側へ届くので、ページは受け取るかどうかだけを Rust 側に伝える', () => {
+  it('入力待ちの通知はサーバから Rust 側へ到着するので、ページは受け取るかどうかだけを Rust 側に伝える', () => {
     const { e, invoke } = env();
     const n = createDesktopNotifier(e);
     expect(n.serverFed).toBe(true);
@@ -115,7 +115,7 @@ describe('デスクトップの通知', () => {
 
 describe('holdPageAwake', () => {
   // WebView2（Chromium）は、隠れたページを凍らせたり捨てたりすることがある。Web Lock を握っているページは凍らせない。
-  // 凍ると、WebSocket で入力待ちが届いても通知を呼べない。握るだけで、時計（timer）の絞りは変えない。
+  // 凍ると、WebSocket で入力待ちが到着しても通知を呼べない。握るだけで、時計（timer）の絞りは変えない。
   it('解けない Web Lock を 1 つ握る', () => {
     const request = vi.fn((_name: string, _cb: () => Promise<void>) => new Promise<void>(() => {}));
     holdPageAwake({ locks: { request } });

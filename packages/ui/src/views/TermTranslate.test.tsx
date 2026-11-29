@@ -50,7 +50,7 @@ function deferred() {
 }
 
 describe('TermTranslations', () => {
-  it('訳を待つ間はアイコンを押せず、届いたら返答のマスを訳で上書きする。アイコンでその返答だけ原文に戻す', async () => {
+  it('訳を待つ間はアイコンを押せず、到着したら返答のマスを訳で上書きする。アイコンでその返答だけ原文に戻す', async () => {
     const wait = deferred();
     const api: TranslateApi = { cached: () => null, translate: vi.fn(() => wait.promise) };
     const { decos, lines } = setup({ api });

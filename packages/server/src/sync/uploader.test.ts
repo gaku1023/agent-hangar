@@ -18,7 +18,7 @@ import { TRANSCRIPTS_FROM } from './transcriptsFrom.ts';
 import { REUPLOAD_GAP_MS, TranscriptUploader } from './uploader.ts';
 
 const UUID = '11111111-1111-4111-8111-111111111111';
-/** 手元の台帳（file_sync）の鍵。R2 の鍵名は HMAC で、blobOf で求める。 */
+/** ローカルの台帳（file_sync）の鍵。R2 の鍵名は HMAC で、blobOf で求める。 */
 const MAIN_KEY = `transcripts/dev-a/${UUID}.jsonl.gz`;
 
 let db: Db;
@@ -66,7 +66,7 @@ const addIndexed = (file: string, uuid: string, agentId: string | null, deviceId
   db.prepare('insert into transcript_files (path, session_id, agent_id, device_id, size, mtime, indexed_bytes, indexer_version) values (?,?,?,?,?,?,?,?)')
     .run(file, `s-${uuid}`, agentId, deviceId, st.size, Math.floor(st.mtimeMs), st.size, 2);
 };
-/** 索引が本文の続きを見た状態にする（手元の方が上げたものより新しい）。 */
+/** 索引が本文の続きを見た状態にする（ローカルの方が上げたものより新しい）。 */
 const reindexed = (file: string) => {
   const st = fs.statSync(file);
   db.prepare('update transcript_files set size = ?, mtime = ? where path = ?').run(st.size, Math.floor(st.mtimeMs), file);
@@ -84,7 +84,7 @@ beforeEach(() => {
 });
 
 describe('TranscriptUploader', () => {
-  it('本文の入切が切の間は、noteChanged・uploadFile・flushSession・flushAll・sweep のどれも上げず、入に戻すと次の走査で拾う', async () => {
+  it('本文の入切が切の間は、noteChanged・uploadFile・flushSession・flushAll・sweep のどれも上げず、入に戻すと次の走査で検出する', async () => {
     let on = false;
     const up = new TranscriptUploader({ db, deviceId: 'dev-a', claudeDir, client: cloud, keyring: cloud.keyring, state, now: () => timers.now, timers, isPaused: () => paused, isEnabled: () => on, onError: (p, m) => errors.push({ path: p, message: m }) });
     const t = { path: mainFile(), sessionId: UUID, agentId: null };
@@ -221,7 +221,7 @@ describe('TranscriptUploader', () => {
     up.stop();
   });
 
-  it('flushSession は待たずに上げ、noteChanged が来ていなくても手元の続きを拾う', async () => {
+  it('flushSession は待たずに上げ、noteChanged が来ていなくてもローカルの続きを検出する', async () => {
     const up = make();
     up.noteChanged({ path: mainFile(), sessionId: UUID, agentId: null });
     await up.flushSession(UUID);
@@ -457,7 +457,7 @@ describe('TranscriptUploader', () => {
     up.stop();
   });
 
-  it('諦めた項目は、30 分たつか起こし直すまで雲に触らない', async () => {
+  it('諦めた項目は、30 分たつか再起動するまで雲に触らない', async () => {
     const f = { path: mainFile(), sessionId: UUID, agentId: null };
     const up = make();
     failPut(413);
@@ -467,16 +467,16 @@ describe('TranscriptUploader', () => {
     // 待ち行列に残さないだけでなく、直に呼ばれても雲に触らない。
     expect(await up.uploadFile(f)).toBe('skipped');
     expect(puts()).toBe(1);
-    // 30 分たったら 1 度だけ試す。同じ中身で同じ相手なので、鳴らし直さない。
+    // 30 分たったら 1 度だけ試す。同じ中身で同じ接続先なので、鳴らし直さない。
     timers.now += 30 * 60_000;
     expect(await up.uploadFile(f)).toBe('skipped');
     expect(puts()).toBe(2);
     expect(errors).toHaveLength(1);
-    // 中身が伸びても期間は開かない。大きすぎて断られた相手に、大きくなった本文を送り直す意味は無い。
+    // 中身が伸びても期間は開かない。大きすぎて断られた接続先に、大きくなった本文を送り直す意味は無い。
     fs.appendFileSync(mainFile(), '{"a":2}\n');
     expect(await up.uploadFile(f)).toBe('skipped');
     expect(puts()).toBe(2);
-    // 起こし直したら 1 度だけ試す。
+    // 再起動したら 1 度だけ試す。
     const up2 = make();
     expect(await up2.uploadFile(f)).toBe('skipped');
     expect(puts()).toBe(3);
@@ -515,7 +515,7 @@ describe('TranscriptUploader', () => {
 
 /**
  * 索引は「変化したファイル」しか知らせないので、参加より前に索引が済んでいた本文は誰も上げない。
- * 手元の台帳（transcript_files）と上げた台帳（file_sync）を突き合わせて拾い直す。
+ * ローカルの台帳（transcript_files）と上げた台帳（file_sync）を突き合わせて検出し直す。
  */
 describe('TranscriptUploader の取り残しの走査', () => {
   const sub = () => path.join(projDir(), UUID, 'subagents', 'agent-abc123.jsonl');
@@ -536,8 +536,8 @@ describe('TranscriptUploader の取り残しの走査', () => {
     up.stop();
   });
 
-  it('消したセッションの本文は走査で拾わない', async () => {
-    // 数える側は論理削除を見ていたが、拾う側が見ていなかった。
+  it('消したセッションの本文は走査で検出しない', async () => {
+    // 数える側は論理削除を見ていたが、検出する側が見ていなかった。
     // 見ないと、利用者が消したセッションの本文がそのままクラウドへ上がる。
     addIndexed(mainFile(), UUID, null);
     const up = make();
@@ -568,7 +568,7 @@ describe('TranscriptUploader の取り残しの走査', () => {
   });
 
   it('取り残しの件数は、消したセッションと諦めた本文を数えない', async () => {
-    // 画面に出す「未送信の本文 N」は、これから上がるものの数である。
+    // 画面に出す「未送信の本文 N」は、今後上がるものの数である。
     // 消したセッションは掘り起こさないと決めた（f95b340）ので、その本文は上がる予定が無い。
     // 諦めた本文も走査が飛ばし続けるので、数に残すと N が減らないまま固まる。
     write(sub(), '{"s":1}\n');
@@ -594,7 +594,7 @@ describe('TranscriptUploader の取り残しの走査', () => {
     up.stop();
   });
 
-  it('手元の方が新しければ積み直す', async () => {
+  it('ローカルの方が新しければ積み直す', async () => {
     addIndexed(mainFile(), UUID, null);
     const up = make();
     expect(up.sweep()).toBe(1);
@@ -630,7 +630,7 @@ describe('TranscriptUploader の取り残しの走査', () => {
   });
 
   it('上限を外すと、取り残しを 1 度に全部積む', async () => {
-    // 一時停止中の「今すぐ同期」は 1 巡で上げきる。走査の余裕（上限の 5 倍）より多くても残さない。
+    // 一時停止中の「今すぐ同期」は 1 周で上げきる。走査の余裕（上限の 5 倍）より多くても残さない。
     for (let i = 0; i < 7; i++) {
       const uuid = `33333333-3333-4333-8333-00000000000${i}`;
       const f = path.join(projDir(), `${uuid}.jsonl`);
@@ -645,7 +645,7 @@ describe('TranscriptUploader の取り残しの走査', () => {
     up.stop();
   });
 
-  it('他端末から降ろした写しは積まない（持ち主が上げる）', () => {
+  it('他端末からダウンロードしたコピーは積まない（所有者が上げる）', () => {
     addIndexed(mainFile(), UUID, null, 'dev-b');
     const up = make();
     expect(up.sweep()).toBe(0);
@@ -719,7 +719,7 @@ describe('TranscriptUploader の取り残しの走査', () => {
 /**
  * 本文は「クラウドを使い始めた後に動きのあったもの」だけを上げる。
  * メタデータ（セッションの一覧、要約、プロジェクト、TODO、メモ）は今までどおり全部同期する。
- * 参加より前に止まっている本文まで上げると、手元の 1.6GB をそのまま R2 へ押し込むことになる。
+ * 参加より前に止まっている本文まで上げると、ローカルの 1.6GB をそのまま R2 へ押し込むことになる。
  */
 describe('TranscriptUploader の走査は使い始めた時刻で区切る', () => {
   const JOINED = 1_700_000_000_000;
@@ -727,7 +727,7 @@ describe('TranscriptUploader の走査は使い始めた時刻で区切る', () 
     db.prepare('update transcript_files set mtime = ? where path = ?').run(mtime, file);
   };
 
-  it('使い始めた時刻より前に止まった本文は拾わない', async () => {
+  it('使い始めた時刻より前に止まった本文は検出しない', async () => {
     addIndexed(mainFile(), UUID, null);
     setMtime(mainFile(), JOINED - 1000);
     state.set(TRANSCRIPTS_FROM, JOINED);
@@ -738,7 +738,7 @@ describe('TranscriptUploader の走査は使い始めた時刻で区切る', () 
     up.stop();
   });
 
-  it('使い始めた時刻より後に動いた本文は拾う', async () => {
+  it('使い始めた時刻より後に動いた本文は検出する', async () => {
     addIndexed(mainFile(), UUID, null);
     setMtime(mainFile(), JOINED + 1000);
     state.set(TRANSCRIPTS_FROM, JOINED);
@@ -749,7 +749,7 @@ describe('TranscriptUploader の走査は使い始めた時刻で区切る', () 
     up.stop();
   });
 
-  it('再開して中身が増えたら拾う', async () => {
+  it('再開して中身が増えたら検出する', async () => {
     // 再開したセッションはファイルが伸びるので、索引が mtime を今の時刻へ書き直す。
     addIndexed(mainFile(), UUID, null);
     setMtime(mainFile(), JOINED - 1000);
@@ -764,7 +764,7 @@ describe('TranscriptUploader の走査は使い始めた時刻で区切る', () 
     up.stop();
   });
 
-  it('刻んでいなければ今までどおり全部拾う', async () => {
+  it('刻んでいなければ今までどおり全部検出する', async () => {
     // 既に参加している端末の振る舞いを変えない。
     addIndexed(mainFile(), UUID, null);
     setMtime(mainFile(), JOINED - 1000);
@@ -792,7 +792,7 @@ describe('TranscriptUploader の走査は使い始めた時刻で区切る', () 
     up.stop();
   });
 
-  it('床を 0 に落とすと、参加より前の本文もまた拾う', async () => {
+  it('床を 0 に落とすと、参加より前の本文もまた検出する', async () => {
     // hangar cloud backfill が書くのがこの 0 である。サーバを立て直さなくても次の走査から効く。
     addIndexed(mainFile(), UUID, null);
     setMtime(mainFile(), JOINED - 1000);
@@ -811,7 +811,7 @@ describe('TranscriptUploader の走査は使い始めた時刻で区切る', () 
 
 /**
  * opencode の本文（docs/design.md「opencode の本文の同期」）。
- * 本文は opencode の SQLite にあり、見張れるファイルが無い。上げる直前に `session export` で書き出したファイルを、Claude の本文と同じ道で上げる。
+ * 本文は opencode の SQLite にあり、監視できるファイルが無い。上げる直前に `session export` で書き出したファイルを、Claude の本文と同じ道で上げる。
  * 試験では書き出しの口を偽物にする（実物の書き出しは provider/opencode/export.test.ts）。
  */
 describe('TranscriptUploader の opencode の本文', () => {

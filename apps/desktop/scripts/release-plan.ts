@@ -8,8 +8,8 @@
 //     タグのコミットが main にあり、その ci が成功していなければ止まる。
 //   node --experimental-strip-types scripts/release-plan.ts assets <タグ> <更新物を作ったか true|false> <資産の名前の一覧>
 //     Release を公開する前に、資産がそろっていなければ止まる。
-//   node --experimental-strip-types scripts/release-plan.ts channel <今の試しの道の latest.json> <版>
-//     試しの道の目録を、この版で置き換えるかを true か false で書く。latest.json のファイルが無ければ、目録が無いとみなす。
+//   node --experimental-strip-types scripts/release-plan.ts channel <今のRC チャンネルの latest.json> <版>
+//     RC チャンネルのマニフェストを、この版で置き換えるかを true か false で書く。latest.json のファイルが無ければ、マニフェストが無いとみなす。
 //   node --experimental-strip-types scripts/release-plan.ts set-version <版> [リポジトリの根]
 //     版の在りかのファイルを、すべてその版に書き換える（版を上げる PR を作るとき）。
 // CI の plan ジョブは npm ci をしないので、Node が型を剥がすだけで動く書き方（import は node: だけ）にしておく。
@@ -26,10 +26,10 @@ export const VERSION_FILES = [
   'package-lock.json',
 ] as const;
 
-/** 試しの版の目録を置く Release のタグ。prerelease なので Release の最新には入らない。v で始めないので release.yml も走らない。 */
+/** RC 版のマニフェストを置く Release のタグ。prerelease なので Release の最新には入らない。v で始めないので release.yml も走らない。 */
 export const PRERELEASE_CHANNEL_TAG = 'updater-prerelease';
 
-/** 試しの版の build に重ねる設定（apps/desktop からの相対）。updater の endpoint を試しの道に替える。 */
+/** RC 版の build に重ねる設定（apps/desktop からの相対）。updater の endpoint をRC チャンネルに替える。 */
 export const PRERELEASE_TAURI_CONFIG = 'src-tauri/tauri.prerelease.conf.json';
 
 // semver 2.0.0 の正規表現（semver.org のもの）から、ビルドメタデータを別に取り出す形にしたもの。
@@ -58,7 +58,7 @@ export function versionOfTag(tag: string): string {
   return assertReleaseVersion(tag.slice(1));
 }
 
-/** - の後ろ（プレリリース）があれば試しの版である。 */
+/** - の後ろ（プレリリース）があればRC 版である。 */
 export function isPrerelease(version: string): boolean {
   return parse(version).pre.length > 0;
 }
@@ -93,14 +93,14 @@ export function releaseNotesFile(version: string): string {
   return `docs/release-notes/${version}.md`;
 }
 
-/** releaseNotes は Release の本文にするファイル（リポジトリの根からの相対）。空なら GitHub の自動生成にする（試しの版）。 */
+/** releaseNotes は Release の本文にするファイル（リポジトリの根からの相対）。空なら GitHub の自動生成にする（RC 版）。 */
 export type Plan = { version: string; prerelease: boolean; tauriConfig: string; releaseNotes: string };
 
 /**
  * タグと、版の在りかの各ファイルの版を照らし、release の計画を返す。1 つでも違えば止める（食い違ったまま配らない）。
  * 正式な版は、Release の本文のファイル（releaseNotesFile）が無いか空なら止める。
  * 本文が無いまま進むと、GitHub の自動生成（PR の一覧）が本文になり、最新の Release として利用者に見えるからである。
- * 試しの版は本文のファイルを見ず、GitHub の自動生成に任せる。
+ * RC 版は本文のファイルを見ず、GitHub の自動生成に任せる。
  * readNotes はリポジトリの根からの相対の名前を受け、ファイルの中身か、無ければ undefined を返す。
  */
 export function planRelease(tag: string, versions: Record<string, string | undefined>, readNotes: (file: string) => string | undefined): Plan {
@@ -131,9 +131,9 @@ const SECRET_NAMES: Record<keyof SigningSecrets, string> = {
 
 /**
  * 署名の secret の有無を見る。
- * 本家では、正式な版でも試しの版でも、1 つでも無ければ止める。
- * 無いまま進むと、証明書の署名の無い .app（入れ替えのたびに許可が外れる）か、目録の無い Release を配ることになる。
- * 試しの版は正式な版の通し稽古で、試す人の許可も同じ証明書で保たれなければならないので、試しの版も止める。
+ * 本家では、正式な版でもRC 版でも、1 つでも無ければ止める。
+ * 無いまま進むと、証明書の署名の無い .app（入れ替えのたびに許可が外れる）か、マニフェストの無い Release を配ることになる。
+ * RC 版は正式な版の通し稽古で、試す人の許可も同じ証明書で保たれなければならないので、RC 版も止める。
  * fork には secret が無いのがふつうなので、無いものごとに警告の文を返して続ける。
  */
 export function checkSigningSecrets(repo: string, has: SigningSecrets): { required: boolean; warnings: string[] } {
@@ -186,7 +186,7 @@ export const RELEASE_PLATFORMS = [
   { os: 'linux', arch: 'arm64' },
 ] as const;
 
-/** 公開の前にそろっているべき資産の名前。updater は、更新の署名鍵があって更新物と目録も作ったか。 */
+/** 公開の前にそろっているべき資産の名前。updater は、更新の署名鍵があって更新物とマニフェストも作ったか。 */
 export function expectedAssets(tag: string, updater: boolean): string[] {
   const base: string[] = [];
   const upd: string[] = [];
@@ -214,14 +214,14 @@ export function missingAssets(tag: string, names: readonly string[], updater: bo
   return expectedAssets(tag, updater).filter((n) => !have.has(n));
 }
 
-/** 更新の目録の URL。安定版の道は Release の最新（prerelease は入らない）、試しの道は固定のタグの Release である。 */
+/** 更新のマニフェストの URL。安定版チャンネルは Release の最新（prerelease は入らない）、RC チャンネルは固定のタグの Release である。 */
 export function manifestUrl(repo: string, channel: 'stable' | 'prerelease'): string {
   return channel === 'stable'
     ? `https://github.com/${repo}/releases/latest/download/latest.json`
     : `https://github.com/${repo}/releases/download/${PRERELEASE_CHANNEL_TAG}/latest.json`;
 }
 
-/** 試しの道の目録を、この版で置き換えるか。今より新しいか同じ（同じ版の再実行）ときだけ置き換え、古い版で巻き戻さない。 */
+/** RC チャンネルのマニフェストを、この版で置き換えるか。今より新しいか同じ（同じ版の再実行）ときだけ置き換え、古い版で巻き戻さない。 */
 export function shouldUpdateChannel(existing: string | null, next: string): boolean {
   return existing === null || compareVersions(next, existing) >= 0;
 }
@@ -303,7 +303,7 @@ function main(argv: string[]): number {
     return 0;
   }
   if (cmd === 'channel' && rest[0] && rest[1]) {
-    // 目録が無いことは呼び手（release.yml）が Release の資産の一覧で決め、無ければファイルを置かない。
+    // マニフェストが無いことは呼び手（release.yml）が Release の資産の一覧で決め、無ければファイルを置かない。
     // ファイルがあるのに読めなければ、「無い」と取り違えずに止める（古い版で置き換えない）。
     let existing: string | null = null;
     if (fs.existsSync(rest[0])) {

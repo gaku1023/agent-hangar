@@ -59,7 +59,7 @@ export type Notifier = {
   /**
    * 知らせを出す。
    * bare は、問いの文が取れず代わりの文で出す入力待ちの印である。
-   * デスクトップの Rust 側はこれを少し預かり、問いの文が届いたら 1 回にまとめて出す（notify::hold）。
+   * デスクトップの Rust 側はこれを少し保留、問いの文が到着したら 1 回にまとめて出す（notify::hold）。
    * ブラウザは同じ tag の知らせを黙って置き換える（renotify が既定で false）ので、印を使わない。
    */
   show(n: { sessionId: string; title: string; body: string; kind: NotifyKind; bare?: boolean }): void;
@@ -70,7 +70,7 @@ export type Notifier = {
   serverFed?: boolean;
   /**
    * 利用者が通知を受け取ると選んでいるかを Rust 側へ伝える（serverFed のときだけ意味を持つ）。
-   * Rust 側はサーバから届いた通知を、これが真のときだけ出す。
+   * Rust 側はサーバから到着した通知を、これが真のときだけ出す。
    */
   feed?(on: boolean): void;
   /**
@@ -216,7 +216,7 @@ export type LockEnv = { locks?: { request(name: string, cb: () => Promise<void>)
 /**
  * ページが凍らされないよう、解けない Web Lock を 1 つ握る。デスクトップアプリのページで、起動のときに 1 度だけ呼ぶ。
  * WebView2（Chromium）は、隠れたページを凍らせたり捨てたりすることがあり、Tauri の backgroundThrottling も Windows では効かない。
- * Chromium は Web Lock を握っているページを凍らせない。凍らなければ、WebSocket で届いた入力待ちから通知を呼べる。
+ * Chromium は Web Lock を握っているページを凍らせない。凍らなければ、WebSocket で到着した入力待ちから通知を呼べる。
  * 時計（timer）の絞りは変えないので、電池への響きは小さい。macOS はウィンドウの設定（tauri.conf.json の backgroundThrottling）で止まらないようにしてある。
  * 無いか断られたら何もしない。
  */

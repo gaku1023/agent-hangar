@@ -73,7 +73,7 @@ describe('セッションの名前', () => {
     expect(getSessionNote(db, 's1')).toEqual({ name: '新しい名前' });
   });
 
-  it('題名の手がかりは、本文から拾った題名、付けた名前の順に採る', () => {
+  it('題名の手がかりは、本文から取得した題名、付けた名前の順に採る', () => {
     const db = seed();
     expect(sessionTitleOf(db, 's1')).toBeNull();
     setSessionName(db, 'd', 's1', '付けた名前');

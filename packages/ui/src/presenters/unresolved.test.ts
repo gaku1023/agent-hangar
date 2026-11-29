@@ -11,7 +11,7 @@ const en = translator('en');
 const project = (id: string, over: Partial<ProjectDto> = {}): ProjectDto => ({ id, name: id, status: 'active', isScratch: false, path: `/w/${id}`, resolved: true, lastActivityAt: 1, runningCount: 0, openTodoCount: 0, updatedAt: 1, unresolved: null, ...over });
 /** この PC で場所が消えたもの。 */
 const missing = (id: string, over: Partial<ProjectDto> = {}) => project(id, { resolved: false, unresolved: { kind: 'missing', previousPath: `/w/${id}`, deviceName: null }, ...over });
-/** 他の PC から届いただけで、この PC に場所を持ったことが無いもの。 */
+/** 他の PC から到着しただけで、この PC に場所を持ったことが無いもの。 */
 const elsewhere = (id: string, over: Partial<ProjectDto> = {}) => project(id, { path: null, resolved: false, unresolved: { kind: 'elsewhere', previousPath: `/other/${id}`, deviceName: 'Mac mini' }, ...over });
 const session = (id: string, projectId: string): SessionDto => ({ id, projectId } as SessionDto);
 
@@ -40,13 +40,13 @@ describe('unresolvedKind', () => {
 });
 
 describe('presentUnresolved（バナーの 4 つ目の錠剤）', () => {
-  it('この PC で場所が消えたものだけを数える。他の PC から届いただけのものは数えない', () => {
+  it('この PC で場所が消えたものだけを数える。他の PC から到着しただけのものは数えない', () => {
     const g = presentUnresolved(storeOf([missing('a'), elsewhere('b'), elsewhere('c'), elsewhere('d'), project('e')]), ja)!;
     expect(g.count).toBe(1);
     expect(g.rows.map((r) => r.key)).toEqual(['unresolved:a']);
   });
 
-  it('届いただけのものしか無いときは、群を出さない（バナーが消えなくならない）', () => {
+  it('到着しただけのものしか無いときは、群を出さない（バナーが消えなくならない）', () => {
     expect(presentUnresolved(storeOf([elsewhere('a'), elsewhere('b'), elsewhere('c')]), ja)).toBeNull();
     expect(presentUnresolved(storeOf([]), ja)).toBeNull();
   });
@@ -71,7 +71,7 @@ describe('presentUnresolved（バナーの 4 つ目の錠剤）', () => {
       ['archive', 'Archived にする', false, false, { type: 'project.resolve', id: 'alpha', action: { kind: 'archive' } }],
       ['unlink', '一覧から削除', false, true, { type: 'project.resolve', id: 'alpha', action: { kind: 'unlink' } }],
     ]);
-    // 読み上げの名前に、相手のプロジェクトを含める。
+    // 読み上げの名前に、接続先のプロジェクトを含める。
     expect(row.actions[0]!.ariaLabel).toBe('パスを再指定、alpha');
   });
 
@@ -86,8 +86,8 @@ describe('presentUnresolved（バナーの 4 つ目の錠剤）', () => {
   });
 });
 
-describe('arrivedCount（他の PC から届いたトーストの件数）', () => {
-  it('覚えてある id のうち、いまも他の PC から届いたままのものだけを数える', () => {
+describe('arrivedCount（他の PC から到着したトーストの件数）', () => {
+  it('覚えてある id のうち、いまも他の PC から到着したままのものだけを数える', () => {
     const store = storeOf([elsewhere('a'), elsewhere('b'), project('c'), missing('d')]);
     expect(arrivedCount(store, ['a', 'b', 'c', 'd', 'gone'])).toBe(2);
   });

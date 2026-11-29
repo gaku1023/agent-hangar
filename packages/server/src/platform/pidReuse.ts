@@ -2,7 +2,7 @@ import { parseStartTime } from './proc.ts';
 
 /** 同じと分かった pid を読み直すまでの長さ。その間にプロセスが終わり、pid が使い回されることがあるからである。 */
 export const PID_REUSE_SAME_TTL_MS = 10 * 60_000;
-/** 分からなかった pid を聞き直すまでの最初の長さ。読めないたびに周期ごとに PowerShell を起こさないためである。 */
+/** 分からなかった pid を聞き直すまでの最初の長さ。読めないたびに周期ごとに PowerShell を起動しないためである。 */
 export const PID_REUSE_RETRY_MS = 60_000;
 /** 読み取りが失敗し続けるときに、聞き直しの間を倍々に延ばす上限。 */
 export const PID_REUSE_RETRY_MAX_MS = 15 * 60_000;
@@ -30,7 +30,7 @@ function compare(a: number, b: number): boolean | null {
 
 /**
  * pid がいまのプロセスと同じものかを、起動時刻を比べて確かめる（Windows で使う）。
- * 起動時刻を読むには外のプロセスを起こすので、登録を読み直すたびには読まない。
+ * 起動時刻を読むには外のプロセスを起動するので、登録を読み直すたびには読まない。
  * 答えが無いものだけを、まとめて裏で読み、答えを覚える。読み終わるまでは使い回しとは決めない（いままでの動き）。
  * 違うと分かったものは、それきり読まない。同じ pid に新しい claude が来れば、procStart が変わり、別のものとして読む。
  * 読み取りが失敗し続けるときは、聞き直しの間を PID_REUSE_RETRY_MS から倍々に延ばし、PID_REUSE_RETRY_MAX_MS で止める。

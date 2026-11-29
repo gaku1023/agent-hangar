@@ -9,9 +9,9 @@ type Result = Extract<TranscriptEvent, { kind: 'tool_result' }>;
 type Stat = { agent: string; first: number | null; last: number | null };
 
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
-/** opencode の子の会話を起こす道具。Claude の Task とは大文字小文字で分かれる。 */
+/** opencode の子の会話を起動するツール。Claude の Task とは大文字小文字で分かれる。 */
 const OPENCODE_TASK = 'task';
-/** サブエージェントが呼び出し元へ報告を返す道具。 */
+/** サブエージェントが呼び出し元へ報告を返すツール。 */
 const HANDBACK = 'SubagentHandback';
 /** 1 ターンで読む主線のイベントの上限。何千手も続く指揮役のターンでも、ここで打ち切る。 */
 const MAIN_CAP = 10_000;
@@ -43,7 +43,7 @@ export function turnStart(db: Db, sessionId: string): { seq: number; ts: number 
 
 /**
  * 今のターンの頭から主線を読む。cap を超える長いターンは、新しい側の cap 件だけを読む。
- * 起こした本と終わりの知らせは新しい側にあるので、古い側を捨てる。
+ * 起動した本と終わりの知らせは新しい側にあるので、古い側を捨てる。
  */
 function mainSince(db: Db, sessionId: string, fromSeq: number, cap: number): TranscriptEvent[] {
   const count = (db.prepare("select count(*) c from event_index where session_id = ? and ifnull(parent_agent, '') = '' and seq >= ?").get(sessionId, fromSeq) as { c: number }).c;
@@ -103,7 +103,7 @@ type Tail = Pick<LiveAgentDto, 'last'> & { said: string | null; handedBack: bool
 /**
  * サブエージェントの末尾から、最後の手と最後の報告を取る。
  * 本当の報告は、最後の SubagentHandback 呼び出しの input.message にある（そのあとに発言は続かない）。
- * 途中の発言より新しければそちらを報告にし、handedBack を真にする。この道具の無い環境は、最後の発言を報告にする。
+ * 途中の発言より新しければそちらを報告にし、handedBack を真にする。このツールの無い環境は、最後の発言を報告にする。
  */
 function tail(db: Db, sessionId: string, agentId: string): Tail {
   let events: TranscriptEvent[];
@@ -124,7 +124,7 @@ function tail(db: Db, sessionId: string, agentId: string): Tail {
   return { last, said: spoken?.text ?? null, handedBack: false };
 }
 
-/** 前のターンから動き続けている本の題名。起こした呼び出しが今のターンに無いので、その本が受け取った指示の書き出しにする。 */
+/** 前のターンから動き続けている本の題名。起動した呼び出しが今のターンに無いので、その本が受け取った指示の書き出しにする。 */
 function promptTitle(db: Db, sessionId: string, agentId: string): string {
   let first: TranscriptEvent | undefined;
   try {
@@ -166,7 +166,7 @@ function agentsOf(db: Db, sessionId: string, main: TranscriptEvent[], since: num
   const taken = new Set(seeds.filter((s) => s.linked).map((s) => s.agentId));
   const fresh = st.filter((s) => !taken.has(s.agent) && (s.first ?? 0) >= since);
   unlinked.forEach((s, i) => { const f = fresh[i]; if (f) { s.agentId = f.agent; s.linked = true; taken.add(f.agent); } });
-  // 前のターンに起こし、今のターンにも手を動かしている本。
+  // 前のターンに起動し、今のターンにも手を動かしている本。
   for (const s of st) {
     if (taken.has(s.agent) || (s.last ?? 0) < since) continue;
     seeds.push({ agentId: s.agent, title: promptTitle(db, sessionId, s.agent), call: null, result: null, linked: true });
@@ -190,7 +190,7 @@ function agentsOf(db: Db, sessionId: string, main: TranscriptEvent[], since: num
       agentId: s.agentId, title: s.title, state,
       startedAt: stat?.first ?? born, lastAt: stat?.last ?? born,
       // linked は agentLaunch か順番の突き合わせか前のターンからの本のときだけ真である。
-      // 起こした直後でまだ transcript の無い本も、押せば空の transcript が開くだけなので真のままにする。
+      // 起動した直後でまだ transcript の無い本も、押せば空の transcript が開くだけなので真のままにする。
       endNote: state === 'done' && note !== undefined && !note.interim && note.status !== 'completed' ? note.status : null,
       last: t.last, report: reportOf(state, t, s.result), linked: s.linked,
     };

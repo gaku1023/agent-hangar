@@ -29,7 +29,7 @@ export function makeRepo(dir: string, files: Record<string, string> = { 'a.txt':
 }
 
 /**
- * 持ち主の違うリポジトリ（git の dubious ownership）を装って fn を走らせる。
+ * 所有者の違うリポジトリ（git の dubious ownership）を装って fn を走らせる。
  * git の試験用の GIT_TEST_ASSUME_DIFFERENT_OWNER を立て、safe.directory が入っていない設定で読ませる（CI の機械の全体の設定に左右されないため）。
  * 空の設定のファイルは dir に置く。
  */

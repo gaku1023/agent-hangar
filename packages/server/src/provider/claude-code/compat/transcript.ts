@@ -5,8 +5,8 @@ import { isRec, splitDriftValue, versionOfRecord, type CompatSink, type Drift } 
 // 知っている値の集合。正規化（normalize.ts）が名前で読む値と、2.1.284 から 2.1.295 の実物の記録で見た値である。
 // 集合に足すのは、その値を正規化でどう扱うか（読むか、meta として残すか、捨てるか）を決めたときだけにする。
 // isolation-latch は 2.1.295 で現れた。atis-latch と同じ仲間で、side と sessionId だけを持つ行なので、meta として残す。
-// tools-used は 2.1.311 で現れた、その会話で使った道具の名前（tools）と sessionId だけを持つ行で、meta として残す。
-// session-owner は 2.1.319 で現れた、会話の持ち主（accountUuid、organizationUuid）と sessionId だけを持つ行で、meta として残す。
+// tools-used は 2.1.311 で現れた、その会話で使ったツールの名前（tools）と sessionId だけを持つ行で、meta として残す。
+// session-owner は 2.1.319 で現れた、会話の所有者（accountUuid、organizationUuid）と sessionId だけを持つ行で、meta として残す。
 // api-request、api-request-blob、api-request-shape は 2.1.300 で現れた API の要求の記録で、正規化で捨てる（DROPPED_LINE_TYPES）。
 
 /** 正規化が中身を読む行の種類。 */
@@ -111,11 +111,11 @@ export function isTranscriptDrift(value: string): boolean {
   }
 }
 
-/** 索引に渡す見張りの口。since() より古い版の行は昔の形として見ない。 */
+/** 索引に渡す監視の口。since() より古い版の行は昔の形として見ない。 */
 export type TranscriptCompat = { sink: CompatSink; since: () => string };
 
 /**
- * 1 つのファイルの行を順に見張る関数を返す。
+ * 1 つのファイルの行を順に監視する関数を返す。
  * 版の無い行（メタ行の多く）は、同じファイルの直前の行の版を使う。
  * 版が分からない行と since() より古い版の行は見ない。長い履歴を初めて索引にするときに、昔の形の行でずれが溢れないようにするためである。
  */

@@ -19,11 +19,11 @@ const MAX_HEIGHT = 240;
 const MAX_BYTES = 20 * 1024 * 1024;
 /** @ の問いを送るまでに待つ時間（ms）。 */
 const FILE_DEBOUNCE_MS = 120;
-/** 置き場へ送っている最中の添付。終わっても先の送信が残っている間は、result を持って待つ。 */
+/** 保存先へ送っている最中の添付。終わっても先の送信が残っている間は、result を持って待つ。 */
 type Pending = { id: number; name: string; result?: Attachment };
 const keyOf = (t: Trigger) => `${t.kind}${t.start}:${t.query}`;
 
-/** 添付 1 件のチップ。絵が読めなければ（置き場から消えた、など）、拡張子の印に替える。 */
+/** 添付 1 件のチップ。絵が読めなければ（保存先から消えた、など）、拡張子の印に替える。 */
 function AttachmentCard(props: { attachment: Attachment; onRemove: () => void }) {
   const t = useT();
   const a = props.attachment;
@@ -49,7 +49,7 @@ function Marked(props: { text: string; query: string }) {
  * 初期プロンプトの欄。先頭か空白の直後の / でスキルとコマンドの候補を、同じく @ でプロジェクトのファイルの候補を出す。
  * 候補が開いている間だけ、↑↓・Enter・Tab・Esc をここで受けて外へ伝えない。
  * 閉じている間の打鍵は外（起動ダイアログ）へそのまま流す。Enter の改行と ⌘Enter の起動を変えないためである。
- * 貼り付け、ドロップ、添付ボタンで受けたファイルは置き場へ送り、欄の下にチップで並べる（パスを文に足すのは起動のとき）。
+ * 貼り付け、ドロップ、添付ボタンで受けたファイルは保存先へ送り、欄の下にチップで並べる（パスを文に足すのは起動のとき）。
  * hero は新しいセッションのダイアログの主役の欄で、高さを 150px から始め、ダイアログを開いたときの焦点を受ける（data-autofocus）。placeholder は空のときの案内である。
  * 候補はダイアログの外（body）に描く。ダイアログは backdrop-filter を持ち、中の fixed はダイアログ基準になるからである（Listbox と同じ）。
  */
@@ -167,7 +167,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
   };
   const nextId = useRef(0);
 
-  /** 貼り付け、ブラウザでのドロップ、添付ボタンのどれも、ここで置き場へ送る。 */
+  /** 貼り付け、ブラウザでのドロップ、添付ボタンのどれも、ここで保存先へ送る。 */
   const send = (files: File[]) => {
     if (props.remote) return;
     for (const f of files) {
@@ -188,7 +188,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
     }
   };
 
-  // Rust 側（Hangar.app）からのドロップ。Rust 側が置き場に写した先のパスを送ってくるので、落とした位置がこの欄なら添付にする。
+  // Rust 側（Hangar.app）からのドロップ。Rust 側が保存先にコピーした先のパスを送ってくるので、落とした位置がこの欄なら添付にする。
   // 端末に落としたときは main.tsx の受け口が貼り付ける。行き先が重ならないよう、ここは欄の中だけを見る。
   // Rust 側のウィンドウでは Web 側にドラッグのイベントが来ないので、運んでいる間の位置も Rust 側から受けて、欄の上かどうかで色を変える。
   // 位置は 1 秒に何十回も来る。値が変わらなければ React は描き直さない。
@@ -199,7 +199,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
       setDropping(!!hit && !!box.current?.contains(hit));
     };
     const onDrop = (e: Event) => {
-      // Rust 側は写し終わってから届けるので、色はここで確実に戻す。
+      // Rust 側はコピーし終わってから送ってくるので、色はここで確実に戻す。
       setDropping(false);
       const d = parseDrop((e as CustomEvent).detail);
       if (!d || !box.current) return;
@@ -228,7 +228,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
     return () => { window.removeEventListener('dragover', guard); window.removeEventListener('drop', guard); };
   }, []);
 
-  // 下書きから戻した添付は、置き場の掃除（7 日）で消えていることがある。開いたときに 1 度だけ確かめて外す。
+  // 下書きから戻した添付は、保存先の掃除（7 日）で消えていることがある。開いたときに 1 度だけ確かめて外す。
   // 確かめられなかったときは残す。消えたと決めつけて外すより、起動の文に残るほうが害が小さい。
   useEffect(() => {
     const first = atts.current;
@@ -284,7 +284,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
   useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
     reposition();
-    // scroll は捕捉の段で受けるので、一覧自身の行のスクロールも届く。それで測り直すと scrollTop を押し戻すので、一覧の中のものは見ない。
+    // scroll は捕捉の段で受けるので、一覧自身の行のスクロールも到達する。それで測り直すと scrollTop を押し戻すので、一覧の中のものは見ない。
     const onScroll = (e: Event) => { if (e.target instanceof Node && pop.current?.contains(e.target)) return; reposition(); };
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', onScroll, true);

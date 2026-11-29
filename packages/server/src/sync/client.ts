@@ -124,7 +124,7 @@ function compatMessage(upgrade: CompatUpgrade, have: number, need: number | null
  * Worker に 426 で断られたら device（この PC を上げる）、Worker の名乗った版がこちらの下限より古ければ worker（Worker を上げる）である。
  * message は CloudError と違って応答の本文ではなく、利用者に見せる文で、どちらを上げればよいかを書く（同期の状態の error に出る）。
  * 辞書の文は text が持つので、出す側（SyncEngine）がそのときの言語の文にする。message は既定の言語（日本語）の文である。
- * status は 426 に揃える。届いた要求として無料枠に数える既存の分岐（status が 0 でない）に、そのまま乗る。
+ * status は 426 に揃える。受信した要求として無料枠に数える既存の分岐（status が 0 でない）に、そのまま乗る。
  * 直りようのない 4xx として諦める所（uploader の isPermanentStatus）は、426 を一時の失敗として扱う。
  */
 export class CompatError extends CloudError {
@@ -177,7 +177,7 @@ export class LimitError extends CloudError {
  * GET /files/:key に載せてよい鍵か。
  * 書く鍵は R2 の鍵名（`b/<端末 ID>/<HMAC>`、shared の isBlobKey）だけである。
  * 読む鍵は、それに加えて版 8 までの Worker の鍵名（`transcripts/...` と `config/...`）も通す。
- * hangar cloud teardown が、作り直しの前の Worker から本文を降ろすのに使う（Task 26 で作り直す）。
+ * hangar cloud teardown が、作り直しの前の Worker から本文をダウンロードするのに使う（Task 26 で作り直す）。
  * どちらも URL のパスを抜け出す断片（`..`、空の断片、制御文字）は通さない。
  */
 export function isFetchableKey(key: string): boolean {
@@ -202,7 +202,7 @@ export const MAX_PUT_BODY_BYTES = 100 * 1024 * 1024;
  */
 async function spool(body: Readable, file: string, max: number): Promise<number> {
   let total = 0;
-  // 書き込み先も pipeline に入れる。外に置くと、書けなかったときの error を誰も拾わず、プロセスごと落ちる。
+  // 書き込み先も pipeline に入れる。外に置くと、書けなかったときの error を誰も受け取らず、プロセスごと落ちる。
   await pipeline(
     body,
     new Transform({
@@ -220,8 +220,8 @@ async function spool(body: Readable, file: string, max: number): Promise<number>
 /**
  * 1 回の要求の締め切り。
  * `signal` は fetch にも渡すので、本物の undici なら socket ごと切れる。
- * `race` は手元でも切るためのもので、応答の本体が少しずつ垂れてくる筋を止める。
- * undici の bodyTimeout はバイトが届くたびに振り出しに戻るので、全体の上限はこちらで持つしかない。
+ * `race` はローカルでも切るためのもので、応答の本体が少しずつ垂れてくる筋を止める。
+ * undici の bodyTimeout はバイトが到着するたびに振り出しに戻るので、全体の上限はこちらで持つしかない。
  */
 class Deadline {
   private readonly controller = new AbortController();
@@ -257,14 +257,14 @@ export type Unreadable = { seq: number; epoch: number };
  * 開けなかった行は changes に入れず unreadable に入れる。名簿の印の行はどちらにも入れない。
  */
 export type OpenedPullResponse = Omit<SealedPullChangesResponse, 'changes'> & { changes: ChangeOut[]; unreadable: Unreadable[] };
-/** 開いた写しのページ。nextAfter は線の上の k のままで、次のページにそのまま渡す。 */
+/** 開いたコピーのページ。nextAfter は線の上の k のままで、次のページにそのまま渡す。 */
 export type OpenedSnapshotResponse = Omit<SealedSnapshotResponse, 'changes'> & { changes: ChangeOut[]; unreadable: Unreadable[] };
 
 /**
  * 世代鍵の読み直しの結果。
- * not-needed は、どの世代の鍵も手元にあって読み直さなかった（行が壊れているか書き換えられている）。
- * gained は、読み直して欠けていた世代の鍵が 1 つ以上届いた（ページを読み直せば開ける）。
- * missing は、読み直しても届かなかった。
+ * not-needed は、どの世代の鍵もローカルにあって読み直さなかった（行が壊れているか書き換えられている）。
+ * gained は、読み直して欠けていた世代の鍵が 1 つ以上到着した（ページを読み直せば開ける）。
+ * missing は、読み直しても到着しなかった。
  */
 export type KeyRefresh = 'not-needed' | 'gained' | 'missing';
 
@@ -282,13 +282,13 @@ export interface CloudClientBase {
   revokeDevice?(id: string): Promise<DeviceOut>;
   /**
    * Worker が最後に（2xx の応答で）名乗った互換の版。まだ話していなければ null。
-   * 設定の同期が、Worker が束の行を知る版に届くまで行を書かないために読む。実装しない偽物は null を返してよい。
+   * 設定の同期が、Worker が束の行を知る版に達するまで行を書かないために読む。実装しない偽物は null を返してよい。
    */
   lastWorkerCompat?(): number | null;
   /**
    * この PC の受信箱の素（封じたもの）を置く（PUT /m/feed、互換の版 7 の Worker から）。
    * epoch は素を封じたスマホ用の鍵の世代で、版 9 の Worker は無いと 400 で断る。
-   * 呼ぶのは MobileFeedPublisher で、Worker の版が MOBILE_MIN_WORKER_COMPAT に届いてからにする。偽物は実装しなくてよい。
+   * 呼ぶのは MobileFeedPublisher で、Worker の版が MOBILE_MIN_WORKER_COMPAT に達してからにする。偽物は実装しなくてよい。
    */
   putMobileFeed?(sealed: string, epoch: number): Promise<void>;
   /**
@@ -298,28 +298,28 @@ export interface CloudClientBase {
   createPairing?(): Promise<MobilePairingResponse>;
   /**
    * スマホからの起動の依頼を受け取る（POST /m/launches/:id/claim、互換の版 7 の Worker から）。
-   * 自分宛てで、まだ誰も受け取っておらず、時間切れでないときだけ true で、PC は true のときだけ起こす。409 は false。ほかの失敗は投げる。偽物は実装しなくてよい。
+   * 自分宛てで、まだ誰も受け取っておらず、時間切れでないときだけ true で、PC は true のときだけ起動する。409 は false。ほかの失敗は投げる。偽物は実装しなくてよい。
    */
   claimLaunch?(id: string): Promise<boolean>;
   /**
    * PC どうしの頼みの口（/launches、互換の版 10 の Worker から）。封は呼び手が PC どうしの鍵で封じた文字列で、ここでは開かない。
-   * 呼ぶ前に lastWorkerCompat() が PEER_LAUNCH_MIN_WORKER_COMPAT に届くことを確かめる。口を持たない古い Worker は 404 を返す。
-   * 頼みが来た知らせは pull の peerLaunches と、呼び鈴の { t: 'peer' } で届く。
+   * 呼ぶ前に lastWorkerCompat() が PEER_LAUNCH_MIN_WORKER_COMPAT に達することを確かめる。口を持たない古い Worker は 404 を返す。
+   * 頼みが来た知らせは pull の peerLaunches と、常時接続の { t: 'peer' } で到着する。
    */
   readonly peerLaunch?: PeerLaunchApi;
   /**
    * PC どうしの会話の問い合わせの口（POST /peer/ask と /peer/blobs、互換の版 11 の Worker から）。
    * 封は呼び手が封じた文字列で、ここでは開かない。
-   * 呼ぶ前に lastWorkerCompat() が PEER_CHAT_MIN_WORKER_COMPAT に届くことを確かめる。
+   * 呼ぶ前に lastWorkerCompat() が PEER_CHAT_MIN_WORKER_COMPAT に達することを確かめる。
    * 偽物は実装しなくてよい。
    */
   readonly peerChat?: PeerChatApi;
   /** 受け取った依頼の結果を返す（POST /m/launches/:id/answer）。sealedAnswer はスマホ用の鍵で封じた MobileLaunchAnswer。409 も投げる。 */
   answerLaunch?(id: string, ok: boolean, sealedAnswer: string): Promise<void>;
   /**
-   * 呼び鈴（GET /m/bell の WebSocket、互換の版 8 の Worker から）のつなぎ先と見出し。
+   * 常時接続（GET /m/bell の WebSocket、互換の版 8 の Worker から）のつなぎ先と見出し。
    * 見出しには端末トークンの Bearer と互換の版が入るので、ログに出さない。トークンを読み直して差し替えたら、新しいものを返す。
-   * 呼ぶのは mobile/bell.ts で、Worker の版が MOBILE_BELL_MIN_WORKER_COMPAT に届いてからにする。偽物は実装しなくてよい。
+   * 呼ぶのは mobile/bell.ts で、Worker の版が MOBILE_BELL_MIN_WORKER_COMPAT に達してからにする。偽物は実装しなくてよい。
    */
   bellTarget?(): BellTarget;
   /**
@@ -357,12 +357,12 @@ export interface CloudClientBase {
    */
   createInbox?(publicKey: string): Promise<EventInboxCreated>;
   /**
-   * 受け箱を預かっている荷物ごと消す（DELETE /inboxes/:id）。
+   * 受け箱を保留している荷物ごと消す（DELETE /inboxes/:id）。
    * もう無い受け箱（404）は成功として扱う。
    */
   deleteInbox?(inboxId: string): Promise<void>;
   /**
-   * 預かっている荷物を古い順に 1 ページ（EVENT_INBOX_PULL_PAGE 通）取る（GET /inboxes/pending）。
+   * 保留している荷物を古い順に 1 ページ（EVENT_INBOX_PULL_PAGE 通）取る（GET /inboxes/pending）。
    * 取り終えるまでは呼び手が ack してから続きを読む。
    */
   pendingParcels?(): Promise<EventInboxPending>;
@@ -374,7 +374,7 @@ export interface CloudClientBase {
   ackParcels?(ids: string[]): Promise<void>;
 }
 
-/** push の付け足し。ring は、急ぐ変更なのでほかの PC を鳴らしてほしい印。 */
+/** push の付け足し。ring は、急ぐ変更なのでほかの PC へ通知してほしい印。 */
 export type PushOptions = { ring?: boolean };
 
 /**
@@ -382,7 +382,7 @@ export type PushOptions = { ring?: boolean };
  * HttpCloudClient が本物、FakeWireClient（test/fake-cloud.ts）がメモリ上の偽物。
  */
 export interface WireCloudClient extends CloudClientBase {
-  /** ring が立っていれば、書き込みが通ったあと Worker がほかの PC を鳴らす（急ぐ変更。古い Worker は印を読み捨てる）。 */
+  /** ring が立っていれば、書き込みが通ったあと Worker がほかの PC へ通知する（急ぐ変更。古い Worker は印を読み捨てる）。 */
   pushChanges(changes: SealedChangeIn[], opts?: PushOptions): Promise<PushChangesResponse>;
   pullChanges(since: number, limit: number): Promise<SealedPullChangesResponse>;
   snapshot(after: string | null, limit: number): Promise<SealedSnapshotResponse>;
@@ -427,13 +427,13 @@ export interface CloudClient extends CloudClientBase {
    */
   listFiles(since: number, limit: number): Promise<ListFilesResponse>;
   /**
-   * 開けなかった行の世代（unreadable の epoch）を渡し、手元に無い世代があれば名簿と keybox を読み直す。
-   * 同期のエンジンは 1 巡に 1 度だけ呼び、gained なら同じページを読み直す。実装しない偽物は読み直さない。
+   * 開けなかった行の世代（unreadable の epoch）を渡し、ローカルに無い世代があれば名簿と keybox を読み直す。
+   * 同期のエンジンは 1 周に 1 度だけ呼び、gained なら同じページを読み直す。実装しない偽物は読み直さない。
    */
   refreshKeys?(epochs: number[]): Promise<KeyRefresh>;
 }
 
-/** 呼び鈴の WebSocket のつなぎ先。url は wss（手元の Worker では ws）で、headers は Bearer と互換の版。 */
+/** 常時接続の WebSocket のつなぎ先。url は wss（ローカルの Worker では ws）で、headers は Bearer と互換の版。 */
 export type BellTarget = { url: string; headers: Record<string, string> };
 
 export type HttpCloudClientOptions = {
@@ -452,14 +452,14 @@ export type HttpCloudClientOptions = {
   minWorkerCompat?: number;
   /**
    * 解除ではない 401（`{ error: 'unauthorized' }`）を受けたときに、宛先と端末トークンを読み直す口。
-   * 返した組が今のものと違えば、それに差し替えて同じ要求を 1 度だけ試し直す。
-   * 同じなら、または null を返すか投げれば、試し直さずに今までどおりの CloudError にする。
+   * 返した組が今のものと違えば、それに差し替えて同じ要求を 1 度だけ再試行する。
+   * 同じなら、または null を返すか投げれば、再試行せずに今までどおりの CloudError にする。
    * 参加し直す（hangar setup cloud をやり直す、hangar join し直す）と、Worker は同じ端末 ID の token_hash を入れ替え、新しいトークンは cloud.json にだけ書かれる。
-   * 動いているサーバがそれを拾う道がこれである（boot/sync.ts）。
+   * 動いているサーバがそれを取得する道がこれである（boot/sync.ts）。
    */
   reloadCredentials?: () => { url: string; token: string } | null;
   /**
-   * 書き込み（push と putFile）の前に、Worker の版をまだ知らないか下限に届いていなければ、GET /health で確かめる。
+   * 書き込み（push と putFile）の前に、Worker の版をまだ知らないか下限に達していなければ、GET /health で確かめる。
    * 版は応答の見出しで初めて分かるので、確かめずに書くと、古い Worker が行や本文を受け取ってから CompatError になる。
    * 既定は切。同期を組む所（boot/sync.ts）が入れる。
    */
@@ -488,7 +488,7 @@ export class HttpCloudClient implements WireCloudClient {
   private holds!: (url: string, token: string) => boolean;
   private readonly reloadCredentials: (() => { url: string; token: string } | null) | null;
   private readonly checkWorkerBeforeWrite: boolean;
-  /** 宛先とトークンを差し替えた回数。同時に断られた要求のうち、差し替えの前に出たものを、読み直さずに試し直すために見る。 */
+  /** 宛先とトークンを差し替えた回数。同時に断られた要求のうち、差し替えの前に出たものを、読み直さずに再試行するために見る。 */
   private credentialGen = 0;
   /** 走っている版の確かめ。同時の書き込みは 1 回を分け合う。 */
   private workerCheck: Promise<void> | null = null;
@@ -534,9 +534,9 @@ export class HttpCloudClient implements WireCloudClient {
 
   /**
    * 書き込みの前の関所（checkWorkerBeforeWrite）。
-   * Worker の版を知っていて下限に届いていれば何もしない。
-   * 知らないか届いていなければ GET /health を 1 回打つ。/health は D1 を読まず、版の見出しを返す（packages/cloud/src/app.ts）。
-   * 届かなければ send が CompatError('worker') を投げるので、書き込みは出ない。
+   * Worker の版を知っていて下限に達していれば何もしない。
+   * 知らないか到着していなければ GET /health を 1 回打つ。/health は D1 を読まず、版の見出しを返す（packages/cloud/src/app.ts）。
+   * 到着しなければ send が CompatError('worker') を投げるので、書き込みは出ない。
    * 確かめが他の理由で転んだときも書き込みを出さない。書き込みも同じ理由で転ぶので、要求を 2 倍にしない。
    */
   private async ensureWorkerCompat(): Promise<void> {
@@ -561,8 +561,8 @@ export class HttpCloudClient implements WireCloudClient {
    * 上限の失敗（共有の readCloudLimit）は、版の検査より先に見る。
    * 端が返す 1027 のページは版の見出しを持たないので、版の検査に回すと「Worker が古い」と取り違える。本文は 200 字に切る前に全部で読む。
    *
-   * 解除ではない 401 は、宛先とトークンを読み直し（reloadCredentials）、変わっていれば 1 度だけ試し直す。
-   * 本文を流れで送る要求は試し直しで送り直せるよう、init を作る関数で渡す。
+   * 解除ではない 401 は、宛先とトークンを読み直し（reloadCredentials）、変わっていれば 1 度だけ再試行する。
+   * 本文を流れで送る要求は再試行で送り直せるよう、init を作る関数で渡す。
    */
   private async send(path: string, initOrMake: RequestInit | (() => RequestInit), ms: number, retried = false, ext?: AbortSignal): Promise<{ res: Response; d: Deadline }> {
     const init: RequestInit & { duplex?: 'half' } = typeof initOrMake === 'function' ? initOrMake() : initOrMake;
@@ -647,7 +647,7 @@ export class HttpCloudClient implements WireCloudClient {
         await this.json<{ ok: boolean }>(`/launches/${encodeURIComponent(id)}/claim`, { method: 'POST' });
         return true;
       } catch (e) {
-        // 2 回目、宛先でない、期限切れ、無い ID。どれも起こさない。
+        // 2 回目、宛先でない、期限切れ、無い ID。どれも起動しない。
         if (e instanceof CloudError && e.status === 409) return false;
         throw e;
       }
@@ -699,7 +699,7 @@ export class HttpCloudClient implements WireCloudClient {
     },
   };
   bellTarget(): BellTarget {
-    // https を wss に、http（手元の Worker）を ws にする。版と authorization は send と同じ見出しで送る。
+    // https を wss に、http（ローカルの Worker）を ws にする。版と authorization は send と同じ見出しで送る。
     return { url: `${this.base.replace(/^http/i, 'ws')}/m/bell`, headers: { ...compatHeaders(), authorization: this.authorization() } };
   }
   health() { return this.json<{ ok: boolean; version: string }>('/health'); }
@@ -882,7 +882,7 @@ export class HttpCloudClient implements WireCloudClient {
       await this.json<{ ok: boolean }>(`/m/launches/${encodeURIComponent(id)}/claim`, { method: 'POST' });
       return true;
     } catch (e) {
-      // 2 回目、宛先でない、時間切れ、無い ID。どれも起こさない。
+      // 2 回目、宛先でない、時間切れ、無い ID。どれも起動しない。
       if (e instanceof CloudError && e.status === 409) return false;
       throw e;
     }
@@ -929,7 +929,7 @@ export class HttpCloudClient implements WireCloudClient {
       await this.ensureWorkerCompat();
       // undici は content-length があればストリームの本文でもその長さで送る（chunked にしない）。
       // duplex: 'half' はストリームを body にするときに要る。
-      // 本文の流れは 1 度しか読めないので、試し直し（解除ではない 401 のあと）のたびに一時ファイルから開き直す。
+      // 本文の流れは 1 度しか読めないので、再試行（解除ではない 401 のあと）のたびに一時ファイルから開き直す。
       const v = await this.json<{ seq: number }>(
         `/files/${encodeFileKeyPath(meta.key)}`,
         () => ({ method: 'PUT', headers, body: Readable.toWeb(fs.createReadStream(file)) as unknown as BodyInit, duplex: 'half' } as RequestInit),
@@ -949,7 +949,7 @@ export class HttpCloudClient implements WireCloudClient {
       return Readable.from([]);
     }
     const src = Readable.fromWeb(res.body as unknown as WebReadableStream);
-    // 締め切りが来たら本体ごと畳む。垂れ流しのままの応答で呼び手が永久に待たないようにする。
+    // 締め切りが来たら本体ごと終了する。垂れ流しのままの応答で呼び手が永久に待たないようにする。
     const onAbort = (): void => { src.destroy(d.error()); };
     d.signal.addEventListener('abort', onAbort, { once: true });
     return Readable.from(

@@ -7,8 +7,8 @@ import { OpencodeClient } from './client.ts';
 import { serveEnv } from './serve/env.ts';
 import { killGroup, startServe, type ServeProcess } from './serve/spawn.ts';
 
-// opencode 2.1.4 は、場所（`location[directory]` の問いか `x-opencode-directory` の header）の無い要求を serve の作業フォルダに寄せ、
-// そこで初めて見る場所なら、設定を読み MCP をつなぎ直して見張りを始める。
+// opencode 2.1.4 は、場所（`location[directory]` の問いか `x-opencode-directory` の header）の無い要求を serve の作業フォルダにとみなし、
+// そこで初めて見る場所なら、設定を読み MCP をつなぎ直して監視を始める。
 // hangar からの要求は、場所を問いで渡すもの以外も、serve の会話のフォルダを header で指す。
 describe('OpencodeClient の場所', () => {
   let dir: string;

@@ -8,7 +8,7 @@ import type { Effect, Input, LaunchPrefs, LaunchPrepMark, NewSessionDraft, State
 /** 閉じた後に済んだ起動の知らせを出しておく長さ（ミリ秒）。既定の info（4 秒）より長く、「開く」を押す間を取る。 */
 const NOTICE_MS = 8000;
 
-/** 起動の要求に準備の鍵があれば、見張りの印にする。鍵が無い起動（Claude Code）は準備を持たない。 */
+/** 起動の要求に準備の鍵があれば、監視の印にする。鍵が無い起動（Claude Code）は準備を持たない。 */
 const prepMarkOf = (p: LaunchParams): LaunchPrepMark | null => (p.prepKey ? { key: p.prepKey, model: p.model ?? null, name: p.name ?? null } : null);
 
 /** 新しいセッションのダイアログの書きかけを残す localStorage の鍵。値は NewSessionDraft か null。 */
@@ -24,10 +24,10 @@ const PREF_TEXT = ['model', 'effort', 'permissionMode'] as const;
 /**
  * 起動の params から、前回値として残す詳細だけを取り出す。空欄と既定は params に入らないので、入っているものだけが残る。
  * 設定の既定のモデル（defaultModel）と同じモデルは残さない。残すと、既定のモデルを変えてもそのプロジェクトだけ古い既定に留まる。
- * before はそのプロジェクトの前の前回値である。opencode で起こしたときは、Claude Code のチップの値を前のまま残し、エージェントと opencode のモデルだけを書き換える。
- * Claude Code で起こしたときは、opencode のモデルを前のまま残す。opencode のモードと自動承認は残さない（自動承認は毎回オフから始める）。
- * Codex で起こしたときは、エージェントとモデルと推論の段階だけを書き換える（Claude のチップと opencode のモデルは前のまま。権限は毎回自動から始めるので残さない）。
- * Codex のモデルと推論は、どのエージェントで起こしても前のまま残す。
+ * before はそのプロジェクトの前の前回値である。opencode で起動したときは、Claude Code のチップの値を前のまま残し、エージェントと opencode のモデルだけを書き換える。
+ * Claude Code で起動したときは、opencode のモデルを前のまま残す。opencode のモードと自動承認は残さない（自動承認は毎回オフから始める）。
+ * Codex で起動したときは、エージェントとモデルと推論の段階だけを書き換える（Claude のチップと opencode のモデルは前のまま。権限は毎回自動から始めるので残さない）。
+ * Codex のモデルと推論は、どのエージェントで起動しても前のまま残す。
  */
 export function launchPrefsOf(params: LaunchParams, defaultModel: string | null = null, before: LaunchPrefs = {}): LaunchPrefs {
   if (params.agent === 'opencode') {
@@ -128,7 +128,7 @@ export function duplicateOpenAction(store: Store, id: string, s: SessionLaunchSe
   const { account, ...settings } = s;
   const accounts = account === null || s.agent === 'opencode' ? {} : { [s.agent]: account };
   const sess = store.sessions[id];
-  // 「この会話の続きから」は、Claude Code の、本文があり、止まっていて、手元で続けられる会話だけ（サーバの fork の条件と同じ）。
+  // 「この会話の続きから」は、Claude Code の、本文があり、止まっていて、ローカルで続けられる会話だけ（サーバの fork の条件と同じ）。
   const canFork = !!sess && s.agent === 'claude-code' && sess.hasTranscript && sess.live === null && sess.lock === null && !sess.remoteOnly;
   const fork = canFork ? { sessionId: id, name: sess.name ?? sess.summary?.title ?? sess.aiTitle ?? sess.firstPrompt ?? '', last: sess.summary?.oneLiner || null } : null;
   const seed = { request: '', quote: '', accounts, settings, ...(fork ? { fork } : {}) };
@@ -167,7 +167,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       const cleared = fromDialog ? setDraft(state, null) : { state, effects: [] as Effect[] };
       const done: State = { ...cleared.state, launch: { kind: 'idle' }, overlay, newSessionSent: false, launchSent: null, launchPrep: null };
       // 段のあった準備（ローカルのモデルを載せた）の進みを見ていて、閉じた後に済んだときは、勝手に会話の画面へ移さず、右下の知らせで知らせる。
-      // 段の無い準備は何も届かず、今までと見た目が同じなので、今までどおり移る。
+      // 段の無い準備は何も到着せず、今までと見た目が同じなので、今までどおり移る。
       const prep = state.launchPrep ? store.launchPreps[state.launchPrep.key] : undefined;
       if (state.newSessionSent && state.overlay.kind !== 'newSession' && prep && prep.steps.length > 0) {
         const t = translatorOf(store);
@@ -268,7 +268,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       }
     case 'session.new.submitPeer':
       if (state.launch.kind === 'submitting') return { state, effects: [] };
-      // 選んだ PC の起動は、前回値を書き換えない（前回値はこの PC の起動のチップの値で、相手の PC の既定ではない）。
+      // 選んだ PC の起動は、前回値を書き換えない（前回値はこの PC の起動のチップの値で、他の PC の既定ではない）。
       return { state: { ...state, launch: { kind: 'submitting' }, launchSent: { op: 'launch', agent: i.body.agent }, newSessionSent: sentMark(state), launchPrep: null }, effects: [{ kind: 'api.peerLaunch', body: i.body }] };
     case 'schedule.create':
     case 'schedule.update': {
@@ -292,7 +292,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
     case 'session.resume': {
       // 残った claude の確認から選んだときは、確認を閉じてから送る。
       const overlay = i.stray && state.overlay.kind === 'confirm' && state.overlay.confirm.kind === 'strayProcess' ? { kind: 'none' as const } : state.overlay;
-      // 鍵があれば、準備の進み（opencode の接続先の準備）を右下の通知カードで見せるために覚える。準備の無い再開は何も届かないので、通知カードは出ない。
+      // 鍵があれば、準備の進み（opencode の接続先の準備）を右下の通知カードで見せるために覚える。準備の無い再開は何も到着しないので、通知カードは出ない。
       const launchPrep = i.prepKey ? { key: i.prepKey, model: null, name: null, resume: true as const } : state.launchPrep;
       return { state: { ...state, overlay, launch: { kind: 'submitting' }, launchSent: { op: 'resume', sessionId: i.id }, launchPrep }, effects: [{ kind: 'api.resume', sessionId: i.id, ...(i.stray ? { stray: i.stray } : {}), ...(i.prepKey ? { prepKey: i.prepKey } : {}) }] };
     }
@@ -317,7 +317,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       return { state: { ...state, overlay }, effects: [{ kind: 'api.killRun', runId: i.runId }] };
     }
     case 'session.peerStop': {
-      // ほかの PC の会話。作業中なら先に確認を出す（session.kill と同じ）。シェルタブは相手の PC のものなので数えない。
+      // ほかの PC の会話。作業中なら先に確認を出す（session.kill と同じ）。シェルタブは他の PC のものなので数えない。
       if (!i.confirmed && i.working) {
         return { state: { ...state, overlay: { kind: 'confirm', confirm: { kind: 'peerStop', sessionId: i.id, working: i.working, ...(i.aside ? { aside: true } : {}) } } }, effects: [] };
       }

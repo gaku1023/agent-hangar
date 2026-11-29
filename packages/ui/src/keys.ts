@@ -70,7 +70,7 @@ export const KEYMAP: KeyBinding[] = [
   // 統括のパネルの開閉。⌘J（右パネル）に ⇧ を足した形で、macOS の外では Ctrl+Shift+J が端末の中の右パネルなので、Ctrl+Alt+J にする（ターミナルの中でも受ける）。
   { id: 'orchestrator.toggle', group: 'global', keys: '⌘⇧J', keysOther: '⌃⌥J', terminal: '⌃⌥J', labelKey: 'shortcuts.key.orchestratorToggle', chords: [{ key: 'j', mod: true, shift: true, os: 'mac' }, { key: 'j', ctrlAlt: true, os: 'other', inTerminal: true }] },
   // ⌘I は、macOS の既定、Chrome（⌥⌘I や ⇧⌘I とは別）、Tauri の既定のメニュー、xterm、Claude Code のどれも使っていない。
-  // ⌘ 付きなので、ターミナルにフォーカスがあっても Root に届く。I は「入力（input）待ち」の頭文字である。
+  // ⌘ 付きなので、ターミナルにフォーカスがあっても Root に到達する。I は「入力（input）待ち」の頭文字である。
   { id: 'session.nextWaiting', group: 'global', keys: '⌘I', terminal: '⌃⇧I', labelKey: 'shortcuts.key.sessionNextWaiting', chords: [{ key: 'i', mod: true, shift: false }] },
   { id: 'settings.open', group: 'global', keys: '⌘,', terminal: '⌃⇧,', labelKey: 'shortcuts.key.settingsOpen', chords: [{ key: ',', mod: true, shift: false }] },
   { id: 'nav.back', group: 'global', keys: '⌘[ / ⌘←', terminal: '⌃⇧[', labelKey: 'shortcuts.key.navBack', chords: [{ key: '[', mod: true, shift: false }, { key: 'ArrowLeft', mod: true, shift: false }] },
@@ -145,7 +145,7 @@ function baseKey(e: KeyEventLike): string {
 }
 
 /**
- * macOS の外の Ctrl+Shift の層。ターミナルの中で Hangar に届ける打鍵で、ターミナルの外でも同じ操作になる。
+ * macOS の外の Ctrl+Shift の層。ターミナルの中で Hangar に送る打鍵で、ターミナルの外でも同じ操作になる。
  * 当たるのは表に terminal を書いた行の、⌘（Ctrl）の打鍵だけで、矢印は入れない（ターミナルと入力欄の単語の選択である）。
  */
 function shiftLayer(e: KeyEventLike): KeyId | null {

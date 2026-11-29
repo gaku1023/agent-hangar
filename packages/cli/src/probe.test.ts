@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cliErrorText, DetailedError, oneLineError, probeAuthorized, probeHealth, probeReady, serverDownMessage, startErrorMessage } from './probe.ts';
 
-/** 使い捨ての受け口。自分で起こしたものだけを閉じる。ポート番号でプロセスを止めることはしない。 */
+/** 使い捨ての受け口。自分で起動したものだけを閉じる。ポート番号でプロセスを止めることはしない。 */
 const servers: ReturnType<typeof createServer>[] = [];
 afterEach(async () => {
   while (servers.length) {
@@ -45,7 +45,7 @@ describe('probeReady', () => {
   it('ok と ready がともに真のときだけ真。ready が無い、偽、ok が無い、200 でない、JSON でない、誰も居ないときは偽', async () => {
     const cases: [body: string, status: number, want: boolean][] = [
       ['{"ok":true,"ready":true}', 200, true],
-      // ready を持たない応答は、済んだものとみなさない。hangar start が待つのは自分で起こした同じ束のサーバで、ready は必ずある。
+      // ready を持たない応答は、済んだものとみなさない。hangar start が待つのは自分で起動した同じ束のサーバで、ready は必ずある。
       ['{"ok":true}', 200, false],
       ['{"ok":true,"ready":"yes"}', 200, false],
       ['{"ok":true,"ready":false}', 200, false],

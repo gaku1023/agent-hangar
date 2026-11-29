@@ -25,7 +25,7 @@ describe('送るものの一覧（a1）', () => {
     expect(p.groups[1]!.rows[0]).toMatchObject({ label: 'model', value: '"opus"', side: '6 B' });
     expect(p.dropped).toBeNull();
   });
-  it('項目が多いとき、実行される種類とメモリは畳み、見出しに先頭の名前を添える（8 項目では畳まない）', () => {
+  it('項目が多いとき、実行される種類とメモリは折りたたみ、見出しに先頭の名前を添える（8 項目では折りたたまない）', () => {
     const many = (kind: ConfigOutgoingItemDto['kind'], dir: string, n: number) => Array.from({ length: n }, (_, i) => out(`file:${dir}/x${i}.md`, kind, `${dir}/x${i}.md`));
     const small = presentConfigDialog(open('send'), storeOf(dto(), { outgoing: { enabled: true, items: many('skills', 'skills', 8), droppedKeys: [], unsentCount: 0, lastSentAt: null } }));
     if (small?.part !== 'send') throw new Error('part');

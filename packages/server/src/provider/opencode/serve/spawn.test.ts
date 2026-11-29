@@ -11,7 +11,7 @@ import { isAlive } from './registry.ts';
 import { serveEnv } from './env.ts';
 import { authHeader, killGroup, newServePassword, pickFreePort, startServe, type ServeProcess } from './spawn.ts';
 
-// 偽の opencode は、macOS と Linux は sh の台本から exec で node に替わり、Windows は .cmd の包みを cmd.exe が読んで node を子に起こす。
+// 偽の opencode は、macOS と Linux は sh のスクリプトから exec で node に替わり、Windows は .cmd の包みを cmd.exe が読んで node を子に起動する。
 // Windows では serve の pid が cmd.exe のものになり、偽の opencode（node）はその子である。
 describe('startServe', () => {
   let dir: string;
@@ -34,7 +34,7 @@ describe('startServe', () => {
     expect(newServePassword()).not.toBe(a);
   });
 
-  it('127.0.0.1 の空きポートで起こし、認証つきの GET が通るまで待つ。パスワードは env だけで渡し argv に載せない', async () => {
+  it('127.0.0.1 の空きポートで起動し、認証つきの GET が通るまで待つ。パスワードは env だけで渡し argv に載せない', async () => {
     const { bin, logFile } = writeFakeOpencode(dir);
     const s = await startServe({ bin, env: serveEnv(bin) });
     started.push(s);
@@ -50,7 +50,7 @@ describe('startServe', () => {
     if (!isWindows) expect(start.pid).toBe(s.pid);
   });
 
-  it('会話のフォルダを作業フォルダにして起こし、応答の確かめの GET もその場所を指す', async () => {
+  it('会話のフォルダを作業フォルダにして起動し、応答の確かめの GET もその場所を指す', async () => {
     // Windows では動いているプロセスの作業フォルダを消せない（EBUSY）。serve を止めた後の afterEach で消す。
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-serve-work-'));
     workDirs.push(work);
@@ -68,7 +68,7 @@ describe('startServe', () => {
     }
   });
 
-  it('ポートが塞がっていたら、取り直して起こす', async () => {
+  it('ポートが塞がっていたら、取り直して起動する', async () => {
     const busy = net.createServer();
     await new Promise<void>((r) => busy.listen(0, '127.0.0.1', r));
     const busyPort = (busy.address() as net.AddressInfo).port;
@@ -90,7 +90,7 @@ describe('startServe', () => {
     await expect(startServe({ bin, env: serveEnv(bin) })).rejects.toMatchObject({ reason: 'locked' });
   });
 
-  it('止めるときは木ごと止める。serve が起こした子（Windows の cmd.exe の下の本体）も残らない', async () => {
+  it('止めるときは木ごと止める。serve が起動した子（Windows の cmd.exe の下の本体）も残らない', async () => {
     const { bin, logFile } = writeFakeOpencode(dir);
     const s = await startServe({ bin, env: serveEnv(bin) });
     started.push(s);
@@ -121,7 +121,7 @@ describe('killGroup（Windows、偽の実行）', () => {
     expect(killGroup(999_999, 'SIGTERM', 'win32', answering(128))).toBe(false);
   });
 
-  it('整数でない pid には何も起こさない', () => {
+  it('整数でない pid には何も起動しない', () => {
     expect(killGroup(0, 'SIGTERM', 'win32', answering(0))).toBe(false);
     expect(killGroup(1.5, 'SIGTERM', 'win32', answering(0))).toBe(false);
     expect(calls).toEqual([]);

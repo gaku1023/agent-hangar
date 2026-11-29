@@ -23,7 +23,7 @@ export function PageHeading(props: { title: string; parent?: ParentLink | null; 
     let last = -1;
     const ro = new ResizeObserver(() => { const w = row.clientWidth; if (w !== last) { last = w; fitRow(row); } });
     ro.observe(row);
-    // 字形が届くと文字の幅が変わる。行の幅は変わらないので、ここで一度測り直す。
+    // 字形が到着すると文字の幅が変わる。行の幅は変わらないので、ここで一度測り直す。
     let alive = true;
     void document.fonts?.ready.then(() => { if (alive) fitRow(row); });
     return () => { alive = false; ro.disconnect(); };

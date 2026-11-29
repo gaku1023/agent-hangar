@@ -30,7 +30,7 @@ describe('AddAccountDialog', () => {
     expect(sent(onAction, 'account.add.preview').at(-1)).toEqual({ type: 'account.add.preview', name: 'univ', dir: '' });
   });
 
-  it('場所は、名前に合った答えが届くと ~ の形で埋まる。古い名前の答えでは埋めない', () => {
+  it('場所は、名前に合った答えが到着すると ~ の形で埋まる。古い名前の答えでは埋めない', () => {
     const { rerender } = mount();
     fireEvent.change(nameField(), { target: { value: 'univ' } });
     rerender({ preview: preview({ name: 'uni', dir: `${HOME}/.claude-uni` }) });

@@ -5,12 +5,12 @@ import { customArgv, EDITOR_NAMES, KNOWN_EDITORS, splitCommandLine, type EditorC
 import { isCommandName, isExecutableFile } from '../platform/exec.ts';
 import { which } from '../config/tools.ts';
 
-// エディタの表と、見つけ方と、起こし方（0.5.0 のエディタの選択）。
-// 子プロセスは起こさない。見るのはファイルの有無と PATH だけである（版を読むのは呼び手）。
+// エディタの表と、見つけ方と、起動方法（0.5.0 のエディタの選択）。
+// 子プロセスは起動しない。見るのはファイルの有無と PATH だけである（版を読むのは呼び手）。
 
 /**
  * 外の世界への差し込み口。試験は見せかけの PC を渡す。
- * exists はファイルかフォルダがあるか、isExec は実行できるファイルか、which は名前を PATH と既知の置き場から探す、readdir はフォルダの中の名前。
+ * exists はファイルかフォルダがあるか、isExec は実行できるファイルか、which は名前を PATH と既知のディレクトリから探す、readdir はフォルダの中の名前。
  */
 export type EditorHost = {
   platform: NodeJS.Platform; env: NodeJS.ProcessEnv; home: string;
@@ -108,7 +108,7 @@ function configured(raw: string | null, h: EditorHost): string | null {
 }
 
 /**
- * エディタを探す。探す順は、設定のパス、PATH と既知の置き場（which）、表の既知の CLI の場所、アプリ。
+ * エディタを探す。探す順は、設定のパス、PATH と既知のディレクトリ（which）、表の既知の CLI の場所、アプリ。
  * macOS の .app は /Applications と ~/Applications を見る（Spotlight を切っている機械があるので mdfind には頼らない）。
  */
 export function findEditor(id: KnownEditorId, h: EditorHost, configuredPath: string | null): EditorFound {
@@ -158,7 +158,7 @@ export function detectEditors(h: EditorHost, configuredPath: { id: string; path:
 /** 開くもの。line は行で、ファイルのときだけ使う。dir はフォルダを開くこと。 */
 export type EditorTarget = { path: string; line: number | null; dir: boolean };
 /**
- * 起こし方。exec はそのファイルを引数で起こす。missing はエディタが見つからない（lastPath は最後に指していた場所）。
+ * 起動方法。exec はそのファイルを引数で起動する。missing はエディタが見つからない（lastPath は最後に指していた場所）。
  * badCommand は任意のコマンドに {path} が無い。
  */
 export type EditorLaunch = { kind: 'exec'; via: EditorVia; file: string; args: string[] } | { kind: 'missing'; lastPath: string | null } | { kind: 'badCommand' };
@@ -177,7 +177,7 @@ function urlPath(p: string): string {
 }
 
 /**
- * 任意のコマンドを起こす形にする。先頭の語が名前なら PATH から探し、パスならそのファイルがあるかを見る。
+ * 任意のコマンドを起動する形にする。先頭の語が名前なら PATH から探し、パスならそのファイルがあるかを見る。
  * 見つからなければ missing で、lastPath に先頭の語を添える。
  */
 function planCustom(e: EditorSetting, t: EditorTarget, h: EditorHost): EditorLaunch {
@@ -196,7 +196,7 @@ export function customHead(e: EditorSetting): string | null {
 }
 
 /**
- * 設定のエディタでどう起こすかを決める。CLI があれば CLI。アプリだけなら、アプリの中の CLI（Windows はアプリの実行ファイル）を同じ引数で起こす。
+ * 設定のエディタでどう起動するかを決める。CLI があれば CLI。アプリだけなら、アプリの中の CLI（Windows はアプリの実行ファイル）を同じ引数で起動する。
  * macOS でアプリの中の CLI も無いときは、行のあるファイルは URL（vscode://file/...）で、それ以外は open -a で開く。
  * JetBrains は URL を持たないので open -na <app> --args で渡す。
  */

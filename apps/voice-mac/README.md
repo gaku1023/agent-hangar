@@ -1,7 +1,7 @@
 # hangar-voice
 
-Mac の端末の中で、聞き取り、区切り、読み上げ、会議の見張りを行う補助です。
-hangar のサーバが子のプロセスとして起こし、標準入出力の 1 行 1 JSON で話します。
+Mac の端末の中で、聞き取り、区切り、読み上げ、会議の監視を行う補助です。
+hangar のサーバが子のプロセスとして起動し、標準入出力の 1 行 1 JSON で話します。
 約束（cmd と ev）は `Core/Sources/VoiceCore/Protocol.swift` と、`docs/superpowers/plans/done/2026-11-16-orchestrator-voice-stage2.md` の「補助とサーバの約束」にあります。
 
 macOS 14 以上の Apple Silicon で動きます。
@@ -18,8 +18,8 @@ MLX の Metal のシェーダは xcodebuild でしか束に入らないので、
 束は実行ファイルと同じフォルダに置いたまま動かします。
 
 build の中間物（DerivedData）は `~/Library/Caches/agent-hangar/voice-mac-xcode` に置き、どの worktree からの build でも使い回します。
-MLX をゼロから作ると数分かかるためです。置き場は `HANGAR_VOICE_DERIVED` で変えられます。
-xcodebuild はソースの場所が変わると Swift のモジュールを作り直すので、`build.sh` はソースも同じ置き場の `src/` へ写してから作ります。
+MLX をゼロから作ると数分かかるためです。保存先は `HANGAR_VOICE_DERIVED` で変えられます。
+xcodebuild はソースの場所が変わると Swift のモジュールを作り直すので、`build.sh` はソースも同じディレクトリの `src/` へコピーしてから作ります。
 2 つの build が重なったときは、後の方が先の終わりを待ちます。
 Xcode の compilation caching（`COMPILATION_CACHE_ENABLE_CACHING=YES`）も入れています。CI がキャッシュから戻した中間物は inode が変わり、それだけで Swift のモジュールが作り直しになるためです。compilation caching は中身の指紋で引くので、戻した後でも当たります。
 CI は、main の push で作った中間物を Actions のキャッシュに保存し、PR とリリースはそれを戻して使います（`.github/workflows/ci.yml` の voice-mac ジョブ）。
@@ -28,11 +28,11 @@ PR では、`apps/voice-mac` が変わったときだけ Release の build を�
 ## .app への同梱
 
 Mac の .app では `Contents/Resources/voice/` に入ります（`apps/desktop/src-tauri/tauri.macos.conf.json`）。
-tauri build の前に `apps/desktop/scripts/build-voice.sh` が `scripts/build.sh` を呼び、`dist/` の中身を `apps/desktop/voice-dist/` へ写します。
-そのため、手元で .app を作るときも Metal Toolchain が要ります。
+tauri build の前に `apps/desktop/scripts/build-voice.sh` が `scripts/build.sh` を呼び、`dist/` の中身を `apps/desktop/voice-dist/` へコピーします。
+そのため、ローカルで .app を作るときも Metal Toolchain が要ります。
 `HANGAR_SKIP_VOICE=1` を立てると補助を作らず、補助の無い .app になります（CI の .app の試験はこれで作ります）。
 Rust 側は `voice/hangar-voice` が在るときだけ、その場所を `HANGAR_VOICE_BIN` でサーバへ渡します。
-署名の台本（`apps/desktop/scripts/sign-macos.ts`）は、補助と束も .app と同じ身元で署名します。
+署名のスクリプト（`apps/desktop/scripts/sign-macos.ts`）は、補助と束も .app と同じ身元で署名します。
 
 芯（VoiceCore）は MLX に依らない別のパッケージ（`Core/`）に分けてあり、試験は MLX を作らずにモデルなしで回ります。
 

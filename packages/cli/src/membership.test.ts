@@ -542,10 +542,10 @@ describe('PC の一覧と解除', () => {
     expect(text).toContain('解除');
   });
 
-  it('日付は手元の時刻の日付で出す（画面の参加日とそろえる）', async () => {
+  it('日付はローカルの時刻の日付で出す（画面の参加日とそろえる）', async () => {
     const h = home();
     saveCloudConfig(h, conf());
-    // 手元の 0 時 30 分と 23 時 30 分。UTC の日付で出すと、東の時間帯では前の日、西の時間帯では次の日にずれる。
+    // ローカルの 0 時 30 分と 23 時 30 分。UTC の日付で出すと、東の時間帯では前の日、西の時間帯では次の日にずれる。
     const early = new Date(2026, 9, 12, 0, 30).getTime();
     const late = new Date(2026, 9, 12, 23, 30).getTime();
     const f = (async () => new Response(JSON.stringify({ devices: [row('dev-a', { joinedAt: early, lastSeenAt: late }), row('dev-b', { joinedAt: late, revokedAt: early })] }), { status: 200, headers: { 'x-hangar-compat': '9' } })) as typeof fetch;

@@ -4,7 +4,7 @@ import { AgentUsageTracker } from '../../usage/agentUsage.ts';
 import type { CodexRpc, CodexNotification } from './appServer.ts';
 import { codexRateLimitsOf, codexRolloutRateLimitsOf, codexTokenUsageOf, createCodexUsage } from './usage.ts';
 
-// 本物の app-server（0.164.0、ChatGPT Plus）の account/rateLimits/read の応答の形を、値を合成して写した。
+// 本物の app-server（0.164.0、ChatGPT Plus）の account/rateLimits/read の応答の形を、値を合成してコピーした。
 const REAL_READ = {
   ordinaryUsageAllowed: true,
   rateLimits: {
@@ -177,7 +177,7 @@ describe('CodexUsage（接続の通知から枠と会話の値を取る）', () 
     usage.noteRolloutRateLimits(rl(10), '2026-10-27T01:00:00.000Z');
     expect(tracker.of('codex')?.fiveHour?.usedPercent).toBe(50);
   });
-  it('hangar が起こした会話の枠は、その会話のアカウントに付く（渡されなければ primary）', async () => {
+  it('hangar が起動した会話の枠は、その会話のアカウントに付く（渡されなければ primary）', async () => {
     const { tracker, usage } = setup();
     const r = new Stub();
     usage.track({ providerSessionId: 'tA', rpc: asRpc(r), accountId: 'work' });
@@ -186,7 +186,7 @@ describe('CodexUsage（接続の通知から枠と会話の値を取る）', () 
     expect(tracker.of('codex', 'work')?.fiveHour?.usedPercent).toBe(33);
     expect(tracker.of('codex')).toBeNull();
   });
-  it('accountId が無ければ、起こしたときの CODEX_HOME からアカウントを引く（null は最初のアカウント）', async () => {
+  it('accountId が無ければ、起動したときの CODEX_HOME からアカウントを引く（null は最初のアカウント）', async () => {
     const tracker = new AgentUsageTracker({ now: () => 1793000000000 });
     const usage = createCodexUsage({ db: openDb(':memory:'), tracker, now: () => 1793000000000, accountOfCodexHome: (h) => (h === null ? 'primary' : h === '/h/.codex-2' ? 'work' : null) });
     const r = new Stub();

@@ -18,20 +18,20 @@ export type PeerChatRunnerDeps = {
   open: (sessionId: string, viewer: string, after: string) => Promise<PeerChatViewDto>;
   /** POST /api/sessions/:id/peer-chat/ops。 */
   op: (sessionId: string, body: PeerChatOpIn) => Promise<PeerChatOpResult>;
-  /** UI の WebSocket へ送る（つながっていなければ捨てる。つながり直したら rewatch が見張りを張り直す）。 */
+  /** UI の WebSocket へ送る（つながっていなければ捨てる。つながり直したら rewatch が監視を張り直す）。 */
   send: (msg: PeerChatClientMsg) => void;
   get: () => Record<string, PeerChatSlice>;
   set: (next: Record<string, PeerChatSlice>) => void;
   /** ms 後に fn を呼ぶ。戻りは取り消し（省けば setTimeout）。worker-outdated の開き直しに使う。 */
   after?: (ms: number, fn: () => void) => () => void;
   /**
-   * 確認に答えを送った。相手の返事を待たずに、手元で待ちを外す（store/peerAnswer.ts）。live は許可なら busy、拒否なら waiting。
+   * 確認に答えを送った。接続先の返事を待たずに、この PCで待ちを外す（store/peerAnswer.ts）。live は許可なら busy、拒否なら waiting。
    * 省けば何もしない（試験）。
    */
   hold?: (sessionId: string, askId: string, live: 'busy' | 'waiting') => void;
-  /** 手元の見え方を解いて、相手の最新の状態に戻す。答えが届いた確かめが無いまま持っていたら true（届いた、または相手の更新で捨てられていたら false）。 */
+  /** この PCの見え方を解いて、接続先の最新の状態に戻す。答えが到着した確かめが無いまま持っていたら true（到着した、または相手の更新で捨てられていたら false）。 */
   release?: (sessionId: string, askId: string) => boolean;
-  /** 答えが届かなかった（断られた、時間切れ）。画面の下の知らせを出す。kind は確認の種類。 */
+  /** 答えが到着しなかった（断られた、時間切れ）。画面の下の知らせを出す。kind は確認の種類。 */
   failed?: (sessionId: string, reason: PeerChatReason | 'answer-timeout') => void;
   /** この PC からの答えが元の PC に通った。前に断られた知らせ（failed）を画面から外すのに使う。 */
   delivered?: (sessionId: string) => void;
@@ -45,7 +45,7 @@ function pickedLabel(s: PeerChatSlice, body: Extract<PeerChatOpIn, { t: 'answer'
   return (ask?.options ?? []).filter((o) => body.keys.includes(o.key)).map((o) => o.label).join('、');
 }
 
-/** 答えが届かなかった確認を、また押せる形に戻す。 */
+/** 答えが到着しなかった確認を、また押せる形に戻す。 */
 const unpick = (s: PeerChatSlice, askId: string): PeerChatSlice => {
   const { [askId]: _, ...picked } = s.picked;
   return { ...s, answering: s.answering.filter((a) => a !== askId), picked };
@@ -54,7 +54,7 @@ const unpick = (s: PeerChatSlice, askId: string): PeerChatSlice => {
 /** 目次の行へ跳ぶための読み足しで、予算で入りきらないときに続きを頼む回数の上限（1 回は約 40KB）。 */
 const JUMP_ROUNDS_MAX = 8;
 
-/** 答えを送ったあと、相手の状態が動くのを待つ長さ。過ぎても動かなければ、答えが届かなかったとみなす。 */
+/** 答えを送ったあと、接続先の状態が動くのを待つ長さ。過ぎても動かなければ、答えが到着しなかったとみなす。 */
 export const PEER_ANSWER_TIMEOUT_MS = 30_000;
 
 /**
@@ -69,9 +69,9 @@ function liveAfterAnswer(item: PeerChatItem | undefined, body: Extract<PeerChatO
 }
 
 /**
- * 最初の同期の前は、Worker の版がまだ分からず、見張りの入口が worker-outdated で断る。
+ * 最初の同期の前は、Worker の版がまだ分からず、監視の入口が worker-outdated で断る。
  * 読み取り専用に固定せず、この間隔で開き直す（最後の値を繰り返す）。
- * 入口の確かめは手元の判断だけで、Worker へは頼まない。
+ * 入口の確かめはこの PCの判断だけで、Worker へは頼まない。
  */
 const WORKER_RETRY_MS = [5_000, 15_000, 30_000] as const;
 /** 開き直す回数の上限（本当に古い Worker なら、いつまでも繰り返さない）。 */
@@ -79,22 +79,22 @@ const WORKER_RETRY_MAX = 20;
 
 export type PeerChatRunner = {
   run(cmd: PeerChatCommand): void;
-  /** WebSocket がつながり直した。見ている会話の見張りを最後の位置から張り直す（休止中は張らない）。 */
+  /** WebSocket がつながり直した。見ている会話の監視を最後の位置から張り直す（休止中は張らない）。 */
   rewatch(): void;
   /**
    * WebSocket の peerChat.update を Store に入れたあとに呼ぶ。
-   * 見張りの途中で worker-outdated の reason が来て読み取り専用になった会話も、最初の問い合わせと同じく、間を空けて開き直す。
+   * 監視の途中で worker-outdated の reason が来て読み取り専用になった会話も、最初の問い合わせと同じく、間を空けて開き直す。
    */
   noteUpdate(sessionId: string): void;
-  /** ウィンドウが隠れた。見張りを外す（見えない間は元の PC へ頼み続けない）。状態は残す。 */
+  /** ウィンドウが隠れた。監視を外す（見えない間は元の PC へ頼み続けない）。状態は残す。 */
   pause(): void;
-  /** ウィンドウが見えた。外していた見張りを、最後の位置から張り直す。 */
+  /** ウィンドウが見えた。外していた監視を、最後の位置から張り直す。 */
   resume(): void;
 };
 
 /**
- * ほかの PC の会話の見張りと操作（設計は trials/peer-chat/DESIGN.md）。
- * 画面を開いたら GET で見張りを始め、動き出したら WebSocket で peerChat.watch を送る。
+ * ほかの PC の会話の監視と操作（設計は trials/peer-chat/DESIGN.md）。
+ * 画面を開いたら GET で監視を始め、動き出したら WebSocket で peerChat.watch を送る。
  * 同じ会話を複数の画面で開いたときは、状態を 1 つ共有し、見ている人を画面ごとに持つ。閉じた画面の分だけ外し、最後の人が閉じたら捨てる。
  * 更新は WebSocket の peerChat.update が運ぶので、Store の反映は store.ts の applyEvent が行う。
  * ここは、最初の答えと、操作の答え（文を入力欄へ戻す、断りの一言、確認の再び押せる状態）だけを書く。
@@ -159,7 +159,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
 
   /**
    * 目次を頼む時機は、開いたときと、元の PC が知らせた turnCount が変わったときだけ（2 秒ごとには頼まない）。
-   * turnCount が無い（古い相手）ときは頼まない。頼みの最中に変わったら、終わってから 1 度だけ頼み直す。
+   * turnCount が無い（古い接続先）ときは頼まない。頼みの最中に変わったら、終わってから 1 度だけ頼み直す。
    */
   function syncTurns(sessionId: string): void {
     const s = slice(sessionId);
@@ -175,7 +175,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
     let r: PeerChatOpResult;
     try { r = await deps.op(sessionId, before === null ? { t: 'turns' } : { t: 'turns', before }); } catch { r = { ok: false, reason: failure() }; }
     turnFlight.delete(sessionId);
-    // 断りと、目次を知らない古い相手（ok で turns が無い）は、行が無いまま仮の行をやめる。次は turnCount が変わったときに頼む。
+    // 断りと、目次を知らない古い接続先（ok で turns が無い）は、行が無いまま仮の行をやめる。次は turnCount が変わったときに頼む。
     write(sessionId, (s) => (r.ok && r.turns ? applyTurns(s, r.turns, before) : { ...s, loadingTurns: false, turnsLoaded: true }));
     syncTurns(sessionId);
   }
@@ -190,7 +190,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
     write(sessionId, (s) => ({ ...s, loadingOlder: true }));
     let r: PeerChatOpResult;
     try { r = await deps.op(sessionId, { t: 'older', before: first }); } catch { r = { ok: false, reason: failure() }; }
-    // 断りは more を変えない（もう一度上へ戻したら頼み直せる）。古い相手（older が付かない）は、無いものとして止める。
+    // 断りは more を変えない（もう一度上へ戻したら頼み直せる）。古い接続先（older が付かない）は、無いものとして止める。
     write(sessionId, (s) => (r.ok ? applyOlder(s, r.older?.items ?? [], r.older?.more ?? false) : { ...s, loadingOlder: false }));
   }
 
@@ -232,7 +232,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
       // 2 つ目以降の画面。同じ画面が開き直しても、見ている人は 1 人ずつ。
       if (cur.viewers.includes(viewer)) return;
       write(sessionId, (s) => ({ ...s, viewers: [...s.viewers, viewer] }));
-      // 見張りが動いていれば、WebSocket の watch だけで加われる。読み込み中は、最初の答えが来たときに全員ぶん張る。
+      // 監視が動いていれば、WebSocket の watch だけで加われる。読み込み中は、最初の答えが来たときに全員ぶん張る。
       if (cur.phase === 'live') watch(sessionId, viewer, cur.cursor);
       return;
     }
@@ -244,7 +244,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
   function close(sessionId: string, viewer: string): void {
     const s = slice(sessionId);
     if (!s || !s.viewers.includes(viewer)) return;
-    // 見張りを張っていなかった（休止中、読み込み中、fallback）ときの unwatch は、サーバにとって何もしない頼みである。
+    // 監視を張っていなかった（休止中、読み込み中、fallback）ときの unwatch は、サーバにとって何もしない頼みである。
     deps.send({ type: 'peerChat.unwatch', sessionId, viewer });
     const viewers = s.viewers.filter((v) => v !== viewer);
     const rest = { ...deps.get() };
@@ -256,7 +256,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
   /** 答えの見え方の時間切れ（会話と確認ごと）。同じ確認へ送り直したら前の分は取り消す。 */
   const answerTimers = new Map<string, () => void>();
 
-  /** 答えを送る前に、手元で待ちを外し、時間切れを数え始める。 */
+  /** 答えを送る前に、この PCで待ちを外し、時間切れを数え始める。 */
   function holdAnswer(sessionId: string, body: Extract<PeerChatOpIn, { t: 'answer' }>): void {
     const item = slice(sessionId)?.items.find((i) => i.ask?.askId === body.askId);
     deps.hold?.(sessionId, body.askId, liveAfterAnswer(item, body));
@@ -264,7 +264,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
     answerTimers.get(key)?.();
     answerTimers.set(key, after(PEER_ANSWER_TIMEOUT_MS, () => {
       answerTimers.delete(key);
-      // 相手の状態が動いて見え方が捨てられていれば、答えは届いている。
+      // 接続先の状態が動いて見え方が捨てられていれば、答えは到着している。
       if (!deps.release?.(sessionId, body.askId)) return;
       write(sessionId, (s) => showNotice(unpick(s, body.askId), 'answer-timeout'));
       deps.failed?.(sessionId, 'answer-timeout');
@@ -306,11 +306,11 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
         // 断られた答えの確認は、また押せるようにする。
         if (body.t === 'answer') done = unpick(done, body.askId);
         if (body.t === 'rush') done = { ...done, rushing: done.rushing.filter((q) => q !== body.queueId) };
-        // 取り消しが間に合わなかった（もう渡した、または預かりに無い）ときは、渡せなかったとは言わない。
+        // 取り消しが間に合わなかった（もう渡した、または保留に無い）ときは、渡せなかったとは言わない。
         // 中断して渡すの ask-mismatch は、元の PC に確認が出ていて Escape を打たなかったこと（host.ts の rush）。
         const shown = body.t === 'cancel' && r.reason === 'queue-expired' ? 'cancel-late' : body.t === 'rush' && r.reason === 'ask-mismatch' ? 'rush-ask-open' : r.reason;
         if (!(r.reason === 'refused-by-setting')) done = showNotice(done, shown);
-        // 送れなかった文は、入力欄へ戻す（画像も、置き場の名前のまま戻す）。
+        // 送れなかった文は、入力欄へ戻す（画像も、保存先の名前のまま戻す）。
         return sends ? restoreText(done, text, images) : done;
       });
       return;
@@ -320,7 +320,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
       if (r.state) n = applyState(n, r.state);
       if (sends && r.queueId) n = rememberMine(n, r.queueId, text);
       if (body.t === 'cancel') {
-        // 預かりを取り消せたので、文を入力欄へ戻す。画面の預かりの表示も、更新を待たずに外す。
+        // 保留を取り消せたので、文を入力欄へ戻す。画面の保留の表示も、更新を待たずに外す。
         n = { ...n, queued: n.queued.filter((q) => q.queueId !== body.queueId) };
         if (queuedText !== null) n = restoreText(n, queuedText);
       }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LaunchSpec } from '../../agent/types.ts';
 import { codexShareFor } from './share.ts';
 
-// 共有の読み取り（Claude の置き場、Codex の config.toml）から codexShareLaunch への橋渡し（provider/codex/share.ts）の試験。
+// 共有の読み取り（Claude のディレクトリ、Codex の config.toml）から codexShareLaunch への橋渡し（provider/codex/share.ts）の試験。
 
 describe('codexShareFor', () => {
   let root: string;
@@ -25,7 +25,7 @@ describe('codexShareFor', () => {
     expect(codexShareFor(spec(), { share: () => ({ instructions: false, mcp: false }), homeDir: home, env: {} })).toBeNull();
   });
 
-  it('既定の置き場（~/.claude、~/.codex）から指示と MCP を読む。Codex に同じ名前があれば渡さない。fallback は利用者の値の後ろに足す', () => {
+  it('既定のディレクトリ（~/.claude、~/.codex）から指示と MCP を読む。Codex に同じ名前があれば渡さない。fallback は利用者の値の後ろに足す', () => {
     put(path.join(home, '.claude', 'CLAUDE.md'), 'USER BODY');
     put(path.join(cwd, 'CLAUDE.local.md'), 'LOCAL BODY');
     put(path.join(home, '.claude.json'), JSON.stringify({ mcpServers: { mine: { command: 'a', env: { T: 'sec' } }, dup: { command: 'b' } } }));
@@ -40,7 +40,7 @@ describe('codexShareFor', () => {
     expect(r.env).toEqual({ T: 'sec' });
   });
 
-  it('アカウントの置き場（CLAUDE_CONFIG_DIR、CODEX_HOME）に従う', () => {
+  it('アカウントのディレクトリ（CLAUDE_CONFIG_DIR、CODEX_HOME）に従う', () => {
     const cdir = path.join(root, 'acct-claude');
     const xdir = path.join(root, 'acct-codex');
     put(path.join(cdir, 'CLAUDE.md'), 'ACCOUNT BODY');

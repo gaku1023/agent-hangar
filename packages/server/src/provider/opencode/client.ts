@@ -5,7 +5,7 @@ import { serveHeaders } from './serve/spawn.ts';
  * hangar が opencode の API に触るのは、この包みを通すだけにする。v2 の API は版で変わりうる（experimental の道もある）ので、道の名前と本文の形をここに集める。
  * パスワードは basic 認証の header にだけ載せ、投げる文には載せない。
  * serve の場所（directory、会話のフォルダ）を持っていれば、どの要求にも `x-opencode-directory` の header で付ける。
- * opencode 2.1.4 は場所の無い要求を serve の作業フォルダに寄せるので、会話の ID だけの道（本文、interrupt、追記など）も会話のフォルダを指すようにする。
+ * opencode 2.1.4 は場所の無い要求を serve の作業フォルダにとみなすので、会話の ID だけの道（本文、interrupt、追記など）も会話のフォルダを指すようにする。
  * 場所を問い（`location[directory]=`）で渡す道は、問いが先に効く。
  */
 
@@ -128,7 +128,7 @@ const rowsOf = (r: unknown): Record<string, unknown>[] => {
 
 /**
  * 許可を待っている 1 件（`GET /api/permission/request` と `permission.asked` の data）。
- * action は道具の名前（2.x の Bash は `shell`）、resources は許すかを聞いている中身（shell なら命令の全文）である。
+ * action はツールの名前（2.x の Bash は `shell`）、resources は許すかを聞いている中身（shell なら命令の全文）である。
  */
 export type OpencodePermissionRequest = { id: string; sessionID: string; action: string; resources: string[]; save?: string[]; message?: string };
 
@@ -138,8 +138,8 @@ export type OpencodeFormOption = { value: string; label: string; description?: s
 export type OpencodeFormWhen = { key: string; op: 'eq' | 'neq'; value: string | number | boolean };
 
 /**
- * form（question の道具など）の 1 項目。description が問いの文、title は短い見出しである。
- * type は string、number、integer、boolean、multiselect、external（opencode 2.2.0）。2.1.4 の見本には type が無い。
+ * form（question のツールなど）の 1 項目。description が問いの文、title は短い見出しである。
+ * type は string、number、integer、boolean、multiselect、external（opencode 2.2.0）。2.1.4 のサンプルには type が無い。
  * min と max は API の minimum と maximum、url は external の欄のものである。
  */
 export type OpencodeFormField = {
@@ -148,13 +148,13 @@ export type OpencodeFormField = {
   when?: OpencodeFormWhen[]; default?: unknown; min?: number; max?: number; minItems?: number; maxItems?: number; url?: string;
 };
 
-/** 返信の結果。ok＝受け付けた（204）、gone＝もう解かれていた（404、409）、unreachable＝届かない・断られた（つながらない、401、5xx、400）。 */
+/** 返信の結果。ok＝受け付けた（204）、gone＝もう解かれていた（404、409）、unreachable＝到達できない・断られた（つながらない、401、5xx、400）。 */
 export type OpencodeReplyResult = 'ok' | 'gone' | 'unreachable';
 export type OpencodePermissionDecision = 'once' | 'always' | 'reject';
 
 /**
  * 答えを待っている form の 1 件（`GET /api/form` と `form.created` の data.form）。
- * question の道具の form は metadata.kind が `question` で、metadata.tool.id が道具の呼び出しの ID である。
+ * question のツールの form は metadata.kind が `question` で、metadata.tool.id がツールの呼び出しの ID である。
  */
 export type OpencodeForm = { id: string; sessionID: string; title: string; metadata?: { kind?: string; tool?: { id?: string } }; fields: OpencodeFormField[] };
 

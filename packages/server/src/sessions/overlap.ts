@@ -11,14 +11,14 @@ import { EDIT_TOOLS } from '../indexer/write.ts';
  * - そのうえで、交互に書いた（先の側が後からまた書いた）か、後の側が書いた時点で先の側がまだ作業中だった（ターンを終えていない）。
  *   先の側がターンを終えてから後の側が直しただけなら、人が順に頼んだとみて出さない。
  * - 消えるのは、重なりを作った最後の編集から N 分経ったとき、どちらかが実行中でなくなったとき、「このファイルでは表示しない」にしたときである。
- * Bash で書き換えた分は索引にパスが無いので拾えない（画面の注記でその旨を言う）。
+ * Bash で書き換えた分は索引にパスが無いので検出できない（画面の注記でその旨を言う）。
  *
  * 作業中だったかは、Claude の登録の状態の移り変わり（busy か waiting の間はターンの途中）から決める。サーバが起きる前の分は分からないので、作業中ではないとみる。
  */
 
 /** 重なりとみる編集の間隔と、出しておく長さ（10 分）。 */
 export const OVERLAP_WINDOW_MS = 10 * 60_000;
-/** 見張りが索引を読み直す間隔。 */
+/** 監視が索引を読み直す間隔。 */
 export const OVERLAP_TICK_MS = 3000;
 
 /** 編集 1 回。sessionId は hangar のセッションの id、at はミリ秒の時刻、path は NFC にそろえた絶対パスである。 */
@@ -62,7 +62,7 @@ function pairOverlap(edits: Side[], working: WorkingAt, now: number): { at: numb
 
 /**
  * 実行中のセッションの編集から、セッションごとの重なりを組む。重なりの無いセッションは入らない。
- * files は相手の最後の編集の新しい順、with はその順に並べた相手である。
+ * files は相手の最後の編集の新しい順、with はその順に並べた会話である。
  */
 export function computeOverlaps(edits: OverlapEdit[], working: WorkingAt, dismissed: ReadonlySet<string>, now: number): Map<string, SessionOverlapDto> {
   const byPath = new Map<string, OverlapEdit[]>();
@@ -114,8 +114,8 @@ const HISTORY_MS = 3 * OVERLAP_WINDOW_MS;
 type Deps = { db: Db; live: () => readonly LiveSessionDto[]; now?: () => number };
 
 /**
- * 同じファイルの編集の見張り。実行中のセッションの索引（event_index）を周期で読み、重なりの写しを session_overlaps に書く。
- * 写しが変わったセッションは名指し（touchRow）して、配る層に session.upsert を配らせる。
+ * 同じファイルの編集の監視。実行中のセッションの索引（event_index）を周期で読み、重なりのコピーを session_overlaps に書く。
+ * コピーが変わったセッションは名指し（touchRow）して、配る層に session.upsert を配らせる。
  * 状態の移り変わり（作業中だったか）は、登録の変化（noteLive）から覚える。
  */
 export class OverlapWatch {
@@ -142,7 +142,7 @@ export class OverlapWatch {
     for (const id of [...this.history.keys()]) if (!seen.has(id)) this.history.delete(id);
   }
 
-  /** 索引を読み、重なりの写しを書き直す。変わったセッションを名指しする。 */
+  /** 索引を読み、重なりのコピーを書き直す。変わったセッションを名指しする。 */
   tick(): void {
     const { db } = this.deps;
     const now = this.now();

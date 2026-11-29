@@ -26,7 +26,7 @@ const BOX = { x0: -31, y0: -3, x1: 31, y1: 69 };
 export type Slot = { x: number; y: number; s: number; t: number };
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-/** 色 a を色 b へ割合 t だけ寄せる。 */
+/** 色 a を色 b へ割合 t だけ近づける。 */
 export const mix = (a: string, b: string, t: number): string => {
   const [x, y] = [rgb(a), rgb(b)];
   return '#' + x.map((v, i) => Math.round(v + (y[i]! - v) * t).toString(16).padStart(2, '0')).join('');

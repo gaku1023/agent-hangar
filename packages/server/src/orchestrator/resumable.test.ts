@@ -19,7 +19,7 @@ describe('orchestratorResumable', () => {
     expect(orchestratorResumable(db, 'c1')).toBe(true);
   });
 
-  it('Codex と opencode の会話は、hangar の本文の写しが無くても、相手の会話の id があれば再開できる', () => {
+  it('Codex と opencode の会話は、hangar の本文のコピーが無くても、接続先の会話の id があれば再開できる', () => {
     const { db, row } = make();
     row('x1', 'codex', 'thread-1');
     row('o1', 'opencode', 'ses_1');

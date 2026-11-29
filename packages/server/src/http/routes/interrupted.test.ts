@@ -46,7 +46,7 @@ describe('中断の群', () => {
 });
 
 describe('同じファイルの編集', () => {
-  it('「このファイルでは表示しない」を組とパスで覚え、見張りに読み直させる', async () => {
+  it('「このファイルでは表示しない」を組とパスで覚え、監視に読み直させる', async () => {
     const refresh = vi.fn();
     t.dispose();
     t = await testDeps({ overlapRefresh: refresh });

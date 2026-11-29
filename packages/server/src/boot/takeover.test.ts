@@ -44,7 +44,7 @@ describe('引き継ぎの頼みを受ける部品の組み立て', () => {
   const settle = () => new Promise((r) => setTimeout(r, 50));
 
   it('start は、この PC が出したまま答えの無い ask を取り下げて送る。force、答えのある頼み、ほかの PC の頼みには触らない', async () => {
-    // 待つ状態はメモリにしか無いので、再起動のあとに ask が生きていると、利用者が諦めた後で相手の claude が停止される。
+    // 待つ状態はメモリにしか無いので、再起動のあとに ask が生きていると、利用者が諦めた後で他の PC の claude が停止される。
     const peer = ensureSession(db, '33333333-3333-4333-8333-333333333333', '/w', 'pc-a');
     const open = writeAsk(db, SELF, { sessionId: peer, runId: 'r9', targetDevice: 'pc-a', mode: 'ask', now: Date.now() });
     const forced = writeAsk(db, SELF, { sessionId: peer, runId: 'r9', targetDevice: 'pc-a', mode: 'force', now: Date.now() });
@@ -66,7 +66,7 @@ describe('引き継ぎの頼みを受ける部品の組み立て', () => {
     expect(calls).not.toContain('push');
   });
 
-  it('起動前に届いていた頼みは start の最初の scan で止める（tmux に残った claude）', async () => {
+  it('起動前に到着していた頼みは start の最初の scan で止める（tmux に残った claude）', async () => {
     const a = ask();
     t.start();
     await settle();
@@ -74,7 +74,7 @@ describe('引き継ぎの頼みを受ける部品の組み立て', () => {
     expect(answerOf(db, a.id)?.result).toBe('stopped');
   });
 
-  it('start のあとに頼みの行が届いたら、その合図で止める。stop のあとは受けない', async () => {
+  it('start のあとに頼みの行が到着したら、その合図で止める。stop のあとは受けない', async () => {
     t.start();
     await settle();
     expect(applied.size).toBe(1);
@@ -95,8 +95,8 @@ describe('引き継ぎの頼みを受ける部品の組み立て', () => {
     expect(notes).toEqual([['hangar-r1', '[hangar] ノート PC に引き継がれたため、この PC の claude を停止しました。']]);
   });
 
-  it('頼む側の service を組み、頼みの行が届くたびに待っている会話を確かめ直し、段を hub へ配る', async () => {
-    // 相手（pc-a）で動いている会話を、この PC（pc-b）が引き継ぐ。
+  it('頼む側の service を組み、頼みの行が到着するたびに待っている会話を確かめ直し、段を hub へ配る', async () => {
+    // 他の PC（pc-a）で動いている会話を、この PC（pc-b）が引き継ぐ。
     const peer = ensureSession(db, '33333333-3333-4333-8333-333333333333', '/w', 'pc-a');
     upsertShared(db, 'runs', { id: 'r9', session_id: peer, device_id: 'pc-a', kind: 'start', tmux_name: 'hangar-r9', pid: null, launch_params: '{}', started_at: Date.now() - 1000, ended_at: null, end_reason: null, heartbeat_at: Date.now() }, 'pc-a');
     recordPeers(db, { selfDeviceId: SELF, peers: [{ id: 'pc-a', lastSeenAt: Date.now() }], workerNow: Date.now(), localNow: Date.now() });

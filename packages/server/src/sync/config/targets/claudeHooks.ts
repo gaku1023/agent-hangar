@@ -14,7 +14,7 @@ import { CLAUDE_STORE } from './stores.ts';
 import { anyKindOn, type ConfigTarget, type TargetContext } from './types.ts';
 
 /**
- * Claude の hooks と statusLine（SPEC 6 章、決定 D6）。settings.json の鍵と、command が指す `~/.claude` の下の台本を 1 つの項目で運ぶ。
+ * Claude の hooks と statusLine（SPEC 6 章、決定 D6）。settings.json の鍵と、command が指す `~/.claude` の下のスクリプトを 1 つの項目で運ぶ。
  *
  * - 項目は `claude-hooks:hooks`（kind claude-hooks、鍵 hooks）と `claude-hooks:statusline`（kind claude-statusline、鍵 statusLine）の 2 つ。
  *   中身は `{ v: 1, value: <鍵の値>, files: [{ rel, b64, x? }] }` の正規化した JSON で、指紋は鍵とファイルを合わせて取る。
@@ -22,8 +22,8 @@ import { anyKindOn, type ConfigTarget, type TargetContext } from './types.ts';
  *   別の頭にすれば、古い版の束に無いことが消去に見えない（claude より前の別の対象にする）。
  * - command のパスは、`~`、`$HOME`、`%USERPROFILE%`、ホームの絶対パスのどれも `~/.claude/…` に読み替えて判定する。
  *   ホームの絶対パスだけは目印（__HANGAR_HOME__）にして運び、受け手が自分のホームに戻して書く。
- * - 送り手が運ばないもの：`~/.claude` の外を指す hook、hangar の包みを指すもの。受け手の手元にあれば、書き戻しで残す。
- * - 受け手が保留するもの：送り手と OS が違う、`~/.claude` の外を指す、hangar の包みを指す（別の版から届いたときの備え）。
+ * - 送り手が運ばないもの：`~/.claude` の外を指す hook、hangar の包みを指すもの。受け手のローカルにあれば、書き戻しで残す。
+ * - 受け手が保留するもの：送り手と OS が違う、`~/.claude` の外を指す、hangar の包みを指す（別の版から到着したときの備え）。
  *   保留は holdOfHooks で判定でき、書き戻し（planWrite、write）も ApplyError で断る。
  * - 入切は設定の `configTargets`（対象名→真偽）で、既定は切。承認は設定が each のあいだ、消去も含めて全部。
  */
@@ -70,7 +70,7 @@ function eachHandler(hooks: Record<string, unknown>, fn: (h: Handler) => void): 
 type Ctx = { userHome: string; os: HostOs };
 
 const refsOf = (h: Handler, c: Ctx): CommandRefs | null => (typeof h.command === 'string' ? analyzeCommand(h.command, c.userHome, c.os) : null);
-/** 運ばない（受け手の手元にあれば残す）handler か。 */
+/** 運ばない（受け手のローカルにあれば残す）handler か。 */
 const staysLocal = (h: Handler, c: Ctx): boolean => { const r = refsOf(h, c); return r !== null && (r.outside || r.wrapper); };
 const mapCommand = (h: Handler, fn: (cmd: string) => string): Handler => (typeof h.command === 'string' ? { ...h, command: fn(h.command) } : h);
 
@@ -131,7 +131,7 @@ function makeSpec(id: string, key: 'hooks' | 'statusLine', c: Ctx): ItemSpec {
       const value = key === 'hooks'
         ? rebuildHooks(payload.value as Record<string, unknown>, (h) => mapCommand(h, (s) => fromPortable(s, c.userHome)))
         : mapCommand(payload.value as Handler, (s) => fromPortable(s, c.userHome));
-      // 書いてよいファイルは、command が指す `~/.claude` の下の台本だけ。束がほかの場所へ書かせようとしても断る。
+      // 書いてよいファイルは、command が指す `~/.claude` の下のスクリプトだけ。束がほかの場所へ書かせようとしても断る。
       const allowed = filesOfValue(key, value, c);
       const files: FileWrite[] = [];
       for (const f of payload.files) {
@@ -146,7 +146,7 @@ function makeSpec(id: string, key: 'hooks' | 'statusLine', c: Ctx): ItemSpec {
         const mine = cur.statusLine;
         return isObject(mine) && staysLocal(mine, c) ? mine : undefined;
       }
-      // 手元だけの hook（運ばないもの）は、届いた hooks に足して残す。
+      // ローカルだけの hook（運ばないもの）は、受信した hooks に足して残す。
       const mine = isObject(cur.hooks) ? rebuildHooks(cur.hooks, (h) => (staysLocal(h, c) ? h : null)) : {};
       const merged = isObject(remote) ? structuredClone(remote) : {};
       for (const [event, groups] of Object.entries(mine)) {
@@ -181,7 +181,7 @@ function buildPayload(key: 'hooks' | 'statusLine', value: unknown, claudeDir: st
       const data = fs.readFileSync(abs);
       files.push({ rel, b64: data.toString('base64'), ...(process.platform !== 'win32' && (st.mode & 0o111) !== 0 ? { x: true as const } : {}) });
       if (!data.includes(0)) texts.push(data.toString('utf8'));
-    } catch { /* 無い、読めない台本は入れない（command は運ぶ） */ }
+    } catch { /* 無い、読めないスクリプトは入れない（command は運ぶ） */ }
   }
   const payload: Payload = { v: 1, value: portable, files };
   return { content: Buffer.from(canonicalJson(payload)), texts, files: files.length };

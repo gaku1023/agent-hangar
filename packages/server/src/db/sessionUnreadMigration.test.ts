@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dbVersionOf, seedDbAt } from '../../test/oldDb.ts';
 import { openDb } from './open.ts';
 
-/** 版 39 は、notify_user の未読の表（session_unread）を足す。手元だけの表で、既存の行には触れない。 */
+/** 版 39 は、notify_user の未読の表（session_unread）を足す。ローカルだけの表で、既存の行には触れない。 */
 const BEFORE = 38;
 const AFTER = 39;
 
@@ -29,7 +29,7 @@ describe('版 39：未読の表', () => {
 
 /** 版 67 は、未読を同期する（session_states の列に移し、session_unread を消す）。 */
 describe('版 67：未読を session_states へ移す', () => {
-  it('session_unread の行を session_states の未読の列へ写し、表を消す。状態の行の無い会話には行を作る', () => {
+  it('session_unread の行を session_states の未読の列へコピー、表を消す。状態の行の無い会話には行を作る', () => {
     const file = path.join(tmp, 'hangar.db');
     seedDbAt(file, 66, (db) => {
       for (const id of ['s1', 's2']) db.prepare("insert into sessions (id, provider, provider_session_id, cwd, home_device, updated_at, origin_device) values (?, 'claude-code', ?, '/w', 'w', 1, 'w')").run(id, `u-${id}`);

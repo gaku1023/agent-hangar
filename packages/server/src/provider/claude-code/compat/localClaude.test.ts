@@ -10,10 +10,10 @@ import { claudeBinOf, LocalClaude } from './localClaude.ts';
 import { VERIFIED_CLAUDE_VERSION } from './version.ts';
 
 /**
- * 手元の claude を裏で読む係。
+ * ローカルの claude を裏で読む係。
  * 包みの本体や準備の確かめまで結んだ確かめは boot/runs.test.ts にある。ここは係だけを見る。
  */
-describe('手元の claude の読み取り', () => {
+describe('ローカルの claude の読み取り', () => {
   let dir: string;
   let prev: string | undefined;
   beforeEach(() => {
@@ -69,7 +69,7 @@ describe('手元の claude の読み取り', () => {
   });
 
   // 偽の claude は sh の case で引数を見るので、Windows では飛ばす。
-  posixIt('読めた版を置き場に書き、版が変わって記録が空になったら、1 度しか数えない元から数え直させる', async () => {
+  posixIt('読めた版をディレクトリに書き、版が変わって記録が空になったら、1 度しか数えない元から数え直させる', async () => {
     fs.writeFileSync(path.join(dir, 'compat.json'), JSON.stringify({
       version: 1, localVersion: '1.0.0',
       entries: [{ contract: 'transcript', value: 'type=old', version: '1.0.0', count: 3, firstSeenAt: 1, lastSeenAt: 1 }],
@@ -120,13 +120,13 @@ describe('手元の claude の読み取り', () => {
   });
 
   // 偽の claude は sh の case で引数を見るので、Windows では飛ばす。
-  posixIt('閉じた後に届いた読み取りは、置き場にも包みにも書かない', async () => {
+  posixIt('閉じた後に到着した読み取りは、ディレクトリにも包みにも書かない', async () => {
     const bin = writeFakeTool(path.join(dir, 'bin'), 'claude', {
       sh: 'case "$1" in --version) echo "9.9.9 (Claude Code)" ;; --help) printf "Commands:\\n  newcmd  New\\n" ;; esac',
       cmd: '',
     });
     const t = setup({ bin, closed: () => true });
-    // 呼び手には読めた版を返す。置き場と記録には触らない。
+    // 呼び手には読めた版を返す。ディレクトリと記録には触らない。
     expect(await t.local.refreshVersion()).toBe('9.9.9');
     expect(t.version.current).toBeNull();
     await t.local.refreshSubcommands();
@@ -135,7 +135,7 @@ describe('手元の claude の読み取り', () => {
   });
 
   // 偽の claude は sh の case と sleep を使うので、Windows では飛ばす。
-  posixIt('待つ間に claude のパスが変わったら、遅れて届いた前のパスの結果で上書きしない', async () => {
+  posixIt('待つ間に claude のパスが変わったら、遅れて到着した前のパスの結果で上書きしない', async () => {
     const slow = writeFakeTool(path.join(dir, 'slow'), 'claude', {
       sh: 'case "$1" in --version) sleep 1; echo "1.0.0 (Claude Code)" ;; --help) sleep 1; printf "Commands:\\n  oldcmd  Old\\n" ;; esac',
       cmd: '',

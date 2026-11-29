@@ -10,7 +10,7 @@ import { presentResumeHere } from '../presenters/resumeHere.ts';
 import { revealWithin } from './primitives/revealWithin.ts';
 import { setClientUserAgent, WINDOWS_UA } from '../test/client.ts';
 
-// 一覧の中だけをスクロールしたかを確かめるため、寄せる関数を差し替える。
+// 一覧の中だけをスクロールしたかを確かめるため、スクロールする関数を差し替える。
 vi.mock('./primitives/revealWithin.ts', () => ({ revealWithin: vi.fn() }));
 
 describe('ConfirmDialog', () => {
@@ -24,7 +24,7 @@ describe('ConfirmDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'overlay.close' });
   });
-  it('バックアップの置き場を書き、大きいものは MB で出す', () => {
+  it('バックアップの保存先を書き、大きいものは MB で出す', () => {
     render(<ActionRoot onAction={() => {}}><ConfirmDialog confirm={{ kind: 'overwriteTranscript', sessionId: 's1', localSize: 3e6, remoteSize: 5e6 }} /></ActionRoot>);
     expect(screen.getByText('この PC のトランスクリプト 3.0 MB')).toBeInTheDocument();
     expect(screen.getByText(/~\/\.agent-hangar\/backups\/transcripts\//)).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe('この PC で再開の確認', () => {
     fireEvent.click(screen.getByRole('button', { name: 'この PC で再開' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.resumeHere', id: 's1' });
   });
-  it('手元のトランスクリプトを置き換えるときは、同じ 1 枚に 1 行で言い、承認は上書きつきで送る（A → B → A）', () => {
+  it('この PC のトランスクリプトを置き換えるときは、同じ 1 枚に 1 行で言い、承認は上書きつきで送る（A → B → A）', () => {
     const onAction = mountIt({ ...plan, replace: { kind: 'diverged', localSize: 10, remoteSize: 99 } });
     expect(screen.getByRole('dialog')).toHaveTextContent('この PC で進めた続きはバックアップに保存し、他の PC の続きから再開します。');
     fireEvent.click(screen.getByRole('button', { name: 'この PC で再開' }));
@@ -417,7 +417,7 @@ describe('NewProjectDialog', () => {
     expect(screen.getByLabelText('ディレクトリのパス')).toHaveValue('/w/Puzzle2');
     expect(out.filter((i) => i.type === 'project.new.submit')).toEqual([]);
   });
-  it('既存のフォルダを登録：↑↓ で動かした行を、一覧の箱の中だけで見える位置へ寄せる', () => {
+  it('既存のフォルダを登録：↑↓ で動かした行を、一覧の箱の中だけで見える位置へスクロールする', () => {
     collect();
     fireEvent.click(screen.getByRole('radio', { name: '既存のディレクトリを登録' }));
     vi.mocked(revealWithin).mockClear();
@@ -488,7 +488,7 @@ describe('NewProjectDialog', () => {
     expect(screen.getByLabelText('ディレクトリのパス')).toHaveValue('C:\\Users\\me\\論文\\');
     expect(screen.getByLabelText('プロジェクト名')).toHaveValue('論文');
   });
-  // 0.6.1：既存のフォルダの登録で、登録済みのプロジェクトの下（入れ子）と、他の PC から届いた同じプロジェクト（結び付け）。
+  // 0.6.1：既存のフォルダの登録で、登録済みのプロジェクトの下（入れ子）と、他の PC から到着した同じプロジェクト（結び付け）。
   describe('既存のフォルダの入れ子と結び付け', () => {
     const ui = '/w/alpha/packages/ui';
     type Inspect = NonNullable<NewProjectProps['inspect']>;
@@ -535,7 +535,7 @@ describe('NewProjectDialog', () => {
     it('「別のプロジェクトにする」を押すと、分けて登録する旨を言い、allowNested を付けて送る。戻すこともできる', () => {
       const { out } = typed(ui, nested);
       fireEvent.click(screen.getByRole('button', { name: '別のプロジェクトにする' }));
-      expect(note()).toHaveTextContent('alpha から分けて、別のプロジェクトとして登録します。既存の会話は alpha に残り、今後の会話は分かれます。');
+      expect(note()).toHaveTextContent('alpha から分けて、別のプロジェクトとして登録します。既存の会話は alpha に残り、今後の会話は新しいプロジェクトに分類されます。');
       expect(screen.getByLabelText('プロジェクト名')).toHaveValue('ui');
       fireEvent.click(screen.getByRole('button', { name: '作成' }));
       expect(out.filter((i) => i.type === 'project.new.submit')).toEqual([{ type: 'project.new.submit', place: { kind: 'dir', path: ui, name: 'ui', allowNested: true }, startSession: false }]);
@@ -548,7 +548,7 @@ describe('NewProjectDialog', () => {
       expect(note()).toHaveTextContent('alpha 内のディレクトリです。');
       expect(screen.getByRole('button', { name: '別のプロジェクトにする' })).toBeInTheDocument();
     });
-    it('他の PC から届いた同じプロジェクトがあれば、理由と行き先を 1 行で言い、既定で結び付ける。「新しく作る」に切り替えられる', () => {
+    it('他の PC から到着した同じプロジェクトがあれば、理由と行き先を 1 行で言い、既定で結び付ける。「新しく作る」に切り替えられる', () => {
       const { out } = typed('/w/notes-app', link);
       expect(note()).toHaveTextContent('work-pc の notes-app と同じリポジトリです。この PC のパスとして関連付けます。');
       expect(screen.queryByLabelText('プロジェクト名')).toBeNull();

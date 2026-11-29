@@ -37,7 +37,7 @@ describe('pendingQuestionOf', () => {
     setActivity('このセッションをどうしますか', 't-missing');
     expect(pendingQuestionOf(db, id)).toEqual({ text: 'このセッションをどうしますか', options: [] });
   });
-  it('問いが無い（答えた後、ほかの道具）なら null', () => {
+  it('問いが無い（答えた後、ほかのツール）なら null', () => {
     expect(pendingQuestionOf(db, id)).toBeNull();
     setActivity(null);
     expect(pendingQuestionOf(db, id)).toBeNull();
@@ -46,13 +46,13 @@ describe('pendingQuestionOf', () => {
   });
 });
 
-describe('waitingOf の許可の道具の名前', () => {
+describe('waitingOf の許可のツールの名前', () => {
   const live = (tool: string): LiveSessionDto => ({ sessionId: 'u', status: 'waiting', waitingFor: 'permission', name: null, nameSource: null, cwd: '/w', pid: 1, statusAt: 1, permission: { tool, input: '/w/app', description: null } });
   it('FolderTrust は言語に合わせて言い換える（既定は日本語）', () => {
     expect(waitingOf(db, id, live('FolderTrust'))?.text).toBe('ディレクトリの信頼: /w/app');
     expect(waitingOf(db, id, live('FolderTrust'), 'en')?.text).toBe('Folder trust: /w/app');
   });
-  it('ほかの道具はそのまま', () => {
+  it('ほかのツールはそのまま', () => {
     expect(waitingOf(db, id, live('Bash'), 'en')?.text).toBe('Bash: /w/app');
   });
 });

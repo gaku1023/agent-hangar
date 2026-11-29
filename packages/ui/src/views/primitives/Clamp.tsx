@@ -7,7 +7,7 @@ import { useT } from './language.tsx';
 export const OUT_LINES = 12;
 /** 返答と指示を切る、その高さに収まる行数の見積もり。 */
 export const MSG_LINES = 15;
-/** 切っても隠れるのがこれより少なければ切らない。「残り 1 行」のために畳ませない。 */
+/** 切っても隠れるのがこれより少なければ切らない。「残り 1 行」のために折りたたませない。 */
 export const SLACK = 3;
 
 /** 本文の見た目の行数の見積もり。76 字で折り返すとみなす。 */
@@ -18,9 +18,9 @@ export function estimateLines(text: string, width = 76): number {
 }
 
 /**
- * 長い中身の畳み（F1）。入れ子のスクロールは作らず、高さで切って下端をぼかし、「全文を表示（残り N 行）」を置く。
+ * 長い中身の折りたたみ（F1）。入れ子のスクロールは作らず、高さで切って下端をぼかし、「全文を表示（残り N 行）」を置く。
  * 開くと面そのものが伸び、下に「畳む」を置く。
- * lines は中身の行数、shown は畳んだときに見せる行数。中身は children(open) が描く（畳んだときに行で切るのは呼ぶ側）。
+ * lines は中身の行数、shown は折りたたんだときに見せる行数。中身は children(open) が描く（折りたたんだときに行で切るのは呼ぶ側）。
  * height を付けると、行で切らずに CSS の高さで切る（Markdown のように行と高さが揃わない中身）。
  */
 export function Clamp(props: { seq: number; part: string; lines: number; shown: number; tone?: 'surface' | 'term' | 'accent'; height?: boolean; children: (open: boolean) => ReactNode }) {
@@ -40,5 +40,5 @@ export function Clamp(props: { seq: number; part: string; lines: number; shown: 
   );
 }
 
-/** 行で切った文字。畳んでいれば先頭の shown 行だけを返す。 */
+/** 行で切った文字。折りたたんでいれば先頭の shown 行だけを返す。 */
 export const headLines = (text: string, open: boolean, shown = OUT_LINES): string => (open ? text : text.split('\n').slice(0, shown).join('\n'));

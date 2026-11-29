@@ -21,7 +21,7 @@ export type AgentEntry = {
   interceptLabelKey: InterceptLabelKey | null;
   /** 入り切りが変わると、シェルの包み（tmux のパスと各 agent() の有無）を書き直す設定の欄。 */
   shellKeys: readonly (keyof SettingsDto)[];
-  /** 入り切りの欄。変わるとスマホの一覧（受信箱の素）を組み直す。 */
+  /** 入り切りの欄。変わるとスマホの一覧（受信箱の素）を再構成する。 */
   enabledKeys: readonly (keyof SettingsDto)[];
 };
 

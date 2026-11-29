@@ -12,11 +12,11 @@ import { presentSessionRow, type SessionRowProps } from './row.ts';
 import { presentSessionList, type SessionListProps } from './sessions.ts';
 import { artifactIconOf, type ArtifactIconName } from './artifactIcon.ts';
 
-/** 候補の TODO の表示。sessionId は、そのセッションが手元にあって開けるときだけ入る。 */
+/** 候補の TODO の表示。sessionId は、そのセッションがローカルにあって開けるときだけ入る。 */
 export type TodoCandidateProps = { note: string; sessionId: string | null; sessionName: string; ago: string };
 /** position は並べ替えと、完了した直後の行を元の場所に少し残すために使う。 */
 export type TodoItemProps = { id: string; text: string; done: boolean; position: number; candidate: TodoCandidateProps | null };
-/** Claude が足して、まだ受け入れていない TODO。sessionId は、そのセッションが手元にあって開けるときだけ入る。 */
+/** Claude が足して、まだ受け入れていない TODO。sessionId は、そのセッションがローカルにあって開けるときだけ入る。 */
 export type TodoSuggestionProps = { id: string; text: string; note: string | null; sessionId: string | null; sessionName: string; ago: string };
 export type ArtifactCardProps = { id: string; title: string; description: string | null; icon: ArtifactIconName; url: string; lastPublished: string; versionCount: number; canOpenEditor: boolean };
 /** 見出しの (i) のポップオーバーに出す値。プロジェクトは作成日を持たないので、出さない。 */
@@ -39,7 +39,7 @@ export type ProjectProps = {
   /** git の表示（0.5.0）。パスの行のラベルと、右パネルの「ブランチと worktree」の行。 */
   git?: ProjectGitProps;
   /**
-   * 一覧の末尾に畳む非対話の会話（claude -p など）。total は全件、rows は読み込んだページまでの行（新しい順）、remaining は未読の件数。
+   * 一覧の末尾に折りたたむ非対話の会話（claude -p など）。total は全件、rows は読み込んだページまでの行（新しい順）、remaining は未読の件数。
    * 1 件も無いときと、語で検索しているときは無い。
    */
   headless?: { total: number; rows: SessionRowProps[]; remaining: number } | null;
@@ -49,7 +49,7 @@ export type ProjectProps = {
 
 /**
  * 候補の TODO を表示用の文にする。候補でなければ null。
- * 出したセッションが手元に無い（削除済み、同期前、セッション別でない URL から出た）ときは、開けないので名前の代わりに決まりの文を出す。
+ * 出したセッションがローカルに無い（削除済み、同期前、セッション別でない URL から出た）ときは、開けないので名前の代わりに決まりの文を出す。
  * 完了の行は候補を持たないものとして扱う。サーバも null にして返すが、同期の競り合いで食い違っても Home に出さない。
  */
 export function presentTodoCandidate(t: TodoDto, store: Store, now: number): TodoCandidateProps | null {
@@ -59,7 +59,7 @@ export function presentTodoCandidate(t: TodoDto, store: Store, now: number): Tod
   return { note: c.note ?? '', ...sessionLabel(store, c.sessionId), ago: relativeTime(tr, c.at, now) };
 }
 
-/** 出したセッションの名前。手元に無ければ開けないので、決まりの文にする。 */
+/** 出したセッションの名前。ローカルに無ければ開けないので、決まりの文にする。 */
 function sessionLabel(store: Store, sessionId: string | null): { sessionId: string | null; sessionName: string } {
   const tr = translatorOf(store);
   const s = sessionId ? store.sessions[sessionId] : undefined;
@@ -158,7 +158,7 @@ export function presentProject(state: State, store: Store, now: number, id: stri
     artifacts: artifactsOf(store, { projectId: id }).map((a) => presentArtifactCard(t, a, now)),
     artifactAddError: store.artifactAddError?.projectId === id ? { url: store.artifactAddError.url, message: store.artifactAddError.message } : null,
     railFolded: state.projectRailFolded[id] ?? [],
-    // この PC にパスが無いものは読まない（ProjectScreen も送らない）ので、届くのを待たずに noPath にする。
+    // この PC にパスが無いものは読まない（ProjectScreen も送らない）ので、到着するのを待たずに noPath にする。
     git: presentProjectGit(t, p.path === null ? NO_PATH_GIT : store.projectGit[id], Object.values(store.sessions).filter((s) => s.projectId === id), store.git),
   };
 }

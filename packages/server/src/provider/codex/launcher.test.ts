@@ -23,7 +23,7 @@ describe('権限の 3 段', () => {
 });
 
 describe('app-server に渡す設定（-c）', () => {
-  it('MCP は url と、トークンを入れた環境変数の名前と、道具の承認を approve で渡す。トークンの値は載せない', () => {
+  it('MCP は url と、トークンを入れた環境変数の名前と、ツールの承認を approve で渡す。トークンの値は載せない', () => {
     const c = codexAppServerConfig(spec(), 'auto');
     expect(c).toContain('mcp_servers.hangar.url="http://127.0.0.1:4177/mcp/s/s1"');
     expect(c).toContain(`mcp_servers.hangar.bearer_token_env_var="${MCP_TOKEN_ENV}"`);
@@ -69,7 +69,7 @@ describe('TUI の argv と環境', () => {
     const p = planCodex('/bin/codex', { kind: 'start', id: 'pending:x' }, spec({ mode: 'full-access' }), remote, []);
     expect(p.argv.slice(-4)).toEqual(['-s', 'danger-full-access', '-a', 'never']);
   });
-  it('token は argv に載せず、秘密の環境（secretEnv）にだけ置く。CODEX_HOME とアカウントの置き場は外す', () => {
+  it('token は argv に載せず、秘密の環境（secretEnv）にだけ置く。CODEX_HOME とアカウントのディレクトリは外す', () => {
     const p = planCodex('/bin/codex', { kind: 'start', id: 'pending:x' }, spec(), remote, ['HANGAR_X']);
     expect(p.argv.join(' ')).not.toContain('tui-token');
     expect(p.secretEnv).toEqual({ [TUI_TOKEN_ENV]: 'tui-token' });

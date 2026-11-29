@@ -3,7 +3,7 @@
  *
  * QR を表示した PC は、スマホの接続を見て M[m] をスマホの公開鍵に封じ、`PUT /phone-keyboxes` で置く。
  * スマホは `GET /m/keybox` で自分宛てのいちばん新しい世代を読み、自分の秘密鍵で開いて、取り出せない AES-GCM の鍵として IndexedDB に置く。
- * PC がスマホを解除すると M は次の世代になる。受信箱の素の世代が手元より新しくなったら、読み直す（inbox.ts の readInbox）。
+ * PC がスマホを解除すると M は次の世代になる。受信箱の素の世代がローカルより新しくなったら、読み直す（inbox.ts の readInbox）。
  */
 
 import type { KeyboxOut } from '@agent-hangar/shared/src/cloud.ts';
@@ -40,7 +40,7 @@ async function fetchKeybox(p: Pairing): Promise<Got> {
   }
 }
 
-/** keybox を開いて M を手元に置き、置いた後の手元の鍵を返す。開けなければ null。 */
+/** keybox を開いて M をローカルに置き、置いた後のローカルの鍵を返す。開けなければ null。 */
 async function keep(p: Pairing, pair: PhonePair, box: KeyboxOut): Promise<Keyring | null> {
   let raw: Uint8Array;
   try {
@@ -54,8 +54,8 @@ async function keep(p: Pairing, pair: PhonePair, box: KeyboxOut): Promise<Keyrin
 }
 
 /**
- * keybox を 1 回読み直し、新しい世代があれば手元に足す。
- * 置かれていない、読めない、開けないときは手元の鍵のまま返す。401 は UnpairedError を投げる。
+ * keybox を 1 回読み直し、新しい世代があればローカルに足す。
+ * 置かれていない、読めない、開けないときはローカルの鍵のまま返す。401 は UnpairedError を投げる。
  */
 export async function refreshPhoneKeys(p: Pairing, pair: PhonePair): Promise<Keyring> {
   const got = await fetchKeybox(p);

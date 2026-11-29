@@ -27,7 +27,7 @@ async function seed(rows: unknown[]): Promise<string> {
 }
 
 describe('recentUserWords', () => {
-  it('利用者の入力の末尾から古い順に返し、[hangar] の出来事と道具の結果は除き、声の印は剥がす', async () => {
+  it('利用者の入力の末尾から古い順に返し、[hangar] の出来事とツールの結果は除き、声の印は剥がす', async () => {
     const id = await seed([
       user(1, '最初の話'), say(2, 'はい'),
       user(3, '[hangar] 出来事 1 件\n- turn.done s1 「x」'), say(4, 'ok'),

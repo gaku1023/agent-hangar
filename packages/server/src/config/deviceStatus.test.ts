@@ -25,7 +25,7 @@ describe('様子を組む', () => {
     });
   });
 
-  it('opencode を起こせる PC は、opencode の一覧を載せる。ローカルのサーバーに無いモデルは載せない（#698）', () => {
+  it('opencode を起動できる PC は、opencode の一覧を載せる。ローカルのサーバーに無いモデルは載せない（#698）', () => {
     const dto = {
       version: '2.1.4', verified: true, modes: [{ id: 'build', description: null }],
       models: [
@@ -42,7 +42,7 @@ describe('様子を組む', () => {
     });
     // 読み戻しても同じ形になる（同期の行の比べで、毎回書き直さない）。
     expect(parseDeviceStatus(JSON.stringify(s))).toEqual(s);
-    // opencode を起こせない PC、一覧をまだ取れていない PC は載せない。
+    // opencode を起動できない PC、一覧をまだ取れていない PC は載せない。
     expect(collectDeviceStatus(sources({ opencode: () => dto })).opencode).toBeUndefined();
     expect(collectDeviceStatus(sources({ agents: () => ['opencode'], opencode: () => null })).opencode).toBeUndefined();
   });
@@ -55,7 +55,7 @@ describe('様子を組む', () => {
     expect('orchestrator_ids' in collectDeviceStatus(sources())).toBe(false);
   });
 
-  it('opencode の一覧は手元のものを返し、無いか古ければ裏で取り直して、取れたら知らせる（#698）', async () => {
+  it('opencode の一覧はこの PC のものを返し、無いか古ければ裏で取り直して、取れたら知らせる（#698）', async () => {
     let now = 1_000_000;
     let held: { fetchedAt: number } | null = null;
     const gets: number[] = [];
@@ -80,7 +80,7 @@ describe('様子を組む', () => {
     feed();
     await new Promise((r) => setTimeout(r, 0));
     expect(gets).toHaveLength(2);
-    // opencode を起こせないときは取りに行かず、載せない。
+    // opencode を起動できないときは取りに行かず、載せない。
     usable = false;
     now += 5000;
     expect(feed()).toBeNull();
@@ -118,7 +118,7 @@ describe('ホスト鍵の指紋', () => {
     expect(fingerprintOfPublicKey('ssh-rsa AAAA')).toBeNull();
   });
 
-  it('置き場は Windows が ProgramData、そのほかが /etc/ssh', () => {
+  it('保存先は Windows が ProgramData、そのほかが /etc/ssh', () => {
     expect(hostKeyPaths('win32', { ProgramData: 'C:\\ProgramData' })[0]).toMatch(/ssh_host_ed25519_key\.pub$/);
     expect(hostKeyPaths('win32', { ProgramData: 'C:\\ProgramData' })[0]).toContain('ProgramData');
     expect(hostKeyPaths('darwin', {})).toEqual(['/etc/ssh/ssh_host_ed25519_key.pub']);
@@ -152,7 +152,7 @@ describe('様子の書き込み', () => {
     const n = changes();
     const wrote = refreshDeviceStatus({ db, device, collect: () => collectDeviceStatus(sources({ accounts: () => [{ agent: 'claude-code', name: 'Main', logged_in: false }] })) });
     expect(wrote).toBe(true);
-    // 未送信の古い変更は畳まれるので、行は増えないが、最後の変更は新しい様子を持つ。
+    // 未送信の古い変更はまとめられるので、行は増えないが、最後の変更は新しい様子を持つ。
     expect(changes()).toBeGreaterThanOrEqual(n);
     const last = db.prepare("select payload from changes where table_name = 'devices' order by rowid desc limit 1").get() as { payload: string };
     expect(parseDeviceStatus((JSON.parse(last.payload) as { status: string }).status)?.accounts[0]?.logged_in).toBe(false);
@@ -197,7 +197,7 @@ describe('別の PC の様子を読む', () => {
     expect(readPeerStatuses(db, 'self')).toEqual([]);
   });
 
-  it('同期で届いた行の status を取り込み、列を知らない古い版の形（欄なし）の行も壊さない', () => {
+  it('同期で到着した行の status を取り込み、列を知らない古い版の形（欄なし）の行も壊さない', () => {
     const base = { tableName: 'devices', rowId: 'p', deviceId: 'p', updatedAt: 10, seq: 1 };
     const row = { id: 'p', name: 'peer', platform: 'darwin', last_seen_at: 10, updated_at: 10, deleted_at: null, origin_device: 'p' };
     applyRemoteChange(db, { ...base, op: 'upsert', payload: { ...row, status: JSON.stringify(status), extra_future_column: 'x' } } as never, { ownDeviceId: 'self', skipOwn: true });
@@ -212,7 +212,7 @@ describe('SSH のシェルタブ向けの様子', () => {
   const line = `ssh-ed25519 ${blob.toString('base64')} root@host\n`;
   const v4 = (address: string, internal = false) => ({ address, family: 'IPv4' as const, internal });
 
-  it('tailnet の IP は 100.64.0.0/10 の IPv4 を口の名前に依らず拾い、lan_ips には入れない', () => {
+  it('tailnet の IP は 100.64.0.0/10 の IPv4 を口の名前に依らず検出し、lan_ips には入れない', () => {
     const ifaces = { utun4: [v4('100.101.102.103')], Tailscale: [v4('100.64.0.1')], tailscale0: [v4('100.127.255.254')], en0: [v4('100.63.0.1'), v4('100.128.0.1'), v4('192.168.1.2')], lo: [v4('100.100.0.1', true)] };
     expect(tailnetIpv4s(ifaces)).toEqual(['100.101.102.103', '100.127.255.254', '100.64.0.1']);
     expect(lanIpv4s(ifaces)).toEqual(['192.168.1.2']);

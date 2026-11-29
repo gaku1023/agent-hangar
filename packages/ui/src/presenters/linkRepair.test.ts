@@ -36,7 +36,7 @@ describe('presentLinkRepair', () => {
     const s: State = { ...open(null), overlay: { kind: 'linkRepair', agent: 'codex', accountId: 'cw', back: null } };
     expect(presentLinkRepair(s, store)!.account).toBe('会社用');
   });
-  it('カードは、名前、2 つの更新時刻、共有から手元への行の差分を持つ', () => {
+  it('カードは、名前、2 つの更新時刻、共有からローカルへの行の差分を持つ', () => {
     const p = presentLinkRepair(open(detail()), store)!;
     expect(p.loading).toBe(false);
     expect(p.names).toBe('settings.json');

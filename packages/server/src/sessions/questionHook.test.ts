@@ -5,8 +5,8 @@ import { foldActivity } from '../provider/claude-code/transcript/activity.ts';
 import { applyQuestionHook } from './questionHook.ts';
 
 /**
- * hook から届いた AskUserQuestion の出入りを、索引と同じ表（session_activity）へ書く。
- * 索引は後から同じ行を前の値として畳むので、ここで書いた問いは、その呼び出しへの答えが本文に載るまで残る。
+ * hook から受信した AskUserQuestion の出入りを、索引と同じ表（session_activity）へ書く。
+ * 索引は後から同じ行を前の値として集約するので、ここで書いた問いは、その呼び出しへの答えが本文に載るまで残る。
  */
 let db: Db;
 let sid: string;
@@ -39,7 +39,7 @@ describe('applyQuestionHook', () => {
     expect(applyQuestionHook(db, 'missing', asked(), 1)).toBe(false);
   });
 
-  it('索引が後から同じ呼び出しを畳んでも問いは残り、その答えで消える', () => {
+  it('索引が後から同じ呼び出しを集約しても問いは残り、その答えで消える', () => {
     applyQuestionHook(db, sid, asked('t1'), 1);
     const r = row()!;
     const prev = { tool: r.tool as string, summary: r.summary as string, toolId: r.tool_id as string, question: r.question as string | null };

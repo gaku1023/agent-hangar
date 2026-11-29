@@ -77,7 +77,7 @@ describe('matchesStatus（タブの絞り込み）', () => {
 describe('sortForList', () => {
   const st = (o: Partial<SessionStateDto>): SessionStateDto => ({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: null, ...o });
   const dto = (id: string, over: Partial<SessionDto> = {}): SessionDto => (sessionDto({ id, providerSessionId: 'u' + id, projectId: 'alpha', name: id, cwd: '/w/alpha', lastActivityAt: NOW - H, hasTranscript: true, stats: { turns: 1, model: null, effort: null, filesChanged: 0, prUrl: null, inputTokens: 0, outputTokens: 0, contextPercent: null, costUsd: null }, ...over }));
-  // 確定した行や手で Done にした行は、最後に動いた時刻が古くても Done の節の先頭に来る。畳んだ中に消えないように。
+  // 確定した行や手で Done にした行は、最後に動いた時刻が古くても Done の節の先頭に来る。折りたたんだ中に消えないように。
   it('Done の行は Done にした時刻の新しい順、導入時の一括（同じ時刻）の中は最後に動いた時刻の新しい順', () => {
     const list = [
       dto('imp-old', { lastActivityAt: NOW - 3 * DAY, state: st({ status: 'done', setBy: 'import', setAt: IMPORT_AT }) }),

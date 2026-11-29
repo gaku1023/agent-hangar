@@ -17,7 +17,7 @@ pub const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(WAI
 /// 読めなかったとき（サーバが起き直している、止まっている）に、次に読むまで待つ長さ。
 pub const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// サーバから届いた通知 1 件。kind は入力待ち（許可待ちとリセット済みも含む）か使用制限か参加リクエストか未読（notify_user）である。
+/// サーバから受信した通知 1 件。kind は入力待ち（許可待ちとリセット済みも含む）か使用制限か参加リクエストか未読（notify_user）である。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
     pub kind: Kind,
@@ -113,10 +113,10 @@ pub fn enabled() -> bool {
     ENABLED.load(Ordering::SeqCst)
 }
 
-/// 読みに行くスレッドを起こしたか。起動のやり直し（`retry_boot`）で 2 本目を起こさない。
+/// 読みに行くスレッドを起動したか。起動のやり直し（`retry_boot`）で 2 本目を起動しない。
 static STARTED: AtomicBool = AtomicBool::new(false);
 
-/// 初めてなら真を返し、起こした印を付ける。
+/// 初めてなら真を返し、起動した印を付ける。
 pub fn start_once() -> bool {
     !STARTED.swap(true, Ordering::SeqCst)
 }

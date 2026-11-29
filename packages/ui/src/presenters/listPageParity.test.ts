@@ -7,7 +7,7 @@ import { aliveAnywhere, initialStore, type Store } from '../store/store.ts';
 import { presentSessionList } from './sessions.ts';
 import { sessionDto } from '../test/sessionDto.ts';
 
-// サーバの一覧の形の検索（shared の listPageOf）が、画面が手元の全件から組む一覧（presentSessionList）と同じ並び、同じ件数になることを見張る。
+// サーバの一覧の形の検索（shared の listPageOf）が、画面がローカルの全件から組む一覧（presentSessionList）と同じ並び、同じ件数になることを監視する。
 // 食い違うと、画面をページの取得に切り替えたときに、ページを送ると行が抜けたり重なったりする（RB-12）。
 
 const NOW = Date.parse('2026-11-18T12:00:00Z');
@@ -91,7 +91,7 @@ describe('一覧のページはサーバと画面で同じになる', () => {
   }
 });
 
-describe('見張りの試験の作り', () => {
+describe('監視の試験の作り', () => {
   it('ページが 2 つ以上になり、入れ子の子も並ぶ（比べる中身が空にならない）', () => {
     const store = world(1, 240);
     const ui = presentSessionList(screen({}, 1, 25), store, NOW);

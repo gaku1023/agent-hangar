@@ -29,9 +29,9 @@ jobs:
           opencode --version
       # 照合の試験は better-sqlite3 も node-pty も読まないので、ネイティブのビルドを飛ばして入れる。
       - run: npm ci --ignore-scripts
-      # --help が最も新しい見本と違うか、hangar が使う serve の道の答えの形が変わると落ちる。見本を採り直す合図である（npm run capture-opencode-fixtures）。
-      # serve は試しの置き場（XDG_*_HOME を一時ディレクトリへ）と空の環境で 1 本だけ起こし、LLM は呼ばない（OpenAI 互換の模擬を手元に立てる）。
-      - name: 最も新しい見本と hangar が使う道を突き合わせる
+      # --help が最も新しいフィクスチャと違うか、hangar が使う serve の道の答えの形が変わると落ちる。フィクスチャを採り直す合図である（npm run capture-opencode-fixtures）。
+      # serve は試しのディレクトリ（XDG_*_HOME を一時ディレクトリへ）と空の環境で 1 本だけ起動し、LLM は呼ばない（OpenAI 互換の模擬をローカルに立てる）。
+      - name: 最も新しいフィクスチャと hangar が使う道を突き合わせる
         run: npx vitest run --project server packages/server/test/opencodeLive.test.ts
         env:
           HANGAR_LIVE_OPENCODE: '1'

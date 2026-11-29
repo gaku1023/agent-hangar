@@ -8,7 +8,7 @@ export const REMOTE_URL_EVERY_MS = 2_000;
 export const REMOTE_URL_FOR_MS = 60_000;
 
 /**
- * claude を --remote-control で起こすと、見出しに出る URL（claude 2.1.301 の実物）。
+ * claude を --remote-control で起動すると、見出しに出る URL（claude 2.1.301 の実物）。
  * `/remote-control is active · Continue here, on your phone, or at https://claude.ai/code/session_…` の形で出る。
  */
 const URL_RE = /https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+/g;
@@ -83,7 +83,7 @@ export type PaneScreen = { text: string; width: number | null };
 
 /**
  * 画面を everyMs ごとに読み（capture は折り返しをつないだ画面か、折り返したままの画面とその幅を返す）、URL が出たら onFound を 1 回だけ呼んで止まる。forMs まで出なければ諦める。
- * 最初の読みは everyMs の後である（起こした直後は claude がまだ見出しを描いていない）。
+ * 最初の読みは everyMs の後である（起動した直後は claude がまだ見出しを描いていない）。
  * 読めなかった回（画面がまだ無い、tmux が一瞬応えない）は投げずに次を待つ。
  * 返す関数で止める。何度呼んでもよい。
  */
@@ -136,7 +136,7 @@ export function watchRemoteUrl(o: { capture: () => PaneScreen | Promise<PaneScre
   return stop;
 }
 
-/** 拾った URL を手元の表に残す。会話ごとに最新の 1 つで、同期しない。 */
+/** 読み取った URL をこの PC の表に残す。会話ごとに最新の 1 つで、同期しない。 */
 export function saveRemoteUrl(db: Db, sessionId: string, url: string, at: number): void {
   db.prepare('insert into run_remote_urls (session_id, url, at) values (?, ?, ?) on conflict(session_id) do update set url = excluded.url, at = excluded.at').run(sessionId, url, at);
 }

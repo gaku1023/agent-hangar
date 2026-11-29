@@ -37,7 +37,7 @@ describe('planSetup（書かずに、書く先と差分を返す）', () => {
     expect(SETUP_TARGETS).toEqual(['mcp-install', 'mcp-uninstall', 'shell-install', 'shell-uninstall', 'statusline-install', 'statusline-uninstall']);
   });
 
-  it('MCP の登録：ほかのサーバは中身を畳み、hangar の行を足し、トークンは伏せる', () => {
+  it('MCP の登録：ほかのサーバは中身を折りたたみ、hangar の行を足し、トークンは伏せる', () => {
     fs.writeFileSync(env.claudeJson, JSON.stringify({ userID: 'u1', projects: { a: 1 }, mcpServers: { github: { type: 'http', headers: { Authorization: 'Bearer secret-gh' } } } }), { mode: 0o600 });
     const before = fs.readFileSync(env.claudeJson, 'utf8');
     const p = planSetup('mcp-install', env);
@@ -99,7 +99,7 @@ describe('planSetup（書かずに、書く先と差分を返す）', () => {
     expect(planSetup('mcp-install', { ...env, exec: () => ({ status: 1, stdout: '', stderr: '', notFound: true }) })).toMatchObject({ state: 'blocked', reason: { code: 'no-claude' } });
   });
 
-  it('シェル連携：~/.zshrc の末尾に 1 行、hangar の置き場、Windows と zsh 以外と tmux の無い PC は blocked', () => {
+  it('シェル連携：~/.zshrc の末尾に 1 行、hangar のディレクトリ、Windows と zsh 以外と tmux の無い PC は blocked', () => {
     fs.writeFileSync(env.zshrc, 'export A=1\nexport B=2\n');
     const p = planSetup('shell-install', env);
     expect(p.state).toBe('ready');
@@ -115,7 +115,7 @@ describe('planSetup（書かずに、書く先と差分を返す）', () => {
     expect(planSetup('shell-uninstall', env)).toMatchObject({ state: 'noop', reason: { code: 'absent' } });
   });
 
-  it('ステータスライン：スクリプトの先頭に足す行、置き場、外す行、スクリプトが無ければ blocked', () => {
+  it('ステータスライン：スクリプトの先頭に足す行、ディレクトリ、外す行、スクリプトが無ければ blocked', () => {
     expect(planSetup('statusline-install', env)).toMatchObject({ state: 'blocked', reason: { code: 'no-script' } });
     const script = path.join(env.claudeDir, 'sl.sh');
     fs.writeFileSync(script, '#!/bin/bash\ninput=$(cat)\necho x\n', { mode: 0o755 });
@@ -152,7 +152,7 @@ describe('planSetup（書かずに、書く先と差分を返す）', () => {
     expect(fs.readFileSync(env.zshrc).equals(zbytes)).toBe(true);
   });
 
-  it('指紋は、見せた中身が変わると変わる。hangar の置き場は数えない', () => {
+  it('指紋は、見せた中身が変わると変わる。hangar のディレクトリは数えない', () => {
     fs.writeFileSync(env.zshrc, 'export A=1\n');
     const a = planSetup('shell-install', env).fingerprint;
     expect(planSetup('shell-install', env).fingerprint).toBe(a);

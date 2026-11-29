@@ -14,7 +14,7 @@ describe('言語', () => {
     expect([...LANGUAGES]).toEqual(['ja', 'en']);
     expect(DEFAULT_LANGUAGE).toBe('ja');
   });
-  it('知らない値は言語と認めず、既定へ寄せる', () => {
+  it('知らない値は言語と認めず、既定へ揃える', () => {
     expect(isLanguage('ja')).toBe(true);
     expect(isLanguage('en')).toBe(true);
     for (const v of ['fr', 'JA', '', null, undefined, 1, {}]) {
@@ -66,7 +66,7 @@ describe('辞書', () => {
       [/\bquota\b/i, 'limit'],
     ];
     for (const key of keys) {
-      // Claude Code のスラッシュコマンドの名前（/statusline）、settings.json の鍵（statusLine）、置き場のパス（~/.agent-hangar/scratch/）は、そのまま書く語なので除く。
+      // Claude Code のスラッシュコマンドの名前（/statusline）、settings.json の鍵（statusLine）、ディレクトリのパス（~/.agent-hangar/scratch/）は、そのまま書く語なので除く。
       const sentence = en[key].replace(/\{[A-Za-z0-9]+\}/g, '').replace(/\/statusline\b/g, '').replace(/\bstatusLine\b/g, '').replace(/~\/\.agent-hangar\/scratch\//g, '');
       for (const [bad, use] of retired) expect([key, bad.test(sentence), use]).toEqual([key, false, use]);
     }
@@ -85,7 +85,7 @@ describe('辞書', () => {
 });
 
 describe('t', () => {
-  /** 型を外した呼び方。JSON から来た鍵など、型の届かない呼び手を写す。 */
+  /** 型を外した呼び方。JSON から来た鍵など、型の効かない呼び手を再現する。 */
   const loose = t as (language: 'ja' | 'en', key: string, params?: Record<string, string | number>) => string;
   it('言語ごとの文を引く', () => {
     expect(t('ja', 'common.button.cancel')).toBe(ja['common.button.cancel']);
@@ -113,7 +113,7 @@ describe('t', () => {
     // @ts-expect-error 辞書に無い鍵
     t('ja', 'no.such.key');
   });
-  it('型をすり抜けて届いた、辞書に無い鍵は、鍵をそのまま返す', () => {
+  it('型をすり抜けて渡された、辞書に無い鍵は、鍵をそのまま返す', () => {
     // 空の文字列を出すより、何が抜けたかが画面から読める。
     expect(loose('ja', 'no.such.key')).toBe('no.such.key');
     // Object.prototype の名前を文として引かない。
@@ -135,7 +135,7 @@ describe('t', () => {
     expect(placeholdersOf('{n} {n|turn|turns}')).toEqual(['n']);
     expect(placeholdersOf('{a|x|y} and {b}')).toEqual(['a', 'b']);
   });
-  it('知らない言語が届いたら、既定の言語で引く', () => {
+  it('知らない言語が渡されたら、既定の言語で引く', () => {
     expect(t('fr' as 'ja', 'common.button.cancel')).toBe(ja['common.button.cancel']);
   });
 });

@@ -25,7 +25,7 @@ describe('ホームの動きの CSS', () => {
     expect(block(rows, ".sessions-tab[aria-pressed='true']")).not.toMatch(/box-shadow/);
     expect(block(rows, ".pager-btn[aria-current='page']")).not.toMatch(/background: var/);
   });
-  it('右下の通知カードの間は gap ではなく通知カードごとの上の余白で空ける（出る通知カードが余白ごと畳まれ、外れた瞬間に間が跳ばない）', () => {
+  it('右下の通知カードの間は gap ではなく通知カードごとの上の余白で空ける（出る通知カードが余白ごと折りたたまれ、外れた瞬間に間が跳ばない）', () => {
     const base = read('./base.css');
     expect(block(base, '.toasts')).not.toMatch(/gap:/);
     expect(block(base, '.toast-waiting-list')).not.toMatch(/gap:/);

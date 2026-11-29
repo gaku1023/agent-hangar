@@ -4,8 +4,8 @@ import { splitDriftValue, type CompatSink, type Drift } from './types.ts';
 
 /**
  * アカウントごとに持つと決めた直下の項目。
- * 認証、組織から配られる設定、キャッシュ、常駐のサービスの状態と、古い版が作った置き場である
- * （docs/superpowers/specs/2026-10-06-account-switch-design.md と、その後に実物の置き場で見たもの）。
+ * 認証、組織から配られる設定、キャッシュ、常駐のサービスの状態と、古い版が作ったディレクトリである
+ * （docs/superpowers/specs/2026-10-06-account-switch-design.md と、その後に実物のディレクトリで見たもの）。
  * remote-settings.json.synced-at は 2.1.300 で現れた、組織の設定を取りに行った時刻で、remote-settings.json と同じくアカウントごとに持つ。
  * *.signature.json と *.signature-iat.json は 2.1.308 で現れた、組織の設定の署名（jws と受け取った時刻、署名の宛先と発行時刻）である。
  * state も 2.1.308 で現れ、claude.ai のコネクタ（mcpsrv_ の ID）ごとの MCP の判定を持つ。どちらもアカウントに結びつく。
@@ -28,8 +28,8 @@ const IGNORED: ReadonlySet<string> = new Set(['.DS_Store']);
 const isPerAccount = (name: string): boolean =>
   KNOWN_PER_ACCOUNT_ENTRIES.has(name) || (name.endsWith('.lock') && KNOWN_PER_ACCOUNT_ENTRIES.has(name.slice(0, -'.lock'.length)));
 /**
- * 共有の項目かアカウントごとの項目を、利用者が手で退避した写し（<名前>.bak、<名前>.bak-<日時> など）か。
- * Claude Code が作るものではないので見ない。共有のリンクに置き換える前の history.jsonl を退避した写しが残っていた。
+ * 共有の項目かアカウントごとの項目を、利用者が手で退避したコピー（<名前>.bak、<名前>.bak-<日時> など）か。
+ * Claude Code が作るものではないので見ない。共有のリンクに置き換える前の history.jsonl を退避したコピーが残っていた。
  */
 const isBackupOfKnown = (name: string): boolean => {
   const i = name.indexOf('.bak');
@@ -52,9 +52,9 @@ const isUnknownEntry = (name: string): boolean =>
   !LINKED_ENTRIES.includes(name) && !isPerAccount(name) && !IGNORED.has(name) && !isBackupOfKnown(name) && !isTmpOfKnown(name);
 
 /**
- * 記録に残った置き場の項目の値が、今の一覧でもずれかを返す。
+ * 記録に残ったディレクトリの項目の値が、今の一覧でもずれかを返す。
  * 共有のリンクの一覧か、アカウントごとに持つ項目の一覧に入った名前はずれでない。知らない形の値はずれのままにする。
- * 項目がまだ置き場にあるかは、値だけでは分からないので見ない（記録は手元の claude の版が変わるまで残る）。
+ * 項目がまだディレクトリにあるかは、値だけでは分からないので見ない（記録はローカルの claude の版が変わるまで残る）。
  */
 export function isClaudeDirDrift(value: string): boolean {
   const kv = splitDriftValue(value);
@@ -62,10 +62,10 @@ export function isClaudeDirDrift(value: string): boolean {
 }
 
 /**
- * 2 つ目以降のアカウントの置き場の直下に、共有のリンクでも、アカウントごとに持つと知っている項目でもないものがあれば、ずれとして返す。
+ * 2 つ目以降のアカウントのディレクトリの直下に、共有のリンクでも、アカウントごとに持つと知っている項目でもないものがあれば、ずれとして返す。
  * Claude Code が新しい項目を足すと、リンクの一覧（LINKED_ENTRIES）に無いので、アカウントごとの実体になる。これがアカウントを切り替えると共有されない項目である。
  * 振る舞いは変えない（アカウントごとのままにする）。
- * 最初の置き場（~/.claude）は見ない。利用者が自分で置いたファイル（dotfiles の git など）と見分けられないためである。
+ * 最初のディレクトリ（~/.claude）は見ない。利用者が自分で置いたファイル（dotfiles の git など）と見分けられないためである。
  */
 export function claudeDirDrifts(dir: string): Drift[] {
   let entries: fs.Dirent[];
@@ -78,7 +78,7 @@ export function claudeDirDrifts(dir: string): Drift[] {
 }
 
 /**
- * 置き場の見張り。起動のときと、準備の確かめ（GET /api/readiness）か GET /api/compat を読むたびに check() を呼ぶ。
+ * ディレクトリの監視。起動のときと、準備の確かめ（GET /api/readiness）か GET /api/compat を読むたびに check() を呼ぶ。
  * 同じ名前はサーバの寿命で 1 度だけ数える。画面を開くたびに読み直すので、回数は意味を持たない。
  */
 export class ClaudeDirWatch {

@@ -8,7 +8,7 @@ let tmp: string;
 beforeEach(() => { tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-reporoot-'))); });
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
-/** .git をフォルダで持つリポジトリと、その worktree を作る（git は起こさない）。 */
+/** .git をフォルダで持つリポジトリと、その worktree を作る（git は起動しない）。 */
 function repoWithWorktree(): { repo: string; wt: string } {
   const repo = path.join(tmp, 'repo');
   const gitdir = path.join(repo, '.git', 'worktrees', 'wt');

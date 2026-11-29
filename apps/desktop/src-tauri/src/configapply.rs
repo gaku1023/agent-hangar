@@ -1,6 +1,6 @@
 //! 設定の同期の適用と、控えの世代へ戻す操作の、Rust 側。
 //!
-//! 他の PC から届いた設定を `~/.claude` へ書くのは、サーバではなく、Rust 側の命令と CLI（hangar config）だけである（全体計画の D9）。
+//! 他の PC から受信した設定を `~/.claude` へ書くのは、サーバではなく、Rust 側の命令と CLI（hangar config）だけである（全体計画の D9）。
 //! Rust 側の命令は、CLI に見立て（`--plan --json`）を出させ、書く先ごとの差分を承認のウィンドウ（approve.rs）に見せて、
 //! 承認されたときだけ同じ CLI の `--yes --json` を走らせる。書く処理の本体は CLI の側（server の sync/config/apply.ts）にあり、
 //! ここには結果の文の組み立てと、CLI の呼び出し、返事の読み取りだけがある。
@@ -53,7 +53,7 @@ pub struct Words {
     pub restore_stopped: &'static str,
 }
 
-// CI の rustfmt は日本語の幅を手元と違って数えるので、文の表は整形を止めて書いたままにする。
+// CI の rustfmt は日本語の幅をローカルと違って数えるので、文の表は整形を止めて書いたままにする。
 #[rustfmt::skip]
 const JA: Words = Words {
     unreadable: "設定の同期のコマンドの応答を読み取れませんでした。~/.agent-hangar/desktop.log を確認するか、ターミナルで hangar config apply を実行して確認してください。",
@@ -366,7 +366,7 @@ pub fn valid_generation_name(name: &str) -> bool {
 
 // ---- CLI の呼び出し ----
 
-/// `node cli.mjs <引数>` のコマンド。サーバの子と同じに、受け継いだ Claude Code の印を外し、hangar の置き場を Rust 側の値で入れる。
+/// `node cli.mjs <引数>` のコマンド。サーバの子と同じに、受け継いだ Claude Code の印を外し、hangar のディレクトリを Rust 側の値で入れる。
 /// パスはサーバの子と同じに、Windows の verbatim の接頭辞を外してから渡す（`paths::plain`）。
 pub fn cli_command(node: &Path, server_dir: &Path, hangar_home: &Path, args: &[&str]) -> Command {
     use crate::paths::plain;
@@ -390,14 +390,14 @@ pub fn cli_command(node: &Path, server_dir: &Path, hangar_home: &Path, args: &[&
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // ウィンドウを持たない Rust 側から起こすと、命令ごとに黒いコンソールのウィンドウが開く。
+        // ウィンドウを持たない Rust 側から起動すると、命令ごとに黒いコンソールのウィンドウが開く。
         cmd.creation_flags(crate::winjob::CREATE_NO_WINDOW);
     }
     cmd
 }
 
 /// CLI を走らせて、標準出力を返す。失敗の終了コードでも、標準出力に JSON の返事があるので、そのまま返す。
-/// 起こせない、待ちすぎ、のときだけ Err で、その文は `lang` の言語で書く。待ちすぎたら子を止める。
+/// 起動できない、待ちすぎ、のときだけ Err で、その文は `lang` の言語で書く。待ちすぎたら子を止める。
 pub fn run_cli(mut cmd: Command, timeout: Duration, lang: &str) -> Result<String, String> {
     let w = words(lang);
     let child = cmd
@@ -418,7 +418,7 @@ pub fn run_cli(mut cmd: Command, timeout: Duration, lang: &str) -> Result<String
                 libc::kill(pid as libc::pid_t, libc::SIGKILL);
             }
             // Windows には信号が無い。孫まで含めて、プロセスの木ごと止める。
-            // taskkill もウィンドウの無いコンソールで起こす。
+            // taskkill もウィンドウの無いコンソールで起動する。
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;
@@ -607,7 +607,7 @@ mod tests {
                 && *v == Some(std::ffi::OsStr::new("/h/home"))));
     }
 
-    // 戻す対象を添えた引数は、そのまま CLI へ渡る。置き場のパスは、どの OS でも plain な形（verbatim の接頭辞が付かない形）で渡る。
+    // 戻す対象を添えた引数は、そのまま CLI へ渡る。ディレクトリのパスは、どの OS でも plain な形（verbatim の接頭辞が付かない形）で渡る。
     #[test]
     fn the_restore_args_keep_the_target_and_the_paths_stay_plain() {
         let job = crate::approve::Job::Restore {
@@ -644,7 +644,7 @@ mod tests {
         }
     }
 
-    // 設定の同期の命令も、同梱の置き場（resource_dir の下）の cli.mjs を Node に渡す。
+    // 設定の同期の命令も、同梱のディレクトリ（resource_dir の下）の cli.mjs を Node に渡す。
     // サーバと同じく、verbatim の形を外して渡す（Node 22.20 以降はその形の主スクリプトを読めない）。
     #[cfg(windows)]
     #[test]
@@ -669,7 +669,7 @@ mod tests {
                 && v == Some(std::ffi::OsStr::new(r"C:\Users\me\.agent-hangar"))));
     }
 
-    // 実物の Node に、verbatim の置き場から cli.mjs を走らせる。
+    // 実物の Node に、verbatim のディレクトリから cli.mjs を走らせる。
     #[cfg(windows)]
     #[test]
     fn node_runs_the_cli_from_a_verbatim_resource_dir() {

@@ -20,7 +20,7 @@
   background: var(--accent-soft);
 }
 
-/* 動いていない行は点を描かない。終わった行はどれも同じ灰色の点になり、何も伝えないまま、作業中と入力待ちの色を拾いにくくする。
+/* 動いていない行は点を描かない。終わった行はどれも同じ灰色の点になり、何も伝えないまま、作業中と入力待ちの色を読み取りにくくする。
    点の場所は残し、名前の書き出しは全行でそろえる。読み上げの名前（終了）は StatusDot が持つ。 */
 .row-2 > .dot[data-status='ended'],
 .palette-item .dot[data-status='ended'] {
@@ -32,9 +32,9 @@
    1 段の部品の --row-h（28px）とは別の値である。 */
 .row-2 { grid-template-columns: 16px minmax(0, 1fr) auto; gap: calc(var(--u) * 4); height: var(--session-row-h); padding: 0 calc(var(--u) * 5); }
 /* 状態の列（F1）。行の頭に 72px を取り、ステータスの無い行も場所は取る。名前の書き出しは全行でそろう。
-   動きの点は列を持たず、ステータスの中の左に畳む（2026-10-24 の決定）。点はステータスの外の兄弟として描き、ステータスの上に重ねる。
+   動きの点は列を持たず、ステータスの中の左に折りたたむ（2026-10-24 の決定）。点はステータスの外の兄弟として描き、ステータスの上に重ねる。
    ステータスがボタン（タブへ移る）でも、点の読み上げ（作業中、入力待ち）がボタンの名前に呑まれないようにするためである。
-   状態がどれも同じ一覧（Done のタブなど）では SessionRows が列を畳み（data-status-col が false）、点は行の頭の 16px の列に戻る。 */
+   状態がどれも同じ一覧（Done のタブなど）では SessionRows が列を折りたたみ（data-status-col が false）、点は行の頭の 16px の列に戻る。 */
 .rows-host[data-status-col='true'] .row-2 { grid-template-columns: 72px minmax(0, 1fr) auto; }
 .row-status { position: relative; display: flex; align-items: center; min-width: 0; }
 .row-status > .badge-link, .row-status > .row-act { width: 100%; }
@@ -89,7 +89,7 @@
 .row-sq[data-auto] .icon { flex: none; width: 10px; height: 10px; }
 /* 時刻の列（F1）。幅を決めて右に寄せ、「4 時間前」と「15 時間前」で左の部品がずれないようにする。 */
 .row-time { flex: none; display: inline-flex; justify-content: flex-end; width: 72px; }
-/* 戻る日。先の日は黄土の文字だけ、当日と過ぎたもの（と日付なし）は塗る（地が --st-paused、文字が白。tokens.test.ts が 4.5 : 1 を見張る）。 */
+/* 戻る日。先の日は黄土の文字だけ、当日と過ぎたもの（と日付なし）は塗る（地が --st-paused、文字が白。tokens.test.ts が 4.5 : 1 を監視する）。 */
 .row-return { flex: none; display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; color: var(--st-paused); white-space: nowrap; }
 .row-return[data-due='true'] { color: #ffffff; background: var(--st-paused); padding: 1px 7px; border-radius: var(--r-pill); }
 /* 日付なしの Paused（2026-10-13）。来る日を持たないので、Paused の色にせず淡く出す。 */
@@ -207,7 +207,7 @@
 .pause-chip[data-none][aria-checked='true'] kbd { color: var(--ink-2); }
 .pause-draft { font-size: var(--fs-xs); font-weight: 600; color: var(--cand); }
 /**
- * 起こす条件（#563 A4）。
+ * 起動する条件（#563 A4）。
  * 文のチップは候補の色で囲み、点線の「＋」は枠だけにしてチップと見分ける。
  */
 .pause-wake { display: grid; gap: calc(var(--u) * 2.5); padding: calc(var(--u) * 3) calc(var(--u) * 3.5); border-radius: var(--r-lg); background: var(--cand-soft); box-shadow: inset 0 0 0 1.5px var(--cand); }
@@ -254,7 +254,7 @@
 .pcounts { display: flex; align-items: center; gap: calc(var(--u) * 3); min-width: 0; overflow: hidden; font-size: var(--fs-xs); color: var(--ink-3); }
 .pcounts > span, .pcounts-measure > span { flex: none; font-variant-numeric: tabular-nums; }
 .pcounts-more { color: var(--ink-3); }
-/* 幅を測るための見えない写し。見えず、場所も取らず、押せない。 */
+/* 幅を測るための見えないコピー。見えず、場所も取らず、押せない。 */
 .pcounts-measure { position: absolute; top: 0; left: 0; display: flex; gap: calc(var(--u) * 3); font-size: var(--fs-xs); visibility: hidden; pointer-events: none; white-space: nowrap; }
 :is(.pcounts, .pcounts-measure) [data-kind='waiting'] { color: var(--waiting); font-weight: 600; }
 :is(.pcounts, .pcounts-measure) [data-kind='running'] { color: var(--busy); font-weight: 600; }
@@ -278,7 +278,7 @@
 .empty-card .empty-acts { margin-top: calc(var(--u) * 4); }
 .empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 2); }
 
-/* 入れ子（MCP の create_session で起こした子）。子は 1 段 14px ずつ右へ下げ、起動元の状態の丸の真下に縦の線を 1 本ずつ引く（B2）。行の高さは変えない。 */
+/* 入れ子（MCP の create_session で起動した子）。子は 1 段 14px ずつ右へ下げ、起動元の状態の丸の真下に縦の線を 1 本ずつ引く（B2）。行の高さは変えない。 */
 .row-2[data-depth], .row-2[data-nest] { position: relative; --nest-dot: 11px; }
 .rows-host[data-status-col='false'] .row-2 { --nest-dot: 4px; }
 .row-2[data-depth] { padding-left: calc(var(--u) * 5 + 14px * var(--depth)); }
@@ -289,11 +289,11 @@
 .row-fold[aria-expanded='true'] > svg { rotate: 90deg; }
 .row-fold:hover { color: var(--ink); }
 .row:hover > .row-fold, .row:focus-within > .row-fold, .row[data-cursor='true'] > .row-fold, .row-fold:focus-visible { opacity: 1; }
-/* 畳んだ起動元の名前の右に並べる、子孫ごとの小さな状態の丸（A1）。 */
+/* 折りたたんだ起動元の名前の右に並べる、子孫ごとの小さな状態の丸（A1）。 */
 .row-kidots { display: inline-flex; align-items: center; gap: 3px; margin-left: calc(var(--u) * 2); vertical-align: middle; }
 .row-kidot { width: 6px; height: 6px; }
 
-/* 一覧の末尾に畳んだ非対話の会話（claude -p など）。畳んだ 1 行と、開いたときの低い行。行は等幅の字で、淡い地に左の罫を付け、端末の記号で見分ける。 */
+/* 一覧の末尾に折りたたんだ非対話の会話（claude -p など）。折りたたんだ 1 行と、開いたときの低い行。行は等幅の字で、淡い地に左の罫を付け、端末の記号で見分ける。 */
 .headless-toggle, .headless-more { display: flex; align-items: center; gap: calc(var(--u) * 2); width: 100%; border: 0; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
 .headless-toggle { height: 36px; padding: 0 calc(var(--u) * 5); }
 .headless-toggle:hover, .headless-more:hover { background: var(--surface-2); }

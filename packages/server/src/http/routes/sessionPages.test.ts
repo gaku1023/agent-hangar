@@ -108,7 +108,7 @@ describe('/api/sessions の ids と spawnedBy', () => {
 });
 
 describe('件数の集計（sessionCounts）', () => {
-  /** 画面が手元の全件から数えていたやり方。 */
+  /** 画面がローカルの全件から数えていたやり方。 */
   function counted(all: SessionDto[]): Omit<SessionCountsDto, 'retention'> {
     const tab = (f: (s: SessionDto) => boolean) => all.filter(f).length;
     const byProject: SessionCountsDto['byProject'] = {};
@@ -125,7 +125,7 @@ describe('件数の集計（sessionCounts）', () => {
       providers: { opencode: all.some((s) => s.provider === 'opencode'), codex: all.some((s) => s.provider === 'codex') },
     };
   }
-  it('画面が手元の全件から数えた値と同じになる', () => {
+  it('画面がローカルの全件から数えた値と同じになる', () => {
     const { retention: _r, ...got } = sessionCounts(db, { retentionDays: null, now: NOW });
     expect(got).toEqual(counted(listSessions(db, [], { deviceId: 'd' })));
   });

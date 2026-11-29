@@ -17,7 +17,7 @@ const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
  * 分かったものは覚え、分からなければ null を返し、しばらく聞き直さない。
  * 本文を渡してよい投稿者が「自分」かどうかの判定に使う。
  * 分からないときは誰も自分とみなさない（本文は渡らない側に倒れる）。
- * 同時に呼ばれても gh は 1 回だけ起こす。
+ * 同時に呼ばれても gh は 1 回だけ起動する。
  */
 export function ghLoginResolver(o: { env?: NodeJS.ProcessEnv; capture?: Capture; now?: () => number } = {}): () => Promise<string | null> {
   const env = o.env ?? process.env;

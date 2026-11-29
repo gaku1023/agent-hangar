@@ -43,7 +43,7 @@ describe('Shell のホームの入力待ちの数', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><Shell {...withCount(0)} overlays={null}><div>body</div></Shell></ActionRoot>);
     expect(container.querySelector('.nav-count')).toBeNull();
   });
-  it('畳んだサイドバーでも同じ印を出す', () => {
+  it('折りたたんだサイドバーでも同じ印を出す', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><Shell {...withCount(3)} sidebarCollapsed overlays={null}><div>body</div></Shell></ActionRoot>);
     expect(container.querySelector('.shell[data-sidebar="collapsed"] .nav-count')).toHaveTextContent('3');
   });
@@ -90,7 +90,7 @@ describe('Shell', () => {
     fireEvent.click(screen.getByRole('button', { name: '新しいセッション' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.new.open', projectId: 'p1' });
   });
-  // 開閉のボタンはサイドバーが自分で持つ。開いたサイドバーではホームの行の右端、畳んだサイドバーではサイドバーの一番上に置く（どちらも同じ DOM で、CSS が並べ替える）。ヘッダには置かない。
+  // 開閉のボタンはサイドバーが自分で持つ。開いたサイドバーではホームの行の右端、折りたたんだサイドバーではサイドバーの一番上に置く（どちらも同じ DOM で、CSS が並べ替える）。ヘッダには置かない。
   it('サイドバーの中のボタンで開閉し、閉じてもナビの名前は残る', () => {
     const onAction = vi.fn();
     const { container, rerender } = render(<ActionRoot onAction={onAction}><Shell {...props} overlays={null}><div /></Shell></ActionRoot>);
@@ -115,9 +115,9 @@ describe('Shell', () => {
     expect(container.querySelector('.shell')).toHaveAttribute('data-sidebar', 'collapsed');
     const nav = within(screen.getByRole('navigation', { name: 'メインナビゲーション' }));
     expect(nav.getByRole('link', { name: 'プロジェクト' })).toBeInTheDocument();
-    // 畳んでも組み立ては変えない。開閉の動きは、印だけを戻して前の形を測るからである（sidebarMotion.ts）。
+    // 折りたたんでも組み立ては変えない。開閉の動きは、印だけを戻して前の形を測るからである（sidebarMotion.ts）。
     expect(side.getByRole('button', { name: 'サイドバーを開く' }).parentElement).toHaveClass('nav-row');
-    // ロゴはヘッダにあり、畳んでも残る。
+    // ロゴはヘッダにあり、折りたたんでも残る。
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Hangar' })).toBeInTheDocument();
   });
   // 今いる場所はヘッダでは示さない（各ページの見出しで示す）。ページごとに幅の変わる文字があると、検索欄がページごとに横へずれる。
@@ -258,7 +258,7 @@ describe('Shell', () => {
     expect(screen.queryByText(/未送信/)).toBeNull();
     expect(screen.queryByText(/送信に失敗/)).toBeNull();
   });
-  it('まだ届いていない間（visible が偽）は、同期の一行を描かない', () => {
+  it('まだ到着していない間（visible が偽）は、同期の一行を描かない', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><Shell {...props} sync={syncFixture({ visible: false, state: 'off', label: '' })} overlays={null}><div /></Shell></ActionRoot>);
     expect(container.querySelector('.sync')).toBeNull();
   });

@@ -7,14 +7,14 @@ import type { PaneOps } from '../../../tmux/pane.ts';
 import { killGroup, newServePassword, pickFreePort, READY_PATH, SERVE_HOST, ServeStartError, serveHeaders, watchExit, type ServeProcess, type ServeStartReason, type StartServeOptions } from './spawn.ts';
 
 /**
- * `opencode serve` を tmux（Windows は psmux）の画面の中で起こす（docs/design.md「opencode の serve の管理」）。
+ * `opencode serve` を tmux（Windows は psmux）の画面の中で起動する（docs/design.md「opencode の serve の管理」）。
  *
- * Windows で hangar が直に起こした serve は、Node のジョブ（`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`）に入り、hangar のサーバが終わると道連れになる。
+ * Windows で hangar が直に起動した serve は、Node のジョブ（`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`）に入り、hangar のサーバが終わると道連れになる。
  * serve の下の子も Rust 側のジョブ（winjob.rs）に残るので、Hangar を閉じると止まる。
- * psmux はサーバをジョブの外に起こすので、その画面の中で起こせば、Hangar を閉じても claude と同じく動き続ける。
+ * psmux はサーバをジョブの外に起動するので、その画面の中で起動すれば、Hangar を閉じても claude と同じく動き続ける。
  *
- * 画面の中では包み（hangar-serve.mjs）が serve を起こす。
- * 起こす指定（環境、合言葉、hangar の MCP の秘密）は 0600 のファイルに書いて場所だけを渡し、包みが読んで消す。
+ * 画面の中では包み（hangar-serve.mjs）が serve を起動する。
+ * 起動する指定（環境、合言葉、hangar の MCP の秘密）は 0600 のファイルに書いて場所だけを渡し、包みが読んで消す。
  * argv と tmux のセッションの環境に秘密を載せないためである（launch/secretEnv.ts と同じ考え）。
  * 包みは serve の出力をログに書き、serve の pid と終わりを状態のファイルに書く。ここではそれを読んで、応答を待つ。
  */
@@ -42,15 +42,15 @@ export function servePaneName(key: string): string {
   return `hangar-serve-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`;
 }
 
-/** 画面の中で起こすのに要るもの。 */
+/** 画面の中で起動するのに要るもの。 */
 export type PaneServeHost = {
-  /** いまの画面の口。tmux が無ければ null で、そのときは呼び手が直に起こす。 */
+  /** いまの画面の口。tmux が無ければ null で、そのときは呼び手が直に起動する。 */
   panes: () => PaneOps | null;
-  /** 包みを起こす Node。ペインの中の PATH に頼らない。 */
+  /** 包みを起動する Node。ペインの中の PATH に頼らない。 */
   node: string;
   /** 包みの場所（ensureServeWrapper）。 */
   wrapper: () => string;
-  /** 起こす指定、ログ、状態のファイルの置き場。 */
+  /** 起動する指定、ログ、状態のファイルのディレクトリ。 */
   dir: string;
 };
 
@@ -70,7 +70,7 @@ function readTail(file: string): string {
 
 const rm = (file: string): void => { try { fs.rmSync(file, { force: true }); } catch { /* 次の起動で上書きする。 */ } };
 
-/** 画面の置き場のファイル。 */
+/** 画面のディレクトリのファイル。 */
 export function paneServeFiles(dir: string, name: string): { spec: string; log: string; state: string } {
   return { spec: path.join(dir, `${name}.spec.json`), log: path.join(dir, `${name}.log`), state: path.join(dir, `${name}.state.json`) };
 }
@@ -83,7 +83,7 @@ export function disposeServePane(host: Pick<PaneServeHost, 'panes' | 'dir'>, nam
 }
 
 /**
- * serve を画面の中で起こし、応答するまで待つ。ポートが塞がっていたら取り直す。ほかの失敗は ServeStartError で投げる。
+ * serve を画面の中で起動し、応答するまで待つ。ポートが塞がっていたら取り直す。ほかの失敗は ServeStartError で投げる。
  * 同じ名前の画面が残っていれば（前の起動の残り）、先に閉じる。
  */
 export async function startServeInPane(o: StartServeOptions & { key: string; host: PaneServeHost }): Promise<ServeProcess> {
@@ -147,7 +147,7 @@ async function launchInPane(o: StartServeOptions & { key: string; host: PaneServ
       if (st?.pid) killGroup(st.pid, 'SIGKILL');
       fail('timeout', `opencode serve did not answer within the time limit: ${why()}`);
     }
-    // 包みが状態を書く前に画面ごと消えた（Node を起こせなかったなど）。時間切れまで待たずに諦める。画面の一覧は重いので 1 秒おきに見る。
+    // 包みが状態を書く前に画面ごと消えた（Node を起動できなかったなど）。時間切れまで待たずに諦める。画面の一覧は重いので 1 秒おきに見る。
     if (!st && Date.now() - startedAt > 1000 && Date.now() - lastListed >= 1000) {
       lastListed = Date.now();
       const listed = panes.list();

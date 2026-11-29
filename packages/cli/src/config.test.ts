@@ -20,7 +20,7 @@ const log = (s: string): void => { out.push(s); };
 const text = (): string => out.join('\n');
 const read = (rel: string): string | null => { try { return fs.readFileSync(path.join(claudeDir, ...rel.split('/')), 'utf8'); } catch { return null; } };
 
-/** 他の PC から、skills 1 件（フックの印つき）、commands 1 件、settings の鍵 1 件が届いた状態を作る。 */
+/** 他の PC から、skills 1 件（フックの印つき）、commands 1 件、settings の鍵 1 件が到着した状態を作る。 */
 function arrive(): void {
   const items = [
     { id: 'file:skills/demo/SKILL.md', kind: 'skills' as const, content: '---\nname: demo\nhooks: {}\n---\nbody', marks: ['hooks' as const] },
@@ -272,7 +272,7 @@ describe('対象ごとの適用と世代へ戻す', () => {
     expect(text()).toContain('hangar config restore --target codex ');
   });
 
-  it('控えの置き場を作れない対象があれば、どの入れ物にも書かない', async () => {
+  it('控えのディレクトリを作れない対象があれば、どの入れ物にも書かない', async () => {
     arriveMixed();
     fs.mkdirSync(path.join(home, 'backups'), { recursive: true });
     fs.writeFileSync(path.join(home, 'backups', 'agents-skills-config'), 'not a dir');

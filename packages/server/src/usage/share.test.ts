@@ -26,7 +26,7 @@ describe('UsageShare', () => {
     expect(share.read('codex', '会社')).toBeNull();
     expect(changesOf(db).map((c) => c.row_id)).toEqual([usageShareId('claude', '会社')]);
   });
-  it('手元より新しい観測が表にあれば、古い観測では書き直さない', () => {
+  it('ローカルより新しい観測が表にあれば、古い観測では書き直さない', () => {
     const db = openDb(':memory:');
     const share = new UsageShare(db, 'me');
     remoteRow(db, 'claude', '会社', 50, 20, 2_000);
@@ -45,7 +45,7 @@ describe('UsageTracker と共有', () => {
     return { db, share, tr };
   };
 
-  it('別の PC の新しい観測を、同じ名前の手元のアカウントの値として返す', () => {
+  it('別の PC の新しい観測を、同じ名前のローカルのアカウントの値として返す', () => {
     const t = { now: 1_000 };
     const { db, tr } = setup(t);
     tr.ingest(payload(10, 5));
@@ -55,7 +55,7 @@ describe('UsageTracker と共有', () => {
     // 名前の違うアカウントには混ぜない。
     expect(tr.of('primary').fiveHour).toBeNull();
   });
-  it('手元の観測の方が新しければ手元の値を返す', () => {
+  it('ローカルの観測の方が新しければローカルの値を返す', () => {
     const t = { now: 3_000 };
     const { db, tr } = setup(t);
     remoteRow(db, 'claude', '会社', 60, 25, 2_000);
@@ -79,7 +79,7 @@ describe('UsageTracker と共有', () => {
     expect(last().observed_at).toBe(3_000);
     expect(JSON.parse(last().five_hour)).toEqual({ usedPercent: 11, resetsAt: 1_900_000_000_000 });
   });
-  it('別の PC の新しい値と手元の観測が食い違えば、手元の観測で書き直す', () => {
+  it('別の PC の新しい値とローカルの観測が食い違えば、ローカルの観測で書き直す', () => {
     const t = { now: 3_000 };
     const { db, tr } = setup(t);
     tr.ingest(payload(10, 5));
@@ -133,7 +133,7 @@ describe('2 台の往復', () => {
     const seen: string[] = [];
     const off = onRowChange((r) => { if (r.db === b) seen.push(`${r.table}:${r.origin}`); });
     expect(applyRemoteBatch(b, [{ seq: c.seq, tableName: 'account_usage', rowId: c.row_id, op: c.op, deviceId: c.device_id, updatedAt: c.updated_at, payload: JSON.parse(c.payload) as Record<string, unknown> }], { ownDeviceId: 'pc-b', skipOwn: true })).toHaveLength(1);
-    // 適用はトランザクションの中なので、知らせは最外が終わってから届く（db/notify.ts）。
+    // 適用はトランザクションの中なので、知らせは最外が終わってから到着する（db/notify.ts）。
     await new Promise((r) => setTimeout(r, 0));
     off();
     // B では「大学」の id が違ってもよい（アカウントの一覧は PC ごと）。

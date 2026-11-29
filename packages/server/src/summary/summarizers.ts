@@ -19,10 +19,10 @@ export type SummarizerSetDeps = {
   claudeBin: () => string | null;
   /** アカウントごとの使用率。Claude の要約エンジンが、要約するセッションのアカウントの 7 日の使用率で止めるのに使う。 */
   usage: (accountId: string) => UsageDto;
-  /** 要約するセッションを最後に動かしたアカウント。Claude の要約エンジンは、その置き場（CLAUDE_CONFIG_DIR）で走る。 */
+  /** 要約するセッションを最後に動かしたアカウント。Claude の要約エンジンは、そのディレクトリ（CLAUDE_CONFIG_DIR）で走る。 */
   accountOf?: (sessionId: string) => SummaryAccount;
   compat: CompatSink;
-  /** claude を起こす口。試験で差し替える。 */
+  /** claude を起動する入口。試験で差し替える。 */
   spawn?: SpawnText;
 };
 

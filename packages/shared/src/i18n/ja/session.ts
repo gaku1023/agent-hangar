@@ -186,7 +186,7 @@ export const sessionJa: AreaDictionary<typeof sessionKeys> = {
   'session.lead.summarizerUnknown': '不明 / {model}',
   'session.lead.summarizerOpenai': 'OpenAI 互換',
   'session.transcript.skillLoaded': 'スキル {name} を読み込みました',
-  'session.screen.trustHint': '信頼確認が出たらターミナルで回答',
+  'session.screen.trustHint': '信頼確認が表示されたらターミナルで回答',
   'session.ended.opencode': 'opencode を終了しました。続きは「{action}」から開けます。',
   'session.ended.codex': 'Codex を終了しました。続きは「{action}」から開けます。',
   'session.ended.codex.pending': 'この会話は、まだ最初の入力が送られていないため、再開できません。',

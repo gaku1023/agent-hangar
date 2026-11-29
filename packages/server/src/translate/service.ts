@@ -1,7 +1,7 @@
 import { isEnglishText, type TranslateResultDto } from '@agent-hangar/shared';
 import { PlamoUnavailableError } from './plamo.ts';
 
-/** 訳を覚えておく件数。会話をいくつか行き来しても訳し直さずに済む程度にする。hangar を起こし直すと忘れる。 */
+/** 訳を覚えておく件数。会話をいくつか行き来しても訳し直さずに済む程度にする。hangar を再起動すると忘れる。 */
 export const CACHE_MAX = 500;
 
 export type Translator = { available(): boolean; translate(text: string): Promise<string> };
@@ -20,7 +20,7 @@ export class TranslateService {
     if (!this.enabled()) return Promise.resolve({ status: 'off' });
     const hit = this.cache.get(text);
     if (hit !== undefined) {
-      // 使ったものを新しい側へ寄せる。
+      // 使ったものを新しい側へ移す。
       this.cache.delete(text);
       this.cache.set(text, hit);
       return Promise.resolve({ status: 'ok', text: hit });

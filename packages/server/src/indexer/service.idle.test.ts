@@ -15,7 +15,7 @@ vi.mock('./indexFile.ts', async (importOriginal) => {
   return { ...m, indexFile: vi.fn(m.indexFile) };
 });
 
-/** fs.watch の代わり。試験から名前を指定して通知を起こす。 */
+/** fs.watch の代わり。試験から名前を指定して通知を起動する。 */
 class FakeWatch {
   readonly listeners = new Map<string, (event: string, filename: string | null) => void>();
   broken = false;
@@ -32,7 +32,7 @@ class FakeWatch {
 }
 
 // 待機中の回数を見る試験は、報告のあった規模（数千ファイル）に近づける。
-// 振る舞いを見る試験は、件数が判定に効かないので小さい置き場で回す（Windows のランナーではファイルを作るだけで遅い）。
+// 振る舞いを見る試験は、件数が判定に効かないので小さいディレクトリで回す（Windows のランナーではファイルを作るだけで遅い）。
 const N_IDLE = 2000;
 const N_SMALL = 120;
 const sid = (i: number) => `bbbbbbbb-0000-4000-8000-${i.toString(16).padStart(12, '0')}`;
@@ -96,7 +96,7 @@ async function boot(extra: Partial<IndexerServiceOptions> & { remoteRoot?: strin
   const openSync = vi.spyOn(fs, 'openSync');
   const prepare = vi.spyOn(db, 'prepare');
   const syncHistory = vi.spyOn(s, 'syncHistoryOnly');
-  // 試験の外（vitest 自身）が fs を使っても数えないよう、置き場の下の呼び出しだけを数える。
+  // 試験の外（vitest 自身）が fs を使っても数えないよう、ディレクトリの下の呼び出しだけを数える。
   const under = (m: { mock: { calls: unknown[][] } }) => m.mock.calls.filter((c) => String(c[0]).startsWith(dir)).length;
   const counts = () => ({
     indexFile: vi.mocked(indexFile).mock.calls.length,
@@ -170,7 +170,7 @@ describe('待機中の索引', { timeout: 120_000 }, () => {
     expect(db.prepare("select count(*) c from event_index where path_id = (select id from event_paths where path = ?)").get(fileOf(3))).toEqual({ c: 6 });
   });
 
-  it('名前の無い通知は、全件走査を早めに 1 回予約して変化を拾う', async () => {
+  it('名前の無い通知は、全件走査を早めに 1 回予約して変化を検出する', async () => {
     const b = await boot();
     fs.appendFileSync(fileOf(9), line(9, 'more', '2026-09-01T11:00:00.000Z'));
     fw.emit(projects, null);
@@ -180,7 +180,7 @@ describe('待機中の索引', { timeout: 120_000 }, () => {
     expect(b.counts().readdirSync).toBeGreaterThan(0);
   });
 
-  it('ディレクトリの通知も全件走査に回し、中に現れたファイルを拾う', async () => {
+  it('ディレクトリの通知も全件走査に回し、中に現れたファイルを検出する', async () => {
     const b = await boot();
     const fresh = path.join(projects, '-w-fresh');
     fs.mkdirSync(fresh);
@@ -209,7 +209,7 @@ describe('待機中の索引', { timeout: 120_000 }, () => {
     expect(b.errors).toEqual([]);
   });
 
-  it('fs.watch が使えなければ、短めの周期で全件走査して変化を拾う', async () => {
+  it('fs.watch が使えなければ、短めの周期で全件走査して変化を検出する', async () => {
     fw.broken = true;
     const b = await boot();
     expect(b.errors.some((m) => m.includes('polling only'))).toBe(true);
@@ -252,7 +252,7 @@ describe('待機中の索引', { timeout: 120_000 }, () => {
     expect(db.prepare('select count(*) c from sessions where provider_session_id = ?').get(u)).toEqual({ c: 1 });
   });
 
-  it('他端末の置き場の通知も、名指しされたファイルだけを索引化する', async () => {
+  it('他端末のディレクトリの通知も、名指しされたファイルだけを索引化する', async () => {
     const remote = path.join(dir, 'remote');
     const u = '11111111-1111-4111-8111-111111111111';
     upsertShared(db, 'sessions', { id: 's-remote', provider: 'claude-code', provider_session_id: u, cwd: '/w/r', home_device: 'dev-b' }, 'dev-b');
@@ -267,7 +267,7 @@ describe('待機中の索引', { timeout: 120_000 }, () => {
     expect(db.prepare('select count(*) c from event_index where session_id = ?').get('s-remote')).toEqual({ c: 2 });
   });
 
-  it('手元の本文が現れたら、通知の処理でも他端末の写しを外して手元を選ぶ', async () => {
+  it('ローカルの本文が現れたら、通知の処理でも他端末のコピーを外してこの PC を選ぶ', async () => {
     const remote = path.join(dir, 'remote');
     const u = '11111111-1111-4111-8111-111111111112';
     upsertShared(db, 'sessions', { id: 's-both', provider: 'claude-code', provider_session_id: u, cwd: '/w/r', home_device: 'dev-b' }, 'dev-b');
@@ -284,19 +284,19 @@ describe('待機中の索引', { timeout: 120_000 }, () => {
     expect(db.prepare('select path, device_id from transcript_files where session_id = ?').all('s-both')).toEqual([{ path: lp, device_id: null }]);
   });
 
-  it('実行中のセッションの本文は、通知が無くても 2 秒ごとの stat で追記を拾い、実行中でないファイルは見ない', async () => {
+  it('実行中のセッションの本文は、通知が無くても 2 秒ごとの stat で追記を検出し、実行中でないファイルは見ない', async () => {
     const b = await boot({ liveSessions: () => [{ sessionId: sid(5), cwd: '/w/p5' }] });
     fs.appendFileSync(fileOf(5), line(5, 'live', '2026-09-01T11:00:00.000Z'));
     fs.appendFileSync(fileOf(6), line(6, 'not live', '2026-09-01T11:00:00.000Z'));
     await advance(2_000);
     expect(b.indexedPaths()).toEqual([fileOf(5)]);
-    // 実行中の主線 1 本と、サブエージェントの置き場の確かめだけ。全件は見ない。
+    // 実行中の主線 1 本と、サブエージェントのディレクトリの確かめだけ。全件は見ない。
     expect(b.counts().statSync).toBeLessThanOrEqual(4);
     // 変わっていなければ、次の周期では索引化しない。
     vi.mocked(indexFile).mockClear();
     await advance(2_000);
     expect(b.counts().indexFile).toBe(0);
-    // 途中で現れたサブエージェントも拾う。
+    // 途中で現れたサブエージェントも検出する。
     const sub = path.join(projects, projOf(5), sid(5), 'subagents', 'agent-ab1.jsonl');
     fs.mkdirSync(path.dirname(sub), { recursive: true });
     fs.writeFileSync(sub, line(5, 'sub', '2026-09-01T11:01:00.000Z'));
@@ -304,7 +304,7 @@ describe('待機中の索引', { timeout: 120_000 }, () => {
     expect(b.indexedPaths()).toEqual([sub]);
   });
 
-  it('実行中のセッションが 0 本なら、見張りの周期を張らず、stat もしない', async () => {
+  it('実行中のセッションが 0 本なら、監視の周期を張らず、stat もしない', async () => {
     let live: { sessionId: string; cwd: string }[] = [];
     const b = await boot({ liveSessions: () => live });
     // 張っているのは 5 分の全件走査だけ。

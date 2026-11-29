@@ -8,7 +8,7 @@ const server = (event: Extract<Input, { kind: 'server' }>['event']): Input => ({
 const seen = (id: string): Input => ({ kind: 'action', action: { type: 'wakeGlow.seen', id } });
 const run = (input: Input, state = initialState()) => transition(state, initialStore(), input).state;
 
-describe('起こした行の光り（wakeGlow）', () => {
+describe('起動した行の光り（wakeGlow）', () => {
   it('session.woken を受けると、その会話の印を時刻つきで覚える。同じ会話は 1 つにまとめる', () => {
     const a = run(server({ type: 'session.woken', id: 's1', at: 100 }));
     expect(a.wakeGlow).toEqual([{ id: 's1', at: 100 }]);

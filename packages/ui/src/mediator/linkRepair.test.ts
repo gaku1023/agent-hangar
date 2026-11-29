@@ -40,7 +40,7 @@ describe('リンクの修復のダイアログを開く', () => {
 });
 
 describe('読み込みと直す操作', () => {
-  it('届いた中身を持つ。ダイアログが閉じたあとに届いたものは捨てる', () => {
+  it('到着した中身を持つ。ダイアログが閉じたあとに到着したものは捨てる', () => {
     expect(loaded().linkRepair.detail).toEqual(detail());
     const r = transition(base(), store, runtime({ type: 'linkRepair.loaded', detail: detail() }));
     expect(r.state.linkRepair.detail).toBeNull();
@@ -61,7 +61,7 @@ describe('読み込みと直す操作', () => {
     expect(r.effects).toEqual([{ kind: 'api.linkRepair.apply', agent: 'claude-code', accountId: 'a1', entries }]);
     expect(transition(r.state, store, action({ type: 'linkRepair.apply', entries })).effects).toEqual([]);
   });
-  it('中身が届く前と、選びが空のときは送らない', () => {
+  it('中身が到着する前と、選びが空のときは送らない', () => {
     const entries = [{ name: 'settings.json', keep: 'shared' as const }];
     expect(transition(opened(), store, action({ type: 'linkRepair.apply', entries })).effects).toEqual([]);
     expect(transition(loaded(), store, action({ type: 'linkRepair.apply', entries: [] })).effects).toEqual([]);

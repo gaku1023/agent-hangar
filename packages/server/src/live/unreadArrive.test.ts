@@ -7,7 +7,7 @@ import { noticeArrivedUnread, type ArriveDeps } from './unreadArrive.ts';
 import { noteViewing, resetViewing } from './viewing.ts';
 
 /**
- * ほかの PC から届いた未読の OS の通知（2026-11-21）。
+ * ほかの PC から受信した未読の OS の通知（2026-11-21）。
  * 受け取った PC も、自分の知らせ方の決まり（os の列）どおりに出す。スマホへは出さない（動かしている PC だけが出す）。
  * 設定 sidebarOtherPcs が切なら、ほかの PC の会話の未読は鳴らさない。
  */
@@ -35,7 +35,7 @@ describe('noticeArrivedUnread', () => {
     noticeArrivedUnread(deps(db), 's1');
     expect(fired).toEqual([{ id: 's1', text: '終わりました', count: 1, sent: ['os'], kind: 'done' }]);
   });
-  it('この PC で開いて見ている会話には出さない（相手がまだこちらの見ているのを知らずに積んだ分）', () => {
+  it('この PC で開いて見ている会話には出さない（他の PC がまだこちらの見ているのを知らずに積んだ分）', () => {
     const db = world();
     noteViewing('win', 's1');
     try {

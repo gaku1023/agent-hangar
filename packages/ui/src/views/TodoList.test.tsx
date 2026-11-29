@@ -66,7 +66,7 @@ describe('TodoList', () => {
     }
   });
 
-  it('「完了」は畳んで始まり、押すと開いて、丸で未完に戻せる', () => {
+  it('「完了」は折りたたんで始まり、押すと開いて、丸で未完に戻せる', () => {
     const { onAction } = list({ done: [item('d1', '済んだ', { done: true })] });
     expect(screen.queryByText('済んだ')).toBeNull();
     const head = screen.getByRole('button', { name: /完了/ });
@@ -84,7 +84,7 @@ describe('TodoList', () => {
     fireEvent.change(box, { target: { value: '牛乳を買う' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onAction).toHaveBeenCalledWith({ type: 'todo.edit', id: 't1', text: '牛乳を買う' });
-    // サーバの知らせが届くまでは、直した文言を出しておく。
+    // サーバの知らせが到着するまでは、直した文言を出しておく。
     fireEvent.doubleClick(screen.getByText('牛乳を買う'));
     box = screen.getByLabelText(/ を編集/);
     fireEvent.change(box, { target: { value: 'ちがう' } });
@@ -117,7 +117,7 @@ describe('TodoList', () => {
     expect(screen.queryByText('「買う」 を削除しました')).toBeNull();
   });
 
-  it('消したバナーは、しばらくすると畳む', () => {
+  it('消したバナーは、しばらくすると折りたたむ', () => {
     vi.useFakeTimers();
     try {
       const { rerender } = list({ todos: [item('t1', '買う')] });
@@ -130,7 +130,7 @@ describe('TodoList', () => {
     }
   });
 
-  it('キーで選んだ行は、右パネル（.rail）のスクロールの中で見える位置へ寄せる', () => {
+  it('キーで選んだ行は、右パネル（.rail）のスクロールの中で見える位置へスクロールする', () => {
     const onAction = vi.fn();
     const { container } = render(<div className="main"><aside className="rail"><ActionRoot onAction={onAction}><TodoList projectId="p1" todos={[item('a', 'あ'), item('b', 'い', { position: 2 })]} done={[]} suggestions={[]} /></ActionRoot></aside></div>);
     const rail = container.querySelector<HTMLElement>('.rail')!;

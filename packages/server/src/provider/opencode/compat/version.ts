@@ -5,7 +5,7 @@ import { needsShell } from '../../../platform/exec.ts';
 import { opencodeBaseEnv } from '../serve/env.ts';
 
 /**
- * 手元の opencode の版と、確かめた範囲との突き合わせ（docs/design.md「opencode の検出（ベータ）」）。
+ * ローカルの opencode の版と、確かめた範囲との突き合わせ（docs/design.md「opencode の検出（ベータ）」）。
  * 範囲の外でも起動は止めない。知らせの種（範囲外と 1.x）を出すだけにする（決定 8）。
  */
 
@@ -34,8 +34,8 @@ export function judgeOpencodeVersion(version: string | null, range: string = OPE
 }
 
 /**
- * opencode の版を読むときの空の環境。serve を起こすときと同じ作り（serve/env.ts の opencodeBaseEnv）にそろえる。
- * hangar を Claude Code のセッションから起こすと、呼び手の印（CLAUDE で始まる鍵）と hangar の印（HANGAR_*）がサーバに入っている。
+ * opencode の版を読むときの空の環境。serve を起動するときと同じ作り（serve/env.ts の opencodeBaseEnv）にそろえる。
+ * hangar を Claude Code のセッションから起動すると、呼び手の印（CLAUDE で始まる鍵）と hangar の印（HANGAR_*）がサーバに入っている。
  * opencode は環境から設定（OPENCODE_* やプロバイダーの API キー）を読むので、版を読むだけでも決まった鍵のほかは渡さない。
  */
 export function opencodeProbeEnv(bin: string, src: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
@@ -52,9 +52,9 @@ export type LocalOpencodeDeps = {
 };
 
 /**
- * 手元の opencode を読む係。版は `--version` を空の環境で 1 回だけ打って読む。
+ * ローカルの opencode を読む係。版は `--version` を空の環境で 1 回だけ打って読む。
  * 同じファイル（パス、更新時刻、大きさ）なら打ち直さない。同時に聞かれても 1 回にまとめる。
- * 読めなかった答えも覚える（壊れた opencode を聞かれるたびに起こさない）。時間切れと起動の失敗だけは覚えず、次に聞かれたら打ち直す。
+ * 読めなかった答えも覚える（壊れた opencode を聞かれるたびに起動しない）。時間切れと起動の失敗だけは覚えず、次に聞かれたら打ち直す。
  */
 export class LocalOpencode {
   private readonly cache = new Map<string, Promise<string | null>>();

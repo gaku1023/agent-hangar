@@ -9,7 +9,7 @@ export const SOON_DAYS = 7;
  * 今の保持期間ではなく 30 日にするのは、今日延ばしても、過去の本文は既定の 30 日で消えているからである。
  */
 export const GONE_AFTER_DAYS = 30;
-/** 保持期間がまだ届いていないときに使う、Claude Code の既定の日数。 */
+/** 保持期間がまだ到着していないときに使う、Claude Code の既定の日数。 */
 export const DEFAULT_DAYS = 30;
 export const RETENTION_CHOICES = [30, 90, 365, 3650] as const;
 /** バナーと詳細から延ばすときの行き先。 */

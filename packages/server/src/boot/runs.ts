@@ -50,14 +50,14 @@ import { AGENT_ENTRY } from '../agent/entry.ts';
 import { watchArrivedUnread } from '../live/unreadArrive.ts';
 import { ViewingShare } from '../live/viewingShare.ts';
 
-/** run の出入りや登録の変化の後（RunManager.stir）に、tmux の一覧を見て run の終了を拾う間隔。 */
+/** run の出入りや登録の変化の後（RunManager.stir）に、tmux の一覧を見て run の終了を検出する間隔。 */
 const RUN_POLL_MS = 2000;
 /**
  * 何も出入りしない間の、tmux の一覧を見る間隔（2026-10-14、0.6.1）。
- * claude の終わりは登録の変化で stir されるので、この周期が拾うのは見ていないシェルタブの exit と、tmux のサーバごと落ちたことだけである。
+ * claude の終わりは登録の変化で stir されるので、この周期が検出するのは見ていないシェルタブの exit と、tmux のサーバごと落ちたことだけである。
  */
 const RUN_IDLE_POLL_MS = 10_000;
-/** 休みの見張りの間隔。 */
+/** 休みの監視の間隔。 */
 const PARK_POLL_MS = 2000;
 
 /**
@@ -77,7 +77,7 @@ export type RunsParts = {
   usage: UsageTracker;
   /** Claude 以外のエージェント（Codex）の枠。設定で切の間は何も持たない。AccountsDto.agents に載る。 */
   agentUsage: AgentUsageTracker;
-  /** Codex の使用量の読み手。hangar が起こした会話の app-server の接続を track し、外の会話の rollout の枠を noteRolloutRateLimits で受ける（配線は B3a と B5 が入ってから）。 */
+  /** Codex の使用量の読み手。hangar が起動した会話の app-server の接続を track し、外の会話の rollout の枠を noteRolloutRateLimits で受ける（配線は B3a と B5 が入ってから）。 */
   codexUsage: CodexUsage;
   /** アカウントの HTTP と、起動後の認証の読み直しが、同じ組み立てを使う。 */
   accounts: AccountsDeps;
@@ -85,11 +85,11 @@ export type RunsParts = {
   trustWorkspace(root: string, dryRun: boolean): WorkspaceTrustDto;
   /** いまの claude の場所。 */
   claudeBin(): string | null;
-  /** 手元の claude を裏で読む係。claude のパスが変わったら、呼び手が読み直させる。 */
+  /** この PC の claude を裏で読む係。claude のパスが変わったら、呼び手が読み直させる。 */
   localClaude: LocalClaude;
   /** 包みの本体を書き直す。tmux のパスが変わったときに呼ぶ。 */
   writeShellScript(): void;
-  /** いまの tmux の口。run の起動と見張り、外のターミナル、端末の中継が同じものを使う。 */
+  /** いまの tmux の口。run の起動と監視、外のターミナル、端末の中継が同じものを使う。 */
   mux(): MuxServers | null;
   /** 設定の tmux のパスが変わったときに、口を作り直して RunManager に渡す。作り直した口を返す（端末の中継にも渡す）。 */
   applyTmux(s: Pick<Settings, 'tmuxPath'>): MuxServers | null;
@@ -99,22 +99,22 @@ export type RunsParts = {
   readiness(): Promise<ReadinessDto>;
   compat(): Promise<CompatDto>;
   /**
-   * 許可待ちの通知を統括が預かっているかを答える口を差し込む（orchestrator/feed.ts の held、15 秒の猶予）。
-   * 統括の出来事の見張りは後で組むので、組んだところで差し込む。差し込むまでは預からない。
+   * 許可待ちの通知を統括が保留しているかを答える口を差し込む（orchestrator/feed.ts の held、15 秒の猶予）。
+   * 統括の出来事の監視は後で組むので、組んだところで差し込む。差し込むまでは保持しない。
    */
   setNoticeHold(held: (sessionId: string) => boolean): void;
-  /** 実行中の一覧の最初の読み取りを覚える。最初の読み取りは onChange を通らない。通知の見張りも、このときの入力待ちと使用制限を知らせ終えたものとして覚える。 */
+  /** 実行中の一覧の最初の読み取りを覚える。最初の読み取りは onChange を通らない。通知の監視も、このときの入力待ちと使用制限を知らせ終えたものとして覚える。 */
   primeLive(): void;
-  /** 前回の終了時に生きていた run の回復と、run の終了の見張り、休みの見張りを始める。 */
+  /** 前回の終了時に生きていた run の回復と、run の終了の監視、休みの監視を始める。 */
   start(): void;
   /**
    * 自端末の生存を devices に刻み、周期で刻み続ける。
    * opencodeOptions を渡すと、opencode の一覧も様子に載せる（#698。別の PC の作成画面が、起動先の一覧からモデルを出すため）。
    */
   startPresence(o?: { opencodeOptions?: { last(dir: null): OpencodeOptionsDto | null; get(dir: null): Promise<OpencodeOptionsDto> } }): void;
-  /** 同じファイルの編集の見張り。「このファイルでは表示しない」の後に、すぐ読み直させる。 */
+  /** 同じファイルの編集の監視。「このファイルでは表示しない」の後に、すぐ読み直させる。 */
   overlaps: OverlapWatch;
-  /** 休みの見張り、デスクトップ通知の見張り、同じファイルの編集の見張りの周期を止める。 */
+  /** 休みの監視、デスクトップ通知の監視、同じファイルの編集の監視の周期を止める。 */
   stopParkTimer(): void;
   /** 自分の様子を今すぐ調べ直し、変わっていれば devices に書く。統括の設定が変わったとき（系譜を載せ直す）に呼ぶ。startPresence の前は何もしない。 */
   refreshStatus(): void;
@@ -123,11 +123,11 @@ export type RunsParts = {
 };
 
 /**
- * セッションを起こして見張る持ち場を組む。
- * 組むのは、tmux の口、手元の claude の読み取り、包みの本体、アカウント、RunManager、休みの見張り、使用量、外のターミナルとエディタである。
+ * セッションを起動して監視する持ち場を組む。
+ * 組むのは、tmux の口、この PC の claude の読み取り、包みの本体、アカウント、RunManager、休みの監視、使用量、外のターミナルとエディタである。
  * 実際のポート番号を包みの本体と run の起動が使うので、待ち受けの後に呼ぶ。
  * serverDir は、サーバの入口のファイルがある場所である。同梱の hangar をその隣から探す。
- * launcher は Windows の Rust 側の実行ファイルで、外のターミナルとエディタとブラウザを Hangar のジョブの外で起こすのに使う。
+ * launcher は Windows の Rust 側の実行ファイルで、外のターミナルとエディタとブラウザを Hangar のジョブの外で起動するのに使う。
  */
 export function bootRuns(
   home: Pick<HomeParts, 'home' | 'token' | 'db' | 'device' | 'claudeDir' | 'settings' | 'language' | 'life'>,
@@ -155,19 +155,19 @@ export function bootRuns(
   shell.write();
   void localClaude.refreshSubcommands();
   void localClaude.refreshVersion();
-  // Claude Code のアカウント。置き場ごとのログインを切り替えるだけで、認証の中身は持たない。
+  // Claude Code のアカウント。ディレクトリごとのログインを切り替えるだけで、認証の中身は持たない。
   const accountStore = new AccountStore({ home: home.home, primaryDir: claudeDir });
   // Codex のアカウント（CODEX_HOME ごと）。Claude とは別のファイルに持つ。設定の codexEnabled の入り切りは実行中に変わるので、store は常に作り、出すかどうかは都度 codexOn で決める。
   const codexPrimaryDir = defaultCodexHome();
   const codexAccountStore = new AccountStore({ home: home.home, primaryDir: codexPrimaryDir, file: 'codex-accounts.json', dirPrefix: '.codex-' });
   const accountAuth = new AccountAuth({ claudeBin, compat: compatLog });
   // 認証は、画面がアカウントを読むとき（GET /api/accounts）にも読むが、組んだときにも裏で 1 回読んでおく。
-  // 画面を開かずに起こした会話（スマホからの起動など）でも、--remote-control を付けてよいかを判定できるようにするためである。
+  // 画面を開かずに起動した会話（スマホからの起動など）でも、--remote-control を付けてよいかを判定できるようにするためである。
   for (const a of accountStore.list()) accountAuth.ensureChecked(a);
-  // 2 つ目以降のアカウントの置き場に、Claude Code が新しい項目を足していないかを見る。起動のときと、準備の確かめ（GET /api/readiness）か GET /api/compat を読むたびに見る。
+  // 2 つ目以降のアカウントのディレクトリに、Claude Code が新しい項目を足していないかを見る。起動のときと、準備の確かめ（GET /api/readiness）か GET /api/compat を読むたびに見る。
   const claudeDirWatch = new ClaudeDirWatch({ dirs: () => accountStore.list().filter((a) => a.id !== PRIMARY_ACCOUNT_ID).map((a) => a.dir), sink: compatLog });
   claudeDirWatch.check();
-  // どの画面が前の版の既定のサーバに居るかを、この口が覚える。起動の見張り、外のターミナル、端末の中継で同じ口を使う。
+  // どの画面が前の版の既定のサーバに居るかを、この口が覚える。起動の監視、外のターミナル、端末の中継で同じ口を使う。
   let mux = tmuxOf(settings.current);
   const runs = new RunManager({
     db, deviceId: device.id, home: home.home, panes: panesOf(mux), muxPath: () => settings.current.tmuxPath, port: listening.port, token: home.token,
@@ -179,7 +179,7 @@ export function bootRuns(
     live,
     // driver は配る層と一緒に組んである（boot/agents.ts）。
     agents: delivery.agents, claude: delivery.claude,
-    // 会話の前に出るフォルダの信頼の確認を見張り、入力待ちとして一覧へ載せる。
+    // 会話の前に出るフォルダの信頼の確認を監視、入力待ちとして一覧へ載せる。
     ...(delivery.folderTrust ? { trustLive: delivery.folderTrust } : {}),
     accounts: new RunAccounts({ db, claudeDir, store: accountStore, deviceId: device.id, codex: { store: codexAccountStore, primaryDir: codexPrimaryDir } }),
     compat: compatLog,
@@ -187,15 +187,15 @@ export function bootRuns(
     language: home.language,
     // 足す段の入り切り（設定の askStatusAtEnd と liveHints）と、opencode と Codex に足す量（opencodeInjection、codexInjection）。起動のたびに今の設定を読む。
     injection: () => ({ askStatusAtEnd: settings.current.askStatusAtEnd !== false, liveHints: settings.current.liveHints !== false, notifyUser: settings.current.notifyUser !== false, notify: { rules: notifyRulesOf(settings.current), decided: settings.current.notifyPreference != null }, opencode: opencodeInjectionOf(settings.current), codex: codexInjectionOf(settings.current) }),
-    // opencode（ベータ）は設定で有効にしたときだけ起こす。場所は起こすたびに探す（PATH、~/.opencode/bin、既知の置き場）。
+    // opencode（ベータ）は設定で有効にしたときだけ起動する。場所は起動するたびに探す（PATH、~/.opencode/bin、既知のディレクトリ）。
     agentEnabled: (kind) => AGENT_ENTRY[kind].enabled(settings.current),
     // 外のターミナルの opencode（シェルの包み）を受けるか。包みの本体を書き直す前に開いていたターミナルからの頼みも、ここで断る。
     terminalIntercept: (kind) => AGENT_ENTRY[kind].intercept(settings.current),
     agentBin: (kind) => AGENT_ENTRY[kind].bin(),
-    // 設定の「Remote Control を付けて起動する」（remoteControl）で足す --remote-control。足してよいかは、起こすアカウントの認証と、claude を起こす環境で決める。
-    // 環境は、このサーバの環境に、アカウントの置き場を足した後のもの（runs/manager.ts）を重ねる。
-    // accountAuth.get は最初の読み取りが済むまで null を返す。そのときは意図して --remote-control を付けずに起こす（安全な側）。
-    // 手元の claude の --help に --remote-control が無い（古い claude）か、まだ読めていないときも付けない。
+    // 設定の「Remote Control を付けて起動する」（remoteControl）で足す --remote-control。足してよいかは、起動するアカウントの認証と、claude を起動する環境で決める。
+    // 環境は、このサーバの環境に、アカウントのディレクトリを足した後のもの（runs/manager.ts）を重ねる。
+    // accountAuth.get は最初の読み取りが済むまで null を返す。そのときは意図して --remote-control を付けずに起動する（安全な側）。
+    // この PC の claude の --help に --remote-control が無い（古い claude）か、まだ読めていないときも付けない。
     // 付けないときは、どの条件で落ちたかを 1 行だけ残す（秘密は含まない）。認証をまだ読めていなければ、次の起動に間に合うよう裏で読ませる。
     remoteControl: ({ account, env }) => {
       const id = account?.id ?? PRIMARY_ACCOUNT_ID;
@@ -205,20 +205,20 @@ export function bootRuns(
       console.log(`[runs] launching without --remote-control (${why}, account ${id})`);
       return false;
     },
-    // クイックセッションの置き場と、同意を得た作業フォルダでは、起こすアカウントの .claude.json へ前もってフォルダの信頼を書く。
+    // クイックセッションのディレクトリと、同意を得た作業フォルダでは、起動するアカウントの .claude.json へ前もってフォルダの信頼を書く。
     // 起動前の準備（LM Studio のモデル）の進みを、起動の鍵ごとに画面へ配る。
     preps: new LaunchPreps({ broadcast: (ev) => { hub.broadcast(ev); } }),
-    // 統括の会話の起動の指定（専用の cwd、モデル、effort、役の文、permissions）は、起こすたびに今の設定を読む。
+    // 統括の会話の起動の指定（専用の cwd、モデル、effort、役の文、permissions）は、起動するたびに今の設定を読む。
     orchestrator: () => orchestratorOf(settings.current.orchestrator),
     orchestratorPersona: () => activePersona(voiceOf(settings.current.voice)),
     trustFolder: (configDir, cwd) => { trustBeforeLaunch({ hangarHome: home.home, homeDir: os.homedir(), trustedWorkspace: () => trustedWorkspaceOf(settings.current) }, configDir, cwd); },
   });
   // 区切り（Done、Archived）を付けたセッションが休みになったら、Claude を止める。Paused は戻ってくる会話なので止めない。
-  // 止める候補があれば、登録は写しではなく、その場で読み直す。打ったばかりの発言で作業中に変わった会話を、古い写しのまま止めないためである。
+  // 止める候補があれば、登録はコピーではなく、その場で読み直す。打ったばかりの発言で作業中に変わった会話を、古いコピーのまま止めないためである。
   // 読めなかったときは、何も止めない。
   const parkWatch = new ParkWatch({
-    // 写しに候補（Done か Archived の付いた休みの会話）が無ければ、登録を読み直さない。待機中に 2 秒ごとに読まないためである。
-    // Claude は登録を見張りと同じ判定（消えたプロセスの残りを外す）で読み直し、裏のサブエージェントだけが動いている印は写しから移し（carryAside）、opencode は状態の面の写し（serve の出来事の流れで持つので、読み直すものが無い）を足す。
+    // コピーに候補（Done か Archived の付いた休みの会話）が無ければ、登録を読み直さない。待機中に 2 秒ごとに読まないためである。
+    // Claude は登録を監視と同じ判定（消えたプロセスの残りを外す）で読み直し、裏のサブエージェントだけが動いている印はコピーから移し（carryAside）、opencode は状態の面のコピー（serve の出来事の流れで持つので、読み直すものが無い）を足す。
     parkedIds: () => { try { return hasMarkedIdle(db, live.current()) ? parkedSessionIds(db, [...carryAside(delivery.claude.live.readNow(), live.current()), ...delivery.agents.of('opencode').live.current()], device.id) : []; } catch { return []; } },
     stop: (id) => runs.park(id),
     // 設定の「Done と Archived にした会話を止める」。切っている間は止めず、一覧でも実行中として見せる（setParkingSwitch）。
@@ -239,7 +239,7 @@ export function bootRuns(
     db, tracker: agentUsage, enabled: codexOn, log: (l) => console.error(l),
     // hangar の外の会話の枠は、読んだ chatgptAccountId の表で結ぶ。アカウントが最初の 1 つだけなら、まだ読んでいなくても最初のアカウントに付ける。
     accountOfChatgptId: (id) => codexAuth.accountOfChatgptId(id) ?? (codexAccountStore.list().length === 1 ? PRIMARY_ACCOUNT_ID : null),
-    // 起こした会話は、そのときの CODEX_HOME から結ぶ。
+    // 起動した会話は、そのときの CODEX_HOME から結ぶ。
     accountOfCodexHome: (h) => (h === null ? PRIMARY_ACCOUNT_ID : codexAccountStore.byDir(h)?.id ?? null),
     // 会話の文脈とモデルが変わった。行は変わらないが中身が変わるので、名指しして配り直してもらう。
     onStats: (providerSessionId) => {
@@ -247,7 +247,7 @@ export function bootRuns(
       if (s) touchRow(db, 'sessions', s.id);
     },
   });
-  // 起こした Codex の会話の接続から、枠と文脈を読ませる（driver が track と untrack を呼ぶ）。
+  // 起動した Codex の会話の接続から、枠と文脈を読ませる（driver が track と untrack を呼ぶ）。
   delivery.bindCodexUsage(codexUsage);
   const accounts: AccountsDeps = {
     db, store: accountStore, auth: accountAuth, usage, agentUsage, runs, primaryDir: claudeDir, deviceId: device.id,
@@ -273,7 +273,7 @@ export function bootRuns(
   announceAccountsOnRunStarted(runs, accounts);
   const liveChange = createLiveChangeHandler({ db, deviceId: device.id, hub, resetPark: (id) => parkWatch.reset(id), linkRegistry: (live) => runs.linkRegistry(live) });
   live.onChange(liveChange.onChange);
-  // 同じファイルの編集の見張り。作業中だったかを、登録の状態の移り変わりから覚える。
+  // 同じファイルの編集の監視。作業中だったかを、登録の状態の移り変わりから覚える。
   const overlaps = new OverlapWatch({ db, live: () => live.current() });
   live.onChange((l) => overlaps.noteLive(l));
   // デスクトップ通知のきっかけ（入力待ち、許可待ち、使用制限、リセット済み）。Rust 側が GET /api/notify/feed で読む。
@@ -287,7 +287,7 @@ export function bootRuns(
   const notices = paceNotices(stopNotices);
   // notify_user の知らせのうち、出し先に OS の通知を含むものを同じ並びへ積む。
   stopNotices.subscribeUnread();
-  // ほかの PC から同期で届いた未読も、この PC の知らせ方の決まり（os の列）どおりに同じ並びへ積む（live/unreadArrive.ts）。スマホへは出さない。
+  // ほかの PC から同期で到着した未読も、この PC の知らせ方の決まり（os の列）どおりに同じ並びへ積む（live/unreadArrive.ts）。スマホへは出さない。
   watchArrivedUnread({
     db, deviceId: device.id, settings: () => home.settings.current,
     session: (id) => {
@@ -297,8 +297,8 @@ export function bootRuns(
   });
   // 設定の同期などの、セッションに紐づかない知らせのうち、出し先に OS の通知を含むものも同じ並びへ積む。
   stopNotices.subscribeAppNotice();
-  // notify_user の OS とスマホの通知は、done と ask ならターンを抜けるまで預かる。返答を書き終えてから届くようにするためである。
-  // 入力待ちの見張りより先に出し、merge（返答と入力待ちを 1 通に）が同じ変わり目で重なりを見られるようにする。
+  // notify_user の OS とスマホの通知は、done と ask ならターンを抜けるまで保留する。返答を書き終えてから到着するようにするためである。
+  // 入力待ちの監視より先に出し、merge（返答と入力待ちを 1 通に）が同じ変わり目で重なりを見られるようにする。
   // ミュートした会話（静かな会話）の知らせは、どの購読にも渡さない（live/unread.ts の入口の守り）。
   guardMutedUnread((id) => isSessionMuted(db, id));
   const unreadHold = new UnreadHold({ db, live: () => live.current() });
@@ -319,7 +319,7 @@ export function bootRuns(
   let refreshStatus = (): void => {};
   return {
     runs, usage, agentUsage, codexUsage, accounts, claudeBin, localClaude, overlaps,
-    // 最初のアカウントは CLAUDE_CONFIG_DIR を付けずに起こすので、ホームの直下の .claude.json を読む（RunAccounts.envFor）。
+    // 最初のアカウントは CLAUDE_CONFIG_DIR を付けずに起動するので、ホームの直下の .claude.json を読む（RunAccounts.envFor）。
     trustWorkspace: (root, dryRun) => trustWorkspaceFolders({
       root, dryRun, backupDir: path.join(home.home, 'backups'),
       files: accountStore.list().map((a) => claudeJsonFor(a.id === PRIMARY_ACCOUNT_ID ? null : a.dir, os.homedir())),
@@ -351,7 +351,7 @@ export function bootRuns(
       shellCommand: shell.installCommand,
       compatDriftCount: () => { claudeDirWatch.check(); return compatLog.count(); },
       // /api/compat と同じ引き方で読み、同じ版の覚えを使う。
-      // 道具の claude の行は準備の確かめが自分の覚えで読むので、同じ claude でもそれぞれ 1 度は起こす。
+      // ツールの claude の行は準備の確かめが自分の覚えで読むので、同じ claude でもそれぞれ 1 度は起動する。
       compatLocalVersion: localClaude.refreshVersion,
       // 選んだエディタで開けるか（始める前の確認のエディタの行）。版は読まない。
       editor: async () => currentEditor(settings.current.editor, defaultEditorHost()),
@@ -395,9 +395,9 @@ export function bootRuns(
       touch();
       deviceTimer = setInterval(touch, DEVICE_TOUCH_MS);
       deviceTimer.unref();
-      // 自分の様子（アカウントとログイン、起こせるエージェント、LAN の IP、ホスト鍵の指紋、版）を、変わったときだけ devices に書く。
+      // 自分の様子（アカウントとログイン、起動できるエージェント、LAN の IP、ホスト鍵の指紋、版）を、変わったときだけ devices に書く。
       const agentUsable = (k: string): boolean => (k === 'claude-code' ? claudeBin() !== null : AGENT_ENTRY[k as AgentKind].enabled(settings.current) && AGENT_ENTRY[k as AgentKind].bin() !== null);
-      // opencode の一覧は手元に持ったものを載せ、無いか古ければ裏で取り直す。取れたら様子を書き直す。
+      // opencode の一覧はこの PC に保持したものを載せ、無いか古ければ裏で取り直す。取れたら様子を書き直す。
       const opencode = po?.opencodeOptions
         ? opencodeStatusFeed({ options: po.opencodeOptions, usable: () => agentUsable('opencode'), now: Date.now, maxAgeMs: OPENCODE_STATUS_MAX_AGE_MS, onFetched: () => refresh() })
         : undefined;

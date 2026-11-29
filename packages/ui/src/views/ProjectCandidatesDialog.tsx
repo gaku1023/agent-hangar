@@ -14,7 +14,7 @@ type Source = 'talked' | 'folder';
  * 選んだものは見方ごとに持ち、送るのは開いている見方のものだけである。
  *
  * Claude Code と会話したフォルダの候補（初日のプロジェクト。2026-10-13、試作の 4 節 3b の案 B）。
- * 会話の多いフォルダ（よく使うフォルダ）は開いてチェックしておき、そのほかは畳んで件数だけを見せる。
+ * 会話の多いフォルダ（よく使うフォルダ）は開いてチェックしておき、そのほかは折りたたんで件数だけを見せる。
  * 過半が同じ親にあるときは、その親を新しいフォルダの作成場所にするチェックを出す（既定で入れる）。
  * 作成場所にすると、その直下にある会話したフォルダはサーバが自動で登録するので、該当する行は外せないチェックにする（理由は乗せたときの説明で言う）。
  * 選んだものは、送るまで外へ出ないので、Mediator ではなくここに持つ。
@@ -28,7 +28,7 @@ export function ProjectCandidatesDialog(props: ProjectCandidatesProps) {
   const [checked, setChecked] = useState<Set<string>>(() => new Set(props.frequent.map((r) => r.path)));
   const [useRoot, setUseRoot] = useState(props.suggestedRoot !== null);
   const [othersOpen, setOthersOpen] = useState(false);
-  // 候補は開いた後に届くので、届いたときに一度だけ、よく使うフォルダと作成場所のチェックを入れておく。
+  // 候補は開いた後に到着するので、到着したときに一度だけ、よく使うフォルダと作成場所のチェックを入れておく。
   const [seeded, setSeeded] = useState(ready);
   useEffect(() => {
     if (!ready || seeded) return;
@@ -41,7 +41,7 @@ export function ProjectCandidatesDialog(props: ProjectCandidatesProps) {
   const locked = (r: CandidateRow) => root !== null && r.parent === root.path;
   const all = [...props.frequent, ...props.others];
   const paths = all.filter((r) => checked.has(r.path) || locked(r)).map((r) => r.path);
-  // よく使うものが無ければ、畳まずに並べる（畳むと何も見えないため）。
+  // よく使うものが無ければ、折りたたまずに並べる（折りたたむと何も見えないため）。
   const showOthers = othersOpen || props.frequent.length === 0;
   const toggle = (path: string, on: boolean) => setChecked((cur) => {
     const next = new Set(cur);

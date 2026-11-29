@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { compareClaudeVersions } from '@agent-hangar/shared';
 
-/** opencode の見本の置き場。版ごとのディレクトリ（packages/server/test/fixtures/opencode/<版>/）を作る。採り方は各版の README.md にある。 */
+/** opencode のサンプルのディレクトリ。版ごとのディレクトリ（packages/server/test/fixtures/opencode/<版>/）を作る。採り方は各版の README.md にある。 */
 export const FIXTURE_OPENCODE_DIR = path.join(import.meta.dirname, 'fixtures', 'opencode');
 
-/** 採った見本 1 つ。 */
+/** 採ったサンプル 1 つ。 */
 export type OpencodeFixture = { version: string; dir: string };
 const VERSION_DIR = /^\d+\.\d+\.\d+$/;
 
-/** 採った見本の一覧。版の古い順。opencode の版も x.y.z なので、Claude の版と同じ比べ方で並べる。 */
+/** 採ったサンプルの一覧。版の古い順。opencode の版も x.y.z なので、Claude の版と同じ比べ方で並べる。 */
 export function opencodeFixtures(): OpencodeFixture[] {
   if (!fs.existsSync(FIXTURE_OPENCODE_DIR)) return [];
   return fs.readdirSync(FIXTURE_OPENCODE_DIR, { withFileTypes: true })

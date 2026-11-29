@@ -38,7 +38,7 @@ const offs: (() => void)[] = [];
 afterEach(() => { for (const f of offs.splice(0)) f(); vi.useRealTimers(); });
 
 describe('未読を同期する', () => {
-  it('動かしている PC で積んだ未読が、もう 1 台に数と一文と場面ごと届く', () => {
+  it('動かしている PC で積んだ未読が、もう 1 台に数と一文と場面ごと到着する', () => {
     const w = pc('w'), m = pc('m');
     addUnread(w, 's1', '一つ目', 10, { kind: 'done' });
     expect(addUnread(w, 's1', '二つ目', 20, { kind: 'ask' })).toBe(2);
@@ -58,12 +58,12 @@ describe('未読を同期する', () => {
     expect(addUnread(w, 's1', '三つ目', Date.now() + 1000, { kind: 'done' })).toBe(1);
   });
 
-  it('既読の後に積んだ未読は、既読より後なので残る（向こうの既読が遅れて届いても消えない）', () => {
+  it('既読の後に積んだ未読は、既読より後なので残る（向こうの既読が遅れて到着しても消えない）', () => {
     const w = pc('w'), m = pc('m');
     addUnread(w, 's1', '一つ目', 10, { kind: 'done' });
     carry(w, m, 'm');
     markSeen(m, 's1');
-    // 既読が届く前に、W で次の未読を積む。
+    // 既読が到着する前に、W で次の未読を積む。
     const later = Date.now() + 60_000;
     addUnread(w, 's1', '次', later, { kind: 'done' });
     carry(m, w, 'w');
@@ -72,7 +72,7 @@ describe('未読を同期する', () => {
     expect(readUnread(m, 's1')?.latest).toBe('次');
   });
 
-  it('未読とピンは別の事実で、同期が届く前に 2 台が書いても両方が残る', () => {
+  it('未読とピンは別の事実で、同期が到着する前に 2 台が書いても両方が残る', () => {
     const w = pc('w'), m = pc('m');
     addUnread(w, 's1', '一つ目', 10, { kind: 'done' });
     setSessionPinned(m, 'm', 's1', true);
@@ -85,7 +85,7 @@ describe('未読を同期する', () => {
     }
   });
 
-  it('未読を積む書き込みと既読の書き込みは急ぐ（呼び鈴で 2 秒以内に届ける）', () => {
+  it('未読を積む書き込みと既読の書き込みは急ぐ（常時接続で 2 秒以内に送信する）', () => {
     const w = pc('w');
     const urgent: boolean[] = [];
     offs.push(onRowChange((c) => { if (c.db === w && c.table === 'session_states') urgent.push(c.urgent === true); }));
@@ -117,8 +117,8 @@ describe('未読を同期する', () => {
   });
 });
 
-describe('ほかの PC から届いた未読を知らせる', () => {
-  it('数が増えた行が届いたら onUnreadArrived を呼ぶ。既読や自分の書いた行では呼ばない', () => {
+describe('ほかの PC から受信した未読を知らせる', () => {
+  it('数が増えた行が到着したら onUnreadArrived を呼ぶ。既読や自分の書いた行では呼ばない', () => {
     const w = pc('w'), m = pc('m');
     const got: string[] = [];
     offs.push(onUnreadArrived((db, id) => { if (db === m) got.push(id); }));

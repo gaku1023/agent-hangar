@@ -29,16 +29,16 @@ describe('holdPeerAnswer', () => {
   });
 });
 
-describe('相手からの更新', () => {
+describe('接続先からの更新', () => {
   const upsert = (s: Store, l: SessionLockDto | null) => applyServerEvent(s, { type: 'session.upsert', session: peer(l) });
 
-  it('相手がまだ同じ許可待ちのまま（鼓動だけ進んだ）なら、答えた見え方を保つ', () => {
+  it('接続先がまだ同じ許可待ちのまま（鼓動だけ進んだ）なら、答えた見え方を保つ', () => {
     const s = upsert(holdPeerAnswer(withPeer(), 's1', 'a1', 'busy', 1000), lock({ heartbeatAt: 99 }));
     expect(s.sessions.s1!.lock).toMatchObject({ live: 'busy', reason: null, heartbeatAt: 99 });
     expect(peerAnswerHeld(s, 's1', 'a1')).toBe(true);
   });
 
-  it('相手の状態が動いたら、手元の見え方を捨てて相手を信じる', () => {
+  it('接続先の状態が動いたら、この PCの見え方を捨てて相手を信じる', () => {
     const s = upsert(holdPeerAnswer(withPeer(), 's1', 'a1', 'busy', 1000), lock({ live: 'busy', liveAt: 20, reason: null }));
     expect(s.sessions.s1!.lock).toMatchObject({ live: 'busy', liveAt: 20 });
     expect(peerAnswerHeld(s, 's1', 'a1')).toBe(false);
@@ -50,7 +50,7 @@ describe('相手からの更新', () => {
     expect(peerAnswerHeld(s, 's1', 'a1')).toBe(false);
   });
 
-  it('run が替わったら手元の見え方を捨てる', () => {
+  it('run が替わったらこの PCの見え方を捨てる', () => {
     const held = holdPeerAnswer(withPeer(), 's1', 'a1', 'busy', 1000);
     expect(held.peerAnswered.s1).toBeDefined();
     const s = applyServerEvent(held, { type: 'session.upsert', session: peer(lock({ runId: 'r2' })) });
@@ -58,12 +58,12 @@ describe('相手からの更新', () => {
   });
 });
 
-describe('会話の更新で答えが届いたと分かる', () => {
+describe('会話の更新で答えが到着したと分かる', () => {
   const ask = (askId: string, answered = false): PeerChatItem => ({ uuid: `u-${askId}`, at: 1, kind: 'permission', text: '', ask: { askId, kind: 'question', options: [{ key: '1', label: 'A' }], multi: false, allowText: false, ...(answered ? { answered: { by: { deviceId: 'me', deviceName: 'mac' }, label: 'A', at: 2 } } : {}) } });
   const opened = (s: Store): Store => ({ ...s, peerChat: { s1: { ...emptySlice('v'), phase: 'live', status: 'waiting', items: [ask('a1')] } } });
   const update = (s: Store, items: PeerChatItem[], status: 'busy' | 'waiting' = 'busy') => applyServerEvent(s, { type: 'peerChat.update', sessionId: 's1', link: 'online', replace: false, status, items, queued: [], cursor: 'c' });
 
-  it('確認に答えが付いたら届いた印を付け、見え方は保つ（時間切れでも知らせない）', () => {
+  it('確認に答えが付いたら到着した印を付け、見え方は保つ（時間切れでも知らせない）', () => {
     const s = update(holdPeerAnswer(opened(withPeer()), 's1', 'a1', 'busy', 1000), [ask('a1', true)]);
     expect(peerAnswerHeld(s, 's1', 'a1')).toBe(true);
     expect(peerAnswerUnconfirmed(s, 's1', 'a1')).toBe(false);
@@ -82,7 +82,7 @@ describe('会話の更新で答えが届いたと分かる', () => {
 });
 
 describe('releasePeerAnswer', () => {
-  it('断られたら、相手の最新の状態（許可待ち）に戻す', () => {
+  it('断られたら、接続先の最新の状態（許可待ち）に戻す', () => {
     const held = applyServerEvent(holdPeerAnswer(withPeer(), 's1', 'a1', 'busy', 1000), { type: 'session.upsert', session: peer(lock({ heartbeatAt: 50 })) });
     const s = releasePeerAnswer(held, 's1', 'a1');
     expect(s.sessions.s1!.lock).toMatchObject({ live: 'waiting', reason: 'permission', heartbeatAt: 50 });

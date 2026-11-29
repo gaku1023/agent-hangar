@@ -116,7 +116,7 @@ function parseList(lines: string[], start: number): { block: Block; next: number
       const ind = indentOf(line);
       // 項目のマーカーより深く字下げした行は、この項目の中身（入れ子の一覧を含む）である。
       if (ind > base) { body.push(line.slice(Math.min(ind, inner))); i++; continue; }
-      // 字下げの無い続きの行（怠けた続き）は、別の塊の始まりでなければ段落の続きとして拾う。
+      // 字下げの無い続きの行（怠けた続き）は、別の塊の始まりでなければ段落の続きとして読み取る。
       if (!startsBlock(lines, i) && body.length > 0 && !blank(body[body.length - 1]!)) { body.push(line.trim()); i++; continue; }
       break;
     }
@@ -185,7 +185,7 @@ export function parseMarkdown(text: string): Block[] {
 }
 
 // 行の中の書式。先に現れたものから取る。コードの中身は解釈しない。
-// 裸の URL は ASCII の URL の文字だけを拾い、後ろに続く日本語や句読点を宛先に含めない。
+// 裸の URL は ASCII の URL の文字だけを読み取り、後ろに続く日本語や句読点を宛先に含めない。
 const INLINE = new RegExp([
   /\\([!-/:-@[-`{-~])/.source,
   /!\[([^\]\n]*)\]\(([^()\s]+(?:\([^()\s]*\))?[^()\s]*)(?:\s+"[^"\n]*")?\)/.source,

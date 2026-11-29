@@ -35,7 +35,7 @@ describe('LaunchQueue', () => {
 describe('retryOnLock', () => {
   const locked = (): ServeStartError => new ServeStartError('locked', 'SQLiteError: database is locked');
 
-  it('database is locked で落ちたら、間をあけて起こし直す', async () => {
+  it('database is locked で落ちたら、間をあけて再起動する', async () => {
     const waits: number[] = [];
     let n = 0;
     const r = await retryOnLock(async () => {
@@ -48,13 +48,13 @@ describe('retryOnLock', () => {
     expect(waits).toEqual([10, 20]);
   });
 
-  it('起こし直しは 3 回まで。4 回目の失敗はそのまま投げる', async () => {
+  it('再起動は 3 回まで。4 回目の失敗はそのまま投げる', async () => {
     let n = 0;
     await expect(retryOnLock(async () => { n++; throw locked(); }, { delaysMs: [1, 1, 1], sleep: async () => {} })).rejects.toMatchObject({ reason: 'locked' });
     expect(n).toBe(4);
   });
 
-  it('ロックでない失敗は起こし直さない', async () => {
+  it('ロックでない失敗は起動し直さない', async () => {
     let n = 0;
     await expect(retryOnLock(async () => { n++; throw new ServeStartError('exited', 'boom'); }, { delaysMs: [1, 1, 1], sleep: async () => {} })).rejects.toMatchObject({ reason: 'exited' });
     expect(n).toBe(1);

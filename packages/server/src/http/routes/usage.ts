@@ -22,13 +22,13 @@ export function usageRoutes(api: Hono, deps: UsageRouteDeps): void {
     if (text === null) return tooLargeResult(c, BODY_LIMITS.statusline, tr);
     let raw: unknown;
     try { raw = JSON.parse(text); } catch { return c.json({ error: tr('http.request.notJson') }, 400); }
-    // 送り手の claude の設定の置き場。アカウントを決める手がかりにする（usage/accountOf.ts）。
+    // 送り手の claude の設定のディレクトリ。アカウントを決める手がかりにする（usage/accountOf.ts）。
     const r = deps.usage.ingest(raw, decodeConfigDirHeader(c.req.header(CONFIG_DIR_HEADER)));
     if (!r) return c.json({ error: tr('usage.statusline.badPayload') }, 400);
-    // 使用率は、動かしたアカウントの値として accounts.update で配る。最初のアカウントも同じ道で届く。
+    // 使用率は、動かしたアカウントの値として accounts.update で配る。最初のアカウントも同じ道で到着する。
     if (r.usageChanged) accountsDeps.broadcast(buildAccountsDto(accountsDeps));
     if (r.providerSessionId) {
-      // 受けた値は手元だけの表（session_live_stats）に入る。セッションの行は変わらないが中身（モデル、文脈の量）が変わるので、名指しして配り直してもらう。
+      // 受けた値はこの PC だけの表（session_live_stats）に入る。セッションの行は変わらないが中身（モデル、文脈の量）が変わるので、名指しして配り直してもらう。
       const s = db.prepare("select id from sessions where provider = 'claude-code' and provider_session_id = ? and deleted_at is null").get(r.providerSessionId) as { id: string } | undefined;
       if (s) touchRow(db, 'sessions', s.id);
     }

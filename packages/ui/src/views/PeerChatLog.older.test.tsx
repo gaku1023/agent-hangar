@@ -38,7 +38,7 @@ describe('別の PC の会話の列: 上への読み足し', () => {
     expect(onLoadOlder).toHaveBeenCalledTimes(1);
   });
 
-  it('読み足している間は、頭に手元の会話と同じ「読み込み中…」を出す', () => {
+  it('読み足している間は、頭にこの PC の会話と同じ「読み込み中…」を出す', () => {
     const { container } = draw([row('a')], { hasMore: true, loadingOlder: true });
     expect(container.querySelector('.pchat-log > :first-child')).toHaveTextContent('読み込み中…');
   });
@@ -58,7 +58,7 @@ describe('別の PC の会話の列: 上への読み足し', () => {
 });
 
 describe('別の PC の会話の列: 目次から跳ぶ', () => {
-  it('jump の uuid の行へ寄せ、n が増えるたびに目印（data-hit）を付ける', () => {
+  it('jump の uuid の行へスクロールし、n が増えるたびに目印（data-hit）を付ける', () => {
     const { container, again } = draw([row('a'), row('b'), row('c')], { jump: null });
     expect(container.querySelector('[data-hit]')).toBeNull();
     again([row('a'), row('b'), row('c')], { jump: { uuid: 'b', n: 1 } });

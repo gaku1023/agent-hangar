@@ -55,7 +55,7 @@ describe('AccountSwitcher のボタン', () => {
     expect(face.querySelector('.account-caret')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
-  it('名前も印も畳む段に載らない（狭いときは名前の末尾を縮める）', () => {
+  it('名前も印も折りたたむ段に載らない（狭いときは名前の末尾を縮める）', () => {
     const { face } = mount(home());
     expect(face.querySelector('.account-name')).not.toHaveAttribute('data-fold-at');
     expect(face.querySelector('.account-face-agent')).not.toHaveAttribute('data-fold-at');

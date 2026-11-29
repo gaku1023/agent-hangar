@@ -5,7 +5,7 @@ import type { CodexRpcLike } from './live.ts';
 /**
  * Codex の確認に、app-server の API で答える（peer chat、docs/design.md「別の PC の会話と話す」）。
  * 要求（サーバからの JSON-RPC）の応答を hangar の接続で書き、`serverRequest/resolved` が来るのを待って確かめる。
- * 応答の形は app-server の schema（compat の見本。CommandExecutionRequestApprovalResponse など）による。
+ * 応答の形は app-server の schema（compat のサンプル。CommandExecutionRequestApprovalResponse など）による。
  */
 
 /** 応答を書いてから、resolved を待つ長さ。 */

@@ -7,18 +7,18 @@ import type { PeerChatHostDeps } from './hostTypes.ts';
 import type { PeerQueue } from './queue.ts';
 
 /**
- * send と resume-send（ほかの PC の文を、この PC の入力欄へ届ける道）。
+ * send と resume-send（ほかの PC の文を、この PC の入力欄へ送信する道）。
  *
- * どちらも預かり（PeerQueue）を通す。
- * 止まっていて入力欄が空なら、預かりがすぐ渡す。
- * 作業中や打ちかけなら、渡せるまで預かる。
- * 画像は、預かる前に Worker から封のまま取り、開いて drops に置く（PC の指示欄の添付と同じ置き場）。
+ * どちらもキュー（PeerQueue）を通す。
+ * 止まっていて入力欄が空なら、キューがすぐ渡す。
+ * 作業中や打ちかけなら、渡せるまでキューに入れる。
+ * 画像は、キューに入れる前に Worker から封のまま取り、開いて drops に置く（PC の指示欄の添付と同じ保存先）。
  * 渡すときに、置いたパスを文の末尾に足す。
- * 取れない画像が 1 枚でもあれば、何も預からずに断る。
+ * 取れない画像が 1 枚でもあれば、何もキューに入れずに断る。
  *
  * 頼み主は waitMs しか待たない（Worker が 504 を返す）。
- * 画像の取り込みも再開も含めた全体を waitMs に収め、過ぎたら expired で断って何も預からない。
- * 頼み主が諦めたあとで預かると、画面が文を戻したうえで、元の PC でも渡ってしまう（二重になる）。
+ * 画像の取り込みも再開も含めた全体を waitMs に収め、過ぎたら expired で断って何もキューに入れない。
+ * 頼み主が諦めたあとでキューに入れると、画面が文を戻したうえで、元の PC でも渡ってしまう（二重になる）。
  */
 
 /**
@@ -37,11 +37,11 @@ export type SendDeps = {
   queue: PeerQueue;
   view: ChatView;
   /**
-   * 次に預かる文の画像のパス。
-   * add の直前に入れ、預かりの ID を作る newId が pathsByQueue に結び付けて空にする。
+   * 次にキューに入れる文の画像のパス。
+   * add の直前に入れ、キューの ID を作る newId が pathsByQueue に結び付けて空にする。
    */
   staged: { paths: string[] | null };
-  /** 預かりの ID から、置いた画像のパス（渡すときに文へ足し、消えたときに片付ける）。 */
+  /** キューの ID から、置いた画像のパス（渡すときに文へ足し、消えたときに片付ける）。 */
   pathsByQueue: Map<string, string[]>;
 };
 
@@ -87,8 +87,8 @@ async function stageImages(s: SendDeps, ring: PeerKeyring | null, askId: string,
 }
 
 /**
- * 文を預かりに入れる（同期）。
- * 預かれなければ画像を消して rate。
+ * 文をキューに入れる（同期）。
+ * キューに入れられなければ画像を消して rate。
  */
 function commit(s: SendDeps, sessionId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], paths: string[]): PeerChatReply {
   s.staged.paths = paths.length > 0 ? paths : null;
@@ -105,7 +105,7 @@ function commit(s: SendDeps, sessionId: string, from: PeerChatDevice, text: stri
 /**
  * 頼み主の待ち（waitMs）に収まる処理にする。
  * 待ちを過ぎたら、すぐ expired を返す（Worker が 504 を返す前に、画面が文を戻せるように）。
- * 過ぎたあとに work が続いていても、late() が真になるので、work は預かりに入れず、置いた画像も消す。
+ * 過ぎたあとに work が続いていても、late() が真になるので、work はキューに入れず、置いた画像も消す。
  */
 async function bounded(s: SendDeps, waitMs: number | undefined, work: (late: () => boolean) => Promise<PeerChatReply>): Promise<PeerChatReply> {
   const limit = waitMs ?? PEER_CHAT_SEND_WAIT_DEFAULT_MS;
@@ -122,8 +122,8 @@ async function bounded(s: SendDeps, waitMs: number | undefined, work: (late: () 
 }
 
 /**
- * 画像を置き、文を預かりに入れる。
- * 待ちを過ぎていたら、預からず画像を消して expired。
+ * 画像を置き、文をキューに入れる。
+ * 待ちを過ぎていたら、キューに入れず画像を消して expired。
  */
 async function enqueue(s: SendDeps, ring: PeerKeyring | null, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], late: () => boolean): Promise<PeerChatReply> {
   const staged = await stageImages(s, ring, askId, from.deviceId, images);
@@ -165,10 +165,10 @@ async function ready(s: SendDeps, sessionId: string): Promise<boolean> {
 /**
  * 動いている会話は send と同じ。
  * 止まっていれば、まず画像を取り（再開のあとに取ると、頼み主の待ちを使い果たす。取れなければ再開もしない）、
- * 画面の再開と同じ道（deps.resume）で起こし、画面が使えるのを待ってから預かりへ入れる。
- * 再開が投げる、または待つ間に画面が現れなければ resume-failed で、何も預からない。
- * 頼み主の待ち（waitMs）を過ぎたら expired で、何も預からない。
- * 画面は現れたが、まだ入力欄が空でない（起動の確認など）ときは、預かりに入れる（空いたら渡す。
+ * 画面の再開と同じ道（deps.resume）で起動し、画面が使えるのを待ってからキューへ入れる。
+ * 再開が投げる、または待つ間に画面が現れなければ resume-failed で、何もキューに入れない。
+ * 頼み主の待ち（waitMs）を過ぎたら expired で、何もキューに入れない。
+ * 画面は現れたが、まだ入力欄が空でない（起動の確認など）ときは、キューに入れる（空いたら渡す。
  * 10 分で捨てる）。
  */
 export async function resumeSendOp(s: SendDeps, ring: PeerKeyring | null, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], waitMs?: number): Promise<PeerChatReply> {
@@ -195,7 +195,7 @@ export async function resumeSendOp(s: SendDeps, ring: PeerKeyring | null, sessio
       await sleep(READY_STEP_MS);
     }
     // 起動の直後は、入力欄が現れるまで少しかかる。
-    // 待つ時間は残りの分だけで、尽きたら預かりに任せる。
+    // 待つ時間は残りの分だけで、尽きたらキューに任せる。
     while (!late() && !(await ready(s, sessionId)) && deps.now() - t0 < limit) await sleep(READY_STEP_MS);
     if (late()) return giveUp('expired');
     return commit(s, sessionId, from, text, images, paths);

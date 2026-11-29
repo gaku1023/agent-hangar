@@ -48,7 +48,7 @@ describe('settings.json の鍵の仕分け', () => {
   it('絶対パスの規則だけを落とし、落とした規則を一覧にする', () => {
     const r = sortSettings({ permissions: { allow: ['Read(//Users/me/project/**)', 'Bash(ls)', 'Edit(//C/work/**)', 'Read(C:\\Users\\me\\x)', 'Read(/src/**)'], deny: ['Read(//etc/**)'] } });
     expect(byKey(r)['permissions.allow']).toEqual(['Bash(ls)', 'Read(/src/**)']);
-    // 全部が絶対パスの鍵は運ばない（空の配列で相手の規則を消さない）。
+    // 全部が絶対パスの鍵は運ばない（空の配列で他の PC の規則を消さない）。
     expect(byKey(r)['permissions.deny']).toBeUndefined();
     expect(r.droppedRules).toEqual([
       { list: 'allow', rule: 'Read(//Users/me/project/**)' },

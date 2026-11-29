@@ -15,7 +15,7 @@ export type SyncRouteDeps = Pick<AppDeps, 'sync' | 'syncSkipped' | 'syncSweep' |
 
 /**
  * 端末の解除の失敗を、符号と HTTP の状態にする。CLI の hangar cloud revoke はこの符号を読む。
- * self は自分自身、not-found は Worker の一覧に無い端末、revoked はこの PC が解除されている、unreachable はそのほか（Worker に届かないなど）。
+ * self は自分自身、not-found は Worker の一覧に無い端末、revoked はこの PC が解除されている、unreachable はそのほか（Worker に到達しないなど）。
  */
 function revokeFailure(e: unknown): { code: 'self' | 'not-found' | 'revoked' | 'unreachable'; status: 409 | 404 | 502 } {
   if (e instanceof RevokeSelfError) return { code: 'self', status: 409 };
@@ -26,7 +26,7 @@ function revokeFailure(e: unknown): { code: 'self' | 'not-found' | 'revoked' | '
 
 /**
  * スマホを接続する QR を作る。押すたびに Worker から新しい券を取る（GET にしない）。
- * Worker の版がまだ分からなければ /health で確かめ、MOBILE_MIN_WORKER_COMPAT に届かなければ券を取りに行かない。
+ * Worker の版がまだ分からなければ /health で確かめ、MOBILE_MIN_WORKER_COMPAT に到達しなければ券を取りに行かない。
  * 版を知らない古い Worker の 404 も worker-too-old に読む。券の取りすぎの 429 は rate-limited（Cloudflare の上限の LimitError はそのまま投げる）。
  * pairText に鍵は入れない（url、券、PC の名前、期限だけ）。
  * 券は pairer に渡し、期限まで 3 秒ごとに接続してきたスマホを問い合わせて、スマホの公開鍵にスマホ用の鍵を封じて置く（mobile/pairer.ts）。
@@ -156,7 +156,7 @@ export function syncRoutes(api: Hono, deps: SyncRouteDeps): void {
   });
 
   // 設定の同期。~/.claude に書く操作は持たない。
-  // 書くのは hangar の置き場の「適用の指示書」だけで、適用は Rust 側の命令と hangar config apply が行う。
+  // 書くのは hangar の保存先の「適用の指示書」だけで、適用は Rust 側の命令と hangar config apply が行う。
   const bundle = async (c: Context, fn: (api: NonNullable<typeof deps.configBundle>) => unknown | Promise<unknown>, empty = false) => {
     const api = deps.configBundle;
     if (!api) return c.json({ error: tr('sync.error.notConfigured') }, 404);

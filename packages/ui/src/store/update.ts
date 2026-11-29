@@ -33,7 +33,7 @@ export type UpdatePhase =
  * checkedAt は最後に確認が済んだ時刻、manual は最後の確認が手動（設定の「更新を確認」）だったか。
  * notify は新しい版を知らせるか（設定のスイッチ）。切ると自動の確認もしない。手動の確認は常に使える。
  * dismissed は通知カードを閉じた版。同じ版の通知カードは 2 度出さない。端末ごとに localStorage に残す。
- * notes はアプリに同梱したリリースノート（新しい順）、foundNotes は見つけた版のノートで、Rust 側が目録（latest.json の notes）から渡す。
+ * notes はアプリに同梱したリリースノート（新しい順）、foundNotes は見つけた版のノートで、Rust 側が一覧（latest.json の notes）から渡す。
  * seenNotes は更新後の知らせを閉じた版（端末ごとに localStorage に残す）、notesOpen は設定の履歴で開いておく版（閉じたときに見せていた版）である。
  */
 export type UpdateState = {

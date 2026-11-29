@@ -19,7 +19,7 @@ describe('設定の Codex の面', () => {
   it('追記の選択肢は最小限、Claude Code と同じ、追記しないの順', () => {
     expect(present(store()).injectionOptions.map((o) => o.value)).toEqual(['minimal', 'claude', 'none']);
   });
-  it('検証済みの版は、手元の版と確かめた範囲と「検証済み」のバッジを出す', () => {
+  it('検証済みの版は、この PCの版と確かめた範囲と「検証済み」のバッジを出す', () => {
     const p = present(store({ codexEnabled: true }));
     expect(p.version).toEqual({ kind: 'verified', installed: '0.172.2', verified: '0.172.x', note: null, login: null });
     expect(p.badge).toEqual({ text: '検証済み', tone: 'ok' });
@@ -44,7 +44,7 @@ describe('設定の Codex の面', () => {
     const p = present(store({ codexEnabled: true }, { ...FOUND, loggedIn: null }));
     expect(p.version?.login).toBeNull();
   });
-  it('答えが届く前は版もバッジも無い。コマンドの横取りは Windows では出さない', () => {
+  it('答えが到着する前は版もバッジも無い。コマンドの横取りは Windows では出さない', () => {
     const p = present(store({ codexEnabled: true }, null));
     expect([p.version, p.badge]).toEqual([null, null]);
     expect(present(store(), 'win32').intercept.available).toBe(false);

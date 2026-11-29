@@ -26,7 +26,7 @@ function FileRow(props: { row: GitFileRow; selected?: boolean; onPick?: (path: s
 
 /**
  * 「変更したファイル」の一覧（試作の 2-3 と 2-5）。このセッションが変えたファイルの下に、
- * 作業ツリーでほかに変わったファイルを畳んだ行で置く（2-6 の N3）。開くと「このセッションとは限りません」を添える。
+ * 作業ツリーでほかに変わったファイルを折りたたんだ行で置く（2-6 の N3）。開くと「このセッションとは限りません」を添える。
  * git でないとき、他の PC、時間切れは、一覧の下の 1 行（note）で言う。
  */
 export function GitFileList(props: { files: GitFilesView; selected?: string | null; onPick?: (path: string) => void; onReload?: () => void }) {

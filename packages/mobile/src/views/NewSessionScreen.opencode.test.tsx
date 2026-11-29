@@ -96,7 +96,7 @@ describe('NewSessionScreen のエージェント', () => {
     expect(p.accountId).toBe('acc-1');
   });
 
-  it('opencode を選ぶとアカウントの段を畳み、チップがモード、モデル、自動承認に変わる', async () => {
+  it('opencode を選ぶとアカウントの段を折りたたみ、チップがモード、モデル、自動承認に変わる', async () => {
     const { asker } = await setup();
     pick('プロジェクト', /project-a/);
     expect(chipOf('権限モード')).not.toBeNull();

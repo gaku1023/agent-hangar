@@ -1,4 +1,4 @@
-// pty/nodePtyRace.win.test.ts が別のプロセスで起こす。実物の node-pty で、pty を何本も同時に閉じるのを繰り返す。
+// pty/nodePtyRace.win.test.ts が別のプロセスで起動する。実物の node-pty で、pty を何本も同時に閉じるのを繰り返す。
 // node-pty 1.1.0 の conpty.node は、pty の表（ptyHandles）を錠なしで触っていた。
 // 子の終わりを待つスレッドが表から消すのと、メインのスレッドの startProcess、resize、kill、connect が重なると、
 // プロセスごと落ちる（0xC0000409、0xC0000005）。1.2.0-beta.13 から錠で守られている。
@@ -49,7 +49,7 @@ for (let round = 1; round <= ROUNDS; round++) {
   // pid は pseudoconsole につないだ後に決まり、それまでは 0 である。Windows の process.kill(0) は自分を終わらせるので、0 のものはつないでから閉じる。
   const stop = (s: Slot): void => quietly(() => { if (s.p.pid > 0) process.kill(s.p.pid); });
   for (const s of batch) { if (s.p.pid > 0) stop(s); else void s.ready.then(() => stop(s)); }
-  // 前の組の終わりを待つスレッドが表から消している間に、次の組を起こし、大きさを変え続ける。
+  // 前の組の終わりを待つスレッドが表から消している間に、次の組を起動し、大きさを変え続ける。
   const closing = batch;
   batch = round < ROUNDS ? Array.from({ length: WIDTH }, open) : [];
   const churn = setInterval(() => { for (const s of [...closing, ...batch]) quietly(() => s.p.resize(80 + (round % 40), 24 + (round % 10))); }, 1);

@@ -25,7 +25,7 @@ async function ringOf(): Promise<PeerKeyring> {
 
 const entry = (sessionId: string, status: LiveSessionDto['status'], over: Partial<LiveSessionDto> = {}): LiveSessionDto => ({ sessionId, status, name: null, nameSource: null, cwd: '/w', pid: 1, ...over });
 
-/** pc-b（この PC）の会話 1 つを、pc-a の親 parent-1 から起こされたものとして組む。 */
+/** pc-b（この PC）の会話 1 つを、pc-a の親 parent-1 から起動されたものとして組む。 */
 async function setup(o: { db?: Db } = {}) {
   const db = o.db ?? openDb(':memory:');
   const ring = await ringOf();
@@ -318,7 +318,7 @@ describe('PeerRelay', () => {
     expect((await t.results()).map((r) => r.seq)).toEqual([1, 2]);
   });
 
-  it('書けなかった結果は同じ seq で送り直す。届いた分は二度送らない', async () => {
+  it('書けなかった結果は同じ seq で送り直す。到着した分は二度送らない', async () => {
     const t = await setup();
     t.start();
     t.failing.on = true;
@@ -361,7 +361,7 @@ describe('PeerRelay', () => {
     expect(await t.results()).toHaveLength(0);
   });
 
-  it('起動から 7 日を過ぎて Done にしても、ended が届く（掃除が先に行を消さない）', async () => {
+  it('起動から 7 日を過ぎて Done にしても、ended が到着する（掃除が先に行を消さない）', async () => {
     const t = await setup();
     t.start();
     t.setNow(T0 + PEER_RELAY_KEEP_MS + 60_000);
@@ -384,7 +384,7 @@ describe('PeerRelay', () => {
     expect(await t.results()).toMatchObject([{ seq: 1, reason: 'ended' }]);
   });
 
-  it('終わってから保持の期間を過ぎた行と控えは消す。届かないまま期間を過ぎた控えも消す', async () => {
+  it('終わってから保持の期間を過ぎた行と控えは消す。到達しないまま期間を過ぎた控えも消す', async () => {
     const t = await setup();
     t.start();
     t.relay.onEnded(t.id);

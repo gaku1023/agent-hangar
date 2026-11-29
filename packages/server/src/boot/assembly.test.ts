@@ -19,12 +19,12 @@ import { bootSummary, summaryAccountOf } from './summary.ts';
 import { bootSync } from './sync.ts';
 
 /**
- * 組み立て関数のうち、配る層、索引、要約、待ち受けを、1 つずつ起こして確かめる。
- * 置き場（home.test.ts）、同期（sync.test.ts）、run（runs.test.ts）は、それぞれの試験にある。
+ * 組み立て関数のうち、配る層、索引、要約、待ち受けを、1 つずつ起動して確かめる。
+ * ディレクトリ（home.test.ts）、同期（sync.test.ts）、run（runs.test.ts）は、それぞれの試験にある。
  * 全部を結んだ確かめは、全体を起動する試験（src/server.test.ts）にある。
  */
 
-/** 見本の登録の pid は実在しない。Windows の既定は動いていない pid の登録を読まないので、試験では全部読ませる。 */
+/** サンプルの登録の pid は実在しない。Windows の既定は動いていない pid の登録を読まないので、試験では全部読ませる。 */
 const ALL_ALIVE = (): boolean => false;
 
 let home: string;
@@ -68,12 +68,12 @@ describe('配る層と実行中の一覧の組み立て', () => {
     cleanups.push(async () => { d.live.stop(); await d.stopPublishing(); d.compatLog.stop(); });
     expect(d.live.current()).toEqual([]);
     d.live.start();
-    // 見本の登録ファイルが alpha を実行中にしている。
+    // サンプルの登録ファイルが alpha を実行中にしている。
     expect(d.live.current().map((l) => l.sessionId)).toEqual([SESSION_ALPHA]);
     expect(d.claudeVersion.current).toBeNull();
   });
 
-  it('知らせは配る層を通る。受け手がいなくても落ちず、止めるときは出し切ってから畳む', async () => {
+  it('知らせは配る層を通る。受け手がいなくても落ちず、止めるときは出し切ってから終了する', async () => {
     const h = homeParts();
     const d = bootDelivery(h);
     cleanups.push(() => { d.compatLog.stop(); });
@@ -111,7 +111,7 @@ describe('索引とプロジェクトの組み立て', () => {
     const { h, sent, indexing } = boot();
     expect((h.db.prepare('select count(*) c from sessions').get() as { c: number }).c).toBe(0);
     await indexing.start();
-    // 見本の 3 件と、いま置いた 1 件。
+    // サンプルの 3 件と、いま置いた 1 件。
     expect((h.db.prepare('select count(*) c from sessions where deleted_at is null').get() as { c: number }).c).toBe(4);
     const s = h.db.prepare("select project_id p from sessions where provider_session_id = 'bbbbbbbb-0000-4000-8000-000000000001'").get() as { p: string | null };
     expect(s.p).not.toBeNull();
@@ -136,7 +136,7 @@ describe('索引とプロジェクトの組み立て', () => {
 });
 
 describe('要約と、run の出来事の受け手の組み立て', () => {
-  it('claude -p の要約は、そのセッションを最後に動かしたアカウントの置き場で走らせる。最初のアカウントは置き場を渡さない', () => {
+  it('claude -p の要約は、そのセッションを最後に動かしたアカウントのディレクトリで走らせる。最初のアカウントはディレクトリを渡さない', () => {
     const last: Record<string, { id: string; name: string; dir: string; color: string } | null> = {
       s2: { id: 'acc-2', name: 'second', dir: '/accounts/second', color: 'blue' },
       s1: { id: 'primary', name: 'main', dir: '/accounts/main', color: 'gray' },
@@ -177,7 +177,7 @@ describe('要約と、run の出来事の受け手の組み立て', () => {
 
   it('言語を en にすると、要約の失敗の文が英語になる', async () => {
     const h = homeParts();
-    // 手元の LM Studio を呼ばないよう、閉じたポートへ向ける。claude も無いので、どの要約エンジンも使えない。
+    // ローカルの LM Studio を呼ばないよう、閉じたポートへ向ける。claude も無いので、どの要約エンジンも使えない。
     h.settings.current = { ...h.settings.current, language: 'en', summaryEngine: 'claude' };
     const d = bootDelivery(h);
     cleanups.push(async () => { await d.stopPublishing(); d.compatLog.stop(); });

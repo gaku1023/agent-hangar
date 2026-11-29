@@ -8,8 +8,8 @@ import { configPartsToLoad, nextWaitingSession, type Store } from '../store/stor
 
 /**
  * サーバに問い合わせるか。
- * キーワードがあるときと、触ったファイルで絞るときである。触ったファイルは手元のセッションに無い情報だからである。
- * それ以外の絞り込みは、手元のセッションで絞る。
+ * キーワードがあるときと、触ったファイルで絞るときである。触ったファイルはローカルのセッションに無い情報だからである。
+ * それ以外の絞り込みは、ローカルのセッションで絞る。
  */
 export function usesServerSearch(search: Pick<State['search'], 'text' | 'filter'>): boolean {
   return search.text !== '' || !!search.filter.file;
@@ -66,7 +66,7 @@ export function searchParams(state: State): SearchQuery {
   if (f.live !== undefined) p.live = f.live;
   if (f.stop !== undefined) p.stop = f.stop;
   if (f.file) p.file = f.file;
-  // 状態のタブ。「すべて」のまま条件を入れたときは Archived を除く（presenters/sessions.ts の手元の絞り込みと同じ）。
+  // 状態のタブ。「すべて」のまま条件を入れたときは Archived を除く（presenters/sessions.ts のローカルの絞り込みと同じ）。
   // サーバに問い合わせるのはキーワードか触ったファイルがあるとき（usesServerSearch）なので、ここに来るときはいつも条件がある。
   if (f.status) p.status = f.status;
   else p.hideArchived = true;
@@ -158,7 +158,7 @@ export function screenStep(state: State, store: Store, input: Input): Step | nul
   }
   if (input.kind === 'runtime' && input.event.type === 'hash.changed') {
     const route = input.event.route;
-    // ブラウザの戻る・進む（マウスの戻るボタンなど）は UiAction を通らず、ここへ直に届く。何段動いたかが moved に添えてある。
+    // ブラウザの戻る・進む（マウスの戻るボタンなど）は UiAction を通らず、ここへ直に到達する。何段動いたかが moved に添えてある。
     const moved = input.event.moved;
     if (moved !== undefined) {
       const here = state.screen.name === 'booting' ? null : state.screen;
@@ -238,7 +238,7 @@ export function screenStep(state: State, store: Store, input: Input): Step | nul
     case 'nav.forward': return canMoveBehind(state) ? { state, effects: [{ kind: 'history.go', delta: 1 }] } : { state, effects: [] };
     case 'project.open': return canMoveBehind(state) ? { state: { ...state, overlay: closeTransient(state) }, effects: [{ kind: 'navigate', route: { name: 'project', id: i.id } }] } : { state, effects: [] };
     case 'session.open': {
-      // 入力待ちのカードと通知は、ダイアログの上やウィンドウの外から届く。
+      // 入力待ちのカードと通知は、ダイアログの上やウィンドウの外から到着する。
       // 通知のときは、Rust 側がウィンドウを前に出すので、ダイアログが前に出るだけになる。
       if (!canMoveBehind(state)) return { state, effects: [] };
       // 検索の結果から開いたときだけ跳び先を持つ。ほかの開き方では、前の跳び先を忘れる。
@@ -264,14 +264,14 @@ export function screenStep(state: State, store: Store, input: Input): Step | nul
       return { state: next, effects };
     }
     // 語と絞り込みをまとめて外す。語は URL にも乗っているので、語の無い一覧の URL へ移る。
-    // 着いた先（hash.changed）では語も触ったファイルも無いので、問い合わせずに手元の全件を組む。
+    // 着いた先（hash.changed）では語も触ったファイルも無いので、問い合わせずにローカルの全件を組む。
     // 1 つのプロジェクトの画面では、画面に留まる（語は URL に乗っていない）。
     case 'search.clear':
       if (!canMoveBehind(state)) return { state, effects: [] };
       return listProjectId(state) !== null
         ? { state: { ...state, search: EMPTY_SEARCH }, effects: [] }
         : { state: { ...state, search: EMPTY_SEARCH }, effects: [{ kind: 'navigate', route: { name: 'home' } }] };
-    // ページと件数。ページ送りは手元で組む一覧（語も触ったファイルも無いとき）のもので、Presenter が切り出すから、問い合わせない。
+    // ページと件数。ページ送りはローカルで組む一覧（語も触ったファイルも無いとき）のもので、Presenter が切り出すから、問い合わせない。
     // 検索の結果は「さらに読み込む」（search.more）で読み足し、ページを送らない。
     case 'search.page': return { state: pageStep(state, i.page), effects: [] };
     // 検索の結果の続き。いま持っている行の数を offset にして、同じ条件で読み足す。読み込み中と、読み終えたあとは何もしない。

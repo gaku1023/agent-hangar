@@ -1,31 +1,31 @@
 import { ORCHESTRATOR_CONTEXT_LIMIT, isTurnWorking, turnPhaseOf, type LiveSessionDto, type LiveStatus, type TurnPhase, type Translate, type WaitKind } from '@agent-hangar/shared';
 
 /**
- * 統括へ出来事を送り込む（docs/design.md「統括」の出来事の届け方）。
+ * 統括へ出来事を送り込む（docs/design.md「統括」の出来事の配信方法）。
  *
  * 実行中の一覧の変化から出来事を作り、まとめ、統括の会話が idle で入力欄が空のときだけ、`[hangar]` で始まる 1 通にして入力欄へ渡す。
- * 長く待つ道具は使わない。何も起きなければ統括は動かず、使用量は出ない。
+ * 長く待つツールは使わない。何も起きなければ統括は動かず、使用量は出ない。
  *
  * 出来事の種類。
  * - ask.permission と ask.question：許可か質問の待ちに入った。急ぎで、0.3 秒でまとめて渡す。
- * - turn.done：busy から idle になった。統括が関わった会話（統括が起こした、または統括が送った）だけ。
+ * - turn.done：busy から idle になった。統括が関わった会話（統括が起動した、または統括が送った）だけ。
  *   ターンの終わりは hangar が見て決め、notify_user を呼んだかどうかには依らない（2026-11-21。締めの notify_user をやめ、未読と同じく hangar が終わりを数える）。
  * - session.ended：run が消えた。同じく統括が関わった会話だけ。
  * 統括自身の会話の変化は出来事にしない。最初の観測は覚えるだけで、出来事にしない。
  *
- * 渡し方は、ほかの PC の文の預かり（peer/chat/queue.ts）と同じ規則にそろえる。
+ * 渡し方は、他の PC の文のキュー（peer/chat/queue.ts）と同じ規則にそろえる。
  * 統括が idle で入力欄が空のときだけ渡し、渡す直前にも入力欄を読み直す（deliver の側）。利用者が打ちかけなら渡さない。
  * 渡したあとは、統括のターンが動き出すのを一度見るか settleMs がたつまで、次を渡さない。
- * 預かりの間に増えた出来事は 1 通にまとめ、渡す前に、解けた待ち（もう待っていない会話）を捨てる。
- * 預かりが maxItems を超えたら、古い turn.done と session.ended から捨てる。許可と質問は捨てない。
+ * 保留の間に増えた出来事は 1 通にまとめ、渡す前に、解けた待ち（もう待っていない会話）を捨てる。
+ * 保留が maxItems を超えたら、古い turn.done と session.ended から捨てる。許可と質問は捨てない。
  *
  * 許可待ちの通知の猶予。
- * 統括が有効で idle のときに許可待ちになった会話は、graceMs のあいだ OS とスマホの通知を預かる（held）。
+ * 統括が有効で idle のときに許可待ちになった会話は、graceMs のあいだ OS とスマホの通知を保留する（held）。
  * 決めるのは待ちに入ったのを見た瞬間で、その後に統括が出来事を受けて busy になっても、猶予は続く。
  * 猶予の間に待ちが消えれば通知は出ない。消えなければ、猶予が明けたときに onGraceEnd で知らせ、通知の側が 1 回出す。
  * 統括が無効、止まっている、busy のときは猶予を付けない（今までどおりすぐ出す）。
  *
- * 太り。統括の文脈が freshTokens を超え、idle が freshIdleMs 続き、預かりが空のとき、新しい会話への切り替え（keeper.fresh('auto')）を 1 回だけ頼む。
+ * 太り。統括の文脈が freshTokens を超え、idle が freshIdleMs 続き、保留が空のとき、新しい会話への切り替え（keeper.fresh('auto')）を 1 回だけ頼む。
  * 要約（/compact）は重ねない（docs/design.md「統括」の太ったとき）。切り替えが断られたら、次の idle でまた頼む。
  * 文脈が閾値を下回れば（新しい会話に切り替わった）、次にまた超えたときに頼めるようにする。
  */
@@ -37,13 +37,13 @@ export type FeedLine = { kind: FeedEventKind; sessionId: string; title: string; 
 export const FEED_URGENT_MS = 300;
 /** 普通（終わり）のまとめの間。 */
 export const FEED_NORMAL_MS = 2_000;
-/** 預かりの上限。超えたら古い終わりの出来事から捨てる。 */
+/** 保留の上限。超えたら古い終わりの出来事から捨てる。 */
 export const FEED_MAX_ITEMS = 20;
-/** 渡せないまま預かっている間の確かめの間隔。 */
+/** 渡せないまま保留している間の確かめの間隔。 */
 export const FEED_POLL_MS = 1_500;
 /** 渡したあと、統括のターンが動き出すのを待つ上限。 */
 export const FEED_SETTLE_MS = 20_000;
-/** 許可待ちの OS とスマホの通知を預かる長さ。 */
+/** 許可待ちの OS とスマホの通知を保留する長さ。 */
 export const NOTICE_GRACE_MS = 15_000;
 /** 統括の文脈がこれを超えたら、idle の間に新しい会話へ切り替える。パネルの文脈の量の線と同じ値。 */
 export const AUTO_FRESH_TOKENS = ORCHESTRATOR_CONTEXT_LIMIT;
@@ -58,7 +58,7 @@ export type OrchestratorFeedDeps = {
   live(): LiveSessionDto[];
   /** 実行中の一覧の 1 行を、会話の id と題名へ。引けなければ null。 */
   resolve(l: LiveSessionDto): { id: string; title: string } | null;
-  /** その会話に統括が関わっているか（統括が起こした、または統括が直近に送った）。 */
+  /** その会話に統括が関わっているか（統括が起動した、または統括が直近に送った）。 */
   involved(orchestratorId: string, sessionId: string): boolean;
   /** その会話の終わりを統括へ伝えた（送った印を使い切る）。 */
   reported?(orchestratorId: string, sessionId: string): void;
@@ -104,7 +104,7 @@ const oneLine = (s: string): string => {
 
 /**
  * 出来事の文（docs/design.md「統括」の文の形）。1 行目が見出し、以降が 1 件 1 行。
- * 載せるのは種類、会話の id、題名、許可の道具の名前だけで、命令の全文は載せない（統括は list_pending_asks で引く）。
+ * 載せるのは種類、会話の id、題名、許可のツールの名前だけで、命令の全文は載せない（統括は list_pending_asks で引く）。
  */
 export function feedText(tr: Translate, lines: FeedLine[]): string {
   const body = lines.map((l) => tr('mcp.orchestrator.feedLine', { kind: l.kind, id: l.sessionId, title: oneLine(l.title), tool: l.tool ? oneLine(l.tool) : '' }).trimEnd());
@@ -129,7 +129,7 @@ export class OrchestratorFeed {
   private idleSince: number | null = null;
   private freshTimer: ReturnType<typeof setTimeout> | null = null;
   private freshAsked = false;
-  /** 新しい会話への切り替えを頼む口（keeper.fresh('auto')）。頼めたら真。見張りは送り込みの後に作られるので、後から結ぶ。 */
+  /** 新しい会話への切り替えを頼む口（keeper.fresh('auto')）。頼めたら真。keeper は送り込みの後に作られるので、後から結ぶ。 */
   private fresh: (() => boolean) | null = null;
   private stopped = false;
   /** 質問を待つ会話がある間、確認の id を見直す周期。 */
@@ -139,7 +139,7 @@ export class OrchestratorFeed {
 
   private now(): number { return (this.deps.now ?? Date.now)(); }
 
-  /** 実行中の一覧が変わった。出来事を拾い、渡せるか確かめる。 */
+  /** 実行中の一覧が変わった。出来事を検出し、渡せるか確かめる。 */
   onLiveChange(): void {
     if (this.stopped) return;
     this.observe();
@@ -148,18 +148,18 @@ export class OrchestratorFeed {
   }
 
   /**
-   * その会話の許可待ちの通知を、いま預かっているか。
-   * 呼ぶたびに実行中の一覧を見直すので、通知の見張りと出来事の見張りのどちらが先に変化を見ても、同じ答えになる。
+   * その会話の許可待ちの通知を、いま保留しているか。
+   * 呼ぶたびに実行中の一覧を見直すので、通知の監視と出来事の監視のどちらが先に変化を見ても、同じ答えになる。
    */
   held(sessionId: string): boolean {
     if (this.stopped) return false;
-    // 通知の見張りは短い周期で呼ぶので、ここでは画面を取り込まない（質問の id は前の値を使う）。
+    // 通知の監視は短い周期で呼ぶので、ここでは画面を取り込まない（質問の id は前の値を使う）。
     this.observe(false);
     const g = this.grace.get(sessionId);
     return g !== undefined && this.now() < g.until;
   }
 
-  /** いま預かっている出来事の写し（試験と確かめのため）。 */
+  /** いま保留している出来事のコピー（試験と確かめのため）。 */
   pending(): FeedLine[] {
     return this.items.map(({ kind, sessionId, title, tool }) => ({ kind, sessionId, title, tool }));
   }
@@ -311,7 +311,7 @@ export class OrchestratorFeed {
     this.timer.unref?.();
   }
 
-  /** 期日が来ていれば渡しに行く。渡せないまま預かりがあれば、短い周期で確かめ続ける。 */
+  /** 期日が来ていれば渡しに行く。渡せないまま保留があれば、短い周期で確かめ続ける。 */
   private kick(): void {
     if (this.stopped) return;
     if (this.items.length === 0) { this.dueAt = null; this.stopPoll(); return; }
@@ -353,7 +353,7 @@ export class OrchestratorFeed {
       this.prune();
       if (this.items.length === 0 || this.selfStatus !== 'idle' || this.self() !== self) return;
       const batch = this.items.slice();
-      // 許可の道具は、hook が後から届けることがあるので、渡す時点の一覧から取り直す。
+      // 許可のツールは、hook が後から送信することがあるので、渡す時点の一覧から取り直す。
       const lines: FeedLine[] = batch.map((x) => ({ kind: x.kind, sessionId: x.sessionId, title: x.title, tool: x.kind === 'ask.permission' ? this.seen.get(x.sessionId)?.tool ?? x.tool : null }));
       let ok = false;
       try { ok = (await this.deps.deliver(self, this.deps.format(lines))) === true; } catch { ok = false; }
@@ -373,7 +373,7 @@ export class OrchestratorFeed {
     this.fresh = fn;
   }
 
-  /** 文脈が太っていて、idle が続き、預かりが空なら、新しい会話への切り替えを 1 回頼む。続きの判定は時計で見る。 */
+  /** 文脈が太っていて、idle が続き、保留が空なら、新しい会話への切り替えを 1 回頼む。続きの判定は時計で見る。 */
   private checkFresh(): void {
     if (this.stopped || this.fresh === null) return;
     const self = this.self();

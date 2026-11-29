@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { usageAt, windowAt } from './usage.ts';
 
 describe('windowAt', () => {
-  it('戻る時刻より前は、届いた値のまま', () => {
+  it('戻る時刻より前は、到着した値のまま', () => {
     const w = { usedPercent: 35, resetsAt: 1_000 };
     expect(windowAt(w, 999)).toBe(w);
   });

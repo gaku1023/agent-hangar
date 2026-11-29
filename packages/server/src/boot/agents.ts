@@ -29,11 +29,11 @@ import { msg, render } from '../i18n/message.ts';
 import { safeErrorText } from '../runs/manager.ts';
 import type { HomeParts } from './home.ts';
 
-/** 作業中があるか、登録のディレクトリを見張れない間の、登録の読み直しの間隔。 */
+/** 作業中があるか、登録のディレクトリを監視できない間の、登録の読み直しの間隔。 */
 export const REGISTRY_POLL_MS = 500;
 /**
- * 見張れていて作業中が 1 つも無い間の、登録の読み直しの間隔。
- * 変化は見張りの知らせで拾うので、この周期が拾うのは、Windows で止められた claude の pid が消えたこと（登録が残る）と、見張りの取りこぼしである。
+ * 監視できていて作業中が 1 つも無い間の、登録の読み直しの間隔。
+ * 変化は監視の知らせで検出するので、この周期が検出するのは、Windows で止められた claude の pid が消えたこと（登録が残る）と、監視の取りこぼしである。
  */
 export const REGISTRY_IDLE_MS = 2000;
 
@@ -42,10 +42,10 @@ export type AgentParts = {
   agents: Agents;
   /** Claude の driver。attach や登録のずれの数え直しのような、Claude にしか無いものに直に使う。 */
   claude: ClaudeDriver;
-  /** opencode（ベータ）の driver。起こすかどうかは設定（opencodeEnabled）で RunManager が決める。 */
+  /** opencode（ベータ）の driver。起動するかどうかは設定（opencodeEnabled）で RunManager が決める。 */
   opencode: OpencodeDriver;
   /**
-   * Codex（ベータ）の driver。起動の面だけを持ち（状態、許可・質問、トランスクリプトの面は空）、起こすかどうかは設定（codexEnabled）で RunManager が決める。
+   * Codex（ベータ）の driver。起動の面だけを持ち（状態、許可・質問、トランスクリプトの面は空）、起動するかどうかは設定（codexEnabled）で RunManager が決める。
    * 配る層（LiveHub、索引）にはまだ載せない。載せるのは段 B の後続（B4、B5）である。
    */
   codex: CodexDriver;
@@ -58,7 +58,7 @@ export type AgentParts = {
   bindOpencodeServes(serves: OpencodeServes): void;
   /**
    * Codex の使用量の面（provider/codex/usage.ts）を driver に渡す。使用量は run の部品（boot/runs.ts）が組むので、配る層より後に結ぶ。
-   * それまでに起こした会話は、track されない（起動の最初は、まだ会話が無い）。
+   * それまでに起動した会話は、track されない（起動の最初は、まだ会話が無い）。
    */
   bindCodexUsage(usage: CodexUsage): void;
 };
@@ -66,9 +66,9 @@ export type AgentParts = {
 /**
  * エージェントの driver を組む。Claude と、ベータの opencode と Codex である。
  *
- * driver は状態の面（実行中の一覧の写し）を持ち、写しは配る層より前から要る（publisher、索引、同期が読む）。
+ * driver は状態の面（実行中の一覧のソース）を持ち、ソースは配る層より前から要る（publisher、索引、同期が読む）。
  * だから run の管理（runs/manager.ts）の中ではなく、配る層を組むときにここで組み、run の管理には出来たものを渡す。
- * enrich は実行中の一覧の足し付けの鎖（agent/liveHub.ts の LiveHub.enrich）で、写しが読み直しのたびに通す。
+ * enrich は実行中の一覧の足し付けの鎖（agent/liveHub.ts の LiveHub.enrich）で、ソースが読み直しのたびに通す。
  * registryIsGone は、Claude の登録のうち消えたプロセスの残りと見る pid（省けば OS で決める）。
  */
 export function bootAgents(
@@ -80,10 +80,10 @@ export function bootAgents(
     home: home.home, token: home.token, language: home.language,
     // 設定は書き替わるので、呼ばれた時点の値を読む。
     claudeBin: () => claudeBinOf(home.settings.current),
-    // 登録のディレクトリを見張り、見張れていて作業中が無い間は REGISTRY_IDLE_MS ごとにしか読まない（provider/claude-code/registry.ts）。
+    // 登録のディレクトリを監視し、監視できていて作業中が無い間は REGISTRY_IDLE_MS ごとにしか読まない（provider/claude-code/registry.ts）。
     live: claudeLiveSource({ claudeDir: home.claudeDir, pollMs: REGISTRY_POLL_MS, idleMs: REGISTRY_IDLE_MS, isGone: o.registryIsGone, enrich: o.enrich, compat: o.compatLog }),
-    // 本文の置き場の発見と見張り。ほかの PC から降ろした本文（~/.agent-hangar/remote）も見る。見張りを付けるのは索引が始まるときである（boot/indexing.ts）。
-    // 手元の本文の行を見張る。手元の claude の版より古い行は昔の形として見ない。版が読めるまでは確かめた版を床にする。
+    // 本文のディレクトリの発見と監視。ほかの PC からダウンロードした本文（~/.agent-hangar/remote）も見る。監視を付けるのは索引が始まるときである（boot/indexing.ts）。
+    // ローカルの本文の行を監視する。ローカルの claude の版より古い行は昔の形として見ない。版が読めるまでは確かめた版を床にする。
     transcript: claudeTranscriptSource({
       claudeDir: home.claudeDir, remoteRoot: remoteRoot(home.home),
       compat: { sink: o.compatLog, since: () => o.claudeVersion.current ?? VERIFIED_CLAUDE_VERSION },
@@ -95,18 +95,18 @@ export function bootAgents(
     serves: () => serves,
     // TUI へは CLAUDE 系と hangar の変数を持ち込まない（serve の環境は serve/env.ts が別に空から組む）。
     droppedEnv: AGENT_RUN_DROPPED_ENV,
-    // 状態の面が組み直すたびに、Claude と同じ足し付けの鎖を通す。
+    // 状態の面が再構成するたびに、Claude と同じ足し付けの鎖を通す。
     enrich: o.enrich,
-    // 許可のひな形は、起こすたびに今の設定と、利用者の opencode.json（会話のフォルダから上も）を読んで決める。
+    // 許可のひな形は、起動するたびに今の設定と、利用者の opencode.json（会話のフォルダから上も）を読んで決める。
     permissions: (cwd) => permissionPresetFor({ enabled: opencodePermissionPresetOf(home.settings.current), home: home.home, cwd }),
-    // Claude Code の指示と MCP を重ねる。置き場は起こす環境の CLAUDE_CONFIG_DIR（無ければ最初のアカウントの置き場）に従う。設定が切なら何も読まない。
+    // Claude Code の指示と MCP を重ねる。ディレクトリは起動する環境の CLAUDE_CONFIG_DIR（無ければ最初のアカウントのディレクトリ）に従う。設定が切なら何も読まない。
     share: (spec) => {
       const configDir = spec.env.CLAUDE_CONFIG_DIR || null;
       return opencodeShareFor({ cwd: spec.cwd, home: home.home, homeDir: os.homedir(), claudeDir: configDir ?? home.claudeDir, claudeJsonPath: claudeJsonFor(configDir, os.homedir()), env: process.env, share: opencodeShareOf(home.settings.current) });
     },
     // 起動前に LM Studio のモデルを整える。長さは設定から、呼ばれた時点の値を読む。
     localModels: { home: home.home, context: () => localContextOf(home.settings.current) },
-    // 起動前に、会話のモデルがこの PC の LM Studio などにあるかを聞く。無いモデルでは起こさない。
+    // 起動前に、会話のモデルがこの PC の LM Studio などにあるかを聞く。無いモデルでは起動しない。
     localListing: new LocalModelListing(),
     // 起動前に断る文に入れる、この PC の名前（#698）。
     deviceName: () => home.device.name,
@@ -119,14 +119,14 @@ export function bootAgents(
       report: (providerId, reason) => { console.warn(`[opencode] stop command for ${providerId} failed: ${reason}`); },
     }),
   });
-  // Codex の状態と許可・質問の面（B4）。起こした会話は driver が track し、止めたら untrack する。足し付けの鎖は opencode と同じものを通す。
+  // Codex の状態と許可・質問の面（B4）。起動した会話は driver が track し、止めたら untrack する。足し付けの鎖は opencode と同じものを通す。
   let codexUsage: CodexUsage | null = null;
   const codexSurface = createCodexLive({ enrich: o.enrich, log: (line) => { console.warn(line); } });
   const codexProbe = new LocalCodex({ bin: () => findCodex() });
   const codex = createCodexDriver({
-    // 場所は起こすたびに探す（PATH）。ChatGPT.app の同梱は使わない。
+    // 場所は起動するたびに探す（PATH）。ChatGPT.app の同梱は使わない。
     bin: () => findCodex(),
-    // 起こす前に `codex login status` で確かめ、ログインしていなければ断る。
+    // 起動する前に `codex login status` で確かめ、ログインしていなければ断る。
     loggedIn: async () => (await codexProbe.status()).loggedIn,
     home: home.home,
     // TUI へは CLAUDE 系と hangar の変数を持ち込まない（app-server の環境は provider/codex/env.ts が空から組む）。
@@ -134,20 +134,20 @@ export function bootAgents(
     live: codexSurface.live,
     asks: codexSurface.asks,
     usage: () => codexUsage,
-    // Claude Code の指示と MCP の登録を渡すか。起こすたびに今の設定を読む。
+    // Claude Code の指示と MCP の登録を渡すか。起動するたびに今の設定を読む。
     share: () => codexShareOf(home.settings.current),
   });
   return { agents: agentsOf([claude, opencode, codex]), claude, opencode, codex, codexLive: codexSurface.live, bindOpencodeServes: (s) => { serves = s; }, bindCodexUsage: (u) => { codexUsage = u; } };
 }
 
 /**
- * hangar の決まり（hook の台本の場所、外す変数、失敗の知らせ方）で Claude の driver を組む。
+ * hangar の決まり（hook のスクリプトの場所、外す変数、失敗の知らせ方）で Claude の driver を組む。
  * 実物の口（claude の場所、状態の面、トランスクリプトの面、プロセスの口）は呼び手が渡す。run の管理の試験も、これで組む。
  */
 export function claudeDriverFor(o: { home: string; token: string; language: GetLanguage; claudeBin: () => string | null; live: ClaudeLiveSource; transcript: ClaudeTranscriptSource; procs: () => Pick<ProcOps, 'runClaude'> }): ClaudeDriver {
   return createClaudeDriver({
     home: o.home,
-    // hook の台本はサーバ自身の node で走らせる。
+    // hook のスクリプトはサーバ自身の node で走らせる。
     nodeBin: () => process.execPath,
     hookScript: () => ensureHookScript(o.home),
     droppedEnv: RUN_DROPPED_ENV,

@@ -54,7 +54,7 @@ describe('中断の群', () => {
     expect(interruptedGroup(db)).toBeNull();
   });
 
-  it('後から起こし直したセッションと、消したセッションは出さない', () => {
+  it('後から再起動したセッションと、消したセッションは出さない', () => {
     session('s1'); session('s2'); session('s3');
     run('r1', 's1'); run('r2', 's2'); run('r3', 's3');
     recordInterruption(db, [getRun(db, 'r1')!, getRun(db, 'r2')!, getRun(db, 'r3')!], 'restart', 100);

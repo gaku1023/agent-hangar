@@ -12,7 +12,7 @@ export type ListenHandlers = {
 };
 
 export type ListenSession = {
-  /** 聞くのをやめる。そこまでの結果は届く。 */
+  /** 聞くのをやめる。そこまでの結果は到着する。 */
   stop(): void;
   /** 聞くのをやめ、結果を捨てる。 */
   abort(): void;
@@ -32,7 +32,7 @@ export interface VoicePort {
   lastSpokenEnd(): number;
 }
 
-/** 読み上げの後に聞く側を閉じておく長さ。自分の声の余韻を拾わないため（spike 15 の実測）。 */
+/** 読み上げの後に聞く側を閉じておく長さ。自分の声の余韻を検出しないため（spike 15 の実測）。 */
 export const ECHO_GUARD_MS = 1500;
 
 /** 確定までの無音の長さ。 */

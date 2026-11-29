@@ -47,9 +47,9 @@ export class FakeTimers {
   private readonly settlers = new Set<() => Promise<unknown>>();
 
   /**
-   * advance が、タイマーを発火するたびに待ち合わせる相手を足す（同期のエンジンの idle など）。外す関数を返す。
+   * advance が、タイマーを発火するたびに待ち合わせる対象を足す（同期のエンジンの idle など）。外す関数を返す。
    * 偽のクラウドは行を本物の WebCrypto で封じる。暗号の仕事は libuv のスレッドで走るので、マイクロタスクを流すだけでは終わりを待てない。
-   * わざと決着しない要求を抱える試験で止まらないよう、1 回の待ちは SETTLE_CAP_MS で打ち切る。
+   * わざと決着しない要求を保持する試験で止まらないよう、1 回の待ちは SETTLE_CAP_MS で打ち切る。
    */
   settleWith(fn: () => Promise<unknown>): () => void {
     this.settlers.add(fn);
@@ -89,7 +89,7 @@ export class FakeTimers {
   }
 }
 
-/** settleWith で足した相手を、1 回の発火あたり待つ長さの上限（実時間）。 */
+/** settleWith で足した対象を、1 回の発火あたり待つ長さの上限（実時間）。 */
 const SETTLE_CAP_MS = 250;
 
 /** 非同期の連鎖を流し切る。setImmediate を数回回す。 */

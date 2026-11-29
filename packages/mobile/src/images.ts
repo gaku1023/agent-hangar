@@ -179,7 +179,7 @@ export const shrinkImage: Shrink = async (file) => {
 /** 欄に付けた画像 1 枚。 */
 export type Attachment = {
   id: number;
-  /** 置き場の番号（0 から 3）。 */
+  /** 保存先の番号（0 から 3）。 */
   n: number;
   name: string;
   /** サムネイル（URL.createObjectURL）。外すときに放す。 */

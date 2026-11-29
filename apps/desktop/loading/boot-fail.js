@@ -39,7 +39,7 @@ export function shellQuote(s) {
   return /^[A-Za-z0-9_@%+=:,./~-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
-/** パスの最後の名前を、同じ置き場の別の名前に替える。区切りは / と Windows の \\ の両方を読み、元の区切りを残す。 */
+/** パスの最後の名前を、同じディレクトリの別の名前に替える。区切りは / と Windows の \\ の両方を読み、元の区切りを残す。 */
 const sibling = (file, name) => {
   const i = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\'));
   return i < 0 ? name : `${file.slice(0, i + 1)}${name}`;
@@ -169,7 +169,7 @@ const PICK_LABEL = {
   en: (windows) => (windows ? 'Choose node.exe…' : 'Choose node…'),
 };
 
-// 種類ごとの文。c は params から作った値（port、theirs、ours、found、baseline、file、dir）と、置き場の名前（home）と、パスの区切り（sep）と、OS の命令の組（cmd）と、
+// 種類ごとの文。c は params から作った値（port、theirs、ours、found、baseline、file、dir）と、ディレクトリ名（home）と、パスの区切り（sep）と、OS の命令の組（cmd）と、
 // アプリの呼び名（app）と、macOS かどうか（mac）。Hangar.app は macOS の呼び名なので、Windows と Linux では Hangar と呼ぶ。
 const TABLE = {
   ja: {
@@ -348,7 +348,7 @@ export function failView(info) {
     lead: row.lead ?? null,
     command,
     detail,
-    // 詳細を畳んでおくか。Node のカードは、入れ方を主にし、調べた場所は畳む。
+    // 詳細を折りたたんでおくか。Node のカードは、入れ方を主にし、調べた場所は折りたたむ。
     collapsed: isNode,
     // 「node を選ぶ…」のボタン（Node のカードだけ）。コマンドの無いカード（Windows で古い Node があるとき）は、これを主のボタンにする。
     pick: isNode ? { label: PICK_LABEL[lang](windows), primary: row.command === null } : null,
@@ -361,7 +361,7 @@ export function failView(info) {
   };
 }
 
-// カードの中の更新の文。起動に失敗する版を入れた人が、UI まで届かなくても新しいバージョンを受け取れるようにする。
+// カードの中の更新の文。起動に失敗する版を入れた人が、UI まで到達しなくても新しいバージョンを受け取れるようにする。
 // 語は UI の辞書（packages/shared の update.*）と同じものを使う（boot-fail.test.ts が突き合わせる）。
 // reason.blocked だけは UI と変える。このカードにはリリースページのボタンが無いので、行き先も文に書く（#617）。
 const UPDATE = {

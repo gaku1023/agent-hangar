@@ -24,7 +24,7 @@ import { confirmAll, kindsOf } from '../../../test/configKinds.ts';
 const NOW = 1_700_000_000_000;
 const SECRET = 'key = sk-ant-api03-AbCdEfGhIjKlMnOpQrSt0123456789';
 
-/** 1 台ぶんの手元。DB、~/.claude、hangar の置き場を一時のディレクトリに持つ。 */
+/** 1 台ぶんのローカル。DB、~/.claude、hangar のディレクトリを一時のディレクトリに持つ。 */
 type Pc = { id: string; name: string; db: Db; claudeDir: string; home: string; cloud: FakeCloudClient; service: ConfigSyncService; on: { enabled: boolean; approval: 'each' | 'auto' }; write(rel: string, text: string | Buffer): void; read(rel: string): string | null };
 let tmp: string;
 let pcs: Pc[];
@@ -56,7 +56,7 @@ function pc(id: string, name: string, extra: Partial<ConstructorParameters<typeo
   return p;
 }
 
-/** from の束の行を to の DB へ届ける。本物は changes の push と pull が運ぶ。 */
+/** from の束の行を to の DB へ送信する。本物は changes の push と pull が運ぶ。 */
 function deliver(from: Pc, to: Pc): void {
   for (const row of from.db.prepare('select * from config_snapshots').all() as Record<string, unknown>[]) {
     const c: ChangeOut = { tableName: 'config_snapshots', rowId: String(row.device_id), op: 'upsert', payload: row, updatedAt: Number(row.updated_at), seq: 1, deviceId: from.id };
@@ -219,7 +219,7 @@ describe('束を送る', () => {
     expect(a.db.prepare('select count(*) n from config_snapshots').get()).toEqual({ n: 1 });
   });
 
-  it('定期の 1 回（tick）は、受け取りと送るで手元を 1 度だけ集める', async () => {
+  it('定期の 1 回（tick）は、受け取りと送るでローカル側を 1 度だけ集める', async () => {
     const a = pc('dev-a', 'mac');
     a.write('CLAUDE.md', 'one');
     const target = path.join(a.claudeDir, 'CLAUDE.md');
@@ -263,7 +263,7 @@ describe('束を送る', () => {
 });
 
 describe('束を受け取る', () => {
-  it('他の PC の束を hangar の置き場に開く。~/.claude には書かない', async () => {
+  it('他の PC の束を hangar のディレクトリに開く。~/.claude には書かない', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     addDevices();
     a.write('CLAUDE.md', '# from a');
@@ -349,7 +349,7 @@ describe('束を受け取る', () => {
     expect(b.service.inbox().items).toEqual([]);
   });
 
-  it('消えた行の写しは片付ける', async () => {
+  it('消えた行のコピーは片付ける', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('CLAUDE.md', 'x');
     await sync(a, b);
@@ -373,7 +373,7 @@ describe('束を受け取る', () => {
 });
 
 describe('3 方向の判定と受け取りの一覧', () => {
-  it('手元と同じ中身は一覧に出ず、共通の中身として覚える。その後に相手が変えれば overwrite', async () => {
+  it('ローカルと同じ中身は一覧に出ず、共通の中身として覚える。その後に他の PC が変えれば overwrite', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     addDevices();
     a.write('commands/x.md', 'v1'); b.write('commands/x.md', 'v1');
@@ -386,7 +386,7 @@ describe('3 方向の判定と受け取りの一覧', () => {
     expect(ids(b)).toEqual(['overwrite:file:commands/x.md']);
   });
 
-  it('手元だけが変えたら、一覧には出さない（送るだけ）', async () => {
+  it('ローカルだけが変えたら、一覧には出さない（送るだけ）', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('commands/x.md', 'v1'); b.write('commands/x.md', 'v1');
     await sync(a, b);
@@ -394,7 +394,7 @@ describe('3 方向の判定と受け取りの一覧', () => {
     advance(1000);
     b.write('commands/x.md', 'v1-mine');
     expect(ids(b)).toEqual([]);
-    // 手元を送れば、相手の側には overwrite が出る。
+    // ローカル側を送れば、他の PC の側には overwrite が出る。
     await sync(b, a);
     expect(ids(a)).toEqual(['overwrite:file:commands/x.md']);
   });
@@ -414,7 +414,7 @@ describe('3 方向の判定と受け取りの一覧', () => {
     expect(c!.diff).toEqual([{ kind: 'ctx', text: 'line1' }, { kind: 'del', text: 'from b' }, { kind: 'add', text: 'from a' }]);
   });
 
-  it('相手が消した項目は、手元が前回のままなら delete', async () => {
+  it('他の PC が消した項目は、ローカル側が前回のままなら delete', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('commands/x.md', 'v1'); a.write('CLAUDE.md', 'keep');
     b.write('commands/x.md', 'v1'); b.write('CLAUDE.md', 'keep');
@@ -425,7 +425,7 @@ describe('3 方向の判定と受け取りの一覧', () => {
     expect(b.service.inbox().items.map((i) => [i.op, i.id, i.size])).toEqual([['delete', 'file:commands/x.md', 2]]);
   });
 
-  it('受け取る側の書き込み先は、手元の ~/.claude を変えない', async () => {
+  it('受け取る側の書き込み先は、ローカルの ~/.claude を変えない', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('CLAUDE.md', 'a'); a.write('commands/x.md', 'x'); a.write('settings.json', JSON.stringify({ model: 'opus' }));
     b.write('settings.json', JSON.stringify({ model: 'sonnet', hooks: { keep: 1 } }));
@@ -437,7 +437,7 @@ describe('3 方向の判定と受け取りの一覧', () => {
     expect(ids(b)).toContain('conflict:settings:model');
   });
 
-  it('届いた項目に実行の印と中身の先頭が付く。skills、commands、agents は承認の仕方で毎回の承認を求める', async () => {
+  it('受信した項目に実行の印と中身の先頭が付く。skills、commands、agents は承認の仕方で毎回の承認を求める', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('CLAUDE.md', '# hello');
     a.write('skills/s/SKILL.md', '---\nname: s\nhooks:\n  a: 1\n---\nbody');
@@ -455,7 +455,7 @@ describe('3 方向の判定と受け取りの一覧', () => {
     expect(b.service.inbox().approval).toBe('auto');
   });
 
-  it('他の PC から届いた settings は、運ぶ鍵だけを受ける（運ばない鍵の項目が束に混ざっても飛ばす）', async () => {
+  it('他の PC から受信した settings は、運ぶ鍵だけを受ける（運ばない鍵の項目が束に混ざっても飛ばす）', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('settings.json', JSON.stringify({ model: 'opus', permissions: { allow: ['Bash(ls)'] } }));
     await sync(a, b);
@@ -500,7 +500,7 @@ describe('3 方向の判定と受け取りの一覧', () => {
   });
 });
 
-describe('競合で手元を採ったら、相手もその値にそろう（SM6）', () => {
+describe('競合でローカル側を採ったら、他の PC もその値にそろう（SM6）', () => {
   /** 2 台が同じ中身から別々に変え、両方に conflict が出た状態を作る。 */
   async function diverged(): Promise<{ a: Pc; b: Pc }> {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
@@ -514,10 +514,10 @@ describe('競合で手元を採ったら、相手もその値にそろう（SM6�
     expect(ids(b)).toEqual(['conflict:file:commands/x.md']);
     return { a, b };
   }
-  /** 競合で手元を採ったときの基準の付け替え（apply.ts の updateBase と同じ）。 */
+  /** 競合でローカル側を採ったときの基準の付け替え（apply.ts の updateBase と同じ）。 */
   const takeMine = (p: Pc, remote: string): void => new ConfigBase(p.db).set('file:commands/x.md', sha256Hex(remote), clock);
 
-  it('手元を採ると、中身が同じでも束を上げ直し、相手には overwrite が出る', async () => {
+  it('ローカル側を採ると、中身が同じでも束を上げ直し、他の PC には overwrite が出る', async () => {
     const { a, b } = await diverged();
     advance(1000);
     takeMine(b, 'from a');
@@ -527,7 +527,7 @@ describe('競合で手元を採ったら、相手もその値にそろう（SM6�
     expect(ids(a)).toEqual(['overwrite:file:commands/x.md']);
   });
 
-  it('両方が手元を採り合っても、値が違うまま黙らず、後に決めた側へ 1 方向だけそろう', async () => {
+  it('両方がローカル側を採り合っても、値が違うまま黙らず、後に決めた側へ 1 方向だけそろう', async () => {
     const { a, b } = await diverged();
     advance(1000);
     takeMine(a, 'from b');
@@ -616,7 +616,7 @@ describe('適用の指示書', () => {
   }
   const file = (p: Pc): string => path.join(p.home, 'claude-config', 'apply-order.json');
 
-  it('選んだ項目を hangar の置き場の指示書に書く。~/.claude には書かない', async () => {
+  it('選んだ項目を hangar のディレクトリの指示書に書く。~/.claude には書かない', async () => {
     const { b } = await inboxed();
     const claudeBefore = fs.readdirSync(b.claudeDir).sort();
     const order = b.service.putApplyOrder([{ id: 'file:commands/x.md' }, { id: 'file:CLAUDE.md' }]);
@@ -633,7 +633,7 @@ describe('適用の指示書', () => {
     expect(b.service.dto().applyOrder).toEqual({ count: 2, createdAt: clock });
   });
 
-  it('競合は、相手を採るか手元を採るかを選べる。settings の書き込み先は鍵である', async () => {
+  it('競合は、他の PC 側を採るかローカル側を採るかを選べる。settings の書き込み先は鍵である', async () => {
     const { b } = await inboxed();
     const order = b.service.putApplyOrder([{ id: 'settings:model', take: 'mine' }]);
     expect(order.items[0]).toMatchObject({ id: 'settings:model', op: 'conflict', take: 'mine', target: 'settings.json#model' });
@@ -654,7 +654,7 @@ describe('適用の指示書', () => {
     expect(() => b.service.deleteApplyOrder()).not.toThrow();
   });
 
-  it('届いていない項目、重なり、空、競合でないものを手元で採る指定は断り、指示書を書かない', async () => {
+  it('受信していない項目、重なり、空、競合でないものをローカルで採る指定は断り、指示書を書かない', async () => {
     const { b } = await inboxed();
     const bad = (entries: Parameters<ConfigSyncService['putApplyOrder']>[0], status: number) => {
       let err: unknown;
@@ -714,7 +714,7 @@ describe('控えの世代と状態', () => {
     expect(a.service.dto().backups).toBe(2);
   });
 
-  it('状態は、切入り、承認の仕方、届いた数、競合、保留、送らなかった数、最後に送った時刻を持つ', async () => {
+  it('状態は、切入り、承認の仕方、受信した数、競合、保留、送らなかった数、最後に送った時刻を持つ', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     expect(a.service.dto()).toEqual({ enabled: true, approval: 'each', workerPending: false, incoming: 0, conflicts: 0, held: 0, unsent: 0, unknownKeyCount: 0, backups: 0, applyOrder: null, lastSentAt: null, linkSkipped: {}, kindCounts: {}, askCount: 0, autoUnseen: 0, history: [], lastAutoError: null });
     a.write('CLAUDE.md', 'a'); a.write('commands/x.md', 'a');
@@ -726,7 +726,7 @@ describe('控えの世代と状態', () => {
   });
 });
 
-describe('旧実装の置き場が残っていても', () => {
+describe('旧実装の保存先が残っていても', () => {
   it('束の鍵だけを送り、旧実装が残した R2 のオブジェクトにも、台帳 file_sync にも触らない', async () => {
     // 旧実装（段 4 の PR 18 で消した）が上げた config/<端末>/<相対パス> は、Worker の掃除が消すまで R2 に残りうる。
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
@@ -789,7 +789,7 @@ describe('定期の呼び出しと止め方', () => {
 });
 
 describe('古い Worker のあいだは束の行を書かない', () => {
-  it('Worker の版が、束の行を知る版に届くまでは、スイッチが入っていても送らず、行も作らず、状態に更新待ちを出す', async () => {
+  it('Worker の版が、束の行を知る版に達するまでは、スイッチが入っていても送らず、行も作らず、状態に更新待ちを出す', async () => {
     const a = pc('dev-a', 'mac');
     a.write('CLAUDE.md', 'x');
     shared.workerCompat = CONFIG_BUNDLE_MIN_WORKER_COMPAT - 1;
@@ -872,10 +872,10 @@ describe('古い Worker のあいだは束の行を書かない', () => {
   });
 });
 
-describe('手元にあるが運ばない同名の項目を、相手の項目で上書きさせない', () => {
+describe('ローカルにあるが運ばない同名の項目を、他の PC の項目で上書きさせない', () => {
   const outsideFile = (name: string, text: string): string => { const f = path.join(tmp, name); fs.writeFileSync(f, text); return f; };
 
-  it('手元がリンクのファイル：相手から同名が届いても create にせず、保留にして、指示書に入れられない', async () => {
+  it('ローカル側がリンクのファイル：他の PC から同名が到着しても create にせず、保留にして、指示書に入れられない', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('commands/x.md', 'from a');
     a.write('commands/ok.md', 'ok');
@@ -892,7 +892,7 @@ describe('手元にあるが運ばない同名の項目を、相手の項目で�
     expect(fs.readFileSync(target, 'utf8')).toBe('b private');
   });
 
-  it('手元が大きすぎるファイル：保留にする', async () => {
+  it('ローカル側が大きすぎるファイル：保留にする', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('skills/s/SKILL.md', 'small');
     b.write('skills/s/SKILL.md', Buffer.alloc((1 << 20) + 1, 97));
@@ -900,7 +900,7 @@ describe('手元にあるが運ばない同名の項目を、相手の項目で�
     expect(b.service.inbox().items).toMatchObject([{ id: 'file:skills/s/SKILL.md', held: 'local-blocked' }]);
   });
 
-  it('手元のディレクトリ全体がリンク：その下の相手の項目は全部保留', async () => {
+  it('ローカルのディレクトリ全体がリンク：その下の他の PC の項目は全部保留', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('agents/one.md', '1'); a.write('agents/sub/two.md', '2');
     fs.mkdirSync(path.join(tmp, 'agents-elsewhere'));
@@ -909,7 +909,7 @@ describe('手元にあるが運ばない同名の項目を、相手の項目で�
     expect(b.service.inbox().items.map((i) => [i.id, i.held])).toEqual([['file:agents/one.md', 'local-blocked'], ['file:agents/sub/two.md', 'local-blocked']]);
   });
 
-  it('手元の settings.json が壊れている：相手の settings の項目は保留', async () => {
+  it('ローカルの settings.json が壊れている：他の PC の settings の項目は保留', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('settings.json', JSON.stringify({ model: 'opus' }));
     b.write('settings.json', '{ broken');
@@ -917,7 +917,7 @@ describe('手元にあるが運ばない同名の項目を、相手の項目で�
     expect(b.service.inbox().items).toMatchObject([{ id: 'settings:model', held: 'local-blocked' }]);
   });
 
-  it('保留は競合の数にも届いた数にも入らず、塞ぎが解ければ通常の判定に戻る', async () => {
+  it('保留は競合の数にも受信した数にも入らず、塞ぎが解ければ通常の判定に戻る', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     a.write('commands/x.md', 'from a');
     fs.mkdirSync(path.join(b.claudeDir, 'commands'), { recursive: true });
@@ -956,7 +956,7 @@ describe('束の対象と OS の配線（SPEC 12 章）', () => {
   beforeEach(() => { unregister = registerTarget(fakeTarget('fake')); });
   afterEach(() => unregister());
 
-  /** 自分の束の行を dev-c の行として b に降ろし、中身は作った目録の束にする（古い形も作れる）。 */
+  /** 自分の束の行を dev-c の行として b にダウンロードし、中身は作ったマニフェストの束にする（古い形も作れる）。 */
   async function receiveCrafted(b: Pc, manifest: BundleManifest, blobs: Map<string, Buffer>): Promise<void> {
     const tar = packBundle(manifest, blobs);
     const src = pcs.find((p) => p.id === 'dev-a')!;
@@ -968,7 +968,7 @@ describe('束の対象と OS の配線（SPEC 12 章）', () => {
   }
   const item = (id: string, kind: 'claude-md', text: string) => ({ id, kind, sha256: sha256Hex(text), size: text.length, marks: [] });
 
-  it('上げた束の目録に、集めた対象と OS が入る', async () => {
+  it('上げた束のマニフェストに、集めた対象と OS が入る', async () => {
     const a = pc('dev-a', 'mac');
     a.write('CLAUDE.md', 'x');
     await a.service.send();
@@ -994,12 +994,12 @@ describe('束の対象と OS の配線（SPEC 12 章）', () => {
     new ConfigBase(b.db).set('fake:old.txt', sha256Hex('o'), NOW);
     await receiveCrafted(b, { version: 1, deviceId: 'dev-c', createdAt: NOW, items: [item('fake:new.txt', 'claude-md', 'n')], targets: ['claude', 'fake'], os: 'darwin' }, new Map([[sha256Hex('n'), Buffer.from('n')]]));
     expect(ids(b)).toEqual(['create:fake:new.txt']);
-    // 相手が持たなくなった項目の基準は、今までどおり消える。
+    // 他の PC が持たなくなった項目の基準は、今までどおり消える。
     expect(new ConfigBase(b.db).all().has('fake:old.txt')).toBe(false);
   });
 });
 
-describe('適用内容の確認に出す、入れ物ごとの書き込み先と控えの置き場（rc.2 B2）', () => {
+describe('適用内容の確認に出す、入れ物ごとの書き込み先と控えの保存先（rc.2 B2）', () => {
   it('利用者のホームの下は ~ にして返し、控えは backups/<入れ物>-config/。hangar の好みは控えを取らない', () => {
     const user = path.join(tmp, 'user');
     const a = pc('a', 'A', {

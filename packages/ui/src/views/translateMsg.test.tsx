@@ -23,7 +23,7 @@ describe('TranslatableMsg', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('英語の返答は、待つ間は印を付けて原文を出し、届いたら訳文に置き換える', async () => {
+  it('英語の返答は、待つ間は印を付けて原文を出し、到着したら訳文に置き換える', async () => {
     const api = fakeApi();
     const { container } = show(api);
     const msg = container.querySelector('.msg-assistant')!;
@@ -63,14 +63,14 @@ describe('TranslatableMsg', () => {
     expect(container.textContent).toContain(JA);
   });
 
-  describe('長い思考（畳まれる）', () => {
+  describe('長い思考（折りたたまれる）', () => {
     const LONG = Array.from({ length: 40 }, (_, i) => `Line ${i}: I delayed the removal until the next sync, so the row no longer jumps.`).join('\n\n');
     const withOpens = (api: TranslateApi, open: boolean) => {
       const opens = { get: (_s: number, part: string) => (part === 'msg' ? open : undefined), set: vi.fn(), revealed: () => false };
       return render(<OpenContext.Provider value={opens}><TranslateContext.Provider value={api}>{renderItem('s1', { kind: 'thinking', seq: 1, text: LONG, when: '10:00' })}</TranslateContext.Provider></OpenContext.Provider>);
     };
 
-    it('畳んでいる間は訳さず、訳すアイコンも出さない', () => {
+    it('折りたたんでいる間は訳さず、訳すアイコンも出さない', () => {
       const api = fakeApi();
       const { container } = withOpens(api, false);
       expect(api.translate).not.toHaveBeenCalled();
@@ -127,11 +127,11 @@ describe('TranslatableMsg', () => {
     const J2 = '狭い横の欄の試験で、ラベルが折り返す場合も見るようにしました。';
     const LONG2 = `${P1}\n\n${P2}`;
 
-    it('段落ごとに訳を頼み、届いた段落から訳文に置き換える。待つ印は届いていない段落にだけ残す', async () => {
+    it('段落ごとに訳を頼み、到着した段落から訳文に置き換える。待つ印は到着していない段落にだけ残す', async () => {
       const waits = new Map<string, (v: string | null) => void>();
       const api = fakeApi({ translate: vi.fn((t: string) => new Promise<string | null>((r) => { waits.set(t, r); })) });
       const { container } = show(api, LONG2);
-      // 下の段落から頼む（翻訳は後から頼んだものを先に訳すので、上の段落から届く）。
+      // 下の段落から頼む（翻訳は後から頼んだものを先に訳すので、上の段落から到着する）。
       expect(api.translate.mock.calls.map((c) => c[0])).toEqual([P2, P1]);
       waits.get(P1)!(J1);
       await waitFor(() => expect(container.textContent).toContain(J1));

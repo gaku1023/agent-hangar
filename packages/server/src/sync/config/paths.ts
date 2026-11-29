@@ -2,10 +2,10 @@ import path from 'node:path';
 import { backupsRoot } from '../../config/cloud.ts';
 
 /**
- * 設定の同期（作り直した実装）が、hangar の置き場の中で使う場所。
+ * 設定の同期（作り直した実装）が、hangar のディレクトリの中で使う場所。
  * `~/.claude` には何も置かない。サーバが書くのは、ここと DB だけである。
  *
- * - `<home>/claude-config/inbox/<端末の ID>/`：他の PC の束を開いた写し（目録と中身）。
+ * - `<home>/claude-config/inbox/<端末の ID>/`：他の PC の束を開いたコピー（マニフェストと中身）。
  * - `<home>/claude-config/merged/<指紋>`：メモリの索引（MEMORY.md）の競合を自動で合わせた中身。指示書の merged が指す。
  * - `<home>/claude-config/apply-order.json`：承認した項目の「適用の指示書」。Rust 側の命令と hangar config apply が読み、適用が済むか取り消されたら消す。
  * - `<home>/backups/claude-config/<時刻>/`：適用の前に取る控えの世代。書くのは適用する側で、サーバは数えるだけである。旧実装が使っていた場所と同じである。

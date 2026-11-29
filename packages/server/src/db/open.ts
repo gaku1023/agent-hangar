@@ -6,7 +6,7 @@ import { BASELINE_VERSION, MIGRATIONS, type Migration } from './migrations.ts';
 
 export type Db = Database.Database;
 /**
- * backupDir は控えの置き場（既定は DB と同じ置き場の backups/db）、now は控えの名前に使う時刻、
+ * backupDir は控えの保存先（既定は DB と同じ保存先の backups/db）、now は控えの名前に使う時刻、
  * migrations は当てるマイグレーションの一覧（既定は製品の一覧）。どれも試験が差し替える。
  */
 export type OpenDbOptions = { backupDir?: string; now?: () => Date; migrations?: Migration[] };

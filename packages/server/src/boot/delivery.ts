@@ -31,31 +31,31 @@ export type DeliveryParts = AgentParts & {
   toast: Toast;
   /** Claude Code の形式のずれの記録（provider/claude-code/compat/）。端末ごとのファイルで、同期しない。 */
   compatLog: CompatLog;
-  /** 手元の claude の版。listen の後に裏で読む。読めるまでは null で、版の無いずれを null で記録する。 */
+  /** ローカルの claude の版。listen の後に裏で読む。読めるまでは null で、版の無いずれを null で記録する。 */
   claudeVersion: { current: string | null };
   /** 右ペインの要約器。裏の印と HTTP（UI の取り直し）で 1 つの覚えを共有する。別々に持つと、長いセッションの同じ要約を二度作る。 */
   digester: LiveDigester;
   /**
-   * 実行中の一覧。エージェントごとの driver の写し（Claude の登録の見張りと、opencode の serve の出来事の流れ）を束ねる（agent/liveHub.ts）。
+   * 実行中の一覧。エージェントごとの driver のソース（Claude の登録の監視と、opencode の serve の出来事の流れ）を束ねる（agent/liveHub.ts）。
    * 作るだけで、読み始めるのは起動の手続きの中である。
    */
   live: LiveHub;
-  /** 会話の前に出るフォルダの信頼の確認を、入力待ちの行として実行中の一覧へ載せる写し（runs/folderTrust.ts）。見張りは RunManager が持つ。 */
+  /** 会話の前に出るフォルダの信頼の確認を、入力待ちの行として実行中の一覧へ載せるソース（runs/folderTrust.ts）。監視は RunManager が持つ。 */
   folderTrust: FolderTrustLive;
-  /** hook から届いた許可の確認（sessions/permissionAsks.ts）。登録の読み直しのたびに、入力待ちの登録へ中身を足す。 */
+  /** hook から受信した許可の確認（sessions/permissionAsks.ts）。登録の読み直しのたびに、入力待ちの登録へ中身を足す。 */
   permissionAsks: PermissionAsks;
-  /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。質問に答える手（peer/chat）が決め、台本が受け取る。 */
+  /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。質問に答える手（peer/chat）が決め、スクリプトが受け取る。 */
   hookDecisions: HookDecisions;
-  /** デスクトップ通知の並び（sessions/stopNotices.ts）。書くのは知らせの見張り（boot/runs.ts）、読むのは Rust 側（GET /api/notify/feed）。 */
+  /** デスクトップ通知の並び（sessions/stopNotices.ts）。書くのは知らせの監視（boot/runs.ts）、読むのは Rust 側（GET /api/notify/feed）。 */
   osNotices: OsNoticeFeed;
-  /** 溜まっている知らせを出し切ってから配る層を止め、WebSocket を畳む。止めた後は DB を読みに行かない。 */
+  /** 溜まっている知らせを出し切ってから配る層を止め、WebSocket を終了する。止めた後は DB を読みに行かない。 */
   stopPublishing(): Promise<void>;
 };
 
 /**
  * 画面へ配る層と、実行中の一覧と、エージェントの driver を組む。
  *
- * 配る層は 1 つである。DB の行の変化はここが DTO に組み直して配り、明示の知らせ（トーストなど）もここを通って同じ順に届く。
+ * 配る層は 1 つである。DB の行の変化はここが DTO に再構成して配り、明示の知らせ（トーストなど）もここを通って同じ順に到着する。
  * 受け手がいないあいだは行を読み直さない。起動時の全走査で、誰も受けない DTO を組まないためである。
  * 索引も同期も run も、行を書けばここが配る。だから、これらより先に組む。
  */
@@ -70,13 +70,13 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
   // 右ペインの要約は、裏の印と HTTP（UI の取り直し）で 1 つの覚えを共有する。別々に持つと、長いセッションの同じ要約を二度作る。
   const digester = new LiveDigester(db);
   const aside = new AsideReader(db, digester);
-  // 許可待ちの中身（道具と命令）は hook から届く。読み直しのたびに、入力待ちの登録へ足す。
-  // 届いたら、登録の読み直しを待たずに足させる（待機中の読み直しは間が空く）。
+  // 許可待ちの中身（ツールと命令）は hook から到着する。読み直しのたびに、入力待ちの登録へ足す。
+  // 到着したら、登録の読み直しを待たずに足させる（待機中の読み直しは間が空く）。
   const permissionAsks = new PermissionAsks(() => live.kick(0));
   // 同期の hook が答えを待つ表。登録が許可の待ちを抜けたり、会話が一覧から消えたりしたら、待ちを閉じる。
   const hookDecisions = new HookDecisions({ onOpen: () => live.kick(0) });
   const osNotices = new OsNoticeFeed();
-  // 実行中の一覧。足し付けの鎖（裏だけの印、許可の中身の順）は束ねる側が持ち、各 driver の写しが読み直しのたびに通す。
+  // 実行中の一覧。足し付けの鎖（裏だけの印、許可の中身の順）は束ねる側が持ち、各 driver のソースが読み直しのたびに通す。
   // 統括の会話には role を足す（live/orchestratorRole.ts）。role は設定の orchestrator.sessionId から導き、一覧の DTO（db/queries.ts）も同じ設定を見る。
   const orchestratorId = (): string | null => home.settings.current.orchestrator?.sessionId ?? null;
   // 一覧の DTO は系譜の全部（前の統括の会話もサイドバーに出さない）、実行中の一覧は今の 1 本だけに付ける。
@@ -88,14 +88,14 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
   live.add(agents.claude.live);
   // 信頼の確認の行。claude の登録より後に足す（同じ会話の登録の行が現れたら、LiveHub がこちらを捨てる）。
   const folderTrust = new FolderTrustLive();
-  // opencode の写し（serve の出来事の流れ）。会話を起こすまで行は無い。
+  // opencode のソース（serve の出来事の流れ）。会話を開始するまで行は無い。
   live.add(agents.opencode.live);
   // opencode は hook を持たないので、許可と問いは流れから受け、hook の受け口と同じ書き手で書く（sessions/agentAsks.ts）。
   // 起動後にモデルの長さが足りずに断られたら、右下の通知カードで知らせる（「整えて再開」）。
   agents.opencode.contextShort((sessionId) => { publisher.broadcast({ type: 'opencode.contextShort', sessionId }); });
   // 起動後に、この PC に無いモデルで断られたら、右下の通知カードで知らせる（「別のモデルでやり直す」）。
   agents.opencode.modelMissing((sessionId, model) => { publisher.broadcast({ type: 'opencode.modelMissing', sessionId, model }); });
-  // Codex の写し（app-server の通知）。起こした会話だけが載る。許可と問いは opencode と同じ書き手で書く。
+  // Codex のソース（app-server の通知）。起動した会話だけが載る。許可と問いは opencode と同じ書き手で書く。
   live.add(agents.codex.live);
   live.add(folderTrust);
   agents.codex.asks.subscribe?.((a) => { routeAgentAsk(db, agents.codex.kind, a, permissionAsks, Date.now()); });

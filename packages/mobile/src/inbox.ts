@@ -112,7 +112,7 @@ function usageOf(v: unknown): MobileUsage | null {
   return { ctx: ctx === null ? null : Math.min(100, Math.max(0, ctx)), tokens, cost: cost !== null && cost >= 0 ? cost : null, model: str(u.model) };
 }
 
-/** スマホの手元の日付（YYYY-MM-DD）。 */
+/** スマホのローカルの日付（YYYY-MM-DD）。 */
 export function localDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -176,7 +176,7 @@ export async function openInbox(res: MobileInboxResponse & { workerCompat?: numb
     const device = byId.get(f.deviceId);
     let feed: MobileFeed;
     try {
-      // 素は、封じたスマホ用の鍵の世代（epoch）の鍵で開く。手元に無い世代なら開けない PC に入れる。
+      // 素は、封じたスマホ用の鍵の世代（epoch）の鍵で開く。ローカルに無い世代なら開けない PC に入れる。
       const key = keys.get(Number(f.epoch));
       if (!key) throw new Error('この世代の鍵がありません');
       feed = await open<MobileFeed>(key, aadFeed(f.deviceId), f.sealed);
@@ -276,8 +276,8 @@ function newestFeedEpoch(res: MobileInboxResponse): number {
 
 /**
  * 受信箱を読んで開く。
- * 素の世代が手元のいちばん新しい世代より新しければ（PC がスマホを解除して M を次の世代にした）、reloadKeys で keybox を読み直してから開く。
- * 読み直しても無い世代の素は、開けない PC に入れて続ける。戻りの keys は開くのに使った手元の鍵。
+ * 素の世代がローカルのいちばん新しい世代より新しければ（PC がスマホを解除して M を次の世代にした）、reloadKeys で keybox を読み直してから開く。
+ * 読み直しても無い世代の素は、開けない PC に入れて続ける。戻りの keys は開くのに使ったローカルの鍵。
  */
 export async function readInbox(
   p: Pairing,

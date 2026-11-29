@@ -170,7 +170,7 @@ describe('buildMobileFeed', () => {
     const dirs: string[] = [];
     afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 
-    /** 本文を索引に入れ、run を置き、hook が遅れて届いたつもりで問いを残す。 */
+    /** 本文を索引に入れ、run を置き、hook が遅れて到着したつもりで問いを残す。 */
     async function seedTranscript(rows: unknown[]): Promise<{ db: Db; sid: string }> {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-feed-'));
       dirs.push(dir);
@@ -197,7 +197,7 @@ describe('buildMobileFeed', () => {
     });
   });
 
-  it('同じ会話を再開したら、前の run で拾った URL は出さない', () => {
+  it('同じ会話を再開したら、前の run で読み取った URL は出さない', () => {
     const db = seed();
     session(db, 's1');
     run(db, 'run-a', 's1', { startedAt: NOW - 3 * HOUR, endedAt: NOW - 2 * HOUR });
@@ -208,14 +208,14 @@ describe('buildMobileFeed', () => {
     expect(buildMobileFeed(src(db, { live: [liveOf('s1')] })).live[0]!.rcUrl).toBe('https://claude.ai/code/session_02Now');
   });
 
-  it('run_remote_urls にある会話は rcUrl が入る（今の run の起動より後に拾ったものだけ、claude.ai のものだけ）', () => {
+  it('run_remote_urls にある会話は rcUrl が入る（今の run の起動より後に読み取ったものだけ、claude.ai のものだけ）', () => {
     const db = seed();
     for (const id of ['s1', 's2', 's3', 's4']) {
       session(db, id);
       run(db, `run-${id}`, id, { startedAt: NOW - HOUR });
     }
     saveRemoteUrl(db, 's1', 'https://claude.ai/code/session_01AbCd', NOW - HOUR + 4000);
-    // 前の run で拾ったものは、その run が終わった今はつながらない。
+    // 前の run で読み取ったものは、その run が終わった今はつながらない。
     saveRemoteUrl(db, 's2', 'https://claude.ai/code/session_02Old', NOW - 2 * HOUR);
     db.prepare("insert into run_remote_urls (session_id, url, at) values ('s3', 'https://claude.ai.evil.example/code/x', ?)").run(NOW - 1);
     const feed = buildMobileFeed(src(db, { live: ['s1', 's2', 's3', 's4'].map((id, i) => liveOf(id, { statusAt: NOW - i })) }));
@@ -261,7 +261,7 @@ describe('buildMobileFeed', () => {
     expect(feed.live.map((l) => l.sessionId)).toEqual(['s3', 's2', 's1']);
   });
 
-  it('2 つ目のアカウントで起こした run はそのアカウントの id が付く', () => {
+  it('2 つ目のアカウントで起動した run はそのアカウントの id が付く', () => {
     const db = seed();
     session(db, 's1');
     run(db, 'run1', 's1', { account: 'acc-2' });

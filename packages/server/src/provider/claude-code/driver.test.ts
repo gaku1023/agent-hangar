@@ -82,10 +82,10 @@ describe('Claude の driver が AgentDriver の起動の型を満たす', () => 
     const a = launcher.newSessionId?.();
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(launcher.newSessionId?.()).not.toBe(a);
-    // Claude は起こす前の下ごしらえを持たない。
+    // Claude は起動する前の下ごしらえを持たない。
     expect(launcher.materialize).toBeUndefined();
   });
-  it('plan は MCP の設定を書いてそのパスを渡し、外す変数を返す。置き場が無ければ CLAUDE_CONFIG_DIR も外す', () => {
+  it('plan は MCP の設定を書いてそのパスを渡し、外す変数を返す。ディレクトリが無ければ CLAUDE_CONFIG_DIR も外す', () => {
     const mcpConfig = vi.fn(() => mcpConfigPath);
     const hookSettings = vi.fn(() => '/home/.agent-hangar/hooks/s1.json');
     const d = driverWith({ files: { mcpConfig, hookSettings } });
@@ -107,7 +107,7 @@ describe('Claude の driver が AgentDriver の起動の型を満たす', () => 
     d.launch.plan(BIN, { kind: 'start', id: 'u1' }, base);
     expect(Object.keys(hookSettings.mock.lastCall![2]).sort()).toEqual(['mcpConfigPath', 'node', 'script']);
   });
-  it('hook の設定を書けなくても起こす。--settings を省き、失敗を知らせる', () => {
+  it('hook の設定を書けなくても起動する。--settings を省き、失敗を知らせる', () => {
     const report = vi.fn();
     const d = driverWith({ report, files: { mcpConfig: () => mcpConfigPath, hookSettings: () => { throw new Error('disk'); } } });
     const argv = d.launch.plan(BIN, { kind: 'start', id: 'u1' }, base).argv;
@@ -119,7 +119,7 @@ describe('Claude の driver が AgentDriver の起動の型を満たす', () => 
     const live = [{ sessionId: 'u1', background: { jobId: 'job1' } }] as unknown as LiveSessionDto[];
     const d = driverWith({ live: liveSourceOf(() => live), procs: () => ({ runClaude }) });
     expect(await d.launch.release({ providerSessionId: 'u1', cwd: '/no/such/dir' }, 'killed')).toBe(true);
-    // cwd が無ければ hangar の置き場で走らせる。
+    // cwd が無ければ hangar のディレクトリで走らせる。
     expect(runClaude).toHaveBeenCalledWith(BIN, ['stop', 'job1'], '/home/.agent-hangar');
     expect(await d.launch.release({ providerSessionId: 'u2', cwd: '/' }, 'parked')).toBe(false);
     // 画面が閉じれば claude も終わるので、tui-gone では何もしない。

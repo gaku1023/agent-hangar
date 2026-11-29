@@ -6,7 +6,7 @@ import MLXAudioTTS
 import MLXAudioVAD
 import VoiceCore
 
-/// 使うモデルの置き場。HANGAR_VOICE_ASR で認識のモデルを変えられる。
+/// 使うモデルの保存先。HANGAR_VOICE_ASR で認識のモデルを変えられる。
 enum ModelRepos {
     static var asr: String {
         ProcessInfo.processInfo.environment["HANGAR_VOICE_ASR"] ?? "holotherapper/lilfugu-8bit"

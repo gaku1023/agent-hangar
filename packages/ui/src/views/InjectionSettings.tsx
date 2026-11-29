@@ -8,7 +8,7 @@ import { useT } from './primitives/language.tsx';
 import { SetRow } from './primitives/SetRow.tsx';
 import { Switch } from './primitives/Switch.tsx';
 
-/** 足すものの 1 行。always は切れないものに添える「常に」のラベル。info は見出しの横の ⓘ に畳む説明。 */
+/** 足すものの 1 行。always は切れないものに添える「常に」のラベル。info は見出しの横の ⓘ に折りたたむ説明。 */
 function AddItem(props: { icon: IconName; title: string; info?: string; always?: boolean; children?: ReactNode }) {
   const t = useT();
   return (
@@ -26,7 +26,7 @@ function AddItem(props: { icon: IconName; title: string; info?: string; always?:
 /**
  * セッションの小節「Claude Code に渡す設定」（試作 1 節の推す案 B）。
  * MCP の設定と hook は hangar の基本なので切れず、「常に」を添える。
- * スイッチ 2 つと全文の畳みは「システムプロンプトの追記」の行の中に字下げして置き、スイッチが追記の一部だけに効くことを形で見せる。
+ * スイッチ 2 つと全文の折りたたみは「システムプロンプトの追記」の行の中に字下げして置き、スイッチが追記の一部だけに効くことを形で見せる。
  * Remote Control と既定のモデルは追記とは別のもので、新しいセッションの小節に置く（2026-10-25 の並び替え）。どれも選んだ時点で保存する。
  * 全文は辞書の 3 つの鍵を画面の言語で埋めたもの（presenters/injection.ts）で、切った段は打ち消し線で残す。
  */

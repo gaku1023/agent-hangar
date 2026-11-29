@@ -1,6 +1,6 @@
 import type { CopyDrag } from './termRewrite.ts';
 
-/** ドラッグを放してから、届いた写しをそのドラッグのものとみなす間。Claude Code と tmux は放したときに写す。 */
+/** ドラッグを放してから、到着したコピーをそのドラッグのものとみなす間。Claude Code と tmux は放したときに写す。 */
 export const DRAG_COPY_MS = 3000;
 
 /**

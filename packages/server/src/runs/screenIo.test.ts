@@ -29,7 +29,7 @@ describe('RunManager.readScreen', () => {
 });
 
 describe('RunManager.sendInput', () => {
-  it('貼り付けで届け、submit なら少し置いて Enter を送る', async () => {
+  it('貼り付けで送信し、submit なら少し置いて Enter を送る', async () => {
     const { rm, log } = make();
     await rm.sendInput('hangar-a', 'one\ntwo', true);
     expect(log).toEqual([['paste', 'hangar-a', 'one\ntwo'], ['key', 'hangar-a', 'enter']]);

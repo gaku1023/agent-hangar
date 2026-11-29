@@ -8,7 +8,7 @@ import { parseDisplay, readFingerprintFile } from '../scripts/sign-macos.ts';
 import { withKeychainLock } from './keychain-lock.ts';
 
 /**
- * release.yml の macOS のジョブが使う署名の台本（ci-sign-macos.sh）の試験。
+ * release.yml の macOS のジョブが使う署名のスクリプト（ci-sign-macos.sh）の試験。
  * secret が無いときは警告だけで未署名のまま通し、あるときは一時のキーチェーンで署名して、指紋がリポジトリの値と一致することを確かめる。
  */
 
@@ -53,7 +53,7 @@ function makeApp(root: string): string {
   return app;
 }
 
-/** 台本を、呼び手の環境を持ち込まずに走らせる。CI の印（GitHub Actions のもの）は試験の側で選んで渡す。 */
+/** スクリプトを、呼び手の環境を持ち込まずに走らせる。CI の印（GitHub Actions のもの）は試験の側で選んで渡す。 */
 function run(args: string[], env: Record<string, string> = {}): { status: number; out: string } {
   const pass: Record<string, string> = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   for (const k of ['CI', 'GITHUB_ACTIONS', 'RUNNER_TEMP', 'TMPDIR']) {
@@ -75,7 +75,7 @@ function userKeychains(): string {
   return spawnSync('security', ['list-keychains', '-d', 'user'], { encoding: 'utf8' }).stdout;
 }
 
-describe.skipIf(!posix)('CI の署名の台本（secret の有無）', () => {
+describe.skipIf(!posix)('CI の署名のスクリプト（secret の有無）', () => {
   it('secret が 2 つとも無ければ、警告を出して未署名のまま 0 で終わる', () => {
     const d = tmp('hangar-ci-sign-none-');
     const app = makeApp(d);
@@ -119,7 +119,7 @@ describe.skipIf(!posix)('CI の署名の台本（secret の有無）', () => {
   });
 });
 
-describe.skipIf(!onMac)('CI の署名の台本（試しの証明書で実際に署名する）', { timeout: 300_000 }, () => {
+describe.skipIf(!onMac)('CI の署名のスクリプト（試しの証明書で実際に署名する）', { timeout: 300_000 }, () => {
   const makeCert = (dir: string): { b64: string; fp: string } => {
     const out = path.join(dir, 'cert');
     const r = spawnSync('bash', [MAKE_CERT, '--out', out], {

@@ -61,7 +61,7 @@ export type AgentAskReply =
 
 export type AgentAskPort = {
   current(sessionId: string): AgentPendingAsk | null;
-  /** 'ok'＝確定、'gone'＝もう解かれていた、'unreachable'＝API で届かない（画面の道へ落とす）。 */
+  /** 'ok'＝確定、'gone'＝もう解かれていた、'unreachable'＝API で到達できない（画面の道へ落とす）。 */
   answer(sessionId: string, ask: AgentPendingAsk, reply: AgentAskReply): Promise<'ok' | 'gone' | 'unreachable'>;
 };
 
@@ -213,7 +213,7 @@ export function toPeerChatAsk(ask: AgentPendingAsk, answers: AgentStoredAnswers)
     allowText: question.allowText,
   };
   if (ask.tool !== undefined) out.tool = ask.tool;
-  // Claude の質問と同じく、今の問いの文は input に載せる（手元のバナーとホームの行はここから読む）。
+  // Claude の質問と同じく、今の問いの文は input に載せる（ローカルのバナーとホームの行はここから読む）。
   if (question.text) out.input = question.text;
   if (step) out.step = step;
   if (question.header) out.header = clipBytes(question.header, PEER_CHAT_ASK_HEADER_MAX_BYTES);

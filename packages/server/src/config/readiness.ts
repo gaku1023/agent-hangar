@@ -27,7 +27,7 @@ export function expandHome(p: string, homeDir: string = os.homedir()): string {
 export { isCommandName };
 
 /**
- * パスがツールとして動かせるか。子プロセスは起こさず、ファイルの有無と実行権だけを見る。
+ * パスがツールとして動かせるか。子プロセスは起動せず、ファイルの有無と実行権だけを見る。
  * 名前だけ（tmux など）は、起動のときと同じく PATH から探す。
  * ./x や bin/x のような相対パスは、サーバの作業ディレクトリで解釈するとどこを指すかが分からないので、見つからないとする。
  */
@@ -48,11 +48,11 @@ export function checkToolPath(p: string | null, homeDir: string = os.homedir(), 
 }
 
 /**
- * 「再確認」で tmux の役の道具（Windows は psmux）を探し直す。見つかったパスを返し、変えないときは null を返す。
+ * 「再確認」で tmux の役のツール（Windows は psmux）を探し直す。見つかったパスを返し、変えないときは null を返す。
  * 探すのは、設定が空のときと、設定したファイルが無くなったときだけである。
  * 設定は最初の起動で一度だけ埋めるので、あとから psmux や tmux を入れた人は、押さない限り空のままになる。
  * 動いている設定と、利用者が指したが実行できないファイルは変えない（設定の欄で直す）。
- * 探し方（findMux）は PATH と既知の置き場を見る which にする。winget が入れた直後の道具は、動いているサーバの PATH に無いからである。
+ * 探し方（findMux）は PATH と既知のインストール先を見る which にする。winget が入れた直後のツールは、動いているサーバの PATH に無いからである。
  */
 export function recheckMuxPath(tmuxPath: string | null, findMux: () => string | null, homeDir: string = os.homedir(), pathEnv: string | undefined = process.env.PATH): string | null {
   const c = checkToolPath(tmuxPath, homeDir, pathEnv);
@@ -62,7 +62,7 @@ export function recheckMuxPath(tmuxPath: string | null, findMux: () => string | 
 }
 
 /**
- * 道具のパスが使えない理由を、文の鍵と引数で返す。使えれば null。
+ * ツールのパスが使えない理由を、文の鍵と引数で返す。使えれば null。
  * 設定の保存（PATCH /api/settings）と、起動の前の確かめ（RunManager の precheck）が同じ判定を使う。
  * 名前だけ（tmux など）は PATH に無いこと、パスは無い、ファイルでない、実行できないのどれかを言う。
  * 文の「{label}」は呼び手が欄の見出しで埋める。
@@ -84,8 +84,8 @@ function versionOf(out: string): string | null {
 
 /**
  * ツールの版を読む。
- * 子プロセスを起こすので、必ず時間を区切る。
- * 版は同じファイルなら変わらないので、パスと更新時刻と大きさを鍵に覚えておき、起こし直さない。
+ * 子プロセスを起動するので、必ず時間を区切る。
+ * 版は同じファイルなら変わらないので、パスと更新時刻と大きさを鍵に覚えておき、起動し直さない。
  * 出力はパイプで読む。claude はパイプへ書き切る前に終わることがあるが、版の出力（`2.1.293 (Claude Code)`）は 1 行で、パイプの容量（8KB〜16KB）に収まる。
  */
 export class ToolVersions {
@@ -97,7 +97,7 @@ export class ToolVersions {
     if (!st) return null;
     const key = `${file}\0${st.mtimeMs}\0${st.size}\0${args.join(' ')}`;
     if (this.cache.has(key)) return this.cache.get(key) ?? null;
-    // .cmd と .bat は cmd.exe を通さないと起こせない。引数は hangar が決めた固定の語（-V、--version）だけなので、引用の心配は無い。
+    // .cmd と .bat は cmd.exe を通さないと起動できない。引数は hangar が決めた固定の語（-V、--version）だけなので、引用の心配は無い。
     const viaShell = needsShell(file);
     const v = await new Promise<string | null>((resolve) => {
       execFile(viaShell ? `"${file}"` : file, args, { timeout: this.timeoutMs, killSignal: 'SIGKILL', maxBuffer: 64 * 1024, shell: viaShell, windowsHide: true }, (err, stdout, stderr) => {
@@ -155,13 +155,13 @@ export type ReadinessOptions = {
   /** 記録した Claude Code との互換のずれの件数。渡さなければ 0 とする。 */
   compatDriftCount?: () => number;
   /**
-   * 互換の要約に載せる手元の claude の版。サーバは GET /api/compat と同じ引き方（環境変数、設定、PATH）で読む口を渡す。
-   * 渡さなければ、道具の行で読んだ設定の claude の版を使う。
+   * 互換の要約に載せるこの PC の claude の版。サーバは GET /api/compat と同じ引き方（環境変数、設定、PATH）で読む口を渡す。
+   * 渡さなければ、ツールの行で読んだ設定の claude の版を使う。
    */
   compatLocalVersion?: () => Promise<string | null>;
-  /** plamo-translate を探す（translate/plamo.ts）。既定は `~/.local/bin`、PATH、既知の置き場を見る。Windows では動かないので、見つかっても入っていないとして返す。 */
+  /** plamo-translate を探す（translate/plamo.ts）。既定は `~/.local/bin`、PATH、既知のインストール先を見る。Windows では動かないので、見つかっても入っていないとして返す。 */
   findPlamo?: () => string | null;
-  /** git を探す（git/find.ts）。既定は PATH と既知の置き場（Windows は Git for Windows の場所）を見る。 */
+  /** git を探す（git/find.ts）。既定は PATH と既知のインストール先（Windows は Git for Windows の場所）を見る。 */
   findGit?: () => string | null;
   /** 選んだエディタで開けるか（external/api.ts の editors の current）。渡さなければエディタの行を持たない。 */
   editor?: () => Promise<{ id: EditorId; state: EditorDetectState; path: string | null }>;
@@ -234,7 +234,7 @@ export function createReadiness(o: ReadinessOptions): () => Promise<ReadinessDto
       translate: { installed: platform !== 'win32' && (o.findPlamo ?? (() => findPlamoTranslate(process.env, homeDir)))() !== null },
       statusline: statuslineStatus(o.claudeDir, homeDir),
       commands: { mcp: `${prefix} mcp install`, statusline: `${prefix} statusline install`, shell, join: `${prefix} cloud join <URL>` },
-      // 口が無ければ、上で読んだ claude の版と同じものを使う（同じ claude を 2 度起こさない）。
+      // 口が無ければ、上で読んだ claude の版と同じものを使う（同じ claude を 2 度起動しない）。
       // 件数は版を読んだ後に数える。版が変わったときは、読んだ時点で記録が空になっている。
       compat: { verifiedVersion: VERIFIED_CLAUDE_VERSION, localVersion: compatLocal === undefined ? claude.version : compatLocal, driftCount: o.compatDriftCount?.() ?? 0 },
     };

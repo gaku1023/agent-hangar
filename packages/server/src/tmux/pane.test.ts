@@ -9,7 +9,7 @@ let cwd: string;
 beforeEach(() => { cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-pane-')); });
 afterEach(() => fs.rmSync(cwd, { recursive: true, force: true }));
 
-/** 呼ばれた引数を記録する偽の tmux。本物は起こさない。 */
+/** 呼ばれた引数を記録する偽の tmux。本物は起動しない。 */
 function recording(reply: (args: string[]) => { status: number; stdout?: string; stderr?: string } = () => ({ status: 0 })) {
   const calls: string[][] = [];
   const tmux = new Tmux({ tmuxPath: 'tmux', platform: 'linux', exec: (_file, args) => { calls.push(args); const r = reply(args); return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' }; } });
@@ -133,7 +133,7 @@ describe('psmuxPaneOps（psmux 不要）', () => {
     expect(calls).toEqual([['-L', 'ns', 'send-keys', '-t', '=hangar-a:', 'Escape'], ['-L', 'ns', 'send-keys', '-t', '=hangar-a:', 'Down']]);
   });
 
-  // psmux 3.3.8 は -J を受けて 0 で終わるが、つながない。0 で終わるので断られたとは見分けられず、-J の画面を信じると URL が割れたまま拾えない。
+  // psmux 3.3.8 は -J を受けて 0 で終わるが、つながない。0 で終わるので断られたとは見分けられず、-J の画面を信じると URL が割れたまま読み取れない。
   it('captureUnwrapped は -J を付けずに読み、折り返したままの画面にペインの幅を添える', async () => {
     const { panes, calls } = recordingPsmux((args) => (args.includes('display-message') ? { status: 0, stdout: '80\r\n' } : { status: 0, stdout: 'b\r\n' }));
     const plain = ['-L', 'ns', 'capture-pane', '-p', '-t', '=hangar-a:'];

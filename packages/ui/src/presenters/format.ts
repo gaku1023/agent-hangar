@@ -25,7 +25,7 @@ export function relativeTime(t: Translate, ts: number | null, now: number): stri
 /**
  * 使用率の枠が戻る時刻。
  * 今日のうちなら時刻だけ、別の日なら月と日を添える。
- * 届いていなければ null にする。
+ * 到着していなければ null にする。
  */
 export function resetsLabel(ts: number | null, now: number): string | null {
   if (ts === null) return null;

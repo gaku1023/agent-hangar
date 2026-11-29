@@ -125,12 +125,12 @@ describe('composePrompt', () => {
 });
 
 describe('添付の小さな関数', () => {
-  it('dropFileName は、置き場のファイルだけ名前を返す', () => {
+  it('dropFileName は、保存先のファイルだけ名前を返す', () => {
     expect(dropFileName('/Users/a/.agent-hangar/drops/1700-0-画面.png')).toBe('1700-0-画面.png');
     expect(dropFileName('/Users/a/Desktop/画面.png')).toBeNull();
     expect(dropFileName('/Users/a/.agent-hangar/drops/sub/x.png')).toBeNull();
   });
-  // HANGAR_HOME を変えていても、置き場の名前は drops のままなので、チップの絵は出る。
+  // HANGAR_HOME を変えていても、保存先の名前は drops のままなので、チップの絵は出る。
   it('dropFileName は、HANGAR_HOME が別の場所でも、親のフォルダが drops なら名前を返す', () => {
     expect(dropFileName('/x/custom-home/drops/1-0-a.png')).toBe('1-0-a.png');
     expect(dropFileName('/x/drops/sub/a.png')).toBeNull();
@@ -147,7 +147,7 @@ describe('添付の小さな関数', () => {
     expect(attachmentFromPath('C:\\Users\\a\\work\\proj\\')).toEqual({ path: 'C:\\Users\\a\\work\\proj\\', name: 'proj', size: null });
     expect(attachmentFromPath('\\\\server\\share\\資料')).toEqual({ path: '\\\\server\\share\\資料', name: '資料', size: null });
   });
-  it('attachmentFromPath は、置き場の接頭辞（時刻と連番）を名前から落とす', () => {
+  it('attachmentFromPath は、保存先の接頭辞（時刻と連番）を名前から落とす', () => {
     expect(attachmentFromPath('/Users/a/.agent-hangar/drops/1700-0-画面_1.png')).toEqual({ path: '/Users/a/.agent-hangar/drops/1700-0-画面_1.png', name: '画面_1.png', size: null });
     expect(attachmentFromPath('/Users/a/work/proj')).toEqual({ path: '/Users/a/work/proj', name: 'proj', size: null });
   });

@@ -95,7 +95,7 @@ function hasTyped(lines: readonly string[], skip: string): boolean {
 }
 
 /**
- * Codex の TUI の入力欄が空かを、色付きの画面（capture-pane -e）から読む（見本は inputBox.codex.fixtures.ts）。
+ * Codex の TUI の入力欄が空かを、色付きの画面（capture-pane -e）から読む（サンプルは inputBox.codex.fixtures.ts）。
  *
  * Codex の入力欄には区切り線が無い。
  * 入力欄は、画面の下から探して最初の、› で始まる行である（その下は空行と、モデルや使用量の行）。
@@ -124,7 +124,7 @@ export function codexInputEmptyFromCapture(capture: string): boolean {
 }
 
 /**
- * opencode（2.2.0）の画面の capture-pane -p -e の出力で、入力欄が空か。見本は inputBox.opencode.fixtures.ts。
+ * opencode（2.2.0）の画面の capture-pane -p -e の出力で、入力欄が空か。サンプルは inputBox.opencode.fixtures.ts。
  * 入力欄は、画面の下から探して最初の ╹ の行（囲みの底）の上にある、┃ で始まる行の続きである。
  * 囲みの最後の行は agent とモデルの状態の行（`Build · モデル`）で、その上の行が打つ所である。
  * 上に残る利用者の入力も同じ ┃ の囲みで描かれるが、空行で隔たっているので、底から続く行だけを見れば取り違えない。

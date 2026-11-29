@@ -41,7 +41,7 @@ describe('未検証の版の通知カード（C7、試作の N1）', () => {
     expect(presentOpencodeVersionCard(initialState(), storeOf(found('2.3.0'), false))).toBeNull();
     expect(presentOpencodeVersionCard(initialState(), { ...initialStore(), opencodeStatus: found('2.3.0') })).toBeNull();
   });
-  it('確かめた範囲の版、版が読めないとき、見つからないとき、答えが届く前は出さない', () => {
+  it('確かめた範囲の版、版が読めないとき、見つからないとき、答えが到着する前は出さない', () => {
     for (const s of [found('2.2.4', true), found(null), { found: false, version: null, verified: false }, null]) {
       expect(presentOpencodeVersionCard(initialState(), storeOf(s)), JSON.stringify(s)).toBeNull();
     }

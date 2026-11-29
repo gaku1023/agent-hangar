@@ -91,7 +91,7 @@ describe('統括の声の設定（試作 C と X）', () => {
   it('足すと、新しい人格を末尾に入れて使うようにして保存する。人格は 8 人まで', () => {
     const onAction = vi.fn();
     const { rerender } = ui(props(), onAction);
-    fireEvent.click(screen.getByRole('button', { name: '+ 足す' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ 追加' }));
     const v = patched(onAction);
     expect(v.personas).toHaveLength(4);
     expect(v.personas.slice(0, 3)).toEqual([P1, P2, P3]);
@@ -101,14 +101,14 @@ describe('統括の声の設定（試作 C と X）', () => {
     expect(v.personaId).toBe(added.id);
     const eight = Array.from({ length: 8 }, (_, i) => persona({ id: `q${i}`, name: `人${i}` }));
     rerender(<ActionRoot onAction={onAction}><VoiceSettings {...props({ voice: setting(eight) })} mark={undefined} /></ActionRoot>);
-    expect(screen.getByRole('button', { name: '+ 足す' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '+ 追加' })).toBeDisabled();
   });
 
   it('消すと、その人格を外して保存する。使っている人格を消すと、前の人格が選ばれる', async () => {
     const onAction = vi.fn();
     ui(props({ voice: setting([P1, P2, P3], { personaId: 'p2' }) }), onAction);
     open('ずんだ');
-    fireEvent.click(screen.getByRole('button', { name: '消す' }));
+    fireEvent.click(screen.getByRole('button', { name: '削除' }));
     await waitFor(() => expect(onAction).toHaveBeenCalled());
     expect(patched(onAction)).toEqual({ mode: 'off', personaId: 'p1', personas: [P1, P3] });
   });
@@ -117,14 +117,14 @@ describe('統括の声の設定（試作 C と X）', () => {
     const onAction = vi.fn();
     const first = ui(props({ voice: setting([P1, P2, P3], { personaId: 'p3' }) }), onAction);
     open('ずんだ');
-    fireEvent.click(screen.getByRole('button', { name: '消す' }));
+    fireEvent.click(screen.getByRole('button', { name: '削除' }));
     await waitFor(() => expect(onAction).toHaveBeenCalled());
     expect(patched(onAction).personaId).toBe('p3');
     first.unmount();
     const second = vi.fn();
     ui(props({ voice: setting([P1, P2], { personaId: 'p1' }) }), second);
     open('ハンガー');
-    fireEvent.click(screen.getByRole('button', { name: '消す' }));
+    fireEvent.click(screen.getByRole('button', { name: '削除' }));
     await waitFor(() => expect(second).toHaveBeenCalled());
     expect(patched(second).personaId).toBe('p2');
   });
@@ -133,7 +133,7 @@ describe('統括の声の設定（試作 C と X）', () => {
     const onAction = vi.fn();
     ui(props({ voice: setting([P1]) }), onAction);
     open('ハンガー');
-    const del = screen.getByRole('button', { name: '消す' });
+    const del = screen.getByRole('button', { name: '削除' });
     expect(del).toBeDisabled();
     fireEvent.click(del);
     expect(onAction.mock.calls.filter((c) => (c[0] as UiAction).type === 'settings.update')).toHaveLength(0);
@@ -143,7 +143,7 @@ describe('統括の声の設定（試作 C と X）', () => {
     const onAction = vi.fn();
     ui(props(), onAction);
     open('ハンガー');
-    const src = screen.getByRole('radiogroup', { name: '声の出どころ' });
+    const src = screen.getByRole('radiogroup', { name: '声の提供元' });
     expect(within(src).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Kokoro', 'VOICEVOX', 'AivisSpeech', 'この Mac']);
     expect(within(src).getByRole('radio', { name: 'Kokoro' })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(within(src).getByRole('radio', { name: 'VOICEVOX' }));
@@ -174,7 +174,7 @@ describe('統括の声の設定（試作 C と X）', () => {
     const onAction = vi.fn();
     ui(props(), onAction);
     open('ハンガー');
-    const src = screen.getByRole('radiogroup', { name: '声の出どころ' });
+    const src = screen.getByRole('radiogroup', { name: '声の提供元' });
     const aivis = within(src).getByRole('radio', { name: 'AivisSpeech' });
     expect(aivis).toHaveAttribute('data-dim', 'true');
     expect(within(src).getByRole('radio', { name: 'VOICEVOX' })).not.toHaveAttribute('data-dim');
@@ -191,7 +191,7 @@ describe('統括の声の設定（試作 C と X）', () => {
     const onAction = vi.fn();
     const { rerender } = ui(props(), onAction);
     open('ハンガー');
-    fireEvent.click(within(screen.getByRole('radiogroup', { name: '声の出どころ' })).getByRole('radio', { name: 'AivisSpeech' }));
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: '声の提供元' })).getByRole('radio', { name: 'AivisSpeech' }));
     fireEvent.click(screen.getByRole('button', { name: 'AivisSpeech を開く' }));
     onAction.mockClear();
     act(() => { vi.advanceTimersByTime(1000); });
@@ -205,7 +205,7 @@ describe('統括の声の設定（試作 C と X）', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('補助が使えない環境では、声の欄（出どころと話者）と試し聞きを出さず、聞き方と名前・読み・口調・速さだけにする', () => {
+  it('補助が使えない環境では、声の欄（出どころと話者）と試聴を出さず、聞き方と名前・読み・口調・速さだけにする', () => {
     const onAction = vi.fn();
     ui(props({ available: false, catalog: null }), onAction);
     expect(screen.getByRole('radiogroup', { name: '聞き方' })).toBeInTheDocument();
@@ -214,9 +214,9 @@ describe('統括の声の設定（試作 C と X）', () => {
     expect(screen.getByLabelText('読み')).toBeInTheDocument();
     expect(screen.getByLabelText('口調')).toBeInTheDocument();
     expect(screen.getByLabelText('速さ')).toBeInTheDocument();
-    expect(screen.queryByRole('radiogroup', { name: '声の出どころ' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: '声の提供元' })).toBeNull();
     expect(screen.queryByLabelText('話者')).toBeNull();
-    expect(screen.queryByRole('button', { name: '試し聞き' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '試聴' })).toBeNull();
     expect(onAction.mock.calls.filter((c) => (c[0] as UiAction).type === 'voice.catalog.load')).toHaveLength(0);
   });
 
@@ -226,18 +226,18 @@ describe('統括の声の設定（試作 C と X）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'voice.catalog.load' });
   });
 
-  it('試し聞きは、その人格の声と速さで鳴らす。鳴っている間（preview- の話）は動く棒を出す', () => {
+  it('試聴は、その人格の声と速さで鳴らす。鳴っている間（preview- の話）は動く棒を出す', () => {
     const onAction = vi.fn();
     const { rerender } = ui(props(), onAction);
     open('ずんだ');
-    const btn = screen.getByRole('button', { name: '試し聞き' });
+    const btn = screen.getByRole('button', { name: '試聴' });
     expect(btn).not.toHaveAttribute('data-playing');
     fireEvent.click(btn);
     expect(onAction).toHaveBeenCalledWith({ type: 'voice.preview', voice: 'voicevox:1', speed: 1.1 });
     rerender(<ActionRoot onAction={onAction}><VoiceSettings {...props({ speakingId: 'preview-3' })} mark={undefined} /></ActionRoot>);
-    expect(screen.getByRole('button', { name: '試し聞き' })).toHaveAttribute('data-playing', 'true');
+    expect(screen.getByRole('button', { name: '試聴' })).toHaveAttribute('data-playing', 'true');
     rerender(<ActionRoot onAction={onAction}><VoiceSettings {...props({ speakingId: 'orch-1' })} mark={undefined} /></ActionRoot>);
-    expect(screen.getByRole('button', { name: '試し聞き' })).not.toHaveAttribute('data-playing');
+    expect(screen.getByRole('button', { name: '試聴' })).not.toHaveAttribute('data-playing');
   });
 
   it('名前は欄を出たら保存し、前後の空白は落とす。決まりに合わない読み（ひらがな 2〜20 字か空）は保存しない', () => {

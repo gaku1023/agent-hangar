@@ -1,5 +1,5 @@
 /**
- * 統括の見張りの状態（server の orchestrator/keeper.ts の KeeperState と同じ形）。
+ * 統括の keeperの状態（server の orchestrator/keeper.ts の KeeperState と同じ形）。
  * GET /api/orchestrator/state の答えで、変わるたびに WebSocket の orchestrator.state でも配る。
  * stopped の reason は、failures が起動の失敗が続いたため、user が利用者が止めたため。
  * switching は新しい会話へ切り替えている間だけ真で付き、contextTokens は統括の会話の文脈の量が分かるときだけ付く。

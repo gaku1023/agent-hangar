@@ -32,9 +32,9 @@ import { CloudError } from '../sync/client.ts';
 export const PEER_CLOCK_SLACK_MS = 5 * 60_000;
 /** 答えを送れなかった頼みを送り直す長さ（扱った時刻から）。 */
 export const PEER_ANSWER_RESEND_WINDOW_MS = 10 * 60_000;
-/** 手元の記録（peer_launches）を残す長さ。同じ頼みの再送は Worker の期限で止まるので、重複を防ぐ控えの掃除である。 */
+/** ローカルの記録（peer_launches）を残す長さ。同じ頼みの再送は Worker の期限で止まるので、重複を防ぐ控えの掃除である。 */
 export const PEER_LAUNCH_KEEP_MS = 7 * 24 * 60 * 60_000;
-/** wake の頼みを受ける鮮度（頼みの createdAt から）。呼ぶ側は 20 秒で手元に切り替えるので、これより古い頼みを受けると二重に起きる。 */
+/** wake の頼みを受ける鮮度（頼みの createdAt から）。呼ぶ側は 20 秒でローカルに切り替えるので、これより古い頼みを受けると二重に起きる。 */
 export const PEER_WAKE_FRESH_MS = 15_000;
 /** 知らない世代の鍵を探して keybox を読み直す間隔。 */
 export const PEER_EPOCH_REREAD_MS = 60_000;
@@ -47,35 +47,35 @@ export type PeerLaunchInboxDeps = {
   api: PeerLaunchApi;
   /** PC どうしの封の鍵（サーバの Keyring）。 */
   ring: () => Promise<PeerKeyring>;
-  /** keybox を読み直して、新しい世代の鍵を手元に入れる。投げてよい（呼び手が受ける）。 */
+  /** keybox を読み直して、新しい世代の鍵をローカルに入れる。投げてよい（呼び手が受ける）。 */
   reread: () => Promise<void>;
   deviceId: string;
-  /** 会話を起こす（RunManager.start と同じ道）。 */
+  /** 会話を起動する（RunManager.start と同じ道）。 */
   start: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>;
   /** この PC に場所のある（未解決でない）プロジェクトか。 */
   hasProjectHere: (projectId: string) => boolean;
   /** この PC のそのエージェントのアカウントを名前で引く。無ければ null。 */
   accountByName: (agent: 'claude-code' | 'codex', name: string) => PeerAccount | null;
-  /** この PC でそのエージェントを起こせるか（入っていて、設定で有効）。 */
+  /** この PC でそのエージェントを起動できるか（入っていて、設定で有効）。 */
   hasAgent: (agent: PeerLaunchRequest['agent']) => boolean;
-  /** いま頼みを扱ってよいか（同期が動き、Worker の版が PEER_LAUNCH_MIN_WORKER_COMPAT に届いている）。偽なら claim せずに残す。 */
+  /** いま頼みを扱ってよいか（同期が動き、Worker の版が PEER_LAUNCH_MIN_WORKER_COMPAT に到着している）。偽なら claim せずに残す。 */
   canProcess: () => boolean;
   now: () => number;
-  /** 頼みで会話を起こせたときの受け手。記録の後、答えの前に 1 回だけ呼ぶ。投げても答えは送る。 */
+  /** 頼みで会話を起動できたときの受け手。記録の後、答えの前に 1 回だけ呼ぶ。投げても答えは送る。 */
   onStarted?: (e: PeerLaunchStarted) => void;
   /**
-   * send と stop の頼み（D16）の実行。対象が頼んだ側の起こした会話であることは、呼ぶ前に確かめてある。
+   * send と stop の頼み（D16）の実行。対象が頼んだ側の起動した会話であることは、呼ぶ前に確かめてある。
    * send は入力を入れる前に結果の印を付け、入れられなければ印を戻す。投げれば launch-failed で断る。省けば send と stop は断る。
    */
   control?: {
     send(sessionId: string, text: string): Promise<void>;
     stop(sessionId: string): Promise<void> | void;
-    /** Paused の会話を起こす（画面の「今すぐ試す」）。Paused でなければ投げる。起こすのは待たずに裏で走らせてよい。省けば wake は断る。 */
+    /** Paused の会話を再開する（画面の「今すぐ試す」）。Paused でなければ投げる。起動するのは待たずに裏で走らせてよい。省けば wake は断る。 */
     wake?(sessionId: string): Promise<void> | void;
   };
 };
 
-/** 頼みで起こした会話。from は頼んだ PC の ID、parentSessionId は頼んだ PC の会話。 */
+/** 頼みで起動した会話。from は頼んだ PC の ID、parentSessionId は頼んだ PC の会話。 */
 export type PeerLaunchStarted = { requestId: string; from: string; parentSessionId: string; sessionId: string; title: string; hasPrompt: boolean };
 
 const isCodexEffort = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9][a-z0-9_-]{0,23}$/.test(v);
@@ -117,13 +117,13 @@ function isMeaningful(r: PeerLaunchRequest): boolean {
 }
 
 /**
- * 別の PC からの起動の頼み（pull の応答の peerLaunches、呼び鈴の peer launch）を受け取って、この PC で会話を起こす。
+ * 別の PC からの起動の頼み（pull の応答の peerLaunches、常時接続の peer launch）を受け取って、この PC で会話を起動する。
  * スマホの MobileLaunchInbox（mobile/launchInbox.ts）と同じ順で、1 件の扱いは次のとおりである。
- * 手元の記録（peer_launches）にあれば何もしない、扱ってよくなければ何もしない、頼みが名乗る世代の鍵が無ければ（keybox を読み直しても）claim せずに残す、
+ * ローカルの記録（peer_launches）にあれば何もしない、扱ってよくなければ何もしない、頼みが名乗る世代の鍵が無ければ（keybox を読み直しても）claim せずに残す、
  * Worker で claim できなければ何もしない、開く（開けなければ bad-payload）、意味を検査する（bad-payload）、期限を見る（expired）、
- * 深さ（depth-exceeded）、プロジェクトの場所（project-missing）、エージェント（agent-missing）、アカウントとログイン（account-missing、account-logged-out）、起こす（launch-failed）、
+ * 深さ（depth-exceeded）、プロジェクトの場所（project-missing）、エージェント（agent-missing）、アカウントとログイン（account-missing、account-logged-out）、起動する（launch-failed）、
  * 結び付きを書く、記録する、答える、である。
- * 記録は答えより先に書く。答えを送れなくても、同じ頼みを二度起こさない（再起動をまたいでも）。送れなかった答えは resendAnswers が同じ封のまま送り直す。
+ * 記録は答えより先に書く。答えを送れなくても、同じ頼みを二度起動しない（再起動をまたいでも）。送れなかった答えは resendAnswers が同じ封のまま送り直す。
  * 承認（D8）は頼んだ PC の仕事なので、projectId と scratch はそのまま受ける。auto_approve と permission_mode もそのまま通す（D10）。
  * receive と resendAnswers は 1 本ずつ順に走らせる。
  */
@@ -158,7 +158,7 @@ export class PeerLaunchInbox {
     for (const r of rows) await this.sendAnswer(r.id, r.ok === 1, r.sealed_answer);
   }
 
-  /** 答えを 1 回送る。届いたか、409 でもう受け取れないなら answered にする。ほかの失敗は次の回に送り直す。 */
+  /** 答えを 1 回送る。到着したか、409 でもう受け取れないなら answered にする。ほかの失敗は次の回に送り直す。 */
   private async sendAnswer(id: string, ok: boolean, sealed: string): Promise<void> {
     try {
       await this.deps.api.answer(id, ok, sealed);
@@ -240,7 +240,7 @@ export class PeerLaunchInbox {
     if (sealed !== null) await this.sendAnswer(l.id, answer.ok, sealed);
   }
 
-  /** 起こした会話の親を、頼んだ PC の会話として残す（D17）。書けなくても起動は成功のまま。 */
+  /** 起動した会話の親を、頼んだ PC の会話として残す（D17）。書けなくても起動は成功のまま。 */
   private link(l: PeerLaunchIncoming, r: PeerLaunchRequest, sessionId: string): void {
     try {
       recordSpawn(this.deps.db, this.deps.deviceId, sessionId, r.parentSessionId, this.deps.now(), { parentDeviceId: l.from });
@@ -262,7 +262,7 @@ export class PeerLaunchInbox {
     if (!isMeaningful(r)) return fail('bad-payload');
     if (r.createdAt < this.deps.now() - PEER_LAUNCH_TTL_MS - PEER_CLOCK_SLACK_MS) return fail('expired');
     if (r.op === 'send' || r.op === 'stop' || r.op === 'wake') return this.control(r, l.from, fail);
-    // 深さは 1 まで（D11）。頼んだ会話が、さらに別の PC から起こされたものなら断る。頼みの申告と、同期で届いた結び付きのどちらでも見る。
+    // 深さは 1 まで（D11）。頼んだ会話が、さらに別の PC から起動されたものなら断る。頼みの申告と、同期で到着した結び付きのどちらでも見る。
     if (r.spawnedRemotely === true || isSpawnedFromOtherDevice(this.deps.db, l.from, r.parentSessionId)) return fail('depth-exceeded');
     if (!r.scratch && !this.deps.hasProjectHere(r.projectId!)) return fail('project-missing');
     if (!this.deps.hasAgent(r.agent)) return fail('agent-missing');
@@ -298,11 +298,11 @@ export class PeerLaunchInbox {
     } catch (e) {
       return fail('launch-failed', clampText(e instanceof Error ? e.message : String(e)) ?? undefined);
     }
-    // 静かな会話として頼まれたら、起こした会話をミュートする。書けなくても起動は済んでいるので、started と答える。
+    // 静かな会話として頼まれたら、起動した会話をミュートする。書けなくても起動は済んでいるので、started と答える。
     if (r.silent === true) {
       try { setSessionMuted(this.deps.db, this.deps.deviceId, res.sessionId, true); } catch (e) { console.error('[peer] could not mute the launched session', e instanceof Error ? e.constructor.name : typeof e); }
     }
-    // 起こした後は、題が読めなくても started と答える（会話は動いている）。
+    // 起動した後は、題が読めなくても started と答える（会話は動いている）。
     let title: string;
     try { title = this.titleOf(res.sessionId, r.prompt); } catch { title = firstLine(r.prompt); }
     return { ok: true, sessionId: res.sessionId, title };
@@ -310,16 +310,16 @@ export class PeerLaunchInbox {
 
   /**
    * send と stop（D16）。対象は、この PC にあり、結び付きの親が頼んだ PC と頼んだ会話である会話に限る。
-   * 結び付きが閉じた後（終わりを返した後）でも、切り離されるまでは起こした相手のままである。
+   * 結び付きが閉じた後（終わりを返した後）でも、切り離されるまでは起動した会話のままである。
    */
   private async control(r: PeerLaunchRequest, from: string, fail: (reason: PeerLaunchRefusal, detail?: string) => PeerLaunchAnswer): Promise<PeerLaunchAnswer> {
     const target = r.targetSessionId!;
     // 人が画面から頼んだ停止（親の会話が空）は、結び付きを問わない。人が別の PC への起動を承認なしに頼めるのと同じ扱いである（D8）。
-    // それ以外（会話が頼んだ send と stop）は、その会話が起こした会話にだけ効く（D16）。
+    // それ以外（会話が頼んだ send と stop）は、その会話が起動した会話にだけ効く（D16）。
     const fromScreen = r.parentSessionId === '' && (r.op === 'stop' || r.op === 'wake');
     const link = fromScreen ? null : getSpawn(this.deps.db, this.deps.deviceId, target);
     if (!fromScreen && (!link || link.childDeviceId !== this.deps.deviceId || link.parentDeviceId !== from || link.parentId !== r.parentSessionId)) return fail('not-spawned-by-caller');
-    // wake は画面の頼みだけで、呼ぶ側が 20 秒で手元に切り替える。古い頼みを受けると二重に起きるので、鮮度を見る。
+    // wake は画面の頼みだけで、呼ぶ側が 20 秒でローカルに切り替える。古い頼みを受けると二重に起きるので、鮮度を見る。
     if (r.op === 'wake' && (!fromScreen || r.createdAt < this.deps.now() - PEER_WAKE_FRESH_MS)) return fail(fromScreen ? 'expired' : 'bad-payload');
     const c = this.deps.control;
     if (!c || (r.op === 'wake' && !c.wake)) return fail('launch-failed', 'unsupported');

@@ -91,7 +91,7 @@ button.gitf-row:hover { background: var(--surface-2); }
 .git-rail-2 { font-size: var(--fs-xs); margin-left: calc(14px + var(--u) * 1.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-rail-note { display: flex; align-items: flex-start; gap: var(--u); font-size: var(--fs-xs); line-height: 1.5; }
 .git-rail-note > .icon { flex: none; width: 13px; height: 13px; margin-top: 2px; }
-/* 持ち主の違いで git が断ったときの案内（セッションの (i) と、プロジェクトの「ブランチと worktree」）。 */
+/* 所有者の違いで git が断ったときの案内（セッションの (i) と、プロジェクトの「ブランチと worktree」）。 */
 .git-unsafe { display: grid; gap: calc(var(--u) * 1.5); margin-top: calc(var(--u) * 2); }
 .rail-body .git-unsafe { margin-top: 0; }
 .git-unsafe-note { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-2); white-space: normal; }

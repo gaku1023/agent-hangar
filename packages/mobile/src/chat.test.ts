@@ -115,7 +115,7 @@ describe('applyChatState', () => {
     expect(s.status).toBe('idle');
   });
 
-  it('truncated なら手元を捨てて差し替える', () => {
+  it('truncated ならローカルを捨てて差し替える', () => {
     let s = applyChatState(emptyChat(), { sessionId: 's', status: 'busy', items: [user('a', '1')], queued: [], cursor: 'a', truncated: false });
     s = applyChatState(s, { sessionId: 's', status: 'busy', items: [as('z', 'new')], queued: [], cursor: 'z', truncated: true });
     expect(s.items.map((i) => i.uuid)).toEqual(['z']);

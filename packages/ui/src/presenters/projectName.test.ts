@@ -11,7 +11,7 @@ import { presentSessionList } from './sessions.ts';
 import { presentSettings } from './settings.ts';
 import { parseQuery } from '../lib/searchTokens.ts';
 import { sessionDto } from '../test/sessionDto.ts';
-// 前の版が DB に付けた名前（旧称）。表示がこれを出さないことを見るための見本で、文字コードで書く（noScratchWord.test.ts）。
+// 前の版が DB に付けた名前（旧称）。表示がこれを出さないことを見るためのサンプルで、文字コードで書く（noScratchWord.test.ts）。
 const LEGACY = '\u30b9\u30af\u30e9\u30c3\u30c1';
 
 

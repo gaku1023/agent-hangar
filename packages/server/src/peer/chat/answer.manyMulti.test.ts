@@ -28,7 +28,7 @@ const rows = (labels: string[], checked: boolean[], cursor: number, other: strin
 
 const RULE = '─'.repeat(120);
 
-/** 実機の動きを写した偽の Claude Code。1 タブ目は果物（複数選択）、2 タブ目は色（複数選択）。 */
+/** 実機の動きを再現した偽の Claude Code。1 タブ目は果物（複数選択）、2 タブ目は色（複数選択）。 */
 class FakeManyMulti implements AnswerPane {
   events: string[] = [];
   tab: 1 | 2 | 3 | 0 = 1;
@@ -145,7 +145,7 @@ describe('answerAsk: タブの中の複数選択に答える', () => {
     expect(r.pane.tab).toBe(0);
   });
 
-  it('手元で付けた箱は、選ばれていなければ外し、選ばれていれば打たない', async () => {
+  it('この PC で付けた箱は、選ばれていなければ外し、選ばれていれば打たない', async () => {
     const r = rig();
     r.pane.checked[0]![0] = true; // りんご
     r.pane.checked[0]![1] = true; // みかん
@@ -154,7 +154,7 @@ describe('answerAsk: タブの中の複数選択に答える', () => {
     expect(r.pane.events.slice(0, 2)).toEqual(['text:1', 'text:3']);
   });
 
-  it('カーソルが手元で動いていても、そこから数えて Next に着く', async () => {
+  it('カーソルがこの PC で動いていても、そこから数えて Next に着く', async () => {
     const r = rig();
     r.pane.cursor = 3;
     expect(await r.answerAsk('run', ASK1, ['1'])).toEqual({ ok: true, label: 'りんご' });
@@ -162,7 +162,7 @@ describe('answerAsk: タブの中の複数選択に答える', () => {
     expect(r.pane.tab).toBe(2);
   });
 
-  it('自由入力の行に手元の文字が入っていると、打たずに断る', async () => {
+  it('自由入力の行にこの PC の文字が入っていると、打たずに断る', async () => {
     const r = rig();
     r.pane.typed[0] = 'なし';
     r.pane.checked[0]![3] = true;

@@ -7,7 +7,7 @@
 .split-h { display: grid; height: 100%; min-height: 0; transition: grid-template-columns var(--dur) var(--ease-out); }
 /* 掴んでいる間は transition を切る。
    実測（Chrome、幅 1000px、0.5 から 0.3 へ）では、transition があると 21ms で 418px、73ms で 317px と遅れ、
-   目的の 298px に届くのは 154ms 後だった。transition なしでは 21ms の時点で 298px である。 */
+   目的の 298px に到着するのは 154ms 後だった。transition なしでは 21ms の時点で 298px である。 */
 .split-h[data-dragging='true'] { transition: none; }
 /* 枠は外側の光（端末の枠線の灯）を切らないように overflow を見せたままにする。はみ出す中身は、中の .term-pane が自分で切る。 */
 .split-pane { min-width: 0; min-height: 0; overflow: visible; display: flex; flex-direction: column; }

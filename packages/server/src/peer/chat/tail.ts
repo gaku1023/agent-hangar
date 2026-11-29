@@ -26,12 +26,12 @@ export { PEER_CHAT_INDEX_READ_MAX_EVENTS, PEER_CHAT_TAIL_READ_MAX_BYTES, dbTrans
  * 元の PC が長いポーリングで呼び、見る側の PC へ封をして返す。
  *
  * jsonl の読み方は provider/claude-code/transcript/normalize.ts の normalizeRecord に任せ、ここで新しい読み手は作らない。
- * ここがするのは、行の uuid を振ること、道具の呼び出しと結果を 1 項目にすること、見せないものを落とすこと、大きさを収めることの 4 つである。
+ * ここがするのは、行の uuid を振ること、ツールの呼び出しと結果を 1 項目にすること、見せないものを落とすこと、大きさを収めることの 4 つである。
  *
  * 見せるもの。
  * 利用者の文（user）を見せる。作業中に打って積んだ指示（queued_command）も含む。
  * Claude の返事の本文（assistant）を見せる。
- * 道具の呼び出しと結果（tool）を見せる。名前と主な引数の 1 行の要約と、成否だけを持つ。
+ * ツールの呼び出しと結果（tool）を見せる。名前と主な引数の 1 行の要約と、成否だけを持つ。
  * 出ている許可と質問（permission、question）を見せる。トランスクリプトには出ないので、呼び出し側が渡す（PeerPendingAsk）。
  *
  * 思考（thinking）の本文があるものは、返答と同じ流れに thinking の項目として出す（上限は返答と同じ）。本文が空のもの（署名だけ）は出さない。
@@ -45,8 +45,8 @@ export { PEER_CHAT_INDEX_READ_MAX_EVENTS, PEER_CHAT_TAIL_READ_MAX_BYTES, dbTrans
  * 確認を受け取った見る側が after にそれを渡すと、確認を繰り返さず、その前の項目の続きから返す。
  * 確認が消えた後も、@ask: より前の部分で位置が分かるので、続きの項目を取り落とさない。
  *
- * 道具の途中。
- * 結果がまだ来ない道具の呼び出しは、成否が決まらないので、その呼び出しとその後ろの項目を出さない（結果が届いたら出る）。
+ * ツールの途中。
+ * 結果がまだ来ないツールの呼び出しは、成否が決まらないので、その呼び出しとその後ろの項目を出さない（結果が到着したら出る）。
  * 結果が来ないまま利用者の発言（user の行）が続いた呼び出しは、中断されたものとして ok: false で出す。
  *
  * 読み直しの省き。
@@ -79,7 +79,7 @@ export const PEER_CHAT_TAIL_DEFAULT_LIMIT = 200;
 export type PeerPendingAsk = {
   kind: 'permission' | 'question';
   tool?: string;
-  /** 許可のとき、命令やファイルの経路など、道具の入力の文字列。画面の確認と突き合わせる。 */
+  /** 許可のとき、命令やファイルの経路など、ツールの入力の文字列。画面の確認と突き合わせる。 */
   input?: string;
   /** 許可の説明（PermissionAskDto.description）。 */
   description?: string | null;
@@ -124,13 +124,13 @@ export type TailResult = { items: PeerChatItem[]; cursor: string | null; truncat
 /**
  * 確認の askId。
  * sha256(JSON [kind, 拠り所, tool, 本文]) の先頭 24 桁（16 進）である。
- * 拠り所は、結果の来ていない道具の呼び出しのうち、ask.tool と名前が合う一番新しいものの tool_use の id（toolu_…）。
+ * 拠り所は、結果の来ていないツールの呼び出しのうち、ask.tool と名前が合う一番新しいものの tool_use の id（toolu_…）。
  * 本文は、許可なら input、質問なら問いの文。
  * 選択肢、説明、multi、allowText は含めない（画面から取った値の揺れで askId が変わらないようにする）。
  * 同じ許可なら何度呼んでも同じになる。
  * 命令が違えば変わり、同じ命令でも呼び出しが別（2 回目の確認）なら変わる。
- * 許可が出ている間にほかの行が増えても、道具の呼び出しは変わらないので、askId も変わらない。
- * 本文がまだ書かれる前（hook が先に届いた）は拠り所が無く '' になる。そのときの askId は、呼び出しが載った後に一度だけ変わる。
+ * 許可が出ている間にほかの行が増えても、ツールの呼び出しは変わらないので、askId も変わらない。
+ * 本文がまだ書かれる前（hook が先に到着した）は拠り所が無く '' になる。そのときの askId は、呼び出しが載った後に一度だけ変わる。
  * 問いが複数ある質問は、今のタブ（番号と、確認のタブか）も入れる。
  * 呼び出しは同じでも、タブが進めば別の確認になり、答えた askId の記録とぶつからない。
  * 問いが 1 つの確認は入れない（askId は今までと同じ）。
@@ -213,7 +213,7 @@ export function transcriptPosition(sessionId: string, uuid: string, deps: TailDe
 /**
  * transcript の項目（確認を除く）で、from の後ろから to までが、返答の文（assistant）だけか。
  * どちらかが見つからないか、to が from より前なら false。
- * 確認を呼ぶ前の一言が tool_use より先に載ると、確認の直前の項目がずれる。その間に道具や発言が無ければ、同じ確認の言い換えと見てよい。
+ * 確認を呼ぶ前の一言が tool_use より先に載ると、確認の直前の項目がずれる。その間にツールや発言が無ければ、同じ確認の言い換えと見てよい。
  */
 export function onlyRepliesBetween(sessionId: string, from: string, to: string, deps: TailDeps): boolean {
   return onlyRepliesIn(settle(scanOf(sessionId, deps)).items, from, to);

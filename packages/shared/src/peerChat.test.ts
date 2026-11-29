@@ -81,7 +81,7 @@ const state: PeerChatState = {
   truncated: false,
 };
 
-describe('互換の版と呼び鈴の種類', () => {
+describe('互換の版と常時接続の種類', () => {
   it('互換の版は 13。会話の問い合わせは t が chat の枠で運ぶので、t が peer の知らせの種類には chat が無い', () => {
     expect(COMPAT_VERSION).toBe(13);
     expect(PEER_BELL_KINDS).not.toContain('chat');
@@ -263,7 +263,7 @@ describe('答えの封', () => {
     for (const r of replies) expect(await openPeerChatReply(ring, route, await sealPeerChatReply(ring, route, r)), JSON.stringify(r)).toEqual(r);
   });
 
-  it('older、turns、turnCount の形が違う答えは断り、無い欄（古い相手）はそのまま読める', () => {
+  it('older、turns、turnCount の形が違う答えは断り、無い欄（古い接続先）はそのまま読める', () => {
     expect(shared.parsePeerChatReply({ ok: true, older: { items: [], more: 'x' } })).toBeNull();
     expect(shared.parsePeerChatReply({ ok: true, older: { items: [{ uuid: 1 }], more: false } })).toBeNull();
     expect(shared.parsePeerChatReply({ ok: true, turns: { rows: [{ uuid: 'a', at: 1, text: 't' }], total: 1, more: false } })).toBeNull();
@@ -285,7 +285,7 @@ describe('答えの封', () => {
     const withAsk = (over: Record<string, unknown>) => ({ ok: true as const, state: { ...state, items: [{ ...state.items[2]!, ask: { ...state.items[2]!.ask!, ...over } }] } });
     const marked = withAsk({ answerable: false });
     expect(await openPeerChatReply(ring, route, await sealPeerChatReply(ring, route, marked as PeerChatReply))).toEqual(marked);
-    // 印の無い確認（古い相手）は、印の欄を持たないまま読める。
+    // 印の無い確認（古い接続先）は、印の欄を持たないまま読める。
     const plain = shared.parsePeerChatReply(withAsk({}))!;
     expect(plain).toEqual(withAsk({}));
     expect('answerable' in (plain as { state: PeerChatState }).state.items[0]!.ask!).toBe(false);
@@ -338,7 +338,7 @@ describe('peerChatAcceptOf', () => {
 
 describe('PeerChatState.gone', () => {
   const base = { sessionId: 's', status: 'idle', items: [], queued: [], cursor: null, truncated: false };
-  it('渡せずに消えた預かりを答えの形検査が残す。形の違う gone は答え全体を断る', () => {
+  it('渡せずに消えた保留を答えの形検査が残す。形の違う gone は答え全体を断る', () => {
     const ok = shared.parsePeerChatReply({ ok: true, state: { ...base, gone: [{ queueId: 'q1', reason: 'queue-expired', extra: 1 }] } });
     expect(ok).toEqual({ ok: true, state: { ...base, gone: [{ queueId: 'q1', reason: 'queue-expired' }] } });
     expect(shared.parsePeerChatReply({ ok: true, state: { ...base, gone: [{ queueId: 'q1', reason: 'nope' }] } })).toBeNull();

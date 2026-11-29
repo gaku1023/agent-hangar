@@ -28,7 +28,7 @@ describe('ツールの行（T1、K1）', () => {
     expect(container.querySelector('.badge')?.getAttribute('data-k')).toBe('fail');
     expect(container.querySelector('.tool')?.getAttribute('data-failed')).toBe('true');
   });
-  it('行を押すと中身を開き、もう一度押すと畳む', () => {
+  it('行を押すと中身を開き、もう一度押すと折りたたむ', () => {
     const { container } = draw(toolItem(0, 'Bash', { command: 'npm test' }, { text: 'PASS', isError: false }));
     const row = screen.getByRole('button', { expanded: false });
     expect(container.querySelector('.bash')).toBeNull();
@@ -96,7 +96,7 @@ describe('ツールの中身', () => {
   });
 });
 
-describe('長い中身の畳み（F1）', () => {
+describe('長い中身の折りたたみ（F1）', () => {
   it('出力は 12 行で切って下端をぼかし、「全文を表示（残り N 行）」で開き、「畳む」で戻す', () => {
     const { container } = draw(toolItem(0, 'Bash', { command: 'npm test' }, { text: lines(40), isError: false }));
     fireEvent.click(container.querySelector('.trow')!);

@@ -8,13 +8,13 @@ import { promptYesNo, type Ask } from './statusline.ts';
 
 /**
  * hangar config apply と hangar config restore。
- * 設定の同期で他の PC から届いた項目を、項目の対象ごとの入れ物（`~/.claude`、`$CODEX_HOME`、opencode の設定、`~/.agents/skills`）へ書く、あるいは控えの世代へ戻す。サーバは書かない（全体計画の D9）。
+ * 設定の同期で他の PC から受信した項目を、項目の対象ごとの入れ物（`~/.claude`、`$CODEX_HOME`、opencode の設定、`~/.agents/skills`）へ書く、あるいは控えの世代へ戻す。サーバは書かない（全体計画の D9）。
  * 書く処理の本体は server の sync/config/apply.ts で、ここは確認の出し方と、結果の見せ方だけを持つ。
  * Rust 側の命令（apps/desktop）も、ネイティブの確認を出したあとで、この命令の --yes --json を走らせる。
  */
 
 type Common = {
-  /** hangar の置き場。試験は一時のディレクトリを渡す。 */
+  /** hangar のディレクトリ。試験は一時のディレクトリを渡す。 */
   home?: string;
   /** 書き込む `~/.claude`。省くと、設定の claudeDir。 */
   claudeDir?: string;
@@ -39,7 +39,7 @@ export type ConfigApplyOpts = Common & {
   plan?: boolean;
   /** 確認した指示書の作成時刻（見立ての createdAt）。違う指示書に替わっていたら書かない。Rust 側が使う。 */
   order?: number;
-  /** 承認ダイアログで見せた書く先の指紋（見立ての fingerprint）。見せた後に手元が変わっていたら書かない。Rust 側が使う。 */
+  /** 承認ダイアログで見せた書く先の指紋（見立ての fingerprint）。見せた後にローカルが変わっていたら書かない。Rust 側が使う。 */
   expect?: string;
 };
 
@@ -54,7 +54,7 @@ export type ConfigRestoreOpts = Common & {
   history?: number;
   /** `--history` の行のうち、戻す 1 項目の id。 */
   item?: string;
-  /** 承認ダイアログで見せた書く先の指紋。見せた後に手元が変わっていたら戻さない。Rust 側が使う。 */
+  /** 承認ダイアログで見せた書く先の指紋。見せた後にローカルが変わっていたら戻さない。Rust 側が使う。 */
   expect?: string;
 };
 

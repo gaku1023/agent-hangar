@@ -27,7 +27,7 @@ const en = { language: 'en' } as unknown as SettingsDto;
  * 説明の数は「あと空ける量」の 1 つだけにする（2.4 + 5 − 6 = 1.4 GB）。
  */
 const DISK_TITLE_JA = '空き容量が不足しているため、会話 3 件の取得を中断しました';
-const DISK_DETAIL_JA = 'ディスクの空きをあと 1.4 GB 増やすと、残りの会話をすべて取得できます。空きができしだい、自動で再開します。';
+const DISK_DETAIL_JA = 'ディスクの空き容量をさらに 1.4 GB 増やすと、残りの会話をすべて取得できます。空き容量が確保でき次第、自動で再開します。';
 
 describe('presentNotices：事実から行を組む', () => {
   it('どの事実も無ければ行は無く、未読も 0 である', () => {
@@ -39,7 +39,7 @@ describe('presentNotices：事実から行を組む', () => {
     for (const s of [sync({ state: 'off', url: null }), sync(), sync({ state: 'pushing' }), sync({ state: 'pulling' })]) {
       expect(presentNotices(initialState(), storeOf({ sync: s }), NOW).rows, s.state).toEqual([]);
     }
-    // 状態がまだ届いていない間も作らない。
+    // 状態がまだ到着していない間も作らない。
     expect(presentNotices(initialState(), storeOf({ sync: null }), NOW).rows).toEqual([]);
   });
 
@@ -89,12 +89,12 @@ describe('presentNotices：事実から行を組む', () => {
     expect(row!.action).toEqual({ label: '詳細を開く', send: { type: 'nav.go', to: { name: 'settings' } } });
   });
 
-  it('互換の中身（GET /api/compat）が届いたら、件数は中身にそろえ、最後に見た時刻を添える', () => {
+  it('互換の中身（GET /api/compat）が到着したら、件数は中身にそろえ、最後に見た時刻を添える', () => {
     const [row] = presentNotices(initialState(), storeOf({ readiness: compatSummary(1), compat: drift(3) }), NOW).rows;
     expect(row).toMatchObject({ key: 'compat|2.4.2|3 change', detail: 'Claude Code 2.4.2：変更点 3 件', when: '12 分前' });
   });
 
-  it('手元の版が読めないときは「版は不明」と言う', () => {
+  it('ローカルの版が読めないときは「版は不明」と言う', () => {
     const [row] = presentNotices(initialState(), storeOf({ readiness: compatSummary(2, null) }), NOW).rows;
     expect(row).toMatchObject({ key: 'compat|unknown|2 change', detail: 'Claude Code：変更点 2 件（インストール済みのバージョンは不明）' });
   });
@@ -122,8 +122,8 @@ describe('presentNotices：事実から行を組む', () => {
     }
   });
 
-  // 本文を降ろせなかったときの error のトーストは、サーバから外した（PR 29）。事実は同期の状態の skipped に残るので、ベルの行にする。
-  it('降ろせなかった本文（諦めた項目）があれば、同期の状態とは別の赤の行にして、最初の理由を添える', () => {
+  // 本文をダウンロードできなかったときの error のトーストは、サーバから外した（PR 29）。事実は同期の状態の skipped に残るので、ベルの行にする。
+  it('ダウンロードできなかった本文（諦めた項目）があれば、同期の状態とは別の赤の行にして、最初の理由を添える', () => {
     const skipped = [{ key: 'transcripts/mini/u1.jsonl.gz', attempts: 3, message: '復号できません' }, { key: 'transcripts/mini/u2.jsonl.gz', attempts: 3, message: '壊れています' }];
     const rows = presentNotices(initialState(), storeOf({ sync: sync({ skipped }) }), NOW).rows;
     expect(rows).toHaveLength(1);
@@ -168,7 +168,7 @@ describe('presentNotices：事実から行を組む', () => {
     expect(row!.action).toEqual({ label: '送信しなかった項目を開く', send: { type: 'nav.go', to: { name: 'settings', at: 'unsent' } } });
   });
 
-  it('送らなかった項目が 0 件、設定の同期が切、まだ届いていない（古いサーバ）なら行にしない', () => {
+  it('送らなかった項目が 0 件、設定の同期が切、まだ到着していない（古いサーバ）なら行にしない', () => {
     for (const c of [cfgSync(), cfgSync({ enabled: false, unsent: 2 }), null]) {
       expect(presentNotices(initialState(), storeOf({ configSync: c }), NOW).rows, String(c?.unsent)).toEqual([]);
     }

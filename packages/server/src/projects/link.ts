@@ -59,7 +59,7 @@ export type PlacelessProject = ProjectRef & { remote: string | null; deviceName:
 
 /**
  * この PC に場所の無い（場所の行が無いか、見つからない）プロジェクト。
- * 消したもの、クイックセッション、アーカイブは入れない。アーカイブは、使わないと決めたものを黙って起こさないためである。
+ * 消したもの、クイックセッション、アーカイブは入れない。アーカイブは、使わないと決めたものを黙って起動しないためである。
  * 並びは、新しく書かれた順である。
  */
 export function placelessProjects(db: Db, deviceId: string): PlacelessProject[] {

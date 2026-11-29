@@ -26,7 +26,7 @@ describe('statusline の payload のアカウント', () => {
     expect(of(UUID)).toBe('a1');
   });
 
-  it('hangar の外で起こしたセッションと、セッションの分からない payload は、最初のアカウントとして数える', () => {
+  it('hangar の外で起動したセッションと、セッションの分からない payload は、最初のアカウントとして数える', () => {
     expect(of(UUID)).toBe(PRIMARY_ACCOUNT_ID);
     expect(of(null)).toBe(PRIMARY_ACCOUNT_ID);
     expect(of('99999999-9999-4999-8999-999999999999')).toBe(PRIMARY_ACCOUNT_ID);
@@ -43,20 +43,20 @@ describe('statusline の payload のアカウント', () => {
     expect(of(UUID)).toBe(PRIMARY_ACCOUNT_ID);
   });
 
-  describe('statusline が送った設定の置き場', () => {
-    it('置き場が登録したアカウントのものなら、run より置き場を採る（hangar の会話の中で起こした子の claude）', () => {
+  describe('statusline が送った設定のディレクトリ', () => {
+    it('ディレクトリが登録したアカウントのものなら、run よりディレクトリを採る（hangar の会話の中で起動した子の claude）', () => {
       run('r1', 10, 'a1');
       expect(ofDir(UUID, '/home/u/.claude-univ')).toBe('a2');
       expect(ofDir('99999999-9999-4999-8999-999999999999', '/home/u/.claude-univ')).toBe('a2');
     });
 
-    it('CLAUDE_CONFIG_DIR が空なら、最初のアカウントの置き場とみなす', () => {
+    it('CLAUDE_CONFIG_DIR が空なら、最初のアカウントのディレクトリとみなす', () => {
       run('r1', 10, 'a1');
       expect(ofDir(UUID, '')).toBe(PRIMARY_ACCOUNT_ID);
       expect(ofDir(UUID, null)).toBe(PRIMARY_ACCOUNT_ID);
     });
 
-    it('どのアカウントにも当たらない置き場と、送らない古いスニペットは、run から引く', () => {
+    it('どのアカウントにも当たらないディレクトリと、送らない古いスニペットは、run から引く', () => {
       run('r1', 10, 'a1');
       expect(ofDir(UUID, '/elsewhere')).toBe('a1');
       expect(ofDir(UUID, undefined)).toBe('a1');

@@ -6,7 +6,7 @@ import { MAC_DRAFT, MAC_GHOST, SYNTHETIC_FAINT_CHIP, WIN_CHIP_IMAGE, WIN_CHIP_PA
 
 const RULE = '─'.repeat(40);
 
-describe('inputEmptyFromCapture（実機の capture-pane -pe の見本）', () => {
+describe('inputEmptyFromCapture（実機の capture-pane -pe のサンプル）', () => {
   it('何も打っていない箱は空', () => {
     expect(inputEmptyFromCapture(WIN_EMPTY_AFTER_TURN)).toBe(true);
   });
@@ -113,7 +113,7 @@ describe('inputReadyFromCapture（hangar の知らせを打ってよい画面か
 });
 
 describe('inputEmptyFor と inputReadyFor（provider で分ける）', () => {
-  it('Claude の見本は claude-code で空、codex と opencode の読み手では空と言わない', () => {
+  it('Claude のサンプルは claude-code で空、codex と opencode の読み手では空と言わない', () => {
     expect(inputEmptyFor('claude-code', WIN_EMPTY_AFTER_TURN)).toBe(true);
     expect(inputEmptyFor('codex', WIN_EMPTY_AFTER_TURN)).toBe(false);
     expect(inputEmptyFor('opencode', WIN_EMPTY_AFTER_TURN)).toBe(false);

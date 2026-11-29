@@ -14,7 +14,7 @@ export type PastSession = {
   turns: [string, [string, Record<string, unknown>, string][], string][];
 };
 
-/** 生きた会話の台本の 1 行。形は fake-claude.mjs が読む。gate は撮影側の合図を待つ行。 */
+/** 生きた会話のスクリプトの 1 行。形は fake-claude.mjs が読む。gate は撮影側の合図を待つ行。 */
 export type LiveStep = {
   gate?: string;
   /** 端末に打たれた 1 行（Enter まで）を待って、発言として記録する。 */
@@ -33,7 +33,7 @@ export type LiveStep = {
   final?: boolean;
   /** 許可の問いを出し、1 か Enter（許可）・2（そのまま許可）・3（断る）が打たれるまで waiting で止まる。hangar へは PermissionRequest の hook と同じ本文を送る。 */
   ask?: { tool: string; input: string; description?: string; question?: string; always?: string };
-  /** hangar の MCP の道具を呼ぶ。args の '@todo:<文言>' は、その文言の TODO の id になる。 */
+  /** hangar の MCP のツールを呼ぶ。args の '@todo:<文言>' は、その文言の TODO の id になる。 */
   mcp?: { tool: string; args?: Record<string, unknown> };
 };
 export type LiveScript = { project: string; name: string; steps: LiveStep[]; /** 今の context の量（トークン）。輪と数の色を見せたい会話だけ指す。 */ context?: number };
@@ -45,13 +45,13 @@ export type ApiMock = {
   status?: number;
 };
 
-/** setup(seed) で受け取る、見本のデータの差し込み口。 */
+/** setup(seed) で受け取る、サンプルのデータの差し込み口。 */
 export type Seed = {
-  /** 見本のプロジェクトを足す（dir はワークスペース直下のフォルダ名）。 */
+  /** サンプルのプロジェクトを足す（dir はワークスペース直下のフォルダ名）。 */
   project(p: Project): void;
   /** 過去の会話を足す。title は全場面で重ならない名前にする。 */
   past(s: PastSession): void;
-  /** 生きた会話を足す。key は shoot で ctx.live[key]。name は偽の claude が台本を選ぶ鍵なので、全場面で重ならない名前にする。 */
+  /** 生きた会話を足す。key は shoot で ctx.live[key]。name は偽の claude がスクリプトを選ぶ鍵なので、全場面で重ならない名前にする。 */
   live(key: string, script: LiveScript): void;
   /** この場面のページで API の応答を差し替える。 */
   mock(m: ApiMock): void;
@@ -109,7 +109,7 @@ export type Scene = {
    * 変わると `--stale` がこの場面を古いと言う。styles、primitives、ヘッダー、サイドバーなど全場面に効くものは stale.ts の COMMON_WATCH にあるので書かない。
    */
   watch: string[];
-  /** 見本のデータを足す。場面ごとに環境を作り直し、共通の見本にこの分だけを足す。 */
+  /** サンプルのデータを足す。場面ごとに環境を作り直し、共通のサンプルにこの分だけを足す。 */
   setup?(seed: Seed): void;
   shoot(ctx: ShootCtx): Promise<void>;
 };

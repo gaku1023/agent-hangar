@@ -54,7 +54,7 @@ export function usePaneHeaderDrag(pane: PaneId, name: string): { onPointerDown: 
     const cancel = (ev: PointerEvent) => { if (ev.pointerId === id) end(); };
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape') return;
-      // ダイアログや画面の Esc へは届かせない（取り消したのと同じ打鍵で、別のものを閉じないため）。
+      // ダイアログや画面の Esc へは渡さない（取り消したのと同じ打鍵で、別のものを閉じないため）。
       if (active) { ev.preventDefault(); ev.stopImmediatePropagation(); }
       end();
     };

@@ -6,7 +6,7 @@ describe('defaultPeerPick（ダイアログを開いたときに選んでおく 
   const win = peer({ id: 'win', name: 'Win', projects: ['p1', 'away'] });
   const mac = peer({ id: 'mac2', name: 'Mac2', projects: ['away'] });
   const base = { peers: [win, mac], projectId: 'p1' as string | null, scratch: false, here: true, sessionDevice: null as string | null, projectDevices: [] as (string | null)[] };
-  it('手元にあり、会話もこの PC なら、この PC（null）', () => {
+  it('ローカルにあり、会話もこの PC なら、この PC（null）', () => {
     expect(defaultPeerPick(base)).toBeNull();
   });
   it('会話が別の PC のものなら、その PC', () => {
@@ -15,19 +15,19 @@ describe('defaultPeerPick（ダイアログを開いたときに選んでおく 
   it('クイックセッションの会話でも、会話の PC', () => {
     expect(defaultPeerPick({ ...base, projectId: null, scratch: true, sessionDevice: 'mac2' })).toBe('mac2');
   });
-  it('会話の PC が頼めない、またはプロジェクトの置き場が無ければ、この PC', () => {
+  it('会話の PC が頼めない、またはプロジェクトのディレクトリが無ければ、この PC', () => {
     expect(defaultPeerPick({ ...base, peers: [{ ...win, state: 'offline' }, mac], sessionDevice: 'win' })).toBeNull();
     expect(defaultPeerPick({ ...base, sessionDevice: 'mac2' })).toBeNull();
     expect(defaultPeerPick({ ...base, sessionDevice: 'gone' })).toBeNull();
   });
-  it('手元に無いプロジェクトは、置き場のある PC。会話の PC を先に、次にプロジェクトで最後に使った PC、無ければ一覧の順', () => {
+  it('ローカルに無いプロジェクトは、ディレクトリのある PC。会話の PC を先に、次にプロジェクトで最後に使った PC、無ければ一覧の順', () => {
     const away = { ...base, projectId: 'away', here: false };
     expect(defaultPeerPick(away)).toBe('win');
     expect(defaultPeerPick({ ...away, sessionDevice: 'mac2' })).toBe('mac2');
     expect(defaultPeerPick({ ...away, projectDevices: [null, 'mac2', 'win'] })).toBe('mac2');
     expect(defaultPeerPick({ ...away, sessionDevice: 'win', projectDevices: ['mac2'] })).toBe('win');
   });
-  it('手元に無いプロジェクトで、置き場のある PC がどれも頼めなければ、この PC', () => {
+  it('ローカルに無いプロジェクトで、ディレクトリのある PC がどれも頼めなければ、この PC', () => {
     expect(defaultPeerPick({ ...base, projectId: 'away', here: false, peers: [{ ...win, state: 'worker-outdated' }, { ...mac, state: 'offline' }] })).toBeNull();
     expect(defaultPeerPick({ ...base, projectId: 'nowhere', here: false })).toBeNull();
   });
@@ -49,7 +49,7 @@ describe('peerMark（PC の印）', () => {
 });
 
 describe('peerProjectState と peerAgentState', () => {
-  it('置き場のあるプロジェクトだけ ok。クイックセッション（null）は常に ok', () => {
+  it('ディレクトリのあるプロジェクトだけ ok。クイックセッション（null）は常に ok', () => {
     expect(peerProjectState(peer(), 'p1')).toBe('ok');
     expect(peerProjectState(peer(), 'p2')).toBe('missing');
     expect(peerProjectState(peer(), null)).toBe('ok');
@@ -63,7 +63,7 @@ describe('peerProjectState と peerAgentState', () => {
 describe('peerAccountOptions（選べるものを先に、選べないものを末尾に集める）', () => {
   const local = [{ name: 'Main', id: 'a1' }, { name: 'Work', id: 'a2' }];
   const rows = (agent: string, l = local): PeerAccountRow[] => peerAccountOptions(peer(), agent, l);
-  it('この PC のアカウントと相手のアカウントを名前で合わせ、相手に無いものは missing、ログアウトは loggedOut', () => {
+  it('この PC のアカウントと他の PC のアカウントを名前で合わせ、その PC に無いものは missing、ログアウトは loggedOut', () => {
     expect(rows('claude-code')).toEqual([
       { name: 'Work', state: 'ok', localId: 'a2' },
       { name: 'Main', state: 'missing', localId: 'a1' },
@@ -88,7 +88,7 @@ describe('peerAccountPick（チップの値）', () => {
     expect(peerAccountPick(rows, null, 'Gone')).toBe('Work');
     expect(peerAccountPick(rows, null, null)).toBe('Work');
   });
-  it('名前が一覧に無く、選べるものも無ければ null（相手の既定に任せる）', () => {
+  it('名前が一覧に無く、選べるものも無ければ null（その PC の既定に任せる）', () => {
     expect(peerAccountPick([{ name: 'Old', state: 'loggedOut', localId: null }], null, null)).toBeNull();
     expect(peerAccountPick([], null, 'Main')).toBeNull();
   });

@@ -23,7 +23,7 @@ use std::sync::mpsc;
 /// 承認のウィンドウの名前（Tauri のウィンドウのラベル）。capabilities/approve.json の windows と同じにする。
 pub const LABEL: &str = "approve";
 
-/// 承認のウィンドウに出すページ。Rust 側に同梱した読み込み画面と同じ置き場（loading/）にある。
+/// 承認のウィンドウに出すページ。Rust 側に同梱した読み込み画面と同じディレクトリ（loading/）にある。
 pub const PAGE: &str = "approve.html";
 
 /// ページから受け取れる連携の対象。CLI の setupPlan.ts の SETUP_TARGETS と同じ並びにする（config.test.ts が突き合わせる）。
@@ -413,7 +413,7 @@ impl Session {
     pub fn view(&self, home: &str, hangar_home: &str, windows: bool) -> Value {
         let (name, config_target) = match &self.job {
             Job::Restore { name, target } => (Some(name.clone()), Some(*target)),
-            // 履歴からの戻しは、CLI の見立てが返す世代の名前と対象（置き場が複数なら 1 つ目）をウィンドウに渡す。
+            // 履歴からの戻しは、CLI の見立てが返す世代の名前と対象（ディレクトリが複数なら 1 つ目）をウィンドウに渡す。
             Job::RestoreItems { .. } => (
                 self.plan
                     .get("name")

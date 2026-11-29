@@ -102,7 +102,7 @@ describe('codexScreenKeys（命令の承認）', () => {
     expect(codexScreenKeys(CODEX_EXEC_ASK, execAsk('echo hi > a.txt'), perm('deny'))).toBeNull();
   });
 
-  it('命令の文が違う見本では打たない', () => {
+  it('命令の文が違うサンプルでは打たない', () => {
     expect(codexScreenKeys(CODEX_EXEC_ASK_OTHER, execAsk('echo hi > a.txt'), perm('once'))).toBeNull();
     expect(codexScreenKeys(CODEX_EXEC_ASK, execAsk('echo two > c.txt'), perm('once'))).toBeNull();
     expect(codexScreenKeys(CODEX_EXEC_ASK, execAsk(''), perm('once'))).toBeNull();

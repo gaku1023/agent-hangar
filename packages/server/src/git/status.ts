@@ -7,7 +7,7 @@ import { GIT_DIRTY_CAP, type GitDiffDto, type GitFileStatus, type GitTreeDto } f
 // どの呼び出しも --no-optional-locks を付け、index.lock を取らない。Claude や利用者の git と取り合わないためである。
 
 /**
- * git を 1 回起こす口。stdout は文字列で返す。
+ * git を 1 回起動する口。stdout は文字列で返す。
  * timedOut は時間切れで止めたこと、capped は maxEntries（NUL で区切った項目の数）を超えたので止めたこと。
  * stderr は git が断った訳を読むためのもので、先頭の STDERR_MAX_BYTES までである（偽の口は持たなくてよい）。
  */
@@ -21,7 +21,7 @@ export const GIT_STATUS_TIMEOUT_MS = 3000;
 /** 差分の本文の上限。 */
 export const GIT_DIFF_MAX_BYTES = 256 * 1024;
 
-/** 実物の git を起こす。出力を数えながら読み、上限を超えたら止める。 */
+/** 実物の git を起動する。出力を数えながら読み、上限を超えたら止める。 */
 export function spawnGit(gitFile: string): GitExec {
   return (args, o) => new Promise((resolve) => {
     const child = spawn(gitFile, ['--no-optional-locks', ...args], { cwd: o.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' } });
@@ -106,9 +106,9 @@ export function parsePorcelainV2(out: string, cap: number = Number.POSITIVE_INFI
 const nativePath = (cwd: string, p: string) => path.resolve(cwd, p);
 
 /**
- * git が持ち主の違い（dubious ownership）で断ったときの、許す場所。git の訳の文から読み、持ち主の話でなければ null。
+ * git が所有者の違い（dubious ownership）で断ったときの、許す場所。git の訳の文から読み、所有者の話でなければ null。
  * git が勧める `safe.directory <場所>` の行を先に読み、無ければ「repository at '<場所>'」を読む。
- * 訳の文は英語で読む（spawnGit は LC_ALL=C で起こす）。
+ * 訳の文は英語で読む（spawnGit は LC_ALL=C で起動する）。
  */
 export function unsafeDirOf(stderr: string): string | null {
   if (!/dubious ownership/i.test(stderr)) return null;
@@ -124,7 +124,7 @@ export type TreeLocation = { root: string; worktree: string | null; mainRoot: st
 
 /**
  * 作業ツリーの根を見つける。git のリポジトリでなければ null。
- * 持ち主の違いで git が断ったら、git でないとはせず、断った場所を unsafe で返す（画面で訳と許し方を言うため）。
+ * 所有者の違いで git が断ったら、git でないとはせず、断った場所を unsafe で返す（画面で訳と許し方を言うため）。
  * worktree は git worktree で足した作業ツリーのときの名前（根のフォルダ名）、mainRoot はその元の作業ツリーの根である。
  * 見分けは --git-dir と --git-common-dir の違いで、元の作業ツリーでは同じになる。
  */

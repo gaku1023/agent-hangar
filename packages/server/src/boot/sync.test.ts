@@ -22,9 +22,9 @@ import { bootHome, type HomeParts } from './home.ts';
 import { bootSync, UPLOAD_SWEEP_MS, type SyncParts } from './sync.ts';
 
 /**
- * 同期の組み立て（boot/sync.ts）だけを起こして確かめる。
- * 待ち受けも、索引の見張りも、run も起こさない。画面へ配る口は、配られたものを貯めるだけの立て替えである。
- * 宛先は、誰も待ち受けていないループバックか、手元の立て替えの Worker である。実物のクラウドには触らない。
+ * 同期の組み立て（boot/sync.ts）だけを起動して確かめる。
+ * 待ち受けも、索引の監視も、run も起動しない。画面へ配る口は、配られたものを貯めるだけの立て替えである。
+ * 宛先は、誰も待ち受けていないループバックか、ローカルの立て替えの Worker である。実物のクラウドには触らない。
  */
 
 let home: string;
@@ -47,7 +47,7 @@ const NOWHERE = 'http://127.0.0.1:9';
 /**
  * 本文をどこから上げるかの床（sync_state の transcriptsFrom）を先に置く。
  * 組み立ては行が無いときだけ刻むので、ここで置いた値がそのまま使われる。
- * 0 は床なしで、手元の本文を全部「まだ上がっていない」と数えさせる。
+ * 0 は床なしで、この PC の本文を全部「まだ上がっていない」と数えさせる。
  */
 const seedTranscriptFloor = (value: number): void => {
   const db = openDb(dbPath(home));
@@ -82,7 +82,7 @@ type Booted = {
 const booted: Booted[] = [];
 afterEach(async () => { for (const b of booted.splice(0)) await b.close(); });
 
-/** 置き場と同期だけを組む。start を渡さなければ、組むだけで走らせない。 */
+/** 保存先と同期だけを組む。start を渡さなければ、組むだけで走らせない。 */
 function boot(o: { start?: boolean; index?: boolean; cloudWatch?: Parameters<typeof bootSync>[2]['cloudWatch'] } = {}): Booted {
   const h = bootHome({ home, claudeDir });
   const sent: NoticeEvent[] = [];
@@ -107,7 +107,7 @@ function boot(o: { start?: boolean; index?: boolean; cloudWatch?: Parameters<typ
   return b;
 }
 
-/** 見本の 3 件の本文を、同期を組む前の DB に索引しておく。全体の起動では、索引が先に済んでいる。 */
+/** サンプルの 3 件の本文を、同期を組む前の DB に索引しておく。全体の起動では、索引が先に済んでいる。 */
 async function indexFixture(): Promise<void> {
   const db = openDb(dbPath(home));
   try { await new IndexerService({ db, deviceId: 'd', transcript: claudeTranscriptSource({ claudeDir }), isRunning: () => false }).fullScan(); } finally { db.close(); }
@@ -121,7 +121,7 @@ describe('同期の組み立て', () => {
     const reason = b.sync.retention.current().unwritableReason;
     expect(reason).not.toBeNull();
     expect(reason).not.toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/);
-    // 置き場の言語の関数が、知らせにも渡っている。
+    // 保存先の言語の関数が、知らせにも渡っている。
     memoLossHandlers({ memoPath: () => path.join(home, 'projects', 'p1', 'memo.md'), toast: toastVia({ broadcast: (ev) => { b.sent.push(ev); } }), pruneMemos: () => {}, language: b.h.language })
       .onMemoConflict({ projectId: 'p1', markdown: 'x', deviceName: 'mini' });
     expect(b.toasts().at(-1)!.message).toMatch(/^The note had a conflict\. Your local content is kept in memo\.conflict-mini-/);
@@ -141,7 +141,7 @@ describe('同期の組み立て', () => {
     expect(b.sync.cloudUsage.current()).toBeNull();
   });
 
-  it('cloudDevices が読んだ一覧は onCloudDevices の受け手に届き、外した受け手には届かない', async () => {
+  it('cloudDevices が読んだ一覧は onCloudDevices の受け手に到着し、外した受け手には到着しない', async () => {
     const b = boot();
     const got: string[] = [];
     const off = b.sync.onCloudDevices((d) => { got.push(d.state); });
@@ -226,7 +226,7 @@ describe('同期の組み立て', () => {
   });
 
   it('joinedAt の無い cloud.json でも、床なし（0）にはせず今の時刻を床にする', () => {
-    // 床の行が無い DB（作り直した DB、cloud.json だけを写した試しの HANGAR_HOME）で床なしにすると、手元の本文を全部上げてしまう。
+    // 床の行が無い DB（作り直した DB、cloud.json だけをコピーした試しの HANGAR_HOME）で床なしにすると、この PC の本文を全部上げてしまう。
     joinTo(NOWHERE, 0);
     const before = Date.now();
     const b = boot();
@@ -238,7 +238,7 @@ describe('同期の組み立て', () => {
     expect(b.sync.syncState.get('transcriptsFrom')).toBeNull();
   });
 
-  it('websocket の sync.status が付録を運び、件数が減れば画面にも届く', async () => {
+  it('websocket の sync.status が付録を運び、件数が減れば画面にも到着する', async () => {
     // レビュアの再現筋である。
     // 付録を運ぶのが HTTP だけだと、サーバの取り残しが 0 になっても画面は 3 のまま固まる。
     // 諦めた本文の赤い行も、回復したあと消えなくなる。
@@ -248,12 +248,12 @@ describe('同期の組み立て', () => {
     await indexFixture();
     const b = boot({ start: true });
     const isStatus = (e: NoticeEvent): e is Extract<ServerEvent, { type: 'sync.status' }> => e.type === 'sync.status';
-    // 取り残しが減る前の通知を拾ってしまわないように、必ず印より後ろだけを見る。
+    // 取り残しが減る前の通知を検出してしまわないように、必ず印より後ろだけを見る。
     const nextStatus = (mark: number) => until(() => b.sent.slice(mark).find(isStatus) ?? null);
     // 索引が済んでいると、まだ一度も上げていない本文が取り残しとして数えられる。
     const before = b.status().sweepPending!;
     expect(before).toBeGreaterThan(0);
-    // focus は本体を持たない。状態は配る口だけで届く。
+    // focus は本体を持たない。状態は配る口だけで到着する。
     const mark1 = b.sent.length;
     b.sync.engine.onFocus();
     const first = await nextStatus(mark1);
@@ -270,7 +270,7 @@ describe('同期の組み立て', () => {
       put.run(key, 'transcript', key, deviceId, 'x'.repeat(64), r.z, 1, 1, 1);
     }
     expect(b.status().sweepPending).toBe(0);
-    // ここが要である。配る口だけで届く状態が、減った件数を運ぶ。
+    // ここが要である。配る口だけで到着する状態が、減った件数を運ぶ。
     const mark2 = b.sent.length;
     b.sync.engine.onFocus();
     const after = await nextStatus(mark2);
@@ -385,7 +385,7 @@ describe('一時停止は外と話さない', () => {
       expect(rec.seen.some((r) => r.endsWith('/changes'))).toBe(true);
       // 残り（ファイルの取り込み）は裏で続く。出るまで待つ。
       await until(() => (rec.seen.some((r) => r.includes('/files')) ? true : null), 3000);
-      // 1 巡が終わったら、もう叩かない。
+      // 1 周が終わったら、もう叩かない。
       await until(() => (b.status().oncePass ? null : true));
       const settled = rec.seen.length;
       await new Promise((r) => setTimeout(r, 300));
@@ -401,7 +401,7 @@ describe('一時停止は外と話さない', () => {
 /**
  * 本文は「クラウドを使い始めた後に動いたもの」だけを上げる。
  *
- * 利用者は先に hangar を使い、後からクラウドを足すので、参加の時点で何百件もの本文が手元にある。
+ * 利用者は先に hangar を使い、後からクラウドを足すので、参加の時点で何百件もの本文がこの PC にある。
  * それを全部上げても意味が薄いので、走査は使い始めた時刻で区切る。
  * 参加より前の本文を上げたくなったら、そのセッションを再開するか hangar cloud backfill を使う。
  * メタデータ（セッションの一覧、要約、プロジェクト、TODO、メモ）はこの区切りを見ない。
@@ -531,7 +531,7 @@ describe('互換の版', () => {
     const st = await until(() => { const v = b.status(); return v.state === 'error' ? v : null; });
     expect(st.error).toContain('この PC の hangar');
     expect(st.error).toContain(`${floor} 以上`);
-    // 今すぐ同期を押せば 1 度だけ試し直す。まだ合わないので止まったまま。
+    // 今すぐ同期を押せば 1 度だけ再試行する。まだ合わないので止まったまま。
     const before = metaCalls(wk.seen);
     const after = await b.pressSyncNow();
     expect(after.state).toBe('error');
@@ -539,7 +539,7 @@ describe('互換の版', () => {
     expect(metaCalls(wk.seen)).toBeGreaterThan(before);
   });
 
-  it('一時停止中に今すぐ同期で断られたら理由を出し、もう一度押せばまた試し直す', async () => {
+  it('一時停止中に今すぐ同期で断られたら理由を出し、もう一度押せばまた再試行する', async () => {
     const floor = COMPAT_VERSION + 1;
     const wk = await worker(() => refuse(floor));
     presetPaused();
@@ -549,7 +549,7 @@ describe('互換の版', () => {
     expect(first.state).toBe('error');
     expect(first.error).toContain('この PC の hangar');
     expect(first.paused).toBe(true);
-    // 1 巡の残り（本文と設定の出し入れ）が終わるまで待つ。
+    // 1 周の残り（本文と設定の出し入れ）が終わるまで待つ。
     await until(() => (b.status().oncePass ? null : true));
     // 断られた後は、メタデータ以外の道（本文、設定、使用量）へ出ない。
     expect(wk.seen.filter((r) => r.path !== '/changes' && r.path !== '/rows')).toEqual([]);
@@ -572,9 +572,9 @@ describe('互換の版', () => {
     for (const r of wk.seen) expect(r.compat, `${r.method} ${r.path}`).toBe(String(COMPAT_VERSION));
   });
 
-  it('canCarryTakeover は Worker の版が TAKEOVER_MIN_WORKER_COMPAT に届くまで偽', async () => {
-    // 版 5 の Worker は、引き継ぎの 2 表の行を含む push を丸ごと断る。名乗る版が届くまで行を書かない。
-    // 今はこの PC の下限（MIN_WORKER_COMPAT、9）の方が高いので、下限に届かない Worker とはそもそも同期せず、運ばない。
+  it('canCarryTakeover は Worker の版が TAKEOVER_MIN_WORKER_COMPAT に達するまで偽', async () => {
+    // 版 5 の Worker は、引き継ぎの 2 表の行を含む push を丸ごと断る。名乗る版が達するまで行を書かない。
+    // 今はこの PC の下限（MIN_WORKER_COMPAT、9）の方が高いので、下限に達しない Worker とはそもそも同期せず、運ばない。
     expect(TAKEOVER_MIN_WORKER_COMPAT).toBeLessThanOrEqual(MIN_WORKER_COMPAT);
     await worker(answerAll(String(MIN_WORKER_COMPAT - 1)));
     const old = boot({ start: true });
@@ -596,9 +596,9 @@ describe('互換の版', () => {
     expect(fresh.sync.canCarryTakeover()).toBe(true);
   });
 
-  it('canCarryMobile は Worker の版が MOBILE_MIN_WORKER_COMPAT に届くまで偽で、mobileLink は版 2 の cloud.json でも返る', async () => {
+  it('canCarryMobile は Worker の版が MOBILE_MIN_WORKER_COMPAT に達するまで偽で、mobileLink は版 2 の cloud.json でも返る', async () => {
     // 版 6 の Worker はスマホ向けの口（/m/）を知らない。
-    // 今はこの PC の下限（MIN_WORKER_COMPAT、9）の方が高いので、下限に届かない Worker とはそもそも同期せず、受信箱の素も書かない。
+    // 今はこの PC の下限（MIN_WORKER_COMPAT、9）の方が高いので、下限に達しない Worker とはそもそも同期せず、受信箱の素も書かない。
     expect(MOBILE_MIN_WORKER_COMPAT).toBeLessThanOrEqual(MIN_WORKER_COMPAT);
     await worker(answerAll(String(MIN_WORKER_COMPAT - 1)));
     const old = boot({ start: true });
@@ -622,7 +622,7 @@ describe('互換の版', () => {
     expect(await link!.phoneKeys.current()).toBeNull();
   });
 
-  it('pullForTakeover は行の pull と本文の写しの pull を 1 回ずつ回し、同期していなければ何もしない', async () => {
+  it('pullForTakeover は行の pull と本文のコピーの pull を 1 回ずつ回し、同期していなければ何もしない', async () => {
     const wk = await worker(answerAll(String(COMPAT_VERSION)));
     const b = boot({ start: true });
     await until(() => (b.status().lastPullAt !== null ? true : null));
@@ -631,7 +631,7 @@ describe('互換の版', () => {
     const files = count('/files');
     await b.sync.pullForTakeover();
     expect(count('/changes')).toBe(rows + 1);
-    // 行の pull が合図で降ろしを積むので、その後ろに並ぶ分と合わせて 1 回以上。
+    // 行の pull が合図でダウンロードを積むので、その後ろに並ぶ分と合わせて 1 回以上。
     expect(count('/files')).toBeGreaterThanOrEqual(files + 1);
     // cloud.json の無い端末では、呼んでも落ちない。
     // Windows は開いたままの DB を消せないので、先に閉じる。
@@ -659,11 +659,11 @@ describe('互換の版', () => {
     /** Workers の 1 日の要求の上限。Cloudflare が Worker の手前で、JSON でない本文で返す。 */
     const requestsAnswer = (): Answer => ({ status: 429, body: null, raw: 'error code: 1027' });
     const onceToasts = (b: Booted): string[] => b.toasts().map((e) => e.message).filter((m) => m.includes('1 回だけ同期しました'));
-    /** 1 巡の終わり（done）が配る知らせが届くだけの間を置く。 */
+    /** 1 周の終わり（done）が配る知らせが到着するだけの間を置く。 */
     const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 300));
     afterEach(() => { vi.useRealTimers(); });
 
-    it('退いていて利用者は止めていないときの今すぐ同期は、1 巡の道に回らず、1 回だけの知らせも出さない', async () => {
+    it('退いていて利用者は止めていないときの今すぐ同期は、1 周の道に回らず、1 回だけの知らせも出さない', async () => {
       const wk = await worker(() => limitAnswer());
       const b = boot({ start: true });
       await until(() => { const v = b.status(); return v.state === 'paused' && v.limitedUntil !== null ? v : null; });
@@ -672,18 +672,18 @@ describe('互換の版', () => {
       const after = await b.pressSyncNow();
       expect(after.state).toBe('paused');
       expect(after.limitedUntil).not.toBeNull();
-      // 試し直したのはメタデータの送受信である。
+      // 再試行したのはメタデータの送受信である。
       // 印を外して試す間は止まっていないので、使用量も 1 度取り直す（本文と設定の道へは出ない）。
       expect(metaCalls(wk.seen.slice(before))).toBeGreaterThan(0);
       await settle();
       expect(wk.seen.slice(before).filter((r) => r.path !== '/changes' && r.path !== '/rows' && r.path !== '/usage')).toEqual([]);
-      // 利用者は止めていないので、一時停止のまま頼まれた 1 巡（PausedPass）には回らない。
+      // 利用者は止めていないので、一時停止のまま頼まれた 1 周（PausedPass）には回らない。
       expect(b.sent.slice(mark).some((e) => e.type === 'sync.status' && e.status.oncePass)).toBe(false);
       expect(b.sent.some((e) => e.type === 'sync.status' && e.status.oncePass)).toBe(false);
       expect(onceToasts(b)).toEqual([]);
     });
 
-    it('一時停止中に頼んだ 1 巡のメタデータが上限で断られたら、本文、設定、使用量の道へ出ない', async () => {
+    it('一時停止中に頼んだ 1 周のメタデータが上限で断られたら、本文、設定、使用量の道へ出ない', async () => {
       const wk = await worker(() => requestsAnswer());
       presetPaused();
       const b = boot({ start: true });
@@ -691,14 +691,14 @@ describe('互換の版', () => {
       const first = await b.pressSyncNow();
       expect(first.state).toBe('paused');
       expect(metaCalls(wk.seen)).toBeGreaterThan(0);
-      // 1 巡の残り（本文と設定の出し入れ、使用量）が終わるまで待つ。
+      // 1 周の残り（本文と設定の出し入れ、使用量）が終わるまで待つ。
       await until(() => (b.status().oncePass ? null : true));
       await settle();
-      // 上限で退いた後は、1 巡の最中でもメタデータ以外の道（本文の降ろし、設定の押し出し、本文の上げ、使用量）へ出ない。
+      // 上限で退いた後は、1 周の最中でもメタデータ以外の道（本文のダウンロード、設定の押し出し、本文の上げ、使用量）へ出ない。
       expect(wk.seen.filter((r) => r.path !== '/changes' && r.path !== '/rows')).toEqual([]);
     });
 
-    it('一時停止中に頼んだ 1 巡が上限で断られたら、その終わりに成功や残りの件数の知らせを重ねない', async () => {
+    it('一時停止中に頼んだ 1 周が上限で断られたら、その終わりに成功や残りの件数の知らせを重ねない', async () => {
       // 時計は実時間なので、UTC の 0 時から 10 分の猶予（黙って退く）に当たらないよう、昼の 12 時に合わせる。
       // 偽にするのは Date だけで、時計は実時間と同じ速さで進める（待ちの timeout や until の期限を壊さない）。
       vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
@@ -738,7 +738,7 @@ describe('設定の同期の組み立て', () => {
     expect(await bundle.receive()).toEqual({ fetched: 0, failed: 0 });
     await bundle.tick();
     expect(b.h.db.prepare('select count(*) n from config_snapshots').get()).toEqual({ n: 0 });
-    // 手元の項目は読めるので、入れる前に何が出るかは見せられる。
+    // この PC の項目は読めるので、入れる前に何が出るかは見せられる。
     // 種類は既定で切でないので、MCP（~/.claude.json）など、試験の外の入れ物の項目も並ぶ。ここでは ~/.claude の分だけを見る。
     expect(bundle.outgoing().items.map((i) => i.id).filter((id) => id.startsWith('file:'))).toEqual(['file:CLAUDE.md']);
   });
@@ -814,9 +814,9 @@ describe('cloud.json が後から現れる', () => {
       expect(b.status().url).toBe(rec.url);
       expect(b.sync.uploader).not.toBeNull();
       expect(b.sync.configBundle).not.toBeNull();
-      // 参加コードの発行と承認も、組み直した部品で使える。
+      // 参加コードの発行と承認も、作り直した部品で使える。
       expect(b.sync.joinApprover()).not.toBeNull();
-      // 画面へは、既存の配りで off でない状態が届く。
+      // 画面へは、既存の配りで off でない状態が到着する。
       expect(b.sent.some((e) => e.type === 'sync.status' && e.status.state !== 'off' && e.status.url === rec.url)).toBe(true);
       // 参加の瞬間に、本文の床も刻まれる。
       expect(new SyncStateStore(b.h.db).get('transcriptsFrom')).not.toBeNull();
@@ -916,7 +916,7 @@ describe('cloud.json が後から現れる', () => {
     }
   });
 
-  it('参加済みで起動したときは、置き場を見張らない', () => {
+  it('参加済みで起動したときは、保存先を監視しない', () => {
     joinTo(NOWHERE);
     const watch = vi.fn() as unknown as typeof fs.watch;
     boot({ start: true, cloudWatch: { watch } });
@@ -956,7 +956,7 @@ describe('参加し直して端末トークンが入れ替わったとき', () =
     w = null;
   });
 
-  it('断られた要求は cloud.json を読み直して新しいトークンで試し直し、メタデータ、本文、使用量がそれに乗る', async () => {
+  it('断られた要求は cloud.json を読み直して新しいトークンで再試行、メタデータ、本文、使用量がそれに乗る', async () => {
     w = await tokenWorker('token-1');
     joinWith(w.url, 'token-1', 0);
     seedTranscriptFloor(0);
@@ -993,7 +993,7 @@ describe('参加し直して端末トークンが入れ替わったとき', () =
     const broken = await b.pressSyncNow();
     expect(broken.state).toBe('error');
     expect(broken.revoked).toBe(false);
-    // 同じトークンで試し直し続けない。断られた要求は、どれも 1 回きりである。
+    // 同じトークンで再試行し続けない。断られた要求は、どれも 1 回きりである。
     const refused = wk.seen.slice(mark).filter((r) => r.status === 401);
     expect(refused.length).toBeGreaterThan(0);
     expect(refused.every((r) => r.bearer === 'token-1')).toBe(true);
@@ -1034,8 +1034,8 @@ describe('版が分かる前の最初の書き込み', () => {
     w = null;
   });
 
-  it('Worker の版が下限に届かなければ、行も本文も 1 つも書かずに止め、Worker を上げるよう出す', async () => {
-    // 版 5 の Worker は、版を見出しで名乗るが、この PC の下限（6）に届かない。
+  it('Worker の版が下限に達しなければ、行も本文も 1 つも書かずに止め、Worker を上げるよう出す', async () => {
+    // 版 5 の Worker は、版を見出しで名乗るが、この PC の下限（6）に達しない。
     w = await fakeWorker(answerAll('5'));
     joinTo(w.url, 0);
     seedTranscriptFloor(0);
@@ -1044,7 +1044,7 @@ describe('版が分かる前の最初の書き込み', () => {
     const b = boot({ start: true });
     const st = await until(() => { const v = b.status(); return v.state === 'error' ? v : null; });
     expect(st.error).toContain('Worker');
-    // 1 巡も回して、上げ手と設定の同期の道も通す。
+    // 1 周も回して、上げ手と設定の同期の道も通す。
     await b.pressSyncNow();
     await until(() => (b.status().oncePass ? null : true));
     await new Promise((r) => setTimeout(r, 300));

@@ -71,7 +71,7 @@ describe('ピン留めの「滑って移る」', () => {
     expect(calls.filter((x) => x.el === b)).toHaveLength(1);
     expect(calls.filter((x) => x.el === c)).toHaveLength(0);
   });
-  it('行き先が畳んだグループの中（高さ 0）なら、元の場所で薄れて消え、本物は隠さない', () => {
+  it('行き先が折りたたんだグループの中（高さ 0）なら、元の場所で薄れて消え、本物は隠さない', () => {
     restore = fakeMotionTokens(undefined, { everywhere: true });
     const calls = fakeAnimate();
     const section = document.createElement('section');

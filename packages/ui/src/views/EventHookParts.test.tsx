@@ -100,7 +100,7 @@ describe('外の webhook の URL のカード（D1）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'clipboard.copy', text: URL1 });
   });
 
-  it('隠したままコピーしても、読んで写し、画面には出さない', async () => {
+  it('隠したままコピーしても、読んでコピーし、画面には出さない', async () => {
     const { onAction, api } = mount([hook()]);
     open('デプロイ通知を見る');
     fireEvent.click(screen.getByRole('button', { name: t('common.button.copy') }));

@@ -150,7 +150,7 @@ describe('フェーズ 4 の同期の経路', () => {
     expect(e).not.toBeInstanceOf(ApiConflictError);
     expect((e as Error).message).toBe('pc-b で実行中です');
   });
-  it('同期の状態と端末の一覧は bootstrap と websocket で届くので、取りに行く口を持たない', () => {
+  it('同期の状態と端末の一覧は bootstrap と websocket で到着するので、取りに行く口を持たない', () => {
     expectTypeOf<ApiClient>().not.toHaveProperty('syncStatus');
     expectTypeOf<ApiClient>().not.toHaveProperty('devices');
   });

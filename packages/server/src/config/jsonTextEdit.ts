@@ -18,7 +18,7 @@ type Member = { keyStart: number; key: string; valueStart: number; valueEnd: num
 
 const WS = new Set([' ', '\t', '\n', '\r']);
 
-/** 最上位のオブジェクトのメンバーを、位置つきで拾う。形が読めなければ投げる。 */
+/** 最上位のオブジェクトのメンバーを、位置つきで取得する。形が読めなければ投げる。 */
 function scanTopLevel(text: string, from: number): { open: number; close: number; members: Member[] } {
   let i = from;
   const skipWs = () => { while (i < text.length && WS.has(text[i]!)) i++; };
@@ -134,7 +134,7 @@ export function diffLines(before: string, after: string): RetentionPreviewLine[]
 type JObject = { open: number; close: number; members: JMember[] };
 type JMember = { keyStart: number; key: string; sep: string; valueStart: number; valueEnd: number; obj: JObject | null; commaAt: number | null };
 
-/** JSONC を位置つきで読む。オブジェクトはメンバーの位置まで、ほかの値は範囲だけを拾う。 */
+/** JSONC を位置つきで読む。オブジェクトはメンバーの位置まで、ほかの値は範囲だけを取得する。 */
 class JsoncScanner {
   i = 0;
   constructor(readonly text: string) {}

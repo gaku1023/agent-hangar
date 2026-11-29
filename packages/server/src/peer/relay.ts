@@ -23,7 +23,7 @@ export const PEER_TURN_START_GRACE_MS = 5 * 60_000;
 export const PEER_REPLY_SETTLE_MS = 5000;
 /**
  * 結果の控えと、終わった結び付きの行を残す長さ。Worker の行の保持（7 日）に揃える。
- * 控えは書いた時刻から、行は終わった時刻（ended_at）から数える。届いていない控えがある行は、期間を過ぎても消さない。
+ * 控えは書いた時刻から、行は終わった時刻（ended_at）から数える。到着していない控えがある行は、期間を過ぎても消さない。
  */
 export const PEER_RELAY_KEEP_MS = 7 * 24 * 60 * 60_000;
 
@@ -54,22 +54,22 @@ type Watch = { armedAt: number; seenBusy: boolean; emitted: 'permission' | 'ques
 const kindOf = (e: unknown): string => `${e instanceof Error ? e.constructor.name : typeof e}${typeof (e as { status?: unknown } | null)?.status === 'number' ? ` ${(e as { status: number }).status}` : ''}`;
 
 /**
- * 別の PC から起こされた会話の、ターンの止まりを見張って、結果を呼び出し元へ書く（D12、D13、D15）。
+ * 別の PC から起動された会話の、ターンの止まりを監視して、結果を呼び出し元へ書く（D12、D13、D15）。
  *
  * 返すのは「呼び出し元が入れたターン」だけである。印は 2 つの時に付ける。
- * 起動の頼みを受けて会話を起こしたとき（prompt があれば、onStarted）と、send の頼みで入力を入れる直前（arm）である。
+ * 起動の頼みを受けて会話を起動したとき（prompt があれば、onStarted）と、send の頼みで入力を入れる直前（arm）である。
  * 印は peer_relay.armed_at に残し、idle で止まって結果を書いたら外す。利用者が直接打ったターンは、印が無いので返らない。
  * ターンの始まりは、登録が busy になったか、始まりの印より新しい statusAt を持つ（最後の返答も印より新しい）ことで確かめる。
  * 始まりが見えないまま PEER_TURN_START_GRACE_MS を過ぎたら、ターンにならなかった入力として印を外す。
  *
  * 止まるたびに結果を 1 件書く。idle は印を外す。質問と許可の waiting は印を残し、そのあとの idle でもう 1 件書く。
- * 結果の連番（seq）は頼みごとに 1 から数え、peer_relay.seq に持つ。結果の中身は peer_relay_out に控え、Worker に届くまで同じ seq で送り直す。
+ * 結果の連番（seq）は頼みごとに 1 から数え、peer_relay.seq に持つ。結果の中身は peer_relay_out に控え、Worker に到着するまで同じ seq で送り直す。
  * プロセスの終わり（onProcessEnded）は stopped を 1 件書いて印を外し、結び付きは残す。
  * 会話の終わり（onEnded）は、会話が Done になったとき、会話が消えたとき（どちらも check が見つける）と、会話を消す前に呼ぶ。ended を 1 度だけ書き、結び付きを閉じる（closeSpawn）。
  * 同じ PC の中の入れ子、切り離された結び付き、閉じた結び付きでは何も書かない（relayTarget が null）。
  * 結び付きが先に消えた行（起動元の PC が子を消した、切り離した）は、check が見つけて、何も書かずに終わった印だけを付ける。
  * 行の状態は ended の 1 列で、0 から 1 へ一方向にだけ進む（update は ended = 0 の行だけを書き換える）。
- * 終わった行は PEER_RELAY_KEEP_MS の後に flush が消す。届いていない控えが残る行は消さないので、期間の後に終わっても ended は届く。
+ * 終わった行は PEER_RELAY_KEEP_MS の後に flush が消す。到着していない控えが残る行は消さないので、期間の後に終わっても ended は到着する。
  */
 export class PeerRelay {
   private watches = new Map<string, Watch>();
@@ -78,7 +78,7 @@ export class PeerRelay {
 
   constructor(private readonly deps: PeerRelayDeps) {}
 
-  /** 頼みで起こした会話を覚える。prompt があれば最初のターンに印を付ける。 */
+  /** 頼みで起動した会話を覚える。prompt があれば最初のターンに印を付ける。 */
   onStarted(e: PeerLaunchStarted): void {
     const now = this.deps.now();
     this.deps.db
@@ -87,7 +87,7 @@ export class PeerRelay {
     this.watches.delete(e.sessionId);
   }
 
-  /** send で入力を入れる直前に印を付ける。結果を返す相手の会話でなければ false。 */
+  /** send で入力を入れる直前に印を付ける。結果を返す接続先の会話でなければ false。 */
   arm(sessionId: string): boolean {
     const r = this.deps.db.prepare('update peer_relay set armed_at = ? where session_id = ? and ended = 0').run(this.deps.now(), sessionId);
     this.watches.delete(sessionId);
@@ -240,7 +240,7 @@ export class PeerRelay {
     void this.flush();
   }
 
-  /** 控えた結果のうち、まだ届いていないものを順に送る。投げない。 */
+  /** 控えた結果のうち、まだ到着していないものを順に送る。投げない。 */
   flush(): Promise<void> {
     const p = this.tail.then(() => this.flushOnce());
     this.tail = p.catch(() => undefined);
@@ -251,10 +251,10 @@ export class PeerRelay {
     const { db } = this.deps;
     try {
       const cutoff = this.deps.now() - PEER_RELAY_KEEP_MS;
-      // 期間を過ぎた控えは、届いていなくても Worker の行が消えているので外す。行の無い控え（頼みが差し替わった）は送れないので外す。
+      // 期間を過ぎた控えは、到着していなくても Worker の行が消えているので外す。行の無い控え（頼みが差し替わった）は送れないので外す。
       db.prepare('delete from peer_relay_out where created_at < ?').run(cutoff);
       db.prepare('delete from peer_relay_out where not exists (select 1 from peer_relay r where r.request_id = peer_relay_out.request_id)').run();
-      // 行は終わってから期間を過ぎ、届いていない控えが無いときだけ消す。先に消すと、控えが送れなくなる。
+      // 行は終わってから期間を過ぎ、到着していない控えが無いときだけ消す。先に消すと、控えが送れなくなる。
       db.prepare('delete from peer_relay where ended = 1 and coalesce(ended_at, created_at) < ? and not exists (select 1 from peer_relay_out o where o.request_id = peer_relay.request_id and o.sent = 0)').run(cutoff);
     } catch (e) {
       console.error('[peer] could not prune relay records', kindOf(e));
@@ -268,7 +268,7 @@ export class PeerRelay {
     const ring = await this.deps.ring();
     const stuck = new Set<string>();
     for (const r of rows) {
-      // 順を守る。同じ頼みの前の結果が届いていなければ、後のは送らない。
+      // 順を守る。同じ頼みの前の結果が到着していなければ、後のは送らない。
       if (stuck.has(r.request_id)) continue;
       const route: PeerRoute = { requestId: r.request_id, from: r.from_device, to: this.deps.deviceId };
       try {

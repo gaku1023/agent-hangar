@@ -2,7 +2,7 @@
 //! 同梱のネイティブモジュール（better-sqlite3、node-pty）は Node-API で作られていて、Node の ABI には縛られない。
 //! 採るのは、Node-API が manifest.json の `nodeApi` 以上で、アーキテクチャが同じ Node である（上限は付けない）。
 //! 規則の値は packages/server/src/config/nodeRule.ts の 1 か所で決め、束を作るときに manifest.json へ書く。
-//! 規則が同梱の CLI と設定の確かめと同じであることは、見本の表（node-rule-cases.json）を各所の試験が読んで縛る。
+//! 規則が同梱の CLI と設定の確かめと同じであることは、サンプルの表（node-rule-cases.json）を各所の試験が読んで縛る。
 use crate::bootmsg::Msg;
 use std::collections::HashSet;
 use std::io::Read;
@@ -119,7 +119,7 @@ pub fn fit_on(p: &NodeProbe, m: &Manifest, windows: bool) -> Fit {
 }
 
 /// 候補 1 つを調べた結果。
-/// 利用者に次の一手を示すため、駄目だった理由を分けて持つ。
+/// 利用者に次の手順を示すため、駄目だった理由を分けて持つ。
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProbeOutcome {
     /// 起動できて、版とアーキテクチャが読めた。
@@ -250,7 +250,7 @@ pub enum Place {
 
 /// macOS（と Linux）の探索先。この順に調べ、manifest に合う（`fit`）最初の Node を採る。
 /// Homebrew の `node@22` は、今の Homebrew（7.0.9 で確かめた）では `/opt/homebrew/bin` にもリンクされるが、前の版では keg-only でリンクされなかった。
-/// どちらの場合も拾えるよう、`bin/node` に加えて keg の場所（`opt/node@N`）も見る。
+/// どちらの場合も検出できるよう、`bin/node` に加えて keg の場所（`opt/node@N`）も見る。
 /// 版の管理ツールは、PATH を切り替える仕掛け（fnm の multishells、nvm の current など）ではなく、版ごとの実体の場所を見る。
 /// GUI のアプリの PATH は launchd の最小のものなので、PATH は見ない。
 /// 利用者のログインシェルに PATH を訊く案は採らない（理由は docs/design.md の「プロセスと通信」）。
@@ -271,7 +271,7 @@ pub const UNIX_NODE_PLACES: &[Place] = &[
         parent: "~/.nvm/versions/node",
         leaf: "bin/node",
     },
-    // fnm の既定の置き場は、macOS では Application Support、XDG を使う設定では .local/share、古い版では ~/.fnm。
+    // fnm の既定のディレクトリは、macOS では Application Support、XDG を使う設定では .local/share、古い版では ~/.fnm。
     Place::Versions {
         parent: "~/Library/Application Support/fnm/node-versions",
         leaf: "installation/bin/node",
@@ -328,21 +328,21 @@ pub fn unix_node_paths(root: &Path, user_home: &Path) -> Vec<PathBuf> {
 pub struct WindowsEnv {
     /// `ProgramFiles`。公式のインストーラの入れ先（`nodejs\node.exe`）の親。
     pub program_files: Option<PathBuf>,
-    /// `LOCALAPPDATA`。ユーザー単位のインストーラの入れ先（`Programs\nodejs\node.exe`）と、Volta の既定の置き場（`Volta`）の親。
+    /// `LOCALAPPDATA`。ユーザー単位のインストーラの入れ先（`Programs\nodejs\node.exe`）と、Volta の既定のディレクトリ（`Volta`）の親。
     pub local_app_data: Option<PathBuf>,
-    /// `APPDATA`。fnm の既定の置き場（`fnm`）の親。
+    /// `APPDATA`。fnm の既定のディレクトリ（`fnm`）の親。
     pub app_data: Option<PathBuf>,
-    /// `USERPROFILE`。scoop の既定の置き場（`scoop`）の親。
+    /// `USERPROFILE`。scoop の既定のディレクトリ（`scoop`）の親。
     pub user_profile: Option<PathBuf>,
     /// `NVM_SYMLINK`。nvm-windows が選んだ版を指すリンクの場所。
     pub nvm_symlink: Option<PathBuf>,
     /// `NVM_HOME`。nvm-windows が版ごとの Node を置く場所。
     pub nvm_home: Option<PathBuf>,
-    /// `FNM_DIR`。fnm の置き場を移したときの場所。
+    /// `FNM_DIR`。fnm のディレクトリを移したときの場所。
     pub fnm_dir: Option<PathBuf>,
-    /// `VOLTA_HOME`。Volta の置き場を移したときの場所。
+    /// `VOLTA_HOME`。Volta のディレクトリを移したときの場所。
     pub volta_home: Option<PathBuf>,
-    /// `SCOOP`。scoop の置き場を移したときの場所。
+    /// `SCOOP`。scoop のディレクトリを移したときの場所。
     pub scoop: Option<PathBuf>,
     /// `PATH` の各項目。
     pub path_dirs: Vec<PathBuf>,
@@ -383,7 +383,7 @@ fn is_scoop_node_app(name: &str) -> bool {
 
 /// Windows の探索先。公式のインストーラの入れ先、nvm-windows（新しい版が先）、fnm、Volta、scoop（それぞれ新しい版が先）、PATH の順。
 /// fnm、Volta、scoop は、PATH を切り替える仕掛け（fnm の multishells、Volta と scoop の shim）ではなく、版ごとの実体の場所を見る。
-/// 置き場は、環境変数（`FNM_DIR`、`VOLTA_HOME`、`SCOOP`）があればそれ、無ければ既定の場所である。
+/// ディレクトリは、環境変数（`FNM_DIR`、`VOLTA_HOME`、`SCOOP`）があればそれ、無ければ既定の場所である。
 /// サーバ側の同梱 CLI の入口（`scripts/launch-cli.ts`）と同じ並びにそろえてある。
 /// PATH は実在する `node.exe` だけを足す。実在しない項目を候補に混ぜると、`describe_error` の「調べた場所」が読みにくくなる。
 pub fn windows_node_paths(env: &WindowsEnv) -> Vec<PathBuf> {
@@ -570,7 +570,7 @@ pub fn probe_node_within(path: &Path, timeout: Duration) -> ProbeOutcome {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // ウィンドウを持たない Rust 側から起こすと、候補ごとに黒いウィンドウが一瞬開く（CREATE_NO_WINDOW）。
+        // ウィンドウを持たない Rust 側から起動すると、候補ごとに黒いウィンドウが一瞬開く（CREATE_NO_WINDOW）。
         cmd.creation_flags(crate::winjob::CREATE_NO_WINDOW);
     }
     #[cfg(unix)]
@@ -597,7 +597,7 @@ pub fn probe_node_within(path: &Path, timeout: Duration) -> ProbeOutcome {
     let (tx, rx) = std::sync::mpsc::channel();
     // 上限に達したら読むのをやめ、読み口を閉じる。
     // 出し続ける相手はその時点で書き込みに失敗して倒れるか、詰まったまま期限に掛かって止められる。
-    // どちらにしても、こちらが抱えるのは上限までである。
+    // どちらにしても、こちらが保持するのは上限までである。
     std::thread::spawn(move || {
         let mut buf = Vec::new();
         let _ = stdout.take(PROBE_OUTPUT_LIMIT).read_to_end(&mut buf);
@@ -851,7 +851,7 @@ pub fn describe_error(e: &NodeError, lang: &str) -> String {
     describe_error_in(e, &crate::paths::hangar_home(), lang)
 }
 
-/// 同上。設定の置き場所を引数で受け取る形。
+/// 同上。設定のディレクトリを引数で受け取る形。
 /// `HANGAR_HOME` を使っている利用者に、存在しない場所を直せと案内しないためである。
 /// 英語の設定でも日本語のまま出ていた（2026-10-11、Windows の実機の確かめで見つけた）ので、文はページの言語で作る。
 pub fn describe_error_in(e: &NodeError, hangar_home: &Path, lang: &str) -> String {
@@ -954,7 +954,7 @@ fn describe_error_for(e: &NodeError, hangar_home: &Path, lang: &str, hint: Insta
     lines.join("\n")
 }
 
-// CI の rustfmt は日本語の幅を手元と違って数えるので、文の表は整形を止めて書いたままにする。
+// CI の rustfmt は日本語の幅をローカルと違って数えるので、文の表は整形を止めて書いたままにする。
 #[rustfmt::skip]
 fn headline_ja(found: &Found, w: &Words) -> String {
     match found {
@@ -1101,7 +1101,7 @@ mod tests {
     }
 
     /// `#!/bin/sh` の偽の node を一時ディレクトリに置く。
-    /// 実在の Node に頼らずに、子プロセスを起こす経路を試験するために使う。
+    /// 実在の Node に頼らずに、子プロセスを起動する経路を試験するために使う。
     #[cfg(unix)]
     fn fake_node(dir: &Path, body: &str) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
@@ -1331,7 +1331,7 @@ mod tests {
     }
 
     /// Windows の探索先を、環境変数に頼らず組み立てる関数の試験。
-    /// 置き場は実在のディレクトリで作る。パスの区切りは OS のものなので、期待値も join で組む。
+    /// ディレクトリは実在のディレクトリで作る。パスの区切りは OS のものなので、期待値も join で組む。
     #[test]
     fn windows_candidates_follow_installer_then_nvm_then_path() {
         let root = tempfile::tempdir().unwrap();
@@ -1373,7 +1373,7 @@ mod tests {
     }
 
     /// fnm、Volta、scoop が版ごとに置く Node も、nvm-windows のあと PATH の前に探す（新しい版から）。
-    /// 置き場は、環境変数（FNM_DIR、VOLTA_HOME、SCOOP）があればそれ、無ければ既定の場所（%APPDATA%\fnm、%LOCALAPPDATA%\Volta、%USERPROFILE%\scoop）。
+    /// ディレクトリは、環境変数（FNM_DIR、VOLTA_HOME、SCOOP）があればそれ、無ければ既定の場所（%APPDATA%\fnm、%LOCALAPPDATA%\Volta、%USERPROFILE%\scoop）。
     #[test]
     fn windows_candidates_include_fnm_volta_and_scoop_versions() {
         let root = tempfile::tempdir().unwrap();
@@ -1423,7 +1423,7 @@ mod tests {
             ]
         );
 
-        // 環境変数で置き場を移していれば、そちらを見る。
+        // 環境変数でディレクトリを移していれば、そちらを見る。
         let fnm_dir = root.path().join("my-fnm");
         touch(
             &fnm_dir
@@ -1547,9 +1547,9 @@ mod tests {
         assert_eq!(parse_probe("not a node\nnot a node either\n"), None);
     }
 
-    /// 見本の表（packages/server/src/config/node-rule-cases.json）。
+    /// サンプルの表（packages/server/src/config/node-rule-cases.json）。
     /// 設定の確かめ（nodeRule.ts）、launch-cli.ts、hangar.sh の試験も同じ表を読み、同じ答えを出すことを確かめる。
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、整形を止めて書いたままにする。
     #[rustfmt::skip]
     #[test]
     fn the_rule_follows_the_shared_table() {
@@ -1761,7 +1761,7 @@ mod tests {
     const WHY_EN: &str =
         "Hangar's database and terminal parts use Node-API 10, so Node 22.14 or later is needed.";
 
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、整形を止めて書いたままにする。
     #[rustfmt::skip]
     #[test]
     fn describe_error_names_the_real_settings_file_and_each_reason() {
@@ -1796,7 +1796,7 @@ mod tests {
     }
 
     // 英語の設定では、見つからない理由も調べた場所も英語で出す（Windows の実機で、ここだけ日本語のまま出ていた）。
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、整形を止めて書いたままにする。
     #[rustfmt::skip]
     #[test]
     fn describe_error_follows_the_page_language() {
@@ -1829,7 +1829,7 @@ mod tests {
     }
 
     // 見つからないときは見つからないと言い、何も無いときの一般の入れ方を案内する。
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、整形を止めて書いたままにする。
     #[rustfmt::skip]
     #[test]
     fn describe_error_without_any_node_says_not_found_and_how_to_install() {
@@ -1858,7 +1858,7 @@ mod tests {
     }
 
     // macOS で古い Node があるときは、既定の node を置き換えない Homebrew の node@22 と nvm を案内する。
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、整形を止めて書いたままにする。
     #[rustfmt::skip]
     #[test]
     fn describe_error_on_macos_with_an_old_node_says_brew_node_at_22() {
@@ -1882,7 +1882,7 @@ mod tests {
 
     // Windows で古い Node があるときは、今の Node を置き換えない公式の zip を先に、nvm-windows を添え、
     // 今の Node を置き換える winget は最後に、置き換わると添えて案内する。
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、整形を止めて書いたままにする。
     #[rustfmt::skip]
     #[test]
     fn describe_error_on_windows_with_an_old_node_says_zip_first_and_winget_last() {
@@ -2018,7 +2018,7 @@ mod tests {
 
     // 使えない版だけのときの詳細。1 行目は何が起きたか、2 行目は理由と 24.16 以上へ更新する勧め、続けて入れ方、確認したパスの順に並べる。
     // 入れ方は、直った系列（24）の zip を案内する（22 を勧めると、勧めが食い違う）。
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、整形を止めて書いたままにする。
     #[rustfmt::skip]
     #[test]
     fn describe_error_on_windows_with_an_unstable_node_says_update_to_24_16() {
@@ -2179,7 +2179,7 @@ mod tests {
         assert_eq!(InstallHint::current(), want);
     }
 
-    /// 探索先の表の 1 行を、試験で突き合わせるために持ち主のある形にしたもの。
+    /// 探索先の表の 1 行を、試験で突き合わせるために所有者のある形にしたもの。
     #[derive(Debug, PartialEq)]
     enum NodePlace {
         Fixed(String),
@@ -2239,7 +2239,7 @@ mod tests {
     }
 
     // nodePath は絶対パスだけを受ける（設定の画面も保存のときに断る）。
-    // 名前や相対のパスは、Rust 側の作業ディレクトリしだいで指す先が変わるので、そこにファイルがあっても起こさない。
+    // 名前や相対のパスは、Rust 側の作業ディレクトリしだいで指す先が変わるので、そこにファイルがあっても起動しない。
     #[test]
     fn probe_node_is_missing_for_a_relative_path_even_if_it_exists_here() {
         let cwd = std::env::current_dir().unwrap();
@@ -2291,7 +2291,7 @@ mod tests {
         assert!(took < PROBE_TIMEOUT + Duration::from_secs(5), "{took:?}");
     }
 
-    /// 出し続ける候補でも、読み取りは上限で止まり、抱え込まずにすぐ返る。
+    /// 出し続ける候補でも、読み取りは上限で止まり、保持せずにすぐ返る。
     /// 上限で読み口を閉じるので、相手は書き込みに失敗して倒れるか、詰まって期限に掛かる。
     /// どちらになるかは時の運なので、ここでは「採らない」ことと「すぐ返る」ことを主張する。
     #[cfg(unix)]

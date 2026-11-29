@@ -8,12 +8,12 @@ import { ensureMode } from '../platform/secure.ts';
  * 環境で渡すつもりでも、tmux の `new-session -e K=V` に載せると、tmux クライアントの argv に一瞬見え、
  * tmux のセッションの環境（`tmux show-environment`）にも run の間ずっと残る。
  * そこで値は run ごとの 0600 のファイルに置き、包み（hangar-run.sh、hangar-run.mjs）には場所だけを `HANGAR_SECRET_ENV` で渡す。
- * 包みは読んで自分の環境に入れ、エージェントを起こす前にファイルを消す。
+ * 包みは読んで自分の環境に入れ、エージェントを起動する前にファイルを消す。
  * 包みが読まずに終わった分は、run の終わりと、起動と起動時の回復の掃除で消す。
- * Windows では置き場をユーザーのプロファイルの下（hangar の home）にして、その権限で守る（platform/secure.ts）。
+ * Windows ではディレクトリをユーザーのプロファイルの下（hangar の home）にして、その権限で守る（platform/secure.ts）。
  */
 
-/** 置き場のディレクトリの名前。<home> の下に作る。 */
+/** ディレクトリのディレクトリの名前。<home> の下に作る。 */
 export const SECRET_ENV_DIR = 'run-env';
 
 /** 包みへファイルの場所を渡す変数の名前。 */
@@ -47,8 +47,8 @@ export function secretEnvBody(vars: Record<string, string>): string {
 /**
  * 包みへ引数のファイルの場所を渡す変数の名前。
  * 長い最初の指示を tmux の引数に入れると「command too long」で断られるので（launch/command.ts の ARGV_INLINE_MAX）、
- * エージェントの引数を run ごとのファイルに書き、包みが読んで消してから起こす。
- * 中身は最初の指示や注入の文で、人の目に触れる argv と同じものだが、秘密の環境と同じ置き場と掃除に乗せる。
+ * エージェントの引数を run ごとのファイルに書き、包みが読んで消してから起動する。
+ * 中身は最初の指示や注入の文で、人の目に触れる argv と同じものだが、秘密の環境と同じディレクトリと掃除に乗せる。
  */
 export const ARGV_FILE_VAR = 'HANGAR_ARGV_FILE';
 
@@ -71,7 +71,7 @@ export function writeArgvFile(home: string, runId: string, argv: readonly string
   return file;
 }
 
-/** 置き場を 0700 にして、0600 で書く。 */
+/** ディレクトリを 0700 にして、0600 で書く。 */
 function writePrivate(file: string, body: string, platform: NodeJS.Platform): void {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -81,7 +81,7 @@ function writePrivate(file: string, body: string, platform: NodeJS.Platform): vo
   ensureMode(file, 0o600, platform);
 }
 
-/** その run の秘密の環境を 0600 で書き、置き場を 0700 にして、ファイルの場所を返す。 */
+/** その run の秘密の環境を 0600 で書き、ディレクトリを 0700 にして、ファイルの場所を返す。 */
 export function writeSecretEnv(home: string, runId: string, vars: Record<string, string>, platform: NodeJS.Platform = process.platform): string {
   const file = secretEnvPath(home, runId);
   writePrivate(file, secretEnvBody(vars), platform);
@@ -101,7 +101,7 @@ export function removeSecretEnv(home: string, runId: string): void {
 
 /**
  * 生きている run のもの以外を消す。消せた名前を返す。
- * 包みが読む前に run が終わった分と、run の終わりで消し損ねた分を、次の起動と起動時の回復で拾う。
+ * 包みが読む前に run が終わった分と、run の終わりで消し損ねた分を、次の起動と起動時の回復で検出する。
  */
 export function pruneSecretEnvs(home: string, aliveRunIds: Iterable<string>): string[] {
   const dir = path.join(home, SECRET_ENV_DIR);

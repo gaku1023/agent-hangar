@@ -7,7 +7,7 @@ import type { ConfigDropReason } from '@agent-hangar/shared';
  *
  * 項目の単位は鍵である（権限だけは `permissions.allow` のように 1 段下の鍵）。
  * 新しい鍵（CLAUDE_KEYS2_KEYS）は scope で分ける。claude の範囲（既定）は新しい鍵を見ず、keys2 の範囲は新しい鍵だけを見る。
- * 受け取る側も isCarriedSettingsKey で同じ物差しを使い、仕分けの外の鍵が届いても書かない。
+ * 受け取る側も isCarriedSettingsKey で同じ物差しを使い、仕分けの外の鍵が到着しても書かない。
  */
 
 /** そのまま運ぶ鍵。好みの値で、パスも実行も含まない。 */
@@ -27,7 +27,7 @@ export const CLAUDE_KEYS2_KEYS: ReadonlySet<string> = new Set([
   'autoMode', 'modelSettings', 'promptSuggestionEnabled', 'tui', 'voice', 'voiceEnabled', 'agentPushNotifEnabled', 'inputNeededNotifEnabled',
   'skipAutoPermissionPrompt', 'skipWorkflowUsageWarning', 'autoUpdatesChannel', 'deniedMcpServers',
 ]);
-/** 新しい鍵のうち、他の PC から届いたとき承認が要るもの。 */
+/** 新しい鍵のうち、他の PC から到着したとき承認が要るもの。 */
 export const CLAUDE_KEYS2_APPROVAL: ReadonlySet<string> = new Set(['autoMode', 'skipAutoPermissionPrompt', 'deniedMcpServers']);
 const KEYS2_BOOLEAN = new Set(['promptSuggestionEnabled', 'voiceEnabled', 'agentPushNotifEnabled', 'inputNeededNotifEnabled', 'skipAutoPermissionPrompt', 'skipWorkflowUsageWarning']);
 const KEYS2_OBJECT = new Set(['autoMode', 'modelSettings', 'voice']);
@@ -37,7 +37,7 @@ const KEYS2_OBJECT = new Set(['autoMode', 'modelSettings', 'voice']);
  * claude の範囲の仕分けは今までどおりこれらを machine と記録する（対象が切のとき、運ばない理由を見せるため）。
  */
 export const CLAUDE_PLUGIN_KEYS: ReadonlySet<string> = new Set(['enabledPlugins', 'extraKnownMarketplaces']);
-/** 権限の鍵（`permissions.allow` など）か。他の PC から届いたとき、設定が `each` なら承認が要る（SPEC 4 章）。 */
+/** 権限の鍵（`permissions.allow` など）か。他の PC から到着したとき、設定が `each` なら承認が要る（SPEC 4 章）。 */
 export const isPermissionKey = (key: string): boolean => key.startsWith('permissions.');
 
 /** 運ばない鍵の理由。実行は他の PC からの実行経路になり、パスと機械の事情は他の PC で意味を持たない。 */
@@ -86,7 +86,7 @@ export type SettingsSort = { items: SortedSetting[]; dropped: DroppedKey[]; drop
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** 値の型が、その鍵で想定しているものか。想定外は運ばない（相手の設定を壊さない）。 */
+/** 値の型が、その鍵で想定しているものか。想定外は運ばない（他の PC の設定を壊さない）。 */
 export function valueFits(key: string, v: unknown): boolean {
   if (KEYS2_BOOLEAN.has(key)) return typeof v === 'boolean';
   if (KEYS2_OBJECT.has(key) || CLAUDE_PLUGIN_KEYS.has(key)) return isObject(v);
@@ -136,7 +136,7 @@ function sortPermissions(value: unknown, out: SettingsSort, allowedRules: Readon
         if (isAbsolutePathRule(rule) && !allowedRules.has(rule)) out.droppedRules.push({ list: sub as DroppedRule['list'], rule });
         else kept.push(rule);
       }
-      // 全部が絶対パスの規則だったときは運ばない。空の配列を運ぶと、相手の規則を消してしまう。
+      // 全部が絶対パスの規則だったときは運ばない。空の配列を運ぶと、他の PC の規則を消してしまう。
       if (kept.length > 0 || v.length === 0) out.items.push({ key, value: kept });
       continue;
     }

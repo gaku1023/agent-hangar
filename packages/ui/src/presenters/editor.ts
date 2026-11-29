@@ -6,7 +6,7 @@ import type { Store } from '../store/store.ts';
  * ボタンの文は「<名前> で開く」で、押す前にどのアプリが開くかが分かる（試作の 1-2 の A）。任意のコマンドは「エディタで開く」。
  */
 
-/** 選んでいるエディタの名前。任意のコマンドと、設定が届く前は null。設定が届く前は VS Code（既定）として言う。 */
+/** 選んでいるエディタの名前。任意のコマンドと、設定が到着する前は null。設定が到着する前は VS Code（既定）として言う。 */
 export function editorName(settings: Partial<Pick<SettingsDto, 'editor'>> | null): string | null {
   return editorNameOf(settings?.editor?.id ?? 'vscode');
 }

@@ -99,7 +99,7 @@ export function NowCard(props: NowCardProps & { sessionId: string; overlap?: Ove
 /**
  * opencode の使用量の欄（試作の C1）。上に「コンテキスト」と割合、その下に細いバー、いちばん下にトークン・コスト・モデルのラベルを並べる。
  * 上限が分からなければバーの段を出さない。バーの伸びは CSS の幅の補間（--dur）で、数は置き換えるだけにする。
- * 開いたあとに欄が現れたとき（最初の使用量が届いたとき）だけ、薄れから現す（fadeIn）。開いた時点で既にあるものと、セッションを替えたときは動かさない。
+ * 開いたあとに欄が現れたとき（最初の使用量が到着したとき）だけ、薄れから現す（fadeIn）。開いた時点で既にあるものと、セッションを替えたときは動かさない。
  * 読み上げでは 1 つのまとまり（「使用量」）として読み、バーは数と重なるので読ませない。
  */
 function UsageBlock(props: { usage: NowUsage; fresh: boolean }) {
@@ -201,7 +201,7 @@ function useFreshKeys(sessionId: string, keys: string[]): Set<string> {
   return fresh;
 }
 
-/** ツール呼び出し 1 つ。説明（引数の短い形）を先に、道具の名前を後ろに小さく置く。説明が無ければ道具の名前だけ。 */
+/** ツール呼び出し 1 つ。説明（引数の短い形）を先に、ツールの名前を後ろに小さく置く。説明が無ければツールの名前だけ。 */
 function StepItem(props: { step: CardStep; fresh?: boolean }) {
   const t = useT();
   const s = props.step;

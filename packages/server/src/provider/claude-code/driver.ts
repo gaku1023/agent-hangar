@@ -13,7 +13,7 @@ import type { LaunchMode, LiveSession } from './types.ts';
 
 /**
  * Claude の driver に呼び手が渡すもの。
- * この置き場から hangar の層（launch/、runs/）を読まないよう、hook の台本の場所と外す変数の一覧は呼び手が渡す。
+ * このディレクトリから hangar の層（launch/、runs/）を読まないよう、hook のスクリプトの場所と外す変数の一覧は呼び手が渡す。
  * live は状態の面（claudeLiveSource で作る）。driver の live としてそのまま出し、止めるときにバックグラウンドの id を引くのにも使う。
  * transcript はトランスクリプトの面（transcript/source.ts の claudeTranscriptSource で作る）。driver の transcript としてそのまま出す。
  * report は、hook の設定を書けなかったときと、バックグラウンドのセッションを止められなかったときに呼ぶ（起動も停止も止めない）。
@@ -21,11 +21,11 @@ import type { LaunchMode, LiveSession } from './types.ts';
  */
 export type ClaudeDriverDeps = {
   home: string;
-  /** hook の台本を走らせる node。 */
+  /** hook のスクリプトを走らせる node。 */
   nodeBin: () => string;
-  /** hook の台本の絶対パス。呼ぶたびに台本を置き直してよい。 */
+  /** hook のスクリプトの絶対パス。呼ぶたびにスクリプトを置き直してよい。 */
   hookScript: () => string;
-  /** 起こすものへ持ち込まない変数（launch/env.ts の RUN_DROPPED_ENV）。 */
+  /** 起動するものへ持ち込まない変数（launch/env.ts の RUN_DROPPED_ENV）。 */
   droppedEnv: readonly string[];
   claudeBin: () => string | null;
   live: ClaudeLiveSource;
@@ -52,8 +52,8 @@ function launchModeOf(mode: SessionMode): LaunchMode {
 }
 
 /**
- * 置き場を足さない起動（最初のアカウント）は、tmux サーバが持っている CLAUDE_CONFIG_DIR も外す。
- * tmux サーバを別のアカウントのシェルから起こしていると、足さないだけではその置き場で動いてしまう。
+ * ディレクトリを足さない起動（最初のアカウント）は、tmux サーバが持っている CLAUDE_CONFIG_DIR も外す。
+ * tmux サーバを別のアカウントのシェルから起動していると、足さないだけではそのディレクトリで動いてしまう。
  */
 function unsetFor(droppedEnv: readonly string[], env: Record<string, string>): readonly string[] {
   return env.CLAUDE_CONFIG_DIR ? droppedEnv : [...droppedEnv, 'CLAUDE_CONFIG_DIR'];
@@ -63,13 +63,13 @@ function unsetFor(droppedEnv: readonly string[], env: Record<string, string>): r
 export type ClaudeLiveSource = LiveSource & {
   /** 最後に数えた登録を忘れ、次の読み直しで残っている登録のずれを 1 回だけ数え直す（RegistryWatcher.renoteDrifts）。 */
   renoteDrifts(): void;
-  /** その場で登録を読み直す。見張りと同じ判定で、消えたプロセスの残りを外す（RegistryWatcher.readNow）。 */
+  /** その場で登録を読み直す。監視と同じ判定で、消えたプロセスの残りを外す（RegistryWatcher.readNow）。 */
   readNow(): LiveSession[];
 };
 
 /**
- * Claude の状態の面を作る。中身は登録（~/.claude/sessions/<pid>.json）の見張り（registry.ts の RegistryWatcher）で、振る舞いはそのままである。
- * pollMs は作業中があるか見張れない間の読み直しの間隔、idleMs は見張れていて作業中が無い間の間隔である。
+ * Claude の状態の面を作る。中身は登録（~/.claude/sessions/<pid>.json）の監視（registry.ts の RegistryWatcher）で、振る舞いはそのままである。
+ * pollMs は作業中があるか監視できない間の読み直しの間隔、idleMs は監視できていて作業中が無い間の間隔である。
  * isGone は消えたプロセスの残りと見る pid（省けば OS で決める）。enrich は読み直しのたびに通す足し付けで、LiveHub.enrich を渡す。
  * compat は形のずれを受け取る口。
  */
@@ -90,7 +90,7 @@ export function claudeLiveSource(o: { claudeDir: string; pollMs: number; idleMs:
 export type ClaudeDriver = AgentDriver & {
   readonly live: ClaudeLiveSource;
   readonly transcript: ClaudeTranscriptSource;
-  /** バックグラウンドのサービスが持つセッションに `claude attach` でつなぐ。Claude にしか無い起こし方なので、境界の型には無い。 */
+  /** バックグラウンドのサービスが持つセッションに `claude attach` でつなぐ。Claude にしか無い起動し方なので、境界の型には無い。 */
   attachPlan(bin: string, jobId: string, env: Record<string, string>): LaunchPlan;
 };
 

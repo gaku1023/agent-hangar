@@ -9,7 +9,7 @@ import { psmuxPaneOps, tmuxPaneOps, type PaneOps } from '../../tmux/pane.ts';
 import { Tmux } from '../../tmux/tmux.ts';
 import { answerPaneOf, createPeerAnswerer } from './answer.ts';
 
-// 実物のペイン（Mac と Linux は tmux、Windows は psmux）に、answerAsk と interruptRun が打つキーが 1 回ずつ届くことの確かめ。
+// 実物のペイン（Mac と Linux は tmux、Windows は psmux）に、answerAsk と interruptRun が打つキーが 1 回ずつ到着することの確かめ。
 // ペインの中は、許可の確認か走っているターンの画面を描き、受け取ったバイトを 16 進で 1 行ずつ記録する Node のスクリプトである。
 // どちらの裏も無い環境では丸ごと飛ぶ。
 
@@ -77,7 +77,7 @@ describe.skipIf(!real)('answerAsk と interruptRun（実物のペイン）', () 
     const t = start('hangar-ans-perm', 'perm');
     await waitFor(() => panes!.capture('hangar-ans-perm').includes('Do you want to proceed?'), 15_000);
     expect(await t.answerer.answerAsk('hangar-ans-perm', ask, ['deny'])).toEqual({ ok: true, label: 'No' });
-    // 3 行目の No の数字（3）だけが 1 回届く。
+    // 3 行目の No の数字（3）だけが 1 回到着する。
     expect(t.keys()).toEqual(['33']);
     expect(await t.answerer.answerAsk('hangar-ans-perm', ask, ['allow'])).toEqual({ ok: false, reason: 'already-answered' });
     expect(t.keys()).toEqual(['33']);
@@ -107,7 +107,7 @@ describe.skipIf(!real)('answerAsk と interruptRun（実物のペイン）', () 
     await waitFor(() => panes!.capture('hangar-ans-run').includes('esc to interrupt'), 15_000);
     expect(await t.answerer.interruptRun('hangar-ans-run')).toEqual({ ok: true, sent: true });
     await waitFor(() => t.keys().length > 0, 10_000);
-    // 少し待っても増えない（2 回目が遅れて届かない）。
+    // 少し待っても増えない（2 回目が遅れて到着しない）。
     await new Promise((r) => setTimeout(r, 500));
     expect(t.keys()).toEqual(['1b']);
 

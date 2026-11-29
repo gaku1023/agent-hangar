@@ -380,7 +380,7 @@ describe('イベントの節（#563）', () => {
     expect(onAction.mock.calls.map((c) => c[0])).toContainEqual({ type: 'events.load' });
   });
 
-  it('Worker の版が 12 に届かない、または同期を設定していないときは、節も種類のカードも出さず、読みにも行かない', () => {
+  it('Worker の版が 12 に達しない、または同期を設定していないときは、節も種類のカードも出さず、読みにも行かない', () => {
     for (const sync of [{ state: 'ok', revoked: false, workerCompat: 11 }, { state: 'off', revoked: false, workerCompat: 12 }, null]) {
       const onAction = mountEvents([bind()], [], { sync });
       expect(screen.queryByRole('heading', { name: t('schedules.section.event') })).toBeNull();
@@ -505,7 +505,7 @@ describe('イベントの節（#563）', () => {
     expect(eventMarker(t, 'rejected:unparsable x2')).toBe('解析エラー 2 件');
     expect(eventMarker(t, 'dropped:5')).toBe('上限超過 5 件');
     expect(eventMarker(t, 'no_destination')).toBe('宛先なし');
-    expect(eventMarker(t, 'held:hourly')).toBe('1 時間の上限（12 回）を超えたので止めました');
+    expect(eventMarker(t, 'held:hourly')).toBe('1 時間の上限（12 回）を超えたため保留しました');
     expect(eventMarker(t, 'boom')).toBeNull();
     expect(eventMarker(t, null)).toBeNull();
   });
@@ -577,7 +577,7 @@ describe('イベントの節（#563）', () => {
     expect(create).toBeEnabled();
   });
 
-  it('GitHub: 動きは 3 つ（Paused を起こすは無い）。PR を出した会話と、会話に送る', () => {
+  it('GitHub: 動きは 3 つ（Paused を再開するは無い）。PR を出した会話と、会話に送る', () => {
     const onAction = mountEvents();
     openNew();
     pickKind('GitHub');

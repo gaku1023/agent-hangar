@@ -46,10 +46,10 @@ const ACTION_ICON: Record<SessionActionId, IconName> = {
  * 本体は左に主役（実行中はターミナル、終わった後はトランスクリプト）、右に 240px の列を置く。
  * 実行中は、右の列の上に現在のカード（NowCard）、その下に目次を積む。
  * 終わった後は、見出しの下に事実の小さい 1 行（EndedFacts）を置き、右の列は書かれた要約があれば要約のカード（SummaryCard）、その下に目次を積む（2026-10-16 の試作の H1 と S5）。
- * ターンが少なく要約のカードも無い終わった会話は、右の列をはじめ畳む（presenters の tocFolds。開閉は presenter が transcriptOpen に入れて渡す）。
- * 右の列はカードも目次もひとまとめに、⌘J と列の右上のボタンで畳める。畳むと列が 0px になり、本文（ターミナル）が右端まで広がる。
- * 畳むボタンは、タブの列のある画面では右の列の頭の行（タブの列と同じ高さ、2026-10-12 の試作の A）の右端に、タブの列の無い画面では目次の見出しの行の右端に置く。
- * 畳むと、同じ右上の場所に、タブの列（終わった後は切り替えの行）の「目次 N」のバッジが出る。開閉はセッションごとに覚える（sessionView.transcriptOpen）。
+ * ターンが少なく要約のカードも無い終わった会話は、右の列をはじめ折りたたむ（presenters の tocFolds。開閉は presenter が transcriptOpen に入れて渡す）。
+ * 右の列はカードも目次もひとまとめに、⌘J と列の右上のボタンで折りたためる。折りたたむと列が 0px になり、本文（ターミナル）が右端まで広がる。
+ * 折りたたむボタンは、タブの列のある画面では右の列の頭の行（タブの列と同じ高さ、2026-10-12 の試作の A）の右端に、タブの列の無い画面では目次の見出しの行の右端に置く。
+ * 折りたたむと、同じ右上の場所に、タブの列（終わった後は切り替えの行）の「目次 N」のバッジが出る。開閉はセッションごとに覚える（sessionView.transcriptOpen）。
  * ウィンドウが狭いとき（useNarrow）は、右の列を持たず、バッジを押すとカードと目次が上に重なって開く（上乗せの頭の行がバッジの場所を覆う）。
  */
 export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: PaneView }) {
@@ -80,11 +80,11 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
     return () => bg({ type: 'git.watch', key, sessionIds: [] });
   }, [bg, props.id, pv?.id]);
   const hasGit = props.git != null;
-  // ほかの PC の Claude Code の会話は、チャットの形で見て続ける（見張りは、この画面が開いている間だけ）。
+  // ほかの PC の Claude Code の会話は、チャットの形で見て続ける（監視は、この画面が開いている間だけ）。
   usePeerChatWatch(props.id, props.peerChat?.watch === true);
   useEffect(() => { if (hasGit) bg({ type: 'git.changes.load', sessionId: props.id }); }, [bg, props.id, gitCount, hasGit]);
   const tocOpen = pv ? pv.toc : narrow ? drawer : props.transcriptOpen;
-  // 現在のカードは生きた run があるときだけ。カードは目次と同じ右の列に入っていて、列ごと畳まれる。
+  // 現在のカードは生きた run があるときだけ。カードは目次と同じ右の列に入っていて、列ごと折りたたまれる。
   const hasCard = props.strip !== null && props.run?.alive === true;
   // ⌘J（transcript.toggle）は、狭いウィンドウでは上乗せの開閉にする。セッションが替わった描画は切り替えなので、開閉とは見なさない。
   const seen = useRef({ id: props.id, open: props.transcriptOpen });
@@ -110,7 +110,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   // 上の 2 つ（usePresence の中のものも含む）が今の描画を見終えてから、描き終えたセッションを書き換える。
   useLayoutEffect(() => { paneSession.current = props.id; });
   if (props.notFound) return <div className="screen"><div className="empty">{t('session.error.notFound')}</div></div>;
-  // run は知っているのに、そのセッションの情報がまだ届いていない状態。
+  // run は知っているのに、そのセッションの情報がまだ到着していない状態。
   if (props.loadingSession) return <div className="screen"><div className="empty">{t('session.screen.loading')}</div></div>;
   const id = props.id;
   const run = props.run;
@@ -118,7 +118,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   const act = (a: SessionActionId) => {
     switch (a) {
       case 'openEditor': emit({ type: 'session.openEditor', sessionId: id }); return;
-      // 鍵は opencode の接続先の準備の進みを右下の通知カードで受けるため。準備の無い再開では何も届かない。
+      // 鍵は opencode の接続先の準備の進みを右下の通知カードで受けるため。準備の無い再開では何も到着しない。
       case 'resume': emit({ type: 'session.resume', id, prepKey: newPrepKey() }); return;
       // 確認の 1 枚（前の PC とこの PC）を出してから写す。確認に出すものは Mediator が取りに行く。
       // この PC にプロジェクトのフォルダが無ければ、先に場所の指定を開く（押せないまま止めない）。
@@ -180,7 +180,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   // 要約のカード（S5）。書かれた要約か、作成中と失敗の知らせがあるときだけ描く（SummaryCard が自分で決める）。
   const summaryCard = props.lead ? <SummaryCard sessionId={id} {...props.lead} ctx={props.ctx ?? null} /> : null;
   // 見出しの下の押せない理由の行など。大きな見出しの below と同じものを、ペインの見出しの下にも出す。
-  // クラウドの Worker が古くて見張れず、ほかの PC の会話が読み取り専用のままのとき。直す入口を同じ行に置く。
+  // クラウドの Worker が古くて監視できず、ほかの PC の会話が読み取り専用のままのとき。直す入口を同じ行に置く。
   const workerLine = props.peerChat?.workerOutdated ? (
     <div className="session-reason" role="note">
       <Icon name="info" /><span>{t('peerChat.readOnly.workerOutdated')}</span>
@@ -229,21 +229,21 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
     </PageHeading>
   );
 
-  // 目次の数。見出しと同じ数（props.turnCount）で、届くまでは数を添えない。
+  // 目次の数。見出しと同じ数（props.turnCount）で、到着するまでは数を添えない。
   const tocCount = props.turnCount ? `${props.turnCount.n}${props.turnCount.plus ? '+' : ''}` : null;
   const toggleToc = () => (pv ? emit({ type: 'pane.toc', pane: pv.id }) : narrow ? setDrawer((d) => !d) : emit({ type: 'transcript.toggle' }));
   // タブの列があるか（生きた run か、終わった run のタブを見ている）。あれば本体の 1 行目に入れ、右の列はその行から始める。
   const withStrip = Boolean(run && props.selectedTab);
   // 閉じている間は、タブの列（終わった後は切り替えの行）の右端に「目次 N」のバッジを置く。開いている間は、同じ右上の TocToggle を使う。
-  // 現在のカードも中に畳まれているので、カードのある間はその状態の点を添える。
+  // 現在のカードも中に折りたたまれているので、カードのある間はその状態の点を添える。
   const opener = (
     <button type="button" className="btn btn-sm tab-pane-open" aria-expanded="false" aria-keyshortcuts={ariaKeyShortcuts('transcript.toggle')} title={t('session.toc.shortcut')} onClick={toggleToc}>
       {hasCard && props.strip && <span className="live-dot" data-tone={props.strip.tone} aria-hidden="true" />}
       <Icon name="paneOpen" /><span>{tocCount === null ? t('session.toc.label') : t('session.toc.opener', { n: tocCount })}</span>{!narrow && <kbd className="mono">{keyLabel('⌘J')}</kbd>}
     </button>
   );
-  // 右の列（畳める器）。実行中は上に現在のカード、下に目次（TurnIndex）。終わった後は目次だけを、同じ場所に置く。
-  // タブの列のある画面では、列の上端にタブの列と同じ高さの頭の行を置き、右端に畳むボタンを置く（カードにも目次にも属さない）。
+  // 右の列（折りたためる器）。実行中は上に現在のカード、下に目次（TurnIndex）。終わった後は目次だけを、同じ場所に置く。
+  // タブの列のある画面では、列の上端にタブの列と同じ高さの頭の行を置き、右端に折りたたむボタンを置く（カードにも目次にも属さない）。
   const toggle = <TocToggle open onToggle={toggleToc} />;
   const toc = (
     <div className="toc-slot" data-collapsed={tocOpen ? undefined : 'true'} data-leaving={pane.leaving ? 'true' : undefined} data-drawer={narrow ? 'true' : undefined}>
@@ -252,7 +252,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
           {withStrip && <div className="toc-slot-head">{!narrow && <kbd className="mono">{keyLabel('⌘J')}</kbd>}{toggle}</div>}
           {/* 現在のカードはタブにもターミナルにもくっつけず、右の列の上に置く（中身はセッションのもので、タブを替えても変わらない）。 */}
           {hasCard && props.strip && <NowCard sessionId={id} {...props.strip} ctx={props.ctx ?? null} overlap={props.overlap ?? null} git={props.git} />}
-          {/* 終わった画面の要約のカードも、同じ場所（目次の上）に置き、目次といっしょに畳む。 */}
+          {/* 終わった画面の要約のカードも、同じ場所（目次の上）に置き、目次といっしょに折りたたむ。 */}
           {!hasCard && summaryCard}
           <TocPane>
             <TurnIndex sessionId={id} runId={run?.alive && props.promptJump ? run.id : null} rows={props.turnRows} complete={props.turnsComplete} openItems={props.openTurnItems} turnJump={props.turnJump} hasMore={props.hasMore} loading={props.loadingOlder} count={props.turnCount} pending={props.turnsPending} agentId={props.agentId} trail={withStrip ? undefined : toggle} />
@@ -298,7 +298,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
         {/* 右は会話の全文ではなくターンの目次にする。
             全文は左のターミナルと重なるので、押したターンだけを開き、左もそこへ跳ばす。
             .c-body は縦の flex でウィンドウの残りの高さを全部受け取る（session.css）。
-            タブの列は本体の 1 行目に入れ、右の列はその行から下端までを占める。列の頭の畳むボタンと、畳んだ後の「目次 N」が同じ右上に来る。 */}
+            タブの列は本体の 1 行目に入れ、右の列はその行から下端までを占める。列の頭の折りたたむボタンと、折りたたんだ後の「目次 N」が同じ右上に来る。 */}
         <div ref={boxRef} className="c-body" data-strip="true" data-ask-row="true" data-folded={tocOpen ? undefined : 'true'} data-narrow={narrow ? 'true' : undefined} style={bodyStyle}>
           <AskBand ask={props.ask ?? null} />
           <TabStrip sessionId={id} tabs={props.tabs} canAdd={run.alive} canSplit={props.canSplit} split={props.split !== null} trailing={tocOpen || pv ? null : opener} />
@@ -330,15 +330,15 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   const transcript = <Transcript sessionId={id} items={props.items} hasMore={props.hasMore} loading={props.loading} follow={props.follow} live={props.live !== null} remaining={Math.max(props.total - props.loaded, 0)} jump={props.jump} hasNewer={props.hasNewer} groupTools={!props.showRaw} />;
 
   // ほかの PC の Claude Code の会話は、読み取り専用のトランスクリプトの代わりにチャットを出す。
-  // 元の PC が現在のカードの材料を送ってきたときは、手元の会話と同じ右の欄（畳める器）にカードを置く。
+  // 元の PC が現在のカードの材料を送ってきたときは、この PC の会話と同じ右の欄（折りたためる器）にカードを置く。
   // 目次も、元の PC が全ターンの数（turnCount）を送ってきたときだけ、カードの下に置く（行は元の PC の turns から写す）。カードが無い間（入力待ち、終わった画面）は目次だけ。
-  // カードも目次も無い間（古い相手、止まった会話）は右の欄を出さず、本文が全幅のままである。
+  // カードも目次も無い間（古い接続先、止まった会話）は右の欄を出さず、本文が全幅のままである。
   // 読み込み中と見続けられなかったとき（view が無い間）は、今までのトランスクリプトのままにする。
   if (props.peerChat?.view) {
     const peerCard = props.peerChat.card ?? null;
     const peerToc = props.peerChat.toc ?? null;
     const peerSide = peerCard !== null || peerToc !== null;
-    // 畳んでいる間は、状態の行の右端に開くボタンを置く（丸はカードの状態の色）。分割のペインは見出しの側が開閉を持つ。
+    // 折りたたんでいる間は、状態の行の右端に開くボタンを置く（丸はカードの状態の色）。分割のペインは見出しの側が開閉を持つ。
     const peerOpener = peerSide && !tocOpen && !pv ? (
       <button type="button" className="btn btn-sm tab-pane-open" aria-expanded="false" aria-keyshortcuts={ariaKeyShortcuts('transcript.toggle')} aria-label={t('session.toc.shortcut')} title={t('session.toc.shortcut')} onClick={toggleToc}>
         {peerCard && <span className="live-dot" data-tone={peerCard.tone} aria-hidden="true" />}
@@ -350,7 +350,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
         {pane.mounted && (
           <div ref={(el) => { pane.ref.current = el; }} className="toc-slot-inner">
             <div className="toc-slot-head">{!narrow && <kbd className="mono">{keyLabel('⌘J')}</kbd>}{toggle}</div>
-            {/* context の量は、手元の会話と同じくカードの状態の行の右端に出す（チャットの状態の行からは外す）。 */}
+            {/* context の量は、この PC の会話と同じくカードの状態の行の右端に出す（チャットの状態の行からは外す）。 */}
             {peerCard && <NowCard sessionId={id} {...peerCard} ctx={props.peerChat.view.ctx ?? null} readOnly />}
             {peerToc && (
               <TocPane>

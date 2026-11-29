@@ -4,7 +4,7 @@ import type { Db } from '../db/open.ts';
 /**
  * 一覧の多くのセッションについて、止まっている理由（shared の stopReasonOf）を引く関数を作る。
  * 検索の絞り込み（is:permission、is:limited）と、入力待ちの数え方（リセット済みを入力待ちに数える）に使う。
- * 手元の表（session_activity、session_limits）を 1 回ずつ読んで、Claude のセッションの id で引けるようにしておく。
+ * ローカルの表（session_activity、session_limits）を 1 回ずつ読んで、Claude のセッションの id で引けるようにしておく。
  */
 export function stopReasonsOf(db: Db, live: readonly LiveSessionDto[], now: number): { reason(providerSessionId: string): StopReason | null; limit(providerSessionId: string): SessionLimitDto | null } {
   const liveOf = new Map(live.map((l) => [l.sessionId, l]));

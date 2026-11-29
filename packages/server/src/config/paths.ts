@@ -91,7 +91,7 @@ export type Settings = {
   defaultModel?: string | null;
   /**
    * hangar が自分で行うことのうち、止まった会話を自動で Done にするか（sessions/autoDone.ts）。既定は入り。
-   * 切ると、Done にすることも、そのための事後要約（外で起こした長い会話の要約）を入れることもしない。
+   * 切ると、Done にすることも、そのための事後要約（外で起動した長い会話の要約）を入れることもしない。
    * 読み方は askStatusAtEnd と同じで、false のときだけ切りとして読む。
    */
   autoDone?: boolean;
@@ -107,23 +107,23 @@ export type Settings = {
   autoPark?: boolean;
   /**
    * hangar が起動する claude に `--remote-control <名前>` を足し、スマホの Claude アプリや claude.ai/code から開けるようにするか。既定は入り。
-   * 足すのは claude.ai のログインのアカウントだけで、API キーなどでは入りでも足さない（launch/remoteControl.ts）。次に起こす claude から効く。
+   * 足すのは claude.ai のログインのアカウントだけで、API キーなどでは入りでも足さない（launch/remoteControl.ts）。次に起動する claude から効く。
    * 読み方は askStatusAtEnd と同じで、false のときだけ切りとして読む。
    */
   remoteControl?: boolean;
   /**
-   * 同梱サーバを起こすときに使う Node の場所。
+   * 同梱サーバを起動するときに使う Node の場所。
    * null と空文字は「指定なし」で、起動側が既定の探索に戻る。
    */
   nodePath?: string | null;
   /**
-   * run を起こすときに使う claude の場所。
+   * run を起動するときに使う claude の場所。
    * 項目が無いうちは `resolveToolPaths` が探して埋め、null は利用者が外したものとして尊重する。
-   * tmux のペインは hangar の PATH を継ぐので、.app から起こしたときは
+   * tmux のペインは hangar の PATH を継ぐので、.app から起動したときは
    * `claude` という名前では引けない。だから絶対パスを持っておく。
    */
   claudePath?: string | null;
-  /** codex の場所（ベータ）。項目が無いか null、空文字のときは、PATH と既知の置き場から探す（config/tools.ts の findCodex）。 */
+  /** codex の場所（ベータ）。項目が無いか null、空文字のときは、PATH と既知のインストール先から探す（config/tools.ts の findCodex）。 */
   codexPath?: string | null;
   /** opencode の場所（ベータ）。読み方は codexPath と同じ（findOpencode）。 */
   opencodePath?: string | null;
@@ -194,9 +194,9 @@ export function dbPath(home: string): string {
 }
 
 export function ensureHome(home: string): void {
-  // 中の hangar.db と desktop.log は 0644 なので、置き場所が緩いと同じ機械の別の利用者に全セッションの記録が読める。
-  // mode は新しく作るときにしか効かないので、既にある置き場所は chmod で直す。
-  // デスクトップの .app が先に 0755 で作った手元や、古い版が残した手元も、起動のたびにここで直る。
+  // 中の hangar.db と desktop.log は 0644 なので、保存先が緩いと同じ機械の別の利用者に全セッションの記録が読める。
+  // mode は新しく作るときにしか効かないので、既にある保存先は chmod で直す。
+  // デスクトップの .app が先に 0755 で作った保存先や、古い版が残した保存先も、起動のたびにここで直る。
   // 利用者が 0700 より厳しくした権限は緩めない。
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
   if (isLoose(home)) fs.chmodSync(home, 0o700);
@@ -255,7 +255,7 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   if (s.configKinds === undefined && s.configBundleSync === true && !newcomer) s.configKinds = migrateConfigKinds(s);
   // 外した要約器の項目（OpenAI 互換の URL、モデル、API キー、切り替え、外部の許し）は、読み込みのときに捨てる。
   for (const k of ['lmStudioUrl', 'lmStudioModel', 'summaryApiKey', 'summaryFallback', 'allowExternalSummarizer']) delete (s as Record<string, unknown>)[k];
-  // 足す段のスイッチは真偽値だけを受ける。手で書き換えた値は既定（入り）に寄せる。
+  // 足す段のスイッチは真偽値だけを受ける。手で書き換えた値は既定（入り）に揃える。
   if (typeof s.askStatusAtEnd !== 'boolean') s.askStatusAtEnd = true;
   if (typeof s.liveHints !== 'boolean') s.liveHints = true;
   // 未読の 4 つは既定の設定に持たない（書かれていなければ入りとして読む）。真偽値でない手書きの値は捨てる。
@@ -265,7 +265,7 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
     const np = notifyPreferenceOf(s.notifyPreference);
     if (np) s.notifyPreference = np; else delete s.notifyPreference;
   }
-  // 要約エンジンとモデルの名前も、手で書き換えた値を既定に寄せる。モデルの名前は claude の引数へそのまま渡るので、形を確かめる。
+  // 要約エンジンとモデルの名前も、手で書き換えた値を既定に揃える。モデルの名前は claude の引数へそのまま渡るので、形を確かめる。
   if (!isSummaryEngine(s.summaryEngine)) s.summaryEngine = 'off';
   if (!isModelName(s.summaryClaudeModel)) s.summaryClaudeModel = DEFAULT_SUMMARY_CLAUDE_MODEL;
   if (!isModelName(s.defaultModel)) s.defaultModel = null;
@@ -292,12 +292,12 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   if (s.eventTrigger !== undefined && typeof s.eventTrigger !== 'boolean') delete s.eventTrigger;
   if (s.translateEnglish !== undefined && typeof s.translateEnglish !== 'boolean') delete s.translateEnglish;
   if (s.translateHintDeclined !== undefined && typeof s.translateHintDeclined !== 'boolean') delete s.translateHintDeclined;
-  // 統括の設定は形を検査する。オブジェクトでなければ項目ごと捨て、あれば取れない値だけ既定に寄せる。
+  // 統括の設定は形を検査する。オブジェクトでなければ項目ごと捨て、あれば取れない値だけ既定に揃える。
   if (s.orchestrator !== undefined) {
     if (s.orchestrator !== null && typeof s.orchestrator === 'object' && !Array.isArray(s.orchestrator)) s.orchestrator = orchestratorOf(s.orchestrator);
     else delete s.orchestrator;
   }
-  // 机の音声の設定も形を検査する。取れない値は既定に寄せる。
+  // 机の音声の設定も形を検査する。取れない値は既定に揃える。
   if (s.voice !== undefined) {
     if (s.voice !== null && typeof s.voice === 'object' && !Array.isArray(s.voice)) s.voice = voiceOf(s.voice);
     else delete s.voice;

@@ -63,7 +63,7 @@ describe('StopNoticeWatch：入力待ち', () => {
     expect(pushed).toEqual([{ kind: 'waiting', sessionId: s1, title: '請求書の書き出し', body: 'どちらにしますか？', bare: false }]);
   });
 
-  it('問いの文がまだ無ければ印（bare）を付けて知らせ、届いたら問いの文でもう 1 回だけ知らせる', () => {
+  it('問いの文がまだ無ければ印（bare）を付けて知らせ、到着したら問いの文でもう 1 回だけ知らせる', () => {
     const w = watch();
     w.tick();
     live = [entry('u1', 'waiting')];
@@ -84,7 +84,7 @@ describe('StopNoticeWatch：入力待ち', () => {
     expect(pushed).toEqual([{ kind: 'waiting', sessionId: s1, title: '請求書の書き出し', body: '許可待ち：Bash rm -rf ./build/cache', bare: false }]);
   });
 
-  it('統括が預かっている間（held）は許可待ちを知らせず、明けても待っていれば 1 回知らせ、消えれば知らせない', () => {
+  it('統括が保留している間（held）は許可待ちを知らせず、明けても待っていれば 1 回知らせ、消えれば知らせない', () => {
     let held = new Set([s1, s2]);
     const w = new StopNoticeWatch({
       settings: () => settings, db, deviceId: 'd', live: () => live, language: () => 'ja', feed: { push: (n) => { pushed.push(n); } },
@@ -115,7 +115,7 @@ describe('StopNoticeWatch：入力待ち', () => {
     expect(pushed).toEqual([{ kind: 'waiting', sessionId: oc, title: 'opencode の作業', body: '許可待ち：shell echo hangar', bare: false }]);
   });
 
-  it('許可の中身がまだ届いていなければ少しだけ待ち、来なければ中身なしで知らせる', () => {
+  it('許可の中身がまだ到着していなければ少しだけ待ち、来なければ中身なしで知らせる', () => {
     const w = watch();
     w.tick();
     live = [entry('u1', 'waiting', { waitingFor: 'permission' })];
@@ -128,7 +128,7 @@ describe('StopNoticeWatch：入力待ち', () => {
     expect(pushed).toEqual([{ kind: 'waiting', sessionId: s1, title: '請求書の書き出し', body: '許可待ちです', bare: false }]);
   });
 
-  it('待つ間に中身が届けば、中身で知らせる', () => {
+  it('待つ間に中身が到着すれば、中身で知らせる', () => {
     const w = watch();
     w.tick();
     live = [entry('u1', 'waiting', { waitingFor: 'permission' })];
@@ -201,9 +201,9 @@ describe('StopNoticeWatch：待っているものがあるか（pending）', () 
 });
 
 /**
- * 知らせの見張りの周期（2026-10-14、0.6.1）。
+ * 知らせの監視の周期（2026-10-14、0.6.1）。
  * 待っているもの（問いの文、許可の中身）がある間だけ NOTICE_POLL_MS ごとに見て、無い間は NOTICE_IDLE_MS ごとに見る。
- * 登録が変わったときは、その場で見る。入力待ちになってから知らせるまでの遅れは、登録の見張りの遅れだけで決まる。
+ * 登録が変わったときは、その場で見る。入力待ちになってから知らせるまでの遅れは、登録の監視の遅れだけで決まる。
  */
 describe('paceNotices', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -380,7 +380,7 @@ describe('OsNoticeFeed', () => {
     expect(f.read(0, 'old-boot')).toEqual({ boot: f.boot, seq: 1, items: [] });
   });
 
-  it('待っている読み手は、届いたらすぐ返り、届かなければ時間で返る', async () => {
+  it('待っている読み手は、到着したらすぐ返り、到着しなければ時間で返る', async () => {
     const f = new OsNoticeFeed();
     const p = f.wait(0, f.boot, 5000);
     f.push({ kind: 'limit', sessionId: 's', title: 't', body: 'b', bare: false });
@@ -465,7 +465,7 @@ describe('StopNoticeWatch：知らせ方の決まり（whileFocused と merge）
     expect(w.pending()).toBe(false);
   });
 
-  it('預かり（UnreadHold）を通すと、作業中の notify_user は積まず、ターンを抜けた変わり目で 1 通だけ積む', () => {
+  it('保留（UnreadHold）を通すと、作業中の notify_user は積まず、ターンを抜けた変わり目で 1 通だけ積む', () => {
     const w = watch();
     const off2 = w.subscribeUnread();
     const h = new UnreadHold({ db, live: () => live });

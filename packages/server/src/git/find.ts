@@ -11,12 +11,12 @@ export function defaultGitHost(): GitHost {
   return { platform: process.platform, env: process.env, which: (n) => which(n), isExec: (p) => isExecutableFile(p) };
 }
 
-/** macOS の開発ツールの git。/usr/bin/git はこれを起こす入れ物である。 */
+/** macOS の開発ツールの git。/usr/bin/git はこれを起動する入れ物である。 */
 const MAC_DEVELOPER_GIT = ['/Library/Developer/CommandLineTools/usr/bin/git', '/Applications/Xcode.app/Contents/Developer/usr/bin/git'];
 
 /**
  * git の実行ファイルを探す。見つからなければ null。
- * macOS の /usr/bin/git は、コマンドライン・デベロッパツールが無いと、起こしただけで入れるダイアログを出す。開発ツールの git があるときだけ使う。
+ * macOS の /usr/bin/git は、コマンドライン・デベロッパツールが無いと、起動しただけで入れるダイアログを出す。開発ツールの git があるときだけ使う。
  * Windows は PATH（git.exe）に無ければ、Git for Windows の決まった場所（Program Files と、利用者ごとに入れた LOCALAPPDATA）を見る。
  */
 export function findGit(h: GitHost = defaultGitHost()): string | null {

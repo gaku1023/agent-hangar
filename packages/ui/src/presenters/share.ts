@@ -3,7 +3,7 @@ import { homePath } from '../lib/paths.ts';
 
 /**
  * 設定の Codex・opencode の節にある「Claude Code の指示を渡す」「Claude Code の MCP を渡す」の 2 行（案 B）。
- * 一覧（list）は、スイッチが入で、サーバの答え（GET /api/share/preview）が届いているときだけ作る。届く前と切のときは null で、画面は箱を出さない。
+ * 一覧（list）は、スイッチが入で、サーバの答え（GET /api/share/preview）が到着しているときだけ作る。到着する前と切のときは null で、画面は箱を出さない。
  */
 export type ShareListProps = {
   /** 渡すものが 1 件も、渡さないものも無いときの文。それ以外は null。 */

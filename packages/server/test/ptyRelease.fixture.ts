@@ -1,4 +1,4 @@
-// pty/nodePtyRelease.win.test.ts が別のプロセスで起こす。実物の node-pty で cmd.exe の pty を何本も開いて閉じ、何が残るかを数える。
+// pty/nodePtyRelease.win.test.ts が別のプロセスで起動する。実物の node-pty で cmd.exe の pty を何本も開いて閉じ、何が残るかを数える。
 // node-pty 1.2.0-beta.15 は、子が自分で終わった経路で、conout の Worker（スレッド 1 本）と pseudoconsole（conhost.exe）を放さない。
 // hangar の閉じ方（pty/close.ts）が両方を放すことを、このプロセスの Worker の終わりと、このプロセスを親に持つ conhost.exe の数で見る。
 // 入力の pipe（conin）の fd も node-pty は閉じないので、このプロセスのハンドルの数が開け閉めの数だけ増えないことも見る。
@@ -42,7 +42,7 @@ wt.Worker = class extends OrigWorker {
   }
 } as typeof OrigWorker;
 
-// このプロセスを親に持つ conhost.exe の数。CreatePseudoConsole は、呼んだプロセスの子として conhost.exe を起こす。
+// このプロセスを親に持つ conhost.exe の数。CreatePseudoConsole は、呼んだプロセスの子として conhost.exe を起動する。
 // 引用の崩れを避けるため、PowerShell には UTF-16LE の Base64 で渡す。
 const run = promisify(execFile);
 const conhosts = async (): Promise<number> => {
@@ -51,7 +51,7 @@ const conhosts = async (): Promise<number> => {
   return Number(stdout.trim());
 };
 
-// このプロセスのハンドルの数。数える PowerShell を起こすことでも少し揺れるので、増え方を開け閉めの数と比べる。
+// このプロセスのハンドルの数。数える PowerShell を起動することでも少し揺れるので、増え方を開け閉めの数と比べる。
 const handles = async (): Promise<number> => {
   const cmd = `(Get-Process -Id ${process.pid}).HandleCount`;
   const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(cmd, 'utf16le').toString('base64')], { windowsHide: true });

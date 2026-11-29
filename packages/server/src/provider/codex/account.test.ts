@@ -37,7 +37,7 @@ function service(apps: ReturnType<typeof fake>[]) {
 }
 
 describe('account/read', () => {
-  it('未ログインの置き場は loggedIn false で、app-server を止める', async () => {
+  it('未ログインのディレクトリは loggedIn false で、app-server を止める', async () => {
     const f = fake({ 'account/read': { account: null, requiresOpenaiAuth: true, workspaceRouting: null } });
     const { svc, launched } = service([f]);
     expect(await svc.readAccount(null)).toEqual({ loggedIn: false, email: null, plan: null, chatgptAccountId: null });

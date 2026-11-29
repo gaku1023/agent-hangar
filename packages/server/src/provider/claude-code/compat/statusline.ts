@@ -1,6 +1,6 @@
 import { isRec, versionOfRecord, type Drift } from './types.ts';
 
-/** これより大きい resets_at はミリ秒と見る。秒の UNIX 時刻が 10^11 に届くのは西暦 5138 年である。 */
+/** これより大きい resets_at はミリ秒と見る。秒の UNIX 時刻が 10^11 に到着するのは西暦 5138 年である。 */
 export const RESETS_AT_MS_FLOOR = 1e11;
 
 /** resets_at を epoch のミリ秒にする。秒なら 1000 倍し、ミリ秒と見られる値はそのまま使う。 */

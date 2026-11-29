@@ -15,7 +15,7 @@ describe('統括のパネルの幅（orchestrator.width）', () => {
     expect(initialState().orchestratorWidth).toBe(ORCH_WIDTH_DEFAULT);
     expect(ORCH_WIDTH_DEFAULT).toBe(340);
   });
-  it('幅を状態に入れて localStorage に残す。範囲の外は端に寄せ、端数は丸める', () => {
+  it('幅を状態に入れて localStorage に残す。範囲の外は端へ補正し、端数は丸める', () => {
     const a = resize(initialState(), 420.4);
     expect(a.state.orchestratorWidth).toBe(420);
     expect(a.effects).toContainEqual({ kind: 'storage.save', key: ORCH_WIDTH_KEY, value: 420 });

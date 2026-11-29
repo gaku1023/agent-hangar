@@ -133,7 +133,7 @@ describe('splitMotion（動くとき）', () => {
     expect(host.hasAttribute(LAYOUT_MOVING_ATTR)).toBe(false);
   });
 
-  it('閉じるペインは元の位置に置かれて薄れ、終わったら外れる。畳む大きな見出しも同じ', async () => {
+  it('閉じるペインは元の位置に置かれて薄れ、終わったら外れる。折りたたむ大きな見出しも同じ', async () => {
     const pane = document.createElement('div');
     await leavePane(pane, rect);
     expect(pane.isConnected).toBe(false);

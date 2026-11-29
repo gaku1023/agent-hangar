@@ -92,7 +92,7 @@ describe('設定の opencode の面', () => {
     expect(within(section()).queryByRole('button', { name: 'エージェントで調査…' })).toBeNull();
   });
 
-  it('答えが届く前は「読み込み中…」を出す', () => {
+  it('答えが到着する前は「読み込み中…」を出す', () => {
     render(ui(props({ enabled: true, version: null, badge: null })));
     expect(within(section()).getByText('読み込み中…')).toBeInTheDocument();
   });
@@ -156,7 +156,7 @@ describe('設定の opencode の面', () => {
     expect(screen.getByRole('switch', { name: 'Launch the opencode command through hangar' })).toBeInTheDocument();
   });
 
-  it('追記の行の下に、選んでいる量で送る全文を Claude と同じ畳みで出す', () => {
+  it('追記の行の下に、選んでいる量で送る全文を Claude と同じ折りたたみで出す', () => {
     render(ui(props({ enabled: true })));
     const fold = section().querySelector('details.cp-more');
     expect(fold).not.toBeNull();
@@ -170,7 +170,7 @@ describe('設定の opencode の面', () => {
     expect(screen.getByText('意図の段').parentElement).toHaveClass('inject-off');
   });
 
-  it('追記しないときは全文の畳みを出さない', () => {
+  it('追記しないときは全文の折りたたみを出さない', () => {
     render(ui(props({ enabled: true, injection: 'none', full: [] })));
     expect(section().querySelector('details.cp-more')).toBeNull();
   });

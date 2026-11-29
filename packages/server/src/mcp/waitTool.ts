@@ -48,7 +48,7 @@ const LAST_MESSAGE_MAX = 20_000;
 export type TurnMark = { at: number; prepKey?: string; expectsReply?: boolean };
 
 /**
- * 会話ごとの最後の印。DB には置かない。サーバを起こし直せば印は消え、idle をそのまま終わりと読む（送ってから起こし直すまでの間の取りこぼしより、再起動の後で印を読み違えないほうを取る）。
+ * 会話ごとの最後の印。DB には置かない。サーバを起動し直せば印は消え、idle をそのまま終わりと読む（送ってから起動し直すまでの間の取りこぼしより、再起動の後で印を読み違えないほうを取る）。
  * サーバの中に 1 つで足りるので DB の口ごとに持つ。
  */
 const marks = new WeakMap<Db, Map<string, TurnMark>>();

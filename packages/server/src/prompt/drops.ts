@@ -20,7 +20,7 @@ export function sanitizeDropName(name: string): string {
   return s === '' || [...s].every((c) => c === '.') ? 'file' : s;
 }
 
-/** 置き場に 1 件置く。同じ名前があれば連番を進め、上書きしない。 */
+/** 保存先に 1 件置く。同じ名前があれば連番を進め、上書きしない。 */
 export function saveDrop(dir: string, name: string, bytes: Uint8Array, now = Date.now()): DropDto {
   fs.mkdirSync(dir, { recursive: true });
   const safe = sanitizeDropName(name);
@@ -36,24 +36,24 @@ export function saveDrop(dir: string, name: string, bytes: Uint8Array, now = Dat
   }
 }
 
-/** 置き場の中のファイルの名前を絶対パスにする。区切りを含む名前、外へ抜ける名前、無いもの、フォルダは null。 */
+/** 保存先の中のファイルの名前を絶対パスにする。区切りを含む名前、外へ抜ける名前、無いもの、フォルダは null。 */
 export function resolveDrop(dir: string, name: string): string | null {
   if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\') || name.includes('\0')) return null;
   const file = path.join(dir, name);
   if (path.dirname(file) !== path.resolve(dir)) return null;
-  // lstat：リンクは辿らない。置き場の中から外のファイルを指すリンクは、通常のファイルではないので null になる。
+  // lstat：リンクは辿らない。保存先の中から外のファイルを指すリンクは、通常のファイルではないので null になる。
   try { return fs.lstatSync(file).isFile() ? file : null; } catch { return null; }
 }
 
 /**
- * 初期プロンプトが、置き場の直下のファイルを添付として挙げているか。
+ * 初期プロンプトが、保存先の直下のファイルを添付として挙げているか。
  * 画面は添付のパスを 1 件 1 行で末尾に足す（空白などを含むものは単一引用符で包む）。
- * その形の行だけを数え、文の途中に書かれたパスや、置き場そのもの・サブフォルダ・接頭辞だけ同じ別のフォルダは数えない。
- * 置き場は呼び手が使っている文字列そのもので比べる。パスを整える工夫はしない。
+ * その形の行だけを数え、文の途中に書かれたパスや、保存先そのもの・サブフォルダ・接頭辞だけ同じ別のフォルダは数えない。
+ * 保存先は呼び手が使っている文字列そのもので比べる。パスを整える工夫はしない。
  */
 export function promptMentionsDrops(prompt: string | undefined, dropsDir: string): boolean {
   if (!prompt) return false;
-  // Windows の置き場（\ を含む）では、\ と / のどちらも区切りである。
+  // Windows の保存先（\ を含む）では、\ と / のどちらも区切りである。
   // macOS と Linux では \ は名前に使える字なので区切りにしない。
   const seps = dropsDir.includes('\\') ? ['\\', '/'] : ['/'];
   for (const raw of prompt.split(/\r?\n/)) {

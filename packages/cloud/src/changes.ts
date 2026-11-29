@@ -149,8 +149,8 @@ const firstNum = (r: D1Result<{ s: number }> | undefined): number => Number(r?.r
 /**
  * 行を書く 2 文である（同期の版 6）。
  *
- * 1 文目は、届いた版より古い行だけを消す。2 文目は、鍵が空いていれば入れる。
- * 古い行を消したときだけ鍵が空くので、入るのは届いた版の方が新しいか、まだ行が無いときに限られる。
+ * 1 文目は、受信した版より古い行だけを消す。2 文目は、鍵が空いていれば入れる。
+ * 古い行を消したときだけ鍵が空くので、入るのは受信した版の方が新しいか、まだ行が無いときに限られる。
  * 同着（`updated_at` が等しい）は消さないので書き換えない。端末の取り込みの `prev >= updatedAt` も先に着いた方を残すので、その決着とそろえてある。
  *
  * 書き換えた行は、表の末尾の新しい連番で入り直す。連番は SQLite が書き込みのロックの中で振るので、commit の順と連番の順がそろい、
@@ -169,7 +169,7 @@ const writeRow = (db: D1Database, c: SealedChangeIn, deviceId: string): [D1Prepa
     .bind(c.k, c.op, c.updatedAt, deviceId, c.epoch, sealedToBlob(c.sealed), c.k),
 ];
 
-/** 解除していない、送り主以外の PC に changes の呼び鈴を鳴らす。どこで失敗しても投げない。 */
+/** 解除していない、送り主以外の PC へ changes の常時接続で通知する。どこで失敗しても投げない。 */
 async function ringPeersOf(env: Env, from: string): Promise<void> {
   try {
     const { results } = await env.DB.prepare("select id from devices where revoked_at is null and kind = 'pc' and id != ?").bind(from).all<{ id: string }>();
@@ -182,7 +182,7 @@ async function ringPeersOf(env: Env, from: string): Promise<void> {
 export const changesApp = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 /**
- * 端末から届いた封じた行を受ける。行ごとに `updated_at` の新しい方を採り、採った行には表の末尾の連番が付く。
+ * 端末から受信した封じた行を受ける。行ごとに `updated_at` の新しい方を採り、採った行には表の末尾の連番が付く。
  * 採らなかった行は、応答の `dropped` で k と理由を名指しする。
  */
 changesApp.post('/', async (c) => {
@@ -223,7 +223,7 @@ changesApp.post('/', async (c) => {
       dropped.push({ k: row.k, reason: 'future' });
       continue;
     }
-    // 同じ鍵の重複は updatedAt の大きい方だけを見る。畳んだ古い版は同じ PC の新しい版が採られるので、名指ししない。
+    // 同じ鍵の重複は updatedAt の大きい方だけを見る。まとめた古い版は同じ PC の新しい版が採られるので、名指ししない。
     const cur = latest.get(row.k);
     if (!cur) latest.set(row.k, row);
     else {
@@ -253,14 +253,14 @@ changesApp.post('/', async (c) => {
   });
   skipped += written.length - accepted;
   const res: PushChangesResponse = { seq: firstNum(results[maxAt] as D1Result<{ s: number }> | undefined), accepted, skipped, ...(dropped.length ? { dropped } : {}) };
-  // 急ぎの印（?ring=1）。書き込みが通ったので、同じクラウドの送り主以外の PC を鳴らして pull を早めさせる。
-  // 応答は待たず、失敗しても push は成功のまま返す（相手は 30 秒の pull で拾う）。スマホには鳴らさない。
+  // 急ぎの印（?ring=1）。書き込みが通ったので、同じクラウドの送り主以外の PC へ通知して pull を早めさせる。
+  // 応答は待たず、失敗しても push は成功のまま返す（他の PC は 30 秒の pull で取得する）。スマホへは通知しない。
   if (c.req.query('ring') === '1' && accepted > 0) {
     const wake = ringPeersOf(c.env, device.id);
     try {
       c.executionCtx.waitUntil(wake);
     } catch {
-      // 実行の文脈が無い（Worker の外で app を叩いた）。鳴らすのは捨ててよい。
+      // 実行の文脈が無い（Worker の外で app を叩いた）。通知は捨ててよい。
     }
   }
   return c.json(res);
@@ -272,8 +272,8 @@ type LaunchRow = { id: string; created_at: number; sealed: string; epoch: number
 
 /**
  * 1 回の pull に載せる起動の依頼の上限。
- * スマホ 1 台は 10 分に 10 件まで（mobile.ts の LAUNCH_RATE）で、依頼は 75 秒で時間切れになるので、ふつうはこれに届かない。
- * 届いたときは古い順に返し、残りは次の pull で降りる。
+ * スマホ 1 台は 10 分に 10 件まで（mobile.ts の LAUNCH_RATE）で、依頼は 75 秒で時間切れになるので、ふつうはこれに達しない。
+ * 到着したときは古い順に返し、残りは次の pull で取得される。
  */
 const PULL_LAUNCH_LIMIT = 50;
 
@@ -325,7 +325,7 @@ changesApp.get('/', async (c) => {
 
 export const rowsApp = new Hono<{ Bindings: Env; Variables: Vars }>();
 
-/** rows の写しを k 順に返す。新しい端末の初回の取り込みが使う。自端末の行も含める。k の一意の索引で引く。 */
+/** rows のコピーを k 順に返す。新しい端末の初回の取り込みが使う。自端末の行も含める。k の一意の索引で引く。 */
 rowsApp.get('/', async (c) => {
   const db = c.env.DB;
   const after = c.req.query('after') ?? '';

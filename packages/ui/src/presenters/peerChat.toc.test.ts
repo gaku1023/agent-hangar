@@ -22,11 +22,11 @@ function build(slice: Partial<PeerChatSlice>): Store {
 const clock = (ts: number) => new Date(ts).toISOString().slice(11, 16);
 
 describe('別の PC の会話の目次（presentPeerToc）', () => {
-  it('turnCount が無い（古い相手）ときは目次を出さない', () => {
+  it('turnCount が無い（古い接続先）ときは目次を出さない', () => {
     expect(presentPeerToc(build({ turnCount: null, turns: [turn('t1', 1)] }), 's1', ja, { clock })).toBeNull();
   });
 
-  it('行は手元の目次の形に写る。時刻、1 行目、道具の数、押した先の uuid、数の見出し', () => {
+  it('行はローカルの目次の形に写る。時刻、1 行目、ツールの数、押した先の uuid、数の見出し', () => {
     const at = Date.UTC(2026, 10, 6, 1, 5, 0);
     const toc = presentPeerToc(build({ turnCount: 2, turnsLoaded: true, turns: [turn('t1', at), turn('t2', at + 60_000)] }), 's1', ja, { clock })!;
     expect(toc.rows).toHaveLength(2);

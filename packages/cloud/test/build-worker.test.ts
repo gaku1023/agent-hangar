@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe('同梱する Worker の束と束縛の定義', () => {
-  it('束縛の定義は、wrangler.jsonc の互換の日付と旗、D1 と R2 の束縛の名前を写し、手元の資源の名前は写さない', () => {
+  it('束縛の定義は、wrangler.jsonc の互換の日付と旗、D1 と R2 の束縛の名前をコピーし、ローカルの資源の名前はコピーしない', () => {
     expect(WORKER_MODULE).toBe('worker.mjs');
     expect(WORKER_METADATA).toBe('metadata.json');
     expect(workerMetadata(cloudDir)).toEqual({
@@ -29,7 +29,7 @@ describe('同梱する Worker の束と束縛の定義', () => {
       ],
       migrations: [{ tag: 'bell-v1', new_sqlite_classes: ['HangarBell'] }],
     });
-    // 手元の開発用の名前（hangar-local）と、ゼロの database_id は運ばない。
+    // ローカルの開発用の名前（hangar-local）と、ゼロの database_id は運ばない。
     expect(JSON.stringify(workerMetadata(cloudDir))).not.toContain('hangar-local');
     expect(JSON.stringify(workerMetadata(cloudDir))).not.toContain('00000000-0000');
   });
@@ -47,7 +47,7 @@ describe('同梱する Worker の束と束縛の定義', () => {
     expect(script).not.toMatch(/^export\s+(const|let|var|function|async function|class)\s/m);
   });
 
-  it('束は workerd の組み込み（cloudflare:）のほかに外への import を持たない 1 本の ESM で、定義の束縛で起こすと /health が通る', async () => {
+  it('束は workerd の組み込み（cloudflare:）のほかに外への import を持たない 1 本の ESM で、定義の束縛で起動すると /health が通る', async () => {
     const script = await bundleWorker(cloudDir);
     const imports = [...script.matchAll(/^import\s[^;]*?from\s*["']([^"']+)["']/gm)].map((m) => m[1]);
     expect(imports.every((m) => m!.startsWith('cloudflare:'))).toBe(true);
@@ -79,7 +79,7 @@ describe('同梱する Worker の束と束縛の定義', () => {
   it('束は、どの作業ディレクトリから束ねても同じ中身になる（配布版は apps/desktop から束ね、試験は別の場所から束ねる）', async () => {
     const digest = (s: string): string => `${s.length} ${createHash('sha256').update(s).digest('hex')}`;
     const here = digest(await bundleWorker(cloudDir));
-    // esbuild は読み込まれた時点の作業ディレクトリを覚えるので、process.chdir では確かめられない。別の node を、深さの違う場所で起こす。
+    // esbuild は読み込まれた時点の作業ディレクトリを覚えるので、process.chdir では確かめられない。別の node を、深さの違う場所で起動する。
     const tsx = import.meta.resolve('tsx');
     const mod = pathToFileURL(path.join(cloudDir, 'scripts', 'build-worker.ts')).href;
     const code = `const m = await import(${JSON.stringify(mod)}); const s = await m.bundleWorker(${JSON.stringify(cloudDir)}); const h = (await import('node:crypto')).createHash('sha256').update(s).digest('hex'); process.stdout.write(s.length + ' ' + h);`;
@@ -89,7 +89,7 @@ describe('同梱する Worker の束と束縛の定義', () => {
     }
   });
 
-  it('写し方を決めていない設定（KV、vars の中身）や、行の途中の注釈があれば、黙って落とさずに止める', () => {
+  it('コピー方法を決めていない設定（KV、vars の中身）や、行の途中の注釈があれば、黙って落とさずに止める', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-wrangler-'));
     temps.push(dir);
     const file = path.join(dir, 'wrangler.jsonc');
@@ -100,7 +100,7 @@ describe('同梱する Worker の束と束縛の定義', () => {
     expect(() => workerMetadata(dir)).toThrow(/kv_namespaces/);
     fs.writeFileSync(file, JSON.stringify({ ...base, vars: { MODE: 'x' } }));
     expect(() => workerMetadata(dir)).toThrow(/vars/);
-    // Durable Object の束縛と migrations は写す。写し方を決めていない欄があれば止める。
+    // Durable Object の束縛と migrations はコピーする。コピー方法を決めていない欄があれば止める。
     const bell = { durable_objects: { bindings: [{ name: 'BELL', class_name: 'HangarBell' }] }, migrations: [{ tag: 'bell-v1', new_sqlite_classes: ['HangarBell'] }] };
     fs.writeFileSync(file, JSON.stringify({ ...base, ...bell }));
     expect(durableObjectsOf(workerMetadata(dir))).toEqual({ BELL: { className: 'HangarBell', useSQLite: true } });

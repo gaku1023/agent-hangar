@@ -1,8 +1,8 @@
-// 閉じている間に溜まったイベントの通知カード（#563 の C4 と C6）と、起こした行の光り（E4）を、本物の部品で出すページ（撮るとき用）。
+// 閉じている間に溜まったイベントの通知カード（#563 の C4 と C6）と、起動した行の光り（E4）を、本物の部品で出すページ（撮るとき用）。
 // `npm run dev -w @agent-hangar/ui` のあと /preview/held.html を開く。
 // 本番の bundle には入らない。
 // 値はすべて作り物である。
-// ?case=card（既定。畳んだ通知カード）|choose（「選ぶ」で結び付けごとの群を開いた形）|wake（サイドバーの行が Active に入って光る）|none（イベントを使えない PC。通知カードは出ない）
+// ?case=card（既定。折りたたんだ通知カード）|choose（「選ぶ」で結び付けごとの群を開いた形）|wake（サイドバーの行が Active に入って光る）|none（イベントを使えない PC。通知カードは出ない）
 // ?click=押すボタンの名前（コンマ区切り）で、群の選びまで進める。
 // 例：?case=choose&click=すべて（先頭の群が「すべて」）
 // wake は ?at=行が入るまでのミリ秒（既定 700）。
@@ -69,7 +69,7 @@ function Page() {
           <div className="shell" data-sidebar="open" style={{ background: 'var(--surface)', borderRadius: 14, boxShadow: 'var(--surface-shadow)', padding: 8, display: 'block', minHeight: 0, height: 'auto' }}>
             <Sidebar nav={[]} foot={[]} collapsed={false} live={live} />
           </div>
-          {kind === 'wake' && <div><button type="button" className="btn" data-preview="wake" onClick={wake}>起こす</button></div>}
+          {kind === 'wake' && <div><button type="button" className="btn" data-preview="wake" onClick={wake}>起動する</button></div>}
         </div>
         <ToastStack {...toasts} heldEvents={card} />
       </ActionRoot>

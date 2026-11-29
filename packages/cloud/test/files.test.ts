@@ -100,7 +100,7 @@ afterEach(async () => {
  * 本文を読まずに断る応答で、送る側の接続が途中で切れたか。
  * miniflare の undici が投げる TypeError は別の領域のものなので、instanceof ではなく文言で見分ける。
  * 応答の前に切れると "fetch failed"（原因は EPIPE か ECONNRESET）、応答の本文の途中で切れると "terminated" になる。
- * Windows では、包まれずに ECONNRESET の系の誤りそのものが届くこともある。
+ * Windows では、包まれずに ECONNRESET の系の誤りそのものが到着することもある。
  */
 function cutOff(e: unknown): boolean {
   const CODES = ['EPIPE', 'ECONNRESET', 'UND_ERR_SOCKET'];
@@ -330,7 +330,7 @@ describe('端末の境目', () => {
   });
 
   it('「..」で他端末の接頭辞へ抜けられない', async () => {
-    // 「..」は URL の側で畳まれて `b/dev-b/...` として届く。そこで権限に当たって断られる。
+    // 「..」は URL の側で正規化されて `b/dev-b/...` として到着する。そこで権限に当たって断られる。
     const tail = 'h'.padEnd(43, '_');
     for (const key of [`b/dev-a/../dev-b/${tail}`, `b/dev-a/%2e%2e/dev-b/${tail}`])
       expect([key, (await put(tokA, key, 'x')).status]).toEqual([key, 403]);

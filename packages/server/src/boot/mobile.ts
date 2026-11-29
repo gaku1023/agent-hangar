@@ -29,25 +29,25 @@ import type { SyncParts } from './sync.ts';
 import { createPhoneChatEntry, type PhoneChatHost } from '../mobile/chatHost.ts';
 
 /**
- * 変わったら受信箱の素を組み直すきっかけにする表。
+ * 変わったら受信箱の素を再構成するきっかけにする表。
  * 素が読むのは、会話（sessions、session_notes）、状態（session_states）、要約の 1 行（session_summaries）、run（runs）、プロジェクトとこの PC の場所（projects、project_roots）である。
- * 中身が変わらなければ書かない（ハッシュで比べる）ので、多めに拾っても書き込みは増えない。
+ * 中身が変わらなければ書かない（ハッシュで比べる）ので、多めに検出しても書き込みは増えない。
  */
 export const FEED_TABLES: ReadonlySet<string> = new Set(['sessions', 'session_states', 'session_summaries', 'runs', 'project_roots', 'projects', 'session_notes', 'delete_approvals']);
 
 /**
  * 答えを送れなかった起動の依頼を送り直す見回りの間隔（mobile/launchInbox.ts の resendAnswers）。
- * スマホは 80 秒で待つのをやめるので、pull の 30 秒より短くする。見るのは手元の表だけで、送るものが無ければ Worker に要求を出さない。
+ * スマホは 80 秒で待つのをやめるので、pull の 30 秒より短くする。見るのはローカルの表だけで、送るものが無ければ Worker に要求を出さない。
  */
 export const ANSWER_RESEND_TICK_MS = 10_000;
 
 /**
  * スマホがつながっているかを、Worker の一覧（GET /devices）で読み直す間隔。
  * 一覧が分からないあいだは、見回り（FEED_SAFETY_MS）のたびに読む。
- * この PC の設定の画面で QR を出している間は、画面が 3 秒ごとに読むので、つながったことはすぐ届く。
+ * この PC の設定の画面で QR を出している間は、画面が 3 秒ごとに読むので、つながったことはすぐ到着する。
  */
 export const PHONE_RECHECK_MS = 5 * 60_000;
-/** 呼び鈴がつながっていないあいだに、外のできごとの受け箱を取りに行く最小の間隔（見回りの中で測る）。 */
+/** 常時接続がつながっていないあいだに、外のできごとの受け箱を取りに行く最小の間隔（見回りの中で測る）。 */
 export const EVENT_FALLBACK_PULL_MS = 5 * 60_000;
 /** 起動の依頼の送り手が名簿に無いとき、同じ ID で一覧を読み直す最小の間隔。 */
 export const PHONE_NAME_REREAD_MS = 10_000;
@@ -60,8 +60,8 @@ export type MobileParts = {
   /** 購読と見回りを外し、書き手を止める。走っている書き込みは待たない。 */
   stop(): void;
   /**
-   * 素の中身に効く設定が変わった（opencode の入り切り。素の caps と opencode の行が変わる）。組み直しを予約する。
-   * 設定は DB の行ではないので、表の変化の購読（FEED_TABLES）では拾えない。start の前と stop の後は何もしない。
+   * 素の中身に効く設定が変わった（opencode の入り切り。素の caps と opencode の行が変わる）。再構成しを予約する。
+   * 設定は DB の行ではないので、表の変化の購読（FEED_TABLES）では検出できない。start の前と stop の後は何もしない。
    */
   settingsChanged(): void;
 };
@@ -72,8 +72,8 @@ type Link = { client: CloudClient; phoneKeys: PhoneKeySource };
  * スマホの受信箱に預ける素（mobile/feed.ts）を、封じて Worker に書く仕事を組む（mobile/publisher.ts）。
  *
  * きっかけは、実行中の一覧の変化、意図の書き込み、受信箱に関わる表の変化、アカウントの配り（使用率の更新を含む）、
- * run の画面から Remote Control の URL を拾ったこと（run_remote_urls は同期の表でないので行の変化が届かない）、書き手の 60 秒の安全網である。
- * 使用率の更新には専用の口が無いので、画面へアカウントを配る口（accounts.broadcast）を包んで拾う。止めると元に戻す。
+ * run の画面から Remote Control の URL を検出したこと（run_remote_urls は同期の表でないので行の変化が到着しない）、書き手の 60 秒の安全網である。
+ * 使用率の更新には専用の口が無いので、画面へアカウントを配る口（accounts.broadcast）を包んで検出する。止めると元に戻す。
  * 書いてよいのは、同期の canCarryMobile が真（Worker の版 7 から、止まっていないとき）で、外していないスマホが 1 台以上あるときだけである。
  * スマホの有無は同期の cloudDevices が読んだ一覧で知る（設定の画面の読み込みと、PHONE_RECHECK_MS ごとの見回り）。
  * 一覧が分からないあいだは書かない。スマホが 1 台も無い PC は、Worker に受信箱の素を 1 行も書かない。
@@ -81,67 +81,67 @@ type Link = { client: CloudClient; phoneKeys: PhoneKeySource };
  * 最初のスマホが現れたら、前に書いた中身を忘れてすぐ書く（外していた間に同じ中身のままでも置き直す）。
  * 外していないスマホが居るのを見た後で、読めた一覧にそれが無くなったら、Worker の受信箱の素を消す（DELETE /m/feed、書き手の dropFeed）。
  * 消せなければ、次の読み直しでやり直す。つなぎ先（cloud.json）が替わったら、スマホの有無の覚えを捨て、5 分を待たずに読み直す。
- * client とスマホ用の鍵の引き口（名簿の phoneKey）は同期から引き、cloud.json を後から拾って組み直したときは書き手も組み直す。
+ * client とスマホ用の鍵の引き口（名簿の phoneKey）は同期から引き、cloud.json を後から検出して再構成したときは書き手も再構成する。
  * スマホ用の鍵がまだ無い（スマホを接続していない）あいだ、書き手は何も書かない。
- * どのきっかけも投げない。購読の先（同期の輪、登録の読み直し、MCP の道具）へ失敗を返さない。
+ * どのきっかけも投げない。購読の先（同期の輪、登録の読み直し、MCP のツール）へ失敗を返さない。
  *
- * スマホからの起動の依頼（mobile/launchInbox.ts）も、書き手の隣に組む。依頼は同期の engine の pull で届く（launches）。
- * engine は cloud.json を拾い直すと別のものになるので、見回りときっかけのたびに今の engine を購読し直す。
+ * スマホからの起動の依頼（mobile/launchInbox.ts）も、書き手の隣に組む。依頼は同期の engine の pull で到着する（launches）。
+ * engine は cloud.json を再取得すると別のものになるので、見回りときっかけのたびに今の engine を購読し直す。
  * 依頼を扱うのも canCarryMobile が真のときだけで、版 6 の Worker には claim を送らない。
- * 依頼の effort と画像（drops に置いてパスを指示の末尾に足す）も受け取る。画像の置き場は hangar の home の下の drops である。
- * 起こせたら書き手を nudge し、スマホの受信箱に新しい会話を早く出す。
+ * 依頼の effort と画像（drops に置いてパスを指示の末尾に足す）も受け取る。画像のディレクトリは hangar の home の下の drops である。
+ * 起動できたら書き手を nudge し、スマホの受信箱に新しい会話を早く出す。
  * 画面には phone.launch を配り、右下に「〈スマホの名前〉から起動」の通知を出させる（試作 F1）。スマホの名前は読めた一覧（名簿）から引く。
  * 答えを送れなかった依頼は、ANSWER_RESEND_TICK_MS ごとの見回りで送り直す。
  *
- * Worker の呼び鈴（mobile/bell.ts）も、書き手と受け手の隣に組み、リンクが変わるたびに組み直す。
+ * Worker の常時接続（mobile/bell.ts）も、書き手と受け手の隣に組み、リンクが変わるたびに再構成する。
  * 張るのは、Worker の名乗る版が MOBILE_BELL_MIN_WORKER_COMPAT に届き、次のどちらかのときだけである。
  * - canCarryMobile が真で、外していないスマホが 1 台以上ある。
  * - canCarryPeer が真で、外していないほかの PC が 1 台以上ある（PC どうしの頼みの知らせ、T8）。
- * 鳴ったら（`{t:'launch'}`）今の engine の pullNow で依頼を受け取る。問い合わせ（`{t:'ask'}`）には mobile/asks.ts が答える。
+ * 通知を受けたら（`{t:'launch'}`）今の engine の pullNow で依頼を受け取る。問い合わせ（`{t:'ask'}`）には mobile/asks.ts が答える。
  * 張るかどうかは、きっかけ、見回り、スマホの有無が分かったときに読み直す。
- * 呼び鈴が張れなくても、依頼は今までどおり 30 秒の pull で届く。
+ * 常時接続が張れなくても、依頼は今までどおり 30 秒の pull で到着する。
  */
 export function bootMobile(p: {
-  /** home は hangar の home（置き場 drops の親）。 */
+  /** home は hangar の home（ディレクトリ drops の親）。 */
   home: { db: Db; device: { id: string; name: string }; home: string; settings?: { readonly current: Pick<Settings, 'opencodeEnabled' | 'codexEnabled' | 'phoneChatAccept' | 'language'> } };
-  /** hub は画面への配り口。スマホから起こした会話の右下の通知（phone.launch、試作 F1）を配る。無ければ配らない。 */
+  /** hub は画面への配り口。スマホから起動した会話の右下の通知（phone.launch、試作 F1）を配る。無ければ配らない。 */
   delivery: { live: Pick<LiveHub, 'current' | 'onChange'>; hub?: { broadcast(ev: Extract<ServerEvent, { type: 'phone.launch' }>): void } };
   runs: { runs: Pick<RunManager, 'start' | 'on'>; accounts: { store: Pick<AccountStore, 'list'>; usage: Pick<UsageTracker, 'of'>; broadcast: (accounts: AccountsDto) => void } };
-  /** engine は組み直すと変わる（boot/sync.ts の getter）。毎回引き直す。 */
-  sync: Pick<SyncParts, 'canCarryMobile' | 'mobileLink' | 'cloudDevices' | 'onCloudDevices'> & { readonly engine: Pick<SyncEngine, 'on' | 'pullNow' | 'pullAfterBell'>; /** 無ければ偽（PC どうしの呼び鈴を張らない）。 */ canCarryPeer?: () => boolean };
-  /** 呼び鈴に PC どうしの答えと結果の知らせ（kind は answer か result）が鳴ったとき。呼ぶ側の取得（peer/outbox.ts）が受ける。頼みが来た知らせ（launch）は今の pull で受ける。 */
+  /** engine は再構成すると変わる（boot/sync.ts の getter）。毎回引き直す。 */
+  sync: Pick<SyncParts, 'canCarryMobile' | 'mobileLink' | 'cloudDevices' | 'onCloudDevices'> & { readonly engine: Pick<SyncEngine, 'on' | 'pullNow' | 'pullAfterBell'>; /** 無ければ偽（PC どうしの常時接続を張らない）。 */ canCarryPeer?: () => boolean };
+  /** 常時接続で PC どうしの答えと結果の知らせ（kind は answer か result）を通知されたとき。呼ぶ側の取得（peer/outbox.ts）が受ける。頼みが来た知らせ（launch）は今の pull で受ける。 */
   onPeer?: (kind: Exclude<PeerBellKind, 'event'>, id: string) => void;
   /**
    * 外のできごとの受け箱の取り手（event/puller.ts、#563）。
-   * 呼び鈴の event の知らせで bell、リンクを組んだとき（起動と cloud.json が現れたとき）に start で取りに行く。
-   * 結び付けがあって Worker の版が EVENT_INBOX_MIN_WORKER_COMPAT に届くときは、スマホもほかの PC も居なくても呼び鈴を張る。
+   * 常時接続の event の知らせで bell、リンクを組んだとき（起動と cloud.json が現れたとき）に start で取りに行く。
+   * 結び付けがあって Worker の版が EVENT_INBOX_MIN_WORKER_COMPAT に達するときは、スマホもほかの PC も居なくても常時接続を張る。
    * 省けば、event の知らせを捨てる。
    * 取った事実の渡し先は、取り手の onPulled に渡す側（server.ts）で決める。
    */
   event?: Pick<EventPuller, 'pull' | 'hasBindings'>;
   timers?: Timers;
   now?: () => number;
-  /** 呼び鈴の WebSocket を作る口。既定は ws。 */
+  /** 常時接続の WebSocket を作る口。既定は ws。 */
   bellConnect?: (t: BellTarget) => WebSocket;
   /**
-   * opencode（ベータ）の選択肢。スマホの問い合わせ（モードとモデル、`/` の候補）に、手元に持った一覧（取りに行かない）で答える。
+   * opencode（ベータ）の選択肢。スマホの問い合わせ（モードとモデル、`/` の候補）に、ローカルに持った一覧（取りに行かない）で答える。
    * 省けば、スマホの opencode の問い合わせと起動の依頼を断る（agent-missing）。
    */
   opencode?: { options: Pick<OpencodeOptionsService, 'last' | 'lastCommands'> };
-  /** 許可待ちのスマホの通知を統括が預かっているか（orchestrator/feed.ts の held）。省けば預からない。 */
+  /** 許可待ちのスマホの通知を統括が保留しているか（orchestrator/feed.ts の held）。省けば保留しない。 */
   noticeHold?: (sessionId: string) => boolean;
-  /** opencode の置き場を探す口。既定は config/tools.ts の findOpencode。試験が差し替える。 */
+  /** opencode のインストール先を探す口。既定は config/tools.ts の findOpencode。試験が差し替える。 */
   findOpencode?: () => string | null;
   /**
-   * Codex（ベータ）の選択肢。スマホの問い合わせ（モデルと推論の段階）に、手元に持った一覧（取りに行かない。無ければ裏で取り始める）で答える。
+   * Codex（ベータ）の選択肢。スマホの問い合わせ（モデルと推論の段階）に、ローカルに持った一覧（取りに行かない。無ければ裏で取り始める）で答える。
    * 省けば、スマホの Codex の問い合わせと起動の依頼を断る（agent-missing）。
    */
   codex?: { options: Pick<CodexOptionsService, 'last'> };
-  /** Codex の置き場を探す口。既定は config/tools.ts の findCodex。試験が差し替える。 */
+  /** Codex のインストール先を探す口。既定は config/tools.ts の findCodex。試験が差し替える。 */
   findCodex?: () => string | null;
-  /** ほかの PC の会話の頼み（呼び鈴の chat の枠、boot/peerChat.ts）に答える口。省けば chat の枠を捨てる。 */
+  /** ほかの PC の会話の頼み（常時接続の chat の枠、boot/peerChat.ts）に答える口。省けば chat の枠を捨てる。 */
   /**
-   * ほかの PC の会話の頼み（呼び鈴の chat の枠、boot/peerChat.ts）に答える口。省けば chat の枠を捨てる。
+   * ほかの PC の会話の頼み（常時接続の chat の枠、boot/peerChat.ts）に答える口。省けば chat の枠を捨てる。
    * host があれば、スマホの会話の頼み（phone-chat の枠、互換の版 13）にも同じ宿主で答え（mobile/chatHost.ts）、受信箱の素の caps.chat を載せる。
    */
   chat?: { handle(frame: PeerChatBellAsk): Promise<PeerChatBellReply | null>; host?: PhoneChatHost };
@@ -152,12 +152,12 @@ export function bootMobile(p: {
   const deviceId = p.home.device.id;
   const timers: Timers = p.timers ?? { setTimeout, clearTimeout, setInterval, clearInterval };
   const accounts = p.runs.accounts;
-  /** スマホから opencode を起こせるか。設定で有効にしてあり、手元に見つかること（RunManager の入口と同じ確かめ）。 */
+  /** スマホから opencode を起動できるか。設定で有効にしてあり、ローカルに見つかること（RunManager の入口と同じ確かめ）。 */
   const opencodeOn = (): boolean => !!p.opencode && !!p.home.settings && opencodeEnabledOf(p.home.settings.current);
   const opencodeAsk = p.opencode
     ? { ready: opencodeOn, options: (dir: string | null) => p.opencode!.options.last(dir), commands: (dir: string | null) => p.opencode!.options.lastCommands(dir) }
     : undefined;
-  /** スマホから Codex を起こせるか。設定で有効にしてあり、手元に見つかること（RunManager の入口と同じ確かめ）。 */
+  /** スマホから Codex を起動できるか。設定で有効にしてあり、ローカルに見つかること（RunManager の入口と同じ確かめ）。 */
   const codexOn = (): boolean => !!p.codex && !!p.home.settings && codexEnabledOf(p.home.settings.current) && (p.findCodex ?? findCodex)() !== null;
   let cur: { pub: MobileFeedPublisher; inbox: MobileLaunchInbox; bell: MobileBell; link: Link } | null = null;
   /** 今購読している engine と、その解除。 */
@@ -178,7 +178,7 @@ export function bootMobile(p: {
   let peers: boolean | null = null;
   /**
    * 外のできごとの受け箱を最後に取りに行った時刻。
-   * 呼び鈴がつながらないあいだの見回りの間隔を測る。
+   * 常時接続がつながらないあいだの見回りの間隔を測る。
    */
   let eventPulledAt = 0;
   const canPeer = (): boolean => p.sync.canCarryPeer?.() ?? false;
@@ -221,7 +221,7 @@ export function bootMobile(p: {
     chat: chatCaps(),
   });
 
-  /** 今の engine を購読する。組み直されていたら前の購読を外す。 */
+  /** 今の engine を購読する。再構成されていたら前の購読を外す。 */
   const follow = (): void => {
     const engine = p.sync.engine;
     if (sub?.engine === engine) return;
@@ -229,7 +229,7 @@ export function bootMobile(p: {
     sub = null;
     sub = { engine, off: engine.on({ launches: (l) => { onLaunches(l); } }) };
   };
-  /** 今の同期の client と秘密に合う書き手を返す。変わっていたら前のを止めて組み直す。 */
+  /** 今の同期の client と秘密に合う書き手を返す。変わっていたら前のを止めて再構成する。 */
   const ensure = (): MobileFeedPublisher | null => {
     if (!started || stopped) return null;
     follow();
@@ -283,7 +283,7 @@ export function bootMobile(p: {
       },
       onEvent: () => { pullEvents('bell'); },
       // つなぎ直したときも取りに行く。
-      // つながっていなかった間の荷物には、呼び鈴が鳴らなかった。
+      // つながっていなかった間の荷物には、常時接続で通知されなかった。
       onOpen: () => { pullEvents('bell'); },
       onAsk: (id, sealed, epoch) => answerAsk({
         phoneKeys: link.phoneKeys,
@@ -305,7 +305,7 @@ export function bootMobile(p: {
     pub.start();
     return pub;
   };
-  /** 呼び鈴を張るかどうかを読み直す。投げない。 */
+  /** 常時接続を張るかどうかを読み直す。投げない。 */
   const ringCheck = (): void => {
     try { cur?.bell.check(); } catch (e) { console.error('[mobile] could not check the bell', e instanceof Error ? e.constructor.name : typeof e); }
   };
@@ -331,7 +331,7 @@ export function bootMobile(p: {
     if (next === true) hadPhones = true;
     // 最後のスマホを外した（一覧が読めて、外していないスマホが無い）ら、Worker の受信箱の素を消す。
     if (d.state === 'ok' && next === false && hadPhones) dropFeed();
-    // スマホが居なくなったら呼び鈴を閉じ、現れたら張る。
+    // スマホが居なくなったら常時接続を閉じ、現れたら張る。
     if (!appeared) { ringCheck(); return; }
     cur?.pub.forget();
     kick();
@@ -346,7 +346,7 @@ export function bootMobile(p: {
       console.error('[mobile] could not drop the mobile feed', e instanceof Error ? e.constructor.name : typeof e);
     }
   }
-  /** スマホの有無を読み直す時期なら、一覧を読みに行く。読めた一覧は onCloudDevices で notePhones に届く。投げない。 */
+  /** スマホの有無を読み直す時期なら、一覧を読みに行く。読めた一覧は onCloudDevices で notePhones に渡される。投げない。 */
   function checkPhones(): void {
     try {
       if (!started || stopped || checking || !(p.sync.canCarryMobile() || canPeer())) return;
@@ -364,7 +364,7 @@ export function bootMobile(p: {
     }
   }
   /**
-   * スマホの依頼で起こした会話を、画面の右下の通知に配る（phone.launch、試作 F1）。
+   * スマホの依頼で起動した会話を、画面の右下の通知に配る（phone.launch、試作 F1）。
    * スマホの名前は読めた一覧（名簿）から引く。知らない ID なら一覧を 1 回だけ読み直し、それでも無ければ null（画面は「スマホから起動」と出す）。
    * 同じ ID の読み直しは、最後の読み直しから PHONE_NAME_REREAD_MS の間はしない（外したスマホの残りの依頼が続けて来ても一覧を読み続けない）。
    */
@@ -380,7 +380,7 @@ export function bootMobile(p: {
     }
     hub.broadcast({ type: 'phone.launch', launch: { sessionId: e.sessionId, phone, projectId: e.projectId, scratch: e.scratch, permissionMode: e.permissionMode, title: e.title, at: now() } });
   }
-  /** pull で届いた依頼を受け手へ渡す。投げない（engine の pull へ失敗を返さない）。 */
+  /** pull で受信した依頼を受け手へ渡す。投げない（engine の pull へ失敗を返さない）。 */
   function onLaunches(l: MobileLaunchOut[]): void {
     try {
       if (!p.sync.canCarryMobile()) return;
@@ -404,7 +404,7 @@ export function bootMobile(p: {
       offs.push(p.delivery.live.onChange(() => kick()));
       offs.push(onIntent(() => kick()));
       // notify_user の知らせのうち、出し先に phone を含むものをスマホへ送る（受信箱の素の書き込みとは別の通知）。
-      // 聞くのはターンの終わりまで預かった後の知らせ（live/unreadHold.ts）で、返答を書き終えてから届く。
+      // 聞くのはターンの終わりまで保留した後の知らせ（live/unreadHold.ts）で、返答を書き終えてから到着する。
       offs.push(onUnreadReady((sessionId, text, _count, sent) => {
         if (!sent.includes('phone')) return;
         const title = sessionTitleOf(db, sessionId);
@@ -421,13 +421,13 @@ export function bootMobile(p: {
       offs.push(p.sync.onCloudDevices(notePhones));
       accounts.broadcast = wrapped;
       offs.push(() => { if (accounts.broadcast === wrapped) accounts.broadcast = original; });
-      // 起動のときに同期が無かった端末で、cloud.json が後から現れたのを拾う見回り。書き手が居れば何もしない。
+      // 起動のときに同期が無かった端末で、cloud.json が後から現れたのを検出する見回り。書き手が居れば何もしない。
       sweep = timers.setInterval(() => {
         try { ensure(); } catch (e) { console.error('[mobile] could not set up the mobile feed', e instanceof Error ? e.constructor.name : typeof e); }
-        // Worker の版は pull の応答で後から分かるので、見回りでも呼び鈴を読み直す。
+        // Worker の版は pull の応答で後から分かるので、見回りでも常時接続を読み直す。
         ringCheck();
         checkPhones();
-        // 呼び鈴がつながっていないあいだは鳴らないので、結び付けがあれば EVENT_FALLBACK_PULL_MS ごとに取りに行く。
+        // 常時接続がつながっていないあいだは通知されないので、結び付けがあれば EVENT_FALLBACK_PULL_MS ごとに取りに行く。
         try {
           if (cur && p.event?.hasBindings() && cur.bell.state() !== 'open' && now() - eventPulledAt >= EVENT_FALLBACK_PULL_MS && (cur.link.client.lastWorkerCompat?.() ?? 0) >= EVENT_INBOX_MIN_WORKER_COMPAT) pullEvents('bell');
         } catch (e) { console.error('[mobile] could not check the event inbox', e instanceof Error ? e.constructor.name : typeof e); }
@@ -438,7 +438,7 @@ export function bootMobile(p: {
         void cur.inbox.resendAnswers().catch((e: unknown) => console.error('[mobile] could not resend the launch answers', e instanceof Error ? e.constructor.name : typeof e));
       }, ANSWER_RESEND_TICK_MS);
       resend.unref?.();
-      // 起動の途中で投げると、サーバの起動そのものが倒れる。kick と同じく拾ってログに残し、見回りで組み直す。
+      // 起動の途中で投げると、サーバの起動そのものが倒れる。kick と同じく受け取ってログに残し、見回りで再構成する。
       try { ensure(); } catch (e) { console.error('[mobile] could not set up the mobile feed', e instanceof Error ? e.constructor.name : typeof e); }
       ringCheck();
       checkPhones();

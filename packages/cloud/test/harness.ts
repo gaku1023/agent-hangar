@@ -8,7 +8,7 @@ import type { Env } from '../src/env.ts';
 import { sha256Hex } from '../src/util.ts';
 
 /**
- * Worker をローカルの workerd（miniflare）で起こす道具である。
+ * Worker をローカルの workerd（miniflare）で起動するツールである。
  * 実物の Cloudflare には触らず、D1 と R2 もローカルの実装を使う。
  *
  * 計画は @cloudflare/vitest-pool-workers の `cloudflare:test` を想定していたが、
@@ -76,9 +76,9 @@ function withCompat(init: RequestInit = {}): RequestInit {
 }
 
 /**
- * Worker を 1 つ起こす。記憶は instance ごとに新しいので、テストごとに呼んでよい（おおよそ 100 ミリ秒）。
- * bell: false で、呼び鈴（Durable Object の束縛）の無い Worker を起こす。rc.1 の設定のまま再配備していない Worker の真似である。
- * 呼び鈴の答えの待ちを短くするときは、bindings に BELL_ASK_TIMEOUT_MS を渡す。
+ * Worker を 1 つ起動する。記憶は instance ごとに新しいので、テストごとに呼んでよい（おおよそ 100 ミリ秒）。
+ * bell: false で、常時接続（Durable Object の束縛）の無い Worker を起動する。rc.1 の設定のまま再配備していない Worker の真似である。
+ * 常時接続の答えの待ちを短くするときは、bindings に BELL_ASK_TIMEOUT_MS を渡す。
  */
 /**
  * miniflare の束縛の stub は、プロパティを引くたびに Worker のスレッドへ同期の fetch を投げ、返事の id を突き合わせる。

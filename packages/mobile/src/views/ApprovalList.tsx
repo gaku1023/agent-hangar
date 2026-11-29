@@ -24,7 +24,7 @@ const OFFLINE_TEXT = 'PC につながっていません';
 /**
  * MCP の削除の依頼（#547）。受信箱の一番上に、入力待ちとは分けて置く。依頼が無ければ何も描かない。
  * 答えは宛先の PC への問い合わせで返す。PC が見えないときは押せない。
- * 答えた行は読み直しを待たずに畳む。読み直しの結果がまだ古くても、答えた行を出し直さない。
+ * 答えた行は読み直しを待たずに折りたたむ。読み直しの結果がまだ古くても、答えた行を出し直さない。
  */
 export function ApprovalList({ rows, pairing, keys, onAnswered, ask }: Props): ReactNode {
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());

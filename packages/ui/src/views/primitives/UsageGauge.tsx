@@ -12,10 +12,10 @@ import { ReasonGlyph } from './StatusDot.tsx';
  * 幅 48px、高さ 6px で、80% 以上は警告色にする。
  * short は棒の前に常に出す見出し（5 時間、週）で、label は読み上げの名前である。
  * resets は枠が戻る時刻の文で、updated は最終更新の文である。あればホバーの title に添える。
- * 棒はヘッダーが狭いときに畳む（headerFold.ts）。見出しと数字は残す。
+ * 棒はヘッダーが狭いときに折りたたむ（headerFold.ts）。見出しと数字は残す。
  * limited は、その枠の使用制限でセッションが止まっているときのリセットの時刻（試作 stop-reason-proto の H2）。
  * そのときは砂時計を添えて棒を使用制限の色にし、% の代わりに時刻を出す。
- * present が偽になったら（5 時間の枠が無くなった）、横に畳んで外す（collapseOut）。畳む間は最後の値のまま出す。
+ * present が偽になったら（5 時間の枠が無くなった）、横に折りたたんで外す（collapseOut）。折りたたむ間は最後の値のまま出す。
  */
 export function UsageGauge(live: { label: string; short?: string; percent: number | null; resets?: string | null; updated?: string | null; limited?: string | null; present?: boolean }) {
   const t = useT();

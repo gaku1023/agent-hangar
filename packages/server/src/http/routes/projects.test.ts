@@ -160,9 +160,9 @@ describe('routes', () => {
     expect(db.prepare('select path from project_roots where project_id = ? and deleted_at is null').get(id)).toEqual({ path: moved });
     expect((await json(await get(`/api/sessions/${other}`))).body.projectId).toBe(id);
   });
-  // 他の PC が同じフォルダを別の ID で登録していると、同名のプロジェクトが 2 つ届く。
-  // 届いた方の場所に、この PC で登録済みのフォルダを選んだら、黙って二重にせず、確かめてから 1 つにまとめる。
-  it('repoint の先が別のプロジェクトの置き場なら 409 で相手を返し、merge を付けたら 1 つにまとめる', async () => {
+  // 他の PC が同じフォルダを別の ID で登録していると、同名のプロジェクトが 2 つ到着する。
+  // 到着した方の場所に、この PC で登録済みのフォルダを選んだら、黙って二重にせず、確かめてから 1 つにまとめる。
+  it('repoint の先が別のプロジェクトのディレクトリなら 409 で競合先を返し、merge を付けたら 1 つにまとめる', async () => {
     const id = list0ProjectId();
     upsertShared(db, 'projects', { id: 'p-win', name: 'alpha', status: 'active', is_scratch: 0 }, 'dev-win');
     upsertShared(db, 'project_roots', { id: 'r-win', project_id: 'p-win', device_id: 'dev-win', path: 'D:\\workspace\\alpha', resolved: 1 }, 'dev-win');
@@ -175,7 +175,7 @@ describe('routes', () => {
       code: 'project_same_folder',
       from: { projectId: 'p-win', name: 'alpha' },
       conflict: { projectId: id, name: 'alpha', path: path.join(ws, 'alpha') },
-      // まとめた後の姿。この PC の場所と、届いた方の PC の場所を並べる。
+      // まとめた後の姿。この PC の場所と、到着した方の PC の場所を並べる。
       merged: { roots: [{ deviceName: null, path: path.join(ws, 'alpha'), here: true }, { deviceName: 'DESKTOP-01', path: 'D:\\workspace\\alpha', here: false }], fromSessions: 1 },
     });
     expect((await r.json()).error).toBe('このディレクトリは、プロジェクト alpha のパスとして登録済みです');
@@ -186,7 +186,7 @@ describe('routes', () => {
     expect(await merged.json()).toMatchObject({ id, name: 'alpha', path: path.join(ws, 'alpha') });
     expect((await json(await get('/api/sessions/s-win'))).body.projectId).toBe(id);
     expect((await json(await get('/api/projects'))).body.map((p: { id: string }) => p.id)).toEqual([id]);
-    // 自分の今の置き場を選び直すのは、重複ではない。
+    // 自分の今のディレクトリを選び直すのは、重複ではない。
     expect((await post(`/api/projects/${id}/resolve`, { kind: 'repoint', path: path.join(ws, 'alpha') })).status).toBe(200);
   });
   // 直す前の版では「場所を再指定」が重複を見なかったので、同じフォルダが既に 2 つのプロジェクトの場所になっていることがある。
@@ -239,7 +239,7 @@ describe('routes', () => {
 });
 
 // 経路は行を書くだけで、画面へのイベントは配る層（events/publisher.ts）が組む。
-// 書いた行のイベントが、1 回だけ、最新の中身で届くことを経路ごとに押さえる。
+// 書いた行のイベントが、1 回だけ、最新の中身で到着することを経路ごとに押さえる。
 // 初日のプロジェクト（2026-10-13）。Claude Code と会話したフォルダの候補と、まとめての登録。
 describe('会話したフォルダの候補', () => {
   const talk = (id: string, cwd: string) => upsertShared(db, 'sessions', { id, provider: 'claude-code', provider_session_id: id, cwd, home_device: 'd', last_activity_at: 50 }, 'd');
@@ -368,7 +368,7 @@ describe('会話したフォルダの候補', () => {
   });
 });
 
-// 0.6.1：フォルダの中から選んで登録する。入れ子と、ほかの PC から届いたプロジェクトへの結び付け。
+// 0.6.1：フォルダの中から選んで登録する。入れ子と、ほかの PC から受信したプロジェクトへの結び付け。
 describe('フォルダの中から登録する', () => {
   const send = (p: string, body: unknown) => app.request(p, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   /** ほかの PC だけに場所を持つプロジェクト。 */
@@ -445,7 +445,7 @@ describe('フォルダの中から登録する', () => {
     const again = await send('/api/workspace/register', { items: [{ path: nested, allowNested: true }] });
     expect((await again.json()).projects).toEqual([expect.objectContaining({ name: 'sub', path: nested })]);
   });
-  // hangar project add の結び付け（issue #403）。paths は作成場所の自動の登録と同じ規則で、ほかの PC から届いた同じプロジェクトに結び付ける。
+  // hangar project add の結び付け（issue #403）。paths は作成場所の自動の登録と同じ規則で、ほかの PC から受信した同じプロジェクトに結び付ける。
   it('POST /api/workspace/register の paths は、結び付く候補があれば新しく作らずに結び付ける。worktree と remote の食い違いは作る', async () => {
     const byRemote = path.join(ws, 'x', 'notes-app');
     const byName = path.join(ws, 'x', 'docs');
@@ -491,19 +491,19 @@ describe('フォルダの中から登録する', () => {
   });
 });
 
-describe('書いた行のイベントは配る層から届く', () => {
+describe('書いた行のイベントは配る層から到着する', () => {
   const send = (p: string, body?: unknown, method = 'POST') => app.request(p, { method, headers: { ...H, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const of = <T extends ServerEvent['type']>(type: T) => sent.filter((e): e is Extract<ServerEvent, { type: T }> => e.type === type);
   const sessionsOf = async () => (await json(await get('/api/sessions'))).body as { id: string; projectId: string | null; providerSessionId: string }[];
 
   describe('プロジェクト', () => {
-    it('状態を変えると、その project.upsert が 1 回だけ届く', async () => {
+    it('状態を変えると、その project.upsert が 1 回だけ到着する', async () => {
       const id = list0ProjectId();
       await send(`/api/projects/${id}`, { status: 'paused' }, 'PATCH');
       expect(sent).toEqual([{ type: 'project.upsert', project: expect.objectContaining({ id, status: 'paused' }) }]);
     });
 
-    it('置き場を選び直すと、プロジェクトと、紐づけが変わったセッションだけが届く', async () => {
+    it('ディレクトリを選び直すと、プロジェクトと、紐づけが変わったセッションだけが到着する', async () => {
       const id = list0ProjectId();
       const all = await sessionsOf();
       const orphan = all.find((s) => s.projectId === null)!;
@@ -517,7 +517,7 @@ describe('書いた行のイベントは配る層から届く', () => {
       expect(of('session.upsert')).toEqual([{ type: 'session.upsert', session: expect.objectContaining({ id: orphan.id, projectId: id }) }]);
     });
 
-    it('一覧から外すと、未分類に戻ったセッションが届き、消えたプロジェクトは届かない', async () => {
+    it('一覧から外すと、未分類に戻ったセッションが到着し、消えたプロジェクトは到達しない', async () => {
       const id = list0ProjectId();
       const mine = (await sessionsOf()).filter((s) => s.projectId === id).map((s) => s.id).sort();
       expect(mine.length).toBeGreaterThan(0);
@@ -528,7 +528,7 @@ describe('書いた行のイベントは配る層から届く', () => {
       expect(of('session.upsert').every((e) => e.session.projectId === null)).toBe(true);
     });
 
-    it('登録済みのフォルダを登録し直しても、行が変わらなければ何も届かない。アーカイブから戻したときは届く', async () => {
+    it('登録済みのフォルダを登録し直しても、行が変わらなければ何も到達しない。アーカイブから戻したときは到着する', async () => {
       const id = list0ProjectId();
       const again = await send('/api/projects', { kind: 'dir', path: path.join(ws, 'alpha') });
       expect(again.status).toBe(200);
@@ -539,7 +539,7 @@ describe('書いた行のイベントは配る層から届く', () => {
       expect(sent).toEqual([{ type: 'project.upsert', project: expect.objectContaining({ id, status: 'active' }) }]);
     });
 
-    it('新しく登録すると、その project.upsert が 1 回だけ届く', async () => {
+    it('新しく登録すると、その project.upsert が 1 回だけ到着する', async () => {
       fs.mkdirSync(path.join(ws, 'gamma'));
       const p = await (await send('/api/projects', { kind: 'dir', path: path.join(ws, 'gamma') })).json();
       expect(sent).toEqual([{ type: 'project.upsert', project: expect.objectContaining({ id: p.id, name: 'gamma' }) }]);

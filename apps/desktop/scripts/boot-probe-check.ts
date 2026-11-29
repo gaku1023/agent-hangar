@@ -1,4 +1,4 @@
-// CI の「Node の無い機械で、読み込み画面が失敗のカードに切り替わる」段の判定。macOS と Windows の台本（ci-boot-probe-*）が呼ぶ。
+// CI の「Node の無い機械で、読み込み画面が失敗のカードに切り替わる」段の判定。macOS と Windows のスクリプト（ci-boot-probe-*）が呼ぶ。
 // Rust 側は HANGAR_BOOT_PROBE を持って起きると、起動画面が描いた様子をそのファイルへ書く（src-tauri/src/bootprobe.rs、loading/boot.js の report）。
 // ここはそのファイルを読み、カードが出て、種類と詳細が期待どおりになるまで待つ。
 // 使い方:
@@ -89,7 +89,7 @@ async function main(argv: string[]): Promise<number> {
     v = judge(raw, a.want);
     if (v.done) break;
     if (a.pid !== null && !alive(a.pid)) {
-      // 終わる間際に書いたものを拾い直す。
+      // 終わる間際に書いたものを読み直す。
       raw = read(a.file);
       v = judge(raw, a.want);
       if (!v.done) v = fail(`カードが出る前にアプリ本体が終わった（${v.message}）`);

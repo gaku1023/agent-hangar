@@ -51,7 +51,7 @@ beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'u1a-')); shared 
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('U1a', () => {
-  it('届いた opencode の項目に、この PC に無い環境変数の名前を missingEnv で添える（設定と MCP の両方）', async () => {
+  it('受信した opencode の項目に、この PC に無い環境変数の名前を missingEnv で添える（設定と MCP の両方）', async () => {
     const a = pc('dev-a', 'mac'); const b = pc('dev-b', 'mini');
     addDevices([a, b]);
     fs.writeFileSync(path.join(a.opencodeDir, 'opencode.json'), JSON.stringify({

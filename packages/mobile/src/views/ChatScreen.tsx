@@ -44,7 +44,7 @@ type Props = {
 
 /** 読み直しの最短の間（Worker は 1 台 1 分 120 回まで。長い待ちが空振りで返り続けても 1 分 30 回に収める）。 */
 export const CHAT_GAP_MS = 2_000;
-/** 届かなかったときの読み直しの間（1 回目、2 回目以降）。 */
+/** 到着しなかったときの読み直しの間（1 回目、2 回目以降）。 */
 const RETRY_MS = [5_000, 15_000] as const;
 /** 会話が見つからない、または Claude Code の会話でないとき、読み続けても変わらない断り。 */
 const FATAL = new Set(['session-unknown', 'not-claude']);
@@ -87,7 +87,7 @@ function refusalText(reason: string, device: string): string {
   }
 }
 
-/** 送った文。PC が渡すまで薄く出す。baseline は送ったときに見えていた項目で、新しい同じ文の項目が届いたら外す。 */
+/** 送った文。PC が渡すまで薄く出す。baseline は送ったときに見えていた項目で、新しい同じ文の項目が到着したら外す。 */
 type Local = { id: string; text: string; baseline: Set<string> };
 
 export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose, onUnpaired, onGone, deps }: Props): ReactNode {
@@ -118,7 +118,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   );
   const gapMs = deps?.gapMs ?? CHAT_GAP_MS;
 
-  // 見張り：tail を長く待ち、返ったらすぐ次を頼む（見えている間だけ）。
+  // 監視：tail を長く待ち、返ったらすぐ次を頼む（見えている間だけ）。
   useEffect(() => {
     alive.current = true;
     const ctl = new AbortController();
@@ -194,7 +194,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     };
   }, [call, target.sessionId, target.speculative, gapMs]);
 
-  // 送った文が会話の項目として届いたら、薄い仮の行を外す。
+  // 送った文が会話の項目として到着したら、薄い仮の行を外す。
   useEffect(() => {
     setLocals((ls) => {
       const next = ls.filter((l) => !chat.items.some((i) => i.kind === 'user' && !l.baseline.has(i.uuid) && i.text.trim() === l.text.trim()));
@@ -202,7 +202,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     });
   }, [chat.items]);
 
-  // 新しく届いた項目は軽く浮かせる（一度に来たものは少しずつ遅らせる）。最初に並べたものは動かさない。
+  // 新しく受信した項目は軽く浮かせる（一度に来たものは少しずつ遅らせる）。最初に並べたものは動かさない。
   const fresh = new Map<string, number>();
   if (seen.current) {
     let n = 0;
@@ -383,7 +383,7 @@ type ItemProps = {
   onAnswer: (ask: PeerChatAsk, keys: string[], label: string, text?: string) => Promise<void>;
 };
 
-/** 届いたばかりの項目の浮かせ方（riseIn、一度に来たものは 40ms ずつ遅らせる）。 */
+/** 到着したばかりの項目の浮かせ方（riseIn、一度に来たものは 40ms ずつ遅らせる）。 */
 const riseStyle = (n: number | null): CSSProperties | undefined => (n === null ? undefined : { animationDelay: `${n * 40}ms` });
 
 function ChatItem({ item, rise, focus, input, hostOnly, unanswerable, busyAsk, myLabel, onAnswer }: ItemProps): ReactNode {
@@ -444,7 +444,7 @@ function OptBody({ o }: { o: PeerChatAsk['options'][number] }): ReactNode {
   );
 }
 
-/** 許可・質問の確認。選択肢のボタンは、答えると畳まれ、答えの 1 行が伸びて出る（collapseOut、growIn）。 */
+/** 許可・質問の確認。選択肢のボタンは、答えると折りたたまれ、答えの 1 行が伸びて出る（collapseOut、growIn）。 */
 function AskCard({ item, ask, cls, style, input, hostOnly, unanswerable, busy, myLabel, onAnswer }: AskProps): ReactNode {
   const [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState('');

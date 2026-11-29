@@ -149,7 +149,7 @@ describe('時計のずれ（捨てた行を名指しする）', () => {
     expect(await sealedOf(K('p1'))).toBe('ahead');
   });
 
-  it('同じ塊の中の重複で畳んだ古い版は、名指ししない', async () => {
+  it('同じ塊の中の重複でまとめた古い版は、名指ししない', async () => {
     expect(await pushed(tokA, [ch('p1', 100, 'a'), ch('p1', 200, 'b')])).toEqual({ seq: 1, accepted: 1, skipped: 1 });
   });
 
@@ -332,7 +332,7 @@ describe('1 ページの大きさ', () => {
 });
 
 describe('行の書き込み（rows）', () => {
-  it('古い書き込みが後から届いても、新しい方が残り、連番も動かない', async () => {
+  it('古い書き込みが後から到着しても、新しい方が残り、連番も動かない', async () => {
     await pushed(tokA, [ch('p1', 200, 'new')]);
     const before = await seqOf(K('p1'));
     expect(await pushed(tokB, [ch('p1', 100, 'old')])).toEqual({ seq: before!, accepted: 0, skipped: 1, dropped: [{ k: K('p1'), reason: 'stale' }] });

@@ -12,8 +12,8 @@ import { anyKindOn, type ConfigTarget } from './types.ts';
  * - id は `settings:enabledPlugins`、`settings:extraKnownMarketplaces`（kind plugins）。claude より前に登録し、claude.owns から外した。
  *   古い版はこの 2 つを machine として運ばないので、古い版の束に無いことが消去に見えないよう、別の対象にしてある。
  * - marketplace がローカルのパス（directory、file、パスを指す url など）なら、その marketplace と、それ由来の plugin（`名前@marketplace`）は送り手が運ばない。
- *   届いた中身にローカルの marketplace があれば、受け手は保留する（別の版から届いたときの備え）。
- * - 書き戻しは、届いた値に、手元のローカルの marketplace とその plugin を足して残す。
+ *   受信した中身にローカルの marketplace があれば、受け手は保留する（別の版から到着したときの備え）。
+ * - 書き戻しは、受信した値に、ローカルの marketplace とその plugin を足して残す。
  * - 入切は設定の `configTargets`（既定は切）。承認は設定が each のあいだ、消去も含めて全部。
  */
 export const CLAUDE_PLUGINS_NAME = 'claude-plugins';
@@ -71,7 +71,7 @@ function specOf(key: string): ItemSpec {
       return { value, files: [] };
     },
     merge(cur, remote) {
-      // 手元だけのもの（ローカルの marketplace と、それ由来の plugin）は残す。
+      // ローカルだけのもの（ローカルの marketplace と、それ由来の plugin）は残す。
       const mine = isObject(cur[key]) ? (cur[key] as Record<string, unknown>) : {};
       const local = localMarkets(cur.extraKnownMarketplaces);
       const keep = Object.entries(mine).filter(([k]) => (key === 'extraKnownMarketplaces' ? local.has(k) : local.has(marketOf(k) ?? '\0')));

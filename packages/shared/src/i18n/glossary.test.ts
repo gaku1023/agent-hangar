@@ -4,9 +4,9 @@ import { ja } from './ja.ts';
 import { FORBIDDEN_JA } from './forbiddenJa.ts';
 
 /*
- * 用語集（docs/superpowers/specs/2026-10-09-glossary.md の 13 章「使わない語」）のうち、機械で見張れるものを守らせる。
+ * 用語集（docs/superpowers/specs/2026-10-09-glossary.md の 13 章「使わない語」）のうち、機械で監視できるものを守らせる。
  * 辞書の文に、決めた語の代わりに古い語が残っていたら止める。
- * 見張る語の一覧は forbiddenJa.ts にあり、CLI の文の試験（packages/cli/src/glossary.test.ts）も同じ一覧を使う。
+ * 監視する語の一覧は forbiddenJa.ts にあり、CLI の文の試験（packages/cli/src/glossary.test.ts）も同じ一覧を使う。
  */
 
 /** 古い語に見えても、用語集が別の意味で認める場所。鍵ごとに理由を添えて、ここだけ外す。 */
@@ -35,9 +35,9 @@ const ALLOWED: Record<string, string> = {
   // pane.header.remove と同じ扱いで、鍵ごとにここで外す。
   'pause.wake.remove': '外す（起こす条件のチップを外す）',
   // イベントの結び付けのスイッチ（#563 の w14）。
-  // 決めた文面は「本文を含める」で、外から来た文の本体（GitHub の issue や PR の本文）を指す。
+  // 決めた文面は「本文を含める」で、外部のテキストの本体（GitHub の issue や PR の本文）を指す。
   // トランスクリプトの意味ではない。
-  'schedules.event.passBody': '本文を含める（外から来た文の本体）',
+  'schedules.event.passBody': '本文を含める（外部のテキストの本体）',
   // 統括の声の設定（利用者が試作で選んだ文言）。
   // 「押している間だけ」「押して切り替え」の押すは、キー（マイクのボタン）を押す操作の語で、画面のクリックではない。
   'settings.voice.listen.off': '押す（マイクのボタンを押す）',

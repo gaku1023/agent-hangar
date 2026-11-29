@@ -72,7 +72,7 @@ describe('loadCloudDevices', () => {
     db.close();
   });
 
-  it('一覧を読むたびに名簿の写しを捨ててから読む（一時停止の間に変わった名前を古いまま出さない）', async () => {
+  it('一覧を読むたびに名簿のコピーを捨ててから読む（一時停止の間に変わった名前を古いまま出さない）', async () => {
     const cloud = new FakeCloudClient({ deviceId: 'a' });
     const order: string[] = [];
     const r = { read: async () => { order.push('read'); return { version: 1, roster: { v: 1 as const, entries: [], recoveryPub: testKey(8), phoneKey: null } }; }, invalidate: () => { order.push('invalidate'); } };

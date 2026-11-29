@@ -47,7 +47,7 @@ beforeEach(async () => {
 afterEach(() => { db.close(); });
 
 describe('listPeersForScreen', () => {
-  it('相手の様子（アカウント、エージェント、置き場のあるプロジェクト、頼めるか）を返す。自分は含めない', () => {
+  it('接続先の様子（アカウント、エージェント、ディレクトリのあるプロジェクト、頼めるか）を返す。自分は含めない', () => {
     expect(listPeersForScreen(db, ME, peer, NOW)).toEqual([{
       id: PEER, name: 'Mac', platform: 'darwin', state: 'ready',
       accounts: [{ name: 'Work', agent: 'claude-code', loggedIn: true }, { name: 'Out', agent: 'claude-code', loggedIn: false }, { name: 'Sub', agent: 'codex', loggedIn: true }],
@@ -67,14 +67,14 @@ describe('listPeersForScreen', () => {
     putPeer({ status: null });
     expect(listPeersForScreen(db, ME, peer, NOW)[0]!.state).toBe('worker-outdated');
   });
-  it('相手が opencode の一覧を載せていれば、そのまま渡す（#698）。載せていなければ欄を省く', () => {
+  it('接続先が opencode の一覧を載せていれば、そのまま渡す（#698）。載せていなければ欄を省く', () => {
     const opencode = { modes: [{ id: 'build', description: null }], models: [{ id: 'opencode/a', label: 'A', group: 'Zen', provider: 'opencode', tools: true, context: null, cost: null }], providers: [{ id: 'opencode', name: 'Zen', where: 'remote' as const }], defaultModel: 'lmstudio/q' };
     putPeer({ status: status({ agents: ['claude-code', 'opencode'], opencode }) });
     expect(listPeersForScreen(db, ME, peer, NOW)[0]!.opencode).toEqual(opencode);
     putPeer();
     expect(listPeersForScreen(db, ME, peer, NOW)[0]).not.toHaveProperty('opencode');
   });
-  it('消えたプロジェクトと、未解決の置き場は数えない', () => {
+  it('消えたプロジェクトと、未解決のディレクトリは数えない', () => {
     db.prepare("update project_roots set resolved = 0 where id = 'r1'").run();
     expect(listPeersForScreen(db, ME, peer, NOW)[0]!.projects).toEqual([]);
     expect(listPeersForScreen(db, ME, peer, NOW)[0]!.paths).toEqual({});
@@ -93,7 +93,7 @@ describe('launchFromScreen', () => {
     expect(opened).toMatchObject({ parentSessionId: '', projectId: 'p1', scratch: false, agent: 'claude-code', account: 'Work', model: 'sonnet', permissionMode: 'acceptEdits', prompt: '見出しを直して', name: '直す' });
   });
 
-  it('ほかのプロジェクトも、クイックセッションも、承認なしで置く。クイックは置き場を見ない', async () => {
+  it('ほかのプロジェクトも、クイックセッションも、承認なしで置く。クイックはディレクトリを見ない', async () => {
     expect((await run(body({ projectId: 'p2' }))).status).toBe('refused');
     upsertShared(db, 'project_roots', { id: 'r3', project_id: 'p2', device_id: PEER, path: '/w/beta', resolved: 1 }, PEER);
     expect((await run(body({ projectId: 'p2' }))).status).toBe('requested');

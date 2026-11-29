@@ -38,7 +38,7 @@ export const runLms: Command = (bin, args, signal) => new Promise<void>((resolve
   });
 });
 
-/** 会話が必要とするときだけ API サーバーを起こす。同時起動は共有し、終了時にはサーバーを止めない。 */
+/** 会話が必要とするときだけ API サーバーを起動する。同時起動は共有し、終了時にはサーバーを止めない。 */
 export class LmServerStarter {
   private readonly jobs = new Map<string, Job>();
   constructor(private readonly deps: Deps = {}) {}
@@ -49,7 +49,7 @@ export class LmServerStarter {
     prep.throwIfCancelled();
     const initial = await this.probe(url, prep.signal);
     prep.throwIfCancelled();
-    // 401 や別 API の応答も「起動済み」。既存サービスを起こし直さない。
+    // 401 や別 API の応答も「起動済み」。既存サービスを起動し直さない。
     if (initial !== 'down') return;
     const step = prep.step('local-server', 'LM Studio', 'server-start');
     let job = this.jobs.get(url.origin);

@@ -5,7 +5,7 @@ import { archivedDirOf, classifyCodexEntry, listRemoteRolloutFiles, listRolloutF
 import { readHeadLine, statLogical } from './logical.ts';
 import { readCodexPage } from './page.ts';
 
-/** fs.watch の形。試験が通知を自分で起こすために差し替える。 */
+/** fs.watch の形。試験が通知を自分で起動するために差し替える。 */
 /** rollout の先頭行（session_meta）の payload.creator_account_id。読めなければ null。 */
 export function creatorAccountIdOf(path: string): string | null {
   try {
@@ -32,23 +32,23 @@ type WatchKey = 'sessions' | 'archived' | 'home';
 const realWatch: WatchFn = (dir, options, listener) => fs.watch(dir, options, listener);
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const isDir = (p: string): boolean => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
-/** 実行中の会話の本文を引き直す間隔の下限（毎周期、置き場を歩かないため）。 */
+/** 実行中の会話の本文を引き直す間隔の下限（毎周期、ディレクトリを歩かないため）。 */
 const LIVE_RELIST_MS = 3000;
 
 export type CodexTranscriptSource = FileTranscriptSource;
 
 /**
- * Codex のトランスクリプトの面。中身は $CODEX_HOME の sessions と archived_sessions の発見と見張りである。
+ * Codex のトランスクリプトの面。中身は $CODEX_HOME の sessions と archived_sessions の発見と監視である。
  * $CODEX_HOME は読み取りと fs.watch だけで触り、書き込みは一切しない。auth.json、config.toml、sqlite は開かない。
  *
- * enabled が偽（設定の codexEnabled が切）のとき、start は何もせず、scan と pick は空を返し（seen は null で、既存の索引を消さない）、見張りも付けない。
+ * enabled が偽（設定の codexEnabled が切）のとき、start は何もせず、scan と pick は空を返し（seen は null で、既存の索引を消さない）、監視も付けない。
  * codexHome は呼ばれた時点の値を読む（設定やアカウントの切り替えに追う）。
- * isLive は、hangar が起こして実行中の会話か。取り込みの上限に数えず、常に索引に入れる。
+ * isLive は、hangar が起動して実行中の会話か。取り込みの上限に数えず、常に索引に入れる。
  *
- * remoteRoot を渡すと、ほかの PC から降ろした写し（remote/<PC>/codex/ の下）も、その PC の deviceId で列挙する。Claude の写し（remote/<PC>/projects）と同じ扱いである。
- * 写しは会話の行が届いていなければ索引が飛ばすので、取り込みの上限には数えない。
- * 同じ会話が手元（$CODEX_HOME）にもあれば手元を採り、写しは drop に入れる（「この PC で再開」の後）。譲った会話だけは、更新時刻の新しい方を採る。
- * 写しの到着は同期の知らせ（全件走査の予約）で拾うので、写しの置き場には見張りを付けない。
+ * remoteRoot を渡すと、ほかの PC からダウンロードしたコピー（remote/<PC>/codex/ の下）も、その PC の deviceId で列挙する。Claude のコピー（remote/<PC>/projects）と同じ扱いである。
+ * コピーは会話の行が到着していなければ索引が飛ばすので、取り込みの上限には数えない。
+ * 同じ会話がローカル（$CODEX_HOME）にもあればローカルを採り、コピーは drop に入れる（「この PC で再開」の後）。譲った会話だけは、更新時刻の新しい方を採る。
+ * コピーの到着は同期の知らせ（全件走査の予約）で検出するので、コピーのディレクトリには監視を付けない。
  */
 export function codexTranscriptSource(o: {
   codexHome: () => string;
@@ -57,7 +57,7 @@ export function codexTranscriptSource(o: {
   /** 読んだ束の中の、最後の meta rate_limits（B5 の `{ rate_limits, … }` とその行の ts）。使用量の面（B7）へ渡す。切のときは呼ばない。 */
   onRateLimits?: (value: unknown, ts: unknown, creatorAccountId: string | null) => void;
   importLimit?: number;
-  /** ほかの PC から降ろした写しの根（~/.agent-hangar/remote）。 */
+  /** ほかの PC からダウンロードしたコピーの根（~/.agent-hangar/remote）。 */
   remoteRoot?: string;
   watch?: WatchFn;
   now?: () => number;
@@ -65,10 +65,10 @@ export function codexTranscriptSource(o: {
   const watchers = new Map<WatchKey, { close(): void }>();
   const watchFailReported = new Set<WatchKey>();
   let sink: TranscriptSink | null = null;
-  /** 最後に歩いた置き場の、会話の ID から本文の論理パスへの表。実行中の会話の本文を引くのに使う。 */
+  /** 最後に歩いたディレクトリの、会話の ID から本文の論理パスへの表。実行中の会話の本文を引くのに使う。 */
   let byId = new Map<string, TranscriptFile[]>();
   let listedAt = -Infinity;
-  /** 最後に歩いた写しの、会話の ID から写しへの表。手元の本文が名指しされたとき、写しを外すのに使う。 */
+  /** 最後に歩いたコピーの、会話の ID からコピーへの表。ローカルの本文が名指しされたとき、コピーを外すのに使う。 */
   let remoteById = new Map<string, TranscriptFile[]>();
   const now = o.now ?? Date.now;
 
@@ -109,7 +109,7 @@ export function codexTranscriptSource(o: {
     else if (entry.kind === 'file') sink.named(entry.file);
   };
 
-  /** 付いていない見張りを付ける。置き場がまだ無いものは、現れてから付ける。 */
+  /** 付いていない監視を付ける。ディレクトリがまだ無いものは、現れてから付ける。 */
   const ensureWatchers = (): void => {
     if (!sink || !o.enabled()) return;
     const home = o.codexHome();
@@ -117,7 +117,7 @@ export function codexTranscriptSource(o: {
     const archived = archivedDirOf(home);
     if (isDir(sessions)) {
       attach('sessions', sessions, true, (name) => onWatched(classifyCodexEntry(sessions, name)));
-      // 置き場が現れたので、ホームの見張りは要らない。
+      // ディレクトリが現れたので、ホームの監視は要らない。
       const h = watchers.get('home');
       if (h) { try { h.close(); } catch { /* もう閉じている */ } watchers.delete('home'); }
     } else {
@@ -189,7 +189,7 @@ export function codexTranscriptSource(o: {
       for (const f of local) {
         // 子（サブエージェント）は、親が索引に入るときだけ入る。上限には数えない。
         if (f.agentId !== null) continue;
-        // すでに索引に入ったものと、hangar が起こした実行中の会話は、上限に数えず常に入れる（さもないと、古い会話が上限で押し出されて消える）。
+        // すでに索引に入ったものと、hangar が起動した実行中の会話は、上限に数えず常に入れる（さもないと、古い会話が上限で押し出されて消える）。
         const free = (isIndexed?.(f.path) ?? false) || (o.isLive?.(f.sessionId) ?? false);
         if (!free) {
           if (budget <= 0) continue;
@@ -211,7 +211,7 @@ export function codexTranscriptSource(o: {
 
     pick(file, stat, { isYielded } = {}) {
       if (!o.enabled()) return none({ lost: false });
-      // 手元の本文が現れたら、同じ会話の写しを外す（譲った会話は全件の見比べで新しい方を選ぶ）。
+      // ローカルの本文が現れたら、同じ会話のコピーを外す（譲った会話は全件の見比べで新しい方を選ぶ）。
       const drop = file.deviceId === null && isYielded?.(file.sessionId) !== true
         ? (remoteById.get(rolloutKey(file)) ?? []).filter((r) => statLogical(r.path) !== null)
         : [];
@@ -244,7 +244,7 @@ function groupById(files: TranscriptFile[]): Map<string, TranscriptFile[]> {
   return groupBy(files, (f) => f.sessionId);
 }
 
-/** 本文ごと（子は親の ID と自分の ID）。同じ本文の手元と写しをまとめる。 */
+/** 本文ごと（子は親の ID と自分の ID）。同じ本文のローカルとコピーをまとめる。 */
 function groupByKey(files: TranscriptFile[]): Map<string, TranscriptFile[]> {
   return groupBy(files, rolloutKey);
 }
@@ -260,8 +260,8 @@ function groupBy(files: TranscriptFile[], key: (f: TranscriptFile) => string): M
 }
 
 /**
- * 手元の本文と写しから、会話ごとに索引へ入れる 1 つを選ぶ（Claude の selectFilesToIndex と同じ規則）。
- * 手元があれば手元を採る。譲った会話か、手元が無い会話は、更新時刻の新しいものを採る。選ばれなかったものは drop。
+ * ローカルの本文とコピーから、会話ごとに索引へ入れる 1 つを選ぶ（Claude の selectFilesToIndex と同じ規則）。
+ * ローカルがあればローカルを採る。譲った会話か、ローカルが無い会話は、更新時刻の新しいものを採る。選ばれなかったものは drop。
  */
 function chooseCopies(
   local: TranscriptFile[],

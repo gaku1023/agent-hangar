@@ -23,7 +23,7 @@ describe('session_spawns の移行（版 47）', () => {
   beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spawns-')); });
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-  it('既存の行は残り、起動時に親も子も手元の device_id で埋まって同期に積まれる', () => {
+  it('既存の行は残り、起動時に親も子もローカルの device_id で埋まって同期に積まれる', () => {
     const file = path.join(dir, 'h.db');
     seedDbAt(file, 45, (d) => { d.prepare('insert into session_spawns (session_id, parent_id, created_at) values (?, ?, ?)').run('child', 'parent', 100); });
     const db = openDb(file);
@@ -56,13 +56,13 @@ describe('結び付き', () => {
     expect(isSpawnedBy(db, A, 's-parent', 's-child')).toBe(true);
     expect(isSpawnedBy(db, A, 's-other', 's-child')).toBe(false);
   });
-  it('自分を起こし元にはできない', () => {
+  it('自分を起動元にはできない', () => {
     recordSpawn(db, A, 's', 's', 1);
     expect(getSpawn(db, A, 's')).toBeNull();
   });
 
   it('別の PC の子：呼ぶ側は結果を受け、受ける側は返し続ける。深さの検査は子の側だけで真', () => {
-    // 呼ぶ側（A）が、B に起こした子を残す。
+    // 呼ぶ側（A）が、B に起動した子を残す。
     recordSpawn(db, A, 'c', 'p', 1, { childDeviceId: B });
     expect(acceptsResultFrom(db, A, 'c', B)).toBe(true);
     expect(acceptsResultFrom(db, A, 'c', 'pc-z')).toBe(false);
@@ -76,7 +76,7 @@ describe('結び付き', () => {
     expect(acceptsResultFrom(db, B, 'c', B)).toBe(false);
   });
 
-  it('「終わった」を返したら返却だけが止まり、入れ子は残る。起こした相手のままで、起こし直せば返し続ける', () => {
+  it('「終わった」を返したら返却だけが止まり、入れ子は残る。起動した側のままで、再起動すれば返し続ける', () => {
     recordSpawn(db, A, 'c', 'p', 1, { childDeviceId: B });
     closeSpawn(db, B, 'c', 50);
     expect(getSpawn(db, A, 'c')).toMatchObject({ relay: 'off', closedAt: 50 });
@@ -87,7 +87,7 @@ describe('結び付き', () => {
     expect(getSpawn(db, A, 'c')).toMatchObject({ relay: 'on', closedAt: null });
   });
 
-  it('切り離すと行は消え（deleted_at）、入れ子も返却も起こした相手の扱いもなくなる。同期に delete が積まれる', () => {
+  it('切り離すと行は消え（deleted_at）、入れ子も返却も起動した側の扱いもなくなる。同期に delete が積まれる', () => {
     db.prepare("insert into sessions (id, provider, provider_session_id, cwd, home_device, updated_at, origin_device) values ('c','claude-code','u1','/w','pc-a',1,'pc-a')").run();
     recordSpawn(db, A, 'c', 'p', 1, { childDeviceId: B });
     forgetSpawn(db, A, 'c');
@@ -113,7 +113,7 @@ describe('結び付き', () => {
     expect(getSpawn(db, A, 'c2')).not.toBeNull();
   });
 
-  it('ほかの PC から届いた行を当てると、引く関数がそのまま使える。切り離しの delete も当たる', () => {
+  it('ほかの PC から受信した行を当てると、引く関数がそのまま使える。切り離しの delete も当たる', () => {
     const row = { session_id: 'c', parent_id: 'p', created_at: 1, parent_device_id: A, child_device_id: B, relay: 'on', closed_at: null, updated_at: 10, deleted_at: null, origin_device: A };
     const ch = (op: 'upsert' | 'delete', updatedAt: number, payload: Record<string, unknown>): ChangeOut => ({ seq: 1, tableName: 'session_spawns', rowId: 'c', op, deviceId: A, updatedAt, payload });
     expect(applyRemoteChange(db, ch('upsert', 10, row), { ownDeviceId: B, skipOwn: true })).toBe('applied');

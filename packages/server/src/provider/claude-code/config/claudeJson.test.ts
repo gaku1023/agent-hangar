@@ -99,7 +99,7 @@ describe('upsertUserMcpServer の安全（同時書き込み、リンク、控�
 
   it('控えが取れなければ書かない', () => {
     fs.writeFileSync(file, JSON.stringify({ userID: 'u1' }), { mode: 0o600 });
-    // 置き場がファイルなので、控えのディレクトリを作れない。
+    // ディレクトリがファイルなので、控えのディレクトリを作れない。
     const blocked = path.join(root, 'blocked');
     fs.writeFileSync(blocked, 'x');
     expect(() => upsertUserMcpServer(file, 'hangar', { type: 'http' }, { backupDir: blocked })).toThrow();

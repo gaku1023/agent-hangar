@@ -21,7 +21,7 @@ import { FakeTimers } from '../../test/fake-timers.ts';
 import { fixedPhoneKeys, PHONE_KEY_1, phoneCryptoKey } from '../../test/phoneKeys.ts';
 import { ANSWER_RESEND_TICK_MS, bootMobile, EVENT_FALLBACK_PULL_MS, PHONE_RECHECK_MS } from './mobile.ts';
 
-/** スマホ用の鍵 M[1]。どの試験でも同じ引き口を渡す（引き口が同じなら書き手を組み直さない）。 */
+/** スマホ用の鍵 M[1]。どの試験でも同じ引き口を渡す（引き口が同じなら書き手を再構成しない）。 */
 const PHONE_KEYS = fixedPhoneKeys();
 const mobileKey = (): Promise<CryptoKey> => phoneCryptoKey(PHONE_KEY_1);
 const linkOf = (client: CloudClient, url = 'https://w.example'): MobileLink => ({ client, url, phoneKeys: PHONE_KEYS, pairer: { watch: async () => 'pair-1', pairedFor: () => null } });
@@ -105,7 +105,7 @@ function setup(o: { link?: boolean; canCarry?: () => boolean; canCarryPeer?: () 
     deviceListeners,
     /** Worker の一覧を差し替える。次の読み直しから効く。 */
     setDevices: (d: CloudDevicesDto) => { devices = d; },
-    /** 設定の画面の読み込み（GET /api/sync/cloud-devices）で一覧が届いたことにする。 */
+    /** 設定の画面の読み込み（GET /api/sync/cloud-devices）で一覧が到着したことにする。 */
     uiLoads: (d: CloudDevicesDto) => { devices = d; for (const cb of [...deviceListeners]) cb(d); },
   };
 }
@@ -123,7 +123,7 @@ describe('bootMobile', () => {
     mobile.stop();
   });
 
-  it('Codex は、設定で有効で、手元に見つかるときだけ caps.agents に載る。opencode の入り切りとは別', async () => {
+  it('Codex は、設定で有効で、ローカルに見つかるときだけ caps.agents に載る。opencode の入り切りとは別', async () => {
     const codex = { options: { last: () => null } };
     const on = setup({ boot: { home: { db: openDb(':memory:'), device: { id: 'pc-a', name: 'PC A' }, home: '/h', settings: { current: { codexEnabled: true } } }, codex, findCodex: () => '/bin/codex' } });
     on.mobile.start();
@@ -147,7 +147,7 @@ describe('bootMobile', () => {
     }
   });
 
-  it('run の画面から Remote Control の URL を拾ったら nudge し、止めたら購読を外す', () => {
+  it('run の画面から Remote Control の URL を取得したら nudge し、止めたら購読を外す', () => {
     const { mobile, runListeners } = setup();
     mobile.start();
     const nudge = vi.spyOn(mobile.publisher()!, 'nudge');
@@ -187,7 +187,7 @@ describe('bootMobile', () => {
     touchRow(db, 'todos', 'x');
     touchRow(openDb(':memory:'), 'sessions', 'x');
     expect(nudge).toHaveBeenCalledTimes(7);
-    // 使用率はアカウントの配り（accounts.update）と同じ時機で変わる。元の配りもそのまま届く。
+    // 使用率はアカウントの配り（accounts.update）と同じ時機で変わる。元の配りもそのまま到着する。
     accounts.broadcast({} as AccountsDto);
     expect(nudge).toHaveBeenCalledTimes(8);
     expect(broadcasts).toHaveLength(1);
@@ -221,7 +221,7 @@ describe('bootMobile', () => {
     expect(mobile.publisher()).not.toBeNull();
     await timers.advance(FEED_DEBOUNCE_MS);
     await settle(() => client.mobileFeeds.size === 1);
-    // client が変わったら（cloud.json を拾い直した）書き手を組み直す。
+    // client が変わったら（cloud.json を再取得した）書き手を再構成する。
     const before = mobile.publisher();
     setLink(linkOf(client.asDevice('pc-a')));
     noteIntent('s1');
@@ -455,7 +455,7 @@ describe('bootMobile', () => {
       upsertShared(db, 'project_roots', { id: `r-${deviceId}`, project_id: 'project-a', device_id: deviceId, path: '/w/project-a', resolved: 1 }, 'pc-a');
     };
 
-    it('pull で届いた依頼でこの PC の場所のあるプロジェクトに会話を起こし、受信箱の素を書き直す', async () => {
+    it('pull で受信した依頼でこの PC の場所のあるプロジェクトに会話を開始し、受信箱の素を書き直す', async () => {
       const s = setup();
       placeProject(s.db);
       s.mobile.start();
@@ -468,7 +468,7 @@ describe('bootMobile', () => {
       s.mobile.stop();
     });
 
-    it('起こしたら画面に phone.launch を配る。スマホの名前は一覧（名簿）のスマホの名前で、知らないスマホは null', async () => {
+    it('起動したら画面に phone.launch を配る。スマホの名前は一覧（名簿）のスマホの名前で、知らないスマホは null', async () => {
       const s = setup({ devices: devicesDto([device('pc-a', 'pc'), { ...device('phone-1', 'mobile'), name: 'iPhone' }]) });
       placeProject(s.db);
       s.mobile.start();
@@ -510,7 +510,7 @@ describe('bootMobile', () => {
       s.mobile.stop();
     });
 
-    it('effort と画像つきの依頼を、hangar の home の drops に画像を置き、effort とパスつきの指示で起こす', async () => {
+    it('effort と画像つきの依頼を、hangar の home の drops に画像を置き、effort とパスつきの指示で起動する', async () => {
       const s = setup();
       placeProject(s.db);
       s.mobile.start();
@@ -564,13 +564,13 @@ describe('bootMobile', () => {
       expect(s.timers.pendingCount()).toBe(0);
     });
 
-    it('engine が組み直されたら新しい engine を購読し直し、止めたら購読を外す', async () => {
+    it('engine が再構成されたら新しい engine を購読し直し、止めたら購読を外す', async () => {
       const s = setup();
       placeProject(s.db);
       s.mobile.start();
       const old = s.engine();
       s.setEngine(new FakeEngine());
-      // 組み直しは見回りかきっかけで拾う。
+      // 再構成しは見回りかきっかけで検出する。
       await s.timers.advance(FEED_SAFETY_MS);
       expect(old.listeners.size).toBe(0);
       expect(s.engine().listeners.size).toBe(1);
@@ -581,7 +581,7 @@ describe('bootMobile', () => {
     });
   });
 
-  describe('呼び鈴', () => {
+  describe('常時接続', () => {
     /** Worker の /m/bell の真似。受けた見出しとつながりを覚える。 */
     async function fakeBellWorker() {
       const attempts: IncomingHttpHeaders[] = [];
@@ -609,7 +609,7 @@ describe('bootMobile', () => {
     const cleanups: (() => Promise<void> | void)[] = [];
     afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
-    it('Worker の版が 8 以上でスマホが 1 台以上あれば、Bearer と互換の版でつなぐ。鳴ったら今の engine の pullAfterBell を呼ぶ', async () => {
+    it('Worker の版が 8 以上でスマホが 1 台以上あれば、Bearer と互換の版でつなぐ。通知を受けたら今の engine の pullAfterBell を呼ぶ', async () => {
       const s = await bellSetup();
       cleanups.push(() => s.mobile.stop(), () => s.w.close());
       s.mobile.start();
@@ -705,7 +705,7 @@ describe('bootMobile', () => {
         expect(f.puller.pull.mock.calls.every((c) => c.length === 1)).toBe(true);
       });
 
-      it('結び付けがあり Worker の版が足りれば、スマホもほかの PC も居なくても呼び鈴を張る', async () => {
+      it('結び付けがあり Worker の版が足りれば、スマホもほかの PC も居なくても常時接続を張る', async () => {
         const s = await bellSetup({ devices: alone(), workerCompat: EVENT_INBOX_MIN_WORKER_COMPAT, boot: { event: fakePuller(true).puller } });
         cleanups.push(() => s.mobile.stop(), () => s.w.close());
         s.mobile.start();
@@ -725,7 +725,7 @@ describe('bootMobile', () => {
         expect(old.w.attempts).toHaveLength(0);
       });
 
-      it('呼び鈴がつながらないあいだは、見回りの中で 5 分おきに取りに行く。結び付けが無ければ行かない', async () => {
+      it('常時接続がつながらないあいだは、見回りの中で 5 分おきに取りに行く。結び付けが無ければ行かない', async () => {
         const f = fakePuller(true);
         const s = await bellSetup({ devices: alone(), workerCompat: EVENT_INBOX_MIN_WORKER_COMPAT, boot: { event: f.puller } });
         cleanups.push(() => s.mobile.stop(), () => s.w.close());
@@ -753,7 +753,7 @@ describe('bootMobile', () => {
         expect(none.reasons.filter((r) => r === 'bell')).toEqual([]);
       });
 
-      it('取り手が投げても呼び鈴は止まらない', async () => {
+      it('取り手が投げても常時接続は止まらない', async () => {
         const puller = { pull: vi.fn(() => Promise.reject(new Error('boom'))), hasBindings: () => true };
         const log = vi.spyOn(console, 'error').mockImplementation(() => {});
         const s = await bellSetup({ devices: noPhone(), workerCompat: EVENT_INBOX_MIN_WORKER_COMPAT, boot: { event: puller } });
@@ -808,7 +808,7 @@ describe('bootMobile', () => {
         return open<MobileFeed>(await mobileKey(), aadFeed('pc-a'), s.client.mobileFeeds.get('pc-a')!.sealed);
       };
 
-      it('呼び鈴の phone-chat を M で開いて宿主へ渡し、答えを phone-chat-reply で返す。送り主はスマホで名前は一覧から', async () => {
+      it('常時接続の phone-chat を M で開いて宿主へ渡し、答えを phone-chat-reply で返す。送り主はスマホで名前は一覧から', async () => {
         const chat = chatHost();
         const s = await bellSetup({ boot: { chat } });
         cleanups.push(() => s.mobile.stop(), () => s.w.close());
@@ -846,7 +846,7 @@ describe('bootMobile', () => {
       });
     });
 
-    it('リンクが変わったら古いのを閉じて組み直し、同期を外したら閉じる。stop でも閉じる', async () => {
+    it('リンクが変わったら古いのを閉じて再構成し、同期を外したら閉じる。stop でも閉じる', async () => {
       const s = await bellSetup();
       const w2 = await fakeBellWorker();
       cleanups.push(() => s.mobile.stop(), () => s.w.close(), () => w2.close());

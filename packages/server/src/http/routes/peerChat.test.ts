@@ -32,7 +32,7 @@ beforeEach(async () => {
 afterEach(() => { t.dispose(); });
 
 describe('GET /api/sessions/:id/peer-chat', () => {
-  it('見張りを始めて、いまの状態を返す。after を省くと undefined（手元の写しの続き）、空なら null（頭から）で渡す', async () => {
+  it('監視を開始して、いまの状態を返す。after を省くと undefined（ローカルのコピーの続き）、空なら null（頭から）で渡す', async () => {
     const r = await get('?viewer=tab-1');
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual(viewDto);

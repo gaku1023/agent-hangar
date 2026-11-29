@@ -62,7 +62,7 @@ describe('writeBatch', () => {
     expect(one('select turns, input_tokens from session_stats where session_id = ?', first.sessionId)).toEqual({ turns: 1, input_tokens: 0 });
   });
 
-  it('最後の入力・返答の時刻（last_turn_ts）は、主線の発言と返答だけから取る。後に書かれた system の記録や道具では進めない', () => {
+  it('最後の入力・返答の時刻（last_turn_ts）は、主線の発言と返答だけから取る。後に書かれた system の記録やツールでは進めない', () => {
     const late = (seq: number) => stored([{ kind: 'system', seq, ts: TS + 180_000, text: 'away summary' }], { ts: TS + 180_000 });
     const first = writeBatch(db, batch([prompt(0, 'はじめの依頼'), reply(1, '直しました'), late(3)], true), { deviceId: DEV });
     expect(one('select last_ts, last_turn_ts from session_stats where session_id = ?', first.sessionId)).toEqual({ last_ts: TS + 180_000, last_turn_ts: TS + 1000 });
@@ -83,7 +83,7 @@ describe('writeBatch', () => {
     expect(all('select seq from event_index where session_id = ?', first.sessionId)).toHaveLength(1);
   });
 
-  it('ほかの PC の写しは、行がまだ無ければ書かずに見送る', () => {
+  it('ほかの PC のコピーは、行がまだ無ければ書かずに見送る', () => {
     const r = writeBatch(db, batch([prompt(0, 'はじめの依頼')], true), { deviceId: DEV, remote: true });
     expect(r).toMatchObject({ sessionId: '', skipped: true });
     expect(all('select * from sessions')).toEqual([]);

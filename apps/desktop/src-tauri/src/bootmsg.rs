@@ -10,7 +10,7 @@
 pub enum Msg {
     /// 起動の手続きの途中で、サーバが応答しなくなった。
     Unresponsive { secs: u64, log: String },
-    /// 子を起こしてから、締め切りまでに応答が無かった。
+    /// 子を起動してから、締め切りまでに応答が無かった。
     NoAnswerWithin { secs: u64, log: String },
     /// 入場の鍵（`token`）が読めない。
     TokenUnreadable { file: String, log: String },
@@ -26,9 +26,9 @@ pub enum Msg {
     NoBundledServer { dir: String },
     /// 配布版で `HANGAR_SERVER_DIR` が指された。
     ServerDirDevOnly,
-    /// macOS の App Translocation で、読み取り専用の写しから起動された。
+    /// macOS の App Translocation で、読み取り専用のコピーから起動された。
     Translocated,
-    /// サーバの子を起こせない。
+    /// サーバの子を起動できない。
     CannotSpawn { err: String },
     /// 同梱の `manifest.json` が読めない。
     ManifestUnreadable { file: String, err: String },
@@ -46,7 +46,7 @@ impl Msg {
         }
     }
 
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、文の表は整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、文の表は整形を止めて書いたままにする。
     #[rustfmt::skip]
     fn ja(&self) -> String {
         match self {

@@ -47,7 +47,7 @@ describe('mediator: SSH のシェルタブ', () => {
     expect(r.effects).toEqual([{ kind: 'api.closeRemoteTab', tabId: 'r1' }]);
   });
 
-  it('remoteTab.closed が届いたら、選んでいた画面は本体へ戻り、つなぎを切る', () => {
+  it('remoteTab.closed が到着したら、選んでいた画面は本体へ戻り、つなぎを切る', () => {
     const sel = transition(onSession(), store(), act({ type: 'remote.select', tabId: 'r1' })).state;
     const r = transition(sel, { ...initialStore() }, { kind: 'server', event: { type: 'remoteTab.closed', id: 'r1' } });
     expect(r.state.sessionView.s1?.peerTab).toBeNull();

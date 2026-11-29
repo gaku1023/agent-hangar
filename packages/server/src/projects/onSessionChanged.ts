@@ -14,9 +14,9 @@ export type SessionChangeDeps = {
    * 最初の全走査では未分類のセッションを数えきれないほど流すので、その場の登録は起動後だけにする。
    */
   started: () => boolean;
-  /** ワークスペースの置き場。設定は書き替わるので、呼ばれた時点の値を読む。 */
+  /** ワークスペースのディレクトリ。設定は書き替わるので、呼ばれた時点の値を読む。 */
   workspaceRoot: () => string;
-  /** 手元の本文が動いたときに呼ぶ。同期の上げ手へ渡す。Codex の rollout には provider を添える（Claude の本文は添えない）。 */
+  /** ローカルの本文が動いたときに呼ぶ。同期の上げ手へ渡す。Codex の rollout には provider を添える（Claude の本文は添えない）。 */
   onLocalTranscript?: (f: { path: string; sessionId: string; agentId: string | null; provider?: 'codex' }) => void;
   /** 本文が伸びたときに呼ぶ。git の表示が、実行中のセッションの作業ツリーを読み直す。 */
   onAppended?: (sessionId: string) => void;
@@ -40,9 +40,9 @@ export function createSessionChangeHandler(deps: SessionChangeDeps): (e: Session
   const providerStmt = db.prepare('select provider from sessions where id = ?');
   const providerOf = (id: string): string | undefined => (providerStmt.get(id) as { provider: string } | undefined)?.provider;
   return (e) => {
-    // 手元のファイルだけを上げる。他端末の写し（deviceId が入っているもの）は持ち主が上げる。
+    // ローカルのファイルだけを上げる。他端末のコピー（deviceId が入っているもの）は所有者が上げる。
     // 本文を DB に持つエージェント（opencode）の変化は path が無く、上げ手へは渡さない（opencode の本文は export を上げる。段 E）。
-    // Codex の rollout は、上げ手が Codex の置き場から写しの path を組むので、エージェントを添える。
+    // Codex の rollout は、上げ手が Codex のディレクトリからコピーの path を組むので、エージェントを添える。
     if (e.deviceId === null && e.path !== null) {
       const f = { path: e.path, sessionId: e.providerSessionId, agentId: e.agentId };
       deps.onLocalTranscript?.(providerOf(e.sessionId) === 'codex' ? { ...f, provider: 'codex' } : f);
@@ -64,7 +64,7 @@ export function createSessionChangeHandler(deps: SessionChangeDeps): (e: Session
       hub.broadcast({ type: 'transcript.appended', sessionId: e.sessionId, count: e.appended });
       deps.onAppended?.(e.sessionId);
     }
-    // 索引化が拾ったアーティファクト。書いたときにも知らせてあるが、本文の伸びの後に並ぶよう、ここでもう一度名指しする。
+    // 索引化が取得したアーティファクト。書いたときにも知らせてあるが、本文の伸びの後に並ぶよう、ここでもう一度名指しする。
     for (const id of e.artifactIds) touchRow(db, 'artifacts', id);
   };
 }

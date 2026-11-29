@@ -13,7 +13,7 @@ const LOGIN_POLL_MS = 2000;
 const CUSTOM = ':custom';
 
 /**
- * 開くと growIn で伸びて入り、閉じると collapseOut で畳んでから外れる箱。最初の描画で開いていても伸ばさない（設定を開いたときに動かない）。
+ * 開くと growIn で伸びて入り、閉じると collapseOut で折りたたんでから外れる箱。最初の描画で開いていても伸ばさない（設定を開いたときに動かない）。
  * 開き閉じの動きはアプリの決まった動き（motionKit）にそろえる。
  */
 function Grow(props: { open: boolean; className: string; children: ReactNode; as?: 'div' | 'form'; onSubmit?: (e: FormEvent) => void }) {
@@ -228,7 +228,7 @@ function CustomForm(props: { open: boolean; busy: boolean; error: string | null;
 /**
  * 設定の「連携 › opencode › プロバイダー」（試作 model-picker.html の設定の面）。opencode を有効にしたときだけ、opencode の面の下に出る。
  * 出たときに一覧を読み、ログインの途中は数秒おきに進みを聞き、終わったら一覧を読み直す。
- * 「＋ プロバイダーを追加」の一覧と、行の下の欄は growIn で伸び、collapseOut で畳む。接続した行は伸びて入り、地を淡く光らせる。
+ * 「＋ プロバイダーを追加」の一覧と、行の下の欄は growIn で伸び、collapseOut で折りたたむ。接続した行は伸びて入り、地を淡く光らせる。
  */
 export function OpencodeProviders(props: { p: OpencodeProvidersProps }) {
   const t = useT();

@@ -4,7 +4,7 @@ import { screenStep } from './screen.ts';
 import type { Effect, Input, State, Step } from './types.ts';
 
 /**
- * phoneLaunch 領域：スマホからの依頼でこの PC が会話を起こした右下の通知（試作 F1）。
+ * phoneLaunch 領域：スマホからの依頼でこの PC が会話を起動した右下の通知（試作 F1）。
  * サーバーの phone.launch を受信順に覚え、同じ会話は 1 枚にまとめる（後から受信したもので置き換える）。
  * 「開く」はその会話を開いて通知を下げる。開けなかった（入力のあるダイアログが開いていて画面を移せない）ときは、通知を残す。
  * 「停止」はその run を止める流れ（session.kill、作業中なら確認を出す）に渡す。

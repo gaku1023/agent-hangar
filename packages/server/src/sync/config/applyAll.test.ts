@@ -59,7 +59,7 @@ afterEach(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); 
 
 const MIXED = (): In[] => [claudeFile('commands/a.md', 'A'), skill('demo/SKILL.md', 'S'), codexModel('new'), ocModel('m')];
 
-describe('指示書を持ち主の対象ごとに分けて書く', () => {
+describe('指示書を所有者の対象ごとに分けて書く', () => {
   it('混ざった指示書は、各対象の入れ物にだけ書く（共通のスキルを ~/.claude に書かない）。全部書けたら指示書を消す', () => {
     deliver(MIXED());
     const plan = planApply({ home });
@@ -72,7 +72,7 @@ describe('指示書を持ち主の対象ごとに分けて書く', () => {
     expect(read('codexHome', 'config.toml')).toBe('# keep me\nmodel = "new"\n');
     expect(JSON.parse(read('opencodeDir', 'opencode.json')!)).toEqual({ theme: 'm' });
     expect(readApplyOrder(home)).toBeNull();
-    // 控えは対象ごとの置き場に 1 つずつ
+    // 控えは対象ごとの保存先に 1 つずつ
     expect(r.generations!.map((g) => g.target).sort()).toEqual(['agents-skills', 'claude', 'codex', 'opencode']);
     for (const b of ['claude-config', 'codex-config', 'opencode-config', 'agents-skills-config']) expect(gens(b)).toHaveLength(1);
     expect(listAllBackups(home).map((g) => g.target ?? 'claude').sort()).toEqual(['agents-skills', 'claude', 'codex', 'opencode']);
@@ -118,7 +118,7 @@ describe('指示書を持ち主の対象ごとに分けて書く', () => {
     } finally { off(); }
   });
 
-  it('持ち主の分からない項目の入った指示書は、読めない指示書として断る（何も書かない）', () => {
+  it('所有者の分からない項目の入った指示書は、読めない指示書として断る（何も書かない）', () => {
     deliver([claudeFile('commands/a.md', 'A'), { id: 'future:thing', kind: 'settings', op: 'create', content: '1', target: 'x' }]);
     expect(failOf(() => runApply(opts())).code).toBe('broken-order');
     expect(read('claudeDir', 'commands/a.md')).toBe('a0');
@@ -136,7 +136,7 @@ describe('指示書を持ち主の対象ごとに分けて書く', () => {
 
 describe('控えが取れなければ 1 バイトも書かない（対象ごと）', () => {
   for (const backups of ['claude-config', 'codex-config', 'opencode-config', 'agents-skills-config']) {
-    it(`${backups} の置き場を作れないときは、どの対象にも書かない`, () => {
+    it(`${backups} の保存先を作れないときは、どの対象にも書かない`, () => {
       fs.mkdirSync(path.join(home, 'backups'), { recursive: true });
       fs.writeFileSync(path.join(home, 'backups', backups), 'a file, not a directory');
       deliver(MIXED());
@@ -189,7 +189,7 @@ describe('世代へ戻す（対象ごと）', () => {
 
     runRestoreTarget({ ...opts(), name: name('claude') });
     expect(read('claudeDir', 'commands/a.md')).toBe('a0');
-    // 戻す前の状態も、同じ対象の置き場に新しい世代として控える
+    // 戻す前の状態も、同じ対象の保存先に新しい世代として控える
     expect(gens('codex-config')).toHaveLength(2);
     expect(new ConfigBase(db).all().get(codexTomlId(['model']))).toBeUndefined();
   });

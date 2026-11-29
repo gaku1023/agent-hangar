@@ -8,7 +8,7 @@ import { recordPeers } from './peers.ts';
 import { askOf, cancelAsk, writeAnswer, writeAsk, type TakeoverAsk } from './takeoverRows.ts';
 
 // 頼む側の流れ。時計とタイマーは偽物、同期の口（pushNow、pull、canCarry）は差し替える。
-// PC 名は pc-a（この PC）と pc-b（相手）で、実際の名前は使わない。
+// PC 名は pc-a（この PC）と pc-b（他の PC）で、実際の名前は使わない。
 
 const SELF = 'pc-a';
 const OTHER = 'pc-b';
@@ -34,7 +34,7 @@ const flush = async (): Promise<void> => { await timers.advance(0); await Promis
 /** 時計を進める。進めた時刻で書かれる行の updated_at を、直前の書き込みと分けるためにも使う。 */
 const advance = async (ms: number): Promise<void> => { await timers.advance(ms); await Promise.resolve(); await Promise.resolve(); };
 
-/** 相手の生きた run を足す。seenAt は、Worker が相手を最後に見た時刻（pull の応答の peers、同期の版 6）。 */
+/** 他の PC の生きた run を足す。seenAt は、Worker が他の PC を最後に見た時刻（pull の応答の peers、同期の版 6）。 */
 function addRun(id: string, seenAt: number): void {
   upsertShared(db, 'runs', { id, session_id: 's1', device_id: OTHER, kind: 'start', tmux_name: `hangar-${id}`, pid: null, launch_params: '{}', started_at: T0 - 60_000, ended_at: null, end_reason: null, heartbeat_at: seenAt }, OTHER);
   recordPeers(db, { selfDeviceId: SELF, peers: [{ id: OTHER, lastSeenAt: seenAt }], workerNow: now(), localNow: now() });
@@ -107,7 +107,7 @@ describe('TakeoverService', () => {
     expect(pulls).toBe(2);
   });
 
-  it('応答が届けば取りに行くのをやめ、ready の後は取りに行かない', async () => {
+  it('応答が到着すれば取りに行くのをやめ、ready の後は取りに行かない', async () => {
     addRun('r1', T0 - 1_000);
     svc.start('s1', { force: false });
     await flush();
@@ -275,14 +275,14 @@ describe('TakeoverService', () => {
     expect(broadcasts).toHaveLength(n);
   });
 
-  it('cancel の後に応答が届いても ready を配らず、再開も通さない', async () => {
+  it('cancel の後に応答が到着しても ready を配らず、再開も通さない', async () => {
     addRun('r1', T0 - 1_000);
     svc.start('s1', { force: false });
     await flush();
     await advance(10);
     const id = onlyAsk().id;
     svc.cancel('s1');
-    // 相手は取り下げを知らずに止めて、応答を書いた。行は書き手が別なので、取り下げは消えない。
+    // 他の PC は取り下げを知らずに止めて、応答を書いた。行は書き手が別なので、取り下げは消えない。
     answerStopped(id, { sha: null, size: null });
     svc.noteApplied();
     await advance(TAKEOVER_POLL_MS * 2);
@@ -341,7 +341,7 @@ describe('resumeHereAllowed', () => {
     expect(resumeHereAllowed(db, SELF, 's1', now())).toEqual({ ok: true });
   });
 
-  it('生きたロックで頼みが無ければ断り、相手の名前を返す', () => {
+  it('生きたロックで頼みが無ければ断り、他の PC の名前を返す', () => {
     expect(resumeHereAllowed(db, SELF, 's1', now())).toEqual({ ok: false, deviceName: 'pc-b' });
   });
 
@@ -352,7 +352,7 @@ describe('resumeHereAllowed', () => {
     expect(resumeHereAllowed(db, SELF, 's1', later)).toEqual({ ok: true });
   });
 
-  it('peers を受け取っていなければ、相手の生死は分からないので通さない', () => {
+  it('peers を受け取っていなければ、他の PC の生死は分からないので通さない', () => {
     db.prepare("delete from sync_state where key = 'peers'").run();
     expect(resumeHereAllowed(db, SELF, 's1', now() + 10 * 60_000)).toEqual({ ok: false, deviceName: 'pc-b' });
   });
@@ -393,7 +393,7 @@ describe('resumeHereAllowed', () => {
 
 describe('opencode の会話の引き継ぎ（頼む側）', () => {
   const SES = 'ses_e8e86939cffewIeT7kgc690PVE';
-  it('応答の版は opencode の台帳の鍵（opencode/<相手>/<会話>.json.gz）で見比べる', async () => {
+  it('応答の版は opencode の台帳の鍵（opencode/<他の PC>/<会話>.json.gz）で見比べる', async () => {
     upsertShared(db, 'sessions', { id: 's1', provider: 'opencode', provider_session_id: SES, cwd: '/w/a', home_device: OTHER }, OTHER);
     addRun('r1', T0 - 1_000);
     svc.start('s1', { force: false });
@@ -414,7 +414,7 @@ describe('opencode の会話の引き継ぎ（頼む側）', () => {
 
 describe('Codex の会話の引き継ぎ（頼む側）', () => {
   const THREAD = '0198a7c2-0000-7000-8000-00000000c0de';
-  it('応答の版は Codex の台帳の鍵（codex/<相手>/<UUID>.jsonl.gz）で見比べる', async () => {
+  it('応答の版は Codex の台帳の鍵（codex/<他の PC>/<UUID>.jsonl.gz）で見比べる', async () => {
     upsertShared(db, 'sessions', { id: 's1', provider: 'codex', provider_session_id: THREAD, cwd: '/w/a', home_device: OTHER }, OTHER);
     addRun('r1', T0 - 1_000);
     svc.start('s1', { force: false });

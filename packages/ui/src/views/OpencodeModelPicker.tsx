@@ -51,8 +51,8 @@ export type OpencodeModelPickerProps = {
 /**
  * opencode のモデルのポップオーバー（試作 model-picker.html の W1・L2・D1。docs/design.md「opencode のモデルのポップオーバー」）。
  * 「モデル」のチップの下に、幅 520px のポップオーバーを開く。選ぶだけの面で、プロバイダーの接続は設定で行う。
- * 並びはプロバイダーごとのまとまりで、見出しに費用の型と接続の状態を出し、見出しを押すと畳める（growIn と collapseOut）。畳んだまとまりは、ポップオーバーを閉じても覚えている。
- * 絞り込む間は、畳んだまとまりも開いて合う行を見せる。
+ * 並びはプロバイダーごとのまとまりで、見出しに費用の型と接続の状態を出し、見出しを押すと折りたためる（growIn と collapseOut）。折りたたんだまとまりは、ポップオーバーを閉じても覚えている。
+ * 絞り込む間は、折りたたんだまとまりも開いて合う行を見せる。
  * 行はチップだけの簡潔な形で、ツール呼び出しに対応しない行は薄くして選べない。矢印キーは選べる行だけを辿る。
  * 開くときは面が listbox-in で現れ、上の行から --stagger ずつ浮き上がる（staggerIn）。再読み込みで増えた行は growIn で伸びて入る。
  */
@@ -105,7 +105,7 @@ function PickerBody(props: OpencodeModelPickerProps & { anchor: RefObject<HTMLBu
     models: props.models, providers: props.providers, defaultModel: props.defaultModel, pricesAt: props.pricesAt, fetchedAt: props.fetchedAt,
     selected: props.value, query, now: Date.now(), device: props.device ?? null,
   });
-  // 絞り込む間は、畳んだまとまりも開いて合う行を見せる（畳んだことは覚えたままで、消すと戻る）。
+  // 絞り込む間は、折りたたんだまとまりも開いて合う行を見せる（折りたたんだことは覚えたままで、消すと戻る）。
   const filtering = query.trim() !== '';
   const isOpen = (key: string) => filtering || !props.closed.has(key);
   // 矢印キーで辿る行。デフォルトの行と、開いているまとまりの選べる行だけ。

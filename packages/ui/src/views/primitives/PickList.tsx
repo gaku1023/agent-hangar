@@ -7,12 +7,12 @@ import { revealWithin } from './revealWithin.ts';
  * 一覧の 1 行。tone の danger は赤い字（Bypass permissions）、tag は行の右の小さな文字（「前回」）。
  * lead は行の頭の印（icon の代わりに自由な中身を置く。effort の棒など）。
  * separatorBefore は、この行の前に細い線を引く。
- * disabled の行は選べない（押しても Enter でも onPick を呼ばない）。理由は tag に書く。印は動かせるので、読み上げで理由に届く。
+ * disabled の行は選べない（押しても Enter でも onPick を呼ばない）。理由は tag に書く。印は動かせるので、読み上げで理由に到達できる。
  */
 /** 一覧の 1 行。badge は名前の横の小さなバッジ（「ベータ」）、sub は名前の下の小さい説明の 1 行（opencode のモードと自動承認）。 */
 export type PickItem = { value: string; label: string; icon?: IconName; lead?: ReactNode; tone?: 'danger'; tag?: string; badge?: string; sub?: string; separatorBefore?: boolean; disabled?: boolean };
 
-/** 一覧の下に畳んでおく行のまとまり（Codex の過去のモデル）。見出しを押すか、印を見出しに置いて Enter で開き閉じする。 */
+/** 一覧の下に折りたたんでおく行のまとまり（Codex の過去のモデル）。見出しを押すか、印を見出しに置いて Enter で開き閉じする。 */
 export type PickMore = { label: string; items: PickItem[] };
 
 /**
@@ -22,8 +22,8 @@ export type PickMore = { label: string; items: PickItem[] };
  * Enter と Space と矢印は外へ伝えない。起動のダイアログが Enter で起動するのを止めるためである。
  * Esc と Tab は扱わず、外（Popover）が閉じるのに使う。
  * 開いた直後の印は、選んでいる値の行にある。Popover が焦点を送れるよう data-autofocus を付ける。
- * more を渡すと、行のあとに開き閉じの見出しと、畳んだ行を置く。見出しも印の止まる 1 行で、Enter と Space で開き閉じする。
- * はじめは畳み、選んでいる値が畳む側にあるときだけ開いておく。開き閉じは FoldBox（growIn、collapseOut）で動く。
+ * more を渡すと、行のあとに開き閉じの見出しと、折りたたんだ行を置く。見出しも印の止まる 1 行で、Enter と Space で開き閉じする。
+ * はじめは折りたたみ、選んでいる値が折りたたむ側にあるときだけ開いておく。開き閉じは FoldBox（growIn、collapseOut）で動く。
  * 見出しから開いたときは、伸び終わってから、開いた行が見えるところまで箱（data-pick-scroll）を滑らかに送る。
  * 一覧を縮めて中で送る箱（data-pick-scroll）の中に置いたときは、印の行がその箱の中に見えるよう送る。
  */
@@ -34,7 +34,7 @@ export function PickList(props: { label: string; value: string; items: PickItem[
   const extra = props.more?.items ?? [];
   const head = props.items.length;
   const [open, setOpen] = useState(() => extra.some((i) => i.value === props.value));
-  // 印の位置。0..head-1 が上の行、head が見出し、head+1.. が畳んだ行。
+  // 印の位置。0..head-1 が上の行、head が見出し、head+1.. が折りたたんだ行。
   const rows = props.more ? [...props.items, null, ...(open ? extra : [])] : props.items;
   const [active, setActive] = useState(() => Math.max(0, rows.findIndex((i) => i !== null && i.value === props.value)));
   const last = rows.length - 1;

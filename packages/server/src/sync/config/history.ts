@@ -3,7 +3,7 @@ import type { Db } from '../../db/open.ts';
 import { otherRefLabelTarget, parseItemId } from './ids.ts';
 
 /**
- * 設定の同期の適用の履歴（config_history、版 57）。適用 1 回に 1 行で、手元だけに持つ。
+ * 設定の同期の適用の履歴（config_history、版 57）。適用 1 回に 1 行で、ローカルだけに持つ。
  * 書くのは runApplyAll（applyAll.ts）が成功したときと、サーバが hangar の好みだけを自動で書いたとき。
  * 読むのは ConfigSyncService の dto（新しい順に 20 件、自動で入って未読の数）。
  */

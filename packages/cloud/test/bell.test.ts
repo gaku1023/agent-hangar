@@ -29,11 +29,11 @@ type MfSocket = {
   addEventListener(type: 'close', fn: (e: { code: number; reason: string }) => void): void;
 };
 
-/** PC の側の WebSocket。届いた文面を順に取り出せる。 */
+/** PC の側の WebSocket。受信した文面を順に取り出せる。 */
 type Bell = {
   send: (m: string) => void;
   next: (ms?: number) => Promise<string>;
-  /** ms の間に何も届かないことを確かめる。 */
+  /** ms の間に何も到着しないことを確かめる。 */
   silent: (ms: number) => Promise<void>;
   closed: Promise<{ code: number; reason: string }>;
   close: () => void;
@@ -61,7 +61,7 @@ const openBell = async (token: string): Promise<Bell> => {
     new Promise<string>((resolve, reject) => {
       const m = queue.shift();
       if (m !== undefined) return resolve(m);
-      const t = setTimeout(() => reject(new Error('呼び鈴に何も届きませんでした')), ms);
+      const t = setTimeout(() => reject(new Error('常時接続に何も届きませんでした')), ms);
       waiters.push((v) => {
         clearTimeout(t);
         resolve(v);
@@ -88,7 +88,7 @@ afterEach(async () => {
   await cloud.dispose();
 });
 
-describe('呼び鈴につなぐ（GET /m/bell）', () => {
+describe('常時接続につなぐ（GET /m/bell）', () => {
   it('PC のトークンでつなげ、ping に pong が返る', async () => {
     const pc = await joinPc('pc-a');
     const bell = await openBell(pc);
@@ -114,7 +114,7 @@ describe('呼び鈴につなぐ（GET /m/bell）', () => {
     expect(r.status).toBe(426);
   });
 
-  it('同じ PC が 2 本目をつないだら 1 本目が閉じ、問い合わせは 2 本目に届く', async () => {
+  it('同じ PC が 2 本目をつないだら 1 本目が閉じ、問い合わせは 2 本目に到着する', async () => {
     const pc = await joinPc('pc-a');
     const phone = await joinPhone(pc);
     const first = await openBell(pc);
@@ -186,7 +186,7 @@ describe('問い合わせ（POST /m/ask）', () => {
     const b = await openBell(pcB);
     const pending = ask(phone.token, { id: 'q-1', targetDevice: 'pc-a', sealed: 's' });
     expect(JSON.parse(await a.next())).toMatchObject({ t: 'ask', id: 'q-1' });
-    // 宛先でない PC には届かない。
+    // 宛先でない PC には到着しない。
     await b.silent(50);
     b.send(JSON.stringify({ t: 'reply', id: 'q-1', sealed: 'forged' }));
     const r = await pending;
@@ -268,8 +268,8 @@ describe('問い合わせ（POST /m/ask）', () => {
   });
 });
 
-describe('鳴らす（POST /m/launches）', () => {
-  it('依頼の行が入ったら、宛先の PC の WebSocket に launch が届き、ほかの PC には届かない', async () => {
+describe('通知する（POST /m/launches）', () => {
+  it('依頼の行が入ったら、宛先の PC の WebSocket に launch が到着し、ほかの PC には到着しない', async () => {
     const pcA = await joinPc('pc-a');
     const pcB = await joinPc('pc-b');
     const phone = await joinPhone(pcA);
@@ -289,7 +289,7 @@ describe('鳴らす（POST /m/launches）', () => {
   });
 });
 
-describe('呼び鈴の無い Worker', () => {
+describe('常時接続の無い Worker', () => {
   it('起動の依頼は 201 のまま、問い合わせは 503 pc-offline、つなぐのは 503', async () => {
     await cloud.dispose();
     resetSchemaCache();

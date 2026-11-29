@@ -17,7 +17,7 @@ const BACKUP_DIR = '~/.agent-hangar/backups/transcripts/';
 
 /**
  * 取り消せない操作の確認。
- * 「この PC で再開」で手元のトランスクリプトを他の PC のトランスクリプトに置き換える場面、外部ターミナルの claude を hangar に移動する場面、ランを止める場面、
+ * 「この PC で再開」でこの PC のトランスクリプトを他の PC のトランスクリプトに置き換える場面、外部ターミナルの claude を hangar に移動する場面、ランを止める場面、
  * 見つからないプロジェクトを一覧から削除する場面、アカウントを切り替える場面とアカウントを一覧から外す場面、
  * 終わった扱いの claude が動き続けている会話を再開する場面を扱う。
  * どうするかを決めるのは利用者なので、View は起きることを並べるだけで判断をしない。
@@ -94,7 +94,7 @@ export function ConfirmDialog(props: { confirm: ConfirmRequest; project?: Confir
     );
   }
   if (c.kind === 'peerStop') {
-    // ほかの PC の会話。文は停止の確認（killRun）と同じものを使う。相手の PC のシェルタブは数えない。
+    // ほかの PC の会話。文は停止の確認（killRun）と同じものを使う。他の PC のシェルタブは数えない。
     return (
       <Dialog
         title={t('confirm.killRun.title')}
@@ -294,7 +294,7 @@ function TakeoverProgress(props: { p: TakeoverProps }) {
 function ResumeHereConfirm(props: { p: ResumeHereProps; cancel: ReactNode; close: () => void }) {
   const emit = useEmit();
   const p = props.p;
-  // 相手が生きていれば停止を頼む（takeover）、応答がなければ頼まずに引き継ぐ（stale、force）。相手がいなければ今までの再開。
+  // 他の PC が生きていれば停止を頼む（takeover）、応答がなければ頼まずに引き継ぐ（stale、force）。他の PC がいなければ今までの再開。
   const accept: UiAction = p.mode === 'resume'
     ? { type: 'session.resumeHere', id: p.sessionId, ...(p.overwrite ? { overwrite: true } : {}) }
     : { type: 'session.takeover.start', id: p.sessionId, force: p.mode === 'stale' };

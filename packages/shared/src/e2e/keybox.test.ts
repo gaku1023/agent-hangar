@@ -12,7 +12,7 @@ describe('keybox', () => {
     expect(KEYBOX_INFO).toBe('hangar-keybox-v1');
   });
 
-  it('相手の秘密鍵で開ける', async () => {
+  it('宛先の秘密鍵で開ける', async () => {
     const b = await generateKeyPair();
     const sealed = await sealKeybox(b.pub, aad, content);
     expect(sealed.length).toBe(32 + 12 + content.length + 16);
@@ -20,7 +20,7 @@ describe('keybox', () => {
     expect(utf8.decode(opened)).toBe('keybox の中身');
   });
 
-  it('別の相手の秘密鍵では開けない', async () => {
+  it('別の宛先の秘密鍵では開けない', async () => {
     const b = await generateKeyPair();
     const c = await generateKeyPair();
     const sealed = await sealKeybox(b.pub, aad, content);

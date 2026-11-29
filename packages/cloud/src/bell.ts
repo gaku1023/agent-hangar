@@ -4,20 +4,20 @@ import { ASK_RATE, askTimeoutMs, BELL_CHANGES_KIND, BELL_DEVICE_HEADER, BELL_RIN
 import type { Env } from './env.ts';
 
 /**
- * 呼び鈴（互換の版 8）。
- * PC が WebSocket でつなぎっぱなしにし、Worker はスマホの起動の依頼で PC を鳴らし、スマホの問い合わせを PC に渡して答えを待つ。
+ * 常時接続（互換の版 8）。
+ * PC が WebSocket でつなぎっぱなしにし、Worker はスマホの起動の依頼で PC へ通知し、スマホの問い合わせを PC に渡して答えを待つ。
  *
  * 実体は名前の決まった 1 つ（bellWire.ts の BELL_NAME）だけを使う。
  * PC は数台なので、宛先探しは WebSocket のタグ（端末の ID）で足りる。
  *
- * 外から Durable Object へ直に届く道は無く、要求はすべて Worker（mobile.ts）から来る。
+ * 外から Durable Object へ直に到達する道は無く、要求はすべて Worker（mobile.ts）から来る。
  * Worker は認証と種類の検査を済ませてから、端末の ID を bellWire.ts の BELL_DEVICE_HEADER に載せて渡す。
  * ここではその見出しを信じ、トークンは見ない。
  *
  * 内向きの道は 3 つである。
  * GET /connect は PC の WebSocket を受ける（見出しは PC の ID）。
  * POST /ask はスマホの問い合わせを宛先の PC に渡して答えを待つ（見出しはスマホの ID）。
- * POST /ring は宛先の PC（見出しの ID）を鳴らす。PC どうしの頼みのときは、種類と頼みの ID を見出しで受けて { t: 'peer', kind, id } を送る。
+ * POST /ring は宛先の PC（見出しの ID）へ通知する。PC どうしの頼みのときは、種類と頼みの ID を見出しで受けて { t: 'peer', kind, id } を送る。
  * POST /peer-ask は PC の会話の問い合わせ（互換の版 11）を宛先の PC に渡して答えを待つ（見出しは頼む PC の ID）。
  * POST /phone-chat はスマホの会話の問い合わせ（互換の版 13）を宛先の PC に渡して答えを待つ（見出しはスマホの ID）。
  *
@@ -27,7 +27,7 @@ import type { Env } from './env.ts';
  *
  * 会話の問い合わせの枠（shared の peerChat.ts）。
  * この Durable Object から宛先の PC へは PeerChatBellAsk（t: 'chat'）を送る。
- * 宛先の PC は PeerChatBellReply（t: 'chat-reply'、id と from は届いた枠のまま）で返す。
+ * 宛先の PC は PeerChatBellReply（t: 'chat-reply'、id と from は受信した枠のまま）で返す。
  * スマホの問い合わせ（t: 'ask' と t: 'reply'）とは待ちの表を分け、ID が重なっても混ざらない。
  *
  * スマホの会話の問い合わせ（互換の版 13）は PhoneChatBellAsk（t: 'phone-chat'）で送り、PhoneChatBellReply（t: 'phone-chat-reply'）を待つ。
@@ -55,7 +55,7 @@ export class HangarBell extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    // PC の生存の確かめ。Durable Object を起こさずに返り、リクエストにも数えない。
+    // PC の生存の確かめ。Durable Object を起動せずに返り、リクエストにも数えない。
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
@@ -180,7 +180,7 @@ export class HangarBell extends DurableObject<Env> {
     p.resolve(res);
   }
 
-  /** 宛先の PC を鳴らす。つないでいなければ何もしない（PC は 30 秒の pull で拾う）。 */
+  /** 宛先の PC へ通知する。つないでいなければ何もしない（PC は 30 秒の pull で取得する）。 */
   private ring(target: string, kind: string | null, id: string | null): Response {
     const ws = this.socketOf(target);
     if (ws) {
@@ -194,7 +194,7 @@ export class HangarBell extends DurableObject<Env> {
         const peer = kind !== null && id !== null && (PEER_BELL_KINDS as readonly string[]).includes(kind);
         ws.send(JSON.stringify(peer ? { t: 'peer', kind: kind as PeerBellKind, id } : { t: 'launch' }));
       } catch {
-        // 送れなくても依頼は D1 にあり、PC は pull で拾う。
+        // 送れなくても依頼は D1 にあり、PC は pull で取得する。
       }
     }
     return new Response(null, { status: 204 });
@@ -246,7 +246,7 @@ export class HangarBell extends DurableObject<Env> {
     }
   }
 
-  /** PC の WebSocket が壊れた。閉じたときと同じく、待っている問い合わせを 503 で返す（5 秒の待ちを抱えない）。 */
+  /** PC の WebSocket が壊れた。閉じたときと同じく、待っている問い合わせを 503 で返す（5 秒の待ちを続けない）。 */
   override async webSocketError(ws: WebSocket): Promise<void> {
     this.release(ws);
   }
@@ -256,7 +256,7 @@ export class HangarBell extends DurableObject<Env> {
     for (const [id, p] of this.pending) {
       if (p.ws === ws) this.settle(id, json({ error: 'pc-offline' }, 503));
     }
-    // 会話の問い合わせは、待たずに 409 offline で返す。頼んだ側は長い待ちを抱えず、すぐ「つながっていない」を出せる。
+    // 会話の問い合わせは、待たずに 409 offline で返す。頼んだ側は長い待ちを続けず、すぐ「つながっていない」を出せる。
     for (const table of [this.chatPending, this.phonePending]) {
       for (const [key, p] of table) {
         if (p.ws === ws) this.settle(key, json({ error: 'pc-offline', reason: 'offline' }, 409), table);

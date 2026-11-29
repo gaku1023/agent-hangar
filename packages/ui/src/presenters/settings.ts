@@ -25,19 +25,19 @@ import { presentShare, type ShareSettingsProps } from './share.ts';
 /**
  * 設定の「連携 › opencode」の版の区分。
  * verified、unverified、legacy（1.x）、unknown（見つかったが版を読めない）はサーバの judgeOpencodeVersion と同じ分け方で、
- * missing は PATH と既知の置き場に見つからないときである。
+ * missing は PATH と既知の保存先に見つからないときである。
  */
 export type OpencodeVersionKind = 'verified' | 'unverified' | 'legacy' | 'unknown' | 'missing';
 /**
  * 設定の「連携 › opencode」の面（ベータ、試作の D1）。
  * available は面を出すか（いまはどの OS でも出す。Windows も実機で確かめた）。enabled が偽の間は、有効にする行だけを出す。
- * version は検出の答えが届く前は null。installed は手元の版、verified は確かめた範囲、note は版の並びの下に添える文である。
- * badge は見出しの右端のバッジで、答えが届く前は null。claudeNote は「Claude Code と同じ」を選んでいるときだけ添える注記である。
+ * version は検出の答えが到着する前は null。installed はこの PCの版、verified は確かめた範囲、note は版の並びの下に添える文である。
+ * badge は見出しの右端のバッジで、答えが到着する前は null。claudeNote は「Claude Code と同じ」を選んでいるときだけ添える注記である。
  */
 export type OpencodeSettingsProps = {
   available: boolean; enabled: boolean; injection: OpencodeInjection;
   injectionOptions: { value: OpencodeInjection; label: string }[];
-  /** 選んでいる量で送る追記の全文（presenters/injection.ts の presentOpencodeInjection）。追記しないときは空で、画面は畳みごと出さない。 */
+  /** 選んでいる量で送る追記の全文（presenters/injection.ts の presentOpencodeInjection）。追記しないときは空で、画面は折りたたみごと出さない。 */
   full: InjectionPart[];
   version: { kind: OpencodeVersionKind; installed: string | null; verified: string; note: string | null } | null;
   badge: { text: string; tone: 'ok' | 'info' | 'warn' } | null;
@@ -175,8 +175,8 @@ export type CloudSettingsProps = { configured: boolean; url: string | null; stat
   /** 外のできごと（設定 eventTrigger、この PC だけの設定）を使うか。省くと切として読む。 */
   eventTrigger?: boolean };
 
-/** 0.9.0 への再構築の手順（docs/cloud-sync.md の節）。公開リポジトリの main を指す。節の名前の部分は、UI の直書きの見張りに掛からないよう % で包んで書く。 */
-export const CLOUD_REBUILD_DOC_URL = 'https://github.com/gaku1023/agent-hangar/blob/main/docs/cloud-sync.md#090-%E3%81%B8%E3%81%AE%E4%BD%9C%E3%82%8A%E7%9B%B4%E3%81%97';
+/** 0.9.0 への再構築の手順（docs/cloud-sync.md の節）。公開リポジトリの main を指す。節の名前の部分は、UI の直書きの監視に掛からないよう % で包んで書く。 */
+export const CLOUD_REBUILD_DOC_URL = 'https://github.com/gaku1023/agent-hangar/blob/main/docs/cloud-sync.md#090-%E3%81%B8%E3%81%AE%E5%86%8D%E6%A7%8B%E7%AF%89';
 
 /**
  * 外のターミナル（VS Code など）で起動した claude を hangar で開けるようにする包み方。
@@ -188,7 +188,7 @@ export type ShellSettingsProps = { state: ShellHookStateDto | null; zshrc: strin
 
 /**
  * 連携の 1 枚のカード（MCP サーバー、ステータスライン、シェル連携）の書き込み。
- * デスクトップアプリの中では、ボタン（action）と書き込む先（file）を出し、コマンドは「ターミナルで行うとき」に畳む。
+ * デスクトップアプリの中では、ボタン（action）と書き込む先（file）を出し、コマンドは「ターミナルで行うとき」に折りたたむ。
  * ブラウザでは書き込まない（D9）ので、ボタンを出さずにコマンド（command）を出す。
  * action は押せる操作で、状態が分からないとき（読み込み前、tmux が無いなど）は null。running は Rust 側の返事を待っているもの。
  */
@@ -198,12 +198,12 @@ export type IntegrationsProps = { desktop: boolean; mcp: IntegrationCard; status
 
 /**
  * エディタの欄の 1 行（試作の 1-1 の A）。tile は名前の頭の 2 文字の印（商標のアイコンは持たない決まり）。
- * state は見つかり方で、一覧が届く前と任意のコマンドは null。path は CLI かアプリの場所で、任意のコマンドはファイルのコマンド。
+ * state は見つかり方で、一覧が到着する前と任意のコマンドは null。path は CLI かアプリの場所で、任意のコマンドはファイルのコマンド。
  */
 export type EditorChoice = { id: EditorId; name: string; tile: string; state: EditorDetectState | null; path: string | null; version: string | null; selected: boolean; badge: { text: string; tone: 'ok' | 'warn' | 'mute' } | null };
 /**
  * エディタの欄。name は選んでいるエディタの名前で、任意のコマンドは null。
- * test は「テスト」の進みと答え。loading は候補の一覧がまだ届いていないこと。
+ * test は「テスト」の進みと答え。loading は候補の一覧がまだ到着していないこと。
  */
 export type EditorSettingsProps = { setting: EditorSetting; name: string | null; choices: EditorChoice[]; loading: boolean; test: { running: boolean; result: { tone: 'ok' | 'warn' | 'ng'; text: string } | null } };
 
@@ -266,7 +266,7 @@ export type InjectionSettingsProps = { askStatusAtEnd: boolean; liveHints: boole
 /** アカウントに付けられる 5 色（#rrggbb）。サーバは何色でも受けるが、画面からはここから選ぶ。 */
 export const ACCOUNT_COLORS = ['#2a57b8', '#7a4a9e', '#2b7048', '#c77a1a', '#a2452f'];
 
-/** アカウントの節。一覧が空なのは、まだ届いていないときだけ（1 件でもあれば出す）。 */
+/** アカウントの節。一覧が空なのは、まだ到着していないときだけ（1 件でもあれば出す）。 */
 export type AccountSettingsProps = { list: AccountView[]; colors: string[] };
 
 /**
@@ -277,9 +277,9 @@ export type VoiceSettingsProps = { voice: import('@agent-hangar/shared').VoiceSe
 
 /**
  * 統括の節の props。agent は統括を動かすアプリ、agents はチップに並べるアプリ（設定で有効にしたもの。1 つだけならチップを出さない）。
- * accounts は agent のアカウントの組。codex は agent が Codex のときだけ、モデルの一覧と推論の段階（Codex から取った一覧が届くまでは空）。
+ * accounts は agent のアカウントの組。codex は agent が Codex のときだけ、モデルの一覧と推論の段階（Codex から取った一覧が到着するまでは空）。
  * agentNote はチップの一覧の Codex の行に、opencodeNote は opencode の行に添える版の確かめ。
- * opencode は agent が opencode のときだけ、新しいセッションの opencode のモデルのポップアップに渡すもの（場所を決めない一覧。届くまでは空）。opencode にはアカウントと effort が無い。
+ * opencode は agent が opencode のときだけ、新しいセッションの opencode のモデルのポップアップに渡すもの（場所を決めない一覧。到着するまでは空）。opencode にはアカウントと effort が無い。
  */
 export type OrchestratorSettingsProps = {
   on: boolean; agent: AgentKind; agents: AgentKind[]; agentNote: string | null; opencodeNote: string | null; account: string | null; model: string; effort: string; accounts: NewSessionAccountOption[];
@@ -290,7 +290,7 @@ export type OrchestratorSettingsProps = {
 export type SettingsProps = {
   /** 統括の声。サーバが設定の voice を返さない古い版では省かれ、節を出さない。 */
   voice?: VoiceSettingsProps;
-  /** 統括の節（入り切りと、起動のチップのアカウント・モデル・effort）。サーバが設定を返さない古い版では省かれ、節を目次に出さない。account は設定の値で、一覧に無ければ null に寄せる。 */
+  /** 統括の節（入り切りと、起動のチップのアカウント・モデル・effort）。サーバが設定を返さない古い版では省かれ、節を目次に出さない。account は設定の値で、一覧に無ければ null に揃える。 */
   orchestrator?: OrchestratorSettingsProps;
   workspaceRoot: string; claudeDir: string; device: { id: string; name: string } | null; version: string; index: IndexProgressDto; indexLabel: string; sessionCount: number; projectCount: number;
   tmuxPath: string | null; terminalApp: TerminalApp;
@@ -298,13 +298,13 @@ export type SettingsProps = {
   editor: EditorSettingsProps;
   /**
    * 外部ターミナルの選択肢と説明。画面を開いている OS のものだけを出す（macOS は Terminal.app と iTerm2、Windows は Windows Terminal と既定のターミナル）。
-   * terminalDescAlways は説明を行に常に出すか（macOS の iTerm2 の許可）で、偽なら見出しの横の ⓘ に畳む。
+   * terminalDescAlways は説明を行に常に出すか（macOS の iTerm2 の許可）で、偽なら見出しの横の ⓘ に折りたたむ。
    */
   terminalOptions: { value: TerminalApp; label: string }[]; terminalDesc: string; terminalDescAlways: boolean;
   /** ターミナルで打つコマンド。どれも同じ hangar の呼び方にそろえる。 */
   /** join は入れた版の CLI でも打てる。setupCloud は wrangler が要るので、リポジトリを clone した場所での呼び方である。 */
   commands: { mcp: string; statusline: string; join: string; setupCloud: string };
-  /** 要約エンジン（使わない、Claude）。古いサーバの設定は「使わない」に寄せてある。 */
+  /** 要約エンジン（使わない、Claude）。古いサーバの設定は「使わない」に揃えてある。 */
   summaryEngine: SummaryEngine;
   /** 要約に使う Claude のモデル。 */
   summaryClaudeModel: string;
@@ -319,15 +319,15 @@ export type SettingsProps = {
   /** クラウド同期の節の中の、Claude Code の設定の同期（作り直した実装）。 */
   configSync: ConfigSyncSectionProps;
   shell: ShellSettingsProps;
-  /** 同梱サーバを起こす Node の場所。未指定は空文字で表す。 */
+  /** 同梱サーバを起動する Node の場所。未指定は空文字で表す。 */
   nodePath: string;
-  /** run を起こす claude の場所。未指定は null で表す。 */
+  /** run を起動する claude の場所。未指定は null で表す。 */
   claudePath: string | null;
   /** codex と opencode の場所（ベータ）。未指定は null で表す（空欄なら PATH から探す）。 */
   codexPath: string | null; opencodePath: string | null;
   /** インデックスの読み取り元（~/.claude と、Codex が有効なら ~/.codex）を並べた 1 行。 */
   indexSource: string;
-  /** Claude Code の会話の保持期間。まだ届いていなければ null。 */
+  /** Claude Code の会話の保持期間。まだ到着していなければ null。 */
   retention: RetentionSettingsProps | null;
   /**
    * 入力待ちの通知。
@@ -341,16 +341,16 @@ export type SettingsProps = {
   sidebarOtherPcs?: boolean;
   /** AI の英語の返答と思考を日本語で見せるか（plamo-translate）。無ければ切として読む。 */
   translateEnglish?: boolean;
-  /** ツールの節の先頭の psmux（tmux）の状態の行（段 6 の B3）。準備の確かめが届く前は null。 */
+  /** ツールの節の先頭の psmux（tmux）の状態の行（段 6 の B3）。準備の確かめが到着する前は null。 */
   mux?: MuxStatus | null;
   /**
    * 新しいフォルダの作成場所の「選ぶ…」（Finder）。desktop はデスクトップアプリの中か（ブラウザでは出さない）、picked は Rust 側が返した最後の選択である。
    * 省けば出さない。
    */
   workspacePick?: { desktop: boolean; picked: { path: string; n: number } | null };
-  /** 欄の下の 1 行の検証（B1）。準備の確かめが届く前は null。作成場所は空のとき null（行を出さない）。 */
+  /** 欄の下の 1 行の検証（B1）。準備の確かめが到着する前は null。作成場所は空のとき null（行を出さない）。 */
   verify: { workspace: VerifyLine | null; tmux: VerifyLine | null; claude: VerifyLine | null; node: VerifyLine | null; git: VerifyLine | null };
-  /** hangar の MCP サーバが user スコープに載っているか。届く前は null。 */
+  /** hangar の MCP サーバが user スコープに載っているか。到着する前は null。 */
   mcpRegistered: boolean | null;
   /** 連携の 3 枚のカードの書き込み（ボタン、書き込む先、ターミナルで行うときのコマンド）。 */
   integrations: IntegrationsProps;
@@ -361,7 +361,7 @@ export type SettingsProps = {
    * Claude Code との互換のずれは、利用者が直せるものではないので数えない（目次の点も灯さない）。
    */
   todo: { must: number; link: number };
-  /** Claude Code との互換の節（C2）。準備の確かめが届く前と、compat の無い古いサーバの答えでは null。 */
+  /** Claude Code との互換の節（C2）。準備の確かめが到着する前と、compat の無い古いサーバの答えでは null。 */
   compat: CompatProps | null;
   /** 連携の「Codex」の面（ベータ）。opencode の面の下に置く。 */
   codex: CodexSettingsProps;
@@ -370,7 +370,7 @@ export type SettingsProps = {
   /** 連携の opencode の面の下の「プロバイダー」（ベータ）。opencode を有効にしたときだけ出す。 */
   opencodeProviders?: OpencodeProvidersProps;
   accounts: AccountSettingsProps;
-  /** Codex のアカウントの一覧（Codex の節に置く）。Codex が切、または届いていなければ空。 */
+  /** Codex のアカウントの一覧（Codex の節に置く）。Codex が切、または到着していなければ空。 */
   codexAccounts: AccountSettingsProps;
   /** 右に出している節。URL の `at` で決まる（無ければ「一般」、`sync` はクラウド同期、`accounts` はセッション）。 */
   section: SettingsSection;
@@ -390,7 +390,7 @@ export type SettingsProps = {
   self: { autoDone: boolean; autoDoneIdleDays: AutoDoneIdleDays; autoPark: boolean };
   /**
    * 連携の末尾の「Claude Code に環境を見てもらう」のカード。prompt は貼る一言で、画面の言語で作る（setupGuidePrompt）。version は右上の版のバッジ。
-   * 写しが取れていなければ null で、カードを出さない。
+   * コピーが取れていなければ null で、カードを出さない。
    */
   setupGuide: { prompt: string; version: string; /** すゝめをセッションのダイアログで開けるか（tmux と claude がある）。偽なら一言を見せてコピーさせる。 */ launch: boolean } | null;
 };
@@ -455,8 +455,8 @@ function retentionSettings(store: Store): RetentionSettingsProps | null {
 /** 「エージェント」の群の節と、その絵の組。 */
 /**
  * 統括の節のチップ。アカウントが 2 件未満ならチップを出さない（空の一覧にする）。アカウントの組は統括のアプリのもの（Claude Code と Codex は別）。
- * 設定のアカウントが一覧に無い（消えた）ときは、account を null にして、チップを既定の表示（選べる最初のアカウント）に寄せる。
- * Codex のモデルは、一覧が届いて消えていたら既定（空）に戻して見せる。
+ * 設定のアカウントが一覧に無い（消えた）ときは、account を null にして、チップを既定の表示（選べる最初のアカウント）に揃える。
+ * Codex のモデルは、一覧が到着して消えていたら既定（空）に戻して見せる。
  */
 function presentOrchestrator(t: Translate, o: OrchestratorSetting, store: Store, now: number, on: { codex: boolean; opencode: boolean }): OrchestratorSettingsProps {
   const codex = o.agent === 'codex';
@@ -487,7 +487,7 @@ function agentState(t: Translate, enabled: boolean, badge: { text: string; tone:
   return { state: badge.text, tone: badge.tone === 'warn' ? 'warn' : 'default' };
 }
 
-/** 目次の各行の状態。連携とツールは、準備の確かめが届くまで分からないので「確認中」と言う。 */
+/** 目次の各行の状態。連携とツールは、準備の確かめが到着するまで分からないので「確認中」と言う。 */
 function presentToc(a: {
   t: Translate; language: Language; todo: { must: number; link: number }; cloud: CloudSettingsProps; cloudWord: string; cloudTone: string;
   sync: Store['sync']; notify: Store['notify']; readiness: boolean; summaryEngine: SummaryEngine; summarizerTest: SummarizerTestDto | null; sessionCount: number; retentionDays: number | null; now: number;
@@ -553,7 +553,7 @@ export function presentSettings(state: State, store: Store, now: number = Date.n
   const s = store.settings;
   const sync = store.sync;
   const t = translatorOf(store);
-  // 同期の状態が届いていない端末と、off が届いている端末は同じ「設定していない」扱いにする。
+  // 同期の状態が到着していない端末と、off が到着している端末は同じ「設定していない」扱いにする。
   const stateLabel = sync?.state === 'paused' && sync.oncePass ? t('header.sync.once')
     : sync?.state === 'paused' && sync.limitedUntil !== null ? limitedWord(t, storeLanguage(store), sync.limitedUntil)
     // 一時停止中に版で止まったときは、状態は error でも一時停止していることを頭に添える。
@@ -639,7 +639,7 @@ export function presentSettings(state: State, store: Store, now: number = Date.n
     codex,
     mcpRegistered: r ? r.mcp.registered : null,
     save: state.settingsSave,
-    // 準備の確かめが届く前も、同じ hangar の呼び方で見せる。
+    // 準備の確かめが到着する前も、同じ hangar の呼び方で見せる。
     commands: { mcp: r?.commands.mcp ?? 'hangar mcp install', statusline: r?.commands.statusline ?? 'hangar statusline install', join: cloudJoinCommand(store), setupCloud: SETUP_CLOUD_COMMAND },
     workspacePick: { desktop: store.desktop, picked: store.pickedFolder },
     workspaceRoot: s?.workspaceRoot ?? '', claudeDir: s?.claudeDir ?? '', device: store.device, version: store.version, index: store.index,

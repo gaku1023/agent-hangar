@@ -17,12 +17,12 @@ export const DEVICE_STATUS_MS = 300_000;
 /** 様子の読み取り元。OS やプロセスに触る部分をここに集め、試験では差し替える。 */
 export type StatusSources = {
   accounts(): DeviceAccountStatus[];
-  /** その PC で起こせるエージェント（入っていて、設定で有効なもの）。 */
+  /** その PC で起動できるエージェント（入っていて、設定で有効なもの）。 */
   agents(): string[];
   lanIps(): string[];
   hostKey(): string | null;
   version: string;
-  /** 手元に持った opencode の選択肢（取りに行かない）。まだ取れていなければ null。省けば載せない。 */
+  /** この PC に保持した opencode の選択肢（取りに行かない）。まだ取れていなければ null。省けば載せない。 */
   opencode?: () => OpencodeOptionsDto | null;
   /** この PC が宿主になった統括の系譜（設定の orchestrator の sessionId と history）。省けば載せない。 */
   orchestratorIds?: () => readonly string[];
@@ -32,12 +32,12 @@ export type StatusSources = {
   tailnetIps?: () => string[];
 };
 
-/** ほかの PC に見せる opencode の一覧を取り直す間。取り直すと serve を起こすことがある（1〜2 秒）ので、様子の調べ直し（5 分）より長くする。 */
+/** ほかの PC に見せる opencode の一覧を取り直す間。取り直すと serve を起動することがある（1〜2 秒）ので、様子の調べ直し（5 分）より長くする。 */
 export const OPENCODE_STATUS_MAX_AGE_MS = 30 * 60_000;
 
 /**
- * 様子に載せる opencode の一覧の読み口（#698）。手元に持った一覧（ホームのもの）を返し、無いか maxAgeMs より古ければ裏で取り直す。
- * 取り直しは 1 度に 1 つで、取れたら onFetched を呼ぶ（呼ぶ側が様子を書き直す）。opencode を起こせないときは取りに行かず null を返す。
+ * 様子に載せる opencode の一覧の読み口（#698）。この PC に保持した一覧（ホームのもの）を返し、無いか maxAgeMs より古ければ裏で取り直す。
+ * 取り直しは 1 度に 1 つで、取れたら onFetched を呼ぶ（呼ぶ側が様子を書き直す）。opencode を起動できないときは取りに行かず null を返す。
  */
 export function opencodeStatusFeed(o: {
   options: { last(dir: null): OpencodeOptionsDto | null; get(dir: null): Promise<OpencodeOptionsDto> };
@@ -115,7 +115,7 @@ const v4Parts = (ip: string): number[] | null => {
   return p.length === 4 && p.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? p : null;
 };
 
-/** Tailscale の IPv4（100.64.0.0/10）。lan の口の除外より前に、口の名前に依らず範囲で拾う（lan_ips には入れない）。 */
+/** Tailscale の IPv4（100.64.0.0/10）。lan の口の除外より前に、口の名前に依らず範囲で検出する（lan_ips には入れない）。 */
 export function tailnetIpv4s(ifaces: Record<string, Pick<NetworkInterfaceInfo, 'address' | 'family' | 'internal'>[] | undefined>): string[] {
   const out = new Set<string>();
   for (const list of Object.values(ifaces)) {
@@ -129,7 +129,7 @@ export function tailnetIpv4s(ifaces: Record<string, Pick<NetworkInterfaceInfo, '
   return [...out].sort();
 }
 
-/** ssh のホスト鍵（ed25519）の公開鍵の置き場。 */
+/** ssh のホスト鍵（ed25519）の公開鍵の保存先。 */
 export function hostKeyPaths(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
   if (platform === 'win32') return [path.win32.join(env.ProgramData ?? 'C:\\ProgramData', 'ssh', 'ssh_host_ed25519_key.pub')];
   return ['/etc/ssh/ssh_host_ed25519_key.pub'];
@@ -196,7 +196,7 @@ export function parseDefaultShell(out: string): string | null {
   return m?.[1] ? m[1] : null;
 }
 
-/** 相手の sshd のログインシェル。Windows は DefaultShell（powershell.exe、pwsh.exe、無ければ cmd）、ほかは posix。 */
+/** 接続先の sshd のログインシェル。Windows は DefaultShell（powershell.exe、pwsh.exe、無ければ cmd）、ほかは posix。 */
 export function sshShellOf(platform: NodeJS.Platform, defaultShell: () => string | null): RemoteShellKind {
   if (platform !== 'win32') return 'posix';
   let v: string | null = null;
@@ -229,9 +229,9 @@ export function refreshDeviceStatus(o: { db: Db; device: DeviceInfo; collect: ()
 }
 
 /**
- * 同期で届いた、ほかの PC の様子（自分と消された PC を除く）。
+ * 同期で到着した、ほかの PC の様子（自分と消された PC を除く）。
  * 様子の欄が無い、または読めない PC は status が null で outdated が真（この機能より前の版の hangar）。
- * list_devices と、別の PC へ起こす前の検査が使う。
+ * list_devices と、別の PC へ起動する前の検査が使う。
  */
 export function readPeerStatuses(db: Db, selfId: string): PeerDeviceStatus[] {
   const rows = db.prepare('select id, name, platform, last_seen_at, status from devices where deleted_at is null and id <> ? order by name').all(selfId) as { id: string; name: string; platform: string; last_seen_at: number | null; status: string | null }[];
@@ -247,11 +247,11 @@ type AuthedStore = { list(): { id: string; name: string }[]; auth: { get(id: str
 export function liveStatusSources(o: {
   claude: AuthedStore;
   codex: AuthedStore & { enabled(): boolean };
-  /** エージェントごとの、起こせるか（入っていて、設定で有効）。 */
+  /** エージェントごとの、起動できるか（入っていて、設定で有効）。 */
   agentUsable: (kind: string) => boolean;
   agentKinds: readonly string[];
   version: string;
-  /** 手元に持った opencode の選択肢（OpencodeOptionsService の last）。 */
+  /** この PC に保持した opencode の選択肢（OpencodeOptionsService の last）。 */
   opencode?: () => OpencodeOptionsDto | null;
   /** 統括の系譜（設定の orchestrator から）。 */
   orchestratorIds?: () => readonly string[];
@@ -263,7 +263,7 @@ export function liveStatusSources(o: {
   // レジストリは 1 度だけ読む（調べ直しは 5 分ごと）。
   let shellCache: { v: string | null } | null = null;
   const defaultShell = (): string | null => (shellCache ??= { v: (o.defaultShell ?? readRegistryDefaultShell)() }).v;
-  // 指紋と公開鍵は 1 回の調べ直しで 2 度引くので、短く持って keyscan を 1 回にする（sshd の起動や停止は次の調べ直しで拾う）。
+  // 指紋と公開鍵は 1 回の調べ直しで 2 度引くので、短く持って keyscan を 1 回にする（sshd の起動や停止は次の調べ直しで検出する）。
   let keyCache: { at: number; v: { pubkey: string | null; fingerprint: string | null } } | null = null;
   const hostKey = () => {
     const now = Date.now();
@@ -272,7 +272,7 @@ export function liveStatusSources(o: {
   };
   const rows = (agent: DeviceAccountStatus['agent'], store: AuthedStore): DeviceAccountStatus[] =>
     store.list().map((a) => {
-      // まだ読んでいない認証は裏で読ませる。読めたら次の調べ直しで拾う。
+      // まだ読んでいない認証は裏で読ませる。読めたら次の調べ直しで検出する。
       if (store.auth.get(a.id) === null) store.auth.ensureChecked(a as never);
       return { agent, name: a.name, logged_in: store.auth.get(a.id)?.loggedIn ?? null };
     });

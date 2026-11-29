@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { ConfigVcsTool } from '@agent-hangar/shared';
 
 /**
- * 設定の入れ物が git や dotfiles の道具で管理されているかの検出（SPEC 8 章、D8）。
+ * 設定の入れ物が git や dotfiles のツールで管理されているかの検出（SPEC 8 章、D8）。
  * 表示のためだけで、同期を止めない。読むだけで何も書かず、何があっても投げない。
  * 重くならないよう、親は入れ物のホームまでしか辿らず、読む数に上限を置き、結果は短く覚える。
  */
@@ -75,7 +75,7 @@ function hasYadm(dir: string, home: string): boolean {
 
 /**
  * stow は印を残さないので、形で見る。
- * 入れ物（か、その中の項目）が相対のシンボリックリンクで、行き先が `<stow の置き場>/<パッケージ>/<入れ物の相対パス>` の形のとき。
+ * 入れ物（か、その中の項目）が相対のシンボリックリンクで、行き先が `<stow のディレクトリ>/<パッケージ>/<入れ物の相対パス>` の形のとき。
  */
 function hasStow(dir: string, home: string): boolean {
   const parts = relUnder(dir, home);
@@ -88,7 +88,7 @@ function hasStow(dir: string, home: string): boolean {
       const real = realOf(link);
       if (!real) return false;
       if (!real.endsWith(shown)) return false;
-      // <stow の置き場>/<パッケージ> の 2 段が、入れ物の相対パスの前にあること
+      // <stow のディレクトリ>/<パッケージ> の 2 段が、入れ物の相対パスの前にあること
       return real.slice(0, real.length - shown.length).split(path.sep).filter(Boolean).length >= 2 && !real.startsWith(dir + path.sep);
     } catch { return false; }
   };
@@ -98,7 +98,7 @@ function hasStow(dir: string, home: string): boolean {
   return names.some((n) => points(path.join(dir, n), suffix + path.sep + n));
 }
 
-/** 入れ物 dir を管理している道具の名前（git、chezmoi、yadm、stow の順）。印が無ければ空。 */
+/** 入れ物 dir を管理しているツールの名前（git、chezmoi、yadm、stow の順）。印が無ければ空。 */
 export function detectVcs(dir: string, home: string): ConfigVcsTool[] {
   try {
     const out: ConfigVcsTool[] = [];

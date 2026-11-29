@@ -14,7 +14,7 @@ describe('設定の同期の種類ごとの状態（configKinds）', () => {
     expect(configKindModeOf(undefined, 'skills')).toBe('auto');
   });
 
-  it('書かれた値を読み、形の悪い値と会話の本文の確認は既定に寄せる', () => {
+  it('書かれた値を読み、形の悪い値と会話の本文の確認は既定に揃える', () => {
     expect(configKindModeOf({ configKinds: { skills: 'off' } }, 'skills')).toBe('off');
     expect(configKindModeOf({ configKinds: { 'claude-hooks': 'auto' } }, 'claude-hooks')).toBe('auto');
     expect(configKindModeOf({ configKinds: { skills: 'nope' as never } }, 'skills')).toBe('auto');

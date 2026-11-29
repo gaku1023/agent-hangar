@@ -3,12 +3,12 @@ import type { PeerChatCard, PeerChatGone, PeerChatItem, PeerChatLink, PeerChatQu
 
 /**
  * ほかの PC の Claude Code の会話を、チャットの形で見ている 1 画面ぶんの状態。
- * 持ち主は Runtime（runtime/peerChat.ts）で、会話の項目は WebSocket の peerChat.update が運ぶ。
+ * 所有者は Runtime（runtime/peerChat.ts）で、会話の項目は WebSocket の peerChat.update が運ぶ。
  * 同じ会話を複数の画面（分割のペイン）で開くと、1 つの状態を共有し、見ている人（viewers）を画面ごとに持つ。
  * 最後の人が閉じたら捨てる（開き直すと、元の PC からまた取る）。
  *
  * phase は、loading が最初の問い合わせの間、live が見ている間、fallback が見続けられなかったとき（読み取り専用のトランスクリプトに戻す）。
- * restore は、入力欄へ戻す文（預かりの取り消し、渡せなかった、送れなかった）。n が増えるたびに入力欄が取り込む。
+ * restore は、入力欄へ戻す文（保留の取り消し、渡せなかった、送れなかった）。n が増えるたびに入力欄が取り込む。
  * notice は、入力欄のそばに出す一言（断りの理由）。
  */
 export type PeerChatSlice = {
@@ -19,7 +19,7 @@ export type PeerChatSlice = {
   device: PeerChatTargetDto | null;
   link: PeerChatLink;
   status: PeerChatStatus | null;
-  /** 元の PC が送ってきた現在のカードの材料。送ってこない（古い相手、止まった会話）ときは null で、画面は右の欄を出さない。 */
+  /** 元の PC が送ってきた現在のカードの材料。送ってこない（古い接続先、止まった会話）ときは null で、画面は右の欄を出さない。 */
   card: PeerChatCard | null;
   items: PeerChatItem[];
   queued: PeerChatQueued[];
@@ -27,9 +27,9 @@ export type PeerChatSlice = {
   sending: boolean;
   /** 答えを送って、結果を待っている確認の askId。断られたら外す（確認がまた押せるように）。 */
   answering: string[];
-  /** 答えを送った確認の、選んだ答えの文（askId から）。相手の返事を待たずに、確認を答えた形で見せるために持つ。 */
+  /** 答えを送った確認の、選んだ答えの文（askId から）。接続先の返事を待たずに、確認を答えた形で見せるために持つ。 */
   picked: Record<string, string>;
-  /** 「中断して渡す」を送った預かりの queueId。断られたら外す。渡し終えた預かりは一覧から消えるので、残っても表示には出ない。 */
+  /** 「中断して渡す」を送った保留の queueId。断られたら外す。渡し終えた保留は一覧から消えるので、残っても表示には出ない。 */
   rushing: string[];
   /** 元の PC が他の PC からの操作を受け付けない設定だと分かった。入力欄と確認を閉じる（会話は読める）。 */
   locked: boolean;
@@ -45,9 +45,9 @@ export type PeerChatSlice = {
   /** さらに古い分が元の PC に残っているか。最初は分からないので true で、older の答えの more が偽になったら false。 */
   olderMore: boolean;
   loadingOlder: boolean;
-  /** 元の PC が知らせた全ターンの数。null（古い相手）のときは目次を頼まない。 */
+  /** 元の PC が知らせた全ターンの数。null（古い接続先）のときは目次を頼まない。 */
   turnCount: number | null;
-  /** 元の PC で会話が動いているアカウントの名前（update.account）。ヘッダの顔に使う。null は未着か古い相手。 */
+  /** 元の PC で会話が動いているアカウントの名前（update.account）。ヘッダの顔に使う。null は未着か古い接続先。 */
   account: string | null;
   /** 目次の行（古い順）。turnsMore は、さらに古い行が残っていること。 */
   turns: PeerChatTurn[];
@@ -63,7 +63,7 @@ export type PeerChatSlice = {
   jumping: string | null;
 };
 
-/** 自分の預かりの控えの上限。古いものから捨てる。 */
+/** 自分の保留の控えの上限。古いものから捨てる。 */
 const MINE_MAX = 20;
 
 export function emptySlice(viewer: string): PeerChatSlice {
@@ -72,7 +72,7 @@ export function emptySlice(viewer: string): PeerChatSlice {
 
 /**
  * 項目を重ね書きする。同じ uuid は置き換え、確認は askId が同じものも置き換え、新しいものは末尾に足す。
- * 初めて見る確認は、確認が呼んだ位置（直前の項目の直後）に入れる（答えの記録が、続きの返答のあとに届くことがある）。
+ * 初めて見る確認は、確認が呼んだ位置（直前の項目の直後）に入れる（答えの記録が、続きの返答のあとに到着することがある）。
  */
 export function upsertItems(items: PeerChatItem[], incoming: PeerChatItem[]): PeerChatItem[] {
   const out = [...items];
@@ -88,7 +88,7 @@ export function upsertItems(items: PeerChatItem[], incoming: PeerChatItem[]): Pe
 
 const nextN = (cur: { n: number } | null): number => (cur?.n ?? 0) + 1;
 
-/** 渡せずに消えた預かり（自分のもの）の文を、入力欄へ戻す。同じ queueId は 1 度だけ戻す（控えから外すので）。 */
+/** 渡せずに消えた保留（自分のもの）の文を、入力欄へ戻す。同じ queueId は 1 度だけ戻す（控えから外すので）。 */
 function applyGone(s: PeerChatSlice, gone: PeerChatGone[] | undefined): PeerChatSlice {
   if (!gone || gone.length === 0) return s;
   const mine = { ...s.mine };
@@ -119,7 +119,7 @@ export function applyUpdate(s: PeerChatSlice, u: PeerChatUpdate): PeerChatSlice 
     }
   }
   const items = u.replace ? [...u.items] : upsertItems(s.items, incoming);
-  // 差し替えが、手元に読んだ分とつながる（重なる）ときは、重なる手前までを古い分に畳んで残す。つながらなければ継ぎ目に穴が空くので捨てる。
+  // 差し替えが、この PCに読んだ分とつながる（重なる）ときは、重なる手前までを古い分に折りたたんで残す。つながらなければ継ぎ目に穴が空くので捨てる。
   if (u.replace && (older.length > 0 || s.items.length > 0)) {
     const now = new Set(items.map((i) => i.uuid));
     const known = joinedItems(s);
@@ -131,12 +131,12 @@ export function applyUpdate(s: PeerChatSlice, u: PeerChatUpdate): PeerChatSlice 
   return applyGone(next, u.gone);
 }
 
-/** 操作の答えに付いてきた全体（send などの state）を重ねる。項目は重ね書き、状態と預かりは全体の値。 */
+/** 操作の答えに付いてきた全体（send などの state）を重ねる。項目は重ね書き、状態と保留は全体の値。 */
 export function applyState(s: PeerChatSlice, st: PeerChatState): PeerChatSlice {
   return { ...s, status: st.status, card: st.card ?? null, items: upsertItems(s.items, st.items), queued: st.queued, cursor: st.cursor ?? s.cursor };
 }
 
-/** 自分の預かりの文を控える。 */
+/** 自分の保留の文を控える。 */
 export function rememberMine(s: PeerChatSlice, queueId: string, text: string): PeerChatSlice {
   const mine = { ...s.mine, [queueId]: text };
   const keys = Object.keys(mine);

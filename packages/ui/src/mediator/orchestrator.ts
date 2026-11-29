@@ -7,7 +7,7 @@ export const ORCH_WIDTH_DEFAULT = 340;
 export const ORCH_WIDTH_MAX = 640;
 export const ORCH_WIDTH_VIEWPORT = 0.4;
 
-/** 保存された幅を読み戻す。数でなければ既定、範囲の外は端に寄せる。 */
+/** 保存された幅を読み戻す。数でなければ既定、範囲の外は端に丸める。 */
 export function cleanOrchWidth(v: unknown): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) return ORCH_WIDTH_DEFAULT;
   return Math.max(ORCH_WIDTH_DEFAULT, Math.min(ORCH_WIDTH_MAX, Math.round(v)));
@@ -40,7 +40,7 @@ export function orchestratorStep(state: State, input: Input, store?: Store): Ste
   switch (a.type) {
     case 'orchestrator.open': return { state, effects: [{ kind: 'orchestrator', command: { op: 'load' } }] };
     case 'orchestrator.pillar': {
-      // パネルの開閉が変わったら、その場だけ開いていた右の欄（tocPeek）を戻す。開いた直後は畳んだ形から、閉じた後は保存した開閉から始める。
+      // パネルの開閉が変わったら、その場だけ開いていた右の欄（tocPeek）を戻す。開いた直後は折りたたんだ形から、閉じた後は保存した開閉から始める。
       const peeking = state.panes.tocPeek.length > 0 || Object.values(state.sessionView).some((v) => v.tocPeek);
       if (state.orchestratorOpen === a.open && !peeking) return { state, effects: [] };
       const sessionView = Object.fromEntries(Object.entries(state.sessionView).map(([id, v]) => [id, v.tocPeek ? { ...v, tocPeek: false } : v]));

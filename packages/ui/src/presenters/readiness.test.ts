@@ -55,7 +55,7 @@ describe('欄の下の検証（設定の B1）', () => {
   });
 });
 
-describe('tmux の役を担う道具の入れ方', () => {
+describe('tmux の役を担うツールの入れ方', () => {
   it('その PC の OS に合わせて案内する', () => {
     expect(muxInstallCommand('darwin')).toBe('brew install tmux');
     expect(muxInstallCommand('linux')).toBe('brew install tmux');
@@ -126,7 +126,7 @@ describe('始める前の確認のバナーの群（設計書 2.11.4）', () => 
     ]);
     expect(rows[1]!.actions[0]!.ariaLabel).toBe('コマンドをコピー、MCP サーバー');
   });
-  it('済んだものは 1 行に畳み、開くと見つかった場所を出す。互換の未確認の版も済んだものに数える', () => {
+  it('済んだものは 1 行に折りたたみ、開くと見つかった場所を出す。互換の未確認の版も済んだものに数える', () => {
     const b = presentReadiness(withCompat({ localVersion: '2.1.300' }), ja)!;
     expect(b.group.fold!.text).toBe('tmux、claude、git、Claude Code との互換性 は準備完了');
     expect(b.group.fold!.rows.map((r) => [r.name, r.text, r.lead])).toEqual([
@@ -146,24 +146,24 @@ describe('始める前の確認のバナーの群（設計書 2.11.4）', () => 
       key: 'ready:guide', lead: { kind: 'guide' }, name: '仕上げ：Claude Code で環境を診断', badge: null, context: null, text: '診断の結果から、会話のディレクトリの登録と連携を提案します', detail: null, tone: null, trail: [], open: null,
       actions: [{ id: 'copyGuide', label: 'プロンプトをコピー', ariaLabel: 'プロンプトをコピー、仕上げ：Claude Code で環境を診断', primary: false, ghost: false, send: { type: 'clipboard.copy', text: prompt }, copyFeedback: true }],
     }]);
-    // 一言が無ければ（写しが取れていない）、行を置かない。
+    // 一言が無ければ（コピーが取れていない）、行を置かない。
     expect(presentReadiness(READY, ja)!.group.tail).toBeUndefined();
   });
   it('起動できる（tmux と claude がある）ときは、「仕上げ」の行のボタンを、すゝめを開くボタンにする', () => {
     const b = presentReadiness(READY, ja, 'darwin', 'idle', { desktop: false, running: null, guide: 'p', launch: true })!;
-    expect(b.group.tail![0]!.actions).toEqual([{ id: 'launchGuide', label: 'エージェントで診断…', ariaLabel: 'エージェントで診断…、仕上げ：Claude Code で環境を診断', title: '診断の依頼を入れた新しいセッションのダイアログを開きます。', primary: false, ghost: false, send: { type: 'setupGuide.launch' } }]);
+    expect(b.group.tail![0]!.actions).toEqual([{ id: 'launchGuide', label: 'エージェントで診断…', ariaLabel: 'エージェントで診断…、仕上げ：Claude Code で環境を診断', title: '診断の依頼を入力した状態で、新しいセッションのダイアログを開きます。', primary: false, ghost: false, send: { type: 'setupGuide.launch' } }]);
   });
   it('「仕上げ」の行のために群を出し続けない。必須が済めば、一言があっても群ごと消える', () => {
     expect(presentReadiness(ALL_OK, ja, 'darwin', 'idle', { desktop: false, running: null, guide: 'p' })).toBeNull();
   });
-  // バナーの右端の文は、始めるのに要る道具（tmux と claude）のうち足りないものだけを名指しする。揃っていれば出さない。
-  it('バナーの文は、足りない道具だけを名指しし、揃っていれば出さない', () => {
+  // バナーの右端の文は、始めるのに要るツール（tmux と claude）のうち足りないものだけを名指しする。揃っていれば出さない。
+  it('バナーの文は、足りないツールだけを名指しし、揃っていれば出さない', () => {
     expect(presentReadiness(READY, ja)!.note).toBeNull();
     expect(presentReadiness(noTmux, ja)!.note).toBe('始めるには tmux が必要です');
     expect(presentReadiness(noClaude, ja)!.note).toBe('始めるには claude が必要です');
     expect(presentReadiness(noBoth, ja)!.note).toBe('始めるには tmux と claude が必要です');
   });
-  it('英語のバナーの文も、足りない道具だけを名指しする', () => {
+  it('英語のバナーの文も、足りないツールだけを名指しする', () => {
     expect(presentReadiness(READY, en)!.note).toBeNull();
     expect(presentReadiness(noTmux, en)!.note).toBe('You need tmux to start');
     expect(presentReadiness(noClaude, en)!.note).toBe('You need claude to start');
@@ -269,7 +269,7 @@ describe('psmux と tmux の案内', () => {
   // psmux 3.4.0 未満（issue #245）。動かせるので始めるのは止めず、注意の行で設定の手順へ案内する。
   describe('古い psmux', () => {
     const OLD: ReadinessDto = { ...ALL_OK, tools: { ...ALL_OK.tools, tmux: { path: 'C:\\x\\psmux.exe', ok: true, problem: null, version: '3.3.8', outdated: { min: '3.4.0' } } } };
-    it('準備が全部済んでいても、バナーに注意の行を出す（既存の利用者にも届く）', () => {
+    it('準備が全部済んでいても、バナーに注意の行を出す（既存の利用者にも到着する）', () => {
       expect(readinessPending(ALL_OK)).toBe(false);
       expect(readinessPending(OLD)).toBe(true);
       const band = presentReadiness(OLD, ja, 'win32')!;
@@ -479,7 +479,7 @@ describe('始める前の確認の「プロジェクト」の行', () => {
     expect(row.text).toBe('まだありません。新しいプロジェクトを作成するか、ディレクトリを登録してください');
     expect(row.actions.map((a) => [a.label, a.send])).toEqual([['新しいプロジェクト…', { type: 'project.new.open' }]]);
   });
-  it('1 件以上なら済みに数え、畳んだ行に件数を出す。作成場所は問わない', () => {
+  it('1 件以上なら済みに数え、折りたたんだ行に件数を出す。作成場所は問わない', () => {
     const ok: ReadinessDto = { ...READY, workspace: { path: '', exists: false, projectCount: 0 }, projects: { resolved: 3, candidates: 0 } };
     // 任意の行だけが残るので、バナーは出さない。済んだ行を表示ため、tmux が無いときで見る。
     expect(presentReadiness(ok, ja)).toBeNull();

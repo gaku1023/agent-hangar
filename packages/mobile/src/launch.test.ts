@@ -111,7 +111,7 @@ describe('requestLaunch', () => {
     const ids = fetchMock.mock.calls.map((c) => (JSON.parse((c[1] as RequestInit).body as string) as { id: string }).id);
     expect(ids).toEqual([id, id]);
   });
-  it('skewMs の分だけ createdAt がずれる（Worker の時刻に寄せる）', async () => {
+  it('skewMs の分だけ createdAt がずれる（Worker の時刻に揃える）', async () => {
     fetchMock.mockResolvedValue(json({ id: 'x', status: 'pending', sealedAnswer: null }, 201));
     const before = Date.now();
     const id = await requestLaunch(pairing, at1(key), { targetDevice: 'pc-1', skewMs: 90 * MIN, payload: { projectId: 'p-a', scratch: false, accountId: 'acc-1', permissionMode: '', model: '', prompt: 'a' } });
@@ -132,7 +132,7 @@ describe('requestLaunch', () => {
 });
 
 describe('waitLaunch', () => {
-  it('読み直しの間隔は 2 秒（呼び鈴で数秒のうちに答えが来る）', () => {
+  it('読み直しの間隔は 2 秒（常時接続で数秒のうちに答えが来る）', () => {
     expect(LAUNCH_POLL_MS).toBe(2_000);
   });
 
@@ -199,7 +199,7 @@ describe('waitLaunch', () => {
     expect(fetchMock.mock.calls.length).toBe(calls);
   });
 
-  it('claimed を見た後に時間切れになったら unanswered（受け取ったが答えが届いていない）', async () => {
+  it('claimed を見た後に時間切れになったら unanswered（受け取ったが答えが到着していない）', async () => {
     vi.useFakeTimers();
     const replies = [await status('l-5', 'pending'), await status('l-5', 'claimed')];
     fetchMock.mockImplementation(async () => replies.shift() ?? (await status('l-5', 'claimed')));

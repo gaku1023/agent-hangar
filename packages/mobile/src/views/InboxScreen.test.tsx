@@ -259,7 +259,7 @@ describe('InboxScreen', () => {
     expect(rows).toEqual([`会話 2${past.getMonth() + 1}月${past.getDate()}日`, '会話 118:00']);
   });
 
-  it('待った時間はスマホの時計でなく Worker の時刻に寄せて測る', async () => {
+  it('待った時間はスマホの時計でなく Worker の時刻に揃えて測る', async () => {
     const workerNow = now() + 60 * MIN;
     await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'waiting', statusAt: workerNow - 10 * MIN, waiting: { kind: 'question', text: '質問 1' } })] })], { now: workerNow, lastSeen: { 'pc-1': workerNow - 2 * MIN } });
     render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);

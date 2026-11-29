@@ -5,7 +5,7 @@ import { extractRemoteUrl, REMOTE_URL_EVERY_MS, REMOTE_URL_FOR_MS, saveRemoteUrl
 
 const URL_A = 'https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQrStUv';
 
-/** claude 2.1.301 を --remote-control で起こした直後の見出し（題と場所は作り物）。 */
+/** claude 2.1.301 を --remote-control で起動した直後の見出し（題と場所は作り物）。 */
 const HEADER = [
   ' ▐▛███▜▌   Claude Code v2.1.301',
   '▝▜█████▛▘  Opus 5.5 · Claude Max',

@@ -50,7 +50,7 @@ export function activateLink(e: Pick<MouseEvent, 'metaKey' | 'ctrlKey'>, text: s
 /**
  * xterm の内側にあるリンクの提供元の一覧。OSC 8 の組み込みの提供元は公開の API では差し替えられず、飾りがいつも出るので、ここから包む。
  * 内側の置き場なので、xterm を上げて見つからなくなれば null を返す。そのときは xterm の既定の飾りのまま（開くのは修飾キー付きだけのまま）。
- * 置き場は views/xtermLinkProviders.test.ts が見張る。
+ * 置き場は views/xtermLinkProviders.test.ts が監視する。
  */
 export function linkProvidersOf(term: unknown): ILinkProvider[] | null {
   const list = (term as { _core?: { _linkProviderService?: { linkProviders?: unknown } } } | null)?._core?._linkProviderService?.linkProviders;
@@ -62,7 +62,7 @@ const WRAPPED = Symbol('hangar.linkGate');
 /**
  * 下線とポインタを、修飾キーを押している間だけ出す（試作 terminal-links の案 A）。
  * xterm はリンクの上に置いただけで下線とポインタを出すので、リンクの提供元を包み、提供するリンクの decorations を押し下げに合わせる。
- * xterm は置いている最中のリンクの decorations を見張っていて、書き換えるとその場で描き直す。
+ * xterm は置いている最中のリンクの decorations を監視していて、書き換えるとその場で描き直す。
  * mac は ⌘、ほかは Ctrl の押し下げを数える。
  */
 export function createLinkGate(mac: boolean = isMacClient()) {

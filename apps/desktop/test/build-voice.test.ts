@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 /**
  * 補助 hangar-voice を .app に入れる束（apps/desktop/voice-dist/）の作り方と、それを呼ぶ道の試験。
- * 補助そのものの build（xcodebuild と Metal Toolchain）はここでは回さない。手元の build-mac-local と release の macos ジョブが通す。
+ * 補助そのものの build（xcodebuild と Metal Toolchain）はここでは回さない。ローカルの build-mac-local と release の macos ジョブが通す。
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '..');
@@ -87,11 +87,11 @@ describe('補助を作る道', () => {
     expect(pathOf(mac)).toBe('~/Library/Caches/agent-hangar/voice-mac-xcode');
     expect(pathOf(mac)).toBe(pathOf(voice));
     expect(mac).not.toMatch(/actions\/cache(\/save)?@/);
-    // build.sh の既定の置き場と同じ場所（env で渡さずに当たる）。
+    // build.sh の既定の保存先と同じ場所（env で渡さずに当たる）。
     const build = fs.readFileSync(path.join(root, 'apps/voice-mac/scripts/build.sh'), 'utf8');
     expect(build).toContain('$HOME/Library/Caches/agent-hangar/voice-mac-xcode');
     // 戻したキャッシュはファイルの inode が変わり、Xcode の build は Swift のモジュールを作り直す（CI で 431 秒）。
-    // 中身の指紋で引く compilation caching なら、戻した後でも当たる（手元の実測で 120 秒 → 19 秒）。
+    // 中身の指紋で引く compilation caching なら、戻した後でも当たる（ローカルの実測で 120 秒 → 19 秒）。
     expect(build).toMatch(/COMPILATION_CACHE_ENABLE_CACHING=YES/);
     expect(mac.indexOf('actions/cache/restore@')).toBeLessThan(mac.indexOf('npm run tauri -- build'));
   });

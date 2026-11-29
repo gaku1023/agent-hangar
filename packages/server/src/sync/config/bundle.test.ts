@@ -40,7 +40,7 @@ const item = (id: string, kind: BundleManifest['items'][number]['kind'], text: s
 describe('束', () => {
   const manifest = (items: BundleManifest['items']): BundleManifest => ({ version: 1, deviceId: 'dev-a', createdAt: 123, items });
 
-  it('目録と中身を包み、開くと同じものが出る', () => {
+  it('マニフェストと中身を包み、開くと同じものが出る', () => {
     const m = manifest([item('file:CLAUDE.md', 'claude-md', '# hi'), item('settings:model', 'settings', '"opus"')]);
     const tar = packBundle(m, new Map([[sha('# hi'), Buffer.from('# hi')], [sha('"opus"'), Buffer.from('"opus"')]]));
     const r = unpackBundle(tar);
@@ -56,13 +56,13 @@ describe('束', () => {
     expect(unpackBundle(tar).manifest.items).toHaveLength(2);
   });
 
-  it('目録の指紋と中身が合わない束は丸ごと断る', () => {
+  it('マニフェストの指紋と中身が合わない束は丸ごと断る', () => {
     const m = manifest([item('file:CLAUDE.md', 'claude-md', '# hi')]);
     const tar = packBundle(m, new Map([[sha('# hi'), Buffer.from('# HI')]]));
     expect(() => unpackBundle(tar)).toThrow(BundleError);
   });
 
-  it('目録にあって中身が無い束は断る', () => {
+  it('マニフェストにあって中身が無い束は断る', () => {
     const m = manifest([item('file:CLAUDE.md', 'claude-md', '# hi')]);
     expect(() => unpackBundle(packBundle(m, new Map()))).toThrow(BundleError);
   });
@@ -75,14 +75,14 @@ describe('束', () => {
     expect(r.skipped).toBe(2);
   });
 
-  it('id の種類と目録の kind が食い違う項目は飛ばす', () => {
+  it('id の種類とマニフェストの kind が食い違う項目は飛ばす', () => {
     const m = manifest([item('file:skills/a/SKILL.md', 'commands', 'a')]);
     const r = unpackBundle(packBundle(m, new Map([[sha('a'), Buffer.from('a')]])));
     expect(r.manifest.items).toEqual([]);
     expect(r.skipped).toBe(1);
   });
 
-  it('知らない名前の書庫の項目、版違い、JSON でない目録は断る', () => {
+  it('知らない名前の書庫の項目、版違い、JSON でないマニフェストは断る', () => {
     expect(() => unpackBundle(writeTar([{ name: 'manifest.json', data: Buffer.from('{}') }, { name: '../evil', data: Buffer.from('x') }]))).toThrow(BundleError);
     expect(() => unpackBundle(writeTar([{ name: 'manifest.json', data: Buffer.from('not json') }]))).toThrow(BundleError);
     expect(() => unpackBundle(writeTar([{ name: 'manifest.json', data: Buffer.from(JSON.stringify({ version: 2, deviceId: 'd', createdAt: 1, items: [] })) }]))).toThrow(BundleError);

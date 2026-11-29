@@ -31,7 +31,7 @@ import { presentSessionList, type SessionListProps } from './sessions.ts';
  * attach は Claude のバックグラウンドのサービスが持つもので、hangar からつないで答えられる。
  * adopt は別のターミナル（VS Code など）で動くもので、引き取れば hangar の端末で答えられる。
  * どれでもなければ null で、端末は開けない。
- * reason は止まっている理由（試作 stop-reason-proto の B1）。permission は許可待ちで、permission にその中身（道具と命令）を持つ。
+ * reason は止まっている理由（試作 stop-reason-proto の B1）。permission は許可待ちで、permission にその中身（ツールと命令）を持つ。
  * reset はリセット済みで、waited はリセットの時刻からの経過になる。どちらでもなければ問いの入力待ちである。
  */
 export type AttentionCard = { id: string; name: string; projectName: string | null; waited: string; question: string; answer: 'terminal' | 'attach' | 'adopt' | null; reason?: StopReason | null; permission?: PermissionAskDto | null;
@@ -50,7 +50,7 @@ export type AttentionCard = { id: string; name: string; projectName: string | nu
  * idleFor はアイドルのとき最後の返答からの時間で、行の右に時刻だけを出す（本文の一言は持たない）。アイドルでなければ null。
  */
 export type RunningCard = { id: string; name: string; live: LiveStatus | null; aside: boolean; elapsed: string; meta: string; intent: string | null; activity: { tool: string; summary: string } | null; note: string | null; idleFor: string | null; contextPercent: number | null; contextLabel: string; limit?: { text: string; left: string } | null;
-  /** git のラベル（試作の 2-2 の A）。右端の、経過とコンテキストの左に置く。まだ届いていないものと git でないものは null。省けば出さない。 */
+  /** git のラベル（試作の 2-2 の A）。右端の、経過とコンテキストの左に置く。まだ到着していないものと git でないものは null。省けば出さない。 */
   git?: GitChipProps | null;
   /** エージェントの絵の種類（presenters/agentIcon.ts の rowAgent）。絵を出さないときは省く。 */
   agent?: AgentIconKind | null };
@@ -128,9 +128,9 @@ export function returningCards(store: Store, now: number, alive: Set<string> = r
   const name = (s: SessionDto) => s.name ?? tr('common.label.noName');
   const projectName = (s: SessionDto) => (s.projectId && store.projects[s.projectId] ? projectDisplayName(store.projects[s.projectId]!, tr) : null);
   // 今日戻る（C1）。戻る日の古い順で、壊れた日を先頭に、同じ日の中は時刻の早い順（時刻なしは最後）、同じ時点は新しい順にする。
-  // 「今日」は手元の暦で、期間の「今日」（mediator/screen.ts の periodStart(1, now)）と同じ境にする。
+  // 「今日」はローカルの暦で、期間の「今日」（mediator/screen.ts の periodStart(1, now)）と同じ境にする。
   const keyOf = (s: SessionDto) => returnKey({ returnOn: s.state?.returnOn ?? null, returnTime: s.state?.returnTime ?? null });
-  // 戻るカードは Paused だけなので、集計の並び（hotSessions）から拾う。
+  // 戻るカードは Paused だけなので、集計の並び（hotSessions）から取得する。
   return hotSessions(store.sessions)
     .filter((s) => returnsNow(store, s, now, alive))
     .sort((a, b) => keyOf(a).localeCompare(keyOf(b)) || (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0))
@@ -152,7 +152,7 @@ export function presentHome(_state: State, store: Store, now: number): HomeCards
   // ほかの PC で動いている会話（ロックのあるもの）も実行中に出す。
   const local = runningSessionIds(store);
   const alive = aliveAnywhere(store);
-  // 入力待ち、提案、実行中だけを拾うので、全件ではなく集計の並び（hotOrAlive）を見る。
+  // 入力待ち、提案、実行中だけを取得するので、全件ではなく集計の並び（hotOrAlive）を見る。
   const sessions = hotOrAlive(store, alive);
 
   // 長く待っているものほど先に答えたいので、最後に動いた時刻の古い順に並べる。
@@ -189,7 +189,7 @@ export function presentHome(_state: State, store: Store, now: number): HomeCards
     }),
   ].sort((a, b) => (a.at - b.at) || a.card.id.localeCompare(b.card.id)).map((x) => x.card);
 
-  // 今日戻るに寄せたもの（戻る時点が来た、休みのまま生きている Paused）は、実行中に重ねない。
+  // 今日戻るに分類したもの（戻る時点が来た、休みのまま生きている Paused）は、実行中に重ねない。
   const back = new Set(returning.map((r) => r.id));
   const running = sortSessions(sessions.filter((s) => liveFilterOfSession(store, s, alive) === 'running' && !back.has(s.id))).map((s): RunningCard => {
     // 対象が取れない呼び出し（答えた後の AskUserQuestion など）は summary にツール名が入る。同じ語を 2 度並べないよう空にする。
@@ -274,7 +274,7 @@ export type BandTrail = { text: string; tone?: 'wait' | 'busy' | 'limit' | 'unre
  * 名前（name）、薄い添え（context）、本文（text）、等幅の詳細（detail、いまの手など）、右端の文字（trail）、ボタン（actions）を並べる。
  * open があれば名前がボタンになり、押すとその UiAction を発行する。tone の wait は行の地に入力待ちの色を薄く敷く。
  * badge は名前の横に添える小さなバッジで、始める前の確認の「任意」に使う。
- * ask は許可待ちの道具と命令で、本文の前に道具のラベルと等幅の命令として出す。
+ * ask は許可待ちのツールと命令で、本文の前にツールのラベルと等幅の命令として出す。
  * agent はセッションの行のエージェントの絵の種類で、行頭の印と名前の間に同じ幅の枠で置く（null は空の枠）。省けば枠ごと置かない。
  * どの群の行もこの形にするので、群を足すときに View を触らずに済む。
  */
@@ -301,7 +301,7 @@ export type BandSection = { key: string; name: string; color: string; meter: { p
  * tone は件数の色（wait は入力待ちの赤茶、cand は確認待ちの紫、warn は直すものの黄）、icon は錠剤の絵である。
  * morning は、朝に最初に開く群の候補になること（既定の 3 つだけが真。足す群は真にしてよいかを足す側が決める）。
  * 次の 3 つは、足す群だけが持てる。countText は錠剤の件数の代わりに出す文字（「6 つ中 3 つ」）、progress は錠剤の横に出す進みの棒（0 から 100）、
- * fold は引き出しの末尾に畳む 1 行で、押すと rows を開く（済んだ確認の行）。
+ * fold は引き出しの末尾に折りたたむ 1 行で、押すと rows を開く（済んだ確認の行）。
  */
 export type BandGroup = {
   id: string; label: string; icon: IconName; tone: 'default' | 'wait' | 'cand' | 'warn' | 'unread'; count: number; summary: string; morning: boolean; rows: BandRow[];
@@ -354,7 +354,7 @@ function attentionRowBody(t: Translate, a: AttentionCard): BandRow {
   const lead: BandLead = { kind: 'dot', live: 'waiting', aside: false, reason: a.reason ?? null };
   if (a.reason === 'permission') {
     const p = a.permission ?? null;
-    // 中身（hook）が届いていなければ、ターミナルに出ていると言う。外部ターミナルの run は中身を受け取れない。
+    // 中身（hook）が到着していなければ、ターミナルに出ていると言う。外部ターミナルの run は中身を受け取れない。
     const text = p ? p.description ?? '' : t('stop.permission.unknown');
     return { key: `wait:${a.id}`, lead, name: a.name, context, text, detail: null, tone: 'wait', trail: [{ text: t('stop.waited.permission', { time: a.waited }), tone: 'wait' }], open, actions: [answer], ask: p ? { tool: permissionToolLabel(t, p.tool), input: p.input } : null };
   }
@@ -484,7 +484,7 @@ export type LoadMoreProps = { remaining: number; step: number; loading: boolean 
  * band は上のバナーと引き出し、idle は 3 つの群がどれも 0 件のこと（バナーの代わりに「実行中のセッションはありません」の 1 行を出す）、
  * searching は語か触ったファイルで探している最中のこと（引き出しを閉じ、バナーの件数だけを残す）である。
  * list はステータスのタブ、欄、絞り込み、行を持つ平らな一覧で、loadMore は検索の結果の末尾の「さらに読み込む」（検索でないときは null）。
- * note はバナーの右端に添える 1 行で、始める前の確認のうち始めるのに要る道具が足りないあいだだけ持つ（2.11.4）。
+ * note はバナーの右端に添える 1 行で、始める前の確認のうち始めるのに要るツールが足りないあいだだけ持つ（2.11.4）。
  * setup は始める前の確認の群がバナーにあること（一覧の空の表示の文を選ぶ）。
  * 始める前の確認は、直すものがあるあいだ、バナーの最後の群（錠剤と引き出し）になる。
  * 要対応と実行中と確認待ちがどれも 0 件のときは、その 3 つの薄い錠剤を出さず、確認の群だけをバナーに置き、「実行中のセッションはありません」の 1 行は出さない。
@@ -511,7 +511,7 @@ export function withSessionMenus(group: BandGroup, store: Store, t: Translate): 
 
 export function presentHomeScreen(state: State, store: Store, now: number): HomeScreenProps {
   const t = translatorOf(store);
-  // 準備の確かめは起動のたびに取る。届くまで、また届いても直すものが無ければ、確認の群は出さない。
+  // 準備の確かめは起動のたびに取る。到着するまで、また到着しても直すものが無ければ、確認の群は出さない。
   // プロジェクトの行は、画面が持っているプロジェクトの数で決める（登録した直後に、準備の確かめを取り直す前でも行を消す）。
   const ready = store.readiness ? presentReadiness(liveReadiness(store.readiness, Object.values(store.projects)), t, undefined, state.muxCheck, { desktop: store.desktop, running: state.setupRunning, notifyAsk: store.notify.ask === true, translateAsk: translateAskOf(store.settings, store.readiness, clientPlatform()), guide: store.setupGuide ? setupGuidePrompt(t, store.setupGuide) : null, launch: canLaunchGuide(store) }) : null;
   const band0 = presentHomeBand(presentHome(state, store, now), t);

@@ -65,7 +65,7 @@ function SavedTick(props: { mark: SaveMark | undefined }) {
 /**
  * 欄の下の 1 行（設定の B1）。
  * 保存を断られたときは、その理由を先に出す。
- * 準備の確かめが届く前は「確かめています」と出す。
+ * 準備の確かめが到着する前は「確かめています」と出す。
  */
 function VerifyRow(props: { line: VerifyLine | null; mark?: SaveMark | undefined; waiting?: string }) {
   const t = useT();
@@ -148,7 +148,7 @@ function Badge(props: { ok: boolean | null; yes: string; no: string }) {
 
 /**
  * 連携のカードの書き込みの段（試作の連携 A）。
- * デスクトップアプリの中では、書き込む先とバックアップの添え書きをボタンの横に常に出し、コマンドは「ターミナルで行うとき」に畳む。
+ * デスクトップアプリの中では、書き込む先とバックアップの添え書きをボタンの横に常に出し、コマンドは「ターミナルで行うとき」に折りたたむ。
  * ボタンは Rust 側に頼むだけで、書く中身は Rust 側の承認のダイアログが見せ、承認されたときだけ書く（D9）。
  * ブラウザでは書き込まないので、ボタンを出さずに、その旨とコマンドを出す。
  */
@@ -267,7 +267,7 @@ export function SettingsScreen(props: SettingsProps) {
   }, [props.section]);
 
   // ヘッダのアカウントの設定から来たときは、セッションの節のアカウントの位置が見える所へ移る。
-  // 節は一覧が届いてから出るので、出たときにも見直す。
+  // 節は一覧が到着してから出るので、出たときにも見直す。
   const showAccounts = props.accounts.list.length > 0;
   useEffect(() => {
     if (props.focus !== 'accounts' || props.section !== 'agentClaude' || !showAccounts) return;
@@ -309,7 +309,7 @@ export function SettingsScreen(props: SettingsProps) {
       <SetRow title={t('settings.general.language.title')} info={t('settings.general.language.desc')}
         control={<Segmented label={t('settings.general.language.title')} value={props.language.value} options={[{ value: 'ja', label: t('settings.general.language.ja') }, { value: 'en', label: t('settings.general.language.en') }]} onChange={(v) => setNow({ language: v as Language })} />} />
       {/* 入力待ちを OS の通知で知らせる。直すものの数には入れない（無くても動くため）。 */}
-      {/* 何をするかは ⓘ に畳み、行には許可が要るときの案内だけを出す。 */}
+      {/* 何をするかは ⓘ に折りたたみ、行には許可が要るときの案内だけを出す。 */}
       <SetRow title={t('settings.general.notify.title')} info={t('settings.general.notify.desc')}
         desc={!props.notify.available ? t('settings.general.notify.unavailable')
           : props.notify.blocked ? t(notifyBlockedKey(clientPlatform(), 'settings'))
@@ -465,7 +465,7 @@ export function SettingsScreen(props: SettingsProps) {
             {/* この PC の会話へ、ほかの PC の画面から送る・答える・止めるのを受けるか。PC ごとの設定で、同期しない。 */}
             <SetRow title={t('settings.label.peerChatAcceptFromPeers')} info={t('settings.cloud.peerChat.info')}
               control={<Switch label={t('settings.label.peerChatAcceptFromPeers')} checked={props.cloud.peerChatAccept !== false} onChange={(next) => setNow({ peerChatAcceptFromPeers: next })} />} />
-            {/* 外のできごとで会話を起こす機能。既定は切で、入れるまで予定の画面に出来事の設定を出さない。PC ごとの設定で、同期しない。 */}
+            {/* 外のできごとで会話を起動する機能。既定は切で、入れるまで予定の画面に出来事の設定を出さない。PC ごとの設定で、同期しない。 */}
             <SetRow title={t('settings.label.eventTrigger')} info={t('settings.cloud.eventTrigger.info')}
               control={<Switch label={t('settings.label.eventTrigger')} checked={props.cloud.eventTrigger === true} onChange={(next) => setNow({ eventTrigger: next })} />} />
             {/* 小見出し「PC」の表（試作 cloud-e2e の E2）。Worker の一覧から、参加日、最終同期、解除を出す。IP と所在地は出さない。 */}
@@ -496,7 +496,7 @@ export function SettingsScreen(props: SettingsProps) {
     </>
   );
 
-  // 各エージェントの節（2026-10-28 の組み直し）。節の見出しの絵とバッジは、ページの見出しが出す。
+  // 各エージェントの節（2026-10-28 の再構成）。節の見出しの絵とバッジは、ページの見出しが出す。
   const lead = (key: 'settings.agents.claude.lead' | 'settings.agents.codex.lead' | 'settings.agents.opencode.lead') => <p className="muted-p agent-lead">{t(key)}</p>;
   const agentClaude = (
     <>
@@ -524,7 +524,7 @@ export function SettingsScreen(props: SettingsProps) {
           </>
         )}
         {/* 追記されるスニペットの宛先はこのコマンドの --port で決まる。 */}
-        {/* 既定の 4177 のまま追記すると、別のポートで動かしているサーバには届かない。ボタンは Rust 側のポートを渡すので、添えるのはコマンドの側だけである。 */}
+        {/* 既定の 4177 のまま追記すると、別のポートで動かしているサーバには到着しない。ボタンは Rust 側のポートを渡すので、添えるのはコマンドの側だけである。 */}
         <IntegrationWrite card={props.integrations.statusline} desktop={props.integrations.desktop} extra={<div className="faint" style={{ marginTop: 4 }}>{t('settings.integrations.statusline.port')}</div>} />
       </section>
       {/* 包みは zsh のもので、Windows では作らない。Windows のサーバでは節ごと出さない。 */}
@@ -566,7 +566,7 @@ export function SettingsScreen(props: SettingsProps) {
         <h3 className="h2">{t('settings.integrations.mcp.title')}<InfoTip label={t('settings.integrations.mcp.title')}>{t('settings.integrations.mcp.desc')}</InfoTip><Badge ok={props.mcpRegistered} yes={t('settings.integrations.mcp.yes')} no={t('settings.integrations.mcp.no')} /></h3>
         <IntegrationWrite card={props.integrations.mcp} desktop={props.integrations.desktop} />
       </section>
-      {/* セットアップのすゝめ（試作の案 C）。連携の最後に置き、Claude Code に貼る一言を見せる。写しが取れていなければ出さない。 */}
+      {/* セットアップのすゝめ（試作の案 C）。連携の最後に置き、Claude Code に貼る一言を見せる。コピーが取れていなければ出さない。 */}
       {props.setupGuide && <SetupGuideCard {...props.setupGuide} />}
       <section>
         <h3 className="h2">{t('settings.tools.paths.title')}</h3>

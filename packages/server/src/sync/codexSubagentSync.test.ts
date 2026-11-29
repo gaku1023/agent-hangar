@@ -15,8 +15,8 @@ import { SyncStateStore } from './state.ts';
 import { sweepTrashBlobs } from './trashSweep.ts';
 import { TranscriptUploader } from './uploader.ts';
 
-// Codex のサブエージェント（子の rollout）の同期。子は親の下の鍵で上げ、R2 の鍵名と写しの path は前の版（独立した会話として上げた形）と同じ。
-// 見本は合成（test/fixtures/codex/subagent-*.jsonl）で、CODEX_HOME は一時のディレクトリである。
+// Codex のサブエージェント（子の rollout）の同期。子は親の下の鍵で上げ、R2 の鍵名とコピーの path は前の版（独立した会話として上げた形）と同じ。
+// サンプルは合成（test/fixtures/codex/subagent-*.jsonl）で、CODEX_HOME は一時のディレクトリである。
 
 const P = CODEX_SUBAGENT_PARENT.id;
 const A = CODEX_SUBAGENT_A.id;
@@ -89,7 +89,7 @@ describe('鍵の形', () => {
 });
 
 describe('子を上げる', () => {
-  it('子の rollout は親の下の鍵で上がり、R2 の鍵名と写しの path は前の版と同じ（子の thread の UUID で引く）', async () => {
+  it('子の rollout は親の下の鍵で上がり、R2 の鍵名とコピーの path は前の版と同じ（子の thread の UUID で引く）', async () => {
     const up = make();
     expect(await up.uploadFile(targetA())).toBe('uploaded');
     expect(ledger()).toEqual([KEY_A('dev-a')]);
@@ -135,7 +135,7 @@ describe('子を上げる', () => {
   });
 });
 
-describe('子を降ろす', () => {
+describe('子をダウンロードする', () => {
   const uploadFromB = async (): Promise<void> => {
     const dbB = openDb(':memory:');
     const upB = make({ db: dbB, deviceId: 'dev-b', client: cloud.asDevice('dev-b') });
@@ -145,7 +145,7 @@ describe('子を降ろす', () => {
   };
   const makePuller = () => new RemotePuller({ db, deviceId: 'dev-a', home: remoteHome, client: cloud, state, onError: (k, m) => errors.push(`${k}: ${m}`), codexEnabled: () => true });
 
-  it('降ろした子は、写しの先頭の parent_thread_id から親の子として発見される（前の版が上げた子も同じ）', async () => {
+  it('ダウンロードした子は、コピーの先頭の parent_thread_id から親の子として発見される（前の版が上げた子も同じ）', async () => {
     await uploadFromB();
     expect(await makePuller().pullNow()).toEqual({ downloaded: 2 });
     const r = listRemoteRolloutFiles(path.join(remoteHome, 'remote'));
@@ -155,12 +155,12 @@ describe('子を降ろす', () => {
     expect(errors).toEqual([]);
   });
 
-  it('削除の印のある親の子は降ろさない', async () => {
+  it('削除の印のある親の子はダウンロードしない', async () => {
     await uploadFromB();
     addIndexed(db);
     setSessionTrashed(db, 'dev-a', `s-${P}`, 5, 5);
     db.prepare('update sessions set deleted_at = 5 where id = ?').run(`s-${P}`);
-    // 手元の子の索引の行は、削除で消える。ゴミ箱の控え（trashed_transcripts）が親との結び付きを持つ。
+    // ローカルの子の索引の行は、削除で消える。ゴミ箱の控え（trashed_transcripts）が親との結び付きを持つ。
     db.prepare('delete from transcript_files').run();
     db.prepare('insert into trashed_transcripts (path, session_id, kind, trashed_at) values (?,?,?,?)').run(logical(CHILD_A), `s-${P}`, 'file', 5);
     expect(await makePuller().pullNow()).toEqual({ downloaded: 0 });

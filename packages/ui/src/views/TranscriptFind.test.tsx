@@ -22,8 +22,8 @@ function findOf(_items: TranscriptItem[], query: string, step = 0, n = 1): FindS
 type TranscriptProps = Parameters<typeof Transcript>[0];
 
 /**
- * 検索の状態は View の側の置き場（FindRoot）に持つ。
- * 試験では置き場を作って渡し、find を変えるときは置き場を書き換える。
+ * 検索の状態は View の側のストア（FindRoot）に持つ。
+ * 試験ではストアを作って渡し、find を変えるときはストアを書き換える。
  */
 function draw(items: TranscriptItem[], find: FindState | null, follow = false, extra: Partial<TranscriptProps> = {}) {
   const onAction = vi.fn();
@@ -129,12 +129,12 @@ describe('一致の印', () => {
     expect(cur).toHaveLength(1);
     expect(cur[0]!.closest('.tr-row')?.getAttribute('data-seq')).toBe('1');
   });
-  it('畳んだツールの中の一致は、行に数を出す', () => {
+  it('折りたたんだツールの中の一致は、行に数を出す', () => {
     const t = draw(items, findOf(items, 'バリデーション', 0));
     expect(t.container.querySelector('.tr-row[data-seq="2"] .hitcount')?.textContent).toBe('一致 2');
     expect(t.container.querySelector('.tr-row[data-seq="2"] .bash')).toBeNull();
   });
-  it('今の一致が畳んだツールの中にあれば、そのツールを開いて見せる', () => {
+  it('今の一致が折りたたんだツールの中にあれば、そのツールを開いて見せる', () => {
     const t = draw(items, findOf(items, 'バリデーション', 3));
     expect(t.container.querySelector('.tr-row[data-seq="2"] .bash')).not.toBeNull();
     expect(t.container.querySelector('.tr-row[data-seq="2"] mark.cur')?.textContent).toBe('バリデーション');
@@ -213,7 +213,7 @@ describe('まとめたツールの中の一致（T1）', () => {
     expect(item.querySelector('mark.cur')?.textContent).toBe('turn-band');
     expect(row.querySelector('[data-item="1"] .bash')).toBeNull();
   });
-  it('今の一致が外にあれば、まとめは畳んだまま、中の一致の数を添える', () => {
+  it('今の一致が外にあれば、まとめは折りたたんだまま、中の一致の数を添える', () => {
     const list: TranscriptItem[] = [...grouped, { kind: 'user', seq: 5, text: 'バーの色', when: '' }];
     const t = draw(list, { query: 'バー', caseSensitive: false, from: 5, step: 0, n: 1 }, false, { groupTools: true });
     expect(t.container.querySelector('.tr-row[data-seq="1"] .tg-list')).toBeNull();

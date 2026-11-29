@@ -18,8 +18,8 @@ import { Switch } from './primitives/Switch.tsx';
  * 送るものと適用の中身はダイアログで見せる（ConfigSyncDialog）。ここは常設の行だけを持つ。
  *
  * - 有効にする：入れるときは、送るものの一覧を見せて承認を取る。切るのはその場で保存する。
- * - 届いている変更、承認待ち、競合：押すとそれぞれのダイアログを開く。
- * - 種類ごとの行と届いたもの：ConfigKindsList と ConfigInbox（自動で走るコードを自動にするときだけ、行の下に注意のバナーを開く）。
+ * - 到着している変更、承認待ち、競合：押すとそれぞれのダイアログを開く。
+ * - 種類ごとの行と到着したもの：ConfigKindsList と ConfigInbox（自動で走るコードを自動にするときだけ、行の下に注意のバナーを開く）。
  * - 送らなかった項目：件数が 0 でも行を残し、開くと理由と「それでも送る」を出す（e2）。
  * - バックアップ：書き込みの前の世代。戻す操作は Rust 側のネイティブの確認を経る（Rust 側が無ければコマンドを案内する）。
  */
@@ -54,7 +54,7 @@ export function ConfigSyncSection(props: { cfg: ConfigSyncSectionProps; cloudOff
   return (
     <section aria-labelledby="settings-config-h">
       <h3 className="h2" id="settings-config-h">{t('settings.cloud.config.title')}</h3>
-      {/* 何を同期するかは ⓘ に畳む。行には、使えない理由と、最後に送った時刻だけを出す。 */}
+      {/* 何を同期するかは ⓘ に折りたたむ。行には、使えない理由と、最後に送った時刻だけを出す。 */}
       <SetRow title={t('settings.cloud.config.enable')} info={t('configTargetsUi.sync.info')}
         desc={off ? t('settings.cloud.config.needsCloud') : on ? (
           <div className="cfg-line">
@@ -70,7 +70,7 @@ export function ConfigSyncSection(props: { cfg: ConfigSyncSectionProps; cloudOff
             <span className="strip-acts"><InvestigateButton ctx={{ op: 'workerOutdated', message: `${t('configSyncUi.worker.title')} ${t('configSyncUi.worker.body')}`, worker: { feature: 'config', need: CONFIG_BUNDLE_MIN_WORKER_COMPAT } }} /></span>
           </div>
         ) : undefined} />
-      {/* 種類ごとの行（C 性質ごと）と、右の「届いたもの」。親を切ると畳む。 */}
+      {/* 種類ごとの行（C 性質ごと）と、右の「届いたもの」。親を切ると折りたたむ。 */}
       <Reveal open={on}>
         <div className="cfg-cols">
           <ConfigKindsList kinds={c.kinds} />

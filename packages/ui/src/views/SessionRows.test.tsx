@@ -18,7 +18,7 @@ describe('SessionRows', () => {
     render(<ActionRoot onAction={onAction}><SessionRows rows={[row('a'), row('b')]} height={400} variant="search" /></ActionRoot>);
     fireEvent.click(screen.getByText('na'));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 'a' });
-    // 行の Enter は、その行にフォーカスがあるときにだけ届く。フォーカスした行がカーソルになる。
+    // 行の Enter は、その行にフォーカスがあるときにだけ到達する。フォーカスした行がカーソルになる。
     const rb = screen.getByText('nb').closest('[role="row"]') as HTMLElement;
     act(() => rb.focus());
     fireEvent.keyDown(rb, { key: 'Enter' });
@@ -155,7 +155,7 @@ describe('カーソルの行を見える位置へ運ぶ', () => {
   });
   afterEach(() => { delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView; });
 
-  it('j で選んだ行を可視範囲へ寄せる', () => {
+  it('j で選んだ行を可視範囲へスクロールする', () => {
     render(<ActionRoot onAction={() => {}}><SessionRows rows={[p3Row('s1'), p3Row('s2')]} height={400} variant="project" /></ActionRoot>);
     const list = screen.getByTestId('session-rows');
     fireEvent.keyDown(list, { key: 'j' });
@@ -166,7 +166,7 @@ describe('カーソルの行を見える位置へ運ぶ', () => {
     expect(calls).toHaveLength(2);
     expect(calls[1]!.el.textContent).toContain('名前 s2');
   });
-  it('k でも寄せ、選んでいないうちは動かさない', () => {
+  it('k でもスクロールし、選んでいないうちは動かさない', () => {
     render(<ActionRoot onAction={() => {}}><SessionRows rows={[p3Row('s1'), p3Row('s2')]} height={400} variant="project" /></ActionRoot>);
     const list = screen.getByTestId('session-rows');
     fireEvent.keyDown(list, { key: 'x' });
@@ -355,7 +355,7 @@ describe('一覧のキー操作（C1）', () => {
     }
   });
 
-  it('autoFocus は、行が後から届いたときに 1 度だけ当てる', () => {
+  it('autoFocus は、行が後から到着したときに 1 度だけ当てる', () => {
     const onAction = vi.fn();
     const { rerender } = render(<ActionRoot onAction={onAction}><SessionRows rows={[]} height={400} variant="search" autoFocus /></ActionRoot>);
     expect(document.activeElement).toBe(document.body);
@@ -457,14 +457,14 @@ describe('セッションのステータスと「⋯」', () => {
   it('Active のステータスはプロジェクトの Active と同じ青で、地を塗る', () => {
     expect(rowsCss).toMatch(/\.row-sq\[data-s='active'\] \{[^}]*color: var\(--st-active\);[^}]*background: var\(--st-active-soft\);/);
   });
-  it('statusColumn が偽なら状態の列を畳み、点は行の頭に置く', () => {
+  it('statusColumn が偽なら状態の列を折りたたみ、点は行の頭に置く', () => {
     render(<ActionRoot onAction={vi.fn()}><SessionRows rows={[sr('a', { state: 'done', live: 'busy' })]} height={400} variant="search" statusColumn={false} /></ActionRoot>);
     expect(screen.getByTestId('session-rows')).toHaveAttribute('data-status-col', 'false');
     expect(rowOf('名前 a').querySelector('.row-status')).toBeNull();
     expect(screen.queryByText('Done')).toBeNull();
     expect(rowOf('名前 a').querySelector(':scope > .dot')).toHaveAttribute('data-status', 'busy');
   });
-  it('状態の列があれば、点はステータスの中に畳み、動いていない行には点を置かない', () => {
+  it('状態の列があれば、点はステータスの中に折りたたみ、動いていない行には点を置かない', () => {
     mount([sr('a', { live: 'busy' }), sr('b', { state: 'done' }), sr('c', { live: 'waiting', candidate: { status: 'done', note: null, returnOn: null, returnTime: null, source: 'post_hoc', ago: '1 分前' } })]);
     for (const name of ['名前 a', '名前 b', '名前 c']) expect(rowOf(name).querySelector(':scope > .dot'), name).toBeNull();
     const a = rowOf('名前 a').querySelector('.row-status')!;
@@ -643,7 +643,7 @@ describe('スマホから起動した新しい行の動き（試作 F1）', () =
   const ui = (rows: SessionRowProps[]) => <ActionRoot onAction={() => {}}><SessionRows rows={rows} height={400} variant="recent" scope="home" /></ActionRoot>;
   const rowOf = (id: string) => screen.getByText('n' + id).closest('[role="row"]');
 
-  it('一覧に新しく入ったスマホからの行は growIn で伸びて入る。PC で起こした新しい行は今までどおり淡い黄の印だけ', () => {
+  it('一覧に新しく入ったスマホからの行は growIn で伸びて入る。PC で起動した新しい行は今までどおり淡い黄の印だけ', () => {
     const { rerender } = render(ui([row('a'), row('b')]));
     expect(animations).toHaveLength(0);
     rerender(ui([{ ...row('p'), phone }, row('n'), row('a'), row('b')]));

@@ -6,9 +6,9 @@ import { defaultCodexHome } from '../../../provider/codex/transcript/discover.ts
 export type TargetPaths = {
   /** `$CODEX_HOME`、既定 `~/.codex`。 */
   codexHome: string;
-  /** opencode の設定の置き場。`$XDG_CONFIG_HOME/opencode`、既定 `~/.config/opencode`。 */
+  /** opencode の設定の保存先。`$XDG_CONFIG_HOME/opencode`、既定 `~/.config/opencode`。 */
   opencodeDir: string;
-  /** 共通の skills の置き場、`~/.agents/skills`。 */
+  /** 共通の skills の保存先、`~/.agents/skills`。 */
   agentsSkillsDir: string;
   /** Claude の `~/.claude.json`。 */
   claudeJsonPath: string;

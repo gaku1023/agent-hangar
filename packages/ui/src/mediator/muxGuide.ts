@@ -6,15 +6,15 @@ import type { Input, MuxPending, State, Step } from './types.ts';
 
 /**
  * psmux（tmux）が無いと分かっているか。
- * 準備の確かめが届く前は分からないので、止めない（サーバが断れば、いつもの失敗の知らせになる）。
+ * 準備の確かめが到着する前は分からないので、止めない（サーバが断れば、いつもの失敗の知らせになる）。
  */
 const muxMissing = (store: Store): boolean => store.readiness !== null && !store.readiness.tools.tmux.ok;
 
 /**
  * 止める操作か。新しいセッション、再開、フォーク、この PC で再開、hangar に移動（adopt）、接続（attach）である。
- * adopt は外の claude を終わらせてから hangar の tmux で起こすので、無いまま進むと元の会話を止めたまま失敗する。確認の前でも後でも止める。
- * attach は Claude のバックグラウンドのサービスにつなぐが、つなぐ口（`claude attach`）は hangar の tmux のペインで起こすので、無ければ断られる。
- * 引き継ぎ（session.takeover.start）は、ほかの PC の claude を停止してからこの PC で再開するので、無いまま進むと相手を止めたまま再開に失敗する。
+ * adopt は外の claude を終わらせてから hangar の tmux で起動するので、無いまま進むと元の会話を止めたまま失敗する。確認の前でも後でも止める。
+ * attach は Claude のバックグラウンドのサービスにつなぐが、つなぐ口（`claude attach`）は hangar の tmux のペインで起動するので、無ければ断られる。
+ * 引き継ぎ（session.takeover.start）は、ほかの PC の claude を停止してからこの PC で再開するので、無いまま進むと他の PC の claude を止めたまま再開に失敗する。
  */
 function pendingOf(a: Extract<Input, { kind: 'action' }>['action']): MuxPending | null {
   switch (a.type) {

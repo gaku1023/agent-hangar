@@ -39,7 +39,7 @@ export type LaunchAgentChip = { value: AgentValue; onChange: (value: AgentValue)
 
 /**
  * Codex を選んだときのチップ。モデルの空はデフォルト（params に載せない）。
- * models は Codex から取った一覧（届く前は空）、efforts は選んだモデルで選べる推論の段階。permission は 3 段（読み取りのみ・自動・フルアクセス）の 1 つのチップで、フルアクセスは赤い枠線にする。
+ * models は Codex から取った一覧（到着する前は空）、efforts は選んだモデルで選べる推論の段階。permission は 3 段（読み取りのみ・自動・フルアクセス）の 1 つのチップで、フルアクセスは赤い枠線にする。
  */
 export type LaunchCodexChips = {
   model: string; models: CodexModelOption[]; onModel: (value: string) => void;
@@ -64,7 +64,7 @@ const CODEX_PERMISSION_TEXT: Record<CodexPermission, { label: 'launch.codexPermi
 export type LaunchOpencodeChips = {
   mode: string; modes: OpencodeModeOption[]; onMode: (value: string) => void;
   model: string; models: OpencodeModelOption[]; defaultModel: string | null; modelReset: boolean; onModel: (value: string) => void;
-  /** モデルのチップを出さない（一覧を持たない古い版の PC を選んだとき、#698）。幅を畳んで抜け、戻すと伸びて入る。 */
+  /** モデルのチップを出さない（一覧を持たない古い版の PC を選んだとき、#698）。幅を折りたたんで抜け、戻すと伸びて入る。 */
   modelHidden?: boolean;
   /** 一覧がほかの PC のものなら、その PC の名前（ポップオーバーの下端に出す）。 */
   device?: string | null;
@@ -80,7 +80,7 @@ const dirCount = (text: string) => text.split('\n').filter((d) => d.trim()).leng
  * チップと、押すと開く小さい面。面の見出しはチップの名前で、開く元は SettingChip である。
  * 面の高さは開く側の空きまでに抑え（bounded）、見出しを残して中身を送る。長い一覧（Codex のモデル）がウィンドウの外へ出ないためである。
  */
-/** blocking は、選んだ値が起動を止めているチップ（相手の PC に無いアカウント、入っていないエージェント）。赤い枠線にし、押せない起動を押すと揺れる（NewSessionDialog）。 */
+/** blocking は、選んだ値が起動を止めているチップ（他の PC に無いアカウント、入っていないエージェント）。赤い枠線にし、押せない起動を押すと揺れる（NewSessionDialog）。 */
 export function ChipPopover(props: { name: string; value: string; tone?: 'default' | 'muted' | 'danger'; icon?: IconName; lead?: ReactNode; dot?: string; badge?: string; suffix?: string; showName?: boolean; width?: number; defaultOpen?: boolean; agentOnly?: AgentUiCap; blocking?: boolean; children: (close: () => void) => ReactNode }) {
   return (
     <Popover label={props.name} width={props.width ?? 240} align="start" className="launch-pop" bounded defaultOpen={props.defaultOpen}
@@ -311,7 +311,7 @@ function OpencodeChips(props: LaunchOpencodeChips) {
 
 /**
  * Codex のチップ。モデル（Codex が返す一覧。デフォルトは codex の設定に任せる）、推論（選んだモデルで選べる段階）、権限（3 段の 1 枚）。
- * モデルは古い世代（splitCodexModels）を「過去のモデル」に畳んで下に置く。
+ * モデルは古い世代（splitCodexModels）を「過去のモデル」に折りたたんで下に置く。
  * フルアクセスは赤い枠線と警告の印にする（Bypass permissions と同じ）。下の注意はダイアログが出す。
  */
 export function CodexChips(props: LaunchCodexChips) {
@@ -362,7 +362,7 @@ export function EffortBars(props: { level: number }) {
 
 /**
  * 出したり引っ込めたりするチップの入れ物（#698 の、古い版の PC を選んだときのモデルのチップ）。
- * 引っ込めるときは幅を畳んで薄れ（collapseOut）、右のチップが詰まる。戻すときは幅を伸ばして入る（growIn）。初めの描画では動かさない。
+ * 引っ込めるときは幅を折りたたんで薄れ（collapseOut）、右のチップが詰まる。戻すときは幅を伸ばして入る（growIn）。初めの描画では動かさない。
  */
 function ChipSlot(props: { open: boolean; children: ReactNode }) {
   const slot = usePresence<HTMLSpanElement>(props.open, (el) => (motionOn(el) ? collapseOut(el, 'x', { fade: true }) : null));

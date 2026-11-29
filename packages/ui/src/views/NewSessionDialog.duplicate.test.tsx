@@ -86,7 +86,7 @@ describe('NewSessionDialog の「この会話の続きから」', () => {
     expect((screen.getByRole('button', { name: /worktree/ }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: /モデル/ }) as HTMLButtonElement).disabled).toBe(false);
   });
-  it('新規に戻すと、カードを畳み、固定を外し、fork を付けない', () => {
+  it('新規に戻すと、カードを折りたたみ、固定を外し、fork を付けない', () => {
     const out = mount({ seed: seed() });
     pick('この会話の続きから');
     pick('新規');

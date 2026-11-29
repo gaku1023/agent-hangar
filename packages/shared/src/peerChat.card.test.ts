@@ -16,7 +16,7 @@ describe('PeerChatState.card（現在のカードの材料）', () => {
     expect(stateOf({ ...base, card: { ...card, extra: 1 } }).card).toEqual(card);
   });
 
-  it('カードが無い状態（古い相手）はそのまま読める。status は今の 4 値のままで、aside はカードの欄で運ぶ', () => {
+  it('カードが無い状態（古い接続先）はそのまま読める。status は今の 4 値のままで、aside はカードの欄で運ぶ', () => {
     expect('card' in stateOf(base)).toBe(false);
     expect(shared.parsePeerChatReply({ ok: true, state: { ...base, status: 'aside' } })).toBeNull();
   });

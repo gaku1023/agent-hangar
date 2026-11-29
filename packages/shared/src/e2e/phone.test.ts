@@ -89,7 +89,7 @@ describe('スマホの参加リクエスト（券で封じる）', () => {
 describe('スマホ用の鍵の keybox（P-256 の ECDH）', () => {
   const M = (): Uint8Array => globalThis.crypto.getRandomValues(new Uint8Array(PHONE_KEY_LEN));
 
-  /** 設計書どおりの形を、phone.ts を通さずに WebCrypto だけで組む（PC 側の実装と取り違えないための見本）。 */
+  /** 設計書どおりの形を、phone.ts を通さずに WebCrypto だけで組む（PC 側の実装と取り違えないためのサンプル）。 */
   async function handSeal(phonePub: string, phoneId: string, epoch: number, content: Uint8Array): Promise<string> {
     const recipientRaw = fromBase64Url(phonePub)!;
     const recipient = await globalThis.crypto.subtle.importKey('raw', recipientRaw, P256, true, []);

@@ -70,7 +70,7 @@ export type OpencodeProvidersState = {
 
 export type Store = {
   bootstrapped: boolean; version: string; device: { id: string; name: string } | null; settings: SettingsDto | null;
-  /** サーバのホーム（bootstrap の home）。ホームの下の置き場を ~ に縮めるのに使う。bootstrap の前は null で、縮めない。 */
+  /** サーバのホーム（bootstrap の home）。ホームの下のディレクトリを ~ に縮めるのに使う。bootstrap の前は null で、縮めない。 */
   home: string | null;
   projects: Record<string, ProjectDto>; sessions: Record<string, SessionDto>; live: LiveSessionDto[];
   runs: Record<string, RunDto>; tabs: Record<string, TabDto>;
@@ -97,13 +97,13 @@ export type Store = {
   peerQueued: Record<string, PeerChatQueued[]>;
   /** ほかの PC から来た文を渡した直後の知らせ（会話の id ごとの最後の 1 件）。at は渡した時刻で、通知カードを出し直す鍵に使う。 */
   peerDelivered: Record<string, { from: PeerChatDevice; at: number }>;
-  /** 開いている SSH のシェルタブ（手元だけ。id から）。bootstrap と remoteTab.upsert・remoteTab.closed で入る。 */
+  /** 開いている SSH のシェルタブ（この PCだけ。id から）。bootstrap と remoteTab.upsert・remoteTab.closed で入る。 */
   remoteTabs: Record<string, RemoteTabDto>;
   /** 別の PC ごとの上書きの Host 名（device id から）。bootstrap と remoteHost.changed で入る。 */
   remoteHosts: Record<string, string>;
   /** ほかの PC の会話を見ている画面の状態（セッションごと。store/peerChat.ts）。 */
   peerChat: Record<string, PeerChatSlice>;
-  /** ほかの PC の会話の確認にこの PC から答えて、相手の返事を待たずに待ちを外している会話（store/peerAnswer.ts）。 */
+  /** ほかの PC の会話の確認にこの PC から答えて、接続先の返事を待たずに待ちを外している会話（store/peerAnswer.ts）。 */
   peerAnswered: Record<string, PeerAnswerHold>;
   /** フォルダの信頼の確認へ答えを送っている会話（確認の二度押しを止める。断られたら外す）。 */
   /** この PC の会話の、いま出ている確認（store/localAsk.ts）。bootstrap の peerAsks と session.ask で入る。 */
@@ -131,17 +131,17 @@ export type Store = {
   // 設定画面に入ったときだけ読む値。
   // 未取得は null で、View は「読み込んでいます」を出す。
   usageAggregate: UsageAggregateDto | null; statusline: StatuslineStatusDto | null; shellHook: ShellHookDto | null; summarizerTest: SummarizerTestDto | null;
-  // クラウド同期（フェーズ 4）。同期を設定していない間は sync が off のまま届く。
+  // クラウド同期（フェーズ 4）。同期を設定していない間は sync が off のまま到着する。
   // 設定の「使用量と費用」。未取得は null である。
   cloudUsage: CloudUsageDto | null;
   sync: SyncStatusBody | null; devices: DeviceDto[];
-  // 設定の同期（作り直した実装）の状態。クラウドに参加していない端末は届かないので null である。
+  // 設定の同期（作り直した実装）の状態。クラウドに参加していない端末は到着しないので null である。
   configSync: ConfigSyncDto | null; configDetail: ConfigDetail;
   // Claude Code の会話の保持期間。下見は確認を開いたときだけ取りに行く値なので、未取得は null である。
   retention: RetentionDto | null; retentionPreview: RetentionPreviewDto | null;
   // 準備の確かめ。設定画面とホームのバナーで取りに行く値なので、未取得は null である。
   readiness: ReadinessDto | null;
-  // セットアップのすゝめの写し（GET /api/setup-guide）。起動のたびに取る。未取得と、取れなかったときは null で、設定のカードとホームの行を出さない。
+  // セットアップのすゝめのコピー（GET /api/setup-guide）。起動のたびに取る。未取得と、取れなかったときは null で、設定のカードとホームの行を出さない。
   setupGuide: SetupGuideDto | null;
   // Claude Code との互換のずれの中身（GET /api/compat）。準備の確かめでずれが 1 件以上あるときだけ取りに行く。
   // 未取得と、ずれが無いときは null である。
@@ -158,7 +158,7 @@ export type Store = {
   peers: PeerDeviceDto[] | null;
   /**
    * 起動前の準備の進み（launch.prep、docs/design.md「起動前の準備」）。鍵（起動の要求に添えた prepKey）ごとに全体を持つ。
-   * 古いものから LAUNCH_PREPS_KEPT 件まで残し、走っているものは捨てない。段の無い準備は何も届かない。
+   * 古いものから LAUNCH_PREPS_KEPT 件まで残し、走っているものは捨てない。段の無い準備は何も到着しない。
    */
   launchPreps: Record<string, LaunchPrepDto>;
   /** 設定のプロバイダー（ベータ）。設定の opencode の面を開くまでは null。 */
@@ -180,14 +180,14 @@ export type Store = {
   folderCandidates: { status: 'loading' } | { status: 'ready'; data: FolderCandidatesDto } | { status: 'failed' } | null;
   /**
    * まとめて登録の「フォルダの中から」の、親フォルダの直下（0.6.1）。ダイアログを開くたびに捨て、親を頼むたびに取り直す。
-   * parent は頼んだときの打たれたままのパスで、後から頼んだ親の答えだけを採る（前の答えが遅れて届いても入れ替えない）。
+   * parent は頼んだときの打たれたままのパスで、後から頼んだ親の答えだけを採る（前の答えが遅れて到着しても入れ替えない）。
    */
   workspaceChildren: { status: 'loading'; parent: string } | { status: 'ready'; parent: string; data: WorkspaceChildrenDto } | { status: 'failed'; parent: string; message: string } | null;
   /** Finder で選んだフォルダ。Rust 側が返した値である。n は選んだ回数で、同じパスをもう一度選んでも気付けるようにする。 */
   pickedFolder: { path: string; n: number } | null;
   /** 選んだ 1 つのフォルダの事前の問い合わせ（0.6.1）。最後に頼んだ 1 件だけを持つ。頼む前は null（store/folderInspect.ts）。 */
   folderInspect: FolderInspectState | null;
-  /** アカウントを足す前の確かめの、最後に届いた答え（runtime/actionTable.ts の account.add.preview）。 */
+  /** アカウントを足す前の確かめの、最後に到着した答え（runtime/actionTable.ts の account.add.preview）。 */
   accountPreview: AccountDirPreviewDto | null;
   /** 設定の「Claude Code の指示 / MCP を渡す」の下に出す、入にしたら何を渡すかの一覧（GET /api/share/preview）。取れていないエージェントは無い。 */
   sharePreview: Partial<Record<SharePreviewAgent, SharePreviewDto>>;
@@ -209,12 +209,12 @@ export type Store = {
   projectGit: Record<string, ProjectGitDto>;
   /**
    * プロジェクトごとの非対話の会話（claude -p など）。total は全件、ids は読み込んだ分（新しい順）。DTO は sessions に入れる。
-   * 一覧の末尾の畳んだまとまりが開いたときにページで読み足す。端末ローカルで、同期しない。
+   * 一覧の末尾の折りたたんだまとまりが開いたときにページで読み足す。端末ローカルで、同期しない。
    */
   headless: Record<string, { total: number; ids: string[] }>;
   /** 設定のエディタの欄の候補（GET /api/editors）。設定の一般の節を開いたときと「再確認」で取り直す。未取得は null。 */
   editors: EditorsDto | null;
-  /** エディタの「テスト」の答え。押してから答えが届くまでは running。 */
+  /** エディタの「テスト」の答え。押してから答えが到着するまでは running。 */
   editorTest: EditorTestDto | 'running' | null;
   /**
    * エディタが見つからなくて断られた開く操作（409）。「<名前> が見つかりません」の面を出す。
@@ -287,7 +287,7 @@ function without<T>(map: Record<string, T>, key: string): Record<string, T> {
 /**
  * 消えたプロジェクトを外す（一覧から削除されたと、読み直しの 404 で分かったとき）。
  * サーバはプロジェクトの論理削除を知らせない（配る層は行が無いと何も配らない）ので、画面の側で外す。
- * 外すのはプロジェクトとブランチと worktree の写しだけで、セッションの紐づけは後から届く session.upsert が直す。
+ * 外すのはプロジェクトとブランチと worktree のコピーだけで、セッションの紐づけは後から到着する session.upsert が直す。
  */
 export function withoutProject(store: Store, id: string): Store {
   if (!(id in store.projects) && !(id in store.projectGit)) return store;
@@ -307,7 +307,7 @@ function relive(sessions: Record<string, SessionDto>, live: LiveSessionDto[]): R
     const status = l?.status ?? null;
     const name = l?.nameSource === 'user' && l.name ? l.name : s.name;
     const aside = l?.aside ?? null;
-    // 何を待っているかと許可の中身も、登録の写しなので引き直す。使用制限は実行中のときだけ意味を持つので、終わったら外す。
+    // 何を待っているかと許可の中身も、登録の反映なので引き直す。使用制限は実行中のときだけ意味を持つので、終わったら外す。
     const waitingFor = l?.waitingFor ?? null;
     const permission = l?.permission ?? null;
     const limit = status === null ? null : s.limit ?? null;
@@ -328,14 +328,14 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
     case 'project.upsert': return sameValue(store.projects[ev.project.id], ev.project) ? store : { ...store, projects: { ...store.projects, [ev.project.id]: ev.project } };
     case 'session.upsert': {
       if (store.peerAnswered[ev.session.id]) {
-        // この PC から答えた確認の見え方を持っている会話。相手の状態が動くまでは見え方を保つ（store/peerAnswer.ts）。
+        // この PC から答えた確認の見え方を持っている会話。接続先の状態が動くまでは見え方を保つ（store/peerAnswer.ts）。
         const r = reconcilePeerAnswer(store, ev.session);
         return { ...store, peerAnswered: r.peerAnswered, sessions: { ...store.sessions, [ev.session.id]: r.session } };
       }
       return sameValue(store.sessions[ev.session.id], ev.session) ? store : { ...store, sessions: { ...store.sessions, [ev.session.id]: ev.session } };
     }
     case 'session.removed': {
-      // 預かりと確認は、会話が Store に無くても持っていることがあるので、先に片付ける。
+      // 保留と確認は、会話が Store に無くても持っていることがあるので、先に片付ける。
       const peer = ev.id in store.peerQueued || ev.id in store.peerDelivered
         ? { peerQueued: without(store.peerQueued, ev.id), peerDelivered: without(store.peerDelivered, ev.id) }
         : null;
@@ -388,7 +388,7 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
       return cloudMember === store.cloudMember ? store : { ...store, cloudMember };
     }
     case 'schedules.update': return sameValue(store.schedules, ev.schedules) ? store : { ...store, schedules: ev.schedules };
-    // ほかの PC から来た文の預かり。全体を運ぶ知らせなので、空なら会話の分を外す。
+    // ほかの PC から来た文の保留。全体を運ぶ知らせなので、空なら会話の分を外す。
     case 'peerChat.queue': {
       if (ev.queued.length === 0) return ev.sessionId in store.peerQueued ? { ...store, peerQueued: without(store.peerQueued, ev.sessionId) } : store;
       return sameValue(store.peerQueued[ev.sessionId], ev.queued) ? store : { ...store, peerQueued: { ...store.peerQueued, [ev.sessionId]: ev.queued } };
@@ -396,7 +396,7 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
     case 'session.ask': return askUpdated(store, ev.sessionId, ev.ask);
     case 'peerChat.delivered': return { ...store, peerDelivered: { ...store.peerDelivered, [ev.sessionId]: { from: ev.from, at: ev.at } } };
     case 'peerChat.update': {
-      // 見ていない会話の更新は捨てる（画面を閉じたあとに届いた分）。
+      // 見ていない会話の更新は捨てる（画面を閉じたあとに到着した分）。
       const cur = store.peerChat[ev.sessionId];
       return cur ? confirmPeerAnswer({ ...store, peerChat: { ...store.peerChat, [ev.sessionId]: applyPeerChatUpdate(cur, ev) } }, ev.sessionId) : store;
     }
@@ -408,7 +408,7 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
     case 'git.upsert': return applyGit(store, ev.git);
     case 'settings.changed': {
       if (sameValue(store.settings, ev.settings)) return store;
-      // 統括が新しい会話に切り替わったら、前の会話の本文を捨てる（読み直しは Runtime が頼む）。見張りの状態は残す。
+      // 統括が新しい会話に切り替わったら、前の会話の本文を捨てる（読み直しは Runtime が頼む）。監視の状態は残す。
       const switched = (store.settings?.orchestrator?.sessionId ?? null) !== (ev.settings.orchestrator?.sessionId ?? null);
       return { ...store, settings: ev.settings, ...(switched ? { orchestrator: { ...store.orchestrator, events: [], loaded: false } } : {}) };
     }
@@ -420,7 +420,7 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
       return { ...store, summaryPending: without(store.summaryPending, ev.sessionId), summaryFailed: without(store.summaryFailed, ev.sessionId) };
     }
     case 'summary.failed': return { ...store, summaryPending: without(store.summaryPending, ev.sessionId), summaryFailed: { ...store.summaryFailed, [ev.sessionId]: ev.message } };
-    // 範囲の外の版で serve を起こした（C7）。検出の答えとして入れ、設定の版の行と右下の通知カードが同じ答えを読む。
+    // 範囲の外の版で serve を起動した（C7）。検出の答えとして入れ、設定の版の行と右下の通知カードが同じ答えを読む。
     case 'opencode.version': {
       const status = { found: true, version: ev.version, verified: false };
       return sameValue(store.opencodeStatus, status) ? store : { ...store, opencodeStatus: status };
@@ -518,8 +518,8 @@ export function applySearch(store: Store, params: SearchParamsDto, result: Searc
 
 /**
  * 検索の結果の続きを、持っている結果の後ろに足す（「さらに読み込む」）。
- * 重なった行（読んでいる間に順が動いたもの）は先に持っている方だけ残す。件数は新しく届いた全件の数に更新する。
- * 持っている結果が無ければ、届いたものがそのまま結果になる。
+ * 重なった行（読んでいる間に順が動いたもの）は先に持っている方だけ残す。件数は新しく到着した全件の数に更新する。
+ * 持っている結果が無ければ、到着したものがそのまま結果になる。
  */
 export function appendSearchResult(prev: SearchResultDto | null, next: SearchResultDto): SearchResultDto {
   if (!prev) return next;
@@ -532,7 +532,7 @@ export function applySubagents(store: Store, sessionId: string, ids: string[]): 
   return { ...store, subagents: { ...store.subagents, [sessionId]: ids } };
 }
 
-/** git の値を重ねる。届いたセッションと作業ツリーだけを置き換え、ほかは残す。 */
+/** git の値を重ねる。到着したセッションと作業ツリーだけを置き換え、ほかは残す。 */
 export function applyGit(store: Store, g: GitDto): Store {
   // 周期の読み直し（30 秒ごと）は、ふつう前と同じ中身で返る。同じなら Store を作り直さない。
   const same = Object.entries(g.sessions).every(([k, v]) => sameValue(store.git.sessions[k], v)) && Object.entries(g.trees).every(([k, v]) => sameValue(store.git.trees[k], v));
@@ -570,8 +570,8 @@ export function hasRunOf(store: Store, sessionId: string): boolean {
 /**
  * 入力待ち、実行中、未読、戻る時刻、提案、留めた行、ほかの PC の子、ほかの PC のロックを数える集計が見るかもしれない会話だけの並び。
  * どれも live が無く、未読も Paused も提案も留めも無い会話では偽になる（実行中は run が生きていても真になるので、それは呼ぶ側で足す）。
- * 会話は何千件にもなり、配信が 1 件届くたびにこれらの集計が全件をなめると、1 件 60〜90ms 固まる。
- * 当たる会話はふつう数十件なので、会話の表ごとに 1 回だけ拾い、集計はその中だけを見る。並びは Object.values と同じである。
+ * 会話は何千件にもなり、配信が 1 件到着するたびにこれらの集計が全件をなめると、1 件 60〜90ms 固まる。
+ * 当たる会話はふつう数十件なので、会話の表ごとに 1 回だけ取得し、集計はその中だけを見る。並びは Object.values と同じである。
  */
 const hotMemo = new WeakMap<Record<string, SessionDto>, readonly SessionDto[]>();
 export function hotSessions(sessions: Record<string, SessionDto>): readonly SessionDto[] {
@@ -680,7 +680,7 @@ export function outsideOpenOf(store: Store, session: SessionDto): 'attach' | 'ad
 
 /**
  * Paused にして、サイドバーから一旦外すセッションか（2026-10-31 の利用者の決定）。
- * Done と Archived は止めて終了に数える（parked）が、Paused は戻ってくる会話なので止めず、見張り（CI の待ちなど）を生かしたまま外すだけにする。
+ * Done と Archived は止めて終了に数える（parked）が、Paused は戻ってくる会話なので止めず、監視（CI の待ちなど）を生かしたまま外すだけにする。
  * 作業中のもの、付けた後に動き出して問いで待っているもの（quietLive が waiting のまま返す）、未読のあるものは載せる。動き出した結果を見落とさないためである。
  */
 function tucked(s: SessionDto): boolean {
@@ -813,9 +813,9 @@ export function tabAlive(store: Store, tabId: string): boolean {
 }
 
 /**
- * 取り直した bootstrap を混ぜる前に、前は生きていたのに今は生きていない run とシェルのタブを拾う。
- * サーバの再起動中に Claude が終わると、run.ended も tab.upsert も届かないまま、bootstrap の一覧から消える。
- * applyBootstrap は前の値に混ぜるので、拾わないと生きたままの写しが残る。
+ * 取り直した bootstrap を混ぜる前に、前は生きていたのに今は生きていない run とシェルのタブを検出する。
+ * サーバの再起動中に Claude が終わると、run.ended も tab.upsert も到着しないまま、bootstrap の一覧から消える。
+ * applyBootstrap は前の値に混ぜるので、拾わないと生きたままのコピーが残る。
  * 消えた run は at の時刻に lost で終わったものとし、bootstrap に終わった姿があればそれを使う。
  * 消えたシェルのタブは at の時刻に閉じたものとする。
  */
@@ -846,7 +846,7 @@ export function tabsOf(store: Store, runId: string): TabDto[] {
 
 /** 参照されなくなった run とそのタブを落とす。
  * applyBootstrap が runs と tabs を混ぜるので、放っておくと終わった run と閉じたタブが溜まり続ける。
- * 残すのは、終わっていない run、開いたシェルタブが残る run（currentRunOf が拾う）、
+ * 残すのは、終わっていない run、開いたシェルタブが残る run（currentRunOf が検出する）、
  * それと keepSessionIds のセッションの run である。
  * 残す条件は currentRunOf と同じ述語にする。
  * agent タブはサーバが run から合成していて closedAt が常に null なので、
@@ -891,7 +891,7 @@ export function todosOf(store: Store, projectId: string): TodoDto[] {
 
 /** アーティファクトを最終公開の新しい順で返す。
  * projectId と sessionId は与えられたものだけで絞る。
- * 最終公開が同じものは id の昇順にして、届いた順で並びが変わらないようにする。
+ * 最終公開が同じものは id の昇順にして、到着した順で並びが変わらないようにする。
  */
 export function artifactsOf(store: Store, opts: { projectId?: string; sessionId?: string }): ArtifactDto[] {
   return Object.values(store.artifacts)

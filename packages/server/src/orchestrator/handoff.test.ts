@@ -5,7 +5,7 @@ import { buildHandoff, HANDOFF_MEMO_MAX, HANDOFF_USER_WORDS } from './handoff.ts
 const tr = translatorOf(() => 'ja');
 
 describe('buildHandoff', () => {
-  it('前の会話の id、動いている会話、預かりの問い、方針、利用者の言葉、メモを順に並べる', () => {
+  it('前の会話の id、動いている会話、保留の問い、方針、利用者の言葉、メモを順に並べる', () => {
     const text = buildHandoff(tr, {
       previousId: 'orch-1',
       active: [{ id: 's1', title: 'ビルドを直す' }],

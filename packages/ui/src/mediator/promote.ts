@@ -16,8 +16,8 @@ export function promoteStep(state: State, store: Store, input: Input): Step | nu
   if (input.kind === 'runtime') {
     const e = input.event;
     if (e.type !== 'promote.done' && e.type !== 'promote.failed') return null;
-    // 送信中でなければ、遅れて届いた結果で状態を書き換えない。
-    // ただし黙って捨てない。送信の直後に閉じた利用者にも、結果はトーストで届く。
+    // 送信中でなければ、遅れて到着した結果で状態を書き換えない。
+    // ただし黙って捨てない。送信の直後に閉じた利用者にも、結果はトーストで配信される。
     if (state.promote.kind !== 'submitting') {
       const toast: Effect = e.type === 'promote.failed'
         ? { kind: 'toast', level: 'error', message: e.message }

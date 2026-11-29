@@ -1,8 +1,8 @@
-// README に載せる画面の画像を撮る台本の入口。
+// README に載せる画面の画像を撮るスクリプトの入口。
 //   node --import tsx scripts/readme-shots/run.ts [--only hero,search [--solo]] [--hold] [--keep]
 //   ... --stale [--shoot]      古い場面を一覧にして終わる（--shoot を付けると、その古い場面だけを撮る）
 //   ... --record-only          撮らずに、docs/images/shots.json の行を今の HEAD で書く（--only で場面を選べる）
-// scenes/<名前>.ts を全部読み、見本の HOME を作り、偽の claude で動かしたサーバを 4177 以外のポートで起こして、Playwright で撮る。
+// scenes/<名前>.ts を全部読み、サンプルの HOME を作り、偽の claude で動かしたサーバを 4177 以外のポートで起動して、Playwright で撮る。
 // 出力は docs/images/（motion は <名前>.webp、still は <名前>.png）。場面の足し方は README.md。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +36,7 @@ async function loadScenes(): Promise<Scene[]> {
   return scenes;
 }
 
-/** 全場面の setup を呼んで、見本のデータを集める。 */
+/** 全場面の setup を呼んで、サンプルのデータを集める。 */
 function collect(scenes: Scene[]): { projects: Project[]; past: PastSession[]; live: Record<string, LiveScript>; mocks: ApiMock[] } {
   const projects: Project[] = [...PROJECTS];
   const past: PastSession[] = [...(PAST as PastSession[])];
@@ -80,7 +80,7 @@ async function populate(e: Env, data: ReturnType<typeof collect>): Promise<Ids> 
     pastIds[s.title] = id;
     const ctx = CONTEXT_TOKENS[s.title as keyof typeof CONTEXT_TOKENS];
     if (ctx !== undefined) {
-      // 文脈の量の輪を出すため、statusline が届いたことにする（量は見本の値、コンテキストウィンドウは 100 万）。
+      // 文脈の量の輪を出すため、statusline が到着したことにする（量はサンプルの値、コンテキストウィンドウは 100 万）。
       await api(e, 'POST', '/ingest/statusline', { session_id: e.pastIds[i], model: { id: 'claude-sonnet-5-5[1m]' }, context_window: { context_window_size: CONTEXT_SIZE, current_usage: { input_tokens: ctx } } });
     }
     if (!s.state) continue;
@@ -110,7 +110,7 @@ async function main(): Promise<void> {
   }
   requireBuilt();
   const tools = requireTools();
-  // 場面ごとに環境を作り直す。共通の見本に、その場面の setup の分だけを足す。
+  // 場面ごとに環境を作り直す。共通のサンプルに、その場面の setup の分だけを足す。
   // 全場面の setup を 1 つの環境に入れると、ほかの場面の生きた会話まで「実行中」に並んでしまうため。
   let e: Awaited<ReturnType<typeof prepare>> | null = null;
   for (const sig of ['SIGINT', 'SIGTERM'] as const) {

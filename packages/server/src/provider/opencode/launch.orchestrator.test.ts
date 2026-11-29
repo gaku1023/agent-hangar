@@ -59,7 +59,7 @@ function depsOf(serve: ServeInfo, configs: string[]): MaterializeDeps {
 }
 
 describe('ORCHESTRATOR_OPENCODE_RULES', () => {
-  it('全部を断ってから hangar の MCP の道具だけを通す（後に書いた規則が勝つ）', () => {
+  it('全部を断ってから hangar の MCP のツールだけを通す（後に書いた規則が勝つ）', () => {
     expect(ORCHESTRATOR_OPENCODE_RULES[0]).toEqual({ action: '*', resource: '*', effect: 'deny' });
     expect(ORCHESTRATOR_OPENCODE_RULES.at(-1)).toEqual({ action: 'hangar_*', resource: '*', effect: 'allow' });
   });
@@ -85,7 +85,7 @@ describe('materializeOpencode の統括', () => {
     expect(patch?.body).toEqual({ permissions: ORCHESTRATOR_OPENCODE_RULES });
   });
 
-  it('再開で会話の permissions を当て直せなければ、起こさずに断る', async () => {
+  it('再開で会話の permissions を当て直せなければ、起動せずに断る', async () => {
     const { serve } = await fakeServe({ patchStatus: 500 });
     await expect(materializeOpencode(depsOf(serve, []), { kind: 'resume', id: 'ses_1' }, spec({ handsOff: true }))).rejects.toThrow();
   });

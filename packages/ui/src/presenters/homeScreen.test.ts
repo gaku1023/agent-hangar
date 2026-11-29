@@ -131,7 +131,7 @@ describe('presentHomeScreen の一覧', () => {
     const p = presentHomeScreen(initialState(), busyMorning(), NOW);
     expect(p.list.tabs.map((t) => t.label)).toEqual(['すべて', '確認待ち', 'Active', 'Paused', 'Done', 'Archived']);
   });
-  it('見出しの件数は、条件に関わらず手元の全件（Archived を除く）', () => {
+  it('見出しの件数は、条件に関わらずローカルの全件（Archived を除く）', () => {
     expect(presentHomeScreen(initialState(), busyMorning(), NOW).allCount).toBe(5);
     expect(presentHomeScreen(withSearch({ text: '', filter: { status: 'done' } }), busyMorning(), NOW).allCount).toBe(5);
   });
@@ -148,7 +148,7 @@ describe('presentHomeScreen の始める前の確認（2.11.4）', () => {
   const empty = (readiness: ReadinessDto | null) => ({ ...initialStore(), bootstrapped: true, readiness });
   const busy = (readiness: ReadinessDto | null) => ({ ...busyMorning(), readiness });
 
-  it('確かめが届くまでは、確認の群もバナーの文も出さない。セッションが無ければ空の日のまま', () => {
+  it('確かめが到着するまでは、確認の群もバナーの文も出さない。セッションが無ければ空の日のまま', () => {
     const p = presentHomeScreen(initialState(), empty(null), NOW);
     expect(p.note).toBeNull();
     expect(p.idle).toBe(true);
@@ -201,7 +201,7 @@ describe('presentHomeScreen の場所の不明なプロジェクト（2.11.5）'
     expect(p.band.morning).toBe('attention');
   });
 
-  it('他の PC から届いただけなら、群を足さない。バナーは消え、空の日の 1 行が出る', () => {
+  it('他の PC から到着しただけなら、群を足さない。バナーは消え、空の日の 1 行が出る', () => {
     const p = presentHomeScreen(initialState(), withProjects(storeOf([]), [arrived('x1'), arrived('x2'), arrived('x3')]), NOW);
     expect(p.band.groups.map((g) => g.id)).toEqual(['attention', 'unread', 'running', 'pending']);
     expect(p.idle).toBe(true);

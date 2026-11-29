@@ -11,16 +11,16 @@ import {
   stopLiveServe, tapEvents, until, writeUserConfig, type EventTap, type LiveWorld,
 } from '../opencodeHarness.ts';
 
-// opencode の見本を採る道具。入口は scripts/capture-opencode-fixtures.ts（npm run capture-opencode-fixtures）。
-// 本物の opencode を、試しの置き場（XDG_*_HOME を一時ディレクトリへ）と空の環境で 1 本だけ起こす。LLM は呼ばない（模擬を手元に立てる）。
-// 利用者の opencode の記録と設定には触らず、終わったら置き場ごと消す。CI では動かさない（照合は opencodeLive.test.ts）。
+// opencode のサンプルを採取ツール。入口は scripts/capture-opencode-fixtures.ts（npm run capture-opencode-fixtures）。
+// 本物の opencode を、試験用ディレクトリ（XDG_*_HOME を一時ディレクトリへ）と空の環境で 1 本だけ起動する。LLM は呼ばない（模擬をローカルに立てる）。
+// 利用者の opencode の記録と設定には触らず、終わったらディレクトリごと消す。CI では動かさない（照合は opencodeLive.test.ts）。
 // 採るもの（各版の README.md に同じ表を書く）：version.txt、help.txt、events-turn.sse、events-interrupt.sse、events-reconnect.sse、rest.json、
 // messages.json、messages-pages.json、messages-while-form.json、messages-while-running.json。
 
 const CLI_TIMEOUT_MS = 60_000;
 const WAIT_MS = 60_000;
 const ABORT_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
-/** 見本に書く置き換え先。2.1.4 の見本と同じ名前にする。 */
+/** サンプルに書く置き換え先。2.1.4 のサンプルと同じ名前にする。 */
 const PLACE = { repo: '/work/repo', root: '/work/env2', tmp: '/work/tmp', home: '/work/home' };
 
 const sleep = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
@@ -40,7 +40,7 @@ function parseArgs(argv: string[]): Options {
   return o;
 }
 
-/** 手元のパスを見本の名前に置き換える。長いものから置き換える（repo は root の下にある）。 */
+/** ローカルのパスをサンプルの名前に置き換える。長いものから置き換える（repo は root の下にある）。 */
 function redactor(w: LiveWorld): (text: string) => string {
   const pairs: [string, string][] = [
     [w.repo, PLACE.repo], [w.root, PLACE.root],
@@ -51,7 +51,7 @@ function redactor(w: LiveWorld): (text: string) => string {
   return (text) => pairs.reduce((t, [from, to]) => t.split(from).join(to), text);
 }
 
-/** 見本に残ってはいけない値（serve のパスワード、MCP の秘密、利用者の名前とホーム）。見つけたら書かずに止める。 */
+/** サンプルに残ってはいけない値（serve のパスワード、MCP の秘密、利用者の名前とホーム）。見つけたら書かずに止める。 */
 function leaksOf(files: Map<string, string>, secrets: string[]): string[] {
   const found: string[] = [];
   for (const [name, text] of files) for (const s of secrets) if (s && text.includes(s)) found.push(`${name} に ${s.length > 12 ? `${s.slice(0, 4)}…` : '秘密の値'} が残っています`);
@@ -76,7 +76,7 @@ export async function main(argv: string[]): Promise<void> {
     fs.rmSync(world.root, { recursive: true, force: true });
     throw new Error(refusal ?? 'opencode の版を読めません');
   }
-  console.log(`opencode ${version}（${bin}）の見本を ${target} に採ります`);
+  console.log(`opencode ${version}（${bin}）のサンプルを ${target} に採ります`);
 
   let serve: ServeProcess | null = null;
   let password = '';
@@ -188,7 +188,7 @@ export async function main(argv: string[]): Promise<void> {
   const redact = redactor(world);
   const out = new Map([...files].map(([name, text]) => [name, name.endsWith('.txt') ? text : redact(text)]));
   const leaks = leaksOf(out, [password, MOCK_MCP_SECRET, world.root, os.homedir()]);
-  if (leaks.length > 0) throw new Error(`見本に残してはいけない値が見つかったので、書きませんでした：\n${leaks.join('\n')}`);
+  if (leaks.length > 0) throw new Error(`サンプルに残してはいけない値が見つかったので、書きませんでした：\n${leaks.join('\n')}`);
   out.set('README.md', readme(version, bin));
   fs.rmSync(target, { recursive: true, force: true });
   fs.mkdirSync(target, { recursive: true });
@@ -199,19 +199,19 @@ export async function main(argv: string[]): Promise<void> {
 function readme(version: string, bin: string): string {
   const day = new Date().toISOString().slice(0, 10);
   const how = bin.includes('node_modules') ? 'npm の `@opencode/cli`' : bin.startsWith('/opt/homebrew/') || bin.startsWith('/home/linuxbrew/') ? 'Homebrew の `opencode`' : `\`${path.basename(bin)}\``;
-  return `# opencode ${version} の見本
+  return `# opencode ${version} のサンプル
 
 - 採った日：${day}
 - 版：\`opencode --version\` の出力（\`version.txt\`）。
 - 入れ方：${how}。
 - 採り方：\`npm run capture-opencode-fixtures\`（\`packages/server/test/capture-opencode/run.ts\`）。
-  空の環境（\`HOME\`、\`USER\`、\`LOGNAME\`、\`SHELL\`、\`TMPDIR\`、\`LANG\` と最小の \`PATH\`）に、試しの置き場の \`XDG_CONFIG_HOME\`・\`XDG_DATA_HOME\`・\`XDG_STATE_HOME\`・\`XDG_CACHE_HOME\` を足して、\`opencode serve\` を 1 本だけ起こした。
-  LLM は呼んでいない。試しの置き場の \`opencode.json\` の \`provider\` に OpenAI 互換の模擬（手元の 127.0.0.1）を置き、\`permission\` は shell を \`ask\`、edit と write を \`allow\` にした。
-  hangar の MCP の代わりに同じ形の小さな MCP（道具は \`set_turn_intent\`）を、hangar と同じく \`OPENCODE_CONFIG_CONTENT\` で渡した。
-- 書き留めた後で、手元のパスだけを置き換えた（作業のフォルダは \`${PLACE.repo}\`、試しの置き場は \`${PLACE.root}\`、一時ディレクトリは \`${PLACE.tmp}\`、ホームは \`${PLACE.home}\`）。ほかは手で直していない。
+  空の環境（\`HOME\`、\`USER\`、\`LOGNAME\`、\`SHELL\`、\`TMPDIR\`、\`LANG\` と最小の \`PATH\`）に、試験用ディレクトリの \`XDG_CONFIG_HOME\`・\`XDG_DATA_HOME\`・\`XDG_STATE_HOME\`・\`XDG_CACHE_HOME\` を足して、\`opencode serve\` を 1 本だけ起動した。
+  LLM は呼んでいない。試験用ディレクトリの \`opencode.json\` の \`provider\` に OpenAI 互換の模擬（ローカルの 127.0.0.1）を置き、\`permission\` は shell を \`ask\`、edit と write を \`allow\` にした。
+  hangar の MCP の代わりに同じ形の小さな MCP（ツールは \`set_turn_intent\`）を、hangar と同じく \`OPENCODE_CONFIG_CONTENT\` で渡した。
+- 書き留めた後で、ローカルのパスだけを置き換えた（作業のフォルダは \`${PLACE.repo}\`、試験用ディレクトリは \`${PLACE.root}\`、一時ディレクトリは \`${PLACE.tmp}\`、ホームは \`${PLACE.home}\`）。ほかは手で直していない。
 
 \`help.txt\` と \`version.txt\` は空の環境での標準出力そのままで、手で直さない。
-\`provider/opencode/compat/cli.ts\` の組み込みの一覧は、最も新しい見本の \`help.txt\` と揃える（\`cli.test.ts\` が突き合わせる）。
+\`provider/opencode/compat/cli.ts\` の組み込みの一覧は、最も新しいサンプルの \`help.txt\` と揃える（\`cli.test.ts\` が突き合わせる）。
 
 ## 筋書き
 

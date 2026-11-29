@@ -4,7 +4,7 @@ import { writeBatch } from '../indexer/write.ts';
 import { convertMessages } from '../provider/opencode/transcript/convert.ts';
 import { buildLiveDigest } from './digest.ts';
 
-// opencode 2.2.0 の task ツール（子の会話を起こす）の形を写した見本。題と本文は置き換えてある。
+// opencode 2.2.0 の task ツール（子の会話を起動する）の形をコピーしたサンプル。題と本文は置き換えてある。
 const OC = 'ses_parent_fixture';
 let db: Db;
 let sid: string;

@@ -22,7 +22,7 @@ export function firstQuestion(input: unknown): string | null {
 }
 
 /**
- * 正規化した出来事を順に畳み、最後のツール呼び出しを残す。
+ * 正規化した出来事を順に集約し、最後のツール呼び出しを残す。
  * AskUserQuestion の問いは、その呼び出しへの tool_result が来たら答えが済んだとして消す。
  * 呼び出しが 1 つも無ければ、前の値をそのまま返す。
  */

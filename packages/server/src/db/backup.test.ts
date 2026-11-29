@@ -67,7 +67,7 @@ describe('openDb の控え', () => {
       'mine.db',
     ].sort());
   });
-  it('写しの置き換えに失敗したら、控えの形のファイルも一時ファイルも残さず、マイグレーションを当てない', () => {
+  it('コピーの置き換えに失敗したら、控えの形のファイルも一時ファイルも残さず、マイグレーションを当てない', () => {
     const file = path.join(tmp, 'hangar.db');
     seedAt(file, LATEST - 1);
     const dir = path.join(tmp, 'backups', 'db');

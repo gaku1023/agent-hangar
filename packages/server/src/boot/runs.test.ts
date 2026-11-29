@@ -12,12 +12,12 @@ import { bootHome, type HomeParts } from './home.ts';
 import { bootRuns, panesOf, tmuxOf, type RunsParts } from './runs.ts';
 
 /**
- * セッションを起こして見張る持ち場の組み立て（boot/runs.ts）だけを起こして確かめる。
- * 待ち受けは起こさず、決まったポート番号を渡す。tmux には触らない（start を呼ばない）。
- * 手元の本物の claude を起こさないよう、claude は無いパスか偽のコマンドに向ける。
+ * セッションを起動して監視する持ち場の組み立て（boot/runs.ts）だけを起動して確かめる。
+ * 待ち受けは起動せず、決まったポート番号を渡す。tmux には触らない（start を呼ばない）。
+ * この PC の本物の claude を起動しないよう、claude は無いパスか偽のコマンドに向ける。
  */
 
-/** 見本の登録の pid は実在しない。Windows の既定は動いていない pid の登録を読まないので、試験では全部読ませる。 */
+/** サンプルの登録の pid は実在しない。Windows の既定は動いていない pid の登録を読まないので、試験では全部読ませる。 */
 const ALL_ALIVE = (): boolean => false;
 const PORT = 45_678;
 
@@ -80,7 +80,7 @@ const script = () => fs.readFileSync(path.join(home, 'shell', 'claude.zsh'), 'ut
 const savedCompat = () => JSON.parse(fs.readFileSync(path.join(home, 'compat.json'), 'utf8')) as { localVersion: unknown; entries: { value: string }[] };
 
 describe('言語', () => {
-  it('起動の管理は、置き場が作った言語の関数を受け取る', () => {
+  it('起動の管理は、保存先が作った言語の関数を受け取る', () => {
     // tmux に触らずに見るため、渡した依存をのぞく。
     // 言語が en のとき Claude に渡す指示とシェルタブの名前が英語になることは、tmux の上の試験（runs/manager.test.ts）が見ている。
     const b = boot();
@@ -100,7 +100,7 @@ describe('言語', () => {
   });
 });
 
-describe('手元の claude と包み', () => {
+describe('この PC の claude と包み', () => {
   // 包みは zsh のもので、Windows では作らない。
   posixIt('組んだ時点で、待ち受けているポートを埋めた包みの本体を書く', () => {
     boot();
@@ -134,7 +134,7 @@ describe('手元の claude と包み', () => {
   }, 15_000);
 
   // 偽の claude は sh の case で引数を見るので、Windows では飛ばす。
-  posixIt('前の記録と手元の claude の版が違えば、読んだ版で記録を空にし、その版を compat.json に残す', async () => {
+  posixIt('前の記録とこの PC の claude の版が違えば、読んだ版で記録を空にし、その版を compat.json に残す', async () => {
     fs.writeFileSync(path.join(home, 'compat.json'), JSON.stringify({
       version: 1, localVersion: '1.0.0',
       entries: [{ contract: 'transcript', value: 'type=old', version: '1.0.0', count: 3, firstSeenAt: 1, lastSeenAt: 1 }],
@@ -155,7 +155,7 @@ describe('手元の claude と包み', () => {
       version: 1, localVersion: '1.0.0',
       entries: [{ contract: 'transcript', value: 'type=old', version: '1.0.0', count: 3, firstSeenAt: 1, lastSeenAt: 1 }],
     }));
-    // --help が先に終わり、そのずれを記録した後で --version が届いて記録を空にする順にする。
+    // --help が先に終わり、そのずれを記録した後で --version が到着して記録を空にする順にする。
     process.env.HANGAR_CLAUDE_BIN = writeFakeTool(path.join(home, 'bin'), 'claude', {
       sh: 'case "$1" in --version) sleep 1; echo "9.9.9 (Claude Code)" ;; --help) printf "Usage: claude\\n\\nCommands:\\n  agents [options]  Manage background agents\\n  newcmd            Something new\\n" ;; esac',
       cmd: '',
@@ -172,27 +172,27 @@ describe('手元の claude と包み', () => {
   }, 15_000);
 
   // 偽の claude は sh の case で引数を見るので、Windows では飛ばす。
-  posixIt('設定の claudePath が空でも、準備の確かめの手元の版は互換の一覧と同じ引き方（環境変数）で読む', async () => {
+  posixIt('設定の claudePath が空でも、準備の確かめのこの PC の版は互換の一覧と同じ引き方（環境変数）で読む', async () => {
     fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify({ claudePath: null }));
     process.env.HANGAR_CLAUDE_BIN = writeFakeTool(path.join(home, 'bin'), 'claude', { sh: 'case "$1" in --version) echo "9.9.9 (Claude Code)" ;; esac', cmd: '' });
     const b = boot();
-    // 設定の claudePath は、置き場を用意するときに探して書き戻される。ここでは空のままにして、引き方の違いだけを見る。
+    // 設定の claudePath は、保存先を用意するときに探して書き戻される。ここでは空のままにして、引き方の違いだけを見る。
     b.h.settings.current = { ...b.h.settings.current, claudePath: null };
     const ready = await b.r.readiness();
     const compat = await b.r.compat();
-    // 道具の行は設定の claudePath を見るので空のまま。互換の要約だけがサーバの引き方に従う。
+    // ツールの行は設定の claudePath を見るので空のまま。互換の要約だけがサーバの引き方に従う。
     expect(ready.tools.claude.path).toBeNull();
     expect(compat.localVersion).toBe('9.9.9');
     expect(ready.compat.localVersion).toBe(compat.localVersion);
   }, 15_000);
 
-  it('試験の準備は claude を無いパスに向け、手元の本物の claude を起こさない', async () => {
+  it('試験の準備は claude を無いパスに向け、この PC の本物の claude を起動しない', async () => {
     const b = boot();
     expect(b.r.claudeBin()).toBe(path.join(home, 'no-claude'));
     expect((await b.r.compat()).localVersion).toBeNull();
   });
 
-  it('claude のパスが普通のファイルの下を指しても（ENOTDIR）、落ちずに、互換の一覧は手元の版を null で返す', async () => {
+  it('claude のパスが普通のファイルの下を指しても（ENOTDIR）、落ちずに、互換の一覧はこの PC の版を null で返す', async () => {
     const plain = path.join(home, 'plain');
     fs.writeFileSync(plain, 'not a directory\n');
     process.env.HANGAR_CLAUDE_BIN = path.join(plain, 'claude');
@@ -205,7 +205,7 @@ describe('手元の claude と包み', () => {
   }, 15_000);
 
   // 偽の claude は sh の case と sleep を使うので、Windows では飛ばす。
-  posixIt('claude のパスを変えた後に、前のパスの遅い読み取りが届いても、包みと手元の版は新しいパスのまま', async () => {
+  posixIt('claude のパスを変えた後に、前のパスの遅い読み取りが到着しても、包みとこの PC の版は新しいパスのまま', async () => {
     const slow = writeFakeTool(path.join(home, 'slow'), 'claude', {
       sh: 'case "$1" in --version) sleep 2; echo "1.0.0 (Claude Code)" ;; --help) sleep 2; printf "Commands:\\n  oldcmd  Old\\n" ;; esac',
       cmd: '',
@@ -231,7 +231,7 @@ describe('手元の claude と包み', () => {
     expect((await b.r.compat()).localVersion).toBe('9.9.9');
   }, 20_000);
 
-  posixIt('閉じた後に届いた裏の読み取りは、消えた置き場に書かない', async () => {
+  posixIt('閉じた後に到着した裏の読み取りは、消えた保存先に書かない', async () => {
     const b = boot();
     b.close();
     const before = script();
@@ -243,7 +243,7 @@ describe('手元の claude と包み', () => {
 
 describe('run とアカウントと使用量', () => {
   it('hangar の外で実行中のセッションは、実行中の一覧を引いて見分ける', () => {
-    // 見本の登録ファイルが alpha を実行中にしている。
+    // サンプルの登録ファイルが alpha を実行中にしている。
     const b = boot();
     expect(b.d.live.current()).toEqual([]);
     b.d.live.start();
@@ -252,7 +252,7 @@ describe('run とアカウントと使用量', () => {
     expect(b.r.runs.listAlive()).toEqual({ runs: [], tabs: [] });
   });
 
-  it('同じファイルの編集の見張りを組む。実行中が 2 本に満たなければ写しは空のまま', () => {
+  it('同じファイルの編集の監視を組む。実行中が 2 本に満たなければコピーは空のまま', () => {
     const b = boot();
     b.d.live.start();
     b.r.primeLive();
@@ -268,8 +268,8 @@ describe('run とアカウントと使用量', () => {
   });
 
   // 認証は画面がアカウントを読むとき（GET /api/accounts）にしか読まれていなかった。
-  // 画面を開かずにスマホから起こした会話は、最初のアカウントの認証が分からないまま --remote-control を付けずに起きた。
-  posixIt('組んだときに、最初のアカウントの認証を裏で読んでおく（画面を開かずに起こしても --remote-control の判定に使える）', async () => {
+  // 画面を開かずにスマホから起動した会話は、最初のアカウントの認証が分からないまま --remote-control を付けずに起きた。
+  posixIt('組んだときに、最初のアカウントの認証を裏で読んでおく（画面を開かずに起動しても --remote-control の判定に使える）', async () => {
     process.env.HANGAR_CLAUDE_BIN = writeFakeTool(path.join(home, 'bin'), 'claude', {
       sh: 'if [ "$1" = auth ]; then echo \'{"loggedIn":true,"email":"user@example.com","subscriptionType":"max"}\'; fi',
       cmd: '',

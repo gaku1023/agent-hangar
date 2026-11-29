@@ -3,7 +3,7 @@ import { codexInputEmptyFromCapture, inputEmptyFor } from './inputBox.ts';
 import { CODEX_APPROVAL, CODEX_EMPTY_AFTER_TURNS, CODEX_MULTILINE, CODEX_PASTED, CODEX_TYPED, CODEX_WORKING } from './inputBox.codex.fixtures.ts';
 import { WIN_EMPTY_AFTER_TURN, WIN_DRAFT } from './inputBox.fixtures.ts';
 
-describe('codexInputEmptyFromCapture（実機の codex の capture-pane -pe の見本）', () => {
+describe('codexInputEmptyFromCapture（実機の codex の capture-pane -pe のサンプル）', () => {
   it('薄字の案内だけの入力欄は空。上に残る直前の入力（› の行）は数えない', () => {
     expect(CODEX_EMPTY_AFTER_TURNS.split('\n').filter((l) => l.includes('›')).length).toBeGreaterThan(1);
     expect(codexInputEmptyFromCapture(CODEX_EMPTY_AFTER_TURNS)).toBe(true);

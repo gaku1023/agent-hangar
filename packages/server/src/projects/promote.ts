@@ -42,7 +42,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * 実体がクイックセッションの下に無ければ、外のファイルを動かさないために断る。
  */
 function resolveScratchDir(home: string, from: string): { real: string } | { reason: Message } {
-  // 置き場は 2 つある（quick-sessions と前の scratch）。cwd がどちらの綴りの下にあるかで、実体を比べる置き場を決める。
+  // ディレクトリは 2 つある（quick-sessions と前の scratch）。cwd がどちらの綴りの下にあるかで、実体を比べるディレクトリを決める。
   const root = [quickSessionsRoot(home), legacyScratchRoot(home)].find((r) => isStrictlyUnder(path.resolve(from), path.resolve(r))) ?? quickSessionsRoot(home);
   let realRoot: string;
   let real: string;

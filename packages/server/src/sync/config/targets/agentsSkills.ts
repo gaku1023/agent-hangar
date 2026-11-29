@@ -16,7 +16,7 @@ import { anyKindOn, type ConfigTarget } from './types.ts';
 
 /**
  * 共通の skills（`~/.agents/skills`、Codex と opencode が読む）。中身全部を `agents-skills:<相対>` で運ぶ。
- * 除外の決まり（node_modules、.git などの名前、同期自身の写し、1 MiB 超、リンク）は Claude の skills と同じ。
+ * 除外の決まり（node_modules、.git などの名前、同期自身のコピー、1 MiB 超、リンク）は Claude の skills と同じ。
  * 古い版は運ばない項目なので別の対象にしてある（古い版の束を受けても消去に見えない）。
  * 書き戻しは Claude と同じ作法（先の元の中身を控える、途中で失敗したら戻す）で、控えは `backups/agents-skills-config/<時刻>/`。
  * 控えを取れなければ書かない。CLI と Rust 側への接続は S11。
@@ -29,7 +29,7 @@ const EXCLUDE_DIRS = new Set(['node_modules', '.git', '__pycache__', '.venv', '.
 
 export const agentsSkillsId = (rel: string): string => `${PREFIX}${rel}`;
 
-/** 運ぶ相対パスか。Claude の skills と同じ物差し（安全な相対パス、除外の名前、同期自身の写し）に通す。 */
+/** 運ぶ相対パスか。Claude の skills と同じ物差し（安全な相対パス、除外の名前、同期自身のコピー）に通す。 */
 const carriedRel = (rel: string): boolean => isSafeRelPath(rel) && kindOfRel(`skills/${rel}`) === 'skills';
 
 export const agentsBackupsDir = (home: string): string => path.join(backupsRoot(home), 'agents-skills-config');

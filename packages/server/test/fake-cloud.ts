@@ -105,7 +105,7 @@ export type FakeRow = { seq: number; k: string; op: ChangeOp; updatedAt: number;
 /** 端末をまたいで共有する中身。asDevice で作った別端末のクライアントも同じものを指す。 */
 export type FakeCloudStore = {
   /**
-   * 採った push の行を届いた順に積んだ控え。試験が「何を送ったか」を見るためだけのもので、pull は読まない。
+   * 採った push の行を到着した順に積んだ控え。試験が「何を送ったか」を見るためだけのもので、pull は読まない。
    * 実物の Worker は変更ログを持たない（同期の版 6）。行は rows と同じものを指す。
    */
   changes: FakeRow[];
@@ -164,7 +164,7 @@ export type FakeCloudStore = {
   peerLaunches: Map<string, FakePeerLaunch>;
   /** 結果の行（実物の peer_results）。頼みの ID から、seq の昇順の行へ。 */
   peerResults: Map<string, PeerResultOut[]>;
-  /** 呼び鈴で鳴らした記録。実物は WebSocket の知らせ（{ t: 'peer', kind, id }）を送るので、試験は何を誰に鳴らしたかをここで見る。 */
+  /** 常時接続で通知した記録。実物は WebSocket の知らせ（{ t: 'peer', kind, id }）を送るので、試験は何を誰に通知したかをここで見る。 */
   peerRings: { to: string; kind: PeerBellKind; id: string }[];
   /**
    * 外のできごとの受け箱（実物の event_inboxes）。
@@ -172,8 +172,8 @@ export type FakeCloudStore = {
    */
   inboxes: Map<string, FakeInbox>;
   /**
-   * 預かっている荷物（実物の event_parcels）。
-   * 届いた順。
+   * 保留している荷物（実物の event_parcels）。
+   * 到着した順。
    */
   parcels: FakeParcel[];
   now: () => number;
@@ -199,7 +199,7 @@ export type FakeFeed = { sealed: string; updatedAt: number; epoch: number };
  */
 export type FakePairing = { codeHash: string; createdBy: string; createdAt: number; usedAt: number | null; deviceId: string | null; request: string | null };
 
-/** 券の有効期間（packages/cloud/src/mobile.ts の PAIRING_TTL_MS の写し）。 */
+/** 券の有効期間（packages/cloud/src/mobile.ts の PAIRING_TTL_MS のコピー）。 */
 export const PAIRING_TTL_MS = 5 * 60_000;
 /** 1 回の PUT /phone-keyboxes で置ける数（packages/cloud の MAX_KEYBOXES_PER_PUT と同じ）。 */
 const MAX_PHONE_KEYBOXES_PER_PUT = MAX_KEYBOXES_PER_PUT;
@@ -209,34 +209,34 @@ const ENC = new TextEncoder();
 /**
  * 実物の Worker が持つ大きさの上限である。
  * 原本は `packages/cloud/src/changes.ts` と `packages/cloud/src/files.ts` にあり、
- * `packages/server` はそのパッケージに依存しないので、ここに写しを置く。
+ * `packages/server` はそのパッケージに依存しないので、ここにコピーを置く。
  * 数が実物とずれていないことは `fake-cloud.test.ts` の「上限は実物の Worker と同じ数である」が
  * 原本を読んで縛る。偽物が実物より甘いと、本番でだけ 413 で断られる行と本文ができる。
  * MAX_ROW_BYTES は封じた sealed（base64url）の字数で測る。
  */
 export const MAX_ROW_BYTES = 180 * 1024;
-/** 1 ページ（pull と写し）に載せる sealed の合計の字数の上限。超えた行を入れたところでページを切る。 */
+/** 1 ページ（pull とコピー）に載せる sealed の合計の字数の上限。超えた行を入れたところでページを切る。 */
 export const MAX_PAGE_SEALED_CHARS = 8 * 1024 * 1024;
 export const MAX_BODY_BYTES = 100 * 1024 * 1024;
-/** PUT /m/feed の本文の上限（packages/cloud/src/mobile.ts の MAX_FEED_BODY_BYTES の写し）。 */
+/** PUT /m/feed の本文の上限（packages/cloud/src/mobile.ts の MAX_FEED_BODY_BYTES のコピー）。 */
 export const MAX_FEED_BODY_BYTES = 96 * 1024;
-/** 起動の依頼の本文の上限（packages/cloud/src/mobile.ts の MAX_LAUNCH_BODY_BYTES の写し）。 */
+/** 起動の依頼の本文の上限（packages/cloud/src/mobile.ts の MAX_LAUNCH_BODY_BYTES のコピー）。 */
 export const MAX_LAUNCH_BODY_BYTES = 48 * 1024;
-/** 応答の本文の上限（packages/cloud/src/mobile.ts の MAX_ANSWER_BODY_BYTES の写し）。 */
+/** 応答の本文の上限（packages/cloud/src/mobile.ts の MAX_ANSWER_BODY_BYTES のコピー）。 */
 export const MAX_ANSWER_BODY_BYTES = 16 * 1024;
-/** POST /notices の本文の上限（packages/cloud/src/push.ts の MAX_NOTICE_BODY_BYTES の写し）。 */
+/** POST /notices の本文の上限（packages/cloud/src/push.ts の MAX_NOTICE_BODY_BYTES のコピー）。 */
 export const MAX_NOTICE_BODY_BYTES = 8 * 1024;
-/** 1 回の pull に載せる起動の依頼の数（packages/cloud/src/changes.ts の PULL_LAUNCH_LIMIT の写し）。 */
+/** 1 回の pull に載せる起動の依頼の数（packages/cloud/src/changes.ts の PULL_LAUNCH_LIMIT のコピー）。 */
 export const PULL_LAUNCH_LIMIT = 50;
 
 /**
- * 実物の Worker が端末に求める互換の版の下限（packages/cloud/src/compat.ts の写し）。
- * ずれていないことは fake-cloud.test.ts の「端末に求める下限は実物の Worker の写し」が原本を読んで縛る。
+ * 実物の Worker が端末に求める互換の版の下限（packages/cloud/src/compat.ts のコピー）。
+ * ずれていないことは fake-cloud.test.ts の「端末に求める下限は実物の Worker のコピー」が原本を読んで縛る。
  */
 export const MIN_DEVICE_COMPAT = 9;
 
 /**
- * 実物の Worker が最終確認（devices.last_seen_at）を書き直す間隔（packages/cloud/src/seen.ts の写し）。
+ * 実物の Worker が最終確認（devices.last_seen_at）を書き直す間隔（packages/cloud/src/seen.ts のコピー）。
  * ずれていないことは fake-cloud.test.ts の「上限は実物の Worker と同じ数である」が原本を読んで縛る。
  */
 export const TOUCH_EVERY_MS = 60_000;
@@ -532,7 +532,7 @@ export class FakeWireClient implements WireCloudClient {
     this.guard('pushChanges', changes);
     // 1 行でも形が違えば塊ごと断る。ストアには何も入れない。
     if (!Array.isArray(changes) || changes.length > MAX_PUSH_BATCH || !changes.every(isChange)) throw new CloudError(400, errorBody('invalid body'));
-    // 大きすぎる行は k で名指しして 413 に落とす（Worker と同じく、重複を畳む前に見る）。
+    // 大きすぎる行は k で名指しして 413 に落とす（Worker と同じく、重複をまとめる前に見る）。
     // 名指しは先頭の 1 件だけにする。全部並べると本文が 200 字を超え、CloudError が持てなくなる。
     const oversize = changes.filter((x) => x.sealed.length > MAX_ROW_BYTES);
     if (oversize.length) {
@@ -604,7 +604,7 @@ export class FakeWireClient implements WireCloudClient {
 
   /**
    * PC どうしの頼みの口。実物（packages/cloud/src/peerLaunch.ts）と同じ向きと断り方で、版が足りない Worker は 404 で断る。
-   * 鳴らした呼び鈴は peerRings に残す。
+   * 通知した常時接続は peerRings に残す。
    */
   readonly peerLaunch: PeerLaunchApi = {
     put: async (body) => {
@@ -741,7 +741,7 @@ export class FakeWireClient implements WireCloudClient {
     for (const k of [...this.store.mobileBlobs.keys()]) if (k.startsWith(`${id}/`)) this.store.mobileBlobs.delete(k);
   }
 
-  /** 実物の GET /rows と同じく、rows の写しを k の順に返す。自端末の行も、名簿の印の行も含める。 */
+  /** 実物の GET /rows と同じく、rows のコピーを k の順に返す。自端末の行も、名簿の印の行も含める。 */
   async snapshot(after: string | null, limit: number): Promise<SealedSnapshotResponse> {
     this.guard('snapshot', after, limit);
     const n = clampLimit(limit);
@@ -760,7 +760,7 @@ export class FakeWireClient implements WireCloudClient {
   }
 
   /**
-   * 見出しで届くメタの検査。実物の PUT /files/:key（互換の版 9）と同じところで同じ 400 を出す。
+   * 見出しで到着するメタの検査。実物の PUT /files/:key（互換の版 9）と同じところで同じ 400 を出す。
    * パス、平文の SHA-256、mtime は封じたメタの中にあり、Worker も偽物も開けない。
    */
   private checkMeta(meta: SealedFileIn): void {
@@ -793,7 +793,7 @@ export class FakeWireClient implements WireCloudClient {
     for await (const c of body) {
       const b = Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array);
       total += b.length;
-      // 上限を超えたら、抱えていた分を放して断る。Worker も読み取りを畳んで何も残さない。
+      // 上限を超えたら、保持していた分を放して断る。Worker も読み取りを終了して何も残さない。
       if (total > MAX_BODY_BYTES) {
         chunks = [];
         throw new CloudError(413, errorBody('too large'));
@@ -852,7 +852,7 @@ export class FakeWireClient implements WireCloudClient {
 
   /**
    * DELETE /inboxes/:id。
-   * 自分の受け箱だけを、預かっている荷物ごと消す。
+   * 自分の受け箱だけを、保留している荷物ごと消す。
    * ほかの PC の分と無い ID は、実物は 404 で、HttpCloudClient はそれを成功として返す。
    */
   async deleteInbox(inboxId: string): Promise<void> {
@@ -893,10 +893,10 @@ export class FakeWireClient implements WireCloudClient {
   }
 
   /**
-   * 外から webhook が届いた真似（試験の口で、WireCloudClient には無い）。
+   * 外から webhook を受信した真似（試験の口で、WireCloudClient には無い）。
    * 受け箱が無ければ false（実物は 404）。
    * EVENT_INBOX_PENDING_MAX を越えたら荷物を置かず dropped を 1 増やす。
-   * 置いたら、宛先の PC に呼び鈴（kind は event、id は受け箱の ID）を鳴らした記録を残す。
+   * 置いたら、宛先の PC に常時接続（kind は event、id は受け箱の ID）を通知した記録を残す。
    */
   postParcel(inboxId: string, sealed: string): boolean {
     const inbox = this.store.inboxes.get(inboxId);
@@ -1137,7 +1137,7 @@ type FakeCloudOptions = FakeWireOptions & {
 
 /**
  * 開いた形で話す偽物。偽の Worker（FakeWireClient）を本物と同じ SealedCloudClient で包む。
- * 行は封じてから偽の Worker に届くので、ストアには封じた形だけが残る。
+ * 行は封じてから偽の Worker に到着するので、ストアには封じた形だけが残る。
  * 偽の Worker の取っ手（offline、workerCompat、calls など）はそのまま見せる。
  * 何を送ったかを開いた形で見るときは opened() を使う。
  */
@@ -1183,7 +1183,7 @@ export class FakeCloudClient implements CloudClient {
   get usageBody(): CloudUsageBody { return this.wire.usageBody; }
   set usageBody(v: CloudUsageBody) { this.wire.usageBody = v; }
 
-  /** 採った行の控えを、この端末の鍵で開いて届いた順に返す。開けない行は入れない。 */
+  /** 採った行の控えを、この端末の鍵で開いて到着した順に返す。開けない行は入れない。 */
   async opened(): Promise<ChangeOut[]> {
     const ring = await this.keyring;
     const out = await Promise.all(this.wire.changes.map((r) => openSealedRow(ring, toOut(r))));
@@ -1200,7 +1200,7 @@ export class FakeCloudClient implements CloudClient {
     return (await blobKeyFor((await this.keyring).current().index, this.deviceId, 'transcript', origin, `opencode/${sessionId}.json`))!;
   }
 
-  /** この端末が今の世代で上げる Codex の本文（rollout）の R2 の鍵名。鍵名は thread の UUID だけで決まり、置き場と名前に依らない。 */
+  /** この端末が今の世代で上げる Codex の本文（rollout）の R2 の鍵名。鍵名は thread の UUID だけで決まり、ディレクトリと名前に依らない。 */
   async codexKey(threadId: string, origin = this.deviceId): Promise<string> {
     return (await blobKeyFor((await this.keyring).current().index, this.deviceId, 'transcript', origin, `codex/archived_sessions/rollout-2026-01-01T00-00-00-${threadId}.jsonl`))!;
   }
@@ -1293,10 +1293,10 @@ export type SeedPc = { id: string; name: string; os?: string; keyPair: KeyPairRa
 export type SeededCloud = { wire: FakeWireClient; roster: Roster; configs: Record<string, CloudConfig> };
 
 /**
- * 参加を済ませた状態の偽のクラウドを作る（参加の口は Task 14 で入るので、それまでの試験の道具）。
+ * 参加を済ませた状態の偽のクラウドを作る（参加の口は Task 14 で入るので、それまでの試験のツール）。
  * PC ごとに devices の行を置き、名簿（名前と OS と公開鍵）を今の世代の `/roster` の鍵で封じて置き、
  * 各 PC 宛ての keybox（世代鍵の一覧）をその PC の公開鍵で封じて置く。
- * 名簿と keybox は Worker の口（PUT /roster と keybox の置き場）を通すので、印の行も進む。
+ * 名簿と keybox は Worker の口（PUT /roster と keybox のディレクトリ）を通すので、印の行も進む。
  */
 export async function seedCloud(
   pcs: SeedPc[],

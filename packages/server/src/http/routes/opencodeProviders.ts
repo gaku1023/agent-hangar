@@ -23,7 +23,7 @@ const REASON: Record<OpencodeProvidersErrorCode, MessageKey> = {
 
 /**
  * 設定の「連携 › opencode › プロバイダー」の経路（docs/design.md「opencode のプロバイダー」）。
- * どれも serve を起こすことがあるので、設定で opencode を有効にしていなければ 409 で断る。
+ * どれも serve を起動することがあるので、設定で opencode を有効にしていなければ 409 で断る。
  * API キーは本文で受けて口に渡すだけで、応答に載せない。口が投げた文に API キーが混ざっていたら伏せてから返す。
  */
 export function opencodeProviderRoutes(api: Hono, deps: OpencodeProviderRouteDeps): void {

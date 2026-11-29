@@ -97,9 +97,9 @@ export type OpencodeShareForOptions = {
   home: string;
   /** 祖先をたどる上限（ホーム）。 */
   homeDir: string;
-  /** Claude のいまのアカウントの置き場（CLAUDE_CONFIG_DIR。無ければ ~/.claude）。 */
+  /** Claude のいまのアカウントのディレクトリ（CLAUDE_CONFIG_DIR。無ければ ~/.claude）。 */
   claudeDir: string;
-  /** その置き場の .claude.json（claudeJsonFor で決める）。 */
+  /** そのディレクトリの .claude.json（claudeJsonFor で決める）。 */
   claudeJsonPath: string;
   env: NodeJS.ProcessEnv;
   /** 設定の opencodeShareOf の値。 */

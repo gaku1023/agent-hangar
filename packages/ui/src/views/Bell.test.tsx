@@ -120,7 +120,7 @@ describe('NoticeList：知らせの行', () => {
     const onAct = vi.fn();
     render(<LanguageRoot language="ja"><ActionRoot onAction={vi.fn()}><NoticeList rows={[row({ investigate: { op: 'sync', message: '401' } })]} onAct={onAct} /></ActionRoot></LanguageRoot>);
     const button = screen.getByRole('button', { name: 'エージェントで調査…' });
-    expect(button).toHaveAttribute('title', 'エラーの内容を入れた新しいセッションのダイアログを開きます。');
+    expect(button).toHaveAttribute('title', 'エラーの内容を入力した状態で、新しいセッションのダイアログを開きます。');
     fireEvent.click(button);
     expect(onAct).toHaveBeenCalledWith(expect.objectContaining({ key: row().key }), { type: 'investigate.open', op: 'sync', message: '401' });
   });

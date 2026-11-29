@@ -84,7 +84,7 @@ export type OrchestratorPillarProps = {
   speak: SpeakPlan;
   /** 机の音声の状態。補助が使えるとき（available）だけ丸が VoicePill になる。 */
   voice?: import('@agent-hangar/shared').VoiceStateDto | null;
-  /** 見張りの状態（パネルのメニュー）。stopped は止まった理由で、止まっていれば停止の代わりに再開を出す。switching の間は操作を押せない。 */
+  /** 監視の状態（パネルのメニュー）。stopped は止まった理由で、止まっていれば停止の代わりに再開を出す。switching の間は操作を押せない。 */
   keeper: { stopped: null | 'user' | 'failures'; switching: boolean };
   /** 文脈の量（パネルの上端の棒）。ratio は棒の幅（0〜1）、over は自動の切り替えの閾値を超えたか、label はラベル。量が分からなければ null。 */
   context: { ratio: number; over: boolean; label: string } | null;
@@ -93,7 +93,7 @@ export type OrchestratorPillarProps = {
 /** 棒の右端の量。閾値が棒の 3/4 の位置に来るようにする。 */
 const CONTEXT_FULL = (ORCHESTRATOR_CONTEXT_LIMIT * 4) / 3;
 
-/** 見張りの状態を、メニューと棒の値にする（純粋）。 */
+/** 監視の状態を、メニューと棒の値にする（純粋）。 */
 export function keeperView(k: OrchestratorStateDto | null, t: Translate): Pick<OrchestratorPillarProps, 'keeper' | 'context'> {
   const tokens = k?.contextTokens;
   return {

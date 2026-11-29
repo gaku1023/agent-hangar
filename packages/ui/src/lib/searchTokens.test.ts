@@ -23,7 +23,7 @@ describe('parseQuery', () => {
     expect(parseQuery('is:waiting is:permission').filter).toEqual({ live: 'waiting', stop: 'permission' });
   });
   // 状態が無いものは Active と呼ぶので none は無い。習慣で打った is:none は黙って捨てず、読めないトークンとして知らせる。
-  it('is:none は条件として読まず、語に残して badTokens が拾う', () => {
+  it('is:none は条件として読まず、語に残して badTokens が検出する', () => {
     expect(parseQuery('is:none 動画')).toEqual({ text: 'is:none 動画', filter: {} });
     expect(badTokens('is:none 動画')).toEqual(['is:none']);
   });
@@ -48,7 +48,7 @@ describe('parseQuery', () => {
     expect(parseQuery('since:3651d').filter).toEqual({});
   });
   // 黙って捨てると、絞り込みが効いたように見えて実は全件を見ていることになる。
-  it('読めないトークンは捨てずに検索語に残し、badTokens が拾う', () => {
+  it('読めないトークンは捨てずに検索語に残し、badTokens が検出する', () => {
     const q = 'is:pasued since:7 since:0d project:nope file: 動画';
     expect(parseQuery(q, projects)).toEqual({ text: 'is:pasued since:7 since:0d project:nope file: 動画', filter: {} });
     expect(badTokens(q, projects)).toEqual(['is:pasued', 'since:7', 'since:0d', 'project:nope', 'file:']);

@@ -7,7 +7,7 @@ import { openDb } from './open.ts';
 
 /**
  * 版 27 は、session_states に restored_at（明示の復元の時刻）を足す。
- * 削除の印は明示の復元でしか外れない。印の無い行が後勝ちで届いても、restored_at が印より新しくなければ印を保つ（sync/apply.ts）。
+ * 削除の印は明示の復元でしか外れない。印の無い行が後勝ちで到着しても、restored_at が印より新しくなければ印を保つ（sync/apply.ts）。
  * 列を足すだけで、既存の行は null（復元したことが無い）になる。
  */
 const BEFORE = 26;

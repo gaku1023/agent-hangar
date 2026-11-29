@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, candidateDaysLeft, CANDIDATE_EXPIRE_DAYS, isReturnOn, isReturnTime, localDate, localTime, overdueDays, returnAtIso, returnAtMs, STATE_NOTE_MAX } from './sessionState.ts';
 
-/** 手元の暦の時刻。試験を走らせる機械のタイムゾーンによらず、同じ日付になる。 */
+/** ローカルの暦の時刻。試験を走らせる機械のタイムゾーンによらず、同じ日付になる。 */
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 
 describe('isReturnOn', () => {
@@ -15,7 +15,7 @@ describe('isReturnOn', () => {
 });
 
 describe('localDate', () => {
-  it('手元の暦の日付を返す。夜中の 0 時の前後で日が変わる', () => {
+  it('ローカルの暦の日付を返す。夜中の 0 時の前後で日が変わる', () => {
     expect(localDate(at(2026, 10, 1, 23, 59))).toBe('2026-10-01');
     expect(localDate(at(2026, 10, 2, 0, 0))).toBe('2026-10-02');
     expect(localDate(at(2026, 1, 5))).toBe('2026-01-05');
@@ -45,7 +45,7 @@ describe('overdueDays', () => {
     expect(overdueDays('2026-10-02', now)).toBeNull();
   });
   it('夏時間のある地域でも、日の数え方が 1 日ずれない', () => {
-    // 手元の暦の日付どうしを UTC の 0 時に置いて引くので、23 時間や 25 時間の日があっても割り切れる。
+    // ローカルの暦の日付どうしを UTC の 0 時に置いて引くので、23 時間や 25 時間の日があっても割り切れる。
     expect(overdueDays('2026-01-01', at(2026, 7, 1))).toBe(181);
   });
   it('形の違う日付は先の日と同じに扱う（今日戻るに出さない）', () => {
@@ -64,14 +64,14 @@ describe('isReturnTime', () => {
 });
 
 describe('localTime', () => {
-  it('手元の時刻を HH:MM で返す', () => {
+  it('ローカルの時刻を HH:MM で返す', () => {
     expect(localTime(at(2026, 10, 5, 9, 5))).toBe('09:05');
     expect(localTime(at(2026, 10, 5, 23, 59))).toBe('23:59');
   });
 });
 
 describe('returnAtMs', () => {
-  it('戻る日と時刻を、手元の時刻として読む', () => {
+  it('戻る日と時刻を、ローカルの時刻として読む', () => {
     expect(returnAtMs('2026-10-05', '13:30')).toBe(at(2026, 10, 5, 13, 30));
     expect(returnAtMs('2026-10-05', '00:00')).toBe(at(2026, 10, 5, 0, 0));
   });
@@ -82,7 +82,7 @@ describe('returnAtMs', () => {
 });
 
 describe('returnAtIso', () => {
-  it('手元のオフセットを付けて、どのゾーンで読んだかを残す', () => {
+  it('ローカルのオフセットを付けて、どのゾーンで読んだかを残す', () => {
     const iso = returnAtIso('2026-10-05', '13:30')!;
     expect(iso).toMatch(/^2026-10-05T13:30[+-]\d{2}:\d{2}$/);
     // 付けたオフセットで読み直すと、同じ時点になる。
@@ -101,7 +101,7 @@ describe('candidateDaysLeft', () => {
     expect(candidateDaysLeft(at, at + CANDIDATE_EXPIRE_DAYS * 86_400_000)).toBe(0);
   });
   it('画面の時計が提案の時刻より古くても、期限の日数を超えない（0.6.0-rc.1 の VM、B83）', () => {
-    // 画面の now は 30 秒ごとに進むので、届いたばかりの提案の時刻より手前のことがある。
+    // 画面の now は 30 秒ごとに進むので、到着したばかりの提案の時刻より手前のことがある。
     expect(candidateDaysLeft(at, at - 20_000)).toBe(CANDIDATE_EXPIRE_DAYS);
   });
 });

@@ -24,8 +24,8 @@ export const terminalJa: AreaDictionary<typeof terminalKeys> = {
   'terminal.split.width': '左右の幅',
   'terminal.split.valueText': '左 {percent}%',
   'terminal.off.then': '{first}{next}',
-  'terminal.peer.queued': '{devices} から {n} 件を預かっています。止まったら渡します',
+  'terminal.peer.queued': '{devices} から {n} 件を保留しています。作業が終了したら送信します',
   'terminal.peer.delivered': '{device} から送信しました',
-  'terminal.peer.rush': '中断して渡す',
-  'terminal.peer.rushing': '中断して渡しています',
+  'terminal.peer.rush': '中断して送信',
+  'terminal.peer.rushing': '中断して送信しています',
 };

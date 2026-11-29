@@ -41,7 +41,7 @@ describe('opencode の会話の意図', () => {
     expect(card.querySelector('.nc-intent-none')).toBeNull();
   });
 
-  it('本文がまだ届いていなければ、会話の最初の依頼（firstPrompt）を「初期プロンプト」で出す', () => {
+  it('本文がまだ到着していなければ、会話の最初の依頼（firstPrompt）を「初期プロンプト」で出す', () => {
     const { card } = mount(oc({ events: [], firstPrompt: 'README を英訳して' }));
     expect(card.querySelector('.nc-request-label')?.textContent).toBe('初期プロンプト');
     expect(card.querySelector('.nc-request-text')?.textContent).toBe('README を英訳して');
@@ -73,7 +73,7 @@ describe('opencode の会話の許可と質問', () => {
     expect(card.querySelectorAll('button')).toHaveLength(0);
   });
 
-  it('中身が届いていない許可は「許可を待っています」だけを見出しにする', () => {
+  it('中身が到着していない許可は「許可を待っています」だけを見出しにする', () => {
     const { card } = mount(oc({ live: 'waiting', reason: 'permission', permission: null }));
     expect(card.querySelector('.nc-stop-head')?.textContent).toBe('許可を待っています');
   });
@@ -102,7 +102,7 @@ describe('opencode の会話の使用量', () => {
     expect([...card.querySelectorAll('.nc-usage-chip')].map((c) => c.textContent)).toEqual(['13.6k トークン', '$0.00', 'lmstudio/qwen3.8-27b']);
   });
 
-  it('届いていない値のラベルは出さず、何も無ければ欄ごと出さない', () => {
+  it('到着していない値のラベルは出さず、何も無ければ欄ごと出さない', () => {
     expect([...mount(oc({ usage: { contextPercent: null, contextTokens: null, costUsd: null, model: 'opencode/glm-5.3-flash-free' } })).card.querySelectorAll('.nc-usage-chip')].map((c) => c.textContent)).toEqual(['opencode/glm-5.3-flash-free']);
     expect(mount(oc({ usage: { contextPercent: null, contextTokens: null, costUsd: null, model: null } })).card.querySelector('.nc-usage')).toBeNull();
   });

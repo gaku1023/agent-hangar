@@ -18,7 +18,7 @@ const requireFromHere = createRequire(import.meta.url);
  * - 入力の文の頭で振る舞いを変える（B4）。`ask:command`、`ask:file`、`ask:perm`、`ask:input`、`ask:input3`（問い 3 つ）、`ask:mcp` は（末尾に `:noresolve` で応答に resolved を返さない、`:preempt` で先に別の接続が解く）、承認や質問の要求を購読した接続へ送り、
  *   status を waitingOnApproval か waitingOnUserInput にして待つ（実物の TUI の代わりに、どれかの接続が id つきの応答を返すと、serverRequest/resolved を全接続へ流し、status を戻して完了する）。
  *   `hang` は完了しない。`thread/read` は status を返す。`__resolve` を呼ぶ代わりに、接続は応答（{id, result}）を返すだけでよい。
- * - SIGTERM で止まる。`fakeGrandchild` の指定があれば、孫（長く眠る子）を 1 つ起こす（止め方の試験用）。
+ * - SIGTERM で止まる。`fakeGrandchild` の指定があれば、孫（長く眠る子）を 1 つ生成する（止め方の試験用）。
  * `--version` は `codex-cli <version>` を出して 0 で終わる。`login status` は loggedIn なら 0、でなければ 1（実物と同じく標準エラーへ文を出す）。
  * 起動のたびに、argv と環境変数のキーを logFile に 1 行 1 件の JSON で足す（環境の漏れを試験で見る）。
  */
@@ -27,15 +27,15 @@ export type FakeCodexOptions = {
   loggedIn?: boolean;
   /** `login status` が終わらない（時間切れの試験用）。 */
   loginHang?: boolean;
-  /** 起動の記録の置き場。 */
+  /** 起動の記録のディレクトリ。 */
   logFile?: string;
-  /** app-server が起動時に孫を 1 つ起こし、その pid をこのファイルに書く。 */
+  /** app-server が起動時に孫を 1 つ生成し、その pid をこのファイルに書く。 */
   grandchildPidFile?: string;
   /** SIGTERM を無視する（SIGKILL までの猶予の試験用）。 */
   ignoreSigterm?: boolean;
   /** 起動の直後に落ちる（標準エラーへ書いて 1 で終わる）。 */
   crashOnStart?: boolean;
-  /** 受けた要求（method と params）を 1 行 1 件の JSON で足す置き場。`{ ev: 'rpc', method, params }`、通知を送ったときは `{ ev: 'note', method }`。 */
+  /** 受けた要求（method と params）を 1 行 1 件の JSON で足すディレクトリ。`{ ev: 'rpc', method, params }`、通知を送ったときは `{ ev: 'note', method }`。 */
   rpcLogFile?: string;
   /** mcpServerStatus/list が hangar を connected と答えるまでの問い合わせの回数（既定 0）。'failed' なら failed と答える。 */
   mcpPendingPolls?: number | 'failed';

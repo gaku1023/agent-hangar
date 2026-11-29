@@ -7,11 +7,11 @@ import { agentOfSyncPath, AGENT_SYNC } from './agentSync.ts';
 export { opencodeSyncPath, transcriptLedgerKey } from './agentSync.ts';
 
 /**
- * 手元の台帳（file_sync）と、上げるのを諦めた控え（sync_state の `skipped:`）の鍵。
+ * ローカルの台帳（file_sync）と、上げるのを諦めた控え（sync_state の `skipped:`）の鍵。
  * この PC の DB の中だけで使い、Worker と R2 には出さない。
  * R2 の鍵名は e2e/names.ts の blobKey 系（HMAC）で、世代ごとに変わるので台帳の鍵には使えない。
  * 形は版 8 までの R2 の鍵名と同じにしてある。
- * 引き継ぎ（sync/takeover.ts）、再開の写し（sync/copy.ts）、削除（sessions/trash.ts）が、台帳をこの形で引くからである。
+ * 引き継ぎ（sync/takeover.ts）、再開のコピー（sync/copy.ts）、削除（sessions/trash.ts）が、台帳をこの形で引くからである。
  */
 
 /** 本文の台帳の鍵を、エージェントの種類ごとに求める（AGENT_SYNC[provider].ledgerKey）。Claude の鍵は 1 字も変えない。 */
@@ -20,7 +20,7 @@ export function ledgerKeyFor(provider: AgentKind, deviceId: string, sessionId: s
 }
 
 /**
- * 写しの相対パス（`projects/<フォルダ>/` の下か、専用の形の `opencode/<会話>.json`）から、台帳の鍵を求める。形が違えば null。
+ * コピーの相対パス（`projects/<フォルダ>/` の下か、専用の形の `opencode/<会話>.json`）から、台帳の鍵を求める。形が違えば null。
  * 上げる側の ledgerKeyFor と同じ鍵になる（Claude は `<uuid>.jsonl` が `<uuid>.jsonl.gz` に、サブエージェントはその下に）。
  */
 export function ledgerKeyOfPath(deviceId: string, rel: string): string | null {

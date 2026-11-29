@@ -5,7 +5,7 @@ const DAY_MS = 86_400_000;
 
 /**
  * 会話の件数の集計（SessionCountsDto）。
- * 画面が手元の全件（SessionDto）から数えていた値と同じになるよう、一覧の DTO（db/queries.ts の listSessions）と同じ読み方をする。
+ * 画面がローカルの全件（SessionDto）から数えていた値と同じになるよう、一覧の DTO（db/queries.ts の listSessions）と同じ読み方をする。
  * - 会話は消していないもの（deleted_at が null）。
  * - 状態は消していない session_states の行で、行が無いか status が null なら Active。
  * - 提案は states.ts の visibleCandidate と同じく、状態が無く、提案の時刻、状態、出どころがそろうもの。

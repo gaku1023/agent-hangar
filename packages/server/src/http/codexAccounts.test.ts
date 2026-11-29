@@ -122,7 +122,7 @@ describe('Codex のアカウントの口と DTO', () => {
     expect(added.status).toBe(201);
     const w = added.json.codex?.accounts.find((a) => a.name === 'Work');
     expect(w?.dir).toBe(path.join(userHome, '.codex-2'));
-    // 置き場を作って、最初の置き場の項目へリンクが張られる。
+    // ディレクトリを作って、最初のディレクトリの項目へリンクが張られる。
     expect(fs.lstatSync(path.join(w!.dir, 'skills')).isSymbolicLink()).toBe(true);
     const sentBefore = sent.length;
     expect((await call('PUT', '/codex/accounts/current', { id: w!.id })).json.codex?.currentId).toBe(w!.id);
@@ -155,7 +155,7 @@ describe('Codex のアカウントの口と DTO', () => {
     expect(cancelled.json.codex?.accounts.find((a) => a.id === w.id)?.login).toBeUndefined();
   });
 
-  it('Codex の 2 つ目のアカウントで起こした会話は sessions に載り、メインへ付け替えたら外れる（無ければメインと読む）', async () => {
+  it('Codex の 2 つ目のアカウントで起動した会話は sessions に載り、メインへ付け替えたら外れる（無ければメインと読む）', async () => {
     const w = (await call('POST', '/codex/accounts', { name: 'Work' })).json.codex!.accounts.find((a) => a.name === 'Work')!;
     db.prepare("insert into sessions (id, provider, provider_session_id, cwd, home_device, origin_device, updated_at) values ('s-cx','codex','t1','/w','d','d',1)").run();
     const addRun = (id: string, at: number, params: unknown) =>

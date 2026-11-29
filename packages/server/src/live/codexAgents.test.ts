@@ -57,7 +57,7 @@ describe('子の rollout の索引', () => {
 });
 
 describe('Codex の会話のサブエージェントの行（digest の agents）', () => {
-  it('知らせ（completed）が届いた子は done。題は子の最初の指示、時刻は子の rollout の最初と最後、報告は知らせの本文、last は子の最後の手', async () => {
+  it('知らせ（completed）が到着した子は done。題は子の最初の指示、時刻は子の rollout の最初と最後、報告は知らせの本文、last は子の最後の手', async () => {
     putParent(); putChildren();
     const sid = await index();
     const d = buildLiveDigest(db, sid);
@@ -71,7 +71,7 @@ describe('Codex の会話のサブエージェントの行（digest の agents�
     expect(d.agents[1]).toMatchObject({ title: 'Read b.txt and report its exact content.', state: 'done', report: 'The exact content of `b.txt` is:' });
   });
 
-  it('知らせがまだ届かない子は running で、報告は無い', async () => {
+  it('知らせがまだ到達しない子は running で、報告は無い', async () => {
     putParent((l, agent) => (agent === CODEX_SUBAGENT_B.id ? null : l)); putChildren();
     const d = buildLiveDigest(db, await index());
     expect(d.agents.map((a) => [a.agentId, a.state, a.report])).toEqual([[CODEX_SUBAGENT_A.id, 'done', 'The exact content of `a.txt` is:'], [CODEX_SUBAGENT_B.id, 'running', null]]);

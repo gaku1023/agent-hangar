@@ -49,12 +49,12 @@ describe('AccountSettings の一覧', () => {
     expect(dot).toHaveAttribute('aria-hidden', 'true');
     expect(document.querySelector('.ac-sq')).toBeNull();
   });
-  it('置き場は等幅で、ホームの下なら ~ で始まる形に縮め、下でなければそのまま出す', () => {
+  it('保存先は等幅で、ホームの下なら ~ で始まる形に縮め、下でなければそのまま出す', () => {
     mount(props({ primary: { dir: '/Users/taro/.claude' }, a1: { dir: '/srv/claude-univ' } }));
     expect(within(row('会社')).getByText('~/.claude')).toHaveClass('mono');
     expect(within(row('大学')).getByText('/srv/claude-univ')).toHaveClass('mono');
   });
-  it('縮めるのはサーバが返したホームの下だけで、ホームに似た別の置き場（/Users/Shared）は縮めない', () => {
+  it('縮めるのはサーバが返したホームの下だけで、ホームに似た別の保存先（/Users/Shared）は縮めない', () => {
     mount(props({ primary: { dir: '/Users/Shared/.claude' } }));
     expect(within(row('会社')).getByText('/Users/Shared/.claude')).toHaveClass('mono');
   });
@@ -63,7 +63,7 @@ describe('AccountSettings の一覧', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'アカウントを追加…' })).toBeInTheDocument();
   });
-  it('説明は見出しの横の ⓘ に畳み、押すと浮かぶ', () => {
+  it('説明は見出しの横の ⓘ に折りたたみ、押すと浮かぶ', () => {
     mount();
     expect(screen.queryByText(/hangar はログイン情報を読み取りません/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Claude Code のアカウントの説明' }));

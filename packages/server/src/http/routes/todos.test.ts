@@ -135,7 +135,7 @@ describe('routes', () => {
     const r = await post(`/api/projects/${pid}/todos/order`, { ids: [c.id, a.id, b.id] });
     expect(r.status).toBe(200);
     expect(((await r.json()) as { text: string }[]).map((t) => t.text)).toEqual(['c', 'a', 'b']);
-    // 何行書いても、一覧とプロジェクトは 1 回ずつ届く。
+    // 何行書いても、一覧とプロジェクトは 1 回ずつ到着する。
     expect(sent.map((e) => e.type)).toEqual(['todos.update', 'project.upsert']);
     const stale = await post(`/api/projects/${pid}/todos/order`, { ids: [a.id, 'nope'] });
     expect(stale.status).toBe(409);
@@ -171,12 +171,12 @@ describe('routes', () => {
 });
 
 // 経路は行を書くだけで、画面へのイベントは配る層（events/publisher.ts）が組む。
-// 書いた行のイベントが、1 回だけ、最新の中身で届くことを経路ごとに押さえる。
-describe('書いた行のイベントは配る層から届く', () => {
+// 書いた行のイベントが、1 回だけ、最新の中身で到着することを経路ごとに押さえる。
+describe('書いた行のイベントは配る層から到着する', () => {
   const send = (p: string, body?: unknown, method = 'POST') => app.request(p, { method, headers: { ...H, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
 
   describe('TODO、メモ、アーティファクト', () => {
-    it('TODO を足す、完了にする、消す、のどれでも一覧と未完の数が 1 回ずつ届く', async () => {
+    it('TODO を足す、完了にする、消す、のどれでも一覧と未完の数が 1 回ずつ到着する', async () => {
       const pid = list0ProjectId();
       const todo = await (await send(`/api/projects/${pid}/todos`, { text: 'やる' })).json();
       expect(sent).toEqual([

@@ -133,7 +133,7 @@ describe('routes', () => {
     const d = await app.request('/api/runs/r1/tabs/t1', { method: 'DELETE', headers: H });
     expect((await d.json()).closedAt).toBe(3);
     expect(runs.closeTab).toHaveBeenCalledWith('t1');
-    // 別の run の URL から他人のタブを閉じさせない。閉じると相手の tmux セッションが落ちる。
+    // 別の run の URL から他人のタブを閉じさせない。閉じると接続先の tmux セッションが落ちる。
     expect((await app.request('/api/runs/r2/tabs/t1', { method: 'DELETE', headers: H })).status).toBe(404);
     expect((await app.request('/api/runs/r1/tabs/nope', { method: 'DELETE', headers: H })).status).toBe(404);
     expect(runs.closeTab).toHaveBeenCalledTimes(1);
@@ -236,7 +236,7 @@ describe('routes', () => {
 describe('同期の経路', () => {
   const post = (p: string, body?: unknown) => app.request(p, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
 
-  it('この PC で再開は 409 で写しとの大きさを返す', async () => {
+  it('この PC で再開は 409 でコピーとの大きさを返す', async () => {
     const id = (await json(await get('/api/sessions'))).body[0].id;
     expect((await json(await post(`/api/sessions/${id}/resume-here`))).body.sessionId).toBe('s1');
     t.sync.resumeHereResult = { error: 'local_smaller', localSize: 10, remoteSize: 99 };
@@ -316,7 +316,7 @@ describe('同期の経路', () => {
   });
 
   it('この PC で起動できない（tmux や psmux が無い）ときは、頼みを出さずに起動と同じ理由で断る', async () => {
-    // 頼みを出すと相手の claude は止まるのに、この PC で再開できない。だから頼む前に断る。
+    // 頼みを出すと接続先の claude は止まるのに、この PC で再開できない。だから頼む前に断る。
     const id = await sid();
     remoteRun(id);
     vi.mocked(runs.assertCanStart).mockImplementation(() => { throw new RunError(400, 'tmux のパスが設定されていません'); });
@@ -351,7 +351,7 @@ describe('同期の経路', () => {
     expect((await get('/api/sessions/nope/resume-here')).status).toBe(404);
   });
 
-  it('この PC で再開の確認に、手元のトランスクリプトを置き換えるかを添える（A → B → A）', async () => {
+  it('この PC で再開の確認に、ローカルのトランスクリプトを置き換えるかを添える（A → B → A）', async () => {
     const id = (await json(await get('/api/sessions'))).body[0].id;
     expect((await json(await get(`/api/sessions/${id}/resume-here`))).body.replace).toBeNull();
     app = createApp({ ...deps, resumeHereReplace: (sid) => (sid === id ? { kind: 'ahead', localSize: 10, remoteSize: 99 } : null) });

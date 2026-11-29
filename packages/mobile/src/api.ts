@@ -67,7 +67,7 @@ const PAIR = '#pair=';
 
 /**
  * 開いた URL の #pair= を取り出し、すぐ history.replaceState で URL から消す。
- * フラグメントはサーバへ送られないが、履歴や共有で残らないよう、読んだらすぐ消して手元の変数にだけ持つ。
+ * フラグメントはサーバへ送られないが、履歴や共有で残らないよう、読んだらすぐ消してローカルの変数にだけ持つ。
  */
 export function takePairFragment(): string | null {
   const hash = location.hash;
@@ -86,7 +86,7 @@ export function readPairText(input: string): PairingBlob {
   return blob;
 }
 
-/** 接続先の Worker のオリジン。https（手元で試すときだけ 127.0.0.1 と localhost の http）でなければ読めない文字列として断る。 */
+/** 接続先の Worker のオリジン。https（ローカルで試すときだけ 127.0.0.1 と localhost の http）でなければ読めない文字列として断る。 */
 export function originOf(url: string): string {
   let u: URL;
   try {
@@ -179,7 +179,7 @@ export function workerCompatOf(res: { headers: { get: (k: string) => string | nu
 }
 
 /**
- * Worker が呼び鈴（問い合わせ）と画像の口を持たない古い版か。
+ * Worker が常時接続（問い合わせ）と画像の口を持たない古い版か。
  * rc.1 の Worker も知らない口に JSON の 404 を返すので、本文でなく版の見出しで見分ける。版が分からなければ古いとはみなさない。
  */
 export function workerTooOld(compat: number | null): boolean {

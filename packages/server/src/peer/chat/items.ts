@@ -10,8 +10,8 @@ import { toolSummary } from '../../provider/claude-code/transcript/normalize.ts'
  * 1 つの行から出る最初の項目は行の id、2 つ目からは `<id>:<番号>`（番号は 1 から）にする。
  * 行の id は読み口が決める（Claude は jsonl の uuid、索引の読み口は `s<seq>`）。この作りは buildScan の中の 1 か所だけにある。
  *
- * 道具の途中。
- * 結果がまだ来ない道具の呼び出しは、成否が決まらないので、その呼び出しとその後ろの項目を出さない（settle）。
+ * ツールの途中。
+ * 結果がまだ来ないツールの呼び出しは、成否が決まらないので、その呼び出しとその後ろの項目を出さない（settle）。
  * 結果が来ないまま利用者の発言の行（isUserLine）が続いた呼び出しは、中断されたものとして ok: false で出す。
  */
 
@@ -19,17 +19,17 @@ import { toolSummary } from '../../provider/claude-code/transcript/normalize.ts'
 export const PEER_CHAT_TAIL_BYTE_BUDGET = 40 * 1024;
 /** 項目 1 つの本文の上限（UTF-8 のバイト）。これを超える本文は切って末尾に … を付ける。 */
 export const PEER_CHAT_ITEM_TEXT_MAX_BYTES = 8 * 1024;
-/** 道具の要約の上限（文字）。 */
+/** ツールの要約の上限（文字）。 */
 export const PEER_CHAT_TOOL_SUMMARY_MAX = 160;
 
 /**
  * 読み口が返す 1 行。
  * id は行を一意に指す文字列。events はその行から出る TranscriptEvent（順序どおり）。
- * isUserLine は、この行が利用者の発言の行か（真なら、結果の来ていない道具を中断として閉じる。events に user が無くてもよい）。
+ * isUserLine は、この行が利用者の発言の行か（真なら、結果の来ていないツールを中断として閉じる。events に user が無くてもよい）。
  */
 export type TailRow = { id: string; isUserLine: boolean; events: TranscriptEvent[] };
 
-/** 項目 1 つ分の枠。道具の枠は、結果が来る（または中断が分かる）まで done が false である。 */
+/** 項目 1 つ分の枠。ツールの枠は、結果が来る（または中断が分かる）まで done が false である。 */
 export type Slot = { done: boolean; item: PeerChatItem; toolId: string; name: string };
 
 export type Scan = { slots: Slot[] };
@@ -49,7 +49,7 @@ export function oneLine(s: string, max: number): string {
 export const jsonSize = (v: unknown): number => Buffer.byteLength(JSON.stringify(v));
 
 /**
- * 行の並びを、項目の枠の並び（道具は結果が来たものから先の順）にする。
+ * 行の並びを、項目の枠の並び（ツールは結果が来たものから先の順）にする。
  * 中断の判定（isUserLine）は行の単位で、行の中の事象を読み終えてから閉じる。
  */
 export function buildScan(rows: Iterable<TailRow>): Scan {
@@ -86,7 +86,7 @@ export function buildScan(rows: Iterable<TailRow>): Scan {
       }
       // system、meta は出さない。
     }
-    // 結果が来ないまま利用者が続けた道具は、中断されたものとして閉じる。
+    // 結果が来ないまま利用者が続けたツールは、中断されたものとして閉じる。
     if (userSpoke) {
       for (const slot of open.values()) {
         slot.item.tool!.ok = false;
@@ -98,7 +98,7 @@ export function buildScan(rows: Iterable<TailRow>): Scan {
   return { slots };
 }
 
-/** 結果の来ていない道具の呼び出しの手前までの項目と、その後ろで結果待ちの道具（確認の拠り所を探すのに使う）。 */
+/** 結果の来ていないツールの呼び出しの手前までの項目と、その後ろで結果待ちのツール（確認の拠り所を探すのに使う）。 */
 export function settle(s: Scan): { items: PeerChatItem[]; waiting: Slot[] } {
   const items: PeerChatItem[] = [];
   let i = 0;
@@ -177,7 +177,7 @@ export function olderIn(all: PeerChatItem[], o: { before: string | null; from?: 
   return { items: kept, more: kept.length < range.length };
 }
 
-/** 目次の行の元。利用者の指示の項目ごとに、次の指示までの道具の数を数える。 */
+/** 目次の行の元。利用者の指示の項目ごとに、次の指示までのツールの数を数える。 */
 export function turnRowsIn(items: PeerChatItem[]): PeerChatTurn[] {
   const rows: PeerChatTurn[] = [];
   for (const it of items) {

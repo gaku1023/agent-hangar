@@ -41,8 +41,8 @@ describe('ターミナルとエディタへの受け渡し', () => {
 });
 
 // Windows の Rust 側はサーバをジョブに入れ、Hangar を閉じるとジョブごと止める。
-// サーバがそのまま起こした外のアプリもジョブに入り、道連れになる。Rust 側が起こし役の場所（launcher）を渡したら、外のアプリは起こし役越しに起こす。
-describe('外のアプリをジョブの外で起こす（Windows）', () => {
+// サーバがそのまま起動した外のアプリもジョブに入り、道連れになる。Rust 側が起動役の場所（launcher）を渡したら、外のアプリは起動役越しに起動する。
+describe('外のアプリをジョブの外で起動する（Windows）', () => {
   const launcher = 'C:\\Hangar\\Hangar.exe';
   const record = () => {
     const calls: { cmd: string; args: string[] }[] = [];
@@ -52,7 +52,7 @@ describe('外のアプリをジョブの外で起こす（Windows）', () => {
   const settings = () => ({ tmuxPath: 'C:\\psmux\\psmux.exe', terminalApp: 'windowsTerminal' as const, editor: { id: 'vscode' as const, path: 'C:\\VS Code\\Code.exe', fileCmd: '', dirCmd: '', terminal: 'none' as const } });
   const host = fakeHost('win32', ['C:\\VS Code\\Code.exe']);
 
-  it('ターミナル、フォルダ、エディタ、URL のどれも、起こし役越しに起こす', async () => {
+  it('ターミナル、フォルダ、エディタ、URL のどれも、起動役越しに起動する', async () => {
     const r = record();
     const api = createExternalApi({ home: '/nope', settings, launcher, exec: r.exec, platform: 'win32', host });
     await api.openTerminal({ tmuxName: 'hangar-r1' });
@@ -68,7 +68,7 @@ describe('外のアプリをジョブの外で起こす（Windows）', () => {
     expect(r.calls[3]!.args[2]).toBe('url.dll,FileProtocolHandler https://example.com/?a=1&b=2');
   });
 
-  it('起こし役が無い（端末から起こしたサーバ）か、Windows でなければ、直に起こす', async () => {
+  it('起動役が無い（端末から起動したサーバ）か、Windows でなければ、直に起動する', async () => {
     for (const o of [{ launcher: undefined, platform: 'win32' as const }, { launcher, platform: 'darwin' as const }]) {
       const r = record();
       const api = createExternalApi({ home: '/nope', settings, exec: r.exec, ...o });
@@ -77,8 +77,8 @@ describe('外のアプリをジョブの外で起こす（Windows）', () => {
     }
   });
 
-  // Windows では、起こしたブラウザが出力の管を受け継ぐことがあるので、子が終わったら返す（untilExit）。ほかの OS は今のまま。
-  it('URL は、Windows では子が終われば返し、ほかの OS ではいまのまま起こす', async () => {
+  // Windows では、起動したブラウザが出力の管を受け継ぐことがあるので、子が終わったら返す（untilExit）。ほかの OS は今のまま。
+  it('URL は、Windows では子が終われば返し、ほかの OS ではいまのまま起動する', async () => {
     for (const o of [{ launcher, platform: 'win32' as const, want: { untilExit: true } }, { launcher: undefined, platform: 'win32' as const, want: { untilExit: true } }, { launcher: undefined, platform: 'darwin' as const, want: undefined }]) {
       const seen: unknown[] = [];
       const exec: Exec = async (_cmd, _args, opts) => { seen.push(opts); return { code: 0, stdout: '', stderr: '' }; };
@@ -131,7 +131,7 @@ describe('エディタで開く', () => {
     expect((e as EditorMissingError).others).toEqual(['vscode', 'zed']);
   });
 
-  it('ターミナルの中のエディタは、実行中のセッションならシェルタブで、ほかは外部ターミナルで起こす', async () => {
+  it('ターミナルの中のエディタは、実行中のセッションならシェルタブで、ほかは外部ターミナルで起動する', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-edterm-'));
     try {
       const r = record();
@@ -152,7 +152,7 @@ describe('エディタで開く', () => {
     }
   });
 
-  it('テストは見本のファイルを書き、3 行目を開く', async () => {
+  it('テストはサンプルのファイルを書き、3 行目を開く', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-edtest-'));
     try {
       const r = record();

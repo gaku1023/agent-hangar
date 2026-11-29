@@ -8,7 +8,7 @@ import { absoluteTime } from './format.ts';
  */
 export type CompatStop = { short: string; line: string };
 
-/** 契約の呼び名。表の「契約」の列と、報告用の写しに使う。 */
+/** 契約の呼び名。表の「契約」の列と、報告用のコピーに使う。 */
 const CONTRACT_KEY = {
   transcript: 'compat.contract.transcript', registry: 'compat.contract.registry', statusline: 'compat.contract.statusline',
   'claude-dir': 'compat.contract.claudeDir', cli: 'compat.contract.cli', screen: 'compat.contract.screen',
@@ -79,8 +79,8 @@ export type CompatRow = { key: string; contract: string; value: string; version:
 /**
  * Claude Code との互換の見せ方（A4、B1、C2）。設定の節と、ホームのバナーの始める前の確認の互換の行が同じこれを読む。
  * note は始める前の確認の場所の欄に出す「X（Y）」、lead は説明の行、badge は設定の見出しの右端のバッジである。
- * stops と rows は、ずれがあって中身（GET /api/compat）が届いたときだけ配列になる。届く前は null である。
- * report は「報告用に写す」で写す文で、rows と同じく中身が届いたときだけある。
+ * stops と rows は、ずれがあって中身（GET /api/compat）が到着したときだけ配列になる。到着する前は null である。
+ * report は「報告用に写す」で写す文で、rows と同じく中身が到着したときだけある。
  */
 export type CompatProps = {
   state: CompatState;
@@ -125,8 +125,8 @@ export function compatReport(t: Translate, summary: CompatSummaryDto, drifts: Co
 
 /**
  * 準備の確かめの要約（summary）と、ずれの中身（full。ずれがあるときだけ取る）から作る。
- * 中身が届いていれば、件数は中身の数にそろえる。要約より後に読んだ分だけ新しいからである。
- * 6 行目の「ずれ N 件（版）」は手元の版で、分からなければ版を添えない。
+ * 中身が到着していれば、件数は中身の数にそろえる。要約より後に読んだ分だけ新しいからである。
+ * 6 行目の「ずれ N 件（版）」はローカルの版で、分からなければ版を添えない。
  */
 export function presentCompat(t: Translate, summary: CompatSummaryDto, full: CompatDto | null, hangarVersion: string): CompatProps {
   const count = full ? full.drifts.length : summary.driftCount;

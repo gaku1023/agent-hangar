@@ -12,7 +12,7 @@ describe('permissionPolicyOf', () => {
     expect(p).toEqual({ text: '読むのと git status は許して', autoTools: ['Read', 'Bash'], updatedAt: 5 });
     expect(permissionAutoToolsOf(p)).toEqual(['Read', 'Bash']);
   });
-  it('空の道具の並びは「何も許さない」として読む（既定には戻さない）', () => {
+  it('空のツールの並びは「何も許さない」として読む（既定には戻さない）', () => {
     expect(permissionAutoToolsOf(permissionPolicyOf({ text: '全部聞いて', autoTools: [], updatedAt: 1 }))).toEqual([]);
   });
   it('形の違う値は既定として読む', () => {
@@ -24,7 +24,7 @@ describe('permissionPolicyOf', () => {
 });
 
 describe('isAutoToolName', () => {
-  it('道具の名前と MCP の道具だけを受け、括弧や * は受けない', () => {
+  it('ツールの名前と MCP のツールだけを受け、括弧や * は受けない', () => {
     for (const ok of ['Read', 'Bash', 'NotebookEdit', 'mcp__hangar__list_sessions', 'mcp__github']) expect(isAutoToolName(ok), ok).toBe(true);
     for (const bad of ['', '*', 'Bash(git:*)', 'Read ', 'mcp__', '../x', 5]) expect(isAutoToolName(bad), String(bad)).toBe(false);
   });

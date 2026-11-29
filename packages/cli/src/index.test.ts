@@ -65,7 +65,7 @@ function runCli(args: string[], timeoutMs = 60_000, extraEnv: Record<string, str
   });
 }
 
-/** 使い捨ての受け口。自分で起こしたものだけを閉じる。 */
+/** 使い捨ての受け口。自分で起動したものだけを閉じる。 */
 async function listenHealth(): Promise<number> {
   const server = createServer((req, res) => { res.writeHead(req.url === '/health' ? 200 : 404, { 'content-type': 'application/json' }).end('{"ok":true}'); });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -85,7 +85,7 @@ async function deadPort(): Promise<number> {
 const readToken = (): string => fs.readFileSync(path.join(home, 'token'), 'utf8').trim();
 const opened = (): string => (fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8') : '');
 
-/** ブラウザを起こす子は切り離されているので、控えが書かれるのは親が終わった後になりうる。 */
+/** ブラウザを起動する子は切り離されているので、控えが書かれるのは親が終わった後になりうる。 */
 async function waitOpened(timeoutMs = 3000): Promise<string> {
   const until = Date.now() + timeoutMs;
   for (;;) {
@@ -107,7 +107,7 @@ describe('hangar setup', () => {
     expect(h.out).toContain('--workspace');
     // setup cloud がぶら下がっている。
     expect(h.out).toContain('cloud');
-  // CLI を 2 回起こす。Windows の全体の試験の中では 3 秒あまりかかり（実測）、既定の 5 秒に時々届く。
+  // CLI を 2 回起動する。Windows の全体の試験の中では 3 秒あまりかかり（実測）、既定の 5 秒に時々達する。
   }, 20_000);
 });
 
@@ -150,7 +150,7 @@ describe('hangar cloud', () => {
 
 // セットアップのすゝめ（2026-10-15）。
 // Claude Code が Bash から叩く。
-// サーバは起こさず、止まっていれば exit 2。
+// サーバは起動せず、止まっていれば exit 2。
 describe('hangar project と hangar workspace', () => {
   it('サーバが止まっていれば exit 2。--json は標準出力に server_down を 1 行、人向けは起動の案内', async () => {
     const port = String(await deadPort());
@@ -190,7 +190,7 @@ describe('hangar project と hangar workspace', () => {
 });
 
 describe('hangar url', () => {
-  it('鍵付きの URL を印字するだけで、ブラウザは開かない', async () => {
+  it('トークン付きの URL を印字するだけで、ブラウザは開かない', async () => {
     const port = await listenHealth();
     const r = await runCli(['url', '--port', String(port)]);
     expect(r.code).toBe(0);
@@ -218,8 +218,8 @@ describe('hangar open', () => {
     expect(r.out).not.toContain('?t=');
   });
 
-  // 偽の開く道具は sh なので、Windows では飛ばす。Windows の開き方は url.test.ts が偽の spawn で確かめる。
-  posixIt('サーバが居れば、鍵付きの URL で開くが、鍵は端末に出さない', async () => {
+  // 偽の開くツールは sh なので、Windows では飛ばす。Windows の開き方は url.test.ts が偽の spawn で確かめる。
+  posixIt('サーバが居れば、トークン付きの URL で開くが、鍵は端末に出さない', async () => {
     const port = await listenHealth();
     const r = await runCli(['open', '--port', String(port)]);
     expect(r.code).toBe(0);
@@ -252,12 +252,12 @@ describe('hangar start', () => {
     expect(r.out).not.toContain('EADDRINUSE');
     expect(r.out).not.toContain('node:net');
     expect(r.out).not.toMatch(/^\s+at /m);
-    // 子を起こす前に断るので、鍵のファイルはまだ作られていないことがある。鍵付きの URL が出ないことを見る。
+    // 子を起動する前に断るので、鍵のファイルはまだ作られていないことがある。トークン付きの URL が出ないことを見る。
     expect(r.out).not.toContain('?t=');
   }, 90_000);
 
   // 子を SIGTERM で止める。Windows の信号の扱いは移植の区切りで作る。
-  posixIt('子のサーバを起こし、起動が済んでから鍵付きの URL を出し、SIGTERM で子も降りる', async () => {
+  posixIt('子のサーバを起動し、起動が済んでからトークン付きの URL を出し、SIGTERM で子も終了する', async () => {
     const port = await deadPort();
     const root = path.dirname(home);
     const ws = path.join(root, 'ws');
@@ -333,7 +333,7 @@ describe('hangar start', () => {
         },
       });
       let out = '';
-      // 止め方を SIGTERM にするのは、CLI が子のサーバへ渡して両方を降ろすため（SIGKILL では子が取り残される）。
+      // 止め方を SIGTERM にするのは、CLI が子のサーバへ渡して両方を終了するため（SIGKILL では子が取り残される）。
       // 守りが外れて URL まで出たら、待たずに止めて、下の断言で落とす。
       const collect = (b: Buffer): void => {
         out += b.toString();

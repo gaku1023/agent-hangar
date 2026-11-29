@@ -14,7 +14,7 @@ export type OrchestratorRunnerDeps = {
   events: (sessionId: string, q: EventsQuery) => Promise<EventsPageDto>;
   approvals: () => Promise<{ approvals: AutoApprovalDto[] }>;
   send: (text: string, origin?: OrchestratorOrigin) => Promise<unknown>;
-  /** 見張りの状態（GET /api/orchestrator/state）。 */
+  /** 監視の状態（GET /api/orchestrator/state）。 */
   state: () => Promise<OrchestratorStateDto>;
   /** パネルのメニューの操作（POST /api/orchestrator/fresh・stop・wake）。 */
   control: (op: OrchestratorControlOp) => Promise<unknown>;
@@ -26,13 +26,13 @@ export type OrchestratorRunnerDeps = {
 /**
  * 統括のパネルの読み込みと送信と、メニューの操作。
  * 会話は最新のページを読み直して置き換える（パネルは末尾だけを見せる）。本文が伸びたことは Runtime が WebSocket の transcript.appended で知り、load を呼ぶ。
- * 見張りの状態は load のたびに読み（文脈の量は本文が伸びるたびに変わる）、止まった・切り替え中の変化は WebSocket の orchestrator.state でも届く。
+ * 監視の状態は load のたびに読み（文脈の量は本文が伸びるたびに変わる）、止まった・切り替え中の変化は WebSocket の orchestrator.state でも到着する。
  * 読みが重なったときは、最後に始めた読みの答えだけを入れる。
  */
 export function createOrchestratorRunner(deps: OrchestratorRunnerDeps) {
   let generation = 0;
   let stateGeneration = 0;
-  /** 見張りの状態を読み直す。読めなくてもパネルの会話は出せるので、失敗は知らせない。 */
+  /** 監視の状態を読み直す。読めなくてもパネルの会話は出せるので、失敗は知らせない。 */
   async function readState(): Promise<void> {
     const mine = ++stateGeneration;
     try {

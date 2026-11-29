@@ -37,7 +37,7 @@ function floorInDb(home: string): string | null {
 }
 
 describe('本文を上げ始める時刻', () => {
-  it('刻んでいなければ床なし（0）で、手元の本文を全部拾う形になる', () => {
+  it('刻んでいなければ床なし（0）で、ローカルの本文を全部検出する形になる', () => {
     expect(state.get(TRANSCRIPTS_FROM)).toBeNull();
     expect(transcriptsFrom(state)).toBe(0);
   });

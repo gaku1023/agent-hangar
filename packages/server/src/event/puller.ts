@@ -32,12 +32,12 @@ import { addEventRun, bindingsForInbox, finishEventRun, hasDelivery, markDeliver
  * 取りこぼさないため、覚えること（配送の ID、CI の済みの印、履歴の記録、溢れた数）は、そのページを onPulled が受け取ってから行う。
  * onPulled が投げたら、そのページは ack せず、覚えもせずに巡を止める。
  * 荷物は Worker に残り、次の取得でやり直す。
- * 断った荷物の履歴は、1 巡のあいだ結び付けごとに数え、巡の終わりに `rejected:<理由> x<数>` の 1 件にまとめる。
+ * 断った荷物の履歴は、1 周のあいだ結び付けごとに数え、周の終わりに `rejected:<理由> x<数>` の 1 件にまとめる。
  * 偽の荷物が履歴の 5 件を押し出さないため。
  * 溢れた数（dropped）は、その受け箱の結び付けの履歴に `dropped:<数>` で残す。
  * ack で Worker の数が 0 に戻る。
  * 同時に 2 つは走らせない。
- * 走っている間に頼まれた分は、まとめて 1 巡だけ後に回す。
+ * 走っている間に頼まれた分は、まとめて 1 周だけ後に回す。
  * 受け箱の ID と秘密鍵はログに出さない。
  * ログに出すのは例外の名前だけである。
  * pull は投げない。
@@ -63,7 +63,7 @@ export type EventPullerDeps = {
   db: Db;
   /**
    * 今の受け箱の口。
-   * 同期が組み直されると別のものになるので、毎回引く。
+   * 同期が作り直されると別のものになるので、毎回引く。
    * 使えないとき（クラウド未設定、口の無い client）は null。
    */
   api: () => Pick<InboxApi, 'pendingParcels' | 'ackParcels'> | null;
@@ -77,7 +77,7 @@ export type EventPullerDeps = {
   /**
    * 巡が終わった。
    * 最後のページを渡した後に 1 度呼ぶ（途中で失敗しても呼ぶ）。
-   * 山が 1 ページを越えるとき、起こす側が最新の事実を選び直すために使う。
+   * 山が 1 ページを越えるとき、起動する側が最新の事実を選び直すために使う。
    */
   onPassEnd?: () => void;
   /** 今の PC の gh のユーザー名。 */
@@ -201,7 +201,7 @@ export class EventPuller {
    */
   private readonly ciMemo = new Map<string, { fingerprint: string; at: number }>();
   /**
-   * 1 巡のあいだに断った荷物の数（結び付けと理由ごと）。
+   * 1 周のあいだに断った荷物の数（結び付けと理由ごと）。
    * 巡の終わりに履歴へ 1 件ずつ書く。
    */
   private rejected = new Map<string, { binding: BindingRow; why: 'signature' | 'unparsable'; count: number }>();
@@ -211,7 +211,7 @@ export class EventPuller {
   /**
    * 取りに行く。
    * 結果は、この巡で出した事実と断った印の全部（ページごとの分は onPulled にも渡している）。
-   * 走っている巡があれば、その後ろに 1 巡だけ足し、同じ頼みはその 1 巡を分け合う。
+   * 走っている周があれば、その後ろに 1 周だけ足し、同じ頼みはその 1 周を分け合う。
    * reason が start の頼みが混ざった巡は、事実に atStart を付ける。
    */
   pull(reason: Reason): Promise<PulledEvent[]> {
@@ -249,7 +249,7 @@ export class EventPuller {
 
   /**
    * 結び付けが 1 つも無い PC は、Worker に問い合わせない。
-   * 呼び鈴を張るかどうかの判断にも使う。
+   * 常時接続を張るかどうかの判断にも使う。
    */
   hasBindings(): boolean {
     if (this.deps.enabled && !this.deps.enabled()) return false;

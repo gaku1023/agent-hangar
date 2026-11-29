@@ -53,10 +53,10 @@ export function authMiddleware(): MiddlewareHandler<{ Bindings: Env; Variables: 
     const row = await c.env.DB.prepare('select * from devices where token_hash = ?').bind(await sha256Hex(token)).first<DeviceRow>();
     if (!row) return c.json({ error: deny }, 401);
     // 解除した PC の端末トークンである。
-    // トークンが合った相手にだけ理由を言う。持ち主は「解除された」と知って参加し直せばよく、トークンを持たない相手には一律の返事しか出ない。
+    // トークンが合った接続元にだけ理由を言う。所有者は「解除された」と知って参加し直せばよく、トークンを持たない接続元には一律の返事しか出ない。
     if (row.revoked_at !== null && row.revoked_at !== undefined) return c.json({ error: REVOKED_ERROR }, 401);
     const now = Date.now();
-    // 期限のあるトークン（互換の版 9）で、期限を過ぎたものである。理由を言うのは、解除と同じくトークンが合った相手にだけである。
+    // 期限のあるトークン（互換の版 9）で、期限を過ぎたものである。理由を言うのは、解除と同じくトークンが合った接続元にだけである。
     // スマホは接続から 90 日（expires_at）で切れる。
     if (pastExpiry(row, now)) return c.json({ error: EXPIRED_ERROR }, 401);
     if ((row.kind ?? 'pc') === 'mobile') {

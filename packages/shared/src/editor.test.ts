@@ -12,7 +12,7 @@ describe('editorSettingOf', () => {
     expect(editorSettingOf({ id: 'zed', path: null }, '/usr/local/bin/code')).toEqual({ id: 'zed', path: null, fileCmd: '', dirCmd: '', terminal: 'none' });
   });
 
-  it('知らない id と壊れた値は既定に寄せる', () => {
+  it('知らない id と壊れた値は既定に揃える', () => {
     expect(editorSettingOf({ id: 'emacs', terminal: 'x' })).toMatchObject({ id: 'vscode', terminal: 'none' });
     expect(editorSettingOf('vscode')).toMatchObject({ id: 'vscode', path: null });
     expect(editorSettingOf({ id: 'custom', fileCmd: 'nvim +{line} {path}', terminal: 'shell' })).toEqual({ id: 'custom', path: null, fileCmd: 'nvim +{line} {path}', dirCmd: '', terminal: 'shell' });
@@ -43,7 +43,7 @@ describe('任意のコマンド', () => {
     expect(customArgv({ fileCmd: 'subl', dirCmd: '' }, { path: '/w/x', line: 1, dir: false })).toBeNull();
   });
 
-  it('見本は空白のある語を包む', () => {
+  it('サンプルは空白のある語を包む', () => {
     expect(previewCommand(['subl', '/w/a b/x.ts:42'])).toBe('subl "/w/a b/x.ts:42"');
   });
 });

@@ -5,7 +5,7 @@ import { checkDirName, parentDirOf } from '../projects/create.ts';
 import { ToolError } from './tools.ts';
 
 /**
- * プロジェクトを作る MCP の道具（create_project と promote_session、issue #870）。
+ * プロジェクトを作る MCP のツール（create_project と promote_session、issue #870）。
  * quick session で試していた作業を、会話の中から途中でプロジェクトにするための口である。
  *
  * どちらもフォルダを作るかファイルを動かすので、confirmed: true のときだけ実行する（update_settings と同じ型、2026-11-27 に利用者と決めた）。

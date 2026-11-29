@@ -49,13 +49,13 @@ import { judge, type Action, type RemoteSnapshot } from './threeWay.ts';
 /**
  * Claude Code の設定の同期（作り直した実装）の本体。docs/superpowers/specs/2026-10-09-config-sync-rebuild-design.md。
  *
- * データは PC ごとの束（sync/config/bundle.ts）で、1 回の送信で目録と中身が一致する。
- * 送るのは「手元の運ぶ項目」、受けるのは「他の PC の束を hangar の置き場に開いた写し（inbox）」で、
- * 3 方向の判定（sync/config/threeWay.ts）が、手元、相手、前回の共通（config_base）を比べて、新規、上書き、削除、競合を決める。
+ * データは PC ごとの束（sync/config/bundle.ts）で、1 回の送信でマニフェストと中身が一致する。
+ * 送るのは「ローカルの運ぶ項目」、受けるのは「他の PC の束を hangar のディレクトリに開いたコピー（inbox）」で、
+ * 3 方向の判定（sync/config/threeWay.ts）が、ローカル、他の PC、前回の共通（config_base）を比べて、新規、上書き、削除、競合を決める。
  *
  * このクラスは `~/.claude` に書かない（全体計画の D9）。読むのは collect.ts だけで、書くのは次の場所だけである。
  * - DB：config_snapshots（共有。PC ごとに 1 行）、config_base、config_unsent。
- * - hangar の置き場：inbox、適用の指示書（sync/config/paths.ts）。
+ * - hangar のディレクトリ：inbox、適用の指示書（sync/config/paths.ts）。
  * - クラウド：束の 1 オブジェクト。R2 の鍵名は `configBlobKey(/index, 端末, 端末, .hangar/config-bundle.hgr)` の HMAC で、相対パスは Worker に見えない。
  * 人が確認して適用する分（~/.claude への書き込み、控え、基準の更新、競合の採り直し、世代へ戻す）は、指示書を読む Rust 側の命令と hangar config apply の役目である。
  * ただし種類の状態が自動の項目は、受け取りのあとにこのクラスが自分で指示書を書き、runApplyAll で控えを取って書く（autoApply、2026-11-13 の決定 1）。
@@ -86,7 +86,7 @@ export type ConfigSyncDeps = {
   targetPaths?: Partial<TargetPaths>;
   /** hangar の settings.json のパス。省くと `<home>/settings.json`。 */
   hangarSettingsPath?: string;
-  /** 利用者のホームとこの PC の OS（届いたフックの保留の判定）。試験が差し替える。省くと os.homedir() と process.platform。 */
+  /** 利用者のホームとこの PC の OS（受信したフックの保留の判定）。試験が差し替える。省くと os.homedir() と process.platform。 */
   userHome?: string;
   hostOs?: HostOs;
   now?: () => number;
@@ -94,7 +94,7 @@ export type ConfigSyncDeps = {
   onError?: (message: string) => void;
   /**
    * 受け取りのあと、人の目が要るものが新しく出たときに呼ぶ（asks は新しい confirm の項目、conflicts は新しい競合、autoFailed は自動の適用の失敗が新しくなったこと）。
-   * 前に知らせた集合に入っているものは数えず、自動で入ったものは数えない。集合は起こし直すと忘れる。
+   * 前に知らせた集合に入っているものは数えず、自動で入ったものは数えない。集合は再起動すると忘れる。
    */
   onAttention?: (e: ConfigAttention) => void;
 };
@@ -114,14 +114,14 @@ export class ConfigSyncError extends MessageError {
 
 const HEAD_CHARS = 400;
 const MAX_DIFF_LINES = 200;
-/** 手元の目録を行に載せる上限。クラウドの 1 行の上限（128 KiB）に収める。超えたら行には載せず、束の中の目録だけを使う。 */
+/** ローカルのマニフェストを行に載せる上限。クラウドの 1 行の上限（128 KiB）に収める。超えたら行には載せず、束の中のマニフェストだけを使う。 */
 const MAX_ROW_MANIFEST_BYTES = 96 * 1024;
 const MAX_BUNDLE_BYTES = 64 * 1024 * 1024;
 const SENT_KEY = 'configBundleKey';
 /** 取りに行って開けなかった束を、同じ指紋のまま取り直すまでの間。壊れた束を毎分取りに行って、クラウドの枠を使わないため。 */
 const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
 
-/** 手元の項目の中身。集めた後に変わっていたら（次の周で直る）、差分には載せない。 */
+/** ローカルの項目の中身。集めた後に変わっていたら（次の周で直る）、差分には載せない。 */
 function readLocalContent(i: LocalItem | null): Buffer | null {
   if (!i) return null;
   try { return i.content; } catch (e) { if (e instanceof StaleContentError) return null; throw e; }
@@ -156,7 +156,7 @@ export class ConfigSyncService {
   private lastWorkerPending: boolean | null = null;
   /** 前に見たときの「指示書の有無と世代の数」。適用と戻しはサーバの外（Rust 側の命令、hangar config）で行われるので、変わったら画面へ配り直す。 */
   private lastApplyState: string | null = null;
-  /** 開けなかった束の、端末ごとの行の指紋と時刻。起こし直すと忘れる。 */
+  /** 開けなかった束の、端末ごとの行の指紋と時刻。再起動すると忘れる。 */
   private readonly failed = new Map<string, { sha: string; at: number }>();
 
   constructor(private readonly deps: ConfigSyncDeps) {
@@ -182,9 +182,9 @@ export class ConfigSyncService {
   private touch(): void { touchRow(this.deps.db, 'config_state', 'self'); }
 
   /**
-   * Worker が束の行を知る版に届いているか。
+   * Worker が束の行を知る版に達しているか。
    * 配備済みの Worker は、config_snapshots の行を含む push を 400 で丸ごと断り、他の表の同期まで止める。
-   * だから、Worker が名乗る版が CONFIG_BUNDLE_MIN_WORKER_COMPAT に届くまでは、束も行も送らない。
+   * だから、Worker が名乗る版が CONFIG_BUNDLE_MIN_WORKER_COMPAT に達するまでは、束も行も送らない。
    * 版は同期の応答で分かる。まだ話していないあいだ（unknown）も送らないが、更新待ちとは言わない。
    */
   private workerState(): 'ready' | 'pending' | 'unknown' {
@@ -194,7 +194,7 @@ export class ConfigSyncService {
   }
   private workerPending(): boolean { return this.deps.switchedOn() && this.workerState() === 'pending'; }
 
-  // ---- 手元 ----
+  // ---- ローカル ----
 
   private allowedUnsent(): Map<string, string> {
     return new Map((this.deps.db.prepare('select id, content_sha256 from config_unsent where allowed = 1').all() as { id: string; content_sha256: string }[]).map((r) => [r.id, r.content_sha256]));
@@ -209,7 +209,7 @@ export class ConfigSyncService {
     };
   }
 
-  /** 手元の項目を集め、送らなかった項目の表を今の姿に合わせる。 */
+  /** ローカルの項目を集め、送らなかった項目の表を今の姿に合わせる。 */
   private collect(): Collected {
     const c = collectAll(this.targetCtx());
     if (this.refreshUnsent(c.unsent)) this.touch();
@@ -264,7 +264,7 @@ export class ConfigSyncService {
     return r?.name ?? id;
   }
 
-  /** この PC にあるプロジェクトの、メモリの置き場の slug と名前。 */
+  /** この PC にあるプロジェクトの、メモリの保存先の slug と名前。 */
   /** この PC にパスが無いプロジェクトの名前（保留の表示に使う）。行が無ければ null。 */
   private projectName(id: string): string | null {
     const r = this.deps.db.prepare('select name from projects where id = ? and deleted_at is null').get(id) as { name: string } | undefined;
@@ -292,7 +292,7 @@ export class ConfigSyncService {
 
   // ---- 送る ----
 
-  /** 手元の束を上げる。中身が前回と同じなら上げない。 */
+  /** ローカルの束を上げる。中身が前回と同じなら上げない。 */
   send(): Promise<{ sent: boolean; items: number }> {
     return this.enqueue(() => (this.stopped ? Promise.resolve({ sent: false, items: 0 }) : this.sendNow()));
   }
@@ -304,9 +304,9 @@ export class ConfigSyncService {
     const items = (retried ? this.collect() : this.sharedCollected() ?? this.collect()).items.filter((i) => !i.withheld);
     const own = this.ownRow();
     if (items.length === 0 && !own) return { sent: false, items: 0 };
-    // 切の種類が変わったら、項目が同じでも上げ直す（受け手が消去と読まないよう、offKinds を届ける）。切が無いときは前と同じ鍵になる。
+    // 切の種類が変わったら、項目が同じでも上げ直す（受け手が消去と読まないよう、offKinds を送信する）。切が無いときは前と同じ鍵になる。
     const off = offKindsOf(this.targetCtx());
-    // 競合で手元を採った項目は、基準の指紋を添える（threeWay.ts の冒頭）。中身が同じでも基準が変われば上げ直す。
+    // 競合でローカル側を採った項目は、基準の指紋を添える（threeWay.ts の冒頭）。中身が同じでも基準が変われば上げ直す。
     const baseRows = this.base.allWithAt();
     const overOf = (i: { id: string; sha256: string }): { base: string; baseAt: number } | null => {
       const r = baseRows.get(i.id);
@@ -380,10 +380,10 @@ export class ConfigSyncService {
   }
 
   /**
-   * 相手の PC の束を取る。
-   * R2 の鍵名は世代ごとに違い、相手がどの世代で上げたかは行に無いので、手元にある世代を新しい順に鍵名を求めて試す。
+   * 他の PC の束を取る。
+   * R2 の鍵名は世代ごとに違い、他の PC がどの世代で上げたかは行に無いので、ローカルにある世代を新しい順に鍵名を求めて試す。
    * 行の指紋と合う束があればそれを、無ければ見つかった中で一番新しい世代の束を返す。どの世代にも無ければ 404 で投げる。
-   * 本文は世代の鍵で復号して gzip を解いた平文で届く（cloud が行う）。
+   * 本文は世代の鍵で復号して gzip を解いた平文で到着する（cloud が行う）。
    */
   private async fetchBundle(fromDevice: string, expectSha: string): Promise<{ opened: ReturnType<typeof unpackBundle>; manifest: BundleManifest; sha: string }> {
     const ring = await this.deps.keyring;
@@ -445,7 +445,7 @@ export class ConfigSyncService {
     return readInbox(this.deps.home).map((e: InboxEntry) => ({ deviceId: e.deviceId, at: e.meta.at, items: new Map(e.items.map((i) => [i.id, { sha256: i.sha256, ...(i.base !== undefined ? { base: i.base, baseAt: i.baseAt ?? 0 } : {}) }])), targets: new Set(e.meta.targets ?? ['claude']), offKinds: new Set(e.meta.offKinds ?? []) }));
   }
 
-  /** 3 方向の判定を回し、手元と相手が同じだった項目を基準に書き、どこにも無くなった項目の基準を消す。 */
+  /** 3 方向の判定を回し、ローカルと他の PC が同じだった項目を基準に書き、どこにも無くなった項目の基準を消す。 */
   private reconcile(): { actions: Action[]; local: Map<string, LocalItem>; blocked: Blocked } {
     const collected = this.collect();
     const items = new Map(collected.items.map((i) => [i.id, i]));
@@ -462,7 +462,7 @@ export class ConfigSyncService {
 
   private resolved(): Resolved[] { return this.resolvedWith().rs; }
 
-  /** resolved に、判定に使った手元の項目を添えたもの（自動の統合が、本文のどちらが新しいかを見るのに使う）。 */
+  /** resolved に、判定に使ったローカルの項目を添えたもの（自動の統合が、本文のどちらが新しいかを見るのに使う）。 */
   private resolvedWith(): { rs: Resolved[]; local: Map<string, LocalItem> } {
     const { home } = this.deps;
     const { actions, local, blocked } = this.reconcile();
@@ -488,12 +488,12 @@ export class ConfigSyncService {
         target = p ? `projects/${p.slug}/memory/${ref.rel}` : null;
         if (!p) held = 'no-project';
       }
-      // 手元に同名のものがあるが運べない（リンク、大きすぎる、読めない、件数の上限）。「手元に無い」と見て create にすると、適用で手元を上書きする。
+      // ローカルに同名のものがあるが運べない（リンク、大きすぎる、読めない、件数の上限）。「ローカルに無い」と見て create にすると、適用でローカル側を上書きする。
       if (held === null && isBlocked(blocked, action.id)) held = 'local-blocked';
       let head = '';
       const blob = remoteItem ? readInboxBlob(home, action.fromDeviceId, remoteItem.sha256) : null;
       if (blob && !blob.includes(0)) head = blob.toString('utf8').slice(0, HEAD_CHARS);
-      // フックとプラグインは、中身を見て書けないものを保留にする（適用でも断るが、選ばせる前に理由を見せる）。送り手の OS は束の目録の os。
+      // フックとプラグインは、中身を見て書けないものを保留にする（適用でも断るが、選ばせる前に理由を見せる）。送り手の OS は束のマニフェストの os。
       if (held === null && blob && snap) {
         const owner = targetNameOfId(action.id);
         if (owner === CLAUDE_HOOKS_NAME) held = holdOfHooks(blob, { senderOs: snap.meta.os, os: this.deps.hostOs ?? hostOs(), userHome: this.deps.userHome ?? os.homedir(), id: action.id });
@@ -544,7 +544,7 @@ export class ConfigSyncService {
   }
 
   /**
-   * 適用内容の確認の説明文に出す、入れ物ごとの書き込み先と控えの置き場（表示用の形）。
+   * 適用内容の確認の説明文に出す、入れ物ごとの書き込み先と控えの保存先（表示用の形）。
    * 同じファイルに書く入れ物（claude と claude-hooks など）は 1 つにまとまっている（targets/stores.ts）。hangar の好みは控えを取らない。
    */
   private storesDto(): Pick<ConfigInboxDto, 'stores' | 'backupsRoot'> {
@@ -615,7 +615,7 @@ export class ConfigSyncService {
 
   /**
    * 承認した項目を、適用の指示書として書く。前の指示書は置き換える。
-   * 書くのは hangar の置き場だけで、~/.claude には書かない。
+   * 書くのは hangar のディレクトリだけで、~/.claude には書かない。
    */
   putApplyOrder(entries: ConfigApplyOrderEntryIn[]): ConfigApplyOrderDto {
     if (!Array.isArray(entries) || entries.length === 0) throw new ConfigSyncError(400, msg('configSync.error.emptyOrder'));
@@ -670,7 +670,7 @@ export class ConfigSyncService {
 
   /** 最後の自動の適用の失敗。成功するか、適用するものが無くなると null。 */
   private lastAutoError: { at: number; message: string } | null = null;
-  /** 失敗した組の指紋と時刻。同じ組は RETRY_AFTER_FAILURE_MS まで試し直さない（受け取りのたびに控えを取っては戻すのを避ける）。 */
+  /** 失敗した組の指紋と時刻。同じ組は RETRY_AFTER_FAILURE_MS まで再試行しない（受け取りのたびに控えを取っては戻すのを避ける）。 */
   private autoFailed: { key: string; at: number } | null = null;
 
   /** 確認なしで書いてよい項目か。種類が自動で、権限の鍵でなく、競合でも保留でもないもの。 */
@@ -681,7 +681,7 @@ export class ConfigSyncService {
   }
 
   /**
-   * 届いた束の判定のあと、種類の状態が自動の項目を書く（受け取りの中で呼ぶので、送受信の chain に載っている）。
+   * 受信した束の判定のあと、種類の状態が自動の項目を書く（受け取りの中で呼ぶので、送受信の chain に載っている）。
    * 1. 人の承認を待つ指示書があれば、その回は飛ばす（指示書は 1 つしか置けない。次の受け取りでやり直す）。
    * 2. 載せる項目で指示書を書き、hangar の好みはサーバの中で書いて指示書から外す（applyHangarPrefs と同じ口で、二重には書かない）。
    * 3. 残りを runApplyAll で書く。控え、基準の更新、指示書の削除、履歴の 1 行まで済む。どこかで失敗したら、runApplyAll が先に書いた分を戻す。
@@ -756,9 +756,9 @@ export class ConfigSyncService {
   }
 
   /**
-   * 手元と相手の MEMORY.md を行の和にした中身（memoryIndex.ts）。合わせられなければ null（競合のまま残す）。
+   * ローカルと他の PC の MEMORY.md を行の和にした中身（memoryIndex.ts）。合わせられなければ null（競合のまま残す）。
    * - 本文のファイルが合わせた後にあるか：この回に書く項目（plain）で消すなら無い、新規か上書きで書くならある。ほかはディスクを見る。
-   * - 本文のどちらが新しいか：その本文の判定で見る。相手が上書き・新規なら相手、判定が何も出さず手元と相手の指紋が違えば手元（手元だけが変えた）。
+   * - 本文のどちらが新しいか：その本文の判定で見る。他の PC が上書き・新規なら他の PC、判定が何も出さずローカルと他の PC の指紋が違えばローカル（ローカルだけが変えた）。
    *   両方が変えた（競合）か同じなら決めない。本文の更新時刻は束に載らず、適用で書き直されるので、2 台で同じ答えにならない。
    */
   private mergeIndex(r: Resolved, rs: Resolved[], plain: Resolved[], local: Map<string, LocalItem>): Buffer | null {
@@ -791,7 +791,7 @@ export class ConfigSyncService {
     return Buffer.from(merged, 'utf8');
   }
 
-  /** 前に知らせた、確認の項目と競合の集合（項目の id と相手の中身の指紋）と、前に知らせた自動の失敗の時刻。 */
+  /** 前に知らせた、確認の項目と競合の集合（項目の id と他の PC の中身の指紋）と、前に知らせた自動の失敗の時刻。 */
   private notified: { ask: Set<string>; conflict: Set<string>; errorAt: number | null } = { ask: new Set(), conflict: new Set(), errorAt: null };
 
   /** 人の目が要るものが増えたときだけ onAttention を呼ぶ。数える集合は、いま残っているものに置き換える（解けた後にまた出れば新しい）。投げない。 */

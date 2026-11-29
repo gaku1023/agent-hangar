@@ -72,7 +72,7 @@ describe('hangar の専用の tmux サーバ', () => {
     expect(hangarMux('/x/tmux', { exec: g.exec, platform: 'darwin' }).list()).toBeNull();
   });
 
-  it('移行の相手が無い組（試験や、古いサーバを持たない口）は専用のサーバだけを読む', () => {
+  it('移行先が無い組（試験や、古いサーバを持たない口）は専用のサーバだけを読む', () => {
     const f = fakeServers({ hangar: ['hangar-0000aaaa0000aaaa'], default: ['hangar-1111bbbb1111bbbb'] });
     const m = new MuxServers(new Tmux({ tmuxPath: '/x/tmux', socketName: 'hangar', exec: f.exec, platform: 'darwin' }), null);
     expect(m.list()).toEqual(['hangar-0000aaaa0000aaaa']);

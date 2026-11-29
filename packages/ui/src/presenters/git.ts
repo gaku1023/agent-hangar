@@ -47,12 +47,12 @@ function runningOn(git: GitDto, root: string, sessions: Record<string, SessionDt
 }
 
 /**
- * セッションの git のラベル。まだ届いていないもの、git でないものは null（ラベルを出さない）。
+ * セッションの git のラベル。まだ到着していないもの、git でないものは null（ラベルを出さない）。
  * ブランチの名前は本文の gitBranch（セッションがどのブランチで作業したか）を先に使い、無ければ作業ツリーの今のブランチ、それも無ければコミットの短い名前。
  */
 export function presentGitChip(t: Translate, git: GitDto, sessionId: string, sessions: Record<string, SessionDto>): GitChipProps | null {
   const g = git.sessions[sessionId];
-  // 持ち主の違いで git が断ったものもラベルは出さない（訳と許し方は (i) で言う）。
+  // 所有者の違いで git が断ったものもラベルは出さない（訳と許し方は (i) で言う）。
   if (!g || g.state === 'nogit' || g.state === 'unsafe') return null;
   const chip = (p: Omit<GitChipProps, 'label' | 'shared' | 'sharedTitle'> & { shared?: number | null }): GitChipProps => {
     const shared = p.shared ?? null;
@@ -84,7 +84,7 @@ export type GitDetailRow = { name: string; value: string; mono?: boolean; note?:
 
 /**
  * (i) の詳細に足す git の行。ブランチ（上流との差）、worktree、作業ツリーの未コミット（共有）、このセッションの変更（一覧）。
- * このセッションの変更は「変更したファイル」の一覧（changes）が届いてから数える。
+ * このセッションの変更は「変更したファイル」の一覧（changes）が到着してから数える。
  */
 export function gitDetailRows(t: Translate, git: GitDto, sessionId: string, sessions: Record<string, SessionDto>, changes: SessionChangesDto | undefined): GitDetailRow[] {
   const g = git.sessions[sessionId];
@@ -112,7 +112,7 @@ export function gitDetailRows(t: Translate, git: GitDto, sessionId: string, sess
 }
 
 /**
- * 持ち主の違いで git が断ったセッションの、許すコマンド（(i) の行の下に写せる形で出す）。断っていなければ null。
+ * 所有者の違いで git が断ったセッションの、許すコマンド（(i) の行の下に写せる形で出す）。断っていなければ null。
  * hangar は git の設定を書かないので、案内にだけ使う。platform はコマンドの引用の形を決める（試験では差し込む）。
  */
 export function gitUnsafeFix(git: GitDto, sessionId: string, platform: string = clientPlatform()): string | null {
@@ -204,7 +204,7 @@ export function presentDiffBody(t: Translate, o: { source: 'git' | 'session'; fi
 /**
  * プロジェクト画面の git。root はパスの行のラベル、rows は右パネルの「ブランチと worktree」の行（元の作業ツリーが先頭）。
  * 行の sessions は、その作業ツリーで実行中（入力待ちを先）のセッションの数の語で、無ければ「セッションなし」。
- * state の noPath はこの PC にパスが無い、missing はフォルダが無い、unsafe は持ち主の違いで git が断ったもので、どれも行を持たない。
+ * state の noPath はこの PC にパスが無い、missing はフォルダが無い、unsafe は所有者の違いで git が断ったもので、どれも行を持たない。
  * fix は unsafe のときの許すコマンドで、ほかは null。
  */
 export type ProjectGitRow = { key: string; path: string; name: string; worktree: boolean; branch: string; value: string; dirty: boolean; sessions: string };
@@ -220,7 +220,7 @@ export function presentProjectGit(t: Translate, pg: ProjectGitDto | undefined, s
   if (pg.blocked) return none(pg.blocked.kind);
   if (!pg.root) return none('nogit');
   const trees = [{ tree: pg.root, path: pg.root.root, name: baseName(pg.root.root), worktree: false, branch: pg.root.branch }, ...pg.worktrees.map((w) => ({ tree: w.tree, path: w.path, name: w.name, worktree: true, branch: w.branch }))];
-  // セッションが乗っている作業ツリー。git の手がかりがあればその根で、無ければ cwd の前方一致で、いちばん深い根に寄せる。
+  // セッションが乗っている作業ツリー。git の手がかりがあればその根で、無ければ cwd の前方一致で、いちばん深い根に対応付ける。
   const rootOf = (s: SessionDto): string | null => {
     const g = git.sessions[s.id];
     if (g?.state === 'ok' && g.root) return g.root;

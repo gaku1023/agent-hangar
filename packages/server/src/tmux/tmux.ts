@@ -3,7 +3,7 @@ import fs from 'node:fs';
 
 export type TmuxResult = { code: number; stdout: string; stderr: string; failed: boolean };
 
-/** tmux を起こす口。試験では差し替える。 */
+/** tmux を起動する口。試験では差し替える。 */
 export type TmuxExec = (file: string, args: string[]) => { status: number | null; stdout: string; stderr: string; error?: Error };
 
 const realExec = (env: NodeJS.ProcessEnv | undefined): TmuxExec => (file, args) => {
@@ -11,15 +11,15 @@ const realExec = (env: NodeJS.ProcessEnv | undefined): TmuxExec => (file, args) 
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error };
 };
 
-/** 待たずに tmux を起こす口。周期の処理が使う。試験では差し替える。 */
+/** 待たずに tmux を起動する口。周期の処理が使う。試験では差し替える。 */
 export type TmuxExecAsync = (file: string, args: string[]) => Promise<ReturnType<TmuxExec>>;
 
-/** 待たずに起こした tmux が返らないときの締め切り。返らないままだと見回りが止まる。 */
+/** 待たずに起動した tmux が返らないときの締め切り。返らないままだと見回りが止まる。 */
 const ASYNC_TIMEOUT_MS = 30_000;
 
 const realExecAsync = (env: NodeJS.ProcessEnv | undefined): TmuxExecAsync => (file, args) => new Promise((resolve) => {
   execFile(file, args, { encoding: 'utf8', windowsHide: true, timeout: ASYNC_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, env: env ? { ...process.env, ...env } : process.env }, (e, stdout, stderr) => {
-    // 数値の code は tmux の終了コードで、それ以外（ENOENT、締め切り、大きすぎる出力）は起こせなかった、または読めなかったである。
+    // 数値の code は tmux の終了コードで、それ以外（ENOENT、締め切り、大きすぎる出力）は起動できなかった、または読めなかったである。
     if (!e) resolve({ status: 0, stdout, stderr });
     else if (typeof e.code === 'number' && !e.killed) resolve({ status: e.code, stdout, stderr });
     else resolve({ status: null, stdout, stderr, error: e });
@@ -27,17 +27,17 @@ const realExecAsync = (env: NodeJS.ProcessEnv | undefined): TmuxExecAsync => (fi
 });
 
 /**
- * Windows（psmux）で、hangar が起こす psmux に足す環境変数。
- * psmux はセッションのサーバを起こすと、次の new-session を速めるための控えのサーバ（`__warm__`）と予備のシェルを、
- * そのセッションの cwd のまま起こす。控えは最後のセッションを止めた後も残り、そのフォルダを掴み続ける（消せなくなる）。
+ * Windows（psmux）で、hangar が起動する psmux に足す環境変数。
+ * psmux はセッションのサーバを起動すると、次の new-session を速めるための控えのサーバ（`__warm__`）と予備のシェルを、
+ * そのセッションの cwd のまま起動する。控えは最後のセッションを止めた後も残り、そのフォルダを掴み続ける（消せなくなる）。
  * hangar の new-session は -c、-x、-y、-e とコマンドを渡すので、psmux が控えを引き取る条件に当たらず、控えは一度も使われない。
  * 予備のシェルも、コマンドを渡すウィンドウには使われない。
  * PSMUX_NO_WARM=1 は、控えのサーバと予備のシェルの両方を止める（psmux の help には出ないが、原典の types.rs と main.rs が読む）。
- * サーバは起こした psmux の環境を継ぐので、new-session を起こすときに渡せば、そのサーバが控えを起こさなくなる。
+ * サーバは起動した psmux の環境を継ぐので、new-session を起動するときに渡せば、そのサーバが控えを起動しなくなる。
  */
 const PSMUX_ENV: Readonly<Record<string, string>> = { PSMUX_NO_WARM: '1' };
 
-/** tmux を起こすときに足す環境。Windows は psmux なので PSMUX_ENV を足し、macOS と Linux の tmux には何も足さない。 */
+/** tmux を起動するときに足す環境。Windows は psmux なので PSMUX_ENV を足し、macOS と Linux の tmux には何も足さない。 */
 function muxEnv(platform: NodeJS.Platform, env: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv | undefined {
   return platform === 'win32' ? { ...PSMUX_ENV, ...env } : env;
 }
@@ -57,7 +57,7 @@ const RUN_SESSION_FORMAT = '#{m/r:^hangar-[0-9a-f]+$,#{session_name}}';
 /**
  * tmux サーバが無いときの list-sessions の言い分。これは「動いていない」であって失敗ではない。
  * ソケットのファイルはあるがサーバが居ないときは「no server running」と言う。
- * OS を再起動した後はソケットの置き場（/tmp/tmux-<uid>/）ごと消えているので、「error connecting to <パス> (No such file or directory)」と言う（2026-10-12 実測、tmux 3.6a）。
+ * OS を再起動した後はソケットのディレクトリ（/tmp/tmux-<uid>/）ごと消えているので、「error connecting to <パス> (No such file or directory)」と言う（2026-10-12 実測、tmux 3.6a）。
  * つなぎ先が応えない（Connection refused）のも、サーバが居ないことである。権限など、ほかの理由のつなぎ損ないは観測できないとして扱う。
  * psmux は、サーバが無いときに何も出さず exit 0 で終わるので、ここには当たらない。
  */
@@ -74,7 +74,7 @@ function isDirectory(p: string): boolean {
 }
 
 /**
- * tmux を絶対パスで呼ぶ薄い層。socketName（-L）か socketPath（-S）を付けると、そのサーバだけを相手にする。
+ * tmux を絶対パスで呼ぶ薄い層。socketName（-L）か socketPath（-S）を付けると、そのサーバだけを対象にする。
  * hangar は socketName に `hangar` を付けた専用のサーバを使う（servers.ts）。試験は一時の socketPath を使う。
  */
 export class Tmux {
@@ -84,14 +84,14 @@ export class Tmux {
   private readonly platform: NodeJS.Platform;
   private readonly exec: TmuxExec;
   private readonly execAsync: TmuxExecAsync;
-  /** tmux を起こすときに足す環境（試験の置き場、Windows の PSMUX_NO_WARM）。コントロールモードの子（control.ts）にも渡す。 */
+  /** tmux を起動するときに足す環境（試験のディレクトリ、Windows の PSMUX_NO_WARM）。コントロールモードの子（control.ts）にも渡す。 */
   readonly env: NodeJS.ProcessEnv | undefined;
   /** この裏が capture-pane の -J を断ったか（captureUnwrapped）。 */
   private joinRefused = false;
 
   /**
-   * env は tmux を起こすときの環境に足す変数である。
-   * psmux は PSMUX_DATA_DIR で置き場ごと分けられるので、試験が利用者のセッションに触れないために使う。
+   * env は tmux を起動するときの環境に足す変数である。
+   * psmux は PSMUX_DATA_DIR でディレクトリごと分けられるので、試験が利用者のセッションに触れないために使う。
    * Windows では、これに PSMUX_NO_WARM=1 を足す（PSMUX_ENV）。
    */
   constructor(opts: { tmuxPath: string; socketName?: string; socketPath?: string; platform?: NodeJS.Platform; exec?: TmuxExec; execAsync?: TmuxExecAsync; env?: NodeJS.ProcessEnv }) {
@@ -113,7 +113,7 @@ export class Tmux {
 
   /**
    * 同期で tmux を呼ぶ。終了コードが 0 でなくても投げず、呼び手が判断する。
-   * tmux を起こせなかったとき（パスが消えた、実行できない）は failed が真になる。
+   * tmux を起動できなかったとき（パスが消えた、実行できない）は failed が真になる。
    * spawnSync はこの場合も status を null にするだけなので、終了コードでは区別できない。
    */
   run(...a: string[]): TmuxResult {
@@ -133,7 +133,7 @@ export class Tmux {
    */
   /**
    * env は新しいセッションの環境に足す変数である。
-   * tmux の新しいセッションは、起こしたプロセスではなくサーバの環境を継ぐので、シェルの変数を渡すにはここで -e を付ける。
+   * tmux の新しいセッションは、起動したプロセスではなくサーバの環境を継ぐので、シェルの変数を渡すにはここで -e を付ける。
    */
   newSession(opts: { name: string; cwd: string; command: string[]; width?: number; height?: number; env?: Record<string, string> }): void {
     if (!isDirectory(opts.cwd)) throw new Error(`tmux new-session failed: cwd not found: ${opts.cwd}`);
@@ -183,11 +183,11 @@ export class Tmux {
   }
 
   /**
-   * 中のアプリが OSC 52 で写したものを、attach している端末（UI の xterm）へ通す。
-   * 既定の external では tmux のコピーモードの写しだけが外へ出て、アプリの OSC 52 は捨てられる。
+   * 中のアプリが OSC 52 でコピーしたものを、attach している端末（UI の xterm）へ通す。
+   * 既定の external では tmux のコピーモードのコピーだけが外へ出て、アプリの OSC 52 は捨てられる。
    * set-clipboard はサーバ全体の設定なので、hangar の専用のサーバにだけ呼ぶ（呼び手が選ぶ。servers.ts）。
    * 利用者が off にしているときは覆さない。
-   * サーバが動いていなければ show-options が失敗するので、何もしない。set-option だけではサーバを起こさない。
+   * サーバが動いていなければ show-options が失敗するので、何もしない。set-option だけではサーバを起動しない。
    */
   enableClipboard(): void {
     const cur = this.run('show-options', '-s', '-v', 'set-clipboard');
@@ -206,7 +206,7 @@ export class Tmux {
    * focus-events：中の Claude Code に、端末が前に来たか後ろへ回ったかを渡す。off のままだと Claude Code は画面の下に「tmux focus-events off」の注意を出す。
    * S-Enter：tmux は CSI u の Shift+Enter を素の CR に潰すので、hangar の run でだけ、Claude Code が改行と読む ESC CR に変える。
    * シェルタブ（hangar-<id>-t<n>）と利用者自身のセッションには Shift+Enter のまま送る。
-   * サーバが動いていなければ何もしない。set-option だけではサーバを起こさない。
+   * サーバが動いていなければ何もしない。set-option だけではサーバを起動しない。
    */
   ensureTerminalOptions(): void {
     // ここから下は、macOS の外の端末（iTerm2 など）から tmux へつなぐための調整である。
@@ -235,7 +235,7 @@ export class Tmux {
     if (bound.code === 0 && bound.stdout.trim() !== '' && !bound.stdout.includes(RUN_SESSION_FORMAT)) return;
     // 3.4 までの send-keys S-Enter は、中のプログラムが拡張キーを求めていないと「S-Enter」という文字をそのまま打ち込む
     // （3.3a と 3.4 で実測。3.5 からは CR になる）。そこでは Enter を送る。
-    // 拡張キーを求めたプログラムにも Shift 抜きで届くが、文字が入るよりよい。
+    // 拡張キーを求めたプログラムにも Shift 抜きで到着するが、文字が入るよりよい。
     const passThrough = modern ? 'send-keys S-Enter' : 'send-keys Enter';
     this.run('bind-key', '-n', 'S-Enter', 'if-shell', '-F', RUN_SESSION_FORMAT, 'send-keys Escape Enter', passThrough);
   }
@@ -245,9 +245,9 @@ export class Tmux {
   }
 
   /**
-   * text を 1 回の貼り付け（bracketed paste）としてペインに届ける。複数行でも 1 つの入力になり、途中の改行で確定されない。
+   * text を 1 回の貼り付け（bracketed paste）としてペインに送信する。複数行でも 1 つの入力になり、途中の改行で確定されない。
    * send-keys は 1 行ごとに Enter を送るのと変わらないので、複数行にはこちらを使う。
-   * 中のプログラムが貼り付けのモードを求めていれば括弧（ESC[200~ と ESC[201~）で囲んで届き、求めていなければ素の文字として届く。
+   * 中のプログラムが貼り付けのモードを求めていれば括弧（ESC[200~ と ESC[201~）で囲んで到着し、求めていなければ素の文字として到着する。
    * バッファは貼ったら消す（-d）。貼れなかったときも、残らないように消す。
    * 貼れなかったら投げる。
    * psmux はセッションごとに別のサーバを立て、宛先の無い set-buffer は最後に作ったセッションのサーバに入る。
@@ -324,7 +324,7 @@ export class Tmux {
 
   /**
    * コントロールモードでつないでよいか。Windows では擬似端末の attach のままにする。
-   * psmux 3.4.0 の -C は描画と打鍵は通るが、離れている間の出力を後でまとめて流し直すので、写しの後に履歴が重なる（issue #534）。
+   * psmux 3.4.0 の -C は描画と打鍵は通るが、離れている間の出力を後でまとめて流し直すので、コピーの後に履歴が重なる（issue #534）。
    */
   get supportsControl(): boolean {
     return this.platform !== 'win32';

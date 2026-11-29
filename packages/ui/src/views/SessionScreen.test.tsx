@@ -51,7 +51,7 @@ describe('引き継がれた側の 1 行', () => {
     expect(screen.queryByText(/に引き継ぎ/)).toBeNull();
   });
 });
-describe('起動元と起こしたセッションの印', () => {
+describe('起動元と起動したセッションの印', () => {
   it('子の画面は見出しの上の行に起動元の名前のリンクを出し、押すと起動元へ移る。起動元が無ければ出さない', () => {
     const onAction = vi.fn();
     const { container, rerender } = render(<ActionRoot onAction={onAction}><SS {...base} spawnedFrom={{ id: 'p9', name: '親の会話' }} /></ActionRoot>);
@@ -71,7 +71,7 @@ describe('起動元と起こしたセッションの印', () => {
     rerender(<ActionRoot onAction={() => {}}><SS {...base} spawnedFrom={{ id: 'p9', name: '親の会話' }} /></ActionRoot>);
     expect(container.querySelector('.spawned-from .pc-pill')).toBeNull();
   });
-  it('起動元の画面は見出しの下に起こしたセッションのリンクを並べ、押すとそこへ移る。子が無ければ列ごと出さない', () => {
+  it('起動元の画面は見出しの下に起動したセッションのリンクを並べ、押すとそこへ移る。子が無ければ列ごと出さない', () => {
     const onAction = vi.fn();
     const kids = [{ id: 'k1', name: '子A', live: 'busy' as const, aside: false, reason: null }, { id: 'k2', name: '子B', live: null, aside: false, reason: null }];
     const { container, rerender } = render(<ActionRoot onAction={onAction}><SS {...base} spawned={kids} /></ActionRoot>);
@@ -140,7 +140,7 @@ describe('SessionScreen（終わった画面）', () => {
     expect(screen.getByRole('radio', { name: 'メイン会話' })).toBeInTheDocument();
     expect(screen.queryByText('主線')).toBeNull();
   });
-  it('ツール呼び出しはまとめの 1 行に畳まれ、エラーは印が付き、サブエージェントへ飛べる', () => {
+  it('ツール呼び出しはまとめの 1 行に折りたたまれ、エラーは印が付き、サブエージェントへ飛べる', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><SS {...base} /></ActionRoot>);
     const edit = document.querySelector('.tool-group[data-failed="true"]')!;
@@ -156,7 +156,7 @@ describe('SessionScreen（終わった画面）', () => {
     render(<ActionRoot onAction={() => {}}><SS {...base} notFound /></ActionRoot>);
     expect(screen.getByText('セッションが見つかりません')).toBeInTheDocument();
   });
-  it('セッションの情報がまだ届いていないときは読み込み中', () => {
+  it('セッションの情報がまだ到着していないときは読み込み中', () => {
     render(<ActionRoot onAction={() => {}}><SS {...base} loadingSession /></ActionRoot>);
     expect(screen.getByText('セッションを読み込み中…')).toBeInTheDocument();
     expect(screen.queryByText('セッションが見つかりません')).toBeNull();
@@ -221,7 +221,7 @@ describe('見出しの段（A1、C1）', () => {
     fireEvent.click(menu().getByRole('menuitem', { name: /VS Code で開く/ }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.openEditor', sessionId: 's1' });
   });
-  // disabled にすると乗せても吹き出しが出ず、キーボードでも届かない。
+  // disabled にすると乗せても吹き出しが出ず、キーボードでも到達しない。
   // aria-disabled にして、押しても何もしないようにする。
   it('主の操作が押せないときは、理由を title と読み上げに持たせ、押しても何もしない', () => {
     const onAction = vi.fn();
@@ -292,7 +292,7 @@ describe('見出しの名前の横のバッジと (i)（設計書 2.3）', () =>
     expect(onAction).toHaveBeenLastCalledWith({ type: 'diff.open', sessionId: 's1' });
     expect(screen.queryByRole('dialog', { name: '詳細' })).toBeNull();
   });
-  it('持ち主の違いで git が断ったときは、(i) に訳と許すコマンド（写せる）を出す', () => {
+  it('所有者の違いで git が断ったときは、(i) に訳と許すコマンド（コピーできる）を出す', () => {
     const rows = [{ name: 'git', value: '所有者が異なるため、git で読み取れません' }];
     render(<ActionRoot onAction={() => {}}><SS {...base} details={rows} gitFix="git config --global --add safe.directory /w/alpha" /></ActionRoot>);
     fireEvent.click(screen.getByRole('button', { name: '詳細' }));
@@ -334,12 +334,12 @@ describe('見出しの下の 1 行、要約のカード、目次（終わった�
     expect(within(inner.querySelector('.summary-card') as HTMLElement).getByText('WRITTEN')).toBeInTheDocument();
     expect(within(inner.querySelector('.summary-card') as HTMLElement).getByText('next1')).toBeInTheDocument();
   });
-  it('右の欄を畳むと、要約のカードも目次と一緒に消える', () => {
+  it('右の欄を折りたたむと、要約のカードも目次と一緒に消える', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} lead={leadOf({ summary: written })} transcriptOpen={false} /></ActionRoot>);
     expect(container.querySelector('.summary-card')).toBeNull();
     expect(screen.getByRole('button', { name: /目次 104/ })).toBeInTheDocument();
   });
-  it('右の欄と右上の畳むボタンは、要約のカードがあっても目次の見出しの行の右端に置く', () => {
+  it('右の欄と右上の折りたたむボタンは、要約のカードがあっても目次の見出しの行の右端に置く', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} lead={leadOf({ summary: written })} /></ActionRoot>);
     expect(container.querySelector('.turns-head > :last-child')).toBe(screen.getByRole('button', { name: '右パネルを閉じる' }));
   });
@@ -377,7 +377,7 @@ describe('見出しの下の 1 行、要約のカード、目次（終わった�
     const onAction = vi.fn();
     const { container, rerender } = render(<ActionRoot onAction={onAction}><SS {...base} /></ActionRoot>);
     expect(tocCols(container)).toBe('minmax(0, 1fr) 240px');
-    // タブの列が無いので、畳むボタンは目次の見出しの行の右端（閉じた後のバッジと同じ高さ）に置く。
+    // タブの列が無いので、折りたたむボタンは目次の見出しの行の右端（閉じた後のバッジと同じ高さ）に置く。
     const close = screen.getByRole('button', { name: '右パネルを閉じる' });
     expect(container.querySelector('.turns-head > :last-child')).toBe(close);
     expect(container.querySelector('.toc-slot-head')).toBeNull();
@@ -391,7 +391,7 @@ describe('見出しの下の 1 行、要約のカード、目次（終わった�
     fireEvent.click(opener);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'transcript.toggle' });
   });
-  it('数が届くまでは、見出しにも閉じたバッジにも数を出さない', () => {
+  it('数が到着するまでは、見出しにも閉じたバッジにも数を出さない', () => {
     const { container, rerender } = render(<ActionRoot onAction={() => {}}><SS {...base} turnCount={null} turnsPending turnRows={[]} /></ActionRoot>);
     expect(container.querySelector('.turns-head')).not.toHaveTextContent('ターン');
     rerender(<ActionRoot onAction={() => {}}><SS {...base} turnCount={null} turnsPending turnRows={[]} transcriptOpen={false} /></ActionRoot>);
@@ -427,7 +427,7 @@ describe('SessionScreen（実行中）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'transcript.toggle' });
     expect(screen.getByText('hi')).toBeInTheDocument();
   });
-  it('現在のカードは右の欄の上（目次の上、同じ畳める器の中）に置き、タブの列とターミナルの側には何も挟まない', () => {
+  it('現在のカードは右の欄の上（目次の上、同じ折りたためる器の中）に置き、タブの列とターミナルの側には何も挟まない', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} /></TerminalHostContext.Provider></ActionRoot>);
     const main = container.querySelector('.c-main')!;
     expect([...main.children].map((c) => c.className.split(' ')[0])).toEqual(['term-pane']);
@@ -517,7 +517,7 @@ describe('SessionScreen（実行中）', () => {
     expect((document.querySelector('.c-body') as HTMLElement).style.gridTemplateColumns).toBe('minmax(0, 1fr) 0px');
     expect(document.querySelector('.toc-pane')).toBeNull();
   });
-  it('開いている間は、畳むボタンを右の列の頭の行（タブの列と同じ高さ）の右端に置き、カードにも目次の見出しにもタブバーにも出さない', () => {
+  it('開いている間は、折りたたむボタンを右の列の頭の行（タブの列と同じ高さ）の右端に置き、カードにも目次の見出しにもタブバーにも出さない', () => {
     withHost(<SS {...running} />);
     const close = screen.getByRole('button', { name: '右パネルを閉じる' });
     const head = close.closest('.toc-slot-head')!;
@@ -531,7 +531,7 @@ describe('SessionScreen（実行中）', () => {
     expect(document.querySelector('.turns-head .tr-toggle')).toBeNull();
     expect(document.querySelector('.tabs .tab-pane-open')).toBeNull();
   });
-  it('タブの列は本体（.c-body）の 1 行目に入り、右の列はその行から下端までを占める（畳むボタンと「目次 N」が同じ右上に来る）', () => {
+  it('タブの列は本体（.c-body）の 1 行目に入り、右の列はその行から下端までを占める（折りたたむボタンと「目次 N」が同じ右上に来る）', () => {
     const { container, rerender } = render(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} /></TerminalHostContext.Provider></ActionRoot>);
     const body = container.querySelector('.c-body')!;
     expect(body).toHaveAttribute('data-strip', 'true');
@@ -543,7 +543,7 @@ describe('SessionScreen（実行中）', () => {
     const ended = render(<ActionRoot onAction={vi.fn()}><SS {...base} /></ActionRoot>);
     expect(ended.container.querySelector('.c-body')).not.toHaveAttribute('data-strip');
   });
-  it('カードのある画面で畳んだ「目次 N」には、カードの状態の点を添える（カードが中に畳まれている手がかり）', () => {
+  it('カードのある画面で折りたたんだ「目次 N」には、カードの状態の点を添える（カードが中に折りたたまれている手がかり）', () => {
     withHost(<SS {...running} transcriptOpen={false} />);
     const dot = screen.getByRole('button', { name: /目次 104/ }).querySelector('.live-dot');
     expect(dot).not.toBeNull();
@@ -560,7 +560,7 @@ describe('SessionScreen（実行中）', () => {
     withHost(<SS {...running} transcriptOpen={false} />);
     expect(screen.queryByText('hi')).toBeNull();
   });
-  describe('狭いウィンドウ（目次をバッジに畳む）', () => {
+  describe('狭いウィンドウ（目次をバッジに折りたたむ）', () => {
     let restore: () => void = () => {};
     beforeEach(() => {
       const original = window.matchMedia;
@@ -674,7 +674,7 @@ describe('SessionScreen（実行中）', () => {
   });
   it('信頼ダイアログの案内と終了の表示（終了は言い直さない）', () => {
     withHost(<SS {...running} live={null} trustHint />);
-    expect(screen.getAllByRole('status').some((e) => e.textContent === '信頼確認が出たらターミナルで回答')).toBe(true);
+    expect(screen.getAllByRole('status').some((e) => e.textContent === '信頼確認が表示されたらターミナルで回答')).toBe(true);
     cleanup();
     withHost(<SS {...running} live={null} strip={null} run={{ ...running.run!, alive: false }} canResume />);
     expect(document.querySelector('.term-hint')).toBeNull();
@@ -803,14 +803,14 @@ describe('フェーズ 4 のセッション画面', () => {
     expect(m.queryByRole('menuitem', { name: /hangar に移動/ })).toBeNull();
     expect(m.queryByRole('menuitem', { name: /hangar で接続/ })).toBeNull();
   });
-  it('写しだけのセッションはこの PC で再開を主にする', () => {
+  it('コピーだけのセッションはこの PC で再開を主にする', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><SS {...base} canResume={false} remoteOnly canResumeHere badges={[{ kind: 'remote', label: 'トランスクリプトは他の PC にあります', title: null }]} /></ActionRoot>);
     fireEvent.click(screen.getByRole('button', { name: 'この PC で再開' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.resumeHere.open', id: 's1' });
     expect(screen.getByText('トランスクリプトは他の PC にあります')).toBeInTheDocument();
   });
-  // Ruling 14。相手が落ちて heartbeat だけ残った状態を行き止まりにしない。
+  // Ruling 14。他の PC が落ちて heartbeat だけ残った状態を行き止まりにしない。
   it('応答の無いロックからもこの PC で再開に逃げられる', () => {
     const onAction = vi.fn();
     const staleLock = { deviceName: 'mini', stale: true, heartbeat: '5 分前', label: 'mini から応答がありません' };
@@ -889,7 +889,7 @@ describe('TabStrip の出入り', () => {
     expect(ghost).not.toHaveClass('tab-selected');
     expect(document.querySelectorAll('.tab-selected')).toHaveLength(1);
   });
-  it('閉じたタブは畳んで出るあいだ、操作できない影として残し、終わったら外す', async () => {
+  it('閉じたタブは折りたたんで出るあいだ、操作できない影として残し、終わったら外す', async () => {
     restore = fakeMotionTokens(undefined, { everywhere: true });
     let finish: () => void = () => {};
     const finished = new Promise<void>((r) => { finish = r; });
@@ -910,7 +910,7 @@ describe('TabStrip の出入り', () => {
     await act(async () => { finish(); await finished; });
     expect(document.querySelector('.tabs [role="presentation"]')).toBeNull();
   });
-  it('セッションが替わるときは、前のセッションのタブを畳まず入れ替える', () => {
+  it('セッションが替わるときは、前のセッションのタブを折りたたまず入れ替える', () => {
     restore = fakeMotionTokens(undefined, { everywhere: true });
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = function () { return { finished: new Promise<void>(() => {}), cancel: vi.fn() }; };
     const ui = (id: string, tabs: typeof two) => <ActionRoot onAction={vi.fn()}><TabStrip sessionId={id} tabs={tabs} canAdd canSplit split={false} /></ActionRoot>;
@@ -994,7 +994,7 @@ describe('TabStrip のキー操作（C3）', () => {
 
 // 見た目の規則（base.css、session.css）が掴む印を、画面の側で固定する。印が消えると、規則は黙って効かなくなる。
 describe('SessionScreen の読む面の印', () => {
-  it('畳んだ目次の列だけが data-collapsed を持つ', () => {
+  it('折りたたんだ目次の列だけが data-collapsed を持つ', () => {
     const { container, rerender } = render(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} transcriptOpen={false} /></TerminalHostContext.Provider></ActionRoot>);
     expect(container.querySelector('.toc-slot')).toHaveAttribute('data-collapsed', 'true');
     rerender(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} transcriptOpen /></TerminalHostContext.Provider></ActionRoot>);
@@ -1147,10 +1147,10 @@ describe('見出しのステータス（4A）', () => {
     const pill = screen.getByRole('button', { name: LABEL });
     expect(pill.querySelector('.icon')).toHaveAttribute('data-icon', 'autoMark');
     expect(container.querySelector('.status-host')).toHaveAttribute('title', '自動の理由');
-    // ツールチップの理由は、読み上げでもステータスの説明として届く。
+    // ツールチップの理由は、読み上げでもステータスの説明として到達する。
     expect(pill).toHaveAccessibleDescription(/自動の理由/);
   });
-  it('ステータスに焦点があっても、全体のショートカット（window の keydown）へ打鍵が届く。選んだ直後も同じ', () => {
+  it('ステータスに焦点があっても、全体のショートカット（window の keydown）へ打鍵が到達する。選んだ直後も同じ', () => {
     const onWindow = vi.fn();
     window.addEventListener('keydown', onWindow);
     try {

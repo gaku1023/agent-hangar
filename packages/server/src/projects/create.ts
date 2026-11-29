@@ -135,8 +135,8 @@ export function createProjectDir(deps: CreateDeps, o: { name: string; gitInit: b
  * 0.6.1 から、次の 2 つを足した。
  * - 登録済みのプロジェクトの下のフォルダは、allowNested を明示したときだけ別のプロジェクトにする。
  *   明示が無ければ ProjectNestedError（409）で包むプロジェクトを返す。古い画面からの登録で、黙ってプロジェクトが分かれないためである。
- *   分けても、いまある会話は包む方に残る（assignSessions は未分類の会話しか動かさない）。分かれるのはこれからの会話である。
- * - linkTo を渡すと、新しく作らずに、そのプロジェクト（ほかの PC から届いた、この PC に場所の無いもの）のこの PC の場所にする。
+ *   分けても、いまある会話は包む方に残る（assignSessions は未分類の会話しか動かさない）。分かれるのは今後の会話である。
+ * - linkTo を渡すと、新しく作らずに、そのプロジェクト（ほかの PC から到着した、この PC に場所の無いもの）のこの PC の場所にする。
  *   書き込みは「場所を再指定」と同じである（registry.ts の linkProjectHere）。名前は変えない。
  * - autoLink を付けると、linkTo が無くても、作成場所の自動の登録と同じ規則で結び付く候補を探し、あれば結び付ける（hangar project add）。
  *   worktree は結び付けない。同じ remote の本体のプロジェクトの場所を、worktree に取られないためである。

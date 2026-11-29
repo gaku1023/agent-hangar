@@ -1,6 +1,6 @@
 /**
  * `codex --help` の Commands の欄を読む。名前（サブコマンドと別名）だけを取り出す。
- * 外のターミナルの codex の横取り（D1 の BUILTIN_CODEX_SUBCOMMANDS）の一覧が、codex の実際の一覧とずれていないかを見張る道具である（docs/design.md「Codex の互換の見張り」）。
+ * 外のターミナルの codex の横取り（D1 の BUILTIN_CODEX_SUBCOMMANDS）の一覧が、codex の実際の一覧とずれていないかを監視するツールである（docs/design.md「Codex の互換の監視」）。
  */
 export type CodexHelp = { commands: string[]; aliases: string[] };
 
@@ -26,11 +26,11 @@ export const HELP_ONLY_COMMANDS: readonly string[] = ['resume'];
 
 /**
  * 機種によってあるサブコマンド。codex の --help は、機種によってこの一覧が欠ける（`app` はデスクトップアプリを開くもので、Linux の版には無い）。
- * 見本（Mac で採る）にあって今の help に無いだけなら、ずれとしない。見本に無いものが増えたときは、これらも含めて落とす。
+ * サンプル（Mac で採る）にあって今の help に無いだけなら、ずれとしない。サンプルに無いものが増えたときは、これらも含めて落とす。
  */
 export const PLATFORM_DEPENDENT_COMMANDS: readonly string[] = ['app'];
 
-/** 今の --help と見本の差。機種によるサブコマンドが今の側で欠けているのは許す。空ならそろっている。 */
+/** 今の --help とサンプルの差。機種によるサブコマンドが今の側で欠けているのは許す。空ならそろっている。 */
 export function helpDrifts(now: CodexHelp, sample: CodexHelp): string[] {
   const names = (h: CodexHelp) => new Set([...h.commands, ...h.aliases]);
   const have = names(now);

@@ -25,7 +25,7 @@ export function linkRepairStep(state: State, store: Store, input: Input): Step |
   if (input.kind === 'runtime') {
     const e = input.event;
     if (e.type !== 'linkRepair.loaded' && e.type !== 'linkRepair.loadFailed' && e.type !== 'linkRepair.done' && e.type !== 'linkRepair.failed') return null;
-    // 閉じたあとに届いたものは捨てる。
+    // 閉じたあとに到着したものは捨てる。
     if (o.kind !== 'linkRepair') return { state, effects: [] };
     switch (e.type) {
       case 'linkRepair.loaded':

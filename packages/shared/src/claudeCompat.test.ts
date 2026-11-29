@@ -20,10 +20,10 @@ describe('compatState', () => {
     expect(compatState({ ...base, driftCount: 1 })).toBe('drift');
     expect(compatState({ ...base, localVersion: '2.1.300', driftCount: 2 })).toBe('drift');
   });
-  it('手元の版が確かめた版より新しければ unverified', () => {
+  it('インストール済みの版が確かめた版より新しければ unverified', () => {
     expect(compatState({ ...base, localVersion: '2.1.293' })).toBe('unverified');
   });
-  it('同じ版、古い版、手元の版が分からないときは ok', () => {
+  it('同じ版、古い版、インストール済みの版が分からないときは ok', () => {
     expect(compatState(base)).toBe('ok');
     expect(compatState({ ...base, localVersion: '2.1.200' })).toBe('ok');
     expect(compatState({ ...base, localVersion: null })).toBe('ok');

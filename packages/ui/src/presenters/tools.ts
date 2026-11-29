@@ -27,7 +27,7 @@ export type ToolBody =
 
 /**
  * 1 つのツールの見せ方。
- * head は畳んだ 1 行（要約、薄い添え書き、結果の印）、body は開いた中身、
+ * head は折りたたんだ 1 行（要約、薄い添え書き、結果の印）、body は開いた中身、
  * result は中身とは別に下へ出す結果の文（引数だけを並べる種類と、失敗したとき）。
  */
 export type ToolView = { step: StepCell; head: { main: string; dim: string | null; meta: ToolMeta[] }; body: ToolBody; result: string | null };
@@ -215,7 +215,7 @@ const USED_TOOLS = /<tools-used-before-summary>([\s\S]*?)<\/tools-used-before-su
 const SUMMARY_HEAD = '\nSummary:\n';
 
 /**
- * ツールではない記録を、ツールと同じ畳んだ行で見せる（2026-11-18 の試作の案 A）。
+ * ツールではない記録を、ツールと同じ折りたたんだ行で見せる（2026-11-18 の試作の案 A）。
  * 要約で続けた会話の頭は、ラベルを compact、行を「ここまでの要約」にし、開くと Summary: の後ろの要約と、要約の前に使ったツールを出す。
  * ほかのエージェントからの文は、ラベルを送り手の名前、行を本文の最初の行にし、開くと本文の全部を出す。
  */

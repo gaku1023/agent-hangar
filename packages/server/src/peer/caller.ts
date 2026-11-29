@@ -4,11 +4,11 @@ import { readPeerStatuses } from '../config/deviceStatus.ts';
 import type { Db } from '../db/open.ts';
 
 /**
- * 呼ぶ側（T8、T11）。別の PC へ起こす前の、相手の引き当てと経路の決め方。
+ * 呼ぶ側（T8、T11）。別の PC へ起動する前の、他の PC の引き当てと経路の決め方。
  *
- * online の判定は、相手の devices.last_seen_at が PEER_ONLINE_MS 以内かどうかである。
+ * online の判定は、他の PC の devices.last_seen_at が PEER_ONLINE_MS 以内かどうかである。
  * last_seen_at は各 PC が 10 分ごとに書いて同期に載るので、その 1.5 倍を鮮度の上限にする。
- * 呼び鈴のつながりは相手の側にあるので、こちらからは見えない。
+ * 常時接続のつながりは他の PC の側にあるので、こちらからは見えない。
  */
 export const PEER_ONLINE_MS = 15 * 60_000;
 
@@ -17,12 +17,12 @@ export type PeerVia = 'cloud';
 
 /**
  * 送る前に決まる断りの理由（頼みを置く前に呼ぶ側が決めるもの）。
- * device-outdated は相手の hangar が古い、worker-outdated はクラウドの Worker の互換値が足りない（PEER_CHAT_VIEW_REFUSALS と同じ名前と考え方）。
+ * device-outdated は他の PC の hangar が古い、worker-outdated はクラウドの Worker の互換値が足りない（PEER_CHAT_VIEW_REFUSALS と同じ名前と考え方）。
  */
 export const PEER_CALL_REFUSALS = ['device-unknown', 'device-outdated', 'worker-outdated', 'device-offline', 'depth-exceeded'] as const;
 export type PeerCallRefusal = (typeof PEER_CALL_REFUSALS)[number];
 
-/** 呼ぶ側の依存。MCP の道具（mcp/peerTools.ts）が使う。 */
+/** 呼ぶ側の依存。MCP のツール（mcp/peerTools.ts）が使う。 */
 export type PeerCallDeps = {
   /** いまの頼みの口と封の鍵。同期が無い、または Worker の版が足りなければ null。 */
   link(): { api: PeerLaunchApi; ring: () => Promise<PeerKeyring> } | null;
@@ -34,7 +34,7 @@ export type PeerCallDeps = {
   creator?(): boolean;
   now?: () => number;
   /**
-   * この hangar の版。send と stop の頼み（op を読む版にだけ送れる）は、相手の hangar_version がこれ以上のときだけ送る（D16）。
+   * この hangar の版。send と stop の頼み（op を読む版にだけ送れる）は、他の PC の hangar_version がこれ以上のときだけ送る（D16）。
    * 渡さなければ版では断らない。
    */
   version?: string;
@@ -64,7 +64,7 @@ type RouteDeps = Pick<PeerCallDeps, 'link' | 'workerOk' | 'workerCompat'>;
 const cloudUsable = (p: PeerDeviceStatus, deps: RouteDeps): boolean => !p.outdated && deps.workerOk() && deps.link() !== null;
 
 /**
- * 相手へ送れる経路の一覧。list_devices の via で、choosePeerRoute の元でもある。
+ * 他の PC へ送れる経路の一覧。list_devices の via で、choosePeerRoute の元でもある。
  * 様子の欄が無い PC（この機能より前の版）には、どの経路でも送れない。
  */
 export function peerVias(p: PeerDeviceStatus, deps: RouteDeps): PeerVia[] {
@@ -88,7 +88,7 @@ export function listPeerDevices(db: Db, selfId: string, deps: RouteDeps, now: nu
   }));
 }
 
-/** 名前か ID から相手を引く。名前は大文字小文字を区別せず、同じ名前が複数あるときは引かない。 */
+/** 名前か ID から他の PC を引く。名前は大文字小文字を区別せず、同じ名前が複数あるときは引かない。 */
 export function resolvePeer(db: Db, selfId: string, key: string): PeerDeviceStatus | null {
   const all = readPeerStatuses(db, selfId);
   const byId = all.find((p) => p.device_id === key);
@@ -104,9 +104,9 @@ export type PeerRouteChoice =
 
 /**
  * 送る前に経路を決める（D1）。経路はクラウドだけである。
- * - Worker の版が足りないときは worker-outdated。相手の版が古い（様子の欄が無い）ときは device-outdated。
+ * - Worker の版が足りないときは worker-outdated。他の PC の版が古い（様子の欄が無い）ときは device-outdated。
  *   両方のときは Worker を先に言う（Worker を直さない限り何も送れないため）。
- * - 手元に頼みの口が無い、または相手が online でなければ device-offline。
+ * - この PC に頼みの口が無い、または他の PC が online でなければ device-offline。
  * 選んだ経路（via）は、呼ぶ側が頼みごとに記録し（recordPeerRequest）、答えと結果の取得もその経路で行う。
  */
 export function choosePeerRoute(peer: PeerDeviceStatus, deps: RouteDeps, now: number): PeerRouteChoice {
@@ -118,7 +118,7 @@ export function choosePeerRoute(peer: PeerDeviceStatus, deps: RouteDeps, now: nu
 }
 
 /**
- * 断りの理由に対応する文。device は相手の名前。
+ * 断りの理由に対応する文。device は他の PC の名前。
  * worker-outdated は、Worker の互換値が手に入り、必要な値に届いていないときだけ括弧つきの文にする（同期の停止などで偽のときは括弧を省く）。
  */
 export function peerRefusalMessage(reason: Extract<PeerCallRefusal, 'device-outdated' | 'worker-outdated' | 'device-offline'>, device: string, deps: Pick<PeerCallDeps, 'workerCompat'>): Message {

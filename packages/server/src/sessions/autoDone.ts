@@ -9,7 +9,7 @@ import { peerRunAlive } from '../runs/queries.ts';
  * - 使い捨て（disposable）：hangar の run が一度も無く、3 ターン以下。claude -p や試験、外のターミナルの短い問い。
  * - 要約が完了（summary）：会話の中か事後の要約の進捗が「完了」か「中止」。土台の要約は止まっていれば「完了」と書くので数えない。
  * - 長く動いていない（idle）：最後に動いてから設定の日数（autoDoneIdleDays）たったもの。ターン数や要約に関係しない（2026-10-15 の利用者の決定）。
- *   外で起こした長い会話は要約が回らないと上の 2 つに当たらず、hangar を入れる前の履歴も Active のまま残るためである。
+ *   外で起動した長い会話は要約が回らないと上の 2 つに当たらず、hangar を入れる前の履歴も Active のまま残るためである。
  * 除くのは、Paused の提案があるもの（利用者に聞いている最中）、却下したもの、「Active に戻す」の後に動きが無いもの。
  * 他の端末のセッションはその端末に任せる。どの端末の run も生きていないことも見る。他の端末の run は、その端末が古ければ生きているとみなさない（aliveRunForSession と同じ、#553）。
  * 書いた後に resume して発言すれば、今までどおり状態は外れる（states.ts の stateClears）。
@@ -17,7 +17,7 @@ import { peerRunAlive } from '../runs/queries.ts';
 
 /** 使い捨てとみなすターン数の上限。 */
 export const DISPOSABLE_MAX_TURNS = 3;
-/** 続けて対象だったものだけを Done にする間。再起動や「hangar に移動」で一瞬止まって見えるものを拾わない。 */
+/** 続けて対象だったものだけを Done にする間。再起動や「hangar に移動」で一瞬止まって見えるものを検出しない。 */
 export const AUTO_DONE_SETTLE_MS = 60_000;
 /** 見回りの間隔。 */
 export const AUTO_DONE_POLL_MS = 15_000;
@@ -70,7 +70,7 @@ export function autoDoneCandidates(db: Db, deviceId: string, o: { liveProviderId
 }
 
 /**
- * 事後要約を回すべきセッション。hangar の外で起こした 4 ターン以上のもので、要約が土台のまま止まったもの。
+ * 事後要約を回すべきセッション。hangar の外で起動した 4 ターン以上のもので、要約が土台のまま止まったもの。
  * hangar の run は終わったときに要約が回るが、外のものは画面で開くまで回らず、「要約が完了」に当たらないまま残るためである。
  * since より後に最後に動いたものに限る。入れたばかりの利用者の過去の全履歴に要約を回して、使用量を食わないようにする。
  */
@@ -102,7 +102,7 @@ export type AutoDoneWatchDeps = {
 };
 
 /**
- * 止まったセッションを Done にする見張り。ParkWatch と同じく、続けて対象だったものだけを扱う。
+ * 止まったセッションを Done にする監視。ParkWatch と同じく、続けて対象だったものだけを扱う。
  * 事後要約の待ち行列へは、同じセッションを 1 回だけ入れる。要約器が使えないときに、見回りのたびに入れ直さないためである。
  */
 export class AutoDoneWatch {

@@ -6,11 +6,11 @@ import type { ServeInfo } from './serve/manager.ts';
 
 /**
  * 新しいセッションで opencode を選んだときの選択肢（docs/design.md「opencode の起動」の「選択肢」）。
- * モードとモデルは opencode の serve の API からしか取れない。起きている serve があればそれに聞き、1 本も無ければ待ち行列で 1 本起こして聞き、聞き終えたら止める。
- * serve を起こすのは 1〜2 秒かかるので、取った一覧は場所ごとに手元に持ち、間もなければそれを返す。スマホ（F2）は last で手元の一覧だけを読む。
+ * モードとモデルは opencode の serve の API からしか取れない。起きている serve があればそれに聞き、1 本も無ければ待ち行列で 1 本起動して聞き、聞き終えたら止める。
+ * serve を起動するのは 1〜2 秒かかるので、取った一覧は場所ごとにローカルに持ち、間もなければそれを返す。スマホ（F2）は last でローカルの一覧だけを読む。
  */
 
-/** 選択肢を聞くためだけに起こす serve の鍵。hangar の会話の ID とは重ならない綴りにする。 */
+/** 選択肢を聞くためだけに起動する serve の鍵。hangar の会話の ID とは重ならない綴りにする。 */
 export const OPTIONS_SERVE_KEY = ':options';
 
 /** 一覧を取り直さずに返す間。 */
@@ -31,7 +31,7 @@ export type OpencodeSlashCommand = { name: string; description: string; kind: 'c
 export type OpencodeOptionsDeps = {
   /** serve の管理（serve/manager.ts の ServeManager）。 */
   serves: { any(): ServeInfo | null; ensure(key: string, config?: { directory?: string }): Promise<ServeInfo>; stop(key: string): Promise<void> };
-  /** 手元の opencode の版（設定の検出と同じ口）。 */
+  /** ローカルの opencode の版（設定の検出と同じ口）。 */
   status: () => Promise<OpencodeStatusDto>;
   /** 場所を省いたときに聞く場所。 */
   home: string;
@@ -63,7 +63,7 @@ export class OpencodeOptionsService {
   constructor(private readonly deps: OpencodeOptionsDeps) {}
 
   /**
-   * その場所の選択肢。間もなく取ったものがあればそれを返す。取れなければ手元の一覧を stale で返し、手元にも無ければ投げる。
+   * その場所の選択肢。間もなく取ったものがあればそれを返す。取れなければローカルの一覧を stale で返し、ローカルにも無ければ投げる。
    * refresh を立てると、間もなくても取り直す（モデルのポップオーバーの LM Studio の「再読み込み」）。
    */
   async get(dir: string | null, o: { refresh?: boolean } = {}): Promise<OpencodeOptionsDto> {
@@ -82,7 +82,7 @@ export class OpencodeOptionsService {
   }
 
   /**
-   * 手元に持った選択肢を古いことにする。設定でプロバイダーを変えたあと、次の get で取り直させる。
+   * ローカルに持った選択肢を古いことにする。設定でプロバイダーを変えたあと、次の get で取り直させる。
    * 捨てはしないので、last（スマホ）は取り直すまで前の一覧を stale で返せる。
    */
   forget(): void {
@@ -90,7 +90,7 @@ export class OpencodeOptionsService {
   }
 
   /**
-   * 手元に持った選択肢（取りに行かない）。スマホの問い合わせは 5 秒しか待てないので、これを答える。
+   * ローカルに持った選択肢（取りに行かない）。スマホの問い合わせは 5 秒しか待てないので、これを答える。
    * 場所を省くとホームの一覧、それも無ければ最後に取った一覧を返す。間が空いていれば stale にする。
    */
   last(dir: string | null): OpencodeOptionsDto | null {
@@ -100,7 +100,7 @@ export class OpencodeOptionsService {
   }
 
   /**
-   * 手元に持ったスラッシュコマンドとスキル（取りに行かない）。スマホの `/` の候補に答える。
+   * ローカルに持ったスラッシュコマンドとスキル（取りに行かない）。スマホの `/` の候補に答える。
    * 場所の選び方は last と同じ。一覧を取ったことが無ければ null。
    */
   lastCommands(dir: string | null): OpencodeSlashCommand[] | null {
@@ -113,7 +113,7 @@ export class OpencodeOptionsService {
 
   /**
    * モデル（`provider/model` の ID）のコンテキストの長さ（トークン）。右欄のコンテキストのバーの分母になる（計画の C5）。
-   * 取りに行かない。手元に持ったどこかの場所の一覧にあればその値を、無ければ models.dev のカタログを引く。どちらにも無ければ null。
+   * 取りに行かない。ローカルに持ったどこかの場所の一覧にあればその値を、無ければ models.dev のカタログを引く。どちらにも無ければ null。
    * opencode の本文（メッセージ）には文脈の大きさが無いので、索引が使用量を書くときにここから引く。
    */
   contextOf(model: string): number | null {
@@ -144,7 +144,7 @@ export class OpencodeOptionsService {
     return dto;
   }
 
-  /** 起きている serve があればそれで、無ければ聞く場所で 1 本起こして聞き、聞き終えたら（失敗しても）止める。 */
+  /** 起きている serve があればそれで、無ければ聞く場所で 1 本起動して聞き、聞き終えたら（失敗しても）止める。 */
   private async withServe<T>(directory: string, f: (serve: ServeInfo) => Promise<T>): Promise<T> {
     const live = this.deps.serves.any();
     if (live) return f(live);

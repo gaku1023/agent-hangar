@@ -24,7 +24,7 @@ describe('この PC で再開', () => {
   };
 
   it('本文が無ければ 400 で理由を返す', () => {
-    // 写しの本体（copyTranscriptForResume）まで繋がっていることを、~/.claude を書き換えない側から確かめる。
+    // コピーの本体（copyTranscriptForResume）まで繋がっていることを、~/.claude を書き換えない側から確かめる。
     const t = setup();
     let thrown: unknown;
     try { t.run(); } catch (e) { thrown = e; }
@@ -34,13 +34,13 @@ describe('この PC で再開', () => {
     expect(t.calls).toEqual([]);
   });
 
-  it('写しより手元が小さいときは、再開せずに大きさを返して尋ねる', () => {
+  it('コピーよりローカル側が小さいときは、再開せずに大きさを返して尋ねる', () => {
     const t = setup({ kind: 'ask', localSize: 10, remoteSize: 99 });
     expect(t.run()).toEqual({ error: 'local_smaller', localSize: 10, remoteSize: 99 });
     expect(t.calls).toEqual([]);
   });
 
-  it('控えを取って写した回だけ、控えの世代を刈ってから再開する', () => {
+  it('控えを取ってコピーした回だけ、控えの世代を刈ってから再開する', () => {
     const backed = setup({ kind: 'copied', target: '/t', from: '/f', bytes: 1, backedUp: '/b' });
     expect(backed.run(true)).toBe(launched);
     expect(backed.calls).toEqual(['prune', 'resume s1']);
@@ -52,7 +52,7 @@ describe('この PC で再開', () => {
     expect(kept.calls).toEqual(['resume s1']);
   });
 
-  it('この PC で起こせない会話は、本文を写す前に断る', () => {
+  it('この PC で起動できない会話は、本文をコピーする前に断る', () => {
     const calls: string[] = [];
     const run = () => resumeHere({
       db, home: '/nope/home', claudeDir: '/nope/claude',
@@ -72,7 +72,7 @@ describe('この PC で再開の振り分け（resumeHereFor）', () => {
   afterEach(() => { db.close(); });
   const launched = { sessionId: 's1' } as unknown as LaunchResultDto;
 
-  it('Claude の会話は今までどおり本文を写して再開し、opencode の口には触らない', () => {
+  it('Claude の会話は今までどおり本文をコピーして再開し、opencode の口には触らない', () => {
     const id = ensureSession(db, '11111111-1111-4111-8111-111111111111', '/w', 'dev-b');
     const calls: string[] = [];
     const r = resumeHereFor({
@@ -102,7 +102,7 @@ describe('この PC で再開の振り分け（resumeHereFor）', () => {
       }),
     }, id, false);
     expect(r).toBeInstanceOf(Promise);
-    // 写しが無く手元に会話があるので、取り込まずに再開する。
+    // コピーが無くこの PC に会話があるので、取り込まずに再開する。
     expect(await r).toBe(launched);
     expect(calls).toEqual([`prepare ${id}`, `resumeWith ${id}`]);
   });

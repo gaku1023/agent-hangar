@@ -62,7 +62,7 @@ export function UpdateSection(props: { update: UpdateSectionProps }) {
 
 /**
  * 版ごとのノートの行（試作の A1）。押すと本文を開き閉じする。はじめに開くのは presenter が決めた版である。
- * 見出しの右端の文字のボタン（試作の D1）は、開いている版が 1 つでもあれば「すべて閉じる」、全部畳んでいれば「すべて開く」になる。
+ * 見出しの右端の文字のボタン（試作の D1）は、開いている版が 1 つでもあれば「すべて閉じる」、全部折りたたんでいれば「すべて開く」になる。
  * 開いている版の行は、本文をスクロールしているあいだ一覧の上に貼り付く（試作の V1）。どの版を読んでいるかが分かり、押せばそのまま閉じられる。
  * 開き閉じは画面の中だけの状態で、覚えない。
  */
@@ -87,8 +87,8 @@ function NoteList(props: { title: string; notes: UpdateNoteRow[]; beforeLabel: s
 }
 
 /**
- * 版の 1 行。押して開くと本文が伸びて入り、閉じると薄れながら畳んでから外れる（アプリの決まった動き、motionKit の growIn と collapseOut）。
- * はじめから開いている版（いまの版、更新後の通知カードから読みに来た版）は動かさない。畳んでいる間も中身は残し、開き直せばそこから戻る。
+ * 版の 1 行。押して開くと本文が伸びて入り、閉じると薄れながら折りたたんでから外れる（アプリの決まった動き、motionKit の growIn と collapseOut）。
+ * はじめから開いている版（いまの版、更新後の通知カードから読みに来た版）は動かさない。折りたたんでいる間も中身は残し、開き直せばそこから戻る。
  */
 function NoteRow(props: { note: UpdateNoteRow; open: boolean; onToggle: () => void; beforeLabel: string }) {
   const n = props.note;
@@ -116,7 +116,7 @@ function NoteRow(props: { note: UpdateNoteRow; open: boolean; onToggle: () => vo
 
 /**
  * 開いた版の中身（試作の L1）。「更新の前に」の注意と要点の箇条だけを出し、本文は「全文を読む」で出す。
- * 要点を拾えない版（前書きだけなど）は、はじめから本文を出す。
+ * 要点を読み取れない版（前書きだけなど）は、はじめから本文を出す。
  */
 function NoteBody(props: { note: UpdateNoteRow; beforeLabel: string; boxRef: RefObject<HTMLDivElement | null> }) {
   const t = useT();

@@ -93,7 +93,7 @@ describe('TerminalPane', () => {
     expect(fitted()).toEqual(['a', 'b']);
     vi.unstubAllGlobals();
   });
-  it('最初のデータが届くまで、端末の面は data-painted="false" で透明にしておく', () => {
+  it('最初のデータが到着するまで、端末の面は data-painted="false" で透明にしておく', () => {
     const host = { ...fakeHost(), painted: () => false };
     render(<TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" hint={null} live={null} /></TerminalHostContext.Provider>);
     expect(document.querySelector('.term-host')).toHaveAttribute('data-painted', 'false');
@@ -120,7 +120,7 @@ describe('TerminalPane', () => {
       return { resolve, calls };
     };
     const pane = (host: TerminalHost, hint: string | null, transcript: { when: string; onLatest: () => void } | null = null) => <TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" agent hint={hint} live={null} transcript={transcript} /></TerminalHostContext.Provider>;
-    it('案内が消えるときは、畳み終わるまで描き続け、その間は寸法を合わせず、終わったら外す', async () => {
+    it('案内が消えるときは、折りたたみ終わるまで描き続け、その間は寸法を合わせず、終わったら外す', async () => {
       const { resolve, calls } = install();
       const host = fakeHost();
       const { rerender } = render(pane(host, '待っています'));
@@ -134,7 +134,7 @@ describe('TerminalPane', () => {
       expect(screen.queryByText('待っています')).toBeNull();
       expect(document.querySelector('.term-pane')).not.toHaveAttribute(LAYOUT_MOVING_ATTR);
     });
-    it('出る途中で案内が戻ったら、取り消された畳みの後始末では印が外れず、伸び直しが終わってから外れる', async () => {
+    it('出る途中で案内が戻ったら、取り消された折りたたみの後始末では印が外れず、伸び直しが終わってから外れる', async () => {
       restore = fakeMotionTokens(undefined, { everywhere: true });
       const anims: { resolve: () => void; reject: () => void }[] = [];
       const live: { cancel: () => void }[] = [];
@@ -152,14 +152,14 @@ describe('TerminalPane', () => {
       const { rerender } = render(pane(host, '待っています'));
       rerender(pane(host, null));
       rerender(pane(host, '待っています'));
-      // 畳みが取り消され、伸び直しが始まっている。
+      // 折りたたみが取り消され、伸び直しが始まっている。
       expect(anims).toHaveLength(2);
       await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
       expect(document.querySelector('.term-pane')).toHaveAttribute(LAYOUT_MOVING_ATTR);
       await act(async () => { anims[1]!.resolve(); await Promise.resolve(); await Promise.resolve(); });
       expect(document.querySelector('.term-pane')).not.toHaveAttribute(LAYOUT_MOVING_ATTR);
     });
-    it('transcript のバナーが消えるときは、畳む間も「いつのターンか」を読み続ける', async () => {
+    it('transcript のバナーが消えるときは、折りたたむ間も「いつのターンか」を読み続ける', async () => {
       const { resolve } = install();
       const host = fakeHost();
       const { rerender } = render(pane(host, null, { when: '10:30', onLatest: () => {} }));

@@ -43,7 +43,7 @@ export type ServerEvent =
    */
   | ({ type: 'peerChat.update' } & PeerChatUpdate)
   | ({ type: 'peerChat.read' } & PeerChatReadEvent)
-  /** 設定の同期（作り直した実装）の状態。届いた変更、競合、送らなかった項目、適用の指示書が動いたときに配る。 */
+  /** 設定の同期（作り直した実装）の状態。受信した変更、競合、送らなかった項目、適用の指示書が動いたときに配る。 */
   | { type: 'config.update'; configSync: ConfigSyncDto }
   | { type: 'retention.changed'; retention: RetentionDto }
   /** 中断の群が変わった（tmux のサーバが消えた、再開しないと決めた、元に戻した）。群が無くなれば null。 */
@@ -57,23 +57,23 @@ export type ServerEvent =
   | { type: 'git.upsert'; git: import('./git.ts').GitDto }
   /**
    * 設定が保存された。変えた欄の名前（keys）と、保存後の設定を運ぶ。
-   * API やほかのウィンドウから直されても、開いている画面が準備の確かめ（道具のパスと作業フォルダ）を読み直せるようにする。
+   * API やほかのウィンドウから直されても、開いている画面が準備の確かめ（ツールのパスと作業フォルダ）を読み直せるようにする。
    */
   | { type: 'settings.changed'; settings: SettingsDto; keys: (keyof SettingsDto)[] }
-  /** 統括の見張りの状態が変わった（動いている、止まった理由、切り替え中）。パネルのメニューと上端の棒が読む。 */
+  /** 統括の keeperの状態が変わった（動いている、止まった理由、切り替え中）。パネルのメニューと上端の棒が読む。 */
   | { type: 'orchestrator.state'; state: import('./orchestratorState.ts').OrchestratorStateDto }
   /** 参加コードを発行した PC の承認の状態が変わった（設定のクラウド同期の節が切り替わる）。 */
   | { type: 'join.update'; join: JoinApproverState }
   /** 参加リクエストを受信した。1 つのリクエストにつき 1 回だけ配る（右下の通知）。 */
   | { type: 'join.request'; request: JoinRequestView; expiresAt: number }
-  /** スマホからの依頼でこの PC が会話を起こした。1 つの依頼につき 1 回だけ配る（右下の通知、試作 F1）。 */
+  /** スマホからの依頼でこの PC が会話を起動した。1 つの依頼につき 1 回だけ配る（右下の通知、試作 F1）。 */
   | { type: 'phone.launch'; launch: PhoneLaunchDto }
   | { type: 'remoteTab.upsert'; tab: import('./remoteShell.ts').RemoteTabDto }
   | { type: 'remoteTab.closed'; id: string }
   | { type: 'remoteHost.changed'; deviceId: string; host: string | null }
   /**
-   * ほかの PC から来た文の預かり（peer/chat/queue.ts）が変わった。sessionId の預かりの全体（古い順）を運ぶ。空ならバナーを畳む。
-   * 預かった、渡し始めた、渡した、取り消された、10 分で捨てた、会話が消えた、のどれでも配る。
+   * ほかの PC から来た文の保留（peer/chat/queue.ts）が変わった。sessionId の保留の全体（古い順）を運ぶ。空ならバナーを撤去する。
+   * 保留した、渡し始めた、渡した、取り消された、10 分で捨てた、会話が消えた、のどれでも配る。
    */
   | { type: 'peerChat.queue'; sessionId: string; queued: PeerChatQueued[] }
   /**
@@ -84,7 +84,7 @@ export type ServerEvent =
   /** ほかの PC から来た文を、この PC の入力欄へ渡した。1 件につき 1 回だけ配る（「{device} から送信しました」の通知カード）。from は送り主、at は渡した時刻。 */
   | { type: 'peerChat.delivered'; sessionId: string; from: PeerChatDevice; at: number }
   /**
-   * opencode（ベータ）の serve を、確かめた範囲の外の版で起こした。起こすたびに配る（docs/design.md「opencode の検出（ベータ）」）。
+   * opencode（ベータ）の serve を、確かめた範囲の外の版で起動した。起動するたびに配る（docs/design.md「opencode の検出（ベータ）」）。
    * verdict は unverified（範囲の外）、legacy（1.x）、unknown（版が読めない）。画面は検出の答え（GET /api/opencode/status）として受け、右下の通知カードを一度だけ出す。
    */
   | { type: 'opencode.version'; version: string | null; verdict: 'unverified' | 'legacy' | 'unknown' }
@@ -95,16 +95,16 @@ export type ServerEvent =
   /** 起動前の準備の進み（launchPrep.ts）。段が動くたびに、鍵ごとの全体を配る。 */
   | { type: 'launch.prep'; prep: import('./launchPrep.ts').LaunchPrepDto }
   /**
-   * 閉じている間に届いたできごとが、利用者の選びを待つ山に積まれた（#563）。
+   * 閉じている間に受信したできごとが、利用者の選びを待つ山に積まれた（#563）。
    * n は今回積んだ件数。
    * 画面は山の中身を GET /api/events/held で読み直し、右下の通知カードを出す。
    * 起動の間に画面がつながっていなくても、つながったあとの読み込みで同じ通知カードが出る。
    */
   | { type: 'events.held'; n: number }
   /**
-   * できごとで Paused の会話を起こした（#563）。
+   * できごとで Paused の会話を再開した（#563）。
    * 画面は、その行が Active に入るときに 1 度だけ光らせる。
-   * at は起こした時刻。
+   * at は再開した時刻。
    */
   | { type: 'session.woken'; id: string; at: number }
   /**

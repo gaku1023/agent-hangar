@@ -11,17 +11,17 @@ import { MessageError, msg } from '../i18n/message.ts';
 
 /**
  * verbatim は Windows で引数を引用せずそのまま渡す指定で、cmd.exe へ自前で組んだ 1 行を渡すときに使う。
- * untilExit は、子が終わったら返す指定である。子が起こして残すもの（start が開いたウィンドウなど）が出力の管を握っていても待たない。
+ * untilExit は、子が終わったら返す指定である。子が起動して残すもの（start が開いたウィンドウなど）が出力の管を握っていても待たない。
  */
 export type ExecOpts = { timeoutMs?: number; shell?: boolean; verbatim?: boolean; untilExit?: boolean };
 /**
- * spawnError は、子を起こせなかったとき（無い、OS の方針に止められたなど）の理由（ENOENT、EACCES、UNKNOWN など）である。
+ * spawnError は、子を起動できなかったとき（無い、OS の方針に止められたなど）の理由（ENOENT、EACCES、UNKNOWN など）である。
  * 起きた子が 0 以外で終わっただけのときは付かない。
  */
 export type ExecResult = { code: number; stdout: string; stderr: string; spawnError?: string };
 export type Exec = (cmd: string, args: string[], opts?: ExecOpts) => Promise<ExecResult>;
 
-/** 子を起こせなかった誤りなら、その理由を返す。Node は起こせなかった誤りに syscall（spawn …）と文字の code を付ける。 */
+/** 子を起動できなかった誤りなら、その理由を返す。Node は起動できなかった誤りに syscall（spawn …）と文字の code を付ける。 */
 function spawnErrorOf(err: unknown): string | undefined {
   const e = err as { code?: unknown; syscall?: unknown } | null;
   if (!e || typeof e.code !== 'string' || typeof e.syscall !== 'string' || !e.syscall.startsWith('spawn')) return undefined;
@@ -115,7 +115,7 @@ export function writeAttachCommand(home: string, tmuxPath: string, tmuxName: str
 
 /**
  * ディレクトリに cd するコマンド行。.command の中身にする。
- * iTerm2 の command は語に割って起こすだけでシェルを通さないので、この行は iTerm2 へ直には渡さず、.command を実行させる。
+ * iTerm2 の command は語に割って起動するだけでシェルを通さないので、この行は iTerm2 へ直には渡さず、.command を実行させる。
  * $SHELL が無い環境（launchd から起きた GUI など）では /bin/zsh に落とし、
  * パスに空白があっても割れないように引用符で包む。
  */
@@ -134,7 +134,7 @@ async function openWithTerminalApp(file: string, exec: Exec): Promise<void> {
 
 /**
  * iTerm2 は AppleScript でしか新規ウィンドウを開けない。初回は macOS の自動化の許可ダイアログが出る。
- * command は iTerm2 が語に割って起こす（シェルを通さない）ので、&& や cd のようなシェルの構文は渡せない。
+ * command は iTerm2 が語に割って起動する（シェルを通さない）ので、&& や cd のようなシェルの構文は渡せない。
  * 渡すとウィンドウが作れず、osascript は終了コード 0 のまま「missing value」を返す。成功は「window id N」。
  */
 async function openWithIterm(command: string, exec: Exec): Promise<boolean> {
@@ -176,7 +176,7 @@ function windowsTitle(raw: string, fallback: string): string {
   return title.startsWith('-') ? ` ${title}` : title;
 }
 
-/** " と改行は、どちらの経路でも引用を破る。" は Windows のファイル名にも使えない。開けるふりをして別のものを起こさないよう、断る。 */
+/** " と改行は、どちらの経路でも引用を破る。" は Windows のファイル名にも使えない。開けるふりをして別のものを起動しないよう、断る。 */
 function assertWindowsSafe(...values: string[]): void {
   for (const v of values) if (/["\r\n]/.test(v)) throw new MessageError(msg('external.terminal.badTarget', { target: v }));
 }
@@ -199,11 +199,11 @@ const cmdArgs = (line: string) => ['/d', '/v:off', '/s', '/c', `"${line}"`];
 
 /**
  * Windows Terminal の新しいタブで開く。-w 0 は直近のウィンドウのタブにする指定で、ウィンドウが無ければ新しいウィンドウになる。
- * 題名を付けないと、タブの題名は起こした実行ファイルのフルパスになる。
+ * 題名を付けないと、タブの題名は起動した実行ファイルのフルパスになる。
  * --suppressApplicationTitle は、中のアプリが題名を書き替えるのを止める指定で、付けた題名を保つ。
  */
 async function openWithWindowsTerminal(args: string[], title: string, exec: Exec): Promise<boolean> {
-  // wt.exe が起こしたウィンドウも管を受け継ぎうるので、wt.exe の終わりで返す（execUntilExit）。
+  // wt.exe が起動したウィンドウも管を受け継ぎうるので、wt.exe の終わりで返す（execUntilExit）。
   const r = await exec('wt.exe', ['-w', '0', 'new-tab', '--title', wtArg(title), '--suppressApplicationTitle', ...args], { untilExit: true });
   return r.code === 0;
 }
@@ -237,7 +237,7 @@ function windowsAttach(tmuxPath: string, tmuxName: string, socketArgs: readonly 
 
 /**
  * Windows でフォルダを開く。Windows Terminal は既定のプロファイルをそのフォルダで、既定のターミナルは PowerShell を開く。
- * 末尾の \ は取る（ドライブの直下は残す）。"…\" の \" を引用の終わりと読み違える道具がある。
+ * 末尾の \ は取る（ドライブの直下は残す）。"…\" の \" を引用の終わりと読み違えるツールがある。
  */
 function windowsDir(dir: string): WindowsTarget {
   assertWindowsSafe(dir);
@@ -284,10 +284,10 @@ export class EditorMissingError extends MessageError {
 const editorLabel = (e: EditorSetting) => editorNameOf(e.id) ?? customHead(e) ?? msg('external.editor.generic');
 
 /**
- * 設定のエディタでファイルかフォルダを開く。起こした経路を返す（テストの答えに使う）。
+ * 設定のエディタでファイルかフォルダを開く。起動した経路を返す（テストの答えに使う）。
  * 見つからなければ EditorMissingError、任意のコマンドに {path} が無ければ断る。
  * Windows の .cmd と .bat は cmd.exe 越しに、語を cmdQuote で包んで渡す。" を含む語は引用を破るので、開かずに断る。
- * Windows では、起こしたエディタのウィンドウが子（cmd.exe や code.exe）の出力の管を受け継ぎうるので、子の終わりで返す（execUntilExit）。
+ * Windows では、起動したエディタのウィンドウが子（cmd.exe や code.exe）の出力の管を受け継ぎうるので、子の終わりで返す（execUntilExit）。
  */
 export async function openInEditor(o: { editor: EditorSetting; target: EditorTarget; host?: EditorHost; exec?: Exec }): Promise<EditorVia> {
   const host = o.host ?? defaultEditorHost();
@@ -308,8 +308,8 @@ export async function openInEditor(o: { editor: EditorSetting; target: EditorTar
 }
 
 /**
- * 任意のコマンドを、ターミナルの中で動くエディタとして外部ターミナルの新しいウィンドウで起こす（設定の「外部ターミナルで開く」）。
- * macOS は .command に書いて開き、Windows は Windows Terminal の新しいタブか既定のターミナルで起こす。
+ * 任意のコマンドを、ターミナルの中で動くエディタとして外部ターミナルの新しいウィンドウで起動する（設定の「外部ターミナルで開く」）。
+ * macOS は .command に書いて開き、Windows は Windows Terminal の新しいタブか既定のターミナルで起動する。
  */
 export function openArgvInTerminalApp(o: { home: string; argv: string[]; title: string; app: TerminalApp; exec?: Exec }): Promise<{ app: TerminalApp; fellBack: boolean }> {
   const exec = o.exec ?? execFile;

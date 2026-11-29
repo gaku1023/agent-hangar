@@ -175,10 +175,10 @@ describe('NowCard の背の節目', () => {
 
 describe('NowCard の意図', () => {
   it('今のターンの意図を、引用符なしの全文で出し、「Claude の意図 · 時刻」の小見出しを添える。無ければ「まだ意図が届いていません」', () => {
-    const m = mount({ digest: { sessionId: 's1', turnStartSeq: 0, intent: { text: '検証をサーバ側へ寄せる', at: 0, stepsSince: 3, inThisTurn: true }, agents: [] } });
+    const m = mount({ digest: { sessionId: 's1', turnStartSeq: 0, intent: { text: '検証をサーバ側へ集約する', at: 0, stepsSince: 3, inThisTurn: true }, agents: [] } });
     const intent = card().querySelector('.nc-intent')!;
     expect(intent).toHaveTextContent('Claude の意図 · 10:01');
-    expect(within(intent as HTMLElement).getByText('検証をサーバ側へ寄せる')).toBeInTheDocument();
+    expect(within(intent as HTMLElement).getByText('検証をサーバ側へ集約する')).toBeInTheDocument();
     expect(intent).toHaveAttribute('title', 'Claude が記入、10:01、以降のツール呼び出し 3 回');
     expect(intent.textContent).not.toContain('「');
     m.rerender({ digest: { sessionId: 's1', turnStartSeq: 0, intent: null, agents: [] } });
@@ -204,7 +204,7 @@ describe('NowCard の意図', () => {
 });
 
 describe('NowCard のツール呼び出し', () => {
-  it('直近のツール呼び出しを縦に並べ、説明を先に、道具の名前を後ろに出す。状態は形と読み上げの語で言う', () => {
+  it('直近のツール呼び出しを縦に並べ、説明を先に、ツールの名前を後ろに出す。状態は形と読み上げの語で言う', () => {
     seq = 0;
     const r = call('Read', { file_path: '/w/src/checkout/form.ts' });
     const q = call('AskUserQuestion', { questions: [] });

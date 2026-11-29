@@ -42,7 +42,7 @@ import { blobToSealed, isEpoch, isSealedText, randomToken, sealedToBlob, sha256H
  * 表は `rows` に足さず、専用の表（mobile_feeds、mobile_pairings、launch_requests）に置く。
  * 版 6 の PC は知らない表を pull せず、push も断られないので、同期から締め出されない。
  *
- * 呼び鈴（互換の版 8）は bell.ts の Durable Object にある。PC は `GET /m/bell` で WebSocket をつなぎ、スマホは `POST /m/ask` で問い合わせ、起動の依頼は宛先の PC を鳴らす。
+ * 常時接続（互換の版 8）は bell.ts の Durable Object にある。PC は `GET /m/bell` で WebSocket をつなぎ、スマホは `POST /m/ask` で問い合わせ、起動の依頼は宛先の PC へ通知する。
  *
  * 経路を足すときは、参加の口のほかは必ず authMiddleware と requireKind を付ける。
  */
@@ -279,7 +279,7 @@ type InboxFeedRow = { device_id: string; updated_at: number; sealed: string; epo
  * スマホが受信箱を読む。
  * 読むのは devices と mobile_feeds だけで、どちらも PC の数の行である。rows は読まない。
  * 解除した PC と、スマホの行は出さない。解除した PC が前に置いた素も出さない。
- * 素ごとに、封じたスマホ用の鍵の世代（epoch）を返す。手元より新しい世代を見たスマホは `GET /m/keybox` を読み直す。
+ * 素ごとに、封じたスマホ用の鍵の世代（epoch）を返す。ローカルより新しい世代を見たスマホは `GET /m/keybox` を読み直す。
  * スマホの最終確認は、ほかのスマホの口と同じく auth.ts が書く。
  */
 mobileApp.get('/inbox', authMiddleware(), requireKind('mobile'), async (c) => {
@@ -358,12 +358,12 @@ mobileApp.post('/launches', authMiddleware(), requireKind('mobile'), async (c) =
     .bind(body.id, body.targetDevice, device.id, body.sealed, now, body.epoch, device.id, now - LAUNCH_RATE.windowMs, LAUNCH_RATE.max)
     .run();
   if (Number(ins.meta?.changes ?? 0) === 1) {
-    // 宛先の PC を鳴らす。応答は待たず、失敗しても依頼は成功として返す（PC は 30 秒の pull で拾う）。
+    // 宛先の PC へ通知する。応答は待たず、失敗しても依頼は成功として返す（PC は 30 秒の pull で取得する）。
     const rang = ringBell(c.env, body.targetDevice);
     try {
       c.executionCtx.waitUntil(rang);
     } catch {
-      // 実行の文脈が無い（Worker の外で app を叩いた）。鳴らすのは捨ててよい。
+      // 実行の文脈が無い（Worker の外で app を叩いた）。通知は捨ててよい。
     }
     const res: MobileLaunchStatus = { id: body.id, status: 'pending', sealedAnswer: null, epoch: body.epoch };
     return c.json(res, 201);
@@ -441,16 +441,16 @@ mobileApp.post('/launches/:id/answer', authMiddleware(), requireKind('pc'), asyn
   return c.json({ error: 'conflict' }, 409);
 });
 
-/** スマホの画像の置き場（互換の版 8）。 */
+/** スマホの画像の保存先（互換の版 8）。 */
 mobileApp.route('/blobs', blobsApp);
 
-/** 呼び鈴の実体。束縛が無い（rc.1 の設定のまま再配備していない）Worker では null。 */
+/** 常時接続の実体。束縛が無い（rc.1 の設定のまま再配備していない）Worker では null。 */
 export function bellOf(env: Env): DurableObjectStub | null {
   const ns = env.BELL;
   return ns ? ns.get(ns.idFromName(BELL_NAME)) : null;
 }
 
-/** 宛先の PC を鳴らす。束縛が無いときと失敗したときは何もしない。changes は、別の PC の急ぎの変更を知らせる（頼みの ID は無い）。 */
+/** 宛先の PC へ通知する。束縛が無いときと失敗したときは何もしない。changes は、別の PC の急ぎの変更を知らせる（頼みの ID は無い）。 */
 export async function ringBell(env: Env, target: string, peer?: { kind: PeerBellKind; id: string } | { kind: typeof BELL_CHANGES_KIND }): Promise<void> {
   try {
     const bell = bellOf(env);
@@ -468,10 +468,10 @@ export async function ringBell(env: Env, target: string, peer?: { kind: PeerBell
 }
 
 /**
- * PC が呼び鈴につなぐ（互換の版 8）。
+ * PC が常時接続につなぐ（互換の版 8）。
  * 認証と種類の検査（PC だけ）をここで済ませ、端末の ID を見出しに載せて Durable Object へ渡す。
- * スマホのトークン（403）と解除した PC（401）は Durable Object まで届かない。
- * 呼び鈴の束縛が無い Worker では 503 で、PC は張らずに 30 秒の pull で動く。
+ * スマホのトークン（403）と解除した PC（401）は Durable Object まで到着しない。
+ * 常時接続の束縛が無い Worker では 503 で、PC は張らずに 30 秒の pull で動く。
  */
 mobileApp.get('/bell', authMiddleware(), requireKind('pc'), async (c) => {
   if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') return c.json({ error: 'websocket required' }, 426);

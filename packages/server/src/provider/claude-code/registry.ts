@@ -77,7 +77,7 @@ function stampOf(rec: Record<string, unknown>): RegistryStamp {
  * 書きかけで読めなかった登録を、前に読めた中身のまま続ける長さ。
  * これを超えて読めないままなら、壊れた登録として読まない（いままでと同じ扱い）。
  * 0.6.0 までは読み直しの回数（500 ミリ秒ごとの 4 回）で数えていた。
- * 読み直しは見張りの知らせで続けて起きることも、待機中に間が空くこともあるので、時間で数える。
+ * 読み直しは監視の知らせで続けて起きることも、待機中に間が空くこともあるので、時間で数える。
  */
 export const UNREADABLE_CARRY_MS = 2000;
 
@@ -114,7 +114,7 @@ function readEntry(file: string, name: string, carry: RegistryCarry | undefined,
  * ~/.claude/sessions/<pid>.json を読む。ファイルの出現と消失が起動と終了に対応する。
  * isGone が真を返す pid の項目は、消えたプロセスの残りとして読まない。hangar は ~/.claude のファイルを消さないので、読まないことで扱う。
  * onEntry を渡すと、読めた登録を 1 件ずつ、登録の見分け（compat/registry.ts の registryKey）と書かれた時刻（registryStartedAt）と、契約と違う形（ずれ、無ければ空）と組で知らせる。読み方はいまのまま変えない。
- * ずれの無い登録も知らせるのは、前に欠けていた欄が見えたことを、見張り（RegistryMissGate）が知るためである。
+ * ずれの無い登録も知らせるのは、前に欠けていた欄が見えたことを、監視（RegistryMissGate）が知るためである。
  * オブジェクトでない登録（配列や null）は読まない。1 件の形が崩れても、ほかのセッションの状態は出し続ける。
  * carry を渡すと、書きかけで読めなかった登録を、前に読めた中身のまま続ける（RegistryCarry）。now はその長さを数える時刻である。
  */
@@ -154,19 +154,19 @@ export function readRegistry(claudeDir: string, isGone: IsGone = () => false, on
     if (l.name && typeof rec.messagingSocketPath === 'string' && rec.messagingSocketPath !== '') sockets.set(l, rec.messagingSocketPath);
     out.push(l);
   }
-  // 同じ名前が 2 つ以上あると、名前だけでは SendMessage の相手が決まらない。ListAgents と同じ [ref] を添える。
+  // 同じ名前が 2 つ以上あると、名前だけでは SendMessage の送信先が決まらない。ListAgents と同じ [ref] を添える。
   const count = new Map<string, number>();
   for (const l of out) if (l.name) count.set(l.name, (count.get(l.name) ?? 0) + 1);
   for (const [l, sock] of sockets) if ((count.get(l.name!) ?? 0) > 1) l.address = `${l.name} [${registryRef(sock)}]`;
   return out.sort((a, b) => a.sessionId.localeCompare(b.sessionId));
 }
 
-/** ディレクトリの見張り。変わったら event、見張りが壊れたら error を呼ぶ。見張れなければ null を返す。 */
+/** ディレクトリの監視。変わったら event、監視が壊れたら error を呼ぶ。監視できなければ null を返す。 */
 export type WatchDir = (dir: string, event: () => void, error: () => void) => { close(): void } | null;
 
 /**
- * fs.watch で登録のディレクトリを見張る（macOS は FSEvents、Windows は ReadDirectoryChangesW、Linux は inotify）。
- * ディレクトリが無いと見張れないので null を返す。persistent を切り、見張りだけのためにプロセスを生かさない。
+ * fs.watch で登録のディレクトリを監視する（macOS は FSEvents、Windows は ReadDirectoryChangesW、Linux は inotify）。
+ * ディレクトリが無いと監視できないので null を返す。persistent を切り、監視だけのためにプロセスを生かさない。
  */
 export const watchDir: WatchDir = (dir, event, error) => {
   let w: fs.FSWatcher;
@@ -180,13 +180,13 @@ export const watchDir: WatchDir = (dir, event, error) => {
 };
 
 /**
- * 見張りの知らせから読み直すまで待つ長さ。
+ * 監視の知らせから読み直すまで待つ長さ。
  * Claude Code は登録を一時のファイルに書いてから改名するので、知らせは続けて 2 つ以上来る。それを 1 回の読み直しにまとめる。
- * 入力待ちになってからデスクトップ通知が出るまでの遅れは、見張りが効いている間はこの長さで済む。
+ * 入力待ちになってからデスクトップ通知が出るまでの遅れは、監視が効いている間はこの長さで済む。
  */
 export const WATCH_SETTLE_MS = 50;
 
-/** 待機中の周期（RegistryWatcher の pace）。idleMs は、見張れていて作業中が 1 つも無い間の読み直しの間隔である。 */
+/** 待機中の周期（RegistryWatcher の pace）。idleMs は、監視できていて作業中が 1 つも無い間の読み直しの間隔である。 */
 export type RegistryPace = { idleMs: number; watch?: WatchDir };
 
 export class RegistryWatcher {
@@ -205,15 +205,15 @@ export class RegistryWatcher {
    * enrich は、読んだ登録に裏だけの印などを足す関数（live/aside.ts）。読み直しのたびに通し、足した後の形で変化を見る。
    * 本文の索引が進んだだけでも印は変わるので、登録のファイルが変わらなくても次の周期で知らせられる。
    * compat は、形が契約と違う登録を受け取る口（provider/claude-code/compat/）。
-   * pace を渡すと、登録のディレクトリを見張り、見張れていて作業中が 1 つも無い間は pace.idleMs ごとにしか読まない（2026-10-14、0.6.1）。
-   * 変化は見張りの知らせで拾う。作業中があれば、裏だけの印のために intervalMs ごとに読む。見張れない間も intervalMs ごとに読む。
+   * pace を渡すと、登録のディレクトリを監視、監視できていて作業中が 1 つも無い間は pace.idleMs ごとにしか読まない（2026-10-14、0.6.1）。
+   * 変化は監視の知らせで取得する。作業中があれば、裏だけの印のために intervalMs ごとに読む。監視できない間も intervalMs ごとに読む。
    * pace を省けば、いままでどおり intervalMs ごとに読む。
    */
   constructor(private readonly claudeDir: string, private readonly intervalMs = 500, private readonly isGone: IsGone = goneOn(process.platform), private readonly enrich: (live: LiveSession[]) => LiveSession[] = (l) => l, private readonly compat: CompatSink = NO_COMPAT, private readonly pace?: RegistryPace) {}
 
   start(): void {
     if (this.pacer) return;
-    // 最初の読み直しが見張りを付ける。
+    // 最初の読み直しが監視を付ける。
     this.poll(false);
     this.pacer = new Pacer({
       run: () => this.poll(true),
@@ -231,8 +231,8 @@ export class RegistryWatcher {
   }
   current(): LiveSession[] { return this.last; }
   /**
-   * 写しを使わず、その場で登録を読み直す。見張りと同じ isGone を通す（足し付けもずれの記録もしない）。
-   * 止める候補を決めるときのように、打ったばかりの変化を古い写しで見誤りたくない呼び手が使う。
+   * コピーを使わず、その場で登録を読み直す。監視と同じ isGone を通す（足し付けもずれの記録もしない）。
+   * 止める候補を決めるときのように、打ったばかりの変化を古いコピーで見誤りたくない呼び手が使う。
    */
   readNow(): LiveSession[] { return readRegistry(this.claudeDir, this.isGone); }
   onChange(cb: (live: LiveSession[]) => void): () => void { this.listeners.add(cb); return () => this.listeners.delete(cb); }
@@ -240,11 +240,11 @@ export class RegistryWatcher {
   renoteDrifts(): void { this.lastRegKey = ''; }
   /**
    * 次の読み直しを ms 後へ繰り上げる（省けばいまの周期の後）。
-   * 登録のファイルの外で、足し付けの結果が変わったとき（hook から許可の中身が届いたとき）に呼ぶ。
+   * 登録のファイルの外で、足し付けの結果が変わったとき（hook から許可の中身が到着したとき）に呼ぶ。
    */
   kick(ms?: number): void { this.pacer?.kick(ms); }
 
-  /** 見張りを付ける。見張れなければ付けないまま、速い周期で読み、次の読み直しで付け直す。 */
+  /** 監視を付ける。監視できなければ付けないまま、速い周期で読み、次の読み直しで付け直す。 */
   private attach(): void {
     if (this.watcher || !this.pace?.watch) return;
     this.watcher = this.pace.watch(
@@ -284,11 +284,11 @@ export class RegistryWatcher {
       regKey = JSON.stringify(raw) + JSON.stringify(drifts);
       live = this.enrich(raw);
     } catch { return; }
-    // 受け口が投げても、見張りのせいで登録の読み取りと通知を止めない。
-    try { for (const d of settled) this.compat.settle?.(d); } catch { /* 見張りは振る舞いを変えない */ }
+    // 受け口が投げても、監視のせいで登録の読み取りと通知を止めない。
+    try { for (const d of settled) this.compat.settle?.(d); } catch { /* 監視は振る舞いを変えない */ }
     if (regKey !== this.lastRegKey) {
       this.lastRegKey = regKey;
-      try { for (const d of drifts) this.compat.note(d); } catch { /* 見張りは振る舞いを変えない */ }
+      try { for (const d of drifts) this.compat.note(d); } catch { /* 監視は振る舞いを変えない */ }
     }
     const key = JSON.stringify(live);
     if (key === this.lastKey) return;

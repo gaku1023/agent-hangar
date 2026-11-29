@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { compareClaudeVersions } from '@agent-hangar/shared';
 
-/** codex の見本の置き場。版ごとのディレクトリ（packages/server/test/fixtures/codex-compat/<版>/）を作る。採り方は各版の README.md にある。 */
+/** codex のサンプルのディレクトリ。版ごとのディレクトリ（packages/server/test/fixtures/codex-compat/<版>/）を作る。採り方は各版の README.md にある。 */
 export const FIXTURE_CODEX_COMPAT_DIR = path.join(import.meta.dirname, 'fixtures', 'codex-compat');
 
 export type CodexFixture = { version: string; dir: string };
 const VERSION_DIR = /^\d+\.\d+\.\d+$/;
 
-/** 採った見本の一覧。版の古い順。codex の版も x.y.z なので、Claude の版と同じ比べ方で並べる。 */
+/** 採ったサンプルの一覧。版の古い順。codex の版も x.y.z なので、Claude の版と同じ比べ方で並べる。 */
 export function codexFixtures(): CodexFixture[] {
   if (!fs.existsSync(FIXTURE_CODEX_COMPAT_DIR)) return [];
   return fs.readdirSync(FIXTURE_CODEX_COMPAT_DIR, { withFileTypes: true })

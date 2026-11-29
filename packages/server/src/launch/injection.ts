@@ -4,7 +4,7 @@ import type { HandoverFacts } from '../runs/handover.ts';
 
 /**
  * 指示に埋める事実。
- * handover はほかの PC で進めた会話をこの PC で起こすときの事実（runs/handover.ts の handoverFacts）で、あれば引き継ぎの段を足す。
+ * handover はほかの PC で進めた会話をこの PC で起動するときの事実（runs/handover.ts の handoverFacts）で、あれば引き継ぎの段を足す。
  * deviceCount はプロジェクトを使っている PC の数で、2 以上なら弱い 1 文を足す。どちらも同期を使わない人には出ない。
  * launchedBy は人のいない起動元（LaunchParams の launchedBy）。あれば区切りの問いと知らせ方の問いを外し、問いで止まらずに提案と要約で終える段（unattended）を足す。
  */
@@ -62,11 +62,11 @@ function unattendedEntry(language: Language, by: LaunchedBy, key: 'launch.inject
  * TODO は ID を添えて渡す。ID が無いと、候補を出す前に get_project を呼んで引く一手が要るためである。
  * 状態をフォームで聞かせるのは、利用者が終わりを告げたとき、外の出来事を待つと言ったとき、このセッションでやることが残っていないと自分で判断したときである。
  * 利用者が選んだものは confirmed: true でそのまま状態になり、答えずに進めたものは候補として画面に残る。
- * 予定や出来事、別の会話から起こした会話（launchedBy）には、区切りの問いと知らせ方の問いの代わりに、問いで止まらない段（unattended）を足す。
- * attach で開く会話にはこの指示が渡らないので、そちらは事後の要約で拾う。
+ * 予定や出来事、別の会話から起動した会話（launchedBy）には、区切りの問いと知らせ方の問いの代わりに、問いで止まらない段（unattended）を足す。
+ * attach で開く会話にはこの指示が渡らないので、そちらは事後の要約で検出する。
  *
  * 段は辞書の鍵に分けてある。常に足す段（body、launch.injection.body）、notify_user で知らせる段（notify、launch.injection.notify）、区切りの問いの段（status、launch.injection.status）、ターンの意図と手の説明の段（live、launch.injection.live）である。
- * notify の段は本文の直後に置く。後ろに置くと、ほかの段に埋もれて hangar の道具を丸ごと飛ばす回があった（docs/design.md「指示の注入」）。
+ * notify の段は本文の直後に置く。後ろに置くと、ほかの段に埋もれて hangar のツールを丸ごと飛ばす回があった（docs/design.md「指示の注入」）。
  * notify の段の直後に、知らせ方を保存する段（notifySave、launch.injection.notifySave）と、知らせ方が未設定のときだけ最初のターンの終わりに聞く段（notifyAsk）を置く。
  * PC をまたぐ会話には、引き継ぎの段（handover、launch.injection.handover）と、複数の PC で使うプロジェクトの 1 文（multiDevice、launch.injection.multiDevice）を、notify の段の後に足す。
  * この 2 つはスイッチを持たず、DB の事実で決める。
@@ -84,8 +84,8 @@ export function renderInjectionEntries(i: InjectionInput, language: Language = D
   if (i.handover) entries.push({ key: 'handover', text: renderHandover(i.handover, language) });
   if ((i.deviceCount ?? 0) >= 2) entries.push({ key: 'multiDevice', text: t(language, 'launch.injection.multiDevice', { deviceCount: String(i.deviceCount) }) });
   if (i.launchedBy) {
-    // 予定から起こした会話には、あとから人が話しかけてくることがある。そのときは区切りの問いの決まりへ移らせる。
-    // 別の会話から起こした子は、親が send_to_session で動かすので、人の発言と見分けられず、無人の決まりのままにする。
+    // 予定から起動した会話には、あとから人が話しかけてくることがある。そのときは区切りの問いの決まりへ移らせる。
+    // 別の会話から起動した子は、親が send_to_session で動かすので、人の発言と見分けられず、無人の決まりのままにする。
     const joins = i.launchedBy === 'schedule' && parts.askStatusAtEnd;
     const u = unattendedEntry(language, i.launchedBy, 'launch.injection.unattended');
     entries.push(joins ? { ...u, text: u.text + t(language, 'launch.injection.unattendedHumanJoins') } : u);
@@ -99,7 +99,7 @@ export function renderInjectionEntries(i: InjectionInput, language: Language = D
  * opencode に足す段（docs/design.md「opencode の起動」）。量は設定の opencodeInjection で選ぶ。
  * minimal（既定）は hangar の MCP の使い方の段と、状態の段である（決定 6 の (a) に状態を足した）。
  * 本文には、利用者が Done か Paused にしてと言ったら confirmed: true で propose_session_status を呼ぶことを常に書く。
- * Code Mode の目録は道具の一部しか見せず、propose_session_status が隠れていると、モデルは set_session_summary の state で済ませてしまうためである。
+ * Code Mode の一覧はツールの一部しか見せず、propose_session_status が隠れていると、モデルは set_session_summary の state で済ませてしまうためである。
  * 状態の段（askStatusAtEnd で入り切り）は、区切りで confirmed なしの提案だけを出させる。フォームで聞かせないのは、聞かずに confirmed: true を渡すモデルがあったためである（RESULT.md の (b)）。
  * 文は Claude 向けのものを流用せず、意図を呼ぶ時機を「各ターンの最初の一手で、他のツールより先に」と書き、Code Mode の呼び方（`tools.hangar.…`）を添える。
  * opencode 2.1.4 で 4 つのモデルを試し、ターンの始めの意図がどれも 3/3 になった書き方である（検証の条件 d）。
@@ -120,9 +120,9 @@ export function renderOpencodeInjectionEntries(i: InjectionInput, language: Lang
 }
 
 /**
- * opencode の道具の段。Code Mode の目録は予算 2000 トークンに、型と説明の頭 120 字の短い道具から詰めるので、
+ * opencode のツールの段。Code Mode の一覧は予算 2000 トークンに、型と説明の頭 120 字の短いツールから詰めるので、
  * 引数の多い send_to_session や create_session が載らず、モデルが「送る手段が無い」と答えてしまう（2026-11-21、opencode 2.2.0）。
- * 目的ごとに名前を挙げ、目録に無い道具は search で引くよう言う。スイッチでは切らない（目録の間引きは設定に関わらず起きる）。
+ * 目的ごとに名前を挙げ、一覧に無いツールは search で引くよう言う。スイッチでは切らない（一覧の間引きは設定に関わらず起きる）。
  */
 function toolsEntry(language: Language): InjectionEntry {
   return { key: 'tools', text: t(language, 'launch.injection.opencode.tools') };
@@ -131,7 +131,7 @@ function toolsEntry(language: Language): InjectionEntry {
 /**
  * Codex に足す段（docs/design.md「Codex の起動（ベータ）」）。量は設定の codexInjection で選ぶ。
  * minimal（既定）は hangar の MCP の使い方の段と、状態の段で、opencode の最小限の段を Codex 向けに書き直したものである。
- * opencode の文は Code Mode の呼び方（`tools.hangar.…`）を添えているが、Codex は道具の呼び方を自分で決めるので、道具は名前だけで指す。
+ * opencode の文は Code Mode の呼び方（`tools.hangar.…`）を添えているが、Codex はツールの呼び方を自分で決めるので、ツールは名前だけで指す。
  * 既定の量は、段 B の B6 で本物のモデルで比べて決める（それまでは最小限）。
  * claude は Claude に足すのと同じ段、none は何も足さない。
  */

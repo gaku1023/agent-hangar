@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * hangar が起こした codex app-server の記録（docs/design.md「Codex の起動（ベータ）」）。
+ * hangar が起動した codex app-server の記録（docs/design.md「Codex の起動（ベータ）」）。
  * hangar を閉じても app-server は残る（tmux の中の TUI がつないだままだからである）。次に hangar が起きたら、この記録から引き継ぐ（driver.ts の reattach）。
  * 書くのは接続に要るものだけで、capability token そのものは書かない（0600 のファイルのパスだけを書く）。
  */
@@ -13,7 +13,7 @@ export type CodexServeRecord = {
   tokenFile: string;
   startedAt: number;
   cwd: string;
-  /** スレッドの ID。初期プロンプトが無い会話は、TUI がつないで拾えるまで無い。 */
+  /** スレッドの ID。初期プロンプトが無い会話は、TUI がつないで取得できるまで無い。 */
   threadId?: string;
 };
 

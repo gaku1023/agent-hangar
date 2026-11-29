@@ -11,10 +11,10 @@ import { EditorMissingError, execFile, openArgvInTerminalApp, openDirInTerminalA
 import { errorText, MessageError, msg, render } from '../i18n/message.ts';
 import { HANGAR_SOCKET } from '../tmux/servers.ts';
 
-/** 「テスト」で開く見本のファイルの名前。hangar の置き場に書き、3 行目を開く。 */
+/** 「テスト」で開くサンプルのファイルの名前。hangar の保存先に書き、3 行目を開く。 */
 export const EDITOR_TEST_FILE = 'hangar-editor-test.md';
 
-/** 版を読むエディタ。JetBrains の起動用のファイルは --version でも IDE を起こすことがあるので読まない。 */
+/** 版を読むエディタ。JetBrains の起動用のファイルは --version でも IDE を起動することがあるので読まない。 */
 const VERSIONED: ReadonlySet<KnownEditorId> = new Set(['vscode', 'cursor', 'windsurf', 'zed']);
 
 /**
@@ -23,10 +23,10 @@ const VERSIONED: ReadonlySet<KnownEditorId> = new Set(['vscode', 'cursor', 'wind
  * 外部ターミナルは、別の OS の値が残っていても、動いている OS で開ける値に読み替えてから渡す。
  *
  * launcher は Windows の Rust 側が渡す、Rust 側の実行ファイルの場所である（HANGAR_LAUNCHER）。
- * 渡されたら、外のアプリは Rust 側を起こし役にして Hangar のジョブの外で起こす（breakaway.ts）。
- * 端末から起こしたサーバはジョブに入っていないので、渡されず、直に起こす。
+ * 渡されたら、外のアプリは Rust 側を起動役にして Hangar のジョブの外で起動する（breakaway.ts）。
+ * 端末から起動したサーバはジョブに入っていないので、渡されず、直に起動する。
  *
- * openShellTab は、ターミナルの中で動くエディタ（任意のコマンドの「シェルタブで開く」）を、そのセッションの実行中の run のシェルタブで起こす口である。
+ * openShellTab は、ターミナルの中で動くエディタ（任意のコマンドの「シェルタブで開く」）を、そのセッションの実行中の run のシェルタブで起動する口である。
  * run が無ければ偽を返し、そのときは外部ターミナルで開く。
  */
 export function createExternalApi(o: {
@@ -116,7 +116,7 @@ export function createExternalApi(o: {
     },
     openUrl: async (url) => {
       const c = openTargetCommand(url, platform);
-      // Windows では、起こしたブラウザが rundll32 の出力の管を受け継ぎうるので、子の終わりで返す（open.ts の execUntilExit）。
+      // Windows では、起動したブラウザが rundll32 の出力の管を受け継ぎうるので、子の終わりで返す（open.ts の execUntilExit）。
       const r = await exec(c.file, c.args, platform === 'win32' ? { untilExit: true } : undefined);
       if (r.code !== 0) throw new Error(r.stderr.trim() || `${c.file} exit ${r.code}`);
     },

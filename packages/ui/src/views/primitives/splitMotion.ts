@@ -230,7 +230,7 @@ export function landGhost(el: HTMLElement, to: Rect | null, ok: boolean): Promis
 }
 
 /**
- * 外れる前に測った要素を、元の位置に fixed で戻す（閉じるペインと、畳まれる大きな見出しの片付け）。
+ * 外れる前に測った要素を、元の位置に fixed で戻す（閉じるペインと、折りたたまれる大きな見出しの片付け）。
  * below があれば、その直前に差し込んで z-index を付けない。同じ重なりの中で DOM の順に描かれるので、below の下に敷かれる。
  */
 function ghostAt(el: HTMLElement, rect: Rect, below?: Element | null): void {
@@ -266,7 +266,7 @@ export function leavePane(el: HTMLElement, rect: Rect, below?: Element | null): 
   return a.finished.then(gone, gone);
 }
 
-/** 1 つ → 分割で、外れた大きな見出しが、高さ 0 へ畳まれる。 */
+/** 1 つ → 分割で、外れた大きな見出しが、高さ 0 へ折りたたまれる。 */
 export function collapseHead(el: HTMLElement, rect: Rect): Promise<void> {
   if (!motionOn(document.documentElement) || typeof el.animate !== 'function') return Promise.resolve();
   ghostAt(el, rect);
@@ -276,7 +276,7 @@ export function collapseHead(el: HTMLElement, rect: Rect): Promise<void> {
   return a.finished.then(gone, gone);
 }
 
-/** 上の余白を from px から 0 へ。畳まれる大きな見出しの分だけ、下の本体を押し下げておいて、見出しと同じ拍で戻す。 */
+/** 上の余白を from px から 0 へ。折りたたまれる大きな見出しの分だけ、下の本体を押し下げておいて、見出しと同じ拍で戻す。 */
 export function settleTop(el: HTMLElement, from: number): Animation | null {
   if (!motionOn(el) || from <= 0) return null;
   return el.animate([{ marginTop: `${from}px` }, { marginTop: '0px' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });

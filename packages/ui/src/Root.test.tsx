@@ -98,7 +98,7 @@ describe('Root', () => {
     const arrived = (id: string) => ({ ...lost, id, name: id, path: null, unresolved: { kind: 'elsewhere' as const, previousPath: `/o/${id}`, deviceName: 'Mac mini' } });
     const bootWith = (projects: BootstrapDto['projects']): BootstrapDto => ({ ...boot, projects: [...boot.projects, ...projects] });
 
-    it('起動時には、場所の消えたプロジェクトがあってもダイアログを出さない。バナーの 4 つ目の錠剤に 1 件と出て、届いただけの 3 件は数えない', async () => {
+    it('起動時には、場所の消えたプロジェクトがあってもダイアログを出さない。バナーの 4 つ目の錠剤に 1 件と出て、到着しただけの 3 件は数えない', async () => {
       await mounted({ boot: bootWith([lost, arrived('x1'), arrived('x2'), arrived('x3')]) });
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(screen.getByRole('button', { name: 'パスが不明なプロジェクト 1' })).toBeInTheDocument();
@@ -125,7 +125,7 @@ describe('Root', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('他の PC から届いただけのプロジェクトは、バナーに数えず、プロジェクトの一覧に「この PC にパスがありません」のカードで出る。カードから「場所を再指定」が開く', async () => {
+    it('他の PC から到着しただけのプロジェクトは、バナーに数えず、プロジェクトの一覧に「この PC にパスがありません」のカードで出る。カードから「場所を再指定」が開く', async () => {
       const { setHash } = await mounted({ boot: bootWith([arrived('x1'), arrived('x2')]) });
       expect(screen.queryByRole('button', { name: /^パスが不明なプロジェクト/ })).toBeNull();
       act(() => setHash('#/projects'));
@@ -256,7 +256,7 @@ describe('Root', () => {
     const group = screen.getByRole('radiogroup', { name: 'サブエージェント' });
     expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['メイン会話', 'agent-1']);
   });
-  it('ターミナルの状態は SessionScreen まで届く', async () => {
+  it('ターミナルの状態は SessionScreen まで到達する', async () => {
     const run: RunDto = { id: 'r1', sessionId: 's1', deviceId: 'd', kind: 'start', tmuxName: 'hangar-r1', pid: null, startedAt: Date.now(), endedAt: null, endReason: null, heartbeatAt: 1 };
     const tab: TabDto = { id: 'r1', runId: 'r1', sessionId: 's1', kind: 'agent', title: 'Claude', tmuxName: 'hangar-r1', createdAt: 1, closedAt: null };
     const host: TerminalHost = { ...terminals, status: () => 'error' };
@@ -637,7 +637,7 @@ describe('キーの見直し', () => {
   };
   const wheel = (deltaX: number, deltaY = 0, target: EventTarget = window) =>
     act(() => { target.dispatchEvent(new WheelEvent('wheel', { deltaX, deltaY, bubbles: true })); });
-  // スワイプはデスクトップアプリの中だけの機能で、指の位相が届くことが前提になる。
+  // スワイプはデスクトップアプリの中だけの機能で、指の位相が到着することが前提になる。
   const shell = () => window as unknown as { __hangarPhaseAware?: boolean; __hangarSwipeBegin?: () => void; __hangarSwipeEnd?: () => void };
   const phaseOn = () => { shell().__hangarPhaseAware = true; };
   const beginGesture = () => act(() => { shell().__hangarSwipeBegin!(); });
@@ -1236,7 +1236,7 @@ describe('キーの見直し', () => {
     } finally { vi.useRealTimers(); restore(); }
   });
 
-  it('位相が届く環境でも、時間では確定しない', async () => {
+  it('位相が到着する環境でも、時間では確定しない', async () => {
     // 時間で打ち切る経路を残すと、合図が遅れた回に、指を置いたまま画面が動く。
     const { setHash, go } = await mounted();
     act(() => setHash('#/projects'));
@@ -1263,7 +1263,7 @@ describe('キーの見直し', () => {
   });
 
   it('離した後の惰性で矢印が戻ってこない', async () => {
-    // 指が離れた後もホイールは流れ続ける。それを拾って描き直すと、矢印が消えないまま残る。
+    // 指が離れた後もホイールは流れ続ける。それを検出して描き直すと、矢印が消えないまま残る。
     const { setHash } = await mounted();
     act(() => setHash('#/projects'));
     phaseOn();
@@ -1359,7 +1359,7 @@ describe('キーの見直し', () => {
   });
 
   it('箱の端から始めた手勢は、途中で箱に余地ができても画面のもの', async () => {
-    // 箱は引かれている間に実際にスクロールし、持ち主の判定が打鍵ごとに裏返る。
+    // 箱は引かれている間に実際にスクロールし、所有者の判定が打鍵ごとに裏返る。
     // そのたびに積みを捨てていたので、箱の上では矢印が戻ったり荒ぶっていた。
     const { setHash, go } = await mounted();
     act(() => setHash('#/projects'));
@@ -1372,7 +1372,7 @@ describe('キーの見直し', () => {
     document.body.appendChild(box);
     beginGesture();
     for (let i = 0; i < 3; i++) wheel(-30, 0, box);
-    // 同じ手勢の途中で箱に余地ができても、持ち主は変わらない。
+    // 同じ手勢の途中で箱に余地ができても、所有者は変わらない。
     box.scrollLeft = 150;
     for (let i = 0; i < 3; i++) wheel(-30, 0, box);
     endGesture();
@@ -1563,7 +1563,7 @@ describe('キーの見直し', () => {
     });
   });
 
-  it('macOS の Rust 側で位相が届いていなければ、時間では動かない', async () => {
+  it('macOS の Rust 側で位相が到着していなければ、時間では動かない', async () => {
     const { go, setHash } = await mounted({ desktop: fakeShell() });
     act(() => setHash('#/projects'));
     for (let i = 0; i < 8; i++) wheel(-30);

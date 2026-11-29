@@ -9,8 +9,8 @@ import { PeerChatLog } from './PeerChatLog.tsx';
 const newViewer = (): string => `ui-${Math.random().toString(36).slice(2, 12)}`;
 
 /**
- * ほかの PC の会話の見張りを張る。会話の画面が開いている間だけ生き、閉じる、別の会話へ移るで外す。
- * 見張りは裏の読み込みなので、利用者の操作の道（useEmit）とは分ける。
+ * ほかの PC の会話の監視を開始する。会話の画面が開いている間だけ生き、閉じる、別の会話へ移るで外す。
+ * 監視は裏の読み込みなので、利用者の操作の道（useEmit）とは分ける。
  */
 export function usePeerChatWatch(sessionId: string, enabled: boolean): void {
   const bg = useBackgroundEmit();
@@ -29,7 +29,7 @@ export function usePeerChatWatch(sessionId: string, enabled: boolean): void {
  * 上に PC の名前と状態の 1 行、真ん中に会話の列、下に入力欄を置く。
  * 描き分けは presenters/peerChat.ts が決める。ここは決まった値を並べ、操作を UiAction にして出すだけである。
  */
-export function PeerChatPane(props: { view: PeerChatView; /** 状態の行の右端に置くもの（右の欄を畳んでいる間の開くボタン）。 */ trailing?: ReactNode }) {
+export function PeerChatPane(props: { view: PeerChatView; /** 状態の行の右端に置くもの（右の欄を折りたたんでいる間の開くボタン）。 */ trailing?: ReactNode }) {
   const emit = useEmit();
   const { view } = props;
   const id = view.sessionId;

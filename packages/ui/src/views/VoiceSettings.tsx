@@ -14,7 +14,7 @@ import { SetRow } from './primitives/SetRow.tsx';
 const MAX_PERSONAS = 8;
 /** 文字を打ち終えたとみなす間。blur か、この間のどちらか早いほうで保存する。 */
 const TYPING_MS = 600;
-/** エンジンを起こしたあと、声の一覧を読み直す間隔と回数。 */
+/** エンジンを起動したあと、声の一覧を読み直す間隔と回数。 */
 const ENGINE_POLL_MS = 1000;
 const ENGINE_POLL_TIMES = 10;
 const SOURCES: readonly VoiceSourceId[] = ['kokoro', 'voicevox', 'aivis', 'os'];
@@ -220,7 +220,7 @@ export function VoiceSettings(props: VoiceSettingsProps & { mark: SaveMark | und
   // 補助があるときは、開いたときに声の一覧を読む。
   useEffect(() => { if (available) emit({ type: 'voice.catalog.load' }); }, [available, emit]);
 
-  // 足した人格の行は、props に届いたとき高さを伸ばして入れる。
+  // 足した人格の行は、props に到着したとき高さを伸ばして入れる。
   useLayoutEffect(() => {
     const id = fresh.current;
     const el = id ? rows.current.get(id) : undefined;

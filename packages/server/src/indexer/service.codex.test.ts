@@ -12,7 +12,7 @@ import { CODEX_LEGACY, CODEX_ONE_TURN, CODEX_TOOLS, fixtureBytes, makeCodexHome,
 import { IndexerService } from './service.ts';
 
 // Codex の本文を、実際の索引（IndexerService）に通す。rollout はすべて合成（test/fixtures/codex）。
-// legacy は実物が手元に無いので、設計の推定どおりに作った合成である。
+// legacy は実物がこの PC に無いので、設計の推定どおりに作った合成である。
 let claudeDir: string;
 let home: string;
 let db: Db;
@@ -204,7 +204,7 @@ describe('IndexerService に Codex の本文を通す', () => {
   });
 });
 
-describe('ほかの PC から降ろした Codex の写し（remote/<PC>/codex）', () => {
+describe('ほかの PC から取得した Codex のコピー（remote/<PC>/codex）', () => {
   let remote: string;
   beforeEach(() => { remote = fs.mkdtempSync(path.join(path.dirname(home), 'codex-remote-')); });
   afterEach(() => { fs.rmSync(remote, { recursive: true, force: true }); });
@@ -213,7 +213,7 @@ describe('ほかの PC から降ろした Codex の写し（remote/<PC>/codex）
   const putRemote = (dev: string, f: { file: string; id: string }, when: string) => putRollout(path.join(remote, dev, 'codex'), rolloutName(f.id, when).rel, fixtureBytes(f.file));
   const sharedRow = () => upsertShared(db, 'sessions', { id: 's-remote', provider: 'codex', provider_session_id: CODEX_TOOLS.id, cwd: '/work/sample', home_device: 'dev-b' }, 'dev-b');
 
-  it('会話の行が届いていれば、降ろした写しから本文を読む。この PC で再開して手元に写ると、手元の本文に切り替わり、読める本文は同じ', async () => {
+  it('会話の行が到着していれば、取得したコピーから本文を読む。この PC で再開してこの PC にコピーされると、ローカルの本文に切り替わり、読める本文は同じ', async () => {
     sharedRow();
     const rp = putRemote('dev-b', CODEX_TOOLS, '2026-10-25T09-00-00');
     const svc = makeSvc(db, [remoteSource()]);
@@ -221,10 +221,10 @@ describe('ほかの PC から降ろした Codex の写し（remote/<PC>/codex）
     expect(db.prepare("select path, device_id from transcript_files where agent = 'codex'").all()).toEqual([{ path: rp, device_id: 'dev-b' }]);
     const before = readEvents(db, 's-remote', {});
     expect(before.events.map((e) => e.kind)).toContain('tool_call');
-    // 写しからは要約を書かない（本文を持つ PC が書く）。
+    // コピーからは要約を書かない（本文を持つ PC が書く）。
     expect(count('select count(*) c from session_summaries where session_id = ?', 's-remote')).toBe(0);
 
-    // 「この PC で再開」は、写しを $CODEX_HOME の同じ相対パスへ置く。
+    // 「この PC で再開」は、コピーを $CODEX_HOME の同じ相対パスへ置く。
     const lp = putRollout(home, rolloutName(CODEX_TOOLS.id, '2026-10-25T09-00-00').rel, fixtureBytes(CODEX_TOOLS.file));
     await svc.fullScan();
     expect(db.prepare("select path, device_id from transcript_files where agent = 'codex'").all()).toEqual([{ path: lp, device_id: null }]);
@@ -234,7 +234,7 @@ describe('ほかの PC から降ろした Codex の写し（remote/<PC>/codex）
     svc.stop();
   });
 
-  it('会話の行がまだ届いていない写しは飛ばし、行が届いたら入る', async () => {
+  it('会話の行がまだ到着していないコピーは飛ばし、行が到着したら入る', async () => {
     putRemote('dev-b', CODEX_TOOLS, '2026-10-25T09-00-00');
     const svc = makeSvc(db, [remoteSource()]);
     await svc.fullScan();
@@ -246,7 +246,7 @@ describe('ほかの PC から降ろした Codex の写し（remote/<PC>/codex）
     svc.stop();
   });
 
-  it('Codex が切のときは、写しも読まない', async () => {
+  it('Codex が切のときは、コピーも読まない', async () => {
     sharedRow();
     putRemote('dev-b', CODEX_TOOLS, '2026-10-25T09-00-00');
     enabled = false;

@@ -10,7 +10,7 @@ export type RunClaude = (bin: string, args: string[], env: NodeJS.ProcessEnv, ti
 const STATUS_TIMEOUT_MS = 10_000;
 /** ブラウザでの承認を待つ上限。過ぎたら claude を終わらせ、未ログインのままにする。 */
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
-/** 置き場のログインより優先される認証の変数。渡すと、選んだアカウントではないもので動く。 */
+/** ディレクトリのログインより優先される認証の変数。渡すと、選んだアカウントではないもので動く。 */
 const AUTH_OVERRIDES = ['CLAUDE_CONFIG_DIR', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'];
 
 /**
@@ -18,7 +18,7 @@ const AUTH_OVERRIDES = ['CLAUDE_CONFIG_DIR', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUT
  * ここで読むのは `auth status --json`（1 つのログインを表す数項目の JSON、1KB に満たない）だけで、`auth login` の出力は読まない。
  */
 /**
- * claude の起こし方。Windows の .cmd と .bat（npm で入れた claude）は cmd.exe を通さないと起こせない（execFile が EINVAL で投げる）。
+ * claude の起動し方。Windows の .cmd と .bat（npm で入れた claude）は cmd.exe を通さないと起動できない（execFile が EINVAL で投げる）。
  * そのときはパスを引用符で包み、引数と 1 本の命令にして cmd.exe に渡す。
  * 引数を別に渡すと、Node が shell と引数の組み合わせに DEP0190 の警告を出すためである。
  * 引数は hangar が決めた固定の語（auth status --json、auth login）だけなので、引用の心配は無い。
@@ -40,7 +40,7 @@ const realRun: RunClaude = (bin, argv, env, timeoutMs, signal) => new Promise((r
   });
 });
 
-/** アカウントの置き場で claude を起こすときの環境。最初のアカウントは CLAUDE_CONFIG_DIR を付けない。 */
+/** アカウントのディレクトリで claude を起動するときの環境。最初のアカウントは CLAUDE_CONFIG_DIR を付けない。 */
 export function accountEnv(account: Account, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(base)) if (!AUTH_OVERRIDES.includes(k) && v !== undefined) env[k] = v;
@@ -62,7 +62,7 @@ export function parseAuthStatus(stdout: string, now: number): AccountAuthDto | n
 
 /**
  * アカウントごとの認証の状態。claude 自身に聞くだけで、トークンは読まない。
- * ログインも claude 自身の流れ（ブラウザでの承認）に任せ、hangar は子プロセスを起こして終わるのを待つだけである。
+ * ログインも claude 自身の流れ（ブラウザでの承認）に任せ、hangar は子プロセスを起動して終わるのを待つだけである。
  */
 export class AccountAuth {
   private readonly cache = new Map<string, AccountAuthDto>();
@@ -96,7 +96,7 @@ export class AccountAuth {
 
   /**
    * まだ一度も読んでいないアカウントを、待たずに裏で 1 回だけ読む。
-   * 読み込みやログインが走っている間は起こさない。読めなかったときも読んだと数え、呼ぶたびに claude を起こさない。
+   * 読み込みやログインが走っている間は起動しない。読めなかったときも読んだと数え、呼ぶたびに claude を起動しない。
    */
   ensureChecked(account: Account): void {
     if (this.checked.has(account.id) || this.refreshing.has(account.id) || this.logins.has(account.id)) return;
@@ -123,8 +123,8 @@ export class AccountAuth {
   }
 
   /**
-   * claude auth login を起こす。ブラウザは claude が開く。終わったら状態を読み直す。
-   * 起こせなかった理由を返す：claude が無い（no-claude）、もう走っている（running）。
+   * claude auth login を起動する。ブラウザは claude が開く。終わったら状態を読み直す。
+   * 起動できなかった理由を返す：claude が無い（no-claude）、もう走っている（running）。
    */
   login(account: Account): 'started' | 'running' | 'no-claude' {
     const bin = this.o.claudeBin();

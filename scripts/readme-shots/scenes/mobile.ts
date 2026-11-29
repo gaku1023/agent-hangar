@@ -1,6 +1,6 @@
 // mobile：スマホから新しい会話を頼む。左に PC の hangar、右にスマホの PWA を並べる。
-// スマホの PWA（packages/mobile）は偽の Worker（mobile.worker.ts、手元だけ）につなぐ。実物のクラウドには何もつながない。
-// スマホで書いた依頼は、封じて偽の Worker に届き、開いた中身を台本の文と突き合わせてから、PC 側で会話を起こす（偽の claude が同じ文を流す）。
+// スマホの PWA（packages/mobile）は偽の Worker（mobile.worker.ts、ローカルだけ）につなぐ。実物のクラウドには何もつながない。
+// スマホで書いた依頼は、封じて偽の Worker に到着し、開いた中身をスクリプトの文と突き合わせてから、PC 側で会話を起動する（偽の claude が同じ文を流す）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type { Frame } from 'playwright';
@@ -160,20 +160,20 @@ const scene: Scene = {
       done: [],
     }));
 
-    // PC 側の用意。A は終わらせ、B は許可待ちにしておく。新しい会話の台本は、依頼が届く前に live.json へ足す。
+    // PC 側の用意。A は終わらせ、B は許可待ちにしておく。新しい会話のスクリプトは、依頼が到着する前に live.json へ足す。
     const live = JSON.parse(fs.readFileSync(e.liveFile, 'utf8')) as Record<string, LiveScript>;
     live.mobileNew = newScript;
     fs.writeFileSync(e.liveFile, JSON.stringify(live));
     c.gate('mobile-a');
     c.gate('mobile-b');
-    await c.until('A の台本', c.transcriptHas('経路の点を記録に足す処理を入れました'), 30_000);
-    await c.until('B の台本', c.transcriptHas('突き合わせる処理を書きました'), 30_000);
+    await c.until('A のスクリプト', c.transcriptHas('経路の点を記録に足す処理を入れました'), 30_000);
+    await c.until('B のスクリプト', c.transcriptHas('突き合わせる処理を書きました'), 30_000);
     await c.sleep(1500);
 
-    // 依頼が届いたら、少し置いて PC が受け取り、さらに置いて会話を起こす。
+    // 依頼が到着したら、少し置いて PC が受け取り、さらに置いて会話を起動する。
     worker.onLaunch((l) => {
       void (async () => {
-        if (l.prompt !== PROMPT) throw new Error(`届いた依頼の文が違います: ${l.prompt}`);
+        if (l.prompt !== PROMPT) throw new Error(`到着した依頼の文が違います: ${l.prompt}`);
         await c.sleep(900);
         worker.claim(l.id);
         await c.sleep(1000);
@@ -215,11 +215,11 @@ const scene: Scene = {
       await phone.locator('.ns-start').click();
       await phone.getByText('会話が始まりました').waitFor({ timeout: 30_000 });
       await c.sleep(500);
-      // PC 側の端末にその依頼が届く。
+      // PC 側の端末にその依頼が到着する。
       await (await sidebar(pc, NEW)).click();
       await c.sleep(600);
       c.gate('mobile-new');
-      await c.until('新しい会話の台本', c.transcriptHas('距離と獲得標高を出すようにしました'), 40_000);
+      await c.until('新しい会話のスクリプト', c.transcriptHas('距離と獲得標高を出すようにしました'), 40_000);
       newDone = true;
       await c.sleep(600);
       await phone.getByText('受信箱へ').click();

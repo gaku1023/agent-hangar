@@ -3,7 +3,7 @@
 /* 使用量ゲージ。幅 48px、高さ 6px の棒で、80% 以上は警告色にする。 */
 .gauges { display: flex; align-items: center; gap: calc(var(--u) * 2.5); }
 .gauge { display: inline-flex; align-items: center; gap: var(--u); }
-/* 値が一度も届いていない間の 1 語。棒は値が来てから出す。 */
+/* 値が一度も到着していない間の 1 語。棒は値が来てから出す。 */
 .gauges-none { font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
 .gauges-none:hover { color: var(--accent); text-decoration: none; }
 .gauge-bar { display: inline-block; width: 48px; height: 6px; border-radius: 3px; background: rgba(30, 40, 90, 0.1); overflow: hidden; }
@@ -98,7 +98,7 @@
 .todo-add[data-active='true'] { background: var(--surface-2); color: var(--accent); }
 .todo-add-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font: inherit; }
 .todo-add-input::placeholder { color: var(--ink-3); }
-/* 完了の節の見出し。押すと畳んだ一覧が開き、矢印が下を向く。 */
+/* 完了の節の見出し。押すと折りたたんだ一覧が開き、矢印が下を向く。 */
 .todo-done-h { display: inline-flex; align-items: center; gap: var(--u); align-self: flex-start; height: 24px; margin-top: calc(var(--u) * 1.5); padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
 .todo-done-h:hover { color: var(--ink); }
 .todo-done-h .icon { width: 12px; height: 12px; transition: transform var(--dur) var(--ease-out); }

@@ -23,7 +23,7 @@ export type AgentText = {
   endedLine: EndedLine | null;
   /** 最初の入力の前に終わった会話の 1 行（再開を出さない）。無ければ null。 */
   endedPending: EndedLine | null;
-  /** 許可の待ちの見出し。道具の名前が分かれば添える。 */
+  /** 許可の待ちの見出し。ツールの名前が分かれば添える。 */
   permissionHead: (t: Translate, tool: string | null) => string;
 };
 

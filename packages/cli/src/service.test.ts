@@ -31,7 +31,7 @@ describe('buildUnit', () => {
     expect(buildUnit(base)).toMatch(/^KillMode=process$/m);
   });
 
-  it('hangar start を通さず、サーバを直に起こす（鍵付き URL を印字しない）', () => {
+  it('hangar start を通さず、サーバを直に起動する（鍵付き URL を印字しない）', () => {
     const u = buildUnit(base);
     expect(u).toContain('ExecStart=/n/node /s/server.mjs');
     expect(u).not.toContain('hangar start');
@@ -49,13 +49,13 @@ describe('buildUnit', () => {
     expect(u).toMatch(/^WantedBy=multi-user.target$/m);
   });
 
-  it('PATH を控え、UI の置き場があれば HANGAR_UI_DIST に渡す', () => {
+  it('PATH を控え、UI のディレクトリがあれば HANGAR_UI_DIST に渡す', () => {
     const u = buildUnit({ ...base, envPath: '/a:/b', uiDist: '/s/ui' });
     expect(u).toContain('Environment=PATH=/a:/b');
     expect(u).toContain('Environment=HANGAR_UI_DIST=/s/ui');
   });
 
-  it('ephemeral は置き場を実行時の領域（再起動で消える）に置き、端末 ID を引き継がない', () => {
+  it('ephemeral はディレクトリを実行時の領域（再起動で消える）に置き、端末 ID を引き継がない', () => {
     const user = buildUnit({ ...base, ephemeral: true });
     expect(user).toContain('Environment=HANGAR_HOME=%t/hangar');
     const system = buildUnit({ ...base, scope: 'system', ephemeral: true });
@@ -153,7 +153,7 @@ describe('installService', () => {
 });
 
 describe('uninstallService', () => {
-  it('止めて無効にし、ユニットを消す。データの置き場には触れない', () => {
+  it('止めて無効にし、ユニットを消す。データのディレクトリには触れない', () => {
     const { run, calls } = recorder();
     installService(opts({ run }));
     const data = path.join(tmp, '.agent-hangar');

@@ -142,7 +142,7 @@ describe('presentCloudUsage', () => {
     expect(presentCloudUsage({ ...base, month: { ...base.month!, periodEnd: 'not-a-date' } }, sync(), NOW, TZ)!.legend[1]).toBe('今月は 9/5〜');
   });
 
-  it('使用量がまだ届いていなければ null', () => {
+  it('使用量がまだ到着していなければ null', () => {
     expect(presentCloudUsage(null, sync(), NOW, TZ)).toBeNull();
   });
 

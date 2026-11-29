@@ -91,7 +91,7 @@ describe('頼まれた側の応答', () => {
     expect(answerOf(db, a.id)).toMatchObject({ result: 'stopped', transcriptSha256: null, transcriptSize: null });
   });
 
-  it('上げ損ねて台帳が古いままでも、止めたあとの手元の本文の版で答える', async () => {
+  it('上げ損ねて台帳が古いままでも、止めたあとのローカルの本文の版で答える', async () => {
     // flushSession は上げ損ねても黙って戻る。台帳（sha-1、42）のまま答えると、頼んだ側は最後のターンの欠けた本文で再開する。
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-takeover-'));
     try {
@@ -102,7 +102,7 @@ describe('頼まれた側の応答', () => {
       fs.writeFileSync(remote, 'other\n');
       const add = db.prepare('insert into transcript_files (path, session_id, agent_id, device_id, size, mtime, indexed_bytes, indexer_version) values (?, ?, null, ?, ?, ?, 0, 1)');
       add.run(local, sessionId, null, 1, 10);
-      // 降ろした相手の写しは、新しくても使わない。
+      // ダウンロードした他の PC のコピーは、新しくても使わない。
       add.run(remote, sessionId, 'pc-a', 6, 99);
       const a = ask();
       await responder.scan();

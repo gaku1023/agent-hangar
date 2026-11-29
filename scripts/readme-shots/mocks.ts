@@ -1,5 +1,5 @@
 // 全場面のページに効く、API の応答の差し替え（使用量など）。
-// 撮影用の画面の右上に出る使用量のゲージと同期の表示を、見本の値で埋める。
+// 撮影用の画面の右上に出る使用量のゲージと同期の表示を、サンプルの値で埋める。
 // 使用量はサーバが持つ実際の応答（bootstrap の accounts と、WebSocket の accounts.update）の値だけを書き換える。
 // 応答の形はそのまま保つので、ほかの場面の見え方は変わらない。
 import type { ApiMock } from './kit.ts';
@@ -10,7 +10,7 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 
 const MIN = 60_000;
 
-/** 見本の枠。Claude は 5 時間 42%（あと約 2 時間）、週 63%。Codex は 5 時間 18%、週 31%。 */
+/** サンプルの枠。Claude は 5 時間 42%（あと約 2 時間）、週 63%。Codex は 5 時間 18%、週 31%。 */
 function demoAccounts(accounts: Json): Json {
   if (!Array.isArray(accounts?.accounts)) return accounts;
   const now = Date.now();
@@ -49,7 +49,7 @@ function demoAccounts(accounts: Json): Json {
   };
 }
 
-/** 同期の見本。クラウドにつないで、1 分前に済んだ状態（本物のクラウドには触らない）。 */
+/** 同期のサンプル。クラウドにつないで、1 分前に済んだ状態（本物のクラウドには触らない）。 */
 function demoSync(sync: Json): Json {
   const now = Date.now();
   return { ...sync, state: 'idle', url: 'https://hangar-demo.example.workers.dev', lastPullAt: now - 40_000, lastPushAt: now - 40_000, pending: 0, error: null, deviceCount: 2, paused: false, limitedUntil: null, skipped: [], sweepPending: 0, oncePass: false, diskShort: null };

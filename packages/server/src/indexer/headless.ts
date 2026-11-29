@@ -67,7 +67,7 @@ export function probeHeadless(filePath: string): 0 | 1 {
 
 /**
  * 印がまだ無い（版 64 より前に索引した）Claude の会話を、本文を読んで埋める。1 回で最大 limit 件で、埋めた件数を返す。
- * 主線のファイルを 1 つ選んで読む（手元の本文があればそれを、無ければほかの PC の写しを）。
+ * 主線のファイルを 1 つ選んで読む（ローカルの本文があればそれを、無ければほかの PC のコピーを）。
  * 読めなくても 0 を書き、次の呼び出しで同じ会話を読み直さない。
  */
 export function backfillHeadless(db: Db, limit = 200): number {

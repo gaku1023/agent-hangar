@@ -195,7 +195,7 @@ describe('CommandPalette の選択を見える位置に保つ（C2）', () => {
   });
   afterEach(() => { delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView; });
 
-  it('矢印で動かした選択の行を、一覧の見える位置へ寄せる', () => {
+  it('矢印で動かした選択の行を、一覧の見える位置へスクロールする', () => {
     render(<ActionRoot onAction={() => {}}><CommandPalette query="" sections={sections} noMatch={false} onQuery={() => {}} /></ActionRoot>);
     const input = screen.getByLabelText('移動・操作');
     fireEvent.keyDown(input, { key: 'ArrowDown' });
@@ -317,7 +317,7 @@ describe('ResolveProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'あとで' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'overlay.close' });
   });
-  it('他の PC から届いただけのものは、見出しと前のパスのラベルでそれを言う。パスが分からなければ「（パスなし）」', () => {
+  it('他の PC から到着しただけのものは、見出しと前のパスのラベルでそれを言う。パスが分からなければ「（パスなし）」', () => {
     const { unmount } = render(<ActionRoot onAction={vi.fn()}><ResolveProjectDialog projectId="p1" name="alpha" elsewhere deviceName="Mac mini" previousPath="/o/alpha" candidates={[]} onQueryCandidates={() => {}} /></ActionRoot>);
     expect(screen.getByRole('dialog', { name: 'alpha はこの PC にパスがありません' })).toBeInTheDocument();
     expect(screen.getByText('Mac mini でのパス')).toBeInTheDocument();
@@ -332,7 +332,7 @@ describe('ResolveProjectDialog', () => {
 });
 
 describe('PromotedDialog', () => {
-  it('移動の可否と次の一手を出す', () => {
+  it('移動の可否と次のステップを出す', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><PromotedDialog projectId="p9" projectName="newp" moved reason={null} /></ActionRoot>);
     expect(screen.getByText('ファイルを移動しました')).toBeTruthy();

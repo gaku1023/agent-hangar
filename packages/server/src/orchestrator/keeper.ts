@@ -1,14 +1,14 @@
 import { pushOrchestratorHistory, type AgentKind, type LiveStatus, type OrchestratorSetting, type OrchestratorSwitchReason, type RunDto } from '@agent-hangar/shared';
 
 /**
- * 統括の見張りの状態。画面の統括のパネルが読む。
- * stopped は見張りが自動では起こさない状態で、failures は失敗が続いたため、user は利用者が止めた（か、休みの印で止まった）ため。
+ * 統括の keeper の状態。画面の統括のパネルが読む。
+ * stopped は keeper が自動では起動しない状態で、failures は失敗が続いたため、user は利用者が止めた（か、休みの印で止まった）ため。
  * switching は新しい会話へ切り替えている間だけ真で付き、contextTokens は統括の会話の文脈の量が分かるときだけ付く。
  */
 export type KeeperStatus = { status: 'off' } | { status: 'running' } | { status: 'stopped'; reason: 'failures' | 'user' };
 export type KeeperState = KeeperStatus & { switching?: true; contextTokens?: number };
 
-/** 利用者や見張りが新しい会話へ切り替える理由（gone は見張りが自分で書くので、ここでは受けない）。 */
+/** 利用者や keeper が新しい会話へ切り替える理由（gone は keeper が自分で書くので、ここでは受けない）。 */
 export type FreshReason = Exclude<OrchestratorSwitchReason, 'gone'>;
 
 /** 切り替えの待ちの上限（docs/design.md「統括」の切り替えの手順）。 */
@@ -18,7 +18,7 @@ export const SWITCH_MEMO_MS = 90_000;
 export const SWITCH_READY_MS = 120_000;
 const SWITCH_POLL_MS = 1_000;
 
-/** 見張りが RunManager に頼む口。 */
+/** keeper が RunManager に頼む口。 */
 export type KeeperRuns = {
   on(l: { runEnded?(run: RunDto): void }): () => void;
   aliveRun(sessionId: string): RunDto | null;
@@ -29,7 +29,7 @@ export type KeeperRuns = {
   resumeWith(sessionId: string, o?: { account?: string; stray?: 'stop' }): Promise<unknown>;
   /** agent は設定のアプリ。Claude Code は同期で、Codex は下ごしらえを待つ Promise で返る。 */
   startOrchestrator(o?: { account?: string; agent?: AgentKind }): { sessionId: string } | Promise<{ sessionId: string }>;
-  /** その run を起こしたときの役の文の版（runs.launch_params の roleHash）。記録が無ければ null。渡さなければ版を見ない。 */
+  /** その run を起動したときの役の文の版（runs.launch_params の roleHash）。記録が無ければ null。渡さなければ版を見ない。 */
   roleHash?(runId: string): string | null;
 };
 
@@ -37,10 +37,10 @@ export type KeeperDeps = {
   settings: () => OrchestratorSetting;
   /** 今の役の文の版（文のハッシュ）。動いている統括の版と違えば、手すきのときに同じ会話を再開し直す。渡さなければ版を見ない。 */
   role?: () => string;
-  /** 見張りが書く設定の項目（sessionId と、利用者が止めたときの enabled）。保存と配信は呼び手が持つ。 */
+  /** keeper が書く設定の項目（sessionId と、利用者が止めたときの enabled）。保存と配信は呼び手が持つ。 */
   save: (patch: Partial<OrchestratorSetting>) => void;
   runs: KeeperRuns;
-  /** その会話を再開できるか（行が消えていない、本文がある）。偽なら新しく起こす。 */
+  /** その会話を再開できるか（行が消えていない、本文がある）。偽なら新しく起動する。 */
   resumable: (sessionId: string) => boolean;
   /** その会話を動かしているアプリ（sessions.provider）。分からなければ null で、アプリは変わっていないとみなす。 */
   providerOf?: (sessionId: string) => AgentKind | null;
@@ -49,7 +49,7 @@ export type KeeperDeps = {
   /** 実行中の一覧が変わるたびに呼ぶ。外すには返り値を呼ぶ。 */
   onLiveChange: (cb: () => void) => () => void;
   now?: () => number;
-  /** 統括が切り替えの段取りに入れるか（idle で、入力欄が空で、出来事と許可の預かりが空）。 */
+  /** 統括が切り替えの段取りに入れるか（idle で、入力欄が空で、出来事と許可の保留が空）。 */
   quiet?: (sessionId: string) => Promise<boolean>;
   /** `[hangar]` の文を統括の会話へ渡す。入力欄が空でないなどで渡せなければ偽。 */
   send?: (sessionId: string, text: string) => Promise<boolean>;
@@ -68,7 +68,7 @@ export type KeeperDeps = {
 
 export type ActionResult = { ok: true } | { ok: false; error: 'off' | 'switching' };
 
-/** 統括を起こすときの指定。これが変わったら、起こし直して当てる。 */
+/** 統括を起動するときの指定。これが変わったら、起動し直して当てる。 */
 type Spec = { agent: AgentKind; account: string | null; model: string; effort: string };
 const specOf = (s: OrchestratorSetting): Spec => ({ agent: s.agent, account: s.account, model: s.model, effort: s.effort });
 const sameSpec = (a: Spec, b: Spec): boolean => a.agent === b.agent && a.account === b.account && a.model === b.model && a.effort === b.effort;
@@ -84,11 +84,11 @@ export const RESPEC_GONE_MS = 15_000;
 
 /**
  * 統括の会話を生かし続ける（docs/design.md「統括」）。
- * enabled の PC で、起動時と run が消えたときに、設定の sessionId の会話を再開する。sessionId が無い、または会話が消えているときは、新しく起こして設定に書く。
+ * enabled の PC で、起動時と run が消えたときに、設定の sessionId の会話を再開する。sessionId が無い、または会話が消えているときは、新しく起動して設定に書く。
  * 10 分に 3 回失敗したら止まり、自動では再試行しない（設定を入れ直すと、また始める）。
  * 指定（アカウント、モデル、effort）が変わったときは、統括が動いていれば、入力待ち（idle）になったときに止めて同じ会話を再開する（作業中は待つ）。この止め方は利用者の停止でも失敗でもない。
  * 役の文が変わったとき（アプリの入れ替え、口調の変更）も、手すきになったときに止めて同じ会話を再開する。
- * 利用者が止めたとき（killed）は起こし直さず、enabled を false にする。設定で切にしたときは、動いている run を止める（sessionId は残し、入れ直せば再開する）。
+ * 利用者が止めたとき（killed）は起動し直さず、enabled を false にする。設定で切にしたときは、動いている run を止める（sessionId は残し、入れ直せば再開する）。
  */
 export class OrchestratorKeeper {
   private off: (() => void) | null = null;
@@ -96,27 +96,27 @@ export class OrchestratorKeeper {
   private failures: number[] = [];
   private halted = false;
   private wasEnabled = false;
-  /** 今の run を起こしたときの指定。見張りが起こしたのでなければ（前の hangar から引き継いだ run など）null で、変わったとは見ない。 */
+  /** 今の run を起動したときの指定。keeper が起動したのでなければ（前の hangar から引き継いだ run など）null で、変わったとは見ない。 */
   private launched: Spec | null = null;
-  /** 指定が変わったので、見張り自身が止めた run の id。その終わりは利用者の停止でも失敗でもない。 */
+  /** 指定が変わったので、keeper 自身が止めた run の id。その終わりは利用者の停止でも失敗でもない。 */
   private readonly respecs = new Set<string>();
   /** 指定が変わって止めた直後の再開か。止めた claude が終わりきる前に再開すると「hangar の外部で実行中」で断られるので、残りを止めてから再開する。 */
   private restarting = false;
   private offLive: (() => void) | null = null;
   private current: KeeperState = { status: 'off' };
   private readonly listeners = new Set<(s: KeeperState) => void>();
-  /** 見張りが止めた run（切り替えと、利用者の stop）。その終わりは、利用者の停止でも失敗でもない。 */
+  /** keeper が止めた run（切り替えと、利用者の stop）。その終わりは、利用者の停止でも失敗でもない。 */
   private readonly ownKills = new Set<string>();
   /** 切り替えの最中の印。memoFrom はメモを受ける古い統括の id で、頼んでいなければ null。 */
   private switching: { memoFrom: string | null; memo: string | null } | null = null;
-  /** 役の文の版のために再開し直した会話と版（`会話の id\0版`）。起こし直した後も版が合わない（記録できない）ときに繰り返さない。 */
+  /** 役の文の版のために再開し直した会話と版（`会話の id\0版`）。起動し直した後も版が合わない（記録できない）ときに繰り返さない。 */
   private readonly roleTried = new Set<string>();
   /** 役の文の版のための手すきの確かめの最中。 */
   private roleChecking = false;
 
   constructor(private readonly deps: KeeperDeps) {}
 
-  /** run の終わりを見張り始め、有効なら起こす。 */
+  /** run の終わりを監視し始め、有効なら起動する。 */
   start(): void {
     this.off ??= this.deps.runs.on({ runEnded: (run) => { this.onRunEnded(run); } });
     this.offLive ??= this.deps.onLiveChange(() => { this.respec(); });
@@ -139,7 +139,7 @@ export class OrchestratorKeeper {
 
   /**
    * 統括を新しい会話に切り替える（docs/design.md「統括」の切り替えの手順 1〜5）。
-   * 返り値の done は、新しい会話の id（起こせなければ null）で解ける。引き継ぎを渡し終えるまで switching が付く。
+   * 返り値の done は、新しい会話の id（起動できなければ null）で解ける。引き継ぎを渡し終えるまで switching が付く。
    * 止まっている（stopped）ときも始め直せる。切のときと、切り替え中は断る。
    */
   fresh(reason: FreshReason): { ok: true; done: Promise<string | null> } | { ok: false; error: 'off' | 'switching' } {
@@ -166,7 +166,7 @@ export class OrchestratorKeeper {
     return true;
   }
 
-  /** 利用者が止める（画面の停止と同じ止め方）。enabled は切らず、見張りは stopped: user にして起こし直さない。 */
+  /** 利用者が止める（画面の停止と同じ止め方）。enabled は切らず、keeper は stopped: user にして起動し直さない。 */
   stopByUser(): ActionResult {
     if (!this.deps.settings().enabled) return { ok: false, error: 'off' };
     if (this.switching) return { ok: false, error: 'switching' };
@@ -184,7 +184,7 @@ export class OrchestratorKeeper {
     return { ok: true };
   }
 
-  /** 止まった状態（利用者の停止、失敗が続いた）を捨てて、統括を起こす。 */
+  /** 止まった状態（利用者の停止、失敗が続いた）を捨てて、統括を起動する。 */
   wake(): ActionResult {
     if (!this.deps.settings().enabled) return { ok: false, error: 'off' };
     if (this.switching) return { ok: false, error: 'switching' };
@@ -241,7 +241,7 @@ export class OrchestratorKeeper {
         }
       }
     }
-    // 3. 新しい会話を起こす。止まっていた状態は捨てる。
+    // 3. 新しい会話を起動する。止まっていた状態は捨てる。
     const s = this.deps.settings();
     const r = await this.deps.runs.startOrchestrator(this.launchOf(s));
     this.halted = false;
@@ -262,12 +262,12 @@ export class OrchestratorKeeper {
     return r.sessionId;
   }
 
-  /** 統括を起こすときの指定（アカウントとアプリ）。 */
+  /** 統括を起動するときの指定（アカウントとアプリ）。 */
   private launchOf(s: OrchestratorSetting): { account?: string; agent: AgentKind } {
     return { ...(s.account === null ? {} : { account: s.account }), agent: s.agent };
   }
 
-  /** 設定のアプリが、その会話を動かしているアプリと違うか。同じ会話では起こし直せず、新しい会話が要る。 */
+  /** 設定のアプリが、その会話を動かしているアプリと違うか。同じ会話では起動し直せず、新しい会話が要る。 */
   private agentChanged(s: OrchestratorSetting, sessionId: string): boolean {
     let p: AgentKind | null = null;
     try { p = this.deps.providerOf?.(sessionId) ?? null; } catch { p = null; }
@@ -275,7 +275,7 @@ export class OrchestratorKeeper {
   }
 
   /**
-   * opencode の統括のモデルが、起こしたときと違うか。opencode の会話は作ったときのモデルのまま続き、
+   * opencode の統括のモデルが、起動したときと違うか。opencode の会話は作ったときのモデルのまま続き、
    * 再開しても会話のモデルを替えられない（2.2.0 の PATCH /api/session/{id} は model を 204 で受けて捨てる、実物で確かめた）。
    */
   private modelFixed(s: OrchestratorSetting): boolean {
@@ -302,7 +302,7 @@ export class OrchestratorKeeper {
 
   /**
    * 設定が変わった（入り切り、モデル、effort、アカウント）。切になれば止まる状態を忘れ、入れ直したときだけ失敗の数を捨てて始める。
-   * 前の hangar から引き継いだ run（launched が null）は、設定の変更で呼ばれたときだけ「指定が変わった」とみなして起こし直す（起動時は触らない）。
+   * 前の hangar から引き継いだ run（launched が null）は、設定の変更で呼ばれたときだけ「指定が変わった」とみなして起動し直す（起動時は触らない）。
    */
   apply(changed = true): void {
     if (!this.deps.settings().enabled) {
@@ -326,7 +326,7 @@ export class OrchestratorKeeper {
 
   /**
    * 指定が変わっていて統括が動いていれば、入力待ち（idle）のときに止める。作業中なら何もせず、実行中の一覧が変わるたびに見直す。
-   * 止めるのは run の終わりの知らせで起こし直すため、ここでは再開しない。
+   * 止めるのは run の終わりの知らせで起動し直すため、ここでは再開しない。
    */
   private respec(): void {
     const s = this.deps.settings();
@@ -334,7 +334,7 @@ export class OrchestratorKeeper {
     if (this.launched === null || sameSpec(this.launched, specOf(s))) { this.rerole(s.sessionId); return; }
     const run = this.deps.runs.aliveRun(s.sessionId);
     if (!run || this.respecs.has(run.id) || this.deps.liveStatus(s.sessionId) !== 'idle') return;
-    // アプリが変わったとき、opencode のモデルが変わったときは、同じ会話を起こし直せない。新しい会話に切り替える（前の会話は系譜に agent で残る）。
+    // アプリが変わったとき、opencode のモデルが変わったときは、同じ会話を起動し直せない。新しい会話に切り替える（前の会話は系譜に agent で残る）。
     if (this.agentChanged(s, s.sessionId) || this.modelFixed(s)) { void this.fresh('agent'); return; }
     this.respecs.add(run.id);
     try { this.deps.runs.kill(run.id); } catch (e) {
@@ -344,7 +344,7 @@ export class OrchestratorKeeper {
   }
 
   /**
-   * 動いている統括の役の文の版が今の版と違えば、手すき（idle で、預かりが空で、入力欄が空）のときに止めて、同じ会話を再開し直す（docs/design.md「統括」の役の文）。
+   * 動いている統括の役の文の版が今の版と違えば、手すき（idle で、保留が空で、入力欄が空）のときに止めて、同じ会話を再開し直す（docs/design.md「統括」の役の文）。
    * アプリの入れ替えで役の文が変わっても、tmux の統括は古い役の文のまま動き続けるため。会話は切り替えず、id も変わらない。
    * 止めた後の再開は、指定の変更と同じ道（respecs → onRunEnded → ensure の resumeWith）を通る。
    */
@@ -378,7 +378,7 @@ export class OrchestratorKeeper {
     })();
   }
 
-  /** 切にしたとき、動いている統括の run を止める。設定はもう切なので、終わりの知らせでは起こし直さず、sessionId も残る。 */
+  /** 切にしたとき、動いている統括の run を止める。設定はもう切なので、終わりの知らせでは起動し直さず、sessionId も残る。 */
   private stopAlive(): void {
     const id = this.deps.settings().sessionId;
     const run = id === null ? null : this.deps.runs.aliveRun(id);
@@ -398,17 +398,17 @@ export class OrchestratorKeeper {
   }
 
   private onRunEnded(run: RunDto): void {
-    // 見張りが自分で止めた run（切り替え、利用者の stop）。起こし直しは呼んだ側が決める。
+    // keeper が自分で止めた run（切り替え、利用者の stop）。起動し直しは呼んだ側が決める。
     if (this.ownKills.delete(run.id)) return;
     const s = this.deps.settings();
     if (this.respecs.delete(run.id)) {
-      // 指定が変わったための止め方。入り切りも失敗の数もそのままで、新しい指定で同じ会話を起こし直す。
+      // 指定が変わったための止め方。入り切りも失敗の数もそのままで、新しい指定で同じ会話を起動し直す。
       if (s.enabled && !this.halted) { this.restarting = true; this.schedule(); }
       return;
     }
     if (!s.enabled || s.sessionId === null || run.sessionId !== s.sessionId) return;
     if (run.endReason === 'killed') {
-      // 利用者が止めた。起こし直さず、入り切りも切にする。
+      // 利用者が止めた。起動し直さず、入り切りも切にする。
       this.deps.save({ enabled: false });
       this.wasEnabled = false;
       this.set({ status: 'off' });
@@ -460,17 +460,17 @@ export class OrchestratorKeeper {
         const o = s.account === null ? {} : { account: s.account };
         const sid = s.sessionId;
         const resumable = sid !== null && this.deps.resumable(sid);
-        // 会話が別のアプリのものなら再開せず、新しい会話を起こす（前の id は系譜に agent で残す）。
+        // 会話が別のアプリのものなら再開せず、新しい会話を起動する（前の id は系譜に agent で残す）。
         const other = sid !== null && resumable && this.agentChanged(s, sid);
         if (sid !== null && resumable && !other) {
           if (this.restarting) await this.waitGone(sid);
           await this.deps.runs.resumeWith(sid, this.restarting ? { ...o, stray: 'stop' } : o);
         } else {
           const r = await this.deps.runs.startOrchestrator(this.launchOf(s));
-          // 起動の指定は保存より先に記録する。保存は設定の変更として apply を呼び、記録が古いままだと起こしたばかりの会話を「指定が違う」と止めてしまう。
+          // 起動の指定は保存より先に記録する。保存は設定の変更として apply を呼び、記録が古いままだと起動したばかりの会話を「指定が違う」と止めてしまう。
           this.launched = specOf(s);
           this.restarting = false;
-          // 会話が消えて（または別のアプリになって）起こし直した。前の id は系譜に gone（agent）で残す。
+          // 会話が消えて（または別のアプリになって）起動し直した。前の id は系譜に gone（agent）で残す。
           this.deps.save({ sessionId: r.sessionId, ...(s.sessionId !== null && s.sessionId !== r.sessionId ? { history: this.pushed(s.sessionId, other ? 'agent' : 'gone') } : {}) });
         }
         this.launched = specOf(s);

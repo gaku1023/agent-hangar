@@ -15,7 +15,7 @@ const OTHER = 'dev-other';
 const stops: (() => void)[] = [];
 afterEach(() => { for (const s of stops.splice(0)) s(); });
 
-/** 実物の DB と偽の hub で配る層を組む。届いたイベントを貯める。 */
+/** 実物の DB と偽の hub で配る層を組む。配信されたイベントを貯める。 */
 function setup(opts: { active?: () => boolean } = {}) {
   const db = openDb(':memory:');
   const sent: ServerEvent[] = [];
@@ -127,13 +127,13 @@ describe('表から DTO とイベントへ', () => {
     expect(upserts(t.sent).map((e) => e.session.spawnPeer)).toEqual([{ parent: 'もう 1 台', child: null, closed: false }]);
   });
 
-  it('runs の行は、同期で降りたときだけ持ち主のセッションを配る。手元の run の変化は run.* の明示のイベントが運ぶ', () => {
+  it('runs の行は、同期で降りたときだけ所有者のセッションを配る。この PC の run の変化は run.* の明示のイベントが運ぶ', () => {
     const t = setup();
     seedSession(t.db);
     t.reset();
     seedOtherRun(t.db);
     t.publisher.flush();
-    // devices の行は devices.update になる。runs の手元の書き込みは何も配らない。
+    // devices の行は devices.update になる。runs のこの PC の書き込みは何も配らない。
     expect(t.types()).toEqual(['devices.update']);
     t.reset();
     noteApplied(t.db, 'runs', 'r1', 'upsert');
@@ -212,7 +212,7 @@ describe('表から DTO とイベントへ', () => {
     t.publisher.flush();
     expect(t.types().sort()).toEqual(['devices.update', 'session.upsert']);
     expect(upserts(t.sent).map((e) => e.session.id)).toEqual(['s1']);
-    // 自分の行は配り直さない（手元の設定で印はもう付いている）。
+    // 自分の行は配り直さない（この PC の設定で印はもう付いている）。
     t.reset();
     upsertShared(t.db, 'devices', { id: ME, name: 'この PC', platform: 'darwin', last_seen_at: 2, status }, ME);
     t.publisher.flush();
@@ -315,7 +315,7 @@ describe('表から DTO とイベントへ', () => {
     expect(t.sent).toEqual([]);
   });
 
-  it('別の DB の知らせは拾わない', () => {
+  it('別の DB の知らせは受け取らない', () => {
     const t = setup();
     const other = openDb(':memory:');
     seedSession(other);
@@ -351,7 +351,7 @@ describe('明示のイベントとの並び', () => {
     expect(handBuilt).toBeTypeOf('function');
   });
 
-  it('明示のイベントも同じ列に並び、呼んだ順に届く', () => {
+  it('明示のイベントも同じ列に並び、呼んだ順に配信される', () => {
     const t = setup();
     t.publisher.broadcast(toast('1'));
     seedSession(t.db);
@@ -444,7 +444,7 @@ describe('同期で降りた行', () => {
     expect(t.sent.find((e) => e.type === 'devices.update')).toEqual({ type: 'devices.update', devices: listDevices(t.db, ME) });
   });
 
-  it('採らなかった行（手元の方が新しい）は配らない', () => {
+  it('採らなかった行（この PC の方が新しい）は配らない', () => {
     const t = setup();
     seedSession(t.db);
     t.reset();
@@ -498,7 +498,7 @@ describe('設定の同期（作り直した実装）', () => {
     expect(built).toBe(0);
   });
 
-  it('手元だけの表（config_base、config_unsent）の書き込みだけでは配らない。配るのは名指しだけ', () => {
+  it('ローカルだけの表（config_base、config_unsent）の書き込みだけでは配らない。配るのは名指しだけ', () => {
     const t = setup();
     t.publisher.setConfigSync(() => dto);
     t.db.prepare('insert into config_base (item_id, sha256, synced_at) values (?,?,?)').run('x', 'y', 1);

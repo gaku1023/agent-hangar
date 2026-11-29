@@ -77,7 +77,7 @@ describe('parseMarkdown の塊', () => {
       { t: 'list', ordered: false, start: 1, items: [[{ t: 'p', inl: [{ t: 'text', text: '打つ' }] }, { t: 'code', lang: 'sh', text: 'npm test' }]] },
     ]);
   });
-  it('表は見出しの行と区切りの行で見分け、寄せ方も読む', () => {
+  it('表は見出しの行と区切りの行で見分け、揃え方も読む', () => {
     expect(parseMarkdown('| 欄 | 条件 |\n|:---|---:|\n| メール | 形 |\n| パスワード | 8 文字 |')).toEqual([
       { t: 'table', align: ['left', 'right'], head: [[{ t: 'text', text: '欄' }], [{ t: 'text', text: '条件' }]], rows: [
         [[{ t: 'text', text: 'メール' }], [{ t: 'text', text: '形' }]],

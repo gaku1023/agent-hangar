@@ -16,14 +16,14 @@ export type IndexerListener = {
   progress?: (p: IndexProgressDto) => void;
   /**
    * セッションの索引が変わった。path は本文のファイルで、本文を DB に持つエージェント（opencode）の束では null である（上げ手へは渡さない）。
-   * deviceId は他端末から降ろした写しならその端末の id で、手元の本文（opencode の束も）では null である。
+   * deviceId は他端末から取得したコピーならその端末の id で、ローカルの本文（opencode の束も）では null である。
    */
   sessionChanged?: (e: { sessionId: string; providerSessionId: string; agentId: string | null; appended: number; artifactIds: string[]; deviceId: string | null; path: string | null }) => void;
   error?: (e: { path: string; message: string }) => void;
-  /** 手元の本文ファイルが消え、そのセッションの索引を片付けた。hasTranscript が変わるので配り直す。 */
+  /** ローカルの本文ファイルが消え、そのセッションの索引を片付けた。hasTranscript が変わるので配り直す。 */
   transcriptGone?: (e: { sessionId: string }) => void;
   /**
-   * 論理削除したセッションの、手元の主線の本文が見えた（索引は掘り起こさずに見送った）。
+   * 論理削除したセッションの、ローカルの主線の本文が見えた（索引は掘り起こさずに見送った）。
    * ゴミ箱から戻した本文かもしれないので、削除の受け持ち（sessions/trash.ts）が復元を確かめる。
    */
   deletedSeen?: (e: { sessionId: string; path: string }) => void;
@@ -34,16 +34,16 @@ export type IndexerServiceOptions = {
   deviceId: string;
   /**
    * 本文をファイルに持つエージェントのトランスクリプトの面（Claude の provider/claude-code/transcript/source.ts、Codex など）。
-   * どのファイルが本文か、どれを索引化するか、どこを見張るか、本文をどう読んで束にするかは各面が決め、ここの索引はいつ見比べていつ索引化するかを決める。
+   * どのファイルが本文か、どれを索引化するか、どこを監視するか、本文をどう読んで束にするかは各面が決め、ここの索引はいつ見比べていつ索引化するかを決める。
    * 束を DB に書くのは indexer/write.ts である。
-   * 全件の見比べ、見張り、実行中の本文の見張り、本文なしの会話の登録は、全部の面を回して束ねる。1 つの面の失敗は、ほかの面を止めない。
+   * 全件の見比べ、監視、実行中の本文の監視、本文なしの会話の登録は、全部の面を回して束ねる。1 つの面の失敗は、ほかの面を止めない。
    */
   transcripts?: readonly FileTranscriptSource[];
   /** transcripts に 1 つだけ渡す書き方（Claude だけの構成と、既存の試験）。transcripts と両方あれば、こちらが先頭になる。 */
   transcript?: FileTranscriptSource;
   /**
    * 本文を DB に持つエージェントのトランスクリプトの面（opencode の provider/opencode/transcript/source.ts）。
-   * 束を作って batch で押し込むだけなので、索引は start と stop を呼び、届いた束を書く。全件の見比べと見張りの周期には入らない。
+   * 束を作って batch で押し込むだけなので、索引は start と stop を呼び、受信した束を書く。全件の見比べと監視の周期には入らない。
    */
   stored?: readonly TranscriptSource[];
   /** そのセッションがいま実行中か。agent は複数のエージェントの ID が重ならないように渡す（渡さなければ ID だけで見る）。 */
@@ -107,13 +107,13 @@ function statOrNull(filePath: string): fs.Stats | null {
 
 /**
  * transcript の全走査と監視を受け持つ。
- * どのファイルが本文か、どこを見張るかはエージェントのトランスクリプトの面（opts.transcript）が決め、ここはいつ見比べていつ索引化するかを決める。
+ * どのファイルが本文か、どこを監視するかはエージェントのトランスクリプトの面（opts.transcript）が決め、ここはいつ見比べていつ索引化するかを決める。
  * 1 ファイルの失敗は error に流して他のファイルの索引化を止めない。
  *
  * 待機中に何もしないことを優先する。
  * 監視の通知が名指ししたファイルだけを索引化し、全件の見比べは取りこぼし対策として 5 分に 1 度だけ小分けに回す。
  * 以前は 2 秒ごとに全件を stat し、ファイルごとに SQL を準備して引き、history.jsonl を頭から読んでいたので、
- * 数千ファイルの置き場では何も変わっていなくても CPU を使い続けた。
+ * 数千ファイルのディレクトリでは何も変わっていなくても CPU を使い続けた。
  */
 export class IndexerService {
   private listeners = new Set<IndexerListener>();
@@ -146,9 +146,9 @@ export class IndexerService {
 
   /** ファイル型の面。 */
   private readonly sources: readonly FileTranscriptSource[];
-  /** 面ごとの、見張りの知らせを受ける口。名指しされた本文を、どの面が読むかを持ち回すために面ごとに分ける。 */
+  /** 面ごとの、監視の知らせを受ける口。名指しされた本文を、どの面が読むかを持ち回すために面ごとに分ける。 */
   private readonly sinks = new Map<FileTranscriptSource, TranscriptSink>();
-  /** 本文を DB に持つ面の見張りの知らせを受ける口。束だけ使う。 */
+  /** 本文を DB に持つ面の監視の知らせを受ける口。束だけ使う。 */
   private readonly storedSink: TranscriptSink;
 
   constructor(private readonly opts: IndexerServiceOptions) {
@@ -170,7 +170,7 @@ export class IndexerService {
 
   private get timers(): Timers { return this.opts.timers ?? REAL_TIMERS; }
 
-  /** 見張りが全部付いているか。欠けている面が 1 つでもあれば偽で、全件の見比べを短めの周期で回す。 */
+  /** 監視が全部付いているか。欠けている面が 1 つでもあれば偽で、全件の見比べを短めの周期で回す。 */
   healthy(): boolean { return this.sources.every((s) => s.healthy()); }
 
   /** 面の索引に入れるパスの stat。論理パスと実体が違う面は、実体の stat を返す。 */
@@ -232,11 +232,11 @@ export class IndexerService {
   }
 
   /**
-   * 索引にはあるのに、手元のファイルがもう無い行を片付ける。
+   * 索引にはあるのに、この PC のファイルがもう無い行を片付ける。
    * Claude Code は保持期間を過ぎた本文を黙って消すので、放っておくと「本文あり」のまま開けない会話が残る。
    * 消すのは DB の行だけで、利用者のファイルには触れない。
-   * 置き場そのものが見えないとき（外れたなど、設定が切のときも）は、トランスクリプトの面が seen を渡さないので呼ばない。全部を消してしまわないためである。
-   * 他の PC の写し（device_id あり）は持ち主の同期が扱うので、ここでは見ない。
+   * ディレクトリそのものが見えないとき（外れたなど、設定が切のときも）は、トランスクリプトの面が seen を渡さないので呼ばない。全部を消してしまわないためである。
+   * 他の PC のコピー（device_id あり）は所有者の同期が扱うので、ここでは見ない。
    * 全件を列挙したときだけ呼ぶ。
    */
   private forgetVanished(source: FileTranscriptSource, seen: Set<string>): void {
@@ -264,7 +264,7 @@ export class IndexerService {
       }
     }
     for (const sessionId of gone) {
-      // 本文の索引（手元だけの表）が消えて、SessionDto の hasTranscript が変わった。行は書いていないので、配り直しを名指しで頼む。
+      // 本文の索引（この PC だけの表）が消えて、SessionDto の hasTranscript が変わった。行は書いていないので、配り直しを名指しで頼む。
       touchRow(this.opts.db, 'sessions', sessionId);
       for (const l of this.listeners) l.transcriptGone?.({ sessionId });
     }
@@ -295,7 +295,7 @@ export class IndexerService {
       if (file.deviceId === null && (file.agentId === null || r.appended > 0)) {
         writeBaselineIfNeeded(this.opts.db, r.sessionId, this.opts.deviceId, this.opts.isRunning(file.sessionId, source.agent));
       }
-      // 索引は手元だけの表（本文の索引と集計）も書く。共有の行が動かなくても SessionDto は変わるので、配り直しを名指しで頼む。
+      // 索引はこの PC だけの表（本文の索引と集計）も書く。共有の行が動かなくても SessionDto は変わるので、配り直しを名指しで頼む。
       // 画面へ配るのは events/publisher.ts で、ここでは DTO を組まない。
       touchRow(this.opts.db, 'sessions', r.sessionId);
       for (const l of this.listeners) l.sessionChanged?.({ sessionId: r.sessionId, providerSessionId: file.sessionId, agentId: file.agentId, appended: r.appended, artifactIds: r.artifactIds, deviceId: file.deviceId, path: file.path });
@@ -509,7 +509,7 @@ export class IndexerService {
 
   /**
    * 監視が名指しした 1 ファイルを索引化する。
-   * 同じ位置に他の候補（他端末の写しなど）があれば、全件走査と同じ規則で 1 つを選び、外れたものを索引から落とす。
+   * 同じ位置に他の候補（他端末のコピーなど）があれば、全件走査と同じ規則で 1 つを選び、外れたものを索引から落とす。
    * ファイルが消えていたら、片付けは全件走査に任せる。
    */
   private indexNamed(item: Item, history: Map<string, HistoryEntry>): void {
@@ -526,14 +526,14 @@ export class IndexerService {
   }
 
   /**
-   * 本文を DB に持つエージェントが押し込んだ束を書く。手元の本文なので、土台の要約も書く。
+   * 本文を DB に持つエージェントが押し込んだ束を書く。ローカルの本文なので、土台の要約も書く。
    * 書いたら、ファイルの本文と同じく sessionChanged を出す（プロジェクトへの紐づけ、伸びの知らせ、git の読み直し）。
    * 本文のファイルは無いので path は null で、同期の上げ手へは渡らない（opencode の本文は export を上げる。段 E）。
    */
   private onBatch(b: IndexBatch): void {
     if (!this.running) return;
     try {
-      // ほかの PC の写しの束（remoteDevice）は、他端末の写しとして書く。出どころの名前も手元の束と分ける（使用量の鍵と、手元の本文の有無の見分け）。
+      // ほかの PC のコピーの束（remoteDevice）は、他端末のコピーとして書く。出どころの名前もこの PC の束と分ける（使用量の鍵と、ローカルの本文の有無の見分け）。
       const remote = b.remoteDevice !== undefined;
       const r = writeBatch(this.opts.db, b, { deviceId: this.opts.deviceId, processStartOf: this.opts.processStartOf, contextSizeOf: this.opts.contextSizeOf, ...(remote ? { remote: true, origin: `${storedOrigin(b)}@${b.remoteDevice}` } : {}) });
       if (r.skipped) return;
@@ -579,7 +579,7 @@ export class IndexerService {
 
   /**
    * 全件走査を早めに 1 回予約する。走査中なら、済んでからもう 1 回回す。予約済みなら重ねない。
-   * 同期が他の PC の行や本文の写しを置いたときにも呼ばれる（boot/indexing.ts）。
+   * 同期が他の PC の行や本文のコピーを置いたときにも呼ばれる（boot/indexing.ts）。
    */
   requestSweep(): void {
     if (!this.running) return;
@@ -619,7 +619,7 @@ export class IndexerService {
   }
 
   /**
-   * 実行中のセッションの数が変わったかもしれない。実行中が 1 本でもあれば見張りの周期を張り、0 本なら外す。
+   * 実行中のセッションの数が変わったかもしれない。実行中が 1 本でもあれば監視の周期を張り、0 本なら外す。
    * 登録の変化（boot/indexing.ts の registry.onChange）から呼ぶ。
    */
   noteLiveChanged(): void {

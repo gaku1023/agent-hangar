@@ -163,7 +163,7 @@ describe('resolveProject', () => {
 });
 
 // 他の PC が同じフォルダを別の ID で登録していると、同期で同名のプロジェクトが 2 つ並ぶ。
-// 届いた方の場所に、この PC で登録済みのフォルダを選んだら、2 つを 1 つにまとめる。
+// 到着した方の場所に、この PC で登録済みのフォルダを選んだら、2 つを 1 つにまとめる。
 describe('同じフォルダのプロジェクトをまとめる', () => {
   const OTHER = 'dev-2';
   /** 他の PC で作られ、この PC にはまだ場所の無いプロジェクト。 */
@@ -174,22 +174,22 @@ describe('同じフォルダのプロジェクトをまとめる', () => {
   }
   const liveRoots = (projectId: string) => (db.prepare('select device_id, path from project_roots where project_id = ? and deleted_at is null order by device_id').all(projectId) as { device_id: string; path: string }[]);
 
-  it('rootConflict は、この PC で同じフォルダを置き場にしている別のプロジェクトを返す', () => {
+  it('rootConflict は、この PC で同じフォルダをルートにしている別のプロジェクトを返す', () => {
     const [pid] = syncProjectsFromWorkspace(db, DEV, ws).created;
     addElsewhere();
     expect(rootConflict(db, DEV, 'p-win', path.join(ws, 'alpha'))).toEqual({ projectId: pid, name: 'alpha' });
-    // 自分自身、別のフォルダ、他の PC の置き場は当たらない。
+    // 自分自身、別のフォルダ、他の PC のルートは当たらない。
     expect(rootConflict(db, DEV, pid!, path.join(ws, 'alpha'))).toBeNull();
     expect(rootConflict(db, DEV, 'p-win', path.join(ws, 'beta'))).toBeNull();
     expect(rootConflict(db, DEV, pid!, 'D:\\workspace\\alpha')).toBeNull();
   });
-  it('rootConflict は、一覧から削除したプロジェクトの置き場を数えない', () => {
+  it('rootConflict は、一覧から削除したプロジェクトのルートを数えない', () => {
     const [pid] = syncProjectsFromWorkspace(db, DEV, ws).created;
     addElsewhere();
     resolveProject(db, DEV, pid!, { kind: 'unlink' });
     expect(rootConflict(db, DEV, 'p-win', path.join(ws, 'alpha'))).toBeNull();
   });
-  it('セッション、TODO、成果物を移し、相手の PC のパスを引き継ぎ、まとめた方を論理削除する', () => {
+  it('セッション、TODO、成果物を移し、他の PC のパスを引き継ぎ、まとめた方を論理削除する', () => {
     const [pid] = syncProjectsFromWorkspace(db, DEV, ws).created;
     assignSessions(db, DEV);
     addElsewhere();
@@ -208,16 +208,16 @@ describe('同じフォルダのプロジェクトをまとめる', () => {
     expect(liveRoots('p-win')).toEqual([]);
     expect(project(pid!).deleted_at).toBeNull();
   });
-  it('両方が同じ PC に置き場を持つときは、残す方の置き場を保つ', () => {
+  it('両方が同じ PC にルートを持つときは、残す方のルートを保つ', () => {
     const [pid] = syncProjectsFromWorkspace(db, DEV, ws).created;
     addElsewhere();
-    // 直す前の版で、届いた方にもこの PC の同じフォルダが結び付いてしまった状態。
+    // 直す前の版で、到着した方にもこの PC の同じフォルダが結び付いてしまった状態。
     upsertShared(db, 'project_roots', { id: 'r-dup', project_id: 'p-win', device_id: DEV, path: path.join(ws, 'alpha'), resolved: 1 }, DEV);
     mergeProjects(db, DEV, 'p-win', pid!);
     expect(liveRoots(pid!)).toEqual([{ device_id: DEV, path: path.join(ws, 'alpha') }, { device_id: OTHER, path: 'D:\\workspace\\alpha' }]);
     expect(liveRoots('p-win')).toEqual([]);
   });
-  it('残す方が相手の PC の置き場を前に消していても、まとめた方の置き場を引き継ぐ', () => {
+  it('残す方が他の PC のルートを前に消していても、まとめた方のルートを引き継ぐ', () => {
     const [pid] = syncProjectsFromWorkspace(db, DEV, ws).created;
     addElsewhere();
     upsertShared(db, 'project_roots', { id: 'r-old', project_id: pid, device_id: OTHER, path: 'C:\\old', resolved: 1, deleted_at: 1 }, OTHER);
@@ -249,7 +249,7 @@ describe('同じフォルダのプロジェクトをまとめる', () => {
     assignSessions(db, DEV);
     addElsewhere();
     expect(sameFolderPairs(db, DEV).size).toBe(0);
-    // 直す前の版で、届いた方にもこの PC の同じフォルダを結び付けてしまった状態。
+    // 直す前の版で、到着した方にもこの PC の同じフォルダを結び付けてしまった状態。
     upsertShared(db, 'project_roots', { id: 'r-dup', project_id: 'p-win', device_id: DEV, path: path.join(ws, 'alpha'), resolved: 1 }, DEV);
     // セッションの多い方を残す。
     expect([...sameFolderPairs(db, DEV)]).toEqual([['p-win', { projectId: pid, name: 'alpha' }]]);
@@ -413,7 +413,7 @@ describe('resolvedProjectCount', () => {
   });
 });
 
-// 0.6.1：作成場所の直下の自動登録は、ほかの PC から届いた同じプロジェクトがあれば、新しく作らずに結び付ける。
+// 0.6.1：作成場所の直下の自動登録は、ほかの PC から到着した同じプロジェクトがあれば、新しく作らずに結び付ける。
 describe('自動登録の結び付け', () => {
   const OTHER = 'dev-2';
   /** ほかの PC だけに場所を持つプロジェクト。 */

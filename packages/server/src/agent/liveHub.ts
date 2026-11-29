@@ -6,20 +6,20 @@ import type { LiveSource } from './types.ts';
 export type LiveEnrich = (live: LiveSessionDto[], now: number) => LiveSessionDto[];
 
 /**
- * 実行中の一覧を、エージェントごとの写し（agent/types.ts の LiveSource）から 1 つにまとめる。
- * 一覧を読む側（配る層、索引、要約、スマホ、run の管理）は、どのエージェントの写しかを知らずに、ここの current() と onChange だけを見る。
+ * 実行中の一覧を、エージェントごとのソース（agent/types.ts の LiveSource）から 1 つにまとめる。
+ * 一覧を読む側（配る層、索引、要約、スマホ、run の管理）は、どのエージェントのソースかを知らずに、ここの current() と onChange だけを見る。
  *
  * 足し付けの鎖（裏だけの印、許可の中身）は、ここが持つ。
- * 写しは、読み直しのたびに enrich を通してから、変わったかを見る。
- * 本文の索引が進んだだけでも印は変わるので、写しの元（登録のファイルなど）が変わらなくても、次の読み直しで知らせられるようにするためである。
- * だから、ここで読み終えた一覧に足すのではなく、写しの側から呼んでもらう。
+ * ソースは、読み直しのたびに enrich を通してから、変わったかを見る。
+ * 本文の索引が進んだだけでも印は変わるので、ソースの元（登録のファイルなど）が変わらなくても、次の読み直しで知らせられるようにするためである。
+ * だから、ここで読み終えた一覧に足すのではなく、ソースの側から呼んでもらう。
  */
 export class LiveHub {
   private readonly sources: LiveSource[] = [];
   private readonly listeners = new Set<(live: LiveSessionDto[]) => void>();
   private readonly chain: readonly LiveEnrich[];
   private readonly now: () => number;
-  /** 最後に合わせた一覧と、そのときの各写しの一覧。 */
+  /** 最後に合わせた一覧と、そのときの各ソースの一覧。 */
   private merged: { parts: LiveSessionDto[][]; live: LiveSessionDto[] } | null = null;
 
   constructor(o: { enrich?: readonly LiveEnrich[]; now?: () => number } = {}) {
@@ -27,7 +27,7 @@ export class LiveHub {
     this.now = o.now ?? Date.now;
   }
 
-  /** 写しを 1 つ加える。その写しが変わるたびに、合わせた一覧で onChange を出す。 */
+  /** ソースを 1 つ加える。そのソースが変わるたびに、合わせた一覧で onChange を出す。 */
   add(source: LiveSource): void {
     this.sources.push(source);
     source.onChange(() => {
@@ -36,7 +36,7 @@ export class LiveHub {
     });
   }
 
-  /** 足し付けの鎖を順に通す。写しが読み直しのたびに呼ぶ。 */
+  /** 足し付けの鎖を順に通す。ソースが読み直しのたびに呼ぶ。 */
   enrich(live: LiveSessionDto[]): LiveSessionDto[] {
     const now = this.now();
     return this.chain.reduce((l, f) => f(l, now), live);
@@ -44,13 +44,13 @@ export class LiveHub {
 
   start(): void { for (const s of this.sources) s.start(); }
   stop(): void { for (const s of this.sources) s.stop(); }
-  /** 次の読み直しを ms 後へ繰り上げる。足し付けの結果が写しの外で変わったとき（hook から許可の中身が届いたとき）に呼ぶ。 */
+  /** 次の読み直しを ms 後へ繰り上げる。足し付けの結果がソースの外で変わったとき（hook から許可の中身が到着したとき）に呼ぶ。 */
   kick(ms: number): void { for (const s of this.sources) s.kick(ms); }
 
   /**
    * 合わせた一覧。並びはセッションの id の順である。
-   * 写しが 1 つなら、その写しをそのまま返す。写しが 2 つ以上なら、どの写しも前と同じものを返している間は、前に合わせた一覧を返す。
-   * 写しの中身は変わったときだけ差し替わるので、受け手は同じものかで変化を見られる（呼ぶたびに並べ直さない）。
+   * ソースが 1 つなら、そのソースをそのまま返す。ソースが 2 つ以上なら、どのソースも前と同じものを返している間は、前に合わせた一覧を返す。
+   * ソースの中身は変わったときだけ差し替わるので、受け手は同じものかで変化を見られる（呼ぶたびに並べ直さない）。
    */
   current(): LiveSessionDto[] {
     if (this.sources.length === 1) return this.sources[0]!.current();
@@ -65,7 +65,7 @@ export class LiveHub {
     return live;
   }
 
-  /** そのセッション（エージェントの側の id）が、どれかの写しに載っているか。 */
+  /** そのセッション（エージェントの側の id）が、どれかのソースに載っているか。 */
   isLive(providerSessionId: string): boolean {
     return this.current().some((l) => l.sessionId === providerSessionId);
   }

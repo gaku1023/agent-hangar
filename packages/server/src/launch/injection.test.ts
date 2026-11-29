@@ -15,47 +15,47 @@ const BODY_JA = [
   '過去のセッションは MCP ツール search_sessions と get_transcript で参照できます。',
   '依頼を完了したとき、方針が大きく変わったとき、作業を中断するときは、',
   'set_session_summary で題名、2〜3 文の要約、進捗、次のステップを更新してください。',
-  'TODO を片付けたと判断したら、update_project の propose_done に TODO の ID と根拠の一文を渡してください。',
-  '完了にするのはユーザーです。確認できていないものは出さないでください。',
+  'TODO を完了したと判断したら、update_project の propose_done に TODO の ID と根拠の一文を渡してください。',
+  '完了にするのはユーザーです。確認できていないものは提案しないでください。',
 ];
 /** 区切りの問いの段（launch.injection.status）。フォームで聞くのは、利用者が終わりを告げたとき、外の待ちを言ったとき、このセッションでやることが残っていないと自分で判断したとき。 */
 const STATUS_JA = [
   '次の 3 つのどれかに当てはまったら、そのターンの終わりに AskUserQuestion で「このセッションをどうしますか」と聞いてください。選択肢は「Done にする」「Paused · <リマインダーの日付。時刻に意味があれば時刻も>（理由。何を確認しに戻るか）」「まだ続ける」です。',
-  '裏で動かしているシェルやサブエージェントが残っていれば、Done にするとそれも止まることを問いに書き添えてください。残したい作業があるなら Paused を勧めてください。',
+  'バックグラウンドで実行しているシェルやサブエージェントが残っていれば、Done にするとそれも止まることを問いに書き添えてください。残したい作業があるなら Paused を勧めてください。',
   '・ユーザーが終わりを告げたとき（「ありがとう」「ここまで」「マージした」「今日はここまで」など）',
-  '・ユーザーが外の出来事（CI、レビュー、明日の確認など）を待つと言ったとき',
+  '・ユーザーが外部の出来事（CI、レビュー、明日の確認など）を待つと言ったとき',
   '・頼まれたことが全部済み、このセッションでやることはもう残っていないと、自分で判断したとき',
-  '一手が済んだだけのとき、修正のやりとりの途中、ユーザーが次の指示を続けているとき、このセッションでやる次のステップが残っているときは聞かないでください。',
-  '「まだ続ける」を選ばれたあとは、ユーザーがもう一度終わりを告げるか、外の出来事を待つと言うまで、聞き直さないでください。',
+  '作業が 1 つ済んだだけのとき、修正のやりとりの途中、ユーザーが次の指示を続けているとき、このセッションでやる次のステップが残っているときは聞かないでください。',
+  '「まだ続ける」を選ばれたあとは、ユーザーがもう一度終わりを告げるか、外部の出来事を待つと言うまで、聞き直さないでください。',
   '聞かないときは、set_session_summary の進捗を正直に書いてください。待ちが明らかなら、propose_session_status に confirmed なしで提案だけ出してください。',
   'ユーザーが Done か Paused を選んだら、propose_session_status に confirmed: true で渡してください。答えずに次の指示へ進んだら、confirmed なしで提案だけ出してください。',
   'Paused のリマインダーの日付は return_on（YYYY-MM-DD）に、確認する時刻が決まっているときは return_time（HH:MM、この PC の時刻）にも渡してください。時刻を note の文だけに書かないでください。',
 ];
 /** ターンの意図と短い手の説明の段（launch.injection.live）。 */
 const LIVE_JA = [
-  '各ターンの最初の一手で、他のツールより先に、set_turn_intent に、このターンで何のために何をするかを 1〜2 文で書いてください。方針を変えたときも呼びます。',
+  '各ターンの最初に、他のツールより先に、set_turn_intent に、このターンで何のために何をするかを 1〜2 文で書いてください。方針を変えたときも呼びます。',
   'Bash と Agent の description は日本語で短く（20 字程度）書いてください。',
 ];
 /** notify_user で知らせる段（launch.injection.notify）。 */
 const NOTIFY_JA = [
   'ユーザーは複数のセッションを並べて使っており、このセッションの画面を見ていないことが多いです。返答を書き終えるたびに、hangar がこのセッションに未読の印を自動で付け、返答の最初の 1 文を添えます。返答は、何が起きたかが分かる 1 文から書き始めてください。',
-  'ターンの終わりに notify_user を呼ぶ必要はありません。呼ぶのは次の 2 つのときだけです。どこに知らせるかは hangar がユーザーの設定で決めるので、to は渡さないでください。',
+  'ターンの終わりに notify_user を呼ぶ必要はありません。呼ぶのは次の 2 つのときだけです。どこに通知するかは hangar がユーザーの設定で決めるので、to は渡さないでください。',
   '・ターンの途中で、ユーザーに見てほしいことがあるとき：kind を "progress" にして、何が起きたかを 1 文で text に書きます。細かい手順のたびには呼ばないでください。',
   '・AskUserQuestion を使わずに、文で問いかけてターンを終えるとき：最後の返答を書く直前に kind を "ask" にして 1 回呼び、何を聞いているかを 1 文で text に書きます。AskUserQuestion で聞くときは呼ばなくて構いません。',
 ];
 /** 知らせ方を保存する段（launch.injection.notifySave）。os は Mac か Windows、rules は今の決まり。 */
 const SAVE_JA = (os: string, rules: string) => [
-  'ユーザーが知らせ方を言ったら（AskUserQuestion の答えを含む）、set_notify_preference で保存してください。'
-  + `text にはユーザーの言葉をそのまま入れ、unread（未読の数）、os（${os} の通知）、phone（スマホの通知）のそれぞれに、知らせる場面を done、ask、progress から選んで入れます。ユーザーが触れていない出し先は、今の決まりのままにします。今の決まり：${rules}。`,
-  `whileFocused（見ている間も ${os} の通知を出すか）と merge（返答と入力待ちを 1 通にまとめるか）は、ユーザーがそう言ったときだけ true か false で渡してください。`,
-  '保存したら、出し先ごとにどの場面で知らせるかを返答で短く読み返してください。',
+  'ユーザーが通知方法を指定したら（AskUserQuestion の答えを含む）、set_notify_preference で保存してください。'
+  + `text にはユーザーの言葉をそのまま入れ、unread（未読の数）、os（${os} の通知）、phone（スマホの通知）のそれぞれに、通知する場面を done、ask、progress から選んで入れます。ユーザーが触れていない通知先は、現在の設定のままにします。現在の設定：${rules}。`,
+  `whileFocused（ユーザーが画面を見ている間も ${os} の通知を出すか）と merge（返答と入力待ちを 1 件の通知に統合するか）は、ユーザーがそう言ったときだけ true か false で渡してください。`,
+  '保存したら、通知先ごとにどの場面で通知するかを返答で短く伝えてください。',
 ];
 const RULES_DEFAULT_JA = 'unread は done・ask・progress、os は done・ask、phone は done・ask';
 /** 知らせ方がまだ決まっていないときだけ足す段（launch.injection.notifyAsk）。 */
 const ASK_JA = (os: string) => [
-  '知らせ方がまだ決まっていません。このセッションの最初の返答の終わりには、依頼が済んだかどうか、区切りかどうかに関係なく、必ず AskUserQuestion で、どんなときに知らせてほしいかを 1 度だけ聞いてください。'
+  '通知方法がまだ設定されていません。このセッションの最初の返答の終わりには、依頼が済んだかどうか、区切りかどうかに関係なく、必ず AskUserQuestion で、どんなときに通知してほしいかを 1 度だけ聞いてください。'
   + `選択肢は「返答のたびに未読、${os} とスマホは済んだときと判断が必要なとき（デフォルト）」「${os} とスマホにも毎回」「${os} とスマホは判断が必要なときだけ」の 3 つにし、ユーザーは Other で自由に答えられます。答えたら set_notify_preference で保存してください。`
-  + 'この問いは、下の「このセッションをどうしますか」の決まり（終わりを告げたとき、外の出来事を待つと言ったとき、このセッションでやることが残っていないと判断したときに聞く）とは別のもので、その決まりは当てはまりません。',
+  + 'この問いは、下の「このセッションをどうしますか」の決まり（終わりを告げたとき、外部の出来事を待つと言ったとき、このセッションでやることが残っていないと判断したときに聞く）とは別のもので、その決まりは当てはまりません。',
 ];
 /** Mac で、知らせ方が未設定の既定の入り（Windows の CI でも同じ文になるよう、OS を指す）。 */
 const MAC: InjectionParts = { askStatusAtEnd: true, liveHints: true, notifyUser: true, notify: { platform: 'darwin' } };
@@ -134,7 +134,7 @@ describe('renderInjection', () => {
     expect(en).toContain('Project: alpha (/w/alpha)');
     expect(en).not.toContain('note:');
     expect(en).toContain('Open to-dos: \n- [ta] a');
-    // 呼ぶ道具と引数の名前は、どれも残る。
+    // 呼ぶツールと引数の名前は、どれも残る。
     for (const name of ['search_sessions', 'get_transcript', 'set_session_summary', 'update_project', 'propose_done', 'AskUserQuestion', 'propose_session_status', 'confirmed: true', 'without confirmed', 'return_on (YYYY-MM-DD)', 'return_time (HH:MM, local time)', 'set_turn_intent', 'Bash and Agent']) expect(en, name).toContain(name);
     // してはいけないことも残る。
     expect(en).toContain('Only the user marks a to-do as done. Do not suggest anything that has not been verified.');
@@ -177,8 +177,8 @@ describe('renderInjection の PC をまたぐ段', () => {
     expect(t).toContain('同期されたのは会話のトランスクリプトと hangar の記録だけです。ファイル、git の作業ツリー、未コミットの変更、環境（インストール、環境変数、シークレット）は同期されていません。\n');
     expect(t).toContain('この PC では /Users/me/src/app からの相対パスで読み替え、前の PC の絶対パスをそのまま使わないでください。\n');
     expect(t).toContain('会話の終わりのブランチは feature/x でした。この会話で編集したファイル 3 件のうち、この PC に無いもの：1 件\n- src/new.ts\n');
-    expect(t).toContain('git status と git log -1 と現在のブランチを見て');
-    expect(t).toContain('AskUserQuestion で聞いてください。選択肢は「この PC で環境をそろえて続ける（足りないものを一緒に用意する）」「前の PC からファイルを持ってくる（手順を示す。実行するのはユーザー）」「前の PC で続ける（この PC では何もしない）」「差を承知でこのまま進める」です。');
+    expect(t).toContain('git status と git log -1 と現在のブランチを確認して');
+    expect(t).toContain('AskUserQuestion で聞いてください。選択肢は「この PC で環境を整えて続ける（不足しているものを一緒に用意する）」「前の PC からファイルをコピーする（手順を示す。実行するのはユーザー）」「前の PC で続ける（この PC では何もしない）」「差を承知でこのまま進める」です。');
     expect(t).toContain('ssh、scp、rsync は自分で実行しないでください。1 度合っていると確認したものは、その後は疑わないでください。\n');
     const at = (s: string) => t.indexOf(s);
     expect(at('あなたは agent-hangar')).toBeLessThan(at('この会話は work-pc'));
@@ -216,7 +216,7 @@ describe('renderInjection の PC をまたぐ段', () => {
 });
 
 /**
- * 段に割る前の renderInjection の写し。段に割った後も、出る文字列が 1 字も変わらないことを、これと見比べて確かめる。
+ * 段に割る前の renderInjection のコピー。段に割った後も、出る文字列が 1 字も変わらないことを、これと見比べて確かめる。
  */
 function renderBeforeSplit(i: InjectionInput, language: Language = 'ja', parts: InjectionParts = DEFAULT_INJECTION_PARTS): string {
   const none = tt(language, 'launch.injection.none');
@@ -292,18 +292,18 @@ describe('renderInjectionEntries', () => {
 describe('renderOpencodeInjectionEntries（opencode に足す段）', () => {
   const input: InjectionInput = { projectName: 'alpha', projectPath: '/w/alpha', todos: [{ id: 't1', text: '直す' }], deviceCount: 2 };
 
-  it('最小限（既定）は、hangar の MCP の使い方の段と、状態の段。時機は各ターンの最初の一手で、Code Mode の呼び方を添える（RESULT.md の条件 d）', () => {
+  it('最小限（既定）は、hangar の MCP の使い方の段と、状態の段。時機は各ターンの最初に、Code Mode の呼び方を添える（RESULT.md の条件 d）', () => {
     const entries = renderOpencodeInjectionEntries(input, 'ja', DEFAULT_INJECTION_PARTS, 'minimal');
     expect(entries.map((e) => e.key)).toEqual(['body', 'tools', 'notify', 'notifySave', 'notifyAsk', 'status']);
     expect(entries[0]!.text).toBe(
       'あなたは agent-hangar から起動されたセッションです。\n'
-      + '各ターンの最初の一手で、他のツールより先に、execute で `await tools.hangar.set_turn_intent({ text: "<このターンで何のために何をするか、1〜2 文>" })` を呼んでください。方針を変えたときも呼びます。\n'
+      + '各ターンの最初に、他のツールより先に、execute で `await tools.hangar.set_turn_intent({ text: "<このターンで何のために何をするか、1〜2 文>" })` を呼んでください。方針を変えたときも呼びます。\n'
       + '依頼を完了したとき、方針が大きく変わったとき、作業を中断するときは、execute で `await tools.hangar.set_session_summary({ title, one_liner, body, state, next_steps })` を呼び、題名、2〜3 文の要約、進捗（state）、次のステップを更新してください。\n'
       + 'ユーザーがこのセッションを Done か Paused にしてと言ったら、execute で `await tools.hangar.propose_session_status({ status, note, confirmed: true })` を呼んでください。status は "done" か "paused"、note は根拠の一文です。Paused でリマインダーの日付があれば return_on（YYYY-MM-DD）に渡します。set_session_summary の state を変えても、セッションの状態は変わりません。\n');
     expect(entries.find((e) => e.key === 'status')!.text).toBe(
-      '頼まれたことが全部済んで次のステップが残っていないとき、ユーザーが終わりを告げたとき（「ありがとう」「ここまで」など）は、ターンの終わりに execute で `await tools.hangar.propose_session_status({ status: "done", note })` を confirmed なしで呼び、提案だけ出してください。ユーザーが外の出来事（CI、レビュー、明日の確認など）を待つと言ったときは status: "paused" で同じようにします。\n'
+      '頼まれたことが全部済んで次のステップが残っていないとき、ユーザーが終わりを告げたとき（「ありがとう」「ここまで」など）は、ターンの終わりに execute で `await tools.hangar.propose_session_status({ status: "done", note })` を confirmed なしで呼び、提案だけ出してください。ユーザーが外部の出来事（CI、レビュー、明日の確認など）を待つと言ったときは status: "paused" で同じようにします。\n'
       + 'ユーザーが Done か Paused にしてと言っていないのに、confirmed: true を渡さないでください。\n');
-    // 英語も同じ道具と同じ時機を指す。
+    // 英語も同じツールと同じ時機を指す。
     const en = renderOpencodeInjectionEntries(input, 'en', DEFAULT_INJECTION_PARTS, 'minimal');
     expect(en.map((e) => e.key)).toEqual(['body', 'tools', 'notify', 'notifySave', 'notifyAsk', 'status']);
     expect(en[0]!.text).toContain('tools.hangar.set_turn_intent');
@@ -321,20 +321,20 @@ describe('renderOpencodeInjectionEntries（opencode に足す段）', () => {
     expect(entries[0]!.text).toContain('propose_session_status({ status, note, confirmed: true })');
   });
 
-  it('道具の段は、Code Mode の目録に載らない hangar の道具を目的ごとに名前で挙げ、search で引くよう言う（目録は予算 2000 トークンで、引数の多い道具から落ちる）', () => {
+  it('ツールの段は、Code Mode の一覧に載らない hangar のツールを目的ごとに名前で挙げ、search で引くよう言う（一覧は予算 2000 トークンで、引数の多いツールから落ちる）', () => {
     const names = new Set<string>(TOOL_NAMES);
     for (const language of ['ja', 'en'] as const) {
       for (const choice of ['minimal', 'claude'] as const) {
         const text = renderOpencodeInjectionEntries(input, language, { askStatusAtEnd: false, liveHints: false, notifyUser: false }, choice).find((e) => e.key === 'tools')!.text;
-        // 目録で隠れやすい、動かす側の道具を挙げる。
+        // 一覧で隠れやすい、動かす側のツールを挙げる。
         for (const n of ['send_to_session', 'wait_for_session', 'create_session', 'resume_session', 'create_schedule', 'search_sessions', 'get_transcript', 'notify_user']) expect(text, `${language} ${choice} ${n}`).toContain(n);
         expect(text, `${language} ${choice}`).toContain('search({ query:');
-        // 挙げた名前は、どれも実在する道具である。道具の名前を変えたら、ここが止める。
+        // 挙げた名前は、どれも実在するツールである。ツールの名前を変えたら、ここが止める。
         for (const m of text.matchAll(/\b[a-z]+(?:_[a-z]+)+\b/g)) expect(names.has(m[0]), `${language} ${m[0]}`).toBe(true);
         expect(text.endsWith('\n'), language).toBe(true);
       }
     }
-    // Codex の段には足さない（目録の間引きは opencode の Code Mode のもの）。
+    // Codex の段には足さない（一覧の間引きは opencode の Code Mode のもの）。
     expect(renderCodexInjectionEntries(input, 'ja', DEFAULT_INJECTION_PARTS, 'minimal').map((e) => e.key)).not.toContain('tools');
   });
 
@@ -342,14 +342,14 @@ describe('renderOpencodeInjectionEntries（opencode に足す段）', () => {
     expect(renderOpencodeInjectionEntries(input, 'ja', DEFAULT_INJECTION_PARTS, 'none')).toEqual([]);
   });
 
-  it('Claude Code と同じなら Claude の段を使い、意図の段だけ時機を各ターンの最初の一手に書き直す（条件 g）', () => {
+  it('Claude Code と同じなら Claude の段を使い、意図の段だけ時機を各ターンの最初に書き直す（条件 g）', () => {
     const claude = renderInjectionEntries(input, 'ja');
     const oc = renderOpencodeInjectionEntries(input, 'ja', DEFAULT_INJECTION_PARTS, 'claude');
-    // 道具の段は Claude に無く、本文の直後に入る。
+    // ツールの段は Claude に無く、本文の直後に入る。
     expect(oc.map((e) => e.key)).toEqual(claude.map((e) => e.key).flatMap((k) => (k === 'body' ? ['body', 'tools'] : [k])));
     expect(oc.filter((e) => !['live', 'notify', 'notifySave', 'notifyAsk', 'tools'].includes(e.key))).toEqual(claude.filter((e) => !['live', 'notify', 'notifySave', 'notifyAsk'].includes(e.key)));
     expect(oc.find((e) => e.key === 'notify')!.text).toContain('tools.hangar.notify_user');
-    expect(oc.find((e) => e.key === 'live')!.text).toBe('各ターンの最初の一手で、他のツールより先に、set_turn_intent に、このターンで何のために何をするかを 1〜2 文で書いてください。方針を変えたときも呼びます。\nBash と Agent の description は日本語で短く（20 字程度）書いてください。\n');
+    expect(oc.find((e) => e.key === 'live')!.text).toBe('各ターンの最初に、他のツールより先に、set_turn_intent に、このターンで何のために何をするかを 1〜2 文で書いてください。方針を変えたときも呼びます。\nBash と Agent の description は日本語で短く（20 字程度）書いてください。\n');
     // 段の入り切りの設定は Claude と同じく効く。
     expect(renderOpencodeInjectionEntries(input, 'ja', { askStatusAtEnd: false, liveHints: false, notifyUser: false }, 'claude').map((e) => e.key)).toEqual(['body', 'tools', 'multiDevice']);
     expect(renderOpencodeInjectionEntries(input, 'en', DEFAULT_INJECTION_PARTS, 'claude').find((e) => e.key === 'live')!.text).toMatch(/^At the first step of every turn, before any other tool/);
@@ -359,7 +359,7 @@ describe('renderOpencodeInjectionEntries（opencode に足す段）', () => {
 describe('renderCodexInjectionEntries（Codex に足す段）', () => {
   const input: InjectionInput = { projectName: 'alpha', projectPath: '/w/alpha', todos: [{ id: 't1', text: '直す' }], deviceCount: 2 };
 
-  it('最小限（既定）は、hangar の MCP の使い方の段と、状態の段。道具は名前で指し、opencode の Code Mode の呼び方は使わない', () => {
+  it('最小限（既定）は、hangar の MCP の使い方の段と、状態の段。ツールは名前で指し、opencode の Code Mode の呼び方は使わない', () => {
     const ja = renderCodexInjectionEntries(input, 'ja', DEFAULT_INJECTION_PARTS, 'minimal');
     expect(ja.map((e) => e.key)).toEqual(['body', 'notify', 'notifySave', 'notifyAsk', 'status']);
     for (const name of ['set_turn_intent', 'set_session_summary', 'propose_session_status']) expect(ja[0]!.text).toContain(name);
@@ -413,7 +413,7 @@ describe('notify_user の段', () => {
     const oc = renderOpencodeInjectionEntries(input, 'ja', MAC, 'minimal');
     const cx = renderCodexInjectionEntries(input, 'ja', MAC, 'minimal');
     expect(oc.find((e) => e.key === 'notifySave')!.text).toContain('`await tools.hangar.set_notify_preference({ text, unread, os, phone })`');
-    expect(oc.find((e) => e.key === 'notifySave')!.text).toContain('今の決まり：' + RULES_DEFAULT_JA + '。');
+    expect(oc.find((e) => e.key === 'notifySave')!.text).toContain('現在の設定：' + RULES_DEFAULT_JA + '。');
     expect(cx.find((e) => e.key === 'notifySave')!.text).toContain('hangar の MCP サーバーの set_notify_preference ツール');
     for (const es of [oc, cx]) {
       const ask = es.find((e) => e.key === 'notifyAsk')!.text;
@@ -451,31 +451,31 @@ const UNATTENDED_JA = (origin: string) => [
   '区切りでは、set_session_summary を更新し、propose_session_status に confirmed なしで提案だけ出して、要約の返答でターンを終えてください。',
 ];
 
-/** 予定から起こした会話に、人が話しかけてきたときの一文（launch.injection.unattendedHumanJoins）。 */
+/** 予定から起動した会話に、人が話しかけてきたときの一文（launch.injection.unattendedHumanJoins）。 */
 const HUMAN_JOINS_JA = '最初の依頼は予定が送ったものです。そのあと、ユーザーが自分でこの会話に話しかけてきたら、画面を見ている人がいます。それ以降は、ここまでの無人の決まりに代えて、下の「このセッションをどうしますか」の決まりに従ってください。';
 
-describe('無人の起動（予定や出来事、別の会話から起こした会話）', () => {
+describe('無人の起動（予定や出来事、別の会話から起動した会話）', () => {
   const input: InjectionInput = { projectName: 'alpha', projectPath: '/w/alpha', todos: [{ id: 'ta', text: 'a' }] };
 
-  it('人が起こした会話は今までどおりで、無人の段を足さない', () => {
+  it('人が起動した会話は今までどおりで、無人の段を足さない', () => {
     const keys = renderInjectionEntries(input, 'ja', MAC).map((e) => e.key);
     expect(keys).toEqual(['body', 'notify', 'notifySave', 'notifyAsk', 'status', 'live']);
   });
 
-  it('予定から起こした会話は、知らせ方の問いを外し、無人の段と人が来たときの一文の後に区切りの問いの段を置く', () => {
+  it('予定から起動した会話は、知らせ方の問いを外し、無人の段と人が来たときの一文の後に区切りの問いの段を置く', () => {
     const t = renderInjection({ ...input, launchedBy: 'schedule' }, 'ja', MAC);
     expect(t).toBe(joined(BODY_JA, [...NOTIFY_JA, ...SAVE_JA('Mac', RULES_DEFAULT_JA)], [...UNATTENDED_JA('予定や出来事による自動の実行'), HUMAN_JOINS_JA], STATUS_JA, LIVE_JA));
-    expect(t).not.toContain('知らせ方がまだ決まっていません');
+    expect(t).not.toContain('通知方法がまだ設定されていません');
     expect(renderInjectionEntries({ ...input, launchedBy: 'schedule' }, 'ja', MAC).map((e) => e.key)).toEqual(['body', 'notify', 'notifySave', 'unattended', 'status', 'live']);
   });
 
-  it('予定から起こした会話でも、区切りの問いを切っていれば、人が来たときの一文も区切りの問いの段も足さない', () => {
+  it('予定から起動した会話でも、区切りの問いを切っていれば、人が来たときの一文も区切りの問いの段も足さない', () => {
     const es = renderInjectionEntries({ ...input, launchedBy: 'schedule' }, 'ja', { ...MAC, askStatusAtEnd: false });
     expect(es.map((e) => e.key)).not.toContain('status');
     expect(es.find((e) => e.key === 'unattended')!.text).toBe(joined(UNATTENDED_JA('予定や出来事による自動の実行')));
   });
 
-  it('別の会話から起こした会話も同じで、起動元の語だけが変わる', () => {
+  it('別の会話から起動した会話も同じで、起動元の語だけが変わる', () => {
     const entries = renderInjectionEntries({ ...input, launchedBy: 'session' }, 'ja', MAC);
     expect(entries.map((e) => e.key)).toEqual(['body', 'notify', 'notifySave', 'unattended', 'live']);
     expect(entries.find((e) => e.key === 'unattended')!.text).toBe(joined(UNATTENDED_JA('別の会話')));
@@ -526,8 +526,8 @@ describe('無人の起動（予定や出来事、別の会話から起こした�
   });
 });
 
-describe('notify_user の時機は、指示文と道具の説明で同じ言い方にする', () => {
-  it('道具の説明も、ターンの終わりには呼ばず、途中の progress と文で問いかけて終えるときの ask だけで呼ぶと言う', () => {
+describe('notify_user の時機は、指示文とツールの説明で同じ言い方にする', () => {
+  it('ツールの説明も、ターンの終わりには呼ばず、途中の progress と文で問いかけて終えるときの ask だけで呼ぶと言う', () => {
     expect(tt('ja', 'mcp.tool.notifyUser')).toContain('ターンの終わりに呼ぶ必要はない');
     expect(tt('ja', 'mcp.tool.notifyUser')).toContain('最後の返答を書く直前に 1 回、kind は ask');
     expect(tt('en', 'mcp.tool.notifyUser')).toContain('You do not need to call it at the end of a turn');

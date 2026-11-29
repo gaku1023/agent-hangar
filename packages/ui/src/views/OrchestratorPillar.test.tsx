@@ -28,7 +28,7 @@ const openMenu = () => fireEvent.click(screen.getByRole('button', { name: '統�
 function closeByMenu() { openMenu(); fireEvent.click(screen.getByRole('menuitem', { name: /統括を閉じる/ })); }
 
 describe('統括のパネルの開き閉じ', () => {
-  it('畳んでいるときは丸 1 つで、押すとパネルが pillarOpen で開く', () => {
+  it('折りたたんでいるときは丸 1 つで、押すとパネルが pillarOpen で開く', () => {
     mount(base(), false);
     expect(screen.queryByRole('region', { name: '統括' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '統括を開く' }));
@@ -247,7 +247,7 @@ describe('パネルの上端の文脈の量の棒（案 A2）', () => {
 
 describe('新しい会話に切り替わったとき', () => {
   const r = (key: string, text: string) => ({ kind: 'assistant' as const, key, text });
-  it('前の会話の行を collapseOut で畳み、区切りの線を fadeIn で入れ、その下に新しい会話を積む', async () => {
+  it('前の会話の行を collapseOut で折りたたみ、区切りの線を fadeIn で入れ、その下に新しい会話を積む', async () => {
     const { container, update } = mount(base({ sessionId: 'o1', rows: [r('1', '前の話')] }));
     expect(container.querySelector('.orch-divider')).toBeNull();
     update(base({ sessionId: 'o2', rows: [], loading: true }));

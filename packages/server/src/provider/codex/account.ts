@@ -11,9 +11,9 @@ import { codexRateLimitsOf } from './usage.ts';
 
 /**
  * Codex のアカウントの読み取りとログイン（計画の S2）。
- * 置き場（CODEX_HOME）ごとに短命の app-server を起こし、`account/read` などを読んで止める。
+ * ディレクトリ（CODEX_HOME）ごとに短命の app-server を起動し、`account/read` などを読んで止める。
  * 最初のアカウントは dir が null で、CODEX_HOME を渡さない（~/.codex のまま）。
- * 読み取りの形とログインの方法は shared の型（AccountAuthDto、AccountDto.login）に寄せてある。
+ * 読み取りの形とログインの方法は shared の型（AccountAuthDto、AccountDto.login）に揃えてある。
  */
 
 export type CodexAccountRead = Pick<AccountAuthDto, 'loggedIn' | 'email' | 'plan'> & {
@@ -43,7 +43,7 @@ export type AccountRpc = {
 export type AccountAppServer = { rpc: AccountRpc; stop: (o?: { graceMs?: number }) => Promise<void> };
 
 export type CodexAccountDeps = {
-  /** 置き場の dir（null は既定の ~/.codex）で app-server を起こして initialize まで済ませる。 */
+  /** ディレクトリの dir（null は既定の ~/.codex）で app-server を起動して initialize まで済ませる。 */
   launch: (dir: string | null) => Promise<AccountAppServer>;
   /** authUrl などをブラウザで開く。 */
   openUrl: (url: string) => void;

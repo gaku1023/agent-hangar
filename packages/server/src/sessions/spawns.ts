@@ -4,14 +4,14 @@ import { softDeleteShared, upsertShared } from '../db/shared.ts';
 
 /**
  * 親子の結び付き（session_spawns）。同期する共有表で、子の会話 1 つに 1 行である（主キーは子の session_id）。
- * 親は MCP の create_session を呼んだ会話で、子は起こされた会話である。親と子が別の PC にあることもある（別の PC への起動、D17）。
+ * 親は MCP の create_session を呼んだ会話で、子は起動された会話である。親と子が別の PC にあることもある（別の PC への起動、D17）。
  *
  * 行の状態は 3 つある。
  * - 生きていて relay が on：子のターンの結果を親へ返し続ける。
  * - 生きていて relay が off：「終わった」を返し終えた。入れ子の見た目は残すが、結果は返さない（D15）。
  * - deleted_at がある：利用者が起動元から切り離したか、親か子が消えた。入れ子も結果の返却もなくなる。
  * 状態を別の行にせず同じ行の列に持つのは、行の主キーが子の会話で、親子の PC のどちらからも同じ行として見えるからである。
- * 2 台が同時に書いたときは updated_at の新しい方が勝つ。off と削除は一方向にしか進まないので、起こし直し（recordSpawn）以外では on に戻らない。
+ * 2 台が同時に書いたときは updated_at の新しい方が勝つ。off と削除は一方向にしか進まないので、再起動（recordSpawn）以外では on に戻らない。
  */
 export type SpawnLink = {
   childId: string;
@@ -76,8 +76,8 @@ export function closeSpawn(db: Db, deviceId: string, childId: string, now: numbe
 }
 
 /**
- * 起動時に、まだ PC の ID を持たない行（版 47 より前の行）を手元の ID で埋める。親も子もこの PC である。
- * 埋めた行は同期の行として積まれ、ほかの PC にも届く。何度呼んでも同じ。
+ * 起動時に、まだ PC の ID を持たない行（版 47 より前の行）をローカルの ID で埋める。親も子もこの PC である。
+ * 埋めた行は同期の行として積まれ、ほかの PC にも到着する。何度呼んでも同じ。
  */
 export function backfillSpawnDevices(db: Db, deviceId: string): void {
   const rows = db.prepare('select * from session_spawns where parent_device_id is null or child_device_id is null').all() as Record<string, unknown>[];
@@ -97,9 +97,9 @@ export function relayTarget(db: Db, deviceId: string, childId: string): SpawnLin
 }
 
 /**
- * T7（呼ぶ側）。別の PC の子から届いた結果を受けてよいか。
+ * T7（呼ぶ側）。別の PC の子から受信した結果を受けてよいか。
  * 親がこの PC にあり、子が fromDevice にあり、返し続けている（relay が on）ときだけ true。
- * 切り離した後や「終わった」の後に届いた結果は受けない。
+ * 切り離した後や「終わった」の後に到着した結果は受けない。
  */
 export function acceptsResultFrom(db: Db, deviceId: string, childId: string, fromDevice: string): boolean {
   const l = getSpawn(db, deviceId, childId);
@@ -107,9 +107,9 @@ export function acceptsResultFrom(db: Db, deviceId: string, childId: string, fro
 }
 
 /**
- * T8（MCP）。callerSessionId が、targetSessionId を自分で起こした相手か（D16）。
- * 親がこの PC の callerSessionId で、生きている結び付きがあれば true。相手が別の PC にあっても同じ。
- * 「終わった」の後（relay が off）でも、切り離すまでは起こした相手のままである。
+ * T8（MCP）。callerSessionId が、targetSessionId を自分で起動した側か（D16）。
+ * 親がこの PC の callerSessionId で、生きている結び付きがあれば true。対象の会話が別の PC にあっても同じ。
+ * 「終わった」の後（relay が off）でも、切り離すまでは起動した側のままである。
  */
 export function isSpawnedBy(db: Db, deviceId: string, callerSessionId: string, targetSessionId: string): boolean {
   const l = getSpawn(db, deviceId, targetSessionId);
@@ -117,8 +117,8 @@ export function isSpawnedBy(db: Db, deviceId: string, callerSessionId: string, t
 }
 
 /**
- * 深さの検査（D11）。この PC の会話が、別の PC から起こされたものか。
- * そうなら、この会話はさらに別の PC には起こせない。同じ PC の中の入れ子では false である。
+ * 深さの検査（D11）。この PC の会話が、別の PC から起動されたものか。
+ * そうなら、この会話はさらに別の PC には起動できない。同じ PC の中の入れ子では false である。
  */
 export function isSpawnedFromOtherDevice(db: Db, deviceId: string, sessionId: string): boolean {
   const l = getSpawn(db, deviceId, sessionId);

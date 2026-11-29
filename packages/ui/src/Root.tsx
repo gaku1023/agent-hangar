@@ -175,7 +175,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
   const overlayKind = overlay.kind;
   const paletteOpen = overlayKind === 'palette';
   const [paletteQuery, setPaletteQuery] = useState('');
-  // 本文の中の検索（⌘F）の状態も Root が置き場を持つ。Mediator のほかの領域も Presenter も使わない、その場の操作である。
+  // 本文の中の検索（⌘F）の状態も Root が保持する。Mediator のほかの領域も Presenter も使わない、その場の操作である。
   // 本文の部品は画面を離れると外れるので、ここに置いて、戻ってきたときに同じ欄と語を出す。
   const [finds] = useState(createFindStore);
   useEffect(() => { if (!paletteOpen) setPaletteQuery(''); }, [paletteOpen]);
@@ -382,7 +382,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
 
   // 確認や入力のあるダイアログの裏では、スワイプで画面を移さない（Mediator の canMoveBehind と同じ規則）。
   // Mediator も nav.back を捨てるが、それだけだと矢印が出て「動いた」と見えてしまうので、手勢そのものを受けない。
-  // スワイプの効果は rt だけで組み直さないので、いまの値は ref で読む。
+  // スワイプの効果は rt だけで再構成しないので、いまの値は ref で読む。
   const swipeBlocked = useRef(false);
   swipeBlocked.current = !canMoveBehind(state);
   // デスクトップアプリの中か。スワイプの決め方とマウスの戻る進むのボタンは、デスクトップアプリの中だけで自前で持つ。
@@ -434,8 +434,8 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
       if (done) n.dataset.done = 'true'; else delete n.dataset.done;
       n.style.setProperty('--swipe-ratio', String(ratio));
     };
-    // この手勢の持ち主。手勢ごとに一度だけ決める。
-    // 打鍵ごとに決め直すと、箱が引かれて scrollLeft が変わるたびに持ち主が裏返り、矢印が荒ぶる。
+    // この手勢の所有者。手勢ごとに一度だけ決める。
+    // 打鍵ごとに決め直すと、箱が引かれて scrollLeft が変わるたびに所有者が裏返り、矢印が荒ぶる。
     let owner: 'none' | 'box' | 'page' = 'none';
     let lastAt = -Infinity;
     // 指が離れた後も惰性の打鍵は流れ続ける。それは終わった手勢の残りなので、次の手勢が始まるまで捨てる。
@@ -472,7 +472,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
       if (m === 'gap') {
         // Windows の Chromium は Shift+ホイールを横の打鍵にして渡す。マウスで横へ流す操作なので、手勢にしない。
         if (e.shiftKey) return;
-        // 指を離した瞬間に届く 0 の打鍵を、離した合図にする（swipe.ts の createLiftDetector）。
+        // 指を離した瞬間に到着する 0 の打鍵を、離した合図にする（swipe.ts の createLiftDetector）。
         // 離した後の惰性と、手勢の外の 0 の打鍵は捨てる。惰性が途切れたら、次の打鍵からは新しい手勢である。
         const step = lift.wheel(e, !ended);
         clearTimeout(releaseTimer);
@@ -492,11 +492,11 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
       // 打鍵が久しく途切れていたら、そこからは新しい手勢である。
       if (e.timeStamp - lastAt > SWIPE_IDLE_MS) owner = 'none';
       lastAt = e.timeStamp;
-      // 持ち主は手勢の最初の打鍵で決める。
+      // 所有者は手勢の最初の打鍵で決める。
       // 横へ流せる箱の中で、その向きにまだ余地があるなら、その手勢は最後まで箱のものにする。
       // 端に着いてからは、指を離して引き直せば画面のものになる。
       if (owner === 'none') owner = blocksSwipe(e.target, e.deltaX) ? 'box' : 'page';
-      // 箱の手勢は最後まで箱のもの。持ち主は次の手勢の始まりで決め直す。
+      // 箱の手勢は最後まで箱のもの。所有者は次の手勢の始まりで決め直す。
       if (owner === 'box') return;
       const r = swipe.feed({ deltaX: e.deltaX, deltaY: e.deltaY, at: e.timeStamp });
       if (r) { navigate(r); return; }
@@ -505,7 +505,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
       if (p.dir === 0 || (p.dir < 0 && !rt.canGoBack())) { hide(); return; }
       show(p.dir < 0 ? 'back' : 'forward', p.ratio, p.armed, false);
       // 指が離れたことは、macOS の Rust 側では OS の位相が教えてくれる（__hangarSwipeEnd）。
-      // 手勢の終わりは合図が決める。位相の届く環境では、時間で画面を動かすことはしない。
+      // 手勢の終わりは合図が決める。位相の到着する環境では、時間で画面を動かすことはしない。
       // 時間で打ち切る経路を残すと、合図が遅れた回に、指を置いたまま画面が動く。
       // 位相の無い Windows の Rust 側だけは、上の 0 の打鍵と途切れの時計が合図の代わりになる。
       // ただし身構えていない手勢は、合図を取りこぼしても矢印が居残らないように、消すだけの保険を置く。

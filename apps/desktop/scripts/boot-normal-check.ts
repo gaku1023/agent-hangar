@@ -1,7 +1,7 @@
-// CI の「Node のある Mac で、Rust 側が同梱のサーバを起こし、本当の画面へ移る」段の判定。macOS の台本（ci-boot-normal-macos.sh）が呼ぶ。
-// Rust 側（build した .app、release では署名した .app）を起こした後、次を順に確かめる。
+// CI の「Node のある Mac で、Rust 側が同梱のサーバを起動し、本当の画面へ移る」段の判定。macOS のスクリプト（ci-boot-normal-macos.sh）が呼ぶ。
+// Rust 側（build した .app、release では署名した .app）を起動した後、次を順に確かめる。
 //   1. 127.0.0.1:<ポート>/health が ok と ready を返す（索引づけまで済む）。
-//   2. Rust 側が settings.json の nodePath の Node を選び、.app の中の同梱サーバを起こした（desktop.log の node … server … の行）。
+//   2. Rust 側が settings.json の nodePath の Node を選び、.app の中の同梱サーバを起動した（desktop.log の node … server … の行）。
 //   3. サーバは Rust 側の子で、Rust 側の server_command が渡す環境（HANGAR_UI_DIST、HANGAR_PARENT_PID、HANGAR_PORT、HANGAR_HOME、足した PATH）を持つ。
 //   4. 鍵付きの GET / が、HANGAR_UI_DIST の index.html をそのまま返し、そこから読む資産も返る。
 //   5. Rust 側が画面をサーバへ移し（navigating to the server）、WebKit の通信のプロセスがサーバへつないだ（UI は起動の時に WebSocket を張る）。
@@ -9,7 +9,7 @@
 //      起動画面の書き出し（HANGAR_BOOT_PROBE）は、失敗のカードが出ていれば落とし、読み込みの合図を描いていれば記録に書く。
 //      合図は必須にしない。サーバが起動画面の読み込みより先に用意できると、Rust 側は合図を打たずに画面を移す（lib.rs の boot の drawing）。
 //      CI の空のホームでは索引が 0.1 秒で済み、起動画面は何も書かないうちに移った（2026-10-11）。
-//   6. アプリ本体が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の見張り）。
+//   6. アプリ本体が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の監視）。
 // 使い方:
 //   node --experimental-strip-types scripts/boot-normal-check.ts run --port <n> --hangar-home <dir> --server-dir <dir> --node <path>
 //     --shell-pid <pid> --user-home <dir> --path-base <PATH> --probe <file> --timeout <秒> [--shot <png>]
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 export type DesktopLog = { node: string | null; serverDir: string | null; serverPid: number | null; navigated: boolean; failure: string | null };
 
-/** Rust 側の記録の行（`<ミリ秒> [desktop] <文>`）から、起動の道筋を拾う。同じ種類の行が複数あれば最後のものを採る。 */
+/** Rust 側の記録の行（`<ミリ秒> [desktop] <文>`）から、起動の道筋を読み取る。同じ種類の行が複数あれば最後のものを採る。 */
 export function readDesktopLog(text: string): DesktopLog {
   const out: DesktopLog = { node: null, serverDir: null, serverPid: null, navigated: false, failure: null };
   for (const line of text.split('\n')) {
@@ -87,14 +87,14 @@ export function envMismatches(psLine: string, want: Record<string, string>): str
   return out;
 }
 
-/** Rust 側がサーバの PATH の後ろへ足す置き場。src-tauri/src/server.rs の augmented_path の写しで、試験が突き合わせる。 */
+/** Rust 側がサーバの PATH の後ろへ足すディレクトリ。src-tauri/src/server.rs の augmented_path のコピーで、試験が突き合わせる。 */
 export function extraPathDirs(userHome: string): string[] {
   return [`${userHome}/.local/bin`, '/opt/homebrew/bin', '/usr/local/bin', `${userHome}/.claude/local`];
 }
 
 /**
- * Rust 側が受け継いだ PATH に置き場を足した、サーバの PATH。元の並びは変えず、既にあるものは足さない。
- * nodeDir は Rust 側が選んだ Node の置き場で、augmented_path の node_dir と同じく最後に足す。
+ * Rust 側が受け継いだ PATH にディレクトリを足した、サーバの PATH。元の並びは変えず、既にあるものは足さない。
+ * nodeDir は Rust 側が選んだ Node のディレクトリで、augmented_path の node_dir と同じく最後に足す。
  */
 export function expectedServerPath(base: string, userHome: string, nodeDir?: string): string {
   const out = base.split(':').filter((s) => s !== '');
@@ -231,11 +231,11 @@ async function run(a: Args): Promise<void> {
   });
   say('/health が ok と ready を返した');
 
-  // 2. Rust 側が nodePath の Node で、.app の中の同梱サーバを起こした。
+  // 2. Rust 側が nodePath の Node で、.app の中の同梱サーバを起動した。
   const log = desktop();
   if (log.node !== a.node) throw new Failed(`Rust 側が nodePath の Node を使っていない（使ったのは ${String(log.node)}、指したのは ${a.node}）`);
-  if (log.serverDir !== a.serverDir) throw new Failed(`Rust 側が起こしたサーバーの置き場が ${String(log.serverDir)}（期待は ${a.serverDir}）`);
-  if (log.serverPid === null) throw new Failed('Rust 側が起こしたサーバーの pid が desktop.log に無い（4177 の別のサーバーを採ったかもしれない）');
+  if (log.serverDir !== a.serverDir) throw new Failed(`Rust 側が起動したサーバーのディレクトリが ${String(log.serverDir)}（期待は ${a.serverDir}）`);
+  if (log.serverPid === null) throw new Failed('Rust 側が起動したサーバーの pid が desktop.log に無い（4177 の別のサーバーを採ったかもしれない）');
   const serverPid = log.serverPid;
   say(`Rust 側が使った Node: ${log.node}（${output(a.node, ['--version']).trim()}）`);
   say(`同梱サーバー: ${log.serverDir}（pid ${serverPid}）`);
@@ -293,7 +293,7 @@ async function run(a: Args): Promise<void> {
     }
   }
 
-  // 6. アプリ本体が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の見張りは 5 秒ごと、降りるときの番犬は 8 秒）。
+  // 6. アプリ本体が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の監視は 5 秒ごと、降りるときの番犬は 8 秒）。
   process.kill(a.shellPid, 'SIGTERM');
   const gone = Date.now() + 20_000;
   while (alive(serverPid) && Date.now() < gone) await sleep(250);

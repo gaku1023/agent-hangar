@@ -40,19 +40,19 @@ export class Keyring {
     return this.keys.get(this.cur)!;
   }
 
-  /** その世代の鍵。手元に無い世代なら null で、呼び手は keybox を読み直す。 */
+  /** その世代の鍵。この PC に無い世代なら null で、呼び手は keybox を読み直す。 */
   at(epoch: number): EpochKeys | null {
     return this.keys.get(epoch) ?? null;
   }
 
-  /** 手元にある世代の番号。新しい順。 */
+  /** この PC にある世代の番号。新しい順。 */
   epochs(): number[] {
     return [...this.keys.keys()].sort((a, b) => b - a);
   }
 
   /**
    * keybox から読んだ世代鍵の一覧を足し、今の世代を一番新しいものへ進める。
-   * keybox は署名を持たないので、手元にある世代の鍵を別の値で差し替える一覧は信じず、その世代は手元の値を残す。
+   * keybox は署名を持たないので、この PC にある世代の鍵を別の値で差し替える一覧は信じず、その世代はローカルの値を残す。
    */
   async addEpochs(list: EpochList): Promise<void> {
     for (const [n, key] of Object.entries(list.epochs)) {
@@ -79,15 +79,15 @@ export class Keyring {
     this.raw.set(epoch, key);
   }
 
-  /** 書くときの世代を切り替える。手元に鍵の無い世代には切り替えない。 */
+  /** 書くときの世代を切り替える。この PC に鍵の無い世代には切り替えない。 */
   useEpoch(epoch: number): void {
     if (!this.keys.has(epoch)) throw new Error(`no key for epoch ${epoch}`);
     this.cur = epoch;
   }
 
   /**
-   * 世代鍵を手放す。世代を回す途中で、同じ番号の世代を他の PC が先に配っていたときに、まだ配っていない自分の鍵を捨てるのに使う。
-   * 今の世代は手放さない（それで封じた行とファイルがあるため）。
+   * 世代鍵を破棄する。世代を回す途中で、同じ番号の世代を他の PC が先に配っていたときに、まだ配っていない自分の鍵を捨てるのに使う。
+   * 今の世代は破棄しない（それで封じた行とファイルがあるため）。
    */
   dropEpoch(epoch: number): void {
     if (epoch === this.cur) throw new Error('the current epoch key cannot be dropped');
@@ -100,7 +100,7 @@ export class Keyring {
     return this.phone ? { epoch: this.phone.epoch, key: this.phone.key } : null;
   }
 
-  /** スマホ用の鍵を差し替える。null で手放す。 */
+  /** スマホ用の鍵を差し替える。null で破棄する。 */
   async setPhoneKey(p: { epoch: number; key: string } | null): Promise<void> {
     if (!p) {
       this.phone = null;

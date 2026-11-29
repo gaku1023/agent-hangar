@@ -149,7 +149,7 @@ export class SummaryJob {
    * 書くのは、状態も提案も無いときだけである。却下済みは proposeSessionState が rejected_before で断る。
    * 動いているセッションには書かない。止まっているかは書く直前に見直す。
    * run を止めた直後は生存のキャッシュが「生きている」と出るが、要約には数秒以上かかるので、書くころには落ち着いている。
-   * 戻る日は書くときの手元の暦から数える。
+   * 戻る日は書くときのローカルの暦から数える。
    * 提案の検査で落ちても要約は失敗にしない。要約が本筋で、提案は添え物だからである。
    */
   private proposeFrom(sessionId: string, p: SummaryProposal | undefined): void {

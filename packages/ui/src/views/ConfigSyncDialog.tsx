@@ -114,7 +114,7 @@ function ReviewDialog(props: ConfigReviewDialogProps) {
 }
 
 /**
- * (c) 届いたスキル、コマンド、エージェントの承認。1 本の表にチェックを付ける。
+ * (c) 到着したスキル、コマンド、エージェントの承認。1 本の表にチェックを付ける。
  * フックとコマンド実行の印が無い行だけを「まとめて選択」でき、印のある行は中身を開いてから 1 件ずつ選ぶ。「すべて選択」は置かない。
  */
 function ApproveDialog(props: ConfigApproveDialogProps) {
@@ -195,7 +195,7 @@ function ApproveDialog(props: ConfigApproveDialogProps) {
 
 /**
  * (d) 競合。1 件を 1 枚のカードにし、差分を最初から出す。採る側を選び、選んだ分をまとめて適用する。
- * 手元から相手への差分で、赤は手元にだけあり、緑は相手にだけある。
+ * この PC から他の PC への差分で、赤はこの PC にだけあり、緑は他の PC にだけある。
  */
 function ConflictsDialog(props: ConfigConflictsDialogProps) {
   const t = useT();
@@ -203,7 +203,7 @@ function ConflictsDialog(props: ConfigConflictsDialogProps) {
   const [take, setTake] = useState<Readonly<Record<string, 'remote' | 'mine'>>>({});
   const entries: ConfigApplyOrderEntryIn[] = props.cards.filter((c) => take[c.id] !== undefined).map((c) => ({ id: c.id, take: take[c.id]! }));
   const close = () => { if (!props.working) emit({ type: 'overlay.close' }); };
-  // 全部手元、全部相手：どの行も同じ側にそろえる（片方にしか無いものは自動で書き足すので、ここには並ばない）。
+  // 全部この PC、全部他の PC：どの行も同じ側にそろえる（片方にしか無いものは自動で書き足すので、ここには並ばない）。
   const setAll = (side: 'remote' | 'mine') => setTake(Object.fromEntries(props.cards.map((c) => [c.id, side])));
   const pick = (id: string, side: 'remote' | 'mine') => setTake((s) => (s[id] === side ? Object.fromEntries(Object.entries(s).filter(([k]) => k !== id)) : { ...s, [id]: side }));
   return (

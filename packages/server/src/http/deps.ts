@@ -52,7 +52,7 @@ export type ExternalApi = {
   openEditor(o: { target: string; line?: number | null; once?: KnownEditorId; sessionId?: string }): Promise<void>;
   /** この PC で見つけたエディタと、選んでいるエディタの状態。 */
   editors(): Promise<EditorsDto>;
-  /** 見本のファイルを書いて 3 行目を開く（設定の「テスト」）。 */
+  /** サンプルのファイルを書いて 3 行目を開く（設定の「テスト」）。 */
   testEditor(): Promise<EditorTestDto>;
   /** 既定のブラウザで URL を開く。アーティファクトの「開く」で使う。 */
   openUrl(url: string): Promise<void>;
@@ -73,7 +73,7 @@ export type RecoveryKeyApi = Pick<RecoveryKeyReissuer, 'reissue' | 'confirm'>;
 export type SyncApi = Pick<SyncEngine, 'status' | 'syncNow' | 'setPaused' | 'onFocus' | 'pullBeforeLaunch'>;
 /**
  * 設定の同期（sync/config/）のうち HTTP から触る部分だけ。
- * 読む操作と、hangar の置き場の適用の指示書を書く操作だけで、~/.claude に書く操作（適用、競合の採り直し、世代へ戻す）は持たない。
+ * 読む操作と、hangar の保存先の適用の指示書を書く操作だけで、~/.claude に書く操作（適用、競合の採り直し、世代へ戻す）は持たない。
  * それは指示書を読む Rust 側の命令と hangar config apply の役目である（D9）。
  */
 export type ConfigBundleApi = Pick<ConfigSyncService, 'dto' | 'outgoing' | 'inbox' | 'conflicts' | 'unsent' | 'sendUnsent' | 'backups' | 'putApplyOrder' | 'applyOrder' | 'deleteApplyOrder' | 'markHistorySeen'>;
@@ -100,15 +100,15 @@ export type AppDeps = {
    * 渡さなければ、ここで作る。
    */
   digester?: Pick<LiveDigester, 'digest'>;
-  /** hook から届いた許可の確認の預け先（sessions/permissionAsks.ts）。登録の読み直しが許可待ちの確認の中身として足す。無ければ預けない。 */
+  /** hook から受信した許可の確認の預け先（sessions/permissionAsks.ts）。登録の読み直しが許可待ちの確認の中身として足す。無ければ預けない。 */
   permissionAsks?: Pick<PermissionAsks, 'put'>;
-  /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、台本はすぐ抜ける。 */
+  /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、スクリプトはすぐ抜ける。 */
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
   /** hook の受け口（/mcp/s/<id>/hook）が本文を読む口。sessions.provider の値から driver の許可と質問の面を返す。無ければ hook の本文は読まない。 */
   asksOf?: AsksOf;
-  /** 統括の見張り（orchestrator/keeper.ts）。パネルの始め直す、止める、起こすが使う。無ければ統括は切とみなす。 */
+  /** 統括の keeper（orchestrator/keeper.ts）。パネルの始め直す、止める、再開するが使う。無ければ統括は切とみなす。 */
   orchestratorKeeper?: Pick<OrchestratorKeeper, 'fresh' | 'stopByUser' | 'wake' | 'state' | 'receiveHandoff'>;
-  /** notify_user の預かり（live/unreadHold.ts）が動いているか。立っていれば、作業中の未読の数も預かりがターンの終わりに積む。 */
+  /** notify_user の保留（live/unreadHold.ts）が動いているか。立っていれば、作業中の未読の数も保留がターンの終わりに積む。 */
   holdUnread?: boolean;
   /** デスクトップ通知の並び（sessions/stopNotices.ts）。Rust 側が `GET /api/notify/feed` で読む。無ければ経路を持たない。 */
   osNotices?: Pick<OsNoticeFeed, 'wait'>;
@@ -135,7 +135,7 @@ export type AppDeps = {
   summary: SummaryApi;
   /** セッションの削除（sessions/trash.ts）。本文を OS のゴミ箱へ移し、削除の印を書く。 */
   trash: Pick<SessionTrash, 'deleteSession'>;
-  /** ほかの PC から来た文の、まだ渡していない預かり（peer/chat/host.ts の queued）。bootstrap が最初の状態として運ぶ。無ければ運ばない。 */
+  /** ほかの PC から来た文の、まだ渡していない保留（peer/chat/host.ts の queued）。bootstrap が最初の状態として運ぶ。無ければ運ばない。 */
   peerQueued?: () => Record<string, import('@agent-hangar/shared').PeerChatQueued[]>;
   /** この PC の会話の、いま出ている確認（boot/askWatch.ts の snapshot）。bootstrap が最初の状態として運ぶ。無ければ運ばない。 */
   peerAsks?: () => Record<string, import('@agent-hangar/shared').PeerChatAsk>;
@@ -143,7 +143,7 @@ export type AppDeps = {
   askChanged?: (sessionId: string) => void;
   /** SSH のシェルタブ（remote/service.ts）。無ければ経路を持たず、bootstrap にも載せない。 */
   remoteShell?: Pick<import('../remote/service.ts').RemoteShellService, 'open' | 'close' | 'setHost' | 'tabs' | 'hosts'>;
-  /** 預かりの先頭を、走っているターンを中断して渡す（peer/chat/host.ts の rush）。端末の下のバナーのボタンが使う。無ければ経路を出さない。 */
+  /** 保留の先頭を、走っているターンを中断して渡す（peer/chat/host.ts の rush）。端末の下のバナーのボタンが使う。無ければ経路を出さない。 */
   peerRush?: (sessionId: string) => Promise<import('@agent-hangar/shared').PeerChatReply>;
   /** この PC の会話（Claude Code、Codex、opencode）の確認を読み、この PC の中から答える口（peer/chat/host.ts の local）。統括の answer_ask と画面の /api/sessions/:id/ask が使う。無ければ統括はどの確認にも答えず、画面の口も出さない。 */
   askLocal?: Pick<import('../peer/chat/host.ts').PeerChatLocal, 'currentAsk' | 'answer'>;
@@ -176,7 +176,7 @@ export type AppDeps = {
   cloudUsage: { current(): CloudUsageDto | null; refresh(): Promise<CloudUsageDto | null> };
   /** アカウントの一覧と切り替え。組み立てる側（boot/runs.ts）が 1 か所で作り、起動後の認証の読み直しにも同じものを使う。 */
   accounts: AccountsDeps;
-  /** 降ろすのを諦めた項目。RemotePuller.skippedEntries() をそのまま載せる。 */
+  /** 取得するのを諦めた項目。RemotePuller.skippedEntries() をそのまま載せる。 */
   syncSkipped: () => SyncSkippedDto[];
   /**
    * 取り残しの掃除（sweep）が、あと何件残しているか。
@@ -184,16 +184,16 @@ export type AppDeps = {
    * null は「数えられない」で、0 件（追いついた）と区別する。
    */
   syncSweep: () => number | null;
-  /** 一時停止のまま頼まれた 1 巡の最中か。 */
+  /** 一時停止のまま頼まれた 1 回の最中か。 */
   syncOncePass: () => boolean;
   /** 空きが足りずに本文の取得を止めている事実（sync/puller.ts の diskShort）。同期していない端末では null。 */
   syncDiskShort: () => SyncDiskShortDto | null;
   /** 「この PC で再開」の頼む側（sync/takeover.ts）。ほかの PC で動く会話を止めてもらい、最後の本文が降りるのを待つ。 */
   takeover: Pick<TakeoverService, 'start' | 'extend' | 'cancel' | 'get' | 'forcedWithoutRow'>;
-  /** 他端末の本文を手元に写してから再開する。写しより手元が小さいときだけ 409 の本体を返す。 */
+  /** 他端末の本文をこの PC にコピーしてから再開する。コピーよりこの PC が小さいときだけ 409 の本体を返す。 */
   resumeHere: (sessionId: string, overwrite: boolean) => LaunchResultDto | ResumeHereConflictDto | Promise<LaunchResultDto | ResumeHereConflictDto>;
   /**
-   * 「この PC で再開」の確認に出す、手元のトランスクリプトを置き換えるか（sync/copy.ts の compareForResume）。
+   * 「この PC で再開」の確認に出す、ローカルのトランスクリプトを置き換えるか（sync/copy.ts の compareForResume）。
    * 渡さなければ置き換えないものとして null を返す（試験の世界）。
    */
   resumeHereReplace?: (sessionId: string) => ResumeHereReplaceDto | null;
@@ -244,49 +244,49 @@ export type AppDeps = {
   nodeCheck?: NodeCheck;
   readiness: () => Promise<ReadinessDto>;
   /**
-   * tmux の役の道具（Windows は psmux）を PATH と既知の置き場から探す。「再確認」（POST /api/readiness/mux）が使う。
+   * tmux の役のツール（Windows は psmux）を PATH と既知のディレクトリから探す。「再確認」（POST /api/readiness/mux）が使う。
    * 試験は子プロセスもファイルも見ない偽物を渡す。
    */
   findMux: () => string | null;
   /**
-   * Claude Code との互換（確かめた版、手元の版、記録したずれの一覧）。準備の確かめでずれがあるとき、画面が続けて読む。
+   * Claude Code との互換（確かめた版、ローカルの版、記録したずれの一覧）。準備の確かめでずれがあるとき、画面が続けて読む。
    */
   compat: () => Promise<CompatDto>;
   /**
-   * opencode の検出（ベータ）。PATH と既知の置き場から探し、版を空の環境の `--version` で読み、確かめた範囲と突き合わせる。
-   * 試験は子プロセスを起こさない偽物を渡す。
+   * opencode の検出（ベータ）。PATH と既知のディレクトリから探し、版を空の環境の `--version` で読み、確かめた範囲と突き合わせる。
+   * 試験は子プロセスを起動しない偽物を渡す。
    */
   opencodeStatus: () => Promise<OpencodeStatusDto>;
   /** Codex の検出（ベータ）。PATH から探し、版とログインの有無を空の環境で読み、確かめた範囲と突き合わせる（provider/codex/compat/version.ts）。 */
   codexStatus: () => Promise<CodexStatusDto>;
   /**
    * 新しいセッションで opencode を選んだときのモードとモデル（provider/opencode/options.ts）。dir はその場所で、null はホーム。
-   * 起きている serve に聞き、無ければ 1 本起こして聞く。取れなければ投げる（手元に前の一覧があれば stale で返す）。
-   * refresh は、手元の一覧が新しくても取り直すこと（モデルのポップオーバーの LM Studio の「再読み込み」）。
+   * 起きている serve に聞き、無ければ 1 本起動して聞く。取れなければ投げる（この PC に前の一覧があれば stale で返す）。
+   * refresh は、ローカルの一覧が新しくても取り直すこと（モデルのポップオーバーの LM Studio の「再読み込み」）。
    */
   opencodeOptions: (dir: string | null, o?: { refresh?: boolean }) => Promise<OpencodeOptionsDto>;
   /**
    * 新しいセッションで Codex を選んだときのモデルと推論の段階（provider/codex/options.ts。`codex debug models`）。
-   * refresh は、手元の一覧が新しくても取り直すこと。取れなければ投げる（手元に前の一覧があればそれを返す）。
+   * refresh は、ローカルの一覧が新しくても取り直すこと。取れなければ投げる（この PC に前の一覧があればそれを返す）。
    */
   codexOptions: (o?: { refresh?: boolean }) => Promise<CodexOptionsDto>;
   /**
    * 設定の「連携 › opencode › プロバイダー」（provider/opencode/integration.ts）。
-   * API キーは opencode の integration に渡すだけで、応答にもログにも載せない。試験は opencode を起こさない偽物を渡す。
+   * API キーは opencode の integration に渡すだけで、応答にもログにも載せない。試験は opencode を起動しない偽物を渡す。
    */
   opencodeProviders: Pick<OpencodeProvidersService, 'list' | 'connectKey' | 'disconnect' | 'addModel' | 'addCustom' | 'login' | 'loginStatus' | 'loginComplete' | 'loginCancel'>;
   /**
-   * 同じファイルの編集の見張り（sessions/overlap.ts）に、すぐ読み直させる。「このファイルでは表示しない」の後に呼ぶ。
+   * 同じファイルの編集の監視（sessions/overlap.ts）に、すぐ読み直させる。「このファイルでは表示しない」の後に呼ぶ。
    * 渡さなければ、次の周期（数秒）で消える。
    */
   overlapRefresh?: () => void;
   /** 設定の「Claude Code の指示 / MCP を渡す」の一覧が読むホーム（share/preview.ts）。渡さなければ os.homedir()。試験の世界が使う。 */
   shareHome?: string;
-  /** 別の PC へ起こす口（peer/caller.ts）。MCP の create_session の device と list_devices が使う。渡さなければ、別の PC は引けない。 */
+  /** 別の PC へ起動する口（peer/caller.ts）。MCP の create_session の device と list_devices が使う。渡さなければ、別の PC は引けない。 */
   peerCall?: PeerCallDeps;
   /**
-   * 「今すぐ試す」を、その会話が最後に動いた PC で起こす口（peer/screenWake.ts）。渡さなければ、いつも押した PC で起こす。
-   * ownerOf は最後の run の PC が手元でなければその名前、wake は頼んで答えを待ち、起きたら woken-remote、届かなければ fallback（手元で起こす）。
+   * 「今すぐ試す」を、その会話が最後に動いた PC で起動する口（peer/screenWake.ts）。渡さなければ、いつも押した PC で起動する。
+   * ownerOf は最後の run の PC がこの PC でなければその名前、wake は頼んで答えを待ち、起きたら woken-remote、到達しなければ fallback（この PC で起動する）。
    */
   wakeOwner?: { ownerOf(sessionId: string): { name: string } | null; wake(sessionId: string): Promise<'woken-remote' | 'fallback'> };
   /** UI の dist。null なら UI を配らない（試験と、dist を持たない組み立て）。 */

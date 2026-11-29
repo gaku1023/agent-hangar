@@ -63,7 +63,7 @@ describe('LinkRepairDialog', () => {
   it('足の左の「エージェントで調査…」は、修復の事情を渡す', () => {
     const onAction = mount();
     const button = within(document.querySelector('.dialog-foot') as HTMLElement).getByRole('button', { name: 'エージェントで調査…' });
-    expect(button).toHaveAttribute('title', 'エラーの内容を入れた新しいセッションのダイアログを開きます。');
+    expect(button).toHaveAttribute('title', 'エラーの内容を入力した状態で、新しいセッションのダイアログを開きます。');
     fireEvent.click(button);
     expect(onAction).toHaveBeenCalledWith({ type: 'investigate.open', ...investigate });
   });

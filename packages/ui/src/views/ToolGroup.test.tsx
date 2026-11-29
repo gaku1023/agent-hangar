@@ -24,7 +24,7 @@ function draw(list: TranscriptItem[] = items, language: 'ja' | 'en' = 'ja') {
 }
 
 describe('続けて呼んだツールのまとめ（T1）', () => {
-  it('続けて並ぶ呼び出しを 1 行に畳み、呼んだ数だけを出す（説明と時刻は出さない）。中身はまだ描かない', () => {
+  it('続けて並ぶ呼び出しを 1 行に折りたたみ、呼んだ数だけを出す（説明と時刻は出さない）。中身はまだ描かない', () => {
     const t = draw();
     expect(t.container.querySelectorAll('.tr-row')).toHaveLength(4);
     const g = t.group(1);
@@ -45,7 +45,7 @@ describe('続けて呼んだツールのまとめ（T1）', () => {
     expect(list.querySelector('.bash')).toBeNull();
     fireEvent.click(lines[1]!.querySelector('.trow')!);
     expect(lines[1]!.querySelector('.bash .cmd')?.textContent).toContain('grep -rn x2 src');
-    // もう一度押すと畳む。
+    // もう一度押すと折りたたむ。
     fireEvent.click(within(g).getByRole('button', { name: /ツール呼び出し 3 回/ }));
     expect(g.querySelector('.tg-list')).toBeNull();
   });
@@ -64,7 +64,7 @@ describe('続けて呼んだツールのまとめ（T1）', () => {
     expect(g.querySelector('.tg-failed')?.textContent).toBe('失敗 1');
     expect(draw([bash(1, 'a')]).group(1)).not.toHaveAttribute('data-failed');
   });
-  it('サブエージェントを起こした呼び出しは 1 つで置き、畳んだままでも「見る」を押せる', () => {
+  it('サブエージェントを起動した呼び出しは 1 つで置き、折りたたんだままでも「見る」を押せる', () => {
     const agent = toolItem(2, 'Agent', { description: '調べる' }, null, { subagent: { agentId: 'abc', label: 'x' } });
     const t = draw([bash(1, 'a'), agent, bash(3, 'b')]);
     expect(t.container.querySelectorAll('.tr-row')).toHaveLength(3);
@@ -74,7 +74,7 @@ describe('続けて呼んだツールのまとめ（T1）', () => {
     fireEvent.click(within(t.group(2)).getByRole('button', { name: /ツール呼び出し 1 回/ }));
     expect(screen.getAllByText('サブエージェント abc を表示')).toHaveLength(1);
   });
-  it('質問（AskUserQuestion）は畳まず、ほかの行と同じ形で残す', () => {
+  it('質問（AskUserQuestion）は折りたたまず、ほかの行と同じ形で残す', () => {
     const ask = toolItem(2, 'AskUserQuestion', { questions: [] }, null);
     const t = draw([bash(1, 'a'), ask, bash(3, 'b')]);
     expect(t.container.querySelectorAll('.tr-row')).toHaveLength(3);

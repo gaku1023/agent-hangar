@@ -4,7 +4,7 @@ import { defaultLanguage, type GetLanguage } from './language.ts';
 /**
  * サーバの中で持ち回る、まだ言語を決めていない文。
  * 深い層（保存、検査、起動）は言語を知らないので、鍵と引数のまま投げるか返し、
- * 利用者や Claude へ出す境目（HTTP の経路、MCP の道具）が、そのときの言語で文にする。
+ * 利用者や Claude へ出す境目（HTTP の経路、MCP のツール）が、そのときの言語で文にする。
  * 引数には、別の文を入れられる。入れた文も、同じ言語で文になる。
  * 並びを入れると、その言語の区切り（common.list.separator）でつないで出す。
  */
@@ -35,7 +35,7 @@ export function render(language: Language, m: Message): string {
  * 文字列で作ったものは、言語を選べないので、その文字列をそのまま出す。
  */
 export class MessageError extends Error {
-  // 持ち主の見える項目にしない。失敗どうしを項目ごとに比べる呼び手（試験の toThrow など）に、文字列で作ったものと同じに見せる。
+  // 所有者の見える項目にしない。失敗どうしを項目ごとに比べる呼び手（試験の toThrow など）に、文字列で作ったものと同じに見せる。
   readonly #text: Message | null;
   constructor(text: Message | string) {
     super(typeof text === 'string' ? text : render(DEFAULT_LANGUAGE, text));
@@ -62,7 +62,7 @@ export function causeOf(e: unknown): Message | string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** 引くたびに、そのときの言語を読む `t()`。経路や道具は、受け取った言語の関数をこれに包んで使う。 */
+/** 引くたびに、そのときの言語を読む `t()`。経路やツールは、受け取った言語の関数をこれに包んで使う。 */
 export function translatorOf(language: GetLanguage = defaultLanguage): Translate {
   return ((key, ...args) => t(language(), key, ...args)) as Translate;
 }

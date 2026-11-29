@@ -18,7 +18,7 @@
 /* セッションの提案のラベル（Q3）。枠だけの丸いラベルで、候補の色にする。 */
 .home-cand { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; color: var(--cand); box-shadow: inset 0 0 0 1px var(--cand); }
 
-/* セッション画面の右の欄の意図の箱（LivePane）が、この 1 行の既定を受けている。右の欄を組み直す PR 8 で、base.css の .live-intent へ移す。 */
+/* セッション画面の右の欄の意図の箱（LivePane）が、この 1 行の既定を受けている。右の欄を再構成す PR 8 で、base.css の .live-intent へ移す。 */
 .live-intent { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--ink); }
 
 /* バナーと引き出し（views/HomeBand.tsx、試作 B）。上の 40px のバナーに件数の錠剤（controls.css の .count-chip）を並べ、押した群だけがバナーの下に開く。
@@ -62,13 +62,13 @@
 .crow .c-end [data-tone='limit'] { font-weight: 600; color: var(--limit); }
 /* 未読の行の右端の数。薄い青の地に青い数字。 */
 .crow .c-end [data-tone='unread'] { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* 許可待ちの道具のラベルと命令。ラベルは作業中の手と同じ橙の系統、命令は等幅で地を敷く（試作の B1）。 */
+/* 許可待ちのツールのラベルと命令。ラベルは作業中の手と同じ橙の系統、命令は等幅で地を敷く（試作の B1）。 */
 .crow .c-tool { display: inline-block; margin-right: calc(var(--u) * 1.5); padding: 0 calc(var(--u) * 1.5); border-radius: 4px; background: color-mix(in srgb, var(--busy) 12%, var(--surface)); color: color-mix(in srgb, var(--busy) 70%, var(--ink)); font-size: var(--fs-xs); font-weight: 600; }
 .crow .c-cmd { padding: 0 calc(var(--u) * 1.25); border-radius: 4px; background: var(--surface-2); color: var(--ink); font-family: var(--font-mono); font-size: var(--fs-xs); }
 .crow .c-why { margin-left: calc(var(--u) * 2); color: var(--ink-3); }
 .crow .btn-sm { height: 24px; }
 
-/* 始める前の確認（2.11.4）。進みの棒は錠剤の横、引き出しの行は 36px、済んだものは 1 行に畳む。
+/* 始める前の確認（2.11.4）。進みの棒は錠剤の横、引き出しの行は 36px、済んだものは 1 行に折りたたむ。
    印は色だけでなく形でも分ける（HomeBand.tsx の CHECK_ICON）。任意のラベルは名前の横に添える。 */
 .home-band .band-prog { flex: none; width: 64px; height: 6px; border-radius: 3px; background: rgba(30, 40, 90, 0.1); overflow: hidden; }
 .home-band .band-prog > span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent-hi), var(--accent)); transition: width var(--dur) var(--ease-out); }

@@ -32,7 +32,7 @@ const PROMPT_ID = 'new-session-prompt';
  * チップの値の初期値は、選んだプロジェクトの前回値（props.prefs）にする（D1）。前回値のままならチップの下に「前回と同じ」と「既定に戻す」を出す。
  * 前回値にモデルが無ければ、設定の既定のモデル（props.defaultModel）をモデルのチップの初めの値にする。「既定に戻す」もモデルはそこへ戻す。
  * 名前と初期プロンプトと添付の書きかけは、閉じるときに下書きとして送り、次に開いたときに props.draft から戻す（C1）。
- * 添付があるときの追加ディレクトリ（置き場）は、サーバが claude に渡す引数へ足す。ここでは params.addDirs に混ぜない。
+ * 添付があるときの追加ディレクトリ（保存先）は、サーバが claude に渡す引数へ足す。ここでは params.addDirs に混ぜない。
  * アカウントが 2 件以上あるときだけ、プロジェクトの次に「どのアカウントで起こすか」のチップを出し、送るときに選んだ id を params.account に必ず入れる。
  * 選んでもいまのアカウントは変えない（account.choose は出さない）。1 件以下のときはチップも params.account も出さず、今までと変わらない。
  * 権限モードに Bypass permissions を選ぶと、チップが赤い枠線になり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログは足さない。
@@ -52,7 +52,7 @@ export function NewSessionDialog(props: NewSessionProps) {
   const seed = props.seed ?? null;
   const draft = seed ? null : props.draft;
   // 選んだ別の PC（案 1C）。開いた画面から決めた既定（defaultPeer）で始め、前回の選びは覚えない。ほかの PC が無いときは、メニューごと出さない。
-  // 一覧が開いた後に届いて既定が変わったら、PC のメニューに触れていない間だけ選び直す。
+  // 一覧が開いた後に到着して既定が変わったら、PC のメニューに触れていない間だけ選び直す。
   const peers: PeerDeviceDto[] = props.peers ?? [];
   const defaultPeer = props.defaultPeer ?? null;
   const [peerId, setPeerIdState] = useState<string | null>(defaultPeer);
@@ -75,7 +75,7 @@ export function NewSessionDialog(props: NewSessionProps) {
   const { name, setName, blocked } = lc;
   const [prompt, setPrompt] = useState(seed?.request ?? draft?.prompt ?? '');
   const [attachments, setAttachments] = useState<Attachment[]>(draft?.attachments ?? []);
-  // 置き場へ送っている最中の添付の数。終わるまで起動させない（添付が抜けたまま起動しないため）。
+  // 保存先へ送っている最中の添付の数。終わるまで起動させない（添付が抜けたまま起動しないため）。
   const [uploading, setUploading] = useState(0);
   // 開いたときに下書きを戻したか。「破棄」を押すまで見出しにラベルを出す。
   const [restored, setRestored] = useState(draft !== null);
@@ -126,14 +126,14 @@ export function NewSessionDialog(props: NewSessionProps) {
     if (blocked) return;
     setStaleError(null);
     if (peer) {
-      // 選んだ別の PC へ頼む。添付はこの PC のファイルなので渡さない。準備の鍵も要らない（相手の PC が自分で準備する）。
+      // 選んだ別の PC へ頼む。添付はこの PC のファイルなので渡さない。準備の鍵も要らない（他の PC が自分で準備する）。
       const body = lc.buildPeer(seed ? [prompt.trim(), seed.quote].filter(Boolean).join('\n\n') : prompt.trim());
       if (body) emit({ type: 'session.new.submitPeer', body });
       return;
     }
     const { params, place } = lc.build();
     // 添付は、本文の後にパスを足して渡す。起動の API は変えない（promptComposerModel.ts の composePrompt）。
-    // 添付の置き場を claude に渡す --add-dir はサーバが足すので、ここでは addDirs に混ぜない。
+    // 添付の保存先を claude に渡す --add-dir はサーバが足すので、ここでは addDirs に混ぜない。
     // 埋めて開いたときは、依頼の文の後にエラーの引用を足す。
     const text = composePrompt(seed ? [prompt.trim(), seed.quote].filter(Boolean).join('\n\n') : prompt, attachments);
     if (text) params.prompt = text;
@@ -199,7 +199,7 @@ export function NewSessionDialog(props: NewSessionProps) {
         </button>
       </>}
     >
-      {/* 欄は箱（枠と道具の段）を持つので、label は欄の外に置く。見える文字の代わりは案内（placeholder）が言う。 */}
+      {/* 欄は箱（枠とツールの段）を持つので、label は欄の外に置く。見える文字の代わりは案内（placeholder）が言う。 */}
       <div className="field">
         <label className="sr-only" htmlFor={PROMPT_ID}>{t('newSession.prompt.label')}</label>
         <PromptComposer id={PROMPT_ID} remote={peer !== null} hero placeholder={t(peer !== null ? 'newSession.prompt.placeholderPeer' : 'newSession.prompt.placeholder')} value={prompt} onChange={setPrompt} projectId={lc.assistProject} attachments={attachments} onAttachmentsChange={changeAttachments} onPendingChange={setUploading} {...(seed ? { quote: seed.quote, quoteTone: seed.tone } : {})} band={forkSeed && <ForkOrigin open={forking} name={forkSeed.name} last={forkSeed.last} />} />
@@ -224,7 +224,7 @@ export function NewSessionDialog(props: NewSessionProps) {
 
 /**
  * Worker が古い PC を選んだ時点で、起動を押す前に出す断りのバナー。文は MCP の断り（mcp.device.workerOutdated）と同じで、
- * 「エージェントで調査…」を添える。選び直すと畳んで消え、出るときは growIn で伸びて入る。
+ * 「エージェントで調査…」を添える。選び直すと折りたたんで消え、出るときは growIn で伸びて入る。
  */
 function WorkerOutdatedBand(props: { open: boolean; compat: number | null }) {
   const t = useT();
@@ -246,7 +246,7 @@ function WorkerOutdatedBand(props: { open: boolean; compat: number | null }) {
 }
 
 /**
- * 続きからの、元の会話のカード（名前と直近の発言）。入力欄の上に伸びて入り、新規に戻すと畳んで出る。
+ * 続きからの、元の会話のカード（名前と直近の発言）。入力欄の上に伸びて入り、新規に戻すと折りたたんで出る。
  * 開いた直後は動かさず、切り替えたときだけ動かす。
  */
 function ForkOrigin(props: { open: boolean; name: string; last: string | null }) {

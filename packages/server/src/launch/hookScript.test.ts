@@ -8,9 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ensureHookScript, HOOK_SCRIPT_NAME } from './hookScript.ts';
 
 /**
- * hook の台本（hangar-hook.mjs）を、本物の node で走らせて確かめる。
- * claude はこの台本を shell を通さずに起こし（exec の形）、標準入力に hook の入力を流す。
- * 台本は MCP の設定ファイルから宛先と鍵を読んで、入力をそのままサーバへ送る。
+ * hook のスクリプト（hangar-hook.mjs）を、本物の node で走らせて確かめる。
+ * claude はこのスクリプトを shell を通さずに起動し（exec の形）、標準入力に hook の入力を流す。
+ * スクリプトは MCP の設定ファイルから宛先と鍵を読んで、入力をそのままサーバへ送る。
  * hangar が止まっていても、claude の画面を汚さないよう、何も言わずに 0 で抜ける。
  */
 let home: string;

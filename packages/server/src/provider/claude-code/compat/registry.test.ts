@@ -30,7 +30,7 @@ describe('registryDrifts', () => {
 });
 
 describe('registryRef', () => {
-  // 2.1.300 の ListAgents が出した [ref] と、そのセッションの登録の messagingSocketPath の組（2026-10-15 に手元で確かめた）。
+  // 2.1.300 の ListAgents が出した [ref] と、そのセッションの登録の messagingSocketPath の組（2026-10-15 にローカルで確かめた）。
   it('ソケットのパスから、ListAgents の [ref] と同じ 6 桁を作る', () => {
     expect(registryRef('/tmp/cc-socks/89008.sock')).toBe('7cb314');
     expect(registryRef('/tmp/cc-socks/15338.sock')).toBe('11e520');

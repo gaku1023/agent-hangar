@@ -5,19 +5,19 @@ import { needsShell } from '../../../platform/exec.ts';
 import { spawnRun, type ProcRun } from '../../../platform/proc.ts';
 
 /**
- * `opencode serve` を 1 本起こし、認証つきの GET が 200 を返すまで待つ。
+ * `opencode serve` を 1 本起動し、認証つきの GET が 200 を返すまで待つ。
  *
  * - 待ち受けは 127.0.0.1 だけにする。
  * - パスワードは起動ごとに 32 バイトの乱数を作り、環境変数 `OPENCODE_SERVER_PASSWORD` で渡す。
  *   argv に載せると `ps` で誰からも読めるので載せない。DB とログにも書かない（持つのはメモリだけ）。
  * - ポートは空きを取って渡し、取ってから渡すまでの間に塞がれて落ちたら取り直す。
- * - 作業フォルダ（spawn の cwd）は会話のフォルダにする。opencode 2.1.4 は場所の無い要求（TUI の一部の要求など）を serve の作業フォルダに寄せ、
- *   そこで初めて見る場所なら設定を読み、MCP をつなぎ、見張りを始める。hangar の作業フォルダ（Windows のタスクスケジューラから起こすと system32）を継ぐと、
- *   会話と関わりの無い場所をもう 1 つ起こすことになる。
- * - macOS と Linux は、プロセスのまとまりの頭として起こす（detached）。止めるときは、serve が起こした子（LSP など）ごとまとまりに信号を送る。
- * - Windows は detached にせず、windowsHide で起こす。標準入出力を 1 つも継がないので、libuv はこれを `CREATE_NO_WINDOW` にし、
- *   serve は見えないコンソールを持つ。serve の上で動く道具（シェル、git など）はそのコンソールを継ぐので、黒いウィンドウを開かない。
- *   detached（`DETACHED_PROCESS`）にするとコンソールが無くなり、道具を起こすたびに新しいウィンドウが開く。
+ * - 作業フォルダ（spawn の cwd）は会話のフォルダにする。opencode 2.1.4 は場所の無い要求（TUI の一部の要求など）を serve の作業フォルダにとみなし、
+ *   そこで初めて見る場所なら設定を読み、MCP をつなぎ、監視を始める。hangar の作業フォルダ（Windows のタスクスケジューラから起動すると system32）を継ぐと、
+ *   会話と関わりの無い場所をもう 1 つ起動することになる。
+ * - macOS と Linux は、プロセスのまとまりの頭として起動する（detached）。止めるときは、serve が起動した子（LSP など）ごとまとまりに信号を送る。
+ * - Windows は detached にせず、windowsHide で起動する。標準入出力を 1 つも継がないので、libuv はこれを `CREATE_NO_WINDOW` にし、
+ *   serve は見えないコンソールを持つ。serve の上で動くツール（シェル、git など）はそのコンソールを継ぐので、黒いウィンドウを開かない。
+ *   detached（`DETACHED_PROCESS`）にするとコンソールが無くなり、ツールを起動するたびに新しいウィンドウが開く。
  *   止めるときは taskkill でプロセスの木ごと止める（killGroup）。Windows にはまとまりへの信号が無いからである。
  */
 
@@ -46,7 +46,7 @@ export function authHeader(password: string): string {
   return `Basic ${Buffer.from(`${SERVE_USERNAME}:${password}`).toString('base64')}`;
 }
 
-/** 場所を指す header の名前。opencode 2.1.4 は `location[directory]` の問いが無ければこれを読み、それも無ければ serve の作業フォルダに寄せる。 */
+/** 場所を指す header の名前。opencode 2.1.4 は `location[directory]` の問いが無ければこれを読み、それも無ければ serve の作業フォルダにとみなす。 */
 const DIRECTORY_HEADER = 'x-opencode-directory';
 
 /**
@@ -77,7 +77,7 @@ const treeKillRun = spawnRun(10_000);
  * macOS と Linux はプロセスのまとまりへ信号を送り、まとまりに送れなければ（まとまりの頭でない）プロセスだけに送る。
  * Windows には SIGTERM もまとまりへの信号も無いので、信号に依らず `taskkill /T /F` で木ごと強制で止める。
  * 穏やかに止める段は、信号の前の interrupt（API）が受け持つ。
- * pid が正の整数でなければ何もしない。0 や負の数を process.kill に渡すと、hangar 自身のまとまりに信号が届くからである。
+ * pid が正の整数でなければ何もしない。0 や負の数を process.kill に渡すと、hangar 自身のまとまりに信号が到達するからである。
  */
 export function killGroup(pid: number, signal: NodeJS.Signals, platform: NodeJS.Platform = process.platform, run: ProcRun = treeKillRun): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -101,8 +101,8 @@ export function killGroup(pid: number, signal: NodeJS.Signals, platform: NodeJS.
 }
 
 /**
- * 子として持っていないプロセス（画面の中の serve、引き継いだ serve）の終わりを、間をおいて生死を見て拾う。
- * 見張りの間はサーバの終わりを引き止めない（unref）。
+ * 子として持っていないプロセス（画面の中の serve、引き継いだ serve）の終わりを、間をおいて生死を見て検知する。
+ * 監視の間はサーバの終わりを引き止めない（unref）。
  */
 export function watchExit(pid: number, everyMs = 1000, alive: (pid: number) => boolean = isProcessAlive): Promise<void> {
   return new Promise((resolve) => {
@@ -130,13 +130,13 @@ export type ServeProcess = {
   password: string;
   /** serve の作業フォルダ（会話のフォルダ）。渡されなければ null（hangar の作業フォルダを継いだ）。 */
   directory: string | null;
-  /** 起こした時刻（エポックのミリ秒）。残った serve の掃除で、pid の使い回しを見分けるのに使う。 */
+  /** 起動した時刻（エポックのミリ秒）。残った serve の掃除で、pid の使い回しを見分けるのに使う。 */
   startedAt: number;
-  /** hangar が直に起こした子。tmux（Windows は psmux）の画面の中で起こした serve と、前の hangar から引き継いだ serve には無い。 */
+  /** hangar が直に起動した子。tmux（Windows は psmux）の画面の中で起動した serve と、前の hangar から引き継いだ serve には無い。 */
   child?: ChildProcess;
-  /** serve を包んで動かしている画面の名前（pane.ts）。直に起こした serve には無い。 */
+  /** serve を包んで動かしている画面の名前（pane.ts）。直に起動した serve には無い。 */
   pane?: string;
-  /** 合言葉の元（manager.ts の ServeSecrets）。これがある serve は、hangar を起こし直した後も合言葉を作り直してつなぎ直せる。 */
+  /** 合言葉の元（manager.ts の ServeSecrets）。これがある serve は、hangar を再起動た後も合言葉を作り直してつなぎ直せる。 */
   nonce?: string;
   /** プロセスが終わると解決する。 */
   exited: Promise<void>;
@@ -163,7 +163,7 @@ const PORT_IN_USE = /EADDRINUSE|address already in use|Is port \d+ in use/i;
 /** 失敗の理由を読むために持つ出力の末尾の長さ。 */
 const TAIL_BYTES = 8192;
 
-/** serve を起こし、応答するまで待つ。ポートが塞がっていたら取り直す。ほかの失敗は ServeStartError で投げる。 */
+/** serve を起動し、応答するまで待つ。ポートが塞がっていたら取り直す。ほかの失敗は ServeStartError で投げる。 */
 export async function startServe(o: StartServeOptions): Promise<ServeProcess> {
   const password = o.password ?? newServePassword();
   const attempts = o.portAttempts ?? 5;
@@ -181,7 +181,7 @@ export async function startServe(o: StartServeOptions): Promise<ServeProcess> {
 async function launchOnce(o: StartServeOptions, port: number, password: string): Promise<ServeProcess> {
   const url = `http://${SERVE_HOST}:${port}`;
   const startedAt = Date.now();
-  // .cmd と .bat は cmd.exe 越しにしか起こせない。npm の包みは findOpencode が指す先の .exe に読み替えるので、ここに来るのはそれ以外の包みである。
+  // .cmd と .bat は cmd.exe 越しにしか起動できない。npm の包みは findOpencode が指す先の .exe に読み替えるので、ここに来るのはそれ以外の包みである。
   // cmd.exe には引数を引用せずにつないで渡すが、渡すのは決まった語とポートの数だけなので崩れない。場所は空白を含みうるので引用で包む。
   const viaShell = needsShell(o.bin);
   const directory = o.directory ?? null;
@@ -204,7 +204,7 @@ async function launchOnce(o: StartServeOptions, port: number, password: string):
     child.once('exit', () => { gone = true; resolve(); });
     child.once('error', (e) => {
       spawnError = e;
-      // 起こせなかったときは exit が来ないことがある。
+      // 起動できなかったときは exit が来ないことがある。
       if (child.pid === undefined) { gone = true; resolve(); }
     });
   });

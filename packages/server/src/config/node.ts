@@ -14,7 +14,7 @@ export type { NodeBuild, NodeNeed };
 export type NodeCheck = {
   /** 同梱のサーバが要る Node。 */
   need(): NodeNeed;
-  /** 候補を起こして版、Node-API の版、アーキを訊く。Node として答えなければ null。 */
+  /** 候補を起動して版、Node-API の版、アーキを訊く。Node として答えなければ null。 */
   probe(file: string): Promise<NodeBuild | null>;
   /** 合うかを決める OS。既定はこの機械の OS で、試験が差し替える（Windows でだけ使えない版がある。nodeRule.ts の isUnstableNodeOnWindows）。 */
   platform?: NodeJS.Platform;
@@ -42,7 +42,7 @@ function bundledManifestFile(): string {
   return fileURLToPath(new URL('./manifest.json', import.meta.url));
 }
 
-/** 候補を起こして版とアーキを訊く。時間を区切り、出力は上限つきで読む。 */
+/** 候補を起動して版とアーキを訊く。時間を区切り、出力は上限つきで読む。 */
 export function probeNodeBuild(file: string, timeoutMs: number = PROBE_TIMEOUT_MS): Promise<NodeBuild | null> {
   return new Promise((resolve) => {
     execFile(file, ['-p', NODE_PROBE_EXPR], { timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 64 * 1024, windowsHide: true }, (err, stdout) => {
@@ -54,7 +54,7 @@ export function probeNodeBuild(file: string, timeoutMs: number = PROBE_TIMEOUT_M
 /**
  * 既定の確かめ。要る Node は同梱の manifest.json のもので、無ければ（ソースから動かしているとき）同じ規則の既定の値（nodeRule.ts）と、サーバを動かしている Node のアーキである。
  * ソースから動かすときのネイティブモジュールは、その Node に合わせて入っている。
- * 答えは、パスと更新時刻と大きさを鍵に覚え、同じファイルを起こし直さない。
+ * 答えは、パスと更新時刻と大きさを鍵に覚え、同じファイルを起動し直さない。
  */
 export function createNodeCheck(o: { manifestFile?: string; timeoutMs?: number; platform?: NodeJS.Platform } = {}): NodeCheck {
   const manifestFile = o.manifestFile ?? bundledManifestFile();
@@ -76,9 +76,9 @@ export function createNodeCheck(o: { manifestFile?: string; timeoutMs?: number; 
 }
 
 /**
- * Rust 側がそのまま起こせるフルパスか。
+ * Rust 側がそのまま起動できるフルパスか。
  * macOS と Linux は / で始まるもの、Windows はドライブから始まるもの（C:\）か UNC のもの（\\server\share）。
- * 名前だけや相対のパスは、起こす側の作業ディレクトリや PATH で指す先が変わる。
+ * 名前だけや相対のパスは、起動する側の作業ディレクトリや PATH で指す先が変わる。
  */
 export function isFullPath(p: string, platform: NodeJS.Platform = process.platform): boolean {
   return platform === 'win32' ? /^([a-zA-Z]:[\\/]|[\\/]{2})/.test(p) : p.startsWith('/');

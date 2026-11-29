@@ -8,8 +8,8 @@ import { fingerprintOfPublicKey } from '../config/deviceStatus.ts';
  *
  * 利用者の ~/.ssh/config は読む（-F none も IdentityFile の指定も使わない）。
  * ホスト鍵だけは hangar 専用の known_hosts で照合し、全体の known_hosts は空にする。
- * ssh の -o の組と、相手の PC で動かすコマンドの引用（PowerShell と POSIX）がここにある。
- * どの argv にも kill-server は入れない。相手の tmux・psmux のサーバには hangar 本体も載っているため。
+ * ssh の -o の組と、接続先の PC で動かすコマンドの引用（PowerShell と POSIX）がここにある。
+ * どの argv にも kill-server は入れない。接続先の tmux・psmux のサーバには hangar 本体も載っているため。
  */
 
 export type RemoteShellKind = 'posix' | 'powershell' | 'pwsh' | 'cmd';
@@ -90,7 +90,7 @@ export interface SshTarget {
   platform: NodeJS.Platform;
 }
 
-/** 相手で動かすものの指定。tabId は hangar-ssh-<tabId> のセッション名になる。 */
+/** 接続先で動かすものの指定。tabId は hangar-ssh-<tabId> のセッション名になる。 */
 export interface RemoteSpec {
   shell: RemoteShellKind;
   mux: RemoteMux | null;
@@ -156,13 +156,13 @@ function sshArgv(tty: '-tt' | '-T', t: SshTarget, command: string): string[] {
   ];
 }
 
-/** 相手で mux を動かす 1 本のコマンド。args の字は引用済みのものを渡す。target は呼び出し側が引用の要る形にする。 */
+/** 接続先で mux を動かす 1 本のコマンド。args の字は引用済みのものを渡す。target は呼び出し側が引用の要る形にする。 */
 function muxLine(spec: RemoteSpec, args: string): string {
   if (isWindowsShell(spec.shell)) return `& ${pq(spec.mux?.path ?? 'psmux')} -L hangar ${args}`;
   return `${q(spec.mux?.path ?? 'tmux')} -L hangar ${args}`;
 }
 
-/** 相手の既定のシェルが解釈する形に包む。POSIX で mux の絶対パスが無いときは、ログインシェルを通して PATH を得る。 */
+/** 接続先の既定のシェルが解釈する形に包む。POSIX で mux の絶対パスが無いときは、ログインシェルを通して PATH を得る。 */
 function wrap(spec: RemoteSpec, script: string): string {
   if (spec.shell === 'cmd') return `powershell -NoProfile -Command "${script}"`;
   if (spec.shell === 'posix' && !spec.mux) return `exec "$SHELL" -l -c ${q(script)}`;
@@ -173,7 +173,7 @@ const nameOf = (spec: RemoteSpec): string => remoteSessionName(spec.tabId);
 /** target は =名前（完全一致）。zsh が =word を展開するので、POSIX では引用する。 */
 const targetOf = (spec: RemoteSpec): string => (isWindowsShell(spec.shell) ? `=${nameOf(spec)}` : q(`=${nameOf(spec)}`));
 
-/** 本番：tty を取り、相手の mux のセッションに入る（無ければ作る）。 */
+/** 本番：tty を取り、接続先の mux のセッションに入る（無ければ作る）。 */
 export function shellArgv(t: SshTarget, spec: RemoteSpec): string[] {
   checkSpec(spec);
   const cwdArg = isWindowsShell(spec.shell) ? pq(spec.cwd) : q(spec.cwd);

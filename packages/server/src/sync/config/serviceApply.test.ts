@@ -42,7 +42,7 @@ function arrive(home: string, items: In[], meta: { os?: 'darwin' | 'win32' | 'li
 }
 
 describe('保留の理由（フックとプラグイン）', () => {
-  it('OS が違うため書かない statusLine は、手元と食い違っても競合に数えず、競合の一覧にも出さない', () => {
+  it('OS が違うため書かない statusLine は、ローカルと食い違っても競合に数えず、競合の一覧にも出さない', () => {
     const { svc, home } = make({ switches: { 'claude-hooks': true } });
     fs.writeFileSync(path.join(tmp, 'claude', 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: 'echo mac' } }));
     arrive(home, [

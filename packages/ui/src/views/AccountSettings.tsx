@@ -40,8 +40,8 @@ function stateParts(t: Translate, a: AccountView): { main: string; hint: string 
 }
 
 /**
- * 行の下の注意の 1 行。入るときは高さを 0 から伸ばし（growIn）、直って消えるときは畳む（collapseOut）。
- * 畳む間は、消える前の文を出し続ける。畳む間は読み上げから外す。
+ * 行の下の注意の 1 行。入るときは高さを 0 から伸ばし（growIn）、直って消えるときは折りたたむ（collapseOut）。
+ * 折りたたむ間は、消える前の文を出し続ける。折りたたむ間は読み上げから外す。
  */
 function ProblemNote(props: { text: string | null }) {
   const last = useRef(props.text);
@@ -113,7 +113,7 @@ function ColorBand(props: { account: AccountView; agent: Agent; colors: string[]
 /** Codex の一覧のとき、各操作に付ける印。Claude Code では空。 */
 type Agent = { agent?: 'codex' };
 
-/** アカウント 1 行。色の点、名前（とラベル）、置き場、状態、右端の操作。 */
+/** アカウント 1 行。色の点、名前（とラベル）、保存先、状態、右端の操作。 */
 function AccountRow(props: { account: AccountView; agent: Agent; colors: string[] }) {
   const emit = useEmit();
   const t = useT();

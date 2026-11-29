@@ -23,7 +23,7 @@ const BELL_HANDSHAKE_MS = 30_000;
 const MAX_ASK_ID = 128;
 /** 断られたら張り直さず、つなぎ先が変わるまで止める応答（トークンが通らない、PC でない）。 */
 const STOP_STATUSES: ReadonlySet<number> = new Set([401, 403]);
-/** 呼び鈴を持たない Worker の応答（束縛が無い 503、口が無い 404、WebSocket として受けない 426）。すぐ連打せず、待ちを上限にする。 */
+/** 常時接続を持たない Worker の応答（束縛が無い 503、口が無い 404、WebSocket として受けない 426）。すぐ連打せず、待ちを上限にする。 */
 const SLOW_STATUSES: ReadonlySet<number> = new Set([404, 426, 503]);
 /** Durable Object が、同じ PC の新しいつながりに替えたときの閉じる符号（packages/cloud/src/bellWire.ts の REPLACED_CLOSE_CODE）。 */
 const REPLACED_CLOSE_CODE = 4000;
@@ -44,24 +44,24 @@ export type MobileBellDeps = {
   target: () => BellTarget | null;
   /** `{t:'launch'}` を受けた。起動の依頼が置かれたので、今の pull の道で受け取る（engine.pullNow）。 */
   onLaunch: () => void;
-  /** `{t:'peer', kind, id}` を受けた。PC どうしの頼みの知らせで、kind は launch（頼みが来た）、answer（答えが来た）、result（結果が来た）。種類ごとの取得は呼ぶ側が分ける。無ければ捨てる（30 秒の取得が拾う）。 */
+  /** `{t:'peer', kind, id}` を受けた。PC どうしの頼みの知らせで、kind は launch（頼みが来た）、answer（答えが来た）、result（結果が来た）。種類ごとの取得は呼ぶ側が分ける。無ければ捨てる（30 秒の取得が受け取る）。 */
   onPeer?: (kind: Exclude<PeerBellKind, 'event'>, id: string) => void;
   /**
-   * `{t:'peer', kind:'event', id}` を受けた（外のできごとの受け箱に荷物が届いた、#563、版 12 の Worker から）。
+   * `{t:'peer', kind:'event', id}` を受けた（外のできごとの受け箱に荷物が到着した、#563、版 12 の Worker から）。
    * id は受け箱の ID なので、渡さない。
    * 取りに行くのは呼ぶ側（event/puller.ts）で、どの受け箱かは問わず全部を取る。
-   * 無ければ捨てる（起動のときの取得が拾う）。
+   * 無ければ捨てる（起動のときの取得が受け取る）。
    */
   onEvent?: () => void;
   /**
    * `{t:'changes'}` を受けた（同じクラウドの別の PC が、run の出入りか新しい会話を push した）。
-   * 呼ぶ側は今の pull を早める（engine.pullNow）。無ければ捨てる（30 秒の pull が拾う）。
+   * 呼ぶ側は今の pull を早める（engine.pullNow）。無ければ捨てる（30 秒の pull が受け取る）。
    * 古い端末はこの種類を知らず、読み捨てるだけである（互換の版は上げない）。
    */
   onChanges?: () => void;
   /**
-   * 呼び鈴がつながった（張り直しも含む）。
-   * つながっていなかった間に届いた荷物を取りに行くのに使う。
+   * 常時接続がつながった（張り直しも含む）。
+   * つながっていなかった間に到着した荷物を取りに行くのに使う。
    */
   onOpen?: () => void;
   /** `{t:'ask', id, sealed, epoch}` を受けた。epoch は封じたスマホ用の鍵の世代。封じた答えを返す。開けないものは null で、答えない。 */
@@ -96,15 +96,15 @@ function describe(e: unknown): string {
 }
 
 /**
- * Worker の呼び鈴（GET /m/bell の WebSocket、Durable Object の HangarBell）に張りっぱなしにする PC の側。
+ * Worker の常時接続（GET /m/bell の WebSocket、Durable Object の HangarBell）に張りっぱなしにする PC の側。
  *
  * つなぐかどうかは check のたびに target を読んで決める。
  * target が null になれば閉じて張り直さない。target が変われば（cloud.json の差し替え、トークンの読み直し）古いのを閉じて新しい先へつなぐ。
  * つながっている間は BELL_PING_MS ごとに文字列の ping を送り、BELL_PONG_TIMEOUT_MS のあいだ何も来なければ切って張り直す。
- * 切れたら BELL_RETRY_MIN_MS から倍々で BELL_RETRY_MAX_MS まで待って張り直す。文面が 1 通でも届いたら待ちを最初の長さに戻す。
- * 呼び鈴を持たない Worker の応答（404、426、503）と、同じ PC の新しいつながりに替えられた閉じ方（4000）では、すぐ連打せず待ちを BELL_RETRY_MAX_MS にする。
+ * 切れたら BELL_RETRY_MIN_MS から倍々で BELL_RETRY_MAX_MS まで待って張り直す。文面が 1 通でも到着したら待ちを最初の長さに戻す。
+ * 常時接続を持たない Worker の応答（404、426、503）と、同じ PC の新しいつながりに替えられた閉じ方（4000）では、すぐ連打せず待ちを BELL_RETRY_MAX_MS にする。
  * 401 と 403 で断られたら張り直さず、つなぎ先（宛先かトークン）が変わるまで止める。
- * 呼び鈴が無い Worker や、つながらない PC でも、起動の依頼は今までどおり 30 秒の pull で届く。呼び鈴は速くするだけである。
+ * 常時接続が無い Worker や、つながらない PC でも、起動の依頼は今までどおり 30 秒の pull で到着する。常時接続は速くするだけである。
  * どの道も投げない。
  */
 export class MobileBell {
@@ -180,7 +180,7 @@ export class MobileBell {
       return;
     }
     this.sock = s;
-    /** 手合わせで断られた応答の番号。error は close より先に届く。 */
+    /** 手合わせで断られた応答の番号。error は close より先に到着する。 */
     let refused: number | null = null;
     s.on('error', (e) => {
       if (this.sock !== s) return;
@@ -198,7 +198,7 @@ export class MobileBell {
     });
     s.on('message', (data, isBinary) => {
       if (this.sock !== s) return;
-      // 何か届けば生きている。待ちの長さも最初に戻す。
+      // 何か到着すれば生きている。待ちの長さも最初に戻す。
       this.armWatchdog(s);
       this.backoff = BELL_RETRY_MIN_MS;
       if (isBinary) return;
@@ -313,7 +313,7 @@ export class MobileBell {
     this.ping = this.watchdog = null;
   }
 
-  /** 今のつながりを外す。外した後に届く出来事は無視する（this.sock と比べる）。 */
+  /** 今のつながりを外す。外した後に到着する出来事は無視する（this.sock と比べる）。 */
   private drop(): void {
     const s = this.sock;
     this.sock = null;

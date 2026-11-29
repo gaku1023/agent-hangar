@@ -6,7 +6,7 @@ import { targetArg } from './scheduleTools.ts';
 import { requireSession, sessionIdOf, ToolError, type ToolContext, type ToolDeps } from './tools.ts';
 
 /**
- * 外のできごとの MCP の道具（#563）。
+ * 外のできごとの MCP のツール（#563）。
  * どちらも下書きを置くだけで、承認するまで何も動かない。
  * 承認は画面の道（http/routes/events.ts の PATCH）だけが受ける。
  * 承認のときに初めて、受け箱と GitHub の webhook ができる。
@@ -42,7 +42,7 @@ export function claimPrTool(deps: ToolDeps, ctx: ToolContext, args: Record<strin
 
 /**
  * 動きを組む。
- * 起こす（wake）は、Paused の提案に添える wake_on からだけ作る。
+ * 復帰させる（wake）は、Paused の提案に添える wake_on からだけ作る。
  */
 function actionOf(deps: ToolDeps, ctx: ToolContext, v: unknown, source: EventSource): EventAction {
   const o = (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {}) as Record<string, unknown>;

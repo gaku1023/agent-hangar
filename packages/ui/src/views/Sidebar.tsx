@@ -29,8 +29,8 @@ const NAV_ICON: Record<string, IconName> = { home: 'home', projects: 'projects',
 
 /**
  * 項目に添える入力待ちの数。
- * 開いたサイドバーでは項目の右端の錠剤、畳んだサイドバーではアイコンの右上の丸になる（base.css の .nav-count）。
- * 数は入力待ちに未読の合計を足したもので、0 から増えたら伸びて出て、増えたら跳ね、0 に戻ったら畳んで消える（CountBubble）。
+ * 開いたサイドバーでは項目の右端の錠剤、折りたたんだサイドバーではアイコンの右上の丸になる（base.css の .nav-count）。
+ * 数は入力待ちに未読の合計を足したもので、0 から増えたら伸びて出て、増えたら跳ね、0 に戻ったら折りたたんで消える（CountBubble）。
  * 見えるのは数字だけなので、読み上げには何の数かを添える。
  */
 function NavCount(props: { n: number; waiting?: number; unread?: number }) {
@@ -44,7 +44,7 @@ function NavCount(props: { n: number; waiting?: number; unread?: number }) {
 
 /**
  * 予定の下の「統括」の行。押すと統括のパネルを開閉する（右下の丸と同じ動き）。
- * 右に統括の状態の丸（色はパネルの丸と同じ tone）と、判断待ちと未読の数のバッジ。畳んだサイドバーではアイコンだけになる（base.css）。
+ * 右に統括の状態の丸（色はパネルの丸と同じ tone）と、判断待ちと未読の数のバッジ。折りたたんだサイドバーではアイコンだけになる（base.css）。
  */
 function OrchestratorNavRow(props: { orch: OrchestratorNavProps }) {
   const { orch } = props;
@@ -112,7 +112,7 @@ type Press = { id: string; pointer: number; x: number; y: number; active: boolea
  * 並べ替えの途中の形（5A）。位置の添字は持たず、行の id で持つ。途中で一覧の行が増えたり消えたりしても、指す行を取り違えないためである。
  * held はポインタに付いている間で、from0 は掴んだときの位置、pointerDy は押した点からのポインタの縦のずれである。
  * settle は離して空いた位置へ収まる間（取り消しなら元の位置へ戻る間）で、target の行の前（before）か後ろへ入る。target が null なら元の位置へ戻る。
- * pitch は行の間隔（開いたサイドバー 30px、畳んだサイドバー 26px）。
+ * pitch は行の間隔（開いたサイドバー 30px、折りたたんだサイドバー 26px）。
  */
 type Sort =
   | { phase: 'held'; id: string; from0: number; pointerDy: number; pitch: number }
@@ -154,7 +154,7 @@ function shiftOf(a: SortAt, j: number): number {
  * 「実行中」の 1 つのグループの行の一覧。並べ替えはこの一覧の中だけで行い、sidebar.order にはこのグループの行の並びを渡す（覚えた並びの、その行の位置だけが入れ替わる）。
  * 行を押すとそのセッションへ移る。行を掴んで上下に動かすと並べ替えられ、並びは端末が覚える（sidebar.order）。
  * 掴んで動かすのは、HTML のドラッグ（draggable と dragover と drop）ではなく、ポインタのイベントで作る。
- * デスクトップのアプリ（Tauri）は、Finder からファイルを落とすためにウィンドウのドラッグを Rust 側で受けており、ウィンドウの中のドラッグでも dragover と drop が画面へ届かないからである。
+ * デスクトップのアプリ（Tauri）は、Finder からファイルを落とすためにウィンドウのドラッグを Rust 側で受けており、ウィンドウの中のドラッグでも dragover と drop が画面へ到達しないからである。
  * 押してから DRAG_SLOP を越えて動いたら並べ替えに入り、離したあとの click では行を開かない。
  * 並べ替えの間は、掴んだ行が浮いてポインタに付き（data-lift）、ほかの行は入る場所に合わせて滑ってよける（5A、base.css）。
  * 離すと空いた位置へ収まってから並びを確定する。Esc とポインタの取り消しでは、同じ動きで元の位置へ戻る。
@@ -162,7 +162,7 @@ function shiftOf(a: SortAt, j: number): number {
  * 並べ替えの間は、⌥↑↓、.、右クリックを受けない。
  * キーボードでは、行に焦点があるときに ⌥↑ と ⌥↓ で 1 つずつ動かす。
  * 動かすのは行だけで、グループの見出しは動かない。並べ替えの途中の形は、ここだけで持つ。グループを動かしている間（blocked）は行を掴まない。
- * 畳んだサイドバーでは点だけを縦に並べ、名前は title に持つ（base.css）。
+ * 折りたたんだサイドバーでは点だけを縦に並べ、名前は title に持つ（base.css）。
  * 行を右クリックするか、行に焦点があるときに . を押すと、その行のセッションのメニュー（1A）を出す。中身は一覧の行の「⋯」と同じである（views/sessionMenu.tsx）。
  * メニューそのものは節（LiveSection）が 1 つだけ持ち、開いている行には印（data-menu）を付けて、どの行のものかを見せる。
  */
@@ -171,7 +171,7 @@ const faceOf = (li: HTMLElement) => (li.firstElementChild as HTMLElement | null)
 /** ピン留めで行が移る描画では、出入りの動きを止めて最後の形にする（pinSlide.ts が全体を滑らせる）。 */
 const leaveNow = (el: HTMLElement) => { el.style.display = 'none'; return Promise.resolve(); };
 const ROW_MOTION = { enter: (li: HTMLElement) => { if (!pinFlight.instant) hangIn(li, faceOf(li)); }, exit: (li: HTMLElement) => (pinFlight.instant ? leaveNow(li) : hangOut(li, faceOf(li))), flip: false } as const;
-/** 行の出入りの 1 つ分。leaving の行は元の位置に残り、畳んで出てから落ちる。 */
+/** 行の出入りの 1 つ分。leaving の行は元の位置に残り、折りたたんで出てから落ちる。 */
 type MotionSlot = { key: string; ref: (el: HTMLElement | null) => void; leaving: boolean };
 /**
  * 根の行と、起動元の下の子の列のそれぞれで、行の出入り（ROW_MOTION）を付ける。
@@ -193,7 +193,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
   const setMenu = (m: { id: string; at: MenuAnchor }) => props.openMenu(m.id, m.at);
   const baseId = useId();
   const list = useRef<HTMLUListElement>(null);
-  // 押し下げの記録と、並べ替えの途中の形の写し。ポインタのイベントの間で、描き直しを待たずに読むため ref にも持つ。
+  // 押し下げの記録と、並べ替えの途中の形の複製。ポインタのイベントの間で、描き直しを待たずに読むため ref にも持つ。
   const press = useRef<Press | null>(null);
   const sortNow = useRef<Sort | null>(null);
   // 掴んだ行が本体の側（サイドバーの外）にいる間は、並べ替えでなく画面の分割の落とし先を指している（paneDrag）。
@@ -216,7 +216,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
   // いまの行の並びでの位置。描くたびに id から引き直す。
   const rowIds = shapedLive.ids;
   const at = sort ? sortAt(sort, rowIds) : null;
-  // できごとで起こした会話の行は、Active に入るときに 1 度だけ地を光らせる（#563 の E4）。
+  // できごとで起動した会話の行は、Active に入るときに 1 度だけ地を光らせる（#563 の E4）。
   // 光らせたら印を下げる（wakeGlow.seen）。
   // この一覧に行が無い印は、別の一覧が使うので触らない。
   // 印の集まりが変わったときだけ動く。
@@ -246,8 +246,8 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
     if (!holding) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || !press.current?.active) return;
-      // ほかの Esc の受け手（ダイアログの枠、ポップオーバー、Root の overlay.close、後からウィンドウに付いた捕捉）へは届かせない。
-      // 届くと、並べ替えを取り消したのと同じ打鍵で、ダイアログを閉じたり画面を戻したりしてしまう。
+      // ほかの Esc の受け手（ダイアログの枠、ポップオーバー、Root の overlay.close、後からウィンドウに付いた捕捉）へは到達させない。
+      // 到達すると、並べ替えを取り消したのと同じ打鍵で、ダイアログを閉じたり画面を戻したりしてしまう。
       e.preventDefault();
       e.stopImmediatePropagation();
       press.current.cancelled = true;
@@ -308,7 +308,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
       p.active = true;
       // 掴んだ行の外へ出ても動きと離したことを受け取れるよう、ポインタをこの行に捕まえる。
       try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* 捕まえられなくても、行の上にいる間は動く */ }
-      // 行の間隔は、並んだ行の上端の差で測る。開いたサイドバーと畳んだサイドバーで行の高さが違うからである。
+      // 行の間隔は、並んだ行の上端の差で測る。開いたサイドバーと折りたたんだサイドバーで行の高さが違うからである。
       const boxes = [...list.current?.querySelectorAll<HTMLElement>(':scope > li:not([data-leaving]) > .side-live-row') ?? []].map((el) => el.getBoundingClientRect());
       const first = boxes[0];
       const last = boxes[boxes.length - 1];
@@ -376,7 +376,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
       setMenu({ id: r.id, at: { top: box.top, bottom: box.bottom, left: box.left, width: box.width } });
       return;
     }
-    // → で子の列を開き、← で畳む（子を持つ行だけ）。
+    // → で子の列を開き、← で折りたたむ（子を持つ行だけ）。
     if (r.nest && !e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && r.nest.open === (e.key === 'ArrowLeft')) {
       e.preventDefault();
       emit({ type: 'sidebar.fold', key: spawnFoldKey(r.id), open: e.key === 'ArrowRight' });
@@ -457,7 +457,7 @@ const groupGap = (boxes: GroupBox[]) => (boxes.length > 1 ? boxes[1]!.top - boxe
 /**
  * 掴んだグループの縦のずれから、入る位置と浮いたグループのずれを決める。両端の先へは DRAG_OVERSHOOT までしか出さない。収まる間は、入る位置までのずれを返す。
  * 下へ動かすときは掴んだグループの下の端、上へ動かすときは上の端が、相手の真ん中を越えたら、相手を越えたとみなす。
- * 真ん中同士で比べると、行の多い背の高いグループは、端まで動かしても低いグループの真ん中に届かず、下へ動かせなかった（2026-10-24）。
+ * 真ん中同士で比べると、行の多い背の高いグループは、端まで動かしても低いグループの真ん中に到達せず、下へ動かせなかった（2026-10-24）。
  */
 function groupSlot(g: GroupSort): { to: number; dy: number } {
   const { boxes, from } = g;
@@ -490,8 +490,8 @@ function groupShift(g: GroupSort, j: number): number {
 
 /**
  * 「実行中」の節。行をプロジェクトごとのグループに分けて並べる。
- * 見出しを押すとそのグループを畳み、もう一度押すと開く（sidebar.fold）。開き閉じは FoldBox で伸び縮みさせる。
- * 畳んだグループに入力待ちがあれば、見出しに待ちの印を付ける。畳んでも待っていることを見落とさないためである。
+ * 見出しを押すとそのグループを折りたたみ、もう一度押すと開く（sidebar.fold）。開き閉じは FoldBox で伸び縮みさせる。
+ * 折りたたんだグループに入力待ちがあれば、見出しに待ちの印を付ける。折りたたんでも待っていることを見落とさないためである。
  * 見出しを掴んで上下に動かすと、グループごと並べ替えられる。行と同じく浮いてポインタに付き、ほかのグループはその高さ分よける。
  * 見出しに焦点があるときは ⌥↑ と ⌥↓ でグループを 1 つずつ動かす。グループの順は別に持たず、つないだ並びを sidebar.order で覚え直す。
  * 行の並べ替えはグループの中だけで行う（RowList）。行のプロジェクトは並べ替えでは変わらないからである。
@@ -502,7 +502,7 @@ function LiveSection(props: { live: SideLiveProps }) {
   const emit = useEmit();
   const t = useT();
   const baseId = useId();
-  // 開いているメニュー。at は吊るす相手で、右クリックなら押した点、打鍵なら行の矩形。
+  // 開いているメニュー。at は吊るす対象で、右クリックなら押した点、打鍵なら行の矩形。
   const [menu, setMenu] = useState<{ id: string; at: MenuAnchor } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const [gsort, setGsortState] = useState<GroupSort | null>(null);
@@ -522,9 +522,9 @@ function LiveSection(props: { live: SideLiveProps }) {
   const gone = menu !== null && !props.live.rows.some((r) => r.id === menu.id) && !props.live.pins.some((r) => r.id === menu.id);
   useEffect(() => { if (gone) setMenu(null); }, [gone]);
   const { live } = props;
-  // 最後の行が消えたあとも、グループが畳み終わるまでは描く。
+  // 最後の行が消えたあとも、グループが折りたたみ終わるまでは描く。
   const groupMotion = useMotionList(live.groups, (g) => g.key, GROUP_MOTION);
-  // ピンの段。入れ物ごと出入りさせ、最後の行が外れたら畳む。
+  // ピンの段。入れ物ごと出入りさせ、最後の行が外れたら折りたたむ。
   const pinBlock = useMotionList(live.pins.length > 0 ? ['pins'] : [], (k) => k, PIN_BLOCK_MOTION);
   const section = useRef<HTMLElement>(null);
   // 段に出入りした行があれば、描き替わる前の位置を測っておき、描いた後に滑らせる（pinSlide.ts）。描き替えの前に読めるのはここだけである。
@@ -616,7 +616,7 @@ function LiveSection(props: { live: SideLiveProps }) {
     if (!p || e.pointerId !== p.pointer) return;
     gpress.current = null;
     if (!p.active) return;
-    // 離した直後の click で畳まない。click が来なかったときに、次の押し下げまで飲み込みを残さない。
+    // 離した直後の click で折りたたまない。click が来なかったときに、次の押し下げまで飲み込みを残さない。
     gswallow.current = true;
     setTimeout(() => { gswallow.current = false; }, 0);
     gsettle(false);
@@ -701,7 +701,7 @@ function HistoryButtons(props: { back: boolean; forward: boolean }) {
 
 /**
  * サイドバー。上から「ホーム」「プロジェクト」の 2 項目、「実行中」の節、下端の「設定」の順に置く（設計書 2.1）。
- * 設定は foot で受け取り、残りの高さの底に寄せる。
+ * 設定は foot で受け取り、残りの高さの底に揃える。
  */
 export function Sidebar(props: { nav: NavItem[]; foot: NavItem[]; collapsed: boolean; live: SideLiveProps; orch?: OrchestratorNavProps | null; history?: { back: boolean; forward: boolean } }) {
   const emit = useEmit();
@@ -715,7 +715,7 @@ export function Sidebar(props: { nav: NavItem[]; foot: NavItem[]; collapsed: boo
   const [first, ...rest] = props.nav;
   return (
     <nav id="sidebar" className="sidebar" aria-label={t('sidebar.nav.label')}>
-      {/* ロゴはヘッダへ移した。開閉のボタンは、開いたサイドバーでは最初の項目（ホーム）の行の右端に、畳んだサイドバーではサイドバーの一番上に置く（base.css の .nav-row）。開閉の間は、その 2 か所を滑って移る。
+      {/* ロゴはヘッダへ移した。開閉のボタンは、開いたサイドバーでは最初の項目（ホーム）の行の右端に、折りたたんだサイドバーではサイドバーの一番上に置く（base.css の .nav-row）。開閉の間は、その 2 か所を滑って移る。
           2 つの形は CSS だけで作り、DOM の組み立ては変えない。開閉の動きは、開閉の印だけを一瞬戻して前の形を測るからである（sidebarMotion.ts）。 */}
       <div className="nav-row">{first && item(first)}<HistoryButtons back={props.history?.back ?? false} forward={props.history?.forward ?? false} />{toggle}</div>
       {rest.map(item)}

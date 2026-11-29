@@ -4,7 +4,7 @@ import { authMiddleware, requireKind } from './auth.ts';
 import type { Env, Vars } from './env.ts';
 
 /**
- * スマホの画像の置き場（互換の版 8）。mobile.ts が `/m/blobs` に載せる。
+ * スマホの画像の保存先（互換の版 8）。mobile.ts が `/m/blobs` に載せる。
  *
  * 画像はスマホが封をしたバイト列のまま R2 の `mobile/<スマホの ID>/<依頼の ID>/<番号>` に置く。Worker は中身を読まない。
  * 今の `files` の口（validKey）は変えない。`mobile/` の鍵はその口からは読めも書けもしない。

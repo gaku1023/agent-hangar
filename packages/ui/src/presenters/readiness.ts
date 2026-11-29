@@ -14,7 +14,7 @@ export type VerifyLine = { ok: boolean; soft: boolean; text: string; note: strin
 
 export type ToolKey = 'tmux' | 'claude' | 'node' | 'git';
 
-/** tmux の役を担う道具の入れ方。Windows は psmux を入れる。 */
+/** tmux の役を担うツールの入れ方。Windows は psmux を入れる。 */
 export function muxInstallCommand(platform: string): string {
   return platform === 'win32' ? 'winget install marlocarlo.psmux' : 'brew install tmux';
 }
@@ -22,7 +22,7 @@ export function muxInstallCommand(platform: string): string {
 // 画面を開いている PC の OS は、キーの表と同じ 1 つの判定（keys.ts）から読む。
 export { clientPlatform };
 
-/** tmux の役を担う道具の名前。Windows は psmux で、ほかは tmux である。 */
+/** tmux の役を担うツールの名前。Windows は psmux で、ほかは tmux である。 */
 export function muxName(platform: string): string {
   return platform === 'win32' ? 'psmux' : 'tmux';
 }
@@ -38,7 +38,7 @@ export type MuxStatus = {
   outdated: { min: string; command: string } | null;
 };
 
-/** 準備の確かめと再確認の進みから、psmux（tmux）の状態を作る。準備の確かめが届く前は null。 */
+/** 準備の確かめと再確認の進みから、psmux（tmux）の状態を作る。準備の確かめが到着する前は null。 */
 export function presentMux(r: ReadinessDto | null, check: MuxCheck, platform: string = clientPlatform()): MuxStatus | null {
   if (r === null) return null;
   const c = r.tools.tmux;
@@ -196,7 +196,7 @@ export function readinessComplete(r: ReadinessDto): boolean {
   return checksOf(r).every((c) => c.ok);
 }
 
-/** バナーの群 1 つと、バナーの右端の注記。注記は始めるのに要る道具が足りないときだけ持つ。 */
+/** バナーの群 1 つと、バナーの右端の注記。注記は始めるのに要るツールが足りないときだけ持つ。 */
 export type ReadinessBand = { group: BandGroup; note: string | null };
 
 /** 名前を並べる。最後の 2 つは「と」でつなぎ、それより前は読点でつなぐ。 */
@@ -341,7 +341,7 @@ function readinessRows(r: ReadinessDto, t: Translate, platform: string, check: M
     return { key: `ready:${c.key}`, lead: { kind: 'check', tone: c.tone === 'ng' ? 'ng' : 'soft', label: t(c.key === 'compat' ? 'home.ready.state.drift' : c.tone === 'ng' ? 'home.ready.state.ng' : 'home.ready.state.soft') }, name: name(c.key), badge: OPTIONAL.has(c.key) ? t('home.ready.optional') : null, context: null, text, detail, tone: null, trail: [], open: null, actions: [act, ...extra] };
   };
 
-  /** 済んだものの行。畳んだ行を開いたときに出す。 */
+  /** 済んだものの行。折りたたんだ行を開いたときに出す。 */
   const doneRow = (c: Check): BandRow => {
     let text = '';
     switch (c.key) {
@@ -372,7 +372,7 @@ function readinessRows(r: ReadinessDto, t: Translate, platform: string, check: M
 
 /**
  * いまの準備の状況を 1 行ずつ「名前（状態）：文」にする（セットアップのすゝめのダイアログの引用）。
- * 済んだ行はバナーの畳んだ行と、直す行はバナーの引き出しの行と同じ文にする。並びはバナーの確かめの順のまま。
+ * 済んだ行はバナーの折りたたんだ行と、直す行はバナーの引き出しの行と同じ文にする。並びはバナーの確かめの順のまま。
  */
 export function readinessQuoteLines(r: ReadinessDto, t: Translate, platform: string = clientPlatform()): string[] {
   const { name, fixRow, doneRow } = readinessRows(r, t, platform, 'idle', { desktop: false, running: null });
@@ -385,10 +385,10 @@ export function readinessQuoteLines(r: ReadinessDto, t: Translate, platform: str
 
 /**
  * 始める前の確認を、ホームのバナーの群にする（設計書 2.11.4、試作の始める前の確認の B）。
- * 引き出しには直すものだけを 1 行ずつ出し（必須を先、任意を後ろ）、済んだものは 1 行に畳む（fold）。
+ * 引き出しには直すものだけを 1 行ずつ出し（必須を先、任意を後ろ）、済んだものは 1 行に折りたたむ（fold）。
  * 錠剤は「準備完了 3 / 6」（分母は任意の行も含めて数え、互換の未確認の版は済んだものに数える）で、件数は直すものの数である。
  * 残りの件数の要約は持たない（錠剤の数と並ぶと読み取りにくかった）。
- * バナーの右端の文は、始めるのに要る道具（tmux の役の道具と claude）のうち足りないものだけを名指しし、揃っていれば出さない。
+ * バナーの右端の文は、始めるのに要るツール（tmux の役のツールと claude）のうち足りないものだけを名指しし、揃っていれば出さない。
  * 必須が済んで任意の行だけが残るか、全部そろったときは null で、バナーの群を出さない。
  * 互換のずれは、直すものとして残る（任意のバッジは付けない）。
  * 右端のボタンは 1 つで、「設定を開く」か「コマンドをコピー」である。デスクトップアプリの中では、MCP とステータスラインの行を設定の連携の節と同じボタン（setup.run）にする。
@@ -397,7 +397,7 @@ type ReadinessSetup = { desktop: boolean; running: SetupTarget | null; notifyAsk
 
 export function presentReadiness(r: ReadinessDto, t: Translate, platform: string = clientPlatform(), check: MuxCheck = 'idle', setup: ReadinessSetup = { desktop: false, running: null }): ReadinessBand | null {
   // OS の通知の許可をまだ尋ねていなければ、任意の行「通知」を足す。押したときだけ OS に尋ねる（notify.set の on）。
-  // この行だけは、答える（許可するか要らないを押す）まで群を残す。ほかの任意の行と違い、放っておくと通知が届かないまま気付けないからである。
+  // この行だけは、答える（許可するか要らないを押す）まで群を残す。ほかの任意の行と違い、放っておくと通知が到着しないまま気付けないからである。
   // 翻訳の行も同じ扱いで、答える（有効にするか使わないを押す）まで群を残す。
   const translateRow = setup.translateAsk === true && platform !== 'win32';
   if (!readinessPending(r) && !setup.notifyAsk && !translateRow) return null;
@@ -406,8 +406,8 @@ export function presentReadiness(r: ReadinessDto, t: Translate, platform: string
   const todo = checks.filter((c) => !c.ok).sort((a, b) => Number(OPTIONAL.has(a.key)) - Number(OPTIONAL.has(b.key)));
   const done = checks.filter((c) => c.ok);
   const total = checks.length;
-  // 始めるのに要る道具のうち、足りないもの。tmux の役の道具は OS の名で言う（Windows は psmux）。
-  // 古い psmux は始められるので数えない（道具の ok で見る）。
+  // 始めるのに要るツールのうち、足りないもの。tmux の役のツールは OS の名で言う（Windows は psmux）。
+  // 古い psmux は始められるので数えない（ツールの ok で見る）。
   const lacking = (['tmux', 'claude'] as const).filter((k) => !r.tools[k].ok).map((k) => name(k));
   const group: BandGroup = {
     id: 'readiness', label: t('home.ready.label'), icon: 'alert', tone: 'warn', count: todo.length, countText: t('home.ready.progress', { done: done.length, total }),

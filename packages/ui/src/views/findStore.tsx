@@ -2,10 +2,10 @@ import { createContext, useContext, useMemo, useState, useSyncExternalStore, typ
 import type { FindState } from '../presenters/find.ts';
 
 /**
- * 本文の中の検索（⌘F）の状態の置き場。
+ * 本文の中の検索（⌘F）の状態のストア。
  * その場の操作で、Mediator のほかの領域も Presenter も使わないので、State ではなく View の側に持つ。
  * 鍵はセッションの id である。
- * 本文の部品は画面を離れると外れるので、部品の中ではなく Root が作る置き場に持ち、戻ってきたときに同じ欄と語を出す。
+ * 本文の部品は画面を離れると外れるので、部品の中ではなく Root が作るストアに持ち、戻ってきたときに同じ欄と語を出す。
  * 保存はしない。
  */
 export type FindStore = {
@@ -48,7 +48,7 @@ export function createFindStore(): FindStore {
 
 const FindContext = createContext<FindStore | null>(null);
 
-/** 木の頂点に置く。⌘F を受ける Root と、欄を描く本文とが同じ置き場を使う。 */
+/** 木の頂点に置く。⌘F を受ける Root と、欄を描く本文とが同じストアを使う。 */
 export function FindRoot(props: { store: FindStore; children: ReactNode }) {
   return <FindContext.Provider value={props.store}>{props.children}</FindContext.Provider>;
 }
@@ -63,7 +63,7 @@ export type FindHandle = {
 
 /**
  * そのセッションの検索の状態と、それを変える手。
- * FindRoot の外（部品だけを描く試験など）では、その部品の中だけの置き場を使う。
+ * FindRoot の外（部品だけを描く試験など）では、その部品の中だけのストアを使う。
  */
 export function useFind(sessionId: string): FindHandle {
   const shared = useContext(FindContext);

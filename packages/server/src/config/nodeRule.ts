@@ -4,7 +4,7 @@
 // 束を作るとき（apps/desktop/scripts/bundle-server.ts）は、この値を manifest.json の nodeApi と nodeMin に書く。
 // Rust 側（apps/desktop/src-tauri/src/node.rs）と hangar.sh は manifest.json を読み、ここと同じ規則で比べる。
 // launch-cli.ts（Windows の hangar コマンド）と設定の確かめ（node.ts）は、この関数をそのまま使う。
-// 規則が各所で同じであることは、見本の表（node-rule-cases.json）を各所の試験が読んで縛る。
+// 規則が各所で同じであることは、サンプルの表（node-rule-cases.json）を各所の試験が読んで縛る。
 // Windows だけは、Node 24.0 から 24.15 を使わない（isUnstableNodeOnWindows）。nodejs/node#63620 の不具合で、サーバが黙って落ちるためである。
 
 /** 同梱のネイティブモジュールが要る Node-API の版。 */
@@ -36,7 +36,7 @@ export const NODE_PROBE_EXPR = 'process.version+" "+process.arch+" "+(process.ve
 
 /**
  * 候補の出力から答えの行を読む。
- * 前置きや後書きの行（NODE_OPTIONS の警告、包みの script）が混ざっても拾えるよう、後ろの行から探す。
+ * 前置きや後書きの行（NODE_OPTIONS の警告、包みの script）が混ざっても検出できるよう、後ろの行から探す。
  * 行はちょうど 3 語でなければならない。アーキは process.arch の値の形（英小文字と数字）だけを採る。
  */
 export function parseNodeProbe(out: string): NodeBuild | null {

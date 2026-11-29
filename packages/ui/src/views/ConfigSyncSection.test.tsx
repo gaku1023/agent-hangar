@@ -79,7 +79,7 @@ describe('Claude Code の設定の同期の節', () => {
     fireEvent.click(within(screen.getByRole('group', { name: 'シークレットと思われる値を送信します' })).getByRole('button', { name: '送信' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'configSync.unsent.send', id: 'secret:x' });
   });
-  it('ベルの行から来たとき（at=unsent）は、送らなかった項目の行を開いた状態で出す。印が無ければ畳んだまま', () => {
+  it('ベルの行から来たとき（at=unsent）は、送らなかった項目の行を開いた状態で出す。印が無ければ折りたたんだまま', () => {
     const unsent = { items: [{ id: 'secret:x', kind: 'secret' as const, itemId: 'file:x', label: 'skills/x/SKILL.md', reason: 'secret:ghp_', allowed: false }] };
     const { rerender } = render(ui(propsOf(dto({ unsent: 1 }), { unsent })));
     expect(screen.queryByText('skills/x/SKILL.md')).toBeNull();
@@ -135,7 +135,7 @@ describe('Claude Code の設定の同期の節', () => {
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { skills: 'confirm' } } });
       expect(screen.queryByRole('group', { name: '自動にする' })).toBeNull();
     });
-    it('自動で走るコードを自動にするときだけ、行の下にバナーを開き、「自動にする」を押すまで保存しない', () => {
+    it('自動実行のコードを自動にするときだけ、行の下にバナーを開き、「自動にする」を押すまで保存しない', () => {
       const onAction = vi.fn();
       render(ui(kindsProps(), onAction));
       fireEvent.click(row('Claude のフック').getByRole('button', { name: '自動' }));
@@ -148,20 +148,20 @@ describe('Claude Code の設定の同期の節', () => {
       fireEvent.click(within(screen.getByRole('group', { name: '自動にする' })).getByRole('button', { name: '自動にする' }));
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { 'claude-hooks': 'auto' } } });
     });
-    it('自動で走るコードを確認や切に替えるときは、バナーなしですぐ保存する', () => {
+    it('自動実行のコードを確認や切に替えるときは、バナーなしですぐ保存する', () => {
       const onAction = vi.fn();
       render(ui(kindsProps({ 'claude-hooks': 'auto' }), onAction));
       fireEvent.click(row('Claude のフック').getByRole('button', { name: '切' }));
       expect(screen.queryByRole('group', { name: '自動にする' })).toBeNull();
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { 'claude-hooks': 'off' } } });
     });
-    it('束の見出しの切り替えで、束の中の鍵をまとめて替える。自動で走るコードの束を自動にするときはバナーを挟む', () => {
+    it('束の見出しの切り替えで、束の中の鍵をまとめて替える。自動実行のコードの束を自動にするときはバナーを挟む', () => {
       const onAction = vi.fn();
       render(ui(kindsProps(), onAction));
       fireEvent.click(row('設定').getByRole('button', { name: '切' }));
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { settings: 'off', keybindings: 'off', 'hangar-pref': 'off' } } });
       onAction.mockClear();
-      fireEvent.click(row('自動で走るコード').getByRole('button', { name: '自動' }));
+      fireEvent.click(row('自動実行のコード').getByRole('button', { name: '自動' }));
       expect(onAction).not.toHaveBeenCalled();
       fireEvent.click(within(screen.getByRole('group', { name: '自動にする' })).getByRole('button', { name: '自動にする' }));
       expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { configKinds: { 'claude-mcp': 'auto', 'claude-hooks': 'auto', 'claude-statusline': 'auto', plugins: 'auto' } } });
@@ -174,7 +174,7 @@ describe('Claude Code の設定の同期の節', () => {
     });
   });
 
-  describe('届いたもの', () => {
+  describe('到着したもの', () => {
     const batch = (): ConfigHistoryDto => ({
       id: 7, at: NOW - 60_000, mode: 'auto', fromDeviceId: 'm', fromDevice: 'MacBook', generations: [], undone: ['file:skills/b'], seen: false,
       items: [

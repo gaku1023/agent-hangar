@@ -21,7 +21,7 @@ const inEnglish = (ui: React.ReactNode) => render(<LanguageRoot language="en"><A
 const noJapanese = () => expect(document.body.textContent ?? '').not.toMatch(JAPANESE);
 
 describe('共通の部品（英語）', () => {
-  it('畳み：残りの行数が英語で出て、開くと Collapse になる', () => {
+  it('折りたたみ：残りの行数が英語で出て、開くと Collapse になる', () => {
     const { unmount } = inEnglish(<Clamp seq={1} part="a" lines={20} shown={15} children={() => 'body'} />);
     expect(screen.getByRole('button', { name: 'Show all (5 more lines)' })).toBeInTheDocument();
     unmount();
@@ -97,7 +97,7 @@ async function mountComposer(assist: Partial<PromptAssist>, projectId: string | 
 const type = (ta: HTMLTextAreaElement, value: string) => { fireEvent.focus(ta); fireEvent.change(ta, { target: { value, selectionStart: value.length, selectionEnd: value.length } }); };
 
 describe('初期プロンプト欄（英語）', () => {
-  it('道具のボタン、案内、添付のチップが英語で出る。プロジェクト未選択のファイルのボタンは理由を添える', async () => {
+  it('ツールのボタン、案内、添付のチップが英語で出る。プロジェクト未選択のファイルのボタンは理由を添える', async () => {
     await mountComposer({}, null);
     expect(screen.getByRole('button', { name: 'Skills' })).toBeInTheDocument();
     const files = screen.getByRole('button', { name: 'Files' });

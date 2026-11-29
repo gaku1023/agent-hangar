@@ -20,7 +20,7 @@ export type SyncEngineDeps = {
   maxCarriedRows?: number;
   pushDebounceMs?: number; pushMinGapMs?: number; pushUrgentDebounceMs?: number; pushUrgentGapMs?: number; pullIntervalMs?: number; focusMinGapMs?: number;
   /**
-   * 他端末の新しいメモで手元のメモを上書きする直前に呼ばれる。
+   * 他端末の新しいメモでローカルのメモを上書きする直前に呼ばれる。
    * 呼び手は負けた本文を memo.conflict-<端末名>-<時刻>.md として隣に残す。
    * 投げるとその行は適用しない（控えの取れないまま利用者の文章を消さない）。
    */
@@ -28,12 +28,12 @@ export type SyncEngineDeps = {
   /**
    * セッションの名前（session_notes）を他端末の新しい版で上書きしたときに呼ばれる。
    * 控えのファイルはもう書かれている（apply.ts が backups/memos に残す）ので、
-   * ここでやることは利用者に置き場を知らせることだけである。投げても適用は止まらない。
+   * ここでやることは利用者に保存先を知らせることだけである。投げても適用は止まらない。
    */
   onSessionMemoBackup?: (o: SessionMemoBackup) => void;
   /**
-   * 控えの置き場の親（hangar の home）。省くと環境変数から引くので、
-   * 一時ディレクトリで起こしたつもりが実物へ書く事故になる。結線側から必ず渡す。
+   * 控えの保存先の親（hangar の home）。省くと環境変数から引くので、
+   * 一時ディレクトリで起動したつもりが実物へ書く事故になる。結線側から必ず渡す。
    */
   home?: string;
   /**
@@ -62,18 +62,18 @@ export type SyncListener = {
   pulled?(): void;
   toast?(level: 'info' | 'error', message: string): void;
   /**
-   * pull の応答に載った、この PC 宛ての起動の依頼（互換の版 7）。1 巡に 1 回、空でなければ呼ぶ。
+   * pull の応答に載った、この PC 宛ての起動の依頼（互換の版 7）。1 周に 1 回、空でなければ呼ぶ。
    * Worker は差分のどのページにも同じ依頼を添えるので、ID で重ねずにまとめて渡す。受け手は投げない（受け取りは非同期に扱う）。
    */
   launches?(l: MobileLaunchOut[]): void;
   /**
-   * pull の応答に載った、この PC 宛ての別の PC からの起動の頼み（互換の版 10）。launches と同じく、1 巡に 1 回、空でなければ呼ぶ。
+   * pull の応答に載った、この PC 宛ての別の PC からの起動の頼み（互換の版 10）。launches と同じく、1 周に 1 回、空でなければ呼ぶ。
    * from は Worker が端末トークンで決めた値である。受け手は投げない（受け取りは非同期に扱う）。
    */
   peerLaunches?(l: PeerLaunchIncoming[]): void;
 };
 
-/** pull の応答の peerLaunches から、形の合うものだけを ID で重ねずに拾う。 */
+/** pull の応答の peerLaunches から、形の合うものだけを ID で重ねずに検出する。 */
 function collectPeerLaunches(into: Map<string, PeerLaunchIncoming>, raw: unknown): void {
   if (!Array.isArray(raw)) return;
   for (const v of raw as unknown[]) {
@@ -83,7 +83,7 @@ function collectPeerLaunches(into: Map<string, PeerLaunchIncoming>, raw: unknown
   }
 }
 
-/** pull の応答の launches から、形の合うものだけを ID で重ねずに拾う。 */
+/** pull の応答の launches から、形の合うものだけを ID で重ねずに検出する。 */
 function collectLaunches(into: Map<string, MobileLaunchOut>, raw: unknown): void {
   if (!Array.isArray(raw)) return;
   for (const v of raw as unknown[]) {
@@ -103,13 +103,13 @@ const LOCAL_CHANGES_KEEP_MS = 7 * 86_400_000;
 const PUSH_DEBOUNCE_MS = 1_000;
 /**
  * 連続する push の最小の間隔。
- * デバウンスは「止まってから 1 秒」なので、実行中のセッションのように変更が途切れない相手には効かない。
+ * デバウンスは「止まってから 1 秒」なので、実行中のセッションのように変更が途切れない対象には効かない。
  * 索引器は本文が伸びるたびに sessions を書くので、これが無いと 2 秒ごとに push が出て無料枠を使い切る。
  */
 const PUSH_MIN_GAP_MS = 10_000;
 /** 急ぐ変更（run の出入り、新しい会話）を push するまでの待ち。続けて起きる分をまとめる。 */
 const URGENT_DEBOUNCE_MS = 150;
-/** 急ぐ push（ほかの PC を鳴らす印つき）の最小の間隔。最初の取り込みで会話が一気に増えても、鳴らす回数を抑える。 */
+/** 急ぐ push（ほかの PC へ通知する印つき）の最小の間隔。最初の取り込みで会話が一気に増えても、通知する回数を抑える。 */
 const URGENT_MIN_GAP_MS = 1_000;
 const PULL_INTERVAL_MS = 30_000;
 /**
@@ -135,7 +135,7 @@ export function limitedMessage(until: number, tz?: string, language: Language = 
   return render(language, msg('sync.limit.stopped', { time: at }));
 }
 /**
- * 利用者が自分で一時停止している間に頼んだ 1 巡が、上限で断られたときの知らせ。
+ * 利用者が自分で一時停止している間に頼んだ 1 周が、上限で断られたときの知らせ。
  * 止めたのは利用者なので、戻る時刻も自動で再開するとも言わない。
  */
 export function limitedWhilePausedMessage(language: Language = DEFAULT_LANGUAGE): string {
@@ -144,7 +144,7 @@ export function limitedWhilePausedMessage(language: Language = DEFAULT_LANGUAGE)
 /**
  * 持ち越して覚えておく行の上限。
  * 親が永久に現れない行（クラウドに残った孤児）が溜まり続けないための歯止めである。超えた分は古い方から捨てて記録に出す。
- * 写しの途中で止まったときに 1 ページぶんより多く持ち越せるよう、ページ（500 行）の何倍かにしてある。
+ * コピーの途中で止まったときに 1 ページぶんより多く持ち越せるよう、ページ（500 行）の何倍かにしてある。
  */
 export const MAX_CARRIED_ROWS = 5_000;
 
@@ -163,8 +163,8 @@ const unref = (h: NodeJS.Timeout): void => { (h as { unref?: () => void }).unref
 type OversizeRow = { tableName: string; rowId: string; bytes: number; limit: number };
 
 /**
- * 1 巡の pull の数え。
- * unreadable は開けずに飛ばした行の数、refreshed はこの 1 巡で鍵の読み直しをもう試したか（1 巡に 1 度だけ試す）。
+ * 1 周の pull の数え。
+ * unreadable は開けずに飛ばした行の数、refreshed はこの 1 周で鍵の読み直しをもう試したか（1 周に 1 度だけ試す）。
  */
 type PassCount = { applied: number; unreadable: number; refreshed: boolean };
 
@@ -220,12 +220,12 @@ export class SyncEngine {
   /**
    * この PC が同期から解除されたと Worker に言われた（RevokedError）。
    * 版で止まったときと同じく、止めて、sync_state には残さない。
-   * 立て直せば最初の要求でまた断られて立ち、参加し直した後なら立たない。利用者の「今すぐ同期」でも 1 度だけ試し直す。
+   * 立て直せば最初の要求でまた断られて立ち、参加し直した後なら立たない。利用者の「今すぐ同期」でも 1 度だけ再試行する。
    */
   private revokedBlock = false;
   /**
    * 接続先が変わったのに、記録を戻せなかった（sync/rebuild.ts が転んだ）。理由の文を持つ。
-   * 前のクラウドの区切りと台帳のまま新しいクラウドと話すと、送ったつもりの行と本文が新しいクラウドに届かない。
+   * 前のクラウドの区切りと台帳のまま新しいクラウドと話すと、送ったつもりの行と本文が新しいクラウドに到達しない。
    * そこで push と pull を止め、本文と設定の出し入れも止める（boot/sync.ts の isPaused）。
    * sync_state には残さない。立て直せば、起動のときにまた作り直しを試す。
    */
@@ -250,7 +250,7 @@ export class SyncEngine {
     this.timers = deps.timers ?? REAL_TIMERS;
     /*
      * 立て直しても、直前まで出ていた失敗の理由を消さない。
-     * 送れていない行は `changes` に残っているのに、起こし直した直後だけ idle に見えるのがいちばんの嘘である。
+     * 送れていない行は `changes` に残っているのに、再起動した直後だけ idle に見えるのがいちばんの嘘である。
      *
      * push と pull のどちらの失敗だったかは残っていないので、push の側に戻す。
      * 先に見せるのが push の理由であり、次の push が通れば消えるからである（居座らない）。
@@ -264,11 +264,11 @@ export class SyncEngine {
   protected errorText(e: unknown): string { return errorText(this.language(), e); }
   protected get paused(): boolean { return this.state.get('paused') === '1'; }
   /**
-   * 一時停止のまま、利用者が頼んだ 1 巡を通している最中か。
+   * 一時停止のまま、利用者が頼んだ 1 周を通している最中か。
    * 立っている間だけ push と pull の入口が開く。定期実行と起動前の pull は `paused` を見るので、開かない。
    */
   private onePass = false;
-  /** push と pull の入口を閉じているか。版で止まっているとき、作り直しに失敗したとき、上限で退いているとき、一時停止していて頼まれた 1 巡の最中でもないとき。 */
+  /** push と pull の入口を閉じているか。版で止まっているとき、作り直しに失敗したとき、上限で退いているとき、一時停止していて頼まれた 1 周の最中でもないとき。 */
   private get halted(): boolean { return this.compatBlock !== null || this.revokedBlock || this.rebuildBlock !== null || this.limitedUntil() !== null || (this.paused && !this.onePass); }
 
   /** 接続先が変わったのに記録を戻せず止まっているか。本文と設定の出し入れと使用量も、これを見て止まる。 */
@@ -298,7 +298,7 @@ export class SyncEngine {
    * 失敗の理由（error）には残さない。戻る時刻の決まった待ちであって、利用者が直す誤りではないからである。
    * 次の 0 時まで退くときは、新しく退いたときと、違う戻る時刻へ移るときに知らせる（同じ戻る時刻へ退き直すときは重ねない）。
    * 短い印がまだ生きている間に猶予の外で断られたときも、1 日の退きへ移るので知らせる。
-   * 利用者が一時停止している間に頼んだ 1 巡で断られたときは、時刻を入れない文で知らせる。
+   * 利用者が一時停止している間に頼んだ 1 周で断られたときは、時刻を入れない文で知らせる。
    */
   private noteLimit(e: unknown): boolean {
     if (!(e instanceof LimitError)) return false;
@@ -376,7 +376,7 @@ export class SyncEngine {
 
   /**
    * この箱を分け合っている端末の数。CLI の hangar cloud status が出す。
-   * 他端末の行は初回の pull（写し）で必ず入る。
+   * 他端末の行は初回の pull（コピー）で必ず入る。
    */
   deviceCount(): number { return (this.deps.db.prepare('select count(*) c from devices where deleted_at is null').get() as { c: number }).c; }
 
@@ -456,7 +456,7 @@ export class SyncEngine {
     if (this.started) return;
     this.started = true;
     // 行の変化の口の購読者の 1 つである。この端末の書き込み（write）だけを push の契機にする。
-    // 同期で降りた行（apply）は changes に積まれないので、拾っても送るものが無い。拾えば、降りるたびに空の push を予約してしまう。
+    // 同期で到着した行（apply）は changes に積まれないので、検出しても送るものが無い。検出すれば、到着するたびに空の push を予約してしまう。
     this.offWrite = onRowChange((c) => { if (c.db === this.deps.db && c.origin === 'write') { if (c.urgent) this.noteUrgentChange(); else this.noteLocalChange(); } });
     if (!this.deps.client) { this.emitStatus(); return; }
     // 接続先が変わっていれば、最初の push と pull の前に記録を戻す。
@@ -499,7 +499,7 @@ export class SyncEngine {
 
   /**
    * 止める。
-   * `started` を降ろすと、鎖に並んでいる仕事は先頭の検査で譲るので、以後は 1 件も要求を出さない。
+   * `started` を false にすると、鎖に並んでいる仕事は先頭の検査で譲るので、以後は 1 件も要求を出さない。
    * 既に走り出している push と pull は最後まで走る。呼び手は `idle()` で待ち合わせてから止める。
    */
   stop(): void {
@@ -525,7 +525,7 @@ export class SyncEngine {
    * 専用の口は持たず、読む行の少ない pull（since を末尾より先、limit 1）で済ませる。Worker は pull で最終確認を書く。
    * 応答の行は当てず、区切り（lastSeq）も最後の pull の時刻も進めない。応答の peers だけを覚える。
    * 版で止まっているとき、解除されたとき、上限で退いているときは送らない。どれも送っても断られる。
-   * 失敗は状態の error に出さない（一時停止中は利用者に見せる送受信をしていない）。版が合わないこと、解除されたことだけは拾って止める。
+   * 失敗は状態の error に出さない（一時停止中は利用者に見せる送受信をしていない）。版が合わないこと、解除されたことだけは検出して止める。
    */
   private async pingAlive(): Promise<void> {
     const client = this.deps.client;
@@ -541,7 +541,7 @@ export class SyncEngine {
     }
   }
 
-  /** 拾った起動の依頼を受け手へ渡す。受け手の失敗で pull を倒さない。 */
+  /** 検出した起動の依頼を受け手へ渡す。受け手の失敗で pull を倒さない。 */
   private emitLaunches(l: MobileLaunchOut[]): void {
     if (l.length === 0) return;
     try {
@@ -551,7 +551,7 @@ export class SyncEngine {
     }
   }
 
-  /** 拾った別の PC からの頼みを受け手へ渡す。受け手の失敗で pull を倒さない。 */
+  /** 検出した別の PC からの頼みを受け手へ渡す。受け手の失敗で pull を倒さない。 */
   private emitPeerLaunches(l: PeerLaunchIncoming[]): void {
     if (l.length === 0) return;
     try {
@@ -582,7 +582,7 @@ export class SyncEngine {
 
   /**
    * 急ぐ変更（run の新規と終了、会話の新規）。
-   * 最小間隔（10 秒）を飛ばし、短い待ちで push して、ほかの PC を鳴らす印を付ける。
+   * 最小間隔（10 秒）を飛ばし、短い待ちで push して、ほかの PC へ通知する印を付ける。
    * ほかの PC がこれを 30 秒の pull より早く見られるようにするためである。
    */
   noteUrgentChange(): void {
@@ -591,7 +591,7 @@ export class SyncEngine {
     this.schedulePush(Math.min(this.deps.pushDebounceMs ?? PUSH_DEBOUNCE_MS, this.deps.pushUrgentDebounceMs ?? URGENT_DEBOUNCE_MS));
   }
 
-  /** 急ぐ印の付いた変更が、まだ呼び鈴つきで送られていない。 */
+  /** 急ぐ印の付いた変更が、まだ常時接続つきで送られていない。 */
   private urgentPending = false;
 
   /**
@@ -670,7 +670,7 @@ export class SyncEngine {
    *
    * Worker は payload が 128 KiB を超える行を 413 で断り、本文で先頭の 1 件を名指しする。
    * 同じ塊を送り直しても必ず同じ答えが返るので、その行に pushed_at を打って先へ進める。
-   * 手元の本文はそのまま残るが、他の端末には届かない。だから 1 度だけ利用者に知らせる。
+   * ローカルの本文はそのまま残るが、他の端末には到達しない。だから 1 度だけ利用者に知らせる。
    *
    * 名指しが読めないときと、名指しされた行がこの塊に無いときは false を返す。
    * 諦める先が分からないまま continue すると、同じ塊を永久に送り直すことになる。
@@ -695,7 +695,7 @@ export class SyncEngine {
    * `future` は、この PC の時計が Worker より 5 分以上進んでいて断られた行である。
    * 送り直しても同じ時刻なので通らない。利用者が時計を合わせるまで続くので、知らせるのはこのエンジンの間に 1 度だけにする。
    * `stale` は、クラウドにある行の方が新しかった（ほかの PC が後から書いた）ので捨てた行である。
-   * 勝った方を早く取り込んで手元を合わせるため、次の定期の pull を待たずに pull する。
+   * 勝った方を早く取り込んでローカルを合わせるため、次の定期の pull を待たずに pull する。
    */
   private noteDropped(dropped: NonNullable<OpenedPushResponse['dropped']>): void {
     if (dropped.length === 0) return;
@@ -725,12 +725,12 @@ export class SyncEngine {
     return this.pulling;
   }
 
-  /** 走っている pull の後に予約した、もう 1 回の pull（pullAfterBell）。何度鳴っても 1 回にまとめる。 */
+  /** 走っている pull の後に予約した、もう 1 回の pull（pullAfterBell）。何度通知されても 1 回にまとめる。 */
   private repull: Promise<{ applied: number }> | null = null;
 
   /**
-   * 呼び鈴で始める pull。
-   * 走っている pull は鳴る前に始まっていて、鳴らした変更をまだ見ていないことがある。分け合うと次の機会まで取れないので、終わった後にもう 1 回取る。
+   * 常時接続で始める pull。
+   * 走っている pull は通知を受ける前に始まっていて、通知された変更をまだ見ていないことがある。分け合うと次の機会まで取れないので、終わった後にもう 1 回取る。
    * 2026-11-13 に 2 台で実測したとき、相乗りした 1 本が 0.6 秒でなく 2.5 秒かかった。
    */
   pullAfterBell(): Promise<{ applied: number }> {
@@ -743,7 +743,7 @@ export class SyncEngine {
 
   /**
    * 世代の鍵が無くて飛ばした行まで、差分の区切り（lastSeq）を巻き戻す。
-   * 名簿の読み直しで新しい世代の鍵が届いたときに呼ぶ（sync/roster.ts の rosterRefresh）。
+   * 名簿の読み直しで新しい世代の鍵が到着したときに呼ぶ（sync/roster.ts の rosterRefresh）。
    * 次の pull は控えた連番の手前から差分を読み直すので、飛ばした行が当たる。当て直しは updated_at の比較で冪等である。
    * 区切りが控えより手前にいれば、その位置のまま（先へは進めない）。
    * 走っている pull があれば、その終わりを待ってから巻き戻す（pull の終わりの書き込みに上書きされないため）。
@@ -763,28 +763,28 @@ export class SyncEngine {
   /**
    * 親の行がまだ無くて当てられなかった行の持ち越し。鍵は「表:行 ID」で、同じ行は新しい方だけを持つ。
    *
-   * 最初の写しは鍵の辞書順でページごとに降り、`runs:`、`session_notes:`、`session_states:`、`session_summaries:` は親の `sessions:` より前に並ぶ。
+   * 最初のコピーは鍵の辞書順でページごとに到着し、`runs:`、`session_notes:`、`session_states:`、`session_summaries:` は親の `sessions:` より前に並ぶ。
    * 差分でも、親を書き直すと親の連番の方が後ろになり、子が前のページ、親が後のページに分かれることがある。
-   * 束の中のやり直し（applyRemoteBatch）は同じページの親しか待てないので、落ちた行をここに持ち、1 巡の終わりに当て直す。
+   * 束の中のやり直し（applyRemoteBatch）は同じページの親しか待てないので、落ちた行をここに持ち、1 周の終わりに当て直す。
    * 表には依らない。外部キーを持つどの表の行も、同じ道を通る。
    * 最後まで当てられなかった行は sync_state の orphans に覚え、次の pull の終わりにもう一度試す。
-   * 区切り（lastSeq と snapshotDone）は止めない。止めると、孤児が 1 行あるだけで、毎回の pull が同じページか写しの全部を読み直す。
+   * 区切り（lastSeq と snapshotDone）は止めない。止めると、孤児が 1 行あるだけで、毎回の pull が同じページかコピーの全部を読み直す。
    */
   private carried = new Map<string, ChangeOut>();
   /** 持ち越した行を、最初に持ち越した時刻。寿命（ORPHAN_KEEP_DAYS）を数える。鍵は carried と同じ。 */
   private carriedAt = new Map<string, number>();
   /**
-   * この 1 巡で降りてきた、古い形の sessions の行（名前かメモを持つもの）。鍵はセッションの ID。
-   * 1 巡を読み切り、持ち越しも当て直した後で、まだ session_notes の行が無いものだけ、その中身で行を作る（apply.ts の adoptNoteFromOldSession）。
+   * この 1 周で到着した、古い形の sessions の行（名前かメモを持つもの）。鍵はセッションの ID。
+   * 1 周を読み切り、持ち越しも当て直した後で、まだ session_notes の行が無いものだけ、その中身で行を作る（apply.ts の adoptNoteFromOldSession）。
    */
   private oldNotes = new Map<string, ChangeOut>();
   private carriedLoaded = false;
   /** 当て直しの最中に、また当てられなかった行の鍵。当て直していないときは null。 */
   private settling: Set<string> | null = null;
   /**
-   * 持ち越しが上限を超えたときの、写しのやり直しの段。1 回の起動につき 1 度だけやり直す。
-   * none はまだ、pending はやり直しを頼んだ（写しの印を外した）、done はやり直しを読み切った。
-   * done の後も超えていたら、写しを読み直してもそろわない行なので、捨てる。やり直しを繰り返す輪にしない。
+   * 持ち越しが上限を超えたときの、コピーのやり直しの段。1 回の起動につき 1 度だけやり直す。
+   * none はまだ、pending はやり直しを頼んだ（コピーの印を外した）、done はやり直しを読み切った。
+   * done の後も超えていたら、コピーを読み直してもそろわない行なので、捨てる。やり直しを繰り返す輪にしない。
    */
   private overflowRedo: 'none' | 'pending' | 'done' = 'none';
   /** 持ち越しが覚えた後に変わったか。数 MB の JSON をページごとに作り直さないためのもの。起動の後の最初の 1 回は必ず書き比べる。 */
@@ -832,12 +832,12 @@ export class SyncEngine {
    * 差分では、ページを当てるたびに、区切り（lastSeq）を進める前に呼ぶ。
    * 区切りだけが先に進むと、その間にプロセスが落ちたとき、持ち越していた行は二度と降りてこない。
    *
-   * 上限を超えたら、行は捨てずに、最初の写しをやり直す（写しの印を外す）。
-   * 写しを読み直せば、親と子が同じ 1 巡にそろう。古い順に捨てると、版 17 の写し（時刻が 1 の名前とメモ）が真っ先に消える。
+   * 上限を超えたら、行は捨てずに、最初のコピーをやり直す（コピーの印を外す）。
+   * コピーを読み直せば、親と子が同じ 1 周にそろう。古い順に捨てると、版 17 のコピー（時刻が 1 の名前とメモ）が真っ先に消える。
    * やり直しは 1 回の起動につき 1 度までである。やり直した後も超えていたら、覚えた時刻の古い順に捨てて記録に出す。
    * そのときも session_notes は最後に捨てる。利用者が書いた文章だからである。
    */
-  /** ページごとの覚え。上限は見ない（見るのは 1 巡の終わりだけ。ページの途中では、親が後のページに来るだけのことが多い）。 */
+  /** ページごとの覚え。上限は見ない（見るのは 1 周の終わりだけ。ページの途中では、親が後のページに来るだけのことが多い）。 */
   private saveCarriedQuietly(): void {
     if (!this.carriedDirty) return;
     this.carriedDirty = false;
@@ -851,7 +851,7 @@ export class SyncEngine {
       if (this.overflowRedo === 'none') {
         this.overflowRedo = 'pending';
         this.state.set('snapshotDone', null);
-        console.error(`[sync] 親の行が無いまま持ち越した行が上限（${max} 件）を超えたので、次の pull で最初の写しを読み直します`);
+        console.error(`[sync] 親の行が無いまま持ち越した行が上限（${max} 件）を超えたので、次の pull で最初のコピーを読み直します`);
       } else if (this.overflowRedo === 'done') {
         const order = [...this.carried.keys()].sort((a, b) => {
           const notes = Number(this.carried.get(a)!.tableName === 'session_notes') - Number(this.carried.get(b)!.tableName === 'session_notes');
@@ -859,7 +859,7 @@ export class SyncEngine {
         });
         const drop = order.slice(0, this.carried.size - max);
         for (const k of drop) this.uncarry(k);
-        console.error(`[sync] 写しを読み直しても、親の行が無いまま持ち越した行が上限（${max} 件）を超えているので、古い ${drop.length} 件を捨てました`);
+        console.error(`[sync] コピーを読み直しても、親の行が無いまま持ち越した行が上限（${max} 件）を超えているので、古い ${drop.length} 件を捨てました`);
       }
     }
     this.saveCarriedQuietly();
@@ -887,7 +887,7 @@ export class SyncEngine {
     return applied.length;
   }
 
-  /** 古い形の sessions の行が持っていた名前を、本物の行が届かなかったものだけ拾う（メモは拾わない）。 */
+  /** 古い形の sessions の行が持っていた名前を、本物の行が到着しなかったものだけ取得する（メモは取得しない）。 */
   private adoptOldNotes(): void {
     if (this.oldNotes.size === 0) return;
     const rows = [...this.oldNotes.values()];
@@ -899,7 +899,7 @@ export class SyncEngine {
   }
 
   /**
-   * 持ち越した行を、まとめて当て直す。写しを読み切った後と、差分を読み切った後に呼ぶ。
+   * 持ち越した行を、まとめて当て直す。コピーを読み切った後と、差分を読み切った後に呼ぶ。
    * まだ当てられない行は持ち越したまま残し、数と表を記録に出す。黙って捨てない。
    * 自端末の行かどうかは、最初に落ちる前に見てあるので、ここでは見ない。
    * いま当てても落ちると分かる行（carriedRowBlocked）は、当てずに持ち越したままにする。
@@ -911,7 +911,7 @@ export class SyncEngine {
     for (let applied = 1; applied > 0 && this.carried.size > 0;) {
       // 当て直す間も、持ち越しは消さない。当て直しが投げたら、そのまま残る。
       // 当たった行は applyPage が外す。まだ当てられない行は onFailed でもう一度ここへ来る。
-      // どちらでもない行（手元の方が新しくて採らなかった行）は、もう要らないので外す。
+      // どちらでもない行（ローカルの方が新しくて採らなかった行）は、もう要らないので外す。
       const blocked = carriedRowBlocked(this.deps.db);
       const before = new Map([...this.carried].filter(([, c]) => !blocked(c)));
       if (before.size === 0) break;
@@ -926,22 +926,22 @@ export class SyncEngine {
       for (const [k, c] of before) if (!failed.has(k) && this.carried.get(k) === c) this.uncarry(k);
     }
     if (endOfPass) {
-      // 古い形の行の名前は、写しの後の差分まで読み切ってから拾う。差分で本物の行が届くことがある。
+      // 古い形の行の名前は、コピーの後の差分まで読み切ってから取得する。差分で本物の行が到着することがある。
       this.adoptOldNotes();
       this.expireCarried();
     }
     if (this.carried.size > 0 && this.carried.size !== this.carriedLogged) {
       const tables = [...new Set([...this.carried.values()].map((c) => c.tableName))].sort().join('、');
-      console.error(`[sync] 親の行が無いか、同じ会話が手元に別の ID であるので当てられなかった行が ${this.carried.size} 件あります（${tables}）。覚えておき、当てられるようになったら当てます`);
+      console.error(`[sync] 親の行が無いか、同じ会話がこの PC に別の ID であるので当てられなかった行が ${this.carried.size} 件あります（${tables}）。覚えておき、当てられるようになったら当てます`);
     }
     this.carriedLogged = this.carried.size;
     return n;
   }
 
   /**
-   * 写しと差分を 1 巡読む。
+   * コピーと差分を 1 周読む。
    *
-   * 写し（GET /rows）は nextAfter が null になるまで読み切ってから lastSeq を進める。
+   * コピー（GET /rows）は nextAfter が null になるまで読み切ってから lastSeq を進める。
    * 途中のページで止めて lastSeq だけ進めると、読まなかった鍵は差分にも載らないので永久に欠ける。
    * Worker は端末がどこまで読んだかを覚えていないので、やり直せるのはこちら側だけである。
    */
@@ -949,22 +949,22 @@ export class SyncEngine {
     this.loadCarried();
     try {
       await this.readPass(client, count);
-      // 読み替えがなかった間は、子の行が持ち越しの上限を超えて捨てられていた（#532）。捨てた行を拾うため、写しを 1 度だけ読み直す。
+      // 読み替えがなかった間は、子の行が持ち越しの上限を超えて捨てられていた（#532）。捨てた行を取得し直すため、コピーを 1 度だけ読み直す。
       if (this.state.get('sessionAliasReread') === null && this.deps.db.prepare('select 1 from session_aliases limit 1').get()) {
         this.state.set('sessionAliasReread', true);
         this.state.set('snapshotDone', null);
       }
     } finally {
-      // 1 巡の終わり（途中で失敗したときも）に、上限を見てから覚える。ページごとの覚えは readPass の中にある。
+      // 1 周の終わり（途中で失敗したときも）に、上限を見てから覚える。ページごとの覚えは readPass の中にある。
       this.saveCarried();
     }
   }
 
   /**
-   * 開けなかった行のあるページを、1 巡に 1 度だけ鍵を読み直してから読み直す。
-   * 知らない世代の行は、世代を回している途中に参加した PC や、keybox を読み損ねた PC に届く。
-   * 読み直しで鍵が届けば（gained）同じページをもう 1 度読み、届かなければ、その行は飛ばして数だけを数える。
-   * 手元にある世代の行が開けないのは、行が壊れているか書き換えられているからで、読み直しても開けない（not-needed）。
+   * 開けなかった行のあるページを、1 周に 1 度だけ鍵を読み直してから読み直す。
+   * 知らない世代の行は、世代を回している途中に参加した PC や、keybox を読み損ねた PC に到着する。
+   * 読み直しで鍵が到着すれば（gained）同じページをもう 1 度読み、到着しなければ、その行は飛ばして数だけを数える。
+   * この PC にある世代の行が開けないのは、行が壊れているか書き換えられているからで、読み直しても開けない（not-needed）。
    * 読み直しの失敗（通信の失敗）は、その pull の失敗にする。区切りは進めないので、次の pull で同じページをもう 1 度試す。
    */
   private async readable<P extends { unreadable: Unreadable[] }>(client: CloudClient, page: P, again: () => Promise<P>, count: PassCount): Promise<P> {
@@ -976,7 +976,7 @@ export class SyncEngine {
     const lost = page.unreadable ?? [];
     if (lost.length > 0) {
       count.unreadable += lost.length;
-      // 飛ばした行のいちばん小さい連番を控える（前の控えがあれば小さい方）。鍵が届いたら rewindSkippedRows がここまで巻き戻す。
+      // 飛ばした行のいちばん小さい連番を控える（前の控えがあれば小さい方）。鍵が到着したら rewindSkippedRows がここまで巻き戻す。
       const from = Math.min(...lost.map((u) => u.seq));
       const before = this.state.getNumber('rowsSkippedFrom', 0);
       if (before <= 0 || from < before) this.state.set('rowsSkippedFrom', from);
@@ -989,7 +989,7 @@ export class SyncEngine {
     if (this.state.get('snapshotDone') !== '1') {
       let after: string | null = null;
       /**
-       * 差分に戻る位置は、写しの **最初のページ**の seq である。
+       * 差分に戻る位置は、コピーの **最初のページ**の seq である。
        * 読み終えるまでの間に他端末が行を更新すると、その変更の連番は最後のページの seq より小さくなりうる。
        * 大きい方を since にすると、もう読み終えた鍵の更新を二度と受け取れない。
        * 取りこぼすより、同じ変更をもう一度受け取る方が安全である（適用は updated_at の比較で冪等である）。
@@ -1004,9 +1004,9 @@ export class SyncEngine {
         count.applied += this.applyPage(page.changes, false);
         after = page.nextAfter;
       } while (after !== null);
-      // 写しは鍵の辞書順なので、子の表が親の sessions より前のページに来る。読み切ってから、落ちた行を当て直す。
+      // コピーは鍵の辞書順なので、子の表が親の sessions より前のページに来る。読み切ってから、落ちた行を当て直す。
       count.applied += this.settleCarried(false);
-      // 上限を超えてやり直した写しを、読み切った。これでもそろわない行は、次に超えたときに捨てる。
+      // 上限を超えてやり直したコピーを、読み切った。これでもそろわない行は、次に超えたときに捨てる。
       if (this.overflowRedo === 'pending') this.overflowRedo = 'done';
       // 持ち越しを先に覚えてから、区切りを進める。
       this.saveCarriedQuietly();
@@ -1047,7 +1047,7 @@ export class SyncEngine {
     try {
       await this.pullPass(client, count);
       this.state.set('lastPullAt', this.now());
-      // 開けなかった行は飛ばして先へ進む（同期は止めない）。飛ばした数だけを失敗の理由に残し、次の何も飛ばさない 1 巡で消える。
+      // 開けなかった行は飛ばして先へ進む（同期は止めない）。飛ばした数だけを失敗の理由に残し、次の何も飛ばさない 1 周で消える。
       if (count.unreadable > 0) this.notePullSkipped(count.unreadable);
       else this.clearPullError();
       this.noteBack();
@@ -1061,9 +1061,9 @@ export class SyncEngine {
   /**
    * 利用者が押した「今すぐ同期」。push してから pull する。最小間隔は見ない。
    *
-   * evenIfPaused を渡すと、一時停止していてもこの 1 巡だけは通す。
+   * evenIfPaused を渡すと、一時停止していてもこの 1 周だけは通す。
    * 止めた状態には触らないので、終われば元の一時停止に戻っている。
-   * 版で止まっていても、上限で退いていても、利用者が押した 1 回は試し直す。
+   * 版で止まっていても、上限で退いていても、利用者が押した 1 回は再試行する。
    * Worker を入れ替えた後と、上限が戻ったかを確かめたいときに、戻る道はここだけである。
    * まだ合わなければ、またはまだ上限なら、その 1 回の失敗でまた止まる（上限なら次の 0 時まで退いて知らせる）。
    * 上限の失敗が UTC の 0 時からの猶予の間なら、定期実行と同じく短く黙って退く。
@@ -1096,7 +1096,7 @@ export class SyncEngine {
     let timer: NodeJS.Timeout | null = null;
     const gaveUp = new Promise<boolean>((r) => { timer = this.timers.setTimeout(() => r(false), timeoutMs); });
     const done = this.pulling ?? this.pullNow();
-    // 見るのは pull の結果だけである。push が落ちていても、起動前に要るのは他端末の変更が届いたことだけである。
+    // 見るのは pull の結果だけである。push が落ちていても、起動前に要るのは他端末の変更が到着したことだけである。
     const result = await Promise.race([done.then(() => this.pullError === null, () => false), gaveUp]);
     if (timer) this.timers.clearTimeout(timer);
     return result;

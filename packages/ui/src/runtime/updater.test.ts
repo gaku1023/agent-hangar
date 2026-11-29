@@ -229,7 +229,7 @@ describe('閉じた版と知らせのスイッチ', () => {
 describe('リリースノート', () => {
   const note = (version: string) => ({ version, body: '', before: null, points: [] });
 
-  it('起動したら同梱のノートを置き、見つけた版のノートを目録から受け取る', async () => {
+  it('起動したら同梱のノートを置き、見つけた版のノートを一覧から受け取る', async () => {
     const s = setup({ bridge: { check: vi.fn(async () => ({ version: '1.5.0', notes: '## 足したこと' })) }, bundled: [note('1.4.2')] });
     s.runner.start();
     await flush();

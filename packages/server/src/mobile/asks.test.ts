@@ -21,7 +21,7 @@ describe('削除の依頼への答え（#547）', () => {
     expect(await replyTo(deps({ deleteApprovals: approvals({ approve: vi.fn(async () => 'failed' as const) }) }), ask('approve'))).toEqual({ approval: 'failed' });
     expect(await replyTo(deps({ deleteApprovals: approvals({ reject: vi.fn(() => false) }) }), ask('reject'))).toEqual({ approval: 'missing' });
   });
-  it('消すのが長引いても、呼び鈴の待ちのうちに accepted で返す', async () => {
+  it('消すのが長引いても、常時接続の待ちのうちに accepted で返す', async () => {
     vi.useFakeTimers();
     try {
       const p = replyTo(deps({ deleteApprovals: approvals({ approve: vi.fn(() => new Promise<'deleted'>(() => undefined)) }) }), ask('approve'));
@@ -97,7 +97,7 @@ describe('replyTo（files）', () => {
     expect(await replyTo(d, { v: 1, kind: 'files', projectId: 'p1', q: 'x' })).toEqual({ files: [{ path: 'ok/fine.ts', changed: false }] });
   });
 
-  it('手元に無いプロジェクトは project-missing', async () => {
+  it('この PC に無いプロジェクトは project-missing', async () => {
     expect(await ask({ v: 1, kind: 'files', projectId: 'p-none', q: '' })).toEqual({ error: 'project-missing' });
   });
 });
@@ -129,13 +129,13 @@ describe('replyTo（commands）', () => {
     expect(ASK_DESCRIPTION_MAX).toBe(120);
   });
 
-  it('手元に無いアカウントは account-missing、手元に無いプロジェクトは project-missing', async () => {
+  it('この PC に無いアカウントは account-missing、この PC に無いプロジェクトは project-missing', async () => {
     expect(await ask({ v: 1, kind: 'commands', projectId: null, accountId: 'nobody' })).toEqual({ error: 'account-missing' });
     expect(await ask({ v: 1, kind: 'commands', projectId: 'p-none', accountId: 'primary' })).toEqual({ error: 'project-missing' });
   });
 });
 
-/** PC が手元に持った opencode の選択肢（C2 の OpencodeOptionsDto）。 */
+/** PC が持った opencode の選択肢（C2 の OpencodeOptionsDto）。 */
 const ocDto = (over: Partial<OpencodeOptionsDto> = {}): OpencodeOptionsDto => ({
   version: '2.1.4',
   verified: true,
@@ -167,7 +167,7 @@ function ocDeps(o: { ready?: boolean; dto?: OpencodeOptionsDto | null; commands?
 }
 
 describe('replyTo（agent-options）', () => {
-  it('手元に持った opencode の選択肢を、スマホの形に縮めて返す。費用の型とデータの扱いを付け、ツール非対応のモデルは載せない', async () => {
+  it('ローカルに持った opencode の選択肢を、スマホの形に縮めて返す。費用の型とデータの扱いを付け、ツール非対応のモデルは載せない', async () => {
     const d = ocDeps();
     expect(await replyTo(d, { v: 1, kind: 'agent-options', agent: 'opencode', projectId: 'p1' })).toEqual({
       agentOptions: {
@@ -204,7 +204,7 @@ describe('replyTo（agent-options）', () => {
     expect(await replyTo(ocDeps({ dto: null }), { v: 1, kind: 'agent-options', agent: 'opencode', projectId: 'p1' })).toEqual({ agentOptions: null });
   });
 
-  it('opencode を使えない PC（無効、見つからない、口が無い）は agent-missing。手元に無いプロジェクトは project-missing', async () => {
+  it('opencode を使えない PC（無効、見つからない、口が無い）は agent-missing。この PC に無いプロジェクトは project-missing', async () => {
     expect(await replyTo(ocDeps({ ready: false }), { v: 1, kind: 'agent-options', agent: 'opencode', projectId: 'p1' })).toEqual({ error: 'agent-missing' });
     expect(await replyTo(deps(), { v: 1, kind: 'agent-options', agent: 'opencode', projectId: 'p1' })).toEqual({ error: 'agent-missing' });
     expect(await replyTo(ocDeps(), { v: 1, kind: 'agent-options', agent: 'opencode', projectId: 'p-none' })).toEqual({ error: 'project-missing' });
@@ -271,7 +271,7 @@ describe('answerAsk', () => {
     expect(await open(key, aadReply('q1'), out!)).toEqual({ files: [{ path: 'b.ts', changed: true }, { path: 'a.ts', changed: false }] });
   });
 
-  it('問い合わせの世代（呼び鈴の epoch）の M で開き、答えも同じ世代で封じる', async () => {
+  it('問い合わせの世代（常時接続の epoch）の M で開き、答えも同じ世代で封じる', async () => {
     const key2 = await phoneCryptoKey(PHONE_KEY_2);
     const sealed = await seal(key2, aadAsk('q1', 'pc-a'), { v: 1, kind: 'files', projectId: 'p1', q: '' } satisfies MobileAsk);
     expect(await answerAsk(deps(), 'q1', sealed, 1)).toBeNull();
@@ -291,7 +291,7 @@ describe('answerAsk', () => {
     expect(await answerAsk(deps(), 'q1', 'not-a-seal', 1)).toBeNull();
   });
 
-  it('答えは 64 KiB（呼び鈴の 1 通）に収まるまで後ろから落とす', async () => {
+  it('答えは 64 KiB（常時接続の 1 通）に収まるまで後ろから落とす', async () => {
     const files = Array.from({ length: 50 }, (_, i) => ({ path: `${String(i).padStart(2, '0')}/${'あ'.repeat(480)}.ts`, changed: false }));
     const d = deps({ files: { recent: async () => files, search: async () => [], changed: async () => new Set() } });
     const key = await mKey();
@@ -315,7 +315,7 @@ describe('既定の読み取り（本物のフォルダ）', () => {
   });
 });
 
-/** PC が手元に持った Codex の選択肢（CodexOptionsDto）。 */
+/** PC が持った Codex の選択肢（CodexOptionsDto）。 */
 const cxDto = (over: Partial<CodexOptionsDto> = {}): CodexOptionsDto => ({
   version: '0.164.0',
   verified: true,
@@ -334,7 +334,7 @@ function cxDeps(o: { ready?: boolean; dto?: CodexOptionsDto | null } = {}) {
 }
 
 describe('replyTo（Codex の agent-options）', () => {
-  it('手元に持った Codex の選択肢を、説明を落としてスマホの形に縮める。起動の依頼で通らない slug は載せない', async () => {
+  it('ローカルに持った Codex の選択肢を、説明を落としてスマホの形に縮める。起動の依頼で通らない slug は載せない', async () => {
     const d = cxDeps();
     expect(await replyTo(d, { v: 1, kind: 'agent-options', agent: 'codex', projectId: null })).toEqual({
       codexOptions: {
@@ -351,7 +351,7 @@ describe('replyTo（Codex の agent-options）', () => {
     expect(d.codex!.options).toHaveBeenCalled();
   });
 
-  it('プロジェクトの有無を問わない（場所に依らない一覧）。手元に無いプロジェクトだけが project-missing', async () => {
+  it('プロジェクトの有無を問わない（場所に依らない一覧）。この PC に無いプロジェクトだけが project-missing', async () => {
     expect(await replyTo(cxDeps(), { v: 1, kind: 'agent-options', agent: 'codex', projectId: 'p1' })).toHaveProperty('codexOptions');
     expect(await replyTo(cxDeps(), { v: 1, kind: 'agent-options', agent: 'codex', projectId: 'p-none' })).toEqual({ error: 'project-missing' });
   });

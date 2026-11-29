@@ -1,7 +1,7 @@
 // ほかの PC の会話の画面（PeerChatPane）を、状態ごとに撮るためのページ。`npm run dev -w @agent-hangar/ui` のあと /preview/peerChat.html?case=busy などで開く。
 // 本番の bundle には入らない。値はすべて作り物である。
 // ?case=busy|idle|waiting|answered|stopped|offline|hosterror|loading|queued|question|restore|images|mention|en
-// ?play=1 で、作業中から会話が増え、預かりが渡り、確認が閉じる様子を動かす（動きの確認用）。
+// ?play=1 で、作業中から会話が増え、保留が渡り、確認が閉じる様子を動かす（動きの確認用）。
 import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 import '../src/styles/session.css';
@@ -36,9 +36,9 @@ const BASE: PeerChatItem[] = [
   tool('t2', 'Read', 'sync/apply.ts  (L120-180)'),
 ];
 const MORE: PeerChatItem[] = [
-  a('a2', '原因が分かりました。Artifact の行が親の会話より先に届くと、親の行が無いと判断して捨てています。'),
+  a('a2', '原因が分かりました。Artifact の行が親の会話より先に到着すると、親の行が無いと判断して捨てています。'),
   tool('t3', 'Bash', 'npm test -- sync/apply'),
-  a('a3', '届いた順に関係なく、親が来るまで預ける形に直しました。テストは 42 件すべて通っています。'),
+  a('a3', '到着した順に関係なく、親が来るまで預ける形に直しました。テストは 42 件すべて通っています。'),
 ];
 const permission = (answered?: boolean): PeerChatItem => ({
   uuid: 'k1', at: 4, kind: 'permission', text: 'git push origin fix/sync-parent',

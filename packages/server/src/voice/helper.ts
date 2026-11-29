@@ -26,8 +26,8 @@ export function resolveVoiceBin(env: NodeJS.ProcessEnv, platform: NodeJS.Platfor
 }
 
 /**
- * 補助プロセスの起動と見張り。標準入出力の 1 行 1 JSON で話す（型は shared/voice.ts）。
- * 落ちたら 1 秒、2 秒、4 秒…（上限 30 秒）で起こし直し、5 回続けて落ちたら unavailable で止まる。サーバは落ちない。
+ * 補助プロセスの起動と監視。標準入出力の 1 行 1 JSON で話す（型は shared/voice.ts）。
+ * 落ちたら 1 秒、2 秒、4 秒…（上限 30 秒）で再起動し、5 回続けて落ちたら unavailable で止まる。サーバは落ちない。
  * 補助の ev は 'event' で流す。
  */
 export class VoiceHelper extends EventEmitter {

@@ -257,7 +257,7 @@ describe('removeRepoHookIfUnused', () => {
     const r = rig();
     const first = await registered(r);
     const a = bind(r, 'octo/demo', first.share);
-    // 起こす結び付けが働いて消え、起動の後の sweep が webhook と受け箱を外した。
+    // 再開する結び付けが働いて消え、起動の後の sweep が webhook と受け箱を外した。
     deleteBinding(r.db, a);
     await r.hooks.sweep();
     expect(r.deleted).toEqual([first.share.inboxId]);

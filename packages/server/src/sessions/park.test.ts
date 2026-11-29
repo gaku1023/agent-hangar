@@ -17,7 +17,7 @@ function seed() {
 const live = (sessionId: string, status: LiveSession['status'] = 'idle', procStart: string | null = PROC_START): LiveSession =>
   ({ sessionId, status, name: null, nameSource: null, cwd: '/w', pid: 42, ...(procStart ? { procStart } : {}) });
 
-// 待機中の休みの見張りを軽くする（2026-10-14、0.6.1）。
+// 待機中の休みの監視を軽くする（2026-10-14、0.6.1）。
 // 区切り（Done、Archived）の付いた休みの会話が 1 つも無ければ、登録を読み直さず、セッションの行も組まない。
 describe('hasMarkedIdle', () => {
   it('Done か Archived の付いた休みの会話があるときだけ真', () => {
@@ -205,7 +205,7 @@ describe('ParkWatch', () => {
 });
 
 describe('carryAside', () => {
-  it('読み直した登録の作業中の行に、写しの裏だけの印を移す。登録だけでは裏のサブエージェントが読めない', () => {
+  it('読み直した登録の作業中の行に、コピーの裏だけの印を移す。登録だけでは裏のサブエージェントが読めない', () => {
     const fresh = [live('u1', 'busy'), live('u2', 'busy'), live('u3'), { ...live('u4', 'busy'), aside: { shell: true, agents: 0 } }];
     const cached = [
       { ...live('u1', 'busy'), aside: { shell: false, agents: 1 } },

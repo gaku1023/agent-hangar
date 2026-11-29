@@ -36,46 +36,46 @@ import {
 import { versionAtLeast } from '../version.ts';
 
 /**
- * 見る側の PC の、ほかの PC の会話の見張り（長いポーリングの回し手）と、画面からの操作の取り次ぎ。
+ * 見る側の PC の、ほかの PC の会話の監視（長いポーリングの回し手）と、画面からの操作の取り次ぎ。
  *
- * 画面がほかの PC の Claude Code の会話を開くと、会話ごとに見張りが 1 つ動く。
- * 見張りは、元の PC へ tail を頼み続ける（POST /peer/ask、封は PC どうしの鍵）。
+ * 画面がほかの PC の Claude Code の会話を開くと、会話ごとに監視が 1 つ動く。
+ * 監視は、元の PC へ tail を頼み続ける（POST /peer/ask、封は PC どうしの鍵）。
  * 元の PC は新しい項目が出るまで答えを待たせる（最大 PEER_CHAT_TAIL_WAIT_MS）ので、返ったらすぐ次を頼む。
- * 届いた差分は peerChat.update として画面の WebSocket に流す。
+ * 到着した差分は peerChat.update として画面の WebSocket に流す。
  *
  * 見ている人（viewer）は 2 通りに数える。
  * WebSocket で見始めた人（peerChat.watch）は、peerChat.unwatch か切断で外れる。
  * GET だけで見ている人は、PEER_CHAT_LEASE_MS のあいだに GET が無ければ外れる（切断を知らせられない取りこぼしへの備え）。
  * 見ている人が 1 人もいなくなったら、待っている問い合わせを中止し、それ以後は頼まない。
- * 画面を閉じたのに元の PC の呼び鈴と Durable Object を起こし続けないための決まりである。
+ * 画面を閉じたのに元の PC の常時接続と Durable Object を起動し続けないための決まりである。
  *
- * 呼び鈴の問い合わせは Worker が数える（1 分 120 回）。
+ * 常時接続の問い合わせは Worker が数える（1 分 120 回）。
  * 間を詰めすぎない（PEER_CHAT_MIN_GAP_MS）。
- * つながっていない相手へは 15 秒、30 秒と空ける。
+ * つながっていない接続先へは 15 秒、30 秒と空ける。
  * 回数超えは 30 秒空ける。
  *
- * 項目は uuid で畳む。
+ * 項目は uuid でまとめる。
  * 同じ uuid は捨てる。
- * 許可と質問は、トランスクリプトが伸びるたびに uuid が変わるので、askId で畳む。
+ * 許可と質問は、トランスクリプトが伸びるたびに uuid が変わるので、askId でまとめる。
  * 確認の答えが変わったときだけ、最初の uuid で流し直す（画面は同じ uuid を重ね書きする）。
  * 元の PC が truncated を返したら、貯めた項目を捨て、画面にも replace で差し替えさせる。
  */
 
 /**
  * 問い合わせの最短の間。
- * 作業中の会話は毎回すぐ変わりが返るので、この間が 1 分の問い合わせの数を決める（2 秒なら 1 つの見張りで 1 分に 30 回、3 つで 90 回）。
+ * 作業中の会話は毎回すぐ変わりが返るので、この間が 1 分の問い合わせの数を決める（2 秒なら 1 つの監視で 1 分に 30 回、3 つで 90 回）。
  * Worker の 1 分 120 回に、操作の分の余裕を見る。
- * 元の PC は同じ頼み主の頼みの覚えを数えるので（host.ts の SEEN_PER_SENDER、読むだけの頼みは 30 秒だけ覚える）、この回数でも上限に届かない。
+ * 元の PC は同じ頼み主の頼みの覚えを数えるので（host.ts の SEEN_PER_SENDER、読むだけの頼みは 30 秒だけ覚える）、この回数でも上限に到達しない。
  * 画面への反映は、この間が最大の遅れで、5 秒以内に収まる。
  */
 export const PEER_CHAT_MIN_GAP_MS = 2_000;
 /**
- * つながっていない相手への頼み直しの間。
+ * つながっていない接続先への頼み直しの間。
  * 2 回目以降は最後の値。
  * 1 分に 4 回までで、Worker の数える回数に響かない。
  */
 export const PEER_CHAT_OFFLINE_RETRY_MS = [15_000, 30_000] as const;
-/** 届かなかった、待ちの上限だった、返事が読めなかったときの頼み直しの間。 */
+/** 到達しなかった、待ちの上限だった、返事が読めなかったときの頼み直しの間。 */
 export const PEER_CHAT_ERROR_RETRY_MS = [1_000, 5_000, 15_000, 30_000] as const;
 /** 回数超え（429）のあとの間。 */
 export const PEER_CHAT_RATE_RETRY_MS = 30_000;
@@ -84,33 +84,33 @@ export const PEER_CHAT_LEASE_MS = 60_000;
 /** GET が、最初の問い合わせの結果を待つ上限。 */
 export const PEER_CHAT_FIRST_WAIT_MS = 10_000;
 /**
- * 見張りが貯める項目の数の上限。
+ * 監視が貯める項目の数の上限。
  * 超えたら古いものを捨て、replace にする。
  */
 export const PEER_CHAT_ITEMS_KEEP = 1000;
 /** 1 つの接続（GET だけの見ている人は 1 つにまとめて数える）が同時に見られる会話の数。 */
 export const PEER_CHAT_VIEWERS_PER_SOCKET = 8;
-/** 同時に見張れる会話の数の上限。超える会話の見張りは断る（too-many）。 */
+/** 同時に監視できる会話の数の上限。超える会話の監視は断る（too-many）。 */
 export const PEER_CHAT_WATCHES_MAX = 8;
-/** 見張りを止めた同じ会話を、また見始めるまでに空ける最短の間。閉じて開き直すたびに、Durable Object の待ちが重ならないようにする。 */
+/** 監視を止めた同じ会話を、また見始めるまでに空ける最短の間。閉じて開き直すたびに、Durable Object の待ちが重ならないようにする。 */
 export const PEER_CHAT_REWATCH_GAP_MS = 2_000;
-/** 渡せずに消えた預かりの印を覚えておく長さ（元の PC が繰り返し返す長さと同じ 5 分）。 */
+/** 渡せずに消えた保留の印を覚えておく長さ（元の PC が繰り返し返す長さと同じ 5 分）。 */
 export const PEER_CHAT_GONE_KEEP_MS = 5 * 60_000;
 /** この回数続けて届かなければ、画面には offline と知らせる。 */
 const ERRORS_BEFORE_OFFLINE = 3;
 /**
  * 操作の問い合わせが答えを待つ長さ。
- * 再開して送るは相手が会話を起こすので長い。
+ * 再開して送るは接続先が会話を起動するので長い。
  */
 const OP_WAIT_MS = 10_000;
 /**
- * older と turns を頼んで答えが来なかった（古い hangar はこの頼みを知らず、開けずに捨てる）相手を、この間だけ「読めない」として覚える。
+ * older と turns を頼んで答えが来なかった（古い hangar はこの頼みを知らず、開けずに捨てる）接続先を、この間だけ「読めない」として覚える。
  * 覚えている間は頼まず、無いものとして返す（画面が毎回 10 秒待たされない）。
  */
 const READ_UNSUPPORTED_KEEP_MS = 5 * 60_000;
 const RESUME_WAIT_MS = 20_000;
 
-/** 見る相手の PC（peer/chat/viewTarget.ts が DB から引く）。 */
+/** 見る他の PC（peer/chat/viewTarget.ts が DB から引く）。 */
 export type ViewTarget = { deviceId: string; deviceName: string; hangarVersion: string | null; outdated: boolean };
 export type ViewResolve = { ok: true; target: ViewTarget } | { ok: false; reason: 'session-unknown' | 'not-claude' | 'not-remote' | 'device-unknown' };
 
@@ -146,7 +146,7 @@ export const realClock: ViewerClock = {
 
 /**
  * 画面が添えた画像の読み出し。
- * 名前か絶対パスから、置き場（drops）の中のファイルだけを読む。
+ * 名前か絶対パスから、保存先（drops）の中のファイルだけを読む。
  * 読めなければ null。
  */
 export type ViewImage = { bytes: Uint8Array; mime: PeerBlobRef['mime'] };
@@ -163,12 +163,12 @@ export type PeerChatViewerDeps = {
   /** Worker の版が足りるか（SyncParts.canCarryPeerChat）。 */
   workerOk(): boolean;
   /**
-   * 相手の hangar_version がこれ以上のときだけ頼む（0.19 の D16 と同じ決め方）。
+   * 接続先の hangar_version がこれ以上のときだけ頼む（0.19 の D16 と同じ決め方）。
    * 渡さなければ版では断らない。
    */
   version?: string;
   /**
-   * 手元に降ろした写しの、最後の項目の uuid。
+   * ローカルにダウンロードしたコピーの、最後の項目の uuid。
    * 無ければ null。
    */
   localCursor(sessionId: string): string | null;
@@ -204,7 +204,7 @@ const statusOf = (e: unknown): number | null => {
 };
 
 /**
- * 1 つの会話の見張り。
+ * 1 つの会話の監視。
  * 貯めた項目と、最後に知った状態を持つ。
  */
 class Watch {
@@ -220,10 +220,10 @@ class Watch {
   cursor: string | null;
   /** 貯めた項目の起点（この uuid の後ろから貯めている。null は頭から）。起点を前へ広げたら（rewind）、その値になる。 */
   startedAfter: string | null;
-  /** 見張りの周に割り込む口（起点を広げたとき、待っている問い合わせと待ちを捨てて、新しい起点から頼み直す）。 */
+  /** 監視の周に割り込む口（起点を広げたとき、待っている問い合わせと待ちを捨てて、新しい起点から頼み直す）。 */
   private kicker = new AbortController();
   status: PeerChatStatus | null = null;
-  /** 元の PC が知らせた全ターンの数（変わったときだけ画面へ流す）。古い相手は null。 */
+  /** 元の PC が知らせた全ターンの数（変わったときだけ画面へ流す）。古い接続先は null。 */
   turnCount: number | null = null;
   /** 元の PC での会話のアカウントの名前（state.account）。 */
   account: string | null = null;
@@ -234,10 +234,10 @@ class Watch {
   rewound = false;
   /** 元の PC の起動ごとの印（state.hostId）。替われば再起動である。 */
   private hostId: string | null = null;
-  /** 元の PC が最後に送った現在のカードの材料。送ってこなければ（古い相手、止まった会話）null。 */
+  /** 元の PC が最後に送った現在のカードの材料。送ってこなければ（古い接続先、止まった会話）null。 */
   card: PeerChatCard | null = null;
   private cardSig = '';
-  /** この PC が預けて、まだ預かりにあると知っている（または send の答えで知った）文の queueId。再起動で消えた文を見つけるために持つ。 */
+  /** この PC が預けて、まだ保留にあると知っている（または send の答えで知った）文の queueId。再起動で消えた文を見つけるために持つ。 */
   private readonly mine = new Set<string>();
   private readonly goneSeen = new Map<string, { reason: PeerChatGone['reason']; at: number }>();
   private freshGone: PeerChatGone[] = [];
@@ -255,7 +255,7 @@ class Watch {
     this.startedAfter = after;
   }
 
-  /** send の答えで知った、自分の預かりの queueId。 */
+  /** send の答えで知った、自分の保留の queueId。 */
   noteSent(queueId: string): void {
     this.mine.add(queueId);
   }
@@ -270,7 +270,7 @@ class Watch {
 
   /**
    * 後から加わった人が、いまの起点より前（頭から）を求めた。
-   * 貯めた項目を捨てて起点を替え、周に割り込んで同じ見張りで取り直す（問い合わせを人数ぶん増やさない）。
+   * 貯めた項目を捨てて起点を替え、周に割り込んで同じ監視で取り直す（問い合わせを人数ぶん増やさない）。
    * 取り直しの結果は、先に見ていた人にも replace で流す（前へ足すので、重ね書きでは順が崩れる）。
    * GET は取り直しの最初の結果まで待つ。
    */
@@ -373,7 +373,7 @@ class Watch {
       changed = true;
     }
     // 溢れたら、古いものを捨てる。
-    // 画面の写しの続きとは言えなくなるので replace にする。
+    // 画面のコピーの続きとは言えなくなるので replace にする。
     if (this.items.size > PEER_CHAT_ITEMS_KEEP) {
       let drop = this.items.size - PEER_CHAT_ITEMS_KEEP;
       for (const k of [...this.items.keys()]) {
@@ -394,9 +394,9 @@ class Watch {
     const cardSig = s.card ? JSON.stringify(s.card) : '';
     if (cardSig !== this.cardSig) { this.cardSig = cardSig; this.card = s.card ?? null; changed = true; }
     if (sigOf(s.queued) !== sigOf(this.queued)) { this.queued = s.queued; changed = true; }
-    // 渡せずに消えた預かり。元の PC は同じ印を数分のあいだ繰り返すので、queueId で覚えて 1 度だけ流す。
+    // 渡せずに消えた保留。元の PC は同じ印を数分のあいだ繰り返すので、queueId で覚えて 1 度だけ流す。
     for (const [id, g] of this.goneSeen) if (now - g.at > PEER_CHAT_GONE_KEEP_MS) this.goneSeen.delete(id);
-    // 元の PC が再起動した（hostId が替わった）。預かりはメモリだけなので、自分が預けた文で新しい預かりに無いものは消えている。
+    // 元の PC が再起動した（hostId が替わった）。保留はメモリだけなので、自分が保留に入れた文で新しい保留に無いものは消えている。
     // 再起動の前に渡った文は、そのときの取り込みで mine から落ちているので、ここでは戻さない。
     const goneIn: PeerChatGone[] = [...(s.gone ?? [])];
     const stillQueued = new Set(s.queued.map((q) => q.queueId));
@@ -406,7 +406,7 @@ class Watch {
       }
       this.hostId = s.hostId;
     }
-    // いま預かりにある自分の文だけを覚え直す（消えたものは、渡した、取り消した、捨てられた、のどれかで、もう戻す文ではない）。
+    // いま保留にある自分の文だけを覚え直す（消えたものは、渡した、取り消した、捨てられた、のどれかで、もう戻す文ではない）。
     this.mine.clear();
     for (const q of s.queued) if (q.from.deviceId === this.selfId) this.mine.add(q.queueId);
     for (const g of goneIn) {
@@ -419,7 +419,7 @@ class Watch {
     return { emit, replaced, changed };
   }
 
-  /** 数分以内に分かった、渡せずに消えた預かりの全部。 */
+  /** 数分以内に分かった、渡せずに消えた保留の全部。 */
   recentGone(now: number): PeerChatGone[] {
     return [...this.goneSeen].filter(([, g]) => now - g.at <= PEER_CHAT_GONE_KEEP_MS).map(([queueId, g]) => ({ queueId, reason: g.reason }));
   }
@@ -429,7 +429,7 @@ class Watch {
     this.items.clear();
     this.asks.clear();
     this.cursor = null;
-    // 別の PC へ移ったので、貯めた項目は頭から。起点も頭に戻す（GET の startedAfter が、写しの続きと取り違えられないように）。
+    // 別の PC へ移ったので、貯めた項目は頭から。起点も頭に戻す（GET の startedAfter が、コピーの続きと取り違えられないように）。
     this.startedAfter = null;
     this.status = null;
     this.turnCount = null;
@@ -458,9 +458,9 @@ class Watch {
 
 export class PeerChatViewer {
   private readonly watches = new Map<string, Watch>();
-  /** 会話ごとの、見張りを最後に止めた時刻。 */
+  /** 会話ごとの、監視を最後に止めた時刻。 */
   private readonly endedAt = new Map<string, number>();
-  /** older と turns に答えなかった相手の PC（端末 ID）と、その覚えの期限。 */
+  /** older と turns に答えなかった他の PC（端末 ID）と、その覚えの期限。 */
   private readonly readUnsupported = new Map<string, number>();
   private readonly clock: ViewerClock;
   private readonly newId: () => string;
@@ -475,7 +475,7 @@ export class PeerChatViewer {
   /** 返事を待っている問い合わせの数（試験が、非同期の暗号が片付くのを待つのに使う）。 */
   get inflight(): number { return this.pending; }
 
-  /** その会話を見張っているか（試験と、画面の状態の確かめ用）。 */
+  /** その会話を監視しているか（試験と、画面の状態の確かめ用）。 */
   watching(sessionId: string): boolean { return this.watches.has(sessionId); }
 
   // ---- 入口の確かめ ----
@@ -491,14 +491,14 @@ export class PeerChatViewer {
     return { ok: true, target: t, device };
   }
 
-  // ---- 見張り ----
+  // ---- 監視 ----
 
   /**
    * GET /api/sessions/:id/peer-chat。
-   * 見張りを始める（動いていれば加わる）。
+   * 監視を始める（動いていれば加わる）。
    * 最初の結果が出るまで待って、いまの状態を返す。
-   * after は手元の写しの続きから取る位置で、省くと手元の写しの最後の uuid、null なら頭から。
-   * 動いている見張りには、頭から（null）を求められて起点がそれより後ろのときだけ効く（起点を頭へ広げて取り直す）。
+   * after はローカルのコピーの続きから取る位置で、省くとローカルのコピーの最後の uuid、null なら頭から。
+   * 動いている監視には、頭から（null）を求められて起点がそれより後ろのときだけ効く（起点を頭へ広げて取り直す）。
    */
   async open(sessionId: string, o: { viewer: string; after?: string | null }): Promise<PeerChatViewDto> {
     const got = this.acquire(sessionId, o.viewer, null, o.after);
@@ -512,7 +512,7 @@ export class PeerChatViewer {
 
   /**
    * WebSocket の peerChat.watch。
-   * 見張りを始める。
+   * 監視を始める。
    * 断られたら、reason つきの update を流す。
    */
   watchFromSocket(socket: number, msg: Extract<PeerChatClientMsg, { type: 'peerChat.watch' }>): void {
@@ -551,7 +551,7 @@ export class PeerChatViewer {
     const g = this.gate(sessionId);
     if (!g.ok) return g;
     let w = this.watches.get(sessionId);
-    // 上限は、見張りを作る前に見る（断った見張りを、見ている人のいないまま残さない）。
+    // 上限は、監視を作る前に見る（断った監視を、見ている人のいないまま残さない）。
     const key = viewerKey(socket, viewer);
     if (!w?.viewers.has(key) && this.viewersOf(socket) >= PEER_CHAT_VIEWERS_PER_SOCKET) return { ok: false, reason: 'too-many', device: g.device };
     if (!w && this.watches.size >= PEER_CHAT_WATCHES_MAX) return { ok: false, reason: 'too-many', device: g.device };
@@ -561,7 +561,7 @@ export class PeerChatViewer {
       this.watches.set(sessionId, w);
       void this.run(w);
     } else if (!w.covers(from)) {
-      // 動いている見張りの起点より前（頭から）を求める人が加わった。起点を広げて、同じ見張りで取り直す。
+      // 動いている監視の起点より前（頭から）を求める人が加わった。起点を広げて、同じ監視で取り直す。
       w.rewind(from);
     }
     this.addViewer(w, viewer, socket);
@@ -624,7 +624,7 @@ export class PeerChatViewer {
   }
 
   /**
-   * 見張りの本体。
+   * 監視の本体。
    * 見ている人がいなくなる（abort）か、断られるまで回る。
    */
   private async run(w: Watch): Promise<void> {
@@ -639,12 +639,12 @@ export class PeerChatViewer {
       if (rest > 0) await this.clock.sleep(rest, signal);
     }
     while (!signal.aborted) {
-      // 周ごとの信号。見張りを止めたときに加え、起点を前へ広げられたとき（rewind）も、待ちと問い合わせを捨てて新しい起点から頼み直す。
+      // 周ごとの信号。監視を止めたときに加え、起点を前へ広げられたとき（rewind）も、待ちと問い合わせを捨てて新しい起点から頼み直す。
       const kick = w.kickSignal;
       const iter = AbortSignal.any([signal, kick]);
       const wait = (ms: number) => this.clock.sleep(ms, iter);
-      // 相手と入口を毎周確かめる。
-      // 会話が別の PC へ移ったら、写しを捨てて取り直す。
+      // 接続先と入口を毎周確かめる。
+      // 会話が別の PC へ移ったら、コピーを捨てて取り直す。
       const g = this.gate(w.sessionId);
       if (!g.ok) { this.refuse(w, g.reason); return; }
       if (g.target.deviceId !== w.target.deviceId) w.reset(g.target);
@@ -669,7 +669,7 @@ export class PeerChatViewer {
             if (r.reason === 'offline' || r.reason === 'host-error' || r.reason === 'expired') {
               // 元の PC が offline と答えたときも、Worker の 409 と同じ間を空ける。
               // host-error（元の PC の中の想定外の失敗）も同じ間で頼み直すが、画面が「PC がつながらない」と取り違えないよう、つながりは host-error のまま流す。
-              // expired は、作ったばかりの tail が期限切れと断られたので、2 台の時計のずれである。届いているので offline とは数えず、clock として流す。
+              // expired は、作ったばかりの tail が期限切れと断られたので、2 台の時計のずれである。到着しているので offline とは数えず、clock として流す。
               this.setLink(w, r.reason === 'host-error' ? 'host-error' : r.reason === 'expired' ? 'clock' : 'offline');
               delay = PEER_CHAT_OFFLINE_RETRY_MS[Math.min(offlineStep, PEER_CHAT_OFFLINE_RETRY_MS.length - 1)]!;
               offlineStep++;
@@ -721,7 +721,7 @@ export class PeerChatViewer {
     return PEER_CHAT_ERROR_RETRY_MS[Math.min(errors - 1, PEER_CHAT_ERROR_RETRY_MS.length - 1)]!;
   }
 
-  /** 届かない周が続いたら、画面には offline と知らせる。 */
+  /** 到達しない周が続いたら、画面には offline と知らせる。 */
   private noteErrors(w: Watch, errors: number): void {
     if (errors >= ERRORS_BEFORE_OFFLINE && w.link === 'online') this.setLink(w, 'offline');
   }
@@ -828,7 +828,7 @@ export class PeerChatViewer {
         blobs.push(img);
       }
       if (op.t === 'resume-send') waitMs = RESUME_WAIT_MS;
-      // 元の PC が、画像の取り込みと再開を含む全体をこの長さに収める（過ぎたら expired で、何も預からない）。
+      // 元の PC が、画像の取り込みと再開を含む全体をこの長さに収める（過ぎたら expired で、何も保留しない）。
       wire = { t: op.t, text: op.text, images: [], waitMs };
     } else if (op.t === 'answer') {
       if (op.text !== undefined && Buffer.byteLength(op.text) > PEER_CHAT_TEXT_MAX_BYTES) return { ok: false, reason: 'too-large' };
@@ -866,8 +866,8 @@ export class PeerChatViewer {
 
   /**
    * WebSocket の peerChat.read（older と turns）。
-   * 答えを viewer と req を付けた peerChat.read の知らせで流す（見張りの update と同じく全接続に流れるので、画面が viewer と req で選ぶ）。
-   * 断りは ok が偽の知らせで返す。相手が古いときは ok が真で、older も turns も付かない。
+   * 答えを viewer と req を付けた peerChat.read の知らせで流す（監視の update と同じく全接続に流れるので、画面が viewer と req で選ぶ）。
+   * 断りは ok が偽の知らせで返す。接続先が古いときは ok が真で、older も turns も付かない。
    */
   async readFromSocket(_socket: number, msg: Extract<PeerChatClientMsg, { type: 'peerChat.read' }>): Promise<void> {
     const head = { type: 'peerChat.read' as const, sessionId: msg.sessionId, viewer: msg.viewer, req: msg.req };
@@ -877,7 +877,7 @@ export class PeerChatViewer {
     else this.deps.publish({ ...head, ok: true, ...(r.older ? { older: r.older } : {}), ...(r.turns ? { turns: r.turns } : {}) });
   }
 
-  /** 操作の答えに付いた状態を、動いている見張りの貯めに取り込み、変わっていれば流す。 */
+  /** 操作の答えに付いた状態を、動いている監視の貯めに取り込み、変わっていれば流す。 */
   private absorb(sessionId: string, s: PeerChatState): void {
     const w = this.watches.get(sessionId);
     if (!w || w.refused) return;

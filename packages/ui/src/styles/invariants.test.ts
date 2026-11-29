@@ -34,7 +34,7 @@ describe('全体の決まり', () => {
       for (const old of ['--dur-slow', '--dur-pop', 'var(--ease)', '--ease:']) expect(sheet, `${f}: ${old}`).not.toContain(old);
     }
   });
-  it('ヘッダの右の列を、決め打ちの幅のコンテナクエリで畳まない（畳むのは測る仕組みだけ）', () => {
+  it('ヘッダの右の列を、決め打ちの幅のコンテナクエリで折りたたまない（折りたたむのは測る仕組みだけ）', () => {
     expect(strip(base)).not.toMatch(/@container header \(max-width/);
   });
   it('ウィンドウの高さから決め打ちで引いた高さ（100vh）を、セッション画面の箱に使わない', () => {

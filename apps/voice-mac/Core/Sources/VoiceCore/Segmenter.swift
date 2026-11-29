@@ -18,7 +18,7 @@ public struct Segmenter {
     let maxSamples: Int
 
     private var preRoll: [[Float]] = []
-    private var pending: [[Float]] = []  // 声の確率が高い枠が始まりの数に届くまでの分
+    private var pending: [[Float]] = []  // 声の確率が高い枠が始まりの数に達するまでの分
     private var active = false
     private var buffer: [Float] = []
     private var silentRun = 0

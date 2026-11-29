@@ -12,10 +12,10 @@ export type PtyProcess = { pid: number; onData(cb: (d: string) => void): void; o
 export type PtySpawn = (file: string, args: string[], opts: { name: string; cols: number; rows: number; cwd: string; env: NodeJS.ProcessEnv }) => PtyProcess;
 /** SSH のシェルタブの 1 本のつなぎに、relay が渡すもの（remote/service.ts）。 */
 export type RemoteShellIo = { onStatus(m: import('@agent-hangar/shared').RemoteShellStatusMsg): void; onData(d: string): void; onEnded(): void };
-/** relay から操る、WS 1 本ぶんのつなぎ。detach は ssh の子だけを止め、相手のセッションを残す。 */
+/** relay から操る、WS 1 本ぶんのつなぎ。detach は ssh の子だけを止め、接続先のセッションを残す。 */
 export type RemoteShellHandle = { start(): Promise<void>; retry(): Promise<void>; write(d: string): void; resize(cols: number, rows: number): void; detach(): void };
 export type RemoteShellConnector = { open(io: RemoteShellIo): RemoteShellHandle };
-type Deps = { token: string; /** SSH のシェルタブなら、そのつなぎ口。tmux の検査より先に分ける（tmux が無い PC でも開ける）。 */ remote?: (tabId: string) => RemoteShellConnector | null; /** 待ち受けているポート。許可する Origin をここから組み立てる。 */ port: number; /** hangar の tmux のサーバの組（tmux/servers.ts）。Tmux 1 つなら、そのサーバだけを使う。 */ tmux: Tmux | MuxServers | null; resolveTab: (tabId: string) => string | null; spawn: PtySpawn; /** コントロールモード（tmux/control.ts）でつなぐタブか。シェルのタブだけを真にする。渡さなければ、どのタブも擬似端末の attach。 */ controlTab?: (tabId: string) => boolean; /** コントロールモードのつなぎ。試験で差し替える。 */ controlSpawn?: (tmux: Tmux, name: string) => PtyProcess; /** attach が終わった（tmux の画面が閉じたかもしれない）。run の見張りを急がせる（RunManager.stir）。 */ onExit?: () => void; /** 出力をまとめて送る期間と上限。試験で差し替える。 */ coalesce?: { windowMs: number; maxBytes: number } };
+type Deps = { token: string; /** SSH のシェルタブなら、そのつなぎ口。tmux の検査より先に分ける（tmux が無い PC でも開ける）。 */ remote?: (tabId: string) => RemoteShellConnector | null; /** 待ち受けているポート。許可する Origin をここから組み立てる。 */ port: number; /** hangar の tmux のサーバの組（tmux/servers.ts）。Tmux 1 つなら、そのサーバだけを使う。 */ tmux: Tmux | MuxServers | null; resolveTab: (tabId: string) => string | null; spawn: PtySpawn; /** コントロールモード（tmux/control.ts）でつなぐタブか。シェルのタブだけを真にする。渡さなければ、どのタブも擬似端末の attach。 */ controlTab?: (tabId: string) => boolean; /** コントロールモードのつなぎ。試験で差し替える。 */ controlSpawn?: (tmux: Tmux, name: string) => PtyProcess; /** attach が終わった（tmux の画面が閉じたかもしれない）。run の監視を急がせる（RunManager.stir）。 */ onExit?: () => void; /** 出力をまとめて送る期間と上限。試験で差し替える。 */ coalesce?: { windowMs: number; maxBytes: number } };
 
 /**
  * pty の出力をまとめて送る期間（ミリ秒）。
@@ -34,7 +34,7 @@ export const COALESCE_MAX_BYTES = 64 * 1024;
 export const FLOW_HIGH_CHARS = 128 * 1024;
 export const FLOW_LOW_CHARS = 16 * 1024;
 
-/** close フレームに応えない相手を待つ上限。これを過ぎたら接続を切り、pty を落とす。 */
+/** close フレームに応えない接続先を待つ上限。これを過ぎたら接続を切り、pty を落とす。 */
 const CLOSE_GRACE_MS = 500;
 
 function killQuietly(p: Pick<PtyProcess, 'kill'>): void {
@@ -93,7 +93,7 @@ export function pumpPty(ws: WebSocket, sink: PumpSink, coalesce: { windowMs: num
 /** /ws/pty?tab=<tabId> で node-pty の `tmux attach` を中継する。複数のクライアントが同じ tmux セッションに attach してよい。 */
 export class PtyRelay {
   private wss = new WebSocketServer({ noServer: true });
-  /** 接続と、その接続が抱えている tmux attach の pty。close で確実に回収するために紐づけて持つ。 */
+  /** 接続と、その接続が保持している tmux attach の pty。close で確実に回収するために紐づけて持つ。 */
   private clients = new Map<WebSocket, Pick<PtyProcess, 'kill'>>();
   /** 接続ごとの tmux 名。note が宛先の画面に attach している接続を引くために持つ。 */
   private names = new Map<WebSocket, string>();
@@ -180,8 +180,8 @@ export class PtyRelay {
   }
 
   /**
-   * SSH のシェルタブ（remote/service.ts）。WS 1 本につき link を 1 本起こし、出力は tmux のタブと同じ束ねと流量で送る。
-   * 様子は {t:'remote'} のメッセージで送り、{t:'retry'} を link に渡す。WS が閉じたら link を detach し、相手のセッションは残す。
+   * SSH のシェルタブ（remote/service.ts）。WS 1 本につき link を 1 本起動し、出力は tmux のタブと同じ束ねと流量で送る。
+   * 様子は {t:'remote'} のメッセージで送り、{t:'retry'} を link に渡す。WS が閉じたら link を detach し、接続先のセッションは残す。
    * link は流れを止められない（pause を持たない）ので、ack は数えるだけになる。
    */
   private serveRemote(ws: WebSocket, connector: RemoteShellConnector): void {
@@ -205,7 +205,7 @@ export class PtyRelay {
 
   /**
    * 全員に close フレームを送る。
-   * 応えない相手は CLOSE_GRACE_MS で terminate し、その接続の pty もここで落とす。
+   * 応えない接続先は CLOSE_GRACE_MS で terminate し、その接続の pty もここで落とす。
    * close イベントの発火を当てにすると、止まったタブが tmux attach のプロセスを残してしまう。
    */
   close(): void {

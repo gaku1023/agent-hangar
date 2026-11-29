@@ -9,7 +9,7 @@ import { collapseOut, fadeIn, growIn, motionOn } from './primitives/motionKit.ts
 import { usePresence } from './primitives/usePresence.ts';
 
 /**
- * 起こす条件の 4 つ。
+ * 再開する条件の 4 つ。
  * チップの順は w12 のとおり。
  */
 const WAKE_WHENS: { when: WakeOn['when']; sentence: 'pause.wake.ciDone' | 'pause.wake.ciFailed' | 'pause.wake.review' | 'pause.wake.merged'; chip: 'pause.wake.when.ciDone' | 'pause.wake.when.ciFailed' | 'pause.wake.when.review' | 'pause.wake.when.merged' }[] = [
@@ -36,11 +36,11 @@ const BOLT = (
 );
 
 /**
- * 起こす条件のチップ（A4）。
+ * 再開する条件のチップ（A4）。
  * 文の 1 枚に「外す」を添える。
  * 自分で選ぶときの repo と PR の欄は、点線の「＋」から出したチップにだけ付く。
- * 入るときは高さを伸ばし（growIn）、外すときは畳む（collapseOut）。
- * 畳む間は外す前の文を出し続ける。
+ * 入るときは高さを伸ばし（growIn）、外すときは折りたたむ（collapseOut）。
+ * 折りたたむ間は外す前の文を出し続ける。
  */
 function WakeCard(props: { draft: WakeDraft | null; t: Translate; onChange: (d: WakeDraft) => void; onRemove: () => void; onFieldKey: (e: KeyboardEvent<HTMLInputElement>) => void }) {
   const { t } = props;
@@ -118,7 +118,7 @@ export function PauseDialog(props: PauseProps) {
   const dated = props.choices.filter((c) => c.key !== 'none');
   const [note, setNote] = useState(props.draft);
   const [time, setTime] = useState(props.initialReturnTime);
-  // 起こす条件（#563）。
+  // 再開する条件（#563）。
   // 提案があれば文のカードで見せ、無ければ点線の「＋」から選ぶ。
   // props.wake が null（クラウド無し）なら出さない。
   const suggested = props.wake?.suggested ?? null;

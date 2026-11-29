@@ -12,7 +12,7 @@ export type HostSession = {
    * 動いていなければ null。
    */
   live: LiveStatus | null;
-  /** 本体は入力を受け付けていて、裏の作業（シェル、サブエージェント）だけが動いている（登録の aside）。預かりは止まっているときと同じに渡す。 */
+  /** 本体は入力を受け付けていて、裏の作業（シェル、サブエージェント）だけが動いている（登録の aside）。キューは止まっているときと同じに渡す。 */
   aside: boolean;
   /** 登録の aside の中身（裏のシェルとサブエージェントの数）。現在のカードの材料に載せる。無ければ裏の中身は分からないものとして読む。 */
   liveAside?: LiveAsideDto | null;
@@ -24,8 +24,8 @@ export type HostSession = {
   /** files の探す根。 */
   cwd: string;
   /**
-   * この PC の手元が、いまの会話の持ち主でないことの印。
-   * どれかが真なら、この PC の写しは古いか、ここで動かしてはならない。
+   * この PC が、いまの会話の所有者でないことの印。
+   * どれかが真なら、この PC のコピーは古いか、ここで動かしてはならない。
    * send、answer、interrupt、cancel、tail、files は session-unknown、resume-send と switch-account は resume-failed で断る。
    * lock：ほかの PC で動いている。
    * newerElsewhere：ほかの PC に、この PC より新しい続きがある。
@@ -44,7 +44,7 @@ export type HostSession = {
  */
 export type HostPane = AnswerPane & { captureStyled(): Promise<string | null> };
 
-/** 頼みの送り主の種類。pc はほかの PC（呼び鈴の chat の枠）、phone はスマホ（呼び鈴の phone-chat の枠、mobile/chatHost.ts）。 */
+/** 頼みの送り主の種類。pc はほかの PC（常時接続の chat の枠）、phone はスマホ（常時接続の phone-chat の枠、mobile/chatHost.ts）。 */
 export type PeerChatSenderKind = 'pc' | 'phone';
 
 /**
@@ -59,8 +59,8 @@ export type PeerChatHostEvent = Extract<ServerEvent, { type: 'peerChat.queue' | 
 
 /**
  * PeerChatHost の外の世界。
- * DB、画面、run、時計、呼び鈴は全部ここから入れる（試験は偽物を渡す）。
- * 会話の鍵は sessionId で、預かりも答えの順番も sessionId ごとに持つ（再開で run が替わっても続く）。
+ * DB、画面、run、時計、常時接続は全部ここから入れる（試験は偽物を渡す）。
+ * 会話の鍵は sessionId で、キューも答えの順番も sessionId ごとに持つ（再開で run が替わっても続く）。
  */
 export type PeerChatHostDeps = {
   /** この PC の端末 ID（封の宛先）。 */
@@ -79,7 +79,7 @@ export type PeerChatHostDeps = {
   /**
    * 送り主の種類ごとの入り切り。
    * pc は設定 peerChatAcceptFromPeers（peerChatAcceptOf）、phone は設定 phoneChatAccept（phoneChatAcceptOf）を読む。
-   * 偽なら、その種類の送り主の送る系の頼み（send、answer、interrupt、resume-send、rush、switch-account）を断り、預かっていた文は渡さずに捨てる。
+   * 偽なら、その種類の送り主の送る系の頼み（send、answer、interrupt、resume-send、rush、switch-account）を断り、キューに入れていた文は渡さずに捨てる。
    * cancel は断らない（預けた文を取り戻すだけ）。
    * 読む系（tail、files）は通す。
    */
@@ -129,7 +129,7 @@ export type PeerChatHostDeps = {
    */
   sendInput(sessionId: string, tmuxName: string, text: string): Promise<void>;
   /**
-   * 止まった会話を、画面の再開と同じ道（RunManager.resumeWith）で起こす。
+   * 止まった会話を、画面の再開と同じ道（RunManager.resumeWith）で起動する。
    * 投げれば resume-failed。
    */
   resume(sessionId: string): Promise<unknown>;
@@ -154,7 +154,7 @@ export type PeerChatHostDeps = {
   /**
    * Codex と opencode の確認の口（agentAsk.ts）。hangar の会話の ID で引ける口を provider ごとに渡す。
    * 無い provider の会話は確認を出さず、答えない。
-   * screenAnswer は画面の道（codexDialog.ts、opencodeDialog.ts）。無ければ、API で届かない確認は ask-mismatch で断る（answerable: false）。
+   * screenAnswer は画面の道（codexDialog.ts、opencodeDialog.ts）。無ければ、API で到達できない確認は ask-mismatch で断る（answerable: false）。
    */
   agentAsk?: AgentAskDeps;
   /**
@@ -182,7 +182,7 @@ export type PeerChatHostDeps = {
    */
   hookDecisions?: Pick<HookDecisions, 'decide' | 'isDelivered' | 'withdraw' | 'peek'>;
   newId?(): string;
-  /** 預かりの時計（試験で縮める）。 */
+  /** キューの時計（試験で縮める）。 */
   queue?: { pollMs?: number; expireMs?: number; settleMs?: number };
   /**
    * resume-send で、再開した画面が使えるのを待つ長さ。

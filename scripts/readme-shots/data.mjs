@@ -1,6 +1,6 @@
-// README の画像に写す見本のデータ。名前も中身も架空である。
+// README の画像に写すサンプルのデータ。名前も中身も架空である。
 // 共通の土台（プロジェクト 3 つと過去の会話）。場面が足す分は scenes/<名前>.ts の setup(seed) で足す。
-// 生きた会話の台本は各場面の seed.live() で登録する。
+// 生きた会話のスクリプトは各場面の seed.live() で登録する。
 
 export const PROJECTS = [
   { dir: 'photo-tagger', name: 'photo-tagger' },

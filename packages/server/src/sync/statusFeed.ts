@@ -7,7 +7,7 @@ export type SyncFeedDeps = {
   hub: { broadcast(ev: NoticeEvent): void };
   puller: { skippedEntries(): SyncSkippedDto[]; diskShort(): SyncDiskShortDto | null; pullNow(): Promise<unknown> } | null;
   uploader: { pendingSweep(): number | null } | null;
-  /** 一時停止のまま頼まれた 1 巡の最中か。 */
+  /** 一時停止のまま頼まれた 1 周の最中か。 */
   oncePass: () => boolean;
   /** 本文と設定の出し入れを止めるか（sync/halt.ts の syncHalted）。 */
   isPaused: () => boolean;
@@ -17,7 +17,7 @@ export type SyncFeedDeps = {
 };
 
 export type SyncFeed = {
-  /** 降ろすのを諦めた項目。 */
+  /** ダウンロードするのを諦めた項目。 */
   skipped(): SyncSkippedDto[];
   /** 取り残した本文の件数。数えられない端末では null。 */
   sweep(): number | null;
@@ -33,7 +33,7 @@ export type SyncFeed = {
 };
 
 /**
- * 同期の状態を画面へ届ける道と、メタデータの後のファイルの取り込みを組む。
+ * 同期の状態を画面へ配信する道と、メタデータの後のファイルの取り込みを組む。
  *
  * 状態に添える付録について。
  * 諦めた本文を覚えているのは RemotePuller、取り残しを数えられるのは TranscriptUploader だけで、
@@ -51,11 +51,11 @@ export function createSyncFeed(deps: SyncFeedDeps): SyncFeed {
   };
   // 重なりは RemotePuller が自分の鎖で防ぐので、ここでは頼むだけでよい。
   const pullFiles = (): void => {
-    // 一時停止のあいだは降ろしにも行かない。止めた意味が無くなる。
+    // 一時停止のあいだはダウンロードにも行かない。止めた意味が無くなる。
     if (deps.isPaused()) return;
     void deps.puller?.pullNow().catch((e: unknown) => log('[files]', e instanceof Error ? e.message : e));
   };
-  // pull で入れ替わった行は、適用の側が行の変化の口へ知らせ、events/publisher.ts が画面に届ける。
+  // pull で入れ替わった行は、適用の側が行の変化の口へ知らせ、events/publisher.ts が画面へ配信する。
   // 一時停止が解けたら使用量を取り直す。止まっている間は取りに行かないので、画面の値が古いままになる。
   const listener = (): SyncListener => {
     let wasPaused = deps.isPaused();
@@ -69,7 +69,7 @@ export function createSyncFeed(deps: SyncFeedDeps): SyncFeed {
       },
       toast: (level, message) => deps.toast(level, message),
       // メタデータの pull の後に、ファイルの新着を取りに行く。
-      // 頼まれた 1 巡の最中は、その巡が自分で降ろしに行く（sync/oncePass.ts の rest）。
+      // 頼まれた 1 周の最中は、その周が自分でダウンロードに行く（sync/oncePass.ts の rest）。
       pulled: () => { if (!deps.oncePass()) pullFiles(); },
     };
   };

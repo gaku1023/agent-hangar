@@ -14,7 +14,7 @@ describe('サイドバーの幅（sidebar.width）', () => {
     expect(initialState().sidebarWidth).toBe(SIDEBAR_WIDTH_DEFAULT);
     expect(SIDEBAR_WIDTH_DEFAULT).toBe(208);
   });
-  it('幅を状態に入れて localStorage に残す。範囲の外は端に寄せ、端数は丸める', () => {
+  it('幅を状態に入れて localStorage に残す。範囲の外は端に揃え、端数は丸める', () => {
     const a = resize(initialState(), 300.4);
     expect(a.state.sidebarWidth).toBe(300);
     expect(a.effects).toContainEqual({ kind: 'storage.save', key: SIDEBAR_WIDTH_KEY, value: 300 });

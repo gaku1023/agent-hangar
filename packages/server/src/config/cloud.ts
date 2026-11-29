@@ -10,7 +10,7 @@ import { ensureHome } from './paths.ts';
  * ~/.agent-hangar/cloud.json（版 2）。
  * この PC の X25519 の鍵ペア、世代鍵、スマホ用の鍵、端末トークンを平文で持つので、入れ物を 0700、ファイルを 0600 で置く。
  * 鍵はどれも base64url の 32 バイトである。
- * 世代鍵を手元に持つので、pull のたびに keybox を読まずに済む。
+ * 世代鍵をこの PC に保持するので、pull のたびに keybox を読まずに済む。
  * この中身はログにも例外のメッセージにも出さない。
  */
 export type CloudConfig = {
@@ -25,7 +25,7 @@ export type CloudConfig = {
   currentEpoch: number;
   /** スマホ用の鍵 M[m]。スマホをまだ接続していなければ null。 */
   phoneKey: { epoch: number; key: string } | null;
-  /** 手元で最後に読んだ名簿の版。 */
+  /** この PC で最後に読んだ名簿の版。 */
   rosterVersion: number;
   workerName: string | null;
   accountId: string | null;
@@ -52,10 +52,10 @@ export type LegacyCloudConfig = {
 
 export function cloudConfigPath(home: string): string { return path.join(home, 'cloud.json'); }
 
-/** 他端末から降ろした本文の置き場。 */
+/** 他端末からダウンロードした本文の保存先。 */
 export function remoteRoot(home: string): string { return path.join(home, 'remote'); }
 
-/** ~/.claude へ書き戻す前に取る控えの置き場。 */
+/** ~/.claude へ書き戻す前に取る控えの保存先。 */
 export function backupsRoot(home: string): string { return path.join(home, 'backups'); }
 
 /**
@@ -75,7 +75,7 @@ function readText(home: string): { text: string } | { state: 'absent' | 'broken'
   try {
     return { text: fs.readFileSync(cloudConfigPath(home), 'utf8') };
   } catch (e) {
-    // 無いのは未参加である。読めないのは権限の事故なので、壊れている側に寄せる。
+    // 無いのは未参加である。読めないのは権限の事故なので、壊れている側として扱う。
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { state: 'absent' };
     return { state: 'broken' };
   }
@@ -86,7 +86,7 @@ const isEpoch = (n: unknown): n is number => typeof n === 'number' && Number.isS
 const strOrNull = (s: unknown): string | null => (typeof s === 'string' ? s : null);
 
 /**
- * 版 2 の形を確かめて組み直す。形が違えば null。
+ * 版 2 の形を確かめて作り直す。形が違えば null。
  * setup cloud の下書き（cloud-setup-pending.json）が持つ設定も、同じ形として読む。
  */
 export function parseCloudConfigV2(v: Record<string, unknown>): CloudConfig | null {
@@ -105,7 +105,7 @@ function parseV2(v: Record<string, unknown>): CloudConfig | null {
     if (!/^[1-9][0-9]{0,8}$/.test(n) || !isKey(key)) return null;
     epochs[n] = key;
   }
-  // 今の世代の鍵が手元に無ければ、書くことも読むこともできない。
+  // 今の世代の鍵がこの PC に無ければ、書くことも読むこともできない。
   if (!isEpoch(v.currentEpoch) || !(String(v.currentEpoch) in epochs)) return null;
   let phoneKey: CloudConfig['phoneKey'] = null;
   if (v.phoneKey != null) {
@@ -203,7 +203,7 @@ const TMP_STALE_MS = 60_000;
 
 /**
  * 落ちて取り残された一時ファイルを掃く。
- * 中身は古い鍵と deviceToken の写しなので、置きっぱなしにしない。
+ * 中身は古い鍵と deviceToken のコピーなので、置きっぱなしにしない。
  * 鍵を回した後も、残骸だけが古い鍵を持ち続けることになる。
  * いま別のプロセスが書いている最中のものは消さないよう、古いものだけに絞る。
  */
@@ -262,14 +262,14 @@ function writeCloudJson(home: string, c: CloudConfig | LegacyCloudConfig): void 
 /** cloud.json の権限の確かめの結果。detail は開発者向けの英語の短い説明で、秘密は載らない。 */
 export type CloudConfigPerms = { ok: true } | { ok: false; detail: string };
 
-/** 読み取りを許してよい相手。自分のほかは SYSTEM と Administrators だけである。 */
+/** 読み取りを許してよいアカウント。自分のほかは SYSTEM と Administrators だけである。 */
 const TRUSTED_NAMES = new Set(['system', 'administrators']);
 const TRUSTED_SIDS = new Set(['s-1-5-18', 's-1-5-32-544']);
 /** 読み取りを含む権利。F は全部、M は変更、RX は読み取りと実行、R は読み取り、GR と GA は汎用、RD はデータの読み取り、MA は許される最大。 */
 const READ_RIGHTS = new Set(['F', 'M', 'RX', 'R', 'GR', 'GA', 'RD', 'MA']);
 
 /**
- * icacls の出力から、自分と SYSTEM と Administrators のほかに読み取りを許された相手の名前を返す。
+ * icacls の出力から、自分と SYSTEM と Administrators のほかに読み取りを許されたアカウントの名前を返す。
  * 拒否の項目と、継承の元にだけ効く項目（IO）は数えない。
  * 名前は「ドメイン\名前」の後ろ側で照らす。名前を引けない SID（頭に * が付くこともある）は SID で照らす。
  * 名前が利用者の言語で訳される版の Windows では、SYSTEM と Administrators を他人と読むことがある（警告が出るだけで、漏れを見逃す側には倒れない）。

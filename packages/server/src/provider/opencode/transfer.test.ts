@@ -17,7 +17,7 @@ const exportOf = (directory: string, texts: string[] = ['first']) => ({
 
 const dirtyEnv: NodeJS.ProcessEnv = { ...process.env, CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'abc', HANGAR_TOKEN: 'secret' };
 
-// 偽の opencode を本当に起こす。止め方が POSIX のものなので、Windows では飛ばす（段 G）。
+// 偽の opencode を本当に起動する。止め方が POSIX のものなので、Windows では飛ばす（段 G）。
 posixDescribe('OpencodeTransfer', () => {
   let dir: string;
   let managers: ServeManager[];
@@ -59,7 +59,7 @@ posixDescribe('OpencodeTransfer', () => {
     await transfer.importSession({ hangarSessionId: 'h1', providerSessionId: SES, file, directory: local, replace: false });
     const imports = log().filter((e) => e.ev === 'import');
     expect(imports).toMatchObject([{ via: 'server', id: SES, directory: local, result: 'imported' }]);
-    // 会話の serve につないで取り込む（私用のサーバを別に起こさない）。
+    // 会話の serve につないで取り込む（私用のサーバを別に起動しない）。
     const start = log().find((e) => e.ev === 'start' && e.argv[0] === 'session');
     if (start?.ev !== 'start') throw new Error('no start');
     expect(start.argv).toEqual(['session', 'import', '--server', serves.get('h1')!.url, '--directory', local, file]);

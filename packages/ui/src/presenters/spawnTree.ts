@@ -1,14 +1,14 @@
 import { spawnParentOf, type LiveStatus, type StopReason } from '@agent-hangar/shared';
 
 /**
- * MCP の create_session で起こしたセッションを、起動元の下に入れ子で並べるための道具（サイドバーの実行中と一覧が使う）。
+ * MCP の create_session で起動したセッションを、起動元の下に入れ子で並べるためのツール（サイドバーの実行中と一覧が使う）。
  * 起動元は SessionDto.spawnedBy で、古いサーバは返さないので undefined は null と読む。
  */
 
-/** 起動元ごとの開閉を覚える鍵。サイドバーのグループの畳み（state.sidebarFolded）に同居させるので、プロジェクトの id とぶつからない前置きを付ける。 */
+/** 起動元ごとの開閉を覚える鍵。サイドバーのグループの折りたたみ（state.sidebarFolded）に同居させるので、プロジェクトの id とぶつからない前置きを付ける。 */
 export const spawnFoldKey = (id: string): string => `spawn:${id}`;
 
-/** 畳んだ起動元の行に並べる、子孫ごとの小さな状態の丸。 */
+/** 折りたたんだ起動元の行に並べる、子孫ごとの小さな状態の丸。 */
 export type NestDot = { live: LiveStatus | null; aside: boolean; reason: StopReason | null };
 
 // 入れ子にするときの起動元（spawnParentOf）は、サーバの一覧の形の検索と同じものを使う（shared の sessionList.ts）。

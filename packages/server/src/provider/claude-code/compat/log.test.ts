@@ -23,7 +23,7 @@ describe('CompatLog', () => {
       { contract: 'transcript', value: 'type=x', version: '2.1.301', count: 1, firstSeenAt: 20, lastSeenAt: 20 },
     ]);
   });
-  it('版の無いずれには手元の版を入れ、手元も分からなければ前の版を残す', () => {
+  it('版の無いずれにはローカルの版を入れ、ローカルも分からなければ前の版を残す', () => {
     let local: string | null = '2.1.292';
     const log = new CompatLog({ file: null, localVersion: () => local, now: () => 1 });
     log.note({ contract: 'cli', value: 'help.commands=(missing)', version: null });
@@ -90,7 +90,7 @@ describe('CompatLog', () => {
     fs.writeFileSync(file, JSON.stringify({ version: 1, entries: [{ contract: 'nope', value: 'x' }, { contract: 'cli', value: 'subcommand.added=x', version: null, count: 1, firstSeenAt: 1, lastSeenAt: 1 }] }));
     expect(new CompatLog({ file, localVersion: () => null }).list().map((e) => e.value)).toEqual(['subcommand.added=x']);
   });
-  it('手元の claude の版が変わったら記録を空にし、同じ版と読めない版では残す', () => {
+  it('ローカルの claude の版が変わったら記録を空にし、同じ版と読めない版では残す', () => {
     const file = compatPath(tmp);
     const log = new CompatLog({ file, localVersion: () => null, now: () => 1 });
     log.note({ contract: 'cli', value: 'subcommand.added=x', version: null });
@@ -111,7 +111,7 @@ describe('CompatLog', () => {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8')) as { localVersion: unknown; entries: unknown[] };
     expect(saved).toMatchObject({ localVersion: '2.1.300', entries: [] });
   });
-  it('書き出して読み直すと手元の版も残り、次に違う版が来たら空にする', () => {
+  it('書き出して読み直すとローカルの版も残り、次に違う版が来たら空にする', () => {
     const file = compatPath(tmp);
     const log = new CompatLog({ file, localVersion: () => null, now: () => 1 });
     log.setLocalVersion('2.1.292');
@@ -124,7 +124,7 @@ describe('CompatLog', () => {
     third.setLocalVersion('2.1.300');
     expect(third.count()).toBe(0);
   });
-  it('手元の版の無い古い形のファイルも読め、その後の最初の版では消さない', () => {
+  it('ローカルの版の無い古い形のファイルも読め、その後の最初の版では消さない', () => {
     const file = compatPath(tmp);
     fs.writeFileSync(file, JSON.stringify({ version: 1, entries: [{ contract: 'cli', value: 'subcommand.added=x', version: '2.1.1', count: 1, firstSeenAt: 1, lastSeenAt: 1 }] }));
     const log = new CompatLog({ file, localVersion: () => null });
@@ -138,7 +138,7 @@ describe('CompatLog', () => {
     expect(log.count()).toBe(0);
   });
   it('読み込むとき、今の hangar ではずれでない値を落とし、知らない値と値だけでは決められない値は残して、すぐ書き戻す', () => {
-    // 前の hangar が記録し、手元の claude の版が変わらないので残っていた記録。
+    // 前の hangar が記録し、ローカルの claude の版が変わらないので残っていた記録。
     const file = compatPath(tmp);
     const e = (contract: string, value: string) => ({ contract, value, version: '2.1.295', count: 1, firstSeenAt: 1, lastSeenAt: 1 });
     fs.writeFileSync(file, JSON.stringify({ version: 1, localVersion: '2.1.295', entries: [
@@ -153,7 +153,7 @@ describe('CompatLog', () => {
       'statusline rate_limits.five_hour.resets_at=ms', 'transcript type=brand-new'];
     expect(log.list().map((x) => `${x.contract} ${x.value}`)).toEqual(kept);
     expect(log.count()).toBe(kept.length);
-    // flush を待たずに書き戻している。手元の版も残す。
+    // flush を待たずに書き戻している。ローカルの版も残す。
     const saved = JSON.parse(fs.readFileSync(file, 'utf8')) as { localVersion: unknown; entries: { contract: string; value: string }[] };
     expect(saved.localVersion).toBe('2.1.295');
     expect(saved.entries.map((x) => `${x.contract} ${x.value}`)).toEqual(kept);
@@ -183,7 +183,7 @@ describe('CompatLog', () => {
     expect(log.list().map((x) => x.value)).toEqual(['type=b']);
     expect((JSON.parse(fs.readFileSync(file, 'utf8')) as { entries: { value: string }[] }).entries.map((x) => x.value)).toEqual(['type=b']);
   });
-  // 書けない置き場をディレクトリのモードで作る。Windows の Node はモードで書き込みを止められないので飛ばす。
+  // 書けないディレクトリをディレクトリのモードで作る。Windows の Node はモードで書き込みを止められないので飛ばす。
   posixIt('落とした記録を書き戻せなくても投げない', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const dir = path.join(tmp, 'ro');
@@ -201,7 +201,7 @@ describe('CompatLog', () => {
       fs.chmodSync(dir, 0o700);
     }
   });
-  it('書けない置き場でも投げない', () => {
+  it('書けないディレクトリでも投げない', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     fs.writeFileSync(path.join(tmp, 'blocker'), 'x');
     const log = new CompatLog({ file: path.join(tmp, 'blocker', 'compat.json'), localVersion: () => null });

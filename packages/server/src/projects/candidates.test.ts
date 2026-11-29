@@ -34,7 +34,7 @@ beforeEach(() => {
 afterEach(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('folderCandidates', () => {
-  it('git の根でまとめ、worktree は元のリポジトリへ寄せて数え、会話の多い順に並べる', () => {
+  it('git の根でまとめ、worktree は元のリポジトリへ集約して数え、会話の多い順に並べる', () => {
     const notes = repo(mk(home, 'src', 'notes-app'));
     const gitdir = mk(notes, '.git', 'worktrees', 'wt1');
     fs.writeFileSync(path.join(gitdir, 'commondir'), '../..\n');

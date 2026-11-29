@@ -1,13 +1,13 @@
 import { aadFeed, generatePhoneKeyPair, importMobileKey, seal, type MobileFeed, type MobileInboxResponse, type MobileLiveItem } from '@agent-hangar/shared';
 import { savePairing, savePhoneKey, savePhonePair, type Keyring, type Pairing, type PhoneKey, type PhonePair } from '../store.ts';
 
-/** 試験の「いま」。スマホの日付で 2026-10-17 の 15 時（手元の時間帯）。 */
+/** 試験の「いま」。スマホの日付で 2026-10-17 の 15 時（ローカルの時間帯）。 */
 export const NOW = new Date(2026, 9, 17, 15, 0, 0).getTime();
 export const MIN = 60_000;
 
 export const randomKeyBytes = (): Uint8Array => globalThis.crypto.getRandomValues(new Uint8Array(32));
 export const makeKey = (bytes: Uint8Array = randomKeyBytes()): Promise<CryptoKey> => importMobileKey(bytes, false);
-/** 世代 1 だけの手元の鍵。 */
+/** 世代 1 だけのローカルの鍵。 */
 export const ring = (key: CryptoKey, epoch = 1): Keyring => new Map([[epoch, key]]);
 /** 世代つきのスマホ用の鍵（封じる側に渡す形）。 */
 export const at1 = (key: CryptoKey, epoch = 1): PhoneKey => ({ epoch, key });

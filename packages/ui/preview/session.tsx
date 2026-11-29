@@ -51,7 +51,7 @@ const base = (p: Partial<CardInput>): CardInput => ({
   digest: { sessionId: 's1', turnStartSeq: 0, intent: null, agents: [] }, events: [], turnFrom: 0, live: 'busy', activity: null, now: NOW, viewingAgent: false, clock: () => '10:01', idleFor: '3 分',
   waited: '4 分', artifacts: [], ...p,
 });
-const intent = { text: 'フォームの検証をサーバ側へ寄せる', at: 0, stepsSince: 3, inThisTurn: true };
+const intent = { text: 'フォームの検証をサーバ側へ揃える', at: 0, stepsSince: 3, inThisTurn: true };
 
 export const CARD_CASES: { id: string; title: string; card: NowCardProps }[] = [
   { id: 'waiting', title: '入力待ち（試作 C の実行中）', card: presentNowCard(base({
@@ -84,7 +84,7 @@ export const CARD_CASES: { id: string; title: string; card: NowCardProps }[] = [
   }), ja) },
   { id: 'long', title: '意図が長い（切らずに折り返して全文を出す）', card: presentNowCard(base({
     events: busyEvents(), turnFrom: 0,
-    digest: { sessionId: 's1', turnStartSeq: 0, intent: { ...intent, text: '決済フォームの入力の検証をサーバ側にも足すため、まずクライアント側の検証の一覧と既存のテストを読み、どの検証を共通の関数へ寄せられるかを確かめる。' }, agents: [] },
+    digest: { sessionId: 's1', turnStartSeq: 0, intent: { ...intent, text: '決済フォームの入力の検証をサーバ側にも足すため、まずクライアント側の検証の一覧と既存のテストを読み、どの検証を共通の関数へ揃えられるかを確かめる。' }, agents: [] },
   }), ja) },
 ];
 
@@ -145,7 +145,7 @@ function LiveMock(props: { card: NowCardProps }) {
   return (
     <div style={frame} id="mock-live">
       <Heading badges={[]} live="waiting" name="決済フォームの検証を直す" oneLiner="入力の検証をサーバ側へ寄せ、フォームのテストを更新中" primary="VS Code で開く" />
-      {/* 実物と同じく、タブの列を本体の 1 行目に入れ、右の列はその行から始める（頭の行の右端に畳むボタン）。 */}
+      {/* 実物と同じく、タブの列を本体の 1 行目に入れ、右の列はその行から始める（頭の行の右端に折りたたむボタン）。 */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 240px', gridTemplateRows: '28px minmax(0, 1fr)', columnGap: 8, height: 548, marginTop: 8 }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', gridColumn: 1, gridRow: 1 }}><span style={tab}>Claude</span></div>
         <div style={{ ...termStyle, gridColumn: 1, gridRow: 2 }}>{TERM}</div>

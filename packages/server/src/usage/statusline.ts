@@ -62,9 +62,9 @@ const EMPTY: UsageDto = { fiveHour: null, sevenDay: null, updatedAt: null };
 
 /**
  * 使用率の現在値をアカウントごとに持ち、payload を積む。
- * 使用率は Claude のセッションが動いている間だけ届くので、値が無い payload では直前の値を保つ。
+ * 使用率は Claude のセッションが動いている間だけ到着するので、値が無い payload では直前の値を保つ。
  * ただし週を持ち 5 時間を持たない payload は、5 時間の枠が撤廃されたアカウントとみなし、5 時間を null にする（枠は順に撤廃されている）。
- * 本文の置き場はアカウントの間で共有なので、どのアカウントの値かは payload からは分からない。
+ * 本文のディレクトリはアカウントの間で共有なので、どのアカウントの値かは payload からは分からない。
  * 呼び手が渡す accountOf が、セッションの id から run を引いて決める。
  */
 export class UsageTracker {
@@ -76,7 +76,7 @@ export class UsageTracker {
   private readonly compat: CompatSink;
   private readonly share: UsageShareLink<(accountId: string) => string | null> | null;
 
-  /** share は別の PC と使用率を分ける口（usage/share.ts）。渡さなければ手元の観測だけを持つ。 */
+  /** share は別の PC と使用率を分ける口（usage/share.ts）。渡さなければローカルの観測だけを持つ。 */
   constructor(private readonly db: Db, opts: { now?: () => number; keep?: number; accountOf?: (providerSessionId: string | null, configDir?: string | null) => string; compat?: CompatSink; share?: UsageShareLink<(accountId: string) => string | null> } = {}) {
     this.share = opts.share ?? null;
     this.now = opts.now ?? (() => Date.now());
@@ -92,8 +92,8 @@ export class UsageTracker {
   of(accountId: string): UsageDto { return usageAt(this.merged(accountId), this.now()); }
 
   /**
-   * 手元の観測と、同じ名前のアカウントの別の PC の観測（共有表）のうち、新しい方。
-   * 使用率はアカウントに付く値なので、別の PC で使った分は手元の statusline には届かない。
+   * ローカルの観測と、同じ名前のアカウントの別の PC の観測（共有表）のうち、新しい方。
+   * 使用率はアカウントに付く値なので、別の PC で使った分はローカルの statusline には到着しない。
    */
   private merged(accountId: string): UsageDto {
     const local = this.state.get(accountId) ?? EMPTY;
@@ -132,7 +132,7 @@ export class UsageTracker {
     this.lastAt = (this.db.prepare('select max(at) at from usage_snapshots').get() as { at: number | null }).at ?? 0;
   }
 
-  /** configDir はスニペットが送った claude の設定の置き場。送らない古いスニペットでは undefined、既定の置き場では ''。 */
+  /** configDir はスニペットが送った claude の設定のディレクトリ。送らない古いスニペットでは undefined、既定のディレクトリでは ''。 */
   ingest(raw: unknown, configDir?: string | null): IngestResult | null {
     const p = parseStatusline(raw);
     if (!p) return null;
@@ -163,7 +163,7 @@ export class UsageTracker {
       usageChanged = !sameWindow(next.fiveHour, before.fiveHour) || !sameWindow(next.sevenDay, before.sevenDay) || before.updatedAt === null;
       this.state.set(accountId, next);
       const name = this.share?.nameOf(accountId);
-      // 共有表と同じ値なら書かない。payload は数秒ごとに届くので、変わったときだけ別の PC へ送る。
+      // 共有表と同じ値なら書かない。payload は数秒ごとに到着するので、変わったときだけ別の PC へ送る。
       if (name && differsFromShared(this.share!.usage.read('claude', name), next)) this.share!.usage.publish('claude', name, { fiveHour: next.fiveHour, sevenDay: next.sevenDay, plan: null, observedAt: at });
     }
     return { usage: this.of(accountId), usageChanged, providerSessionId: p.providerSessionId, accountId };

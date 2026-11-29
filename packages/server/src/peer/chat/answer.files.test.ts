@@ -21,8 +21,8 @@ import {
   WRITE_OVERWRITE,
 } from './fileDialogs.fixtures.ts';
 
-// ファイルの道具（Edit、Write、NotebookEdit、Read）の確認を、実機の見本（fileDialogs.fixtures.ts）で照合する試験。
-// 見本の画面を返し、数字が 1 つ届くと閉じる偽のペインを使う。
+// ファイルのツール（Edit、Write、NotebookEdit、Read）の確認を、実機のサンプル（fileDialogs.fixtures.ts）で照合する試験。
+// サンプルの画面を返し、数字が 1 つ到着すると閉じる偽のペインを使う。
 
 class FixturePane implements AnswerPane {
   events: string[] = [];
@@ -75,7 +75,7 @@ const CASES: Case[] = [
   { name: 'Edit（狭い画面、空白を含むパス）', screen: EDIT_NARROW_SPACES, tool: 'Edit', abs: `${CWD}\\long dir name with spaces\\deeper level folder\\some file name.txt`, shown: 'long dir name with spaces\\deeper level folder\\some file name.txt', title: 'some file name.txt' },
 ];
 
-describe('parseDialog: ファイルの道具の確認', () => {
+describe('parseDialog: ファイルのツールの確認', () => {
   for (const c of CASES) {
     it(`${c.name}: 許可の確認で、画面のパスを読む`, () => {
       const d = parseDialog(c.screen);
@@ -99,7 +99,7 @@ describe('parseDialog: ファイルの道具の確認', () => {
   });
 });
 
-describe('answerAsk: ファイルの道具の確認', () => {
+describe('answerAsk: ファイルのツールの確認', () => {
   for (const c of CASES) {
     it(`${c.name}: 絶対パスの ask（hook の入力）が自分の確認に当たり、Yes を 1 回で打つ`, async () => {
       const t = setup(c.screen);
@@ -137,7 +137,7 @@ describe('answerAsk: ファイルの道具の確認', () => {
     });
   }
 
-  it('別のファイルの道具（題と合わない）の ask は断る', async () => {
+  it('別のファイルのツール（題と合わない）の ask は断る', async () => {
     const edit = setup(EDIT_RELATIVE);
     expect(await edit.answerAsk('r1', ask('Write', `${CWD}\\a.txt`), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(await edit.answerAsk('r1', ask('NotebookEdit', `${CWD}\\a.txt`, { askId: 'f2' }), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
@@ -158,7 +158,7 @@ describe('answerAsk: ファイルの道具の確認', () => {
     expect(await t.answerAsk('r1', ask('Edit', 'c:/users/dev/work/proj/sub/m.txt'), ['1'])).toMatchObject({ ok: true });
   });
 
-  it('途中の .. や . は畳んでから比べる', async () => {
+  it('途中の .. や . は正規化してから比べる', async () => {
     const t = setup(EDIT_SUBDIR);
     expect(await t.answerAsk('r1', ask('Edit', `${CWD}\\x\\..\\.\\sub\\m.txt`), ['1'])).toMatchObject({ ok: true });
   });
@@ -260,7 +260,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(u.sent).toEqual([]);
   });
 
-  it('hook が Bash の許可を届けていれば、偽の Read の ask は断る', async () => {
+  it('hook が Bash の許可を送信していれば、偽の Read の ask は断る', async () => {
     const perm = { tool: 'Bash', input: 'cat <<X\n ' + SOLID + '\n Read file\n ' + DASH + '\n Read(/home/dev/notes.txt)', description: null };
     const p = pendingAskFrom(hostSession({ permission: perm }), forgedBash)!;
     expect(p).toMatchObject({ tool: 'Bash' });
@@ -306,7 +306,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(await t.answerer.answerAsk('r', ask('Bash', 'echo fake'), ['1'])).toEqual(MISMATCH);
     expect(await t.answerer.answerAsk('r', ask('Bash', 'echo fake', { askId: 'g2' }), ['1'])).toEqual(MISMATCH);
     expect(t.sent).toEqual([]);
-    // hook がある: 届いた命令の全文でなければ断る。
+    // hook がある: 到着した命令の全文でなければ断る。
     const withHook = pendingAskFrom(hostSession({ permission: { tool: 'Bash', input: 'echo real\n ' + DASH + '\n echo fake', description: null } }), screen)!;
     expect(withHook.input).toContain('echo real');
     expect(await t.answerer.answerAsk('r', ask('Bash', 'echo fake', { askId: 'g3' }), ['1'])).toEqual(MISMATCH);

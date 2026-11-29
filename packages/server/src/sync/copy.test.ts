@@ -19,9 +19,9 @@ const target = () => path.join(claudeDir, 'projects', '-w-alpha', `${UUID}.jsonl
 const REL = `projects/-w-alpha/${UUID}.jsonl`;
 
 /**
- * 他端末から降ろした写しと、その台帳の 1 行を作る。
- * 置き場は puller の remoteTranscriptPath そのもので組み立てる。
- * copy.ts が別の規則で組み立てていたら、ここで置いた写しは見つからずテストが落ちる。
+ * 他端末からダウンロードしたコピーと、その台帳の 1 行を作る。
+ * 保存先は puller の remoteTranscriptPath そのもので組み立てる。
+ * copy.ts が別の規則で組み立てていたら、ここで置いたコピーは見つからずテストが落ちる。
  */
 const seedRemote = (device: string, text: string, mtime: number, sha = sha256Hex(text), rel = REL): string => {
   const p = remoteTranscriptPath(home, device, rel);
@@ -47,32 +47,32 @@ beforeEach(() => {
   upsertShared(db, 'sessions', { id: 's1', provider: 'claude-code', provider_session_id: UUID, cwd: '/w/alpha', home_device: 'dev-b' }, 'dev-b');
 });
 
-describe('compareForResume（手元とほかの PC の写しを比べる、A → B → A）', () => {
+describe('compareForResume（ローカルとほかの PC のコピーを比べる、A → B → A）', () => {
   const compare = () => compareForResume({ db, home, claudeDir, sessionId: 's1' });
-  it('手元が無い、写しが無い、無いセッションは null', () => {
+  it('ローカル側が無い、コピーが無い、無いセッションは null', () => {
     expect(compare()).toBeNull();
     seedRemote('dev-b', 'abc\n', NOW);
     expect(compare()).toBeNull();
     expect(compareForResume({ db, home, claudeDir, sessionId: 'nope' })).toBeNull();
   });
-  it('手元の方が大きいか同じなら null（写しで置き換えない）', () => {
+  it('ローカル側が大きいか同じなら null（コピーで置き換えない）', () => {
     seedRemote('dev-b', 'abc\n', NOW);
     writeLocal('abc\n');
     expect(compare()).toBeNull();
     writeLocal('abc\ndef\n');
     expect(compare()).toBeNull();
   });
-  it('手元が写しの先頭部分なら ahead（ほかの PC がこの続きを進めた）', () => {
+  it('ローカル側がコピーの先頭部分なら ahead（ほかの PC がこの続きを進めた）', () => {
     seedRemote('dev-b', 'turn-1\nturn-2\n', NOW);
     writeLocal('turn-1\n');
     expect(compare()).toEqual({ kind: 'ahead', localSize: 7, remoteSize: 14 });
   });
-  it('手元が写しの先頭部分でなければ diverged（この PC でも別の続きを進めた）', () => {
+  it('ローカル側がコピーの先頭部分でなければ diverged（この PC でも別の続きを進めた）', () => {
     seedRemote('dev-b', 'turn-1\nturn-2\n', NOW);
     writeLocal('turn-1\nlocal\n');
     expect(compare()).toEqual({ kind: 'diverged', localSize: 13, remoteSize: 14 });
   });
-  it('台帳と食い違う写しは使わない', () => {
+  it('台帳と食い違うコピーは使わない', () => {
     seedRemote('dev-b', 'turn-1\nturn-2\n', NOW, 'f'.repeat(64));
     writeLocal('turn-1\n');
     expect(compare()).toBeNull();
@@ -88,12 +88,12 @@ describe('compareForResume（手元とほかの PC の写しを比べる、A →
 });
 
 describe('copyTranscriptForResume', () => {
-  it('写しが無ければ none', () => {
+  it('コピーが無ければ none', () => {
     expect(copy()).toEqual({ kind: 'none' });
     expect(copyTranscriptForResume({ db, home, claudeDir, sessionId: 'nope', overwrite: false })).toEqual({ kind: 'none' });
   });
 
-  it('手元に無ければ、更新時刻が最新の写しを cwd の変換名の下に置く', () => {
+  it('ローカルに無ければ、更新時刻が最新のコピーを cwd の変換名の下に置く', () => {
     seedRemote('dev-b', 'older\n', NOW - 10_000);
     const newer = seedRemote('dev-c', 'newer-body\n', NOW);
     const r = copy();
@@ -103,14 +103,14 @@ describe('copyTranscriptForResume', () => {
     expect(fs.readdirSync(path.dirname(target()))).toEqual([`${UUID}.jsonl`]);
   });
 
-  it('手元の方が大きいか同じなら手元を使う', () => {
+  it('ローカル側が大きいか同じならローカル側を使う', () => {
     seedRemote('dev-b', 'abc\n', NOW);
     writeLocal('abcdef\n');
     expect(copy()).toEqual({ kind: 'kept', target: target() });
     expect(fs.readFileSync(target(), 'utf8')).toBe('abcdef\n');
   });
 
-  it('手元の方が大きいか同じなら、overwrite でも上書きしない', () => {
+  it('ローカル側が大きいか同じなら、overwrite でも上書きしない', () => {
     seedRemote('dev-b', 'abc\n', NOW);
     writeLocal('abcdef\n');
     expect(copy(true)).toEqual({ kind: 'kept', target: target() });
@@ -118,7 +118,7 @@ describe('copyTranscriptForResume', () => {
     expect(fs.existsSync(path.join(home, 'backups'))).toBe(false);
   });
 
-  it('手元の方が小さければ ask を返し、overwrite でバックアップしてから置き換える', () => {
+  it('ローカル側が小さければ ask を返し、overwrite でバックアップしてから置き換える', () => {
     seedRemote('dev-b', 'remote-longer\n', NOW);
     writeLocal('short\n');
     expect(copy()).toEqual({ kind: 'ask', localSize: 6, remoteSize: 14 });
@@ -152,7 +152,7 @@ describe('copyTranscriptForResume', () => {
     expect(fs.readFileSync(target(), 'utf8')).toBe('remote-longer\n');
   });
 
-  it('台帳の SHA-256 と中身が合わない写しは使わず、合う写しへ落とす', () => {
+  it('台帳の SHA-256 と中身が合わないコピーは使わず、合うコピーへ落とす', () => {
     const good = seedRemote('dev-b', 'good-body\n', NOW - 10_000);
     seedRemote('dev-c', 'tampered\n', NOW, 'f'.repeat(64));
     const r = copy();
@@ -160,7 +160,7 @@ describe('copyTranscriptForResume', () => {
     expect(fs.readFileSync(target(), 'utf8')).toBe('good-body\n');
   });
 
-  it('合う写しが 1 つも無ければ none を返し、手元があれば kept のまま触らない', () => {
+  it('合うコピーが 1 つも無ければ none を返し、ローカル側があれば kept のまま触らない', () => {
     seedRemote('dev-c', 'tampered\n', NOW, 'f'.repeat(64));
     expect(copy()).toEqual({ kind: 'none' });
     writeLocal('mine\n');
@@ -190,7 +190,7 @@ describe('copyTranscriptForResume', () => {
     expect(fs.readFileSync(kept, 'utf8')).toBe('MINE-IMPORTANT\n');
   });
 
-  it('手元に何も無くても、リンクの先には作らない', () => {
+  it('ローカルに何も無くても、リンクの先には作らない', () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-outside-'));
     fs.mkdirSync(path.join(claudeDir, 'projects'), { recursive: true });
     fs.symlinkSync(outside, path.join(claudeDir, 'projects', '-w-alpha'));
@@ -210,7 +210,7 @@ describe('copyTranscriptForResume', () => {
     expect(fs.readFileSync(kept, 'utf8')).toBe('MINE\n');
   });
 
-  it('控えの置き場の途中がシンボリックリンクなら、控えも本文も書かない', () => {
+  it('控えの保存先の途中がシンボリックリンクなら、控えも本文も書かない', () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-outside-'));
     fs.mkdirSync(path.join(home, 'backups'), { recursive: true });
     fs.symlinkSync(outside, path.join(home, 'backups', 'transcripts'));
@@ -226,7 +226,7 @@ describe('copyTranscriptForResume', () => {
     expect(() => copy()).toThrow(/セッション/);
   });
 
-  it('写しを探す場所は puller の remoteTranscriptPath と同じである', () => {
+  it('コピーを探す場所は puller の remoteTranscriptPath と同じである', () => {
     seedRemote('dev-b', 'body\n', NOW);
     const r = copy();
     expect(r).toMatchObject({ kind: 'copied', from: remoteTranscriptPath(home, 'dev-b', REL) });
@@ -275,7 +275,7 @@ describe('safeDeviceLabel', () => {
     }
   });
 
-  it('パスとして危ない名前も畳む', () => {
+  it('パスとして危ない名前も正規化する', () => {
     expect(safeDeviceLabel('../evil')).toBe('evil');
     expect(safeDeviceLabel('a/b\\c')).toBe('a-b-c');
     expect(safeDeviceLabel('.')).toMatch(/^device-[0-9a-f]{8}$/);

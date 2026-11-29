@@ -7,32 +7,32 @@ const basename = (p: string): string => path.basename(p);
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
- * 伏せる値。採る道具が、その場の環境と auth status から集める。
- * claudeDir は実際に使った設定の置き場（CLAUDE_CONFIG_DIR か ~/.claude）、tmpRoot はその機械の一時ディレクトリの置き場（os.tmpdir()）とその実体、
+ * 伏せる値。採取ツールが、その場の環境と auth status から集める。
+ * claudeDir は実際に使った設定のディレクトリ（CLAUDE_CONFIG_DIR か ~/.claude）、tmpRoot はその機械の一時ディレクトリのディレクトリ（os.tmpdir()）とその実体、
  * user は OS のユーザー名である。
- * claudeTmp は Claude Code が uid ごとに使う一時の置き場（claudeTmpDirs）で、タスクの出力などがその下に出る。
+ * claudeTmp は Claude Code が uid ごとに使う一時ディレクトリ（claudeTmpDirs）で、タスクの出力などがその下に出る。
  */
 export type Secrets = {
   tmp: string; tmpReal: string; tmpRoot: string; tmpRootReal: string;
   home: string; claudeDir: string; user: string; host: string;
   claudeTmp: string[];
   email: string | null; orgName: string | null; orgId: string | null;
-  /** 利用者の CLAUDE.md の行（前後の空白を除いて 20 文字以上のもの）。見本に残っていたら伏せ残しとする。値は出さない。 */
+  /** 利用者の CLAUDE.md の行（前後の空白を除いて 20 文字以上のもの）。サンプルに残っていたら伏せ残しとする。値は出さない。 */
   contextLines: string[];
 };
 export type Pairs = [string, string][];
 
-/** Claude Code が uid ごとに使う一時の置き場。macOS では /private/tmp が /tmp の実体なので、両方の形で出る。uid が分からない機械（Windows）では空。 */
+/** Claude Code が uid ごとに使う一時ディレクトリ。macOS では /private/tmp が /tmp の実体なので、両方の形で出る。uid が分からない機械（Windows）では空。 */
 export function claudeTmpDirs(uid: number | undefined): string[] {
   return uid === undefined ? [] : [`/private/tmp/claude-${uid}`, `/tmp/claude-${uid}`];
 }
 
 /**
  * 置き換えの組。長いものから当てる（短いものが長いものの一部を先に崩さないように）。
- * 一時ディレクトリとホームは、そのままの形と、Claude Code がプロジェクトの置き場の名前にする形（英数字以外を - にしたもの）の両方を当てる。
- * 設定の置き場は、ホームの下にあることが多いので、ホームより長いものとして先に当たる。置き場の名前の形も当てる。
- * 一時ディレクトリの置き場（macOS なら /var/folders/…/T）は、一時ディレクトリそのものとは別に /tmp へ置き換える。
- * Claude Code の uid ごとの一時の置き場は /tmp/claude-fixture にする。uid は利用者を特定しうるためである。
+ * 一時ディレクトリとホームは、そのままの形と、Claude Code がプロジェクトのディレクトリ名にする形（英数字以外を - にしたもの）の両方を当てる。
+ * 設定のディレクトリは、ホームの下にあることが多いので、ホームより長いものとして先に当たる。ディレクトリ名の形も当てる。
+ * 一時ディレクトリのディレクトリ（macOS なら /var/folders/…/T）は、一時ディレクトリそのものとは別に /tmp へ置き換える。
+ * Claude Code の uid ごとの一時ディレクトリは /tmp/claude-fixture にする。uid は利用者を特定しうるためである。
  * 3 文字より短い値は当てない。ありふれた文字列を崩さないためである。
  * ユーザー名は置き換えない。ありふれた語を崩すので、残っていないかを leaks で見るだけにする。
  */
@@ -60,9 +60,9 @@ const EMAIL_DOMAIN = /[A-Za-z0-9.-]+\.[A-Za-z]{2,}/y;
 
 /**
  * メールアドレスらしい文字列の位置（start から end の手前まで）。置き換え（redactText）と伏せ残しの見つけ方（leaks）が同じものを使う。
- * 拾う範囲は、正規表現 /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g で左から順に重ならずに拾うのと同じにする。
- * その正規表現をそのまま使うと、@ の無い長い連なりで、連なりのどの位置からも試し直して時間が長さの 2 乗に増える（10 万文字で数秒）。
- * そこで @ を 1 つずつ探し、名前の部分は @ から前へ（前に拾った所の終わりまで）、後ろは @ の直後に固定した正規表現で読む。
+ * 検出する範囲は、正規表現 /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g で左から順に重ならずに検出するのと同じにする。
+ * その正規表現をそのまま使うと、@ の無い長い連なりで、連なりのどの位置からも再試行して時間が長さの 2 乗に増える（10 万文字で数秒）。
+ * そこで @ を 1 つずつ探し、名前の部分は @ から前へ（前に検出した所の終わりまで）、後ろは @ の直後に固定した正規表現で読む。
  * 名前の部分は @ で切れるので、どの字も前へ読むのは 1 度だけで、時間は長さに比例する。
  */
 export function emailSpans(text: string): { start: number; end: number }[] {
@@ -164,12 +164,12 @@ function redactCostState(r: Rec): Rec {
 
 /**
  * トランスクリプトの 1 行を伏せる。
- * 添付は、積んだ指示のほかは種類だけを残す。添付には利用者の CLAUDE.md、スキルの一覧、MCP の道具、環境が入るためである。
+ * 添付は、積んだ指示のほかは種類だけを残す。添付には利用者の CLAUDE.md、スキルの一覧、MCP のツール、環境が入るためである。
  * 利用者の発言でない user の行（isMeta）も、本文を伏せる。
  * どの欄の文字列でも、system-reminder の塊は中身を伏せる（isMeta でない所にも文脈が差し込まれる）。考えの塊も中身を伏せる。
  * cost-state の行は、費用と累計の時間を決まった値にする。
- * API の要求の記録（api-request で始まる種類、2.1.300 から）は、種類、会話、版、時刻だけを残す。システムプロンプト、環境、道具の定義、送った本文がまるごと入り、hangar は中身を読まないためである。
- * 種類を名指しせず頭で拾うのは、仲間の種類が増えても伏せ漏らさないためである。
+ * API の要求の記録（api-request で始まる種類、2.1.300 から）は、種類、会話、版、時刻だけを残す。システムプロンプト、環境、ツールの定義、送った本文がまるごと入り、hangar は中身を読まないためである。
+ * 種類を名指しせず頭で検出するのは、仲間の種類が増えても伏せ漏らさないためである。
  */
 export function redactTranscriptLine(rec: unknown, pairs: Pairs): unknown {
   if (!isRec(rec)) return rec;
@@ -182,7 +182,7 @@ export function redactTranscriptLine(rec: unknown, pairs: Pairs): unknown {
   if (r.type === 'user' && r.isMeta === true && isRec(r.message)) r = { ...r, message: { ...r.message, content: '(redacted)' } };
   r = redactThinking(r);
   r = redactCostState(r);
-  // 会話の持ち主の行（session-owner、2.1.319 から）のアカウントの識別子は、auth status に出ないので置き換えの組で当たらない。鍵で伏せる。
+  // 会話の所有者の行（session-owner、2.1.319 から）のアカウントの識別子は、auth status に出ないので置き換えの組で当たらない。鍵で伏せる。
   if (typeof r.accountUuid === 'string') r = { ...r, accountUuid: PLACEHOLDER.accountId };
   return redactDeep(mapStrings(r, (t) => t.replace(REMINDER, REMINDER_REDACTED)), pairs);
 }
@@ -228,7 +228,7 @@ export function redactAuth(rec: unknown, pairs: Pairs): unknown {
   if (typeof out.orgName === 'string') out.orgName = PLACEHOLDER.orgName;
   if (typeof out.orgId === 'string') out.orgId = PLACEHOLDER.orgId;
   if (typeof out.subscriptionType === 'string') out.subscriptionType = PLACEHOLDER.subscriptionType;
-  // 置き場は、チルダの形（~/.claude-alt）で出る版でも置き場の名前が残らないように、直接決まった値にする。
+  // ディレクトリは、チルダの形（~/.claude-alt）で出る版でもディレクトリ名が残らないように、直接決まった値にする。
   if (typeof out.configDirectory === 'string') out.configDirectory = PLACEHOLDER.claudeDir;
   if (typeof out.projectsDirectory === 'string') out.projectsDirectory = `${PLACEHOLDER.claudeDir}/projects`;
   return out;
@@ -253,7 +253,7 @@ function contextNeedles(s: Secrets): string[] {
   const cached = contextNeedleCache.get(s);
   if (cached) return cached;
   const pairs = replacements(s);
-  // 伏せた形も、行と同じく 20 文字以上のものだけにする。短い形は見本のふつうの文字列にも当たるためである。
+  // 伏せた形も、行と同じく 20 文字以上のものだけにする。短い形はサンプルのふつうの文字列にも当たるためである。
   const needles = [...new Set(s.contextLines.flatMap((l) => [l, redactText(l, pairs)]).filter((l) => l.length >= 20))];
   contextNeedleCache.set(s, needles);
   return needles;

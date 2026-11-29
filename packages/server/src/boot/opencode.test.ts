@@ -9,7 +9,7 @@ import { isAlive, ServeRegistry, serveRegistryPath } from '../provider/opencode/
 import { killGroup, startServe } from '../provider/opencode/serve/spawn.ts';
 import { bootOpencode } from './opencode.ts';
 
-// 偽の opencode を本当に起こして止める。
+// 偽の opencode を本当に起動して止める。
 describe('bootOpencode', () => {
   let home: string;
   const pids: number[] = [];
@@ -19,7 +19,7 @@ describe('bootOpencode', () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  it('設定が切でも、前の hangar が残した serve は起動のときに掃除する。ほかは何も起こさない', async () => {
+  it('設定が切でも、前の hangar が残した serve は起動のときに掃除する。ほかは何も起動しない', async () => {
     const { bin, logFile } = writeFakeOpencode(path.join(home, 'oc'));
     const left = await startServe({ bin, env: serveEnv(bin) });
     pids.push(left.pid);
@@ -33,7 +33,7 @@ describe('bootOpencode', () => {
     await oc.stop(1000);
   });
 
-  it('有効なら起こせて、終わりの後片付けで止める。範囲の外の版は種として持つ', async () => {
+  it('有効なら起動できて、終わりの後片付けで止める。範囲の外の版は種として持つ', async () => {
     const { bin } = writeFakeOpencode(path.join(home, 'oc'));
     const settings = { current: { opencodeEnabled: true } };
     const oc = bootOpencode({ home, settings }, { bin: () => bin, version: async () => '2.3.0' });
@@ -44,7 +44,7 @@ describe('bootOpencode', () => {
     expect(new ServeRegistry(serveRegistryPath(home)).list()).toEqual([]);
   });
 
-  it.skipIf(process.platform === 'win32')('範囲の外の版で serve を起こすたびに、知らせの種を画面へ配る口に渡す', async () => {
+  it.skipIf(process.platform === 'win32')('範囲の外の版で serve を起動するたびに、知らせの種を画面へ配る口に渡す', async () => {
     const { bin } = writeFakeOpencode(path.join(home, 'oc'));
     const settings = { current: { opencodeEnabled: true } };
     const seeds: unknown[] = [];

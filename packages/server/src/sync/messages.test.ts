@@ -78,7 +78,7 @@ describe('同期の知らせの文', () => {
     expect(limitedMessage(noon, 'UTC', 'en')).toBe('The Cloudflare free tier limit was reached, so sync is paused until 3:00 PM. It resumes automatically after the limit resets');
   });
 
-  it('一時停止のまま頼んだ 1 巡が上限で断られた知らせは、時刻も自動の再開も言わない', () => {
+  it('一時停止のまま頼んだ 1 周が上限で断られた知らせは、時刻も自動の再開も言わない', () => {
     expect(limitedWhilePausedMessage()).toBe('Cloudflare の無料枠の上限に達したため、同期できませんでした。同期は一時停止のままです');
     expect(limitedWhilePausedMessage('en')).toBe('Could not sync because the Cloudflare free tier limit was reached. Sync is still paused');
   });
@@ -109,7 +109,7 @@ describe('復号の失敗の文', () => {
   });
 });
 
-describe('本文を降ろす失敗の文', () => {
+describe('本文をダウンロードする失敗の文', () => {
   const UUID = '11111111-1111-4111-8111-111111111111';
   let cloud: FakeCloudClient;
   let home: string;

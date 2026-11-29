@@ -8,7 +8,7 @@ const MAX_LIMIT = 2000;
 
 /**
  * 本文を DB に持つエージェント（opencode）の会話の 1 ページを読む。
- * 本文は索引の書き手（indexer/write.ts）が agent_events に 1 行 1 イベントで写してあるので、ファイルは読まない。
+ * 本文は索引の書き手（indexer/write.ts）が agent_events に 1 行 1 イベントでコピーしてあるので、ファイルは読まない。
  * ページの切り方（fromSeq と limit、末尾から読む latest と beforeSeq、続きの nextSeq）は Claude の読み手（provider/claude-code/transcript/page.ts）と同じにする。
  * agentId を省略すると主線を読む。
  */

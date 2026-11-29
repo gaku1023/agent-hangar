@@ -45,7 +45,7 @@ export function pillarOpen(panel: HTMLElement, inner: HTMLElement | null): Promi
   return play(panel, inner, { width: 0, opacity: 0 }, { width: w, opacity: 1 }, w, true);
 }
 
-/** 閉じる。いまの幅から 0 へ畳む。終わったら解決し、畳んだ形を残す（呼び出し側が外す）。 */
+/** 閉じる。いまの幅から 0 へ折りたたむ。終わったら解決し、折りたたんだ形を残す（呼び出し側が外す）。 */
 export function pillarClose(panel: HTMLElement, inner: HTMLElement | null): Promise<void> | null {
   const r = panel.getBoundingClientRect();
   const pinned = inner ? Number.parseFloat(inner.style.width) || inner.getBoundingClientRect().width : r.width;

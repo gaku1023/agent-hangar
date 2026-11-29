@@ -47,7 +47,7 @@ describe('キーマップ', () => {
   });
 
   it('⌘W の説明は、閉じるのがフォーカスのあるペインのシェルタブだけだと書く', () => {
-    expect(labelOf('tab.close')).toBe('操作中のペインのシェルタブを閉じる（無ければペインを分割から外す）');
+    expect(labelOf('tab.close')).toBe('操作中のペインのシェルタブを閉じる（無ければペインを分割から除外）');
   });
 
   it('文字キーは大小を問わない', () => {
@@ -153,7 +153,7 @@ describe('キーマップ', () => {
       // 日本語と英語の両方に説明があり、鍵のまま返ってはいない。
       expect(bindingLabel(ja, b), b.id).not.toBe(b.labelKey);
       expect(bindingLabel(en, b), b.id).not.toBe(b.labelKey);
-      // 引数の置き場が残っていない。
+      // 引数のディレクトリが残っていない。
       expect(bindingLabel(ja, b), b.id).not.toContain('{');
     }
   });

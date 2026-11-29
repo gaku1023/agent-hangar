@@ -1,7 +1,7 @@
 import type { SessionDto } from '@agent-hangar/shared';
 
 /**
- * 画面の試験で使う会話（SessionDto）の見本。
+ * 画面の試験で使う会話（SessionDto）のサンプル。
  * 欄を足すときは、ここの既定に足せばよい。試験ごとの違いだけ over で渡す。
  */
 export function sessionDto(over: Partial<SessionDto> = {}): SessionDto {

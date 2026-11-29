@@ -11,7 +11,7 @@ function Emitter() {
 const rect = (width: number) => () => ({ left: 0, top: 0, width, height: 500, right: width, bottom: 500, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
 
 describe('SplitPane', () => {
-  it('幅の変更は中で処理し、Root には届かない', () => {
+  it('幅の変更は中で処理し、Root には到達しない', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><SplitPane left={<div>左</div>} right={<div>右</div>} /></ActionRoot>);
     const host = screen.getByTestId('split');

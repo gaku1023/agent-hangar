@@ -120,7 +120,7 @@ describe('PUT /m/blobs/:id/:n（スマホが封をした画像を置く）', () 
     expect(await keys('mobile/')).toEqual([]);
   });
 
-  it('スマホが書けるのは自分の下だけ（別のスマホの下には届かない）', async () => {
+  it('スマホが書けるのは自分の下だけ（別のスマホの下には到達しない）', async () => {
     const pc = await joinPc('pc-a');
     const phone = await joinPhone(pc);
     await putBlob(phone.token, 'l-1', 0);

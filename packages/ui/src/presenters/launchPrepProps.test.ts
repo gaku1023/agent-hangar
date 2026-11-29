@@ -34,7 +34,7 @@ describe('右下の知らせの準備の進み', () => {
     expect(presentToasts(closed({ newSessionSent: false }), storeWith(prep()), 5_000).prepProgress).toBeNull();
     expect(presentToasts(closed({ launchPrep: null }), storeWith(prep()), 5_000).prepProgress).toBeNull();
   });
-  it('この画面が起こしていない準備（MCP の起動）も、会話に結び付いて段が動いていれば同じ通知カードで出す（#545）', () => {
+  it('この画面が起動していない準備（MCP の起動）も、会話に結び付いて段が動いていれば同じ通知カードで出す（#545）', () => {
     const cmd = { id: '1', kind: 'command' as const, target: 'my-gpu', action: 'run' as const, state: 'running' as const, fromContext: null, toContext: null, startedAt: 2_000, endedAt: null, reason: null };
     const mcp = prep({ key: 'mcp-00000001', sessionId: 's1', startedAt: 2_000, steps: [cmd] });
     const idle = { ...initialState() };

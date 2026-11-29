@@ -3,7 +3,7 @@ import type { SessionDto, SessionStateDto } from '@agent-hangar/shared';
 import { initialStore, type Store } from '../store/store.ts';
 import { notifyKeep } from './notify.ts';
 
-/** 2026-10-05 の手元の時刻。 */
+/** 2026-10-05 のローカルの時刻。 */
 const at = (h: number, min = 0) => new Date(2026, 9, 5, h, min).getTime();
 const st = (o: Partial<SessionStateDto>): SessionStateDto => ({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: null, ...o });
 const session = (id: string, over: Partial<SessionDto> = {}): SessionDto => ({ id, name: id, live: null, state: null, lastActivityAt: 1, ...over } as unknown as SessionDto);

@@ -32,7 +32,7 @@ export function pruneBackupFiles(root: string, kind: string, keep: number): numb
 
 /**
  * セッションの名前の控え（backups/memos。0.4.0 でノートを外す前はノートも入った）のうち、日数に依らず残す件数。新しい方から数える。
- * 控えは、負けた名前の唯一の置き場である。日数だけで刈ると、しばらく使わなかった PC を起こした時点で消える。
+ * 控えは、負けた名前の唯一の保存先である。日数だけで刈ると、しばらく使わなかった PC を起動した時点で消える。
  */
 export const MEMO_BACKUP_KEEP_COUNT = 200;
 

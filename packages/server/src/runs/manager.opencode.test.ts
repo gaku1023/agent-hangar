@@ -31,10 +31,10 @@ import { until } from '../../test/fake-opencode-events.ts';
 const ev = <K extends FakeOpencodeEvent['ev']>(log: FakeOpencodeEvent[], k: K) => log.filter((e): e is Extract<FakeOpencodeEvent, { ev: K }> => e.ev === k);
 type Row = { id: string; provider: string; provider_session_id: string; project_id: string | null; deleted_at: number | null };
 
-// 偽の opencode の serve を本当に起こす。画面（tmux）は開いた中身を記録するだけの口にする。
+// 偽の opencode の serve を本当に起動する。画面（tmux）は開いた中身を記録するだけの口にする。
 // 起動のコマンド（bash の包みと env -u）を macOS と Linux の形で確かめるので、Windows では飛ばす。
-// serve の起こし方と止め方そのものの Windows の試験は provider/opencode/serve/ の試験が受け持つ。
-posixDescribe('RunManager.start で opencode を起こす（materialize）', () => {
+// serve の起動方法と止め方そのものの Windows の試験は provider/opencode/serve/ の試験が受け持つ。
+posixDescribe('RunManager.start で opencode を起動する（materialize）', () => {
   let db: Db;
   let home: string;
   let cwd: string;
@@ -113,7 +113,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
 
   const params = (over: Partial<LaunchParams> = {}): LaunchParams => ({ agent: 'opencode', projectId: 'p1', ...over });
 
-  posixIt('仮の行 → serve → ID なしの作成 → ID の記録 → 追記の PUT → MCP の connected → 画面、の順で起こす', async () => {
+  posixIt('仮の行 → serve → ID なしの作成 → ID の記録 → 追記の PUT → MCP の connected → 画面、の順で起動する', async () => {
     const { rm, opened, ensured, manager, bin, log } = make({ fake: { mcpPendingPolls: 1 } });
     const r = await rm.start(params({ name: 'しごと', prompt: '直して', autoApprove: true }));
 
@@ -189,7 +189,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     const minimal = make();
     await minimal.rm.start(params());
     const value = (ev(minimal.log(), 'instructions')[0]!.body as { value: string }).value;
-    expect(value).toContain('各ターンの最初の一手で、他のツールより先に');
+    expect(value).toContain('各ターンの最初に、他のツールより先に');
     expect(value).toContain('tools.hangar.set_turn_intent');
     expect(value).not.toContain('AskUserQuestion');
     await minimal.manager.stopAll();
@@ -206,7 +206,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     const value = (ev(log(), 'instructions')[0]!.body as { value: string }).value;
     expect(value).toContain('あなたは agent-hangar から起動されたセッションです。\nプロジェクト：alpha');
     expect(value).toContain('AskUserQuestion');
-    expect(value).toContain('各ターンの最初の一手で、他のツールより先に、set_turn_intent に');
+    expect(value).toContain('各ターンの最初に、他のツールより先に、set_turn_intent に');
     expect(value).not.toContain('ターンを始めたときと方針を変えたときは');
   });
 
@@ -225,7 +225,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(log()).toEqual([]);
   });
 
-  // npm の包み（opencode.cmd）が .exe を指していなければ、読み替えられずに .cmd のまま届く。.cmd は tmux（psmux）から直に起こせない。
+  // npm の包み（opencode.cmd）が .exe を指していなければ、読み替えられずに .cmd のまま到着する。.cmd は tmux（psmux）から直に起動できない。
   posixIt('Windows で opencode が .cmd のままなら、起動の入口で理由を添えて断り、行も serve も作らない', async () => {
     const cmd = 'C:\\Users\\me\\AppData\\Roaming\\npm\\opencode.cmd';
     const { rm, log, opened } = make({ bin: cmd, platform: 'win32' });
@@ -241,7 +241,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     const { rm, log } = make();
     const err = (await rm.start(params({ agent: 'codex' })).then(() => null, (e: unknown) => e)) as Error & { status: number };
     expect(err).toMatchObject({ status: 400 });
-    expect(err.message).toBe('知らないエージェントです: codex');
+    expect(err.message).toBe('不明なエージェントです: codex');
     expect(sessions()).toEqual([]);
     expect(log()).toEqual([]);
   });
@@ -287,7 +287,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(isAlive(ev(log(), 'start')[0]!.pid)).toBe(false);
   });
 
-  posixIt('この PC の LM Studio にあるモデルは、これまでどおり起こす', async () => {
+  posixIt('この PC の LM Studio にあるモデルは、これまでどおり起動する', async () => {
     const { rm, log, opened } = make({ fake: lmFake, preps: new LaunchPreps({ broadcast: () => {} }), localListing: lmListing({ models: ['qwen3.8-27b-mlx'] }) });
     await rm.start(params({ model: 'lmstudio/qwen3.8-27b-mlx' }));
     expect(ev(log(), 'create')).toHaveLength(1);
@@ -303,13 +303,13 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(ev(log(), 'create')).toEqual([]);
   });
 
-  posixIt('準備の無い起動（外のターミナル）は、モデルの有無を確かめずに起こす（TUI の /models で替えられる）', async () => {
+  posixIt('準備の無い起動（外のターミナル）は、モデルの有無を確かめずに起動する（TUI の /models で替えられる）', async () => {
     const { rm, log } = make({ fake: lmFake, localListing: lmListing({ models: ['gemma'] }) });
     await rm.start(params({ model: 'lmstudio/qwen3.6-35b-a3b' }));
     expect(ev(log(), 'create')).toHaveLength(1);
   });
 
-  posixIt('この PC でない接続先のモデルは、LM Studio が止まっていても確かめずに起こす', async () => {
+  posixIt('この PC でない接続先のモデルは、LM Studio が止まっていても確かめずに起動する', async () => {
     const { rm, log } = make({ fake: lmFake, preps: new LaunchPreps({ broadcast: () => {} }), localListing: lmListing({ down: true }) });
     await rm.start(params({ model: 'opencode/big-pickle' }));
     expect(ev(log(), 'create')).toHaveLength(1);
@@ -343,7 +343,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     const { rm, manager, opencode, log } = make({ fake: { activeIds: ['ses_busy'] } });
     const r = await rm.start(params());
     const pid = manager.get(r.sessionId)!.pid;
-    // 状態の面の行（pid は serve の pid）が届いても、run の pid にはしない。TUI の生き死にとは別だからである。
+    // 状態の面の行（pid は serve の pid）が到着しても、run の pid にはしない。TUI の生き死にとは別だからである。
     expect(opencode.live.current()).toEqual([expect.objectContaining({ pid, agent: 'opencode' })]);
     rm.linkRegistry(opencode.live.current());
     expect(runRow(r.run.id).pid).toBeNull();
@@ -383,7 +383,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     for (let i = 0; i < 4; i++) expect(rm.tick().ended).toEqual([]);
     expect(runRow(r.run.id).ended_at).toBeNull();
     expect(isAlive(pid)).toBe(true);
-    // 起動時刻は run ごとに 1 回だけ聞く（Windows では PowerShell を起こすため）。
+    // 起動時刻は run ごとに 1 回だけ聞く（Windows では PowerShell を起動するため）。
     expect(asked).toEqual([wrapper]);
     alive = false;
     expect(rm.tick().ended.map((e) => [e.id, e.endReason])).toEqual([[r.run.id, 'exited']]);
@@ -400,7 +400,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
   });
 
   // opencode の TUI が閉じても登録は変わらないので、stir されず、待機の周期（10 秒）で 2 回抜けるのを待っていた（5〜19 秒）。
-  posixIt('TUI の包みが終わったら、包みの見張りで気づき、一覧から 1 回抜けただけで閉じて serve を止める', async () => {
+  posixIt('TUI の包みが終わったら、包みの監視で気づき、一覧から 1 回抜けただけで閉じて serve を止める', async () => {
     const wrapper = 777_773;
     let alive = true;
     const { rm, manager } = make({ pidAlive: (pid) => pid === wrapper && alive, startTimeOf: () => fileTime(Date.now()) });
@@ -416,7 +416,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     await until(() => !isAlive(pid));
   });
 
-  posixIt('包みのログがまだ無い間は見張れず、書かれたら見張る', async () => {
+  posixIt('包みのログがまだ無い間は監視できず、書かれたら監視する', async () => {
     const wrapper = 777_774;
     let alive = true;
     const { rm } = make({ pidAlive: (pid) => pid === wrapper && alive });
@@ -514,7 +514,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(rm.prepRunning('mcp-key-0001')).toBe(false);
   });
 
-  posixIt('「再開」は serve を新しい秘密で起こし直し、追記を PUT し直し、MCP を待ってから、-s で同じ会話につなぐ。秘密は argv に無い', async () => {
+  posixIt('「再開」は serve を新しい秘密で再起動、追記を PUT し直し、MCP を待ってから、-s で同じ会話につなぐ。秘密は argv に無い', async () => {
     const { rm, manager, opencode, opened, log } = make();
     const r = await rm.start(params({ prompt: '直して', autoApprove: true }));
     const id = ev(log(), 'create')[0]!.id;
@@ -528,7 +528,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     const l = log();
     const starts = ev(l, 'start');
     expect(starts).toHaveLength(2);
-    // 新しい run の MCP の秘密で起こし直す（前の run の秘密は run の終わりで無効にしてある）。
+    // 新しい run の MCP の秘密で再起動する（前の run の秘密は run の終わりで無効にしてある）。
     const config = JSON.parse(starts[1]!.env.OPENCODE_CONFIG_CONTENT!) as { mcp: { servers: { hangar: { headers: { Authorization: string } } } } };
     expect(config.mcp.servers.hangar.headers.Authorization).toBe(`Bearer ${mcpSecretFor(db, r.sessionId)!}`);
     expect(starts[1]!.env.OPENCODE_CONFIG_CONTENT).not.toBe(secret1);
@@ -549,7 +549,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(JSON.parse((db.prepare('select launch_params from runs where id = ?').get(again.run.id) as { launch_params: string }).launch_params)).toMatchObject({ agent: 'opencode' });
   });
 
-  posixIt('「再開」は、動いている run があれば 409、設定が切なら 400 で断り、serve を起こさない', async () => {
+  posixIt('「再開」は、動いている run があれば 409、設定が切なら 400 で断り、serve を起動しない', async () => {
     let enabled = true;
     const { rm, manager, log } = make({ enabledFn: () => enabled });
     const r = await rm.start(params());
@@ -563,7 +563,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(db.prepare("select count(*) c from runs where kind = 'resume'").get()).toEqual({ c: 0 });
   });
 
-  posixIt('「この PC で再開」の取り込みの前の用意（prepareResumeDir）は、再開と同じ理由で断り、通れば場所を返す。serve は起こさない', async () => {
+  posixIt('「この PC で再開」の取り込みの前の用意（prepareResumeDir）は、再開と同じ理由で断り、通れば場所を返す。serve は起動しない', async () => {
     let enabled = true;
     const { rm, manager, log } = make({ enabledFn: () => enabled });
     const r = await rm.start(params());
@@ -589,7 +589,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     // opencode が切か、見つからなければ、起動と同じ文で断る。
     expect(() => make({ claudeBin: null, enabled: false }).rm.assertCanStart('oc1')).toThrow(expect.objectContaining({ status: 400, message: expect.stringContaining('opencode は有効になっていません') }) as Error);
     expect(() => make({ claudeBin: null, bin: null }).rm.assertCanStart('oc1')).toThrow(expect.objectContaining({ status: 400, message: 'opencode が見つかりません（PATH を確認してください）' }) as Error);
-    // 確かめるだけで、run も serve も起こさない。
+    // 確かめるだけで、run も serve も起動しない。
     expect(db.prepare('select count(*) c from runs').get()).toEqual({ c: 0 });
     expect(ev(noClaude.log(), 'start')).toEqual([]);
   });
@@ -604,7 +604,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(runRow(r.run.id).ended_at).toBeNull();
   });
 
-  posixIt('「再開」で serve を起こせなければ 400 で断り、run を作らず、行は消さない', async () => {
+  posixIt('「再開」で serve を起動できなければ 400 で断り、run を作らず、行は消さない', async () => {
     const { rm, manager } = make();
     const r = await rm.start(params());
     rm.tick(); rm.tick();
@@ -618,7 +618,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(mcpSecretFor(db, r.sessionId)).toBeNull();
   });
 
-  posixIt('hangar を起こし直したあと、開いていない会話の serve を起こさない。serve を失った TUI の画面は閉じて lost にする', async () => {
+  posixIt('hangar を再起動したあと、開いていない会話の serve を起動しない。serve を失った TUI の画面は閉じて lost にする', async () => {
     const first = make();
     const open = await first.rm.start(params());
     const closedOne = await first.rm.start(params());
@@ -638,13 +638,13 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(second.log().filter((e) => e.ev === 'start').length).toBe(before);
     expect(second.manager.get(open.sessionId)).toBeNull();
     expect(second.manager.get(closedOne.sessionId)).toBeNull();
-    // 再開すれば、その会話の serve だけを起こす。
+    // 再開すれば、その会話の serve だけを起動する。
     await second.rm.resumeWith(open.sessionId);
     expect(second.log().filter((e) => e.ev === 'start').length).toBe(before + 1);
     expect(second.manager.get(open.sessionId)).not.toBeNull();
   });
 
-  posixIt('hangar を閉じても動いている会話の serve は残り、起こし直した hangar が引き継いで同じ会話につなぎ直す', async () => {
+  posixIt('hangar を閉じても動いている会話の serve は残り、再起動した hangar が引き継いで同じ会話につなぎ直す', async () => {
     const first = make({ secrets: true, fake: { activeIds: [] } });
     const open = await first.rm.start(params());
     const closedOne = await first.rm.start(params());
@@ -678,7 +678,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     await until(() => second.registry.list().length === 0);
   });
 
-  posixIt('引き継いだ serve の TUI の画面が起こし直しの間に閉じていたら、run を lost で閉じて serve も止める', async () => {
+  posixIt('引き継いだ serve の TUI の画面が再起動の間に閉じていたら、run を lost で閉じて serve も止める', async () => {
     const first = make({ secrets: true });
     const open = await first.rm.start(params());
     const pid = first.manager.get(open.sessionId)!.pid;
@@ -713,7 +713,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(calls).toEqual([]);
   });
 
-  posixIt('agent を付けない起動は今までどおり Claude で起こし、opencode には触らない', async () => {
+  posixIt('agent を付けない起動は今までどおり Claude で起動し、opencode には触らない', async () => {
     const { rm, opened, log } = make();
     const r = await rm.start({ projectId: 'p1' });
     expect(sessions()).toEqual([expect.objectContaining({ id: r.sessionId, provider: 'claude-code' })]);
@@ -724,10 +724,10 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(log()).toEqual([]);
   });
 
-  // 外のターミナルの opencode（シェルの包みからの起動、段 D2）。端末の環境変数は届いても使わない。
+  // 外のターミナルの opencode（シェルの包みからの起動、段 D2）。端末の環境変数は到着しても使わない。
   const term = (args: string[], at = cwd) => ({ cwd: at, args, env: { OPENCODE_CONFIG: '/x/opencode.json', PATH: '/from-terminal' } });
 
-  posixIt('外のターミナルの opencode は、作業ディレクトリのプロジェクトで新しい会話を起こし、--auto と --prompt を写す。端末の環境は使わない', async () => {
+  posixIt('外のターミナルの opencode は、作業ディレクトリのプロジェクトで新しい会話を生成し、--auto と --prompt を写す。端末の環境は使わない', async () => {
     const { rm, opened, manager, bin, log } = make();
     const r = await rm.startOpencodeFromTerminal(term(['--auto', '--prompt', '直して']));
     expect(r.attached).toBe(false);
@@ -745,7 +745,7 @@ posixDescribe('RunManager.start で opencode を起こす（materialize）', () 
     expect(JSON.parse((db.prepare('select launch_params from runs where id = ?').get(r.run.id) as { launch_params: string }).launch_params)).toMatchObject({ agent: 'opencode', projectId: 'p1', autoApprove: true });
   });
 
-  posixIt('ディレクトリの引数は作業ディレクトリからの相対で読む。プロジェクトの外なら未分類で起こす', async () => {
+  posixIt('ディレクトリの引数は作業ディレクトリからの相対で読む。プロジェクトの外なら未分類で起動する', async () => {
     fs.mkdirSync(path.join(cwd, 'sub'));
     const { rm, opened, log } = make();
     await rm.startOpencodeFromTerminal(term(['sub']));

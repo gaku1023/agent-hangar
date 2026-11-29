@@ -13,9 +13,9 @@ import { UPDATE_FAIL_REASONS, type UpdateFailReason } from '../store/update.ts';
  */
 export type DesktopBridge = {
   openLog(): Promise<void>; restart(): Promise<void>; pickFolder(defaultPath: string | null): Promise<string | null>;
-  /** 適用の指示書を適用する。引数は無く、指示書は Rust 側が hangar の置き場から読む。 */
+  /** 適用の指示書を適用する。引数は無く、指示書は Rust 側が hangar の保存先から読む。 */
   applyConfigSync(): Promise<ConfigShellOutcome>;
-  /** バックアップの世代（yyyyMMdd-HHmmss）を、対象（claude、codex、opencode、agents-skills）の置き場へ戻す。 */
+  /** バックアップの世代（yyyyMMdd-HHmmss）を、対象（claude、codex、opencode、agents-skills）の保存先へ戻す。 */
   restoreConfigSync(name: string, target: string): Promise<ConfigShellOutcome>;
   /**
    * 適用の履歴（ConfigHistoryDto.id）の 1 回分、または item（ConfigHistoryItemDto.id）の 1 項目を、控えの世代から戻す。item を省くと、その行のまだ戻していない全項目。
@@ -91,7 +91,7 @@ function pollReplyOf(r: unknown): CloudReply<{ status: JoinPollStatus }> {
 /**
  * Rust 側の updater に頼む口（src-tauri/src/updater.rs）。
  * status は動いている版と取得の進み（total は大きさが分からなければ null）を返す。取得の最中に繰り返し読む。
- * check は GitHub の Release の目録を引き、新しい版があればその版とノート（目録の notes、無ければ null）を、無ければ版も null を返す。
+ * check は GitHub の Release の一覧を引き、新しい版があればその版とノート（一覧の notes、無ければ null）を、無ければ版も null を返す。
  * failed は、見つけた版を前に入れようとして失敗していたら、その理由（Rust 側が覚えている。updater.rs の remembered_failure）。無ければ null。
  * download は check で見つけた版を取得し、署名を確かめてデスクトップアプリの中に持つ。install はそれを入れて再起動する（戻らないことがある）。
  * 失敗は UpdateFailure で投げる。

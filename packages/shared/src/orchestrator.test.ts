@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_ORCHESTRATOR, isOrchestratorEffort, isOrchestratorOrigin, isOrchestratorPatch, markOrchestratorText, ORCHESTRATOR_HISTORY_MAX, ORCHESTRATOR_ORIGINS, orchestratorLineage, orchestratorOf, pushOrchestratorHistory } from './orchestrator.ts';
 
 describe('orchestratorOf', () => {
-  it('無い値は、切で、Sonnet と medium の既定に寄せる', () => {
+  it('無い値は、切で、Sonnet と medium の既定に揃える', () => {
     expect(orchestratorOf(undefined)).toEqual({ enabled: false, sessionId: null, agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null, history: [] });
     expect(orchestratorOf(null)).toEqual(DEFAULT_ORCHESTRATOR);
     expect(orchestratorOf('x')).toEqual(DEFAULT_ORCHESTRATOR);
@@ -54,7 +54,7 @@ describe('isOrchestratorPatch', () => {
     expect(isOrchestratorPatch({ enabled: true })).toBe(true);
     expect(isOrchestratorPatch({ model: 'haiku', effort: 'medium' })).toBe(true);
   });
-  it('会話の id は受けない（見張りだけが書く）。形の違う値と知らない鍵、空は断る', () => {
+  it('会話の id は受けない（監視だけが書く）。形の違う値と知らない鍵、空は断る', () => {
     expect(isOrchestratorPatch({ account: 'acc-2' })).toBe(true);
     expect(isOrchestratorPatch({ account: null })).toBe(true);
     expect(isOrchestratorPatch({ account: '' })).toBe(false);

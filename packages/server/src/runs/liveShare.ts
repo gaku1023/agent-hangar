@@ -2,7 +2,7 @@ import type { LiveAsideDto, LiveStatus, StopReason } from '@agent-hangar/shared'
 import type { Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 
-/** 手元で状態が変わってから共有の行へ書くまで、idle と busy を保留する長さ。短い往復で書き込みが増えすぎないようにする。 */
+/** ローカルで状態が変わってから共有の行へ書くまで、idle と busy を保留する長さ。短い往復で書き込みが増えすぎないようにする。 */
 export const LIVE_SHARE_HOLD_MS = 3000;
 
 /** aside は live_aside に書く JSON（裏だけの印）。busy の間だけ持つ。 */

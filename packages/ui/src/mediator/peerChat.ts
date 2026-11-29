@@ -4,10 +4,10 @@ import type { Input, State, Step } from './types.ts';
 
 /**
  * ほかの PC の会話を、チャットの形で見て続ける領域。
- * 見張りの段と会話の項目は WebSocket と HTTP の結果で、Runtime しか知らない事実なので、Store が持つ（store/peerChat.ts）。
+ * 監視の段と会話の項目は WebSocket と HTTP の結果で、Runtime しか知らない事実なので、Store が持つ（store/peerChat.ts）。
  * ここは画面の操作を効果にするだけで、State は変えない（cloudMember.ts と同じ作り）。
  * 効果は Runtime が runtime/peerChat.ts の run に渡す。
- * 例外は、この PC から確認に答えたのに届かなかった知らせ（peerAnswer.failed）で、どの会話を見ていても気づけるよう、画面の下に知らせを積む。
+ * 例外は、この PC から確認に答えたのに到着しなかった知らせ（peerAnswer.failed）で、どの会話を見ていても気づけるよう、画面の下に知らせを積む。
  * 同じ会話への答えがあとで通ったら（peerAnswer.delivered）、その知らせを外す。
  */
 export function peerChatStep(state: State, store: Store, input: Input): Step | null {
@@ -21,7 +21,7 @@ export function peerChatStep(state: State, store: Store, input: Input): Step | n
     return { state: { ...state, toasts: [...state.toasts, toast], nextToastId: state.nextToastId + 1 }, effects: [] };
   }
   if (input.kind === 'runtime' && input.event.type === 'peerAnswer.delivered') {
-    // 同じ会話への答えがあとで通ったら、前の断りの知らせは古い。残すと、通ったのに届かなかったと読める。
+    // 同じ会話への答えがあとで通ったら、前の断りの知らせは古い。残すと、通ったのに到着しなかったと読める。
     const id = input.event.sessionId;
     if (!state.toasts.some((x) => x.peerAnswer === id)) return { state, effects: [] };
     return { state: { ...state, toasts: state.toasts.filter((x) => x.peerAnswer !== id) }, effects: [] };
