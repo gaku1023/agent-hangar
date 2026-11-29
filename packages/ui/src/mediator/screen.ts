@@ -1,7 +1,7 @@
 import { formatRoute, type SearchFilter, type SearchParamsDto } from '@agent-hangar/shared';
 import { translatorOf } from '../presenters/i18n.ts';
 import { overlayReplaceable } from './overlay.ts';
-import { pageSizeStep, pageStep } from './paging.ts';
+import { pageSizeStep, pageStep, SEARCH_SORT_KEY } from './paging.ts';
 import { agentTabStep, jumpStep, leaveTranscriptStep, openAtLatestStep } from './sessionView.ts';
 import type { Effect, Input, Overlay, SearchQuery, State, Step } from './types.ts';
 import { configPartsToLoad, nextWaitingSession, type Store } from '../store/store.ts';
@@ -70,6 +70,8 @@ export function searchParams(state: State): SearchQuery {
   // サーバに問い合わせるのはキーワードか触ったファイルがあるとき（usesServerSearch）なので、ここに来るときはいつも条件がある。
   if (f.status) p.status = f.status;
   else p.hideArchived = true;
+  // 一致順はサーバの既定なので送らない。
+  if (state.searchSort === 'recent') p.sort = 'recent';
   // 先頭から 1 回分だけ読む。続きは「さらに読み込む」（search.more）が offset を付けて読み足す。
   p.limit = SEARCH_STEP;
   return p;
@@ -279,6 +281,13 @@ export function screenStep(state: State, store: Store, input: Input): Step | nul
       const result = store.search.result;
       if ((state.screen.name !== 'home' && state.screen.name !== 'project') || !usesServerSearch(state.search) || !result || store.search.loading || result.hits.length >= result.total) return { state, effects: [] };
       return { state, effects: [{ kind: 'api.search', params: { ...searchParams(state), offset: result.hits.length }, append: true }] };
+    }
+    // 並びを替えたら、覚えて、先頭の 1 回分から問い合わせ直す（読み足した分は並びが変わると使えない）。
+    case 'search.sort': {
+      if (i.sort === state.searchSort) return { state, effects: [] };
+      const next = { ...state, searchSort: i.sort };
+      const ask: Effect[] = (state.screen.name === 'home' || state.screen.name === 'project') && usesServerSearch(next.search) ? [{ kind: 'api.search', params: searchParams(next) }] : [];
+      return { state: next, effects: [{ kind: 'storage.save', key: SEARCH_SORT_KEY, value: i.sort }, ...ask] };
     }
     case 'list.pageSize': return pageSizeStep(state, i.size) ?? { state, effects: [] };
     default: return null;

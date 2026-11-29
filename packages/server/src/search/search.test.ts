@@ -499,3 +499,34 @@ describe('likeSnippet', () => {
     expect(likeSnippet('abc', 'zz')).toBe('abc');
   });
 });
+
+describe('searchSessions の並び（sort）', () => {
+  const put = (id: string, over: Record<string, unknown>) => upsertShared(db, 'sessions', { id, provider: 'claude-code', provider_session_id: 'p-' + id, cwd: '/w', home_device: 'd', ...over }, 'd');
+  const day = (n: number) => Date.parse('2026-10-01T00:00:00Z') + n * 86_400_000;
+  beforeEach(() => {
+    // 名前に当たる古い会話と、要約だけに当たる新しい会話。
+    put('s-name', { custom_title: 'zebraword の会話', last_activity_at: day(1) });
+    put('s-sum', { custom_title: '別の題', last_activity_at: day(2) });
+    db.prepare("insert into session_summaries (session_id, title, one_liner, body, state, next_steps, source, based_on_turns, updated_at, origin_device) values ('s-sum', 't', 'zebraword を直した', '', 'done', '[]', 'in_session', 0, 1, 'd')").run();
+  });
+  it('省くと一致順で、古くても名前に当たった会話が先', () => {
+    const r = searchSessions(db, { q: 'zebraword' });
+    expect(r.hits.map((h) => h.sessionId)).toEqual(['s-name', 's-sum']);
+    expect(r.sort).toBeUndefined();
+  });
+  it('recent は当たった場所によらず最後の活動の新しい順で、そう並べたと返す', () => {
+    const r = searchSessions(db, { q: 'zebraword', sort: 'recent' });
+    expect(r.hits.map((h) => h.sessionId)).toEqual(['s-sum', 's-name']);
+    expect(r.sort).toBe('recent');
+    expect(searchSessions(db, { q: 'zebraword', sort: 'recent', offset: 1, limit: 1 }).hits.map((h) => h.sessionId)).toEqual(['s-name']);
+  });
+  it('recent の時刻は、画面の行と同じく、間引く前の手元の統計（last_ts）が新しければそれを使う', () => {
+    db.prepare('insert into session_stats (session_id, last_ts) values (?, ?)').run('s-name', day(3));
+    expect(searchSessions(db, { q: 'zebraword', sort: 'recent' }).hits.map((h) => h.sessionId)).toEqual(['s-name', 's-sum']);
+  });
+  it('触ったファイルだけの検索も、recent なら同じ時刻で並べる', () => {
+    touchFile('s-name', '/w/zz-file.ts'); touchFile('s-sum', '/w/zz-file.ts');
+    db.prepare('insert into session_stats (session_id, last_ts) values (?, ?)').run('s-name', day(3));
+    expect(searchSessions(db, { q: '', file: 'zz-file', sort: 'recent' }).hits.map((h) => h.sessionId)).toEqual(['s-name', 's-sum']);
+  });
+});

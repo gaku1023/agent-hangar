@@ -32,6 +32,12 @@ function bigramMatch(db: Db, token: string): string | null {
   return 'text : (' + terms.map((t) => `"${t.replace(/"/g, '""')}"`).join(' OR ') + ')';
 }
 
+/**
+ * 新しい順で使う、最後の活動の時刻。画面の行の時刻（db/queries.ts の activity_at）と同じく、
+ * 共有の last_activity_at（5 分未満の進みを間引く）と、手元の統計の last_ts の新しい方にする。そろえないと、並びと出ている時刻が食い違う。
+ */
+const ACTIVITY_SQL = 'max(coalesce(s.last_activity_at, 0), coalesce((select st.last_ts from session_stats st where st.session_id = s.id), 0))';
+
 /** like の部分一致に使う文字列を作る。ワイルドカードと逃げ文字は逃がす。 */
 function likePattern(s: string): string {
   return '%' + s.replace(/[%_\\]/g, (c) => '\\' + c) + '%';
@@ -90,6 +96,9 @@ export function searchSessions(db: Db, params: SearchParamsDto, liveOf: (session
   const match = matchParts.length > 0 ? matchParts.join(' AND ') : null;
   const hasText = long.length > 0 || short.length > 0;
   if (!hasText && !params.file) return { hits: [], total: 0 };
+  const recent = params.sort === 'recent';
+  const sorted: { sort?: 'recent' } = recent ? { sort: 'recent' } : {};
+  const laSql = recent ? ACTIVITY_SQL : 's.last_activity_at';
   const limit = Math.min(Math.max(params.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
   const offset = Math.max(params.offset ?? 0, 0);
 
@@ -123,10 +132,10 @@ export function searchSessions(db: Db, params: SearchParamsDto, liveOf: (session
     && (params.stop === undefined || matchesStopFilter(stopOf(r.sid, r.psid), params.stop));
   if (!hasText) {
     // 本文の条件が無いので、セッションを直接並べる。件数はそのファイルに触れたイベントの数にする。
-    const sql = `select s.id sid, s.provider_session_id psid, (select count(*) from event_index e where e.session_id = s.id and e.file_path like ? escape '\\') n from sessions s where ${where.join(' and ')} order by s.last_activity_at desc`;
+    const sql = `select s.id sid, s.provider_session_id psid, (select count(*) from event_index e where e.session_id = s.id and e.file_path like ? escape '\\') n from sessions s where ${where.join(' and ')} order by ${laSql} desc, s.id`;
     let rows = db.prepare(sql).all(likePattern(params.file!), ...args) as { sid: string; psid: string; n: number }[];
     rows = rows.filter(keep);
-    return { hits: rows.slice(offset, offset + limit).map((r) => ({ sessionId: r.sid, matchCount: r.n, snippets: [] })), total: rows.length };
+    return { hits: rows.slice(offset, offset + limit).map((r) => ({ sessionId: r.sid, matchCount: r.n, snippets: [] })), total: rows.length, ...sorted };
   }
   // トランスクリプト（event_fts）の当たり。
   // MATCH があれば索引で候補が絞れるので event_fts を直接結合する。
@@ -135,7 +144,7 @@ export function searchSessions(db: Db, params: SearchParamsDto, liveOf: (session
   const source = match
     ? `event_fts f join sessions s on s.id = f.session_id where ${[...textWhere, ...where].join(' and ')}`
     : `(select session_id from event_fts f where ${textWhere.join(' and ')} limit ${LIKE_ONLY_SCAN_CAP}) f join sessions s on s.id = f.session_id where ${where.join(' and ')}`;
-  const sql = `select s.id sid, s.provider_session_id psid, s.last_activity_at la, count(*) n from ${source} group by s.id`;
+  const sql = `select s.id sid, s.provider_session_id psid, ${laSql} la, count(*) n from ${source} group by s.id`;
   // 2 文字の語に当たる trigram が無ければ、トランスクリプトのどの行にも当たらない。
   const transcript = noBigramHit ? [] : db.prepare(sql).all(...textArgs, ...args) as { sid: string; psid: string; la: number | null; n: number }[];
 
@@ -151,7 +160,7 @@ export function searchSessions(db: Db, params: SearchParamsDto, liveOf: (session
   const nameHay = "coalesce(nullif(s.custom_title, ''), nullif(n.name, ''), nullif(s.ai_title, ''), substr(s.first_prompt, 1, 40), '')";
   const summaryHay = hayOf(['m.title', 'm.one_liner', 'm.body']);
   const tokenArgs = tokens.map(likePattern);
-  const nameSql = `select * from (select s.id sid, s.provider_session_id psid, s.last_activity_at la, case when ${allLike(nameHay)} then 1 else 0 end nm, case when ${allLike(summaryHay)} then 1 else 0 end sm from sessions s left join session_notes n on n.session_id = s.id and n.deleted_at is null left join session_summaries m on m.session_id = s.id and m.deleted_at is null where ${where.join(' and ')}) where nm = 1 or sm = 1`;
+  const nameSql = `select * from (select s.id sid, s.provider_session_id psid, ${laSql} la, case when ${allLike(nameHay)} then 1 else 0 end nm, case when ${allLike(summaryHay)} then 1 else 0 end sm from sessions s left join session_notes n on n.session_id = s.id and n.deleted_at is null left join session_summaries m on m.session_id = s.id and m.deleted_at is null where ${where.join(' and ')}) where nm = 1 or sm = 1`;
   const named = db.prepare(nameSql).all(...tokenArgs, ...tokenArgs, ...args) as { sid: string; psid: string; la: number | null; nm: number; sm: number }[];
 
   // 2 つの当たりを 1 行にまとめる。重なった行は 1 件に数える。
@@ -165,11 +174,11 @@ export function searchSessions(db: Db, params: SearchParamsDto, liveOf: (session
   }
   // 並び：名前か要約に当たった行（トランスクリプトにも当たった行を含む）を先に、トランスクリプトだけの行が続く。
   // 先の組は名前に当たった行、要約だけの行の順で、組の中は新しい順。後の組は件数の多い順、同じなら新しい順。
+  // 新しい順（sort が recent）は組を作らず、時刻だけで並べる。
   // 最後は id で決める。時刻と件数が同じ行があっても offset をまたいで並びが揺れないようにするためである。
   const head = (r: Row) => r.nm || r.sm;
   const rows = [...merged.values()].filter(keep).sort((a, b) =>
-    Number(head(b)) - Number(head(a))
-    || (head(a) ? Number(b.nm) - Number(a.nm) : b.n - a.n)
+    (recent ? 0 : Number(head(b)) - Number(head(a)) || (head(a) ? Number(b.nm) - Number(a.nm) : b.n - a.n))
     || b.la - a.la
     || (a.sid < b.sid ? -1 : a.sid > b.sid ? 1 : 0));
   const total = rows.length;
@@ -216,5 +225,5 @@ export function searchSessions(db: Db, params: SearchParamsDto, liveOf: (session
       matched,
     };
   });
-  return { hits, total };
+  return { hits, total, ...sorted };
 }

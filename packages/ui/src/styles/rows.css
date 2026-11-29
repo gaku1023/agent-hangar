@@ -171,6 +171,11 @@
 .sessions-cond b { color: var(--ink); font-weight: 600; }
 .sessions-cond-clear { flex: none; gap: 3px; padding: 0 var(--u); color: var(--accent); font-weight: 600; }
 .sessions-cond-count { margin-left: auto; flex: none; font-size: var(--fs-xs); }
+/* 並びの切り替えは件数の手前に置く。行の高さ（20px）に収め、右寄せは切り替えが引き受ける。 */
+.sessions-cond .seg { margin-left: auto; padding: 1px; }
+.sessions-cond .seg > button { height: 18px; }
+.sessions-cond .seg-thumb { top: 1px; bottom: 1px; }
+.sessions-cond .seg + .sessions-cond-count { margin-left: 0; }
 /* 検索の続きを読むボタン。最後の行の下に、行と一緒にスクロールして現れる。残りの件数を淡く添える。 */
 /* ページ送りのバー（A4）。一覧の下に貼り、一覧が残りの高さを受け取ってもバーは縮まない。
    左に範囲、中ほどに番号、右にページの番号の入力と件数。狭い欄では折り返す。 */

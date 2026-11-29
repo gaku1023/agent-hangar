@@ -525,7 +525,7 @@ export function appendSearchResult(prev: SearchResultDto | null, next: SearchRes
   if (!prev) return next;
   const seen = new Set(prev.hits.map((h) => h.sessionId));
   const sessions = [...(prev.sessions ?? []), ...(next.sessions ?? [])];
-  return { hits: [...prev.hits, ...next.hits.filter((h) => !seen.has(h.sessionId))], total: next.total, ...(sessions.length > 0 ? { sessions } : {}) };
+  return { hits: [...prev.hits, ...next.hits.filter((h) => !seen.has(h.sessionId))], total: next.total, ...(next.sort ? { sort: next.sort } : {}), ...(sessions.length > 0 ? { sessions } : {}) };
 }
 
 export function applySubagents(store: Store, sessionId: string, ids: string[]): Store {

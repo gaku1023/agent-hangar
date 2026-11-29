@@ -1,4 +1,4 @@
-import { matchesStopFilter, type SessionDto, type LiveFilter, type SearchFilter, type StatusFilter, type Translate } from '@agent-hangar/shared';
+import { matchesStopFilter, type SessionDto, type LiveFilter, type SearchFilter, type SearchSort, type StatusFilter, type Translate } from '@agent-hangar/shared';
 import { badTokens, queryTokens, type QueryToken } from '../lib/searchTokens.ts';
 import { periodStart, usesServerSearch } from '../mediator/screen.ts';
 import type { State } from '../mediator/types.ts';
@@ -29,7 +29,7 @@ export type StatusTabProps = { tab: StatusTab; label: string; count: string; hot
  * 語で探していて、サーバが当たった場所（matched）を送ってきたときだけ持ち、それ以外は null（rows をそのまま並べる）。
  * 節（今日戻る、確認待ち、Active、Paused、Done）で読む形は無くなった。一覧はいつも平らで、状態のタブで絞る（設計書 2.9 の 2）。
  */
-export type SessionListProps = { text: string; filter: SearchFilter; projects: { id: string; name: string }[]; rows: SessionRowProps[]; total: number; loading: boolean; mode: 'all' | 'search'; conditions: string[]; tabs: StatusTabProps[]; tab: StatusTab; pager: PagerProps | null; statusColumn: boolean; tokens: QueryToken[]; hints: string[]; allCount: number; items?: ListItem[] | null };
+export type SessionListProps = { text: string; filter: SearchFilter; projects: { id: string; name: string }[]; rows: SessionRowProps[]; total: number; loading: boolean; mode: 'all' | 'search'; conditions: string[]; tabs: StatusTabProps[]; tab: StatusTab; pager: PagerProps | null; statusColumn: boolean; tokens: QueryToken[]; hints: string[]; allCount: number; items?: ListItem[] | null; /** 選んでいる並び。語の検索にだけ持ち、あれば条件の行に切り替えを出す。 */ sort?: SearchSort; /** いま出している結果の並び。問い合わせ直している間は前の並びのままである。 */ order?: SearchSort };
 
 /** 一覧の全件の軽い項目。絞り込みとタブの件数に要る状態だけを持つ（candidate は提案があれば true）。 */
 type Facet = { s: SessionDto; id: string; state: SessionRowProps['state']; candidate: true | null };
@@ -167,7 +167,9 @@ export function presentSessionList(state: State, store: Store, now: number, inPr
   // 件数はローカルに無い行も含めた全件である。続きは「さらに読み込む」で足すので、ページ送りは持たない。
   const total = result?.total ?? 0;
   // 当たった場所が到着した語の検索は、見出しで 2 つの組に分ける。サーバは名前か要約の組を先に並べるので、読んだ行の並びはそのまま組の並びになる。
-  const grouped = text !== '' && (result?.hits ?? []).some((h) => h.matched !== undefined);
+  // 新しい順の結果は組を作らず、サーバの順の 1 本にする。行の印（名前の一致、要約に一致）はそのまま残る。
+  const order: SearchSort = result?.sort ?? 'match';
+  const grouped = text !== '' && order === 'match' && (result?.hits ?? []).some((h) => h.matched !== undefined);
   let items: ListItem[] | null = null;
   if (grouped) {
     const named = rows.filter((r) => inNameGroup.has(r.id));
@@ -182,5 +184,5 @@ export function presentSessionList(state: State, store: Store, now: number, inPr
     // 見出しを挟んだ並びと、カーソルが渡る行の並びをそろえる（名前の組が先）。
     rows.splice(0, rows.length, ...named, ...rest);
   }
-  return { text, rows, total, loading: store.search.loading, mode: 'search', pager: null, statusColumn: statusColumnOf(tab, rows), items, ...common };
+  return { text, rows, total, loading: store.search.loading, mode: 'search', pager: null, statusColumn: statusColumnOf(tab, rows), items, ...(text !== '' ? { sort: state.searchSort, order } : {}), ...common };
 }

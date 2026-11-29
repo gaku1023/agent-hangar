@@ -398,7 +398,7 @@ export function listSessionsTool(deps: ToolDeps, ctx: ToolContext, args: Record<
 export function searchSessionsTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
   const q = str(args.query) ?? '';
   // 状態では絞らないので、状態を返す関数は渡さない。
-  const r = searchSessions(deps.db, { q, projectId: str(args.project_id), since: num(args.since), until: num(args.until), file: str(args.file), limit: num(args.limit) });
+  const r = searchSessions(deps.db, { q, projectId: str(args.project_id), since: num(args.since), until: num(args.until), file: str(args.file), limit: num(args.limit), sort: args.sort === 'recent' ? 'recent' : undefined });
   const hits = r.hits.map((h) => {
     const s = getSession(deps.db, deps.live(), h.sessionId, { deviceId: deps.deviceId });
     return {
