@@ -28,6 +28,8 @@ import { parseWakeOn } from '../event/validate.ts';
 import { claimPrTool, draftEventBindingTool } from './eventTools.ts';
 import { callOrchestratorTool, guardWeakTurn, isOrchestratorToolName } from './orchestratorTools.ts';
 import type { OrchestratorAsks } from '../orchestrator/asks.ts';
+import type { PeerAsks, PeerAsksDeps } from '../orchestrator/peerAsks.ts';
+import { peerStopTool, peerTargetOf } from './peerSessionTools.ts';
 import type { PeerChatLocal } from '../peer/chat/host.ts';
 import type { HookDecisions } from '../sessions/hookDecisions.ts';
 import { createScheduleTool, listSchedulesTool, updateScheduleTool } from './scheduleTools.ts';
@@ -76,6 +78,13 @@ export type ToolDeps = {
   projectAccess?: Omit<ProjectToolDeps, 'language'>;
   /** 統括の許可のツールの芯（orchestrator/asks.ts）。無ければ createMcpApp が askLocal から作る。統括の URL 以外からは使わない。 */
   orchestratorAsks?: OrchestratorAsks;
+  /** 統括が別の PC の会話の確認を引いて答える芯（orchestrator/peerAsks.ts）。無ければ createMcpApp が peerViewer から作る。 */
+  orchestratorPeerAsks?: PeerAsks;
+  /**
+   * ほかの PC の会話を見て操作する口（peer/chat/viewer.ts の PeerChatViewer）。
+   * 統括の list_pending_asks・answer_ask・send_to_session が、別の PC の会話に効くのに使う。無ければ別の PC の会話は今までどおり断る。
+   */
+  peerViewer?: PeerAsksDeps['viewer'];
   /** この PC の Claude Code の会話の質問に答える口（peer/chat/host.ts の local）。無ければ統括はどの確認にも答えられない（answerable: false）。 */
   askLocal?: Pick<PeerChatLocal, 'currentAsk' | 'answer'>;
   /** 許可の方針の保存（orchestratorTools.ts の permissionPolicySaver）。無ければ set_permission_policy は知らないツールとして断る。 */
@@ -610,6 +619,11 @@ export function stopSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<s
   const s = targetSession(deps, ctx, args, msg('mcp.stopSession.self'));
   const run = deps.runs.aliveRun(s.id);
   if (!run) throw new ToolError(msg('mcp.stopSession.notRunning'));
+  if (run.deviceId !== deps.deviceId) {
+    // 統括は、同期している別の PC で動いている会話も、その PC へ頼んで止められる（mcp/peerSessionTools.ts）。
+    const lock = peerTargetOf(deps, ctx, s.id);
+    if (lock) return peerStopTool(deps, s.id, lock);
+  }
   if (run.deviceId !== deps.deviceId) throw new ToolError(msg('mcp.stopSession.otherDevice', { device: deviceBrief(deps, s.id)?.name ?? run.deviceId }));
   deps.runs.kill(run.id);
   return { ok: true, session_id: s.id, run_id: run.id };
