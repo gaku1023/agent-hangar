@@ -25,6 +25,12 @@ export type HookSettingsInput = {
    * 渡さなければ鍵ごと足さない（統括でない会話の設定は変わらない）。
    */
   permissions?: { allow: string[]; deny: string[] };
+  /**
+   * hangar が置くファイルのディレクトリ（添付の置き場）。`permissions.additionalDirectories` に書く。
+   * `--add-dir` で渡すと、Claude Code（2.1.332 で確かめた）は起動のたびにディレクトリを信頼するかを尋ねて止まる。settings の項目なら尋ねずに読める。
+   * 空なら書かない。
+   */
+  additionalDirectories?: string[];
 };
 
 /** hook を待つ秒数。裏で走るので claude は待たないが、残り続けないよう区切る。 */
@@ -47,7 +53,9 @@ export function hookSettingsJson(o: HookSettingsInput): string {
   const entry = [{ matcher: 'AskUserQuestion', hooks: [hook] }];
   const waiting = { type: 'command', command: o.node, args: [o.script, o.mcpConfigPath], timeout: PERMISSION_WAIT_SECONDS };
   const hooks = { PreToolUse: entry, PostToolUse: entry, PostToolUseFailure: entry, PermissionRequest: [{ matcher: '*', hooks: [waiting] }] };
-  return JSON.stringify(o.permissions ? { hooks, permissions: { allow: o.permissions.allow, deny: o.permissions.deny } } : { hooks });
+  const dirs = o.additionalDirectories?.length ? { additionalDirectories: o.additionalDirectories } : {};
+  const permissions = { ...(o.permissions ? { allow: o.permissions.allow, deny: o.permissions.deny } : {}), ...dirs };
+  return JSON.stringify(Object.keys(permissions).length > 0 ? { hooks, permissions } : { hooks });
 }
 
 /** 0600 で書いて、そのパスを返す。消すのは MCP の設定と同じ後始末（removeMcpConfig、pruneMcpConfigs）である。 */
