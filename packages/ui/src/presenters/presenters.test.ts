@@ -645,14 +645,15 @@ describe('セッションの並び順', () => {
 });
 
 describe('presentSession（実行中）', () => {
-  it('ローカルの Claude Code の会話には上部の確認のバナーを出さない（ターミナルで答える）。Codex には出す', () => {
+  it('ローカルの会話の画面には、どの provider でも上部の確認のバナーを出さない（ターミナルで答える。ホームの行には出す）', () => {
     const store = storeWith();
     store.runs = { r1: runDto('r1', 's1') };
     const ask = { askId: 'k1', kind: 'permission' as const, tool: 'Bash', input: 'ls', options: [{ key: '1', label: 'Yes' }], multi: false, allowText: false };
     store.localAsks = { s1: { ask, pending: false, answered: null, gone: false } };
-    expect(presentSession(initialState(), store, NOW, 's1').ask).toBeNull();
-    store.sessions.s1 = { ...store.sessions.s1!, provider: 'codex' };
-    expect(presentSession(initialState(), store, NOW, 's1').ask).toMatchObject({ sessionId: 's1', row: { askId: 'k1' } });
+    for (const provider of ['claude-code', 'codex', 'opencode'] as const) {
+      store.sessions.s1 = { ...store.sessions.s1!, provider };
+      expect('ask' in presentSession(initialState(), store, NOW, 's1')).toBe(false);
+    }
   });
 
   it('run とタブと選択、信頼ダイアログの案内、再開の可否', () => {
