@@ -64,6 +64,7 @@ export const mcpKeys = {
   'mcp.intent.badLength': ['max'],
   'mcp.sessionStatus.pastReturnAt': ['now', 'returnOn', 'returnTime'],
   'mcp.sessionStatus.pastReturnOn': ['now', 'returnOn'],
+  'mcp.sessionStatus.pausedNeedsDate': [],
   'mcp.sessionStatus.statusInvalid': [],
   'mcp.sessionStatus.returnOnMustBeString': [],
   'mcp.sessionStatus.returnTimeMustBeString': [],
@@ -235,4 +236,7 @@ export const mcpKeys = {
   'mcp.project.confirmedParam': [],
   'mcp.project.needsConfirmation': [],
   'mcp.project.promoteExists': ['error'],
+  'mcp.peerSession.submitRequired': [],
+  'mcp.peerSession.refusedBySetting': ['device'],
+  'mcp.peerSession.sendFailed': ['device', 'reason'],
 } as const satisfies MessageSpec;

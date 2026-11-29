@@ -26,6 +26,7 @@ beforeEach(async () => {
   t.deps.peerChat = {
     open: async (id, o) => { opened.push({ id, viewer: o.viewer, after: o.after }); return viewDto; },
     op: async (id, op) => { ops.push({ id, op }); return opResult; },
+    unwatch: () => {},
   };
   app = createApp(t.deps);
 });

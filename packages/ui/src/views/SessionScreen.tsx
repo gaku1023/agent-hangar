@@ -34,6 +34,7 @@ import { Transcript } from './Transcript.tsx';
 import { TurnIndex } from './TurnIndex.tsx';
 import { useNarrow } from './useNarrow.ts';
 import { newPrepKey } from '../lib/prepKey.ts';
+import { LocalPathSessionContext } from './primitives/Markdown.tsx';
 
 const ACTION_ICON: Record<SessionActionId, IconName> = {
   openEditor: 'openEditor', resume: 'resume', resumeHere: 'resumeHere', openTerminal: 'openTerminal',
@@ -327,7 +328,12 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
     </div>
   );
   // 続けて呼んだツールは 1 行にまとめる（T1）。詳細表示の間は、今までどおり 1 件ずつにする。
-  const transcript = <Transcript sessionId={id} items={props.items} hasMore={props.hasMore} loading={props.loading} follow={props.follow} live={props.live !== null} remaining={Math.max(props.total - props.loaded, 0)} jump={props.jump} hasNewer={props.hasNewer} groupTools={!props.showRaw} />;
+  // 本文のローカルのパスは、この PC に記録のある会話だけリンクにする（別の PC の会話のパスは、その PC のもの）。
+  const transcript = (
+    <LocalPathSessionContext.Provider value={props.remoteOnly ? null : id}>
+      <Transcript sessionId={id} items={props.items} hasMore={props.hasMore} loading={props.loading} follow={props.follow} live={props.live !== null} remaining={Math.max(props.total - props.loaded, 0)} jump={props.jump} hasNewer={props.hasNewer} groupTools={!props.showRaw} />
+    </LocalPathSessionContext.Provider>
+  );
 
   // ほかの PC の Claude Code の会話は、読み取り専用のトランスクリプトの代わりにチャットを出す。
   // 元の PC が現在のカードの材料を送ってきたときは、この PC の会話と同じ右の欄（折りたためる器）にカードを置く。

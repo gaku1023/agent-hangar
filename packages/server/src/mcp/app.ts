@@ -1,5 +1,6 @@
 import { SCHEDULE_MIN_EVERY_MINUTES } from '@agent-hangar/shared';
 import { AGENT_KINDS, orchestratorOf, permissionPolicyOf } from '@agent-hangar/shared';
+import { createPeerAsks } from '../orchestrator/peerAsks.ts';
 import { createOrchestratorAsks, ORCHESTRATOR_POLICY_RATE, type OrchestratorAsks } from '../orchestrator/asks.ts';
 import { userTurnOf } from '../orchestrator/turnMark.ts';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -227,7 +228,10 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
     report: new ReportService(realReportDeps({ db: given.db, deviceId: given.deviceId, language: given.language ?? defaultLanguage, openUrl: given.openUrl ?? openWithOs })),
   };
   // 統括の許可の芯も、答えた確認と回数の上限を要求をまたいで覚えるので、アプリに 1 つだけ作る。
-  const deps: typeof withReport = withReport.orchestratorAsks ? withReport : { ...withReport, orchestratorAsks: orchestratorAsksFor(withReport) };
+  const withAsks: typeof withReport = withReport.orchestratorAsks ? withReport : { ...withReport, orchestratorAsks: orchestratorAsksFor(withReport) };
+  // 別の PC の会話の確認も、答えた確認を要求をまたいで覚えるので、アプリに 1 つだけ作る。
+  const deps: typeof withAsks = withAsks.orchestratorPeerAsks || !withAsks.peerViewer ? withAsks
+    : { ...withAsks, orchestratorPeerAsks: createPeerAsks({ db: withAsks.db, deviceId: withAsks.deviceId, viewer: withAsks.peerViewer }) };
   const app = new Hono();
   const handle = async (req: Request, sessionId: string | null, sessionSecret = false) => {
     if (req.method === 'GET') return new Response(null, { status: 405, headers: { allow: 'POST, DELETE' } });

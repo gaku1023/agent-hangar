@@ -154,6 +154,8 @@ export class SummaryJob {
    */
   private proposeFrom(sessionId: string, p: SummaryProposal | undefined): void {
     if (!p || this.isLive(sessionId)) return;
+    // 日付の無い Paused の提案は書かない（2026-11-30）。
+    if (p.status === 'paused' && p.returnInDays === null) return;
     const cur = getSessionState(this.deps.db, sessionId);
     if (cur && (cur.status !== null || cur.candidate !== null)) return;
     const now = this.now();
@@ -161,7 +163,7 @@ export class SummaryJob {
       proposeSessionState(this.deps.db, this.deps.deviceId, sessionId, {
         status: p.status,
         note: p.note,
-        returnOn: p.status === 'paused' ? addDays(localDate(now), p.returnInDays ?? 1) : null,
+        returnOn: p.status === 'paused' && p.returnInDays !== null ? addDays(localDate(now), p.returnInDays) : null,
         source: 'post_hoc',
         now,
       });
