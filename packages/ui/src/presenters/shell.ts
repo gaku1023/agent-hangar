@@ -15,7 +15,7 @@ import { presentOverlap } from './overlap.ts';
 import { descendantsEnd, nestOrder, spawnFoldKey, spawnParentOf, type NestDot } from './spawnTree.ts';
 import { projectDisplayName } from './projectName.ts';
 import { newSessionTarget, type NewSessionTarget } from './newSession.ts';
-import { presentDeleteApprovals, type DeleteApprovalRow } from './deleteApprovals.ts';
+import { presentDeleteApprovals, type DeleteApprovalBundle } from './deleteApprovals.ts';
 import { presentOrchestrator, presentOrchestratorNav, type OrchestratorNavProps, type OrchestratorPillarProps } from './orchestrator.ts';
 import { isPeerChatCandidate } from './peerChat.ts';
 import { presentPeerOrigin, type PeerOriginProps } from './peerOrigin.ts';
@@ -145,7 +145,7 @@ export type SideLiveProps = { count: number; ids: string[]; rows: SideLiveRow[];
   pins: SideLiveRow[];
   /** 完了までスヌーズ中の会話の id。サイドバーは前の描画と比べ、戻った行を 1 度だけ光らせる（presenters/snoozeReturn.ts）。持たなければ空と同じ。 */
   snoozed?: string[] };
-export type ShellProps = { approvals: DeleteApprovalRow[]; /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget };
+export type ShellProps = { /** 削除の依頼の束。依頼が無ければ null。 */ approvals: DeleteApprovalBundle | null; /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget };
 
 /**
  * 切れているあいだのバナー。
