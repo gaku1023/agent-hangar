@@ -117,6 +117,8 @@
   --dur-notice-in: 220ms;
   --dur-notice-out: 200ms;
   --dur-notice-away: 140ms;
+  /* サイドバーの開閉で、面（本文、ヘッダの右の行、バナー）が前の左端から今の左端へ滑る長さ。大きさは最初の 1 回で決め、そのあと面だけを動かす。 */
+  --dur-slide: 200ms;
   /* 入りも出も出だしが速く、終わりへ静かに収まる。 */
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-leave: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -152,6 +154,6 @@
   :root {
     --dur-fast: 0ms; --dur: 0ms; --dur-exit: 0ms; --dur-swap: 0ms; --dur-state: 0ms; --dur-reveal: 0ms; --dur-veil: 0ms; --stagger: 0ms; --rise: 0px;
     --dur-press: 0ms; --dur-hover-out: 0ms; --dur-fold-in: 0ms; --dur-fold-out: 0ms; --dur-dialog-in: 0ms; --dur-dialog-out: 0ms;
-    --dur-palette-in: 0ms; --dur-palette-out: 0ms; --dur-notice-in: 0ms; --dur-notice-out: 0ms; --dur-notice-away: 0ms;
+    --dur-palette-in: 0ms; --dur-palette-out: 0ms; --dur-notice-in: 0ms; --dur-notice-out: 0ms; --dur-notice-away: 0ms; --dur-slide: 0ms;
   }
 }

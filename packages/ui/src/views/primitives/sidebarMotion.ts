@@ -4,10 +4,11 @@ import { beginLayoutMotion, endLayoutMotion, LAYOUT_SETTLED } from './layoutMoti
 /**
  * サイドバーの開閉の動き（M4「なめらかな受け渡し」と「ハンガーの揺れ」）。
  * 開閉で .shell の data-sidebar が替わった直後に呼ぶ。
- * 前の形と今の形の配置を同じ描画の中で測り（前の形は印を一瞬戻して測る）、差を Web Animations で埋める。
- * 幅、項目の箱、アイコン、項目名、開閉のボタンを同じ長さと曲線で動かすので、文字やアイコンが飛ばない。
+ * 大きさは最初の 1 回で決める。列の幅は今の形のまま動かさず、端末の寸法合わせ（fit）も、その形になったときの 1 回だけである。
+ * そのあと、前の形と今の形の配置を同じ描画の中で測り（前の形は印を一瞬戻して測る）、差を transform と Web Animations で埋めて見た目の移動を作る。
+ * 本文、バナー、ヘッダの右の行（面）は前の左端から今の左端へ滑り、サイドバーの箱、項目の箱、アイコン、項目名、開閉のボタンも同じ長さと曲線で動く。
  * ロゴはヘッダにあって開閉では動かないが、図のハンガーはサイドバーの動きに引かれて、起動画面と同じ振り子で揺れて止まる。
- * reduced motion では --dur が 0 になり、動かさない。
+ * reduced motion では --dur-slide が 0 になり、動かさない。
  */
 
 /** 動いている間 .shell に付ける印。サイドバーの CSS（吹き出しを消すなど）が使う。端末への知らせは data-layout-moving。 */
@@ -52,13 +53,15 @@ const boxIn = (el: Element, side: DOMRect | undefined): Box => {
 const shift = (a: Box, ab: Box, b: Box, bb: Box) => `translate(${(a.x - ab.x) - (b.x - bb.x)}px, ${(a.y - ab.y) - (b.y - bb.y)}px)`;
 
 /** 測る要素。項目ごとに箱とアイコンと項目名を持つ。 */
-type Parts = { side: HTMLElement | null; mark: HTMLElement | null; items: { box: HTMLElement; icon: Element | null; label: HTMLElement | null; edge: boolean }[] };
-type Snap = { cols: string; col1: string; sideW: number; items: { box: Box; radius: string; icon: Box | null; label: Box | null }[] };
+type Parts = { side: HTMLElement | null; mark: HTMLElement | null; surfaces: HTMLElement[]; items: { box: HTMLElement; icon: Element | null; label: HTMLElement | null; edge: boolean }[] };
+type Snap = { sideW: number; lefts: number[]; items: { box: Box; radius: string; icon: Box | null; label: Box | null }[] };
 
 function parts(shell: HTMLElement): Parts {
   return {
     side: shell.querySelector<HTMLElement>('.sidebar'),
     mark: shell.querySelector<HTMLElement>('.header .brand-mark'),
+    // 面：端末を含む本文と、その上のバナー、ヘッダの右の行。いずれも格子の 2 列目から始まる。
+    surfaces: [...shell.querySelectorAll<HTMLElement>(':scope > .main, :scope > .banners, :scope > .header > .header-row')],
     // 開閉のボタンも、項目と同じく箱とアイコンを移す（ホームの行の右端からサイドバーの一番上へ）。項目の後ろに並べる。
     // ボタンはサイドバーの右端に揃えて置く（edge）。横はサイドバーの右端に付いて動かし、ホームの項目名の上を横切らないようにする。
     items: [
@@ -73,28 +76,30 @@ function parts(shell: HTMLElement): Parts {
 function snap(shell: HTMLElement, p: Parts): Snap {
   const side = p.side?.getBoundingClientRect();
   return {
-    cols: getComputedStyle(shell).gridTemplateColumns,
-    col1: getComputedStyle(shell).getPropertyValue('--col1').trim(),
     sideW: side?.width ?? 0,
+    lefts: p.surfaces.map((el) => el.getBoundingClientRect().left),
     items: p.items.map((it) => ({ box: boxIn(it.box, side), radius: getComputedStyle(it.box).borderRadius, icon: it.icon && boxIn(it.icon, side), label: it.label && boxIn(it.label, side) })),
   };
 }
 
+/** 動いた世代。取り消された動きの後始末（遅れて来る）が、新しい動きの印を外さないために数える。 */
+const generation = new WeakMap<HTMLElement, number>();
+
 function settle(shell: HTMLElement): void {
   shell.removeAttribute(MOVING_ATTR);
-  endLayoutMotion(shell);
 }
 
 /** 動かさないときも、止まったことは知らせる。数えるので、begin と対にして呼ぶ。 */
 function settleNow(shell: HTMLElement): void {
   beginLayoutMotion(shell);
   settle(shell);
+  endLayoutMotion(shell);
 }
 
 export function playSidebarMotion(shell: HTMLElement): void {
-  const dur = motionMs('--dur', shell);
+  const dur = motionMs('--dur-slide', shell);
   if (!dur || typeof shell.animate !== 'function') { settleNow(shell); return; }
-  const easing = motionEase('--ease-out', shell);
+  const easing = motionEase('--ease-enter', shell);
   // 開閉し直したら、前の動きを捨ててから測る。残したままだと、途中の形を前の形として測ってしまう。
   for (const a of shell.getAnimations({ subtree: true })) if (a.id === ID) a.cancel();
   const collapsed = shell.dataset.sidebar === 'collapsed';
@@ -107,13 +112,16 @@ export function playSidebarMotion(shell: HTMLElement): void {
 
   const opts: KeyframeAnimationOptions = { duration: dur, easing, id: ID };
   shell.setAttribute(MOVING_ATTR, '');
-  beginLayoutMotion(shell);
-  // 幅。本文は格子の 2 列目、ヘッダは subgrid で同じ列を使うので、列の幅を動かせばどちらも付いてくる。
-  // 本文と検索欄の左の余白（--gutter-l）は左の列の幅（--col1、base.css で登録してある）から決まるので、--col1 も同じ長さで動かす。
-  // 列の幅そのものも並べて動かすのは、登録したカスタムプロパティの補間が効かない環境でも、開閉の動きだけは残すためである。
-  const cols = shell.animate([{ gridTemplateColumns: F.cols, '--col1': F.col1 }, { gridTemplateColumns: L.cols, '--col1': L.col1 }], opts);
-  // 取り消された動き（開閉し直した）は、数だけ返す。印（MOVING_ATTR）は、すぐ後に始まる新しい動きのものなので外さない。
-  cols.finished.then(() => settle(shell), () => endLayoutMotion(shell));
+  const gen = (generation.get(shell) ?? 0) + 1;
+  generation.set(shell, gen);
+  const done = () => { if (generation.get(shell) === gen) settle(shell); };
+  // 面は、格子の列が今の形になった位置から、前の左端の分だけずらして始め、元の位置へ滑る。幅は補間しない。
+  // 右の端は、開くときは本文が狭まった分だけ空き、閉じるときはシェルの外へ出て切られる。
+  p.surfaces.forEach((el, i) => el.animate([{ transform: `translateX(${F.lefts[i]! - L.lefts[i]!}px)` }, { transform: 'none' }], opts));
+  // サイドバーの箱は、前の幅から今の幅まで動かす。端末は中に無いので、幅を補間してよい。
+  const side = p.side?.animate([{ width: `${F.sideW}px` }, { width: `${L.sideW}px` }], opts);
+  // 取り消された動き（開閉し直した）の後始末は、世代が古いので印を外さない。すぐ後に始まる新しい動きのものだからである。
+  if (side) side.finished.then(done, done); else done();
 
   // 項目の箱は位置と大きさと角の丸みを移し、中のアイコンは、箱の動きを打ち消したうえで自分の場所の差を移す。
   const shown = { visibility: 'visible' } as const;

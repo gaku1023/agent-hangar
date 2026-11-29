@@ -23,6 +23,11 @@ describe('役割の長さ', () => {
     expect([ms('--dur-press'), ms('--dur-fold-in'), ms('--dur-fold-out'), ms('--dur-dialog-in'), ms('--dur-dialog-out'), ms('--dur-palette-in'), ms('--dur-palette-out'), ms('--dur-notice-in'), ms('--dur-notice-out')])
       .toEqual([110, 180, 180, 180, 120, 150, 120, 220, 200]);
   });
+  // サイドバーの開閉で、面（本文、ヘッダの右の行、バナー）が滑る長さ。2026-11-30 の試作で利用者が選んだ。
+  it('面の滑りは 200ms で、動きを減らす設定では 0', () => {
+    expect(ms('--dur-slide')).toBe(200);
+    expect(tokens.slice(tokens.indexOf('prefers-reduced-motion'))).toContain('--dur-slide: 0ms');
+  });
   it('曲線は入りも出も出だしが速い', () => {
     expect(tokens).toMatch(/--ease-enter:\s*cubic-bezier\(0\.2,\s*0\.8,\s*0\.2,\s*1\)/);
     expect(tokens).toMatch(/--ease-leave:\s*cubic-bezier\(0\.2,\s*0\.8,\s*0\.2,\s*1\)/);

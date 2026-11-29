@@ -4,7 +4,7 @@
  * reduced motion では tokens.css が長さを 0 にするので、ここも 0 を返す。
  */
 export type DurationToken = '--dur-fast' | '--dur' | '--dur-exit' | '--dur-swap' | '--dur-reveal' | '--stagger'
-  | '--dur-press' | '--dur-fold-in' | '--dur-fold-out' | '--dur-dialog-in' | '--dur-dialog-out' | '--dur-palette-in' | '--dur-palette-out' | '--dur-notice-in' | '--dur-notice-out' | '--dur-notice-away';
+  | '--dur-press' | '--dur-fold-in' | '--dur-fold-out' | '--dur-dialog-in' | '--dur-dialog-out' | '--dur-palette-in' | '--dur-palette-out' | '--dur-notice-in' | '--dur-notice-out' | '--dur-notice-away' | '--dur-slide';
 export type MotionToken = DurationToken | '--ease-out' | '--ease-in' | '--rise' | '--ease-enter' | '--ease-leave';
 
 /** トークンの計算済みの値。読めなければ空文字。 */
