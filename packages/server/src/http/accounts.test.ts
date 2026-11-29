@@ -142,6 +142,36 @@ describe('アカウントの HTTP', () => {
     expect(((await res.json()) as { error: string }).error).toContain('claude が見つかりません');
   });
 
+  it('login/code はコードをログインに渡し、結果に応じて AccountsDto か 409 を返す。状態の URL と断りの数を載せる', async () => {
+    const id = (await call('POST', '/accounts', { name: '大学' })).json.accounts[1]!.id;
+    const auth = new AccountAuth({ claudeBin: () => '/bin/claude', run });
+    const submit = vi.spyOn(auth, 'submitCode');
+    vi.spyOn(auth, 'loginOf').mockImplementation((a) => (a === id ? { method: 'code', verificationUrl: 'https://claude.ai/oauth/authorize?x', rejected: 1 } : null));
+    const app = new Hono();
+    accountsRoutes(app, { ...deps, auth });
+    const post = async (body: unknown) => {
+      const res = await app.request(`/accounts/${id}/login/code`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
+      return { status: res.status, json: (await res.json()) as AccountsDto & { error?: string } };
+    };
+    expect((await post({})).status).toBe(400);
+    expect(submit).not.toHaveBeenCalled();
+    submit.mockResolvedValueOnce('ok');
+    const ok = await post({ code: 'abc#def', url: 'https://claude.ai/oauth/authorize?x' });
+    expect(ok.status).toBe(200);
+    expect(submit).toHaveBeenLastCalledWith(id, 'abc#def', 'https://claude.ai/oauth/authorize?x');
+    expect(ok.json.accounts[1]!.login).toEqual({ method: 'code', verificationUrl: 'https://claude.ai/oauth/authorize?x', rejected: 1 });
+    expect(ok.json.accounts[0]!.login).toBeUndefined();
+    submit.mockResolvedValueOnce('rejected');
+    expect((await post({ code: 'bad' })).status).toBe(200);
+    expect(submit).toHaveBeenLastCalledWith(id, 'bad', undefined);
+    submit.mockResolvedValueOnce('mismatch');
+    const stale = await post({ code: 'abc' });
+    expect(stale.status).toBe(409);
+    expect(stale.json.error).toContain('画面の確認が変わった');
+    submit.mockResolvedValueOnce('not-running');
+    expect((await post({ code: 'abc' })).status).toBe(409);
+  });
+
   it('ログインの途中のアカウントを外すと、外す前にログインの子プロセスを止める。最初のアカウントは外せず、止めもしない', async () => {
     const id = (await call('POST', '/accounts', { name: '大学' })).json.accounts[1]!.id;
     let aborted = 0;

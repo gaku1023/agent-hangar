@@ -366,8 +366,12 @@ export type AccountAuthDto = { loggedIn: boolean; email: string | null; plan: st
 export type AccountDto = { id: string; name: string; dir: string; color: string; primary: boolean; auth: AccountAuthDto | null; usage: UsageDto; loginRunning: boolean; linkProblem: string | null;
   /** リンクの場所にあるファイルが共有側と中身が違い、選んで直せる項目の名前（GET /api/accounts/:id/link-conflicts で詳細）。ディレクトリや張れなかった項目は入れない。 */
   linkConflicts: string[];
-  /** ログイン中だけ持つ（Codex）。userCode と verificationUrl は確認コードの方法のとき。cancelledBy は後から始めたログインに取り消した側の名前。 */
-  login?: { method: 'browser' | 'deviceCode'; userCode?: string; verificationUrl?: string; cancelledBy?: string } };
+  /**
+   * ログイン中だけ持つ。
+   * Codex：userCode と verificationUrl は確認コードの方法のとき。cancelledBy は後から始めたログインに取り消した側の名前。
+   * Claude：method は code で、verificationUrl は claude auth login の画面から読んだ URL（読めるまでは無い）。rejected は断られたコードの数（無ければ 0）。
+   */
+  login?: { method: 'browser' | 'deviceCode' | 'code'; userCode?: string; verificationUrl?: string; cancelledBy?: string; rejected?: number } };
 /** 衝突したファイルの片側。text は 256KB を超えるか NUL を含むと null。 */
 export type LinkConflictSideDto = { text: string | null; mtimeMs: number; size: number };
 /** 衝突した 1 項目の両側（ローカル = そのアカウントのディレクトリ、共有 = 最初のディレクトリ）。 */

@@ -5,6 +5,7 @@ import { approvalText, cancelledText, loggedOutText, type AccountView } from '..
 import type { AccountSettingsProps } from '../presenters/settings.ts';
 import { isComposing } from './ime.ts';
 import { InvestigateButton } from './InvestigateButton.tsx';
+import { LoginCodeFields } from './LoginCodeFields.tsx';
 import { useT } from './primitives/language.tsx';
 import { Icon } from './primitives/Icon.tsx';
 import { InfoTip } from './primitives/InfoTip.tsx';
@@ -57,6 +58,34 @@ function ProblemNote(props: { text: string | null }) {
   }, [props.text !== null]);
   if (!note.mounted) return null;
   return <div ref={note.ref} className="account-set-problem" aria-hidden={note.leaving ? true : undefined}>{last.current}</div>;
+}
+
+/**
+ * claude auth login の画面から URL が読めている間、行の下に出すコード入力（会話のカードと同じ LoginCodeFields）。
+ * 入るときは growIn で伸ばし、ログインが終わって消えるときは collapseOut で折りたたむ。折りたたむ間は、消える前の URL を出し続ける。
+ * 設定を開いたときに最初からあるものは動かさない（ProblemNote と同じ）。
+ */
+function LoginCodeBand(props: { account: AccountView }) {
+  const emit = useEmit();
+  const a = props.account;
+  const url = a.auth === 'running' && a.login?.method === 'code' ? a.login.verificationUrl ?? null : null;
+  const last = useRef(url);
+  if (url !== null) last.current = url;
+  const band = usePresence<HTMLDivElement>(url !== null, (el) => (motionOn(el) ? collapseOut(el) : null));
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (url !== null && band.ref.current) growIn(band.ref.current);
+    // 入る向きの変わり目だけで動かす。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url !== null]);
+  if (!band.mounted || last.current === null) return null;
+  const shown = last.current;
+  return (
+    <div ref={band.ref} className="account-set-login" aria-hidden={band.leaving ? true : undefined}>
+      <LoginCodeFields url={shown} rejected={a.login?.rejected ?? 0} disabled={band.leaving} onSend={(code) => emit({ type: 'account.login.code', accountId: a.id, code, url: shown })} />
+    </div>
+  );
 }
 
 /**
@@ -171,6 +200,7 @@ function AccountRow(props: { account: AccountView; agent: Agent; colors: string[
         </span>
       </div>
       {coloring && <ColorBand account={a} agent={ag} colors={props.colors} onDone={() => setColoring(false)} />}
+      {ag.agent !== 'codex' && <LoginCodeBand account={a} />}
       <ProblemNote text={a.linkProblem} />
     </li>
   );

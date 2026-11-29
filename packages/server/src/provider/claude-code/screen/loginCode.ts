@@ -41,3 +41,34 @@ export function loginCodeRejected(screen: string): boolean {
   const tail = screen.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter((l) => l !== '').slice(-6);
   return tail.some((l) => ERROR.test(l)) && tail.some((l) => RETRY.test(l));
 }
+
+/** コードを打つ画面。gone は画面が閉じたか（分からなければ持たない）。 */
+export type LoginCodePane = { capture(): string; sendText(text: string): void; sendKey(key: 'enter'): void; gone?(): boolean };
+/**
+ * コードを打った結果。
+ * accepted は画面がログインの画面でなくなったこと、rejected は誤りの画面が出たこと、gone は画面が閉じたこと。
+ * mismatch は打つ前の画面が同じ URL のコード入力の画面でなかったこと（何も打っていない）、timeout は打ったあと画面が変わらなかったこと。
+ */
+export type LoginCodeOutcome = 'accepted' | 'rejected' | 'gone' | 'mismatch' | 'timeout';
+
+/**
+ * コード入力の画面にコードを打つ（会話の /login と設定のログインで共用する）。
+ * 画面を読み直し、url と同じ URL の画面のときだけ、コードを打って Enter を送る。
+ * code は呼び手が制御文字を除いたもの。コードはログに残さない。
+ * 誤りの画面のあとの Enter（やり直し）は送らない。どう戻すかは呼び手が決める。
+ */
+export async function typeLoginCode(pane: LoginCodePane, url: string, code: string, o: { waitMs: number; stepMs: number; sleep: (ms: number) => Promise<void>; beforeType?: () => void }): Promise<LoginCodeOutcome> {
+  const d = parseLoginCode(pane.capture());
+  if (!d || d.url !== url) return 'mismatch';
+  o.beforeType?.();
+  pane.sendText(code);
+  pane.sendKey('enter');
+  for (let waited = 0; ; waited += o.stepMs) {
+    if (pane.gone?.()) return 'gone';
+    const screen = pane.capture();
+    if (loginCodeRejected(screen)) return 'rejected';
+    if (parseLoginCode(screen) === null) return 'accepted';
+    if (waited >= o.waitMs) return 'timeout';
+    await o.sleep(o.stepMs);
+  }
+}

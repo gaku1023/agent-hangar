@@ -1,7 +1,7 @@
 import { FOLDER_TRUST_TOOL, type PeerChatAsk, type PeerChatRefusal } from '@agent-hangar/shared';
-import { loginCodeRejected, parseLoginCode } from '../../provider/claude-code/screen/loginCode.ts';
+import { typeLoginCode } from '../../provider/claude-code/screen/loginCode.ts';
 import { parseTrustDialog, trustMoves } from '../../provider/claude-code/screen/trustDialog.ts';
-import type { PaneKey, PaneOps } from '../../tmux/pane.ts';
+import { stripControl, type PaneKey, type PaneOps } from '../../tmux/pane.ts';
 import type { HookChoice } from '../../sessions/hookDecisions.ts';
 import { hookChoiceOf } from './hookAnswer.ts';
 
@@ -288,12 +288,8 @@ const HEADER_WINDOW = 4;
 const ABOVE_LINES = 40;
 
 export const strip = (s: string): string => s.replace(/\s+/g, '');
-/**
- * 端末に打つ本文を整える。
- * 改行とタブ（CR、LF、TAB）は空白 1 つにし、ほかの制御文字（C0 と DEL）は除く。
- * 通常の文字（日本語を含む）は変えない。
- */
-export const stripControl = (s: string): string => s.replace(/[\r\n\t]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '');
+/** 端末に打つ本文を整える（tmux/pane.ts の stripControl）。 */
+export { stripControl };
 
 /**
  * ファイルのツールの確認の題。
@@ -922,19 +918,11 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
    * コードはログにも答えの記録（label）にも残さない。
    */
   async function answerLoginCode(pane: AnswerPane, ask: PeerChatAsk, code: string, refuse: (r: AnswerRefusal, sent?: boolean) => AnswerResult): Promise<AnswerResult> {
-    if (code.trim() === '') return refuse('ask-mismatch');
-    const d = parseLoginCode(pane.capture());
-    if (!d || d.url !== ask.loginUrl) return refuse('ask-mismatch');
-    remember(ask.askId);
-    pane.sendText(code);
-    pane.sendKey('enter');
-    let rejected = false;
-    const settled = await waitUntil(pane, (s) => {
-      rejected = loginCodeRejected(s);
-      return rejected || parseLoginCode(s) === null;
-    }, LOGIN_WAIT_MS);
-    if (!settled) return refuse('ask-mismatch', true);
-    if (rejected) {
+    if (code.trim() === '' || ask.loginUrl === undefined) return refuse('ask-mismatch');
+    const outcome = await typeLoginCode(pane, ask.loginUrl, code, { waitMs: LOGIN_WAIT_MS, stepMs: CLOSE_STEP_MS, sleep, beforeType: () => remember(ask.askId) });
+    if (outcome === 'mismatch') return refuse('ask-mismatch');
+    if (outcome === 'timeout') return refuse('ask-mismatch', true);
+    if (outcome === 'rejected') {
       pane.sendKey('enter');
       return refuse('code-rejected', true);
     }

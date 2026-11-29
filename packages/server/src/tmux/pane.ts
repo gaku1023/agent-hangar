@@ -55,6 +55,13 @@ export interface PaneOps {
   prepareForOutsideTerminals(): void;
 }
 
+/**
+ * 端末に打つ本文を整える（sendText は send-keys -l で打つので、制御文字が入ると途中で確定したり次の入力に落ちたりする）。
+ * 改行とタブ（CR、LF、TAB）は空白 1 つにし、ほかの制御文字（C0 と DEL）は除く。
+ * 通常の文字（日本語を含む）は変えない。
+ */
+export const stripControl = (s: string): string => s.replace(/[\r\n\t]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '');
+
 /** tmux と psmux のキーの名前。 */
 const MUX_KEYS: Record<PaneKey, string> = { 'ctrl+o': 'C-o', enter: 'Enter', escape: 'Escape', down: 'Down', up: 'Up', left: 'Left', right: 'Right', tab: 'Tab' };
 

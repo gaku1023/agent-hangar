@@ -753,6 +753,21 @@ create table account_usage (
 );
 ```
 
+PC ごとのアカウントのログインの状態を 2 台で分ける `account_logins` は、マイグレーション version 76 で足した（2026-11-30）。
+`SHARED_TABLES` の末尾に置き、外部キーも `check` も付けない。封じた行で運ぶので、Worker の更新は要らない。
+仕組みは「アカウント」の節（設定のログイン）にある。
+
+```sql
+create table account_logins (
+  id text primary key,                            -- <device_id>:claude:<名前>
+  device_id text not null, agent text not null, account_name text not null,
+  logged_in integer not null,                     -- 1 か 0
+  email text, plan text,                          -- auth status --json の表示用の値。トークンは入れない
+  checked_at integer not null,                    -- 認証を読んだ時刻
+  updated_at integer not null, deleted_at integer, origin_device text not null
+);
+```
+
 ほかの PC で動いている会話を止めて引き継ぐための 2 つの共有表は、マイグレーション version 28 で足した（2026-10-16）。
 どちらも `SHARED_TABLES` の末尾に足してある。
 同期する表なので `check` も外部キーも付けない。
@@ -6180,10 +6195,28 @@ Claude をいったん止めて再開するので、確認は止める旨を言�
 画面は今の欄と合う答え（問いのコピーの `name` と `input` が同じもの）だけを使い、打っている途中の古い答えで場所や知らせを替えない。
 実ファイルがあれば名前を挙げて「上書きせず、このまま残します」と言い、登録済みの場所なら理由を出して登録を押せなくする。
 `POST /api/accounts` の `dir` は `~/` で始まる形も受ける（`AccountStore.resolveDir`）。断られた理由はダイアログに残す（トーストにしない）。
-「登録してログイン」を押すと、場所を作ってリンクを張ったあと、すぐに `claude auth login` を子プロセスで始め、ダイアログを閉じる。
+「登録してログイン」を押すと、場所を作ってリンクを張ったあと、すぐに `claude auth login` を始め、ダイアログを閉じる。
 ブラウザは claude が開くので、利用者が承認する。
 終わると、読んだメールアドレスとプランが行に出るので、どのアカウントを承認したかをそこで確かめる。
 ログインを始められなかったとき（claude が見つからない、すでに走っている）は理由をトーストで言い、ログインの途中の行には「やめる」を置く。
+
+`claude auth login` は、tmux（Windows は psmux）が使えるときは hangar の専用のペイン（名前は `hangar-login-<アカウントの id>-<乱数>`）で動かす（`AccountAuth.login`、2026-11-30）。
+環境は `accountEnv` と同じで、認証の変数を外し、2 つ目以降のアカウントには `CLAUDE_CONFIG_DIR` を渡す（`loginPaneCommand`。macOS と Linux は `env -u`、Windows は PowerShell で外す）。
+ペインは 1 秒ごとに読み、`parseLoginCode` で URL が読めたら `AccountDto.login`（`method: 'code'`、`verificationUrl`）に載せて配る。
+画面は行の下に、会話のカードと同じ形（「ブラウザで開く」と URL のコピー、認証コードの欄と「送信」。`views/LoginCodeFields.tsx`）を growIn で出し、終わると collapseOut で折りたたむ。
+同じ PC のブラウザで承認すれば、コードを貼らなくても claude が終わる。
+別の PC のブラウザで承認したときは、貼ったコードを `POST /api/accounts/:id/login/code {code, url}` で送る。
+サーバは打つ前に画面が同じ URL のコード入力の画面かを確かめ、制御文字を除いて打ち、Enter を送る（`typeLoginCode`。会話の /login の答えと共用する）。違えば何も打たずに 409 を返す。コードはログに残さない。
+誤りの画面が出たとき（または打ったあとペインが閉じて未ログインのとき）は、`auth login` の誤りのあとの画面に頼らず、そのペインを閉じて新しいログインを始め、断りの数（`login.rejected`）を 1 つ増やす。画面は欄を赤くして揺らす。新しい URL が読めるまでは前の URL を出す。
+ペインが閉じたら（claude が終わったら）、今までどおり `auth status --json` を読み直す。「やめる」はペインを閉じる。10 分を過ぎたらペインを閉じて読み直す。
+tmux が使えない環境では、今までどおり子プロセスで起動して終わるのを待つ。
+
+読み直した認証は、PC ごとのログインの状態として共有表 `account_logins` に書き、2 台で同期する（`config/loginShare.ts` の `LoginShare`、マイグレーション version 76）。
+行は PC、エージェント（いまは `claude`）、アカウントの名前ごとに 1 つで、主キーは `<device_id>:<agent>:<名前>` である。
+入れるのはログインの有無、表示用のメール、プラン、読んだ時刻だけで、トークンも URL もコードも入れない。
+書くのは、ログインの有無、メール、プランのどれかが表の行と違うときだけにする。
+別の PC の設定から、この PC のアカウントにログインさせるための土台で、いまは書く側と、ほかの PC の行を読む関数（`peerLoginsOf`）までを持ち、画面には出さない。
+名前を変えたアカウントの前の名前の行と、外したアカウントの行は残る。
 最初のアカウントは外せない。
 外す前に確認を挟み、ディレクトリは消さずに登録だけを外すと言う。
 

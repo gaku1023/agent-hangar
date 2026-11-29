@@ -56,7 +56,7 @@ const ALLOWED: Record<string, { lines: number; why: string }> = {
   'projects/scratch.ts': { lines: 1, why: FIRST_NAME },
   'provider/claude-code/compat/localClaude.ts': { lines: 1, why: LOG },
   'provider/claude-code/compat/log.ts': { lines: 1, why: LOG },
-  'provider/claude-code/config/accountAuth.ts': { lines: 1, why: LOG },
+  'provider/claude-code/config/accountAuth.ts': { lines: 3, why: LOG },
   'provider/claude-code/config/statusline.ts': { lines: 1, why: FILE_BODY },
   'provider/claude-code/driver.ts': { lines: 1, why: INTERNAL },
   'provider/codex/asks.ts': { lines: 7, why: LEFT },

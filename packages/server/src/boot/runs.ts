@@ -45,6 +45,7 @@ import { CodexAccountAuth } from '../provider/codex/accountAuth.ts';
 import { defaultCodexHome } from '../provider/codex/transcript/discover.ts';
 import { onRowChange, touchRow } from '../db/notify.ts';
 import { UsageShare } from '../usage/share.ts';
+import { LoginShare } from '../config/loginShare.ts';
 import type { DeliveryParts } from './delivery.ts';
 import type { HomeParts } from './home.ts';
 import { AGENT_ENTRY } from '../agent/entry.ts';
@@ -161,7 +162,11 @@ export function bootRuns(
   // Codex のアカウント（CODEX_HOME ごと）。Claude とは別のファイルに持つ。設定の codexEnabled の入り切りは実行中に変わるので、store は常に作り、出すかどうかは都度 codexOn で決める。
   const codexPrimaryDir = defaultCodexHome();
   const codexAccountStore = new AccountStore({ home: home.home, primaryDir: codexPrimaryDir, file: 'codex-accounts.json', dirPrefix: '.codex-' });
-  const accountAuth = new AccountAuth({ claudeBin, compat: compatLog });
+  // 設定のログインは hangar の専用のペインで動かし、画面の URL を出してコードを受ける。ペインの口は tmux の設定で替わるので都度引く（mux は下で作る）。
+  // 読み直した認証は、PC ごとのログインの状態として 2 台に共有する（表 account_logins）。書くのは状態が変わったときだけ。
+  const loginShare = new LoginShare(db, device.id);
+  const accountAuth = new AccountAuth({ claudeBin, compat: compatLog, panes: () => panesOf(mux), home: home.home,
+    onAuth: (account, auth) => { loginShare.publish('claude', account.name, auth); } });
   // 認証は、画面がアカウントを読むとき（GET /api/accounts）にも読むが、組んだときにも裏で 1 回読んでおく。
   // 画面を開かずに起動した会話（スマホからの起動など）でも、--remote-control を付けてよいかを判定できるようにするためである。
   for (const a of accountStore.list()) accountAuth.ensureChecked(a);

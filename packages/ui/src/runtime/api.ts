@@ -372,6 +372,8 @@ export type ApiClient = {
   /** 202 が返るが、本文は使わない。ログインの進みは accounts.update で到着する。 */
   loginAccount(id: string): Promise<void>;
   cancelAccountLogin(id: string): Promise<AccountsDto>;
+  /** 設定のログインの画面に認証コードを送る。画面が url のコード入力の画面でなければ 409。 */
+  submitAccountLoginCode(id: string, code: string, url: string): Promise<AccountsDto>;
   refreshAccount(id: string): Promise<AccountsDto>;
   // Codex のアカウント（/api/codex/accounts）。形は Claude のものと同じで、AccountsDto.codex に入る。
   codexAccounts(): Promise<AgentAccountsDto>;
@@ -603,6 +605,7 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     removeAccount: (id) => call(`/api/accounts/${id}`, { method: 'DELETE' }),
     loginAccount: (id) => post(`/api/accounts/${id}/login`),
     cancelAccountLogin: (id) => post(`/api/accounts/${id}/login/cancel`),
+    submitAccountLoginCode: (id, code, url) => post(`/api/accounts/${id}/login/code`, { code, url }),
     refreshAccount: (id) => post(`/api/accounts/${id}/refresh`),
     codexAccounts: () => call('/api/codex/accounts'),
     setCurrentCodexAccount: (id) => call('/api/codex/accounts/current', { method: 'PUT', body: JSON.stringify({ id }) }),

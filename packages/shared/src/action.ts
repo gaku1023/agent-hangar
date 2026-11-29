@@ -414,6 +414,8 @@ export type UiAction =
   | { type: 'account.update'; accountId: string; name?: string; color?: string; agent?: 'codex' }
   | { type: 'account.remove'; accountId: string; confirmed?: boolean; agent?: 'codex' }
   | { type: 'account.login'; accountId: string; agent?: 'codex'; method?: 'browser' | 'deviceCode' } | { type: 'account.login.cancel'; accountId: string; agent?: 'codex' }
+  // 設定のログインの画面（claude auth login）に認証コードを送る。url は画面に出ている URL で、サーバが画面と突き合わせる。
+  | { type: 'account.login.code'; accountId: string; code: string; url: string }
   | { type: 'account.refresh'; accountId: string; agent?: 'codex' }
   // 共有のリンクが実ファイルに置き換わった衝突の修復（#513）。open は修復のダイアログを開いて両側の中身を読み、apply は選んだとおりに直す。
   | { type: 'linkRepair.open'; agent: 'claude-code' | 'codex'; accountId: string }
