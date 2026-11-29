@@ -360,3 +360,28 @@ describe('チャットを出さない会話は、今までの読み取り専用�
     expect(view(store({ status: 'busy', items: [a] }))!.rows[0]).toMatchObject({ answered: 'Mac で 1 回だけ許可' });
   });
 });
+
+describe('ログインのコードの確認（loginUrl）', () => {
+  const URL_ = 'https://claude.ai/oauth/authorize?z-EXAMPLEexampleEXAMPLE0123456789';
+  const login = (answered = false): PeerChatItem => ({
+    uuid: 'k2', at: 4, kind: 'question', text: 'Log in to Claude Code',
+    ask: { askId: 'ask-login', kind: 'question', tool: 'AskUserQuestion', options: [], multi: false, allowText: true, loginUrl: URL_, ...(answered ? { answered: { by: MAC, label: 'SECRET-CODE#x', at: 9 } } : {}) },
+  });
+  const row = (st: Store) => view(st)!.rows.find((r) => r.kind === 'ask') as Record<string, unknown>;
+  it('題は「ログイン」で、loginUrl を通す', () => {
+    expect(row(store({ status: 'waiting', items: [login()] }))).toMatchObject({ title: 'ログイン', loginUrl: URL_, allowText: true, options: [], answered: null, rejected: 0 });
+  });
+  it('済みの記録は「ログインしました」で、コードを出さない（答えた文にも、この PC で送った文にも）', () => {
+    expect(row(store({ status: 'busy', items: [login(true)] })).answered).toBe('ログインしました');
+    expect(row(store({ status: 'waiting', items: [login()], answering: ['ask-login'], picked: { 'ask-login': 'SECRET-CODE#x' } })).answered).toBe('ログインしました');
+  });
+  it('コードが断られた知らせ（code-rejected）の回数を rejected に通す。ほかの断りは数えない', () => {
+    expect(row(store({ status: 'waiting', items: [login()], notice: { n: 3, reason: 'code-rejected' } })).rejected).toBe(3);
+    expect(row(store({ status: 'waiting', items: [login()], notice: { n: 4, reason: 'ask-mismatch' } })).rejected).toBe(0);
+    expect(view(store({ status: 'waiting', items: [login()], notice: { n: 3, reason: 'code-rejected' } }))!.notice).toMatchObject({ text: 'コードが受け付けられませんでした' });
+  });
+  it('loginUrl の無い確認は loginUrl を null にする', () => {
+    expect(row(store({ status: 'waiting', items: [ask()] })).loginUrl).toBeNull();
+  });
+});
+
