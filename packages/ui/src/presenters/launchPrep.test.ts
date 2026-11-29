@@ -83,7 +83,7 @@ describe('準備の問い', () => {
   it('求めたモデルと別のモデルが手で載っていれば、アンロードしてロードを聞く。外す instance は全部送る', () => {
     const a = ask({ kind: 'unload-manual', model: 'qwen3.8-27b', want: 65_536, blocking: [inst('i1', 'gemma-4-26b'), inst('i2', 'other')] })!;
     expect(a.title).toBe('gemma-4-26b、other をアンロードしてロードしますか？');
-    expect(a.body).toBe('LM Studio で手動でロードされた gemma-4-26b、other が残っているため、qwen3.8-27b をロードするためのメモリが足りません。');
+    expect(a.body).toBe('手動で LM Studio にロードされた gemma-4-26b、other が残っているため、qwen3.8-27b をロードするメモリが足りません。');
     expect(a.hint).toBeNull();
     expect(a.choices.map((c) => [c.label, c.choice, c.primary])).toEqual([
       ['アンロードしてロード', { unload: ['i1', 'i2'] }, true],

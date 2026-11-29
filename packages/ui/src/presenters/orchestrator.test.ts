@@ -102,7 +102,7 @@ describe('presentOrchestrator の監視の状態（パネルのメニュー）',
   it('動いているときは止まった印が無く、文脈の量を棒の割合とラベルにする', () => {
     const p = presentOrchestrator(store({ keeper: { status: 'running', contextTokens: 77_264 } }), ja)!;
     expect(p.keeper).toEqual({ stopped: null, switching: false });
-    expect(p.context).toEqual({ ratio: 77_264 / 200_000, over: false, label: '文脈: 77.3k トークン' });
+    expect(p.context).toEqual({ ratio: 77_264 / 200_000, over: false, label: 'コンテキスト: 77.3k トークン' });
     expect(p.statusLabel).toBe('アイドル');
   });
   it('15 万を超えると over', () => {

@@ -253,7 +253,7 @@ describe('registerProjectDir の入れ子と結び付け', () => {
     fs.mkdirSync(dir);
     reg({ path: dir });
     elsewhere('far', 'far');
-    expect(caught(() => reg({ path: dir, linkTo: 'far' }))).toMatchObject({ status: 409, message: 'このディレクトリは、プロジェクト taken のパスとして登録済みです' });
+    expect(caught(() => reg({ path: dir, linkTo: 'far' }))).toMatchObject({ status: 409, message: 'このディレクトリはプロジェクト taken のパスとして登録済みです' });
     expect(rootOf('far')).toBeUndefined();
   });
   it('linkTo でも、登録済みのプロジェクトの下のフォルダは allowNested が無ければ 409', () => {

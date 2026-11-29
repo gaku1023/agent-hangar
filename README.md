@@ -101,7 +101,7 @@ hangar を MCP サーバとして登録すると、Claude Code 自身が会話�
     <td width="60%"><img src="docs/images/wrap-up.webp" alt="Claude が要約を書いて Done を提案し、確定すると Done の段に移る"></td>
     <td>
       <b>終わった会話を Done にする</b><br><br>
-      仕事を終えた Claude Code が、要約を書いて Done を提案します。
+      作業を完了した Claude Code が、要約を書いて Done を提案します。
       確定すると、その会話はプロジェクトの Done の段に移ります。
     </td>
   </tr>
@@ -151,7 +151,7 @@ hangar を MCP サーバとして登録すると、Claude Code 自身が会話�
 | 配布物 | `Hangar-vX.Y.Z-macos-arm64.dmg` | `Hangar-vX.Y.Z-windows-x64-setup.exe` |
 | 先にインストールするもの | Node 22.14 以上、tmux、`claude` | Node 22.14 以上、psmux、`claude` |
 
-アプリは Node を同梱していないので、先にインストールしておきます。
+アプリは Node を同梱していないので、先にインストールしておいてください。
 macOS では Homebrew で Node と tmux をまとめてインストールできます。
 
 ```sh
@@ -174,7 +174,7 @@ Smart App Control がオンの PC では、オフにしないとインストー�
 - [docs/linux.md](docs/linux.md)：Linux にサーバだけ常駐させる手順（画面なし。Mac やスマホから操作する）。
 - [docs/usage.md](docs/usage.md)：初日にすること、使い方、ショートカット。
 - [docs/cloud-sync.md](docs/cloud-sync.md)：クラウド同期の始め方と制約、スマホ。
-- [docs/files-and-network.md](docs/files-and-network.md)：hangar が書くファイルと、通信先。
+- [docs/files-and-network.md](docs/files-and-network.md)：hangar が書くファイルと、hangar の通信先。
 - [docs/troubleshooting.md](docs/troubleshooting.md)：トラブルシューティング。
 - [docs/development.md](docs/development.md)：clone して実行する手順、テスト、インストーラを作成する手順。README の画像の撮影方法は [scripts/readme-shots/README.md](scripts/readme-shots/README.md)。
 - [docs/verification.md](docs/verification.md)：実物で確認した範囲の記録。

@@ -25,7 +25,7 @@ export const launchPrepJa: AreaDictionary<typeof launchPrepKeys> = {
   'launchPrep.button.preparing': '準備中…',
   'launchPrep.failed.title': 'モデルのロードに失敗しました',
   'launchPrep.ask.unload.title': '{models} をアンロードしてロードしますか？',
-  'launchPrep.ask.unload.body': 'LM Studio で手動でロードされた {models} が残っているため、{model} をロードするためのメモリが足りません。',
+  'launchPrep.ask.unload.body': '手動で LM Studio にロードされた {models} が残っているため、{model} をロードするメモリが足りません。',
   'launchPrep.ask.unload.ok': 'アンロードしてロード',
   'launchPrep.ask.reload.title': '{model} を {want} で再ロードしますか？',
   'launchPrep.ask.reload.body': '現在のコンテキスト長は {context} です。opencode の初期指示が収まらないため、{want} で再ロードします。',

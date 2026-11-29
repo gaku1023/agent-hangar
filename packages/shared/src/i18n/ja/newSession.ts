@@ -48,7 +48,7 @@ export const newSessionJa: AreaDictionary<typeof newSessionKeys> = {
   'newSession.project.otherPc': '他の PC',
   'newSession.dir.nested': '{name} 内のディレクトリのため、{name} のセッションとして {relative} で開始します。',
   'newSession.dir.split': '別のプロジェクトにする',
-  'newSession.dir.splitNote': '{name} から分けて、別のプロジェクトとして登録します。既存の会話は {name} に残り、以降の会話が分かれます。',
+  'newSession.dir.splitNote': '{name} から分けて、別のプロジェクトとして登録します。既存の会話は {name} に残り、今後の会話は新しいプロジェクトに分類されます。',
   'newSession.dir.keep': '{name} のセッションにする',
   'newSession.dir.linkRemote': '{who} と同じリポジトリです。この PC のパス（{path}）に関連付けて開始します。',
   'newSession.dir.linkName': '{who} と同じ名前です。この PC のパス（{path}）に関連付けて開始します。',

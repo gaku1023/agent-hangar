@@ -18,7 +18,7 @@ export const accountJa: AreaDictionary<typeof accountKeys> = {
   'account.color.invalid': '色は #rrggbb（小文字）で指定してください',
   'account.links.conflict': '設定ディレクトリの {names} が共有のリンクではありません。中身を確認して、不要なら削除してください',
   'account.links.conflictFiles': '{names} が共有設定から外れています。残す方を選んで修復してください',
-  'account.links.repairRejected': 'この項目は選んで直せません。ファイルだけを直せます',
+  'account.links.repairRejected': 'この項目には、残す方を選ぶ修復を使えません。修復できるのはファイルだけです',
   'account.links.unlinked': 'Windows の開発者モードが無効なため、{names} はこのアカウントだけのファイルになります。共有するには、［設定］>［システム］>［開発者向け］で開発者モードを有効にしてください。',
   'account.state.loggedOut': '未ログイン',
   'account.state.approve': 'ブラウザで承認してください…',

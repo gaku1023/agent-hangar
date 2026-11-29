@@ -29,7 +29,7 @@ describe('設定のプロバイダー', () => {
     render(ui(props(), on));
     expect(typesOf(on)).toEqual(['opencode.providers.load']);
     expect(screen.getByText('プロバイダー')).toBeInTheDocument();
-    expect(screen.getByText('API キーは opencode が保存します（hangar には残りません）')).toBeInTheDocument();
+    expect(screen.getByText('API キーは opencode が保存し、hangar には残りません')).toBeInTheDocument();
     const lm = document.querySelector('[data-provider="lmstudio"]') as HTMLElement;
     expect(within(lm).getByText('127.0.0.1:1234/v1').tagName).toBe('CODE');
     expect(within(lm).queryByText('API キーを変更')).toBeNull();
@@ -81,7 +81,7 @@ describe('設定のプロバイダー', () => {
     render(ui(props(), on));
     fireEvent.click(screen.getByText(/プロバイダーを追加/));
     fireEvent.click(screen.getByText('OpenAI 互換のサーバー'));
-    expect(screen.getByText('保存時に ~/.config/opencode/opencode.json を更新します（既存の設定はバックアップ）。モデル一覧は /v1/models から取得します。')).toBeInTheDocument();
+    expect(screen.getByText('保存時に ~/.config/opencode/opencode.json を更新します。既存の設定はバックアップします。モデル一覧は /v1/models から取得します。')).toBeInTheDocument();
     const submit = screen.getByRole('button', { name: 'モデルを取得して接続' });
     expect(submit).toBeDisabled();
     fireEvent.change(screen.getByLabelText('名前'), { target: { value: '自宅の GPU' } });

@@ -2,7 +2,7 @@
 
 ## 人が読む説明
 
-これは、Claude Code に読ませて、あなたの環境を hangar が使いやすい形に整えてもらうための手引きです。
+これは Claude Code に読ませて、あなたの環境を hangar が使いやすい形に整えてもらうための手引きです。
 Claude はまず読むだけで環境を調べ、いくつか質問し、提案を表にします。
 書き換えるのは、あなたが承認した項目だけです。
 ディレクトリの移動や削除はしません。CLAUDE.md にも触れません。
@@ -21,13 +21,13 @@ Claude はまず読むだけで環境を調べ、いくつか質問し、提案�
 |---|---|
 | `hangar project candidates --json` | 会話したディレクトリの候補を出す（読むだけ） |
 | `hangar project add <パス…> [--dry-run]` | プロジェクトとして登録し、その下の会話を関連付ける。パスは 1 つずつ別の引数に分け、空白を含むものは引用符で囲む（例：`hangar project add ~/src/app "~/Desktop/週報 2026" --dry-run`） |
-| `hangar project remove <パス> [--dry-run]` | 登録を外す（会話は未分類に戻るだけで、本文は消えない） |
-| `hangar workspace set <dir> [--dry-run] [--trust]` / `hangar workspace unset` | 新しいディレクトリの作成先を指定する／未指定に戻す。`--trust` は、作成先を Claude Code の信頼済みにする（3b の同意を取ってから付ける） |
+| `hangar project remove <パス> [--dry-run]` | 登録を外す（会話は未分類に戻るだけで、トランスクリプトは消えない） |
+| `hangar workspace set <dir> [--dry-run] [--trust]` / `hangar workspace unset` | 新しいディレクトリの作成先を指定する／未指定に戻す。`--trust` は作成先を Claude Code の信頼済みにする（3b の同意を取ってから付ける） |
 | `hangar mcp install` / `hangar statusline install` / `hangar shell install`（どれも `--dry-run` あり） | 連携を導入する。本番は承認を得てから `--yes` を付けて実行する（ターミナルの y/n に答えられないため） |
 | `hangar shell status` | シェル連携が入っているかを見る（macOS だけ、読むだけ） |
 
 `--json` の答えは、成功なら `{"ok": true, …}`、失敗なら `{"error": "<符号>", "message": "…"}` の形になる。
-`project add` は、1 件でも `nested` か `error` が混ざると全体が `"ok": false` になる。全体の失敗と読まず、`results` を 1 件ずつ見る。
+`project add` は 1 件でも `nested` か `error` が混ざると全体が `"ok": false` になる。全体の失敗と読まず、`results` を 1 件ずつ見る。
 `hangar` が PATH に無いとき、macOS は `/Applications/Hangar.app/Contents/Resources/server/bin/hangar` をそのまま使う。Windows はインストーラが PATH に追加するので、新しいターミナルで開き直してもらう。
 サーバが停止している（`server_down`、終了コード 2）ときは、アプリを開くよう頼み、開いてから続ける。
 
@@ -52,11 +52,11 @@ Claude はまず読むだけで環境を調べ、いくつか質問し、提案�
    macOS：`find ~/.claude/projects -name '*.jsonl' -mtime +<N-7> | wc -l`
    Windows（PowerShell）：`(Get-ChildItem $HOME\.claude\projects -Recurse -Filter *.jsonl | Where-Object LastWriteTime -lt (Get-Date).AddDays(-(<N>-7))).Count`
 2. **会話したディレクトリ**：`hangar project candidates --json`。未分類の会話の総数（`unassignedTotal`）、候補の数、上位の候補。
-   候補 1 件には、会話の数（`sessionCount`）、最終日（`lastActivityAt`）、最近の会話の題（`recentTitles`）、git の有無と remote（`isGit`、`gitRemote`）、ほかの候補や登録済みの下にあるか（`enclosedBy`）、クラウド同期のディレクトリか（`cloudSynced`）、注記（`notes`）が付く。
+   候補 1 件には会話の数（`sessionCount`）、最終日（`lastActivityAt`）、最近の会話の題（`recentTitles`）、git の有無と remote（`isGit`、`gitRemote`）、ほかの候補や登録済みの下にあるか（`enclosedBy`）、クラウド同期のディレクトリか（`cloudSynced`）、注記（`notes`）が付く。
    注記は `desktop-direct`（デスクトップの直下）、`downloads-direct`（ダウンロードの直下）、`not-git`、`stale-30d`（最終が 30 日より前）、`single-session`（会話 1 件）。
    ホームディレクトリとその上、作成先そのものとその上、一時ディレクトリ、隠しディレクトリ、消えたディレクトリ、登録済みの下は、hangar が先に候補から外している。
-3. **起動の経路**：`claude` を別名や関数で包んでいないか。Claude Code の中の `type` はシェルのスナップショットを見るので、macOS は `zsh -ic 'type -a claude'`、Windows は `Get-Command claude -All` で確認する。シェル連携が入っているか（`hangar shell status`、macOS だけ）。外のターミナルで起動した claude は、シェル連携が無いと hangar の機能（要約、意図、許可待ちの通知）が使えない。
-4. **連携**：`hangar mcp install --dry-run`、`hangar statusline install --dry-run` の結果。ステータスラインは、Claude Code 側の `statusLine.command` が無いと導入できない（そのときは「先に Claude Code で /statusline を実行する」と伝える）。
+3. **起動の経路**：`claude` を別名や関数で包んでいないか。Claude Code の中の `type` はシェルのスナップショットを見るので、macOS は `zsh -ic 'type -a claude'`、Windows は `Get-Command claude -All` で確認する。シェル連携が入っているか（`hangar shell status`、macOS だけ）。外部ターミナルで起動した claude は、シェル連携が無いと hangar の機能（要約、意図、許可待ちの通知）が使えない。
+4. **連携**：`hangar mcp install --dry-run`、`hangar statusline install --dry-run` の結果。ステータスラインは Claude Code 側の `statusLine.command` が無いと導入できない（そのときは「先に Claude Code で /statusline を実行する」と伝える）。
 5. **クラウド同期のディレクトリ**：候補の `cloudSynced`。iCloud の「デスクトップと書類」や OneDrive の下にあるもの。
 6. **実行中の claude**：あれば、登録はしてよいが、その会話を停止したり操作したりしない。
 
@@ -75,7 +75,7 @@ AskUserQuestion で 1 問ずつ、3〜5 問だけ聞く。推す答えを先頭�
 ### 3a. プロジェクトの表
 
 先に、候補を全部まとめて `hangar project add <候補のパス…> --dry-run --json` に通す（書かない）。
-この試行は、渡した順に前のものを登録済みとして判定するので、候補どうしの入れ子では `nested` が出たり出なかったりする。候補どうしの入れ子は、試行の結果ではなく候補の `enclosedBy`（`kind` が `candidate`）で見る。
+この試行は渡した順に前のものを登録済みとして判定するので、候補どうしの入れ子では `nested` が出たり出なかったりする。候補どうしの入れ子は試行の結果ではなく候補の `enclosedBy`（`kind` が `candidate`）で見る。
 上位の候補（例：デスクトップそのもの）と、その配下の候補（例：デスクトップの下の資料のディレクトリ）は、まとめて「どれを登録するか」の 1 問にする。上位を登録すると、その下の会話も全部そこに入るからである。
 そのうえで、候補を次の順に見て、最初に当てはまった区分に入れる。全部を登録しようとしない。
 
@@ -99,14 +99,14 @@ AskUserQuestion で 1 問ずつ、3〜5 問だけ聞く。推す答えを先頭�
 デスクトップ、ダウンロード、クラウド同期のディレクトリは作成先にしない（ホームディレクトリとその上は CLI が断る）。
 
 作成先を決めるときは、続けてディレクトリの信頼を提案する。
-Claude Code は、まだ信頼していないディレクトリで起動すると「このディレクトリを信頼しますか」と尋ねる。
+Claude Code はまだ信頼していないディレクトリで起動すると「このディレクトリを信頼しますか」と尋ねる。
 `--trust` を付けると、作成先そのものと直下の git のリポジトリを、hangar に登録したアカウントの全部で信頼済みにする。
 付ける前に、次のことを説明して同意を取る。
 
 - 親のディレクトリを信頼すると、その下に後から置いたディレクトリも、Claude Code は尋ねずに信頼済みとして扱う。
-- git のリポジトリの中には親の信頼が及ばないので、hangar は、作成先の下に後から置いたリポジトリも、hangar から起動するときに信頼済みにする。
+- git のリポジトリの中には親の信頼が及ばないので、hangar は作成先の下に後から置いたリポジトリも、hangar から起動するときに信頼済みにする。
 - つまり、後から置いたリポジトリのプロジェクトの設定も、尋ねられずに効く。たとえば `.claude/settings.json` の hooks と env（コマンドの実行や環境変数の差し替え）、`.mcp.json` に書かれたプロジェクトの MCP サーバである。人から受け取ったリポジトリを作成先に置くときは、中身を先に確認する必要がある。
-- 同意はこの作成先にだけ効く。
+- 同意の対象はこの作成先だけである。
 - 同意を撤回するには、`hangar workspace unset` で作成先を空にするか、作成先を別のディレクトリに変える。以後、hangar はそのディレクトリに信頼を書かない。ただし、すでに `.claude.json` に書いた信頼は残る。消したいときは Claude Code の設定から削除する。
 - 一部の設定ファイルに書けなくても、同意は記録される。書けなかった分は、hangar から Claude を起動するときに書く。
 
@@ -118,7 +118,7 @@ Claude Code は、まだ信頼していないディレクトリで起動する�
 
 1 項目ずつ、「何を／なぜ効くか／元に戻す方法」を添えて提案する。
 
-- シェル連携（macOS）：外部のターミナルで起動した claude も hangar の管理下に入る。元に戻すには `hangar shell uninstall` を実行する。
+- シェル連携（macOS）：外部ターミナルで起動した claude も hangar の管理下に入る。元に戻すには `hangar shell uninstall` を実行する。
 - MCP：どの会話からも過去のセッションを探せる。元に戻すには `hangar mcp uninstall` を実行する。
 - ステータスライン：ヘッダーに使用量のゲージが表示される。元に戻すには `hangar statusline uninstall` を実行する。
 - 保持期間：Claude Code はデフォルトで 30 日を過ぎた会話を消す。延ばすときは、アプリの設定の「一般」の保持期間で変えてもらう（Claude は書かない）。
@@ -157,7 +157,7 @@ AskUserQuestion で 1 問だけ聞く。推奨案を先頭に置く。
 - OS とスマホは判断が必要なときだけ：未読は全部。OS とスマホの通知は `ask` だけ。
 - 自由回答：「夜はスマホに知らせない」「途中の報告は未読だけ」のような言葉。
 
-答えは、通知先ごとの場面の配列に直す。空の配列はその通知先をオフにする。
+答えは通知先ごとの場面の配列に直す。空の配列はその通知先をオフにする。
 選んだ案を決まりとして示し、承認を取ってから、MCP の `set_notify_preference` で保存する。
 
 - `text`：ユーザーの言葉を 1 文にしたもの。設定画面が引用して表示する。

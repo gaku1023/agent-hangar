@@ -1,6 +1,6 @@
 # Linux にインストールする（サーバだけ常駐）
 
-Linux には画面のアプリを出していません。
+Linux にはデスクトップアプリを提供していません。
 サーバだけを Linux に置いて常駐させ、Mac やスマホの Hangar から操作します。
 VM、クラウドの機械、自前の常時稼働の PC などに向きます。
 画面（TUI）はありません。
@@ -40,7 +40,8 @@ URL はジャーナルには出ません。
 ### 再起動で消える使い捨ての機械
 
 `hangar service install --ephemeral` にすると、データの保存先を再起動で消える領域（`/run` 以下）にします。
-使い終えたら、機械ごと削除する前に `hangar cloud leave` で参加を解除してください（解除せずに削除した機械は、他の PC から `hangar cloud revoke <id>` で解除します。id は `hangar cloud devices` で確認します）。
+使い終えたら、機械ごと削除する前に `hangar cloud leave` で参加を解除してください。
+解除せずに削除した機械は、他の PC から `hangar cloud revoke <id>` で解除します。id は `hangar cloud devices` で確認します。
 
 ### Windows の WSL2 で動かすとき
 
@@ -53,7 +54,7 @@ WSL2 は、Windows 側で `wsl` のプロセスが 1 つも無くなると、約
 
 ## 3. エージェントをインストールしてログインする
 
-必要なものだけで構いません。ログインは、そのユーザーとして一度実行します。
+必要なものだけで構いません。ログインはそのユーザーとして一度実行します。
 
 ### Claude Code
 
@@ -86,9 +87,9 @@ opencode upgrade 2.2.0 --major
 ```
 
 Hangar 側では、設定の「Enable opencode」をオンにします（`opencodeEnabled`）。
-モデルは、サインインなしで使える Zen の無料モデルから試せます。
+モデルはサインインなしで使える Zen の無料モデルから試せます。
 
-どちらの設定も、変えたあとはサーバを再起動します（`systemctl --user restart hangar`）。
+どちらの設定も変えたあとはサーバを再起動します（`systemctl --user restart hangar`）。
 
 ## 4. 動作を確認する
 

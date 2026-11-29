@@ -54,7 +54,7 @@ export const rowJa: AreaDictionary<typeof rowKeys> = {
   'row.gone.label': '要約のみ。トランスクリプトは Claude Code の保持期間で削除された可能性があります',
   'row.conversation.note': '会話で承認',
   'row.status.tip.active': '進行中のもの',
-  'row.status.tip.paused': '一時的に止めているもの',
+  'row.status.tip.paused': '保留中のもの',
   'row.status.tip.done': '完了したもの',
   'row.status.tip.archived': '一覧に表示しないもの',
   'row.status.auto.disposable': 'hangar が自動で Done にしました（3 ターン以下で終了した会話）',

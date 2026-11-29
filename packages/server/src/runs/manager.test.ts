@@ -131,7 +131,7 @@ describe('RunManager.start の入力検査（tmux 不要）', async () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-rm-outside-'));
     try {
       for (const bad of [outside, 'sub', path.join(cwd, '..', path.basename(outside))]) {
-        await expect(rm.start({ projectId: 'p1', cwd: bad })).rejects.toThrow(expect.objectContaining({ status: 400, message: expect.stringContaining('作業ディレクトリは、プロジェクトのディレクトリ配下にしてください') }));
+        await expect(rm.start({ projectId: 'p1', cwd: bad })).rejects.toThrow(expect.objectContaining({ status: 400, message: expect.stringContaining('作業ディレクトリはプロジェクトのディレクトリ配下にしてください') }));
       }
     } finally {
       fs.rmSync(outside, { recursive: true, force: true });

@@ -1049,7 +1049,7 @@ describe('NewSessionDialog の選んだフォルダとプロジェクトの結�
     expect(screen.getByRole('dialog')).toHaveAccessibleName('ディレクトリを登録して開始');
     expect(chip('プロジェクト')).toHaveTextContent('ui');
     expect(chip('プロジェクト')).not.toHaveTextContent('alpha');
-    expect(note()).toHaveTextContent('alpha から分けて、別のプロジェクトとして登録します。既存の会話は alpha に残り、以降の会話が分かれます。');
+    expect(note()).toHaveTextContent('alpha から分けて、別のプロジェクトとして登録します。既存の会話は alpha に残り、今後の会話は新しいプロジェクトに分類されます。');
     start();
     expect(submits(out).at(-1)).toEqual({ type: 'session.new.submit', params: {}, place: { kind: 'dir', path: ui, allowNested: true } });
     fireEvent.click(screen.getByRole('button', { name: 'alpha のセッションにする' }));

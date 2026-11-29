@@ -110,7 +110,7 @@ describe('ConfirmDialog（終わった扱いの claude が動き続けている�
     render(<ActionRoot onAction={onAction}><ConfirmDialog confirm={{ kind: 'strayProcess', sessionId: 's1', pid: 4242 }} /></ActionRoot>);
     const dialog = screen.getByRole('dialog', { name: 'この会話の Claude はまだ終了していません' });
     expect(dialog).toHaveTextContent('hangar では終了と表示していますが、Claude のプロセス（PID 4242）は実行中です。');
-    expect(dialog).toHaveTextContent('このまま再開すると、2 つの Claude のプロセスが同じ会話を同時に実行し、トランスクリプトが混ざるおそれがあります。');
+    expect(dialog).toHaveTextContent('このまま再開すると、2 つの Claude のプロセスが同じ会話を同時に実行し、トランスクリプトに両方の内容が混在するおそれがあります。');
     expect(dialog).toHaveTextContent('停止すると、進行中の作業は中断されます。トランスクリプトは削除されません。');
     // 押し違いで押し切らないよう、はじめのフォーカスはキャンセルに置く。並びは、止めずに再開、キャンセル、止めて再開の順。
     expect(screen.getByRole('button', { name: 'キャンセル' })).toHaveFocus();

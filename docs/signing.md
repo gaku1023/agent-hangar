@@ -12,14 +12,14 @@ macOS のローカルネットワークの許可は、アプリの署名の識�
 署名の識別子を `tauri.conf.json` の `identifier`（`dev.agent-hangar.hangar`）に固定すると、許可は保たれる。
 
 ファイルなど他の許可は、designated requirement（DR）で管理される。
-そこで DR も、リーフ証明書のフィンガープリント（SHA-1）で固定する。
+そこで DR もリーフ証明書のフィンガープリント（SHA-1）で固定する。
 
 ```
 designated => certificate leaf = H"<葉の証明書の SHA-1（小文字 40 桁）>"
 ```
 
-証明書を作り直すと身元が変わり、ユーザーの許可は一度だけ失われる。
-だから証明書は 10 年以上の有効期間で作り、秘密鍵は 2 か所（保守者のパスワードマネージャーと CI の secret）にだけ保管する。
+証明書を再作成すると身元が変わり、ユーザーの許可は一度だけ失われる。
+そのため証明書は 10 年以上の有効期間で作り、秘密鍵は 2 か所（保守者のパスワードマネージャーと CI の secret）にだけ保管する。
 
 ## 2 つの方式
 
@@ -28,7 +28,7 @@ designated => certificate leaf = H"<葉の証明書の SHA-1（小文字 40 桁�
 | 証明書 | 配布物と、証明書を持つ開発者のローカル環境 | 識別子と DR | 全部 |
 | ad-hoc（`--adhoc`） | 証明書の無い開発者のローカル環境 | 識別子だけ（DR は build ごとに変わる） | ローカルネットワークだけ（見込み） |
 
-ad-hoc で識別子だけ固定できることは、一時ディレクトリの小さな .app で確かめてある（`codesign -dvv` が `Identifier=dev.agent-hangar.hangar`、`Signature=adhoc` を示し、`--verify --deep --strict` が通る）。
+ad-hoc で識別子だけ固定できることは、一時ディレクトリの小さな .app で確認してある（`codesign -dvv` が `Identifier=dev.agent-hangar.hangar`、`Signature=adhoc` を示し、`--verify --deep --strict` が通る）。
 ローカルネットワークの許可が実際に保たれるかは、ad-hoc では実測していない。
 
 ## 署名する
@@ -86,12 +86,12 @@ ad-hoc の build は DR が cdhash になり、build ごとに変わる。入れ
    security add-generic-password -s dev.agent-hangar.signing-keychain -a "$USER" -w
    ```
 
-4. 取得した p12 を、保存先から削除する。
-5. 証明書で署名した build を初めて入れたら、画面収録とアクセシビリティの許可を一度だけ付与し直す（`tccutil reset ScreenCapture dev.agent-hangar.hangar` のあと、システム設定の「＋」で Hangar を追加する）。以後は入れ替えても保たれる。
+4. 取得した p12 を保存先から削除する。
+5. 証明書で署名した build を初めてインストールしたら、画面収録とアクセシビリティの許可を一度だけ付与し直す（`tccutil reset ScreenCapture dev.agent-hangar.hangar` のあと、システム設定の「＋」で Hangar を追加する）。以後は入れ替えても保たれる。
 
-ローカルの build は、署名せずに `/Applications` へインストールしてはいけない。
+ローカルの build は署名せずに `/Applications` へインストールしてはいけない。
 署名しない Tauri の build は、メインの実行ファイルにリンカが付けた仮の署名があるだけで、.app としての署名（Info.plist とリソースの封印）が無く、`codesign --verify` が通らない。
-macOS 27 はそういう .app からの通知の許可の求めを、システム設定で許可していても、ダイアログを表示せずにエラーで拒否する（2026-10-24 に実測。通知も Dock のバッジも表示されなくなる）。
+macOS 27 はそういう .app からの通知の許可の要求を、システム設定で許可していても、ダイアログを表示せずにエラーで拒否する。その結果、通知も Dock のバッジも表示されなくなる（2026-10-24 に実測）。
 ad-hoc で署名し直すと、同じ .app で許可の要求が成功した。
 インストールする前に `codesign --verify --deep --strict <.app>` が通ることを確認する。
 
@@ -153,7 +153,7 @@ bash apps/desktop/scripts/make-signing-cert.sh --out <リポジトリの外の�
 
 ## 既存の p12 をローカルへインポートする
 
-手順 6 は、すでにある p12 を使う。
+手順 6 はすでにある p12 を使う。
 **`make-signing-cert.sh` で代用してはいけない。**
 `make-signing-cert.sh` は新しい証明書を作成するため、フィンガープリントが変わり、DR も変わる。その結果、ユーザーの許可（ローカルネットワークなど）が全員分失われる。
 
@@ -205,7 +205,7 @@ macOS 26 では、署名の前に `prepare-signing-keychain.sh` が必要であ�
 ## 自動更新用アーティファクトを作成する
 
 tauri build の更新用アーティファクトの生成（`createUpdaterArtifacts`）は使わない。
-それは build の中で、署名前の .app からパッケージするので、そのまま配布すると、更新でインストールされる .app は自己署名証明書の署名を持たず、更新のたびに許可が失われる。
+この機能は build の中で、署名前の .app からパッケージする。そのまま配布すると、更新でインストールされる .app が自己署名証明書の署名を持たず、更新のたびに許可が失われる。
 また、build は npm の script（`beforeBuildCommand`）や依存パッケージのコードを実行するので、そこへ更新用の署名鍵（`TAURI_SIGNING_PRIVATE_KEY`）を渡したくない。
 
 そこで release の macOS のジョブは、署名鍵なしで build し、「署名する」のステップの後で `apps/desktop/scripts/repack-updater-macos.sh` を 2 回実行する。

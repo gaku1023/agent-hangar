@@ -35,8 +35,8 @@ API を `curl` から呼び出すときは、本文を送る要求に `-H 'Conte
 
 ### 初回のマイグレーション
 
-初回の起動でマイグレーションのバージョン 6 が走り、日別の使用量を再集計します。
-すべてのトランスクリプトを索引を再構築するので、実際の DB で約 35 秒かかり、その間だけ日別の表に欠落が生じます。
+初回の起動でマイグレーションのバージョン 6 を実行し、日別の使用量を再集計します。
+すべてのトランスクリプトの索引を再構築するので、実際の DB で約 35 秒かかり、その間だけ日別の表に欠落が生じます。
 
 ## Windows でソースから動かす
 
@@ -75,27 +75,27 @@ npm test
 
 試験と `npm run dev` は Node 22.14 以上ならどのバージョンでも動きます。
 配布物は Node 22（22.14 以上）で build します（`bundle-server` と `tauri build` は、22 の系列でなければエラーで終了します）。
-リポジトリの根の `.nvmrc` が 22 なので、`nvm use` で切り替えられます。
+リポジトリのルートの `.nvmrc` が 22 なので、`nvm use` で切り替えられます。
 
 デスクトップ版のビルドには Xcode Command Line Tools と Rust が必要です。
 
 ```sh
 npm install                           # 先に済ませる。tauri build が better-sqlite3 と node-pty の実体をコピーするため
-npm run build                         # UI を作る
-cd apps/desktop && npx tauri build    # server-dist を作り、.app を src-tauri/target/release/bundle/macos に出す
+npm run build                         # UI をビルドする
+cd apps/desktop && npx tauri build    # server-dist を作り、.app を src-tauri/target/release/bundle/macos に出力する
 ```
 
 `.app` に含まれるのは、esbuild でバンドルした `server.mjs` と `cli.mjs`、UI、`better-sqlite3` と `node-pty` の darwin-arm64 の prebuild（Windows のバンドルは win32-x64 の prebuild で、`.pdb` は含めません）、`bin/hangar`、Worker を 1 本にバンドルした `cloud/worker.mjs` とそのバインディング定義 `cloud/metadata.json`、`manifest.json` です。
-`cloud/` は、将来のバージョンでアプリから Cloudflare へ Worker をデプロイするための基盤で、現時点ではどこからも参照していません。
+`cloud/` は将来のバージョンでアプリから Cloudflare へ Worker をデプロイするための基盤で、現時点ではどこからも参照していません。
 UI の sourcemap は含めません。
 UI の同梱物の 68 パーセント（実測 2.19MB）が `.map` で、ユーザーに不要なためです。
-実測で 6.5MB でした。
+同梱するサーバのディレクトリの大きさは、実測で 6.5MB でした。
 
-配布は、バージョンを上げる PR をマージしてから `git tag vX.Y.Z && git push origin vX.Y.Z` で行います。
+配布はバージョンを上げる PR をマージしてから `git tag vX.Y.Z && git push origin vX.Y.Z` で行います。
 バージョンの記載箇所は 5 つ（`apps/desktop/src-tauri/tauri.conf.json`、`apps/desktop/package.json`、`apps/desktop/src-tauri/Cargo.toml`、`apps/desktop/src-tauri/Cargo.lock` の `hangar-desktop` の項、`package-lock.json` の `apps/desktop` の項）で、`npm run set-version -w apps/desktop -- <バージョン>` がまとめて書き換えます。
 詳しい手順は [release.md](release.md) にあります。
 GitHub Actions が型検査とテストを実行し、`.app` から作った dmg と zip を、それぞれ checksum 付きで Releases に公開します。
 dmg は `apps/desktop/scripts/make-dmg.sh` が、出来上がった `.app` と `/Applications` へのリンクを格納して作成します。
 ローカルでも `bash apps/desktop/scripts/make-dmg.sh <Hangar.app> <出力の .dmg>` で作れます。
 `tauri.conf.json` の bundle の targets に dmg を含めないのは、tauri の dmg が build の途中の `.app` を格納するので、build の後で署名した `.app` が含まれないためです。
-タグと 5 つのバージョンのどれかが一致しないと、何も作成せずに終了します。
+タグと 5 つの記載箇所のバージョンのどれかが一致しないと、何も作成せずに終了します。

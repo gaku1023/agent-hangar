@@ -28,7 +28,7 @@ describe('設定の opencode の面', () => {
   });
 
   it('「Claude Code と同じ」を選んでいるときだけ注記を添える', () => {
-    expect(present(store({ opencodeEnabled: true, opencodeInjection: 'claude' })).claudeNote).toBe('モデルによっては、状態の提案を確認せずに確定させることがあります。');
+    expect(present(store({ opencodeEnabled: true, opencodeInjection: 'claude' })).claudeNote).toBe('モデルによっては、ステータスの提案を確認せずに確定させることがあります。');
     expect(present(store({ opencodeEnabled: true, opencodeInjection: 'none' })).claudeNote).toBeNull();
   });
 
@@ -52,7 +52,7 @@ describe('設定の opencode の面', () => {
 
   it('見つからないときは PATH を確かめる文を出す', () => {
     const p = present(store({ opencodeEnabled: true }, { found: false, version: null, verified: false }));
-    expect(p.version).toEqual({ kind: 'missing', installed: null, verified: '2.2.x', note: 'opencode が見つかりません（PATH を確認してください）。' });
+    expect(p.version).toEqual({ kind: 'missing', installed: null, verified: '2.2.x', note: 'opencode が見つかりません。PATH を確認してください。' });
     expect(p.badge).toEqual({ text: '見つかりません', tone: 'warn' });
   });
 

@@ -1192,7 +1192,7 @@ describe('終わった Codex の会話の 1 行（C5）', () => {
   it('最初の入力の前に終わった会話：再開を言わず、できない旨だけ言う', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} endedLine="codex-pending" /></ActionRoot>);
     const line = container.querySelector<HTMLElement>('.tr-sheet > .ended-line')!;
-    expect(line).toHaveTextContent('この会話は、まだ最初の入力が送られていないため、再開できません。');
+    expect(line).toHaveTextContent('この会話はまだ最初の入力が送られていないため、再開できません。');
     expect(line.querySelector('em')).toBeNull();
   });
 });
