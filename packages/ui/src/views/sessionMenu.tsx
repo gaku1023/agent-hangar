@@ -26,6 +26,7 @@ export function menuItemOf(e: SessionMenuEntry, emit: Emit): MenuItem {
     ...(e.icon ? { icon: e.icon } : {}),
     ...(e.kbd ? { kbd: e.kbd } : {}),
     ...(e.danger ? { danger: true } : {}),
+    ...(e.quietReason ? { quietReason: true } : {}),
     ...(e.separatorBefore ? { separatorBefore: true } : {}),
     ...(e.checked !== undefined ? { checked: e.checked } : {}),
     ...(e.dot ? { lead: <span className="st-dot" data-status={e.dot} aria-hidden="true" /> } : {}),

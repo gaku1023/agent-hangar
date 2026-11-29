@@ -45,6 +45,8 @@ export type SessionMenuDot = 'active' | 'paused' | 'done' | 'archived';
  * separatorBefore は、この項目の前に区切りを置くこと。
  */
 export type SessionMenuEntry = { key: string; label: string; send: UiAction | null; disabled: string | null; kbd?: string; icon?: IconName; dot?: SessionMenuDot; checked?: boolean; separatorBefore?: boolean; danger?: boolean; note?: string;
+  /** 押せない理由（disabled）を項目の下に出さず、ホバーの title だけに出す。 */
+  quietReason?: boolean;
   /** 押すと開くサブメニュー（ペインの右クリックのステータス）。持つ項目は send を持たない。 */
   sub?: SessionMenuEntry[] };
 
@@ -132,12 +134,10 @@ export function sessionMenuEntries(t: Translate, m: SessionMenuProps): SessionMe
       ? { key: 'pin', label: t('row.menu.unpin'), icon: 'unpin', disabled: null, send: { type: 'session.pin', id: m.id, pinned: false } }
       : { key: 'pin', label: t('row.menu.pin'), icon: 'pin', disabled: null, send: { type: 'session.pin', id: m.id, pinned: true } },
     // 完了までスヌーズ。ピン留めと同じく、押すたびに語と向きが入れ替わる。
-    // 作業中か裏だけのときだけ出す。それ以外は移り変わりが起きず戻らないので、項目ごと出さない。解除はいつでも出す。
-    ...(m.snoozed
-      ? [{ key: 'snooze', label: t('row.menu.unsnooze'), icon: 'moon', disabled: null, send: { type: 'session.snooze', id: m.id, snoozed: false } }] satisfies SessionMenuEntry[]
-      : m.snoozable
-        ? [{ key: 'snooze', label: t('row.menu.snooze'), icon: 'moon', disabled: null, send: { type: 'session.snooze', id: m.id, snoozed: true } }] satisfies SessionMenuEntry[]
-        : []),
+    // 押せるのは作業中か裏だけのときだけ。それ以外は作業の完了が発生せず戻らないので、灰色にして理由をホバーで出す（2026-11-30 の利用者の決定）。解除はいつでも押せる。
+    m.snoozed
+      ? { key: 'snooze', label: t('row.menu.unsnooze'), icon: 'moon', disabled: null, send: { type: 'session.snooze', id: m.id, snoozed: false } }
+      : { key: 'snooze', label: t('row.menu.snooze'), icon: 'moon', disabled: m.snoozable ? null : t('row.menu.snoozeNotWorking'), ...(m.snoozable ? {} : { quietReason: true }), send: { type: 'session.snooze', id: m.id, snoozed: true } },
     // ミュートは新しくは付けない。すでにミュートしている会話にだけ、解除を残す。
     ...(m.muted ? [{ key: 'mute', label: t('row.menu.unmute'), icon: 'bell', disabled: null, send: { type: 'session.mute', id: m.id, muted: false } }] satisfies SessionMenuEntry[] : []),
     { key: 'duplicate', label: t('row.menu.duplicate'), icon: 'duplicate', disabled: null, send: { type: 'session.duplicate', id: m.id } },

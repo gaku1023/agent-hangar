@@ -36,6 +36,7 @@ export const rowJa: AreaDictionary<typeof rowKeys> = {
   'row.mark.muted': 'ミュート中',
   'row.menu.snooze': '完了までスヌーズ',
   'row.menu.unsnooze': 'スヌーズを解除する',
+  'row.menu.snoozeNotWorking': '作業中の会話のみスヌーズできます',
   'row.mark.snoozed': 'スヌーズ中',
   'row.menu.duplicate': '同じ設定で新しいセッション…',
   'row.menu.splitRight': '右に分割して開く',
