@@ -296,8 +296,9 @@ pub fn with_badge(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
 /// プラグインの既定（Dynamic）は管理者権限なら HKLM に書き、アンインストールの台本は HKCU しか消さないため。
 pub fn windows_login_builder(exe_path: &str) -> auto_launch::AutoLaunchBuilder {
     let mut b = auto_launch::AutoLaunchBuilder::new();
+    // Run の値は 1 行のコマンドとして読まれる。空白のある場所（利用者名など）を別の実行ファイルと読まれないよう、引用符で囲む。
     b.set_app_name(LOGIN_ITEM_NAME)
-        .set_app_path(exe_path)
+        .set_app_path(&format!("\"{exe_path}\""))
         .set_args(&[HIDDEN_ARG])
         .set_windows_enable_mode(auto_launch::WindowsEnableMode::CurrentUser);
     b
@@ -539,7 +540,11 @@ mod tests {
 
     #[test]
     fn windows_login_item_is_pinned_to_current_user() {
-        let b = windows_login_builder(r"C:\Apps\Hangar\Hangar.exe");
+        let b = windows_login_builder(r"C:\Apps\My Hangar\Hangar.exe");
+        assert_eq!(
+            b.app_path.as_deref(),
+            Some(r#""C:\Apps\My Hangar\Hangar.exe""#)
+        );
         assert_eq!(
             b.windows_enable_mode,
             auto_launch::WindowsEnableMode::CurrentUser
