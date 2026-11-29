@@ -21,9 +21,9 @@ export const INFO_TOAST_MS = 4000;
 /** 通知カードが出るときに右へ抜ける距離（px）。ガラスの面が横から入る距離（base.css の glass-arrive-side）と同じ値にする。 */
 const EXIT_DX = 28;
 
-/** 出る形（⑨ の b）。右へ抜けて薄れ、そのあと高さだけを折りたたむ。抜ける途中で戻ったら、折りたたみは始めない。 */
+/** 出る形（⑨ の b）。右へ抜けて薄れる（--dur-notice-away）のと、高さの折りたたみ（--dur-notice-out）を同時に走らせる。途中で戻ったら、どちらも取り消される。 */
 async function exitCard(el: HTMLElement): Promise<void> {
-  if (await slideAway(el, EXIT_DX)) await collapseOut(el, 'y', { fade: false });
+  await Promise.all([slideAway(el, EXIT_DX), collapseOut(el, 'y', { fade: false, token: '--dur-notice-out' })]);
 }
 
 /** 入りは CSS の slide のまま（JS では動かさない）。最後の 1 枚が消えるのもふつうの出来事なので、空になる描画でも出す形で残す。 */

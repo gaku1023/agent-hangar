@@ -95,9 +95,32 @@
   /* ヘッダ（ウィンドウの上辺に付いたバー）の高さ。縦の中心 22px が信号の 3 点の中心と揃う（tokens.test.ts）。
      28px のボタンの上下に 8px ずつ空く。34px では 3px ずつしか空かず、バーが詰まって見えた。 */
   --header-h: 44px;
-  /* 動きのトークン。性格は「なめらか」で、すっと出て長く静かに止まる。
-     長さは必ずこれを通して書き、CSS にも JS にも数値を直書きしない（styles/motion.test.ts が監視する）。
-     JS からは views/primitives/motion.ts で読む。 */
+  /* 動きのトークン。性格は「短く、出だしが速い」で、作業の道具として操作にすぐ追いつく（手本は IBM Carbon の productive）。
+     長さは必ずこれを通して書き、CSS にも JS にも数値を直書きしない（styles/tokens.test.ts が監視する）。
+     JS からは views/primitives/motion.ts で読む。
+     役割ごとの長さと曲線を、入りと出の組で持つ。出は入り以下（styles/motionRoles.test.ts が監視する）。 */
+  /* 押す・切り替える（タブ、区切りのボタン、スイッチ、ラジオとチェック、選択の塗り）。 */
+  --dur-press: 110ms;
+  /* ホバーは色だけが変わる。点くのは即時、消えるのは --dur-hover-out。 */
+  --dur-instant: 0ms;
+  --dur-hover-out: 120ms;
+  /* 開閉（まとまり、折りたたみ）。 */
+  --dur-fold-in: 180ms;
+  --dur-fold-out: 180ms;
+  /* ダイアログ。 */
+  --dur-dialog-in: 180ms;
+  --dur-dialog-out: 120ms;
+  /* ⌘K のパレット（錠剤から広がり、錠剤へ戻る）。 */
+  --dur-palette-in: 150ms;
+  --dur-palette-out: 120ms;
+  /* 右下の知らせ。出るときは右へ抜けて薄れる長さ（away）と、高さの折りたたみ（out）を同時に走らせる。 */
+  --dur-notice-in: 220ms;
+  --dur-notice-out: 200ms;
+  --dur-notice-away: 140ms;
+  /* 入りも出も出だしが速く、終わりへ静かに収まる。 */
+  --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-leave: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* 次のものは、役割へ移していない用途の長さ（画面の替わり目などは別の変更で役割にする）。 */
   --dur-fast: 200ms;
   /* 待ちの輪が 1 周する長さ。 */
   --dur-spin: 900ms;
@@ -112,9 +135,8 @@
   --stagger: 30ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  /* 現れるときの縦の移動と、晴れていくぼかし。 */
+  /* 現れるときの縦の移動。 */
   --rise: 6px;
-  --blur-in: 6px;
   /* 入力待ちの印の輪が広がる周期。 */
   --breathe-period: 3.2s;
   /* 開いた直後の目次の仮の行を、淡いバーがゆっくり流れる周期。 */
@@ -124,5 +146,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur-fast: 0ms; --dur: 0ms; --dur-exit: 0ms; --dur-swap: 0ms; --dur-reveal: 0ms; --dur-veil: 0ms; --stagger: 0ms; --rise: 0px; --blur-in: 0px; }
+  :root {
+    --dur-fast: 0ms; --dur: 0ms; --dur-exit: 0ms; --dur-swap: 0ms; --dur-reveal: 0ms; --dur-veil: 0ms; --stagger: 0ms; --rise: 0px;
+    --dur-press: 0ms; --dur-hover-out: 0ms; --dur-fold-in: 0ms; --dur-fold-out: 0ms; --dur-dialog-in: 0ms; --dur-dialog-out: 0ms;
+    --dur-palette-in: 0ms; --dur-palette-out: 0ms; --dur-notice-in: 0ms; --dur-notice-out: 0ms; --dur-notice-away: 0ms;
+  }
 }

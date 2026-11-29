@@ -2,7 +2,7 @@ import { useLayoutEffect, useReducer, useRef } from 'react';
 import { collapseOut, growIn, markHit, motionOn, riseIn, risenKeys, slideFrom } from './motionKit.ts';
 
 export type MotionListOpts = {
-  /** 入る形。rise は浮かぶだけ、grow は高さ（横なら幅）も伸ばして下の行を押す。none は動かさない（入りを CSS の animation が持つ右下の知らせ）。関数なら、その形で入れる（サイドバーの hangIn）。 */
+  /** 入る形。rise は浮かぶだけ、grow は高さ（横なら幅）も伸ばして下の行を押す。none は動かさない（入りを CSS の animation が持つ右下の知らせ）。関数なら、その形で入れる（サイドバーの growIn）。 */
   enter: 'rise' | 'grow' | 'none' | ((el: HTMLElement) => void);
   axis?: 'y' | 'x';
   /** 入った行の地を淡い黄から薄れさせる。 */

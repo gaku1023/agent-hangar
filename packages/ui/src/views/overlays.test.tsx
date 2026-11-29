@@ -176,7 +176,7 @@ describe('CommandPalette', () => {
       expect(animate.mock.contexts[0]).toBe(document.querySelector('.palette'));
       const [frames, opts] = animate.mock.calls[0]!;
       expect(frames).toEqual([{ transform: 'translate(-100px, -50px) scale(0.5, 0.25)', opacity: 0.4 }, { transform: 'none', opacity: 1 }]);
-      expect(opts).toEqual({ duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+      expect(opts).toEqual({ duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
       expect(document.activeElement).toBe(screen.getByLabelText('移動・操作'));
     });
     it('検索欄が無ければ、その場でふわりと現れる', () => {

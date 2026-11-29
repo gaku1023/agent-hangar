@@ -55,7 +55,7 @@ export function CommandPalette(props: PaletteProps & { onQuery: (q: string) => v
     const from = pill && a.width > 0 && a.height > 0
       ? `translate(${pill.left - a.left}px, ${pill.top - a.top}px) scale(${pill.width / a.width}, ${pill.height / a.height})`
       : 'scale(0.96)';
-    el.animate([{ transform: from, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: motionMs('--dur'), easing: motionEase('--ease-out') });
+    el.animate([{ transform: from, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: motionMs('--dur-palette-in'), easing: motionEase('--ease-enter') });
   }, []);
   // 入力が変わると並びが変わるので、選択を先頭に戻す。
   useEffect(() => { setIndex(0); }, [props.query]);

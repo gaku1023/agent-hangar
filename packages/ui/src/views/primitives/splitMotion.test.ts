@@ -5,7 +5,7 @@ import { afterHeavyFrames, collapseHead, flashPane, flipFrom, flyName, growFrom,
 /** jsdom は tokens.css を読まないので、どの要素から読んでもこの値が返るようにする（motionKit.test.ts と同じ）。 */
 let values: Record<string, string> = {};
 const tokens = (dur: string) => {
-  values = { '--dur': dur, '--dur-fast': dur, '--dur-exit': dur, '--dur-swap': '150ms', '--stagger': dur === '0ms' ? '0ms' : '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--blur-in': '6px' };
+  values = { '--dur': dur, '--dur-fast': dur, '--dur-exit': dur, '--dur-swap': '150ms', '--stagger': dur === '0ms' ? '0ms' : '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' };
 };
 const animate = vi.fn();
 const fakeAnimate = () => {
@@ -101,10 +101,10 @@ describe('splitMotion（動くとき）', () => {
     expect(animate.mock.calls[0]![1]).toMatchObject({ duration: 420, easing: 'ease-out' });
   });
 
-  it('新しいペインはぼかしと縮小から出る。最大化を戻したときは遅れて浅く出る', () => {
+  it('新しいペインは薄れと縮小から出る。最大化を戻したときは遅れて浅く出る', () => {
     const el = div();
     paneEnter(el);
-    expect((animate.mock.calls[0]![0] as Keyframe[])[0]).toMatchObject({ opacity: 0, filter: 'blur(6px)', transform: 'scale(0.985)' });
+    expect((animate.mock.calls[0]![0] as Keyframe[])[0]).toMatchObject({ opacity: 0, transform: 'scale(0.985)' });
     paneEnter(el, { delay: 120, light: true });
     expect((animate.mock.calls[1]![0] as Keyframe[])[0]!.transform).toBe('scale(0.99)');
     expect(animate.mock.calls[1]![1]).toMatchObject({ delay: 120 });

@@ -2,7 +2,7 @@ import { motionEase, motionMs, motionValue, type DurationToken } from './motion.
 
 /**
  * 出入りの形（設計書「共通の約束」）。長さと曲線はトークンから読み、数値を直書きしない。
- * 入る形はぼかしを 0.2 で晴らし切る（base.css の @keyframes enter と同じ理由で、WebKit が細いぼかしを 1px に丸めるため）。
+ * 入る形はぼかしを掛けない（入りの間は見えず、描画の層だけを作るため）。長さは役割のトークン（tokens.css）から読む。
  * jsdom のように Web Animations を持たない環境と、reduced motion（長さ 0）では何もしない。
  */
 export function motionOn(el: Element = document.documentElement): boolean {
@@ -10,9 +10,8 @@ export function motionOn(el: Element = document.documentElement): boolean {
 }
 
 const enterFrames = (el: Element): Keyframe[] => [
-  { opacity: 0, transform: `translateY(${motionValue('--rise', el)})`, filter: `blur(${motionValue('--blur-in', el)})` },
-  { offset: 0.2, filter: 'none' },
-  { opacity: 1, transform: 'none', filter: 'none' },
+  { opacity: 0, transform: `translateY(${motionValue('--rise', el)})` },
+  { opacity: 1, transform: 'none' },
 ];
 
 /** 入る形。delay は ms で、トークンから読んだ値を渡す。token は長さ（訳が到着した段落は --dur-reveal でゆっくり入る）。 */
@@ -119,7 +118,7 @@ export function shapeNow(el: HTMLElement, axis: 'y' | 'x' = 'y'): Keyframe {
 
 /**
  * 伸びて入る形。高さ（横なら幅）と、その向きの余白を 0 から伸ばし、下（右）の要素を押して滑らせる。伸びる間は中身をはみ出させない。
- * from（shapeNow で読んだ形）を渡すと、0 からでなくその形から伸ばす。途中からなので、ぼかしは掛けない。
+ * from（shapeNow で読んだ形）を渡すと、0 からでなくその形から伸ばす。長さは開閉の入り（--dur-fold-in）、曲線は出だしが速い。
  */
 export function growIn(el: HTMLElement, axis: 'y' | 'x' = 'y', from?: Keyframe): Animation | null {
   if (!motionOn(el)) { unclip(el); return null; }
@@ -128,22 +127,20 @@ export function growIn(el: HTMLElement, axis: 'y' | 'x' = 'y', from?: Keyframe):
   // 余白は動かし始める前に読む（動きの最初の形は 0 なので、あとから読むと 0 になる）。
   const edges = edgesNow(el, axis);
   const gen = clip(el);
-  const start: Keyframe[] = from ? [from] : [
-    { [p]: '0px', opacity: 0, filter: `blur(${motionValue('--blur-in', el)})`, ...edgesZero(axis) },
-    { offset: 0.2, filter: 'none' },
-  ];
   const free = unfloored(axis);
-  const a = el.animate([...start.map((f) => (f.offset === undefined ? { ...f, ...free } : f)), { [p]: `${size}px`, opacity: 1, filter: 'none', ...edges, ...free }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
+  const start: Keyframe = from ?? { [p]: '0px', opacity: 0, ...edgesZero(axis) };
+  const a = el.animate([{ ...start, ...free }, { [p]: `${size}px`, opacity: 1, ...edges, ...free }], { duration: motionMs('--dur-fold-in', el), easing: motionEase('--ease-enter', el) });
   const restore = () => unclip(el, gen);
   a.finished.then(restore, restore);
   return a;
 }
 
 /**
- * 折りたたんで出る形。薄れながら高さ（横なら幅）を 0 にする。終わったら解決する。動かないときはすぐ解決する。
+ * 折りたたんで出る形。薄れながら高さ（横なら幅）を 0 にする。不透明度は遅らせず、高さと同時に落とす。終わったら解決する。動かないときはすぐ解決する。
+ * 長さは開閉の出（--dur-fold-out、token で替えられる）、曲線は出だしが速い。
  * fade が偽なら不透明度に触れず、高さだけを折りたたむ（先に別の形で薄れ切った通知カードの後始末。右下の知らせ）。
  */
-export function collapseOut(el: HTMLElement, axis: 'y' | 'x' = 'y', opts: { fade?: boolean } = {}): Promise<void> {
+export function collapseOut(el: HTMLElement, axis: 'y' | 'x' = 'y', opts: { fade?: boolean; token?: DurationToken } = {}): Promise<void> {
   if (!motionOn(el)) return Promise.resolve();
   const size = sizeOf(el, axis);
   const p = prop(axis);
@@ -152,60 +149,32 @@ export function collapseOut(el: HTMLElement, axis: 'y' | 'x' = 'y', opts: { fade
   const gen = clip(el);
   const frames: Keyframe[] = opts.fade === false
     ? [{ [p]: `${size}px`, ...free }, { [p]: '0px', ...edge, ...free }]
-    : [{ [p]: `${size}px`, opacity: 1, ...free }, { opacity: 0, offset: 0.6 }, { [p]: '0px', opacity: 0, ...edge, ...free }];
-  const a = el.animate(frames, { duration: motionMs('--dur-exit', el) + motionMs('--dur-fast', el), easing: motionEase('--ease-in', el), fill: 'forwards' });
+    : [{ [p]: `${size}px`, opacity: 1, ...free }, { [p]: '0px', opacity: 0, ...edge, ...free }];
+  const a = el.animate(frames, { duration: motionMs(opts.token ?? '--dur-fold-out', el), easing: motionEase('--ease-leave', el), fill: 'forwards' });
   // 終わったら隠したままにする（外されるか、次に伸ばすまで隠れている）。取り消された（出る途中で戻った）ときだけ、元の指定に戻す。
   return a.finished.then(() => undefined, () => unclip(el, gen));
 }
 
-/** 垂れる形の、奥へ倒れた姿。上辺を軸にほぼ真横まで倒す（サイドバーの行）。 */
-const HUNG_BACK = 'perspective(260px) rotateX(-82deg)';
-const HANG_ORIGIN = '50% 0';
-
 /**
- * 垂れて入る形。箱（box）の高さを伸ばして下を押しながら、面（face）を上辺を軸に奥から手前へ倒して正面へ向ける。
- * 行き過ぎて戻らせない（掛かった瞬間に震えて見えるため）。face を省くと箱ごと倒す（サイドバーのグループ）。
- */
-export function hangIn(box: HTMLElement, face: HTMLElement = box): void {
-  if (!motionOn(box)) return;
-  const size = box.offsetHeight;
-  const edges = edgesNow(box, 'y');
-  const free = unfloored('y');
-  const opts: KeyframeAnimationOptions = { duration: motionMs('--dur', box), easing: motionEase('--ease-out', box) };
-  box.animate([{ height: '0px', ...edgesZero('y'), ...free }, { height: `${size}px`, ...edges, ...free }], opts);
-  face.animate([{ transform: HUNG_BACK, opacity: 0, transformOrigin: HANG_ORIGIN }, { transform: 'none', opacity: 1, transformOrigin: HANG_ORIGIN }], opts);
-}
-
-/** 垂れて出る形。面を奥へ倒し切ってから、箱の高さを折りたたむ。終わったら解決する。途中で取り消されたら折りたたまずに解決する。 */
-export function hangOut(box: HTMLElement, face: HTMLElement = box): Promise<void> {
-  if (!motionOn(box)) return Promise.resolve();
-  const size = box.offsetHeight;
-  const free = unfloored('y');
-  return face.animate([{ transform: 'none', opacity: 1, transformOrigin: HANG_ORIGIN }, { transform: HUNG_BACK, opacity: 0, transformOrigin: HANG_ORIGIN }], { duration: motionMs('--dur-fast', box), easing: motionEase('--ease-in', box), fill: 'forwards' }).finished
-    .then(() => box.animate([{ height: `${size}px`, ...free }, { height: '0px', ...edgesZero('y'), ...free }], { duration: motionMs('--dur-fast', box), easing: motionEase('--ease-out', box), fill: 'forwards' }).finished)
-    .then(() => undefined, () => undefined);
-}
-
-/**
- * ダイアログを引っ込める形。背景（.overlay）を薄れさせ、パネル（.dialog）を少し沈めて縮める。開くときの pop を逆にたどる。
- * 終わったら解決する。取り消されたとき（引っ込める途中で開き直したとき）と、動かないときも解決する。
+ * ダイアログを引っ込める形。背景（.overlay）を薄れさせ、パネル（.dialog）を 0.98 まで縮めながら薄れさせる。
+ * 長さはダイアログの出（--dur-dialog-out）で、入りより短い。終わったら解決する。取り消されたとき（引っ込める途中で開き直したとき）と、動かないときも解決する。
  */
 export function popOut(overlay: HTMLElement): Promise<void> {
   if (!motionOn(overlay)) return Promise.resolve();
-  const opts: KeyframeAnimationOptions = { duration: motionMs('--dur-exit', overlay), easing: motionEase('--ease-in', overlay), fill: 'forwards' };
+  const opts: KeyframeAnimationOptions = { duration: motionMs('--dur-dialog-out', overlay), easing: motionEase('--ease-leave', overlay), fill: 'forwards' };
   const a = overlay.animate([{ opacity: 1 }, { opacity: 0 }], opts);
-  overlay.querySelector<HTMLElement>('.dialog')?.animate([{ transform: 'none' }, { transform: 'translateY(4px) scale(0.96)' }], opts);
+  overlay.querySelector<HTMLElement>('.dialog')?.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.98)' }], opts);
   return a.finished.then(() => undefined, () => undefined);
 }
 
 /**
- * 横へ抜ける形。薄れながら dx（px）だけ横へ動き、最後の形を残す。--dur-exit、--ease-in で動かす。
- * 右下の知らせが出るときに使い、そのあと collapseOut の fade: false で高さを折りたたむ。
+ * 横へ抜ける形。薄れながら dx（px）だけ横へ動き、最後の形を残す。--dur-notice-away、--ease-leave で動かす。
+ * 右下の知らせが出るときに使い、collapseOut の fade: false（--dur-notice-out）の高さの折りたたみと同時に走らせる。
  * 抜け切ったら真で、途中で取り消された（出る途中で戻った）ら偽で解決する。呼び手は偽なら続きの折りたたみを始めない。動かないときはすぐ真で解決する。
  */
 export function slideAway(el: HTMLElement, dx: number): Promise<boolean> {
   if (!motionOn(el)) return Promise.resolve(true);
-  return el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dx}px)` }], { duration: motionMs('--dur-exit', el), easing: motionEase('--ease-in', el), fill: 'forwards' }).finished.then(() => true, () => false);
+  return el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dx}px)` }], { duration: motionMs('--dur-notice-away', el), easing: motionEase('--ease-leave', el), fill: 'forwards' }).finished.then(() => true, () => false);
 }
 
 /** 滑っている途中の動き。haltSlide が止める。 */

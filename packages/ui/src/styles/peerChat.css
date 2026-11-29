@@ -1,5 +1,5 @@
 /* ほかの PC の Claude Code の会話を、チャットの形で見て続ける（views/PeerChat*.tsx、試作は trials/peer-chat/proto の 1A、2A、3A、4A）。
-   色と動きの値は tokens.css のトークンを通す。入る動きは base.css の @keyframes enter（下から --rise とぼかし）をそのまま使う。 */
+   色と動きの値は tokens.css のトークンを通す。入る動きは base.css の @keyframes enter（下から --rise）をそのまま使う。 */
 .pchat-sheet { padding: 0; overflow: hidden; }
 .pchat-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; min-width: 0; }
 .pchat-bar { display: flex; align-items: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 2.5) calc(var(--u) * 4); border-bottom: 1px solid var(--line); min-height: 40px; }

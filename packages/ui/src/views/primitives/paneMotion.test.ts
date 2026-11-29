@@ -11,7 +11,7 @@ describe('playPaneMotion', () => {
     expect(box).not.toHaveAttribute(LAYOUT_MOVING_ATTR);
   });
   it('前の形を一瞬当てて測り、インラインの値は元に戻す。動いている間は印を付け、終わったら外して知らせる', async () => {
-    for (const [k, v] of Object.entries({ '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--blur-in': '6px' })) document.documentElement.style.setProperty(k, v);
+    for (const [k, v] of Object.entries({ '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in' })) document.documentElement.style.setProperty(k, v);
     const frames: Keyframe[][] = [];
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = function (f: Keyframe[]) { frames.push(f); return { finished: Promise.resolve(), cancel: vi.fn() }; };
     const box = document.createElement('div');
@@ -33,7 +33,7 @@ describe('playPaneMotion', () => {
     box.remove();
   });
   it('中身は幅だけを留める。flex には触れず（縦の伸びを奪わない）、終わったら幅の固定を外す', async () => {
-    for (const [k, v] of Object.entries({ '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--blur-in': '6px' })) document.documentElement.style.setProperty(k, v);
+    for (const [k, v] of Object.entries({ '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in' })) document.documentElement.style.setProperty(k, v);
     let finish: () => void = () => {};
     const finished = new Promise<void>((r) => { finish = r; });
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = function () { return { finished, cancel: vi.fn() }; };
@@ -54,7 +54,7 @@ describe('playPaneMotion', () => {
     box.remove();
   });
   it('動きの途中でもう一度呼ぶと、前の動きを捨ててから測る（素早く 2 回押したとき）', () => {
-    for (const [k, v] of Object.entries({ '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--blur-in': '6px' })) document.documentElement.style.setProperty(k, v);
+    for (const [k, v] of Object.entries({ '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in' })) document.documentElement.style.setProperty(k, v);
     const made: { id?: string; cancel: ReturnType<typeof vi.fn> }[] = [];
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = function (_f: Keyframe[], o: KeyframeAnimationOptions) { const a = { id: o.id, cancel: vi.fn(), finished: new Promise(() => {}) }; made.push(a); return a; };
     const box = document.createElement('div');
@@ -69,7 +69,7 @@ describe('playPaneMotion', () => {
   });
   // 重なった動きの片方が先に終わっても、もう片方が終わるまで印を残す。端末は止まってから 1 度だけ合わせる。
   it('2 回重ねて呼ぶと、捨てた動きの後始末では印が外れず、新しい動きが終わってから外れて 1 度だけ知らせる', async () => {
-    for (const [k, v] of Object.entries({ '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--blur-in': '6px' })) document.documentElement.style.setProperty(k, v);
+    for (const [k, v] of Object.entries({ '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in' })) document.documentElement.style.setProperty(k, v);
     const ctl: { resolve: () => void; reject: () => void }[] = [];
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = function (_f: Keyframe[], o: KeyframeAnimationOptions) {
       if (o.id !== 'pane-motion') return { finished: new Promise(() => {}), cancel: vi.fn() };

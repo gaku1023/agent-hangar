@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { fakeMotionTokens } from '../../test/motion.ts';
 import { Dialog } from './Dialog.tsx';
 
 const foot = (
@@ -211,5 +212,54 @@ describe('Dialog の枠', () => {
       expect(dialog.querySelector('.dialog-disc [data-icon="stop"]')).not.toBeNull();
       expect(dialog.querySelector('.dialog-head')).toHaveTextContent('作業中です。');
     });
+  });
+});
+
+describe('Dialog の閉じる動き', () => {
+  const withMotion = async (fn: (calls: { el: Element; frames: Keyframe[]; opts: KeyframeAnimationOptions }[]) => void) => {
+    const restore = fakeMotionTokens(undefined, { everywhere: true });
+    const calls: { el: Element; frames: Keyframe[]; opts: KeyframeAnimationOptions }[] = [];
+    (HTMLElement.prototype as unknown as { animate: unknown }).animate = function (this: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) {
+      calls.push({ el: this, frames, opts });
+      return { finished: new Promise<void>(() => {}), cancel: vi.fn() };
+    };
+    try { fn(calls); } finally { delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate; restore(); document.querySelectorAll('[data-ghost]').forEach((n) => n.remove()); }
+  };
+  const Host = (p: { closeBy: 'esc' | 'x' | 'backdrop' | 'foot' }) => {
+    const [open, setOpen] = useState(true);
+    return open
+      ? <Dialog title="確認" onClose={() => setOpen(false)} footer={<button type="button" className="btn" onClick={() => setOpen(false)}>閉じる</button>}>本文</Dialog>
+      : <span data-closed={p.closeBy} />;
+  };
+  it.each(['esc', 'x', 'backdrop', 'foot'] as const)('%s のどれで閉じても、器が外れたあとに写しが 120ms で薄れて縮む', async (how) => {
+    await withMotion((calls) => {
+      const { container } = render(<Host closeBy={how} />);
+      if (how === 'esc') fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      else if (how === 'x') fireEvent.click(screen.getByLabelText('閉じる', { selector: '.dialog-close' }));
+      else if (how === 'backdrop') fireEvent.click(container.querySelector('.overlay')!);
+      else fireEvent.click(screen.getByText('閉じる', { selector: '.btn:not(.dialog-close)' }));
+      expect(container.querySelector('[data-closed]')).not.toBeNull();
+      const ghost = container.querySelector('.overlay[data-ghost]');
+      expect(ghost).not.toBeNull();
+      expect(ghost).toHaveAttribute('aria-hidden', 'true');
+      expect(ghost!.querySelector('[id]')).toBeNull();
+      expect(calls.map((c) => [c.el, c.opts.duration])).toEqual([[ghost, 120], [ghost!.querySelector('.dialog'), 120]]);
+      expect(calls[1]!.frames.at(-1)).toMatchObject({ opacity: 0, transform: 'scale(0.98)' });
+    });
+  });
+  it('引っ込める動きを自分で持つ呼び手（data-leaving）では写さない', async () => {
+    await withMotion((calls) => {
+      const { container, rerender } = render(<div data-leaving="true"><Dialog title="確認">本文</Dialog></div>);
+      rerender(<div data-leaving="true" />);
+      expect(container.querySelector('[data-ghost]')).toBeNull();
+      expect(calls).toHaveLength(0);
+    });
+  });
+  it('動かない環境（長さ 0）では写さない', async () => {
+    const restore = fakeMotionTokens({ '--dur': '0ms' }, { everywhere: true });
+    const { container, rerender } = render(<div><Dialog title="確認">本文</Dialog></div>);
+    rerender(<div />);
+    expect(container.querySelector('[data-ghost]')).toBeNull();
+    restore();
   });
 });
