@@ -145,6 +145,7 @@ export const mcpKeys = {
   'mcp.peer.refused': ['device', 'reason'],
   'mcp.peer.refusedSend': ['device', 'reason'],
   'mcp.peer.refusedStop': ['device', 'reason'],
+  'mcp.peer.refusal.refusedBySetting': [],
   'mcp.peer.refusal.projectMissing': [],
   'mcp.peer.refusal.accountMissing': [],
   'mcp.peer.refusal.accountLoggedOut': [],

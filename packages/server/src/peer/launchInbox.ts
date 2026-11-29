@@ -61,6 +61,12 @@ export type PeerLaunchInboxDeps = {
   /** いま頼みを扱ってよいか（同期が動き、Worker の版が PEER_LAUNCH_MIN_WORKER_COMPAT に届いている）。偽なら claim せずに残す。 */
   canProcess: () => boolean;
   now: () => number;
+  /**
+   * この PC の設定で受けるもの。頼みのたびに読み直す。
+   * launch は設定 peerLaunchAccept で、切なら launch と wake を断る。send は設定 peerChatAcceptFromPeers で、切なら send を断る。stop は常に受ける。
+   * 省けば両方受ける。
+   */
+  accept?: () => { launch: boolean; send: boolean };
   /** 頼みで会話を起こせたときの受け手。記録の後、答えの前に 1 回だけ呼ぶ。投げても答えは送る。 */
   onStarted?: (e: PeerLaunchStarted) => void;
   /**
@@ -121,7 +127,7 @@ function isMeaningful(r: PeerLaunchRequest): boolean {
  * スマホの MobileLaunchInbox（mobile/launchInbox.ts）と同じ順で、1 件の扱いは次のとおりである。
  * 手元の記録（peer_launches）にあれば何もしない、扱ってよくなければ何もしない、頼みが名乗る世代の鍵が無ければ（keybox を読み直しても）claim せずに残す、
  * Worker で claim できなければ何もしない、開く（開けなければ bad-payload）、意味を検査する（bad-payload）、期限を見る（expired）、
- * 深さ（depth-exceeded）、プロジェクトの場所（project-missing）、エージェント（agent-missing）、アカウントとログイン（account-missing、account-logged-out）、起こす（launch-failed）、
+ * 設定で受けないもの（refused-by-setting）、深さ（depth-exceeded）、プロジェクトの場所（project-missing）、エージェント（agent-missing）、アカウントとログイン（account-missing、account-logged-out）、起こす（launch-failed）、
  * 結び付きを書く、記録する、答える、である。
  * 記録は答えより先に書く。答えを送れなくても、同じ頼みを二度起こさない（再起動をまたいでも）。送れなかった答えは resendAnswers が同じ封のまま送り直す。
  * 承認（D8）は頼んだ PC の仕事なので、projectId と scratch はそのまま受ける。auto_approve と permission_mode もそのまま通す（D10）。
@@ -261,7 +267,11 @@ export class PeerLaunchInbox {
     opened.r = r;
     if (!isMeaningful(r)) return fail('bad-payload');
     if (r.createdAt < this.deps.now() - PEER_LAUNCH_TTL_MS - PEER_CLOCK_SLACK_MS) return fail('expired');
-    if (r.op === 'send' || r.op === 'stop' || r.op === 'wake') return this.control(r, l.from, fail);
+    const accept = this.deps.accept?.() ?? { launch: true, send: true };
+    if (r.op === 'send') return accept.send ? this.control(r, l.from, fail) : fail('refused-by-setting');
+    if (r.op === 'stop') return this.control(r, l.from, fail);
+    if (!accept.launch) return fail('refused-by-setting');
+    if (r.op === 'wake') return this.control(r, l.from, fail);
     // 深さは 1 まで（D11）。頼んだ会話が、さらに別の PC から起こされたものなら断る。頼みの申告と、同期で届いた結び付きのどちらでも見る。
     if (r.spawnedRemotely === true || isSpawnedFromOtherDevice(this.deps.db, l.from, r.parentSessionId)) return fail('depth-exceeded');
     if (!r.scratch && !this.deps.hasProjectHere(r.projectId!)) return fail('project-missing');

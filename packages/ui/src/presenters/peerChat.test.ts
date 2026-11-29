@@ -322,7 +322,7 @@ describe('チャットを出さない会話は、今までの読み取り専用�
     expect(v.rows[0]).toMatchObject({ pending: true, locked: false });
     const l = view(store({ status: 'waiting', items: [ask()], locked: true }))!;
     expect(l.rows[0]).toMatchObject({ locked: true });
-    expect(l.composer).toMatchObject({ kind: 'blocked', canInterrupt: false, offline: null, hint: 'Mac は、他の PC からの操作を受け付けない設定です' });
+    expect(l.composer).toMatchObject({ kind: 'blocked', canInterrupt: false, offline: null, hint: 'Mac は、この操作を受け付けない設定です' });
   });
 
   it('元の PC が答えられないと印を付けた札（answerable が false）は、元の PC で答える案内を出す。印の無い札は出さない', () => {

@@ -5,6 +5,7 @@ export const newSessionEn: AreaDictionary<typeof newSessionKeys> = {
   'newSession.title.default': 'New session',
   'newSession.pc.label': 'Computer',
   'newSession.pc.here': 'This computer',
+  'newSession.pc.refusing': 'Not accepting',
   'newSession.pc.offline': 'Offline',
   'newSession.pc.outdated': 'Older version',
   'newSession.pc.workerOutdated': 'Cloud outdated',

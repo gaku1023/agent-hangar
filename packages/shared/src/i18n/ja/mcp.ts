@@ -146,6 +146,7 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.peer.refused': '【hangar】{device} での起動は拒否されました。理由: {reason}',
   'mcp.peer.refusedSend': '【hangar】{device} への入力のリクエストは拒否されました。理由: {reason}',
   'mcp.peer.refusedStop': '【hangar】{device} への停止のリクエストは拒否されました。理由: {reason}',
+  'mcp.peer.refusal.refusedBySetting': 'その PC は、起動を受け付けない設定です。',
   'mcp.peer.refusal.projectMissing': 'その PC にこのプロジェクトのディレクトリがありません。',
   'mcp.peer.refusal.accountMissing': 'その PC に同じ名前のアカウントがありません。',
   'mcp.peer.refusal.accountLoggedOut': 'その PC のアカウントがログインしていません。',

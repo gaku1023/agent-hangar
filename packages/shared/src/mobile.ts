@@ -90,7 +90,7 @@ export type MobileProject = { id: string; name: string; lastUsedAt: number | nul
  * 画像を送れる印は、PC が受けるようになってから chat に足す。
  * chat.agents は、会話の頁で受ける provider（PEER_CHAT_AGENT_PROVIDERS）。無い古い PC は Claude Code の会話だけを受ける。
  */
-export type MobileCaps = { asks: boolean; images: boolean; effort: boolean; agents?: AgentKind[]; launchExtras?: boolean; chat?: { input: boolean; agents?: string[] } };
+export type MobileCaps = { /** この PC がスマホからの起動を受けない（設定 phoneLaunchAccept が切）ときだけ false。 */ launch?: false; asks: boolean; images: boolean; effort: boolean; agents?: AgentKind[]; launchExtras?: boolean; chat?: { input: boolean; agents?: string[] } };
 
 /** 1 台の PC が Worker に預ける受信箱の素。暗号化して置くので、Worker は中身を読めない。 */
 export type MobileFeed = {
@@ -161,7 +161,7 @@ export const isMobileMode = (v: unknown): v is string => typeof v === 'string' &
 
 export type MobileLaunchAnswer =
   | { ok: true; sessionId: string; title: string }
-  | { ok: false; reason: 'project-missing' | 'account-missing' | 'agent-missing' | 'bad-payload' | 'expired' | 'launch-failed' | 'images-missing'; detail?: string };
+  | { ok: false; reason: 'project-missing' | 'account-missing' | 'agent-missing' | 'bad-payload' | 'expired' | 'launch-failed' | 'images-missing' | 'refused-by-setting'; detail?: string };
 
 /**
  * スマホから PC への問い合わせ（封の中身。AAD は aadAsk）。`@` のファイル、`/` の候補、opencode の選択肢。

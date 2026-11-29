@@ -1,8 +1,10 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { isComposing } from '../ime.ts';
+import { useFlip } from './flip.ts';
 import { Icon } from './Icon.tsx';
 import { useT } from './language.tsx';
+import { fadeIn } from './motionKit.ts';
 import { arrangeSections, highlight, place, SEARCH_MIN, type ListboxAction, type ListboxGroup, type ListboxOption, type Placement } from './listboxModel.ts';
 
 export type ListboxProps = {
@@ -28,6 +30,8 @@ export type ListboxProps = {
   onReselect?: (value: string) => void;
   /** 顔の説明に足す要素の id。選んだ値の隠し要素の後に読み上げる。 */
   describedBy?: string;
+  /** 開いている間に行の並びや印が替わったとき、行を滑らせ（useFlip）、増えた印を薄れから現す。 */
+  flip?: boolean;
 };
 
 /**
@@ -61,6 +65,22 @@ export function Listbox(props: ListboxProps) {
   // 一致する行が無いときは、最初の操作に印を置く。打って Enter で作れるようにするためである。
   const current = total ? Math.min(items.length === 0 && acts.length ? Math.max(active, 0) : active, total - 1) : -1;
   const selected = props.options.find((o) => o.value === props.value);
+  // 面が見えてからの位置を覚える。閉じている間と位置が決まる前は、何も覚えない。
+  const flipRef = useFlip(props.flip && open && pos ? items.map((i) => i.option.value) : []);
+  const tagged = useRef<Set<string> | null>(null);
+  const tags = props.flip && open ? items.filter((i) => i.option.tag).map((i) => i.option.value) : null;
+  useLayoutEffect(() => {
+    const before = tagged.current;
+    tagged.current = tags ? new Set(tags) : null;
+    if (!before || !tags) return;
+    for (const { option, index } of items) {
+      if (!option.tag || before.has(option.value)) continue;
+      const el = document.getElementById(optId(index))?.querySelector<HTMLElement>('.listbox-tag');
+      if (el) fadeIn(el);
+    }
+    // 印の付いた行の顔ぶれが替わったときだけ見る。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tags?.join('|')]);
 
   const show = () => {
     const start = arrangeSections(props.options, props.groups, '').flatMap((s) => s.items).findIndex((i) => i.option.value === props.value);
@@ -163,7 +183,7 @@ export function Listbox(props: ListboxProps) {
   const activeId = current >= 0 ? optId(current) : undefined;
 
   const option = ({ option: o, index }: { option: ListboxOption; index: number }) => (
-    <div key={o.value} id={optId(index)} role="option" aria-selected={o.value === props.value} aria-label={o.label} aria-describedby={o.sub ? `${optId(index)}-sub` : undefined}
+    <div key={o.value} ref={props.flip ? flipRef(o.value) : undefined} id={optId(index)} role="option" aria-selected={o.value === props.value} aria-label={o.label} aria-describedby={o.sub ? `${optId(index)}-sub` : undefined}
       className="listbox-opt" data-active={index === current ? 'true' : undefined} data-danger={o.danger ? 'true' : undefined} aria-disabled={o.disabled ? true : undefined} data-disabled={o.disabled ? 'true' : undefined}
       onMouseMove={() => { if (index !== current) setActive(index); }} onClick={() => choose(o)}>
       {o.status ? <span className="st-dot" data-status={o.status} aria-hidden="true" /> : o.icon ? <Icon name={o.icon} /> : null}

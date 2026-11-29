@@ -8,6 +8,7 @@ export const newSessionKeys = {
   'newSession.fork.locked': [],
   'newSession.pc.label': [],
   'newSession.pc.here': [],
+  'newSession.pc.refusing': [],
   'newSession.pc.offline': [],
   'newSession.pc.outdated': [],
   'newSession.pc.workerOutdated': [],

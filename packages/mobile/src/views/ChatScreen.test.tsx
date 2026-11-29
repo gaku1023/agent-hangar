@@ -84,7 +84,7 @@ describe('ChatScreen', () => {
     const box = screen.getByRole('textbox', { name: 'メッセージ' }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: '続けて' } });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('他の PC からの操作を受け付けない'));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('この操作を受け付けない'));
     expect(box.value).toBe('続けて');
   });
 

@@ -31,7 +31,7 @@ export function isThisDevice(deps: ToolDeps, key: string): boolean {
 }
 
 /** 頼みを置く前の断り。request_id は無い（何も置いていない）。 */
-function refused(deps: ToolDeps, reason: PeerCallRefusal, device: string, m: Message) {
+function refused(deps: ToolDeps, reason: PeerCallRefusal | 'refused-by-setting', device: string, m: Message) {
   const base = { status: 'refused' as const, reason, device, note: render_(deps, m) };
   return reason === 'worker-outdated' ? { ...base, ...workerOutdatedDetail(deps) } : base;
 }
@@ -92,6 +92,7 @@ export async function createRemoteSessionTool(deps: ToolDeps, ctx: ToolContext, 
   }
   const route = choosePeerRoute(peer, peerDeps!, now);
   if ('refuse' in route) return refused(deps, route.refuse, peer.name, peerRefusalMessage(route.refuse, peer.name, peerDeps!));
+  if (peer.status?.accepts_launch === false) return refused(deps, 'refused-by-setting', peer.name, msg('mcp.peer.refusal.refusedBySetting'));
   // 深さは 1 まで（D11）。受ける側でも断るが、送る前に断れば無駄な往復を避けられる。
   if (isSpawnedFromOtherDevice(deps.db, deps.deviceId, ctx.sessionId)) return refused(deps, 'depth-exceeded', peer.name, msg('mcp.device.depthExceeded'));
   const callerProject = getSession(deps.db, deps.live(), ctx.sessionId, { deviceId: deps.deviceId })?.projectId ?? null;

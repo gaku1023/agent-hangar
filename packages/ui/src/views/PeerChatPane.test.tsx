@@ -314,7 +314,7 @@ describe('札の再び押せる状態と、受け付けない設定', () => {
     expect(screen.getByRole('button', { name: '1. 許可' })).toBeDisabled();
     expect(box()).toBeDisabled();
     expect(screen.queryByRole('button', { name: /中断/ })).toBeNull();
-    expect(screen.getByText('Mac は、他の PC からの操作を受け付けない設定です')).toBeInTheDocument();
+    expect(screen.getByText('Mac は、この操作を受け付けない設定です')).toBeInTheDocument();
   });
 
   it('元の PC が答えられないと印を付けた札は、番号の釦を出さず、元の PC で答える案内を出す', () => {

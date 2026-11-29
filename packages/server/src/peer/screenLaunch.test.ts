@@ -129,3 +129,14 @@ describe('launchFromScreen', () => {
     await expect(run({ ...body(), projectId: 'p1', scratch: true })).rejects.toThrow();
   });
 });
+
+describe('起動を受けない PC', () => {
+  it('state は refusing。画面からの起動は送らずに断る。つながらなければ offline を先に言う', async () => {
+    putPeer({ status: { ...status(), accepts_launch: false } });
+    expect(listPeersForScreen(db, ME, peer, NOW)[0]!.state).toBe('refusing');
+    expect(await run(body())).toMatchObject({ status: 'refused', reason: 'refused-by-setting' });
+    expect((await a.peerLaunch.outbox(0)).launches).toHaveLength(0);
+    putPeer({ status: { ...status(), accepts_launch: false }, lastSeen: NOW - PEER_ONLINE_MS - 1 });
+    expect(listPeersForScreen(db, ME, peer, NOW)[0]!.state).toBe('offline');
+  });
+});

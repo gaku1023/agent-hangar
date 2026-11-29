@@ -465,6 +465,9 @@ export function SettingsScreen(props: SettingsProps) {
             </div>
             {member && !member.revoked && <CloudAddPc m={member} />}
             {member && !member.revoked && <CloudRecoveryKey m={member} />}
+            {/* ほかの PC から、この PC で会話を起こすのを受けるか。PC ごとの設定で、同期しない。 */}
+            <SetRow title={t('settings.label.peerLaunchAccept')} info={t('settings.cloud.peerLaunch.info')}
+              control={<Switch label={t('settings.label.peerLaunchAccept')} checked={props.cloud.peerLaunchAccept !== false} onChange={(next) => setNow({ peerLaunchAccept: next })} />} />
             {/* この PC の会話へ、ほかの PC の画面から送る・答える・止めるのを受けるか。PC ごとの設定で、同期しない。 */}
             <SetRow title={t('settings.label.peerChatAcceptFromPeers')} info={t('settings.cloud.peerChat.info')}
               control={<Switch label={t('settings.label.peerChatAcceptFromPeers')} checked={props.cloud.peerChatAccept !== false} onChange={(next) => setNow({ peerChatAcceptFromPeers: next })} />} />
@@ -751,6 +754,8 @@ export function SettingsScreen(props: SettingsProps) {
   const phone = !cloudOff && member && !member.revoked ? (
     <>
       <section aria-label={t('settings.label.phoneChatAccept')}>
+        <SetRow title={t('settings.label.phoneLaunchAccept')} info={t('settings.phone.launch.info')}
+          control={<Switch label={t('settings.label.phoneLaunchAccept')} checked={props.cloud.phoneLaunchAccept !== false} onChange={(next) => setNow({ phoneLaunchAccept: next })} />} />
         <SetRow title={t('settings.label.phoneChatAccept')} info={t('settings.phone.accept.info')}
           control={<Switch label={t('settings.label.phoneChatAccept')} checked={props.cloud.phoneChatAccept !== false} onChange={(next) => setNow({ phoneChatAccept: next })} />} />
       </section>
