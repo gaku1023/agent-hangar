@@ -1264,11 +1264,14 @@ describe('propose_session_status', () => {
     expect((r.state as { candidate: unknown }).candidate).toMatchObject({ returnOn: '2026-10-02', returnTime: '09:00' });
     expect((r.state as { candidate: { returnAt: string } }).candidate.returnAt).toMatch(/^2026-10-02T09:00[+-]\d{2}:\d{2}$/);
   });
-  // Paused の戻る日は任意（2026-10-13）。省けば日付なしの提案になり、戻る時点（returnAt）は持たない。
-  it('return_on を省いた paused は、日付なしの提案になる', () => {
-    const r = call('propose_session_status', { status: 'paused', note: 'レビューの返事を待つ' }, scoped());
-    expect(r.outcome).toBe('proposed');
-    expect((r.state as { candidate: unknown }).candidate).toMatchObject({ status: 'paused', returnOn: null, returnTime: null, returnAt: null });
+  // 日付の無い Paused の提案は断る（2026-11-30）。ユーザーが選んだ Paused（confirmed: true）は日付なしも受ける。
+  it('return_on を省いた paused の提案は断り、何も書かない。confirmed: true なら日付なしの Paused になる', () => {
+    expect(() => call('propose_session_status', { status: 'paused', note: 'レビューの返事を待つ' }, scoped())).toThrow(new ToolError('confirmed なしの Paused の提案には、リマインダーの日付（return_on）が必要です。日付を指定するか、Done で提案してください'));
+    expect(sent).toEqual([]);
+    expect(db.prepare('select count(*) c from session_states').get()).toEqual({ c: 0 });
+    const r = call('propose_session_status', { status: 'paused', note: 'レビューの返事を待つ', confirmed: true }, scoped());
+    expect(r.outcome).toBe('set');
+    expect(r.state).toMatchObject({ status: 'paused', returnOn: null, returnTime: null, returnAt: null });
   });
   it('不正な時刻は、何が悪いかを言って何も書かない', () => {
     expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', return_time: '25:00', confirmed: true }, scoped())).toThrow(new ToolError('リマインダーの時刻は HH:MM 形式の 00:00〜23:59 で指定してください（25:00）'));

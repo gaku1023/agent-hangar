@@ -87,13 +87,14 @@ describe('types', () => {
     expect(parseSummaryOutput(base)).toEqual({ title: 'T', oneLiner: 'O', body: 'B', state: 'done', nextSteps: [] });
     expect(parseSummaryOutput({ ...base, proposed_status: 'maybe' })?.proposal).toBeUndefined();
   });
-  it('paused の日数は 1〜14 に収め、根拠が空なら 1 文の要約で埋め、200 字で切る', () => {
+  it('paused の日数は 1〜14 に収め、日数が数でなければ提案にせず、根拠が空なら 1 文の要約で埋め、200 字で切る', () => {
     const p = (o: Record<string, unknown>) => parseSummaryOutput({ title: 'T', one_liner: '1 文', body: 'B', state: 'in_progress', next_steps: [], proposed_status: 'paused', ...o })?.proposal;
     expect(p({ proposed_note: 'n', proposed_return_in_days: 3 })).toEqual({ status: 'paused', note: 'n', returnInDays: 3 });
     expect(p({ proposed_note: 'n', proposed_return_in_days: 0 })?.returnInDays).toBe(1);
     expect(p({ proposed_note: 'n', proposed_return_in_days: 30 })?.returnInDays).toBe(14);
-    expect(p({ proposed_note: 'n' })?.returnInDays).toBe(1);
-    expect(p({ proposed_note: 'n', proposed_return_in_days: '3' })?.returnInDays).toBe(1);
+    expect(p({ proposed_note: 'n' })).toBeUndefined();
+    // 日数の無い paused は日付なしなので、提案にしない（2026-11-30）。
+    expect(p({ proposed_note: 'n', proposed_return_in_days: '3' })).toBeUndefined();
     expect(p({ proposed_note: 'n', proposed_return_in_days: 2.6 })?.returnInDays).toBe(3);
     expect(p({ proposed_note: '  ', proposed_return_in_days: 2 })?.note).toBe('1 文');
     expect(p({ proposed_note: 'あ'.repeat(250), proposed_return_in_days: 2 })?.note).toBe('あ'.repeat(200));

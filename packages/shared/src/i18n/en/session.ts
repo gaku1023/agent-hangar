@@ -24,7 +24,6 @@ export const sessionEn: AreaDictionary<typeof sessionKeys> = {
   'session.status.reasonMustBeString': 'Reason must be a string',
   'session.status.returnOnMustBeString': 'Reminder date must be a string in YYYY-MM-DD format',
   'session.status.returnTimeMustBeString': 'Reminder time must be a string in HH:MM format',
-  'session.status.autoConfirmed': 'Confirmed {n} Done {n|suggestion|suggestions} automatically after {days} days',
   'session.status.noteEmpty': 'The one-sentence reason is empty',
   'session.status.noteTooLong': 'Reason must be {max} characters or fewer',
   'session.status.returnOnInvalid': 'Reminder date must be a real calendar date in YYYY-MM-DD format',

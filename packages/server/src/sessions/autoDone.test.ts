@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { openDb } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import { PEER_STALE_MS, recordPeers } from '../sync/peers.ts';
-import { AutoDoneWatch, autoDoneCandidates, AUTO_DONE_SETTLE_MS, summaryCandidates } from './autoDone.ts';
-import { getSessionState, markAutoDone, proposeSessionState, rejectSessionState, setSessionState } from './states.ts';
+import { AutoDoneWatch, autoDoneCandidates, AUTO_DONE_SETTLE_MS, settleCandidates, summaryCandidates } from './autoDone.ts';
+import { getSessionState, markAutoDone, settleCandidate, proposeSessionState, rejectSessionState, setSessionState } from './states.ts';
 
 const NOW = Date.parse('2026-10-11T12:00:00.000Z');
 const MIN = 60_000;
@@ -17,8 +17,13 @@ function session(db: Db, id: string, o: { device?: string; lastActivityAt?: numb
   upsertShared(db, 'sessions', { id, provider: 'claude-code', provider_session_id: `u-${id}`, cwd: '/w', home_device: o.device ?? 'd', last_activity_at: o.lastActivityAt === undefined ? NOW - 10 * MIN : o.lastActivityAt }, 'd');
   if (o.turns !== null) db.prepare('insert into session_stats (session_id, turns) values (?, ?)').run(id, o.turns ?? 1);
 }
-function run(db: Db, sessionId: string, o: { endedAt?: number | null } = {}) {
-  upsertShared(db, 'runs', { id: `r-${sessionId}-${Math.random()}`, session_id: sessionId, device_id: 'd', kind: 'start', tmux_name: 't', pid: null, launch_params: '{}', started_at: NOW - 60 * MIN, ended_at: o.endedAt === undefined ? NOW - 5 * MIN : o.endedAt, end_reason: 'exited', heartbeat_at: NOW }, 'd');
+function run(db: Db, sessionId: string, o: { endedAt?: number | null; endReason?: 'exited' | 'killed' | 'lost' | 'parked' | 'taken_over'; startedAt?: number } = {}) {
+  const endedAt = o.endedAt === undefined ? NOW - 5 * MIN : o.endedAt;
+  upsertShared(db, 'runs', { id: `r-${sessionId}-${Math.random()}`, session_id: sessionId, device_id: 'd', kind: 'start', tmux_name: 't', pid: null, launch_params: '{}', started_at: o.startedAt ?? NOW - 60 * MIN, ended_at: endedAt, end_reason: endedAt === null ? null : o.endReason ?? 'exited', heartbeat_at: NOW }, 'd');
+}
+/** 主線の利用者の発言を 1 件、索引に積む。 */
+function userEvent(db: Db, sessionId: string, ts: number, seq = 0) {
+  db.prepare("insert into event_index (session_id, seq, kind, ts, byte_offset, byte_length, file_path_ref, parent_agent) values (?, ?, 'user', ?, 0, 0, '', null)").run(sessionId, seq, ts);
 }
 function summary(db: Db, sessionId: string, state: 'in_progress' | 'done' | 'blocked' | 'abandoned', source: 'baseline' | 'in_session' | 'post_hoc' = 'in_session') {
   upsertShared(db, 'session_summaries', { session_id: sessionId, title: 't', one_liner: 'o', body: 'b', state, next_steps: '[]', source, based_on_turns: 1 }, 'd', 'session_id');
@@ -257,5 +262,105 @@ describe('AutoDoneWatch', () => {
     on = true;
     t.advance(1);
     expect(t.w.tick()).toEqual([]);
+  });
+});
+
+// 中断した会話（2026-11-30 の決定）。PC の再起動や異常で切れた会話は、要約が完了でも自動で Done にしない。
+describe('autoDoneCandidates：中断した会話', () => {
+  it('最後の run が lost か taken_over なら、要約が完了でも対象にしない', () => {
+    const db = seed();
+    for (const [id, endReason] of [['lost', 'lost'], ['took', 'taken_over'], ['ok', 'exited'], ['kill', 'killed']] as const) {
+      session(db, id, { turns: 20 });
+      run(db, id, { endReason });
+      summary(db, id, 'done');
+    }
+    expect(cands(db).map((c) => c.id).sort()).toEqual(['kill', 'ok']);
+  });
+  it('見るのは最後の run。前の run が lost でも、その後の run が exited なら対象', () => {
+    const db = seed();
+    session(db, 'again', { turns: 20 });
+    run(db, 'again', { endReason: 'lost', startedAt: NOW - 120 * MIN, endedAt: NOW - 100 * MIN });
+    run(db, 'again', { endReason: 'exited' });
+    summary(db, 'again', 'done');
+    expect(cands(db)).toEqual([{ id: 'again', reason: 'summary' }]);
+  });
+  it('長く動いていない会話は、lost でも日数で Done にする', () => {
+    const db = seed();
+    session(db, 'lost', { turns: 20, lastActivityAt: NOW - 8 * DAY });
+    run(db, 'lost', { endReason: 'lost', startedAt: NOW - 9 * DAY, endedAt: NOW - 8 * DAY });
+    summary(db, 'lost', 'done');
+    expect(cands(db, { idleDays: 7 })).toEqual([{ id: 'lost', reason: 'idle' }]);
+  });
+});
+
+// 止まったときの精算（2026-11-30 の決定）。
+describe('settleCandidates', () => {
+  const settle = (db: Db, o: { live?: string[] } = {}) => settleCandidates(db, 'd', { liveProviderIds: new Set(o.live ?? []), now: NOW }).map((c) => c.id).sort();
+  const propose = (db: Db, id: string, status: 'done' | 'paused' = 'done', at = NOW - 10 * MIN) =>
+    proposeSessionState(db, 'd', id, { status, note: '済んだ', returnOn: status === 'paused' ? '2026-10-12' : null, source: 'in_session', now: at });
+  it('最後の run が exited か killed で止まり、提案のあとに発言が無ければ対象', () => {
+    const db = seed();
+    for (const [id, endReason] of [['ex', 'exited'], ['ki', 'killed'], ['lo', 'lost'], ['to', 'taken_over'], ['pa', 'parked']] as const) {
+      session(db, id, { turns: 20 });
+      run(db, id, { endReason });
+      propose(db, id, id === 'ki' ? 'paused' : 'done');
+    }
+    expect(settle(db)).toEqual(['ex', 'ki']);
+  });
+  it('提案のあとに利用者の発言があれば対象にしない。前の発言は数えない', () => {
+    const db = seed();
+    for (const id of ['after', 'before']) { session(db, id, { turns: 20 }); run(db, id); propose(db, id); }
+    userEvent(db, 'after', NOW - 8 * MIN);
+    userEvent(db, 'before', NOW - 12 * MIN);
+    expect(settle(db)).toEqual(['before']);
+  });
+  it('動いているもの、提案の無いもの、run の無いもの、他の PC のものは対象にしない', () => {
+    const db = seed();
+    session(db, 'alive', { turns: 20 }); run(db, 'alive', { endedAt: null }); propose(db, 'alive');
+    session(db, 'reg', { turns: 20 }); run(db, 'reg'); propose(db, 'reg');
+    session(db, 'none', { turns: 20 }); run(db, 'none');
+    session(db, 'ext', { turns: 20 }); propose(db, 'ext');
+    session(db, 'other', { device: 'd2', turns: 20 }); run(db, 'other'); propose(db, 'other');
+    expect(settle(db, { live: ['u-reg'] })).toEqual([]);
+  });
+  it('他の PC の run が生きていれば対象にしない', () => {
+    const db = seed();
+    session(db, 'peer', { turns: 20 }); run(db, 'peer'); propose(db, 'peer');
+    upsertShared(db, 'runs', { id: 'r-peer2', session_id: 'peer', device_id: 'd2', kind: 'resume', tmux_name: 't', pid: null, launch_params: '{}', started_at: NOW - 60 * MIN, ended_at: null, end_reason: null, heartbeat_at: NOW }, 'd2');
+    recordPeers(db, { selfDeviceId: 'd', peers: [{ id: 'd2', lastSeenAt: 1_000 }], workerNow: 1_000, localNow: NOW });
+    expect(settle(db)).toEqual([]);
+  });
+});
+
+describe('精算の見回り', () => {
+  it('killed の直後に再開したら精算しない。止まったまま 60 秒たったら 1 回だけ精算する', () => {
+    const db = seed();
+    session(db, 's', { turns: 20 });
+    run(db, 's', { endReason: 'killed' });
+    proposeSessionState(db, 'd', 's', { status: 'done', note: '済んだ', returnOn: null, source: 'in_session', now: NOW - 10 * MIN });
+    let now = NOW;
+    const w = new AutoDoneWatch({ candidates: () => settleCandidates(db, 'd', { liveProviderIds: new Set(), now }), mark: (id) => settleCandidate(db, 'd', id, now) !== null, now: () => now });
+    expect(w.tick()).toEqual([]);
+    // 30 秒後に再開した。
+    now += 30_000;
+    run(db, 's', { startedAt: now, endedAt: null });
+    expect(w.tick()).toEqual([]);
+    now += AUTO_DONE_SETTLE_MS;
+    expect(w.tick()).toEqual([]);
+    expect(getSessionState(db, 's')!.candidate).not.toBeNull();
+  });
+  it('止まったまま 60 秒たったら Done にする', () => {
+    const db = seed();
+    session(db, 's', { turns: 20 });
+    run(db, 's', { endReason: 'exited' });
+    proposeSessionState(db, 'd', 's', { status: 'done', note: '済んだ', returnOn: null, source: 'in_session', now: NOW - 10 * MIN });
+    let now = NOW;
+    const w = new AutoDoneWatch({ candidates: () => settleCandidates(db, 'd', { liveProviderIds: new Set(), now }), mark: (id) => settleCandidate(db, 'd', id, now) !== null, now: () => now });
+    expect(w.tick()).toEqual([]);
+    now += AUTO_DONE_SETTLE_MS;
+    expect(w.tick()).toEqual(['s']);
+    expect(getSessionState(db, 's')).toMatchObject({ status: 'done', note: '済んだ', setBy: 'import' });
+    now += AUTO_DONE_SETTLE_MS;
+    expect(w.tick()).toEqual([]);
   });
 });

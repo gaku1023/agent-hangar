@@ -270,7 +270,7 @@ describe('GET /api/events/repo-hook/:owner/:repo', () => {
 describe('wake_on on the pause flow', () => {
   const wakeOn = { repo: 'octo/repo', pr: 9, when: 'ci_done' };
   const wakeBindings = () => listBindings(t.db).filter((b) => b.action.kind === 'wake');
-  const propose = (over: Record<string, unknown> = {}) => callTool(tools(), { sessionId }, 'propose_session_status', { status: 'paused', note: 'CI を待つ', wake_on: wakeOn, ...over });
+  const propose = (over: Record<string, unknown> = {}) => callTool(tools(), { sessionId }, 'propose_session_status', { status: 'paused', note: 'CI を待つ', return_on: '2099-01-01', wake_on: wakeOn, ...over });
 
   it('confirming pause with wake_on creates a wake binding', async () => {
     propose();

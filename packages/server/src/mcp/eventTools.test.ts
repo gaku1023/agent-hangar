@@ -119,7 +119,7 @@ describe('draft_event_binding', () => {
 
 describe('propose_session_status with wake_on', () => {
   const wakeOn = { repo: 'octo/repo', pr: 9, when: 'merged' };
-  const propose = (over: Record<string, unknown> = {}) => call('propose_session_status', { status: 'paused', note: 'マージ待ち', wake_on: wakeOn, ...over }, { sessionId: alphaId });
+  const propose = (over: Record<string, unknown> = {}) => call('propose_session_status', { status: 'paused', note: 'マージ待ち', return_on: '2099-01-01', wake_on: wakeOn, ...over }, { sessionId: alphaId });
 
   it('stores wake_on beside the suggestion and creates no binding', () => {
     const r = propose() as { outcome: string; state: { candidate: { wakeOn: unknown } } };
@@ -172,7 +172,7 @@ describe('what the tools may return', () => {
     const out = [
       draft({}, { sessionId: alphaId }), draft({ source: { kind: 'hook' }, action: { kind: 'send', session_id: alphaId } }),
       call('claim_pr', { repo: 'octo/repo', pr: 5 }, { sessionId: alphaId }),
-      call('propose_session_status', { status: 'paused', note: 'x', wake_on: { repo: 'octo/repo', pr: 9, when: 'review' } }, { sessionId: alphaId }),
+      call('propose_session_status', { status: 'paused', note: 'x', return_on: '2099-01-01', wake_on: { repo: 'octo/repo', pr: 9, when: 'review' } }, { sessionId: alphaId }),
     ];
     const text = JSON.stringify(out);
     expect(text).not.toMatch(SECRETISH);

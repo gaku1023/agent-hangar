@@ -846,6 +846,9 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
     const given = args.note ?? '';
     const { returnOn, returnTime } = validateStateInput(status, { note: given, returnOn: args.return_on, returnTime: args.return_time, requireNote: true });
     rejectPastReturn(returnOn, returnTime, now);
+    // 日付の無い Paused の提案は受け付けない（2026-11-30）。止まったときの精算で、Paused にもできず消えるだけになるためである。
+    // ユーザーが選んだ Paused（confirmed: true）は、日付なしも受ける。
+    if (status === 'paused' && returnOn === null && args.confirmed !== true) throw new ToolError(msg('mcp.sessionStatus.pausedNeedsDate'));
     let r: { outcome: ProposeStateOutcome; state: SessionStateDto };
     if (args.confirmed === true) {
       const cur = getSessionState(deps.db, id);

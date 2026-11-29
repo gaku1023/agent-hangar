@@ -11,6 +11,10 @@ import { peerRunAlive } from '../runs/queries.ts';
  * - 長く動いていない（idle）：最後に動いてから設定の日数（autoDoneIdleDays）たったもの。ターン数や要約に関係しない（2026-10-15 の利用者の決定）。
  *   外で起動した長い会話は要約が回らないと上の 2 つに当たらず、hangar を入れる前の履歴も Active のまま残るためである。
  * 除くのは、Paused の提案があるもの（利用者に聞いている最中）、却下したもの、「Active に戻す」の後に動きが無いもの。
+ * 最後の run が lost（PC の再起動や異常で切れた）か taken_over（ほかの PC へ移った）の会話は、使い捨てと要約では Done にしない（2026-11-30 の利用者の決定）。
+ * 止まり方が中断なので、要約が完了でも続きがあるかもしれないためである。長く動いていないものは、中断でも日数で Done にする。中断の会話が Active に残り続けないためである。
+ *
+ * 同じ見回りで、止まった会話の提案を 1 回だけ精算する（settleCandidates、2026-11-30 の利用者の決定）。
  * 他の端末のセッションはその端末に任せる。どの端末の run も生きていないことも見る。他の端末の run は、その端末が古ければ生きているとみなさない（aliveRunForSession と同じ、#553）。
  * 書いた後に resume して発言すれば、今までどおり状態は外れる（states.ts の stateClears）。
  */
@@ -22,12 +26,17 @@ export const AUTO_DONE_SETTLE_MS = 60_000;
 /** 見回りの間隔。 */
 export const AUTO_DONE_POLL_MS = 15_000;
 
-export type AutoDoneReason = 'disposable' | 'summary' | 'idle';
+export type AutoDoneReason = 'disposable' | 'summary' | 'idle' | 'settle';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export type AutoDoneCandidate = { id: string; reason: AutoDoneReason };
 
-type Row = { id: string; p: string; last: number | null; had_run: number; alive_run: number; turns: number; sum_source: string | null; sum_state: string | null };
+type Row = { id: string; p: string; last: number | null; had_run: number; alive_run: number; turns: number; sum_source: string | null; sum_state: string | null; last_end: string | null };
+
+/** 最後の run（どの PC のものも含む）の終わり方。動いている間と run が無いときは null。 */
+const LAST_END_SQL = `(select r.end_reason from runs r where r.session_id = s.id and r.deleted_at is null order by r.started_at desc, r.id desc limit 1)`;
+/** 中断の終わり方。この終わり方の会話は、使い捨てと要約では Done にせず、精算もしない。 */
+const INTERRUPTED: ReadonlySet<string> = new Set(['lost', 'taken_over']);
 
 /**
  * 状態の無い、この端末のセッションを、止まっているかどうかの材料と一緒に引く。
@@ -38,7 +47,7 @@ function activeRows(db: Db, deviceId: string): Row[] {
     select s.id, s.provider_session_id p, s.last_activity_at last,
       exists(select 1 from runs r where r.session_id = s.id and r.deleted_at is null) had_run,
       exists(select 1 from runs r where r.session_id = s.id and r.deleted_at is null and r.ended_at is null and r.device_id = ?) alive_run,
-      ifnull(ss.turns, 0) turns, sm.source sum_source, sm.state sum_state
+      ifnull(ss.turns, 0) turns, sm.source sum_source, sm.state sum_state, ${LAST_END_SQL} last_end
     from sessions s
     left join session_states st on st.session_id = s.id and st.deleted_at is null
     left join session_stats ss on ss.session_id = s.id
@@ -62,11 +71,39 @@ export function autoDoneCandidates(db: Db, deviceId: string, o: { liveProviderId
   const out: AutoDoneCandidate[] = [];
   for (const r of activeRows(db, deviceId)) {
     if (!stopped(db, deviceId, o.now, r, o.liveProviderIds) || o.pending.has(r.id)) continue;
+    const interrupted = r.last_end !== null && INTERRUPTED.has(r.last_end);
+    if (interrupted) {
+      if (o.idleDays > 0 && r.last !== null && o.now - r.last >= o.idleDays * DAY_MS) out.push({ id: r.id, reason: 'idle' });
+      continue;
+    }
     if (r.had_run === 0 && r.turns <= DISPOSABLE_MAX_TURNS) out.push({ id: r.id, reason: 'disposable' });
     else if (realSummary(r) && (r.sum_state === 'done' || r.sum_state === 'abandoned')) out.push({ id: r.id, reason: 'summary' });
     else if (o.idleDays > 0 && r.last !== null && o.now - r.last >= o.idleDays * DAY_MS) out.push({ id: r.id, reason: 'idle' });
   }
   return out;
+}
+
+/**
+ * いま精算してよい提案のある会話（2026-11-30 の利用者の決定）。精算そのものは states.ts の settleCandidate が行う。
+ * 対象は、この PC が持つ会話で、ステータスが無く、提案があり、最後の run が exited か killed で終わって止まっているもの。
+ * 止まっているかは自動の Done と同じに見る（この PC の生きた run、登録、ほかの PC の生きた run）。
+ * lost と taken_over は中断なので精算しない。parked はステータスを付けて止めたもので、提案は残っていない。
+ * 提案のあとに利用者の発言（主線の user のイベント）があるものも精算しない。発言は人のいない起動の提案を消さない（states.ts の clearOnNewPrompt）ので、ここで見る。
+ * run の無い会話（外部ターミナルで起動したもの）は、止まり方が分からないので精算しない。
+ */
+export function settleCandidates(db: Db, deviceId: string, o: { liveProviderIds: ReadonlySet<string>; now: number }): AutoDoneCandidate[] {
+  const rows = db.prepare(`
+    select s.id, s.provider_session_id p from sessions s
+    join session_states st on st.session_id = s.id and st.deleted_at is null
+    where s.deleted_at is null and s.home_device = ?
+      and st.status is null and st.candidate_at is not null and st.candidate_status is not null and st.candidate_source is not null
+      and ${LAST_END_SQL} in ('exited', 'killed')
+      and not exists(select 1 from runs r where r.session_id = s.id and r.deleted_at is null and r.ended_at is null and r.device_id = ?)
+      and not exists(select 1 from event_index e where e.session_id = s.id and e.parent_agent is null and e.kind = 'user' and e.ts > st.candidate_at)
+  `).all(deviceId, deviceId) as { id: string; p: string }[];
+  return rows
+    .filter((r) => !o.liveProviderIds.has(r.p) && !peerRunAlive(db, r.id, deviceId, o.now))
+    .map((r) => ({ id: r.id, reason: 'settle' as const }));
 }
 
 /**
@@ -86,10 +123,10 @@ export type AutoDoneWatchDeps = {
   candidates: () => AutoDoneCandidate[];
   /** Done にする。書いたら true（states.ts の markAutoDone）。 */
   mark: (sessionId: string) => boolean;
-  /** 事後要約を回すべきセッション（summaryCandidates）。 */
-  toSummarize: () => string[];
+  /** 事後要約を回すべきセッション（summaryCandidates）。精算の見回りでは省く。 */
+  toSummarize?: () => string[];
   /** 要約の待ち行列へ入れる。 */
-  enqueue: (sessionId: string) => void;
+  enqueue?: (sessionId: string) => void;
   now?: () => number;
   settleMs?: number;
   log?: (message: string) => void;
@@ -103,6 +140,7 @@ export type AutoDoneWatchDeps = {
 
 /**
  * 止まったセッションを Done にする監視。ParkWatch と同じく、続けて対象だったものだけを扱う。
+ * 精算（settleCandidates と settleCandidate）も、同じ落ち着きの間で、この監視をもう 1 つ作って回す（boot/summary.ts）。
  * 事後要約の待ち行列へは、同じセッションを 1 回だけ入れる。要約器が使えないときに、見回りのたびに入れ直さないためである。
  */
 export class AutoDoneWatch {
@@ -118,10 +156,10 @@ export class AutoDoneWatch {
     if (this.deps.enabled && !this.deps.enabled()) { this.seen.clear(); return []; }
     const now = this.deps.now?.() ?? Date.now();
     const settle = this.deps.settleMs ?? AUTO_DONE_SETTLE_MS;
-    for (const id of this.deps.toSummarize()) {
+    for (const id of this.deps.toSummarize?.() ?? []) {
       if (this.enqueued.has(id)) continue;
       this.enqueued.add(id);
-      this.deps.enqueue(id);
+      this.deps.enqueue?.(id);
     }
     const ids = new Set(this.deps.candidates().map((c) => c.id));
     for (const id of this.seen.keys()) if (!ids.has(id)) this.seen.delete(id);
