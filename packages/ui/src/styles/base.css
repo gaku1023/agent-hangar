@@ -157,9 +157,10 @@ a:hover { text-decoration: underline; }
 .main-inner { max-width: var(--main-w); margin: 0 auto; padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 4) var(--gutter-l); }
 /* 現れるものは、薄れから --rise だけ上がって来る。ぼかしは掛けない（入りの間に見えず、描画の層だけを作るため）。 */
 .screen { animation: enter var(--dur-screen-in) var(--ease-enter); }
-/* View Transitions で替えている間（runtime/present.ts が root に data-vt を付ける）は、root の重ねが同じ長さで出入りを受け持つ。
-   enter まで掛けると二重になり、中ほどで全体がくすむ。View Transitions が無い環境と reduced motion では data-vt が付かず、enter が唯一の動きになる。 */
-:root[data-vt] .screen { animation: none; }
+/* View Transitions で替えた画面（runtime/present.ts が描いた .screen に data-no-enter を付ける）は、root の重ねが同じ長さで出入りを受け持つ。
+   enter まで掛けると二重になり、中ほどで全体がくすむ。印は要素に付けるので、遷移が終わっても外れず、enter は再生し直されない。
+   View Transitions が無い環境と reduced motion では印が付かず、enter が唯一の動きになる。 */
+.screen[data-no-enter] { animation: none; }
 /* 一覧の画面（セッション一覧、プロジェクトのページ）はウィンドウの下端まで伸ばし、一覧が残りの高さを受け取る（.screen-fill）。
    上のバー（見出し、検索欄、絞り込み）の高さは折り返しで変わるので、100vh から決め打ちで引くと、バーが高いぶん一覧の下端がウィンドウの外へ出る。
    一覧には下限を持たせ、ウィンドウがそれより低いときだけ .main がスクロールする。

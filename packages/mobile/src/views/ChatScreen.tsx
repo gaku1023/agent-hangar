@@ -71,6 +71,8 @@ function refusalText(reason: string, device: string): string {
       return t('peerChat.refusal.alreadyAnswered');
     case 'ask-mismatch':
       return t('peerChat.refusal.askMismatch');
+    case 'code-rejected':
+      return t('peerChat.refusal.codeRejected');
     case 'resume-failed':
       return t('peerChat.refusal.resumeFailed');
     case 'queue-expired':
@@ -261,13 +263,15 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     }
   };
 
-  const answer = async (ask: PeerChatAsk, keys: string[], label: string, text?: string): Promise<void> => {
+  const answer = async (ask: PeerChatAsk, keys: string[], label: string, text?: string): Promise<'code-rejected' | void> => {
     setAnswering((a) => [...a, ask.askId]);
     setNotice(null);
     const r = await run({ t: 'answer', askId: ask.askId, keys, ...(text ? { text } : {}) });
     if (!alive.current) return;
     setAnswering((a) => a.filter((x) => x !== ask.askId));
     if (r?.ok) setAnswered((m) => ({ ...m, [ask.askId]: label }));
+    // ログインのコードが断られた。確認は元の PC が方法の選択へ戻すまで残るので、欄で知らせる。
+    else if (r && !r.ok && r.reason === 'code-rejected') return 'code-rejected';
   };
 
   const busy = chat.status === 'busy';
@@ -380,7 +384,7 @@ type ItemProps = {
   unanswerable: string;
   busyAsk: boolean;
   myLabel: string | null;
-  onAnswer: (ask: PeerChatAsk, keys: string[], label: string, text?: string) => Promise<void>;
+  onAnswer: (ask: PeerChatAsk, keys: string[], label: string, text?: string) => Promise<'code-rejected' | void>;
 };
 
 /** 到着したばかりの項目の浮かせ方（riseIn、一度に来たものは 40ms ずつ遅らせる）。 */
@@ -449,14 +453,27 @@ function AskCard({ item, ask, cls, style, input, hostOnly, unanswerable, busy, m
   const [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState('');
   // 伏せる入力は、値も選んだ行も残さず「入力完了」だけにする。
-  const doneLabel = ask.secret && (ask.answered || myLabel !== null) ? peerChatJa['peerChat.ask.secretDone'] : (ask.answered?.label ?? myLabel);
+  const login = ask.loginUrl !== undefined;
+  const [refused, setRefused] = useState(false);
+  const [shakes, setShakes] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const doneLabel = login && (ask.answered || myLabel !== null) ? peerChatJa['peerChat.ask.loginDone'] : ask.secret && (ask.answered || myLabel !== null) ? peerChatJa['peerChat.ask.secretDone'] : (ask.answered?.label ?? myLabel);
+  const sendCode = async (): Promise<void> => {
+    const code = text.trim();
+    if (!code || busy) return;
+    setRefused(false);
+    if ((await onAnswer(ask, [], code, code)) === 'code-rejected') { setRefused(true); setShakes((n) => n + 1); }
+  };
+  const copyUrl = (): void => {
+    try { void navigator.clipboard.writeText(ask.loginUrl ?? '').then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {}); } catch { /* 書けない環境では何もしない */ }
+  };
   const textOk = askTextValid(ask, text);
   const invalid = ask.textKind !== undefined && text.trim() !== '' && !textOk;
   const doneBy = ask.answered?.by.deviceName ?? null;
   const canAnswer = input && ask.answerable !== false && !ask.answered && myLabel === null;
   const opts = usePresence(doneLabel === null ? OPEN : NONE, (k) => k);
   const labelOf = (key: string): string => ask.options.find((o) => o.key === key)?.label ?? key;
-  const head = ask.kind === 'permission' ? '許可' : '質問';
+  const head = login ? peerChatJa['peerChat.ask.loginTitle'] : ask.kind === 'permission' ? '許可' : '質問';
 
   return (
     <div className={`card ask${cls}`} style={style} data-open-ask={doneLabel === null ? '' : undefined}>
@@ -467,10 +484,23 @@ function AskCard({ item, ask, cls, style, input, hostOnly, unanswerable, busy, m
       {ask.header && <div className="ask-title">{ask.header}</div>}
       {ask.input && <div className="ask-in">{ask.input}</div>}
       {ask.title && ask.title !== ask.input && <div className="ask-why">{ask.title}</div>}
-      {!ask.input && item.text && ask.kind === 'question' && <div className="ask-in">{item.text}</div>}
+      {!login && !ask.input && item.text && ask.kind === 'question' && <div className="ask-in">{item.text}</div>}
       {opts.map((p) => (
         <Fold key={p.key} phase={p.phase}>
-          {canAnswer ? (
+          {canAnswer && login ? (
+            <div className="ask-login">
+              <div className="ask-login-row">
+                <a className="ask-opt go ask-link" href={ask.loginUrl} target="_blank" rel="noreferrer noopener">{peerChatJa['peerChat.ask.loginOpen']}</a>
+                <button type="button" className="ask-opt ask-icon" aria-label={peerChatJa['peerChat.ask.loginCopy']} onClick={copyUrl}>{copied ? '✓' : '⧉'}</button>
+              </div>
+              <div className="ask-login-row ask-text">
+                <input key={shakes} className={`input${shakes > 0 ? ' shake' : ''}`} type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} aria-invalid={refused ? 'true' : undefined} title={refused ? peerChatJa['peerChat.ask.loginRejected'] : undefined}
+                  value={text} placeholder={peerChatJa['peerChat.ask.loginCode']} disabled={busy} onChange={(e) => { setText(e.target.value); setRefused(false); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) void sendCode(); }} />
+                <button type="button" className="ask-opt go" disabled={busy || text.trim() === ''} onClick={() => void sendCode()}>{peerChatJa['peerChat.ask.loginSend']}</button>
+              </div>
+            </div>
+          ) : canAnswer ? (
             <div className="ask-opts">
               {ask.options.map((o, n) =>
                 ask.multi ? (

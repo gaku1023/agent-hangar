@@ -90,6 +90,8 @@ export type PeerPendingAsk = {
   allowText: boolean;
   /** この PC が画面の確認を照合して答えられないとき false（PeerChatAsk.answerable）。答えられるときは付けない。 */
   answerable?: false;
+  /** ログインのコード入力の画面の URL（PeerChatAsk.loginUrl）。付くときの確認は、選択肢が空で allowText の質問で、askId に URL が入る。 */
+  loginUrl?: string;
   /** 問いが複数ある質問の、今のタブ（PeerChatAsk.step）。問いが 1 つの確認は付けない。 */
   step?: PeerChatAskStep;
   /**
@@ -139,6 +141,7 @@ export function peerAskId(ask: PeerPendingAsk, anchor: string): string {
   const body = ask.kind === 'question' ? ask.question ?? '' : ask.input ?? '';
   const parts: unknown[] = [ask.kind, anchor, ask.tool ?? '', body];
   if (ask.step) parts.push(ask.step.index, ask.step.submit === true);
+  if (ask.loginUrl !== undefined) parts.push(ask.loginUrl);
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24);
 }
 
@@ -179,6 +182,7 @@ function buildAsk(pending: PeerPendingAsk, waiting: { toolId: string; name: stri
   if (pending.input !== undefined) ask.input = clipBytes(pending.input, PEER_CHAT_ASK_INPUT_MAX_BYTES);
   if (pending.kind === 'permission' && pending.description) ask.title = clipBytes(pending.description, PEER_CHAT_ASK_INPUT_MAX_BYTES);
   if (pending.answerable === false) ask.answerable = false;
+  if (pending.loginUrl !== undefined) ask.loginUrl = pending.loginUrl;
   if (pending.step) ask.step = { ...pending.step };
   return ask;
 }

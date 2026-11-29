@@ -12,7 +12,8 @@ import type { Screen, State } from '../mediator/types.ts';
  * 1 回の切り替えで、クリックの dispatch と hash.changed の dispatch が数 ms 差で続けて来る。
  * 描いた状態（shown）は update が走るまで古いままなので、2 回目も画面が替わって見え、1 回目を捨てて中身の空の画面を古い側に撮ってしまう。
  * update が呼ぶ commit は、その時点の最後の状態に追いつくので、2 回目の中身も漏れない。
- * 遷移の間は root に data-vt を付け、.screen の enter を止める（base.css）。root の重ねと同じ長さの enter が重なると、中ほどで全体がくすむため。
+ * 遷移で描いた .screen には data-no-enter を付け、enter を止める（base.css）。root の重ねと同じ長さの enter が重なると、中ほどで全体がくすむため。
+ * 遷移の後に enter が再生し直されないよう、印は root の一時の属性ではなく要素に付ける。
  * View Transitions が無い環境（macOS 13 と 14 の WKWebView）と reduced motion では、包まずにその場で描く（enter が唯一の動きになる）。
  * 遷移の間はコピーが画面を覆い、クリックが下の部品に到着しない。skip で遷移を終わらせ、clickThrough.ts がクリックを通す。
  */
@@ -89,15 +90,10 @@ export function createPresent(env: PresentEnv): Present {
   let active: { skipTransition(): void } | null = null;
   // update がまだ走っていない遷移があるか。ある間に来た present は、その update の commit が最後の状態まで描くので何もしない。
   let pending = false;
-  // 動いている遷移の数。0 でなくなったら root に data-vt を付け、0 に戻ったら外す。
-  let running = 0;
-  const mark = (on: boolean) => {
-    running += on ? 1 : -1;
-    const el = 'documentElement' in env.root ? (env.root as Document).documentElement : null;
-    if (!el) return;
-    if (running > 0) el.setAttribute('data-vt', '');
-    else el.removeAttribute('data-vt');
-  };
+  // 遷移の update が描いた .screen に印を付ける。印のある .screen は enter を再生しない（base.css）。
+  // 遷移の間だけ root の属性で止める方式だと、遷移が終わって属性が外れた瞬間に animation の指定が戻り、enter が最初から再生される。
+  // 印は要素に付けるので、遷移が終わっても外れず、再生は起きない。次の画面は新しい要素なので、包まない描き替えでは enter が働く。
+  const markScreens = () => { for (const el of env.root.querySelectorAll('.screen')) el.setAttribute('data-no-enter', ''); };
   const present = (commit: () => void, prev: State, next: State): void => {
     if (pending) return;
     const bothSessions = prev.screen.name === 'session' && next.screen.name === 'session';
@@ -130,12 +126,12 @@ export function createPresent(env: PresentEnv): Present {
     froms.forEach((el, i) => { if (el) el.style.viewTransitionName = pairs[i]!.name; });
     const named: HTMLElement[] = [];
     pending = true;
-    mark(true);
     const t = start(() => {
       pending = false;
       // 同じ名前が 2 つあると遷移ごと捨てられるので、入る側に付ける前に出る側から外す。
       for (const el of froms) if (el) el.style.viewTransitionName = '';
       env.flushSync(commit);
+      markScreens();
       // 出る側が無かった組は、入る側にも付けない。片方だけの組は、その場で唐突に現れて見えるからである。
       pairs.forEach((p, i) => {
         if (!froms[i]) return;
@@ -149,7 +145,6 @@ export function createPresent(env: PresentEnv): Present {
     t.finished.catch(() => {}).then(() => {
       for (const el of named) el.style.viewTransitionName = '';
       if (active === t) active = null;
-      mark(false);
     });
   };
   const skip = (): boolean => {

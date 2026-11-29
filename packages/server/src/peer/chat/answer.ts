@@ -1,4 +1,5 @@
 import { FOLDER_TRUST_TOOL, type PeerChatAsk, type PeerChatRefusal } from '@agent-hangar/shared';
+import { loginCodeRejected, parseLoginCode } from '../../provider/claude-code/screen/loginCode.ts';
 import { parseTrustDialog, trustMoves } from '../../provider/claude-code/screen/trustDialog.ts';
 import type { PaneKey, PaneOps } from '../../tmux/pane.ts';
 import type { HookChoice } from '../../sessions/hookDecisions.ts';
@@ -34,6 +35,8 @@ import { hookChoiceOf } from './hookAnswer.ts';
  */
 const CLOSE_WAIT_MS = 4000;
 const CLOSE_STEP_MS = 100;
+/** ログインのコードを送ってから、画面が変わる（受け付けられるか、誤りが出る）のを待つ長さ。サーバとのやり取りがあるので長めにする。 */
+const LOGIN_WAIT_MS = 15000;
 /**
  * hook で答えを決めてから、スクリプトが受け取る（または確認が閉じる）のを待つ長さ。
  * 過ぎたら決めた答えを取り下げて、画面のキーで打つ。
@@ -57,7 +60,7 @@ export type AnswerPane = {
   sendText(text: string): void;
 };
 
-export type AnswerRefusal = Extract<PeerChatRefusal, 'ask-mismatch' | 'already-answered' | 'session-unknown'>;
+export type AnswerRefusal = Extract<PeerChatRefusal, 'ask-mismatch' | 'already-answered' | 'session-unknown' | 'code-rejected'>;
 /**
  * 断りの理由は計画の一覧のままにし、sent だけを足す。
  * sent が真は、キーを打った後に断ったこと（確認が閉じなかった、確認の画面が出なかった）。
@@ -787,6 +790,8 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     const labels = chosen.map((o) => o!.label);
 
     // 会話の前に出るフォルダの信頼の確認は、番号が無い形があり、hook も無い。専用の道で答える。
+    // ログイン切れの /login のコード入力の画面。選択肢は無く、コードの文を打つ。
+    if (ask.loginUrl !== undefined) return answerLoginCode(pane, ask, hasText ? text! : '', refuse);
     if (ask.tool === FOLDER_TRUST_TOOL) return answerTrust(pane, ask, keys[0]!, labels[0]!, refuse);
 
     const dialog = parseDialog(pane.capture());
@@ -909,6 +914,31 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
       if (waited >= CLOSE_WAIT_MS) return refuse('ask-mismatch', true);
       await sleep(CLOSE_STEP_MS);
     }
+  }
+
+  /**
+   * ログインのコード入力の画面に答える。画面を読み直し、同じ URL の画面のときだけコードを打って Enter を送る。
+   * 打ったあと、画面がログインの画面でなくなれば成功。誤りの画面（OAuth error）が出たら、Enter を 1 回送って方法の選択へ戻し、code-rejected で断る。
+   * コードはログにも答えの記録（label）にも残さない。
+   */
+  async function answerLoginCode(pane: AnswerPane, ask: PeerChatAsk, code: string, refuse: (r: AnswerRefusal, sent?: boolean) => AnswerResult): Promise<AnswerResult> {
+    if (code.trim() === '') return refuse('ask-mismatch');
+    const d = parseLoginCode(pane.capture());
+    if (!d || d.url !== ask.loginUrl) return refuse('ask-mismatch');
+    remember(ask.askId);
+    pane.sendText(code);
+    pane.sendKey('enter');
+    let rejected = false;
+    const settled = await waitUntil(pane, (s) => {
+      rejected = loginCodeRejected(s);
+      return rejected || parseLoginCode(s) === null;
+    }, LOGIN_WAIT_MS);
+    if (!settled) return refuse('ask-mismatch', true);
+    if (rejected) {
+      pane.sendKey('enter');
+      return refuse('code-rejected', true);
+    }
+    return { ok: true, label: '' };
   }
 
   /**

@@ -8073,7 +8073,7 @@ reduced motion では長さと移動のトークンが 0 になり、端末の�
 使う動きは次のとおりである。
 
 - 画面遷移。入る画面は、`--rise` だけ上がりながら薄れから現れる。View Transitions がある環境では、出る画面と入る画面を同じ長さと曲線で重ねて替える。長さを揃えるのは、変わらないヘッダとサイドバーが途中で明滅しないためである。
-  - 重ねている間（`runtime/present.ts` が root に `data-vt` を付ける）は、`.screen` の enter を止める。root の重ねと同じ長さの enter が重なると、中ほどで全体がくすむためである。重ねる側に一本化し、View Transitions が無い環境と reduced motion では `data-vt` が付かず、enter が唯一の動きになる。
+  - 遷移で描いた `.screen` には、`runtime/present.ts` が update の中で `data-no-enter` を付け、enter を止める（`.screen[data-no-enter] { animation: none }`）。root の重ねと同じ長さの enter が重なると、中ほどで全体がくすむためである。重ねる側に一本化し、View Transitions が無い環境と reduced motion では印が付かず、enter が唯一の動きになる。印を root の一時の属性にしなかったのは、遷移が終わって属性が外れた瞬間に animation の指定が戻り、enter が最初から再生し直される（不透明度 0.18 ほどから 420ms で入り直す）ためである。印は要素に付くので外れず、次の画面は新しい要素なので enter が働く。
   - 遷移の update が走る前に来た次の `present` は、遷移を始めず何もしない。1 回の切り替えで、クリックの dispatch と `hash.changed` の dispatch が数 ms 差で続けて来る。描いた状態（`shown`）は update が走るまで古いままなので、2 回目も画面が替わって見え、1 回目を捨てて中身の空の画面（題名なし、空の端末）を古い側に撮ってしまうからである。update が呼ぶ `commit` は、その時点の最後の状態に追いつくので、2 回目の中身も漏れない。
 - 会話から会話への切り替え。全画面の重ねは使わず、中身をすぐ替える（上段の部品を `--stagger` ずつ出す動きもしない）。動きはサイドバーの選択の背景（`.side-live-row[aria-current='page']::before`）が、前の行から次の行へ `--dur-swap`（150ms）と `--ease-enter` で滑るだけである（`views/currentSlide.ts`）。サイドバーの行を押した直後で、前の行も次の行も見えているときに限る。⌘K やホームなど別の場所から開いたとき、前の行が畳まれているか一覧の外にあるとき、reduced motion では、即時に替える。
 - 行を開いてセッション画面へ（決めの動き）。一覧の行を押すか Enter で開くと、その行がセッション画面の上段へ広がり、戻ると上段が縮んで元の行へ帰る。`runtime/present.ts` が画面の替わり目を View Transitions で包み、React の描画を `flushSync` で同期させる。パレットやキーボードの近道から開いたときは広げない。
@@ -11537,6 +11537,15 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   2026-11-17 に、質問が出て 2〜3 秒の、画面に確認がまだ描かれていない間に一覧を引き、本文も選択肢も空で伝えたことがあった。`not-on-screen` は数秒おいて引き直せば答えられることがある。
   `ask_id` は hangar の会話の id と、答え手の askId（確認のツールの呼び出しから決まる）から作る。
   答え手の無い確認は、会話の id、種類、ツール、主な引数、待ちに入った時刻から作る。
+- **ログインのコード入力：** 会話のログインが切れて `/login` に入ると、方法の選択（`Select login method:`）の次に、URL を開いてコードを貼る画面（`Paste code here if prompted`）が出る。
+  `parseLoginCode`（`provider/claude-code/screen/loginCode.ts`）が画面から URL を読み、`pendingAskFrom` が質問として出す。
+  種類は互換のため `question` のままで、選択肢は空、`allowText` は true、URL は `loginUrl`（`PeerChatAsk` と `PeerPendingAsk`。https で claude.ai か anthropic.com の下のホストだけ）に載せる。`loginUrl` を知らない古い見る側は、題と自由入力の質問として答えられる。
+  askId に URL を含めるので、URL が変われば別の確認になる。`claude auth login` の形（`Paste code here if prompted >`）も読む。
+  答えは `answerLoginCode`（`answer.ts`）で、打つ前に画面を読み直して同じ URL の画面かを確かめ（違えば `ask-mismatch`）、制御文字を除いたコードを `sendText` で打って Enter を送る。
+  画面がログインの画面でなくなれば成功で、答えの `label` は空にする。コードはログにも答えの記録にも残さない。
+  違うコードの誤りの画面（`OAuth error`、`Press Enter to retry`）が出たら、Enter を 1 回送って方法の選択へ戻し、`code-rejected`（`PeerChatRefusal`）で断る。見る側はコード欄を `aria-invalid` にして揺らす。
+  この枠の入力欄は、会話の入力欄の判定（`inputBox.ts`）には当たらないので、ほかの PC の文はこの欄に渡らない。
+  見る側（`AskCard.tsx`、スマホの `ChatScreen.tsx`）は、1 行目に「ブラウザで開く」と URL のコピー、2 行目にコード欄と「送る」を出し、済むと「ログインしました」だけを残す。
 - **問いが複数ある質問：** AskUserQuestion の 1 回の呼び出しに問いが 2 つ以上あると、Claude Code は頭の行（`← ☒ voicebox ☐ 進め方 ✔ Submit →`）のタブで 1 問ずつ出す。
   hangar も 1 問ずつ確認にする（`peer/chat/answer.ts` の `parseDialog` の `step`、`peer/chat/hostView.ts` の `pendingAskFrom`）。
   本文は画面の今のタブの問いの文で、登録の問い（hook と本文。いつも 1 問目）は使わない。

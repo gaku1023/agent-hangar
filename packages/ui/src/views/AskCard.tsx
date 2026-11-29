@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { askTextValid } from '@agent-hangar/shared';
 import type { AskCardModel } from '../presenters/peerChat.ts';
 import { isComposing } from './ime.ts';
 import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
-import { collapseOut, growIn } from './primitives/motionKit.ts';
+import { collapseOut, growIn, shakeX } from './primitives/motionKit.ts';
 import { usePresence } from './primitives/usePresence.ts';
 
 /**
@@ -18,6 +18,8 @@ import { usePresence } from './primitives/usePresence.ts';
  * - 答えられない確認（hostOnly が非 null）は、選択肢を出さない。onOpenTerminal があれば「ターミナルを開く」ボタン、無ければ案内の一行にする
  *   （ほかの PC の会話では、元の PC の端末をこの PC から開けない）。
  * - 答えると選択肢が collapseOut で閉じ、答えの記録が growIn で開く。
+ * - ログインのコード入力（loginUrl）は選択肢を持たず、1 行目に「ブラウザで開く」と URL のコピー、2 行目にコード欄と「送る」を並べる（補助の説明は置かない）。
+ *   コードが断られる（rejected が増える）と、欄が aria-invalid になって揺れる（motionKit の shakeX。書き直すと外れる）。
  */
 export function AskCard(props: { row: AskCardModel; onAnswer: (askId: string, keys: string[], text?: string) => void; onOpenTerminal?: () => void }) {
   const t = useT();
@@ -40,6 +42,32 @@ export function AskCard(props: { row: AskCardModel; onAnswer: (askId: string, ke
   }, [done]);
 
   const invalid = row.textKind !== null && text.trim() !== '' && !textOk;
+
+  // ログインのコード。断られた回数が増えたら、欄を無効の印にして揺らす（開いたときにすでに付いている回数は、今の断りではない）。
+  const codeRef = useRef<HTMLInputElement>(null);
+  const seen = useRef(row.rejected ?? 0);
+  const [refused, setRefused] = useState(false);
+  useLayoutEffect(() => {
+    const n = row.rejected ?? 0;
+    if (n > seen.current) {
+      setRefused(true);
+      if (codeRef.current) { shakeX(codeRef.current); codeRef.current.select(); }
+    }
+    seen.current = n;
+  }, [row.rejected]);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(id);
+  }, [copied]);
+  const copyUrl = () => {
+    const url = row.loginUrl;
+    if (!url) return;
+    try { void navigator.clipboard.writeText(url).then(() => setCopied(true), () => {}); } catch { /* 書けない環境では何もしない */ }
+  };
+  const sendCode = () => { if (!off && text.trim() !== '') { setRefused(false); answer([], text.trim()); } };
+
   return (
     <div className="pchat-ask" role="group" aria-label={row.title} data-done={done ? 'true' : undefined}>
       <div className="pchat-ask-head"><span className="pchat-dot" data-tone="waiting" aria-hidden="true" />{row.title}</div>
@@ -49,7 +77,21 @@ export function AskCard(props: { row: AskCardModel; onAnswer: (askId: string, ke
       {done && <span ref={rec} className="pchat-ans pchat-in"><Icon name="check" />{row.answered}</span>}
       {body.mounted && (
         <div ref={body.ref} className="pchat-ask-body">
-          {row.hostOnly !== null ? (
+          {row.loginUrl ? (
+            <>
+              <div className="pchat-login-row">
+                <a className="btn btn-primary" href={row.loginUrl} target="_blank" rel="noreferrer noopener" aria-disabled={row.locked ? 'true' : undefined}><Icon name="externalLink" />{t('peerChat.ask.loginOpen')}</a>
+                <button type="button" className="btn btn-icon" aria-label={t('peerChat.ask.loginCopy')} title={t('peerChat.ask.loginCopy')} onClick={copyUrl}><Icon name={copied ? 'check' : 'copy'} /></button>
+              </div>
+              <div className="pchat-login-row">
+                <input ref={codeRef} type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} value={text} placeholder={t('peerChat.ask.loginCode')} aria-label={t('peerChat.ask.loginCode')}
+                  aria-invalid={refused ? 'true' : undefined} title={refused ? t('peerChat.ask.loginRejected') : undefined} disabled={off}
+                  onChange={(e) => { setText(e.target.value); setRefused(false); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !isComposing(e)) sendCode(); }} />
+                <button type="button" className="btn" disabled={off || text.trim() === ''} onClick={sendCode}>{t('peerChat.ask.loginSend')}</button>
+              </div>
+            </>
+          ) : row.hostOnly !== null ? (
             props.onOpenTerminal
               ? <div className="pchat-ask-acts"><button type="button" className="btn btn-primary" disabled={row.locked} onClick={props.onOpenTerminal}>{t('peerChat.ask.openTerminal')}</button></div>
               : <p className="pchat-ask-hostonly">{row.hostOnly}</p>

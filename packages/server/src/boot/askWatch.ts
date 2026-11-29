@@ -1,4 +1,4 @@
-import type { PeerChatAsk } from '@agent-hangar/shared';
+import type { PeerChatAsk, WaitKind } from '@agent-hangar/shared';
 
 /**
  * この PC の会話の確認の変化を検出し、画面へ session.ask を流す。
@@ -16,6 +16,15 @@ export type AskWatch = {
   /** いま覚えている確認（会話の id ごと）。 */
   snapshot(): Record<string, PeerChatAsk>;
 };
+
+/**
+ * 確認を読みに行く待ちの種類。許可（permission）と入力（question）に加え、ダイアログ（other）も読む。
+ * /login の方法の選択とコード入力の画面は、登録の waitingFor が dialog open（other）になるため。
+ * 画面に確認が無ければ currentAsk が null を返すので、余分に読んでも何も流さない。
+ */
+export function watchesAsk(kind: WaitKind | null | undefined): boolean {
+  return kind === 'permission' || kind === 'question' || kind === 'other';
+}
 
 export function createAskWatch(d: {
   currentAsk(sessionId: string): PeerChatAsk | null;
