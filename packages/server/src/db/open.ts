@@ -42,7 +42,7 @@ function peekVersion(file: string): number | null {
 /**
  * データベースを開き、WAL と外部キーを有効にして、未適用のマイグレーションを順に当てる。
  * 起点（BASELINE_VERSION）より古い版の DB は、書き込み用に開く前に DbTooOldError を投げる（版は peekVersion が読み取り専用で読む）。控えも取らない（DB の中身を変えないので要らない）。
- * すでに 1 本以上当てた DB に未適用のものがあれば、当てる前に VACUUM INTO で控えを取る（db/backup.ts）。
+ * すでに 1 本以上当てた DB に未適用のものがあれば、当てる前に控えを取る（db/backup.ts）。
  * 新しい DB と :memory: では取らない。控えが取れなければ、何も当てずに DbBackupError を投げる。
  */
 export function openDb(file: string, opts: OpenDbOptions = {}): Db {

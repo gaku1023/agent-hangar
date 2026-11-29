@@ -1,5 +1,6 @@
 import type { ToolDeps } from './mcp/tools.ts';
 import { startPathRefFill } from './db/pathRef.ts';
+import { BootTimeline } from './boot/timeline.ts';
 import { launchScheduled, waitScheduled } from './schedule/launch.ts';
 import { wakePaused } from './sessions/wakePaused.ts';
 import { ScheduleRunner } from './schedule/runner.ts';
@@ -102,12 +103,14 @@ export function installShutdown(
  * 呼ぶ順と止める順には意味がある。変えるときは docs/design.md の「起動の組み立て」を見ること。
  */
 export async function startServer(opts: StartOptions = {}): Promise<{ close(): Promise<void>; port: number }> {
-  const bootAt = performance.now();
+  const boot = new BootTimeline(performance.now());
   // 同梱の hangar と UI の保存場所の既定は、この入口のファイルの場所から決める。
   const serverDir = path.dirname(fileURLToPath(import.meta.url));
 
   // 組み立て。待ち受けより前は、誰も外と話さず、何も監視しない。
   const home = bootHome(opts);
+  // DB を開き、未適用のマイグレーションを当てた（控えもここで取る）。
+  boot.mark('db');
   const delivery = bootDelivery(home, opts);
   // opencode の本文の書き出しの口は、serve の管理（下の bootOpencode）を組んだ後に入る。それまで opencode の本文は上げない。
   let opencodeExport: OpencodeExportSource | null = null;
@@ -126,6 +129,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
     throw e;
   }
   // 起動を断る確かめ（DB の版と控え、待ち受け）が通った。読み替えた設定をここで初めて書き戻す。
+  boot.mark('listen');
   home.persistSettings();
   const runs = bootRuns(home, delivery, listening, { serverDir, launcher: opts.launcher });
   // hangar の外の Codex の会話の枠（rollout の meta rate_limits）を、使用量の面へ。
@@ -233,9 +237,11 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   const web = bootHttp({ home, delivery, sync, indexing, listening, runs, summary, trash, takeover, opencode, mobile, codex, peerChat, orchestratorFeed, peer, events: { bindings: eventBindings, dispatcher: eventDispatcher }, schedules: { runNow: (id) => schedules.runNow(id), deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }) }, opts, serverDir });
 
   // 起動の手続き。実行中の一覧、索引とプロジェクト、run の順に動かし始める。
+  boot.mark('wire');
   delivery.live.start();
   runs.primeLive();
   await indexing.start();
+  boot.mark('index');
   // 版 65 で足した索引のパスの番号は、起動を止めないよう、起動後に背面で数千行ずつ振る。
   startPathRefFill(home.db);
   runs.start();
@@ -278,7 +284,8 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   orchestratorFeed.start();
 
   // 起動の手続き（最初の索引づけと紐づけ）が済んだ。.app はここまで起動画面に残る。
-  console.log(`agent-hangar ready in ${((performance.now() - bootAt) / 1000).toFixed(1)}s (index ${indexing.indexer.progress().total} files)`);
+  boot.mark('start');
+  console.log(`agent-hangar ready in ${(boot.sinceStart() / 1000).toFixed(1)}s (index ${indexing.indexer.progress().total} files) [${boot.format()}]`);
   return {
     port: listening.port,
     close: async () => {

@@ -5972,6 +5972,8 @@ Rust 側は命令を `invoke_handler` の 1 か所でまとめて登録する。
 UI の出どころには、設定の同期の適用の `apply_config_sync` と世代へ戻す `restore_config_sync` と履歴から戻す `restore_config_history` だけを別に与え（`capabilities/remote-config-apply.json`。どちらもRust 側が承認ウィンドウで見せてから CLI を走らせる。「設定の同期の作り直し」の節）、連携の書き込みの `setup_integration` だけを別に与え（`capabilities/remote-setup.json`）、フォルダ選択の `pick_folder` だけを別に与え（`allow-pick-folder`、`capabilities/remote-pick-folder.json`）、ログを開く `open_log` とアプリを再起動する `restart_app` だけを与え（`capabilities/remote-shell.json`）、起動画面（Tauri アプリの中のページ）には、起動の様子を引き取る `boot_state`、カードを描いた知らせの `boot_card_shown`（Rust 側はこれを受けてから 1 度だけ更新を確かめる）、試験のための書き出しの `boot_probe`（Rust 側が `HANGAR_BOOT_PROBE` を持って起きたときだけ書く）、起動をやり直す `retry_boot`、`open_log`、カードの中の更新の `update_status`、`update_check`、`update_download`、`update_install` だけを与える（`capabilities/boot-screen.json`）。
 `open_log` は決まったファイル `~/.agent-hangar/desktop.log`（無ければ空で作る）を `open`（Windows は `rundll32.exe url.dll,FileProtocolHandler`、サーバが URL を開く形と同じ）に渡すだけで、呼び手からパスは受け取らない。
 `desktop.log` にはRust 側の行（`<ミリ秒> [desktop] …`）とサーバの標準出力と標準エラーが入る。
+起動の段は、Rust 側の `setup`、`boot screen loaded`、`node … server …`、`server answered /health`、`server ready`、`navigating to the server`、`server page loaded` の時刻と、サーバの `agent-hangar ready in …s (index … files) [import …, db …, listen …, wire …, index …, start …]` の区切りごとの経過（`packages/server/src/boot/timeline.ts`）で追える。起動が遅いときに、どの段で止まったかをログだけで切り分けるためである（2026-11-30）。
+Windows では、待ち受けの無い 127.0.0.1 のポートへの接続が断られるまでに約 2 秒かかる。Rust 側の `/health` の問い合わせは、接続の前に TCP の待ち受けの表（`GetExtendedTcpTable`）を読み、居ないと分かれば接続を試さない（`src/listeners.rs`）。それまでは起動のたびに既存のサーバの確かめで 1 秒待っていた。
 サーバは子の起動のときに追記で開いたファイルへ書く。
 Rust 側は 1 行を本文と改行の 1 つの塊にして、追記で開いたファイルへ 1 回の write で書き、Tauri アプリの中のスレッドどうしは錠でも並べる（`src/logfile.rs` の `append_line`）。
 以前は `writeln!` で書式の部品ごとに write が出て、スレッドが同時に書くと行が別の行の途中に割り込んでいた（2026-10-11、CI の通し稽古で見つけた）。
@@ -12086,15 +12088,15 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   いま取った控えが最も新しいので、「控えを取れなければ書かない」という決まりには触らない。
   この保存先の外に残る控え（プロジェクトのメモの隣の `memo.md.bak-<日時>` と、設定の同期の `*.conflict-*`）は消さない。
 - `~/.agent-hangar/backups/db/` は DB の控えで、新しい方から 5 世代を残す。
-  DB を開く側（サーバと、DB を開く CLI）は、すでに 1 本以上のマイグレーションを当てた DB に当てていないものがあるとき、当てる前に `VACUUM INTO` で `hangar-v<当てた最後の版>-<UTC の時刻>.db` を作る（`packages/server/src/db/backup.ts`）。
+  DB を開く側（サーバと、DB を開く CLI）は、すでに 1 本以上のマイグレーションを当てた DB に当てていないものがあるとき、当てる前に `hangar-v<当てた最後の版>-<UTC の時刻>.db` を作る（`packages/server/src/db/backup.ts`）。
   新しい DB と `:memory:` では作らない。
   起点より古い版の DB は、当てるものが無く断るだけなので、控えも作らない。
-  コピーからは、元の jsonl から作り直せる本文の索引（`event_index` の `transcript_files` に載るファイルの行と、その検索の `event_fts`）を抜く。
+  控えには、元の jsonl から作り直せる本文の索引（`event_index` の `transcript_files` に載るファイルの行と、その検索の `event_fts`）を入れない。
   索引は DB の大半を占め、1 世代が 1GB を超えていたのが数十 MB になる。
-  `event_fts` は行を消しても縮まないので、残す行（本文を DB に持つ opencode の会話）を控えて表を作り直す。
+  控えは、新しいファイルに元の DB を attach し、表、索引、トリガー、ビューの定義をそのまま作り、残す行だけを写して作る（`copyKeeping`）。索引は行を入れた後に作り、トリガーは写し終えてから作る。`sqlite_sequence` と `user_version` も写す。
+  以前は `VACUUM INTO` で全体を書き出してから索引を抜き、もう一度 `VACUUM` していた。2GB の DB で起動が Mac で 10 秒、Windows で 40 秒止まり、実データの複製で測ると、写す形にして Mac で 5.0 秒が 0.7 秒、Windows で 12.1 秒が 1.6 秒になった（2026-11-30）。
   `transcript_files` の `indexer_version` を 0 にしてあるので、控えを DB の場所に戻して起動すると、インデクサが先頭から読み直して索引と検索が戻る（`IndexerService.rebuild` と同じ印）。
   表の形は残るので、戻した DB はそのまま開ける。抜くのは、控えを取る時点で元の jsonl がディスクにある会話だけである。jsonl が消えた会話（Claude Code の掃除など）は読み直せないので、索引も `indexer_version` も残し、戻したあとも検索で引ける。
-  コピーは `VACUUM INTO` で全体を取ってから抜くので、取っている間だけ DB と同じ大きさの空きが要る。
   コピーは控えの形でない一時の名前に書き、`fsync` してから改名する。
   失敗や中断で、控えに見える壊れたファイルが残らない。
   `backups/db` がシンボリックリンクなら、ほかの控えの保存先と同じく取らずに止める。
