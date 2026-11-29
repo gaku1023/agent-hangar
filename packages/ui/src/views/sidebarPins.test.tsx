@@ -37,7 +37,7 @@ describe('ピンの段の中身（presentShell）', () => {
 
 describe('メニューの 3 項目', () => {
   const t = translatorOf(initialStore());
-  const menu = (over: Partial<SessionMenuProps> = {}): SessionMenuProps => ({ id: 's', name: 'n', status: null, resumeHere: null, stop: null, moveBlocked: null, ...over });
+  const menu = (over: Partial<SessionMenuProps> = {}): SessionMenuProps => ({ id: 's', name: 'n', status: null, resumeHere: null, stop: null, moveBlocked: null, snoozable: true, ...over });
   const keys = (m: SessionMenuProps) => sessionMenuEntries(t, m).map((e) => e.key);
   it('状態の後ろに区切ってまとめる', () => {
     const list = sessionMenuEntries(t, menu());

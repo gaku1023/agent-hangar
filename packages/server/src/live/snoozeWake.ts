@@ -17,9 +17,16 @@ import type { Db } from '../db/open.ts';
  *   許可待ちへ移ったときも、普段は未読を積まないので、積まない（入力待ちの OS の通知は sessions/stopNotices.ts が出す）。
  * - aside から移ったとき：普段の +1 は作業中を抜けた時点（aside へ移ったとき）に済んでいて、印に止められて 0 だった。ここで 1 つ積む（give）。
  * 判定するのは、ローカルに run がある会話（登録に居る会話）だけである。ほかの PC の会話は、その PC が判定して、消した印が同期で届く。
+ *
+ * スヌーズ中に run が居なくなった会話（停止、異常終了）は、戻さずに印だけを消す（未読は付けない）。休みや入力待ちで終わった会話に印が残り続けないようにするためである。
+ * 居なくなったと見るのは、この PC の登録で見ていた会話だけである。
+ * サーバが落ちている間に終わった会話のために、最初の check（最初の登録の読み込みの後）で 1 回だけ、掃除（sweepStale）を行う。
+ * 掃除の対象は、この PC が最後に動かした会話（runs の最後の 1 件がこの PC のもの）で、いま登録に居ない、スヌーズ中のものである。ほかの PC の会話は消さない。
  */
 export type SnoozeWakeDeps = {
   db: Db;
+  /** この PC の ID。掃除で、最後に動かした PC がこの PC かを見る。 */
+  deviceId: string;
   /** いまの実行中の一覧（agent/liveHub.ts の LiveHub.current）。 */
   live: () => LiveSessionDto[];
   /** スヌーズの印を消す。同期の事実として書く（sessions/states.ts の setSessionSnoozed）。 */
@@ -35,10 +42,13 @@ type Seen = { working: boolean; phase: TurnPhase };
 export class SnoozeWake {
   private readonly seen = new Map<string, Seen>();
 
+  private swept = false;
+
   constructor(private readonly deps: SnoozeWakeDeps) {}
 
-  /** 登録が変わったときに呼ぶ。 */
+  /** 登録が変わったときに呼ぶ。最初の 1 回では、起動直後の掃除も行う。 */
   check(): void {
+    this.sweepStale();
     const present = new Set<string>();
     for (const l of this.deps.live()) {
       const id = this.sessionIdOf(l);
@@ -57,8 +67,30 @@ export class SnoozeWake {
       this.deps.unsnooze(id);
       if (prev === 'aside') this.deps.give(id, phase === 'waiting');
     }
-    // run が居なくなった会話は、戻さずに忘れる。
-    for (const id of [...this.seen.keys()]) if (!present.has(id)) this.seen.delete(id);
+    // run が居なくなった会話は、スヌーズ中なら印だけを消す（戻さないので未読は付けない）。
+    for (const id of [...this.seen.keys()]) {
+      if (present.has(id)) continue;
+      this.seen.delete(id);
+      if (this.deps.isSnoozed(id)) this.deps.unsnooze(id);
+    }
+  }
+
+  /**
+   * 起動直後の掃除。1 回だけ行い、2 回目からは何もしない。
+   * 登録の一覧がまだ埋まっていない間に呼ぶと、動いている会話の印を誤って消す。そのため check の最初の呼び出し（最初の読み込みの後）からだけ呼ぶ。
+   */
+  sweepStale(): void {
+    if (this.swept) return;
+    this.swept = true;
+    const rows = this.deps.db.prepare(`
+      select s.id, s.provider, s.provider_session_id psid
+      from session_states st join sessions s on s.id = st.session_id
+      where st.snoozed_at is not null and st.deleted_at is null
+        and (select r.device_id from runs r where r.session_id = s.id and r.deleted_at is null order by r.started_at desc, r.id desc limit 1) = ?`)
+      .all(this.deps.deviceId) as { id: string; provider: string; psid: string }[];
+    if (rows.length === 0) return;
+    const alive = new Set(this.deps.live().map((l) => `${l.agent ?? 'claude-code'}:${l.sessionId}`));
+    for (const r of rows) if (!alive.has(`${r.provider}:${r.psid}`)) this.deps.unsnooze(r.id);
   }
 
   private sessionIdOf(l: LiveSessionDto): string | null {
