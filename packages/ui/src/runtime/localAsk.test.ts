@@ -63,4 +63,19 @@ describe('createLocalAskRunner', () => {
     await s.runner.run({ op: 'settle', sessionId: 's1' });
     expect(s.store().localAsks.s1).toBeUndefined();
   });
+
+  it('ログインのコードの確認は、通ったら「ログインしました」（コードも label も出さない）。code-rejected は rejected を数える', async () => {
+    const login: PeerChatAsk = { askId: 'l1', kind: 'question', options: [], multi: false, allowText: true, loginUrl: 'https://claude.ai/oauth/authorize?z-EXAMPLE' };
+    let store: Store = askUpdated({ ...initialStore(), device: { id: 'd', name: 'Mac' } }, 's1', login);
+    let result: LocalAskAnswerResult = { ok: false, reason: 'code-rejected', sent: true };
+    const runner = createLocalAskRunner({ answer: async () => result, get: () => store, set: (s) => { store = s; }, failed: vi.fn(), delivered: vi.fn(), t: () => translator('ja') });
+    await runner.run({ op: 'answer', sessionId: 's1', askId: 'l1', keys: [], text: 'SECRET#x' });
+    expect(store.localAsks.s1).toMatchObject({ pending: false, rejected: 1 });
+    await runner.run({ op: 'answer', sessionId: 's1', askId: 'l1', keys: [], text: 'SECRET#y' });
+    expect(store.localAsks.s1!.rejected).toBe(2);
+    result = { ok: true, label: '' };
+    await runner.run({ op: 'answer', sessionId: 's1', askId: 'l1', keys: [], text: 'GOOD#z' });
+    expect(store.localAsks.s1!.answered).toBe('ログインしました');
+  });
 });
+

@@ -7,7 +7,7 @@ import type { Store } from './store.ts';
  * pending は答えを送って結果を待っている間。answered は答えが通ったあとの記録の文（確認が閉じても、片付けるまで見せる）。
  * gone は、答えの結果が着く前に確認が閉じた印（結果が着いたら記録を出す）。
  */
-export type LocalAsk = { ask: PeerChatAsk; pending: boolean; answered: string | null; gone: boolean };
+export type LocalAsk = { ask: PeerChatAsk; pending: boolean; answered: string | null; gone: boolean; /** ログインのコードが断られた回数（コード欄が揺れる）。 */ rejected?: number };
 
 const fresh = (ask: PeerChatAsk): LocalAsk => ({ ask, pending: false, answered: null, gone: false });
 
@@ -47,10 +47,10 @@ export function askAnswered(store: Store, sessionId: string, askId: string, line
 }
 
 /** 答えが断られた。また押せる形に戻す（確認がもう閉じていれば外す）。 */
-export function askAnswerFailed(store: Store, sessionId: string, askId: string): Store {
+export function askAnswerFailed(store: Store, sessionId: string, askId: string, codeRejected = false): Store {
   const cur = store.localAsks[sessionId];
   if (!cur || cur.ask.askId !== askId) return store;
-  return cur.gone ? put(store, sessionId, undefined) : put(store, sessionId, { ...cur, pending: false });
+  return cur.gone ? put(store, sessionId, undefined) : put(store, sessionId, { ...cur, pending: false, rejected: codeRejected ? (cur.rejected ?? 0) + 1 : cur.rejected });
 }
 
 /** 記録を見せ終えた確認を片付ける。 */

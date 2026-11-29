@@ -21,7 +21,7 @@ import type { LiveDigester } from '../live/digest.ts';
 import { aliveRunForSession } from '../runs/queries.ts';
 import type { RunManager } from '../runs/manager.ts';
 import type { Db } from '../db/open.ts';
-import { createAskWatch, type AskWatch, type SessionAskEvent } from './askWatch.ts';
+import { createAskWatch, watchesAsk, type AskWatch, type SessionAskEvent } from './askWatch.ts';
 import type { HomeParts } from './home.ts';
 import { createAgentScreenAnswer } from '../peer/chat/agentScreen.ts';
 import { panesOf, type RunsParts } from './runs.ts';
@@ -164,7 +164,7 @@ export function bootPeerChat(p: {
     candidates: () => {
       const out: string[] = [];
       for (const l of p.delivery.live.current()) {
-        if (l.waitingFor !== 'permission' && l.waitingFor !== 'question') continue;
+        if (!watchesAsk(l.waitingFor)) continue;
         const row = idOfProvider.get(l.agent ?? 'claude-code', l.sessionId) as { id: string } | undefined;
         if (row) out.push(row.id);
       }

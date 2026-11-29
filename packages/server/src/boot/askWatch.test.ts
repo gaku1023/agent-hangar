@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { PeerChatAsk } from '@agent-hangar/shared';
-import { createAskWatch } from './askWatch.ts';
+import { createAskWatch, watchesAsk } from './askWatch.ts';
+
+describe('watchesAsk（確認を読みに行く待ち）', () => {
+  it('許可と入力に加え、ダイアログ（other。/login の画面は dialog open）も読みに行く', () => {
+    expect(watchesAsk('permission')).toBe(true);
+    expect(watchesAsk('question')).toBe(true);
+    expect(watchesAsk('other')).toBe(true);
+  });
+  it('待ちの種類が無い（古い Claude、待っていない）ものは読みに行かない', () => {
+    expect(watchesAsk(undefined)).toBe(false);
+    expect(watchesAsk(null)).toBe(false);
+  });
+});
 
 const ask = (askId: string, over: Partial<PeerChatAsk> = {}): PeerChatAsk => ({ askId, kind: 'permission', tool: 'Bash', input: 'ls', options: [{ key: 'once', label: '1 回だけ許可' }], multi: false, allowText: false, ...over });
 

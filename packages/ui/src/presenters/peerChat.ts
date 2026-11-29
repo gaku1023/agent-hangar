@@ -27,6 +27,10 @@ export type AskCardModel = {
   options: { key: string; label: string; description?: string }[]; multi: boolean; allowText: boolean;
   secret: boolean; textKind: 'number' | 'integer' | null; min: number | null; max: number | null;
   answered: string | null; hostOnly: string | null; /** 答えを送って結果を待っている。 */ pending: boolean; /** 受け付けない設定の PC。押せない。 */ locked: boolean;
+  /** ログインのコード入力の確認の URL（PeerChatAsk.loginUrl）。あれば、ブラウザで開くボタンとコード欄の形にする。 */
+  loginUrl?: string | null;
+  /** ログインのコードが断られた回数。増えたとき、コード欄が揺れる。 */
+  rejected?: number;
 };
 
 export type PeerChatRow =
@@ -88,7 +92,7 @@ const TONE = { busy: 'busy', idle: 'idle', waiting: 'waiting', stopped: 'ended' 
 
 const REFUSAL_KEY = {
   offline: 'peerChat.refusal.offline', 'refused-by-setting': 'peerChat.refusal.refusedBySetting', 'not-claude': 'peerChat.refusal.notClaude', 'session-unknown': 'peerChat.refusal.sessionUnknown',
-  expired: 'peerChat.refusal.expired', 'already-answered': 'peerChat.refusal.alreadyAnswered', 'ask-mismatch': 'peerChat.refusal.askMismatch', 'resume-failed': 'peerChat.refusal.resumeFailed',
+  expired: 'peerChat.refusal.expired', 'already-answered': 'peerChat.refusal.alreadyAnswered', 'ask-mismatch': 'peerChat.refusal.askMismatch', 'code-rejected': 'peerChat.refusal.codeRejected', 'resume-failed': 'peerChat.refusal.resumeFailed',
   'queue-expired': 'peerChat.refusal.queueExpired', 'too-large': 'peerChat.refusal.tooLarge', rate: 'peerChat.refusal.rate', 'host-error': 'peerChat.refusal.hostError', 'too-many': 'peerChat.refusal.tooMany',
   'account-unavailable': 'peerChat.refusal.accountUnavailable',
 } as const;
@@ -138,6 +142,8 @@ function answerLine(t: Translate, it: PeerChatItem, mine: { label: string; devic
   // この PC から送って、接続先の返事を待っている確認は、選んだ答えで答えた形に見せる。
   const a = it.ask?.answered ?? (mine ? { by: { deviceName: mine.deviceName }, label: mine.label } : null);
   if (!a) return null;
+  // ログインのコードは、答えた文にも選んだ文にも載せない（済んだことだけを出す）。
+  if (it.ask!.loginUrl !== undefined) return t('peerChat.ask.loginDone');
   // ディレクトリの信頼の選択肢（Yes, I trust this folder）は許可の語にせず、画面のまま引用する。
   return answeredText(t, it.ask!.tool === FOLDER_TRUST_TOOL ? 'question' : it.ask!.kind, it.ask!.secret === true, a.by.deviceName, a.label);
 }
@@ -179,15 +185,16 @@ function foldTools(rows: PeerChatRow[], t: Translate): PeerChatRow[] {
 }
 
 /** 確認の部品（views/AskCard.tsx）が描く値にする。peer chat の列と、この PC の確認（本文の真上のバナー、ホームの行）で共用する。 */
-export function askModelOf(t: Translate, ask: PeerChatAsk, o: { text?: string | null; answered: string | null; hostOnly: string | null; pending: boolean; locked: boolean }): AskCardModel {
-  return { askId: ask.askId, askKind: ask.kind, title: t(ask.tool === FOLDER_TRUST_TOOL ? 'stop.folder.trust' : ask.kind === 'permission' ? 'peerChat.ask.permission' : 'peerChat.ask.question'), reason: ask.title ?? null, header: ask.header ?? null, input: ask.input ?? o.text ?? null, options: ask.options, multi: ask.multi, allowText: ask.allowText, secret: ask.secret === true, textKind: ask.textKind ?? null, min: ask.min ?? null, max: ask.max ?? null, answered: o.answered, hostOnly: o.hostOnly, pending: o.pending, locked: o.locked };
+export function askModelOf(t: Translate, ask: PeerChatAsk, o: { text?: string | null; answered: string | null; hostOnly: string | null; pending: boolean; locked: boolean; rejected?: number }): AskCardModel {
+  const login = ask.loginUrl ?? null;
+  return { askId: ask.askId, askKind: ask.kind, title: t(login !== null ? 'peerChat.ask.loginTitle' : ask.tool === FOLDER_TRUST_TOOL ? 'stop.folder.trust' : ask.kind === 'permission' ? 'peerChat.ask.permission' : 'peerChat.ask.question'), reason: ask.title ?? null, header: ask.header ?? null, input: login !== null ? null : ask.input ?? o.text ?? null, loginUrl: login, rejected: o.rejected ?? 0, options: ask.options, multi: ask.multi, allowText: ask.allowText, secret: ask.secret === true, textKind: ask.textKind ?? null, min: ask.min ?? null, max: ask.max ?? null, answered: o.answered, hostOnly: o.hostOnly, pending: o.pending, locked: o.locked };
 }
 
 function rowOf(t: Translate,it: PeerChatItem, slice: PeerChatSlice, index: number, device: string, myName: string): PeerChatRow {
   if (it.ask) {
     const pick = slice.answering.includes(it.ask.askId) ? slice.picked[it.ask.askId] : undefined;
     const answered = answerLine(t, it, pick !== undefined ? { label: pick, deviceName: myName } : null) ?? (staleAsk(slice, index) ? t('peerChat.ask.closed') : null);
-    return { kind: 'ask', key: `ask:${it.ask.askId}`, ...askModelOf(t, it.ask, { text: it.text, answered, hostOnly: answered === null && it.ask.answerable === false ? t('peerChat.ask.unanswerable', { device }) : null, pending: slice.answering.includes(it.ask.askId), locked: slice.locked }) };
+    return { kind: 'ask', key: `ask:${it.ask.askId}`, ...askModelOf(t, it.ask, { text: it.text, answered, hostOnly: answered === null && it.ask.answerable === false ? t('peerChat.ask.unanswerable', { device }) : null, pending: slice.answering.includes(it.ask.askId), locked: slice.locked, rejected: slice.notice?.reason === 'code-rejected' ? slice.notice.n : 0 }) };
   }
   switch (it.kind) {
     case 'user': return { kind: 'user', key: it.uuid, text: it.text, from: it.from ? t('peerChat.log.sentFrom', { device: it.from.deviceName }) : null };

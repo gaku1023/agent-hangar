@@ -11537,6 +11537,15 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   2026-11-17 に、質問が出て 2〜3 秒の、画面に確認がまだ描かれていない間に一覧を引き、本文も選択肢も空で伝えたことがあった。`not-on-screen` は数秒おいて引き直せば答えられることがある。
   `ask_id` は hangar の会話の id と、答え手の askId（確認のツールの呼び出しから決まる）から作る。
   答え手の無い確認は、会話の id、種類、ツール、主な引数、待ちに入った時刻から作る。
+- **ログインのコード入力：** 会話のログインが切れて `/login` に入ると、方法の選択（`Select login method:`）の次に、URL を開いてコードを貼る画面（`Paste code here if prompted`）が出る。
+  `parseLoginCode`（`provider/claude-code/screen/loginCode.ts`）が画面から URL を読み、`pendingAskFrom` が質問として出す。
+  種類は互換のため `question` のままで、選択肢は空、`allowText` は true、URL は `loginUrl`（`PeerChatAsk` と `PeerPendingAsk`。https で claude.ai か anthropic.com の下のホストだけ）に載せる。`loginUrl` を知らない古い見る側は、題と自由入力の質問として答えられる。
+  askId に URL を含めるので、URL が変われば別の確認になる。`claude auth login` の形（`Paste code here if prompted >`）も読む。
+  答えは `answerLoginCode`（`answer.ts`）で、打つ前に画面を読み直して同じ URL の画面かを確かめ（違えば `ask-mismatch`）、制御文字を除いたコードを `sendText` で打って Enter を送る。
+  画面がログインの画面でなくなれば成功で、答えの `label` は空にする。コードはログにも答えの記録にも残さない。
+  違うコードの誤りの画面（`OAuth error`、`Press Enter to retry`）が出たら、Enter を 1 回送って方法の選択へ戻し、`code-rejected`（`PeerChatRefusal`）で断る。見る側はコード欄を `aria-invalid` にして揺らす。
+  この枠の入力欄は、会話の入力欄の判定（`inputBox.ts`）には当たらないので、ほかの PC の文はこの欄に渡らない。
+  見る側（`AskCard.tsx`、スマホの `ChatScreen.tsx`）は、1 行目に「ブラウザで開く」と URL のコピー、2 行目にコード欄と「送る」を出し、済むと「ログインしました」だけを残す。
 - **問いが複数ある質問：** AskUserQuestion の 1 回の呼び出しに問いが 2 つ以上あると、Claude Code は頭の行（`← ☒ voicebox ☐ 進め方 ✔ Submit →`）のタブで 1 問ずつ出す。
   hangar も 1 問ずつ確認にする（`peer/chat/answer.ts` の `parseDialog` の `step`、`peer/chat/hostView.ts` の `pendingAskFrom`）。
   本文は画面の今のタブの問いの文で、登録の問い（hook と本文。いつも 1 問目）は使わない。

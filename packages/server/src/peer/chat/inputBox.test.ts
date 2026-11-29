@@ -129,3 +129,22 @@ describe('inputEmptyFor と inputReadyFor（provider で分ける）', () => {
     expect(inputReadyFor('unknown', CODEX_EMPTY_AFTER_TURNS)).toBe(false);
   });
 });
+
+describe('ログインのコード入力の画面（/login）', () => {
+  // 枠は ╭│╰ の罫線で、会話の入力欄（─ の 2 本の線の間の ❯）ではない。ほかの PC の文を、この欄に渡さない。
+  const LOGIN_BOX = [
+    "\x1b[2m Browser didn't open? Use the URL below to sign in (c to copy)\x1b[0m",
+    'https://claude.ai/oauth/authorize?z-EXAMPLEexampleEXAMPLEexample0123456789abcdefgh',
+    ' Paste code here if prompted',
+    ' ╭─────────────────────────────────────────────────────────────────────────────────────────────────╮',
+    ' │                                                                                                 │',
+    ' ╰─────────────────────────────────────────────────────────────────────────────────────────────────╯',
+    ' Esc to go back',
+  ].join('\n');
+  it('空の枠でも、会話の入力欄が空とは言わない', () => {
+    expect(inputEmptyFromCapture(LOGIN_BOX)).toBe(false);
+    expect(inputEmptyFromCapture(LOGIN_BOX.replace('│                    ', '│ ******#bogus       '))).toBe(false);
+    expect(inputEmptyFor('claude-code', LOGIN_BOX)).toBe(false);
+    expect(inputReadyFor('claude-code', LOGIN_BOX)).toBe(false);
+  });
+});

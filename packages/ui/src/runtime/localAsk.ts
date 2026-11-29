@@ -41,7 +41,7 @@ export function createLocalAskRunner(deps: LocalAskRunnerDeps): { run(cmd: Local
       deps.delivered(cmd.sessionId);
       return;
     }
-    deps.set(askAnswerFailed(deps.get(), cmd.sessionId, cmd.askId));
+    deps.set(askAnswerFailed(deps.get(), cmd.sessionId, cmd.askId, r.reason === 'code-rejected'));
     deps.failed(cmd.sessionId);
   }
   return {
