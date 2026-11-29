@@ -1175,6 +1175,47 @@ describe('snooze_until_done（受け入れ 6）', () => {
   });
 });
 
+describe('snooze_until_done は作業中か裏だけの会話にだけ付ける', () => {
+  const snoozedAt = (id: string) => (db.prepare('select snoozed_at from session_states where session_id = ?').get(id) as { snoozed_at: number | null } | undefined)?.snoozed_at ?? null;
+  const withLive = (entry: Partial<LiveSessionDto> | null, fn: () => void) => {
+    const saved = live.splice(0, live.length);
+    if (entry) live.push({ ...saved[0]!, ...entry });
+    try { fn(); } finally { live.splice(0, live.length, ...saved); }
+  };
+  const peerRun = (liveStatus: string | null, aside: string | null = null) => db.prepare("insert into runs (id, session_id, device_id, kind, tmux_name, launch_params, pid, started_at, ended_at, end_reason, heartbeat_at, updated_at, origin_device, live_status, live_aside) values ('rP', ?, 'other', 'start', 'hangar-rP', '{}', null, 1, null, null, ?, 1, 'other', ?, ?)").run(alphaId, Date.now(), liveStatus, aside);
+  it('busy（running）と裏だけ（aside）は付けられる', () => {
+    expect(call('snooze_until_done', { session_id: alphaId }).snoozed).toBe(true);
+    call('snooze_until_done', { session_id: alphaId, snoozed: false });
+    withLive({ aside: { shell: true, agents: 0 } }, () => expect(call('snooze_until_done', { session_id: alphaId }).snoozed).toBe(true));
+  });
+  it('idle、waiting、登録に居ない会話は断り、印を付けない', () => {
+    for (const e of [{ status: 'idle' as const }, { status: 'waiting' as const }, null]) {
+      withLive(e, () => expect(() => call('snooze_until_done', { session_id: alphaId })).toThrow(/作業中/));
+    }
+    expect(snoozedAt(alphaId)).toBeNull();
+  });
+  it('snoozed: false は段階によらず通り、印を消す', () => {
+    call('snooze_until_done', { session_id: alphaId });
+    withLive({ status: 'idle' }, () => expect(call('snooze_until_done', { session_id: alphaId, snoozed: false })).toEqual({ session_id: alphaId, snoozed: false }));
+    expect(snoozedAt(alphaId)).toBeNull();
+  });
+  it('別の PC の会話は、同期で届いたロックの live と aside で決める。読めなければ断る', () => {
+    withLive(null, () => {
+      peerRun('busy');
+      expect(call('snooze_until_done', { session_id: alphaId }).snoozed).toBe(true);
+      call('snooze_until_done', { session_id: alphaId, snoozed: false });
+      db.prepare("update runs set live_aside = ? where id = 'rP'").run(JSON.stringify({ shell: false, agents: 2 }));
+      expect(call('snooze_until_done', { session_id: alphaId }).snoozed).toBe(true);
+      call('snooze_until_done', { session_id: alphaId, snoozed: false });
+      for (const st of ['idle', 'waiting', null]) {
+        db.prepare("update runs set live_status = ?, live_aside = null where id = 'rP'").run(st);
+        expect(() => call('snooze_until_done', { session_id: alphaId })).toThrow(ToolError);
+      }
+      expect(snoozedAt(alphaId)).toBeNull();
+    });
+  });
+});
+
 describe('propose_session_status', () => {
   const scoped = () => ({ sessionId: alphaId });
   // 過去の時点は断るので、今を 2026-10-01 12:00（この PC の時刻）に止める。Date だけを偽り、タイマーは本物のままにする。

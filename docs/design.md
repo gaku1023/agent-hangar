@@ -4409,7 +4409,7 @@ Done・Paused は画面で戻せ、何も失われないので、承認のバナ
   worktree（claude の `--worktree` に渡す名前）と add_dirs（`--add-dir`）は Claude Code だけのもので、Codex と opencode に付けると `start` が `optionUnsupported` で断る（UI の新規ダイアログは確認を出さないので、断られるのは API と MCP だけである）。知らない agent と、設定で有効でない agent は、黙って Claude Code にせず、start の前に断る。opencode の model は provider/model の形で渡す。
   - account（Claude Code のときだけ）：省くと、呼んだセッション（セッション別 URL）がこの PC で最後に使ったアカウントを引き継ぐ。「別セッションを起動して」と頼んだ会話と同じ枠で続けるためで、ヘッダで選んでいるアカウントは最後に画面で選んだものにすぎない。ほかの PC の run は見ない（`RunAccounts.accountFor` と同じ）。共通の URL から呼ばれたとき、この PC で動かしたことが無いとき、そのアカウントが消えたときは、いま選んでいるアカウントにする。明示されたら名前か id で引き、知らないものは使える名前を添えて断る。opencode と Codex に渡されたら断る。結果には使ったアカウントの名前を添える。
 - `set_session_summary({ session_id?, title, one_liner, body, state, next_steps })`。
-- `snooze_until_done({ session_id?, snoozed? })`：会話を完了までスヌーズする（2026-11-30）。`session_id` を省くと呼んだ会話で、`propose_session_status` と同じくセッション別 URL からもほかの会話を指せる。`snoozed` を省くと true で、false ならすぐ解除する。印は同期の事実なので別の PC の会話にも付けられ、戻す判定はその会話を動かしている PC が行う（「未読に戻す、ピン留め、完了までスヌーズ、ミュート」の節）。同じ向きの呼び直しでは何も書かない。返り値は `{ session_id, snoozed }`。
+- `snooze_until_done({ session_id?, snoozed? })`：会話を完了までスヌーズする（2026-11-30）。`session_id` を省くと呼んだ会話で、`propose_session_status` と同じくセッション別 URL からもほかの会話を指せる。`snoozed` を省くと true で、false ならすぐ解除する。印は同期の事実なので別の PC の会話にも付けられ、戻す判定はその会話を動かしている PC が行う（「未読に戻す、ピン留め、完了までスヌーズ、ミュート」の節）。同じ向きの呼び直しでは何も書かない。`snoozed` が true のときは、会話が `running` か `aside` でなければ断る（休み、入力待ち、終了は戻らないため。手元は live、別の PC は同期で届いたロックの live と aside で読み、読めなければ断る）。false はいつでも通す。返り値は `{ session_id, snoozed }`。
 - `stop_session({ session_id })`：この PC で動いているそのセッションの run を、UI の停止（`DELETE /api/runs/:id`）と同じ `RunManager.kill` で止める。session_id から run を引く口は `ToolDeps.runs.aliveRun` である。
   動いていない会話と、ほかの PC で動く会話（その PC の名前を添える）、呼んだセッション自身（呼び出しの途中で自分が落ちるため）は、分かる文で断る。聞かずに使ってよい。
 - `resume_session({ session_id, account? })`：止まっている会話を、UI の再開（`POST /api/sessions/:id/resume`）と同じ `RunManager.resumeWith` で再開する。Claude Code、Codex、opencode のどれも通る（道筋は resumeWith の中で分かれる）。
@@ -6537,6 +6537,7 @@ MCP の `create_session` の `silent: true` で、ミュートした会話とし
 **完了までスヌーズ**（2026-11-30）は、会話をサイドバーから一旦外し、作業が全部終わったところで自動で戻す。会話は動き続ける。
 印は `session_states.snoozed_at`（版 75、事実の時刻は `snoozed_changed_at`）に置き、ミュートと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionSnoozed`、`POST /api/sessions/:id/snooze`、MCP の `snooze_until_done`）。
 メニューではピン留めの下に置き、押すたびに「完了までスヌーズ」と「スヌーズを解除する」が入れ替わる（試作の M1）。ミュートした会話にだけ「ミュートを解除する」を出す。スヌーズ中は「未読に戻す」を出さない。
+「完了までスヌーズ」は、ターンの段階が `running` か `aside` のときだけ出す（`presenters/sessionMenu.ts` の `snoozable`）。休み、入力待ち、登録に居ない、終了の会話は、移り変わりが起きず戻らないので、項目ごと出さない（「未読に戻す」を出さないのと同じ扱い）。段階は、この PC の live があればその `status` と `aside`、無ければほかの PC のロック（`remoteLiveOf` と `remoteAsideOf`、サイドバーの点と同じ読み方）で決める。黙った PC と未知は休みに読むので出さない。すでにスヌーズ中の会話には、段階によらず「スヌーズを解除する」を出す。
 スヌーズ中の会話の扱いはミュートと同じである。未読の数、OS の通知、スマホの通知を出さない（`live/unread.ts` の入口の守りは、ミュートかスヌーズかを 1 か所で見る）。notify_user の出し先は空にし、入力待ちと許可待ちの OS の通知（`sessions/stopNotices.ts`）も出さず、スマホの受信箱の素（`mobile/feed.ts`）では入力待ちを idle として載せる。スヌーズしたとき、残っていた未読は消す。
 サイドバーの「実行中」には載せない（`store.ts` の `tucked`）。外れるときは `collapseOut`、戻るときは `growIn` と、入力待ちになったときの 1 回の点滅（`--dur-wait-flash`）で、新しい動きは足さない。プロジェクトの会話の一覧、検索、get_transcript には残り、一覧の行の右端に三日月の印（試作の I1）を置く。読み上げと title は「スヌーズ中」。
 **戻る判定**は `live/snoozeWake.ts` の `SnoozeWake` が、登録が変わるたびに行う。ターンの段階（shared の `turnPhaseOf`）が `running` か `aside` から `idle` か `waiting` に移ったときに戻す。
@@ -6547,7 +6548,9 @@ MCP の `create_session` の `silent: true` で、ミュートした会話とし
   - `running` から移ったときは、印を消すだけにする。ターンの終わりの普段の +1（`live/notifyFallback.ts`）が、印の消えた後に積む。許可待ちへ移ったときは、普段も未読を積まないので積まない。
   - `aside` から移ったときは、普段の +1 は `aside` へ移った時点で済んでいて、印に止められて 0 だった。戻る判定が `NotifyFallback.giveNow` で 1 つ積む（未読の文と OS・スマホの出し分けは普段と同じ）。
   - 印を消すのが先でなければ、後ろの +1 が入口の守りで 0 になる。そのため `boot/runs.ts` は、戻る判定を保留（`UnreadHold`）と返答の終わりの数え（`NotifyFallback`）より前に呼ぶ。スヌーズ中に呼ばれた notify_user は保留へ渡らないので、返答の終わりの数えは「呼ばれた印」として数えない（`NotifyFallbackDeps.silenced`）。
-- 判定するのは、その会話を動かしている PC（ローカルに run があり、登録に居る会話）だけである。もう 1 台の PC は判定せず、消した印が同期で届く。run が居なくなった会話は戻さない。
+- 判定するのは、その会話を動かしている PC（ローカルに run があり、登録に居る会話）だけである。もう 1 台の PC は判定せず、消した印が同期で届く。
+- スヌーズ中に run が居なくなった会話（停止、異常終了）は、戻さずに印だけを消す（`setSessionSnoozed(false)`、同期の事実として）。未読は付けない。居なくなったと見るのは、この PC の登録で見ていた会話だけである。
+- 起動直後の掃除（`SnoozeWake.sweepStale`）：サーバが落ちている間に終わった会話のために、最初の登録の読み込みの後に 1 回だけ、この PC が最後に動かした会話（runs の最後の 1 件がこの PC のもの）のうち、登録に居ないスヌーズ中のものの印を消す。ほかの PC の会話は消さない。登録の一覧が埋まる前に誤って消さないよう、最初の `check` からだけ行う（`boot/runs.ts` は、一覧が変わらないまま来ない場合に備えて 15 秒後にも 1 回 `check` を呼ぶ。掃除済みなら何もしない）。
 - スヌーズは MCP の `snooze_until_done`（`session_id` を省くと呼んだ会話、`snoozed` を省くと true）でも付けられる。別の PC の会話にも、同期の事実として印を付けられる。
 
 **同じ設定で新しいセッション…**は、`GET /api/sessions/:id/launch-settings`（`runs/launchSettings.ts`）で元の設定を読み、種（`NewSessionSeed.settings`）を入れた新規ダイアログを開く。押しただけでは起動せず、会話の中身も引き継がない（見出しの「この会話の続きから」を選んだときだけ、元の会話から分岐する。「再開とフォーク」の節）。

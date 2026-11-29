@@ -130,6 +130,7 @@ export const mcpKeys = {
   'mcp.tool.proposeSessionStatus': [],
   'mcp.tool.snoozeUntilDone': [],
   'mcp.snooze.snoozedParam': [],
+  'mcp.snooze.notWorking': [],
   'mcp.tool.getUsage': [],
   'mcp.tool.openInHangar': [],
   'mcp.tool.stopSession': [],

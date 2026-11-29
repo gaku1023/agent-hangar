@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isAgentKind, isNotifyKind, isQuietStatus, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
+import { isAgentKind, isNotifyKind, isQuietStatus, remoteAsideOf, remoteLiveOf, turnPhaseOf, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
 import { listArtifacts } from '../artifacts/queries.ts';
 import { PRIMARY_ACCOUNT_ID, type Account, type AccountStore } from '../config/accounts.ts';
 import type { Db } from '../db/open.ts';
@@ -883,12 +883,22 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
  * 完了までスヌーズする（2026-11-30）。propose_session_status と同じく、セッション別 URL からもほかの会話を指せる。
  * 印は同期の事実なので、別の PC で動く会話にも付けられる。戻す判定は、その会話を動かしている PC だけが行う（live/snoozeWake.ts）。
  * 押し直しでは何も書かない。snoozed を省くと true、false ですぐ解除する。
+ * 付けるのは、ターンの段階が running か aside の会話だけ（休み、入力待ち、終了は戻らないので断る）。手元は live、別の PC は同期で届いたロックの live と aside で読む。
  */
 export function snoozeUntilDoneTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
   const id = str(args.session_id) ?? sessionIdOf(ctx, args);
   requireSession(deps, id);
   if (args.snoozed !== undefined && typeof args.snoozed !== 'boolean') throw new ToolError(msg('common.field.mustBeBoolean', { field: 'snoozed' }));
   const snoozed = args.snoozed !== false;
+  // 休み、入力待ち、終了した会話は、作業中（running か aside）からの移り変わりが起きず戻らない。付けるときだけ断る。解除はいつでも通す。
+  if (snoozed) {
+    const s = getSession(deps.db, deps.live(), id, { deviceId: deps.deviceId });
+    const phase = !s ? 'none'
+      : s.live !== null ? turnPhaseOf({ status: s.live, aside: s.liveAside })
+      : s.lock ? turnPhaseOf({ status: remoteLiveOf(s.lock), aside: remoteAsideOf(s.lock) })
+      : 'none';
+    if (phase !== 'running' && phase !== 'aside') throw new ToolError(msg('mcp.snooze.notWorking'));
+  }
   setSessionSnoozed(deps.db, deps.deviceId, id, snoozed, now);
   return { session_id: id, snoozed };
 }
