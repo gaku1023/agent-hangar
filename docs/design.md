@@ -11625,7 +11625,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   出来事（`[hangar]`）は、その PC の会話の分だけを送り込む。2 台とも統括が動いているとき、同じ待ちに 2 つの統括が反応しないためである。別の PC の会話は、利用者に頼まれて統括がツールを呼んだときだけ扱う。
   `list_pending_asks` は、ほかの PC で入力待ちの会話（ロックの `live` が waiting で黙っていない PC。使用制限のリセット待ちは除く）を、待ちに入った新しい順に 6 件まで、peer chat の見る側（`PeerChatViewer.open`、見る人の ID は `orchestrator`）で元の PC から読み、答えていない確認を `device`（その PC の名前）付きで足す（`orchestrator/peerAsks.ts`）。読み終えたらすぐ見る人を外す。つながらない PC の許可待ちは `unanswerable.reason` が `peer-unreachable` の行で載せ、許可待ちでない入力待ちは載せない。
   `answer_ask` は、`device` の付いた確認を peer chat の `answer` の op で元の PC へ運ぶ。`by: 'policy'` は断る（方針で押すのは確認が出た PC の統括だけ）。`by: 'user'` は手元と同じく利用者のターンだけである。元の PC の断りは `refused-by-setting`（その PC の `peerChatAcceptFromPeers` が切）と `peer-unreachable`（つながらない。答えが返らなかったときは `sent: true`）に読み替える。
-  `send_to_session` は、統括のセッション別 URL からに限り、ほかの PC で動いている会話（ロックがある）へ peer chat の `send` の op で送る（`mcp/peerSessionTools.ts`）。起動元は問わない。`submit: false` と許可待ちの会話は断る。作業中なら元の PC が保留し、ターンの終わりに渡す（返り値の `queued`）。
+  `send_to_session` は、統括のセッション別 URL からに限り、ほかの PC で動いている会話（ロックがある）へ peer chat の `send` の op で送る（`mcp/peerSessionTools.ts`）。起動元は問わない。`submit: false` は断る。元の PC は文をいつも保留に入れ、作業中と確認の待ちの間は渡さずに待つので、許可待ちでも断らない（同期したロックは遅れるので、答えた直後の送信を断ってしまったため。2026-11-30 の実物）。
   `stop_session` は、統括に限り、サイドバーのメニューの停止と同じ道（`peer/screenStop.ts`）でその PC へ停止を頼む。
   `read_session_screen` と `wait_for_session` は、別の PC の会話を今までどおり断る。
 - **方針：** 設定の `permissionPolicy`（`{ text, autoTools, updatedAt }`、この PC だけで同期しない）。

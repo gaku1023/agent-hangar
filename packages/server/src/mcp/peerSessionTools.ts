@@ -9,7 +9,7 @@ import { ToolError, type ToolContext, type ToolDeps } from './tools.ts';
  * 統括が、同期している別の PC で動いている会話に send_to_session と stop_session を効かせる道（docs/design.md「統括」の別の PC の会話）。
  * 統括は PC ごとに 1 つで、両方の PC を開いておけば、どちらの統括からでも両方の会話を操作できる。閉じている PC の会話は操作できない。
  *
- * - send は peer chat の send の op（画面からほかの PC の会話に送るのと同じ道）。元の PC の設定 peerChatAcceptFromPeers に従い、作業中なら保留され、ターンの終わりに渡される。
+ * - send は peer chat の send の op（画面からほかの PC の会話に送るのと同じ道）。元の PC の設定 peerChatAcceptFromPeers に従い、作業中と確認の待ちの間は元の PC が保留し、止まったら渡す。
  * - stop はサイドバーのメニューの停止と同じ道（peer/screenStop.ts）。
  * 統括のセッション別 URL からだけ通す。ほかの会話は、今までどおり自分が起動した別の PC の会話だけを操作できる（mcp/peerTools.ts の remoteSpawnOf）。
  */
@@ -26,8 +26,8 @@ export async function peerSendTool(deps: ToolDeps, sessionId: string, lock: Sess
   const viewer = deps.peerViewer;
   if (!viewer) throw new ToolError(msg('mcp.screen.otherDevice', { device: lock.deviceName }));
   if (!submit) throw new ToolError(msg('mcp.peerSession.submitRequired'));
-  // 許可の確認か質問で待っている会話に送ると、文が確認の答えになる。手元の会話と同じく answer_ask で答えさせる。
-  if (!lock.stale && lock.live === 'waiting' && lock.reason === 'permission') throw new ToolError(msg('mcp.sendToSession.askOpen'));
+  // 確認が出ている間は、元の PC の保留（peer/chat/queue.ts）が渡さずに待つので、文が確認の答えになることはない。
+  // 同期したロックで断ると、答えた直後のロックの遅れで断ってしまう（2026-11-30 の実物で 2 回続けて断った）。なので断らずに送る。
   let r;
   try {
     r = await viewer.op(sessionId, { t: 'send', text });
@@ -39,7 +39,8 @@ export async function peerSendTool(deps: ToolDeps, sessionId: string, lock: Sess
     if (r.reason === 'offline' || r.reason === 'unreachable' || r.reason === 'no-link') throw new ToolError(msg('mcp.device.offline', { device: lock.deviceName }));
     throw new ToolError(msg('mcp.peerSession.sendFailed', { device: lock.deviceName, reason: r.reason }));
   }
-  return { session_id: sessionId, device: lock.deviceName, sent_chars: text.length, submitted: true, ...(r.queueId ? { queued: true } : {}) };
+  // 元の PC は文をいつも保留に入れ、ターンが止まって入力欄が空になったら渡す。返り値で「保留した」とは言わない（作業中と誤読される）。
+  return { session_id: sessionId, device: lock.deviceName, sent_chars: text.length, submitted: true };
 }
 
 export async function peerStopTool(deps: ToolDeps, sessionId: string, lock: SessionLockDto) {
