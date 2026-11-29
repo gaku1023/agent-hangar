@@ -26,8 +26,10 @@ export type SessionMenuProps = { id: string; name: string; status: SessionStatus
   pane?: PaneId | null;
   /** ピン留めしているか。真なら「ピン留めを外す」を出す。 */
   pinned?: boolean;
-  /** ミュートしているか（静かな会話）。真なら「ミュートを解除する」を出し、「未読に戻す」は出さない。 */
+  /** ミュートしているか（静かな会話）。真なら「ミュートを解除する」を出し、「未読に戻す」は出さない。ミュートする項目は出さない（スヌーズに替えた）。 */
   muted?: boolean;
+  /** 完了までスヌーズしているか。真なら「スヌーズを解除する」を出し、「未読に戻す」は出さない。 */
+  snoozed?: boolean;
   /** 「未読に戻す」を出さない。すでに未読か、未読の数を出さない設定のとき（戻しても何も見えない）。 */
   hideMarkUnread?: boolean };
 
@@ -80,8 +82,9 @@ export function presentSessionMenu(store: Store, s: SessionDto, t: Translate): S
     spawned: s.spawnedBy != null && store.sessions[s.spawnedBy] !== undefined,
     pinned: (s.pinnedAt ?? null) !== null,
     muted: (s.mutedAt ?? null) !== null,
+    snoozed: (s.snoozedAt ?? null) !== null,
     // ミュートした会話は未読を積まないので、戻しても丸が出ない。
-    hideMarkUnread: !unreadBadgeOn(store) || (s.unread?.count ?? 0) > 0 || (s.mutedAt ?? null) !== null,
+    hideMarkUnread: !unreadBadgeOn(store) || (s.unread?.count ?? 0) > 0 || (s.mutedAt ?? null) !== null || (s.snoozedAt ?? null) !== null,
   };
 }
 
@@ -114,10 +117,12 @@ export function sessionMenuEntries(t: Translate, m: SessionMenuProps): SessionMe
     m.pinned
       ? { key: 'pin', label: t('row.menu.unpin'), icon: 'unpin', disabled: null, send: { type: 'session.pin', id: m.id, pinned: false } }
       : { key: 'pin', label: t('row.menu.pin'), icon: 'pin', disabled: null, send: { type: 'session.pin', id: m.id, pinned: true } },
-    // ミュート（静かな会話、試作の M1）。ピン留めと同じく、押すたびに語と向きが入れ替わる。
-    m.muted
-      ? { key: 'mute', label: t('row.menu.unmute'), icon: 'bell', disabled: null, send: { type: 'session.mute', id: m.id, muted: false } }
-      : { key: 'mute', label: t('row.menu.mute'), icon: 'bellOff', disabled: null, send: { type: 'session.mute', id: m.id, muted: true } },
+    // 完了までスヌーズ。ピン留めと同じく、押すたびに語と向きが入れ替わる。
+    m.snoozed
+      ? { key: 'snooze', label: t('row.menu.unsnooze'), icon: 'moon', disabled: null, send: { type: 'session.snooze', id: m.id, snoozed: false } }
+      : { key: 'snooze', label: t('row.menu.snooze'), icon: 'moon', disabled: null, send: { type: 'session.snooze', id: m.id, snoozed: true } },
+    // ミュートは新しくは付けない。すでにミュートしている会話にだけ、解除を残す。
+    ...(m.muted ? [{ key: 'mute', label: t('row.menu.unmute'), icon: 'bell', disabled: null, send: { type: 'session.mute', id: m.id, muted: false } }] satisfies SessionMenuEntry[] : []),
     { key: 'duplicate', label: t('row.menu.duplicate'), icon: 'duplicate', disabled: null, send: { type: 'session.duplicate', id: m.id } },
   ] satisfies SessionMenuEntry[]).map((e, i): SessionMenuEntry => (i === 0 ? { ...e, separatorBefore: true } : e));
   return [

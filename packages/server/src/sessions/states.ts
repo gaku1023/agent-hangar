@@ -41,6 +41,8 @@ type StateRow = {
   pinned_at: number | null;
   /** ミュートした時刻（版 67）。null ならミュートしていない。状態の書き込みでは触らない（setSessionMuted）。 */
   muted_at: number | null;
+  /** 完了までスヌーズした時刻（版 75）。null ならスヌーズしていない。状態の書き込みでは触らない（setSessionSnoozed）。 */
+  snoozed_at: number | null;
   updated_at: number; deleted_at: number | null; origin_device: string;
 };
 /** DTO に写すのに要る列。db/queries.ts の左結合の行も、この形に詰め直して渡す。 */
@@ -199,6 +201,29 @@ export function setSessionMuted(db: Db, deviceId: string, sessionId: string, mut
 export function isSessionMuted(db: Db, sessionId: string): boolean {
   const r = db.prepare('select muted_at from session_states where session_id = ? and deleted_at is null').get(sessionId) as { muted_at: number | null } | undefined;
   return (r?.muted_at ?? null) !== null;
+}
+
+/**
+ * 完了までスヌーズ（2026-11-30）を書く。スヌーズ中の会話は、ミュートと同じく未読・OS・スマホの知らせを出さず（live/unread.ts の入口の守り）、サイドバーに載らない。
+ * ミュートとの違いは戻ることである。ターンが本体の作業中か裏だけから、入力待ちか休みに移ったとき、live/snoozeWake.ts が印を消して未読を 1 つ積む。
+ * 押し直しでは書かない。スヌーズしたら残っていた未読を消す（setSessionMuted と同じ理由）。行の updated_at の決め方もミュートと同じ。
+ */
+export function setSessionSnoozed(db: Db, deviceId: string, sessionId: string, snoozed: boolean, now = Date.now()): void {
+  const cur = db.prepare('select snoozed_at, updated_at from session_states where session_id = ?').get(sessionId) as Pick<StateRow, 'updated_at' | 'snoozed_at'> | undefined;
+  if ((cur?.snoozed_at ?? null) !== null === snoozed) return;
+  write(db, deviceId, sessionId, { snoozed_at: snoozed ? now : null }, Math.max(now, (cur?.updated_at ?? 0) + 1));
+  if (snoozed) markSeen(db, sessionId);
+}
+
+/** スヌーズ中の会話か。行が無ければ false。 */
+export function isSessionSnoozed(db: Db, sessionId: string): boolean {
+  const r = db.prepare('select snoozed_at from session_states where session_id = ? and deleted_at is null').get(sessionId) as { snoozed_at: number | null } | undefined;
+  return (r?.snoozed_at ?? null) !== null;
+}
+
+/** 知らせを出さない会話か。ミュートかスヌーズのどちらか。 */
+export function isSessionSilenced(db: Db, sessionId: string): boolean {
+  return isSessionMuted(db, sessionId) || isSessionSnoozed(db, sessionId);
 }
 
 export function setSessionTrashed(db: Db, deviceId: string, sessionId: string, at: number | null, now = Date.now()): void {

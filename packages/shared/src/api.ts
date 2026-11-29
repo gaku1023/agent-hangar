@@ -160,6 +160,8 @@ export type SessionDto = { id: string; provider: AgentKind; providerSessionId: s
   pinnedAt: number | null;
   /** ミュートした時刻（session_states.muted_at、同期する）。ミュートした会話は未読・OS・スマホの知らせを出さず、サイドバーに載らない。していなければ null。 */
   mutedAt: number | null;
+  /** 完了までスヌーズした時刻（session_states.snoozed_at、同期する）。スヌーズ中の会話は、ミュートと同じく未読・OS・スマホの知らせを出さず、サイドバーに載らない。作業が全部終わったターンの終わりで印が消え、未読が 1 つ付く。していなければ null。 */
+  snoozedAt: number | null;
   /**
    * MCP の create_session で起動した会話の起動元のセッション id（この PC のローカルの表 session_spawns）。
    * 引き継ぎ（handoff）で起動した会話と、画面や共通の URL から起動した会話は null。他の PC では null である。

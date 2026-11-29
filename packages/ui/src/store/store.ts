@@ -686,6 +686,8 @@ export function outsideOpenOf(store: Store, session: SessionDto): 'attach' | 'ad
 function tucked(s: SessionDto): boolean {
   // ミュートした会話（静かな会話）は、動いていても入力待ちでもサイドバーに載せない（2026-11-21）。
   if ((s.mutedAt ?? null) !== null) return true;
+  // 完了までスヌーズした会話も、同じく載せない。戻ったら（snoozedAt が null になったら）また載る。
+  if ((s.snoozedAt ?? null) !== null) return true;
   if (s.state?.status !== 'paused' || (s.unread?.count ?? 0) > 0) return false;
   const live = quietLive(liveWithLimit(s.live, s.limit), s.state.status, s.woke);
   return live !== 'busy' && live !== 'waiting';
@@ -715,7 +717,7 @@ const interruptedMemo = new WeakMap<Record<string, SessionDto>, string[]>();
 export function interruptedSessionIds(store: Store): string[] {
   let v = interruptedMemo.get(store.sessions);
   if (v === undefined) {
-    v = Object.values(store.sessions).filter((s) => s.interrupted !== null && s.live === null && (s.lock ?? null) === null && !s.state?.status && (s.mutedAt ?? null) === null && !isOrchestratorSession(s))
+    v = Object.values(store.sessions).filter((s) => s.interrupted !== null && s.live === null && (s.lock ?? null) === null && !s.state?.status && (s.mutedAt ?? null) === null && (s.snoozedAt ?? null) === null && !isOrchestratorSession(s))
       .sort((a, b) => (a.startedAt ?? Number.POSITIVE_INFINITY) - (b.startedAt ?? Number.POSITIVE_INFINITY) || a.id.localeCompare(b.id)).map((s) => s.id);
     interruptedMemo.set(store.sessions, v);
   }
@@ -730,7 +732,7 @@ export function interruptedSessionIds(store: Store): string[] {
  */
 export function awaitsAnswer(s: SessionDto): boolean {
   // ミュートした会話は答えを待っていても知らせない。
-  if ((s.mutedAt ?? null) !== null) return false;
+  if ((s.mutedAt ?? null) !== null || (s.snoozedAt ?? null) !== null) return false;
   return liveFilterOf(quietLive(liveWithLimit(s.live, s.limit), s.state?.status, s.woke), false) === 'waiting';
 }
 
@@ -739,7 +741,7 @@ export function awaitsAnswer(s: SessionDto): boolean {
  * Home の要対応と、ホームの項目の数が使う。OS の通知と Dock のバッジは、動いている PC が出すので、awaitsAnswer（この PC の live）のままにする。
  */
 export function awaitsAnswerAnywhere(s: SessionDto): boolean {
-  if ((s.mutedAt ?? null) !== null) return false;
+  if ((s.mutedAt ?? null) !== null || (s.snoozedAt ?? null) !== null) return false;
   return liveFilterOf(quietLive(liveWithLimit(countedLive(s), s.limit), s.state?.status, s.woke), false) === 'waiting';
 }
 

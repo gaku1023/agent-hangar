@@ -774,7 +774,7 @@ describe('MCP tools', () => {
     expect(call('open_in_hangar', { project_id: 'p1' })).toEqual({ url: 'http://127.0.0.1:4177/#/project/p1', deep_link: 'hangar://project/p1' });
     expect(call('open_in_hangar', {}, { sessionId: alphaId }).url).toContain(alphaId);
     expect(() => call('nope')).toThrow(ToolError);
-    expect(TOOL_NAMES).toHaveLength(32);
+    expect(TOOL_NAMES).toHaveLength(33);
   });
   it('set_turn_intent は意図を積み、最新を返せるようにする', () => {
     const r = call('set_turn_intent', { text: '  抜けたあと、答え終えた会話だけ止める  ' }, { sessionId: alphaId });
@@ -1154,6 +1154,24 @@ describe('セッション別 URL は、書くツールの session_id を自分�
   it('open_in_hangar は別のプロジェクトのリンクも返す', () => {
     expect(call('open_in_hangar', { project_id: 'p2' }, scoped()).url).toContain('p2');
     expect(call('open_in_hangar', { project_id: 'p1' }, scoped()).url).toContain('p1');
+  });
+});
+
+describe('snooze_until_done（受け入れ 6）', () => {
+  const scoped = () => ({ sessionId: alphaId });
+  const snoozedAt = (id: string) => (db.prepare('select snoozed_at from session_states where session_id = ?').get(id) as { snoozed_at: number | null } | undefined)?.snoozed_at ?? null;
+  it('session_id を省くと呼んだ会話に印を付け、snoozed: false で消す', () => {
+    expect(call('snooze_until_done', {}, scoped())).toEqual({ session_id: alphaId, snoozed: true });
+    expect(snoozedAt(alphaId)).not.toBeNull();
+    expect(call('snooze_until_done', { snoozed: false }, scoped())).toEqual({ session_id: alphaId, snoozed: false });
+    expect(snoozedAt(alphaId)).toBeNull();
+  });
+  it('共通の URL では session_id が要る。真偽でない snoozed と知らない会話は断る', () => {
+    expect(() => call('snooze_until_done', {})).toThrow(ToolError);
+    expect(() => call('snooze_until_done', { session_id: 'nope' })).toThrow(ToolError);
+    expect(() => call('snooze_until_done', { session_id: alphaId, snoozed: 'yes' })).toThrow(ToolError);
+    expect(call('snooze_until_done', { session_id: alphaId })).toEqual({ session_id: alphaId, snoozed: true });
+    expect(snoozedAt(alphaId)).not.toBeNull();
   });
 });
 

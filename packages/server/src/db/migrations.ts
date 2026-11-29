@@ -1188,6 +1188,16 @@ alter table session_states add column muted_changed_at integer;
 `;
 
 /**
+ * 版 75。session_states にスヌーズの時刻（snoozed_at）と、その事実の時刻（snoozed_changed_at）を足す（2026-11-30、完了までスヌーズ）。
+ * スヌーズは利用者が決める会話の属性で、ミュートと同じく 2 台の PC で同期するので、同じ行に置く。null はスヌーズしていないこと。
+ * 列を足すだけなので、クラウド（Worker）にマイグレーションは要らない。
+ */
+const V75_SESSION_SNOOZED_SQL = `
+alter table session_states add column snoozed_at integer;
+alter table session_states add column snoozed_changed_at integer;
+`;
+
+/**
  * 版 71。別の PC への起動の承認待ちの表（版 52）を外す。
  * 別のプロジェクトやクイックセッションへの起動も承認を挟まず頼みとして通すので、承認待ちの行は作らなくなった（2026-11-21）。
  * ローカルだけの表で同期しないので、クラウド（Worker）のマイグレーションは要らない。
@@ -1324,4 +1334,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 72, sql: V72_SESSION_CONTEXT_SQL },
   { version: 73, sql: V73_REMOTE_SHELL_SQL },
   { version: 74, sql: V74_ACCOUNT_USAGE_SQL },
+  { version: 75, sql: V75_SESSION_SNOOZED_SQL },
 ];
