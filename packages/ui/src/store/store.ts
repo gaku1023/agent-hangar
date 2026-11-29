@@ -705,6 +705,23 @@ export function liveSessionIds(store: Store): string[] {
     .map((s) => s.id);
 }
 
+const interruptedMemo = new WeakMap<Record<string, SessionDto>, string[]>();
+
+/**
+ * サイドバーに残す、中断した会話の id（PC の再起動や tmux の停止で落ち、まだ再開もステータスも付けていないもの）。
+ * 実行中の会話の並びとは別に返す（liveSessionIds は変えない）。サイドバーの行だけがこれを足して読む。
+ * 実行中、ほかの PC のロック、ステータス（Done、Paused、Archived）、静かな会話、統括の会話は含めない。
+ */
+export function interruptedSessionIds(store: Store): string[] {
+  let v = interruptedMemo.get(store.sessions);
+  if (v === undefined) {
+    v = Object.values(store.sessions).filter((s) => s.interrupted !== null && s.live === null && (s.lock ?? null) === null && !s.state?.status && (s.mutedAt ?? null) === null && !isOrchestratorSession(s))
+      .sort((a, b) => (a.startedAt ?? Number.POSITIVE_INFINITY) - (b.startedAt ?? Number.POSITIVE_INFINITY) || a.id.localeCompare(b.id)).map((s) => s.id);
+    interruptedMemo.set(store.sessions, v);
+  }
+  return v.filter((id) => !runningSessionIds(store).has(id));
+}
+
 /**
  * 答えを待っているとして知らせるセッションか。
  * 数え方は liveFilterOfSession と同じ（shared の quietLive を通した liveFilterOf）。

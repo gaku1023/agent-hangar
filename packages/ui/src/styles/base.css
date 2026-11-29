@@ -224,6 +224,11 @@ a:hover { text-decoration: underline; }
 .side-live-row:active { cursor: grabbing; }
 .side-live-row[aria-current='page'] { background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 40, 90, 0.1); }
 .side-live-row > .dot { flex: none; }
+/* 中断した会話は元の席に残す。点は白抜き、名前は薄く、右に「中断」。実行中から変わる瞬間は、行を動かさず色だけを --dur-state で移す。 */
+.side-live-row .side-live-name { transition: color var(--dur-state) var(--ease-state); }
+.side-live-row[data-interrupted='true'] .dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ended); }
+.side-live-row[data-interrupted='true'] .side-live-name { color: var(--ink-3); }
+.side-live-cut { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 .side-live-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 名前の右端のエージェントのアイコン。一覧の行と同じ幅の枠に置く。 */
 .side-live-agent { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 14px; }
@@ -276,7 +281,7 @@ a:hover { text-decoration: underline; }
 .side-live-fold > svg { width: 12px; height: 12px; transition: rotate var(--dur-fast) var(--ease-out); }
 .side-live-fold[aria-expanded='true'] > svg { rotate: 90deg; }
 .side-live-fold:hover { color: var(--ink); }
-.side-live-seat > .dot { transition: background var(--dur) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+.side-live-seat > .dot { transition: background var(--dur-state) var(--ease-state), box-shadow var(--dur-state) var(--ease-state), opacity var(--dur-fast) var(--ease-out); }
 .side-live-row:hover .side-live-fold, .side-live-row:focus-within .side-live-fold { opacity: 1; pointer-events: auto; }
 /* 丸を隠すのは開閉の印を持つ位置だけ。子の無い行は、乗せても丸のままにする。 */
 .side-live-row:hover .side-live-seat[data-fold='true'] > .dot, .side-live-row:focus-within .side-live-seat[data-fold='true'] > .dot { opacity: 0; }

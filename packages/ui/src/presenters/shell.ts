@@ -4,9 +4,10 @@ import { agentIconsOn, agentOfSession } from './agentIcon.ts';
 import { presentSessionMenu, type SessionMenuProps } from './sessionMenu.ts';
 import { type AgentIconKind, type AgentUsageDto, type IndexProgressDto, type LiveStatus, type Route, type SessionDto, type SessionLockDto, type StopReason, type SyncStateKind, type SyncStatusDto, type Translate, type UsageDto, liveWithLimit, quietLive, resetAtText, stopReasonOf, usageAt } from '@agent-hangar/shared';
 import type { State } from '../mediator/types.ts';
-import { accountList, accountOfSession, currentAccount, hotSessions, isOrchestratorSession, liveSessionIds, remoteLockOf, runningSessionIds, sidebarOtherPcsOn, remoteAsideOf, remoteLiveOf, remoteReasonOf, shownReason, unreadOf, unreadSessionIds, waitingAnywhereIds, type Store } from '../store/store.ts';
+import { accountList, accountOfSession, currentAccount, hotSessions, isOrchestratorSession, interruptedSessionIds, liveSessionIds, remoteLockOf, runningSessionIds, sidebarOtherPcsOn, remoteAsideOf, remoteLiveOf, remoteReasonOf, shownReason, unreadOf, unreadSessionIds, waitingAnywhereIds, type Store } from '../store/store.ts';
 import { codexAccountIdOfSession, presentAccounts, presentAgentUsage, presentCodexAccounts, type AccountGauge, type AccountView, type AgentUsageView } from './accounts.ts';
 import { durationLabel, indexProgressLabel, relativeTime, resetsLabel } from './format.ts';
+import { interruptMark } from './interrupted.ts';
 import { translatorOf, storeLanguage } from './i18n.ts';
 import { presentOverlap } from './overlap.ts';
 import { descendantsEnd, nestOrder, spawnFoldKey, spawnParentOf, type NestDot } from './spawnTree.ts';
@@ -111,6 +112,8 @@ export type SideLiveRow = {
   rep?: string;
   /** この行が、別の PC で動く子（呼び出し元の下に入れ子になる）のとき、その PC の名前のラベル（案 3A）。ended は結び付きが終わったこと（線を破線にして灰色にする）。同じ PC の子と、他の PC から見た子は持たない。 */
   peer?: { name: string; ended: boolean };
+  /** 中断した会話（PC の再起動や tmux の停止で落ちたもの）の行。点は白抜き、名前は薄く、右に「中断」を出す。実行中の行は持たない。 */
+  interrupted?: { label: string; title: string };
   /** 今の context の量。状態の点のまわりの輪になる。量の無い行は持たない。 */
   ctx?: ContextGauge;
   /** 子を持つ行だけが持つ。open は子の列を開いているか、dots は子孫ごとの状態の丸（折りたたんだときに名前の右へ並べる）。 */
@@ -255,6 +258,9 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   const otherPcs = sidebarOtherPcsOn(store);
   const localRuns = runningSessionIds(store);
   const live = liveSessionIds(store).filter((id) => !pinnedSet.has(id) && (otherPcs || remoteLockOf(store.sessions[id]!, localRuns) === null));
+  // 中断した会話は、動いていなくてもグループの元の席に残す（覚えた席が無ければ、そのグループの末尾）。
+  const cutIds = new Set(interruptedSessionIds(store).filter((id) => !pinnedSet.has(id)));
+  live.push(...cutIds);
   const here = new Set([...live, ...pinned]);
   // 別の PC で動かしている子は、この PC の run も live も持たない。親がここで動いている間だけ、親の下に出す。
   // 子の動きは分からないので動きの印は持たせず、PC のラベルで示す。結び付きが終わった子も、切り離していなければ出す。
@@ -288,7 +294,7 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
     // 停止の確認（stop.working）は本当の動きで決める。答えを待つ会話は、止めると問いが消える。
     const shown = quietLive(liveWithLimit(s.live, s.limit), s.state?.status, s.woke);
     const reason = shownReason(s, shown);
-    return { id, name: s.name ?? t('common.label.noName'), live: shown, aside: aside !== null, reason, ...waitedOf(sideWaited(t, s, shown, reason, now)), current: id === current, menu: presentSessionMenu(store, s, t), unread: unreadOf(store, id)?.count ?? 0, ...(wokenFresh(state, id, now) ? { wake: true as const } : {}), overlap: presentOverlap(store, id, now)?.sidebarTitle ?? null, ...(icons ? { agent: agentOfSession(store, s) } : {}), ...peerInOf(store, id, t), ...(s.spawnPeer?.child ? { peer: { name: s.spawnPeer.child, ended: s.spawnPeer.closed } } : {}), ...ctxOf(store, s) };
+    return { id, name: s.name ?? t('common.label.noName'), live: shown, aside: aside !== null, reason, ...waitedOf(sideWaited(t, s, shown, reason, now)), current: id === current, menu: presentSessionMenu(store, s, t), unread: unreadOf(store, id)?.count ?? 0, ...(s.interrupted && cutIds.has(id) ? { interrupted: interruptMark(t, s.interrupted, now) } : {}), ...(wokenFresh(state, id, now) ? { wake: true as const } : {}), overlap: presentOverlap(store, id, now)?.sidebarTitle ?? null, ...(icons ? { agent: agentOfSession(store, s) } : {}), ...peerInOf(store, id, t), ...(s.spawnPeer?.child ? { peer: { name: s.spawnPeer.child, ended: s.spawnPeer.closed } } : {}), ...ctxOf(store, s) };
   };
   const folded = new Set(state.sidebarFolded);
   // 子が動いている起動元は、止まっていても薄い行として出す（子の列の根に要る）。起動元の連なりを上までたどる。
@@ -342,7 +348,7 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   }).map((g, i) => ({ g, i, at: firstSeat(g.key) })).sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.g);
   const rows = groups.flatMap((g) => g.rows);
   const alive = rows.filter((r) => !r.dim);
-  return { count: alive.length, ids: alive.map((r) => r.id), rows, groups, pins: pinned.map(rowOf) };
+  return { count: alive.filter((r) => !r.interrupted).length, ids: alive.map((r) => r.id), rows, groups, pins: pinned.map(rowOf) };
 }
 
 /** サイドバーの行の右端の語。入力待ちと許可待ちは待った時間、使用制限はリセットの時刻、リセット済みはその語。 */

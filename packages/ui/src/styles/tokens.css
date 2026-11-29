@@ -109,9 +109,12 @@
   --dur-exit: 250ms;
   /* チップの入れ替え（新しいセッションのエージェントの切り替え、M1）。消えるチップが薄れる長さと、新しいチップを 1 つずつずらす間。 */
   --dur-swap: 150ms;
+  /* 状態の変化（実行中から中断へ、点の白抜きと名前の薄さ）。行は動かさず、色だけが移る。 */
+  --dur-state: 240ms;
   --stagger: 30ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-state: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* 現れるときの縦の移動と、晴れていくぼかし。 */
   --rise: 6px;
   --blur-in: 6px;
@@ -124,5 +127,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur-fast: 0ms; --dur: 0ms; --dur-exit: 0ms; --dur-swap: 0ms; --dur-reveal: 0ms; --dur-veil: 0ms; --stagger: 0ms; --rise: 0px; --blur-in: 0px; }
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-exit: 0ms; --dur-swap: 0ms; --dur-state: 0ms; --dur-reveal: 0ms; --dur-veil: 0ms; --stagger: 0ms; --rise: 0px; --blur-in: 0px; }
 }
