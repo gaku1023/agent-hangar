@@ -1,7 +1,8 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { Context, Hono } from 'hono';
-import { liveFilterOf, liveWithLimit, quietLive, splitFtsTokens, type PromoteResultDto, type SearchParamsDto, type SessionStateDto, type SessionStatus, type WakeOn } from '@agent-hangar/shared';
+import { liveFilterOf, liveWithLimit, quietLive, splitFtsTokens, type PromoteResultDto, type SearchParamsDto, type SessionStateDto, type SessionStatus, type WakeOn, type LocalPathDto } from '@agent-hangar/shared';
 import { touchRow } from '../../db/notify.ts';
 import { countHeadless, getProject, isHeadlessSql, listSessions } from '../../db/queries.ts';
 import { EDIT_TOOLS } from '../../indexer/write.ts';
@@ -20,6 +21,7 @@ import { launchSettingsOf } from '../../runs/launchSettings.ts';
 import { parkedSessionIds } from '../../sessions/park.ts';
 import { stopReasonsOf } from '../../sessions/stopReasons.ts';
 import { changedFilesOf } from '../../sessions/files.ts';
+import { expandLocalPath, LOCAL_PATH_LEN_MAX, LOCAL_PATHS_MAX, resolveLocalPath } from '../../sessions/localPaths.ts';
 import { DeleteError } from '../../sessions/trash.ts';
 import { confirmSessionState, getSessionState, rejectSessionState, setSessionMuted, setSessionPinned, setSessionState, StateInputError } from '../../sessions/states.ts';
 import { parseWakeOn } from '../../event/validate.ts';
@@ -192,6 +194,40 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     // ディレクトリを渡すと、code はファイルではなくその中身を開いてしまう。
     if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return c.json({ error: tr('common.file.sourceMissing') }, 404);
     return external(c, () => deps.external.openEditor({ target: file, sessionId: s.id, ...opts }), true);
+  });
+
+  // 返答の本文に出たローカルのパス。画面が形で拾った候補を、この PC で確かめる（sessions/localPaths.ts）。
+  // 別の PC の会話（記録がこの PC に無い）は、パスもその PC のものなので確かめない。
+  api.post('/sessions/:id/local-paths', async (c) => {
+    const s = session(c.req.param('id'));
+    if (!s) return c.json({ error: tr('session.error.notFound') }, 404);
+    const b = await readJson(c, BODY_LIMITS.default);
+    if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
+    const raw = (b.value as { paths?: unknown } | undefined)?.paths;
+    if (!Array.isArray(raw)) return c.json({ error: tr('common.field.required', { field: 'paths' }) }, 400);
+    if (s.remoteOnly) return c.json({ paths: [] satisfies LocalPathDto[] });
+    const paths: LocalPathDto[] = [];
+    for (const p of raw.slice(0, LOCAL_PATHS_MAX)) {
+      if (typeof p !== 'string' || p.length > LOCAL_PATH_LEN_MAX) continue;
+      const r = resolveLocalPath(p, { home: os.homedir() });
+      if (r) paths.push({ path: p, ...r });
+    }
+    return c.json({ paths });
+  });
+  // 本文のパスを開く。確かめ直してから開き、プログラムを実行するファイルは mode が run のときだけ開く（画面が確かめた後）。
+  api.post('/sessions/:id/open-path', async (c) => {
+    const s = session(c.req.param('id'));
+    if (!s) return c.json({ error: tr('session.error.notFound') }, 404);
+    const b = await readJson(c, BODY_LIMITS.default);
+    if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
+    const v = (b.value ?? {}) as { path?: unknown; mode?: unknown };
+    const mode = v.mode === 'reveal' || v.mode === 'run' ? v.mode : v.mode === 'open' ? 'open' : null;
+    if (typeof v.path !== 'string' || mode === null) return c.json({ error: tr('common.field.required', { field: 'path' }) }, 400);
+    const r = s.remoteOnly ? null : resolveLocalPath(v.path, { home: os.homedir() });
+    const target = r && r.length === v.path.length ? expandLocalPath(v.path, os.homedir()) : null;
+    if (!r || target === null) return c.json({ error: tr('session.localPath.missing') }, 404);
+    if (r.kind === 'exec' && mode === 'open') return c.json({ error: tr('session.localPath.needsRun') }, 409);
+    return external(c, () => deps.external.openPath({ target, reveal: mode === 'reveal' }), true);
   });
 
   // セッションのノート（PATCH /sessions/:id の memo）は 0.4.0 で外した。書く口は無い。

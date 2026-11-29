@@ -5,6 +5,7 @@ import type { Settings } from '../config/paths.ts';
 import { ToolVersions } from '../config/readiness.ts';
 import type { ExternalApi } from '../http/deps.ts';
 import { openTargetCommand } from '../platform/browser.ts';
+import { openPathCommand } from '../sessions/localPaths.ts';
 import { breakawayExec } from './breakaway.ts';
 import { currentEditor, defaultEditorHost, detectEditors, planEditorLaunch, type EditorHost, type EditorTarget } from './editors.ts';
 import { EditorMissingError, execFile, openArgvInTerminalApp, openDirInTerminalApp, openInEditor, openInTerminalApp, type Exec } from './open.ts';
@@ -119,6 +120,12 @@ export function createExternalApi(o: {
       // Windows では、起動したブラウザが rundll32 の出力の管を受け継ぎうるので、子の終わりで返す（open.ts の execUntilExit）。
       const r = await exec(c.file, c.args, platform === 'win32' ? { untilExit: true } : undefined);
       if (r.code !== 0) throw new Error(r.stderr.trim() || `${c.file} exit ${r.code}`);
+    },
+    openPath: async ({ target, reveal }) => {
+      const c = openPathCommand(target, reveal ? 'reveal' : 'open', platform);
+      const r = await exec(c.file, c.args, platform === 'win32' ? { untilExit: true } : undefined);
+      // explorer.exe は開けたときも 1 で終わる。Windows は終わりの番号を見ない。
+      if (r.code !== 0 && platform !== 'win32') throw new Error(r.stderr.trim() || `${c.file} exit ${r.code}`);
     },
   };
 }

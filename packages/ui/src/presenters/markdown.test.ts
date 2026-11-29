@@ -219,3 +219,34 @@ describe('CommonMark の逃がし、重ね、画像、表の改行', () => {
     expect(mdLeaves(parseMarkdown('| a |\n|---|\n| x<br>y |'))).toEqual(['a', 'x', 'y']);
   });
 });
+
+describe('ローカルのパスの候補', () => {
+  const P = '/Users/a/workspace/Amazon商品改善/本番_v1/';
+  it('日本語を含むパスを、全角のコロンの後から空白まで拾う', () => {
+    expect(parseInline(`置き場所：${P} こういう`)).toEqual([
+      { t: 'text', text: '置き場所：' }, { t: 'path', text: P, code: false }, { t: 'text', text: ' こういう' },
+    ]);
+  });
+  it('句点・括弧・末尾の記号で切る', () => {
+    expect(parseInline('（~/Downloads/x.psd）。')).toEqual([
+      { t: 'text', text: '（' }, { t: 'path', text: '~/Downloads/x.psd', code: false }, { t: 'text', text: '）。' },
+    ]);
+    expect(parseInline('see /tmp/out/a.html.')).toEqual([
+      { t: 'text', text: 'see ' }, { t: 'path', text: '/tmp/out/a.html', code: false }, { t: 'text', text: '.' },
+    ]);
+  });
+  it('中身がまるごとパスのインラインのコードはコードのパスに、混ざったコードはそのまま', () => {
+    expect(parseInline('`/Users/a/x.md`')).toEqual([{ t: 'path', text: '/Users/a/x.md', code: true }]);
+    expect(parseInline('`cat /Users/a/x.md`')).toEqual([{ t: 'code', text: 'cat /Users/a/x.md' }]);
+  });
+  it('1 段の語、and/or、URL、相対パスは拾わない', () => {
+    for (const s of ['/api と and/or と 1/2', 'src/app.ts', 'a//b']) expect(parseInline(s)).toEqual([{ t: 'text', text: s }]);
+    expect(parseInline('https://example.com/a/b').some((n) => n.t === 'path')).toBe(false);
+  });
+  it('Windows のドライブのパスを拾う', () => {
+    expect(parseInline('C:\\Users\\a\\x.txt を開く')[0]).toEqual({ t: 'path', text: 'C:\\Users\\a\\x.txt', code: false });
+  });
+  it('太字の中でも拾い、mdLeaves はパスを 1 つの葉にする', () => {
+    expect(mdLeaves(parseMarkdown(`**${P}** 後`))).toEqual([P, ' 後']);
+  });
+});

@@ -56,6 +56,8 @@ export type ExternalApi = {
   testEditor(): Promise<EditorTestDto>;
   /** 既定のブラウザで URL を開く。アーティファクトの「開く」で使う。 */
   openUrl(url: string): Promise<void>;
+  /** 本文のローカルのパスを開く。open は既定のアプリ（フォルダは Finder）、reveal は Finder で選んで見せる。 */
+  openPath(o: { target: string; reveal: boolean }): Promise<void>;
 };
 /**
  * 要約の受け付け方。
