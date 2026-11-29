@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
-const opts = () => ({ home: root, platform: 'darwin' as const });
+const opts = () => ({ home: root, platform: process.platform });
 
 describe('resolveLocalPath', () => {
   it('フォルダ・ページ・ファイル・実行を見分ける', () => {
