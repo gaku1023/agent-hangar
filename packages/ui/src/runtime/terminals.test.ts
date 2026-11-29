@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ACK_CHARS, createTerminalHost, GPU_MAX, WRITE_IDLE_MS, WRITE_MAX_WAIT_MS, type TerminalLike } from './terminals.ts';
+import { ACK_CHARS, createTerminalHost, GPU_KEEP_LEFT, GPU_MAX, WRITE_IDLE_MS, WRITE_MAX_WAIT_MS, type TerminalLike } from './terminals.ts';
 
 class FakeWs {
   static all: FakeWs[] = [];
@@ -130,18 +130,19 @@ describe('createTerminalHost', () => {
     expect(terms[1]!.element?.parentElement).toBeNull();
     expect((el as unknown as { appendChild: ReturnType<typeof vi.fn> }).appendChild).toHaveBeenCalledWith(terms[0]!.element);
   });
-  it('WebGL の描画は最後に mount したタブだけが持つ', () => {
+  it('WebGL の描画は、見えているタブと、直近に離れた GPU_KEEP_LEFT 枚だけが持つ', () => {
     // WebGL の描画文脈はブラウザ全体で 16 個まで。隠れたタブが持ち続けると、古い順に失われる。
+    // 直近に離れたタブは、戻ったときに作り直して空の描画面を見せないように保つ。
     const { host, terms } = make();
     const el = { appendChild: vi.fn() } as unknown as HTMLElement;
     host.mount('t1', el);
     expect(terms[0]!.gpu).toBe(true);
     host.mount('t2', el);
-    expect(terms[0]!.gpu).toBe(false);
+    expect(terms[0]!.gpu).toBe(true);
     expect(terms[1]!.gpu).toBe(true);
     host.mount('t1', el);
     expect(terms[0]!.gpu).toBe(true);
-    expect(terms[1]!.gpu).toBe(false);
+    expect(terms[1]!.gpu).toBe(true);
     // WebGL は open で描画先の要素ができてからでないと付けられない。
     expect(terms.some((t) => t.gpuBeforeOpen)).toBe(false);
   });
@@ -156,20 +157,46 @@ describe('createTerminalHost', () => {
     expect(terms[1]!.gpu).toBe(true);
     host.mount('t1', a);
     expect(terms[1]!.gpu).toBe(true);
-    // 画面を離れて枠ごと外れた端末は、次の mount で外す。
+    // 画面を離れて枠ごと外れた端末は、直近の GPU_KEEP_LEFT 枚だけ WebGL を保ち、それより古いものを外す。
     terms[1]!.detachHost();
     host.mount('t3', { appendChild: vi.fn() } as unknown as HTMLElement);
-    expect(terms[1]!.gpu).toBe(false);
+    expect(terms[1]!.gpu).toBe(true);
     expect(terms[0]!.gpu).toBe(true);
     expect(terms[2]!.gpu).toBe(true);
+    const lefts = [terms[1]!];
+    for (let i = 0; i < GPU_KEEP_LEFT; i++) {
+      host.mount(`x${i}`, { appendChild: vi.fn() } as unknown as HTMLElement);
+      const t = terms.at(-1)!; t.detachHost(); lefts.push(t);
+    }
+    host.mount('last', { appendChild: vi.fn() } as unknown as HTMLElement);
+    expect(terms[1]!.gpu).toBe(false);
+    expect(terms.at(-2)!.gpu).toBe(true);
+  });
+  it('会話を切り替えて戻っても、離れた端末の WebGL を作り直さない（戻ったときに 1〜2 コマ空になる）', () => {
+    const { host, terms } = make();
+    const calls: boolean[] = [];
+    const el = { appendChild: vi.fn() } as unknown as HTMLElement;
+    host.mount('t1', el);
+    const t1 = terms[0]!;
+    const set = t1.setGpu.bind(t1);
+    t1.setGpu = (on) => { calls.push(on); set(on); };
+    t1.detachHost();
+    host.mount('t2', { appendChild: vi.fn() } as unknown as HTMLElement);
+    terms[1]!.detachHost();
+    host.mount('t1', el);
+    expect(calls).not.toContain(false);
+    expect(t1.gpu).toBe(true);
   });
   it('見えている端末が多すぎるときは、新しく mount した順に GPU_MAX 枚までが WebGL を持つ', () => {
     const { host, terms } = make();
     for (let i = 0; i < GPU_MAX + 3; i++) host.mount(`t${i}`, { appendChild: vi.fn() } as unknown as HTMLElement);
-    expect(terms.filter((t) => t.gpu)).toHaveLength(GPU_MAX);
+    expect(terms.filter((t) => t.gpu)).toHaveLength(GPU_MAX + 3);
+    for (let i = GPU_MAX + 3; i < GPU_MAX + GPU_KEEP_LEFT + 6; i++) host.mount(`t${i}`, { appendChild: vi.fn() } as unknown as HTMLElement);
+    // 見えているものが GPU_MAX を超えると、古い順に外れる。
+    expect(terms.filter((t) => t.gpu).length).toBeLessThan(16);
     expect(terms.at(-1)!.gpu).toBe(true);
     expect(terms[0]!.gpu).toBe(false);
-    expect(GPU_MAX).toBeLessThan(16);
+    expect(GPU_MAX + GPU_KEEP_LEFT).toBeLessThan(16);
   });
   it('文字の拡大縮小は、並べたペインの見えている端末を全部合わせ直す', () => {
     const { host, terms } = make();
