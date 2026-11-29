@@ -121,27 +121,19 @@ describe('presentHome の、区切りを付けて休みのまま残っている�
 });
 
 describe('presentHome の確かめる', () => {
-  it('TODO の候補とセッションの提案を、候補になった時刻の古い順に混ぜる', () => {
+  it('TODO の候補を、候補になった時刻の古い順に並べる。会話の状態の提案は混ぜない', () => {
     const store = storeOf([proposed('nfd', 'done', NOW - 2 * H), proposed('cpu', 'paused', NOW - 0.5 * H, '2026-10-03')], [todo('a', NOW - 60_000), todo('b', NOW - 3 * H)]);
     const h = presentHome(initialState(), store, NOW);
-    expect(h.confirm.map((c) => [c.kind, c.id])).toEqual([['todo', 'b'], ['session', 'nfd'], ['session', 'cpu'], ['todo', 'a']]);
-    // Done の提案は 7 日で自動で確定するので、残りの日数を切り上げて持つ（2 時間前の提案は、あと 7 日）。
-    expect(h.confirm[1]).toEqual({ kind: 'session', id: 'nfd', name: 'nfd', projectName: 'alpha', status: 'done', label: 'Done にする？', note: '直した', ago: '2 時間前', source: 'in_session', daysLeft: 7 });
+    expect(h.confirm.map((c) => [c.kind, c.id])).toEqual([['todo', 'b'], ['todo', 'a']]);
   });
-  // 文言は行の提案のラベル（第 1 段の candidateLabel）と同じにする。Home と一覧で言い方が食い違わないように。
-  it('提案のラベルは行の提案のラベルと同じ文言で、Paused は戻る日を言う', () => {
-    const label = (returnOn: string | null) => (presentHome(initialState(), storeOf([proposed('p', 'paused', NOW - H, returnOn)]), NOW).confirm[0] as { label: string }).label;
-    expect(label('2026-10-03')).toBe('Paused · 10/3（土）？');
-    expect(label(null)).toBe('Paused · 日付なし？');
-  });
-  it('バナーの確認待ちは、TODO の候補もセッションの提案も数える', () => {
+  it('バナーの確認待ちは、TODO の候補だけを数える', () => {
     const store = storeOf([proposed('nfd', 'done', NOW - 2 * H), proposed('orphan', 'done', NOW - H, null, { projectId: null })], [todo('a', NOW - 60_000)]);
-    expect(presentHomeScreen(initialState(), store, NOW).band.groups[3]).toMatchObject({ id: 'pending', count: 3 });
+    expect(presentHomeScreen(initialState(), store, NOW).band.groups[3]).toMatchObject({ id: 'pending', count: 1 });
   });
 });
 
 describe('プロジェクトの無いセッション（Review Focus）', () => {
-  it('projectId が null のセッションと消えたプロジェクトを指すセッションは、今日戻ると確かめるに落ちずに並び、プロジェクト名は null（画面は「未分類」）', () => {
+  it('projectId が null のセッションと消えたプロジェクトを指すセッションは、今日戻るに並び、プロジェクト名は null（画面は「未分類」）。会話の状態の提案は確かめるに出さない', () => {
     const store = storeOf([
       paused('nul', 9, '2026-10-02', { projectId: null }),
       paused('gone', 8, '2026-10-01', { projectId: 'gone' }),
@@ -150,6 +142,6 @@ describe('プロジェクトの無いセッション（Review Focus）', () => {
     ]);
     const h = presentHome(initialState(), store, NOW);
     expect(h.returning.map((r) => [r.id, r.projectName])).toEqual([['gone', null], ['nul', null]]);
-    expect(h.confirm.map((c) => [c.id, (c as { projectName: string | null }).projectName])).toEqual([['p1', null], ['p2', null]]);
+    expect(h.confirm).toEqual([]);
   });
 });

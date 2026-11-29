@@ -14,7 +14,7 @@ import { presentConfirm } from './confirm.ts';
 import { presentHome, presentHomeScreen } from './home.ts';
 import { newSessionDefaultPeer, newSessionTarget, opencodeAgentNote, opencodeModelChoice, presentNewSession } from './newSession.ts';
 import { presentArtifactCard, presentProject } from './project.ts';
-import { candidateLabel, presentSessionRow, returnOnLabel } from './row.ts';
+import { presentSessionRow, returnOnLabel } from './row.ts';
 import { buildItems, presentSession, presentSessionBadges, sessionActions, summarizerLabel, type SessionProps } from './session.ts';
 import { presentSessionList } from './sessions.ts';
 import { homePath } from './accounts.ts';
@@ -233,18 +233,6 @@ describe('presentHome', () => {
       { kind: 'todo', id: 'b', text: 'やる b', projectId: 'beta', projectName: 'beta', sessionName: '不明なセッション', ago: '30 分前', note: '' },
       { kind: 'todo', id: 'a', text: 'やる a', projectId: 'alpha', projectName: 'alpha', sessionName: 'name-s1', ago: '1 分前', note: '新しい' },
     ]);
-  });
-  // 出どころと自動で確定するまでの日数（2026-10-13 の決定、知らせの 9d）。
-  it('セッションの提案は、出どころと、Done なら自動で確定するまでの残りの日数を持つ', () => {
-    const store = homeStore();
-    const cand = (status: 'done' | 'paused', source: 'in_session' | 'post_hoc', at: number) => ({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status, note: '完了', returnOn: status === 'paused' ? '2026-10-05' : null, returnTime: null, source, at } });
-    store.sessions = { ...store.sessions, p1: session('p1', { state: cand('done', 'in_session', NOW - 36 * 3_600_000) }), p2: session('p2', { state: cand('paused', 'post_hoc', NOW - 3_600_000) }) };
-    const h = presentHome(initialState(), store, NOW);
-    expect(h.confirm.map((c) => (c.kind === 'session' ? [c.id, c.source, c.daysLeft] : null))).toEqual([['p1', 'in_session', 6], ['p2', 'post_hoc', null]]);
-    // 根拠の無い提案は、本文を空にする（「根拠はありません」を出さない）。
-    const bare = cand('done', 'in_session', NOW - 3_600_000);
-    store.sessions = { ...store.sessions, p1: session('p1', { state: { ...bare, candidate: { ...bare.candidate, note: null } } }) };
-    expect(presentHome(initialState(), store, NOW).confirm.find((c) => c.id === 'p1')).toMatchObject({ kind: 'session', note: '' });
   });
   it('候補が無ければ確かめるは空で、件数にも出さない', () => {
     const h = presentHome(initialState(), homeStore(), NOW);
@@ -2173,28 +2161,24 @@ describe('presentSessionRow のセッションの状態', () => {
   const store = initialStore();
   const today = localDate(NOW);
   const withState = (state: SessionDto['state']) => session('s1', { state });
-  const pick = (s: SessionDto) => { const r = presentSessionRow(s, store, NOW); return { state: r.state, returnOn: r.returnOn, overdueDays: r.overdueDays, candidate: r.candidate, setBy: r.setBy }; };
+  const pick = (s: SessionDto) => { const r = presentSessionRow(s, store, NOW); return { state: r.state, returnOn: r.returnOn, overdueDays: r.overdueDays, setBy: r.setBy }; };
   it('state が null なら Active として読む', () => {
-    const none = { state: null, returnOn: null, overdueDays: null, candidate: null, setBy: null };
+    const none = { state: null, returnOn: null, overdueDays: null, setBy: null };
     expect(pick(session('s1'))).toEqual(none);
     expect(pick(withState(null))).toEqual(none);
   });
   it('Paused は戻る日と過ぎた日数を持ち、Done と Archived は戻る日を持たない', () => {
-    expect(pick(withState({ status: 'paused', note: '見る', returnOn: addDays(today, -2), returnTime: null, setBy: 'user', setAt: 1, candidate: null }))).toEqual({ state: 'paused', returnOn: addDays(today, -2), overdueDays: 2, candidate: null, setBy: 'user' });
+    expect(pick(withState({ status: 'paused', note: '見る', returnOn: addDays(today, -2), returnTime: null, setBy: 'user', setAt: 1, candidate: null }))).toEqual({ state: 'paused', returnOn: addDays(today, -2), overdueDays: 2, setBy: 'user' });
     expect(pick(withState({ status: 'paused', note: null, returnOn: addDays(today, 3), returnTime: null, setBy: 'user', setAt: 1, candidate: null })).overdueDays).toBeNull();
-    expect(pick(withState({ status: 'done', note: null, returnOn: '2026-10-02', returnTime: null, setBy: 'conversation', setAt: 1, candidate: null }))).toEqual({ state: 'done', returnOn: null, overdueDays: null, candidate: null, setBy: 'conversation' });
+    expect(pick(withState({ status: 'done', note: null, returnOn: '2026-10-02', returnTime: null, setBy: 'conversation', setAt: 1, candidate: null }))).toEqual({ state: 'done', returnOn: null, overdueDays: null, setBy: 'conversation' });
     expect(pick(withState({ status: 'archived', note: null, returnOn: null, returnTime: null, setBy: 'import', setAt: 1, candidate: null })).state).toBe('archived');
   });
   // 同期や古い端末から、戻る日が欠けた・暦に無い・形の違う Paused が到着する（Ruling 2A）。undefined や壊れた文字列を行に流さず null にする。
   it('Paused の戻る日が欠けた・暦に無い・形が違うときは、returnOn を null にして Paused のまま読む', () => {
     for (const bad of [null, '2026-02-30', 'いつか', '']) {
-      expect(pick(withState({ status: 'paused', note: null, returnOn: bad, returnTime: null, setBy: 'user', setAt: 1, candidate: null })), String(bad)).toEqual({ state: 'paused', returnOn: null, overdueDays: null, candidate: null, setBy: 'user' });
+      expect(pick(withState({ status: 'paused', note: null, returnOn: bad, returnTime: null, setBy: 'user', setAt: 1, candidate: null })), String(bad)).toEqual({ state: 'paused', returnOn: null, overdueDays: null, setBy: 'user' });
     }
     expect(pick(withState({ status: 'paused', note: null, returnOn: undefined as unknown as null, returnTime: null, setBy: 'user', setAt: 1, candidate: null })).returnOn).toBeNull();
-  });
-  it('提案は経過時間を添える', () => {
-    const r = pick(withState({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'done', note: '直した', returnOn: null, returnTime: null, source: 'post_hoc', at: NOW - 12 * 60_000 } }));
-    expect(r).toEqual({ state: null, returnOn: null, overdueDays: null, setBy: null, candidate: { status: 'done', note: '直した', returnOn: null, returnTime: null, source: 'post_hoc', ago: '12 分前' } });
   });
 });
 
@@ -2210,10 +2194,6 @@ describe('戻る日と提案のラベルの文言', () => {
     expect(returnOnLabel(ja, '2026-02-30', null)).toBe('日付なし');
     expect(returnOnLabel(ja, 'いつか', null)).toBe('日付なし');
     expect(returnOnLabel(ja, '', 0)).toBe('日付なし');
-  });
-  it('提案のラベルは「Done にする？」か「Paused · 日？」', () => {
-    expect(candidateLabel(ja, { status: 'done', returnOn: null })).toBe('Done にする？');
-    expect(candidateLabel(ja, { status: 'paused', returnOn: '2026-10-05' })).toBe('Paused · 10/5（月）？');
   });
 });
 

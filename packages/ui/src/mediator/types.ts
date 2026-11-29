@@ -263,7 +263,7 @@ export type Overlay =
   | { kind: 'configSync'; part: ConfigSyncPart; working: boolean }
   | { kind: 'retention'; days: number; from: RetentionFrom; reloaded: boolean; writing: boolean; previewError: string | null }
   // Paused の入力（B1）。from は開いた入口（「⋯」か提案の「日を変える」）。
-  | { kind: 'pause'; sessionId: string; from: 'menu' | 'candidate' }
+  | { kind: 'pause'; sessionId: string; from: 'menu' }
   // セッションを別のプロジェクトへ移す先を選ぶダイアログ（試作の 2A）。選んでいる先と検索の語は、ダイアログが持つ。
   | { kind: 'moveSession'; sessionId: string }
   // 差分のダイアログ（git の表示）。file は選んだファイルで、null なら画面が最初の未コミットを選ぶ。source は差分の出どころで、null なら画面が決める（git でなければこのセッションの編集）。

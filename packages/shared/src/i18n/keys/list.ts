@@ -3,7 +3,6 @@ import type { MessageSpec } from '../messageSpec.ts';
 export const listKeys = {
   'list.tabs.label': [],
   'list.tab.all': [],
-  'list.tab.pending': [],
   'list.search.label': [],
   'list.search.placeholder': [],
   'list.search.syntax': [],

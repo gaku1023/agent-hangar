@@ -4,7 +4,6 @@ import type { AreaDictionary } from '../messageSpec.ts';
 export const listJa: AreaDictionary<typeof listKeys> = {
   'list.tabs.label': 'ステータス',
   'list.tab.all': 'すべて',
-  'list.tab.pending': '確認待ち',
   'list.search.label': '検索',
   'list.search.placeholder': '検索',
   'list.search.syntax': 'is:paused（状態）、since:7d（期間）、project:（プロジェクト）、file:（操作したファイル）で絞り込めます',
@@ -39,7 +38,7 @@ export const listJa: AreaDictionary<typeof listKeys> = {
   'list.live.running': '実行中',
   'list.live.ended': '終了',
   'list.hint.unread': '「{token}」は条件として解釈できないため、キーワードとしてトランスクリプトを検索しています。{how}。',
-  'list.hint.is': 'is: には paused、done、archived、active、proposed、running、waiting のいずれかを指定します',
+  'list.hint.is': 'is: には paused、done、archived、active、running、waiting のいずれかを指定します',
   'list.hint.since': 'since: には 7d のように日数と d を指定します',
   'list.hint.project': 'その名前で始まるプロジェクトはありません',
   'list.hint.file': 'file: の後にパスを指定してください',

@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const rowsCssPath = ['packages/ui/src/styles/rows.css', 'src/styles/rows.css'].map((r) => `${process.cwd()}/${r}`).find(existsSync);
 const rowsCss = readFileSync(rowsCssPath!, 'utf8');
 
-const row = (id: string): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: id === 'a' ? 'busy' : null, aside: false, stateLabel: '完了', summaryState: null, model: 'fable 5.1', effort: 'high', when: '3 分前', whenAbs: '2026-09-01 10:00', filesChanged: 2, prUrl: 'https://x/pull/1', hasTranscript: true, cost: '', runId: null, transcript: 'present', state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null });
+const row = (id: string): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: id === 'a' ? 'busy' : null, aside: false, stateLabel: '完了', summaryState: null, model: 'fable 5.1', effort: 'high', when: '3 分前', whenAbs: '2026-09-01 10:00', filesChanged: 2, prUrl: 'https://x/pull/1', hasTranscript: true, cost: '', runId: null, transcript: 'present', state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null });
 
 describe('SessionRows', () => {
   it('行のクリックと Enter で session.open', () => {
@@ -63,7 +63,7 @@ describe('SessionRows', () => {
 
 const p3Row = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({
   id, name: '名前 ' + id, oneLiner: '要約 ' + id, projectName: 'alpha', live: null, aside: false, stateLabel: '完了', summaryState: null, model: 'opus 4.1', effort: 'high',
-  when: '1 時間前', whenAbs: '2026-09-18 11:00', filesChanged: 2, prUrl: null, hasTranscript: true, transcript: 'present', cost: '$0.50', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null,
+  when: '1 時間前', whenAbs: '2026-09-18 11:00', filesChanged: 2, prUrl: null, hasTranscript: true, transcript: 'present', cost: '$0.50', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null,
   menu: { id, name: '名前 ' + id, status: over.state ?? null, resumeHere: null, stop: null, moveBlocked: null }, ...over,
 });
 
@@ -187,7 +187,7 @@ describe('カーソルの行を見える位置へ運ぶ', () => {
 });
 
 describe('SessionRows（2 段の行）', () => {
-  const r = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: '名前 ' + id, oneLiner: '要約 ' + id, projectName: 'alpha', live: null, aside: false, stateLabel: '完了', summaryState: null, model: 'opus 4.1', effort: 'high', when: '3 分前', whenAbs: '2026-09-01 10:00', filesChanged: 6, prUrl: 'https://github.com/x/y/pull/1', hasTranscript: true, transcript: 'present', cost: '$1.82', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, ...over });
+  const r = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: '名前 ' + id, oneLiner: '要約 ' + id, projectName: 'alpha', live: null, aside: false, stateLabel: '完了', summaryState: null, model: 'opus 4.1', effort: 'high', when: '3 分前', whenAbs: '2026-09-01 10:00', filesChanged: 6, prUrl: 'https://github.com/x/y/pull/1', hasTranscript: true, transcript: 'present', cost: '$1.82', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null, ...over });
   const rowOf = (name: string) => screen.getByText(name).closest('[role="row"]') as HTMLElement;
 
   it('最近は 1 段目の名前の右にプロジェクト名、2 段目に要約、右は時刻だけ', () => {
@@ -382,7 +382,7 @@ describe('SessionRows の本文の期限', () => {
 });
 
 /** 状態の試験の行。Task 13 の提案の試験も使う。 */
-const sr = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: '名前 ' + id, oneLiner: '要約 ' + id, projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '2026-10-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null,
+const sr = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: '名前 ' + id, oneLiner: '要約 ' + id, projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '2026-10-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null,
   menu: { id, name: '名前 ' + id, status: over.state ?? null, resumeHere: over.resumeHere ?? null, stop: null, moveBlocked: null }, ...over });
 const radios = () => screen.getAllByRole('menuitemradio').map((i) => i.querySelector('.menu-item-text > span')?.textContent);
 const mount = (rows: SessionRowProps[], onAction = vi.fn()) => {
@@ -448,12 +448,6 @@ describe('セッションのステータスと「⋯」', () => {
     expect(rowOf('名前 a').querySelector('.row-time')).toHaveTextContent('日付なし');
     expect(screen.getByText('日付なし')).toHaveAttribute('data-due', 'true');
   });
-  it('提案のある行は Active のステータスではなく提案のラベルを出す', () => {
-    mount([sr('a', { candidate: { status: 'done', note: '直した', returnOn: null, returnTime: null, source: 'in_session', ago: '1 時間前' } })]);
-    const col = rowOf('名前 a').querySelector('.row-status')!;
-    expect(col.querySelector('.row-sq')).toBeNull();
-    expect(col).toHaveTextContent('Done？');
-  });
   it('Active のステータスはプロジェクトの Active と同じ青で、地を塗る', () => {
     expect(rowsCss).toMatch(/\.row-sq\[data-s='active'\] \{[^}]*color: var\(--st-active\);[^}]*background: var\(--st-active-soft\);/);
   });
@@ -465,7 +459,7 @@ describe('セッションのステータスと「⋯」', () => {
     expect(rowOf('名前 a').querySelector(':scope > .dot')).toHaveAttribute('data-status', 'busy');
   });
   it('状態の列があれば、点はステータスの中に折りたたみ、動いていない行には点を置かない', () => {
-    mount([sr('a', { live: 'busy' }), sr('b', { state: 'done' }), sr('c', { live: 'waiting', candidate: { status: 'done', note: null, returnOn: null, returnTime: null, source: 'post_hoc', ago: '1 分前' } })]);
+    mount([sr('a', { live: 'busy' }), sr('b', { state: 'done' }), sr('c', { live: 'waiting' })]);
     for (const name of ['名前 a', '名前 b', '名前 c']) expect(rowOf(name).querySelector(':scope > .dot'), name).toBeNull();
     const a = rowOf('名前 a').querySelector('.row-status')!;
     expect(a).toHaveAttribute('data-live', 'busy');
@@ -562,62 +556,6 @@ describe('セッションのステータスと「⋯」', () => {
     expect(document.activeElement).toBe(ra);
     fireEvent.keyDown(ra, { key: '.' });
     expect(screen.getByRole('menu', { name: '名前 a のメニュー' })).toBeInTheDocument();
-  });
-});
-
-describe('提案のラベルとポップ（Q3＋Q1）', () => {
-  const cand = { status: 'paused' as const, note: '明日の朝、CPU の数字を確かめる', returnOn: '2026-10-02', returnTime: null, source: 'exit' as const, ago: '12 分前' };
-  it('枠だけのラベルを押すと根拠・出どころ・時刻のポップが開き、確定・日を変える・却下を選べる。行は開かない', () => {
-    const onAction = mount([sr('a', { candidate: cand })]);
-    // ラベルは状態の列に短い語で置き、言い切りはポインタを乗せると読める（F1）。
-    const face = screen.getByRole('button', { name: 'Paused？' });
-    expect(face).toHaveClass('row-cand');
-    expect(face).toHaveAttribute('title', 'Paused · 10/2（金）？');
-    expect(face.closest('.row-status')).not.toBeNull();
-    fireEvent.click(face);
-    const menu = screen.getByRole('menu', { name: '名前 a への Claude の提案' });
-    expect(menu).toHaveTextContent('Paused · 10/2（金） にしますか');
-    expect(menu).toHaveTextContent('明日の朝、CPU の数字を確かめる');
-    expect(menu).toHaveTextContent('終了時 · 12 分前');
-    expect(menu).not.toHaveTextContent('提案元');
-    expect(labels()).toEqual(['確定', '日付を変更', '却下']);
-    // 頭の段にはフォーカスが止まらず、確定から始まる。
-    expect(document.activeElement).toBe(screen.getAllByRole('menuitem')[0]);
-    fireEvent.click(screen.getAllByRole('menuitem')[1]!);
-    expect(onAction).toHaveBeenCalledWith({ type: 'session.pause.open', id: 'a', from: 'candidate' });
-    expect(opened(onAction)).toEqual([]);
-  });
-  it('Done の提案には「日を変える」が無く、y で確定、n で却下する', () => {
-    const onAction = mount([sr('a', { candidate: { ...cand, status: 'done', returnOn: null } })]);
-    const face = screen.getByRole('button', { name: 'Done？' });
-    fireEvent.click(face);
-    expect(labels()).toEqual(['確定', '却下']);
-    fireEvent.keyDown(document.activeElement!, { key: 'y' });
-    expect(onAction).toHaveBeenCalledWith({ type: 'session.state.confirm', id: 'a' });
-    fireEvent.click(face);
-    fireEvent.keyDown(document.activeElement!, { key: 'n' });
-    expect(onAction).toHaveBeenCalledWith({ type: 'session.state.reject', id: 'a' });
-    expect(opened(onAction)).toEqual([]);
-  });
-  it('根拠の無い提案は、根拠の行ごと出さない', () => {
-    mount([sr('a', { candidate: { ...cand, note: null } })]);
-    fireEvent.click(screen.getByRole('button', { name: 'Paused？' }));
-    const menu = screen.getByRole('menu');
-    expect(menu).not.toHaveTextContent('根拠はありません');
-    expect(menu).toHaveTextContent(/にしますか終了時 · 12 分前/);
-  });
-  it.each([['y', 'session.state.confirm'], ['n', 'session.state.reject']])('ラベルから Enter で開いて %s で選び、ラベルが消えても、フォーカスは行に残る', (key, type) => {
-    const onAction = vi.fn();
-    const ui = (rows: SessionRowProps[]) => <ActionRoot onAction={onAction}><SessionRows rows={rows} height={400} variant="project" /></ActionRoot>;
-    const { rerender } = render(ui([sr('a', { candidate: cand })]));
-    const face = screen.getByRole('button', { name: 'Paused？' });
-    act(() => face.focus());
-    fireEvent.click(face);
-    fireEvent.keyDown(document.activeElement!, { key });
-    expect(onAction).toHaveBeenCalledWith({ type, id: 'a' });
-    // session.upsert で candidate が消え、ラベルがアンマウントされる。
-    rerender(ui([sr('a')]));
-    expect(document.activeElement).toBe(screen.getByRole('row'));
   });
 });
 

@@ -4,7 +4,6 @@ import type { AreaDictionary } from '../messageSpec.ts';
 export const listEn: AreaDictionary<typeof listKeys> = {
   'list.tabs.label': 'Status',
   'list.tab.all': 'All',
-  'list.tab.pending': 'Pending review',
   'list.search.label': 'Keyword',
   'list.search.placeholder': 'Search',
   'list.search.syntax': 'Narrow with is:paused (status), since:7d (period), project: (project) and file: (touched file)',
@@ -39,7 +38,7 @@ export const listEn: AreaDictionary<typeof listKeys> = {
   'list.live.running': 'Running',
   'list.live.ended': 'Ended',
   'list.hint.unread': '"{token}" is not a valid filter, so it is searched as a word. {how}.',
-  'list.hint.is': 'After is: use paused, done, archived, active, proposed, running or waiting',
+  'list.hint.is': 'After is: use paused, done, archived, active, running or waiting',
   'list.hint.since': 'After since: write a number of days and d, like 7d',
   'list.hint.project': 'No project name starts with that',
   'list.hint.file': 'There is no path after file:',

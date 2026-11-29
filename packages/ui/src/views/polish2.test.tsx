@@ -34,9 +34,9 @@ describe('ガラスの濃さ', () => {
 });
 
 const TABS: SessionListProps['tabs'] = [
-  { tab: 'all', label: 'すべて', count: '1,249', hot: false },
-  { tab: 'paused', label: 'Paused', count: '0', hot: false },
-  { tab: 'done', label: 'Done', count: '1,222', hot: false },
+  { tab: 'all', label: 'すべて', count: '1,249' },
+  { tab: 'paused', label: 'Paused', count: '0' },
+  { tab: 'done', label: 'Done', count: '1,222' },
 ];
 const sessions = (over: Partial<SessionListProps> = {}): SessionListProps => ({ text: '', filter: {}, projects: [], rows: [], total: 0, loading: false, mode: 'all', allCount: 1249, conditions: [], tabs: TABS, tab: 'all', pager: null, statusColumn: true, tokens: [], hints: [], ...over });
 const mountSessions = (over: Partial<SessionListProps>) => render(<ActionRoot onAction={vi.fn()}><div className="host"><SessionList {...sessions(over)} /></div></ActionRoot>);

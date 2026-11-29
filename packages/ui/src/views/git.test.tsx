@@ -93,7 +93,7 @@ describe('DiffDialog', () => {
 });
 
 describe('一覧の行の git のラベル', () => {
-  const row = (id: string, git: GitChipProps | null): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '', filesChanged: 0, prUrl: null, hasTranscript: true, cost: '', runId: null, transcript: 'present', state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, git });
+  const row = (id: string, git: GitChipProps | null): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '', filesChanged: 0, prUrl: null, hasTranscript: true, cost: '', runId: null, transcript: 'present', state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null, git });
   it('2 段目の右端にラベルを出し、見えている行の git を裏の道で頼む。外れたら取り下げる', () => {
     const background = vi.fn<(a: UiAction) => void>();
     const onAction = vi.fn<(a: UiAction) => void>();

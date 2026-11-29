@@ -23,7 +23,6 @@ const unset = (key: keyof SearchFilter) => ({ [key]: undefined }) as Partial<Sea
 
 /**
  * 件数つきの状態のタブ。押すと search.filter で状態を絞り、「すべて」は外す。いま選んでいるタブは何も出さない。
- * 数字を灯すのは hot のタブ（確認待ちが 1 件以上のとき）。
  * 選んだタブの塗りは 1 つだけ敷き、タブを替えると塗りがタブの間を滑る（Segmented と同じ useThumb。タブバーは折り返すので縦も合わせる）。件数は回す。
  */
 export function StatusTabs(props: { tabs: StatusTabProps[]; tab: StatusTab }) {
@@ -36,7 +35,7 @@ export function StatusTabs(props: { tabs: StatusTabProps[]; tab: StatusTab }) {
       <span ref={thumb} className="sessions-tab-thumb" aria-hidden="true" />
       {props.tabs.map((x) => (
         <button key={x.tab} type="button" className="sessions-tab" data-tab={x.tab} data-empty={x.count === '0' ? 'true' : undefined} aria-pressed={x.tab === props.tab} onClick={() => pick(x.tab)}>
-          {x.label}<span className="sessions-tab-n" data-hot={x.hot ? 'true' : undefined}><RollingText text={x.count} /></span>
+          {x.label}<span className="sessions-tab-n"><RollingText text={x.count} /></span>
         </button>
       ))}
     </div>

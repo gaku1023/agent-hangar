@@ -577,7 +577,7 @@ const hotMemo = new WeakMap<Record<string, SessionDto>, readonly SessionDto[]>()
 export function hotSessions(sessions: Record<string, SessionDto>): readonly SessionDto[] {
   let v = hotMemo.get(sessions);
   if (v === undefined) {
-    v = Object.values(sessions).filter((s) => s.live !== null || (s.unread?.count ?? 0) > 0 || s.state?.status === 'paused' || !!s.state?.candidate || (s.pinnedAt ?? null) !== null || !!s.spawnPeer?.child || (s.lock ?? null) !== null);
+    v = Object.values(sessions).filter((s) => s.live !== null || (s.unread?.count ?? 0) > 0 || s.state?.status === 'paused' || (s.pinnedAt ?? null) !== null || !!s.spawnPeer?.child || (s.lock ?? null) !== null);
     hotMemo.set(sessions, v);
   }
   return v;

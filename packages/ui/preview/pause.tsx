@@ -21,9 +21,9 @@ const kind = new URLSearchParams(location.search).get('case') ?? 'suggested';
 const lang = kind === 'en' ? 'en' : 'ja';
 const NOW = new Date(2026, 10, 10, 9, 0).getTime();
 const props: PauseProps = {
-  sessionId: 's1', sessionName: 'Windows の移植', from: 'candidate', draft: 'CI が終わったら結果を見る', candidateNote: 'CI が終わったら結果を見る',
-  initialReturnOn: '2026-11-11', initialReturnTime: '', candidateReturnTime: null, today: '2026-11-10', choices: pauseChoices(NOW, translator(lang)),
-  wake: kind === 'none' ? null : { suggested: kind === 'suggested' || kind === 'en' ? { repo: 'acme/app', pr: 567, when: 'ci_done' } : null, repo: 'acme/app', pr: 571 },
+  sessionId: 's1', sessionName: 'Windows の移植', from: 'menu', draft: 'CI が終わったら結果を見る',
+  initialReturnOn: '2026-11-11', initialReturnTime: '', today: '2026-11-10', choices: pauseChoices(NOW, translator(lang)),
+  wake: kind === 'none' ? null : { repo: 'acme/app', pr: 571 },
 };
 
 createRoot(document.getElementById('root')!).render(

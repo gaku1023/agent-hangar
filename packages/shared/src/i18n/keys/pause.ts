@@ -3,7 +3,6 @@ import type { MessageSpec } from '../messageSpec.ts';
 export const pauseKeys = {
   'pause.dialog.title': [],
   'pause.dialog.action': [],
-  'pause.dialog.draftTag': [],
   'pause.session.unnamed': [],
   'pause.choices.aria': [],
   'pause.choice.today': [],

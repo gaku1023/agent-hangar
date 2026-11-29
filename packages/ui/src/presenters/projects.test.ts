@@ -106,7 +106,7 @@ describe('presentProjects の空のとき', () => {
 
 describe('presentProjects の「いま」', () => {
   const nowOf = (store: Store) => present(store).sections[0]!.rows[0]!.now;
-  it('入力待ち、実行中、確認待ち、TODO、リマインダーの順に並べ、0 のものは出さない', () => {
+  it('入力待ち、実行中、確認待ち（TODO の候補だけ。会話の古い提案は数えない）、TODO、リマインダーの順に並べ、0 のものは出さない', () => {
     const store = storeWith();
     store.sessions = {
       w1: session('w1', { live: 'waiting' }), r1: session('r1', { live: 'busy' }), r2: session('r2', { live: 'idle' }),
@@ -115,7 +115,7 @@ describe('presentProjects の「いま」', () => {
     };
     store.projects.alpha = project('alpha', 'active', { openTodoCount: 3 });
     store.todos = { t1: todo('t1', 'alpha', { candidate: { sessionId: null, note: null, at: NOW } }) };
-    expect(nowOf(store).map((n) => [n.kind, n.text])).toEqual([['waiting', '入力待ち 1'], ['running', '実行中 2'], ['pending', '確認待ち 2'], ['todo', 'TODO 3'], ['reminder', 'リマインダー 9/4（金）']]);
+    expect(nowOf(store).map((n) => [n.kind, n.text])).toEqual([['waiting', '入力待ち 1'], ['running', '実行中 2'], ['pending', '確認待ち 1'], ['todo', 'TODO 3'], ['reminder', 'リマインダー 9/4（金）']]);
   });
   it('何も無ければ空', () => {
     const store = storeWith();

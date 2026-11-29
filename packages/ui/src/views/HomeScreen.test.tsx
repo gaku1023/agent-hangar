@@ -13,8 +13,8 @@ import { HomeScreen } from './HomeScreen.tsx';
 import { LanguageRoot } from './primitives/language.tsx';
 
 const ja = translator('ja');
-const row = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '2026-10-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, ...over });
-const TABS: StatusTabProps[] = ([['all', 'すべて', '1,236'], ['proposed', '確認待ち', '3'], ['active', 'Active', '5'], ['paused', 'Paused', '4'], ['done', 'Done', '1,221'], ['archived', 'Archived', '5']] as [StatusTab, string, string][]).map(([tab, label, count]) => ({ tab, label, count, hot: tab === 'proposed' }));
+const row = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '2026-10-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null, ...over });
+const TABS: StatusTabProps[] = ([['all', 'すべて', '1,236'], ['active', 'Active', '5'], ['paused', 'Paused', '4'], ['done', 'Done', '1,221'], ['archived', 'Archived', '5']] as [StatusTab, string, string][]).map(([tab, label, count]) => ({ tab, label, count }));
 const listProps = (over: Partial<SessionListProps> = {}): SessionListProps => ({ text: '', filter: {}, projects: [{ id: 'p1', name: 'agent-hangar' }, { id: 'p4', name: 'my app' }], rows: [row('a'), row('b')], total: 2, loading: false, mode: 'all', conditions: [], tabs: TABS, tab: 'all', pager: null, statusColumn: true, tokens: [], hints: [], allCount: 1241, ...over });
 
 const waiting = (id: string): AttentionCard => ({ id, name: `待ち ${id}`, projectName: 'alpha', waited: '12分', question: `問い ${id}`, answer: 'terminal' });
@@ -195,11 +195,10 @@ describe('HomeScreen の絞り込みのボタン', () => {
 });
 
 describe('HomeScreen の状態のタブ（★）', () => {
-  it('件数つきのタブを並べ、確認待ちの数字だけを灯し、選んでいるタブに印を付ける。タブは常に出す', () => {
+  it('件数つきのタブを並べ（確認待ちのタブは無い）、選んでいるタブに印を付ける。タブは常に出す', () => {
     mount({ list: listProps({ tab: 'paused' }) });
-    expect(tabs().getAllByRole('button').map((b) => b.textContent)).toEqual(['すべて1,236', '確認待ち3', 'Active5', 'Paused4', 'Done1,221', 'Archived5']);
-    expect(tabs().getByRole('button', { name: /^確認待ち/ }).querySelector('[data-hot="true"]')).not.toBeNull();
-    expect(tabs().getByRole('button', { name: /^Done/ }).querySelector('[data-hot="true"]')).toBeNull();
+    expect(tabs().getAllByRole('button').map((b) => b.textContent)).toEqual(['すべて1,236', 'Active5', 'Paused4', 'Done1,221', 'Archived5']);
+    expect(tabs().queryByRole('button', { name: /^確認待ち/ })).toBeNull();
     expect(tabs().getByRole('button', { name: /^Paused/ })).toHaveAttribute('aria-pressed', 'true');
   });
   it('検索の最中もタブと欄は出す', () => {
