@@ -85,6 +85,12 @@ export const RETRY = { first: 1000, max: 30_000, attempts: 5 } as const;
  * 並べたペインの数は現実にはこれを超えない。
  */
 export const GPU_MAX = 8;
+/**
+ * 画面を離れた（文書から外れた）端末のうち、WebGL を保つ直近の枚数。
+ * 会話を切り替えて戻るたびに作り直すと、戻った端末の描画面が空の状態で 1〜2 コマ見える。
+ * 見えている分と合わせても 16 個に届かないように、GPU_MAX と足して 16 未満にする。
+ */
+export const GPU_KEEP_LEFT = 4;
 
 /**
  * 到着した出力を貯めておく上限の時間（ミリ秒）。
@@ -319,7 +325,9 @@ export function createTerminalHost(deps: { wsUrl: (tabId: string) => string; cre
       const at = gpuOrder.indexOf(tabId);
       if (at >= 0) gpuOrder.splice(at, 1);
       gpuOrder.push(tabId);
-      const keep = new Set(gpuOrder.filter((id) => { const o = entries.get(id); return !!o?.opened && !!o.term.element?.isConnected; }).slice(-GPU_MAX));
+      const opened = gpuOrder.filter((id) => !!entries.get(id)?.opened);
+      const keep = new Set(opened.filter((id) => !!entries.get(id)!.term.element?.isConnected).slice(-GPU_MAX));
+      for (const id of opened.filter((i) => !keep.has(i)).slice(-GPU_KEEP_LEFT)) keep.add(id);
       keep.add(tabId);
       for (const [id, other] of entries) if (id !== tabId && other.opened) other.term.setGpu(keep.has(id));
       e.term.setGpu(true);
