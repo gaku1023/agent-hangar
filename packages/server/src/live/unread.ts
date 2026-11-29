@@ -38,10 +38,10 @@ function writeUnread(db: Db, sessionId: string, cols: Record<(typeof UNREAD_COLS
   upsertShared(db, 'session_states', { session_id: sessionId, ...cols, unread_changed_at: stamp }, deviceOf(db), 'session_id', stamp);
 }
 
-/** ミュートした会話か（session_states.muted_at）。sessions/states.ts の isSessionMuted と同じ読み方で、循環の import を避けて ここに置く。 */
+/** ミュートかスヌーズをした会話か（session_states.muted_at と snoozed_at）。sessions/states.ts の isSessionSilenced と同じ読み方で、循環の import を避けてここに置く。 */
 function mutedRow(db: Db, sessionId: string): boolean {
-  const r = db.prepare('select muted_at from session_states where session_id = ? and deleted_at is null').get(sessionId) as { muted_at: number | null } | undefined;
-  return (r?.muted_at ?? null) !== null;
+  const r = db.prepare('select muted_at, snoozed_at from session_states where session_id = ? and deleted_at is null').get(sessionId) as { muted_at: number | null; snoozed_at: number | null } | undefined;
+  return (r?.muted_at ?? null) !== null || (r?.snoozed_at ?? null) !== null;
 }
 
 /**
@@ -51,7 +51,7 @@ function mutedRow(db: Db, sessionId: string): boolean {
  */
 export function addUnread(db: Db, sessionId: string, text: string, now: number, o: { kind?: NotifyKind } = {}): number {
   if (!sessionExists(db, sessionId)) return 0;
-  // ミュートした会話（静かな会話）には積まない。どの道（notify_user、ターンの終わり、保留、別の PC の問い）から来ても、ここで 1 か所で止める。
+  // ミュートした会話（静かな会話）とスヌーズ中の会話には積まない。どの道（notify_user、ターンの終わり、保留、別の PC の問い）から来ても、ここで 1 か所で止める。
   if (mutedRow(db, sessionId)) return 0;
   const cur = unreadCols(db, sessionId);
   const count = (cur?.unread_count ?? 0) + 1;

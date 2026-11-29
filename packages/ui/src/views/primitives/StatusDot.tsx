@@ -33,6 +33,19 @@ export function ReasonGlyph(props: { reason: 'permission' | 'limit' }) {
 }
 
 /**
+ * サイドバーの行の背景を淡く 1 度だけ光らせる（入力待ちになった瞬間と、スヌーズから戻った瞬間）。
+ * 見ている会話と畳んだサイドバーでは光らせない。長さ（--dur-wait-flash）は reduced motion で 0 になるので、そのときも光らせない。
+ */
+export function flashWaitRow(row: HTMLElement | null | undefined): void {
+  if (!row) return;
+  const ms = motionMs('--dur-wait-flash');
+  const seen = row.getAttribute('aria-current') === 'page' || row.closest('.shell')?.getAttribute('data-sidebar') === 'collapsed';
+  if (ms > 0 && !seen && typeof row.animate === 'function') {
+    row.animate([{ backgroundColor: 'var(--wait-glow)', offset: 0 }, { backgroundColor: 'var(--wait-glow)', offset: 0.25 }, { backgroundColor: 'transparent', offset: 1 }], { duration: ms, easing: motionEase('--ease-out') });
+  }
+}
+
+/**
  * 状態の点。状態が変わる瞬間に 1 度だけ小さく膨らむ。最初の描画では膨らまない。
  * aside は、本体は入力を受け付けていて裏の作業だけが動いていること。作業中のときだけ data-aside を足し、薄いオレンジで静かに灯す（base.css）。
  * reason は止まっている理由（shared の stopReasonOf）。許可待ちは盾、使用制限は砂時計に替え、リセット済みは入力待ちの点のまま語だけ替える。
@@ -56,14 +69,7 @@ export function StatusDot(props: { status: LiveStatus | null; aside?: boolean; r
     if (el && typeof el.animate === 'function') el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: motionMs('--dur'), easing: motionEase('--ease-out') });
     // サイドバーの行が入力待ちに変わった瞬間だけ、行の背景を淡く 1 度光らせる。見ている会話と畳んだサイドバーでは光らせない。
     // 長さは reduced motion で 0 になるので、そのときも光らせない。
-    if (props.flashRow && !wasWaiting && props.status === 'waiting' && reason !== 'limit') {
-      const row = el?.closest<HTMLElement>('.side-live-row');
-      const ms = motionMs('--dur-wait-flash');
-      const seen = row?.getAttribute('aria-current') === 'page' || el?.closest('.shell')?.getAttribute('data-sidebar') === 'collapsed';
-      if (row && ms > 0 && !seen && typeof row.animate === 'function') {
-        row.animate([{ backgroundColor: 'var(--wait-glow)', offset: 0 }, { backgroundColor: 'var(--wait-glow)', offset: 0.25 }, { backgroundColor: 'transparent', offset: 1 }], { duration: ms, easing: motionEase('--ease-out') });
-      }
-    }
+    if (props.flashRow && !wasWaiting && props.status === 'waiting' && reason !== 'limit') flashWaitRow(el?.closest<HTMLElement>('.side-live-row'));
   }, [key]);
   const label = reason ? t(REASON_KEY[reason]) : aside ? asideWord(t) : props.status ? t(LABEL_KEY[props.status]) : t('row.dot.ended');
   return (

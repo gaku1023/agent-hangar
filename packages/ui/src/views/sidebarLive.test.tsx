@@ -844,7 +844,7 @@ describe('行のメニュー（右クリックと .）', () => {
     expect(screen.getAllByRole('menuitemradio').map((i) => [i.textContent, i.getAttribute('aria-checked')])).toEqual([['Activeu', 'true'], ['Pausedp', 'false'], ['Doned', 'false'], ['Archiveda', 'false']]);
     const items = screen.getAllByRole('menuitem');
     // 停止の補足の 1 行は出さない。
-    expect(items.map((i) => i.textContent)).toEqual(['未読に戻す', 'ピン留めする', 'ミュートする', '同じ設定で新しいセッション…', '右に分割して開く', '下に分割して開く', 'プロジェクトを変更…m', 'セッション ID をコピー', '停止']);
+    expect(items.map((i) => i.textContent)).toEqual(['未読に戻す', 'ピン留めする', '完了までスヌーズ', '同じ設定で新しいセッション…', '右に分割して開く', '下に分割して開く', 'プロジェクトを変更…m', 'セッション ID をコピー', '停止']);
     expect(items[8]).toHaveAttribute('data-danger', 'true');
   });
   it('「停止」を押すと、その行の run を止める手を出し、メニューを閉じる。行は開かない', () => {
@@ -978,6 +978,29 @@ describe('サイドバーの行の出入りの動き', () => {
     expect(flips(anims).map((a) => a.el.querySelector('[data-id]')?.getAttribute('data-id'))).toEqual(['b']);
     expect(anims.some((a) => String(a.frames[0]?.transform ?? '').includes('rotateX'))).toBe(false);
   }));
+  it('スヌーズから戻った行は、入力待ちになったときと同じ光を 1 度だけ出す。最初の描画と、スヌーズ中のまま増えた行では出さない', async () => {
+    const restore = fakeMotionTokens({ '--dur-wait-flash': '900ms', '--ease-out': 'cubic-bezier(0.16, 1, 0.3, 1)', '--dur': '420ms', '--dur-fast': '200ms', '--dur-exit': '250ms', '--rise': '6px', '--ease-in': 'x', '--ease-enter': 'x', '--ease-leave': 'x' }, { everywhere: true });
+    const flashed: Element[] = [];
+    (HTMLElement.prototype as unknown as { animate: unknown }).animate = function (this: Element, frames: Keyframe[]) {
+      if (frames[0]?.backgroundColor === 'var(--wait-glow)') flashed.push(this);
+      return { finished: new Promise(() => {}), cancel: vi.fn() };
+    };
+    try {
+      const withSnoozed = (groups: SideLiveGroup[], snoozed: string[]) => <ActionRoot onAction={() => {}}><Sidebar nav={[]} foot={[]} collapsed={false} live={{ ...liveWith(groups), snoozed }} /></ActionRoot>;
+      const { rerender, container } = render(withSnoozed([groupOf('p', [rowOf('a')])], ['b']));
+      expect(flashed).toHaveLength(0);
+      rerender(withSnoozed([groupOf('p', [rowOf('a')])], ['b', 'c']));
+      expect(flashed).toHaveLength(0);
+      rerender(withSnoozed([groupOf('p', [rowOf('a'), rowOf('b')])], ['c']));
+      expect(flashed).toEqual([container.querySelector('.side-live-row[data-id="b"]')]);
+      rerender(withSnoozed([groupOf('p', [rowOf('a'), rowOf('b')])], ['c']));
+      expect(flashed).toHaveLength(1);
+    } finally {
+      delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate;
+      restore();
+      cleanupAll();
+    }
+  });
   it('消えた行は高さと不透明度を同時に折りたたまれ、終わるまで操作を受けない', withMotion(async (anims) => {
     const { container, rerender } = render(view([groupOf('p', [rowOf('a'), rowOf('b')])]));
     rerender(view([groupOf('p', [rowOf('a')])]));

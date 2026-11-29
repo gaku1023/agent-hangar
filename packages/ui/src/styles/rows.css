@@ -72,6 +72,8 @@
 /* ミュートした会話の印（試作の L1）。消えた会話の印と同じ大きさで、枠は付けずに注記の色で置く。 */
 .row-muted { flex: none; display: inline-flex; align-items: center; color: var(--ink-3); }
 .row-muted .icon { width: 13px; height: 13px; }
+.row-snoozed { flex: none; display: inline-flex; align-items: center; color: var(--ink-3); }
+.row-snoozed .icon { width: 13px; height: 13px; }
 /* セッションの状態（試作 model-v3）。動きは日本語と丸い点、状態は英語と四角のラベル、提案は紫の枠だけの丸いラベル、戻る日は黄土の丸いラベルで描き分ける。 */
 .row-live { flex: none; font-size: var(--fs-xs); font-weight: 600; }
 .row-live[data-live='waiting'] { color: var(--waiting); }

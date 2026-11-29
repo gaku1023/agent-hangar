@@ -39,6 +39,8 @@ export type NotifyFallbackDeps = {
   settings: () => Parameters<typeof notifyRulesOf>[0] & { orchestrator?: unknown };
   /** 会話の最後の返答とその時刻（mcp/waitTool.ts の lastReply）。 */
   lastReply: (sessionId: string) => { text: string; ts: number | null } | null;
+  /** 知らせを出さない会話か（ミュートかスヌーズ）。その間の notify_user は、保留へ渡らず積まれないので、呼ばれた印として数えない。 */
+  silenced?: (sessionId: string) => boolean;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => void;
   pollMs?: number;
@@ -81,7 +83,7 @@ export class NotifyFallback {
 
   /** notify_user が呼ばれたことを聞き始める。戻り値を呼ぶと外す。progress と、hangar が代わりに出した知らせは数えない。 */
   start(): () => void {
-    return onNotifyKind((id, kind, immediate) => { if (kind !== 'progress' && !immediate) this.notified.add(id); });
+    return onNotifyKind((id, kind, immediate) => { if (kind !== 'progress' && !immediate && !this.deps.silenced?.(id)) this.notified.add(id); });
   }
 
   /** 登録が変わったときに呼ぶ。作業中に入った会話を覚え、抜けた会話を判定する。 */
@@ -141,6 +143,15 @@ export class NotifyFallback {
     set(() => {
       try { this.attempt(id, started, endedAt, question, turn); } catch (e) { console.error('[unread] fallback failed', e instanceof Error ? e.message : e); }
     }, poll);
+  }
+
+  /**
+   * いまの最後の返答で、未読を 1 つ今すぐ積む（live/snoozeWake.ts が、裏だけの後でスヌーズから戻すときに使う）。
+   * 同じ返答を積んだ記録（given）は見ない。裏だけへ移ったときの普段の +1 は、スヌーズの印に止められて 0 だったからである。
+   */
+  giveNow(id: string, question: boolean): void {
+    const reply = this.deps.lastReply(id);
+    if (reply) this.give(id, reply.text, question);
   }
 
   private give(id: string, reply: string, question: boolean): void {

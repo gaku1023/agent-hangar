@@ -34,6 +34,7 @@ export const TOOL_CLASSES: Record<(typeof TOOL_NAMES)[number] | (typeof ORCHESTR
   set_session_summary: { kind: 'write', why: "Writes the summary of the session itself." },
   set_turn_intent: { kind: 'write', why: "Writes the intent of the session itself." },
   propose_session_status: { kind: 'write', why: "Sets a status tag. Nothing is lost and the screen can change it." },
+  snooze_until_done: { kind: 'write', why: "Hides a session from the sidebar and quiets its notifications until its work ends. The session keeps running, the mark clears itself, and the screen can clear it too." },
   notify_user: { kind: 'write', why: "Only notifies, through the targets the user chose." },
   set_notify_preference: { kind: 'write', why: "Writes how to notify, which the settings screen can change." },
   create_session: { kind: 'launch', why: "Adds a session and loses nothing. It works in any project, or as a quick session, and omitting project_id uses the caller's own project. On another computer it is sent as a launch request without an approval." },
