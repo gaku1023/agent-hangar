@@ -292,6 +292,17 @@ pub fn with_badge(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
     out
 }
 
+/// Windows のログイン項目の組み立て。昇格したプロセスでも HKLM に書かず、必ず HKCU の Run に固定する。
+/// プラグインの既定（Dynamic）は管理者権限なら HKLM に書き、アンインストールの台本は HKCU しか消さないため。
+pub fn windows_login_builder(exe_path: &str) -> auto_launch::AutoLaunchBuilder {
+    let mut b = auto_launch::AutoLaunchBuilder::new();
+    b.set_app_name(LOGIN_ITEM_NAME)
+        .set_app_path(exe_path)
+        .set_args(&[HIDDEN_ARG])
+        .set_windows_enable_mode(auto_launch::WindowsEnableMode::CurrentUser);
+    b
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -524,5 +535,16 @@ mod tests {
         assert_eq!(&out[i..i + 4], &[229, 57, 53, 255]);
         // 大きさの合わない入力は、そのまま返す。
         assert_eq!(with_badge(&[1, 2, 3], 4, 4), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn windows_login_item_is_pinned_to_current_user() {
+        let b = windows_login_builder(r"C:\Apps\Hangar\Hangar.exe");
+        assert_eq!(
+            b.windows_enable_mode,
+            auto_launch::WindowsEnableMode::CurrentUser
+        );
+        assert_eq!(b.app_name.as_deref(), Some("Hangar"));
+        assert_eq!(b.args.as_deref(), Some(&["--hidden".to_string()][..]));
     }
 }

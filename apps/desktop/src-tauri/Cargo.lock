@@ -1496,6 +1496,7 @@ dependencies = [
 name = "hangar-desktop"
 version = "0.23.1"
 dependencies = [
+ "auto-launch",
  "block2",
  "libc",
  "objc2",

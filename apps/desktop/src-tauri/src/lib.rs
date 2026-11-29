@@ -2461,14 +2461,38 @@ fn respawn_server(app: AppHandle) {
 
 /// ログイン項目を入れる、または外す。外すのは、登録されているときだけ（何も無いのに外して失敗しない）。
 fn set_login_item(app: &AppHandle, on: bool) -> Result<(), String> {
-    use tauri_plugin_autostart::ManagerExt;
-    let login = app.autolaunch();
-    if on {
-        login.enable().map_err(|e| e.to_string())
-    } else if login.is_enabled().unwrap_or(false) {
-        login.disable().map_err(|e| e.to_string())
-    } else {
-        Ok(())
+    // Windows は、プラグインの既定（昇格すると HKLM に書く）を避け、HKCU の Run に固定した自前の登録を使う。
+    #[cfg(windows)]
+    {
+        let _ = app;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let login = resident::windows_login_builder(&exe.display().to_string())
+            .build()
+            .map_err(|e| e.to_string())?;
+        return if on {
+            login.enable().map_err(|e| e.to_string())
+        } else if login.is_enabled().unwrap_or(false) {
+            match login.disable() {
+                Err(auto_launch::Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+                    Ok(())
+                }
+                r => r.map_err(|e| e.to_string()),
+            }
+        } else {
+            Ok(())
+        };
+    }
+    #[cfg(not(windows))]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        let login = app.autolaunch();
+        if on {
+            login.enable().map_err(|e| e.to_string())
+        } else if login.is_enabled().unwrap_or(false) {
+            login.disable().map_err(|e| e.to_string())
+        } else {
+            Ok(())
+        }
     }
 }
 
