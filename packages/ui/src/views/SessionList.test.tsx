@@ -177,3 +177,19 @@ describe('SessionList の切替の動き（⑤ と ⑥）', () => {
     expect(fresh.container.querySelectorAll('.row[data-hit]')).toHaveLength(0);
   });
 });
+
+describe('検索の結果の並びの切り替え', () => {
+  const searching = { text: '動画', mode: 'search' as const, conditions: ['「動画」'], sort: 'match' as const, order: 'match' as const };
+  it('条件の行の件数の手前に置き、選ぶと search.sort を出す', () => {
+    const { onAction } = mountList(searching);
+    const group = screen.getByRole('radiogroup', { name: '並び順' });
+    expect(group.closest('.sessions-cond')).not.toBeNull();
+    expect(group.nextElementSibling).toHaveClass('sessions-cond-count');
+    fireEvent.click(within(group).getByRole('radio', { name: '新しい順' }));
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'search.sort', sort: 'recent' });
+  });
+  it('並びを持たない一覧（語の無い一覧、触ったファイルだけの検索）には出さない', () => {
+    mountList({ conditions: ['file:a.md'], mode: 'search' });
+    expect(screen.queryByRole('radiogroup', { name: '並び順' })).toBeNull();
+  });
+});

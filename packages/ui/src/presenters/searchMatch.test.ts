@@ -116,3 +116,32 @@ describe('ホームの検索の結果（名前、要約、トランスクリプ�
     expect(heads(presentSessionList(state, store, NOW)).map((h) => h.label)).toEqual(['Name matches', 'Transcript matches']);
   });
 });
+
+describe('新しい順の検索の結果', () => {
+  const hits: SearchHitDto[] = [
+    { sessionId: 'c', matchCount: 4, snippets: [snippet('…CSV…')], matched: ['transcript'] },
+    { sessionId: 'a', matchCount: 2, snippets: [snippet('…CSV を出す…')], matched: ['name', 'transcript'] },
+    { sessionId: 'b', matchCount: 0, snippets: [], matched: ['summary'] },
+  ];
+  it('見出しを外してサーバの順の 1 本にし、行の印は残す', () => {
+    const { state, store } = search(hits, 3);
+    store.search = { params: { q: 'CSV', sort: 'recent' }, result: { hits, total: 3, sort: 'recent' }, loading: false };
+    const r = presentSessionList({ ...state, searchSort: 'recent' }, store, NOW);
+    expect(r.items).toBeNull();
+    expect(r.rows.map((x) => x.id)).toEqual(['c', 'a', 'b']);
+    expect(r.rows[1]!.nameMarks).toBeDefined();
+    expect(r.rows[2]!.summaryMatch).toBe(true);
+    expect([r.sort, r.order]).toEqual(['recent', 'recent']);
+  });
+  it('選び直して結果を待つ間は、持っている結果の並びのまま見せる', () => {
+    const { state, store } = search(hits, 3);
+    const r = presentSessionList({ ...state, searchSort: 'recent' }, store, NOW);
+    expect(r.items).not.toBeNull();
+    expect([r.sort, r.order]).toEqual(['recent', 'match']);
+  });
+  it('触ったファイルだけの検索と、語の無い一覧には、並びを持たない', () => {
+    const { state, store } = search(hits, 3, '');
+    expect(presentSessionList({ ...state, search: { text: '', filter: { file: 'a.md' }, page: 1 } }, store, NOW).sort).toBeUndefined();
+    expect(presentSessionList({ ...state, search: { text: '', filter: {}, page: 1 } }, store, NOW).sort).toBeUndefined();
+  });
+});

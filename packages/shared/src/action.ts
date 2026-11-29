@@ -97,6 +97,8 @@ export type UiAction =
   | { type: 'search.page'; page: number }
   // 検索の結果の末尾の「さらに N 件を読み込む」。いま持っている行の続きを読み足す（置き換えない）。
   | { type: 'search.more' }
+  // 検索の結果の並び（一致順か新しい順）を選ぶ。端末ごとに覚える。
+  | { type: 'search.sort'; sort: import('./api.ts').SearchSort }
   // 1 ページの件数を変える（25・50・100・200）。どの一覧も同じ件数を使う。セッション一覧は見ていた先頭の行を含むページに留まる。
   | { type: 'list.pageSize'; size: number }
   // 「条件をクリア」。語と絞り込みをまとめて外す。

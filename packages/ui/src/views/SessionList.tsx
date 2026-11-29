@@ -1,5 +1,5 @@
 import { type UiAction, type SearchFilter, type StatusFilter } from '@agent-hangar/shared';
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useEmit } from '../action/chain.tsx';
 import { parseQuery } from '../lib/searchTokens.ts';
 import type { SessionListProps, StatusTab, StatusTabProps } from '../presenters/sessions.ts';
@@ -9,6 +9,7 @@ import { Icon } from './primitives/Icon.tsx';
 import { InfoTip } from './primitives/InfoTip.tsx';
 import { useT } from './primitives/language.tsx';
 import { Listbox } from './primitives/Listbox.tsx';
+import { fadeIn } from './primitives/motionKit.ts';
 import { RollingText } from './primitives/RollingText.tsx';
 import { Segmented } from './primitives/Segmented.tsx';
 import { SessionRows } from './SessionRows.tsx';
@@ -144,11 +145,11 @@ export function Filters(props: Pick<SessionListProps, 'filter' | 'projects'> & {
 }
 
 /**
- * 条件の行。効いている条件、「条件をクリア」、件数を並べる（D1）。
+ * 条件の行。効いている条件、「条件をクリア」、件数を並べる（D1）。語の検索では、件数の手前に並び（一致順、新しい順）の切り替えを置く。
  * 状態のタブだけで絞っているときは出さない。選んだタブと欄のラベル（is:done）が、同じ条件と件数を既に言っている。
  * 語、期間、プロジェクト、ファイルのどれかが加わったら出す（そのときの件数はタブの数と違う）。
  */
-export function ConditionRow(props: Pick<SessionListProps, 'conditions' | 'tab' | 'filter' | 'loading' | 'total'>) {
+export function ConditionRow(props: Pick<SessionListProps, 'conditions' | 'tab' | 'filter' | 'loading' | 'total' | 'sort'>) {
   const emit = useEmit();
   const t = useT();
   const tabOnly = props.tab !== 'all' && props.conditions.length === 1 && props.filter.status !== undefined;
@@ -160,6 +161,10 @@ export function ConditionRow(props: Pick<SessionListProps, 'conditions' | 'tab' 
       <Icon name="filter" />
       <span className="sessions-cond-text">{props.conditions.map((c, i) => <span key={i}>{i > 0 && ' · '}<b>{c}</b></span>)}</span>
       <button type="button" className="btn btn-sm sessions-cond-clear" onClick={() => emit({ type: 'search.clear' })}><Icon name="close" />{t('list.cond.clear')}</button>
+      {props.sort && (
+        <Segmented size="xs" label={t('list.sort.label')} value={props.sort} options={[{ value: 'match', label: t('list.sort.match') }, { value: 'recent', label: t('list.sort.recent') }]}
+          onChange={(v) => emit({ type: 'search.sort', sort: v === 'recent' ? 'recent' : 'match' })} />
+      )}
       <span className="faint num sessions-cond-count">{count}</span>
     </div>
   );
@@ -214,8 +219,17 @@ export function SessionList(props: SessionListProps & SessionListOptions) {
   const id = props.id ?? 'session-results';
   // 並びの替わりを知らせる範囲。タブ、語、条件、ページ、1 ページの件数が替わったら、一覧はいきなり替えて何も知らせない（⑥）。
   // 同じ範囲のまま並びが替わったときは、並びはいきなり替え、上がった行と新しい行に淡い黄の印を付ける（⑤ の c）。
-  const listScope = JSON.stringify([props.tab, props.mode, props.text, props.filter, props.pager?.page ?? null, props.pager?.size ?? null]);
+  const listScope = JSON.stringify([props.tab, props.mode, props.text, props.filter, props.pager?.page ?? null, props.pager?.size ?? null, props.order ?? null]);
   const autoFocus = props.autoFocus ?? true;
+  // 並びを替えた結果が届いたら、一覧を薄れから現す。語が替わったときや最初の描画では動かさない。
+  const shownOrder = useRef(props.order);
+  useLayoutEffect(() => {
+    const before = shownOrder.current;
+    shownOrder.current = props.order;
+    if (before === undefined || props.order === undefined || before === props.order) return;
+    const el = document.getElementById(id);
+    if (el) fadeIn(el);
+  }, [props.order, id]);
   return (
     <>
       <StatusTabs tabs={props.tabs} tab={props.tab} />
@@ -226,7 +240,7 @@ export function SessionList(props: SessionListProps & SessionListOptions) {
       </div>
       {filtersOpen && <Filters id={filtersId} filter={props.filter} projects={props.projects} projectFixed={props.projectFixed} />}
       <Hints hints={props.hints} />
-      <ConditionRow conditions={props.conditions} tab={props.tab} filter={props.filter} loading={props.loading} total={props.total} />
+      <ConditionRow conditions={props.conditions} tab={props.tab} filter={props.filter} loading={props.loading} total={props.total} sort={props.sort} />
       <SessionRows id={id} {...(props.items ? { items: props.items } : { rows: props.rows })} variant={props.projectFixed ? 'project' : 'search'} autoFocus={autoFocus} page={props.pager?.page} statusColumn={props.statusColumn} emptyText={props.mode === 'search' && !props.loading ? t('list.empty.noMatch') : undefined} emptyNode={props.empty} badgeAction={badgeAction} scope={listScope} foot={props.foot} />
       {props.loadMore
         ? <LoadMore {...props.loadMore} />

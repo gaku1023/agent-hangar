@@ -378,6 +378,8 @@ export type State = {
   search: { text: string; filter: SearchFilter; page: number };
   /** 一覧の 1 ページの件数（PAGE_SIZES のどれか）。どの一覧も同じ件数を使う。端末ごとに localStorage に残し、起動時に読み戻す。 */
   pageSize: number;
+  /** 検索の結果の並び。条件ではないので search には入れず、条件をクリアしても画面を移っても残す。端末ごとに localStorage に残す。 */
+  searchSort: import('@agent-hangar/shared').SearchSort;
   /** 起動の進み。ダイアログからの起動も、再開もフォークも同じ状態を共有する。 */
   launch: LaunchState;
   /** 送った起動の準備の鍵（opencode のときだけ）。ダイアログが進みと問いを、閉じた後の知らせが成否の出し方を、これで決める。 */
