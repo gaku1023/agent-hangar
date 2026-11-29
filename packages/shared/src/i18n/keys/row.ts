@@ -59,7 +59,7 @@ export const rowKeys = {
   'row.status.auto.disposable': [],
   'row.status.auto.summary': [],
   'row.status.auto.idle': ['days'],
-  'row.status.auto.expired': ['days'],
+  'row.status.auto.expired': [],
   'row.status.auto.plain': [],
   'row.soon.delete': [],
   'row.empty.default': [],

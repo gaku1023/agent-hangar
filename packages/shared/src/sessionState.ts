@@ -19,17 +19,12 @@ export type SessionStateDto = { status: SessionStatus | null; note: string | nul
 /** 理由と根拠の上限。字数は文字単位（Array.from）で数える。 */
 export const STATE_NOTE_MAX = 200;
 /**
- * 提案を放っておける日数（2026-10-13 の決定、知らせの 9d）。
- * これを過ぎた Done の提案はサーバが自動で確定し（set_by は import）、Paused の提案は消す（却下として扱う）。
- * 画面は、Done の提案の行に残りの日数（「あと N 日で確定」）を出す。
+ * 提案を放っておける日数だった値（2026-10-13 の決定、知らせの 9d）。
+ * サーバの期限での確定と破棄は 2026-11-30 に廃止し、提案は会話が止まったときに 1 回だけ精算する（server の sessions/autoDone.ts）。
+ * 画面の「確認待ち」の表示（candidateDaysLeft）がまだ使うので残す。その表示を外したら、これも消す。
  */
 export const CANDIDATE_EXPIRE_DAYS = 7;
 const CANDIDATE_EXPIRE_MS = CANDIDATE_EXPIRE_DAYS * 86_400_000;
-
-/** 提案が放っておかれて期限を過ぎたか。at は提案の時刻。 */
-export function candidateExpired(at: number, now: number): boolean {
-  return now - at >= CANDIDATE_EXPIRE_MS;
-}
 
 /**
  * Done の提案が自動で確定するまでの残りの日数（切り上げ、0 以上、CANDIDATE_EXPIRE_DAYS 以下）。

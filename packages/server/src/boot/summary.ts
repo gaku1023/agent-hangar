@@ -1,12 +1,10 @@
-import { CANDIDATE_EXPIRE_DAYS, DEFAULT_AUTO_DONE_IDLE_DAYS, PRIMARY_ACCOUNT_ID } from '@agent-hangar/shared';
+import { DEFAULT_AUTO_DONE_IDLE_DAYS, PRIMARY_ACCOUNT_ID } from '@agent-hangar/shared';
 import type { SummaryApi } from '../http/deps.ts';
 import { RunAccounts } from '../runs/accounts.ts';
 import type { SummaryAccount } from '../provider/claude-code/summary/claude.ts';
 import { runAnnouncer } from '../runs/announce.ts';
-import { AUTO_DONE_POLL_MS, AutoDoneWatch, autoDoneCandidates, summaryCandidates } from '../sessions/autoDone.ts';
-import { translatorOf } from '../i18n/message.ts';
-import { CandidateExpiryWatch, expiryAnnounced, markExpiryAnnounced } from '../sessions/candidateExpiry.ts';
-import { expireCandidates, markAutoDone } from '../sessions/states.ts';
+import { AUTO_DONE_POLL_MS, AutoDoneWatch, autoDoneCandidates, settleCandidates, summaryCandidates } from '../sessions/autoDone.ts';
+import { clearExpiredRejections, markAutoDone, settleCandidate } from '../sessions/states.ts';
 import { SummaryJob } from '../summary/job.ts';
 import { RUN_ENDED_SUMMARY_OPTS, SummarizerSet } from '../summary/summarizers.ts';
 import { flushOnRunEnded } from '../sync/flushOnRunEnd.ts';
@@ -51,7 +49,7 @@ export function summaryAccountOf(accounts: Pick<RunAccounts, 'lastUsed'>): (sess
  */
 export function bootSummary(
   home: Pick<HomeParts, 'db' | 'device' | 'settings' | 'language'>,
-  delivery: Pick<DeliveryParts, 'hub' | 'sockets' | 'live' | 'compatLog'>,
+  delivery: Pick<DeliveryParts, 'hub' | 'live' | 'compatLog'>,
   runs: Pick<RunsParts, 'runs' | 'usage' | 'claudeBin' | 'accounts'>,
   sync: Pick<SyncParts, 'uploader'>,
 ): SummaryParts {
@@ -74,14 +72,11 @@ export function bootSummary(
     // 設定の「止まった会話を自動で Done にする」。
     enabled: () => home.settings.current.autoDone !== false,
   });
-  // 放っておかれた提案の片付け（sessions/candidateExpiry.ts）。自動の Done と同じ見回りで回す。
-  const tr = translatorOf(home.language);
-  const expiry = new CandidateExpiryWatch({
-    expire: (now) => expireCandidates(db, home.device.id, now),
-    announced: () => expiryAnnounced(db),
-    markAnnounced: () => markExpiryAnnounced(db),
-    clients: () => delivery.sockets.clientCount(),
-    announce: (n) => delivery.hub.broadcast({ type: 'toast', level: 'info', message: tr('session.status.autoConfirmed', { n, days: CANDIDATE_EXPIRE_DAYS }) }),
+  // 止まった会話の提案の精算（sessions/autoDone.ts の settleCandidates、2026-11-30）。自動の Done と同じ見回りと落ち着きで回す。
+  // 設定の「止まった会話を自動で Done にする」には従わない。提案は会話が出したもので、精算しなければ提案が残り続けるためである（廃止した 7 日の期限も設定に従わなかった）。
+  const settle = new AutoDoneWatch({
+    candidates: () => settleCandidates(db, home.device.id, { liveProviderIds: liveProviderIds(), now: Date.now() }),
+    mark: (id) => settleCandidate(db, home.device.id, id) !== null,
   });
   let autoDoneTimer: ReturnType<typeof setInterval> | null = null;
   return {
@@ -92,14 +87,27 @@ export function bootSummary(
     },
     rebuildClaude: () => summarizers.rebuildClaude(),
     startAutoDone() {
+      // 廃止した提案の期限で付いた却下の印を、1 回だけ外す（sessions/states.ts の clearExpiredRejections）。
+      try {
+        const cleared = clearExpiredRejections(db, home.device.id);
+        if (cleared.length) console.log(`[auto-done] 提案の期限で付いた却下の印を ${cleared.length} 件外しました`);
+      } catch (e) {
+        console.error('[auto-done]', e instanceof Error ? e.message : e);
+      }
       autoDoneTimer = setInterval(() => {
+        // 精算を先に回す。同じ会話が自動の Done の対象でもあるとき、提案の理由のまま決める。
+        try {
+          const settled = settle.tick();
+          if (settled.length) console.log(`[auto-done] 止まった会話の提案を ${settled.length} 件精算しました`);
+        } catch (e) {
+          console.error('[auto-done]', e instanceof Error ? e.message : e);
+        }
         try {
           const marked = autoDone.tick();
           if (marked.length) console.log(`[auto-done] 止まったセッションを ${marked.length} 件 Done にしました`);
         } catch (e) {
           console.error('[auto-done]', e instanceof Error ? e.message : e);
         }
-        expiry.tick();
       }, AUTO_DONE_POLL_MS);
       autoDoneTimer.unref();
     },

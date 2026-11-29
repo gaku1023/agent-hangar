@@ -1,4 +1,4 @@
-import { candidateExpired, CANDIDATE_EXPIRE_DAYS, isLaunchedBy, isQuietStatus, isReturnOn, isReturnTime, STATE_NOTE_MAX, type CandidateSource, type SessionCandidateDto, type SessionStateDto, type SessionStatus, type StateSetBy, type WakeOn } from '@agent-hangar/shared';
+import { isLaunchedBy, isQuietStatus, isReturnOn, isReturnTime, localDate, STATE_NOTE_MAX, type CandidateSource, type SessionCandidateDto, type SessionStateDto, type SessionStatus, type StateSetBy, type WakeOn } from '@agent-hangar/shared';
 import type { Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import { stampFacts } from './stateFacts.ts';
@@ -226,33 +226,54 @@ export function markAutoDone(db: Db, deviceId: string, sessionId: string, now = 
 }
 
 /**
- * 放っておかれた提案を片付ける（2026-10-13 の決定、知らせの 9d）。
- * 提案から CANDIDATE_EXPIRE_DAYS 日たった Done の提案は、提案の理由のまま Done にする。利用者が決めたものではないので set_by は import にする（自動の Done と同じ印）。
- * 同じだけたった Paused の提案は、戻る日の当てが外れているので消し、却下と同じく rejected_at を刻む（新しい発言までは出し直さない）。
- * 対象は、この端末が持つ（home_device）セッションだけである。他の端末のものは、その端末に任せる（自動の Done と同じ）。
- * 状態が付いていて見えない提案は触らない。
+ * 止まった会話の提案を 1 回だけ精算する（2026-11-30 の利用者の決定）。対象を選ぶのは sessions/autoDone.ts の settleCandidates である。
+ * Done の提案は、提案の理由のまま Done にする。Paused の提案は、リマインダーの日付が今日以降なら、日付と時刻のまま Paused にする。
+ * どちらも set_by は import にする。利用者が決めたものではないためで、conversation や user にすると、開き直した run を ParkWatch が止める（shared の isParked）。
+ * 日付が過ぎた Paused の提案と、日付の無い Paused の提案は、提案を消すだけにする。却下ではないので rejected_at は付けない（自動の Done を止めないため）。
+ * 提案の wake_on は状態に写さない。GitHub の webhook の結び付けは、画面で利用者が確定したときだけ作る（http/routes/sessions.ts）。
+ * 書く直前に読み直し、状態が付いた、提案が消えたものは書かずに null を返す。
  */
-export function expireCandidates(db: Db, deviceId: string, now = Date.now()): { confirmed: string[]; dropped: string[] } {
-  const rows = db.prepare(`
-    select st.* from session_states st
-    join sessions s on s.id = st.session_id and s.deleted_at is null and s.home_device = ?
-    where st.deleted_at is null and st.status is null and st.candidate_at is not null and st.candidate_at <= ?
-    order by st.candidate_at, st.session_id
-  `).all(deviceId, now - CANDIDATE_EXPIRE_DAYS * 86_400_000) as StateRow[];
-  const confirmed: string[] = [];
-  const dropped: string[] = [];
-  for (const r of rows) {
-    const cand = visibleCandidate(r);
-    if (!cand || !candidateExpired(cand.at, now)) continue;
-    if (cand.status === 'done') {
-      write(db, deviceId, r.session_id, { status: 'done', note: cand.note, return_on: null, return_time: null, set_by: 'import', set_at: now, ...NO_CANDIDATE });
-      confirmed.push(r.session_id);
-    } else {
-      write(db, deviceId, r.session_id, { ...NO_CANDIDATE, rejected_at: now });
-      dropped.push(r.session_id);
-    }
+export function settleCandidate(db: Db, deviceId: string, sessionId: string, now = Date.now()): 'done' | 'paused' | 'dropped' | null {
+  const cur = liveRow(db, sessionId);
+  const cand = cur ? visibleCandidate(cur) : null;
+  if (!cur || !cand) return null;
+  if (cand.status === 'done') {
+    write(db, deviceId, sessionId, { status: 'done', note: cand.note, return_on: null, return_time: null, set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
+    return 'done';
   }
-  return { confirmed, dropped };
+  // 日付は YYYY-MM-DD なので、文字列の比べがこの PC の暦の前後になる。今日の日付は過ぎていない（今日のリマインダーに出る）。
+  if (cand.returnOn === null || cand.returnOn < localDate(now)) {
+    write(db, deviceId, sessionId, { ...NO_CANDIDATE }, now);
+    return 'dropped';
+  }
+  write(db, deviceId, sessionId, { status: 'paused', note: cand.note, return_on: cand.returnOn, return_time: cand.returnTime, set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
+  return 'paused';
+}
+
+/** 期限で付いた却下の印を外したことを残す鍵（settings_local）。 */
+export const EXPIRED_REJECTIONS_CLEARED_KEY = 'candidateExpiry.rejectionsCleared';
+/** 期限は提案から 7 日だった。提案は最後の動きの少し後に出るので、その差の分だけ手前まで見る。 */
+const OLD_EXPIRE_MS = 7 * 86_400_000 - 60 * 60_000;
+
+/**
+ * 廃止した提案の期限（7 日）で付いた却下の印を外す。この PC が持つ会話だけを、1 回だけ行う（2026-11-30）。
+ * 期限は Paused の提案を消して rejected_at を刻んだので、印のある会話は自動の Done の対象から外れ、Active に残り続けていた。
+ * 印は本物の却下と同じ形で、提案の時刻も消えている。見分けは、最後の動きから 7 日以上たって付いた印かどうかで行う。
+ * 本物の却下は、期限の前（提案から 7 日以内）に画面で付けるので、この条件にはほぼ当たらない。
+ * 2 回目からは行わない。期限が無くなった後の本物の却下は、何日たってからでも付けられるためである。外した会話の id を返す。
+ */
+export function clearExpiredRejections(db: Db, deviceId: string, now = Date.now()): string[] {
+  if (db.prepare('select 1 from settings_local where key = ?').get(EXPIRED_REJECTIONS_CLEARED_KEY) !== undefined) return [];
+  const rows = db.prepare(`
+    select st.session_id id from session_states st
+    join sessions s on s.id = st.session_id and s.deleted_at is null and s.home_device = ?
+    where st.deleted_at is null and st.status is null and st.candidate_at is null and st.rejected_at is not null
+      and s.last_activity_at is not null and st.rejected_at - s.last_activity_at >= ?
+    order by st.session_id
+  `).all(deviceId, OLD_EXPIRE_MS) as { id: string }[];
+  for (const r of rows) write(db, deviceId, r.id, { rejected_at: null }, now);
+  db.prepare("insert into settings_local (key, value) values (?, '1') on conflict(key) do update set value = excluded.value").run(EXPIRED_REJECTIONS_CLEARED_KEY);
+  return rows.map((r) => r.id);
 }
 
 export type ProposeStateOutcome = 'proposed' | 'set' | 'rejected_before' | 'already_set';

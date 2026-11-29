@@ -60,7 +60,7 @@ export const rowJa: AreaDictionary<typeof rowKeys> = {
   'row.status.auto.disposable': 'hangar が自動で Done にしました（3 ターン以下で終了した会話）',
   'row.status.auto.summary': 'hangar が自動で Done にしました（要約が「完了」か「中止」）',
   'row.status.auto.idle': 'hangar が自動で Done にしました（{days} 日以上アクティビティがなかった会話）',
-  'row.status.auto.expired': 'Claude の Done の提案を、{days} 日経過したため自動で確定しました',
+  'row.status.auto.expired': 'Claude の Done の提案を、hangar が自動で確定しました',
   'row.status.auto.plain': 'hangar が自動で Done にしました',
   'row.soon.delete': 'まもなく削除',
   'row.empty.default': 'セッションはまだありません',

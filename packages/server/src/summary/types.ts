@@ -59,7 +59,7 @@ export const PROPOSAL_DAYS_MAX = 14;
 /**
  * 状態の提案を読む。done と paused のほかは提案なしとする。
  * 根拠が空なら 1 文の要約で埋め、200 字で切る。提案の根拠は 1 字以上が要るためである。
- * paused の日数は整数に丸めて 1〜14 に収め、数でなければ 1（明日）にする。
+ * paused の日数は整数に丸めて 1〜14 に収める。数でなければ日付が無いので、提案なしとする。
  */
 function parseProposal(o: Record<string, unknown>, oneLiner: string): SummaryProposal | null {
   const status = o.proposed_status;
@@ -67,7 +67,9 @@ function parseProposal(o: Record<string, unknown>, oneLiner: string): SummaryPro
   const raw = typeof o.proposed_note === 'string' ? o.proposed_note.trim() : '';
   const note = [...(raw || oneLiner)].slice(0, STATE_NOTE_MAX).join('');
   if (status === 'done') return { status, note, returnInDays: null };
-  const n = typeof o.proposed_return_in_days === 'number' && Number.isFinite(o.proposed_return_in_days) ? Math.round(o.proposed_return_in_days) : 1;
+  // 日数の無い paused は日付なしの提案になるので、提案にしない（2026-11-30。日付なしの Paused の提案は受け付けない）。
+  if (typeof o.proposed_return_in_days !== 'number' || !Number.isFinite(o.proposed_return_in_days)) return null;
+  const n = Math.round(o.proposed_return_in_days);
   return { status, note, returnInDays: Math.min(PROPOSAL_DAYS_MAX, Math.max(1, n)) };
 }
 

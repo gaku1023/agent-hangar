@@ -24,7 +24,6 @@ export const sessionJa: AreaDictionary<typeof sessionKeys> = {
   'session.status.reasonMustBeString': '理由は文字列で指定してください',
   'session.status.returnOnMustBeString': 'リマインダーの日付は YYYY-MM-DD 形式の文字列で指定してください',
   'session.status.returnTimeMustBeString': 'リマインダーの時刻は HH:MM 形式の文字列で指定してください',
-  'session.status.autoConfirmed': '{days} 日経過した Done の提案 {n} 件を自動で確定しました',
   'session.status.noteEmpty': '理由が空です',
   'session.status.noteTooLong': '理由は {max} 字までです',
   'session.status.returnOnInvalid': 'リマインダーの日付は YYYY-MM-DD 形式の、実在する日付で指定してください',

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
-import { CANDIDATE_EXPIRE_DAYS } from '@agent-hangar/shared';
-import { clearOnNewPrompt, confirmSessionState, expireCandidates, getSessionState, NO_STATE, proposeSessionState, rejectSessionState, setSessionState, setSessionTrashed, StateInputError } from './states.ts';
+import { clearExpiredRejections, clearOnNewPrompt, confirmSessionState, settleCandidate, getSessionState, NO_STATE, proposeSessionState, rejectSessionState, setSessionState, setSessionTrashed, StateInputError } from './states.ts';
 
 function seed() {
   const db = openDb(':memory:');
@@ -341,36 +340,70 @@ describe('戻る時刻', () => {
   });
 });
 
-// 放っておかれた提案（2026-10-13 の決定、知らせの 9d）。Done の提案は 7 日で自動で確定し、Paused の提案は消す（却下として扱う）。
-describe('放っておかれた提案', () => {
+// 止まったときの精算（2026-11-30 の決定）。提案の期限（7 日）は廃止した。
+describe('止まったときの精算', () => {
   const DAY = 86_400_000;
-  const T0 = 1_000_000_000;
-  const done = { status: 'done' as const, note: '頼まれた 2 ファイルを直した', returnOn: null, source: 'post_hoc' as const };
-  it('7 日たった Done の提案は、提案の理由のまま Done にし、自動の印（set_by は import）を付ける', () => {
+  // この PC の暦で 2026-10-01 の正午。戻る日の比べはこの PC の暦で行う。
+  const T0 = new Date(2026, 9, 1, 12, 0).getTime();
+  const done = { status: 'done' as const, note: '頼まれた 2 ファイルを直した', returnOn: null, source: 'in_session' as const };
+  it('Done の提案は、提案の理由のまま Done にし、自動の印（set_by は import）を付ける', () => {
     const db = seed();
-    expect(CANDIDATE_EXPIRE_DAYS).toBe(7);
     proposeSessionState(db, 'd', 's1', { ...done, now: T0 });
-    expect(expireCandidates(db, 'd', T0 + 7 * DAY - 1)).toEqual({ confirmed: [], dropped: [] });
-    expect(getSessionState(db, 's1')!.candidate).not.toBeNull();
-    expect(expireCandidates(db, 'd', T0 + 7 * DAY)).toEqual({ confirmed: ['s1'], dropped: [] });
-    expect(getSessionState(db, 's1')).toEqual({ status: 'done', note: '頼まれた 2 ファイルを直した', returnOn: null, returnTime: null, setBy: 'import', setAt: T0 + 7 * DAY, candidate: null });
+    expect(settleCandidate(db, 'd', 's1', T0 + 90_000)).toBe('done');
+    expect(getSessionState(db, 's1')).toEqual({ status: 'done', note: '頼まれた 2 ファイルを直した', returnOn: null, returnTime: null, setBy: 'import', setAt: T0 + 90_000, candidate: null });
   });
-  it('7 日たった Paused の提案は消し、却下と同じく rejected_at を刻む', () => {
+  it('リマインダーの日付が今日以降の Paused の提案は、日付と時刻のまま Paused にする', () => {
+    const db = seed();
+    proposeSessionState(db, 'd', 's1', { ...paused, returnTime: '09:30', now: T0 });
+    expect(settleCandidate(db, 'd', 's1', T0 + 90_000)).toBe('paused');
+    expect(getSessionState(db, 's1')).toEqual({ status: 'paused', note: paused.note, returnOn: '2026-10-02', returnTime: '09:30', setBy: 'import', setAt: T0 + 90_000, candidate: null });
+    const db2 = seed();
+    proposeSessionState(db2, 'd', 's1', { ...paused, returnOn: '2026-10-01', now: T0 });
+    expect(settleCandidate(db2, 'd', 's1', T0 + 90_000)).toBe('paused');
+  });
+  it('リマインダーの日付が過ぎた、または日付の無い Paused の提案は、提案を消すだけで却下の印は付けない', () => {
     const db = seed();
     proposeSessionState(db, 'd', 's1', { ...paused, now: T0 });
-    expect(expireCandidates(db, 'd', T0 + 8 * DAY)).toEqual({ confirmed: [], dropped: ['s1'] });
-    expect(row(db)).toMatchObject({ status: null, candidate_at: null, candidate_status: null, rejected_at: T0 + 8 * DAY });
+    expect(settleCandidate(db, 'd', 's1', T0 + 2 * DAY)).toBe('dropped');
+    expect(row(db)).toMatchObject({ status: null, candidate_at: null, candidate_status: null, rejected_at: null });
+    const db2 = seed();
+    proposeSessionState(db2, 'd', 's1', { ...paused, returnOn: null, now: T0 });
+    expect(settleCandidate(db2, 'd', 's1', T0 + 90_000)).toBe('dropped');
+    expect(row(db2)).toMatchObject({ status: null, candidate_at: null, rejected_at: null });
   });
-  it('他の端末のセッション、状態が付いたもの、消したセッションは触らない。何も無ければ書かない', () => {
+  it('提案が無い、状態が付いているものは書かない', () => {
     const db = seed();
-    upsertShared(db, 'sessions', { id: 's2', provider: 'claude-code', provider_session_id: 'u2', cwd: '/w', home_device: 'other' }, 'other');
-    proposeSessionState(db, 'd', 's2', { ...done, now: T0 });
+    expect(settleCandidate(db, 'd', 's1', T0)).toBeNull();
     proposeSessionState(db, 'd', 's1', { ...done, now: T0 });
     setSessionState(db, 'd', 's1', { status: 'archived', setBy: 'user', now: T0 + 1 });
     const before = lastSeq(db);
-    expect(expireCandidates(db, 'd', T0 + 30 * DAY)).toEqual({ confirmed: [], dropped: [] });
+    expect(settleCandidate(db, 'd', 's1', T0 + 90_000)).toBeNull();
     expect(lastSeq(db)).toBe(before);
-    expect(getSessionState(db, 's2')!.candidate).not.toBeNull();
+  });
+});
+
+// 廃止した期限で付いた却下の印（2026-11-30）。最後の動きから 7 日以上たって付いた印は、期限で付いたものとみなして外す。
+describe('期限で付いた却下の印の解除', () => {
+  const DAY = 86_400_000;
+  const T0 = 1_000_000_000_000;
+  it('最後の動きから 7 日以上たって付いた印だけを外し、1 回だけ行う', () => {
+    const db = seed();
+    upsertShared(db, 'sessions', { id: 's1', provider: 'claude-code', provider_session_id: 'u1', cwd: '/w', home_device: 'd', last_activity_at: T0 }, 'd');
+    upsertShared(db, 'sessions', { id: 's2', provider: 'claude-code', provider_session_id: 'u2', cwd: '/w', home_device: 'd', last_activity_at: T0 }, 'd');
+    upsertShared(db, 'sessions', { id: 's3', provider: 'claude-code', provider_session_id: 'u3', cwd: '/w', home_device: 'other', last_activity_at: T0 }, 'other');
+    for (const id of ['s1', 's2', 's3']) proposeSessionState(db, 'd', id, { ...paused, now: T0 });
+    // s1 は期限（7 日）で付いた印、s2 は利用者が 1 日後に付けた印、s3 はほかの PC の会話。
+    rejectSessionState(db, 'd', 's1', T0 + 7 * DAY + 15_000);
+    rejectSessionState(db, 'd', 's2', T0 + DAY);
+    rejectSessionState(db, 'd', 's3', T0 + 8 * DAY);
+    expect(clearExpiredRejections(db, 'd')).toEqual(['s1']);
+    const rej = (id: string) => (db.prepare('select rejected_at r from session_states where session_id = ?').get(id) as { r: number | null }).r;
+    expect([rej('s1'), rej('s2'), rej('s3')]).toEqual([null, T0 + DAY, T0 + 8 * DAY]);
+    // 済んだ印を残し、2 回目は何もしない（以後の本物の却下を外さない）。
+    proposeSessionState(db, 'd', 's1', { ...paused, now: T0 + 20 * DAY });
+    expect(rejectSessionState(db, 'd', 's1', T0 + 20 * DAY + 1).result).toBe('rejected');
+    expect(clearExpiredRejections(db, 'd')).toEqual([]);
+    expect(rej('s1')).toBe(T0 + 20 * DAY + 1);
   });
 });
 
