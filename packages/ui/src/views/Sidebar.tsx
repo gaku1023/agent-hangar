@@ -19,6 +19,7 @@ import { collapseOut, growIn, markHit, motionOn } from './primitives/motionKit.t
 import { useMotionList } from './primitives/useMotionList.ts';
 import { paneDrag } from './paneDrag.ts';
 import { measureRows, pinFlight, slideRows } from './pinSlide.ts';
+import { useCurrentSlide } from './currentSlide.ts';
 import { spawnFoldKey } from '../presenters/spawnTree.ts';
 import { PeerMark } from './PeerOrigin.tsx';
 import { setOrchestratorOpen, useOrchestratorOpen } from './orchestratorOpen.ts';
@@ -546,6 +547,8 @@ function LiveSection(props: { live: SideLiveProps }) {
     pinFlight.instant = false;
     if (section.current) slideRows(section.current, f.before, f.moved);
   });
+  // 選択の行が替わったら、背景を前の行から滑らせる（押した直後で、両方の行が見えているときだけ）。
+  useCurrentSlide(section, [...live.pins, ...live.rows].find((r) => r.current)?.id ?? null);
   if (live.count === 0 && groupMotion.list.length === 0 && pinBlock.list.length === 0) return null;
   const menuRow = menu ? live.rows.find((r) => r.id === menu.id) ?? live.pins.find((r) => r.id === menu.id) ?? null : null;
   const closeMenu = (how: MenuCloseHow) => {

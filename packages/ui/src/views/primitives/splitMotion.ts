@@ -279,9 +279,3 @@ export function settleTop(el: HTMLElement, from: number): Animation | null {
   if (!motionOn(el) || from <= 0) return null;
   return el.animate([{ marginTop: `${from}px` }, { marginTop: '0px' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
 }
-
-/** 中身が替わった大きな見出しの名前を、下から出し直す。 */
-export function retitle(title: HTMLElement | null): Animation | null {
-  if (!title || !motionOn(title)) return null;
-  return riseParts([title])[0] ?? null;
-}

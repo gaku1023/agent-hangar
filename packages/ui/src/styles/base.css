@@ -155,6 +155,9 @@ a:hover { text-decoration: underline; }
 .main-inner { max-width: var(--main-w); margin: 0 auto; padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 4) var(--gutter-l); }
 /* 現れるものは、薄れから --rise だけ上がって来る。ぼかしは掛けない（入りの間に見えず、描画の層だけを作るため）。 */
 .screen { animation: enter var(--dur) var(--ease-out); }
+/* View Transitions で替えている間（runtime/present.ts が root に data-vt を付ける）は、root の重ねが同じ長さで出入りを受け持つ。
+   enter まで掛けると二重になり、中ほどで全体がくすむ。View Transitions が無い環境と reduced motion では data-vt が付かず、enter が唯一の動きになる。 */
+:root[data-vt] .screen { animation: none; }
 /* 一覧の画面（セッション一覧、プロジェクトのページ）はウィンドウの下端まで伸ばし、一覧が残りの高さを受け取る（.screen-fill）。
    上のバー（見出し、検索欄、絞り込み）の高さは折り返しで変わるので、100vh から決め打ちで引くと、バーが高いぶん一覧の下端がウィンドウの外へ出る。
    一覧には下限を持たせ、ウィンドウがそれより低いときだけ .main がスクロールする。
@@ -217,10 +220,12 @@ a:hover { text-decoration: underline; }
 /* 止まった会話は丸を白抜きにする。動いている丸と見分けるためである。 */
 .side-pins .side-live-row:not([data-live]) .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--ended); }
 .side-pins .side-live-row:not([data-live]) .side-live-name { color: var(--ink-2); }
-.side-live-row { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 30px; padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 3); border-radius: var(--r); color: var(--ink); cursor: grab; min-width: 0; transition: background var(--dur-fast) var(--ease-out); -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.side-live-row { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 30px; padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 3); border-radius: var(--r); color: var(--ink); cursor: grab; min-width: 0; position: relative; isolation: isolate; transition: background var(--dur-fast) var(--ease-out); -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .side-live-row:hover, .side-live-row[data-menu='true'] { background: rgba(255, 255, 255, 0.5); text-decoration: none; }
 .side-live-row:active { cursor: grabbing; }
-.side-live-row[aria-current='page'] { background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 40, 90, 0.1); }
+/* 選択の背景は ::before に置く。会話を替えると、前の行から次の行へ滑る（views/currentSlide.ts）。行そのものの背景は、ホバーでも付けない。 */
+.side-live-row[aria-current='page'], .side-live-row[aria-current='page']:hover { background: transparent; }
+.side-live-row[aria-current='page']::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 40, 90, 0.1); pointer-events: none; }
 .side-live-row > .dot { flex: none; }
 /* 中断した会話は元の席に残す。点は白抜き、名前は薄く、右に「中断」。実行中から変わる瞬間は、行を動かさず色だけを --dur-state で移す。 */
 .side-live-row .side-live-name { transition: color var(--dur-state) var(--ease-state); }
