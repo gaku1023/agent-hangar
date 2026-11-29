@@ -2499,7 +2499,11 @@ fn set_login_item(_app: &AppHandle, _on: bool) -> Result<(), String> {
 }
 
 /// トレイのアイコン。入力待ちがあれば印を足す。
+/// macOS は白黒の専用の絵（template image）、ほかはアプリのアイコンを使う。
 fn tray_image(app: &AppHandle, badge: bool) -> Option<tauri::image::Image<'static>> {
+    if cfg!(target_os = "macos") {
+        return Some(resident::mac_tray_icon(badge));
+    }
     let base = app.default_window_icon()?;
     let (w, h) = (base.width(), base.height());
     let rgba = if badge {
@@ -2567,16 +2571,10 @@ fn refresh_tray(app: &AppHandle) {
         Err(e) => log(&format!("tray menu failed: {e}")),
     }
     if let Some(img) = tray_image(app, !items.is_empty()) {
-        let _ = tray.set_icon(Some(img));
+        // 絵の差し替えと template の指定を一度に渡す。分けると一瞬だけ色が付く。macOS 以外は指定を無視する。
+        let _ = tray.set_icon_with_as_template(Some(img), cfg!(target_os = "macos"));
     }
     let _ = tray.set_tooltip(Some(resident::tooltip(lang, items.len())));
-    // macOS のメニューバーには、アイコンの横に件数を出す。
-    #[cfg(target_os = "macos")]
-    let _ = tray.set_title(if items.is_empty() {
-        None
-    } else {
-        Some(items.len().to_string())
-    });
 }
 
 /// トレイ（macOS はメニューバー）のアイコンを出す。出ていれば何もしない。
@@ -2608,7 +2606,7 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
         });
     }
     if let Some(img) = tray_image(app, !items.is_empty()) {
-        builder = builder.icon(img);
+        builder = builder.icon(img).icon_as_template(cfg!(target_os = "macos"));
     }
     builder.build(app).map_err(|e| e.to_string())?;
     refresh_tray(app);

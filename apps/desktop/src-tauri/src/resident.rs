@@ -262,7 +262,17 @@ pub fn tooltip(lang: &str, waiting: usize) -> String {
     }
 }
 
-/// アイコンの右下に赤い丸の印を描いた RGBA を返す。入力待ちがあるときのトレイのアイコンに使う。
+/// macOS のメニューバーのアイコン。黒と透明だけの絵で、色はシステムが付ける（template image）。
+/// 入力待ちがあれば右上に点を置いた版を返す。元の絵は `icons/tray-mac.svg`。
+pub fn mac_tray_icon(waiting: bool) -> tauri::image::Image<'static> {
+    if waiting {
+        tauri::include_image!("icons/tray-mac-waiting.png")
+    } else {
+        tauri::include_image!("icons/tray-mac.png")
+    }
+}
+
+/// アイコンの右下に赤い丸の印を描いた RGBA を返す。入力待ちがあるときのトレイ（macOS 以外）のアイコンに使う。
 /// 元の絵は変えず、丸の中だけを塗る。
 pub fn with_badge(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
     let mut out = rgba.to_vec();
@@ -536,6 +546,35 @@ mod tests {
         assert_eq!(&out[i..i + 4], &[229, 57, 53, 255]);
         // 大きさの合わない入力は、そのまま返す。
         assert_eq!(with_badge(&[1, 2, 3], 4, 4), vec![1, 2, 3]);
+    }
+
+    fn alpha(img: &tauri::image::Image<'_>, x: u32, y: u32) -> u8 {
+        img.rgba()[((y * img.width() + x) * 4 + 3) as usize]
+    }
+
+    #[test]
+    fn mac_tray_icons_are_black_and_clear() {
+        for waiting in [false, true] {
+            let img = mac_tray_icon(waiting);
+            assert_eq!((img.width(), img.height()), (36, 36));
+            let pixels: Vec<&[u8]> = img.rgba().chunks(4).collect();
+            // template image は透明度だけが使われる。色が混じっていたら、元の絵を取り違えている。
+            assert!(pixels.iter().all(|p| p[3] == 0 || p[..3] == [0, 0, 0]));
+            assert!(pixels.iter().any(|p| p[3] == 255));
+            assert!(pixels.iter().any(|p| p[3] == 0));
+        }
+    }
+
+    #[test]
+    fn mac_tray_waiting_mark_is_a_dot_with_a_gap_at_the_top_right() {
+        let (plain, waiting) = (mac_tray_icon(false), mac_tray_icon(true));
+        // 22 の座標で中心 (18, 5) の点。36 画素では (29, 8)。
+        assert_eq!(alpha(&waiting, 29, 8), 255);
+        assert_eq!(alpha(&plain, 29, 8), 0);
+        // 点（半径 3.6）と絵のあいだは抜く。中心から左へ 4.5 の位置は (22, 8)。
+        assert_eq!(alpha(&waiting, 22, 8), 0);
+        // 左下の絵は同じ。
+        assert_eq!(alpha(&waiting, 8, 30), alpha(&plain, 8, 30));
     }
 
     #[test]
