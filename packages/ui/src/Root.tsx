@@ -303,7 +303,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
           const t = shortcutTabs.find((x) => x.id === target);
           // Claude のタブは閉じない。止めるのは「停止」の役目である。
           if (t && t.kind === 'shell') { rt.emit({ type: 'tab.close', tabId: t.id }); return; }
-          // 閉じられるタブが無いとき、分割中なら操作中のペインを分割から外す（セッションは止めない）。
+          // 閉じられるタブが無いとき、分割中なら操作中のペインを分割から除外する（セッションは止めない）。
           const a = paneKeyAction(id, paneCtx());
           if (a && a !== 'none') rt.emit(a);
           return;

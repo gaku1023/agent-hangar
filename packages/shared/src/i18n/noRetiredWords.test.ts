@@ -13,6 +13,9 @@ import { describe, expect, it } from 'vitest';
 // 語の一覧は用語集の 20 章にある。時間帯、時刻帯、付帯のような普通の熟語は除く。
 const OLD = /\u672d|\u6bbb|\u91e6|\u9801|\u67f1|\u7a93|\u8033|\u7e01|\u6688\u3057|(?<!\u6642\u9593|\u6642\u523b|\u4ed8)\u5e2f/;
 
+// 同じ日の校閲で呼び方を決めた語（用語集 20.1）の旧語。RC 版、RC チャンネル、安定版チャンネル、常時接続、トークン付きの URL、分割から除外に置き換えた。
+const SETTLED = /\u8a66\u3057\u306e\u7248|\u8a66\u3057\u306e\u9053|\u5b89\u5b9a\u7248\u306e\u9053|\u8a66\u9a13\u7248|\u30ea\u30ea\u30fc\u30b9\u5019\u88dc\u7248|\u547c\u3073\u9234|\u9375\u4ed8\u304d\u306e URL|\u5206\u5272\u3092\u89e3\u9664|\u5206\u5272\u304b\u3089\u5916\u3059/;
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'server-dist', 'target', 'gen', '.git', '.claude', 'plans', 'superpowers']);
 const TEXT = /\.(ts|tsx|mts|mjs|js|rs|md|json|css|html|sh|ps1|nsh|toml|yml|yaml)$/;
@@ -38,7 +41,7 @@ describe('廃止した語（2026-11-29）が本体に残っていない', () => 
       ...fs.readdirSync(ROOT).filter((f) => /^README.*\.md$/.test(f)).map((f) => path.join(ROOT, f)),
     ];
     const hits = targets.flatMap((f) =>
-      fs.readFileSync(f, 'utf8').split('\n').flatMap((line, i) => (OLD.test(line) ? [`${path.relative(ROOT, f)}:${i + 1}`] : [])),
+      fs.readFileSync(f, 'utf8').split('\n').flatMap((line, i) => (OLD.test(line) || SETTLED.test(line) ? [`${path.relative(ROOT, f)}:${i + 1}`] : [])),
     );
     expect(hits).toEqual([]);
   });

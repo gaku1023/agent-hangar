@@ -16,6 +16,7 @@ effort: medium
 - `~/.claude/` 配下のファイルを書き換えない。読むだけにする。
 - コミットメッセージは英語の Conventional Commits 形式で、末尾に セッションが指示する現在の attribution 行（今は `Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>`） を付ける。
 - 日本語の文書やコメントは、一文ごとに改行し、ダッシュと中黒を地の文で使わない。
+- 画面の文言、MCP の説明文、docs を書くときは、先に用語集（`docs/superpowers/specs/2026-10-09-glossary.md`、とくに 13 章と 20 章）を読み、決めた語を使う。漢語を基本にし、意味の広い和語の動詞（起こす、届く、畳む、拾う、抱える、預かる、見張る など）と比喩の名詞を使わない。機械で守れる分は `forbiddenJa.ts` と `noRetiredWords.test.ts` が試験で止める。
 - パッケージ管理は npm を使う。pnpm は使わない。
 - 少ない試行で「できない」と結論しない。失敗したら自分のアプローチを先に疑う。
 

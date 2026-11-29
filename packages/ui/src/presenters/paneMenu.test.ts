@@ -15,7 +15,7 @@ describe('ペインの見出しの右クリック（paneMenuEntries）', () => {
     }
   });
 
-  it('ステータス、ID をコピー、最大化、右と下に空のペイン、均等、分割から外す、ほかを外すの順に並べる', () => {
+  it('ステータス、ID をコピー、最大化、右と下に空のペイン、均等、分割から除外、他を除外の順に並べる', () => {
     expect(paneMenuEntries(ja, base()).map((e) => [e.key, e.label])).toEqual([
       ['status', 'ステータス'], ['copyId', 'セッション ID をコピー'], ['zoom', 'ペインを最大化'], ['newRight', '右に空のペインを開く'], ['newDown', '下に空のペインを開く'],
       ['equalize', 'ペインのサイズを均等にする'], ['unsplit', '分割から除外'], ['closeOthers', '他のペインを分割から除外'],
