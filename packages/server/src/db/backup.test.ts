@@ -188,6 +188,45 @@ describe('控えの索引（元の jsonl が無い会話）', () => {
   });
 });
 
+describe('控えの形', () => {
+  // 控えは、残す行だけを新しいファイルへ写して作る。表、索引、トリガー、ビューの定義と、索引の表以外の行は、元の DB と同じでなければならない。
+  it('定義、索引の表以外の行、自動の番号、user_version は元の DB と同じになる', () => {
+    const file = path.join(tmp, 'hangar.db');
+    seedAt(file, LATEST - 1, (db) => {
+      db.exec(`
+        create table probe_auto (id integer primary key autoincrement, note text not null);
+        create table probe_gen (a integer not null, b integer generated always as (a * 2) virtual, c integer generated always as (a * 3) stored);
+        create table probe_norowid (k text primary key, v text) without rowid;
+        create index probe_gen_a on probe_gen(a);
+        create view probe_view as select note from probe_auto;
+        create trigger probe_trig after insert on probe_norowid begin update probe_auto set note = note || '!' where id = 1; end;
+        insert into probe_auto (note) values ('one'), ('two'), ('three');
+        delete from probe_auto where id = 3;
+        insert into probe_gen (a) values (1), (2);
+        insert into probe_norowid values ('x', 'y');
+        pragma user_version = 7;
+      `);
+    });
+    const schemaOf = (db: Database.Database) => db.prepare("select type, name, tbl_name, sql from sqlite_master where name not like 'sqlite_autoindex_%' order by type, name").all();
+    const before = new Database(file, { readonly: true });
+    const schema = schemaOf(before);
+    const tables = (before.prepare("select name from sqlite_master where type = 'table' and sql not like 'create virtual%' and name not like 'event_fts_%'").all() as { name: string }[]).map((r) => r.name);
+    const rows = Object.fromEntries(tables.map((t) => [t, before.prepare(`select * from "${t}" order by 1`).all()]));
+    before.close();
+
+    openDb(file, { now: () => AT, migrations: WITH_NEXT }).close();
+    const raw = new Database(path.join(tmp, 'backups', 'db', `hangar-v${LATEST - 1}-${STAMP}.db`), { readonly: true });
+    try {
+      expect(schemaOf(raw)).toEqual(schema);
+      for (const t of tables) expect(raw.prepare(`select * from "${t}" order by 1`).all(), t).toEqual(rows[t]);
+      expect(raw.pragma('user_version', { simple: true })).toBe(7);
+      expect(raw.pragma('integrity_check', { simple: true })).toBe('ok');
+      // 自動の番号は、消した 3 の続きから振られる。
+      expect(raw.prepare("select seq from sqlite_sequence where name = 'probe_auto'").get()).toEqual({ seq: 3 });
+    } finally { raw.close(); }
+  });
+});
+
 describe('backupStamp', () => {
   it('UTC のミリ秒までを詰めた形で、辞書順がそのまま時刻順になる', () => {
     expect(backupStamp(AT)).toBe(STAMP);

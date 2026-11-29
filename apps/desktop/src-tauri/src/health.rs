@@ -106,6 +106,10 @@ pub fn http_get_with(
     {
         return None;
     }
+    // Windows では、待ち受けの無いポートへの接続が断られるまでに約 2 秒かかる。表で居ないと分かれば試さない。
+    if crate::listeners::nobody_listening(addr) {
+        return None;
+    }
     let mut s = TcpStream::connect_timeout(&addr, left(start, timeout)?).ok()?;
 
     let extra: String = headers
