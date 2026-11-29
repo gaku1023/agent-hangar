@@ -39,7 +39,7 @@ export const confirmJa: AreaDictionary<typeof confirmKeys> = {
   'confirm.adopt.action': 'hangar に移動',
   'confirm.strayProcess.title': 'この会話の Claude はまだ終了していません',
   'confirm.strayProcess.lead': 'hangar では終了と表示していますが、Claude のプロセス（PID {pid}）は実行中です。',
-  'confirm.strayProcess.risk': 'このまま再開すると、2 つの Claude のプロセスが同じ会話を同時に実行し、トランスクリプトが混ざるおそれがあります。',
+  'confirm.strayProcess.risk': 'このまま再開すると、2 つの Claude のプロセスが同じ会話を同時に実行し、トランスクリプトに両方の内容が混在するおそれがあります。',
   'confirm.strayProcess.note': '停止すると、進行中の作業は中断されます。トランスクリプトは削除されません。',
   'confirm.strayProcess.ignore': '停止せずに再開',
   'confirm.strayProcess.stop': '停止して再開',

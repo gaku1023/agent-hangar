@@ -178,7 +178,7 @@ describe('routes', () => {
       // まとめた後の姿。この PC の場所と、到着した方の PC の場所を並べる。
       merged: { roots: [{ deviceName: null, path: path.join(ws, 'alpha'), here: true }, { deviceName: 'DESKTOP-01', path: 'D:\\workspace\\alpha', here: false }], fromSessions: 1 },
     });
-    expect((await r.json()).error).toBe('このディレクトリは、プロジェクト alpha のパスとして登録済みです');
+    expect((await r.json()).error).toBe('このディレクトリはプロジェクト alpha のパスとして登録済みです');
     // 断っただけで、何も書いていない。
     expect(db.prepare('select count(*) c from project_roots where project_id = ? and deleted_at is null').get('p-win')).toEqual({ c: 1 });
     const merged = await post('/api/projects/p-win/resolve', { kind: 'repoint', path: path.join(ws, 'alpha'), merge: true });
@@ -221,7 +221,7 @@ describe('routes', () => {
       expect(r.status).toBe(409);
       const body = await r.json();
       expect(body.code).toBeUndefined();
-      expect(body.error).toBe('このディレクトリは、プロジェクト scratch のパスとして登録済みです');
+      expect(body.error).toBe('このディレクトリはプロジェクト scratch のパスとして登録済みです');
     }
     expect(db.prepare('select deleted_at from projects where id = ?').get(id)).toEqual({ deleted_at: null });
   });

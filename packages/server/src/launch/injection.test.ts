@@ -25,7 +25,7 @@ const STATUS_JA = [
   '・ユーザーが終わりを告げたとき（「ありがとう」「ここまで」「マージした」「今日はここまで」など）',
   '・ユーザーが外部の出来事（CI、レビュー、明日の確認など）を待つと言ったとき',
   '・頼まれたことが全部済み、このセッションでやることはもう残っていないと、自分で判断したとき',
-  '作業が 1 つ済んだだけのとき、修正のやりとりの途中、ユーザーが次の指示を続けているとき、このセッションでやる次のステップが残っているときは聞かないでください。',
+  '作業が 1 つ完了しただけのとき、修正のやりとりの途中、ユーザーが次の指示を続けているとき、このセッションでやる次のステップが残っているときは聞かないでください。',
   '「まだ続ける」を選ばれたあとは、ユーザーがもう一度終わりを告げるか、外部の出来事を待つと言うまで、聞き直さないでください。',
   '聞かないときは、set_session_summary の進捗を正直に書いてください。待ちが明らかなら、propose_session_status に confirmed なしで提案だけ出してください。',
   'ユーザーが Done か Paused を選んだら、propose_session_status に confirmed: true で渡してください。答えずに次の指示へ進んだら、confirmed なしで提案だけ出してください。',
@@ -38,7 +38,7 @@ const LIVE_JA = [
 ];
 /** notify_user で知らせる段（launch.injection.notify）。 */
 const NOTIFY_JA = [
-  'ユーザーは複数のセッションを並べて使っており、このセッションの画面を見ていないことが多いです。返答を書き終えるたびに、hangar がこのセッションに未読の印を自動で付け、返答の最初の 1 文を添えます。返答は、何が起きたかが分かる 1 文から書き始めてください。',
+  'ユーザーは複数のセッションを並べて使っており、このセッションの画面を見ていないことが多いです。返答を書き終えるたびに、hangar がこのセッションに未読マークを自動で付け、返答の最初の 1 文を添えます。返答は何が起きたかが分かる 1 文から書き始めてください。',
   'ターンの終わりに notify_user を呼ぶ必要はありません。呼ぶのは次の 2 つのときだけです。どこに通知するかは hangar がユーザーの設定で決めるので、to は渡さないでください。',
   '・ターンの途中で、ユーザーに見てほしいことがあるとき：kind を "progress" にして、何が起きたかを 1 文で text に書きます。細かい手順のたびには呼ばないでください。',
   '・AskUserQuestion を使わずに、文で問いかけてターンを終えるとき：最後の返答を書く直前に kind を "ask" にして 1 回呼び、何を聞いているかを 1 文で text に書きます。AskUserQuestion で聞くときは呼ばなくて構いません。',
@@ -46,16 +46,16 @@ const NOTIFY_JA = [
 /** 知らせ方を保存する段（launch.injection.notifySave）。os は Mac か Windows、rules は今の決まり。 */
 const SAVE_JA = (os: string, rules: string) => [
   'ユーザーが通知方法を指定したら（AskUserQuestion の答えを含む）、set_notify_preference で保存してください。'
-  + `text にはユーザーの言葉をそのまま入れ、unread（未読の数）、os（${os} の通知）、phone（スマホの通知）のそれぞれに、通知する場面を done、ask、progress から選んで入れます。ユーザーが触れていない通知先は、現在の設定のままにします。現在の設定：${rules}。`,
+  + `text にはユーザーの言葉をそのまま指定し、unread（未読の数）、os（${os} の通知）、phone（スマホの通知）のそれぞれに、通知する場面を done、ask、progress から選んで指定します。ユーザーが触れていない通知先は、現在の設定のままにします。現在の設定：${rules}。`,
   `whileFocused（ユーザーが画面を見ている間も ${os} の通知を出すか）と merge（返答と入力待ちを 1 件の通知に統合するか）は、ユーザーがそう言ったときだけ true か false で渡してください。`,
   '保存したら、通知先ごとにどの場面で通知するかを返答で短く伝えてください。',
 ];
 const RULES_DEFAULT_JA = 'unread は done・ask・progress、os は done・ask、phone は done・ask';
 /** 知らせ方がまだ決まっていないときだけ足す段（launch.injection.notifyAsk）。 */
 const ASK_JA = (os: string) => [
-  '通知方法がまだ設定されていません。このセッションの最初の返答の終わりには、依頼が済んだかどうか、区切りかどうかに関係なく、必ず AskUserQuestion で、どんなときに通知してほしいかを 1 度だけ聞いてください。'
-  + `選択肢は「返答のたびに未読、${os} とスマホは済んだときと判断が必要なとき（デフォルト）」「${os} とスマホにも毎回」「${os} とスマホは判断が必要なときだけ」の 3 つにし、ユーザーは Other で自由に答えられます。答えたら set_notify_preference で保存してください。`
-  + 'この問いは、下の「このセッションをどうしますか」の決まり（終わりを告げたとき、外部の出来事を待つと言ったとき、このセッションでやることが残っていないと判断したときに聞く）とは別のもので、その決まりは当てはまりません。',
+  '通知方法がまだ設定されていません。このセッションの最初の返答の終わりには、依頼が完了したかどうか、区切りかどうかに関係なく、必ず AskUserQuestion で、どんなときに通知してほしいかを 1 度だけ聞いてください。'
+  + `選択肢は「返答のたびに未読、${os} とスマホは完了したときと判断が必要なとき（デフォルト）」「${os} とスマホにも毎回」「${os} とスマホは判断が必要なときだけ」の 3 つにし、ユーザーは Other で自由に答えられます。答えたら set_notify_preference で保存してください。`
+  + 'この問いは下の「このセッションをどうしますか」の決まり（終わりを告げたとき、外部の出来事を待つと言ったとき、このセッションでやることが残っていないと判断したときに聞く）とは別のもので、その決まりは当てはまりません。',
 ];
 /** Mac で、知らせ方が未設定の既定の入り（Windows の CI でも同じ文になるよう、OS を指す）。 */
 const MAC: InjectionParts = { askStatusAtEnd: true, liveHints: true, notifyUser: true, notify: { platform: 'darwin' } };
@@ -174,12 +174,12 @@ describe('renderInjection の PC をまたぐ段', () => {
   it('引き継ぎの段は、前と今の PC、時刻、パス、ブランチ、無いファイルを埋め、基本の段の直後に置く', () => {
     const t = renderInjection({ ...BASE, handover: FACTS });
     expect(t).toContain('この会話は work-pc（Windows）で 2026-10-12 18:05 まで進め、作業ディレクトリは D:\\src\\app でした。現在は this-mac（macOS）の /Users/me/src/app で続けています。\n');
-    expect(t).toContain('同期されたのは会話のトランスクリプトと hangar の記録だけです。ファイル、git の作業ツリー、未コミットの変更、環境（インストール、環境変数、シークレット）は同期されていません。\n');
+    expect(t).toContain('会話のトランスクリプトと hangar の記録だけが同期されました。ファイル、git の作業ツリー、未コミットの変更、環境（インストール、環境変数、シークレット）は同期されていません。\n');
     expect(t).toContain('この PC では /Users/me/src/app からの相対パスで読み替え、前の PC の絶対パスをそのまま使わないでください。\n');
     expect(t).toContain('会話の終わりのブランチは feature/x でした。この会話で編集したファイル 3 件のうち、この PC に無いもの：1 件\n- src/new.ts\n');
     expect(t).toContain('git status と git log -1 と現在のブランチを確認して');
     expect(t).toContain('AskUserQuestion で聞いてください。選択肢は「この PC で環境を整えて続ける（不足しているものを一緒に用意する）」「前の PC からファイルをコピーする（手順を示す。実行するのはユーザー）」「前の PC で続ける（この PC では何もしない）」「差を承知でこのまま進める」です。');
-    expect(t).toContain('ssh、scp、rsync は自分で実行しないでください。1 度合っていると確認したものは、その後は疑わないでください。\n');
+    expect(t).toContain('ssh、scp、rsync は自分で実行しないでください。1 度合っていると確認したものは、その後は再確認しないでください。\n');
     const at = (s: string) => t.indexOf(s);
     expect(at('あなたは agent-hangar')).toBeLessThan(at('この会話は work-pc'));
     expect(at('この会話は work-pc')).toBeLessThan(at('次の 3 つのどれかに当てはまったら'));
@@ -194,7 +194,7 @@ describe('renderInjection の PC をまたぐ段', () => {
   });
   it('引き継ぎが無ければ段を足さない', () => {
     expect(renderInjection({ ...BASE, handover: null })).not.toContain('この会話は');
-    expect(renderInjection(BASE)).not.toContain('同期されたのは');
+    expect(renderInjection(BASE)).not.toContain('だけが同期されました');
   });
   it('プロジェクトを 2 台以上で使っていれば弱い 1 文を足し、1 台なら足さない', () => {
     const two = renderInjection({ ...BASE, deviceCount: 2 });
@@ -417,7 +417,7 @@ describe('notify_user の段', () => {
     expect(cx.find((e) => e.key === 'notifySave')!.text).toContain('hangar の MCP サーバーの set_notify_preference ツール');
     for (const es of [oc, cx]) {
       const ask = es.find((e) => e.key === 'notifyAsk')!.text;
-      expect(ask).toContain('依頼が済んだかどうか、区切りかどうかに関係なく、必ず文で');
+      expect(ask).toContain('依頼が完了したかどうか、区切りかどうかに関係なく、必ず文で');
       expect(ask).toContain('set_notify_preference');
       expect(ask).not.toContain('AskUserQuestion');
     }
@@ -429,7 +429,7 @@ describe('notify_user の段', () => {
   it('どの節も、画面を見ていないことを前置きし、返答の頭の 1 文を hangar が添えると言う。ターンの終わりには呼ばせず、途中の progress と問いの ask だけで呼ばせる', () => {
     for (const k of ['launch.injection.notify', 'launch.injection.opencode.notify', 'launch.injection.codex.notify'] as const) {
       expect(tt('ja', k), k).toMatch(/^ユーザーは複数のセッションを並べて使っており、このセッションの画面を見ていないことが多いです。/);
-      expect(tt('ja', k), k).toContain('返答の最初の 1 文を添えます。返答は、何が起きたかが分かる 1 文から書き始めてください。');
+      expect(tt('ja', k), k).toContain('返答の最初の 1 文を添えます。返答は何が起きたかが分かる 1 文から書き始めてください。');
       expect(tt('ja', k), k).toContain('ターンの終わりに notify_user を呼ぶ必要はありません。');
       expect(tt('ja', k), k).toContain('最後の返答を書く直前に kind を "ask" にして 1 回呼び');
       expect(tt('ja', k), k).not.toContain('ターンを終えてユーザーに返すたびに');

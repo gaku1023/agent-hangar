@@ -237,7 +237,7 @@ describe('presentHome', () => {
   // 出どころと自動で確定するまでの日数（2026-10-13 の決定、知らせの 9d）。
   it('セッションの提案は、出どころと、Done なら自動で確定するまでの残りの日数を持つ', () => {
     const store = homeStore();
-    const cand = (status: 'done' | 'paused', source: 'in_session' | 'post_hoc', at: number) => ({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status, note: '済んだ', returnOn: status === 'paused' ? '2026-10-05' : null, returnTime: null, source, at } });
+    const cand = (status: 'done' | 'paused', source: 'in_session' | 'post_hoc', at: number) => ({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status, note: '完了', returnOn: status === 'paused' ? '2026-10-05' : null, returnTime: null, source, at } });
     store.sessions = { ...store.sessions, p1: session('p1', { state: cand('done', 'in_session', NOW - 36 * 3_600_000) }), p2: session('p2', { state: cand('paused', 'post_hoc', NOW - 3_600_000) }) };
     const h = presentHome(initialState(), store, NOW);
     expect(h.confirm.map((c) => (c.kind === 'session' ? [c.id, c.source, c.daysLeft] : null))).toEqual([['p1', 'in_session', 6], ['p2', 'post_hoc', null]]);

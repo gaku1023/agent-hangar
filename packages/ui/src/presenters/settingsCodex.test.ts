@@ -32,12 +32,12 @@ describe('設定の Codex の面', () => {
   });
   it('見つからないときは「見つかりません」のバッジと PATH の注記で、ログインの注記は出さない', () => {
     const p = present(store({ codexEnabled: true }, { found: false, version: null, verified: false, loggedIn: false }));
-    expect(p.version).toEqual({ kind: 'missing', installed: null, verified: '0.172.x', note: 'Codex が見つかりません（PC の PATH を確認してください）。', login: null });
+    expect(p.version).toEqual({ kind: 'missing', installed: null, verified: '0.172.x', note: 'Codex が見つかりません。PC の PATH を確認してください。', login: null });
     expect(p.badge).toEqual({ text: '見つかりません', tone: 'warn' });
   });
   it('ログインしていないときだけ、版の行の下に注記を足す（バッジは検証済みのまま）', () => {
     const p = present(store({ codexEnabled: true }, { ...FOUND, loggedIn: false }));
-    expect(p.version?.login).toBe('codex にログインしていません（ターミナルで codex login を実行してください）。');
+    expect(p.version?.login).toBe('codex にログインしていません。ターミナルで codex login を実行してください。');
     expect(p.badge).toEqual({ text: '検証済み', tone: 'ok' });
   });
   it('ログインが分からないとき（null）は、注記を出さない', () => {

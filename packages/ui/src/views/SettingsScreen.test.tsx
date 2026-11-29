@@ -98,7 +98,7 @@ const settingsProps = (over: Partial<SettingsProps> = {}): SettingsProps => ({
 
 const rulesProps = (over: Partial<SettingsProps['notifyRules']> = {}): SettingsProps['notifyRules'] => ({
   quote: '静かにしてほしい', defaultText: null,
-  rows: [{ key: 'unread', name: '未読数', level: 'すべて', off: false }, { key: 'os', name: 'Mac の通知', level: 'オフ', off: true }, { key: 'phone', name: 'スマホの通知', level: '済んだ', off: false }],
+  rows: [{ key: 'unread', name: '未読数', level: 'すべて', off: false }, { key: 'os', name: 'Mac の通知', level: 'オフ', off: true }, { key: 'phone', name: 'スマホの通知', level: '完了', off: false }],
   seed: { request: '知らせ方を変えたい。', quote: '' },
   ...over,
 });

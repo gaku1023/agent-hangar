@@ -17,7 +17,7 @@ export const orchestratorPaneJa: AreaDictionary<typeof orchestratorPaneKeys> = {
   'orchestratorPane.menu.wake': '再開',
   'orchestratorPane.status.switching': '切り替え中',
   'orchestratorPane.status.stoppedFailures': 'エラーで停止中（10 分に 3 回失敗）',
-  'orchestratorPane.context.label': '文脈: {tokens} トークン',
+  'orchestratorPane.context.label': 'コンテキスト: {tokens} トークン',
   'orchestratorPane.error.notRunning': '統括は実行中ではありません',
   'orchestratorPane.error.off': '統括はオフです',
   'orchestratorPane.error.switching': '新しい会話に切り替え中です',

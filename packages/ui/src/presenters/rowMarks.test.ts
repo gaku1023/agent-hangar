@@ -14,7 +14,7 @@ const turns = (n: number) => ({ turns: n, model: null, effort: null, filesChange
 describe('statusMark（状態のステータスの説明と自動の印）', () => {
   it('ステータスごとに、用語集の説明をツールチップにする', () => {
     expect(statusMark(ja, null, turns(5), null)).toEqual({ title: '進行中のもの', auto: false });
-    expect(statusMark(ja, st({ status: 'paused' }), turns(5), null)).toEqual({ title: '一時的に止めているもの', auto: false });
+    expect(statusMark(ja, st({ status: 'paused' }), turns(5), null)).toEqual({ title: '保留中のもの', auto: false });
     expect(statusMark(ja, st({ status: 'done' }), turns(5), null)).toEqual({ title: '完了したもの', auto: false });
     expect(statusMark(ja, st({ status: 'archived' }), turns(5), null)).toEqual({ title: '一覧に表示しないもの', auto: false });
     expect(statusMark(en, st({ status: 'paused' }), turns(5), null).title).toBe('On hold for now');

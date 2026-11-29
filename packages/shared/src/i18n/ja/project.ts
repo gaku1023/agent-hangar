@@ -6,7 +6,7 @@ export const projectJa: AreaDictionary<typeof projectKeys> = {
   'project.status.invalid': 'ステータスは active、paused、done、archived のいずれかです',
   'project.resolve.badKind': '操作の種類が正しくありません。repoint、archive、unlink のいずれかを指定してください',
   'project.resolve.dirMissing': '指定したディレクトリが見つかりません。存在するディレクトリを選択し直してください',
-  'project.resolve.sameFolder': 'このディレクトリは、プロジェクト {name} のパスとして登録済みです',
+  'project.resolve.sameFolder': 'このディレクトリはプロジェクト {name} のパスとして登録済みです',
   'project.instructions.badKind': 'kind は project、projectDotClaude、local、agents、memory のいずれかです',
   'project.instructions.fileMissing': 'ファイルが見つかりません。プロジェクトの画面を再読み込みしてください',
   'project.create.pathNotDir': 'path は既存のディレクトリではありません',
