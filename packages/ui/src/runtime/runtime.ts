@@ -2,7 +2,7 @@ import { codexEnabledOf, eventsAvailable, formatRoute, opencodeEnabledOf, parseR
 import { initialState, transition, type Effect, type Input, type State } from '../mediator/transition.ts';
 import { defaultSessionView } from '../mediator/sessionView.ts';
 import { duplicateOpenAction, LAUNCH_PREFS_KEY, NEW_SESSION_DRAFT_KEY, readDraft, readLaunchPrefs } from '../mediator/launch.ts';
-import { PAGE_SIZE_KEY, readPageSize } from '../mediator/paging.ts';
+import { PAGE_SIZE_KEY, readPageSize, readSearchSort, SEARCH_SORT_KEY } from '../mediator/paging.ts';
 import { NOTICES_READ_KEY, readNoticesRead } from '../mediator/notices.ts';
 import { CODEX_VERSION_SEEN_KEY, readCodexVersionSeen } from '../mediator/codexVersion.ts';
 import { OPENCODE_VERSION_SEEN_KEY, readOpencodeVersionSeen } from '../mediator/opencodeVersion.ts';
@@ -1309,6 +1309,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         panes: { ...cleanPaneLayout(deps.storage.get(PANES_KEY)), zoom: null, flash: null, tocPeek: [] },
         sidebarFolded: cleanSidebarFolded(deps.storage.get(SIDEBAR_FOLDED_KEY)), sidebarWidth: cleanSidebarWidth(deps.storage.get(SIDEBAR_WIDTH_KEY)), orchestratorWidth: cleanOrchWidth(deps.storage.get(ORCH_WIDTH_KEY)),
         pageSize: readPageSize(deps.storage.get(PAGE_SIZE_KEY)),
+        searchSort: readSearchSort(deps.storage.get(SEARCH_SORT_KEY)),
         // プロジェクト画面の右パネルで折りたたんだ節。形の違う値は捨てる。
         projectRailFolded: readProjectRailFolded(deps.storage.get(PROJECT_RAIL_KEY)),
         // 知らせ終えた戻る時点。開き直しても同じ時点を 2 度知らせない。

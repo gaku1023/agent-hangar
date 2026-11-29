@@ -90,6 +90,10 @@ describe('routes', () => {
     expect((await json(await get(`/api/sessions/${id}/live`))).body).toEqual({ sessionId: id, turnStartSeq: 42, intent: null, agents: [] });
     expect(asked).toEqual([id]);
   });
+  it('GET /api/search の sort=recent は新しい順で返し、知らない値は一致順にする', async () => {
+    expect((await json(await get('/api/search?q=channels&sort=recent'))).body.sort).toBe('recent');
+    expect((await json(await get('/api/search?q=channels&sort=x'))).body.sort).toBeUndefined();
+  });
   it('非対話の会話は一覧と bootstrap に載らず、?headless=1 の一覧と検索の結果（sessions）で引ける', async () => {
     const hit = (await json(await get('/api/search?q=' + encodeURIComponent('チャンネル')))).body.hits[0].sessionId as string;
     db.prepare('update session_stats set headless = 1 where session_id = ?').run(hit);

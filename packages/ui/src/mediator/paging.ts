@@ -1,3 +1,4 @@
+import type { SearchSort } from '@agent-hangar/shared';
 import type { Step, State } from './types.ts';
 
 /** 1 ページの件数を残す localStorage の鍵。値は件数そのもの。 */
@@ -31,4 +32,12 @@ export function pageSizeStep(state: State, size: number): Step | null {
     state: { ...state, pageSize: size, search: { ...state.search, page: keep(state.search.page) } },
     effects: [{ kind: 'storage.save', key: PAGE_SIZE_KEY, value: size }],
   };
+}
+
+/** 検索の結果の並びを残す localStorage の鍵。 */
+export const SEARCH_SORT_KEY = 'sessions.searchSort';
+
+/** 保存から読んだ並び。recent 以外（手で書き換えられたなど）は一致順にする。 */
+export function readSearchSort(v: unknown): SearchSort {
+  return v === 'recent' ? 'recent' : 'match';
 }

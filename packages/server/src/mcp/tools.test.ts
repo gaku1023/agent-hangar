@@ -252,6 +252,14 @@ describe('MCP tools', () => {
     expect(hit).toMatchObject({ session_id: alphaId, title: '動画チャンネルの整理', resume_command: `claude -r ${SESSION_ALPHA}` });
     expect((hit.snippets as unknown[]).length).toBeGreaterThan(0);
   });
+  it('search_sessions の sort: recent は最後の活動の新しい順で返し、省くと一致順のまま', () => {
+    upsertShared(db, 'sessions', { id: 's-name', provider: 'claude-code', provider_session_id: 'p-name', cwd: '/w', home_device: 'd', custom_title: 'zebraword の会話', last_activity_at: 1000 }, 'd');
+    upsertShared(db, 'sessions', { id: 's-sum', provider: 'claude-code', provider_session_id: 'p-sum', cwd: '/w', home_device: 'd', custom_title: '別の題', last_activity_at: 2000 }, 'd');
+    db.prepare("insert into session_summaries (session_id, title, one_liner, body, state, next_steps, source, based_on_turns, updated_at, origin_device) values ('s-sum', 't', 'zebraword を直した', '', 'done', '[]', 'in_session', 0, 1, 'd')").run();
+    const ids = (args: Record<string, unknown>) => (call('search_sessions', { query: 'zebraword', ...args }).hits as { session_id: string }[]).map((h) => h.session_id);
+    expect(ids({})).toEqual(['s-name', 's-sum']);
+    expect(ids({ sort: 'recent' })).toEqual(['s-sum', 's-name']);
+  });
   it('list_sessions と search_sessions は、会話を最後に動かした PC を添え、この PC かどうかを言う', () => {
     upsertShared(db, 'devices', { id: 'd', name: 'this-mac', platform: 'darwin', last_seen_at: 1 }, 'd');
     upsertShared(db, 'devices', { id: 'win', name: 'work-pc', platform: 'win32', last_seen_at: 1 }, 'win');

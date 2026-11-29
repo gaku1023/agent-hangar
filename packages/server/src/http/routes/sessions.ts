@@ -136,6 +136,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     const stop = q.stop === 'permission' || q.stop === 'limited' ? q.stop : undefined;
     const status = q.status && STATUS_FILTERS.has(q.status) ? (q.status as NonNullable<SearchParamsDto['status']>) : undefined;
     const hideArchived = q.hideArchived === 'true' || q.hideArchived === '1';
+    const sort = q.sort === 'recent' ? ('recent' as const) : undefined;
     const withRows = q.rows === '1';
     const tokens = splitFtsTokens(q.q ?? '');
     if (tokens.long.length === 0 && tokens.short.length === 0 && !q.file) {
@@ -158,7 +159,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     // 自動で続かずにリセットを過ぎたもの（リセット済み）は、入力待ちに数える（shared の liveWithLimit。UI の数え方と同じ）。
     const stops = stopReasonsOf(db, deps.live(), Date.now());
     const liveOf = (sid: string, psid: string) => liveFilterOf(quietLive(liveWithLimit(liveStatus.get(psid) ?? null, stops.limit(psid)), settled.get(sid)?.status, wokeSince(db, sid, settled.get(sid)?.at ?? null)), alive.has(sid), parked.has(sid));
-    const result = searchSessions(db, { q: q.q ?? '', projectId: q.projectId || undefined, since: numberOr(q.since), until: numberOr(q.until), live, stop, file: q.file || undefined, limit: numberOr(q.limit), offset: numberOr(q.offset), status, hideArchived }, liveOf, (_sid, psid) => stops.reason(psid));
+    const result = searchSessions(db, { q: q.q ?? '', projectId: q.projectId || undefined, since: numberOr(q.since), until: numberOr(q.until), live, stop, file: q.file || undefined, limit: numberOr(q.limit), offset: numberOr(q.offset), status, hideArchived, sort }, liveOf, (_sid, psid) => stops.reason(psid));
     // rows=1 なら当たった会話の行を添える。この PC に無い会話の行も、非対話の会話も出せる（ids で名指しするので外されない）。
     if (withRows) {
     const byId = new Map(listSessions(db, deps.live(), { deviceId, ids: result.hits.map((h) => h.sessionId) }).map((s) => [s.id, s]));
