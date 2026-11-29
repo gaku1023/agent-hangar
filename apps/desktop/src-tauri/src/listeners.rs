@@ -114,13 +114,19 @@ mod tests {
 
     #[test]
     fn someone_when_loopback_or_any_address_listens_on_the_port() {
-        assert!(!nobody_in(&[l([127, 0, 0, 1], 4177)], DEST.parse().unwrap()));
+        assert!(!nobody_in(
+            &[l([127, 0, 0, 1], 4177)],
+            DEST.parse().unwrap()
+        ));
         assert!(!nobody_in(&[l([0, 0, 0, 0], 4177)], DEST.parse().unwrap()));
     }
 
     #[test]
     fn a_listener_on_another_address_does_not_count() {
-        assert!(nobody_in(&[l([192, 168, 1, 2], 4177)], DEST.parse().unwrap()));
+        assert!(nobody_in(
+            &[l([192, 168, 1, 2], 4177)],
+            DEST.parse().unwrap()
+        ));
     }
 
     #[test]
