@@ -5,7 +5,7 @@ import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
 import { useEmit } from '../action/chain.tsx';
 import { presentRemoteShell } from '../presenters/remoteShell.ts';
-import { LAYOUT_MOVING_ATTR, LAYOUT_SETTLED, beginLayoutMotion, endLayoutMotion } from './primitives/layoutMotion.ts';
+import { LAYOUT_MOVING_ATTR, LAYOUT_REFLOW, LAYOUT_SETTLED, beginLayoutMotion, endLayoutMotion } from './primitives/layoutMotion.ts';
 import { collapseOut, fadeIn, fadeOut, growIn, motionOn, resizeFrom, riseIn } from './primitives/motionKit.ts';
 import { usePresence } from './primitives/usePresence.ts';
 import { useNow } from './primitives/useNow.ts';
@@ -161,7 +161,10 @@ export function TerminalPane(props: { tabId: string; hint: string | null; live: 
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitIfStill);
     ro?.observe(el);
     window.addEventListener(LAYOUT_SETTLED, fitIfStill);
-    return () => { ro?.disconnect(); window.removeEventListener(LAYOUT_SETTLED, fitIfStill); };
+    // 右の欄などの動きは、始める前に最終の幅で 1 度組み直させる（動きの間は組み直さない）。
+    const fitFinal = (e: Event) => { const m = el.closest(`[${LAYOUT_MOVING_ATTR}]`); if (!m || m === (e as CustomEvent<Element | undefined>).detail) host.fit(props.tabId); };
+    window.addEventListener(LAYOUT_REFLOW, fitFinal);
+    return () => { ro?.disconnect(); window.removeEventListener(LAYOUT_SETTLED, fitIfStill); window.removeEventListener(LAYOUT_REFLOW, fitFinal); };
   }, [host, props.tabId]);
 
   const status = host?.status(props.tabId) ?? null;

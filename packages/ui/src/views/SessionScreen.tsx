@@ -23,6 +23,7 @@ import { GitUnsafeNote } from './GitUnsafeNote.tsx';
 import { Segmented } from './primitives/Segmented.tsx';
 import { StatusSelect } from './primitives/StatusSelect.tsx';
 import { usePresence } from './primitives/usePresence.ts';
+import { useLate } from './useLate.ts';
 import { SpawnedFrom, SpawnedPills } from './SpawnedLinks.tsx';
 import { SplitPane } from './SplitPane.tsx';
 import { TabStrip } from './TabStrip.tsx';
@@ -99,6 +100,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   const boxRef = useRef<HTMLDivElement>(null);
   const paneSession = useRef(props.id);
   const pane = usePresence<HTMLElement>(tocOpen, (inner) => (!narrow && paneSession.current === props.id && boxRef.current ? playPaneMotion(boxRef.current, PANE_SHAPE.toc.open, inner, false) : null));
+  const oneLinerLate = useLate(props.id, props.oneLiner ?? '');
   const paneFirst = useRef(true);
   useLayoutEffect(() => {
     if (paneFirst.current) { paneFirst.current = false; return; }
@@ -219,7 +221,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
     // 操作は状態に合う 1 つだけを主にし、残りは「…」に入れる（A1）。
     <PageHeading title={props.name} parent={props.parent} lead={<StatusDot status={props.live} aside={props.aside} reason={props.reason ?? null} />} titleClassName="session-name" rowClassName="session-hero" hero={id} below={belowLines} origin={<SpawnedFrom from={props.spawnedFrom} />}>
       <SessionBadges badges={props.badges} />
-      {props.oneLiner ? <span key={props.oneLiner} className="session-oneliner" title={props.oneLiner}>{props.oneLiner}</span> : <span className="spacer" />}
+      {props.oneLiner ? <span key={props.oneLiner} className="session-oneliner" data-late={oneLinerLate ? 'true' : undefined} title={props.oneLiner}>{props.oneLiner}</span> : <span className="spacer" />}
       {/* ステータス（4A）。操作の並びの先頭、主の操作の左に置く。見た目と一言はプロジェクト画面のステータスと同じ。 */}
       {statusNode}
       {primaryButton}

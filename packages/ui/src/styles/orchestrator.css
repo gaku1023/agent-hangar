@@ -7,7 +7,7 @@
 .orch-panel { width: var(--orch-w, 340px); max-width: 44vw; min-height: 0; display: flex; border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--glass-drop), inset 0 0 0 1px var(--line); overflow: hidden; }
 .orch-panel-in { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .orch-grip { position: absolute; z-index: 3; top: calc(var(--u) * 3); bottom: calc(var(--u) * 3); left: -4px; width: 8px; cursor: col-resize; touch-action: none; }
-.orch-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--accent); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.orch-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--accent); opacity: 0; transition: opacity var(--dur-hover-out) var(--ease-enter); }
 .orch-grip:hover::after, .orch-grip:focus-visible::after, .shell[data-orch-drag] .orch-grip::after { opacity: 0.55; }
 .orch-grip:focus-visible { outline: none; }
 .shell[data-orch-drag], .shell[data-orch-drag] * { cursor: col-resize !important; -webkit-user-select: none; user-select: none; }

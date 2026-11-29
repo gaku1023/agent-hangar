@@ -15,11 +15,11 @@ describe('ホームの動きの CSS', () => {
     expect(base).not.toContain('data-glide');
     expect(block(base, '[data-hit]')).toMatch(/animation: hit var\(--dur-flash\)/);
   });
-  it('選んだタブとページの塗りは、1 コマ置いてから位置と大きさを --dur で滑らせる', () => {
+  it('選んだタブとページの塗りは、1 コマ置いてから位置と大きさを --dur-press で滑らせる', () => {
     const rows = read('./rows.css');
     for (const sel of [".sessions-tabs[data-ready='true'] .sessions-tab-thumb", ".pager-nums[data-ready='true'] .pager-thumb"]) {
-      expect(block(rows, sel), sel).toMatch(/left var\(--dur\) var\(--ease-out\)/);
-      expect(block(rows, sel), sel).toMatch(/width var\(--dur\) var\(--ease-out\)/);
+      expect(block(rows, sel), sel).toMatch(/left var\(--dur-press\) var\(--ease-enter\)/);
+      expect(block(rows, sel), sel).toMatch(/width var\(--dur-press\) var\(--ease-enter\)/);
     }
     // 塗りは敷いた 1 つだけが持ち、選んだボタン自身は地を持たない。
     expect(block(rows, ".sessions-tab[aria-pressed='true']")).not.toMatch(/box-shadow/);

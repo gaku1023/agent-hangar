@@ -17,6 +17,7 @@ import { MicButton } from './primitives/MicButton.tsx';
 import { VoicePill } from './primitives/VoicePill.tsx';
 import { useLanguage, useT } from './primitives/language.tsx';
 import { collapseOut, fadeIn } from './primitives/motionKit.ts';
+import { motionMs } from './primitives/motion.ts';
 import { MenuButton, type MenuItem } from './primitives/MenuButton.tsx';
 import type { PeerChatRow } from '../presenters/peerChat.ts';
 import { pillarClose, pillarOpen } from './primitives/pillarMotion.ts';
@@ -73,12 +74,12 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
   useEffect(() => { emit({ type: 'orchestrator.pillar', open }); }, [emit, open]);
   const toggle = (next: boolean) => setOrchestratorOpen(next);
 
-  // 丸が戻るときは薄れて現れる。
-  const wasMounted = useRef(presence.mounted);
+  // 丸は閉じるパネルと同時に現れる（遅れて入るものの長さで薄れ、半分だけ遅れる）。
+  const wasOpen = useRef(open);
   useLayoutEffect(() => {
-    if (wasMounted.current && !presence.mounted && dot.current) fadeIn(dot.current);
-    wasMounted.current = presence.mounted;
-  }, [presence.mounted]);
+    if (wasOpen.current && !open && dot.current) fadeIn(dot.current, '--dur-late', motionMs('--dur-late', dot.current) / 2);
+    wasOpen.current = open;
+  }, [open]);
   // パネルは外側の箱の幅を伸ばして入る。最初の描画（開いたまま始まる）は動かさない。
   const first = useRef(true);
   useLayoutEffect(() => {
@@ -148,7 +149,7 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
 
   return (
     <aside className="orch" data-open={open ? 'true' : undefined}>
-      {!presence.mounted && (
+      {!open && (
         <button ref={dot} type="button" className="orch-dot" data-tone={orch.tone} data-phase={helper ? orch.voice?.phase : undefined} aria-label={t('orchestratorPane.pillar.open')} title={`${orch.statusLabel} ${anywhereKeys(ORCH_KEYS)}`} onClick={() => toggle(true)} />
       )}
       {presence.mounted && (

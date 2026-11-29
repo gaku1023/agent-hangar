@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { collapseOut, fadeIn, fadeOut, staggerIn, growIn, haltSlide, liftIn, markHit, motionOn, popOut, resizeFrom, riseIn, risenKeys, shapeNow, slideAway, slideFrom } from './motionKit.ts';
+import { leaveGhost, collapseOut, fadeIn, fadeOut, staggerIn, growIn, haltSlide, liftIn, markHit, motionOn, popOut, resizeFrom, riseIn, risenKeys, shapeNow, slideAway, slideFrom } from './motionKit.ts';
 import { beginLayoutMotion, endLayoutMotion, LAYOUT_MOVING_ATTR, LAYOUT_SETTLED } from './layoutMotion.ts';
 
 /**
@@ -8,7 +8,7 @@ import { beginLayoutMotion, endLayoutMotion, LAYOUT_MOVING_ATTR, LAYOUT_SETTLED 
  */
 let values: Record<string, string> = {};
 const tokens = (dur: string) => {
-  values = { '--dur': dur, '--dur-fast': dur, '--dur-exit': dur, '--dur-swap': '150ms', '--stagger': '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--ease-enter': 'ease-enter', '--ease-leave': 'ease-leave', '--dur-fold-in': dur, '--dur-fold-out': dur, '--dur-dialog-in': dur, '--dur-dialog-out': dur, '--dur-notice-away': dur, '--dur-notice-out': dur };
+  values = { '--dur': dur, '--dur-fast': dur, '--dur-exit': dur, '--dur-swap': '150ms', '--stagger': '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--ease-enter': 'ease-enter', '--ease-leave': 'ease-leave', '--dur-fold-in': dur, '--dur-fold-out': dur, '--dur-dialog-in': dur, '--dur-dialog-out': dur, '--dur-notice-away': dur, '--dur-notice-out': dur, '--dur-menu-out': dur };
 };
 const fakeAnimate = () => {
   const calls: { frames: Keyframe[]; opts: KeyframeAnimationOptions }[] = [];
@@ -347,5 +347,36 @@ describe('layoutMotion', () => {
     endLayoutMotion(el);
     expect(el).not.toHaveAttribute(LAYOUT_MOVING_ATTR);
     window.removeEventListener(LAYOUT_SETTLED, settled);
+  });
+});
+
+describe('leaveGhost', () => {
+  it('外れた面の複製を元の座標に置いて --dur-menu-out、--ease-leave で薄れさせ、終わったら消す。複製は触れず、id を持たない', async () => {
+    tokens('90ms');
+    const calls = fakeAnimate();
+    const el = document.createElement('div');
+    el.id = 'menu-1';
+    el.style.left = '12px';
+    el.innerHTML = '<span id="x">a</span>';
+    leaveGhost(el);
+    const ghost = document.body.lastElementChild as HTMLElement;
+    expect(ghost).not.toBe(el);
+    expect(ghost.style.left).toBe('12px');
+    expect(ghost.id).toBe('');
+    expect(ghost.querySelector('[id]')).toBeNull();
+    expect(ghost).toHaveAttribute('inert');
+    expect(ghost).toHaveAttribute('aria-hidden', 'true');
+    expect(ghost.style.pointerEvents).toBe('none');
+    expect(calls[0]!.opts).toMatchObject({ duration: 90, easing: 'ease-leave', fill: 'forwards' });
+    await settle(() => {});
+    expect(ghost.isConnected).toBe(false);
+  });
+  it('動かない環境（長さ 0）では何もしない', () => {
+    tokens('0ms');
+    fakeAnimate();
+    const before = document.body.childElementCount;
+    leaveGhost(document.createElement('div'));
+    leaveGhost(null);
+    expect(document.body.childElementCount).toBe(before);
   });
 });

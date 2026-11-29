@@ -316,6 +316,8 @@ describe('起動を止めているチップ（赤い枠線、押すと揺れる�
     delete (HTMLElement.prototype as { animate?: unknown }).animate;
     document.documentElement.style.removeProperty('--dur');
   });
+  // 閉じたリストの退場の複製（leaveGhost）も animate を呼ぶ。揺れの数は、複製を除いて数える。
+  const shaken = () => animate.mock.contexts.filter((c) => !(c as HTMLElement).hasAttribute('aria-hidden'));
   const accountChip = () => within(screen.getByRole('group', { name: '起動の設定' })).getByRole('button', { name: /^アカウント/ });
 
   it('他の PC に無いアカウントは、そのチップだけに印が付く。選び直すと外れる', () => {
@@ -333,9 +335,9 @@ describe('起動を止めているチップ（赤い枠線、押すと揺れる�
     pick('起動する PC', 'Mac');
     fireEvent.click(startButton('Mac で起動'));
     expect(actions.find((a) => a.type === 'session.new.submitPeer')).toBeUndefined();
-    expect(animate.mock.contexts).toEqual([accountChip()]);
+    expect(shaken()).toEqual([accountChip()]);
     fireEvent.keyDown(startButton('Mac で起動'), { key: 'Enter', metaKey: true });
-    expect(animate).toHaveBeenCalledTimes(2);
+    expect(shaken()).toHaveLength(2);
     expect(actions.find((a) => a.type === 'session.new.submitPeer')).toBeUndefined();
   });
   it('ディレクトリの無いプロジェクトは、プロジェクトのチップに印が付く', () => {

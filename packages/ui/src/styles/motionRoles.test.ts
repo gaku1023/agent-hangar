@@ -20,7 +20,7 @@ describe('役割の長さ', () => {
     for (const r of roles) expect(ms(`--dur-${r}-out`), r).toBeLessThanOrEqual(ms(`--dur-${r}-in`));
   });
   // 2026-11-30 の試作 2 で利用者が選んだ値。
-  it('画面の替わり 180、統括の柱 200/180、遅れて入るもの 120、メニュー 130/90', () => {
+  it('画面の替わり 180、統括のパネル 200/180、遅れて入るもの 120、メニュー 130/90', () => {
     expect([ms('--dur-screen-in'), ms('--dur-screen-out'), ms('--dur-pillar-in'), ms('--dur-pillar-out'), ms('--dur-late'), ms('--dur-menu-in'), ms('--dur-menu-out')]).toEqual([180, 180, 200, 180, 120, 130, 90]);
   });
   it('決めた値を持つ', () => {
@@ -95,7 +95,7 @@ describe('変えた部品は役割のトークンを使う', () => {
   });
 });
 
-// 2026-11-30 の試作 2。画面の替わり、統括の柱、遅れて入るもの、小さな切り替え、ホバー、分割、メニューの退場。
+// 2026-11-30 の試作 2。画面の替わり、統括のパネル、遅れて入るもの、小さな切り替え、ホバー、分割、メニューの退場。
 describe('試作 2 で選んだ動き', () => {
   const base = strip(read('base.css'));
   const kit = strip(view('primitives/motionKit.ts'));
@@ -105,7 +105,7 @@ describe('試作 2 で選んだ動き', () => {
     expect(base).toMatch(/::view-transition-group\(\*\), ::view-transition-old\(\*\), ::view-transition-new\(\*\) \{ animation-duration: var\(--dur-screen-in\); animation-timing-function: var\(--ease-enter\)/);
     expect(base).toMatch(/\.screen \{ animation: enter var\(--dur-screen-in\) var\(--ease-enter\)/);
   });
-  it('統括の柱は役割の長さで動き、閉じるとき丸は同時に現れる', () => {
+  it('統括のパネルは役割の長さで動き、閉じるとき丸は同時に現れる', () => {
     const pm = strip(view('primitives/pillarMotion.ts'));
     expect(pm).toContain('--dur-pillar-in');
     expect(pm).toContain('--dur-pillar-out');

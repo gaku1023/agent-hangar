@@ -308,7 +308,7 @@ a:hover { text-decoration: underline; }
 /* グループの並べ替え。掴んだグループは行と同じく白い面と影で浮き、ほかのグループは入る場所に合わせて滑ってよける。 */
 .side-live-scroll[data-sorting='true'] .side-live-grp { transition: translate var(--dur-fast) var(--ease-out); }
 .side-live-grp[data-lift] { position: relative; z-index: 2; border-radius: var(--r); }
-.side-live-grp[data-lift='held'] { background: rgba(255, 255, 255, 0.92); box-shadow: var(--glass-drop); transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.side-live-grp[data-lift='held'] { background: rgba(255, 255, 255, 0.92); box-shadow: var(--glass-drop); transition: background var(--dur-press) var(--ease-enter), box-shadow var(--dur-press) var(--ease-enter); }
 .side-live-grp[data-lift='held'] .side-live-grp-h { cursor: grabbing; }
 .side-live-grp[data-lift='settle'] { transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out); }
 
@@ -334,7 +334,7 @@ a:hover { text-decoration: underline; }
    触れたときと掴んでいる間だけ、枠線に沿って細い線を出す（試作 S10 の案 A）。浮いたガラスに常に何かを足さないためである。
    位置は --col1 から決めるので、開閉や幅の動きにそのまま付いてくる。 */
 .sidebar-grip { position: absolute; z-index: 3; top: calc(var(--header-h) + var(--float-gap) + var(--u) * 3); bottom: calc(var(--float-gap) + var(--u) * 3); left: calc(var(--col1) - 4px); width: 8px; cursor: col-resize; touch-action: none; }
-.sidebar-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--accent); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.sidebar-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--accent); opacity: 0; transition: opacity var(--dur-hover-out) var(--ease-enter); }
 .sidebar-grip:hover::after, .sidebar-grip:focus-visible::after, .shell[data-sidebar-drag] .sidebar-grip::after { opacity: 0.55; }
 .sidebar-grip:focus-visible { outline: none; }
 .shell[data-sidebar-drag], .shell[data-sidebar-drag] * { cursor: col-resize !important; -webkit-user-select: none; user-select: none; }
