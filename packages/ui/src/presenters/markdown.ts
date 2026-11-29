@@ -13,6 +13,11 @@ export type Inline =
   | { t: 'code'; text: string }
   | { t: 'strong' | 'em' | 'del'; children: Inline[] }
   | { t: 'link'; href: string; children: Inline[] }
+  /**
+   * ローカルのパスの候補（`/Users/…/`、`~/…`、`C:\…`）。形だけで拾い、在るかどうかは描くときに会話の PC へ聞く（views/primitives/Markdown.tsx）。
+   * code はインラインのコードの中身がまるごとパスだったもの。
+   */
+  | { t: 'path'; text: string; code: boolean }
   /** 表の欄の中の <br>。欄の外では解釈しない。 */
   | { t: 'br' };
 
@@ -230,6 +235,44 @@ export function parseInline(text: string): Inline[] {
     at = idx + m[0].length;
   }
   push(text.slice(at));
+  return withPaths(out);
+}
+
+/** パスの中に入らない文字。空白、引用符、山括弧、縦線と、日本語の句読点と括弧。 */
+const STOP = String.raw`\s\x60'"<>|、。「」『』（）【】`;
+/**
+ * パスの候補の形。始まりは / か ~/ か C:\ で、直前が語の文字や記号でない所（and/or、1/2、URL の // を拾わない）。
+ * / で始まるものは 2 段以上（/Users/x）に限る。/api のような 1 段の語は拾わない。末尾の . , ; : ! ? ) ] } は落とす。
+ */
+const PATH = new RegExp(String.raw`(?<![\w.~\-/\\@])(?:~/[^${STOP}]+|/(?!/)[^${STOP}/]+/[^${STOP}]*|[A-Za-z]:\\[^${STOP}*?]+)`, 'g');
+const PATH_TAIL = /[.,;:!?)\]}]+$/;
+
+/** 文字の中のパスの候補を切り出す。 */
+export function splitLocalPaths(text: string): Inline[] {
+  const out: Inline[] = [];
+  let at = 0;
+  for (const m of text.matchAll(PATH)) {
+    const p = m[0].replace(PATH_TAIL, '');
+    if (p.length < 3) continue;
+    if (m.index > at) out.push({ t: 'text', text: text.slice(at, m.index) });
+    out.push({ t: 'path', text: p, code: false });
+    at = m.index + p.length;
+  }
+  if (at === 0) return [{ t: 'text', text }];
+  if (at < text.length) out.push({ t: 'text', text: text.slice(at) });
+  return out;
+}
+
+/** 文字の葉からパスの候補を切り出し、中身がまるごとパスのインラインのコードを、コードのパスにする。 */
+function withPaths(nodes: Inline[]): Inline[] {
+  const out: Inline[] = [];
+  for (const n of nodes) {
+    if (n.t === 'text') out.push(...splitLocalPaths(n.text));
+    else if (n.t === 'code') {
+      const parts = splitLocalPaths(n.text);
+      out.push(parts.length === 1 && parts[0]!.t === 'path' ? { t: 'path', text: n.text, code: true } : n);
+    } else out.push(n);
+  }
   return out;
 }
 
@@ -246,7 +289,7 @@ function cellInline(text: string): Inline[] {
 function inlineLeaves(inl: Inline[], out: string[]): void {
   for (const n of inl) {
     if (n.t === 'br') continue;
-    if (n.t === 'text' || n.t === 'code') out.push(n.text);
+    if (n.t === 'text' || n.t === 'code' || n.t === 'path') out.push(n.text);
     else inlineLeaves(n.children, out);
   }
 }

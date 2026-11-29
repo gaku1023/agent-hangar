@@ -8,6 +8,8 @@ export const sessionJa: AreaDictionary<typeof sessionKeys> = {
   'session.file.mustBeAbsolute': 'file は絶対パスの文字列で指定してください',
   'session.file.notChanged': 'このセッションで変更したファイルではありません',
   'session.file.badOptions': 'エディタで開く指定の形式が正しくありません',
+  'session.localPath.missing': 'このパスはこの PC に存在しません',
+  'session.localPath.needsRun': '実行ファイルです。確認してから開いてください',
   'session.move.projectNotFound': '移動先のプロジェクトが見つかりません',
   'session.delete.running': '実行中のセッションは削除できません。先に停止してください',
   'session.delete.trashFailed': 'トランスクリプトをゴミ箱へ移動できませんでした（{reason}）。何も変更していません',

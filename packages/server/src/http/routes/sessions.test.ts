@@ -233,6 +233,27 @@ describe('routes', () => {
     expect(await json(await get(`/api/sessions/${id}/files`))).toEqual({ status: 200, body: { files: [] } });
     expect((await app.request(`/api/sessions/${id}/files`)).status).toBe(401);
   });
+  it('本文のローカルのパスを確かめ、開く。実行するファイルは run のときだけ開く', async () => {
+    const id = await alphaId();
+    const sub = path.join(ws, 'lp-素材');
+    fs.mkdirSync(sub, { recursive: true });
+    fs.writeFileSync(path.join(sub, 'run.sh'), '');
+    const r = await json(await post(`/api/sessions/${id}/local-paths`, { paths: [`${sub}にあります`, '/no/such/place', 3] }));
+    expect(r).toEqual({ status: 200, body: { paths: [{ path: `${sub}にあります`, length: sub.length, kind: 'dir' }] } });
+    expect((await post(`/api/sessions/${id}/local-paths`, {})).status).toBe(400);
+    expect((await post('/api/sessions/nope/local-paths', { paths: [] })).status).toBe(404);
+    const open = external.openPath as ReturnType<typeof vi.fn>;
+    expect((await post(`/api/sessions/${id}/open-path`, { path: sub, mode: 'open' })).status).toBe(204);
+    expect(open).toHaveBeenLastCalledWith({ target: sub, reveal: false });
+    expect((await post(`/api/sessions/${id}/open-path`, { path: `${sub}にあります`, mode: 'open' })).status).toBe(404);
+    const sh = path.join(sub, 'run.sh');
+    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'open' })).status).toBe(409);
+    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'reveal' })).status).toBe(204);
+    expect(open).toHaveBeenLastCalledWith({ target: sh, reveal: true });
+    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'run' })).status).toBe(204);
+    expect(open).toHaveBeenLastCalledWith({ target: sh, reveal: false });
+    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'x' })).status).toBe(400);
+  });
   it('外部連携の失敗は、トークンを伏せて 1 行に切り詰めて返す', async () => {
     const { body: sessions } = await json(await get('/api/sessions'));
     const alpha = sessions.find((s: { providerSessionId: string }) => s.providerSessionId === SESSION_ALPHA);

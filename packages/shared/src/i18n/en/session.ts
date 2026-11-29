@@ -8,6 +8,8 @@ export const sessionEn: AreaDictionary<typeof sessionKeys> = {
   'session.file.mustBeAbsolute': 'Send file as an absolute path string',
   'session.file.notChanged': 'This session did not change that file',
   'session.file.badOptions': 'The options for opening in the editor are not valid',
+  'session.localPath.missing': 'That path does not exist on this computer',
+  'session.localPath.needsRun': 'This is an executable file. Confirm before opening it',
   'session.move.projectNotFound': 'The destination project was not found',
   'session.delete.running': 'A running session cannot be deleted. Stop it first',
   'session.delete.trashFailed': 'Could not move the transcript to the Trash ({reason}). Nothing was changed',
