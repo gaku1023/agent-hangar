@@ -8,7 +8,8 @@ import { sessionDto } from '../test/sessionDto.ts';
 
 // 戻る時点が来た Paused（ホームの今日戻る）を、サイドバーのそのプロジェクトのグループの末尾に出す。
 
-const NOW = Date.parse('2026-11-30T12:00:00+09:00');
+// ローカルの正午。TZ に依存させない。
+const NOW = new Date(2026, 10, 30, 12, 0, 0).getTime();
 const paused = (returnOn: string | null, returnTime: string | null = null) => ({ status: 'paused' as const, returnOn, returnTime, note: null, setAt: NOW - 1000 }) as never;
 const session = (id: string, over: Partial<SessionDto> = {}): SessionDto => sessionDto({ id, providerSessionId: 'u' + id, projectId: 'p1', name: 'n-' + id, startedAt: NOW - 7_200_000 + id.length, hasTranscript: true, ...over });
 const storeOf = (list: SessionDto[]): Store => {
