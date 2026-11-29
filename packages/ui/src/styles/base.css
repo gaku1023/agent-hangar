@@ -111,14 +111,25 @@ a:hover { text-decoration: underline; }
    セッション画面（.main が縦の flex）では、この高さの分だけ端末が縮み、入力の行はウィンドウの中に残る。
    依頼が多いときはバナーの中でスクロールする（端末を押し潰さない）。 */
 .approval-stack { flex: none; position: sticky; top: 0; z-index: 1; }
-.del-approvals { flex: none; display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); box-sizing: border-box; width: 100%; max-width: var(--main-w); max-height: 40vh; overflow-y: auto; margin: 0 auto; padding: calc(var(--u) * 2) calc(var(--u) * 4) 0 var(--gutter-l); }
+/* 削除の依頼の束。何件来ても本文の上は 1 行で、開くと一覧が下に伸びる。一覧の高さは 40vh まで。 */
+.del-approvals { flex: none; box-sizing: border-box; width: 100%; max-width: var(--main-w); margin: 0 auto; padding: calc(var(--u) * 2) calc(var(--u) * 4) 0 var(--gutter-l); overflow: hidden; }
 .shell[data-wide] .del-approvals { max-width: none; }
-.del-approval { flex: none; display: flex; align-items: center; gap: calc(var(--u) * 2); padding: calc(var(--u) * 2) calc(var(--u) * 3); border-radius: var(--r-lg); background: var(--glass-bg-toast); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); overflow: hidden; }
-.del-approval-text { flex: 1; min-width: 0; }
-.del-approval-q { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.del-approval-f { font-size: var(--fs-sm); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.del-approval { padding: calc(var(--u) * 1.5) calc(var(--u) * 2); border-radius: var(--r-lg); background: var(--glass-bg-toast); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); }
+.del-approval-bar { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.del-approval-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 2.5); padding: var(--u); margin: calc(var(--u) * -1) 0; border: 0; border-radius: var(--r); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.del-approval-n { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: var(--r-pill); background: color-mix(in srgb, var(--error) 10%, transparent); color: var(--error); font-size: var(--fs-sm); font-weight: 700; }
+.del-approval-from { flex: none; max-width: 40%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.del-approval-preview { flex: 1; min-width: 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.del-approval-list { max-height: 40vh; overflow-y: auto; padding: var(--u) 0 0 calc(var(--u) * 8.5); }
+.del-approval-head { padding: calc(var(--u) * 2) 0 calc(var(--u) * 0.5); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.del-approval-item { display: flex; align-items: center; gap: calc(var(--u) * 2); min-height: 30px; overflow: hidden; }
+.del-approval-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 2.5); cursor: pointer; }
+.del-approval-pick input { flex: none; margin: 0; accent-color: var(--error); }
+.del-approval-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.del-approval-pick[data-off] .del-approval-name { color: var(--ink-3); text-decoration: line-through; }
+.del-approval-facts { flex: none; font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
 .del-approval-note { font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; }
-.del-approval[data-failed] .del-approval-note { color: var(--error); }
+.del-approval-item[data-failed] .del-approval-note { color: var(--error); }
 .pc-pill { flex: none; display: inline-flex; align-items: center; gap: var(--u); padding: 0 calc(var(--u) * 2); border-radius: var(--r-pill, 999px); background: var(--limit-soft); color: var(--limit); font-size: var(--fs-sm); line-height: 20px; white-space: nowrap; }
 .pc-pill svg { width: 12px; height: 12px; flex: none; }
 /*

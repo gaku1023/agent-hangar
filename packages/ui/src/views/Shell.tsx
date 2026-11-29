@@ -44,7 +44,7 @@ export function Shell(props: ShellProps & { children: ReactNode; overlays: React
       <Header indexLabel={props.indexLabel} usage={props.usage} account={props.account} sync={props.sync} notices={props.notices} newSession={props.newSession} />
       {/* バナーは 2 行目に置く。切断のバナーだけで、無いときは箱が空になり、:empty で潰れる。保持期間はバナーでなくベルの一覧の行になった。 */}
       <div className="banners"><ConnectionBanner {...props.conn} /></div>
-      <main className="main"><div className="approval-stack"><DeleteApprovalStrip rows={props.approvals} /></div><div className="main-inner">{props.children}</div></main>
+      <main className="main"><div className="approval-stack"><DeleteApprovalStrip bundle={props.approvals} /></div><div className="main-inner">{props.children}</div></main>
       {props.orchestrator && <OrchestratorPillar orch={props.orchestrator} width={props.orchestratorWidth ?? ORCH_WIDTH_DEFAULT} />}
       {props.overlays}
     </div>
