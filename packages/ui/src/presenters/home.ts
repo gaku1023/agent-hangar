@@ -2,7 +2,7 @@ import { presentLocalAsk } from './localAsk.ts';
 import type { AskCardModel } from './peerChat.ts';
 import { asideFree, asideHead, asideOf } from '../lib/aside.ts';
 import { presentGitChip, type GitChipProps } from './git.ts';
-import { permissionToolLabel, setupGuidePrompt, candidateDaysLeft, isReturnOn, isReturnTime, limitKindText, liveWithLimit, overdueDays, quietLive, resetAtText, returnDue, returnPastMinutes, stopReasonOf, type CandidateSource, type UiAction, type LiveStatus, type AgentIconKind, type PermissionAskDto, type ProjectStatus, type SessionDto, type StopReason, type Translate } from '@agent-hangar/shared';
+import { permissionToolLabel, setupGuidePrompt, isReturnOn, isReturnTime, limitKindText, liveWithLimit, overdueDays, quietLive, resetAtText, returnDue, returnPastMinutes, stopReasonOf, type UiAction, type LiveStatus, type AgentIconKind, type PermissionAskDto, type ProjectStatus, type SessionDto, type StopReason, type Translate } from '@agent-hangar/shared';
 import { SEARCH_STEP, usesServerSearch } from '../mediator/screen.ts';
 import type { State, TryNow } from '../mediator/types.ts';
 import type { IconName } from '../views/primitives/Icon.tsx';
@@ -20,7 +20,7 @@ import { presentInterrupted } from './interrupted.ts';
 import { withOverlaps } from './overlap.ts';
 import { presentSessionMenu, type SessionMenuProps } from './sessionMenu.ts';
 import { presentSameFolder, presentUnresolved } from './unresolved.ts';
-import { candidateLabel, returnHasCome, returnKey, returnOnLabel, sortSessions } from './row.ts';
+import { returnHasCome, returnKey, returnOnLabel, sortSessions } from './row.ts';
 import { presentSessionList, type SessionListProps } from './sessions.ts';
 
 /**
@@ -64,14 +64,8 @@ export type RunningCard = { id: string; name: string; live: LiveStatus | null; a
 export type ReturnCard = { id: string; name: string; projectName: string | null; reason: string; returnOn: string | null; returnTime: string | null; overdueDays: number | null; due: boolean; pastMin: number | null; /** 今すぐ試すの送信中か失敗。 */ send?: 'sending' | 'failed' };
 /** 確かめるの行のうち、TODO の完了の候補。押すとそのプロジェクトへ移る。 */
 export type TodoConfirmCard = { kind: 'todo'; id: string; text: string; projectId: string; projectName: string; sessionName: string; ago: string; note: string };
-/**
- * 確かめるの行のうち、セッションの状態の提案（Q3）。label は行の頭のラベルの文言（「Done にする？」「Paused · 10/3（土）？」）。
- * 確定、日を変える（Paused のときだけ）、却下を行から押せる。名前を押すとそのセッションを開く。
- * source は提案の出どころ（会話の中か、事後の要約か）、daysLeft は Done の提案が自動で確定するまでの残りの日数で、Paused の提案では null（2026-10-13 の決定、知らせの 9d）。
- */
-export type SessionConfirmCard = { kind: 'session'; id: string; name: string; projectName: string | null; status: 'paused' | 'done'; label: string; note: string; ago: string; source: CandidateSource; daysLeft: number | null };
-/** 確かめるの行。TODO の候補とセッションの提案を、候補になった時刻の古い順に混ぜる。 */
-export type ConfirmCard = TodoConfirmCard | SessionConfirmCard;
+/** 確かめるの行。TODO の完了の候補を、候補になった時刻の古い順に並べる（会話の状態の提案は出さない。サーバが会話の止まったときに決める）。 */
+export type ConfirmCard = TodoConfirmCard;
 /**
  * 未読のカード（エージェントが notify_user で知らせた会話）。latest は知らせの最後の文、ago はその時刻からの経過、count はたまった数。
  * live は点の状態で、Done や Archived でも未読は残るので、休みとして出す。
@@ -176,21 +170,13 @@ export function presentHome(state: State, store: Store, now: number): HomeCards 
 
   const returning = returningCards(store, now, alive, state.tryNows);
 
-  // 確かめる。TODO の完了の候補とセッションの状態の提案を、候補になった時刻の古い順に混ぜる。
+  // 確かめる。TODO の完了の候補を、候補になった時刻の古い順に並べる。
   // 放っておくと溜まるので、長く待っているものほど先に出す。
   const candidates = Object.values(store.todos)
     .map((todo) => ({ todo, c: presentTodoCandidate(todo, store, now) }))
     .filter((x): x is { todo: typeof x.todo; c: NonNullable<typeof x.c> } => x.c !== null);
-  const proposed = sessions.filter((s) => !!s.state?.candidate);
   const confirm = [
     ...candidates.map(({ todo, c }): { at: number; card: ConfirmCard } => ({ at: todo.candidate!.at, card: { kind: 'todo', id: todo.id, text: todo.text, projectId: todo.projectId, projectName: store.projects[todo.projectId] ? projectDisplayName(store.projects[todo.projectId]!, t) : t('common.label.uncategorized'), sessionName: c.sessionName, ago: c.ago, note: c.note } })),
-    ...proposed.map((s): { at: number; card: ConfirmCard } => {
-      const c = s.state!.candidate!;
-      // ラベルの文言は行の提案のラベル（第 1 段の candidateLabel）と同じにする。
-      // Done の提案は放っておくと自動で確定するので、残りの日数を添える。見回りの合間に 0 日になっても「あと 1 日」と言う。
-      const daysLeft = c.status === 'done' ? Math.max(1, candidateDaysLeft(c.at, now)) : null;
-      return { at: c.at, card: { kind: 'session', id: s.id, name: name(s), projectName: projectName(s), status: c.status, label: candidateLabel(t, c), note: c.note ?? '', ago: relativeTime(t, c.at, now), source: c.source, daysLeft } };
-    }),
   ].sort((a, b) => (a.at - b.at) || a.card.id.localeCompare(b.card.id)).map((x) => x.card);
 
   // 今日戻るに分類したもの（戻る時点が来た、休みのまま生きている Paused）は、実行中に重ねない。
@@ -420,27 +406,13 @@ function unreadRow(c: UnreadCard): BandRow {
 }
 
 function confirmRow(t: Translate, c: ConfirmCard): BandRow {
-  if (c.kind === 'todo') {
-    // 別のプロジェクトに同じ本文の候補があっても、ボタンの名前が 1 つに決まるよう、読み上げの名前にプロジェクトを添える。
-    const who = `${c.text}（${c.projectName}）`;
-    return {
-      key: `todo:${c.id}`, lead: { kind: 'todo' }, name: c.text, context: `${c.projectName} · ${c.ago}`, text: c.note, detail: null, tone: null, trail: [], open: { type: 'project.open', id: c.projectId },
-      actions: [
-        action(t, 'confirm', t('home.band.confirm'), who, { type: 'todo.confirm', id: c.id }, 'primary'),
-        action(t, 'dismiss', t('home.band.dismiss'), who, { type: 'todo.reject', id: c.id }),
-      ],
-    };
-  }
-  // 名前の後ろに出どころのラベル（会話の中で／要約から）を添え、Done の提案には右に自動で確定するまでの日数を出す（試作の 9d の A）。
-  // 取りやめた出どころ（exit）は書き手がいないので、ラベルを付けない。
-  const badge = c.source === 'in_session' ? t('home.band.source.inSession') : c.source === 'post_hoc' ? t('home.band.source.postHoc') : null;
+  // 別のプロジェクトに同じ本文の候補があっても、ボタンの名前が 1 つに決まるよう、読み上げの名前にプロジェクトを添える。
+  const who = `${c.text}（${c.projectName}）`;
   return {
-    key: `session:${c.id}`, lead: { kind: 'tag', text: c.label, tone: 'cand' }, name: c.name, badge, context: `${c.projectName ?? t('common.label.uncategorized')} · ${c.ago}`, text: c.note, detail: null, tone: null,
-    trail: c.daysLeft === null ? [] : [{ text: t('home.band.autoConfirmIn', { n: c.daysLeft }) }], open: { type: 'session.open', id: c.id },
+    key: `todo:${c.id}`, lead: { kind: 'todo' }, name: c.text, context: `${c.projectName} · ${c.ago}`, text: c.note, detail: null, tone: null, trail: [], open: { type: 'project.open', id: c.projectId },
     actions: [
-      action(t, 'confirm', t('home.band.confirm'), c.name, { type: 'session.state.confirm', id: c.id }, 'primary'),
-      ...(c.status === 'paused' ? [action(t, 'changeDate', t('home.band.changeDate'), c.name, { type: 'session.pause.open', id: c.id, from: 'candidate' })] : []),
-      action(t, 'dismiss', t('home.band.dismiss'), c.name, { type: 'session.state.reject', id: c.id }),
+      action(t, 'confirm', t('home.band.confirm'), who, { type: 'todo.confirm', id: c.id }, 'primary'),
+      action(t, 'dismiss', t('home.band.dismiss'), who, { type: 'todo.reject', id: c.id }),
     ],
   };
 }
@@ -451,12 +423,11 @@ function confirmRow(t: Translate, c: ConfirmCard): BandRow {
  */
 function pendingHeadActions(t: Translate, confirm: ConfirmCard[]): BandAction[] {
   if (confirm.length === 0) return [];
-  const sessionIds = confirm.filter((c) => c.kind === 'session').map((c) => c.id);
-  const todoIds = confirm.filter((c) => c.kind === 'todo').map((c) => c.id);
+  const todoIds = confirm.map((c) => c.id);
   const group = t('home.band.pending');
   return [
-    action(t, 'confirmAll', t('home.band.confirmAll'), group, { type: 'pending.resolve', accept: true, sessionIds, todoIds }),
-    action(t, 'dismissAll', t('home.band.dismissAll'), group, { type: 'pending.resolve', accept: false, sessionIds, todoIds }, 'ghost'),
+    action(t, 'confirmAll', t('home.band.confirmAll'), group, { type: 'pending.resolve', accept: true, sessionIds: [], todoIds }),
+    action(t, 'dismissAll', t('home.band.dismissAll'), group, { type: 'pending.resolve', accept: false, sessionIds: [], todoIds }, 'ghost'),
   ];
 }
 

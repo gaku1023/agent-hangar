@@ -10,7 +10,7 @@ import { PauseDialog } from './PauseDialog.tsx';
 import { SessionRows } from './SessionRows.tsx';
 
 /** 戻る時刻（HH:MM）つきの Paused の見た目と入力。 */
-const sr = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: '名前 ' + id, oneLiner: '要約 ' + id, projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '2026-10-05 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, ...over });
+const sr = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: '名前 ' + id, oneLiner: '要約 ' + id, projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '2026-10-05 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null, ...over });
 
 describe('行の戻る時刻', () => {
   it('時刻を日の後ろに出し、塗るのは時刻を過ぎてからにする', () => {
@@ -49,7 +49,7 @@ describe('ホームのバナーの今日戻るの行の時刻', () => {
 
 describe('PauseDialog の時刻', () => {
   const props = (over: Partial<PauseProps> = {}): PauseProps => ({
-    wake: null, sessionId: 's1', sessionName: 'timer の確認', from: 'menu', draft: '', candidateNote: null, initialReturnOn: '2026-10-02', initialReturnTime: '', candidateReturnTime: null, today: '2026-10-01',
+    wake: null, sessionId: 's1', sessionName: 'timer の確認', from: 'menu', draft: '', initialReturnOn: '2026-10-02', initialReturnTime: '', today: '2026-10-01',
     choices: [
       { key: 'today', label: '今日の夕方', returnOn: '2026-10-01' }, { key: 'tomorrow', label: '明日', returnOn: '2026-10-02' },
       { key: 'monday', label: '月曜', returnOn: '2026-10-05' }, { key: 'nextWeek', label: '来週', returnOn: '2026-10-08' },
@@ -86,14 +86,5 @@ describe('PauseDialog の時刻', () => {
     fireEvent.change(time(), { target: { value: '' } });
     fireEvent.click(submit());
     expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02' });
-  });
-  it('提案から開いて理由を変えずに送ると、確定に日と時刻を添える', () => {
-    const p = props({ from: 'candidate', draft: 'timer を見る', candidateNote: 'timer を見る', initialReturnTime: '09:00', candidateReturnTime: '09:00' });
-    const { onAction } = mount(p);
-    fireEvent.click(submit());
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.confirm', id: 's1', returnOn: '2026-10-02', returnTime: '09:00' });
-    fireEvent.change(time(), { target: { value: '' } });
-    fireEvent.click(submit());
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.confirm', id: 's1', returnOn: '2026-10-02' });
   });
 });

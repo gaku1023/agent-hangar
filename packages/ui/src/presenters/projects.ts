@@ -87,10 +87,9 @@ function nearestReminder(sessions: SessionDto[]): { on: string; time: string | n
   return best === null ? null : { on: best.on, time: best.time };
 }
 
-/** 確認待ちの数。完了済みでない TODO の完了の候補と、このプロジェクトのセッションに付いた状態の提案を数える（ホームの「確認待ち」と同じ）。 */
-function pendingCount(store: Store, projectId: string, sessions: SessionDto[]): number {
-  const todos = Object.values(store.todos).filter((t) => t.projectId === projectId && t.candidate !== null && !t.done).length;
-  return todos + sessions.filter((s) => !!s.state?.candidate).length;
+/** 確認待ちの数。完了済みでない TODO の完了の候補を数える（ホームの「確認待ち」と同じ。会話の状態の提案は数えない）。 */
+function pendingCount(store: Store, projectId: string): number {
+  return Object.values(store.todos).filter((t) => t.projectId === projectId && t.candidate !== null && !t.done).length;
 }
 
 /**
@@ -116,7 +115,7 @@ export function presentProjects(_state: State, store: Store, now: number, filter
   const toRow = (p: (typeof store.projects)[string]): ProjectRowProps => {
     const mine = sessionsOf.get(p.id) ?? [];
     const counts = liveCountsOf(store, p.id, alive);
-    const pending = pendingCount(store, p.id, mine);
+    const pending = pendingCount(store, p.id);
     const reminder = nearestReminder(mine);
     const items: ProjectNowItem[] = [];
     if (counts.waiting > 0) items.push({ kind: 'waiting', text: t('projects.now.waiting', { n: counts.waiting }) });

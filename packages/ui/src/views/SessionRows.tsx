@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import type { UiAction, StatusFilter, Translate } from '@agent-hangar/shared';
 import { useBackgroundEmit, useEmit, type Emit } from '../action/chain.tsx';
-import { ACTIVE_LABEL, candidateLabel, candidateSourceLabel, candidateShortLabel, prNumberOf, returnOnLabel, returnOnRowLabel, STATUS_LABEL, type SessionRowProps } from '../presenters/row.ts';
+import { ACTIVE_LABEL, prNumberOf, returnOnLabel, returnOnRowLabel, STATUS_LABEL, type SessionRowProps } from '../presenters/row.ts';
 import type { ListItem } from '../presenters/listItem.ts';
 import { spawnFoldKey } from '../presenters/spawnTree.ts';
 import { GitChip } from './GitChip.tsx';
@@ -26,29 +26,6 @@ const liveWord = (t: Translate, r: SessionRowProps): string | null => r.reasonWo
  * メニューは document.body への portal に描くが、React のイベントは portal の中からも React の木を伝ってここへ上がるので、項目のクリックもここで止まる。
  */
 const stopClick = (e: ReactMouseEvent) => e.stopPropagation();
-
-/**
- * 提案のバッジ（Q3 の枠だけのバッジ）と、押すと開くポップ（Q1）。
- * ポップの頭に根拠の一文、出どころ、時刻を置き、項目は 確定・日を変える（Paused のみ）・却下。打鍵の印は Q1 の試作のとおり y と n。
- * onClose は閉じたときにフォーカスを行へ戻すために呼び側から受ける（バッジは確定・却下で消えるので）。
- */
-function candidatePop(t: Translate, r: SessionRowProps, emit: Emit, onClose: (how: MenuCloseHow) => void) {
-  const c = r.candidate!;
-  const items: MenuItem[] = [
-    { key: 'confirm', label: t('row.menu.confirm'), kbd: 'y', onSelect: () => emit({ type: 'session.state.confirm', id: r.id }) },
-    ...(c.status === 'paused' ? [{ key: 'date', label: t('row.menu.changeDate'), kbd: 'c', onSelect: () => emit({ type: 'session.pause.open', id: r.id, from: 'candidate' }) }] : []),
-    { key: 'reject', label: t('row.menu.dismiss'), kbd: 'n', onSelect: () => emit({ type: 'session.state.reject', id: r.id }) },
-  ];
-  const head = (
-    <>
-      <b className="menu-head-q">{c.status === 'done' ? t('row.candidate.askDone') : t('row.candidate.askPaused', { date: returnOnLabel(t, c.returnOn, null, c.returnTime) })}</b>
-      {/* 根拠の無い提案は、根拠の行ごと出さない。 */}
-      {c.note && <span>{c.note}</span>}
-      <small>{t('row.candidate.source', { source: candidateSourceLabel(t, c.source), ago: c.ago })}</small>
-    </>
-  );
-  return <MenuButton label={t('row.candidate.menuLabel', { name: r.name })} face={candidateShortLabel(t, c)} title={candidateLabel(t, c)} faceClassName="row-cand" items={items} head={head} minWidth={260} onClose={onClose} />;
-}
 
 /** 2 段の行の高さ。tokens.css の --session-row-h と同じ値にする（styles/rows.test.ts が突き合わせる）。 */
 export const SESSION_ROW_H = 56;
@@ -178,14 +155,6 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
     const id = ctx?.id;
     setCtx(null);
     if (id && (how === 'select' || how === 'escape')) hostRef.current?.querySelector<HTMLElement>(`[role="row"][data-morph-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
-  };
-
-  // 提案のポップが閉じた。項目を選んだときは、開き方を問わずフォーカスを提案の行へ戻す。
-  // 確定・却下で candidate が消えると提案のバッジがアンマウントされ、戻さないとフォーカスが body へ落ちて j・Enter・. が効かなくなる。
-  // 閉じた直後のフォーカスは MenuButton が提案のバッジへ戻してあるので、そのバッジの行を取る（カーソルの行とは限らない）。
-  const candidateClosed = (id: string, how: MenuCloseHow) => {
-    if (how === 'select') (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[role="row"]')?.focus({ preventScroll: true });
-    else menuClosed(id, how);
   };
 
   // 一覧の中で最後にフォーカスを持っていた要素（裁定 2B）。
@@ -319,7 +288,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
   );
 
   // 状態の列（F1）。状態の語（Active・Paused・Done・Archived）を同じ幅で置き、どの行も空にしない。
-  // 状態の無い行は Active のステータスで、Claude の提案があればその提案を代わりに置く。状態と提案の両方を持つ行は無い（状態を正とし、提案は無いものとする。presenters/row.ts）。
+  // 状態の無い行は Active のステータスにする。
   // 動いている行は、ステータスの中の左に点を折りたたむ（作業中は脈打つ、rows.css）。点はステータスの外の兄弟にし、ステータスがボタンでも点の読み上げを残す。止まった行には点を置かない。
   const status = (r: SessionRowProps) => (
     <span className="row-status" data-live={r.live ?? undefined}>
@@ -328,9 +297,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
         // ステータスの語は英語のまま、日本語の説明（自動で付いた Done はその理由）をツールチップで添える（statusMark）。
         // 自動で付いた Done は、ステータスの頭に ✦ を置き、枠を点線にする（4a、試作の A）。
         ? badge(r.state, STATUS_LABEL[r.state], <span className="row-sq" data-s={r.state} data-auto={r.autoDone ? 'true' : undefined} title={r.statusTitle}>{r.autoDone && <Icon name="autoMark" />}{STATUS_LABEL[r.state]}</span>)
-        : r.candidate
-          ? <span className="row-act" onClick={stopClick}>{candidatePop(t, r, emit, (how) => candidateClosed(r.id, how))}</span>
-          : badge('active', ACTIVE_LABEL, <span className="row-sq" data-s="active" title={r.statusTitle}>{ACTIVE_LABEL}</span>)}
+        : badge('active', ACTIVE_LABEL, <span className="row-sq" data-s="active" title={r.statusTitle}>{ACTIVE_LABEL}</span>)}
     </span>
   );
 

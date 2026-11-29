@@ -44,31 +44,8 @@ describe('HomeScreen の今日戻る（C1）', () => {
   });
 });
 
-describe('HomeScreen の確認待ち（セッションの提案）', () => {
-  const session = (id: string, status: 'paused' | 'done'): ConfirmCard => ({ kind: 'session', id, name: `会話 ${id}`, projectName: null, status, label: status === 'done' ? 'Done にする？' : 'Paused · 10/3（土）？', note: '直して push した', ago: '2 時間前', source: 'in_session', daysLeft: status === 'done' ? 6 : null });
+describe('HomeScreen の確認待ち（TODO の完了の候補）', () => {
   const todo: ConfirmCard = { kind: 'todo', id: 't1', text: 'ウィンドウを掴める', projectId: 'p1', projectName: 'agent-hangar', sessionName: 's', ago: '1 分前', note: 'n' };
-  it('提案のラベルを行の頭に出し、確定・日付を変更（Paused のみ）・却下を押せる', () => {
-    const { onAction } = mount({ confirm: [session('s1', 'paused'), session('s2', 'done')] });
-    const drawer = screen.getByRole('region', { name: '確認待ち' });
-    expect([...drawer.querySelectorAll('.home-cand')].map((x) => x.textContent)).toEqual(['Paused · 10/3（土）？', 'Done にする？']);
-    expect(drawer).toHaveTextContent('未分類');
-    fireEvent.click(within(drawer).getByRole('button', { name: '確定、会話 s1' }));
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.confirm', id: 's1' });
-    fireEvent.click(within(drawer).getByRole('button', { name: '日付を変更、会話 s1' }));
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.pause.open', id: 's1', from: 'candidate' });
-    fireEvent.click(within(drawer).getByRole('button', { name: '却下、会話 s2' }));
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.reject', id: 's2' });
-    expect(within(drawer).queryByRole('button', { name: '日付を変更、会話 s2' })).toBeNull();
-    fireEvent.click(within(drawer).getByRole('button', { name: '会話 s2' }));
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.open', id: 's2' });
-  });
-  it('TODO の候補と混ざった並びをそのまま描く', () => {
-    mount({ confirm: [todo, session('s1', 'done')] });
-    const drawer = screen.getByRole('region', { name: '確認待ち' });
-    const rows = [...drawer.querySelectorAll('.crow')];
-    expect(rows[0]!.querySelector('.cand-mark')).not.toBeNull();
-    expect(rows[1]!.querySelector('.home-cand')).not.toBeNull();
-  });
   it('別のプロジェクトに同じ本文の候補があっても、確定と却下の名前は 1 つに決まる', () => {
     const mk = (id: string, projectId: string, projectName: string): ConfirmCard => ({ kind: 'todo', id, text: 'ウィンドウを掴める', projectId, projectName, sessionName: 's', ago: '1 分前', note: 'n' });
     const { onAction } = mount({ confirm: [mk('t1', 'p1', 'alpha'), mk('t2', 'p2', 'beta')] });

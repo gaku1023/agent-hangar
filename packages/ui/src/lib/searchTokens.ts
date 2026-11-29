@@ -14,7 +14,7 @@ export type QueryToken = { key: QueryKey; token: string };
 /** project: を名前で引くための、プロジェクトの id と名前。 */
 export type QueryProject = { id: string; name: string };
 
-const STATUS_WORDS: readonly string[] = ['paused', 'done', 'archived', 'active', 'proposed'];
+const STATUS_WORDS: readonly string[] = ['paused', 'done', 'archived', 'active'];
 const LIVE_WORDS: readonly string[] = ['running', 'waiting'];
 /** 止まっている理由（許可待ち、使用制限とリセット済み）。is:waiting は許可待ちとリセット済みも含んだまま、別の項目として足す（試作の Q1）。 */
 const STOP_WORDS: readonly string[] = ['permission', 'limited'];

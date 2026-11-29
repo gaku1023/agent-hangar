@@ -47,28 +47,25 @@ describe('presentSessionList のタブと平らな一覧（★）', () => {
   });
   it('タブはプロジェクトの状態と同じ順で、件数はローカルの全件を行の持ち物で数える。4 状態を足すと全件になる', () => {
     const p = presentSessionList(withSearch({ text: '', filter: { projectId: 'beta' } }), scene(), NOW);
-    expect(p.tabs.map((t) => [t.tab, t.label, t.count, t.hot])).toEqual([
-      ['all', 'すべて', '10', false], ['proposed', '確認待ち', '2', true], ['active', 'Active', '6', false],
-      ['paused', 'Paused', '2', false], ['done', 'Done', '2', false], ['archived', 'Archived', '1', false],
+    expect(p.tabs.map((t) => [t.tab, t.label, t.count])).toEqual([
+      ['all', 'すべて', '10'], ['active', 'Active', '6'],
+      ['paused', 'Paused', '2'], ['done', 'Done', '2'], ['archived', 'Archived', '1'],
     ]);
     const n = (tab: string) => Number(p.tabs.find((t) => t.tab === tab)!.count);
     expect(n('active') + n('paused') + n('done') + n('archived')).toBe(11);
-    expect(presentSessionList(initialState(), storeOf([dto('x', 1)]), NOW).tabs.find((t) => t.tab === 'proposed')!.hot).toBe(false);
   });
-  it('Active のタブは、並ぶ行に提案があれば状態の列を出し、無ければ折りたたむ', () => {
+  it('Active のタブは状態がどれも同じなので、状態の列を折りたたむ。古い提案が残っていても出さない', () => {
     const col = (store: Store, filter: SearchFilter) => presentSessionList(withSearch({ text: '', filter }), store, NOW).statusColumn;
-    expect(col(scene(), { status: 'active' })).toBe(true);
+    expect(col(scene(), { status: 'active' })).toBe(false);
     expect(col(storeOf([dto('a', 1), dto('b', 2, { live: 'busy' })]), { status: 'active' })).toBe(false);
-    // ほかの条件で絞った結果で決める。提案のある行が条件から外れれば折りたたむ。
-    expect(col(scene(), { status: 'active', projectId: 'beta' })).toBe(true);
-    expect(col(storeOf([dto('a', 1), dto('c', 2, { projectId: 'beta', state: st({ candidate: cand('done', NOW) }) })]), { status: 'active', projectId: 'alpha' })).toBe(false);
+    expect(col(scene(), { status: 'all' as never })).toBe(true);
   });
-  it('サーバの検索で Active のタブを見るときは、そのページの行に提案があれば状態の列を出す', () => {
+  it('サーバの検索で Active のタブを見るときも、状態の列は折りたたむ', () => {
     const at = (hit: string) => {
       const store = { ...scene(), search: { params: { q: '動画' }, result: { hits: [{ sessionId: hit, matchCount: 1, snippets: [] }], total: 1 }, loading: false } };
       return presentSessionList(withSearch({ text: '動画', filter: { status: 'active' } }), store, NOW).statusColumn;
     };
-    expect(at('nfd')).toBe(true);
+    expect(at('nfd')).toBe(false);
     expect(at('backspace')).toBe(false);
   });
   it('タブを選ぶと、その状態の行だけを並べ、条件の行にタブの名前を出す', () => {
@@ -77,7 +74,9 @@ describe('presentSessionList のタブと平らな一覧（★）', () => {
     expect(p.rows.map((r) => r.id)).toEqual(['sync', 'parkour']);
     expect(p.conditions).toEqual(['Paused']);
     expect(ids({ status: 'active' })).toEqual(['newui', 'status', 'nfd', 'video', 'backspace', 'orphan']);
-    expect(ids({ status: 'proposed' })).toEqual(['nfd', 'video']);
+    // 確認待ちのタブは無くなった。古い条件に proposed が残っていても、行は絞らず、タブは「すべて」になる。
+    expect(ids({ status: 'proposed' })).toEqual(ids({}));
+    expect(presentSessionList(withSearch({ text: '', filter: { status: 'proposed' } }), scene(), NOW).tab).toBe('all');
   });
   it('is:permission は許可待ちだけ、is:limited は使用制限とリセット済みを並べ、条件の行に語を出す', () => {
     const limit = { kind: 'five_hour' as const, resetsAt: NOW + H, auto: true, reset: false };
@@ -108,7 +107,7 @@ describe('presentSessionList のタブと平らな一覧（★）', () => {
     const p = presentSessionList(withSearch({ text: 'is:pasued', filter: { status: 'done', projectId: 'alpha', days: 7 } }), store, NOW);
     expect(p.tokens).toEqual([{ key: 'status', token: 'is:done' }, { key: 'days', token: 'since:7d' }, { key: 'projectId', token: 'project:alpha' }]);
     expect(p.conditions).toEqual(['「is:pasued」', 'Done', '7 日', 'alpha']);
-    expect(p.hints).toEqual(['「is:pasued」は条件として解釈できないため、キーワードとしてトランスクリプトを検索しています。is: には paused、done、archived、active、proposed、running、waiting のいずれかを指定します。']);
+    expect(p.hints).toEqual(['「is:pasued」は条件として解釈できないため、キーワードとしてトランスクリプトを検索しています。is: には paused、done、archived、active、running、waiting のいずれかを指定します。']);
   });
   it('件数は桁を区切り、条件の無い一覧はページに分ける（Done の直近 3 件で打ち切らない）', () => {
     const many = Array.from({ length: 1221 }, (_, i) => dto(`d${i}`, 30 + i, { state: st({ status: 'done', setBy: 'import', setAt: IMPORT_AT }) }));

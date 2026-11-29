@@ -160,8 +160,6 @@ const busyMorning = presentHomeBand({
   ],
   confirm: [
     { kind: 'todo', id: 't1', text: 'メール送信の再試行を足す', projectId: 'p1', projectName: 'web-shop', sessionName: '通知の見直し', ago: '2 時間前', note: '再試行の実装と試験が入った' },
-    { kind: 'session', id: 's1', name: '古い管理画面の調査', projectName: 'legacy-admin', status: 'done', label: 'Done にする？', note: '移行の計画が取り下げられた', ago: '5 時間前', source: 'post_hoc', daysLeft: 6 },
-    { kind: 'session', id: 's2', name: 'CI の高速化', projectName: 'infra', status: 'paused', label: 'Paused · 10/12（月）？', note: '結果は週明けに確かめる', ago: '1 日前', source: 'in_session', daysLeft: null },
   ],
 }, T);
 const quiet = presentHomeBand({

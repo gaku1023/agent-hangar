@@ -4,7 +4,6 @@ import type { AreaDictionary } from '../messageSpec.ts';
 export const pauseEn: AreaDictionary<typeof pauseKeys> = {
   'pause.dialog.title': 'Mark as Paused',
   'pause.dialog.action': 'Mark as Paused',
-  'pause.dialog.draftTag': 'Suggestion',
   'pause.session.unnamed': '(Untitled)',
   'pause.choices.aria': 'Reminder date options',
   'pause.choice.today': 'This evening',

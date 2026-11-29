@@ -7,8 +7,8 @@ import type { SessionListProps, StatusTab, StatusTabProps } from '../presenters/
 import { fakeMotionTokens } from '../test/motion.ts';
 import { LoadMore, panelConditionCount, SessionList, StatusTabs } from './SessionList.tsx';
 
-const row = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '2026-10-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, ...over });
-const TABS: StatusTabProps[] = ([['all', 'すべて', '12'], ['proposed', '確認待ち', '1'], ['active', 'Active', '5'], ['paused', 'Paused', '2'], ['done', 'Done', '4'], ['archived', 'Archived', '0']] as [StatusTab, string, string][]).map(([tab, label, count]) => ({ tab, label, count, hot: tab === 'proposed' }));
+const row = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '2026-10-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, setBy: null, ...over });
+const TABS: StatusTabProps[] = ([['all', 'すべて', '12'], ['active', 'Active', '5'], ['paused', 'Paused', '2'], ['done', 'Done', '4'], ['archived', 'Archived', '0']] as [StatusTab, string, string][]).map(([tab, label, count]) => ({ tab, label, count }));
 const listProps = (over: Partial<SessionListProps> = {}): SessionListProps => ({ text: '', filter: {}, projects: [{ id: 'p1', name: 'alpha' }, { id: 'p2', name: 'beta' }], rows: [row('a'), row('b')], total: 2, loading: false, mode: 'all', conditions: [], tabs: TABS, tab: 'all', pager: null, statusColumn: true, tokens: [], hints: [], allCount: 12, ...over });
 const mountList = (over: Partial<SessionListProps> = {}, extra: Partial<Parameters<typeof SessionList>[0]> = {}, onAction = vi.fn()) => ({ ...render(<ActionRoot onAction={onAction}><div className="host"><SessionList {...listProps(over)} {...extra} /></div></ActionRoot>), onAction });
 
@@ -126,7 +126,7 @@ describe('SessionList の切替の動き（⑤ と ⑥）', () => {
   afterEach(() => { restore?.(); restore = null; });
   const real = { left: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetLeft')!, top: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')!, width: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!, height: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')! };
   let frames: FrameRequestCallback[] = [];
-  const ORDER = ['all', 'proposed', 'active', 'paused', 'done', 'archived'];
+  const ORDER = ['all', 'active', 'paused', 'done', 'archived'];
   beforeEach(() => {
     frames = [];
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
@@ -154,7 +154,7 @@ describe('SessionList の切替の動き（⑤ と ⑥）', () => {
     expect(container.querySelector('.sessions-tabs')).toHaveAttribute('data-ready', 'true');
     rerender(ui({ tab: 'done', filter: { status: 'done' } }));
     expect(container.querySelector('.sessions-tab-thumb')).toBe(thumb);
-    expect(thumb.style.left).toBe('400px');
+    expect(thumb.style.left).toBe('300px');
   });
 
   it('タブの件数は回して替える（RollingText）', () => {

@@ -59,7 +59,7 @@ describe('presentProject の一覧（ホームと同じ部品に渡す）', () =
   });
   it('タブの件数は、このプロジェクトの分だけを数える', () => {
     const p = presentProject(initialState(), storeOf(sessions), NOW, 'alpha');
-    expect(p.list.tabs.map((t) => [t.tab, t.count])).toEqual([['all', '3'], ['proposed', '0'], ['active', '2'], ['paused', '0'], ['done', '1'], ['archived', '1']]);
+    expect(p.list.tabs.map((t) => [t.tab, t.count])).toEqual([['all', '3'], ['active', '2'], ['paused', '0'], ['done', '1'], ['archived', '1']]);
   });
   it('状態のタブで絞ると、このプロジェクトの中だけで絞る', () => {
     const state = { ...initialState(), search: { text: '', filter: { status: 'archived' as const }, page: 1 } };
@@ -126,7 +126,7 @@ describe('presentProject の右パネル', () => {
     expect(p.pendingTodos).toBe(2);
     expect(p.todos.map((t) => t.id)).toEqual(['t1', 't2', 't3']);
     expect(p.doneTodos.map((t) => t.id)).toEqual(['t4']);
-    // セッションの状態の提案は TODO の数に入れない（そちらは一覧のタブの「確認待ち」が言う）。
+    // セッションの状態の提案は TODO の数に入れない（会話の状態の提案は画面に出さない）。
     const proposed = dto('a1', { state: st({ candidate: { status: 'done', note: 'n', returnOn: null, returnTime: null, source: 'post_hoc', at: NOW - H } }) });
     expect(presentProject(initialState(), storeOf([proposed]), NOW, 'alpha').pendingTodos).toBe(0);
   });

@@ -5,7 +5,7 @@ import type { State } from '../mediator/types.ts';
 import { initialStore, type Store } from '../store/store.ts';
 import { presentHome } from './home.ts';
 import { presentPause } from './pause.ts';
-import { candidateLabel, presentSessionRow, returnOnLabel, returnOnRowLabel } from './row.ts';
+import { presentSessionRow, returnOnLabel, returnOnRowLabel } from './row.ts';
 import { returnKey } from './row.ts';
 import { sessionDto } from '../test/sessionDto.ts';
 
@@ -45,11 +45,6 @@ describe('returnOnLabel の時刻', () => {
   it('形の違う時刻は出さない', () => {
     expect(returnOnLabel(ja, '2026-10-05', 0, '25:00')).toBe('今日');
   });
-  it('提案のラベルにも時刻を出す', () => {
-    expect(candidateLabel(ja, { status: 'paused', returnOn: '2026-10-06', returnTime: '13:30' })).toBe('Paused · 10/6（火）13:30？');
-    expect(candidateLabel(ja, { status: 'paused', returnOn: '2026-10-06', returnTime: null })).toBe('Paused · 10/6（火）？');
-    expect(candidateLabel(ja, { status: 'paused', returnOn: '2026-10-06' })).toBe('Paused · 10/6（火）？');
-  });
 });
 
 describe('presentSessionRow の戻る時刻', () => {
@@ -70,10 +65,6 @@ describe('presentSessionRow の戻る時刻', () => {
   });
   it('Paused 以外は戻る時刻を持たず、過ぎた扱いにもしない', () => {
     expect(rowOf(dto('a', 1, st({ status: 'done', setBy: 'user', setAt: 1 })))).toEqual({ returnOn: null, returnTime: null, overdueDays: null, returnDue: false });
-  });
-  it('提案の時刻を行へ渡す', () => {
-    const s = dto('a', 1, st({ candidate: { status: 'paused', note: 'n', returnOn: '2026-10-06', returnTime: '09:00', source: 'in_session', at: NOW - H } }));
-    expect(presentSessionRow(s, storeOf([s]), NOW).candidate).toMatchObject({ returnOn: '2026-10-06', returnTime: '09:00' });
   });
 });
 
@@ -109,21 +100,15 @@ describe('presentHome の今日戻る', () => {
 });
 
 describe('presentPause の時刻', () => {
-  const open = (from: 'menu' | 'candidate'): State => ({ ...initialState(), overlay: { kind: 'pause', sessionId: 's', from } });
+  const open = (from: 'menu'): State => ({ ...initialState(), overlay: { kind: 'pause', sessionId: 's', from } });
   it('Paused のセッションを開き直すと、今の時刻を入れておく。無ければ空', () => {
     expect(presentPause(open('menu'), storeOf([paused('s', '2026-10-06', '13:30')]), NOW)).toMatchObject({ initialReturnOn: '2026-10-06', initialReturnTime: '13:30' });
     expect(presentPause(open('menu'), storeOf([paused('s', '2026-10-06', null)]), NOW)).toMatchObject({ initialReturnTime: '' });
   });
   // 日付なし（2026-10-13）。開き直すと「日付なし」を選んでおく。
-  it('日付なしの Paused と、日付なしの提案から開くと、日付なしを選んでおく。ほかは明日', () => {
+  it('日付なしの Paused から開くと、日付なしを選んでおく。ほかは明日', () => {
     expect(presentPause(open('menu'), storeOf([paused('s', null, null)]), NOW)).toMatchObject({ initialReturnOn: null, initialReturnTime: '' });
-    const c = dto('s', 1, st({ candidate: { status: 'paused', note: 'n', returnOn: null, returnTime: null, source: 'in_session', at: 1 } }));
-    expect(presentPause(open('candidate'), storeOf([c]), NOW)).toMatchObject({ initialReturnOn: null });
     expect(presentPause(open('menu'), storeOf([dto('s', 1, st({}))]), NOW)).toMatchObject({ initialReturnOn: '2026-10-06' });
-  });
-  it('提案から開くと、提案の時刻を入れておく', () => {
-    const s = dto('s', 1, st({ candidate: { status: 'paused', note: 'n', returnOn: '2026-10-06', returnTime: '09:00', source: 'in_session', at: 1 } }));
-    expect(presentPause(open('candidate'), storeOf([s]), NOW)).toMatchObject({ initialReturnOn: '2026-10-06', initialReturnTime: '09:00', candidateReturnTime: '09:00' });
   });
 });
 

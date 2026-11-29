@@ -530,18 +530,17 @@ describe('hotSessions（集計が見る会話だけの並び）', () => {
   const at = (s: SessionDto, patch: Partial<SessionDto>): SessionDto => ({ ...s, ...patch });
   const quiet = session('q', 'uq');
   const table = (...list: SessionDto[]) => Object.fromEntries(list.map((s) => [s.id, s]));
-  it('live、未読、Paused、提案、留め、ほかの PC の子のどれかを持つ会話だけを、表の順で取得する', () => {
+  it('live、未読、Paused、留め、ほかの PC の子のどれかを持つ会話だけを、表の順で取得する', () => {
     const list = [
       quiet,
       at(session('w', 'uw'), { live: 'waiting' }),
       at(session('u', 'uu'), { unread: { count: 1, latest: null, at: 1 } }),
       at(session('p', 'up'), { state: { status: 'paused', returnOn: null, note: null, setBy: 'user', setAt: 1 } as SessionDto['state'] }),
-      at(session('c', 'uc'), { state: { status: null, candidate: { status: 'done', note: null, returnOn: null, source: 'exit', at: 1 } } as unknown as SessionDto['state'] }),
       at(session('n', 'un'), { pinnedAt: 5 }),
       at(session('k', 'uk'), { spawnPeer: { child: 'mac', closed: false } as SessionDto['spawnPeer'] }),
       at(session('z', 'uz'), { unread: { count: 0, latest: null, at: 1 } }),
     ];
-    expect(hotSessions(table(...list)).map((s) => s.id)).toEqual(['w', 'u', 'p', 'c', 'n', 'k']);
+    expect(hotSessions(table(...list)).map((s) => s.id)).toEqual(['w', 'u', 'p', 'n', 'k']);
   });
   it('同じ表には同じ並びを返し、表を替えたら取得し直す', () => {
     const t1 = table(quiet, at(session('w', 'uw'), { live: 'waiting' }));

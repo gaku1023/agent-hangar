@@ -5,7 +5,7 @@ import type { PauseProps } from '../presenters/pause.ts';
 import { PauseDialog } from './PauseDialog.tsx';
 
 const props = (over: Partial<PauseProps> = {}): PauseProps => ({
-  sessionId: 's1', sessionName: 'Worker の CPU 超過', from: 'menu', draft: '', candidateNote: null, initialReturnOn: '2026-10-02', initialReturnTime: '', candidateReturnTime: null, today: '2026-10-01', wake: null,
+  sessionId: 's1', sessionName: 'Worker の CPU 超過', from: 'menu', draft: '', initialReturnOn: '2026-10-02', initialReturnTime: '', today: '2026-10-01', wake: null,
   choices: [
     { key: 'none', label: '日付なし', returnOn: null },
     { key: 'today', label: '今日の夕方', returnOn: '2026-10-01' }, { key: 'tomorrow', label: '明日', returnOn: '2026-10-02' },
@@ -63,52 +63,11 @@ describe('PauseDialog（B1）', () => {
     expect(radio(/^日付を選択/)).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('リマインダーの日付')).toHaveValue('2026-10-20');
   });
-  it('提案から開くと根拠が下書きに入り、変えずに送れば提案の確定に日を添える。変えたら手で選んだことにする', () => {
-    const p = props({ from: 'candidate', draft: '明日の朝、CPU の数字を確かめる', candidateNote: '明日の朝、CPU の数字を確かめる' });
-    const first = mount(p);
-    expect(screen.getByText('提案')).toBeInTheDocument();
-    expect(screen.getByLabelText('理由')).toHaveValue('明日の朝、CPU の数字を確かめる');
-    fireEvent.click(radio(/^月曜/));
-    fireEvent.click(submit());
-    expect(first.onAction).toHaveBeenLastCalledWith({ type: 'session.state.confirm', id: 's1', returnOn: '2026-10-05' });
-    first.unmount();
-    const second = mount(p);
-    fireEvent.change(screen.getByLabelText('理由'), { target: { value: '月曜に CPU を見る' } });
-    fireEvent.click(submit());
-    expect(second.onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', note: '月曜に CPU を見る' });
-  });
-  // Review Focus 4：字数は文字単位で数える。
-  it('理由は文字単位で数え、絵文字の 200 字は送れて 201 字は送れない', () => {
-    mount();
-    fireEvent.change(screen.getByLabelText('理由'), { target: { value: '😀'.repeat(200) } });
-    expect(screen.getByText('200 / 200 文字')).toBeInTheDocument();
-    expect(submit()).toBeEnabled();
-    fireEvent.change(screen.getByLabelText('理由'), { target: { value: '😀'.repeat(201) } });
-    expect(submit()).toBeDisabled();
-  });
-  // 日付なし（2026-10-13）。チップの並びの頭の枠だけのチップで、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
-  it('「日付なし」は 0 でも選べ、時刻の欄を押せなくして、日と時刻を付けずに送る。ほかのチップの打鍵は変わらない', () => {
-    const { onAction } = mount(props({ initialReturnTime: '10:00' }));
-    fireEvent.keyDown(document.activeElement!, { key: '1' });
-    expect(radio(/^今日の夕方/)).toHaveAttribute('aria-checked', 'true');
-    fireEvent.keyDown(document.activeElement!, { key: '0' });
-    expect(radio(/^日付なし/)).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByLabelText('リマインダーの時刻（任意）')).toBeDisabled();
-    expect(screen.getByText('日付なしの場合、ホームの「今日」には表示されません。一覧の Paused で確認できます')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('理由'), { target: { value: 'レビューの返事を待つ' } });
-    fireEvent.click(submit());
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', note: 'レビューの返事を待つ' });
-  });
-  it('日付なしで開けば「日付なし」を選んでおき、日付なしの提案は変えずに送れば確定にする。日のある提案を日付なしにしたら手で選んだことにする', () => {
-    const none = mount(props({ from: 'candidate', initialReturnOn: null, draft: '返事を待つ', candidateNote: '返事を待つ' }));
+  it('日付なしで開けば「日付なし」を選んでおき、そのまま送ると日も時刻も送らない', () => {
+    const { onAction } = mount(props({ initialReturnOn: null, draft: '返事を待つ' }));
     expect(radio(/^日付なし/)).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(submit());
-    expect(none.onAction).toHaveBeenLastCalledWith({ type: 'session.state.confirm', id: 's1' });
-    none.unmount();
-    const dated = mount(props({ from: 'candidate', draft: '返事を待つ', candidateNote: '返事を待つ' }));
-    fireEvent.click(radio(/^日付なし/));
-    fireEvent.click(submit());
-    expect(dated.onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', note: '返事を待つ' });
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', note: '返事を待つ' });
   });
   it('Esc と「キャンセル」で閉じる', () => {
     const { onAction } = mount();
@@ -118,54 +77,12 @@ describe('PauseDialog（B1）', () => {
     expect(onAction).toHaveBeenCalledTimes(2);
   });
 
-  // #563 A4：提案は文のカードに「解除」。
-  // 自分で選ぶときは点線の「＋」から。
+  // #563 A4：自分で選ぶときは点線の「＋」から。
   describe('再開する条件（A4）', () => {
-    const SUGGESTED = { repo: 'acme/app', pr: 567, when: 'ci_done' } as const;
-    const wake = (over: Partial<NonNullable<PauseProps['wake']>> = {}) => ({ suggested: SUGGESTED, repo: 'acme/app', pr: 567, ...over });
-    const candidate = (w: PauseProps['wake']) => props({ from: 'candidate', draft: '直したら起こす', candidateNote: '直したら起こす', wake: w });
+    const wake = (over: Partial<NonNullable<PauseProps['wake']>> = {}) => ({ repo: 'acme/app', pr: 567, ...over });
 
-    it('shows the suggested wake card with remove', () => {
-      mount(candidate(wake()));
-      expect(screen.getByText('PR #567 の CI が終わったら')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '解除' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: '＋ イベントで再開' })).toBeNull();
-    });
-    it('shows the repo of a suggested card so the user sees what they approve', () => {
-      mount(candidate(wake()));
-      expect(screen.getByText('acme/app')).toBeInTheDocument();
-      expect(screen.queryByLabelText('repo')).toBeNull();
-    });
-    it('keeping the suggestion sends wakeOn explicitly (confirm)', () => {
-      const { onAction } = mount(candidate(wake()));
-      fireEvent.click(submit());
-      expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.confirm', id: 's1', returnOn: '2026-10-02', wakeOn: SUGGESTED });
-    });
-    it('remove then confirm sends wakeOn null', () => {
-      const { onAction } = mount(candidate(wake()));
-      fireEvent.click(screen.getByRole('button', { name: '解除' }));
-      fireEvent.click(submit());
-      expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.confirm', id: 's1', returnOn: '2026-10-02', wakeOn: null });
-    });
-    it('a removed card leaves the dashed add button behind', () => {
-      mount(candidate(wake()));
-      fireEvent.click(screen.getByRole('button', { name: '解除' }));
-      expect(screen.queryByText('PR #567 の CI が終わったら')).toBeNull();
-      expect(screen.getByRole('button', { name: '＋ イベントで再開' })).toBeInTheDocument();
-    });
-    it('the card follows the condition chosen on it (w1 to w4)', () => {
-      const { onAction } = mount(candidate(wake()));
-      fireEvent.click(screen.getByRole('radio', { name: 'CI 失敗' }));
-      expect(screen.getByText('PR #567 の CI が失敗したら')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('radio', { name: 'レビュー' }));
-      expect(screen.getByText('PR #567 にレビューが付いたら')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('radio', { name: 'マージ' }));
-      expect(screen.getByText('PR #567 がマージされたら')).toBeInTheDocument();
-      fireEvent.click(submit());
-      expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ wakeOn: { ...SUGGESTED, when: 'merged' } }));
-    });
-    it('plus opens pr and condition picker when nothing suggested', () => {
-      const { onAction } = mount(props({ wake: wake({ suggested: null, repo: 'acme/app', pr: 570 }) }));
+    it('plus opens pr and condition picker from a draft', () => {
+      const { onAction } = mount(props({ wake: wake({ repo: 'acme/app', pr: 570 }) }));
       expect(screen.queryByRole('radio', { name: 'CI 失敗' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: '＋ イベントで再開' }));
       expect(screen.getByLabelText('repo')).toHaveValue('acme/app');
@@ -177,7 +94,7 @@ describe('PauseDialog（B1）', () => {
       expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', wakeOn: { repo: 'acme/app', pr: 571, when: 'merged' } });
     });
     it('a repo made only of dots is not a valid pick', () => {
-      mount(props({ wake: wake({ suggested: null, repo: '', pr: null }) }));
+      mount(props({ wake: wake({ repo: '', pr: null }) }));
       fireEvent.click(screen.getByRole('button', { name: '＋ イベントで再開' }));
       fireEvent.change(screen.getByLabelText('PR'), { target: { value: '12' } });
       for (const bad of ['../x', './x', 'x/..', 'x/.']) {
@@ -188,11 +105,12 @@ describe('PauseDialog（B1）', () => {
       expect(submit()).toBeEnabled();
     });
     it('the condition group has its own name', () => {
-      mount(candidate(wake()));
+      mount(props({ wake: wake() }));
+      fireEvent.click(screen.getByRole('button', { name: '＋ イベントで再開' }));
       expect(screen.getByRole('radiogroup', { name: '再開の条件' })).toBeInTheDocument();
     });
     it('a picked card that is not a valid repo and PR blocks sending, and removing it unblocks', () => {
-      mount(props({ wake: wake({ suggested: null, repo: '', pr: null }) }));
+      mount(props({ wake: wake({ repo: '', pr: null }) }));
       fireEvent.click(screen.getByRole('button', { name: '＋ イベントで再開' }));
       expect(submit()).toBeDisabled();
       fireEvent.change(screen.getByLabelText('repo'), { target: { value: 'acme/app' } });
@@ -203,14 +121,15 @@ describe('PauseDialog（B1）', () => {
       fireEvent.click(screen.getByRole('button', { name: '解除' }));
       expect(submit()).toBeEnabled();
     });
-    it('sends wakeOn null on set when the suggestion was removed', () => {
+    it('sends wakeOn null on set when the picked card was removed', () => {
       const { onAction } = mount(props({ wake: wake() }));
+      fireEvent.click(screen.getByRole('button', { name: '＋ イベントで再開' }));
       fireEvent.click(screen.getByRole('button', { name: '解除' }));
       fireEvent.click(submit());
       expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', wakeOn: null });
     });
     it('hidden without cloud', () => {
-      const { onAction } = mount(candidate(null));
+      const { onAction } = mount(props({ wake: null }));
       expect(screen.queryByRole('button', { name: '＋ イベントで再開' })).toBeNull();
       expect(screen.queryByRole('button', { name: '解除' })).toBeNull();
       fireEvent.click(submit());

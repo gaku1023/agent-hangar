@@ -1923,14 +1923,14 @@ describe('セッションの状態', () => {
     expect(r.state).toEqual(initialState());
   });
   it('Paused の入力を開いて閉じる。そのセッションへ送ったら閉じる', () => {
-    const opened = run([action({ type: 'session.pause.open', id: 's1', from: 'candidate' })]);
-    expect(opened.state.overlay).toEqual({ kind: 'pause', sessionId: 's1', from: 'candidate' });
+    const opened = run([action({ type: 'session.pause.open', id: 's1', from: 'menu' })]);
+    expect(opened.state.overlay).toEqual({ kind: 'pause', sessionId: 's1', from: 'menu' });
     expect(run([action({ type: 'session.pause.close' })], opened.state).state.overlay).toEqual({ kind: 'none' });
     expect(run([action({ type: 'overlay.close' })], opened.state).state.overlay).toEqual({ kind: 'none' });
     expect(run([action({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02' })], opened.state).state.overlay).toEqual({ kind: 'none' });
     expect(run([action({ type: 'session.state.confirm', id: 's1', returnOn: '2026-10-02' })], opened.state).state.overlay).toEqual({ kind: 'none' });
     // 別のセッションへの操作では閉じない。
-    expect(run([action({ type: 'session.state.set', id: 's2', status: 'done' })], opened.state).state.overlay).toEqual({ kind: 'pause', sessionId: 's1', from: 'candidate' });
+    expect(run([action({ type: 'session.state.set', id: 's2', status: 'done' })], opened.state).state.overlay).toEqual({ kind: 'pause', sessionId: 's1', from: 'menu' });
   });
   it('入力のあるダイアログの上には開かない', () => {
     const busy: State = { ...initialState(), overlay: { kind: 'promote', sessionId: 's9' } };
