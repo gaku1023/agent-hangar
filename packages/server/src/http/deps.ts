@@ -151,7 +151,7 @@ export type AppDeps = {
    * ほかの PC の Claude Code の会話を、チャットの形で見て続ける、見る側の部品（peer/chat/viewer.ts）。
    * 無ければ GET と POST の経路を出さない。
    */
-  peerChat?: Pick<PeerChatViewer, 'open' | 'op'>;
+  peerChat?: Pick<PeerChatViewer, 'open' | 'op' | 'unwatch'>;
   promote: (o: { sessionId: string; name: string; gitInit: boolean; moveFiles: boolean; parent?: string }) => { projectId: string; moved: boolean; reason: string | null; /** reason と同じ理由の、言語を決めていない文。あれば経路がこちらを応答の言語で出す。 */ reasonMessage?: Message | null };
   /**
    * Claude Code と会話したフォルダの候補を探すときの、ホームと一時フォルダの差し替え（projects/candidates.ts）。
