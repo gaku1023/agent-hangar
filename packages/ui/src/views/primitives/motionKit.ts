@@ -28,9 +28,9 @@ export function staggerIn(els: readonly HTMLElement[]): (Animation | null)[] {
 }
 
 /** 薄れから現すだけ（一覧を一度に入れたとき、端末の最初の描画）。中身を入れ替えるとき（ホームの引き出しの群、バナーの注記）は --dur-fast で短く現す。 */
-export function fadeIn(el: HTMLElement, token: DurationToken = '--dur'): Animation | null {
+export function fadeIn(el: HTMLElement, token: DurationToken = '--dur', delay = 0): Animation | null {
   if (!motionOn(el)) return null;
-  return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs(token, el), easing: motionEase('--ease-out', el) });
+  return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs(token, el), delay, easing: motionEase('--ease-out', el), fill: 'backwards' });
 }
 
 /**
@@ -175,6 +175,25 @@ export function popOut(overlay: HTMLElement): Promise<void> {
 export function slideAway(el: HTMLElement, dx: number): Promise<boolean> {
   if (!motionOn(el)) return Promise.resolve(true);
   return el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dx}px)` }], { duration: motionMs('--dur-notice-away', el), easing: motionEase('--ease-leave', el), fill: 'forwards' }).finished.then(() => true, () => false);
+}
+
+/**
+ * 閉じるメニューやリストの面の退場。React が面を外したあと、外れた要素の複製を元の位置（面の inline の座標）に置き、
+ * 薄れさせて消す（--dur-menu-out、--ease-leave）。複製は触れず、読み上げにも出さない。
+ * 面の cleanup（効果の後始末）から、外れる前に捕まえておいた要素を渡して呼ぶ。動かないときは何もしない。
+ */
+export function leaveGhost(el: HTMLElement | null): void {
+  if (!el || !motionOn(document.documentElement)) return;
+  const ghost = el.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute('id');
+  for (const n of ghost.querySelectorAll('[id]')) n.removeAttribute('id');
+  ghost.style.animation = 'none';
+  ghost.style.pointerEvents = 'none';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.setAttribute('inert', '');
+  document.body.appendChild(ghost);
+  const gone = () => ghost.remove();
+  ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionMs('--dur-menu-out', ghost), easing: motionEase('--ease-leave', ghost), fill: 'forwards' })?.finished?.then(gone, gone);
 }
 
 /** 滑っている途中の動き。haltSlide が止める。 */

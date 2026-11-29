@@ -322,7 +322,7 @@ describe('TurnIndex の動き', () => {
     renderIndex({ rows: [row(0)], count: { n: 7, plus: false } });
     expect(animations.filter((a) => a.el.classList.contains('turns-count'))).toHaveLength(0);
   });
-  it('読み込みボタンの文字は、読み込みの印が替わったときだけ 200ms で薄く入れ替える', () => {
+  it('読み込みボタンの文字は、読み込みの印が替わったときだけ 120ms（--dur-late）で薄く入れ替える', () => {
     const { rerender } = renderIndex({ rows: [row(0)], hasMore: true, loading: false });
     expect(animations).toHaveLength(0);
     const btn = () => document.querySelector('.turns-more') as HTMLElement;
@@ -333,7 +333,7 @@ describe('TurnIndex の動き', () => {
     const swaps = animations.filter((a) => btn().contains(a.el));
     expect(swaps).toHaveLength(1);
     expect(swaps[0]!.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-    expect(swaps[0]!.opts?.duration).toBe(200);
+    expect(swaps[0]!.opts?.duration).toBe(120);
     // 行が増えただけ（追記）では、ボタンの文字は替わらず、動かない。
     animations.length = 0;
     rerender(indexUi({ rows: [row(0), row(1)], hasMore: true, loading: true }));

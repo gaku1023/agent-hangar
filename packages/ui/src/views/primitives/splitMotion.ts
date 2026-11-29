@@ -79,7 +79,7 @@ export function nameSnap(el: HTMLElement): NameSnap {
  */
 export function flyName(from: NameSnap, target: HTMLElement | null, done?: () => void): (() => void) | null {
   if (!target || !motionOn(target)) return null;
-  const dur = motionMs('--dur', target);
+  const dur = motionMs('--dur-fold-in', target);
   const cs = getComputedStyle(target);
   const toFont = parseFloat(cs.fontSize) || from.font;
   const c = document.createElement('div');
@@ -126,18 +126,16 @@ export function flyName(from: NameSnap, target: HTMLElement | null, done?: () =>
 }
 
 /**
- * 見出しの部品を、--stagger ずつずらして出す。dy が正なら下から、負なら上から。first は最初の部品を遅らせる段の数。
- * 一言と操作は下から（--stagger ずつ）、ペインの見出しの部品は上から出る。
+ * 見出しの部品を、ずらさずに同時に出す（fold の長さ、出だしの速い曲線）。dy が正なら下から、負なら上から。
+ * 一言と操作は下から、ペインの見出しの部品は上から出る。
  */
-export function riseParts(els: readonly Element[], opts: { dy?: number; first?: number } = {}): (Animation | null)[] {
+export function riseParts(els: readonly Element[], opts: { dy?: number } = {}): (Animation | null)[] {
   if (els.length === 0) return [];
   const root = els[0]!;
   if (!motionOn(root)) return els.map(() => null);
   const dy = opts.dy ?? 4;
-  const step = motionMs('--stagger', root);
-  const base = (opts.first ?? 0) * step;
-  return els.map((el, i) => el.animate([{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }],
-    { duration: motionMs('--dur', el), delay: base + i * step, easing: motionEase('--ease-out', el), fill: 'backwards' }));
+  return els.map((el) => el.animate([{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }],
+    { duration: motionMs('--dur-fold-in', el), easing: motionEase('--ease-enter', el), fill: 'backwards' }));
 }
 
 /** 動きの間だけ、host の下の端末に寸法を合わせさせない（layoutMotion）。動きが無ければ何もしない。 */
@@ -159,7 +157,7 @@ export function flipFrom(el: HTMLElement, from: Rect, to: Rect, lift = true): bo
   if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return false;
   const z = el.style.zIndex;
   if (lift) el.style.zIndex = '5';
-  const a = el.animate([{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
+  const a = el.animate([{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: motionMs('--dur-fold-in', el), easing: motionEase('--ease-enter', el) });
   const restore = () => { el.style.zIndex = z; };
   a.finished.then(restore, restore);
   return true;
@@ -180,21 +178,21 @@ export function growFrom(el: HTMLElement, from: Rect, to: Rect): Animation | nul
   const r = getComputedStyle(el).borderTopLeftRadius;
   const round = r && r !== '0px' ? ` round ${r}` : '';
   return el.animate([{ transform: `translate(${dx}px, ${dy}px)`, clipPath: `inset(0px ${cutX}px ${cutY}px 0px${round})` }, { transform: 'none', clipPath: `inset(0px 0px 0px 0px${round})` }],
-    { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
+    { duration: motionMs('--dur-fold-in', el), easing: motionEase('--ease-enter', el) });
 }
 
 /** 新しいペイン（や中身が替わったペイン）が、ぼかしと縮小から出る。delay は ms。light なら縮みを浅くする（最大化を戻したとき、あとから出るペイン）。 */
 export function paneEnter(el: HTMLElement, opts: { delay?: number; light?: boolean } = {}): Animation | null {
   if (!motionOn(el)) return null;
   return el.animate([{ opacity: 0, transform: `scale(${opts.light ? 0.99 : 0.985})` }, { opacity: 1, transform: 'none' }],
-    { duration: motionMs('--dur', el), delay: opts.delay ?? 0, easing: motionEase('--ease-out', el), fill: 'backwards' });
+    { duration: motionMs('--dur-fold-in', el), delay: opts.delay ?? 0, easing: motionEase('--ease-enter', el), fill: 'backwards' });
 }
 
-/** 光らせる（枠が一瞬濃くなって薄れる）。長さは --dur と --dur-exit の和（試作の 700ms）。 */
+/** 光らせる（枠が一瞬濃くなって薄れる）。長さは --dur-fold-in と --dur-fold-out の和。 */
 export function flashPane(el: HTMLElement): Animation | null {
   if (!motionOn(el)) return null;
   return el.animate([{ boxShadow: '0 0 0 3px var(--accent-hi)' }, { offset: 0.4, boxShadow: '0 0 0 3px var(--accent-hi)' }, { boxShadow: '0 0 0 0 transparent' }],
-    { duration: motionMs('--dur', el) + motionMs('--dur-exit', el), easing: motionEase('--ease-out', el) });
+    { duration: motionMs('--dur-fold-in', el) + motionMs('--dur-fold-out', el), easing: motionEase('--ease-enter', el) });
 }
 
 /**
@@ -207,7 +205,7 @@ export function previewIn(el: HTMLElement): Animation | null {
   void el.offsetWidth;
   const restore = () => { el.style.transition = ''; };
   requestAnimationFrame(restore);
-  return el.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
+  return el.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: motionMs('--dur-fold-in', el), easing: motionEase('--ease-enter', el) });
 }
 
 /**
@@ -223,7 +221,7 @@ export function landGhost(el: HTMLElement, to: Rect | null, ok: boolean): Promis
   el.style.left = `${r.left}px`;
   el.style.top = `${r.top}px`;
   const a = el.animate([{ left: `${r.left}px`, top: `${r.top}px`, opacity: 1, transform: 'scale(1)' }, { left: `${dest.x}px`, top: `${dest.y}px`, opacity: 0, transform: `scale(${dest.s})` }],
-    ok ? { duration: motionMs('--dur-exit', el), easing: motionEase('--ease-in', el), fill: 'forwards' } : { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el), fill: 'forwards' });
+    ok ? { duration: motionMs('--dur-fold-out', el), easing: motionEase('--ease-leave', el), fill: 'forwards' } : { duration: motionMs('--dur-fold-in', el), easing: motionEase('--ease-enter', el), fill: 'forwards' });
   return a.finished.then(() => undefined, () => undefined);
 }
 
@@ -259,7 +257,7 @@ export function leavePane(el: HTMLElement, rect: Rect, below?: Element | null): 
   // まだ文書にある要素は、React がほかのペインの描画に使い回している。動かして外すと、生きているペインが消える。
   if (el.isConnected || !motionOn(document.documentElement) || typeof el.animate !== 'function') return Promise.resolve();
   ghostAt(el, rect, below);
-  const a = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionMs('--dur-exit', el), easing: motionEase('--ease-out', el), fill: 'forwards' });
+  const a = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionMs('--dur-fold-out', el), easing: motionEase('--ease-leave', el), fill: 'forwards' });
   const gone = () => el.remove();
   return a.finished.then(gone, gone);
 }
@@ -269,7 +267,7 @@ export function collapseHead(el: HTMLElement, rect: Rect): Promise<void> {
   if (!motionOn(document.documentElement) || typeof el.animate !== 'function') return Promise.resolve();
   ghostAt(el, rect);
   el.style.overflow = 'hidden';
-  const a = el.animate([{ height: `${rect.height}px`, opacity: 1 }, { opacity: 0, offset: 0.5 }, { height: '0px', opacity: 0 }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el), fill: 'forwards' });
+  const a = el.animate([{ height: `${rect.height}px`, opacity: 1 }, { opacity: 0, offset: 0.5 }, { height: '0px', opacity: 0 }], { duration: motionMs('--dur-fold-out', el), easing: motionEase('--ease-leave', el), fill: 'forwards' });
   const gone = () => el.remove();
   return a.finished.then(gone, gone);
 }
@@ -277,5 +275,5 @@ export function collapseHead(el: HTMLElement, rect: Rect): Promise<void> {
 /** 上の余白を from px から 0 へ。折りたたまれる大きな見出しの分だけ、下の本体を押し下げておいて、見出しと同じ拍で戻す。 */
 export function settleTop(el: HTMLElement, from: number): Animation | null {
   if (!motionOn(el) || from <= 0) return null;
-  return el.animate([{ marginTop: `${from}px` }, { marginTop: '0px' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
+  return el.animate([{ marginTop: `${from}px` }, { marginTop: '0px' }], { duration: motionMs('--dur-fold-out', el), easing: motionEase('--ease-leave', el) });
 }

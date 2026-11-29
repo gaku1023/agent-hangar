@@ -3,7 +3,8 @@
 /* 左の目次で 6 つの節を切り替え、右は選んだ節だけを出す（設定の S1）。値の正本は試作 2026-10-09-settings-screen/options.html。 */
 .settings-layout { display: grid; grid-template-columns: 208px minmax(0, 720px); gap: calc(var(--u) * 5); align-items: start; }
 .settings-toc { position: sticky; top: calc(var(--header-h) + var(--float-gap) + var(--u) * 2); display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
-.settings-toc-item { display: flex; align-items: center; gap: calc(var(--u) * 2.5); min-height: 46px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r); background: none; color: var(--ink-2); font: 500 var(--fs-sm) var(--font-sans); text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.settings-toc-item { display: flex; align-items: center; gap: calc(var(--u) * 2.5); min-height: 46px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r); background: none; color: var(--ink-2); font: 500 var(--fs-sm) var(--font-sans); text-align: left; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.settings-toc-item:hover { transition-duration: var(--dur-instant); }
 .settings-toc-item:hover { background: rgba(255, 255, 255, 0.55); }
 .settings-toc-item[aria-current='page'] { color: var(--ink); background: rgba(255, 255, 255, 0.8); box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 40, 90, 0.1); }
 .settings-toc-item .icon { flex: none; width: 18px; height: 18px; }
@@ -152,7 +153,8 @@
 .account-set-state:has(.account-set-approve[data-wrap='true']) { white-space: normal; }
 /* 色を選ぶバー。点は大きめの押せる面に載せ、選んでいる色に輪を付ける。 */
 .account-set-colors { display: flex; align-items: center; gap: calc(var(--u) * 2); padding: 0 calc(var(--u) * 3) calc(var(--u) * 2) calc(var(--u) * 3 + 8px + var(--u) * 3); }
-.account-set-color { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: box-shadow var(--dur-fast) var(--ease-out); }
+.account-set-color { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: box-shadow var(--dur-hover-out) var(--ease-leave); }
+.account-set-color:hover { transition-duration: var(--dur-instant); }
 .account-set-color .st-dot { width: 14px; height: 14px; }
 .account-set-color:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
 .account-set-color[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -262,7 +264,8 @@
 /* エディタの欄（試作の 1-1 の A）。候補の一覧はラジオの行で、選んだ行だけ「テスト」を持つ。 */
 .editor-settings { display: grid; gap: calc(var(--u) * 2); }
 .editor-choices { display: grid; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-.editor-choice { display: grid; grid-template-columns: 18px 30px minmax(0, 1fr) auto auto; gap: calc(var(--u) * 2.5); align-items: center; padding: calc(var(--u) * 2) calc(var(--u) * 2.5); cursor: pointer; transition: background var(--dur-fast); }
+.editor-choice { display: grid; grid-template-columns: 18px 30px minmax(0, 1fr) auto auto; gap: calc(var(--u) * 2.5); align-items: center; padding: calc(var(--u) * 2) calc(var(--u) * 2.5); cursor: pointer; transition: background var(--dur-hover-out); }
+.editor-choice:hover { transition-duration: var(--dur-instant); }
 .editor-choice + .editor-choice { border-top: 1px solid var(--line); }
 .editor-choice:hover { background: var(--surface-2); }
 .editor-choice[aria-checked='true'] { background: var(--accent-soft); }
@@ -366,7 +369,7 @@
 .note-head { display: flex; align-items: center; gap: calc(var(--u) * 2); width: 100%; min-height: 40px; padding: calc(var(--u) * 1.25) 0; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .note-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 .note-ver { font-weight: 700; font-variant-numeric: tabular-nums; }
-.note-head > .icon { width: 12px; height: 12px; margin-left: auto; color: var(--ink-3); transition: transform var(--dur-fast) var(--ease-out); }
+.note-head > .icon { width: 12px; height: 12px; margin-left: auto; color: var(--ink-3); transition: transform var(--dur-press) var(--ease-enter); }
 .note-row[data-open] .note-head > .icon { transform: rotate(90deg); }
 /* 開いている版の行は、本文を読み進めるあいだ一覧の上に貼り付ける（試作の V1）。下の本文が透けないよう、面の色を敷く。 */
 .note-row[data-open] .note-head { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--line); }

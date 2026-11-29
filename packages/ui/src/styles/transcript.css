@@ -20,7 +20,8 @@
 .msg-block + .msg-block { margin-top: calc(var(--u) * 2); }
 @keyframes msg-sheen { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @media (prefers-reduced-motion: reduce) { .msg[data-translating]:not([data-split]) .msg-body, .msg-block[data-translating] { animation: none; -webkit-text-fill-color: currentColor; opacity: 0.6; } }
-.msg-translate { position: absolute; top: 2px; right: 0; width: 24px; height: 24px; padding: 0; border: none; background: transparent; border-radius: 6px; display: grid; place-items: center; color: var(--ink-3); opacity: 0; cursor: pointer; transition: opacity var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.msg-translate { position: absolute; top: 2px; right: 0; width: 24px; height: 24px; padding: 0; border: none; background: transparent; border-radius: 6px; display: grid; place-items: center; color: var(--ink-3); opacity: 0; cursor: pointer; transition: opacity var(--dur-hover-out) var(--ease-leave), background-color var(--dur-hover-out) var(--ease-leave); }
+.msg-translate:hover { transition-duration: var(--dur-instant); }
 .msg-translate svg { width: 15px; height: 15px; }
 .msg:hover > .msg-translate, .msg-translate:focus-visible, .msg-translate[aria-pressed='true'] { opacity: 1; }
 .msg-translate:hover { background: var(--line); color: var(--ink); }
@@ -36,7 +37,8 @@
 .md strong { font-weight: 700; }
 .md a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 2px; }
 /* 本文の hangar の会話へのリンクのチップ。状態の丸と題、違うときだけ薄い字でプロジェクト名と PC の名前。 */
-.md a.sess-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); max-width: 100%; padding: 1px calc(var(--u) * 2.25); border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); text-decoration: none; vertical-align: middle; transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+.md a.sess-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); max-width: 100%; padding: 1px calc(var(--u) * 2.25); border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); text-decoration: none; vertical-align: middle; transition: border-color var(--dur-hover-out) var(--ease-leave), background var(--dur-hover-out) var(--ease-leave); }
+.md a.sess-chip:hover { transition-duration: var(--dur-instant); }
 .md a.sess-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
 .md a.sess-chip > .dot { flex: none; }
 .sess-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -44,8 +46,8 @@
 .md a .icon { width: 12px; height: 12px; vertical-align: -1px; margin-left: 1px; }
 /* 本文のローカルのパス。先頭に種類のアイコン、下線なし、hover で薄い地。実行するファイルは、すぐ下に吹き出し。 */
 .md-path-wrap { position: relative; }
-.md a.md-path { text-decoration: none; word-break: break-all; border-radius: 3px; transition: background var(--dur-fast) var(--ease-out); }
-.md a.md-path:hover { background: var(--accent-soft); }
+.md a.md-path { text-decoration: none; word-break: break-all; border-radius: 3px; transition: background var(--dur-hover-out) var(--ease-leave); }
+.md a.md-path:hover { background: var(--accent-soft); transition-duration: var(--dur-instant); }
 .md a.md-path .icon { width: 13px; height: 13px; vertical-align: -2px; margin: 0 3px 0 0; }
 .md code a.md-path { color: var(--accent); }
 .md-path-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; display: inline-flex; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 1.5); white-space: nowrap; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(30, 40, 90, 0.14); }

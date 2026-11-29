@@ -87,7 +87,7 @@ export function TurnIndex(props: TurnIndexProps) {
   const hasCount = !!props.count;
   const hadCount = useRef(hasCount);
   useLayoutEffect(() => {
-    if (hasCount && !hadCount.current && countRef.current) fadeIn(countRef.current);
+    if (hasCount && !hadCount.current && countRef.current) fadeIn(countRef.current, '--dur-late');
     hadCount.current = hasCount;
   }, [hasCount]);
 
@@ -100,7 +100,7 @@ export function TurnIndex(props: TurnIndexProps) {
     prevMore.current = { label: moreLabel, shown: props.hasMore };
     const el = moreRef.current;
     if (!el || !prev.shown || prev.label === moreLabel || !motionOn(el)) return;
-    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('--dur-fast', el), easing: motionEase('--ease-out', el) });
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('--dur-late', el), easing: motionEase('--ease-enter', el) });
   }, [moreLabel, props.hasMore]);
 
   // 何も開いていない間は末尾（いちばん新しい指示）を見せ続ける。新しい指示が来たら下へついていく。

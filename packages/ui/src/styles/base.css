@@ -69,11 +69,13 @@ a:hover { text-decoration: underline; }
    使える・使えないの切り替えは薄さだけを --dur-fast で移す。吹き出しは開閉のボタンと同じものを、同じ規則で出す。 */
 .nav-history { display: flex; flex: none; margin-left: auto; }
 .nav-history + .btn.sidebar-toggle { margin-left: 0; }
-.btn.nav-history-btn { position: relative; flex: none; width: 26px; height: 32px; padding: 0 4px; color: var(--ink-2); background: none; box-shadow: none; transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+.btn.nav-history-btn { position: relative; flex: none; width: 26px; height: 32px; padding: 0 4px; color: var(--ink-2); background: none; box-shadow: none; transition: color var(--dur-hover-out) var(--ease-leave), background var(--dur-hover-out) var(--ease-leave); }
+.btn.nav-history-btn:hover { transition-duration: var(--dur-instant); }
 .btn.nav-history-btn svg { width: 18px; height: 18px; }
 .sidebar .btn.nav-history-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.7); box-shadow: none; transform: none; }
 /* 薄くするのはアイコンだけにする。ボタンごと薄くすると、吹き出しまで薄くなって下の項目名と重なって読めない。 */
-.btn.nav-history-btn svg { transition: opacity var(--dur-fast) var(--ease-out); }
+.btn.nav-history-btn svg { transition: opacity var(--dur-hover-out) var(--ease-leave); }
+.btn.nav-history-btn svg:hover { transition-duration: var(--dur-instant); }
 .btn.nav-history-btn[aria-disabled='true'] { cursor: default; }
 .btn.nav-history-btn[aria-disabled='true'] svg { opacity: 0.3; }
 .sidebar .btn.nav-history-btn[aria-disabled='true']:hover { color: var(--ink-2); background: none; }
@@ -165,7 +167,7 @@ a:hover { text-decoration: underline; }
 @keyframes del-approval-spin { to { transform: rotate(360deg); } }
 .main-inner { max-width: var(--main-w); margin: 0 auto; padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 4) var(--gutter-l); }
 /* 現れるものは、薄れから --rise だけ上がって来る。ぼかしは掛けない（入りの間に見えず、描画の層だけを作るため）。 */
-.screen { animation: enter var(--dur) var(--ease-out); }
+.screen { animation: enter var(--dur-screen-in) var(--ease-enter); }
 /* View Transitions で替えた画面（runtime/present.ts が描いた .screen に data-no-enter を付ける）は、root の重ねが同じ長さで出入りを受け持つ。
    enter まで掛けると二重になり、中ほどで全体がくすむ。印は要素に付けるので、遷移が終わっても外れず、enter は再生し直されない。
    View Transitions が無い環境と reduced motion では印が付かず、enter が唯一の動きになる。 */
@@ -185,7 +187,7 @@ a:hover { text-decoration: underline; }
 /* 画面の移り変わり（View Transitions、runtime/present.ts）。
    root は出る画面と入る画面を重ねて替える。old と new の長さと曲線を揃えるのは、変わらないヘッダとサイドバーが途中で明滅しないためである。
    行が上段へ広がる組と、パレットが錠剤へ戻る組は、位置と大きさを同じ長さで移す。 */
-::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur); animation-timing-function: var(--ease-out); }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur-screen-in); animation-timing-function: var(--ease-enter); }
 /* ⌘K のパレットが錠剤へ戻る組は、閉じる長さと出だしの速い曲線で動かす。 */
 ::view-transition-group(palette-morph), ::view-transition-old(palette-morph), ::view-transition-new(palette-morph) { animation-duration: var(--dur-palette-out); animation-timing-function: var(--ease-leave); }
 /* 行の器は上段の大きさへ広がるが、コピーは引き伸ばさない。
@@ -212,7 +214,8 @@ a:hover { text-decoration: underline; }
 /* ナビ。選択中の項目は、ガラスの上に錠剤が浮く。 */
 /* ナビの項目。閉じたサイドバーと同じ 18px のアイコンにして、開閉しても大きさの調子が変わらないようにする。
    文字は 14px にする。日本語の項目名は字面が四角く詰まるので、15px（--fs-md）では本文やパンくずの 13px より目立ちすぎる（試作は specs/2026-09-29-ui-refresh/sidebar-type.html）。 */
-.nav-item { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 calc(var(--u) * 3); margin-bottom: 2px; font-size: 14px; color: var(--ink-2); border: 0; border-radius: var(--r-pill); background: none; width: 100%; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.nav-item { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 calc(var(--u) * 3); margin-bottom: 2px; font-size: 14px; color: var(--ink-2); border: 0; border-radius: var(--r-pill); background: none; width: 100%; text-align: left; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.nav-item:hover { transition-duration: var(--dur-instant); }
 .nav-item:hover { background: rgba(255, 255, 255, 0.5); }
 .nav-item[aria-current='page'] { color: var(--ink); font-weight: 600; background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 40, 90, 0.1); }
 .nav-item svg { width: 18px; height: 18px; }
@@ -232,7 +235,8 @@ a:hover { text-decoration: underline; }
 /* 止まった会話は丸を白抜きにする。動いている丸と見分けるためである。 */
 .side-pins .side-live-row:not([data-live]) .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--ended); }
 .side-pins .side-live-row:not([data-live]) .side-live-name { color: var(--ink-2); }
-.side-live-row { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 30px; padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 3); border-radius: var(--r); color: var(--ink); cursor: grab; min-width: 0; position: relative; isolation: isolate; transition: background var(--dur-fast) var(--ease-out); -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.side-live-row { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 30px; padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 3); border-radius: var(--r); color: var(--ink); cursor: grab; min-width: 0; position: relative; isolation: isolate; transition: background var(--dur-hover-out) var(--ease-leave); -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.side-live-row:hover { transition-duration: var(--dur-instant); }
 .side-live-row:hover, .side-live-row[data-menu='true'] { background: rgba(255, 255, 255, 0.5); text-decoration: none; }
 .side-live-row:active { cursor: grabbing; }
 /* 選択の背景は ::before に置く。会話を替えると、前の行から次の行へ滑る（views/currentSlide.ts）。行そのものの背景は、ホバーでも付けない。 */
@@ -276,9 +280,10 @@ a:hover { text-decoration: underline; }
 .side-live-scroll[data-end='true'] { -webkit-mask-image: none; mask-image: none; }
 /* プロジェクトのグループ。見出しは押すと折りたたみ、掴むとグループごと動く。行は見出しより一段奥に置く。 */
 .side-live-grp + .side-live-grp { margin-top: calc(var(--u) * 1.5); }
-.side-live-grp-h { display: flex; align-items: center; gap: calc(var(--u) * 1.5); width: 100%; height: 26px; padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r); background: none; font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); text-align: left; cursor: grab; -webkit-user-select: none; user-select: none; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.side-live-grp-h { display: flex; align-items: center; gap: calc(var(--u) * 1.5); width: 100%; height: 26px; padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r); background: none; font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); text-align: left; cursor: grab; -webkit-user-select: none; user-select: none; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.side-live-grp-h:hover { transition-duration: var(--dur-instant); }
 .side-live-grp-h:hover { background: rgba(255, 255, 255, 0.4); color: var(--ink-2); }
-.side-live-grp-chev { display: inline-flex; flex: none; width: 12px; height: 12px; transition: rotate var(--dur-fast) var(--ease-out); }
+.side-live-grp-chev { display: inline-flex; flex: none; width: 12px; height: 12px; transition: rotate var(--dur-press) var(--ease-enter); }
 .side-live-grp-chev > svg { width: 12px; height: 12px; }
 /* 矢印のアイコンは右向き。開いているあいだだけ下へ回す（.fold-arrow と同じ）。 */
 .side-live-grp-h[aria-expanded='true'] .side-live-grp-chev { rotate: 90deg; }
@@ -296,8 +301,9 @@ a:hover { text-decoration: underline; }
 .side-live-row[data-dim='true'] { opacity: 0.45; }
 /* 丸の位置。子を持つ行は、乗せたとき（と焦点のあるとき）だけ、丸が開閉の印（chevron）に替わる（F2）。位置の大きさは丸と同じで、行の頭はそろったままである。 */
 .side-live-seat { position: relative; flex: none; display: inline-flex; width: 8px; height: 8px; }
-.side-live-fold { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.side-live-fold > svg { width: 12px; height: 12px; transition: rotate var(--dur-fast) var(--ease-out); }
+.side-live-fold { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.side-live-fold:hover { transition-duration: var(--dur-instant); }
+.side-live-fold > svg { width: 12px; height: 12px; transition: rotate var(--dur-press) var(--ease-enter); }
 .side-live-fold[aria-expanded='true'] > svg { rotate: 90deg; }
 .side-live-fold:hover { color: var(--ink); }
 .side-live-seat > .dot { transition: background var(--dur-state) var(--ease-state), box-shadow var(--dur-state) var(--ease-state), opacity var(--dur-fast) var(--ease-out); }
@@ -313,7 +319,7 @@ a:hover { text-decoration: underline; }
 /* グループの並べ替え。掴んだグループは行と同じく白い面と影で浮き、ほかのグループは入る場所に合わせて滑ってよける。 */
 .side-live-scroll[data-sorting='true'] .side-live-grp { transition: translate var(--dur-fast) var(--ease-out); }
 .side-live-grp[data-lift] { position: relative; z-index: 2; border-radius: var(--r); }
-.side-live-grp[data-lift='held'] { background: rgba(255, 255, 255, 0.92); box-shadow: var(--glass-drop); transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.side-live-grp[data-lift='held'] { background: rgba(255, 255, 255, 0.92); box-shadow: var(--glass-drop); transition: background var(--dur-press) var(--ease-enter), box-shadow var(--dur-press) var(--ease-enter); }
 .side-live-grp[data-lift='held'] .side-live-grp-h { cursor: grabbing; }
 .side-live-grp[data-lift='settle'] { transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out); }
 
@@ -339,7 +345,7 @@ a:hover { text-decoration: underline; }
    触れたときと掴んでいる間だけ、枠線に沿って細い線を出す（試作 S10 の案 A）。浮いたガラスに常に何かを足さないためである。
    位置は --col1 から決めるので、開閉や幅の動きにそのまま付いてくる。 */
 .sidebar-grip { position: absolute; z-index: 3; top: calc(var(--header-h) + var(--float-gap) + var(--u) * 3); bottom: calc(var(--float-gap) + var(--u) * 3); left: calc(var(--col1) - 4px); width: 8px; cursor: col-resize; touch-action: none; }
-.sidebar-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--accent); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.sidebar-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--accent); opacity: 0; transition: opacity var(--dur-hover-out) var(--ease-enter); }
 .sidebar-grip:hover::after, .sidebar-grip:focus-visible::after, .shell[data-sidebar-drag] .sidebar-grip::after { opacity: 0.55; }
 .sidebar-grip:focus-visible { outline: none; }
 .shell[data-sidebar-drag], .shell[data-sidebar-drag] * { cursor: col-resize !important; -webkit-user-select: none; user-select: none; }
@@ -396,7 +402,8 @@ a:where(.btn) { color: inherit; }
 .notice-head > .btn-spin { margin-right: 0; }
 @keyframes btn-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .btn-spin { animation: none; } }
-.input { height: var(--row-h); padding: 0 calc(var(--u) * 2.5); border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.input { height: var(--row-h); padding: 0 calc(var(--u) * 2.5); border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); transition: border-color var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.input:hover { transition-duration: var(--dur-instant); }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); outline: none; }
 /* WebView2（Windows）が password の欄に足す「表示」の目と、消去の × を出さない。参加トークンを画面に出さないためである。 */
 .input::-ms-reveal, .input::-ms-clear { display: none; }
@@ -409,7 +416,8 @@ a:where(.btn) { color: inherit; }
 .screen-fill > .rows-host, .project-main > .rows-host { display: flex; flex-direction: column; flex: 1 1 0; min-height: 200px; }
 .rows-host > .list { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .rows-host > .list > .list-scroll { flex: 1; min-height: 0; }
-.row { display: grid; align-items: center; height: var(--row-h); padding: 0 calc(var(--u) * 3); border-bottom: 1px solid var(--line); gap: calc(var(--u) * 3); cursor: pointer; transition: background var(--dur-fast) var(--ease-out); white-space: nowrap; }
+.row { display: grid; align-items: center; height: var(--row-h); padding: 0 calc(var(--u) * 3); border-bottom: 1px solid var(--line); gap: calc(var(--u) * 3); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); white-space: nowrap; }
+.row:hover { transition-duration: var(--dur-instant); }
 .row:hover { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 .row[aria-selected='true'] { background: var(--accent-soft); }
 .cell { overflow: hidden; text-overflow: ellipsis; }
@@ -460,7 +468,7 @@ a:where(.btn) { color: inherit; }
 /* 折りたたみ */
 .fold { border-bottom: 1px solid var(--line); }
 .fold-head { display: flex; align-items: center; gap: var(--u); height: var(--row-h); cursor: pointer; }
-.fold-arrow { display: inline-flex; align-items: center; transition: transform var(--dur) var(--ease-out); }
+.fold-arrow { display: inline-flex; align-items: center; transition: transform var(--dur-press) var(--ease-enter); }
 .fold[open] .fold-arrow { transform: rotate(90deg); }
 
 /* トランスクリプト */
@@ -522,7 +530,8 @@ a:where(.btn) { color: inherit; }
    溢れた中身だけが .dialog-body の中でスクロールし、見出しと下端のボタンはいつも見える。
    パレットも同じ器を使い、余白と中身の並びは palette.css が決める。 */
 .dialog { --dialog-pad: calc(var(--u) * 5); --dialog-gap: calc(var(--u) * 3); border-radius: 18px; background: var(--glass-bg-dialog); -webkit-backdrop-filter: var(--glass-blur-dialog); backdrop-filter: var(--glass-blur-dialog); box-shadow: var(--glass-edge), var(--glass-drop-lg); padding: 0; width: 480px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: hidden; outline: none; animation: pop var(--dur-dialog-in) var(--ease-enter); display: flex; flex-direction: column; }
-.dialog-head { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; padding: calc(var(--u) * 4.5) var(--dialog-pad) var(--dialog-gap); transition: box-shadow var(--dur-fast) var(--ease-out); }
+.dialog-head { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; padding: calc(var(--u) * 4.5) var(--dialog-pad) var(--dialog-gap); transition: box-shadow var(--dur-hover-out) var(--ease-leave); }
+.dialog-head:hover { transition-duration: var(--dur-instant); }
 .dialog-title { display: flex; align-items: center; gap: calc(var(--u) * 1.5); min-width: 0; font-size: 14px; font-weight: 700; }
 /* 見出しの右の ×。地を持たない丸いボタンにし、見出しの行の高さを変えないよう上下の余白を食う。 */
 .btn.dialog-close { flex: none; justify-content: center; width: var(--row-h); padding: 0; margin: calc(var(--u) * -1) calc(var(--u) * -1.5) calc(var(--u) * -1) auto; color: var(--ink-2); background: none; box-shadow: none; }
@@ -695,7 +704,8 @@ a:where(.btn) { color: inherit; }
    色の点、名前、計器、▾ の全体が 1 つのボタンで、ゲージの前の仕切りはこのボタンの面に替わる。
    ウィンドウを掴む領域の中の押す部品なので、ボタンにする。ほかの部品と同じく 0 まで縮み、はみ出しは切る。
    切る箱の中でフォーカスの輪が欠けないよう、輪は内側に描く。 */
-.header .account-switch { position: relative; display: inline-flex; align-items: center; gap: calc(var(--u) * 2); flex: 0 100 auto; min-width: 0; overflow: hidden; height: var(--row-h); margin-left: calc(var(--u) * 2); padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.header .account-switch { position: relative; display: inline-flex; align-items: center; gap: calc(var(--u) * 2); flex: 0 100 auto; min-width: 0; overflow: hidden; height: var(--row-h); margin-left: calc(var(--u) * 2); padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.header .account-switch:hover { transition-duration: var(--dur-instant); }
 .header .account-switch:hover, .header .account-switch[aria-expanded='true'] { background: rgba(255, 255, 255, 0.92); box-shadow: inset 0 0 0 1px var(--accent); }
 .header .account-switch:focus-visible { outline-offset: -2px; }
 .header .account-switch .gauges { padding-left: 0; }
@@ -759,7 +769,8 @@ a:where(.btn) { color: inherit; }
 .prev-tag { flex: none; padding: 1px calc(var(--u) * 1.75); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; color: var(--cand); background: var(--cand-soft); }
 .linkish.prev-reset { margin-left: auto; }
 /* 下端のボタンの段。器の中身がスクロールしても動かない。 */
-.dialog-foot { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * 2); padding: var(--dialog-gap) var(--dialog-pad) calc(var(--u) * 4); transition: box-shadow var(--dur-fast) var(--ease-out); }
+.dialog-foot { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * 2); padding: var(--dialog-gap) var(--dialog-pad) calc(var(--u) * 4); transition: box-shadow var(--dur-hover-out) var(--ease-leave); }
+.dialog-foot:hover { transition-duration: var(--dur-instant); }
 .error { color: var(--error); font-size: var(--fs-sm); }
 .error .btn { margin-left: calc(var(--u) * 2); }
 /* エラーの文の下に並べる操作（「エージェントで調査…」など）。 */
@@ -813,7 +824,8 @@ a:where(.btn) { color: inherit; }
 /* ターミナルの英語の返答の、原文と訳を切り替えるアイコン（views/TermTranslate.tsx）。
    訳そのものは端末のマスに上書きするので（runtime/termRewrite.ts）、ここで描くのは返答の頭の行の右端のアイコンだけである。
    アイコンは xterm の decoration で、1 行の高さを持つ。訳を待つ間は薄く脈打ち、押せない。 */
-.term-tr-toggle { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; border-radius: 6px; background: transparent; display: grid; place-items: center; color: color-mix(in srgb, var(--term-fg) 55%, transparent); cursor: pointer; pointer-events: auto; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.term-tr-toggle { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; border-radius: 6px; background: transparent; display: grid; place-items: center; color: color-mix(in srgb, var(--term-fg) 55%, transparent); cursor: pointer; pointer-events: auto; transition: background-color var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.term-tr-toggle:hover { transition-duration: var(--dur-instant); }
 .term-tr-toggle svg { width: 14px; height: 14px; }
 .term-tr-toggle:hover:not(:disabled) { background: color-mix(in srgb, var(--term-fg) 14%, transparent); color: var(--term-fg); }
 .term-tr-toggle[aria-pressed='true'] { color: var(--accent); }
@@ -853,7 +865,8 @@ a:where(.btn) { color: inherit; }
 .live-dot[data-tone='error'] { background: var(--error); }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none !important; } }
 /* ホームの実行中のカードの意図（home.css が続きを持つ）。切り替え前の右パネルの意図の箱から引き継いだ規則で、ホームの切り替えで見直す。 */
-.live-intent { position: relative; overflow: hidden; padding: calc(var(--u) * 1.25) calc(var(--u) * 2.25); border-left: 3px solid var(--cand); border-radius: 0 var(--r) var(--r) 0; background: var(--cand-soft); font-size: var(--fs); transition: opacity var(--dur-fast) var(--ease-out); }
+.live-intent { position: relative; overflow: hidden; padding: calc(var(--u) * 1.25) calc(var(--u) * 2.25); border-left: 3px solid var(--cand); border-radius: 0 var(--r) var(--r) 0; background: var(--cand-soft); font-size: var(--fs); transition: opacity var(--dur-hover-out) var(--ease-leave); }
+.live-intent:hover { transition-duration: var(--dur-instant); }
 .turn-band { display: flex; gap: 1px; height: 4px; margin: 0 calc(var(--u) * 2) calc(var(--u) * 1) 52px; overflow: hidden; border-radius: 2px; }
 .turn-band i { flex: 0 1 8px; }
 .turn-band i[data-k='read'] { background: color-mix(in srgb, var(--ink-3) 55%, var(--surface)); }
@@ -874,7 +887,8 @@ a:where(.btn) { color: inherit; }
 .turn-skel { flex: none; height: 26px; margin: 2px 0; border-radius: var(--r); background: linear-gradient(90deg, var(--surface-2), #fafbfd, var(--surface-2)); background-size: 200% 100%; animation: skel var(--skel-period) linear infinite; }
 @keyframes skel { to { background-position: -2000% 0; } }
 @media (prefers-reduced-motion: reduce) { .turn-skel { animation: none; } }
-.turn-row { display: flex; align-items: baseline; gap: calc(var(--u) * 2); width: 100%; padding: calc(var(--u) * 1.5) calc(var(--u) * 2); border: 0; border-radius: var(--r); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.turn-row { display: flex; align-items: baseline; gap: calc(var(--u) * 2); width: 100%; padding: calc(var(--u) * 1.5) calc(var(--u) * 2); border: 0; border-radius: var(--r); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); }
+.turn-row:hover { transition-duration: var(--dur-instant); }
 .turn-row:hover { background: var(--surface-2); }
 .turn[data-open='true'] > .turn-row { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .turn-when { flex: none; font-size: var(--fs-xs); color: var(--ink-3); }
@@ -895,14 +909,15 @@ a:where(.btn) { color: inherit; }
 /* プロジェクトのステータス。色は data-status からトークンを引く。文字でも状態を示しているので、色は補助である。 */
 /* ステータスのステータス。Listbox の顔として、文字、その右の丸、矢印を描く。 */
 .status-host { display: inline-flex; flex: none; }
-.status-pill { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2); border: 0; border-radius: var(--r-pill); font: inherit; font-weight: 500; cursor: pointer; color: var(--st-archived); background: var(--st-archived-soft); transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out); }
+.status-pill { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2); border: 0; border-radius: var(--r-pill); font: inherit; font-weight: 500; cursor: pointer; color: var(--st-archived); background: var(--st-archived-soft); transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.status-pill:hover { transition-duration: var(--dur-instant); }
 .status-pill[data-status='active'] { color: var(--st-active); background: var(--st-active-soft); }
 .status-pill[data-status='paused'] { color: var(--st-paused); background: var(--st-paused-soft); }
 .status-pill[data-status='done'] { color: var(--st-done); background: var(--st-done-soft); }
 .status-pill[data-status='archived'] { color: var(--st-archived); background: var(--st-archived-soft); }
 .status-pill:hover { filter: brightness(0.97); }
 .status-pill[aria-expanded='true'] > .icon:last-child { transform: rotate(180deg); }
-.status-pill > .icon:last-child { transition: transform var(--dur-fast) var(--ease-out); }
+.status-pill > .icon:last-child { transition: transform var(--dur-press) var(--ease-enter); }
 /* hangar が自動で付けた状態の印（✦）。セッション画面の見出しのステータスだけが付ける。見出しの下の 1 行のステータス（.lead-status[data-auto]）と同じ大きさにする。 */
 .status-pill[data-auto] > .icon:first-child { width: 10px; height: 10px; }
 .st-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }

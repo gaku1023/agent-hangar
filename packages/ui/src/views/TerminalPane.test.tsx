@@ -4,7 +4,7 @@ import { fakeMotionTokens } from '../test/motion.ts';
 import { createTerminalHost, type TerminalHost, type TerminalLike } from '../runtime/terminals.ts';
 import { TerminalHostContext, TerminalPane } from './TerminalPane.tsx';
 import { TranslateContext } from './translateMsg.tsx';
-import { LAYOUT_MOVING_ATTR, LAYOUT_SETTLED } from './primitives/layoutMotion.ts';
+import { LAYOUT_MOVING_ATTR, LAYOUT_REFLOW, LAYOUT_SETTLED } from './primitives/layoutMotion.ts';
 
 type FakeHost = TerminalHost & { mount: ReturnType<typeof vi.fn> };
 
@@ -53,6 +53,31 @@ describe('TerminalPane', () => {
     observers[0]!();
     expect(host.fit).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
+  });
+  // 右の欄は、先に端末を最終の幅で組み直し、そのあと欄の幅が動く（案 A2）。動きの途中では組み直さない。
+  it('動きを始める前の知らせで 1 度組み直し、動きの間は寸法を合わせない', () => {
+    const observers: (() => void)[] = [];
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} disconnect() {} });
+    const host = fakeHost();
+    render(<div className="shell"><TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" hint={null} live={null} /></TerminalHostContext.Provider></div>);
+    const shell = document.querySelector<HTMLElement>('.shell')!;
+    window.dispatchEvent(new Event(LAYOUT_REFLOW));
+    expect(host.fit).toHaveBeenCalledTimes(1);
+    shell.setAttribute(LAYOUT_MOVING_ATTR, '');
+    for (let i = 0; i < 10; i++) observers[0]!();
+    expect(host.fit).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+  it('組み直しの知らせは、動かす箱の印だけは数えず、ほかの箱が動いていれば合わせない', () => {
+    const host = fakeHost();
+    render(<div className="outer"><div className="inner"><TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" hint={null} live={null} /></TerminalHostContext.Provider></div></div>);
+    const outer = document.querySelector<HTMLElement>('.outer')!;
+    const inner = document.querySelector<HTMLElement>('.inner')!;
+    outer.setAttribute(LAYOUT_MOVING_ATTR, '');
+    window.dispatchEvent(new CustomEvent(LAYOUT_REFLOW, { detail: inner }));
+    expect(host.fit).not.toHaveBeenCalled();
+    window.dispatchEvent(new CustomEvent(LAYOUT_REFLOW, { detail: outer }));
+    expect(host.fit).toHaveBeenCalledTimes(1);
   });
   it('ほかの箱の動きが止まった知らせでも、まだ自分の外側の箱が動いている間は合わせない', () => {
     const host = fakeHost();

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LAYOUT_MOVING_ATTR } from './layoutMotion.ts';
 import { pillarClose, pillarOpen } from './pillarMotion.ts';
 
-const tokens = { '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in' };
+const tokens = { '--dur': '420ms', '--dur-pillar-in': '200ms', '--dur-pillar-out': '180ms', '--ease-enter': 'ease-enter', '--ease-leave': 'ease-leave' };
 afterEach(() => { document.documentElement.removeAttribute('style'); delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate; });
 
 function setup(width: number) {
@@ -33,18 +33,18 @@ describe('パネルの開閉の動き', () => {
     expect(panel).toHaveAttribute(LAYOUT_MOVING_ATTR);
     expect(inner.style.width).toBe('340px');
     expect(frames[0]).toEqual([{ width: '0px', opacity: 0 }, { width: '340px', opacity: 1 }]);
-    expect(opts[0]).toMatchObject({ duration: 420, easing: 'ease-out' });
+    expect(opts[0]).toMatchObject({ duration: 200, easing: 'ease-enter' });
     await p;
     expect(panel).not.toHaveAttribute(LAYOUT_MOVING_ATTR);
     expect(inner.style.width).toBe('');
     expect(cancel).toHaveBeenCalled();
   });
-  it('閉じるときも同じ長さと曲線で、中身の幅を留めたまま外側を 0 へ折りたたみ、折りたたんだ形を残す', async () => {
+  it('閉じるときは閉じの長さと曲線で、中身の幅を留めたまま外側を 0 へ折りたたみ、折りたたんだ形を残す', async () => {
     const { panel, inner, frames, opts, cancel } = setup(340);
     const p = pillarClose(panel, inner);
     expect(inner.style.width).toBe('340px');
     expect(frames[0]![1]).toEqual({ width: '0px', opacity: 0 });
-    expect(opts[0]).toMatchObject({ duration: 420, easing: 'ease-out', fill: 'forwards' });
+    expect(opts[0]).toMatchObject({ duration: 180, easing: 'ease-leave', fill: 'forwards' });
     await p;
     expect(cancel).not.toHaveBeenCalled();
     expect(inner.style.width).toBe('340px');

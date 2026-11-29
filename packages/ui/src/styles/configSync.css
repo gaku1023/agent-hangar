@@ -21,7 +21,7 @@
 .cfg-grp { border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .cfg-grp-h { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 32px; padding: 0 calc(var(--u) * 2.5); background: var(--surface-2); font-weight: 600; white-space: nowrap; cursor: pointer; list-style: none; }
 .cfg-grp-h::-webkit-details-marker { display: none; }
-.cfg-chev { display: inline-flex; align-items: center; color: var(--ink-3); transition: transform var(--dur) var(--ease-out); }
+.cfg-chev { display: inline-flex; align-items: center; color: var(--ink-3); transition: transform var(--dur-press) var(--ease-enter); }
 .cfg-chev .icon { width: 14px; height: 14px; }
 .cfg-grp[open] .cfg-chev { transform: rotate(90deg); }
 .cfg-n { font-weight: 500; color: var(--ink-3); }
@@ -121,7 +121,8 @@
 .kh .icon { width: 14px; height: 14px; flex: none; }
 .kh .tri { margin-left: auto; }
 .kgroup[data-exec] .kh { color: var(--st-paused); }
-.kr { display: flex; align-items: center; gap: calc(var(--u) * 2.5); height: 32px; transition: color var(--dur-fast) var(--ease-out); }
+.kr { display: flex; align-items: center; gap: calc(var(--u) * 2.5); height: 32px; transition: color var(--dur-hover-out) var(--ease-leave); }
+.kr:hover { transition-duration: var(--dur-instant); }
 .kr-wrap + .kr-wrap, .kh + .kr-wrap { border-top: 1px solid var(--line); }
 .kh + .kr-wrap { border-top: 0; }
 .kr-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 1.5); font-weight: 600; white-space: nowrap; }
@@ -134,11 +135,12 @@
 
 /* 切・確認・自動の切り替え。つまみは transform で滑らせる（長さと曲線はトークン）。 */
 .tri { --tri-w: 42px; position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: var(--tri-w); flex: none; height: 24px; padding: 2px; border-radius: var(--r-pill); background: rgba(30, 40, 90, 0.06); }
-.tri button { position: relative; z-index: 1; border: 0; background: none; padding: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); cursor: pointer; border-radius: var(--r-pill); transition: color var(--dur-fast) var(--ease-out); }
+.tri button { position: relative; z-index: 1; border: 0; background: none; padding: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); cursor: pointer; border-radius: var(--r-pill); transition: color var(--dur-hover-out) var(--ease-leave); }
+.tri button:hover { transition-duration: var(--dur-instant); }
 .tri button[aria-pressed='true'] { color: var(--ink); }
 .tri[data-s='confirm'] button[aria-pressed='true'] { color: var(--st-paused); }
 .tri[data-s='auto'] button[aria-pressed='true'] { color: var(--accent); }
-.tri-thumb { position: absolute; top: 2px; left: 2px; width: var(--tri-w); height: 20px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 1px 2px rgba(30, 40, 90, 0.16); transform: translateX(calc(var(--i, 0) * var(--tri-w))); transition: transform var(--dur) var(--ease-out), background var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+.tri-thumb { position: absolute; top: 2px; left: 2px; width: var(--tri-w); height: 20px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 1px 2px rgba(30, 40, 90, 0.16); transform: translateX(calc(var(--i, 0) * var(--tri-w))); transition: transform var(--dur-press) var(--ease-enter), background var(--dur-press) var(--ease-enter), opacity var(--dur-press) var(--ease-enter); }
 .tri[data-s='confirm'] .tri-thumb { background: var(--st-paused-soft); }
 .tri[data-s='auto'] .tri-thumb { background: var(--accent-soft); }
 .tri[data-mixed] .tri-thumb { opacity: 0; }

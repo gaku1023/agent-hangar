@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon.tsx';
 import { place, type Placement } from './listboxModel.ts';
+import { leaveGhost } from './motionKit.ts';
 
 /**
  * メニューの 1 項目。
@@ -87,6 +88,8 @@ export function MenuPop(props: { id?: string; label: string; items: MenuItem[]; 
   const [pos, setPos] = useState<Placement | null>(null);
   const pop = useRef<HTMLDivElement>(null);
   const { minWidth = 280, align = 'end', from = 'first', anchor, ignore } = props;
+  // 閉じるとき、外れた面を薄れさせて残す（--dur-menu-out）。
+  useLayoutEffect(() => { const el = pop.current; return () => leaveGhost(el); }, []);
   // 閉じ方は呼んだ側の関数で、描くたびに作り直される。外を押したときのリスナーを付け直さないよう、最新のものを ref に持つ。
   const close = useRef(props.onClose);
   close.current = props.onClose;

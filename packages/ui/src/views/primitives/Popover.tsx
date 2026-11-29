@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { leaveGhost } from './motionKit.ts';
 import { Icon } from './Icon.tsx';
 import { useT } from './language.tsx';
 import { fitHeight, place, type Placement } from './listboxModel.ts';
@@ -77,6 +78,8 @@ export function Popover(props: {
     setPos(bounded ? { ...next, maxHeight: fitHeight(face, viewport, next.up, Infinity) } : next);
   }, [width, align, bounded]);
   useLayoutEffect(() => { if (open) reposition(); }, [open, reposition]);
+  // 閉じるとき、外れた面を薄れさせて残す（--dur-menu-out）。
+  useLayoutEffect(() => { if (!open) return; const el = pop.current; return () => leaveGhost(el); }, [open]);
 
   // 位置が決まって見えてから、開くたびに一度だけ焦点を送る。隠れたままの要素には焦点が入らない。
   const ready = open && pos !== null;

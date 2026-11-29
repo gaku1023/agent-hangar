@@ -4,7 +4,7 @@ import { isComposing } from '../ime.ts';
 import { useFlip } from './flip.ts';
 import { Icon } from './Icon.tsx';
 import { useT } from './language.tsx';
-import { fadeIn } from './motionKit.ts';
+import { fadeIn, leaveGhost } from './motionKit.ts';
 import { arrangeSections, highlight, place, SEARCH_MIN, type ListboxAction, type ListboxGroup, type ListboxOption, type Placement } from './listboxModel.ts';
 
 export type ListboxProps = {
@@ -109,6 +109,8 @@ export function Listbox(props: ListboxProps) {
 
   // 描いた直後、塗る前に位置を決める。検索で行の数が変わると高さも変わるので、そのたびに計り直す。
   useLayoutEffect(() => { if (open) reposition(); }, [open, reposition, items.length]);
+  // 閉じるとき、外れた面を薄れさせて残す（--dur-menu-out）。
+  useLayoutEffect(() => { if (!open) return; const el = pop.current; return () => leaveGhost(el); }, [open]);
 
   // 位置が決まって面が見えてから、開くたびに一度だけフォーカスを送る。
   // visibility: hidden の要素にはブラウザがフォーカスを当てないため、位置を決める前に送ると空振りする。

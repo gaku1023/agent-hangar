@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { paneLeaves, type PaneNode, type PanesState } from '../mediator/panes.ts';
 import { growIn, motionOn } from './primitives/motionKit.ts';
-import { motionMs } from './primitives/motion.ts';
 import { afterHeavyFrames, collapseHead, flipFrom, flyName, growFrom, holdLayout, leavePane, nameSnap, paneEnter, riseParts, settleEntrance, settleTop, type NameSnap, type Rect } from './primitives/splitMotion.ts';
 
 /**
@@ -93,7 +92,7 @@ function split(pre: Snap, next: Frame, root: ParentNode): void {
       const head = el.querySelector<HTMLElement>('.pane-head');
       if (head) {
         anims.push(growIn(head));
-        riseParts([...head.querySelectorAll('.pane-head-ctl, .pane-head-sep, .pane-head-btn')], { dy: -4, first: 3 });
+        riseParts([...head.querySelectorAll('.pane-head-ctl, .pane-head-sep, .pane-head-btn')], { dy: -4 });
         if (pre.head?.title) flyName(pre.head.title, head.querySelector<HTMLElement>('.pane-head-title'));
       }
       // 本体は、大きな画面だった幅から今の幅へ。
@@ -120,7 +119,7 @@ function unsplit(pre: Snap, next: Frame, root: ParentNode): void {
   if (survivor) anims.push(growFrom(screen, survivor.rect, rectOf(screen)));
   if (head) anims.push(growIn(head));
   if (survivor?.title && h1) flyName(survivor.title, h1);
-  if (h1) riseParts([...(h1.parentElement?.children ?? [])].filter((c) => c !== h1 && c.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_PRECEDING), { first: 3 });
+  if (h1) riseParts([...(h1.parentElement?.children ?? [])].filter((c) => c !== h1 && c.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_PRECEDING), {});
   holdLayout(screen, anims);
 }
 
@@ -131,7 +130,7 @@ function tree(pre: Snap, next: Frame, root: ParentNode): void {
     const el = paneEl(root, id);
     if (!el) continue;
     const was = pre.panes.get(id);
-    if (!was) { paneEnter(el, zoomChanged ? { delay: motionMs('--stagger', el) * 4, light: true } : {}); continue; }
+    if (!was) { paneEnter(el, zoomChanged ? { light: true } : {}); continue; }
     if (was.session !== (el.dataset.session ?? null)) { paneEnter(el); continue; }
     // 大きくなるペインは、中身を伸ばさずに広げる（閉じたあとの残り、最大化）。小さくなるものだけ FLIP で縮める。
     const now = rectOf(el);

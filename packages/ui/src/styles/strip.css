@@ -69,11 +69,10 @@
 .nc-usage-chips { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.5); }
 .nc-usage-chip { display: inline-block; height: 22px; line-height: 22px; padding: 0 calc(var(--u) * 2); border-radius: 99px; background: var(--surface-2); font-size: var(--fs-xs); color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .nc-usage-meter > i { transition: none; } }
-/* 動き（D3）。描いた後に増えた呼び出しはフェードで入り、一度だけ薄い杏色に光る。意図と問いは替わったときにフェードで入れ替わる（key で描き直す）。 */
+/* 動き。開いた後に届いた呼び出しと、開いたあとに替わった意図と問いだけが 120ms のフェードで入る。開いた時点で既にあるものは動かさず、光らせない。 */
 @keyframes nc-in { from { opacity: 0; } }
-@keyframes nc-flash { from { background: color-mix(in srgb, var(--busy) 16%, var(--surface)); } to { background: transparent; } }
-.nc-step[data-new='true'] { animation: nc-in var(--dur) var(--ease-out) both, nc-flash var(--dur-flash) ease-out; }
-.nc-intent, .nc-question { animation: nc-in var(--dur) var(--ease-out) both; }
+.nc-step[data-new='true'] { animation: nc-in var(--dur-late) var(--ease-enter) both; }
+.nc-intent[data-late='true'], .nc-question[data-late='true'] { animation: nc-in var(--dur-late) var(--ease-enter) both; }
 @media (prefers-reduced-motion: reduce) { .nc-step[data-new='true'], .nc-intent, .nc-question { animation: none; } }
 /* 数のチップのポップオーバーの中身。 */
 .nc-steps-all { gap: 2px; max-height: 320px; overflow: auto; }

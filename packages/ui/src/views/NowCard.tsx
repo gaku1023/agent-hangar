@@ -16,6 +16,7 @@ import { useEditorLabels } from './primitives/editorName.tsx';
 import { Popover } from './primitives/Popover.tsx';
 import { ReasonGlyph } from './primitives/StatusDot.tsx';
 import { useCardHeight } from './useCardHeight.ts';
+import { useLate } from './useLate.ts';
 
 /** ツール呼び出しの印。色だけに頼らないよう、形も変える（完了は ✓、いまと入力待ちは ●、失敗は ✕）。読み上げには語で言う。 */
 const STEP_MARK = { done: '✓', now: '●', wait: '●', fail: '✕' } as const;
@@ -43,6 +44,8 @@ export function NowCard(props: NowCardProps & { sessionId: string; overlap?: Ove
   const phase = usePhaseKey(props.sessionId, props.tone, props.detail !== null || props.stop !== null, props.stepsTotal);
   const { card, body } = useCardHeight<HTMLElement, HTMLDivElement>(props.sessionId, phase);
   const usageFresh = useAppeared(props.sessionId, props.usage !== null);
+  const intentLate = useLate(`${props.sessionId}:intent`, props.intent?.text ?? '');
+  const questionLate = useLate(`${props.sessionId}:question`, props.detail ?? '');
   return (
     <section ref={card} className="now-card" data-tone={props.tone} aria-label={t('session.strip.label')}>
       <div ref={body} className="nc-body">
@@ -56,12 +59,12 @@ export function NowCard(props: NowCardProps & { sessionId: string; overlap?: Ove
           {props.sub && <span className="nc-sub">{props.sub}</span>}
         </div>
         {props.detail !== null && (props.question
-          ? <p className="nc-question" key={props.detail}><span className="nc-question-label">{props.questionLabel}</span><span className="nc-question-text">{props.detail}</span></p>
+          ? <p className="nc-question" key={props.detail} data-late={questionLate ? 'true' : undefined}><span className="nc-question-label">{props.questionLabel}</span><span className="nc-question-text">{props.detail}</span></p>
           : <p className="nc-detail">{props.detail}</p>)}
         {props.stop && <StopBlock stop={props.stop} />}
         {props.intent.kind === 'said'
           ? (
-            <div className="nc-intent" key={props.intent.text} data-stale={props.intent.stale ? 'true' : undefined} title={props.intent.title}>
+            <div className="nc-intent" key={props.intent.text} data-late={intentLate ? 'true' : undefined} data-stale={props.intent.stale ? 'true' : undefined} title={props.intent.title}>
               <span className="nc-intent-label">{props.intent.label}</span>
               <p className="nc-intent-text">{props.intent.text}</p>
             </div>
@@ -69,7 +72,7 @@ export function NowCard(props: NowCardProps & { sessionId: string; overlap?: Ove
           // 意図を送らない設定では、同じ場所と形で、利用者の依頼の冒頭を灰色の見出しで出す（試作 2 節の推す案 A）。
           : props.intent.kind === 'request'
             ? (
-              <div className="nc-intent" data-kind="request" key={props.intent.text}>
+              <div className="nc-intent" data-kind="request" key={props.intent.text} data-late={intentLate ? 'true' : undefined}>
                 <span className="nc-request-label">{props.intent.label}</span>
                 <p className="nc-request-text">{props.intent.text}</p>
               </div>
@@ -107,7 +110,7 @@ function UsageBlock(props: { usage: NowUsage; fresh: boolean }) {
   const u = props.usage;
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (props.fresh && ref.current && motionOn(ref.current)) fadeIn(ref.current);
+    if (props.fresh && ref.current && motionOn(ref.current)) fadeIn(ref.current, '--dur-late');
     // 現れた描画でだけ動かす。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
