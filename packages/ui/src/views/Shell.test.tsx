@@ -175,7 +175,7 @@ describe('Shell', () => {
     fireEvent.click(banner.getByRole('button', { name: 'ログのパス をコピー' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'clipboard.copy', text: '~/.agent-hangar/desktop.log' });
   });
-  it('ヘッダーに注意を置く。未読の数を札に出し、押すと一覧が開いて、行の操作を送れる', () => {
+  it('ヘッダーに注意を置く。未読の数をバッジに出し、押すと一覧が開いて、行の操作を送れる', () => {
     const onAction = vi.fn();
     const row = { key: 'retention|30|soon', kind: 'retention' as const, tone: 'warn' as const, icon: 'retention' as const, kindLabel: '保持期間', title: 'セッションのトランスクリプト 2 件が、まもなく削除されます', detail: 'Claude Code は 30 日でトランスクリプトを削除します', when: null, unread: true, action: { label: '保持期間を延長…', send: { type: 'nav.go' as const, to: { name: 'settings' as const } } } };
     const notices = { rows: [row], unread: 1, keys: [row.key], label: '通知、未読 1 件' };

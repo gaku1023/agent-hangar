@@ -18,7 +18,7 @@ afterEach(() => { vi.restoreAllMocks(); delete (HTMLElement.prototype as unknown
 const at = (el: Element, left: number, top = 0) => { el.getBoundingClientRect = () => ({ left, top, width: 10, height: 10, right: left + 10, bottom: top + 10, x: left, y: top, toJSON: () => ({}) }) as DOMRect; };
 
 describe('エージェントの切り替えの動き（M1）', () => {
-  it('消える札を --dur-swap で薄れさせ、残る札を滑らせ、新しい札を --stagger ずつずらして入れ、ダイアログの高さを動かす', async () => {
+  it('消えるチップを --dur-swap で薄れさせ、残るチップを滑らせ、新しいチップを --stagger ずつずらして入れ、ダイアログの高さを動かす', async () => {
     document.body.innerHTML = `<div class="dialog"><div class="launch-chips"><button id="agent"></button><button id="proj"></button><button id="m" data-agent-only="claude-code"></button><button id="e" data-agent-only="claude-code"></button></div><div id="trust" data-agent-only="claude-code"></div></div>`;
     const dialog = document.querySelector<HTMLElement>('.dialog')!;
     Object.defineProperty(dialog, 'offsetHeight', { configurable: true, get: () => 300 });
@@ -29,7 +29,7 @@ describe('エージェントの切り替えの動き（M1）', () => {
     expect([...snap.rects.keys()].map((e) => (e as HTMLElement).id)).toEqual(['agent', 'proj']);
     expect(snap.height).toBe(300);
 
-    // 入れ替えた後の描画。プロジェクトの札は左へ寄り、opencode の札が 3 枚入る。ダイアログは低くなる。
+    // 入れ替えた後の描画。プロジェクトのチップは左へ寄り、opencode のチップが 3 個入る。ダイアログは低くなる。
     calls = [];
     const chips = dialog.querySelector('.launch-chips')!;
     for (const id of ['m', 'e']) document.getElementById(id)!.remove();
@@ -44,7 +44,7 @@ describe('エージェントの切り替えの動き（M1）', () => {
     expect(['mode', 'model', 'auto'].map((id) => by(id)[0]?.opts.delay)).toEqual([0, 30, 60]);
   });
 
-  it('エージェントの札は、幅を前の幅から横に動かし、新しい絵を --dur-swap で現す', async () => {
+  it('エージェントのチップは、幅を前の幅から横に動かし、新しい絵を --dur-swap で現す', async () => {
     document.body.innerHTML = `<div class="dialog"><div class="launch-chips"><button id="agent" class="set-chip"><span class="agent-icon" data-agent="claude-code"></span>Claude Code</button><button id="m" data-agent-only="claude-code"></button></div></div>`;
     const dialog = document.querySelector<HTMLElement>('.dialog')!;
     const chip = document.getElementById('agent')!;
@@ -67,7 +67,7 @@ describe('agentOnlyAttr', () => {
     expect(agentOnlyAttr('effort')).toEqual({ 'data-agent-only': 'claude-code' });
     expect(agentOnlyAttr('modes')).toEqual({ 'data-agent-only': 'opencode' });
   });
-  it('複数のエージェントが持つ札は、どちらの切り替えでも見分けられる', () => {
+  it('複数のエージェントが持つチップは、どちらの切り替えでも見分けられる', () => {
     document.body.innerHTML = '<div class="dialog"><div class="launch-chips"><button id="x" data-agent-only="claude-code codex"></button></div></div>';
     const dialog = document.querySelector<HTMLElement>('.dialog')!;
     return leaveAgent(dialog, 'codex').then((snap) => { expect(snap.rects.has(document.getElementById('x')!)).toBe(false); });

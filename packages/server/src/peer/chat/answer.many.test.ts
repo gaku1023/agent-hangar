@@ -5,14 +5,14 @@ import { createPeerAnswerer, dialogMatches, parseDialog, type AnswerPane } from 
 import { MANY_Q1, MANY_Q2, MANY_SUBMIT, MANY_TAB1, MANY_TAB2, SHORT_QUESTION_MAC } from './questionDialogs.fixtures.ts';
 
 /**
- * 1 回の呼び出しに問いが複数ある札（AskUserQuestion の questions が 2 つ以上）。
- * 札は 1 問ずつ答える。
- * 今のタブの問いだけを照合し、答えたら次のタブが新しい札になる。
+ * 1 回の呼び出しに問いが複数ある確認（AskUserQuestion の questions が 2 つ以上）。
+ * 確認は 1 問ずつ答える。
+ * 今のタブの問いだけを照合し、答えたら次のタブが新しい確認になる。
  * 最後の問いに答えて確認のタブ（Submit）が出たら、続けて送る。
- * 未回答の問いが残る確認のタブは押さず、1 つの札として答えさせる。
+ * 未回答の問いが残る確認のタブは押さず、1 つの確認として答えさせる。
  */
 
-describe('parseDialog: 問いが複数ある札', () => {
+describe('parseDialog: 問いが複数ある確認', () => {
   it('1 タブ目は 1/2 で、本文と選択肢はそのタブのもの', () => {
     const d = parseDialog(MANY_TAB1)!;
     expect(d.kind).toBe('question');
@@ -37,7 +37,7 @@ describe('parseDialog: 問いが複数ある札', () => {
     expect(d.options.map((o) => o.first)).toEqual(['Submit answers', 'Cancel']);
   });
 
-  it('問いが 1 つの札は step を持たない', () => {
+  it('問いが 1 つの確認は step を持たない', () => {
     const d = parseDialog(SHORT_QUESTION_MAC)!;
     expect(d.manyQuestions).toBe(false);
     expect(d.step).toBeNull();
@@ -52,7 +52,7 @@ const ASK1 = ask(MANY_Q1, ['使う', '使わない']);
 const ASK2 = ask(MANY_Q2, ['今夜まとめて', '少しずつ'], { askId: 'm2' });
 const ASK_SUBMIT = ask('Ready to submit your answers?', ['Submit answers', 'Cancel'], { askId: 'm3', allowText: false });
 
-describe('dialogMatches: 問いが複数ある札', () => {
+describe('dialogMatches: 問いが複数ある確認', () => {
   it('今のタブの問いの ask だけが合う', () => {
     expect(dialogMatches(ASK1, parseDialog(MANY_TAB1)!)).toBe(true);
     expect(dialogMatches(ASK2, parseDialog(MANY_TAB1)!)).toBe(false);
@@ -61,7 +61,7 @@ describe('dialogMatches: 問いが複数ある札', () => {
     expect(dialogMatches(ASK_SUBMIT, parseDialog(MANY_SUBMIT)!)).toBe(true);
   });
 
-  it('問いが複数ある札の複数選択のタブは、multi の ask だけが合う（答え方は answer.manyMulti.test.ts）', () => {
+  it('問いが複数ある確認の複数選択のタブは、multi の ask だけが合う（答え方は answer.manyMulti.test.ts）', () => {
     const screen = MANY_TAB1.replace('1. 使う', '1. [ ] 使う').replace('2. 使わない', '2. [ ] 使わない');
     expect(dialogMatches({ ...ASK1, multi: true }, parseDialog(screen)!)).toBe(true);
     expect(dialogMatches(ASK1, parseDialog(screen)!)).toBe(false);
@@ -69,9 +69,9 @@ describe('dialogMatches: 問いが複数ある札', () => {
 });
 
 /**
- * 問いが 2 つの札の偽の Claude Code。
+ * 問いが 2 つの確認の偽の Claude Code。
  * 数字はそのタブの行を選んで次のタブへ進む。Type something の数字は文字の入力に入り、Enter で次のタブへ進む。
- * 確認のタブの 1 は送って札を閉じる。
+ * 確認のタブの 1 は送って確認を閉じる。
  */
 class FakeMany implements AnswerPane {
   events: string[] = [];
@@ -110,7 +110,7 @@ const rig = () => {
   return { pane, ...createPeerAnswerer({ pane: () => pane, sleep: noSleep }) };
 };
 
-describe('answerAsk: 問いが複数ある札に 1 問ずつ答える', () => {
+describe('answerAsk: 問いが複数ある確認に 1 問ずつ答える', () => {
   it('1 問目に番号で答えると、数字 1 つを打ち、次のタブへ進んで答えたことになる', async () => {
     const t = rig();
     expect(await t.answerAsk('r1', ASK1, ['2'])).toEqual({ ok: true, label: '使わない' });
@@ -141,7 +141,7 @@ describe('answerAsk: 問いが複数ある札に 1 問ずつ答える', () => {
     expect(t.pane.tab).toBe(0);
   });
 
-  it('確認のタブが札として残っていれば、それにも答えられる', async () => {
+  it('確認のタブが確認として残っていれば、それにも答えられる', async () => {
     const t = rig();
     t.pane.tab = 3;
     expect(await t.answerAsk('r1', ASK_SUBMIT, ['1'])).toEqual({ ok: true, label: 'Submit answers' });

@@ -14,7 +14,7 @@ const t = translator('ja');
 const NOW = Date.UTC(2026, 10, 25, 3, 0, 0);
 
 describe('presentRemoteShell', () => {
-  it('札がまだ無い間と connecting は、つないでいる途中として輪を出し、端末は薄めない', () => {
+  it('メッセージがまだ無い間と connecting は、つないでいる途中として輪を出し、端末は薄めない', () => {
     for (const link of [null, { phase: 'connecting' as const }]) {
       const f = presentRemoteShell(link, 'Win', t);
       expect(f).toMatchObject({ phase: 'connecting', busy: true, dim: false, why: null });
@@ -34,7 +34,7 @@ describe('presentRemoteShell', () => {
   it('理由が欠けた failed は dropped として扱う', () => {
     expect(presentRemoteShell({ phase: 'failed' }, 'Win', t).reason).toBe('dropped');
   });
-  it('remoteBusy は connecting と retrying と札の無い間だけ真', () => {
+  it('remoteBusy は connecting と retrying とメッセージの無い間だけ真', () => {
     expect([null, { phase: 'connecting' }, { phase: 'retrying' }, { phase: 'ready' }, { phase: 'failed' }].map((l) => remoteBusy(l as never))).toEqual([true, true, true, false, false]);
   });
   it('理由 9 種の文が ja と en の辞書にそろっている', () => {

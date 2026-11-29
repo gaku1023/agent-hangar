@@ -126,7 +126,7 @@ const frame: CSSProperties = { width: 1032, padding: 16, borderRadius: 12, backg
 const termStyle: CSSProperties = { flex: 1, minHeight: 0, borderRadius: 'var(--r-lg)', background: 'var(--term-bg)', color: 'var(--term-fg)', padding: '14px 16px', font: '12px/1.6 var(--font-mono)', whiteSpace: 'pre', overflow: 'hidden', boxShadow: 'var(--term-lift)' };
 const tab: CSSProperties = { display: 'inline-flex', alignItems: 'center', height: 28, padding: '0 12px', borderRadius: 'var(--r) var(--r) 0 0', background: 'var(--term-bg)', color: 'var(--term-fg)' };
 
-/** 見出しの行。ロックの札、要約の 1 文、主の操作、(i)。 */
+/** 見出しの行。ロックのラベル、要約の 1 文、主の操作、(i)。 */
 function Heading(props: { badges: ReturnType<typeof presentSessionBadges>; live: 'waiting' | null; name: string; oneLiner: string; primary: string }) {
   return (
     <PageHeading title={props.name} parent={{ label: 'web-shop', route: { name: 'projects' } }} lead={<StatusDot status={props.live} />} titleClassName="session-name" rowClassName="session-hero">
@@ -140,7 +140,7 @@ function Heading(props: { badges: ReturnType<typeof presentSessionBadges>; live:
 
 const TERM = ['> 決済フォームの入力の検証を、サーバ側にも足して', '● サーバ側の検証を追加します。既存のフォームのテストが前提を変えるので、先に確認します。', '● Read(src/checkout/form.ts)', '  ⎿  Read 142 lines', '● AskUserQuestion', '  既存のテストを書き換えてよいですか？', '  ❯ 1. はい、書き換える', '    2. 新しいテストを足す'].join('\n');
 
-/** 実行中の画面に近い並び：見出し、タブ、ターミナル、右の列（現在の札と目次）。 */
+/** 実行中の画面に近い並び：見出し、タブ、ターミナル、右の列（現在のカードと目次）。 */
 function LiveMock(props: { card: NowCardProps }) {
   return (
     <div style={frame} id="mock-live">
@@ -161,7 +161,7 @@ function LiveMock(props: { card: NowCardProps }) {
   );
 }
 
-/** 終わった後の画面に近い並び：見出しと事実の 1 行、本文、右の要約の札と目次。 */
+/** 終わった後の画面に近い並び：見出しと事実の 1 行、本文、右の要約のカードと目次。 */
 function EndedMock(props: { lead: LeadCardProps }) {
   const s = session();
   return (
@@ -190,21 +190,21 @@ export function SessionCases() {
   return (
     <div style={{ width: 1100, margin: '0 auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
       <h1 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>セッション画面の部品</h1>
-      <section style={box}><h2 style={h2}>実行中の並び（見出し、タブ、ターミナル、右の列の現在の札と目次）</h2><LiveMock card={CARD_CASES[0]!.card} /></section>
+      <section style={box}><h2 style={h2}>実行中の並び（見出し、タブ、ターミナル、右の列の現在のカードと目次）</h2><LiveMock card={CARD_CASES[0]!.card} /></section>
       <section style={box}>
-        <h2 style={h2}>現在の札（右の列の 240px）</h2>
+        <h2 style={h2}>現在のカード（右の列の 240px）</h2>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
           {CARD_CASES.map((c) => (
             <div key={c.id} id={`card-${c.id}`} style={{ width: 240 }}><p style={{ margin: '0 0 6px', fontSize: 'var(--fs-xs)', color: 'var(--ink-3)' }}>{c.title}</p><NowCard sessionId="s1" {...c.card} /></div>
           ))}
         </div>
       </section>
-      <section style={box}><h2 style={h2}>終わった後の並び（見出しと事実の 1 行、要約の札、目次）</h2><EndedMock lead={LEAD_CASES[0]!.lead} /></section>
+      <section style={box}><h2 style={h2}>終わった後の並び（見出しと事実の 1 行、要約のカード、目次）</h2><EndedMock lead={LEAD_CASES[0]!.lead} /></section>
       {LEAD_CASES.map((c) => (
-        <section key={c.id} style={box}><h2 style={h2}>事実の 1 行と要約の札：{c.title}</h2><div id={`lead-${c.id}`} style={{ width: 760, background: 'var(--surface)' }}><EndedFacts sessionId="s7" {...c.lead} /><div style={{ width: 240, marginTop: 12 }}><SummaryCard sessionId="s7" {...c.lead} /></div></div></section>
+        <section key={c.id} style={box}><h2 style={h2}>事実の 1 行と要約のカード：{c.title}</h2><div id={`lead-${c.id}`} style={{ width: 760, background: 'var(--surface)' }}><EndedFacts sessionId="s7" {...c.lead} /><div style={{ width: 240, marginTop: 12 }}><SummaryCard sessionId="s7" {...c.lead} /></div></div></section>
       ))}
       <section style={box}>
-        <h2 style={h2}>見出しの名前の横の札</h2>
+        <h2 style={h2}>見出しの名前の横のラベル</h2>
         <div id="badges" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <SessionBadges badges={lockedSession({ lock: { deviceId: 'd2', deviceName: 'office-pc', runId: 'r9', heartbeatAt: NOW - 5 * 60_000, stale: false } })} />
           <SessionBadges badges={lockedSession({ lock: { deviceId: 'd2', deviceName: 'office-pc', runId: 'r9', heartbeatAt: NOW - 3_600_000, stale: true } })} />

@@ -67,7 +67,7 @@ describe('再開しない', () => {
 });
 
 describe('同じファイルの編集から worktree で始める', () => {
-  it('そのセッションのプロジェクトで、worktree の札をオンにしたダイアログを開く（名前はダイアログが付ける）', () => {
+  it('そのセッションのプロジェクトで、worktree のチップをオンにしたダイアログを開く（名前はダイアログが付ける）', () => {
     const s: Store = { ...store, sessions: { s1: { id: 's1', projectId: 'p1' } as Store['sessions'][string] } };
     const r = transition(initialState(), s, action({ type: 'overlap.worktree', sessionId: 's1' }));
     expect(r.state.overlay).toEqual({ kind: 'newSession', projectId: 'p1', scratch: false, worktree: true });

@@ -548,7 +548,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
 
   // 起動ダイアログはプロジェクトが変わったら作り直す。入力欄が非制御で、defaultValue を作り直しでしか変えられないからである。
   const newSession = presentNewSession(state, store, now);
-  // Paused の入力は開くたびに作り直す（札と下書きの初期値を、開いたセッションと入口から取り直すため）。
+  // Paused の入力は開くたびに作り直す（チップと下書きの初期値を、開いたセッションと入口から取り直すため）。
   const pause = presentPause(state, store, now);
   // セッションを移す先のダイアログ（試作の 2A）。検索の語と選んだ先はダイアログが持つので、開くたびに作り直す。
   const moveSession = presentMoveSession(state, store);
@@ -595,7 +595,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
     return (id: string): string | null => (leaves.length >= 2 ? leaves.find((l) => l.sessionId === id)?.id ?? null : null);
   }, [paneRoot]);
 
-  // 本文の hangar の会話へのリンクの札が読む、ストアと見ている会話。
+  // 本文の hangar の会話へのリンクのチップが読む、ストアと見ている会話。
   const screen = state.screen;
   const sessionLinks = useMemo(() => ({ store, viewingId: screen.name === 'session' ? screen.id : null }), [store, screen]);
 

@@ -17,7 +17,7 @@ import { pointAnchor, SessionMenuPop, sessionMenuItems, sessionMenuWidth, usePan
 
 /**
  * 右端の動きの語を出すか。入力待ちと、止まっている理由（許可待ち、使用制限の時刻、リセット済み）だけを語にする。
- * 「実行中」の語は出さない。動いていることは状態の札の中の点が言う（2026-10-24 の決定）。細かい区別は点が読み上げるので、語は読み上げに重ねない。
+ * 「実行中」の語は出さない。動いていることはステータスの中の点が言う（2026-10-24 の決定）。細かい区別は点が読み上げるので、語は読み上げに重ねない。
  */
 const liveWord = (t: Translate, r: SessionRowProps): string | null => r.reasonWord ?? (r.live === 'waiting' ? t('list.live.waiting') : null);
 
@@ -28,9 +28,9 @@ const liveWord = (t: Translate, r: SessionRowProps): string | null => r.reasonWo
 const stopClick = (e: ReactMouseEvent) => e.stopPropagation();
 
 /**
- * 提案の札（Q3 の枠だけの札）と、押すと開くポップ（Q1）。
+ * 提案のバッジ（Q3 の枠だけのバッジ）と、押すと開くポップ（Q1）。
  * ポップの頭に根拠の一文、出どころ、時刻を置き、項目は 確定・日を変える（Paused のみ）・却下。打鍵の印は Q1 の試作のとおり y と n。
- * onClose は閉じたときにフォーカスを行へ戻すために呼び側から受ける（札は確定・却下で消えるので）。
+ * onClose は閉じたときにフォーカスを行へ戻すために呼び側から受ける（バッジは確定・却下で消えるので）。
  */
 function candidatePop(t: Translate, r: SessionRowProps, emit: Emit, onClose: (how: MenuCloseHow) => void) {
   const c = r.candidate!;
@@ -98,15 +98,15 @@ function holdsFocus(el: Element | null, host: HTMLElement | null): boolean {
  * page はいま見せているページの番号（ページ送りのある一覧）。変わったら一覧を先頭までスクロールし直す。
  * id は一覧の器に付ける。Mediator の focus の効果が、この id で一覧を探す（runtime/focusSoon.ts の FOCUS_IDS）。
  * items を渡すと、行のあいだに検索の結果の組の見出しを挟む。見出しは行ではないので、カーソルとフォーカスは見出しを飛ばす。
- * badgeAction を渡すと、行の状態の札がそのタブへ移るボタンになる（Home の ★）。
- * statusColumn が偽なら、状態の列（F1）を畳む。状態がどれも同じ一覧（Done のタブなど）で使う。動きの点は、列があれば札の中に、無ければ行の頭に置く。
+ * badgeAction を渡すと、行のステータスがそのタブへ移るボタンになる（Home の ★）。
+ * statusColumn が偽なら、状態の列（F1）を畳む。状態がどれも同じ一覧（Done のタブなど）で使う。動きの点は、列があればステータスの中に、無ければ行の頭に置く。
  */
 /** ミュートした会話の印（試作の L1）。未読の丸が出ない代わりに、右端にベルの斜線を置く。語は添えない。 */
 export function MutedMark(props: { label: string }) {
   return <span className="row-muted" title={props.label}><Icon name="bellOff" label={props.label} /></span>;
 }
 
-export function SessionRows(props: RowsSource & { /** 一覧の高さ。省くと器（.screen-fill など）から受け取る。 */ height?: number | string; variant: RowVariant; emptyText?: string; /** 行が無いときの札。あれば emptyText の代わりに出す。 */ emptyNode?: ReactNode; autoFocus?: boolean; id?: string; page?: number; statusColumn?: boolean; badgeAction?: (status: StatusFilter) => UiAction; /** 並びの替わりを知らせる範囲（VirtualList の scope）。タブ、条件、ページが替わったら替える。 */ scope?: string; /** 行の末尾（スクロールの中）に置くもの。行が 0 件のときも出す。 */ foot?: ReactNode }) {
+export function SessionRows(props: RowsSource & { /** 一覧の高さ。省くと器（.screen-fill など）から受け取る。 */ height?: number | string; variant: RowVariant; emptyText?: string; /** 行が無いときの表示。あれば emptyText の代わりに出す。 */ emptyNode?: ReactNode; autoFocus?: boolean; id?: string; page?: number; statusColumn?: boolean; badgeAction?: (status: StatusFilter) => UiAction; /** 並びの替わりを知らせる範囲（VirtualList の scope）。タブ、条件、ページが替わったら替える。 */ scope?: string; /** 行の末尾（スクロールの中）に置くもの。行が 0 件のときも出す。 */ foot?: ReactNode }) {
   const emit = useEmit();
   const t = useT();
   const paneOf = usePaneOf();
@@ -180,9 +180,9 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
     if (id && (how === 'select' || how === 'escape')) hostRef.current?.querySelector<HTMLElement>(`[role="row"][data-morph-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
   };
 
-  // 提案のポップが閉じた。項目を選んだときは、開き方を問わずフォーカスを札の行へ戻す。
-  // 確定・却下で candidate が消えると札がアンマウントされ、戻さないとフォーカスが body へ落ちて j・Enter・. が効かなくなる。
-  // 閉じた直後のフォーカスは MenuButton が札へ戻してあるので、その札の行を取る（カーソルの行とは限らない）。
+  // 提案のポップが閉じた。項目を選んだときは、開き方を問わずフォーカスを提案の行へ戻す。
+  // 確定・却下で candidate が消えると提案のバッジがアンマウントされ、戻さないとフォーカスが body へ落ちて j・Enter・. が効かなくなる。
+  // 閉じた直後のフォーカスは MenuButton が提案のバッジへ戻してあるので、そのバッジの行を取る（カーソルの行とは限らない）。
   const candidateClosed = (id: string, how: MenuCloseHow) => {
     if (how === 'select') (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[role="row"]')?.focus({ preventScroll: true });
     else menuClosed(id, how);
@@ -258,7 +258,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
 
   if (items.length === 0) return <div className="list">{props.emptyNode ?? <div className="empty">{props.emptyText ?? t('row.empty.default')}</div>}{props.foot}</div>;
 
-  // 2 段目。頭に要約の見立ての札を置き（B1）、検索は一致箇所の抜粋を、ほかは要約の 1 文を出す。右端に PR の番号を置く。
+  // 2 段目。頭に要約の見立てのラベルを置き（B1）、検索は一致箇所の抜粋を、ほかは要約の 1 文を出す。右端に PR の番号を置く。
   const flat = props.variant !== 'recent';
   const sub = (r: SessionRowProps) => {
     const excerpt = flat && r.excerpt && r.excerpt.length > 0 ? r.excerpt : null;
@@ -267,9 +267,9 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
         {/* 頭は要約の見立て。Paused の戻る日は右端の時刻の列へ移した（F1）。 */}
         {r.summaryState && <span className="row-state" data-tone={r.summaryState.tone ?? undefined}>{r.summaryState.label}</span>}
         <span className={excerpt ? 'row-text mono' : 'row-text'}>{excerpt ? excerpt.map((s, i) => (s.hit ? <mark key={i} className="hit">{s.text}</mark> : <span key={i}>{s.text}</span>)) : r.oneLiner}</span>
-        {/* 要約に当たった行の札（検索の結果）。一致した語そのものは要約の本文にあるので、ここは札だけにする。 */}
+        {/* 要約に当たった行のラベル（検索の結果）。一致した語そのものは要約の本文にあるので、ここはラベルだけにする。 */}
         {r.summaryMatch && <span className="row-tag">{t('list.match.summary')}</span>}
-        {/* git の札（試作の 2-1 の A）。要約が先に縮み、札は右端に残る。 */}
+        {/* git のラベル（試作の 2-1 の A）。要約が先に縮み、ラベルは右端に残る。 */}
         {flat && r.peer && <span className="pc-pill row-peer" data-ended={r.peer.ended ? 'true' : undefined} title={r.peer.name}><Icon name="otherPc" /><span>{pillName(r.peer.name)}</span></span>}
         {flat && r.git && !(r.peer && r.git.kind === 'remote') && <GitChip id={r.id} chip={r.git} className="row-git" />}
         {flat && r.prUrl && (
@@ -286,7 +286,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
   // 右端。時刻と、動きの語と「⋯」。
   const side = (r: SessionRowProps) => (
     <span className="row-side">
-      {/* 本文の期限の印、動きの語、「⋯」を時刻の左に並べる。状態と提案の札は左の状態の列にある（F1）。
+      {/* 本文の期限の印、動きの語、「⋯」を時刻の左に並べる。ステータスと提案は左の状態の列にある（F1）。
           消えかけは琥珀のチップで先に知らせ、消えた会話は文字の無い印だけにする。消えた会話は数百件に上るので、文字を並べると一覧が騒がしくなる。 */}
       <span className="row-when">
         {r.transcript === 'expiring' && <span className="row-soon">{t('row.soon.delete')}</span>}
@@ -318,15 +318,15 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
     </span>
   );
 
-  // 状態の列（F1）。状態の語の札（Active・Paused・Done・Archived）を同じ幅で置き、どの行も空にしない。
-  // 状態の無い行は Active の札で、Claude の提案があればその札を代わりに置く。状態と提案の両方を持つ行は無い（状態を正とし、提案は無いものとする。presenters/row.ts）。
-  // 動いている行は、札の中の左に点を畳む（作業中は脈打つ、rows.css）。点は札の外の兄弟にし、札がボタンでも点の読み上げを残す。止まった行には点を置かない。
+  // 状態の列（F1）。状態の語（Active・Paused・Done・Archived）を同じ幅で置き、どの行も空にしない。
+  // 状態の無い行は Active のステータスで、Claude の提案があればその提案を代わりに置く。状態と提案の両方を持つ行は無い（状態を正とし、提案は無いものとする。presenters/row.ts）。
+  // 動いている行は、ステータスの中の左に点を畳む（作業中は脈打つ、rows.css）。点はステータスの外の兄弟にし、ステータスがボタンでも点の読み上げを残す。止まった行には点を置かない。
   const status = (r: SessionRowProps) => (
     <span className="row-status" data-live={r.live ?? undefined}>
       {r.live && <StatusDot status={r.live} aside={r.aside} reason={r.reason ?? null} />}
       {r.state
-        // 札の語は英語のまま、日本語の説明（自動で付いた Done はその理由）をツールチップで添える（statusMark）。
-        // 自動で付いた Done は、札の頭に ✦ を置き、枠を点線にする（4a、試作の A）。
+        // ステータスの語は英語のまま、日本語の説明（自動で付いた Done はその理由）をツールチップで添える（statusMark）。
+        // 自動で付いた Done は、ステータスの頭に ✦ を置き、枠を点線にする（4a、試作の A）。
         ? badge(r.state, STATUS_LABEL[r.state], <span className="row-sq" data-s={r.state} data-auto={r.autoDone ? 'true' : undefined} title={r.statusTitle}>{r.autoDone && <Icon name="autoMark" />}{STATUS_LABEL[r.state]}</span>)
         : r.candidate
           ? <span className="row-act" onClick={stopClick}>{candidatePop(t, r, emit, (how) => candidateClosed(r.id, how))}</span>
@@ -334,7 +334,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
     </span>
   );
 
-  // 行の状態の札（Done・Archived の四角の札と、Paused の戻る日の札）。Sessions ではそのタブへ移るボタンにする（★ の E）。
+  // 行のステータス（Done・Archived の四角のステータスと、Paused の戻る日のラベル）。Sessions ではそのタブへ移るボタンにする（★ の E）。
   // 行が開かないよう、クリックは行へ渡さない。Enter はボタンのものなので、行の打鍵（onKeyDown）は横取りしない。
   const badge = (status: StatusFilter, label: string, node: ReactNode) => (props.badgeAction ? (
     <button type="button" className="badge-link" aria-label={t('row.badge.filter', { label })} onClick={(e) => { e.stopPropagation(); emit(props.badgeAction!(status)); }}>{node}</button>

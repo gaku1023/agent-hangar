@@ -51,7 +51,7 @@ export class RetentionConflictApiError extends Error {
 }
 
 /**
- * 相手が無い（404）。文はサーバの理由のままで、ふつうの失敗と同じく札にできる。
+ * 相手が無い（404）。文はサーバの理由のままで、ふつうの失敗と同じく通知カードにできる。
  * 裏の読み直し（開いたままのプロジェクト画面の git）は、これで「画面の外で消えた」と見分ける。
  */
 export class ApiNotFoundError extends Error {
@@ -272,16 +272,16 @@ export type ApiClient = {
   /** repo の webhook の状態。 */
   eventRepoHook(repo: string): Promise<{ hook: EventRepoHookDto }>;
   answerDeleteApproval(id: string, answer: 'approve' | 'reject' | 'dismiss'): Promise<unknown>;
-  /** ほかの PC から預かった文の先頭を、ターンを中断して渡す。断り（預かりが無い、札が出ている）は ok: false で返る。 */
+  /** ほかの PC から預かった文の先頭を、ターンを中断して渡す。断り（預かりが無い、確認が出ている）は ok: false で返る。 */
   rushPeerQueue(sessionId: string): Promise<unknown>;
-  /** この PC の会話の札に答える（POST /api/sessions/:id/ask/answer）。断りは ok: false で返る。 */
+  /** この PC の会話の質問に答える（POST /api/sessions/:id/ask/answer）。断りは ok: false で返る。 */
   answerLocalAsk(sessionId: string, body: { askId: string; keys: string[]; text?: string }): Promise<import('./localAsk.ts').LocalAskAnswerResult>;
   /** 開いたセッションを既読にする（未読の数を 0 にする）。 */
   markSeen(sessionId: string): Promise<void>;
   /** いま前に出して見ている会話を送る（null は見ていない）。client は画面ごとの鍵。古いサーバでは 404 になるだけで、呼ぶ側は捨てる。 */
   viewing?(client: string, sessionId: string | null): Promise<void>;
   markUnread(sessionId: string): Promise<void>;
-  /** フォルダの信頼の確認へ答える。札の askId を取り直し、key（Yes が 1、No が 2）を送る。札が無い、断られたときは投げる。 */
+  /** フォルダの信頼の確認へ答える。確認の askId を取り直し、key（Yes が 1、No が 2）を送る。確認が無い、断られたときは投げる。 */
   setPinned(sessionId: string, pinned: boolean): Promise<void>;
   setMuted(sessionId: string, muted: boolean): Promise<void>;
   launchSettings(sessionId: string): Promise<SessionLaunchSettingsDto>;
@@ -438,7 +438,7 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     promptCommands: (projectId) => call<{ commands: PromptCommandDto[] }>(`/api/prompt/commands${qs({ projectId })}`).then((r) => r.commands),
     promptFiles: (projectId, query) => call<{ files: string[] }>(`/api/prompt/files${qs({ projectId, q: query })}`).then((r) => r.files),
     // 本文はそのまま送る。サーバが通すのは application/octet-stream だけなので、call の既定の種類を上書きする。
-    // 送りきれないまま止まると「送っています」の札が残り、起動もできなくなる。60 秒で打ち切って、ふつうの失敗として知らせる。
+    // 送りきれないまま止まると「送っています」の通知カードが残り、起動もできなくなる。60 秒で打ち切って、ふつうの失敗として知らせる。
     uploadDrop: (file, name) => call(`/api/drops${qs({ name })}`, { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' }, signal: AbortSignal.timeout(60_000) }),
     existingDrops: (paths) => post<{ paths: string[] }>('/api/drops/existing', { paths }).then((r) => r.paths),
     updateSettings: (patch) => call('/api/settings', { method: 'PATCH', body: JSON.stringify(patch) }),

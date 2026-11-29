@@ -354,7 +354,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
     tabIndex: (sel && navIds.includes(sel) ? sel === id : navIds[0] === id) ? 0 : -1,
     'aria-current': sel === id ? ('true' as const) : undefined,
     onFocus: (e: FocusEvent<HTMLLIElement>) => { if (e.target === e.currentTarget) setSel(id); },
-    // 行の中のどこを押しても（丸や札でも）その行を選ぶ。WebKit はボタンを押してもボタンにフォーカスを移さないので、focus だけでは拾えない。
+    // 行の中のどこを押しても（丸やバッジでも）その行を選ぶ。WebKit はボタンを押してもボタンにフォーカスを移さないので、focus だけでは拾えない。
     onPointerDown: () => setSel(id),
     onClick: (e: MouseEvent<HTMLLIElement>) => { if (!(e.target as HTMLElement).closest('button, a, textarea, input')) setSel(id); },
   });

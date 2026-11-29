@@ -10,7 +10,7 @@ import { usePresence } from './primitives/usePresence.ts';
 
 /**
  * 起こす条件の 4 つ。
- * 札の順は w12 のとおり。
+ * チップの順は w12 のとおり。
  */
 const WAKE_WHENS: { when: WakeOn['when']; sentence: 'pause.wake.ciDone' | 'pause.wake.ciFailed' | 'pause.wake.review' | 'pause.wake.merged'; chip: 'pause.wake.when.ciDone' | 'pause.wake.when.ciFailed' | 'pause.wake.when.review' | 'pause.wake.when.merged' }[] = [
   { when: 'ci_done', sentence: 'pause.wake.ciDone', chip: 'pause.wake.when.ciDone' },
@@ -36,9 +36,9 @@ const BOLT = (
 );
 
 /**
- * 起こす条件の札（A4）。
+ * 起こす条件のチップ（A4）。
  * 文の 1 枚に「外す」を添える。
- * 自分で選ぶときの repo と PR の欄は、点線の「＋」から出した札にだけ付く。
+ * 自分で選ぶときの repo と PR の欄は、点線の「＋」から出したチップにだけ付く。
  * 入るときは高さを伸ばし（growIn）、外すときは畳む（collapseOut）。
  * 畳む間は外す前の文を出し続ける。
  */
@@ -47,7 +47,7 @@ function WakeCard(props: { draft: WakeDraft | null; t: Translate; onChange: (d: 
   const last = useRef(props.draft);
   if (props.draft) last.current = props.draft;
   const card = usePresence<HTMLDivElement>(props.draft !== null, (el) => (motionOn(el) ? collapseOut(el) : null));
-  // 開いたときから居る札は動かさない。
+  // 開いたときから居るチップは動かさない。
   // あとから出たときだけ伸ばす。
   const first = useRef(true);
   useLayoutEffect(() => {
@@ -85,7 +85,7 @@ function WakeCard(props: { draft: WakeDraft | null; t: Translate; onChange: (d: 
 
 /**
  * 点線の「＋ イベントで起こす」。
- * 札を外したあとに、薄れて戻ってくる（開いたときから居るものは動かさない）。
+ * チップを外したあとに、薄れて戻ってくる（開いたときから居るものは動かさない）。
  */
 function WakeAdd(props: { label: string; animate: boolean; onAdd: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -93,19 +93,19 @@ function WakeAdd(props: { label: string; animate: boolean; onAdd: () => void }) 
   return <button ref={ref} type="button" className="pause-wake-add" onClick={props.onAdd}>{props.label}</button>;
 }
 
-/** 日のある札の打鍵。日付なしの札は 0 で、日のある札は今までどおり 1 から数える。 */
+/** 日のあるチップの打鍵。日付なしのチップは 0 で、日のあるチップは今までどおり 1 から数える。 */
 const DIGITS = ['1', '2', '3', '4', '5'];
 const NONE_DIGIT = '0';
 /** 改行は 1 つの空白にたたみ、前後の空白を落とす。サーバ（sessions/states.ts）の整え方と同じにする。 */
 const tidy = (s: string) => s.replace(/\s*[\r\n]+\s*/g, ' ').trim();
 
 /**
- * Paused の入力（B1）。戻る日の札を 5 つ並べ、下に理由の 1 行を置く。
- * 札は打鍵 1〜5 でも選べる。理由の欄と日付の欄で打った数字はその欄の文字なので、横取りしない。
+ * Paused の入力（B1）。戻る日のチップを 5 つ並べ、下に理由の 1 行を置く。
+ * チップは打鍵 1〜5 でも選べる。理由の欄と日付の欄で打った数字はその欄の文字なので、横取りしない。
  * 入力は送るまで外へ出ないので、Mediator ではなくここに持つ（PromoteDialog と同じ）。
  * 提案から開いて理由を変えずに送れば、提案の確定に日を添える。変えたら手で選んだことにする（set_by は user）。
  * 時刻の欄は任意で、空なら「その日のうち」になる。入れたときだけ戻る時刻として送る。
- * 「日付なし」（2026-10-13）は札の並びの頭の枠だけの札で、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
+ * 「日付なし」（2026-10-13）はチップの並びの頭の枠だけのチップで、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
  */
 export function PauseDialog(props: PauseProps) {
   const emit = useEmit();
@@ -114,7 +114,7 @@ export function PauseDialog(props: PauseProps) {
   const [choice, setChoice] = useState<PauseChoice['key']>(initial);
   const [picked, setPicked] = useState(initial === 'pick' ? props.initialReturnOn ?? '' : '');
   const none = choice === 'none';
-  // 日のある札だけに 1 から打鍵を割り当てる（日付なしは 0）。
+  // 日のあるチップだけに 1 から打鍵を割り当てる（日付なしは 0）。
   const dated = props.choices.filter((c) => c.key !== 'none');
   const [note, setNote] = useState(props.draft);
   const [time, setTime] = useState(props.initialReturnTime);
@@ -134,7 +134,7 @@ export function PauseDialog(props: PauseProps) {
   // 字数は文字単位で数える。サーバと同じ数え方にしないと、通るはずの理由が 400 で返る。
   const text = tidy(note);
   const length = Array.from(text).length;
-  // 札があるのに repo と PR の形が違うときは送れない。
+  // チップがあるのに repo と PR の形が違うときは送れない。
   // 外せば送れる。
   const canSubmit = (none || returnOn !== null) && length <= STATE_NOTE_MAX && (wake === null || wakeOn !== null);
 
@@ -156,7 +156,7 @@ export function PauseDialog(props: PauseProps) {
     emit({ type: 'session.state.set', id: props.sessionId, status: 'paused', returnOn, ...returnTime, ...(text ? { note: text } : {}), ...wakeExtra });
   };
 
-  // 札の打鍵。欄の中の打鍵と、修飾の付いた打鍵は扱わない。
+  // チップの打鍵。欄の中の打鍵と、修飾の付いた打鍵は扱わない。
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;

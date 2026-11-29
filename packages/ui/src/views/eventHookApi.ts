@@ -22,5 +22,5 @@ export type EventHookApi = {
   repoHook(repo: string): Promise<EventRepoHookDto>;
 };
 
-/** Context が無い場所（部品だけの試験など）では null で、URL のカードも repo の札も出さない。 */
+/** Context が無い場所（部品だけの試験など）では null で、URL のカードも repo のカードも出さない。 */
 export const EventHookApiContext = createContext<EventHookApi | null>(null);

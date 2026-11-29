@@ -29,17 +29,17 @@ function collectParams(over: Partial<NewSessionProps> = {}): LaunchParams[] {
 const start = () => fireEvent.click(screen.getByRole('button', { name: /^(Bypass permissions で)?起動$/ }));
 const group = () => screen.getByRole('group', { name: '起動の設定' });
 const chip = (name: string | RegExp) => within(group()).getByRole('button', { name });
-/** 札を押して一覧を開き、行を選ぶ。 */
+/** チップを押して一覧を開き、行を選ぶ。 */
 const choose = (chipName: string, option: string | RegExp) => {
   fireEvent.click(chip(chipName));
   fireEvent.click(screen.getByRole('option', { name: option }));
 };
-/** 「＋」から札を足す。足した札の入力欄が開く。 */
+/** 「＋」からチップを足す。足したチップの入力欄が開く。 */
 const addChip = (label: string) => {
   fireEvent.click(chip('設定を追加'));
   fireEvent.click(screen.getByRole('menuitem', { name: label }));
 };
-/** 名前の札を足して打ち、Enter で閉じる。 */
+/** 名前のチップを足して打ち、Enter で閉じる。 */
 const setName = (value: string) => {
   addChip('名前');
   const box = screen.getByRole('textbox', { name: '名前' });
@@ -49,7 +49,7 @@ const setName = (value: string) => {
 const prompt = () => screen.getByLabelText('初期プロンプト（任意）');
 
 describe('NewSessionDialog（N2）', () => {
-  it('同じファイルの編集の警告から開いたときは、worktree の札に新しい名前が入り、そのまま起動に載る', () => {
+  it('同じファイルの編集の警告から開いたときは、worktree のチップに新しい名前が入り、そのまま起動に載る', () => {
     const params = collectParams({ projectId: 'p1', worktree: true });
     expect(chip(/^worktree、parallel-[0-9a-z]+$/)).toBeInTheDocument();
     start();
@@ -80,17 +80,17 @@ describe('NewSessionDialog（N2）', () => {
     expect(prompt().closest('.pc')).toHaveAttribute('data-hero', 'true');
     expect(prompt()).toHaveAttribute('placeholder', '何をしますか。/ でスキル、@ でファイル、画像やファイルはドロップ');
   });
-  it('名前の欄も詳細の畳みも無く、設定は札の 1 行に並ぶ', () => {
+  it('名前の欄も詳細の畳みも無く、設定はチップの 1 行に並ぶ', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} /></ActionRoot>);
     expect(screen.queryByLabelText('名前（任意）')).toBeNull();
     expect(screen.queryByText(/^詳細/)).toBeNull();
     expect(screen.getByRole('dialog').querySelector('details')).toBeNull();
     expect(within(group()).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title'))).toEqual(['プロジェクト', 'モデル、デフォルト', 'effort レベル、デフォルト', '権限モード、デフォルト', 'worktree、なし', '設定を追加']);
   });
-  it('何も選ばなければ札は「クイックセッション」と言い、そのまま起動すると scratch で始まる', () => {
+  it('何も選ばなければチップは「クイックセッション」と言い、そのまま起動すると scratch で始まる', () => {
     const params = collectParams();
     expect(chip('プロジェクト')).toHaveTextContent('クイックセッション');
-    // 札の「クイックセッション」で読めるので、説明の文は添えない。
+    // チップの「クイックセッション」で読めるので、説明の文は添えない。
     expect(screen.queryByText(/プロジェクトを選ばない場合は/)).toBeNull();
     start();
     expect(params).toEqual([{ scratch: true }]);
@@ -174,7 +174,7 @@ describe('NewSessionDialog（N2）', () => {
     expect(Object.keys(params[0]!)).toEqual(['projectId']);
   });
   describe('Bypass permissions', () => {
-    it('選ぶと札が赤くなり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログも注意の文も出さない', () => {
+    it('選ぶとチップが赤くなり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログも注意の文も出さない', () => {
       const params = collectParams({ projectId: 'p1' });
       expect(screen.getByRole('button', { name: '起動' })).toHaveClass('btn-primary');
       choose('権限モード、デフォルト', /Bypass permissions/);
@@ -189,7 +189,7 @@ describe('NewSessionDialog（N2）', () => {
       start();
       expect(params).toEqual([{ projectId: 'p1', permissionMode: 'bypassPermissions' }]);
     });
-    it('別の値へ戻すと、ボタンも札も元に戻る', () => {
+    it('別の値へ戻すと、ボタンもチップも元に戻る', () => {
       render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} projectId="p1" prefs={{ p1: { permissionMode: 'bypassPermissions' } }} /></ActionRoot>);
       expect(screen.getByRole('button', { name: 'Bypass permissions で起動' })).toBeInTheDocument();
       choose('権限モード、Bypass permissions', 'Plan');
@@ -248,7 +248,7 @@ describe('NewSessionDialog（N2）', () => {
     start();
     expect(onAction).toHaveBeenCalledWith({ type: 'session.new.submit', params: { projectId: 'p1', name: 'なまえ' } });
   });
-  it('札やボタンの上の Enter は、その部品の操作であって起動ではない', () => {
+  it('チップやボタンの上の Enter は、その部品の操作であって起動ではない', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><NewSessionDialog {...base} projectId="p1" /></ActionRoot>);
     for (const target of [chip('権限モード、デフォルト'), chip('モデル、デフォルト'), chip('設定を追加'), screen.getByRole('button', { name: 'キャンセル' })]) {
@@ -267,7 +267,7 @@ describe('NewSessionDialog（N2）', () => {
       fireEvent.keyDown(prompt(), { key: 'Enter', ctrlKey: true });
       expect(onAction.mock.calls).toEqual([[{ type: 'session.new.submit', params: { projectId: 'p1', prompt: 'やって' } }], [{ type: 'session.new.submit', params: { projectId: 'p1', prompt: 'やって' } }]]);
     });
-    it('札の上でも ⌘Enter なら起動する', () => {
+    it('チップの上でも ⌘Enter なら起動する', () => {
       const onAction = vi.fn();
       render(<ActionRoot onAction={onAction}><NewSessionDialog {...base} projectId="p1" /></ActionRoot>);
       fireEvent.keyDown(chip('権限モード、デフォルト'), { key: 'Enter', metaKey: true });
@@ -308,7 +308,7 @@ describe('NewSessionDialog（N2）', () => {
     start();
     expect(params).toEqual([{ scratch: true }]);
   });
-  it('English では札の名前と文と権限モードの既定が替わり、Bypass permissions のボタンも替わる', () => {
+  it('English ではチップの名前と文と権限モードの既定が替わり、Bypass permissions のボタンも替わる', () => {
     render(<LanguageRoot language="en"><ActionRoot onAction={() => {}}><NewSessionDialog {...base} projectId="p1" prefs={{ p1: { permissionMode: 'bypassPermissions' } }} /></ActionRoot></LanguageRoot>);
     expect(screen.getByRole('dialog', { name: 'New session' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Launch settings' })).toBeInTheDocument();
@@ -320,14 +320,14 @@ describe('NewSessionDialog（N2）', () => {
 });
 
 describe('NewSessionDialog の名前と追加ディレクトリ（「＋」）', () => {
-  it('はじめは札を出さず、「＋」の一覧に名前と追加ディレクトリが並ぶ', () => {
+  it('はじめはチップを出さず、「＋」の一覧に名前と追加ディレクトリが並ぶ', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} projectId="p1" /></ActionRoot>);
     expect(within(group()).queryByRole('button', { name: /^名前/ })).toBeNull();
     expect(within(group()).queryByRole('button', { name: /^追加ディレクトリ/ })).toBeNull();
     fireEvent.click(chip('設定を追加'));
     expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['名前', '追加ディレクトリ']);
   });
-  it('名前を足すと札が増えて入力欄が開き、打った名前で起動する', () => {
+  it('名前を足すとチップが増えて入力欄が開き、打った名前で起動する', () => {
     const params = collectParams({ projectId: 'p1' });
     addChip('名前');
     expect(screen.getByRole('textbox', { name: '名前' })).toHaveFocus();
@@ -336,7 +336,7 @@ describe('NewSessionDialog の名前と追加ディレクトリ（「＋」）',
     start();
     expect(params).toEqual([{ projectId: 'p1', name: '決済の検証' }]);
   });
-  it('追加ディレクトリを足すと、1 行に 1 つで打ち、空行を落として起動する。札には件数を出す', () => {
+  it('追加ディレクトリを足すと、1 行に 1 つで打ち、空行を落として起動する。チップには件数を出す', () => {
     const params = collectParams({ projectId: 'p1' });
     addChip('追加ディレクトリ');
     fireEvent.change(screen.getByRole('textbox', { name: '追加ディレクトリ' }), { target: { value: '/a\n\n/b\n' } });
@@ -344,13 +344,13 @@ describe('NewSessionDialog の名前と追加ディレクトリ（「＋」）',
     start();
     expect(params).toEqual([{ projectId: 'p1', addDirs: ['/a', '/b'] }]);
   });
-  it('下書きの名前があれば、はじめから名前の札を出す', () => {
+  it('下書きの名前があれば、はじめから名前のチップを出す', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} draft={{ name: 'API の節', prompt: '', attachments: [] }} /></ActionRoot>);
     expect(chip('名前、API の節')).toBeInTheDocument();
     fireEvent.click(chip('設定を追加'));
     expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['追加ディレクトリ']);
   });
-  it('前回の追加ディレクトリがあれば、はじめから札を出す。プロジェクトを選び直して入れ替わっても出る', () => {
+  it('前回の追加ディレクトリがあれば、はじめからチップを出す。プロジェクトを選び直して入れ替わっても出る', () => {
     const prefs = { p1: { addDirs: ['/a', '/b'] } };
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} prefs={prefs} /></ActionRoot>);
     expect(within(group()).queryByRole('button', { name: /^追加ディレクトリ/ })).toBeNull();
@@ -408,7 +408,7 @@ describe('NewSessionDialog のクイックセッション', () => {
 });
 
 describe('NewSessionDialog の下書き（C1）', () => {
-  it('前に閉じたときの書きかけを戻し、見出しの右に「下書き」の札と「破棄」を出す', () => {
+  it('前に閉じたときの書きかけを戻し、見出しの右に「下書き」のラベルと「破棄」を出す', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} draft={{ name: 'API の節', prompt: '関数ごとに表を', attachments: [] }} /></ActionRoot>);
     expect(prompt()).toHaveValue('関数ごとに表を');
     fireEvent.click(chip('名前、API の節'));
@@ -417,12 +417,12 @@ describe('NewSessionDialog の下書き（C1）', () => {
     expect(within(head as HTMLElement).getByText('下書き')).toBeInTheDocument();
     expect(within(head as HTMLElement).getByRole('button', { name: '下書きを破棄' })).toBeInTheDocument();
   });
-  it('下書きが無ければ札を出さない', () => {
+  it('下書きが無ければラベルを出さない', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} /></ActionRoot>);
     expect(screen.queryByText('下書き')).toBeNull();
     expect(screen.queryByRole('button', { name: '下書きを破棄' })).toBeNull();
   });
-  it('「破棄」で名前と初期プロンプトを空にし、札を外し、下書きも消す。焦点は初期プロンプトの欄に戻る', () => {
+  it('「破棄」で名前と初期プロンプトを空にし、ラベルを外し、下書きも消す。焦点は初期プロンプトの欄に戻る', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><NewSessionDialog {...base} draft={{ name: 'n', prompt: 'p', attachments: [] }} /></ActionRoot>);
     fireEvent.click(screen.getByRole('button', { name: '下書きを破棄' }));
@@ -562,7 +562,7 @@ describe('NewSessionDialog の下書き（C1）', () => {
 describe('NewSessionDialog の前回値（D1）', () => {
   const prefs = { p1: { model: 'opus', effort: 'high', permissionMode: 'acceptEdits' }, p2: { model: 'claude-x', worktree: 'wt', addDirs: ['/a', '/b'] } };
   const prev = () => screen.queryByText('前回と同じ');
-  it('選んだプロジェクトの前回値を札の値にし、札の下に「前回と同じ」と「既定に戻す」を出す', () => {
+  it('選んだプロジェクトの前回値をチップの値にし、チップの下に「前回と同じ」と「既定に戻す」を出す', () => {
     const params = collectParams({ projectId: 'p1', prefs });
     expect(chip('モデル、opus')).toBeInTheDocument();
     expect(chip('effort レベル、high')).toBeInTheDocument();
@@ -570,7 +570,7 @@ describe('NewSessionDialog の前回値（D1）', () => {
     expect(prev()).toBeInTheDocument();
     expect(screen.getByText('alpha で最後に起動したときの設定です')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'デフォルトに戻す' })).toBeInTheDocument();
-    // 札の列の下にある。
+    // チップの列の下にある。
     expect(Boolean(group().compareDocumentPosition(prev()!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     start();
     expect(params).toEqual([{ projectId: 'p1', model: 'opus', effort: 'high', permissionMode: 'acceptEdits' }]);
@@ -585,14 +585,14 @@ describe('NewSessionDialog の前回値（D1）', () => {
     const params = collectParams({ projectId: 'p2', prefs });
     expect(chip('モデル、claude-x')).toBeInTheDocument();
     expect(chip('追加ディレクトリ、2 件')).toBeInTheDocument();
-    // 前回値の worktree は札の値になる（prefs が持つ場合）が、保存側（launchPrefsOf）は書かない。ここでは受けた値をそのまま出す。
+    // 前回値の worktree はチップの値になる（prefs が持つ場合）が、保存側（launchPrefsOf）は書かない。ここでは受けた値をそのまま出す。
     expect(chip('worktree、wt')).toBeInTheDocument();
     fireEvent.click(chip('追加ディレクトリ、2 件'));
     expect(screen.getByRole('textbox', { name: '追加ディレクトリ' })).toHaveValue('/a\n/b');
     start();
     expect(params).toEqual([{ projectId: 'p2', model: 'claude-x', worktree: 'wt', addDirs: ['/a', '/b'] }]);
   });
-  it('「既定に戻す」で札を全部既定に戻し、「前回と同じ」を外す', () => {
+  it('「既定に戻す」でチップを全部既定に戻し、「前回と同じ」を外す', () => {
     const params = collectParams({ projectId: 'p1', prefs });
     fireEvent.click(screen.getByRole('button', { name: 'デフォルトに戻す' }));
     for (const name of ['モデル、デフォルト', 'effort レベル、デフォルト', '権限モード、デフォルト', 'worktree、なし']) expect(chip(name)).toBeInTheDocument();
@@ -611,7 +611,7 @@ describe('NewSessionDialog の前回値（D1）', () => {
     render(<ActionRoot onAction={() => {}}><NewSessionDialog {...base} projectId="p1" prefs={{ p2: { model: 'opus' } }} /></ActionRoot>);
     expect(prev()).toBeNull();
   });
-  it('札に触れる前にプロジェクトを選び直すと、そのプロジェクトの前回値に入れ替える', () => {
+  it('チップに触れる前にプロジェクトを選び直すと、そのプロジェクトの前回値に入れ替える', () => {
     const params = collectParams({ projectId: 'p1', prefs });
     pick('プロジェクト', 'beta');
     expect(chip('worktree、wt')).toBeInTheDocument();
@@ -622,7 +622,7 @@ describe('NewSessionDialog の前回値（D1）', () => {
     start();
     expect(params).toEqual([{ scratch: true }]);
   });
-  it('札に触れた後は、プロジェクトを選び直しても自分で選んだ値を残す', () => {
+  it('チップに触れた後は、プロジェクトを選び直しても自分で選んだ値を残す', () => {
     const params = collectParams({ projectId: 'p1', prefs });
     choose('effort レベル、high', 'low');
     pick('プロジェクト', 'beta');
@@ -636,7 +636,7 @@ describe('NewSessionDialog の前回値（D1）', () => {
     start();
     expect(params).toEqual([{ scratch: true, effort: 'max' }]);
   });
-  it('設定の既定のモデルを、前回値の無いときのモデルの札の初めの値にする。前回値のモデルが先', () => {
+  it('設定の既定のモデルを、前回値の無いときのモデルのチップの初めの値にする。前回値のモデルが先', () => {
     const params = collectParams({ projectId: 'p1', prefs: { p2: { worktree: 'wt' } }, defaultModel: 'sonnet' });
     expect(chip('モデル、sonnet')).toBeInTheDocument();
     start();
@@ -748,7 +748,7 @@ describe('NewSessionDialog から作って始める', () => {
       expect(screen.getByRole('option', { name: '新しいディレクトリを作成…' })).toBeInTheDocument();
     }
   });
-  it('未登録のフォルダは語に一致したときだけ「未登録」の札付きで出て、選ぶと登録して始める', () => {
+  it('未登録のフォルダは語に一致したときだけ「未登録」のラベル付きで出て、選ぶと登録して始める', () => {
     const { out } = collect();
     openList();
     expect(screen.queryByRole('option', { name: 'url-short' })).toBeNull();
@@ -759,7 +759,7 @@ describe('NewSessionDialog から作って始める', () => {
     start();
     expect(out.find((i) => i.type === 'session.new.submit')).toEqual({ type: 'session.new.submit', params: {}, place: { kind: 'dir', path: '/w/url-short' } });
   });
-  it('アーカイブのプロジェクトは語に一致したときだけ「Archived」の札付きで出て、ほかのプロジェクトの後、未登録のフォルダの前に並ぶ', () => {
+  it('アーカイブのプロジェクトは語に一致したときだけ「Archived」のラベル付きで出て、ほかのプロジェクトの後、未登録のフォルダの前に並ぶ', () => {
     const { out } = collect({ projects: [...projects, { id: 'p3', name: 'urban', path: '/w/urban', status: 'done', lastActivity: '先月' }, { id: 'p9', name: 'url-old', path: '/w/old/url-old', status: 'archived', lastActivity: '半年前' }] });
     openList();
     expect(screen.queryByRole('option', { name: 'url-old' })).toBeNull();
@@ -840,7 +840,7 @@ describe('NewSessionDialog から作って始める', () => {
     fireEvent.click(screen.getByRole('option', { name: '新しいディレクトリ「price」を作成' }));
     expect(screen.getByText('~\\workspace\\price を作成し、プロジェクトに登録して起動します')).toBeInTheDocument();
   });
-  it('エクスプローラーで選んだ Windows のフォルダは、最後の名前を札にし、パスはそのまま送る', () => {
+  it('エクスプローラーで選んだ Windows のフォルダは、最後の名前をチップにし、パスはそのまま送る', () => {
     const { out, view } = collect({ workspaceRoot: 'C:\\Users\\me\\workspace' });
     view.rerender(<ActionRoot onAction={(i) => out.push(i)}><NewSessionDialog {...base} workspaceRoot="C:\\Users\\me\\workspace" picked={{ path: 'C:\\Users\\me\\論文', n: 1 }} /></ActionRoot>);
     expect(chip('プロジェクト')).toHaveTextContent('論文');
@@ -866,13 +866,13 @@ describe('NewSessionDialog から作って始める', () => {
   });
 });
 
-describe('NewSessionDialog のアカウントの札', () => {
+describe('NewSessionDialog のアカウントのチップ', () => {
   const NOW = new Date(2026, 9, 6, 12, 0).getTime();
   const list = presentAccounts({ ...initialStore(), accounts: accountsFixture }, NOW);
   const accountsOf = (over: Partial<AccountView>[] = [{}, {}], currentId = 'primary'): NonNullable<NewSessionProps['accounts']> => ({ list: list.map((a, i) => ({ ...a, ...over[i] })), currentId });
   const accountChip = (now: string) => chip(`アカウント、${now}`);
   const accountRow = (name: string) => within(screen.getByRole('listbox', { name: 'アカウント' })).getByRole('option', { name: new RegExp(name) });
-  /** 札を開いて行を押す。選べない行は押しても変わらず、一覧も開いたままである。 */
+  /** チップを開いて行を押す。選べない行は押しても変わらず、一覧も開いたままである。 */
   const chooseAccount = (from: string, to: string) => { fireEvent.click(accountChip(from)); fireEvent.click(accountRow(to)); };
   /** 起動と accounts.load を集める。 */
   function collect(over: Partial<NewSessionProps> = {}) {
@@ -882,7 +882,7 @@ describe('NewSessionDialog のアカウントの札', () => {
     return { actions, params: () => actions.filter((i) => i.type === 'session.new.submit').map((i) => i.params!), rerender: (p: Partial<NewSessionProps>) => view.rerender(ui(p)) };
   }
 
-  it('accounts が null なら、アカウントの札を出さず、params に account を入れない', () => {
+  it('accounts が null なら、アカウントのチップを出さず、params に account を入れない', () => {
     const { params, actions } = collect({ projectId: 'p1', accounts: null });
     expect(within(group()).queryByRole('button', { name: /^アカウント/ })).toBeNull();
     start();
@@ -890,7 +890,7 @@ describe('NewSessionDialog のアカウントの札', () => {
     expect('account' in params()[0]!).toBe(false);
     expect(actions.some((i) => i.type === 'accounts.load')).toBe(false);
   });
-  it('札は、プロジェクトの札の次、モデルの札の前に、アカウントの色の点つきで出る', () => {
+  it('チップは、プロジェクトのチップの次、モデルのチップの前に、アカウントの色の点つきで出る', () => {
     collect({ accounts: accountsOf() });
     expect(within(group()).getAllByRole('button').map((b) => b.getAttribute('aria-label')).slice(0, 3)).toEqual(['プロジェクト', 'アカウント、会社', 'モデル、デフォルト']);
     expect((accountChip('会社').querySelector('.st-dot') as HTMLElement).style.color).toBe('rgb(42, 87, 184)');
@@ -1003,7 +1003,7 @@ describe('NewSessionDialog のアカウントの札', () => {
     start();
     expect(params()).toEqual([{ projectId: 'p1', account: 'a1' }]);
   });
-  it('札の上の Enter は起動に使わず、⌘Enter なら起動する', () => {
+  it('チップの上の Enter は起動に使わず、⌘Enter なら起動する', () => {
     const { params } = collect({ projectId: 'p1', accounts: accountsOf() });
     fireEvent.keyDown(accountChip('会社'), { key: 'Enter' });
     expect(params()).toEqual([]);
@@ -1033,7 +1033,7 @@ describe('NewSessionDialog の選んだフォルダとプロジェクトの結�
     const { out } = pickWith(ui, null);
     expect(out).toContainEqual({ type: 'folder.inspect', path: ui });
   });
-  it('登録済みのプロジェクトの下なら、札を包むプロジェクトにして下のフォルダを添え、その場の 1 行で言う。起動は包むプロジェクトの cwd で', () => {
+  it('登録済みのプロジェクトの下なら、チップを包むプロジェクトにして下のフォルダを添え、その場の 1 行で言う。起動は包むプロジェクトの cwd で', () => {
     const { out } = pickWith(ui, nested);
     expect(screen.getByRole('dialog')).toHaveAccessibleName('新しいセッション');
     expect(chip('プロジェクト')).toHaveTextContent('alpha');
@@ -1056,11 +1056,11 @@ describe('NewSessionDialog の選んだフォルダとプロジェクトの結�
     start();
     expect(submits(out).at(-1)).toEqual({ type: 'session.new.submit', params: { projectId: 'p1', cwd: ui } });
   });
-  it('包むプロジェクトの前回値を札の値にする', () => {
+  it('包むプロジェクトの前回値をチップの値にする', () => {
     pickWith(ui, nested, { prefs: { p1: { model: 'opus' } } });
     expect(chip('モデル、opus')).toBeInTheDocument();
   });
-  it('他の PC から届いた同じリポジトリのプロジェクトがあれば、札に「他の PC」を添え、理由と行き先を 1 行で言い、結び付けて始める', () => {
+  it('他の PC から届いた同じリポジトリのプロジェクトがあれば、チップに「他の PC」を添え、理由と行き先を 1 行で言い、結び付けて始める', () => {
     const link = ready('/w/notes-app', { link: { projectId: 'p7', name: 'notes-app', match: 'remote', remote: 'github.com/me/notes-app', deviceName: 'work-pc', previousPath: 'D:\\src\\notes-app' } });
     const { out } = pickWith('/w/notes-app', link, { dirs: [{ name: 'notes-app', path: '/w/notes-app' }] });
     expect(screen.getByRole('dialog')).toHaveAccessibleName('新しいセッション');
@@ -1078,7 +1078,7 @@ describe('NewSessionDialog の選んだフォルダとプロジェクトの結�
     start();
     expect(submits(out).at(-1)).toEqual({ type: 'session.new.submit', params: {}, place: { kind: 'dir', path: '/w/notes-app', linkTo: 'p7' } });
   });
-  it('名前だけが同じときは「同じ名前です」と言う。場所を持つ PC が分からなければ名前だけで言い、札に「他の PC」を添えない', () => {
+  it('名前だけが同じときは「同じ名前です」と言う。場所を持つ PC が分からなければ名前だけで言い、チップに「他の PC」を添えない', () => {
     pickWith('/w/notes', ready('/w/notes', { link: { projectId: 'p7', name: 'notes', match: 'name', remote: null, deviceName: null, previousPath: null } }));
     expect(note()).toHaveTextContent('notes と同じ名前です。この PC のパス（/w/notes）に関連付けて開始します。');
     expect(chip('プロジェクト')).not.toHaveTextContent('他の PC');
@@ -1135,14 +1135,14 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
     };
   }
   const names = () => within(group()).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title'));
-  /** エージェントの札から opencode を選ぶ。消える札が薄れ終わってから入れ替わる。 */
+  /** エージェントのチップから opencode を選ぶ。消えるチップが薄れ終わってから入れ替わる。 */
   const toOpencode = async () => {
     fireEvent.click(chip('エージェント、Claude Code'));
     await act(async () => { fireEvent.click(screen.getByRole('option', { name: /opencode/ })); });
     await screen.findByRole('button', { name: 'エージェント、opencode' });
   };
 
-  it('設定で有効にしていなければ、エージェントの札を出さず、札も起動の本文も今のまま', () => {
+  it('設定で有効にしていなければ、エージェントのチップを出さず、チップも起動の本文も今のまま', () => {
     const { params, asked } = collect({ projectId: 'p1' });
     expect(names()).toEqual(['プロジェクト', 'モデル、デフォルト', 'effort レベル、デフォルト', '権限モード、デフォルト', 'worktree、なし', '設定を追加']);
     expect(screen.getByText(/信頼の確認ダイアログ/)).toBeInTheDocument();
@@ -1150,7 +1150,7 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
     expect(params()).toEqual([{ projectId: 'p1' }]);
     expect(asked()).toEqual([]);
   });
-  it('有効なら札の先頭にエージェント（Claude Code）を出し、Claude の札と信頼の注記はそのまま。opencode の一覧は読まない', () => {
+  it('有効ならチップの先頭にエージェント（Claude Code）を出し、Claude のチップと信頼の注記はそのまま。opencode の一覧は読まない', () => {
     const { params, asked } = collect({ projectId: 'p1', opencode: { options: null } });
     expect(names()).toEqual(['エージェント、Claude Code', 'プロジェクト', 'モデル、デフォルト', 'effort レベル、デフォルト', '権限モード、デフォルト', 'worktree、なし', '設定を追加']);
     expect(screen.getByText(/信頼の確認ダイアログ/)).toBeInTheDocument();
@@ -1164,7 +1164,7 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
     const list = screen.getByRole('listbox', { name: 'エージェント' });
     expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Claude Code', 'opencodeベータopencode 2.1.4 · 検証済み']);
   });
-  it('opencode を選ぶと、アカウント・モデル・effort・権限モード・worktree の札と信頼の注記を外し、モード・モデル・自動承認を出す。選んだ場所の一覧を読む', async () => {
+  it('opencode を選ぶと、アカウント・モデル・effort・権限モード・worktree のチップと信頼の注記を外し、モード・モデル・自動承認を出す。選んだ場所の一覧を読む', async () => {
     const { asked } = collect({ projectId: 'p1', opencode: ready(), accounts: null });
     await toOpencode();
     expect(names()).toEqual(['エージェント、opencode', 'プロジェクト', 'モード、build', 'モデル', '自動承認、オフ', '設定を追加']);
@@ -1229,7 +1229,7 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
     start();
     expect(params()).toEqual([{ projectId: 'p1', agent: 'opencode', mode: 'build', autoApprove: false, prepKey: expect.any(String) }]);
   });
-  it('一覧が届く前は、モードを載せない（opencode の既定に任せる）。届かなければ札の下で言う', async () => {
+  it('一覧が届く前は、モードを載せない（opencode の既定に任せる）。届かなければチップの下で言う', async () => {
     const view = collect({ projectId: 'p1', opencode: { options: { dir: '/w/alpha', status: 'loading', data: null } } });
     await toOpencode();
     expect(screen.getByText('opencode から一覧を取得しています…')).toBeInTheDocument();
@@ -1252,7 +1252,7 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
     start();
     expect(params()[0]).toMatchObject({ agent: 'opencode', model: 'opencode/glm-5.3-flash-free' });
   });
-  it('前回のモデルが一覧から消えていたら、デフォルトに戻して起動する（戻したことは札が持つ）', () => {
+  it('前回のモデルが一覧から消えていたら、デフォルトに戻して起動する（戻したことはチップが持つ）', () => {
     const { params } = collect({ projectId: 'p1', opencode: ready(), prefs: { p1: { agent: 'opencode', opencodeModel: 'opencode/gone-free' } } });
     expect(chip('モデル')).toHaveTextContent('デフォルト');
     expect(chip('モデル')).toHaveAttribute('data-reset', 'true');
@@ -1261,7 +1261,7 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
   });
   const RESET_NOTE = '前回の opencode/gone-free は一覧にないため、デフォルトに戻しました。';
   const resetNote = () => screen.queryByText(RESET_NOTE)?.closest<HTMLElement>('.oc-model-note') ?? null;
-  it('前回のモデルが一覧から消えていたら、札の列の下に 1 行の注記で言う（試作の M1）', () => {
+  it('前回のモデルが一覧から消えていたら、チップの列の下に 1 行の注記で言う（試作の M1）', () => {
     collect({ projectId: 'p1', opencode: ready(), prefs: { p1: { agent: 'opencode', opencodeModel: 'opencode/gone-free' } } });
     const note = resetNote()!;
     expect(note).not.toBeNull();
@@ -1325,13 +1325,13 @@ describe('NewSessionDialog のエージェント（opencode、ベータ）', () 
     start();
     expect(params()).toEqual([{ projectId: 'p1', effort: 'high' }]);
   });
-  it('札に触れる前にプロジェクトを選び直すと、そのプロジェクトの前回のエージェントにする', () => {
+  it('チップに触れる前にプロジェクトを選び直すと、そのプロジェクトの前回のエージェントにする', () => {
     collect({ projectId: 'p1', opencode: ready(), prefs: { p2: { agent: 'opencode' } } });
     expect(names()[0]).toBe('エージェント、Claude Code');
     pick('プロジェクト', 'beta');
     expect(names()[0]).toBe('エージェント、opencode');
   });
-  it('opencode から Claude Code に戻すと、Claude の札と信頼の注記が戻る', async () => {
+  it('opencode から Claude Code に戻すと、Claude のチップと信頼の注記が戻る', async () => {
     collect({ projectId: 'p1', opencode: ready(), prefs: { p1: { agent: 'opencode' } } });
     fireEvent.click(chip('エージェント、opencode'));
     await act(async () => { fireEvent.click(screen.getByRole('option', { name: 'Claude Code' })); });
@@ -1416,7 +1416,7 @@ describe('NewSessionDialog の起動前の準備（opencode のローカルの�
   });
 
   const unloadAsk: LaunchPrepView['ask'] = { title: 'gemma-4-26b をアンロードしてロードしますか？', body: 'LM Studio で手動ロードされた gemma-4-26b が残っています。', hint: null, choices: [{ id: 'unload', label: 'アンロードしてロード', choice: { unload: ['i1'] }, primary: true }, { id: 'skip', label: 'そのまま開始', choice: { skip: true }, primary: false }] };
-  it('問いが来たら、ダイアログの中に札を出す（見出し、本文、答えのボタン）', () => {
+  it('問いが来たら、ダイアログの中にカードを出す（見出し、本文、答えのボタン）', () => {
     mount({ prep: prepView({ phase: 'asking', ask: unloadAsk }) });
     const card = screen.getByRole('group', { name: 'gemma-4-26b をアンロードしてロードしますか？' });
     expect(within(card).getByText(/手動ロードされた gemma-4-26b/)).toBeInTheDocument();
@@ -1437,12 +1437,12 @@ describe('NewSessionDialog の起動前の準備（opencode のローカルの�
     expect(a!.params.prepKey).not.toBe(b!.params.prepKey);
     expect(a!.params.prepKey).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
   });
-  it('送信中は問いの札を出さない', () => {
+  it('送信中は問いのカードを出さない', () => {
     mount({ submitting: true, prep: prepView({ phase: 'asking', ask: unloadAsk }) });
     expect(screen.queryByRole('group', { name: unloadAsk!.title })).toBeNull();
   });
 
-  it('失敗したら、箱を閉じ、ダイアログの中に失敗の札（見出しと理由）を出す。同じ理由の赤い 1 行は重ねない', () => {
+  it('失敗したら、箱を閉じ、ダイアログの中に失敗のカード（見出しと理由）を出す。同じ理由の赤い 1 行は重ねない', () => {
     mount({ error: 'LM Studio が「メモリが足りません」と返しました。', prep: prepView({ phase: 'failed', failure: 'LM Studio が「メモリが足りません」と返しました。' }) });
     const card = screen.getByRole('alert');
     expect(within(card).getByText('モデルのロードに失敗しました')).toBeInTheDocument();
@@ -1489,7 +1489,7 @@ describe('NewSessionDialog の起動前の準備（opencode のローカルの�
       await act(async () => { out.resolve(); await Promise.resolve(); await Promise.resolve(); });
       expect(box()).toBeNull();
     });
-    it('問いの札と失敗の札も、伸びて入る', () => {
+    it('問いのカードと失敗のカードも、伸びて入る', () => {
       const { rerender } = mount({ prep: null });
       rerender({ prep: prepView({ phase: 'asking', ask: unloadAsk }) });
       const ask = screen.getByRole('group', { name: unloadAsk!.title });
@@ -1529,12 +1529,12 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     await screen.findByRole('button', { name: 'エージェント、Codex' });
   };
 
-  it('設定で有効にしていなければ、Codex は札の一覧に出ない（opencode だけ有効なら Claude Code と opencode）', () => {
+  it('設定で有効にしていなければ、Codex はチップの一覧に出ない（opencode だけ有効なら Claude Code と opencode）', () => {
     collect({ projectId: 'p1', opencode: { options: null } });
     fireEvent.click(chip('エージェント、Claude Code'));
     expect(within(screen.getByRole('listbox', { name: 'エージェント' })).getAllByRole('option').map((o) => o.textContent?.replace(/ベータ.*/, ''))).toEqual(['Claude Code', 'opencode']);
   });
-  it('有効にしても、Codex を選ぶまでは一覧を読まず、札も今のまま', () => {
+  it('有効にしても、Codex を選ぶまでは一覧を読まず、チップも今のまま', () => {
     const { asked } = collect({ projectId: 'p1', codex: { options: null } });
     expect(names()).toEqual(['エージェント、Claude Code', 'プロジェクト', 'モデル、デフォルト', 'effort レベル、デフォルト', '権限モード、デフォルト', 'worktree、なし', '設定を追加']);
     expect(asked()).toBe(0);
@@ -1544,7 +1544,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     fireEvent.click(chip('エージェント、Claude Code'));
     expect(within(screen.getByRole('listbox', { name: 'エージェント' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Claude Code', 'Codexベータcodex 0.164.0 · 検証済み', 'opencodeベータ']);
   });
-  it('エージェントの札と一覧の Codex の行に、Codex の絵（svg）が出る', async () => {
+  it('エージェントのチップと一覧の Codex の行に、Codex の絵（svg）が出る', async () => {
     collect({ projectId: 'p1', codex: ready() });
     fireEvent.click(chip('エージェント、Claude Code'));
     const row = within(screen.getByRole('listbox', { name: 'エージェント' })).getByRole('option', { name: /Codex/ });
@@ -1552,7 +1552,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     await act(async () => { fireEvent.click(row); });
     expect((await screen.findByRole('button', { name: 'エージェント、Codex' })).querySelector('.agent-icon[data-agent="codex"] svg path')).not.toBeNull();
   });
-  it('Codex を選ぶと、アカウント・モデル（自由入力）・effort・権限モード・worktree の札と信頼の注記を外し、モデル・推論・権限の 3 枚を出す。一覧を読む', async () => {
+  it('Codex を選ぶと、アカウント・モデル（自由入力）・effort・権限モード・worktree のチップと信頼の注記を外し、モデル・推論・権限の 3 枚を出す。一覧を読む', async () => {
     const { asked } = collect({ projectId: 'p1', codex: ready(), accounts: null });
     await toCodex();
     expect(names()).toEqual(['エージェント、Codex', 'プロジェクト', 'モデル、デフォルト', '推論、medium', '権限、自動', '設定を追加']);
@@ -1560,7 +1560,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     expect(screen.queryByText(/信頼の確認ダイアログ/)).toBeNull();
     expect(asked()).toBe(1);
   });
-  describe('アカウントの札（A8）', () => {
+  describe('アカウントのチップ（A8）', () => {
     const NOW = 0;
     const accountsOf = (store: ReturnType<typeof initialStore>, pick: (a: AccountView[]) => AccountView[] = (a) => a) => {
       const list = pick(presentCodexAccounts(store, NOW));
@@ -1571,7 +1571,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     const hasChip = () => names().some((n) => n?.startsWith('アカウント'));
     const row = (name: string) => within(screen.getByRole('listbox', { name: 'アカウント' })).getByRole('option', { name: new RegExp(name) });
 
-    it('Codex を選ぶと Codex のアカウントの札になり、初期値はいまのアカウントで、起動に account を載せる', async () => {
+    it('Codex を選ぶと Codex のアカウントのチップになり、初期値はいまのアカウントで、起動に account を載せる', async () => {
       const { params } = collect({ projectId: 'p1', codex: ready(), accounts: both(), codexAccounts: cxSet() });
       expect(chip('アカウント、会社')).toBeInTheDocument();
       await toCodex();
@@ -1579,7 +1579,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
       start();
       expect(params()[0]).toMatchObject({ agent: 'codex', account: 'primary' });
     });
-    it('選ぶと札と params が替わり、Claude で選んだアカウントは Codex に持ち込まない', async () => {
+    it('選ぶとチップと params が替わり、Claude で選んだアカウントは Codex に持ち込まない', async () => {
       const { params } = collect({ projectId: 'p1', codex: ready(), accounts: both(), codexAccounts: cxSet() });
       fireEvent.click(chip('アカウント、会社'));
       fireEvent.click(row('大学'));
@@ -1591,7 +1591,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
       start();
       expect(params()[0]).toMatchObject({ agent: 'codex', account: 'cw' });
     });
-    it('Codex のアカウントが 1 件以下なら札を出さず、account も載せない', async () => {
+    it('Codex のアカウントが 1 件以下ならチップを出さず、account も載せない', async () => {
       const { params } = collect({ projectId: 'p1', codex: ready(), accounts: both(), codexAccounts: null });
       await toCodex();
       expect(hasChip()).toBe(false);
@@ -1606,7 +1606,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
       expect(row('会社用')).toHaveTextContent('未ログイン');
       expect(row('承認待ち')).toHaveAttribute('aria-disabled', 'true');
     });
-    it('選んでいた札が選べなくなったら、いまのアカウントへ戻る', async () => {
+    it('選んでいたチップが選べなくなったら、いまのアカウントへ戻る', async () => {
       const { params, rerender } = collect({ projectId: 'p1', codex: ready(), accounts: both(), codexAccounts: cxSet() });
       await toCodex();
       fireEvent.click(chip('アカウント、個人'));
@@ -1616,7 +1616,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
       start();
       expect(params()[0]).toMatchObject({ account: 'primary' });
     });
-    it('opencode ではアカウントの札を出さない', async () => {
+    it('opencode ではアカウントのチップを出さない', async () => {
       collect({ projectId: 'p1', opencode: { options: null }, accounts: both(), codexAccounts: cxSet() });
       fireEvent.click(chip('エージェント、Claude Code'));
       await act(async () => { fireEvent.click(screen.getByRole('option', { name: /opencode/ })); });
@@ -1624,7 +1624,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
       expect(hasChip()).toBe(false);
     });
   });
-  it('モデルはデフォルトと一覧のモデルで、選ぶと札に出て、起動に載る。推論は既定の medium を載せる', async () => {
+  it('モデルはデフォルトと一覧のモデルで、選ぶとチップに出て、起動に載る。推論は既定の medium を載せる', async () => {
     const { params } = collect({ projectId: 'p1', codex: ready() });
     await toCodex();
     fireEvent.click(chip('モデル、デフォルト'));
@@ -1663,7 +1663,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     start();
     expect(params()[0]).toMatchObject({ effort: 'ultra' });
   });
-  it('権限は 1 枚の札で、読み取りのみ・自動・フルアクセスの 3 段を説明つきで並べる。既定は自動', async () => {
+  it('権限は 1 つのチップで、読み取りのみ・自動・フルアクセスの 3 段を説明つきで並べる。既定は自動', async () => {
     collect({ projectId: 'p1', codex: ready() });
     await toCodex();
     fireEvent.click(chip('権限、自動'));
@@ -1678,7 +1678,7 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     start();
     expect(params().at(-1)).toMatchObject({ permissionMode: 'read-only' });
   });
-  it('フルアクセスは札を赤い枠にして、下に注意を出す。選び直すと注意は消える', async () => {
+  it('フルアクセスはチップを赤い枠にして、下に注意を出す。選び直すと注意は消える', async () => {
     const { params } = collect({ projectId: 'p1', codex: ready() });
     await toCodex();
     expect(screen.queryByText('確認なしでコマンドを実行します。信頼できるディレクトリでだけ使ってください。')).toBeNull();
@@ -1714,11 +1714,11 @@ describe('NewSessionDialog のエージェント（Codex、ベータ）', () => 
     collect({ projectId: 'p2', codex: ready(), prefs: { p1: { agent: 'codex' } } });
     expect(screen.getAllByRole('button', { name: 'エージェント、Claude Code' }).length).toBeGreaterThan(0);
   });
-  it('一覧が届かなければ、札の下で言う', () => {
+  it('一覧が届かなければ、チップの下で言う', () => {
     collect({ projectId: 'p1', codex: { options: { status: 'failed', data: null } }, prefs: { p1: { agent: 'codex' } } });
     expect(screen.getByText('codex から一覧を取得できませんでした。')).toBeInTheDocument();
   });
-  it('Codex から Claude Code に戻すと、Claude の札と信頼の注記が戻る', async () => {
+  it('Codex から Claude Code に戻すと、Claude のチップと信頼の注記が戻る', async () => {
     collect({ projectId: 'p1', codex: ready(), prefs: { p1: { agent: 'codex' } } });
     fireEvent.click(chip('エージェント、Codex'));
     await act(async () => { fireEvent.click(screen.getByRole('option', { name: /Claude Code/ })); });

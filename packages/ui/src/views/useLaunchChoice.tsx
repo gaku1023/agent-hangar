@@ -30,11 +30,11 @@ const NEW_DIR = ':new';
 const DIR = ':dir:';
 const isDir = (v: string) => v.startsWith(DIR);
 
-/** 札で決める値（名前を除く）。追加ディレクトリは欄のまま 1 行 1 つの文字で持つ。 */
+/** チップで決める値（名前を除く）。追加ディレクトリは欄のまま 1 行 1 つの文字で持つ。 */
 type Options = { model: string; effort: string; permissionMode: string; worktree: string; addDirs: string };
-/** 既定の札の値。モデルは設定の既定のモデル（空は Claude Code の既定）。 */
+/** 既定のチップの値。モデルは設定の既定のモデル（空は Claude Code の既定）。 */
 const defaultOptions = (model: string): Options => ({ model, effort: '', permissionMode: '', worktree: '', addDirs: '' });
-/** 前回値から札の値を作る。前回値にモデルが無ければ、設定の既定のモデルを入れる（前回値が先）。 */
+/** 前回値からチップの値を作る。前回値にモデルが無ければ、設定の既定のモデルを入れる（前回値が先）。 */
 const optionsOf = (p: LaunchPrefs | undefined, defaultModel: string): Options => ({ model: p?.model ?? defaultModel, effort: p?.effort ?? '', permissionMode: p?.permissionMode ?? '', worktree: p?.worktree ?? '', addDirs: p?.addDirs?.join('\n') ?? '' });
 const dirsOf = (text: string): string[] => text.split('\n').map((d) => d.trim()).filter(Boolean);
 const sameOptions = (a: Options, b: Options): boolean => a.model.trim() === b.model.trim() && a.effort === b.effort && a.permissionMode === b.permissionMode && a.worktree.trim() === b.worktree.trim() && dirsOf(a.addDirs).join('\n') === dirsOf(b.addDirs).join('\n');
@@ -48,20 +48,20 @@ export type ScheduleNewTarget = Extract<ScheduleTarget, { kind: 'new' }>;
 
 /**
  * 予定の保存のための値の取り方。
- * target を渡すと、その値を札の初めの値にする（作るときは null）。
- * 札は、利用者が決めた値だけを target に載せる（モードと Codex の推論と権限、opencode の自動承認は、決めていなければ載せない）。
+ * target を渡すと、その値をチップの初めの値にする（作るときは null）。
+ * チップは、利用者が決めた値だけを target に載せる（モードと Codex の推論と権限、opencode の自動承認は、決めていなければ載せない）。
  * 古い形の予定を開いて何も触らずに保存しても、値が増えない。
  */
 export type LaunchScheduleOpts = { target: ScheduleNewTarget | null };
 
 export type LaunchChoiceOpts = {
-  /** 札の中身。起動のダイアログは自分の props をそのまま渡す。予定は prefs を空にして、前回値を持ち込まない。 */
+  /** チップの中身。起動のダイアログは自分の props をそのまま渡す。予定は prefs を空にして、前回値を持ち込まない。 */
   data: LaunchChoiceData;
   /** 起動のダイアログが開いたときの選択。 */
   projectId?: string | null;
   scratch?: boolean;
   dir?: string | null;
-  /** worktree の札に新しい名前を入れて開く。 */
+  /** worktree のチップに新しい名前を入れて開く。 */
   freshWorktree?: boolean;
   /** 開く経路が決めたエージェント。 */
   agent?: 'opencode';
@@ -79,14 +79,14 @@ export type LaunchChoiceOpts = {
   onChoose?: () => void;
   /**
    * 選んだ別の PC（案 1C）。渡すと、その PC で使えないプロジェクト、アカウント、エージェントを末尾に集めて薄くし、選べなくする。
-   * 新しいフォルダと未登録のフォルダは選べず、worktree と追加ディレクトリの札は出さない（別の PC の起動には渡せない）。この PC の起動のときは省く。
+   * 新しいフォルダと未登録のフォルダは選べず、worktree と追加ディレクトリのチップは出さない（別の PC の起動には渡せない）。この PC の起動のときは省く。
    */
   peer?: PeerDeviceDto | null;
 };
 
 export type LaunchBuilt = { params: LaunchParams; place?: ProjectPlace };
 
-/** 札の値から予定の target を作る。登録が要るフォルダ（place）のときは、projectId は登録の後に差し替えるので空にする。 */
+/** チップの値から予定の target を作る。登録が要るフォルダ（place）のときは、projectId は登録の後に差し替えるので空にする。 */
 export function scheduleTargetOf(params: LaunchParams): ScheduleNewTarget {
   const { prompt: _prompt, prepKey: _prepKey, prepChoice: _prepChoice, projectId, scratch, agent, ...rest } = params;
   return {
@@ -98,9 +98,9 @@ export function scheduleTargetOf(params: LaunchParams): ScheduleNewTarget {
 }
 
 /**
- * 起動の札の組み立て。新しいセッションのダイアログと予定のフォームが同じものを使う。
- * プロジェクトの札（検索、まとまり、クイックセッション、未登録のフォルダ、新しいフォルダ、Finder）、エージェント、アカウント（2 件以上のときだけ）、
- * Claude Code、Codex、opencode の各札と、選んだフォルダの 1 行の説明までを持つ。
+ * 起動のチップの組み立て。新しいセッションのダイアログと予定のフォームが同じものを使う。
+ * プロジェクトのチップ（検索、まとまり、クイックセッション、未登録のフォルダ、新しいフォルダ、Finder）、エージェント、アカウント（2 件以上のときだけ）、
+ * Claude Code、Codex、opencode の各チップと、選んだフォルダの 1 行の説明までを持つ。
  * 値はすべてここの状態で、build が選んだ値から起動の params と、登録が要るフォルダの place を作る。
  * 初期プロンプト、添付、下書き、起動前の準備は呼び手のものである。
  */
@@ -143,7 +143,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const link = !enclosing && inspected && !inspected.registered ? inspected.link : null;
   const linking = link !== null && linkNewAt !== dirPath ? link : null;
   const linkWho = link ? (link.deviceName ? t('newSession.dir.linkWho', { device: link.deviceName, name: link.name }) : link.name) : '';
-  // 札の値の前回値を引く鍵。包むプロジェクトで始めるときは、そのプロジェクトの前回値を使う。
+  // チップの値の前回値を引く鍵。包むプロジェクトで始めるときは、そのプロジェクトの前回値を使う。
   const prefKey = nested ? nested.projectId : choice;
   // 作成場所が空で、新しいフォルダを作る場所をまだ選んでいなければ起動できない。
   // 選んだフォルダの事前の問い合わせを待つ間も起動できない（包むプロジェクトで起こすか、登録するかが決まらないため）。
@@ -161,9 +161,9 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   // @ の候補はプロジェクトのフォルダを探すので、クイックセッションとパスの無いプロジェクトでは渡さない。/ の候補は自分のスキルだけになる。
   const assistProject = scratch || !choice ? null : data.projects.find((p) => p.id === prefKey)?.path ? prefKey : null;
   const [name, setName] = useState(initial?.name ?? o.name ?? '');
-  // 札の値の初期値は、選んだプロジェクトの前回値にする（D1）。
-  // 利用者が札に触れる前にプロジェクトを選び直したら、そのプロジェクトの前回値に入れ替える。触れた後は、自分で選んだ値を残す。
-  // 同じファイルの編集の警告から開いたときは、worktree の札に新しい名前を入れておく。前の worktree の中で起動しないよう、開くたびに名前を替える。
+  // チップの値の初期値は、選んだプロジェクトの前回値にする（D1）。
+  // 利用者がチップに触れる前にプロジェクトを選び直したら、そのプロジェクトの前回値に入れ替える。触れた後は、自分で選んだ値を残す。
+  // 同じファイルの編集の警告から開いたときは、worktree のチップに新しい名前を入れておく。前の worktree の中で起動しないよう、開くたびに名前を替える。
   // 前回値が無いときのモデルは、設定の既定のモデル（1d）。予定は既定のモデルを予定に固めず、空（既定）から始める。
   const defaultModel = scheduling ? '' : data.defaultModel ?? '';
   // 「同じ設定で新しいセッション…」で開いたときは、前回値でなく元の会話の値を入れ、触れた後と同じに扱う（プロジェクトを選び直しても残す）。worktree は名前が重なるので引き継がない。
@@ -205,7 +205,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   useEffect(() => {
     if (registeredId && data.projects.some((p) => p.id === registeredId)) choose(registeredId);
   }, [registeredId]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // 前回値を引く鍵が変わったら（包むプロジェクトの答えが届いた、「別のプロジェクトにする」を押した）、札に触れる前ならその前回値に入れ替える。
+  // 前回値を引く鍵が変わったら（包むプロジェクトの答えが届いた、「別のプロジェクトにする」を押した）、チップに触れる前ならその前回値に入れ替える。
   const lastPrefKey = useRef(choice);
   useEffect(() => {
     if (lastPrefKey.current === prefKey) return;
@@ -229,7 +229,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const cx = data.codex ?? null;
   // 一覧に並べるエージェントは、設定で有効にしたものだけ（Claude Code は常に）。前回のエージェントが無効になっていたら Claude Code で開く。
   const offered: AgentValue[] = [DEFAULT_AGENT_KIND, ...(cx ? (['codex'] as const) : []), ...(oc ? (['opencode'] as const) : [])];
-  // 開く経路が決めたエージェント（起動後の札の「別のモデルでやり直す」は opencode）。一覧に無ければ前回の値に任せる。
+  // 開く経路が決めたエージェント（起動後のチップの「別のモデルでやり直す」は opencode）。一覧に無ければ前回の値に任せる。
   const openAgent = initial?.agent ?? o.agent ?? seeded?.agent;
   const [pickedAgent, setPickedAgent] = useState<AgentValue | null>(openAgent && offered.includes(openAgent) ? openAgent : null);
   const remembered = data.prefs[prefKey]?.agent;
@@ -239,7 +239,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const codex = agent === 'codex';
   const forking = !!o.fork && agent === DEFAULT_AGENT_KIND;
   const caps = AGENT_UI_CAPS[agent];
-  // いまのエージェントのアカウントの組（opencode は無し）。2 件未満なら null で、札も params.account も出さない。
+  // いまのエージェントのアカウントの組（opencode は無し）。2 件未満なら null で、チップも params.account も出さない。
   const accountSet = !caps.accounts ? null : codex ? data.codexAccounts ?? null : data.accounts;
   const account = accountSet ? accountChoice(accountSet, codex ? pickedCxAccount : pickedAccount) : null;
   // 別の PC を選んだときのアカウント。この PC の id は相手に通じないので、名前で突き合わせる。
@@ -263,10 +263,10 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     || !(choice === SCRATCH || (pool.some((p) => p.id === choice) && peerProjectState(remote, choice) === 'ok'))
     || (peerRows !== null && peerRows.length > 0 && peerRows.find((r) => r.name === peerAccount)?.state !== 'ok')
   );
-  // 札の選んだ値が止めているとき（chipBlocked）は、起動のボタンを押せる形のまま止め、押すと原因の札（data-blocking）を揺らす。
+  // チップの選んだ値が止めているとき（chipBlocked）は、起動のボタンを押せる形のまま止め、押すと原因のチップ（data-blocking）を揺らす。
   const chipBlocked = peerUnusable || strayAway !== null;
   const blocked = blockedHere || chipBlocked;
-  // 既存の予定の編集では、アカウントの札に触れない限り、元の target の account をそのまま保つ（無ければ無いまま、一覧から消えた id も黙って替えない）。エージェントを替えたら、組が違うので札の値に従う。
+  // 既存の予定の編集では、アカウントのチップに触れない限り、元の target の account をそのまま保つ（無ければ無いまま、一覧から消えた id も黙って替えない）。エージェントを替えたら、組が違うのでチップの値に従う。
   const [accountTouched, setAccountTouched] = useState(false);
   const keepAccount = initial !== null && !accountTouched && caps.accounts && (initial.agent ?? DEFAULT_AGENT_KIND) === agent;
   const pickAccount = (v: string) => { setAccountTouched(true); (codex ? setPickedCxAccount : setPickedAccount)(v); };
@@ -279,7 +279,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const seededOc = seeded?.agent === 'opencode' ? seeded : null;
   const seededCx = seeded?.agent === 'codex' ? seeded : null;
   const [pickedMode, setPickedMode] = useState<string | null>((initial?.agent === 'opencode' ? initial.mode : undefined) ?? seededOc?.mode ?? null);
-  // 別の PC を選んでいれば、モードとモデルはその PC の一覧から出す（#698）。一覧を持たない古い版の PC では、モデルの札を出さず、モデルを指定しない。
+  // 別の PC を選んでいれば、モードとモデルはその PC の一覧から出す（#698）。一覧を持たない古い版の PC では、モデルのチップを出さず、モデルを指定しない。
   const peerOc = remote ? remote.opencode ?? null : null;
   const ocModelHidden = remote !== null && peerOc === null;
   const ocList = peerOc ? { ...peerOc, pricesAt: null, fetchedAt: 0 } : remote ? null : ocData;
@@ -313,7 +313,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const [resetNoteClosed, setResetNoteClosed] = useState(false);
   // 自動承認は毎回オフから始める（前回値に残さない）。予定は保存した値から始める。
   const [autoApprove, setAutoApprove] = useState(initial?.autoApprove === true);
-  // 切り替えの動き（M1）。消える札を薄れさせてから入れ替え、入れ替えた後の描画で残る札を滑らせ、新しい札を入れる。
+  // 切り替えの動き（M1）。消えるチップを薄れさせてから入れ替え、入れ替えた後の描画で残るチップを滑らせ、新しいチップを入れる。
   const chipsRef = useRef<HTMLDivElement>(null);
   const swap = useRef<{ snap: AgentSwapSnapshot; to: AgentValue } | null>(null);
   const switchAgent = async (to: AgentValue) => {
@@ -398,8 +398,8 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const placedOn = (p: { id: string }) => remote === null || peerProjectState(remote, p.id) === 'ok';
   const options: ListboxOption[] = [
     { value: SCRATCH, label: t('newSession.project.quick'), sub: t('newSession.project.quickSub'), subKind: 'prose', icon: 'scratch' },
-    // アーカイブは語に一致したときだけ、札付きで出す。presenter が後ろに並べてあるので、検索の結果でもほかのプロジェクトの後に来る。
-    // 別の PC を選んでいるときは、その PC に置き場の無いプロジェクトを末尾へ集めて選べなくする（理由は札の 1 語）。
+    // アーカイブは語に一致したときだけ、ラベル付きで出す。presenter が後ろに並べてあるので、検索の結果でもほかのプロジェクトの後に来る。
+    // 別の PC を選んでいるときは、その PC に置き場の無いプロジェクトを末尾へ集めて選べなくする（理由はラベルの 1 語）。
     // 別の PC を選んでいる間のパスは、その PC の置き場（古いサーバは返さないので、この PC のパス）。
     ...[...pool.filter(placedOn), ...pool.filter((p) => !placedOn(p))].map((p) => ({ value: p.id, label: p.name, sub: remote?.paths?.[p.id] ?? p.path ?? undefined, meta: p.lastActivity || undefined, status: p.status, ...(placedOn(p) ? {} : { disabled: true, tag: t('newSession.peer.noFolder') }), ...(p.status === 'archived' && placedOn(p) ? { tag: STATUS_LABEL.archived, searchOnly: true } : {}) })),
     // 登録していないフォルダは、別の PC には頼めない。選んだまま PC を替えたときに見えるよう、選べない行として残す。
@@ -429,7 +429,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
   const groups = [{ title: t('newSession.project.groupQuick'), values: [SCRATCH] }, { title: t('newSession.project.groupRecent'), values: recentIds.filter((id) => placedOn({ id }) && pool.some((p) => p.id === id)) }, { title: t('newSession.project.groupAll'), values: pool.filter((p) => !recent.has(p.id) && p.status !== 'archived' && placedOn(p)).map((p) => p.id) }];
   const chosen = options.find((o2) => o2.value === choice);
 
-  // 前回値のままなら、札の下に「前回と同じ」と出どころを言い、「既定に戻す」を添える（D1）。
+  // 前回値のままなら、チップの下に「前回と同じ」と出どころを言い、「既定に戻す」を添える（D1）。
   const prev = data.prefs[prefKey];
   const sameAsPrev = caps.recallLine && !!prev && hasNonDefault(detail) && sameOptions(detail, optionsOf(prev, defaultModel));
   const bypass = caps.permissionMode && permissionMode === PERMISSION_BYPASS;
@@ -445,7 +445,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     <Listbox id="new-session-project" label={t('newSession.project.label')} value={choice || null} options={options} groups={groups} onChange={choose} actions={actions} onAction={onAction}
       searchPlaceholder={t('newSession.project.search')} minWidth={360} align="start" faceClassName="set-chip" faceProps={{ 'data-tone': nested || linking ? 'linked' : 'default', ...(chosen?.disabled ? { 'data-blocking': 'true' } : {}) }}
       renderFace={(sel) => (
-        // 包むプロジェクトで始めるときは、札をそのプロジェクトにして下のフォルダを添える。結び付けるときは、結び付く先の名前にして「ほかの PC」を添える。
+        // 包むプロジェクトで始めるときは、チップをそのプロジェクトにして下のフォルダを添える。結び付けるときは、結び付く先の名前にして「ほかの PC」を添える。
         nested ? <><Icon name="folder" /><span className="set-chip-value">{nested.name}</span><small className="set-chip-sub">{nested.relative}</small><Icon name="chevronDown" /></>
           : linking ? <><Icon name="folder" /><span className="set-chip-value">{linking.name}</span>{linking.deviceName && <span className="listbox-tag">{t('newSession.project.otherPc')}</span>}<Icon name="chevronDown" /></>
             : <><Icon name={sel?.icon ?? 'folder'} /><span className="set-chip-value">{sel?.label ?? ''}</span>{sel?.disabled && sel.tag && <span className="listbox-tag">{sel.tag}</span>}<Icon name="chevronDown" /></>
@@ -474,7 +474,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
       } : undefined}
       lead={projectChip}
       account={peerRows
-        // 別の PC のアカウントは名前で選ぶ。選べないもの（相手に無い、ログアウト中）は末尾に集め、札の 1 語で理由を言う。2 件以上あるときだけ出す。
+        // 別の PC のアカウントは名前で選ぶ。選べないもの（相手に無い、ログアウト中）は末尾に集め、ラベルの 1 語で理由を言う。2 件以上あるときだけ出す。
         ? peerRows.length >= 2 ? { value: peerAccount ?? '', options: peerRows.map((r) => ({ value: r.name, label: r.name, ...(r.localId !== null && accountSet?.list.find((a) => a.id === r.localId)?.color ? { color: accountSet.list.find((a) => a.id === r.localId)!.color } : {}), ...(r.state === 'ok' ? {} : { disabled: true, tag: t(r.state === 'missing' ? 'newSession.peer.noAccount' : 'newSession.peer.loggedOut') }) })), onChange: setPickedPeerAccount } : undefined
         : accountSet && account !== null ? { value: account, options: accountOptions(t, accountSet), onChange: pickAccount } : undefined}
       values={{ model, effort, permissionMode, worktree, addDirs, name }}
@@ -485,7 +485,7 @@ export function useLaunchChoice(o: LaunchChoiceOpts) {
     />
   );
 
-  /** 札の下の注意と、選んだフォルダの 1 行の説明。 */
+  /** チップの下の注意と、選んだフォルダの 1 行の説明。 */
   const notes = (
     <>
       <CodexFullAccessNote open={codex && cxPermission === 'full-access'} />

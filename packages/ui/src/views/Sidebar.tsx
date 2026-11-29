@@ -44,7 +44,7 @@ function NavCount(props: { n: number; waiting?: number; unread?: number }) {
 
 /**
  * 予定の下の「統括」の行。押すと統括の柱を開閉する（右下の丸と同じ動き）。
- * 右に統括の状態の丸（色は柱の丸と同じ tone）と、判断待ちと未読の数の札。畳んだ帯ではアイコンだけになる（base.css）。
+ * 右に統括の状態の丸（色は柱の丸と同じ tone）と、判断待ちと未読の数のバッジ。畳んだ帯ではアイコンだけになる（base.css）。
  */
 function OrchestratorNavRow(props: { orch: OrchestratorNavProps }) {
   const { orch } = props;

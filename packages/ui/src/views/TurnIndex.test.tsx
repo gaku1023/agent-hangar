@@ -162,7 +162,7 @@ describe('TurnIndex', () => {
     scrollList(300);
     expect(queryByRole('button', { name: '最新へ移動' })).toBeNull();
   });
-  it('末尾にいる間に一覧が低くなっても（上の札が伸びた）、末尾に留め、「最新へ移動」を出さない', () => {
+  it('末尾にいる間に一覧が低くなっても（上のカードが伸びた）、末尾に留め、「最新へ移動」を出さない', () => {
     const observers: Array<() => void> = [];
     vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} disconnect() {} });
     try {

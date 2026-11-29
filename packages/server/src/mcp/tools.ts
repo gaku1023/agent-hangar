@@ -76,7 +76,7 @@ export type ToolDeps = {
   projectAccess?: Omit<ProjectToolDeps, 'language'>;
   /** 統括の許可の道具の芯（orchestrator/asks.ts）。無ければ createMcpApp が askLocal から作る。統括の URL 以外からは使わない。 */
   orchestratorAsks?: OrchestratorAsks;
-  /** この PC の Claude Code の会話の札に答える口（peer/chat/host.ts の local）。無ければ統括はどの札にも答えられない（answerable: false）。 */
+  /** この PC の Claude Code の会話の質問に答える口（peer/chat/host.ts の local）。無ければ統括はどの確認にも答えられない（answerable: false）。 */
   askLocal?: Pick<PeerChatLocal, 'currentAsk' | 'answer'>;
   /** 許可の方針の保存（orchestratorTools.ts の permissionPolicySaver）。無ければ set_permission_policy は知らない道具として断る。 */
   savePermissionPolicy?: (p: PermissionPolicy) => void;
@@ -441,7 +441,7 @@ export const LAUNCH_WAIT_MS = 15_000;
  * 起動（runs.start か resumeWith）を待って結果を返す。
  * 上限を越えても終わらず、起動前の準備（接続先の準備のコマンド、LM Studio のモデル）が走っていれば、待たずに preparing で返す（#545）。
  * 準備は数分から 20 分かかり、そのまま待つと MCP の呼び出しが時間切れになって、結果も失敗の理由も呼んだ側に届かないためである。
- * 準備の進みは画面の札が鍵（prepKey）で拾い、返した後の失敗は reportLateFailure が起動元の会話の知らせにする。
+ * 準備の進みは画面が鍵（prepKey）で拾い、返した後の失敗は reportLateFailure が起動元の会話の知らせにする。
  * 準備が走っていなければ（Claude Code、Codex、準備の前後の段）、1 秒ごとに見直しながら起動を待つ。
  */
 function awaitLaunch(deps: ToolDeps, ctx: ToolContext, launch: Promise<LaunchResult>, o: { key: string | undefined; sessionId: () => string | null; name: string; announce?: (sessionId: string) => string; done: (r: LaunchResult) => Record<string, unknown>; detached: (sessionId: string) => void }): Promise<Record<string, unknown>> {

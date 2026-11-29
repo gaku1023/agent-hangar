@@ -25,13 +25,13 @@ export type PeerChatRunnerDeps = {
   /** ms 後に fn を呼ぶ。戻りは取り消し（省けば setTimeout）。worker-outdated の開き直しに使う。 */
   after?: (ms: number, fn: () => void) => () => void;
   /**
-   * 札に答えを送った。相手の返事を待たずに、手元で待ちを外す（store/peerAnswer.ts）。live は許可なら busy、拒否なら waiting。
+   * 確認に答えを送った。相手の返事を待たずに、手元で待ちを外す（store/peerAnswer.ts）。live は許可なら busy、拒否なら waiting。
    * 省けば何もしない（試験）。
    */
   hold?: (sessionId: string, askId: string, live: 'busy' | 'waiting') => void;
   /** 手元の見え方を解いて、相手の最新の状態に戻す。答えが届いた確かめが無いまま持っていたら true（届いた、または相手の更新で捨てられていたら false）。 */
   release?: (sessionId: string, askId: string) => boolean;
-  /** 答えが届かなかった（断られた、時間切れ）。画面の下の知らせを出す。kind は札の種類。 */
+  /** 答えが届かなかった（断られた、時間切れ）。画面の下の知らせを出す。kind は確認の種類。 */
   failed?: (sessionId: string, reason: PeerChatReason | 'answer-timeout') => void;
   /** この PC からの答えが元の PC に通った。前に断られた知らせ（failed）を画面から外すのに使う。 */
   delivered?: (sessionId: string) => void;
@@ -45,7 +45,7 @@ function pickedLabel(s: PeerChatSlice, body: Extract<PeerChatOpIn, { t: 'answer'
   return (ask?.options ?? []).filter((o) => body.keys.includes(o.key)).map((o) => o.label).join('、');
 }
 
-/** 答えが届かなかった札を、また押せる形に戻す。 */
+/** 答えが届かなかった確認を、また押せる形に戻す。 */
 const unpick = (s: PeerChatSlice, askId: string): PeerChatSlice => {
   const { [askId]: _, ...picked } = s.picked;
   return { ...s, answering: s.answering.filter((a) => a !== askId), picked };
@@ -58,7 +58,7 @@ const JUMP_ROUNDS_MAX = 8;
 export const PEER_ANSWER_TIMEOUT_MS = 30_000;
 
 /**
- * 答えたあとの会話の見え方。許可の札で No を選び、文を添えなかったときだけ入力待ち（Claude Code は止まって入力を待つ）。
+ * 答えたあとの会話の見え方。許可の確認で No を選び、文を添えなかったときだけ入力待ち（Claude Code は止まって入力を待つ）。
  * 許可、質問への答え、文を添えた No は、Claude が続けるので実行中にする。
  */
 function liveAfterAnswer(item: PeerChatItem | undefined, body: Extract<PeerChatOpIn, { t: 'answer' }>): 'busy' | 'waiting' {
@@ -97,7 +97,7 @@ export type PeerChatRunner = {
  * 画面を開いたら GET で見張りを始め、動き出したら WebSocket で peerChat.watch を送る。
  * 同じ会話を複数の画面で開いたときは、状態を 1 つ共有し、見ている人を画面ごとに持つ。閉じた画面の分だけ外し、最後の人が閉じたら捨てる。
  * 更新は WebSocket の peerChat.update が運ぶので、Store の反映は store.ts の applyEvent が行う。
- * ここは、最初の答えと、操作の答え（文を入力欄へ戻す、断りの一言、札の再び押せる状態）だけを書く。
+ * ここは、最初の答えと、操作の答え（文を入力欄へ戻す、断りの一言、確認の再び押せる状態）だけを書く。
  */
 export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
   let paused = false;
@@ -253,7 +253,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
     deps.set(rest);
   }
 
-  /** 答えの見え方の時間切れ（会話と札ごと）。同じ札へ送り直したら前の分は取り消す。 */
+  /** 答えの見え方の時間切れ（会話と確認ごと）。同じ確認へ送り直したら前の分は取り消す。 */
   const answerTimers = new Map<string, () => void>();
 
   /** 答えを送る前に、手元で待ちを外し、時間切れを数え始める。 */
@@ -271,7 +271,7 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
     }));
   }
 
-  /** 答えが断られた。見え方を解いて、画面の下に知らせる（札の近くの理由と、また押せる状態は下の書き込みが戻す）。 */
+  /** 答えが断られた。見え方を解いて、画面の下に知らせる（確認の近くの理由と、また押せる状態は下の書き込みが戻す）。 */
   function answerFailed(sessionId: string, askId: string, reason: PeerChatReason): void {
     const key = `${sessionId}\n${askId}`;
     answerTimers.get(key)?.();
@@ -300,14 +300,14 @@ export function createPeerChatRunner(deps: PeerChatRunnerDeps): PeerChatRunner {
     if (!slice(sessionId)) return;
     if (!r.ok) {
       write(sessionId, (s) => {
-        // 設定で受け付けない PC には、このあとも送れない。入力欄と札を閉じ、会話は読めるままにする。
+        // 設定で受け付けない PC には、このあとも送れない。入力欄と確認を閉じ、会話は読めるままにする。
         const locked = r.reason === 'refused-by-setting' || s.locked;
         let done: PeerChatSlice = { ...s, sending: false, locked };
-        // 断られた答えの札は、また押せるようにする。
+        // 断られた答えの確認は、また押せるようにする。
         if (body.t === 'answer') done = unpick(done, body.askId);
         if (body.t === 'rush') done = { ...done, rushing: done.rushing.filter((q) => q !== body.queueId) };
         // 取り消しが間に合わなかった（もう渡した、または預かりに無い）ときは、渡せなかったとは言わない。
-        // 中断して渡すの ask-mismatch は、元の PC に札が出ていて Escape を打たなかったこと（host.ts の rush）。
+        // 中断して渡すの ask-mismatch は、元の PC に確認が出ていて Escape を打たなかったこと（host.ts の rush）。
         const shown = body.t === 'cancel' && r.reason === 'queue-expired' ? 'cancel-late' : body.t === 'rush' && r.reason === 'ask-mismatch' ? 'rush-ask-open' : r.reason;
         if (!(r.reason === 'refused-by-setting')) done = showNotice(done, shown);
         // 送れなかった文は、入力欄へ戻す（画像も、置き場の名前のまま戻す）。

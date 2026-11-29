@@ -27,7 +27,7 @@ function Hourglass() {
   );
 }
 
-/** 止まっている理由の形だけ（読み上げない飾り）。現在の札の状態の行が、点の代わりに使う。 */
+/** 止まっている理由の形だけ（読み上げない飾り）。現在のカードの状態の行が、点の代わりに使う。 */
 export function ReasonGlyph(props: { reason: 'permission' | 'limit' }) {
   return <span className="reason-glyph" data-reason={props.reason} aria-hidden="true">{props.reason === 'permission' ? <Shield /> : <Hourglass />}</span>;
 }

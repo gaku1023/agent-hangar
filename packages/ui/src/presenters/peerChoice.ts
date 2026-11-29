@@ -42,7 +42,7 @@ export function peerAgentState(p: PeerDeviceDto, agent: string): PeerItemState {
   return p.agents.includes(agent) ? 'ok' : 'missing';
 }
 
-/** アカウントの札の 1 行。localId はこの PC に同じ名前があるときのその id（無ければ null）。 */
+/** アカウントのチップの 1 行。localId はこの PC に同じ名前があるときのその id（無ければ null）。 */
 export type PeerAccountRow = { name: string; state: PeerItemState; localId: string | null };
 
 /**
@@ -63,7 +63,7 @@ export function peerAccountOptions(p: PeerDeviceDto, agent: string, local: { nam
 }
 
 /**
- * アカウントの札の値（名前）。選んだ名前、無ければこの PC のいまのアカウントと同じ名前（D7）、それも一覧に無ければ選べる最初。
+ * アカウントのチップの値（名前）。選んだ名前、無ければこの PC のいまのアカウントと同じ名前（D7）、それも一覧に無ければ選べる最初。
  * 選べない名前（相手に無い、ログアウト中）でも、一覧にあればそのまま返す。黙って別のものへ移さず、呼び手が起動を止める。
  * 一覧に名前が無く、選べるものも無ければ null で、アカウントを指定せず、相手の既定に任せる。
  */

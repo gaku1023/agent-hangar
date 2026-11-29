@@ -10,7 +10,7 @@ import type { PermissionAskDto } from '@agent-hangar/shared';
  */
 export type PermissionHook = { providerSessionId: string; ask: PermissionAskDto };
 
-/** 命令の全文の上限。現在の札は折り返して全文を出すが、極端に長いものは切る。 */
+/** 命令の全文の上限。現在のカードは折り返して全文を出すが、極端に長いものは切る。 */
 const INPUT_MAX = 2000;
 const DESCRIPTION_MAX = 300;
 

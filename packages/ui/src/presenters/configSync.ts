@@ -63,13 +63,13 @@ export type ConfigRowProps = {
   /** 右端に出す小さな字（大きさ、送り主、理由）。 */
   side: string;
   marks: string[];
-  /** 行の札（承認が要る、保留）。無ければ null。 */
+  /** 行のラベル（承認が要る、保留）。無ければ null。 */
   tag: { tone: 'warn' | 'off'; text: string } | null;
   /** 行をうすく出す（保留）。 */
   dim: boolean;
   /** 「それでも送る」を出す項目の id。 */
   sendId: string | null;
-  /** 項目の対象のまとまり（claude、codex、opencode、agents-skills、hangar）と、その札の名前。適用内容の確認だけが持つ。 */
+  /** 項目の対象のまとまり（claude、codex、opencode、agents-skills、hangar）と、そのチップの名前。適用内容の確認だけが持つ。 */
   target?: string; targetLabel?: string;
   /** 行の下に添える 1 文（この PC に無い環境変数）。無ければ null。 */
   note?: string | null;
@@ -147,7 +147,7 @@ function heldNote(t: Translate, h: ConfigHeldReason): string {
 }
 
 /**
- * 適用内容の確認で札にする、対象のまとまり。Claude の設定（settings、hooks、plugins、MCP を含む）は claude にまとめる。
+ * 適用内容の確認でチップにする、対象のまとまり。Claude の設定（settings、hooks、plugins、MCP を含む）は claude にまとめる。
  * 世代の対象名（claude-mcp など）とは別で、利用者が「どのエージェントの設定か」で絞り込むためのもの。
  */
 export const REVIEW_TARGETS = ['claude', 'codex', 'opencode', 'agents-skills', 'hangar'] as const;
@@ -179,13 +179,13 @@ function inboxRow(t: Translate, i: ConfigInboxItemDto): ConfigRowProps {
   };
 }
 
-/** 承認の表で選ぶ項目か。競合は、採る側を競合の札で選ぶので、承認の表には入れない。 */
+/** 承認の表で選ぶ項目か。競合は、採る側を競合のカードで選ぶので、承認の表には入れない。 */
 export { needsPick };
 
 /** 適用の指示書へ入れられる項目か。競合は採る側を選ぶので別、保留は書けない、承認の要るものは承認の表で選ぶ。 */
 export const appliesNow = (i: ConfigInboxItemDto): boolean => i.held === null && i.op !== 'conflict' && !i.needsApproval;
 
-/** 札 1 枚ぶんの見え方（4B）。「すべて」と、項目のある対象ごとに 1 つ。 */
+/** チップ 1 枚ぶんの見え方（4B）。「すべて」と、項目のある対象ごとに 1 つ。 */
 export type ConfigReviewViewProps = {
   id: 'all' | ReviewTarget;
   groups: ConfigGroupProps[];
@@ -195,7 +195,7 @@ export type ConfigReviewViewProps = {
   dests: string[];
   /** 下端のバックアップ先。控えを取らない対象（Hangar の設定）だけなら null。 */
   backupNote: string | null;
-  /** 札で絞ったとき、「適用…」が他の対象も書くことの添え書き。絞っていなければ null。 */
+  /** チップで絞ったとき、「適用…」が他の対象も書くことの添え書き。絞っていなければ null。 */
   applyNote: string | null;
 };
 
@@ -212,9 +212,9 @@ export type ConfigReviewDialogProps = {
   working: boolean;
   /** 殻があるか。無ければ、適用の指示書を書いたあと、ターミナルで hangar config apply を実行する。 */
   native: boolean;
-  /** 絞り込みの札（4B）。項目のある対象だけを、保留を除いた件数つきで並べる。 */
+  /** 絞り込みのチップ（4B）。項目のある対象だけを、保留を除いた件数つきで並べる。 */
   targets: { id: ReviewTarget; label: string; count: number }[];
-  /** 札ごとの見え方。先頭が「すべて」。 */
+  /** チップごとの見え方。先頭が「すべて」。 */
   views: ConfigReviewViewProps[];
 };
 
@@ -247,7 +247,7 @@ function presentReview(state: State, store: Store, t: Translate): ConfigReviewDi
     const r = inboxRow(t, x);
     return { ...r, side: `${t(`configSyncUi.op.${x.op}`)}${sep}${r.side}` };
   };
-  // 札ごとに群を作る。畳むかどうかと抜粋は、その札の項目だけで決める（B3）。
+  // チップごとに群を作る。畳むかどうかと抜粋は、そのチップの項目だけで決める（B3）。
   const groupsOf = (xs: ConfigInboxItemDto[]): ConfigGroupProps[] => {
     const live = xs.filter((i) => i.held === null);
     const conflicts = live.filter((i) => i.op === 'conflict');
@@ -360,7 +360,7 @@ export type ConfigConflictCardProps = {
 /** write は片方にしか無く、この PC へ自動で書き足す件数。links はリンクで外した件数。中身の違うものだけが cards に並ぶ。 */
 export type ConfigConflictsDialogProps = { part: 'conflicts'; loading: boolean; cards: ConfigConflictCardProps[]; working: boolean; native: boolean; oneSided: { write: number; links: number } };
 
-/** 片側の「いつ」。時刻だけを言い、名前は札の文が言う。消えていれば「消えています」。 */
+/** 片側の「いつ」。時刻だけを言い、名前はカードの文が言う。消えていれば「消えています」。 */
 function sideWhen(t: Translate, side: ConfigConflictDto['local']): string {
   if (!side) return t('configSyncUi.conflict.gone');
   return side.at === null ? '' : absoluteTime(t, side.at);

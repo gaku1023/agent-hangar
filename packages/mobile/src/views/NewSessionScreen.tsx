@@ -36,16 +36,16 @@ const NO_MODES: MobileAgentOptions['modes'] = [];
 
 type Agent = AgentKind;
 
-/** シートで選ぶ札。 */
+/** シートで選ぶチップ。 */
 type SheetKey = 'project' | 'pc' | 'agent' | 'account' | 'model' | 'effort' | 'perm' | 'cxPerm' | 'cxModel' | 'cxEffort' | 'ocMode' | 'ocModel' | 'ocAuto';
-/** 札の列の札。worktree は欄を、name（＋）は名前の欄を開く。 */
+/** チップの列のチップ。worktree は欄を、name（＋）は名前の欄を開く。 */
 type ChipKey = SheetKey | 'worktree' | 'name';
 
-/** モデルの札に添える費用の型（PC のモデルの小窓と同じ語）。 */
+/** モデルのチップに添える費用の型（PC のモデルの小窓と同じ語）。 */
 const COST_LABEL: Record<MobileModelOption['cost'], string> = { local: 'ローカル', free: '無料', metered: '従量', plan: '定額' };
 /**
- * モデルの札に添えるデータの扱い。判定は PC が shared の modelDataUse で付け（PC のモデルの小窓と同じ）、文も小窓と同じ辞書から引く。
- * 狭い札に収めるため、PC 外へ出ないこと、学習に使わないこと、気を付けるもの（⚠）を出す。30 日保持は、PC のモデルの小窓で見る。
+ * モデルのチップに添えるデータの扱い。判定は PC が shared の modelDataUse で付け（PC のモデルの小窓と同じ）、文も小窓と同じ辞書から引く。
+ * 狭いチップに収めるため、PC 外へ出ないこと、学習に使わないこと、気を付けるもの（⚠）を出す。30 日保持は、PC のモデルの小窓で見る。
  */
 const DATA_LABEL: Partial<Record<NonNullable<MobileModelOption['data']>, string>> = {
   'on-device': launchJa['launch.model.data.onDevice'],
@@ -60,7 +60,7 @@ type OcOptions = { key: string; ok: true; value: MobileAgentOptions | null } | {
 /** Codex の選択肢の問い合わせの結果。key は PC。 */
 type CxOptions = { key: string; ok: true; value: MobileCodexOptions | null } | { key: string; ok: false };
 
-/** Codex の権限の札の文（PC の新規ダイアログと同じ辞書）。 */
+/** Codex の権限のチップの文（PC の新規ダイアログと同じ辞書）。 */
 const CODEX_PERMISSION_TEXT: Record<CodexPermission, { name: string; note: string }> = {
   'read-only': { name: launchJa['launch.codexPermission.readOnly'], note: launchJa['launch.codexPermission.readOnlyNote'] },
   auto: { name: launchJa['launch.codexPermission.auto'], note: launchJa['launch.codexPermission.autoNote'] },
@@ -92,7 +92,7 @@ type Props = {
 };
 
 /** 新しい会話の画面（B1 プロジェクト、C3 詳しい設定）。 */
-/** アカウントの札の下の使用率。5 時間があれば 5 時間、5 時間の枠が無い（週だけが届いた）なら週。 */
+/** アカウントのチップの下の使用率。5 時間があれば 5 時間、5 時間の枠が無い（週だけが届いた）なら週。 */
 export function accountUsageSub(a: { fiveHour: number | null; sevenDay: number | null }): string | undefined {
   if (typeof a.fiveHour === 'number') return `5 時間 ${Math.round(a.fiveHour)}%`;
   if (typeof a.sevenDay === 'number') return `週 ${Math.round(a.sevenDay)}%`;
@@ -266,8 +266,8 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
   const ready = !!sel && (sel.scratch || !!project) && !!pc && (noAccount || !!account) && hasText && !att.busy && !att.failed && !imagesBlocked && !tooLong && !worktreeBad && !submitted;
   const nothing = choices.scratchDeviceIds.length === 0;
 
-  // 札の列（試作 4A）。PC の新規ダイアログと同じ順に並べ、押すと下からシートで選ぶ。
-  // エージェントの札は、選べるエージェントが 2 つ以上あるときだけ出す。
+  // チップの列（試作 4A）。PC の新規ダイアログと同じ順に並べ、押すと下からシートで選ぶ。
+  // エージェントのチップは、選べるエージェントが 2 つ以上あるときだけ出す。
   const worktreeAvail = canExtras && !noAccount;
   const chipKeysRaw: ChipKey[] = [
     'pc',
@@ -278,7 +278,7 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
   ];
   const chipKeys = chipKeysRaw.join(' ');
   const chipList = useMemo(() => chipKeys.split(' ') as ChipKey[], [chipKeys]);
-  // worktree と名前の欄は、札を押すと札の列の下に伸びて現れる。
+  // worktree と名前の欄は、チップを押すとチップの列の下に伸びて現れる。
   const fieldKeysRaw = [...(wtOpen && worktreeAvail ? ['worktree'] : []), ...(nameOpen && canExtras ? ['name'] : [])];
   const fieldKeys = fieldKeysRaw.join(' ');
   const fieldList = useMemo(() => (fieldKeys ? fieldKeys.split(' ') : NO_ITEMS), [fieldKeys]);
@@ -289,7 +289,7 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
 
   const closeSheet = (): void => setSheet((s) => (s ? { ...s, open: false } : s));
   const bump = (k: ChipKey): void => setBumps((b) => ({ ...b, [k]: (b[k] ?? 0) + 1 }));
-  /** シートで選んだら、値を替えてシートを閉じ、その札だけ薄れから現す。 */
+  /** シートで選んだら、値を替えてシートを閉じ、そのチップだけ薄れから現す。 */
   const choose = (k: ChipKey, fn: () => void) => (): void => {
     fn();
     closeSheet();

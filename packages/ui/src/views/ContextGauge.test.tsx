@@ -34,7 +34,7 @@ describe('サイドバーの行の輪', () => {
 describe('会話の画面の状態の行の右端の label', () => {
   const card = presentNowCard({ digest: { sessionId: 's1', turnStartSeq: 0, intent: null, agents: [] }, events: [], turnFrom: 0, live: 'idle', activity: null, now: 120_000, viewingAgent: false, clock: () => '10:01', idleFor: '12 分', waited: '', artifacts: [] }, ja);
   const mount = (ui: React.ReactElement) => render(<LanguageRoot language="ja"><ActionRoot onAction={vi.fn<(a: UiAction) => void>()}>{ui}</ActionRoot></LanguageRoot>);
-  it('現在の札の頭の行の右端に出る。数字の部分は太字', () => {
+  it('現在のカードの頭の行の右端に出る。数字の部分は太字', () => {
     const { container } = mount(<NowCard sessionId="s1" {...card} ctx={gauge} />);
     const el = container.querySelector('.nc-head .ctx-label')!;
     expect(el).toHaveTextContent('448K/1000K');
@@ -56,7 +56,7 @@ describe('会話の画面の状態の行の右端の label', () => {
     const { container } = mount(<NowCard sessionId="s1" {...card} />);
     expect(container.querySelector('.ctx-label')).toBeNull();
   });
-  it('要約の札の頭の行の右端に出る', () => {
+  it('要約のカードの頭の行の右端に出る', () => {
     const { container } = mount(<SummaryCard sessionId="s1" summary={{ body: 'b', nextSteps: [], nextStepsLabel: 'n', progress: '完了', sourceLine: '' }} notice={null} canRegenerate={false} regenerate="" ctx={gauge} />);
     expect(container.querySelector('.sc-head .ctx-label')).toHaveTextContent('448K/1000K');
   });

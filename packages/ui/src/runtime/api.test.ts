@@ -329,7 +329,7 @@ describe('初期プロンプト欄の API', () => {
     expect(init.body).toBe(blob);
     expect((init.headers as Record<string, string>)['content-type']).toBe('application/octet-stream');
   });
-  // 送りきれない間は「送っています」の札が残り、起動もできないままになる。時間切れで失敗に回す（札は外れ、知らせが出る）。
+  // 送りきれない間は「送っています」の通知カードが残り、起動もできないままになる。時間切れで失敗に回す（通知カードは外れ、知らせが出る）。
   it('uploadDrop だけが時間切れの signal を付けて送る', async () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ path: '/h/drops/1-0-a.png', name: 'a.png', size: 1 }), { status: 201 }));
     const api = createApi(fetchFn as unknown as typeof fetch);

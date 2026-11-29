@@ -13,13 +13,13 @@ describe('codexInputEmptyFromCapture（実機の codex の capture-pane -pe の�
     expect(codexInputEmptyFromCapture(CODEX_WORKING)).toBe(true);
   });
 
-  it('打ちかけ（1 行、複数行）と貼り付けの札は空でない', () => {
+  it('打ちかけ（1 行、複数行）と貼り付けの印は空でない', () => {
     expect(codexInputEmptyFromCapture(CODEX_TYPED)).toBe(false);
     expect(codexInputEmptyFromCapture(CODEX_MULTILINE)).toBe(false);
     expect(codexInputEmptyFromCapture(CODEX_PASTED)).toBe(false);
   });
 
-  it('承認の札が出ている画面は空と言わない', () => {
+  it('承認の確認が出ている画面は空と言わない', () => {
     expect(codexInputEmptyFromCapture(CODEX_APPROVAL)).toBe(false);
   });
 
@@ -29,7 +29,7 @@ describe('codexInputEmptyFromCapture（実機の codex の capture-pane -pe の�
     expect(codexInputEmptyFromCapture('starting codex...')).toBe(false);
   });
 
-  it('薄字でも [ で始まる語は札かもしれないので空でない', () => {
+  it('薄字でも [ で始まる語は印かもしれないので空でない', () => {
     expect(codexInputEmptyFromCapture('\x1b[1m›\x1b[0m \x1b[2m[Image #1]\x1b[0m\n\n  footer')).toBe(false);
   });
 });

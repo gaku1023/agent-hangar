@@ -813,7 +813,7 @@ export class ConfigSyncService {
     }
   }
 
-  /** 履歴を全部既読にする（ヘッダの「自動で入った」の札を消す）。書くのは DB の既読の印だけ。 */
+  /** 履歴を全部既読にする（ヘッダの「自動で入った」のバッジを消す）。書くのは DB の既読の印だけ。 */
   markHistorySeen(): void {
     if (markHistorySeen(this.deps.db)) this.touch();
   }

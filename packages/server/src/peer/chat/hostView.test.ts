@@ -14,7 +14,7 @@ const session = (over: Partial<HostSession> = {}): HostSession => ({ provider: '
 const RULE = '╌'.repeat(44);
 
 describe('ChatView.recordAnswer', () => {
-  it('同じ札の記録は 1 つ。手元の記録が先に入っても、後から答えた PC の記録で置き換え、同じ uuid の項目を 2 つ出さない', () => {
+  it('同じ確認の記録は 1 つ。手元の記録が先に入っても、後から答えた PC の記録で置き換え、同じ uuid の項目を 2 つ出さない', () => {
     const SELF = { deviceId: 'pc-a', deviceName: 'Win' };
     const MAC = { deviceId: 'pc-b', deviceName: 'Mac' };
     const view = new ChatView({
@@ -32,7 +32,7 @@ describe('ChatView.recordAnswer', () => {
 });
 
 describe('ChatView.answeredAsk は会話ごと', () => {
-  it('同じ askId の札でも、別の会話で答えた記録は、この会話では答え済みにならない', () => {
+  it('同じ askId の確認でも、別の会話で答えた記録は、この会話では答え済みにならない', () => {
     const MAC = { deviceId: 'pc-b', deviceName: 'Mac' };
     const view = new ChatView({
       now: () => 1000, sleep: async () => undefined, recheckMs: 1000,
@@ -50,14 +50,14 @@ describe('ChatView.answeredAsk は会話ごと', () => {
 });
 
 describe('pendingAskFrom', () => {
-  it('問いが複数ありタブの中が複数選択の札（Windows の実機）も、答えられる札にする', () => {
+  it('問いが複数ありタブの中が複数選択の確認（Windows の実機）も、答えられる確認にする', () => {
     const a = pendingAskFrom(session({ waitingFor: 'question' }), REAL_MANY_MULTI_TAB1)!;
     expect(a).toMatchObject({ kind: 'question', question: '果物はどれ？', multi: true, allowText: true, step: { index: 1, total: 2 } });
     expect(a.options.map((o) => o.label)).toEqual(['りんご', 'みかん', 'ぶどう']);
     expect(a.answerable).toBeUndefined();
   });
 
-  it('長い問いが縦線で折り返す、タブの中の複数選択の札（2026-11-25 に答えられなかった画面の形。文は差し替えた）も、答えられる札にする', () => {
+  it('長い問いが縦線で折り返す、タブの中の複数選択の確認（2026-11-25 に答えられなかった画面の形。文は差し替えた）も、答えられる確認にする', () => {
     const screen = [
       '─'.repeat(120),
       '←  ☐ 進める  ☐ 順番  ✔ Submit  →',
@@ -99,7 +99,7 @@ describe('pendingAskFrom', () => {
     expect(a.input).toBe('ls -la');
   });
 
-  it('画面に札が無ければ null', () => {
+  it('画面に確認が無ければ null', () => {
     expect(pendingAskFrom(session(), '● done\n\n❯ \n')).toBeNull();
   });
 
@@ -111,7 +111,7 @@ describe('pendingAskFrom', () => {
   });
 });
 
-describe('pendingAskFrom: 問いが複数ある札', () => {
+describe('pendingAskFrom: 問いが複数ある質問', () => {
   // 登録の問い（hook と本文）は、いつも 1 問目の文である。
   const asking = session({ waitingFor: 'question', activity: { tool: 'AskUserQuestion', summary: '', question: MANY_Q1 } });
 
@@ -129,7 +129,7 @@ describe('pendingAskFrom: 問いが複数ある札', () => {
     expect(a.options.map((o) => o.label)).toEqual(['今夜まとめて', '少しずつ']);
   });
 
-  it('最後の確認のタブは、submit の印を付けた札にする（自動では押さない）', () => {
+  it('最後の確認のタブは、submit の印を付けた確認にする（自動では押さない）', () => {
     const a = pendingAskFrom(asking, MANY_SUBMIT)!;
     expect(a).toMatchObject({ input: 'Ready to submit your answers?', step: { index: 2, total: 2, submit: true }, allowText: false });
     expect(a.answerable).toBeUndefined();
@@ -143,7 +143,7 @@ describe('pendingAskFrom: 問いが複数ある札', () => {
     expect(peerAskId(pendingAskFrom(asking, MANY_TAB2)!, 'toolu_1')).toBe(ids[1]);
   });
 
-  it('問いが 1 つの札は step を付けず、askId も今までと同じ形', () => {
+  it('問いが 1 つの確認は step を付けず、askId も今までと同じ形', () => {
     const one = session({ waitingFor: 'question', activity: { tool: 'AskUserQuestion', summary: '', question: 'どちらにしますか' } });
     const a = pendingAskFrom(one, SHORT_QUESTION_MAC)!;
     expect(a.step).toBeUndefined();
@@ -151,7 +151,7 @@ describe('pendingAskFrom: 問いが複数ある札', () => {
   });
 });
 
-describe('pendingAskFrom: ファイルの道具の札', () => {
+describe('pendingAskFrom: ファイルの道具の確認', () => {
   const CWD = 'C:\\Users\\dev\\work\\proj';
   const at = (over: Partial<HostSession> = {}) => session({ cwd: CWD, ...over });
   const hookPayload = (tool: string, input: Record<string, unknown>) => ({ hook_event_name: 'PermissionRequest', session_id: 's1', tool_name: tool, tool_input: input });
@@ -239,7 +239,7 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
   }
   const asks = (view: ChatView) => view.build('s1', 'pc-b', null).state.items.filter((i) => i.ask);
 
-  it('askId が変わっても札は 1 枚のまま、answered は付かない（最後の項目も札）', () => {
+  it('askId が変わっても確認は 1 件のまま、answered は付かない（最後の項目も確認）', () => {
     const { w, view } = make();
     const first = asks(view);
     expect(first).toHaveLength(1);
@@ -271,7 +271,7 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
     expect(cards[0]!.ask!.answered).toMatchObject({ by: SELF, label: '' });
   });
 
-  it('askId が変わったことを覚え、古い askId を今の札へ読み替える。覚えの無い askId は読み替えない', () => {
+  it('askId が変わったことを覚え、古い askId を今の確認へ読み替える。覚えの無い askId は読み替えない', () => {
     const { w, view } = make();
     const oldId = asks(view)[0]!.ask!.askId;
     w.lines.push(useL);
@@ -283,7 +283,7 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
     expect(view.resolveAskId('unrelated', cur.askId)).toBe('unrelated');
   });
 
-  it('同じ命令の 2 回目の札は言い換えにしない。1 枚目は手元の記録になり、1 枚目の askId は 2 枚目に読み替えない', () => {
+  it('同じ命令の 2 回目の確認は言い換えにしない。1 件目は手元の記録になり、1 件目の askId は 2 件目に読み替えない', () => {
     const { w, view } = make();
     const a0 = asks(view)[0]!.ask!.askId;
     // 1 枚目は手元で答えられ（結果が載る）、同じ命令の 2 枚目が観察の間に出た（登録はずっと waiting のまま）。
@@ -300,10 +300,10 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
     expect(cards.find((c) => c.ask!.askId === a2)!.ask!.replaces).toBeUndefined();
   });
 
-  it('tool_use より先に返答の文が載って札の位置がずれても、言い換えとして読み替え、古い札を手元の記録にしない', () => {
+  it('tool_use より先に返答の文が載って確認の位置がずれても、言い換えとして読み替え、古い確認を手元の記録にしない', () => {
     const { w, view } = make();
     const oldId = asks(view)[0]!.ask!.askId;
-    // hook が先に届いて札が出たあと、札を呼ぶ前の一言と tool_use がまとめて載る。札の直前の項目は u-asst から u-say に変わる。
+    // hook が先に届いて確認が出たあと、確認を呼ぶ前の一言と tool_use がまとめて載る。確認の直前の項目は u-asst から u-say に変わる。
     const sayL = jl({ type: 'assistant', uuid: 'u-say', message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: 'これから聞きます' }] } });
     w.lines.push(sayL, useL);
     view.poke('s1');
@@ -314,7 +314,7 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
     expect(cards[0]!.ask!.answered).toBeUndefined();
     expect(view.answeredAsk('s1', oldId)).toBe(false);
     expect(view.resolveAskId(oldId, cur.askId)).toBe(cur.askId);
-    // 見る側が古い札を外せるよう、今の札に言い換え前の askId を添える。
+    // 見る側が古い確認を外せるよう、今の確認に言い換え前の askId を添える。
     expect(cards[0]!.ask!.replaces).toBe(oldId);
   });
 
@@ -328,7 +328,7 @@ describe('ChatView.observe: 拠り所なしから tool_use ありへの askId �
   });
 });
 
-describe('pendingAskFrom: 元の PC で答えられない札の印（answerable）', () => {
+describe('pendingAskFrom: 元の PC で答えられない確認の印（answerable）', () => {
   const SOLID = '─'.repeat(44);
   const DASH = '╌'.repeat(44);
   const proceed = [' Do you want to proceed?', ' ❯ 1. Yes', "   2. Yes, and don't ask again for hangar - notify_user commands", '   3. No', ' Esc to cancel'];
@@ -337,15 +337,15 @@ describe('pendingAskFrom: 元の PC で答えられない札の印（answerable�
   const hookBash = { tool: 'Bash', input: 'ls -la', description: null };
   const hookMcp = { tool: 'mcp__hangar__notify_user', input: '{"title":"done"}', description: null };
 
-  it('MCP の道具の札は、hook の許可があっても false（画面の本体が input と合わない）', () => {
+  it('MCP の道具の確認は、hook の許可があっても false（画面の本体が input と合わない）', () => {
     expect(pendingAskFrom(session({ permission: hookMcp }), mcp)!.answerable).toBe(false);
   });
 
-  it('MCP の道具の札は、hook の許可が無くても false（題が Bash command でない）', () => {
+  it('MCP の道具の確認は、hook の許可が無くても false（題が Bash command でない）', () => {
     expect(pendingAskFrom(session(), mcp)!.answerable).toBe(false);
   });
 
-  it('Bash command の札は、hook の有無によらず印を付けない', () => {
+  it('Bash command の確認は、hook の有無によらず印を付けない', () => {
     expect(pendingAskFrom(session(), bash)!.answerable).toBeUndefined();
     expect(pendingAskFrom(session({ permission: hookBash }), bash)!.answerable).toBeUndefined();
   });
@@ -356,7 +356,7 @@ describe('pendingAskFrom: 元の PC で答えられない札の印（answerable�
     expect(a.answerable).toBeUndefined();
   });
 
-  it('hook のあるファイルの札は印を付けず、hook の無いファイルの札は false', () => {
+  it('hook のあるファイルの確認は印を付けず、hook の無いファイルの確認は false', () => {
     const cwd = 'C:\\Users\\dev\\work\\proj';
     const hook = { tool: 'Write', input: `${cwd}\\sub\\new1.txt`, description: null };
     expect(pendingAskFrom(session({ cwd, permission: hook }), WRITE_NEW)!.answerable).toBeUndefined();
@@ -364,8 +364,8 @@ describe('pendingAskFrom: 元の PC で答えられない札の印（answerable�
   });
 });
 
-describe('札の印は tail の ask まで運ばれる', () => {
-  it('answerable が false の PeerPendingAsk は PeerChatAsk に false で載り、印の無い札には欄が出ない', () => {
+describe('確認の印は tail の ask まで運ばれる', () => {
+  it('answerable が false の PeerPendingAsk は PeerChatAsk に false で載り、印の無い確認には欄が出ない', () => {
     const run = (answerable?: false) => {
       const pending = { kind: 'permission' as const, tool: 'Bash', input: 'ls', options: [{ key: '1', label: 'Yes' }], multi: false, allowText: false, ...(answerable === undefined ? {} : { answerable }) };
       return currentPendingAsk('s1', { readTranscript: () => null, pendingAsk: () => pending });
@@ -403,14 +403,14 @@ describe('ChatView: 答えられない印の取り直し', () => {
     w.screen = full;
     w.now += UNANSWERABLE_RECHECK_MS;
     expect(view.pendingAsk('s1', false)!.answerable).toBeUndefined();
-    // 答えられる札は覚えに入り、画面を取り直さない。
+    // 答えられる確認は覚えに入り、画面を取り直さない。
     const n = w.captures;
     w.now += UNANSWERABLE_RECHECK_MS * 5;
     view.pendingAsk('s1', false);
     expect(w.captures).toBe(n);
   });
 
-  it('false の札の取り直しは 2 秒に 1 回まで（何度取得しても capture は増えない）', () => {
+  it('false の確認の取り直しは 2 秒に 1 回まで（何度取得しても capture は増えない）', () => {
     const { w, view } = make();
     view.pendingAsk('s1', false);
     expect(w.captures).toBe(1);
@@ -421,7 +421,7 @@ describe('ChatView: 答えられない印の取り直し', () => {
     expect(w.captures).toBe(2);
   });
 
-  it('印が変わると札の uuid が変わり、after の続きとして流し直される', () => {
+  it('印が変わると確認の uuid が変わり、after の続きとして流し直される', () => {
     const { w, view } = make();
     const first = view.build('s1', 'pc-b', null).state.items.at(-1)!;
     expect(first.ask!.answerable).toBe(false);
@@ -477,7 +477,7 @@ describe('ChatView: 答えられない印の取り直し', () => {
       expect(next[0]!.ask!.answerable).toBe(false);
     });
 
-    it('札が閉じた後に ! 付きの after が来ても、本文の位置は保たれ札は出ない', () => {
+    it('確認が閉じた後に ! 付きの after が来ても、本文の位置は保たれ確認は出ない', () => {
       const { w, view } = makeBase();
       const first = lastAsk(view, null);
       w.live = 'busy';
@@ -489,7 +489,7 @@ describe('ChatView: 答えられない印の取り直し', () => {
   });
 });
 
-describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（transcript の後ろに足さない）', () => {
+describe('ChatView.build: 答えの記録は、呼んだ位置に並ぶ（transcript の後ろに足さない）', () => {
   const SELF = { deviceId: 'pc-a', deviceName: 'Win' };
   const MAC = { deviceId: 'pc-b', deviceName: 'Mac' };
   const permScreen = [' Bash command', ' mock desc', RULE, ' ls -la', RULE, ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', ' Esc to cancel'].join('\n');
@@ -522,7 +522,7 @@ describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（
   };
   const permItem = (uuid: string, askId: string, extra: Record<string, unknown> = {}) => ({ uuid, at: 1, kind: 'permission' as const, text: askId, ask: { askId, kind: 'permission' as const, options: [{ key: '1', label: 'Yes' }], multi: false, allowText: false, ...extra } });
 
-  it('手元で答えた札は、あとの返答（42）より前に並ぶ', () => {
+  it('手元で答えた確認は、あとの返答（42）より前に並ぶ', () => {
     const { w, view } = make();
     expect(keys(view)).toEqual(['run it', 'ok', 'ask:open']);
     finish(w, view);
@@ -532,7 +532,7 @@ describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（
     expect(order.filter((k) => k.startsWith('ask:'))).toHaveLength(1);
   });
 
-  it('見る側がまだ札を受け取っていない続き（after が札の前）でも、札は続きの先頭に出る', () => {
+  it('見る側がまだ確認を受け取っていない続き（after が確認の前）でも、確認は続きの先頭に出る', () => {
     const { w, view } = make();
     keys(view);
     finish(w, view);
@@ -541,7 +541,7 @@ describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（
     expect(order.indexOf('42')).toBeGreaterThan(0);
   });
 
-  it('札を受け取った後の続き（after が札の uuid）でも、答えの付いた札は続きの先頭に出る（見る側が同じ位置に重ね書きする）', () => {
+  it('確認を受け取った後の続き（after が確認の uuid）でも、答えの付いた確認は続きの先頭に出る（見る側が同じ位置に重ね書きする）', () => {
     const { w, view } = make();
     const cardUuid = view.build('s1', 'pc-b', null).state.items.at(-1)!.uuid;
     finish(w, view);
@@ -550,7 +550,7 @@ describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（
     expect(order.indexOf('42')).toBeGreaterThan(0);
   });
 
-  it('askId が言い換わった札（tool_use が後から載った）も、答えの記録が後から来て、呼んだ位置に並ぶ', () => {
+  it('askId が言い換わった確認（tool_use が後から載った）も、答えの記録が後から来て、呼んだ位置に並ぶ', () => {
     const { w, view } = make();
     const oldId = view.build('s1', 'pc-b', null).state.items.at(-1)!.ask!.askId;
     w.lines.push(useL);
@@ -566,7 +566,7 @@ describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（
     expect(order.indexOf('ask:answered')).toBeLessThan(order.indexOf('42'));
   });
 
-  it('答えられない印（uuid の !）が付いた札の記録も、呼んだ位置に並ぶ', () => {
+  it('答えられない印（uuid の !）が付いた確認の記録も、呼んだ位置に並ぶ', () => {
     const { w, view } = make();
     w.live = 'busy';
     w.lines.push(useL, resultL, finalL);
@@ -577,7 +577,7 @@ describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（
     expect(order.at(-1)).toBe('42');
   });
 
-  it('同じ位置の札を 2 回答えたときは、答えた順のまま並ぶ', () => {
+  it('同じ位置の確認を 2 回答えたときは、答えた順のまま並ぶ', () => {
     const { w, view } = make();
     w.live = 'busy';
     w.lines.push(useL, resultL, finalL);
@@ -600,7 +600,7 @@ describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（
     for (let i = 0; i < 250; i++) w.lines.push(jl({ type: 'assistant', uuid: `u-x${i}`, message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: `x${i}` }] } }));
   };
 
-  it('頭からの取得で古い項目を落としたとき、落とした範囲にある札の記録は出さない。transcript に最初から無い位置の記録は末尾に出す', () => {
+  it('頭からの取得で古い項目を落としたとき、落とした範囲にある確認の記録は出さない。transcript に最初から無い位置の記録は末尾に出す', () => {
     const { w, view } = make();
     w.live = 'busy';
     many(w);
@@ -628,7 +628,7 @@ describe('ChatView.build: 答えの記録の札は、呼んだ位置に並ぶ（
   });
 });
 
-describe('ChatView: 画面から読めない札の代わりに hook の札', () => {
+describe('ChatView: 画面から読めない確認の代わりに hook の確認', () => {
   const SELF = { deviceId: 'pc-a', deviceName: 'Win' };
   const card = { kind: 'permission' as const, tool: 'Write', input: '/w/a.txt', description: null, options: [{ key: 'allow', label: 'Yes' }, { key: 'deny', label: 'No' }], multi: false, allowText: false };
   const view = (screen: string, hookAsk: () => typeof card | null, permission = { tool: 'Write', input: '/w/a.txt', description: null as string | null }) => new ChatView({
@@ -638,25 +638,25 @@ describe('ChatView: 画面から読めない札の代わりに hook の札', () 
     tail: { readTranscript: () => null }, queued: () => [], self: () => SELF, hostId: 'h', hookAsk,
   });
 
-  it('画面が札として読めないとき、hook の札を出す（答えられる札で、askId は同じ入力から決まる）', () => {
+  it('画面が確認として読めないとき、hook の確認を出す（答えられる確認で、askId は同じ入力から決まる）', () => {
     const a = view('● done\n\n❯ \n', () => card).currentAsk('s1')!;
     expect(a).toMatchObject({ kind: 'permission', tool: 'Write', input: '/w/a.txt', options: [{ key: 'allow', label: 'Yes' }, { key: 'deny', label: 'No' }] });
     expect(a.answerable).toBeUndefined();
     expect(a.askId).toBe(peerAskId(card, ''));
   });
 
-  it('画面の札が読めて答えられるなら、画面の札を使う（hook の札は使わない）', () => {
+  it('画面の確認が読めて答えられるなら、画面の確認を使う（hook の確認は使わない）', () => {
     const screen = [' Bash command', ' d', RULE, ' ls', RULE, ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', ' Esc to cancel'].join('\n') + '\n';
     const v = view(screen, () => card, { tool: 'Bash', input: 'ls', description: null });
     expect(v.currentAsk('s1')).toMatchObject({ options: [{ key: '1', label: 'Yes' }, { key: '2', label: 'No' }] });
   });
 
-  it('hook の待ちが無ければ、札を出さない', () => {
+  it('hook の待ちが無ければ、確認を出さない', () => {
     expect(view('● done\n\n❯ \n', () => null).currentAsk('s1')).toBeNull();
   });
 });
 
-describe('ChatView: 画面の質問の札に hook の選択肢の説明を重ねる', () => {
+describe('ChatView: 画面の質問に hook の選択肢の説明を重ねる', () => {
   const SELF = { deviceId: 'pc-a', deviceName: 'Win' };
   const SCREEN = [' ☐ Pick', '', ' Which one?', '', ' ❯ 1. Alpha', '   2. Beta', '   3. Type something.', '', ' Enter to select · Esc to cancel'].join('\n') + '\n';
   const hook = {
@@ -681,7 +681,7 @@ describe('ChatView: 画面の質問の札に hook の選択肢の説明を重ね
   });
 });
 
-describe('フォルダの信頼の札（本文も登録も無い会話）', () => {
+describe('フォルダの信頼の確認（本文も登録も無い会話）', () => {
   const TRUST = ' Accessing workspace:\n\n D:\\workspace\\ops\n\n Quick safety check: Is this a project you created or one you trust?\n\n ❯ No, exit\n   Yes, I trust this folder\n\n Enter to confirm · Esc to cancel\n';
   const make = (live: HostSession['live']) => new ChatView({
     now: () => 1000, sleep: async () => undefined, recheckMs: 1000,
@@ -690,7 +690,7 @@ describe('フォルダの信頼の札（本文も登録も無い会話）', () =
     pane: () => ({ capture: () => TRUST, sendKey: () => undefined, sendText: () => undefined, captureStyled: async () => null }),
     tail: { readTranscript: () => null }, queued: () => [], self: () => ({ deviceId: 'pc-a', deviceName: 'Win' }), hostId: 'h',
   });
-  it('本文が無くても、札の項目が items に載り、状態は waiting になる', () => {
+  it('本文が無くても、確認の項目が items に載り、状態は waiting になる', () => {
     const view = make('waiting');
     const { state } = view.build('s1', 'pc-b', null);
     expect(state.status).toBe('waiting');
@@ -699,7 +699,7 @@ describe('フォルダの信頼の札（本文も登録も無い会話）', () =
     expect(ask.options).toEqual([{ key: '1', label: 'Yes, I trust this folder' }, { key: '2', label: 'No, exit' }]);
     expect(view.currentAsk('s1')?.askId).toBe(ask.askId);
   });
-  it('live が waiting でなければ（重ねが外れた）札を出さない', () => {
+  it('live が waiting でなければ（重ねが外れた）確認を出さない', () => {
     expect(make(null).build('s1', 'pc-b', null).state.items).toEqual([]);
   });
 });

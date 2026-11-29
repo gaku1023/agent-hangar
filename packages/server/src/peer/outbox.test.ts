@@ -25,7 +25,7 @@ let live: LiveSessionDto[];
 let injected: { id: string; text: string }[];
 let notices: { id: string | null; text: string; anchor: string | null }[];
 let injectOk: boolean;
-/** 呼び出し元の画面が、知らせを打ってよい状態か（札が無く、入力欄が空）。 */
+/** 呼び出し元の画面が、知らせを打ってよい状態か（確認が無く、入力欄が空）。 */
 let screen: boolean;
 /** 預かりの見直しの時計に積まれた処理（試験の中では自分で回す）。 */
 let later: (() => void)[];
@@ -108,7 +108,7 @@ describe('PeerOutbox の画面からの頼み（呼び出し元の会話が無�
     recordPeerRequest(db, { requestId: id, to: PEER, callerSessionId: SCREEN_CALLER, now: clock.t });
   };
 
-  it('started は画面の札で知らせ、結び付きも結果の預かりも作らない。頼みは終わる', async () => {
+  it('started は画面の通知カードで知らせ、結び付きも結果の預かりも作らない。頼みは終わる', async () => {
     await placeScreen();
     await started('child-9');
     await ob.sync();
@@ -121,7 +121,7 @@ describe('PeerOutbox の画面からの頼み（呼び出し元の会話が無�
     expect(toasts).toHaveLength(1);
   });
 
-  it('断りの答えは、入力にせず画面の札（error）で理由を知らせる', async () => {
+  it('断りの答えは、入力にせず画面の通知カード（error）で理由を知らせる', async () => {
     await placeScreen();
     await refused('project-missing');
     await ob.sync();
@@ -133,7 +133,7 @@ describe('PeerOutbox の画面からの頼み（呼び出し元の会話が無�
     expect(notices).toEqual([]);
   });
 
-  it('wake の断りと期限切れは札を出さず、頼みだけ終える（呼ぶ側が手元に切り替える）。受け取られれば done', async () => {
+  it('wake の断りと期限切れは通知カードを出さず、頼みだけ終える（呼ぶ側が手元に切り替える）。受け取られれば done', async () => {
     const W = 'req-wake';
     await a.peerLaunch.put({ id: W, to: PEER, sealed: SEALED });
     recordPeerRequest(db, { requestId: W, to: PEER, callerSessionId: SCREEN_CALLER, now: clock.t, op: 'wake', childSessionId: 'child-1' });
@@ -158,7 +158,7 @@ describe('PeerOutbox の画面からの頼み（呼び出し元の会話が無�
     expect(toasts).toEqual([]);
   });
 
-  it('受け取られないまま期限を過ぎたら、画面の札で知らせる', async () => {
+  it('受け取られないまま期限を過ぎたら、画面の通知カードで知らせる', async () => {
     await placeScreen();
     await ob.tick();
     clock.t += PEER_LAUNCH_TTL_MS + 1_000;
@@ -326,19 +326,19 @@ describe('PeerOutbox の結果の送り込み（D14）', () => {
   });
 });
 
-describe('PeerOutbox の札と打ちかけ（知らせが利用者の答えを奪わない）', () => {
+describe('PeerOutbox の確認と打ちかけ（知らせが利用者の答えを奪わない）', () => {
   beforeEach(async () => {
     await place();
     await started();
   });
 
-  it('呼び出し元が質問の札を出している（登録の waiting）間は打たず、閉じたら 1 回だけ打つ', async () => {
+  it('呼び出し元が質問を出している（登録の waiting）間は打たず、閉じたら 1 回だけ打つ', async () => {
     live = [entry('u1', 'waiting', { waitingFor: 'question' })];
     await result(1);
     await ob.sync();
     await ob.flush();
     expect(injected).toEqual([]);
-    // 登録に名前の無い札（dialog open など）も同じ。
+    // 登録に名前の無い確認（dialog open など）も同じ。
     live = [entry('u1', 'waiting', { waitingFor: 'other' })];
     await ob.flush();
     expect(injected).toEqual([]);
@@ -348,7 +348,7 @@ describe('PeerOutbox の札と打ちかけ（知らせが利用者の答えを�
     expect(injected).toHaveLength(1);
   });
 
-  it('登録が idle でも、画面に札が出ているか入力欄に打ちかけがあれば打たない。消えたら 1 回だけ打つ', async () => {
+  it('登録が idle でも、画面に確認が出ているか入力欄に打ちかけがあれば打たない。消えたら 1 回だけ打つ', async () => {
     screen = false;
     await result(1);
     await ob.sync();
@@ -406,11 +406,11 @@ describe('PeerOutbox の札と打ちかけ（知らせが利用者の答えを�
     }
   });
 
-  it('打てないまま長引いても捨てず、利用者に 1 度だけ知らせ、打てるようになったら渡す。作業中と札の間は数えない', async () => {
+  it('打てないまま長引いても捨てず、利用者に 1 度だけ知らせ、打てるようになったら渡す。作業中と確認の間は数えない', async () => {
     screen = false;
     await result(1, { lastReply: '一つ目' });
     await ob.sync();
-    // 札が出ている間は数えない。
+    // 確認が出ている間は数えない。
     live = [entry('u1', 'waiting', { waitingFor: 'question' })];
     clock.t += PEER_DELIVERY_NOTICE_MS * 3;
     await ob.flush();
@@ -494,7 +494,7 @@ describe('PeerOutbox の札と打ちかけ（知らせが利用者の答えを�
     expect(injected[0]!.text).toContain('再起動前');
   });
 
-  it('呼び出し元ごとに独立して止める。一方が札の間も、もう一方には渡る', async () => {
+  it('呼び出し元ごとに独立して止める。一方が確認の間も、もう一方には渡る', async () => {
     const other = ensureSession(db, 'u2', '/w', ME);
     live = [entry('u1', 'idle'), entry('u2', 'idle')];
     const blocked = new Set([caller]);

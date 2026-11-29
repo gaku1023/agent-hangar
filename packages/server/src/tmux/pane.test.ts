@@ -68,7 +68,7 @@ describe('tmuxPaneOps（tmux 不要）', () => {
     expect(calls).toEqual([['send-keys', '-t', '=hangar-a:', '-l', '{'], ['send-keys', '-t', '=hangar-a:', 'C-o']]);
   });
 
-  // peer chat が許可の札に答え、走っているターンを止めるのに使う。
+  // peer chat が許可の確認に答え、走っているターンを止めるのに使う。
   // Escape は 1 回の send-keys で 1 つだけ送る。
   it('sendKey は escape と down を tmux のキー名（Escape、Down）で 1 回だけ送る', () => {
     const { panes, calls } = recording();

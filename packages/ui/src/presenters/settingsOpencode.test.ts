@@ -32,13 +32,13 @@ describe('設定の opencode の面', () => {
     expect(present(store({ opencodeEnabled: true, opencodeInjection: 'none' })).claudeNote).toBeNull();
   });
 
-  it('検証済みの版は、手元の版と確かめた範囲と「検証済み」の札を出す', () => {
+  it('検証済みの版は、手元の版と確かめた範囲と「検証済み」のバッジを出す', () => {
     const p = present(store({ opencodeEnabled: true }));
     expect(p.version).toEqual({ kind: 'verified', installed: '2.2.4', verified: '2.2.x', note: null });
     expect(p.badge).toEqual({ text: '検証済み', tone: 'ok' });
   });
 
-  it('範囲の外の版は「未検証のバージョン」の札と、知らせと同じ注意を出す', () => {
+  it('範囲の外の版は「未検証のバージョン」のバッジと、知らせと同じ注意を出す', () => {
     const p = present(store({ opencodeEnabled: true }, { found: true, version: '2.3.0', verified: false }));
     expect(p.version).toEqual({ kind: 'unverified', installed: '2.3.0', verified: '2.2.x', note: '未検証のバージョンです。API の変更により、状態や権限確認が正しく表示されない可能性があります。' });
     expect(p.badge).toEqual({ text: '未検証のバージョン', tone: 'info' });
@@ -62,7 +62,7 @@ describe('設定の opencode の面', () => {
     expect(p.badge).toEqual({ text: 'バージョン不明', tone: 'info' });
   });
 
-  it('答えが届く前は版を null にし、札を出さない', () => {
+  it('答えが届く前は版を null にし、バッジを出さない', () => {
     const p = present(store({ opencodeEnabled: true }, null));
     expect(p.version).toBeNull();
     expect(p.badge).toBeNull();

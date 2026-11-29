@@ -52,7 +52,7 @@ describe('HomeScreen の並び（試作 B）', () => {
     expect(screen.queryByRole('navigation', { name: 'プロジェクト' })).toBeNull();
     expect(screen.queryByText('すべて見る')).toBeNull();
   });
-  it('実行中の意図とツール呼び出しの札は無い。帯を押して引き出しを開くまで見えない', () => {
+  it('実行中の意図とツール呼び出しの表示は無い。帯を押して引き出しを開くまで見えない', () => {
     mount();
     expect(document.querySelector('.live-card')).toBeNull();
     expect(screen.queryByText('上限を足す')).toBeNull();
@@ -74,7 +74,7 @@ describe('HomeScreen の帯と引き出し', () => {
     mount({}, { ...none, running: [running('x')], confirm: [todo('t1')] });
     expect(screen.getByRole('button', { name: '実行中 1' })).toHaveAttribute('aria-expanded', 'true');
   });
-  it('検索の最中は引き出しを閉じ、錠剤を件数だけの札にする。注記は添えない', () => {
+  it('検索の最中は引き出しを閉じ、錠剤を件数だけのバッジにする。注記は添えない', () => {
     const { container } = mount({ searching: true });
     expect(screen.queryByRole('region', { name: '要対応' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^要対応/ })).toBeNull();
@@ -217,7 +217,7 @@ describe('HomeScreen の状態のタブ（★）', () => {
     fireEvent.click(tabs().getByRole('button', { name: /^Paused/ }));
     expect(onAction).not.toHaveBeenCalled();
   });
-  it('行の状態の札を押すと、そのタブへ移る', () => {
+  it('行のステータスを押すと、そのタブへ移る', () => {
     const { onAction } = mount({ list: listProps({ rows: [row('a', { state: 'archived' }), row('b')], total: 2, conditions: ['7 日'] }) });
     fireEvent.click(screen.getByRole('button', { name: 'Archived のセッションだけを表示' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'search.filter', patch: { status: 'archived' } });
@@ -226,7 +226,7 @@ describe('HomeScreen の状態のタブ（★）', () => {
 });
 
 describe('HomeScreen の欄（欄が正）', () => {
-  it('欄の placeholder は「検索」だけで、条件の書き方は欄の右の ⓘ の札に入れる', () => {
+  it('欄の placeholder は「検索」だけで、条件の書き方は欄の右の ⓘ に入れる', () => {
     mount();
     const kw = screen.getByLabelText('検索');
     expect(kw.getAttribute('placeholder')).toBe('検索');
@@ -240,7 +240,7 @@ describe('HomeScreen の欄（欄が正）', () => {
     expect(tip).toHaveTextContent('file:');
     expect(tip).not.toHaveTextContent('コマンドパレット');
   });
-  it('欄の札は「名前」「要約」「トランスクリプト」の 3 つで、語を打っているあいだだけ色が付く', () => {
+  it('欄のラベルは「名前」「要約」「トランスクリプト」の 3 つで、語を打っているあいだだけ色が付く', () => {
     const { unmount } = mount();
     const tags = () => Array.from(document.querySelectorAll('.sessions-keyword-tag'));
     expect(tags().map((x) => x.textContent)).toEqual(['名前', '要約', 'トランスクリプト']);
@@ -290,7 +290,7 @@ describe('HomeScreen の欄（欄が正）', () => {
   });
 });
 
-describe('HomeScreen の検索の結果（見出しと札）', () => {
+describe('HomeScreen の検索の結果（見出しとラベル）', () => {
   const head = (id: 'nameMatch' | 'transcriptMatch', label: string, count: number | null): ListItem => ({ kind: 'head', id, label, count });
   const rows = [row('a', { name: 'CSV の書き出し', nameMarks: [{ text: 'CSV', hit: true }, { text: ' の書き出し', hit: false }] }), row('b', { summaryMatch: true }), row('c', { excerpt: [{ text: '…', hit: false }, { text: 'CSV', hit: true }, { text: '…', hit: false }] })];
   const items: ListItem[] = [head('nameMatch', '名前に一致', 2), { kind: 'row', row: rows[0]! }, { kind: 'row', row: rows[1]! }, head('transcriptMatch', 'トランスクリプトに一致', 12), { kind: 'row', row: rows[2]! }];
@@ -307,7 +307,7 @@ describe('HomeScreen の検索の結果（見出しと札）', () => {
     const h = screen.getByRole('heading', { name: '名前に一致' });
     expect(h.querySelector('.row-head-count')).toBeNull();
   });
-  it('名前の一致は、行の名前の中で印を付け、要約に当たった行には「要約に一致」の札を付ける', () => {
+  it('名前の一致は、行の名前の中で印を付け、要約に当たった行には「要約に一致」のラベルを付ける', () => {
     found();
     const els = screen.getAllByRole('row');
     expect(els[0]!.querySelector('.row-name mark.hit')).toHaveTextContent('CSV');
@@ -385,28 +385,28 @@ describe('HomeScreen の始める前の確認（帯の最後の群）', () => {
     const base = presentHomeBand(cards, ja, [ready.group]);
     return { band: base, idle: false, note: ready.note, setup: true };
   };
-  it('確認の群は帯の錠剤になり、帯の右端に 1 行の文を出す。ようこその札と確認リストの区画は無い', () => {
+  it('確認の群は帯の錠剤になり、帯の右端に 1 行の文を出す。ようこそのカードと確認リストの区画は無い', () => {
     const { container } = mount(withReady(none), none);
     expect(screen.getByRole('button', { name: /^セットアップの確認 準備完了 4 \/ 7$/ })).toBeInTheDocument();
     // tmux と claude が揃っているので、帯の右端の文は出さない。
     expect(container.querySelector('.band-text')).toBeNull();
     expect(container.querySelector('.onboarding')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'ようこそ' })).toBeNull();
-    // 一覧の空の札の「クイックセッションを開始」は、初めての人に残す。
+    // 一覧の空のカードの「クイックセッションを開始」は、初めての人に残す。
     expect(container.querySelector('.home')).not.toBeNull();
   });
-  it('セッションがまだ 1 つも無い人には、一覧の空の札に「クイックセッションを開始」を残す。帯の 1 行は重ねない', () => {
+  it('セッションがまだ 1 つも無い人には、一覧の空のカードに「クイックセッションを開始」を残す。帯の 1 行は重ねない', () => {
     const { onAction } = mount({ ...withReady(none), allCount: 0, list: listProps({ rows: [], total: 0, allCount: 0 }) }, none);
     expect(screen.getByRole('heading', { name: 'セッションはまだありません' })).toBeInTheDocument();
     expect(screen.getByText('セットアップの確認が済んでいなくても、クイックセッションから始められます')).toBeInTheDocument();
   });
-  it('確認の群が無い人の空の札は、見出しとボタンだけで、説明の文を添えない', () => {
+  it('確認の群が無い人の空のカードは、見出しとボタンだけで、説明の文を添えない', () => {
     const { container } = mount({ allCount: 0, list: listProps({ rows: [], total: 0, allCount: 0 }) }, none);
     expect(screen.getByRole('heading', { name: 'セッションはまだありません' })).toBeInTheDocument();
     expect(container.querySelector('.empty-card p')).toBeNull();
     expect(screen.getByRole('button', { name: 'クイックセッションを開始' })).toBeInTheDocument();
   });
-  it('セッションがまだ 1 つも無い人の札のボタンは、UiAction を出す', () => {
+  it('セッションがまだ 1 つも無い人のカードのボタンは、UiAction を出す', () => {
     const { onAction } = mount({ ...withReady(none), allCount: 0, list: listProps({ rows: [], total: 0, allCount: 0 }) }, none);
     expect(screen.queryByText('実行中のセッションはありません')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'クイックセッションを開始' }));
@@ -414,7 +414,7 @@ describe('HomeScreen の始める前の確認（帯の最後の群）', () => {
     fireEvent.click(screen.getByRole('button', { name: '新しいセッション' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.new.open' });
   });
-  it('セッションがある人の一覧には、空の札を出さない', () => {
+  it('セッションがある人の一覧には、空のカードを出さない', () => {
     mount();
     expect(screen.queryByRole('heading', { name: 'セッションはまだありません' })).toBeNull();
   });

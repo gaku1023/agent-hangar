@@ -312,7 +312,7 @@ describe('読み込み画面', () => {
     expect(js).toContain('const LOGO = 128;');
   });
   // ロゴの中心を窓の中心に置く。名前と文は流れから外してロゴの下に下げる。
-  // 失敗は 1 枚の札（#fail）で出し、そのとき読み込みの絵（main）ごと退ける。
+  // 失敗は 1 枚のカード（#fail）で出し、そのとき読み込みの絵（main）ごと退ける。
   it('起動画面は、ロゴだけで真ん中を決め、名前と文をその下に下げる', () => {
     const html = read('loading/index.html');
     expect(html).toMatch(/<main>\s*<img id="logo"[^>]*>\s*<div class="caption">\s*<h1>Hangar<\/h1>\s*<p id="status">/);
@@ -320,9 +320,9 @@ describe('読み込み画面', () => {
     expect(html).not.toContain("main:has(#status[data-level='error'])");
     expect(html).not.toMatch(/main \{[^}]*white-space/);
   });
-  // macOS の窓の左上には信号の 3 点が重なる。失敗の札のロゴは、UI のヘッダーの左の空き（--lights-end）と同じだけ右に置く。
+  // macOS の窓の左上には信号の 3 点が重なる。失敗のカードのロゴは、UI のヘッダーの左の空き（--lights-end）と同じだけ右に置く。
   // Windows の窓は標準の枠で、窓の中に信号は無い。殻は印を付けないので、UI の既定（--head-lead、16px）と同じ位置から始める。
-  it('失敗の札のロゴは、macOS の殻の中では信号の 3 点の右（--lights-end）から、それ以外では 16px から始める', () => {
+  it('失敗のカードのロゴは、macOS の殻の中では信号の 3 点の右（--lights-end）から、それ以外では 16px から始める', () => {
     const tokens = fs.readFileSync(path.resolve(app, '../../packages/ui/src/styles/tokens.css'), 'utf8');
     const lights = tokens.match(/--lights-end: (\d+)px;/)?.[1];
     expect(lights).toBeDefined();
@@ -351,7 +351,7 @@ describe('読み込み画面', () => {
     expect(html.match(/'Hiragino Sans'/g)).toHaveLength(fonts.length);
   });
   // 命令の欄は、画面で末尾が … で切れていた（Windows の長い PowerShell の命令、2026-10-11）。折り返して全文を見せる。
-  it('失敗の札の命令の欄は、切らずに折り返して全文を見せる', () => {
+  it('失敗のカードの命令の欄は、切らずに折り返して全文を見せる', () => {
     const html = read('loading/index.html');
     const rule = html.match(/\.fail-cmd code \{[^}]*\}/)?.[0];
     expect(rule).toBeDefined();
@@ -360,9 +360,9 @@ describe('読み込み画面', () => {
     expect(rule).toContain('white-space: pre-wrap');
     expect(rule).toContain('overflow-wrap: anywhere');
   });
-  // 札の操作の並びは Tab の順（命令のコピー、詳細を開く、詳細、全文をコピー、ログを開く、もう一度試す）で、DOM もこの順に置く。
-  // Node が無いときの札は、もう一度試すを命令のすぐ下の置き場（fail-primary）へ移す（boot.js）。
-  it('失敗の札の操作は、DOM を Tab の順に置く', () => {
+  // カードの操作の並びは Tab の順（命令のコピー、詳細を開く、詳細、全文をコピー、ログを開く、もう一度試す）で、DOM もこの順に置く。
+  // Node が無いときのカードは、もう一度試すを命令のすぐ下の置き場（fail-primary）へ移す（boot.js）。
+  it('失敗のカードの操作は、DOM を Tab の順に置く', () => {
     const html = read('loading/index.html');
     const tag = (id: string) => (id === 'fail-detail' ? 'pre' : id === 'fail-primary' ? 'div' : 'button');
     const at = ['fail-command-copy', 'fail-primary', 'fail-detail-toggle', 'fail-detail', 'fail-copy-all', 'boot-log', 'boot-retry'].map((id) => html.indexOf(`<${tag(id)} id="${id}"`));
@@ -381,17 +381,17 @@ describe('読み込み画面', () => {
     expect(read('src-tauri/src/lib.rs')).toContain('"window.__hangarBootProgress && window.__hangarBootProgress({{');
     expect(read('loading/boot.js')).toContain('window.__hangarBootProgress = ');
   });
-  // 殻は起動の失敗を、種類と数だけ決まった式で渡す。口の名前が食い違うと、札が出ないまま読み込み中の絵が残る。
+  // 殻は起動の失敗を、種類と数だけ決まった式で渡す。口の名前が食い違うと、カードが出ないまま読み込み中の絵が残る。
   it('殻が失敗を渡す口（__hangarBootFail）を、起動画面が持つ', () => {
     expect(read('src-tauri/src/bootfail.rs')).toContain('"window.__hangarBootFail && window.__hangarBootFail({})"');
     expect(read('loading/boot.js')).toContain('window.__hangarBootFail = ');
   });
-  // 殻は起動に失敗したとき 1 度だけ自分で更新を確かめ、見つけた版を決まった式で渡す。口の名前が食い違うと、札に新しい版が出ない。
+  // 殻は起動に失敗したとき 1 度だけ自分で更新を確かめ、見つけた版を決まった式で渡す。口の名前が食い違うと、カードに新しい版が出ない。
   it('殻が見つけた更新を渡す口（__hangarBootUpdate）を、起動画面が持つ', () => {
     expect(read('src-tauri/src/lib.rs')).toContain('"window.__hangarBootUpdate && window.__hangarBootUpdate({})"');
     expect(read('loading/boot.js')).toContain('window.__hangarBootUpdate = ');
   });
-  // 札の種類は、殻（bootfail.rs の KINDS）と頁の表（boot-fail.js の FAIL_KINDS）と、サーバが書く 4 種類（bootError.ts）で揃える。
+  // カードの種類は、殻（bootfail.rs の KINDS）と頁の表（boot-fail.js の FAIL_KINDS）と、サーバが書く 4 種類（bootError.ts）で揃える。
   it('失敗の種類は、殻と頁の表で同じ並びで、サーバが書く種類はその部分になる', async () => {
     const rust = [...(read('src-tauri/src/bootfail.rs').match(/pub const KINDS: &\[&str\] = &\[([^\]]*)\]/)?.[1] ?? '').matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
     const page = (await import(pathToFileURL(path.join(app, 'loading', 'boot-fail.js')).href)) as { FAIL_KINDS: string[] };
@@ -409,7 +409,7 @@ describe('読み込み画面', () => {
     expect(read('src-tauri/src/bootfail.rs')).toContain(`pub const BOOT_ERROR_FILE: &str = "${file}";`);
   });
   // 頁の言語は、設定の言語（shared の LANGUAGES）と同じで、先頭が既定である。
-  it('失敗の札の言語は、shared の LANGUAGES と同じ', async () => {
+  it('失敗のカードの言語は、shared の LANGUAGES と同じ', async () => {
     const page = (await import(pathToFileURL(path.join(app, 'loading', 'boot-fail.js')).href)) as { LANGS: string[] };
     expect(page.LANGS).toEqual([...LANGUAGES]);
   });
@@ -500,10 +500,10 @@ describe('capabilities', () => {
   // 起動画面は殻の中の頁（tauri://localhost）なので、remote を持たない。もう一度試すは起動画面からだけ呼べる。
   // 起動の様子の問い合わせ（boot_state）も起動画面だけが使う。頁の口が出来る前に起きた失敗を引き取るためである。
   // 試験のための書き出し（boot_probe）も起動画面だけに与える。殻は試験用の build で HANGAR_BOOT_PROBE を持って起きたときだけ書き、ふだんは何もしない。
-  // 更新の 4 つも起動画面に与える。起動に失敗する版を入れた人が、UI まで届かなくても札から新しい版を受け取れるようにするためである。
-  // 札を描いたことの知らせ（boot_card_shown）も起動画面だけに与える。殻はこれを受けてから 1 度だけ更新を確かめる。
-  // Node の札の「node を選ぶ…」（pick_node）も起動画面だけに与える。選んだ Node は殻が確かめ、合えば設定の nodePath に書く。
-  it('起動画面には、起動の様子の問い合わせ、札を描いた知らせ、試験のための書き出し、もう一度試す、ログを開く、Node を選ぶ、更新の 4 つだけを与える', () => {
+  // 更新の 4 つも起動画面に与える。起動に失敗する版を入れた人が、UI まで届かなくてもカードから新しい版を受け取れるようにするためである。
+  // カードを描いたことの知らせ（boot_card_shown）も起動画面だけに与える。殻はこれを受けてから 1 度だけ更新を確かめる。
+  // Node のカードの「node を選ぶ…」（pick_node）も起動画面だけに与える。選んだ Node は殻が確かめ、合えば設定の nodePath に書く。
+  it('起動画面には、起動の様子の問い合わせ、カードを描いた知らせ、試験のための書き出し、もう一度試す、ログを開く、Node を選ぶ、更新の 4 つだけを与える', () => {
     const c = cap('boot-screen.json');
     expect(c.windows).toEqual(['main']);
     expect(c.remote).toBeUndefined();
@@ -511,9 +511,9 @@ describe('capabilities', () => {
     // UI の出どころには与えない。nodePath は次の起動で殻が起こす実行ファイルなので、書く口を増やさない。
     for (const f of fs.readdirSync(path.join(app, 'src-tauri/capabilities')).filter((x) => x !== 'boot-screen.json')) expect(JSON.stringify(cap(f)), f).not.toContain('allow-pick-node');
   });
-  // 起動に失敗したとき、殻は札を出す前に更新を確かめ始めない。札の最初の描画と、目録の取得や証明書の検証を重ねないためである。
-  // 確かめるのは、起動画面が札を描いたと知らせてから（boot_card_shown）で、1 度だけである（Ui::card_shown）。
-  it('殻は失敗を札へ渡すところでは更新を確かめず、札を描いた知らせを受けてから確かめる', () => {
+  // 起動に失敗したとき、殻はカードを出す前に更新を確かめ始めない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
+  // 確かめるのは、起動画面がカードを描いたと知らせてから（boot_card_shown）で、1 度だけである（Ui::card_shown）。
+  it('殻は失敗をカードへ渡すところでは更新を確かめず、カードを描いた知らせを受けてから確かめる', () => {
     const lib = read('src-tauri/src/lib.rs');
     const fail = lib.slice(lib.indexOf('\nfn fail('), lib.indexOf('\n}\n', lib.indexOf('\nfn fail(')));
     expect(fail).toContain('fail_js');
@@ -661,7 +661,7 @@ describe('殻の印', () => {
   it('殻は頁に data-shell="desktop" を付け、画面はそれでヘッダの左を信号の 3 点の分だけ空ける', () => {
     expect(read('src-tauri/src/lib.rs')).toContain("document.documentElement.dataset.shell = 'desktop'");
     // 印は macOS の殻でだけ付ける。Windows の窓は標準の枠で、信号の 3 点が無いので空けない。
-    // 読み込み画面（失敗の札のロゴ）にもサーバの頁にも、同じ条件で付ける。
+    // 読み込み画面（失敗のカードのロゴ）にもサーバの頁にも、同じ条件で付ける。
     const lib = read('src-tauri/src/lib.rs');
     const mark = lib.indexOf("document.documentElement.dataset.shell = 'desktop'");
     const guard = lib.lastIndexOf('if cfg!(target_os = "macos") {', mark);

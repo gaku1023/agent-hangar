@@ -45,8 +45,8 @@ function screenOf(slice: Partial<PeerChatSlice>) {
   return { actions, props, ...r };
 }
 
-describe('セッション画面: ほかの PC の会話の右の欄（現在の札）', () => {
-  it('札の材料があれば、手元と同じ右の欄に現在の札を置く。状態、意図、直近のツール、サブエージェント、アーティファクトの数が出る', () => {
+describe('セッション画面: ほかの PC の会話の右の欄（現在のカード）', () => {
+  it('カードの材料があれば、手元と同じ右の欄に現在のカードを置く。状態、意図、直近のツール、サブエージェント、アーティファクトの数が出る', () => {
     const { container } = screenOf({ card: card() });
     const slot = container.querySelector('.c-body > .toc-slot') as HTMLElement;
     expect(slot).not.toBeNull();
@@ -63,7 +63,7 @@ describe('セッション画面: ほかの PC の会話の右の欄（現在の�
     expect(container.querySelector('.toc-pane')).toBeNull();
   });
 
-  it('context の量は、札があれば手元の会話と同じく札の状態の行の右端に出し、チャットの状態の行には出さない', () => {
+  it('context の量は、カードがあれば手元の会話と同じくカードの状態の行の右端に出し、チャットの状態の行には出さない', () => {
     const st = build({ card: card() }, session({ stats: { ...stats, contextTokens: 151_000, contextSize: 200_000 } as never }));
     const props = presentSession(initialState(), st, NOW, 's1');
     const { container } = render(<LanguageRoot language="ja"><ActionRoot onAction={() => {}} background={() => {}}><SessionScreen {...props} /></ActionRoot></LanguageRoot>);
@@ -71,14 +71,14 @@ describe('セッション画面: ほかの PC の会話の右の欄（現在の�
     expect(container.querySelector('.pchat-bar .ctx-label')).toBeNull();
   });
 
-  it('札が無い間は、context の量をチャットの状態の行に残す', () => {
+  it('カードが無い間は、context の量をチャットの状態の行に残す', () => {
     const st = build({ card: null }, session({ stats: { ...stats, contextTokens: 151_000, contextSize: 200_000 } as never }));
     const props = presentSession(initialState(), st, NOW, 's1');
     const { container } = render(<LanguageRoot language="ja"><ActionRoot onAction={() => {}} background={() => {}}><SessionScreen {...props} /></ActionRoot></LanguageRoot>);
     expect(container.querySelector('.pchat-bar .ctx-label')).toHaveTextContent('151K/200K');
   });
 
-  it('札の材料が無い間（古い相手、止まった会話）は、右の欄を出さず、本文が全幅のまま', () => {
+  it('カードの材料が無い間（古い相手、止まった会話）は、右の欄を出さず、本文が全幅のまま', () => {
     const { container } = screenOf({ card: null });
     expect(container.querySelector('.toc-slot')).toBeNull();
     expect(container.querySelector('.c-body')).toHaveAttribute('data-toc', 'none');
@@ -104,13 +104,13 @@ describe('セッション画面: ほかの PC の会話の右の欄（現在の�
     expect(chip).toHaveTextContent('2');
   });
 
-  it('⌘J の開閉（transcript.toggle）で畳める。畳むと状態の行の右端に開く札が出て、押すと同じ操作を出す', () => {
+  it('⌘J の開閉（transcript.toggle）で畳める。畳むと状態の行の右端に開くボタンが出て、押すと同じ操作を出す', () => {
     const { actions, container } = screenOf({ card: card() });
     fireEvent.click(within(container.querySelector('.toc-slot-head') as HTMLElement).getByRole('button'));
     expect(actions).toContainEqual({ type: 'transcript.toggle' });
   });
 
-  it('裏だけ動いているとき（status は busy のまま、札の aside）、本文の頭の状態も札も「バックグラウンドで作業中」で、色は aside。預かりの案内は出さず、そのまま送れる', () => {
+  it('裏だけ動いているとき（status は busy のまま、カードの aside）、本文の頭の状態もカードも「バックグラウンドで作業中」で、色は aside。預かりの案内は出さず、そのまま送れる', () => {
     const { container } = screenOf({ card: card({ aside: { shell: false, agents: 1 } }), items: [{ uuid: 'a1', at: 1, kind: 'assistant', text: '調べています' }] });
     const bar = container.querySelector('.pchat-bar')!;
     expect(bar).toHaveTextContent('バックグラウンドで作業中');
@@ -136,7 +136,7 @@ describe('presentPeerChat: 裏だけ（aside）', () => {
     expect(v).toMatchObject({ status: 'busy', statusLabel: 'バックグラウンドで作業中', tone: 'aside', composer: { kind: 'send', hint: null, canInterrupt: false } });
   });
 
-  it('入力待ちと休みは、札に aside があっても裏だけとは読まない', () => {
+  it('入力待ちと休みは、カードに aside があっても裏だけとは読まない', () => {
     expect(presentPeerChat(build({ status: 'waiting', card: card({ aside: { shell: true, agents: 0 } }) }), 's1', ja)).toMatchObject({ tone: 'waiting', composer: { kind: 'queue' } });
     expect(presentPeerChat(build({ status: 'idle', card: card({ aside: { shell: true, agents: 0 } }) }), 's1', ja)).toMatchObject({ tone: 'idle', composer: { kind: 'send' } });
   });

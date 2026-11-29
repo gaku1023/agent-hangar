@@ -2,9 +2,9 @@ import { PEER_CHAT_CARD_CALLS_MAX, utteranceHead, PEER_CHAT_CARD_MAX_BYTES, type
 import type { HostSession } from './hostTypes.ts';
 
 /**
- * 現在の札（NowCard）の材料を組む（元の PC 側）。
+ * 現在のカード（NowCard）の材料を組む（元の PC 側）。
  * 組み立て（文言、並び、状態の色）は見る側の presenter（presentNowCard）に任せ、ここは材料を小さく刈るだけにする。
- * 札には自前の上限（PEER_CHAT_CARD_MAX_BYTES）があり、本文の項目の枠を食わない。
+ * カードには自前の上限（PEER_CHAT_CARD_MAX_BYTES）があり、本文の項目の枠を食わない。
  */
 
 export type CardSource = {
@@ -64,7 +64,7 @@ function agentsOf(agents: LiveAgentDto[], max: number, text: number): LiveAgentD
 }
 
 /**
- * 材料を組む。大きすぎれば、サブエージェントの文、本数、手の数の順に縮め、縮めきれなければ null（札を付けない）。
+ * 材料を組む。大きすぎれば、サブエージェントの文、本数、手の数の順に縮め、縮めきれなければ null（カードを付けない）。
  * 登録が動いていなければ（live が null）作らない。
  */
 export function buildPeerChatCard(src: CardSource): PeerChatCard | null {

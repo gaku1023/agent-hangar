@@ -31,15 +31,15 @@ export type StatusTabProps = { tab: StatusTab; label: string; count: string; hot
  */
 export type SessionListProps = { text: string; filter: SearchFilter; projects: { id: string; name: string }[]; rows: SessionRowProps[]; total: number; loading: boolean; mode: 'all' | 'search'; conditions: string[]; tabs: StatusTabProps[]; tab: StatusTab; pager: PagerProps | null; statusColumn: boolean; tokens: QueryToken[]; hints: string[]; allCount: number; items?: ListItem[] | null };
 
-/** 一覧の全件の軽い札。絞り込みとタブの件数に要る状態だけを持つ（candidate は提案があれば true）。 */
+/** 一覧の全件の軽い項目。絞り込みとタブの件数に要る状態だけを持つ（candidate は提案があれば true）。 */
 type Facet = { s: SessionDto; id: string; state: SessionRowProps['state']; candidate: true | null };
 
 /** 状態がどれも同じになるタブ。行の状態の列を畳む。 */
 const UNIFORM_TABS: StatusTab[] = ['done', 'paused', 'archived'];
-/** 状態の列を出すか。Active の行は札を持たないので、Active のタブでは提案の札があるときだけ出す。 */
+/** 状態の列を出すか。Active の行はステータスを持たないので、Active のタブでは提案のラベルがあるときだけ出す。 */
 const statusColumnOf = (tab: StatusTab, rows: { candidate: unknown }[]): boolean => (tab === 'active' ? rows.some((r) => r.candidate !== null) : !UNIFORM_TABS.includes(tab));
 
-/** タブの並び。ステータスの札（Active、Paused、Done、Archived）は、日本語でも英語のまま出す定数である。 */
+/** タブの並び。ステータスのステータス（Active、Paused、Done、Archived）は、日本語でも英語のまま出す定数である。 */
 const TAB_ORDER: StatusTab[] = ['all', 'proposed', 'active', 'paused', 'done', 'archived'];
 const STATUS_WORD: Record<'active' | 'paused' | 'done' | 'archived', string> = { active: 'Active', paused: 'Paused', done: 'Done', archived: 'Archived' };
 const tabLabel = (t: Translate, tab: StatusTab): string => (tab === 'all' ? t('list.tab.all') : tab === 'proposed' ? t('list.tab.pending') : STATUS_WORD[tab]);
@@ -92,7 +92,7 @@ function hintOf(t: Translate, token: string): string {
  * 語か触ったファイルがあるときはサーバの結果を、そうでなければ手元の全件を、同じ平らな並びにする。
  * inProject を渡すと、そのプロジェクトのセッションだけを手元の全件とする（タブの件数も、見出しの件数もその分だけになる）。
  * サーバの結果は、問い合わせのときにプロジェクトで絞ってある（mediator/screen.ts の searchParams）。
- * プロジェクトは画面が決めているので、絞り込み（State.search.filter）には入れず、条件の行と欄の札にも出さない。
+ * プロジェクトは画面が決めているので、絞り込み（State.search.filter）には入れず、条件の行と欄のチップにも出さない。
  */
 export function presentSessionList(state: State, store: Store, now: number, inProject?: string): SessionListProps {
   const t = translatorOf(store);
@@ -102,8 +102,8 @@ export function presentSessionList(state: State, store: Store, now: number, inPr
   // 並びの元は row.ts の sortForList（生きているものを先に、残りは新しい順）。タブの件数もこの全件から数える。
   // 非対話の会話（claude -p などのバッチ。SessionDto.headless）は、検索で当たったときだけ出す。Store には検索の結果が入れる。
   const mine = Object.values(store.sessions).filter((s) => !s.headless && (inProject === undefined || s.projectId === inProject));
-  // 全件については、絞り込みとタブの件数に要る状態だけを持つ軽い札を作る。行そのもの（メニュー、git の札、時刻の語）は、並べる行だけ組む。
-  // 5,000 セッションの全部の行を配信のたびに組むと、1 回の描画に数十 ms かかる。札の state と candidate は presentSessionRow と同じ読み方である。
+  // 全件については、絞り込みとタブの件数に要る状態だけを持つ軽い項目を作る。行そのもの（メニュー、git のラベル、時刻の語）は、並べる行だけ組む。
+  // 5,000 セッションの全部の行を配信のたびに組むと、1 回の描画に数十 ms かかる。項目の state と candidate は presentSessionRow と同じ読み方である。
   const all: Facet[] = sortForList(mine).map((s) => ({ s, id: s.id, state: s.state?.status ?? null, candidate: s.state?.candidate ? true : null }));
   const built = new Map<string, SessionRowProps>();
   const rowOf = (x: Facet): SessionRowProps => { let r = built.get(x.id); if (!r) { r = presentSessionRow(x.s, store, now); built.set(x.id, r); } return r; };

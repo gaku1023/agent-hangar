@@ -11,7 +11,7 @@ export type { AgentKind };
 
 export interface AgentDriver {
   readonly kind: AgentKind;
-  /** エージェントに有るものと無いもの。画面の札の出し分けと、RunManager の入口で断るのに使う。 */
+  /** エージェントに有るものと無いもの。画面の表示の出し分けと、RunManager の入口で断るのに使う。 */
   readonly caps: AgentCaps;
   readonly launch: AgentLauncher;
   /** 状態の面。一覧を読む側は、各 driver の写しを束ねた agent/liveHub.ts の LiveHub を通して読む。 */
@@ -66,7 +66,7 @@ export type LaunchSpec = {
   permissions?: { allow: string[]; deny: string[] };
   /**
    * sandbox の外での実行（昇格）を求められなくする（統括の会話だけ。docs/design.md「統括」）。
-   * Codex だけが読み、権限の 3 段の sandbox はそのままに、承認を never にする。人が承認の札で許しても、統括は書けない。
+   * Codex だけが読み、権限の 3 段の sandbox はそのままに、承認を never にする。人が承認の確認で許しても、統括は書けない。
    */
   noEscalation?: boolean;
   /**
@@ -116,7 +116,7 @@ export interface AgentLauncher {
   plan(bin: string, mode: SessionMode, spec: LaunchSpec): LaunchPlan;
   /**
    * 動いている会話のモデルを整え直す（起動前の準備のうち、ローカルのモデルの段だけ）。
-   * 起動後に長さが足りずに落ちた札の「整えて再開」から呼ぶ。持たない driver（Claude）では呼ばない。
+   * 起動後に長さが足りずに落ちた通知カードの「整えて再開」から呼ぶ。持たない driver（Claude）では呼ばない。
    */
   prepare?(target: { sessionId: string; cwd: string; model: string | null }, prep: import('../runs/launchPrep.ts').LaunchPrep): Promise<void>;
   /**
@@ -184,7 +184,7 @@ export type RecordFacts = {
 };
 
 /**
- * 実行中のセッションが最後に何をしたか。Home の札に出す。
+ * 実行中のセッションが最後に何をしたか。Home のカードに出す。
  * toolId は、AskUserQuestion の答え（tool_result）がどの呼び出しへのものかを見分けるために持つ。
  */
 export type Activity = { tool: string; summary: string; toolId: string; question: string | null };

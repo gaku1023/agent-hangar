@@ -14,7 +14,7 @@ import { LanguageRoot } from './primitives/language.tsx';
 import { ToastStack } from './ToastStack.tsx';
 import { sessionDto } from '../test/sessionDto.ts';
 
-// 中断の群の引き出しと、同じファイルの編集の札（2026-10-12 の試作の推す組み合わせ）。
+// 中断の群の引き出しと、同じファイルの編集の警告（2026-10-12 の試作の推す組み合わせ）。
 
 const NOW = new Date(2026, 9, 12, 9, 0).getTime();
 const at = (h: number, m: number) => new Date(2026, 9, 12, h, m).getTime();
@@ -66,7 +66,7 @@ const overlap: SessionOverlapDto = { with: ['y'], files: [{ path: '/w/alpha/src/
 const overlapStore = () => storeOf([dto('x', { live: 'busy', overlap }), dto('y', { live: 'busy' })]);
 
 describe('同じファイルの編集', () => {
-  it('実行中の行に琥珀の札、錠剤に点。札を押すと中身が開き、worktree と表示しないを押せる', () => {
+  it('実行中の行に琥珀のバッジ、錠剤に点。バッジを押すと中身が開き、worktree と表示しないを押せる', () => {
     const state: State = { ...initialState() };
     const onAction = vi.fn<(i: UiAction) => void>();
     const p = presentHomeScreen(state, overlapStore(), NOW);
@@ -87,7 +87,7 @@ describe('同じファイルの編集', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'overlap.dismiss', sessionId: 'x', with: 'y', paths: ['/w/alpha/src/rank.ts'] });
   });
 
-  it('現在の札の 1 節は、相手の名前を押すとそのセッションを開く', () => {
+  it('現在のカードの 1 節は、相手の名前を押すとそのセッションを開く', () => {
     const onAction = vi.fn<(i: UiAction) => void>();
     render(<LanguageRoot language="ja"><ActionRoot onAction={onAction}><OverlapBlock overlap={presentOverlap(overlapStore(), 'x', NOW)!} /></ActionRoot></LanguageRoot>);
     expect(screen.getByRole('note').textContent).toContain('も rank.ts を編集しています（直近 10 分）');

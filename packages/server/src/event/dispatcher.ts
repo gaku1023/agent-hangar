@@ -17,7 +17,7 @@ import { addEventRun, deleteBinding, expireBindings, failStaleRuns, finishEventR
  *   hook は外の webhook の結び付けに当たる。
  * - repo：GitHub の事実が repo を持たないときは、どの結び付けにも当てない。
  * - pr：結び付けが pr を持つなら、事実の number と同じものだけ。
- * - labels：結び付けが札を持つなら、事実の札のどれかと重なるものだけ。
+ * - labels：結び付けがラベルを持つなら、事実のラベルのどれかと重なるものだけ。
  * 大文字小文字は区別しない。
  *
  * 動き：
@@ -56,7 +56,7 @@ export type DispatcherDeps = {
    * 分からなければ null（誰も自分とみなさない）。
    */
   me?: () => Promise<string | null>;
-  /** 利用者への知らせ（画面の札）。 */
+  /** 利用者への知らせ（画面の通知カード）。 */
   notify?: (message: string) => void;
   /**
    * 利用者が選ぶのを待つ事実を積んだ。

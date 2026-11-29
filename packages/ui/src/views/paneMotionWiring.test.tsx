@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate; paneDrag.cancel(); paneDrag.landed(); document.body.innerHTML = ''; });
 
-describe('ドラッグの札の終わり', () => {
+describe('ドラッグの表示の終わり', () => {
   const src = { kind: 'session' as const, sessionId: 's1', name: 'x' };
   it('動くときは、離しても行き先を残す（吸い込み）。landed で消える。やめたときも同じ', () => {
     on('420ms');
@@ -25,11 +25,11 @@ describe('ドラッグの札の終わり', () => {
     paneDrag.move(src, 1, 1);
     act(() => paneDrag.cancel());
     expect(paneDrag.landing()).toMatchObject({ ok: false });
-    // 新しいドラッグが始まったら、前の札の動きは捨てる。
+    // 新しいドラッグが始まったら、前の表示の動きは捨てる。
     paneDrag.move(src, 2, 2);
     expect(paneDrag.landing()).toBeNull();
   });
-  it('動きを減らす設定では、行き先を残さず札はすぐ消える', () => {
+  it('動きを減らす設定では、行き先を残さず表示はすぐ消える', () => {
     on('0ms');
     paneDrag.move(src, 5, 5);
     paneDrag.finish();

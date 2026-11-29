@@ -29,7 +29,7 @@ describe('opencode の許可', () => {
     expect(toPeerChatAsk(a, {}).options.map((o) => o.key)).toEqual(['once', 'session', 'deny']);
   });
 
-  it('会話に札が無ければ null', () => {
+  it('会話に確認が無ければ null', () => {
     expect(setup().port.current('ses_1')).toBeNull();
     expect(setup({ perms: [perm()] }).port.current('ses_other')).toBeNull();
   });
@@ -53,7 +53,7 @@ describe('opencode の許可', () => {
     expect(await port.answer('ses_1', must(port.current('ses_1')), { kind: 'permission', choice: 'once' })).toBe(r);
   });
 
-  it('もう無い札には送らず gone', async () => {
+  it('もう無い確認には送らず gone', async () => {
     const { port, calls } = setup({ perms: [] });
     const a: AgentPendingAsk = { provider: 'opencode', stableId: 'per_9', api: { requestKey: 'per_9', method: 'POST' }, kind: 'permission', choices: OPENCODE_PERMISSION_CHOICES, questions: [] };
     expect(await port.answer('ses_1', a, { kind: 'permission', choice: 'once' })).toBe('gone');

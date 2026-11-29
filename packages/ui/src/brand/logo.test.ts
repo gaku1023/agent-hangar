@@ -12,8 +12,8 @@ describe('ロゴの原図', () => {
     expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
     expect(mix('#1c1b2e', '#e2e7ff', 0)).toBe('#1c1b2e');
   });
-  // 仕様の「原図」の表：4 本、1 本奥へ 0.85 倍、霞は奥の札で 86%。
-  it('札は奥へ 0.85 倍ずつ小さくなり、奥ほど霞む', () => {
+  // 仕様の「原図」の表：4 本、1 本奥へ 0.85 倍、霞は奥のカードで 86%。
+  it('カードは奥へ 0.85 倍ずつ小さくなり、奥ほど霞む', () => {
     const s = slots(4);
     expect(s.map((p) => Number(p.s.toFixed(4)))).toEqual([1, 0.85, 0.7225, 0.6141]);
     expect(s.map((p) => Number(p.t.toFixed(3)))).toEqual([0, 0.287, 0.573, 0.86]);
@@ -25,7 +25,7 @@ describe('ロゴの原図', () => {
     expect(count(logoSvg({ front: true }))).toBe(1);
     expect(logoSvg({ front: true })).not.toContain('hangar-rail');
   });
-  it('先頭の札のカーソルは杏のまま、奥の札のカーソルには霞がかかる', () => {
+  it('先頭のカードのカーソルは杏のまま、奥のカードのカーソルには霞がかかる', () => {
     const svg = logoSvg();
     expect(svg).toContain(`fill="${CURSORS[0]}"`);
     expect(svg).not.toContain(`fill="${CURSORS[1]}"`);
@@ -43,7 +43,7 @@ describe('ロゴの原図', () => {
     }
   });
   // サイドバーのワードマークは、原図の余白を切り落とした図を使う。竿の右端は群れより上へ伸びるので、それも含めて収める。
-  it('余白を切り落とした図は 4 本のままで、竿と札が切り抜いた枠に収まる', () => {
+  it('余白を切り落とした図は 4 本のままで、竿とカードが切り抜いた枠に収まる', () => {
     const svg = logoSvg({ crop: true });
     expect(count(svg)).toBe(4);
     const [x0, y0, w, h] = svg.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number) as [number, number, number, number];

@@ -254,7 +254,7 @@ export function bootRuns(
     codex: { store: codexAccountStore, primaryDir: codexPrimaryDir, auth: codexAuth, service: codexAccounts, enabled: codexOn },
     broadcast: (dto) => hub.broadcast({ type: 'accounts.update', accounts: dto }),
   };
-  // 予定の札に出すアカウントの表示名を、配る層が引けるようにする。
+  // 予定のカードに出すアカウントの表示名を、配る層が引けるようにする。
   delivery.publisher?.setAccountNamer(accountNamerOf(accounts));
   // 別の PC の使用率が同期で降りてきたら、計器を配り直す。
   onRowChange((c) => { if (c.db === db && c.table === 'account_usage' && c.origin === 'apply') accounts.broadcast(buildAccountsDto(accounts)); });

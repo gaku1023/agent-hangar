@@ -4,7 +4,7 @@ import { InfoTip } from './InfoTip.tsx';
 /**
  * 設定の 1 行。名前と説明を左、操作を右端に置く（試作の set-row）。
  * below は行の下いっぱいに広がる中身（使用量の棒、断りの文）である。
- * info は見出しの横の ⓘ に隠す説明で、押すと札で浮かぶ。
+ * info は見出しの横の ⓘ に隠す説明で、押すとポップで浮かぶ。
  * desc は常に出す必要がある文（取り消せない結果、秘密とコスト、許可、数値）だけに使う。
  */
 export function SetRow(props: { id?: string; title: string; desc?: ReactNode; info?: ReactNode; control: ReactNode; below?: ReactNode }) {

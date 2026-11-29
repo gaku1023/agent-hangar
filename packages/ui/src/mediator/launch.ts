@@ -24,9 +24,9 @@ const PREF_TEXT = ['model', 'effort', 'permissionMode'] as const;
 /**
  * 起動の params から、前回値として残す詳細だけを取り出す。空欄と既定は params に入らないので、入っているものだけが残る。
  * 設定の既定のモデル（defaultModel）と同じモデルは残さない。残すと、既定のモデルを変えてもそのプロジェクトだけ古い既定に留まる。
- * before はそのプロジェクトの前の前回値である。opencode で起こしたときは、Claude Code の札の値を前のまま残し、エージェントと opencode のモデルだけを書き換える。
+ * before はそのプロジェクトの前の前回値である。opencode で起こしたときは、Claude Code のチップの値を前のまま残し、エージェントと opencode のモデルだけを書き換える。
  * Claude Code で起こしたときは、opencode のモデルを前のまま残す。opencode のモードと自動承認は残さない（自動承認は毎回オフから始める）。
- * Codex で起こしたときは、エージェントとモデルと推論の段階だけを書き換える（Claude の札と opencode のモデルは前のまま。権限は毎回自動から始めるので残さない）。
+ * Codex で起こしたときは、エージェントとモデルと推論の段階だけを書き換える（Claude のチップと opencode のモデルは前のまま。権限は毎回自動から始めるので残さない）。
  * Codex のモデルと推論は、どのエージェントで起こしても前のまま残す。
  */
 export function launchPrefsOf(params: LaunchParams, defaultModel: string | null = null, before: LaunchPrefs = {}): LaunchPrefs {
@@ -57,7 +57,7 @@ export function readDraft(v: unknown): NewSessionDraft | null {
     const r = a as Record<string, unknown>;
     return typeof r.path === 'string' && typeof r.name === 'string' && (r.size === null || typeof r.size === 'number');
   };
-  // 空のパスと同じパスの重複は捨てる（手で書き換えられた保存値が、札の key の重複にならないように）。
+  // 空のパスと同じパスの重複は捨てる（手で書き換えられた保存値が、チップの key の重複にならないように）。
   const seen = new Set<string>();
   const kept = attachments.filter(ok).filter((a) => a.path !== '' && !seen.has(a.path) && !!seen.add(a.path));
   return { name, prompt, attachments: kept.map((a) => ({ path: a.path, name: a.name, size: a.size })) };
@@ -121,7 +121,7 @@ function strayConflict(state: State, ev: Extract<Input, { kind: 'runtime' }>['ev
 const sentOf = (params: LaunchParams): State['launchSent'] => ({ op: 'launch', agent: params.agent ?? 'claude-code', ...(params.account ? { accountId: params.account } : {}) });
 /**
  * 「同じ設定で新しいセッション…」で開くダイアログ。元の会話のプロジェクトと設定を種に入れ、本文は空にする。起動は利用者が押してから。
- * クイックセッションと未分類はクイックセッションで開く。アカウントは元のエージェントの札へ入れる。
+ * クイックセッションと未分類はクイックセッションで開く。アカウントは元のエージェントのチップへ入れる。
  */
 export function duplicateOpenAction(store: Store, id: string, s: SessionLaunchSettingsDto): Extract<UiAction, { type: 'session.new.open' }> {
   const projectId = store.sessions[id]?.projectId ?? null;
@@ -178,7 +178,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       return { state: done, effects: [{ kind: 'navigate', route: { name: 'session', id: ev.sessionId } }, ...cleared.effects] };
     }
     if (ev.type === 'peerLaunch.sent') {
-      // 別の PC への頼みが置けた。会話はこの PC に無いので、開く先は無い。ダイアログを閉じ、書きかけの下書きは役目を終えたので消す。起きたかどうかは、後からサーバが札で知らせる。
+      // 別の PC への頼みが置けた。会話はこの PC に無いので、開く先は無い。ダイアログを閉じ、書きかけの下書きは役目を終えたので消す。起きたかどうかは、後からサーバが通知カードで知らせる。
       const seeded = (state.overlay.kind === 'newSession' && !!state.overlay.seed) || state.newSessionSent === 'seeded';
       const cleared = seeded ? { state, effects: [] as Effect[] } : setDraft(state, null);
       const overlay = state.overlay.kind === 'newSession' ? { kind: 'none' as const } : state.overlay;
@@ -186,7 +186,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       return { state: { ...cleared.state, launch: { kind: 'idle' }, overlay, newSessionSent: false, launchSent: null }, effects: [{ kind: 'toast', level: 'info', message }, ...cleared.effects] };
     }
     if (ev.type === 'launch.halted') {
-      // 準備が問いで止まったか、利用者がやめた。失敗ではない。ダイアログが開いていれば進みと問いの札がそこに出るので、何も重ねない。
+      // 準備が問いで止まったか、利用者がやめた。失敗ではない。ダイアログが開いていれば進みと問いがそこに出るので、何も重ねない。
       // 閉じた後に問いで止まったときだけ、続けるには確認が要ることを知らせる（やめたのは利用者自身なので、知らせない）。
       const created = state.launch.kind === 'submitting' || state.launch.kind === 'halted' ? state.launch.createdProjectId : undefined;
       const shown = state.overlay.kind === 'newSession';
@@ -223,7 +223,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       // 前の起動の準備は、まだ走っているときだけ残す（開き直した画面に進みと「準備を中止」を出す）。止まった問いと失敗は、新しい画面に持ち越さない。
       return { state: { ...state, overlay: { kind: 'newSession', projectId: i.projectId ?? null, scratch: i.scratch === true, ...(i.dir ? { dir: i.dir } : {}), ...(i.seed ? { seed: i.seed } : {}) }, launch: { kind: 'idle' }, launchPrep: state.launchPrep && store.launchPreps[state.launchPrep.key]?.phase === 'running' ? state.launchPrep : null }, effects: [{ kind: 'focus', target: 'newSessionName' }] };
     case 'investigate.open': {
-      // エラーの札から。修復のダイアログと、起動に失敗した新しいセッションのダイアログからは、それを閉じて差し替える。
+      // エラーの通知カードから。修復のダイアログと、起動に失敗した新しいセッションのダイアログからは、それを閉じて差し替える。
       // ほかの確認や入力のダイアログが出ていれば、差し替えない（session.new.open と同じ）。
       const o = state.overlay;
       // アカウントを足すダイアログの失敗の行からも、それを閉じて差し替える。
@@ -237,7 +237,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       return launchStep(cleared, store, { kind: 'action', action: { type: 'session.new.open', scratch: true, seed: investigateSeed(store, ctx) } });
     }
     case 'setupGuide.launch': {
-      // 設定の札とホームの「仕上げ」の行から。すゝめの一言と準備の状況を入れたクイックセッションのダイアログを開く（すぐには起動しない）。
+      // 設定のカードとホームの「仕上げ」の行から。すゝめの一言と準備の状況を入れたクイックセッションのダイアログを開く（すぐには起動しない）。
       const seed = setupGuideSeed(store);
       if (!seed) return { state, effects: [] };
       return launchStep(state, store, { kind: 'action', action: { type: 'session.new.open', scratch: true, seed } });
@@ -268,7 +268,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
       }
     case 'session.new.submitPeer':
       if (state.launch.kind === 'submitting') return { state, effects: [] };
-      // 選んだ PC の起動は、前回値を書き換えない（前回値はこの PC の起動の札の値で、相手の PC の既定ではない）。
+      // 選んだ PC の起動は、前回値を書き換えない（前回値はこの PC の起動のチップの値で、相手の PC の既定ではない）。
       return { state: { ...state, launch: { kind: 'submitting' }, launchSent: { op: 'launch', agent: i.body.agent }, newSessionSent: sentMark(state), launchPrep: null }, effects: [{ kind: 'api.peerLaunch', body: i.body }] };
     case 'schedule.create':
     case 'schedule.update': {
@@ -292,7 +292,7 @@ export function launchStep(state: State, store: Store, input: Input): Step | nul
     case 'session.resume': {
       // 残った claude の確認から選んだときは、確認を閉じてから送る。
       const overlay = i.stray && state.overlay.kind === 'confirm' && state.overlay.confirm.kind === 'strayProcess' ? { kind: 'none' as const } : state.overlay;
-      // 鍵があれば、準備の進み（opencode の接続先の準備）を右下の札で見せるために覚える。準備の無い再開は何も届かないので、札は出ない。
+      // 鍵があれば、準備の進み（opencode の接続先の準備）を右下の通知カードで見せるために覚える。準備の無い再開は何も届かないので、通知カードは出ない。
       const launchPrep = i.prepKey ? { key: i.prepKey, model: null, name: null, resume: true as const } : state.launchPrep;
       return { state: { ...state, overlay, launch: { kind: 'submitting' }, launchSent: { op: 'resume', sessionId: i.id }, launchPrep }, effects: [{ kind: 'api.resume', sessionId: i.id, ...(i.stray ? { stray: i.stray } : {}), ...(i.prepKey ? { prepKey: i.prepKey } : {}) }] };
     }

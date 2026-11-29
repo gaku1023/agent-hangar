@@ -138,7 +138,7 @@ export function sessionTitleOf(db: Db, sessionId: string): string | null {
  */
 export function buildMobileFeed(src: FeedSources): MobileFeed {
   const { db, deviceId, now } = src;
-  // アカウントは Claude Code だけのもの。ほかのエージェントの行は空にし、スマホにアカウントの札を出させない。
+  // アカウントは Claude Code だけのもの。ほかのエージェントの行は空にし、スマホにアカウントのチップを出させない。
   const accountOf = (s: SessionRow): string => (s.provider === 'claude-code' ? (accountOfSession(db, s.id, deviceId) ?? PRIMARY_ACCOUNT_ID) : '');
 
   // live: 登録の会話から、sessions と最後の run を索引で引いて、この PC で終わっていない run のものだけ残す。

@@ -63,7 +63,7 @@ describe('updater の目録', () => {
     expect(m.notes).toBe('');
   });
 
-  it('リリースノートのファイルを渡せば、その中身を notes に入れる（アプリが更新の札と設定に出す）', () => {
+  it('リリースノートのファイルを渡せば、その中身を notes に入れる（アプリが更新の通知カードと設定に出す）', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'updater-'));
     fs.writeFileSync(path.join(dir, 'Hangar-v1.5.0-macos-arm64.app.tar.gz.sig'), 'SIG-MAC');
     const notes = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'notes-')), '1.5.0.md');

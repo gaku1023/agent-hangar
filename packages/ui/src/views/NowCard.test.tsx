@@ -9,12 +9,12 @@ import { NowCard } from './NowCard.tsx';
 import { LanguageRoot } from './primitives/language.tsx';
 import { useCardHeight } from './useCardHeight.ts';
 
-// 札の背の決め方そのものは useCardHeight.test で見る。ここでは、札が何を節目の鍵として渡すかだけを表示。
+// カードの背の決め方そのものは useCardHeight.test で見る。ここでは、カードが何を節目の鍵として渡すかだけを表示。
 vi.mock('./useCardHeight.ts', async (original) => {
   const m = await original<typeof import('./useCardHeight.ts')>();
   return { ...m, useCardHeight: vi.fn(m.useCardHeight) };
 });
-/** 直近の描画で札が useCardHeight に渡した（セッション、節目の鍵）。 */
+/** 直近の描画でカードが useCardHeight に渡した（セッション、節目の鍵）。 */
 const heightArgs = () => vi.mocked(useCardHeight).mock.calls.at(-1)!;
 
 const ja = translator('ja');
@@ -42,7 +42,7 @@ function mount(p: Partial<CardInput> = {}, language: 'ja' | 'en' = 'ja') {
 }
 const card = () => screen.getByRole('region', { name: 'セッションの現在の状態' });
 
-describe('現在の札の止まっている理由の欄', () => {
+describe('現在のカードの止まっている理由の欄', () => {
   it('許可待ちは盾と、命令の全文と答え方を出す', () => {
     const view = mount({ activity: null, reason: 'permission', permission: { tool: 'Bash', input: 'rm -rf ./build/cache', description: '古いキャッシュを消す' } });
     const card = view.container.querySelector('.now-card')!;
@@ -63,7 +63,7 @@ describe('現在の札の止まっている理由の欄', () => {
 });
 
 describe('NowCard の状態の行', () => {
-  it('札は region で、状態の語だけを知らせの領域（role="status"）にする', () => {
+  it('カードは region で、状態の語だけを知らせの領域（role="status"）にする', () => {
     mount();
     expect(card()).not.toHaveAttribute('role', 'status');
     const status = screen.getByRole('status');
@@ -93,7 +93,7 @@ describe('NowCard の状態の行', () => {
     expect(card().querySelector('.nc-question')).toBeNull();
   });
 
-  it('札には、コンテキスト使用量、コスト、ターン、トークン、ノートを置かない（見出しの (i) と札へ移した）', () => {
+  it('カードには、コンテキスト使用量、コスト、ターン、トークン、ノートを置かない（見出しの (i) とカードへ移した）', () => {
     mount({ live: 'busy', activity: null });
     expect(within(card()).queryByRole('meter')).toBeNull();
     expect(within(card()).queryByRole('button', { name: /^ノート/ })).toBeNull();
@@ -108,7 +108,7 @@ describe('NowCard の状態の行', () => {
 });
 
 describe('NowCard の背の節目', () => {
-  it('中身は .nc-body に包み、札の背はセッションと節目の鍵で決めさせる', () => {
+  it('中身は .nc-body に包み、カードの背はセッションと節目の鍵で決めさせる', () => {
     mount();
     expect(card().firstElementChild).toHaveClass('nc-body');
     expect(card().querySelector('.nc-body > .nc-head')).not.toBeNull();
@@ -216,7 +216,7 @@ describe('NowCard のツール呼び出し', () => {
     expect(items[1]).toHaveAttribute('data-mark', 'wait');
   });
 
-  it('呼び出しが 3 つを超えるときだけ「ほか N」の札を出し、押すと直近 30 回までが開く', () => {
+  it('呼び出しが 3 つを超えるときだけ「ほか N」のバッジを出し、押すと直近 30 回までが開く', () => {
     seq = 0;
     const events: TranscriptEvent[] = [];
     for (let n = 0; n < 5; n++) { const c = call('Read', { file_path: `/w/f${n}.ts` }); events.push(c, res(c)); }
@@ -244,7 +244,7 @@ describe('NowCard のツール呼び出し', () => {
     expect(card().querySelectorAll('[data-new]')).toHaveLength(0);
   });
 
-  it('サブエージェントの札は、1 本も無ければ出さない。あれば件数の名前で、押すと 1 本ずつの一覧が開く', () => {
+  it('サブエージェントのバッジは、1 本も無ければ出さない。あれば件数の名前で、押すと 1 本ずつの一覧が開く', () => {
     const m = mount();
     expect(within(card()).queryByRole('button', { name: /^サブエージェント/ })).toBeNull();
     m.rerender({ digest: { sessionId: 's1', turnStartSeq: 0, intent: null, agents: [agent({ agentId: 'a', title: 'テストの一覧を集める', state: 'done', report: 'checkout/ の 12 件を列挙した' }), agent({ agentId: 'b', title: '型 を編集', linked: false })] } });
@@ -268,7 +268,7 @@ describe('NowCard のツール呼び出し', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('アーティファクトの札は、件数の名前で、押すと一覧が開く。題名で開き、鉛筆で VS Code', () => {
+  it('アーティファクトのバッジは、件数の名前で、押すと一覧が開く。題名で開き、鉛筆で VS Code', () => {
     const m = mount({ artifacts: [art('a1'), art('a2', { canOpenEditor: true })] });
     fireEvent.click(within(card()).getByRole('button', { name: 'アーティファクト 2' }));
     const dialog = screen.getByRole('dialog', { name: 'アーティファクト' });
@@ -281,14 +281,14 @@ describe('NowCard のツール呼び出し', () => {
     expect(m.onAction).toHaveBeenLastCalledWith({ type: 'artifact.openEditor', id: 'a2' });
   });
 
-  it('アーティファクトが無ければ札を出さない', () => {
+  it('アーティファクトが無ければバッジを出さない', () => {
     mount();
     expect(within(card()).queryByRole('button', { name: /^アーティファクト/ })).toBeNull();
   });
 });
 
-describe('ノートの札', () => {
-  it('見出しの「ノート」の札（NoteChip）は無い（ノートは 0.4.0 で外した）', () => {
+describe('ノートのバッジ', () => {
+  it('見出しの「ノート」のバッジ（NoteChip）は無い（ノートは 0.4.0 で外した）', () => {
     expect(nowCardModule).not.toHaveProperty('NoteChip');
     expect(presentNowCard(input(), ja)).not.toHaveProperty('note');
   });

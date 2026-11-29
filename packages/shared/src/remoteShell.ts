@@ -20,7 +20,7 @@ export const REMOTE_SHELL_FAILURES: readonly RemoteShellFailure[] = ['no-sshd', 
 /** 手元だけの表 remote_tabs の行。同期しない。 */
 export type RemoteTabDto = { id: string; sessionId: string; deviceId: string; title: string; createdAt: number };
 
-/** WS /ws/pty?tab= の、サーバから画面への札。 */
+/** WS /ws/pty?tab= の、サーバから画面へのメッセージ。 */
 export type RemoteShellStatusMsg = {
   t: 'remote';
   phase: 'connecting' | 'ready' | 'retrying' | 'failed';
@@ -31,5 +31,5 @@ export type RemoteShellStatusMsg = {
   detail?: string;
 };
 
-/** 画面からサーバへの札。failed のあと、つなぎ直しを求める。 */
+/** 画面からサーバへのメッセージ。failed のあと、つなぎ直しを求める。 */
 export type RemoteShellClientMsg = { t: 'retry' };

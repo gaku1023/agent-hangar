@@ -47,7 +47,7 @@ a.chip { color: var(--accent); text-decoration: none; }
 .session-reason .btn-link { flex: none; font-weight: 600; }
 
 /* 本体（実行中も終わった後も同じ）。左に主役（実行中はターミナル、終わった後は冒頭の 1 枚つきのトランスクリプト）、右に 240px の列を置く。
-   右の列（.toc-slot）は、実行中は現在の札と目次を縦に積み（.toc-slot-inner）、終わった後は目次だけである。
+   右の列（.toc-slot）は、実行中は現在のカードと目次を縦に積み（.toc-slot-inner）、終わった後は目次だけである。
    右の列の開閉（⌘J）で、本文は全幅になる。閉じた列は 0px にし、列の数を変えない（列の数が替わると、開閉の動きが補間されない）。 */
 .c-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: calc(var(--u) * 2); }
 .c-body[data-toc='none'] { grid-template-columns: minmax(0, 1fr); }
@@ -57,19 +57,19 @@ a.chip { color: var(--accent); text-decoration: none; }
 .toc-slot { min-width: 0; min-height: 0; overflow: hidden; display: flex; }
 .toc-slot-inner { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 /* タブの列のある本体（実行中と、終わった run のタブ）。タブの列を 1 行目に入れ、右の列はその行から下端までを占める（2026-10-12 の試作の A）。
-   行の隙間は持たない（タブの耳と端末の板がつながる）。畳んでいる間はタブの列を全幅にかけ、閉じる動きの間も「目次 N」の札を右端に留める。 */
+   行の隙間は持たない（タブの耳と端末の板がつながる）。畳んでいる間はタブの列を全幅にかけ、閉じる動きの間も「目次 N」のバッジを右端に留める。 */
 .c-body[data-strip] { grid-template-rows: var(--row-h) minmax(0, 1fr); row-gap: 0; }
 .c-body[data-strip] > .tabs { grid-column: 1; grid-row: 1; }
 .c-body[data-strip][data-folded] > .tabs { grid-column: 1 / -1; }
 .c-body[data-strip] > .c-main { grid-column: 1; grid-row: 2; }
 .c-body[data-strip] > .toc-slot { grid-column: 2; grid-row: 1 / -1; }
-/* 本文の真上の札（views/AskBand.tsx）。タブの列と本文の上、目次の左の列にだけ出る。札が無い間は 0 の高さ。 */
+/* 本文の真上の確認（views/AskBand.tsx）。タブの列と本文の上、目次の左の列にだけ出る。確認が無い間は 0 の高さ。 */
 .c-body[data-ask-row] { grid-template-rows: auto var(--row-h) minmax(0, 1fr); }
 .c-body[data-ask-row] > .ask-band { grid-column: 1; grid-row: 1; box-sizing: border-box; max-height: 40vh; overflow-y: auto; padding: 0 0 calc(var(--u) * 2); }
 .c-body[data-ask-row] > .tabs { grid-row: 2; }
 .c-body[data-ask-row] > .c-main { grid-row: 3; }
-/* 右の列の頭の行。タブの列と同じ高さで、右端に畳むボタンを置く（札にも目次にも属さない）。
-   畳むと、同じ右上にタブの列の「目次 N」の札が出る。下の札との隙間は詰め、札と目次の縦の幅を減らさない。 */
+/* 右の列の頭の行。タブの列と同じ高さで、右端に畳むボタンを置く（カードにも目次にも属さない）。
+   畳むと、同じ右上にタブの列の「目次 N」のバッジが出る。下のカードとの隙間は詰め、カードと目次の縦の幅を減らさない。 */
 .toc-slot-head { flex: none; height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--u) * 1.5); margin-bottom: calc(var(--u) * -2); }
 .toc-slot-head kbd { font-size: var(--fs-xs); color: var(--ink-3); }
 .toc-slot-head .tr-toggle { align-self: center; border-radius: var(--r); }
@@ -78,19 +78,19 @@ a.chip { color: var(--accent); text-decoration: none; }
 .toc-slot-inner > .toc-pane { flex: 1 1 0; }
 /* 閉じた列は、閉じる動きが終わったら影も見せない。 */
 .toc-slot[data-collapsed='true']:not([data-leaving]) { visibility: hidden; }
-/* 狭い窓では列にせず、札を押すと本体の右に重ねて開く。 */
+/* 狭い窓では列にせず、バッジを押すと本体の右に重ねて開く。 */
 .c-body[data-narrow] { grid-template-columns: minmax(0, 1fr); }
-/* 列の行の決まりは外し、本体の上端から重ねる。タブの列のある画面では、上乗せの頭の行が「目次 N」の札の場所を覆う。
-   幅は列と同じ 240px に留める（留めないと、現在の札が長い文の幅まで広がり、目次の板とずれる）。 */
+/* 列の行の決まりは外し、本体の上端から重ねる。タブの列のある画面では、上乗せの頭の行が「目次 N」のバッジの場所を覆う。
+   幅は列と同じ 240px に留める（留めないと、現在のカードが長い文の幅まで広がり、目次の板とずれる）。 */
 .c-body[data-narrow] .toc-slot { position: absolute; z-index: 5; top: 0; right: 0; bottom: 0; width: 240px; grid-row: auto; grid-column: auto; overflow: visible; filter: drop-shadow(0 16px 28px rgba(30, 40, 90, 0.28)); }
 .c-body[data-narrow] .toc-slot[data-collapsed='true'] { display: none; }
 .tr-sheet .tr-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* 終わった opencode の会話の、本文の面の最後の 1 行（C7、試作の E1）。区切り線の下に置き、「再開」を札の形で強める。 */
+/* 終わった opencode の会話の、本文の面の最後の 1 行（C7、試作の E1）。区切り線の下に置き、「再開」をボタンの形で強める。 */
 .tr-sheet > .ended-line { flex: none; margin-top: calc(var(--u) * 2); padding: calc(var(--u) * 2) calc(var(--u) * 1) calc(var(--u) * 0.5); border-top: 1px solid var(--line); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-2); }
 .ended-line em { font-style: normal; font-weight: 700; color: var(--ink); background: var(--surface-2); border-radius: 5px; padding: 0 6px; }
-/* 本文の無い会話は右の列を持たないので、要約の札を本文の欄の上に置く（縮めない）。 */
+/* 本文の無い会話は右の列を持たないので、要約のカードを本文の欄の上に置く（縮めない）。 */
 .c-main > .summary-card { flex: none; max-height: none; }
-/* 本文が消えた会話は、注記と要約の札を 1 列に積む。 */
+/* 本文が消えた会話は、注記と要約のカードを 1 列に積む。 */
 .session-body[data-gone] { flex: 1; min-height: 160px; display: flex; flex-direction: column; gap: calc(var(--u) * 3); max-width: 760px; overflow: auto; }
 .session-body[data-gone] > .gone-note { margin-bottom: 0; }
 .session-body[data-gone] > .summary-card { flex: none; max-height: none; }
@@ -127,7 +127,7 @@ a.chip { color: var(--accent); text-decoration: none; }
 .term-band-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--term-fg) 65%, transparent); }
 .term-band .btn { margin-left: auto; flex: none; height: 24px; font-size: var(--fs-sm); color: var(--ink); }
 .term-band .btn .kc { color: var(--ink-2); background: rgba(30, 40, 90, 0.06); }
-/* ほかの PC から来た文の知らせ（試作 peer-chat の 5B）。預かりの帯は端末の下、渡した直後の札は端末の右上に置く。 */
+/* ほかの PC から来た文の知らせ（試作 peer-chat の 5B）。預かりの帯は端末の下、渡した直後の通知カードは端末の右上に置く。 */
 .term-peer-band { flex: none; display: flex; align-items: center; gap: calc(var(--u) * 2.5); height: 34px; padding: 0 calc(var(--u) * 3.5); background: color-mix(in srgb, var(--accent) 24%, var(--term-bg)); color: var(--term-fg); font-size: var(--fs-sm); border-top: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); white-space: nowrap; overflow: hidden; }
 .term-peer-band > .icon { flex: none; color: color-mix(in srgb, var(--accent) 55%, #ffffff); }
 .term-peer-band > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -140,7 +140,7 @@ a.chip { color: var(--accent); text-decoration: none; }
 .term-peer-badge > .icon { flex: none; color: var(--accent); }
 .term-peer-badge > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* 起動元と起こしたセッションの印（MCP の create_session）。子の画面は見出しの上の行に起動元へ戻るリンク、起動元の画面は見出しの下に子の札の列。 */
+/* 起動元と起こしたセッションの印（MCP の create_session）。子の画面は見出しの上の行に起動元へ戻るリンク、起動元の画面は見出しの下に子のチップの列。 */
 .spawned-from { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin-left: calc(var(--u) * 2); font-size: var(--fs-xs); color: var(--ink-3); text-decoration: none; }
 .spawned-from > svg { width: 12px; height: 12px; flex: none; }
 .spawned-from > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

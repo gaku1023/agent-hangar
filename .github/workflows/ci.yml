@@ -333,10 +333,10 @@ jobs:
           path: ${{ steps.installer.outputs.setup }}
           if-no-files-found: error
           retention-days: 7
-      # Node の無い Windows で、入れた殻が読み込み画面を失敗の札に切り替えることを確かめる。
+      # Node の無い Windows で、入れた殻が読み込み画面を失敗のカードに切り替えることを確かめる。
       # 作ったインストーラで入れ直し、殻に渡す環境だけで Node を見えなくして起こす（apps/desktop/scripts/ci-boot-probe-windows.ps1）。
       # 頁が描いた様子は、殻が HANGAR_BOOT_PROBE のファイルへ書き（bootprobe.rs）、それを読んで判定する。待ちの上限は 60 秒。
-      - name: Node の無い Windows で、読み込み画面が失敗の札に切り替わる
+      - name: Node の無い Windows で、読み込み画面が失敗のカードに切り替わる
         timeout-minutes: 4
         shell: pwsh
         env:
@@ -464,7 +464,7 @@ jobs:
       # ubuntu の check では飛ぶので、走る場所はこの macOS のジョブだけである。
       - name: 同梱サーバの試験
         run: npm test -- --project desktop
-      # まっさらな Mac（Node も tmux も無い）で、入れた殻が読み込み画面を失敗の札に切り替えることを確かめる。
+      # まっさらな Mac（Node も tmux も無い）で、入れた殻が読み込み画面を失敗のカードに切り替えることを確かめる。
       # rc.4 では、殻が 40ms で Node が無いと判断したのに、頁の口が出来る前に知らせが落ち、読み込み中のまま止まった（#123）。
       # .app を build し、一時の場所へ写して、Node が見つからない状態で起こす（apps/desktop/scripts/ci-boot-probe-macos.sh）。
       # ランナーの Homebrew の Node は、殻が探す場所のうちホームの外（bin/node と keg-only の node@N）にあるので、この段の間だけ脇へ退ける（--hide-system-node）。
@@ -481,7 +481,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: 'false'
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
         working-directory: apps/desktop
-      - name: Node の無い Mac で、読み込み画面が失敗の札に切り替わる
+      - name: Node の無い Mac で、読み込み画面が失敗のカードに切り替わる
         timeout-minutes: 3
         run: bash apps/desktop/scripts/ci-boot-probe-macos.sh --hide-system-node apps/desktop/src-tauri/target/release/bundle/macos/Hangar.app "$RUNNER_TEMP/boot-probe-macos"
       - uses: actions/upload-artifact@v7
@@ -492,11 +492,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       # Node のある Mac で、殻が同梱のサーバを起こし、本当の画面へ移ることを確かめる（正常な道）。
-      # 上の段は Node を隠して失敗の札を見るだけで、殻の server_command（nodePath の Node、HANGAR_UI_DIST、HANGAR_PARENT_PID、PATH の足し方）は通らない。
+      # 上の段は Node を隠して失敗のカードを見るだけで、殻の server_command（nodePath の Node、HANGAR_UI_DIST、HANGAR_PARENT_PID、PATH の足し方）は通らない。
       # bundle-server.test.ts の bin/hangar start の経路も、殻のこの経路とは別である。
       # build した .app を一時の場所へ写し、一時のホームの settings.json の nodePath で setup-node の Node を指し、最小の PATH で起こす（apps/desktop/scripts/ci-boot-normal-macos.sh）。
       # /health が ok と ready を返すこと、殻がその Node を選んだこと、サーバの環境、UI の配信、殻が画面を移して WebKit がサーバへつないだこと、
-      # 起動画面が失敗の札を出していないこと（HANGAR_BOOT_PROBE）、殻を止めるとサーバも降りることを見る（判定は boot-normal-check.ts、待ちの上限は 150 秒）。
+      # 起動画面が失敗のカードを出していないこと（HANGAR_BOOT_PROBE）、殻を止めるとサーバも降りることを見る（判定は boot-normal-check.ts、待ちの上限は 150 秒）。
       # 上の段が落ちても走らせ、どちらの道が壊れたかを 1 回で見分ける。release の macos ジョブは、署名した .app で同じ台本を回す。
       - name: Node のある Mac で、殻が同梱のサーバを起こし、本当の画面へ移る
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}

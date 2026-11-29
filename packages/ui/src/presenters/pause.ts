@@ -4,8 +4,8 @@ import type { Store } from '../store/store.ts';
 import { translatorOf } from './i18n.ts';
 
 /**
- * 戻る日の札（B1）。pick（日付を選ぶ…）だけは日を持たず、選んだときに暦の欄を出す。
- * none（日付なし。2026-10-13）は札の並びの頭に置く枠だけの札で、日を持たない。選ぶと時刻の欄は押せなくなる。
+ * 戻る日のチップ（B1）。pick（日付を選ぶ…）だけは日を持たず、選んだときに暦の欄を出す。
+ * none（日付なし。2026-10-13）はチップの並びの頭に置く枠だけのチップで、日を持たない。選ぶと時刻の欄は押せなくなる。
  */
 export type PauseChoice = { key: 'none' | 'today' | 'tomorrow' | 'monday' | 'nextWeek' | 'pick'; label: string; returnOn: string | null };
 /**
@@ -20,7 +20,7 @@ export type PauseWake = { suggested: WakeOn | null; repo: string; pr: number | n
 export type PauseProps = { wake: PauseWake | null; sessionId: string; sessionName: string; from: 'menu' | 'candidate'; draft: string; candidateNote: string | null; initialReturnOn: string | null; initialReturnTime: string; candidateReturnTime: string | null; today: string; choices: PauseChoice[] };
 
 /**
- * 戻る日の札を今の手元の暦から作る。
+ * 戻る日のチップを今の手元の暦から作る。
  * 戻る日は日付だけで持つので、「今日の夕方」は今日、「明日」は明日として扱う。
  * 月曜は次の月曜で、今日が月曜なら 7 日後にする。来週は 7 日後である。
  */

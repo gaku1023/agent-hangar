@@ -21,7 +21,7 @@ import { presentOpencodeVersionCard, type OpencodeVersionCardProps } from './ope
  * 押すとそのセッションを開いてターミナルにフォーカスする。
  * question は、問いが取れない入力待ち（許可待ちなど）では null である。
  * reason は止まっている理由（試作 stop-reason-proto の K1）。許可待ちは見出しを「許可待ち」にし、ask（道具と命令）を問いの場所に出す。
- * リセット済みは見出しを「リセット済み」にし、question に続きを指示するよう言う文を入れる。使用制限そのものは手を出せないので札にしない。
+ * リセット済みは見出しを「リセット済み」にし、question に続きを指示するよう言う文を入れる。使用制限そのものは手を出せないので通知カードにしない。
  */
 export type WaitingCardProps = { sessionId: string; name: string; waited: string; question: string | null; reason: 'permission' | 'reset' | null; ask: { tool: string; input: string } | null };
 /**
@@ -30,12 +30,12 @@ export type WaitingCardProps = { sessionId: string; name: string; waited: string
  * ホームと、そのセッション自身の画面では、その件のカードは出さない（shownOnScreen）。
  * more は並べきれなかった入力待ちの数で、ホームへの案内に使う。
  * toasts は操作の結果（保存しました、コピーしました）と、操作の失敗である。
- * 戻る時刻の札、通知の誘い、保持期間の帯、互換の知らせは右下に積まない。戻る時刻はホームの帯に、通知の誘いは始める前の確認に、残りはヘッダーの注意の行にある（presenters/notices.ts）。
+ * 戻る時刻の通知カード、通知の誘い、保持期間の帯、互換の知らせは右下に積まない。戻る時刻はホームの帯に、通知の誘いは始める前の確認に、残りはヘッダーの注意の行にある（presenters/notices.ts）。
  * blocked は、確認や入力のあるダイアログが開いていてカードを押せないことを表す。
  * 押しても Mediator が画面を移さないので、押せないように見せる。
- * arrived は、同期で他の PC から届いたプロジェクトの札（設計書 2.11.5）で、count は、いまも届いたままのものの数である。0 なら null で、札は出さない。
- * update は、アプリの更新の札（presenters/update.ts）。どの画面でも出す（画面を移さないので、ダイアログが開いていても押せる）。
- * opencodeVersion は、未検証の opencode の版の札（C7、presenters/opencodeNotice.ts）。同じ版では一度だけ出す。
+ * arrived は、同期で他の PC から届いたプロジェクトの通知カード（設計書 2.11.5）で、count は、いまも届いたままのものの数である。0 なら null で、通知カードは出さない。
+ * update は、アプリの更新の通知カード（presenters/update.ts）。どの画面でも出す（画面を移さないので、ダイアログが開いていても押せる）。
+ * opencodeVersion は、未検証の opencode の版の通知カード（C7、presenters/opencodeNotice.ts）。同じ版では一度だけ出す。
  * join は、発行した参加コードへの参加リクエストの通知（試作 C1）。承認か拒否か期限切れで消える。設定のクラウド同期を開いている間は、そこの欄が同じことを言うので出さない。
  * phoneUndo は、スマホの解除の「元に戻す」（試作 E2）。Runtime が 5 秒を数え、解除を送るか元に戻すと消える。どの画面でも出す。
  * phoneLaunches は、スマホからの依頼でこの PC が起こした会話の通知（試作 F1）。受信した順で、その会話の画面を開いている間は出さない。
@@ -44,12 +44,12 @@ export type WaitingCardProps = { sessionId: string; name: string; waited: string
 export type ToastsProps = { toasts: Toast[]; waiting: WaitingCardProps[]; more: number; blocked: boolean; arrived: { count: number } | null; update: UpdateCardProps | null; whatsNew: WhatsNewCardProps | null; opencodeVersion?: OpencodeVersionCardProps | null; codexVersion?: CodexVersionCardProps | null; join: JoinCardProps | null; phoneUndo?: { name: string } | null; phoneLaunches?: PhoneLaunchCardProps[]; phoneLaunchMore?: number; prepProgress?: PrepProgressCardProps | null; contextShorts?: ContextShortCardProps[]; modelMissings?: ModelMissingCardProps[]; heldEvents?: HeldEventsCardProps | null; openPrompts?: Record<string, OpenPromptCardProps> };
 
 /**
- * ダイアログを閉じた後に走り続けている起動前の準備の進みの札（試作の「途中で閉じる」）。line は今の段の 1 行、startedAt から経過時間を数える。
+ * ダイアログを閉じた後に走り続けている起動前の準備の進みの通知カード（試作の「途中で閉じる」）。line は今の段の 1 行、startedAt から経過時間を数える。
  * 準備が走っている間だけ出し、済んだら「開始しました」の知らせ（mediator/launch.ts）に替わる。key は「準備を中止」に添える。
  */
 export type PrepProgressCardProps = { key: string; line: string; startedAt: number };
 /**
- * 起動した後にコンテキストが足りなかった会話の札（試作の §3）。fix は整え直しの最中の 1 行（鍵の進みがまだ届かなければ確認中の文、startedAt は null）、done は済んだこと。
+ * 起動した後にコンテキストが足りなかった会話の通知カード（試作の §3）。fix は整え直しの最中の 1 行（鍵の進みがまだ届かなければ確認中の文、startedAt は null）、done は済んだこと。
  */
 /** model は `provider/model` の形（分からなければ文から取れた名前、それも無ければ空）、name は接続先の表示名（分からなければ provider の ID）、projectId は会話のプロジェクト（無ければ null）。 */
 export type ModelMissingCardProps = { sessionId: string; model: string; name: string; projectId: string | null };
@@ -75,7 +75,7 @@ export type ContextShortCardProps = { sessionId: string; fix: { text: string; st
 
 /**
  * この画面が起こした準備を先に出す。無ければ、ほかから起こした準備（MCP の create_session、ほかの窓）のうち、
- * 会話に結び付いて段が動いている最新のものを同じ札で出す。MCP の起動は準備を待たずに返るので、進みはここでしか見えない（#545）。
+ * 会話に結び付いて段が動いている最新のものを同じ通知カードで出す。MCP の起動は準備を待たずに返るので、進みはここでしか見えない（#545）。
  */
 function presentPrepProgress(state: State, store: Store, t: Translate): PrepProgressCardProps | null {
   const mark = state.launchPrep;
@@ -150,7 +150,7 @@ const SHOWN = 3;
 
 /**
  * いま見ている画面が、その入力待ちを既に知らせているか。
- * ホームは「要対応」の札が、そのセッション自身の画面は端末の縁の灯と端末そのものが言っている。
+ * ホームは「要対応」のカードが、そのセッション自身の画面は端末の縁の灯と端末そのものが言っている。
  * 同じ件を右下にも積むと、一覧や右の欄を覆うだけになる。ほかの画面では今までどおり出す。
  */
 function shownOnScreen(state: State, sessionId: string): boolean {

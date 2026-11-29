@@ -5,7 +5,7 @@ import { paneDrag } from './paneDrag.ts';
 
 /** 押してからこの距離（px）を越えて動いたらドラッグに入る。サイドバーの行（DRAG_SLOP）と同じ。 */
 const DRAG_SLOP = 4;
-/** 見出しの中で、ドラッグの掴み先にしない部品（ボタン、ステータスの札、⋯、ⓘ、主の操作）。 */
+/** 見出しの中で、ドラッグの掴み先にしない部品（ボタン、ステータス、⋯、ⓘ、主の操作）。 */
 const NO_GRAB = 'button, a, input, select, textarea, [data-slot], [data-pane-toc], [data-pane-unzoom], [data-pane-remove]';
 
 /**

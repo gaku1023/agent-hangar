@@ -7,7 +7,7 @@ import { SetRow } from './primitives/SetRow.tsx';
 import { Switch } from './primitives/Switch.tsx';
 import { usePresence } from './primitives/usePresence.ts';
 
-/** 入にしたら何を渡すかの一覧の箱。渡すファイル、渡す MCP（名前と札）、渡さないもの（名前と理由）、注記を並べる。 */
+/** 入にしたら何を渡すかの一覧の箱。渡すファイル、渡す MCP（名前とラベル）、渡さないもの（名前と理由）、注記を並べる。 */
 function ShareList(props: { list: ShareListProps }) {
   const t = useT();
   const l = props.list;

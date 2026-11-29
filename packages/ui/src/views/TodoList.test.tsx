@@ -174,7 +174,7 @@ describe('TodoList', () => {
     expect(screen.getByLabelText('TODO を追加')).toBeTruthy();
   });
 
-  it('完了の提案は「完了？」の札で、押すと根拠と確定・却下が開く。丸を押しても反転の UiAction を出す', () => {
+  it('完了の提案は「完了？」のバッジで、押すと根拠と確定・却下が開く。丸を押しても反転の UiAction を出す', () => {
     const cand = { note: '直して確かめた', sessionId: 's1', sessionName: '起動画面の作り直し', ago: '12 分前' };
     const { onAction } = list({ todos: [item('t1', '窓を掴める', { candidate: cand }), item('t2', '影の値', { position: 2, candidate: { ...cand, sessionId: null, sessionName: '不明なセッション' } })] });
     expect(screen.queryByText('直して確かめた')).toBeNull();

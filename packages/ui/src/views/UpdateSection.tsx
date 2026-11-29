@@ -12,7 +12,7 @@ import { Switch } from './primitives/Switch.tsx';
 /**
  * 設定の「更新」の節（段 5-4、試作の「共通」）。
  * 版の行（最終確認と「更新を確認」）、見つけた版の行（取得、進み、再起動して更新、もう一度試す）、知らせのスイッチの 3 行と、リリースノートの履歴である。
- * 右下の札を閉じた版も、ここからは入れられる。
+ * 右下の通知カードを閉じた版も、ここからは入れられる。
  * 殻が updater を持たない（ブラウザ）ときは 1 文だけを出す。
  */
 export function UpdateSection(props: { update: UpdateSectionProps }) {
@@ -52,7 +52,7 @@ export function UpdateSection(props: { update: UpdateSectionProps }) {
       </section>
       {u.notes.length > 0 && (
         <section className="release-notes">
-          {/* 開く版が変わったら（更新後の札から読みに来た）、開き閉じを選び直す。 */}
+          {/* 開く版が変わったら（更新後の通知カードから読みに来た）、開き閉じを選び直す。 */}
           <NoteList key={u.notes.filter((n) => n.open).map((n) => n.version).join(' ')} title={u.notesTitle} notes={u.notes} beforeLabel={u.beforeLabel} />
         </section>
       )}
@@ -88,7 +88,7 @@ function NoteList(props: { title: string; notes: UpdateNoteRow[]; beforeLabel: s
 
 /**
  * 版の 1 行。押して開くと本文が伸びて入り、閉じると薄れながら畳んでから外れる（アプリの決まった動き、motionKit の growIn と collapseOut）。
- * はじめから開いている版（いまの版、更新後の札から読みに来た版）は動かさない。畳んでいる間も中身は残し、開き直せばそこから戻る。
+ * はじめから開いている版（いまの版、更新後の通知カードから読みに来た版）は動かさない。畳んでいる間も中身は残し、開き直せばそこから戻る。
  */
 function NoteRow(props: { note: UpdateNoteRow; open: boolean; onToggle: () => void; beforeLabel: string }) {
   const n = props.note;

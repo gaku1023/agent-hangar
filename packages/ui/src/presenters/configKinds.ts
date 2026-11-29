@@ -83,7 +83,7 @@ export function presentKinds(store: Store, t: Translate): KindsProps {
   return { left: bundles.filter((b) => LEFT.includes(b.id)), right: bundles.filter((b) => !LEFT.includes(b.id)) };
 }
 
-/** ヘッダの札の件数。確認の件数（askCount と競合）と、自動で入って未読の回数。0 は null で、札を出さない。 */
+/** ヘッダのバッジの件数。確認の件数（askCount と競合）と、自動で入って未読の回数。0 は null で、バッジを出さない。 */
 export function presentSyncBadges(c: ConfigSyncDto | null): { ask: number | null; quiet: number | null } {
   if (!c) return { ask: null, quiet: null };
   const ask = (c.askCount ?? 0) + c.conflicts;
@@ -99,7 +99,7 @@ export type InboxProps = {
   autoError: string | null;
   /** 戻す入口を出すか（殻が restoreConfigHistory を持つとき）。 */
   canRestore: boolean;
-  /** 自動で入って、まだ開いていない回数。履歴の見出しの札と、既読の口を呼ぶかどうかに使う。 */
+  /** 自動で入って、まだ開いていない回数。履歴の見出しのバッジと、既読の口を呼ぶかどうかに使う。 */
   unseen: number;
 };
 

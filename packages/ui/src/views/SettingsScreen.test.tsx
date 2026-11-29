@@ -38,7 +38,7 @@ const updateProps = (over: Partial<SettingsProps['update']> = {}): SettingsProps
   ...over,
 });
 
-/** 連携の 3 枚の札の書き込み。既定はブラウザ（殻が無い）の形。 */
+/** 連携の 3 枚のカードの書き込み。既定はブラウザ（殻が無い）の形。 */
 const integrationsProps = (over: Partial<SettingsProps['integrations']> = {}): SettingsProps['integrations'] => ({
   desktop: false,
   mcp: { file: '/h/.claude.json', action: { target: 'mcp-install', label: '登録…', primary: true, disabled: false, running: false }, command: 'hangar mcp install' },
@@ -128,7 +128,7 @@ describe('設定の目次（S1）', () => {
     render(ui(settingsProps()));
     expect(toc().getAllByRole('button').map((b) => b.querySelector('.settings-toc-t')!.textContent)).toEqual(['一般', 'スマホ', 'セッション', '要約', 'クラウド同期ベータ', '環境', '使用量', 'Claude Code', 'Codexベータ', 'opencodeベータ', 'Hangar について']);
     expect(toc().getAllByRole('button').map((b) => b.querySelector('.settings-toc-s')!.textContent)).toEqual(['確認中', '確認中', '確認中', '確認中', '同期オフ', '確認中', '確認中', '要修正 2', '確認中', '確認中', '確認中']);
-    // ベータの小札はクラウド同期の名前の横だけで、状態の段は潰さない。
+    // ベータのバッジはクラウド同期の名前の横だけで、状態の段は潰さない。
     expect(toc().getAllByRole('button').map((b) => b.querySelector('.tag-beta')?.textContent ?? null)).toEqual([null, null, null, null, 'ベータ', null, null, null, 'ベータ', 'ベータ', null]);
     // 要修正は注意の色で言う。
     expect(toc().getByRole('button', { name: 'Claude Code、要修正 2' }).querySelector('.settings-toc-s')).toHaveAttribute('data-tone', 'warn');
@@ -208,14 +208,14 @@ describe('設定の目次（S1）', () => {
       main.remove();
     }
   });
-  it('Claude Code の節と環境の見出しに、直すものがあれば「要修正 N」の札を付ける', () => {
+  it('Claude Code の節と環境の見出しに、直すものがあれば「要修正 N」のバッジを付ける', () => {
     const { rerender } = render(ui(at('agentClaude', { todo: { must: 0, link: 2 } })));
     expect(screen.getByRole('heading', { level: 2, name: /^Claude Code/ })).toHaveTextContent('要修正 2');
     rerender(ui(at('environment', { todo: { must: 1, link: 0 } })));
     expect(screen.getByRole('heading', { level: 2, name: /^環境/ })).toHaveTextContent('要修正 1');
     rerender(ui(at('environment', { todo: { must: 0, link: 2 } })));
     expect(screen.getByRole('heading', { level: 2, name: /^環境/ })).not.toHaveTextContent('要修正');
-    // セッションの節は、作成先が無くても要修正の札を付けない（作成先は任意）。
+    // セッションの節は、作成先が無くても要修正のバッジを付けない（作成先は任意）。
     rerender(ui(at('sessions', { todo: { must: 1, link: 2 } })));
     expect(screen.getByRole('heading', { level: 2, name: /^セッション/ })).not.toHaveTextContent('要修正');
   });
@@ -453,7 +453,7 @@ describe('設定のクラウド同期', () => {
     render(ui(at('cloud', { cloud: cloudProps({ configured: false, url: null, state: 'off', devices: [], peerChatAccept: true }) })));
     expect(screen.queryByRole('switch', { name: '他の PC からの送信を受ける' })).toBeNull();
   });
-  it('同期している人には、状態の札と、状態、操作、PC の一覧、設定の同期、使用量を上から並べる', () => {
+  it('同期している人には、状態の表示と、状態、操作、PC の一覧、設定の同期、使用量を上から並べる', () => {
     render(ui(at('cloud', { cloud: cloudProps() })));
     expect(screen.getByRole('heading', { level: 2, name: /^クラウド同期/ })).toHaveTextContent('同期済み');
     expect(screen.getByRole('heading', { level: 3, name: '設定を同期' })).toBeInTheDocument();
@@ -555,7 +555,7 @@ describe('設定のクラウド同期', () => {
     fireEvent.click(screen.getByRole('button', { name: '同期を再開' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'sync.pause', paused: false });
   });
-  it('上限で退いている間は、状態の札を止まった色で言い、今すぐ同期だけを出す', () => {
+  it('上限で退いている間は、状態の表示を止まった色で言い、今すぐ同期だけを出す', () => {
     const onAction = vi.fn();
     render(ui(at('cloud', { cloud: cloudProps({ state: 'paused', paused: false, limited: true, stateLabel: '無料枠の上限で停止 · 9:00 にリセット', badge: { text: '無料枠の上限で停止', tone: 'stop' } }) }), onAction));
     expect(screen.getByText('状態 無料枠の上限で停止 · 9:00 にリセット')).toBeInTheDocument();
@@ -670,7 +670,7 @@ describe('設定の連携', () => {
     expect(document.getElementById('settings-codex')!.nextElementSibling).toContainElement(screen.getByLabelText('codex のパス'));
     expect(screen.queryByLabelText('claude のパス')).toBeNull();
     expect(screen.queryByText('MCP サーバー')).toBeNull();
-    // 見出しの絵とベータの札は、節の見出しが出す（面の中では重ねない）。
+    // 見出しの絵とベータのバッジは、節の見出しが出す（面の中では重ねない）。
     expect(within(screen.getByRole('heading', { level: 2 })).getByText('ベータ')).toBeInTheDocument();
     expect(group.querySelectorAll('.tag-beta')).toHaveLength(1);
   });
@@ -712,7 +712,7 @@ describe('設定の連携', () => {
       Element.prototype.scrollIntoView = orig;
     }
   });
-  it('MCP の登録を札で出す', () => {
+  it('MCP の登録をラベルで出す', () => {
     const { rerender } = render(ui(at('agentClaude', { mcpRegistered: true })));
     const mcp = () => within(screen.getByRole('heading', { name: /^MCP/ }).closest('section')!);
     expect(mcp().getByText('登録済み')).toBeInTheDocument();
@@ -834,7 +834,7 @@ describe('設定の連携', () => {
       ],
     };
     const DRIFT = { verifiedVersion: '2.1.292', localVersion: '2.1.300', driftCount: 3 };
-    /** 互換の節。見出しの名前には右端の札の文も入る。 */
+    /** 互換の節。見出しの名前には右端のバッジの文も入る。 */
     const section = () => screen.getByRole('heading', { level: 3, name: /^Claude Code との互換/ }).closest('section')!;
     it('互換の節は、Claude Code の節の中の連携の先頭に置く', () => {
       render(ui(at('agentClaude')));
@@ -842,20 +842,20 @@ describe('設定の連携', () => {
       const heads = within(link).getAllByRole('heading', { level: 3 });
       expect(heads[heads.findIndex((h) => /^Claude Code との互換/.test(h.textContent ?? '')) + 1]).toHaveTextContent(/^ステータスライン/);
     });
-    it('準備の確かめが届く前は、本文の下に「確かめています」と出し、札は出さない', () => {
+    it('準備の確かめが届く前は、本文の下に「確かめています」と出し、バッジは出さない', () => {
       render(ui(at('agentClaude', { compat: null })));
       expect(within(section()).getByText('確認中…')).toBeInTheDocument();
       fireEvent.click(within(section()).getByRole('button', { name: 'Claude Code との互換性の説明' }));
       expect(screen.getByRole('dialog')).toHaveTextContent('hangar は Claude Code のトランスクリプト、状態ファイル、ステータスライン、~/.claude の内容、CLI の出力、画面出力を読み取ります。未知の形式を検出すると、ここに表示します。');
     });
-    it('問題なしは緑の札で、手元の版と確かめた版を出す', () => {
+    it('問題なしは緑のバッジで、手元の版と確かめた版を出す', () => {
       render(ui(at('agentClaude', { compat: presentCompat(translator('ja'), { verifiedVersion: '2.1.292', localVersion: '2.1.292', driftCount: 0 }, null, '') })));
       expect(within(section()).getByText('問題なし')).toHaveAttribute('data-tone', 'ok');
       expect(section()).toHaveTextContent('インストール済みのバージョン 2.1.292');
       expect(section()).toHaveTextContent('検証済みのバージョン 2.1.292');
       expect(within(section()).queryByRole('list', { name: '無効にした機能' })).toBeNull();
     });
-    it('未確認の版は灰色の札で、版の並びに止めていないことを添える', () => {
+    it('未確認の版は灰色のバッジで、版の並びに止めていないことを添える', () => {
       render(ui(at('agentClaude', { compat: presentCompat(translator('ja'), { verifiedVersion: '2.1.292', localVersion: '2.1.300', driftCount: 0 }, null, '') })));
       expect(within(section()).getByText('未検証のバージョン')).toHaveAttribute('data-tone', 'info');
       expect(section()).toHaveTextContent('インストール済みのバージョン 2.1.300');
@@ -863,7 +863,7 @@ describe('設定の連携', () => {
       // 止めた機能が無いので、調べる口は置かない。
       expect(within(section()).queryByRole('button', { name: 'エージェントで調査…' })).toBeNull();
     });
-    it('ずれは注意の札で、止めた機能の一覧を常に出し、細目は畳む。表の下に置き場と報告用に写す', () => {
+    it('ずれは注意のバッジで、止めた機能の一覧を常に出し、細目は畳む。表の下に置き場と報告用に写す', () => {
       const onAction = vi.fn();
       const c = presentCompat(translator('ja'), DRIFT, DETAIL, '0.3.0');
       render(ui(at('agentClaude', { compat: c }), onAction));
@@ -898,14 +898,14 @@ describe('設定の連携', () => {
   });
 });
 
-describe('設定の連携の末尾の「Claude Code に環境を見てもらう」の札', () => {
+describe('設定の連携の末尾の「Claude Code に環境を見てもらう」のカード', () => {
   const guide = { prompt: '~/.agent-hangar/setup-guide.md（v0.7.0 sha256:3f9a1c2e）を読んで、私の環境を診断して。書き換えは私が承認してから', version: '0.7.0', launch: false };
   const card = () => screen.getByRole('heading', { name: /Claude Code で環境を診断/ }).closest('section') as HTMLElement;
 
-  it('連携の節の最後の札に、題、版の札、説明、貼る一言をそのまま見せる', () => {
+  it('連携の節の最後のカードに、題、版のバッジ、説明、貼る一言をそのまま見せる', () => {
     const { container } = render(ui(at('agentClaude', { setupGuide: guide })));
     const c = card();
-    // 最後の札は claude のパスの欄で、環境を診断する札はその 1 つ前に置く。
+    // 最後のカードは claude のパスの欄で、環境を診断するカードはその 1 つ前に置く。
     const sections = container.querySelectorAll('.settings-group > section');
     expect(sections[sections.length - 2]).toBe(c);
     expect(within(c).getByText('v0.7.0')).toBeInTheDocument();
@@ -947,7 +947,7 @@ describe('設定の連携の末尾の「Claude Code に環境を見てもらう�
     expect(within(c).getByRole('button', { name: 'セットアップのすゝめを表示' })).toBeInTheDocument();
   });
 
-  it('写しが取れていなければ札を出さない', () => {
+  it('写しが取れていなければカードを出さない', () => {
     render(ui(at('agentClaude', { setupGuide: null })));
     expect(screen.queryByRole('heading', { name: /Claude Code で環境を診断/ })).toBeNull();
   });
@@ -1050,7 +1050,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     fireEvent.click(sw);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { orchestrator: { enabled: true } } });
   });
-  it('統括の札で、アカウント、モデル、effort を選ぶと、その項目だけを保存する', () => {
+  it('統括のチップで、アカウント、モデル、effort を選ぶと、その項目だけを保存する', () => {
     const onAction = vi.fn();
     render(ui(atOrch({ orchestrator: orch() }), onAction));
     // 設定のアカウントが null のときは、既定の表示（先頭の選べるアカウント）に寄せる。
@@ -1065,7 +1065,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { orchestrator: { effort: 'high' } } });
   });
   const cxModels = [{ id: 'gpt-x', label: 'GPT X', description: '', efforts: [{ id: 'low', description: '' }, { id: 'medium', description: '' }], defaultEffort: 'medium' }];
-  it('統括のアプリの札は、設定で有効なアプリが 2 つ以上のときだけ出し、替えるとモデルと effort とアカウントを空に戻して一緒に保存する', async () => {
+  it('統括のアプリのチップは、設定で有効なアプリが 2 つ以上のときだけ出し、替えるとモデルと effort とアカウントを空に戻して一緒に保存する', async () => {
     const onAction = vi.fn();
     const { unmount } = render(ui(atOrch({ orchestrator: orch() }), onAction));
     expect(screen.queryByRole('button', { name: /^エージェント/ })).toBeNull();
@@ -1082,7 +1082,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     fireEvent.click(screen.getByRole('option', { name: /Claude Code/ }));
     await waitFor(() => { expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { orchestrator: { agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null } } }); });
   });
-  it('統括のアプリが Codex のときは、Codex の札（モデルの一覧、推論）に替わり、権限の札と Claude の札は出ない', () => {
+  it('統括のアプリが Codex のときは、Codex のチップ（モデルの一覧、推論）に替わり、権限のチップと Claude のチップは出ない', () => {
     const onAction = vi.fn();
     render(ui(atOrch({ orchestrator: orch({ agent: 'codex', agents: ['claude-code', 'codex'], model: '', effort: '', codex: { model: '', models: cxModels, effort: 'medium', efforts: cxModels[0]!.efforts } }) }), onAction));
     expect(screen.queryByRole('button', { name: /権限/ })).toBeNull();
@@ -1096,7 +1096,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     // Codex の一覧は、Codex が統括のアプリのときに読む。
     expect(onAction).toHaveBeenCalledWith({ type: 'codex.options' });
   });
-  it('統括のアプリが opencode のときは、モデルの小窓（接続先ごとのまとまり）だけを出し、アカウントと effort の札は出さない', () => {
+  it('統括のアプリが opencode のときは、モデルの小窓（接続先ごとのまとまり）だけを出し、アカウントと effort のチップは出さない', () => {
     const onAction = vi.fn();
     const models = [{ id: 'lmstudio/qwen3.5-9b', label: 'Qwen3.5 9B', group: 'LM Studio', provider: 'lmstudio', tools: true, context: null, cost: null }];
     render(ui(atOrch({ orchestrator: orch({ agent: 'opencode', agents: ['claude-code', 'opencode'], model: '', effort: '', accounts: [], opencode: { model: '', models, providers: [{ id: 'lmstudio', name: 'LM Studio', where: 'device' }], defaultModel: null, pricesAt: null, fetchedAt: 1, reloading: false } }) }), onAction));
@@ -1109,12 +1109,12 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     // opencode の一覧は、場所を決めずに読む（統括はプロジェクトに属さない）。
     expect(onAction).toHaveBeenCalledWith({ type: 'opencode.options', dir: null });
   });
-  it('アカウントが 1 つの PC では、アカウントの札を出さない', () => {
+  it('アカウントが 1 つの PC では、アカウントのチップを出さない', () => {
     render(ui(atOrch({ orchestrator: orch({ accounts: [{ value: 'a1', label: 'メイン', color: '#c96', disabled: false }] }) })));
     expect(screen.queryByRole('button', { name: /アカウント/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^モデル/ })).toBeInTheDocument();
   });
-  it('統括を切ると、札の行と声が畳まれて消える（モーションを切った環境では即座に）', () => {
+  it('統括を切ると、チップの行と声が畳まれて消える（モーションを切った環境では即座に）', () => {
     render(ui(atOrch({ orchestrator: orch({ on: false }), voice: { voice: DEFAULT_VOICE, available: true, speakingId: null, catalog: null } })));
     expect(screen.queryByRole('button', { name: /^モデル/ })).toBeNull();
     expect(screen.queryByRole('group', { name: '統括の声' })).toBeNull();
@@ -1471,7 +1471,7 @@ describe('設定の読む面', () => {
 // 段 6 の B3。環境の節（旧 ツール）の先頭に、psmux（tmux）の状態の行を置く。
 describe('設定の環境の psmux と tmux の行', () => {
   const missing = { name: 'psmux', windows: true, installed: false, version: null, path: null, command: 'winget install marlocarlo.psmux', checking: false, stillMissing: false, outdated: null };
-  it('未インストールなら札と入れるコマンドと再確認を出す', () => {
+  it('未インストールならバッジと入れるコマンドと再確認を出す', () => {
     const onAction = vi.fn();
     render(ui(at('environment', { mux: missing }), onAction));
     const sec = within(screen.getByRole('region', { name: 'psmux' }));
@@ -1487,7 +1487,7 @@ describe('設定の環境の psmux と tmux の行', () => {
     render(ui(at('environment', { mux: { ...missing, checking: true } })));
     expect(screen.getByRole('button', { name: '確認中…' })).toBeDisabled();
   });
-  it('インストール済みなら札と版とパスを出し、コマンドは出さない', () => {
+  it('インストール済みならバッジと版とパスを出し、コマンドは出さない', () => {
     render(ui(at('environment', { mux: { ...missing, name: 'tmux', windows: false, installed: true, version: '3.4', path: '/opt/homebrew/bin/tmux', command: 'brew install tmux' } })));
     const sec = within(screen.getByRole('region', { name: 'tmux' }));
     expect(sec.getByText('インストール済み')).toBeInTheDocument();
@@ -1496,7 +1496,7 @@ describe('設定の環境の psmux と tmux の行', () => {
     expect(sec.getByRole('button', { name: '再確認' })).toBeEnabled();
   });
   // psmux 3.4.0 未満（issue #245）。上げ方の注意 2 点とコマンドを本文に出す（設定 A）。
-  it('古い psmux なら「更新が必要」の札と、止まることと外の PowerShell の注意、上げるコマンド、再確認を出す', () => {
+  it('古い psmux なら「更新が必要」のバッジと、止まることと外の PowerShell の注意、上げるコマンド、再確認を出す', () => {
     const command = 'Get-Process psmux -ErrorAction SilentlyContinue | Stop-Process -Force; winget upgrade marlocarlo.psmux; tmux -V';
     const onAction = vi.fn();
     render(ui(at('environment', { mux: { ...missing, installed: true, version: '3.3.8', path: 'C:\\x\\psmux.exe', outdated: { min: '3.4.0', command } } }), onAction));
@@ -1522,7 +1522,7 @@ describe('Hangar について（更新）の節', () => {
     render(<ActionRoot onAction={onAction}><SettingsScreen {...p} /></ActionRoot>);
     return onAction;
   }
-  it('版と最終確認、見出しの札、更新を確認、知らせのスイッチを出す', () => {
+  it('版と最終確認、見出しのバッジ、更新を確認、知らせのスイッチを出す', () => {
     const onAction = mountAt(at('about'));
     const group = screen.getByRole('group', { name: /^Hangar について/ });
     expect(within(group).getByText('最新')).toBeInTheDocument();
@@ -1553,7 +1553,7 @@ describe('Hangar について（更新）の節', () => {
     expect(screen.queryByRole('button', { name: '更新を確認' })).toBeNull();
     expect(screen.queryByRole('switch', { name: '更新を通知する' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'リリースノート' })).toBeNull();
-    // 見出しの更新の札も出さない。
+    // 見出しの更新のバッジも出さない。
     expect(screen.getByRole('heading', { level: 2, name: /^Hangar について/ }).querySelector('.badge')).toBeNull();
   });
   it('殻の中でもブラウザでも、更新の下に「この PC」の名前と ID を出し、agent-hangar の版の行は出さない', () => {

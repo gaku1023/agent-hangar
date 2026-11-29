@@ -336,7 +336,7 @@ describe('セッション画面の開き方（本文は最新の末尾から）'
 });
 
 describe('起動', () => {
-  it('予定の画面を開いたら、フォームのプロジェクトの札のために未登録のフォルダを取る', () => {
+  it('予定の画面を開いたら、フォームのプロジェクトのチップのために未登録のフォルダを取る', () => {
     const a = run([runtime({ type: 'ws.open' }), runtime({ type: 'hash.changed', route: { name: 'schedules' } })]);
     expect(a.effects).toContainEqual({ kind: 'api.workspaceDirs' });
   });
@@ -409,7 +409,7 @@ describe('新しいセッションの下書きと前回値', () => {
     expect(readDraft({ name: 'n', prompt: 'p' })).toBeNull();
     expect(readDraft({ name: 'n', prompt: 'p', attachments: 'x' })).toBeNull();
     expect(readDraft({ name: 'n', prompt: 'p', attachments: [{ path: '/a', name: 'a', size: null }, { path: 1 }, 'x', { path: '/b', name: 'b', size: 2 }] })).toEqual({ name: 'n', prompt: 'p', attachments: [{ path: '/a', name: 'a', size: null }, { path: '/b', name: 'b', size: 2 }] });
-    // 空のパスは捨て、同じパスは 1 件にする（手で書き換えられた保存値が、札の key の重複にならないように）。
+    // 空のパスは捨て、同じパスは 1 件にする（手で書き換えられた保存値が、チップの key の重複にならないように）。
     expect(readDraft({ name: 'n', prompt: 'p', attachments: [{ path: '', name: 'e', size: null }, { path: '/a', name: 'a', size: 1 }, { path: '/a', name: 'a2', size: 2 }] })).toEqual({ name: 'n', prompt: 'p', attachments: [{ path: '/a', name: 'a', size: 1 }] });
   });
   // 閉じた後に終わった送信は、いまの下書きへ添付だけを足す。閉じる前の名前と本文で下書きを置き換えると、開き直したダイアログの書きかけを上書きする。
@@ -671,7 +671,7 @@ describe('タブと接続', () => {
     expect(persistedSessionView(v)).not.toHaveProperty('openTurn');
     expect(persistedSessionView(v)).not.toHaveProperty('turnJump');
   });
-  it('ターンが少なく要約の札も無い終わった会話では、⌘J は保存する開閉を替えず、その画面だけ右の欄を開閉する', () => {
+  it('ターンが少なく要約のカードも無い終わった会話では、⌘J は保存する開閉を替えず、その画面だけ右の欄を開閉する', () => {
     const few = { id: 's1', hasTranscript: true, live: null, summary: null, stats: { turns: 1 } } as SessionDto;
     const st: Store = { ...initialStore(), sessions: { s1: few } };
     const a = run([action({ type: 'transcript.toggle' })], onSession(), st);
@@ -927,7 +927,7 @@ describe('アプリの更新', () => {
     }
   });
 
-  it('更新後の札を閉じると札で見せた版を渡し、すべて読むは設定の更新の節へも移る', () => {
+  it('更新後の通知カードを閉じると通知カードで見せた版を渡し、すべて読むは設定の更新の節へも移る', () => {
     const note = (version: string) => ({ version, body: '', before: null, points: [] });
     const store: Store = { ...initialStore(), update: { ...initialStore().update, supported: true, current: '1.4.2', seenNotes: '1.4.0', notes: [note('1.4.2'), note('1.4.1'), note('1.4.0')] } };
     const seen = { kind: 'update', command: { op: 'notesSeen', open: ['1.4.2', '1.4.1'] } };
@@ -2059,24 +2059,24 @@ describe('他の PC から届いたプロジェクトの知らせ（2.11.5）', 
     const r = run([server({ type: 'project.unresolved', projectId: 'p1' })]);
     expect(r.state.arrivedProjects).toEqual([]);
   });
-  it('「あとで決める」で札だけを下げる。画面は移さない', () => {
+  it('「あとで決める」で通知カードだけを下げる。画面は移さない', () => {
     const a = run([runtime({ type: 'projects.arrived', ids: ['p1', 'p2'] }), action({ type: 'projects.arrived.dismiss' })]);
     expect(a.state.arrivedProjects).toEqual([]);
     expect(a.effects).toEqual([]);
   });
-  it('「プロジェクトで表示」で札を下げ、プロジェクトの画面へ移る', () => {
+  it('「プロジェクトで表示」で通知カードを下げ、プロジェクトの画面へ移る', () => {
     const a = run([runtime({ type: 'hash.changed', route: { name: 'home' } }), runtime({ type: 'projects.arrived', ids: ['p1'] })]);
     const b = run([action({ type: 'projects.arrived.view' })], a.state);
     expect(b.state.arrivedProjects).toEqual([]);
     expect(b.effects).toEqual([{ kind: 'navigate', route: { name: 'projects' } }]);
   });
-  it('すでにプロジェクトの画面にいれば、札を下げるだけ', () => {
+  it('すでにプロジェクトの画面にいれば、通知カードを下げるだけ', () => {
     const a = run([runtime({ type: 'hash.changed', route: { name: 'projects' } }), runtime({ type: 'projects.arrived', ids: ['p1'] })]);
     const b = run([action({ type: 'projects.arrived.view' })], a.state);
     expect(b.state.arrivedProjects).toEqual([]);
     expect(b.effects).toEqual([]);
   });
-  it('入力のあるダイアログが開いている間は、画面を移さず、札も残す', () => {
+  it('入力のあるダイアログが開いている間は、画面を移さず、通知カードも残す', () => {
     const a = run([runtime({ type: 'hash.changed', route: { name: 'home' } }), runtime({ type: 'projects.arrived', ids: ['p1'] }), action({ type: 'session.new.open', scratch: true })]);
     const b = run([action({ type: 'projects.arrived.view' })], a.state);
     expect(b.state).toEqual(a.state);

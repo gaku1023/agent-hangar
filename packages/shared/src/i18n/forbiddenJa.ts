@@ -38,7 +38,7 @@ export const FORBIDDEN_JA: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   { pattern: /写し/, use: 'コピー' },
   { pattern: /外す|外し|外せ/, use: '解除する' },
   { pattern: /日を変える|名前を変える|色を変える/, use: '日付を変更、名前を変更、色を変更' },
-  { pattern: /やり終え|いま進めている|一覧の奥/, use: '札の説明（完了したもの、進行中のもの、一覧に表示しないもの）' },
+  { pattern: /やり終え|いま進めている|一覧の奥/, use: 'ステータスの説明（完了したもの、進行中のもの、一覧に表示しないもの）' },
   { pattern: /(?:を|で)探す/, use: '検索' },
   { pattern: /手目/, use: 'ツール呼び出し' },
   { pattern: /降ろせ/, use: '取得できなかった' },
@@ -58,6 +58,8 @@ export const FORBIDDEN_JA: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   { pattern: /送らなかった|それでも送る/, use: '送信しなかった、それでも送信' },
   { pattern: /持ち主/, use: '所有者' },
   { pattern: /手元|相手/, use: 'この PC、他の PC' },
+  // 2026-11-29 に廃止した語（用語集 20 章）。この行に語を書かないよう文字コードで書く。
+  { pattern: /\u672d/, use: 'カード、チップ、ラベル、バッジ、通知カード、質問、ステータス' },
   { pattern: /読むだけ/, use: '読み取り専用' },
   { pattern: /索引/, use: 'インデックス' },
   { pattern: /既定/, use: 'デフォルト' },

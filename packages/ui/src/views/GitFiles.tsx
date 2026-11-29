@@ -61,7 +61,7 @@ export function GitFileList(props: { files: GitFilesView; selected?: string | nu
 }
 
 /**
- * 現在の札の git の札（試作の 2-3 の A）。押すと「変更したファイル」の一覧がポップオーバーで開き、行から差分のダイアログへ進む。
+ * 現在のカードの git のバッジ（試作の 2-3 の A）。押すと「変更したファイル」の一覧がポップオーバーで開き、行から差分のダイアログへ進む。
  * 開くたびに一覧を読み直す（ファイルは外で変わる）。
  */
 export function GitFilesPop(props: { sessionId: string; chip: GitChipProps; files: GitFilesView }) {

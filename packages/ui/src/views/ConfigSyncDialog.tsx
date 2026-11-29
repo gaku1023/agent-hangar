@@ -54,15 +54,15 @@ function ReviewDialog(props: ConfigReviewDialogProps) {
   const t = useT();
   const emit = useEmit();
   const close = () => { if (!props.working) emit({ type: 'overlay.close' }); };
-  // 対象の札での絞り込み（4B）。見せる行を変えるだけで、適用するものは変えない。対象が 1 つなら札は出さない。
+  // 対象のチップでの絞り込み（4B）。見せる行を変えるだけで、適用するものは変えない。対象が 1 つならチップは出さない。
   const [filter, setFilter] = useState<string>('all');
   const showChips = props.targets.length > 1;
   const live = !showChips || props.targets.some((x) => x.id === filter) ? filter : 'all';
-  // 群と説明文は札ごとに presenter が作る（抜粋も書き込み先も、その札の項目だけで決める）。
+  // 群と説明文はチップごとに presenter が作る（抜粋も書き込み先も、そのチップの項目だけで決める）。
   const view = props.views.find((v) => v.id === live) ?? props.views[0];
   const groups = view?.groups ?? props.groups;
   const total = props.targets.reduce((n, x) => n + x.count, 0);
-  // 札を替えたら、札は動かさず下の中身だけを入れ替える。高さは前の高さから伸び縮みさせ、中身は淡く出す（試作の 4B の動き）。
+  // チップを替えたら、チップは動かさず下の中身だけを入れ替える。高さは前の高さから伸び縮みさせ、中身は淡く出す（試作の 4B の動き）。
   const body = useRef<HTMLDivElement | null>(null);
   const before = useRef<number | null>(null);
   const pick = (id: string) => { if (id === live) return; before.current = body.current?.offsetHeight ?? null; setFilter(id); };
@@ -194,7 +194,7 @@ function ApproveDialog(props: ConfigApproveDialogProps) {
 }
 
 /**
- * (d) 競合。1 件を 1 枚の札にし、差分を最初から出す。採る側を選び、選んだ分をまとめて適用する。
+ * (d) 競合。1 件を 1 枚のカードにし、差分を最初から出す。採る側を選び、選んだ分をまとめて適用する。
  * 手元から相手への差分で、赤は手元にだけあり、緑は相手にだけある。
  */
 function ConflictsDialog(props: ConfigConflictsDialogProps) {

@@ -154,7 +154,7 @@ describe('表から DTO とイベントへ', () => {
     expect(t.sent).toEqual([{ type: 'project.upsert', project: getProject(t.db, ME, [], 'p1') }]);
   });
 
-  it('この端末のルートが消えた書き込みも、project.upsert になる。帯の件数と一覧の札が、再読み込みを待たずに変わる', () => {
+  it('この端末のルートが消えた書き込みも、project.upsert になる。帯の件数と一覧の表示が、再読み込みを待たずに変わる', () => {
     const t = setup();
     seedProject(t.db);
     t.reset();

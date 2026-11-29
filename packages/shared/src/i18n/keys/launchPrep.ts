@@ -1,6 +1,6 @@
 import type { MessageSpec } from '../messageSpec.ts';
 
-/** 起動前の準備（launchPrep.ts）の文。ダイアログの進み、問い、起動後の札、サーバの断り。 */
+/** 起動前の準備（launchPrep.ts）の文。ダイアログの進み、問い、起動後の通知カード、サーバの断り。 */
 export const launchPrepKeys = {
   'launchPrep.server.starting': [],
   'launchPrep.server.done': [],

@@ -150,7 +150,7 @@ describe('Codex のアカウントの口と DTO', () => {
     expect(p.loginRunning).toBe(false);
     expect(p.login).toMatchObject({ method: 'browser', cancelledBy: 'Work' });
     expect(accts.find((a) => a.id === w.id)).toMatchObject({ loginRunning: true, login: { method: 'deviceCode' } });
-    // 取り消すと、そのアカウントの札は消える。
+    // 取り消すと、そのアカウントの表示は消える。
     const cancelled = await call('POST', `/codex/accounts/${w.id}/login/cancel`);
     expect(cancelled.json.codex?.accounts.find((a) => a.id === w.id)?.login).toBeUndefined();
   });

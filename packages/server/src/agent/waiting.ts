@@ -10,7 +10,7 @@ import { readEvents } from '../transcript/read.ts';
 
 /**
  * 入力待ちの中身。待っていなければ null。問いの文は session_activity、許可の中身は登録の permission から取る。
- * 画面の札（ui の presenters/live.ts の staleWait、shared の stopReasonOf）と同じく、今の待ちに合わない中身は出さない。
+ * 画面の確認（ui の presenters/live.ts の staleWait、shared の stopReasonOf）と同じく、今の待ちに合わない中身は出さない。
  * 許可の待ちでは、前の AskUserQuestion の問いが残っていても許可の中身を出す。
  * 問いの待ちでは、AskUserQuestion でない許可の中身を問いとして出さない。
  * Claude Code の版によっては AskUserQuestion の待ちに permission を書くので、許可の中身が AskUserQuestion なら問いとして扱う。
@@ -40,7 +40,7 @@ export type PendingQuestion = { text: string; options: string[] };
 /**
  * 待っている AskUserQuestion の問いを、hook と本文に残ったものから読む。問いが無ければ null。
  * 文は session_activity（hook か本文の索引が書く）、選択肢はその呼び出し（tool_id）の入力の最初の問いの options から取る。
- * 画面の札が読めないとき（hangar の外の端末、札が描かれる前）に、統括へ中身を伝えるのに使う（orchestrator/asks.ts）。
+ * 画面の確認が読めないとき（hangar の外の端末、確認が描かれる前）に、統括へ中身を伝えるのに使う（orchestrator/asks.ts）。
  * 本文がまだ索引に入っていない、読めないときは、選択肢を空にする。
  */
 export function pendingQuestionOf(db: Db, sessionId: string): PendingQuestion | null {
@@ -71,7 +71,7 @@ function optionsOf(db: Db, sessionId: string, toolId: string): string[] {
 const ANSWER_TAIL = 40;
 
 /**
- * 呼び出し toolId に答え（tool_result）が出ているか。画面の札（presenters/live.ts の staleWait）が本文の出来事で見るのと同じものを、主線の末尾だけ読んで見る。
+ * 呼び出し toolId に答え（tool_result）が出ているか。画面の確認（presenters/live.ts の staleWait）が本文の出来事で見るのと同じものを、主線の末尾だけ読んで見る。
  * 読むのは索引で位置を引いた末尾の数件で、許可でない待ちの会話のときだけである。本文が無い、読めないときは、答えは無いものとする。
  */
 function answered(db: Db, sessionId: string, toolId: string): boolean {

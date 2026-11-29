@@ -86,7 +86,7 @@ describe('続けて呼んだツールのまとめ（T1）', () => {
     expect(container.querySelector('.tool-group')).toBeNull();
     expect(container.querySelectorAll('.tool')).toHaveLength(4);
   });
-  it('英語の札と失敗の語', () => {
+  it('英語のラベルと失敗の語', () => {
     const t = draw([bash(1, 'a', true), toolItem(2, 'Read', { file_path: '/w/app/src/a.ts' }, null)], 'en');
     expect(t.group(1).querySelector('.tg-badge')?.textContent).toBe('2 tool calls');
     expect(t.group(1).querySelector('.tg-failed')?.textContent).toBe('1 failed');

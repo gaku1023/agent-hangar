@@ -25,13 +25,13 @@ describe('ホームの動きの CSS', () => {
     expect(block(rows, ".sessions-tab[aria-pressed='true']")).not.toMatch(/box-shadow/);
     expect(block(rows, ".pager-btn[aria-current='page']")).not.toMatch(/background: var/);
   });
-  it('右下の札の間は gap ではなく札ごとの上の余白で空ける（出る札が余白ごと畳まれ、外れた瞬間に間が跳ばない）', () => {
+  it('右下の通知カードの間は gap ではなく通知カードごとの上の余白で空ける（出る通知カードが余白ごと畳まれ、外れた瞬間に間が跳ばない）', () => {
     const base = read('./base.css');
     expect(block(base, '.toasts')).not.toMatch(/gap:/);
     expect(block(base, '.toast-waiting-list')).not.toMatch(/gap:/);
     expect(block(base, '.toasts > .toast, .toast-waiting-list > .toast')).toMatch(/margin-top: calc\(var\(--u\) \* 2\)/);
   });
-  it('統括の柱が開いている間、右下の札は柱の左に出る。柱と同じ --dur と --ease-out で動き、幅のつまみを掴んでいる間は付いて動く', () => {
+  it('統括の柱が開いている間、右下の通知カードは柱の左に出る。柱と同じ --dur と --ease-out で動き、幅のつまみを掴んでいる間は付いて動く', () => {
     const base = read('./base.css');
     const open = block(base, ':root:has(.orch[data-open]) .toasts');
     expect(open).toMatch(/right: calc\(var\(--float-gap\) \+ min\(var\(--orch-w\), 44vw\) \+ var\(--u\) \* 4\)/);

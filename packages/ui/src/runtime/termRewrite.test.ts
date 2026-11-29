@@ -369,7 +369,7 @@ describe('createReplyRewrites', () => {
     });
   });
 
-  describe('質問の札', () => {
+  describe('質問の質問', () => {
     const Q = 'Both reverse-direction checks passed (answering Windows Codex and opencode cards). What should I do with this session?';
     const D = 'The release is finished. The mobile check stays recorded in memory as unverified.';
     const JQ = '逆向きの確かめは2つとも通りました。このセッションをどうしますか？';
@@ -386,13 +386,13 @@ describe('createReplyRewrites', () => {
       expect(term.now().slice(3, 9)).toEqual([`│ ${JQ}`, '│', '', '❯ 1. Done', `     ${JD}`, '  2. Paused']);
       expect(term.viewCode(3)[2]).toBe('1;38;5;231');
       expect(term.viewCode(7)[5]).toBe('38;5;246');
-      // 札にはアイコンを置かない。
+      // 質問にはアイコンを置かない。
       expect(term.decos.filter((d) => !d.glow)).toEqual([]);
       o.dispose();
       expect(term.now()[3]).toContain('Both reverse');
     });
 
-    it('待つ間は札の文の幅に光を重ね、届いたら文の頭の桁から幕を重ねる', async () => {
+    it('待つ間は質問の文の幅に光を重ね、届いたら文の頭の桁から幕を重ねる', async () => {
       const term = fakeTerm(card(), 90);
       term.setStyle(7, 5, '38;5;246');
       const t = api({ [D]: JD });

@@ -62,7 +62,7 @@ describe('NewSessionDialog の「この会話の続きから」', () => {
   const seed = (): NewSessionSeed => ({ ...seedOf({ ...none, agent: 'claude-code', model: 'opus', effort: 'high' }), fork });
   const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
 
-  it('既定は新規。元の会話の札は出さず、送っても fork を付けない', () => {
+  it('既定は新規。元の会話のカードは出さず、送っても fork を付けない', () => {
     const out = mount({ seed: seed() });
     expect(screen.getByRole('radio', { name: '新規' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByTestId('fork-origin')).toBeNull();
@@ -79,14 +79,14 @@ describe('NewSessionDialog の「この会話の続きから」', () => {
     expect(p).toMatchObject({ fork: 's9', projectId: 'p1', model: 'opus', effort: 'high' });
     expect(p?.worktree).toBeUndefined();
   });
-  it('続きからの間、プロジェクトと worktree の札は固定で押せない。モデルは変えられる', () => {
+  it('続きからの間、プロジェクトと worktree のチップは固定で押せない。モデルは変えられる', () => {
     mount({ seed: seed() });
     pick('この会話の続きから');
     expect((screen.getByRole('button', { name: /プロジェクト/ }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: /worktree/ }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: /モデル/ }) as HTMLButtonElement).disabled).toBe(false);
   });
-  it('新規に戻すと、札を畳み、固定を外し、fork を付けない', () => {
+  it('新規に戻すと、カードを畳み、固定を外し、fork を付けない', () => {
     const out = mount({ seed: seed() });
     pick('この会話の続きから');
     pick('新規');

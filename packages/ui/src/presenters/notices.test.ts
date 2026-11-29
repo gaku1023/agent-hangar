@@ -23,7 +23,7 @@ const withSessions = (list: SessionDto[]) => ({ sessions: Object.fromEntries(lis
 const read = (keys: string[]): State => ({ ...initialState(), noticesRead: keys });
 const en = { language: 'en' } as unknown as SettingsDto;
 /**
- * 空きが足りずに止めたときの行の文（会話 3 件、取得していない分 2.4 GB、残す分 5 GB、今の空き 6 GB）。札も同じ題を使う。
+ * 空きが足りずに止めたときの行の文（会話 3 件、取得していない分 2.4 GB、残す分 5 GB、今の空き 6 GB）。通知カードも同じ題を使う。
  * 説明の数は「あと空ける量」の 1 つだけにする（2.4 + 5 − 6 = 1.4 GB）。
  */
 const DISK_TITLE_JA = '空き容量が不足しているため、会話 3 件の取得を中断しました';

@@ -165,7 +165,7 @@ export function EditorSettings(props: { editor: EditorSettingsProps; mark: SaveM
       control={<button type="button" className="btn btn-sm btn-ghost" onClick={() => emit({ type: 'editors.load' })}><Icon name="recheck" />{t('settings.editor.recheck')}</button>}
       below={(
         <div className="editor-settings">
-          {/* テストの答えは、選んだ行（テストのボタン）のすぐ下に出す。欄の下端に出すと、右下の知らせの札に隠れることがあるためである。 */}
+          {/* テストの答えは、選んだ行（テストのボタン）のすぐ下に出す。欄の下端に出すと、右下の通知カードに隠れることがあるためである。 */}
           <div className="editor-choices" role="radiogroup" aria-label={t('settings.editor.title')}>
             <Choice c={selected} loading={e.loading} testing={e.test.running} onPick={pick} onTest={() => emit({ type: 'editor.test' })} />
             {testResult}

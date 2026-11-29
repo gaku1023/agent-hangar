@@ -29,13 +29,13 @@ describe('サイドバーの未読', () => {
     const n = a.querySelector('.side-live-unread')!;
     expect(n).toHaveTextContent('2');
     expect(n.querySelector('.sr-only')).toHaveTextContent('未読 2 件');
-    // 名前のすぐ後ろ（エージェントの札や待ちの語より手前）に置く。
+    // 名前のすぐ後ろ（エージェントのラベルや待ちの語より手前）に置く。
     expect(a.querySelector('.side-live-name')!.nextElementSibling).toBe(n);
     const b = container.querySelector('.side-live-row[data-id="b"]')!;
     expect(b).not.toHaveAttribute('data-unread');
     expect(b.querySelector('.side-live-unread')).toBeNull();
   });
-  it('エージェントの札のある行では、丸は札の手前に置く', () => {
+  it('エージェントのラベルのある行では、丸はラベルの手前に置く', () => {
     const { container } = mountSidebar(live([row('a', { unread: 1, agent: 'codex' })]));
     const a = container.querySelector('.side-live-row')!;
     const kids = [...a.children].map((c) => c.className.split(' ')[0]);
@@ -61,7 +61,7 @@ describe('ホームの帯の「未読」', () => {
     render(<LanguageRoot language="ja"><ActionRoot onAction={onAction}><HomeBand {...presentHomeBand({ ...none, running: [{ id: 'x', name: 'x', live: 'busy', aside: false, elapsed: '5分', meta: 'alpha', intent: null, activity: null, note: '作業中', idleFor: null, contextPercent: 1, contextLabel: '1%' }], unread }, ja)} /></ActionRoot></LanguageRoot>);
     return { onAction };
   }
-  it('札は「未読 N」で、押すと引き出しに知らせの文と数を並べ、行を押すとそのセッションを開く', () => {
+  it('バッジは「未読 N」で、押すと引き出しに知らせの文と数を並べ、行を押すとそのセッションを開く', () => {
     const { onAction } = mount([card]);
     const chip = screen.getByRole('button', { name: /未読/ });
     expect(chip).toHaveTextContent('2');

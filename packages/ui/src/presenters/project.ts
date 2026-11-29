@@ -36,14 +36,14 @@ export type ProjectProps = {
   artifactAddError: { url: string; message: string } | null;
   /** 右パネルで折りたたんでいる節。プロジェクトごとに覚えたもので、無ければどれも開く。 */
   railFolded: ProjectRailSection[];
-  /** git の表示（0.5.0）。パスの行の札と、右パネルの「ブランチと worktree」の行。 */
+  /** git の表示（0.5.0）。パスの行のラベルと、右パネルの「ブランチと worktree」の行。 */
   git?: ProjectGitProps;
   /**
    * 一覧の末尾に畳む非対話の会話（claude -p など）。total は全件、rows は読み込んだ頁までの行（新しい順）、remaining は未読の件数。
    * 1 件も無いときと、語で検索しているときは無い。
    */
   headless?: { total: number; rows: SessionRowProps[]; remaining: number } | null;
-  /** この PC で同じフォルダを場所にしている、残す方のプロジェクト（ProjectDto の sameFolder）。あればパスの行に、まとめる確認へ進む札を出す。 */
+  /** この PC で同じフォルダを場所にしている、残す方のプロジェクト（ProjectDto の sameFolder）。あればパスの行に、まとめる確認へ進むボタンを出す。 */
   sameFolder?: { name: string } | null;
 };
 

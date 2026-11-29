@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe('App の会話の頁', () => {
-  it('caps.chat のある PC の入力待ちの札を押すと、会話の頁が開き、戻ると閉じる', async () => {
+  it('caps.chat のある PC の入力待ちの行を押すと、会話の頁が開き、戻ると閉じる', async () => {
     render(<App pairText={null} />);
     fireEvent.click(await screen.findByText(/会話の題/));
     expect(await screen.findByRole('dialog', { name: '会話の題' })).toBeTruthy();

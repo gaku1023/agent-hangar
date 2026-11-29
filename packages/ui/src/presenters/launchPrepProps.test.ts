@@ -27,14 +27,14 @@ describe('新しいセッションのダイアログに渡す準備の進み', (
 
 describe('右下の知らせの準備の進み', () => {
   const closed = (over: Partial<State> = {}): State => dialog({ overlay: { kind: 'none' }, launch: { kind: 'idle' }, newSessionSent: true, ...over });
-  it('ダイアログを閉じて（閉じると送信中は解ける）、準備が走っている間だけ、進みの札を出す', () => {
+  it('ダイアログを閉じて（閉じると送信中は解ける）、準備が走っている間だけ、進みの通知カードを出す', () => {
     expect(presentToasts(closed(), storeWith(prep()), 5_000).prepProgress).toMatchObject({ key: 'key-12345678', line: 'qwen をロード中…（64K）', startedAt: 1_000 });
     expect(presentToasts(dialog(), storeWith(prep()), 5_000).prepProgress).toBeNull();
     expect(presentToasts(closed(), storeWith(prep({ phase: 'failed' })), 5_000).prepProgress).toBeNull();
     expect(presentToasts(closed({ newSessionSent: false }), storeWith(prep()), 5_000).prepProgress).toBeNull();
     expect(presentToasts(closed({ launchPrep: null }), storeWith(prep()), 5_000).prepProgress).toBeNull();
   });
-  it('この画面が起こしていない準備（MCP の起動）も、会話に結び付いて段が動いていれば同じ札で出す（#545）', () => {
+  it('この画面が起こしていない準備（MCP の起動）も、会話に結び付いて段が動いていれば同じ通知カードで出す（#545）', () => {
     const cmd = { id: '1', kind: 'command' as const, target: 'my-gpu', action: 'run' as const, state: 'running' as const, fromContext: null, toContext: null, startedAt: 2_000, endedAt: null, reason: null };
     const mcp = prep({ key: 'mcp-00000001', sessionId: 's1', startedAt: 2_000, steps: [cmd] });
     const idle = { ...initialState() };
@@ -49,14 +49,14 @@ describe('右下の知らせの準備の進み', () => {
     // ダイアログで送っている最中の自分の準備は、ほかの準備として出さない。
     expect(presentToasts(dialog(), storeWith(prep({ sessionId: 's2' })), 5_000).prepProgress).toBeNull();
   });
-  it('再開の準備（接続先の準備のコマンド）は、ダイアログを経ずに同じ札で出す', () => {
+  it('再開の準備（接続先の準備のコマンド）は、ダイアログを経ずに同じ通知カードで出す', () => {
     const resume = closed({ newSessionSent: false, launch: { kind: 'submitting' }, launchPrep: { key: 'key-12345678', model: null, name: null, resume: true } });
     const run = prep({ steps: [{ id: '1', kind: 'command', target: 'my-gpu', action: 'run', state: 'running', fromContext: null, toContext: null, startedAt: 1_000, endedAt: null, reason: null }] });
     expect(presentToasts(resume, storeWith(run), 5_000).prepProgress).toMatchObject({ key: 'key-12345678', line: 'my-gpu を準備中…' });
   });
 });
 
-describe('右下の知らせのコンテキスト不足の札', () => {
+describe('右下のコンテキスト不足の通知カード', () => {
   it('会話ごとに 1 枚。整え直しの最中は鍵の進みの 1 行を、鍵の進みがまだ届かなければ確認中の文を出す', () => {
     const state = { ...initialState(), contextShorts: [{ sessionId: 's1', fix: null, done: false }, { sessionId: 's2', fix: { key: 'key-12345678' }, done: false }, { sessionId: 's3', fix: { key: 'key-none0000' }, done: false }, { sessionId: 's4', fix: null, done: true }] } as State;
     const cards = presentToasts(state, storeWith(prep()), 5_000).contextShorts!;

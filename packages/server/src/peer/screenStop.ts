@@ -13,7 +13,7 @@ import type { ScreenLaunchDeps } from './screenLaunch.ts';
  * 止める先の PC は、その会話のロック（いま動いている run の PC）で決める。
  * 頼み方は、MCP の stop_session が起こした別の PC の会話を止める道（mcp/peerTools.ts の remoteControlTool）と同じで、違いは次のとおり。
  * - 呼び出し元の会話が無い。親の会話は空（SCREEN_CALLER）で置き、相手は結び付きを問わずに止める（peer/launchInbox.ts）。
- * - 断りは入力にせず、画面の札で知らせる（peer/outbox.ts）。止まったことは、ロックが外れてサイドバーに出る。
+ * - 断りは入力にせず、画面の通知カードで知らせる（peer/outbox.ts）。止まったことは、ロックが外れてサイドバーに出る。
  * 相手が親の空の stop を読む版でなければ、置かずに断る（古い版は bad-payload で断るだけだが、理由を先に言える）。
  */
 export async function stopFromScreen(deps: ScreenLaunchDeps, body: PeerStopBody): Promise<PeerLaunchOutcomeDto> {

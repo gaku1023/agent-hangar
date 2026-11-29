@@ -35,7 +35,7 @@ function pane(link: RemoteLink | null, over: { hostName?: string | null } = {}) 
 }
 
 describe('TerminalPane: SSH のシェルタブ', () => {
-  it('failed は既存の暗幕を出さず、端末の中央に理由と PC 名の札と 3 つの操作を出す', () => {
+  it('failed は既存の暗幕を出さず、端末の中央に理由と PC 名のカードと 3 つの操作を出す', () => {
     const { container } = pane({ phase: 'failed', reason: 'auth' });
     expect(container.querySelector('.term-veil')).toBeNull();
     expect(container.querySelector('.term-remote-center')).not.toBeNull();
@@ -45,7 +45,7 @@ describe('TerminalPane: SSH のシェルタブ', () => {
     expect(screen.getByRole('button', { name: t('remoteShell.action.change') })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: t('remoteShell.action.retry') })).toBeInTheDocument();
   });
-  it('札は見出しの PC 名を繰り返さず、試した接続先を出す（上書きの Host 名があればそれ）', () => {
+  it('カードは見出しの PC 名を繰り返さず、試した接続先を出す（上書きの Host 名があればそれ）', () => {
     const a = pane({ phase: 'failed', reason: 'unreachable', address: '192.168.3.40' });
     expect(a.container.querySelector('.term-remote-host')).toHaveTextContent('192.168.3.40');
     a.unmount();
@@ -106,7 +106,7 @@ describe('TabStrip: peer chat のタブ列', () => {
     const r = render(<LanguageRoot language="ja"><ActionRoot onAction={(a) => actions.push(a)} background={() => {}}><TabStrip sessionId="s1" tabs={tabs} canAdd canSplit={false} split={false} showSplit={false} addKind="remote" {...over} /></ActionRoot></LanguageRoot>);
     return { actions, ...r };
   }
-  it('分割の札を出さず、busy のタブは印が輪になる', () => {
+  it('分割の表示を出さず、busy のタブは印が輪になる', () => {
     const { container } = strip();
     expect(container.querySelector('.tab-action')).toBeNull();
     expect(container.querySelectorAll('[role="tab"]')[1]!.querySelector('.tab-spin')).not.toBeNull();

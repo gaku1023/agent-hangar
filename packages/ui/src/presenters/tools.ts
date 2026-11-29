@@ -5,7 +5,7 @@ import { safeHref } from './markdown.ts';
 
 /**
  * 本文のツールの行と中身の見せ方。種類ごとに中身を描き分ける。
- * 札の色は手の種類（packages/shared の steps.ts）に従い、live-explainer の色帯と同じ種類を同じ色にする。
+ * ラベルの色は手の種類（packages/shared の steps.ts）に従い、live-explainer の色帯と同じ種類を同じ色にする。
  * 生の入力の JSON は「生の記録」のトグルの側にだけ出す（presenters/session.ts）。
  */
 
@@ -216,8 +216,8 @@ const SUMMARY_HEAD = '\nSummary:\n';
 
 /**
  * ツールではない記録を、ツールと同じ畳んだ行で見せる（2026-11-18 の試作の案 A）。
- * 要約で続けた会話の頭は、札を compact、行を「ここまでの要約」にし、開くと Summary: の後ろの要約と、要約の前に使ったツールを出す。
- * ほかのエージェントからの文は、札を送り手の名前、行を本文の最初の行にし、開くと本文の全部を出す。
+ * 要約で続けた会話の頭は、ラベルを compact、行を「ここまでの要約」にし、開くと Summary: の後ろの要約と、要約の前に使ったツールを出す。
+ * ほかのエージェントからの文は、ラベルを送り手の名前、行を本文の最初の行にし、開くと本文の全部を出す。
  */
 export function noteView(e: { subtype: 'compact_summary' | 'agent_message'; text: string; from?: string }, t: Translate): { name: string; view: ToolView } {
   if (e.subtype === 'compact_summary') {

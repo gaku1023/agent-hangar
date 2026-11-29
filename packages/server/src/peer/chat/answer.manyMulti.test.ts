@@ -5,7 +5,7 @@ import { createPeerAnswerer, dialogMatches, parseDialog, type AnswerPane } from 
 import { REAL_MANY_MULTI_TAB1, REAL_MANY_MULTI_TAB2_LAST, REAL_MANY_SUBMIT_2332 } from './questionDialogs.real.fixtures.ts';
 
 /**
- * 問いが複数あり、タブの中が複数選択の札。
+ * 問いが複数あり、タブの中が複数選択の確認。
  * 2.1.332 の実機（Mac の tmux と Windows の psmux、2026-11-25）で確かめた動き：
  * - 数字のキーは、その行の箱を付け外しする。カーソル（❯）は動かない。
  * - 自由入力の行（Type something）は、カーソルをその行に置いて文字を打つと、箱が付いて文字が入る。
@@ -110,7 +110,7 @@ describe('parseDialog と dialogMatches: 実機のタブの中の複数選択', 
     expect(d.options.map((o) => o.first)).toEqual(['Submit answers', 'Cancel']);
     expect(d.unanswered).toBe(0);
   });
-  it('頭の行の無い Submit answers と Cancel の箇条書きは、札と読まない', () => {
+  it('頭の行の無い Submit answers と Cancel の箇条書きは、確認と読まない', () => {
     expect(parseDialog('Review your answers\n\n❯ 1. Submit answers\n  2. Cancel\n')).toBeNull();
   });
   it('最後の問いのタブ（Submit の行）も合う', () => {
@@ -137,7 +137,7 @@ describe('answerAsk: タブの中の複数選択に答える', () => {
     expect(r.pane.answers).toEqual([['りんご', 'もも']]);
   });
 
-  it('最後の問いに答えると、確認のタブの Submit answers を続けて押し、札が閉じる', async () => {
+  it('最後の問いに答えると、確認のタブの Submit answers を続けて押し、確認が閉じる', async () => {
     const r = rig();
     await r.answerAsk('run', ASK1, ['1']);
     expect(await r.answerAsk('run', ASK2, [], 'みどり')).toEqual({ ok: true, label: 'みどり' });

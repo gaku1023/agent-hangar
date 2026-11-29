@@ -1,25 +1,25 @@
 import type { PeerChatAsk } from '@agent-hangar/shared';
 
 /**
- * この PC の会話の札の変化を拾い、画面へ session.ask を流す。
- * 札の中身が前に流したものと同じなら流さない（実行中の一覧が変わるたびに呼ばれるため）。
- * 札が出た、替わった（askId や選択肢、答えの記録が変わった）、閉じた（null を 1 回だけ）ときに流す。
- * 流した札は覚えておき、bootstrap の peerAsks（snapshot）に使う。
+ * この PC の会話の確認の変化を拾い、画面へ session.ask を流す。
+ * 確認の中身が前に流したものと同じなら流さない（実行中の一覧が変わるたびに呼ばれるため）。
+ * 確認が出た、替わった（askId や選択肢、答えの記録が変わった）、閉じた（null を 1 回だけ）ときに流す。
+ * 流した確認は覚えておき、bootstrap の peerAsks（snapshot）に使う。
  */
 export type SessionAskEvent = { type: 'session.ask'; sessionId: string; ask: PeerChatAsk | null };
 
 export type AskWatch = {
-  /** 1 つの会話の札を読み直し、変わっていれば流す。 */
+  /** 1 つの会話の確認を読み直し、変わっていれば流す。 */
   check(sessionId: string): void;
-  /** 候補の会話と、札を覚えている会話を全部読み直す。 */
+  /** 候補の会話と、確認を覚えている会話を全部読み直す。 */
   checkAll(): void;
-  /** いま覚えている札（会話の id ごと）。 */
+  /** いま覚えている確認（会話の id ごと）。 */
   snapshot(): Record<string, PeerChatAsk>;
 };
 
 export function createAskWatch(d: {
   currentAsk(sessionId: string): PeerChatAsk | null;
-  /** 札が出ているかもしれない会話（待ちの会話など）。覚えている会話は含めなくてよい。 */
+  /** 確認が出ているかもしれない会話（待ちの会話など）。覚えている会話は含めなくてよい。 */
   candidates(): string[];
   emit(ev: SessionAskEvent): void;
 }): AskWatch {

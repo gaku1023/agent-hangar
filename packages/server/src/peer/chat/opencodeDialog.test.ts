@@ -39,7 +39,7 @@ const answer = (id: string, value: string) => ({ kind: 'question' as const, answ
 const oneField = (s: string): string => s.replace(/\x1b\[[0-9;:]*m/g, '').replace('Language  Toppings  Submit', 'Language  Submit');
 
 describe('readOpencodeDialog（opencode 2.2.0 の実物）', () => {
-  it('許可の札を読む。既定は Allow once が塗られている（120 桁と 80 桁）', () => {
+  it('許可の確認を読む。既定は Allow once が塗られている（120 桁と 80 桁）', () => {
     for (const s of [OPENCODE_PERM_ASK, OPENCODE_PERM_ASK_80]) {
       expect(readOpencodeDialog(s)).toEqual({ kind: 'permission', command: 'echo hi > a.txt', alwaysPreview: false, selected: 'Allow once' });
     }
@@ -73,7 +73,7 @@ describe('readOpencodeDialog（opencode 2.2.0 の実物）', () => {
     expect(readOpencodeDialog(OPENCODE_FORM_MULTI)).toMatchObject({ kind: 'form', multi: true, text: 'Which toppings?', options: [{ number: 1, label: 'cheese' }, { number: 2, label: 'ham' }, { number: 3, label: 'olive' }] });
   });
 
-  it('札の無い画面（閉じた後）、Submit のタブは null', () => {
+  it('確認の無い画面（閉じた後）、Submit のタブは null', () => {
     for (const s of [OPENCODE_PERM_CLOSED, OPENCODE_FORM_CLOSED, OPENCODE_FORM_SUBMIT, '', 'hello']) expect(readOpencodeDialog(s)).toBeNull();
   });
 });
@@ -103,7 +103,7 @@ describe('opencodeScreenKeys（許可）', () => {
     expect(opencodeScreenKeys(noColor, permAsk('echo hi > a.txt'), perm('once'))).toBeNull();
   });
 
-  it('札の無い画面では null', () => {
+  it('確認の無い画面では null', () => {
     expect(opencodeScreenKeys(OPENCODE_PERM_CLOSED, permAsk('touch z.txt'), perm('once'))).toBeNull();
   });
 });

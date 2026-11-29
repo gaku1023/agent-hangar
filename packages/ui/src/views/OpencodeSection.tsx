@@ -40,21 +40,21 @@ function OpencodeVersion(props: { version: OpencodeSettingsProps['version'] }) {
 /**
  * 設定の「連携 › opencode」（ベータ、試作の D1）。Claude Code との互換性の節のすぐ下に置く。
  * 有効にする行だけを常に出し、入れたときだけバージョンとシステムプロンプトへの追記の行を growIn で伸ばして入れる（切ると collapseOut で畳んでから外す）。
- * 見出しの右端の札も入のときだけ出し、fadeIn と fadeOut で出入りさせる。
+ * 見出しの右端のラベルも入のときだけ出し、fadeIn と fadeOut で出入りさせる。
  * 入のときの行は、バージョン、コマンドの横取り（段 D2、macOS と Linux だけ）、コマンドの実行前の確認（許可のひな形）、システムプロンプトへの追記の順。
  * 実行前の確認は、利用者の opencode.json が許可を決めていればスイッチを無効にし、注記を出す（試作 S4 の案 A）。
  * 追記の行の下には、選んでいる量で送る全文の畳みを Claude の「システムプロンプトの追記」と同じ形で置く（views/InjectionFull.tsx）。追記しないときは出さない。
  * その下に「プロバイダー」（つないだ先と追加、views/OpencodeProviders.tsx）を置く。providers を渡さなければ出さない。
  * available が偽なら面ごと出さない（いまはどの OS でも真）。横取りの行は Windows では出さない（intercept.available）。どれも選んだ時点で保存する。
  */
-export function OpencodeSection(props: { o: OpencodeSettingsProps; providers?: OpencodeProvidersProps; /** 偽なら見出しの名前とベータの札を出さない（設定の節の見出しがすでに言うとき）。既定は真。 */ showTitle?: boolean }) {
+export function OpencodeSection(props: { o: OpencodeSettingsProps; providers?: OpencodeProvidersProps; /** 偽なら見出しの名前とベータのラベルを出さない（設定の節の見出しがすでに言うとき）。既定は真。 */ showTitle?: boolean }) {
   const t = useT();
   const emit = useEmit();
   const o = props.o;
   const more = usePresence<HTMLDivElement>(o.enabled, (el) => (motionOn(el) ? collapseOut(el) : null));
   const showBadge = o.enabled && o.badge !== null;
   const badge = usePresence<HTMLSpanElement>(showBadge, (el) => (motionOn(el) ? fadeOut(el) : null));
-  // 最後に出した札。消える動きの間は、その姿のまま薄れさせる。
+  // 最後に出したラベル。消える動きの間は、その姿のまま薄れさせる。
   const lastBadge = useRef(o.badge);
   if (o.badge) lastBadge.current = o.badge;
   // 最初の描画では動かさない（設定を開いたときに伸びて見えないようにする）。入れた後の描画でだけ伸ばす。

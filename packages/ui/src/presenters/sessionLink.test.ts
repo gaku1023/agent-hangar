@@ -19,7 +19,7 @@ function storeWith(sessions: SessionDto[]): Store {
   return s;
 }
 
-describe('presentSessionChip（本文の会話のリンクの札）', () => {
+describe('presentSessionChip（本文の会話のリンクのチップ）', () => {
   it('同じプロジェクトで同じ PC なら、題と状態だけ', () => {
     const store = storeWith([session('s1', { live: 'busy' }), session('s2', { live: 'waiting' })]);
     const c = presentSessionChip(store, translatorOf(store), 's2', 's1');
@@ -61,7 +61,7 @@ describe('presentToasts（open_in_hangar の知らせ）', () => {
     expect(presentToasts({ ...initialState(), toasts: [toast(null)] }, store, 0).openPrompts?.['7']?.fromName).toBeNull();
     expect(presentToasts({ ...initialState(), toasts: [toast('nope')] }, store, 0).openPrompts?.['7']?.fromName).toBeNull();
   });
-  it('開く先がまだ分からなくても、札は出せる（題は「名前なし」）', () => {
+  it('開く先がまだ分からなくても、チップは出せる（題は「名前なし」）', () => {
     const store = storeWith([]);
     expect(presentToasts({ ...initialState(), toasts: [toast(null)] }, store, 0).openPrompts?.['7']).toMatchObject({ sessionId: 's2', live: null });
   });

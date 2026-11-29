@@ -24,7 +24,7 @@ const PULL_MAX = 80;
 /** PC から来た値も信じない。https://claude.ai/ の URL だけを開き、ほかは claude.ai/code にする。 */
 export const openUrlOf = (rcUrl: string | null): string => (rcUrl && isRemoteControlUrl(rcUrl) ? rcUrl : CLAUDE_CODE_URL);
 
-/** 待っている内容の本文。空なら null（本文の行を出さない。種別は下の行の札が示す）。 */
+/** 待っている内容の本文。空なら null（本文の行を出さない。種別は下の行のラベルが示す）。 */
 const waitingText = (r: Row): string | null => r.waiting?.text.trim() || null;
 
 /**
@@ -50,8 +50,8 @@ type Props = {
   /** 受信箱を読めるたびに、読んだものを渡す（起動のシートが、始まった会話の URL をここから探す）。 */
   onView?: (view: InboxView) => void;
   /**
-   * 入力待ちの札を押したときの会話の頁。caps.chat のある PC の Claude Code の会話の札だけが頁へ入り、ほかは今までどおり Remote Control を開く。
-   * 無ければ、どの札も今までどおり。
+   * 入力待ちの行を押したときの会話の頁。caps.chat のある PC の Claude Code の会話の行だけが頁へ入り、ほかは今までどおり Remote Control を開く。
+   * 無ければ、どの行も今までどおり。
    */
   onOpenChat?: (target: ChatTarget) => void;
   /** 見出しの右の歯車。設定の画面を開く。無ければ歯車を出さない。 */
@@ -327,10 +327,10 @@ function RowIcon({ row, icons }: { row: Row; icons: boolean }): ReactNode {
 
 /**
  * 押して開ける行は Remote Control へのリンク（a）、開けない行（opencode）はただの箱（div）にする。
- * 開けない行の札は押しても何も起きない。
+ * 開けない行は押しても何も起きない。
  */
 function RowBox({ row, className, children, onOpen }: { row: Row; className: string; children: ReactNode; onOpen?: () => void }): ReactNode {
-  // 会話の頁へ入る札は、リンクでなく押せる箱にする（頁は自分の中で読み書きする）。
+  // 会話の頁へ入る行は、リンクでなく押せる箱にする（頁は自分の中で読み書きする）。
   if (onOpen) {
     return (
       <div

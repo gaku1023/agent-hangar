@@ -9,16 +9,16 @@ import { motionEase, motionMs, motionValue } from './motion.ts';
  */
 
 export type Rect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
-/** 名前の札の元の姿。位置、文字の大きさ、文字。 */
+/** 名前のラベルの元の姿。位置、文字の大きさ、文字。 */
 export type NameSnap = { text: string; rect: Rect; font: number };
 
-/** --ease-out（cubic-bezier(0.16, 1, 0.3, 1)）に近い指数の曲線。こまごとに補間する名前の札が使う。 */
+/** --ease-out（cubic-bezier(0.16, 1, 0.3, 1)）に近い指数の曲線。こまごとに補間する名前のラベルが使う。 */
 const easeOutExpo = (t: number): number => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 const lerp = (a: number, b: number, e: number): number => a + (b - a) * e;
 
 const enterBlur = (el: Element) => `blur(${motionValue('--blur-in', el)})`;
 
-/** afterHeavyFrames が動きを止めている間の印。名前の札は、これが解けてから飛び始める。 */
+/** afterHeavyFrames が動きを止めている間の印。名前のラベルは、これが解けてから飛び始める。 */
 let held: Promise<void> | null = null;
 /** こまの間隔がこれ以下に戻ったら、重いこまは過ぎたとみなす。 */
 const SMOOTH_FRAME_MS = 20;
@@ -74,7 +74,7 @@ export function nameSnap(el: HTMLElement): NameSnap {
 }
 
 /**
- * 名前の札を、元の位置から target まで、位置と文字の大きさを補間しながら飛ばす。
+ * 名前のラベルを、元の位置から target まで、位置と文字の大きさを補間しながら飛ばす。
  * 行き先は毎こま測り直す（ペインも見出しも同時に動いているため）。飛んでいる間、target は隠す。
  * 動かないときは null。動くときは、途中で止めて後始末をする関数を返す（終われば自分で後始末する）。
  */
@@ -213,8 +213,8 @@ export function previewIn(el: HTMLElement): Animation | null {
 }
 
 /**
- * ドラッグの札の終わり。ok なら入る場所（to の中心）へ縮みながら吸い込まれ、やめたなら元の行（to の左上）へ戻る。to が無ければ、その場で薄れる。
- * 札の座標は、いまの位置を fixed の left と top に書いてから動かす。終わったら解決する。動かないときはすぐ解決する。
+ * ドラッグの表示の終わり。ok なら入る場所（to の中心）へ縮みながら吸い込まれ、やめたなら元の行（to の左上）へ戻る。to が無ければ、その場で薄れる。
+ * 表示の座標は、いまの位置を fixed の left と top に書いてから動かす。終わったら解決する。動かないときはすぐ解決する。
  */
 export function landGhost(el: HTMLElement, to: Rect | null, ok: boolean): Promise<void> {
   if (!motionOn(el)) return Promise.resolve();

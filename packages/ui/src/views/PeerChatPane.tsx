@@ -29,7 +29,7 @@ export function usePeerChatWatch(sessionId: string, enabled: boolean): void {
  * 上に PC の名前と状態の 1 行、真ん中に会話の列、下に入力欄を置く。
  * 描き分けは presenters/peerChat.ts が決める。ここは決まった値を並べ、操作を UiAction にして出すだけである。
  */
-export function PeerChatPane(props: { view: PeerChatView; /** 状態の行の右端に置くもの（右の欄を畳んでいる間の開く札）。 */ trailing?: ReactNode }) {
+export function PeerChatPane(props: { view: PeerChatView; /** 状態の行の右端に置くもの（右の欄を畳んでいる間の開くボタン）。 */ trailing?: ReactNode }) {
   const emit = useEmit();
   const { view } = props;
   const id = view.sessionId;

@@ -43,7 +43,7 @@ describe('ほかの PC の会話の画面の描き分け（presenters/peerChat�
     expect(v).toMatchObject({ tone: 'idle', composer: { kind: 'send', sendLabel: '送る', canInterrupt: false, hint: null, placeholder: 'Mac の会話に送る' } });
   });
 
-  it('許可待ちは入力待ちで、送った文は預かる。中断は出さない（札が出ている間の Escape は札の断りになる）', () => {
+  it('許可待ちは入力待ちで、送った文は預かる。中断は出さない（確認が出ている間の Escape は確認の断りになる）', () => {
     const v = view(store({ status: 'waiting', items: [ask()] }))!;
     expect(v).toMatchObject({ statusLabel: '入力待ち', tone: 'waiting', composer: { kind: 'queue', canInterrupt: false } });
     expect(v.composer.hint).toContain('許可か質問に答えるまで');
@@ -163,7 +163,7 @@ describe('ほかの PC の会話の画面の描き分け（presenters/peerChat�
     expect(v.rows[3]).toMatchObject({ kind: 'tool', name: 'Read', summary: '/w/app/a.ts' });
   });
 
-  it('許可の札は askId で行になり、答えが付けば答えの行（「Mac で許可」）になる', () => {
+  it('許可の確認は askId で行になり、答えが付けば答えの行（「Mac で許可」）になる', () => {
     const open = view(store({ status: 'waiting', items: [ask()] }))!.rows[0]!;
     expect(open).toMatchObject({ kind: 'ask', askId: 'ask-1', askKind: 'permission', title: '実行の許可', input: 'git push origin fix', answered: null });
     const closed = view(store({ status: 'busy', items: [ask(true)] }))!.rows[0]!;
@@ -253,7 +253,7 @@ describe('チャットを出さない会話は、今までの読み取り専用�
     expect(v.notice).toEqual({ n: 1, text: 'すでに渡したため取り消せません' });
   });
 
-  it('中断して渡すが質問の札で止められなかった（rush-ask-open）ときは、答えれば渡ると出す', () => {
+  it('中断して渡すが質問の確認で止められなかった（rush-ask-open）ときは、答えれば渡ると出す', () => {
     const v = view(store({ status: 'waiting', notice: { n: 1, reason: 'rush-ask-open' } }))!;
     expect(v.notice).toEqual({ n: 1, text: 'Mac で質問が開いているため、中断できませんでした。質問に答えると、預けた文が渡ります' });
   });
@@ -264,17 +264,17 @@ describe('チャットを出さない会話は、今までの読み取り専用�
     expect(v.composer.hint).toBe('Mac と時計が合わないため届きません。時刻を合わせてください');
   });
 
-  it('元の PC の手元で答えた札（label が空）は、選択肢を出さず「{device} で答えました」の行になる', () => {
+  it('元の PC の手元で答えた確認（label が空）は、選択肢を出さず「{device} で答えました」の行になる', () => {
     const it0 = { ...ask(true), ask: { ...ask(true).ask!, answered: { by: MAC, label: '', at: 9 } } };
     expect(view(store({ status: 'busy', items: [it0] }))!.rows[0]).toMatchObject({ kind: 'ask', answered: 'Mac で答えました' });
   });
 
-  it('答えの付かない札でも、会話が入力待ちでなくなったか、後ろに項目が続いたら、閉じた札にする（開いたままにしない）', () => {
+  it('答えの付かない確認でも、会話が入力待ちでなくなったか、後ろに項目が続いたら、閉じた確認にする（開いたままにしない）', () => {
     const closed = (r: unknown) => (r as { answered: string | null }).answered;
     expect(closed(view(store({ status: 'busy', items: [ask()] }))!.rows[0])).toBe('確認は終わりました');
     expect(closed(view(store({ status: 'idle', items: [ask()] }))!.rows[0])).toBe('確認は終わりました');
     expect(closed(view(store({ status: 'waiting', items: [ask(), ai('a2', '続き')] }))!.rows[0])).toBe('確認は終わりました');
-    // 入力待ちの最後の札と、状態がまだ分からない間（読み込み中）は開いている。
+    // 入力待ちの最後の確認と、状態がまだ分からない間（読み込み中）は開いている。
     expect(closed(view(store({ status: 'waiting', items: [ai('a0', '前'), ask()] }))!.rows[1])).toBeNull();
     expect(closed(view(store({ status: null, items: [ask()] }))!.rows[0])).toBeNull();
   });
@@ -292,13 +292,13 @@ describe('チャットを出さない会話は、今までの読み取り専用�
     expect(ans('Yes', 'question').answered).toBe('Mac で「Yes」');
   });
 
-  it('ディレクトリの信頼の札は題名を「ディレクトリの信頼」にし、パスと画面のままの選択肢を出す。答えた行は質問の形で引用する', () => {
+  it('ディレクトリの信頼の確認は題名を「ディレクトリの信頼」にし、パスと画面のままの選択肢を出す。答えた行は質問の形で引用する', () => {
     const trust = (answered = false): PeerChatItem => ({ uuid: 'k2', at: 4, kind: 'permission', text: '/w/app', ask: { askId: 'ask-t', kind: 'permission', tool: 'FolderTrust', input: '/w/app', options: [{ key: '1', label: 'Yes, I trust this folder' }, { key: '2', label: 'No, exit' }], multi: false, allowText: false, ...(answered ? { answered: { by: MAC, label: 'Yes, I trust this folder', at: 9 } } : {}) } });
     expect(view(store({ status: 'waiting', items: [trust()] }))!.rows[0]).toMatchObject({ kind: 'ask', title: 'ディレクトリの信頼', input: '/w/app', options: [{ key: '1', label: 'Yes, I trust this folder' }, { key: '2', label: 'No, exit' }], answered: null });
     expect((view(store({ status: 'busy', items: [trust(true)] }))!.rows[0] as { answered: string }).answered).toBe('Mac で「Yes, I trust this folder」');
   });
 
-  it('この PC から答えた札は、相手の返事を待たずに答えた形（この PC の名前と選んだ答え）で見せ、状態も答えたあとにする', () => {
+  it('この PC から答えた確認は、相手の返事を待たずに答えた形（この PC の名前と選んだ答え）で見せ、状態も答えたあとにする', () => {
     const st = store({ status: 'waiting', items: [ask()], answering: ['ask-1'], picked: { 'ask-1': 'Yes' } });
     st.peerAnswered = { s1: { askId: 'ask-1', sig: '', raw: st.sessions.s1!.lock!, live: 'busy', at: 1 } };
     const v = view(st)!;
@@ -311,13 +311,13 @@ describe('チャットを出さない会話は、今までの読み取り専用�
     expect(view(st)!.status).toBe('waiting');
   });
 
-  it('答えが届かずに外したら、札はまた押せる形に戻る', () => {
+  it('答えが届かずに外したら、確認はまた押せる形に戻る', () => {
     const v = view(store({ status: 'waiting', items: [ask()], answering: [], picked: {}, notice: { n: 1, reason: 'answer-timeout' } }))!;
     expect(v.rows[0]).toMatchObject({ pending: false, answered: null });
     expect(v.notice?.text).toBe('Mac に答えが届きませんでした');
   });
 
-  it('答えを待っている札は pending、受け付けない設定の PC では札も入力欄も閉じる（理由を先に出す）', () => {
+  it('答えを待っている確認は pending、受け付けない設定の PC では確認も入力欄も閉じる（理由を先に出す）', () => {
     const v = view(store({ status: 'waiting', items: [ask()], answering: ['ask-1'] }))!;
     expect(v.rows[0]).toMatchObject({ pending: true, locked: false });
     const l = view(store({ status: 'waiting', items: [ask()], locked: true }))!;
@@ -325,19 +325,19 @@ describe('チャットを出さない会話は、今までの読み取り専用�
     expect(l.composer).toMatchObject({ kind: 'blocked', canInterrupt: false, offline: null, hint: 'Mac は、他の PC からの操作を受け付けない設定です' });
   });
 
-  it('元の PC が答えられないと印を付けた札（answerable が false）は、元の PC で答える案内を出す。印の無い札は出さない', () => {
+  it('元の PC が答えられないと印を付けた確認（answerable が false）は、元の PC で答える案内を出す。印の無い確認は出さない', () => {
     const unanswerable = { ...ask(), ask: { ...ask().ask!, answerable: false as const } };
-    expect(view(store({ status: 'waiting', items: [unanswerable] }))!.rows[0]).toMatchObject({ hostOnly: 'この札は中身をここから確認できないため、答えられません。Mac の画面で答えると進みます' });
+    expect(view(store({ status: 'waiting', items: [unanswerable] }))!.rows[0]).toMatchObject({ hostOnly: 'この質問は中身をここから確認できないため、答えられません。Mac の画面で答えると進みます' });
     expect(view(store({ status: 'waiting', items: [ask()] }))!.rows[0]).toMatchObject({ hostOnly: null });
-    // 閉じた札（入力待ちでなくなった、後ろに項目が続いた）にも案内は出さない。
+    // 閉じた確認（入力待ちでなくなった、後ろに項目が続いた）にも案内は出さない。
     expect(view(store({ status: 'idle', items: [unanswerable] }))!.rows[0]).toMatchObject({ hostOnly: null, answered: '確認は終わりました' });
     expect(view(store({ status: 'waiting', items: [unanswerable, ai('a2', '続き')] }))!.rows[0]).toMatchObject({ hostOnly: null, answered: '確認は終わりました' });
-    // 答えが付いた札は、答えの行を優先する（案内は出さない）。
+    // 答えが付いた確認は、答えの行を優先する（案内は出さない）。
     const answered = { ...unanswerable, ask: { ...unanswerable.ask, answered: { by: MAC, label: '', at: 9 } } };
     expect(view(store({ status: 'waiting', items: [answered] }))!.rows[0]).toMatchObject({ hostOnly: null, answered: 'Mac で答えました' });
   });
 
-  it('札の見出し・伏せる印・数の欄の範囲を、行にそのまま載せる。無ければ載せない', () => {
+  it('確認の見出し・伏せる印・数の欄の範囲を、行にそのまま載せる。無ければ載せない', () => {
     const q = (extra: object): PeerChatItem => ({ ...ask(), kind: 'question', ask: { ...ask().ask!, kind: 'question', allowText: true, ...extra } });
     const row = (it: PeerChatItem) => view(store({ status: 'waiting', items: [it] }))!.rows[0] as Record<string, unknown>;
     expect(row(q({ header: 'API キー', secret: true, textKind: 'integer', min: 1, max: 9 }))).toMatchObject({ header: 'API キー', secret: true, textKind: 'integer', min: 1, max: 9 });

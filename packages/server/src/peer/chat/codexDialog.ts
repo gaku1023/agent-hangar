@@ -1,9 +1,9 @@
 /**
- * Codex の TUI の札を、画面（capture-pane -p -e）から読む純粋な関数と、決定からキーを決める純粋な関数。
+ * Codex の TUI の確認を、画面（capture-pane -p -e）から読む純粋な関数と、決定からキーを決める純粋な関数。
  * API で答えられないとき（AgentAskPort.answer が 'unreachable'、または api が null）の、画面の道である。
  *
  * 見本は dialogs.codex.fixtures.ts（Codex 0.171.0、macOS の tmux、120 桁と 80 桁）。
- * 札は 3 種類。
+ * 確認は 3 種類。
  * - 命令の承認：`Would you like to run the following command?`、`$ 命令`、選択肢 `1. Yes, proceed (y)` ほか。
  * - ファイルの変更の承認：`Would you like to make the following edits?`、`Destination:`、選択肢 `(y)` `(a)` `(esc)`。
  * - requestUserInput：`Question 1/2`、問いの文、`› 1. label  description`、足の行 `tab to add notes | enter to submit answer …`。
@@ -45,7 +45,7 @@ const QUESTION_OPTION = /^\s*[›>]?\s*(\d+)\.\s+(\S.*?)\s*$/;
 const FIELD_HEAD = /^\s*(?:Description|Destination|Reason):/;
 const OTHER_LABEL = /^None of the above\b/;
 
-/** 札の下端が画面の末尾にあるか（上のほうの行に残った古い字を札と取り違えない）。 */
+/** 確認の下端が画面の末尾にあるか（上のほうの行に残った古い字を確認と取り違えない）。 */
 function nearBottom(lines: string[], idx: number, within: number): boolean {
   return lastNonBlankIndexes(lines, within).some((i) => i >= idx);
 }
@@ -143,7 +143,7 @@ function readQuestion(lines: string[]): CodexDialog | null {
   return { kind: 'question', index, total, last: /enter to submit all/.test(footText), text, options, otherNumber };
 }
 
-/** 画面から、いま出ている札を読む。札が無ければ null。一番下にある札を採る。 */
+/** 画面から、いま出ている確認を読む。確認が無ければ null。一番下にある確認を採る。 */
 export function readCodexDialog(screen: string): CodexDialog | null {
   const lines = plainLines(screen);
   let exec = -1;
@@ -187,7 +187,7 @@ export function codexQuestionKeys(d: CodexDialog, label: string): ScreenKey[] | 
 
 // ---- 照合 ----
 
-/** 札が ask と同じものか。命令の文、ファイルの場所、問いの文と選択肢の label で見る。 */
+/** 確認が ask と同じものか。命令の文、ファイルの場所、問いの文と選択肢の label で見る。 */
 export function matchCodexAsk(d: CodexDialog, ask: AgentPendingAsk): boolean {
   if (d.kind === 'question') {
     if (ask.kind !== 'question' || ask.questions.length !== 1 || d.total !== 1) return false;

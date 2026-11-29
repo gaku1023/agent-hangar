@@ -31,7 +31,7 @@ export type NavItem = { route: Route; label: string; current: boolean; count: nu
  * 止まっていなければ持たない。ゲージは砂時計の色にして、% の代わりにこの時刻を出す。
  */
 export type UsageProps = { fiveHour: number | null; sevenDay: number | null; fiveHourResets: string | null; sevenDayResets: string | null; updatedLabel: string | null; fiveHourLimit?: string; sevenDayLimit?: string;
-  /** 頭の札。Codex の枠が届いているときだけ付く（Claude の枠でも Claude と言う）。無ければ札を出さず、見た目は今のまま。 */
+  /** 頭のラベル。Codex の枠が届いているときだけ付く（Claude の枠でも Claude と言う）。無ければラベルを出さず、見た目は今のまま。 */
   agent?: { key: 'claude' | 'codex' } };
 /**
  * ヘッダのアカウントの切り替え。アカウントが 1 件以下なら null で、ヘッダは今までのまま。
@@ -39,12 +39,12 @@ export type UsageProps = { fiveHour: number | null; sevenDay: number | null; fiv
  * list は全アカウント（並びと current はいまのアカウントを基準にする）。
  * sessionId は、セッション画面で開いているセッションの id で、ほかでは null。選ぶとそのセッションの切り替えになる。
  * working は、そのセッションが動いていて作業中か。session.kill に添える値（SessionScreen.tsx）と同じ出どころである。
- * codex は、面の Codex の節に出す枠。値が未着か設定で切なら null（無いのと同じ）で、面は Claude の札だけになる。here は Codex の会話を開いているか。
+ * codex は、面の Codex の節に出す枠。値が未着か設定で切なら null（無いのと同じ）で、面は Claude の項目だけになる。here は Codex の会話を開いているか。
  */
 /**
- * codex は、Codex の枠だけが届いている（AccountsDto.codex が無い）ときの押せない札。
+ * codex は、Codex の枠だけが届いている（AccountsDto.codex が無い）ときの押せないチップ。
  * codexAccounts は、Codex のアカウントの組が届いているときの節で、あればこちらを使う。
- * shownId は Codex の節でいまの札（Codex の会話の画面ならその会話のアカウント）、claudeShownId は Claude の節でいまの札、
+ * shownId は Codex の節でいまの項目（Codex の会話の画面ならその会話のアカウント）、claudeShownId は Claude の節でいまの項目、
  * sessionId は Codex の会話の画面で開いている会話（ホームと Claude の会話では null）。
  */
 export type HeaderCodexAccounts = { list: AccountView[]; shownId: string; claudeShownId: string; sessionId: string | null; working: boolean };
@@ -56,7 +56,7 @@ export type HeaderAccountProps = { shown: AccountView; /** 顔に出すアカウ
  * pending は未送信の変更、sweepPending はまだ上げていないトランスクリプト、skipped は送信に失敗したトランスクリプトである。
  * visible が偽なのは、状態がまだ届いていない間だけである。同期を使っていない端末は、state が off で「同期オフ」と言う。
  */
-export type SyncProps = { visible: boolean; state: SyncStateKind; label: string; title: string; pending: string | null; sweepPending: string | null; skipped: string | null; /** quota は Cloudflare の上限で退いている、user は利用者が止めた。 */ reason: 'quota' | 'user' | null; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; /** 設定の同期の札（確認の件数と、自動で入った件数）。0 件の札は null。 */ badge?: SyncBadgeProps };
+export type SyncProps = { visible: boolean; state: SyncStateKind; label: string; title: string; pending: string | null; sweepPending: string | null; skipped: string | null; /** quota は Cloudflare の上限で退いている、user は利用者が止めた。 */ reason: 'quota' | 'user' | null; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; /** 設定の同期のバッジ（確認の件数と、自動で入った件数）。0 件のバッジは null。 */ badge?: SyncBadgeProps };
 /** 切れているあいだだけ出す帯。つながっている間は visible が false で、文言も空である。 */
 /**
  * 切断の帯。
@@ -73,7 +73,7 @@ export const HARD_AFTER_FAILURES = 3;
  * wide は本文の幅の上限（--main-w）を外す画面か。
  * セッション画面だけ外し、ターミナルに幅と高さを渡す（UX 刷新 2 の案 b）。
  */
-/** 預かりも札も無い行は peerIn を持たない（行の形を今までと同じに保つ）。 */
+/** 預かりも通知も無い行は peerIn を持たない（行の形を今までと同じに保つ）。 */
 const peerInOf = (store: Store, id: string, t: Translate): { peerIn?: PeerOriginProps } => { const p = presentPeerOrigin(store, id, t); return p ? { peerIn: p } : {}; };
 
 /**
@@ -97,7 +97,7 @@ export type SideLiveRow = {
    * 真の行は、Active に入るときに 1 度だけ光る（#563 の E4、mediator/wakeGlow.ts）。
    */
   wake?: true;
-  /** ほかの PC から来た文の預かりと、渡した直後の札（presenters/peerOrigin.ts）。無ければ null か無し。 */
+  /** ほかの PC から来た文の預かりと、渡した直後の通知（presenters/peerOrigin.ts）。無ければ null か無し。 */
   peerIn?: PeerOriginProps | null;
   /** 同じファイルを別のセッションと編集していること。行末の印に乗せたときの文（相手の名前）。無ければ null か無し。 */
   overlap?: string | null;
@@ -109,7 +109,7 @@ export type SideLiveRow = {
   dim?: boolean;
   /** 並べ替えで使う id。薄い起動元は、動いている最初の子孫の id を持つ（覚えた並びに載っているのは動いているものだけだから）。無ければ id。 */
   rep?: string;
-  /** この行が、別の PC で動く子（呼び出し元の下に入れ子になる）のとき、その PC の名前の札（案 3A）。ended は結び付きが終わったこと（線を破線にして灰色にする）。同じ PC の子と、相手の PC から見た子は持たない。 */
+  /** この行が、別の PC で動く子（呼び出し元の下に入れ子になる）のとき、その PC の名前のラベル（案 3A）。ended は結び付きが終わったこと（線を破線にして灰色にする）。同じ PC の子と、相手の PC から見た子は持たない。 */
   peer?: { name: string; ended: boolean };
   /** 今の context の量。状態の点のまわりの輪になる。量の無い行は持たない。 */
   ctx?: ContextGauge;
@@ -186,7 +186,7 @@ function toSyncView(s: SyncStatusDto | null): SyncView {
 }
 
 export type SyncBadgeProps = { ask: { n: number; label: string } | null; quiet: { n: number; label: string } | null };
-/** ヘッダの札。設定の同期が入っているときだけ出す。確認の件数は askCount と競合の和、自動で入った件数は autoUnseen（P1）。 */
+/** ヘッダのバッジ。設定の同期が入っているときだけ出す。確認の件数は askCount と競合の和、自動で入った件数は autoUnseen（P1）。 */
 export function syncBadgeOf(store: Store, t: Translate): SyncBadgeProps {
   const c = store.configSync;
   if (!c || !c.enabled) return { ask: null, quiet: null };
@@ -257,7 +257,7 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   const live = liveSessionIds(store).filter((id) => !pinnedSet.has(id) && (otherPcs || remoteLockOf(store.sessions[id]!, localRuns) === null));
   const here = new Set([...live, ...pinned]);
   // 別の PC で動かしている子は、この PC の run も live も持たない。親がここで動いている間だけ、親の下に出す。
-  // 子の動きは分からないので動きの印は持たせず、PC の札で示す。結び付きが終わった子も、切り離していなければ出す。
+  // 子の動きは分からないので動きの印は持たせず、PC のラベルで示す。結び付きが終わった子も、切り離していなければ出す。
   // 子だけが動いていても、止まった親は引き出さない（動いているかを、この PC は知らないため）。
   const remoteKids = hotSessions(store.sessions).filter((s) => {
     const parent = spawnParentOf(store.sessions, s.id);
@@ -403,7 +403,7 @@ function codexUsage(t: Translate, c: AgentUsageDto, now: number): UsageProps {
 }
 
 /**
- * ほかの PC の会話のアカウントで、手元に同じ名前が無いときの顔。名前を出し、札の中身は空にする。
+ * ほかの PC の会話のアカウントで、手元に同じ名前が無いときの顔。名前を出し、チップの中身は空にする。
  * 計器は、ほかの PC が共有表に書いた使用率（AccountsDto.peerUsage）が届いていればその値で作り、無ければ空にする。
  * id は手元の一覧のどれとも重ならない値にする（面でどれも選ばれていない形になる）。
  */
@@ -428,7 +428,7 @@ function headerAccount(state: State, store: Store, now: number): { account: Head
     const limited = limitedSessions(store, null);
     return { account: null, usage: { fiveHour: u.fiveHour?.usedPercent ?? null, sevenDay: u.sevenDay?.usedPercent ?? null, fiveHourResets: resetsLabel(u.fiveHour?.resetsAt ?? null, now), sevenDayResets: resetsLabel(u.sevenDay?.resetsAt ?? null, now), updatedLabel: u.updatedAt === null ? null : relativeTime(t, u.updatedAt, now), ...limitTimes(t, limited, now) } };
   }
-  // opencode と Codex の会話には Claude のアカウントが無いので、ホームと同じく、いまのアカウントを出す（決まりは design.md の opencode の札の節）。
+  // opencode と Codex の会話には Claude のアカウントが無いので、ホームと同じく、いまのアカウントを出す（決まりは design.md の opencode のチップの節）。
   // 会話のアカウントを引くと、対応に無い会話としてメインのアカウントが出て、いまのアカウントと違う使用量になる。
   // 切り替えも会話の付け替えではなく、いまのアカウントの切り替えにするため、sessionId は null にする。
   const screenId = state.screen.name === 'session' ? state.screen.id : null;
@@ -455,7 +455,7 @@ function headerAccount(state: State, store: Store, now: number): { account: Head
   const live = (sessionId ?? codexSessionId) === null ? null : store.sessions[(sessionId ?? codexSessionId)!]?.live ?? null;
   const limited = limitedSessions(store, claudeShown.id);
   const claudeUsage: UsageProps = { fiveHour: gaugePercent(claudeShown.fiveHour), sevenDay: gaugePercent(claudeShown.sevenDay), fiveHourResets: claudeShown.fiveHour?.resets ?? null, sevenDayResets: claudeShown.sevenDay?.resets ?? null, updatedLabel: claudeShown.updatedLabel, ...limitTimes(t, limited, now) };
-  // Codex の枠が届いているときだけ、開いている会話のエージェントの枠に切り替える（U1）。値が未着か切なら agents ごと無いので、Claude の枠のまま札も出さない。
+  // Codex の枠が届いているときだけ、開いている会話のエージェントの枠に切り替える（U1）。値が未着か切なら agents ごと無いので、Claude の枠のままチップも出さない。
   const codex = store.accounts?.agents?.codex;
   const usage: UsageProps = !codex ? claudeUsage
     : screenAgent === 'codex' ? codexUsage(t, codex, now)

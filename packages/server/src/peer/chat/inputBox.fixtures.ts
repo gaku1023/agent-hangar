@@ -47,13 +47,13 @@ export const WIN_MULTILINE = ['\x1b[0m', RULE, `\x1b[0m❯${NB}line one\x1b[0m`,
 export const MAC_GHOST = [RULE, `\x1b[39m❯${NB}\x1b[2mTry "fix lint errors"\x1b[0m`, RULE, '  ⏸ manual mode on · ? for shortcuts'].join('\n');
 export const MAC_DRAFT = [RULE, `\x1b[39m❯${NB}hello draft`, RULE, '  ⏸ manual mode on'].join('\n');
 
-/** 長い複数行を貼り付けた箱（実機の psmux）。貼り付けの札は薄字ではなく、普通の字で描かれる。 */
+/** 長い複数行を貼り付けた箱（実機の psmux）。貼り付けの印は薄字ではなく、普通の字で描かれる。 */
 export const WIN_CHIP_PASTE = ['\x1b[0m', RULE, `\x1b[0m❯${NB}[Pasted text #1 +29 lines]\x1b[0m`, RULE, '\x1b[0m  \x1b[0;38;5;246mpaste again to expand\x1b[0m'].join('\n');
 
-/** 画像のパスを貼り付けた箱（実機の psmux）。画像の札も普通の字で描かれる。 */
+/** 画像のパスを貼り付けた箱（実機の psmux）。画像の印も普通の字で描かれる。 */
 export const WIN_CHIP_IMAGE = ['\x1b[0m', RULE, `\x1b[0m❯${NB}[Image #2]\x1b[0m`, RULE, FOOTER].join('\n');
 
-/** 札が薄字で描かれる版が出たときの備え（実機にはまだ無い作り物）。[ で始まる薄字は、提案ではなく札とみなす。 */
+/** 印が薄字で描かれる版が出たときの備え（実機にはまだ無い作り物）。[ で始まる薄字は、提案ではなく印とみなす。 */
 export const SYNTHETIC_FAINT_CHIP = ['\x1b[0m', RULE, `\x1b[0m❯${NB}\x1b[0;2m[Image\x1b[0m \x1b[0;2m#2]\x1b[0m`, RULE, FOOTER].join('\n');
 
 /**

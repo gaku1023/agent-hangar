@@ -62,7 +62,7 @@ describe('起動元と起こしたセッションの印', () => {
     rerender(<ActionRoot onAction={onAction}><SS {...base} spawnedFrom={null} /></ActionRoot>);
     expect(container.querySelector('.spawned-from')).toBeNull();
   });
-  it('別の PC から頼まれた子は、起動元のリンクに頼んだ PC の名前の札を添える。結び付きが終わっていれば ended（案 3A）', () => {
+  it('別の PC から頼まれた子は、起動元のリンクに頼んだ PC の名前のラベルを添える。結び付きが終わっていれば ended（案 3A）', () => {
     const { container, rerender } = render(<ActionRoot onAction={() => {}}><SS {...base} spawnedFrom={{ id: 'p9', name: '親の会話', peer: { name: 'Studio', ended: false } }} /></ActionRoot>);
     expect(container.querySelector('.spawned-from .pc-pill')?.textContent).toBe('Studio');
     expect(container.querySelector('.spawned-from')).not.toHaveAttribute('data-ended');
@@ -71,7 +71,7 @@ describe('起動元と起こしたセッションの印', () => {
     rerender(<ActionRoot onAction={() => {}}><SS {...base} spawnedFrom={{ id: 'p9', name: '親の会話' }} /></ActionRoot>);
     expect(container.querySelector('.spawned-from .pc-pill')).toBeNull();
   });
-  it('起動元の画面は見出しの下に起こしたセッションの札を並べ、押すとそこへ移る。子が無ければ列ごと出さない', () => {
+  it('起動元の画面は見出しの下に起こしたセッションのリンクを並べ、押すとそこへ移る。子が無ければ列ごと出さない', () => {
     const onAction = vi.fn();
     const kids = [{ id: 'k1', name: '子A', live: 'busy' as const, aside: false, reason: null }, { id: 'k2', name: '子B', live: null, aside: false, reason: null }];
     const { container, rerender } = render(<ActionRoot onAction={onAction}><SS {...base} spawned={kids} /></ActionRoot>);
@@ -146,7 +146,7 @@ describe('SessionScreen（終わった画面）', () => {
     const edit = document.querySelector('.tool-group[data-failed="true"]')!;
     expect(edit).toHaveAttribute('data-failed', 'true');
     expect(edit.querySelector('.tg-failed')).toHaveTextContent('失敗 1');
-    // 開くと、今までのツールの行（失敗の札は赤）が出る。
+    // 開くと、今までのツールの行（失敗のラベルは赤）が出る。
     fireEvent.click(edit.querySelector('.tg-row')!);
     expect(edit.querySelector('.tool .badge')).toHaveAttribute('data-k', 'fail');
     fireEvent.click(screen.getByText('サブエージェント abc を表示'));
@@ -245,9 +245,9 @@ describe('見出しの段（A1、C1）', () => {
   });
 });
 
-describe('見出しの名前の横の札と (i)（設計書 2.3）', () => {
+describe('見出しの名前の横のバッジと (i)（設計書 2.3）', () => {
   const lock = { kind: 'lock' as const, label: 'mini で実行中', title: '最終確認 1 分前' };
-  it('他の PC で実行中の札を、名前の横（要約の 1 文の前）に出す。最終確認は読み上げにも入る', () => {
+  it('他の PC で実行中のバッジを、名前の横（要約の 1 文の前）に出す。最終確認は読み上げにも入る', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} badges={[lock]} /></ActionRoot>);
     const badge = screen.getByText('mini で実行中');
     expect(badge.closest('.session-badge')).toHaveAttribute('data-kind', 'lock');
@@ -258,7 +258,7 @@ describe('見出しの名前の横の札と (i)（設計書 2.3）', () => {
     expect(order.indexOf('session-badges')).toBeLessThan(order.indexOf('session-oneliner'));
     expect(screen.getByRole('button', { name: '詳細' })).toBeInTheDocument();
   });
-  it('札が無ければ何も出さない', () => {
+  it('バッジが無ければ何も出さない', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} /></ActionRoot>);
     expect(container.querySelector('.session-badges')).toBeNull();
   });
@@ -302,16 +302,16 @@ describe('見出しの名前の横の札と (i)（設計書 2.3）', () => {
     expect(dialog).not.toHaveTextContent('hangar は git の設定を変更しません');
     expect(within(dialog).getByRole('button', { name: /コピー/ })).toBeInTheDocument();
   });
-  it('バッジの文は presenter が組む（ロックの札と見出しの札の種類）', () => {
+  it('バッジの文は presenter が組む（ロックのバッジと見出しのバッジの種類）', () => {
     const badges = presentSessionBadges(dto({ lock: { deviceId: 'd', deviceName: 'mini', runId: 'r', heartbeatAt: NOW - 60_000, stale: false } }), NOW, ja);
     render(<ActionRoot onAction={() => {}}><SS {...base} badges={badges} /></ActionRoot>);
     expect(screen.getByText('mini で実行中')).toBeInTheDocument();
   });
 });
 
-describe('見出しの下の 1 行、要約の札、目次（終わった画面）', () => {
+describe('見出しの下の 1 行、要約のカード、目次（終わった画面）', () => {
   const written = { title: 'T', oneLiner: 'ONE', body: 'WRITTEN', state: 'done' as const, nextSteps: ['next1'], source: 'in_session' as const, sourceId: null, sourceModel: null, basedOnTurns: 2, updatedAt: 1 };
-  it('トランスクリプトの先頭に札を置かず、事実は見出しの下の 1 行に置く（土台の要約は出さない）', () => {
+  it('トランスクリプトの先頭にカードを置かず、事実は見出しの下の 1 行に置く（土台の要約は出さない）', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} /></ActionRoot>);
     const tr = container.querySelector('.tr-sheet .tr')!;
     expect(tr.querySelector('.lead-card')).toBeNull();
@@ -327,23 +327,23 @@ describe('見出しの下の 1 行、要約の札、目次（終わった画面�
     const head = container.querySelector('.page-head')!;
     expect([...head.children].map((c) => c.className.split(' ')[0]).slice(-2)).toEqual(['ended-facts', 'session-reason']);
   });
-  it('書かれた要約は、右の欄の目次の上に要約の札として置く（実行中の現在の札と同じ場所）', () => {
+  it('書かれた要約は、右の欄の目次の上に要約のカードとして置く（実行中の現在のカードと同じ場所）', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} lead={leadOf({ summary: written })} /></ActionRoot>);
     const inner = container.querySelector('.toc-slot-inner')!;
     expect([...inner.children].map((c) => c.className.split(' ')[0])).toEqual(['summary-card', 'toc-pane']);
     expect(within(inner.querySelector('.summary-card') as HTMLElement).getByText('WRITTEN')).toBeInTheDocument();
     expect(within(inner.querySelector('.summary-card') as HTMLElement).getByText('next1')).toBeInTheDocument();
   });
-  it('右の欄を畳むと、要約の札も目次と一緒に消える', () => {
+  it('右の欄を畳むと、要約のカードも目次と一緒に消える', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} lead={leadOf({ summary: written })} transcriptOpen={false} /></ActionRoot>);
     expect(container.querySelector('.summary-card')).toBeNull();
     expect(screen.getByRole('button', { name: /目次 104/ })).toBeInTheDocument();
   });
-  it('右の欄と右上の畳むボタンは、要約の札があっても目次の見出しの行の右端に置く', () => {
+  it('右の欄と右上の畳むボタンは、要約のカードがあっても目次の見出しの行の右端に置く', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} lead={leadOf({ summary: written })} /></ActionRoot>);
     expect(container.querySelector('.turns-head > :last-child')).toBe(screen.getByRole('button', { name: '右パネルを閉じる' }));
   });
-  it('右には、要約の札と目次のほかに箱を置かない（TODO、変更したファイルの箱は無い）', () => {
+  it('右には、要約のカードと目次のほかに箱を置かない（TODO、変更したファイルの箱は無い）', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} /></ActionRoot>);
     const pane = container.querySelector('.toc-pane')!;
     expect(pane).toHaveAccessibleName('目次');
@@ -358,7 +358,7 @@ describe('見出しの下の 1 行、要約の札、目次（終わった画面�
     expect(screen.queryByRole('textbox', { name: 'ノート' })).toBeNull();
     expect(container.querySelector('.lead-note')).toBeNull();
   });
-  it('要約の再生成は要約の札にあり、作成中と失敗も札で言う', () => {
+  it('要約の再生成は要約のカードにあり、作成中と失敗もカードで言う', () => {
     const onAction = vi.fn();
     const { rerender } = render(<ActionRoot onAction={onAction}><SS {...base} lead={leadOf({ summary: written })} /></ActionRoot>);
     fireEvent.click(screen.getByRole('button', { name: '要約を再生成' }));
@@ -373,11 +373,11 @@ describe('見出しの下の 1 行、要約の札、目次（終わった画面�
     expect(container.querySelector('.turns-head')).toHaveTextContent('目次');
     expect(container.querySelector('.turns-head')).toHaveTextContent('104 ターン');
   });
-  it('目次は ⌘J と同じ開閉のボタンを持ち、閉じると列が 0px になって、切り替えの行に「目次 N」の札が出る', () => {
+  it('目次は ⌘J と同じ開閉のボタンを持ち、閉じると列が 0px になって、切り替えの行に「目次 N」のバッジが出る', () => {
     const onAction = vi.fn();
     const { container, rerender } = render(<ActionRoot onAction={onAction}><SS {...base} /></ActionRoot>);
     expect(tocCols(container)).toBe('minmax(0, 1fr) 240px');
-    // タブの列が無いので、畳むボタンは目次の見出しの行の右端（閉じた後の札と同じ高さ）に置く。
+    // タブの列が無いので、畳むボタンは目次の見出しの行の右端（閉じた後のバッジと同じ高さ）に置く。
     const close = screen.getByRole('button', { name: '右パネルを閉じる' });
     expect(container.querySelector('.turns-head > :last-child')).toBe(close);
     expect(container.querySelector('.toc-slot-head')).toBeNull();
@@ -391,7 +391,7 @@ describe('見出しの下の 1 行、要約の札、目次（終わった画面�
     fireEvent.click(opener);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'transcript.toggle' });
   });
-  it('数が届くまでは、見出しにも閉じた札にも数を出さない', () => {
+  it('数が届くまでは、見出しにも閉じたバッジにも数を出さない', () => {
     const { container, rerender } = render(<ActionRoot onAction={() => {}}><SS {...base} turnCount={null} turnsPending turnRows={[]} /></ActionRoot>);
     expect(container.querySelector('.turns-head')).not.toHaveTextContent('ターン');
     rerender(<ActionRoot onAction={() => {}}><SS {...base} turnCount={null} turnsPending turnRows={[]} transcriptOpen={false} /></ActionRoot>);
@@ -427,7 +427,7 @@ describe('SessionScreen（実行中）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'transcript.toggle' });
     expect(screen.getByText('hi')).toBeInTheDocument();
   });
-  it('現在の札は右の欄の上（目次の上、同じ畳める器の中）に置き、タブの列とターミナルの側には何も挟まない', () => {
+  it('現在のカードは右の欄の上（目次の上、同じ畳める器の中）に置き、タブの列とターミナルの側には何も挟まない', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} /></TerminalHostContext.Provider></ActionRoot>);
     const main = container.querySelector('.c-main')!;
     expect([...main.children].map((c) => c.className.split(' ')[0])).toEqual(['term-pane']);
@@ -436,7 +436,7 @@ describe('SessionScreen（実行中）', () => {
     expect([...side.children].map((c) => c.className.split(' ')[0])).toEqual(['toc-slot-head', 'now-card', 'toc-pane']);
     expect(within(side as HTMLElement).getByRole('region', { name: 'セッションの現在の状態' })).toBeInTheDocument();
   });
-  it('開いている会話の札の帯は、見出しの下のタブの列の上（目次の左の列）に出て、見出しの上には出ない', () => {
+  it('開いている会話のカードの帯は、見出しの下のタブの列の上（目次の左の列）に出て、見出しの上には出ない', () => {
     const ask = { sessionId: 's1', row: { askId: 'a1', askKind: 'permission' as const, title: '許可', reason: null, header: null, input: 'ls', options: [{ key: 'once', label: '1 回だけ許可' }], multi: false, allowText: false, secret: false, textKind: null, min: null, max: null, answered: null, hostOnly: null, pending: false, locked: false } };
     const { container } = render(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} ask={ask} /></TerminalHostContext.Provider></ActionRoot>);
     const band = container.querySelector('.ask-band')!;
@@ -446,11 +446,11 @@ describe('SessionScreen（実行中）', () => {
     const head = container.querySelector('.c-body')!.previousElementSibling!;
     expect(head.contains(band)).toBe(false);
   });
-  it('札は生きた run があるときだけで、終わった run には出さない', () => {
+  it('カードは生きた run があるときだけで、終わった run には出さない', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} strip={null} run={{ ...running.run!, alive: false }} /></TerminalHostContext.Provider></ActionRoot>);
     expect(container.querySelector('.now-card')).toBeNull();
   });
-  it('右の欄を閉じたら、札も目次も欄ごと消える。開くと両方が戻る（札のある実行中の画面でも）', () => {
+  it('右の欄を閉じたら、カードも目次も欄ごと消える。開くと両方が戻る（カードのある実行中の画面でも）', () => {
     const { container, rerender } = render(<ActionRoot onAction={vi.fn()}><TerminalHostContext.Provider value={host}><SS {...running} transcriptOpen={false} /></TerminalHostContext.Provider></ActionRoot>);
     expect(container.querySelector('.now-card')).toBeNull();
     expect(container.querySelector('.toc-pane')).toBeNull();
@@ -459,7 +459,7 @@ describe('SessionScreen（実行中）', () => {
     expect(container.querySelector('.toc-slot .now-card')).not.toBeNull();
     expect(container.querySelector('.toc-slot .toc-pane')).not.toBeNull();
   });
-  it('実行中の見出しの行に「ノート」の札は無い（ノートは 0.4.0 で外した）', () => {
+  it('実行中の見出しの行に「ノート」のチップは無い（ノートは 0.4.0 で外した）', () => {
     withHost(<SS {...running} />);
     expect(screen.queryByRole('button', { name: /^ノート/ })).toBeNull();
     expect(document.querySelector('.session-hero .nc-note')).toBeNull();
@@ -503,7 +503,7 @@ describe('SessionScreen（実行中）', () => {
     expect(b.container.querySelector('.c-body > .toc-slot .toc-pane')).not.toBeNull();
     expect(tocCols(b.container)).toBe('minmax(0, 1fr) 240px');
   });
-  it('実行中に右の欄を閉じたら、列ごと 0px にし（本体が右端まで広がる）、「目次 N」の札をタブの帯の右端に出す', () => {
+  it('実行中に右の欄を閉じたら、列ごと 0px にし（本体が右端まで広がる）、「目次 N」のバッジをタブの帯の右端に出す', () => {
     withHost(<SS {...running} transcriptOpen={false} />);
     expect((document.querySelector('.c-body') as HTMLElement).style.gridTemplateColumns).toBe('minmax(0, 1fr) 0px');
     const open = screen.getByRole('button', { name: /目次 104/ });
@@ -512,12 +512,12 @@ describe('SessionScreen（実行中）', () => {
     expect(document.querySelector('.toc-pane')).toBeNull();
     expect(document.querySelector('.now-card')).toBeNull();
   });
-  it('札の無い画面（終わった後）で目次を閉じたら、列ごと消す', () => {
+  it('カードの無い画面（終わった後）で目次を閉じたら、列ごと消す', () => {
     render(<ActionRoot onAction={vi.fn()}><SS {...base} transcriptOpen={false} /></ActionRoot>);
     expect((document.querySelector('.c-body') as HTMLElement).style.gridTemplateColumns).toBe('minmax(0, 1fr) 0px');
     expect(document.querySelector('.toc-pane')).toBeNull();
   });
-  it('開いている間は、畳むボタンを右の列の頭の行（タブの列と同じ高さ）の右端に置き、札にも目次の見出しにもタブの帯にも出さない', () => {
+  it('開いている間は、畳むボタンを右の列の頭の行（タブの列と同じ高さ）の右端に置き、カードにも目次の見出しにもタブの帯にも出さない', () => {
     withHost(<SS {...running} />);
     const close = screen.getByRole('button', { name: '右パネルを閉じる' });
     const head = close.closest('.toc-slot-head')!;
@@ -543,7 +543,7 @@ describe('SessionScreen（実行中）', () => {
     const ended = render(<ActionRoot onAction={vi.fn()}><SS {...base} /></ActionRoot>);
     expect(ended.container.querySelector('.c-body')).not.toHaveAttribute('data-strip');
   });
-  it('札のある画面で畳んだ「目次 N」には、札の状態の点を添える（札が中に畳まれている手がかり）', () => {
+  it('カードのある画面で畳んだ「目次 N」には、カードの状態の点を添える（カードが中に畳まれている手がかり）', () => {
     withHost(<SS {...running} transcriptOpen={false} />);
     const dot = screen.getByRole('button', { name: /目次 104/ }).querySelector('.live-dot');
     expect(dot).not.toBeNull();
@@ -560,7 +560,7 @@ describe('SessionScreen（実行中）', () => {
     withHost(<SS {...running} transcriptOpen={false} />);
     expect(screen.queryByText('hi')).toBeNull();
   });
-  describe('狭い窓（目次を札に畳む）', () => {
+  describe('狭い窓（目次をバッジに畳む）', () => {
     let restore: () => void = () => {};
     beforeEach(() => {
       const original = window.matchMedia;
@@ -568,7 +568,7 @@ describe('SessionScreen（実行中）', () => {
       restore = () => { window.matchMedia = original; };
     });
     afterEach(() => restore());
-    it('はじめは列を持たず、札は「目次 N」。押すと目次が上に重なって開き、状態機械は動かさない', () => {
+    it('はじめは列を持たず、バッジは「目次 N」。押すと目次が上に重なって開き、状態機械は動かさない', () => {
       const onAction = withHost(<SS {...running} />);
       const c = document.querySelector('.c-body') as HTMLElement;
       expect(c).toHaveAttribute('data-narrow', 'true');
@@ -581,7 +581,7 @@ describe('SessionScreen（実行中）', () => {
       expect(document.querySelector('.toc-slot')).toHaveAttribute('data-drawer', 'true');
       expect(document.querySelector('.toc-pane .turn-row')).not.toBeNull();
       expect(onAction).not.toHaveBeenCalled();
-      // 上乗せの頭の行（「目次 N」の札があった場所）のボタンで閉じる。狭い窓ではキーの表示を添えない。
+      // 上乗せの頭の行（「目次 N」のバッジがあった場所）のボタンで閉じる。狭い窓ではキーの表示を添えない。
       const close = screen.getByRole('button', { name: '右パネルを閉じる' });
       expect(close.closest('.toc-slot-head')).not.toBeNull();
       expect(close.closest('.toc-slot-head')).not.toHaveTextContent('⌘J');
@@ -606,7 +606,7 @@ describe('SessionScreen（実行中）', () => {
       rerender(ui('s2', false));
       expect(document.querySelector('.toc-pane')).toBeNull();
     });
-    it('終わった画面でも、札は切り替えの行にある', () => {
+    it('終わった画面でも、バッジは切り替えの行にある', () => {
       render(<ActionRoot onAction={vi.fn()}><SS {...base} /></ActionRoot>);
       expect(screen.getByRole('button', { name: /目次 104/ }).closest('.transcript-toggles')).not.toBeNull();
       expect(document.querySelector('.toc-pane')).toBeNull();
@@ -648,7 +648,7 @@ describe('SessionScreen（実行中）', () => {
       expect(document.querySelector('.toc-slot')).toHaveAttribute('data-leaving', 'true');
       expect(animate.mock.calls.length).toBeGreaterThan(0);
     });
-    it('札のある画面（実行中）でも、右の欄の開閉は列を滑らせ、閉じる間は札と目次を残して、終わったら外す', async () => {
+    it('カードのある画面（実行中）でも、右の欄の開閉は列を滑らせ、閉じる間はカードと目次を残して、終わったら外す', async () => {
       restore = fakeMotionTokens(undefined, { everywhere: true });
       let finish: () => void = () => {};
       const finished = new Promise<void>((r) => { finish = r; });
@@ -717,7 +717,7 @@ describe('ターミナルの知らせ（F1）', () => {
     fireEvent.click(left.getByRole('button', { name: /最新へ移動/ }));
     expect(onAction).toHaveBeenCalledWith({ type: 'turn.latest', sessionId: 's1', runId: 'r1' });
   });
-  it('ほかの PC から来た文の帯と札は、Claude の枠にだけ出し、シェルの枠には出さない', () => {
+  it('ほかの PC から来た文の帯と通知は、Claude の枠にだけ出し、シェルの枠には出さない', () => {
     withHost(<SS {...running} canSplit split={{ left: 'r1', right: 't1' }} peerOrigin={{ band: 'Mac から 1 件を預かっています。止まったら渡します', flash: null }} />);
     expect(within(screen.getByTestId('term-r1')).getByTestId('peer-band')).toBeInTheDocument();
     expect(within(screen.getByTestId('term-t1')).queryByTestId('peer-band')).toBeNull();
@@ -786,7 +786,7 @@ describe('フェーズ 4 のセッション画面', () => {
     const m = menu();
     expect(m.getByRole('menuitem', { name: /再開/ })).toHaveAttribute('aria-disabled', 'true');
   });
-  it('応答が無いロックの札は、別の種類（色）で出る', () => {
+  it('応答が無いロックのバッジは、別の種類（色）で出る', () => {
     render(<ActionRoot onAction={() => {}}><SS {...base} badges={[{ kind: 'stale', label: 'mini から応答がありません', title: '最終確認 5 分前' }]} /></ActionRoot>);
     expect(screen.getByText('mini から応答がありません').closest('.session-badge')).toHaveAttribute('data-kind', 'stale');
   });
@@ -1099,10 +1099,10 @@ describe('SessionScreen（英語）', () => {
   });
 });
 
-describe('見出しの状態の札（4A）', () => {
+describe('見出しのステータス（4A）', () => {
   const active = { value: 'active' as const, auto: false, title: '進行中のもの' };
   const LABEL = 'セッションのステータス';
-  it('主の操作の左に札を置き、一言はプロジェクト画面と同じものを並べる', () => {
+  it('主の操作の左にステータスを置き、一言はプロジェクト画面と同じものを並べる', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} statusPick={active} /></ActionRoot>);
     const hero = container.querySelector('.session-hero') as HTMLElement;
     const buttons = within(hero).getAllByRole('button');
@@ -1136,21 +1136,21 @@ describe('見出しの状態の札（4A）', () => {
     pick(LABEL, 'Archived');
     expect(onAction).toHaveBeenCalledWith({ type: 'session.state.set', id: 's1', status: 'archived' });
   });
-  it('終わった画面では、見出しの下の 1 行から状態の札を外し（二重に出さない）、設定した日は残す', () => {
+  it('終わった画面では、見出しの下の 1 行からステータスを外し（二重に出さない）、設定した日は残す', () => {
     const lead = leadOf({ state: { status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: NOW - 86_400_000, candidate: null } });
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} lead={lead} statusPick={{ ...active, value: 'done' }} /></ActionRoot>);
     expect(container.querySelector('.ended-facts .lead-status')).toBeNull();
     expect(within(container.querySelector('.ended-facts') as HTMLElement).getByText(/に設定$/)).toBeInTheDocument();
   });
-  it('自動で付いた状態は、札の頭に ✦ を置き、理由をツールチップで言う', () => {
+  it('自動で付いた状態は、ステータスの頭に ✦ を置き、理由をツールチップで言う', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} statusPick={{ value: 'done', auto: true, title: '自動の理由' }} /></ActionRoot>);
     const pill = screen.getByRole('button', { name: LABEL });
     expect(pill.querySelector('.icon')).toHaveAttribute('data-icon', 'autoMark');
     expect(container.querySelector('.status-host')).toHaveAttribute('title', '自動の理由');
-    // ツールチップの理由は、読み上げでも札の説明として届く。
+    // ツールチップの理由は、読み上げでもステータスの説明として届く。
     expect(pill).toHaveAccessibleDescription(/自動の理由/);
   });
-  it('札に焦点があっても、全体のショートカット（window の keydown）へ打鍵が届く。選んだ直後も同じ', () => {
+  it('ステータスに焦点があっても、全体のショートカット（window の keydown）へ打鍵が届く。選んだ直後も同じ', () => {
     const onWindow = vi.fn();
     window.addEventListener('keydown', onWindow);
     try {
@@ -1174,7 +1174,7 @@ describe('見出しの状態の札（4A）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'session.pause.open', id: 's1', from: 'menu' });
     expect(onAction.mock.calls.some(([i]) => i.type === 'session.state.set')).toBe(false);
   });
-  it('本文が消えた会話（statusPick が null）には札を出さず、1 行の状態の札も残す', () => {
+  it('本文が消えた会話（statusPick が null）にはステータスを出さず、1 行の状態も残す', () => {
     const gone = { note: 'n', canExtend: false, extendTo: 365 };
     const { container } = render(<ActionRoot onAction={() => {}}><SS {...base} hasTranscript={false} items={[]} gone={gone} lead={leadOf({ hasTranscript: false }, { gone: true })} statusPick={null} /></ActionRoot>);
     expect(screen.queryByRole('button', { name: LABEL })).toBeNull();

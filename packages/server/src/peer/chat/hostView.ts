@@ -13,7 +13,7 @@ import { currentPendingAsk, onlyRepliesBetween, peerAskId, transcriptPosition, t
  *
  * 状態は、トランスクリプトの項目（tail.ts）、登録の状態、預かり、そして元の PC が覚えている 3 つの記録でできる。
  * - 答えた記録：どの PC がどの選択肢で答えたか。
- *   札の項目に answered を足して返す（両方の PC に「Mac で許可」が出る）。
+ *   確認の項目に answered を足して返す（両方の PC に「Mac で許可」が出る）。
  * - 渡した記録：預かりから渡した文の送り主。
  *   本文に出た利用者の行に from を付ける。
  * - 消えた記録：渡せずに消えた預かり（queue-expired、session-unknown）。
@@ -39,7 +39,7 @@ export const RECORD_KEEP_MS = 10 * 60_000;
  */
 export const GONE_KEEP_MS = 5 * 60_000;
 const RECORD_MAX = 64;
-/** answerable が false の札の画面を取り直す最短の間隔。 */
+/** answerable が false の確認の画面を取り直す最短の間隔。 */
 export const UNANSWERABLE_RECHECK_MS = 2000;
 
 const askBase = peerAskBase;
@@ -63,25 +63,25 @@ export type ViewDeps = {
   session(sessionId: string): HostSession | null;
   run(sessionId: string): { tmuxName: string } | null;
   pane(tmuxName: string): HostPane | null;
-  /** 現在の札の材料の口（hostTypes.ts の PeerChatHostDeps と同じ）。digest が無ければ札を付けない。 */
+  /** 現在のカードの材料の口（hostTypes.ts の PeerChatHostDeps と同じ）。digest が無ければカードを付けない。 */
   digest?(sessionId: string): LiveDigestDto;
   turnEvents?(sessionId: string, fromSeq: number | null): { events: TranscriptEvent[]; dropped: number };
   artifactCount?(sessionId: string): number;
   liveHints?(): boolean;
   tail: Omit<TailDeps, 'pendingAsk'>;
   queued(sessionId: string): PeerChatQueued[];
-  /** この PC（手元で札に答えた記録の by に使う）。 */
+  /** この PC（手元で確認に答えた記録の by に使う）。 */
   self(): PeerChatDevice;
   /** この hangar の起動ごとの印（state.hostId）。 */
   hostId: string;
   /**
-   * PermissionRequest の hook の入力から作った札（hookCard.ts）。
-   * 画面から札が読めないか、答えられない札のとき、代わりに使う。hook の待ちが無ければ null。
+   * PermissionRequest の hook の入力から作った確認（hookCard.ts）。
+   * 画面から確認が読めないか、答えられない確認のとき、代わりに使う。hook の待ちが無ければ null。
    */
   hookAsk?(sessionId: string): PeerPendingAsk | null;
   /** この PC で会話が動いているアカウントの名前（state.account）。分からなければ null。 */
   accountName?(sessionId: string): string | null;
-  /** Codex と opencode の札。あれば、この 2 つの会話の札は画面でなくこちらから作る。 */
+  /** Codex と opencode の確認。あれば、この 2 つの会話の確認は画面でなくこちらから作る。 */
   agentAsks?: AgentAsks;
 };
 
@@ -95,25 +95,25 @@ function clipText(s: string, max: number): string {
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 /**
- * 札の Other の行（自由入力）と、会話に切り替える行。
+ * 確認の Other の行（自由入力）と、会話に切り替える行。
  * 選択肢としては見せない。
  */
 const OTHER_ROW = /^(?:type something|other)\b/i;
 const CHAT_ROW = /^chat about this\b/i;
 
 /**
- * 画面の札と、登録の許可の中身から、いま出ている札（PeerPendingAsk）を組む。
- * 画面に札が無ければ null。
+ * 画面の確認と、登録の許可の中身から、いま出ている確認（PeerPendingAsk）を組む。
+ * 画面に確認が無ければ null。
  * 選択肢の label は画面の行そのままにする（answer.ts が label で行を当てる）。
  * key は画面の番号。
  * 許可の tool と input は、登録に中身（hook の届いた許可）があればそれ。
  * 無ければ、2 本の罫線に挟まれた文字を input にして、道具は付けない。
- * ファイルの道具の札（Edit、Write、NotebookEdit、Read）は、画面から tool と input を組まない。
- * 画面の見出しは命令の本文でも書けるので、hook の届いた許可がないとき、この札は答えられない（answer.ts が断る）。
+ * ファイルの道具の確認（Edit、Write、NotebookEdit、Read）は、画面から tool と input を組まない。
+ * 画面の見出しは命令の本文でも書けるので、hook の届いた許可がないとき、この確認は答えられない（answer.ts が断る）。
  * 質問の input は問いの文（answer.ts が画面の問いと突き合わせる）。
  */
 export function pendingAskFrom(session: HostSession, screen: string): PeerPendingAsk | null {
-  // 会話の前に出るフォルダの信頼の確認は、番号が無い形があり、登録も hook も無い。専用の札にする（key は Yes が 1、No が 2）。
+  // 会話の前に出るフォルダの信頼の確認は、番号が無い形があり、登録も hook も無い。専用の確認にする（key は Yes が 1、No が 2）。
   const trust = parseTrustDialog(screen);
   if (trust) return { kind: 'permission', tool: FOLDER_TRUST_TOOL, input: trust.path, description: null, options: trust.options.map((o) => ({ key: o.key, label: o.label })).sort((a, b) => a.key.localeCompare(b.key)), multi: false, allowText: false };
   const d = parseDialog(screen);
@@ -124,7 +124,7 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
   if (d.kind === 'question') {
     const first = session.activity?.question || null;
     if (d.step) {
-      // 問いが複数ある札は、1 問ずつ札にする。登録の問い（hook と本文）はいつも 1 問目なので、画面の今のタブの問いを使う。
+      // 問いが複数ある質問は、1 問ずつ確認にする。登録の問い（hook と本文）はいつも 1 問目なので、画面の今のタブの問いを使う。
       const q = d.question || first || '';
       const asked: PeerPendingAsk = { kind: 'question', tool: 'AskUserQuestion', input: q, question: q, options, multi: d.multi, allowText, step: tabOf(d.step, q, first) };
       return markUnanswerable(asked, d, session.cwd);
@@ -134,8 +134,8 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
     return markUnanswerable(asked, d, session.cwd);
   }
   const p = session.permission;
-  // ファイルの道具の札は、罫線の間が差分なので、画面からは組まない。
-  // 画面から input を組むのは、命令の札（Bash command）だけにする。
+  // ファイルの道具の確認は、罫線の間が差分なので、画面からは組まない。
+  // 画面から input を組むのは、命令の確認（Bash command）だけにする。
   const fromScreen = !d.file && d.title !== null && isCommandTitle(d.title) ? d.ruled?.trim() : undefined;
   const input = p?.input || fromScreen || undefined;
   const out: PeerPendingAsk = { kind: 'permission', description: p?.description ?? null, options, multi: false, allowText: false };
@@ -157,10 +157,10 @@ function tabOf(step: DialogStep, question: string, first: string | null): PeerCh
 }
 
 /**
- * この PC が答えられない札には answerable: false を付ける。
+ * この PC が答えられない確認には answerable: false を付ける。
  * 判定は答えるとき（answer.ts の answerAsk）が使う dialogMatches そのものである。
  * 規則を二重に持たないので、見る側の釦と、答えたときの ask-mismatch が食い違わない。
- * 答えられる札には欄を付けない（印を知らない古い見る側と同じ形のまま）。
+ * 答えられる確認には欄を付けない（印を知らない古い見る側と同じ形のまま）。
  */
 function markUnanswerable(pending: PeerPendingAsk, d: Dialog, cwd: string): PeerPendingAsk {
   const probe: PeerChatAsk = { askId: '', kind: pending.kind, options: pending.options, multi: pending.multi, allowText: pending.allowText };
@@ -171,9 +171,9 @@ function markUnanswerable(pending: PeerPendingAsk, d: Dialog, cwd: string): Peer
 }
 
 /**
- * 画面から作った質問の札の選択肢に、hook の札の選択肢の説明（description）を重ねる。
+ * 画面から作った質問の選択肢に、hook の確認の選択肢の説明（description）を重ねる。
  * 画面の行には説明が出ないので、label が一致するものだけに付ける。
- * 札と画面の照合と askId は label だけを使うので、説明を足しても変わらない。
+ * 確認と画面の照合と askId は label だけを使うので、説明を足しても変わらない。
  */
 function withDescriptions(ask: PeerPendingAsk, hook: PeerPendingAsk): PeerPendingAsk {
   if (ask.kind !== 'question' || hook.kind !== 'question') return ask;
@@ -193,9 +193,9 @@ export class ChatView {
   private gone: GoneRec[] = [];
   private deliveries: DeliveryRec[] = [];
   private readonly fromByUuid = new Map<string, PeerChatDevice>();
-  /** 会話ごとに、最後に出ていた札の項目。札が消えたとき、ほかの PC の答えが無ければ、この PC の手元で答えたと記録する。 */
+  /** 会話ごとに、最後に出ていた確認の項目。確認が消えたとき、ほかの PC の答えが無ければ、この PC の手元で答えたと記録する。 */
   private readonly lastAsk = new Map<string, PeerChatItem>();
-  /** askId が言い換わった札の、言い換え前から言い換え後への対応。言い換え前の askId で来た答えを、今の札へ読み替えるのに使う。 */
+  /** askId が言い換わった確認の、言い換え前から言い換え後への対応。言い換え前の askId で来た答えを、今の確認へ読み替えるのに使う。 */
   private readonly rekeys = new Map<string, string>();
   private readonly lastSig = new Map<string, string>();
   private readonly waiters = new Set<Waiter>();
@@ -204,7 +204,7 @@ export class ChatView {
   readonly tailDeps: TailDeps;
   /** 答えるときが使う（いつも画面を取り込み直す）。 */
   private readonly freshDeps: TailDeps;
-  /** 札が出ている間の、画面の取り込みの覚え。登録の状態が同じで、poke が消していなければ、取り込み直さない。 */
+  /** 確認が出ている間の、画面の取り込みの覚え。登録の状態が同じで、poke が消していなければ、取り込み直さない。 */
   private readonly captured = new Map<string, { at: number; sig: string; ask: PeerPendingAsk | null }>();
 
   constructor(private readonly d: ViewDeps) {
@@ -214,12 +214,12 @@ export class ChatView {
 
   /**
    * 画面に出ている許可か質問。
-   * 札が出ていない（登録が入力待ちでない）か、画面から読めなければ null。
+   * 確認が出ていない（登録が入力待ちでない）か、画面から読めなければ null。
    * fresh でなければ、登録の状態（waitingFor、許可の中身、問い）が変わらず poke も来ないかぎり、前の取り込みを使い続ける。
    */
   pendingAsk(sessionId: string, fresh: boolean): PeerPendingAsk | null {
     const session = this.d.session(sessionId);
-    // Codex と opencode の札は、画面でなく札の口から作る（口が無ければ札は無い）。Claude の画面の読みを当てない。
+    // Codex と opencode の確認は、画面でなく確認の口から作る（口が無ければ確認は無い）。Claude の画面の読みを当てない。
     if (session && session.provider !== 'claude-code') {
       this.captured.delete(sessionId);
       return this.d.agentAsks && this.d.agentAsks.handles(session.provider) ? this.d.agentAsks.pending(sessionId, session.provider) : null;
@@ -234,8 +234,8 @@ export class ChatView {
     const hit = this.captured.get(sessionId);
     // 取り込みの覚えは、登録の状態が変わるか、poke（実行中の一覧の変化、預かりの変化、答え）が消すまで使い続ける。
     // 答えられないと印を付けた結果は、描き途中の画面（hook が先に届いた）の読み違いかもしれない。
-    // 覚えを使い続けず、同じ札について UNANSWERABLE_RECHECK_MS に 1 回だけ取り直す（見る人数ぶん capture が増えないように）。
-    // 問いが複数ある札も、同じ間隔で取り直す。手元でタブを進めても、登録の状態は変わらないからである。
+    // 覚えを使い続けず、同じ確認について UNANSWERABLE_RECHECK_MS に 1 回だけ取り直す（見る人数ぶん capture が増えないように）。
+    // 問いが複数ある質問も、同じ間隔で取り直す。手元でタブを進めても、登録の状態は変わらないからである。
     const stale = (hit?.ask?.answerable === false || hit?.ask?.step !== undefined) && t - hit.at >= UNANSWERABLE_RECHECK_MS;
     if (!fresh && hit && hit.sig === sig && !stale) return hit.ask;
     const run = this.d.run(sessionId);
@@ -244,7 +244,7 @@ export class ChatView {
     if (pane) {
       try { ask = pendingAskFrom(session, pane.capture()); } catch { ask = null; }
     }
-    // 画面から読めない札（ファイルの道具の札など）は、hook の入力から作った札で代える。答えは hook で返すので、画面の照合は要らない。
+    // 画面から読めない確認（ファイルの道具の確認など）は、hook の入力から作った確認で代える。答えは hook で返すので、画面の照合は要らない。
     if ((ask === null || ask.answerable === false) && fromHook) ask = fromHook;
     else if (ask && fromHook) ask = withDescriptions(ask, fromHook);
     this.captured.set(sessionId, { at: t, sig, ask });
@@ -253,7 +253,7 @@ export class ChatView {
   }
 
   /**
-   * いま出ている札（askId を含む）。
+   * いま出ている確認（askId を含む）。
    * T4 の答える処理と askId を突き合わせる。
    */
   currentAsk(sessionId: string): PeerChatAsk | null {
@@ -261,8 +261,8 @@ export class ChatView {
   }
 
   /**
-   * いま出ている札の項目（tail が最後に出すもの）。
-   * 答える前に取っておき、答えた後の記録に使う（答えれば札は閉じる）。
+   * いま出ている確認の項目（tail が最後に出すもの）。
+   * 答える前に取っておき、答えた後の記録に使う（答えれば確認は閉じる）。
    */
   askItem(sessionId: string, askId: string): PeerChatItem | null {
     const last = transcriptTail(sessionId, null, 1, this.freshDeps).items.at(-1);
@@ -270,7 +270,7 @@ export class ChatView {
   }
 
   /**
-   * 現在の札（NowCard）の材料。
+   * 現在のカード（NowCard）の材料。
    * 動いている会話で、digest の口があるときだけ。無ければ undefined（見る側は右の欄を出さない）。
    * 組み立ては見る側の presenter に任せ、ここは材料を刈って渡すだけである（hostCard.ts）。
    */
@@ -296,13 +296,13 @@ export class ChatView {
 
   /**
    * 答えた記録。
-   * 答える前に取った札の項目（askItem）に answered を付けた写しを覚える。
+   * 答える前に取った確認の項目（askItem）に answered を付けた写しを覚える。
    */
   recordAnswer(sessionId: string, asked: PeerChatItem, by: PeerChatDevice, label: string): void {
     if (!asked.ask) return;
     const askId = asked.ask.askId;
     const item: PeerChatItem = { ...asked, ask: { ...asked.ask, answered: { by, label, at: this.d.now() } } };
-    // 同じ札の記録は 1 つにする。答える最中に、札が消えたことを見て先にこの PC の手元の記録が入ったときは、選んだ行の分かる、後の記録で置き換える。
+    // 同じ確認の記録は 1 つにする。答える最中に、確認が消えたことを見て先にこの PC の手元の記録が入ったときは、選んだ行の分かる、後の記録で置き換える。
     this.answers = this.answers.filter((a) => !(a.askId === askId && a.sessionId === sessionId));
     this.answers.push({ askId, sessionId, item, at: this.d.now() });
     if (this.answers.length > RECORD_MAX) this.answers.shift();
@@ -310,11 +310,11 @@ export class ChatView {
   }
 
   /**
-   * 札の出入りを見る（build と答えの前に呼ぶ）。
-   * 出ている札を覚え、その札が消えたのに、ほかの PC の答えの記録が無ければ、この PC の手元で答えた記録を足す。
-   * 札が閉じたことを見る側に伝え、遅れて来たほかの PC の答えを already-answered で断るためである。
+   * 確認の出入りを見る（build と答えの前に呼ぶ）。
+   * 出ている確認を覚え、その確認が消えたのに、ほかの PC の答えの記録が無ければ、この PC の手元で答えた記録を足す。
+   * 確認が閉じたことを見る側に伝え、遅れて来たほかの PC の答えを already-answered で断るためである。
    * label は空にする（手元で選んだ行は分からない）。画面は「{device} で答えました」と読ませる。
-   * 札が消えただけで答えたとは言えない場合は、記録せず覚えも保つ。
+   * 確認が消えただけで答えたとは言えない場合は、記録せず覚えも保つ。
    * 画面の読み取りが一度失敗しただけ（登録はまだ入力待ち）のときは、次の確かめまで待つ。
    * 会話が動いていないときは、答えたのではなく止まったので、記録せずに忘れる。
    */
@@ -324,7 +324,7 @@ export class ChatView {
     const prev = this.lastAsk.get(sessionId);
     if (now) {
       if (prev && prev.ask!.askId !== now.ask!.askId) {
-        // 同じ札の askId が言い換わっただけ（hook が先に届き、tool_use が後から載った）なら、答えたとは記録せず、置き換える。
+        // 同じ確認の askId が言い換わっただけ（hook が先に届き、tool_use が後から載った）なら、答えたとは記録せず、置き換える。
         if (this.rekeyed(sessionId, prev, now)) this.rememberRekey(prev.ask!.askId, now.ask!.askId);
         else this.settleAsk(sessionId, prev);
       }
@@ -341,14 +341,14 @@ export class ChatView {
   }
 
   /**
-   * prev が、今出ている札の、拠り所が決まる前の姿か。
-   * 拠り所なしの askId で計算し直した値が prev の askId と一致し、種類も同じなら、同じ札である。
+   * prev が、今出ている確認の、拠り所が決まる前の姿か。
+   * 拠り所なしの askId で計算し直した値が prev の askId と一致し、種類も同じなら、同じ確認である。
    * 位置（uuid の @ask: より前）も同じでなければならない。
-   * 同じ命令の 2 回目の札は、内容が同じで askId だけ違うので、位置まで見ないと言い換えと取り違える（1 枚目は手元で答えられている）。
-   * ただし、札を呼ぶ前の一言（返答の文）が tool_use より先に載ると、位置が後ろへずれる。
-   * ずれた先までの間が返答の文だけなら、間に道具も発言も無いので 2 回目の札ではありえず、言い換えと見なす。
-   * 言い換えと見ずに settle すると、古い札を見ている PC の答えが、誰も答えていないのに already-answered で断られる。
-   * 内容が違う札や、拠り所が付いていた札の入れ替わりは、別の札として扱う。
+   * 同じ命令の 2 回目の確認は、内容が同じで askId だけ違うので、位置まで見ないと言い換えと取り違える（1 件目は手元で答えられている）。
+   * ただし、確認を呼ぶ前の一言（返答の文）が tool_use より先に載ると、位置が後ろへずれる。
+   * ずれた先までの間が返答の文だけなら、間に道具も発言も無いので 2 回目の確認ではありえず、言い換えと見なす。
+   * 言い換えと見ずに settle すると、古い確認を見ている PC の答えが、誰も答えていないのに already-answered で断られる。
+   * 内容が違う確認や、拠り所が付いていた確認の入れ替わりは、別の確認として扱う。
    */
   private rekeyed(sessionId: string, prev: PeerChatItem, now: PeerChatItem): boolean {
     if (prev.kind !== now.kind || prev.ask!.kind !== now.ask!.kind) return false;
@@ -366,8 +366,8 @@ export class ChatView {
   }
 
   /**
-   * 見る側が持つ askId を、今の札の askId に読み替える。
-   * 言い換えを見たことのある askId で、その言い換え先が今の札のときだけ読み替える。それ以外は、そのまま返す。
+   * 見る側が持つ askId を、今の確認の askId に読み替える。
+   * 言い換えを見たことのある askId で、その言い換え先が今の確認のときだけ読み替える。それ以外は、そのまま返す。
    * 読み替えても、画面の照合（answer.ts の dialogMatches）は答える側で必ず通る。
    */
   resolveAskId(askId: string, currentAskId: string): string {
@@ -386,7 +386,7 @@ export class ChatView {
     this.recordAnswer(sessionId, prev, this.d.self(), '');
   }
 
-  /** askId は札の文面から作るので、会話をまたいで同じになりうる。答えた記録は会話ごとに見る。 */
+  /** askId は確認の文面から作るので、会話をまたいで同じになりうる。答えた記録は会話ごとに見る。 */
   answeredAsk(sessionId: string, askId: string): boolean {
     this.sweep();
     return this.answers.some((a) => a.sessionId === sessionId && a.askId === askId);
@@ -419,7 +419,7 @@ export class ChatView {
   private annotate(items: PeerChatItem[], sessionId: string): PeerChatItem[] {
     return items.map((it) => {
       if (it.ask && !it.ask.answered) {
-        // 言い換えた札には前の askId を添える。位置がずれた言い換えを、見る側が同じ札と分かるようにする。
+        // 言い換えた確認には前の askId を添える。位置がずれた言い換えを、見る側が同じ確認と分かるようにする。
         const from = this.rekeyedFrom(it.ask.askId);
         return from === null ? it : { ...it, ask: { ...it.ask, replaces: from } };
       }
@@ -440,7 +440,7 @@ export class ChatView {
 
   /**
    * 状態を組む。
-   * hasNew は、返す transcript の項目（札を含む）があるか。
+   * hasNew は、返す transcript の項目（確認を含む）があるか。
    * sig は、項目以外の変化を見る印。
    */
   build(sessionId: string, deviceId: string, after: string | null): { state: PeerChatState; hasNew: boolean; sig: string } {
@@ -449,10 +449,10 @@ export class ChatView {
     const t = transcriptTail(sessionId, after, undefined, this.tailDeps);
     const extras = this.answers.filter((a) => a.sessionId === sessionId && !t.items.some((i) => i.uuid === a.item.uuid)).map((a) => a.item);
     const items = this.annotate(t.items, sessionId);
-    // 答えの記録の札は、札が呼んだ位置（直前の項目の直後）に入れる。末尾に足すと、あとの返答より下に並ぶ。
+    // 答えの記録は、確認が呼んだ位置（直前の項目の直後）に入れる。末尾に足すと、あとの返答より下に並ぶ。
     // 直前の項目が今回の返す項目に無いとき。
     // 直前の項目が返す範囲に無いとき。
-    // 項目を落としたこと（truncated）で落ちた範囲（after の後ろで、返す先頭より前）にあるなら、札も出さない（見る側は差し替える）。
+    // 項目を落としたこと（truncated）で落ちた範囲（after の後ろで、返す先頭より前）にあるなら、確認も出さない（見る側は差し替える）。
     // after の続きで、直前の項目が after の位置なら先頭、それ以外（transcript に最初から無い、見る側がすでに持つ位置）は末尾に足す。
     const afterPos = t.truncated && after !== null ? transcriptPosition(sessionId, askBase(after), this.tailDeps) : -1;
     for (const x of extras) {
@@ -465,7 +465,7 @@ export class ChatView {
     const status = this.status(sessionId);
     const queued = this.d.queued(sessionId).map((q) => ({ ...q, text: clipText(q.text, QUEUED_TEXT_MAX_BYTES) }));
     const card = this.card(sessionId);
-    // 札の材料が変わったら（サブエージェントの出入り、裏だけへの移り、新しい手）、本文が変わらなくても待ちを返す。
+    // カードの材料が変わったら（サブエージェントの出入り、裏だけへの移り、新しい手）、本文が変わらなくても待ちを返す。
     const cardSig = card ? createHash('sha1').update(JSON.stringify(card)).digest('base64') : null;
     const sig = JSON.stringify([status, queued.map((q) => [q.queueId, q.state]), this.answers.filter((a) => a.sessionId === sessionId).map((a) => a.askId), gone.map((g) => g.queueId), this.pendingAsk(sessionId, false)?.answerable === false, cardSig]);
     const state: PeerChatState = { sessionId, status, items, queued, cursor: t.cursor, truncated: t.truncated, hostId: this.d.hostId, turnCount: transcriptTurnCount(sessionId, this.tailDeps) };

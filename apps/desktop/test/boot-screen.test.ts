@@ -122,7 +122,7 @@ describe('起動画面の動き', () => {
     expect(svg()!.innerHTML).toBe(drawn(3 * m.CYCLE_MS / 1000));
     expect(frames.size).toBe(0);
   });
-  it('殻が合図の口を呼ぶと、周の境目を待たず、呼ばれた時刻の札の並びから合図を描き、ループの絵には戻らない', async () => {
+  it('殻が合図の口を呼ぶと、周の境目を待たず、呼ばれた時刻のカードの並びから合図を描き、ループの絵には戻らない', async () => {
     await boot();
     step(500);
     clock = T0 + 2 * m.CYCLE_MS + 700;
@@ -228,10 +228,10 @@ describe('起動画面の動き', () => {
   });
 });
 
-// 起動に失敗したら、殻は種類と数を渡し（__hangarBootFail）、頁が 1 枚の札で出す。
-// 札には、何が起きたか、番号つきの次にすること、命令、詳細、版と OS、「ログを開く」「もう一度試す」を並べる。
+// 起動に失敗したら、殻は種類と数を渡し（__hangarBootFail）、頁が 1 枚のカードで出す。
+// カードには、何が起きたか、番号つきの次にすること、命令、詳細、版と OS、「ログを開く」「もう一度試す」を並べる。
 // 文は頁の表（boot-fail.js）が持ち、ここでは並べ方と操作だけを確かめる。
-describe('起動の失敗の札', () => {
+describe('起動の失敗のカード', () => {
   type Fail = (info: Record<string, unknown>) => void;
   const failWith = win as unknown as { __hangarBootFail?: Fail };
   const tauri = window as unknown as { __TAURI_INTERNALS__?: { invoke: (cmd: string) => Promise<unknown> } };
@@ -242,13 +242,13 @@ describe('起動の失敗の札', () => {
   const tabOrder = () => [...$('fail').querySelectorAll<HTMLElement>('button, [tabindex="0"]')].filter((el) => !el.closest('[hidden]')).map((el) => el.id);
   afterEach(() => { delete tauri.__TAURI_INTERNALS__; delete failWith.__hangarBootFail; document.documentElement.lang = ''; });
 
-  it('殻が呼ぶ失敗の口（__hangarBootFail）を持つ。待っている間は札を出さない', async () => {
+  it('殻が呼ぶ失敗の口（__hangarBootFail）を持つ。待っている間はカードを出さない', async () => {
     await boot();
     expect(typeof failWith.__hangarBootFail).toBe('function');
     expect($('fail').hidden).toBe(true);
     expect(document.querySelector('main')!.hidden).toBe(false);
   });
-  it('失敗が届いたら、読み込みの絵を退けて札を出し、流れを止める', async () => {
+  it('失敗が届いたら、読み込みの絵を退けてカードを出し、流れを止める', async () => {
     await boot();
     step(500);
     await fail();
@@ -260,7 +260,7 @@ describe('起動の失敗の札', () => {
     step(3 * m.CYCLE_MS + 40);
     expect(frames.size).toBe(0);
   });
-  it('札は、見出し、何が起きたか、番号つきの次にすること、命令、詳細、版と OS を並べる', async () => {
+  it('カードは、見出し、何が起きたか、番号つきの次にすること、命令、詳細、版と OS を並べる', async () => {
     await boot();
     await fail();
     expect($('fail-title').textContent).toBe('ポート 4177 を別のアプリが使用しています');
@@ -288,7 +288,7 @@ describe('起動の失敗の札', () => {
     await fail({ kind: 'other', params: {} });
     expect($('fail-command-box').hidden).toBe(true);
   });
-  it('言語が en なら、頁の言語と札の文を英語にする', async () => {
+  it('言語が en なら、頁の言語とカードの文を英語にする', async () => {
     await boot();
     await fail({ lang: 'en' });
     expect(document.documentElement.lang).toBe('en');
@@ -298,7 +298,7 @@ describe('起動の失敗の札', () => {
     expect($('boot-log').textContent).toBe('Open log');
     expect($('fail-copy-all').textContent).toBe('Copy all');
   });
-  it('二度届いたら、札を作り直す（前の種類の文を残さない）', async () => {
+  it('二度届いたら、カードを作り直す（前の種類の文を残さない）', async () => {
     await boot();
     await fail();
     await fail({ kind: 'db-backup-failed', params: { dir: '~/.agent-hangar/backups/db' }, detail: 'ENOSPC' });
@@ -326,7 +326,7 @@ describe('起動の失敗の札', () => {
     await flush();
     expect(($('boot-retry') as HTMLButtonElement).disabled).toBe(false);
   });
-  it('札が出たら、「もう一度試す」に焦点を置く（Enter で押せる）', async () => {
+  it('カードが出たら、「もう一度試す」に焦点を置く（Enter で押せる）', async () => {
     await boot();
     await fail();
     expect(document.activeElement).toBe($('boot-retry'));
@@ -357,9 +357,9 @@ describe('起動の失敗の札', () => {
     later.forEach((fn) => fn());
     expect($('fail-copy-all').textContent).toBe('全文をコピー');
   });
-  // Node の札（利用者が選んだ形）。入れるコマンドを主にし、主の釦をその下に、調べた場所は畳んだ詳細に置く。
-  // どの Node の札にも「node を選ぶ…」を置き、選んだ Node を殻が確かめて nodePath に書く（lib.rs の pick_node）。
-  describe('Node の札', () => {
+  // Node のカード（利用者が選んだ形）。入れるコマンドを主にし、主の釦をその下に、調べた場所は畳んだ詳細に置く。
+  // どの Node のカードにも「node を選ぶ…」を置き、選んだ Node を殻が確かめて nodePath に書く（lib.rs の pick_node）。
+  describe('Node のカード', () => {
     const params = { min: '22.14', napi: 10, arch: 'arm64' };
     const nodeFail = (extra: Record<string, unknown> = {}) => fail({ kind: 'node-missing', params, detail: 'Node 22.14 以上（arm64）が見つかりません。\n確認したパス:\n  /opt/homebrew/bin/node: ありません', ...extra });
     const winOld = { kind: 'node-version-mismatch', params: { ...params, arch: 'x64', found: '20.18.0' }, os: 'Windows 11 24H2 (build 26100)', sep: '\\', home: '~\\.agent-hangar' };
@@ -441,7 +441,7 @@ describe('起動の失敗の札', () => {
       click('fail-command-copy');
       expect(writeText).toHaveBeenCalledWith('brew install node tmux');
     });
-    it('主の釦は、ほかの札と同じく起動のやり直しを頼む', async () => {
+    it('主の釦は、ほかのカードと同じく起動のやり直しを頼む', async () => {
       const invoke = vi.fn(async () => null);
       tauri.__TAURI_INTERNALS__ = { invoke };
       await boot();
@@ -460,7 +460,7 @@ describe('起動の失敗の札', () => {
       expect(invoke.mock.calls).toEqual([['boot_state'], ['pick_node'], ['retry_boot']]);
       expect($('fail-pick-note').hidden).toBe(true);
     });
-    it('選んだ Node が合わなければ、理由を札に添えて、もう一度選べるように戻す。取り消しなら何も添えない', async () => {
+    it('選んだ Node が合わなければ、理由をカードに添えて、もう一度選べるように戻す。取り消しなら何も添えない', async () => {
       let answer: unknown = { result: 'version', path: '/x/node', found: '20.18.0', min: '22.14' };
       const invoke = vi.fn(async (cmd: string) => (cmd === 'pick_node' ? answer : null));
       tauri.__TAURI_INTERNALS__ = { invoke };
@@ -507,7 +507,7 @@ describe('起動の失敗の札', () => {
       expect($('boot-retry').classList.contains('btn-primary')).toBe(true);
       expect(tabOrder()).toEqual(['fail-command-copy', 'fail-detail', 'fail-copy-all', 'boot-update', 'boot-log', 'boot-retry']);
     });
-    it('二度目の Node の札は、開いていた詳細を畳み直す', async () => {
+    it('二度目の Node のカードは、開いていた詳細を畳み直す', async () => {
       await boot();
       await nodeFail();
       click('fail-detail-toggle');
@@ -551,7 +551,7 @@ describe('殻が先に知らせた分を引き取る', () => {
     expect($('fail').hidden).toBe(true);
     expect($('status').dataset.level).toBeUndefined();
   });
-  it('頁が出来る前に起きた失敗を引き取り、札を出す', async () => {
+  it('頁が出来る前に起きた失敗を引き取り、カードを出す', async () => {
     answer({ failure, progress: null, finishing: false });
     await boot();
     await flush();
@@ -612,7 +612,7 @@ describe('殻が先に知らせた分を引き取る', () => {
   });
 });
 
-// CI の「Node の無い Mac（と Windows）で札が出る」段は、頁が実際に描いた様子を殻にファイルへ書かせて読む（lib.rs の boot_probe）。
+// CI の「Node の無い Mac（と Windows）でカードが出る」段は、頁が実際に描いた様子を殻にファイルへ書かせて読む（lib.rs の boot_probe）。
 // 書き出しは、殻が HANGAR_BOOT_PROBE を持って起きたとき（boot_state が probe を真で返したとき）だけ行う。
 // ふだんの起動では、頁は boot_probe を呼ばない。
 describe('試験のために、描いた様子を殻へ渡す', () => {
@@ -625,11 +625,11 @@ describe('試験のために、描いた様子を殻へ渡す', () => {
     return invoke;
   };
   const probes = (invoke: ReturnType<typeof answer>) => invoke.mock.calls.filter(([cmd]) => cmd === 'boot_probe').map(([, args]) => (args as { drawn: Record<string, unknown> }).drawn);
-  // 前の試験が札を出すと、body の印（data-fail）が残る。body の中身だけを入れ替える共通の準備では消えない。
+  // 前の試験がカードを出すと、body の印（data-fail）が残る。body の中身だけを入れ替える共通の準備では消えない。
   beforeEach(() => { delete document.body.dataset.fail; });
   afterEach(() => { delete tauri.__TAURI_INTERNALS__; delete failWith.__hangarBootFail; document.documentElement.lang = ''; });
 
-  it('殻が probe を返さなければ、札が出ても boot_probe を呼ばない', async () => {
+  it('殻が probe を返さなければ、カードが出ても boot_probe を呼ばない', async () => {
     const invoke = answer({ failure, progress: null, finishing: false });
     await boot();
     await flush();
@@ -644,7 +644,7 @@ describe('試験のために、描いた様子を殻へ渡す', () => {
     await flush();
     expect(probes(invoke)).toEqual([]);
   });
-  it('probe が真で、先に失敗が起きていたら、描いた札の見出し、印、種類、詳細を渡す', async () => {
+  it('probe が真で、先に失敗が起きていたら、描いたカードの見出し、印、種類、詳細を渡す', async () => {
     const invoke = answer({ failure, progress: null, finishing: false, probe: true });
     await boot();
     await flush();
@@ -659,7 +659,7 @@ describe('試験のために、描いた様子を殻へ渡す', () => {
     });
     expect(String(got.at(-1)!.title)).not.toBe('');
   });
-  it('probe が真で、まだ何も起きていなければ待っている様子を渡し、後から届いた失敗の札も渡す', async () => {
+  it('probe が真で、まだ何も起きていなければ待っている様子を渡し、後から届いた失敗のカードも渡す', async () => {
     const invoke = answer({ failure: null, progress: null, finishing: false, probe: true });
     await boot();
     await flush();
@@ -675,7 +675,7 @@ describe('試験のために、描いた様子を殻へ渡す', () => {
     await flush();
     expect(probes(invoke).at(-1)).toMatchObject({ level: 'ready', card: false });
   });
-  it('書き出しを殻が断っても、札はそのまま出ている', async () => {
+  it('書き出しを殻が断っても、カードはそのまま出ている', async () => {
     const invoke = vi.fn(async (cmd: string) => {
       if (cmd === 'boot_state') return { failure, progress: null, finishing: false, probe: true };
       throw new Error('not allowed');
@@ -687,10 +687,10 @@ describe('試験のために、描いた様子を殻へ渡す', () => {
   });
 });
 
-// 起動に失敗する版を入れた人が、UI まで届かなくても新しいバージョンを受け取れるよう、札の中から更新を確かめ、ダウンロードしてインストールする。
+// 起動に失敗する版を入れた人が、UI まで届かなくても新しいバージョンを受け取れるよう、カードの中から更新を確かめ、ダウンロードしてインストールする。
 // 命令は UI と同じ殻の 4 つ（update_check、update_download、update_status、update_install）で、起動画面にも与えてある（boot-screen.json）。
 // 殻は起動に失敗したとき 1 度だけ自分でも確かめ、見つけた版を boot_state の update と __hangarBootUpdate で渡す。
-describe('札の中の更新', () => {
+describe('カードの中の更新', () => {
   type Invoke = (cmd: string, args?: unknown) => Promise<unknown>;
   const tauri = window as unknown as { __TAURI_INTERNALS__?: { invoke: Invoke } };
   const w = win as unknown as { __hangarBootFail?: (info: unknown) => void; __hangarBootUpdate?: (u: unknown) => void };
@@ -720,7 +720,7 @@ describe('札の中の更新', () => {
   });
   afterEach(() => { delete tauri.__TAURI_INTERNALS__; delete w.__hangarBootFail; delete w.__hangarBootUpdate; document.documentElement.lang = ''; });
 
-  it('札の下端に「更新を確認」を出す。押すまでは確かめない', async () => {
+  it('カードの下端に「更新を確認」を出す。押すまでは確かめない', async () => {
     await boot();
     await flush();
     expect(shown('boot-update')).toBe(true);
@@ -742,7 +742,7 @@ describe('札の中の更新', () => {
     expect(shown('fail-update-note')).toBe(true);
     expect(shown('fail-update')).toBe(false);
   });
-  it('新しいバージョンがあれば、札の中に帯を出し、「もう一度試す」を主の釦から外す', async () => {
+  it('新しいバージョンがあれば、カードの中に帯を出し、「もう一度試す」を主の釦から外す', async () => {
     await boot();
     await flush();
     btn('boot-update').click();
@@ -824,7 +824,7 @@ describe('札の中の更新', () => {
     // 焦点は「もう一度試す」のまま動かさない。
     expect(document.activeElement).toBe($('boot-retry'));
   });
-  it('札が出た後に殻が見つけた版（__hangarBootUpdate）も帯に出す。札の前に届いたものは札を出すときに出す', async () => {
+  it('カードが出た後に殻が見つけた版（__hangarBootUpdate）も帯に出す。カードの前に届いたものはカードを出すときに出す', async () => {
     state = { failure: null, progress: null, finishing: false };
     await boot();
     await flush();
@@ -853,7 +853,7 @@ describe('札の中の更新', () => {
   it('確かめている間の「確認中…」は、押せない見た目にする', () => {
     expect(fs.readFileSync(path.join(loading, 'index.html'), 'utf8')).toMatch(/\.btn-mini:disabled \{[^}]*opacity/);
   });
-  it('英語の札では、更新の文と釦も英語にする（殻が boot_state で渡す言語と札の言語は同じ決め方）', async () => {
+  it('英語のカードでは、更新の文と釦も英語にする（殻が boot_state で渡す言語とカードの言語は同じ決め方）', async () => {
     state = { failure: { ...failure, lang: 'en' }, progress: null, finishing: false, update: { version: '0.2.1' }, lang: 'en' };
     await boot();
     await flush();
@@ -863,9 +863,9 @@ describe('札の中の更新', () => {
     expect(btn('fail-update-go').textContent).toBe('Download and install');
   });
 
-  // 札は出したときの高さで窓の縦の真ん中に置き、その上端を留める。後から帯が足されても上へ動かさず、下へ伸ばす。
-  // jsdom は配置を計算しないので、札の高さと窓の高さを試験が決める（窓は 768px、札の上下の余白は 44px と 24px）。
-  describe('札の上端を留める', () => {
+  // カードは出したときの高さで窓の縦の真ん中に置き、その上端を留める。後から帯が足されても上へ動かさず、下へ伸ばす。
+  // jsdom は配置を計算しないので、カードの高さと窓の高さを試験が決める（窓は 768px、カードの上下の余白は 44px と 24px）。
+  describe('カードの上端を留める', () => {
     let height = 300;
     beforeEach(() => {
       height = 300;
@@ -910,9 +910,9 @@ describe('札の中の更新', () => {
   });
 });
 
-// 起動に失敗したら、札はその場で出す。殻が更新を確かめるのは、札を描いたと知らせてから（lib.rs の boot_card_shown）である。
-// 札を描く前に確かめ始めると、目録の取得と証明書の検証が札の最初の描画と重なる。確かめの結果は待たず、見つかったら後から帯を足す（__hangarBootUpdate）。
-describe('札は更新の確認を待たずに出し、描いた後に確かめを頼む', () => {
+// 起動に失敗したら、カードはその場で出す。殻が更新を確かめるのは、カードを描いたと知らせてから（lib.rs の boot_card_shown）である。
+// カードを描く前に確かめ始めると、目録の取得と証明書の検証がカードの最初の描画と重なる。確かめの結果は待たず、見つかったら後から帯を足す（__hangarBootUpdate）。
+describe('カードは更新の確認を待たずに出し、描いた後に確かめを頼む', () => {
   type Invoke = (cmd: string, args?: unknown) => Promise<unknown>;
   const tauri = window as unknown as { __TAURI_INTERNALS__?: { invoke: Invoke } };
   const w = win as unknown as { __hangarBootFail?: (info: unknown) => void; __hangarBootUpdate?: (u: unknown) => void };
@@ -930,7 +930,7 @@ describe('札は更新の確認を待たずに出し、描いた後に確かめ�
   });
   afterEach(() => { delete tauri.__TAURI_INTERNALS__; delete w.__hangarBootFail; delete w.__hangarBootUpdate; document.documentElement.lang = ''; });
 
-  it('boot_state が失敗を返したら、その場で札を出し、確かめはまだ頼まない', async () => {
+  it('boot_state が失敗を返したら、その場でカードを出し、確かめはまだ頼まない', async () => {
     await boot();
     await flush();
     expect($('fail').hidden).toBe(false);
@@ -938,13 +938,13 @@ describe('札は更新の確認を待たずに出し、描いた後に確かめ�
     expect($('fail-title').textContent).toBe('Node.js が見つかりません');
     expect(calls()).toEqual(['boot_state']);
   });
-  it('札を描いたコマの後で、殻に札を描いたと 1 度だけ知らせる。知らせの答えは待たない', async () => {
+  it('カードを描いたコマの後で、殻にカードを描いたと 1 度だけ知らせる。知らせの答えは待たない', async () => {
     await boot();
     await flush();
     step(16);
     await flush();
     expect(calls()).toEqual(['boot_state', 'boot_card_shown']);
-    // 答えが返らなくても、札はそのまま押せる。
+    // 答えが返らなくても、カードはそのまま押せる。
     expect(($('boot-retry') as HTMLButtonElement).disabled).toBe(false);
     expect(document.activeElement).toBe($('boot-retry'));
     // 別の種類の失敗が続けて届いても、知らせは重ねない。
@@ -953,7 +953,7 @@ describe('札は更新の確認を待たずに出し、描いた後に確かめ�
     await flush();
     expect(calls().filter((c) => c === 'boot_card_shown')).toHaveLength(1);
   });
-  it('札の言語は札が持つ言語で、boot_state の言語を待たずに決まる', async () => {
+  it('カードの言語はカードが持つ言語で、boot_state の言語を待たずに決まる', async () => {
     state = new Promise(() => {});
     invoke.mockImplementation((cmd: string) => (cmd === 'boot_state' ? new Promise(() => {}) : new Promise(() => {})));
     await boot();
@@ -962,7 +962,7 @@ describe('札は更新の確認を待たずに出し、描いた後に確かめ�
     expect(document.documentElement.lang).toBe('en');
     expect($('fail-title').textContent).toBe('Node.js was not found');
   });
-  it('札が出た後に殻が見つけた版は、後から帯に足す', async () => {
+  it('カードが出た後に殻が見つけた版は、後から帯に足す', async () => {
     await boot();
     await flush();
     step(16);

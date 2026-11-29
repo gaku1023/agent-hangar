@@ -92,7 +92,7 @@ function facts(f: Omit<EventFacts, 'source'>): EventFacts {
  * 形の違う本文は投げずに null にする。
  * check_suite の completed は、そのスイート 1 つの成否の ci_done にする。
  * 同じ head の残りのスイートを見て 1 件にまとめるのは puller の仕事で、GitHub への問い合わせが要るのでここでは行わない。
- * labels は issue か PR の札の名前で、結び付けの札の絞り込みに使う。
+ * labels は issue か PR のラベルの名前で、結び付けのラベルの絞り込みに使う。
  * 本文（body）は切らずに入れる。
  * 渡すかどうかと長さは、指示を組む側（Task 5）が決める。
  * me は今の PC の gh のユーザー名。

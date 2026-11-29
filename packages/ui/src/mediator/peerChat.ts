@@ -7,7 +7,7 @@ import type { Input, State, Step } from './types.ts';
  * 見張りの段と会話の項目は WebSocket と HTTP の結果で、Runtime しか知らない事実なので、Store が持つ（store/peerChat.ts）。
  * ここは画面の操作を効果にするだけで、State は変えない（cloudMember.ts と同じ作り）。
  * 効果は Runtime が runtime/peerChat.ts の run に渡す。
- * 例外は、この PC から札に答えたのに届かなかった知らせ（peerAnswer.failed）で、どの会話を見ていても気づけるよう、画面の下に知らせを積む。
+ * 例外は、この PC から確認に答えたのに届かなかった知らせ（peerAnswer.failed）で、どの会話を見ていても気づけるよう、画面の下に知らせを積む。
  * 同じ会話への答えがあとで通ったら（peerAnswer.delivered）、その知らせを外す。
  */
 export function peerChatStep(state: State, store: Store, input: Input): Step | null {
@@ -15,7 +15,7 @@ export function peerChatStep(state: State, store: Store, input: Input): Step | n
     const ev = input.event;
     const t = translatorOf(store);
     const name = store.sessions[ev.sessionId]?.name ?? t('common.label.noName');
-    // 許可の札で拒否を送ったときもあるので、許可とは書かず「答え」と言う。
+    // 許可の確認で拒否を送ったときもあるので、許可とは書かず「答え」と言う。
     const message = t('peerChat.toast.answerFailed', { name });
     const toast = { id: String(state.nextToastId), level: 'error' as const, message, peerAnswer: ev.sessionId, action: { label: t('peerChat.toast.open'), send: { type: 'session.open' as const, id: ev.sessionId } } };
     return { state: { ...state, toasts: [...state.toasts, toast], nextToastId: state.nextToastId + 1 }, effects: [] };

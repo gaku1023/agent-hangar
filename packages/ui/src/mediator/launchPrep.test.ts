@@ -71,7 +71,7 @@ describe('準備のあとの起動の結果', () => {
     const r = transition(closed(sent(params(), store), store), store, runtime({ type: 'launch.failed', message: 'メモリが足りません' }));
     expect(r.state.toasts.at(-1)).toMatchObject({ level: 'error', message: 'メモリが足りません', action: { send: { type: 'investigate.open', op: 'launch' } } });
   });
-  it('開いたまま失敗したら、トーストは重ねず、準備の印を残す（失敗の札を出すため）', () => {
+  it('開いたまま失敗したら、トーストは重ねず、準備の印を残す（失敗の通知カードを出すため）', () => {
     const store = withPrep(prep('key-12345678', { phase: 'failed', reason: 'x' }));
     const r = transition(sent(params(), store), store, runtime({ type: 'launch.failed', message: 'x' }));
     expect(r.effects).toEqual([]);
@@ -110,36 +110,36 @@ describe('準備が問いで止まったか、やめられた', () => {
   });
 });
 
-describe('起動後にコンテキストが足りなかった札', () => {
+describe('起動後にコンテキストが足りなかった通知カード', () => {
   const short = server({ type: 'opencode.contextShort', sessionId: 's1' });
   const at = (s: State, i: Input) => transition(s, initialStore(), i);
 
-  it('届いたら 1 枚出し、同じ会話の札は 1 枚にまとめる', () => {
+  it('届いたら 1 枚出し、同じ会話の通知カードは 1 枚にまとめる', () => {
     const a = at(initialState(), short).state;
     expect(a.contextShorts).toEqual([{ sessionId: 's1', fix: null, done: false }]);
     expect(at(a, short).state.contextShorts).toHaveLength(1);
     expect(at(a, server({ type: 'opencode.contextShort', sessionId: 's2' })).state.contextShorts.map((c) => c.sessionId)).toEqual(['s1', 's2']);
   });
-  it('「再ロードして再開」は鍵を添えて頼み、札の中を進み中にする。進み中の押し直しは無視する', () => {
+  it('「再ロードして再開」は鍵を添えて頼み、通知カードの中を進み中にする。進み中の押し直しは無視する', () => {
     const a = at(initialState(), short).state;
     const r = at(a, action({ type: 'launchPrep.short.fix', sessionId: 's1', prepKey: 'key-12345678' }));
     expect(r.state.contextShorts).toEqual([{ sessionId: 's1', fix: { key: 'key-12345678' }, done: false }]);
     expect(r.effects).toEqual([{ kind: 'api.fixContextShort', sessionId: 's1', prepKey: 'key-12345678' }]);
     expect(at(r.state, action({ type: 'launchPrep.short.fix', sessionId: 's1', prepKey: 'key-99999999' })).effects).toEqual([]);
   });
-  it('済んだら札を「済んだ」の知らせに替える', () => {
+  it('済んだら通知カードを「済んだ」の知らせに替える', () => {
     const a = at(initialState(), short).state;
     const fixing = at(a, action({ type: 'launchPrep.short.fix', sessionId: 's1', prepKey: 'key-12345678' })).state;
     expect(at(fixing, runtime({ type: 'contextShort.done', sessionId: 's1' })).state.contextShorts).toEqual([{ sessionId: 's1', fix: null, done: true }]);
   });
-  it('失敗したら札をもとに戻し、エラーのトーストで理由を出す', () => {
+  it('失敗したら通知カードをもとに戻し、エラーのトーストで理由を出す', () => {
     const a = at(initialState(), short).state;
     const fixing = at(a, action({ type: 'launchPrep.short.fix', sessionId: 's1', prepKey: 'key-12345678' })).state;
     const r = at(fixing, runtime({ type: 'contextShort.failed', sessionId: 's1', message: 'メモリが足りません' }));
     expect(r.state.contextShorts).toEqual([{ sessionId: 's1', fix: null, done: false }]);
     expect(r.effects).toContainEqual({ kind: 'toast', level: 'error', message: 'メモリが足りません' });
   });
-  it('「閉じる」でその会話の札だけを下げる', () => {
+  it('「閉じる」でその会話の通知カードだけを下げる', () => {
     const two = at(at(initialState(), short).state, server({ type: 'opencode.contextShort', sessionId: 's2' })).state;
     expect(at(two, action({ type: 'launchPrep.short.dismiss', sessionId: 's1' })).state.contextShorts.map((c) => c.sessionId)).toEqual(['s2']);
   });
@@ -149,28 +149,28 @@ describe('起動後にコンテキストが足りなかった札', () => {
   });
 });
 
-describe('起動後にモデルが見つからなかった札', () => {
+describe('起動後にモデルが見つからなかった通知カード', () => {
   const missing = server({ type: 'opencode.modelMissing', sessionId: 's1', model: 'qwen3.6-35b-a3b' });
   const at = (s: State, i: Input) => transition(s, initialStore(), i);
 
-  it('届いたら 1 枚出し、同じ会話の札は 1 枚にまとめる', () => {
+  it('届いたら 1 枚出し、同じ会話の通知カードは 1 枚にまとめる', () => {
     const a = at(initialState(), missing).state;
     expect(a.modelMissings).toEqual([{ sessionId: 's1', model: 'qwen3.6-35b-a3b' }]);
     expect(at(a, missing).state.modelMissings).toHaveLength(1);
     expect(at(a, server({ type: 'opencode.modelMissing', sessionId: 's2', model: null })).state.modelMissings.map((c) => c.sessionId)).toEqual(['s1', 's2']);
   });
-  it('「閉じる」でその会話の札だけを下げる', () => {
+  it('「閉じる」でその会話の通知カードだけを下げる', () => {
     const two = at(at(initialState(), missing).state, server({ type: 'opencode.modelMissing', sessionId: 's2', model: null })).state;
     expect(at(two, action({ type: 'launchPrep.missing.dismiss', sessionId: 's1' })).state.modelMissings.map((c) => c.sessionId)).toEqual(['s2']);
   });
-  it('「別のモデルでやり直す」は札を下げ、その会話のプロジェクトで opencode のモデルの小窓を開いたダイアログを開く', () => {
+  it('「別のモデルでやり直す」は通知カードを下げ、その会話のプロジェクトで opencode のモデルの小窓を開いたダイアログを開く', () => {
     const a = at(initialState(), missing).state;
     const r = at(a, action({ type: 'launchPrep.missing.retry', sessionId: 's1', projectId: 'p1' }));
     expect(r.state.modelMissings).toEqual([]);
     expect(r.state.overlay).toEqual({ kind: 'newSession', projectId: 'p1', scratch: false, agent: 'opencode', pickModel: true });
     expect(r.effects).toContainEqual({ kind: 'focus', target: 'newSessionName' });
   });
-  it('プロジェクトの無い会話はクイックセッションで開く。確認のダイアログが出ていれば、差し替えずに札を残す', () => {
+  it('プロジェクトの無い会話はクイックセッションで開く。確認のダイアログが出ていれば、差し替えずに通知カードを残す', () => {
     const a = at(initialState(), missing).state;
     expect(at(a, action({ type: 'launchPrep.missing.retry', sessionId: 's1', projectId: null })).state.overlay).toMatchObject({ kind: 'newSession', projectId: null, scratch: true });
     const busy: State = { ...a, overlay: { kind: 'resolveProject', projectId: 'p9' } };

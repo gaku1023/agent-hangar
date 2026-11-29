@@ -10,7 +10,7 @@ const NOW = new Date(2026, 9, 6, 12, 0).getTime();
 const list = presentAccounts({ ...initialStore(), accounts: accountsFixture }, NOW);
 const accountsOf = (over: Partial<AccountView>[] = [{}, {}]): NewSessionAccounts => ({ list: list.map((a, i) => ({ ...a, ...over[i] })), currentId: 'primary' });
 
-describe('accountOptions（アカウントの札から開く一覧の行）', () => {
+describe('accountOptions（アカウントのチップから開く一覧の行）', () => {
   it('名前と色の点を持ち、ログイン済みなら選べる', () => {
     expect(accountOptions(ja, accountsOf())).toEqual([
       { value: 'primary', label: '会社', color: '#2a57b8', disabled: false },

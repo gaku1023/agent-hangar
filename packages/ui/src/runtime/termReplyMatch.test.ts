@@ -104,7 +104,7 @@ describe('findReplyRange', () => {
     expect(findReplyRange([...SCREEN.slice(0, 15), '    something entirely different is drawn here now'], REPLY)).toBeNull();
   });
 
-  it('すぐ下の行に「Jump to bottom」の札が重なれば、その行も入れて札の桁を keep で返す', () => {
+  it('すぐ下の行に「Jump to bottom」の表示が重なれば、その行も入れて表示の桁を keep で返す', () => {
     const lines = [...SCREEN.slice(0, 15), '    se Jump to bottom ↓'];
     expect(findReplyRange(lines, REPLY)).toEqual({ start: 3, end: 15, cutEnd: true, keep: { from: 6, to: 23 } });
     expect(pillOf(lines[15]!)).toEqual({ from: 6, to: 23 });
@@ -156,7 +156,7 @@ describe('findReplyRange（頭が切れた画面）', () => {
   });
 });
 
-// 2026-11-26 に Claude Code 2.1.332 を幅 110 の tmux で動かし、AskUserQuestion の札を capture-pane で採った画面。
+// 2026-11-26 に Claude Code 2.1.332 を幅 110 の tmux で動かし、AskUserQuestion の質問を capture-pane で採った画面。
 const CARD = [
   '──────────────────────────────────────────────────────────────────────────────────────────────────────────────',
   ' ☐ Session',
@@ -177,7 +177,7 @@ const CARD = [
 const Q = 'Both reverse-direction checks passed (answering Windows Codex and opencode cards from the Mac). The Codex bug found during them is fixed and shipped as v0.23.1. What should I do with this session?';
 
 describe('findFieldRange', () => {
-  it('札の問いは │ の内側から、折り返した行まで返す', () => {
+  it('確認の問いは │ の内側から、折り返した行まで返す', () => {
     expect(findFieldRange(CARD, Q)).toEqual({ start: 3, end: 4, x: 2 });
   });
 

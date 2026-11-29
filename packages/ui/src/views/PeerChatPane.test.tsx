@@ -139,8 +139,8 @@ describe('PeerChatPane の状態ごとの描き分け', () => {
   });
 });
 
-describe('会話の中の札（3A）', () => {
-  it('許可の札の選択肢を押すと、そのキーで answer を送り、答えを待つ間（pending）は押せない', () => {
+describe('会話の中の確認（3A）', () => {
+  it('許可の確認の選択肢を押すと、そのキーで answer を送り、答えを待つ間（pending）は押せない', () => {
     const { actions, update } = mount(viewOf({ status: 'waiting', items: [ask()] }));
     expect(screen.getByText('git push origin fix')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '1. 許可' }));
@@ -149,7 +149,7 @@ describe('会話の中の札（3A）', () => {
     expect(screen.getByRole('button', { name: '2. 拒否' })).toBeDisabled();
   });
 
-  it('答えが付くと、札は閉じて答えの行（「Mac で許可」）に変わる', async () => {
+  it('答えが付くと、確認は閉じて答えの行（「Mac で許可」）に変わる', async () => {
     const { update, container } = mount(viewOf({ status: 'waiting', items: [ask()] }));
     expect(screen.queryByText('Mac で許可')).toBeNull();
     update(viewOf({ status: 'busy', items: [ask(true)] }));
@@ -299,8 +299,8 @@ describe('動き（試作に合わせる）', () => {
   });
 });
 
-describe('札の再び押せる状態と、受け付けない設定', () => {
-  it('答えが断られて pending が外れたら、同じ札をまた押せる', () => {
+describe('確認の再び押せる状態と、受け付けない設定', () => {
+  it('答えが断られて pending が外れたら、同じ確認をまた押せる', () => {
     const { actions, update } = mount(viewOf({ status: 'waiting', items: [ask()], answering: ['ask-1'] }));
     expect(screen.getByRole('button', { name: '1. 許可' })).toBeDisabled();
     update(viewOf({ status: 'waiting', items: [ask()], answering: [] }));
@@ -308,7 +308,7 @@ describe('札の再び押せる状態と、受け付けない設定', () => {
     expect(actions).toEqual([{ type: 'peerChat.send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } }]);
   });
 
-  it('受け付けない設定の PC は、札も入力欄も閉じ、理由を先に出す。会話は読める', () => {
+  it('受け付けない設定の PC は、確認も入力欄も閉じ、理由を先に出す。会話は読める', () => {
     mount(viewOf({ status: 'waiting', locked: true, items: [ai('a1', '読める会話'), ask()] }));
     expect(screen.getByText('読める会話')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1. 許可' })).toBeDisabled();
@@ -317,12 +317,12 @@ describe('札の再び押せる状態と、受け付けない設定', () => {
     expect(screen.getByText('Mac は、他の PC からの操作を受け付けない設定です')).toBeInTheDocument();
   });
 
-  it('元の PC が答えられないと印を付けた札は、番号の釦を出さず、元の PC で答える案内を出す', () => {
+  it('元の PC が答えられないと印を付けた確認は、番号の釦を出さず、元の PC で答える案内を出す', () => {
     mount(viewOf({ status: 'waiting', items: [ask(false, { answerable: false })] }));
     expect(screen.queryByRole('button', { name: /許可/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /拒否/ })).toBeNull();
-    expect(screen.getByText('この札は中身をここから確認できないため、答えられません。Mac の画面で答えると進みます')).toBeInTheDocument();
-    // 印の無い札は、これまでどおり押せる。
+    expect(screen.getByText('この質問は中身をここから確認できないため、答えられません。Mac の画面で答えると進みます')).toBeInTheDocument();
+    // 印の無い確認は、これまでどおり押せる。
     mount(viewOf({ status: 'waiting', items: [ask()] }));
     expect(screen.getAllByRole('button', { name: '1. 許可' })).toHaveLength(1);
   });

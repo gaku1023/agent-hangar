@@ -30,7 +30,7 @@ export function Shell(props: ShellProps & { children: ReactNode; overlays: React
     if (shell.dataset.sidebarDropped) { delete shell.dataset.sidebarDropped; return; }
     playSidebarWidth(shell, from);
   }, [props.sidebarWidth]);
-  // 右下の札は .shell の外にあるので、柱の幅は根にも写す（札が柱の左に出る。styles/base.css）。
+  // 右下の通知カードは .shell の外にあるので、柱の幅は根にも写す（通知カードが柱の左に出る。styles/base.css）。
   const orchW = orchWidthCss(props.orchestratorWidth ?? ORCH_WIDTH_DEFAULT);
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--orch-w', orchW);

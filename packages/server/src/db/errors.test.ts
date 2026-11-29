@@ -42,7 +42,7 @@ describe('DB の起動の失敗の文', () => {
     });
   });
 
-  it('起動の失敗の札に添える詳細は、渡された言語の文である', () => {
+  it('起動の失敗のカードに添える詳細は、渡された言語の文である', () => {
     expect(classifyBootError(new DbTooOldError('/x/hangar.db', 3, 16), 'ja').detail).toContain('バージョン 3');
     expect(classifyBootError(new DbTooOldError('/x/hangar.db', 3, 16), 'en').detail).toContain('is at version 3');
     // 言語を渡さなければ、今までどおり日本語である。

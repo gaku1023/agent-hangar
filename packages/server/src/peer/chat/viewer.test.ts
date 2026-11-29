@@ -282,7 +282,7 @@ describe('見張りを始める（GET）', () => {
       expect(tails().at(-1)!.req.op).toMatchObject({ after: 'u10' });
     });
 
-    it('広げて取り直したあとも、預かり（queued）と、答えの付いた札の記録が残る', async () => {
+    it('広げて取り直したあとも、預かり（queued）と、答えの付いた確認の記録が残る', async () => {
       localCursor = 'local-9';
       answers.push(() => ok(state([askItem('k1', 'A')], { status: 'waiting', queued: [q1] })));
       await viewer.open(SID, { viewer: 'v1' });
@@ -399,7 +399,7 @@ describe('流れ（peerChat.update）', () => {
     expect(updates().map((u) => u.items.map((i) => i.uuid))).toEqual([['u1', 'u2'], ['u3']]);
   });
 
-  it('札の answerable が変わったら、同じ uuid で項目を差し替える（false が後で取り消される）', async () => {
+  it('確認の answerable が変わったら、同じ uuid で項目を差し替える（false が後で取り消される）', async () => {
     const marked = (over: { answerable?: false }): PeerChatItem => { const a = askItem('u1@ask:A', 'A'); return { ...a, ask: { ...a.ask!, ...over } }; };
     answers.push(() => ok(state([marked({ answerable: false })])));
     answers.push(() => ok(state([marked({})])));
@@ -422,7 +422,7 @@ describe('流れ（peerChat.update）', () => {
     expect(flat).toEqual([[['u1@ask:A!', false]], [['u1@ask:A!', undefined]]]);
   });
 
-  it('許可の札は askId で畳む。uuid が変わっても重ねず、答えが付いたときだけ最初の uuid で流し直す', async () => {
+  it('許可の確認は askId で畳む。uuid が変わっても重ねず、答えが付いたときだけ最初の uuid で流し直す', async () => {
     answers.push(() => ok(state([item('u1'), askItem('u1@ask:A', 'A')])));
     answers.push(() => ok(state([item('u2'), askItem('u2@ask:A', 'A')])));
     answers.push(() => ok(state([askItem('u2@ask:A', 'A', true)])));
@@ -437,7 +437,7 @@ describe('流れ（peerChat.update）', () => {
     ]);
   });
 
-  it('札の askId が言い換わったとき（同じ位置・同じ種類で、前の札に答えが無い）は、札を重ねず最初の uuid の札を置き換える', async () => {
+  it('確認の askId が言い換わったとき（同じ位置・同じ種類で、前の確認に答えが無い）は、確認を重ねず最初の uuid の確認を置き換える', async () => {
     answers.push(() => ok(state([item('u1'), askItem('u1@ask:A', 'A')])));
     answers.push(() => ok(state([askItem('u1@ask:B', 'B')])));
     answers.push(() => ok(state([askItem('u1@ask:B', 'B', true)])));
@@ -452,7 +452,7 @@ describe('流れ（peerChat.update）', () => {
     ]);
   });
 
-  it('同じ状態に、置き換え元の札の答えと新しい札が並ぶときは、新しい札を残す（B が先、答え付きの A が後）', async () => {
+  it('同じ状態に、置き換え元の確認の答えと新しい確認が並ぶときは、新しい確認を残す（B が先、答え付きの A が後）', async () => {
     answers.push(() => ok(state([askItem('u1@ask:A', 'A')])));
     answers.push(() => ok(state([askItem('u1@ask:B', 'B'), askItem('u1@ask:A', 'A', true)])));
     await viewer.open(SID, { viewer: 'v1' });
@@ -464,7 +464,7 @@ describe('流れ（peerChat.update）', () => {
     ]);
   });
 
-  it('位置がずれて言い換わった札（replaces が前の askId）は、前の札を外して 1 枚にし、全体を差し替えて流す', async () => {
+  it('位置がずれて言い換わった確認（replaces が前の askId）は、前の確認を外して 1 件にし、全体を差し替えて流す', async () => {
     const b = askItem('u2@ask:B', 'B');
     answers.push(() => ok(state([item('u1'), askItem('u1@ask:A', 'A')])));
     answers.push(() => ok(state([item('u2'), { ...b, ask: { ...b.ask!, replaces: 'A' } }])));
@@ -475,7 +475,7 @@ describe('流れ（peerChat.update）', () => {
     expect(last.items.map((i) => i.ask?.askId ?? i.uuid)).toEqual(['u1', 'u2', 'B']);
   });
 
-  it('replaces の前の札に答えが付いていれば外さない', async () => {
+  it('replaces の前の確認に答えが付いていれば外さない', async () => {
     const b = askItem('u2@ask:B', 'B');
     answers.push(() => ok(state([item('u1'), askItem('u1@ask:A', 'A', true)])));
     answers.push(() => ok(state([item('u2'), { ...b, ask: { ...b.ask!, replaces: 'A' } }])));
@@ -484,7 +484,7 @@ describe('流れ（peerChat.update）', () => {
     expect(updates().map((u) => u.items.map((i) => i.ask?.askId ?? i.uuid))).toEqual([['u1', 'A'], ['u2', 'B']]);
   });
 
-  it('位置が違う札は、前の札に答えが無くても別の札として重ねる', async () => {
+  it('位置が違う確認は、前の確認に答えが無くても別の確認として重ねる', async () => {
     answers.push(() => ok(state([askItem('u1@ask:A', 'A')])));
     answers.push(() => ok(state([item('u2'), askItem('u2@ask:B', 'B')])));
     await viewer.open(SID, { viewer: 'v1' });
@@ -493,7 +493,7 @@ describe('流れ（peerChat.update）', () => {
     expect(flat).toEqual([['A'], ['assistant', 'B']]);
   });
 
-  it('答えの付いた札が同じ uuid のまま末尾に付け直されても、同じ uuid の重ね書きとして 1 度だけ流す', async () => {
+  it('答えの付いた確認が同じ uuid のまま末尾に付け直されても、同じ uuid の重ね書きとして 1 度だけ流す', async () => {
     answers.push(() => ok(state([askItem('u1@ask:A', 'A'), item('u2')])));
     answers.push(() => ok(state([askItem('u1@ask:A', 'A', true)], { cursor: 'u2' })));
     fallback = () => ok(state([askItem('u1@ask:A', 'A', true)], { cursor: 'u2' }));
@@ -503,7 +503,7 @@ describe('流れ（peerChat.update）', () => {
     expect(updates().map((u) => u.items.map((i) => [i.uuid, !!i.ask?.answered]))).toEqual([[['u1@ask:A', false], ['u2', false]], [['u1@ask:A', true]]]);
   });
 
-  it('見る側がまだ受け取っていない答え済みの札が後から来ても、貯めた項目の札の位置（直前の項目の直後）に入れる', async () => {
+  it('見る側がまだ受け取っていない答え済みの確認が後から来ても、貯めた項目の確認の位置（直前の項目の直後）に入れる', async () => {
     answers.push(() => ok(state([item('u1'), item('u2'), item('u3')])));
     answers.push(() => ok(state([askItem('u1@ask:A', 'A', true)], { cursor: 'u3' })));
     await viewer.open(SID, { viewer: 'v1' });
@@ -512,13 +512,13 @@ describe('流れ（peerChat.update）', () => {
     expect(second.ok && second.update.items.map((i) => i.uuid)).toEqual(['u1', 'u1@ask:A', 'u2', 'u3']);
   });
 
-  it('答えの記録が後から来る言い換え、答えられない印の変化、truncated の差し替え（起点の巻き戻しも同じ replace）が重なっても、札は呼んだ位置のまま', async () => {
+  it('答えの記録が後から来る言い換え、答えられない印の変化、truncated の差し替え（起点の巻き戻しも同じ replace）が重なっても、確認は呼んだ位置のまま', async () => {
     const mk = (uuid: string, askId: string, answered: boolean, over: { answerable?: false } = {}): PeerChatItem => { const a = askItem(uuid, askId, answered); return { ...a, ask: { ...a.ask!, ...over } }; };
-    // 札が出る（答えられない印つき）。言い換わり、印が消え、答えられ、続きの返答が先に載る。
+    // 確認が出る（答えられない印つき）。言い換わり、印が消え、答えられ、続きの返答が先に載る。
     answers.push(() => ok(state([item('u1'), mk('u1@ask:A!', 'A', false, { answerable: false })])));
     answers.push(() => ok(state([mk('u1@ask:B', 'B', false)])));
     answers.push(() => ok(state([item('u2'), item('u3'), mk('u1@ask:B', 'B', true)], { cursor: 'u3' })));
-    // 元の PC が項目を落として返した（truncated）。貯めた分と札の覚えを捨てて、host の並びで差し替える。
+    // 元の PC が項目を落として返した（truncated）。貯めた分と確認の覚えを捨てて、host の並びで差し替える。
     answers.push(() => ok(state([item('u1'), mk('u1@ask:B', 'B', true), item('u2'), item('u3')], { cursor: 'u3', truncated: true })));
     await viewer.open(SID, { viewer: 'v1' });
     await clock.advance(PEER_CHAT_MIN_GAP_MS);
@@ -531,7 +531,7 @@ describe('流れ（peerChat.update）', () => {
     expect(second.ok && second.update.items.map((i) => [i.uuid, !!i.ask?.answered])).toEqual([['u1', false], ['u1@ask:B', true], ['u2', false], ['u3', false]]);
   });
 
-  it('同じ位置の答え済みの札が 2 枚あとから来ても、答えた順のまま並ぶ', async () => {
+  it('同じ位置の答え済みの確認が 2 件あとから来ても、答えた順のまま並ぶ', async () => {
     answers.push(() => ok(state([item('u1'), item('u2')])));
     answers.push(() => ok(state([askItem('u1@ask:A', 'A', true), askItem('u1@ask:B', 'B', true)], { cursor: 'u2' })));
     await viewer.open(SID, { viewer: 'v1' });
@@ -540,7 +540,7 @@ describe('流れ（peerChat.update）', () => {
     expect(second.ok && second.update.items.map((i) => i.uuid)).toEqual(['u1', 'u1@ask:A', 'u1@ask:B', 'u2']);
   });
 
-  it('いま出ている札（直前の項目が末尾）は、いつもどおり末尾に並ぶ', async () => {
+  it('いま出ている確認（直前の項目が末尾）は、いつもどおり末尾に並ぶ', async () => {
     answers.push(() => ok(state([item('u1')])));
     answers.push(() => ok(state([item('u2'), askItem('u2@ask:A', 'A')])));
     await viewer.open(SID, { viewer: 'v1' });
@@ -817,7 +817,7 @@ describe('見張りの上限と見ている人', () => {
     expect(tails()).toHaveLength(before + 1);
   });
 
-  it('札の直前の項目が溢れて落ちたあとに来た答えの記録は、位置が無いので末尾に足す', async () => {
+  it('確認の直前の項目が溢れて落ちたあとに来た答えの記録は、位置が無いので末尾に足す', async () => {
     const filler = Array.from({ length: PEER_CHAT_ITEMS_KEEP }, (_, i) => item(`f${i}`));
     answers.push(() => ok(state([item('b0'), ...filler])));
     answers.push(() => ok(state([askItem('b0@ask:A', 'A', true)], { cursor: `f${PEER_CHAT_ITEMS_KEEP - 1}` })));
@@ -828,14 +828,14 @@ describe('見張りの上限と見ている人', () => {
     expect(second.ok && second.update.items.at(-1)!.uuid).toBe('b0@ask:A');
   });
 
-  it('溢れて捨てた項目の札の覚えも捨てる（あとで同じ札が来ても、無い項目の重ね書きにならない）', async () => {
+  it('溢れて捨てた項目の確認の覚えも捨てる（あとで同じ確認が来ても、無い項目の重ね書きにならない）', async () => {
     const filler = Array.from({ length: PEER_CHAT_ITEMS_KEEP }, (_, i) => item(`f${i}`));
     answers.push(() => ok(state([askItem('old@ask:A', 'A'), ...filler])));
     answers.push(() => ok(state([askItem('new@ask:A', 'A')], { cursor: 'new@ask:A' })));
     const first = await viewer.open(SID, { viewer: 'v1' });
     expect(first.ok && first.update.items.some((i) => i.ask)).toBe(false);
     await clock.advance(PEER_CHAT_MIN_GAP_MS);
-    // 札 A は捨てた側の覚えが無いので、新しい項目として足される。
+    // 確認 A は捨てた側の覚えが無いので、新しい項目として足される。
     expect(updates().at(-1)!.items.some((i) => i.uuid === 'new@ask:A')).toBe(true);
   });
 
@@ -1149,13 +1149,13 @@ describe('ops', () => {
   });
 });
 
-describe('現在の札の材料（card）', () => {
+describe('現在のカードの材料（card）', () => {
   const card = (agents: number) => ({
     aside: null, turnFrom: 1, events: [], waitingFor: null, permission: null, limit: null, activity: null, artifacts: 0, hints: true,
     digest: { sessionId: SID, turnStartSeq: 1, intent: null, agents: Array.from({ length: agents }, (_, i) => ({ agentId: `a${i}`, title: 't', state: 'running' as const, startedAt: 1, lastAt: null, last: null, report: null, endNote: null, linked: true })) },
   });
 
-  it('札の材料を update に載せる。項目が無くても、札の材料が変われば流し、同じなら流さない', async () => {
+  it('カードの材料を update に載せる。項目が無くても、カードの材料が変われば流し、同じなら流さない', async () => {
     answers.push(() => ok(state([item('u1')], { card: card(0) })));
     answers.push(() => ok(state([], { cursor: 'u1', card: card(0) })));
     answers.push(() => ok(state([], { cursor: 'u1', card: card(1) })));
@@ -1165,7 +1165,7 @@ describe('現在の札の材料（card）', () => {
     expect(updates().map((u) => [u.items.length, u.card?.digest.agents.length])).toEqual([[1, 0], [0, 1]]);
   });
 
-  it('札の材料を送ってこない相手（古い hangar）では、update に card を付けない。付いていた札は外れる', async () => {
+  it('カードの材料を送ってこない相手（古い hangar）では、update に card を付けない。付いていたカードは外れる', async () => {
     answers.push(() => ok(state([item('u1')], { card: card(0) })));
     answers.push(() => ok(state([], { cursor: 'u1' })));
     await viewer.open(SID, { viewer: 'v1' });
@@ -1175,7 +1175,7 @@ describe('現在の札の材料（card）', () => {
     expect('card' in ups[1]!).toBe(false);
   });
 
-  it('GET（snapshot）にも最後の札の材料を載せる', async () => {
+  it('GET（snapshot）にも最後のカードの材料を載せる', async () => {
     answers.push(() => ok(state([item('u1')], { card: card(2) })));
     const r = await viewer.open(SID, { viewer: 'v1' });
     expect(r).toMatchObject({ ok: true, update: { card: { digest: { agents: [{}, {}] } } } });

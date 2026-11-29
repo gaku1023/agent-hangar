@@ -163,7 +163,7 @@ function checksOf(r: ReadinessDto): Check[] {
     // 古い psmux（issue #245）は始められるので注意にとどめ、任意にはしない。任意にすると、準備を済ませた既存の利用者には帯ごと出なくなる。
     r.tools.tmux.ok && r.tools.tmux.outdated ? { key: 'tmux', ok: false, tone: 'soft' } : { key: 'tmux', ok: r.tools.tmux.ok, tone: r.tools.tmux.ok ? 'ok' : 'ng' },
     { key: 'claude', ok: r.tools.claude.ok, tone: r.tools.claude.ok ? 'ok' : 'ng' },
-    // プロジェクトの行（2026-10-13）。この PC に場所の分かっているプロジェクトが 1 件以上で済み、0 件は注意（任意の札は付けない）。
+    // プロジェクトの行（2026-10-13）。この PC に場所の分かっているプロジェクトが 1 件以上で済み、0 件は注意（任意のバッジは付けない）。
     // projects を持たない古いサーバの答えは、今までの「プロジェクトの親フォルダ」の行で見る。
     r.projects
       ? { key: 'projects', ok: r.projects.resolved > 0, tone: r.projects.resolved > 0 ? 'ok' : 'soft' }
@@ -217,8 +217,8 @@ const toolOk = (t: Translate, c: ToolCheckDto) => (c.version ? t('home.ready.too
 
 /**
  * 始める前の確認の最後の「仕上げ」の行（セットアップのすゝめ、試作の案 C）。
- * tmux と claude があれば、一言と準備の状況を入れたダイアログを開く（setupGuide.launch）。無ければ一言（設定の連携の札と同じもの）をコピーさせる。直すものではないので、件数にも分母にも数えない。
- * 群が出る・消える規則は変えない。この行のために群を出し続けることはせず、群が消えれば一緒に消える（設定の札は残る）。
+ * tmux と claude があれば、一言と準備の状況を入れたダイアログを開く（setupGuide.launch）。無ければ一言（設定の連携のカードと同じもの）をコピーさせる。直すものではないので、件数にも分母にも数えない。
+ * 群が出る・消える規則は変えない。この行のために群を出し続けることはせず、群が消えれば一緒に消える（設定のカードは残る）。
  */
 function guideRow(t: Translate, prompt: string, launch: boolean): BandRow {
   const name = t('home.ready.guide.name');
@@ -390,7 +390,7 @@ export function readinessQuoteLines(r: ReadinessDto, t: Translate, platform: str
  * 残りの件数の要約は持たない（錠剤の数と並ぶと読み取りにくかった）。
  * 帯の右端の文は、始めるのに要る道具（tmux の役の道具と claude）のうち足りないものだけを名指しし、揃っていれば出さない。
  * 必須が済んで任意の行だけが残るか、全部そろったときは null で、帯の群を出さない。
- * 互換のずれは、直すものとして残る（任意の札は付けない）。
+ * 互換のずれは、直すものとして残る（任意のバッジは付けない）。
  * 右端のボタンは 1 つで、「設定を開く」か「コマンドをコピー」である。殻の中では、MCP とステータスラインの行を設定の連携の節と同じボタン（setup.run）にする。
  */
 type ReadinessSetup = { desktop: boolean; running: SetupTarget | null; notifyAsk?: boolean; /** 任意の行「翻訳」を足すか（translateAskOf）。 */ translateAsk?: boolean; guide?: string | null; /** 「仕上げ」の行で、すゝめをセッションのダイアログで開けるか（tmux と claude がある）。偽なら一言をコピーさせる。 */ launch?: boolean };

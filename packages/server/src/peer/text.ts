@@ -62,7 +62,7 @@ export function expiredText(lang: Language, o: { device: string }): string {
 
 /**
  * 預かっている知らせについて、未読と通知へ出す短い文。title が null なら起動の答え、あれば報告の文にする。
- * scene は場面で、stopped は呼び出し元が止まっている（再開で渡る）、blocked は札か打ちかけで止めて長引いた、dropped は上限を超えて外した。
+ * scene は場面で、stopped は呼び出し元が止まっている（再開で渡る）、blocked は確認か打ちかけで止めて長引いた、dropped は上限を超えて外した。
  */
 export function heldNotice(lang: Language, o: { device: string; title: string | null; scene?: 'stopped' | 'blocked' | 'dropped' }): string {
   const device = oneLine(o.device, 80);
@@ -75,21 +75,21 @@ export function heldNotice(lang: Language, o: { device: string; title: string | 
   return render(lang, msg(key, { device, title: oneLine(o.title, 80) }));
 }
 
-/** 画面から人が頼んだ起動が、相手で起きたときの札の文。 */
+/** 画面から人が頼んだ起動が、相手で起きたときの通知カードの文。 */
 export function screenStartedText(lang: Language, o: { device: string; title: string }): string {
   const device = oneLine(o.device, 80);
   const title = oneLine(o.title, 80);
   return title === '' ? render(lang, msg('mcp.peer.screenStartedPlain', { device })) : render(lang, msg('mcp.peer.screenStarted', { device, title }));
 }
 
-/** 画面から人が頼んだ起動か停止（op が stop）が断られた（相手の答え、置く前の検査）ときの札の文。 */
+/** 画面から人が頼んだ起動か停止（op が stop）が断られた（相手の答え、置く前の検査）ときの通知カードの文。 */
 export function screenRefusalText(lang: Language, o: { device: string; reason: PeerLaunchRefusal; detail?: string; op?: 'launch' | 'send' | 'stop' | 'wake' }): string {
   const why = render(lang, msg(REFUSAL_KEY[o.reason]));
   const detail = o.detail ? ` (${oneLine(o.detail, 200)})` : '';
   return render(lang, msg(o.op === 'stop' ? 'mcp.peer.screenStopRefused' : 'mcp.peer.screenRefused', { device: oneLine(o.device, 80), reason: why + detail }));
 }
 
-/** 画面から人が頼んだ起動が、受け取られないまま期限を過ぎたときの札の文。 */
+/** 画面から人が頼んだ起動が、受け取られないまま期限を過ぎたときの通知カードの文。 */
 export function screenExpiredText(lang: Language, o: { device: string }): string {
   return render(lang, msg('mcp.peer.screenExpired', { device: oneLine(o.device, 80) }));
 }

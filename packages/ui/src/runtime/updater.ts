@@ -6,7 +6,7 @@ import { UpdateFailure, type UpdateBridge } from './desktop.ts';
 export const UPDATE_CHECK_INTERVAL_MS = 6 * 3_600_000;
 /** 取得の最中に、殻へ進みを読みに行く間隔。 */
 export const UPDATE_PROGRESS_POLL_MS = 500;
-/** 札を閉じた版を残す localStorage の鍵。端末ごとで、同期しない。 */
+/** 通知カードを閉じた版を残す localStorage の鍵。端末ごとで、同期しない。 */
 export const UPDATE_DISMISSED_KEY = 'update.dismissed';
 /** 新しい版を知らせるか（設定のスイッチ）を残す localStorage の鍵。無ければ知らせる。 */
 export const UPDATE_NOTIFY_KEY = 'update.notify';

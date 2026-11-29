@@ -145,7 +145,7 @@ export function Filters(props: Pick<SessionListProps, 'filter' | 'projects'> & {
 
 /**
  * 条件の行。効いている条件、「条件をクリア」、件数を並べる（D1）。
- * 状態のタブだけで絞っているときは出さない。選んだタブと欄の札（is:done）が、同じ条件と件数を既に言っている。
+ * 状態のタブだけで絞っているときは出さない。選んだタブと欄のラベル（is:done）が、同じ条件と件数を既に言っている。
  * 語、期間、プロジェクト、ファイルのどれかが加わったら出す（そのときの件数はタブの数と違う）。
  */
 export function ConditionRow(props: Pick<SessionListProps, 'conditions' | 'tab' | 'filter' | 'loading' | 'total'>) {
@@ -188,7 +188,7 @@ export type SessionListOptions = {
   projectFixed?: boolean;
   /** 検索の結果の末尾に「さらに読み込む」を出す。あれば、ページ送りの代わりに出る。 */
   loadMore?: { remaining: number; step: number; loading?: boolean; onLoad: () => void };
-  /** 行が 1 つも無いときに、既定の 1 行の代わりに出す札（ホームの初めての人の札）。 */
+  /** 行が 1 つも無いときに、既定の 1 行の代わりに出すカード（ホームの初めての人のカード）。 */
   empty?: ReactNode;
   /** 行の一覧の id と、開いたときにフォーカスを取るか。 */
   id?: string;
@@ -209,7 +209,7 @@ export function SessionList(props: SessionListProps & SessionListOptions) {
   const uid = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = `${uid}-filters`;
-  // 行の状態の札を押すと、そのタブへ移る（★ の E）。
+  // 行のステータスを押すと、そのタブへ移る（★ の E）。
   const badgeAction = (status: StatusFilter): UiAction => ({ type: 'search.filter', patch: { status } });
   const id = props.id ?? 'session-results';
   // 並びの替わりを知らせる範囲。タブ、語、条件、ページ、1 ページの件数が替わったら、一覧はいきなり替えて何も知らせない（⑥）。

@@ -75,12 +75,12 @@ export type OrchestratorFeedDeps = {
   /** 猶予が明けたのに、その会話がまだ許可を待っている。通知の側が出す。 */
   onGraceEnd?(sessionId: string): void;
   /**
-   * 質問を待つ会話の、いま画面に出ている札の id（peer chat の askId）。読めなければ null。
-   * 問いが複数ある質問は、答えるたびに次のタブが別の id の札になる。一覧の状態は waiting/question のまま変わらないので、これで見分ける。
+   * 質問を待つ会話の、いま画面に出ている確認の id（peer chat の askId）。読めなければ null。
+   * 問いが複数ある質問は、答えるたびに次のタブが別の id の確認になる。一覧の状態は waiting/question のまま変わらないので、これで見分ける。
    * 画面を取り込むので、質問を待つ会話があるときだけ呼ぶ。
    */
   askId?(sessionId: string): string | null;
-  /** 質問を待つ会話の札を見直す間隔。 */
+  /** 質問を待つ会話の確認を見直す間隔。 */
   questionPollMs?: number;
   urgentMs?: number;
   normalMs?: number;
@@ -132,7 +132,7 @@ export class OrchestratorFeed {
   /** 新しい会話への切り替えを頼む口（keeper.fresh('auto')）。頼めたら真。見張りは送り込みの後に作られるので、後から結ぶ。 */
   private fresh: (() => boolean) | null = null;
   private stopped = false;
-  /** 質問を待つ会話がある間、札の id を見直す周期。 */
+  /** 質問を待つ会話がある間、確認の id を見直す周期。 */
   private questionWatch: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly deps: OrchestratorFeedDeps) {}
@@ -153,7 +153,7 @@ export class OrchestratorFeed {
    */
   held(sessionId: string): boolean {
     if (this.stopped) return false;
-    // 通知の見張りは短い周期で呼ぶので、ここでは画面を取り込まない（質問の札の id は前の値を使う）。
+    // 通知の見張りは短い周期で呼ぶので、ここでは画面を取り込まない（質問の id は前の値を使う）。
     this.observe(false);
     const g = this.grace.get(sessionId);
     return g !== undefined && this.now() < g.until;
@@ -184,7 +184,7 @@ export class OrchestratorFeed {
 
   /**
    * 今の一覧を読み、前と比べて出来事と猶予を作る。
-   * readAsks が偽なら、質問の札の id を読み直さず、前に見た値を使う。
+   * readAsks が偽なら、質問の id を読み直さず、前に見た値を使う。
    */
   private observe(readAsks = true): void {
     const o = this.deps.orchestrator();
@@ -226,10 +226,10 @@ export class OrchestratorFeed {
     for (const [id, cur] of seen) {
       const p = prev.get(id);
       const kind = askKind(cur.waitingFor);
-      // 待ちに入ったときと、質問の待ちのまま札が替わったとき（問いが複数ある質問の次のタブ）に出す。
+      // 待ちに入ったときと、質問の待ちのまま確認が替わったとき（問いが複数ある質問の次のタブ）に出す。
       if (kind && !(p && p.waitingFor === cur.waitingFor && p.askId === cur.askId)) {
         const key = `ask:${id}:${cur.askId ?? ''}`;
-        // 同じ会話の、まだ渡していない前の札の出来事は捨てる（その札はもう出ていない）。
+        // 同じ会話の、まだ渡していない前の確認の出来事は捨てる（その確認はもう出ていない）。
         this.items = this.items.filter((x) => !(isAsk(x.kind) && x.sessionId === id && x.key !== key));
         this.add({ key, kind, sessionId: id, title: cur.title, tool: kind === 'ask.permission' ? cur.tool : null, at: now });
         if (kind === 'ask.permission' && selfStatus === 'idle') this.startGrace(id, now);
@@ -245,7 +245,7 @@ export class OrchestratorFeed {
   }
 
   /**
-   * 質問を待つ会話の札の id。
+   * 質問を待つ会話の確認の id。
    * 読めなかった（画面の取り込みの失敗）ときと、読まないときは、前に見た値を使う（取り込みの揺れで出来事を作らない）。
    */
   private askIdOf(id: string, read: boolean): string | null {
@@ -256,7 +256,7 @@ export class OrchestratorFeed {
     return v ?? before;
   }
 
-  /** 質問を待つ会話がある間だけ、札の id を周期で見直す（タブが進んでも一覧は変わらないため）。 */
+  /** 質問を待つ会話がある間だけ、確認の id を周期で見直す（タブが進んでも一覧は変わらないため）。 */
   private watchQuestions(on: boolean): void {
     if (on && this.deps.askId && !this.stopped) {
       if (this.questionWatch) return;

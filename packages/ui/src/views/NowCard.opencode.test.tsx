@@ -7,7 +7,7 @@ import { presentNowCard, type CardInput } from '../presenters/live.ts';
 import { NowCard } from './NowCard.tsx';
 import { LanguageRoot } from './primitives/language.tsx';
 
-// opencode の会話の「いま」の札（計画の C5、試作の C1）。Claude の会話の札は変えない。
+// opencode の会話の「いま」のカード（計画の C5、試作の C1）。Claude の会話のカードは変えない。
 const ja = translator('ja');
 const en = translator('en');
 
@@ -87,7 +87,7 @@ describe('opencode の会話の許可と質問', () => {
 });
 
 describe('opencode の会話の使用量', () => {
-  it('札の下に、コンテキストの帯と、トークン・コスト・モデルの小札を出す', () => {
+  it('カードの下に、コンテキストの帯と、トークン・コスト・モデルのラベルを出す', () => {
     const { card } = mount(oc());
     const u = card.querySelector('.nc-usage')!;
     expect(u.querySelector('.nc-usage-label')?.textContent).toBe('コンテキスト');
@@ -96,13 +96,13 @@ describe('opencode の会話の使用量', () => {
     expect([...u.querySelectorAll('.nc-usage-chip')].map((c) => c.textContent)).toEqual(['13.6k トークン', '$0.00', 'lmstudio/qwen3.8-27b']);
   });
 
-  it('上限が分からない（割合が無い）ときは帯を出さず、小札だけを出す', () => {
+  it('上限が分からない（割合が無い）ときは帯を出さず、ラベルだけを出す', () => {
     const { card } = mount(oc({ usage: { ...usage, contextPercent: null } }));
     expect(card.querySelector('.nc-usage-meter')).toBeNull();
     expect([...card.querySelectorAll('.nc-usage-chip')].map((c) => c.textContent)).toEqual(['13.6k トークン', '$0.00', 'lmstudio/qwen3.8-27b']);
   });
 
-  it('届いていない値の小札は出さず、何も無ければ欄ごと出さない', () => {
+  it('届いていない値のラベルは出さず、何も無ければ欄ごと出さない', () => {
     expect([...mount(oc({ usage: { contextPercent: null, contextTokens: null, costUsd: null, model: 'opencode/glm-5.3-flash-free' } })).card.querySelectorAll('.nc-usage-chip')].map((c) => c.textContent)).toEqual(['opencode/glm-5.3-flash-free']);
     expect(mount(oc({ usage: { contextPercent: null, contextTokens: null, costUsd: null, model: null } })).card.querySelector('.nc-usage')).toBeNull();
   });
@@ -120,7 +120,7 @@ describe('opencode の会話の使用量', () => {
   });
 });
 
-describe('Claude の会話の札は変わらない', () => {
+describe('Claude の会話のカードは変わらない', () => {
   it('見出しは Claude のまま、使用量の欄は出さない（使用量を渡しても）', () => {
     const { card, props } = mount(input({ usage, digest: { sessionId: 's1', turnStartSeq: 0, intent, agents: [] } }));
     expect(card.querySelector('.nc-intent-label')?.textContent).toBe('Claude の意図 · 03:52');

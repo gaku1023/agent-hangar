@@ -126,7 +126,7 @@ describe('PeerQueue：渡す', () => {
     q.dispose();
   });
 
-  it('許可や質問の札が出ている間（waiting）と、止まった会話（stopped）には渡さない', async () => {
+  it('許可や質問の確認が出ている間（waiting）と、止まった会話（stopped）には渡さない', async () => {
     const { q, st } = setup({ turn: 'waiting' });
     q.add(RUN, MAC, 'hello', []);
     await advance(5000);
@@ -260,7 +260,7 @@ describe('PeerQueue：10 分で捨てる（U11）', () => {
     q.dispose();
   });
 
-  it('許可の札が出ている間は、止まったとみなさず時計も進めない', async () => {
+  it('許可の確認が出ている間は、止まったとみなさず時計も進めない', async () => {
     const { q } = setup({ turn: 'waiting', empty: false });
     q.add(RUN, MAC, 'hello', []);
     await advance(30 * MIN);
@@ -554,7 +554,7 @@ describe('PeerQueue：中断して渡す（rush）', () => {
     q.dispose();
   });
 
-  it('札が出ている（waiting）間は、急がせても渡さない', async () => {
+  it('確認が出ている（waiting）間は、急がせても渡さない', async () => {
     const { q, st } = setup({ turn: 'waiting' });
     q.add(RUN, MAC, 'one', []);
     q.rush(RUN);

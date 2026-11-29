@@ -1,6 +1,6 @@
-// CI の「Node の無い機械で、読み込み画面が失敗の札に切り替わる」段の判定。macOS と Windows の台本（ci-boot-probe-*）が呼ぶ。
+// CI の「Node の無い機械で、読み込み画面が失敗のカードに切り替わる」段の判定。macOS と Windows の台本（ci-boot-probe-*）が呼ぶ。
 // 殻は HANGAR_BOOT_PROBE を持って起きると、起動画面が描いた様子をそのファイルへ書く（src-tauri/src/bootprobe.rs、loading/boot.js の report）。
-// ここはそのファイルを読み、札が出て、種類と詳細が期待どおりになるまで待つ。
+// ここはそのファイルを読み、カードが出て、種類と詳細が期待どおりになるまで待つ。
 // 使い方:
 //   node --experimental-strip-types scripts/boot-probe-check.ts wait <ファイル> --kind <種類> --detail <正規表現> --timeout <秒> [--pid <殻の pid>]
 //     通れば 0、落ちれば 1、使い方が違えば 2 で終わる。最後に読んだ様子を標準出力に書く。
@@ -18,7 +18,7 @@ export type Verdict = { done: boolean; ok: boolean; message: string };
 const wait = (message: string): Verdict => ({ done: false, ok: false, message });
 const fail = (message: string): Verdict => ({ done: true, ok: false, message });
 
-/** 書き出されたファイルの中身（無ければ null）を判定する。札が出るまでは done が偽である。 */
+/** 書き出されたファイルの中身（無ければ null）を判定する。カードが出るまでは done が偽である。 */
 export function judge(raw: string | null, want: Want): Verdict {
   if (raw === null) return wait('頁はまだ何も書いていない');
   let d: Partial<Drawn>;
@@ -30,12 +30,12 @@ export function judge(raw: string | null, want: Want): Verdict {
   if (d.level === 'ready') return fail('頁は読み込みが終わった合図を描いた。殻が Node を見つけて、サーバーが起きている');
   if (d.level !== 'error') return wait('頁は待っている間の画面のまま');
   const wrong: string[] = [];
-  if (d.card !== true) wrong.push('札が見えていない');
-  if (!d.title) wrong.push('札の見出しが空');
+  if (d.card !== true) wrong.push('カードが見えていない');
+  if (!d.title) wrong.push('カードの見出しが空');
   if (d.kind !== want.kind) wrong.push(`種類が ${String(d.kind)}（期待は ${want.kind}）`);
   if (typeof d.detail !== 'string' || !want.detail.test(d.detail)) wrong.push(`詳細が ${want.detail} に合わない`);
-  if (wrong.length > 0) return fail(`札は出たが、${wrong.join('、')}`);
-  return { done: true, ok: true, message: `札が出た（${d.title}）` };
+  if (wrong.length > 0) return fail(`カードは出たが、${wrong.join('、')}`);
+  return { done: true, ok: true, message: `カードが出た（${d.title}）` };
 }
 
 /** 殻がまだ生きているか。 */
@@ -92,11 +92,11 @@ async function main(argv: string[]): Promise<number> {
       // 終わる間際に書いたものを拾い直す。
       raw = read(a.file);
       v = judge(raw, a.want);
-      if (!v.done) v = fail(`札が出る前に殻が終わった（${v.message}）`);
+      if (!v.done) v = fail(`カードが出る前に殻が終わった（${v.message}）`);
       break;
     }
     if (Date.now() >= deadline) {
-      v = fail(`${a.timeoutS} 秒待っても札が出ない（${v.message}）`);
+      v = fail(`${a.timeoutS} 秒待ってもカードが出ない（${v.message}）`);
       break;
     }
     await new Promise((r) => setTimeout(r, 250));

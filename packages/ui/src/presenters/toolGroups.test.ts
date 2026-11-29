@@ -39,7 +39,7 @@ describe('本文の行のまとめ（T1）', () => {
 
 describe('まとめの行の見出し', () => {
   const head = (items: TranscriptItem[], t = ja) => toolGroupHead(items as Extract<TranscriptItem, { kind: 'tool' }>[], t);
-  it('札は呼んだ数だけ（ツールの名前、説明、時刻は出さない）', () => {
+  it('ラベルは呼んだ数だけ（ツールの名前、説明、時刻は出さない）', () => {
     expect(head([bash(1), bash(2), bash(3)]).label).toBe('ツール呼び出し 3 回');
     expect(head([bash(1), toolItem(2, 'Read', { file_path: '/w/app/a.ts' }, null)]).label).toBe('ツール呼び出し 2 回');
     expect(head([bash(1), bash(2)], en).label).toBe('2 tool calls');

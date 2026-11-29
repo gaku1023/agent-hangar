@@ -54,7 +54,7 @@ const ICONS = {
   rawLog: FileJson2,
   permissionDefault: Settings2,
   permissionManual: MessageCircleQuestion,
-  // ホームの帯の「未読」の札（notify_user の知らせ）。
+  // ホームの帯の「未読」のバッジ（notify_user の知らせ）。
   unread: MessageCircle,
   permissionAcceptEdits: FilePenLine,
   permissionPlan: MapIcon,
@@ -135,7 +135,7 @@ const ICONS = {
   reminder: Clock,
   // 予定の画面の「イベント」の見出しと行の頭（外のできごとで動くもの）。
   bolt: Zap,
-  // アプリの更新（右下の札と、設定の「Hangar について」の目次）。
+  // アプリの更新（右下の通知カードと、設定の「Hangar について」の目次）。
   download: Download,
 } as const satisfies Record<string, LucideIcon>;
 
@@ -150,7 +150,7 @@ export function Icon(props: { name: IconName; label?: string }) {
   return <Glyph className="icon" data-icon={props.name} size={16} strokeWidth={1.5} {...a11y} />;
 }
 
-/** アーティファクトの札の頭の絵。語との対応は presenters/artifactIcon.ts。 */
+/** アーティファクトのカードの頭の絵。語との対応は presenters/artifactIcon.ts。 */
 const ARTIFACT_GLYPHS = {
   document: FileText,
   chart: ChartColumn,

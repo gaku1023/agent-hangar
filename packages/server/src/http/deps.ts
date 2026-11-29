@@ -100,7 +100,7 @@ export type AppDeps = {
    * 渡さなければ、ここで作る。
    */
   digester?: Pick<LiveDigester, 'digest'>;
-  /** hook から届いた許可の確認の預け先（sessions/permissionAsks.ts）。登録の読み直しが許可待ちの札の中身として足す。無ければ預けない。 */
+  /** hook から届いた許可の確認の預け先（sessions/permissionAsks.ts）。登録の読み直しが許可待ちの確認の中身として足す。無ければ預けない。 */
   permissionAsks?: Pick<PermissionAsks, 'put'>;
   /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、台本はすぐ抜ける。 */
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
@@ -137,15 +137,15 @@ export type AppDeps = {
   trash: Pick<SessionTrash, 'deleteSession'>;
   /** ほかの PC から来た文の、まだ渡していない預かり（peer/chat/host.ts の queued）。bootstrap が最初の状態として運ぶ。無ければ運ばない。 */
   peerQueued?: () => Record<string, import('@agent-hangar/shared').PeerChatQueued[]>;
-  /** この PC の会話の、いま出ている札（boot/askWatch.ts の snapshot）。bootstrap が最初の状態として運ぶ。無ければ運ばない。 */
+  /** この PC の会話の、いま出ている確認（boot/askWatch.ts の snapshot）。bootstrap が最初の状態として運ぶ。無ければ運ばない。 */
   peerAsks?: () => Record<string, import('@agent-hangar/shared').PeerChatAsk>;
-  /** 画面が札に答えたあと、その会話の札を読み直して session.ask を流す（boot/askWatch.ts の check）。 */
+  /** 画面が質問に答えたあと、その会話の確認を読み直して session.ask を流す（boot/askWatch.ts の check）。 */
   askChanged?: (sessionId: string) => void;
   /** SSH のシェルタブ（remote/service.ts）。無ければ経路を持たず、bootstrap にも載せない。 */
   remoteShell?: Pick<import('../remote/service.ts').RemoteShellService, 'open' | 'close' | 'setHost' | 'tabs' | 'hosts'>;
   /** 預かりの先頭を、走っているターンを中断して渡す（peer/chat/host.ts の rush）。端末の下の帯のボタンが使う。無ければ経路を出さない。 */
   peerRush?: (sessionId: string) => Promise<import('@agent-hangar/shared').PeerChatReply>;
-  /** この PC の会話（Claude Code、Codex、opencode）の札を読み、この PC の中から答える口（peer/chat/host.ts の local）。統括の answer_ask と画面の /api/sessions/:id/ask が使う。無ければ統括はどの札にも答えず、画面の口も出さない。 */
+  /** この PC の会話（Claude Code、Codex、opencode）の確認を読み、この PC の中から答える口（peer/chat/host.ts の local）。統括の answer_ask と画面の /api/sessions/:id/ask が使う。無ければ統括はどの確認にも答えず、画面の口も出さない。 */
   askLocal?: Pick<import('../peer/chat/host.ts').PeerChatLocal, 'currentAsk' | 'answer'>;
   /**
    * ほかの PC の Claude Code の会話を、チャットの形で見て続ける、見る側の部品（peer/chat/viewer.ts）。

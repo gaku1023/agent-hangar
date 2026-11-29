@@ -280,19 +280,19 @@ describe('答えの封', () => {
     for (const bad of [{ ...good, op: { t: 'interrupt' } }, { ...good, op: { t: 'older' } }, { ...good, req: undefined }]) expect(shared.parsePeerChatClientMsg(JSON.stringify(bad))).toBeNull();
   });
 
-  it('札の answerable は false だけが往復し、印の無い古い形はそのまま読め、型違いは断る', async () => {
+  it('確認の answerable は false だけが往復し、印の無い古い形はそのまま読め、型違いは断る', async () => {
     const ring = await ringOf({ 1: randomEpochKey() }, 1);
     const withAsk = (over: Record<string, unknown>) => ({ ok: true as const, state: { ...state, items: [{ ...state.items[2]!, ask: { ...state.items[2]!.ask!, ...over } }] } });
     const marked = withAsk({ answerable: false });
     expect(await openPeerChatReply(ring, route, await sealPeerChatReply(ring, route, marked as PeerChatReply))).toEqual(marked);
-    // 印の無い札（古い相手）は、印の欄を持たないまま読める。
+    // 印の無い確認（古い相手）は、印の欄を持たないまま読める。
     const plain = shared.parsePeerChatReply(withAsk({}))!;
     expect(plain).toEqual(withAsk({}));
     expect('answerable' in (plain as { state: PeerChatState }).state.items[0]!.ask!).toBe(false);
     expect(shared.parsePeerChatReply(withAsk({ answerable: 'no' }))).toBeNull();
   });
 
-  it('札の replaces（言い換え前の askId）は往復し、型違いは断る', async () => {
+  it('確認の replaces（言い換え前の askId）は往復し、型違いは断る', async () => {
     const ring = await ringOf({ 1: randomEpochKey() }, 1);
     const withAsk = (over: Record<string, unknown>) => ({ ok: true as const, state: { ...state, items: [{ ...state.items[2]!, ask: { ...state.items[2]!.ask!, ...over } }] } });
     const marked = withAsk({ replaces: 'old-ask' });
@@ -398,10 +398,10 @@ describe('画面からの WebSocket の本文（parsePeerChatClientMsg）', () =
   });
 });
 
-describe('peerAskBase と peerAskInsertIndex（札の並び）', () => {
+describe('peerAskBase と peerAskInsertIndex（確認の並び）', () => {
   const it0 = (uuid: string, answered = false): { uuid: string; ask?: { answered?: unknown } } => ({ uuid, ...(uuid.includes('@ask:') ? { ask: answered ? { answered: {} } : {} } : {}) });
 
-  it('peerAskBase は @ask: より前を返す（! つきの uuid も、札でない uuid も）', () => {
+  it('peerAskBase は @ask: より前を返す（! つきの uuid も、確認でない uuid も）', () => {
     expect(shared.peerAskBase('u1@ask:A')).toBe('u1');
     expect(shared.peerAskBase('u1@ask:A!')).toBe('u1');
     expect(shared.peerAskBase('@ask:A')).toBe('');
@@ -413,12 +413,12 @@ describe('peerAskBase と peerAskInsertIndex（札の並び）', () => {
     expect(shared.peerAskInsertIndex([it0('u1'), it0('u2')], { uuid: 'u2@ask:A' })).toBe(2);
   });
 
-  it('同じ位置に答え済みの札があれば、その後ろ。答えの無い札の前に入れる', () => {
+  it('同じ位置に答え済みの確認があれば、その後ろ。答えの無い確認の前に入れる', () => {
     expect(shared.peerAskInsertIndex([it0('u1'), it0('u1@ask:A', true), it0('u2')], { uuid: 'u1@ask:B' })).toBe(2);
     expect(shared.peerAskInsertIndex([it0('u1'), it0('u1@ask:A'), it0('u2')], { uuid: 'u1@ask:B' })).toBe(1);
   });
 
-  it('直前の項目が並びに無ければ末尾。front なら先頭。直前の項目が無い札（空）も先頭', () => {
+  it('直前の項目が並びに無ければ末尾。front なら先頭。直前の項目が無い確認（空）も先頭', () => {
     expect(shared.peerAskInsertIndex([it0('u1'), it0('u2')], { uuid: 'zz@ask:A' })).toBe(2);
     expect(shared.peerAskInsertIndex([it0('u1'), it0('u2')], { uuid: 'zz@ask:A' }, true)).toBe(0);
     expect(shared.peerAskInsertIndex([it0('u1'), it0('u2')], { uuid: '@ask:A' })).toBe(0);
@@ -446,7 +446,7 @@ describe('commands の答え（/ の候補）', () => {
 describe('選択肢の説明と思考の項目', () => {
   const withOptions = (options: unknown) => ({ ok: true as const, state: { ...state, items: [{ ...state.items[2]!, ask: { ...state.items[2]!.ask!, options } }] } });
 
-  it('札の足し欄（secret・header・textKind・min・max）を読み、壊れた欄は欄ごと落とす', () => {
+  it('確認の足し欄（secret・header・textKind・min・max）を読み、壊れた欄は欄ごと落とす', () => {
     const ask = (extra: Record<string, unknown>) => (shared.parsePeerChatReply({ ok: true, state: { ...state, items: [{ ...state.items[2]!, ask: { ...state.items[2]!.ask!, options: [{ key: '1', label: 'A' }], ...extra } }] } }) as { state: PeerChatState }).state.items[0]!.ask!;
     const ok = ask({ secret: true, header: '名前', textKind: 'integer', min: 1, max: 9 });
     expect(ok).toMatchObject({ secret: true, header: '名前', textKind: 'integer', min: 1, max: 9 });

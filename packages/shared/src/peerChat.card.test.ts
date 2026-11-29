@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as shared from './index.ts';
 import type { PeerChatState } from './index.ts';
 
-describe('PeerChatState.card（現在の札の材料）', () => {
+describe('PeerChatState.card（現在のカードの材料）', () => {
   const base = { sessionId: 's', status: 'busy', items: [], queued: [], cursor: null, truncated: false };
   const card = {
     aside: { shell: false, agents: 1 }, turnFrom: 3,
@@ -12,16 +12,16 @@ describe('PeerChatState.card（現在の札の材料）', () => {
   };
   const stateOf = (v: unknown) => (shared.parsePeerChatReply({ ok: true, state: v }) as { state: PeerChatState }).state;
 
-  it('札の材料を残し、知らない欄は捨てる', () => {
+  it('カードの材料を残し、知らない欄は捨てる', () => {
     expect(stateOf({ ...base, card: { ...card, extra: 1 } }).card).toEqual(card);
   });
 
-  it('札が無い状態（古い相手）はそのまま読める。status は今の 4 値のままで、aside は札の欄で運ぶ', () => {
+  it('カードが無い状態（古い相手）はそのまま読める。status は今の 4 値のままで、aside はカードの欄で運ぶ', () => {
     expect('card' in stateOf(base)).toBe(false);
     expect(shared.parsePeerChatReply({ ok: true, state: { ...base, status: 'aside' } })).toBeNull();
   });
 
-  it('札の形が違うときは札だけを捨て、答え全体は断らない', () => {
+  it('カードの形が違うときはカードだけを捨て、答え全体は断らない', () => {
     const r = stateOf({ ...base, card: { ...card, events: [{ kind: 'tool_call', seq: 'x' }] } });
     expect(r.items).toEqual([]);
     expect('card' in r).toBe(false);

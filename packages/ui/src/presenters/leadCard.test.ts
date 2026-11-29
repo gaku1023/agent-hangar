@@ -18,7 +18,7 @@ const input = (p: Partial<LeadInput> = {}): LeadInput => ({ session: session(), 
 const present = (p: Partial<LeadInput> = {}, t = ja) => presentLeadCard(input(p), t);
 
 describe('冒頭の 1 枚の 1 行目', () => {
-  it('ステータスの札と設定した日、終了、ターンとトークンとコストを出す', () => {
+  it('ステータスのステータスと設定した日、終了、ターンとトークンとコストを出す', () => {
     const c = present();
     expect(c.status).toMatchObject({ value: 'done', label: 'Done', title: '完了したもの', auto: false });
     // 自動で付いた Done は印を立て、理由をツールチップにする（2026-10-13 の決定、4a）。
@@ -52,7 +52,7 @@ describe('冒頭の 1 枚の 1 行目', () => {
     expect(c.ended).toBeNull();
     expect(present({ session: session({ stoppedByStatus: true, woke: false, state: state({ status: 'done' }) }) }, en).stopped).toBe('Stopped because it was marked Done. Resume to continue');
   });
-  it('ほかの PC で実行中（応答のあるロック）の間は、終了を出さない。見出しの札の「<PC 名> で実行中」と食い違うため', () => {
+  it('ほかの PC で実行中（応答のあるロック）の間は、終了を出さない。見出しのラベルの「<PC 名> で実行中」と食い違うため', () => {
     const lock = (stale: boolean) => ({ deviceId: 'd2', deviceName: 'office-pc', runId: 'r9', heartbeatAt: NOW - 60_000, stale });
     expect(present({ session: session({ lock: lock(false), remoteOnly: true }) }).ended).toBeNull();
     expect(present({ session: session({ lock: lock(false), provider: 'opencode' }) }).ended).toBeNull();
@@ -67,7 +67,7 @@ describe('冒頭の 1 枚の 1 行目', () => {
 });
 
 describe('冒頭の 1 枚の要約', () => {
-  it('本文、次のステップ、進捗とターン時点、作成元（札の進捗の title に置く）を出す', () => {
+  it('本文、次のステップ、進捗とターン時点、作成元（カードの進捗の title に置く）を出す', () => {
     const s = present().summary!;
     expect(s.body).toContain('遅延読み込み');
     expect(s.nextSteps).toEqual(['詳細の頁の画像にも同じ部品を使う']);
@@ -117,7 +117,7 @@ describe('冒頭の 1 枚の要約', () => {
   });
 });
 
-describe('冒頭の 1 枚の札（変更したファイル、アーティファクト、PR、ノート）', () => {
+describe('冒頭の 1 枚のカード（変更したファイル、アーティファクト、PR、ノート）', () => {
   it('変更したファイルは、サーバーの一覧を並びとし、読み込んだ窓にある分だけ足した行と消した行を付ける', () => {
     const c = present({
       files: [{ path: '/w/web-shop/src/a.ts', edits: 2, agentId: null }, { path: '/w/web-shop/src/b.ts', edits: 1, agentId: 'abc' }, { path: '/w/web-shop/c.md', edits: 1, agentId: null }],
@@ -169,7 +169,7 @@ describe('冒頭の 1 枚の札（変更したファイル、アーティファ�
   });
 });
 
-describe('見出しの名前の横の札（ロックと、トランスクリプトの在りか）', () => {
+describe('見出しの名前の横のカード（ロックと、トランスクリプトの在りか）', () => {
   const lock = (stale: boolean) => ({ deviceId: 'd2', deviceName: 'office-pc', runId: 'r9', heartbeatAt: NOW - 5 * 60_000, stale });
   it('他の PC で実行中なら「<PC 名> で実行中」。最終確認は title で読める', () => {
     expect(presentSessionBadges(session({ lock: lock(false) }), NOW, ja)).toEqual([{ kind: 'lock', label: 'office-pc で実行中', title: '最終確認 5 分前' }]);
@@ -177,11 +177,11 @@ describe('見出しの名前の横の札（ロックと、トランスクリプ�
   it('応答が途絶えていれば「<PC 名> から応答がありません」で、色の種類も替える', () => {
     expect(presentSessionBadges(session({ lock: lock(true) }), NOW, en)).toEqual([{ kind: 'stale', label: 'office-pc is not responding', title: 'Last seen 5 min ago' }]);
   });
-  it('トランスクリプトが他の PC にあるときは、ロックと同じ扱いの札を出す。両方あれば、ロック、トランスクリプトの順', () => {
+  it('トランスクリプトが他の PC にあるときは、ロックと同じ扱いのカードを出す。両方あれば、ロック、トランスクリプトの順', () => {
     expect(presentSessionBadges(session({ remoteOnly: true }), NOW, ja)).toEqual([{ kind: 'remote', label: 'トランスクリプトは他の PC にあります', title: null }]);
     expect(presentSessionBadges(session({ remoteOnly: true, lock: lock(false) }), NOW, ja).map((b) => b.kind)).toEqual(['lock', 'remote']);
   });
-  it('どちらも無ければ札は出さない', () => {
+  it('どちらも無ければカードは出さない', () => {
     expect(presentSessionBadges(session(), NOW, ja)).toEqual([]);
   });
 });

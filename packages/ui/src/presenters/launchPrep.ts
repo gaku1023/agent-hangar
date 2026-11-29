@@ -22,7 +22,7 @@ export type LaunchPrepView = {
   ask: LaunchPrepAskView | null;
   /** 失敗の理由。phase が failed のときだけ持ち、理由が無ければ空の文字列である。 */
   failure: string | null;
-  /** 失敗の札の見出し。接続先の準備のコマンドで落ちたらその接続先の名前、ほかはモデルのロードの失敗。 */
+  /** 失敗のカードの見出し。接続先の準備のコマンドで落ちたらその接続先の名前、ほかはモデルのロードの失敗。 */
   failureTitle: string;
 };
 

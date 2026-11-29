@@ -5,7 +5,7 @@ import { diffOps } from './diff.ts';
 import { absoluteTime } from './format.ts';
 import { translatorOf } from './i18n.ts';
 
-/** 衝突した 1 項目の札。lines は共有設定から、このアカウントのファイルへの行の差分で、本文の無い側があれば null（差分を出せない）。 */
+/** 衝突した 1 項目のカード。lines は共有設定から、このアカウントのファイルへの行の差分で、本文の無い側があれば null（差分を出せない）。 */
 export type LinkRepairCardProps = { name: string; mineWhen: string; sharedWhen: string; lines: RetentionPreviewLine[] | null };
 /**
  * リンクの修復のダイアログ（#513）。

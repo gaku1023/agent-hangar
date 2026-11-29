@@ -22,12 +22,12 @@ export function Reveal(props: { open: boolean; children: ReactNode; className?: 
 }
 
 /**
- * 設定の同期の画面で共通の部品（群、行、札）。
+ * 設定の同期の画面で共通の部品（群、行、ラベル）。
  * 群は種類ごと、または操作ごとの折りたたみで、見出しに件数を添える（a1、b1）。
  * 畳んだ群は、見出しに先頭の名前を添える。中身を開かなくても何が入っているかが読める。
  */
 
-/** 行の右の小さな札。実行の印（フック、コマンド実行、スクリプト）は注意の色にする。 */
+/** 行の右の小さなラベル。実行の印（フック、コマンド実行、スクリプト）は注意の色にする。 */
 export function MarkTags(props: { marks: string[] }) {
   return <>{props.marks.map((m) => <span key={m} className="cfg-act" data-a="hook">{m}</span>)}</>;
 }

@@ -61,7 +61,7 @@ MCP の設定と hook は hangar の基本なので切れません。
      設定の「区切りで Done／Paused を聞く」で切れます。切っても、状態の提案と自動の Done は続きます。
    - ターンの始めと方針を変えたときに、`set_turn_intent` でそのターンの意図を書く。
    - Bash と Agent の `description` を、短く（20 字程度）書く。
-     この 2 つは、設定の「ターンの意図と操作の短い説明を送る」で切れます。切ると、右パネルの現在の札には意図の代わりに依頼の冒頭が出ます。
+     この 2 つは、設定の「ターンの意図と操作の短い説明を送る」で切れます。切ると、右パネルの現在のカードには意図の代わりに依頼の冒頭が出ます。
 
    全文は `packages/shared/src/i18n/ja/launch.ts` の `launch.injection.body`、`launch.injection.status`、`launch.injection.live` にあり、設定の画面でも読めます（画面を英語にしているときは `en/launch.ts` の同じ鍵の英語版を渡します）。
    プロジェクトのノートは渡しません。

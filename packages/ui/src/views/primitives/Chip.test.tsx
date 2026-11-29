@@ -78,8 +78,8 @@ describe('ChoiceChips', () => {
   });
 });
 
-describe('CountChip（数の札）', () => {
-  it('押せないときは、名前と数を読むだけの札で、ボタンにしない', () => {
+describe('CountChip（数のチップ）', () => {
+  it('押せないときは、名前と数を読むだけのチップで、ボタンにしない', () => {
     render(<CountChip label="確認待ち" count={3} />);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('確認待ち').closest('.count-chip')).toHaveTextContent('確認待ち 3');
@@ -125,7 +125,7 @@ describe('CountChip（数の札）', () => {
   });
 });
 
-describe('SettingChip（設定の札）', () => {
+describe('SettingChip（設定のチップ）', () => {
   it('値を見せ、読み上げの名前に項目の名前と値を入れる', () => {
     render(<SettingChip name="権限モード" value="Accept edits" onClick={() => {}} />);
     const chip = screen.getByRole('button', { name: '権限モード、Accept edits' });
@@ -150,7 +150,7 @@ describe('SettingChip（設定の札）', () => {
     fireEvent.click(chip);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
-  it('既定のままの札は muted、危険な値の札は danger を属性で出す', () => {
+  it('既定のままのチップは muted、危険な値のチップは danger を属性で出す', () => {
     const { rerender } = render(<SettingChip name="モデル" value="既定" tone="muted" onClick={() => {}} />);
     expect(screen.getByRole('button')).toHaveAttribute('data-tone', 'muted');
     rerender(<SettingChip name="権限モード" value="Bypass permissions" tone="danger" onClick={() => {}} />);

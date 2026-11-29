@@ -77,7 +77,7 @@ describe('ヘッダの面の Codex のアカウント（A7）', () => {
   });
 });
 
-describe('Codex のアカウントの札と文', () => {
+describe('Codex のアカウントのカードと文', () => {
   it('承認待ちは確認コードの方法なら開く先とコード、取り消されたものは付録の一文を言う', () => {
     const dto: AccountsDto = { ...codexAccountsFixture, codex: { ...codexAccountsFixture.codex!, accounts: [
       { ...codexAccountsFixture.codex!.accounts[0]!, auth: null, loginRunning: true, login: { method: 'deviceCode', userCode: 'ABCD-1234', verificationUrl: 'https://auth.example/device' } },

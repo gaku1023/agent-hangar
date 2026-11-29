@@ -189,7 +189,7 @@ describe('WebSocket の更新（peerChat.update）', () => {
     expect(t.slice().items.map((i) => i.uuid)).toEqual(['z']);
   });
 
-  it('許可の札は askId で重ね、答えが付いたら同じ場所で閉じる', async () => {
+  it('許可の確認は askId で重ね、答えが付いたら同じ場所で閉じる', async () => {
     const t = await opened();
     t.push(update({ status: 'waiting', items: [card('k1', 'ask-1')] }));
     expect(t.slice().items.at(-1)?.ask?.answered).toBeUndefined();
@@ -296,7 +296,7 @@ describe('送る・預ける・取り消す', () => {
     expect(t.slice().notice?.reason).toBe('cancel-late');
   });
 
-  it('中断して渡すが札で断られた（ask-mismatch）ときは、質問が開いているので止められなかったと出す', async () => {
+  it('中断して渡すが確認で断られた（ask-mismatch）ときは、質問が開いているので止められなかったと出す', async () => {
     const t = await opened(async () => ({ ok: false, reason: 'ask-mismatch' }));
     t.push(update({ queued: [queued('q1', 'あとで')] }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'rush', queueId: 'q1' } });
@@ -322,7 +322,7 @@ describe('送る・預ける・取り消す', () => {
     expect(t.slice().restore).toBeNull();
   });
 
-  it('札への答えが断られたら理由を出す（もう答えられている）', async () => {
+  it('確認への答えが断られたら理由を出す（もう答えられている）', async () => {
     const t = await opened(async () => ({ ok: false, reason: 'already-answered' }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });
     await t.tick();
@@ -408,7 +408,7 @@ describe('受け付けない設定と、断られた答え', () => {
     expect(t.slice().locked).toBe(true);
   });
 
-  it('答えを送っている間は札が pending で、断られたら外して、また押せる（投げたときも）', async () => {
+  it('答えを送っている間は確認が pending で、断られたら外して、また押せる（投げたときも）', async () => {
     let fail: 'refuse' | 'throw' = 'refuse';
     let release!: () => void;
     const t = await opened(() => new Promise<PeerChatOpResult>((res, rej) => { release = () => (fail === 'refuse' ? res({ ok: false, reason: 'ask-mismatch' }) : rej(new Error('net'))); }));
@@ -430,7 +430,7 @@ describe('受け付けない設定と、断られた答え', () => {
     expect(t.slice().answering).toEqual([]);
   });
 
-  it('答えが通ったら pending のまま（札が閉じるまで 2 度送らせない）', async () => {
+  it('答えが通ったら pending のまま（確認が閉じるまで 2 度送らせない）', async () => {
     const t = await opened(async () => ({ ok: true }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });
     await t.tick();
@@ -438,8 +438,8 @@ describe('受け付けない設定と、断られた答え', () => {
   });
 });
 
-describe('答えた札の手元の見え方（相手の返事を待たない）', () => {
-  /** 札の付いた会話を開いた台。hold は手元の見え方を持っている札の集合で、release はそこから外したかを返す。 */
+describe('答えた確認の手元の見え方（相手の返事を待たない）', () => {
+  /** 確認の付いた会話を開いた台。hold は手元の見え方を持っている確認の集合で、release はそこから外したかを返す。 */
   const answerRig = async (op: (s: string, b: PeerChatOpIn) => Promise<PeerChatOpResult>, item: PeerChatItem = card('c1', 'ask-1')) => {
     const holds = new Map<string, 'busy' | 'waiting'>();
     const failed: { sessionId: string; reason: string }[] = [];
@@ -481,7 +481,7 @@ describe('答えた札の手元の見え方（相手の返事を待たない）'
     expect(t.failed).toEqual([{ sessionId: 's1', reason: 'already-answered' }]);
   });
 
-  it('通っても、時間内に相手が動かなければ解いて札を戻し、知らせる', async () => {
+  it('通っても、時間内に相手が動かなければ解いて確認を戻し、知らせる', async () => {
     const t = await answerRig(async () => ({ ok: true }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });
     await t.tick();

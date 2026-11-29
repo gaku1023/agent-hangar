@@ -813,7 +813,7 @@ export class RunManager {
    * 起動の途中で落ちて残った、仮の ID（pending:…）のままの行を片付ける。
    * 仮の ID は、準備中、起動中、画面をつないだ後の ID 待ちの 3 つの段で使う。どの段でも、起動が成功すれば run が生きるか、本当の ID に替わる。
    * 長く経っても run が 1 本も無く、仮の ID のままなら、準備の途中でサーバが落ちたか、画面を開く前に失敗したものである。
-   * run が終わったあとに仮の ID のまま残った行（最初の入力の前に終わった Codex の会話）は、終了の札を出すので消さない。
+   * run が終わったあとに仮の ID のまま残った行（最初の入力の前に終わった Codex の会話）は、終了の通知カードを出すので消さない。
    * 本文は生まれていないので、行を消す。1 分に 1 回だけ見る。
    */
   sweepStalePending(): void {
@@ -905,7 +905,7 @@ export class RunManager {
     const driver = this.agents.of(agent);
     if (!(this.deps.agentEnabled?.(agent) ?? false)) throw new RunError(400, agentMsg.disabled(agent));
     if (!driver.launch.materialize) throw new Error(`agent ${agent} cannot launch without choosing a session id`);
-    // Claude だけの指定は黙って捨てずに断る（画面の札は出さないので、届くのは API を直に叩いたときだけ）。
+    // Claude だけの指定は黙って捨てずに断る（画面の通知カードは出さないので、届くのは API を直に叩いたときだけ）。
     const claudeOnly: [string, boolean][] = [
       ['account', !driver.caps.accounts && !!params.account],
       ['effort', !driver.caps.effort && !!params.effort?.trim()],
@@ -997,7 +997,7 @@ export class RunManager {
   }
 
   /**
-   * 動いている会話のローカルのモデルを整え直す（起動後に長さが足りずに落ちた札の「整えて再開」）。進みは prepKey の鍵で配る。
+   * 動いている会話のローカルのモデルを整え直す（起動後に長さが足りずに落ちた通知カードの「整えて再開」）。進みは prepKey の鍵で配る。
    * 会話のモデルは、起動のときの指定（run の params）を使う。動いていなければ 409 で断る。
    */
   async prepareModels(sessionId: string, prepKey: string | undefined): Promise<void> {

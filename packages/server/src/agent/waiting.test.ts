@@ -5,7 +5,7 @@ import { writeBatch } from '../indexer/write.ts';
 import type { IndexRecord } from './types.ts';
 import { pendingQuestionOf, waitingOf } from './waiting.ts';
 
-/** 画面の札が読めないときの、hook と本文に残った問い（統括の list_pending_asks が使う）。 */
+/** 画面の確認が読めないときの、hook と本文に残った問い（統括の list_pending_asks が使う）。 */
 
 const ASK_INPUT = {
   questions: [

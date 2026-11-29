@@ -4,20 +4,20 @@ import type { LiveSessionDto } from '@agent-hangar/shared';
 /**
  * PermissionRequest の hook（台本 launch/hookScript.ts）が、答えを待っている間の待ち合わせの表。
  *
- * 札が出ると、claude は PermissionRequest の hook を同期で走らせる。
+ * 確認が出ると、claude は PermissionRequest の hook を同期で走らせる。
  * 台本は入力を /hook に送って待ちの id をもらい、/decision を繰り返し呼んで答えを待つ。
- * 札に答える手（peer/chat/answer.ts）は、画面にキーを打つ代わりに、ここへ答えを決める（decide）。
- * 台本は答えを標準出力に書き、claude は札を出さずに（出ていた札を閉じて）その答えを使う。
+ * 確認に答える手（peer/chat/answer.ts）は、画面にキーを打つ代わりに、ここへ答えを決める（decide）。
+ * 台本は答えを標準出力に書き、claude は確認を出さずに（出ていた確認を閉じて）その答えを使う。
  * 手元の画面や別の PC が先に答えたとき、claude は hook のプロセスを止めない（Claude Code 2.1.326 で確かめた）。
  * そのため、PostToolUse（AskUserQuestion）、登録が待ちを抜けたこと、会話が一覧から消えたことで、待ちを閉じて台本を抜けさせる。
  *
- * 手元だけの一時の事実なので、DB にも同期にも載せない。サーバを起こし直したら忘れる（台本は gone を受けて抜け、札は画面に残る）。
+ * 手元だけの一時の事実なので、DB にも同期にも載せない。サーバを起こし直したら忘れる（台本は gone を受けて抜け、確認は画面に残る）。
  */
 
 /** 決められた答えの形。hook で言えるものだけを持つ。 */
 export type HookChoice = { kind: 'permission'; behavior: 'allow' | 'deny' } | { kind: 'question'; value: string };
 
-/** 札の照合に使う、画面の札の側の見え方（PeerChatAsk の一部）。 */
+/** 確認の照合に使う、画面の確認の側の見え方（PeerChatAsk の一部）。 */
 export type HookAsk = { kind: 'permission' | 'question'; tool?: string; input?: string };
 
 export type HookDecisionInput = {
@@ -118,8 +118,8 @@ export class HookDecisions {
   }
 
   /**
-   * 画面の札（ask）に合う待ちへ、答えを決める。合う待ちが無い、まだ決めていない待ちが無い、hook で言えない札は null。
-   * 札の照合は、道具の名前と主な引数（質問は問いの文）である。
+   * 画面の確認（ask）に合う待ちへ、答えを決める。合う待ちが無い、まだ決めていない待ちが無い、hook で言えない確認は null。
+   * 確認の照合は、道具の名前と主な引数（質問は問いの文）である。
    */
   decide(sessionId: string, ask: HookAsk, choice: HookChoice): { id: string } | null {
     const list = [...this.entries.values()].filter((e) => e.sessionId === sessionId && !e.closed && e.output === null).reverse();
@@ -146,7 +146,7 @@ export class HookDecisions {
     return outOf({ behavior: 'allow', updatedInput: { questions, answers: { [q]: choice.value } } });
   }
 
-  /** そのセッションの、開いていて、まだ答えが決まっていない最新の待ちの入力（札の代わりを作る）。無ければ null。 */
+  /** そのセッションの、開いていて、まだ答えが決まっていない最新の待ちの入力（確認の代わりを作る）。無ければ null。 */
   peek(sessionId: string): HookDecisionInput | null {
     let found: HookDecisionInput | null = null;
     for (const e of this.entries.values()) if (e.sessionId === sessionId && !e.closed && e.output === null) found = e.d;

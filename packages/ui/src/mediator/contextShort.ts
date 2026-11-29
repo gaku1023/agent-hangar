@@ -2,10 +2,10 @@ import type { Store } from '../store/store.ts';
 import type { ContextShort, Input, State, Step } from './types.ts';
 
 /**
- * contextShort 領域：起動した後に、ローカルのモデルのコンテキストが足りずに opencode が断られた右下の札（docs/design.md「起動前の準備」）。
- * サーバの opencode.contextShort（会話の id）を受けて 1 枚出し、同じ会話の札は 1 枚にまとめる（古いものが先）。
- * 「再ロードして再開」は、画面が作った鍵を添えて整え直しを頼み（api.fixContextShort）、進みは札の中に 1 行で出す（鍵の launch.prep）。
- * 済んだら札を「済んだ」の知らせに替え、失敗したら札をもとに戻して理由をエラーのトーストで出す。「閉じる」はその会話の札だけを下げる。
+ * contextShort 領域：起動した後に、ローカルのモデルのコンテキストが足りずに opencode が断られた右下の通知カード（docs/design.md「起動前の準備」）。
+ * サーバの opencode.contextShort（会話の id）を受けて 1 枚出し、同じ会話の通知カードは 1 枚にまとめる（古いものが先）。
+ * 「再ロードして再開」は、画面が作った鍵を添えて整え直しを頼み（api.fixContextShort）、進みは通知カードの中に 1 行で出す（鍵の launch.prep）。
+ * 済んだら通知カードを「済んだ」の知らせに替え、失敗したら通知カードをもとに戻して理由をエラーのトーストで出す。「閉じる」はその会話の通知カードだけを下げる。
  */
 export function contextShortStep(state: State, _store: Store, input: Input): Step | null {
   const set = (contextShorts: ContextShort[]): Step => ({ state: { ...state, contextShorts }, effects: [] });

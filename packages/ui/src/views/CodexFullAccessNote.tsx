@@ -6,8 +6,8 @@ import { usePresence } from './primitives/usePresence.ts';
 
 /**
  * Codex の権限をフルアクセスにしたときの注意（試作 prototype の A、赤い 1 行）。
- * 新しいセッションのダイアログの札の列の下に置く。入るときは高さを 0 から伸ばし（growIn）、選び直したら高さを畳んで外れる（collapseOut）。
- * 畳む間は読み上げから外す。起動のボタンは赤くしない（札の赤い縁と、この注意で伝える）。
+ * 新しいセッションのダイアログのチップの列の下に置く。入るときは高さを 0 から伸ばし（growIn）、選び直したら高さを畳んで外れる（collapseOut）。
+ * 畳む間は読み上げから外す。起動のボタンは赤くしない（チップの赤い縁と、この注意で伝える）。
  */
 export function CodexFullAccessNote(props: { open: boolean }) {
   const t = useT();

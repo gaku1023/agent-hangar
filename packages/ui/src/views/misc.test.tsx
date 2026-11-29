@@ -33,7 +33,7 @@ describe('一覧の絞り込みと欄', () => {
     fireEvent.keyDown(kw, { key: 'Enter' });
     expect(onAction).toHaveBeenCalledWith({ type: 'search.query', text: 'x y', filter: {} });
   });
-  it('絞り込みは、何で絞っているかを帯と札で見せる', () => {
+  it('絞り込みは、何で絞っているかを帯とラベルで見せる', () => {
     render(<ActionRoot onAction={() => {}}><List text="" filter={{ projectId: 'p1', live: 'ended' }} projects={[{ id: 'p1', name: 'alpha' }]} rows={[]} total={0} loading={false} mode="all" conditions={[]} /></ActionRoot>);
     openFilters();
     expect(screen.getByRole('button', { name: 'プロジェクト' })).toHaveTextContent('alpha');
@@ -116,7 +116,7 @@ describe('一覧の絞り込みと欄', () => {
     fireEvent.click(screen.getByRole('button', { name: '条件をクリア' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'search.clear' });
   });
-  // 上の欄が全文検索の本体である（D1）。トランスクリプトを探すことを札で言い、打った語は × で消せる。
+  // 上の欄が全文検索の本体である（D1）。トランスクリプトを探すことをラベルで言い、打った語は × で消せる。
   it('上の欄はトランスクリプトを探す欄で、語を × で消せる', () => {
     const onAction = vi.fn();
     const { container } = render(<ActionRoot onAction={onAction}><List text="索引" filter={{}} projects={[]} rows={[]} total={0} loading={false} mode="search" conditions={['『索引』']} /></ActionRoot>);
@@ -244,7 +244,7 @@ const USAGE: CloudUsageProps = {
 };
 
 describe('CloudUsage', () => {
-  it('札と棒と添え書きを描く', () => {
+  it('ラベルと棒と添え書きを描く', () => {
     render(<CloudUsage {...USAGE} />);
     const sec = screen.getByRole('region', { name: 'クラウドの使用量と料金' });
     expect(within(sec).getByText('$0.00')).toBeTruthy();

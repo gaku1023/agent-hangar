@@ -22,10 +22,10 @@ const radio = (name: RegExp) => screen.getByRole('radio', { name });
 const submit = () => screen.getByRole('button', { name: 'Paused にする' });
 
 describe('PauseDialog（B1）', () => {
-  it('札を押すか 1〜5 で戻る日を選び、理由を添えて Paused にする', () => {
+  it('チップを押すか 1〜5 で戻る日を選び、理由を添えて Paused にする', () => {
     const { onAction } = mount();
     expect(radio(/^明日/)).toHaveAttribute('aria-checked', 'true');
-    // 開いたときのフォーカスは選んである札にあるので、数字がそのまま効く。
+    // 開いたときのフォーカスは選んであるチップにあるので、数字がそのまま効く。
     expect(document.activeElement).toBe(radio(/^明日/));
     fireEvent.keyDown(document.activeElement!, { key: '4' });
     expect(radio(/^来週/)).toHaveAttribute('aria-checked', 'true');
@@ -35,7 +35,7 @@ describe('PauseDialog（B1）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-05', note: '本番の数字を見る' });
   });
   // Review Focus 5：欄で打った数字は欄の文字。変換中の Enter は変換の確定。
-  it('理由の欄で打った数字は札を切り替えず、変換中の Enter では送らない', () => {
+  it('理由の欄で打った数字はチップを切り替えず、変換中の Enter では送らない', () => {
     const { onAction } = mount();
     const input = screen.getByLabelText('理由');
     act(() => input.focus());
@@ -58,7 +58,7 @@ describe('PauseDialog（B1）', () => {
     fireEvent.click(submit());
     expect(onAction).toHaveBeenCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-20' });
   });
-  it('札に無い日で開いたら「日付を選択…」にその日を入れておく', () => {
+  it('チップに無い日で開いたら「日付を選択…」にその日を入れておく', () => {
     mount(props({ initialReturnOn: '2026-10-20' }));
     expect(radio(/^日付を選択/)).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('リマインダーの日付')).toHaveValue('2026-10-20');
@@ -86,8 +86,8 @@ describe('PauseDialog（B1）', () => {
     fireEvent.change(screen.getByLabelText('理由'), { target: { value: '😀'.repeat(201) } });
     expect(submit()).toBeDisabled();
   });
-  // 日付なし（2026-10-13）。札の並びの頭の枠だけの札で、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
-  it('「日付なし」は 0 でも選べ、時刻の欄を押せなくして、日と時刻を付けずに送る。ほかの札の打鍵は変わらない', () => {
+  // 日付なし（2026-10-13）。チップの並びの頭の枠だけのチップで、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
+  it('「日付なし」は 0 でも選べ、時刻の欄を押せなくして、日と時刻を付けずに送る。ほかのチップの打鍵は変わらない', () => {
     const { onAction } = mount(props({ initialReturnTime: '10:00' }));
     fireEvent.keyDown(document.activeElement!, { key: '1' });
     expect(radio(/^今日の夕方/)).toHaveAttribute('aria-checked', 'true');

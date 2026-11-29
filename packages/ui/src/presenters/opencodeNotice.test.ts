@@ -15,7 +15,7 @@ const storeOf = (status: OpencodeStatusDto | null, enabled = true): Store => ({
 });
 const found = (version: string | null, verified = false): OpencodeStatusDto => ({ found: true, version, verified });
 
-describe('未検証の版の札（C7、試作の N1）', () => {
+describe('未検証の版の通知カード（C7、試作の N1）', () => {
   it('範囲の外の版なら、見出し・題・本文・操作をそろえて出す', () => {
     expect(presentOpencodeVersionCard(initialState(), storeOf(found('2.3.0')))).toEqual({
       version: '2.3.0',

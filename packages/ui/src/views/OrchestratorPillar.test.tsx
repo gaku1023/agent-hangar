@@ -42,7 +42,7 @@ describe('統括の柱の開き閉じ', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: '統括' })).toBeNull());
     expect(screen.getByRole('button', { name: '統括を開く' })).toBeInTheDocument();
   });
-  it('閉じる丸の横に ⌘⇧J の札を置き、閉じた丸のホバーにも出す', () => {
+  it('閉じる丸の横に ⌘⇧J のラベルを置き、閉じた丸のホバーにも出す', () => {
     const { container } = mount(base());
     const kbd = container.querySelector('.orch-top kbd');
     expect(kbd?.textContent).toMatch(/⌘⇧J|Ctrl/);
@@ -228,7 +228,7 @@ describe('柱のメニュー（右上の丸）', () => {
 });
 
 describe('柱の上端の文脈の量の棒（案 A2）', () => {
-  it('量が分かれば上の帯の下端に棒を出し、幅は割合、札はトークン数', () => {
+  it('量が分かれば上の帯の下端に棒を出し、幅は割合、ラベルはトークン数', () => {
     const { container } = mount(base({ context: { ratio: 0.4, over: false, label: '文脈: 80k トークン' } }));
     const bar = container.querySelector('.orch-top .orch-context') as HTMLElement;
     expect(bar.getAttribute('aria-label')).toBe('文脈: 80k トークン');

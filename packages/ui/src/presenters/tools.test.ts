@@ -20,7 +20,7 @@ describe('presentTool の Windows のパス', () => {
   });
 });
 
-describe('presentTool の札の色', () => {
+describe('presentTool のラベルの色', () => {
   it('手の種類は live-explainer の規則に従い、失敗は種類より先に赤にする', () => {
     expect(presentTool(call('Read', { file_path: '/w/app/a.ts' }), ok(''), CWD, ja).step).toBe('read');
     expect(presentTool(call('Edit', { file_path: '/w/app/a.ts', old_string: 'a', new_string: 'b' }), ok(''), CWD, ja).step).toBe('write');
@@ -30,7 +30,7 @@ describe('presentTool の札の色', () => {
     expect(presentTool(call('TodoWrite', { todos: [] }), ok(''), CWD, ja).step).toBe('other');
     expect(presentTool(call('Bash', { command: 'npm test' }), ng('Exit code 1'), CWD, ja).step).toBe('fail');
   });
-  it('git の読むだけのサブコマンドは読む札、作り替えもある branch と worktree はその他の札', () => {
+  it('git の読むだけのサブコマンドは読むラベル、作り替えもある branch と worktree はその他のラベル', () => {
     expect(presentTool(call('Bash', { command: 'git status --short' }), ok(''), CWD, ja).step).toBe('read');
     expect(presentTool(call('Bash', { command: 'git branch -D old' }), ok(''), CWD, ja).step).toBe('other');
     expect(presentTool(call('Bash', { command: 'git worktree add ../w b' }), ok(''), CWD, ja).step).toBe('other');

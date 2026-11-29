@@ -138,7 +138,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   let opencodeParts: ReturnType<typeof bootOpencode> | null = null;
   const takeover = bootTakeover({ home, runs, sync, delivery, opencode: () => opencodeParts });
   // opencode（ベータ）の serve の管理。前の hangar が残した serve の掃除は、設定の入り切りに関わらずここで始まる。
-  // 範囲の外の版で serve を起こすたびに、画面へ知らせの種を配る（右下の札、同じ版では画面が一度だけ出す）。
+  // 範囲の外の版で serve を起こすたびに、画面へ知らせの種を配る（右下の通知カード、同じ版では画面が一度だけ出す）。
   // 動いている run の会話の serve は、前の hangar から引き継ぐ。Windows は serve を psmux の画面の中で起こすので、run と同じ画面の口を渡す。
   const opencode = bootOpencode(home, {
     onVersionNotice: (s) => delivery.hub.broadcast({ type: 'opencode.version', version: s.version, verdict: s.verdict }),
@@ -195,7 +195,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
     me: () => { void ghLogin().then((v) => { eventMe = v ?? ''; }, () => undefined); return eventMe; } });
   // 統括への出来事の送り込みと、許可待ちの通知の猶予（orchestrator/feed.ts）。猶予が明けたら、スマホの書き手を急がせる。
   let mobileForGrace: { publisher(): { nudge(): void } | null } | null = null;
-  // 問いが複数ある質問は、タブが進むと札の id が変わる。それを見て次の問いを出来事にする。
+  // 問いが複数ある質問は、タブが進むと確認の id が変わる。それを見て次の問いを出来事にする。
   const orchestratorFeed = bootOrchestratorFeed({ home, delivery, runs, onGraceEnd: () => { mobileForGrace?.publisher()?.nudge(); }, askId: (id) => peerChat.host.local.currentAsk(id)?.askId ?? null });
   const mobile = bootMobile({ home, delivery, runs, sync, opencode, codex: { options: codex.options }, chat: peerChat, trash: trash.trash, event: eventPuller, onPeer: (kind, id) => { peer.onBell(kind, id); }, noticeHold: (id) => orchestratorFeed.feed.held(id) });
   mobileForGrace = mobile;
@@ -219,7 +219,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
     launch: (s) => launchScheduled(scheduleTools, s), wait: (id) => waitScheduled(scheduleTools, id), me: ghLogin,
     notify: notifyEvent,
     // 閉じている間に届いた分は、利用者が選ぶまで動かさない。
-    // トーストは出さず、画面の右下の札（HeldEventsCard）が /api/events/held から同じ文を出す。
+    // トーストは出さず、画面の右下の通知カード（HeldEventsCard）が /api/events/held から同じ文を出す。
     onHeldForUser: (n) => { delivery.hub.broadcast({ type: 'events.held', n }); },
     onWoken: (id) => { delivery.hub.broadcast({ type: 'session.woken', id, at: Date.now() }); },
     onError: (e) => { console.error('[event] dispatch failed', e instanceof Error ? e.constructor.name : typeof e); },

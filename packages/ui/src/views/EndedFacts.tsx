@@ -13,13 +13,13 @@ type Open = 'files' | 'artifacts' | null;
 
 /**
  * 終わったセッションの、見出しの下の小さい 1 行（2026-10-16 の試作の H1）。
- * ステータスの札（見出しに状態の札があるときは出さない）と設定した日、終了（止めた知らせ、中断）、「要約のみ」などの印、ターン、トークンとコスト、
- * git の札、変更したファイルとアーティファクトの札、PR を並べる。
- * 変更したファイルとアーティファクトの札は、押すとこの 1 行の下へ一覧が開く（同時には 1 つ）。
+ * ステータス（見出しにステータスがあるときは出さない）と設定した日、終了（止めた知らせ、中断）、「要約のみ」などの印、ターン、トークンとコスト、
+ * git のバッジ、変更したファイルとアーティファクトのバッジ、PR を並べる。
+ * 変更したファイルとアーティファクトのバッジは、押すとこの 1 行の下へ一覧が開く（同時には 1 つ）。
  * 変更したファイルの一覧の下に、差分のダイアログの入口を置く。
- * 要約は右の欄の要約の札（SummaryCard）にあり、ここには置かない。
+ * 要約は右の欄の要約のカード（SummaryCard）にあり、ここには置かない。
  */
-export function EndedFacts(props: LeadCardProps & { sessionId: string; /** git の札（読むだけ）。 */ git?: SessionGitView | null; /** 状態を見出しの札（4A）が出しているか。出していれば、ここには状態の札を置かず、設定した日だけを残す。 */ statusInHeading?: boolean }) {
+export function EndedFacts(props: LeadCardProps & { sessionId: string; /** git のバッジ（読むだけ）。 */ git?: SessionGitView | null; /** 状態を見出しのステータス（4A）が出しているか。出していれば、ここにはステータスを置かず、設定した日だけを残す。 */ statusInHeading?: boolean }) {
   const t = useT();
   const editorLabels = useEditorLabels();
   const emit = useEmit();

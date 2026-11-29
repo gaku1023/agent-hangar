@@ -13,7 +13,7 @@ export function sessionDotOf(s: SessionDto): SessionDot {
 }
 
 /**
- * 本文の会話のリンクの札（右下の知らせの 1 行目と同じ、状態の丸と題）。
+ * 本文の会話のリンクのチップ（右下の知らせの 1 行目と同じ、状態の丸と題）。
  * project と device は、見ている会話と違うときだけ入る（同じなら null）。見ているのが会話でないとき（viewingId が null）は、プロジェクトは常に、PC は別の PC のときだけ入る。
  * この PC で分からない会話は null で、本文は元のリンクのままにする。
  */

@@ -160,7 +160,7 @@ export const actionTable = {
   'schedule.run': (i) => call((api) => api.runSchedule(i.id)),
   // イベント（#563）。
   // 読み直しの失敗は、間隔で何度も来るので黙って前の一覧を残す。
-  // 読み直しで一覧が変わっていなければ、Store も rev も動かさない（15 秒ごとの読み直しで repo の札が取り直さないように）。
+  // 読み直しで一覧が変わっていなければ、Store も rev も動かさない（15 秒ごとの読み直しで repo のラベルが取り直さないように）。
   'events.load': () => call(eventSnapshot, {
     apply: (store, snap) => {
       const e = store.eventTrigger;
@@ -179,7 +179,7 @@ export const actionTable = {
       failed: (store, e) => withEventTrigger(store, (cur) => ({ form: { ...cur.form, busy: false, error: { kind: 'text', text: errText(e) } } })),
     },
   ),
-  // 閉じている間に溜まったイベントの札（#563）。
+  // 閉じている間に溜まったイベントの通知カード（#563）。
   // イベントを使えない PC では読まない。
   // 読み直しの失敗は黙って前の山を残す。
   'heldEvents.load': (_i, store) => (eventsAvailable(store.sync) ? call(heldSnapshot, {
@@ -187,7 +187,7 @@ export const actionTable = {
     failed: (cur) => cur,
   }) : null),
   // 選びを送る。
-  // 送れなかったときは、ふつうどおりエラーのトーストにして札は残す（サーバは 409 で選びを断ることがある）。
+  // 送れなかったときは、ふつうどおりエラーのトーストにして通知カードは残す（サーバは 409 で選びを断ることがある）。
   // 送れたら山を読み直す。
   // 読み直しだけが失敗しても送った分は済んでいるので、選んだ結び付けの分を手元の山から外す。
   'heldEvents.run': (i) => call(
@@ -276,13 +276,13 @@ export const actionTable = {
     });
   },
   // 新しいセッションで opencode を選んだときのモードとモデル。後から頼んだ場所があれば、古い場所の答えは捨てる。
-  // 同じ場所を読み直す間と失敗したときは、前の答えを残す。読めなくてもトーストにせず、ダイアログが札の下で言う。
+  // 同じ場所を読み直す間と失敗したときは、前の答えを残す。読めなくてもトーストにせず、ダイアログがチップの下で言う。
   'opencode.options': (i) => call((api) => (i.refresh ? api.opencodeOptions(i.dir, true) : api.opencodeOptions(i.dir)), {
     before: (store) => ({ ...store, opencodeOptions: { dir: i.dir, status: 'loading', data: store.opencodeOptions?.dir === i.dir ? store.opencodeOptions.data : null } }),
     apply: (store, data) => (store.opencodeOptions?.dir === i.dir ? { ...store, opencodeOptions: { dir: i.dir, status: 'ready', data } } : store),
     failed: (store) => (store.opencodeOptions?.dir === i.dir ? { ...store, opencodeOptions: { ...store.opencodeOptions, status: 'failed' } } : store),
   }),
-  // 新しいセッションで Codex を選んだときのモデルと推論の段階。読み直しの間と失敗したときは、前の答えを残す。読めなくてもトーストにせず、ダイアログが札の下で言う。
+  // 新しいセッションで Codex を選んだときのモデルと推論の段階。読み直しの間と失敗したときは、前の答えを残す。読めなくてもトーストにせず、ダイアログがチップの下で言う。
   'codex.options': (i) => call((api) => api.codexOptions(i.refresh), {
     before: (store) => ({ ...store, codexOptions: { status: 'loading', data: store.codexOptions?.data ?? null } }),
     apply: (store, data) => ({ ...store, codexOptions: { status: 'ready', data } }),

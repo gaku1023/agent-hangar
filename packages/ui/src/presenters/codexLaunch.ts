@@ -14,7 +14,7 @@ export function codexEffortsOf(data: CodexOptionsDto | null, model: string): Cod
 }
 
 /**
- * モデルの札の値。remembered は前回の値（利用者がいま選んだ値も同じ扱い）で、空はデフォルト。
+ * モデルのチップの値。remembered は前回の値（利用者がいま選んだ値も同じ扱い）で、空はデフォルト。
  * 一覧が届いていて、そこから前回のモデルが消えていたら、デフォルトに戻す。一覧がまだ無いときは、消えたかどうか分からないので前回のままにする。
  */
 export function codexModelChoice(remembered: string, data: CodexOptionsDto | null): string {
@@ -23,7 +23,7 @@ export function codexModelChoice(remembered: string, data: CodexOptionsDto | nul
 }
 
 /**
- * 推論の札の値。選んだ段階がそのモデルで選べればそのまま、選べなければ medium に戻す。
+ * 推論のチップの値。選んだ段階がそのモデルで選べればそのまま、選べなければ medium に戻す。
  * medium も選べないモデルは、そのモデルの既定の段階（それも無ければ先頭）にする。一覧が届く前は、選んだ値か medium のまま。
  */
 export function codexEffortChoice(picked: string, data: CodexOptionsDto | null, model: string): string {

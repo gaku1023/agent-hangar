@@ -22,7 +22,7 @@ const mount = (p: NoticesProps = props(), onAction = vi.fn()) => {
 };
 
 describe('Bell：ヘッダーの注意', () => {
-  it('ボタンで、名前に未読の数を持ち、数の札は未読の数を出す。印は三角で、数は注意の色', () => {
+  it('ボタンで、名前に未読の数を持ち、数のバッジは未読の数を出す。印は三角で、数は注意の色', () => {
     const { bell } = mount();
     expect(bell.tagName).toBe('BUTTON');
     expect(bell).toHaveAttribute('type', 'button');
@@ -32,7 +32,7 @@ describe('Bell：ヘッダーの注意', () => {
     expect(bell).toHaveAttribute('data-tone', 'warn');
     expect(bell.querySelector('.icon')).toHaveAttribute('data-icon', 'warning');
   });
-  it('未読が 0 なら数の札を出さない', () => {
+  it('未読が 0 なら数のバッジを出さない', () => {
     const { bell } = mount(props({ unread: 0, label: '通知' }));
     expect(bell.querySelector('.bell-n')).toBeNull();
   });

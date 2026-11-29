@@ -9,7 +9,7 @@ import { presentToasts } from './toasts.ts';
 const storeOf = (status: CodexStatusDto | null, enabled = true): Store => ({ ...initialStore(), settings: { ...(initialStore().settings ?? {}), codexEnabled: enabled } as SettingsDto, codexStatus: status });
 const found = (version: string | null, verified = false): CodexStatusDto => ({ found: true, version, verified, loggedIn: true });
 
-describe('未検証の Codex の版の札（C4、opencode の C7 と同じ決まり）', () => {
+describe('未検証の Codex の版の通知カード（C4、opencode の C7 と同じ決まり）', () => {
   it('範囲の外の版なら、見出し・題・本文・操作をそろえて出す', () => {
     expect(presentCodexVersionCard(initialState(), storeOf(found('0.170.0')))).toEqual({
       version: '0.170.0', head: '未検証のバージョン', who: 'codex 0.170.0', title: 'codex 0.170.0 は未検証のバージョンです',

@@ -498,7 +498,7 @@ describe('MCP tools', () => {
     });
     const parentOf = (id: string) => (db.prepare('select parent_id from session_spawns where session_id = ?').get(id) as { parent_id: string } | undefined)?.parent_id ?? null;
 
-    it('opencode の起動には準備の鍵（prepKey）を添える。画面の札が準備の進みを拾えるようにするため', async () => {
+    it('opencode の起動には準備の鍵（prepKey）を添える。画面が準備の進みを拾えるようにするため', async () => {
       const r = call('create_session', { project_id: 'p1', agent: 'opencode' });
       finish!();
       await r;

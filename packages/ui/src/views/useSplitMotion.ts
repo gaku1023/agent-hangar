@@ -89,7 +89,7 @@ function split(pre: Snap, next: Frame, root: ParentNode): void {
     const el = paneEl(root, id);
     if (!el) continue;
     if (el.dataset.session === origin && origin) {
-      // 元のセッションのペイン。見出しが高さ 0 から伸び、部品が上からずれて出て、名前の札が降りてくる。
+      // 元のセッションのペイン。見出しが高さ 0 から伸び、部品が上からずれて出て、名前のラベルが降りてくる。
       const head = el.querySelector<HTMLElement>('.pane-head');
       if (head) {
         anims.push(growIn(head));
@@ -108,7 +108,7 @@ function split(pre: Snap, next: Frame, root: ParentNode): void {
 /** 分割 → 1 つ。 */
 function unsplit(pre: Snap, next: Frame, root: ParentNode): void {
   const screen = root.querySelector<HTMLElement>('.session-screen:not([data-variant])');
-  // 薄れるのは閉じるペインだけ。残るペインは、描き直された大きな見出しへ名前の札だけを飛ばす。
+  // 薄れるのは閉じるペインだけ。残るペインは、描き直された大きな見出しへ名前のラベルだけを飛ばす。
   // 残るペインは、操作中のセッション（画面の id）ではなく、木に残った葉で決める。
   const survivor = pre.panes.get(next.leafIds[0] ?? '') ?? [...pre.panes.values()].find((p) => p.session === next.single);
   // 閉じるペインは 1 つの画面の下に敷き、画面が残ったペインの場所から広がって覆う。

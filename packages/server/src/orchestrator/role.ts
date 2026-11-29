@@ -13,7 +13,7 @@ export function orchestratorCwd(home: string): string {
 /**
  * 統括自身が手を動かせなくする、run の settings の permissions。
  * 統括はほかの会話の文（インジェクションされうる）を読むので、読んだ文に動かされても、自分ではファイルにも shell にも触れないようにする。
- * allow は hangar の MCP の道具の全部で、許可の札を出さずに呼べる（出ると統括が自分の札で止まり、誰も答えられない）。
+ * allow は hangar の MCP の道具の全部で、許可の確認を出さずに呼べる（出ると統括が自分の確認で止まり、誰も答えられない）。
  */
 export const ORCHESTRATOR_PERMISSIONS: { allow: readonly string[]; deny: readonly string[] } = {
   allow: ['mcp__hangar'],

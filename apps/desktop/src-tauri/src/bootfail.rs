@@ -1,14 +1,14 @@
-//! 起動の失敗を、頁に出す札の種類と数に直す。
+//! 起動の失敗を、頁に出すカードの種類と数に直す。
 //! サーバが書いた `boot-error.json`（packages/server/src/boot/bootError.ts）を読み、殻が自分で決める失敗
 //! （互換の版が合わない別のサーバ、合う Node が無い 3 つ、殻のそれ以外の失敗）と合わせて、9 種類のどれかにする。
-//! 殻は札の文を書かない。札の文は読み込みの頁の表（loading/boot-fail.js）が種類と数から作る。
+//! 殻はカードの文を書かない。カードの文は読み込みの頁の表（loading/boot-fail.js）が種類と数から作る。
 //! 殻が書くのは詳細（`detail`）だけで、殻が自分で書く詳細は頁の言語で作る（bootmsg.rs）。
 
 use serde_json::{Map, Value};
 use std::path::Path;
 use std::time::SystemTime;
 
-/// 札を出せる失敗の種類。loading/boot-fail.js の FAIL_KINDS と同じ並びにする（config.test.ts が突き合わせる）。
+/// カードを出せる失敗の種類。loading/boot-fail.js の FAIL_KINDS と同じ並びにする（config.test.ts が突き合わせる）。
 pub const KINDS: &[&str] = &[
     "server-exited",
     "port-in-use",
@@ -590,7 +590,7 @@ fn windows_current_version(name: &str) -> Option<String> {
     )
 }
 
-/// 今の OS の名前と版（「macOS 15.1」など）。失敗の札の下端に出す。
+/// 今の OS の名前と版（「macOS 15.1」など）。失敗のカードの下端に出す。
 pub fn os_label() -> String {
     if cfg!(target_os = "macos") {
         let version = std::process::Command::new("/usr/bin/sw_vers")
@@ -1172,7 +1172,7 @@ mod tests {
         assert!(!asked.get());
     }
 
-    // 英語の OS で入れたばかりの状態。殻が最初に動けば、OS の表示言語を settings.json に書き、札もサーバも UI も英語で始まる。
+    // 英語の OS で入れたばかりの状態。殻が最初に動けば、OS の表示言語を settings.json に書き、カードもサーバも UI も英語で始まる。
     #[test]
     fn a_fresh_home_on_an_english_os_gets_en_written_to_settings_json() {
         let dir = tempfile::tempdir().unwrap();

@@ -1,5 +1,5 @@
-// new-session：ヘッダの「新しいセッション」→ プロジェクトを選ぶ → エージェントの札を見せて選ぶ → 初期プロンプトで / と @ の候補 → 起動 → 端末が流れ出す。
-// Codex と opencode の札は設定の「連携」を有効にしたときだけ出る。偽物（agents.fakes.ts）を置いて有効にし、撮り終えたら無効に戻す。
+// new-session：ヘッダの「新しいセッション」→ プロジェクトを選ぶ → エージェントのチップを見せて選ぶ → 初期プロンプトで / と @ の候補 → 起動 → 端末が流れ出す。
+// Codex と opencode のチップは設定の「連携」を有効にしたときだけ出る。偽物（agents.fakes.ts）を置いて有効にし、撮り終えたら無効に戻す。
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Scene } from '../kit.ts';
@@ -57,7 +57,7 @@ const scene: Scene = {
       await page.locator('[role="option"]').filter({ hasText: PROJECT }).first().click();
       await c.sleep(800);
 
-      // エージェントの札。3 つ並ぶところを見せて、Claude Code を選ぶ。
+      // エージェントのチップ。3 つ並ぶところを見せて、Claude Code を選ぶ。
       await dialog.getByText('Claude Code').first().click();
       await c.sleep(900);
       await page.locator('[role="option"]').filter({ hasText: 'Codex' }).first().hover();

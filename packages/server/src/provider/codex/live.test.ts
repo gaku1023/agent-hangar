@@ -58,7 +58,7 @@ const status = (type: string, activeFlags?: string[]) => ({ threadId: T, status:
 
 describe('承認の要求の写し', () => {
   const req = (method: string, params: object): CodexServerRequest => ({ id: 7, method, params: { threadId: T, turnId: 'u', itemId: 'i1', ...params } });
-  it('命令は Bash、ファイルの変更は Edit、権限は Permissions の許可の札にする', () => {
+  it('命令は Bash、ファイルの変更は Edit、権限は Permissions の許可の確認にする', () => {
     expect(codexPendingOf(req('item/commandExecution/requestApproval', { command: 'rm x', reason: 'why' }))).toMatchObject({ key: '7', kind: 'permission', ask: { tool: 'Bash', input: 'rm x', description: 'why' } });
     expect(codexPendingOf(req('item/fileChange/requestApproval', { grantRoot: '/w', reason: null }))).toMatchObject({ kind: 'permission', ask: { tool: 'Edit', input: '/w', description: null } });
     expect(codexPendingOf(req('item/fileChange/requestApproval', { reason: null }), () => ['/w/a.ts', '/w/b.ts'])).toMatchObject({ ask: { tool: 'Edit', input: '/w/a.ts\n/w/b.ts' } });

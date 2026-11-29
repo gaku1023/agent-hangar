@@ -81,7 +81,7 @@ struct Ui {
     last_progress: Option<health::Boot>,
     /// 読み込みが終わった合図（`BOOT_FINISH_JS`）を打ったか。
     finishing: bool,
-    /// 起動に失敗した後に殻が見つけた、新しい版。起動画面の札に出す。やり直しても消さない（新しい版があることは変わらない）。
+    /// 起動に失敗した後に殻が見つけた、新しい版。起動画面のカードに出す。やり直しても消さない（新しい版があることは変わらない）。
     update: Option<String>,
     /// 起動に失敗した後に、殻が自分で更新を確かめ始めたか（`card_shown`）。確かめるのはアプリが動いている間に 1 度だけで、やり直しても戻さない。
     update_checked: bool,
@@ -104,8 +104,8 @@ impl Ui {
         })
     }
 
-    /// 起動画面が失敗の札を描いた（`boot_card_shown`）。殻が今、更新を確かめ始めてよければ真を返す。
-    /// 札を出す前には確かめない。札の最初の描画と、目録の取得や証明書の検証を重ねないためである。
+    /// 起動画面が失敗のカードを描いた（`boot_card_shown`）。殻が今、更新を確かめ始めてよければ真を返す。
+    /// カードを出す前には確かめない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
     /// 確かめるのは 1 度だけで、やり直して読み込み直した頁が知らせても重ねない。サーバの頁へ移った後も確かめない（UI が自分で確かめる）。
     fn card_shown(&mut self) -> bool {
         if self.ready || self.failure.is_none() || self.update_checked {
@@ -301,7 +301,7 @@ fn wait_ready_with(
 /// サーバは索引づけより先に待ち受けを始めるので、`/health` が返った時点ではまだ済んでいないことがある。
 /// 済む前に移ると、UI は索引づけの間 API の応答を待たされる（100 件溜まっていたとき最大 1.4 秒、2026-09-30 の実測）。
 /// ふだんは 0.2 秒で済むので、起動はほとんど長くならない。
-/// 待つ間に子が終わったか、応答が途切れたまま戻らなければ、落ちたサーバへ移らず失敗の札を出す。
+/// 待つ間に子が終わったか、応答が途切れたまま戻らなければ、落ちたサーバへ移らず失敗のカードを出す。
 fn wait_for_ready(
     app: &AppHandle,
     addr: SocketAddr,
@@ -430,7 +430,7 @@ fn log_display(home: &std::path::Path) -> String {
 }
 
 /// 殻が書く失敗の詳細を、頁の言語で文にする。
-/// 言語は失敗の札と同じく、置き場の設定ファイルか OS から決める（`bootfail::page_language`）。
+/// 言語は失敗のカードと同じく、置き場の設定ファイルか OS から決める（`bootfail::page_language`）。
 fn say(home: &std::path::Path, m: bootmsg::Msg) -> String {
     m.text(bootfail::page_language(home))
 }
@@ -441,8 +441,8 @@ fn eval_main(app: &AppHandle, js: &str) {
     }
 }
 
-/// 失敗の札の材料のうち、失敗の種類によらないもの。頁の言語、アプリの版、OS、置き場の名前である。
-/// 置き場の名前は、利用者のホームを `~` に縮めて渡す（札の文に、ユーザー名の入ったパスを出さない）。
+/// 失敗のカードの材料のうち、失敗の種類によらないもの。頁の言語、アプリの版、OS、置き場の名前である。
+/// 置き場の名前は、利用者のホームを `~` に縮めて渡す（カードの文に、ユーザー名の入ったパスを出さない）。
 fn boot_env(app: &AppHandle, home: &std::path::Path) -> bootfail::Env {
     bootfail::Env {
         lang: bootfail::page_language(home),
@@ -489,17 +489,17 @@ fn boot_update_js(version: &str) -> String {
     )
 }
 
-/// 起動に失敗したとき、殻が自分で更新を確かめ、新しい版があれば起動画面の札に出す。
+/// 起動に失敗したとき、殻が自分で更新を確かめ、新しい版があれば起動画面のカードに出す。
 /// 起動に失敗する版を入れた人は UI まで届かないので、UI の自動の確認では新しい版を受け取れない。
-/// 呼ぶのは、起動画面が札を描いたと知らせたとき（`boot_card_shown`）の 1 度だけである（`Ui::card_shown`）。
-/// 見つけた版は状態に置き（`Ui::update_found`）、その場の評価でも渡す。失敗はログに残すだけで、札には出さない。
+/// 呼ぶのは、起動画面がカードを描いたと知らせたとき（`boot_card_shown`）の 1 度だけである（`Ui::card_shown`）。
+/// 見つけた版は状態に置き（`Ui::update_found`）、その場の評価でも渡す。失敗はログに残すだけで、カードには出さない。
 fn check_update_after_failure(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let Ok(found) = find_update(&app).await else {
             return;
         };
-        // 前にインストールに失敗した版は、起動画面でも自動では勧め直さない（#617）。札の「更新を確認」からなら試せる。
+        // 前にインストールに失敗した版は、起動画面でも自動では勧め直さない（#617）。カードの「更新を確認」からなら試せる。
         let Some(version) = updater::boot_offer(&found).map(str::to_string) else {
             return;
         };
@@ -515,12 +515,12 @@ fn check_update_after_failure(app: &AppHandle) {
     });
 }
 
-/// 起動の失敗を札で出す。サーバへ移る前だけ意味を持つ。
+/// 起動の失敗をカードで出す。サーバへ移る前だけ意味を持つ。
 /// 失敗は状態に置き、起動画面が口を作り終えてから問い合わせたとき（`boot_state`）に渡す。
 /// 口が出来る前の評価は捨てられるからである（`Ui` の説明）。
 /// 口が出来た後の失敗のために、その場の評価も続ける。状態に置くのを先にするので、どちらかで必ず届く。
 /// 詳細に入場の鍵が混じっていたら、頁へ渡す前に伏せ、利用者のホームを `~` に縮める（`for_page`）。
-/// 更新はここでは確かめない。札を描いたと起動画面が知らせてから確かめる（`boot_card_shown`）。
+/// 更新はここでは確かめない。カードを描いたと起動画面が知らせてから確かめる（`boot_card_shown`）。
 fn fail(app: &AppHandle, failure: bootfail::BootFailure) {
     let home = paths::hangar_home();
     let token = server::read_token(&home);
@@ -574,7 +574,7 @@ fn page_loaded(app: &AppHandle, server_page: bool) {
     };
     // 信号の 3 点が窓の中に重なる殻であることの印。画面はこれを見て、信号の 3 点の分だけヘッダの左を空ける。
     // macOS でだけ付ける。Windows の窓は標準の枠で、信号は窓の中に無い。
-    // 読み込み画面にも付ける（失敗の札のロゴの位置）。札を出す合図より先に付くよう、流す文言より前に置く。
+    // 読み込み画面にも付ける（失敗のカードのロゴの位置）。カードを出す合図より先に付くよう、流す文言より前に置く。
     if cfg!(target_os = "macos") {
         eval_main(app, "document.documentElement.dataset.shell = 'desktop'");
         // 位相を読めるのはこの殻の中だけである。画面はこの印を見て、時間で当てずっぽうに決めるのをやめる。
@@ -641,7 +641,7 @@ fn accept_server_dir(
 }
 
 /// 同梱のサーバの置き場と、その manifest.json を読む。
-/// サーバを起こすとき（`bundled_node_and_dir`）と、起動の失敗の札の「node を選ぶ…」（`pick_node`）が使う。
+/// サーバを起こすとき（`bundled_node_and_dir`）と、起動の失敗のカードの「node を選ぶ…」（`pick_node`）が使う。
 fn bundled_dir_and_manifest(
     app: &AppHandle,
     hangar_home: &std::path::Path,
@@ -677,7 +677,7 @@ fn bundled_dir_and_manifest(
 /// 同梱のサーバの置き場と、それを走らせる Node を決める。
 /// サーバを起こすときと、設定の同期の命令（CLI の cli.mjs は同じ置き場にある）が使う。
 /// 合う Node が無いときは、見つからない、版が古い、アーキテクチャが違うを種類で分けて返し（`node::failure_kind`）、
-/// 頁が入れ方を主にした札を出す。
+/// 頁が入れ方を主にしたカードを出す。
 fn bundled_node_and_dir(
     app: &AppHandle,
     hangar_home: &std::path::Path,
@@ -720,7 +720,7 @@ fn start_server(
                 "refusing the server on 4177 (compat {theirs}, ours {})",
                 health::COMPAT_VERSION
             ));
-            // 札の文は頁の表が持つ（loading/boot-fail.js）。殻は版の数とポートだけを渡す。
+            // カードの文は頁の表が持つ（loading/boot-fail.js）。殻は版の数とポートだけを渡す。
             return Err(bootfail::BootFailure::compat_mismatch(
                 addr.port(),
                 theirs,
@@ -764,9 +764,9 @@ fn start_server(
 
 /// 子を起こしてから応えるまで待つ上限。
 /// 子が生きている間は待ち続ける。Windows では起動に 20 秒を超えることがあり、
-/// そこで失敗の札を出すと、やり直しが起動中の子を殺して振り出しに戻っていた。
+/// そこで失敗のカードを出すと、やり直しが起動中の子を殺して振り出しに戻っていた。
 /// 子が死んだときはこの上限を待たずに理由を返す（`wait_for_server`）。
-/// 上限は、生きたまま応えない子で札が永久に出ないのを避ける歯止めである。
+/// 上限は、生きたまま応えない子でカードが永久に出ないのを避ける歯止めである。
 const SERVER_START_WAIT: Duration = Duration::from_secs(180);
 
 /// やり直しのとき、前の子をどうするか。
@@ -865,7 +865,7 @@ fn server_died(app: &AppHandle, home: &std::path::Path) -> bootfail::BootFailure
 fn boot(app: AppHandle) {
     let hangar_home = paths::hangar_home();
     ensure_hangar_home(&hangar_home);
-    // 初めての起動なら、OS の表示言語を設定の language に書く。サーバ、UI、札、CLI がこの値を読む。
+    // 初めての起動なら、OS の表示言語を設定の language に書く。サーバ、UI、カード、CLI がこの値を読む。
     let lang = bootfail::ensure_language(&hangar_home);
     log(&format!("language {lang}"));
     let addr: SocketAddr = ([127, 0, 0, 1], server::PORT).into();
@@ -897,7 +897,7 @@ fn boot(app: AppHandle) {
     };
 
     // 読み込みが終わった合図を打たせ、光が満ち切るまで待ってから移る。起動画面は周のどこからでも合図に入れる。
-    // load の合図がまだ来ていなければ、描いている札も無いので、合図も待ちもしない。
+    // load の合図がまだ来ていなければ、描いているカードも無いので、合図も待ちもしない。
     // 合図を打ったことは状態にも置く。口が出来る前に打った合図は、起動画面が問い合わせて引き取る。
     let drawing = {
         let state = app.state::<AppState>();
@@ -969,12 +969,12 @@ fn spawn_boot(app: AppHandle) -> bool {
 fn boot_state(app: AppHandle) -> serde_json::Value {
     let state = app.state::<AppState>();
     let mut now = state.ui.lock().unwrap().boot_state();
-    // 待っている間の文（読み込み中、ようこそ）の言語。失敗の札と同じ決め方で、起動の頭で書いた設定を読む。
+    // 待っている間の文（読み込み中、ようこそ）の言語。失敗のカードと同じ決め方で、起動の頭で書いた設定を読む。
     now["lang"] = bootfail::page_language(&paths::hangar_home()).into();
     bootprobe::mark(now, state.boot_probe.is_some())
 }
 
-/// 起動画面が失敗の札を描いた知らせ。描いたコマの後で、頁（loading/boot.js）が 1 度だけ呼ぶ。
+/// 起動画面が失敗のカードを描いた知らせ。描いたコマの後で、頁（loading/boot.js）が 1 度だけ呼ぶ。
 /// 殻はこれを受けてから、1 度だけ更新を確かめる（`Ui::card_shown`、`check_update_after_failure`）。答えは待たせない。
 /// 引数は受け取らない。
 #[tauri::command]
@@ -986,7 +986,7 @@ fn boot_card_shown(app: AppHandle) {
 }
 
 /// 試験のための書き出し（`bootprobe`）。起動画面が描いた様子を、`HANGAR_BOOT_PROBE` のファイルへ書く。
-/// CI が、Node の無い機械で読み込み画面が失敗の札に切り替わったことを、これで確かめる。
+/// CI が、Node の無い機械で読み込み画面が失敗のカードに切り替わったことを、これで確かめる。
 /// 殻がその変数を持たずに起きたときは何もしない。
 #[tauri::command]
 fn boot_probe(app: AppHandle, drawn: serde_json::Value) -> Result<(), String> {
@@ -1037,7 +1037,7 @@ async fn pick_folder(app: AppHandle, default_path: Option<String>) -> Option<Str
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-/// 起動の失敗の札（Node の札）の「node を選ぶ…」。ファイルの選択を開き、選んだ Node を確かめる。
+/// 起動の失敗のカード（Node のカード）の「node を選ぶ…」。ファイルの選択を開き、選んだ Node を確かめる。
 /// 確かめる条件は、殻が Node を探すときと、設定の画面の「Node のパス」と同じ（Node-API が manifest.json の nodeApi 以上で、アーキテクチャが同じ）。
 /// 合えば `<HANGAR_HOME>/settings.json` の `nodePath` に書く。頁はその答えを見て起動をやり直す。
 /// 答えは `node::pick_answer` の形で、取り消したら `{"result":"cancel"}`、書けなければ `{"result":"saveFailed","error":…}` を返す。
@@ -1057,7 +1057,7 @@ async fn pick_node(app: AppHandle) -> serde_json::Value {
     }
     if cfg!(windows) {
         builder = builder.add_filter("node.exe", &["exe"]);
-        // 札の手順は %LOCALAPPDATA%\Programs に展開するよう勧めるので、そこから開く。
+        // カードの手順は %LOCALAPPDATA%\Programs に展開するよう勧めるので、そこから開く。
         if let Some(dir) = std::env::var_os("LOCALAPPDATA")
             .map(|d| std::path::PathBuf::from(d).join("Programs"))
             .filter(|d| d.is_dir())
@@ -1129,7 +1129,7 @@ fn config_runtime(
     app: &AppHandle,
 ) -> Result<(std::path::PathBuf, std::path::PathBuf, std::path::PathBuf), String> {
     let home = paths::hangar_home();
-    // 設定の同期は札を出さないので、詳細の文だけを使う。
+    // 設定の同期はカードを出さないので、詳細の文だけを使う。
     let (node, dir) = bundled_node_and_dir(app, &home).map_err(|f| f.detail)?;
     Ok((node, dir, home))
 }
@@ -2596,7 +2596,7 @@ mod tests {
             ui.boot_state()["update"],
             serde_json::json!({ "version": "0.2.1" })
         );
-        // やり直しても、新しい版があることは変わらない。読み込み直した頁の札にも出す。
+        // やり直しても、新しい版があることは変わらない。読み込み直した頁のカードにも出す。
         assert!(ui.retry());
         assert_eq!(
             ui.boot_state()["update"],
@@ -2605,8 +2605,8 @@ mod tests {
     }
 
     // サーバの頁へ移った後に見つかった版は、起動画面へ渡さない（UI が自分で知らせる）。
-    // 起動に失敗しても、殻はその場では更新を確かめない。札の最初の描画と、目録の取得や証明書の検証を重ねないためである。
-    // 起動画面が札を描いたと知らせてから（boot_card_shown）、1 度だけ確かめる。やり直して読み込み直した頁が知らせても、重ねない。
+    // 起動に失敗しても、殻はその場では更新を確かめない。カードの最初の描画と、目録の取得や証明書の検証を重ねないためである。
+    // 起動画面がカードを描いたと知らせてから（boot_card_shown）、1 度だけ確かめる。やり直して読み込み直した頁が知らせても、重ねない。
     #[test]
     fn the_update_check_waits_for_the_card_and_runs_once() {
         let mut ui = Ui::default();
@@ -2622,7 +2622,7 @@ mod tests {
         assert!(!ui.card_shown());
     }
 
-    // サーバの頁へ移った後は、札を描いた知らせが来ても確かめない（UI が自分で確かめる）。
+    // サーバの頁へ移った後は、カードを描いた知らせが来ても確かめない（UI が自分で確かめる）。
     #[test]
     fn the_card_signal_after_the_server_page_does_not_check() {
         let mut ui = Ui {

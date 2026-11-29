@@ -80,7 +80,7 @@ describe('適用内容の確認（b1）', () => {
     expect(r.native).toBe(true);
     expect(items.filter(appliesNow).length).toBe(3);
   });
-  it('承認が必要な行に札を付ける。競合の行には承認の札を付けない', () => {
+  it('承認が必要な行にラベルを付ける。競合の行には承認のラベルを付けない', () => {
     const r = presentConfigDialog(open('review'), storeOf(dto(), { inbox: { items: [...items, inb('file:skills/c/SKILL.md', 'skills', 'skills/c/SKILL.md', 'conflict', { needsApproval: true })], approval: 'each' } }));
     if (r?.part !== 'review') throw new Error('part');
     const row = (id: string) => r.groups.flatMap((g) => g.rows).find((x) => x.id === id)!;
@@ -120,7 +120,7 @@ describe('承認の表（c2）', () => {
   });
 });
 
-describe('競合の札（d1）', () => {
+describe('競合のカード（d1）', () => {
   const c: ConfigConflictDto = { id: 'file:CLAUDE.md', kind: 'claude-md', label: 'CLAUDE.md', marks: [], local: { deviceName: 'MacBook', at: NOW - 3_600_000, size: 40 }, remote: { deviceName: 'Studio', at: NOW, size: 83 }, diff: [{ kind: 'ctx', text: 'a' }, { kind: 'del', text: 'b' }, { kind: 'add', text: 'c' }] };
   it('差分をそのまま持ち、双方の時刻と相手の名前を言う', () => {
     const r = presentConfigDialog(open('conflicts'), storeOf(dto(), { conflicts: [c] }));
@@ -160,7 +160,7 @@ describe('設定の節の常設の行', () => {
     const other: Partial<ConfigDetail> = { backups: { generations: [{ name: '20261010-110000', at: NOW, files: 1, target: 'codex' }] } };
     expect(presentConfigSection(storeOf(dto({ backups: 1 }), other), NOW).backups.rows[0]).toMatchObject({ name: '20261010-110000', target: 'codex', command: 'hangar config restore --target codex 20261010-110000' });
   });
-  it('「それでも送信」を押した項目は、送ると札で言い、もう押させない', () => {
+  it('「それでも送信」を押した項目は、送るとラベルで言い、もう押させない', () => {
     const p = presentConfigSection(storeOf(dto({ unsent: 1 }), { unsent: { items: [{ id: 'u', kind: 'secret', itemId: 'i', label: 'x', reason: 'secret:ghp_', allowed: true }] } }), NOW);
     expect(p.unsent.rows[0]).toMatchObject({ sendId: null, tag: { text: '送信します' } });
   });

@@ -5,7 +5,7 @@ import type { SessionMenuProps } from '../presenters/sessionMenu.ts';
 import type { SideLiveGroup, SideLiveProps, SideLiveRow } from '../presenters/shell.ts';
 import { Sidebar } from './Sidebar.tsx';
 
-// 別の PC で動く子（案 3A）。親の下に入れ子になり、PC 名の札を持つ。結び付きが終わったら、列の線を破線にして灰色にする。
+// 別の PC で動く子（案 3A）。親の下に入れ子になり、PC 名のラベルを持つ。結び付きが終わったら、列の線を破線にして灰色にする。
 
 const menuOf = (id: string): SessionMenuProps => ({ id, name: `name-${id}`, status: null, resumeHere: null, stop: null, moveBlocked: null });
 const row = (id: string, over: Partial<SideLiveRow> = {}): SideLiveRow => ({ id, name: `name-${id}`, live: 'busy', aside: false, reason: null, waited: null, current: false, menu: menuOf(id), ...over });
@@ -17,7 +17,7 @@ const mount = (rows: SideLiveRow[]) => render(<ActionRoot onAction={vi.fn()}><Si
 const dot = { live: 'busy' as const, aside: false, reason: null };
 
 describe('別の PC の子の行', () => {
-  it('PC 名の札を持つ。同じ PC の子は持たない', () => {
+  it('PC 名のラベルを持つ。同じ PC の子は持たない', () => {
     mount([row('p', { nest: { open: true, dots: [dot, dot] } }), row('c', { depth: 1, peer: { name: 'Mac', ended: false } }), row('l', { depth: 1 })]);
     expect(document.querySelector('[data-id="c"] .pc-pill')?.textContent).toBe('Mac');
     expect(document.querySelector('[data-id="l"] .pc-pill')).toBeNull();
@@ -35,7 +35,7 @@ describe('別の PC の子の行', () => {
 });
 
 describe('ほかの PC で動く会話の行（ロック）', () => {
-  it('札を持ち、title は PC の文言。黙った PC は stale と ended の印で、輪の点と薄い札になる', () => {
+  it('ラベルを持ち、title は PC の文言。黙った PC は stale と ended の印で、輪の点と薄いラベルになる', () => {
     mount([row('a', { live: 'idle', peer: { name: 'Office', ended: false }, lockTitle: 'Office で実行中' }), row('b', { live: 'idle', peer: { name: 'Home', ended: true }, stale: true, lockTitle: 'Home から応答がありません' })]);
     expect(document.querySelector('[data-id="a"]')).toHaveAttribute('title', 'Office で実行中');
     expect(document.querySelector('[data-id="a"]')).not.toHaveAttribute('data-stale');

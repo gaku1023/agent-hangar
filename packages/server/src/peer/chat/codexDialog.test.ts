@@ -84,7 +84,7 @@ describe('readCodexDialog（Codex 0.171.0 の実物）', () => {
     expect(readCodexDialog(CODEX_RUI_LAST)).toMatchObject({ kind: 'question', index: 2, total: 2, last: true });
   });
 
-  it('札の無い画面（閉じた後）は null。Plan の Implement this plan? も札として読まない', () => {
+  it('確認の無い画面（閉じた後）は null。Plan の Implement this plan? も確認として読まない', () => {
     for (const s of [CODEX_EXEC_CLOSED, CODEX_EXEC_ESC_CLOSED, CODEX_PATCH_CLOSED, CODEX_RUI_CLOSED, '', 'hello']) expect(readCodexDialog(s)).toBeNull();
   });
 });
@@ -114,7 +114,7 @@ describe('codexScreenKeys（命令の承認）', () => {
     expect(codexScreenKeys(CODEX_EXEC_ASK, execAsk('echo   hi >  a.txt'), perm('once'))).toEqual(['y']);
   });
 
-  it('札の無い画面と、種類の違う ask では null', () => {
+  it('確認の無い画面と、種類の違う ask では null', () => {
     expect(codexScreenKeys(CODEX_EXEC_CLOSED, execAsk('echo hi > a.txt'), perm('once'))).toBeNull();
     expect(codexScreenKeys(CODEX_EXEC_ASK, patchAsk('/work'), perm('once'))).toBeNull();
     expect(codexScreenKeys(CODEX_EXEC_ASK, questionAsk([question()]), answer('lang', 'English'))).toBeNull();
@@ -139,10 +139,10 @@ describe('codexScreenKeys（ファイルの変更の承認）', () => {
 });
 
 describe('codexScreenKeys（requestUserInput）', () => {
-  it('問いが 2 つの札は、1 問目でも最後の問いでも null（画面の道で答えない）', () => {
+  it('問いが 2 つの確認は、1 問目でも最後の問いでも null（画面の道で答えない）', () => {
     const ask = questionAsk([question(), question({ id: 'name', text: 'Which file name should the plan use?' })]);
     expect(codexScreenKeys(CODEX_RUI_ASK, ask, answer('lang', 'English'))).toBeNull();
-    // 札の側が 1 問と言っていても、画面が Question 1/2 なら打たない。
+    // 確認の側が 1 問と言っていても、画面が Question 1/2 なら打たない。
     expect(codexScreenKeys(CODEX_RUI_ASK, questionAsk([question()]), answer('lang', 'English'))).toBeNull();
     expect(codexScreenKeys(CODEX_RUI_LAST, questionAsk([question()]), answer('lang', 'English'))).toBeNull();
   });

@@ -303,7 +303,7 @@ describe('matching', () => {
     await d.handle([ev(b.id, { event: 'issue_opened', number: 5, labels: ['docs', 'bug'] })]);
     await d.idle();
     expect(seen).toHaveLength(1);
-    // 札の大文字小文字は区別しない。
+    // ラベルの大文字小文字は区別しない。
     await d.handle([ev(b.id, { event: 'issue_opened', number: 6, labels: ['BUG'] })]);
     await d.idle();
     expect(seen).toHaveLength(2);

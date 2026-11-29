@@ -46,7 +46,7 @@ type PumpSink = { write(d: string): void; resize(cols: number, rows: number): vo
 
 /**
  * pty の出力を WS に流す部分（束ね、流量、ack）と、画面からの入力・大きさ・ack の受け取り。tmux のタブと SSH のシェルタブで共有する。
- * push で出力を渡し、flush で貯めを出し切り、drop で捨てる。data、resize、ack 以外の札は other に回す。
+ * push で出力を渡し、flush で貯めを出し切り、drop で捨てる。data、resize、ack 以外のメッセージは other に回す。
  */
 export function pumpPty(ws: WebSocket, sink: PumpSink, coalesce: { windowMs: number; maxBytes: number }, other: (m: ClientMsg) => void): { push(d: string): void; flush(): void; drop(): void } {
   const { windowMs, maxBytes } = coalesce;
@@ -163,7 +163,7 @@ export class PtyRelay {
     }
     this.clients.set(ws, p);
     this.names.set(ws, tmuxName);
-    const pump = pumpPty(ws, p, this.coalesce(), () => { /* ほかの札は受けない */ });
+    const pump = pumpPty(ws, p, this.coalesce(), () => { /* ほかのメッセージは受けない */ });
     this.flushers.set(ws, pump.flush);
     p.onData((d) => { pump.push(d); });
     p.onExit(() => {
@@ -181,7 +181,7 @@ export class PtyRelay {
 
   /**
    * SSH のシェルタブ（remote/service.ts）。WS 1 本につき link を 1 本起こし、出力は tmux のタブと同じ束ねと流量で送る。
-   * 様子は {t:'remote'} の札で送り、{t:'retry'} を link に渡す。WS が閉じたら link を detach し、相手のセッションは残す。
+   * 様子は {t:'remote'} のメッセージで送り、{t:'retry'} を link に渡す。WS が閉じたら link を detach し、相手のセッションは残す。
    * link は流れを止められない（pause を持たない）ので、ack は数えるだけになる。
    */
   private serveRemote(ws: WebSocket, connector: RemoteShellConnector): void {

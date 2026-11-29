@@ -102,7 +102,7 @@ describe('IndexerService の contextSizeOf', () => {
     } finally { off(); }
   });
 
-  // TUI の /models の後の送信で、serve は本文に model-switched を入れて session.model.selected を流す（2.1.4 で確かめた）。返答を待たずに札を切り替える。
+  // TUI の /models の後の送信で、serve は本文に model-switched を入れて session.model.selected を流す（2.1.4 で確かめた）。返答を待たずにカードを切り替える。
   it('流れの session.model.selected で読み直し、返答の前に今の値のモデルを切り替えて sessions を名指しする', async () => {
     const seen: RowChange[] = [];
     const off = onRowChange((c) => { if (c.db === db) seen.push(c); });

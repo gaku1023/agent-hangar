@@ -16,7 +16,7 @@ export function overlayReplaceable(o: Overlay): boolean {
 /**
  * 未解決のプロジェクトのダイアログを開く。利用者が押したときだけ呼ぶ（設計書 2.11.5）。
  * 開いているダイアログが差し替えてよいものでなければ、何もしない。同じプロジェクトのものが開いていても何もしない。
- * 起動時と同期の直後には、サーバの project.unresolved の知らせでも開かない（ホームの帯の錠剤と、プロジェクトの一覧の札が、その入口になった）。
+ * 起動時と同期の直後には、サーバの project.unresolved の知らせでも開かない（ホームの帯の錠剤と、プロジェクトの一覧のカードが、その入口になった）。
  */
 function openResolve(state: State, id: string): Step {
   if (!overlayReplaceable(state.overlay)) return { state, effects: [] };

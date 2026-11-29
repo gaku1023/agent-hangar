@@ -10,7 +10,7 @@ import { errorText } from '../i18n/message.ts';
 export const BOOT_ERROR_FILE = 'boot-error.json';
 
 /**
- * 起動の失敗の種類。殻はこれで失敗の札の文を日英の表から引く。
+ * 起動の失敗の種類。殻はこれで失敗のカードの文を日英の表から引く。
  * 互換の版の合わない別のサーバが 4177 で動いている失敗は、サーバが起きる前に殻が決めるので、ここには入れない。
  */
 export type BootErrorKind = 'server-exited' | 'port-in-use' | 'db-too-old' | 'db-backup-failed';
@@ -18,7 +18,7 @@ export type BootErrorKind = 'server-exited' | 'port-in-use' | 'db-too-old' | 'db
 /**
  * boot-error.json の中身。文は持たない。
  * 見出しや次にすることの文は、殻の読み込みの頁が kind と params から表で引く。
- * detail だけは例外の文そのもので、利用者に見せる記録として札に添える。
+ * detail だけは例外の文そのもので、利用者に見せる記録としてカードに添える。
  */
 export type BootError = { kind: BootErrorKind; params: Record<string, string | number>; detail: string };
 

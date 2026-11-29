@@ -22,7 +22,7 @@ describe('presentGitChip', () => {
     expect(presentGitChip(ja, g, 's1', { s1: session('s1') })).toEqual({ kind: 'ok', worktree: false, name: 'feature/old', title: 'feature/old', value: '', count: null, dirty: false, shared: null, sharedTitle: null, label: 'ブランチ feature/old' });
     expect(presentGitChip(en, g, 's1', { s1: session('s1') })?.label).toBe('Branch feature/old');
   });
-  it('本文に gitBranch が無い（branch が null）なら、終わったセッションには札を出さず、実行中のセッションは今のブランチを出す', () => {
+  it('本文に gitBranch が無い（branch が null）なら、終わったセッションにはラベルを出さず、実行中のセッションは今のブランチを出す', () => {
     const g = git({ sessions: { s1: { state: 'ok', root: '/w/alpha', branch: null, worktree: null } }, trees: { '/w/alpha': tree({ branch: 'feature/after', dirty: 3 }) } });
     expect(presentGitChip(ja, g, 's1', { s1: session('s1') })).toBeNull();
     expect(presentGitChip(ja, g, 's1', { s1: session('s1', { live: 'busy' }) })).toMatchObject({ name: 'feature/after', value: '未コミット 3' });
@@ -79,7 +79,7 @@ describe('gitDetailRows', () => {
     expect(gitDetailRows(ja, git({ sessions: { s1: { state: 'gone', root: null, branch: 'worktree-old', worktree: 'old' } } }), 's1', {}, undefined).map((r) => r.value)).toEqual(['old', '削除済み（ブランチ worktree-old は残っている場合があります）']);
     expect(gitDetailRows(ja, git(), 'nope', {}, undefined)).toEqual([]);
   });
-  it('持ち主の違いで git が断ったものは、札を出さず、(i) に訳と許すコマンドを出す（git の設定は書かない）', () => {
+  it('持ち主の違いで git が断ったものは、ラベルを出さず、(i) に訳と許すコマンドを出す（git の設定は書かない）', () => {
     const g = git({ sessions: { s1: { state: 'unsafe', root: 'C:/Users/you/work/alpha', branch: 'main', worktree: null } }, trees: {} });
     expect(presentGitChip(ja, g, 's1', {})).toBeNull();
     expect(gitDetailRows(ja, g, 's1', {}, undefined).map((r) => [r.name, r.value])).toEqual([['ブランチ', 'main'], ['git', '所有者が異なるため、git で読み取れません']]);

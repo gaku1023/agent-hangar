@@ -70,11 +70,11 @@ export function chooseNode(candidates: string[], want: Want, probe: (node: strin
   return { node: undefined, tried };
 }
 
-/** 見つからないときの文の言語。殻の札と同じく、日本語と英語の 2 つだけである。 */
+/** 見つからないときの文の言語。殻のカードと同じく、日本語と英語の 2 つだけである。 */
 export type Lang = 'ja' | 'en';
 
 /**
- * 見つからないときの文の言語を決める。サーバの設定の読み込みと殻の札（src-tauri の bootfail.rs）と同じ決め方で、読み口も同じ関数である（decideLanguage）。
+ * 見つからないときの文の言語を決める。サーバの設定の読み込みと殻のカード（src-tauri の bootfail.rs）と同じ決め方で、読み口も同じ関数である（decideLanguage）。
  * 設定（settings.json）の language、設定はあるが言語が無ければ日本語、設定が無いか読めなければ OS の表示言語。
  * この入口は設定を書かない。初めての起動の言語を書くのは、殻かサーバである。
  */
@@ -82,7 +82,7 @@ export function cliLanguage(settingsText: string | undefined, os: () => Lang | u
   return decideLanguage(settingsText, os).language;
 }
 
-/** Windows で Node を入れる命令（いまの LTS）。殻の札（node.rs の WINGET_LTS）と hangar.cmd と同じ形にする。公式のインストーラで入れた今の Node は置き換わる。 */
+/** Windows で Node を入れる命令（いまの LTS）。殻のカード（node.rs の WINGET_LTS）と hangar.cmd と同じ形にする。公式のインストーラで入れた今の Node は置き換わる。 */
 export const WINGET_NODE_LTS = 'winget install -e --id OpenJS.NodeJS.LTS';
 
 const TEXT = {
@@ -151,7 +151,7 @@ const describeResult = (want: Want, r: ProbeResult, lang: Lang): string => {
  * 何を探したか、なぜその版が要るか、いま動いている Node が何か、どの場所をどの順に調べて、それぞれがなぜ合わなかったかを並べ、最後に次の一手を書く。
  * この入口は hangar.cmd が見つけた Node で動いているので、合わない Node がすでにある。
  * 次の一手は、今の Node を置き換えない入れ方（公式の zip を別のフォルダに展開する、nvm-windows）を先に、指し方を続け、
- * 今の Node を置き換える winget の LTS は最後に添える（殻の札と同じ順）。
+ * 今の Node を置き換える winget の LTS は最後に添える（殻のカードと同じ順）。
  */
 export function describeNotFound(want: Want, mine: { path: string; result: ProbeResult }, tried: Tried[], settingsFile: string, lang: Lang = 'ja'): string {
   const t = TEXT[lang];

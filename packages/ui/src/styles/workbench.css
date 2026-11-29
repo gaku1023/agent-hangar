@@ -61,7 +61,7 @@
 .todo-row:hover .todo-del, .todo-row[aria-current='true'] .todo-del, .todo-row:focus-within .todo-del { opacity: 1; }
 /* 提案の行の見送りは、受け入れと並べて常に見せる（どちらにするかを決める行なので）。 */
 .todo-row-sugg .todo-del { opacity: 1; }
-/* 「完了？」の札。押すと根拠と確定・却下が行の下に開く。 */
+/* 「完了？」のラベル。押すと根拠と確定・却下が行の下に開く。 */
 .todo-chip { height: 18px; padding: 0 calc(var(--u) * 2); border: 0; border-radius: 999px; background: var(--cand-soft); color: var(--cand); font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .todo-chip:hover, .todo-chip[aria-expanded='true'] { background: var(--cand); color: #ffffff; }
 .todo-prop { grid-column: 3 / 5; display: flex; flex-direction: column; gap: var(--u); padding-top: var(--u); }
@@ -124,7 +124,7 @@
 .artifacts-all[aria-expanded='true'] > .icon { transform: rotate(-90deg); }
 .artifact { cursor: pointer; padding: calc(var(--u) * 2); }
 .artifact-head { display: flex; align-items: center; gap: calc(var(--u) * 1.5); min-width: 0; }
-/* 札の頭の絵（試作の案 B）。淡い青の四角に線画を置く。ほかの欄（いまの札、終わった画面）の一覧も同じものを使う。 */
+/* カードの頭の絵（試作の案 B）。淡い青の四角に線画を置く。ほかの欄（いまのカード、終わった画面）の一覧も同じものを使う。 */
 .artifact-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
 .artifact-icon > .icon { width: 14px; height: 14px; }
 .artifact-head .card-title { flex: 1; font-size: var(--fs); min-width: 0; }
@@ -143,7 +143,7 @@
 /* この PC にパスが無いときの、外で開く操作。押せない形にし、乗せると理由の吹き出しが出る（aria-disabled）。 */
 .project-screen .page-title-row .btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 .project-main { min-width: 0; }
-/* 場所の行。長いパスは頭を残して省略し、見つからないときの札は押せる形で右に並べる。 */
+/* 場所の行。長いパスは頭を残して省略し、見つからないときのラベルは押せる形で右に並べる。 */
 .project-path { display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; margin-bottom: calc(var(--u) * 3); }
 .project-path > .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-path-warn { flex: none; display: inline-flex; align-items: center; gap: var(--u); height: 20px; padding: 0 calc(var(--u) * 2); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--waiting); background: color-mix(in srgb, var(--waiting) 10%, var(--surface)); cursor: pointer; }
@@ -164,9 +164,9 @@
 /* 右レールの TODO、指示とメモリ、アーティファクトは、白い読む面に載せる。上の余白は見出しが持つ（留まった見出しが面の上端を覆うため）。 */
 .rail-panel { padding: 0 calc(var(--u) * 3) calc(var(--u) * 3); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--surface-shadow); }
 /*
- * 右レールの節の見出し（A1）。左のシェブロン、名前、件数、（TODO は）確認待ちの札を横に並べ、行全体が開閉のボタンである。
+ * 右レールの節の見出し（A1）。左のシェブロン、名前、件数、（TODO は）確認待ちのバッジを横に並べ、行全体が開閉のボタンである。
  * 右パネルをスクロールしても、いま見ている節の見出しはパネルの上端に留まる（sticky は節の面の中だけで効く）。
- * 折りたたむと見出しだけの札（48px）になる。
+ * 折りたたむと見出しだけのカード（48px）になる。
  */
 .rail-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; margin: 0; padding-top: calc(var(--u) * 3); border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--surface); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
 /* シェブロンは TODO の「完了 N」と同じ形で、開いて下向き（90 度）、折りたたんで右向き。--dur で回る。 */

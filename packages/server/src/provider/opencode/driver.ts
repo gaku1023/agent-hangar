@@ -30,12 +30,12 @@ export type OpencodeDriverDeps = {
  * 同期の上げる側が、ターンの終わりを本文の書き出しの契機に使う（sync/opencodeTurnEnd.ts）。流れを別に開かないためである。
  */
 export type OpencodeDriver = AgentDriver & {
-  /** 写しの持っている許可と form と、答えを送る client（peer chat の札の口と、API での中断が使う。live.ts の pendingOf）。 */
+  /** 写しの持っている許可と form と、答えを送る client（peer chat の確認の口と、API での中断が使う。live.ts の pendingOf）。 */
   pendingOf: OpencodeLive['pendingOf'];
   events: (cb: OpencodeEventListener) => () => void;
-  /** モデルの長さが足りずに断られた失敗を、hangar の会話の ID で受ける（live.ts の onContextShort）。起動後の札に使う。 */
+  /** モデルの長さが足りずに断られた失敗を、hangar の会話の ID で受ける（live.ts の onContextShort）。起動後の通知カードに使う。 */
   contextShort: (cb: (hangarSessionId: string) => void) => () => void;
-  /** この PC のサーバーに無いモデルで断られた失敗を、hangar の会話の ID と文から取れたモデルの名前（無ければ null）で受ける（live.ts の onModelMissing）。起動後の札に使う。 */
+  /** この PC のサーバーに無いモデルで断られた失敗を、hangar の会話の ID と文から取れたモデルの名前（無ければ null）で受ける（live.ts の onModelMissing）。起動後の通知カードに使う。 */
   modelMissing: (cb: (hangarSessionId: string, model: string | null) => void) => () => void;
 };
 

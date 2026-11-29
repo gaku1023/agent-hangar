@@ -31,7 +31,7 @@ export type LocalItem = {
   size: number;
   marks: ConfigExecMark[];
   content: Buffer;
-  /** 手元の更新時刻（ファイルの mtime。settings の鍵は settings.json の mtime）。競合の札に出す。 */
+  /** 手元の更新時刻（ファイルの mtime。settings の鍵は settings.json の mtime）。競合のカードに出す。 */
   mtime: number | null;
   /** 書き込み先。ファイルは設定の入れ物からの相対パス、settings は `settings.json#<鍵>`。 */
   target: string;

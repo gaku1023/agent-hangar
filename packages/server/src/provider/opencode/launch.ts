@@ -262,7 +262,7 @@ export async function prepareModels(deps: MaterializeDeps, local: LocalModelsDep
 const DEFAULT_PRIMARY = 'build';
 
 /**
- * 動いている会話のモデルを整え直す（起動後に長さが足りずに落ちた札の「整えて再開」）。serve は起こし直さない。
+ * 動いている会話のモデルを整え直す（起動後に長さが足りずに落ちた通知カードの「整えて再開」）。serve は起こし直さない。
  * 利用者が頼んだので、使うモデルが短く載っていれば、手で載せたものでも載せ直す（reloadShort）。ほかのモデルは外さない。
  * model は会話のモデル（分からなければ設定の既定）。
  */

@@ -11,7 +11,7 @@ const root = path.resolve(app, '../..');
 const script = path.join(app, 'scripts/boot-probe-check.ts');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'boot-probe-'));
 
-// CI の「Node の無い機械で、読み込み画面が失敗の札に切り替わる」段は、殻が書き出した頁の様子（lib.rs の boot_probe）を読んで判定する。
+// CI の「Node の無い機械で、読み込み画面が失敗のカードに切り替わる」段は、殻が書き出した頁の様子（lib.rs の boot_probe）を読んで判定する。
 // 判定は macOS と Windows で同じものを使う。
 describe('頁が描いた様子の判定', () => {
   const want = { kind: 'node-missing', detail: /Node \d+/ };
@@ -25,7 +25,7 @@ describe('頁が描いた様子の判定', () => {
   it('待っている間の様子なら、待ち続ける', () => {
     expect(judge(text({ ...card, level: null, card: false, kind: null, title: '', detail: '' }), want)).toMatchObject({ done: false });
   });
-  it('札が出て、種類と詳細が合えば通す', () => {
+  it('カードが出て、種類と詳細が合えば通す', () => {
     expect(judge(text(card), want)).toMatchObject({ done: true, ok: true });
     expect(judge(text({ ...card, lang: 'en', detail: 'Node 22 (arm64) was not found.' }), want)).toMatchObject({ done: true, ok: true });
   });
@@ -34,7 +34,7 @@ describe('頁が描いた様子の判定', () => {
     expect(r).toMatchObject({ done: true, ok: false });
     expect(r.message).toContain('Node');
   });
-  it('印は立ったのに札が見えない、見出しが空、種類か詳細が違うときは落とす', () => {
+  it('印は立ったのにカードが見えない、見出しが空、種類か詳細が違うときは落とす', () => {
     for (const bad of [{ card: false }, { title: '' }, { kind: 'port-in-use' }, { detail: 'listen EADDRINUSE' }]) {
       expect(judge(text({ ...card, ...bad }), want), JSON.stringify(bad)).toMatchObject({ done: true, ok: false });
     }
@@ -44,7 +44,7 @@ describe('頁が描いた様子の判定', () => {
 describe('待つ口（wait）', () => {
   const run = (args: string[]) => spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', script, 'wait', ...args], { encoding: 'utf8' });
 
-  it('札が書かれていれば、すぐに通す', () => {
+  it('カードが書かれていれば、すぐに通す', () => {
     const d = tmp();
     const f = path.join(d, 'probe.json');
     fs.writeFileSync(f, JSON.stringify({ level: 'error', card: true, kind: 'node-missing', lang: 'ja', title: 't', detail: 'Node 22' }));
@@ -85,7 +85,7 @@ describe('CI の段', () => {
     const next = ci.slice(at + 1).search(/\n {2}[a-z-]+:\n/);
     return next < 0 ? ci.slice(at) : ci.slice(at, at + 1 + next);
   };
-  it('desktop ジョブは .app を build してから、Node の無い状態で起こして札を確かめ、撮った絵を残す', () => {
+  it('desktop ジョブは .app を build してから、Node の無い状態で起こしてカードを確かめ、撮った絵を残す', () => {
     const d = job('desktop');
     const build = d.indexOf('run: npm run tauri -- build --bundles app');
     const probe = d.indexOf('run: bash apps/desktop/scripts/ci-boot-probe-macos.sh --hide-system-node');
@@ -95,7 +95,7 @@ describe('CI の段', () => {
     // 段の上限。待ちが固まってもジョブの上限まで引きずらない。
     expect(d.slice(d.lastIndexOf('- name:', probe))).toMatch(/timeout-minutes: [1-5]\n/);
   });
-  it('windows ジョブは、作ったインストーラで入れた殻を Node の無い状態で起こして札を確かめる', () => {
+  it('windows ジョブは、作ったインストーラで入れた殻を Node の無い状態で起こしてカードを確かめる', () => {
     const w = job('windows');
     const installer = w.indexOf('./.github/actions/windows-installer');
     const probe = w.indexOf('run: pwsh -NoProfile -File apps/desktop/scripts/ci-boot-probe-windows.ps1');
@@ -134,7 +134,7 @@ describe('CI の段', () => {
     expect(sh).toContain('PATH=/usr/bin:/bin:/usr/sbin:/sbin');
     expect(sh).toContain('nodePath');
     expect(sh).toContain('boot-probe-check.ts');
-    // Node が見つからないときの札は、専用の種類（node-missing）で出る（node.rs の failure_kind）。
+    // Node が見つからないときのカードは、専用の種類（node-missing）で出る（node.rs の failure_kind）。
     expect(sh).toContain('--kind node-missing');
     expect(sh).not.toContain('--kind other');
   });
@@ -160,7 +160,7 @@ describe('CI の段', () => {
     expect(ps).toContain('$env:ProgramFiles = ');
     expect(ps).toContain('$env:ProgramW6432 = ');
     expect(ps).toContain('boot-probe-check.ts');
-    // Windows の札は、Node が何も無いとき、winget で LTS を入れる命令（node.rs の WINGET_LTS）を案内していることまで見る。
+    // Windows のカードは、Node が何も無いとき、winget で LTS を入れる命令（node.rs の WINGET_LTS）を案内していることまで見る。
     expect(ps).toMatch(/--detail '[^']*winget install -e --id OpenJS\\\.NodeJS\\\.LTS'/);
     expect(ps).toContain('--kind node-missing');
     expect(ps).not.toContain('--kind other');

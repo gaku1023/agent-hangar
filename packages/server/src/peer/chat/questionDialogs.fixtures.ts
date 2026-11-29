@@ -1,10 +1,10 @@
-// 実機の capture-pane -p から、質問の札（AskUserQuestion）とその周りだけを切り出した見本。
+// 実機の capture-pane -p から、質問（AskUserQuestion）とその周りだけを切り出した見本。
 // Claude Code 2.1.325 は、折り返す長い問いの各行の頭に「│ 」を付けて描く。1 行に収まる問いには付けない。
 // 罫線は画面の幅（200）いっぱいの実線である。
 
 const RULE = '─'.repeat(200);
 
-/** LONG_QUESTION_WIN の札を出したときに hook から届いた問いの文。 */
+/** LONG_QUESTION_WIN の確認を出したときに hook から届いた問いの文。 */
 export const LONG_QUESTION_TEXT = '記録の処理(watch.py)を ops の VM(svcvm01)で動かす形に移しますか。手順は、(1) VM で headless の Chromium から jra.go.jp を開けるか試す(VM に Playwright の Chromium を入れる)、(2) 取得を「手元の Chrome か headless」を選べる形にし、データの置き場を UMA_DATA に合わせる、(3) ops/schedule.toml に土日 08:50 のタスクを足し、main への PR を出す(マージと deploy はあなた)。次の土曜(11/21)に間に合わなければ、その週だけ僕が手で起動';
 
 /** 長い問い（3 行に折り返す）。Claude Code 2.1.325、psmux、Windows、幅 200。 */
@@ -47,7 +47,7 @@ ${RULE}
 Enter to select · ↑/↓ to navigate · Esc to cancel
 `;
 
-// ---- 1 回の呼び出しに問いが 2 つある札 ----
+// ---- 1 回の呼び出しに問いが 2 つある確認 ----
 // 下の 3 枚は実機の写しではない。
 // 上の 2.1.325 の見本と、利用者の画面に出た頭の行（`← ☒ voicebox ☐ 進め方 ✔ Submit →`）に合わせて作った。
 // 頭の行の箱は、答えた問いが ☒、まだの問いが ☐ である。
@@ -59,7 +59,7 @@ export const MANY_Q1 = 'voicebox を使いますか';
 /** 2 問目の文。 */
 export const MANY_Q2 = 'どう進めますか';
 
-/** 2 問の札の 1 タブ目。 */
+/** 2 問の質問の 1 タブ目。 */
 export const MANY_TAB1 = `
 ${RULE}
 ← ☐ voicebox  ☐ 進め方  ✔ Submit →
@@ -77,7 +77,7 @@ ${RULE}
 Enter to select · Tab/Arrow keys to navigate · Esc to cancel
 `;
 
-/** 2 問の札の 2 タブ目（1 問目に答えた後）。 */
+/** 2 問の質問の 2 タブ目（1 問目に答えた後）。 */
 export const MANY_TAB2 = `
 ${RULE}
 ← ☒ voicebox  ☐ 進め方  ✔ Submit →
@@ -95,7 +95,7 @@ ${RULE}
 Enter to select · Tab/Arrow keys to navigate · Esc to cancel
 `;
 
-/** 2 問の札の最後の確認のタブ（両方に答えた後）。 */
+/** 2 問の質問の最後の確認のタブ（両方に答えた後）。 */
 export const MANY_SUBMIT = `
 ${RULE}
 ← ☒ voicebox  ☒ 進め方  ✔ Submit →

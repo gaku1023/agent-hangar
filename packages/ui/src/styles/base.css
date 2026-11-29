@@ -122,8 +122,8 @@ a:hover { text-decoration: underline; }
 .pc-pill { flex: none; display: inline-flex; align-items: center; gap: var(--u); padding: 0 calc(var(--u) * 2); border-radius: var(--r-pill, 999px); background: var(--limit-soft); color: var(--limit); font-size: var(--fs-sm); line-height: 20px; white-space: nowrap; }
 .pc-pill svg { width: 12px; height: 12px; flex: none; }
 /*
- * サイドバーの別の PC の子の札。札は縮めず、8em を超える名前だけ省略する（全文は title）。
- * 行が狭くて会話の名前と並ばないときは、札を PC の絵だけにして、会話の名前に幅を回す。結び付きが終わった子は、灰色にする。
+ * サイドバーの別の PC の子のラベル。ラベルは縮めず、8em を超える名前だけ省略する（全文は title）。
+ * 行が狭くて会話の名前と並ばないときは、ラベルを PC の絵だけにして、会話の名前に幅を回す。結び付きが終わった子は、灰色にする。
  */
 .side-live-row:has(.pc-pill) { container-type: inline-size; }
 .side-live-row .pc-pill { flex: none; max-width: 8em; padding: 0 var(--u); }
@@ -135,7 +135,7 @@ a:hover { text-decoration: underline; }
 }
 /*
  * 右端の語は、広いと「入力待ち 2分」、狭いと語を外して「2分」だけにする。待ちは赤い丸と太字の名前で分かる。
- * 札が PC の名前を出している幅でも語まで並ぶと溢れるので、札を絵にする幅より先に外す。
+ * ラベルが PC の名前を出している幅でも語まで並ぶと溢れるので、ラベルを絵にする幅より先に外す。
  */
 .side-live-wait-time { display: none; }
 @container (max-width: 279px) {
@@ -176,7 +176,7 @@ a:hover { text-decoration: underline; }
    行が上段へ広がる組と、パレットが錠剤へ戻る組は、位置と大きさを同じ長さで移す。 */
 ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur); animation-timing-function: var(--ease-out); }
 /* 行の器は上段の大きさへ広がるが、写しは引き伸ばさない。
-   既定のままだと写しが器の幅いっぱいに伸び、Home の札は 3 倍ほどの高さの影になる。
+   既定のままだと写しが器の幅いっぱいに伸び、Home のカードは 3 倍ほどの高さの影になる。
    写しは元の大きさのまま左の中ほどに置き、はみ出す分は器で切る。
    名前と状態の点は session-morph-name と session-morph-dot の組として、器とは別に動く。 */
 ::view-transition-group(session-morph) { overflow: clip; }
@@ -187,7 +187,7 @@ a:hover { text-decoration: underline; }
 ::view-transition-old(session-morph-name), ::view-transition-new(session-morph-name) { height: 100%; object-fit: none; object-position: left center; }
 ::view-transition-old(session-morph-dot), ::view-transition-new(session-morph-dot) { height: 100%; object-fit: none; object-position: left center; }
 
-/* ヘッダのワードマーク。原図の余白を切り落とした群れを地に載せずに置き、名前の語尾に原図の手前の札と同じ杏のカーソルを添える。
+/* ヘッダのワードマーク。原図の余白を切り落とした群れを地に載せずに置き、名前の語尾に原図の手前のラベルと同じ杏のカーソルを添える。
    押すと Home へ行くリンクだが、リンクの青と下線は付けない。箱の幅は --brand-w に決め打ちする（tokens.css）。 */
 .brand { display: flex; align-items: center; gap: calc(var(--u) * 1.5); width: var(--brand-w); min-width: 0; overflow: hidden; border-radius: var(--r); color: var(--ink); text-decoration: none; }
 .brand:hover { text-decoration: none; }
@@ -347,7 +347,7 @@ a:hover { text-decoration: underline; }
 /* ボタンと入力。ボタンは錠剤の形で、主ボタンだけ上から下へ淡いグラデーションを持つ。 */
 /* 高さの決まった錠剤なので、文字は折り返さない。折り返すと 2 行目が箱の外へ出る。長い名前は .btn-label に入れて省略する。 */
 .btn { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); max-width: 100%; height: var(--row-h); padding: 0 calc(var(--u) * 3); white-space: nowrap; border: 0; border-radius: var(--r-pill); font-weight: 600; background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(30, 40, 90, 0.14); cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-/* 外へのページへのリンクをボタンの見た目で置くとき（更新の札のリリースページ）。リンクの色と下線を持ち込まない。
+/* 外へのページへのリンクをボタンの見た目で置くとき（更新の通知カードのリリースページ）。リンクの色と下線を持ち込まない。
    色は a の既定（var(--accent)）と同じ強さ（:where で .btn を数えない）にして後に置き、.btn-primary、.btn-ghost などの種類の色が勝つようにする。 */
 a.btn, a.btn:hover { text-decoration: none; }
 a:where(.btn) { color: inherit; }
@@ -396,7 +396,7 @@ a:where(.btn) { color: inherit; }
 /* 状態点 */
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ended); transition: background var(--dur) var(--ease-out); vertical-align: middle; }
 .dot[data-status='busy'] { background: var(--busy); }
-/* 休みは灰にする（右の欄の灯と同じ）。緑（--idle）は「済んだ」の色で、終わったサブエージェントやコミットの札に使うので、休みには使わない。 */
+/* 休みは灰にする（右の欄の灯と同じ）。緑（--idle）は「済んだ」の色で、終わったサブエージェントやコミットのラベルに使うので、休みには使わない。 */
 .dot[data-status='idle'] { background: var(--ink-3); }
 .dot[data-status='waiting'] { background: var(--waiting); }
 .dot[data-aside='true'] { background: var(--aside); }
@@ -520,26 +520,26 @@ a:where(.btn) { color: inherit; }
 @keyframes pop { from { opacity: 0; transform: scale(0.96); filter: blur(var(--blur-in)); } 20% { filter: none; } }
 /* 右下に積む知らせ。
    上から error と info のトースト、並べきれない入力待ちの数、入力待ちのカードの順に、右端をそろえて積む。 */
-/* 札の間は gap ではなく、札ごとの上の余白で空ける。出る札は自分の余白ごと畳むので、外れた瞬間に間が跳ばない（ToastStack.tsx）。
-   いちばん上の札の上にも余白が付くが、窓の下端に寄せた積みなので見えない。 */
+/* 通知カードの間は gap ではなく、通知カードごとの上の余白で空ける。出る通知カードは自分の余白ごと畳むので、外れた瞬間に間が跳ばない（ToastStack.tsx）。
+   いちばん上の通知カードの上にも余白が付くが、窓の下端に寄せた積みなので見えない。 */
 .toasts { transition: right var(--dur) var(--ease-out); position: fixed; right: calc(var(--u) * 4); bottom: calc(var(--u) * 4); display: flex; flex-direction: column; align-items: flex-end; z-index: 20; max-width: calc(100vw - var(--u) * 8); }
 :root:has(.orch[data-open]) .toasts { right: calc(var(--float-gap) + min(var(--orch-w), 44vw) + var(--u) * 4); }
 :root:has(.shell[data-orch-drag]) .toasts { transition: none; }
 .toasts > .toast, .toast-waiting-list > .toast { margin-top: calc(var(--u) * 2); }
 .toast { max-width: 420px; background: var(--glass-bg-toast); color: var(--ink); padding: calc(var(--u) * 2.5) calc(var(--u) * 3.5); border-radius: var(--r-lg); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); animation: slide var(--dur) var(--ease-out); cursor: pointer; text-align: left; }
-/* 知らせの札。種類の色（--k）を薄く敷いた見出しと、その下の本文の 2 段でできている。
+/* 知らせの通知カード。種類の色（--k）を薄く敷いた見出しと、その下の本文の 2 段でできている。
    入力待ちは茶、error は赤、info は青で、色が近い入力待ちと error は見出しのラベルと印でも見分ける。 */
 .toast.notice { --k: var(--waiting); display: block; width: 360px; max-width: 100%; padding: 0; border: 0; overflow: hidden; font: inherit; box-shadow: var(--glass-edge), 0 0 0 1px color-mix(in srgb, var(--k) 24%, transparent), 0 14px 28px -10px rgba(30, 40, 90, 0.35); transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .notice[data-kind='error'] { --k: var(--error); cursor: default; }
 .notice[data-kind='info'] { --k: var(--accent); }
-/* 他の PC から届いたプロジェクトの札（2.11.5）。info と同じ青で、本文の下にボタンを 2 つ並べる。 */
+/* 他の PC から届いたプロジェクトの通知カード（2.11.5）。info と同じ青で、本文の下にボタンを 2 つ並べる。 */
 .notice[data-kind='arrived'] { --k: var(--accent); cursor: default; }
-/* アプリの更新の札（段 5-4）。見出しの色は段階で変わり、案内と取得中は青、準備完了は緑、失敗は赤である。 */
+/* アプリの更新の通知カード（段 5-4）。見出しの色は段階で変わり、案内と取得中は青、準備完了は緑、失敗は赤である。 */
 .notice[data-kind='update'] { --k: var(--accent); cursor: default; }
 .notice[data-kind='update'][data-tone='ok'] { --k: var(--st-done); }
 .notice[data-kind='update'][data-tone='err'] { --k: var(--error); }
 .notice[data-kind='whats-new'] { --k: var(--st-done); cursor: default; }
-/* 未検証の opencode の版の札（C7、試作の N1）。Paused と同じ黄の見出しで、更新の札と同じ形にする。 */
+/* 未検証の opencode の版の通知カード（C7、試作の N1）。Paused と同じ黄の見出しで、更新の通知カードと同じ形にする。 */
 .notice[data-kind='opencode-version'] { --k: var(--st-paused); cursor: default; }
 /* 参加リクエストの通知（試作 C1）。確認コードを大きな等幅で出す。 */
 .notice[data-kind='join'] { --k: var(--accent); cursor: default; }
@@ -555,7 +555,7 @@ a:where(.btn) { color: inherit; }
 .op-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .op-name { font-size: var(--fs); font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .op-from { font-size: var(--fs-xs); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* ダイアログを閉じた後に走り続ける起動前の準備の進みと、起動後にコンテキストが足りなかった札。中の 1 行は新しいセッションのダイアログの進みの箱と同じ（controls.css の .launch-prep-line）。 */
+/* ダイアログを閉じた後に走り続ける起動前の準備の進みと、起動後にコンテキストが足りなかった通知カード。中の 1 行は新しいセッションのダイアログの進みの箱と同じ（controls.css の .launch-prep-line）。 */
 .notice[data-kind='prep-progress'] { --k: var(--accent); cursor: default; }
 .notice[data-kind='context-short'] { --k: var(--st-paused); cursor: default; }
 .notice[data-kind='context-short'][data-tone='ok'] { --k: var(--st-done); }
@@ -593,7 +593,7 @@ a:where(.btn) { color: inherit; }
 .notice-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
 .notice-end { flex: none; margin-left: auto; padding-left: calc(var(--u) * 1.5); font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .notice-dot { flex: none; position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--k); }
-/* 許可待ちの札の道具と命令（試作 stop-reason-proto の K1）。命令は等幅で、長ければ 2 行までで切る（.notice-title の決まり）。 */
+/* 許可待ちの通知カードの道具と命令（試作 stop-reason-proto の K1）。命令は等幅で、長ければ 2 行までで切る（.notice-title の決まり）。 */
 .notice-tool { display: inline-block; margin-right: calc(var(--u) * 1.5); padding: 0 calc(var(--u) * 1.5); border-radius: 4px; background: color-mix(in srgb, var(--busy) 12%, var(--surface)); color: color-mix(in srgb, var(--busy) 70%, var(--ink)); font-size: var(--fs-xs); font-weight: 600; }
 .notice-cmd { padding: 0 calc(var(--u) * 1.25); border-radius: 4px; background: var(--surface-2); color: var(--ink); font-family: var(--font-mono); font-size: var(--fs-xs); }
 /* 入力待ちの点は、答えを待っている間ゆっくり脈を打つ。押せない間は止める。 */
@@ -608,7 +608,7 @@ a:where(.btn) { color: inherit; }
 .notice-title { font-size: var(--fs); line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 /* error と info の本文は 2 行まで見せ、error は「詳しく」で開く。 */
 .notice-message { font-size: var(--fs); line-height: 1.5; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-/* 起動後のコンテキスト長の札は、直し方まで読ませる（2 行で切ると「再ロードします」が隠れる）。 */
+/* 起動後のコンテキスト長の通知カードは、直し方まで読ませる（2 行で切ると「再ロードします」が隠れる）。 */
 .toast[data-kind="context-short"] .notice-message { -webkit-line-clamp: 4; }
 .notice[data-open='true'] .notice-message { display: block; }
 .btn-link.notice-more { margin-top: calc(var(--u) * 1); font-size: var(--fs-sm); font-weight: 600; color: var(--error); }
@@ -711,14 +711,14 @@ a:where(.btn) { color: inherit; }
 .dialog-wide { width: 560px; }
 /* 起動ボタンの中のキー帽（B1）。押す場所と ⌘↵ が一緒に目に入る。主ボタンの地の上で読めるよう、淡い白の地にする。 */
 .btn .kc { display: inline-flex; align-items: center; height: 17px; padding: 0 calc(var(--u) * 1.25); margin-left: 2px; border-radius: 5px; font: 600 10.5px var(--font-mono); background: rgba(255, 255, 255, 0.22); }
-/* 下書きの札（C1）。書きかけを戻したダイアログであることを見出しの右で示す。止めている（Paused）の色を借りる。 */
+/* 下書きのラベル（C1）。書きかけを戻したダイアログであることを見出しの右で示す。止めている（Paused）の色を借りる。 */
 .draft-tag { display: inline-flex; flex: none; align-items: center; gap: var(--u); height: 20px; padding: 0 calc(var(--u) * 2); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; color: var(--st-paused); background: var(--st-paused-soft); }
 .draft-tag .icon, .linkish .icon { width: 12px; height: 12px; }
 /* 文字だけの小さな操作（下書きを消す、既定に戻す）。 */
 .linkish { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font-size: var(--fs-xs); font-weight: 600; color: var(--accent); cursor: pointer; }
 .linkish:hover { text-decoration: underline; }
 .linkish.investigate-link { gap: 4px; font-size: var(--fs-sm); }
-/* 札の下の前回値（D1）。「前回と同じ」と出どころが読め、右端の「既定に戻す」で空にできる。札は候補の色を借りる。 */
+/* チップの下の前回値（D1）。「前回と同じ」と出どころが読め、右端の「既定に戻す」で空にできる。チップは候補の色を借りる。 */
 .prev-tag { flex: none; padding: 1px calc(var(--u) * 1.75); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; color: var(--cand); background: var(--cand-soft); }
 .linkish.prev-reset { margin-left: auto; }
 /* 下端のボタンの段。器の中身がスクロールしても動かない。 */
@@ -763,7 +763,7 @@ a:where(.btn) { color: inherit; }
 .term-pane[data-live='aside'] { box-shadow: 0 0 0 1.5px var(--aside), var(--term-lift); }
 .term-pane[data-live='waiting'] { box-shadow: 0 0 0 1.5px var(--waiting), var(--term-lift); }
 .term-pane[data-live='limit'] { box-shadow: 0 0 0 1.5px var(--limit), var(--term-lift); }
-/* 耳の下の板は、左上だけを角張らせて耳とつなぐ。タブの列は本体（.c-body）の 1 行目にあり、耳の直下はターミナルで、分割しているときは左の板をつなぐ（現在の札は右の列にあり、耳にはつながない）。 */
+/* 耳の下の板は、左上だけを角張らせて耳とつなぐ。タブの列は本体（.c-body）の 1 行目にあり、耳の直下はターミナルで、分割しているときは左の板をつなぐ（現在のカードは右の列にあり、耳にはつながない）。 */
 .c-body > .tabs + .c-main > :first-child.term-pane, .c-body > .tabs + .c-main > .split-h:first-child > .split-pane:first-child > .term-pane { border-top-left-radius: 0; }
 /* 初めてつなぐときは、最初のデータが届くまで面を透明にし、届いたら --dur で現す（設計書 ⑨）。一度描いたタブは付け替えても透明にしない。 */
 .term-host { flex: 1; min-height: 0; padding: var(--u); overflow: clip; transition: opacity var(--dur) var(--ease-out); }
@@ -807,7 +807,7 @@ a:where(.btn) { color: inherit; }
 .live-dot[data-tone='wait'] { background: var(--waiting); }
 .live-dot[data-tone='aside'] { background: var(--aside); }
 .live-dot[data-tone='limit'] { background: var(--limit); }
-/* 止まっている理由の形（現在の札の状態の行。点の代わりに置く）。 */
+/* 止まっている理由の形（現在のカードの状態の行。点の代わりに置く）。 */
 .reason-glyph { display: inline-flex; flex: none; width: 13px; height: 13px; }
 .reason-glyph > svg { width: 13px; height: 13px; }
 .reason-glyph[data-reason='permission'] { color: var(--waiting); }
@@ -815,7 +815,7 @@ a:where(.btn) { color: inherit; }
 .live-dot[data-tone='done'] { background: var(--idle); }
 .live-dot[data-tone='error'] { background: var(--error); }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none !important; } }
-/* ホームの実行中の札の意図（home.css が続きを持つ）。切り替え前の右パネルの意図の箱から引き継いだ規則で、ホームの切り替えで見直す。 */
+/* ホームの実行中のカードの意図（home.css が続きを持つ）。切り替え前の右パネルの意図の箱から引き継いだ規則で、ホームの切り替えで見直す。 */
 .live-intent { position: relative; overflow: hidden; padding: calc(var(--u) * 1.25) calc(var(--u) * 2.25); border-left: 3px solid var(--cand); border-radius: 0 var(--r) var(--r) 0; background: var(--cand-soft); font-size: var(--fs); transition: opacity var(--dur-fast) var(--ease-out); }
 .turn-band { display: flex; gap: 1px; height: 4px; margin: 0 calc(var(--u) * 2) calc(var(--u) * 1) 52px; overflow: hidden; border-radius: 2px; }
 .turn-band i { flex: 0 1 8px; }
@@ -856,7 +856,7 @@ a:where(.btn) { color: inherit; }
 .icon { flex: none; }
 
 /* プロジェクトのステータス。色は data-status からトークンを引く。文字でも状態を示しているので、色は補助である。 */
-/* ステータスの札。Listbox の顔として、文字、その右の丸、矢印を描く。 */
+/* ステータスのステータス。Listbox の顔として、文字、その右の丸、矢印を描く。 */
 .status-host { display: inline-flex; flex: none; }
 .status-pill { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2); border: 0; border-radius: var(--r-pill); font: inherit; font-weight: 500; cursor: pointer; color: var(--st-archived); background: var(--st-archived-soft); transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out); }
 .status-pill[data-status='active'] { color: var(--st-active); background: var(--st-active-soft); }
@@ -866,7 +866,7 @@ a:where(.btn) { color: inherit; }
 .status-pill:hover { filter: brightness(0.97); }
 .status-pill[aria-expanded='true'] > .icon:last-child { transform: rotate(180deg); }
 .status-pill > .icon:last-child { transition: transform var(--dur-fast) var(--ease-out); }
-/* hangar が自動で付けた状態の印（✦）。セッション画面の見出しの札だけが付ける。見出しの下の 1 行の札（.lead-status[data-auto]）と同じ大きさにする。 */
+/* hangar が自動で付けた状態の印（✦）。セッション画面の見出しのステータスだけが付ける。見出しの下の 1 行のステータス（.lead-status[data-auto]）と同じ大きさにする。 */
 .status-pill[data-auto] > .icon:first-child { width: 10px; height: 10px; }
 .st-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .st-dot[data-status='active'] { background: var(--st-active); }

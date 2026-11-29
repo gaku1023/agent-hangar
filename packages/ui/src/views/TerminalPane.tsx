@@ -18,7 +18,7 @@ export const TerminalHostContext = createContext<TerminalHost | null>(null);
 /** 「中断して渡す」を押したあと、何も動かなければ帯を元に戻すまでの長さ（サーバの急がせの PEER_QUEUE_RUSH_MS に少し足す）。 */
 const PEER_RUSH_SHOW_MS = 12_000;
 
-/** SSH のシェルタブの宛先。deviceName は札の名前、host は手元で上書きしている Host 名（無ければ null）。 */
+/** SSH のシェルタブの宛先。deviceName はタブの名前、host は手元で上書きしている Host 名（無ければ null）。 */
 export type RemoteTarget = { deviceId: string; deviceName: string; host: string | null };
 
 /**
@@ -96,8 +96,8 @@ export function liveEdge(live: LiveStatus | null, aside: boolean, reason: StopRe
  * 分割して 2 つ並べたとき、片方だけが切れることがあるからである。
  * agent は Claude のタブか。
  * transcript は、目次から跳ばした Claude が transcript を見せている間の帯（Claude の枠にだけ渡す）。
- * peer は、ほかの PC から来た文の知らせ（Claude の枠にだけ渡す）。預かっている間は端末の下に帯を出し、渡した直後は右上に札を数秒出す。
- * replies は、訳を重ねる英語の返答（終わったターンのもの、古い順）。fields は、答えを待っている質問の札で訳す英語の文。Claude の枠にだけ渡す（views/TermTranslate.tsx）。
+ * peer は、ほかの PC から来た文の知らせ（Claude の枠にだけ渡す）。預かっている間は端末の下に帯を出し、渡した直後は右上に通知を数秒出す。
+ * replies は、訳を重ねる英語の返答（終わったターンのもの、古い順）。fields は、答えを待っている質問で訳す英語の文。Claude の枠にだけ渡す（views/TermTranslate.tsx）。
  */
 export function TerminalPane(props: { tabId: string; hint: string | null; live: LiveStatus | null; aside?: boolean; reason?: StopReason | null; agent?: boolean; transcript?: { when: string; onLatest: () => void } | null; peer?: PeerOriginProps | null; /** 預かりの帯の「中断して渡す」。省くとボタンを出さない。 */ onPeerRush?: () => void; replies?: readonly string[] | null; fields?: readonly string[] | null; /** SSH のシェルタブのときの宛先。つなげなかったときは暗幕の代わりに中央の塊を出し、つなぎ直している間は端末を薄める。 */ remote?: RemoteTarget }) {
   const host = useContext(TerminalHostContext);
@@ -175,7 +175,7 @@ export function TerminalPane(props: { tabId: string; hint: string | null; live: 
   const dropped = !failed && link.dropped && status !== 'connected';
   // tmux から抜けて閉じたが、run とタブは生きている。自動ではつながないので、つなぎ直す手を出す。
   const detached = !failed && !dropped && link.detached && status !== 'connected';
-  // SSH のシェルタブは、つなぎの様子を札（host.remote）で受ける。暗幕の代わりに中央の塊を出す。
+  // SSH のシェルタブは、つなぎの様子を状態（host.remote）で受ける。暗幕の代わりに中央の塊を出す。
   const rface = props.remote ? presentRemoteShell(host?.remote(props.tabId) ?? null, props.remote.deviceName, t) : null;
   const rFailed = useRef(rface);
   if (rface?.phase === 'failed') rFailed.current = rface;

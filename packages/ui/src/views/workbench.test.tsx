@@ -122,7 +122,7 @@ describe('Header', () => {
 });
 
 describe('ArtifactCards', () => {
-  it('札の頭は絵文字でなく線画で、icon の名前の絵を描く', () => {
+  it('カードの頭は絵文字でなく線画で、icon の名前の絵を描く', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><ArtifactCards projectId="p1" artifacts={[art('a1', { icon: 'map' }), art('a2', { icon: 'document' })]} canAdd={false} /></ActionRoot>);
     const marks = [...container.querySelectorAll('.artifact-icon')];
     expect(marks.map((m) => m.querySelector('svg')?.getAttribute('data-icon'))).toEqual(['artifact-map', 'artifact-document']);

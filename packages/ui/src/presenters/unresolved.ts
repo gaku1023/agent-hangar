@@ -17,7 +17,7 @@ export function unresolvedKind(p: ProjectDto): UnresolvedKind | null {
   return p.path !== null ? 'missing' : 'elsewhere';
 }
 
-/** 帯や札に数えるプロジェクトか。Archived にしたものは、利用者が脇へ置いたので数えない。 */
+/** 帯やバッジに数えるプロジェクトか。Archived にしたものは、利用者が脇へ置いたので数えない。 */
 const counted = (p: ProjectDto, kind: UnresolvedKind): boolean => p.status !== 'archived' && unresolvedKind(p) === kind;
 
 function action(t: Translate, id: string, label: string, name: string, send: UiAction, kind: 'primary' | 'ghost' | 'plain' = 'plain'): BandAction {
@@ -27,7 +27,7 @@ function action(t: Translate, id: string, label: string, name: string, send: UiA
 /**
  * ホームの帯の 4 つ目の群（錠剤と引き出し）。0 件なら null で、足さない。
  * 件数に入れるのは、この PC で場所が消えたもの（missing）だけである。他の PC から届いただけのもの（elsewhere）は、数えない。
- * 数えると、2 台で使う人の帯が消えなくなる。届いただけのものは、プロジェクトの一覧の「この PC にパスがありません」の札から扱う。
+ * 数えると、2 台で使う人の帯が消えなくなる。届いただけのものは、プロジェクトの一覧の「この PC にパスがありません」のラベルから扱う。
  * 行は 1 件 1 行で、名前、セッションの数、前のパス、「場所を再指定」「Archived にする」「一覧から削除」を置く。
  * 「場所を再指定」だけがダイアログを開く。「Archived にする」はそのまま実行し、「一覧から削除」は取り消せないので Mediator が先に確認を出す。
  * 朝に開く群にはしない（morning は偽）。直すのを急がせる知らせではないからである。

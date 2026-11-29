@@ -5,19 +5,19 @@ import {
 import { costLabel } from './format.ts';
 
 /**
- * opencode のモデルの小窓（新しいセッションの「モデル」の札。docs/design.md「opencode のモデルの小窓」）の中身を組む。
- * 並べ方はプロバイダーごとのまとまり（L2）、行は札だけの簡潔な形（D1）。
+ * opencode のモデルの小窓（新しいセッションの「モデル」のチップ。docs/design.md「opencode のモデルの小窓」）の中身を組む。
+ * 並べ方はプロバイダーごとのまとまり（L2）、行はラベルだけの簡潔な形（D1）。
  * 費用の型とデータの扱いは、料金と宛先（OpencodeOptionsDto）と手書きの表（shared/modelFacts.ts）から決める。
  */
 
-/** 札の色の種類。local、free、metered、plan は費用の型、ok と muted はデータの扱いとコンテキスト、warn は目立たせる注意、outline は期間限定。 */
+/** ラベルの色の種類。local、free、metered、plan は費用の型、ok と muted はデータの扱いとコンテキスト、warn は目立たせる注意、outline は期間限定。 */
 export type ModelTagTone = ModelCostKind | 'ok' | 'muted' | 'warn' | 'outline';
 export type ModelTag = { label: string; tone: ModelTagTone };
 /** 右端の値段。sub は従量のときの単位の行。 */
 export type ModelPrice = { main: string; sub: string | null };
 /** 1 行。disabled は選べない行（ツール呼び出しに対応しない）で、note はその理由。 */
 export type ModelRow = { id: string; name: string; tags: ModelTag[]; price: ModelPrice; disabled: boolean; note: string | null; selected: boolean };
-/** 1 つのまとまり。key は畳んだ状態を覚える鍵、name は件数つきの名前、kind は見出しの費用の型の札、status は接続の状態、reload は再読み込みを置くか。 */
+/** 1 つのまとまり。key は畳んだ状態を覚える鍵、name は件数つきの名前、kind は見出しの費用の型のラベル、status は接続の状態、reload は再読み込みを置くか。 */
 export type ModelGroup = { key: string; name: string; kind: ModelTag; status: string; rows: ModelRow[]; reload: boolean };
 /**
  * 小窓の中身。def はデフォルトの行（絞り込みの間は null）で、sub は opencode.json のモデル。
@@ -77,7 +77,7 @@ export function priceLabel(t: Translate, kind: ModelCostKind, cost: OpencodeMode
 }
 
 /**
- * データの扱いの札。決め方は shared の modelDataUse（スマホの答えと同じ）に任せる。
+ * データの扱いのラベル。決め方は shared の modelDataUse（スマホの答えと同じ）に任せる。
  * この PC のものは宛先から決め、ほかのローカルは出さず、ほかは手書きの表から引く。表に無いもの、表が古いものには「要確認」を出す。
  */
 function dataTags(t: Translate, m: OpencodeModelOption, kind: ModelCostKind, where: OpencodeProviderWhere, stale: boolean): ModelTag[] {
@@ -140,7 +140,7 @@ export function presentModelPicker(t: Translate, i: ModelPickerInput): ModelPick
   });
 
   const at = new Date(i.pricesAt ?? i.fetchedAt);
-  // opencode.json の既定がその PC で動かせなければ、デフォルトの行は出さない。札は代わりのモデルになっている（opencodeFallbackModel）。
+  // opencode.json の既定がその PC で動かせなければ、デフォルトの行は出さない。チップは代わりのモデルになっている（opencodeFallbackModel）。
   const defaultRunnable = i.defaultModel === null || runnable.some((m) => m.id === i.defaultModel);
   return {
     def: q || !defaultRunnable ? null : { selected: i.selected === '', sub: i.defaultModel },

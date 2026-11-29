@@ -61,7 +61,7 @@ export function tokensLabel(n: number): string {
 
 /**
  * 文脈の量（トークン）の短い形（試作の C1 の「13.6k」）。1000 未満はそのまま、10 万未満は小数 1 桁の k、それ以上は整数の k、100 万からは小数 1 桁の M。
- * 小数の .0 は落とす。一覧の tokensLabel より 1 桁細かいのは、ターンごとに伸びるのを札の上で読めるようにするためである。
+ * 小数の .0 は落とす。一覧の tokensLabel より 1 桁細かいのは、ターンごとに伸びるのをカードの上で読めるようにするためである。
  */
 export function contextTokensLabel(n: number): string {
   const trim = (x: number) => x.toFixed(1).replace(/\.0$/, '');
@@ -99,7 +99,7 @@ const lastSepIndex = (p: string): number => Math.max(p.lastIndexOf('\\'), p.last
 
 /**
  * 文の中の長い絶対パスを、末尾の 2 階層だけにする（`/Users/a/work/app/src/rows.css` → `…/src/rows.css`）。
- * 1 行しか無い場所（ホームの実行中の札の帯）で使う。頭から出すと、どの行も同じ頭で始まり、違いのある末尾が省略で消えるからである。
+ * 1 行しか無い場所（ホームの実行中のカードの帯）で使う。頭から出すと、どの行も同じ頭で始まり、違いのある末尾が省略で消えるからである。
  * 4 階層より浅いパスは、そのままでも短いので触らない。
  * Windows のパス（`C:\…`、`\\server\…`、`~\…`）も同じに縮め、元の区切りで書く。
  * Windows の形を先に縮め、`/` だけのパスは、これまでと同じ規則で縮める。

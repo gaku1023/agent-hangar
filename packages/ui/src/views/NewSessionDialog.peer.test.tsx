@@ -24,7 +24,7 @@ const mount = (over: Partial<NewSessionProps> = {}) => {
   return actions;
 };
 const startButton = (name: RegExp | string) => screen.getByRole('button', { name });
-// 札が起動を止めている間、ボタンは disabled にせず aria-disabled にする。押したときに原因の札を揺らすため。
+// チップが起動を止めている間、ボタンは disabled にせず aria-disabled にする。押したときに原因のチップを揺らすため。
 const expectBlocked = (b: HTMLElement) => expect(b).toHaveAttribute('aria-disabled', 'true');
 const expectOpen = (b: HTMLElement) => { expect(b).toBeEnabled(); expect(b).not.toHaveAttribute('aria-disabled'); };
 const blockingFaces = () => [...document.querySelectorAll('[data-blocking="true"]')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
@@ -80,7 +80,7 @@ describe('選んだ PC で使えない項目（テスト 22）', () => {
     const gamma = screen.getByRole('option', { name: 'gamma' });
     expect(gamma.textContent).toContain('ディレクトリなし');
     fireEvent.click(gamma);
-    // 選べないので一覧は閉じず、札の値も変わらない。
+    // 選べないので一覧は閉じず、チップの値も変わらない。
     expect(screen.getByRole('option', { name: 'alpha' })).toBeInTheDocument();
   });
   it('選んでいたプロジェクトが相手に無ければ、黙って移さず選んだまま残し（薄く、末尾の印）、起動を止める。この PC に戻すと押せる', () => {
@@ -106,7 +106,7 @@ describe('選んだ PC で使えない項目（テスト 22）', () => {
     pick('起動する PC', 'Mac');
     expectBlocked(startButton('Mac で起動'));
   });
-  it('別の PC を選んだ間は、添付と @ のファイルの札を出さない。この PC に戻すと出る', () => {
+  it('別の PC を選んだ間は、添付と @ のファイルのチップを出さない。この PC に戻すと出る', () => {
     mount({ peers: [mac()] });
     expect(screen.getByRole('button', { name: /添付/ })).toBeInTheDocument();
     pick('起動する PC', 'Mac');
@@ -115,7 +115,7 @@ describe('選んだ PC で使えない項目（テスト 22）', () => {
     pick('起動する PC', 'この PC');
     expect(screen.getByRole('button', { name: /添付/ })).toBeInTheDocument();
   });
-  it('新しいフォルダと worktree の札は出さない（別の PC には頼めない）', () => {
+  it('新しいフォルダと worktree のチップは出さない（別の PC には頼めない）', () => {
     mount({ peers: [mac()], dirs: [{ name: 'url-short', path: '/w/url-short' }], desktop: true });
     expect(screen.getByRole('button', { name: /^worktree/ })).toBeInTheDocument();
     pick('起動する PC', 'Mac');
@@ -271,7 +271,7 @@ describe('opencode のモデルは起動先の PC の一覧から（#698）', ()
   const ocBase = { prefs: { p1: { agent: 'opencode' } } as unknown as NewSessionProps['prefs'], opencode: { options: { dir: '/w/alpha', status: 'ready' as const, data: LOCAL } } };
   const modelChip = () => screen.queryByRole('button', { name: 'モデル' });
 
-  it('この PC の既定が使えなければ、札に Zen の無料のモデルを出し、それで起動する', () => {
+  it('この PC の既定が使えなければ、チップに Zen の無料のモデルを出し、それで起動する', () => {
     const actions = mount({ ...ocBase });
     expect(modelChip()!.textContent).toContain('GLM-5.3-Flash Free');
     fireEvent.click(startButton(/^起動$/));
@@ -291,7 +291,7 @@ describe('opencode のモデルは起動先の PC の一覧から（#698）', ()
     fireEvent.click(startButton('Mac で起動'));
     expect(actions.find((a) => a.type === 'session.new.submitPeer')).toMatchObject({ body: { device: 'pc-b', agent: 'opencode', model: 'lmstudio/gemma-4-12b' } });
   });
-  it('一覧を持たない古い版の PC では、モデルの札を出さず、モデルを指定せずに頼む', () => {
+  it('一覧を持たない古い版の PC では、モデルのチップを出さず、モデルを指定せずに頼む', () => {
     const actions = mount({ ...ocBase, peers: [ocMac({ opencode: undefined })] });
     pick('起動する PC', 'Mac');
     expect(modelChip()).toBeNull();
@@ -304,7 +304,7 @@ describe('opencode のモデルは起動先の PC の一覧から（#698）', ()
   });
 });
 
-describe('起動を止めている札（赤い縁、押すと揺れる）', () => {
+describe('起動を止めているチップ（赤い縁、押すと揺れる）', () => {
   const two = { list: [{ id: 'primary', name: 'Main', color: '#2a57b8', current: true, auth: 'ok', loggedIn: true }, { id: 'a2', name: 'Work', color: '#7a4a9e', current: false, auth: 'ok', loggedIn: true }], currentId: 'primary' } as never;
   const animate = vi.fn();
   beforeEach(() => {
@@ -318,7 +318,7 @@ describe('起動を止めている札（赤い縁、押すと揺れる）', () =
   });
   const accountChip = () => within(screen.getByRole('group', { name: '起動の設定' })).getByRole('button', { name: /^アカウント/ });
 
-  it('相手に無いアカウントは、その札だけに印が付く。選び直すと外れる', () => {
+  it('相手に無いアカウントは、そのチップだけに印が付く。選び直すと外れる', () => {
     mount({ accounts: two, peers: [mac()] });
     pick('起動する PC', 'Mac');
     expect(accountChip()).toHaveAttribute('data-blocking', 'true');
@@ -328,7 +328,7 @@ describe('起動を止めている札（赤い縁、押すと揺れる）', () =
     expect(blockingFaces()).toEqual([]);
     expectOpen(startButton('Mac で起動'));
   });
-  it('押せない起動を押すと、送らずに原因の札を揺らす。⌘↵ でも同じ', () => {
+  it('押せない起動を押すと、送らずに原因のチップを揺らす。⌘↵ でも同じ', () => {
     const actions = mount({ accounts: two, peers: [mac()] });
     pick('起動する PC', 'Mac');
     fireEvent.click(startButton('Mac で起動'));
@@ -338,24 +338,24 @@ describe('起動を止めている札（赤い縁、押すと揺れる）', () =
     expect(animate).toHaveBeenCalledTimes(2);
     expect(actions.find((a) => a.type === 'session.new.submitPeer')).toBeUndefined();
   });
-  it('置き場の無いプロジェクトは、プロジェクトの札に印が付く', () => {
+  it('置き場の無いプロジェクトは、プロジェクトのチップに印が付く', () => {
     mount({ peers: [mac({ projects: [] })], projectId: 'p1' });
     pick('起動する PC', 'Mac');
     expect(screen.getByRole('button', { name: /^プロジェクト/ })).toHaveAttribute('data-blocking', 'true');
     expect(blockingFaces()).toHaveLength(1);
   });
-  it('入っていないエージェントは、エージェントの札に印が付く', () => {
+  it('入っていないエージェントは、エージェントのチップに印が付く', () => {
     mount({ peers: [mac()], codex: { options: null }, agent: 'codex' } as never);
     pick('起動する PC', 'Mac');
     expect(within(screen.getByRole('group', { name: '起動の設定' })).getByRole('button', { name: /^エージェント/ })).toHaveAttribute('data-blocking', 'true');
   });
-  it('頼めない PC は、PC の札に印が付く', () => {
+  it('頼めない PC は、PC のチップに印が付く', () => {
     mount({ peers: [mac(), old] });
     pick('起動する PC', 'Garage');
     expect(screen.getByRole('button', { name: /^起動する PC/ })).toHaveAttribute('data-blocking', 'true');
     expect(blockingFaces()).toHaveLength(1);
   });
-  it('この PC で起こせるときは、どの札にも印が無い', () => {
+  it('この PC で起こせるときは、どのチップにも印が無い', () => {
     mount({ peers: [mac()] });
     expect(blockingFaces()).toEqual([]);
   });

@@ -44,7 +44,7 @@ const store = {
 };
 
 // 作り物の webhook の口。
-// repo ごとに札の状態を変え、作り直すたびに別の URL を返す。
+// repo ごとに状態を変え、作り直すたびに別の URL を返す。
 let generation = 0;
 const hookApi: EventHookApi = {
   hookUrl: async () => `https://hook.example.test/hooks/${['k7Qp2xVd9mZt4Hn8', 'Rr6uY1sEa5Mm3Jc7'][generation % 2]}`,

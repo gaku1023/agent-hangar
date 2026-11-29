@@ -40,7 +40,7 @@ export type TranscriptItem =
   | { kind: 'tool'; seq: number; summary: string; name: string; view: ToolView; raw: { input: string; result: string | null } | null; result: { text: string; isError: boolean } | null; when: string; subagent: { agentId: string; label: string } | null }
   | { kind: 'meta'; seq: number; name: string; json: string };
 /** agent は opencode の会話のエージェントのタブにだけ付け、公式ロゴと「opencode」を出す。Claude のタブはいまのまま（ロボットの印と「Claude」）。 */
-export type TabItemProps = { id: string; title: string; kind: 'agent' | 'shell' | 'remote'; agent?: NonDefaultAgentKind; selected: boolean; closable: boolean; /** つないでいる途中。タブの印を輪にする（SSH のシェルタブ。画面が Host の札から足す）。 */ busy?: boolean };
+export type TabItemProps = { id: string; title: string; kind: 'agent' | 'shell' | 'remote'; agent?: NonDefaultAgentKind; selected: boolean; closable: boolean; /** つないでいる途中。タブの印を輪にする（SSH のシェルタブ。画面が Host のメッセージから足す）。 */ busy?: boolean };
 /** 目次の見出しの数。plus は、数えきれていない古い行が残ること。 */
 export type TurnCount = { n: number; plus: boolean };
 /** 目次の 1 行。head は左のターミナルの指示の行と突き合わせる書き出しで、跳ぶ要求にそのまま載る。 */
@@ -50,7 +50,7 @@ export type TurnRowProps = { seq: number; when: string; text: string; head: stri
  * 要約に使った要約器とモデルの表示。
  * 種類は `sourceId`（要約器の id）が決める。モデル名から推し量らない。
  * `sourceId` を持たない古い行は、どの要約器が書いたか分からないので「不明」と出す。
- * 要約器を通していない要約（土台とセッション内）は、どちらも持たないので札を出さない。
+ * 要約器を通していない要約（土台とセッション内）は、どちらも持たないのでラベルを出さない。
  */
 export function summarizerLabel(sourceId: string | null, sourceModel: string | null, t: Translate): string | null {
   if (!sourceId) return sourceModel ? t('session.lead.summarizerUnknown', { model: sourceModel }) : null;
@@ -59,7 +59,7 @@ export function summarizerLabel(sourceId: string | null, sourceModel: string | n
   return sourceModel && sourceModel !== kind ? `${kind} / ${sourceModel}` : kind;
 }
 
-/** 起動元の画面の、起こしたセッションの札。 */
+/** 起動元の画面の、起こしたセッションのカード。 */
 export type SpawnedChild = { id: string; name: string; live: LiveStatus | null; aside: boolean; reason: StopReason | null;
   /** 子が別の PC にあるとき、その PC の名前と、結び付きが終わったか（案 3A）。 */
   peer?: { name: string; ended: boolean } };
@@ -81,7 +81,7 @@ function spawnedChildrenOf(store: Store, id: string, t: Translate): SpawnedChild
 export type SessionProps = { id: string; name: string; parent: ParentLink | null; live: LiveStatus | null; aside: boolean;
   /** 止まっている理由（shared の stopReasonOf）。見出しの点と端末の縁を替える。無ければ null。 */
   reason?: StopReason | null;
-  /** 開いている会話の札（許可と質問）。ターミナルの真上の帯に出す。無ければ null か無し。 */
+  /** 開いている会話の確認（許可と質問）。ターミナルの真上の帯に出す。無ければ null か無し。 */
   ask?: LocalAskBandProps | null;
   /** 見出しの名前の横に出す、要約の 1 文。無ければ null。 */
   oneLiner: string | null;
@@ -89,7 +89,7 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
    * ほかの PC の Claude Code の会話を、チャットの形で見て続ける画面（views/PeerChatPane.tsx）。
    * watch が真の間、画面は見張りを張る。view が null の間（読み込み中、見続けられなかった）は、読み取り専用のトランスクリプトを出す。
    */
-  peerChat?: { watch: boolean; view: PeerChatView | null; /** 右の欄の現在の札（元の PC の材料から組む）。無ければ右の欄を出さない。 */ card?: NowCardProps | null; /** 右の欄の目次（元の PC の turns から組む）。無ければ（古い相手）目次を出さない。 */ toc?: PeerToc | null; /** クラウドの Worker が古くて見張れず、読み取り専用のままになっている。見出しの下に帯を出す。 */ workerOutdated?: boolean };
+  peerChat?: { watch: boolean; view: PeerChatView | null; /** 右の欄の現在のカード（元の PC の材料から組む）。無ければ右の欄を出さない。 */ card?: NowCardProps | null; /** 右の欄の目次（元の PC の turns から組む）。無ければ（古い相手）目次を出さない。 */ toc?: PeerToc | null; /** クラウドの Worker が古くて見張れず、読み取り専用のままになっている。見出しの下に帯を出す。 */ workerOutdated?: boolean };
   /** ほかの PC の会話の画面のタブ列（チャット本体と SSH のシェルタブ）。peer chat の候補でなければ省く。 */
   peerShell?: PeerShellProps;
   /** このセッションを起こしたセッション（SessionDto.spawnedBy）。store に無い、または起こされていなければ null、省けば出さない。 */
@@ -110,7 +110,7 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
    * 設定 translateEnglish が切のとき、生きた run が無いときは空。省けば空として読む。
    */
   termReplies?: string[];
-  /** 動いている会話のターミナルの、答えを待っている質問の札で訳す英語の文（問いと選択肢の説明。presenters/termReplies.ts の pendingAskTexts）。 */
+  /** 動いている会話のターミナルの、答えを待っている質問の確認で訳す英語の文（問いと選択肢の説明。presenters/termReplies.ts の pendingAskTexts）。 */
   termFields?: string[];
   /** ターンの目次。古い順。turnsComplete は会話の最初の指示まで読み込んでいるか。 */
   turnRows: TurnRowProps[]; turnsComplete: boolean; turnsPending: boolean; turnCount: TurnCount | null; loadingOlder: boolean; openTurnItems: TranscriptItem[]; turnJump: { seq: number; status: TurnJumpStatus } | null;
@@ -124,7 +124,7 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
   /** 読んだ頁より新しい行がまだあるか（検索の結果から真ん中の頁だけを読んで開いたとき）。 */
   hasNewer: boolean;
   /**
-   * そのセッションを最後に動かしたアカウントの札（名前と色）。
+   * そのセッションを最後に動かしたアカウントのチップ（名前と色）。
    * アカウントが 2 件以上あるときだけ出し、1 件以下なら null で、(i) のポップオーバーに行を足さない。
    */
   account: { name: string; color: string } | null;
@@ -138,13 +138,13 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
    * when は跳ばしたターンの時刻。
    */
   transcriptBand: { when: string } | null;
-  /** ほかの PC から来た文の預かりの帯と、渡した直後の札（presenters/peerOrigin.ts）。Claude の枠にだけ出す。無ければ null か無し。 */
+  /** ほかの PC から来た文の預かりの帯と、渡した直後の通知（presenters/peerOrigin.ts）。Claude の枠にだけ出す。無ければ null か無し。 */
   peerOrigin?: PeerOriginProps | null;
   /** 今の context の量（状態の行の右端の label）。量が無ければ無し。 */
   ctx?: ContextGauge | null;
-  /** 現在の札（右の欄の上）。生きた run があるときだけ。 */
+  /** 現在のカード（右の欄の上）。生きた run があるときだけ。 */
   strip: NowCardProps | null;
-  /** 現在の札の「同じファイルを編集中」の 1 節（presenters/overlap.ts）。重なりが無ければ null。 */
+  /** 現在のカードの「同じファイルを編集中」の 1 節（presenters/overlap.ts）。重なりが無ければ null。 */
   overlap?: OverlapProps | null;
   /** 終わったセッションの、トランスクリプトの冒頭の 1 枚。run が無いときだけ。 */
   lead: LeadCardProps | null;
@@ -154,12 +154,12 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
    * 1 行は「再開」から続けられることを言うので、再開を押せない会話（ほかの PC の会話、本文が無い）には付けない。Claude の会話にも付けない。
    */
   endedLine?: EndedLine | null;
-  /** 見出しの名前の横の札（ロック、トランスクリプトの在りか）。 */
+  /** 見出しの名前の横のラベル（ロック、トランスクリプトの在りか）。 */
   badges: BadgeProps[];
   /**
-   * 見出しの状態の札（4A）。主の操作の左に置き、選ぶとセッションの状態を変える。
+   * 見出しの状態のステータス（4A）。主の操作の左に置き、選ぶとセッションの状態を変える。
    * 状態の無い会話は Active。auto と title は、hangar が自動で付けた状態の印と理由（row.ts の statusMark）。
-   * 本文が消えた会話では null で、札を出さない。省けば null として読む。
+   * 本文が消えた会話では null で、ステータスを出さない。省けば null として読む。
    */
   statusPick?: StatusPick | null;
   /** 見出しの (i) のポップオーバーの行。 */
@@ -167,7 +167,7 @@ export type SessionProps = { id: string; name: string; parent: ParentLink | null
   /** 持ち主の違いで git が断ったときの、許すコマンド。(i) の行の下に、訳と一緒に写せる形で出す。断っていなければ null か無し。 */
   gitFix?: string | null;
   /**
-   * git の表示（0.5.0）。chip は現在の札と冒頭の 1 枚に置く札（まだ届いていないものと git でないものは null）、files は「変更したファイル」の差分の一覧。
+   * git の表示（0.5.0）。chip は現在のカードと冒頭の 1 枚に置くラベル（まだ届いていないものと git でないものは null）、files は「変更したファイル」の差分の一覧。
    * まだ git を読んでいないセッションは null。
    */
   git?: SessionGitView | null };
@@ -386,13 +386,13 @@ function changedFilesOf(events: TranscriptEvent[], results: Map<string, ToolResu
   return [...files.values()];
 }
 
-/* ---- 終わった画面の見出しの下の 1 行と要約の札、見出しの札 ---- */
+/* ---- 終わった画面の見出しの下の 1 行と要約のカード、見出しのステータス ---- */
 
 /** 冒頭の 1 枚の「変更したファイル」の 1 行。added と removed は、読み込んだ本文の窓にある分だけ持つ（無ければ null）。 */
 export type LeadFileRow = { path: string; dir: string; base: string; created: boolean; added: number | null; removed: number | null; edits: string; byAgent: string | null; openLabel: string };
 export type LeadCardProps = {
   label: string;
-  /** title は札のツールチップ（日本語の説明、自動の Done はその理由）、auto は hangar が自動で付けた Done（札に ✦ と点線の枠）。 */
+  /** title はステータスのツールチップ（日本語の説明、自動の Done はその理由）、auto は hangar が自動で付けた Done（ステータスに ✦ と点線の枠）。 */
   status: { value: 'active' | 'paused' | 'done' | 'archived'; label: string; since: string | null; title: string; auto: boolean };
   /** 最終メッセージの文（「最終メッセージ 5 分前」）。区切りを付けたので止めたときは stopped を、中断したときは interrupted を出すので null。 */
   ended: string | null;
@@ -403,11 +403,11 @@ export type LeadCardProps = {
   /** 「要約のみ」「トランスクリプトがありません」。 */
   flags: string[];
   /**
-   * 要約の札（S5）の中身。sourceLine（作成元）は札に行として出さず、進捗の title に置く。
+   * 要約のカード（S5）の中身。sourceLine（作成元）はカードに行として出さず、進捗の title に置く。
    * 土台の要約（索引が組んだ事実）は要約ではないので null にする。本文が消えた会話だけは、残った手がかりとして出す。
    */
   summary: { body: string; nextSteps: string[]; nextStepsLabel: string; progress: string; sourceLine: string } | null;
-  /** 要約の札の注記（作成中、作成できなかった）。要約が無くても札を出して言う。失敗の理由は title で読める。 */
+  /** 要約のカードの注記（作成中、作成できなかった）。要約が無くてもカードを出して言う。失敗の理由は title で読める。 */
   notice: { kind: 'pending' | 'failed'; text: string; title: string | null } | null;
   canRegenerate: boolean; regenerate: string;
   files: { label: string; count: number; rows: LeadFileRow[]; note: string | null };
@@ -463,9 +463,9 @@ function leadFiles(i: LeadInput, t: Translate): LeadCardProps['files'] {
 }
 
 /**
- * 終わったセッションの、見出しの下の 1 行（H1）と、右の欄の要約の札（S5）の中身（2026-10-16 の試作）。
- * 1 行にはステータスの札と設定した日、最終メッセージ（最後の入力・返答の時刻）、ターンとトークンとコスト、git と変更したファイルとアーティファクトと PR の札を並べる。
- * 要約の札には、要約の本文、次のステップ、進捗、作成中と失敗の知らせ、「要約を再生成」を入れる。
+ * 終わったセッションの、見出しの下の 1 行（H1）と、右の欄の要約のカード（S5）の中身（2026-10-16 の試作）。
+ * 1 行にはステータスのステータスと設定した日、最終メッセージ（最後の入力・返答の時刻）、ターンとトークンとコスト、git と変更したファイルとアーティファクトと PR のラベルを並べる。
+ * 要約のカードには、要約の本文、次のステップ、進捗、作成中と失敗の知らせ、「要約を再生成」を入れる。
  * 土台の要約（索引が組んだ事実の羅列）と、「要約はありません」「要約は設定で有効にできます」は出さない（見出しと重なる事実の羅列になっていた）。
  */
 export function presentLeadCard(i: LeadInput, t: Translate): LeadCardProps {
@@ -481,7 +481,7 @@ export function presentLeadCard(i: LeadInput, t: Translate): LeadCardProps {
   return {
     label: t('session.lead.label'),
     status: { value: status, label: STATUS_LABEL[status], since: s.state?.setAt != null && s.state.status ? t('session.lead.statusSince', { date: monthDay(s.state.setAt) }) : null, ...statusMark(t, s.state, s.stats, s.summary, s.lastActivityAt) },
-    // ほかの PC で実行中（応答のあるロック）の間は終わっていないので、終了を出さない。見出しの札が「<PC 名> で実行中」と言う。
+    // ほかの PC で実行中（応答のあるロック）の間は終わっていないので、終了を出さない。見出しのラベルが「<PC 名> で実行中」と言う。
     // 時刻は最後の入力・返答で数える。最後の動きは、返答の後の system の記録や再開した時刻でも進むため。持たない会話だけ最後の動きで数える。
     ended: stopped || interrupted || (s.lock && !s.lock.stale) ? null : t('session.lead.ended', { when: relativeTime(t, s.lastTurnAt ?? s.lastActivityAt, i.now) }),
     stopped,
@@ -503,14 +503,14 @@ export function presentLeadCard(i: LeadInput, t: Translate): LeadCardProps {
   };
 }
 
-/** 見出しの状態の札の中身。value は ProjectStatus と同じ 4 つで、状態の無い会話は active。 */
+/** 見出しの状態のステータスの中身。value は ProjectStatus と同じ 4 つで、状態の無い会話は active。 */
 export type StatusPick = { value: 'active' | 'paused' | 'done' | 'archived'; auto: boolean; title: string };
 
-/** 見出しの名前の横に出す札。ロックと、トランスクリプトが他の PC にあること。どちらも操作できない理由なので、ポップオーバーには隠さない。 */
+/** 見出しの名前の横に出すラベル。ロックと、トランスクリプトが他の PC にあること。どちらも操作できない理由なので、ポップオーバーには隠さない。 */
 export type BadgeProps = { kind: 'lock' | 'stale' | 'remote' | 'phone' | 'phoneBypass'; label: string; title: string | null };
 
 /**
- * 見出しの名前の横の札。
+ * 見出しの名前の横のラベル。
  * ロックは、他の PC が握っている間の「<PC 名> で実行中」と、応答が途絶えた「<PC 名> から応答がありません」（kind を stale にして色を替える）。
  * 「トランスクリプトは他の PC にあります」は再開とフォークを押せない理由なので、ロックと同じ扱いにする。
  * スマホから起動した会話は、ラベル「スマホから」を先頭に置く（Bypass permissions は kind を phoneBypass にして赤い枠）。
@@ -534,7 +534,7 @@ export type DetailRow = { name: string; value: string; mono?: boolean; dot?: str
 const LAUNCH_KEY = { start: 'session.launch.start', resume: 'session.launch.resume', fork: 'session.launch.fork' } as const;
 
 /**
- * 見出しの (i) のポップオーバーの行（設計書 2.3 の表）。毎回は見ない属性と、現在の札や冒頭の 1 枚に置かない数（コンテキスト使用量、コストを含む）をここに集める。
+ * 見出しの (i) のポップオーバーの行（設計書 2.3 の表）。毎回は見ない属性と、現在のカードや冒頭の 1 枚に置かない数（コンテキスト使用量、コストを含む）をここに集める。
  * 値の無い行は出さない（効果レベルを選んでいない、権限モードを選ばなかった起動、変更も PR も無い、など）。
  * 権限モードは、起動のときに選んだ値で、起動のあとに Claude の中で切り替えた値は分からない（`RunDto.permissionMode`）。
  */
@@ -551,7 +551,7 @@ export function presentDetails(s: SessionDto, run: RunDto | null, account: { nam
   if (account) rows.push({ name: t('session.details.account'), value: account.name, dot: account.color });
   if (run) rows.push({ name: t('session.details.launch'), value: t('session.details.launchValue', { kind: t(LAUNCH_KEY[run.kind]), when: when(run.startedAt) }) });
   rows.push({ name: t('session.details.usage'), value: t('session.details.usageValue', { turns: turnsText(s.stats.turns, t), tokens: t('session.stats.tokens', { n: tokensLabel(s.stats.inputTokens + s.stats.outputTokens) }) }) });
-  // 実行中の札に置かなくなった数（2026-10-11）。届いているときだけ出す。
+  // 実行中のカードに置かなくなった数（2026-10-11）。届いているときだけ出す。
   if (s.stats.contextPercent !== null) rows.push({ name: t('session.stats.context'), value: percentLabel(t, s.stats.contextPercent) });
   if (s.stats.costUsd !== null) rows.push({ name: t('session.stats.cost'), value: costLabel(s.stats.costUsd) });
   if (s.stats.filesChanged > 0) rows.push({ name: t('session.details.files'), value: t('session.details.filesValue', { n: s.stats.filesChanged }) });
@@ -614,7 +614,7 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   // サブエージェントには統計が無いので、その窓の行の数にする（古い行が残るなら + を添える）。
   const olderLeft = slice ? slice.total > slice.items.length && !slice.olderDone : false;
   const turnCount: TurnCount | null = turnsPending ? null : view.agentId !== null ? { n: turnList.length, plus: olderLeft } : { n: s.stats.turns, plus: false };
-  // 現在の札は実行中だけ。サブエージェントの transcript を開いている間は、events が主線ではない。
+  // 現在のカードは実行中だけ。サブエージェントの transcript を開いている間は、events が主線ではない。
   // events は最新の 500 件の窓かもしれないので、ターンの頭は digest（サーバが全体から決めた seq）を先に使う。
   const lastTurn = turnList[turnList.length - 1] ?? null;
   const complete = slice ? slice.total <= slice.items.length : true;
@@ -651,12 +651,12 @@ export function presentSession(state: State, store: Store, now: number, id: stri
   const transcriptBand = tj && aliveRun && tj.runId === aliveRun.id && (tj.status === 'found' || tj.status === 'notFound') ? { when: (turnRows.find((r) => r.seq === tj.seq)?.when ?? '').slice(0, 5) } : null;
   // splitTab が閉じたタブを指していることがあるので、左と違う最初のタブに落とす。
   const right = view.split && canSplit && selectedTab ? open.find((x) => x.id === view.splitTab && x.id !== selectedTab) ?? open.find((x) => x.id !== selectedTab) ?? null : null;
-  // opencode の会話には Claude のアカウントが無い。対応に無い会話としてメインのアカウントの札を出さないよう、札は出さない。
+  // opencode の会話には Claude のアカウントが無い。対応に無い会話としてメインのアカウントのカードを出さないよう、カードは出さない。
   const sessionAccount = hasMultipleAccounts(store) && (agentKind === null || AGENT_UI_CAPS[agentKind].accounts) ? accountOfSession(store, id) : null;
   const artifactCards = artifactsOf(store, { sessionId: id }).map((a) => presentArtifactCard(t, a, now));
   const account = sessionAccount ? { name: sessionAccount.name, color: sessionAccount.color } : null;
   // 現在の帯は生きた run があるときだけ。右パネルの「いま」の段が持っていた中身がここへ移る。
-  // 止まっている理由（許可待ち、使用制限、リセット済み）。現在の札の欄、見出しの点、端末の縁が使う。
+  // 止まっている理由（許可待ち、使用制限、リセット済み）。現在のカードの欄、見出しの点、端末の縁が使う。
   const reason = stopReasonOf(s);
   const strip = alive ? presentNowCard({
     digest: store.liveDigests[id] ?? null, events, turnFrom: store.liveDigests[id]?.turnStartSeq ?? lastTurn?.from ?? 0,
@@ -665,12 +665,12 @@ export function presentSession(state: State, store: Store, now: number, id: stri
     waited: durationLabel(t, now - (s.lastActivityAt ?? now)), artifacts: artifactCards,
     reason, permission: s.permission, limit: s.limit, waitingFor: s.waitingFor,
     liveHints: store.settings?.liveHints !== false,
-    // Claude Code 以外の会話は、見出しの語と、意図が無いときの依頼と、札の下の使用量の欄が変わる（計画の C5）。
+    // Claude Code 以外の会話は、見出しの語と、意図が無いときの依頼と、カードの下の使用量の欄が変わる（計画の C5）。
     agent: otherAgent ?? DEFAULT_AGENT_KIND,
     usage: otherAgent !== null && AGENT_UI_CAPS[otherAgent].usagePanel ? { contextPercent: s.stats.contextPercent, contextTokens: s.stats.contextTokens ?? null, costUsd: s.stats.costUsd, model: s.stats.model } : null,
     firstPrompt: s.firstPrompt, firstTurn: s.stats.turns <= 1,
   }, t) : null;
-  // 終わったセッションの見出しの下の 1 行と要約の札。ターミナルが出る間（run がある間）は出さない。
+  // 終わったセッションの見出しの下の 1 行と要約のカード。ターミナルが出る間（run がある間）は出さない。
   const summaryOff = (store.settings?.summaryEngine ?? 'off') === 'off';
   const lead = run === null ? presentLeadCard({ session: s, now, gone: gone !== null, summaryPending: store.summaryPending[id] === true, summaryError: store.summaryFailed[id] ?? null, summaryOff, artifacts: artifactCards, editor: store.settings, files: store.sessionFiles[id] ?? null, windowFiles: changedFiles }, t) : null;
   const props: SessionProps = {

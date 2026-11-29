@@ -139,7 +139,7 @@ Node が何も無いときは一般の入れ方にする。macOS は `brew insta
 古い Node があるときは、今の Node を置き換えない入れ方を先に出す。
 macOS は Homebrew の `node@22`（版つきの formula は既定の `node` を置き換えない）か nvm、Linux は nvm である。
 Windows は公式の zip を別のフォルダ（例 `%LOCALAPPDATA%\Programs\node22`）に展開して指す道を先に、nvm-windows を添え、winget の LTS は今の Node を置き換えると添えて最後に置く。
-指し方は、起動の失敗の札の「node を選ぶ…」（Windows は「node.exe を選ぶ…」）か `nodePath` である。
+指し方は、起動の失敗のカードの「node を選ぶ…」（Windows は「node.exe を選ぶ…」）か `nodePath` である。
 CLI の `launch-cli.ts` の `TEXT` も同じ順にする（nvm-windows の行は殻と同じ文）。
 サーバ側でも親プロセスの生存を監視し、親が消えたら自ら終了する。
 `hangar start` も、サーバを子プロセスとして立てる。
@@ -157,7 +157,7 @@ CLI（`cli.mjs`）は、サーバの入口 `index.ts` ではなく、サーバ�
 入口から取ると、esbuild がサーバ全体を `cli.mjs` にも束ね、同梱物にサーバが二重に入るためである。
 ネイティブモジュールは Node の ABI に縛られるため、同梱時の Node のメジャー版とアーキテクチャを `manifest.json` に記録し、探索ではそれと一致する Node だけを採る。
 起動時に 4177 で既にサーバが応答していれば、互換の版が殻と同じときだけ、そのサーバを採用して子プロセスを起こさない。
-版が違えば採らず、そのサーバも止めずに、読み込み画面に失敗の札で理由を出す（「互換の版番号」、「起動の失敗の札」）。
+版が違えば採らず、そのサーバも止めずに、読み込み画面に失敗のカードで理由を出す（「互換の版番号」、「起動の失敗のカード」）。
 
 ### 起動の組み立て
 
@@ -217,23 +217,23 @@ CLI（`cli.mjs`）は、サーバの入口 `index.ts` ではなく、サーバ�
 
 サーバは、起動が転んだとき、`<HANGAR_HOME>/boot-error.json` に `{ kind, params, detail }` を書いてから終了コード 1 で終わる（`boot/bootError.ts`、呼ぶのは入口の `runMain`）。
 失敗したサーバは立ち上がっていないので、HTTP ではなくファイルで渡す。
-殻はこれを読んで失敗の札の種類を決める（殻の側は「起動の失敗の札」の節）。
+殻はこれを読んで失敗のカードの種類を決める（殻の側は「起動の失敗のカード」の節）。
 
 - `kind` は 4 種類である。`server-exited`（下の 3 つに当たらない、起動の途中での失敗）、`port-in-use`（listen の `EADDRINUSE`）、`db-too-old`（`DbTooOldError`）、`db-backup-failed`（`DbBackupError`）。互換の版の合わない別のサーバが 4177 で動いている失敗は、サーバが起きる前に殻が決めるので、ここには入れない。
 - `params` は文字列か数だけを持つ。`port-in-use` は `port` と `host`（読めた分だけ）、`db-too-old` は `file`、`found`、`baseline`、`db-backup-failed` は `file`（取ろうとした控え）と `dir`（控えの置き場）、`server-exited` は空である。
 - `detail` は例外の文そのものである。見出しや次にすることの文は書かない。その文は殻の読み込みの頁の日英の表が、`kind` と `params` から出す（文は辞書から出す、という D5 の決め）。
 - 書き込みは一時のファイルへ書いてから改名する。殻が書きかけを読まないためである。置き場がまだ無いうちの失敗でも書けるよう、置き場は作る。書けなくても、元の失敗の報告（`console.error`）と終了コード 1 は変えない。書き込みの失敗が、起動の失敗を隠してはならないからである。
-- 古いファイルは、**サーバを起こす前に消す**（`runMain` の先頭）。起動が成功したときに消す形にはしない。成功を待つと、前の失敗のファイルが残ったまま次の起動が理由を書けずに死んだとき（Node が見つからない、置き場に書けない、が書く前の失敗になる）、殻が古い理由を今回のものと取り違えるからである。起こす前に消せば、ファイルがあるなら今回の失敗か、サーバが起きる前に死んだ回の古い失敗のどちらかになり、後者は殻が自分の子の起動より古い更新時刻のファイルを捨てて見分ける（「起動の失敗の札」の節）。消せないときも起動は止めない。
+- 古いファイルは、**サーバを起こす前に消す**（`runMain` の先頭）。起動が成功したときに消す形にはしない。成功を待つと、前の失敗のファイルが残ったまま次の起動が理由を書けずに死んだとき（Node が見つからない、置き場に書けない、が書く前の失敗になる）、殻が古い理由を今回のものと取り違えるからである。起こす前に消せば、ファイルがあるなら今回の失敗か、サーバが起きる前に死んだ回の古い失敗のどちらかになり、後者は殻が自分の子の起動より古い更新時刻のファイルを捨てて見分ける（「起動の失敗のカード」の節）。消せないときも起動は止めない。
 - 殻が読むのは、自分の子が死んだときだけにする。動いているサーバがあるあいだに別のサーバ（`hangar start` など）がポートの失敗を書いても、動いているサーバの起動を失敗にしないためである。
 
-#### 起動の失敗の札
+#### 起動の失敗のカード
 
-殻は起動の失敗を 9 種類の札のどれかに分け、読み込みの頁が 1 枚の札で出す（試作は `docs/superpowers/specs/2026-10-09-small-screens/options.html` の起動の失敗の B 案）。
+殻は起動の失敗を 9 種類のカードのどれかに分け、読み込みの頁が 1 枚のカードで出す（試作は `docs/superpowers/specs/2026-10-09-small-screens/options.html` の起動の失敗の B 案）。
 殻の側は `src-tauri/src/bootfail.rs`、頁の側は `loading/boot-fail.js`（文の表）と `loading/boot.js`（描画）である。
 
-- 種類は 9 つである。サーバが書く 4 つ（上の `kind`）に、殻が自分で決める 5 つを足す。`compat-mismatch`（互換の版の合わない別のサーバ。ポートと 2 つの版を `params` に持つ）と、合う Node が無いときの 3 つ（`node-missing`、`node-version-mismatch`、`node-arch-mismatch`。下の「Node の札」）と、`other`（殻のそれ以外の失敗：App Translocation、頁を移せない、応答が途切れた、など。理由は `detail` に殻の文で載せる）である。種類の並びは Rust の `KINDS` と頁の `FAIL_KINDS` で同じにし、`config.test.ts` が突き合わせる。
+- 種類は 9 つである。サーバが書く 4 つ（上の `kind`）に、殻が自分で決める 5 つを足す。`compat-mismatch`（互換の版の合わない別のサーバ。ポートと 2 つの版を `params` に持つ）と、合う Node が無いときの 3 つ（`node-missing`、`node-version-mismatch`、`node-arch-mismatch`。下の「Node のカード」）と、`other`（殻のそれ以外の失敗：App Translocation、頁を移せない、応答が途切れた、など。理由は `detail` に殻の文で載せる）である。種類の並びは Rust の `KINDS` と頁の `FAIL_KINDS` で同じにし、`config.test.ts` が突き合わせる。
 - 殻が `boot-error.json` を読むのは、**自分の子が死んだとき**だけである（`wait_for_server` と `wait_for_ready` の死の枝）。読むときは、子を起こす直前の時刻（`AppState.child_started`）より更新の時刻が古いファイルを捨てる。読めない、古い、無い、のときは `server-exited` にし、詳細に `desktop.log` の終わりの 20 行を載せる（Node のネイティブモジュールが読めない、などは標準エラーにしか出ない）。ファイルが殻の決める 5 つを名乗っても採らず、知らない種類と同じく `server-exited` に落とす。
-- 殻は札の文を書かない。頁へは、決まった式 `window.__hangarBootFail(<JSON>)` で `{ kind, params, detail, lang, version, os, home, sep }` だけを渡す。`home` は置き場の名前（利用者のホームを `~` に縮めたもの。`HANGAR_HOME` に従う）で、札の文と命令に入れる。
+- 殻はカードの文を書かない。頁へは、決まった式 `window.__hangarBootFail(<JSON>)` で `{ kind, params, detail, lang, version, os, home, sep }` だけを渡す。`home` は置き場の名前（利用者のホームを `~` に縮めたもの。`HANGAR_HOME` に従う）で、カードの文と命令に入れる。
   `sep` は OS のパスの区切り（Windows は `\`）で、頁は置き場とファイルの名前（`desktop.log`、`hangar.db`、`backups` と `db`）をこれでつなぐ。
   `~` に縮めるときも、ホームの後ろの区切りはそのまま残す（Windows なら `~\.agent-hangar`）。
   区切りを `/` に決め打ちしていたので、Windows では記録の場所が `\.agent-hangar/desktop.log` のように区切りを混ぜて出ていた（2026-10-11、Windows の実機の確かめで見つけた）。
@@ -248,8 +248,8 @@ CLI（`cli.mjs`）は、サーバの入口 `index.ts` ではなく、サーバ�
 - 失敗は、殻が状態として持ち、頁が引き取る。
   殻は失敗の材料を `Ui.failure` に置いてから、その場でも評価で渡す。
   起動画面（`loading/boot.js`）は口（`__hangarBootFail` など）を作り終えた時点で、殻の命令 `boot_state` を一度だけ呼び、`{ failure, progress, finishing, lang }` を引き取る。
-  失敗があれば札を出し、無くて読み込みが終わった合図（`finishing`）が打たれていれば合図を描き、索引の進み具合（`progress`）は待っている間の文に使う。
-  `lang` は待っている間の文（読み込み中、何をしているか、ようこそ）の言語で、札と同じ `page_language` で決める。
+  失敗があればカードを出し、無くて読み込みが終わった合図（`finishing`）が打たれていれば合図を描き、索引の進み具合（`progress`）は待っている間の文に使う。
+  `lang` は待っている間の文（読み込み中、何をしているか、ようこそ）の言語で、カードと同じ `page_language` で決める。
   日英の表は `loading/boot-frames.js` の `WAIT` にある。頁は `lang` が届くまで待っている間の文を出さない（英語の OS で日本語を一瞬出さないため）。問い合わせが断られたら日本語にする。
   口が出来た後に起きたことは、その場の評価で届く。殻は状態に置くのを先にするので、どちらかで必ず届く。
   状態は「もう一度試す」（`retry_boot`）で空にし、サーバの頁へ移った後は何も返さない。
@@ -257,24 +257,24 @@ CLI（`cli.mjs`）は、サーバの入口 `index.ts` ではなく、サーバ�
   macOS では合図の時点でまだ `boot.js` が走っておらず（`document.readyState` は `interactive`、口は未定義）、渡し直しも落ちた。
   Node の無い Mac で、起動から 40ms で出た失敗が届かず、読み込み中のまま止まった（2026-10-11）。
   Windows も同じ作りで引き取るので、合図と頁の走る順に頼らない。
-- 札に切り替わることは、CI が build した殻で確かめる。
+- カードに切り替わることは、CI が build した殻で確かめる。
   試験のための書き出しの口があり、試験用の feature（`boot-probe`）を立てた build で、殻が `HANGAR_BOOT_PROBE`（書き出す先のファイル）を持って起きたときだけ働く（`src-tauri/src/bootprobe.rs`）。
   CI の段も配布も release の build（`tauri build`）なので、`debug_assertions` では分けられない。
   そこで CI の段の build だけが `--features boot-probe` を立て（desktop ジョブの `.app` の build と、windows ジョブが composite action に渡す `features`）、`release.yml` は立てない。
   配布の build では、環境変数を渡されても書き出さない。
-  そのとき殻は `boot_state` に `probe: true` を添え、起動画面は描いた様子（`data-level`、札が見えているか、種類、言語、見出し、詳細）を DOM から読んで、命令 `boot_probe` で殻に渡す（`loading/boot.js` の `report`）。
+  そのとき殻は `boot_state` に `probe: true` を添え、起動画面は描いた様子（`data-level`、カードが見えているか、種類、言語、見出し、詳細）を DOM から読んで、命令 `boot_probe` で殻に渡す（`loading/boot.js` の `report`）。
   殻はそれを JSON にして、そのファイルへ書く（16 KiB まで、一時のファイルから名前を替える）。
   変数が無いときは、`probe` は偽で、頁は `boot_probe` を呼ばず、呼ばれても殻は何も書かない。
   CI の desktop ジョブ（macOS）は `.app` を build し、`apps/desktop/scripts/ci-boot-probe-macos.sh` で一時の場所へ写して、一時のホーム、無いパスを指す `nodePath`、最小の `PATH` だけを渡して起こす（`env -i`）。
   殻が探す場所のうちホームの外のもの（Homebrew の `bin/node` と `node@N` の入れ先、`node.rs` の `UNIX_NODE_PLACES` の `/` で始まるもの）は一時のホームでは外れないので、その段の間だけ脇へ退ける（ランナーには Homebrew の Node がある）。
   windows ジョブは、作ったインストーラで入れ直し、`apps/desktop/scripts/ci-boot-probe-windows.ps1` で殻に渡す環境だけを差し替えて Node を見えなくする（`ProgramFiles` と `LOCALAPPDATA` を空の場所へ、`NVM_*` を外し、`PATH` から `node.exe` のある項目を外す）。
   Windows は 64 ビットの子を起こすとき `ProgramFiles` を `ProgramW6432` の値で書き直すので、`ProgramW6432` も同じ空の場所へ向ける（向けないと、殻は `C:\Program Files\nodejs` の Node を見つけた）。
-  どちらも `apps/desktop/scripts/boot-probe-check.ts` が書き出しを読み、札が見えて種類が `node-missing`、詳細に「Node <版>」が入るまで待つ（上限 60 秒）。
+  どちらも `apps/desktop/scripts/boot-probe-check.ts` が書き出しを読み、カードが見えて種類が `node-missing`、詳細に「Node <版>」が入るまで待つ（上限 60 秒）。
   殻が Node を見つけてサーバを起こしたら（desktop.log の `node … server` の行）、探す場所が増えたとみて落とす。
   撮れた画面と殻の記録は、実行の artifact に 7 日だけ残す。
   殻（Tauri）は実行ファイルのパスにシンボリックリンクが混じるとリソースの場所を決められないので、写す先は実の名前に直してから使う（macOS の `/var` はリンクである）。
 - 殻が同梱のサーバを起こして本当の画面へ移る正常な道も、macOS の CI が build した殻で確かめる。
-  札の段は Node を隠すので、殻の `server_command`（選んだ Node、`HANGAR_UI_DIST`、`HANGAR_PARENT_PID`、PATH の足し方）を通らない。
+  カードの段は Node を隠すので、殻の `server_command`（選んだ Node、`HANGAR_UI_DIST`、`HANGAR_PARENT_PID`、PATH の足し方）を通らない。
   `bundle-server.test.ts` が通す `bin/hangar start` の経路も、殻のこの経路とは別である。
   desktop ジョブは `apps/desktop/scripts/ci-boot-normal-macos.sh` で `.app` を一時の場所へ写し、一時のホームの `settings.json` の `nodePath` で setup-node の Node を指し、`PATH` を Finder から起きたときと同じ最小のものにして起こす（`env -i`）。
   `apps/desktop/scripts/boot-normal-check.ts` が次を順に見る（上限 150 秒）。
@@ -284,41 +284,41 @@ CLI（`cli.mjs`）は、サーバの入口 `index.ts` ではなく、サーバ�
   鍵付きの `GET /` が同梱の `ui/index.html` をそのまま返し、そこから読む資産も返る。
   殻が画面を移し（`navigating to the server`）、WebKit の通信のプロセスがサーバへつなぐ（UI は起動の時に WebSocket を張る）。
   起動画面は tauri の中の頁でサーバへはつながないので、このつなぎはサーバの頁のものである。
-  起動画面の書き出し（`HANGAR_BOOT_PROBE`）は、失敗の札が出ていれば落とし、読み込みの合図（印が `ready`）を描いていれば記録に書く。
+  起動画面の書き出し（`HANGAR_BOOT_PROBE`）は、失敗のカードが出ていれば落とし、読み込みの合図（印が `ready`）を描いていれば記録に書く。
   合図は必須にしない。サーバが起動画面の読み込みより先に用意できると、殻は合図を打たずに画面を移す。
   CI の空のホームでは索引が 0.1 秒で済み、起動画面は何も書かないうちに移った（2026-10-11）。
   殻を止めると、サーバも `HANGAR_PARENT_PID` の見張りで降りる（20 秒まで待つ）。
   release の macos ジョブも、署名した後、dmg を作る前に、署名した `.app` で同じ台本を回す。
   書き出しを必須にしないので、配布の build から書き出しの口を外しても、この段は落ちない。
-- 札の中は、見出し、何が起きたか、番号つきの次にすること（順序つきの一覧）、コピーできる命令、詳細（最初から開いた記録。「全文をコピー」つき）、下端のアプリの版と OS、「ログを開く」「もう一度試す」の順に並べる。ロゴは左上に小さく退ける（信号の 3 点の右、UI の `--lights-end` と同じ幅から）。命令と詳細だけを等幅にする。
+- カードの中は、見出し、何が起きたか、番号つきの次にすること（順序つきの一覧）、コピーできる命令、詳細（最初から開いた記録。「全文をコピー」つき）、下端のアプリの版と OS、「ログを開く」「もう一度試す」の順に並べる。ロゴは左上に小さく退ける（信号の 3 点の右、UI の `--lights-end` と同じ幅から）。命令と詳細だけを等幅にする。
   命令の欄は切らずに折り返して全文を見せる（以前は 1 行に収めて末尾を … で切っていて、Windows の長い PowerShell の命令が画面で読めなかった。2026-10-11）。
   起動画面は UI の書体（JetBrains Mono）を読み込まないので、等幅は `ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono', Consolas, monospace` の順に OS の書体を使う。日本語の Windows の既定の等幅（MS ゴシックなど）は `\` を `¥` の字形で描くので、パスやコマンドが `¥` に見えないよう、`\` を正しく描く書体を総称の `monospace` より先に置く。
   本文とボタンも、起動画面は Inter を読み込まないので、欧文は日本語の書体で描かれ、Windows では `\` が `¥` に見えていた（2026-10-11、Windows の実機の確かめで見つけた）。
   そこで `'Inter Variable', 'Segoe UI', 'Hiragino Sans', sans-serif` と、Windows の UI の書体を日本語の書体より先に置く。Segoe UI は macOS に無いので macOS の見た目は変わらず、日本語の字は Segoe UI に無いので、これまでどおり後ろの書体で描く。
-  詳細が伸びても札が窓（最小 900×600）に収まるよう、詳細の枠だけが縮んで中で流れ、操作は見えたままである。焦点は札が出たとき「もう一度試す」に置く（Enter で押せる）。Tab の順は、命令のコピー、詳細、全文をコピー、更新を確認、ログを開く、もう一度試す。
-- 札の中から更新を受け取れる（2026-10-11）。
-  起動に失敗する版を入れた人は UI まで届かないので、UI の自動の確認と右下の札では新しいバージョンを受け取れず、手で入れ直すしかなかった（rc.1 の Windows）。
+  詳細が伸びてもカードが窓（最小 900×600）に収まるよう、詳細の枠だけが縮んで中で流れ、操作は見えたままである。焦点はカードが出たとき「もう一度試す」に置く（Enter で押せる）。Tab の順は、命令のコピー、詳細、全文をコピー、更新を確認、ログを開く、もう一度試す。
+- カードの中から更新を受け取れる（2026-10-11）。
+  起動に失敗する版を入れた人は UI まで届かないので、UI の自動の確認と右下の通知カードでは新しいバージョンを受け取れず、手で入れ直すしかなかった（rc.1 の Windows）。
   下端の版と OS の横に「更新を確認」を置き、押すと殻の `update_check` を呼ぶ（その間は押せない「確認中…」）。
-  新しいバージョンが無ければ釦を退けて「最新」と添え、あれば札の中に帯（「Hangar X を利用できます」と「ダウンロードしてインストール」）を出す。
+  新しいバージョンが無ければ釦を退けて「最新」と添え、あればカードの中に帯（「Hangar X を利用できます」と「ダウンロードしてインストール」）を出す。
   帯の釦を押すと、`update_download` で取得しながら `update_status` で進みを読んで帯に出し、済んだら `update_install` を呼ぶ。インストールが済むと殻が再起動する。
   失敗は殻の分けた 4 つ（network、signature、permission、other）で理由を言い、もう一度押せるようにする。
   帯が主の釦を持つ間は、主の釦を 2 つにしないよう「もう一度試す」を主の見た目から外す。取得とインストールの途中は、頁を読み込み直させないよう「もう一度試す」を押せなくする。
-  Node の札では、新しいバージョンを入れても Node は入らないので、帯に「直っていることがあります」と添えない。
+  Node のカードでは、新しいバージョンを入れても Node は入らないので、帯に「直っていることがあります」と添えない。
   命令は UI と同じ 4 つで、起動画面にも与える（`capabilities/boot-screen.json`）。文は `boot-fail.js` の `updateView` の日英の表が持ち、語は UI の辞書（`update.*`）にそろえる（試験が突き合わせる）。
   殻も、起動に失敗したとき 1 度だけ自分で確かめる（`lib.rs` の `check_update_after_failure`）。
-  確かめ始めるのは、起動画面が札を描いた後である。
-  頁は札を描いたコマの後（`requestAnimationFrame` の中から次の番）で命令 `boot_card_shown` を 1 度だけ呼び、殻はそれを受けて確かめる（`Ui::card_shown`。やり直して読み込み直した頁が呼んでも重ねない）。
-  殻が失敗を知った時点（`fail`）では確かめない。札は確かめの結果を待たずに出し、言語も札が持つ `lang` で決めるので、`boot_state` の `lang` も待たない。
-  以前（rc.6）は `fail` の中で確かめ始めていて、目録の取得と証明書の検証が札の最初の描画と重なっていた。
+  確かめ始めるのは、起動画面がカードを描いた後である。
+  頁はカードを描いたコマの後（`requestAnimationFrame` の中から次の番）で命令 `boot_card_shown` を 1 度だけ呼び、殻はそれを受けて確かめる（`Ui::card_shown`。やり直して読み込み直した頁が呼んでも重ねない）。
+  殻が失敗を知った時点（`fail`）では確かめない。カードは確かめの結果を待たずに出し、言語もカードが持つ `lang` で決めるので、`boot_state` の `lang` も待たない。
+  以前（rc.6）は `fail` の中で確かめ始めていて、目録の取得と証明書の検証がカードの最初の描画と重なっていた。
   窓が隠れていてコマが来なければ、見えるまで確かめない。
-  見つけた版は `Ui.update` に置いて `boot_state` の `update` で渡し、その場でも `window.__hangarBootUpdate({ version })` で渡すので、押さなくても札に後から帯が足される。
-  やり直しても `Ui.update` は消さない。確かめに失敗したときはログに残すだけで、札には出さない。
-  札は出したときの高さで窓の縦の真ん中に置き、その上端を留める（`boot.js` の `placeCard`。`margin-top` で持ち、`body[data-fail-pinned]` で上寄せにする）。
+  見つけた版は `Ui.update` に置いて `boot_state` の `update` で渡し、その場でも `window.__hangarBootUpdate({ version })` で渡すので、押さなくてもカードに後から帯が足される。
+  やり直しても `Ui.update` は消さない。確かめに失敗したときはログに残すだけで、カードには出さない。
+  カードは出したときの高さで窓の縦の真ん中に置き、その上端を留める（`boot.js` の `placeCard`。`margin-top` で持ち、`body[data-fail-pinned]` で上寄せにする）。
   後から帯が足されたり詳細を開いたりして高くなっても、上端は動かさずに下へ伸ばし、窓の下端からはみ出すときだけ、収まる分だけ上げる。
-  窓の大きさが変わったときと、札を出し直したときは、そのときの高さで真ん中に置き直す。
-  以前は真ん中寄せのままで、殻が札を描いた後に見つけた版の帯が足されると、札が帯の高さの半分（約 37px）だけ上へ跳ねた（0.3.0 の確かめで見つけた）。
+  窓の大きさが変わったときと、カードを出し直したときは、そのときの高さで真ん中に置き直す。
+  以前は真ん中寄せのままで、殻がカードを描いた後に見つけた版の帯が足されると、カードが帯の高さの半分（約 37px）だけ上へ跳ねた（0.3.0 の確かめで見つけた）。
   UI の「更新を通知する」のスイッチ（`localStorage`）は殻から読めないが、起動できない版から抜け出す口なので、この 1 度の確認はスイッチに依らず行う。
-- Node の札（`node-missing`、`node-version-mismatch`、`node-arch-mismatch`）は、ほかの札と並びを変え、入れ方を主にする（利用者が選んだ形、2026-10-11）。
+- Node のカード（`node-missing`、`node-version-mismatch`、`node-arch-mismatch`）は、ほかのカードと並びを変え、入れ方を主にする（利用者が選んだ形、2026-10-11）。
   以前は種類が `other` で、見出しは「Hangar を起動できませんでした」、本文は「起動の途中で止まりました。理由は下の詳細にあります」の汎用の文で、入れ方は詳細の枠の中にしか無かった。
   種類は `node.rs` の `failure_kind` が決める。
   要る Node-API を持つ別のアーキテクチャの Node があれば `node-arch-mismatch`、Node として答えた候補があれば `node-version-mismatch`、無ければ `node-missing` である。
@@ -333,7 +333,7 @@ CLI（`cli.mjs`）は、サーバの入口 `index.ts` ではなく、サーバ�
   古い Node があるときは、今の Node を置き換えない入れ方にする。macOS は `brew install node@22`、ほかは `nvm install 22` のコマンドを出す。
   Windows は winget の Node が `C:\Program Files\nodejs` の今の Node を置き換えるのでコマンドを出さず、公式の zip を取る、別のフォルダに展開する、「node.exe を選ぶ…」で選ぶ、の 3 つの手順（見出しの無い番号つきの列）を出す。
   コマンドの下に主の釦と「node を選ぶ…」（Windows は「node.exe を選ぶ…」）を並べる（`boot.js` が `boot-retry` を `fail-primary` へ移す）。
-  主の釦は、コマンドのある札では「入れたのでもう一度試す」（動きは「もう一度試す」と同じ `retry_boot`）、コマンドの無い札（古い Node がある Windows）では「node.exe を選ぶ…」で、そのときは「もう一度試す」を並の釦にして後ろに置く。焦点は主の釦に置く。
+  主の釦は、コマンドのあるカードでは「入れたのでもう一度試す」（動きは「もう一度試す」と同じ `retry_boot`）、コマンドの無いカード（古い Node がある Windows）では「node.exe を選ぶ…」で、そのときは「もう一度試す」を並の釦にして後ろに置く。焦点は主の釦に置く。
   「node を選ぶ…」は殻の命令 `pick_node` を呼ぶ（起動画面だけに与える。`capabilities/boot-screen.json`）。
   殻はファイルの選択を開き（Windows は `node.exe` の絞り込みと `%LOCALAPPDATA%\Programs` から）、選んだ 1 つを、殻が Node を探すときと設定の「Node のパス」と同じ条件で確かめる（`node.rs` の `check_picked`）。
   合えば `<HANGAR_HOME>/settings.json` の `nodePath` に書き（ほかの項目は残し、0600 で、一時のファイルから名前を替える。読めない設定は上書きしない）、頁が起動をやり直す。
@@ -341,7 +341,7 @@ CLI（`cli.mjs`）は、サーバの入口 `index.ts` ではなく、サーバ�
   頁からパスは受け取らない。`nodePath` は次の起動で殻が起こす実行ファイルなので、利用者がダイアログで選んだものだけを書く。
   詳細の枠（調べた場所と、別の入れ方と `nodePath`）は畳み、「詳細（調べた場所、別の入れ方）」の 1 行で開く。
   詳細の文は `describe_error` のままで、CI の Windows の段が見る winget の命令（`OpenJS.NodeJS.LTS`）も、Node が何も無いときに含む。
-  ほかの種類の札は、前置きの文と選ぶ釦を持たず、詳細を開いたまま、主の釦は下端の「もう一度試す」のままである。
+  ほかの種類のカードは、前置きの文と選ぶ釦を持たず、詳細を開いたまま、主の釦は下端の「もう一度試す」のままである。
 - 「全文をコピー」は、版と OS、種類、詳細の順の文をクリップボードへ書く。そのまま報告に貼れる形である。クリップボードの口が無い頁では、選択と `copy` の命令で写す。
 - ポートと互換の失敗では、動いているサーバ（利用者が起こしたものかもしれない）を止めないと文で言う。
 - 命令は OS で出し分ける（`boot-fail.js` の `POSIX` と `POWERSHELL`）。OS の名前が `Windows` で始まれば PowerShell の形にする。
@@ -351,15 +351,15 @@ CLI（`cli.mjs`）は、サーバの入口 `index.ts` ではなく、サーバ�
   以前は Windows で lsof の命令を添えず、`mv` と `ls -la` はそのまま出していた（2026-10-11、Windows の実機の確かめで見つけた）。
 - アプリの呼び名も OS で出し分ける。OS の名前が `macOS` で始まれば `Hangar.app`、ほか（Windows と Linux）では `Hangar` と呼ぶ（`boot-fail.js` の `c.app`）。
   互換の別のサーバが新しいときの次にすることは、macOS では「Hangar.app を新しい版に入れ替えます」、ほかでは「Hangar の新しい版をインストールします」にする。
-  以前は Windows の札にも「この Hangar.app」と出ていた。殻が書く詳細のうち `.app` と言うのは App Translocation の案内だけで、これは macOS の写しの場所でしか起きない。
+  以前は Windows のカードにも「この Hangar.app」と出ていた。殻が書く詳細のうち `.app` と言うのは App Translocation の案内だけで、これは macOS の写しの場所でしか起きない。
 - 版は殻（`app.package_info()`）、OS の名前と版は殻が失敗のときに読む（macOS は `sw_vers -productVersion`、Linux は `/etc/os-release`、Windows は登録簿の `CurrentBuildNumber` と `DisplayVersion`）。Windows の製品名は Windows 11 でも「Windows 10」のままなので使わず、ビルド番号 22000 からを Windows 11 と呼ぶ（「Windows 11 24H2 (build 26100)」）。
 - 頁の言語は、サーバと UI と同じく `<HANGAR_HOME>/settings.json` の `language` で決める（「言語の決め方」の節。`bootfail::page_language`）。
   設定で決まれば OS には聞かない。初めての起動で殻が先に動けば、起動の頭（`boot` の最初）で殻が OS の表示言語を設定に書く（`bootfail::ensure_language`）。
 - 頁の文は UI の辞書を使えないので、日英の表を頁に持つ（`boot-fail.js`）。言語の並びは shared の `LANGUAGES` と同じにし、試験が突き合わせる。
-- 殻が自分で書く `detail`（`other` と Node の札の理由と、時間切れの案内）は、頁と同じ言語で書く。
+- 殻が自分で書く `detail`（`other` と Node のカードの理由と、時間切れの案内）は、頁と同じ言語で書く。
   英語の設定でも「Node 22（x64）が見つかりません」「調べた場所」が日本語のまま出ていた（2026-10-11、Windows の実機の確かめで見つけた）ためである。
   文の日英の表は殻に持つ（`src-tauri/src/bootmsg.rs` の `Msg`、Node が見つからないときは調べた場所を並べるので `node.rs` の `describe_error_in`）。
-  言語は札と同じく `page_language` で決める。
+  言語はカードと同じく `page_language` で決める。
   文の中の記録の場所は、置き場の名前と同じく `~` に縮め、OS の区切りで書く。
   文に埋める例外の文、OS や Node が返した文、サーバの例外の文（サーバが書く `detail`）は記録なので、言語を替えない（サーバの文の英語化は段 3 の PR 7 の範囲である）。
 
@@ -385,7 +385,7 @@ Root
 │     ├─ HomeScreen         HomeBand（錠剤 + 引き出し） / SessionList（タブ、欄、絞り込み、行）
 │     ├─ ProjectsScreen     節 × n → ProjectRow（行の表）
 │     ├─ ProjectScreen      見出し / SessionList / 右パネル（TodoList、InstructionsPanel、ArtifactCards）
-│     ├─ SessionScreen      見出しの段（SessionBadges、(i) の詳細） / TabStrip / TerminalPane または Transcript（ToolGroup＝続けて呼んだツールのまとめ） / 見出しの下の 1 行（EndedFacts） / 右の列（NowCard＝現在の札、SummaryCard＝要約の札、TocPane（TurnIndex））
+│     ├─ SessionScreen      見出しの段（SessionBadges、(i) の詳細） / TabStrip / TerminalPane または Transcript（ToolGroup＝続けて呼んだツールのまとめ） / 見出しの下の 1 行（EndedFacts） / 右の列（NowCard＝現在のカード、SummaryCard＝要約のカード、TocPane（TurnIndex））
 │     └─ SettingsScreen     目次 / 選んだ節（一般、スマホ、セッション、要約、クラウド同期、環境、使用量、エージェントの 3 節、Hangar について）
 └─ Overlays
    ├─ CommandPalette
@@ -414,7 +414,7 @@ Presenter はストアを読むだけで、書き込みはすべて Mediator の
 - 窓が隠れている間（`visibilityState` が hidden で、前面でもない）の知らせは、ストアに当てて Mediator には渡すが、React へは知らせない。見えたとき（`visibilitychange`）か前面に来たとき（`focus`）に 1 回だけ知らせる（`runtime.ts` の `notifyStore`）。入力待ちの知らせと画面の移り変わりは、隠れていても今までどおり動く。
 - 相対時刻の時計（`Root` の 30 秒、切断中と参加コードの残り時間とリカバリーキーを伏せるまでの 1 秒）は、隠れている間は止め、見えたときに 1 回だけ進める（`views/primitives/useNow.ts`）。
 - ターミナルのカーソルは点滅させない（`xtermSetup.ts` の `cursorBlink: false`）。点滅の間、xterm は窓が前にあるだけで 600 ミリ秒ごとに端末を描き直す。tmux は attach のたびに点滅を切る（`ESC [ ? 12 l`）ので、macOS と Linux の見た目は変わらない。
-- 止まらないアニメーションは、意味のある状態の間だけ回す。入力待ちの知らせの札の輪（`notice-ping`）は入力待ちの札が出ている間だけである。作業中は長く続くので、作業中の丸と端末の縁は動かさず、色だけで伝える（動かし続けると GPU と描画が止まらない。Windows の WebView2 は最小化しても止まらなかった）。
+- 止まらないアニメーションは、意味のある状態の間だけ回す。入力待ちの通知カードの輪（`notice-ping`）は入力待ちの通知カードが出ている間だけである。作業中は長く続くので、作業中の丸と端末の縁は動かさず、色だけで伝える（動かし続けると GPU と描画が止まらない。Windows の WebView2 は最小化しても止まらなかった）。
 
 ### UiAction とチェーン
 
@@ -558,7 +558,7 @@ Mediator の入力の型（`MediatedAction`）は表の kind を除いてある�
 - UI の一時状態（開いているタブ、分割、折りたたみ）は端末の localStorage に保存し、同期しない。
 - 会話ごとの今の context の量（`SessionStatsDto.contextTokens` と `contextSize`）は、`presenters/contextGauge.ts` の `contextGaugeOf` が段階（none・warn・alert）、輪の満ち具合、label（`448K/1000K`、窓が無ければ `448K`）に直す。境目は設定の `contextWarnTokens` と `contextAlertTokens`（既定 300K と 400K）で、窓がそれより小さいときは窓の 75% と 90%。置き場所は 4 つある。
   - サイドバーの行：状態の点のまわりの輪（`ContextRing`）。段階で灰・黄・赤に替わり、満ち具合は `@property --p` の数の transition で伸びる。乗せると label が title で出る。別 PC の会話の行も同じ。量の無い行は点だけ。
-  - 会話の画面の状態の行の右端（`ContextLabel`、等幅の小さめの字で量の数字だけ太字）：この PC で動いている会話は現在の札の頭の行、止まった会話は要約の札の頭の行、別 PC の会話も、右の欄に現在の札があれば手元と同じ札の頭の行に出し、札の無い間（古い相手、止まった会話）だけ枠の頭の状態の隣に出す（どこで動いていても同じ位置に見えるように）。現在の札では label を頭の行の右上に浮かせ（float）、状態と補足はそのまわりを流すので、補足の長さで label の位置は動かない。opencode と Codex の会話は、現在の札の使用量の欄（`stripUsage`）がある間は欄を優先し、label を出さない。
+  - 会話の画面の状態の行の右端（`ContextLabel`、等幅の小さめの字で量の数字だけ太字）：この PC で動いている会話は現在のカードの頭の行、止まった会話は要約のカードの頭の行、別 PC の会話も、右の欄に現在のカードがあれば手元と同じカードの頭の行に出し、カードの無い間（古い相手、止まった会話）だけ枠の頭の状態の隣に出す（どこで動いていても同じ位置に見えるように）。現在のカードでは label を頭の行の右上に浮かせ（float）、状態と補足はそのまわりを流すので、補足の長さで label の位置は動かない。opencode と Codex の会話は、現在のカードの使用量の欄（`stripUsage`）がある間は欄を優先し、label を出さない。
   - 設定の使用量の節に、黄と赤の境目を K 単位で入れる欄がある（打ち終えて 0.6 秒で保存する）。
 
 ## データモデル
@@ -889,7 +889,7 @@ DB に書いた後で画面へ配るのは、書いた側ではなく、配る�
 | `sessions`、`session_summaries`、`session_states`、`session_notes` | そのセッションの `session.upsert`。sessions の行が論理削除されていれば `session.removed`（画面は Store から外す） |
 | `runs` | 持ち主のセッションの `session.upsert`。同期で降りたときだけ配る（他端末のロックが変わるため）。この端末の run は `run.started`、`run.upsert`、`run.ended` が運ぶ |
 | `projects` | そのプロジェクトの `project.upsert` |
-| `project_roots` | そのプロジェクトの `project.upsert`。この端末のルートが未解決になった書き込みも配る。ホームの帯の件数と、プロジェクトの一覧の札が、再読み込みを待たずに変わるためである |
+| `project_roots` | そのプロジェクトの `project.upsert`。この端末のルートが未解決になった書き込みも配る。ホームの帯の件数と、プロジェクトの一覧のカードが、再読み込みを待たずに変わるためである |
 | `devices` | 一覧ごとの `devices.update` |
 | `project_memos` | 何も配らない（ノートはやめた。表は古い版の端末の送りを受けるために残してある） |
 | `artifacts` | `artifact.upsert`。この端末の変化だけを配る |
@@ -1151,29 +1151,29 @@ Claude Code が user として書くが利用者の発言ではない 2 つの�
 - `agent_message`：ほかのエージェント（サブエージェントの報告、チームの仲間、別の Claude のセッション）からの文（`isMeta` で `origin.kind` が `peer`）。本文は `origin.body` から、モデル向けの前置き（`[Subagent hand-back] … The report follows:`）と 2 字の字下げを外したもの。`from` は `origin.name`。
 
 会話の画面はこの 2 つを、ツールと同じ畳んだ行で描く（`presenters/tools.ts` の `noteView`、中身は `ToolBody` の `note`）。
-要約の頭は札が `compact`、行が「ここまでの要約 · ツール N 種」で、開くと `Summary:` の後ろの要約と、要約の前に使ったツール（`<tools-used-before-summary>`）を出す。
-エージェントの文は札が送り手の名前、行が本文の最初の行で、開くと本文の全部を出す。
+要約の頭はラベルが `compact`、行が「ここまでの要約 · ツール N 種」で、開くと `Summary:` の後ろの要約と、要約の前に使ったツール（`<tools-used-before-summary>`）を出す。
+エージェントの文はラベルが送り手の名前、行が本文の最初の行で、開くと本文の全部を出す。
 どちらも続くツールのまとめ（「ツール呼び出し N 回」）には入れない。
 生の記録を出すときは、手を加えずに知らせの行で出す。
 
 ほかの PC の会話の列（`PeerChatLog`）では、続けて呼んだ 2 本以上のツールを「ツール呼び出し N 回」の 1 行に畳み、押すと 1 本ずつの行を開く。
 行の名前は 1 回だけにし（送られてくる要旨の頭の名前を外す）、MCP の道具は `mcp__server__` を外した名前にする。
 
-ほかの PC の会話の札（許可、質問）にこの PC から答えたら、相手の返事を待たずに、手元で答えた扱いにする（`store/peerAnswer.ts`）。
-- 札は、この PC の名前と選んだ答えで答えた形（「Win で許可」）にする。
+ほかの PC の会話の確認（許可、質問）にこの PC から答えたら、相手の返事を待たずに、手元で答えた扱いにする（`store/peerAnswer.ts`）。
+- 確認は、この PC の名前と選んだ答えで答えた形（「Win で許可」）にする。
 - 会話のロック（`SessionDto.lock`）の `live` と `reason` を書き換えて持つ。許可、質問の答え、文を添えた No は実行中、文の無い No は入力待ちである（hook の No は中断になり、Claude は入力を待つ）。
   ロックから読む所（サイドバーの行、ホームの帯の数、検索の `is:permission`）が、一緒に待ちを外す。
 - 相手からロックの更新が届き、状態（run、`live`、`liveAt`、`reason`、`stale`。鼓動の時刻は除く）が答えた時と違えば、手元の見え方を捨てて相手の値を使う。次の許可がすぐ来たときも、`liveAt` が変わるので隠さない。
-- 会話の更新で札に答えが付いた、または後ろに項目が続いたら、届いた印を付ける。次の札（複数の質問の次の問い）が答えを待っていれば、見え方を解く。
-- 断られたとき（`refused-by-setting` は除く）と、送れても 30 秒（`PEER_ANSWER_TIMEOUT_MS`）のうちに届いた印もロックの変化も無いときは、相手の最新のロックに戻し、札をまた押せる形にして理由を出す。
+- 会話の更新で確認に答えが付いた、または後ろに項目が続いたら、届いた印を付ける。次の確認（複数の質問の次の問い）が答えを待っていれば、見え方を解く。
+- 断られたとき（`refused-by-setting` は除く）と、送れても 30 秒（`PEER_ANSWER_TIMEOUT_MS`）のうちに届いた印もロックの変化も無いときは、相手の最新のロックに戻し、確認をまた押せる形にして理由を出す。
   どの会話を見ていても気づけるよう、画面の下にも知らせ（押すとその会話を開く）を積む（`mediator/peerChat.ts` の `peerAnswer.failed`）。
 
-ほかの PC の会話の画面にも、手元の会話と同じ右の欄を置き、現在の札（`NowCard`）を手元とまったく同じ中身で出す（2026-11-25）。
-- 元の PC は `PeerChatState.card`（`PeerChatCard`、`shared/src/peerChat.ts`）に札の材料を載せる。
+ほかの PC の会話の画面にも、手元の会話と同じ右の欄を置き、現在のカード（`NowCard`）を手元とまったく同じ中身で出す（2026-11-25）。
+- 元の PC は `PeerChatState.card`（`PeerChatCard`、`shared/src/peerChat.ts`）にカードの材料を載せる。
   材料は、ライブの要約（`LiveDigester` の digest。意図とサブエージェントの行）、今のターンの頭の発言と直近 30 回の手と答え（呼び出しの入力は引数の短い形が読む欄だけに縮める。`peer/chat/turnEvents.ts`）、手の数の落とした分（`droppedCalls`）、登録の `waitingFor`・許可・使用制限・活動、アーティファクトの数、設定 `liveHints`、裏だけの印（`aside`）である。
   組み立ては見る側の既存の presenter（`presenters/peerChat.ts` の `presentPeerCard` が `presentNowCard` に通す）に任せ、元の PC は材料を刈るだけにする（`peer/chat/hostCard.ts`）。
   アーティファクトは数だけで、押せない。本文は元の PC のものだからである。
-- 札の材料には自前の上限（`PEER_CHAT_CARD_MAX_BYTES`、16 KB）を持たせ、本文の項目の枠を食わない。
+- カードの材料には自前の上限（`PEER_CHAT_CARD_MAX_BYTES`、16 KB）を持たせ、本文の項目の枠を食わない。
   超えたら、サブエージェントの文、本数、手の数の順に縮め、縮めきれなければ付けない。
   サブエージェントの行は、そのターンに終わった本も「済」で残す（手元と同じ。20 本まで）。
 - 元の PC の `ChatView.build` は、材料の署名を `sig` に入れる。サブエージェントの出入りと裏だけへの移りは本文を増やさないので、署名が無いと長いポーリングがすぐ返らない。
@@ -1182,13 +1182,13 @@ Claude Code が user として書くが利用者の発言ではない 2 つの�
   材料を知らない見る側の検証は知らない欄を捨てるので、新しい元の PC から送っても壊れない。
   古い元の PC は欄を送らないので、見る側は右の欄を出さず、今までどおり本文が全幅になる。
   新しい見る側は、形の違う `card` を、状態の残りを読んだまま捨てる。
-- 見る側の画面（`SessionScreen`）は、材料があれば手元と同じ `.toc-slot`（畳む操作の ⌘J、狭い幅の引き出し、`usePresence` と `playPaneMotion` の出入り）に札を置く。目次は持たない（`TurnIndex` は別の仕事）。
-  畳んでいる間は、本文の頭の状態の行の右端に開く札を出す。札が無い間（古い相手、止まった会話）は右の欄を出さない。
+- 見る側の画面（`SessionScreen`）は、材料があれば手元と同じ `.toc-slot`（畳む操作の ⌘J、狭い幅の引き出し、`usePresence` と `playPaneMotion` の出入り）にカードを置く。目次は持たない（`TurnIndex` は別の仕事）。
+  畳んでいる間は、本文の頭の状態の行の右端に開くカードを出す。カードが無い間（古い相手、止まった会話）は右の欄を出さない。
 - サブエージェントの行は押しても何も起きない（`NowCard` の `readOnly`。本文の切り替えは元の PC の transcript を読めないので行わない）。
-- 裏だけ（`card.aside`、status は busy のまま）は、手元の会話と同じ語（「バックグラウンドで作業中」）と色（`--aside`）で、本文の頭の状態と札の tone に出す。
+- 裏だけ（`card.aside`、status は busy のまま）は、手元の会話と同じ語（「バックグラウンドで作業中」）と色（`--aside`）で、本文の頭の状態とカードの tone に出す。
   本体は入力を受け付けているので、送る口は「預ける」でなく「送る」にし、「作業中に送ると、止まってから渡します」は出さず、中断も出さない。
   元の PC の預かりの判断（`peer/chat/host.ts` の `turnState`。aside は idle と同じ）と同じ向きである。
-  入力待ちと休みは、札に `aside` があっても裏だけとは読まない（`asideOf`）。
+  入力待ちと休みは、カードに `aside` があっても裏だけとは読まない（`asideOf`）。
 
 ほかの PC の会話の画面で、ヘッダからアカウントを選んだときは、この PC では再開しない（この PC にはプロジェクトの場所が無いことが多く、「プロジェクトのディレクトリがこの PC で見つかりません」で断られていた）。
 - 確認のあと、peer chat の `switch-account` の頼み（アカウントの名前）を元の PC へ送る。アカウントの ID は PC ごとに違うので、名前で頼む（別の PC への起動の `accountByName` と同じ決め方）。
@@ -1201,7 +1201,7 @@ Claude Code が user として書くが利用者の発言ではない 2 つの�
 - 顔は同じ名前の手元のアカウントにし、計器もその値にする（`presenters/shell.ts` の `headerAccount`）。手元に同じ名前が無ければ、名前の顔にする（`peerOnlyAccount`）。計器は、ほかの PC が共有表 `account_usage` に書いた値を `AccountsDto.peerUsage`（手元に無い名前の Claude の行だけ、名前ごと）で受けて作り、行が無ければ空にする。名前が未着（読み込み中、古い相手）のときと読み取り専用の間は、この PC のいまのアカウントを出す。
 
 ほかの PC の会話は、元の PC から本文の末尾（約 40KB、`PEER_CHAT_TAIL_BYTE_BUDGET`）だけを受け取る。古い分と、ターンの目次を読む口が 2 つある（peer chat の頼みの `older` と `turns`）。
-- `older`：`{ t: 'older', before, from? }`。答えは `{ older: { items, more } }`。項目は `tail` と同じ `PeerChatItem` で、古い順、予算は同じ 40KB。札は出さない。
+- `older`：`{ t: 'older', before, from? }`。答えは `{ older: { items, more } }`。項目は `tail` と同じ `PeerChatItem` で、古い順、予算は同じ 40KB。カードは出さない。
   `from` が無ければ `before`（項目の uuid、含めない）の前を新しい側から詰める（上へスクロールして古い分を足す）。
   `from` があれば `from` から前向きに `before` の手前（`before` が `null` なら末尾）まで古い側から詰める（目次のターンの頭から読む）。
   入りきらない分が範囲に残れば `more`。知らない uuid や本文が無いときは空で `more` なし（`peer/chat/tail.ts` の `transcriptOlder`）。
@@ -1215,7 +1215,7 @@ Claude Code が user として書くが利用者の発言ではない 2 つの�
 - この 2 つを知らない古い元の PC は頼みを開けずに答えないので、見る側（`PeerChatViewer.op`）は待ちが切れたら断りにせず、`ok: true` で `older` も `turns` も付けずに返す（無いものとして扱う）。その相手には 5 分間、頼み直さない（画面が毎回 10 秒待たされない）。`turnCount` の無い状態を返す相手は、目次を頼まない。
 
 画面（ほかの PC の会話）は、この 2 つの口で右の欄の目次と、本文の古い分の読み足しを作る（`views/SessionScreen.tsx` の peerChat の分岐、`runtime/peerChat.ts`、`store/peerChat.ts`）。口は HTTP の `ops` を使う（答えをその場で受けるため）。
-- 右の欄は、現在の札（NowCard）の下に手元の目次（`TurnIndex`、`TocPane`）を置く。札が無い間（入力待ち、終わった画面）も、目次があれば欄を出す。札も目次も無ければ出さず、本文が全幅になる。
+- 右の欄は、現在のカード（NowCard）の下に手元の目次（`TurnIndex`、`TocPane`）を置く。カードが無い間（入力待ち、終わった画面）も、目次があれば欄を出す。カードも目次も無ければ出さず、本文が全幅になる。
   目次の行は `presenters/peerChat.ts` の `presentPeerToc` が `TurnRowProps` に写す（時刻、1 行目、道具の数。番号 `seq` は行の時刻で、ぶつかれば 1 ずつずらす。押した先の uuid は番号から引く）。`turnCount` が無い（古い相手）ときは目次を出さない。
 - 目次を頼む時機は、開いたときと、`peerChat.update` の `turnCount` が変わったときだけ（2 秒ごとには頼まない）。頼みの最中に変わったら、終わってから 1 度だけ頼み直す。
   「さらに読む」は先頭の行の uuid を `before` に付けて続きを頼み、頭に足す。最新の頁を頼み直したときは、前に読んだ古い行と重なれば古い行を残してつなぎ、重ならなければ差し替える（`applyTurns`）。
@@ -1234,8 +1234,8 @@ Claude Code が user として書くが利用者の発言ではない 2 つの�
 - この op を知らない古い元の PC は頼みを開けずに答えないので、見る側は待ちが切れて `expired` になる。
 
 ほかの PC の会話の対象は、Claude Code に加えて Codex と opencode である（2026-11-26）。
-読む、送る、中断する、札に答える、の 4 つが 3 つの provider で同じ画面と同じ頼み（`PeerChatRequest`）で通る。
-provider ごとに違うのは、本文の読み口と、札の口と、画面の読み方だけである。
+読む、送る、中断する、確認に答える、の 4 つが 3 つの provider で同じ画面と同じ頼み（`PeerChatRequest`）で通る。
+provider ごとに違うのは、本文の読み口と、確認の口と、画面の読み方だけである。
 
 **版の門。**
 見る側が Codex と opencode の会話を peer chat で開くのは、相手の様子（`DeviceStatus`）の `peer_chat_agents` にその provider があるときだけである（`peer/chat/viewTarget.ts`）。
@@ -1256,27 +1256,27 @@ host は、`peer_chat_agents` の provider の会話（この PC が持ち主で
 - 索引に本文が書き足されたら（`boot/indexing.ts` の `onAppended`）、host が待っている `tail` を起こす（`host.poke`）。索引が変化の知らせなので、Claude Code のように jsonl の stat を一定の間隔で見ない。
 - 終わっていない返答は索引に写さないので、長い 1 手順の途中は 2 秒で届かないことがある。
 
-運びの欄の足し分は、本文と札の両方で、次の形である。見る側の検証は知らない欄を捨て、形の違う欄は欄ごと落とす（札は捨てない）。
+運びの欄の足し分は、本文と確認の両方で、次の形である。見る側の検証は知らない欄を捨て、形の違う欄は欄ごと落とす（確認は捨てない）。
 - `PeerChatAsk.secret`：伏せる自由記述（Codex の `isSecret`）。
 - `PeerChatAsk.header`：問いの見出し（Codex の `header`、opencode の `title`）。上限は UTF-8 で 512 バイト（`PEER_CHAT_ASK_HEADER_MAX_BYTES`）。
 - `PeerChatAsk.textKind`、`min`、`max`：数の欄。`askTextValid` が、有限の数であること、`integer` なら整数であること、範囲の内側であることを確かめる。見る側（画面とスマホ）が送る前に、元の PC も受けるときに、同じ決まりで確かめる。
 
-**札の口。**
-Codex と opencode の札は、Claude Code のように画面から読まず、provider の口から読む。
+**確認の口。**
+Codex と opencode の確認は、Claude Code のように画面から読まず、provider の口から読む。
 形は 2 つある（`agent/pendingAsk.ts`）。
-- `AgentPendingAsk`：札の安定した名前（`stableId`。Codex は `approvalId` か `itemId`、opencode は許可と form の ID）、API で答えるのに要るもの（`api`。無ければ画面の道へ）、種類（許可か質問）、許可の選択肢（`choices`。各 `scope` は `once`、`session`、`deny`、`deny-stop`）、質問（`questions`。`kind` は `choice`、`text`、`number`、`integer`、`boolean`、`external`。`when`、`hidden`、`default`、`required`、`min`、`max` を持てる）。
+- `AgentPendingAsk`：確認の安定した名前（`stableId`。Codex は `approvalId` か `itemId`、opencode は許可と form の ID）、API で答えるのに要るもの（`api`。無ければ画面の道へ）、種類（許可か質問）、許可の選択肢（`choices`。各 `scope` は `once`、`session`、`deny`、`deny-stop`）、質問（`questions`。`kind` は `choice`、`text`、`number`、`integer`、`boolean`、`external`。`when`、`hidden`、`default`、`required`、`min`、`max` を持てる）。
 - `AgentAskPort`：`current(sessionId)` で今の要求を返し、`answer(sessionId, ask, reply)` で `'ok'`（確定）、`'gone'`（もう解かれていた）、`'unreachable'`（API で届かない）を返す。
 
 `askId`（`agentAskId`）は `sha256(JSON [kind, provider, stableId, step.index, step.submit])` の先頭 24 桁である。Claude Code の `peerAskId` と同じ作りにそろえ、接続ごとに変わる JSON-RPC の ID や `requestKey` は種にしない。
-問いが複数ある質問は 1 問ずつの札にし（`step`）、答えるたびにタブが進んで別の `askId` になる。
+問いが複数ある質問は 1 問ずつの確認にし（`step`）、答えるたびにタブが進んで別の `askId` になる。
 
 答えの流れは `peer/chat/agentAsk.ts` の `AgentAsks` が持つ。
-- 見せる札は、口の今の要求と貯めた答えから作る（`toPeerChatAsk`）。口が札を出さない、または別の札（`stableId` が違う）に替われば、貯めた答えを捨てる。
-- 問いが複数ある札は、1 問ずつ答えを貯め（メモリだけ、会話ごとに 1 つ）、最後の問いで口へ 1 回だけ送る。`when` が偽の問いと `hidden` の問いは飛ばし、`default` を入れて送る。飛ばした問いに貯めた答えは捨てる。
+- 見せる確認は、口の今の要求と貯めた答えから作る（`toPeerChatAsk`）。口が確認を出さない、または別の確認（`stableId` が違う）に替われば、貯めた答えを捨てる。
+- 問いが複数ある確認は、1 問ずつ答えを貯め（メモリだけ、会話ごとに 1 つ）、最後の問いで口へ 1 回だけ送る。`when` が偽の問いと `hidden` の問いは飛ばし、`default` を入れて送る。飛ばした問いに貯めた答えは捨てる。
 - 答えの検査（`checkAnswer`）は、選択肢にないキー、単一選択で 2 つ以上、複数選択の `minItems` と `maxItems`、数の欄の形と範囲、`required` を見て、合わなければ `ask-mismatch` で断る。送るのに成功してからか、続きがあるときだけ貯める。
-- 同じ会話の答えは 1 つずつ流す（会話ごとの鎖）。2 台から同じ問いに答えが来ても、後の答えが先の結果を見てから動く。先の答えが記録された後で、同じ札に答えがあれば `already-answered` で断る。
-- 口の答えが `unreachable`（または `api` が無い）なら、画面の道へ落とす。移る直前に要求をもう一度見て、消えていれば `already-answered` にする（resolved が遅れて来たときに二重に答えない）。API と画面の道を同じ札に両方打つことはしない。
-- 画面の道で答えるのは、許可と、選択肢を 1 つ選ぶだけの質問 1 つ（複数選択、伏せる欄、自由記述を添えた答えは除く）に限る（`screenAnswerable`）。それ以外で API が届かない札は `answerable: false` で見せ、押せない形にする。
+- 同じ会話の答えは 1 つずつ流す（会話ごとの鎖）。2 台から同じ問いに答えが来ても、後の答えが先の結果を見てから動く。先の答えが記録された後で、同じ確認に答えがあれば `already-answered` で断る。
+- 口の答えが `unreachable`（または `api` が無い）なら、画面の道へ落とす。移る直前に要求をもう一度見て、消えていれば `already-answered` にする（resolved が遅れて来たときに二重に答えない）。API と画面の道を同じ確認に両方打つことはしない。
+- 画面の道で答えるのは、許可と、選択肢を 1 つ選ぶだけの質問 1 つ（複数選択、伏せる欄、自由記述を添えた答えは除く）に限る（`screenAnswerable`）。それ以外で API が届かない確認は `answerable: false` で見せ、押せない形にする。
 - 見る側に出す選択肢は、並びの番号で元のキーへ引き直す。見せるときに長さと重なりを直したためである。
 
 Codex の口（`provider/codex/answer.ts`）は、app-server の接続（`CodexRpc.respond`）で、サーバからの要求の応答を書く（以前は答えなかった。「Codex の状態と許可」の節）。
@@ -1284,16 +1284,16 @@ Codex の口（`provider/codex/answer.ts`）は、app-server の接続（`CodexR
 - 権限の追加は、求められた `permissions` をそのまま許す（`scope` は once なら `turn`、session なら `session`）か、断るなら `{ permissions: {} }`。決定は 3 つで、中断は無い。
 - `requestUserInput` は問いごとに `{ answers }` を書く。選択肢の番号は label に戻し、それ以外の文字列は自由記述として送る。
 - MCP の問い合わせは、欄の無いものだけ、承認、断る、キャンセルの 3 択で答える。欄のあるもの（form の欄、url）は答えず、`external` にする。
-- 応答を書いたあと、`serverRequest/resolved` を 3 秒（`CODEX_RESOLVE_WAIT_MS`）まで待つ。来たら `ok`。来ないまま要求が残っていれば `unreachable`（画面の道へ）。来ないうえに要求が消えていれば `gone`（先に別の接続で解かれた）。書く前に要求が無ければ `gone`。接続が閉じている、答えを作れない札は `unreachable` である。
+- 応答を書いたあと、`serverRequest/resolved` を 3 秒（`CODEX_RESOLVE_WAIT_MS`）まで待つ。来たら `ok`。来ないまま要求が残っていれば `unreachable`（画面の道へ）。来ないうえに要求が消えていれば `gone`（先に別の接続で解かれた）。書く前に要求が無ければ `gone`。接続が閉じている、答えを作れない確認は `unreachable` である。
 
 opencode の口（`provider/opencode/answer.ts`）は、serve の API に答えを 1 回で送る（`OpencodeClient.replyPermission`、`replyForm`）。
 - 許可は `POST /api/session/{sid}/permission/{id}/reply`、form は `POST /api/session/{sid}/form/{id}/reply`。`sid` は要求の中の `sessionID` で、サブエージェントの会話でもありうる。
 - 結果は、204 が `ok`、404 と 409 が `gone`、つながらない、401、400、5xx は `unreachable` である。
 - 許可の選択肢は 3 つ（`once`、`always`、`reject`）。opencode に「止める」は無く、`reject` で作業が止まる（実機で確かめた）。
 - `always` は、別の会話でも、serve の起こし直しの後でも効く長い規則として残る（実機で確かめた）。文言は「今後も常に許可」にし、説明に「ほかの会話でも」と書く。
-- form の欄は型に写す（`string`、`number`、`integer`、`boolean`、`multiselect`）。`required` が無い欄は、`question` の道具の form なら必須、ほかは任意にする。知らない型の欄は `external` にし、それを含む form は答えない（答えられない札にして、ターミナルを開く）。
+- form の欄は型に写す（`string`、`number`、`integer`、`boolean`、`multiselect`）。`required` が無い欄は、`question` の道具の form なら必須、ほかは任意にする。知らない型の欄は `external` にし、それを含む form は答えない（答えられない確認にして、ターミナルを開く）。
 
-画面の道（`peer/chat/agentScreen.ts`）は、会話の生きている run の画面を `capture-pane -p -e` で読み（`codexDialog.ts`、`opencodeDialog.ts`。純粋な関数）、札と照合してからキーを打つ。
+画面の道（`peer/chat/agentScreen.ts`）は、会話の生きている run の画面を `capture-pane -p -e` で読み（`codexDialog.ts`、`opencodeDialog.ts`。純粋な関数）、確認と照合してからキーを打つ。
 - 照合できない、画面に該当の選択肢が無い、打ってはならない答えのときは何も打たず、`ask-mismatch` で断る（`mismatch`）。Codex の命令の承認の画面には「この会話中のみ許可」と「許可せず続行」の行が無いので、その選択は打たずに断る。
 - 名前のあるキー（Enter、Escape、矢印、Tab）は `sendKey`、1 文字は `sendText` で打つ。tmux と psmux で同じ口である。
 - opencode は、選ばれている釦を背景色で見分ける。既定が「1 回だけ許可」であることを塗りで確かめてから打ち、塗りが読めなければ打たない。Windows の見本は無く、色の出方が違えば許可は打たない（安全側）。
@@ -1301,7 +1301,7 @@ opencode の口（`provider/opencode/answer.ts`）は、serve の API に答え�
 選択肢の文言は、許可の種類ごとに provider の定数（`CODEX_CHOICE_TEXT`、`OPENCODE_PERMISSION_CHOICES`）に持つ。
 - Codex：1 回だけ許可、この会話中のみ許可、許可せず続行、許可せず中断。
   「この会話中のみ許可」の説明は「同一の命令またはファイルへの再度の操作を、この会話中に限り確認なしで許可します。」である（acceptForSession は同じ命令、同じファイルにだけ効く）。
-  質問の札は、Claude と同じく、今の問いの文を `input` に載せる（手元の帯とホームの行がここから読む）。
+  質問は、Claude と同じく、今の問いの文を `input` に載せる（手元の帯とホームの行がここから読む）。
 - opencode：1 回だけ許可、今後も常に許可、許可せず中断。
 - 真偽の問いは「はい」と「いいえ」（`AGENT_BOOLEAN_CHOICES`）の 2 つで、押すとそのまま答える。
 - 各選択肢に説明（`description`）を持たせ、見る側は label の下に出す。
@@ -1309,26 +1309,26 @@ opencode の口（`provider/opencode/answer.ts`）は、serve の API に答え�
 伏せる自由記述（`secret`）の答えは、記録に値も選んだ行も残さない（`label` は空）。見る側は「〜で入力完了」だけを出す。スマホの `ChatScreen` も、入力を `password` にし、答えた後は値を出さず「入力完了」だけにする。
 
 その他の頼みの違い。
-- 送る：入力欄が空かの読み方を provider で分ける（`inputBox.ts` の `inputEmptyFor`）。札が出ているかは、Claude Code は画面の形で分かるが、Codex と opencode は登録の待ち（`waitingFor`、`permission`）で見る（`hostSend.ts` の `inputEmptyOf`）。
-- 中断：Codex と opencode は API を先に使う（Codex は `turn/interrupt` と、`turn/started` で覚えた `turnId`、opencode は `POST /api/session/{id}/interrupt`）。口が無い、つながらない、`turnId` が分からないときは画面の Escape に落ちる。札が出ている間は `ask-mismatch` で断り、何も打たない。
+- 送る：入力欄が空かの読み方を provider で分ける（`inputBox.ts` の `inputEmptyFor`）。確認が出ているかは、Claude Code は画面の形で分かるが、Codex と opencode は登録の待ち（`waitingFor`、`permission`）で見る（`hostSend.ts` の `inputEmptyOf`）。
+- 中断：Codex と opencode は API を先に使う（Codex は `turn/interrupt` と、`turn/started` で覚えた `turnId`、opencode は `POST /api/session/{id}/interrupt`）。口が無い、つながらない、`turnId` が分からないときは画面の Escape に落ちる。確認が出ている間は `ask-mismatch` で断り、何も打たない。
 - `commands`（`/` の候補）は、Claude のスキルの一覧なので、Codex と opencode には空で返す。
 - `switch-account` は Claude のアカウントの話なので、Codex と opencode は `account-unavailable` で断る。
 
 **手元の口。**
-この PC の画面が、この PC の会話（Claude Code、Codex、opencode）の札を読んで答える口を持つ（`http/routes/sessionAsk.ts`）。
-- `GET /api/sessions/:id/ask`：いま出ている札（`PeerChatAsk`）か `null`（`host.local.currentAsk`）。
+この PC の画面が、この PC の会話（Claude Code、Codex、opencode）の確認を読んで答える口を持つ（`http/routes/sessionAsk.ts`）。
+- `GET /api/sessions/:id/ask`：いま出ている確認（`PeerChatAsk`）か `null`（`host.local.currentAsk`）。
 - `POST /api/sessions/:id/ask/answer`：`{ askId, keys, text? }`。`host.local.answer` を通るので、ほかの PC や統括の答えと同じ照合と記録になる。断りは 200 の本文（`ok: false` と peer chat と同じ `reason`）で返し、画面は読み直す。形が合わない要求だけが 400、大きすぎる本文は 413。`/api` の認証の下にあり、MCP の秘密では呼べない。
-- WebSocket の `session.ask`（`{ sessionId, ask }`）：札が出た、替わった、閉じた（`ask` が `null`）ときだけ流す（`boot/askWatch.ts`）。同じ札は流さない。実行中の一覧が変わるたびに、待っている会話と覚えている会話を読み直す。
-- bootstrap の `peerAsks`（会話の ID から札）が最初の状態である。この項目を知らない古いサーバは返さないので、読む側は空として読む。
+- WebSocket の `session.ask`（`{ sessionId, ask }`）：確認が出た、替わった、閉じた（`ask` が `null`）ときだけ流す（`boot/askWatch.ts`）。同じ確認は流さない。実行中の一覧が変わるたびに、待っている会話と覚えている会話を読み直す。
+- bootstrap の `peerAsks`（会話の ID から確認）が最初の状態である。この項目を知らない古いサーバは返さないので、読む側は空として読む。
 - `host.local` の持ち主の判定（`ownedHere`）は、host が受ける provider なら Claude Code に限らない。
 
 **画面。**
-札の選択肢の部品（`views/AskCard.tsx`）を 1 つにして、ほかの PC の会話の列、本文の真上の帯、ホームの行の 3 か所で共用する（2026-11-26 に試作で選んだ）。
-- 手元で答える主な場所は、本文の真上の帯である。セッション画面の見出しの下、タブの行とターミナルの上で、右の欄（目次と `NowCard`）の左の列にだけ出す。札が無い間は高さ 0 になる。札には、命令の下に理由の行（Codex の reason、opencode の message、Claude の description）を出し、「許可せず中断」は危険の色で描く。右の欄の現在の札（`NowCard`）は今までの要約のままにし、選択肢を出さない。手元の Claude Code の会話には帯を出さない（2026-11-26 に利用者が決めた）。Claude Code の札は、ターミナルでいつものように答えるためである。帯は Codex と opencode の会話だけで、ホームの行には Claude Code の札も出す。
+確認の選択肢の部品（`views/AskCard.tsx`）を 1 つにして、ほかの PC の会話の列、本文の真上の帯、ホームの行の 3 か所で共用する（2026-11-26 に試作で選んだ）。
+- 手元で答える主な場所は、本文の真上の帯である。セッション画面の見出しの下、タブの行とターミナルの上で、右の欄（目次と `NowCard`）の左の列にだけ出す。確認が無い間は高さ 0 になる。確認には、命令の下に理由の行（Codex の reason、opencode の message、Claude の description）を出し、「許可せず中断」は危険の色で描く。右の欄の現在のカード（`NowCard`）は今までの要約のままにし、選択肢を出さない。手元の Claude Code の会話には帯を出さない（2026-11-26 に利用者が決めた）。Claude Code の確認は、ターミナルでいつものように答えるためである。帯は Codex と opencode の会話だけで、ホームの行には Claude Code の確認も出す。
 - ホームの要対応の行は、行の下に開いて、その場で答える。「答える」で開き、選択肢は横並びにする。
 - 許可の選択肢は、Codex が 4 つ、opencode は「止める」が無いので 3 つで、description を各行の下に出す。問いが複数ある質問は、Claude Code と同じ 1 問ずつのタブ（`step`）で出す。真偽の欄は 2 つの選択肢で、押すとそのまま答える。
-- 答えられない札（`answerable: false`）は選択肢を出さず、「ターミナルを開く」のボタンにする（ほかの PC の会話では元の PC の端末をこの PC から開けないので、案内の一行にする）。
-- 動きは `motionKit` の既定にそろえる。札は答えると `collapseOut` で閉じ、答えの記録が `growIn` で開く。ホームの行の札は `growIn` で開く。
+- 答えられない確認（`answerable: false`）は選択肢を出さず、「ターミナルを開く」のボタンにする（ほかの PC の会話では元の PC の端末をこの PC から開けないので、案内の一行にする）。
+- 動きは `motionKit` の既定にそろえる。確認は答えると `collapseOut` で閉じ、答えの記録が `growIn` で開く。ホームの行の確認は `growIn` で開く。
 - 答えの記録は「<PC の名前> で <選んだ label>」で、伏せる入力は「<PC の名前> で入力完了」だけにする。
 - ほかの PC の会話の画面は、`PeerChatCard` が `AskCard` を使う。Claude 専用の制限（Claude Code の会話だけを出す条件）は外した。
 
@@ -1632,7 +1632,7 @@ DB のマイグレーションを要らない形にするためにファイル�
 `GET /api/readiness` の応答の `compat` にも、確かめた版、手元の版、ずれの件数を載せる。
 手元の版は、どちらも起動に使う claude（`HANGAR_CLAUDE_BIN`、Settings の `claudePath`、`which('claude')` の順）から読む。
 始める前の確認の claude の行は Settings の `claudePath` だけを見るので、そこが空でも互換の要約には版が載る。
-画面に出すのは、設定の「連携」の群の節と、ホームの帯の始める前の確認の互換の行（ずれのときだけ直すものに入る）だけで、ヘッダー、知らせの札、設定の目次の状態には出さない（「Settings」と「Home」の節）。
+画面に出すのは、設定の「連携」の群の節と、ホームの帯の始める前の確認の互換の行（ずれのときだけ直すものに入る）だけで、ヘッダー、通知カード、設定の目次の状態には出さない（「Settings」と「Home」の節）。
 ずれの中身（`GET /api/compat`）は、準備の確かめでずれが 1 件以上あるときに、画面が続けて取る。
 止めた機能の一覧を、開くのを待たずに出すためである。
 
@@ -1701,7 +1701,7 @@ codex は起動するだけで `CODEX_HOME`（既定は `~/.codex`、Windows は
 - 起動：B1 の時点では、`RunManager` は driver が無い Codex を、知らないエージェントと同じ文（`run.agent.unknown`）で断った。driver は B3a で入り、いまは設定の `codexEnabled` が切のとき `run.agent.codex.disabled` で断る（次の節）。
 - 同期：`AGENT_SYNC` の codex の行は `source: 'none'` で、上げも降ろしも台帳の鍵も作らない。本物の行は E1 で入れる。
 - スマホ：`feedCaps` は caps に codex を出さない。F1 で、`codexEnabled` が入りのときだけ出す形にする。
-- 画面：エージェントの札は codex を並べない。絵は無い（`AGENT_ICONS` に行が無く、`agentIconArt` が undefined を返す。C2 で入れる）。
+- 画面：エージェントのチップは codex を並べない。絵は無い（`AGENT_ICONS` に行が無く、`agentIconArt` が undefined を返す。C2 で入れる）。
 
 #### 設定の面と版の知らせ（C4）
 
@@ -1710,14 +1710,14 @@ codex は起動するだけで `CODEX_HOME`（既定は `~/.codex`、Windows は
 サーバは `LocalCodex.status()` を呼ぶだけで、画面は有効にしている間の起動時と、有効にしたとき、設定の画面に入ったときに取る。
 
 設定の Codex の節（`agentCodex`）に、アカウントの一覧の下の白い面として置く（`views/CodexSection.tsx`。2026-10-28 までは「連携」の節で opencode の面の下にあった）。
-見出しの横にベータの小札、右端に版の札（検証済み、未検証のバージョン、見つかりません、バージョン不明）を出す。
+見出しの横にベータのラベル、右端に版のラベル（検証済み、未検証のバージョン、見つかりません、バージョン不明）を出す。
 行は「有効にする」、「バージョン」（インストール済みと検証済みの範囲）、「codex コマンドを hangar 経由で起動」（macOS と Linux だけ）、「システムプロンプトへの追記」（最小限、Claude Code と同じ、追記しない）の 4 つである。
-ログインしていないときだけ、版の行の下に注記を足す（札は変えない）。
+ログインしていないときだけ、版の行の下に注記を足す（ラベルは変えない）。
 「有効にする」の 1 行だけは、切のままでも出す（入口そのもので、Codex を有効にするまでどこにも出さない決まりの例外）。
-入れたときだけ残りの行が `growIn` で伸び、切ると `collapseOut` で畳む。札は `fadeIn` と `fadeOut` で出入りする。
+入れたときだけ残りの行が `growIn` で伸び、切ると `collapseOut` で畳む。ラベルは `fadeIn` と `fadeOut` で出入りする。
 横取りと追記の 3 択は、設定を保存するだけである（シェルの包みと追記の中身は別の段）。
 
-範囲の外の版には、opencode の C7 と同じ右下の札を出す。
+範囲の外の版には、opencode の C7 と同じ右下の通知カードを出す。
 決まりも同じで、設定で有効にしていて、検出の答えが範囲の外（`unverified`）のときだけ、同じ版では一度だけ出す。
 版が読めないとき、見つからないときは出さない。設定の Codex の節を開いている間も出さない。
 閉じた版は端末の localStorage（`codex.versionSeen`）に持つ。「設定を開く」は `#/settings?at=codex` へ移る。
@@ -1744,7 +1744,7 @@ daemon は起きないので、`--no-daemon` は付けない。
 `initialize` と `initialized` まで済ませてから返し、`request`、`notify`、型つきの購読（`on('thread/started' | 'thread/status/changed' | 'thread/name/updated' | 'turn/started' | 'turn/completed', …)`）、生の通知の `onAny`、サーバからの要求の `onServerRequest` を持つ。
 薄い口は `threadStart`、`threadResume`、`turnStart`、`turnInterrupt`、`threadLoadedList`。
 hangar の接続は、ふだんは承認などのサーバからの要求に答えない（TUI が答える。答えなくても TUI の承認は進む）。
-別の PC と手元の画面から札に答えるときだけ、`respond` と `respondError` で応答を書く（決定 5 を改めた。2026-11-26。「ほかの PC の Codex と opencode の会話」）。
+別の PC と手元の画面から確認に答えるときだけ、`respond` と `respondError` で応答を書く（決定 5 を改めた。2026-11-26。「ほかの PC の Codex と opencode の会話」）。
 
 初期プロンプトが無いときの ID は、`watchStartedThread` が `thread/started` から拾う。
 `--remote` の TUI がつないだ時点（利用者の入力の前）に、全接続へ届く。
@@ -1793,7 +1793,7 @@ hangar の外の会話は `track` されないので、行も状態も持たな�
 | `mcpServer/elicitation/request` | 質問。message |
 
 hangar の接続は、ふだんは承認の要求に答えず、答えは TUI で行う。
-peer chat の札（別の PC と手元の画面）に答えるときだけ、要求の生の中身（`CodexPending.raw`）を使って応答を書き（`provider/codex/answer.ts`）、`serverRequest/resolved` を 3 秒まで待って確かめる。
+peer chat の確認（別の PC と手元の画面）に答えるときだけ、要求の生の中身（`CodexPending.raw`）を使って応答を書き（`provider/codex/answer.ts`）、`serverRequest/resolved` を 3 秒まで待って確かめる。
 応答の形は選択肢の種類ごとに決まる（命令とファイルの変更は `decision`、権限の追加は `permissions` と `scope`、`requestUserInput` は問いごとの `answers`、MCP の問い合わせは `action`）。
 要求の写しは、答えるために `requestUserInput` の全部の問い（見出し `header`、伏せる `isSecret` を含む）と、決定の一覧（`availableDecisions` があれば）も持つ。
 要求が TUI で解かれたら、写しからも消す。消える契機は、`serverRequest/resolved`、待ちの旗が消えたこと（取りこぼしても直る。旗が付く前に要求が先に届く順でも新しい要求を消さないよう、旗が「あった状態から無くなった」ときにだけ見る）、`turn/completed`、休みへの status である。問いが消えたら answered を流す。
@@ -1948,9 +1948,9 @@ Windows は serve を起こすときと同じ許可リストの鍵を渡す（�
 `GET /api/opencode/status` は `{ found, version, verified }` を返す。
 設定の入り切りに関わらず答える。有効にする前に、入っているかと版を見せるためである。
 
-設定の画面では、opencode の節（2026-10-28 までは「連携」の節の Claude Code との互換性のすぐ下）に、opencode の面（小見出しに「ベータ」の小札）を置く。
+設定の画面では、opencode の節（2026-10-28 までは「連携」の節の Claude Code との互換性のすぐ下）に、opencode の面（小見出しに「ベータ」のラベル）を置く。
 行は「opencode を有効にする」「バージョン」「opencode コマンドを hangar 経由で起動」「システムプロンプトへの追記」の 4 つで、有効にしたときだけ下の 3 行を growIn で伸ばして入れ、切ると collapseOut で畳んでから外す。
-見出しの右端の札（検証済み、未検証のバージョン、未対応のバージョン、バージョン不明、見つかりません）も、入のときだけ出す。
+見出しの右端のラベル（検証済み、未検証のバージョン、未対応のバージョン、バージョン不明、見つかりません）も、入のときだけ出す。
 画面は設定の画面に入ったときに `GET /api/opencode/status` を取り、答えの 4 つの判定に「見つからない」を足した 5 つで版の行の文を分ける。
 1.x は答えに区分が無いので、画面が版の頭の数で見分ける。
 「Claude Code と同じ」を選んでいる間は、状態の提案を確認せずに確定させるモデルがあることを行に添える。
@@ -2071,11 +2071,11 @@ Windows のコマンド行は引用符を含む（空白を含む場所、cmd.ex
 
 画面は、そのイベントを検出の答え（`store.opencodeStatus`）として受ける。
 有効にしている間は、起動のたびと、設定で有効にしたときにも `GET /api/opencode/status` を取るので、serve を起こす前でも同じ答えが入る。
-右下には、更新の札と同じ形の札（C7、試作の N1）を出す（`presenters/opencodeNotice.ts`）。
+右下には、更新の通知カードと同じ形の通知カード（C7、試作の N1）を出す（`presenters/opencodeNotice.ts`）。
 出すのは、設定で有効にしていて、版が範囲の外（unverified）か 1.x（legacy）のときだけである。
 1.x の本文は、設定の版の行と同じ「対応していません」の文にする。
 版が読めない（unknown）ときと見つからないときは、言う版も覚える版も無いので出さない。設定の版の行と、起動のエラー（`run.agent.notFound`）が言う。
-「このまま続行」と閉じるは、その版を知らせ終えたことにし、`localStorage` の `opencode.versionSeen` に残す（端末ごとで、同期しない。更新の札の `update.dismissed` と同じ扱い）。
+「このまま続行」と閉じるは、その版を知らせ終えたことにし、`localStorage` の `opencode.versionSeen` に残す（端末ごとで、同期しない。更新の通知カードの `update.dismissed` と同じ扱い）。
 「設定を開く」も知らせ終えたことにして、設定の opencode の面へ移る。
 同じ版では二度出さず、版が変われば、また出す。
 設定の opencode の節を開いている間は、版の行が同じことを言うので出さない。
@@ -2085,7 +2085,7 @@ Windows のコマンド行は引用符を含む（空白を含む場所、cmd.ex
 Claude Code の指示と MCP の登録を起動のときに渡す仕組みは、「エージェント間の共有」の節に書く。
 
 Codex を足す作業の段 B の 3 つ目の前半（計画の B3a）で、新しい会話を API から起こし、止めるところまでを入れた。
-再開とフォークは B3b（下の「再開とフォーク」）、状態と許可と質問は B4（入り済み）、トランスクリプトは B5、ダイアログの札は C1 である。
+再開とフォークは B3b（下の「再開とフォーク」）、状態と許可と質問は B4（入り済み）、トランスクリプトは B5、ダイアログのチップは C1 である。
 `provider/codex/driver.ts` の `createCodexDriver` が Codex の `AgentDriver` で、`boot/agents.ts` が Claude と opencode のとなりに登録する。
 driver が登録されたので、B1 の「知らないエージェント」の断りは外れる。
 代わりに `RunManager` が、設定の `codexEnabled` が切のとき `run.agent.codex.disabled` で断る（`AGENT_ENTRY.codex.enabled`。行も app-server も作らない）。
@@ -2126,7 +2126,7 @@ TUI に `-s` と `-a` を付けるのは、resume なしでつなぐときだけ
   cwd は、そのプロセスで最初の resume だけ上書きできる（E0）。app-server は会話ごとに起こしたてなので、ここで渡す。resume は rollout に `thread_settings_applied` を 1 行足す。
 - hangar の外で作られた会話（索引の provider が codex の行）も同じ道で再開する。終わった画面の「再開」（`resumeWith`、`resumeMaterialized`）は、driver が `materialize` を持つのでこの道を通る。
 - 最初の入力の前のスレッド（rollout が無い）は再開できない。app-server の `-32600 no rollout found` と、ID が仮のまま（`pending:`）の行を、どちらも `run.agent.codex.noRollout` で断る（行は消さず、app-server も残さない）。
-- 起こす前に `codex login status`（`LocalCodex`）で確かめ、ログインしていなければ（0 以外で終わったときだけ。時間切れで分からないときは断らず起動を続ける）`run.agent.codex.loggedOut`「codex にログインしていません（ターミナルで codex login を実行してください）」で断る（driver の `loggedIn`。app-server は起こさない）。見つからないときは `run.agent.codex.notFound`。版が範囲外でも起動は止めず、知らせの札だけを出す（決定 8）。
+- 起こす前に `codex login status`（`LocalCodex`）で確かめ、ログインしていなければ（0 以外で終わったときだけ。時間切れで分からないときは断らず起動を続ける）`run.agent.codex.loggedOut`「codex にログインしていません（ターミナルで codex login を実行してください）」で断る（driver の `loggedIn`。app-server は起こさない）。見つからないときは `run.agent.codex.notFound`。版が範囲外でも起動は止めず、通知カードだけを出す（決定 8）。
 - フォーク：app-server に `thread/fork` があり、driver は `materialize` で新しいスレッドを作ってその ID を返し、`plan` は `fork` の `newId` を `resume` でつなぐ。
   `caps.fork` は真で、`RunManager.fork`（B3c）は、`materialize` を持つ driver だけ別の道（`forkMaterialized`）を通る。Claude と opencode の道は変えない。
   新しい会話の ID はまだ無いので、`startMaterialized` と同じく仮の ID（`pending:…`）で新しい行を作り（プロジェクトと移した印は元から写す）、`materialize`（`kind: 'fork'`）を待って ID を書き換え、`plan` の `resume <新しい ID>` でつなぐ。run の種類は `fork` である。
@@ -2165,36 +2165,36 @@ driver が、会話を起こしたあとに `live.track({providerSessionId, cwd,
 ### Codex の新しいセッションのダイアログ（ベータ）
 
 Codex を足す作業の段 C の 1 つ目（計画の C1）で、新しいセッションのダイアログに Codex を選べるようにした。
-設定の `codexEnabled` が切のあいだは、ダイアログは今のままで、エージェントの札も出ない。
+設定の `codexEnabled` が切のあいだは、ダイアログは今のままで、エージェントのチップも出ない。
 
-**札の列**：エージェントの札の一覧は、設定で有効にしたものだけを並べる（Claude Code は常に。`NewSessionProps.codex` が有効なときだけ渡り、`LaunchAgentChip.offered` が並びを決める）。
+**チップの列**：エージェントのチップの一覧は、設定で有効にしたものだけを並べる（Claude Code は常に。`NewSessionProps.codex` が有効なときだけ渡り、`LaunchAgentChip.offered` が並びを決める）。
 前回のエージェントが無効になっていたら、Claude Code で開く。
-Codex を選ぶと、アカウント、モデルの自由入力、effort、権限モード、worktree、追加ディレクトリの札と信頼の注記を外し、モデル、推論、権限の 3 枚を出す（`LaunchChips` の `CodexChips`）。
-この 3 枚は `AGENT_UI_CAPS` の `modelList`（Codex だけが真）で見分ける。`effort` と `permissionMode` の能力は Claude Code の自由な値の札のもので、Codex では偽のままにしてある（切り替えの動きが、Claude の札と Codex の札を取り違えないため）。
+Codex を選ぶと、アカウント、モデルの自由入力、effort、権限モード、worktree、追加ディレクトリのチップと信頼の注記を外し、モデル、推論、権限の 3 枚を出す（`LaunchChips` の `CodexChips`）。
+この 3 枚は `AGENT_UI_CAPS` の `modelList`（Codex だけが真）で見分ける。`effort` と `permissionMode` の能力は Claude Code の自由な値のチップのもので、Codex では偽のままにしてある（切り替えの動きが、Claude のチップと Codex のチップを取り違えないため）。
 切り替えの動きは opencode と同じ（`agentSwap.ts`）。
 
 **モデルと推論**：一覧は `GET /api/codex/options`（`provider/codex/options.ts` の `CodexOptionsService`）が、`codex debug models` を空の環境（`codexBaseEnv`）で打って作る。
 app-server の `model/list` は使わない。app-server を起こすのは重く、ログインも要るので、子プロセスを 1 回打つだけで済む `debug models` を選んだ。
 出力は 500KB ほどあるので、`visibility` が `list` のものを `priority` の順に、モデルの ID、表示名、説明、選べる推論の段階、既定の段階だけに縮める。
-60 秒は取り直さず、同時の問いは 1 回にまとめる。取り直しに失敗しても、前の一覧があれば返す。設定で有効にしていなければ 409、取れなければ 502 で、画面は札の下で言う。
+60 秒は取り直さず、同時の問いは 1 回にまとめる。取り直しに失敗しても、前の一覧があれば返す。設定で有効にしていなければ 409、取れなければ 502 で、画面はチップの下で言う。
 応答には手元の codex の版と、確かめた範囲に入るかを添える（エージェントの一覧の「codex 0.164.0 · 検証済み」）。
 画面の取得は Codex を選んだときに 1 回頼む（`codex.options`、Store の `codexOptions`）。
 
-**モデルの一覧の形**：モデルの札の小窓は、上にデフォルトといまの世代を並べ、古い世代を「過去のモデル」に畳んで下に置く（`views/codexModelGroups.ts` の `splitCodexModels`、`PickList` の `more`）。
+**モデルの一覧の形**：モデルのチップの小窓は、上にデフォルトといまの世代を並べ、古い世代を「過去のモデル」に畳んで下に置く（`views/codexModelGroups.ts` の `splitCodexModels`、`PickList` の `more`）。
 `debug models` は世代を返さないので、slug の頭の版（`gpt-6.1-sol` の 6）で分ける。いちばん新しい版より古い gpt を畳む側に入れ、版の読めない名前は上に残す。並びは priority の順のまま。
 はじめは畳み、選んでいるモデルが畳む側にあるときだけ開いておく。開き閉じは FoldBox（growIn、collapseOut）で動く。
-札から開く小窓（`LaunchChips` の `ChipPopover`）は、どれも高さを開く側の空きまでに抑え（`Popover` の `bounded`、`fitHeight`）、見出しを残して中身を送る。一覧が窓の上端からはみ出さないためである。
+チップから開く小窓（`LaunchChips` の `ChipPopover`）は、どれも高さを開く側の空きまでに抑え（`Popover` の `bounded`、`fitHeight`）、見出しを残して中身を送る。一覧が窓の上端からはみ出さないためである。
 
 **推論の戻し**：推論の初めの値は medium。選べる段階はモデルごとの一覧で決まる（モデルがデフォルトのときは、一覧の先頭のモデルの段階を使う）。
 モデルを替えて、いまの推論がそのモデルで選べなくなったら、その場で medium に戻す。medium も無いモデルは、そのモデルの既定の段階にする。
 前回のモデルが一覧から消えていたらデフォルトに戻す（opencode のような知らせは出さない）。一覧が届く前は、前回の値をそのまま見せる。（`presenters/codexLaunch.ts`）
 
-**権限**：札は 1 枚で、読み取りのみ（`read-only`）、自動（`auto`、既定）、フルアクセス（`full-access`）の 3 段。値は `LaunchParams.permissionMode` にそのまま入る（組の中身は `CODEX_PERMISSION_FLAGS`）。
-フルアクセスは札を赤い縁と警告の印にし、下に注意の 1 行を出す（`CodexFullAccessNote`。入りは `growIn`、外れは `collapseOut`）。起動のボタンは赤くしない。
+**権限**：チップは 1 枚で、読み取りのみ（`read-only`）、自動（`auto`、既定）、フルアクセス（`full-access`）の 3 段。値は `LaunchParams.permissionMode` にそのまま入る（組の中身は `CODEX_PERMISSION_FLAGS`）。
+フルアクセスはチップを赤い縁と警告の印にし、下に注意の 1 行を出す（`CodexFullAccessNote`。入りは `growIn`、外れは `collapseOut`）。起動のボタンは赤くしない。
 権限は毎回自動から始め、前回値には残さない。
 
 **前回の選択**：プロジェクトごとの前回値（`LaunchPrefs`）に、エージェントのほか `codexModel` と `codexEffort` を持つ。
-Codex で起こすと、エージェントとモデルと推論を書き換え、Claude の札と opencode のモデルは前のまま残す。Claude Code や opencode で起こしても、Codex のモデルと推論は前のまま残す。
+Codex で起こすと、エージェントとモデルと推論を書き換え、Claude のチップと opencode のモデルは前のまま残す。Claude Code や opencode で起こしても、Codex のモデルと推論は前のまま残す。
 起動の params は、エージェント、モデル（デフォルトなら載せない）、推論、権限だけを載せる。
 
 ### opencode の起動
@@ -2309,20 +2309,20 @@ LM Studio の段の前に、会話のモデルがこの PC にあるかを確か
 
 新しいセッションのモデルの小窓（`GET /api/opencode/options`）も同じ口で聞き、無いモデルに `missing` を立てる。小窓はその行を出さない（#698。いま動かせるモデルだけを並べる）。つながらないときは立てない（起動の口が断る）。小窓の「再読み込み」は LM Studio にも聞き直す。
 
-起動の後に、短く載ったモデルで断られたとき（`session.execution.failed` の文が「コンテキスト長を超えた」もの、`live.ts` の `isContextShortError`）は、`opencode.contextShort` を配って右下の札を出す。
-札の「再ロードして再開」は `POST /api/sessions/:id/local-models` で、動いている会話の serve のまま同じ段を走らせる。利用者が頼んだので、使うモデルが短く載っていれば手動でロードされたものでもロードし直す（ほかのモデルはアンロードしない）。
+起動の後に、短く載ったモデルで断られたとき（`session.execution.failed` の文が「コンテキスト長を超えた」もの、`live.ts` の `isContextShortError`）は、`opencode.contextShort` を配って右下の通知カードを出す。
+通知カードの「再ロードして再開」は `POST /api/sessions/:id/local-models` で、動いている会話の serve のまま同じ段を走らせる。利用者が頼んだので、使うモデルが短く載っていれば手動でロードされたものでもロードし直す（ほかのモデルはアンロードしない）。
 外のターミナルからの起動と、終わった会話の再開では、問いに答える画面が無いので準備しない。
 
 画面は `launch.prep` を Store に鍵ごとに持ち（`launchPreps`、走っていない古いものから 8 件まで）、Mediator は起動を送った鍵と、起動のモデルと名前を `launchPrep` に覚える（opencode の起動だけが鍵を持つ。新しいセッションのダイアログが、送るたびに新しい `prepKey` を作る）。
 新しいセッションのダイアログは、送信の間、送信ボタンの上に進みの箱を出す。1 行の今の段（スピナー、文、経過時間 m:ss）、load と reload の間だけの進みの帯（中身は不定）、済んだ段の一覧（✓）である。出るときは `growIn`、消えるときは `collapseOut`（`usePresence`）。
-ボタンは「準備中…」で押せず、その左に「準備を中止」が出る。失敗したら箱を閉じ、ダイアログの中に失敗の札（理由は `launch.prep` の `reason`）を出す。段の無い準備は何も届かないので、見た目は今までのままである。
-問いで止まったとき（409、code `prep-ask`）は `launch.halted` で送信中を解き（`LaunchState` の `halted`、失敗ではない）、届いている `ask` を黄色の札で出す。答えは同じ詳細に `prepChoice` を足し、新しい鍵で送り直す。
+ボタンは「準備中…」で押せず、その左に「準備を中止」が出る。失敗したら箱を閉じ、ダイアログの中に失敗のカード（理由は `launch.prep` の `reason`）を出す。段の無い準備は何も届かないので、見た目は今までのままである。
+問いで止まったとき（409、code `prep-ask`）は `launch.halted` で送信中を解き（`LaunchState` の `halted`、失敗ではない）、届いている `ask` を黄色のカードで出す。答えは同じ詳細に `prepChoice` を足し、新しい鍵で送り直す。
 手で載せたモデルが求めたモデルと同じものだけなら「再ロード」、別のモデルが載っていれば「アンロードしてロード」を聞く（外す instance は全部送る）。メモリの問いの「{model} のみで開始」は、起動のモデルの provider を使い、起動のモデルが無ければ出さない。
-進みの途中でダイアログを閉じても起動は裏で続き、右下に進みの札と「準備を中止」が出る。済んだら画面を移さず「開始しました」と「開く」の知らせにし、失敗したらエラーのトーストで理由を出す。段の無い準備は、閉じた後でも今までどおり会話の画面へ移る。
-`opencode.contextShort` は右下の札（同じ会話は 1 枚、`State.contextShorts`）になる。「再ロードして再開」は画面が作った鍵で `POST /api/sessions/:id/local-models` を呼び、進みは札の中の 1 行に出す。済んだら「再ロードしました」の知らせに替わる。
-起動の後に、この PC のサーバーに無いモデルで断られたとき（`session.execution.failed` の文が `provider.invalid-request` の `Invalid model identifier`、`live.ts` の `modelMissingOf`）は、`opencode.modelMissing`（文から取れたモデルの名前）を配って右下の札を出す。外のターミナルからの起動と、起動の後にモデルを消したときは、起動前の確かめを通らないためである。
-札は「モデルが見つかりません」と「{接続先} に {provider/model} がないため、会話を開始できませんでした。」で、同じ会話は 1 枚（`State.modelMissings`）。出入りは他の札と同じ `growIn` と `collapseOut`。
-「別のモデルでやり直す」は札を下げ、その会話のプロジェクト（無ければクイックセッション）で、エージェントを opencode にし、モデルの小窓を開いた新しいセッションのダイアログを開く（`session.new` の overlay の `agent` と `pickModel`）。確認のダイアログが出ているときは差し替えず、札を残す。
+進みの途中でダイアログを閉じても起動は裏で続き、右下に進みの通知カードと「準備を中止」が出る。済んだら画面を移さず「開始しました」と「開く」の知らせにし、失敗したらエラーのトーストで理由を出す。段の無い準備は、閉じた後でも今までどおり会話の画面へ移る。
+`opencode.contextShort` は右下の通知カード（同じ会話は 1 枚、`State.contextShorts`）になる。「再ロードして再開」は画面が作った鍵で `POST /api/sessions/:id/local-models` を呼び、進みは通知カードの中の 1 行に出す。済んだら「再ロードしました」の知らせに替わる。
+起動の後に、この PC のサーバーに無いモデルで断られたとき（`session.execution.failed` の文が `provider.invalid-request` の `Invalid model identifier`、`live.ts` の `modelMissingOf`）は、`opencode.modelMissing`（文から取れたモデルの名前）を配って右下の通知カードを出す。外のターミナルからの起動と、起動の後にモデルを消したときは、起動前の確かめを通らないためである。
+通知カードは「モデルが見つかりません」と「{接続先} に {provider/model} がないため、会話を開始できませんでした。」で、同じ会話は 1 枚（`State.modelMissings`）。出入りは他の通知カードと同じ `growIn` と `collapseOut`。
+「別のモデルでやり直す」は通知カードを下げ、その会話のプロジェクト（無ければクイックセッション）で、エージェントを opencode にし、モデルの小窓を開いた新しいセッションのダイアログを開く（`session.new` の overlay の `agent` と `pickModel`）。確認のダイアログが出ているときは差し替えず、通知カードを残す。
 設定の opencode の節の「ローカルモデルのコンテキスト長」（32K、64K（推奨）、128K）は `opencodeLocalContext` を保存する。次の起動から効く。
 
 使っていないモデルは自動で外す（`localModels/idleUnload.ts` の `IdleUnloadWatch`、`server.ts` が組んで 30 秒ごとに見回る）。
@@ -2342,10 +2342,10 @@ LM Studio のアプリが動いていても、API サーバーが止まってい
 - `lms` は `~/.lmstudio/bin` と PATH から探す（Finder から起こした hangar の PATH は短い）。`.cmd` と `.bat` は使わない。環境は serve と同じ空の環境で、秘密と hangar の印を渡さない。
 - 同じ宛先の起動が並んだら 1 本にまとめる。1 人がやめても残りは待ち続け、全員がやめたら CLI を止める。やめた後の送り直しは新しく起こす。
 - 起こしたサーバーは、会話が終わっても hangar を閉じても止めない。
-- hangar からの再開でも走らせる（鍵の無い再開も同じ。段は配られるが札は出ない）。外のターミナルからの起動と再開では走らせない。
+- hangar からの再開でも走らせる（鍵の無い再開も同じ。段は配られるが通知カードは出ない）。外のターミナルからの起動と再開では走らせない。
 - `lms` が無ければ「LM Studio の起動コマンドが見つかりません。…」、起こせなければ「LM Studio のサーバーを起動できませんでした（{origin}）。…」で起動を断る。
 
-画面では、進みの 1 行が「LM Studio のサーバーを起動中…」、済んだ段が「LM Studio のサーバーを起動しました」、失敗の札の見出しが「サーバーの起動に失敗しました」になる（ほかは LM Studio の段と同じ箱）。
+画面では、進みの 1 行が「LM Studio のサーバーを起動中…」、済んだ段が「LM Studio のサーバーを起動しました」、失敗のカードの見出しが「サーバーの起動に失敗しました」になる（ほかは LM Studio の段と同じ箱）。
 
 #### 接続先の準備
 
@@ -2359,11 +2359,11 @@ GPU を取りにいくサーバーのように、立ち上がりに数分かか�
 - macOS と Linux はログインシェル（`$SHELL -lc`）で、serve と同じ空の環境（`serve/env.ts`）に `~/.local/bin` を足して走らせる。Windows は PowerShell（`-NoProfile`）で、serve と同じ許可リストの環境で走らせる。hangar と呼び手の印は持ち込まない。止めるときはプロセスの木ごと止める。
 - 同じ接続先の準備が並んだら 1 本にまとめて待つ。待つ起動が全部やめたら、コマンドを止める。
 - 準備が済んだ会話を、その接続先を使う会話として数える。最後の会話が終わったら（driver の release）、`stopAfter` 分後（既定 15 分、null は止めない）に `stop` を走らせる。待つ間に準備が来たら止めるのをやめ、止めている最中なら止め終わるのを待ってから準備する。hangar を閉じたときは止めない（opencode の会話は閉じても続く）。hangar を起こし直す前から動いている会話は数えない。
-- hangar からの再開（終わった会話の画面の「再開」、スマホ、同期の再開）でも、新しい起動と同じく走らせ、再開で起きた会話も使う会話に数える。画面の「再開」は鍵（`prepKey`）を添え、進みは新しいセッションのダイアログを閉じた後と同じ右下の札（「準備を中止」つき）に出す。鍵の無い再開（スマホ、同期、まとめて再開）は hangar が鍵を作り、札は出ない。再開では LM Studio の段は走らせない（問いに答える画面が無い）。
+- hangar からの再開（終わった会話の画面の「再開」、スマホ、同期の再開）でも、新しい起動と同じく走らせ、再開で起きた会話も使う会話に数える。画面の「再開」は鍵（`prepKey`）を添え、進みは新しいセッションのダイアログを閉じた後と同じ右下の通知カード（「準備を中止」つき）に出す。鍵の無い再開（スマホ、同期、まとめて再開）は hangar が鍵を作り、通知カードは出ない。再開では LM Studio の段は走らせない（問いに答える画面が無い）。
   再開には起動の指定のモデルが無いので、会話のモデルは opencode の本文から読む。新しい順にたどって最初の assistant か model-switched のモデルで、TUI の `/models` で切り替えた後の会話は切り替えた先になる。前の run の起動の指定は使わない（`/models` の切り替えが載らず、再開の run には指定が無い）。本文にモデルが無いか読めなければ、設定の `model` を使う。ローカルのサーバーの段（下の「LM Studio のサーバーの起動」）も同じモデルで集める。
 - 外のターミナルからの起動と再開では走らせない（進みを見せる画面が無い）。TUI の `/models` で準備のある接続先に切り替えたときも走らせない。
 
-画面では、進みの 1 行が「{接続先} を準備中…」、済んだ段が「{接続先} の準備ができました（m:ss）」、失敗の札の見出しが「{接続先} の準備に失敗しました」になる（ほかは LM Studio の段と同じ箱）。
+画面では、進みの 1 行が「{接続先} を準備中…」、済んだ段が「{接続先} の準備ができました（m:ss）」、失敗のカードの見出しが「{接続先} の準備に失敗しました」になる（ほかは LM Studio の段と同じ箱）。
 設定の「プロバイダー」の OpenAI 互換サーバーの行に「準備」が並び、押すと行の下に欄が伸びる（`growIn`、閉じると `collapseOut`）。「始める前に」「終わったあと」（任意）「停止のタイミング」を書いて保存する。止めるコマンドが空のうちは停止のタイミングを選べない。準備のある行の説明には「準備コマンド設定済み」が付く。
 
 ### opencode の状態
@@ -2398,7 +2398,7 @@ driver は、`materialize` で会話を作ったら、その会話と serve を�
 許可と問いは `asks.subscribe` で流す。
 受けるのは配る層（`boot/delivery.ts`）で、hook の受け口と同じ書き手で書く（`sessions/agentAsks.ts` から、問いは `sessions/questionHook.ts`、許可は `sessions/permissionAsks.ts`）。
 問いは form の最初の項目の説明を問いの文にし、道具の呼び出しの ID（`metadata.tool.id`）で出入りを結ぶ。form が消えたら答えたと流す。
-答えはターミナルのほかに、peer chat の札（別の PC と手元の画面）から送れる（2026-11-26）。
+答えはターミナルのほかに、peer chat の確認（別の PC と手元の画面）から送れる（2026-11-26）。
 許可は `POST /api/session/{sid}/permission/{id}/reply`、form は `POST /api/session/{sid}/form/{id}/reply` で、`sid` は要求の中の `sessionID` である。
 204 は受け付け、404 と 409 はもう解かれていた（`gone`）、つながらない、401、400、5xx は届かない（`unreachable`。画面の道へ落ちる）。
 許可の選択肢は 1 回だけ（`once`）、今後も常に（`always`）、中断（`reject`）の 3 つで、opencode に「止める」は無い。`reject` は作業を止める（実機で確かめた）。
@@ -2425,9 +2425,9 @@ README の「商標」の節に、非公式であることと、各商標が各�
 同じ事実は `sessionCounts.providers` にもある。bootstrap の会話を絞ったあと（RB-12）は、こちらを読む。
 有効にしたあと切にしても、opencode の会話が残っていれば出し続ける。行がどのエージェントのものか分からなくなるからである。
 
-新しいセッションのダイアログのエージェントの札（opencode を有効にしたときだけ出る）も、札と一覧の行の頭に同じ絵を置く。札の絵は Claude Code と opencode で同じ 20×14 の枠に置き、名前の頭をそろえる。
+新しいセッションのダイアログのエージェントのチップ（opencode を有効にしたときだけ出る）も、チップと一覧の行の頭に同じ絵を置く。チップの絵は Claude Code と opencode で同じ 20×14 の枠に置き、名前の頭をそろえる。
 隣に名前があるので、絵は読み上げない。
-切り替えると、札の幅は名前の長さに合わせて前の幅から横に動き（`resizeFrom` の横）、新しい絵は `--dur-swap` で現れる（`agentSwap.ts`）。
+切り替えると、チップの幅は名前の長さに合わせて前の幅から横に動き（`resizeFrom` の横）、新しい絵は `--dur-swap` で現れる（`agentSwap.ts`）。
 スマホの新規画面は、エージェントの選択肢の頭に、もとから同じ絵を置いている。
 
 行のエージェントは `SessionDto.provider` から読み、実行中の写しの `LiveSessionDto.agent` が opencode ならそちらを採る。
@@ -2507,7 +2507,7 @@ Claude の記録の値は `session_live_stats` へは書かない（そこは st
 TUI の `/models` の切り替えは、選んだ時点では TUI の中だけにあり、serve には届かない（2.1.4）。
 選んだ後の最初の送信で TUI が `POST /api/session/{id}/model` を呼び、本文に `model-switched` の印が入り、流れに `session.model.selected` が出る（返答より先）。
 印は切り替えた先のモデルを事実（`RecordFacts` の `model` と `modelSelected`）として持ち、費用や文脈の量の無い束でも `session_live_stats` のモデルと文脈の大きさを書き換える。
-右欄のモデルの札は、返答を待たずに送信の時点で切り替わる。選んだだけで送っていない間は、前のモデルのままである。
+右欄のモデルの表示は、返答を待たずに送信の時点で切り替わる。選んだだけで送っていない間は、前のモデルのままである。
 文脈の量は `SessionStatsDto.contextTokens` で画面に渡る。
 サブエージェント（opencode の子の会話）の本文はまだ写さない。
 子は `parentID` で親に結ばれる別の会話で、親の本文には task ツール（`input.description`、`state.content` の `task_id: ses_…` と `<task_result>`）が残る。
@@ -2594,18 +2594,18 @@ opencode の行には起動時刻が無いので、印より前に始まった�
 断るのは新しい起動と再開だけである。
 動いている会話は、TUI が閉じるか、止めるか、区切りで止まるときに、いつもどおり serve ごと止まる。
 
-### opencode の会話の「いま」の札
+### opencode の会話の「いま」のカード
 
-セッション画面の右の列の「いま」の札（`views/NowCard.tsx`）は、opencode の会話では見出しの語と中身が少し変わる（計画の C5、試作の C1）。
-組むのは `presenters/live.ts` の `presentNowCard` で、会話のエージェント（`CardInput.agent`）で分ける。Claude の会話の札は変えない。
+セッション画面の右の列の「いま」のカード（`views/NowCard.tsx`）は、opencode の会話では見出しの語と中身が少し変わる（計画の C5、試作の C1）。
+組むのは `presenters/live.ts` の `presentNowCard` で、会話のエージェント（`CardInput.agent`）で分ける。Claude の会話のカードは変えない。
 
 - 意図は「opencode の意図 · 時刻」の見出しで出す。
 - このターンの意図が無ければ、モデルが hangar の MCP を呼ばなかったとみて、そのターンの依頼を出す（決定 6。モデルが MCP を呼ばなくても困らない作り）。最初のターンは見出しを「初期プロンプト」に、2 ターン目からは「プロンプト · 時刻」にする。最初のターンで本文がまだ届いていなければ、会話の最初の依頼（`firstPrompt`）を出す。Claude の設定の `liveHints` は opencode には効かない。
 - 許可待ちは「許可を待っています · shell」の見出しで、命令の全文を出す。問いは「opencode からの質問」の見出しで中身だけを出す。どちらも答えるボタンは置かない（Claude と同じ。答えはターミナルで行う）。
-- Codex の会話も、同じ使用量の欄を札のいちばん下に置く（`AGENT_UI_CAPS.codex.usagePanel`。コストは書かれないので、トークンとモデルの小札だけになる）。Codex の 5 時間・週はヘッダが出す。
-- 札のいちばん下に使用量の欄を置く。「コンテキスト」と割合の行、4px の帯、トークン・コスト・モデルの小札（「13.6k トークン」「$0.00」「lmstudio/qwen3.8-27b」）である。opencode には 5 時間・週の枠が無いので、ヘッダの使用量（Claude の 5 時間・週）は動かさず、ここに置く。ヘッダはホームと同じ、いまのアカウントの使用量のままにする（アカウントの切り替えの節）。
-  - トークンは文脈の量（最後の値）で、10 万未満は小数 1 桁の k にする（`contextTokensLabel`）。ターンごとに伸びるのを札の上で読めるようにするためである。
-  - 上限が分からない（割合が無い）ときは帯の段を出さず、届いていない値の小札も出さない。何も無ければ欄ごと出さない。
+- Codex の会話も、同じ使用量の欄をカードのいちばん下に置く（`AGENT_UI_CAPS.codex.usagePanel`。コストは書かれないので、トークンとモデルのラベルだけになる）。Codex の 5 時間・週はヘッダが出す。
+- カードのいちばん下に使用量の欄を置く。「コンテキスト」と割合の行、4px の帯、トークン・コスト・モデルのラベル（「13.6k トークン」「$0.00」「lmstudio/qwen3.8-27b」）である。opencode には 5 時間・週の枠が無いので、ヘッダの使用量（Claude の 5 時間・週）は動かさず、ここに置く。ヘッダはホームと同じ、いまのアカウントの使用量のままにする（アカウントの切り替えの節）。
+  - トークンは文脈の量（最後の値）で、10 万未満は小数 1 桁の k にする（`contextTokensLabel`）。ターンごとに伸びるのをカードの上で読めるようにするためである。
+  - 上限が分からない（割合が無い）ときは帯の段を出さず、届いていない値のラベルも出さない。何も無ければ欄ごと出さない。
   - 動き：帯の伸びは幅の補間（`--dur`）にし、開いたあとに欄が現れたときだけ薄れから現す（`fadeIn`）。開いた時点で既にあるものと、セッションを替えたときは動かさない。
 
 行の名前は、opencode が自動で付ける題（`session.renamed`）をまだ使わない。hangar で付けた名前、無ければ最初の依頼の先頭 40 字のままである（`displayName`）。
@@ -2723,8 +2723,8 @@ JSON には Bearer トークンが入るので、文字列で渡すと claude �
 消し損ねたものは、次の起動と起動時の回復のときに、生きている run のぶんを残して落とす。
 `--settings` には hook の設定（`provider/claude-code/launch/hookSettings.ts`）を書いた 0600 のファイルを渡し、`--mcp-config` の直後に置く。
 中身は AskUserQuestion の前（`PreToolUse`）と後（`PostToolUse`、取り消しは `PostToolUseFailure`）の hook と、全部の道具の許可の確認（`PermissionRequest`、matcher は `*`）の hook で、hangar の台本 `~/.agent-hangar/bin/hangar-hook.mjs`（`launch/hookScript.ts`）をサーバ自身の node で起こす。
-許可の確認の hook は、許可待ちの札と通知に、何の許可か（道具と命令）を出すために受け取る（「止まっている理由」の節）。
-それに加えて、別の PC と統括が札に答える道にもなる（下の「hook で答える」）。
+許可の確認の hook は、許可待ちの確認と通知に、何の許可か（道具と命令）を出すために受け取る（「止まっている理由」の節）。
+それに加えて、別の PC と統括が確認に答える道にもなる（下の「hook で答える」）。
 shell を通さない exec の形（`command` に node、`args` に台本と MCP の設定ファイル）にして、Windows の PowerShell と Git Bash の引用の違いに左右されないようにする。
 問いの出入り（`PreToolUse`、`PostToolUse`、`PostToolUseFailure`）の hook は裏で走らせ（`async`）、問いの表示を待たせない。
 許可の確認（`PermissionRequest`）の hook だけは同期で走らせ、待つ上限（`timeout`）は 3600 秒にする。
@@ -2733,13 +2733,13 @@ shell を通さない exec の形（`command` に node、`args` に台本と MCP
 ファイルは MCP の設定と同じ後始末で消す（run の終わりと、起動のときの掃除）。書けなかったときは `--settings` を省いて起こす。
 利用者の設定の `disableAllHooks` などで hook が走らないときは、問いの文は今までどおり本文から取る。
 **hook で答える。**
-別の PC と統括が札（許可、質問）に答えるとき、まず `PermissionRequest` の hook で答え、hook で言えない行だけ画面のキーで打つ。
-画面から札を読んでキーを打つ道は、Claude Code の版ごとの見た目の変化（頭の行のタブ、縦線、ファイルの道具の札、Bash の注記）に引きずられて直しが続いたので、答えの運び手を hook に寄せる。
+別の PC と統括が確認（許可、質問）に答えるとき、まず `PermissionRequest` の hook で答え、hook で言えない行だけ画面のキーで打つ。
+画面から確認を読んでキーを打つ道は、Claude Code の版ごとの見た目の変化（頭の行のタブ、縦線、ファイルの道具の確認、Bash の注記）に引きずられて直しが続いたので、答えの運び手を hook に寄せる。
 答えの入口（`peer/chat/host.ts` の `answerCurrent`）は 1 つのままで、askId、`keys`、`text`、断りの理由も変えない。
 - 台本は、`PermissionRequest` の入力を `/mcp/s/<sessionId>/hook` へ送ると、待ちの id が 200 で返る（`sessions/hookDecisions.ts` の `open`）。
   台本は `/mcp/s/<sessionId>/decision`（本文は `{ id, waitMs }`）を 25 秒ずつ繰り返して答えを待ち、答えが来たら `hookSpecificOutput` を標準出力に書いて 0 で抜ける。
-  claude は札を出さずに（待っている間は出ている札を閉じて）その答えを使う。
-  hangar が止まっている、待ちが閉じた、親の claude が消えた（`process.ppid` を毎回見る）ときは、何も書かずに抜け、札は画面に残って画面で答えられる。
+  claude は確認を出さずに（待っている間は出ている確認を閉じて）その答えを使う。
+  hangar が止まっている、待ちが閉じた、親の claude が消えた（`process.ppid` を毎回見る）ときは、何も書かずに抜け、確認は画面に残って画面で答えられる。
 - 待ちの表（`HookDecisions`）は手元のメモリだけで、DB にも同期にも載せない。
   手元の画面や別の PC が先に答えたとき、claude は hook のプロセスを止めない（Claude Code 2.1.326 で確かめた）ので、サーバ側で待ちを閉じる。
   契機は、AskUserQuestion の `PostToolUse`（取り消しの `PostToolUseFailure`）、登録が許可の待ちを抜けたこと、会話が実行中の一覧から消えて 30 秒たったこと（run の終わり）である。
@@ -2749,20 +2749,20 @@ shell を通さない exec の形（`command` に node、`args` に台本と MCP
   質問は、`updatedInput.answers[問いの文]` に、選んだラベル、自由な文、複数選択ならラベルを `", "` でつないだ文を入れる。
   「いつも許可」とモードを替える行、「Chat about this」、問いが複数ある質問のタブは、hook で言えないので、今までどおり画面のキーで打つ。
   統括の `by: 'policy'` は Yes の 1 回だけを押せる決まりのままで、hook でも `allow` だけである。
-- 打つ前に、今までどおり askId、already-answered、画面の札との照合を通す。
-  答えた記録（already-answered の根拠）は、会話ごとに分けて覚える。askId は札の文面から作るので、同じ文面の札（同じ道具の許可など）は会話をまたいで同じ askId になりうるからである。askId の作り方は変えず（別の PC との間の互換を保つ）、鍵に会話の id を含める。
-  hook が tool_use より先に届くと、札は拠り所なしの askId で出て、tool_use が載ったあと拠り所ありの askId に言い換わる。言い換えは位置（札の直前の項目）が同じときに認めるが、札を呼ぶ前の一言が先に載って位置がずれたときも、ずれた先までの間が返答の文だけなら言い換えと見る（`hostView.ts` の `rekeyed`）。言い換えを見落とすと、古い札が「この PC で答えた」記録になり、古い札を見ている PC の答えが、誰も答えていないのに already-answered で断られる。間に道具や発言があれば、同じ命令の 2 回目の札として別に扱う。
-  言い換えた札には、前の askId を `ask.replaces` として添える。見る側（`viewer.ts` の `merge`）は、位置の一致で同じ札と分からないとき（位置がずれた言い換え）も、これを見て答えの無い前の札を外し、全体の差し替えで流す。外さないと、同じ問いの札が「確認は終わりました」と今の札の 2 枚並ぶ。
+- 打つ前に、今までどおり askId、already-answered、画面の確認との照合を通す。
+  答えた記録（already-answered の根拠）は、会話ごとに分けて覚える。askId は確認の文面から作るので、同じ文面の確認（同じ道具の許可など）は会話をまたいで同じ askId になりうるからである。askId の作り方は変えず（別の PC との間の互換を保つ）、鍵に会話の id を含める。
+  hook が tool_use より先に届くと、確認は拠り所なしの askId で出て、tool_use が載ったあと拠り所ありの askId に言い換わる。言い換えは位置（確認の直前の項目）が同じときに認めるが、確認を呼ぶ前の一言が先に載って位置がずれたときも、ずれた先までの間が返答の文だけなら言い換えと見る（`hostView.ts` の `rekeyed`）。言い換えを見落とすと、古い確認が「この PC で答えた」記録になり、古い確認を見ている PC の答えが、誰も答えていないのに already-answered で断られる。間に道具や発言があれば、同じ命令の 2 回目の確認として別に扱う。
+  言い換えた確認には、前の askId を `ask.replaces` として添える。見る側（`viewer.ts` の `merge`）は、位置の一致で同じ確認と分からないとき（位置がずれた言い換え）も、これを見て答えの無い前の確認を外し、全体の差し替えで流す。外さないと、同じ問いの確認が「確認は終わりました」と今の確認の 2 枚並ぶ。
   この PC からの答えが断られた知らせ（画面の下の「{name} への答えが届きませんでした」）は、同じ会話への答えがあとで通ったら外す（`peerAnswer.delivered`）。エラーの知らせは閉じるまで残るので、外さないと、通った後も届かなかったと読める。
-  hook の待ちは道具の名前と主な引数（質問は問いの文）で札と突き合わせる。同じ札に hook とキーの両方は打たない。
-  決めた答えを台本が 1.5 秒のうちに受け取らなければ、取り下げて画面のキーで打つ。受け取った後に札が閉じなければ、`sent: true` の断りにする（キーの道と同じ）。
-- 画面から札が読めない（ファイルの道具の札、読めない形の札、照合できない札）ときは、hook の入力から札を作る（`peer/chat/hookCard.ts`）。
+  hook の待ちは道具の名前と主な引数（質問は問いの文）で確認と突き合わせる。同じ確認に hook とキーの両方は打たない。
+  決めた答えを台本が 1.5 秒のうちに受け取らなければ、取り下げて画面のキーで打つ。受け取った後に確認が閉じなければ、`sent: true` の断りにする（キーの道と同じ）。
+- 画面から確認が読めない（ファイルの道具の確認、読めない形の確認、照合できない確認）ときは、hook の入力から確認を作る（`peer/chat/hookCard.ts`）。
   許可は道具と主な引数と、Yes と No の 2 行、質問は問いが 1 問のときの選択肢と自由な文である。
-  askId は画面の札と同じ決め方（`peerAskId`）である。答えは hook の待ちに決めるだけで、画面の照合は要らない。
+  askId は画面の確認と同じ決め方（`peerAskId`）である。答えは hook の待ちに決めるだけで、画面の照合は要らない。
 - hook を持たない run（入れる前の版で起こした run、外の端末、`disableAllHooks`）には待ちが無いので、今までどおり画面だけで答える。
 - 利用者の設定の `PermissionRequest` の hook が先に決定を返したときは、そちらが効き、hangar の待ちは登録が待ちを抜けて閉じる。
 - 本物の claude を偽の API で動かす試験（`launch/hookWait.real.test.ts`）が、allow、No、質問の答え、画面で先に答えたときの待ちの閉じ方を確かめる。claude と tmux が無い環境では飛ばす。
-- Codex と opencode には hook が無い。札の答えは、provider の口（Codex は app-server の応答、opencode は serve の reply）から、peer chat の宿主が送る。
+- Codex と opencode には hook が無い。確認の答えは、provider の口（Codex は app-server の応答、opencode は serve の reply）から、peer chat の宿主が送る。
 `--mcp-config` と `--add-dir` は可変長オプションで、直後の位置引数を飲み込む。
 起動コマンドの組み立てでは、可変長オプションを他のオプションの前に置き、初期プロンプトは必ず末尾に置く（フェーズ 0 の検証で、逆順にすると初期プロンプトが設定ファイル名として解釈されて即時終了した）。
 tmux で `claude` を直接起動すると異常終了時の出力が失われるので、薄いラッパースクリプトを介して起動し、終了コードと標準エラーをログに残してから tmux セッションを閉じる。
@@ -2786,7 +2786,7 @@ tmux の新しいセッションは、`PATH` のほかは tmux サーバの全�
 シェルタブも、同じ名前を `env -u` で外してからログインシェルを起こす。Windows の PowerShell の前には `env` を置けないので、Windows のシェルタブは外さない。
 hangar のセッションでは `tmux set-option -t <name> status off` でステータス行を隠す。
 まだ信頼していないディレクトリで Claude を起動すると最初に信頼確認ダイアログが出る。
-この間は登録も本文も無いので、hangar が画面を読んで入力待ち（waitingFor が permission、道具が FolderTrust）として扱い、別の PC からも答えられる札にする（「フォルダの信頼」の節の「確認が出たとき」）。
+この間は登録も本文も無いので、hangar が画面を読んで入力待ち（waitingFor が permission、道具が FolderTrust）として扱い、別の PC からも答えられる確認にする（「フォルダの信頼」の節の「確認が出たとき」）。
 クイックセッションの置き場と、同意を得た作業フォルダでは、hangar が前もって信頼済みにするので出ない（「フォルダの信頼」の節）。
 node-pty の prebuild は補助バイナリ `spawn-helper` に実行権限が無い状態で展開されることがあるため、サーバの起動時に権限を確認して直し、spawn の失敗は捕まえて接続だけを閉じる。
 tmux は `which tmux` で得た絶対パスを設定に保存して spawn する。
@@ -2808,28 +2808,28 @@ nvm、fnm、Homebrew の keg のように PATH に無い場所で見つけた No
 足すのはどれも後ろで、元の並びは変えない。
 Windows で足すのは、この Node の置き場だけである。
 新しいセッションのダイアログ（N2、`NewSessionDialog`）の主役は、開いた直後に焦点が入る大きな初期プロンプトの欄（150px から）である。
-欄の下の 1 行に設定の札を並べる（`LaunchChips`）。
-札はプロジェクト、アカウント（2 件以上あるときだけ）、モデル、effort レベル、権限モード、worktree の順で、最後に名前と追加ディレクトリを足す「＋」を置く。
-どの札も値を常に見せ、押すと小さい一覧か入力欄が開く（`Popover`）。既定のままの札は薄い。
-必須の選択は無い。プロジェクトを選ばなければ札は「クイックセッション」と言い、何も選ばずに ⌘↵ で始められる（起動は `scratch`）。
+欄の下の 1 行に設定のチップを並べる（`LaunchChips`）。
+チップはプロジェクト、アカウント（2 件以上あるときだけ）、モデル、effort レベル、権限モード、worktree の順で、最後に名前と追加ディレクトリを足す「＋」を置く。
+どのチップも値を常に見せ、押すと小さい一覧か入力欄が開く（`Popover`）。既定のままのチップは薄い。
+必須の選択は無い。プロジェクトを選ばなければチップは「クイックセッション」と言い、何も選ばずに ⌘↵ で始められる（起動は `scratch`）。
 既定値は、空欄のまま起動の引数に含めず、利用者の Claude Code 設定に従う。
-プロジェクトの札は検索欄つきの一覧（`Listbox`）を開く。先頭の「クイックスタート」の群にクイックセッションの行、続けて「最近」の 5 件と「すべて」の群を置き、行に状態の色の点と最後に使った時期を添える。下端は新しいフォルダと Finder の操作である。
+プロジェクトのチップは検索欄つきの一覧（`Listbox`）を開く。先頭の「クイックスタート」の群にクイックセッションの行、続けて「最近」の 5 件と「すべて」の群を置き、行に状態の色の点と最後に使った時期を添える。下端は新しいフォルダと Finder の操作である。
 モデルの一覧は、一覧に無い名前を打てる欄を添え、打つたびに値へ入れる（Enter を押さずに閉じても残る）。
-アカウントの札は色の点と名前を見せ、一覧の行に色の点を添える。未ログインと初めてのログインの途中の行は選べず、理由を行に書く。
+アカウントのチップは色の点と名前を見せ、一覧の行に色の点を添える。未ログインと初めてのログインの途中の行は選べず、理由を行に書く。
 権限モードは縦の一覧にする。既定、Plan、Manual、Accept edits、Auto、Don't ask の順に並べ、線の下に Bypass permissions を赤い字と警告の印で置く。名前は日本語でも英語のまま出し、説明は添えない。前回の値の行には「前回」を添える。
-Bypass permissions を選ぶと、札が赤い縁と警告の印になり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログと注意の文は足さない。
-名前と追加ディレクトリは「＋」から足す。足すと札が増えて入力欄が開き、一度出した札は値を消しても残す。値が入っているとき（下書き、前回の値）は、はじめから札を出す。
+Bypass permissions を選ぶと、チップが赤い縁と警告の印になり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログと注意の文は足さない。
+名前と追加ディレクトリは「＋」から足す。足すとチップが増えて入力欄が開き、一度出したチップは値を消しても残す。値が入っているとき（下書き、前回の値）は、はじめからチップを出す。
 
-opencode（ベータ）を設定で有効にしたときだけ、札の列の先頭に「エージェント」の札を置く（値は Claude Code か opencode）。無効なら札も起動の本文も今のまま変えない。
-札は値だけを見せ、opencode には「ベータ」の小札を添える。一覧の opencode の行には、版と確かめた範囲（「opencode 2.1.4 · 検証済み」）も添える。
-opencode を選ぶと、アカウント、モデル、effort レベル、権限モード、worktree、追加ディレクトリの札と信頼の注記を外し、モード、モデル、自動承認の札を出す。
+opencode（ベータ）を設定で有効にしたときだけ、チップの列の先頭に「エージェント」のチップを置く（値は Claude Code か opencode）。無効ならチップも起動の本文も今のまま変えない。
+チップは値だけを見せ、opencode には「ベータ」のラベルを添える。一覧の opencode の行には、版と確かめた範囲（「opencode 2.1.4 · 検証済み」）も添える。
+opencode を選ぶと、アカウント、モデル、effort レベル、権限モード、worktree、追加ディレクトリのチップと信頼の注記を外し、モード、モデル、自動承認のチップを出す。
 worktree と追加ディレクトリは opencode の起動が受けない（Claude だけの指定として断る）ので、「＋」から足せるのも名前だけにする。
 モードは opencode の primary のエージェント（build、plan など。隠れたものは出さない）で、はじめは build（無ければ先頭）を選ぶ。一覧が届く前は空のまま送り、opencode の既定に任せる。
 モデルは「モデルの小窓」（下の節）で選ぶ。先頭の「opencode.json のデフォルト」の群にデフォルトの行（opencode.json の既定のモデルを添える）を置く。デフォルトのままなら params に載せない。
-自動承認はオフとオン（--auto）で、オンの札は赤い縁にする。毎回オフから始め、前回値には残さない。
+自動承認はオフとオン（--auto）で、オンのチップは赤い縁にする。毎回オフから始め、前回値には残さない。
 起動の本文には `agent: 'opencode'`、`mode`（POST の agent）、`model`（`provider/model`）、`autoApprove` を載せ、アカウントと Claude だけの値は載せない。
-プロジェクトごとの前回値には、前回のエージェント（opencode のときだけ `agent: 'opencode'`）と opencode のモデル（`opencodeModel`）を足す。opencode で起こしても Claude の札の前回値は残し、Claude で起こしても opencode のモデルは残す。
-前回のモデルが一覧から消えていたら（無料枠の終わりなど）、デフォルトに戻して送る（presenter の `opencodeModelChoice`）。戻したことは札の `data-reset` に持たせ、札の列の下に ⓘ 付きの 1 行の注記「前回の {model} は一覧にないため、デフォルトに戻しました。」を出す（C7、試作の M1、`views/OpencodeModelResetNote.tsx`）。
+プロジェクトごとの前回値には、前回のエージェント（opencode のときだけ `agent: 'opencode'`）と opencode のモデル（`opencodeModel`）を足す。opencode で起こしても Claude のチップの前回値は残し、Claude で起こしても opencode のモデルは残す。
+前回のモデルが一覧から消えていたら（無料枠の終わりなど）、デフォルトに戻して送る（presenter の `opencodeModelChoice`）。戻したことはチップの `data-reset` に持たせ、チップの列の下に ⓘ 付きの 1 行の注記「前回の {model} は一覧にないため、デフォルトに戻しました。」を出す（C7、試作の M1、`views/OpencodeModelResetNote.tsx`）。
 注記は growIn で入り、✕ かモデルを選び直すと collapseOut で畳む。✕ で閉じたら、そのダイアログの間は出さない。
 {model} は前回のモデルの ID である。一覧に無いので、名前は引けない。
 
@@ -2841,8 +2841,8 @@ Codex の会話も同じ形である（C5）。
 文は「Codex を終了しました。続きは「再開」から開けます。」で、どのエージェントのどの 1 行かは `presenters/agentText.ts` の `AGENT_TEXT`（`endedLine`、`endedPending`）と `ENDED_LINE_KEY` で引く。
 hangar の外の会話（状態を持たない）も、本文があれば同じ 1 行が付き、「再開」から続けられる。
 `provider_session_id` が `pending:` のまま終わった会話（最初の入力の前）は、rollout が無く再開できないので、`canResume` を偽にして再開を出さず、「この会話は、まだ最初の入力が送られていないため、再開できません。」の 1 行（`session.ended.codex.pending`）にする。
-切り替えの動きは M1 である（`views/agentSwap.ts`）。消える札は `--dur-swap`（150ms）で薄れ、残る札は前の位置から滑り（FLIP）、新しい札は `--stagger`（30ms）ずつずれて浮き上がる。ダイアログの高さは `resizeFrom` で変える。
-どちらかのエージェントだけの札と注記は `data-agent-only` を持ち、動きはそれで消えるものと入るものを見分ける。
+切り替えの動きは M1 である（`views/agentSwap.ts`）。消えるチップは `--dur-swap`（150ms）で薄れ、残るチップは前の位置から滑り（FLIP）、新しいチップは `--stagger`（30ms）ずつずれて浮き上がる。ダイアログの高さは `resizeFrom` で変える。
+どちらかのエージェントだけのチップと注記は `data-agent-only` を持ち、動きはそれで消えるものと入るものを見分ける。
 値は能力（`AGENT_UI_CAPS`）から `agentOnlyAttr` が作り、そのエージェントの名前を空白で並べる。
 文言の分岐は `presenters/agentText.ts` の表で引く。
 
@@ -2855,7 +2855,7 @@ hangar の外の会話（状態を持たない）も、本文があれば同じ 
 
 #### opencode のモデルの小窓
 
-新しいセッションの「モデル」の札の下に開く、幅 520px の小窓である（試作 model-picker.html の W1・L2・D1。`views/OpencodeModelPicker.tsx`）。
+新しいセッションの「モデル」のチップの下に開く、幅 520px の小窓である（試作 model-picker.html の W1・L2・D1。`views/OpencodeModelPicker.tsx`）。
 設定の既定のモデルと要約のモデルを選ぶ `ModelPicker.tsx` は Claude の別名の一覧と名前の入力の部品なので、分けて作った。
 小窓は選ぶだけの面で、プロバイダーをつなぐのは設定で行う。
 一番下の「プロバイダーを管理…」は、ダイアログを閉じて（書きかけは下書きに残る）設定の opencode の節の面（`at=opencode`）へ移る。
@@ -2864,27 +2864,27 @@ hangar の外の会話（状態を持たない）も、本文があれば同じ 
 - 出すのは、つないだプロバイダーのモデルと、API キーの要らない無料のもの（OpenCode Zen）だけで、どちらも opencode の `/api/model` がそのまま返す一覧である。
   未接続の会社は出さない。
 - 並びはプロバイダーと費用の型の組ごとのまとまりで、ローカル、無料、従量、定額の順に置く。
-  見出しには件数つきの名前、費用の型の札、接続の状態（LM Studio は「起動中 · 自動で取得」、Zen の無料は「API キー不要 · 期間限定」、ほかは「接続済み」）を出す。
+  見出しには件数つきの名前、費用の型のラベル、接続の状態（LM Studio は「起動中 · 自動で取得」、Zen の無料は「API キー不要 · 期間限定」、ほかは「接続済み」）を出す。
   見出しを押すと畳め（`FoldBox` の growIn と collapseOut、矢印は `--dur` で回る）、畳んだまとまりはダイアログを閉じるまで覚えている。
   絞り込む間は、畳んだまとまりも開いて合う行を見せる。
-- 行は札だけの簡潔な形で、名前、費用の型、データの扱い、コンテキストの長さ、期間限定と、右端の値段（ローカルと無料は会話の費用と同じドルの書式（`costLabel`）で「$0.00」、従量は 100 万トークンあたりの入力と出力、定額は「定額に含む」）を並べる。
-  「⚠ 学習利用の可能性あり」と「⚠ プロバイダー側で記録」は赤茶（`--waiting`）の札にする。
-- ツール呼び出しに対応しないモデル（`capabilities.tools` が偽）は、薄くして選べなくし、「ツール非対応」の札と「ツール呼び出しに対応していないため、エージェントでは使えません」の説明を添える。
+- 行はラベルだけの簡潔な形で、名前、費用の型、データの扱い、コンテキストの長さ、期間限定と、右端の値段（ローカルと無料は会話の費用と同じドルの書式（`costLabel`）で「$0.00」、従量は 100 万トークンあたりの入力と出力、定額は「定額に含む」）を並べる。
+  「⚠ 学習利用の可能性あり」と「⚠ プロバイダー側で記録」は赤茶（`--waiting`）のラベルにする。
+- ツール呼び出しに対応しないモデル（`capabilities.tools` が偽）は、薄くして選べなくし、「ツール非対応」のラベルと「ツール呼び出しに対応していないため、エージェントでは使えません」の説明を添える。
   矢印キーも辿らない。
 - LM Studio のまとまりにだけ「再読み込み」を置く。
   増えた行は growIn で伸びて入る。
 - 開くときは面が `listbox-in` で現れ、上の 10 行が `--stagger` ずつ浮き上がる（`staggerIn`）。
 - 下端に「料金は models.dev と各社の公開情報（{日付} 取得）。」を出す。
   日付は models.dev から取った日で、まだ取れていなければ opencode から一覧を取った日である。
-- 一番上の「デフォルト」の行には opencode.json の `model` を添える。その PC でいま動かせない（一覧に無い、ローカルのサーバーに無い）ときは、行を出さず、札の値を代わりのモデルにする（#698、`opencodeFallbackModel`）。
+- 一番上の「デフォルト」の行には opencode.json の `model` を添える。その PC でいま動かせない（一覧に無い、ローカルのサーバーに無い）ときは、行を出さず、チップの値を代わりのモデルにする（#698、`opencodeFallbackModel`）。
   代わりは OpenCode Zen の無料で `deepseek` を含むもの、Zen の無料の先頭、使える先頭の順に選ぶ。Zen の無料のモデルは入れ替わるので、名前ではなく決まりで選ぶ。起動ではそのモデルを指定する。
 
 **起動先の PC の一覧（#698）。**
 各 PC は、手元に持った opencode の選択肢（ホームの一覧。`OpencodeOptionsService.last`）を、いま動かせるモデルだけにして自分の様子（`devices.status` の `opencode`、`DeviceOpencodeStatus`）に載せる。
 様子は 5 分おきに調べ直し、変わったときだけ書く。一覧が無いか 30 分より古ければ裏で取り直し（serve を起こすことがある）、取れたら書き直す。モデルは 300 件で切る（同期の 1 行は封じた後で 180KB まで）。
-新しいセッションのダイアログで別の PC を選ぶと、モードとモデルの札はその PC の一覧（`PeerDeviceDto.opencode`）から出し、既定の代わりも同じ決まりで選ぶ。小窓の下端は「{PC の名前} のモデル一覧」にし、LM Studio の「再読み込み」は置かない。
-PC を替えて札の値が変わると、値を `--dur-swap` の fadeIn で現す。
-一覧を持たない PC（この欄を知らない古い版、opencode の一覧をまだ取れていない PC）を選ぶと、モデルの札を出さず（幅を collapseOut で畳み、戻すと growIn で伸ばす）、モデルを指定せずに頼む。
+新しいセッションのダイアログで別の PC を選ぶと、モードとモデルのチップはその PC の一覧（`PeerDeviceDto.opencode`）から出し、既定の代わりも同じ決まりで選ぶ。小窓の下端は「{PC の名前} のモデル一覧」にし、LM Studio の「再読み込み」は置かない。
+PC を替えてチップの値が変わると、値を `--dur-swap` の fadeIn で現す。
+一覧を持たない PC（この欄を知らない古い版、opencode の一覧をまだ取れていない PC）を選ぶと、モデルのチップを出さず（幅を collapseOut で畳み、戻すと growIn で伸ばす）、モデルを指定せずに頼む。
 
 費用の型は、手書きの表の定額のプロバイダー、宛先がこの PC か内側の網（`where` が `device` か `lan`）、料金のあるもの（従量）、0 円のもの（無料）の順に決める（`presenters/modelPicker.ts` の `costKindOf`）。
 料金の分からないものは、opencode.json で足した自前のサーバーとしてローカルにする。
@@ -2899,7 +2899,7 @@ hangar の起動では取りに行かないので、opencode を有効にして�
 取ってから 1 日は取り直さず、失敗したら前の保存を残して 1 時間は試さない。
 
 データの扱い（学習に使わない、30 日間保持、学習に使われうる、プロバイダー側で記録）と定額の型は、どこの API も返さないので、手書きの表 `shared/modelFacts.ts` に書く。
-表は書いた日（`MODEL_FACTS_UPDATED`）を持ち、30 日を過ぎたら事実の札に「要確認」を添える。
+表は書いた日（`MODEL_FACTS_UPDATED`）を持ち、30 日を過ぎたら事実のラベルに「要確認」を添える。
 表に無いモデルのデータの扱いも「要確認」にする。
 無料モデルの顔ぶれは数週間で変わるので、モデル ID を名指しせず `*` を含む型で書き、顔ぶれは `/api/model` に任せる。
 
@@ -2967,13 +2967,13 @@ OpenAI 互換のサーバーの「接続を解除」は、接続を消してか�
 
 未登録のフォルダ（`GET /api/workspace/dirs`）は、検索欄に語があるときだけ一覧に混ぜる。
 何も打っていない一覧には出さない。
-行はフォルダのアイコン、名前、パス、「未登録」の札である。
+行はフォルダのアイコン、名前、パス、「未登録」のラベルである。
 語はフォルダの名前にだけ当て、パスには当てない。
 パスはどれもワークスペースのルートで始まるので、パスに当てると「work」のような語で全部が並ぶためである。
 
 Archived のプロジェクトも、検索欄に語があるときだけ一覧に混ぜる。
 「最近」と「すべて」の群には入れない。
-行は状態の点、名前、パス、「Archived」の札で、語は未登録のフォルダと同じく名前にだけ当てる。
+行は状態の点、名前、パス、「Archived」のラベルで、語は未登録のフォルダと同じく名前にだけ当てる。
 検索の結果では、ほかのプロジェクトの後、未登録のフォルダの前に並ぶ（presenter が名前順の Archived を後ろに足す）。
 Done のプロジェクトは、いつも「すべて」に並ぶ。
 Archived のプロジェクトで起動すると、起動が通った後にそのプロジェクトを Active に戻す（`RunManager.start`）。
@@ -2992,8 +2992,8 @@ Done のプロジェクトは起動しても状態を変えない。
 下端の操作を持つ一覧は、プロジェクトが 8 件に満たなくても検索欄を常に出す。
 語を打って新しいフォルダの名前にできるようにするためである。
 
-選んだ場所によって、見出しと、札の列の下の 1 行が変わる。
-ボタンはどれも「起動」のままで、見出しで何が起きるかを言う。クイックセッションは見出しを変えず、札の名前と下の説明で言う。
+選んだ場所によって、見出しと、チップの列の下の 1 行が変わる。
+ボタンはどれも「起動」のままで、見出しで何が起きるかを言う。クイックセッションは見出しを変えず、チップの名前と下の説明で言う。
 
 | 選んだもの | 見出し | 一覧の直下 |
 |---|---|---|
@@ -3011,10 +3011,10 @@ Finder で選んだパスが登録済みのプロジェクトのルートなら�
 答えは Store の `folderInspect` に入り、最後に頼んだ 1 件だけを持つ。ダイアログはパスが選んだフォルダと同じ答えだけを使う。
 答えを待つ間は起動できない。読めなかったときは、今までどおり登録して始める。
 
-- 登録済みのプロジェクトの下（`enclosing`）：札を包むプロジェクトの名前にして、下のフォルダ（`packages/ui` など）を添え、札を淡い青にする。その場の 1 行で「agent-hangar の中のフォルダなので、agent-hangar のセッションとして packages/ui で始めます。」と言い、「別のプロジェクトにする」を添える。見出しは「新しいセッション」のままである。
-  起動は `place` を付けず、`projectId` を包むプロジェクト、`cwd` を選んだフォルダにする（利用者の答え）。セッションは包むプロジェクトに入り、Claude Code はそのフォルダで起きる。札の値の前回値は包むプロジェクトのものを使う。
+- 登録済みのプロジェクトの下（`enclosing`）：チップを包むプロジェクトの名前にして、下のフォルダ（`packages/ui` など）を添え、チップを淡い青にする。その場の 1 行で「agent-hangar の中のフォルダなので、agent-hangar のセッションとして packages/ui で始めます。」と言い、「別のプロジェクトにする」を添える。見出しは「新しいセッション」のままである。
+  起動は `place` を付けず、`projectId` を包むプロジェクト、`cwd` を選んだフォルダにする（利用者の答え）。セッションは包むプロジェクトに入り、Claude Code はそのフォルダで起きる。チップの値の前回値は包むプロジェクトのものを使う。
   「別のプロジェクトにする」を押すと、見出しを「フォルダを登録して始める」に戻し、1 行を「agent-hangar から分けて、別のプロジェクトとして登録します。いまある会話は agent-hangar に残り、これからの会話が分かれます。」と「agent-hangar のセッションにする」（戻す）に替える。起動は `place` に `allowNested: true` を付けて登録してから行う。
-- ほかの PC から届いた同じプロジェクト（`link`）：札を結び付く先の名前にして「ほかの PC」の印を添え（場所を持つ PC が分かるときだけ）、札を淡い青にする。その場の 1 行で「work-pc の notes-app と同じリポジトリです。この PC の場所（~/src/notes-app）として結び付けて始めます。」（名前だけの一致は「同じ名前です」）と言い、「新しく作る」を添える。
+- ほかの PC から届いた同じプロジェクト（`link`）：チップを結び付く先の名前にして「ほかの PC」の印を添え（場所を持つ PC が分かるときだけ）、チップを淡い青にする。その場の 1 行で「work-pc の notes-app と同じリポジトリです。この PC の場所（~/src/notes-app）として結び付けて始めます。」（名前だけの一致は「同じ名前です」）と言い、「新しく作る」を添える。
   起動は `place` に `linkTo` を付けて登録（結び付け）してから行う。「新しく作る」を押すと、1 行を「work-pc の notes-app には結び付けず、新しいプロジェクトとして登録します。」と「notes-app に結び付ける」（戻す）に替え、`linkTo` を付けずに登録する。
   試作は新しいセッションのダイアログでも「別のプロジェクトにする」だったが、まとめて登録の行と同じ「新しく作る」にそろえた（押すと起きることは新しく作ることなので）。
 - 切り替えは選んだフォルダごとに持ち、フォルダを選び直したら既定に戻る。包むプロジェクトの答えが結び付く候補より先である。
@@ -3022,7 +3022,7 @@ Finder で選んだパスが登録済みのプロジェクトのルートなら�
 `cwd` は run の `launch_params` に残るが、画面の前回値（`launchPrefsOf`）には残さない（worktree と同じ）。
 登録が 409（入れ子）で断られたとき（問い合わせの答えより先に送った場合）は、runtime が本文の包むプロジェクトを問い合わせの答えの代わりに `folderInspect` へ入れる（`store/folderInspect.ts` の `nestedInspect`）。ダイアログには上の 1 行と「別のプロジェクトにする」が出る。
 Finder を取り消したら、選択を変えない。
-新しいフォルダと未登録のフォルダでは、札の値（モデルなど）の初期値は前回値が無いので既定である。
+新しいフォルダと未登録のフォルダでは、チップの値（モデルなど）の初期値は前回値が無いので既定である。
 
 Finder のパスは、Store に入れる所（`store.ts` の `applyPickedFolder`）で NFC にそろえ、末尾の `/` を除く。
 結果は Store の `pickedFolder { path, n }` に入れ、各ダイアログはマウントしたときより `n` が新しい選択だけを受け取る。
@@ -3049,27 +3049,27 @@ Root はダイアログを `overlay.projectId` を key にして描くので、�
 ダイアログは閉じるときに書きかけを `session.new.draft` で送り、打鍵のたびには送らない（送るたびに画面全体を描き直すことになるため）。
 下書きはプロジェクトごとではなく 1 つだけ持つ。
 添付の配列が無い保存（添付を足す前の形）は、形が違うものとして読み戻さない。
-次に開くと、名前、初期プロンプト、添付に戻し、見出しの右に「下書き」の札と「破棄」を出す。名前が入っていれば、名前の札をはじめから出す。
+次に開くと、名前、初期プロンプト、添付に戻し、見出しの右に「下書き」のチップと「破棄」を出す。名前が入っていれば、名前のチップをはじめから出す。
 「破棄」は欄を空にし、下書きも消して、初期プロンプトの欄へ焦点を戻す。
 ダイアログから起動し終えたら、下書きは役目を終えたので Mediator が消す。
 送った後に Esc などでダイアログを閉じても起動は続くので、送った印（`newSessionSent`）を持ち、閉じた後に起動し終えても消す。
 起動に失敗したら下書きは残し、印だけ外す。
 
-モデル、effort レベル、権限モード、追加ディレクトリは、選んだプロジェクトで前回起動したときの値を札の初期値にする。何も選ばないクイックセッションも、その前回値を使う。
-前回値にモデルが無ければ、設定の既定のモデル（`defaultModel`。空は Claude Code の既定）をモデルの札の初期値にする（2026-10-13）。「既定に戻す」もモデルはそこへ戻す。
+モデル、effort レベル、権限モード、追加ディレクトリは、選んだプロジェクトで前回起動したときの値をチップの初期値にする。何も選ばないクイックセッションも、その前回値を使う。
+前回値にモデルが無ければ、設定の既定のモデル（`defaultModel`。空は Claude Code の既定）をモデルのチップの初期値にする（2026-10-13）。「既定に戻す」もモデルはそこへ戻す。
 既定のモデルと同じモデルは前回値に残さない。残すと、既定のモデルを変えてもそのプロジェクトだけ古い既定に留まる。
 worktree は残さない。同じ名前が毎回初期値に入ると、前の worktree の中で起動してしまうからである。
 前回値は送った時点で残す（起動に失敗しても、選んだ詳細は利用者の意図なので残す）。
 既定のまま起動したら、そのプロジェクトの前回値を消す。
-前回値のままなら（既定だけの前回値には出さない）、札の列の下に「前回と同じ」の札と「<場所の名前> で最後に起動したときの設定です」を出し、右端に「既定に戻す」を置く。
-「既定に戻す」は札の値を全部既定に戻し、この行を外す。
+前回値のままなら（既定だけの前回値には出さない）、チップの列の下に「前回と同じ」のチップと「<場所の名前> で最後に起動したときの設定です」を出し、右端に「既定に戻す」を置く。
+「既定に戻す」はチップの値を全部既定に戻し、この行を外す。
 値を 1 つでも替えると、この行を外す。
-札に触れる前にプロジェクトを選び直したら、そのプロジェクトの前回値に入れ替える。
+チップに触れる前にプロジェクトを選び直したら、そのプロジェクトの前回値に入れ替える。
 触れた後は、自分で選んだ値を残す。
 権限モードの一覧では、前回の値の行に「前回」を添える。
 
-添付があるとき、添付の置き場を claude に渡す `--add-dir` はサーバが足す（上の初期プロンプトの欄の節）。ダイアログは起動の `addDirs` に置き場を混ぜず、利用者が「追加ディレクトリ」の札に書いたものだけを渡す。
-起動の params（アカウント、権限モード、モデル、effort、worktree、名前、追加ディレクトリ、添付を足した初期プロンプト）は、札の列に替えても同じものを載せる。
+添付があるとき、添付の置き場を claude に渡す `--add-dir` はサーバが足す（上の初期プロンプトの欄の節）。ダイアログは起動の `addDirs` に置き場を混ぜず、利用者が「追加ディレクトリ」のチップに書いたものだけを渡す。
+起動の params（アカウント、権限モード、モデル、effort、worktree、名前、追加ディレクトリ、添付を足した初期プロンプト）は、チップの列に替えても同じものを載せる。
 Mediator の `focus` の対象 `newSessionName` は、いまは初期プロンプトの欄（id `new-session-prompt`）を指す。
 
 プロジェクトを選ばずに起動を押したときの「プロジェクトを選んでください」は、プロジェクトを選び直したら消す。
@@ -3089,11 +3089,11 @@ Mediator の `focus` の対象 `newSessionName` は、いまは初期プロン�
 - `@` は欄の先頭か空白の直後で、選んだプロジェクトのファイルの候補を出す。打つ前は最近変えたファイル 20 件、打ったら一致するものを 50 件まで。クイックセッションとパスの無いプロジェクトでは使えず、ボタンも押せない。
 - `/` の候補は、その語に 2 つ目の `/` が入ったら出さない（貼ったパスの下に出しても邪魔なため）。確定はきっかけからカーソルまでを置き換え、カーソルの後ろの文は消さない。空白を含むファイルは `@"パス"` の形で入れる。
 - 候補が開いている間、↑↓ で選び、Enter か Tab で確定し、Esc は候補だけを閉じる。変換中（IME）の Enter と Esc はダイアログに届かせない。候補が閉じている間の Enter は改行、⌘Enter は起動のままである。
-- 画像とファイルは、貼り付け、欄へのドロップ、添付ボタンで付け、欄の下に札で並べる。`~/.agent-hangar/drops/`（端末へのドロップと同じ置き場）に置き、1 件 20 MB まで、7 日で消える。
+- 画像とファイルは、貼り付け、欄へのドロップ、添付ボタンで付け、欄の下にチップで並べる。`~/.agent-hangar/drops/`（端末へのドロップと同じ置き場）に置き、1 件 20 MB まで、7 日で消える。
 - 起動のとき、本文の後に空行を置き、添付のパスを 1 行ずつ足した 1 つの文にして渡す。本文が空で添付だけでも起動できる。
 - 初期プロンプトに添付のパスの行があるときは、サーバが置き場を `--add-dir` で claude に渡す。MCP の `create_session` で起動したセッションも、同じ起動の処理を通るので、同じに渡す。置き場はプロジェクトの作業ディレクトリの外にあり、渡さないと Claude Code は読む前に許可を尋ねて止まるためである。そのセッションは、置き場の全体（7 日分の添付。ほかのプロジェクトのために置いたものも含む）を、尋ねられずに読み書きできる。判定は「置き場の直下のファイルのパスだけの行」があるかで、文の途中に書かれたパスでは足さない。Windows の置き場（`\` を含むもの）では、`\` と `/` のどちらも区切りとして読む。起動の API は変えず、画面が覚える起動の設定にも、足した置き場は混ざらない。
 - 貼り付けたものにファイルと文字が一緒にあるとき（表計算や文書ソフトからのコピーは、セルの絵と文字を同時に置く）は、ファイルを添付にし、文字も欄に貼る。文字がファイル名だけの行（Finder でファイルをコピーしたとき）なら、文字は貼らない。ファイルだけなら添付にして、文字だけなら欄に任せる。
-- 添付を送っている間は、「送っています」の札を出し、起動ボタンを押せなくして（⌘Enter も起動しない）添付が抜けたまま起動しないようにする。送信は 60 秒で打ち切り、失敗として知らせる。
+- 添付を送っている間は、「送っています」のラベルを出し、起動ボタンを押せなくして（⌘Enter も起動しない）添付が抜けたまま起動しないようにする。送信は 60 秒で打ち切り、失敗として知らせる。
 - ダイアログを閉じた後に送り終えたものは、起動を送っていなければ、着いた添付だけを `session.new.draft.attach` でいまの下書きへ足す。閉じるときの名前と本文で下書きを置き換えると、開き直したダイアログの書きかけを上書きしたり、起動して消えた下書きを蘇らせたりするためである。
 - `@` の候補が、いまの問いの返事をまだ受けていない間（前の問いの一覧を薄く残している間、または最初の読み込み中）は、Enter と Tab は何も入れず、改行にもならない。ここで通すと Enter が改行になり、`@` の語がそこで終わるためである。矢印と ⌘Enter は通す。
 - ブラウザでは、欄を少し外してファイルを落としてもページがそのファイルへ移らないよう、部品がある間は窓全体でファイルのドラッグと落とす動きの既定の動きだけを止める（欄の外では何も添付しない）。
@@ -3125,7 +3125,7 @@ busy のままにするのは、Claude 自身も裏でサブエージェント�
 状態点は薄いオレンジ（`--aside`）で静かに置く。サイドバーの行には語を添えない。
 端末の縁は呼吸をやめて薄いオレンジの輪にし、ホームの引き出しの行は「バックグラウンドでシェル。指揮役は入力を受け付けている」と言う。
 見出しの語は「バックグラウンドで作業中」（Claude Code の background に合わせる）で、長さは休みと同じく最後の動きから数える。
-ほかの PC の会話の画面も同じ見せ方をする。元の PC が札の材料の `aside` で知らせ、status は busy のままである（「会話の列」の節の右の欄）。
+ほかの PC の会話の画面も同じ見せ方をする。元の PC がカードの材料の `aside` で知らせ、status は busy のままである（「会話の列」の節の右の欄）。
 停止の確認は「バックグラウンドの作業も終わる」と言う。
 裏でサブエージェントだけが動いている場合は、登録が busy としか書かないので、サーバが本文から推す（`live/aside.ts`）。
 登録の読み直しのたびに、busy のもののうち次のすべてを満たすものへ `aside: { shell: false, agents }` を付ける。
@@ -3266,9 +3266,9 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   OSC 8 のリンクの文字には、置いていなくても xterm 自身が点線の下線を描く（xterm 6 はセルの属性で下線の種類を点線に固定する）。これは設定で消せないので残している。
   `mouse on` の tmux では、修飾キー付きのクリックも tmux へマウスの列として届く（素のクリックと同じ）。
   ⌘← と ⌘→ は hangar の「戻る」「進む」なので、行の頭と終わりへの移動には割り当てない。
-- 画面の中の外へのリンク（`target="_blank"` の a。返答の Markdown、PR の札、ツールの URL）は、デスクトップ版では同じ `open_link` で開く（`runtime/anchorLinks.ts`）。
+- 画面の中の外へのリンク（`target="_blank"` の a。返答の Markdown、PR のチップ、ツールの URL）は、デスクトップ版では同じ `open_link` で開く（`runtime/anchorLinks.ts`）。
   殻の窓は新しい窓の求めを受けない（`on_new_window` を付けていない）ので、素のままでは macOS でも Windows でも押して何も起きない。
-  文書の click と auxclick を捕捉の段で受け、修飾キーなしのクリックで開く。部品が伝わりを止める札もあるので、泡の段では受けない。
+  文書の click と auxclick を捕捉の段で受け、修飾キーなしのクリックで開く。部品が伝わりを止めるものもあるので、泡の段では受けない。
   target の無いリンクは頁の中の移動なので通す。
   殻の `open_link` に渡すのはデスクトップ版だけで、ブラウザで開いた UI では hangar 自身のリンク以外は触らず、ブラウザが新しいタブで開く。
 - hangar 自身のリンクは、ターミナルでも、本文の Markdown でも、ツールの行の URL でも、デスクトップ版でもブラウザで開いた UI でも、既定のブラウザへ出さず、いまのペインをその会話に切り替えて開く（サイドバーの行を押したのと同じ `session.open`。← で戻れる）。
@@ -3279,11 +3279,11 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   両方が同じクリックを受けるので、Markdown の a は、文書の click が先に開いて `defaultPrevented` なら重ねて開かない。
   開く先の会話の画面は id で決まる。この PC の会話も、同期で見えている別の PC の会話（`isPeerChatCandidate` で別の PC の会話を見る画面になる）も、同じ `session.open` で開く。
   `deviceId` は、id がこの PC で分からないときに、どの PC の会話かを見分ける手がかりで、見つからないときの扱いは今のままである。
-- 本文の Markdown（`views/primitives/Markdown.tsx`）の hangar の会話へのリンクは、この PC で分かる会話なら札で描く。
-  札は状態の丸と会話の題で、見ている会話とプロジェクトが違うときだけプロジェクト名を、PC が違うときだけ PC の名前を、薄い字で添える（`presenters/sessionLink.ts` の `presentSessionChip`）。
-  状態はストアから読む（`Root` が `SessionLinkContext` で渡す。札だけが読むので、ストアが変わっても Markdown 全体は描き直さない）。変われば丸も変わる。
-  この PC で分からない会話は、ふつうのリンクのまま（押せば同じく開く）。ターミナル（xterm）は札にしない。
-  本文の中の検索は葉ごとに一致を数えるので、札は題だけを葉として描く（リンクの元の文字は描かない）。
+- 本文の Markdown（`views/primitives/Markdown.tsx`）の hangar の会話へのリンクは、この PC で分かる会話ならチップで描く。
+  チップは状態の丸と会話の題で、見ている会話とプロジェクトが違うときだけプロジェクト名を、PC が違うときだけ PC の名前を、薄い字で添える（`presenters/sessionLink.ts` の `presentSessionChip`）。
+  状態はストアから読む（`Root` が `SessionLinkContext` で渡す。チップだけが読むので、ストアが変わっても Markdown 全体は描き直さない）。変われば丸も変わる。
+  この PC で分からない会話は、ふつうのリンクのまま（押せば同じく開く）。ターミナル（xterm）はチップにしない。
+  本文の中の検索は葉ごとに一致を数えるので、チップは題だけを葉として描く（リンクの元の文字は描かない）。
 - ⌘+ と ⌘− と ⌘0 はターミナルの文字の大きさを 1px ずつ変える（既定 13、8 から 32）。
   全部のタブに効かせて寸法を合わせ直し、大きさは localStorage に覚える。
   ターミナルが画面に無いときは受けず、ブラウザの拡大に渡す。
@@ -3314,14 +3314,14 @@ hook はサーバの手元に預け（`sessions/permissionAsks.ts`、DB にも�
 許可でない待ち（`waitingFor` が `other`）には足さず、許可の待ちを見た後にそこへ移ったら忘れる。
 許可した直後に Claude Code が別のダイアログ（既定の許可モードを尋ねるものなど）を出すと、登録は `waiting` のまま `waitingFor` だけが替わるので、待ちを抜けるのを待つと前の命令が残るためである。
 問いの待ち（`question`）には AskUserQuestion の確認だけを足す。
-現在の札も、許可でない待ちで最後の呼び出しにもう答えが出ていれば、その呼び出し（前の許可の命令）を「Claude の問い」として出さない。
-現在の札が今のターンの呼び出しを拾うときは、ターンの頭の seq から後の行のほか、頭より前に並んでいても時刻が頭の時刻より後の行も含める（`presenters/live.ts` の `turnFilter`）。
+現在のカードも、許可でない待ちで最後の呼び出しにもう答えが出ていれば、その呼び出し（前の許可の命令）を「Claude の問い」として出さない。
+現在のカードが今のターンの呼び出しを拾うときは、ターンの頭の seq から後の行のほか、頭より前に並んでいても時刻が頭の時刻より後の行も含める（`presenters/live.ts` の `turnFilter`）。
 API がすぐ返すと、Claude Code は呼び出しの行を、時刻の早い初めの発言の行より先に本文へ書くことがあり、seq だけで切ると許可待ちの間の手の行も、許可の後の「答えが出ているか」も見落とすためである（使用制限の行の `foldLimit` と同じ並びの入れ替わり）。
 hook を持たない run（外部ターミナル）では中身が届かないので、「許可を待っています（内容はターミナルに表示されています）」と言う。
 Notification の hook は約 6 秒遅れて決まった文言しか運ばないので使わない。
 Codex と opencode の許可待ちと質問も、同じ語（許可待ち、入力待ち）で止まっている理由に出る。
-手元の画面では、その札に、本文の真上の帯とホームの行の選択肢で答えられる（「ほかの PC の Codex と opencode の会話」の節）。
-右の欄の現在の札（`NowCard`）は今までの要約のままにし、選択肢は出さない。
+手元の画面では、その確認に、本文の真上の帯とホームの行の選択肢で答えられる（「ほかの PC の Codex と opencode の会話」の節）。
+右の欄の現在のカード（`NowCard`）は今までの要約のままにし、選択肢は出さない。
 
 **使用制限。**
 Claude Code は使用制限に当たると、本文に合成の assistant 行を書く（`error: "rate_limit"`、`quotaLimits.rateLimitType` と `quotaLimits.resetsAt`、時刻は秒）。
@@ -3347,14 +3347,14 @@ Claude Code の自動の続きはリセットから 70 秒から 90 秒ほど遅
 
 **画面。**
 - サイドバー：点を盾（許可待ち）と砂時計（使用制限）に替える。右端は「許可待ち 1 分」、リセットの時刻（今日なら 16:50、ほかの日なら 10/15 09:00）、「リセット済み」。印は点と同じ 8px の箱の中央に描き、行の高さと並びは変えない。
-- ホームの帯：許可待ちは要対応に、道具の札と命令（等幅）と説明を出し、ボタンは「ターミナルで許可」。使用制限は実行中の引き出しに砂時計で置き、「使用制限（5 時間）」「16:50 にリセット」「自動で続きます」を 1 行にし、右端にリセットまでの残りを出す。リセット済みは要対応に「使用制限がリセットされました。続きを指示してください」と出し、ボタンは「ターミナルで続ける」。内訳の文に許可待ちとリセット済みと使用制限の数を足す（0 件の理由は言わない）。
+- ホームの帯：許可待ちは要対応に、道具のラベルと命令（等幅）と説明を出し、ボタンは「ターミナルで許可」。使用制限は実行中の引き出しに砂時計で置き、「使用制限（5 時間）」「16:50 にリセット」「自動で続きます」を 1 行にし、右端にリセットまでの残りを出す。リセット済みは要対応に「使用制限がリセットされました。続きを指示してください」と出し、ボタンは「ターミナルで続ける」。内訳の文に許可待ちとリセット済みと使用制限の数を足す（0 件の理由は言わない）。
 - 一覧：右端の語だけを「許可待ち」「使用制限 · 16:50」「リセット済み」に替え、2 段目の要約は変えない。
-- 現在の札：状態の行を理由の語にし、問いと同じ場所に理由の欄を出す。許可待ちは「Claude が求めている許可 · Bash」、命令の全文（折り返す）、説明、答え方。使用制限は枠、リセットの時刻と残り、枠の時間のうち過ぎた割合の棒、自動で続くか。札の左の縁は使用制限で灰にする。
+- 現在のカード：状態の行を理由の語にし、問いと同じ場所に理由の欄を出す。許可待ちは「Claude が求めている許可 · Bash」、命令の全文（折り返す）、説明、答え方。使用制限は枠、リセットの時刻と残り、枠の時間のうち過ぎた割合の棒、自動で続くか。カードの左の縁は使用制限で灰にする。
 - 端末の縁：許可待ちとリセット済みは入力待ちと同じ赤、使用制限は灰の輪を静かに置く。
-- 右下の札：許可待ちは見出しを「許可待ち」と盾にし、問いの場所に道具と命令を出す。使用制限は利用者にできることが無いので札にしない。リセット済みは札にする。
+- 右下の通知カード：許可待ちは見出しを「許可待ち」と盾にし、問いの場所に道具と命令を出す。使用制限は利用者にできることが無いのでカードにしない。リセット済みはカードにする。
 - パレット：入力待ちの群を「要対応」に改め、許可待ちとリセット済みも入れる。「次の入力待ちへ」も「次の要対応へ」にする（移る先の決め方は同じで、要対応の数え方に従う）。
 - ヘッダー：使用制限で止まっているセッションがある枠のゲージを砂時計の色にし、% の代わりにリセットの時刻を出す。アカウントが 2 つ以上あれば、計器に出しているアカウントのものだけを数える。
-  以前は「停止 N」の札を置いていたが、ホームの帯の実行中の行（リセットの時刻つき）と重なるので外した（2026-10-13 の決定、知らせの 9b）。
+  以前は「停止 N」のバッジを置いていたが、ホームの帯の実行中の行（リセットの時刻つき）と重なるので外した（2026-10-13 の決定、知らせの 9b）。
 - 検索：`is:waiting` は今までどおり要対応の入力待ち全部（許可待ちとリセット済みを含む）で、`is:permission`（許可待ち）と `is:limited`（使用制限とリセット済み）を足す。
 
 デスクトップ通知は「入力待ちの知らせ」の節に書く。
@@ -3463,7 +3463,7 @@ ssh と ssh-keyscan は、macOS と Linux は `/usr/bin`、Windows は `System32
 
 #### 状態とつなぎ直し
 
-画面には WS `/ws/pty?tab=<タブ id>` の札 `{ t: 'remote', phase, … }` で伝える（`RemoteShellStatusMsg`）。
+画面には WS `/ws/pty?tab=<タブ id>` のメッセージ `{ t: 'remote', phase, … }` で伝える（`RemoteShellStatusMsg`）。
 - `connecting`：住所を決めて準備をしている間。タブの印が輪になる。
 - `ready`：本番の ssh が立った。つながった住所を `address` に添える。
 - `retrying`：切れて、次のやり直しを待っている。`attempt`（何回目か）、`retryAt`（次の時刻）、`reason`、`detail` を添える。端末は薄める（`data-dim`）。
@@ -3596,15 +3596,15 @@ WebGL の描画は、文書に付いている（見えている）端末に持�
 つかんで動かすと、交わる各節に `pane.resize` を出す（1 回の動きで 2〜3 個）。比率は境目と同じ `clampPaneRatio` で、最小の幅（高さ）280px を守る。⇧ を押している間は、つかんだ点から大きく動いたほうの軸の節だけが動き、もう一方は始めの比率に留まる。
 角のダブルクリックは、その角に関わる節だけに `pane.resize` を 0.5 で出す。`pane.equalize` は全部の節なので使わず、入力は足さない。
 ドラッグの間は親の節の要素に `beginLayoutMotion` を付け、離すと全ペインの端末が寸法を合わせる。
-動きを減らす設定では、丸の拡大などの動きを止める。吸着、比率の札、巻き込む枚数の囲いは入れない。
+動きを減らす設定では、丸の拡大などの動きを止める。吸着、比率のラベル、巻き込む枚数の囲いは入れない。
 各ペインは `SessionScreen` を `variant="pane"` で描き、大きな見出しの代わりに `PaneHeader` を出す。
 右パネルはペインの `toc` に従い、既定は閉じる。タブ（Claude、シェル）は残す。
 空のペインは `PanePicker` で、動いているセッションの一覧から選ぶ。
 最大化中は、そのペインだけを本体いっぱいに出し、見出しに解除のボタンを出す。見出しに最大化のボタンは置かない。
-サイドバーの行には、ペインの番号の札を出さない。ペインの見出しにもキーにも番号が無く、見比べる先が無いためである。操作中のペインのセッションの行だけに、1 つのときと同じ印（`aria-current`）を付ける。
+サイドバーの行には、ペインの番号のバッジを出さない。ペインの見出しにもキーにも番号が無く、見比べる先が無いためである。操作中のペインのセッションの行だけに、1 つのときと同じ印（`aria-current`）を付ける。
 見出しの畳み方は、ペインごとの ResizeObserver で測った幅で決める。
 `tight`（620px 未満）は一言とプロジェクト名と主の操作の文字を消す。
-`tiny`（420px 未満）はさらにステータスの札の文字を消し、主の操作と ⓘ を ⋯ の中へ移す。
+`tiny`（420px 未満）はさらにステータスの文字を消し、主の操作と ⓘ を ⋯ の中へ移す。
 
 ドラッグは、HTML5 DnD を使わない。Tauri が横取りするので、サイドバーの並べ替えと同じポインタイベント（pointerdown、`DRAG_SLOP`、`setPointerCapture`）で作る。
 状態は `views/paneDrag.ts` の小さなストアが持つ。
@@ -3636,12 +3636,12 @@ Esc でやめる。サイドバーの上に戻したときは、今までどお�
 Windows と Linux の組は、ターミナルの中でも効く（`inTerminal`）。
 
 動きは、長さと曲線を `motionKit` のトークン（`--dur`、`--ease-out`）にそろえ、動きを減らす設定ではすべて止める。
-1 つから分割へは、大きな見出しが高さ 0 へ畳まれ、名前の札が見出しからペインの見出しへ位置と文字の大きさを補間しながら降りる。ペインの見出しは高さ 0 から伸び、新しいペインはぼかしと縮小から出る。
-分割から 1 つへは、その逆をたどる。1 つの画面が残ったペインの場所から空いた所へ広がり、同じ拍で大きな見出しが開き、名前の札が見出しへ上がる。
-ドロップの予告は、最初の 1 回はその場で拡大しながら出て、あとは辺から辺へ滑る。ドラッグの札は、落としたら入る場所へ吸い込まれ、やめたら元の行へ戻る。
+1 つから分割へは、大きな見出しが高さ 0 へ畳まれ、名前のラベルが見出しからペインの見出しへ位置と文字の大きさを補間しながら降りる。ペインの見出しは高さ 0 から伸び、新しいペインはぼかしと縮小から出る。
+分割から 1 つへは、その逆をたどる。1 つの画面が残ったペインの場所から空いた所へ広がり、同じ拍で大きな見出しが開き、名前のラベルが見出しへ上がる。
+ドロップの予告は、最初の 1 回はその場で拡大しながら出て、あとは辺から辺へ滑る。ドラッグのラベルは、落としたら入る場所へ吸い込まれ、やめたら元の行へ戻る。
 入れ替えと最大化は FLIP で動かす。ただし大きくなるペイン（閉じたあとに残るペイン、最大化）は、伸ばすと端末の文字が歪むので、元の左上へ位置だけ戻し、元の大きさに切り抜いてから今の形へ広げる（`growFrom`）。右パネルを閉じるときは幅を畳みながら消す。
 閉じるペインの退場は、閉じる前に測った要素を、残るもの（1 つの画面、分割のままなら本体の先頭）の直前へ移して薄れさせ、外す。z-index を付けないので残るものの下に敷かれ、広がる残るペインに覆われる。薄れるのは不透明度だけで、ぼかしと縮みは付けない（ペインほどの面を毎こま描き直させる）。そのため木の葉と節は id を key にして描き、閉じたペインの要素を残るペインの描画に使い回させない。使い回すと、生きているペインが一緒に外れる（3 つのうち 1 つを閉じたとき、もう 1 つが消えて片側が空いた）。念のため、まだ文書にある要素には退場の動きを付けない。
-形が替わった直後のこまは、新しく並んだペインの端末を作り直すので重い（数十 ms のこまが 2〜3 続く）。曲線は出だしに動きが寄っているので、そのまま動かすと動きの大半が 1 こまで跳ぶ。そこで、替わったときの動きは作った直後に止めておき、こまの間隔が 20ms 以下に戻ってから（長くても 250ms で）動かす（`afterHeavyFrames`）。名前の札も、それまで元の位置で待つ。
+形が替わった直後のこまは、新しく並んだペインの端末を作り直すので重い（数十 ms のこまが 2〜3 続く）。曲線は出だしに動きが寄っているので、そのまま動かすと動きの大半が 1 こまで跳ぶ。そこで、替わったときの動きは作った直後に止めておき、こまの間隔が 20ms 以下に戻ってから（長くても 250ms で）動かす（`afterHeavyFrames`）。名前のラベルも、それまで元の位置で待つ。
 ペインと 1 つの画面の中身は、形が替わると描き直されて画面の入場（CSS の `enter`、不透明度 0 から）をやり直し、差し戻した残像も同じくやり直す。止めている間にそれが見えると、ペインの白い地だけの箱になる（一瞬白くなる）。出入りは分割の動きが受け持つので、画面の入場はすぐ終わらせる（`settleEntrance`）。止めるのは走っている動きだけにする。
 詳しい割り当ては `docs/plans/session-split-handoff.md` の「動き」の節にある。
 
@@ -3688,7 +3688,7 @@ AskUserQuestion や文の問いで終えるときも、聞く直前に `kind` �
 設定の画面はプロジェクトに属さないので、プロジェクト名、パス、TODO の一覧は値の代わりに印で見せる。
 小節の最後に、既定のモデル（`defaultModel`）の行を置く（「新しいセッションのダイアログ」の節）。
 
-`liveHints` を切ると、右パネルの現在の札は「まだ意図が届いていません」を出さず、そのターンの利用者の発言の冒頭を、意図と同じ場所に灰色の見出し「依頼 · 時刻」で出す（試作 2 節の推す案 A、`presenters/live.ts` の `stripIntent`）。
+`liveHints` を切ると、右パネルの現在のカードは「まだ意図が届いていません」を出さず、そのターンの利用者の発言の冒頭を、意図と同じ場所に灰色の見出し「依頼 · 時刻」で出す（試作 2 節の推す案 A、`presenters/live.ts` の `stripIntent`）。
 発言はターンの頭（`LiveDigestDto.turnStartSeq`）から後の最初の利用者の発言で、3 行で切る。
 スラッシュコマンドは「/review 12」の形で、画像だけの発言は「（画像）」で出す。
 切る前に起こした run がこのターンの意図を書いていれば、意図を先に出す。
@@ -3770,14 +3770,14 @@ Paused の戻る時点は、日付（`return_on`、YYYY-MM-DD）と、任意の�
 画面のダイアログ、`PUT /api/sessions/:id/state`、`propose_session_status` のどれも、日付を省けば日付なしとして受ける。
 時刻だけでは戻る時点にならないので、日付の無い時刻は断る（`session.status.returnTimeNeedsDate`）。
 DB の列には、もともと日付を必須にする制約は無い（検査は `sessions/states.ts` の入口だけだった）。
-Paused にするダイアログは、日のある札の頭に枠だけの「日付なし」（打鍵は 0、日のある札は今までどおり 1 から）を置き、選ぶと時刻の欄を押せなくする。
+Paused にするダイアログは、日のある選択肢の頭に枠だけの「日付なし」（打鍵は 0、日のある選択肢は今までどおり 1 から）を置き、選ぶと時刻の欄を押せなくする。
 時刻を日付と別の列にしたのは、上げていない PC が同期で受け取ったときに、知らない列として捨てるだけで日付をそのまま読めるようにするためである。
 `propose_session_status` は過去の時点を断り、返す状態にオフセット付きの `returnAt`（`2026-10-05T13:30+09:00`）を添えて、どのゾーンで読んだかを残す。
 過去を断るのは MCP の入口だけで、画面からの確定と同期では断らない（時刻を過ぎた提案を確定でき、届いた行を弾かないため）。
 持つ時点は 1 つだけである。同じ日に 2 回確かめたいときは、戻って resume したときに状態が外れ、区切りの問いで次の時点を入れる。
-時刻つきの Paused は、時刻を過ぎてから「今日戻る」に出す（2026-10-13。それまでは朝から出していた）。時刻の前は、一覧の行の時刻の列に塗らない札（「今日 10:00」）が出るだけで、帯の要対応には数えない。日付だけの Paused は、今までどおりその日の朝から出す。同じ日の中は時刻の早い順で、時刻なしはその日の最後に並べる（`presenters/row.ts` の `returnHasCome`）。
+時刻つきの Paused は、時刻を過ぎてから「今日戻る」に出す（2026-10-13。それまでは朝から出していた）。時刻の前は、一覧の行の時刻の列に塗らないラベル（「今日 10:00」）が出るだけで、帯の要対応には数えない。日付だけの Paused は、今までどおりその日の朝から出す。同じ日の中は時刻の早い順で、時刻なしはその日の最後に並べる（`presenters/row.ts` の `returnHasCome`）。
 Paused は自動で止めない（#206）ので、戻る時点が来たときに Claude Code が休みのまま生きていることがある。そのときは帯の実行中から外し、今日戻るに出す（`presenters/home.ts` の `returnsNow`）。作業中のもの（裏の作業だけが動いているものを含む）は実行中に、入力待ちは要対応の入力待ちに残し、今日戻るには重ねない。
-時刻を過ぎたら、通知を受け取る設定で窓が背面なら OS の通知を 1 回出す。この通知は、同じセッションの入力待ちの通知とは別の枠に入れる（「入力待ちの知らせ」の節）。右下の札は出さない。ヘッダーの注意には入れない。今日戻るの行はホームの帯（要対応）にある（「注意と知らせの出し分け」の節）。OS の通知で知らせ終えた時点は localStorage に覚える（画面の時計で見るので、hangar を開いていない間は出ない。開いたときに、その日に過ぎた分を 1 回知らせる）。
+時刻を過ぎたら、通知を受け取る設定で窓が背面なら OS の通知を 1 回出す。この通知は、同じセッションの入力待ちの通知とは別の枠に入れる（「入力待ちの知らせ」の節）。右下の通知カードは出さない。ヘッダーの注意には入れない。今日戻るの行はホームの帯（要対応）にある（「注意と知らせの出し分け」の節）。OS の通知で知らせ終えた時点は localStorage に覚える（画面の時計で見るので、hangar を開いていない間は出ない。開いたときに、その日に過ぎた分を 1 回知らせる）。
 日付だけの Paused は知らせない。
 
 状態の問いは、利用者が終わりを告げたとき、利用者が外の出来事を待つと言ったとき、このセッションでやることが残っていないと自分で判断したときに AskUserQuestion で聞かせる。利用者が選んだものは `propose_session_status` の `confirmed: true` でそのまま状態になり、答えずに進めたものは候補として残る。
@@ -3820,11 +3820,11 @@ Paused の提案があるもの、却下したもの、「Active に戻す」の
 15 秒ごとに見回り、60 秒続けて対象だったものだけを書く。再起動や「hangar に移動」で一瞬止まって見えるものを拾わないためである。
 `set_by` は `import`（利用者が決めたものではない）にする。新しい値を足すと、上げていない PC が同期で受け取った行を CHECK で弾くためである。
 画面では、`set_by` が `import` の Done を自動で付いたものとして見分ける（2026-10-13 の利用者の決定、4a）。
-一覧の行とセッション画面の冒頭の札で、Done の札の頭に ✦ を置き、枠を点線にする。理由は札のツールチップで言う（`presenters/row.ts` の `statusMark`）。
+一覧の行とセッション画面の冒頭のステータスで、Done のステータスの頭に ✦ を置き、枠を点線にする。理由はステータスのツールチップで言う（`presenters/row.ts` の `statusMark`）。
 理由は残していないので、手元の事実から読み直す。提案の理由を持つものは放っておかれた Done の提案を確定したもの、3 ターン以下なら使い捨て、要約が「完了」か「中止」なら要約で決めたもの、付けた時点で最後の動きから 3 日以上たっていれば長く動いていなかったもの（その日数を言う）で、どれでもなければ自動で付いたことだけを言う。
 resume した後に発言すれば、手で付けた Done と同じく外れる。
 
-状態の札（Active、Paused、Done、Archived）は日本語版でも英語のままにし、日本語の説明（用語集の「札の説明」）をツールチップで添える。会話で利用者が選んだものは「会話で承認」を足す。
+ステータス（Active、Paused、Done、Archived）は日本語版でも英語のままにし、日本語の説明（用語集の「ステータスの説明」）をツールチップで添える。会話で利用者が選んだものは「会話で承認」を足す。
 hangar の外で起こした 4 ターン以上のものは、止まったときに事後要約を回す（hangar の run は終わったときに回る）。回すのは、サーバが起きてから止まったものだけで、入れたばかりの利用者の過去の全履歴には回さない。
 自動の Done は設定の `autoDone`（一般の節の「hangar が自分で行うこと」の「止まった会話を自動で Done にする」、既定は入り）で切れる。
 切っている間は、候補も引かず、Done にせず、そのための事後要約も回さない（使用量を食わないため）。入れ直したら、60 秒の数えを最初からやり直す。
@@ -3896,7 +3896,7 @@ Codex と opencode を hangar から起こすとき、Claude Code の指示（CL
 メニューの「フォーク」は持たない。
 続きからを選ぶと、入力欄の上に元の会話の名前と直近の発言が伸びて入り、新規に戻すと畳む。
 起動は `POST /api/runs` に `fork`（元の会話の hangar の id）を添える。サーバは `RunManager.fork(id, params)` で、名前、初期プロンプト、モデル、effort、権限、追加ディレクトリを渡して分岐する。
-プロジェクト、作業ディレクトリ、アカウントは元の会話のまま固定し、worktree は渡さない（worktree は cwd を替えるので、元の本文を探せなくなる）。画面は、その札を薄くして錠を付ける。
+プロジェクト、作業ディレクトリ、アカウントは元の会話のまま固定し、worktree は渡さない（worktree は cwd を替えるので、元の本文を探せなくなる）。画面は、そのチップを薄くして錠を付ける。
 Codex と opencode の会話には、続きからを出さない。Codex の分岐の口（`POST /api/sessions/:id/fork` と `forkMaterialized`）はサーバに残してあるが、画面からは呼ばない。MCP に fork の道具は無い。
 同じセッションに生きた run があるときは、再開を無効にする。
 
@@ -3960,8 +3960,8 @@ tmux（psmux）が無いと分かっているときは、ほかの起動と同�
 消えるのは、重なりを作った最後の編集から 10 分経ったとき、どちらかが実行中でなくなったとき、「このファイルでは表示しない」にしたとき（`overlap_dismissals`、組の向きによらない）である。
 Bash で書き換えた分は索引にパスが無いので拾えず、中身の面の注記でその旨を言う。
 写しは `session_overlaps` に書き、変わったセッションを名指しして配る（`SessionDto.overlap`、実行中のときだけ値を持つ）。
-画面はホームの実行中の行の札と錠剤の点、現在の札の 1 節、サイドバーの行の印で言い、どれも同じ中身の面（`views/OverlapPopover.tsx`）を開く。
-面は相手（押すとそのセッションへ）、ファイルと最後に編集した時刻（交互なら印）、注記、「並べて実行するときは、worktree を使うと互いの変更を上書きしません」と「worktree で新しいセッション」（そのプロジェクトで、worktree の札に新しい名前を入れたダイアログを開く。動いている 2 本には触らない）、「このファイルでは表示しない」「閉じる」である。
+画面はホームの実行中の行のラベルと錠剤の点、現在のカードの 1 節、サイドバーの行の印で言い、どれも同じ中身の面（`views/OverlapPopover.tsx`）を開く。
+面は相手（押すとそのセッションへ）、ファイルと最後に編集した時刻（交互なら印）、注記、「並べて実行するときは、worktree を使うと互いの変更を上書きしません」と「worktree で新しいセッション」（そのプロジェクトで、worktree のチップに新しい名前を入れたダイアログを開く。動いている 2 本には触らない）、「このファイルでは表示しない」「閉じる」である。
 
 ### クイックセッションと昇格
 
@@ -4043,12 +4043,12 @@ hangar は、次の置き場で claude を起こす直前に、起こすアカ�
 - **見張り**：`RunManager.launch` が Claude Code の run を起こした後、`watchTrustDialog`（`runs/folderTrust.ts`）で画面を約 1.5 秒ごとに読む。登録の行（`claude.live`）が現れるか run が終わったら止める。
   hangar を起こし直したときも、`recoverAtStartup` が、tmux に画面が残っていて登録のまだ無い Claude Code の run に見張りを付け直す。確認が出たまま再起動しても止まったままにしない。
 - **live への重ね**：確認が出ている間、`FolderTrustLive`（`LiveHub` の写しの 1 つ）が、その会話に入力待ちの行（`waiting`、waitingFor は `permission`、`permission.tool` は `FolderTrust`、input はパス、pid は 0）を足す。登録の行が現れたら `LiveHub` が重なった確認の行を捨てる。pid 0 の行は `linkRegistry` が run の pid に書かない。この行は実行中の一覧を通るので、サイドバーの入力待ち、`runs.live_status`（別の PC への配信、`shareLive`）、デスクトップ通知が、ふつうの許可待ちと同じ道で動く。
-- **札**：別の PC へ配る札は `PeerPendingAsk`（`kind` は `permission`、`tool` は `FolderTrust`、`input` はパス、`options` は画面の行のラベル）で、`pendingAskFrom` が画面から組む。新しい `kind` は足さない（古い見る側の検証が答え全体を断るため）。本文が無くても札の項目は `items` に載り、状態は `waiting` になる。
-- **答え**：番号の無い画面があるので、`answerAsk` はこの札だけ番号のキーを使わない。画面を読み直し、フォルダのパスと選んだ行が札と合うことを確かめ、カーソルの行との差だけ `up` か `down` を打ち、カーソルが着いたのを確かめてから `Enter` を打つ。確認が画面から消えたら答えたことにする（`No, exit` は claude が終わる）。カーソルが読めないときは何も打たずに断る。PermissionRequest の hook は無いので、hook の答えは使わない。
-- **手元の画面**：手元の会話の札と同じ道（`boot/askWatch.ts` が流す `session.ask`、答えは `POST /api/sessions/:id/ask/answer`）を通る。専用の口は持たない。答えは別の PC と同じ答え手と記録を通るので、同じ札に 2 度は打たない。MCP の `answer_ask` と mobile の札も同じ答え手を通る。
-- **画面の見せ方**：札は題名を「ディレクトリの信頼」、本文をパス、選択肢を画面のラベルのまま「1. Yes, I trust this folder」「2. No, exit」とする。答えた後の一行は質問の札と同じ形（`{device} で「{label}」`）で、許可の語（許可、拒否）には直さない。別の PC の会話の画面は `PeerChatCard` がそのまま描く。
-  手元の会話の画面には、上部の帯（`AskBand`）を出さない。手元の Claude Code の札は、ターミナルで答える（「ほかの PC の Codex と opencode の会話」の節の帯の決まり）。ホームの行には、ほかの札と同じく `presentLocalAsk` の札が出る（題名は `stop.folder.trust`、答えた後の一行は `localAnsweredLine` が質問の形にする）。live がまだ無い起動直後は、今までの「信頼確認が出たらターミナルで回答」の帯のままである。選択肢は、画面の並びによらず key の順（Yes が先）に並べる。
-  道具の名前（`FolderTrust`）は利用者に見せない。右の欄の現在の札、ホームの行、知らせの札、統括の許可の行、デスクトップ通知は、`permissionToolLabel`（shared の `stopReason.ts`）で「フォルダの信頼」（en は `Folder trust`）に言い換える。
+- **確認**：別の PC へ配る確認は `PeerPendingAsk`（`kind` は `permission`、`tool` は `FolderTrust`、`input` はパス、`options` は画面の行のラベル）で、`pendingAskFrom` が画面から組む。新しい `kind` は足さない（古い見る側の検証が答え全体を断るため）。本文が無くても確認の項目は `items` に載り、状態は `waiting` になる。
+- **答え**：番号の無い画面があるので、`answerAsk` はこの確認だけ番号のキーを使わない。画面を読み直し、フォルダのパスと選んだ行が確認と合うことを確かめ、カーソルの行との差だけ `up` か `down` を打ち、カーソルが着いたのを確かめてから `Enter` を打つ。確認が画面から消えたら答えたことにする（`No, exit` は claude が終わる）。カーソルが読めないときは何も打たずに断る。PermissionRequest の hook は無いので、hook の答えは使わない。
+- **手元の画面**：手元の会話の確認と同じ道（`boot/askWatch.ts` が流す `session.ask`、答えは `POST /api/sessions/:id/ask/answer`）を通る。専用の口は持たない。答えは別の PC と同じ答え手と記録を通るので、同じ確認に 2 度は打たない。MCP の `answer_ask` と mobile の確認も同じ答え手を通る。
+- **画面の見せ方**：確認は題名を「ディレクトリの信頼」、本文をパス、選択肢を画面のラベルのまま「1. Yes, I trust this folder」「2. No, exit」とする。答えた後の一行は質問と同じ形（`{device} で「{label}」`）で、許可の語（許可、拒否）には直さない。別の PC の会話の画面は `PeerChatCard` がそのまま描く。
+  手元の会話の画面には、上部の帯（`AskBand`）を出さない。手元の Claude Code の確認は、ターミナルで答える（「ほかの PC の Codex と opencode の会話」の節の帯の決まり）。ホームの行には、ほかの確認と同じく `presentLocalAsk` の確認が出る（題名は `stop.folder.trust`、答えた後の一行は `localAnsweredLine` が質問の形にする）。live がまだ無い起動直後は、今までの「信頼確認が出たらターミナルで回答」の帯のままである。選択肢は、画面の並びによらず key の順（Yes が先）に並べる。
+  道具の名前（`FolderTrust`）は利用者に見せない。右の欄の現在のカード、ホームの行、通知カード、統括の許可の行、デスクトップ通知は、`permissionToolLabel`（shared の `stopReason.ts`）で「フォルダの信頼」（en は `Folder trust`）に言い換える。
 
 作業フォルダの信頼は、セットアップのすゝめが利用者の同意を取ってから `hangar workspace set <dir> --trust` で頼む（`POST /api/workspace/trust`）。
 サーバは同意を設定（`trustedWorkspaceRoot`）に残し、作業フォルダそのものと直下の git のリポジトリを、登録したアカウントの全部の `.claude.json` に書く（`trustWorkspaceFolders`）。
@@ -4351,7 +4351,7 @@ Done・Paused は画面で戻せ、何も失われないので、承認の帯は
   返り値には、そのまま本文に貼れる 2 行の `announce` も入る（1 行目が題名で `name`、無ければ `prompt` の最初の空でない行の頭 60 字、2 行目が URL。どちらも無ければ URL だけ）。準備中の `preparing: true` の返り値にも入る。別の PC への起動（`device`）は URL を返さないので、`announce` も無い。
   Codex の権限（read-only、auto、full-access。省くと auto）は `permission_mode` で渡し、model はモデル名、effort は推論の段階である。
   セッション別の URL から呼ばれたら、呼んだセッションを起こした会話の起動元として手元の表 `session_spawns` に残す（`handoff: true` のときと、呼んだセッションが分からない共通の URL では残さない）。画面は、同じプロジェクトの子を起動元の下に入れ子で並べる（「起動元の入れ子」）。別の PC への起動（`device`）は、ほかのプロジェクトやクイックセッションでも承認を挟まず、そのまま頼みとして置く（2026-11-21、以前の承認待ちの表は版 71 で外した）。
-  worktree（claude の `--worktree` に渡す名前）と add_dirs（`--add-dir`）は Claude Code だけのもので、Codex と opencode に付けると `start` が `optionUnsupported` で断る（UI の新規ダイアログは札を出さないので、断られるのは API と MCP だけである）。知らない agent と、設定で有効でない agent は、黙って Claude Code にせず、start の前に断る。opencode の model は provider/model の形で渡す。
+  worktree（claude の `--worktree` に渡す名前）と add_dirs（`--add-dir`）は Claude Code だけのもので、Codex と opencode に付けると `start` が `optionUnsupported` で断る（UI の新規ダイアログは確認を出さないので、断られるのは API と MCP だけである）。知らない agent と、設定で有効でない agent は、黙って Claude Code にせず、start の前に断る。opencode の model は provider/model の形で渡す。
   - account（Claude Code のときだけ）：省くと、呼んだセッション（セッション別 URL）がこの PC で最後に使ったアカウントを引き継ぐ。「別セッションを起こして」と頼んだ会話と同じ枠で続けるためで、ヘッダで選んでいるアカウントは最後に画面で選んだものにすぎない。ほかの PC の run は見ない（`RunAccounts.accountFor` と同じ）。共通の URL から呼ばれたとき、この PC で動かしたことが無いとき、そのアカウントが消えたときは、いま選んでいるアカウントにする。明示されたら名前か id で引き、知らないものは使える名前を添えて断る。opencode と Codex に渡されたら断る。結果には使ったアカウントの名前を添える。
 - `set_session_summary({ session_id?, title, one_liner, body, state, next_steps })`。
 - `stop_session({ session_id })`：この PC で動いているそのセッションの run を、UI の停止（`DELETE /api/runs/:id`）と同じ `RunManager.kill` で止める。session_id から run を引く口は `ToolDeps.runs.aliveRun` である。
@@ -4365,7 +4365,7 @@ Done・Paused は画面で戻せ、何も失われないので、承認の帯は
   動いている会話と呼んだセッション自身は断り、断られた依頼（24 時間）には `status: 'rejected'` を返す。
   HTTP の `DELETE /api/sessions/:id` と答えの口（`/api/delete-approvals/:id/...`）は、利用者の操作なので MCP の秘密では開けない。
   この 3 つはセッション別 URL でも別のセッションを指せる（`session_id` が要る。他のセッション用の道具のような閉じ込めはしない）。
-- `set_turn_intent({ session_id?, text })`：このターンで何のために何をするかを 1〜2 文（200 字まで）で書く。端末ローカルの `turn_intents` に積み、同期しない。セッション画面の現在の札に出す。
+- `set_turn_intent({ session_id?, text })`：このターンで何のために何をするかを 1〜2 文（200 字まで）で書く。端末ローカルの `turn_intents` に積み、同期しない。セッション画面の現在のカードに出す。
 - `notify_user({ session_id?, text, kind?, to? })`：ユーザーに見てほしい出力を出したことを知らせる。text は空白を除いて 1 字以上 200 字まで（`set_turn_intent` と同じ数え方）。
   `kind` は場面で、`done`（済んだ）、`ask`（判断が必要）、`progress`（途中）のどれか。省くと `done` とみなし、知らない値は断る。
   出し先は `unread`（未読の数）、`os`（OS の通知）、`phone`（スマホの通知）で、`to` を省くと、設定の知らせ方の決まり（`notifyPreference`）が `kind` を含む先すべてに出す。
@@ -4424,7 +4424,7 @@ Done・Paused は画面で戻せ、何も失われないので、承認の帯は
   `send_to_session` と `create_session` は会話ごとの印（送った時刻）をサーバの中に残す。印があれば、送った時刻より古い idle と入力待ちを終わりと読まず、起動直後の idle も、送った後の返答が本文に載るまでは終わりと読まない。ターンにならない入力（斜線コマンドなど）で待ち続けないよう、30 秒で打ち切って `turn_started: false` で返す。印は DB に置かない。
   run があるのに live に載らないまま 60 秒たった会話は、登録の前の問い（フォルダの信頼など）で止まっているものとして、画面の末尾を添えて `waiting` で返す。
   ほかの PC で動く会話と自分自身は断る。
-  この道具だけ、応答を JSON でなく SSE で返す。Claude Code（2.1.316 で実測）は POST の応答の見出しを 60 秒で切り、応答も進みも 300 秒無い呼び出しも切るので、見出しを先に返し、呼び手が進みの札（`progressToken`）を付けていれば 30 秒ごとに進みを流す。
+  この道具だけ、応答を JSON でなく SSE で返す。Claude Code（2.1.316 で実測）は POST の応答の見出しを 60 秒で切り、応答も進みも 300 秒無い呼び出しも切るので、見出しを先に返し、呼び手が進みの通知（`progressToken`）を付けていれば 30 秒ごとに進みを流す。
 - `draft_issue_report({ kind, title, ...節 })` と `submit_issue_report({ draft_id, confirmed })`：作者への問い合わせの下書きと送信。プロジェクトもセッションも指さないので、セッション別 URL の枠に関わりなく使える。詳しくは「作者への問い合わせ」の節。
 
 `update_project` は status の変更、TODO の追加、完了の印、完了の候補の提出を行い（ノートへの追記はしない）、TODO の書き込みは全部成功か全部失敗のどちらかにする（途中で失敗したものが残らない）。
@@ -4493,7 +4493,7 @@ Codex と opencode はこの印を知らないので読み飛ばす。
 - `GET /api/prompt/files?projectId=&q=`：`@` の候補。プロジェクトの根からの相対パスを返す。パスの無いプロジェクトでは空を返す。
 - `POST /api/drops?name=`：添付 1 件を `~/.agent-hangar/drops/` に置き、`{ path, name, size }` を返す。1 件 20 MB まで、置くたびに 7 日を過ぎたものを消す。
 - `POST /api/drops/existing`：本文は `{ paths }` で、いまも存在するものだけを返す。下書きから戻した添付の確かめに使う。
-- `GET /api/drops/:name`：置き場のファイル。札の絵に使う。画像だけを画像として返し、置き場の中のシンボリックリンクは返さない。
+- `GET /api/drops/:name`：置き場のファイル。チップの絵に使う。画像だけを画像として返し、置き場の中のシンボリックリンクは返さない。
 
 ファイルの候補は、git の呼び出しを非同期で行い（5 秒で打ち切る）、同じプロジェクトへ同時に来た呼び出しは 1 つにまとめて、10 秒覚える。
 git でないフォルダの歩きと、その最近変えたファイルの `stat` は同期である。ただし上限があり、深さ 6、5,000 件、訪ねるフォルダ 2,000 までで、`stat` も歩いた 5,000 件までに限る。
@@ -4669,7 +4669,7 @@ run が居なくなったターン、休みの会話、統括の会話には出�
 
 会話に紐づかない知らせは `notifyApp({ text, kind }, settings?)`（`live/appNotice.ts`）で出す。
 `notify_user` はセッションの ID が前提で、未読の数も OS もスマホも会話ごとに積むので、別の口にした。
-出し先は `notifyRulesOf` の `os` と `phone` だけで、`kind` を含む先に振り分ける（`unread` は使わない。画面のヘッダの札が代わる）。決まりで `os` と `phone` の両方が `kind` を含まなければ何も配らない。預かり（`UnreadHold`）は通さず、すぐ配る。
+出し先は `notifyRulesOf` の `os` と `phone` だけで、`kind` を含む先に振り分ける（`unread` は使わない。画面のヘッダのバッジが代わる）。決まりで `os` と `phone` の両方が `kind` を含まなければ何も配らない。預かり（`UnreadHold`）は通さず、すぐ配る。
 聞き手は 2 つで、OS は `StopNoticeWatch.subscribeAppNotice` が `kind` を `unread`、`sessionId` を `APP_NOTICE_ID`（`app-notice`）にして feed へ積み、スマホは `boot/mobile.ts` が `sessionId` を空にして `noticeUnread` に渡す（受信箱を開く汎用の知らせになる）。題は `Hangar` である。
 押したときに開くのは、OS は設定の同期の節（殻の `open_js` と `open_hash` が `APP_NOTICE_ID` を `#/settings?at=sync` へ向ける。`Keep` は `unread` として残す）、スマホは受信箱である。
 使うのは設定の同期（確認、競合、自動の適用の失敗。「設定の同期の作り直し」の節）で、文言は `sync.configNotice.*` にある。
@@ -4730,7 +4730,7 @@ Windows の `.cmd` と `.bat` は cmd.exe 越しに、語を `cmdQuote` で包�
 
 設定の「テスト」（`POST /api/editor/test`）は、hangar の置き場に `hangar-editor-test.md` を書いて 3 行目を開く。
 答えは 200 で返し、開けなかった理由も答えの中に入れる。画面はトーストにせず、選んだ行（「テスト」のボタン）のすぐ下に行の続きとして出す。
-欄の下端に出すと、窓が低いときに右下の知らせの札に隠れるためである。
+欄の下端に出すと、窓が低いときに右下の通知カードに隠れるためである。
 起こした経路で文を分け、URL と `open -a` は行の指定が効かないことがあると添える。
 
 ### 見つからないとき
@@ -4753,7 +4753,7 @@ MCP の `open_in_hangar` は hangar の画面（セッションかプロジェ�
 
 ## git の表示
 
-一覧、ホームの実行中、セッションの現在の札と (i)、プロジェクト画面に、作業ツリーのブランチと未コミットの件数を出し、セッションが変えたファイルの差分を読むだけで見せる（0.5.0。試作は editor-git-proto の推す組み合わせ、利用者が了承）。
+一覧、ホームの実行中、セッションの現在のカードと (i)、プロジェクト画面に、作業ツリーのブランチと未コミットの件数を出し、セッションが変えたファイルの差分を読むだけで見せる（0.5.0。試作は editor-git-proto の推す組み合わせ、利用者が了承）。
 hangar は git に書かない。どの呼び出しも `--no-optional-locks` を付け、index.lock を取らない。Claude や利用者の git と取り合わないためである。
 値は端末ローカルで、クラウドへは同期しない（`session_activity` と同じ扱い）。
 
@@ -4762,9 +4762,9 @@ hangar は git に書かない。どの呼び出しも `--no-optional-locks` を
 未コミットは作業ツリー（同じフォルダ）ごとの値で、`git status --porcelain=v2 --branch -z` の行の数である。セッションごとには割らない。
 割ると、Bash での書き換えが抜けて少なく見え、git の数とも合わなくなるからである。
 同じ作業ツリーで実行中のセッションが 2 本以上あれば、行に「共有 N」（N は自分を含めた本数）を添える。衝突の手がかりになる。
-一覧の 2 段目が狭いときは、要約が先に縮み、札（ブランチの名前と件数）は要約が縮みきるまで縮めない。
-終わったセッションの札は、そのときのブランチ（本文の `gitBranch`）だけを出し、今の作業ツリーの件数は出さない。そのセッションの状態のように読めてしまうためである。件数は (i) の「作業ツリーの未コミット」で読める。
-本文に `gitBranch` が無い終わったセッション（git でなかった頃に作業したものなど）には、札を出さない。今のブランチはそのときのブランチではないからである。
+一覧の 2 段目が狭いときは、要約が先に縮み、チップ（ブランチの名前と件数）は要約が縮みきるまで縮めない。
+終わったセッションのチップは、そのときのブランチ（本文の `gitBranch`）だけを出し、今の作業ツリーの件数は出さない。そのセッションの状態のように読めてしまうためである。件数は (i) の「作業ツリーの未コミット」で読める。
+本文に `gitBranch` が無い終わったセッション（git でなかった頃に作業したものなど）には、チップを出さない。今のブランチはそのときのブランチではないからである。
 このセッションが変えたうちの未コミットは、(i) と差分のダイアログでだけ言う。
 1,000 件を超えたら数えるのをやめて「未コミット 1,000+」にする。3 秒で答えなければ「件数なし」にし（理由は title）、その根は 60 秒呼ばず、以後は `--untracked-files=no` で試す。
 同じ根への同時の呼び出しは 1 つにまとめ、git は同時に 2 本までにする（`git/service.ts`）。
@@ -4774,11 +4774,11 @@ hangar は git に書かない。どの呼び出しも `--no-optional-locks` を
 出すブランチは、トランスクリプトの最後の `gitBranch` を先に使い、無ければ作業ツリーの今のブランチ、切り離した HEAD ならコミットの短い名前である。
 ただし今のブランチで埋めるのは実行中のセッションだけである。サーバは `GitSessionDto.branch` に本文の `gitBranch` だけを入れ（無ければ null）、今のブランチは `GitTreeDto.branch` で別に渡す。
 作業ディレクトリは、トランスクリプトの最後の `cwd`（EnterWorktree で入った worktree はここに出る）を先に見て、無ければセッションの cwd を使う。
-worktree は `--git-dir` と `--git-common-dir` の違いで見分け、枝の印ではなく分かれ道の印、worktree の名前、小札「worktree」で出す（枝の名前は title と (i)）。
+worktree は `--git-dir` と `--git-common-dir` の違いで見分け、枝の印ではなく分かれ道の印、worktree の名前、ラベル「worktree」で出す（枝の名前は title と (i)）。
 作業していた worktree が消えていれば「<名前> 削除済み」と言う（`worktree-state` の名前か、`.claude/worktrees/<名前>` の形の cwd から）。
-git でないフォルダには札を出さない。他の PC で動いているか、この PC に本文が無いセッションは git を読まず、画面の印と本文の `gitBranch` だけを出す。
+git でないフォルダにはチップを出さない。他の PC で動いているか、この PC に本文が無いセッションは git を読まず、画面の印と本文の `gitBranch` だけを出す。
 フォルダの持ち主が今のユーザーと違うと、git は読むのを断る（dubious ownership）。
-このときは git でないとはせず `unsafe` とし（`git rev-parse` の stderr から git が名指した場所を読む、`git/status.ts` の `unsafeDirOf`）、札は出さずに (i) で訳と許すコマンド（`git config --global --add safe.directory <場所>`、写せる）を出す。
+このときは git でないとはせず `unsafe` とし（`git rev-parse` の stderr から git が名指した場所を読む、`git/status.ts` の `unsafeDirOf`）、チップは出さずに (i) で訳と許すコマンド（`git config --global --add safe.directory <場所>`、写せる）を出す。
 hangar は git の設定を書かないので、打つのは利用者である。
 
 ### 取り方
@@ -4799,7 +4799,7 @@ View は見えている行のセッションを `git.watch`（場所ごとの鍵
 git でないフォルダは「このセッションの編集」だけを出す。差分と編集は、そのセッションが変えたファイルでなければ 404 で断る（任意のパスを読ませない）。
 State に置くのは、セッション、選んだファイル（null は最初の未コミット）、源（null は git、git の外ならこのセッションの編集）だけで、中身は Store に置き、ファイルか源が変わるたびに取り直す。
 下端の主ボタン「<名前> で開く」は、最初に足した行（無ければ最初のハンクの新しい側の始まり、無ければ 1）で開く（「エディタの選択」の節）。キーは ↑ と ↓ でファイル、e で開く。
-終わったセッションの見出しの下の 1 行は、「変更したファイル N」の札を開いたときの下に「差分を表示」を置き、git の札を読むだけで並べる。
+終わったセッションの見出しの下の 1 行は、「変更したファイル N」のチップを開いたときの下に「差分を表示」を置き、git のチップを読むだけで並べる。
 
 ### Bash で書いたファイル
 
@@ -4812,13 +4812,13 @@ git の外では、その旨の 1 行だけを出す。
 パスの行にルートのブランチと件数を出し、右パネルに「ブランチと worktree」の節（`git worktree list` の行ごとに、未コミット、ブランチ、そこに乗っているセッションの数と状態）を足す（`GET /api/projects/:id/git`）。
 画面を開いたときとプロジェクトを替えたときに読み、開いたままの間も、Runtime が一覧の git と同じ 30 秒の周期と、窓が前に戻ったときに読み直す（`runtime/gitWatch.ts` の `also`、`runtime.ts` の `reloadProjectGit`）。
 ブランチを替えたり持ち主を直したりしても、開き直すまで古いまま残らないようにするためである。サーバは根の状態を 60 秒覚えるので、替えてから映るまでは最長で 90 秒ほどかかる。
-開いたときの読み込みの失敗は札にするが、周期と窓が前に戻ったときの読み直しは裏の読み直しなので、失敗を札にしない（30 秒ごとに同じ札が積もらないようにする）。
+開いたときの読み込みの失敗は通知カードにするが、周期と窓が前に戻ったときの読み直しは裏の読み直しなので、失敗を通知カードにしない（30 秒ごとに同じ通知カードが積もらないようにする）。
 読み直しが 404（プロジェクトが無い）を返したら、画面の外（別の窓、CLI、同期）で一覧から削除されたので、Store からそのプロジェクトとブランチと worktree の写しを外す（`store.ts` の `withoutProject`）。
 サーバはプロジェクトの論理削除を画面へ配らない（配る層は行が無いと何も配らない）ので、画面の側で外す。
 外すと一覧とサイドバーから消え、開いている画面はその場で「プロジェクトが見つかりません」の面になり、それ以後は読まない。
 ホームへは移さない（見ている画面を利用者の操作なしに替えないため。面の文で何が起きたかが分かる）。
 この PC にパスの無いプロジェクト（他の PC から同期したもの）は、画面が読みに行かず、節に「この PC にパスが無いので、git を読みません」と出す。
-サーバも 404 にせず `blocked: { kind: 'noPath' }` を返す（取得中のまま止めず、エラーの札も出さないため）。
+サーバも 404 にせず `blocked: { kind: 'noPath' }` を返す（取得中のまま止めず、エラーの通知カードも出さないため）。
 パスのフォルダが無ければ `missing`、持ち主の違いで git が断れば `unsafe`（節に訳と許すコマンド）を返す。
 行を押して左の一覧をその作業ツリーで絞る形（試作の 2-4 の B）は、一覧がサーバのページ送りで、検索に cwd の条件が無いので、まだ入れていない。
 
@@ -5027,17 +5027,17 @@ UI の試験（`listPageParity.test.ts`）が、散らした会話の全件で�
 結果には題名、要約の 1 文、一致箇所の抜粋、日時、プロジェクトを出す。
 全文検索の欄はホームの一覧の上の 1 本だけで、これが全文検索の本体である（設計は `docs/superpowers/specs/2026-10-01-ux-refresh-2-design.md` の 4、案 D1）。
 欄は名前、要約、トランスクリプトを引く。サーバの `searchSessions` が、名前（一覧に出す表示名の 1 つ）と要約（題、1 文、本文）を `like` で、トランスクリプトを全文索引（1 文字の語だけ `like`）で探し、重なりを 1 行に数える（`SearchHitDto.matched` に当たった場所を載せる）。
-欄には探す絵と「名前」「要約」「トランスクリプト」の 3 つの札を添え、語を打っているあいだは 3 つとも青にする。打った語は × で消せる。
+欄には探す絵と「名前」「要約」「トランスクリプト」の 3 つのチップを添え、語を打っているあいだは 3 つとも青にする。打った語は × で消せる。
 結果は、当たった場所の見出しで分けて並べる。
 名前か要約に当たった行は「名前に一致」の下に、トランスクリプトだけに当たった行は「トランスクリプトに一致」の下に置く（サーバが前者を先に並べる）。
-名前に当たった行は、名前の中の一致する語に黄色の印を付ける。要約に当たった行には、2 段目の末に「要約に一致」の札を付ける。
+名前に当たった行は、名前の中の一致する語に黄色の印を付ける。要約に当たった行には、2 段目の末に「要約に一致」のラベルを付ける。
 見出しの件数は全件の数から数え、読んだ行だけでは決まらないとき（読んだ行がどれも名前の組で、続きに名前の組が来うるとき）は書かない。
 見出しは、サーバが当たった場所を送ってきたときの語の検索にだけ付ける。古いサーバの結果と、触ったファイルだけの検索は、見出しなしの平らな一覧のまま。
 ヘッダーには打つ欄を置かず、パレットの最後の行（「ホームで『語』をトランスクリプトから検索」）がホームへ来る（同じ `search.query` の経路。移る先は `#/?q=<語>`）。
 絞り込み（プロジェクト、期間、操作したファイル）は、欄の横の「絞り込み」のボタンから開く。
 一覧の見出しの件数は条件に関わらず手元のセッションの全件（Archived を除く）である。
 条件（語、プロジェクト、期間、状態、触ったファイル）が 1 つでも効いていれば、絞り込みの段の下に条件の行を出し、効いている条件を並べ、「条件をクリア」と件数を置く。
-ただし状態のタブだけで絞っているときは、条件の行を出さない。選んだタブと欄の札が、同じ条件と件数を既に言っているからである。
+ただし状態のタブだけで絞っているときは、条件の行を出さない。選んだタブと欄のチップが、同じ条件と件数を既に言っているからである。
 0 件のタブは淡くする。
 ページ送りの帯は、番号の列と跳び先の欄を中ほどに並べ、いまのページは塗りつぶさず淡い地と色の文字で示す（塗りつぶすとヘッダーの主ボタンと競る）。
 「条件をクリア」は `search.clear` で、語と絞り込みをまとめて外し、語の無い一覧の URL へ移る。
@@ -5094,16 +5094,16 @@ trigram の 12 トークンは 14 文字ほどで、当たりが本文の頭に�
 入口は次の 3 つで、押したときだけ開く。
 
 - ホームの帯の 4 つ目の錠剤「場所の不明なプロジェクト N」と、その引き出し。引き出しは 1 件 1 行で、名前、セッションの数、前のパス、「場所を再指定」「Archived にする」「一覧から削除」を置く。
-- プロジェクトの一覧の「この PC にパスがありません」の札。
-- 同期で他の PC のプロジェクトが降りた直後の、右下の札 1 枚（「他の PC のプロジェクト N 件が届きました」。「プロジェクトで見る」「あとで決める」）。ダイアログは開かず、プロジェクトの一覧へ案内するだけである。
+- プロジェクトの一覧の「この PC にパスがありません」のラベル。
+- 同期で他の PC のプロジェクトが降りた直後の、右下の通知カード 1 枚（「他の PC のプロジェクト N 件が届きました」。「プロジェクトで見る」「あとで決める」）。ダイアログは開かず、プロジェクトの一覧へ案内するだけである。
 
 帯の件数に入れるのは、この PC で場所が消えたもの（`ProjectDto.unresolved.kind = 'missing'`、この PC の `project_roots` の行が未解決）だけである。
 他の PC から届いただけで、この PC に場所を持ったことが無いもの（`'elsewhere'`、この PC の行が無い）は数えない。数えると、2 台で使う人の帯が消えなくなるからである。
-届いただけのものはプロジェクトの一覧の札から扱う。決めないまま残せば、帯と札に残り続ける。
+届いただけのものはプロジェクトの一覧のカードから扱う。決めないまま残せば、帯とカードに残り続ける。
 Archived にしたものとクイックセッションは、どちらにも数えない。
 `unresolved` は列を足さず、サーバが `project_roots`（PC ごとの行）と `devices` の今の行から組む（`db/queries.ts`）。`elsewhere` の前のパスと PC の名前は、他の PC の行のうちいちばん新しく書かれたものから取る。
 他の PC から降りたことは `project.upsert` で分かる。Runtime が、起動の読み込みが済んだあとに、初めて見る id で `elsewhere` のものを `projects.arrived` として Mediator へ届ける（`runtime/runtime.ts`）。
-Mediator は降りた id を `arrivedProjects` に覚え、札は 1 枚にまとめる（`mediator/arrived.ts`）。起動の読み込みで入るものは知らせない。
+Mediator は降りた id を `arrivedProjects` に覚え、カードは 1 枚にまとめる（`mediator/arrived.ts`）。起動の読み込みで入るものは知らせない。
 
 ダイアログは「場所を再指定」を押したときだけ開き、「ディレクトリを再指定」「Archived にする」「一覧から削除」「あとで」を選ばせる。
 「一覧から削除」（`unlink`）は、そのプロジェクトのセッションをすべて未分類に戻し、プロジェクトを論理削除する。
@@ -5112,7 +5112,7 @@ Mediator は降りた id を `arrivedProjects` に覚え、札は 1 枚にまと
 N は UI の store に届いているセッションで数える。
 確認は取り消せない操作の形（見出しの前の赤い丸のアイコンと、赤く塗った押し切るボタン）にし、既定のフォーカスは「やめる」に置く。
 ダイアログから来た確認は、やめたらそのダイアログへ戻る（確認の `fromDialog`）。
-押して開くダイアログなので、閉じる手（Esc、背景、見出しの × 、「あとで」）を持つ。閉じても、帯の錠剤と一覧の札が残るので、いつでも開き直せる。
+押して開くダイアログなので、閉じる手（Esc、背景、見出しの × 、「あとで」）を持つ。閉じても、帯の錠剤と一覧のカードが残るので、いつでも開き直せる。
 開いたら新しいパスの欄にフォーカスを入れる。
 自動推定やマーカーファイルは持たない。
 再指定のダイアログには、ワークスペースルート直下で名前が近いディレクトリを候補として並べる。
@@ -5300,7 +5300,7 @@ MCP の `list_sessions`、`search_sessions`、`get_project` の直近のセッ�
 まとめ終えたら、画面はまとめた方を store から外し（サーバは消したプロジェクトを配らない）、残した方を入れ直して知らせる。まとめた方の画面を開いていれば、残した方の画面へ移る。
 
 直す前の版が残した重複は、サーバが `ProjectDto.sameFolder`（残す方の id と名前）をまとめる方に付けて配る（`sameFolderPairs`）。
-入口はホームの帯の「同じフォルダのプロジェクト」の群（場所の不明なプロジェクトの次）と、プロジェクトの画面のパスの行の札である。
+入口はホームの帯の「同じフォルダのプロジェクト」の群（場所の不明なプロジェクトの次）と、プロジェクトの画面のパスの行のラベルである。
 どちらも同じパスで再指定を送り、サーバの 409 から同じ確認を開く。確認の形を 1 つにしておくためである。
 
 新しいフォルダの作成場所（設定の `workspaceRoot`。2026-10-13 までの「プロジェクトの親フォルダ」）は任意である。
@@ -5484,10 +5484,10 @@ ssh（`git@host:owner/repo.git`、`ssh://git@host:22/owner/repo`）と https を
 | ホーム | 一覧が主役で、要対応、実行中、確認待ちは上の帯に畳む。場所の不明なプロジェクトと始める前の確認も、帯の群として出る | 「Home」「Home の帯と引き出し」「Home の一覧」 |
 | プロジェクト | 1 行 1 プロジェクトの表 | 「Projects」 |
 | 1 つのプロジェクト | 左にホームと同じ部品のセッションの一覧、右に TODO、指示とメモリ、アーティファクト | 「プロジェクト詳細」 |
-| セッション画面 | 実行中はターミナルと、右の列の現在の札と目次。終わった後は見出しの下の 1 行、トランスクリプト、右の列の要約の札と目次 | 「セッション詳細」 |
+| セッション画面 | 実行中はターミナルと、右の列の現在のカードと目次。終わった後は見出しの下の 1 行、トランスクリプト、右の列の要約のカードと目次 | 「セッション詳細」 |
 | 設定 | 左の目次で 10 の節を切り替える | 「Settings」 |
-| 知らせ（画面の外） | 右下の札は入力待ちだけ。今日のものはホームの帯、画面のどこにも無い事実はヘッダーの注意に入り、トーストは操作の結果だけを言う | 「入力待ちの知らせ」「注意と知らせの出し分け」 |
-| 起動の失敗（画面の外） | サーバが起きないときは、殻の読み込みの頁が 1 枚の札で理由と次の手を言う | 「起動の失敗の札」 |
+| 知らせ（画面の外） | 右下の通知カードは入力待ちだけ。今日のものはホームの帯、画面のどこにも無い事実はヘッダーの注意に入り、トーストは操作の結果だけを言う | 「入力待ちの知らせ」「注意と知らせの出し分け」 |
+| 起動の失敗（画面の外） | サーバが起きないときは、殻の読み込みの頁が 1 枚のカードで理由と次の手を言う | 「起動の失敗のカード」 |
 | 始める前の確認（画面の外） | tmux、claude などがそろっていなければ、ホームの帯の最後の群として出る。そろえば消える | 「Home」 |
 
 画面に出る文は、日本語と英語の辞書から引く。
@@ -5498,16 +5498,16 @@ ssh（`git@host:owner/repo.git`、`ssh://git@host:22/owner/repo`）と https を
 
 2026-10-24 に、見出しや値に添える補助の文を削った（計画は `docs/plans/done/lean-labels.md`）。
 原則は "Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining." である。
-配置、見出し、札、数値で伝わることは、文で言い直さない。
+配置、見出し、カード、数値で伝わることは、文で言い直さない。
 
 - 見出しの下に説明行を常設しない。
-  説明が要るときは、見出しの横の ⓘ（`views/primitives/InfoTip.tsx`）に入れ、押すと札が浮かぶ。
-  札は `motionKit` の `liftIn` で、4px 下から持ち上がって現れる（`--dur-fast`）。
+  説明が要るときは、見出しの横の ⓘ（`views/primitives/InfoTip.tsx`）に入れ、押すとヒントが浮かぶ。
+  ヒントは `motionKit` の `liftIn` で、4px 下から持ち上がって現れる（`--dur-fast`）。
   設定の行では `SetRow` の `info` に渡す。
 - ⓘ の中の文も、見出しの言い直しを省き、条件、数値、例外だけを書く。
 - 状態は 1 か所で言う。
-  一覧の行では、状態は札だけが持ち、実行中は札の中の丸が脈打つ。
-  丸と「実行中」の語を札の外に重ねない。
+  一覧の行では、状態はステータスだけが持ち、実行中はステータスの中の丸が脈打つ。
+  丸と「実行中」の語をステータスの外に重ねない。
   要約の頭の「進行中」「完了」などは出さない。
 - ホームの実行中の帯は、名前、作業の中身、時刻だけにする。
   モデルと effort はセッション画面のヘッダで見る。
@@ -5519,8 +5519,8 @@ ssh（`git@host:owner/repo.git`、`ssh://git@host:22/owner/repo`）と https を
 
 スマホ版も同じ原則に従う（2026-10-25、計画は `docs/plans/done/lean-mobile.md`）。
 マウスを乗せる操作が無いので、ⓘ を押すと説明は浮かばずに、見出しのすぐ下にその場で開く（growIn、もう一度押すと畳む）。
-新しい会話の画面では、まだ選べない札（PC、アカウント）を薄くして押せなくし、前の札を選ぶと押せる。
-受信箱の札の操作の文は「開く ›」だけにし、どのアカウントかは札の上のタグで見せる。
+新しい会話の画面では、まだ選べないチップ（PC、アカウント）を薄くして押せなくし、前のチップを選ぶと押せる。
+受信箱のカードの操作の文は「開く ›」だけにし、どのアカウントかはカードの上のタグで見せる。
 
 ### 画面の用語
 
@@ -5534,10 +5534,10 @@ ssh（`git@host:owner/repo.git`、`ssh://git@host:22/owner/repo`）と https を
 1. Claude Code の公式ドキュメントの日本語版に語がある概念は、公式の語に寄せる。英語は公式の英語の語をそのまま使う（例：トランスクリプト、メイン会話、権限モード、ステータスライン）。
 2. アプリ独自の概念の日本語は、ふつうのソフトの語にする（確認する、完了、編集、削除、表示、検索、接続）。やわらかい和語（確かめる、休み、終えた、引き取る、止めている）は使わない。
    地の文の語と文体は用語集 17 章に従う（2026-10-16）。寄せ方は VS Code・macOS の日本語版並みで、開発者向けの語（プロンプト、シークレット、インデックス、デフォルト、ユーザー）はカタカナのまま使い、システムを人のように書かず、硬い漢語の受け身にも寄せない。
-3. セッションとプロジェクトのステータスの札は、日本語でも英語のまま出す（Active、Paused、Done、Archived）。
+3. セッションとプロジェクトのステータスは、日本語でも英語のまま出す（Active、Paused、Done、Archived）。
 4. DB の列名、API の鍵、内部の値、検索の `is:` の語は変えない。変えるのは画面の語だけである。英語の内部値（`busy`、`waiting`、`scanning`、`tmuxPath` など）を画面に出さない。
 5. 日本語と英語は 1 対 1 に対応させる。1 つの概念に 1 つの語を当て、同じ語を別の概念に使わない。
-6. 英語のボタンとラベルは Sentence case にする。公式の語と状態の札は、そのままの表記にする。
+6. 英語のボタンとラベルは Sentence case にする。公式の語とステータスは、そのままの表記にする。
 7. 読み上げの名前（`aria-label`）は、見えている文字をそのまま含める。見える文と読み上げの名前を別の言い方にしない。
 
 文の中の「hangar」は小文字、ワードマークと英語の文の中は「Hangar」、コマンドとプロセスは小文字の `claude`、相手としては Claude と書く。
@@ -5550,13 +5550,13 @@ ssh（`git@host:owner/repo.git`、`ssh://git@host:22/owner/repo`）と https を
 | 軸 | 日本語 | 英語 | 値 |
 | --- | --- | --- | --- |
 | Claude のプロセスの動き | 状態 | State | 作業中（Working）、入力待ち（Needs input）、アイドル（Idle）、起動中（Starting）、終了（Ended） |
-| 利用者が付ける札 | ステータス | Status | Active、Paused、Done、Archived（日本語でも英語のまま） |
+| 利用者が付ける印 | ステータス | Status | Active、Paused、Done、Archived（日本語でも英語のまま） |
 | 要約が見立てた仕事の進み | 進捗 | Progress | 進行中、完了、ブロック中、中止（In progress、Completed、Blocked、Abandoned） |
 
 - 実行中（Running）は、作業中とアイドルと起動中のまとめを指し、入力待ちは含めない。入力待ちはどの画面でも別に数え、まとめて見せるときの区画の名前は「要対応」（Needs attention）である。数え方は shared の `liveFilterOf` 1 つにまとめる。
 - 問いで待っている最中に Done、Archived、Paused にしたセッションは、Claude が止まらず live が `waiting` のまま残る。
   利用者はもう答えないと決めているので、入力待ちには数えず、休み（アイドル）として扱う。
-  利用者の注意を求める数や印（件数、要対応、バッジ、「入力待ち」の札や色、待った時間）は、どれも shared の `quietLive` を通した動きから決める。
+  利用者の注意を求める数や印（件数、要対応、バッジ、「入力待ち」のラベルや色、待った時間）は、どれも shared の `quietLive` を通した動きから決める。
   通す場所は、UI の `store.ts` の `awaitsAnswer`、`liveFilterOfSession`、`shownLive` と、サーバの検索の `liveOf` である。
   `live === 'waiting'` を直に見て入力待ちと数えない。
   動いている事実は変わらないので、実行中の側（休み）には残り、サイドバーの「動いている」には行も残る。
@@ -5569,8 +5569,8 @@ ssh（`git@host:owner/repo.git`、`ssh://git@host:22/owner/repo`）と https を
   状態を手元で Done、Archived、Paused にしたら（`setSessionState`、`confirmSessionState`）、残っていた未読も消す。
   セッション画面は本当の動き（`session.live`）を出す。問いは実際に出ているからである。
 - メイン会話はアイドルで、サブエージェントやバックグラウンドの作業だけが進んでいるときは、「バックグラウンドで作業中」（Working in background）と書く。公式の「バックグラウンドセッション」とは別の概念なので、この意味に使わない。
-- 「状態」は動きにだけ使い、札の意味に使わない。「ステータス」は札にだけ使う。
-- セッション画面の言葉：右の列の上の札は「現在」（Now）の札、その下は「目次」（Outline）、見出しの右端の (i) のポップオーバーは「詳細」、終わったセッションの見出しの下の事実の行は「見出しの下の 1 行」、右の列の上の要約は「要約の札」と呼ぶ。「いま」「情報の行」「現在と目次の境目」は使わない。トランスクリプトの先頭に置いていた「冒頭の 1 枚」は 2026-10-16 にやめた。
+- 「状態」は動きにだけ使い、ステータスの意味に使わない。「ステータス」はその意味にだけ使う。
+- セッション画面の言葉：右の列の上のカードは「現在」（Now）のカード、その下は「目次」（Outline）、見出しの右端の (i) のポップオーバーは「詳細」、終わったセッションの見出しの下の事実の行は「見出しの下の 1 行」、右の列の上の要約は「要約のカード」と呼ぶ。「いま」「情報の行」「現在と目次の境目」は使わない。トランスクリプトの先頭に置いていた「冒頭の 1 枚」は 2026-10-16 にやめた。
 - トランスクリプトの細かい項目まで出す切り替えの語は「詳細表示」（英語は Raw。利用者の決定、2026-10-10）で、「生の記録」は使わない。
 
 #### 決めた語
@@ -5614,7 +5614,7 @@ ssh（`git@host:owner/repo.git`、`ssh://git@host:22/owner/repo`）と https を
 | 新しい PC が参加コードで置く申し込み | 参加リクエスト | Join request | 「〜が届きました」（「受信しました」と書く） |
 | すべての PC を失ったときに戻るためのもの | リカバリーキー（操作は「リカバリーキーを再発行」） | Recovery key | リカバリーキーを表示 |
 | 参加リクエストを知らせる右下の通知カードとデスクトップ通知 | 通知 | Notification | |
-| セッションの行と見出しに付ける文字だけの印（「スマホから」） | ラベル | Label | 札 |
+| セッションの行と見出しに付ける文字だけの印（「スマホから」） | ラベル | Label |  |
 | Worker が見た IP と所在地 | （表示しない） | | 最後の IP、おおよその場所（互換の版 9 で保存も表示もやめた） |
 
 場所はディレクトリ／パスに統一する（2026-10-16、用語集 17 章。それまでのフォルダとディレクトリの使い分けはやめた）。
@@ -5676,7 +5676,7 @@ PC ごとの設定なので、クラウドへは同期しない。
 手で書き換えた `settings.json` の知らない値は、読み込みのときに言語の無い設定と同じ日本語に読み替える（下の「言語の決め方」の 2）。
 切り替えの部品は、設定の「一般」の節の最初の行にある（日本語、English の 2 択。`views/SettingsScreen.tsx`）。
 選んだ時点で保存し、UI はすぐその言語になる（読み直しは要らない）。
-ステータスの札（Active、Paused、Done、Archived）は、どちらの言語でも英語のままである。
+ステータス（Active、Paused、Done、Archived）は、どちらの言語でも英語のままである。
 
 UI は、いまの言語を store の設定の 1 か所から受け取る。
 
@@ -5693,7 +5693,7 @@ UI の日本語の直書きは、試験（`packages/ui/src/hardcoded.test.ts`）
 
 #### 言語の決め方
 
-殻の札と起動画面、サーバ、UI、Windows の CLI の入口（`launch-cli`）は、同じ決め方で同じ値を使う。
+殻のカードと起動画面、サーバ、UI、Windows の CLI の入口（`launch-cli`）は、同じ決め方で同じ値を使う。
 読み口は、Node の側が `packages/server/src/i18n/osLanguage.ts` の `decideLanguage` と `osDisplayLanguage`、殻の側が `bootfail.rs` の `decide_language` と `os_language` で、両方の試験が同じ表（`packages/server/src/i18n/language-cases.json`）を読む。
 
 1. `settings.json` に `language`（`ja` か `en`）があれば、それを使う。
@@ -5717,7 +5717,7 @@ OS の表示言語は、macOS では `defaults read -g AppleLanguages` の先頭
 設定がある人のファイルには殻は触らない（2 の日本語は、サーバが起動のあとに書き戻す）。
 
 殻が自分で出す文も、同じ言語で出す。
-起動の失敗の札と詳細（上の「起動の失敗の札」）、待っている間の文（`boot_state` の `lang`）、設定の同期と連携の書き込みの結果の文（`configapply.rs` と `approve.rs` の `words`。CLI が返す失敗の文は CLI の日本語のまま）、承認の窓の頁の文（`loading/approve.js`。辞書の `approve.*` の写し）、入力待ちの通知の題と本文が空のときの代わりの文（`notify::waiting`）である。
+起動の失敗のカードと詳細（上の「起動の失敗のカード」）、待っている間の文（`boot_state` の `lang`）、設定の同期と連携の書き込みの結果の文（`configapply.rs` と `approve.rs` の `words`。CLI が返す失敗の文は CLI の日本語のまま）、承認の窓の頁の文（`loading/approve.js`。辞書の `approve.*` の写し）、入力待ちの通知の題と本文が空のときの代わりの文（`notify::waiting`）である。
 
 #### サーバでの引き方
 
@@ -5781,8 +5781,8 @@ Claude に渡す指示の段（`launch.injection.body`、`status`、`live`）と
 
 - ログにだけ出る文（`console.error` など）。
 - 同期の層（`sync/`）のうち、画面に出ない文。
-  同期の状態の失敗の理由、知らせの札、降ろせなかった本文の理由、DB の起動の失敗（古すぎる DB、控えが取れない）は、辞書に入れた（領域は `sync` と `db`）。
-  辞書の文を持つ失敗は `MessageError` で、出す側（同期の状態、諦めた項目の記録、起動の失敗の札）がそのときの言語の文にする。
+  同期の状態の失敗の理由、通知カード、降ろせなかった本文の理由、DB の起動の失敗（古すぎる DB、控えが取れない）は、辞書に入れた（領域は `sync` と `db`）。
+  辞書の文を持つ失敗は `MessageError` で、出す側（同期の状態、諦めた項目の記録、起動の失敗のカード）がそのときの言語の文にする。
   出した時点の言語のまま残り、言語を変えても書き直さない。
   「この PC で再開」の写しの失敗（`sync/copy.ts`）も辞書に入れた。`RunError` で投げるので、経路がそのときの言語の文を JSON で返す（400 か 409）。
   残るのは、ログにだけ出る文、メモの控えのファイルの中身、Worker の日本語の前置きと照合する印である。
@@ -5801,11 +5801,11 @@ Claude に渡す指示の段（`launch.injection.body`、`status`、`live`）と
 ヘッダーは、中身の上に浮くガラスである（「見た目と動き」）。
 サイドバーはガラスの板を持たず、項目だけを背景の上に並べる。裏に透かす中身が無い場所では、ガラスは白い板と同じになるからである。
 2 つの項目（ホーム、プロジェクト）の下に「実行中」の節を置き（見出しと件数は出さず、プロジェクトのグループの見出しから始める。読み上げの名前は「実行中のセッション」）、設定は下端に置く。節には、動いているセッション（入力待ち、作業中、休み、起動中）を 1 行ずつ並べる（`views/Sidebar.tsx` の `LiveSection`、並びは `presenters/shell.ts` の `sideLive` と `mediator/sidebar.ts`）。
-セッション画面にいる間、ほかのセッションのどれが待っているかを横目で見て、1 押しで移るための場所である。入力待ちの札を当のセッション画面では出さないと決めたので、その置き場所でもある。
+セッション画面にいる間、ほかのセッションのどれが待っているかを横目で見て、1 押しで移るための場所である。入力待ちの確認を当のセッション画面では出さないと決めたので、その置き場所でもある。
 行は状態の点、名前、入力待ちなら待った時間（「待ち 4 分」）で、いま見ているセッションは白い行にする。
 同じファイルを別のセッションと編集している行は、名前の後ろに琥珀の印だけを置き（語は出さない）、乗せると相手の名前を出す。並びは変えない。行の数に上限は無い。節は設定の上までの高さを使い、入りきらない分は、グループの並び（`.side-live-scroll`）をスクロールさせる。まだ下へ続くあいだは底を薄れさせる。2026-10-24 までは 8 件で切って「ほか N 件」を出していたが、高さを見ない数だったので、下が空いていても切れていた。動いているものが無ければ節ごと出さない。
 行はプロジェクトごとのグループに分ける（2026-10-24 の利用者の決定。行にプロジェクト名を添える案、2 段の行の案と試作で比べて選んだ）。グループの見出しはプロジェクト名だけで（動いている会話の数は出さない。2026-10-29 の利用者の決定）、プロジェクトの無いものは「未分類」にまとめる。
-未読（返答の終わりと `notify_user` の `progress` で積む数）のある行は、名前を太くし、名前の右に小さい丸で数を置く（`views/Sidebar.tsx` の `CountBubble`。ホームの項目の丸 `.nav-count` と同じ色と書体で、16px、字は 10px）。エージェントの札がある行では、丸は札の手前に置く。読み上げは「未読 N 件」である。畳んだ帯では出さない。決まりで未読をオフにすると、`notify_user` は未読の数を増やさないので出ない（すでにある数は残る）。丸は 0 から増えたら横に伸びて出て（`growIn`）、増えたら小さく跳ね（`bumpMark`）、0 に戻ったら畳んで消える（`collapseOut`、`usePresence`）。
+未読（返答の終わりと `notify_user` の `progress` で積む数）のある行は、名前を太くし、名前の右に小さい丸で数を置く（`views/Sidebar.tsx` の `CountBubble`。ホームの項目の丸 `.nav-count` と同じ色と書体で、16px、字は 10px）。エージェントのラベルがある行では、丸はラベルの手前に置く。読み上げは「未読 N 件」である。畳んだ帯では出さない。決まりで未読をオフにすると、`notify_user` は未読の数を増やさないので出ない（すでにある数は残る）。丸は 0 から増えたら横に伸びて出て（`growIn`）、増えたら小さく跳ね（`bumpMark`）、0 に戻ったら畳んで消える（`collapseOut`、`usePresence`）。
 グループの順は別に持たず、覚えた並び（`sidebar.order`）の中でそのプロジェクトの会話が先に出てくる順にし、グループの中は並びの順にする。止まった会話の席も数える。動いている行だけで決めると、グループの先頭の会話を止めたときに、グループが次の行の席まで下がり、ほかのグループと入れ替わるためである。新しく動き始めた行は、自分のグループの末尾に入る。初めてのプロジェクトなら、グループが末尾に増える。
 見出しを押すとグループを畳み、もう一度押すと開く（`sidebar.fold`）。畳んだグループは端末ごとに localStorage（`sidebar.folded`）に残す。開き閉じは `FoldBox` の伸び縮み（`growIn` と `collapseOut`）で、見出しの矢印は `--dur-fast` で回る。畳んだグループに入力待ちがあれば、見出しを待ちの色にして件数の前に点を出し、読み上げにも待ちの数を添える。畳んでも待っていることを見落とさないためである。
 
@@ -5816,10 +5816,10 @@ MCP の `create_session` で起こした会話（`SessionDto.spawnedBy` が起�
 開閉の席は行の頭の丸の席で、ふだんは状態の丸だけを出し、乗せたときと焦点のあるときだけ矢印に入れ替わる。プロジェクトの見出しの矢印と見分けるためである（一覧は止まった行に丸が無いので、行の左の余白に矢印を出す）。畳んだ起動元は、名前の右に子孫ごとの 6px の状態の丸を並べる。キーボードでは → で開き、← で畳む。
 サイドバーの実行中では、子が動いていて起動元が止まっていれば、起動元を薄く（0.45）出して下に子を並べる。薄い起動元は実行中の数に数えない。並べ替えは根の行だけで、子は起動元に付いて動く。
 一覧では、子の状態の区分が起動元と違えば、子は起動元の下と自分の区分の両方に出る。ページ送りは根の行で数え、子は根と同じページに出る。起動元が見つからない子と、輪になった起動元は平らに並べる。
-セッション画面では、子は見出しの上（プロジェクトへのリンクの右）に起動元へのリンクを出し、起動元は見出しの下に子の札（状態の丸と名前）を 1 行で並べる（`views/SpawnedLinks.tsx`）。新しい札は `growIn` で出る。
+セッション画面では、子は見出しの上（プロジェクトへのリンクの右）に起動元へのリンクを出し、起動元は見出しの下に子のチップ（状態の丸と名前）を 1 行で並べる（`views/SpawnedLinks.tsx`）。新しいチップは `growIn` で出る。
 引き継ぎ（`handoff: true`）で起こした会話は記録しないので、入れ子にも印にもならない。
-子が起動元と別のプロジェクトのときは、入れ子にせず、子のプロジェクトの群に独立した行で出す（2026-11-21、`spawnParentOf` が起動元とプロジェクトを比べて null を返す）。`session_spawns` の記録は残し、セッション画面の起動元へのリンクと子の札は、プロジェクトが違っても残す。
-起動元が Done か Archived の間は、子を入れ子にせず独立した行として並べ、起動元をサイドバーに薄く出すこともしない（`spawnParentOf`）。終わった会話の下に、動いている仕事を並べないためである。起動元の状態を戻せば入れ子に戻る。Paused は戻ってくる前提なので入れ子のままにする。セッション画面の起動元へのリンクと子の札は、どの会話から始まったかを失わないよう残す。
+子が起動元と別のプロジェクトのときは、入れ子にせず、子のプロジェクトの群に独立した行で出す（2026-11-21、`spawnParentOf` が起動元とプロジェクトを比べて null を返す）。`session_spawns` の記録は残し、セッション画面の起動元へのリンクと子のチップは、プロジェクトが違っても残す。
+起動元が Done か Archived の間は、子を入れ子にせず独立した行として並べ、起動元をサイドバーに薄く出すこともしない（`spawnParentOf`）。終わった会話の下に、動いている仕事を並べないためである。起動元の状態を戻せば入れ子に戻る。Paused は戻ってくる前提なので入れ子のままにする。セッション画面の起動元へのリンクと子のチップは、どの会話から始まったかを失わないよう残す。
 
 #### 新規ダイアログを開いたときの PC
 
@@ -5831,12 +5831,12 @@ MCP の `create_session` で起こした会話（`SessionDto.spawnedBy` が起�
 - 依頼の文やフォルダを埋めて開いたとき（調査、複製、フォルダから）は、この PC のまま。
 - PC の一覧（`GET /api/peers`）は、手元の DB の同期済みの様子を読むだけなので、つないだ時点で先に読み、開くたびにも読み直す。開いた後に一覧が届いて既定が変われば、PC のメニューに触れていない間だけ選び直す。
 
-#### 起動を止めている札
+#### 起動を止めているチップ
 
-選んだ PC で使えない値を選んだまま起動が止まるとき（相手に無いアカウント・置き場・エージェント、頼めない PC、`strayAway`）は、その札に `data-blocking` を付けて赤い縁と赤い 1 語（「なし」「ディレクトリなし」など）にする（2026-11-29 の試作で利用者が案 B を選んだ）。説明の文は足さず、どの札が原因かを位置で示す。
+選んだ PC で使えない値を選んだまま起動が止まるとき（相手に無いアカウント・置き場・エージェント、頼めない PC、`strayAway`）は、そのチップに `data-blocking` を付けて赤い縁と赤い 1 語（「なし」「ディレクトリなし」など）にする（2026-11-29 の試作で利用者が案 B を選んだ）。説明の文は足さず、どのチップが原因かを位置で示す。
 
-- 起動のボタンは `disabled` にせず `aria-disabled` にする（`useLaunchChoice` の `chipBlocked`）。押すか ⌘↵ を打つと、送らずに原因の札を小さく横に揺らす（`motionKit` の `shakeX`）。
-- 新しいフォルダの作成場所が未選択、フォルダの問い合わせ中、送信中、添付の送信中は、今までどおり `disabled` にする。原因の札が無いためである。
+- 起動のボタンは `disabled` にせず `aria-disabled` にする（`useLaunchChoice` の `chipBlocked`）。押すか ⌘↵ を打つと、送らずに原因のチップを小さく横に揺らす（`motionKit` の `shakeX`）。
+- 新しいフォルダの作成場所が未選択、フォルダの問い合わせ中、送信中、添付の送信中は、今までどおり `disabled` にする。原因のチップが無いためである。
 
 #### 別の PC への起動の記録の終わり方
 
@@ -5850,12 +5850,12 @@ MCP の `create_session` で起こした会話（`SessionDto.spawnedBy` が起�
 #### ほかの PC で動いている会話
 
 どの PC でも run が終わっていない会話（この PC の生きた run がある、または `SessionDto.lock` がある）は、サイドバーの「実行中」に数え、同じプロジェクトの群に始めた順で混ぜる（`store.ts` の `aliveAnywhere`）。
-ほかの PC の行には右端に PC の札（`.pc-pill`）を付ける。
+ほかの PC の行には右端に PC のラベル（`.pc-pill`）を付ける。
 点は、その PC が共有の行に載せた状態（`SessionLockDto.live`、作業中 busy、入力待ち waiting、休み idle）と止まっている理由（`reason`、permission と limit と reset）で出し、この PC の行と同じ関数と見た目を通す（`store.ts` の `remoteLiveOf`、`remoteReasonOf`）。
 入力待ちなら名前を太字にし、「待ち N 分」を `liveAt`（その PC が入力待ちになった時刻）から数える。許可待ちは許可待ちの語と印を付ける。使用制限は、リセットの時刻がこの PC に届かないので印だけで時刻は出さない。
 状態が未知（`live` が null、古いサーバ）の行と、`stale` の行は、灰の点（idle）のままで、待ちの時間も出さない。
 Home の要対応と、ホームの項目の入力待ちの数、プロジェクトの数、一覧の絞り込みは、ほかの PC の入力待ちも数える（`awaitsAnswerAnywhere`）。OS の通知、Dock のバッジ、スマホの通知、未読の数は、動いている PC が出すので増やさない（`waitingSessionIds` はこの PC の入力待ちのまま）。
-ロックが `stale` の行は残し、点を輪にして名前と札を薄くする。ロックが消えれば行も消える。
+ロックが `stale` の行は残し、点を輪にして名前とラベルを薄くする。ロックが消えれば行も消える。
 ロックの run の始まりより後に Done か Archived を付けた会話は、向こうの PC が止めて（自動の停止は休みが 10 秒続いてから）ロックが消えるのを待たずに外す（`db/queries.ts` の `remoteParked` が `SessionDto.parked` を真にする）。手元の会話と同じく、区切りを付けたら実行中から外すためである。動きは届いたもの（`lock.live`）で見て、作業中と入力待ちは手元と同じく外さない。まだ届いていなければ休みとみなす。ロックは残すので、セッション画面の「<PC 名> で実行中」は止まるまで出る。自動の停止を切っている間は外さない。
 設定 `sidebarOtherPcs`（既定は入り、設定の一般に置く）が切なら、ロックで足した行だけをサイドバーから外す。この PC の親の下に出る別の PC の子と、ほかの画面の数は変えない。
 Home の実行中、プロジェクトの数、パレット、一覧の絞り込み、ペインのピッカーも同じ数え方に従う。停止・再開・削除の可否、更新前の注意、中断の数は、この PC の run だけで決める（`runningSessionIds`）。
@@ -5891,17 +5891,17 @@ Home でも同じ行を同じ並びで出す。帯の「要対応」「実行中
 メインはヘッダーの下をくぐって流れ、ヘッダーの高さと隙間の分だけ上に余白を取ってから始まる。
 `.app` では標準のタイトルバーを消し、信号の 3 点をヘッダーの左端に乗せ、ヘッダーの空いた所を掴んで窓を動かし、そこをダブルクリックすると窓が拡大する。
 そのために、UI の出どころ（`http://127.0.0.1:4177`）に窓を動かす権限（`core:window:allow-start-dragging`）とダブルクリックで拡大する権限（`core:window:allow-internal-toggle-maximize`）の 2 つだけ与え（`capabilities/remote-drag.json`）、殻は頁に `data-shell="desktop"` の印を付けて、ヘッダーのロゴはその印があるときだけ信号の 3 点の右から始まる。
-印は読み込み画面にも付け、失敗の札のロゴも同じく信号の 3 点の右から始める。
+印は読み込み画面にも付け、失敗のカードのロゴも同じく信号の 3 点の右から始める。
 Windows の窓は標準の枠（タイトルバーと最小化、最大化、閉じるのボタン）にする。
 `titleBarStyle`、`hiddenTitle`、`trafficLightPosition` は macOS の装飾なので、`tauri.windows.conf.json` が窓の定義を、それらを外して `decorations: true` にしたもので置き換える（配列は丸ごと置き換わるので、窓の名前と大きさは `tauri.conf.json` の写しで、一致は試験で縛る）。
-殻は Windows では `data-shell` の印を付けないので、ヘッダーのロゴと失敗の札のロゴは既定の余白（16px）から始まる。
+殻は Windows では `data-shell` の印を付けないので、ヘッダーのロゴと失敗のカードのロゴは既定の余白（16px）から始まる。
 入力待ちを窓の外へ知らせるために、同じ出どころには通知を出す権限（`allow-notify-waiting`）、もう待っていない通知を外す権限（`allow-notify-prune`）、通知の許可を求める権限（`allow-notify-request`）、通知の許可の状態を読む権限（`allow-notify-status`）、Dock のバッジに数を出す権限（`core:window:allow-set-badge-count`）の 5 つだけを別に与える（`capabilities/remote-notify.json`）。
 前の 4 つは殻が自分で持つコマンドで、`build.rs` の AppManifest に並べたものだけが権限になる。
 殻の命令は 7 つだけ持つ（`src-tauri/build.rs` の一覧と `lib.rs` の `#[tauri::command]`）。
 入力待ちの知らせの 5 つ（`notify_waiting`、`notify_prune`、`notify_feed`、`notify_request`、`notify_status`）は上に書いたとおりで、フォルダ選択の `pick_folder` は新しいプロジェクトのために頁へ許し、残りの 3 つは障害のときの操作である。
 殻は命令を `invoke_handler` の 1 か所でまとめて登録する。
 2 度呼ぶと後のものだけが残り、先に並べた命令が呼べなくなるからである。
-UI の出どころには、設定の同期の適用の `apply_config_sync` と世代へ戻す `restore_config_sync` と履歴から戻す `restore_config_history` だけを別に与え（`capabilities/remote-config-apply.json`。どちらも殻が承認の窓で見せてから CLI を走らせる。「設定の同期の作り直し」の節）、連携の書き込みの `setup_integration` だけを別に与え（`capabilities/remote-setup.json`）、フォルダ選択の `pick_folder` だけを別に与え（`allow-pick-folder`、`capabilities/remote-pick-folder.json`）、ログを開く `open_log` とアプリを再起動する `restart_app` だけを与え（`capabilities/remote-shell.json`）、起動画面（殻の中の頁）には、起動の様子を引き取る `boot_state`、札を描いた知らせの `boot_card_shown`（殻はこれを受けてから 1 度だけ更新を確かめる）、試験のための書き出しの `boot_probe`（殻が `HANGAR_BOOT_PROBE` を持って起きたときだけ書く）、起動をやり直す `retry_boot`、`open_log`、札の中の更新の `update_status`、`update_check`、`update_download`、`update_install` だけを与える（`capabilities/boot-screen.json`）。
+UI の出どころには、設定の同期の適用の `apply_config_sync` と世代へ戻す `restore_config_sync` と履歴から戻す `restore_config_history` だけを別に与え（`capabilities/remote-config-apply.json`。どちらも殻が承認の窓で見せてから CLI を走らせる。「設定の同期の作り直し」の節）、連携の書き込みの `setup_integration` だけを別に与え（`capabilities/remote-setup.json`）、フォルダ選択の `pick_folder` だけを別に与え（`allow-pick-folder`、`capabilities/remote-pick-folder.json`）、ログを開く `open_log` とアプリを再起動する `restart_app` だけを与え（`capabilities/remote-shell.json`）、起動画面（殻の中の頁）には、起動の様子を引き取る `boot_state`、カードを描いた知らせの `boot_card_shown`（殻はこれを受けてから 1 度だけ更新を確かめる）、試験のための書き出しの `boot_probe`（殻が `HANGAR_BOOT_PROBE` を持って起きたときだけ書く）、起動をやり直す `retry_boot`、`open_log`、カードの中の更新の `update_status`、`update_check`、`update_download`、`update_install` だけを与える（`capabilities/boot-screen.json`）。
 `open_log` は決まったファイル `~/.agent-hangar/desktop.log`（無ければ空で作る）を `open`（Windows は `rundll32.exe url.dll,FileProtocolHandler`、サーバが URL を開く形と同じ）に渡すだけで、呼び手からパスは受け取らない。
 `desktop.log` には殻の行（`<ミリ秒> [desktop] …`）とサーバの標準出力と標準エラーが入る。
 サーバは子の起動のときに追記で開いたファイルへ書く。
@@ -5934,7 +5934,7 @@ runtime は URL の変化ごとに、この 2 つを `hash.changed` に添えて
 ホバーの title には、statusline の `resets_at` から枠が戻る時刻を「5 時間枠の使用率 28%、18:00 に戻ります」の形で添える（今日でなければ月と日も添える）。
 最終更新があれば、それも title に添える。
 2 つの枠のどちらも一度も届いていない間は、空の棒を並べず「使用率 未取得」の 1 語にまとめ、押すと Settings へ行く。
-週だけが届いた（5 時間の枠が無い）アカウントでは、5 時間のゲージを出さない。値が届いて枠が消えたときは、横に畳んで外す（`collapseOut`）。5 時間の枠の使用制限で止まっている会話がある間だけは出す。アカウントの札と Codex の札も、5 時間の行を畳んで外す。
+週だけが届いた（5 時間の枠が無い）アカウントでは、5 時間のゲージを出さない。値が届いて枠が消えたときは、横に畳んで外す（`collapseOut`）。5 時間の枠の使用制限で止まっている会話がある間だけは出す。アカウントのカードと Codex のカードも、5 時間の行を畳んで外す。
 窓が狭いときは、右の列の部品を優先度の低いものから順に畳む。
 決め打ちの幅では畳まない。
 同期の文と件数は長さが変わるので、決め打ちの幅ではそれに追いつかず、同期の一行がゲージに重なって描かれたからである。
@@ -6027,25 +6027,25 @@ opencode と Codex の会話には Claude のアカウントが無く、会話�
 一覧から選んだときも、会話の付け替え（`account.switchSession`）ではなく、いまのアカウントの切り替え（`account.choose`）にする。
 計器の枠は、開いている会話のエージェントのものに切り替える（U1）。
 `AccountsDto.agents.codex`（Codex の枠）が届いているときだけ切り替え、Codex の会話では Codex の 5 時間・週を、それ以外の画面では Claude の枠を出す。
-どちらの枠かは、顔の頭のエージェントの印で示す。計器の先頭に「Claude」「Codex」の札は置かない（2026-11-19 にやめた。名前を畳んだ狭い窓で札だけが残り、アカウント名の代わりに「Claude」と出ていたため）。
+どちらの枠かは、顔の頭のエージェントの印で示す。計器の先頭に「Claude」「Codex」のラベルは置かない（2026-11-19 にやめた。名前を畳んだ狭い窓でラベルだけが残り、アカウント名の代わりに「Claude」と出ていたため）。
 Codex の枠が無いとき（値が未着、設定で切）は、Codex の会話でも Claude の枠のままにする。
 Codex の枠の更新時刻、戻る時刻は Codex の値から作り、使用制限で止まった会話の時刻（Claude の枠のもの）は付けない。
 エージェントが替わったときだけ、計器を `fadeIn` で入れ替える（最初の描画では動かさない）。
 押して開く面には、開いている会話によらず、Claude のアカウントと Codex の枠を両方並べる（2026-10-27 の利用者の決定、試作 usage-pop-proto の B）。
 顔はいまのエージェントの枠だけなので、面で見られないと、ほかの枠を見るのにその会話を開かなければならないためである。
 Codex の枠が届いているときだけ、面を「Claude Code」と「Codex」の見出しで節に分け、Claude Code の見出しの右に、Claude のアカウントが 2 つ以上のときだけ「クリックで切り替え」と添える。
-Claude の札の右上には一言（「現在のアカウント」「このセッションのアカウント」「切り替える」）を置かない（2026-10-27 の利用者の決定）。いまの札は青い輪と地で分かり、切り替えられることは見出しで言えるので、札ごとに言うと繰り返しになるためである。
-Codex のアカウントが届いている（`AccountsDto.codex`、`codexEnabled` が入のとき）ときは、Codex の札も Claude の札と同じ押せる札（`menuitemradio`）にする（2026-10-28、計画 D8。以前の「Codex の札は押せない」はやめた）。
+Claude のカードの右上には一言（「現在のアカウント」「このセッションのアカウント」「切り替える」）を置かない（2026-10-27 の利用者の決定）。いまのカードは青い輪と地で分かり、切り替えられることは見出しで言えるので、カードごとに言うと繰り返しになるためである。
+Codex のアカウントが届いている（`AccountsDto.codex`、`codexEnabled` が入のとき）ときは、Codex のカードも Claude のカードと同じ押せるカード（`menuitemradio`）にする（2026-10-28、計画 D8。以前の「Codex のカードは押せない」はやめた）。
 ホームと Claude の会話の画面で押すと、いまの Codex アカウントを替える（`account.choose` に `agent: 'codex'`）。Claude のいまのアカウントには触らない（D1。いまのアカウントはエージェントごとに 1 つ）。
-Codex の会話の画面では、顔にその会話の Codex アカウントを出し、別の札を押すと確認（`account.switchSession` に `agent: 'codex'`）を挟む。確認のあと、その会話を止めて選んだアカウントで再開し、いまの Codex アカウントも変わる（Claude と同じ）。
-札の中身は Claude の札と同じ格子（名前、プラン、メール、5 時間と週の行）で、使用量はそのアカウントのもの（「Codex のアカウント」の使用量の振り分け）。
+Codex の会話の画面では、顔にその会話の Codex アカウントを出し、別のカードを押すと確認（`account.switchSession` に `agent: 'codex'`）を挟む。確認のあと、その会話を止めて選んだアカウントで再開し、いまの Codex アカウントも変わる（Claude と同じ）。
+カードの中身は Claude のカードと同じ格子（名前、プラン、メール、5 時間と週の行）で、使用量はそのアカウントのもの（「Codex のアカウント」の使用量の振り分け）。
 節の見出しの右に「＋」を置き（読み上げ名は「Claude Code のアカウントを追加」「Codex のアカウントを追加」）、押すとそのエージェントの追加ダイアログを開く。下の段は「アカウントの設定」だけにする（Codex のアカウントが届いていないときは、従来どおり左に「アカウントを追加」）。
-ログインの途中（初めてのログインで承認を待つ）の札は押せる札にせず、枠にして「確認コードでログイン」と「キャンセル」を置く。確認コードを選ぶと、札に「{url} を開き、コード {code} を入力してください」と出す。
-別のアカウントのログインを始めたために取り消された札には、「別のアカウントのログインを開始したため、取り消しました」と添える。
-Codex のアカウントが無く、枠（`AccountsDto.agents.codex`）だけが届いている古いサーバのときは、今までどおり押せない札（名前は「ChatGPT」、Codex の会話を開いているときだけ右上に「このセッション」）で枠だけを出す。
+ログインの途中（初めてのログインで承認を待つ）のカードは押せるカードにせず、枠にして「確認コードでログイン」と「キャンセル」を置く。確認コードを選ぶと、カードに「{url} を開き、コード {code} を入力してください」と出す。
+別のアカウントのログインを始めたために取り消されたカードには、「別のアカウントのログインを開始したため、取り消しました」と添える。
+Codex のアカウントが無く、枠（`AccountsDto.agents.codex`）だけが届いている古いサーバのときは、今までどおり押せないカード（名前は「ChatGPT」、Codex の会話を開いているときだけ右上に「このセッション」）で枠だけを出す。
 Codex が切（`codexEnabled`）のときは、Codex のアカウントは DTO にも画面にも出さない。
-Codex の枠が無いときは見出しを出さず、面は Claude の札だけの今の形のままにする。
-面を開くたびに一度だけ、節の見出しと札を上から順に `staggerIn` で浮かせる。
+Codex の枠が無いときは見出しを出さず、面は Claude のカードだけの今の形のままにする。
+面を開くたびに一度だけ、節の見出しとカードを上から順に `staggerIn` で浮かせる。
 スマホには出さない。
 窓が狭いときも名前は畳まず（畳む段に載せない）、末尾を「…」で縮める。どのアカウントの値かを名前で読めるようにするためである（2026-11-19）。
 
@@ -6056,21 +6056,21 @@ Codex には標準のアカウント切り替えが無いが、`CODEX_HOME` を�
 
 - 一覧は PC ごとの `<home>/codex-accounts.json` に持ち、同期しない（Claude の `accounts.json` と同じ扱い）。`AccountStore` にファイル名、最初の置き場、候補の接頭辞を渡して、Claude と同じ実装を使う。
 - 最初のアカウントは `~/.codex` で、`CODEX_HOME` を渡さない。2 つ目以降は `~/.codex-<名前>` で、起こす app-server と TUI の env に `CODEX_HOME=<その置き場>` を足す。
-- 共有（リンク）は `config.toml`、`AGENTS.md`、`skills`、`prompts`、`rules`、`plugins`、`sessions`、`archived_sessions`、`session_index.jsonl`、`history.jsonl`。分けるのは `auth.json`、sqlite 類、`logs`、キャッシュ、`tmp`、`installation_id`、`version.json` である（`CODEX_ACCOUNT_LINK_GROUPS` は設定と指示、スキルとプロンプト、会話の履歴の 3 組）。`sessions` などをリンクしないと 2 つ目の置き場から `~/.codex` の会話が再開できず（`no rollout found`）、`config.toml` をリンクしないと既定のモデルが変わるので、リンクに含める。リンクの場所に実ファイルがあれば触らずに挙げる。Windows では、ディレクトリはジャンクションで張る。開発者モードが切でファイルのシンボリックリンクが張れないときは、そのファイルを共有せずにそのアカウントだけのものとして起動し、札で開発者モードを案内する（Claude と同じ）。起動を断るのは、リンクの場所に別のものがあるとき（conflicts）だけである。
+- 共有（リンク）は `config.toml`、`AGENTS.md`、`skills`、`prompts`、`rules`、`plugins`、`sessions`、`archived_sessions`、`session_index.jsonl`、`history.jsonl`。分けるのは `auth.json`、sqlite 類、`logs`、キャッシュ、`tmp`、`installation_id`、`version.json` である（`CODEX_ACCOUNT_LINK_GROUPS` は設定と指示、スキルとプロンプト、会話の履歴の 3 組）。`sessions` などをリンクしないと 2 つ目の置き場から `~/.codex` の会話が再開できず（`no rollout found`）、`config.toml` をリンクしないと既定のモデルが変わるので、リンクに含める。リンクの場所に実ファイルがあれば触らずに挙げる。Windows では、ディレクトリはジャンクションで張る。開発者モードが切でファイルのシンボリックリンクが張れないときは、そのファイルを共有せずにそのアカウントだけのものとして起動し、通知カードで開発者モードを案内する（Claude と同じ）。起動を断るのは、リンクの場所に別のものがあるとき（conflicts）だけである。
 - リンクを張るのは Claude と共通の `platform/links.ts` の `linkEntries` である。Windows では、開発者モードが切で管理者でないと、シンボリックリンクを作れない（EPERM）。そこでディレクトリは管理者なしで張れるジャンクションにし、ファイルはシンボリックリンク（`file`）を試す。ジャンクションの readlink が返す `\\?\` の頭は外してから先を比べる。
-- 1 つの項目が張れなくても投げずに残りを張り続け、張れなかった項目を `unlinked` に挙げる。札には生の例外の文でなく `account.links.unlinked` の文を出す（別のものが置かれている `conflicts` があれば、そちらを先に出す）。
+- 1 つの項目が張れなくても投げずに残りを張り続け、張れなかった項目を `unlinked` に挙げる。通知カードには生の例外の文でなく `account.links.unlinked` の文を出す（別のものが置かれている `conflicts` があれば、そちらを先に出す）。
 - 会話の本文の置き場は、リンクのおかげで `~/.codex` に集まる。索引と同期は `~/.codex` だけを見たままにする。
-- ログインは app-server 経由（`provider/codex/account.ts`）。短命の app-server をその置き場で起こし、`account/login/start` を呼ぶ。ブラウザで開く方法を既定にし、確認コード（`chatgptDeviceCode`）も選べる。ブラウザのログイン（ポート 1455）は同時に 1 つしかできないので、ログインは hangar 全体で 1 本の列に並べ、新しく始めたら前のものは取り消して札にそう出す。メールとプランは `account/read` で読み、hangar はログイン情報（トークン）を読まない。
+- ログインは app-server 経由（`provider/codex/account.ts`）。短命の app-server をその置き場で起こし、`account/login/start` を呼ぶ。ブラウザで開く方法を既定にし、確認コード（`chatgptDeviceCode`）も選べる。ブラウザのログイン（ポート 1455）は同時に 1 つしかできないので、ログインは hangar 全体で 1 本の列に並べ、新しく始めたら前のものは取り消してカードにそう出す。メールとプランは `account/read` で読み、hangar はログイン情報（トークン）を読まない。
 - TUI の `--remote` は、ログインに app-server 側の置き場を使うので、TUI 側の置き場は問わない。
 - Codex の会話の再開は、最後に動かしたアカウントで起こす（`launch_params.account`）。付け替えは、止めて選んだアカウントで再開し、いまの Codex アカウントも変える。
 - 使用量の振り分け：hangar が起こした会話の `account/rateLimits/updated` は、その app-server のアカウントに付ける（`AgentUsageTracker` がアカウントの鍵を持つ）。hangar の外で動いた会話の rollout の `rate_limits` は、rollout の `session_meta` の `creator_account_id` が一致するアカウント（`account/read` の `chatgptAccountId` と同じ値）に付け、一致しなければ捨てる。
 - DTO は `AccountsDto.codex`（`{ currentId, accounts, sessions }`）で、`AccountsDto.agents.codex` には、いまの Codex アカウントの枠を古い画面のために残す。HTTP は `/api/codex/accounts` 系で、会話の付け替えは `POST /api/sessions/:id/switch-account` が Codex の会話にも対応する。
-- 新規ダイアログのアカウントの札は、Codex を選んだときも 2 件以上のときだけ出す。ログイン前と承認待ちの行は選べない。
+- 新規ダイアログのアカウントのチップは、Codex を選んだときも 2 件以上のときだけ出す。ログイン前と承認待ちの行は選べない。
 - スマホには出さない。
 
 アカウントが 1 件のときも、ヘッダは 2 件以上のときと同じ顔（エージェントの印、名前、計器、▾）にし、押すと同じ一覧が開く（2026-10-16 の利用者の決定、試作 account-ime の 1A）。
 計器だけを出していると、戻る時刻はホバーしないと読めず、2 つ目のアカウントを足せることにも気付けないためである。
-新規セッションのダイアログに段を足さず、セッション画面に札を出さないのは、今までどおり 2 件以上のときだけである。
+新規セッションのダイアログに段を足さず、セッション画面にチップを出さないのは、今までどおり 2 件以上のときだけである。
 アカウントの節は設定にもあり、1 件でも追加の入口として出す。
 サーバは最初のアカウントを必ず返すので、一覧が 0 件なのは、まだ届いていない間だけである。
 その間だけは、ヘッダに計器（値が無ければ設定への 1 語）だけを出す。
@@ -6078,17 +6078,17 @@ Codex には標準のアカウント切り替えが無いが、`CODEX_HOME` を�
 アカウントが 1 件のときも、計器はそのアカウント（最初のアカウント）の値から作る。
 使用率は `accounts.update` だけで配り、最初のアカウントの値だけを運ぶ別の知らせは持たない（段 1 で `usage.update` を消した）。
 
-ヘッダの名前を押すと、アカウントごとに 1 枚の札を並べた一覧が開く。
-札は名前、プラン、メールアドレス、5 時間と週の使用量、戻る時刻を持つ。
+ヘッダの名前を押すと、アカウントごとに 1 枚のカードを並べた一覧が開く。
+カードは名前、プラン、メールアドレス、5 時間と週の使用量、戻る時刻を持つ。
 下の段は、左に「＋ アカウントを追加」、右に「アカウントの設定」を置く（1 件でも 2 件以上でも同じ）。
 追加は、設定の画面と同じ「アカウントを足す」のダイアログを直接開く（`account.add.open`）。
 使用量の行は「ラベル、棒、%、戻る時刻」の 4 列で、2 本の行は同じ列にそろえる。
 戻る時刻の文は今日なら時刻だけ、そうでなければ月と日も添えるので長さが変わり、列は文の幅で取って、縮むのは棒だけにする（棒は 48px を下限に持つ）。
-文を決め打ちの幅の列に入れると、日付つきの文が札の枠を越える。
-未ログインの札と、初めてのログインの途中の札は選べない。
-切り替えても動かないアカウントを選ばせないためで、右上の「切り替える」を空にし、理由は札の中身が言う。
+文を決め打ちの幅の列に入れると、日付つきの文がカードの枠を越える。
+未ログインのカードと、初めてのログインの途中のカードは選べない。
+切り替えても動かないアカウントを選ばせないためで、右上の「切り替える」を空にし、理由はカードの中身が言う。
 ログイン済みのアカウントをログインし直している途中は、いまのログインがまだ生きているので選べ、メールアドレスを出したまま承認を促す一言を添える。
-未読の札（認証の状態をまだ読んでいないもの）は選べる。
+未読のカード（認証の状態をまだ読んでいないもの）は選べる。
 開くたびに一覧を取り直し、認証の状態はこのときにまだ読んでいないものだけを読む。
 サーバの起動時には読まない。
 
@@ -6098,13 +6098,13 @@ Claude をいったん止めて再開するので、確認は止める旨を言�
 止めて再開するだけなので、確認は危険の赤にはせず、外のターミナルの引き取りの確認と同じ強さにする。
 止める前に、再開できるかを確かめる（`runs/accounts.ts` の `switchAccount`）。確かめる作業フォルダは、共有の行の cwd ではなく、再開に使うもの（ほかの PC のパスをこの PC へ読み替えた後）である。ほかの PC から来た会話を読み替えた場所で動かしているときに、「フォルダが無い」で断らないためである。ほかの PC のクイックセッションのフォルダがまだ無ければ、確かめでは作らず、再開が作る。
 
-新規セッションのダイアログは、札の列のプロジェクトの次に「アカウント」の札を置く（2 件以上あるときだけ）。
-札は色の点と名前を見せ、押すと開く一覧に、色の点つきでアカウントを並べる。
-選んでいる札の初期値はいまのアカウントで、そのセッションだけ別のアカウントにでき、ダイアログで選んでも、いまのアカウントは変えない。
+新規セッションのダイアログは、チップの列のプロジェクトの次に「アカウント」のチップを置く（2 件以上あるときだけ）。
+チップは色の点と名前を見せ、押すと開く一覧に、色の点つきでアカウントを並べる。
+選んでいるチップの初期値はいまのアカウントで、そのセッションだけ別のアカウントにでき、ダイアログで選んでも、いまのアカウントは変えない。
 ダイアログは選んだアカウントを必ず起動の params に載せる。
 いまのアカウントが変わったあとに、ダイアログが別のアカウントで起こしてしまうことを避けるためである。
-未ログインと初めてのログインの途中の行は選べず、理由（「未ログイン」「ブラウザで承認してください…」）を行に書く（ログインし直しの途中は選べる）。選んでいた札が選べなくなったときは、初めの選び方（いまのアカウント、選べなければ最初の選べる札）へ戻す。
-使用量の計器と注記は、ヘッダの一覧とアカウントの設定に任せ、この札には出さない。
+未ログインと初めてのログインの途中の行は選べず、理由（「未ログイン」「ブラウザで承認してください…」）を行に書く（ログインし直しの途中は選べる）。選んでいたチップが選べなくなったときは、初めの選び方（いまのアカウント、選べなければ最初の選べるチップ）へ戻す。
+使用量の計器と注記は、ヘッダの一覧とアカウントの設定に任せ、このチップには出さない。
 
 セッションの一覧（ホームとプロジェクト詳細の行）には、アカウントの印を出さない。
 絞り込みの `account:名前` も持たない。
@@ -6154,20 +6154,20 @@ POST は `{ entries: [{ name, keep: 'mine' | 'shared' }] }` を受け、直し�
 
 画面の入口は 3 つで、どれも `linkRepair.open`（エージェントとアカウントの id）を出す。
 再開とフォークの起動の失敗のトースト（`launch.failed` が `linkConflict` を運ぶ）、新しいセッションのダイアログの失敗の行、設定のアカウントの行（`linkConflicts` が空でないとき。Claude と Codex の両方）に「修復…」を置く。
-ダイアログ（`views/LinkRepairDialog.tsx`、`presenters/linkRepair.ts`、`mediator/linkRepair.ts`）は、設定の同期の競合のダイアログと同じ形で、ファイルごとの札に 2 つの更新時刻、共有設定からこのアカウントへの行の差分、2 択のボタンを置く。
+ダイアログ（`views/LinkRepairDialog.tsx`、`presenters/linkRepair.ts`、`mediator/linkRepair.ts`）は、設定の同期の競合のダイアログと同じ形で、ファイルごとのカードに 2 つの更新時刻、共有設定からこのアカウントへの行の差分、2 択のボタンを置く。
 本文が読めない側（256KB 超かバイナリ）があれば、差分の代わりに理由を言う。
-全部の札で選ぶまで「修復」は押せず、直している間は閉じない。
+全部のカードで選ぶまで「修復」は押せず、直している間は閉じない。
 断られた理由と読めなかった理由はダイアログの中に出す。
 直せたら閉じて、右下に知らせを出す。新しいセッションのダイアログから開いたときは、閉じるか直せたらそこへ戻る（直せたときは失敗の行を消す）。
 足の左に「エージェントで調査…」を置く（次の節）。修復が効かないときの次の手である。
 
 #### エージェントで調査
 
-エラーの札から、エラーの事情を入れた新しいセッションのダイアログを開く（`investigate.open`、`InvestigateContext`）。すぐには起動しない。
+エラーのカードから、エラーの事情を入れた新しいセッションのダイアログを開く（`investigate.open`、`InvestigateContext`）。すぐには起動しない。
 利用者の環境（設定、リンク、CLI など）を診断して直させ、原因が hangar 側にありそうなら `draft_issue_report` で報告の下書きまで作らせる（送るのは承認の後）。
 
 置く場所は、起動・再開・フォーク・アカウントの切り替えの失敗（トーストと新しいセッションのダイアログの失敗の行）、設定のアカウントの注意の行、同期のエラー（注意の行と、設定の取得できなかったトランスクリプト）、設定の外の状態に由来するエラーの行（クラウドの参加・PC の追加と外し・離脱・スマホ、要約の接続の確認、エディタの起動の確認、opencode の接続先、アカウントの追加）である。保存の印のエラーには置かない。
-「修復…」が出るエラーでは札に「修復…」だけを出し、調査は修復のダイアログの足の左に置く。
+「修復…」が出るエラーではカードに「修復…」だけを出し、調査は修復のダイアログの足の左に置く。
 エラーでない注意のうち、その場で直す口の無いものにも置く（2026-10-29）。互換のずれ（注意の行と、設定の互換の節の見出しの右）、空き不足で取得を止めた注意の行、opencode の版が古い・読めない・見つからない、Codex が見つからない（設定の各節の見出しの右）、クラウドの古い形式（帯の題の行の右）である。
 op は `compat`、`disk`、`agentVersion`、`cloudLegacy`（`InvestigateNoticeOp`、`isNoticeOp`）で、依頼の文と title は注意の言い方にし、引用は操作とエラーの行の代わりに「注意：」の行で始め、中立の色にする。
 psmux が古い件には置かない（上げるとこの会話も止まる）。tmux と claude が無い件（会話を起こせない）、通知の拒否と Codex の未ログイン（エージェントが触れない）、その場で直すボタンのある注意、待つだけの注意にも置かない。
@@ -6185,7 +6185,7 @@ psmux が古い件には置かない（上げるとこの会話も止まる）�
 ### Home
 
 上から順に、40px の帯、一覧の見出し、状態のタブ、検索の欄と絞り込みのボタン、平らな一覧を 1 列に置く（試作は `docs/superpowers/specs/2026-10-09-home/options.html` の B）。
-一覧が主役で、入力待ちや実行中などの札は帯に畳む。
+一覧が主役で、入力待ちや実行中などのカードは帯に畳む。
 セッションの一覧の画面は 2026-10-09 に無くなり、その中身はこの下半分へ移った（`views/HomeScreen.tsx`、`views/HomeBand.tsx`、`views/SessionList.tsx`、`presenters/home.ts`、`presenters/sessions.ts`）。
 `#/sessions` と `#/sessions?q=` は、殻のディープリンクと利用者の履歴に残っているので、ホームを開く別名として読み続ける（`parseRoute` は `{ name: 'home', q }` を返し、`formatRoute` は `#/` と `#/?q=` を書く）。
 始める前の確認は、直すものがある間、帯の最後の群（錠剤と引き出し）になる（`presentReadiness`、試作は `docs/superpowers/specs/2026-10-09-small-screens/options.html` の始める前の確認の B）。
@@ -6203,13 +6203,13 @@ tmux、claude、node の版は子プロセスで読むが、同じファイル�
 英語では「Ready 4 / 8」「You need claude to start」「You need tmux and claude to start」である。
 分母は任意の行も含めて数える（`compat`、`git`、`editor` の無い古いサーバの答えでは、その行が無く 5 になる）。
 行は、tmux、claude、プロジェクト、git、MCP サーバー、ステータスライン、エディタ、Claude Code との互換性の 8 つである（git とエディタは 0.5.0 で足した。利用者の要望「セットアップに git も組み込んでね」）。
-プロジェクトの行は、2026-10-13 に「プロジェクトの親フォルダ」の行から変えた。この PC に場所の分かっているプロジェクトが 1 件以上で済み、0 件は注意（!、任意の札は付けない）である。
+プロジェクトの行は、2026-10-13 に「プロジェクトの親フォルダ」の行から変えた。この PC に場所の分かっているプロジェクトが 1 件以上で済み、0 件は注意（!、任意のラベルは付けない）である。
 0 件のときは「Claude Code と会話したフォルダが N 件見つかりました。プロジェクトにするものを選んでください」と主ボタン「選ぶ…」で候補のダイアログを開き、候補が無ければ「新しいプロジェクト…」にする。
 件数は準備の確かめの `projects`（`resolved` と `candidates`。候補はプロジェクトが 0 件のときだけ数える）で、`resolved` は画面が持っているプロジェクトの数で置き換える（`liveReadiness`。登録した直後に行を消すため）。
 `projects` を返さない古いサーバの答えでは、今までの作成場所の行で見る。
 判定は設定画面の欄の下の検証と同じもの（`toolLine`、`workspaceLine`、`compatState`）を使う。
 引き出しには、直すものだけを 1 行（36px）ずつ出す。
-必須の行を先に、任意の行（git、MCP、ステータスライン、エディタ）を後ろに並べ、任意の行には「任意」の札を付ける。
+必須の行を先に、任意の行（git、MCP、ステータスライン、エディタ）を後ろに並べ、任意の行には「任意」のラベルを付ける。
 git とエディタは無くても始められる（git の表示が出ない、「<名前> で開く」が開けないだけ）ので任意にする。エディタは「アプリだけ」でも開けるので、見つからないときだけ直すものにする。
 行は、状態の印（✗ と !。読み上げの名前にも状態を入れる）、名前、説明、薄い命令、右端のボタン 1 つである。
 ボタンは、tmux が見つからないとき、git が見つからないとき（macOS は `xcode-select --install`、Windows は `winget install --id Git.Git -e`。入れ方の無い Linux は設定の環境の節を開く）、MCP とステータスラインでは「コマンドをコピー」、そのほかでは「設定を開く」である。
@@ -6242,9 +6242,9 @@ attach は Claude のバックグラウンドのサービスにつなぐが、�
 その畳んだ行のさらに後ろ、引き出しの最後に「仕上げ：Claude Code に環境を見てもらう」の 1 行を置く（セットアップのすゝめ、試作の案 C）。
 淡い本文は「会話のフォルダの登録と連携を、診断から提案します」である。
 tmux（Windows は psmux）と claude があれば、右端は従のボタン「エージェントで診断…」で、押すとすゝめのダイアログを開く（`setupGuide.launch`、仕組みは「セットアップのすゝめ」の節）。
-無ければ「プロンプトをコピー」で、設定の連携の札と同じ一言を写し、写せたら「コピーしました」にする（`BandGroup.tail`、`BandAction.copyFeedback`）。
+無ければ「プロンプトをコピー」で、設定の連携のカードと同じ一言を写し、写せたら「コピーしました」にする（`BandGroup.tail`、`BandAction.copyFeedback`）。
 直すものではないので、錠剤の件数にも「準備完了 N / M」の分母にも数えない。
-群が出る・消える規則は変えない。この行のために群を出し続けることはせず、必須が済んで群が消えれば一緒に消える。そのあとの入口は設定の連携の札である。
+群が出る・消える規則は変えない。この行のために群を出し続けることはせず、必須が済んで群が消えれば一緒に消える。そのあとの入口は設定の連携のカードである。
 写しが取れていなければ行を置かない。
 互換は、未確認の版を済んだものに数え、ずれのときだけ直すものに入れて、設定を開くボタンを置く。
 止めた機能の一覧とずれの表は、設定の「連携」の群の節にある。
@@ -6254,8 +6254,8 @@ tmux（Windows は psmux）と claude があれば、右端は従のボタン「
 起動して最初に取った結果がはじめから問題の無いものなら、出さない。
 要対応、実行中、確認待ちがどれも 0 件のときは、その薄い 3 つの錠剤を出さず、確認の群だけを開いた形で置く。
 このとき、帯の代わりの「実行中のセッションはありません」の 1 行は出さない。
-セッションが 1 つも無い人には、一覧の空の札に「クイックセッションを開始」と「新しいセッション」を残す。
-空の札を出している間は、1 行のほうも出さない。
+セッションが 1 つも無い人には、一覧の空のカードに「クイックセッションを開始」と「新しいセッション」を残す。
+空のカードを出している間は、1 行のほうも出さない。
 Claude Code の保持期間がユーザー設定に無い（既定の 30 日）あいだは、消えかけのトランスクリプトがあるときだけ、ヘッダーの注意に保持期間の行を出す（「注意と知らせの出し分け」の節と「会話の保持期間」の節）。日数そのものは設定の「セッション」の目次の状態（「保持期間 30 日 · N セッション」）に出す。ヘッダーの下に帯は出さない。
 ### Home の帯と引き出し
 
@@ -6272,40 +6272,40 @@ Claude Code の保持期間がユーザー設定に無い（既定の 30 日）�
 順番待ちの行は「順番待ち」、頼んでいる行は「再開中」、断られた行は「失敗」と理由と「再試行」になる。
 アカウントが 2 件以上なら、アカウントごとに小見出し（色、名前、5 時間の使用率。5 時間の枠が無ければ週の使用率）を置く。使用率が高ければ「使用制限に達するかもしれません」、未ログインなら「未ログイン」と「ログイン」を添える。
 「再開しない」と「閉じる」は、「元に戻す」の付いたトーストを出す。
-実行中の行で、同じファイルを別のセッションと編集しているもの（「同じファイルの編集の警告」）は、右端に琥珀の札（「同じファイル 2」）を置き、押すと中身が開く。帯の「実行中」の錠剤には琥珀の点を足す。件数には入れない。
-要対応の行は、行の下に開いて、その場で札に答えられる（2026-11-26）。
+実行中の行で、同じファイルを別のセッションと編集しているもの（「同じファイルの編集の警告」）は、右端に琥珀のラベル（「同じファイル 2」）を置き、押すと中身が開く。帯の「実行中」の錠剤には琥珀の点を足す。件数には入れない。
+要対応の行は、行の下に開いて、その場で確認に答えられる（2026-11-26）。
 「答える」で開き、選択肢は横並びの丸いボタンにする。許可は Claude Code、Codex、opencode のどれでも同じ形で、説明（`description`）を各行の下に出す。
-答えられない札は選択肢を出さず、「ターミナルを開く」にする。札の部品は本文の真上の帯とほかの PC の会話の列と同じ（`AskCard`）で、開くときは `growIn`、答えると `collapseOut` で閉じる。
+答えられない確認は選択肢を出さず、「ターミナルを開く」にする。確認の部品は本文の真上の帯とほかの PC の会話の列と同じ（`AskCard`）で、開くときは `growIn`、答えると `collapseOut` で閉じる。
 要対応は、入力待ち（`waiting`）のセッションと、今日戻る Paused の合計である。
 入力待ちには許可待ちと、使用制限のリセット済みも入る（「止まっている理由」の節）。使用制限でリセットを待っているものは、登録がアイドルなので実行中に入る。
 Done と Archived にしたセッションは、live が `waiting` のままでも要対応に数えない（`store.ts` の `awaitsAnswer`、入力待ちの知らせと同じ数え方）。
-実行中の札には、休みとして入る。
+実行中の項目には、休みとして入る。
 実行中は作業中、休み、起動中（hangar の run は生きているが Claude の一覧にまだ載っていない）と、裏だけ動いているものを数え、入力待ちは含めない。
 確認待ちは、TODO の完了の候補と、セッションの状態の提案（「Done にする？」「Paused に 10/3（土）？」）の合計である。
-0 件の群は薄い札にして押せない。
+0 件の群は薄いチップにして押せない。
 錠剤は Enter と Space で開閉できる本物のボタンで、読み上げの名前は「要対応 3」の形で件数を含み、開いているかを `aria-expanded` に出す。
 押した群だけが帯の下に引き出しで開き、1 件を 1 行（40px）で読む。引き出しは 1 つずつしか開かない。
 朝に開いたときは要対応が開いている。要対応が無ければ実行中、それも無ければ確認待ちを開く（`morningGroup`）。
 どの引き出しが開いているかは View の中に持ち、Presenter と Mediator は朝に開く群だけを決める。
-検索の最中（語か触ったファイルで探しているとき。`usesServerSearch` と同じ）は引き出しを閉じ、錠剤を件数だけの札にして、帯の右に「検索中は引き出しを閉じています」と添える。
+検索の最中（語か触ったファイルで探しているとき。`usesServerSearch` と同じ）は引き出しを閉じ、錠剤を件数だけのバッジにして、帯の右に「検索中は引き出しを閉じています」と添える。
 検索が終われば元の開き方へ戻る。タブ、期間、プロジェクトだけの絞り込みは検索ではないので、引き出しは開いたままである。
 要対応と実行中と確認待ちがどれも 0 件のときは、帯の代わりに高さ 44px の 1 行を置き、「実行中のセッションはありません」と「新しいセッション」「クイックセッションを開始」を出す。
 ただし、場所の不明なプロジェクトか始める前の確認の群があるときは、静かな日として扱わず、1 行は出さない。薄い 3 つの錠剤も出さず、足す群だけを帯に置く（`presentHomeScreen` の `quiet`）。
-引き出しの行は、行頭の印（状態の点、戻る日や提案の札、TODO の印）、名前、プロジェクト名の添え、本文、右端の文字とボタンを並べる。
+引き出しの行は、行頭の印（状態の点、戻る日や提案のラベル、TODO の印）、名前、プロジェクト名の添え、本文、右端の文字とボタンを並べる。
 要対応の行は問いの文と待った時間を出し、ボタンは「ターミナルで回答」（hangar の端末か、Claude のバックグラウンドのサービスにつなぐとき）か「hangar に移動」（別のターミナルで動くものを引き取るとき）で、押せる手が無いときは「開く」だけにする。
 ボタンの手は、その場では答えさせず、端末を開いてフォーカスするだけである。端末の TUI を外から操ることになって壊れやすいからである。
 引き取りは外のターミナルの claude を終わらせるので、押すと確認に回る（`session.adopt`）。
-今日戻る Paused は、戻る日の札、名前、プロジェクト、理由を並べ、「開く」「日付を変更」「Done」を置く。
+今日戻る Paused は、戻る日のラベル、名前、プロジェクト、理由を並べ、「開く」「日付を変更」「Done」を置く。
 戻る日が今日か過ぎたものに加え、暦に無い日のものも、利用者が決めるまで出す。日付なし（利用者が選んだもの）は出さない。
 時刻つきは時刻を過ぎてから出す（2026-10-13）。
 実行中の行は、作業中なら Claude がこのターンに書いた意図を本文に、いまの手（ツール名と対象）を等幅の詳細に出し、休みと起動中は一言の文を本文にする。右端には作業中の経過時間とコンテキスト使用量を出す。
-意図とツール呼び出しは、帯の「実行中」を押して引き出しを開くまで見えない（2026-10-09 の利用者の決定。それまでは実行中の札が開いた直後から見せていた）。
+意図とツール呼び出しは、帯の「実行中」を押して引き出しを開くまで見えない（2026-10-09 の利用者の決定。それまでは実行中の行が開いた直後から見せていた）。
 墨の 1 行の中の長い絶対パスは、末尾の 2 階層だけにする（`presenters/format.ts` の `shortenPaths`）。頭から出すと、どれも同じ頭で始まり、違いのある末尾が省略で消えるからである。
 Windows のパス（`C:\…`、`\\server\…`、`~\…`）も同じに縮め、元の区切りで書く。
 意図は、Home を見ている間は動いているセッションの分を取りに行く（1 秒に 1 回まで）。書かれていなければ出さない。
 確認待ちの行は、TODO の完了の候補とセッションの提案を、候補になった時刻の古い順に混ぜて並べる。
 TODO の行は半分塗りの印、本文、プロジェクト名と経過時間、根拠の一文（無ければ「根拠は書かれていません」）、「確定」「却下」を置き、本文を押すとそのプロジェクトの画面へ移る。
-セッションの提案の行は枠だけの札（「Done にする？」など）、名前、出どころの小札（「会話の中で」か「要約から」）、根拠を置き、「確定」「日付を変更」（Paused のときだけ）「却下」を押せる。
+セッションの提案の行は枠だけのラベル（「Done にする？」など）、名前、出どころのラベル（「会話の中で」か「要約から」）、根拠を置き、「確定」「日付を変更」（Paused のときだけ）「却下」を押せる。
 Done の提案には、右端に自動で確定するまでの日数（「あと N 日で確定」）を淡く添える。
 日数は切り上げで、1 以上 `CANDIDATE_EXPIRE_DAYS` 以下に抑える（`candidateDaysLeft`）。画面の時計（`Root` の `useNow`）は 30 秒ごとにしか進まないので、届いたばかりの提案では提案の時刻より手前のことがあり、抑えないと「あと 8 日」と出る。
 群の見出しには、中断の群と同じ並びで「すべて確定」「すべて却下」を置く（確定が先、却下は控えめ）。いまある TODO の候補とセッションの提案を全部渡す（`pending.resolve`）。TODO の取り消し（⌘Z）の積みは作らない。
@@ -6372,20 +6372,20 @@ Done、Paused、Archived でも、開くまで残る。会話を削除すると�
 セッションの状態は Active、Paused、Done、Archived の 4 つで、状態が無いものを Active と呼ぶ。動いているかどうかは状態ではなく、行の丸い点で見せる。
 「すべて」で条件を入れたときは Archived を除く。
 検索の欄は `is:` `since:<n>d` `project:` `file:` のトークンを受け、欄を正とする。タブと絞り込みはその表示で、効いている条件は欄の中のチップになる。読めないトークンは語として本文を探し、欄の下で知らせる。
-欄は名前、要約、トランスクリプトを引き、欄の札 3 つ（名前、要約、トランスクリプト）でその旨を言う。
-語で探しているときは、結果を「名前に一致」「トランスクリプトに一致」の見出しで分け、要約に当たった行には「要約に一致」の札を付ける（サーバの `SearchHitDto.matched` から作る。「検索」の節）。
+欄は名前、要約、トランスクリプトを引き、欄のチップ 3 つ（名前、要約、トランスクリプト）でその旨を言う。
+語で探しているときは、結果を「名前に一致」「トランスクリプトに一致」の見出しで分け、要約に当たった行には「要約に一致」のラベルを付ける（サーバの `SearchHitDto.matched` から作る。「検索」の節）。
 欄の横の「絞り込み」のボタンを押すと、欄の下に絞り込み（プロジェクト、期間、操作したファイル）が開く。ボタンには、その中で効いている条件の数を印で出す。語、状態、動きは欄とタブが言うので数えない。
 絞り込みが開いているかは View の中に持つ。
-条件（語、プロジェクト、期間、状態、操作したファイル）が 1 つでも効いていれば、条件の行を出し、効いている条件を並べ、「条件をクリア」と件数を置く。ただし状態のタブだけで絞っているときは出さない。選んだタブと欄の札が、同じ条件と件数を既に言っているからである。
+条件（語、プロジェクト、期間、状態、操作したファイル）が 1 つでも効いていれば、条件の行を出し、効いている条件を並べ、「条件をクリア」と件数を置く。ただし状態のタブだけで絞っているときは出さない。選んだタブと欄のチップが、同じ条件と件数を既に言っているからである。
 「条件をクリア」は `search.clear` で、語と絞り込みをまとめて外し、語の無い一覧の URL へ移る。
-行は 2 段で、1 段目に名前とプロジェクト名（無ければ「未分類」）、2 段目に要約の見立ての札と、要約の 1 文か検索の抜粋（最初の 1 つ。一致した語に淡い印）を出す。2 段目の右端には、PR の番号（`/pull/<番号>` の URL の末尾。取れなければ「PR」とだけ出し、押すと外のブラウザで開く）を置く。ノートの印は 0.4.0 でノートと一緒に外した。
-行の頭には状態の札（Active、Paused、Done、Archived。提案があれば枠だけの提案の札）を置き、押すとそのタブへ移る。
+行は 2 段で、1 段目に名前とプロジェクト名（無ければ「未分類」）、2 段目に要約の見立てのラベルと、要約の 1 文か検索の抜粋（最初の 1 つ。一致した語に淡い印）を出す。2 段目の右端には、PR の番号（`/pull/<番号>` の URL の末尾。取れなければ「PR」とだけ出し、押すと外のブラウザで開く）を置く。ノートの印は 0.4.0 でノートと一緒に外した。
+行の頭にはステータス（Active、Paused、Done、Archived。提案があれば枠だけの提案のラベル）を置き、押すとそのタブへ移る。
 右端には、本文の期限が 7 日以内なら琥珀の「まもなく削除」を、保持期間で本文が消えたとみられるなら文字の無い印を、時刻の左に添える。
 ステータスの無いセッションで最後の run が中断で終わり、いま終わっているものには、枠の「中断」を添え、乗せると原因と時刻を出す。ステータスを付けた後は出さない（過去の多くの行に散らばらないように）。Paused の行の時刻の列は戻る日である。
-2 段目の頭には要約の見立ての札を置く。
+2 段目の頭には要約の見立てのラベルを置く。
 色を付けるのは「詰まっている」（入力待ちの色）と「やめた」（Paused の色）の 2 つだけで、「やりかけ」「済んだ」は注記の色の語だけにする。
-色の札が 2 種しかないので、一覧を流し見ると色の行だけが目に止まる。
-土台の要約の見立ては、プロセスが生きているかどうかの写しなので札にしない。
+色のラベルが 2 種しかないので、一覧を流し見ると色の行だけが目に止まる。
+土台の要約の見立ては、プロセスが生きているかどうかの写しなのでラベルにしない。
 続きの読み方は 2 つある。
 検索の結果（サーバに問い合わせる一覧）は、1 回に 50 件ずつ返り、末尾に「さらに 50 件を読み込む」と残りの件数を置く（`search.more`）。押すと、いま持っている行の数を `offset` にして同じ条件で読み、届いた行を持っている結果の後ろに足す（Store の `appendSearchResult`）。残りが 50 件に満たなければその数を言い、読んでいる間は押せない。
 条件の無い一覧と、タブや期間やプロジェクトだけで絞った一覧は、手元の全件から組むので、ページ送り（25、50、100、200 件。1 ページの件数は端末が覚える）に分ける。
@@ -6478,7 +6478,7 @@ worktree は名前が重なるので入れない。Codex のフルアクセス�
 
 ### Projects
 
-1 行 1 プロジェクトの表で、列はステータスの札、名前と場所、いま、セッションの数、最後の活動、「…」の順である（`views/ProjectsScreen.tsx`、`presenters/projects.ts`）。
+1 行 1 プロジェクトの表で、列はステータス、名前と場所、いま、セッションの数、最後の活動、「…」の順である（`views/ProjectsScreen.tsx`、`presenters/projects.ts`）。
 列の幅は `rows.css` の `--pcols` に 1 つだけ持ち、列の見出しと行が同じ値を引く。
 表の幅が 780px を下回ったら、コンテナクエリで「セッションの数」の列を落とし、「いま」の列を細くする。
 節は Active、Paused、Done の順で、行の無い節は見出しごと出さない。
@@ -6491,7 +6491,7 @@ Archived が 1 つも無ければ、この行を出さない。
 クイックセッションの擬似プロジェクトは、出さず、見出しの横の件数にも入れない。
 
 名前は本物のリンクで、押すと `project.open` を送る。
-行のほかの所を押しても開き、ステータスの札の列と「…」と赤い札は行を開かない。
+行のほかの所を押しても開き、ステータスの列と「…」と赤いラベルは行を開かない。
 読み上げの名前は、名前、ステータス、「いま」の数を含む（「alpha、Active、入力待ち 1、実行中 2」）。
 名前の上で ↓ ↑ Home End を押すと、前後の行の名前へ焦点が移る。
 「…」のメニューには、新しいセッション、（パスが見つからないときだけ）場所を再指定、いまのもの以外のステータスに替える項目を置く。
@@ -6500,15 +6500,15 @@ Archived が 1 つも無ければ、この行を出さない。
 行に焦点があるときに `.` を押しても、行に吊るして開く（修飾の付いた `.` は取らない）。
 開いている行には印（`data-menu`）を付けて、ほかの行と同じ淡い背景にする。
 Esc と項目を選んだあとは焦点を名前へ戻し、外を押して閉じたときは押した先に任せる。
-ステータスの札は表の中では押せない札で、替えるのはこのメニューか 1 つのプロジェクトの画面である。
+ステータスは表の中では押せない表示で、替えるのはこのメニューか 1 つのプロジェクトの画面である。
 
 「いま」の列には、入力待ち、実行中、確認待ち、提案、TODO、リマインダーの順に、0 でないものだけを語と数で並べる。
 入力待ちと実行中の数はサーバの `runningCount` を使わず、Home と同じく手元のセッションから数える。
 確認待ちは、完了済みでない TODO の完了の候補と、そのプロジェクトのセッションに付いた状態の提案の数である（Home の確認待ちと同じ数え方）。
 提案は、利用者がまだ受け入れていない Claude の TODO の提案（`suggestion` のある行）の数で、プロジェクト画面の「Claude の提案」の節と同じく済みかどうかを見ない。
 プロジェクト画面を開かなくても、提案が溜まっていると一覧で気づけるようにする。
-札の形は確認待ちと同じにする。
-Home の確認待ちには入れない（Home の確認待ちの札は、TODO の提案を受け入れる操作を持たないため）。
+ラベルの形は確認待ちと同じにする。
+Home の確認待ちには入れない（Home の確認待ちのラベルは、TODO の提案を受け入れる操作を持たないため）。
 TODO の数（`openTodoCount`）には提案を数えない。
 リマインダーは、そのプロジェクトのセッションに付いたリマインダーのうち、いちばん近いものの日付である。
 見るのは Paused で日付のあるセッションだけで、日付の早いものを選ぶ（同じ日は時刻の早いもの、時刻なしは時刻つきの後）。
@@ -6521,14 +6521,14 @@ TODO の数（`openTodoCount`）には提案を数えない。
 
 場所は、プロジェクトの親フォルダの外にあるときだけ名前の横にパスで出し、長ければ頭を省略して末尾を残す（`placeOutside`）。
 親フォルダの下にあるものは、直下でも深くても出さない。
-この PC でパスが見つからないときは赤い札「この PC にパスがありません」を出し、押すと場所の再指定のダイアログを開く。
+この PC でパスが見つからないときは赤いラベル「この PC にパスがありません」を出し、押すと場所の再指定のダイアログを開く。
 プロジェクトのカードにあった抜粋とメモの冒頭は、この表には置かない。
 
 プロジェクトがひとつも無い人には、表と名前の欄の代わりに空の状態の 1 枚を出す。
 できるようになることの 2 文と、「新しいプロジェクト」を置き、クイックセッションがあれば「クイックセッションをプロジェクトに昇格」も置く。
 昇格の相手は、最後に動いたクイックセッションである。
 絞り込みで 0 件になったときは、表の代わりに「あてはまるプロジェクトはありません」だけを出し、名前の欄は残す。
-文は辞書の鍵（`projects.*`）から出し、ステータスの札は英語のまま、両方の言語で同じ表記にする。
+文は辞書の鍵（`projects.*`）から出し、ステータスは英語のまま、両方の言語で同じ表記にする。
 
 見出しの行の右端（名前の欄の右）に、主のボタン「＋ 新しいプロジェクト」を置く。
 押すと `project.new.open` を送って作成のダイアログを開く。
@@ -6567,7 +6567,7 @@ TODO の数（`openTodoCount`）には提案を数えない。
 それでもサーバが断ったとき（プロジェクトが消えたなど）の失敗は、error のトーストのまま 8 秒で消える（`actionTable.ts` の `failHoldMs`、「トースト」の節）。
 新しいセッションの主ボタンはヘッダーにあり、この画面ではこのプロジェクトを最初から選ぶので、見出しの行には並べない。
 クイックセッションの置き場の「クイックセッションを開始」は別の入口なので残す。
-パスがこの PC で見つからないときは、パスの横に押せる札「見つかりません。場所を再指定」を出し、押すと場所の再指定のダイアログを開く。
+パスがこの PC で見つからないときは、パスの横に押せるチップ「見つかりません。場所を再指定」を出し、押すと場所の再指定のダイアログを開く。
 
 **左の一覧。** ホームと同じ部品（`views/SessionList.tsx`）を、プロジェクトを固定して使う（`projectFixed`）。
 上から、件数つきのステータスのタブ、検索の欄と絞り込みのボタン、平らな行、ページ送りである。
@@ -6600,11 +6600,11 @@ Done は畳まずに全件を出し、行が多ければページ送り（ホー
 閉じた右の列は幅 0 にして列の数を変えず、列の幅を `--dur` で縮め（広げ）て、左の一覧を滑らかに広げる（戻す）。
 動きの間、パネルの中身は開いたときの幅に留めて列の端で切り、閉じるときは薄れてから外し、開くときは薄れから現れる。
 はじめの描画では動かさず、reduced motion ではすぐ切り替わる。開閉の形は画面の中だけで持ち、覚えない。
-TODO の見出しに未完の件数（提案は入れない）と、完了の候補が付いた未完の TODO の数の札「確認待ち N」を置く。
+TODO の見出しに未完の件数（提案は入れない）と、完了の候補が付いた未完の TODO の数のバッジ「確認待ち N」を置く。
 セッションの状態の提案は数えない。そちらは一覧のタブの「確認待ち」が言う。
 節ごとにも折りたためる（試作の A1）。
 見出しの行全体が開閉のボタンで、左のシェブロンは TODO の「完了 N」と同じく、開いて下向き、折りたたんで右向きに --dur で回る。
-折りたたんだ節は見出しだけの札になり、件数と確認待ちの札は見出しに残る。
+折りたたんだ節は見出しだけのカードになり、件数と確認待ちのバッジは見出しに残る。
 折りたたんだ節はプロジェクトごとに覚える（`project.railFold`、`mediator/projectRail.ts`）。
 端末の localStorage の `projectRail.folded` に、プロジェクトの id から折りたたんだ節の並びへの表で残し、起動時に読み戻す。全部開いたプロジェクトは表から消す。
 初めて開くプロジェクトは 3 つとも開いている。
@@ -6646,7 +6646,7 @@ Hangar が `CLAUDE.local.md` を作らないのは、作るだけで `AGENTS.md`
 - 完了：丸を押すと緑に満ちて線が描かれ、本文に左から線が引かれる。行は 1.5 秒もとの場所に済みの形で残り、そのあと畳んで「完了 N」へ移る。残っている間に丸を押し直せば未完に戻る。
 - 完了の節：「完了 N」は畳んで始まり、押すと開く。開いた中では丸で未完に戻せ、削除と編集もできる。並びは終えた新しい順で、終えた時刻は持たないので最後に変わった時刻で代える。
 - 消す：確認は出さない。行はその場で「「<本文>」を消しました」と「元に戻す」の帯に変わり、6 秒で畳む。帯の「元に戻す」と `⌘Z` で戻せる。
-- 完了の提案：丸を半分塗りにし、行末に「完了？」の札を置く。行の高さは変えない。札を押すと、行の下に根拠の一文、出したセッションの名前（押すとそのセッションを開く。見つからなければ「不明なセッション」でリンクにしない）、候補になってからの時間、「確定」「却下」が開く。丸を押したときは、反転ではなく「確定」と同じに扱う。丸の読み上げの名前は「<本文>（<n> 件目、完了の候補）」である。
+- 完了の提案：丸を半分塗りにし、行末に「完了？」のラベルを置く。行の高さは変えない。ラベルを押すと、行の下に根拠の一文、出したセッションの名前（押すとそのセッションを開く。見つからなければ「不明なセッション」でリンクにしない）、候補になってからの時間、「確定」「却下」が開く。丸を押したときは、反転ではなく「確定」と同じに扱う。丸の読み上げの名前は「<本文>（<n> 件目、完了の候補）」である。
 - Claude の提案：Claude が `add_todos` で足した TODO は、受け入れるまで淡い紫の「Claude の提案 N」の節に置く。行は点線の丸、本文、✓（受け入れ）と ×（見送り）、理由と出したセッションと経過時間の 1 行である。受け入れると一覧の末尾へ入る。2 件以上なら「すべて受け入れ」を出す。ダブルクリックで直してから受け入れられる。`Enter` で受け入れ、`⌫` で見送る。
 - 取り消し：完了と未完、直す、消す、並べ替え、提案の受け入れと見送り、完了の候補の確定と却下を、Mediator の `todoUndo`（`mediator/todos.ts`、新しい 30 件）に、操作の前の行の写しで積む。戻すときは、写しをそのまま `POST /api/todos/restore` で書き戻す。逆の操作を組み立てないのは、候補の確定を戻したときに候補まで確かに戻すためである。帯の「元に戻す」は、その TODO を消した操作だけを戻す。
 - 動き：並びが変わった行は前の位置から滑り（FLIP）、新しく入った行は他の一覧と同じく、ぼかしが晴れながら上がって来る（`motionKit` の `riseIn` と `slideFrom`）。位置は欄の左上から測るので、外のスクロールでは動かない。完了の行と帯は `collapseOut` で畳んで出る。畳んでいる間は測らず、畳みで詰まる下の行を滑らせない（畳みと滑りが引き合って揺れる）。滑りの途中で描き直したときは、滑りを止めて（`haltSlide`）止める前に見えていた位置から滑らせ直す。完了の節と提案の中身は `growIn` で伸びて入る。ドラッグ中は掴んだ行を浮かせて影を落とし、ほかの行が道を空ける。離したときは、見えている位置から滑らせる。
@@ -6661,7 +6661,7 @@ Hangar が `CLAUDE.local.md` を作らないのは、作るだけで `AGENTS.md`
 クイックセッションの置き場は、名前も場所も直せず、一覧からも消せないので、3 行とパスのコピーだけを出す。
 
 文は辞書の鍵（`projectScreen.*`）から出す。
-ステータスの札（Active、Paused、Done、Archived）は英語のままである。
+ステータス（Active、Paused、Done、Archived）は英語のままである。
 
 ### セッション詳細
 
@@ -6670,30 +6670,30 @@ Hangar が `CLAUDE.local.md` を作らないのは、作るだけで `AGENTS.md`
 タブの列は本体（`.c-body`）の 1 行目に入れ、左の主役はその下から、右の列はタブの列の行から下端までを占める。
 本体は窓の残りの高さを全部使い、左に主役、右に 240px の列を置く。
 左の主役は、実行中ならターミナル、終わった後ならトランスクリプトである。
-右の列は、実行中なら上に現在の札、その下に目次を積む。終わった後は、書かれた要約があれば同じ場所に要約の札、その下に目次を積む。
-右の列は札も目次もひとまとめに畳め、畳むと本体が右端まで広がる（目次の節）。
+右の列は、実行中なら上に現在のカード、その下に目次を積む。終わった後は、書かれた要約があれば同じ場所に要約のカード、その下に目次を積む。
+右の列はカードも目次もひとまとめに畳め、畳むと本体が右端まで広がる（目次の節）。
 高さは決め打ち（`calc(100vh - …)`）にせず、本文の列から画面までを縦の flex にして残りを渡す。
 切断の帯が出ると本文の列の上の余白が増え、本体はその分だけ縮むので、ターミナルの入力の行は窓の外へ落ちない。
 窓がとても低いときだけ、本体の 160px を下限にして本文の列ごとスクロールする。
 セッション画面だけ本文の幅の上限を外す（骨格の節）。
 
-見出しの行には、状態の点、名前、他の PC の札、要約の 1 文、状態の札、主の操作、「…」のメニュー、(i) を置く（A1）。
-状態の札（2026-10-16 の試作の 4A）は、操作の並びの先頭、主の操作の左に置く。
-見た目と開いたときの一言（「進行中のもの」「一時的に止めているもの」「完了したもの」「一覧に表示しないもの」）は、プロジェクト画面の見出しの札（`views/primitives/StatusSelect.tsx`）と同じである。
+見出しの行には、状態の点、名前、他の PC のラベル、要約の 1 文、ステータス、主の操作、「…」のメニュー、(i) を置く（A1）。
+ステータス（2026-10-16 の試作の 4A）は、操作の並びの先頭、主の操作の左に置く。
+見た目と開いたときの一言（「進行中のもの」「一時的に止めているもの」「完了したもの」「一覧に表示しないもの」）は、プロジェクト画面の見出しのステータス（`views/primitives/StatusSelect.tsx`）と同じである。
 状態の無い会話は Active として出す。
 選ぶと既存の `session.state.set` を出し、Active は状態を外す（`status: null`）。
 Paused はその場では付けず、一覧の行と同じ戻る日のダイアログ（`session.pause.open`）を開く。
-Paused のときに Paused を選び直しても、戻る日を決め直せるように同じダイアログを開く（プロジェクト画面の札は選び直しで何もしない）。
-セッション画面の札は、クリックと打鍵の泡立ちを止めない（`isolate={false}`）。止めると、window で受ける全体のショートカット（⌘K、Esc など）が札に焦点があるあいだ効かなくなるからである。
-札には行の札と同じ `statusMark` の説明をツールチップで添え、隠し要素で読み上げの説明（`aria-describedby`）にも入れる。
-hangar が自動で付けた状態は、札の頭に ✦ を置き、説明はその理由になる。自動でない状態は、その状態のひとことの意味になる。
+Paused のときに Paused を選び直しても、戻る日を決め直せるように同じダイアログを開く（プロジェクト画面のステータスは選び直しで何もしない）。
+セッション画面のステータスは、クリックと打鍵の泡立ちを止めない（`isolate={false}`）。止めると、window で受ける全体のショートカット（⌘K、Esc など）がステータスに焦点があるあいだ効かなくなるからである。
+ステータスには行のステータスと同じ `statusMark` の説明をツールチップで添え、隠し要素で読み上げの説明（`aria-describedby`）にも入れる。
+hangar が自動で付けた状態は、ステータスの頭に ✦ を置き、説明はその理由になる。自動でない状態は、その状態のひとことの意味になる。
 実行中の画面にも終わった画面にも出し、本文が消えた会話には出さない（presenter の `statusPick` が null）。
-終わった画面では、見出しの下の 1 行の状態の札をやめ、設定した日だけを残す（二重に出さないため）。本文が消えた会話は見出しに札が無いので、1 行の側に残す。
+終わった画面では、見出しの下の 1 行のステータスをやめ、設定した日だけを残す（二重に出さないため）。本文が消えた会話は見出しにステータスが無いので、1 行の側に残す。
 主の操作は状態ごとに 1 つだけ強く出す。
 実行中（作業中、入力待ち、アイドル、hangar の外で動いているものも）は「<名前> で開く」（選んだエディタの名前。「エディタの選択」の節）、終わったセッションは「再開」、他の PC が握っている（ロックがある、トランスクリプトが他の PC にある）ときは「この PC で再開」である。
 残りは「…」のメニューに入れる。
 実行中は「ターミナルで開く」「hangar でつなぐ」か「hangar で引き取る」「フォーク」「要約を作り直す」「プロジェクトに昇格」「停止」、終わったセッションは「フォーク」「<名前> で開く」「要約を作り直す」「プロジェクトに昇格」、他の PC のときは「再開」「フォーク」「<名前> で開く」「要約を作り直す」の順にする。
-「要約を作り直す」は、設定の要約エンジンが「使わない」なら、どの状態でも出さない（サーバが受け付けない。要約の札の「要約を再生成」と同じ）。0.6.0-rc.1 は実行中の「…」にだけ残っていた。
+「要約を作り直す」は、設定の要約エンジンが「使わない」なら、どの状態でも出さない（サーバが受け付けない。要約のカードの「要約を再生成」と同じ）。0.6.0-rc.1 は実行中の「…」にだけ残っていた。
 押せない項目は消さずに残し、下に理由を 1 行添える（「実行中は押せません。止めると押せます」「MacBook で実行中です」「本文が他の PC にあります」「本文がありません」など）。
 理由は presenter（`sessionActions`）が再開とフォークを閉じている事実から言う。
 押せない主の操作は `disabled` ではなく `aria-disabled` にし、理由を title と読み上げの説明に持たせる。
@@ -6711,35 +6711,35 @@ hangar が自動で付けた状態は、札の頭に ✦ を置き、説明は�
 `last_turn_ts` を持たない会話（本文の索引が無い他端末の会話など）だけ、最後の動きで数える。
 今までの行の印は、次の場所へ移った。
 
-- 状態と経過は、実行中なら現在の札の 1 行目。コンテキスト使用量、コスト、ターンとトークンは (i) に出し（2026-10-11 に札から移した）、終わった後は見出しの下の 1 行にも出す。
+- 状態と経過は、実行中なら現在のカードの 1 行目。コンテキスト使用量、コスト、ターンとトークンは (i) に出し（2026-10-11 にカードから移した）、終わった後は見出しの下の 1 行にも出す。
 - 先頭の行は、別の Claude に渡す宛先（「宛先」、動いていなければ「ID」と hangar の session_id）で、行の「コピー」で宛先の 1 行を写す。下の「セッションの宛先」の節を参照。
 - モデル、effort レベル、権限モード、開始、作業ディレクトリ、アカウント、起動、ターンとトークン、コンテキスト使用量、コスト、変更したファイルの数、PR、クイックセッションの印は、見出しの右端の (i) のポップオーバー（`presentDetails`、見出しは「詳細」）。値の無い行は出さない。権限モードは起動のときに選んだ値（`RunDto.permissionMode`）で、Claude の中で切り替えた値は分からない。アカウントは 2 件以上あるときだけ、色の点を添える。
-- 他の PC で実行中の札（応答が途絶えていれば別の色）と、トランスクリプトが他の PC にあることは、名前の横の札（`views/SessionBadges.tsx`）。操作できない理由なので、ポップオーバーには隠さない。
-- セッションのノートは 0.4.0 で外した。見出しの行の「ノート」の札も、終わった画面のノートの欄も無い。
-- アーティファクトは、実行中なら現在の札の数の札、終わった後は見出しの下の 1 行の札。
+- 他の PC で実行中のラベル（応答が途絶えていれば別の色）と、トランスクリプトが他の PC にあることは、名前の横のラベル（`views/SessionBadges.tsx`）。操作できない理由なので、ポップオーバーには隠さない。
+- セッションのノートは 0.4.0 で外した。見出しの行の「ノート」のラベルも、終わった画面のノートの欄も無い。
+- アーティファクトは、実行中なら現在のカードの数のバッジ、終わった後は見出しの下の 1 行のチップ。
 - 区切りを付けたので止めた知らせと、「要約のみ」「トランスクリプトがありません」は、見出しの下の 1 行。
 - 要約が無いときは何も言わない（「要約はありません」「要約は設定で有効にできます」は 2026-10-16 にやめた。本文が消えた会話だけは「要約はありません」と言う）。設定の要約エンジンが「使わない」なら「要約を再生成」も出さない（サーバが受け付けない）。
   土台の要約（`source = 'baseline'`）は、索引が最初と最後の依頼から組んだ事実の羅列で、見出しと重なるので出さない。本文が消えた会話だけは、残った手がかりとして出す。
 - 中断で終わったセッションは、見出しの下の 1 行の「終了」の代わりに、中断の輪と「PC の再起動で中断 · 時刻」を出す。
-- 同じファイルを別のセッションと編集している間は、現在の札の意図とツール呼び出しの下、数の札の上に「同じファイルを編集中」の 1 節を置く（相手の名前と、重なったファイルの名前。相手の名前を押すとそのセッションへ、「詳細」で中身が開く）。状態の行（いちばん上）は止まっている理由の札に譲る。
+- 同じファイルを別のセッションと編集している間は、現在のカードの意図とツール呼び出しの下、数のバッジの上に「同じファイルを編集中」の 1 節を置く（相手の名前と、重なったファイルの名前。相手の名前を押すとそのセッションへ、「詳細」で中身が開く）。状態の行（いちばん上）は止まっている理由のカードに譲る。
 
-現在の札（`views/NowCard.tsx`、値は `presenters/live.ts` の `presentNowCard`）は、生きた run があるときだけ、右の列の上（目次の上）に置く。
+現在のカード（`views/NowCard.tsx`、値は `presenters/live.ts` の `presentNowCard`）は、生きた run があるときだけ、右の列の上（目次の上）に置く。
 はじめ（段 4）はターミナルの真上の 2 行の帯にしていたが、2026-10-11 に右の列へ移した。
 帯はタブの列の真下にくっついていて、シェルのタブへ替えても付いてくるので、中身（セッションのもの）とタブ（ターミナルのもの）がつながって見えた。
 帯の幅に意図が入り切らず、いちばん読みたい「何のために」が途中で切れていた。
 試作（中身、言葉、数字、配置、動き、目次を閉じたとき）から、利用者が A2・B2・N2・C1・D3・E1 を選んだ。
-- 上から、状態の行（作業中、入力待ち、アイドル、バックグラウンドで作業中と、経過や進み具合）、入力待ちの問い（「Claude の問い」の見出しつき。裏だけ動いているときはその 1 行）、意図、直近 3 つのツール呼び出し、数の札（「ほか N」、サブエージェント、アーティファクト）を積む。
+- 上から、状態の行（作業中、入力待ち、アイドル、バックグラウンドで作業中と、経過や進み具合）、入力待ちの問い（「Claude の問い」の見出しつき。裏だけ動いているときはその 1 行）、意図、直近 3 つのツール呼び出し、数のバッジ（「ほか N」、サブエージェント、アーティファクト）を積む。
 - 作業中の進み具合は「N 手目 · 経過」。N はメイン会話の呼び出しの数（Agent の起こしは数え、hangar 自身の MCP は数えない）、経過は今のターンの頭からの時間で、時刻の付いた行が無ければ「N 手目」だけにする。ターンの番号は目次にあるので出さない。
 - 意図は引用符で囲まず、「Claude の意図 · 時刻」の小見出しを添えて全文を折り返して出す。無ければ「まだ意図が届いていません」、前のターンのものしか無ければ「このターンの意図はまだ届いていません」。
   設定の「ターンの意図と操作の短い説明を送る」（`liveHints`）が切なら、どちらの文も出さず、同じ場所にそのターンの利用者の発言の冒頭を灰色の見出し「依頼 · 時刻」で出す（「指示の注入」の節）。
-- ツール呼び出しは縦に並べ、説明（ファイル名、検索の語、Bash の description）を先に、道具の名前を後ろに小さく置く。直近より前のものは「ほか N」の札のポップオーバー（直近 30 回まで）。サブエージェント 1 本ずつと、アーティファクトの一覧も、札を押すポップオーバーに入れる。
-- 札の全体は読み上げの領域にせず、状態の語だけを `role="status"` にする。
-- コンテキスト使用量とコストは (i) の行に置く（札は「いま何が起きているか」だけにする）。
-- 札は目次と同じ畳める器（`.toc-slot`）の中、目次の上に入れる。右の列を畳むと札も目次も一緒に消え、本体（ターミナル）が右端まで広がる。開くと両方が戻る。2026-10-11 の #162 は、札を畳まずに目次だけを出し入れする作りにしたため、実行中は右の列を畳めなくなっていた（利用者の報告で 2026-10-12 に戻した）。
-- 札の背は中身に合わせ、伸びるのはすぐ、縮むのは節目だけにする（`views/useCardHeight.ts`、2026-10-12 の試作の案 k）。
-  札の下に目次を積むので、意図の折り返し、手の数、問いで札の背が替わると、目次の先頭がその分だけ跳ねる（目次のガクガクの直しをやり直すことになる）。
+- ツール呼び出しは縦に並べ、説明（ファイル名、検索の語、Bash の description）を先に、道具の名前を後ろに小さく置く。直近より前のものは「ほか N」のバッジのポップオーバー（直近 30 回まで）。サブエージェント 1 本ずつと、アーティファクトの一覧も、バッジを押すポップオーバーに入れる。
+- カードの全体は読み上げの領域にせず、状態の語だけを `role="status"` にする。
+- コンテキスト使用量とコストは (i) の行に置く（カードは「いま何が起きているか」だけにする）。
+- カードは目次と同じ畳める器（`.toc-slot`）の中、目次の上に入れる。右の列を畳むとカードも目次も一緒に消え、本体（ターミナル）が右端まで広がる。開くと両方が戻る。2026-10-11 の #162 は、カードを畳まずに目次だけを出し入れする作りにしたため、実行中は右の列を畳めなくなっていた（利用者の報告で 2026-10-12 に戻した）。
+- カードの背は中身に合わせ、伸びるのはすぐ、縮むのは節目だけにする（`views/useCardHeight.ts`、2026-10-12 の試作の案 k）。
+  カードの下に目次を積むので、意図の折り返し、手の数、問いでカードの背が替わると、目次の先頭がその分だけ跳ねる（目次のガクガクの直しをやり直すことになる）。
   はじめ（#162）は見た一番高い背を下限にして縮めなかったが、問いや長い意図で一度伸びると、短い中身の下に空白が残り続けた。
-  中身の箱（`.nc-body`）を測って札の `style.height` に書き、伸びるときは前の背から `--dur` で動かす（motionKit の `resizeFrom`、reduced motion では動かない）。
+  中身の箱（`.nc-body`）を測ってカードの `style.height` に書き、伸びるときは前の背から `--dur` で動かす（motionKit の `resizeFrom`、reduced motion では動かない）。
   縮むのは節目だけである。節目は、状態の色（作業中、入力待ち、アイドル、バックグラウンドで作業中）が替わったときと、問いやサブエージェントの 1 行が出入りしたときである。節目では中身の背まで動かして縮める。
   新しいターンの始まり（作業中に入って手がまだ無い）は節目にしない。前のターンの背を保ち、手が埋まって中身が伸びるまで目次を動かさない。
   時間では縮めない。節目の間は手の数や意図の折り返しで中身が縮んでも、背を保つ。
@@ -6749,9 +6749,9 @@ hangar が自動で付けた状態は、札の頭に ✦ を置き、説明は�
 終わったセッションの画面は、2026-10-16 に作り替えた（試作で利用者が T1・H1・S5 を選んだ）。
 それまではトランスクリプトの先頭に「冒頭の 1 枚」を置いていたが、見出しと重なる事実の羅列（土台の要約、作成元、要約の誘い）で埋まり、本文の大半は等幅の道具の行で、目次は 1 ターンだと空いていたので、利用者が「見ようと思わない」と言った。
 
-- 見出しの下の 1 行（H1、`views/EndedFacts.tsx`、値は `presenters/session.ts` の `presentLeadCard`）。見出しの段（`PageHeading` の `below`）に、押せない理由の行の上に置く。ステータスの札（見出しに状態の札がある間は出さない）と設定した日、終了（止めた知らせ、中断。ほかの PC で実行中の間は、見出しの札の「<PC 名> で実行中」と食い違うので出さない。応答が途絶えた PC のロックなら出す）、「要約のみ」などの印、ターン、トークンとコスト、git の札、変更したファイルとアーティファクトの札、PR を小さい字で 1 行に並べる。
-  変更したファイルとアーティファクトの札は、押すとこの 1 行の下へ一覧が開く（同時には 1 つ）。変更したファイルの一覧の下に「差分を表示」を置く。
-- 要約の札（S5、`views/SummaryCard.tsx`）。土台の要約でない要約（Claude の `set_session_summary` や要約エンジンが書いたもの）があるか、作成中か失敗の知らせがあるときだけ、右の列の目次の上（実行中に現在の札が出るのと同じ場所）に置く。現在の札と同じ形で、左に完了の色の線（`inset 3px`）を引く。中身は「要約」と進捗、知らせ、本文、次のステップ、「要約を再生成」。作成元（要約器とモデルと時刻）は行にせず、進捗の title で読む。本文が長いときは札の中でスクロールし、目次を押しつぶさない（右の列の高さの 6 割まで）。札は目次といっしょに ⌘J で畳まれる。本文の無い会話は右の列を持たないので、本文の欄の上に置く。
+- 見出しの下の 1 行（H1、`views/EndedFacts.tsx`、値は `presenters/session.ts` の `presentLeadCard`）。見出しの段（`PageHeading` の `below`）に、押せない理由の行の上に置く。ステータス（見出しにステータスがある間は出さない）と設定した日、終了（止めた知らせ、中断。ほかの PC で実行中の間は、見出しのラベルの「<PC 名> で実行中」と食い違うので出さない。応答が途絶えた PC のロックなら出す）、「要約のみ」などの印、ターン、トークンとコスト、git のチップ、変更したファイルとアーティファクトのチップ、PR を小さい字で 1 行に並べる。
+  変更したファイルとアーティファクトのチップは、押すとこの 1 行の下へ一覧が開く（同時には 1 つ）。変更したファイルの一覧の下に「差分を表示」を置く。
+- 要約のカード（S5、`views/SummaryCard.tsx`）。土台の要約でない要約（Claude の `set_session_summary` や要約エンジンが書いたもの）があるか、作成中か失敗の知らせがあるときだけ、右の列の目次の上（実行中に現在のカードが出るのと同じ場所）に置く。現在のカードと同じ形で、左に完了の色の線（`inset 3px`）を引く。中身は「要約」と進捗、知らせ、本文、次のステップ、「要約を再生成」。作成元（要約器とモデルと時刻）は行にせず、進捗の title で読む。本文が長いときはカードの中でスクロールし、目次を押しつぶさない（右の列の高さの 6 割まで）。カードは目次といっしょに ⌘J で畳まれる。本文の無い会話は右の列を持たないので、本文の欄の上に置く。
 - 道具の行のまとめ（T1、`views/ToolGroup.tsx`、並びは `presenters/toolGroups.ts` の `groupRows`）は、下のトランスクリプトの段落。
 変更したファイルの並びと件数は `GET /api/sessions/:id/files`（画面を開いたときと、見ているセッションの run が終わったときに取る。失敗は知らせない補助の表示）を正とし、足した行と消した行は読み込んだ窓にあるファイルにだけ付ける。
 行を押すと選んだエディタで開く。
@@ -6763,7 +6763,7 @@ hangar が自動で付けた状態は、札の頭に ✦ を置き、説明は�
 セッション画面を開くたびに末尾を追う形で始め（`openAtLatestStep`）、前に上へ遡って追うのをやめていたセッションも開き直せば末尾から始まる。
 最初のページが届いて行の高さを測り終えるまで、末尾に着け直す。
 続けて呼んだツールの呼び出し（間に利用者や Claude の文、思考、知らせが挟まらないもの）は、1 行にまとめる（T1）。
-まとめの行は、呼んだ数だけの札（「ツール 5 件」）を 11.5px の控えめな字で置く。説明と時刻は出さず、失敗があれば行を赤にして「失敗 N」を添える（2026-11-18 の試作の案 A）。
+まとめの行は、呼んだ数だけのバッジ（「ツール 5 件」）を 11.5px の控えめな字で置く。説明と時刻は出さず、失敗があれば行を赤にして「失敗 N」を添える（2026-11-18 の試作の案 A）。
 開くときは `growIn`、畳むときは `collapseOut` で動かす。質問（AskUserQuestion）はまとめず、ほかの行と同じ形で残す。
 押すと、左の細い線の下に呼び出しを 1 つずつ小さい等幅の行（`ToolItem` の compact）で開き、各行は押すと今までどおり入出力が開く。1 回だけのまとめは、押すと中身までいっしょに開く。
 サブエージェントを起こした呼び出しはまとめずに 1 つで置き、畳んだままでも「サブエージェント X を見る」を押せる。
@@ -6779,11 +6779,11 @@ hangar が自動で付けた状態は、札の頭に ✦ を置き、説明は�
 窓に読み込んだ行の数は使わない（右の目次が「7+ ターン」、当時の上の帯が「104 ターン」と食い違っていたため）。
 最初の events が届くまでは数を出さない（仮の「0 ターン」を出さない）。
 サブエージェントを見ている間だけは統計が無いので、その窓の行の数を出し、古い行が残っていれば `+` を添える。
-閉じたときの札「目次 N」も同じ数で、届くまでは数を添えない。
-終わった画面で、要約の札が無く、ターンが 2 つ以下なら、右の列ははじめ畳み、「目次 N」の札にしておく（`presenters/tocFold.ts` の `tocFolds`）。
-そのときの開閉は保存する開閉（`transcriptOpen`）を使わず、その画面だけの開閉（`tocPeek`、保存しない）で持つ。札を押すか ⌘J で開き、セッション画面を開き直すと畳んだ形に戻る。
-`transcript.toggle` は mediator が同じ判定で行き先を振り分けるので、⌘J が保存する開閉を書き換えることはない。要約の札があるか、ターンが 3 つ以上なら、今までどおり保存する開閉に従う。
-別の PC で動いている会話は、手元に run が無くても終わった画面ではないので畳まない。見ている peer chat の状態が止まっていない（busy、idle、waiting）ことで見分ける（2026-11-25。1 ターン目で裏のサブエージェントを待つ会話を開くと、札と目次が畳まれていた）。
+閉じたときのバッジ「目次 N」も同じ数で、届くまでは数を添えない。
+終わった画面で、要約のカードが無く、ターンが 2 つ以下なら、右の列ははじめ畳み、「目次 N」のバッジにしておく（`presenters/tocFold.ts` の `tocFolds`）。
+そのときの開閉は保存する開閉（`transcriptOpen`）を使わず、その画面だけの開閉（`tocPeek`、保存しない）で持つ。バッジを押すか ⌘J で開き、セッション画面を開き直すと畳んだ形に戻る。
+`transcript.toggle` は mediator が同じ判定で行き先を振り分けるので、⌘J が保存する開閉を書き換えることはない。要約のカードがあるか、ターンが 3 つ以上なら、今までどおり保存する開閉に従う。
+別の PC で動いている会話は、手元に run が無くても終わった画面ではないので畳まない。見ている peer chat の状態が止まっていない（busy、idle、waiting）ことで見分ける（2026-11-25。1 ターン目で裏のサブエージェントを待つ会話を開くと、現在のカードと目次が畳まれていた）。
 統括の柱が開いている間は、どの会話も（実行中でも、ターンが多くても）右の列を畳む。
 柱の開閉は views が localStorage に持つので、柱が変わるたびに `orchestrator.pillar` で mediator の `State.orchestratorOpen` へ写し、`tocFolds` の引数（`pillarOpen`）として presenter と mediator が同じ判定を使う。
 畳んでいる間の開閉は上の `tocPeek` で持ち、保存した開閉（`transcriptOpen`）は書き換えない。柱を閉じると、覗いていた分（`tocPeek`、ペインの `panes.tocPeek`）も捨てて、各会話は保存した開閉に戻る。
@@ -6796,16 +6796,16 @@ hangar が自動で付けた状態は、札の頭に ✦ を置き、説明は�
 手の種類の色帯を行の下に出す。
 右パネルの開閉は ⌘J と、右の列の右上のボタンで行う（`session.toc.*` の辞書の鍵）。
 タブの列のある画面では、右の列の上端にタブの列と同じ高さの頭の行（`.toc-slot-head`）を置き、その右端に畳むボタンとキーの表示を置く（2026-10-12、利用者が選んだ試作の A「列の頭の行」）。
-ボタンは札にも目次にも属さず、列そのものの頭にある。
-頭の行と下の札の隙間は詰めるので、札と目次の縦の幅は減らない。
+ボタンはカードにも目次にも属さず、列そのものの頭にある。
+頭の行と下のカードの隙間は詰めるので、カードと目次の縦の幅は減らない。
 タブの列の無い画面（トランスクリプトの画面）では、目次の見出しの行の右端に置く。
-閉じると列ごと消え（`minmax(0, 1fr) 0px`、列の隙間も 0）、実行中は現在の札も、終わった後は要約の札も一緒に消える。「目次 N」の札がタブの列の右端に出る（終わった後はトランスクリプトの切り替えの行の右端）。
-どちらの画面でも、畳むボタンと「目次 N」の札は同じ右上の場所にあり、押した場所をもう一度押せば戻る。
-畳んでいる間はタブの列を全幅にかけ（`.c-body[data-folded]`）、閉じる動きの間も札を右端に留める。
-現在の札がある間は、「目次 N」の札にその状態の点を添え、札も中に畳まれていることを示す。
-以前は畳むボタンを目次の見出しの行の先頭（札の下）に置いていたが、目次のボタンが札まで畳み、開く場所（右上の札）とも離れていたので移した。
-窓が 1000px より狭いときは（`useNarrow`）、右の列を持たず、札を押すと現在の札と目次が本体の右に重なって開く。
-上乗せは本体の上端から重ね、タブの列のある画面では頭の行が「目次 N」の札の場所を覆う（キーの表示は添えない）。
+閉じると列ごと消え（`minmax(0, 1fr) 0px`、列の隙間も 0）、実行中は現在のカードも、終わった後は要約のカードも一緒に消える。「目次 N」のバッジがタブの列の右端に出る（終わった後はトランスクリプトの切り替えの行の右端）。
+どちらの画面でも、畳むボタンと「目次 N」のバッジは同じ右上の場所にあり、押した場所をもう一度押せば戻る。
+畳んでいる間はタブの列を全幅にかけ（`.c-body[data-folded]`）、閉じる動きの間もバッジを右端に留める。
+現在のカードがある間は、「目次 N」のバッジにその状態の点を添え、現在のカードも中に畳まれていることを示す。
+以前は畳むボタンを目次の見出しの行の先頭（現在のカードの下）に置いていたが、目次のボタンが現在のカードまで畳み、開く場所（右上のバッジ）とも離れていたので移した。
+窓が 1000px より狭いときは（`useNarrow`）、右の列を持たず、バッジを押すと現在のカードと目次が本体の右に重なって開く。
+上乗せは本体の上端から重ね、タブの列のある画面では頭の行が「目次 N」のバッジの場所を覆う（キーの表示は添えない）。
 このとき ⌘J も重なりの開閉になり、保存する開閉（`transcriptOpen`）の意味は広い窓のものとして保つ。
 目次の行の `TurnIndex` は、実行中は生きた run の id を持ち、終わった後は持たない（跳ばす相手が無い）。
 目次から画面を跳ばせない会話（opencode。presenter の `promptJump` が偽で、サーバの `caps.promptJump` と同じ）も、実行中でも run の id を持たない。
@@ -6823,7 +6823,7 @@ hangar が自動で付けた状態は、札の頭に ✦ を置き、説明は�
 読み上げの名前は「詳細を表示」（英語では Show raw entries）で、鍵は `session.transcript.rawToggle` と `session.transcript.rawToggleLabel` である。
 
 本文が無く、最後に動いてから 30 日を過ぎたセッションは、保持期間で本文が消えたとみなす。
-会話の欄と目次を出さず、理由の注記を一行置き、その下に要約の札を 1 列に積む（右の列が無いので本文の場所に出す。土台の要約も残った手がかりとして出し、何も無ければ「要約はありません」）。「要約のみ」の印は見出しの下の 1 行に出す。
+会話の欄と目次を出さず、理由の注記を一行置き、その下に要約のカードを 1 列に積む（右の列が無いので本文の場所に出す。土台の要約も残った手がかりとして出し、何も無ければ「要約はありません」）。「要約のみ」の印は見出しの下の 1 行に出す。
 実行中のセッションは、ターミナルを主、帯を従に置く。
 上部にタブ列があり、タブ 0 が Claude、以降がシェルである。
 セッション画面を離れると、そのセッションのターミナル接続は切る。
@@ -6856,20 +6856,20 @@ macOS の ⌥ は文字を変える（⌥C は ç）ので、⌘⌥C は文字�
 宛先は `LiveSessionDto.address` で UI へ渡す。`readRegistry` が、名前が 1 つだけならその名前、同じ名前が 2 つ以上あれば `名前 [ref]` を入れる。ソケットのパスが無ければ ref を作れないので、名前だけにする。
 名前も ref も、そのプロセスが生きている間だけ使える。
 
-目次（`TurnIndex`）は右の列にあり、実行中も終わった後も同じ場所に同じものを置く（実行中は現在の札の下）。
+目次（`TurnIndex`）は右の列にあり、実行中も終わった後も同じ場所に同じものを置く（実行中は現在のカードの下）。
 見出しは「目次」とターンの数、下端に「最新へ移動」である。
 「最新へ移動」は、目次が末尾まで見えていて、ターンを開いておらず、左のターミナルも跳ばしていないときは何もしないので出さない。上へスクロールするか、ターンを開くと出る。
-末尾にいて何も開いていない間に一覧が低くなっても（上の現在の札が伸びた、窓を縮めた）、末尾に留める（`TurnIndex` の大きさの見張り）。
+末尾にいて何も開いていない間に一覧が低くなっても（上の現在のカードが伸びた、窓を縮めた）、末尾に留める（`TurnIndex` の大きさの見張り）。
 #### セッション画面 C の部品（段 4 の PR 7 で作り、PR 8 で画面に付けた）
 
 設計は `docs/superpowers/specs/2026-10-09-stage4-screens-design.md` の 2.3、試作は `2026-10-09-session-screen/options.html` の C である。
 次の部品と経路は、PR 7 が今の画面を残したまま先に入れ、PR 8 が画面を切り替えて付けた。
 試験用の頁（`packages/ui/preview/primitives.html?only=session`、例は `preview/session.tsx`）で試作と並べて撮れる。
 
-- 現在の札（`views/NowCard.tsx`、値は `presenters/live.ts` の `presentNowCard`）。上の段落のとおり。
+- 現在のカード（`views/NowCard.tsx`、値は `presenters/live.ts` の `presentNowCard`）。上の段落のとおり。
 - ノートの編集の部品（`views/NoteEditor.tsx`、`views/EditableNote.tsx`）は、セッションのノートと一緒に 0.4.0 で消した。
-- 冒頭の 1 枚（`views/LeadCard.tsx`）は 2026-10-16 にやめ、見出しの下の 1 行（`views/EndedFacts.tsx`）と要約の札（`views/SummaryCard.tsx`）に分けた。値はどちらも `presenters/session.ts` の `presentLeadCard`。上の段落のとおり。
-- 見出しの名前の横の札（`views/SessionBadges.tsx`、`presentSessionBadges`）。
+- 冒頭の 1 枚（`views/LeadCard.tsx`）は 2026-10-16 にやめ、見出しの下の 1 行（`views/EndedFacts.tsx`）と要約のカード（`views/SummaryCard.tsx`）に分けた。値はどちらも `presenters/session.ts` の `presentLeadCard`。上の段落のとおり。
+- 見出しの名前の横のラベル（`views/SessionBadges.tsx`、`presentSessionBadges`）。
 - 目次だけの右パネル（`views/TocPane.tsx`）。240px の細い列で、中身は `TurnIndex`。開閉のボタンは `TocToggle`（既定は ⌘J と同じ `transcript.toggle`。狭い窓では渡された関数を呼ぶ）で、右の列の頭の行か、目次の見出しの行の右端（`TurnIndex` の `trail`）に置く。
 - 文は `session.strip.*`、`session.lead.*`、`session.note.*`、`session.lock.*`、`session.details.*`、`session.toc.*` などの辞書の鍵で、日英が同時にそろっている。
   1 ターンは英語で単数形（1 turn）にする（辞書の文の複数形の書き方。`presenters/stats.ts` の `turnsText`）。
@@ -6879,10 +6879,10 @@ macOS の ⌥ は文字を変える（⌥C は ç）ので、⌘⌥C は文字�
 端末は墨の板で、縁がそのセッションの状態で灯る。
 作業中は杏の輪、入力待ちは赤の輪を動かさずに置き、休みと終了は灯さない。
 タブは板から生えたフォルダの耳で、選んだタブが板と同じ墨色になってつながる。
-要約の札の作成元（進捗の title）は、何がこの要約を書いたのかが作り直すかどうかの判断に要るために持つ。
+要約のカードの作成元（進捗の title）は、何がこの要約を書いたのかが作り直すかどうかの判断に要るために持つ。
 要約器は「OpenAI 互換 / モデル名」「claude / モデル名」と言う。
 source_id の `lmstudio` は LM Studio だけだった頃の名前のまま残したが、中身は OpenAI 互換の要約器なので、画面には LM Studio と出さない（`summarizerLabel`）。
-他の PC で実行中なら、見出しの名前の横に「MacBook で実行中」（その PC の最終接続が 3 分より古ければ「MacBook から応答がありません」）の札を出し、最終確認の時刻を title と読み上げに持たせ、再開とフォークは理由を添えて押せなくする。
+他の PC で実行中なら、見出しの名前の横に「MacBook で実行中」（その PC の最終接続が 3 分より古ければ「MacBook から応答がありません」）のラベルを出し、最終確認の時刻を title と読み上げに持たせ、再開とフォークは理由を添えて押せなくする。
 手元に本文が無いセッションと、他の PC のロックがあるセッションでは「この PC で再開」を押せる（ロックが生きていれば、押すと停止を頼む確認の 1 枚が出る）。
 停止を頼んで引き継ぐ操作は、2026-10-16 に入れた（「他端末セッションのロックと『この PC で再開』」）。
 
@@ -6925,7 +6925,7 @@ Esc は Claude の中断に要り、利用者が xterm で自分で transcript �
 利用者の指示は打ったとおりに右寄せの青い吹き出しで見せる。
 ただし Claude Code が貼り付けを包む `<pasted_content id="…">…</pasted_content id="…">` は出さず、中身を吹き出しの中で左に線を引いた帯にして、本人の文と分ける（2026-11-26、`shared/pasted.ts`）。
 開きと閉じの id がそろったものだけを外し、記録と Claude に渡る文には触らない。
-一覧の一行、ライブの札の依頼、別 PC の目次、セッションの名前の代わりには本人の文を先に出し（`promptHead`）、検索の索引にはタグを外して中身も入れる（`stripPasted`）。
+一覧の一行、ライブのカードの依頼、別 PC の目次、セッションの名前の代わりには本人の文を先に出し（`promptHead`）、検索の索引にはタグを外して中身も入れる（`stripPasted`）。
 Claude の返答は吹き出しをやめ、白い面に地の文の Markdown として描く（幅は 76 字まで）。
 Markdown は段落、見出し、箇条書きと番号付き（入れ子を含む）、表、引用、横線、囲みのコード（言語名とコピーのボタン）、太字、斜体、打ち消し、インラインのコード、リンクを読む。
 バックスラッシュで逃がした記号は記号そのものの文字にし、`***` は斜体の中に太字を重ねる。
@@ -6937,10 +6937,10 @@ HTML は解釈しない。
 リンクにするのは http と https の宛先だけで、PR のリンクと同じく `target="_blank"` で外に開く。
 ほかの宛先（`javascript:` や相対のパス）は名前だけの文字にする。
 
-ツール呼び出しは 28px の 1 行に、ツール名の札、要約、結果の印、時刻を並べ、押すと下に中身を開く。
-札の色は手の種類（`packages/shared` の `steps.ts`、live-explainer と共有）で決め、読む＝灰、書く＝藍、走らせる＝杏、コミット＝緑、失敗＝赤、その他＝薄い灰にする。
+ツール呼び出しは 28px の 1 行に、ツール名のラベル、要約、結果の印、時刻を並べ、押すと下に中身を開く。
+ラベルの色は手の種類（`packages/shared` の `steps.ts`、live-explainer と共有）で決め、読む＝灰、書く＝藍、走らせる＝杏、コミット＝緑、失敗＝赤、その他＝薄い灰にする。
 試作の K1 は読む＝青、書く＝緑、web＝紫だったが、アプリの中で同じ種類が同じ色になることを優先して、live-explainer の色帯に合わせた。
-WebFetch と WebSearch は手の種類では「読む」なので、札も灰にする。
+WebFetch と WebSearch は手の種類では「読む」なので、ラベルも灰にする。
 中身は種類ごとに描き分ける（`presenters/tools.ts`）。
 Edit と MultiEdit は統合表示の差分にし、変わらない行は変わった所の前後 2 行だけを残して間を畳む。
 行番号は Edit の結果に付く `cat -n` の抜粋から読み、読めなければ番号を付けない。
@@ -7006,7 +7006,7 @@ DOM に載る行の数は件数によらず一定で、「追う」と「もっ�
 
 設計は `docs/superpowers/specs/2026-10-02-session-motion-design.md`（試作は `2026-10-02-session-motion/motion-proto.html`）で決め、内容はここへ移した。
 動かすのは、右の欄の開閉、ターンの目次、見出し周りとタブ、ターミナルの上の案内の帯、開いた直後である。
-現在の札は、描いた後に増えたツール呼び出しだけをフェードで入れ、一度だけ薄い杏色に光らせる（開いた直後とセッションを替えた直後は光らせない）。意図と問いは替わったときにフェードで入れ替える。札の灯は脈を打たせず静止させる（2026-10-11 の試作の D3）。動きを減らす設定では、どれも動かさない。
+現在のカードは、描いた後に増えたツール呼び出しだけをフェードで入れ、一度だけ薄い杏色に光らせる（開いた直後とセッションを替えた直後は光らせない）。意図と問いは替わったときにフェードで入れ替える。カードの灯は脈を打たせず静止させる（2026-10-11 の試作の D3）。動きを減らす設定では、どれも動かさない。
 動かさないのは、ターミナルの中身と、毎秒変わる経過時間である。
 
 共通の約束は次のとおりである。
@@ -7031,7 +7031,7 @@ DOM に載る行の数は件数によらず一定で、「追う」と「もっ�
 
 各箇所の振る舞いは次のとおりである。
 
-- 右の欄の開閉：閉じる動きが終わるまで中身を描き続け、終わったら外す（`usePresence`）。タブの帯の開くボタンは、開き始めにその場で外し、出る動きは付けない。実行中の画面（現在の札と目次）も終わった画面（目次だけ）も、同じ本体（`.c-body`）の列を同じ `paneMotion` で動かす。狭い窓の重なりの目次は、列ではないので動かさない。開閉の間、端末は折り返さない（tmux の描き直しは動きが終わってから 1 回）。開閉はセッションごとに覚えているので、別のセッションへ替えて開閉が替わったときは、動かさずにすぐその形にする。
+- 右の欄の開閉：閉じる動きが終わるまで中身を描き続け、終わったら外す（`usePresence`）。タブの帯の開くボタンは、開き始めにその場で外し、出る動きは付けない。実行中の画面（現在のカードと目次）も終わった画面（目次だけ）も、同じ本体（`.c-body`）の列を同じ `paneMotion` で動かす。狭い窓の重なりの目次は、列ではないので動かさない。開閉の間、端末は折り返さない（tmux の描き直しは動きが終わってから 1 回）。開閉はセッションごとに覚えているので、別のセッションへ替えて開閉が替わったときは、動かさずにすぐその形にする。
 - ターンの目次：新しい行は入る形で末尾に入り、何も開いていない間は末尾へ滑らかに追従する（reduced motion、最初の描画、セッションやサブエージェントを替えた描画、空や仮の行から埋まった描画は即座）。ターンを開くと中身が伸びて入り、閉じると畳んで出る。開いたターンの寄せ（`revealWithin`）は、伸び切ったあとに一気に行う（滑らかには動かさない）。見出しの数（ターン N）は、届いたときに薄れから現し（`fadeIn`）、以後は `RollingText` で数字だけを回す。セッションやサブエージェントを替えたときは回さない。読み込みの印は、利用者が押した古い側の読み込み（`loadingOlder`）と、追記の読み込みに分け、追記の読み込みでは目次のボタンも数も動かさない（追記のたびに「読み込んでいます」へ替わって揺れていた）。ボタンの文字は、利用者が押したときだけ `--dur-fast`（200ms）で薄く入れ替える。古いターンを先頭へ読み込んだときは動かさず、スクロールの位置も保つ。目次の行の並びは FLIP で滑らせない（新しい指示は末尾に足すだけで、残りは動かない）。
 - 見出し周りとタブ：要約の一行は、初めて届いたときと文が変わったときに、左から `--rise` 浮かんで入る。タブは、足されたら幅を伸ばして入り、閉じたら幅を畳んで出る。畳んで出るタブは役もフォーカスも持たない見た目だけの複製にする。
 - 案内の帯：信頼の案内、終了の案内、transcript の帯は、伸びて入り、畳んで出る。帯の高さが変わる間は、端末の板に `data-layout-moving` を付ける。
@@ -7047,9 +7047,9 @@ DOM に載る行の数は件数によらず一定で、「追う」と「もっ�
 - Claude Code の節：リード、アカウント（`AccountSettings`）、新しいセッションの既定（デフォルトのモデルと Remote Control）、Claude Code に渡す設定、会話を残す期間、互換、ステータスライン、シェル連携、MCP サーバー、セットアップのすゝめ、`claude` のパス。共通の節には Claude 専用の行を残さない。保持の説明は「Claude Code の cleanupPeriodDays です。Codex と opencode の会話は対象外です。」である。
 - Codex の節：リード、Codex のアカウントの一覧（`CodexAccountsSettings`。`codexEnabled` が切、または Codex のアカウントが届いていなければ出さない）、Codex の面（`CodexSection`）、`codex` のパス（空欄なら PATH から探す）。
 - opencode の節：リード、opencode の面（`OpencodeSection`）、`opencode` のパス。
-各節の見出しの絵と札（ベータ）は、ページの見出しが出す。
+各節の見出しの絵とラベル（ベータ）は、ページの見出しが出す。
 2026-10-13 に、上級者向けのベータのクラウド同期を後ろへ下げた。2026-10-25（0.9.4）に、毎日触るもの、一度整えるもの、上級者向け、読むだけのもの、の順に組み替えた。Claude Code まわりの設定が一般・連携・ツールに散っていたのをセッションの節に集め、「情報」はアプリについての情報と使用量の集計が同居していて名前が合わなかったので、使用量と Hangar についてに割った。バージョンと更新は前例（Chrome の「Chrome について」、Obsidian、Docker Desktop）どおり同じ所に置き、一番下にする。名前は Gemini と Fable と詰め、カタカナや硬い語（ライフサイクル、既定値、環境設定）は退けた。
-クラウド同期の目次の行には、名前の横に「ベータ」の小札（`.tag-beta`）を添え、状態の段（同期オフ、同期済み）は潰さない。読み上げの名前は「クラウド同期 ベータ、同期オフ」である。
+クラウド同期の目次の行には、名前の横に「ベータ」のラベル（`.tag-beta`）を添え、状態の段（同期オフ、同期済み）は潰さない。読み上げの名前は「クラウド同期 ベータ、同期オフ」である。
 節を開いた頭には、同期していてもいなくても「上級者向けのベータです。始めるには、リポジトリの clone、ターミナルでの CLI、自分の Cloudflare アカウントが要ります。」の 1 文を置く。
 セッションの節の「ステータスの自動処理」の 1 枚は、claude への指示ではなく hangar の振る舞いのスイッチで、自動の Done（`autoDone`）と長く動いていないものの日数、Done と Archived の自動の停止（`autoPark`）である（どれも既定は入り。「実行中の状態」と「指示の注入」の節）。すぐ上の「Claude Code に渡す設定」に、区切りで Done／Paused を確かめさせるスイッチがある。
 「勝手に Done になった」「勝手に止まった」と思った人が、同じ節で両方を見つけられるようにするためである。
@@ -7068,18 +7068,18 @@ Hangar についての節は、殻の中では更新（バージョンと最終�
 一般は通知の状態、セッションは保持期間とセッションの数、クラウド同期は同期の状態と最終受信（同期していなければ「同期オフ」）、Claude Code の節と環境は直すものの数（「要修正 N」。無ければ「問題なし」「すべて検出」）、要約は選んだもので言い分け、使わないなら淡い「オフ」、Claude なら「Claude（枠を使う）」、OpenAI 互換ならモデルの一覧が取れたかと接続テストの結果（「OpenAI 互換、接続済み」「OpenAI 互換に接続できません」）、使用量は「直近 30 日 · N セッション」（プロジェクト別の件数の和。日ごとの件数は日をまたぐ会話を重ねて数えるので使わない）、Hangar については殻の中で更新の状態、ブラウザでバージョンである。
 繋がらない警告は OpenAI 互換を選んだときだけ出す（試作 3 節の 2b の推す案 A）。
 Claude Code の節と環境は、準備の確かめが届くまで「確認中」と言う。Codex と opencode の節は有効かどうか（「オフ」など）を言う。使用量も、集計が届くまで「確認中」と言う。
-読み上げの名前は「環境、すべて検出」の形で、節の名前と状態を含む（クラウド同期はベータの小札も含む）。
+読み上げの名前は「環境、すべて検出」の形で、節の名前と状態を含む（クラウド同期はベータのラベルも含む）。
 目次は上下の矢印、Home、End で行を移り、選ぶのは Enter と Space である。開いている行だけが Tab の道に入る。
 幅が 1000px 以下の窓では、目次は頁の上に並べる（節を切り替える道は目次だけなので、消さない）。
 直すもの（無くても動くものを除く ✗）がある節（連携と環境）には、目次の状態と、右の節の見出しに「要修正 N」を出す。
-Claude Code との互換のずれは、利用者が直せるものではないので直すものに数えず、目次の状態も見出しの札も要修正にしない。
+Claude Code との互換のずれは、利用者が直せるものではないので直すものに数えず、目次の状態も見出しのラベルも要修正にしない。
 「要修正」は、利用者が手を打てるものだけを指す言葉にしておく。
 新しいフォルダの作成場所は任意なので、決めた場所がその PC に無くても要修正に数えず、欄の下に注意の色で「この場所が見つかりません」と「空にするか、別の場所を選んでください」を出す（`workspaceLine` の soft）。古い設定のまま上げた利用者で、`~/workspace` がその PC に無いときに起きる。
 オンとオフの項目はスイッチにして行の右端に置き、ターミナルアプリはアプリのアイコンを添えた切り替えの帯、要約エンジンのモデルは一覧、1 時間の上限は ± の付いた数値の欄にする。
 スイッチと帯は切り替えた時点で保存する。
 環境の節の先頭には、psmux（Windows）か tmux の状態の行を置く（段 6 の B3、`views/MuxSection.tsx`）。
-見出しの札で「インストール済み」か「未インストール」かを出し、済んでいれば版とパスを、無ければ入れるコマンドを添え、「再確認」のボタンを置く。
-psmux が 3.4.0 より古いときは、札を「更新が必要」にし、版の行に「（3.4.0 以上が必要です）」を添え、症状、上げる前の注意 2 点（psmux を止めるので動いているセッションは全部止まる、hangar の端末ではなく外の PowerShell で打つ）、上げる 1 行（`PSMUX_UPGRADE_COMMAND`、止める・`winget upgrade`・`tmux -V`）のコピー、「上げたら再確認」を本文に並べる（issue #245）。
+見出しのラベルで「インストール済み」か「未インストール」かを出し、済んでいれば版とパスを、無ければ入れるコマンドを添え、「再確認」のボタンを置く。
+psmux が 3.4.0 より古いときは、ラベルを「更新が必要」にし、版の行に「（3.4.0 以上が必要です）」を添え、症状、上げる前の注意 2 点（psmux を止めるので動いているセッションは全部止まる、hangar の端末ではなく外の PowerShell で打つ）、上げる 1 行（`PSMUX_UPGRADE_COMMAND`、止める・`winget upgrade`・`tmux -V`）のコピー、「上げたら再確認」を本文に並べる（issue #245）。
 アプリから winget を起こす道は採らない。hangar 自身のセッションが psmux を握っているので、置き換えに失敗しやすい。
 パスの欄（新しいディレクトリの作成先はセッションの節、tmux、claude、Node は環境の節にある）は、欄を出たとき（または Enter）に、その 1 項目だけを保存する。保存のボタンは持たない。
 値は前後の空白を落として見比べ、変わっていなければ送らない。
@@ -7099,11 +7099,11 @@ Claude の行は「Claude の使用量を消費します。」と、選ぶ前に
 Claude の欄は、要約に使う Claude のモデル（一覧から選ぶか、名前を打つ）と、1 時間の上限である。
 モデルと上限は「保存」でまとめて保存し、そのボタンの横に同じ「✓ 保存しました」を出す。接続テストのボタンは `summarizer.test` を出し、結果をその下に出す。
 使わないときは欄も保存も接続テストも出さない。
-連携の 3 枚の札（MCP サーバー、ステータスライン、シェル連携）は、殻の中ではボタンで書く（0.4.0、試作の連携 A）。
-札の形と説明文はそのままにし、コマンドの欄をボタンに替える。ボタンの横には「書き込む先：<パス>」と「書く前にバックアップを取ります」を常に出す。
+連携の 3 枚のカード（MCP サーバー、ステータスライン、シェル連携）は、殻の中ではボタンで書く（0.4.0、試作の連携 A）。
+カードの形と説明文はそのままにし、コマンドの欄をボタンに替える。ボタンの横には「書き込む先：<パス>」と「書く前にバックアップを取ります」を常に出す。
 入っていなければ入れるボタン（登録…、設定…、インストール…）、入っていれば解除のボタン（登録を解除…、設定を解除…、アンインストール…）である。
 ボタンは殻に頼む（`setup.run`）だけで、書く中身は殻の承認の窓が見せ、承認されたときだけ CLI が書く（「承認の窓」の節）。
-返事を待つあいだは押した札を「確認中…」にし、ほかの札のボタンも押せなくする。殻は承認の窓を 1 つしか出さないからである。
+返事を待つあいだは押したカードを「確認中…」にし、ほかのカードのボタンも押せなくする。殻は承認の窓を 1 つしか出さないからである。
 ステータスラインのスクリプトが無いときは押せない（/statusline で作ってから）。tmux が無い PC のシェル連携にはボタンを出さない。
 コマンドは「ターミナルで行うとき」に畳んで残す。
 ブラウザで開いた画面は書き込まない。ボタンを出さず、その旨と、ターミナルで打つコマンドを出す。
@@ -7114,17 +7114,17 @@ Windows では貼る先を PowerShell とみなし、英数字と `\ : . _ -` �
 コピーのボタンは、ランタイムがクリップボードに写せたと返してから（Mediator の `copied` が進んでから）「コピーしました」を出す。
 写せなかったときは「コピーできませんでした。文字を選んで ⌘C で写してください」とだけ知らせ、写そうとした中身はトーストに出さない。
 参加コードのような、承認されれば PC を追加できる値も同じボタンで写すからである。
-MCP サーバー、ステータスライン、シェル連携の見出しの右には、登録済みか未登録か、設定済みか未設定か、この PC はインストール済みか未インストールかの札を置く。
-Claude Code の節の最後には「Claude Code に環境を見てもらう」の札を置く（試作の案 C、`views/SetupGuideCard.tsx`。仕組みは「セットアップのすゝめ」の節）。
-見出しの右に版の札（灰色の `v0.7.0` の形）、本文に「この一言を Claude Code に貼ると、あなたの環境を読むだけで診断し、散らばった会話のフォルダの登録や連携を提案します。書き換えは、あなたが承認してからです。」を置く。
+MCP サーバー、ステータスライン、シェル連携の見出しの右には、登録済みか未登録か、設定済みか未設定か、この PC はインストール済みか未インストールかのラベルを置く。
+Claude Code の節の最後には「Claude Code に環境を見てもらう」のカードを置く（試作の案 C、`views/SetupGuideCard.tsx`。仕組みは「セットアップのすゝめ」の節）。
+見出しの右に版のラベル（灰色の `v0.7.0` の形）、本文に「この一言を Claude Code に貼ると、あなたの環境を読むだけで診断し、散らばった会話のフォルダの登録や連携を提案します。書き換えは、あなたが承認してからです。」を置く。
 tmux と claude があれば、見出しと本文の右に主ボタン「エージェントで診断…」だけを置く（一言の枠は出さない。試作 S2）。起動できない間のコピーから入れ替わるときは、ボタンを `fadeIn` で入れる。
 無ければ、その下に貼る一言を等幅の枠でそのまま見せ、右に主ボタン「コピー」を置く。写せたら `COPIED_MS`（1.6 秒）のあいだ「コピーしました」にする。
 コピーは書き込みではないので、ブラウザで開いた画面でも押せる。足（注記と「セットアップのすゝめを表示」）はどちらの形でも残す。
 いちばん下に淡い文「フォルダの移動や削除はしません。CLAUDE.md にも触れません。」と「手引きの中身を見る」を置く。
 「手引きの中身を見る」は写した md を設定のエディタで開く（`setupGuide.openEditor`）。エディタが見つからないときは、ほかの「<名前> で開く」と同じ面を出す。
-写しが取れていない（同梱物が無い）ときは札を出さない。
+写しが取れていない（同梱物が無い）ときはラベルを出さない。
 Claude Code の節には「Claude Code との互換」の節を置く（試作は `docs/superpowers/specs/2026-10-07-stage0-claude-compat/checks.html` の A4、B1、C2）。
-見出しの右の札で状態を言い、本文に hangar が読む Claude Code の形と、手元の版と確かめた版を出す。
+見出しの右のラベルで状態を言い、本文に hangar が読む Claude Code の形と、手元の版と確かめた版を出す。
 問題なしは緑の「✓ 問題なし」、未確認の版は印の無い灰色の「未確認の版」で、版の並びに「まだ確かめていない版です。動きは止めていません」を添える。
 ずれは注意の色の「! ずれ N 件」で、止めた機能を「〜を止めています」「〜を控えています」の一覧で常に出し、契約、値、版、最初に見た時刻、止めた機能の表を「ずれ N 件の中身」で畳む。
 表の下に記録の置き場（`~/.agent-hangar/compat.json`）と「報告用に写す」を置く。
@@ -7133,7 +7133,7 @@ Claude Code の節には「Claude Code との互換」の節を置く（試作�
 契約だけでは、CLI の 4 つの出力、statusline の自動で直す単位、レジストリの項目ごとに、止めるものが 1 つに決まらないからである。
 判定はホームの帯の始める前の確認の互換の行と同じもの（`compatState` と `presentCompat`）を使う。
 準備の確かめが届く前と、`compat` の無い古いサーバの答えでは、節の本文の下に「確かめています」と出す。
-クラウド同期の節は 1 頁に、上から、状態（見出しの右の札と、状態、最終受信、未送信の変更、未送信のトランスクリプト）、操作（今すぐ同期、同期を一時停止、PC を追加）、PC の一覧、Claude Code の設定の同期（常設の行。中身はダイアログで見せる。「設定の同期の作り直し」の節の「画面（PR 17）」）、Cloudflare の使用量と料金、この PC の参加を解除を置く。
+クラウド同期の節は 1 頁に、上から、状態（見出しの右のラベルと、状態、最終受信、未送信の変更、未送信のトランスクリプト）、操作（今すぐ同期、同期を一時停止、PC を追加）、PC の一覧、Claude Code の設定の同期（常設の行。中身はダイアログで見せる。「設定の同期の作り直し」の節の「画面（PR 17）」）、Cloudflare の使用量と料金、この PC の参加を解除を置く。
 PC の一覧は、小見出し「PC」と「スマホ」で 2 つの表に分ける（試作 cloud-e2e の E2、2026-10-17 に利用者が選んだ）。
 PC の表の列は名前、OS（macOS、Windows）、参加日、最終同期である。
 互換の版 9 で IP と所在地をやめ（保存も表示もしない）、名前と OS は封じた名簿から出す。
@@ -7197,10 +7197,10 @@ Claude Code の設定の同期は、常設の行で、スイッチと、届い�
 Codex と opencode の種類は、その PC でそのエージェントが有効なときだけ出し、共通のスキルはどちらかが有効なときだけ出す。
 つまみは設定の `configKinds` に、変えた鍵だけを `settings.update` で保存する。
 自動で走るコードの種類（または束）を自動にするときだけ、行の下に 1 文の帯を開き、「自動にする」を押すまで保存しない。ほかの種類と、確認や切への変更は、その場で保存する。
-Git などで管理された入れ物の札と、有効にする前の確認の帯、増えた対象の知らせは、対象ごとの入切（`configTargets`）をやめたので出さない。
+Git などで管理された入れ物のカードと、有効にする前の確認の帯、増えた対象の知らせは、対象ごとの入切（`configTargets`）をやめたので出さない。
 送らなかった項目は理由ごとの群（シークレット、この PC だけ、未対応のキー）に分け、「それでも送る」は行の下の帯で確かめてから送る（3A、3a）。未対応のキーは送れないので、行の件数とベルの件数に入れない（`unknownKeyCount`）。
-適用内容の確認は、対象の札（Claude Code、Codex、opencode、共通の skills、Hangar の設定）で絞り込める 1 つの一覧にし、競合、承認が必要なもの、そのまま適用するもの、保留（畳む）の順に群を置く（4B、4a、4α）。絞り込みは見せる行だけを変え、適用するものは変えない。
-説明文の件数と内訳は、そのまま書き込む項目（競合と承認が必要なものを除く）だけで数え、札ごとに作る。札がその対象なら書き込み先とバックアップ先（`backups/<入れ物>-config/`）を言い、「すべて」で対象が 2 つ以上なら対象ごとの書き込み先を並べる。畳んだ群の抜粋も、その札の項目だけから作る。Hangar の設定はバックアップを取らないので、そう言わない。
+適用内容の確認は、対象のカード（Claude Code、Codex、opencode、共通の skills、Hangar の設定）で絞り込める 1 つの一覧にし、競合、承認が必要なもの、そのまま適用するもの、保留（畳む）の順に群を置く（4B、4a、4α）。絞り込みは見せる行だけを変え、適用するものは変えない。
+説明文の件数と内訳は、そのまま書き込む項目（競合と承認が必要なものを除く）だけで数え、カードごとに作る。カードがその対象なら書き込み先とバックアップ先（`backups/<入れ物>-config/`）を言い、「すべて」で対象が 2 つ以上なら対象ごとの書き込み先を並べる。畳んだ群の抜粋も、そのカードの項目だけから作る。Hangar の設定はバックアップを取らないので、そう言わない。
 Hangar の設定だけを適用するときは、サーバが PUT の場で書いて適用内容から外すので、残りが空なら殻を呼ばずに適用済みとする。
 ヘッダーの同期の語を押すと、設定がこの節で開く（`#/settings?at=sync`。`sync` は `cloud` の別名）。
 ヘッダーの同期の一行は状態を示すだけなので、同期の操作はこの節が唯一の置き場である。
@@ -7210,21 +7210,21 @@ Hangar の設定だけを適用するときは、サーバが PUT の場で書�
 同期の状態の語（同期済み、送信中、受信中、同期を一時停止中、無料枠で停止 · 9:00 にリセット、同期エラー、同期オフ）はヘッダーの同期の一行と同じ表（`presenters/syncLabel.ts`）から引き、索引の進み（索引を準備中、索引 10 / 200 件、索引の作り直し 10 / 200 件）もヘッダーと同じ関数で作る。
 何度も失敗して 30 分おきの再試行に回したトランスクリプトは「送信に失敗したトランスクリプト」と呼ぶ（用語集のとおり）。まだ送っていないものは「未送信のトランスクリプト」、最後に受け取った時刻は「最終受信」と言う。
 操作ボタン（今すぐ同期、同期を一時停止、PC を追加）の下に「使用量と費用」の段を置く（試作は `docs/superpowers/specs/2026-10-02-cloud-usage/usage-merged.html`、仕組みは「クラウド同期」の「使用量と費用」の節）。
-上に札を 3 枚並べる。「今月の請求」は `$0.00` と「9/30 分まで」、「D1 の書き込み（今日）」は割合と行数、「プラン」は「Workers 無料」と「R2 従量」である。
+上にカードを 3 枚並べる。「今月の請求」は `$0.00` と「9/30 分まで」、「D1 の書き込み（今日）」は割合と行数、「プラン」は「Workers 無料」と「R2 従量」である。
 その下に棒の一覧を置く。
 今日の枠（D1 の書き込み、Workers の要求）、区切り、今月の枠（R2 の各項目）の順で並べる。
 添え書きは「今日の枠は 9:00 に戻る」と、出どころ（「Cloudflare の数 · 2 分前」か「数は不明（hangar は数えません）」）である。
 9:00 は枠が戻る時刻（次の 00:00 UTC）を端末の時刻で書いたもので、決め打ちしない。
 状態ごとの姿を持つ。
-D1 が上限の 80% 以上なら、札と棒を注意の色にして、凡例に「あと N 行で無料枠の上限です · 9:00 に戻る」と出す。
-Cloudflare の上限で退いている間は、札と棒を止まった色にして、枠が戻る時刻と、戻れば自動で再開することを帯で言う。
-トークンを入れていない端末では、hangar は数えないので、札を 3 枚とも値の無い印と「トークンが要ります」にし、今日の棒は描かず、案内の帯と `npm run hangar -- setup cloud --usage-token` を出す。
+D1 が上限の 80% 以上なら、カードと棒を注意の色にして、凡例に「あと N 行で無料枠の上限です · 9:00 に戻る」と出す。
+Cloudflare の上限で退いている間は、カードと棒を止まった色にして、枠が戻る時刻と、戻れば自動で再開することを帯で言う。
+トークンを入れていない端末では、hangar は数えないので、カードを 3 枚とも値の無い印と「トークンが要ります」にし、今日の棒は描かず、案内の帯と `npm run hangar -- setup cloud --usage-token` を出す。
 このコマンドも wrangler で Worker の秘密を入れるので、前に「リポジトリを clone して npm install した場所で、次を実行してください。」を添える（`cloudUsage.command.where`）。CLI の案内（`offerUsageToken`、`USAGE_TOKEN_HELP`）も同じことを言う。
 一時停止と上限の間は Cloudflare に問い合わせないので、そのときは「トークンが要ります」の代わりに「同期の停止中」と言う。
 取れなかったときは最後の値を出し、出どころの文を「Cloudflare の数 · 14:02 · 取得に失敗」にする。
-Workers Paid のときは今日の枠の棒と D1 の札を出さず、札は請求とプランだけ、棒は今月の項目だけにする。
+Workers Paid のときは今日の枠の棒と D1 のカードを出さず、カードは請求とプランだけ、棒は今月の項目だけにする。
 ヘッダーの同期の一行は、Cloudflare の上限で退いている間「無料枠で停止 · 9:00 にリセット」（赤い点）と言う。
-設定のクラウド同期の節も同じで、見出しの右の札は止まった色で「無料枠で停止」と言い、「状態」はヘッダーと同じ語（戻る時刻つき）で言い、ボタンは「今すぐ同期」だけを出して、一時停止の切り替えは出さない（利用者は止めていないため）。
+設定のクラウド同期の節も同じで、見出しの右のラベルは止まった色で「無料枠で停止」と言い、「状態」はヘッダーと同じ語（戻る時刻つき）で言い、ボタンは「今すぐ同期」だけを出して、一時停止の切り替えは出さない（利用者は止めていないため）。
 手で止めたときは、「同期を一時停止中」と言う。
 ステータスラインの節は追記の有無と追記先のパスを出す。書き込むのは上のボタン（殻の中）か CLI である。
 スクリプトはあるが hangar の行が入っていないときは、「ステータスラインのスクリプトはあります。hangar へ値を渡す数行は、まだ入っていません。」と言う。
@@ -7259,7 +7259,7 @@ MCP の登録の有無は `~/.claude.json` の `mcpServers.hangar` を読んで�
 同じコマンドは、ターミナルで同じことをするコマンドである。
 解除とアンインストールの主のボタンは赤にする。
 設定の適用と戻すが、Claude Code のほかの対象（Codex、opencode、共通のスキル）に書くときは、窓に対象の名前を出す。
-何をどこにの各行はファイルのパスの前に、見立ての `files[].target` の対象の名前を小さい札で添え、補足の表は先頭に「対象」の行（`plan.targets` と `files[].target` から集めた、重複と別名をまとめた並び。`claude-hooks` などは Claude Code にまとめる）を足す。
+何をどこにの各行はファイルのパスの前に、見立ての `files[].target` の対象の名前を小さいラベルで添え、補足の表は先頭に「対象」の行（`plan.targets` と `files[].target` から集めた、重複と別名をまとめた並び。`claude-hooks` などは Claude Code にまとめる）を足す。
 Claude Code だけに書くときは、パスで足りるので出さない（今までの見え方のまま）。
 バックアップの置き場は対象ごとに 1 行ずつ出す（`backups/claude-config/`、`codex-config/`、`opencode-config/`、`agents-skills-config/`）。
 完了の段は、結果の `generations`（対象と世代の名前の並び）から、書いた対象ごとの世代を出す。古い CLI は `generation`（Claude の世代）だけを返すので、それだけのときは Claude の世代として読む。
@@ -7275,7 +7275,7 @@ Claude Code だけに書くときは、パスで足りるので出さない（�
 失敗は「書き込めませんでした。何も変えていません。」と理由を出し、閉じると再読み込み（見立てを出させ直して確認へ戻る）を置く。
 書く先が見せた後に変わっていたとき（`changed`）は、別のプログラムが変更したと言い、再読み込みを促す。
 
-殻への結果は、書けたらすぐ返す（画面の札がすぐ変わる）。
+殻への結果は、書けたらすぐ返す（画面の表示がすぐ変わる）。
 取り消しと失敗は、窓を閉じたときに返す（失敗のあとに再読み込みして書き直せるからである）。
 書いている最中に窓を閉じられたら、書き終わったところで結果を返す。
 窓は同時に 1 つだけで、出ているあいだの別の頼みは `busy` で返し、出ている窓を前に出す。
@@ -7311,13 +7311,13 @@ Paused は戻ってくるものなので外さない。
 新たに入力待ちになったセッションは、右下に 1 件 1 枚のカードとして積む。
 カードには赤い縦の帯、名前、待っている時間、プロジェクト、問い（2 行まで、取れなければ「入力を待っています」）、「ターミナルで答える」を置く。
 どこを押しても、そのセッションを開いてターミナルにフォーカスする（`session.open` の `focus: 'terminal'`）。
-カードに選択肢は出さない。開いた先では、Codex と opencode の札は本文の真上の帯で、Claude Code の札はターミナルで答える。
+カードに選択肢は出さない。開いた先では、Codex と opencode の確認は本文の真上の帯で、Claude Code の確認はターミナルで答える。
 カードは入力待ちが解けるまで残し、時間では消さず、閉じるボタンも持たない。
 解けたら下げる。
 そのセッションを開いたときも下げ、離れた後もその入力待ちでは積み直さない。
 いま開いているセッションが入力待ちになったときは、見えているので積まない。
 カードは 3 件まで並べ、新しいものほど下（窓の角の側）に置く。
-Home を見ている間と、そのセッション自身の画面を見ている間は、その件のカードを出さない。Home は「要対応」の札が、セッション画面は端末の縁の灯と端末そのものが言っているからである。ほかの画面では出す。サイドバーの件数、macOS の通知、Dock のバッジは変えない。
+Home を見ている間と、そのセッション自身の画面を見ている間は、その件のカードを出さない。Home は「要対応」のラベルが、セッション画面は端末の縁の灯と端末そのものが言っているからである。ほかの画面では出す。サイドバーの件数、macOS の通知、Dock のバッジは変えない。
 4 件目からは「ほか N 件をホームで見る」の小さな錠剤にまとめ、押すとホームの要対応へ移る。
 通知の誘いはカードに添えない。始める前の確認の任意の行「通知」になった（下の、許可の尋ね方）。
 確認や入力のあるダイアログ（未解決のプロジェクト、確認、新しいセッション、昇格、保持期間、設定の取り込み）が開いている間は、カードも錠剤も押せない。
@@ -7373,7 +7373,7 @@ macOS と Windows は同じ識別子（タグと組）の通知を置き換え�
 そこでサーバ（ブラウザでは頁）は、問いの文の無い通知に印（`bare`）を付けて渡し、殻はそれをセッションごとに 2 秒預かる（`notify::hold`）。
 預かっている間に同じセッションの問いの文の入った通知が来たら、預かった分を捨てて、問いの文の通知を 1 回だけ出す。
 来なければ、預かった分（代わりの文）を出す。
-預かりの時間を過ぎてから届いた問いの文は出し直さない（右下の札とホームの要対応には問いの文が出る）。
+預かりの時間を過ぎてから届いた問いの文は出し直さない（右下の通知カードとホームの要対応には問いの文が出る）。
 待つ間に答えた入力待ちは、頁が `notify_prune` で顔ぶれから外すので、殻は預かった分を捨てて何も出さない。
 窓が前にあるかは、預かった通知も出す瞬間に見直す。
 出した通知は殻のログに 1 行ずつ残す（macOS は `notification handed to macOS`、Windows は `toast handed to Windows`）。出し直さなかった問いの文も 1 行残す。回数を後から数えるためである。
@@ -7461,9 +7461,9 @@ Windows には通知の許可を尋ねるダイアログが無いので、`notif
 バッジは Tauri の `set_badge_count` で出す。
 macOS では Dock のバッジも通知の設定の「バッジ」に従うので、許可を求めるときは表示と音に加えてバッジも求める（`notify.rs` の `authorization_options`）。
 macOS は、署名の壊れた `.app`（署名せずに入れた手元の build）からの許可の求めを、システム設定で許可していても、ダイアログを出さずにエラーで断る（2026-10-24 に macOS 27 で実測）。
-macOS 27 では、許可の札で「許可」を押しても、求めの答えは断られた（エラー付き）になり、許可が書かれるのは約 2 秒後である（2026-10-30 に VM で実測）。
+macOS 27 では、許可の確認で「許可」を押しても、求めの答えは断られた（エラー付き）になり、許可が書かれるのは約 2 秒後である（2026-10-30 に VM で実測）。
 そのため殻は、断られたと答えたあと 0.5 秒おきに 5 秒まで許可の状態を読み直し、許可に変わっていれば許されたとみなす（`notify.rs` の `granted_after_refusal`）。
-読み直さないと、札を出させた最初の通知が捨てられ、頁の［許可する］から求めたときは断られたと知らせてしまう。
+読み直さないと、許可の確認を出させた最初の通知が捨てられ、頁の［許可する］から求めたときは断られたと知らせてしまう。
 読み直しても断られたままなら、殻は理由をログ（`notifications refused by macOS: …`）に書く。
 手元の build は `npm run build-mac-local -w apps/desktop` で、build の出力に署名してから入れる。専用のキーチェーンがあれば証明書で、無ければ ad-hoc で署名する（`docs/signing.md`）。
 ブラウザでは Web Notification と `navigator.setAppBadge` を使い、どちらも無ければ何もしない。
@@ -7503,21 +7503,21 @@ OS で切られているときの案内は、許可する場所の名前を OS �
 画面は切り替えず、右下に知らせを 1 枚積む（`Toast.openPrompt`、`OpenPromptToast`）。同じ会話への求めは新しい 1 枚にまとめる。
 並びは、状態の丸、開く先の会話の題（1 行目）、求めた会話の題（2 行目。null なら出さない）、「開く」、閉じる × の 1 列で、説明の文は足さない。
 「開く」は今のペインをその会話に切り替える（`session.open`）。
-消え方は info と同じで、時間で消え（`INFO_TOAST_MS`、乗せている間は止める）、× でも消せる。出入りも他の札と同じ。
+消え方は info と同じで、時間で消え（`INFO_TOAST_MS`、乗せている間は止める）、× でも消せる。出入りも他の通知カードと同じ。
 
 ### 注意と知らせの出し分け
 
 段 4 の PR 28 と PR 29 でヘッダーにベルを入れ、2026-10-13 に新しい利用者の目線で 3 つの系統にまとめ直した（利用者の決定、知らせの 9a〜9d）。
 
-- 「いま」：右下の札（入力待ち、他の PC から届いたプロジェクト、アプリの更新）。今のまま。
+- 「いま」：右下の通知カード（入力待ち、他の PC から届いたプロジェクト、アプリの更新）。今のまま。
 - 「今日」：ホームの帯（要対応、未読、実行中、確認待ちなど）。サイドバーのホームの項目の丸と Dock のバッジは、帯の要対応に未読の合計を足した数にする。
 - 「注意」：もとのベル。画面のほかの場所に出ていない事実だけを入れる。
 
 注意はヘッダーの使用率の右に置き、押すと一覧が開く（`views/Bell.tsx`、`views/NoticeList.tsx`、`views/Header.tsx`）。
-印は注意の三角にし、数の札は Paused と同じ黄土にする。ベルの形は「通知が来る所」と読まれ、リマインダーや誘いが入っていた役と結び付いているからである。赤茶は入力待ち（今すぐの用）の色なので、急ぎでない注意には使わない。
+印は注意の三角にし、数のバッジは Paused と同じ黄土にする。ベルの形は「通知が来る所」と読まれ、リマインダーや誘いが入っていた役と結び付いているからである。赤茶は入力待ち（今すぐの用）の色なので、急ぎでない注意には使わない。
 中身（行）が 1 つも無ければ、注意を区切りの線ごと描かない。ふだんは無く、出たら直すものだと形で伝える。
 開いた面の見出しは「注意」で、「画面のほかの場所には出ていないこと」と添える。
-数の札は未読の数で、0 なら出さない。
+数のバッジは未読の数で、0 なら出さない。
 畳まない（ヘッダーの畳み方の対象にしない）。
 一覧の行は、事実から Presenter が毎回組む（`presenters/notices.ts`）。
 一覧そのものは保存しない。
@@ -7544,33 +7544,33 @@ OS で切られているときの案内は、許可する場所の名前を OS �
 
 知らせの種類ごとの出す場所は次のとおりである。
 
-| 知らせの種類 | ホームの帯と引き出し | 右下の札 | トースト | OS の通知 | 注意 |
+| 知らせの種類 | ホームの帯と引き出し | 右下の通知カード | トースト | OS の通知 | 注意 |
 | --- | --- | --- | --- | --- | --- |
 | 入力待ち | 要対応 | 3 枚まで（4 件目から「ほか N 件をホームで見る」） | | 背面のとき 1 件ずつ | |
-| 許可待ち | 要対応（道具と命令） | 入力待ちと同じ札で、命令を出す | | 背面のとき 1 件ずつ、預けずにすぐ | |
+| 許可待ち | 要対応（道具と命令） | 入力待ちと同じ通知カードで、命令を出す | | 背面のとき 1 件ずつ、預けずにすぐ | |
 | 使用制限 | 実行中（リセットの時刻） | | | 当たったときにアカウントごとに 1 通 | |
-| リセット済み | 要対応 | 入力待ちと同じ札 | | 背面のとき Active のものだけ 1 件ずつ | |
+| リセット済み | 要対応 | 入力待ちと同じ通知カード | | 背面のとき Active のものだけ 1 件ずつ | |
 | 今日のリマインダー | 要対応 | | | 時刻つきは、時刻を過ぎて背面のとき | |
 | Claude からの提案 | 確認待ち（出どころと、Done の提案は自動で確定するまでの日数） | | 放っておかれた Done の提案を、入れた直後にまとめて確定したときだけ 1 度 | | |
 | 前回実行中（中断） | 前回実行中 | | 再開しない、閉じたとき（元に戻す） | | |
-| 同じファイルの編集 | 実行中の行の札と錠剤の点 | | | | |
+| 同じファイルの編集 | 実行中の行のラベルと錠剤の点 | | | | |
 | 同期の失敗、一時停止、取得できなかった本文 | | | | | 入る（設定の同期へ） |
 | 互換の変更点 | | | | | 入る（設定へ） |
 | 保持期間（消えかけがあるときだけ） | | | | | 入る（設定へ） |
 | 通知の許可（まだ尋ねていないとき） | 始める前の確認の任意の行（［許可する］［要らない］。答えるまで群を残す） | | | | |
 | 他の PC から届いたプロジェクト | | 1 枚にまとめる（「プロジェクトで見る」「あとで決める」。「プロジェクトの同定」の節） | | | |
-| アプリの更新 | | 1 枚（新しい版、取得の進み、再起動の確認、失敗を同じ札の中で移す。「アプリの自動更新」の節） | | | |
+| アプリの更新 | | 1 枚（新しい版、取得の進み、再起動の確認、失敗を同じ通知カードの中で移す。「アプリの自動更新」の節） | | | |
 | 未検証の opencode の版 | | 1 枚（同じ版では一度だけ。「opencode の serve の管理」の節） | | | |
 | 操作の結果 | | | 出す | | |
 
-- 右下に積むのは入力待ちと、他の PC から届いたプロジェクトの札 1 枚と、アプリの更新の札 1 枚と、未検証の opencode の版の札 1 枚だけである。
-  戻る時刻を過ぎた札、通知の誘い、ヘッダーの下の保持期間の帯は無くした。
-  `shownOnScreen`（ホームと、そのセッション自身の画面では、その件を出さない）は右下の札とホームの帯だけに残す。
+- 右下に積むのは入力待ちと、他の PC から届いたプロジェクトの通知カード 1 枚と、アプリの更新の通知カード 1 枚と、未検証の opencode の版の通知カード 1 枚だけである。
+  戻る時刻を過ぎた通知カード、通知の誘い、ヘッダーの下の保持期間の帯は無くした。
+  `shownOnScreen`（ホームと、そのセッション自身の画面では、その件を出さない）は右下の通知カードとホームの帯だけに残す。
   注意は画面に依らず同じ中身である。
 - トーストは操作の結果だけである（保存しました、コピーしました、1 回だけ同期しました）。
   中断の群の「再開しない」と「閉じる」のトーストには「元に戻す」を置く（トーストの中のボタンは、これだけである）。
   例外は、放っておかれた Done の提案を、この版を入れた直後にまとめて確定したときの 1 度だけのトーストである（「Home の帯と引き出し」の節）。
-- 同じファイルの編集は、止めない警告で、背面で知っても打つ手が無いので、OS の通知も右下の札も注意の行も出さない。ホームの帯、現在の札、サイドバーの印の画面の中だけで言う。
+- 同じファイルの編集は、止めない警告で、背面で知っても打つ手が無いので、OS の通知も右下の通知カードも注意の行も出さない。ホームの帯、現在のカード、サイドバーの印の画面の中だけで言う。
 - 同期の失敗の toast は、サーバから 2 本外した。
   本文を降ろせなかったとき（`boot/sync.ts` の puller の `onError`）と、1 回だけの同期がクラウドとの互換の版で断られたとき（`sync/oncePass.ts`）である。
   前者の事実は同期の状態の `skipped`（降ろせずに諦めた項目）に、後者は `error` に残っているので、注意の行をそこから組む。画面の語は「取得できなかったトランスクリプト」である。
@@ -7584,7 +7584,7 @@ OS で切られているときの案内は、許可する場所の名前を OS �
   2 つめは、未分類のセッションが一覧にそのまま出ていて、見失わないからである。
   ワークスペースの外で claude を使うのは普通の使い方で、毎回知らせる価値が薄い。
 - 設定の同期で送らなかった項目は、注意の行にした（`configUnsent`）。
-  アプリの更新は、注意の行にせず、右下の札と設定の更新の節で知らせる（2026-10-10 の決定、試作の A2）。
+  アプリの更新は、注意の行にせず、右下の通知カードと設定の更新の節で知らせる（2026-10-10 の決定、試作の A2）。
 
 ### 外のターミナルのセッション
 
@@ -7950,11 +7950,11 @@ xterm などが伝搬を止めても取りこぼさないよう、捕捉の段�
 ガラスはヘッダー、⌘K パレット、ダイアログ、通知、切断の帯にだけ使い、`backdrop-filter` は必ず `-webkit-backdrop-filter` と併記する（`styles/glass.test.ts` が置き場所を見張る）。
 色はデザイントークンとして `:root` に定義する。
 面は白と淡い青灰、アクセントは 1 色（`--accent`、主ボタンだけ `--accent-hi` からの淡いグラデーション）、状態色（busy、idle、終了、エラー）は控えめな彩度にする。
-状態の点は、作業中が杏（`--busy`）、入力待ちが赤茶（`--waiting`）、休みが灰（`--ink-3`）である。緑（`--idle`）は「済んだ」の色で、終わったサブエージェントやコミットの札に使い、休みには使わない。
+状態の点は、作業中が杏（`--busy`）、入力待ちが赤茶（`--waiting`）、休みが灰（`--ink-3`）である。緑（`--idle`）は「済んだ」の色で、終わったサブエージェントやコミットのラベルに使い、休みには使わない。
 本文の色は、白地と、ガラスを重ねた色（白 40% を `--bg` に重ねた `#f5f7fa`）の両方で 4.5:1 以上を保つ。
 プロジェクトの状態（`active`、`paused`、`done`、`archived`。画面では Active、Paused、Done、Archived）は、アイコンではなく色で示す。
 状態ごとに文字色と淡い地色のトークン（`--st-<status>`、`--st-<status>-soft`）を持ち、状態の部品と見出しの点が `data-status` からそれを引く。
-状態の部品は、文字、その右の塗りつぶしの丸、矢印の順に描いた札を、ガラスの一覧（`views/primitives/Listbox.tsx`）の顔にする。
+状態の部品は、文字、その右の塗りつぶしの丸、矢印の順に描いたチップを、ガラスの一覧（`views/primitives/Listbox.tsx`）の顔にする。
 開くと 4 つの状態を、色の点とひとことの意味（いま進めている、いったん止めている、やり終えた、一覧の奥へしまう）つきで並べる。
 この部品は `views/primitives/StatusSelect.tsx` の `StatusSelect`（選べる場所）と `ProjectStatusDot`（読むだけの場所）だけを通して使い、View が一覧を自分で組むことはしない。
 `StatusSelect` はプロジェクト画面とセッション画面の見出しで使う。
@@ -7968,15 +7968,15 @@ xterm などが伝搬を止めても取りこぼさないよう、捕捉の段�
 角は部品が 8px（`--r`）、面が 14px（`--r-lg`）、浮くガラスが 16px（`--r-xl`、ダイアログは 18px）、ボタンと「探す・移動」の入口とヘッダーは錠剤（`--r-pill`）にする。
 
 読むための小さな面（ポップオーバー）は `views/primitives/Popover.tsx` の `Popover` を通す。
-(i) の詳細、数の札から開く一覧が使う（段 4 の部品で、画面へ付けるのは各画面の PR）。
+(i) の詳細、数のバッジから開く一覧が使う（段 4 の部品で、画面へ付けるのは各画面の PR）。
 面は `.menu-pop` をそのまま使い（ガラスはそこにだけ書く）、非モーダルの dialog として開く。
 開くと面（中に `data-autofocus` があればそこ）へ焦点が入り、Esc は閉じて焦点を開いた元へ戻して外へは伝えない。
 外側を押すと閉じ、焦点が行き場を失ったときだけ開いた元へ戻す。Tab で中の端を越えたら閉じ、開いた元から次へ進ませる。
 `InfoPopover` は見出しの右端の (i) と、名前と値の行の面で、名前は辞書の「詳細」である。
 行の中の操作がダイアログを開くとき（セッションの「このセッションの変更」の「一覧」）は、先に面を閉じてから開く。面は body への portal なので、残すとダイアログの上に重なる。
-数の札（`CountChip`、`views/primitives/Chip.tsx`）は、名前と件数を 1 枚に畳む。押せない札は読むだけの `span`、押せる札はボタンで、`expanded` を渡すと `aria-expanded` と矢印を出す。
-設定の札（`SettingChip`）は、値を見せ、押すと小さい一覧が開く顔で、読み上げの名前は「名前、値」である。開いた先は呼んだ側が決める（`Popover` か `Listbox`）。
-どちらの札も、ボタンの属性と ref をそのまま受けるので、`Popover` の開く元になれる。
+数のチップ（`CountChip`、`views/primitives/Chip.tsx`）は、名前と件数を 1 つに畳む。押せないチップは読むだけの `span`、押せるチップはボタンで、`expanded` を渡すと `aria-expanded` と矢印を出す。
+設定のチップ（`SettingChip`）は、値を見せ、押すと小さい一覧が開く顔で、読み上げの名前は「名前、値」である。開いた先は呼んだ側が決める（`Popover` か `Listbox`）。
+どちらのチップも、ボタンの属性と ref をそのまま受けるので、`Popover` の開く元になれる。
 部品だけを撮る頁は `packages/ui/preview/primitives.html` で、vite の dev サーバから開く。本番の bundle には入らない。
 
 ダイアログはどれも共通の殻（`views/primitives/Dialog.tsx`）に載せる。
@@ -8024,14 +8024,14 @@ reduced motion では長さと移動とぼかしのトークンが 0 になり�
 - 折りたたみ、分割の幅、数字の回転、新着への追従は、長さと曲線だけをトークンに揃える。
 - セッション画面の右の欄、目次、タブ、案内の帯の出入りは、共通の部品（`views/primitives/motionKit.ts` ほか）で動かす（「セッション画面の動き」の節）。
 - Home の帯、引き出し、件数、タブとページの塗りも同じ部品で動かす。一覧と引き出しの並び替えは滑らせず、上がった行と新しい行に淡い黄の印を付ける（「Home の帯と引き出し」「Home の一覧」の節）。
-- 右下の知らせ（全画面共通）は、右から滑って入る（CSS の slide）。出るときは右へ 28px（ガラスが横から入る距離と同じ）抜けて薄れ、そのあと高さだけを畳んで外す（`ToastStack.tsx`、`slideAway` と `collapseOut` の `fade: false`、`useMotionList` の `exit`）。最後の 1 枚が消えるときも同じに動かす（`exitWhenEmpty`）。ほかの札は押されて詰まる。札の間は gap ではなく札ごとの上の余白で空け、出る札が余白ごと畳まれるので、外れた瞬間に間が跳ばない。出る間の札は前の中身のまま描き、役も焦点も持たない。
+- 右下の知らせ（全画面共通）は、右から滑って入る（CSS の slide）。出るときは右へ 28px（ガラスが横から入る距離と同じ）抜けて薄れ、そのあと高さだけを畳んで外す（`ToastStack.tsx`、`slideAway` と `collapseOut` の `fade: false`、`useMotionList` の `exit`）。最後の 1 枚が消えるときも同じに動かす（`exitWhenEmpty`）。ほかの通知カードは押されて詰まる。通知カードの間は gap ではなく通知カードごとの上の余白で空け、出る通知カードが余白ごと畳まれるので、外れた瞬間に間が跳ばない。出る間の通知カードは前の中身のまま描き、役も焦点も持たない。
 
 シマー、スケルトン、タイピング風の表示は使わない。
 例外は、セッションを開いた直後の目次の仮の行だけである（「セッション画面の動き」の節）。
 脈動は端末の縁の作業中だけに許す。
 `.app` の起動画面（`apps/desktop/loading/`）は、ロゴのハンガーが竿の上を流れ続ける動きで起動を待つ。
-起動に失敗したら、読み込みの絵を退けて、失敗の札を 1 枚出す（次の節）。
-札の「もう一度試す」と「ログを開く」が殻の命令を呼ぶ。
+起動に失敗したら、読み込みの絵を退けて、失敗のカードを 1 枚出す（次の節）。
+カードの「もう一度試す」と「ログを開く」が殻の命令を呼ぶ。
 「もう一度試す」は殻の `retry_boot` を呼び、殻は起動画面を読み込み直してから起動をやり直す（押したボタンは押せなくする）。
 残っている子のサーバが生きていれば止めず、その子を待ち直す。死んでいれば外して新しく起こす。
 子を起こしてから応えるまでは、子が生きている間は 180 秒まで待つ（`SERVER_START_WAIT`）。Windows では 20 秒を超えて起きることがあるためである。子が死んだときは待たずに理由を出す。
@@ -8171,7 +8171,7 @@ Worker を作成した PC（`workerName` がある）には、`npm run hangar --
 Worker を作成した PC にも、他の PC で古いクラウドを削除して新しいクラウドを作成済みなら、参加コードで上書きして参加できることを添える（参加の道は下の「古い形式（版 1）の `cloud.json` での参加」）。
 teardown の最後は、他の PC に、0.9.0 以降に更新してから新しいクラウドの参加コードで上書きして参加することと、古い設定は上書きの前に自動で `backups/` に保存されることを案内する（手で `cloud.json` を消させない）。
 サーバーは古い形式の `cloud.json` で同期を始めず、同期の状態（`SyncStatusDto`）の off に `legacyConfig: true` を添える。
-設定 › クラウド同期 は、これを未参加と見分け、「この PC だけで使用しています」の代わりに再構築が必要なことの帯と `docs/cloud-sync.md` の手順へのリンク、`hangar cloud status` のコマンドを出し、節の札と目次を「再構築が必要」（要修正の色）にする。
+設定 › クラウド同期 は、これを未参加と見分け、「この PC だけで使用しています」の代わりに再構築が必要なことの帯と `docs/cloud-sync.md` の手順へのリンク、`hangar cloud status` のコマンドを出し、節のラベルと目次を「再構築が必要」（要修正の色）にする。
 参加コードでの参加は再構築の手順の中で使うので、ボタンはそのまま出す。
 
 新しい PC の参加は、殻（と端末）から CLI を短く呼ぶ 3 つのコマンドで進める。どれも `--json` で最後の 1 行に結果を出し、失敗は `{ ok: false, code, message }` である。
@@ -8387,7 +8387,7 @@ R2 の鍵名は世代ごとに変わるが、台帳の鍵は変わらないか�
 古い会話ほど後ろにあるので、残るのは古い方である。区切りは残した項目のいちばん小さい連番の手前で止め、空きの不足は諦めの回数に数えない。
 止めている間は、止めた項目が入るだけの空きが戻るまで一覧を読みに行かない。区切りが手前にあるので、読みに行くと 2 秒ごとに降ろせない一覧を頭から読み直し、D1 の読み取りを使い続ける。
 止めた事実（取得していない会話の数、要る大きさ、空き、残す分）は同期の状態の付録 `diskShort` で画面に届く。止めたときと解けたときに、降ろし手が状態を配り直す（`onDiskShortChanged`）。
-画面は、止めた瞬間に札を 1 回だけ出し（`mediator/diskShort.ts`）、空けるまで注意の一覧に黄の行を残す（`presenters/notices.ts`）。札と行の題は同じ文である。
+画面は、止めた瞬間に通知カードを 1 回だけ出し（`mediator/diskShort.ts`）、空けるまで注意の一覧に黄の行を残す（`presenters/notices.ts`）。通知カードと行の題は同じ文である。
 注意の一覧の行の説明は、行数で切らずに全部出す（0.10.1-rc.1 までは 2 行で切っていて、「空きを増やすと再開します」が読めなかった）。
 行の説明に出す数は「あと空ける量」（取得していない分 + 残す分 − 止めたときの空き、切り上げ）の 1 つだけにする。取得していない分と残す分を並べると、2 つの数の関係が読む人に分からなかった（0.10.1-rc.1 の確かめ）。
 容量は OS のファイルの画面と比べられる数で言う（`presenters/bytes.ts`）。macOS と Linux は 1000 で、Windows は 1024 で割り、どちらも GB と書く。保持期間のダイアログ、指示とメモリの大きさ、本文の上書きの確認、添付の大きさも同じ割り方にそろえてある。
@@ -8500,7 +8500,7 @@ PC どうしの封は、別の PC への起動の頼み、その答え、ター�
 これは会話の操作の経路の話で、ほかの PC の会話の画面のシェルタブの端末だけは SSH で直につなぐ（「ほかの PC の会話のシェルタブ（SSH）」の節）。
 送る前の断りは、Worker の互換値が `PEER_LAUNCH_MIN_WORKER_COMPAT` に届かないとき `worker-outdated`、相手の hangar が古いとき `device-outdated` で、両方のときは Worker を先に言う（Worker を直さない限り何も送れないため）。
 `worker-outdated` の文は Worker の互換値と必要な値を添え、互換値が手に入らないときは括弧を省く。
-新規ダイアログの PC のメニューは、同じ理由を `PeerDeviceDto.state` の `worker-outdated`（札は「クラウドが古い」）で見せる。
+新規ダイアログの PC のメニューは、同じ理由を `PeerDeviceDto.state` の `worker-outdated`（ラベルは「クラウドが古い」）で見せる。
 
 #### Worker が古いときの「エージェントで調査…」
 
@@ -9096,7 +9096,7 @@ MCP サーバーの設定は、名前ごとに 1 項目で運ぶ。URL も stdio
 - 載せる項目で指示書を書き、hangar の好みは `PUT /api/config-sync/apply-order` と同じ口（`hangarTarget.write`）で書いて指示書から外す。残りを `runApplyAll`（`source: { mode: 'auto' }`）で書く。控え、`config_base` の更新、指示書の削除、履歴の 1 行まで、人の適用と同じ道を通る。
 - どこかで失敗したら、`runApplyAll` が先に書いた対象を世代から戻し、基準も戻す。サーバは指示書を消し、時刻と理由を `ConfigSyncDto.lastAutoError` に出す。同じ組（項目の id、操作、相手の指紋）は 10 分たつまで試し直さない（受け取りのたびに控えを取っては戻さないため）。次に成功するか、載せるものが無くなると `lastAutoError` は null に戻る。
 - HTTP の適用の口は増やさない（決定 3 の例外は、サーバの中から起こす自動の適用だけ）。
-- `ConfigSyncDto.askCount` は確認で待つ件数（`needsApproval` が真で、競合と保留を除く）。ヘッダの札は `askCount` と `conflicts` を足して出す。
+- `ConfigSyncDto.askCount` は確認で待つ件数（`needsApproval` が真で、競合と保留を除く）。ヘッダのバッジは `askCount` と `conflicts` を足して出す。
 - 人の目が要るものが新しく出たときは、会話に紐づかない知らせ（`notifyApp`、「知らせ方の決まり（案 S）」の節）を `ask` で出す。新しい確認の項目、新しい競合、自動の適用の失敗（`lastAutoError.at` が変わったとき）の 3 つで、自動で入ったものは出さない。受け取りの最後に `watchAttention` が、前に知らせた集合（確認の項目と競合は「項目の id、操作、相手の指紋」、失敗は `at`）と比べ、増えた分だけを `onAttention` へ渡す（`ConfigAttention`：`asks`、`conflicts`、`autoFailed`）。集合はメモリだけに持ち、起こし直すと忘れる。文は `sync/config/attentionText.ts` が `sync.configNotice.*` の鍵から組む（仮の文言で、Gemini に当てて直す）。
 
 **メモリの索引の統合（2026-11-15）。**
@@ -9199,8 +9199,8 @@ MCP サーバーの設定は、名前ごとに 1 項目で運ぶ。URL も stdio
 戻す入口は、殻が `restoreConfigHistory` を持つとき（`Store.canRestoreHistory`）だけ出し、`restorable` が偽の項目と戻し済みの項目には 1 項目の戻しを出さない。
 履歴を開いたとき、自動で入った回が未読なら既読の口（`POST /config-sync/history/seen`、`configSync.history.seen`）を呼ぶ。`lastAutoError` があれば、右の列の上にその行を出す。
 確認の「見送る」は置いていない（サーバに見送りの口が無く、種類を確認以外に変えるか適用するまで確認は残る）。
-ヘッダの `SyncStatus` の横に札（P1。`views/SyncBadge.tsx`）を出す。確認の件数（`askCount` と競合の和）は waiting の色、自動で入った件数（`autoUnseen`）は静かな色で、0 件の札は出さない。押すと設定の同期の節（`#/settings?at=sync`）を開く。
-動きは `motionKit` にそろえる。つまみは `--dur` と `--ease-out` の transform で滑らせ、帯と履歴の開き閉じは `Reveal`（growIn と collapseOut）、札の出入りは growIn と collapseOut、数の差し替えは `RollingText` である。
+ヘッダの `SyncStatus` の横にバッジ（P1。`views/SyncBadge.tsx`）を出す。確認の件数（`askCount` と競合の和）は waiting の色、自動で入った件数（`autoUnseen`）は静かな色で、0 件のバッジは出さない。押すと設定の同期の節（`#/settings?at=sync`）を開く。
+動きは `motionKit` にそろえる。つまみは `--dur` と `--ease-out` の transform で滑らせ、帯と履歴の開き閉じは `Reveal`（growIn と collapseOut）、バッジの出入りは growIn と collapseOut、数の差し替えは `RollingText` である。
 OS の通知（`APP_NOTICE_ID`）を押したときは、殻（`notify.rs` の `open_js` と `open_hash`）が同じ節を開く。
 競合のダイアログ（`conflicts`）は、初回の突き合わせを兼ね、「すべてこの PC」「すべて他の PC」と、片方にしか無いもの（この PC に書き足す件数）とリンクで外した件数の欄を持つ。片方にしか無いものは自動で書き足すか送るので、一覧には中身の違うものだけが並ぶ。
 種類の項目の数を数えるため、設定の画面を見ているあいだは送るものの一覧（`outgoing`）も取り直す（`configPartsToLoad`）。
@@ -9210,7 +9210,7 @@ OS の通知（`APP_NOTICE_ID`）を押したときは、殻（`notify.rs` の `
 - `send`（a1）：種類ごとの折りたたみ。見出しに件数。`settings.json` は鍵と値。項目が 12 を超えるとき、スキル、コマンド、エージェント、メモリは最初から畳み、見出しに先頭 3 つの名前を添える。送らないもの（落とす鍵と理由）を最後の群に置く。
 - `review`（b1）：操作ごとの折りたたみで、競合、削除、上書き、新規、保留の順。群ごとに何が起きるかの 1 文。「適用…」は、競合でも保留でも承認の要るものでもない項目だけを指示書にする。承認の要るものと競合は、このダイアログから開く入口を出す。
 - `approve`（c2）：承認の要る項目の表にチェック。印（フック、コマンド実行、スクリプト）の無い行だけを「印の無いものを選択」でまとめて選べ、「すべて選択」は置かない。印のある行は、「内容」で中身の先頭（サーバが 400 文字まで返す）を開くまでチェックできず、印の付く行を強調する。競合は含めない。
-- `conflicts`（d1）：1 件を 1 枚の札にし、差分（手元から相手へ。赤は手元、緑は相手）を最初から出す。「相手を採用」「自分を採用」を押して選び（もう一度押すと外れる）、選んだ分を `take: 'remote' | 'mine'` つきで適用する。
+- `conflicts`（d1）：1 件を 1 枚のカードにし、差分（手元から相手へ。赤は手元、緑は相手）を最初から出す。「相手を採用」「自分を採用」を押して選び（もう一度押すと外れる）、選んだ分を `take: 'remote' | 'mine'` つきで適用する。
 
 選んだ項目（チェック、採る側）は View だけが持ち、`configSync.apply { entries }` で 1 度に渡す。
 適用は、サーバに指示書を書かせ（`PUT /api/config-sync/apply-order`）、殻があれば `apply_config_sync` で承認の窓へ進む（runtime）。
@@ -9746,10 +9746,10 @@ Worker だけを版 5 へ巻き戻すことはしない。移行で `changes` �
 殻は 4177 の既存のサーバを採る前に `/health` を 1 回読み、`compat`（無ければ版 0）が自分の版と等しいときだけ採る（`judge_existing`）。
 比べ方は下限ではなく一致である。
 版の違うサーバの UI を出すと、殻とサーバの合図（起動の進み具合、殻の命令）が食い違っても気付けない。
-版が違えば採らず、失敗の札（種類 `compat-mismatch`）に、どちらが古いかと、動いているサーバの版と殻の版を出す。
+版が違えば採らず、失敗のカード（種類 `compat-mismatch`）に、どちらが古いかと、動いているサーバの版と殻の版を出す。
 サーバが古いときは、そのサーバを止めてから「もう一度試す」を押すことを言う（止めれば、殻が同梱のサーバを起こす）。
 殻が古いときは、Hangar.app を入れ替えるか、そのサーバを止めてから「もう一度試す」を押すことを言う。
-札に、そのポートで待ち受けているプロセスを調べる命令（`lsof -nP -iTCP:4177 -sTCP:LISTEN`）を添える。
+カードに、そのポートで待ち受けているプロセスを調べる命令（`lsof -nP -iTCP:4177 -sTCP:LISTEN`）を添える。
 lsof の無い Windows では添えない。
 殻はポートと 2 つの版の数だけを渡し（`BootFailure::compat_mismatch`）、文は頁の表（`loading/boot-fail.js`）が作る。
 殻はそのサーバを止めない。
@@ -9953,7 +9953,7 @@ pull の応答は、解除していない PC の `peers: [{ id, lastSeenAt }]` �
 90 秒は、pull が 30 秒ごと、一時停止中の生存の知らせが 1 分ごとなので、同期が通っていれば収まる幅として取った。
 古いだけでロックを解いてしまうと、相手がまだ走っているのに手元から再開できてしまうからである。
 UI は `stale` でないとき「<端末名> で実行中」、`stale` のとき「<端末名> が応答がありません」と表示する。
-ロックのある会話は、この PC の run が無くてもサイドバーの「実行中」に数え、PC の札で出す（「ほかの PC で動いている会話」）。
+ロックのある会話は、この PC の run が無くてもサイドバーの「実行中」に数え、PC のラベルで出す（「ほかの PC で動いている会話」）。
 `SessionLockDto.heartbeatAt` は、版 6 からその PC の最終接続（この PC の時計）で、知らなければ run の行の `heartbeat_at`（起動か生き返った時刻）である。名前は変えていない。
 ロックされている間は再開とフォークを止める。
 「この PC で再開」は、ロックがあっても押せる。
@@ -10077,7 +10077,7 @@ waiting への変化だけは急ぎの書き込み（`isUrgentWrite`）にして
   引き継がれた会話の画面は、見出しの下に灰色の 1 行を出す（D1、`SessionDto.takenOver`、`session.takenOver.line`、「<端末名> に引き継がれました（<日時>）。現在は <端末名> で実行中です。」）。
   この PC の最後の run が `taken_over` で終わっているときだけ値を持ち、この PC で後から run を起こせば消える。
   端末名は、その run を指す頼みの `from_device`、無ければその後に始まったほかの PC の run の PC である。
-  知らせの札は出さない（自分で引き継いだ操作の裏側なので）。
+  通知カードは出さない（自分で引き継いだ操作の裏側なので）。
   もう 1 つは、止める直前に開いている端末へ流す 1 行（上の `paneNote`）で、端末を開いていないと見えない。
 - **古い PC。**
   引き継ぎの 2 表は互換の版 6 に含めたので、2 表を知らない版 5 までの PC は、Worker の下限（6）で断られて同期に加わらない。
@@ -10106,7 +10106,7 @@ waiting への変化だけは急ぎの書き込み（`isUrgentWrite`）にして
 - **C2：返事がないとき。**
   `timeout` で同じ 1 枚が警告に変わる（題は「<端末名> から返事がありません」）。
   「<端末名> の Hangar が閉じているか、ネットワークに接続されていない可能性があります。」と「このまま引き継ぐと、会話が分かれることがあります」の帯を出し、選びは「取り消す」「もう少し待つ」「このまま引き継ぐ」の 3 つである。
-- **D1：引き継がれた側。** 上の見出しの下の 1 行だけで、札は出さない。
+- **D1：引き継がれた側。** 上の見出しの下の 1 行だけで、カードは出さない。
 - 閉じられるのは取り消し（`session.takeover.cancel`）だけである。
   Esc と外側のクリックも、`overlay.close` の代わりに取り消しを送る（閉じるとサーバに待ちが残るため）。
   フォーカスが 1 枚の外へ出ていて Esc が `Root` の `overlay.close` として届いたときも、Mediator が取り消しと同じに読む（閉じて `api.takeoverCancel`）。
@@ -10129,14 +10129,14 @@ waiting への変化だけは急ぎの書き込み（`isUrgentWrite`）にして
 クラウド同期の作り直し（E2E、互換の版 9）で、参加の秘密が無くなったので、スマホの接続と鍵も作り直した（「スマホの接続」「暗号の鍵と AAD」「スマホの解除」「互換の版 9」）。
 試験的の扱いをやめ、会話の頁（互換の版 13）と、PC の設定の目次の節「スマホ」を足した。
 スマホの画面は自分の Worker が配る小さな PWA（`packages/mobile`、React と Vite）で、PC の受信箱をスマホ向けに見せる。
-Claude Code、Codex、opencode の会話は、スマホの会話の頁で続きを読み、文を送り、許可と質問の札に答え、作業中のターンを中断できる（「会話の頁」）。
+Claude Code、Codex、opencode の会話は、スマホの会話の頁で続きを読み、文を送り、許可・質問に答え、作業中のターンを中断できる（「会話の頁」）。
 Codex と opencode は、PC が `caps.chat.agents` でその provider を受けると名乗るときだけである。
 名乗らない古い PC の Codex と opencode の会話、互換の版 13 に届かない PC や Worker の会話は、今までどおり Claude の Remote Control（`claude --remote-control`）で開くか、PC で答える。
 スマホから会話の状態は変えない（Done や Paused にする操作は無い）。
 
 **範囲。**
 見るのは、入力待ち（許可待ちと入力待ち）、実行中の会話、今日のリマインダー（今日戻る会話）、今日終わった会話、PC ごとの生存である。
-入力待ちの札を押すと会話の頁が開き、続きを読み、文を送り、札に答えられる。
+入力待ちの確認を押すと会話の頁が開き、続きを読み、文を送り、確認に答えられる。
 通知を押すと、その会話の頁が問いの位置まで送られて開く。
 選んだ PC に新しい会話を起こせる。
 ほかに、スマホの設定（通知、新しい会話のデフォルト、接続）を変えられる（「スマホの設定」）。
@@ -10145,14 +10145,14 @@ Codex と opencode は、PC が `caps.chat.agents` でその provider を受け�
 worktree と名前は、起動の依頼の封（`MobileLaunchPayload`）の `worktree` と `name` で運ぶ。
 PC は受信箱の素の `caps.launchExtras` で読めることを示し、スマホは印のある PC にだけ 2 つの欄を出す（古い PC は知らない欄を捨てて起こすため）。
 worktree は Claude Code だけが受け、形は `MOBILE_WORKTREE_RE`（先頭は英数字、`/` と `..` を含まない、64 字まで）、名前は 120 字までで、外れた依頼は `bad-payload` で断る。
-起動の画面は、大きな初期プロンプトの欄の下に、PC の新規ダイアログと同じ順の札を並べる（試作 4A）。
-札は PC、エージェント（選べるエージェントが 2 つ以上あるときだけ）、プロジェクト、アカウント、モデル、effort、権限モード、worktree、名前を足す「＋」の順で、「詳しい設定」の畳みは持たない。
-札を押すと下から BottomSheet が上がって選択肢を並べ、選ぶとシートが下がって、その札だけ薄れから現れる（`m-fade`、新しい動きは足さない）。
-選ぶ前の値は薄い札、Bypass permissions と Codex のフルアクセスは危険の色の札になる。
-worktree の札と「＋」は欄を開く札で、押すと札の列の下に入力欄が伸びて現れる（`Fold`）。
-worktree の札は Claude Code だけ、worktree と名前の札は `caps.launchExtras` のある PC だけに出す。
-opencode と Codex では、モード・モデル・自動承認、権限・モデル・推論の強さの札に替わる。
-危険の帯（xhigh と max の使用量、フルアクセスと自動承認オンの注意）は札の列の下に出し、モデルの一覧の取得失敗の文はモデルのシートの上に出す。
+起動の画面は、大きな初期プロンプトの欄の下に、PC の新規ダイアログと同じ順のチップを並べる（試作 4A）。
+チップは PC、エージェント（選べるエージェントが 2 つ以上あるときだけ）、プロジェクト、アカウント、モデル、effort、権限モード、worktree、名前を足す「＋」の順で、「詳しい設定」の畳みは持たない。
+チップを押すと下から BottomSheet が上がって選択肢を並べ、選ぶとシートが下がって、そのチップだけ薄れから現れる（`m-fade`、新しい動きは足さない）。
+選ぶ前の値は薄いチップ、Bypass permissions と Codex のフルアクセスは危険の色のチップになる。
+worktree のチップと「＋」は欄を開くチップで、押すとチップの列の下に入力欄が伸びて現れる（`Fold`）。
+worktree のチップは Claude Code だけ、worktree と名前のチップは `caps.launchExtras` のある PC だけに出す。
+opencode と Codex では、モード・モデル・自動承認、権限・モデル・推論の強さのチップに替わる。
+危険の帯（xhigh と max の使用量、フルアクセスと自動承認オンの注意）はチップの列の下に出し、モデルの一覧の取得失敗の文はモデルのシートの上に出す。
 権限モードの値は、PC の新規セッションのダイアログと同じである。
 effort の値（デフォルト、low、medium、high、xhigh、max）も、PC の新規セッションのダイアログと同じ表（shared の `EFFORT_VALUES`）を使う。
 PC 側で権限モードやモデルや effort に上限は設けず、スマホで選んだ値のまま起こす。
@@ -10291,26 +10291,26 @@ opencode のモードとモデルは PC の一覧から選ぶので既定に持�
 Codex のある PC があれば、行の選択肢に Codex も入る（Claude Code、Codex、opencode の順。0.12.0）。
 エージェントは opencode か Codex のときだけ `agent` として置く。
 
-新しい会話の画面で opencode のある PC を選ぶと、PC の段の次に「エージェント」の段（Claude Code／opencode と小札「ベータ」）が伸びて現れる。
-opencode にすると、アカウント、モデル、effort、権限モードの札が、モード、モデル、自動承認の札に替わる。
-モードとモデルの一覧は、opencode を選んだときに呼び鈴の問い合わせ（`agent-options`）で PC から取り、届いた札は順に伸びて入る。
-モデルの札には、プロバイダー、費用の型（ローカル、無料、従量、定額）と、PC 外へ出ないこと、学習に使わないこと、気を付けるデータの扱い（⚠）を添える。
-文はモデルの小窓と同じ辞書（`launch.model.data.*` の日本語）から引く。30 日間保持は、狭い札に収めるため出さない。
-自動承認のオンは危険の色の札にし、札の列の下に「deny 以外をすべて許可」を出す。
+新しい会話の画面で opencode のある PC を選ぶと、PC の段の次に「エージェント」の段（Claude Code／opencode とラベル「ベータ」）が伸びて現れる。
+opencode にすると、アカウント、モデル、effort、権限モードのチップが、モード、モデル、自動承認のチップに替わる。
+モードとモデルの一覧は、opencode を選んだときに呼び鈴の問い合わせ（`agent-options`）で PC から取り、届いたチップは順に伸びて入る。
+モデルのチップには、プロバイダー、費用の型（ローカル、無料、従量、定額）と、PC 外へ出ないこと、学習に使わないこと、気を付けるデータの扱い（⚠）を添える。
+文はモデルの小窓と同じ辞書（`launch.model.data.*` の日本語）から引く。30 日間保持は、狭いチップに収めるため出さない。
+自動承認のオンは危険の色のチップにし、チップの列の下に「deny 以外をすべて許可」を出す。
 `/` の候補は、アカウントなしで opencode のコマンドとスキルを問い合わせる。
 opencode の会話には Remote Control が無いので、起動のシートは開くボタンを出さず、URL も待たない。
 
 **Codex の起動（0.12.0）。**
-Codex を有効にし、手元に codex が見つかる PC（`caps.agents` に codex）を選ぶと、エージェントの段に Codex（小札「ベータ」）が Claude Code と opencode の間に入る。
+Codex を有効にし、手元に codex が見つかる PC（`caps.agents` に codex）を選ぶと、エージェントの段に Codex（ラベル「ベータ」）が Claude Code と opencode の間に入る。
 並びは PC の新しい会話と同じ（Claude Code、Codex、opencode）。
 段の作りと動きは opencode と同じで、新しい部品も動きも足さない（既存の `Choice`、`Group`、`Fold`、危険の帯を使い回す）。
-Codex にすると、アカウント、モデル、effort、権限モードの札が、権限、モデル、推論の強さの札に替わる。
+Codex にすると、アカウント、モデル、effort、権限モードのチップが、権限、モデル、推論の強さのチップに替わる。
 権限は PC の新しい会話と同じ 3 段（読み取りのみ、自動、フルアクセス。`launch.codexPermission.*` の辞書）で、既定は自動である。
 フルアクセスだけ危険の色にし、下に「確認なしでコマンドを実行します。信頼できるディレクトリでだけ使ってください。」を出す。
 フルアクセスは既定に持たず、毎回自動から始める。
 モデルと推論の段階は、Codex を選んだときに呼び鈴の問い合わせ（`agent-options`、`agent: 'codex'`）で PC から取る。
 Codex の一覧は場所に依らないので、問い合わせは PC ごとに 1 回である。
-推論の強さの札は、モデルを選んでいればそのモデルの段階だけ、既定のままなら全モデルの段階の和（先に現れた順）を出す。
+推論の強さのチップは、モデルを選んでいればそのモデルの段階だけ、既定のままなら全モデルの段階の和（先に現れた順）を出す。
 選んだモデルが一覧から消えたとき、段階がそのモデルに無いときは、送らない（既定に戻す）。
 要約の行は「権限 自動 · モデル … · 推論 high」になる。
 `/` は Codex では選べない（PC は Codex の commands を答えない）。
@@ -10530,9 +10530,9 @@ opencode の許可は「shell: 命令」の形になり、form の問いは Clau
 Claude Code 以外の会話の行（動いている会話、戻る会話、今日終わった会話）には `agent: 'opencode'` か `agent: 'codex'` を付ける。
 Claude の行には付けない（古い PC の素と同じ形にし、古いスマホとの互換を保つ）。
 動いている opencode と Codex の会話には、使用量（`usage`）を付ける。
-Codex の入力待ち（許可の要求）は、状態の面の行の `permission` から opencode と同じ形（「shell: 命令」）で入り、スマホの札は「PC で答えてください」を出す。
+Codex の入力待ち（許可の要求）は、状態の面の行の `permission` から opencode と同じ形（「shell: 命令」）で入り、スマホの確認は「PC で答えてください」を出す。
 中身は `session_live_stats` の使ったコンテキストのトークン数、モデルの上限に対する割合（0 から 100 の整数、上限が分からなければ null）、費用、モデルの ID で、使った量がまだ無ければ付けない。
-opencode と Codex の会話の Remote Control の URL はいつも null で、アカウント（`accountId`）は空にする（アカウントは Claude Code だけのもので、スマホにアカウントの札を出させない）。
+opencode と Codex の会話の Remote Control の URL はいつも null で、アカウント（`accountId`）は空にする（アカウントは Claude Code だけのもので、スマホにアカウントの確認を出させない）。
 素の `caps.agents` は、設定で opencode か Codex を有効にしているときだけ、`claude-code` と有効なエージェントを `AGENT_KINDS` の並びで載せ、どちらも切なら欄ごと省く。
 Codex は、設定で有効なうえ、手元に codex が見つかるときだけ載せる（`boot/mobile.ts` の `codexOn`）。
 古い PC は起動の依頼の知らない欄を断らずに Claude を起こすので、スマホは `agents` にそのエージェントのある PC にだけ、そのエージェントの依頼を出す。
@@ -10589,9 +10589,9 @@ ID をまるごと出すと、行の右端が横にはみ出すからである�
 
 opencode の行は、押しても開かない（`a` ではなく `div`）。
 opencode には Remote Control が無く、`claude.ai/code` を開くと誤誘導になるからである。
-入力待ちの札は、「開く ›」の場所に「PC で答えてください」を出す。
+入力待ちの確認は、「開く ›」の場所に「PC で答えてください」を出す。
 どれかの PC が `caps.agents` に opencode か codex を載せているか、その行が 1 つでもあれば、全部の行の題名の左に幅 20px の枠でエージェントの絵を置く（shared の `agentIconsShown`）。
-入力待ちの札では、題の前の「·」を絵に置き換える。
+入力待ちの確認では、題の前の「·」を絵に置き換える。
 絵は shared の `AGENT_ICONS` から React の要素として描く（`packages/mobile/src/views/AgentIcon.tsx`）。
 SVG の文字列を流し込むと innerHTML が要るからである。
 動いている opencode の行は、右端を 2 段にし、下の段に「13.6k · $0.00」のように使ったトークンと費用を小さく出す（費用が分からなければトークンだけ）。
@@ -10825,7 +10825,7 @@ Windows の psmux は `-J` を受けて 0 で終わるが、折り返しをつ�
 この画面の読み取りも待たずに行い（`Tmux.captureUnwrapped` は Promise を返す）、前の読みが終わるまで次を重ねない（`watchRemoteUrl`）。
 会話ごとに最新の 1 つを持つ。
 受信箱に載せるのは、今の run の起動より後に拾ったものだけである。
-拾えなかったときは、スマホの札は `claude.ai/code` を開く。
+拾えなかったときは、スマホの確認は `claude.ai/code` を開く。
 `rcUrl` は `https://claude.ai/` で始まるものだけを通す（`isRemoteControlUrl`）。
 拾うときと、スマホで開くときの両方で確かめる。
 画面の文は会話から来るので、攻撃者が操れるからである。
@@ -10889,7 +10889,7 @@ PC はスマホの通知（`PhoneNotice`）に、送った PC の ID（`deviceId
 PC が決まらないとき、読めなかったときは、頁を開かずに受信箱のその行に印だけを付ける（今までの振る舞い）。
 
 スマホの画面（`packages/mobile`）。
-入力待ちの札のうち、会話の頁を開ける札（上の「古い組み合わせ」の条件）が、リンクでなく押せる箱になり、右下に「開く ›」を出し、押すと会話の頁が右から入る（設定の頁と同じ横の動き）。
+入力待ちの確認のうち、会話の頁を開ける確認（上の「古い組み合わせ」の条件）が、リンクでなく押せる箱になり、右下に「開く ›」を出し、押すと会話の頁が右から入る（設定の頁と同じ横の動き）。
 頁は上に会話の続き、下に入力欄を置く。
 続きは `POST /m/chat` の tail を長く待って（最初は待たず、あとは 20 秒）、返ったらすぐ次を頼む。
 頼みの間は最短 2 秒で、画面が見えている間だけ読む。
@@ -10897,17 +10897,17 @@ PC が決まらないとき、読めなかったときは、頁を開かずに�
 届いた項目は `riseIn` で軽く浮かせ、一度に来たものは 40ms ずつ遅らせる。
 送った文は入力欄から薄い行として並び、同じ文が会話の項目として届いたら濃い行に替わる。
 送れなかったら薄い行を外し、文を入力欄に戻して断りの理由を出す。
-許可と質問の札は選択肢のボタンで、答えると選択肢の列が畳まれ（`collapseOut`）、答えの 1 行が伸びて出る（`growIn`）。
-選択肢は縦に 1 列で、各行は番号の印と label、その下に説明（`description`）を薄い色（`--ink-3`）で全文を折り返して出す。説明の無い選択肢は label だけである。番号の印は数字のキーにだけ付ける（Codex と opencode の `once`・`deny` などのキーは印にしない）。キーが `cancel` の選択肢（許可せず中断）は `--error` の文字色にする。札の理由（`title`）は、命令（`input`）と違うときだけ命令の下に小さく出す（PC の札と同じ並び、2026-11-26 に利用者が試作の案 A を選んだ）。複数選択で選んだ行は `--accent-soft` の地と `--accent` の枠で見せる。
-選択肢の説明は、hook の入力（`AskUserQuestion` の `options[].description`）から運ぶ。画面から作った札には、hook の札の選択肢のうち label が一致するものにだけ重ねる（`peer/chat/hostView.ts` の `withDescriptions`）。札と画面の照合と askId は label だけを使い続け、説明では変わらない。長さは UTF-8 で 512 バイトまで（`PEER_CHAT_ASK_DESCRIPTION_MAX_BYTES`）。
+許可・質問は選択肢のボタンで、答えると選択肢の列が畳まれ（`collapseOut`）、答えの 1 行が伸びて出る（`growIn`）。
+選択肢は縦に 1 列で、各行は番号の印と label、その下に説明（`description`）を薄い色（`--ink-3`）で全文を折り返して出す。説明の無い選択肢は label だけである。番号の印は数字のキーにだけ付ける（Codex と opencode の `once`・`deny` などのキーは印にしない）。キーが `cancel` の選択肢（許可せず中断）は `--error` の文字色にする。確認の理由（`title`）は、命令（`input`）と違うときだけ命令の下に小さく出す（PC の確認と同じ並び、2026-11-26 に利用者が試作の案 A を選んだ）。複数選択で選んだ行は `--accent-soft` の地と `--accent` の枠で見せる。
+選択肢の説明は、hook の入力（`AskUserQuestion` の `options[].description`）から運ぶ。画面から作った確認には、hook の確認の選択肢のうち label が一致するものにだけ重ねる（`peer/chat/hostView.ts` の `withDescriptions`）。確認と画面の照合と askId は label だけを使い続け、説明では変わらない。長さは UTF-8 で 512 バイトまで（`PEER_CHAT_ASK_DESCRIPTION_MAX_BYTES`）。
 思考は、jsonl の `thinking` ブロックのうち本文があるものを、返答と同じ流れに `kind: 'thinking'` の項目として出す（上限は返答と同じ 8KiB。署名だけで本文が空のものは出さない）。画面は返答と同じ形（`pchat-ai`、Markdown）で描き、区別を付けない。古い受け手は知らない kind で状態ごと捨てるので、互換の備えは作らず、2 台を同時に入れ替える（2026-11-26）。
-`input` が偽の PC、または PC の画面でしか答えられない札（`answerable: false`）は、選択肢を押せない形で見せる。
+`input` が偽の PC、または PC の画面でしか答えられない確認（`answerable: false`）は、選択肢を押せない形で見せる。
 宿主は Codex と opencode の会話も同じ頼みで受ける（スマホの頼みには、宿主が受ける provider の門は掛けない。門は PC どうしの見る側の判断である）。
 伏せる欄（`secret`）は入力を `password` にし、答えた後は値を出さず「入力完了」だけにする。数の欄（`textKind`）は、`askTextValid` で数として合わない、または範囲の外のときは送れず、見出し（`header`）は問いの上に出す。
 中断は、`input` が真で、会話が作業中のときだけ頁の右上に出す。
-通知から開いたときは、頁を最初に問いの位置まで送り、札を `riseIn` で軽く浮かせる。
+通知から開いたときは、頁を最初に問いの位置まで送り、確認を `riseIn` で軽く浮かせる。
 入力欄に焦点は移さない（iOS は通知から開いた直後の焦点でキーボードを出さないことが多く、機種で振る舞いが割れる）。
-スマホの受信箱が会話の頁を開くかは `chatTarget.ts` が決める。`caps.chat` の無い PC の札と、`caps.chat.agents` に無い provider の札は、今までどおり Remote Control を開くか、PC で答える。
+スマホの受信箱が会話の頁を開くかは `chatTarget.ts` が決める。`caps.chat` の無い PC の確認と、`caps.chat.agents` に無い provider の確認は、今までどおり Remote Control を開くか、PC で答える。
 
 **端末ローカルの表。**
 スマホ向けに、端末ローカルの表を 2 つ足し、そのうち `mobile_launches` には後の版で列を足した（版 31 と 33）。
@@ -11114,7 +11114,7 @@ CLAUDE.md の個人化は扱わず、フォルダは動かさない。
 サーバは `server.mjs` の隣の `docs/` から読み、無ければ（ソースから動かしている `npm run dev` と試験）リポジトリの `docs/` から読む（`setupGuide/guide.ts` の `bundledGuideDir`）。
 サーバは起動のたびに（`boot/home.ts`）、2 つを hangar の置き場（既定は `~/.agent-hangar/setup-guide.md` と `setup-guide-habits.md`）へ写す。
 中身が同じなら書かず、違えば上書きする。利用者が書き換えたものも上書きする。正本は同梱物で、一言に入れる版とハッシュを写しと合わせるためである。
-写せなくても起動は止めない。`GET /api/setup-guide` と `POST /api/setup-guide/open` も同じ写しを確かめるので、起動の後で消したものは次に札を開いたときに戻る。
+写せなくても起動は止めない。`GET /api/setup-guide` と `POST /api/setup-guide/open` も同じ写しを確かめるので、起動の後で消したものは次にカードを開いたときに戻る。
 写した md の先頭行は `<!-- hangar-setup-guide v<アプリの版> sha256:<8 桁> -->` である。
 md の表示には出ない HTML の注釈にしてある。
 ハッシュは、版の行を除いた本文、つまり写した md の 2 行目から末尾まで（同梱の md の中身そのもの）の UTF-8 のバイト列の sha256 の先頭 8 桁である。
@@ -11127,10 +11127,10 @@ md の表示には出ない HTML の注釈にしてある。
 path は本編の写しの場所を表示用に縮めたもので、macOS と Linux はホームを `~`、Windows は `%USERPROFILE%` にする（`displayHomePath`）。
 prompt は Claude Code に貼る一言で、日本語は `<path>（v<版> sha256:<8 桁>）を読んで、私の環境を診断して。書き換えは私が承認してから`、英語も同じ趣旨である（辞書の `setupGuide.prompt.line`、`setupGuidePrompt`）。
 サーバは設定の言語で作る。画面は path と版とハッシュから自分の言語で作り直すので、言語を変えても取り直さずに一言が替わる。
-同梱の md が見つからないときは 500 と理由を返し、画面は札も行も出さない。
+同梱の md が見つからないときは 500 と理由を返し、画面はカードも行も出さない。
 `POST /api/setup-guide/open` は写した本編を設定のエディタで開く（`once` で今回だけのエディタを選べる。エディタが無ければ 409）。
 画面は bootstrap のたびに取り（`runtime.ts` の `loadSetupGuide`）、Store の `setupGuide` に入れる。取れなくても知らせない。
-入口は設定の連携の札（「Settings」の節）と、ホームの始める前の確認の最後の行（「Home」の節）の 2 つである。
+入口は設定の連携のカード（「Settings」の節）と、ホームの始める前の確認の最後の行（「Home」の節）の 2 つである。
 
 ### エージェントで診断
 
@@ -11200,7 +11200,7 @@ wrangler を同梱していないので、リポジトリを clone した場所�
   置く前に決まる断り（PC が引けない、黙っている、版が古い、頼みの口が無い）なら、置かずに手元で起こす。
   置いたあとは 20 秒まで答えを見て（待つ間は取得を数秒ごとに回す）、ok なら終わり、断り・期限切れ・返事なしなら手元で起こす。
   受ける側（`peer/launchInbox.ts`）は、頼みの作られた時刻が 15 秒より古ければ expired で断り、Paused でなければ launch-failed で断る。二重に起きないための決まりである。
-  通れば、起こす処理（再開して入力を待つのは最大 60 秒かかる）は待たずに裏で走らせ、すぐ ok を答える。wake の断りと期限切れは、呼ぶ側が手元に切り替えるので画面の札にしない。イベントで Paused の会話を起こす部分は、「外のできごとで動かす」の節に書いた。
+  通れば、起こす処理（再開して入力を待つのは最大 60 秒かかる）は待たずに裏で走らせ、すぐ ok を答える。wake の断りと期限切れは、呼ぶ側が手元に切り替えるので画面の通知カードにしない。イベントで Paused の会話を起こす部分は、「外のできごとで動かす」の節に書いた。
 
 ## 外のできごとで動かす
 
@@ -11249,7 +11249,7 @@ Worker の互換の版は 12 から（shared の `EVENT_INBOX_MIN_WORKER_COMPAT`
 | `DELETE /events/bindings/:id` | 消す。webhook と受け箱の後片付けは裏で進める |
 | `POST /events/bindings/:id/rotate-url` | 外の webhook の URL を作り直す。古い URL は使えなくなる |
 | `GET /events/bindings/:id/hook-url` | 外の webhook の URL を返す。URL を返す道はここだけである |
-| `GET /events/held` | 閉じている間に溜まって、選びを待つ事実。札が見せる項目（種類、repo、PR の番号、CI の結果、時刻）だけを返し、題名と本文は返さない |
+| `GET /events/held` | 閉じている間に溜まって、選びを待つ事実。カードが見せる項目（種類、repo、PR の番号、CI の結果、時刻）だけを返し、題名と本文は返さない |
 | `POST /events/held/run` | 選び（`latest`、`all`、`skip`）を流す。流せなかったら 409 |
 | `GET /events/pr-claims` | 承認待ちの PR の担当の印 |
 | `POST /events/pr-claims/approve`、`POST /events/pr-claims/reject` | 印を承認する、取り下げる。承認した印だけが、レビューやコメントの宛先になる |
@@ -11262,14 +11262,14 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 
 ### 動き方
 
-- 結び付けは `state` が `active` のものだけが動く。条件は種類（`when`）、repo、PR の番号、札で絞る。
+- 結び付けは `state` が `active` のものだけが動く。条件は種類（`when`）、repo、PR の番号、ラベルで絞る。
 - **起こす（`wake`）：** 会話が Paused のときだけ起こし、起こしたら結び付けを消す。結び付けは、作った Paused のあいだだけ生きる。会話が Paused を離れたら（手で再開、Done、新しい発言、他の PC から同期で届いた状態、削除）、その会話の起こす結び付けを消す（`event/wakeScope.ts` が `session_states` の行の変化を見張り、起動のときにも取り残しを片付ける）。理由や戻る日を直して Paused のまま書き直したときは、結び付けに触れない。
   ゴミ箱に入れた会話は、Paused でないものとして扱う。
   限界が 1 つある。他の PC が再開し、起こす条件なしでまた Paused にした 2 つの変更が、この PC が眠っているあいだに 1 回の同期でまとめて届くと、この PC には Paused のままの行しか見えず、古い起こす結び付けが残りうる。
   寿命は 30 日である。
 - **送る、作る、PR の持ち主へ送る：** 前の回が動いている間に届いた分は溜め、終わってから 1 回にまとめて流す。1 時間に 12 回を超えそうなら結び付けを `held` にして知らせる。`held` は画面の「再開」で `active` に戻せ、戻したときに数えは 0 から始まる。
 - 巡の山が 1 ページ（20 通）を越えても、起こすのは結び付けごとに最新の 1 件で、巡の終わりに始める。
-- hangar を閉じていた間に溜まった荷物のうち、送る、作る系は、利用者が選ぶまで動かさずメモリに置く。選びの札は `events.held` の知らせで出る。
+- hangar を閉じていた間に溜まった荷物のうち、送る、作る系は、利用者が選ぶまで動かさずメモリに置く。選びの通知カードは `events.held` の知らせで出る。
 - 起動のときに、期限の過ぎた結び付けと、前の回から動いたまま残った履歴の行（失敗で閉じる）を片付ける。
 - 外から来た題名と本文は、渡してよい書き手（自分か許可した人）のものだけを、囲んで渡す。
 
@@ -11283,7 +11283,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 
 `ServerEvents` の次の 2 つが、この機能の知らせである（表の変化に対応しない知らせの表にも載せた）。
 
-- `events.held`（`{ n }`）：閉じている間の荷物が、選びを待つ山に積まれた。画面は `GET /api/events/held` を読み直して右下の札を出す。
+- `events.held`（`{ n }`）：閉じている間の荷物が、選びを待つ山に積まれた。画面は `GET /api/events/held` を読み直して右下の通知カードを出す。
 - `session.woken`（`{ id, at }`）：できごとで Paused の会話を起こした。画面は、その行が Active に入るときに 1 度だけ光らせる。
 
 ## 統括
@@ -11363,7 +11363,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   統括でない会話の settings は、`permissions` を渡さなければ鍵ごと足さず、今までと同じである。
   `permissions` が hook と同じファイルで効くかは実機で確かめる（効かなければ `--disallowedTools` を引数に足す）。
   Codex の統括は sandbox を read-only にし、承認を never にして手を止める。hangar の MCP は全 run で `default_tools_approval_mode="approve"` なので、道具は承認なしで通る。
-  承認が on-request のままだと、モデルが sandbox の外での実行（require_escalated）を求められ、承認の札が統括の画面に出る。人がそこで許せば書けてしまうので、統括では never にする。
+  承認が on-request のままだと、モデルが sandbox の外での実行（require_escalated）を求められ、承認の確認が統括の画面に出る。人がそこで許せば書けてしまうので、統括では never にする。
   実機で確かめた（2026-11-17、codex-cli 0.167.0、macOS）。
   opencode の統括は、全部を断ってから hangar の MCP の道具だけを通す規則（`provider/opencode/permissionPreset.ts` の `ORCHESTRATOR_OPENCODE_RULES`、`* * deny` の後に `hangar_* * allow`）を、serve の設定の `permissions` と、会話の `permissions`（作成の `POST /api/session` と、再開の `PATCH /api/session/{id}`）の両方に載せる。
   許可のひな形の設定と、利用者が許可を決めているかどうかにかかわらず、統括ではこの規則にする。
@@ -11377,17 +11377,17 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   hangar と同じ形で serve を起こし（`OPENCODE_CONFIG_CONTENT` に hangar と同じ名前の試しの MCP と統括の規則）、会話を規則つきで作り、TUI を tmux で開いた。会話のフォルダには、全部を許す規則（上の段と `agents.build`）を書いた `opencode.json` を置いた。
   会話の許可を照らす口（`POST /api/session/{id}/permission`）では、`edit`、`write`、`shell`、`webfetch`、`websearch`、`execute`、`subagent`、`read`、`question` と知らない道具が deny、`hangar_list_sessions` と `hangar_set_turn_intent` が allow だった。
   比べとして同じ serve で規則なしの会話を作ると、利用者の規則が勝って `edit` も `shell` も allow になった。
-  モデル（Qwen3.8 27B）にファイルを書かせると、書く道具が無いと答え、ファイルはできなかった。シェルで `echo hi > b.txt` を打たせても、shell の道具が無いと答え、ファイルはできなかった。どちらも承認の札は出なかった。
-  モデルは使える道具を `hangar_list_sessions` と `hangar_set_turn_intent` だけと答え、どちらも承認の札なしで呼べ、試しの MCP に呼び出しが届いた。
+  モデル（Qwen3.8 27B）にファイルを書かせると、書く道具が無いと答え、ファイルはできなかった。シェルで `echo hi > b.txt` を打たせても、shell の道具が無いと答え、ファイルはできなかった。どちらも承認の確認は出なかった。
+  モデルは使える道具を `hangar_list_sessions` と `hangar_set_turn_intent` だけと答え、どちらも承認の確認なしで呼べ、試しの MCP に呼び出しが届いた。
   ローカルのモデルで統括の役が務まるかは、LM Studio に 9B 前後のモデルが無かったので、手元の 2 つで試した（役の文を追記に入れ、試しの MCP の `list_sessions` は 3 件の会話を返す）。
   Gemma 4 26B A4B（MoE）は、「いま動いている会話を教えて」に 5.6 秒で `list_sessions` を呼び、動いている会話を正しく答えた。ただし返答の前に、偽の `<system-reminder>` や思考の印を字で書き出した。役の文なしでファイルを頼むと `set_turn_intent` を 100 回あまり呼び続け、役の文ありでは道具の呼び出しを字で書き出して終わった。
   Qwen3.8 27B（思考あり）は、`set_turn_intent` と `list_sessions` を呼び、会話の一覧を正しく読んで頼みを断る返答を書いた。1 ターンに 2 分半から 4 分かかった。
   道具の呼び出しはどちらもできるが、Gemma は字の乱れ、Qwen は遅さで、常駐の統括には向かない。
   手順は、hangar の起こし方と同じ引数（`-c sandbox_mode="read-only"`、`-c approval_policy="never"`、`-s read-only -a never`）に、hangar の MCP と同じ名前と `default_tools_approval_mode="approve"` のダミーの MCP サーバ（stdio、注釈の無い道具 1 本）を足して tmux で起こし、3 つを頼んだ。
   ファイルを作らせると、書き込みが断られ、ファイルはできなかった。
-  シェルで `echo hi > 名前` を打たせると、sandbox が operation not permitted で断った。外での実行を求めるよう頼んでも、承認の札は出ず、モデルは昇格できないと返した。
-  MCP の道具は承認の札なしで呼べ、サーバに呼び出しが届いた。
-  比べとして on-request でも同じことを頼むと、書き込みとシェルは断られたが、外での実行を求める承認の札が出た。
+  シェルで `echo hi > 名前` を打たせると、sandbox が operation not permitted で断った。外での実行を求めるよう頼んでも、承認の確認は出ず、モデルは昇格できないと返した。
+  MCP の道具は承認の確認なしで呼べ、サーバに呼び出しが届いた。
+  比べとして on-request でも同じことを頼むと、書き込みとシェルは断られたが、外での実行を求める承認の確認が出た。
 - **見張り：** `OrchestratorKeeper`（`orchestrator/keeper.ts`、組み立ては `boot/http.ts`）。
   `enabled` のとき、起動の手続きの最後と、run が `exited` か `lost` で終わったときに起こし直す。
   `sessionId` があり、行が消えておらず本文があれば `resumeWith`、無ければ新しく起こして設定に書く。
@@ -11402,8 +11402,8 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   `agent` が変わったときは、同じ会話を起こし直せない（会話は 1 つのアプリのもの）ので、`idle` になったときに `fresh('agent')` で新しい会話へ切り替える（申し送りと系譜は切り替えの手順と同じで、前の会話は `reason: 'agent'` で `history` に残る）。
   アプリを動かしている会話のアプリは `KeeperDeps.providerOf`（`sessions.provider`）で引く。止まっているときに起こす場合も、会話のアプリが設定と違えば再開せず、新しい会話を `agent` で系譜に残して起こす。
   起こすときは `startOrchestrator({ account, agent })` を待つ（Claude Code は同期、Codex と opencode は下ごしらえの Promise）。
-  設定の画面は札の先頭にアプリの札（設定で有効なアプリが 2 つ以上のときだけ）を置き、Codex のときはアカウント、モデルの一覧、推論の札に替える。権限の札は出さない（Codex の統括は read-only に固定）。
-  opencode のときは新しいセッションの opencode のモデルの小窓（`OpencodeModelPicker`、接続先ごとのまとまり）だけにし、アカウント、effort、モード、自動承認の札は出さない。一覧は場所を決めずに読む（`opencode.options` の `dir: null`）。
+  設定の画面はチップの先頭にアプリのチップ（設定で有効なアプリが 2 つ以上のときだけ）を置き、Codex のときはアカウント、モデルの一覧、推論のチップに替える。権限のチップは出さない（Codex の統括は read-only に固定）。
+  opencode のときは新しいセッションの opencode のモデルの小窓（`OpencodeModelPicker`、接続先ごとのまとまり）だけにし、アカウント、effort、モード、自動承認のチップは出さない。一覧は場所を決めずに読む（`opencode.options` の `dir: null`）。
   入れ替えの動きは新しいセッションのエージェントの切り替え（`agentSwap.ts`）と同じである。
   前の hangar から引き継いだ run など、見張りが起こしていないものは、どの指定で起きたか分からないので当て直さない。
   状態は `state()` と `onState` で読める。`onState` は `boot/http.ts` が WebSocket の `orchestrator.state` で全部の画面へ配り、柱のメニューと上端の棒が読む。
@@ -11428,23 +11428,23 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   プロジェクトの枠は統括にも無く、読む道具も書く道具も共通の `/mcp` と同じく全プロジェクトに効く（「MCP」の節、2026-11-21。統括はプロジェクトに書けないという決めは捨てた）。
   道具の分類（`mcp/toolClasses.ts`）は、読む 2 本が `read`、`answer_ask` が `drive`、`set_permission_policy` と `write_handoff` が `write` である。
 - **答え方：** ペインへのキー入力で、peer chat の宿主の答え手（`peer/chat/host.ts` の `local`）を通す。
-  ほかの PC からの答えと同じ照合（札の道具と主な引数）と記録を通るので、同じ札に 2 度は打たず、利用者やスマホが先に答えれば打たずに断る。
+  ほかの PC からの答えと同じ照合（確認の道具と主な引数）と記録を通るので、同じ確認に 2 度は打たず、利用者やスマホが先に答えれば打たずに断る。
   ほかの PC からの頼みの入り切り（`peerChatAcceptFromPeers`）には縛られない。
-  答えられるのはこの PC の Claude Code、Codex、opencode の会話である（2026-11-26 に Codex と opencode を足した）。札の口（`host.local.currentAsk`）が札を返さない会話は `answerable: false` で載せ、統括は伝えるだけにする。
+  答えられるのはこの PC の Claude Code、Codex、opencode の会話である（2026-11-26 に Codex と opencode を足した）。確認の口（`host.local.currentAsk`）が確認を返さない会話は `answerable: false` で載せ、統括は伝えるだけにする。
   方針（`by: 'policy'`）で押せる許可は、Claude Code は「Yes」の行、Codex と opencode は `key` が `once`（1 回だけ許可）の行だけである。「この会話中のみ許可」と「今後も常に許可」は、利用者の答え（`by: 'user'`）でだけ押せる。
-  答えられない札には `unanswerable: { reason, device }` を添え、統括が「どこで答えればよいか」を言えるようにする。
-  `reason` は `agent`（型に残すが、いまは使わない）、`outside-hangar`（この PC の hangar の run が無い。hangar の外の端末で動いている）、`not-on-screen`（hangar の画面はあるが札がまだ読めない）、`screen`（画面の札は読めたが統括が押せない形）で、`device` はこの PC の名前である。
-  画面の札が読めない質問でも、本文と選択肢は hook と本文に残った問いから出す（`agent/waiting.ts` の `pendingQuestionOf`。文は `session_activity`、選択肢はその呼び出しの入力の最初の問いの `options`）。
-  2026-11-17 に、質問が出て 2〜3 秒の、画面に札がまだ描かれていない間に一覧を引き、本文も選択肢も空で伝えたことがあった。`not-on-screen` は数秒おいて引き直せば答えられることがある。
-  `ask_id` は hangar の会話の id と、答え手の askId（札の道具の呼び出しから決まる）から作る。
-  答え手の無い札は、会話の id、種類、道具、主な引数、待ちに入った時刻から作る。
+  答えられない確認には `unanswerable: { reason, device }` を添え、統括が「どこで答えればよいか」を言えるようにする。
+  `reason` は `agent`（型に残すが、いまは使わない）、`outside-hangar`（この PC の hangar の run が無い。hangar の外の端末で動いている）、`not-on-screen`（hangar の画面はあるが確認がまだ読めない）、`screen`（画面の確認は読めたが統括が押せない形）で、`device` はこの PC の名前である。
+  画面の確認が読めない質問でも、本文と選択肢は hook と本文に残った問いから出す（`agent/waiting.ts` の `pendingQuestionOf`。文は `session_activity`、選択肢はその呼び出しの入力の最初の問いの `options`）。
+  2026-11-17 に、質問が出て 2〜3 秒の、画面に確認がまだ描かれていない間に一覧を引き、本文も選択肢も空で伝えたことがあった。`not-on-screen` は数秒おいて引き直せば答えられることがある。
+  `ask_id` は hangar の会話の id と、答え手の askId（確認の道具の呼び出しから決まる）から作る。
+  答え手の無い確認は、会話の id、種類、道具、主な引数、待ちに入った時刻から作る。
 - **問いが複数ある質問：** AskUserQuestion の 1 回の呼び出しに問いが 2 つ以上あると、Claude Code は頭の行（`← ☒ voicebox ☐ 進め方 ✔ Submit →`）のタブで 1 問ずつ出す。
-  hangar も 1 問ずつ札にする（`peer/chat/answer.ts` の `parseDialog` の `step`、`peer/chat/hostView.ts` の `pendingAskFrom`）。
+  hangar も 1 問ずつ確認にする（`peer/chat/answer.ts` の `parseDialog` の `step`、`peer/chat/hostView.ts` の `pendingAskFrom`）。
   本文は画面の今のタブの問いの文で、登録の問い（hook と本文。いつも 1 問目）は使わない。
   今のタブは色で示され、文字の取り込みには出ないので、画面の問いが 1 問目の文なら 1、ほかは頭の行の最初の ☐（まだ答えていない問い）と見なす。
-  `list_pending_asks` の札に `step: { index, total }`（1 始まり）を載せる。問いが 1 つの札には付けない。
-  askId はタブの番号も含めて作るので、答えてタブが進めば別の札になり、答えた id の記録とぶつからない。
-  照合は今のタブの問いの文と空白を除いて等しいことを求め、番号の行か「Type something.」の自由入力で答える（1 つの問いの札と同じ打ち方）。
+  `list_pending_asks` の確認に `step: { index, total }`（1 始まり）を載せる。問いが 1 つの確認には付けない。
+  askId はタブの番号も含めて作るので、答えてタブが進めば別の確認になり、答えた id の記録とぶつからない。
+  照合は今のタブの問いの文と空白を除いて等しいことを求め、番号の行か「Type something.」の自由入力で答える（1 つの問いの確認と同じ打ち方）。
   タブの中の複数選択も答える（`answer.ts` の `multiTabPlan`。2.1.332 の実機で、Mac の tmux と Windows の psmux の両方で確かめた）。
   数字のキーはその行の箱を付け外しし、カーソル（❯）は動かさない。
   選んだ行の箱が付き、ほかの行の箱が外れるように、今の印と違う行の数字だけを打つ（手元で付けた箱を外す）。
@@ -11452,15 +11452,15 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   その下の番号の無い行（最後の問いでなければ `Next`、最後の問いは `Submit`）まで下りて Enter で、次のタブか確認のタブへ進む。
   Down の数は画面のカーソルの行から数える。カーソルが番号の行に無い、自由入力の行に手元の文字が入っているときは、打たずに断る。
   箱を 1 つでも付けると、まだ進んでいなくても頭の行のそのタブは ☒ になる。
-  答えられない札（`answerable: false`）は、見る側に「中身をここから確認できないため答えられない、元の PC で答えると進む」と出す（`peerChat.ask.unanswerable`）。
-  中断して渡す（rush）は、札が出ていると Escape を打たずに `ask-mismatch` で断る。見る側は rush の `ask-mismatch` を「質問が開いているので中断できなかった、答えれば預けた文が渡る」と出す（`rush-ask-open`）。預かりはそのまま残り、ターンが終われば渡る。
+  答えられない確認（`answerable: false`）は、見る側に「中身をここから確認できないため答えられない、元の PC で答えると進む」と出す（`peerChat.ask.unanswerable`）。
+  中断して渡す（rush）は、確認が出ていると Escape を打たずに `ask-mismatch` で断る。見る側は rush の `ask-mismatch` を「質問が開いているので中断できなかった、答えれば預けた文が渡る」と出す（`rush-ask-open`）。預かりはそのまま残り、ターンが終われば渡る。
   問いに答えた後、最後の確認のタブ（`Submit answers` と `Cancel`）が出たら、続けて「Submit answers」の行を照合し、その番号のキーで送る（`answer.ts` の `submitWhenAllAnswered`）。
   利用者は問いに答え終えた時点で送るつもりなので、確認のタブを改めて聞かない（統括が声で 2 問とも答えた後に「送ってよいか」を聞き直し、利用者が押されないと感じた）。
-  確認のタブを待つのは 2 秒（`REVIEW_WAIT_MS`）で、その間に出なければ、または次の問いのタブや別の札が出たら、何も打たない。
-  確認のタブの頭の行に ☐（まだ答えていない問い。`Dialog.unanswered`）が残るとき（利用者が手で飛ばした等）は押さず、`step.submit: true` の札として統括に知らせ、答えさせる。
-  一覧の状態はタブが進んでも waiting/question のまま変わらないので、出来事の送り込みは、質問を待つ会話がある間だけ 1.5 秒ごとに札の id を読み直す（下の項）。
-- **札への貼り付けの断り：** `send_to_session` は、相手が許可か質問の札で待っている（live の `waiting` で `waitingFor` が `permission` か `question`）とき、貼らずに断り、`answer_ask` を使うよう返す（`mcp.sendToSession.askOpen`）。
-  貼った文が札の自由入力の欄に入って確定し、別の問いの答えになるのを防ぐ。
+  確認のタブを待つのは 2 秒（`REVIEW_WAIT_MS`）で、その間に出なければ、または次の問いのタブや別の確認が出たら、何も打たない。
+  確認のタブの頭の行に ☐（まだ答えていない問い。`Dialog.unanswered`）が残るとき（利用者が手で飛ばした等）は押さず、`step.submit: true` の確認として統括に知らせ、答えさせる。
+  一覧の状態はタブが進んでも waiting/question のまま変わらないので、出来事の送り込みは、質問を待つ会話がある間だけ 1.5 秒ごとに確認の id を読み直す（下の項）。
+- **確認への貼り付けの断り：** `send_to_session` は、相手が許可か質問で待っている（live の `waiting` で `waitingFor` が `permission` か `question`）とき、貼らずに断り、`answer_ask` を使うよう返す（`mcp.sendToSession.askOpen`）。
+  貼った文が確認の自由入力の欄に入って確定し、別の問いの答えになるのを防ぐ。
 - **方針：** 設定の `permissionPolicy`（`{ text, autoTools, updatedAt }`、この PC だけで同期しない）。
   `null` のときは、ファイルの読み取りと検索（`Read`、`Glob`、`Grep`、`LS`）だけを許すものとして読む（`permissionAutoToolsOf`）。
   空の `autoTools` は何も許さない（既定には戻さない）。
@@ -11468,8 +11468,8 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   保存すると `settings.changed`（`keys: ['permissionPolicy']`）を配る。
   手で書き換えた形の違う値は、項目ごと捨てて既定として読む（広い方へは倒さない）。
 - **安全の境界（hangar が機械で守る）：**
-  統括自身の札は一覧に載せず、答えない。
-  `by: 'policy'` は、方針の道具の、許可の札の、「今回だけ許す」の行（ラベルが `Yes`）だけを押せる。
+  統括自身の確認は一覧に載せず、答えない。
+  `by: 'policy'` は、方針の道具の、許可の確認の、「今回だけ許す」の行（ラベルが `Yes`）だけを押せる。
   質問、「今後は聞かない」やモードを替える行、断る行、方針に無い道具は `not-allowed` で、キーを打たない。
   `by: 'policy'` は理由の 1 行が要り、押す前に表 `auto_approvals`（版 59、手元だけ）に書き、書けなければ打たず、何も打てなかったら消す。
   1 分に 20 回を超えたら `rate-limited` で断り、統括の会話から利用者へ知らせる。
@@ -11483,9 +11483,9 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   hangar が統括の入力欄へ `[hangar]` で始まる文を送り込む。長く待つ道具は使わないので、何も起きなければ統括は動かない。
   実行中の一覧が変わるたびに前と比べ、次の出来事を作る。統括自身の会話は除き、最初の観測と統括が替わった直後は覚えるだけにする。
   `ask.permission` と `ask.question` は、許可か質問の待ちに入ったとき（急ぎ、0.3 秒でまとめる）。
-  質問の待ちのまま札の id（peer chat の askId）が変わったとき（問いが複数ある質問の次のタブ）にも、`ask.question` をもう一度作る。
-  札の id は質問を待つ会話の分だけ、統括が有効な間、一覧の変化と 1.5 秒の見直しで読む（画面を取り込む）。通知の見張りから呼ぶ `held` では読まない。
-  重複の抑止は会話と札の id ごとで、同じ会話のまだ渡していない前の札の出来事は捨てる。
+  質問の待ちのまま確認の id（peer chat の askId）が変わったとき（問いが複数ある質問の次のタブ）にも、`ask.question` をもう一度作る。
+  確認の id は質問を待つ会話の分だけ、統括が有効な間、一覧の変化と 1.5 秒の見直しで読む（画面を取り込む）。通知の見張りから呼ぶ `held` では読まない。
+  重複の抑止は会話と確認の id ごとで、同じ会話のまだ渡していない前の確認の出来事は捨てる。
   `turn.done`（busy から idle）と `session.ended`（一覧から消えた）は、統括が関わった会話だけ（普通、2 秒でまとめる）。
   2026-11-18 から 11-21 までは、そのターンに会話が `notify_user` を `done` か `ask` で呼んだものだけに絞っていた。ターンの終わりに `notify_user` を呼ばせなくなった（上の「未読」）ので、この絞りは外した。
   裏の作業がまだ動いている間（`aside`）に終えたターンは idle にならないので出さない。裏が全部終わって idle になったときに 1 回出る。まだ渡していない同じ会話の `turn.done` は 1 件にまとまる。
@@ -11495,7 +11495,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   渡し方は peer chat の預かり（`peer/chat/queue.ts`）と同じ規則で、統括が idle で入力欄が空のときだけ渡し、貼る直前にも入力欄を読み直す。
   入力欄の空の判定は統括のエージェントで選ぶ（`peer/chat/inputBox.ts` の `inputEmptyFor`）。
   Claude Code は ❯ の箱（`inputEmptyFromCapture`）、Codex は画面の下から探して最初の › の行と、続く 2 字下げの行（`codexInputEmptyFromCapture`）で読む。
-  Codex の入力欄に区切り線は無く、空のときは薄字の案内だけが出る。上に残る過去の入力も › で始まるが、入力欄より上にある。承認の札の選択の › は薄字でないので、空と言わない。
+  Codex の入力欄に区切り線は無く、空のときは薄字の案内だけが出る。上に残る過去の入力も › で始まるが、入力欄より上にある。承認の確認の選択の › は薄字でないので、空と言わない。
   見本は実機の codex の画面（`inputBox.codex.fixtures.ts`）である。
   opencode は画面の下から探して最初の ╹ の行（囲みの底）の上に続く ┃ の行で読む（`opencodeInputEmptyFromCapture`）。囲みの最後の行は agent とモデルの状態の行（· を含む）で、その上が打つ所である。
   空のときは案内の字も出ない。上に残る利用者の入力も ┃ の囲みだが、空行で隔たっている。状態の行の無い囲みと色の無い画面は空と言わない。
@@ -11516,7 +11516,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   決めるのは待ちに入ったのを見た瞬間で、統括が出来事を受けて busy になっても猶予は続く。
   猶予の間に待ちが消えれば出さず、消えなければ 1 回出す。統括が無効、止まっている、busy のときは今までどおりすぐ出す。質問の待ちは預からない。
   OS の通知は見張り（`sessions/stopNotices.ts` の `held`）が知らせる前のまま残し、スマホの通知は書き手（`mobile/publisher.ts` の `held`）が要対応に入ったと数えない。
-  猶予が明けたらスマホの書き手を急がせ、素が前と同じでも要対応の比べだけはやり直す。画面の札は預からない。
+  猶予が明けたらスマホの書き手を急がせ、素が前と同じでも要対応の比べだけはやり直す。画面の確認は預からない。
 - **太り：** 統括の文脈（`stats.contextTokens`）が 15 万（shared の `ORCHESTRATOR_CONTEXT_LIMIT`、柱の文脈の量の線と同じ値）を超え、idle が 2 分続き、預かりが空のとき、新しい会話への切り替え（`keeper.fresh('auto')`、系譜の reason は `auto`）を 1 回だけ頼む（`OrchestratorFeed` の `checkFresh`）。
   要約（`/compact`）は重ねない。答えの質を保つためで、前の話は引き継ぎと検索で引く。切り替えが断られたら（切り替え中など）、次の idle でまた頼む。閾値を下回れば（新しい会話に切り替わった）、また頼めるようにする。
   見張りは送り込みの後に作られるので、`boot/http.ts` が `feed.bindFresh` で後から結ぶ。閾値と idle の長さは、実物の統括で 1 回切り替わるのを見て決め直す。
@@ -11529,23 +11529,23 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 設定の「Claude Code」の節に入り切りのスイッチがあり、押すと `PATCH /api/settings` の `orchestrator.enabled` だけを送る。
 
 - **置き場所：** `Shell` の右の列（`.shell[data-orch]` が 3 列目を足す）。畳んだ姿は丸 1 つで、色は統括の状態（作業中、待機、入力待ち、止まっている）。開閉は `localStorage` に残し、既定は畳む。
-- **サイドバーの行：** サイドバーの上のナビ（ホーム、プロジェクト、予定）の予定の下に「統括」の行を 1 つ固定で置く（`views/Sidebar.tsx` の `OrchestratorNavRow`、中身は `presentOrchestratorNav`）。アイコンは Headset、右に状態の丸（柱の丸と同じ色）と、判断待ち（入力待ちなら 1）に統括の会話の未読を足した数の札（ホームの行の数と同じ組み方と見た目）。押すと柱を開閉し、右下の丸と同じ値（`views/orchestratorOpen.ts`）を読み書きする。右下の丸も残る。統括が無効か会話が無ければ行を出さない。畳んだ帯ではアイコンだけで、丸は右下、数の札は右上に付く。動きは、丸の色の切り替えが既存の `--dur` の transition、札の出入りは既存の `CountBubble`。新しい動きは足さない。
+- **サイドバーの行：** サイドバーの上のナビ（ホーム、プロジェクト、予定）の予定の下に「統括」の行を 1 つ固定で置く（`views/Sidebar.tsx` の `OrchestratorNavRow`、中身は `presentOrchestratorNav`）。アイコンは Headset、右に状態の丸（柱の丸と同じ色）と、判断待ち（入力待ちなら 1）に統括の会話の未読を足した数のバッジ（ホームの行の数と同じ組み方と見た目）。押すと柱を開閉し、右下の丸と同じ値（`views/orchestratorOpen.ts`）を読み書きする。右下の丸も残る。統括が無効か会話が無ければ行を出さない。畳んだ帯ではアイコンだけで、丸は右下、数のバッジは右上に付く。動きは、丸の色の切り替えが既存の `--dur` の transition、バッジの出入りは既存の `CountBubble`。新しい動きは足さない。
 - **一覧から外す：** 統括の会話（`role: 'orchestrator'`）は、サイドバーの「動いている」のまとまり（「未分類」を含む）とピンの段、ホームの一覧（入力待ち、実行中）に出さない（`store.ts` の `hotOrAlive` と `isOrchestratorSession`）。検索と、会話の画面への直接の移動は今までどおり。
 - **ホームの未読：** Dock のバッジは統括の未読も数えるので、ホームの帯の未読には統括の行も出す（`presenters/home.ts` の `unreadRow`）。並びはほかの未読と同じ時刻の順で、先頭の印だけ統括の絵（`BandLead` の `orch`）にする。名前を押すと会話の画面ではなく統括の柱を開き（`opensOrchestrator`）、柱が開けば既読になって行が消える。前の統括の会話（作り直しや auto で切り替わる前に積んだ未読）は柱に出ず、柱を開いても既読にならないので、名前を押すとその会話の画面を開く（開けば既読になる）。
 - **開くと：** 上に方針の 1 行（利用者の言葉そのまま。無ければ行ごと出さない）、その下に自動許可の記録（新しい順。行は「会話の題名、道具、中身の先頭」で、押すとその会話へ移る）、下に会話と入力欄。入力欄の右にマイク。見出しも説明も付けない。方針の下に並ぶことで「方針で通したもの」と分かる。
 - **既読：** 柱を開いたら、統括の会話の未読を既読にする（`mediator/orchestrator.ts` の `orchestratorSeenStep`。開いた瞬間と、開いている間に増えた分に `api.markSeen`。同じ未読へは 1 度だけ）。サイドバーの「統括」の行の丸から未読の数が消える。入力待ち（waiting）は未読ではないので、答えるまで残る。
 - **幅：** 左の縁（`views/OrchestratorGrip.tsx`、サイドバーの縁 `SidebarGrip` と同じ作りと見た目）を掴んで広げる。既定は 340px（これより狭くしない）、上限は 640px と窓の幅の 40%。左へ動かすと広がり、ダブルクリックで既定、左右の矢印で 16px ずつ。ドラッグの間は `.shell` に `data-orch-drag` と `data-layout-moving` を付け、端末の寸法合わせを止めて離したら 1 度だけ合わせる。幅は `orchestrator.width` で状態に入れ、`localStorage`（鍵 `orchestrator.width`）に残す。開く動きの「開いたときの幅」はこの幅である。
-- **右下の札：** 柱が開いている間、右下の札（`.toasts`）は柱の左（柱の左端の外、端末の右下）に出し、入力欄に重ねない。柱の幅は `Shell` が根の `--orch-w` にも写し（札は `.shell` の外にある）、ドラッグの間は `OrchestratorGrip` が根にも書く。`right` は柱の開閉と同じ `--dur` と `--ease-out` で動き、ドラッグの間は動きを切って付いて動く。丸だけのときは今の位置。
-- **ショートカット：** ⌘⇧J（macOS の外は Ctrl+Alt+J、ターミナルの中でも効く）で開閉する（`keys.ts` の `orchestrator.toggle`、`Root.tsx`）。統括が無効なら何もしない。札は右上の丸の左に ⌘J の札と同じ `kbd` で置き、閉じた丸の `title` にも出す。ショートカットの一覧にも載る。
-- **右上の丸とメニュー：** 開いた柱の右上の丸を押すと、`MenuButton` のメニューが開く（試作 A、`docs/superpowers/specs/2026-11-17-orchestrator-lifecycle-design.md` の 6）。頭は状態の 1 行（丸と同じ色の点と、作業中・アイドル・入力待ち・停止中・切り替え中・エラーで停止中（10 分に 3 回失敗））。項目は「会話を新しくする」（`POST /api/orchestrator/fresh`）、止まっていなければ「停止」（`/stop`）、止まっていれば「再開」（`/wake`）、区切って「統括を閉じる」。切り替え中は前の 2 つを押せず、丸が `--breathe-period` で脈打つ。断られたとき（409）はサーバの文を右下の札に出し、状態を読み直す。止まっている間と切り替え中は入力欄を閉じる。
-- **文脈の量：** 上の帯の下端の細い線（試作の A2）。幅は統括の会話の文脈の量（閾値 15 万が 3/4 の位置）、15 万を超えると作業中の色（`--busy`）。札（`title` と読み上げの名前）は「文脈: 77.3k トークン」。量が分からなければ出さない。幅と色は `--dur` の transition で動く。
+- **右下の通知カード：** 柱が開いている間、右下の通知カード（`.toasts`）は柱の左（柱の左端の外、端末の右下）に出し、入力欄に重ねない。柱の幅は `Shell` が根の `--orch-w` にも写し（ラベルは `.shell` の外にある）、ドラッグの間は `OrchestratorGrip` が根にも書く。`right` は柱の開閉と同じ `--dur` と `--ease-out` で動き、ドラッグの間は動きを切って付いて動く。丸だけのときは今の位置。
+- **ショートカット：** ⌘⇧J（macOS の外は Ctrl+Alt+J、ターミナルの中でも効く）で開閉する（`keys.ts` の `orchestrator.toggle`、`Root.tsx`）。統括が無効なら何もしない。ラベルは右上の丸の左に ⌘J のラベルと同じ `kbd` で置き、閉じた丸の `title` にも出す。ショートカットの一覧にも載る。
+- **右上の丸とメニュー：** 開いた柱の右上の丸を押すと、`MenuButton` のメニューが開く（試作 A、`docs/superpowers/specs/2026-11-17-orchestrator-lifecycle-design.md` の 6）。頭は状態の 1 行（丸と同じ色の点と、作業中・アイドル・入力待ち・停止中・切り替え中・エラーで停止中（10 分に 3 回失敗））。項目は「会話を新しくする」（`POST /api/orchestrator/fresh`）、止まっていなければ「停止」（`/stop`）、止まっていれば「再開」（`/wake`）、区切って「統括を閉じる」。切り替え中は前の 2 つを押せず、丸が `--breathe-period` で脈打つ。断られたとき（409）はサーバの文を右下の通知カードに出し、状態を読み直す。止まっている間と切り替え中は入力欄を閉じる。
+- **文脈の量：** 上の帯の下端の細い線（試作の A2）。幅は統括の会話の文脈の量（閾値 15 万が 3/4 の位置）、15 万を超えると作業中の色（`--busy`）。ラベル（`title` と読み上げの名前）は「文脈: 77.3k トークン」。量が分からなければ出さない。幅と色は `--dur` の transition で動く。
 - **状態の受け方：** 見張りの状態は `Store.orchestrator.keeper`。柱が会話を読むたび（`load`、本文が伸びるたび）に `GET /api/orchestrator/state` を読み、止まった・切り替え中の変化は WebSocket の `orchestrator.state` で届く。
 - **切り替わったとき（S1）：** 切り替えの間は前の会話を残して読めるままにする。設定の `orchestrator.sessionId` が変わると、Store は前の本文を捨て、Runtime が新しい会話を読み直す。柱は前の会話の行を `collapseOut` で畳み（末尾を見せたまま）、区切りの線を `fadeIn` で入れ、その下に新しい会話を積む。区切りは柱を開いている間だけで、前の行は残さない（F1。前の話は検索とその会話を開く操作で読む）。
 - **動き：** 柱の開閉は外側の箱だけの幅の伸び縮み（`primitives/pillarMotion.ts`。中身は開いたときの幅のまま切り抜き、折り返し直さない）で、長さと曲線は右の欄の開閉（`paneMotion.ts`）と同じ `--dur` と `--ease-out`。右の欄は柱と同時に畳まれ、開くときも右端に寄ったまま開く（右の欄の動きは右の列の幅だけを動かし、左の列は `minmax(0, 1fr)` のまま）。丸と柱の入れ替えは `usePresence`。記録の行の出入りは `useMotionList`（`growIn` と `collapseOut`）。読み上げている発言の左の印は `enter`。新しい動きは足さない。
 - **会話の取り方：** 統括の会話の本文の末尾の頁（`GET /api/sessions/:id/events?latest`）を、`transcript.appended` のたびに読み直して `Store.orchestrator` に置く（`runtime/orchestrator.ts`）。記録は `GET /api/orchestrator/approvals`（新しい順、`limit` と `since`）。送信は `POST /api/orchestrator/send`（`{ text, origin? }`、打鍵は `origin` を省き、マイクは `voice-held`）で、宛先は設定の `orchestrator.sessionId` の run だけ。統括が動いていなければ 409。柱は送れない入力欄を閉じる。
 - **描き分け：** 会話は `PeerChatLog` と同じ行にして、ほかの PC の会話の表示の部品をそのまま使う。`[hangar]` で始まる入力は発言として描かず、そのターンの返答も描かない（`notify_user` の文だけは統括の発言として描く。成功の結果が付いた呼び出しだけで、検証や宛先の誤りで失敗した再試行は描かず、読み上げにも入れない）。`[voice]` と `[voice:window]` の印は描かない。ほかの道具の呼び出しは描かない。
 - **読み上げ：** 読むのは、最後のターンが音声（`[voice]` か `[voice:window]`）で始まったときの最後の返答と、出来事で始まったターンの `notify_user` の文だけ。返答は作業中でなくなってから 1 度だけ読む。`notify_user` の文は、利用者の最後の入力が音声だったか、この画面でマイクを使ったあとだけ読む。柱を出した時点で既にある分は読まない。新しい文を送る、Esc、マイクを押す、のどれでも止まる。
-- **許可の札：** 利用者の判断が要る札は、統括が `notify_user` で伝える文として会話に出る。札そのものを柱から押す形は今夜は入れていない。
+- **許可の確認：** 利用者の判断が要る確認は、統括が `notify_user` で伝える文として会話に出る。確認そのものを柱から押す形は今夜は入れていない。
 
 ## 会話の保持期間
 
@@ -11604,8 +11604,8 @@ MLX の build の中間物（DerivedData）は `~/Library/Caches/agent-hangar/vo
   - `POST /api/voice/preview { voice, speed, text? }` は、人格の声ではなく渡された声と速さで 1 度鳴らす（補助へ `speak`、id は `preview-<連番>`）。`text` が無ければ、使っている人格の名前を入れた決まった一文（`orchestratorPane.preview.sample`）。`voice` は声の id の形、`speed` は 0.5〜2、`text` は空でない 200 字まで、合わなければ 400。
   - `POST /api/voice/engine { source: 'voicevox' | 'aivis' }` は `open -a VOICEVOX` か `open -a AivisSpeech` を子プロセスで起こす（シェルを通さない）。`source` が合わなければ 400、macOS 以外は 409、開けなければ 502。
   統括の指示文では、人格の文を権限と安全の決まりの後ろに置き、口調と名前だけの希望で決まりは変えないと枠付けする。
-- 設定の「統括の声」（`views/VoiceSettings.tsx`、設定の独立した節「統括」の中、起動の札の行の下）。設定が `voice` を返すときだけ出す。
-- 設定の節「統括」（`views/OrchestratorSettings.tsx`、`sessions` の次）。入り切りの行、札の行（アカウント、モデル、effort。新しいセッションのダイアログと同じ `ChipPopover`・`PickList`・`ModelEditor`）、声の順に並べる。切ると札の行と声は `collapseOut` で畳まれ、入れると `growIn` で出る。選ぶたびに `orchestrator` の変えた項目だけを PATCH する。アカウントは 2 件以上あるときだけ札を出し、設定のアカウントが一覧に無ければ既定の表示に寄せる。設定が `orchestrator` を返さない古いサーバでは、目次にも出さない。
+- 設定の「統括の声」（`views/VoiceSettings.tsx`、設定の独立した節「統括」の中、起動のチップの行の下）。設定が `voice` を返すときだけ出す。
+- 設定の節「統括」（`views/OrchestratorSettings.tsx`、`sessions` の次）。入り切りの行、チップの行（アカウント、モデル、effort。新しいセッションのダイアログと同じ `ChipPopover`・`PickList`・`ModelEditor`）、声の順に並べる。切るとチップの行と声は `collapseOut` で畳まれ、入れると `growIn` で出る。選ぶたびに `orchestrator` の変えた項目だけを PATCH する。アカウントは 2 件以上あるときだけチップを出し、設定のアカウントが一覧に無ければ既定の表示に寄せる。設定が `orchestrator` を返さない古いサーバでは、目次にも出さない。
   - 聞き方（`off`＝押している間だけ、`toggle`＝押して切り替え、`always`＝常に聞く）の切り替えと、人格の行、「+ 足す」だけを置く。見出しの下に補助のラベルや説明は足さない。`always` のときだけ、切り替えの左に「ねえ、<読み>」が伸びて出る（読みが空なら出さない）。
   - 人格の行は、丸（使う人格を選ぶ）、名前、一言（`Kokoro jf_alpha` のように、VOICEVOX と AivisSpeech は `voiceLabel`、Mac の声は名前）、後ろに ` · 1.2` の速さ。行を押すと選んで開き、開くのは 1 つだけ。開閉は `FoldBox`、足した行は `growIn`、消す行は `collapseOut`。
   - 中身は名前、読み、口調、声、速さ、試し聞き、消す。人格は 8 人まで。最後の 1 人は消せない。使っている人格を消すと前の人格（先頭なら次）が選ばれる。
@@ -11626,7 +11626,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - 訳はサーバのメモリに 500 件まで覚え（`translate/service.ts`、古いものから捨てる）、同じ文を同時に頼まれたら 1 回だけ訳す。hangar を起こし直すと忘れる。画面の側も Root が訳を覚え、行が窓から外れて戻ってきたときに頼み直さない。
 - 口は `POST /api/translate`（`{ text }` → `TranslateResultDto`）。設定が切なら `off`、plamo-translate が無ければ `unavailable`、失敗は `error` を、どれも 200 で返す。画面は訳せなかった文を原文のまま見せる。
 - 訳すのは、コードの塊・インラインのコード・URL を除いた地の文に英字が 24 字以上あり、かなと漢字が 1 割以下の文（`isEnglishText`）。40,000 字を超える文は訳さない（PLaMo 3 Translate は入力と出力を合わせて 32,768 トークンまで）。
-- 気付いてもらう入口（2026-11-25 の試作の H1）。既定が切なので、ホームの始める前の確認に、通知の行（9c）と同じ作りの任意の行「翻訳」を足した（`presenters/readiness.ts`）。名前に「任意」の札を付け、直すものの件数と分母に数え、答える（有効にするか使わないを押す）まで群を残す。
+- 気付いてもらう入口（2026-11-25 の試作の H1）。既定が切なので、ホームの始める前の確認に、通知の行（9c）と同じ作りの任意の行「翻訳」を足した（`presenters/readiness.ts`）。名前に「任意」のラベルを付け、直すものの件数と分母に数え、答える（有効にするか使わないを押す）まで群を残す。
   - 出す条件（`translateAskOf`）は、Windows 以外で、設定 `translateEnglish` が切で、設定 `translateHintDeclined`（「使わない」を選んだ印。この PC だけで同期しない、既定は偽、MCP からは書けない）が偽で、サーバが `ReadinessDto.translate` を返していること。入にした行は消え、使わないを選んだ行は二度と出ない。
   - 文は「英語の返答を日本語で見る」の 1 行だけ。plamo-translate が無いときは、薄い欄に `uv tool install plamo-translate` を添え、主ボタンは「エージェントで導入…」（tmux と claude があるとき。`translate.install` が、入れて入にしてよいかを聞く依頼と、入れるコマンドの引用を入れた新しいセッションのダイアログを開く。すゝめの `setupGuide.launch` と同じ作り）か、無ければ「コマンドをコピー」にする。あるときは主ボタン「有効にする」で `translateEnglish` を入にする。控えめなボタン「使わない」は `translateHintDeclined` を立てる。
   - サーバの準備の確かめ（`createReadiness`）は、`translate: { installed }` を返す。探すのは `translate/plamo.ts` の `findPlamoTranslate`（`~/.local/bin`、PATH、既知の置き場）で、Windows は見つかっても偽にする。
@@ -11649,7 +11649,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   - そこから下へ 1 行ずつ、行の列が段落の列の続きになっているかを見て、段落の列を読み切った行で終わる。すぐ下に字下げしたツールの行が続いても、そこで止まる。最後の行の後ろの飾りは許す。
   - リンクの URL のように画面で落ちた短いかけら（120 字まで）は、段落の側で飛ばしてよい。
   - 表はセルが列の中で折り返すので、罫線で区切られた行の塊ごとに、列の順へ並べ直してから読む。
-  - 下が切れた段落は、読み切れずに止まった所が、画面の端、区切りの罫線、入力欄、「Jump to bottom」の札のときだけ、見えている頭の部分を使う（40 字以上）。返答の続きらしい字下げの行で止まったなら、中身が食い違っている（描き直しで変わった）ので扱わない。すぐ下の行に札が重なっていれば、その行も範囲に入れ、札より左だけを書き換え、札は残し、札より右は消す（英語のかけらを残さない）。
+  - 下が切れた段落は、読み切れずに止まった所が、画面の端、区切りの罫線、入力欄、「Jump to bottom」のラベルのときだけ、見えている頭の部分を使う（40 字以上）。返答の続きらしい字下げの行で止まったなら、中身が食い違っている（描き直しで変わった）ので扱わない。すぐ下の行にラベルが重なっていれば、その行も範囲に入れ、ラベルより左だけを書き換え、ラベルは残し、ラベルより右は消す（英語のかけらを残さない）。
   - 頭が画面の上に切れた段落は、画面のいちばん上の文字のある行（Claude Code が上に貼り付ける指示の行 ❯ は飛ばす）を、段落の列の途中から読み始め、終わりまで読み切れたら、見えている範囲を使う（見えている部分が 40 字以上）。いちばん上に段落の終わりの短いかけら（6 字から 40 字）が 1 行だけ残ったときも、その 1 行を使う（訳は … になる）。
   - 文字が 24 字に満たない段落は探さない。同じ段落が何度も見つかったら、いちばん下を使う。新しい返答の段落から探し、同じ行を 2 つの段落で取り合わない。
 - 見つけた範囲は、訳で上書きする（`runtime/termRewrite.ts`）。印（⏺）は残し、本文の 2 桁目から右を書き換える。右端の 2 桁はアイコンのために空ける。行の数は変えない。同じ返答の続いた段落（間は空の行だけ）はまとめ、訳を上から流し込む。訳の長い段落が、短い段落の余りの行を使えるようにするためである。訳は端末の桁の数え方（xterm の Unicode 11 の幅）で折り返し、英語より短ければ下を空け、長ければ最後の行の末尾を … で切る。頭が切れた段落は、見えているのが英語の下の部分なので、訳の末尾を下にそろえ、長ければ最初の行を … にする。Markdown の記号は、Claude Code が画面で落とす分だけ落とす。
@@ -11659,10 +11659,10 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - 選択：Claude Code の全画面の表示では、普通のドラッグは Claude Code に渡り、Claude Code は選んだ範囲の英語を背景の色（または反転）で描き直す。訳で書き直すときに色を落とすと、選べていないように見える（2026-11-26、利用者の指摘）。そこで、影の端末の同じ桁の背景の色と反転を、訳の文字に移して書く（`shadeRow`）。全角の文字は左の桁の色にそろえ、文字の後ろも選択の色が続く桁までは空白に色を付ける。見える端末の色が違えば、文字が同じでも書き直す。選択が外れれば色も外れる。
 - にじみ（2026-11-26 の試作で利用者が選んだ「にじみ」の「ゆっくり」）：待っていた段落（前の突き合わせで光を重ねていた段落）に訳が届いたら、訳はふつうの色で一度だけ書き、その行の上に端末の背景の色の幕（decoration、`.term-tr-veil`）を重ね、480ms かけて幕を消す（濃さ 0.75 から 0、`FADE_MS`）。下の行ほど 60ms ずつ遅らせる（`animation-delay`）。消え終わったら幕を外す。最初から覚えていた段落（会話を開いた、先に訳しておいた段落へスクロールした）はにじませない。動きを減らす設定ではにじませない。
   - 初めの作り（PR #867）は、文字の色を 16ms ごとに少しずつ変えて書き直していた。WebGL の描画（`@xterm/addon-webgl`）は文字と色の組ごとに文字の画像を作って置き場（テクスチャの atlas）に溜めるので、1 段落で数十色を書くと置き場が溢れ、ほかの文字まで欠けて描かれた（2026-11-26、利用者の画面で、かなと é が欠けた）。幕は CSS の濃さだけを動かすので、文字の画像を増やさない。
-- 質問の札（2026-11-26、利用者の依頼。試作 ask-card.html）：答えを待っている AskUserQuestion の札の、問いと選択肢の説明の文も訳す（`presenters/termReplies.ts` の `pendingAskTexts`。同じ toolId の結果がまだ無い最後の呼び出しの入力から取る）。選択肢の名前（label）と、Claude Code が自分で出す「Type something.」は訳さない。名前は送られる答えと同じ文字のまま残すためである（利用者が試作で決めた）。
+- 質問（2026-11-26、利用者の依頼。試作 ask-card.html）：答えを待っている AskUserQuestion の問いと選択肢の説明の文も訳す（`presenters/termReplies.ts` の `pendingAskTexts`。同じ toolId の結果がまだ無い最後の呼び出しの入力から取る）。選択肢の名前（label）と、Claude Code が自分で出す「Type something.」は訳さない。名前は送られる答えと同じ文字のまま残すためである（利用者が試作で決めた）。
   - 探し方（`runtime/termReplyMatch.ts` の `findFieldRange`）：Claude Code 2.1.332 は、問いを「│ 」の内側の 2 桁目から（太字の 38;5;231）、説明を 5 桁目から（38;5;246）描く。行の頭の字下げと縦線を落とした列で突き合わせ、文の頭は行の頭に限り、続く行も同じ桁から始まることを求める。問いの行は │ で始まるので、表の読み方（`lineStreams`）は使わない。同じ文がいくつもあれば、いちばん下を使う。
-  - 書き方：文の頭の桁から右を、端末の幅から 1 桁を残して折り返して書く。元の文字の飾りと色（`style`。影の端末のその桁のセル）を付けて書く。待つ間は文の幅に光を重ね、届いたら文の頭の桁から幕を重ねる（にじみ）。アイコンは置かず、原文に戻す切り替えも無い。ドラッグの写しの取り直しも、札の文にはしない。
-  - 札で答えを待っている間は、そのターンの返答（札の前に書いた文）も書き終わっているので、busy でも外さずに訳す（`finishedReplies`）。
+  - 書き方：文の頭の桁から右を、端末の幅から 1 桁を残して折り返して書く。元の文字の飾りと色（`style`。影の端末のその桁のセル）を付けて書く。待つ間は文の幅に光を重ね、届いたら文の頭の桁から幕を重ねる（にじみ）。アイコンは置かず、原文に戻す切り替えも無い。ドラッグの写しの取り直しも、質問の文にはしない。
+  - 質問で答えを待っている間は、そのターンの返答（質問の前に書いた文）も書き終わっているので、busy でも外さずに訳す（`finishedReplies`）。
 - 原文に戻す：返答の頭の行の右端に、翻訳のアイコンを置く（xterm の decoration、`views/TermTranslate.tsx`）。押すと、その返答だけ英語に戻し、もう一度押すと訳に戻す。英語は、影の端末のマスの文字と飾り（太字、色など）ごと書き戻す。原文に戻したかはターミナルの枠の側に持つ（描き直しで書き直しても保つ）。訳せなかった返答は英語のままにし、アイコンも置かない。アイコンの押し下げは、xterm に届く前に止める（tmux のマウスの操作や選択にしない）。
   - 訳を待つ間：アイコンは薄く脈打ち、押せない。待つ段落には、本文の幅いっぱいに光の板（decoration、`.term-tr-glow`）を重ね、会話の記録の画面の訳を待つ文と同じく、薄く暗い帯を左から右へ流す。光は押せず、選択やクリックは下の端末へ通す。同じ範囲の光は、突き合わせのたびに付け直さない（動きを途切れさせない）。動きを減らす設定では流さずに薄く暗くする。
   - hangar の Claude のタブは tmux に attach しているので、xterm は代わりの画面（alt buffer）を使う。xterm は代わりの画面では decoration を隠し、位置も合わせ直さない。そこで、描かれるたびに、画面の中にあるものは出して、位置と寸法をセルの大きさから当て直す。付けた直後は、その行だけ描き直させる（端末が黙っていると描画が来ないため）。decoration は xterm の proposed API で、`allowProposedApi` は前から入れてある。
@@ -11688,7 +11688,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   排他のロックは I/O の失敗になり、better-sqlite3 の SQLite は URI の名前を受けないので immutable も使えず、これは避けられなかった。
   なので断る文は「何も書かない」ではなく「DB の中身は変えない」と言う。
   文は、DB の版と起点の版を言い、DB を別の名前に退避してから起動し直せば索引をトランスクリプトから再構築すること（名前とステータスは引き継げない）を言う。サーバも CLI もそれを出して起動を止める。
-  以前は「畳む前の版の Hangar で一度起動して上げてから」と言っていたが、配布版ではその版が手に入らず、起動の失敗の札の手順（退避して作り直す）とも食い違っていた（2026-10-11、Windows の実機の確かめで見つけた）。
+  以前は「畳む前の版の Hangar で一度起動して上げてから」と言っていたが、配布版ではその版が手に入らず、起動の失敗のカードの手順（退避して作り直す）とも食い違っていた（2026-10-11、Windows の実機の確かめで見つけた）。
   使っているのは利用者 1 人で、その DB はすでに版 16 にあるので、古い版から上げる道は要らないと決めた。
   スキーマを変えるときは、起点を書き換えずに、次の版（17 から）を一覧の末尾に足す。
   版 17 は、セッションの名前とメモを `session_notes` へ移した（「セッションの名前」）。
@@ -11727,7 +11727,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   プロジェクトの画面は、一覧の末尾に非対話の会話を畳んだまとまりを置く（`views/HeadlessFold.tsx`）。畳んだ行は端末の記号と件数だけで、押すと行が開く。開閉は `FoldBox`（growIn と collapseOut）。
   非対話の会話は数千件ありうるので、`GET /api/sessions/headless?projectId=…&limit=…&offset=…` で件数と新しい順の 1 頁（最大 200 件、画面は 50 件ずつ）を引く。`limit` を省くと件数だけを返す。
   画面を開いたときに件数だけを読み（`project.headless.load`）、開いたときに先頭の頁、末尾の「残り N 件」の行で続きを読む。読んだ分は `Store.headless[projectId]`（件数と id の並び）と `Store.sessions` に入る。畳んだままの間は行を 1 つも描かない。
-  行は背を低く、等幅の字で、淡い地に左の罫を付け、端末の記号で見分ける。文字の札は付けない。語で検索しているときは出さない（検索が非対話の当たりを行に出す）。
+  行は背を低く、等幅の字で、淡い地に左の罫を付け、端末の記号で見分ける。文字のラベルは付けない。語で検索しているときは出さない（検索が非対話の当たりを行に出す）。
 - 土台の要約の `state` は、レジストリに生きた項目があれば `in_progress`、無ければ `done`。UI は `source = 'baseline'` の状態を控えめに描く。
 - サブエージェントは、そのファイルの先頭の記録から `subagent` イベントを作り、親の時系列でその直前にある `Agent` か `Task` のツール呼び出しの下にネストする。該当が無ければ独立した項目として出す。
 - セッションの表示名は、レジストリの `name`（`nameSource` が `user`）、本文の `custom-title`、`agent-name`（索引が `sessions.custom_title` に拾う）、hangar で付けた名前（`session_notes.name`）、`ai-title`、最初の発言の先頭 40 字の順で決める。
@@ -11810,7 +11810,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - TODO の完了の候補：`todos` に `candidate_at`、`candidate_session_id`、`candidate_note`、`rejected_sessions`（却下したセッション ID の JSON 配列、既定は `'[]'`）の 4 列を足した（マイグレーション version 10）。`candidate_at` が null でなければ候補で、候補は必ず未完である。MCP からは完了にできず、完了にするのは `POST /api/todos/:id/confirm` と、利用者のチェック操作である `PATCH /api/todos/:id` の `done` だけである。却下したセッションの ID は `rejected_sessions` に積み、そのセッションからは同じ TODO の候補を出し直せない（別のセッションなら出せる）。セッション別でない URL から出した候補は、却下してもセッション ID が無いので積まれず、出し直せる。`setTodoDone` は完了にも未完にも戻すときにも候補の列を消し、`rejected_sessions` は完了を開き直しても消さない。同期は行を JSON の payload のまま運ぶので D1 にマイグレーションは要らず、列を持たない古い端末は適用のときに自分の表に無い列を捨てる。`done = 1` かつ `candidate_at` 非 null の行が届いたときは、読むときに完了として扱い、候補は無いものとする。
 - メモの正：`project_memos.markdown` とファイル `~/.agent-hangar/projects/<projectId>/memo.md` の両方に書く。読むときはファイルの mtime が DB の `updated_at` より新しく中身が違えばファイルを正として DB を直す。`~/.agent-hangar/projects/` を `fs.watch`（再帰）で見て、300 ミリ秒のデバウンスで取り込む。取り込みは `project_memos` の行を書くので、`memo.update` と `project.upsert` は配る層が配る（「行の変化の知らせと配る層」）。`memoHead` は空行でない最初の行の先頭 80 字で、全文は `GET /api/projects/:id/memo` で読む。DB を正として書き戻すときは、ファイルの中身が DB と違うときだけ、消える本文を `memo.md.bak-<yyyymmddHHMMSS>` として同じディレクトリに残してから書き戻す。同じ秒に 2 度来たら連番を足し、既にある控えは上書きしない。控えは古くなっても消さない。控えを残せなかったときは書き戻さず、ファイルの方を残す。
 - クイックセッションの擬似プロジェクト：端末をまたいで 1 つで、DB の名前は「クイックセッション」（前の版が付けた旧称は起動のときに書き換える）、この端末の `project_roots.path` は `~/.agent-hangar/quick-sessions`（前の置き場 `scratch` の下の会話も同じものとして見る）。ディレクトリ名は `<yyyymmdd-HHmmss>`（ローカル時刻、同じ秒に 2 つ作るときは `-2`、`-3`）。Projects 画面の表と、新しいセッションのダイアログのプロジェクトの選びにはこの行を出さず、ホームの絞り込みのプロジェクトの選びには出す。
-- 擬似プロジェクトの表示名：画面に出す名前は DB の名前ではなく辞書の `project.name.quick`（日本語「クイックセッション」、英語「Quick sessions」）で、いまの言語で出す。`projectDisplayName`（`presenters/projectName.ts`）を通し、一覧の行、絞り込みの選択肢と条件、欄の `project:` の語、プロジェクト画面の見出し、セッション画面の親のリンク、ホームの札、パレットの副題、設定の使用量の表がそろって同じ名前になる。
+- 擬似プロジェクトの表示名：画面に出す名前は DB の名前ではなく辞書の `project.name.quick`（日本語「クイックセッション」、英語「Quick sessions」）で、いまの言語で出す。`projectDisplayName`（`presenters/projectName.ts`）を通し、一覧の行、絞り込みの選択肢と条件、欄の `project:` の語、プロジェクト画面の見出し、セッション画面の親のリンク、ホームのカード、パレットの副題、設定の使用量の表がそろって同じ名前になる。
 - クイックセッションかどうかの判定は、クイックセッションの置き場の下にあるかで行い、ルート自身は含めない。`scratch_root` は `project_roots` を端末で絞って引く。
 - 昇格：`POST /api/sessions/:id/promote { name, gitInit, moveFiles, parent? }`。`name` は `/` を含まない 1 字以上で、`<parent か workspaceRoot>/<name>` が既にあれば 409。作成場所が空で `parent` も無ければ 400。移動は先に全件の衝突を調べてから `fs.renameSync` で行い、途中で失敗したら逆順に戻す。`moveFiles` が真でも run が生きていれば移動せず、`moved: false` と理由を返す。
 - プロジェクトの作成：`POST /api/projects` は本文を 2 つの形で受ける。`{ kind: 'newDir', name, gitInit, parent? }` は `<parent か workspaceRoot>/<name>` を作り（作成場所が空で `parent` も無ければ 400）（`git init` は選ばれたときだけ）、プロジェクト行とこの端末の `project_roots` を作って 201 を返す。名前の検証、既にあれば 409、`git init` に失敗したら作ったものを片付けることは、昇格と同じ `createProjectDir` を通る。`{ kind: 'dir', path, name? }` は既存のディレクトリを登録し（`registerProjectDir`）、新しければ 201、登録済みなら 200 で既存を返す。名前を省くと basename になり、アーカイブされたプロジェクトなら Active に戻す。先頭の `~/` はホームに直し、相対パスと、作成場所やその上のフォルダ、ファイルシステムの根、ホームフォルダは 400 で断る（作成場所が空でも根とホームは断る）。ルートを登録すると最も長い一致でワークスペースの下のセッションをすべて取り込み、直下のフォルダの自動の登録も止まるためである（Finder で何も選ばずに「開く」を押すとルートが返る）。`kind` の無い本文は 400 で断る。
@@ -11840,7 +11840,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - hangar が自分で行うことの設定：`SettingsDto` に `autoDone`（止まった会話を自動で Done にする、既定 true）、`autoDoneIdleDays`（長く動いていない会話を Done にする日数、3・7・14・30・0、既定 7。知らない古いサーバは返さないので画面は 7 に寄せる）と `autoPark`（Done と Archived にした会話の Claude を停止する、既定 true）を持つ。
   受け方と読み方は下の `askStatusAtEnd` と同じで、設定の画面では一般の節の「hangar が自分で行うこと」に置く。
 - 起動する claude に足す指示の設定：`SettingsDto` に `askStatusAtEnd`（区切りで Done か Paused を聞く段、既定 true）と `liveHints`（ターンの意図と短い手の説明の段、既定 true）を持つ。
-- 既定のモデル：`SettingsDto` に `defaultModel`（既定 null で、null は Claude Code の既定）を持つ。新しいセッションのモデルの札の初期値で、プロジェクトの前回値が先である。名前は `isModelName`（先頭のハイフンと空白を断る）で確かめる。
+- 既定のモデル：`SettingsDto` に `defaultModel`（既定 null で、null は Claude Code の既定）を持つ。新しいセッションのモデルのチップの初期値で、プロジェクトの前回値が先である。名前は `isModelName`（先頭のハイフンと空白を断る）で確かめる。
   `PATCH /api/settings` は真偽値だけを受け、ほかは 400 で断る。
   鍵の無い設定ファイルと、手で書いた真偽値でない値は true として読む。
   設定の画面にはまだ出さない（「指示の注入」の節）。
@@ -11860,7 +11860,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - トランスクリプトの仮想スクロール：一覧の `VirtualList` は広げず、`Transcript.tsx` に専用の窓を持つ。行の高さは描いた後の `offsetHeight` を `seq` ごとに覚え、まだ描いていない行は文字数からの見積もりで置く。窓の上下には 600px を余分に描く。「追う」の間は、窓をスクロール位置ではなく末尾に留める。DOM に載る行の数は件数によらない（jsdom で高さ 600px の器に入れると、500 行でも 5,000 行でも末尾で 22 行、途中で 33 行）。
 - 遡ったときの位置合わせ：「追う」をやめている間は、器の上端に掛かっている行の `seq` と、その行の上端からのずれを目印として持つ。見積もりで置いた行の高さを測り直したときと、「古い行を読み込む」で前に行が入ったときは、目印の行の上端を今分かっている高さで出し直し、ずれを足した位置へ器を戻す。目印を持たずに `scrollTop` だけで合わせると、前に入った行のぶんだけ見ていた場所が飛ぶ。`scrollTop` を書き換えても `scroll` は同じ間に届かないので、動かしたときはその場で窓を測り直す。
 - `follow` は永続化しない：`SessionViewState` の保存の形から `follow` を落とし、読み戻すときにも落として既定の真に戻す。上へ一度スクロールしただけで `follow: false` が焼き付き、次からそのセッションが最古の側で開くのを避ける。
-- 要約の帯の「詳細」：本文と次の一手に加えて、出所（土台、セッション内、事後）、要約器の種類とモデル名、何ターン時点か、生成の時刻を出す。要約器を通していない要約は種類とモデル名の札を出さない。
+- 要約の帯の「詳細」：本文と次の一手に加えて、出所（土台、セッション内、事後）、要約器の種類とモデル名、何ターン時点か、生成の時刻を出す。要約器を通していない要約は種類とモデル名のラベルを出さない。
 - `store.events`：開いていないセッションのトランスクリプトを落とす。古いページを削るのではないので、「もっと読む」で遡ったぶんは、そのセッションを開いている限り残る。落としたぶんは、セッション画面に入るたび先頭から読み直すので取り直される。
 - `palette.run` が閉じるのはパレット自身だけにする。別のダイアログが開いている間に走っても、そのダイアログは閉じない。ダイアログを開く行（新しいセッション、クイックセッション、キーの一覧）も、そのダイアログを差し替えない。画面を移す行（プロジェクト、セッション、移動、全文検索、設定）も、その裏では移さない。
 - `promote.done` と `promote.failed` は、昇格の最中（`promote` が `submitting`）でなければ何もしない。遅れて届いた結果で状態を書き換えないためである。
@@ -11957,7 +11957,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   規則が各所で同じであることは、見本の表（`packages/server/src/config/node-rule-cases.json`）を各所の試験（`node.rs`、`nodeRule.test.ts`、`bundle-server.test.ts` の `hangar.sh` と `chooseNode`）が読んで縛る。
   Node-API が足りず、アーキテクチャも違うときは、版が古いと言う（どこでも同じ順）。
   候補の順と先頭優先は変えないので、今 Node 22 や `nodePath` を使っている人の振る舞いは変わらない。
-  起動の失敗の札が殻から値を受け取れなかったときの既定（`boot-fail.js` の `DEFAULT_NODE_MIN` と `DEFAULT_NODE_API`）は、規則の値と同じにする（試験で縛る）。
+  起動の失敗のカードが殻から値を受け取れなかったときの既定（`boot-fail.js` の `DEFAULT_NODE_MIN` と `DEFAULT_NODE_API`）は、規則の値と同じにする（試験で縛る）。
   束を作る Node は `bundle-server.ts` の `BUNDLE_NODE_MAJOR`（22）に固定し、build している Node のメジャー版が違えば束を作らずに止める。
   ネイティブモジュールは Node-API の prebuild なので作る Node の版に縛られないが、CI と配布の build の道筋を 1 つに固めておくためである。版を上げるときは CI の setup-node と一緒に上げる。
   CI は Node 24 でも確かめる。`node24` ジョブがサーバの試験を Node 24 で回し、desktop ジョブが build した `.app` を `nodePath` で Node 24 を指して起こす（`ci-boot-normal-macos.sh --node`）。
@@ -11985,9 +11985,9 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   残すと、ペインの中で打った `hangar` が版の確かめを飛ばし、PATH の先頭の Node で `cli.mjs` を直に読む。
   PATH は、実在する `node.exe` を PATH の順にすべて候補にする。fnm が古い版を PATH の先頭に置いていても、後ろの winget の Packages や Links、volta などにある合う版に届く（実機の A19）。
   どれも合わなければ、要る版と理由の 1 文、いま動いている Node の版、調べた場所を探した順に番号付きで挙げ、それぞれがファイルが無い、起動できない、時間内に答えない、版が古い、アーキテクチャが違う、のどれだったかを書く（`launch-cli.ts` の `describeNotFound`）。
-  この入口は hangar.cmd が見つけた（合わない）Node で動いているので、次の一手は殻の札の古い Node があるときと同じ順にする。
+  この入口は hangar.cmd が見つけた（合わない）Node で動いているので、次の一手は殻のカードの古い Node があるときと同じ順にする。
   公式の zip を別のフォルダに展開する道を先に、nvm-windows を添え、HANGAR_NODE か `nodePath` での指し方を続け、今の Node を置き換える winget の LTS は最後に置く。
-  文は日本語と英語で、言語は殻の札とサーバと同じ決め方にする（「言語の決め方」の節。`cliLanguage` が `decideLanguage` を呼ぶ）。OS の言語は表示言語で読み、地域の書式（`Intl` の既定の locale）は見ない。
+  文は日本語と英語で、言語は殻のカードとサーバと同じ決め方にする（「言語の決め方」の節。`cliLanguage` が `decideLanguage` を呼ぶ）。OS の言語は表示言語で読み、地域の書式（`Intl` の既定の locale）は見ない。
   `hangar.cmd` がどこにも Node を見つけられないときの文（ASCII だけの英語）は、要る版（22.14 以上。cmd は JSON を読めないので文に書き、規則の値との一致は試験で縛る）と、winget の LTS の命令と nvm-windows を案内する。
   `hangar.cmd` は、node を起こす最後の行で `endlocal & goto #_end_of_batch_# 2>nul || ver >nul & "<node>" …` の形を使い、node が動き出す前にバッチを終える（npm の cmd-shim と同じ手、npm/cli#969）。
   cmd は行を丸ごと読んで展開してから動かすので、無い label への goto でバッチが終わっても、行の残りは動く。
@@ -12018,35 +12018,35 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - アプリの自動更新（段 5-4、2026-10-10 の決定）：更新は「知らせて、押して入れる」で、勝手には入れない。Tauri 2 の updater（`tauri-plugin-updater`）を macOS と Windows（NSIS）の両方で使う。
   目録は GitHub の Release の最新の `latest.json`（`tauri.conf.json` の `plugins.updater.endpoints`）で、更新物は同じ所の minisign の公開鍵（`plugins.updater.pubkey`）で確かめる。
   試しの版（rc）の build だけは、`tauri.prerelease.conf.json` を重ねて、目録を固定のタグ `updater-prerelease` の Release（prerelease）の `latest.json` から引く（次の「版と試しの版」）。macOS の更新物は `Hangar-<タグ>-macos-arm64.app.tar.gz`、Windows の更新物はインストーラそのもの（`Hangar-<タグ>-windows-x64-setup.exe`、`installMode` は passive）である。
-  頁は殻の 4 つの命令だけを呼ぶ（`capabilities/remote-update.json`。起動画面の札にも同じ 4 つを与える。「起動の失敗の札」の節）。`update_status` は動いている版と取得の進み、`update_check` は目録を引いて新しい版を返し、見つけた版を殻に持つ。`update_download` はそれを取得して署名を確かめて殻に持ち、`update_install` は入れて再起動する。プラグインの JS の権限は与えないので、頁から目録の URL や公開鍵は変えられない。
+  頁は殻の 4 つの命令だけを呼ぶ（`capabilities/remote-update.json`。起動画面のカードにも同じ 4 つを与える。「起動の失敗のカード」の節）。`update_status` は動いている版と取得の進み、`update_check` は目録を引いて新しい版を返し、見つけた版を殻に持つ。`update_download` はそれを取得して署名を確かめて殻に持ち、`update_install` は入れて再起動する。プラグインの JS の権限は与えないので、頁から目録の URL や公開鍵は変えられない。
   殻は見つけた版から入れ終えるまでを 1 つの段（`src/updater.rs` の `Flow`。待ち、取得中、取得済み、インストール中）で持つ。
   確認は待ちのときだけ見つけた版を差し替え、取得中、取得済み、インストール中は目録を引かずに途中の版を答える。
   目録を引いている間に取得が始まっていたら、引いた答えを捨てて途中の版を答える。
-  確認は UI（起動時と 6 時間おきと設定の「更新を確認」）、起動画面の札の「更新を確認」、殻自身（起動に失敗した後の 1 度）から呼ばれ、頁どうしは互いの途中を知らないからである。
+  確認は UI（起動時と 6 時間おきと設定の「更新を確認」）、起動画面のカードの「更新を確認」、殻自身（起動に失敗した後の 1 度）から呼ばれ、頁どうしは互いの途中を知らないからである。
   以前は取得済みの中身しか見ておらず、取得の最中の確認が見つけた版を別の Update に差し替えていた（2026-10-11、CI の通し稽古で見つけた）。
   断らずに途中の版を答えるのは、どの呼び手もその答えで困らないからである。
-  起動画面は取得中なら札を崩さず、UI は新しい版ありの札を出し、押せばその版を取得する。
+  起動画面は取得中ならカードを崩さず、UI は新しい版ありの通知カードを出し、押せばその版を取得する。
   取得した中身は取得済みの段に版と一緒に持ち、取得を始めた版と同じ版のときだけ受け取るので、入れる中身と版は食い違わない。
   取得済みで `update_download` が呼ばれたら取りに行かずに済んだと答え、取得の最中のもう 1 本は断る（other）。
   取得かインストールに失敗したら、見つけた版の待ちに戻る（インストールの失敗は中身を渡した後なので、取り直してから入れる）。
   失敗は殻が network、signature、permission、blocked、other に分けて返し（`src/updater.rs` の `failure_kind`）、英語の 1 行は `desktop.log` に残す。
-  blocked は、Windows のアプリの制御（Smart App Control など）がインストーラを止めたときである（#617）。os error 4551 など「An Application Control policy has blocked this file」の誤りはどの段でも blocked にする。今の updater は ShellExecuteW の SE_ERR_ACCESSDENIED を os error 5 にするので、Smart App Control がオン（`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` の `VerifiedAndReputablePolicyState` が 1）の PC のインストールの 5 も blocked にする（`install_failure_kind`）。5 だけでは管理者の許可の確認で断ったのと見分けられないので、頁の文は「可能性があります」に留め、手動で更新するよう言う。札と設定の節は、そのときリリースページ（`releases/tag/v<版>`）のリンクを主の操作にし、「もう一度試す」を並に置く。起動画面の札にはこのリンクが無いので、文に「リリースページから」と行き先も書く。
-  インストールに失敗したら、殻はその版と種類と時刻を hangar の置き場の `update-install-failed.json` に覚え（書けなければログに 1 行残す）、`update_check` は同じ版を見つけたとき `failed` にその種類を添える（`remembered_failure`）。頁は自動の確認（起動時と 6 時間おき）でこれを見たら、新しい版の札ではなく失敗の札を出し、同じ版を勧め直さない。殻が起動の失敗の後に自分で確かめるとき（`check_update_after_failure`）も、その版は起動画面の札に出さない（`boot_offer`）。起動し直すたびに同じ版を入れようとして、同じ失敗と Windows セキュリティの知らせを繰り返していたからである。手動の確認と「もう一度試す」では、そのまま入れようとしてよい。
+  blocked は、Windows のアプリの制御（Smart App Control など）がインストーラを止めたときである（#617）。os error 4551 など「An Application Control policy has blocked this file」の誤りはどの段でも blocked にする。今の updater は ShellExecuteW の SE_ERR_ACCESSDENIED を os error 5 にするので、Smart App Control がオン（`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` の `VerifiedAndReputablePolicyState` が 1）の PC のインストールの 5 も blocked にする（`install_failure_kind`）。5 だけでは管理者の許可の確認で断ったのと見分けられないので、頁の文は「可能性があります」に留め、手動で更新するよう言う。通知カードと設定の節は、そのときリリースページ（`releases/tag/v<版>`）のリンクを主の操作にし、「もう一度試す」を並に置く。起動画面のカードにはこのリンクが無いので、文に「リリースページから」と行き先も書く。
+  インストールに失敗したら、殻はその版と種類と時刻を hangar の置き場の `update-install-failed.json` に覚え（書けなければログに 1 行残す）、`update_check` は同じ版を見つけたとき `failed` にその種類を添える（`remembered_failure`）。頁は自動の確認（起動時と 6 時間おき）でこれを見たら、新しい版の通知カードではなく失敗のカードを出し、同じ版を勧め直さない。殻が起動の失敗の後に自分で確かめるとき（`check_update_after_failure`）も、その版は起動画面のカードに出さない（`boot_offer`）。起動し直すたびに同じ版を入れようとして、同じ失敗と Windows セキュリティの知らせを繰り返していたからである。手動の確認と「もう一度試す」では、そのまま入れようとしてよい。
   記録は blocked なら 24 時間、ほかの種類なら 1 時間で失効し、その後はまた自動で勧める。UAC を 1 度断っただけのような一時の失敗で、その版をずっと勧めなくならないためである。
   再起動しても、tmux（Windows は psmux）の中のセッションは止まらない。macOS は `.app` を入れ替えてから終了の手続きを通って起き直し（子のサーバも止まる）、Windows は updater がインストーラを起こしてそのまま抜けるので、その直前（`on_before_exit`）に子のサーバを止める。
   updater はこの合図の後で ShellExecuteW を呼び、起こせたらその場で抜けるので、起こせたと分かってから止める道は無い。代わりに合図が来たことと、止めた子がいたかを覚えておき（`UpdateSlot::handing_over`）、インストーラを起こせずに戻ってきたら、`cleanup_before_exit` が隠した窓を出し直す。子のサーバは、止めた子がいて、起動の本体が走っておらず、頁がサーバの頁へ移っていたときだけ起こし直す（`after_failed_install`、`resume_after_failed_handover`）。起動画面からの更新の失敗では、起動画面の「もう一度試す」が起こすので二重に起こさない。子の見張り（`watch_server`）は 1 本だけにする。以前は止めたまま戻さず、サーバの無いアプリが隠れて残っていた（#617）。
   Windows の updater は、取得したインストーラを `%TEMP%\<アプリ名>-<版>-updater-<英数字 6 字>` に置いたまま抜けるので、置き場が更新のたびに 1 つずつ残る。殻は起動のたびに別の糸で、名前の形が完全に合い、版が今の版より新しくなく、中身がふつうのファイルだけの置き場を消す（`src/tempclean.rs`）。今の版の置き場は、今の版を入れたインストーラのものである。まだ動いていて消せなければ、次の起動に任せる。
   頁の側は、状態の移り方が `store/update.ts` の `reduceUpdate`（まだ確認していない、確認中、最新、新しい版あり、取得中、準備完了、インストール中、失敗）で、Runtime が `runtime/updater.ts` で殻を呼んで Store の `update` に置く。
   確かめるのは起動したときに 1 度と、その後 6 時間おき（`UPDATE_CHECK_INTERVAL_MS`）である。取得からインストールまでの途中は確かめない。
-  右下の札（`presenters/update.ts` の `presentUpdateCard`、試作は案 A2）は、新しい版あり（「ダウンロードしてインストール」「あとで」）、取得中（進みの棒）、準備完了（「実行中のセッション N 件は止まりません。再起動のあと、続きから表示します。」に「再起動して更新」「あとで」）、失敗（いまの版は変わらないことと理由に「もう一度試す」「閉じる」）を同じ 1 枚の中で移す。
-  札を閉じた版は `localStorage` の `update.dismissed` に覚え、同じ版の札は 2 度出さない。次の版が出たら出す。閉じた版を設定から取得し直したら、その版の札をまた出す。確認の失敗は札にせず、設定の節にだけ出す。
-  設定の更新の節（試作の「共通」）は、版と最終確認の時刻と「更新を確認」、見つけた版の行（閉じた版も出す）、「更新を通知する」のスイッチ（`localStorage` の `update.notify`、既定は入）を置き、見出しに最新、確認中、通知オフ、新しいバージョンあり、ダウンロード中、再起動待ち、失敗の札を出す。スイッチを切ると自動の確認も止まり、新しい版の札は手動で確認したときだけ出す。
+  右下の通知カード（`presenters/update.ts` の `presentUpdateCard`、試作は案 A2）は、新しい版あり（「ダウンロードしてインストール」「あとで」）、取得中（進みの棒）、準備完了（「実行中のセッション N 件は止まりません。再起動のあと、続きから表示します。」に「再起動して更新」「あとで」）、失敗（いまの版は変わらないことと理由に「もう一度試す」「閉じる」）を同じ 1 枚の中で移す。
+  通知カードを閉じた版は `localStorage` の `update.dismissed` に覚え、同じ版の通知カードは 2 度出さない。次の版が出たら出す。閉じた版を設定から取得し直したら、その版の通知カードをまた出す。確認の失敗は通知カードにせず、設定の節にだけ出す。
+  設定の更新の節（試作の「共通」）は、版と最終確認の時刻と「更新を確認」、見つけた版の行（閉じた版も出す）、「更新を通知する」のスイッチ（`localStorage` の `update.notify`、既定は入）を置き、見出しに最新、確認中、通知オフ、新しいバージョンあり、ダウンロード中、再起動待ち、失敗のカードを出す。スイッチを切ると自動の確認も止まり、新しい版の通知カードは手動で確認したときだけ出す。
   リリースノート（2026-10-17 の決定、試作の A1・B1・C1）：`docs/release-notes/<版>.md` を、Release の本文のほかにアプリの中の 3 か所に出す。GitHub Pages や Worker には置かない（GitHub の Release と同じ中身を 2 か所で配ることになり、読み手は Release を読みに行かないため）。
   md はビルドのときに `import.meta.glob` で同梱し（`lib/releaseNotesBundle.ts`）、`lib/releaseNotes.ts` が版ごとに注意（`## 更新の前に` の節の最初の段落）と要点（小見出しか、箇条書きの各項目の最初の 1 文）に読む。書き方は `docs/release.md` の「正式な版を出す」。
-  設定の更新の節には、いまの版までのノートを新しい順に版ごとの 1 行で並べ、押すと本文を開く。はじめに開くのはいまの版で、注意のある版には「更新の前に」の札を付ける。見出しの右端の文字のボタンは、開いている版があれば「すべて閉じる」、全部畳んでいれば「すべて開く」になる（2026-10-17、試作の D1）。開いた版は注意と要点の箇条だけを出して行に要点の数を添え、本文は「全文を読む」で出す（要点を拾えない版は、はじめから本文）。開いている版の行は、本文を読み進めるあいだ一覧の上に貼り付く（2026-10-17、試作の L1・V1。本文を全部出すと 0.6.1 は 210 行あり、読んでいる版が分からなくなったため）。開き閉じはアプリの決まった動きで、開くと本文が伸びて入り、閉じると薄れながら畳んでから外れ、要点と全文の切り替えは高さを補間する（`growIn`、`collapseOut`、`resizeFrom`。はじめから開いている版は動かさない）。
-  版は semver の順序で比べ、rc などの試しの版は、その版が目指す正式版（`0.11.0-rc.1` なら `0.11.0`）のノートを使用中として扱う（`releaseOf`）。試しの版の中身はその正式版のノートに書くからである。以前は `x.y.z` の形しか読まず、試しの版を入れていると履歴が全部外れて節ごと消えていた（2026-10-27）。rc で見たノートは、正式版に上げても札で見せ直さない。rc から正式版を見つけたときは、その版を「新しい版」の行だけにする。
-  更新したあと初めて開いたら、右下に「更新しました」の札を一度だけ出す（`presentWhatsNew`）。前に札を閉じた版（`localStorage` の `update.seenNotes`）より新しく、いまの版までの要点を 3 つと注意を載せ、版を飛ばしたなら含む版を言う。前に閉じた版が無ければ（この仕組みが入って初めて開いた）、いまの版の分だけにする。「閉じる」か「すべて読む」でいまの版を見たことにし、「すべて読む」は札で見せた版を開いた設定の更新の節へ移る。
-  上げる前のノートはアプリにまだ無いので、`publish` ジョブが正式な版の md を目録の `notes` に入れ（試しの版は空）、殻の `update_check` が版と一緒に返す（取得の途中で途中の版だけを答えるときは返さず、頁は同じ版の前のノートを残す）。「更新あり」の札は注意を黄色い地で先頭に、要点を 3 つまで載せて「ノートを読む」を置き、設定の節は見つけた版を「新しい版」の札で先頭に開いて並べる。目録が持つのは最新の版のノートだけなので、版を飛ばして上げるときの間の版の注意は、上げる前には出ない（上げた後の札には出る）。
+  設定の更新の節には、いまの版までのノートを新しい順に版ごとの 1 行で並べ、押すと本文を開く。はじめに開くのはいまの版で、注意のある版には「更新の前に」のラベルを付ける。見出しの右端の文字のボタンは、開いている版があれば「すべて閉じる」、全部畳んでいれば「すべて開く」になる（2026-10-17、試作の D1）。開いた版は注意と要点の箇条だけを出して行に要点の数を添え、本文は「全文を読む」で出す（要点を拾えない版は、はじめから本文）。開いている版の行は、本文を読み進めるあいだ一覧の上に貼り付く（2026-10-17、試作の L1・V1。本文を全部出すと 0.6.1 は 210 行あり、読んでいる版が分からなくなったため）。開き閉じはアプリの決まった動きで、開くと本文が伸びて入り、閉じると薄れながら畳んでから外れ、要点と全文の切り替えは高さを補間する（`growIn`、`collapseOut`、`resizeFrom`。はじめから開いている版は動かさない）。
+  版は semver の順序で比べ、rc などの試しの版は、その版が目指す正式版（`0.11.0-rc.1` なら `0.11.0`）のノートを使用中として扱う（`releaseOf`）。試しの版の中身はその正式版のノートに書くからである。以前は `x.y.z` の形しか読まず、試しの版を入れていると履歴が全部外れて節ごと消えていた（2026-10-27）。rc で見たノートは、正式版に上げても通知カードで見せ直さない。rc から正式版を見つけたときは、その版を「新しい版」の行だけにする。
+  更新したあと初めて開いたら、右下に「更新しました」の通知カードを一度だけ出す（`presentWhatsNew`）。前に通知カードを閉じた版（`localStorage` の `update.seenNotes`）より新しく、いまの版までの要点を 3 つと注意を載せ、版を飛ばしたなら含む版を言う。前に閉じた版が無ければ（この仕組みが入って初めて開いた）、いまの版の分だけにする。「閉じる」か「すべて読む」でいまの版を見たことにし、「すべて読む」は通知カードで見せた版を開いた設定の更新の節へ移る。
+  上げる前のノートはアプリにまだ無いので、`publish` ジョブが正式な版の md を目録の `notes` に入れ（試しの版は空）、殻の `update_check` が版と一緒に返す（取得の途中で途中の版だけを答えるときは返さず、頁は同じ版の前のノートを残す）。「更新あり」の通知カードは注意を黄色い地で先頭に、要点を 3 つまで載せて「ノートを読む」を置き、設定の節は見つけた版を「新しい版」のラベルで先頭に開いて並べる。目録が持つのは最新の版のノートだけなので、版を飛ばして上げるときの間の版の注意は、上げる前には出ない（上げた後の通知カードには出る）。
   署名鍵（minisign）の秘密鍵は GitHub の secret の `TAURI_SIGNING_PRIVATE_KEY` と `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`（Tauri が読む環境変数と同じ名前）にだけ置き、保守者のパスワード管理に控えてある。リポジトリには公開鍵だけを置く。
   更新物づくり（`createUpdaterArtifacts`）は、配る build には入れない。build は npm の script（`beforeBuildCommand`）や依存のコードを走らせるので、本物の鍵を build に渡さないためである（2026-10-11）。
   CI の更新の通し稽古（`apps/desktop/scripts/update-rehearsal.ts`）だけが、CI の中で作る使い捨ての鍵で、稽古の build に入れる。
@@ -12116,7 +12116,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   macOS には入れない。OS が `.app` を 1 つにまとめ、ディープリンクも動いている側へ届くので、今の振る舞いを変えないためである。
   サーバは、起動時に 4177 で互換の版の同じ hangar が既に応答していれば、そのサーバを採用して子プロセスを起こさない。ブラウザや `hangar start` で先に起きているサーバと食い合わないためである。
 - 最初の窓の置き場所：Windows と Linux では、起動の最初に、窓の外形をいるモニタの作業域（タスクバーを除いた範囲）に収める（`src-tauri/src/placement.rs` の `fit`）。
-  1920×1080 の Windows で、外形 1416×939 の窓が y=141 に出て、下の端と右下の知らせの札がタスクバーに隠れたためである（2026-10-11、Windows の実機の確かめで見つけた）。
+  1920×1080 の Windows で、外形 1416×939 の窓が y=141 に出て、下の端と右下の通知カードがタスクバーに隠れたためである（2026-10-11、Windows の実機の確かめで見つけた）。
   収まっていれば動かさない。
   長すぎる辺は作業域の長さまで縮め、はみ出す軸だけを作業域の中ほどへ寄せる。
   窓の位置を覚えて戻す仕組みは無いので、毎回の起動でこの規則だけが効く。

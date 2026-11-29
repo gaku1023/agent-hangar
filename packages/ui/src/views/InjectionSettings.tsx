@@ -8,7 +8,7 @@ import { useT } from './primitives/language.tsx';
 import { SetRow } from './primitives/SetRow.tsx';
 import { Switch } from './primitives/Switch.tsx';
 
-/** 足すものの 1 行。always は切れないものに添える「常に」の札。info は見出しの横の ⓘ に畳む説明。 */
+/** 足すものの 1 行。always は切れないものに添える「常に」のラベル。info は見出しの横の ⓘ に畳む説明。 */
 function AddItem(props: { icon: IconName; title: string; info?: string; always?: boolean; children?: ReactNode }) {
   const t = useT();
   return (

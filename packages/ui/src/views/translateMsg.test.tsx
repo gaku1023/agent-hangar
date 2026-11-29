@@ -124,7 +124,7 @@ describe('TranslatableMsg', () => {
     const P1 = 'I delayed the removal until the next sync, so the row no longer jumps.';
     const P2 = 'The test for the narrow sidebar now covers the case where the badge wraps.';
     const J1 = '削除を次の同期まで遅らせたので、行がジャンプしなくなりました。';
-    const J2 = '狭い横の欄の試験で、札が折り返す場合も見るようにしました。';
+    const J2 = '狭い横の欄の試験で、ラベルが折り返す場合も見るようにしました。';
     const LONG2 = `${P1}\n\n${P2}`;
 
     it('段落ごとに訳を頼み、届いた段落から訳文に置き換える。待つ印は届いていない段落にだけ残す', async () => {

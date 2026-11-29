@@ -33,7 +33,7 @@ const wt = () => document.querySelector<HTMLElement>('[data-chip="worktree"]');
 const plus = () => screen.queryByRole('button', { name: '名前を追加' });
 
 describe('NewSessionScreen の worktree と名前', () => {
-  it('caps.launchExtras の無い PC には、worktree の札も「＋」も出さない', async () => {
+  it('caps.launchExtras の無い PC には、worktree のチップも「＋」も出さない', async () => {
     await setup(feed({ asks: true, images: true, effort: true }));
     expect(wt()).toBeNull();
     expect(plus()).toBeNull();
@@ -41,7 +41,7 @@ describe('NewSessionScreen の worktree と名前', () => {
     expect(screen.queryByRole('textbox', { name: '名前' })).toBeNull();
   });
 
-  it('worktree の札は「worktree なし」と薄く出て、押すと欄が札の列の下に伸びる', async () => {
+  it('worktree のチップは「worktree なし」と薄く出て、押すと欄がチップの列の下に伸びる', async () => {
     await setup(feed(ALL));
     expect(wt()).toHaveTextContent('worktree なし');
     expect(wt()).toHaveClass('dim');
@@ -87,7 +87,7 @@ describe('NewSessionScreen の worktree と名前', () => {
     expect(screen.getByRole('textbox', { name: 'worktree' })).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('opencode には worktree の札を出さず、名前だけ入れる', async () => {
+  it('opencode には worktree のチップを出さず、名前だけ入れる', async () => {
     const onLaunch = await setup(feed({ ...ALL, agents: ['claude-code', 'opencode'] }));
     pick('エージェント', /opencode/);
     expect(wt()).toBeNull();
@@ -110,7 +110,7 @@ describe('NewSessionScreen の worktree と名前', () => {
 });
 
 describe('NewSessionScreen の Bypass permissions', () => {
-  it('Bypass permissions を選ぶと、札が赤になり、起動のボタンが赤の「Bypass permissions で起動」になる', async () => {
+  it('Bypass permissions を選ぶと、チップが赤になり、起動のボタンが赤の「Bypass permissions で起動」になる', async () => {
     await setup(feed(ALL));
     pick('権限モード', /Bypass permissions/);
     expect(chipOf('権限モード')).toHaveClass('danger');

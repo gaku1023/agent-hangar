@@ -16,7 +16,7 @@ import type { PeerDeviceStatus } from '@agent-hangar/shared';
  * - 呼び出し元の会話が無い。親の会話は空（SCREEN_CALLER）で記録し、相手は結び付きも結果の返却も作らない。
  * - ほかのプロジェクトやクイックセッションも、そのまま置く。
  * - 置く前に、相手の様子（同期で届いたもの）で断れるものは断る。選ぶ前に画面が見せているので、ここは食い違いと直接の呼び出しへの備えである。
- * 起きたかどうかの答えは、後から PeerOutbox が画面の札で知らせる。
+ * 起きたかどうかの答えは、後から PeerOutbox が画面の通知カードで知らせる。
  */
 
 type RouteDeps = Pick<PeerCallDeps, 'link' | 'workerOk' | 'version'>;

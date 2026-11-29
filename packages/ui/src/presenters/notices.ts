@@ -100,7 +100,7 @@ function syncSkipped(s: SyncStatusBody, base: SyncBase, t: Translate): Draft[] {
 
 /**
  * 空きが足りずに、本文の取得を止めている（同期の状態の diskShort、sync/puller.ts）。
- * 空ければ続きを取得して消えるので、失敗の赤ではなく黄にする。止めた瞬間は札でも知らせる（mediator/diskShort.ts、題は同じ文）。
+ * 空ければ続きを取得して消えるので、失敗の赤ではなく黄にする。止めた瞬間は通知カードでも知らせる（mediator/diskShort.ts、題は同じ文）。
  * 会話の数が変われば鍵が変わり、また未読になる。大きさは空けている途中で動くので鍵に入れない。
  * 説明の数は「あと空ける量」の 1 つだけにする（取得していない分 + 残す空き − 止めたときの空き、切り上げ）。
  * 取得していない分と残す空きを並べて書くと、2 つの数の関係が読む人に分からなかった（rc.1 の確かめ）。
@@ -117,7 +117,7 @@ function syncDiskShort(s: SyncStatusBody, base: SyncBase, t: Translate): Draft[]
 /** あと空ければ残りを全部取得できる量。止めたときは必ず正になるが、念のため 0 で止める。 */
 export const diskShortfall = (d: SyncDiskShortDto): number => Math.max(0, d.needBytes + d.reserveBytes - d.freeBytes);
 
-/** 空きが足りずに止めたときの題。注意の行と札が同じ文を使う。 */
+/** 空きが足りずに止めたときの題。注意の行と通知カードが同じ文を使う。 */
 export const diskShortTitle = (t: Translate, d: SyncDiskShortDto): string => t('notices.sync.diskShort', { n: d.sessions });
 
 /**

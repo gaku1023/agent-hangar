@@ -31,7 +31,7 @@ function RemoteMark(props: { busy: boolean; label: string }) {
   return <span ref={ref} className="tab-mark">{props.busy ? <span className="tab-spin" role="img" aria-label={props.label} /> : <Icon name="shell" />}</span>;
 }
 
-export function TabStrip(props: { sessionId: string; tabs: TabItemProps[]; canAdd: boolean; canSplit: boolean; split: boolean; trailing?: ReactNode; /** 分割の札を出すか。省くと出す（peer chat の画面は分割しない）。 */ showSplit?: boolean; /** 「+」が開くタブの種類。省くとシェル。 */ addKind?: 'shell' | 'remote' }) {
+export function TabStrip(props: { sessionId: string; tabs: TabItemProps[]; canAdd: boolean; canSplit: boolean; split: boolean; trailing?: ReactNode; /** 分割のボタンを出すか。省くと出す（peer chat の画面は分割しない）。 */ showSplit?: boolean; /** 「+」が開くタブの種類。省くとシェル。 */ addKind?: 'shell' | 'remote' }) {
   const emit = useEmit();
   const select = (id: string) => emit(id === PEER_CHAT_TAB ? { type: 'remote.select', tabId: null } : { type: 'tab.select', tabId: id });
   const tr = useT();

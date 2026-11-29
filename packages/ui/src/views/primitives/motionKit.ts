@@ -22,7 +22,7 @@ export function riseIn(el: HTMLElement, delay = 0, token: DurationToken = '--dur
 }
 
 /**
- * 並べて入る形。els を riseIn で、1 枚ずつ --stagger ずつ遅らせて入れる（新しいセッションのエージェントの切り替えで、新しい札が浮き上がる M1）。
+ * 並べて入る形。els を riseIn で、1 枚ずつ --stagger ずつ遅らせて入れる（新しいセッションのエージェントの切り替えで、新しいチップが浮き上がる M1）。
  */
 export function staggerIn(els: readonly HTMLElement[]): (Animation | null)[] {
   return els.map((el, i) => riseIn(el, i * motionMs('--stagger', el)));
@@ -35,7 +35,7 @@ export function fadeIn(el: HTMLElement, token: DurationToken = '--dur'): Animati
 }
 
 /**
- * 薄れから現しながら、4px 下から持ち上がる（見出しの横の ⓘ の札、InfoTip）。
+ * 薄れから現しながら、4px 下から持ち上がる（見出しの横の ⓘ のポップ、InfoTip）。
  * 長さと曲線は fadeIn の短い形（--dur-fast、--ease-out）にそろえる。
  */
 export function liftIn(el: HTMLElement): Animation | null {
@@ -52,7 +52,7 @@ export function fadeOut(el: HTMLElement, token: DurationToken = '--dur-fast'): P
 /**
  * 高さの補間。中身を入れ替えた箱を、前の高さ（from、px）から今の高さへ --dur で動かし、下の要素を押して滑らせる（ホームの引き出しの群の切替、帯と 1 行の入れ替え）。
  * 前の高さは入れ替える前に呼び手が測って渡す。高さが同じなら動かさない。動く間は中身をはみ出させない。
- * axis が x なら幅を動かす（新しいセッションのエージェントの札。名前の長さで幅が変わる）。
+ * axis が x なら幅を動かす（新しいセッションのエージェントのチップ。名前の長さで幅が変わる）。
  */
 export function resizeFrom(el: HTMLElement, from: number, axis: 'y' | 'x' = 'y'): Animation | null {
   const to = sizeOf(el, axis);
@@ -141,7 +141,7 @@ export function growIn(el: HTMLElement, axis: 'y' | 'x' = 'y', from?: Keyframe):
 
 /**
  * 畳んで出る形。薄れながら高さ（横なら幅）を 0 にする。終わったら解決する。動かないときはすぐ解決する。
- * fade が偽なら不透明度に触れず、高さだけを畳む（先に別の形で薄れ切った札の後始末。右下の知らせ）。
+ * fade が偽なら不透明度に触れず、高さだけを畳む（先に別の形で薄れ切った通知カードの後始末。右下の知らせ）。
  */
 export function collapseOut(el: HTMLElement, axis: 'y' | 'x' = 'y', opts: { fade?: boolean } = {}): Promise<void> {
   if (!motionOn(el)) return Promise.resolve();
@@ -248,7 +248,7 @@ export function bumpMark(el: HTMLElement): Animation | null {
   return el.animate([{ transform: 'none' }, { transform: 'translateY(-2px) scale(1.12)', offset: 0.4 }, { transform: 'none' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
 }
 
-/** 押せない操作を押したとき、原因の札が小さく横に揺れる（起動を止めている札。NewSessionDialog）。 */
+/** 押せない操作を押したとき、原因のチップが小さく横に揺れる（起動を止めているチップ。NewSessionDialog）。 */
 export function shakeX(el: HTMLElement): Animation | null {
   if (!motionOn(el)) return null;
   return el.animate([

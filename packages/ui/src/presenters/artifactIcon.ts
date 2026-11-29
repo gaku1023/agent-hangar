@@ -1,5 +1,5 @@
 /**
- * アーティファクトの札の頭に描く絵の名前。Artifact ツールの icon（英単語 1 語）をここに当てる。
+ * アーティファクトのカードの頭に描く絵の名前。Artifact ツールの icon（英単語 1 語）をここに当てる。
  * 絵そのもの（lucide）は views/primitives/Icon.tsx の ARTIFACT_GLYPHS が持つ。
  * 語は Claude が自由に選ぶので、会話の記録で見かけた語と、ツールの説明の例（chart、calendar、recipe、code、map）を拾う。
  */

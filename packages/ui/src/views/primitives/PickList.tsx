@@ -9,7 +9,7 @@ import { revealWithin } from './revealWithin.ts';
  * separatorBefore は、この行の前に細い線を引く。
  * disabled の行は選べない（押しても Enter でも onPick を呼ばない）。理由は tag に書く。印は動かせるので、読み上げで理由に届く。
  */
-/** 一覧の 1 行。badge は名前の横の小札（「ベータ」）、sub は名前の下の小さい説明の 1 行（opencode のモードと自動承認）。 */
+/** 一覧の 1 行。badge は名前の横の小さなバッジ（「ベータ」）、sub は名前の下の小さい説明の 1 行（opencode のモードと自動承認）。 */
 export type PickItem = { value: string; label: string; icon?: IconName; lead?: ReactNode; tone?: 'danger'; tag?: string; badge?: string; sub?: string; separatorBefore?: boolean; disabled?: boolean };
 
 /** 一覧の下に畳んでおく行のまとまり（Codex の過去のモデル）。見出しを押すか、印を見出しに置いて Enter で開き閉じする。 */

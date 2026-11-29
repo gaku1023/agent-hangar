@@ -7,7 +7,7 @@ import { Popover, type PopoverFaceProps } from './primitives/Popover.tsx';
 import { StatusDot } from './primitives/StatusDot.tsx';
 
 /**
- * 同じファイルの編集の中身（2026-10-12 の試作の 2-5 の b）。ホームの実行中の行の札と、現在の札の「詳細」から、同じこの面を開く。
+ * 同じファイルの編集の中身（2026-10-12 の試作の 2-5 の b）。ホームの実行中の行のバッジと、現在のカードの「詳細」から、同じこの面を開く。
  * 上から、相手（押すとそのセッションを開く）、重なったファイルと最後に編集した時刻（交互なら印）、拾えない書き換えの注記、
  * 「次は worktree で」の 1 行と新しいセッションのボタン、「このファイルでは表示しない」と「閉じる」を積む。
  * 動いている 2 本には触らない（止めない、移さない）。
@@ -56,7 +56,7 @@ export function OverlapPopover(props: { overlap: OverlapProps; face: (p: Popover
   );
 }
 
-/** ホームの実行中の行の右端に置く琥珀の札（「⚠ 同じファイル 2」）。押すと中身が開く。 */
+/** ホームの実行中の行の右端に置く琥珀のバッジ（「⚠ 同じファイル 2」）。押すと中身が開く。 */
 export function OverlapChip(props: { overlap: OverlapProps; name: string }) {
   const t = useT();
   const o = props.overlap;
@@ -70,7 +70,7 @@ export function OverlapChip(props: { overlap: OverlapProps; name: string }) {
 }
 
 /**
- * 現在の札の「同じファイルを編集中」の 1 節（試作の 2-2 の B）。意図とツール呼び出しの下、数の札の上に置く。
+ * 現在のカードの「同じファイルを編集中」の 1 節（試作の 2-2 の B）。意図とツール呼び出しの下、数のバッジの上に置く。
  * 相手の名前は押すとそのセッションを開き、「詳細」で中身の面が開く。
  */
 export function OverlapBlock(props: { overlap: OverlapProps }) {

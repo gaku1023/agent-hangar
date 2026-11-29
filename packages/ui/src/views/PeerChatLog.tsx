@@ -75,7 +75,7 @@ function PeerToolFold({ row }: { row: Extract<PeerChatRow, { kind: 'tools' }> })
  * 会話の列（試作の 1A。スマホの受信箱と同じ系統の吹き出し）。
  * 新しい項目は下から 6px とぼかしで入る（--dur と --ease-out）。開いた直後の項目は動かさない。
  * 預かり（2A）は列の末尾の点線の吹き出しで、渡ると、同じ文が会話に入り、小さく弾む。
- * 札（3A）は列の中に置き、答えが付くと答えの行に変わる。
+ * 確認（3A）は列の中に置き、答えが付くと答えの行に変わる。
  * 返答は手元の会話の画面と同じ Markdown の部品で描く。
  */
 export function PeerChatLog(props: { rows: PeerChatRow[]; loading: boolean; onCancel: (queueId: string) => void; /** 自分の預かりを、ターンを中断して渡す。省くとボタンを出さない。 */ onRush?: (queueId: string) => void; onAnswer: (askId: string, keys: string[], text?: string) => void; /** 列の名前。省くと「他の PC の会話」。 */ label?: string; /** 会話が空のときの 1 行を出さない（統括の柱）。 */ quietEmpty?: boolean;

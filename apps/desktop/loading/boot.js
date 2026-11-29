@@ -3,7 +3,7 @@ import { failView, pickText, updateView } from './boot-fail.js';
 
 // 起動画面の描画。動きの時計は頁の load から数える。
 // 合図の口（__hangarBootFinish）は、読み込みが終わった合図を打ち、UI の背景の光を画面いっぱいに満たす。
-// 殻は準備ができたらすぐ呼ぶ。周の境目は待たず、合図が今の札の並びから受け止める（boot-frames.js の finishOf）。
+// 殻は準備ができたらすぐ呼ぶ。周の境目は待たず、合図が今のカードの並びから受け止める（boot-frames.js の finishOf）。
 // 殻はその長さ（FINISH_MS）だけ待ってから画面を移すので、移る直前の絵は UI の背景そのものになる。
 // reduced motion では、静止した原図（logo.svg）と文字だけを出し、合図も文と溶かしだけにする。
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,7 +42,7 @@ if (!still) {
   svg.setAttribute('width', String(LOGO));
   svg.setAttribute('height', String(LOGO));
   svg.setAttribute('aria-hidden', 'true');
-  // 揺れる札は枠から少しはみ出すので、切らない。弾むときは札の真ん中あたりを軸にする。
+  // 揺れるカードは枠から少しはみ出すので、切らない。弾むときはカードの真ん中あたりを軸にする。
   svg.style.overflow = 'visible';
   svg.style.transformOrigin = '50% 60%';
   document.getElementById('logo').replaceWith(svg);
@@ -64,7 +64,7 @@ function stop() {
   return true;
 }
 
-// 流れを止め、いちばん近い周の境目の絵で静止させる。止めないと、失敗の文の横で札が降り続ける。
+// 流れを止め、いちばん近い周の境目の絵で静止させる。止めないと、失敗の文の横でカードが降り続ける。
 function settle() {
   if (stop() && svg) svg.innerHTML = frameSvg(nearestBoundary(since()));
 }
@@ -144,8 +144,8 @@ const tick = setInterval(() => {
   if (detail.textContent !== d) detail.textContent = d;
 }, 100);
 
-// 起動に失敗したら、殻が種類と数を渡し、頁が 1 枚の札で出す（2.11.3）。
-// 札の文は boot-fail.js の表から引く。殻の文字列は innerHTML に入れず、textContent だけで書く。
+// 起動に失敗したら、殻が種類と数を渡し、頁が 1 枚のカードで出す（2.11.3）。
+// カードの文は boot-fail.js の表から引く。殻の文字列は innerHTML に入れず、textContent だけで書く。
 // 「もう一度試す」と「ログを開く」は殻の命令（lib.rs の retry_boot と open_log）で、この頁（tauri://localhost）からだけ呼べる（capabilities/boot-screen.json）。
 // やり直すと殻がこの頁を読み込み直すので、ボタンは一度押したら押せなくしておく。殻が断ったら戻す。
 const $ = (id) => document.getElementById(id);
@@ -168,11 +168,11 @@ const expand = (open) => {
   placeCard();
 };
 
-// 札の上端を留める。
-// 札は出したときの高さで窓の縦の真ん中に置き、その上端を覚える。後から更新の帯が足されたり詳細を開いたりして高くなっても、上端は動かさずに下へ伸ばす。
-// 真ん中寄せのままだと、殻が札を描いた後に見つけた版の帯が足されたとき、札が帯の高さの半分だけ上へ跳ねた（約 37px）。
+// カードの上端を留める。
+// カードは出したときの高さで窓の縦の真ん中に置き、その上端を覚える。後から更新の帯が足されたり詳細を開いたりして高くなっても、上端は動かさずに下へ伸ばす。
+// 真ん中寄せのままだと、殻がカードを描いた後に見つけた版の帯が足されたとき、カードが帯の高さの半分だけ上へ跳ねた（約 37px）。
 // 窓の下端からはみ出すときだけ、収まる分だけ上げる。窓の大きさが変わったら、そのときの高さで真ん中に置き直す。
-// 余白は index.html の body[data-fail] と同じ（上はヘッダーの高さ 44px、下は 24px）。札の高さの上限（max-height）も同じ余白から決まる。
+// 余白は index.html の body[data-fail] と同じ（上はヘッダーの高さ 44px、下は 24px）。カードの高さの上限（max-height）も同じ余白から決まる。
 const CARD_TOP = 44;
 const CARD_BOTTOM = 24;
 let pinnedTop = null;
@@ -191,8 +191,8 @@ if (typeof ResizeObserver === 'function') new ResizeObserver(() => placeCard()).
 const invoke = (...a) => window.__TAURI_INTERNALS__?.invoke?.(...a);
 
 // 試験のための書き出し（lib.rs の boot_probe）。殻が HANGAR_BOOT_PROBE を持って起きたときだけ、boot_state が probe を真で返す。
-// そのときだけ、頁が描いた様子（札が出たか、印、種類、見出し、詳細）を DOM から読んで殻へ渡し、殻がファイルに書く。
-// CI はそれを読んで、Node の無い機械で札に切り替わったことを確かめる。ふだんの起動では呼ばない。
+// そのときだけ、頁が描いた様子（カードが出たか、印、種類、見出し、詳細）を DOM から読んで殻へ渡し、殻がファイルに書く。
+// CI はそれを読んで、Node の無い機械でカードに切り替わったことを確かめる。ふだんの起動では呼ばない。
 let probing = false;
 function report() {
   if (!probing) return;
@@ -206,7 +206,7 @@ function report() {
   };
   Promise.resolve(invoke('boot_probe', { drawn })).catch(() => {});
 }
-// 今の札のコピーする文と、押した印を戻す文。
+// 今のカードのコピーする文と、押した印を戻す文。
 let view = null;
 const restore = new Map();
 
@@ -240,13 +240,13 @@ async function copy(text, button, idle) {
 
 window.__hangarBootFail = (info) => {
   view = failView(info);
-  // 出し直した札は、その高さで真ん中に置き直す。
+  // 出し直したカードは、その高さで真ん中に置き直す。
   pinnedTop = null;
   const v = view;
   document.documentElement.lang = v.lang;
   $('fail-title').textContent = v.title;
   $('fail-what').textContent = v.what;
-  // Node の札は、次にすることの列の代わりに、命令（または手順の列）の前の 1 文を出す。前置きの文があれば、列の見出しは出さない。
+  // Node のカードは、次にすることの列の代わりに、命令（または手順の列）の前の 1 文を出す。前置きの文があれば、列の見出しは出さない。
   $('fail-lead').hidden = v.lead === null;
   $('fail-lead').textContent = v.lead ?? '';
   $('fail-next').hidden = v.steps.length === 0 || v.lead !== null;
@@ -264,8 +264,8 @@ window.__hangarBootFail = (info) => {
   openLog.textContent = v.labels.openLog;
   retry.textContent = v.labels.tryAgain;
   retry.disabled = false;
-  // 前置きの文のある札（Node の札）は、主の釦を命令のすぐ下へ移し、「node を選ぶ…」と並べる。ほかの札では下端に戻す。
-  // コマンドの無い札（古い Node がある Windows）は、選ぶ釦を主にして先に置く。
+  // 前置きの文のあるカード（Node のカード）は、主の釦を命令のすぐ下へ移し、「node を選ぶ…」と並べる。ほかのカードでは下端に戻す。
+  // コマンドの無いカード（古い Node がある Windows）は、選ぶ釦を主にして先に置く。
   if (v.lead !== null) {
     if (v.pick?.primary) primary.append(pickNode, retry);
     else primary.append(retry, pickNode);
@@ -278,18 +278,18 @@ window.__hangarBootFail = (info) => {
   pickNode.disabled = false;
   pickNote.hidden = true;
   pickNote.textContent = '';
-  // 詳細を畳む札は、開く 1 行を出して畳んだ状態から始める。ほかの札は開いたまま。
+  // 詳細を畳むカードは、開く 1 行を出して畳んだ状態から始める。ほかのカードは開いたまま。
   $('fail-detail-toggle-label').textContent = v.labels.detailsToggle;
   toggle.hidden = !v.collapsed;
   expand(!v.collapsed);
   // 待っている間の絵はもう進まない。印を立てると、流れと待ちの文が止まり、合図の途中だったなら元へ戻す（上の観察）。
   status.dataset.level = 'error';
   main.hidden = true;
-  // 札を窓の中に収める余白（上はヘッダーの高さ）を効かせる。種類は印として残す。
+  // カードを窓の中に収める余白（上はヘッダーの高さ）を効かせる。種類は印として残す。
   document.body.dataset.fail = v.kind;
   brand.hidden = false;
   card.hidden = false;
-  // 札の中の更新も、この札の言語で描き直す。
+  // カードの中の更新も、このカードの言語で描き直す。
   drawUpdate();
   // Enter で主の釦（ふつうは「もう一度試す」）を押せるよう、焦点をここに置く。
   (v.pick?.primary ? pickNode : retry).focus({ preventScroll: true });
@@ -297,8 +297,8 @@ window.__hangarBootFail = (info) => {
   tellCardShown();
 };
 
-// 札を描いたことを殻に知らせる（lib.rs の boot_card_shown）。殻はこれを受けてから、1 度だけ更新を確かめる。
-// 殻が失敗を知った時点で確かめ始めると、目録の取得と証明書の検証が札の最初の描画と重なる。
+// カードを描いたことを殻に知らせる（lib.rs の boot_card_shown）。殻はこれを受けてから、1 度だけ更新を確かめる。
+// 殻が失敗を知った時点で確かめ始めると、目録の取得と証明書の検証がカードの最初の描画と重なる。
 // 描いたコマの後（requestAnimationFrame の中から次の番）で知らせる。窓が隠れていてコマが来なければ、見えるまで待つ。
 // 答えは待たない。殻が新しい版を見つけたら、__hangarBootUpdate で帯を足す。
 let cardTold = false;
@@ -308,9 +308,9 @@ function tellCardShown() {
   requestAnimationFrame(() => setTimeout(() => { Promise.resolve(invoke('boot_card_shown')).catch(() => {}); }, 0));
 }
 
-// 札の中の更新（lib.rs の update_check、update_download、update_status、update_install。起動画面にも与えてある：capabilities/boot-screen.json）。
-// 起動に失敗する版を入れた人は UI まで届かず、UI の自動の確認では新しいバージョンを受け取れない。なので札の中から確かめ、ダウンロードしてインストールする。
-// インストールが済むと殻が再起動する。殻は札を描いた知らせ（boot_card_shown）を受けて 1 度だけ自分でも確かめ、見つけた版を boot_state の update と __hangarBootUpdate で渡す。
+// カードの中の更新（lib.rs の update_check、update_download、update_status、update_install。起動画面にも与えてある：capabilities/boot-screen.json）。
+// 起動に失敗する版を入れた人は UI まで届かず、UI の自動の確認では新しいバージョンを受け取れない。なのでカードの中から確かめ、ダウンロードしてインストールする。
+// インストールが済むと殻が再起動する。殻はカードを描いた知らせ（boot_card_shown）を受けて 1 度だけ自分でも確かめ、見つけた版を boot_state の update と __hangarBootUpdate で渡す。
 // 文と見せ方は boot-fail.js の updateView が決め、ここは様子（upd）を持って命令を呼ぶだけにする。
 const updateBox = $('fail-update');
 const updateBar = $('fail-update-bar');
@@ -333,7 +333,7 @@ function drawUpdate() {
   updateNote.hidden = u.note === null;
   updateNote.textContent = u.note ?? '';
   // 帯が主の釦（ダウンロードしてインストール）を持つ間は、主の釦を 2 つにしない。
-  // 「node を選ぶ…」が主の札では、そちらを主の見た目にし、「もう一度試す」は並の釦にする。
+  // 「node を選ぶ…」が主のカードでは、そちらを主の見た目にし、「もう一度試す」は並の釦にする。
   const pickFirst = view.pick?.primary === true;
   retry.classList.toggle('btn-primary', !u.demote && !pickFirst);
   pickNode.classList.toggle('btn-primary', !u.demote && pickFirst);
@@ -419,7 +419,7 @@ retry.addEventListener('click', () => {
   retryBoot();
 });
 // 「node を選ぶ…」（lib.rs の pick_node）。殻がファイルの選択を開き、選んだ Node を設定の欄と同じ条件で確かめる。
-// 合えば殻が nodePath に書くので、起動をやり直す。合わなければ理由を札に添え、もう一度選べるようにする。取り消しなら何もしない。
+// 合えば殻が nodePath に書くので、起動をやり直す。合わなければ理由をカードに添え、もう一度選べるようにする。取り消しなら何もしない。
 pickNode.addEventListener('click', () => {
   if (pickNode.disabled) return;
   pickNode.disabled = true;
@@ -446,13 +446,13 @@ copyAll.addEventListener('click', () => { if (view) copy(view.copyText, copyAll,
 // 起動の直後に出た失敗が落ちて、読み込み中のまま止まった。殻は失敗、進み具合、合図を状態として持っている。
 // 口が出来た後に起きたことは、殻がその場で評価して渡すので、問い合わせは一度でよい。
 // 問い合わせが断られても、待っている間の画面のまま続ける。
-// 試験のための書き出しが求められていれば（probe）、引き取った後の様子を一度渡す。札と合図は描いた時にも渡す。
+// 試験のための書き出しが求められていれば（probe）、引き取った後の様子を一度渡す。カードと合図は描いた時にも渡す。
 Promise.resolve(invoke('boot_state')).then((s) => {
   setLang(s?.lang);
   if (!s) return;
   probing = s.probe === true;
   if (s.progress) progress = s.progress;
-  // 殻が先に見つけていた新しいバージョン。札を出すときに帯へ載る。
+  // 殻が先に見つけていた新しいバージョン。カードを出すときに帯へ載る。
   if (s.update) offerUpdate(s.update);
   if (s.failure) window.__hangarBootFail(s.failure);
   else if (s.finishing) finish();

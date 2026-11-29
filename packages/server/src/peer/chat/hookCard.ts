@@ -2,13 +2,13 @@ import type { HookDecisionInput } from '../../sessions/hookDecisions.ts';
 import type { PeerPendingAsk } from './tail.ts';
 
 /**
- * PermissionRequest の hook の入力から、札（PeerPendingAsk）を作る。
- * 画面から札が読めないとき（ファイルの道具の札、読めない形の札）の代わりに使う（hostView.ts）。
+ * PermissionRequest の hook の入力から、確認（PeerPendingAsk）を作る。
+ * 画面から確認が読めないとき（ファイルの道具の確認、読めない形の確認）の代わりに使う（hostView.ts）。
  * 答えは hook で返すので、画面の行は要らない。
  *
  * - 許可：道具と主な引数と、Yes と No の 2 行。「いつも許可」とモードを替える行は、hook で言えないので出さない。
- * - 質問：問いが 1 問のときだけ。選択肢のラベルと説明（description）と、自由な文（Type something の行）を持つ。問いが複数ある質問は、画面の札（タブ）に任せる。
- * 札にできない入力（主な引数が読めない道具、形の違う質問）は null にする。どの札とも照合できないからである。
+ * - 質問：問いが 1 問のときだけ。選択肢のラベルと説明（description）と、自由な文（Type something の行）を持つ。問いが複数ある質問は、画面の確認（タブ）に任せる。
+ * 確認にできない入力（主な引数が読めない道具、形の違う質問）は null にする。どの確認とも照合できないからである。
  */
 export function pendingAskFromHook(d: HookDecisionInput, description: string | null): PeerPendingAsk | null {
   if (d.tool === 'AskUserQuestion') {

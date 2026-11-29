@@ -323,10 +323,10 @@ describe('止まったセッションの本文は最新の末尾から開く', (
     let top = 100;
     Object.defineProperty(HTMLElement.prototype, 'offsetTop', { configurable: true, get(this: HTMLElement) { return this.classList.contains('tr-rows') ? top : 0; } });
     try {
-      const t = draw({ items: many(40), follow: true, live: false, head: <div>札</div> });
+      const t = draw({ items: many(40), follow: true, live: false, head: <div>カード</div> });
       top = 400;
       Object.defineProperty(t.el, 'scrollHeight', { value: 9000, configurable: true });
-      t.redraw({ head: <div>伸びた札</div> });
+      t.redraw({ head: <div>伸びたカード</div> });
       expect(t.el.scrollTop).toBeGreaterThanOrEqual(9000 - 600);
     } finally {
       if (desc) Object.defineProperty(HTMLElement.prototype, 'offsetTop', desc); else delete (HTMLElement.prototype as { offsetTop?: number }).offsetTop;

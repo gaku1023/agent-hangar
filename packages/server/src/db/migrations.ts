@@ -227,7 +227,7 @@ create table file_sync (
   remote_seq integer, synced_at integer not null
 );
 create index file_sync_path on file_sync(kind, path);
--- 実行中のセッションが最後に呼んだツールと、答えを待っている AskUserQuestion の問い。Home の札に出す。
+-- 実行中のセッションが最後に呼んだツールと、答えを待っている AskUserQuestion の問い。Home のカードに出す。
 -- 主線のトランスクリプトの追記を読むたびに書き直し、索引の作り直しでは先頭から積み直す。
 create table session_activity (
   session_id text primary key,
@@ -894,7 +894,7 @@ alter table runs add column live_at integer;
  * 版 58。設定の同期の適用の履歴（2026-11-13 の決定 12、13）。手元だけの表で、同期しない。適用 1 回に 1 行。
  * mode は auto（届いた束をサーバが自分で適用した）か manual（殻の命令や hangar config apply で人が適用した）。
  * items は適用した項目（id、kind、label、op）の JSON、generations は対象ごとの控えの世代名（target、name）の JSON、undone は戻した項目の id の JSON。
- * seen は既読の印で、自動の適用だけ 0 で始まる（ヘッダの札の数）。from_device は届いた元の端末で、項目の元が 1 つでなければ null。
+ * seen は既読の印で、自動の適用だけ 0 で始まる（ヘッダのバッジの数）。from_device は届いた元の端末で、項目の元が 1 つでなければ null。
  */
 const V58_CONFIG_HISTORY_SQL = `
 create table config_history (

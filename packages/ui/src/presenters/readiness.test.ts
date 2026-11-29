@@ -107,7 +107,7 @@ describe('始める前の確認の帯の群（設計書 2.11.4）', () => {
     // 直すものが残っているので、済んだように読める ✓ ではなく、注意の印にする。
     expect(b.group.icon).toBe('alert');
   });
-  it('直すものだけを 1 行ずつ。必須を先に、任意は「任意」の札を付けて後ろに置く', () => {
+  it('直すものだけを 1 行ずつ。必須を先に、任意は「任意」のバッジを付けて後ろに置く', () => {
     const b = presentReadiness(READY, ja)!;
     expect(b.group.rows.map((r) => [r.key, r.name, r.badge ?? null])).toEqual([
       ['ready:workspace', '新しいディレクトリの作成先', null],
@@ -195,7 +195,7 @@ describe('始める前の確認の帯の群（設計書 2.11.4）', () => {
     expect(readinessPending(ALL_OK)).toBe(false);
     expect(presentReadiness(ALL_OK, ja)).toBeNull();
   });
-  it('互換のずれは、止めた機能のある直すものとして帯に残る。任意の札は付けず、設定を開く', () => {
+  it('互換のずれは、止めた機能のある直すものとして帯に残る。任意のバッジは付けず、設定を開く', () => {
     const drifting = withCompat({ localVersion: '2.1.300', driftCount: 2 });
     expect(readinessPending({ ...ALL_OK, compat: drifting.compat })).toBe(true);
     const b = presentReadiness({ ...ALL_OK, compat: drifting.compat }, ja)!;

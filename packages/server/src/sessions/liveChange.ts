@@ -56,7 +56,7 @@ export function createLiveChangeHandler(deps: LiveChangeDeps): { prime(live: rea
         const sessionId = sessionIdOf(providerSessionId);
         if (!sessionId) continue;
         // 終わったセッションの問いにはもう答えられない。
-        // 行を残すと、再開した直後の要対応の札に前の run の問いが出てしまうので、問いだけを消す。
+        // 行を残すと、再開した直後の要対応のカードに前の run の問いが出てしまうので、問いだけを消す。
         if (!now.has(providerSessionId)) db.prepare('update session_activity set question = null where session_id = ?').run(sessionId);
         // 使用制限も、終わった run のものである。残すと、再開した直後に前の run のリセットの時刻（過ぎていればリセット済み）が出てしまう。
         if (!now.has(providerSessionId)) db.prepare('delete from session_limits where session_id = ?').run(sessionId);

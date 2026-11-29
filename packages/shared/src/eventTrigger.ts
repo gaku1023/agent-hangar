@@ -108,7 +108,7 @@ export type EventSaveResultDto = { binding: EventBindingDto; hook?: { status: 'r
 export type PrClaimDto = { sessionId: string; repo: string; pr: number; claimedAt: number; sessionTitle: string | null };
 
 /**
- * 札が見せる分だけの事実。
+ * カードが見せる分だけの事実。
  * 本文、題名、書き手、URL は含めない。
  */
 export type HeldFactDto = Pick<EventFacts, 'source' | 'event' | 'repo' | 'number' | 'outcome' | 'receivedAt'>;
@@ -144,9 +144,9 @@ export type EventFacts = {
   actor?: string;
   body?: string;
   /**
-   * issue か PR の札の名前。
-   * 結び付けの札の絞り込みに使う。
-   * 札が無ければ持たない。
+   * issue か PR のラベルの名前。
+   * 結び付けのラベルの絞り込みに使う。
+   * ラベルが無ければ持たない。
    */
   labels?: string[];
   receivedAt: number;

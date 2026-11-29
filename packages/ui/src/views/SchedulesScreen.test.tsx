@@ -22,7 +22,7 @@ const dto = (o: Partial<ScheduleDto> = {}): ScheduleDto => ({
 });
 const proj = (id: string, name: string) => ({ id, name, status: 'active', isScratch: false, resolved: true, path: `/w/${name}`, lastActivityAt: null });
 const CODEX: CodexOptionsDto = { version: '0.164.0', verified: true, fetchedAt: 1, models: [{ id: 'gpt-full', label: 'GPT Full', description: '何でも向き', efforts: [{ id: 'low', description: '' }, { id: 'medium', description: '' }, { id: 'high', description: '' }], defaultEffort: 'medium' }] };
-/** 予定の画面を描く。launch で札の中身（Codex の有効、一覧、フォルダの問い合わせなど）を差し替える。 */
+/** 予定の画面を描く。launch でチップの中身（Codex の有効、一覧、フォルダの問い合わせなど）を差し替える。 */
 const mount = (list: ScheduleDto[], over: { launch?: Partial<LaunchChoiceData>; store?: Partial<ReturnType<typeof initialStore>> } = {}) => {
   const onAction = vi.fn();
   const store = { ...initialStore(), settings: { eventTrigger: true } as never, schedules: list, projects: { p: proj('p', 'alpha'), q: proj('q', 'beta') } as never, sessions: { s: { id: 's', projectId: 'p', name: '既存の会話A', lastTurnAt: 1 } } as never, ...over.store };
@@ -123,8 +123,8 @@ describe('予定の画面', () => {
   });
 });
 
-describe('予定の起動設定（新しいセッションと同じ札）', () => {
-  it('「新しい会話」でプロジェクト、モデル、effort、権限、worktree の札が出る。select は出ない', () => {
+describe('予定の起動設定（新しいセッションと同じチップ）', () => {
+  it('「新しい会話」でプロジェクト、モデル、effort、権限、worktree のチップが出る。select は出ない', () => {
     mount([]);
     openNew();
     const names = within(group()).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title'));
@@ -132,14 +132,14 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(screen.queryByRole('combobox', { name: t('schedules.form.project') })).toBeNull();
   });
 
-  it('Codex を有効にするとエージェントの札が出て、アカウントが 2 件あればアカウントの札が出る', () => {
+  it('Codex を有効にするとエージェントのチップが出て、アカウントが 2 件あればアカウントのチップが出る', () => {
     mount([], { launch: codexOn, store: { accounts: accountsFixture } });
     openNew();
     expect(chip('エージェント、Claude Code')).toBeInTheDocument();
     expect(chip('アカウント、会社')).toBeInTheDocument();
   });
 
-  it('札でモデル、effort、権限、worktree を選んで作ると、その値が target に入る', () => {
+  it('チップでモデル、effort、権限、worktree を選んで作ると、その値が target に入る', () => {
     const onAction = mount([]);
     openNew();
     typePrompt();
@@ -153,7 +153,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(lastInput(onAction).input.target).toEqual({ kind: 'new', projectId: 'p', model: 'sonnet', effort: 'high', permissionMode: 'acceptEdits', worktree: 'nightly' });
   });
 
-  it('worktree の札には、回ごとに日時が付くことを示す淡い添えが出る', () => {
+  it('worktree のチップには、回ごとに日時が付くことを示す淡い添えが出る', () => {
     mount([]);
     openNew();
     expect(group().querySelector('.wt-suffix')).toBeNull();
@@ -162,7 +162,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(group().querySelector('.wt-suffix')?.textContent).toBe(t('schedules.worktree.suffix'));
   });
 
-  it('アカウントの札のある画面で作ると、選んだアカウントの id が target に入る', () => {
+  it('アカウントのチップのある画面で作ると、選んだアカウントの id が target に入る', () => {
     const onAction = mount([], { store: { accounts: accountsFixture } });
     openNew();
     typePrompt();
@@ -171,7 +171,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(lastInput(onAction).input.target).toEqual({ kind: 'new', projectId: 'p', account: 'a1' });
   });
 
-  describe('既存の予定の編集で、アカウントは札に触れない限り元のまま', () => {
+  describe('既存の予定の編集で、アカウントはチップに触れない限り元のまま', () => {
     const openEdit = () => {
       fireEvent.click(screen.getByRole('button', { name: '依存を点検して' }));
       fireEvent.click(screen.getByRole('button', { name: t('schedules.action.edit') }));
@@ -192,7 +192,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
       expect(lastInput(onAction).patch.target).toEqual({ kind: 'new', projectId: 'p', account: 'gone' });
     });
 
-    it('札でアカウントを選び直したら、選んだ id になる', () => {
+    it('チップでアカウントを選び直したら、選んだ id になる', () => {
       const onAction = mount([dto({ target: { kind: 'new', projectId: 'p', account: 'gone' } as ScheduleDto['target'] })], { store: { accounts: accountsFixture } });
       openEdit();
       choose('アカウント、会社', '大学');
@@ -236,7 +236,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(screen.getByRole('button', { name: t('schedules.form.createBypass') })).toHaveClass('btn-danger-fill');
   });
 
-  it('プロジェクトの札でクイックセッションを選ぶと、target は projectId なしの scratch になる', () => {
+  it('プロジェクトのチップでクイックセッションを選ぶと、target は projectId なしの scratch になる', () => {
     const onAction = mount([]);
     openNew();
     typePrompt();
@@ -245,7 +245,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(lastInput(onAction).input.target).toEqual({ kind: 'new', projectId: null, scratch: true });
   });
 
-  it('プロジェクトの札は新しいセッションと同じ。別のプロジェクトも、検索で出る未登録のフォルダも選べ、フォルダは保存で登録する', () => {
+  it('プロジェクトのチップは新しいセッションと同じ。別のプロジェクトも、検索で出る未登録のフォルダも選べ、フォルダは保存で登録する', () => {
     const onAction = mount([], { launch: { dirs: [{ name: 'url-short', path: '/w/url-short' }] } });
     openNew();
     typePrompt();
@@ -276,7 +276,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(lastInput(onAction).place).toBeUndefined();
   });
 
-  it('既存の予定（全項目付き）を編集で開くと札に値が戻り、何も触らず保存した patch の target が元と同じ', () => {
+  it('既存の予定（全項目付き）を編集で開くとチップに値が戻り、何も触らず保存した patch の target が元と同じ', () => {
     const onAction = mount([dto({ target: FULL })]);
     fireEvent.click(screen.getByRole('button', { name: '依存を点検して' }));
     fireEvent.click(screen.getByRole('button', { name: t('schedules.action.edit') }));
@@ -315,7 +315,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(lastInput(onAction).patch.target).toEqual({ kind: 'new', projectId: 'p' });
   });
 
-  it('予定の詳細に、保存した起動設定を読み取り専用の札で並べる。未指定の項目は出さない。アカウントは表示名', () => {
+  it('予定の詳細に、保存した起動設定を読み取り専用のチップで並べる。未指定の項目は出さない。アカウントは表示名', () => {
     mount([dto({ target: { ...FULL, account: 'a1' } as ScheduleDto['target'], accountName: '大学' })]);
     fireEvent.click(screen.getByRole('button', { name: '依存を点検して' }));
     const chips = [...document.querySelectorAll('.sch-chips .sch-chip')].map((c) => c.textContent);
@@ -323,7 +323,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(document.querySelectorAll('.sch-chip button')).toHaveLength(0);
   });
 
-  it('起動設定の無い予定の詳細には札の列を出さない。クイックセッションの予定は、プロジェクト名の代わりにその名前を出す', () => {
+  it('起動設定の無い予定の詳細にはチップの列を出さない。クイックセッションの予定は、プロジェクト名の代わりにその名前を出す', () => {
     mount([dto({ target: { kind: 'new', projectId: null, scratch: true }, projectId: null, projectName: null })]);
     fireEvent.click(screen.getByRole('button', { name: '依存を点検して' }));
     expect(document.querySelector('.sch-chips')).toBeNull();
@@ -337,7 +337,7 @@ describe('予定の起動設定（新しいセッションと同じ札）', () =
     expect(screen.getByRole('button', { name: t('schedules.form.saveBypass') })).toHaveClass('btn-danger-fill');
   });
 
-  it('送り先を既存の会話に替えてから戻しても、札の値が残っている', () => {
+  it('送り先を既存の会話に替えてから戻しても、チップの値が残っている', () => {
     const onAction = mount([]);
     openNew();
     typePrompt();
@@ -549,7 +549,7 @@ describe('イベントの節（#563）', () => {
     });
   });
 
-  it('GitHub: PR の番号と札は、正しくない綴りを絞り込み無しにせず、作れない入力にする', () => {
+  it('GitHub: PR の番号とラベルは、正しくない綴りを絞り込み無しにせず、作れない入力にする', () => {
     mountEvents();
     openNew();
     pickKind('GitHub');

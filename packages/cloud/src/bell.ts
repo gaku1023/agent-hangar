@@ -8,7 +8,7 @@ import type { Env } from './env.ts';
  * PC が WebSocket でつなぎっぱなしにし、Worker はスマホの起動の依頼で PC を鳴らし、スマホの問い合わせを PC に渡して答えを待つ。
  *
  * 実体は名前の決まった 1 つ（bellWire.ts の BELL_NAME）だけを使う。
- * PC は数台なので、宛先探しは WebSocket の札（端末の ID）で足りる。
+ * PC は数台なので、宛先探しは WebSocket のタグ（端末の ID）で足りる。
  *
  * 外から Durable Object へ直に届く道は無く、要求はすべて Worker（mobile.ts）から来る。
  * Worker は認証と種類の検査を済ませてから、端末の ID を bellWire.ts の BELL_DEVICE_HEADER に載せて渡す。

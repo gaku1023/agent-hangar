@@ -4,7 +4,7 @@ import { openableUrl } from './terminalLinks.ts';
 /**
  * 画面の中の外へのリンク（target="_blank" の a）を、デスクトップ版では殻に開かせる。
  * 殻の窓は新しい窓の求めを受けないので、素のままだと押しても何も起きない（mac の WKWebView も Windows の WebView2 も）。
- * 止まったセッションの返答の Markdown、PR の札、ツールの URL がこれに当たる。ターミナルのリンクは runtime/terminalLinks.ts が別に開く。
+ * 止まったセッションの返答の Markdown、PR のラベル、ツールの URL がこれに当たる。ターミナルのリンクは runtime/terminalLinks.ts が別に開く。
  * hangar 自身のリンク（hangarLink.ts）は、target の有無によらず、デスクトップ版でもブラウザで開いた UI でも、アプリの中で開く（hangar に渡す）。
  * 文書の click と auxclick に付ける。ブラウザで開いた UI では shell の open を渡さず、hangar のリンクだけを受ける（ほかの外へのリンクはブラウザが新しいタブで開く）。
  */

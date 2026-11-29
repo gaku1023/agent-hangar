@@ -30,7 +30,7 @@ function mount(over: Partial<OpencodeModelPickerProps> = {}) {
 const list = () => screen.getByRole('listbox', { name: 'モデル' });
 
 describe('OpencodeModelPicker（モデルの小窓）', () => {
-  it('札は名前を「モデル」で読ませ、値（選んだモデルの名前かデフォルト）を見せる', () => {
+  it('チップは名前を「モデル」で読ませ、値（選んだモデルの名前かデフォルト）を見せる', () => {
     mount({ value: 'opencode/big-pickle' });
     expect(screen.getByRole('button', { name: 'モデル' })).toHaveTextContent('Big Pickle');
     mount({ reset: true });

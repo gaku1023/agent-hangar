@@ -67,9 +67,9 @@ export type InvestigateContext = { op: InvestigateOp; message: string; agent?: A
  * accounts はエージェントごとに選んでおくアカウントの id。下書きは上書きせず、閉じても残さない。
  */
 export type NewSessionSeed = { request: string; quote: string; accounts?: { 'claude-code'?: string; codex?: string }; /** info は引用を中立の色で見せる（注意とセットアップの状況）。無ければエラーの色。 */ tone?: 'info';
-  /** 「同じ設定で新しいセッション…」で入れる元の会話の値。あれば札の前回値より先に使う。 */
+  /** 「同じ設定で新しいセッション…」で入れる元の会話の値。あればチップの前回値より先に使う。 */
   settings?: { agent: AgentKind; model: string | null; effort: string | null; permissionMode: string | null; mode: string | null; addDirs: string[] };
-  /** 元の会話から分岐して始められるとき（Claude Code で、本文があり、止まっている会話）。見出しの「この会話の続きから」と、入力欄の上の元の会話の札に使う。 */
+  /** 元の会話から分岐して始められるとき（Claude Code で、本文があり、止まっている会話）。見出しの「この会話の続きから」と、入力欄の上の元の会話のカードに使う。 */
   fork?: { sessionId: string; name: string; last: string | null } };
 /**
  * 人のいない起動元。schedule は予定や出来事による自動の実行、session は別の会話（MCP の create_session、ほかの PC の会話からの頼み）。
@@ -120,7 +120,7 @@ export type UiAction =
   | { type: 'opencode.options'; dir: string | null; refresh?: boolean }
   // 新しいセッションで Codex（ベータ）を選んだときの、モデルと推論の段階の一覧（GET /api/codex/options）。答えは Store の codexOptions に入る。refresh は手元の一覧を使わずに取り直す。
   | { type: 'codex.options'; refresh?: boolean }
-  // 選んだ PC への起動。人が選んだので承認は要らない。置けたらダイアログを閉じ、起きたかどうかは後からサーバが札で知らせる。断られたらダイアログの中に出す。
+  // 選んだ PC への起動。人が選んだので承認は要らない。置けたらダイアログを閉じ、起きたかどうかは後からサーバが通知カードで知らせる。断られたらダイアログの中に出す。
   | { type: 'session.new.submitPeer'; body: PeerLaunchBody }
   // 設定の「連携 › opencode › プロバイダー」（ベータ）。どれも答えは Store の opencodeProviders に入る。
   // key は API キーで接続する（変更も同じ）。API キーは opencode の integration に渡すだけで、Store にも残さない。
@@ -151,7 +151,7 @@ export type UiAction =
   | { type: 'todo.undo'; projectId: ProjectId; todoId?: TodoId }
   // 指示とメモリ。load は読み直し（ダイアログを開いたとき）、openEditor はそのファイルをエディタで開く。
   | { type: 'instructions.load'; projectId: ProjectId } | { type: 'instructions.openEditor'; projectId: ProjectId; kind: InstructionFileKind; once?: KnownEditorId }
-  // セットアップのすゝめ。写した md をエディタで開く（設定の連携の札の「手引きの中身を見る」）。
+  // セットアップのすゝめ。写した md をエディタで開く（設定の連携のカードの「手引きの中身を見る」）。
   | { type: 'setupGuide.openEditor'; once?: KnownEditorId }
   // セットアップのすゝめを、準備の状況を引用に入れたクイックセッションのダイアログで開く（tmux と claude があるときだけ置く）。
   | { type: 'setupGuide.launch' }
@@ -179,7 +179,7 @@ export type UiAction =
   | { type: 'events.load' } | { type: 'events.create'; input: EventCreateInput }
   | { type: 'events.approve'; id: string } | { type: 'events.remove'; id: string }
   | { type: 'events.claim'; op: 'approve' | 'reject'; sessionId: string; repo: string; pr: number }
-  // 閉じている間に溜まったイベントの札（#563）。
+  // 閉じている間に溜まったイベントの通知カード（#563）。
   // 山の読み直しと、結び付けごとの選び（最新だけ、全部、動かさない）を送る。
   | { type: 'heldEvents.load' } | { type: 'heldEvents.run'; choices: HeldChoiceDto[] }
   // Paused を起こした行を光らせ終えた（#563）。
@@ -188,10 +188,10 @@ export type UiAction =
   | { type: 'deleteApproval.answer'; id: string; answer: 'approve' | 'reject' | 'dismiss' }
   /** ほかの PC から預かった文を、走っているターンを中断して渡す（端末の下の帯）。 */
   | { type: 'peerQueue.rush'; sessionId: string }
-  /** フォルダの信頼の確認（会話の前に出る）への答え。key は選択肢の key（Yes が 1、No が 2）。札の askId は押したときに取り直す。 */
-  /** この PC の会話の札（許可と質問）に、この画面から答える。本文の真上の帯とホームの行が送る。 */
+  /** フォルダの信頼の確認（会話の前に出る）への答え。key は選択肢の key（Yes が 1、No が 2）。確認の askId は押したときに取り直す。 */
+  /** この PC の会話の確認（許可と質問）に、この画面から答える。本文の真上の帯とホームの行が送る。 */
   | { type: 'ask.answer'; sessionId: string; askId: string; keys: string[]; text?: string }
-  /** 答えの記録を出し終えた札を片付ける（帯が一定の間だけ見せたあと）。 */
+  /** 答えの記録を出し終えた確認を片付ける（帯が一定の間だけ見せたあと）。 */
   | { type: 'ask.settle'; sessionId: string }
   // 移す先を選ぶダイアログと、削除の確認を開く（セッションのメニューの「プロジェクトを変更…」と「削除…」）。決めたら session.move と session.delete を送る。
   | { type: 'session.move.open'; id: SessionId } | { type: 'session.delete.open'; id: SessionId }
@@ -258,7 +258,7 @@ export type UiAction =
   | { type: 'interrupted.dismiss'; runIds: RunId[]; dismissed: boolean; name?: string }
   /**
    * 同じファイルの編集の警告。dismiss は相手（with）とパスの組で「このファイルでは表示しない」にする。
-   * worktree は、そのセッションのプロジェクトで、worktree の札に名前を入れた新しいセッションのダイアログを開く。
+   * worktree は、そのセッションのプロジェクトで、worktree のチップに名前を入れた新しいセッションのダイアログを開く。
    */
   | { type: 'overlap.dismiss'; sessionId: SessionId; with: SessionId; paths: string[] } | { type: 'overlap.worktree'; sessionId: SessionId }
   /**
@@ -350,26 +350,26 @@ export type UiAction =
   // 窓が背面にあるとき、入力待ちを OS やブラウザの通知で知らせるか。
   // 受け取るにするときは許可を求める。
   | { type: 'notify.set'; on: boolean }
-  // 他の PC から届いたプロジェクトの札。見るはプロジェクトの画面へ移り、あとで決めるは札だけを下げる。どちらも札を下げる。
+  // 他の PC から届いたプロジェクトの通知カード。見るはプロジェクトの画面へ移り、あとで決めるは通知カードだけを下げる。どちらも通知カードを下げる。
   | { type: 'projects.arrived.view' } | { type: 'projects.arrived.dismiss' }
   // スマホから起動した会話の右下の通知（試作 F1）。どれも通知を下げる。open はその会話を開き、stop はその run を止める（確認の要否は session.kill と同じ）。
   | { type: 'phoneLaunch.open'; sessionId: string } | { type: 'phoneLaunch.dismiss'; sessionId: string }
   | { type: 'phoneLaunch.stop'; sessionId: string; stop: { runId: string; working: boolean; aside: boolean; shellTabs: number } }
   // 起動前の準備（docs/design.md「起動前の準備」）。cancel は進みの「準備を中止」（鍵は起動の要求に添えた prepKey）。
-  // short は、起動した後にローカルのモデルのコンテキストが足りなかった右下の札。fix は prepKey を添えて整え直しを頼み、dismiss は札を下げる。
+  // short は、起動した後にローカルのモデルのコンテキストが足りなかった右下の通知カード。fix は prepKey を添えて整え直しを頼み、dismiss は通知カードを下げる。
   | { type: 'launchPrep.cancel'; key: string }
   | { type: 'launchPrep.short.fix'; sessionId: string; prepKey: string } | { type: 'launchPrep.short.dismiss'; sessionId: string }
-  // missing は、起動した後にこの PC のサーバーに無いモデルで断られた右下の札。retry はその会話のプロジェクトで、モデルの小窓を開いた新しいセッションのダイアログを開き、dismiss は札を下げる。
+  // missing は、起動した後にこの PC のサーバーに無いモデルで断られた右下の通知カード。retry はその会話のプロジェクトで、モデルの小窓を開いた新しいセッションのダイアログを開き、dismiss は通知カードを下げる。
   | { type: 'launchPrep.missing.retry'; sessionId: string; projectId: string | null } | { type: 'launchPrep.missing.dismiss'; sessionId: string }
   // アプリの自動更新（段 5-4）。check は手動の確認、download は取得してインストールの準備、install は再起動して入れる。
-  // dismiss は右下の札を閉じ、その版の札を 2 度出さない。notify は新しい版を知らせるか（切ると自動の確認もしない）。
+  // dismiss は右下の通知カードを閉じ、その版の通知カードを 2 度出さない。notify は新しい版を知らせるか（切ると自動の確認もしない）。
   | { type: 'update.check' } | { type: 'update.download' } | { type: 'update.install' } | { type: 'update.dismiss' }
   | { type: 'update.notify'; on: boolean }
-  /** 更新後の札（リリースノート）を閉じる。notesRead は閉じて設定の「更新」の節へ移り、札で見せた版を開いておく。 */
+  /** 更新後の通知カード（リリースノート）を閉じる。notesRead は閉じて設定の「更新」の節へ移り、通知カードで見せた版を開いておく。 */
   | { type: 'update.notesClose' } | { type: 'update.notesRead' }
-  // 未検証の opencode の版の右下の札（C7、試作の N1）。どちらもその版を知らせ終えたことにし（同じ版では二度出さない）、settings は設定の opencode の面へ移る。
+  // 未検証の opencode の版の右下の通知カード（C7、試作の N1）。どちらもその版を知らせ終えたことにし（同じ版では二度出さない）、settings は設定の opencode の面へ移る。
   | { type: 'opencode.version.continue'; version: string } | { type: 'opencode.version.settings'; version: string }
-  // 未検証の Codex の版の右下の札（C4）。opencode の札と同じ決まりで、settings は設定の Codex の面へ移る。
+  // 未検証の Codex の版の右下の通知カード（C4）。opencode の通知カードと同じ決まりで、settings は設定の Codex の面へ移る。
   | { type: 'codex.version.continue'; version: string } | { type: 'codex.version.settings'; version: string }
   | { type: 'sync.now' } | { type: 'sync.pause'; paused: boolean }
   | { type: 'conn.retry' }
@@ -414,7 +414,7 @@ export type UiAction =
   // 共有のリンクが実ファイルに置き換わった衝突の修復（#513）。open は修復のダイアログを開いて両側の中身を読み、apply は選んだとおりに直す。
   | { type: 'linkRepair.open'; agent: 'claude-code' | 'codex'; accountId: string }
   | { type: 'linkRepair.apply'; entries: { name: string; keep: 'mine' | 'shared' }[] }
-  // エラーの札の「エージェントで調査…」。エラーの事情を入れたクイックセッションのダイアログを開く（すぐには起動しない）。
+  // エラーの通知カードの「エージェントで調査…」。エラーの事情を入れたクイックセッションのダイアログを開く（すぐには起動しない）。
   | ({ type: 'investigate.open' } & InvestigateContext)
   // デスクトップの殻に頼む操作。殻の無いブラウザでは、画面が場所のコピーと文の案内に落とす。
   | { type: 'shell.openLog' } | { type: 'shell.restart' }

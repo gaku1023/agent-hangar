@@ -124,7 +124,7 @@ export function rewriteOf(term: Terminal, deps: RewriteDeps): RewriteTerm {
       for (const r of rows) {
         const y = r.line - b.viewportY;
         if (y < 0 || y >= term.rows) continue;
-        // keep があれば、札（keep.from から keep.to の手前）は残し、札より右を消す。seq は札の手前までに収めてある。
+        // keep があれば、表示（keep.from から keep.to の手前）は残し、表示より右を消す。seq は表示の手前までに収めてある。
         seq += `\x1b[${y + 1};${x + 1}H\x1b[0m${r.seq}\x1b[0m${r.keep ? `\x1b[${y + 1};${r.keep.to + 1}H` : ''}\x1b[K`;
       }
       if (!seq) return false;

@@ -19,7 +19,7 @@ const input = (p: Partial<CardInput> = {}): CardInput => ({
 });
 const present = (p: Partial<CardInput> = {}, t = ja) => presentNowCard(input(p), t);
 
-describe('現在の札の止まっている理由（試作 stop-reason-proto の N1）', () => {
+describe('現在のカードの止まっている理由（試作 stop-reason-proto の N1）', () => {
   it('許可待ちは状態の行を「許可待ち」にし、道具と命令の全文と説明の欄を出す', () => {
     const s = present({ live: 'waiting', reason: 'permission', permission: { tool: 'Bash', input: 'rm -rf ./build/cache', description: '古いキャッシュを消す' } });
     expect(s).toMatchObject({ tone: 'wait', state: '許可待ち', sub: '4 分', detail: null, question: false });
@@ -32,7 +32,7 @@ describe('現在の札の止まっている理由（試作 stop-reason-proto の
   it('許可の中身が届いていなければ、ターミナルに出ていると言う', () => {
     expect(present({ live: 'waiting', reason: 'permission', permission: null }).stop).toEqual({ kind: 'permission', head: 'Claude が求めている許可', command: null, why: null, hint: '何の許可かはターミナルに表示されています。hangar の外で起動したセッションからは内容を取得できません。' });
   });
-  it('使用制限は灰の札にし、リセットの時刻、残りの棒、自動で続くかを出す', () => {
+  it('使用制限は灰のカードにし、リセットの時刻、残りの棒、自動で続くかを出す', () => {
     const now = new Date(2026, 9, 12, 16, 42).getTime();
     const resetsAt = new Date(2026, 9, 12, 16, 50).getTime();
     const s = present({ now, live: 'idle', reason: 'limit', limit: { kind: 'five_hour', resetsAt, auto: true, reset: false } });
@@ -52,7 +52,7 @@ describe('現在の札の止まっている理由（試作 stop-reason-proto の
   });
 });
 
-describe('現在の札の状態の行', () => {
+describe('現在のカードの状態の行', () => {
   it('入力待ちは、状態の語と待機の経過と、問いを出す（経過に「入力待ち」を重ねない）', () => {
     const s = present({ live: 'waiting', activity: { tool: 'AskUserQuestion', summary: 'q', question: '既存のテストを書き換えてよいですか？' } });
     expect(s).toMatchObject({ tone: 'wait', state: '入力待ち', sub: '4 分', detail: '既存のテストを書き換えてよいですか？', question: true });
@@ -134,7 +134,7 @@ describe('現在の札の状態の行', () => {
   });
 });
 
-describe('現在の札の意図', () => {
+describe('現在のカードの意図', () => {
   it('今のターンの意図は、引用符で囲まずに出し、「Claude の意図 · 時刻」の小見出しを添え、30 回を超えたら薄くする', () => {
     const said = present({ digest: digest({ intent: { text: '検証をサーバ側へ寄せる', at: 0, stepsSince: 3, inThisTurn: true } }) }).intent;
     expect(said).toEqual({ kind: 'said', text: '検証をサーバ側へ寄せる', label: 'Claude の意図 · t0', title: 'Claude が記入、t0、以降のツール呼び出し 3 回', stale: false });
@@ -146,7 +146,7 @@ describe('現在の札の意図', () => {
   });
 });
 
-describe('現在の札の依頼（意図を送らないとき、1f）', () => {
+describe('現在のカードの依頼（意図を送らないとき、1f）', () => {
   it('意図を送らない設定では、「まだ意図が届いていません」の代わりに、このターンの利用者の発言の冒頭を「依頼 · 時刻」で出す', () => {
     const head = prompt('README の導入手順が古いので、Node 22 前提に書き直して。', 1_000);
     const s = present({ liveHints: false, events: [head, call('Read', { file_path: '/r/README.md' })], turnFrom: head.seq, digest: digest({ turnStartSeq: head.seq }) });
@@ -181,8 +181,8 @@ describe('現在の札の依頼（意図を送らないとき、1f）', () => {
   });
 });
 
-describe('現在の札のツール呼び出し', () => {
-  it('今のターンの、メイン会話の呼び出しを、道具の名前と引数の短い形で出す。札には直近 3 つ。hangar の MCP と Agent は出さない', () => {
+describe('現在のカードのツール呼び出し', () => {
+  it('今のターンの、メイン会話の呼び出しを、道具の名前と引数の短い形で出す。カードには直近 3 つ。hangar の MCP と Agent は出さない', () => {
     seq = 0;
     const events: TranscriptEvent[] = [];
     const step = (name: string, input: unknown) => { const c = call(name, input); events.push(c, res(c)); };
@@ -197,7 +197,7 @@ describe('現在の札のツール呼び出し', () => {
     step('mcp__hangar__set_turn_intent', { text: 'x' });
     step('Agent', { description: '担当' });
     const s = present({ events, turnFrom: turn.seq, live: 'idle' });
-    // 前のターンの old は含めない。直近 3 つだけが札に並び、全部は stepsAll に入る。
+    // 前のターンの old は含めない。直近 3 つだけがカードに並び、全部は stepsAll に入る。
     expect(s.stepsTotal).toBe(5);
     expect(s.steps.map((x) => [x.name, x.arg, x.mark])).toEqual([
       ['Grep', 'validate', 'done'], ['Bash', 'フォームのテストを走らせる', 'done'], ['Bash', 'git status', 'done'],
@@ -237,8 +237,8 @@ describe('現在の札のツール呼び出し', () => {
   });
 });
 
-describe('現在の札のサブエージェントとアーティファクト', () => {
-  it('サブエージェントは、失敗、実行中、完了の順に並べ、件数と、いちばん強い状態を札の色にする', () => {
+describe('現在のカードのサブエージェントとアーティファクト', () => {
+  it('サブエージェントは、失敗、実行中、完了の順に並べ、件数と、いちばん強い状態をカードの色にする', () => {
     const lanes = present({ digest: digest({ agents: [agent({ agentId: 'd', title: '済み', state: 'done', report: '12 件を列挙した' }), agent({ agentId: 'r', title: '動いている', last: { text: 'a.ts を読んだ', mono: false, kind: 'read', isError: false } }), agent({ agentId: 'e', title: '失敗', state: 'error', report: null })] }) }).lanes;
     expect(lanes.count).toBe(3);
     expect(lanes.tone).toBe('error');
@@ -270,7 +270,7 @@ describe('現在の札のサブエージェントとアーティファクト', (
 });
 
 describe('ノート', () => {
-  it('札はノートを持たない（ノートは 0.4.0 で外した）', () => {
+  it('カードはノートを持たない（ノートは 0.4.0 で外した）', () => {
     expect(present()).not.toHaveProperty('note');
   });
 });

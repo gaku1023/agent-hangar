@@ -27,7 +27,7 @@ const limitedSync = (): SyncStatusBody => sync({ state: 'paused', limitedUntil: 
 const TOKEN_COMMAND = 'npm run hangar -- setup cloud --usage-token';
 
 describe('presentCloudUsage', () => {
-  it('ふだん：札 3 枚と棒（今日 2、区切り、今月）。目盛りは無い', () => {
+  it('ふだん：カード 3 枚と棒（今日 2、区切り、今月）。目盛りは無い', () => {
     const p = presentCloudUsage(base, sync(), NOW, TZ)!;
     expect(p.tiles).toEqual([
       { key: 'bill', label: '今月の請求', value: '$0.00', sub: '9/30 時点', tone: 'ok' },
@@ -92,7 +92,7 @@ describe('presentCloudUsage', () => {
     expect(q.command).toBeNull();
   });
 
-  it('トークンなし：数は不明。札は値の無い印、今日の棒は描かず、案内とコマンドを出す', () => {
+  it('トークンなし：数は不明。カードは値の無い印、今日の棒は描かず、案内とコマンドを出す', () => {
     const p = presentCloudUsage(unknown, sync(), NOW, TZ)!;
     expect(p.tiles).toEqual([
       { key: 'bill', label: '今月の請求', value: '—', sub: 'トークンが必要です', tone: 'muted' },
@@ -119,7 +119,7 @@ describe('presentCloudUsage', () => {
     expect(p.source).toBe('Cloudflare の実測値 · 14:02 · 取得に失敗');
   });
 
-  it('Workers Paid：今日の札と棒を出さない', () => {
+  it('Workers Paid：今日のカードと棒を出さない', () => {
     const p = presentCloudUsage({ ...base, plan: { workersPaid: true, r2Paid: false } }, sync(), NOW, TZ)!;
     expect(p.tiles.map((t) => t.key)).toEqual(['bill', 'plan']);
     expect(p.bars.every((b) => b.when === 'month')).toBe(true);

@@ -63,7 +63,7 @@ describe.each([['ja', 'クイックセッション'], ['en', 'Quick sessions']] 
   it('セッション画面の親の名前', () => {
     expect(presentSession(initialState(), store, NOW, 'q1').parent).toMatchObject({ label: quick });
   });
-  it('ホームの札と、パレットの副題', () => {
+  it('ホームのカードと、パレットの副題', () => {
     const live = { ...store, sessions: { ...store.sessions, q1: session('q1', 'sc', { live: 'waiting' }), q2: session('q2', 'sc', { live: 'busy' }) } };
     const h = presentHome(initialState(), live, NOW);
     expect(h.attention[0]!.projectName).toBe(quick);

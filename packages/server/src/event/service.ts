@@ -56,7 +56,7 @@ const overCap = (): MessageError => new MessageError(msg('schedules.event.error.
 
 export class EventBindingService {
   /**
-   * 最後に付けられなかった理由を repo ごとに覚える（画面の札の元）。
+   * 最後に付けられなかった理由を repo ごとに覚える（画面のカードの元）。
    * 付けられたら忘れる。
    * メモリだけ。
    */

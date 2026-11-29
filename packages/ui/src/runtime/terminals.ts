@@ -1,6 +1,6 @@
 import type { RemoteShellStatusMsg } from '@agent-hangar/shared';
 import type { RewriteTerm } from './termRewrite.ts';
-/** SSH のシェルタブの、手元のサーバと相手のあいだの様子（WS の {t:'remote'} の札から t を除いたもの）。 */
+/** SSH のシェルタブの、手元のサーバと相手のあいだの様子（WS の {t:'remote'} のメッセージから t を除いたもの）。 */
 export type RemoteLink = Omit<RemoteShellStatusMsg, 't'>;
 export type TerminalStatus = 'connecting' | 'connected' | 'closed' | 'error';
 export type TerminalLike = { cols: number; rows: number; element: HTMLElement | null; open(el: HTMLElement): void; write(d: string, done?: () => void): void; onData(cb: (d: string) => void): { dispose(): void }; onResize(cb: (s: { cols: number; rows: number }) => void): { dispose(): void }; fit(): void; focus(): void; dispose(): void;
@@ -43,7 +43,7 @@ export type TerminalHost = { connect(tabId: string): void; paste(tabId: string, 
    */
   reconnect(tabId: string): void;
   /**
-   * SSH のシェルタブの様子（最後に届いた {t:'remote'} の札）。札がまだ無いタブと、知らないタブは null。
+   * SSH のシェルタブの様子（最後に届いた {t:'remote'} のメッセージ）。メッセージがまだ無いタブと、知らないタブは null。
    * failed の間は自動でつなぎ直さない。つなぎ直すのは retry。
    */
   remote(tabId: string): RemoteLink | null;
@@ -288,7 +288,7 @@ export function createTerminalHost(deps: { wsUrl: (tabId: string) => string; cre
       e.fails = 0; e.gaveUp = false; e.detached = false;
       if (e.status === 'error') e.status = 'closed';
       if (e.ws && e.ws.readyState === 1) { e.remote = { phase: 'connecting' }; send(e, { t: 'retry' }); notify(); return; }
-      // 閉じた WS には札を送れない。新しくつなぐと、サーバが最初から試す。
+      // 閉じた WS にはメッセージを送れない。新しくつなぐと、サーバが最初から試す。
       e.remote = null;
       open(tabId, e);
     },

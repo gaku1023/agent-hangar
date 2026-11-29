@@ -54,7 +54,7 @@ export function buildMcpServer(deps: ToolDeps, ctx: ToolContext): McpServer {
   const reg = (name: string, description: string, inputSchema: Record<string, z.ZodTypeAny>) => {
     const meta = ALWAYS_LOADED_TOOLS.includes(name) ? { _meta: { 'anthropic/alwaysLoad': true } } : {};
     server.registerTool(name, { description, inputSchema, ...meta }, async (args: Record<string, unknown>, extra) => {
-      // 長く待つ間は進みを流す。Claude Code は応答も進みも 300 秒無い呼び出しを切る（2.1.316 で実測）。進みの札は呼び手が付けたときだけ送れる。
+      // 長く待つ間は進みを流す。Claude Code は応答も進みも 300 秒無い呼び出しを切る（2.1.316 で実測）。進みの印は呼び手が付けたときだけ送れる。
       const token = extra._meta?.progressToken;
       let progress = 0;
       const beat = name === 'wait_for_session' && token !== undefined
@@ -225,7 +225,7 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
     ...given,
     report: new ReportService(realReportDeps({ db: given.db, deviceId: given.deviceId, language: given.language ?? defaultLanguage, openUrl: given.openUrl ?? openWithOs })),
   };
-  // 統括の許可の芯も、答えた札と回数の上限を要求をまたいで覚えるので、アプリに 1 つだけ作る。
+  // 統括の許可の芯も、答えた確認と回数の上限を要求をまたいで覚えるので、アプリに 1 つだけ作る。
   const deps: typeof withReport = withReport.orchestratorAsks ? withReport : { ...withReport, orchestratorAsks: orchestratorAsksFor(withReport) };
   const app = new Hono();
   const handle = async (req: Request, sessionId: string | null, sessionSecret = false) => {

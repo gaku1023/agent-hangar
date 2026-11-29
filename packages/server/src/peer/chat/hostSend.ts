@@ -142,7 +142,7 @@ export async function sendOp(s: SendDeps, ring: PeerKeyring | null, sessionId: s
 /**
  * その会話の入力欄が空で、渡してよいか。capture は色付きの画面。
  * 入力欄の読み方は provider で分ける（inputEmptyFor）。
- * 札が出ているかは、Claude は画面の形（入力欄の 1 行目が ❯ でない）で分かるが、Codex と opencode は登録の待ち（waitingFor、permission）で見る。
+ * 確認が出ているかは、Claude は画面の形（入力欄の 1 行目が ❯ でない）で分かるが、Codex と opencode は登録の待ち（waitingFor、permission）で見る。
  */
 export function inputEmptyOf(deps: Pick<PeerChatHostDeps, 'session'>, sessionId: string, capture: string): boolean {
   const session = deps.session(sessionId);
@@ -168,7 +168,7 @@ async function ready(s: SendDeps, sessionId: string): Promise<boolean> {
  * 画面の再開と同じ道（deps.resume）で起こし、画面が使えるのを待ってから預かりへ入れる。
  * 再開が投げる、または待つ間に画面が現れなければ resume-failed で、何も預からない。
  * 頼み主の待ち（waitMs）を過ぎたら expired で、何も預からない。
- * 画面は現れたが、まだ入力欄が空でない（起動の確認の札など）ときは、預かりに入れる（空いたら渡す。
+ * 画面は現れたが、まだ入力欄が空でない（起動の確認など）ときは、預かりに入れる（空いたら渡す。
  * 10 分で捨てる）。
  */
 export async function resumeSendOp(s: SendDeps, ring: PeerKeyring | null, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], waitMs?: number): Promise<PeerChatReply> {

@@ -21,7 +21,7 @@ type World = {
   involved: Set<string>;
   tokens: number | null;
   graceEnded: string[];
-  /** 会話ごとの、いま画面に出ている札の id（問いが複数ある質問はタブごとに変わる）。 */
+  /** 会話ごとの、いま画面に出ている確認の id（問いが複数ある質問はタブごとに変わる）。 */
   askIds: Map<string, string>;
   askReads: number;
   fed: number;
@@ -102,7 +102,7 @@ describe('出来事の送り込み', () => {
     expect(w.fed).toBe(1);
   });
 
-  it('質問の待ちのまま問い（札の id）が変わると、ask.question をもう 1 件出す。同じ問いのままなら出さない', async () => {
+  it('質問の待ちのまま問い（確認の id）が変わると、ask.question をもう 1 件出す。同じ問いのままなら出さない', async () => {
     w.askIds.set('s1', 'tab1');
     set('s1', { status: 'waiting', waitingFor: 'question' });
     await tick(300);
@@ -119,7 +119,7 @@ describe('出来事の送り込み', () => {
     expect(w.delivered).toEqual(['[hangar] 出来事 1 件\n- ask.question s1 「ログイン修正」', '[hangar] 出来事 1 件\n- ask.question s1 「ログイン修正」']);
   });
 
-  it('問いが変わったとき、渡す前の前の問いの出来事は 1 件にまとめる（同じ会話の札は今の 1 つだけ）', async () => {
+  it('問いが変わったとき、渡す前の前の問いの出来事は 1 件にまとめる（同じ会話の確認は今の 1 つだけ）', async () => {
     set('orch', { status: 'busy' });
     w.askIds.set('s1', 'tab1');
     set('s1', { status: 'waiting', waitingFor: 'question' });
@@ -128,7 +128,7 @@ describe('出来事の送り込み', () => {
     expect(feed.pending()).toEqual([{ kind: 'ask.question', sessionId: 's1', title: 'ログイン修正', tool: null }]);
   });
 
-  it('質問を待つ会話が無ければ、札の id を読まない（画面を取り込まない）', async () => {
+  it('質問を待つ会話が無ければ、確認の id を読まない（画面を取り込まない）', async () => {
     waitPerm('s1');
     await tick(10_000);
     expect(w.askReads).toBe(0);

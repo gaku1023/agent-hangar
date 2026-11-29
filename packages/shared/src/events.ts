@@ -77,28 +77,28 @@ export type ServerEvent =
    */
   | { type: 'peerChat.queue'; sessionId: string; queued: PeerChatQueued[] }
   /**
-   * この PC の会話の札（許可と質問。Claude Code、Codex、opencode）が出た、替わった、閉じた。ask は今の札で、閉じたら null。
-   * 同じ札は流さない。最初の状態は bootstrap の peerAsks。答えは POST /api/sessions/:id/ask/answer。
+   * この PC の会話の確認（許可と質問。Claude Code、Codex、opencode）が出た、替わった、閉じた。ask は今の確認で、閉じたら null。
+   * 同じ確認は流さない。最初の状態は bootstrap の peerAsks。答えは POST /api/sessions/:id/ask/answer。
    */
   | { type: 'session.ask'; sessionId: string; ask: PeerChatAsk | null }
-  /** ほかの PC から来た文を、この PC の入力欄へ渡した。1 件につき 1 回だけ配る（「{device} から送信しました」の札）。from は送り主、at は渡した時刻。 */
+  /** ほかの PC から来た文を、この PC の入力欄へ渡した。1 件につき 1 回だけ配る（「{device} から送信しました」の通知カード）。from は送り主、at は渡した時刻。 */
   | { type: 'peerChat.delivered'; sessionId: string; from: PeerChatDevice; at: number }
   /**
    * opencode（ベータ）の serve を、確かめた範囲の外の版で起こした。起こすたびに配る（docs/design.md「opencode の検出（ベータ）」）。
-   * verdict は unverified（範囲の外）、legacy（1.x）、unknown（版が読めない）。画面は検出の答え（GET /api/opencode/status）として受け、右下の札を一度だけ出す。
+   * verdict は unverified（範囲の外）、legacy（1.x）、unknown（版が読めない）。画面は検出の答え（GET /api/opencode/status）として受け、右下の通知カードを一度だけ出す。
    */
   | { type: 'opencode.version'; version: string | null; verdict: 'unverified' | 'legacy' | 'unknown' }
-  /** opencode の会話が、ローカルのモデルの長さが足りずに断られた（起動後の検出）。右下の札に「整えて再開」を出す。 */
+  /** opencode の会話が、ローカルのモデルの長さが足りずに断られた（起動後の検出）。右下の通知カードに「整えて再開」を出す。 */
   | { type: 'opencode.contextShort'; sessionId: string }
-  /** opencode の会話が、この PC のサーバーに無いモデルで断られた（起動後の検出）。右下の札に「別のモデルでやり直す」を出す。model は文から取れたモデルの名前（provider を含まない）で、取れなければ null。 */
+  /** opencode の会話が、この PC のサーバーに無いモデルで断られた（起動後の検出）。右下の通知カードに「別のモデルでやり直す」を出す。model は文から取れたモデルの名前（provider を含まない）で、取れなければ null。 */
   | { type: 'opencode.modelMissing'; sessionId: string; model: string | null }
   /** 起動前の準備の進み（launchPrep.ts）。段が動くたびに、鍵ごとの全体を配る。 */
   | { type: 'launch.prep'; prep: import('./launchPrep.ts').LaunchPrepDto }
   /**
    * 閉じている間に届いたできごとが、利用者の選びを待つ山に積まれた（#563）。
    * n は今回積んだ件数。
-   * 画面は山の中身を GET /api/events/held で読み直し、右下の札を出す。
-   * 起動の間に画面がつながっていなくても、つながったあとの読み込みで同じ札が出る。
+   * 画面は山の中身を GET /api/events/held で読み直し、右下の通知カードを出す。
+   * 起動の間に画面がつながっていなくても、つながったあとの読み込みで同じ通知カードが出る。
    */
   | { type: 'events.held'; n: number }
   /**

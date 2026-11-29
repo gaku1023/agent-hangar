@@ -92,7 +92,7 @@ describe('bootPeer の呼ぶ側', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(sent).toHaveLength(0);
   });
-  it('呼び出し元が消えていれば、起こした会話を軸に OS とスマホの通知を ask で出し、画面の札だけにしない（D14）', async () => {
+  it('呼び出し元が消えていれば、起こした会話を軸に OS とスマホの通知を ask で出し、画面の通知カードだけにしない（D14）', async () => {
     const child = 'child-1';
     upsertShared(db, 'sessions', { id: child, provider: 'claude-code', provider_session_id: 'uc', cwd: '/w', home_device: PEER }, PEER);
     await placeAndRespond();
@@ -110,7 +110,7 @@ describe('bootPeer の呼ぶ側', () => {
     expect(toasts).toEqual([]);
   });
 
-  it('軸にする会話がこの PC に無ければ、画面の札に落とす', async () => {
+  it('軸にする会話がこの PC に無ければ、画面の通知カードに落とす', async () => {
     await placeAndRespond();
     softDeleteShared(db, 'sessions', caller, ME);
     parts.onBell('result', 'req-1');
@@ -126,7 +126,7 @@ describe('callerScreenReady（知らせを打つ前に呼び出し元の画面�
   const ready = (capture: (name: string) => Promise<string | null>, panes = true) =>
     callerScreenReady({ db, deviceId: ME, now: () => NOW, panes: () => (panes ? { captureStyled: capture } : null) });
 
-  it('札が無く入力欄が空なら true、打ちかけか札があれば false', async () => {
+  it('確認が無く入力欄が空なら true、打ちかけか確認があれば false', async () => {
     const names: string[] = [];
     expect(await ready(async (n) => { names.push(n); return EMPTY; })(caller)).toBe(true);
     expect(names).toEqual(['hangar-run-1']);

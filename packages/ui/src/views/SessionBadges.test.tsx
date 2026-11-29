@@ -15,8 +15,8 @@ const stripCss = readFileSync(['packages/ui/src/styles/strip.css', 'src/styles/s
 const NOW = Date.UTC(2026, 9, 9, 3, 0, 0);
 const session = (p: object) => p as Parameters<typeof presentSessionBadges>[0];
 
-describe('SessionBadges（見出しの名前の横の札）', () => {
-  it('ロックの札は、ロックの文と種類を出し、最終確認を title と読み上げに入れる', () => {
+describe('SessionBadges（見出しの名前の横のバッジ）', () => {
+  it('ロックのバッジは、ロックの文と種類を出し、最終確認を title と読み上げに入れる', () => {
     const badges = presentSessionBadges(session({ lock: { deviceId: 'd2', deviceName: 'office-pc', runId: 'r', heartbeatAt: NOW - 5 * 60_000, stale: false }, remoteOnly: false }), NOW, ja);
     render(<SessionBadges badges={badges} />);
     const chip = screen.getByText('office-pc で実行中');
@@ -25,7 +25,7 @@ describe('SessionBadges（見出しの名前の横の札）', () => {
     expect(chip).toHaveTextContent('office-pc で実行中、最終確認 5 分前');
   });
 
-  it('応答が途絶えたロックは stale、トランスクリプトが他の PC にあるときは remote の札で、両方あれば 2 つ並ぶ', () => {
+  it('応答が途絶えたロックは stale、トランスクリプトが他の PC にあるときは remote のバッジで、両方あれば 2 つ並ぶ', () => {
     const badges = presentSessionBadges(session({ lock: { deviceId: 'd2', deviceName: 'office-pc', runId: 'r', heartbeatAt: NOW - 60 * 60_000, stale: true }, remoteOnly: true }), NOW, ja);
     const { container } = render(<SessionBadges badges={badges} />);
     expect([...container.querySelectorAll('.session-badge')].map((b) => [b.getAttribute('data-kind'), b.firstChild?.textContent])).toEqual([['stale', 'office-pc から応答がありません'], ['remote', 'トランスクリプトは他の PC にあります']]);
@@ -49,7 +49,7 @@ describe('SessionBadges（見出しの名前の横の札）', () => {
     expect(presentSessionBadges(session({ lock: null, remoteOnly: false }), NOW, ja)).toEqual([]);
   });
 
-  it('札が無ければ何も描かない', () => {
+  it('バッジが無ければ何も描かない', () => {
     const { container } = render(<SessionBadges badges={[]} />);
     expect(container).toBeEmptyDOMElement();
   });

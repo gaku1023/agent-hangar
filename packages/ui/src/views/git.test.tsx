@@ -34,7 +34,7 @@ describe('GitChip', () => {
     expect(screen.getByText('fix-login')).toBeInTheDocument();
     expect(screen.getByText('共有 2')).toHaveAttribute('title', '同じ作業ツリーで実行中のセッションがほかに 1 件あります');
   });
-  it('worktree は小札を添える', () => {
+  it('worktree はラベルを添える', () => {
     mount(<GitChip id="c2" chip={chip({ worktree: true, name: 'pay', shared: null, sharedTitle: null })} />);
     expect(screen.getByText('worktree')).toBeInTheDocument();
   });
@@ -92,9 +92,9 @@ describe('DiffDialog', () => {
   });
 });
 
-describe('一覧の行の git の札', () => {
+describe('一覧の行の git のラベル', () => {
   const row = (id: string, git: GitChipProps | null): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 分前', whenAbs: '', filesChanged: 0, prUrl: null, hasTranscript: true, cost: '', runId: null, transcript: 'present', state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, git });
-  it('2 段目の右端に札を出し、見えている行の git を裏の道で頼む。外れたら取り下げる', () => {
+  it('2 段目の右端にラベルを出し、見えている行の git を裏の道で頼む。外れたら取り下げる', () => {
     const background = vi.fn<(a: UiAction) => void>();
     const onAction = vi.fn<(a: UiAction) => void>();
     const view = render(<LanguageRoot language="ja"><ActionRoot onAction={onAction} background={background}><SessionRows id="home-list" rows={[row('a', chip({ shared: null, sharedTitle: null })), row('b', null)]} height={400} variant="search" /></ActionRoot></LanguageRoot>);

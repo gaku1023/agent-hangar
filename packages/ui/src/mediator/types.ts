@@ -25,9 +25,9 @@ export type RuntimeEvent =
   | { type: 'launch.done'; sessionId: string; runId: string } | { type: 'launch.failed'; message: string; /** 起動が、リンクの場所のファイルの衝突だけで断られた（修復のダイアログを開ける）。 */ linkConflict?: LinkConflictRef }
   // 準備が問い（ask）で止まった、または利用者がやめた（cancel）。どちらも失敗ではない。message はサーバの文で、閉じた後に問いで止まったときだけ知らせる。
   | { type: 'launch.halted'; why: 'ask' | 'cancel'; message: string }
-  // 選んだ PC への起動の頼みが置けた（起きたかどうかは、後からサーバが札で知らせる）。device は頼んだ PC の名前。
+  // 選んだ PC への起動の頼みが置けた（起きたかどうかは、後からサーバが通知カードで知らせる）。device は頼んだ PC の名前。
   | { type: 'peerLaunch.sent'; device: string }
-  // 起動した後にコンテキストが足りなかった札の「再ロードして再開」の結果。
+  // 起動した後にコンテキストが足りなかった通知カードの「再ロードして再開」の結果。
   | { type: 'contextShort.done'; sessionId: string } | { type: 'contextShort.failed'; sessionId: string; message: string }
   | { type: 'promote.done'; projectId: string; moved: boolean; reason: string | null }
   | { type: 'promote.failed'; message: string }
@@ -146,7 +146,7 @@ export type Effect =
   | { kind: 'cloudMember'; command: CloudMemberCommand }
   // ほかの PC の会話の見張りと操作。Runtime が runtime/peerChat.ts に渡し、結果は Store の peerChat に置く。
   | { kind: 'peerChat'; command: PeerChatCommand }
-  // この PC の会話の札への答えと、答えの記録の片付け。Runtime が runtime/localAsk.ts に渡し、結果は Store の localAsks に置く。
+  // この PC の会話の確認への答えと、答えの記録の片付け。Runtime が runtime/localAsk.ts に渡し、結果は Store の localAsks に置く。
   | { kind: 'localAsk'; command: LocalAskCommand }
   // 統括の柱の読み込みと送信。Runtime が runtime/orchestrator.ts に渡し、結果は Store の orchestrator に置く。
   | { kind: 'orchestrator'; command: OrchestratorCommand }
@@ -242,7 +242,7 @@ export type ConfirmRequest =
 export type Overlay =
   | { kind: 'none' } | { kind: 'resolveProject'; projectId: string } | { kind: 'palette' }
   | { kind: 'shortcuts' }
-  // worktree は、worktree の札をオンにして開くこと（同じファイルの編集の警告から開いたとき）。名前はダイアログが付ける。
+  // worktree は、worktree のチップをオンにして開くこと（同じファイルの編集の警告から開いたとき）。名前はダイアログが付ける。
   // dir は、はじめに選んでおくフォルダ（作成のダイアログから、登録済みのプロジェクトの下のフォルダで始めるとき。0.6.1）。
   // seed は、欄とアカウントを埋めて開いたときの種（「エージェントで調査…」）。この開き方では下書きを読まず、書かず、消さない。
   | { kind: 'newSession'; projectId: string | null; scratch: boolean; worktree?: boolean; dir?: string; agent?: 'opencode'; pickModel?: true; seed?: NewSessionSeed }
@@ -282,7 +282,7 @@ export type MuxCheck = 'idle' | 'checking' | 'missing';
 export type NewSessionDraft = { name: string; prompt: string; attachments: { path: string; name: string; size: number | null }[] };
 /** 新しいセッションの詳細の前回値。起動したときの値のうち、既定でないものだけを持つ。 */
 /**
- * 新しいセッションの、プロジェクトごとの前回値。model、effort、permissionMode、addDirs は Claude Code の札の値である。
+ * 新しいセッションの、プロジェクトごとの前回値。model、effort、permissionMode、addDirs は Claude Code のチップの値である。
  * agent は前回 Claude Code 以外で起こしたときだけその種類を持ち、無ければ Claude Code である。opencodeModel は opencode のモデル（`provider/model`）で、無ければデフォルト。
  */
 export type LaunchPrefs = Pick<LaunchParams, 'model' | 'effort' | 'permissionMode' | 'worktree' | 'addDirs'> & { agent?: NonDefaultAgentKind; opencodeModel?: string; codexModel?: string; codexEffort?: string };
@@ -299,10 +299,10 @@ export type LaunchState = { kind: 'idle' } | { kind: 'submitting'; createdProjec
  * 起動前の準備の見張り（起動の要求に添えた prepKey）。model は起動のモデル（provider/model）で、問いの答えの provider を取る。
  * name は利用者が付けた名前で、閉じた後に済んだときの知らせに使う（会話の名前が Store に届く前のため）。
  */
-export type LaunchPrepMark = { key: string; model: string | null; name: string | null; /** 再開の準備（進みは右下の札に出す）。 */ resume?: true };
-/** 起動した後にコンテキストが足りなかった会話の札。fix は整え直しの最中の鍵、done は済んだこと。 */
+export type LaunchPrepMark = { key: string; model: string | null; name: string | null; /** 再開の準備（進みは右下の通知カードに出す）。 */ resume?: true };
+/** 起動した後にコンテキストが足りなかった会話の通知カード。fix は整え直しの最中の鍵、done は済んだこと。 */
 export type ContextShort = { sessionId: string; fix: { key: string } | null; done: boolean };
-/** 起動した後にモデルが見つからなかった会話の札。model は文から取れたモデルの名前（provider を含まない）で、取れなければ null。 */
+/** 起動した後にモデルが見つからなかった会話の通知カード。model は文から取れたモデルの名前（provider を含まない）で、取れなければ null。 */
 export type ModelMissing = { sessionId: string; model: string | null };
 /** 目次から左のターミナルを跳ばした結果。pending の間は注記を出さない。 */
 export type TurnJumpStatus = 'pending' | 'found' | 'notFound' | 'mode' | 'failed';
@@ -329,7 +329,7 @@ export type SessionViewState = {
 /** action の title は、ボタンに添える説明（「エージェントで調査…」）。 */
 /**
  * 右下の知らせ 1 枚。openPrompt があるのは、エージェントが open_in_hangar で会話を見てほしいと求めた知らせ（session.openPrompt）で、
- * 開く先の会話と求めた会話を持ち、描き方は presenters/toasts.ts の OpenPromptCardProps が決める（message は札を描けないときの代わりの文）。
+ * 開く先の会話と求めた会話を持ち、描き方は presenters/toasts.ts の OpenPromptCardProps が決める（message は通知カードを描けないときの代わりの文）。
  */
 export type Toast = { id: string; level: 'info' | 'error'; message: string; holdMs?: number; /** ほかの PC への答えが届かなかった知らせの会話。あとで答えが通ったら外す。 */ peerAnswer?: string; action?: { label: string; send: UiAction; title?: string }; openPrompt?: { sessionId: string; deviceId: string; fromSessionId: string | null } };
 /**
@@ -379,9 +379,9 @@ export type State = {
   launch: LaunchState;
   /** 送った起動の準備の鍵（opencode のときだけ）。ダイアログが進みと問いを、閉じた後の知らせが成否の出し方を、これで決める。 */
   launchPrep: LaunchPrepMark | null;
-  /** 起動した後にコンテキストが足りなかった会話の右下の札（opencode.contextShort）。同じ会話は 1 枚で、古いものが先。 */
+  /** 起動した後にコンテキストが足りなかった会話の右下の通知カード（opencode.contextShort）。同じ会話は 1 枚で、古いものが先。 */
   contextShorts: ContextShort[];
-  /** 起動した後にモデルが見つからなかった会話の右下の札（opencode.modelMissing）。同じ会話は 1 枚で、古いものが先。 */
+  /** 起動した後にモデルが見つからなかった会話の右下の通知カード（opencode.modelMissing）。同じ会話は 1 枚で、古いものが先。 */
   modelMissings: ModelMissing[];
   /**
    * できごとで起こした会話の印（session.woken）。
@@ -429,8 +429,8 @@ export type State = {
    */
   waitingToasts: string[];
   /**
-   * 同期で他の PC から降りてきたプロジェクトで、まだ札を下げていないもの（降りた順）。
-   * 右下に「他の PC のプロジェクト N 件が届きました」の札を 1 枚だけ出す（設計書 2.11.5）。N は、いまも他の PC から届いたままのものを数える。
+   * 同期で他の PC から降りてきたプロジェクトで、まだ通知カードを下げていないもの（降りた順）。
+   * 右下に「他の PC のプロジェクト N 件が届きました」の通知カードを 1 枚だけ出す（設計書 2.11.5）。N は、いまも他の PC から届いたままのものを数える。
    * 「プロジェクトで見る」か「あとで決める」で空にする。帯の件数には入らない。
    */
   arrivedProjects: string[];
@@ -477,13 +477,13 @@ export type State = {
    * 一覧の行は事実から Presenter が組み、ここは既読の鍵だけを持つ（mediator/notices.ts）。
    */
   noticesRead: string[];
-  /** 空きが足りずに本文の取得を止めた札を、いまの止まりで出し終えたか（mediator/diskShort.ts）。解けたら false に戻す。 */
+  /** 空きが足りずに本文の取得を止めた通知カードを、いまの止まりで出し終えたか（mediator/diskShort.ts）。解けたら false に戻す。 */
   diskShortToasted: boolean;
   /**
-   * 未検証の opencode の版の札（C7）を閉じた版。同じ版では二度出さない。端末ごとに localStorage に残し、起動時に読み戻す（mediator/opencodeVersion.ts）。
+   * 未検証の opencode の版の通知カード（C7）を閉じた版。同じ版では二度出さない。端末ごとに localStorage に残し、起動時に読み戻す（mediator/opencodeVersion.ts）。
    */
   opencodeVersionSeen: string | null;
-  /** 未検証の Codex の版の札を閉じた版（mediator/codexVersion.ts）。扱いは opencodeVersionSeen と同じ。 */
+  /** 未検証の Codex の版の通知カードを閉じた版（mediator/codexVersion.ts）。扱いは opencodeVersionSeen と同じ。 */
   codexVersionSeen: string | null;
   /** 新しいセッションのダイアログの書きかけ。閉じても残し、次に開いたときに戻す。端末ごとに localStorage に残す。 */
   newSessionDraft: NewSessionDraft | null;

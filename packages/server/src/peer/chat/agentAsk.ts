@@ -17,13 +17,13 @@ import type { AnswerResult } from './answer.ts';
 import type { PeerPendingAsk } from './tail.ts';
 
 /**
- * Codex と opencode の札の、host 側の面（docs/design.md「別の PC の会話と話す」）。
- * 札の読み書きは provider ごとの口（AgentAskPort）に任せ、ここは次の 3 つをする。
- * - 口の今の要求（AgentPendingAsk）と、貯めた答えから、見せる札（PeerPendingAsk の prebuilt）を作る。
+ * Codex と opencode の確認の、host 側の面（docs/design.md「別の PC の会話と話す」）。
+ * 確認の読み書きは provider ごとの口（AgentAskPort）に任せ、ここは次の 3 つをする。
+ * - 口の今の要求（AgentPendingAsk）と、貯めた答えから、見せる確認（PeerPendingAsk の prebuilt）を作る。
  * - 問いが複数ある質問を 1 問ずつ受けて貯め、最後の問いで口へ 1 回だけ送る。
  * - 口が 'unreachable' のとき、画面の道（screenAnswer）へ落とす。
  *
- * 貯めた答えはメモリだけで、会話ごとに 1 つ。口の要求が無くなるか別の札（stableId が違う）に替わったら捨てる。
+ * 貯めた答えはメモリだけで、会話ごとに 1 つ。口の要求が無くなるか別の確認（stableId が違う）に替わったら捨てる。
  * 同じ会話の答えは、呼び手（host.ts）が 1 つずつ流す。
  */
 
@@ -32,13 +32,13 @@ export type AgentProvider = 'codex' | 'opencode';
 /**
  * 画面の道で答える口（peer/chat/codexDialog.ts と opencodeDialog.ts が提供し、boot が差す）。
  * ask と reply は API の道と同じもの。sessionId は hangar の会話の ID（画面は run から引く）。
- * 画面の札が ask と照合できない、打ってはならない答えのときは 'mismatch'（何も打たない）。
+ * 画面の確認が ask と照合できない、打ってはならない答えのときは 'mismatch'（何も打たない）。
  * 画面の道で答えるのは、許可と、選択肢を 1 つ選ぶだけの質問 1 つに限る（それ以外は呼ばない）。
  */
 export type AgentScreenAnswer = (provider: AgentProvider, sessionId: string, ask: AgentPendingAsk, reply: AgentAskReply) => Promise<'ok' | 'mismatch'>;
 
 export type AgentAskDeps = {
-  /** hangar の会話の ID で引ける札の口（provider の会話の ID への引き換えは呼び手が済ませる）。無い provider は札を出さない。 */
+  /** hangar の会話の ID で引ける確認の口（provider の会話の ID への引き換えは呼び手が済ませる）。無い provider は確認を出さない。 */
   ports: Partial<Record<AgentProvider, AgentAskPort>>;
   screenAnswer?: AgentScreenAnswer;
 };
@@ -48,7 +48,7 @@ type Stored = { stableId: string; answers: AgentStoredAnswers; /** 空の答え�
 const mismatch: AnswerResult = { ok: false, reason: 'ask-mismatch' };
 const settled: AnswerResult = { ok: false, reason: 'already-answered' };
 
-/** 画面の道で答えられる札か。許可と、選択肢を 1 つ選ぶだけの質問 1 つ。 */
+/** 画面の道で答えられる確認か。許可と、選択肢を 1 つ選ぶだけの質問 1 つ。 */
 export function screenAnswerable(ask: AgentPendingAsk): boolean {
   if (ask.kind === 'permission') return true;
   const only = ask.questions.length === 1 ? ask.questions[0]! : null;
@@ -74,7 +74,7 @@ export class AgentAsks {
     return (provider === 'codex' || provider === 'opencode') && this.deps.ports[provider] !== undefined;
   }
 
-  /** 口の今の要求と貯めた答え。要求が無いか別の札に替わっていれば、貯めた答えを捨てる。 */
+  /** 口の今の要求と貯めた答え。要求が無いか別の確認に替わっていれば、貯めた答えを捨てる。 */
   current(sessionId: string, provider: AgentProvider): { ask: AgentPendingAsk; st: Stored } | null {
     const ask = this.deps.ports[provider]?.current(sessionId) ?? null;
     const st = this.stored.get(sessionId);
@@ -86,7 +86,7 @@ export class AgentAsks {
     return { ask, st: fresh };
   }
 
-  /** tail が見せる札。無ければ null。 */
+  /** tail が見せる確認。無ければ null。 */
   pending(sessionId: string, provider: AgentProvider): PeerPendingAsk | null {
     const cur = this.current(sessionId, provider);
     if (!cur) return null;
@@ -103,13 +103,13 @@ export class AgentAsks {
       text: ask.kind === 'question' ? q?.text ?? '' : ask.description || ask.input || ask.tool || '',
     };
     if (ask.tool !== undefined) out.tool = ask.tool;
-    // 口の API で答えられない札は、画面の道で答えられるときだけ答えられる札にする。
+    // 口の API で答えられない確認は、画面の道で答えられるときだけ答えられる確認にする。
     if (prebuilt.answerable === false || (ask.api === null && !(this.deps.screenAnswer && screenAnswerable(ask)))) out.answerable = false;
     return out;
   }
 
   /**
-   * 札 current（今 tail が見せているもの）への答え。
+   * 確認 current（今 tail が見せているもの）への答え。
    * キーは current.options のキー。口の元のキーへは、並びの番号で引き直す（見せるとき、長さと重なりを直したため）。
    */
   async answer(sessionId: string, provider: AgentProvider, current: PeerChatAsk, keys: string[], text: string | undefined): Promise<AnswerResult> {
@@ -169,7 +169,7 @@ export class AgentAsks {
 
   /**
    * 口へ答えを 1 回送る。
-   * 'unreachable'（または api が無い札）は画面の道へ。移る直前に要求をもう一度見て、消えていれば already-answered にする（API の resolved が遅れて来たとき、二重に答えない）。
+   * 'unreachable'（または api が無い確認）は画面の道へ。移る直前に要求をもう一度見て、消えていれば already-answered にする（API の resolved が遅れて来たとき、二重に答えない）。
    */
   private async send(sessionId: string, provider: AgentProvider, port: AgentAskPort, ask: AgentPendingAsk, reply: AgentAskReply, screenOk = true): Promise<'ok' | AnswerResult> {
     let r: 'ok' | 'gone' | 'unreachable' = 'unreachable';

@@ -56,8 +56,8 @@ import { versionAtLeast } from '../version.ts';
  *
  * 項目は uuid で畳む。
  * 同じ uuid は捨てる。
- * 許可と質問の札は、トランスクリプトが伸びるたびに uuid が変わるので、askId で畳む。
- * 札の答えが変わったときだけ、最初の uuid で流し直す（画面は同じ uuid を重ね書きする）。
+ * 許可と質問は、トランスクリプトが伸びるたびに uuid が変わるので、askId で畳む。
+ * 確認の答えが変わったときだけ、最初の uuid で流し直す（画面は同じ uuid を重ね書きする）。
  * 元の PC が truncated を返したら、貯めた項目を捨て、画面にも replace で差し替えさせる。
  */
 
@@ -195,7 +195,7 @@ type Viewer = { id: string; socket: number | null; cancelLease: (() => void) | n
 const viewerKey = (socket: number | null, id: string): string => (socket === null ? `h:${id}` : `s${socket}:${id}`);
 
 const sigOf = (v: unknown): string => JSON.stringify(v);
-/** 札の変化の印。答えと、答えられるかの印（answerable）のどちらが変わっても項目を差し替える。 */
+/** 確認の変化の印。答えと、答えられるかの印（answerable）のどちらが変わっても項目を差し替える。 */
 const askSig = (a: NonNullable<PeerChatItem['ask']>): string => sigOf([a.answered ?? null, a.answerable ?? true]);
 const askBase = peerAskBase;
 const statusOf = (e: unknown): number | null => {
@@ -215,7 +215,7 @@ class Watch {
    * uuid で重ね書きし、入った順を保つ。
    */
   readonly items = new Map<string, PeerChatItem>();
-  /** 札の askId から、最初に載せた uuid と、答えの有無の印。 */
+  /** 確認の askId から、最初に載せた uuid と、答えの有無の印。 */
   readonly asks = new Map<string, { uuid: string; sig: string; answered: boolean }>();
   cursor: string | null;
   /** 貯めた項目の起点（この uuid の後ろから貯めている。null は頭から）。起点を前へ広げたら（rewind）、その値になる。 */
@@ -234,7 +234,7 @@ class Watch {
   rewound = false;
   /** 元の PC の起動ごとの印（state.hostId）。替われば再起動である。 */
   private hostId: string | null = null;
-  /** 元の PC が最後に送った現在の札の材料。送ってこなければ（古い相手、止まった会話）null。 */
+  /** 元の PC が最後に送った現在のカードの材料。送ってこなければ（古い相手、止まった会話）null。 */
   card: PeerChatCard | null = null;
   private cardSig = '';
   /** この PC が預けて、まだ預かりにあると知っている（または send の答えで知った）文の queueId。再起動で消えた文を見つけるために持つ。 */
@@ -295,8 +295,8 @@ class Watch {
   }
 
   /**
-   * 初めて見る札を、貯めた項目に入れる。
-   * 札が呼んだ位置（直前の項目の直後）が末尾でなければ、そこへ差し込む。
+   * 初めて見る確認を、貯めた項目に入れる。
+   * 確認が呼んだ位置（直前の項目の直後）が末尾でなければ、そこへ差し込む。
    * 答えの記録は、見る側が transcript の続きを受け取ったあとに来ることがあり、末尾に足すとあとの返答より下に並ぶ。
    */
   private putAsk(it: PeerChatItem): void {
@@ -328,7 +328,7 @@ class Watch {
       if (it.ask) {
         const sig = askSig(it.ask);
         let known = this.asks.get(it.ask.askId);
-        // 位置がずれて言い換わった札は、答えの無い前の札を外す（同じ問いを 2 枚並べない）。外したことは全体の差し替えで伝える。
+        // 位置がずれて言い換わった確認は、答えの無い前の確認を外す（同じ問いを 2 つ並べない）。外したことは全体の差し替えで伝える。
         const prev = !known && !replaced && it.ask.replaces !== undefined ? this.asks.get(it.ask.replaces) : undefined;
         if (prev && !prev.answered && !s.items.some((x) => x.ask?.askId === it.ask!.replaces)) {
           this.items.delete(prev.uuid);
@@ -336,11 +336,11 @@ class Watch {
           dropped = true;
         }
         if (!known && !replaced) {
-          // 元の PC が札の askId を言い換えたとき（拠り所が決まった）は、同じ位置・同じ種類で答えの無い前の札を、この札で置き換える。
+          // 元の PC が確認の askId を言い換えたとき（拠り所が決まった）は、同じ位置・同じ種類で答えの無い前の確認を、この確認で置き換える。
           const base = askBase(it.uuid);
           for (const [oldId, k] of this.asks) {
             if (k.answered || askBase(k.uuid) !== base || this.items.get(k.uuid)?.kind !== it.kind) continue;
-            // 置き換え元の札が同じ状態にも載っている（答えの記録が後に来る）ときは、別の札として扱う。奪い合いで新しい札が消えるのを避ける。
+            // 置き換え元の確認が同じ状態にも載っている（答えの記録が後に来る）ときは、別の確認として扱う。奪い合いで新しい確認が消えるのを避ける。
             if (s.items.some((x) => x.ask?.askId === oldId)) continue;
             this.asks.delete(oldId);
             known = { uuid: k.uuid, sig: '', answered: false };
@@ -380,7 +380,7 @@ class Watch {
         if (drop-- <= 0) break;
         const dropped = this.items.get(k);
         this.items.delete(k);
-        // 札の覚えも一緒に捨てる（残すと、あとで同じ札が来たときに、無い項目の重ね書きになる）。
+        // 確認の覚えも一緒に捨てる（残すと、あとで同じ確認が来たときに、無い項目の重ね書きになる）。
         if (dropped?.ask && this.asks.get(dropped.ask.askId)?.uuid === k) this.asks.delete(dropped.ask.askId);
       }
       this.replace = true;
@@ -390,7 +390,7 @@ class Watch {
     if (s.status !== this.status) { this.status = s.status; changed = true; }
     if (s.turnCount !== undefined && s.turnCount !== this.turnCount) { this.turnCount = s.turnCount; changed = true; }
     if (s.account !== undefined && s.account !== this.account) { this.account = s.account; changed = true; }
-    // 札の材料は全体の値で、変われば（サブエージェントの出入り、裏だけへの移り、新しい手）項目が無くても流す。
+    // カードの材料は全体の値で、変われば（サブエージェントの出入り、裏だけへの移り、新しい手）項目が無くても流す。
     const cardSig = s.card ? JSON.stringify(s.card) : '';
     if (cardSig !== this.cardSig) { this.cardSig = cardSig; this.card = s.card ?? null; changed = true; }
     if (sigOf(s.queued) !== sigOf(this.queued)) { this.queued = s.queued; changed = true; }

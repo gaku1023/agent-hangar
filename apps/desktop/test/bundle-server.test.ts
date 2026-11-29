@@ -736,8 +736,8 @@ describe('bundleServer の target 別の同梱物', () => {
     expect(fs.readdirSync(out)).toEqual(['keep.txt']);
   });
 
-  // 起動の失敗の札は、殻が版を渡さなかったときに同じ値を書く。
-  it('起動の失敗の札（boot-fail.js）が既定に使う値は、規則の値（nodeRule.ts）と同じ', async () => {
+  // 起動の失敗のカードは、殻が版を渡さなかったときに同じ値を書く。
+  it('起動の失敗のカード（boot-fail.js）が既定に使う値は、規則の値（nodeRule.ts）と同じ', async () => {
     const bootFail = (await import(pathToFileURL(path.join(repoRoot, 'apps/desktop/loading/boot-fail.js')).href)) as { DEFAULT_NODE_MIN: string; DEFAULT_NODE_API: number };
     expect(bootFail.DEFAULT_NODE_MIN).toBe(NODE_MIN_LABEL);
     expect(bootFail.DEFAULT_NODE_API).toBe(NODE_API_MIN);
@@ -994,7 +994,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     expect(r.stderr).not.toContain('見つかりません');
   });
 
-  // 英語の OS で入れたばかりの状態（設定が無い）。殻の札、サーバ、UI と同じく、OS の表示言語で英語になる。
+  // 英語の OS で入れたばかりの状態（設定が無い）。殻のカード、サーバ、UI と同じく、OS の表示言語で英語になる。
   it('設定が無ければ OS の表示言語で述べ、設定は書かない（書くのは殻かサーバ）', async () => {
     const dist = await fakeLaunchDist(unreachable);
     const home = emptyDirFor('hangar home-');
@@ -1211,7 +1211,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
       expect(WINGET_NODE_LTS).toBe('winget install -e --id OpenJS.NodeJS.LTS');
     });
     // 探す場所は殻と docs/install.md に合わせる（fnm、Volta、scoop、PATH）。殻の文（node.rs の詳細）と同じ中身である。
-    it('nvm-windows の行は、fnm、Volta、scoop と PATH も探すと言い、殻の札と同じ文にする', () => {
+    it('nvm-windows の行は、fnm、Volta、scoop と PATH も探すと言い、殻のカードと同じ文にする', () => {
       const me = { path: 'node', result: 'failed' as const };
       expect(describeNotFound(want, me, [], 's.json').split('\n')).toContain('nvm-windows を使う場合は、nvm install 22 でインストールしたバージョンも検出します（fnm、Volta、scoop でインストールしたバージョンと、PATH にあるバージョンも検索します）。');
       expect(describeNotFound(want, me, [], 's.json', 'en').split('\n')).toContain('With nvm-windows, a version installed with nvm install 22 is found too (Hangar also looks in fnm, Volta, scoop, and PATH).');
@@ -1237,10 +1237,10 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     });
   });
 
-  // 見つからないときの文の言語は、殻の札と同じ決め方にする（bootfail.rs の choose_language）。
+  // 見つからないときの文の言語は、殻のカードと同じ決め方にする（bootfail.rs の choose_language）。
   // 設定の language が ja か en ならそれ、無ければ OS の言語（日本語なら ja、ほかは en）、それも分からなければ日本語。
   describe('cliLanguage', () => {
-    // 決め方はサーバの設定の読み込みと殻の札と同じ（packages/server/src/i18n/osLanguage.ts の decideLanguage）。
+    // 決め方はサーバの設定の読み込みと殻のカードと同じ（packages/server/src/i18n/osLanguage.ts の decideLanguage）。
     it('設定の language、設定はあるが言語が無ければ日本語、設定が無いか読めなければ OS の表示言語（読めなければ英語）', () => {
       expect(cliLanguage('{"language":"en"}', () => 'ja')).toBe('en');
       expect(cliLanguage('{"language":"ja"}', () => 'en')).toBe('ja');

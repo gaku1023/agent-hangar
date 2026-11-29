@@ -5,10 +5,10 @@ import type { Input, State, Step } from './types.ts';
 /**
  * arrived 領域：他の PC から届いたプロジェクトの知らせ（設計書 2.11.5）。
  * 同期で、この PC に場所を持ったことが無いプロジェクトが降りてきたら、Runtime が projects.arrived で届ける。
- * ここは降りた id を覚え、右下の札（presenters/toasts.ts）を 1 枚だけ出させる。ダイアログは開かない。
+ * ここは降りた id を覚え、右下の通知カード（presenters/toasts.ts）を 1 枚だけ出させる。ダイアログは開かない。
  * 起動の読み込みで入るものは、Runtime が届けない。
- * 「プロジェクトで見る」はプロジェクトの画面へ移って札を下げ、「あとで決める」は札だけを下げる。
- * 入力のあるダイアログが開いていて画面を移せないときは、札を残す（押しても何も起きないのに札が消えるのを避ける）。
+ * 「プロジェクトで見る」はプロジェクトの画面へ移って通知カードを下げ、「あとで決める」は通知カードだけを下げる。
+ * 入力のあるダイアログが開いていて画面を移せないときは、通知カードを残す（押しても何も起きないのに通知カードが消えるのを避ける）。
  */
 export function arrivedStep(state: State, store: Store, input: Input): Step | null {
   if (input.kind === 'runtime' && input.event.type === 'projects.arrived') {

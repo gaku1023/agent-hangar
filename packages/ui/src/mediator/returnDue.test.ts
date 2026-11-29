@@ -47,7 +47,7 @@ describe('nextReturnAt', () => {
 describe('returnStep', () => {
   const K1 = 'timer|2026-10-05 13:30';
   const K2 = 'night|2026-10-05 21:50';
-  // 右下の札は入力待ちだけになった（PR 29）。戻る時刻は OS の通知と、ベルの一覧の行（presenters/notices.ts）で知らせる。
+  // 右下の通知カードは入力待ちだけになった（PR 29）。戻る時刻は OS の通知と、ベルの一覧の行（presenters/notices.ts）で知らせる。
   it('新しく過ぎたものに通知の効果を出し、知らせた鍵を覚える。画面の状態は増やさない', () => {
     const r = returnStep(initialState(), due([K1]))!;
     expect(r.state.returnSeen).toEqual([K1]);
@@ -74,7 +74,7 @@ describe('returnStep', () => {
     const r = returnStep(open, due([K1]))!;
     expect(r.effects[0]).toEqual({ kind: 'notify.return', sessionId: 'timer' });
   });
-  it('ほかの入力は扱わない（札を下げる意図は無くなった）', () => {
+  it('ほかの入力は扱わない（通知カードを下げる意図は無くなった）', () => {
     expect(returnStep(initialState(), { kind: 'runtime', event: { type: 'window.focus' } })).toBeNull();
     expect(returnStep(initialState(), { kind: 'action', action: { type: 'nav.go', to: { name: 'home' } } })).toBeNull();
   });

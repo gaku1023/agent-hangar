@@ -12,26 +12,26 @@ const MODES: { mode: Mode; key: 'schedules.event.held.latest' | 'schedules.event
   { mode: 'skip', key: 'schedules.event.held.skip' },
 ];
 
-/** ToastStack が札ごとに渡す、出入りの動きの印（ref と、出る間の aria-hidden と inert）。 */
+/** ToastStack が通知カードごとに渡す、出入りの動きの印（ref と、出る間の aria-hidden と inert）。 */
 export type CardAttrs = { ref: Ref<HTMLDivElement>; 'aria-hidden'?: boolean; inert?: boolean };
 
 /**
  * 送ってから、押せる状態に戻すまでの時間。
- * 送れて札が消えるなら、戻す前に札ごと消える。
+ * 送れて通知カードが消えるなら、戻す前に通知カードごと消える。
  */
 const SENT_MS = 2000;
 
 /**
- * 閉じている間に溜まったイベントの札（#563 の C4 と C6）。
+ * 閉じている間に溜まったイベントの通知カード（#563 の C4 と C6）。
  * 右下に積み、モーダルにはしない（起動も画面も遮らない）。
  * 畳んだ形は「すべて実行」と「選ぶ」の 2 つだけで、すべて実行は結び付けごとに最新の 1 件を流す。
  * 「選ぶ」で結び付けごとに畳んだ群が開き、最新のみ、すべて、実行しないを選んで送る（既定は最新のみ）。
- * 流したあとは山が空になって札が消える。
- * 送れなかったときはエラーのトーストが出て札は残る。
- * 選びはこの札の中だけで持つ。
+ * 流したあとは山が空になって通知カードが消える。
+ * 送れなかったときはエラーのトーストが出て通知カードは残る。
+ * 選びはこの通知カードの中だけで持つ。
  * 山が読み直されても、すでに選んだ結び付けの選びは残す。
  * 送っている間は流す押しを無効にし、二重に送らない。
- * 送れずに札が残ったときのために、短い時間のあとで押せるように戻す。
+ * 送れずに通知カードが残ったときのために、短い時間のあとで押せるように戻す。
  */
 export function HeldEventsCard(props: { card: HeldEventsCardProps; attrs: CardAttrs }) {
   const emit = useEmit();

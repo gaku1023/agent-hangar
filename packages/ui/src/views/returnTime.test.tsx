@@ -20,7 +20,7 @@ describe('行の戻る時刻', () => {
       sr('c', { state: 'paused', returnOn: '2026-10-06', returnTime: '13:30', overdueDays: null, returnDue: false }),
       sr('d', { state: 'paused', returnOn: '2026-10-05', returnTime: null, overdueDays: 0, returnDue: true }),
     ]} height={400} variant="project" /></ActionRoot>);
-    // 当日でも時刻の前は、先の日と同じ文字だけの札にする。
+    // 当日でも時刻の前は、先の日と同じ文字だけのラベルにする。
     expect(screen.getByText('今日 21:50')).not.toHaveAttribute('data-due');
     // 時刻を過ぎたら、過ぎた長さを言う。時刻はポインタを乗せると読める。
     expect(screen.getByText('30 分過ぎ')).toHaveAttribute('data-due', 'true');
@@ -29,7 +29,7 @@ describe('行の戻る時刻', () => {
     // 列が狭いので曜日は省き、ポインタを乗せると言い切る。
     expect(screen.getByText('10/6 13:30')).toHaveAttribute('title', 'リマインダーの時刻 10/6（火）13:30 · 最終アクティビティ 3 分前');
     expect(screen.getByText('今日')).toHaveAttribute('data-due', 'true');
-    // 時刻つきの札は、ポインタを乗せると戻る時点を言い切る。
+    // 時刻つきのラベルは、ポインタを乗せると戻る時点を言い切る。
     expect(screen.getByText('今日 21:50')).toHaveAttribute('title', 'リマインダーの時刻 今日 21:50 · 最終アクティビティ 3 分前');
     expect(screen.getByText('今日')).toHaveAttribute('title', 'リマインダーの日付 · 最終アクティビティ 3 分前');
   });
@@ -75,7 +75,7 @@ describe('PauseDialog の時刻', () => {
     fireEvent.click(submit());
     expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', returnTime: '13:30' });
   });
-  it('時刻の欄で打った数字は札を切り替えない', () => {
+  it('時刻の欄で打った数字はラベルを切り替えない', () => {
     mount(props());
     fireEvent.keyDown(time(), { key: '4' });
     expect(screen.getByRole('radio', { name: /^明日/ })).toHaveAttribute('aria-checked', 'true');

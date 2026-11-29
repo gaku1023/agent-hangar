@@ -30,7 +30,7 @@ function useLast<T>(value: T | null): T | null {
   return value ?? last.current;
 }
 
-/** 今の段の 1 行（スピナー、文、経過時間 m:ss）。ダイアログの箱と右下の札が同じ形で使う。 */
+/** 今の段の 1 行（スピナー、文、経過時間 m:ss）。ダイアログの箱と右下の通知カードが同じ形で使う。 */
 export function PrepLine(props: { text: string; startedAt: number | null; active: boolean }) {
   const now = useNow(1000, { active: props.active && props.startedAt !== null });
   return (
@@ -77,7 +77,7 @@ export function CancelPrepButton(props: { onClick: () => void }) {
 }
 
 /**
- * 準備が問いで止まったときの札（試作の黄色い札）。見出し、本文、補足、答えのボタンを出す。
+ * 準備が問いで止まったときのカード（試作の黄色いカード）。見出し、本文、補足、答えのボタンを出す。
  * 答えは起動の要求に添えて送り直す（呼び手が onChoose で送る）。
  */
 export function LaunchPrepAsk(props: { ask: LaunchPrepAskView | null; onChoose: (choice: LaunchPrepChoice) => void }) {
@@ -99,7 +99,7 @@ export function LaunchPrepAsk(props: { ask: LaunchPrepAskView | null; onChoose: 
   );
 }
 
-/** 準備が失敗したときの札。見出しは「モデルのロードに失敗しました」か「（接続先）の準備に失敗しました」、本文は理由。 */
+/** 準備が失敗したときのカード。見出しは「モデルのロードに失敗しました」か「（接続先）の準備に失敗しました」、本文は理由。 */
 export function LaunchPrepFailed(props: { reason: string | null; title: string | null }) {
   const card = useGrow<HTMLDivElement>(props.reason !== null);
   const reason = useLast(props.reason);

@@ -44,7 +44,7 @@ export type HomeParts = {
 
 /**
  * 同梱のセットアップのすゝめ（docs/setup-guide.md）を置き場へ写す。中身が同じなら書かない。
- * 写せなくても起動は止めない。画面の札が取りに来たとき（GET /api/setup-guide）にもう一度写す。
+ * 写せなくても起動は止めない。画面が取りに来たとき（GET /api/setup-guide）にもう一度写す。
  */
 function copySetupGuide(home: string): void {
   try {

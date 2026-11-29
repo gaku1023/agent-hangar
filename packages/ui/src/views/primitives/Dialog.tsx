@@ -40,7 +40,7 @@ function initialTarget(panel: HTMLElement): HTMLElement {
 export type DialogProps = {
   /** 見出し。器の名前（aria-labelledby）にもなるので、見える文と読み上げが一致する。 */
   title: ReactNode;
-  /** 見出しの右に添えるもの（下書きの札など）。 */
+  /** 見出しの右に添えるもの（下書きのバッジなど）。 */
   titleAside?: ReactNode;
   /** 見出しの前のアイコン。danger のときは赤い丸の中に置く。 */
   icon?: IconName;

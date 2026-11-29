@@ -50,8 +50,8 @@ import { PeerQueue, type TurnState } from './queue.ts';
  * - tail：hostView.ts の長いポーリング。
  * - send、resume-send：hostSend.ts。
  *   預かり（queue.ts）を通す。
- * - answer：画面の札が頼みの札と同じと確かめて打つ（answer.ts）。
- *   答えた PC を覚え、tail の札に「answered」を足す。
+ * - answer：画面の確認が頼みの確認と同じと確かめて打つ（answer.ts）。
+ *   答えた PC を覚え、tail の確認に「answered」を足す。
  * - interrupt：走っているターンに Escape を打つ（answer.ts）。
  * - cancel：預かりの送り主だけが取り消せる。
  * - files：スマホの files と同じ本体。
@@ -134,12 +134,12 @@ export type PeerChatHost = {
   queued(): Record<string, PeerChatQueued[]>;
   /**
    * この PC の帯の「中断して渡す」。走っているターンに Escape を打ち、先頭の預かりをターンを待たずに渡す。
-   * 預かりが無ければ queue-expired、札が出ていれば ask-mismatch で断る。
+   * 預かりが無ければ queue-expired、確認が出ていれば ask-mismatch で断る。
    */
   rush(sessionId: string): Promise<PeerChatReply>;
   /**
-   * この PC の中から、この PC の会話の札に答える口（統括の answer_ask、docs/design.md「統括」）。
-   * ほかの PC の答えと同じ答え手と記録を通すので、同じ札に 2 度は打たず、先に答えた方が勝つ。
+   * この PC の中から、この PC の会話の確認に答える口（統括の answer_ask、docs/design.md「統括」）。
+   * ほかの PC の答えと同じ答え手と記録を通すので、同じ確認に 2 度は打たず、先に答えた方が勝つ。
    * ほかの PC からの頼みの入り切り（peerChatAcceptFromPeers）には縛られない。答えてよいかの判断は呼び手が持つ。
    */
   local: PeerChatLocal;
@@ -147,9 +147,9 @@ export type PeerChatHost = {
 };
 
 export type PeerChatLocal = {
-  /** いま出ている札（ほかの PC に見せるのと同じ askId）。この PC の会話でなければ、または札が無ければ null。 */
+  /** いま出ている確認（ほかの PC に見せるのと同じ askId）。この PC の会話でなければ、または確認が無ければ null。 */
   currentAsk(sessionId: string): PeerChatAsk | null;
-  /** 札が askId と同じと確かめてから keys と text で答える。答えた PC はこの PC として記録する。 */
+  /** 確認が askId と同じと確かめてから keys と text で答える。答えた PC はこの PC として記録する。 */
   answer(sessionId: string, askId: string, keys: string[], text?: string): Promise<AnswerResult>;
 };
 
@@ -246,7 +246,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
 
   const answerer = createPeerAnswerer({
     pane: (sessionId): AnswerPane | null => paneOf(sessionId),
-    // ファイルの道具の札は cwd からの相対のパスを出すので、cwd で絶対にして突き合わせる。
+    // ファイルの道具の確認は cwd からの相対のパスを出すので、cwd で絶対にして突き合わせる。
     cwd: (sessionId) => deps.session(sessionId)?.cwd || null,
     now: deps.now,
     ...(deps.hookDecisions ? { hook: { decide: (runId: string, ask: PeerChatAsk, choice: HookChoice) => deps.hookDecisions!.decide(runId, ask, choice), delivered: (id: string) => deps.hookDecisions!.isDelivered(id), withdraw: (id: string) => { deps.hookDecisions!.withdraw(id); } } } : {}),
@@ -256,7 +256,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
    * 走っているターンを止める。
    * Claude Code は画面の Escape（answerer）。
    * Codex と opencode は API（deps.interruptApi）を先に使い、使えなければ（口が無い、投げた、false）Escape を打つ。
-   * 札が出ている間（登録の待ち）は ask-mismatch で断り、何も打たない。
+   * 確認が出ている間（登録の待ち）は ask-mismatch で断り、何も打たない。
    */
   async function interruptRun(sessionId: string): Promise<InterruptResult> {
     const session = deps.session(sessionId);
@@ -309,7 +309,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
   /**
    * 中断して渡す。by を渡せばその預かり（送った PC だけ）、省けば先頭（この PC の帯）。
    * 預かりを確かめてから Escape を打ち、少し待ってから急がせる。先に急がせると、Escape の前に文を貼ってしまう。
-   * 札が出ているとき（Escape が断りになる）は ask-mismatch で断り、何も打たない。
+   * 確認が出ているとき（Escape が断りになる）は ask-mismatch で断り、何も打たない。
    */
   async function rush(sessionId: string, by?: { queueId: string; byDeviceId: string }): Promise<PeerChatReply> {
     const list = queue.list(sessionId);
@@ -325,12 +325,12 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
 
   /**
    * Codex と opencode の答えを、会話ごとに 1 つずつ流す。
-   * 問いが複数ある札は、貯めた答えを順に進めるので、2 台から同じ問いに答えが来ても、後の答えが先の答えの結果を見てから動く。
+   * 問いが複数ある質問は、貯めた答えを順に進めるので、2 台から同じ問いに答えが来ても、後の答えが先の答えの結果を見てから動く。
    */
   const agentChains = new Map<string, Promise<unknown>>();
   function agentAnswer(sessionId: string, provider: 'codex' | 'opencode', current: PeerChatAsk, keys: string[], text: string | undefined): Promise<AnswerResult> {
     const run = async (): Promise<AnswerResult> => {
-      // 前の答えが記録された後で、同じ札にもう答えがあれば断る。
+      // 前の答えが記録された後で、同じ確認にもう答えがあれば断る。
       if (view.answeredAsk(sessionId, current.askId)) return { ok: false, reason: 'already-answered' };
       return agentAsks!.answer(sessionId, provider, current, keys, text);
     };
@@ -342,18 +342,18 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
 
   /** ほかの PC からの答えと、この PC の中からの答え（local.answer）が通る道。 */
   async function answerCurrent(sessionId: string, from: PeerChatDevice, askId: string, keys: string[], text: string | undefined): Promise<AnswerResult> {
-    // 手元で答えた札が、まだ tail に見られていなくても、記録にしてから見る。
+    // 手元で答えた確認が、まだ tail に見られていなくても、記録にしてから見る。
     view.observe(sessionId);
-    // 同じ札に先に答えた PC があれば、画面を見るまでもなく断る（札が閉じた後に遅れて来た答えも）。
+    // 同じ確認に先に答えた PC があれば、画面を見るまでもなく断る（確認が閉じた後に遅れて来た答えも）。
     if (view.answeredAsk(sessionId, askId)) return { ok: false, reason: 'already-answered' };
     const current = view.currentAsk(sessionId);
     if (!current) return { ok: false, reason: 'ask-mismatch' };
-    // 拠り所が決まって askId が言い換わった札には、言い換え前の askId で来た答えを、今の札のものとして受ける。
+    // 拠り所が決まって askId が言い換わった確認には、言い換え前の askId で来た答えを、今の確認のものとして受ける。
     if (view.resolveAskId(askId, current.askId) !== current.askId) return { ok: false, reason: 'ask-mismatch' };
     if (current.askId !== askId && view.answeredAsk(sessionId, current.askId)) return { ok: false, reason: 'already-answered' };
     const asked = view.askItem(sessionId, current.askId);
     const provider = deps.session(sessionId)?.provider;
-    // Codex と opencode は札の口（API）を先に使い、届かなければ画面の道へ（agentAsk.ts）。Claude は今のまま（hook → 画面）。
+    // Codex と opencode は確認の口（API）を先に使い、届かなければ画面の道へ（agentAsk.ts）。Claude は今のまま（hook → 画面）。
     const r = provider && provider !== 'claude-code' && agentAsks?.handles(provider)
       ? await agentAnswer(sessionId, provider, current, keys, text)
       : await answerer.answerAsk(sessionId, current, keys, text);
@@ -420,7 +420,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
         const r = queue.cancel(op.queueId, fromId);
         // 無い（渡した、捨てた）、ほかの PC の預かり、渡している最中は、どれも取り消せない。
         // ほかの PC の預かりの有無は教えない。
-        // どれも queue-expired で返す（もう渡した、または預かりに無い）。already-answered は札の答えの断りで、取り消しには合わない。
+        // どれも queue-expired で返す（もう渡した、または預かりに無い）。already-answered は確認の答えの断りで、取り消しには合わない。
         return r.ok ? { ok: true } : refuse('queue-expired');
       }
       case 'rush':

@@ -83,7 +83,7 @@ export class RunAccounts {
       const c = this.deps.codex;
       if (!c) return {};
       const r = ensureCodexAccountLinks(c.primaryDir, a.dir);
-      // 張れなかった項目（Windows の開発者モードが切のときのファイル）は、そのアカウントだけのものとして起動する。札で案内する。
+      // 張れなかった項目（Windows の開発者モードが切のときのファイル）は、そのアカウントだけのものとして起動する。通知カードで案内する。
       this.refuseConflicts(r.conflicts, c.primaryDir, a, 'codex');
       return { CODEX_HOME: a.dir };
     }

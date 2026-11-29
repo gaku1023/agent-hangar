@@ -19,7 +19,7 @@ type Props = {
 export const projectLabel = (p: LaunchProject): string => p.name || p.id;
 
 /**
- * プロジェクトの一覧（起動の画面の「プロジェクト」の札を押したときのシートの中身）。
+ * プロジェクトの一覧（起動の画面の「プロジェクト」のチップを押したときのシートの中身）。
  * クイックセッションが先頭、続けて最近使った順の全件。多いときだけ検索欄を出す。
  */
 export function ProjectPicker({ projects, sel, onPick, names }: Props): ReactNode {

@@ -31,9 +31,9 @@
    高さは --session-row-h で持ち、SessionRows の SESSION_ROW_H と揃える（rows.test.ts）。
    1 段の部品の --row-h（28px）とは別の値である。 */
 .row-2 { grid-template-columns: 16px minmax(0, 1fr) auto; gap: calc(var(--u) * 4); height: var(--session-row-h); padding: 0 calc(var(--u) * 5); }
-/* 状態の列（F1）。行の頭に 72px を取り、札の無い行も場所は取る。名前の書き出しは全行でそろう。
-   動きの点は列を持たず、札の中の左に畳む（2026-10-24 の決定）。点は札の外の兄弟として描き、札の上に重ねる。
-   札がボタン（タブへ移る）でも、点の読み上げ（作業中、入力待ち）がボタンの名前に呑まれないようにするためである。
+/* 状態の列（F1）。行の頭に 72px を取り、ステータスの無い行も場所は取る。名前の書き出しは全行でそろう。
+   動きの点は列を持たず、ステータスの中の左に畳む（2026-10-24 の決定）。点はステータスの外の兄弟として描き、ステータスの上に重ねる。
+   ステータスがボタン（タブへ移る）でも、点の読み上げ（作業中、入力待ち）がボタンの名前に呑まれないようにするためである。
    状態がどれも同じ一覧（Done のタブなど）では SessionRows が列を畳み（data-status-col が false）、点は行の頭の 16px の列に戻る。 */
 .rows-host[data-status-col='true'] .row-2 { grid-template-columns: 72px minmax(0, 1fr) auto; }
 .row-status { position: relative; display: flex; align-items: center; min-width: 0; }
@@ -52,7 +52,7 @@
 .row-sub { display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; height: calc(var(--u) * 5); font-size: var(--fs-sm); color: var(--ink-2); }
 .row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 2 段目の頭の要約の見立て（試作 home-lists の B1）。ふだんは注記の色の語だけにし、
-   詰まっている（入力待ちの色）とやめた（Paused の色）だけを淡い地の札にする。色の札が 2 種しかないので、流し見で色の行だけが目に止まる。 */
+   詰まっている（入力待ちの色）とやめた（Paused の色）だけを淡い地のステータスにする。色のステータスが 2 種しかないので、流し見で色の行だけが目に止まる。 */
 .row-state { flex: none; font-size: var(--fs-xs); color: var(--ink-3); }
 .row-state[data-tone] { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--r-pill); font-weight: 600; line-height: 1.4; }
 .row-state[data-tone='blocked'] { color: var(--waiting); background: color-mix(in srgb, var(--waiting) 10%, var(--surface)); }
@@ -65,19 +65,19 @@
 /* 時刻と本文の期限の印を横に並べる。印は行の高さを変えないよう、時刻と同じ行に小さく置く。 */
 .row-when { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); }
 .row-soon { flex: none; display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--r-pill); font-size: var(--fs-xs); line-height: 1.4; color: var(--st-paused); background: var(--st-paused-soft); white-space: nowrap; }
-/* 本文の無い行の印。B1 の「枠だけの札」の形にするが、保持期間の周知（③a）の決めどおり文字は入れない。
+/* 本文の無い行の印。B1 の「枠だけのラベル」の形にするが、保持期間の周知（③a）の決めどおり文字は入れない。
    消えた会話は数百件に上り、文字を並べると一覧が騒がしくなるためである。 */
 .row-gone { flex: none; display: inline-flex; align-items: center; padding: 1px 4px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-3); }
 .row-gone .icon { width: 12px; height: 12px; }
 /* ミュートした会話の印（試作の L1）。消えた会話の印と同じ大きさで、枠は付けずに注記の色で置く。 */
 .row-muted { flex: none; display: inline-flex; align-items: center; color: var(--ink-3); }
 .row-muted .icon { width: 13px; height: 13px; }
-/* セッションの状態（試作 model-v3）。動きは日本語と丸い点、状態は英語と四角の札、提案は紫の枠だけの丸い札、戻る日は黄土の丸い札で描き分ける。 */
+/* セッションの状態（試作 model-v3）。動きは日本語と丸い点、状態は英語と四角のラベル、提案は紫の枠だけの丸いラベル、戻る日は黄土の丸いラベルで描き分ける。 */
 .row-live { flex: none; font-size: var(--fs-xs); font-weight: 600; }
 .row-live[data-live='waiting'] { color: var(--waiting); }
 .row-live[data-live='limit'] { color: var(--limit); }
 .row-live[data-live='busy'] { color: var(--busy); }
-/* 状態の札（F1）。列の幅いっぱいの同じ幅の四角い札にし、語の長さで位置がずれないようにする。
+/* 状態のステータス（F1）。列の幅いっぱいの同じ幅の四角いラベルにし、語の長さで位置がずれないようにする。
    Done は全体のほとんどを占めるので線だけにして静かにし、ほかの 3 つを地で塗る。Active はプロジェクトの Active と同じ青にする。 */
 .row-sq { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 18px; border-radius: 4px; font-size: var(--fs-xs); font-weight: 600; }
 .row-sq[data-s='active'] { color: var(--st-active); background: var(--st-active-soft); }
@@ -94,17 +94,17 @@
 .row-return[data-due='true'] { color: #ffffff; background: var(--st-paused); padding: 1px 7px; border-radius: var(--r-pill); }
 /* 日付なしの Paused（2026-10-13）。来る日を持たないので、Paused の色にせず淡く出す。 */
 .row-return[data-none='true'] { color: var(--ink-3); font-weight: 500; }
-/* 提案の札（Q3）。枠だけの紫の丸い札で、押すと根拠のポップ（Q1）が開く。状態の列では短い語（Done？・Paused？）で置く。 */
+/* 提案のラベル（Q3）。枠だけの紫の丸いラベルで、押すと根拠のポップ（Q1）が開く。状態の列では短い語（Done？・Paused？）で置く。 */
 .row-cand { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 18px; padding: 0 7px; border: 0; border-radius: var(--r-pill); background: none; box-shadow: inset 0 0 0 1px var(--cand); color: var(--cand); font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; }
 .row-status .row-cand { width: 72px; padding: 0; }
 .row-cand:hover, .row-cand[aria-expanded='true'] { background: var(--cand-soft); }
-/* 行の中の操作の器（提案の札と「⋯」）。押しても行が開かないよう、SessionRows がクリックを止める。 */
+/* 行の中の操作の器（提案のラベルと「⋯」）。押しても行が開かないよう、SessionRows がクリックを止める。 */
 .row-act { flex: none; display: inline-flex; }
 /* 「⋯」（A2）。ポインタを乗せた行、カーソルの行、焦点のある行、開いている間だけ見せる。隠している間も場所は取り、時刻の位置を動かさない。 */
 .row-more { visibility: hidden; }
 .row:hover .row-more, .row:focus-within .row-more, .row[data-cursor='true'] .row-more, .row-more:has([aria-expanded='true']) { visibility: visible; }
 .row-more .row-more-btn { width: calc(var(--u) * 6); height: calc(var(--u) * 5); padding: 0; }
-/* 要約に当たった行の札（検索の結果）。2 段目の本文の後ろに付く。 */
+/* 要約に当たった行のラベル（検索の結果）。2 段目の本文の後ろに付く。 */
 .row-tag { flex: none; height: 16px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-weight: 600; line-height: 16px; color: var(--accent); background: var(--accent-soft); }
 /* 一致した語の印。淡い黄の地だけを敷き、文字の色は周りのまま（読みやすさを落とさない）。 */
 .hit { background: var(--hit); color: inherit; border-radius: 3px; padding: 0 2px; }
@@ -118,7 +118,7 @@
 .row-head { display: flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--section-head-h); padding: 0 calc(var(--u) * 5); background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }
 /* Archived の行は名前を淡くする。注記の色（--ink-3）も白地で 4.5 : 1 を超える。 */
 .row[data-archived='true'] .row-name { color: var(--ink-3); font-weight: 400; }
-/* 状態の札を押してタブへ移る（★ の E）。札の見た目はそのままにし、押せることは指の形で示す。 */
+/* 状態のステータスを押してタブへ移る（★ の E）。ステータスの見た目はそのままにし、押せることは指の形で示す。 */
 .badge-link { display: inline-flex; padding: 0; border: 0; border-radius: 5px; background: none; font: inherit; color: inherit; cursor: pointer; }
 
 /* ホームの一覧（タブ、欄、絞り込み、条件の行）。見出し（.page-head）・タブ・検索欄・絞り込み・一覧の間を段ごとに広げる。
@@ -139,7 +139,7 @@
 .sessions-tab-n { font-size: var(--fs-xs); font-weight: 500; line-height: 1.2em; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /* 確かめるが 1 件以上なら、数字を候補の色で灯す。淡い地の上の --cand は 4.5 : 1 を超える（tokens.test.ts）。 */
 .sessions-tab-n[data-hot='true'] { padding: 0.15em 6px; border-radius: var(--r-pill); color: var(--cand); background: var(--cand-soft); font-weight: 600; }
-/* 上の欄は検索の本体（D1）。探す絵と、探す先の札（名前、要約、トランスクリプト）を添え、打った語は × で消せる。
+/* 上の欄は検索の本体（D1）。探す絵と、探す先のチップ（名前、要約、トランスクリプト）を添え、打った語は × で消せる。
    欄の枠は箱の側に持たせ、中の入力欄は素の文字にする。 */
 .sessions-keyword { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 34px; padding: 0 calc(var(--u) * 1.5) 0 calc(var(--u) * 3); flex: 1; min-width: 0; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-3); transition: box-shadow var(--dur-fast) var(--ease-out); }
 .sessions-keyword:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -193,7 +193,7 @@
 .pager-jump .input { width: 52px; height: 26px; padding: 0 6px; text-align: center; }
 .load-more { flex: none; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 3) calc(var(--u) * 1); font-size: var(--fs-xs); }
 
-/* Paused の入力（B1）。戻る日の札を 5 つ並べ、下に理由の 1 行を置く。選んだ札は黄土の地と縁で示す。 */
+/* Paused の入力（B1）。戻る日のチップを 5 つ並べ、下に理由の 1 行を置く。選んだチップは黄土の地と縁で示す。 */
 /* 時刻の欄（任意）。時刻は 5 字なので、欄を幅いっぱいに広げない。 */
 .pause-time .input { width: 132px; }
 .pause-chips { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.5); }
@@ -201,14 +201,14 @@
 .pause-chip[aria-checked='true'] { color: var(--st-paused); background: var(--st-paused-soft); box-shadow: inset 0 0 0 1px var(--st-paused); font-weight: 600; }
 .pause-chip kbd { font: inherit; font-size: var(--fs-xs); color: var(--ink-2); }
 .pause-chip[aria-checked='true'] kbd { color: var(--st-paused); }
-/* 日付なし（2026-10-13）。日を持たない札なので、枠だけで描き、選んでも Paused の色に塗らない。 */
+/* 日付なし（2026-10-13）。日を持たないチップなので、枠だけで描き、選んでも Paused の色に塗らない。 */
 .pause-chip[data-none] { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .pause-chip[data-none][aria-checked='true'] { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink-3); }
 .pause-chip[data-none][aria-checked='true'] kbd { color: var(--ink-2); }
 .pause-draft { font-size: var(--fs-xs); font-weight: 600; color: var(--cand); }
 /**
  * 起こす条件（#563 A4）。
- * 文の札は候補の色で囲み、点線の「＋」は枠だけにして札と見分ける。
+ * 文のチップは候補の色で囲み、点線の「＋」は枠だけにしてチップと見分ける。
  */
 .pause-wake { display: grid; gap: calc(var(--u) * 2.5); padding: calc(var(--u) * 3) calc(var(--u) * 3.5); border-radius: var(--r-lg); background: var(--cand-soft); box-shadow: inset 0 0 0 1.5px var(--cand); }
 .pause-wake-line { display: flex; align-items: center; gap: calc(var(--u) * 2); }
@@ -249,7 +249,7 @@
 .pwarn { flex: 0 100 auto; min-width: 24px; overflow: hidden; display: inline-flex; align-items: center; gap: var(--u); height: 20px; padding: 0 calc(var(--u) * 2); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--waiting); background: color-mix(in srgb, var(--waiting) 10%, var(--surface)); cursor: pointer; }
 .pwarn:hover { background: color-mix(in srgb, var(--waiting) 16%, var(--surface)); }
 .pwarn .icon { width: 12px; height: 12px; }
-/* 「いま」。入力待ちと実行中は色、確認待ちは紫の札、リマインダーは Paused の色。入り切らなければ右を省略する。 */
+/* 「いま」。入力待ちと実行中は色、確認待ちは紫のラベル、リマインダーは Paused の色。入り切らなければ右を省略する。 */
 .pnow { position: relative; min-width: 0; }
 .pcounts { display: flex; align-items: center; gap: calc(var(--u) * 3); min-width: 0; overflow: hidden; font-size: var(--fs-xs); color: var(--ink-3); }
 .pcounts > span, .pcounts-measure > span { flex: none; font-variant-numeric: tabular-nums; }
@@ -267,7 +267,7 @@
 @container (max-width: 780px) {
   .pcols, .plist { --pcols: 62px minmax(0, 1.6fr) minmax(190px, 1fr) 82px 28px; }
   .pcols > :nth-child(4), .prow > :nth-child(4) { display: none; }
-  /* 赤い札は印だけにし、名前に幅を渡す。語は読み上げのために残す。 */
+  /* 赤いラベルは印だけにし、名前に幅を渡す。語は読み上げのために残す。 */
   .pwarn { position: relative; width: 20px; padding: 0; justify-content: center; }
   .pwarn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

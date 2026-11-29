@@ -7,7 +7,7 @@ const majorOf = (id: string): number | null => {
 };
 
 /**
- * Codex のモデルを、いまの世代と以前の世代に分ける（新しいセッションのモデルの札）。
+ * Codex のモデルを、いまの世代と以前の世代に分ける（新しいセッションのモデルのチップ）。
  * codex debug models は世代を返さないので、slug の頭の版で見る。いちばん新しい版より古い gpt を older に入れ、版の読めない名前は current に残す。
  * どちらも元の並び（codex の priority の順）を保つ。
  */

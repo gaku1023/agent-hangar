@@ -12,9 +12,9 @@ export type OverlapPartner = { id: string; name: string; context: string; live: 
 /** 重なったファイル 1 つ。path は作業ディレクトリからの相対（外なら絶対）、mine と theirs は最後に編集した時刻。 */
 export type OverlapFileRow = { key: string; path: string; mine: string; theirs: string; alternating: boolean };
 /**
- * 同じファイルの編集の警告（止めない。OS の通知も右下の札も出さない）。
- * ホームの実行中の行の札、セッション画面の現在の札の 1 節、サイドバーの行の印が、同じこの形を読む。
- * chip は札の文（「同じファイル 2」）、summary は現在の札の 1 節で相手の名前に続ける文、sidebarTitle はサイドバーの印に乗せたときの文である。
+ * 同じファイルの編集の警告（止めない。OS の通知も右下の通知カードも出さない）。
+ * ホームの実行中の行のバッジ、セッション画面の現在のカードの 1 節、サイドバーの行の印が、同じこの形を読む。
+ * chip はバッジの文（「同じファイル 2」）、summary は現在のカードの 1 節で相手の名前に続ける文、sidebarTitle はサイドバーの印に乗せたときの文である。
  * dismiss は「このファイルでは表示しない」で、相手ごとに 1 つ出す。worktree は「worktree で新しいセッション」である。
  */
 export type OverlapProps = {
@@ -54,7 +54,7 @@ export function presentOverlap(store: Store, sessionId: string, now: number): Ov
 }
 
 /**
- * 帯の「実行中」の群の行に、同じファイルの編集の札を足す。足す行があれば、錠剤に琥珀の点（mark）を付ける。件数は変えない。
+ * 帯の「実行中」の群の行に、同じファイルの編集のバッジを足す。足す行があれば、錠剤に琥珀の点（mark）を付ける。件数は変えない。
  * 行の組み立て（presenters/home.ts の runningRow）は触らず、組んだ後に行の鍵（run:<id>）で引いて重ねる。
  */
 export function withOverlaps(group: BandGroup, store: Store, now: number): BandGroup {

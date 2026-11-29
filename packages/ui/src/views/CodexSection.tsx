@@ -37,11 +37,11 @@ function CodexVersion(props: { version: CodexSettingsProps['version'] }) {
 /**
  * 設定の「連携 › Codex」（ベータ、C4 の案 A）。opencode の面の下に、同じ形の別の白い面として置く。
  * 「有効にする」の行だけを常に出し、入れたときだけバージョン、コマンドの横取り（macOS と Linux だけ）、システムプロンプトへの追記の行を growIn で伸ばして入れる（切ると collapseOut で畳んでから外す）。
- * 見出しの右端の札（検証済み、未検証のバージョン、見つかりません）も入のときだけ出し、fadeIn と fadeOut で出入りさせる。
+ * 見出しの右端のラベル（検証済み、未検証のバージョン、見つかりません）も入のときだけ出し、fadeIn と fadeOut で出入りさせる。
  * 切のままでも、この「有効にする」の 1 行は出す（入口そのものなので、Codex を有効にするまで出さない決まりの例外）。
  * どれも選んだ時点で設定を保存するだけで、シェルの包みと追記の中身は別の段で入る。
  */
-export function CodexSection(props: { o: CodexSettingsProps; /** 偽なら見出しの名前とベータの札を出さない（設定の節の見出しがすでに言うとき）。既定は真。 */ showTitle?: boolean }) {
+export function CodexSection(props: { o: CodexSettingsProps; /** 偽なら見出しの名前とベータのラベルを出さない（設定の節の見出しがすでに言うとき）。既定は真。 */ showTitle?: boolean }) {
   const t = useT();
   const emit = useEmit();
   const o = props.o;

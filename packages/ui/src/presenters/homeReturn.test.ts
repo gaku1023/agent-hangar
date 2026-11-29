@@ -25,7 +25,7 @@ function storeOf(list: SessionDto[], todos: TodoDto[] = []): Store {
 }
 
 describe('presentHome の今日戻る（C1）', () => {
-  it('戻る日が今日か過ぎた Paused を、入力待ちの札とは別に戻る日の古い順で出し、先のものと動いているものは出さない', () => {
+  it('戻る日が今日か過ぎた Paused を、入力待ちのカードとは別に戻る日の古い順で出し、先のものと動いているものは出さない', () => {
     const store = storeOf([dto('w', 0.2, { live: 'waiting' }), paused('sync', 24, '2026-10-02'), paused('e2e', 72, '2026-09-29'), paused('later', 30, '2026-10-05'), paused('busy', 1, '2026-10-01', { live: 'busy' })]);
     const h = presentHome(initialState(), store, NOW);
     expect(h.attention.map((a) => a.id)).toEqual(['w']);
@@ -87,7 +87,7 @@ describe('presentHome の、区切りを付けて休みのまま残っている�
     const rows = presentHomeScreen(initialState(), store, NOW).list.rows;
     expect(rows.filter((r) => r.id === 'later' || r.id === 'd').map((r) => [r.id, r.state, r.live, r.runId])).toEqual([['later', 'paused', null, null], ['d', 'done', null, null]]);
   });
-  it('戻る日が来ている Paused は、プロセスが残っていても今日戻るの札に出す', () => {
+  it('戻る日が来ている Paused は、プロセスが残っていても今日戻るのカードに出す', () => {
     const h = presentHome(initialState(), storeOf([paused('sync', 24, '2026-10-02', { live: 'idle', parked: true })]), NOW);
     expect(h.returning.map((r) => r.id)).toEqual(['sync']);
     expect(h.running).toEqual([]);
@@ -113,7 +113,7 @@ describe('presentHome の、区切りを付けて休みのまま残っている�
     expect(screen.idle).toBe(true);
     expect(screen.band.groups[2]).toMatchObject({ id: 'running', count: 0 });
   });
-  it('印が付いていても、作業中は実行中の札に、動き出した後の入力待ちは要対応の札に今までどおり出す', () => {
+  it('印が付いていても、作業中は実行中のカードに、動き出した後の入力待ちは要対応のカードに今までどおり出す', () => {
     const h = presentHome(initialState(), storeOf([paused('b', 1, '2026-10-05', { live: 'busy' }), paused('w', 1, '2026-10-05', { live: 'waiting', woke: true })]), NOW);
     expect(h.running.map((r) => r.id)).toEqual(['b']);
     expect(h.attention.map((a) => a.id)).toEqual(['w']);
@@ -128,8 +128,8 @@ describe('presentHome の確かめる', () => {
     // Done の提案は 7 日で自動で確定するので、残りの日数を切り上げて持つ（2 時間前の提案は、あと 7 日）。
     expect(h.confirm[1]).toEqual({ kind: 'session', id: 'nfd', name: 'nfd', projectName: 'alpha', status: 'done', label: 'Done にする？', note: '直した', ago: '2 時間前', source: 'in_session', daysLeft: 7 });
   });
-  // 文言は行の提案の札（第 1 段の candidateLabel）と同じにする。Home と一覧で言い方が食い違わないように。
-  it('提案の札は行の提案の札と同じ文言で、Paused は戻る日を言う', () => {
+  // 文言は行の提案のラベル（第 1 段の candidateLabel）と同じにする。Home と一覧で言い方が食い違わないように。
+  it('提案のラベルは行の提案のラベルと同じ文言で、Paused は戻る日を言う', () => {
     const label = (returnOn: string | null) => (presentHome(initialState(), storeOf([proposed('p', 'paused', NOW - H, returnOn)]), NOW).confirm[0] as { label: string }).label;
     expect(label('2026-10-03')).toBe('Paused · 10/3（土）？');
     expect(label(null)).toBe('Paused · 日付なし？');

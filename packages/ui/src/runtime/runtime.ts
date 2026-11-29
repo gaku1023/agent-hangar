@@ -306,7 +306,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     get: () => store.peerChat,
     // 操作の答えに付いてきた会話の状態で、答えが届いたと分かることがある（store/peerAnswer.ts の confirmPeerAnswer）。
     set: (next) => setStore(confirmPeerAnswers({ ...store, peerChat: next })),
-    // 札に答えたら、相手の返事を待たずに待ちを外す。断られたか時間切れなら戻して、画面の下に知らせる（store/peerAnswer.ts）。
+    // 確認に答えたら、相手の返事を待たずに待ちを外す。断られたか時間切れなら戻して、画面の下に知らせる（store/peerAnswer.ts）。
     hold: (sessionId, askId, live) => setStore(holdPeerAnswer(store, sessionId, askId, live, clock())),
     release: (sessionId, askId) => {
       const unconfirmed = peerAnswerUnconfirmed(store, sessionId, askId);
@@ -316,7 +316,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     failed: (sessionId) => dispatch({ kind: 'runtime', event: { type: 'peerAnswer.failed', sessionId } }),
     delivered: (sessionId) => dispatch({ kind: 'runtime', event: { type: 'peerAnswer.delivered', sessionId } }),
   });
-  /** この PC の会話の札への答え（runtime/localAsk.ts）。断りの知らせと、通ったあとの片付けは、ほかの PC の札への答えと同じ。 */
+  /** この PC の会話の確認への答え（runtime/localAsk.ts）。断りの知らせと、通ったあとの片付けは、ほかの PC の確認への答えと同じ。 */
   const localAsk = createLocalAskRunner({
     answer: (sessionId, body) => deps.api.answerLocalAsk(sessionId, body),
     get: () => store,
@@ -378,13 +378,13 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     deps.api.readiness().then((r) => takeReadiness(seq, r)).catch(fail);
   };
   /**
-   * セットアップのすゝめの写しの場所と版を取りに行く（設定の連携の札と、ホームの始める前の確認の最後の行が読む）。
+   * セットアップのすゝめの写しの場所と版を取りに行く（設定の連携のカードと、ホームの始める前の確認の最後の行が読む）。
    * サーバは起動のたびに写し直すので、bootstrap を取り直すたびに取る（アプリを入れ替えた後の版とハッシュに合わせる）。
-   * 取れないのは同梱物が壊れているときだけで、そのときは札も行も出さない。知らせは出さない（直す手が利用者に無いため）。
+   * 取れないのは同梱物が壊れているときだけで、そのときはカードも行も出さない。知らせは出さない（直す手が利用者に無いため）。
    */
   /**
    * opencode（ベータ）の検出を取りに行く。有効にしている間だけ、起動のたびと、有効にしたときに取る。
-   * 未検証の版なら、右下の札が設定の画面を開く前に出せる（C7）。取れなくても知らせない（設定の版の行が「読み込み中…」のままになるだけ）。
+   * 未検証の版なら、右下の通知カードが設定の画面を開く前に出せる（C7）。取れなくても知らせない（設定の版の行が「読み込み中…」のままになるだけ）。
    */
   const loadOpencodeStatus = () => {
     if (!opencodeEnabledOf(store.settings ?? {})) return;
@@ -723,7 +723,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       }
       case 'api.rebuildIndex': deps.api.rebuildIndex().catch(fail); return;
       case 'api.launch': deps.api.launch(e.params).then(launched).catch(launchFailed); return;
-      // ほかの PC で動いている会話の停止。置けたら頼んだことを札で知らせる。止まったことはロックが外れてサイドバーに出て、相手の断りは後からサーバが札で知らせる。
+      // ほかの PC で動いている会話の停止。置けたら頼んだことを通知カードで知らせる。止まったことはロックが外れてサイドバーに出て、相手の断りは後からサーバが通知カードで知らせる。
       case 'api.peerStop':
         deps.api.peerStop(e.sessionId)
           .then((r) => { if (r.status === 'requested') toast(tr()('mcp.peer.screenStopAsked', { device: r.device })); else fail(new Error(r.message)); })
@@ -823,7 +823,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         shell.setupIntegration(e.target).then((r) => {
           const notice = setupNotice(tr(), r);
           if (notice) dispatch({ kind: 'server', event: { type: 'toast', level: notice.level, message: notice.message } });
-          // 書いたかどうかはサーバの読み取り（ステータスライン、シェル連携、準備の確かめ）で決まる。済んでいたときも取り直して札を合わせる。
+          // 書いたかどうかはサーバの読み取り（ステータスライン、シェル連携、準備の確かめ）で決まる。済んでいたときも取り直してカードを合わせる。
           if (r.status === 'written' || r.status === 'none') {
             deps.api.statusline().then((st) => setStore({ ...store, statusline: st })).catch(fail);
             deps.api.shellHook().then((h) => setStore({ ...store, shellHook: h })).catch(fail);
@@ -1098,7 +1098,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       case 'api.accounts.add':
         // 追加の直後にログインを始める。新しいアカウントは応答の末尾の 1 件である。
         // 断られた理由はダイアログに残す（account.add.failed）。トーストにはしない。
-        // Codex は、ブラウザで開く方法でログインを始める（確認コードは札から選べる）。
+        // Codex は、ブラウザで開く方法でログインを始める（確認コードはカードから選べる）。
         (e.agent === 'codex' ? deps.api.addCodexAccount(e.name, e.dir) : deps.api.addAccount(e.name, e.dir)).then((accounts) => {
           accountsUpdated(accounts);
           dispatch({ kind: 'runtime', event: { type: 'account.add.done' } });
@@ -1172,7 +1172,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
    * 開いているプロジェクト画面のブランチと worktree を読み直す（git の表示の周期と、窓が前に戻ったとき）。
    * 画面が開いたときに読むのは ProjectScreen で、ここは開いたままの画面が古くならないようにする役である。
    * この PC にパスの無いプロジェクトとクイックセッションは読まない（ProjectScreen と同じ）。
-   * 裏の読み直しなので、失敗は札にしない（30 秒ごとに同じ札が積もる）。開いたときの読み込みの失敗は、今までどおり札にする。
+   * 裏の読み直しなので、失敗は通知カードにしない（30 秒ごとに同じ通知カードが積もる）。開いたときの読み込みの失敗は、今までどおり通知カードにする。
    * プロジェクトが無い（404）と分かったら、画面の外（別の窓、CLI、同期）で一覧から削除されたので、Store から外す。
    * 外すと一覧から消え、開いている画面は「プロジェクトが見つかりません」の面になり、それ以後は読まない。
    */
@@ -1246,11 +1246,11 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       // ここでは取りに行かず、次に本文を読むときに取り直させる。
       // 本文を読むのは画面に出ているセッションだけなので、見ていないセッションの分は無駄に取らない。
       if (input.event.type === 'transcript.appended') subagentsAsked.delete(input.event.sessionId);
-      // opencode を有効にしたら、その場で版を読む（未検証なら右下の札を出す）。
+      // opencode を有効にしたら、その場で版を読む（未検証なら右下の通知カードを出す）。
       if (input.event.type === 'settings.changed' && input.event.keys.includes('opencodeEnabled')) loadOpencodeStatus();
       if (input.event.type === 'settings.changed' && input.event.keys.includes('codexEnabled')) loadCodexStatus();
       if (input.event.type === 'run.ended' && paneShows(state, input.event.run.sessionId)) loadFiles(input.event.run.sessionId);
-      // ホームの実行中の札は意図の 1 行を出す。見ている間に動いたセッションの分を取り直す（loadLive が 1 秒に 1 回までにまとめる）。
+      // ホームの実行中のカードは意図の 1 行を出す。見ている間に動いたセッションの分を取り直す（loadLive が 1 秒に 1 回までにまとめる）。
       if (state.screen.name === 'home') {
         if (input.event.type === 'transcript.appended') loadLive(input.event.sessionId);
         else if (input.event.type === 'session.upsert') loadLive(input.event.session.id);
@@ -1265,7 +1265,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
     if (indexDone) runEffect({ kind: 'api.bootstrap' });
     // ホームへ入ったら、動いているセッションの意図をまとめて取りに行く。
     if (!wasHome && state.screen.name === 'home') for (const run of Object.values(store.runs)) if (run.endedAt === null) loadLive(run.sessionId);
-    // 他の PC から降りたプロジェクトは、ダイアログではなく、右下の札 1 枚にまとめる（mediator/arrived.ts）。
+    // 他の PC から降りたプロジェクトは、ダイアログではなく、右下の通知カード 1 枚にまとめる（mediator/arrived.ts）。
     if (arrivedId !== null) dispatch({ kind: 'runtime', event: { type: 'projects.arrived', ids: [arrivedId] } });
   }
 
@@ -1303,7 +1303,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         waitingCarried: readWaitingNotified(deps.storage.get(WAITING_NOTIFIED_KEY)),
         // ベルの既読の鍵。事実が変われば鍵も変わるので、残っていても古い版の鍵が行を隠すことはない。
         noticesRead: readNoticesRead(deps.storage.get(NOTICES_READ_KEY)),
-        // 未検証の opencode の版の札を閉じた版。同じ版では開き直しても出さない。
+        // 未検証の opencode の版の通知カードを閉じた版。同じ版では開き直しても出さない。
         opencodeVersionSeen: readOpencodeVersionSeen(deps.storage.get(OPENCODE_VERSION_SEEN_KEY)),
         codexVersionSeen: readCodexVersionSeen(deps.storage.get(CODEX_VERSION_SEEN_KEY)),
         // 新しいセッションの書きかけと前回値。形の違う値（手で書き換えられたなど）は捨てる。

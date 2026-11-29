@@ -7,10 +7,10 @@ import { landGhost, previewIn } from './primitives/splitMotion.ts';
 const SIDE_KEY = { left: 'pane.drop.left', right: 'pane.drop.right', up: 'pane.drop.up', down: 'pane.drop.down' } as const;
 
 /**
- * ドロップの予告の枠とドラッグの札。ドラッグの間だけ Root に 1 つずつ置き、位置と大きさは style（fixed の座標）で替える。
+ * ドロップの予告の枠とドラッグの表示。ドラッグの間だけ Root に 1 つずつ置き、位置と大きさは style（fixed の座標）で替える。
  * 予告の枠（.pane-drop-preview）は 1 つだけで、落とし先が替わっても作り直さない。辺から辺へは CSS の transition で滑る。
  * 最初の 1 回は左上から滑らせず、その場で拡大しながら出す（previewIn）。
- * 札は、落としたら入る場所へ吸い込まれ、やめたら元の行へ戻る（landGhost）。動きの間は、札と薄れる枠をこのまま描く。
+ * 表示は、落としたら入る場所へ吸い込まれ、やめたら元の行へ戻る（landGhost）。動きの間は、表示と薄れる枠をこのまま描く。
  * 中央は、サイドバーからなら「ここで開く」（置き換え）、見出しからなら「位置を入れ替える」。自分の上は落とせない印（data-blocked）。
  */
 export function PaneDropOverlay() {
@@ -29,7 +29,7 @@ export function PaneDropOverlay() {
     if (hit && !wasOn.current && preview.current) previewIn(preview.current);
     wasOn.current = !!hit;
   }, [hit]);
-  // 札の終わり。動きが終わったら札と枠を外す。
+  // 表示の終わり。動きが終わったら表示と枠を外す。
   useLayoutEffect(() => {
     if (!end) return;
     const el = ghost.current;

@@ -137,7 +137,7 @@ export type MobileLaunchPayload = {
   /** opencode の自動承認（--auto）。真なら deny 以外をすべて許可する。 */
   autoApprove?: boolean;
   /**
-   * worktree の名前（PC の新しいセッションのダイアログの worktree の札と同じ）。空か無ければ使わない。Claude Code だけ。MOBILE_WORKTREE_RE の形だけ。
+   * worktree の名前（PC の新しいセッションのダイアログの worktree のチップと同じ）。空か無ければ使わない。Claude Code だけ。MOBILE_WORKTREE_RE の形だけ。
    * スマホは caps.launchExtras のある PC にだけ送る。古い PC は知らない欄を捨てて起こすからである。
    */
   worktree?: string;

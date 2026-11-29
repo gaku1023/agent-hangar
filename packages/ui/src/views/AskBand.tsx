@@ -5,18 +5,18 @@ import { AskCard } from './AskCard.tsx';
 import { collapseOut, growIn } from './primitives/motionKit.ts';
 import { usePresence } from './primitives/usePresence.ts';
 
-/** 答えの記録を見せてから札を片付けるまでの長さ。 */
+/** 答えの記録を見せてから確認を片付けるまでの長さ。 */
 export const ASK_SETTLE_MS = 3000;
 
 /**
- * 本文の真上の帯に出す、開いている会話の札（許可と質問）。Claude Code、Codex、opencode のどの会話でも同じ。
- * 札が出ると growIn で開き、片付くと collapseOut で閉じる。答えると札の中で選択肢が閉じ、答えの記録が開く（views/AskCard.tsx）。
+ * 本文の真上の帯に出す、開いている会話の確認（許可と質問）。Claude Code、Codex、opencode のどの会話でも同じ。
+ * 確認が出ると growIn で開き、片付くと collapseOut で閉じる。答えると確認の中で選択肢が閉じ、答えの記録が開く（views/AskCard.tsx）。
  * 答えの記録は ASK_SETTLE_MS のあいだ見せ、それから ask.settle で片付ける。
- * 答えられない札は「ターミナルを開く」だけを出す。
+ * 答えられない確認は「ターミナルを開く」だけを出す。
  */
 export function AskBand({ ask }: { ask: LocalAskBandProps | null }) {
   const emit = useEmit();
-  // 閉じる動きの間も中身を描けるよう、最後の札を持っておく。
+  // 閉じる動きの間も中身を描けるよう、最後の確認を持っておく。
   const last = useRef<LocalAskBandProps | null>(ask);
   if (ask) last.current = ask;
   const shown = ask ?? last.current;

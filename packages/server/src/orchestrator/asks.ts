@@ -11,19 +11,19 @@ import { deleteAutoApproval, insertAutoApproval } from './autoApprovals.ts';
  * 統括がほかの会話の許可待ちに答える芯（docs/design.md「統括」の許可、MCP の list_pending_asks と answer_ask）。
  *
  * 答えはペインへのキー入力で、peer chat の宿主の答え手（peer/chat/host.ts の local）を通す。
- * ほかの PC からの答えと同じ照合と記録を通るので、同じ札に 2 度は打たず、利用者が先に答えれば打たずに断る。
+ * ほかの PC からの答えと同じ照合と記録を通るので、同じ確認に 2 度は打たず、利用者が先に答えれば打たずに断る。
  *
  * 安全の境界は hangar が機械で守る（統括の読みに頼らない）。
- * - 統括自身の札は一覧に載せず、答えない。
- * - by: 'policy' は、方針の道具（無ければ読み取りと検索の 4 つ）の、許可の札の、「今回だけ許す」の行（Yes）だけを押せる。質問は押せない。
+ * - 統括自身の確認は一覧に載せず、答えない。
+ * - by: 'policy' は、方針の道具（無ければ読み取りと検索の 4 つ）の、許可の確認の、「今回だけ許す」の行（Yes）だけを押せる。質問は押せない。
  *   押す前に記録を書き、書けなければ打たず、打てなければ記録を消す。1 分に ORCHESTRATOR_POLICY_RATE 回まで。
  * - by: 'user' は、統括の今のターンが利用者の入力で始まったときだけ通す（userTurn）。
- * - Claude Code、Codex、opencode の会話に答える（札は host.local の口から読む）。口に札が無い会話は answerable: false で載せ、伝えるだけにする。
+ * - Claude Code、Codex、opencode の会話に答える（確認は host.local の口から読む）。口に確認が無い会話は answerable: false で載せ、伝えるだけにする。
  * - Codex と opencode の by: 'policy' は、key が once の行（1 回だけ許可）だけを押せる。
  *
- * 答えられない札には、理由と PC の名前（unanswerable）を添え、統括が「どこで答えればよいか」を言えるようにする。
- * 画面の札が読めない質問でも、hook と本文に残った問い（session_activity と AskUserQuestion の呼び出しの入力）から、本文と選択肢を出す。
- * 2026-11-17 に、質問が出て 2〜3 秒の、画面に札がまだ描かれていない間に一覧を引き、本文も選択肢も空で伝えたことがあった。
+ * 答えられない確認には、理由と PC の名前（unanswerable）を添え、統括が「どこで答えればよいか」を言えるようにする。
+ * 画面の確認が読めない質問でも、hook と本文に残った問い（session_activity と AskUserQuestion の呼び出しの入力）から、本文と選択肢を出す。
+ * 2026-11-17 に、質問が出て 2〜3 秒の、画面に確認がまだ描かれていない間に一覧を引き、本文も選択肢も空で伝えたことがあった。
  */
 
 /** by: 'policy' の答えの、1 分あたりの上限。超えたら断り、利用者へ知らせる（暴走の歯止め）。 */
@@ -32,7 +32,7 @@ const RATE_WINDOW_MS = 60_000;
 /** 答えた ask_id を覚えておく長さ（答え手の ANSWERED_TTL_MS と同じ）。 */
 const ANSWERED_KEEP_MS = 10 * 60_000;
 /**
- * 「今回だけ許す」の行。Claude Code の許可の札の 1 行目（2.1.319 の実機で `1. Yes`）。
+ * 「今回だけ許す」の行。Claude Code の許可の確認の 1 行目（2.1.319 の実機で `1. Yes`）。
  * 「今後は聞かない」（Yes, and don't ask again …）、「この会話の間は許す」（Yes, allow reading from …）、モードを替える行、断る行は当たらない。
  * 文言が版で変わって当たらなくなれば、方針の答えが not-allowed になるだけで、広い方へは倒れない。
  */
@@ -42,8 +42,8 @@ const ONE_TIME_ALLOW = /^yes$/i;
  * 統括が答えられない理由。
  * - agent：使わなくなった（Codex と opencode にも答えられるようになった。型は古い呼び手のために残す）。
  * - outside-hangar：hangar が起こしていない端末で動いている（この PC の hangar の画面が無い）。その端末で答えてもらう。
- * - not-on-screen：hangar の画面はあるが、札がまだ読めない（出た直後の描き途中など）。数秒おいて一覧を引き直すと答えられることがある。
- * - screen：画面の札は読めたが、中身が合わないか、統括が押せない形（タブの中の複数選択など）。
+ * - not-on-screen：hangar の画面はあるが、確認がまだ読めない（出た直後の描き途中など）。数秒おいて一覧を引き直すと答えられることがある。
+ * - screen：画面の確認は読めたが、中身が合わないか、統括が押せない形（タブの中の複数選択など）。
  */
 export type UnanswerableReason = 'agent' | 'outside-hangar' | 'not-on-screen' | 'screen';
 
@@ -58,13 +58,13 @@ export type PendingAsk = {
   description: string | null;
   options: { key: string; label: string }[];
   answerable: boolean;
-  /** 答えられない札だけに付く。device はその会話が動いている PC（この PC）の名前。 */
+  /** 答えられない確認だけに付く。device はその会話が動いている PC（この PC）の名前。 */
   unanswerable?: { reason: UnanswerableReason; device: string | null };
   since: number | null;
   /**
    * 1 回の呼び出しに問いが複数ある質問の、今のタブ（index は 1 始まり）。
    * 問いは 1 つずつ載り、答えると次の問いが別の ask_id で載る。submit は最後の確認のタブで、答えていない問いが残るときだけ載る（最後の問いに答えると自動で送る）。
-   * 問いが 1 つの札には付けない。
+   * 問いが 1 つの確認には付けない。
    */
   step?: PeerChatAskStep;
 };
@@ -87,11 +87,11 @@ export type OrchestratorAsksDeps = {
   db: Db;
   /** この PC。hangar の run がこの PC のものかと、PC の名前を引くのに使う。 */
   deviceId: string;
-  /** 画面の札が読めない質問の、hook と本文に残った問い。省けば agent/waiting.ts の pendingQuestionOf で DB から読む。 */
+  /** 画面の確認が読めない質問の、hook と本文に残った問い。省けば agent/waiting.ts の pendingQuestionOf で DB から読む。 */
   questionOf?(sessionId: string): PendingQuestion | null;
   /** この PC の実行中の一覧（agent/liveHub.ts）。 */
   live(): LiveSessionDto[];
-  /** この PC の Claude Code の会話の札に答える口。無ければ全部を answerable: false にする。 */
+  /** この PC の Claude Code の会話の質問に答える口。無ければ全部を answerable: false にする。 */
   local: Pick<PeerChatLocal, 'currentAsk' | 'answer'> | null;
   /** 設定の permissionPolicy（無ければ null、既定として読む）。 */
   policy(): PermissionPolicy | null;
@@ -133,7 +133,7 @@ export function createOrchestratorAsks(deps: OrchestratorAsksDeps): Orchestrator
     left join projects p on p.id = s.project_id and p.deleted_at is null
     where s.provider = ? and s.provider_session_id = ? and s.deleted_at is null`);
 
-  /** 実行中の一覧の、許可か質問を待っている会話の札を全部（統括自身も含む）。 */
+  /** 実行中の一覧の、許可か質問を待っている会話の確認を全部（統括自身も含む）。 */
   function locate(): Located[] {
     const out: Located[] = [];
     let device: string | null | undefined;
@@ -155,8 +155,8 @@ export function createOrchestratorAsks(deps: OrchestratorAsksDeps): Orchestrator
         });
         continue;
       }
-      // 口に札が無い会話（画面に札が読めない Claude Code、まだ要求が届いていない Codex と opencode）は、伝えるだけにする。
-      // 問いは hook と本文に残ったものから出す（答えるのは画面の札を見てからなので、ここで出す選択肢では押さない）。
+      // 口に確認が無い会話（画面に確認が読めない Claude Code、まだ要求が届いていない Codex と opencode）は、伝えるだけにする。
+      // 問いは hook と本文に残ったものから出す（答えるのは画面の確認を見てからなので、ここで出す選択肢では押さない）。
       const kind = l.waitingFor;
       const tool = l.permission?.tool ?? null;
       const asking = kind === 'question' || tool === 'AskUserQuestion';

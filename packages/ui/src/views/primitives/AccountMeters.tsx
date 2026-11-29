@@ -6,7 +6,7 @@ import { useT } from './language.tsx';
 
 /**
  * アカウント 1 つ分の、色の点・名前・プラン・メールと、5 時間と週の使用率の 2 本の棒。
- * 切り替えの開いた先と、新規セッションのダイアログの札で使い回す（どちらも押す札の中身で、押すのは外側）。
+ * 切り替えの開いた先と、新規セッションのダイアログのチップで使い回す（どちらも押すチップの中身で、押すのは外側）。
  * 押す部品の中に置くので、中身は phrasing content（span）だけで組む。
  * 棒は UsageGauge と同じ形（.gauge-bar と .gauge-fill）で、警告の印（data-high）は presenter が決めた high に従う。
  * showResets のときは、枠が戻る時刻を右に添える。
@@ -46,7 +46,7 @@ export function AccountMeters(props: { account: AccountView; showResets: boolean
 }
 
 /**
- * 札の中の 1 本の行（見出し、棒、%、戻る時刻）。切り替えの面の Codex の札（AccountSwitcher.tsx）も使う。
+ * カードの中の 1 本の行（見出し、棒、%、戻る時刻）。切り替えの面の Codex のカード（AccountSwitcher.tsx）も使う。
  * present が偽になったら（5 時間の枠が無くなった）、行を collapseOut で畳んでから外す。畳む間は最後の値のまま出す。
  */
 export function MeterRow(props: { name: string; label: string; short: string; gauge: AccountGauge | null; showResets: boolean; present?: boolean }) {

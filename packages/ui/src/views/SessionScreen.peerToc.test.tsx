@@ -39,7 +39,7 @@ function screenOf(slice: Partial<PeerChatSlice>) {
 const turns = [turn('u1', NOW - 120_000), turn('u2', NOW - 60_000)];
 
 describe('セッション画面: ほかの PC の会話の右の欄（目次）', () => {
-  it('札が無くても、目次があれば右の欄を出す（終わった画面は目次だけ）', () => {
+  it('カードが無くても、目次があれば右の欄を出す（終わった画面は目次だけ）', () => {
     const { container } = screenOf({ card: null, turnCount: 2, turnsLoaded: true, turns });
     expect(container.querySelector('.c-body > .toc-slot')).not.toBeNull();
     expect(container.querySelector('.c-body')).not.toHaveAttribute('data-toc');
@@ -48,7 +48,7 @@ describe('セッション画面: ほかの PC の会話の右の欄（目次）'
     expect(container.querySelector('.toc-pane')).toHaveTextContent('2 ターン');
   });
 
-  it('札があれば、札の下に目次を置く', () => {
+  it('カードがあれば、カードの下に目次を置く', () => {
     const { container } = screenOf({ status: 'busy', card: card(), turnCount: 2, turnsLoaded: true, turns });
     const now = screen.getByRole('region', { name: 'セッションの現在の状態' });
     const toc = container.querySelector('.toc-pane')!;
@@ -56,7 +56,7 @@ describe('セッション画面: ほかの PC の会話の右の欄（目次）'
     expect(now.parentElement).toBe(toc.parentElement);
   });
 
-  it('turnCount が無い（古い相手）ときは目次も札も無く、右の欄を出さない', () => {
+  it('turnCount が無い（古い相手）ときは目次もカードも無く、右の欄を出さない', () => {
     const { container } = screenOf({ card: null, turnCount: null });
     expect(container.querySelector('.toc-slot')).toBeNull();
     expect(container.querySelector('.c-body')).toHaveAttribute('data-toc', 'none');

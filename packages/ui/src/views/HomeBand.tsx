@@ -22,8 +22,8 @@ import { setOrchestratorOpen } from './orchestratorOpen.ts';
  * 錠剤は groups の並びのまま出す。群を足す（確認の要約、未解決のプロジェクト）には、presentHomeBand の extra に群を渡すだけでよい。
  * 開いている群は View の中に持つ（設計書 4.4）。はじめは Presenter の morning（朝に開く群）で、あとは利用者が決める。
  * 押した群が開き、開いている群をもう一度押すと閉じる。引き出しは 1 つずつしか開かない。
- * 0 件の群は薄い札にして押せない。件数が 0 になった群の引き出しは残さない。
- * searching の間は引き出しを閉じ、錠剤を件数だけの札にする（注記は添えない。押せない錠剤がそれを言う）。検索が終われば、元の開き方へ戻る。
+ * 0 件の群は薄いラベルにして押せない。件数が 0 になった群の引き出しは残さない。
+ * searching の間は引き出しを閉じ、錠剤を件数だけのバッジにする（注記は添えない。押せない錠剤がそれを言う）。検索が終われば、元の開き方へ戻る。
  * どの群も 0 件のときは何も描かない。「実行中のセッションはありません」の 1 行は、画面の側が出す。
  * note は帯の右端に添える 1 行の注記で、画面が渡す（始める前の確認の要約など）。
  * 群が progress を持てば錠剤の横に進みの棒を、fold を持てば引き出しの末尾に畳んだ 1 行を出す（始める前の確認）。畳んだ行を押すと、済んだものの行が開く。
@@ -73,7 +73,7 @@ export function HomeBand(props: HomeBandProps & { searching?: boolean; note?: st
       <div className="band">
         {props.groups.map((g) => {
           const chip = { label: g.label, count: g.count, countText: g.countText, icon: g.icon, tone: g.tone, rolling: true, mark: g.mark ?? null } as const;
-          // 検索の間と 0 件は、onClick を渡さず、読むだけの札にする。
+          // 検索の間と 0 件は、onClick を渡さず、読むだけのラベルにする。
           const bar = g.progress !== undefined ? <span className="band-prog" aria-hidden="true"><span style={{ width: `${g.progress}%` }} /></span> : null;
           if (searching || g.count === 0) return <Fragment key={g.id}><CountChip {...chip} />{bar}</Fragment>;
           const expanded = shown?.id === g.id;
@@ -275,7 +275,7 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
       <Lead lead={r.lead} />
       {/* エージェントの絵（一覧の行と同じ 20px の枠）。出さないとき（agent が無い）は枠ごと置かない。 */}
       {r.agent !== undefined && <span className="c-agent" data-agent={r.agent ?? 'none'}>{r.agent && <AgentIcon kind={r.agent} />}</span>}
-      {/* 小札（「任意」、提案の出どころ）は名前の後ろに置く。名前がボタンの行では、ボタンの外に置いて読み上げの名前に混ぜない。 */}
+      {/* ラベル（「任意」、提案の出どころ）は名前の後ろに置く。名前がボタンの行では、ボタンの外に置いて読み上げの名前に混ぜない。 */}
       {r.opensOrchestrator
         ? <button type="button" className="c-name c-link" onClick={() => setOrchestratorOpen(true)}>{r.name}</button>
         : open
@@ -287,7 +287,7 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
         // 確認の行は、説明を先に切り、命令（コピーする文）を残す。
         ? <span className="c-text"><span className="c-desc">{r.text}</span>{r.detail !== null && <i>{r.detail}</i>}</span>
         : r.ask
-          // 許可待ちは、道具の札と命令（等幅）を先に、Claude の説明を後ろに置く（試作の B1）。
+          // 許可待ちは、道具のラベルと命令（等幅）を先に、Claude の説明を後ろに置く（試作の B1）。
           ? <span className="c-text"><span className="c-tool">{r.ask.tool}</span>{r.ask.input !== '' && <code className="c-cmd">{r.ask.input}</code>}{r.text !== '' && <span className="c-why">{r.text}</span>}</span>
           : <span className="c-text">{r.text}{r.text !== '' && r.detail !== null && '　'}{r.detail !== null && <i>{r.detail}</i>}</span>}
       <span className="c-end">
@@ -303,13 +303,13 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
   );
 }
 
-/** 「答える」。押すと行の下の札を開閉する（端末は開かない）。 */
+/** 「答える」。押すと行の下の確認を開閉する（端末は開かない）。 */
 function RevealButton(props: { action: BandAction; open: boolean; onToggle: () => void }) {
   const a = props.action;
   return <button type="button" className={bandButtonClass(a)} aria-label={a.ariaLabel} aria-expanded={props.open} disabled={a.disabled} onClick={props.onToggle}>{a.label}</button>;
 }
 
-/** 行の下に開く札。開くと growIn、閉じると collapseOut。選択肢は横並びの丸ボタン（styles/home.css）。 */
+/** 行の下に開く確認。開くと growIn、閉じると collapseOut。選択肢は横並びの丸ボタン（styles/home.css）。 */
 function RowAsk(props: { card: NonNullable<BandRow['answerCard']>; open: boolean }) {
   const emit = useEmit();
   const { card } = props;

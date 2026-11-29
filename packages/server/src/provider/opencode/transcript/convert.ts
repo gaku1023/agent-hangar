@@ -108,7 +108,7 @@ export function convertMessage(m: unknown, seqStart: number): IndexRecord {
       return rec;
     }
     case 'model-switched': {
-      // TUI の /models の切り替えは、選んだ後の最初の送信で会話に当たる（2.1.4）。返答を待たずに札を切り替えるため、今の値のモデルとして持つ。
+      // TUI の /models の切り替えは、選んだ後の最初の送信で会話に当たる（2.1.4）。返答を待たずに表示を切り替えるため、今の値のモデルとして持つ。
       const model = modelOf(m.model);
       if (model) { facts.model = model; facts.modelSelected = true; }
       const { id: _id, type, time: _time, ...rest } = m;

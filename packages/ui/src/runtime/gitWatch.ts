@@ -12,7 +12,7 @@ const CHUNK = 200;
 export type GitWatchDeps = {
   fetch: (ids: string[]) => Promise<GitDto>;
   apply: (g: GitDto) => void;
-  /** 実行中のセッション。見えていなくても取る（ホームの引き出し、サイドバー、現在の札）。 */
+  /** 実行中のセッション。見えていなくても取る（ホームの引き出し、サイドバー、現在のカード）。 */
   live: () => string[];
   /** 窓が前にあるか（document.visibilityState）。裏にある間は取らない。 */
   visible: () => boolean;

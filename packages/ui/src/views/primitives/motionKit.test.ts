@@ -80,7 +80,7 @@ describe('motionKit', () => {
     await hangOut(box);
     expect(calls).toHaveLength(0);
   });
-  it('並べて入る形は、riseIn を --stagger ずつ遅らせる。札の入れ替えの薄れは --dur-swap で、最後の形を残す', async () => {
+  it('並べて入る形は、riseIn を --stagger ずつ遅らせる。チップの入れ替えの薄れは --dur-swap で、最後の形を残す', async () => {
     tokens('420ms');
     const calls = fakeAnimate();
     const els = [document.createElement('div'), document.createElement('div'), document.createElement('div')];
@@ -313,7 +313,7 @@ describe('motionKit', () => {
     tokens('0ms');
     expect(resizeFrom(el, 120)).toBeNull();
   });
-  it('横の補間は、幅を前の幅から今の幅へ動かす（新しいセッションのエージェントの札）', () => {
+  it('横の補間は、幅を前の幅から今の幅へ動かす（新しいセッションのエージェントのチップ）', () => {
     tokens('420ms');
     const calls = fakeAnimate();
     const el = document.createElement('button');
@@ -322,7 +322,7 @@ describe('motionKit', () => {
     resizeFrom(el, 130, 'x');
     expect(calls[0]!.frames).toEqual([{ width: '130px' }, { width: '96px' }]);
   });
-  it('高さだけを畳む形は、不透明度に触れない（先に薄れた札を、もう一度見せない）', async () => {
+  it('高さだけを畳む形は、不透明度に触れない（先に薄れた通知カードを、もう一度見せない）', async () => {
     tokens('100ms');
     const calls = fakeAnimate();
     await collapseOut(document.createElement('div'), 'y', { fade: false });

@@ -66,7 +66,7 @@ describe('createMcpApp', () => {
     expect(JSON.parse(parsed.result.content[0]!.text)).toMatchObject({ session_id: alphaId, state: 'failed', reason: 'not_running' });
     expect((await call('list_projects', {})).headers.get('content-type')).toContain('application/json');
   });
-  it('wait_for_session は、呼び手が進みの札を付けたら待つ間に進みを流す', async () => {
+  it('wait_for_session は、呼び手が進みの印を付けたら待つ間に進みを流す', async () => {
     const busy = createMcpApp({ db, deviceId: 'd', port: 4177, token: TOKEN, waitProgressMs: 50, runs: { start: () => { throw new Error('not in this test'); } }, usage: () => ({ fiveHour: null, sevenDay: null, updatedAt: null }),
       live: () => [{ sessionId: SESSION_ALPHA, status: 'busy', name: null, nameSource: null, cwd: '/x', pid: 1 }] });
     const res = await busy.request('/', { method: 'POST', headers: H, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'wait_for_session', arguments: { session_id: alphaId, timeout_seconds: 1 }, _meta: { progressToken: 7 } } }) });

@@ -12,11 +12,11 @@ export const ENDED_LINE_KEY: Record<EndedLine, 'session.ended.opencode' | 'sessi
 };
 
 export type AgentText = {
-  /** 新規ダイアログのエージェントの札と一覧の行の名前。 */
+  /** 新規ダイアログのエージェントのチップと一覧の行の名前。 */
   launchLabel: 'launch.agent.claude' | 'launch.agent.opencode' | 'launch.agent.codex';
-  /** 「いま」の札の、聞かれていることの見出し。 */
+  /** 「いま」のカードの、聞かれていることの見出し。 */
   questionLabel: 'session.strip.questionLabel' | 'session.strip.opencode.questionLabel' | 'session.strip.codex.questionLabel';
-  /** 「いま」の札の、このターンの意図の見出しと、その title（意図を書くのは MCP を呼んだモデル）。 */
+  /** 「いま」のカードの、このターンの意図の見出しと、その title（意図を書くのは MCP を呼んだモデル）。 */
   intentLabel: 'session.strip.opencode.intentLabel' | 'session.strip.codex.intentLabel';
   intentMeta: 'session.strip.opencode.intentMeta' | 'session.strip.codex.intentMeta';
   /** 終わった画面の本文の最後の 1 行（再開できるとき）。Claude Code は付けない。 */

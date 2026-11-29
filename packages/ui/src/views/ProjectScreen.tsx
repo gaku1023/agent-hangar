@@ -26,7 +26,7 @@ import type { ProjectGitProps } from '../presenters/git.ts';
 const ARTIFACT_LIMIT = 3;
 
 /**
- * 右パネルの 1 つの節（A1）。見出しの左のシェブロンを押すと中身を折りたたみ、見出しだけの札になる。件数と確認待ちの札は見出しに残る。
+ * 右パネルの 1 つの節（A1）。見出しの左のシェブロンを押すと中身を折りたたみ、見出しだけの表示になる。件数と確認待ちのバッジは見出しに残る。
  * 折りたたんだ節はプロジェクトごとに覚える（project.railFold、mediator/projectRail.ts）。
  * 中身は FoldBox で growIn と collapseOut で出入りし、折りたたみの間も外さない（TODO の欄の書きかけを残す）。
  * 見出しは右パネルのスクロールの間も節の上に留まる（workbench.css の .rail-h）。
@@ -133,7 +133,7 @@ export function ProjectScreen(props: ProjectProps) {
           <span className="mono faint">{props.path ?? t('projectScreen.path.none')}</span>
           {/* ルートのブランチと件数（試作の 2-4 の A）。場所の情報の隣に置き、見出しの行は増やさない。 */}
           {props.git?.root && <GitChip id={`proj:${props.id}`} chip={props.git.root} />}
-          {/* パスはあるが、この PC で見つからない。押すと場所の再指定へ進む（プロジェクトの一覧の赤い札と同じ入口）。 */}
+          {/* パスはあるが、この PC で見つからない。押すと場所の再指定へ進む（プロジェクトの一覧の赤いラベルと同じ入口）。 */}
           {!props.resolved && props.path !== null && (
             <button type="button" className="project-path-warn" onClick={() => emit({ type: 'project.resolve.open', id: props.id })}><Icon name="warning" />{t('projectScreen.path.missing')}</button>
           )}

@@ -29,7 +29,7 @@
 .orch-dot[data-switching='true'] { animation: orch-breathe var(--breathe-period) ease-in-out infinite; }
 @keyframes orch-breathe { 50% { opacity: 0.35; transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { .orch-dot[data-switching='true'] { animation: none; } }
-/* ⌘J の札（.toc-slot-head kbd）と同じ。丸の左に置き、丸を右端に残す。 */
+/* ⌘J の表示（.toc-slot-head kbd）と同じ。丸の左に置き、丸を右端に残す。 */
 .orch-keys { margin-left: auto; font-size: var(--fs-xs); color: var(--ink-3); }
 .orch-keys + .orch-dot-close { margin-left: 0; }
 /* メニューの頭の状態の行。色の点は丸と同じ tone。 */

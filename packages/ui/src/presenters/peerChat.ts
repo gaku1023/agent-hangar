@@ -15,15 +15,15 @@ import { peerChatDeviceName } from './peerChatDevice.ts';
  * 対象は、ほかの PC の会話（Claude Code、Codex、opencode）である。相手の hangar が古いとき、見続けられないときは null で、読み取り専用のトランスクリプトのまま。
  */
 
-/** 会話の中の札の 1 行。手元の会話のフォルダの信頼の札も同じ形にして、PeerChatCard を使い回す。 */
+/** 会話の中の確認の 1 行。手元の会話のフォルダの信頼の確認も同じ形にして、PeerChatCard を使い回す。 */
 export type PeerChatAskRow = Extract<PeerChatRow, { kind: 'ask' }>;
 /**
- * 許可と質問の札の部品（views/AskCard.tsx）が描く値。peer chat の列、本文の真上の帯、ホームの行で同じものを使う。
- * hostOnly は、この画面から答えられない札の案内の文（答えられる札と、答えが付いた札は null）。
+ * 許可と質問の確認の部品（views/AskCard.tsx）が描く値。peer chat の列、本文の真上の帯、ホームの行で同じものを使う。
+ * hostOnly は、この画面から答えられない確認の案内の文（答えられる確認と、答えが付いた確認は null）。
  * secret は入力を伏せ字にし、答えの行に値を残さない。textKind・min・max は数の欄の確かめ。
  */
 export type AskCardModel = {
-  askId: string; askKind: 'permission' | 'question'; title: string; /** 札の理由。命令の下に小さく出す。 */ reason?: string | null; header: string | null; input: string | null;
+  askId: string; askKind: 'permission' | 'question'; title: string; /** 確認の理由。命令の下に小さく出す。 */ reason?: string | null; header: string | null; input: string | null;
   options: { key: string; label: string; description?: string }[]; multi: boolean; allowText: boolean;
   secret: boolean; textKind: 'number' | 'integer' | null; min: number | null; max: number | null;
   answered: string | null; hostOnly: string | null; /** 答えを送って結果を待っている。 */ pending: boolean; /** 受け付けない設定の PC。押せない。 */ locked: boolean;
@@ -118,7 +118,7 @@ export function permissionWord(t: Translate, label: string): string | null {
 
 /**
  * 答えの記録の文。
- * 元の PC の手元で答えた札は、選んだ行が分からない（label が空）。
+ * 元の PC の手元で答えた確認は、選んだ行が分からない（label が空）。
  * 伏せる入力は、値も選んだ行も出さない。
  * 許可の文が英数字で始まるときは、「で」との間に半角空白を置く（「Mac で 1 回だけ許可」）。
  */
@@ -135,7 +135,7 @@ export function answeredText(t: Translate, kind: 'permission' | 'question', secr
 }
 
 function answerLine(t: Translate, it: PeerChatItem, mine: { label: string; deviceName: string } | null): string | null {
-  // この PC から送って、相手の返事を待っている札は、選んだ答えで答えた形に見せる。
+  // この PC から送って、相手の返事を待っている確認は、選んだ答えで答えた形に見せる。
   const a = it.ask?.answered ?? (mine ? { by: { deviceName: mine.deviceName }, label: mine.label } : null);
   if (!a) return null;
   // ディレクトリの信頼の選択肢（Yes, I trust this folder）は許可の語にせず、画面のまま引用する。
@@ -143,8 +143,8 @@ function answerLine(t: Translate, it: PeerChatItem, mine: { label: string; devic
 }
 
 /**
- * 答えの付かない札を閉じて見せるか（開いたまま残さない安全網）。
- * 元の PC が答えの記録を付けそこねても、入力待ちでなくなった、または後ろに項目が続いたら、答えを待つ札ではない。
+ * 答えの付かない確認を閉じて見せるか（開いたまま残さない安全網）。
+ * 元の PC が答えの記録を付けそこねても、入力待ちでなくなった、または後ろに項目が続いたら、答えを待つ確認ではない。
  * 状態がまだ分からない間（status が null）は閉じない。
  */
 function staleAsk(slice: PeerChatSlice, index: number): boolean {
@@ -154,10 +154,10 @@ function staleAsk(slice: PeerChatSlice, index: number): boolean {
 
 /** MCP の道具の名前（mcp__server__tool）は、道具の名前だけにする。 */
 const shortToolName = (name: string): string => name.replace(/^mcp__.+?__/, '');
-/** 送られてくる要旨は頭に道具の名前を持つ（toolSummary）。名前は札に出すので、要旨からは外す。 */
+/** 送られてくる要旨は頭に道具の名前を持つ（toolSummary）。名前は確認に出すので、要旨からは外す。 */
 const dropName = (summary: string, name: string): string => (summary === name ? '' : summary.startsWith(`${name} `) ? summary.slice(name.length + 1) : summary);
 
-/** 続けて並ぶ 2 本以上のツールを 1 行にまとめる。間に文や札が挟まれば区切る。 */
+/** 続けて並ぶ 2 本以上のツールを 1 行にまとめる。間に文や確認が挟まれば区切る。 */
 function foldTools(rows: PeerChatRow[], t: Translate): PeerChatRow[] {
   const out: PeerChatRow[] = [];
   let run: Extract<PeerChatRow, { kind: 'tool' }>[] = [];
@@ -178,7 +178,7 @@ function foldTools(rows: PeerChatRow[], t: Translate): PeerChatRow[] {
   return out;
 }
 
-/** 札の部品（views/AskCard.tsx）が描く値にする。peer chat の列と、この PC の札（本文の真上の帯、ホームの行）で共用する。 */
+/** 確認の部品（views/AskCard.tsx）が描く値にする。peer chat の列と、この PC の確認（本文の真上の帯、ホームの行）で共用する。 */
 export function askModelOf(t: Translate, ask: PeerChatAsk, o: { text?: string | null; answered: string | null; hostOnly: string | null; pending: boolean; locked: boolean }): AskCardModel {
   return { askId: ask.askId, askKind: ask.kind, title: t(ask.tool === FOLDER_TRUST_TOOL ? 'stop.folder.trust' : ask.kind === 'permission' ? 'peerChat.ask.permission' : 'peerChat.ask.question'), reason: ask.title ?? null, header: ask.header ?? null, input: ask.input ?? o.text ?? null, options: ask.options, multi: ask.multi, allowText: ask.allowText, secret: ask.secret === true, textKind: ask.textKind ?? null, min: ask.min ?? null, max: ask.max ?? null, answered: o.answered, hostOnly: o.hostOnly, pending: o.pending, locked: o.locked };
 }
@@ -204,7 +204,7 @@ function rowOf(t: Translate,it: PeerChatItem, slice: PeerChatSlice, index: numbe
 
 /**
  * 画面に出す状態。
- * この PC から札に答えて、相手の返事を待っている間は、答えたあとの状態（許可は実行中、拒否は入力待ち）に見せる。
+ * この PC から確認に答えて、相手の返事を待っている間は、答えたあとの状態（許可は実行中、拒否は入力待ち）に見せる。
  */
 function statusOf(store: Store, sessionId: string, slice: PeerChatSlice): PeerChatStatus | null {
   const hold = store.peerAnswered[sessionId];
@@ -224,12 +224,12 @@ export function presentPeerChat(store: Store, sessionId: string, t: Translate): 
   if (!isPeerChatCandidate(s) || slice.phase === 'fallback') return null;
   const device = peerChatDeviceName(store, s!, slice);
   const myId = store.device?.id ?? null;
-  // この PC から札に答えて、相手の返事を待っている間は、答えたあとの状態（許可は実行中、拒否は入力待ち）に見せる。
+  // この PC から確認に答えて、相手の返事を待っている間は、答えたあとの状態（許可は実行中、拒否は入力待ち）に見せる。
   const status = statusOf(store, sessionId, slice);
-  // 本体は入力を受け付けていて、裏だけが動いている（元の PC が札の材料で知らせる。status は busy のまま）。手元の会話と同じ「バックグラウンドで作業中」で見せ、預かりの案内は出さない。
+  // 本体は入力を受け付けていて、裏だけが動いている（元の PC がカードの材料で知らせる。status は busy のまま）。手元の会話と同じ「バックグラウンドで作業中」で見せ、預かりの案内は出さない。
   const aside = status === 'busy' && slice.card?.aside != null;
   const myName = store.device?.name ?? '';
-  // 読み足した古い分を頭に足した本文。札の閉じ判定（staleAsk）も、この並びの中の位置で見る。
+  // 読み足した古い分を頭に足した本文。確認の閉じ判定（staleAsk）も、この並びの中の位置で見る。
   const all = { ...slice, items: joinedItems(slice) };
   const rows: PeerChatRow[] = foldTools(all.items.map((it, i) => rowOf(t, it, all, i, device, myName)), t);
   for (const q of slice.queued) {
@@ -260,7 +260,7 @@ export function presentPeerChat(store: Store, sessionId: string, t: Translate): 
       hint,
       offline: offline ? t('peerChat.composer.offline', { device }) : null,
       canTakeOver: offline && isPeerChatCandidate(s),
-      // 札が出ている間（waiting）は、Escape が札の断りになり、元の PC が ask-mismatch で断る。止めるボタンは出さない。
+      // 確認が出ている間（waiting）は、Escape が確認の断りになり、元の PC が ask-mismatch で断る。止めるボタンは出さない。
       canInterrupt: !offline && !hostError && !clockOff && !locked && status === 'busy' && !aside,
       sending: slice.sending,
     },
@@ -269,7 +269,7 @@ export function presentPeerChat(store: Store, sessionId: string, t: Translate): 
   };
 }
 
-/** 札の材料の行を、presentNowCard が読む形（TranscriptEvent）に戻す。 */
+/** カードの材料の行を、presentNowCard が読む形（TranscriptEvent）に戻す。 */
 function cardEvents(c: PeerChatCard): TranscriptEvent[] {
   return c.events.map((e): TranscriptEvent => e.kind === 'user' ? { kind: 'user', seq: e.seq, ...(e.ts !== undefined ? { ts: e.ts } : {}), text: e.text }
     : e.kind === 'tool_call' ? { kind: 'tool_call', seq: e.seq, ...(e.ts !== undefined ? { ts: e.ts } : {}), toolId: e.toolId, name: e.name, input: e.input, summary: '' }
@@ -277,7 +277,7 @@ function cardEvents(c: PeerChatCard): TranscriptEvent[] {
 }
 
 /**
- * ほかの PC の会話の、右の欄の現在の札。
+ * ほかの PC の会話の、右の欄の現在のカード。
  * 元の PC が送った材料（slice.card）を、手元の会話と同じ presentNowCard に通して組む。
  * 材料が無い（古い相手、止まった会話、見続けられない）ときは null で、画面は右の欄を出さない。
  * アーティファクトは数だけを持つ（本文は元の PC のもの）。

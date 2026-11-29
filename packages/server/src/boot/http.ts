@@ -341,7 +341,7 @@ export function bootHttp(p: {
       version: VERSION,
     },
     ...(p.peerChat ? { peerQueued: () => p.peerChat!.host.queued(), peerRush: (id: string) => p.peerChat!.host.rush(id) } : {}),
-    // 統括がこの PC の会話の札に答える口。ほかの PC の答えと同じ答え手と記録を通す（同じ札に 2 度打たない）。
+    // 統括がこの PC の会話の質問に答える口。ほかの PC の答えと同じ答え手と記録を通す（同じ確認に 2 度打たない）。
     ...(p.peerChat ? { askLocal: p.peerChat.host.local, peerAsks: () => p.peerChat!.asks.snapshot(), askChanged: (id: string) => { p.peerChat!.asks.check(id); } } : {}),
     codexStatus: () => codex.status(),
     opencodeOptions: (dir, o) => p.opencode.options.get(dir, o),

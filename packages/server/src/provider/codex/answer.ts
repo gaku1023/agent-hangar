@@ -3,7 +3,7 @@ import type { CodexPending } from './asks.ts';
 import type { CodexRpcLike } from './live.ts';
 
 /**
- * Codex の札に、app-server の API で答える（peer chat、docs/design.md「別の PC の会話と話す」）。
+ * Codex の確認に、app-server の API で答える（peer chat、docs/design.md「別の PC の会話と話す」）。
  * 要求（サーバからの JSON-RPC）の応答を hangar の接続で書き、`serverRequest/resolved` が来るのを待って確かめる。
  * 応答の形は app-server の schema（compat の見本。CommandExecutionRequestApprovalResponse など）による。
  */
@@ -11,12 +11,12 @@ import type { CodexRpcLike } from './live.ts';
 /** 応答を書いてから、resolved を待つ長さ。 */
 export const CODEX_RESOLVE_WAIT_MS = 3000;
 
-/** 札の入り口。CodexLive がこの口を持つ（askHandle）。 */
+/** 確認の入り口。CodexLive がこの口を持つ（askHandle）。 */
 export type CodexAskSource = {
   askHandle(providerSessionId: string): { pending: CodexPending[]; rpc: CodexRpcLike } | null;
 };
 
-/** 待っている要求を、共通の札の形にする。api の requestKey は hangar の接続での要求の id（stableId には入れない）。 */
+/** 待っている要求を、共通の確認の形にする。api の requestKey は hangar の接続での要求の id（stableId には入れない）。 */
 export function codexAgentAsk(p: CodexPending): AgentPendingAsk {
   const api = { requestKey: p.key, method: p.raw.method };
   if (p.kind === 'permission') {
@@ -70,10 +70,10 @@ function resolvedFor(key: string): (method: string, params: unknown) => boolean 
 }
 
 /**
- * Codex の札を読み、答える口（AgentAskPort）。
+ * Codex の確認を読み、答える口（AgentAskPort）。
  * answer は、応答を書いてから serverRequest/resolved を CODEX_RESOLVE_WAIT_MS まで待つ。
  * 来たら 'ok'。来ないまま要求が残っていれば 'unreachable'（画面の道へ）。来ないうえに要求が消えていれば 'gone'（先に別の接続で解かれた）。
- * 書く前に要求がもう無ければ 'gone'。接続が無い、閉じている、API で答えられない札は 'unreachable'。
+ * 書く前に要求がもう無ければ 'gone'。接続が無い、閉じている、API で答えられない確認は 'unreachable'。
  */
 export function createCodexAskPort(source: CodexAskSource, o: { resolveWaitMs?: number } = {}): AgentAskPort {
   const waitMs = o.resolveWaitMs ?? CODEX_RESOLVE_WAIT_MS;

@@ -49,7 +49,7 @@ export type AgentParts = {
    * 配る層（LiveHub、索引）にはまだ載せない。載せるのは段 B の後続（B4、B5）である。
    */
   codex: CodexDriver;
-  /** Codex の状態の面（peer chat の札の口と、API での中断が、待っている要求と動いているターンを引く）。codex の driver に差したものと同じ。 */
+  /** Codex の状態の面（peer chat の確認の口と、API での中断が、待っている要求と動いているターンを引く）。codex の driver に差したものと同じ。 */
   codexLive: CodexLive;
   /**
    * opencode の serve の管理（boot/opencode.ts）を driver に渡す。

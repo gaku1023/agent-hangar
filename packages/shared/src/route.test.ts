@@ -83,7 +83,7 @@ describe('settingsSectionOf', () => {
 });
 
 describe('codex の面', () => {
-  it('Codex の面は Codex の節にある（未検証の版の札の「設定を開く」が開く）', () => {
+  it('Codex の面は Codex の節にある（未検証の版の通知カードの「設定を開く」が開く）', () => {
     expect(settingsSectionOf('codex')).toBe('agentCodex');
     expect(parseRoute('#/settings?at=codex')).toEqual({ name: 'settings', at: 'codex' });
     expect(formatRoute({ name: 'settings', at: 'codex' })).toBe('#/settings?at=codex');

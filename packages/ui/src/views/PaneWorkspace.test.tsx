@@ -88,7 +88,7 @@ describe('PaneWorkspace', () => {
     expect(headers()).toHaveLength(3);
   });
 
-  it('ペインの見出しにステータスの札、主の操作、⋯、ⓘ、☰、✕ がある', async () => {
+  it('ペインの見出しにステータス、主の操作、⋯、ⓘ、☰、✕ がある', async () => {
     const m = await mounted();
     await m.open('s2');
     const h = headers()[0]!;
@@ -151,7 +151,7 @@ describe('PaneWorkspace', () => {
     expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(0);
   });
 
-  it('分割しても、サイドバーの行にペインの番号の札を付けない。操作中のペインの行だけに印を付ける', async () => {
+  it('分割しても、サイドバーの行にペインの番号のバッジを付けない。操作中のペインの行だけに印を付ける', async () => {
     const m = await mounted();
     await m.open('s2');
     const rows = Array.from(document.querySelectorAll<HTMLElement>('.side-live-row'));

@@ -23,7 +23,7 @@ const FILE_DEBOUNCE_MS = 120;
 type Pending = { id: number; name: string; result?: Attachment };
 const keyOf = (t: Trigger) => `${t.kind}${t.start}:${t.query}`;
 
-/** 添付 1 件の札。絵が読めなければ（置き場から消えた、など）、拡張子の印に替える。 */
+/** 添付 1 件のチップ。絵が読めなければ（置き場から消えた、など）、拡張子の印に替える。 */
 function AttachmentCard(props: { attachment: Attachment; onRemove: () => void }) {
   const t = useT();
   const a = props.attachment;
@@ -49,11 +49,11 @@ function Marked(props: { text: string; query: string }) {
  * 初期プロンプトの欄。先頭か空白の直後の / でスキルとコマンドの候補を、同じく @ でプロジェクトのファイルの候補を出す。
  * 候補が開いている間だけ、↑↓・Enter・Tab・Esc をここで受けて外へ伝えない。
  * 閉じている間の打鍵は外（起動ダイアログ）へそのまま流す。Enter の改行と ⌘Enter の起動を変えないためである。
- * 貼り付け、ドロップ、添付ボタンで受けたファイルは置き場へ送り、欄の下に札で並べる（パスを文に足すのは起動のとき）。
+ * 貼り付け、ドロップ、添付ボタンで受けたファイルは置き場へ送り、欄の下にチップで並べる（パスを文に足すのは起動のとき）。
  * hero は新しいセッションのダイアログの主役の欄で、高さを 150px から始め、ダイアログを開いたときの焦点を受ける（data-autofocus）。placeholder は空のときの案内である。
  * 候補はダイアログの外（body）に描く。ダイアログは backdrop-filter を持ち、中の fixed はダイアログ基準になるからである（Listbox と同じ）。
  */
-export function PromptComposer(props: { id: string; value: string; onChange: (value: string) => void; projectId: string | null; attachments: Attachment[]; onAttachmentsChange: (next: Attachment[]) => void; onPendingChange?: (count: number) => void; remote?: boolean; hero?: boolean; placeholder?: string; /** 欄の中で、打つ文の下に分けて見せる引用（書き換えない）。送るときに足すのは呼び手。 */ quote?: string; /** info は引用を中立の色にする（注意とセットアップの状況）。無ければエラーの色。 */ quoteTone?: 'info'; /** 欄の箱の先頭（打つ欄の上）に置くもの。続きからの元の会話の札。 */ band?: ReactNode }) {
+export function PromptComposer(props: { id: string; value: string; onChange: (value: string) => void; projectId: string | null; attachments: Attachment[]; onAttachmentsChange: (next: Attachment[]) => void; onPendingChange?: (count: number) => void; remote?: boolean; hero?: boolean; placeholder?: string; /** 欄の中で、打つ文の下に分けて見せる引用（書き換えない）。送るときに足すのは呼び手。 */ quote?: string; /** info は引用を中立の色にする（注意とセットアップの状況）。無ければエラーの色。 */ quoteTone?: 'info'; /** 欄の箱の先頭（打つ欄の上）に置くもの。続きからの元の会話の表示。 */ band?: ReactNode }) {
   /** 別の PC へ頼むときは、この PC のファイルを添付も候補にも出さない。 */
   const fileProject = props.remote ? null : props.projectId;
   const t = useT();
@@ -148,7 +148,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
   };
   const remove = (path: string) => { atts.current = atts.current.filter((a) => a.path !== path); changed.current(atts.current); };
 
-  // 送っている最中の送信。札は渡された順に出したいので、後のものが先に終わっても、先のものが終わるまで確定を待つ（result を持って待つ）。
+  // 送っている最中の送信。チップは渡された順に出したいので、後のものが先に終わっても、先のものが終わるまで確定を待つ（result を持って待つ）。
   const [pending, setPending] = useState<Pending[]>([]);
   const queue = useRef<Pending[]>([]);
   const reported = useRef(0);

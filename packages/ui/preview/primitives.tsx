@@ -1,9 +1,9 @@
 // 部品を試作と並べて撮るための頁。`npm run dev -w @agent-hangar/ui` のあと /preview/primitives.html を開く。
 // 本番の bundle には入らない（vite の入口は index.html だけ）。
 // ?open=info|perm で、その部品のポップオーバーを開いた形で出す。例の値は作り物である。
-// 札の列（LaunchChips）は ?state=first|regular|bypass|extras と ?w=（列の幅 px。起動ダイアログの本文は 520）で出す。
+// チップの列（LaunchChips）は ?state=first|regular|bypass|extras と ?w=（列の幅 px。起動ダイアログの本文は 520）で出す。
 // ?only=band で、ホームの帯と引き出しの 4 つの形だけを出す（撮るとき用）。
-// ?only=session で、セッション画面 C の部品（現在の札、冒頭の 1 枚、見出しの札、目次だけの右パネル）を出す（preview/session.tsx）。
+// ?only=session で、セッション画面 C の部品（現在のカード、冒頭の 1 枚、見出しのラベル、目次だけの右パネル）を出す（preview/session.tsx）。
 // ?only=recovery で、設定のクラウド同期の節の「リカバリーキーを再発行」を偽の API で動かす（preview/recovery.tsx、撮るとき用）。
 // ?only=bell で、ヘッダーのベルと知らせの一覧を出す（撮るとき用）。?case=open（既定）|closed|read|empty|en|narrow。例の値は作り物である。
 import { useState, type CSSProperties } from 'react';
@@ -66,7 +66,7 @@ function Band() {
   );
 }
 
-/** 小さい札（セッション画面の試作の .lead-chips）。 */
+/** 小さいチップ（セッション画面の試作の .lead-chips）。 */
 function Small() {
   return (
     <div id="small" style={row}>
@@ -79,7 +79,7 @@ function Small() {
 
 const PERMS = ['既定', 'Plan', 'Manual', 'Accept edits', 'Auto', "Don't ask"];
 
-/** 新しいセッションの札の列（試作 N2 の .set-row）。権限モードの札は、開いた先をポップオーバーで出す。 */
+/** 新しいセッションのチップの列（試作 N2 の .set-row）。権限モードのチップは、開いた先をポップオーバーで出す。 */
 function Settings() {
   return (
     <div id="settings" style={row}>
@@ -125,7 +125,7 @@ const LAUNCH_STATES: Record<string, Partial<LaunchChipValues>> = {
 };
 const BASE_VALUES: LaunchChipValues = { model: '', effort: '', permissionMode: '', worktree: '', name: '', addDirs: '' };
 
-/** 新しいセッションの札の列（試作 N2 の .set-row）。値は部品の中で変わる。例のアカウントとプロジェクトは作り物である。 */
+/** 新しいセッションのチップの列（試作 N2 の .set-row）。値は部品の中で変わる。例のアカウントとプロジェクトは作り物である。 */
 function Launch() {
   const params = new URLSearchParams(location.search);
   const [values, setValues] = useState<LaunchChipValues>({ ...BASE_VALUES, ...LAUNCH_STATES[params.get('state') ?? 'regular'] });
@@ -257,10 +257,10 @@ createRoot(document.getElementById('root')!).render(only === 'session' ? (
 ) : (
   <div style={{ maxWidth: 960, margin: '0 auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
     <h1 style={{ margin: 0, fontSize: 'var(--fs-lg)' }}>部品の試験用の頁</h1>
-    <section style={card}><h2 style={h2}>数の札（ホームの帯）</h2><Band /></section>
-    <section style={card}><h2 style={h2}>数の札（小さい）</h2><Small /></section>
-    <section style={card}><h2 style={h2}>設定の札（新しいセッション）</h2><Settings /></section>
-    <section style={card}><h2 style={h2}>新しいセッションの札の列（LaunchChips）</h2><Launch /></section>
+    <section style={card}><h2 style={h2}>数のバッジ（ホームの帯）</h2><Band /></section>
+    <section style={card}><h2 style={h2}>数のバッジ（小さい）</h2><Small /></section>
+    <section style={card}><h2 style={h2}>設定のチップ（新しいセッション）</h2><Settings /></section>
+    <section style={card}><h2 style={h2}>新しいセッションのチップの列（LaunchChips）</h2><Launch /></section>
     <section style={card}><h2 style={h2}>見出しの (i)</h2><InfoHeader /></section>
     <BandCases />
   </div>

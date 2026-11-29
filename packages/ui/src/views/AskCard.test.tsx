@@ -15,7 +15,7 @@ function mount(row: AskCardModel, extra: { onOpenTerminal?: () => void } = {}) {
   return { onAnswer, ...r, update: (next: AskCardModel) => r.rerender(<LanguageRoot language="ja"><AskCard row={next} onAnswer={onAnswer} {...extra} /></LanguageRoot>) };
 }
 
-describe('AskCard（札の部品）', () => {
+describe('AskCard（確認の部品）', () => {
   it('理由は命令の下に出す。命令と同じ文なら出さない', () => {
     const { container, update } = mount(model({ askKind: 'permission', input: 'echo hi > a.txt', reason: 'テスト用のファイルを作るため' }));
     const why = container.querySelector('.pchat-ask-why')!;
@@ -87,7 +87,7 @@ describe('AskCard（札の部品）', () => {
     expect(screen.getByRole('button', { name: '答える' })).toBeDisabled();
   });
 
-  it('答えられない札は、openTerminal を渡すと選択肢を出さず「ターミナルを開く」ボタンを出す', () => {
+  it('答えられない確認は、openTerminal を渡すと選択肢を出さず「ターミナルを開く」ボタンを出す', () => {
     const onOpenTerminal = vi.fn();
     const { container } = mount(model({ askKind: 'permission', options: [{ key: 'once', label: '1 回だけ許可' }], allowText: false, hostOnly: '案内' }), { onOpenTerminal });
     expect(container.querySelector('.pchat-opt')).toBeNull();
@@ -96,7 +96,7 @@ describe('AskCard（札の部品）', () => {
     expect(container.querySelector('.pchat-ask-hostonly')).toBeNull();
   });
 
-  it('答えられない札は、openTerminal が無ければ今の案内の一行のまま', () => {
+  it('答えられない確認は、openTerminal が無ければ今の案内の一行のまま', () => {
     const { container } = mount(model({ allowText: false, hostOnly: 'Mac の画面で答えると進みます' }));
     expect(container.querySelector('.pchat-ask-hostonly')).toHaveTextContent('Mac の画面で答えると進みます');
     expect(screen.queryByRole('button', { name: 'ターミナルを開く' })).toBeNull();

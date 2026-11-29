@@ -31,7 +31,7 @@ describe('元の PC の側の表示（presentPeerOrigin）', () => {
     expect(presentPeerOrigin(s, 's1', t)!.band).toBe('Mac、Win から 3 件を預かっています。止まったら渡します');
   });
 
-  it('peerChat.delivered で札の文と鍵を持つ。預かりが空でも札は残る', () => {
+  it('peerChat.delivered で通知の文と鍵を持つ。預かりが空でも通知は残る', () => {
     let s = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     s = applyServerEvent(s, { type: 'peerChat.queue', sessionId: 's1', queued: [] });
     s = applyServerEvent(s, { type: 'peerChat.delivered', sessionId: 's1', from: mac, at: 1234 });
@@ -44,7 +44,7 @@ describe('元の PC の側の表示（presentPeerOrigin）', () => {
     expect(presentPeerOrigin(s, 's1', en)!.flash!.text).toBe('Sent from Mac');
   });
 
-  it('会話が消えたら、預かりも札も捨てる', () => {
+  it('会話が消えたら、預かりも通知も捨てる', () => {
     let s = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     s = applyServerEvent(s, { type: 'peerChat.delivered', sessionId: 's1', from: mac, at: 5 });
     s = applyServerEvent(s, { type: 'session.removed', id: 's1' });

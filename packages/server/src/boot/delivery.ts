@@ -44,7 +44,7 @@ export type DeliveryParts = AgentParts & {
   folderTrust: FolderTrustLive;
   /** hook から届いた許可の確認（sessions/permissionAsks.ts）。登録の読み直しのたびに、入力待ちの登録へ中身を足す。 */
   permissionAsks: PermissionAsks;
-  /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。札に答える手（peer/chat）が決め、台本が受け取る。 */
+  /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。質問に答える手（peer/chat）が決め、台本が受け取る。 */
   hookDecisions: HookDecisions;
   /** デスクトップ通知の並び（sessions/stopNotices.ts）。書くのは知らせの見張り（boot/runs.ts）、読むのは殻（GET /api/notify/feed）。 */
   osNotices: OsNoticeFeed;
@@ -91,9 +91,9 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
   // opencode の写し（serve の出来事の流れ）。会話を起こすまで行は無い。
   live.add(agents.opencode.live);
   // opencode は hook を持たないので、許可と問いは流れから受け、hook の受け口と同じ書き手で書く（sessions/agentAsks.ts）。
-  // 起動後にモデルの長さが足りずに断られたら、右下の札で知らせる（「整えて再開」）。
+  // 起動後にモデルの長さが足りずに断られたら、右下の通知カードで知らせる（「整えて再開」）。
   agents.opencode.contextShort((sessionId) => { publisher.broadcast({ type: 'opencode.contextShort', sessionId }); });
-  // 起動後に、この PC に無いモデルで断られたら、右下の札で知らせる（「別のモデルでやり直す」）。
+  // 起動後に、この PC に無いモデルで断られたら、右下の通知カードで知らせる（「別のモデルでやり直す」）。
   agents.opencode.modelMissing((sessionId, model) => { publisher.broadcast({ type: 'opencode.modelMissing', sessionId, model }); });
   // Codex の写し（app-server の通知）。起こした会話だけが載る。許可と問いは opencode と同じ書き手で書く。
   live.add(agents.codex.live);

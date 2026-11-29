@@ -28,7 +28,7 @@ describe('サイドバーの「統括」の行', () => {
     mount(null);
     expect(screen.queryByRole('button', { name: /統括/ })).toBeNull();
   });
-  it('数があれば札を出す', () => {
+  it('数があればバッジを出す', () => {
     const { container } = mount(orch({ tone: 'waiting', waiting: 1, unread: 2, count: 3 }));
     expect(container.querySelector('.nav-orch .nav-count')?.textContent).toContain('3');
   });

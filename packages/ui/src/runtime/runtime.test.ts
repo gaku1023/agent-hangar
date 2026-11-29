@@ -463,7 +463,7 @@ describe('createRuntime', () => {
       expect(rt.getState().toasts).toEqual([expect.objectContaining({ level: 'info', message: 'shop に統合しました' })]);
     });
 
-    it('同期で他の PC のプロジェクトが降りたら、降りた分を覚える。3 件が別々の知らせで届いても、1 つの札にまとまる', async () => {
+    it('同期で他の PC のプロジェクトが降りたら、降りた分を覚える。3 件が別々の知らせで届いても、1 つの通知カードにまとまる', async () => {
       const { rt, wsHandlers } = harness();
       rt.start();
       wsHandlers[0]!.onOpen();
@@ -679,7 +679,7 @@ describe('配信のまとめ', () => {
     expect(rt.getStore().projects.b).toBeDefined();
   });
 
-  it('同期で降りたプロジェクトは、まとめて当てても 1 つの札にまとまる', async () => {
+  it('同期で降りたプロジェクトは、まとめて当てても 1 つの通知カードにまとまる', async () => {
     const { rt, wsHandlers, batches } = await setup();
     const arrived = (id: string): ProjectDto => ({ ...project(id), path: null, resolved: false, unresolved: { kind: 'elsewhere', previousPath: `/o/${id}`, deviceName: 'Mac mini' } });
     for (const id of ['a', 'b']) wsHandlers[0]!.onEvent({ type: 'project.upsert', project: arrived(id) });
@@ -1017,7 +1017,7 @@ describe('起動とターミナル', () => {
     expect(cancelPrep).toHaveBeenCalledWith('key-12345678');
     expect(rt.getState().toasts).toEqual([]);
   });
-  it('コンテキスト不足の札の「再ロードして再開」は整え直しを頼み、済んだら札を済んだ印にする。失敗はトーストで出す', async () => {
+  it('コンテキスト不足の通知カードの「再ロードして再開」は整え直しを頼み、済んだら通知カードを済んだ印にする。失敗はトーストで出す', async () => {
     const prepareModels = vi.fn(async () => undefined);
     const { rt } = harness({ prepareModels });
     rt.start();
@@ -2348,7 +2348,7 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
       expect(rt.getStore().readiness).toEqual(READY);
     }
   });
-  it('起動のたびに、セットアップのすゝめの写しの場所と版を取る。取れなくても知らせず、札を出さない（null のまま）', async () => {
+  it('起動のたびに、セットアップのすゝめの写しの場所と版を取る。取れなくても知らせず、カードを出さない（null のまま）', async () => {
     const guide = { path: '~/.agent-hangar/setup-guide.md', version: '0.7.0', sha: '3f9a1c2e', prompt: 'p' };
     const setupGuide = vi.fn(async () => guide);
     const { rt, wsHandlers } = harness({ setupGuide });
@@ -3237,7 +3237,7 @@ describe('git の表示（ランタイム）', () => {
     const front = () => { for (const cb of visible) cb(); };
     return { ...h, poll, front };
   }
-  it('開いたときの読み込みの失敗は札にする。周期と窓が前に戻ったときの読み直しの失敗は札にしない（積もらない）', async () => {
+  it('開いたときの読み込みの失敗は通知カードにする。周期と窓が前に戻ったときの読み直しの失敗は通知カードにしない（積もらない）', async () => {
     const projectGit = vi.fn(async (): Promise<never> => { throw new Error('500 /api/projects/p1/git'); });
     const { rt, poll, front } = await projectOpen(projectGit);
     rt.emit({ type: 'project.git.load', projectId: 'p1' });
@@ -3252,7 +3252,7 @@ describe('git の表示（ランタイム）', () => {
     // 裏の読み直しは失敗してもプロジェクトを外さない（404 でないものは、無いとは限らない）。
     expect(rt.getStore().projects.p1).toBeDefined();
   });
-  it('読み直しでプロジェクトが無い（404）と分かったら、Store から外し、札は出さず、それ以後は読まない', async () => {
+  it('読み直しでプロジェクトが無い（404）と分かったら、Store から外し、通知カードは出さず、それ以後は読まない', async () => {
     let gone = false;
     const projectGit = vi.fn(async () => {
       if (gone) throw new ApiNotFoundError('プロジェクトが未検出');
@@ -3388,7 +3388,7 @@ describe('既読', () => {
   });
 });
 
-describe('閉じている間に溜まったイベントの札の読み込み（#563）', () => {
+describe('閉じている間に溜まったイベントの通知カードの読み込み（#563）', () => {
   const held = [{ bindingId: 'b1', facts: [{ source: 'github' as const, event: 'ci_done', repo: 'o/r', number: 3, receivedAt: 1 }] }];
   const cloud = { ...boot, sync: { ...syncStatus, workerCompat: 12 } } as BootstrapDto;
   it('イベントを使える PC では、起動のたびに溜まった山を読む。使えない PC では読まない', async () => {
@@ -3409,7 +3409,7 @@ describe('閉じている間に溜まったイベントの札の読み込み（#
     expect(offApi).not.toHaveBeenCalled();
     expect(off.rt.getStore().heldEvents).toEqual([]);
   });
-  it('サーバの events.held を受けたら読み直す。起動のあとに積まれた分も札になる', async () => {
+  it('サーバの events.held を受けたら読み直す。起動のあとに積まれた分も通知カードになる', async () => {
     let now: typeof held = [];
     const heldEvents = vi.fn(async () => ({ held: now }));
     const { rt, wsHandlers } = harness({ bootstrap: vi.fn(async () => cloud), heldEvents });

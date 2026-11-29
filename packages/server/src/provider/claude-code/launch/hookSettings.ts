@@ -31,15 +31,15 @@ export type HookSettingsInput = {
 const HOOK_TIMEOUT_SECONDS = 10;
 /**
  * 許可の確認の hook が、答えを待つ上限の秒数。
- * 切れても札は画面に残るので、画面の道に落ちるだけである（Claude Code 2.1.326 で確かめた）。
+ * 切れても確認は画面に残るので、画面の道に落ちるだけである（Claude Code 2.1.326 で確かめた）。
  */
 const PERMISSION_WAIT_SECONDS = 3600;
 
 /**
  * PermissionRequest は、道具の許可を求める画面が出るときに走る（hooks/permission.ts）。
- * 許可待ちの札と通知に、何の許可か（道具と命令）を出すために受け取る。全部の道具に当てる。
+ * 許可の確認と通知に、何の許可か（道具と命令）を出すために受け取る。全部の道具に当てる。
  * これだけは同期（async なし）で走らせる。台本は、別の PC や統括からの答えが決まるまで待ち、答えを出力する（launch/hookScript.ts）。
- * 待っている間も札は画面に出ていて、画面で先に答えてもよい（台本は待ちが閉じたと分かって抜ける）。答えが無ければ何も出力しない。
+ * 待っている間も確認は画面に出ていて、画面で先に答えてもよい（台本は待ちが閉じたと分かって抜ける）。答えが無ければ何も出力しない。
  * PostToolUse を全部の道具に広げると、呼び出しのたびに台本が走るので広げない。許可待ちを抜けたことは登録でわかる。
  */
 export function hookSettingsJson(o: HookSettingsInput): string {

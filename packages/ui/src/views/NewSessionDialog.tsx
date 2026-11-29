@@ -22,22 +22,22 @@ import { PcMenu } from './PcMenu.tsx';
 const PROMPT_ID = 'new-session-prompt';
 
 /**
- * 起動ダイアログ（N2）。主役は焦点の入った大きな初期プロンプトの欄で、設定はその下の札の 1 行（LaunchChips）に並ぶ。
- * 札はプロジェクト、アカウント（2 件以上のときだけ）、モデル、effort レベル、権限モード、worktree と、名前と追加ディレクトリを足す「＋」である。
- * 札の組み立て（プロジェクトの検索とまとまり、フォルダの扱い、エージェントごとの札、起動の params の組み立て）は useLaunchChoice にあり、予定のフォームと共有する。
+ * 起動ダイアログ（N2）。主役は焦点の入った大きな初期プロンプトの欄で、設定はその下のチップの 1 行（LaunchChips）に並ぶ。
+ * チップはプロジェクト、アカウント（2 件以上のときだけ）、モデル、effort レベル、権限モード、worktree と、名前と追加ディレクトリを足す「＋」である。
+ * チップの組み立て（プロジェクトの検索とまとまり、フォルダの扱い、エージェントごとのチップ、起動の params の組み立て）は useLaunchChoice にあり、予定のフォームと共有する。
  * ここに残るのは、初期プロンプトと添付、下書き、埋めて開いたときの種、起動前の準備、送信中と失敗の表示である。
  * 空欄と既定は params に含めない（利用者の Claude Code の設定に従わせるため）。
- * 欄と札の値はすべてここの状態で持つ。値を札に常に見せ、下書きを戻して消せるようにするためである。
+ * 欄とチップの値はすべてここの状態で持つ。値をチップに常に見せ、下書きを戻して消せるようにするためである。
  * プロジェクトを選ばなければクイックセッション（scratch）で始まり、何も選ばずに ⌘↵ で起動できる。props.scratch は開いたときにその行を選んでおくかどうかである。
- * 札の値の初期値は、選んだプロジェクトの前回値（props.prefs）にする（D1）。前回値のままなら札の下に「前回と同じ」と「既定に戻す」を出す。
- * 前回値にモデルが無ければ、設定の既定のモデル（props.defaultModel）をモデルの札の初めの値にする。「既定に戻す」もモデルはそこへ戻す。
+ * チップの値の初期値は、選んだプロジェクトの前回値（props.prefs）にする（D1）。前回値のままならチップの下に「前回と同じ」と「既定に戻す」を出す。
+ * 前回値にモデルが無ければ、設定の既定のモデル（props.defaultModel）をモデルのチップの初めの値にする。「既定に戻す」もモデルはそこへ戻す。
  * 名前と初期プロンプトと添付の書きかけは、閉じるときに下書きとして送り、次に開いたときに props.draft から戻す（C1）。
  * 添付があるときの追加ディレクトリ（置き場）は、サーバが claude に渡す引数へ足す。ここでは params.addDirs に混ぜない。
- * アカウントが 2 件以上あるときだけ、プロジェクトの次に「どのアカウントで起こすか」の札を出し、送るときに選んだ id を params.account に必ず入れる。
- * 選んでもいまのアカウントは変えない（account.choose は出さない）。1 件以下のときは札も params.account も出さず、今までと変わらない。
- * 権限モードに Bypass permissions を選ぶと、札が赤い縁になり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログは足さない。
- * opencode（ベータ）を設定で有効にしたとき（props.opencode）だけ、札の先頭に「エージェント」を出す。opencode を選ぶと、アカウント、モデル、effort、権限モード、worktree、追加ディレクトリの札と信頼の注記を外し、
- * モード、モデル、自動承認の札を出す。モードとモデルは、選んだ場所の一覧（opencode.options）から選ぶ。前回のエージェントと opencode のモデルは、プロジェクトごとの前回値から戻す。
+ * アカウントが 2 件以上あるときだけ、プロジェクトの次に「どのアカウントで起こすか」のチップを出し、送るときに選んだ id を params.account に必ず入れる。
+ * 選んでもいまのアカウントは変えない（account.choose は出さない）。1 件以下のときはチップも params.account も出さず、今までと変わらない。
+ * 権限モードに Bypass permissions を選ぶと、チップが赤い縁になり、起動のボタンが赤い「Bypass permissions で起動」になる。確認のダイアログは足さない。
+ * opencode（ベータ）を設定で有効にしたとき（props.opencode）だけ、チップの先頭に「エージェント」を出す。opencode を選ぶと、アカウント、モデル、effort、権限モード、worktree、追加ディレクトリのチップと信頼の注記を外し、
+ * モード、モデル、自動承認のチップを出す。モードとモデルは、選んだ場所の一覧（opencode.options）から選ぶ。前回のエージェントと opencode のモデルは、プロジェクトごとの前回値から戻す。
  * 前回のモデルが一覧から消えていたら、デフォルトに戻す（opencodeModelChoice）。切り替えの動きは agentSwap.ts（M1）。
  * 打鍵のたびには送らない。送るたびに画面全体を描き直すことになるからである。
  * プロジェクトが未選択のまま送っても止めない。未選択の判定は Mediator が持ち、失敗のメッセージが error として戻ってくる。
@@ -77,7 +77,7 @@ export function NewSessionDialog(props: NewSessionProps) {
   const [attachments, setAttachments] = useState<Attachment[]>(draft?.attachments ?? []);
   // 置き場へ送っている最中の添付の数。終わるまで起動させない（添付が抜けたまま起動しないため）。
   const [uploading, setUploading] = useState(0);
-  // 開いたときに下書きを戻したか。「破棄」を押すまで見出しに札を出す。
+  // 開いたときに下書きを戻したか。「破棄」を押すまで見出しにラベルを出す。
   const [restored, setRestored] = useState(draft !== null);
 
   // 閉じるとき（どの経路で閉じても、ダイアログは外される）に、書きかけを下書きとして送る。
@@ -118,7 +118,7 @@ export function NewSessionDialog(props: NewSessionProps) {
   // answer は、準備が止まって聞かれたことへの答え（LaunchPrepChoice）。同じ詳細に添え、新しい鍵で送り直す。
   const submit = (answer?: LaunchPrepChoice) => {
     if (props.submitting || (uploading > 0 && !peer)) return;
-    // 札の選んだ値が起動を止めているときは送らず、原因の札（赤い縁、data-blocking）を揺らして目を向けさせる。
+    // チップの選んだ値が起動を止めているときは送らず、原因のチップ（赤い縁、data-blocking）を揺らして目を向けさせる。
     if (lc.chipBlocked) {
       document.querySelectorAll<HTMLElement>('.dialog-new-session [data-blocking="true"]').forEach((el) => shakeX(el));
       return;
@@ -153,7 +153,7 @@ export function NewSessionDialog(props: NewSessionProps) {
     if (e.key !== 'Enter' || isComposing(e)) return;
     if (e.metaKey || e.ctrlKey) { e.preventDefault(); submit(); return; }
     if ((e.target as HTMLElement).tagName === 'TEXTAREA') return;
-    // 札、ボタン、チェックの Enter は、その部品の操作である。起動には使わない。
+    // チップ、ボタン、チェックの Enter は、その部品の操作である。起動には使わない。
     if ((e.target as HTMLElement).closest('button, [role="checkbox"]')) return;
     e.preventDefault();
     submit();
@@ -165,7 +165,7 @@ export function NewSessionDialog(props: NewSessionProps) {
     if (box) fadeIn(box);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => emit({ type: 'overlay.close' });
-  // 起動前の準備。進みの箱は準備が走っている間（送信中）だけ、問いの札は止まっている間（送信中でない）だけ、失敗の札は準備が失敗した後の失敗の文があるときだけ出す。
+  // 起動前の準備。進みの箱は準備が走っている間（送信中）だけ、問いのカードは止まっている間（送信中でない）だけ、失敗のカードは準備が失敗した後の失敗の文があるときだけ出す。
   // 準備の進みが無い起動（Claude Code、ローカルでないモデル）は、どれも出さず今までの見た目のままである。
   const prep = props.prep ?? null;
   const preparing = props.submitting && prep !== null && prep.phase === 'running';
@@ -246,7 +246,7 @@ function WorkerOutdatedBand(props: { open: boolean; compat: number | null }) {
 }
 
 /**
- * 続きからの、元の会話の札（名前と直近の発言）。入力欄の上に伸びて入り、新規に戻すと畳んで出る。
+ * 続きからの、元の会話のカード（名前と直近の発言）。入力欄の上に伸びて入り、新規に戻すと畳んで出る。
  * 開いた直後は動かさず、切り替えたときだけ動かす。
  */
 function ForkOrigin(props: { open: boolean; name: string; last: string | null }) {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# まっさらな Mac（Node も tmux も無い）で、入れた殻が失敗の札を出すことを確かめる。CI の desktop ジョブが呼ぶ。
+# まっさらな Mac（Node も tmux も無い）で、入れた殻が失敗のカードを出すことを確かめる。CI の desktop ジョブが呼ぶ。
 # 使い方: bash apps/desktop/scripts/ci-boot-probe-macos.sh [--hide-system-node] [--port <n>] <Hangar.app> <成果物の置き場>
 #
 # build した .app を一時の場所へ写し、Node が見つからない状態で起こす。
@@ -7,7 +7,7 @@
 #   --hide-system-node を付けると、殻が探す場所のうちホームの外のもの（node.rs の UNIX_NODE_PLACES）にある node を、終わるまで脇へ退ける（sudo）。
 #   ランナーには Homebrew の Node が入っていて、そのままでは殻が見つけてしまう。手元の Mac では付けない。
 # 殻には HANGAR_BOOT_PROBE で書き出しの先を渡す。起動画面が描いた様子を殻がそこへ書き（bootprobe.rs）、
-# boot-probe-check.ts が、札が出て種類が node-missing（Node が無いときの専用の札）、詳細が「Node <版>」を含む文になるまで待つ（上限 60 秒）。
+# boot-probe-check.ts が、カードが出て種類が node-missing（Node が無いときの専用のカード）、詳細が「Node <版>」を含む文になるまで待つ（上限 60 秒）。
 # 画面を撮れれば boot-screen.png を、殻の記録（desktop.log）と一緒に成果物の置き場に残す。撮れなくても落とさない。
 set -u
 
@@ -74,7 +74,7 @@ ditto "$app" "$work/Hangar.app" || exit 1
 mkdir -p "$work/home" "$work/hangar-home"
 printf '{ "nodePath": "%s" }\n' "$work/no-such-node" >"$work/hangar-home/settings.json"
 
-# 札が出るまでの時間を記録に残す（起こしてから、頁が札を描いて書き出すまで。書き出しは 250ms ごとに読む）。
+# カードが出るまでの時間を記録に残す（起こしてから、頁がカードを描いて書き出すまで。書き出しは 250ms ごとに読む）。
 started=$(node -e 'console.log(Date.now())')
 /usr/bin/env -i HOME="$work/home" USER="${USER:-runner}" TMPDIR="${TMPDIR:-/tmp}" \
   HANGAR_HOME="$work/hangar-home" HANGAR_BOOT_PROBE="$out/probe.json" \
@@ -86,9 +86,9 @@ echo "殻を起こした（pid ${pid}）"
 rc=0
 node --experimental-strip-types --no-warnings "$here/boot-probe-check.ts" wait "$out/probe.json" \
   --kind node-missing --detail 'Node [0-9]+' --timeout 60 --pid "$pid" || rc=$?
-echo "札が出るまで: $(( $(node -e 'console.log(Date.now())') - started ))ms（殻を起こしてから）"
+echo "カードが出るまで: $(( $(node -e 'console.log(Date.now())') - started ))ms（殻を起こしてから）"
 
-# 札が描き終わるのを少し待ってから撮る。ランナーで画面の収録が許されていなければ撮れない。
+# カードが描き終わるのを少し待ってから撮る。ランナーで画面の収録が許されていなければ撮れない。
 sleep 1
 if screencapture -x "$out/boot-screen.png" 2>"$out/screencapture.err" && [ -s "$out/boot-screen.png" ]; then
   echo "画面を撮った: boot-screen.png"

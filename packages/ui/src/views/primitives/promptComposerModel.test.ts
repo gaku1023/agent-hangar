@@ -130,7 +130,7 @@ describe('添付の小さな関数', () => {
     expect(dropFileName('/Users/a/Desktop/画面.png')).toBeNull();
     expect(dropFileName('/Users/a/.agent-hangar/drops/sub/x.png')).toBeNull();
   });
-  // HANGAR_HOME を変えていても、置き場の名前は drops のままなので、札の絵は出る。
+  // HANGAR_HOME を変えていても、置き場の名前は drops のままなので、チップの絵は出る。
   it('dropFileName は、HANGAR_HOME が別の場所でも、親のフォルダが drops なら名前を返す', () => {
     expect(dropFileName('/x/custom-home/drops/1-0-a.png')).toBe('1-0-a.png');
     expect(dropFileName('/x/drops/sub/a.png')).toBeNull();
@@ -142,7 +142,7 @@ describe('添付の小さな関数', () => {
     expect(dropFileName('C:\\Users\\a\\Desktop\\画面.png')).toBeNull();
     expect(dropFileName('C:\\x\\dropsy\\a.png')).toBeNull();
   });
-  it('attachmentFromPath は、Windows のパスでも最後の名前を札にする', () => {
+  it('attachmentFromPath は、Windows のパスでも最後の名前をチップにする', () => {
     expect(attachmentFromPath('C:\\Users\\a\\.agent-hangar\\drops\\1700-0-画面_1.png')).toEqual({ path: 'C:\\Users\\a\\.agent-hangar\\drops\\1700-0-画面_1.png', name: '画面_1.png', size: null });
     expect(attachmentFromPath('C:\\Users\\a\\work\\proj\\')).toEqual({ path: 'C:\\Users\\a\\work\\proj\\', name: 'proj', size: null });
     expect(attachmentFromPath('\\\\server\\share\\資料')).toEqual({ path: '\\\\server\\share\\資料', name: '資料', size: null });

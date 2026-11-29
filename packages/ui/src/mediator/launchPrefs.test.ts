@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { launchPrefsOf, readLaunchPrefs } from './launch.ts';
 
 describe('Codex の前回値', () => {
-  it('Codex で起こしたら、エージェントとモデルと推論を残す。権限は残さない。Claude の札と opencode のモデルは前のまま', () => {
+  it('Codex で起こしたら、エージェントとモデルと推論を残す。権限は残さない。Claude のチップと opencode のモデルは前のまま', () => {
     const before = { model: 'opus', effort: 'high', permissionMode: 'plan', opencodeModel: 'p/m' };
     expect(launchPrefsOf({ agent: 'codex', model: 'gpt-x', effort: 'low', permissionMode: 'full-access' }, null, before))
       .toEqual({ model: 'opus', effort: 'high', permissionMode: 'plan', opencodeModel: 'p/m', agent: 'codex', codexModel: 'gpt-x', codexEffort: 'low' });

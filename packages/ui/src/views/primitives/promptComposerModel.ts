@@ -77,8 +77,8 @@ export function composePrompt(body: string, attachments: Attachment[]): string {
 }
 
 // 置き場は HANGAR_HOME の下の drops だが、UI は HANGAR_HOME を知らない。
-// 場所を決め打ちすると、HANGAR_HOME を変えた環境で札の絵が出なくなるので、親のフォルダが drops かどうかで見る。
-// 当てが外れても、サーバが置き場の外を 404 にし、札が拡張子の印へ替わる。
+// 場所を決め打ちすると、HANGAR_HOME を変えた環境でチップの絵が出なくなるので、親のフォルダが drops かどうかで見る。
+// 当てが外れても、サーバが置き場の外を 404 にし、チップが拡張子の印へ替わる。
 // Windows のパス（`C:\…\drops\名前`）も、同じく親のフォルダで見る。
 /** 置き場のファイルらしければ、その名前（GET /api/drops/:name に渡す）。親が drops でないものや、さらに下のフォルダは null。 */
 export function dropFileName(path: string): string | null {
@@ -89,7 +89,7 @@ export function dropFileName(path: string): string | null {
   return parent.base === 'drops' && parent.dir !== '' ? base : null;
 }
 
-/** 殻から届いたパスを添付にする。置き場の名前の頭（時刻と連番）は、札に出す名前から落とす。 */
+/** 殻から届いたパスを添付にする。置き場の名前の頭（時刻と連番）は、チップに出す名前から落とす。 */
 export function attachmentFromPath(path: string): Attachment {
   const base = baseName(path);
   const name = dropFileName(path) ? base.replace(/^\d+-\d+-/, '') : base;

@@ -10,7 +10,7 @@ import type { OpencodeForm, OpencodePermissionRequest } from './client.ts';
  */
 
 /**
- * 許可の確認を、画面の札の形にする。
+ * 許可の確認を、画面の確認の形にする。
  * tool は opencode の道具の名前（2.x の Bash は `shell`）、input は許すかを聞いている中身（shell なら命令の全文）を改行でつないだもの。
  * opencode の shell には説明の引数が無いので、description は無い。
  */

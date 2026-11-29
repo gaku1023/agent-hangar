@@ -68,9 +68,9 @@ export function bandOf(events: TranscriptEvent[], from: number, to: number): Ste
 
 const TONE_ORDER = { error: 0, running: 1, done: 2 } as const;
 
-/* ---- 現在の札（セッション画面の右の欄の上、目次の上） ---- */
+/* ---- 現在のカード（セッション画面の右の欄の上、目次の上） ---- */
 
-/** 札に並べるツール呼び出し 1 つ。name は道具の名前（固有名詞なのでそのまま）、arg は引数の短い形。 */
+/** カードに並べるツール呼び出し 1 つ。name は道具の名前（固有名詞なのでそのまま）、arg は引数の短い形。 */
 export type CardStep = { key: string; name: string; arg: string; mark: 'done' | 'now' | 'fail' | 'wait' };
 /** サブエージェント 1 本。stateLabel は状態の語（実行中、完了、失敗）。 */
 export type CardLane = LaneProps & { stateLabel: string };
@@ -91,16 +91,16 @@ export type NowStop =
   | { kind: 'limit'; head: string; at: string; meter: number | null; hint: string }
   | { kind: 'reset'; head: string; body: string };
 /**
- * opencode の会話の使用量（試作の C1）。札の下に、コンテキストの使用率の細い帯と、トークン・コスト・モデルの小札を置く。
+ * opencode の会話の使用量（試作の C1）。カードの下に、コンテキストの使用率の細い帯と、トークン・コスト・モデルのチップを置く。
  * percent は帯の幅（0 から 100 に収めたもの）で、上限が分からなければ null で帯を出さない。percentLabel は帯の右の数。
- * chips は小札の語（「13.6k トークン」「$0.00」「lmstudio/qwen3.8-27b」）で、届いていない値の札は持たない。
+ * chips はチップの語（「13.6k トークン」「$0.00」「lmstudio/qwen3.8-27b」）で、届いていない値のチップは持たない。
  * Claude の会話は、使用量をヘッダ（5 時間・週）と見出しの (i) に出すので、ここは null である。
  */
 export type NowUsage = { percent: number | null; percentLabel: string; chips: string[] };
 export type NowCardProps = {
-  /** 札の左の縁と灯の色。limit は使用制限の青みの灰である。 */
+  /** カードの左の縁と灯の色。limit は使用制限の青みの灰である。 */
   tone: 'busy' | 'aside' | 'wait' | 'idle' | 'limit';
-  /** 状態の語。画面はこれだけを知らせの領域（role="status"）にする。札の全体は追記のたびに読み上げない。 */
+  /** 状態の語。画面はこれだけを知らせの領域（role="status"）にする。カードの全体は追記のたびに読み上げない。 */
   state: string;
   /** 状態の語の隣に添える経過や進み具合。無ければ空。 */
   sub: string;
@@ -113,7 +113,7 @@ export type NowCardProps = {
   /** 止まっている理由の欄。理由が無ければ null。 */
   stop: NowStop | null;
   intent: CardIntent;
-  /** 札に縦に並べる直近のツール呼び出し（3 つまで）。全部は stepsAll（直近 30 回まで）で、「ほか N」の札のポップオーバーが使う。 */
+  /** カードに縦に並べる直近のツール呼び出し（3 つまで）。全部は stepsAll（直近 30 回まで）で、「ほか N」のチップのポップオーバーが使う。 */
   steps: CardStep[];
   stepsTotal: number;
   stepsAll: CardStep[];
@@ -247,7 +247,7 @@ function plainState(i: CardInput, t: Translate, results: ResultMap): Pick<NowCar
     return { tone: 'wait', state: t('session.strip.state.waiting'), sub: t('session.strip.waited', { time: i.waited }), detail, question: detail !== null };
   }
   // 本体は入力を受け付けていて、裏だけが動いている。作業中の色にしない。
-  // 裏のサブエージェントは札のチップ（担当の数）が見せるので言い直さない。チップの無い裏のシェルだけを 1 行添える。
+  // 裏のサブエージェントはカードのチップ（担当の数）が見せるので言い直さない。チップの無い裏のシェルだけを 1 行添える。
   if (i.aside) {
     const shellOnly = i.aside.agents === 0 && i.aside.shell;
     return { tone: 'aside', state: t('session.strip.state.aside'), sub: '', detail: shellOnly ? t('session.strip.shellRunning') : null, question: false };
@@ -265,7 +265,7 @@ function plainState(i: CardInput, t: Translate, results: ResultMap): Pick<NowCar
   return { tone: 'idle', state: t('session.strip.state.idle'), sub: t('session.strip.idleFor', { time: i.idleFor }), detail: null, question: false };
 }
 
-/** 依頼の冒頭の長さ。札では 3 行で切るので、それより長い分は持たない。 */
+/** 依頼の冒頭の長さ。カードでは 3 行で切るので、それより長い分は持たない。 */
 const REQUEST_MAX = 300;
 const tagText = (text: string, tag: string): string | null => {
   const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text);
@@ -314,7 +314,7 @@ function opencodeIntent(i: CardInput, t: Translate): CardIntent {
   return { kind: 'none', text: '' };
 }
 
-/** opencode の使用量の欄。届いた値だけを札にし、何も無ければ null（欄ごと出さない）。 */
+/** opencode の使用量の欄。届いた値だけをチップにし、何も無ければ null（欄ごと出さない）。 */
 function stripUsage(i: CardInput, t: Translate): NowUsage | null {
   const u = i.usage;
   if (!AGENT_UI_CAPS[i.agent ?? DEFAULT_AGENT_KIND].usagePanel || !u) return null;
@@ -363,10 +363,10 @@ function stripLanes(i: LiveInput, t: Translate): NowCardProps['lanes'] {
 }
 
 /**
- * 現在の札。セッション画面の右の欄の上（目次の上）に置く値を組む（2026-10-11 の試作の A2・B2）。
- * 状態の行、入力待ちの問い、意図の全文、直近 3 つのツール呼び出し、サブエージェントとアーティファクトの数の札である。
+ * 現在のカード。セッション画面の右の欄の上（目次の上）に置く値を組む（2026-10-11 の試作の A2・B2）。
+ * 状態の行、入力待ちの問い、意図の全文、直近 3 つのツール呼び出し、サブエージェントとアーティファクトの数のバッジである。
  * コンテキスト使用量、コスト、ターンとトークンは見出しの (i)（presentDetails）に出す。
- * opencode の会話だけは、札の下に使用量の欄（usage）を置く（試作の C1。opencode には 5 時間・週の枠が無いため）。
+ * opencode の会話だけは、カードの下に使用量の欄（usage）を置く（試作の C1。opencode には 5 時間・週の枠が無いため）。
  */
 export function presentNowCard(i: CardInput, t: Translate): NowCardProps {
   const results = i.results ?? resultsOf(i.events);

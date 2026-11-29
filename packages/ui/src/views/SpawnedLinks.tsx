@@ -28,8 +28,8 @@ export function SpawnedFrom(props: { from: SpawnedFromView | null | undefined })
 }
 
 /**
- * 起動元の画面の見出しの下に出す、起こしたセッションの札の列。子が無ければ何も描かない。
- * 溢れたら横に詰めて切り、高さは増やさない。新しく生まれた札は growIn（横）で出る。
+ * 起動元の画面の見出しの下に出す、起こしたセッションのリンクの列。子が無ければ何も描かない。
+ * 溢れたら横に詰めて切り、高さは増やさない。新しく生まれたリンクは growIn（横）で出る。
  * 最初の 1 枚が生まれたときは、列ごと growIn（縦）で伸びる。セッションを替えた描画と最初の描画では動かさない。
  */
 export function SpawnedPills(props: { sessionId: string; kids: SpawnedChild[] | undefined }) {

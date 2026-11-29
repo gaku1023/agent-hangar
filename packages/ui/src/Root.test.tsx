@@ -125,7 +125,7 @@ describe('Root', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('他の PC から届いただけのプロジェクトは、帯に数えず、プロジェクトの一覧に「この PC にパスがありません」の札で出る。札から「場所を再指定」が開く', async () => {
+    it('他の PC から届いただけのプロジェクトは、帯に数えず、プロジェクトの一覧に「この PC にパスがありません」のカードで出る。カードから「場所を再指定」が開く', async () => {
       const { setHash } = await mounted({ boot: bootWith([arrived('x1'), arrived('x2')]) });
       expect(screen.queryByRole('button', { name: /^パスが不明なプロジェクト/ })).toBeNull();
       act(() => setHash('#/projects'));
@@ -137,7 +137,7 @@ describe('Root', () => {
       expect(screen.getByRole('dialog', { name: 'x1 はこの PC にパスがありません' })).toHaveTextContent('Mac mini でのパス');
     });
 
-    it('同期で他の PC のプロジェクトが降りたら、札を 1 枚だけ出す。「あとで決める」で下がる', async () => {
+    it('同期で他の PC のプロジェクトが降りたら、通知カードを 1 枚だけ出す。「あとで決める」で下がる', async () => {
       const { handlers } = await mounted();
       act(() => { for (const id of ['x1', 'x2', 'x3']) handlers[0]!.onEvent({ type: 'project.upsert', project: arrived(id) }); });
       await flush();
@@ -147,7 +147,7 @@ describe('Root', () => {
       expect(screen.queryByText(/件を受信しました/)).toBeNull();
     });
 
-    it('札の「プロジェクトで表示」で、プロジェクトの一覧へ移る', async () => {
+    it('通知カードの「プロジェクトで表示」で、プロジェクトの一覧へ移る', async () => {
       const { handlers } = await mounted();
       act(() => handlers[0]!.onEvent({ type: 'project.upsert', project: arrived('x1') }));
       await flush();

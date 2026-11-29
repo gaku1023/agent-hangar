@@ -27,37 +27,37 @@ const group = () => screen.getByRole('group', { name: '起動の設定' });
 const chip = (name: string) => within(group()).getByRole('button', { name });
 const chipNames = () => within(group()).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title') ?? b.textContent);
 
-describe('LaunchChips（札の列）', () => {
-  it('プロジェクトの札、モデル、effort レベル、権限モード、worktree、「＋」の順に並べる', () => {
+describe('LaunchChips（チップの列）', () => {
+  it('プロジェクトのチップ、モデル、effort レベル、権限モード、worktree、「＋」の順に並べる', () => {
     render(<Host />);
     expect(chipNames()).toEqual(['web-shop', 'モデル、デフォルト', 'effort レベル、デフォルト', '権限モード、デフォルト', 'worktree、なし', '設定を追加']);
   });
-  it('アカウントを渡したときだけ、プロジェクトの次にアカウントの札を出す', () => {
+  it('アカウントを渡したときだけ、プロジェクトの次にアカウントのチップを出す', () => {
     const { unmount } = render(<Host />);
     expect(screen.queryByRole('button', { name: /^アカウント/ })).toBeNull();
     unmount();
     render(<Host account />);
     expect(chipNames().slice(0, 3)).toEqual(['web-shop', 'アカウント、仕事用', 'モデル、デフォルト']);
   });
-  it('既定のままの札は薄く、値のある札は濃く出す', () => {
+  it('既定のままのチップは薄く、値のあるチップは濃く出す', () => {
     render(<Host initial={{ model: 'opus' }} />);
     expect(chip('モデル、opus')).not.toHaveAttribute('data-tone', 'muted');
     expect(chip('effort レベル、デフォルト')).toHaveAttribute('data-tone', 'muted');
     expect(chip('worktree、なし')).toHaveAttribute('data-tone', 'muted');
   });
-  it('名前を札に見せる（モデル opus、権限モード Accept edits）', () => {
+  it('名前をチップに見せる（モデル opus、権限モード Accept edits）', () => {
     render(<Host initial={{ model: 'opus', permissionMode: 'acceptEdits' }} />);
     expect(chip('モデル、opus')).toHaveTextContent('モデルopus');
     expect(chip('権限モード、Accept edits')).toHaveTextContent('権限モードAccept edits');
   });
-  it('English では札の名前と既定が替わり、権限モードの名前は替わらない', () => {
+  it('English ではチップの名前と既定が替わり、権限モードの名前は替わらない', () => {
     render(<LanguageRoot language="en"><Host initial={{ permissionMode: 'plan' }} /></LanguageRoot>);
     expect(within(screen.getByRole('group', { name: 'Launch settings' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title') ?? b.textContent))
       .toEqual(['web-shop', 'Model: Default', 'Effort level: Default', 'Permission mode: Plan', 'worktree: None', 'Add a setting']);
   });
 
   describe('モデルと effort レベル', () => {
-    it('モデルの札を押すと一覧が開き、選ぶと値を渡して閉じる', () => {
+    it('モデルのチップを押すと一覧が開き、選ぶと値を渡して閉じる', () => {
       const onChange = vi.fn();
       render(<Host onChange={onChange} />);
       const opener = chip('モデル、デフォルト');
@@ -109,7 +109,7 @@ describe('LaunchChips（札の列）', () => {
   });
 
   describe('権限モード', () => {
-    it('札を押すと縦の一覧が開き、選ぶと値を渡して閉じる。一覧に焦点が入る', () => {
+    it('チップを押すと縦の一覧が開き、選ぶと値を渡して閉じる。一覧に焦点が入る', () => {
       const onChange = vi.fn();
       render(<Host onChange={onChange} previousPermission="acceptEdits" />);
       fireEvent.click(chip('権限モード、デフォルト'));
@@ -123,7 +123,7 @@ describe('LaunchChips（札の列）', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(chip('権限モード、Plan')).toHaveFocus();
     });
-    it('Bypass permissions を選ぶと、札が赤い縁と警告の印になる。確認のダイアログは出さない', () => {
+    it('Bypass permissions を選ぶと、チップが赤い縁と警告の印になる。確認のダイアログは出さない', () => {
       render(<Host />);
       fireEvent.click(chip('権限モード、デフォルト'));
       fireEvent.click(screen.getByRole('option', { name: /Bypass permissions/ }));
@@ -142,7 +142,7 @@ describe('LaunchChips（札の列）', () => {
   });
 
   describe('worktree', () => {
-    it('札を押すと入力欄が開き、打つたびに値を渡す。Enter で閉じる', () => {
+    it('チップを押すと入力欄が開き、打つたびに値を渡す。Enter で閉じる', () => {
       const onChange = vi.fn();
       const outer = vi.fn();
       render(<Host onChange={onChange} onKeyDown={outer} />);
@@ -165,13 +165,13 @@ describe('LaunchChips（札の列）', () => {
     });
   });
 
-  describe('「＋」で足せる札（名前、追加ディレクトリ）', () => {
-    it('「＋」を押すと、まだ出ていない札が一覧に並ぶ', () => {
+  describe('「＋」で足せるチップ（名前、追加ディレクトリ）', () => {
+    it('「＋」を押すと、まだ出ていないチップが一覧に並ぶ', () => {
       render(<Host />);
       fireEvent.click(chip('設定を追加'));
       expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['名前', '追加ディレクトリ']);
     });
-    it('名前を選ぶと名前の札が増え、入力欄が開いて焦点が入る。もう一覧には出ない', () => {
+    it('名前を選ぶと名前のチップが増え、入力欄が開いて焦点が入る。もう一覧には出ない', () => {
       const onChange = vi.fn();
       render(<Host onChange={onChange} />);
       fireEvent.click(chip('設定を追加'));
@@ -197,12 +197,12 @@ describe('LaunchChips（札の列）', () => {
       expect(screen.queryByRole('button', { name: '設定を追加' })).toBeNull();
       expect(chipNames().slice(-2)).toEqual(['名前、なし', '追加ディレクトリ、なし']);
     });
-    it('値が入っているとき（下書き、前回の値）は、はじめから札を出し、「＋」の一覧には出さない', () => {
+    it('値が入っているとき（下書き、前回の値）は、はじめからチップを出し、「＋」の一覧には出さない', () => {
       render(<Host initial={{ name: '決済の検証', addDirs: '/work/shared\n/work/docs' }} />);
       expect(chipNames().slice(-2)).toEqual(['名前、決済の検証', '追加ディレクトリ、2 件']);
       expect(screen.queryByRole('button', { name: '設定を追加' })).toBeNull();
     });
-    it('あとから値が入った（下書きを戻した、前回の値に入れ替えた）ときも、札が出る', () => {
+    it('あとから値が入った（下書きを戻した、前回の値に入れ替えた）ときも、チップが出る', () => {
       function Late() {
         const [values, setValues] = useState(BASE);
         return (
@@ -216,15 +216,15 @@ describe('LaunchChips（札の列）', () => {
       expect(screen.queryByRole('button', { name: /^追加ディレクトリ/ })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: '入れ替える' }));
       expect(chip('追加ディレクトリ、1 件')).toBeInTheDocument();
-      // 値が空に戻っても、札は消さない（打っている途中で札が消えないため）。
+      // 値が空に戻っても、チップは消さない（打っている途中でチップが消えないため）。
     });
-    it('値を消しても札は残る', () => {
+    it('値を消してもチップは残る', () => {
       render(<Host initial={{ name: 'a' }} />);
       fireEvent.click(chip('名前、a'));
       fireEvent.change(screen.getByRole('textbox', { name: '名前' }), { target: { value: '' } });
       expect(chip('名前、なし')).toBeInTheDocument();
     });
-    it('追加ディレクトリの欄は 1 行に 1 つで、打つたびに値を渡す。札には件数を出す', () => {
+    it('追加ディレクトリの欄は 1 行に 1 つで、打つたびに値を渡す。チップには件数を出す', () => {
       const onChange = vi.fn();
       render(<Host onChange={onChange} />);
       fireEvent.click(chip('設定を追加'));
@@ -250,7 +250,7 @@ describe('LaunchChips（札の列）', () => {
   });
 
   describe('アカウント', () => {
-    it('札を押すと一覧が開き、選ぶと値を渡す', () => {
+    it('チップを押すと一覧が開き、選ぶと値を渡す', () => {
       const onAccount = vi.fn();
       render(<LaunchChips values={BASE} onChange={() => {}} account={{ value: 'work', options: ACCOUNTS, onChange: onAccount }} />);
       fireEvent.click(screen.getByRole('button', { name: 'アカウント、仕事用' }));
@@ -259,7 +259,7 @@ describe('LaunchChips（札の列）', () => {
       fireEvent.click(within(pop).getByRole('option', { name: '個人用' }));
       expect(onAccount).toHaveBeenCalledWith('home');
     });
-    it('札と一覧の行に色の点を添える', () => {
+    it('チップと一覧の行に色の点を添える', () => {
       const options = [{ value: 'work', label: '仕事用', color: '#3b6ef5' }, { value: 'home', label: '個人用', color: '#c2410c' }];
       render(<LaunchChips values={BASE} onChange={() => {}} account={{ value: 'work', options, onChange: () => {} }} />);
       const opener = screen.getByRole('button', { name: 'アカウント、仕事用' });
@@ -286,7 +286,7 @@ describe('LaunchChips（札の列）', () => {
 describe('LaunchChips のエージェント（opencode、ベータ）', () => {
   const OC = { mode: 'build', modes: [{ id: 'build', description: null }], onMode: vi.fn(), model: '', models: [], defaultModel: null, modelReset: false, onModel: vi.fn(), providers: [], pricesAt: null, fetchedAt: 0, reloading: false, onReload: vi.fn(), onManage: vi.fn(), autoApprove: false, onAutoApprove: vi.fn() };
   const agentOf = (b: HTMLElement) => b.getAttribute('data-agent-only');
-  it('片方のエージェントだけの札は data-agent-only を持ち、エージェント、プロジェクト、名前、「＋」の札は持たない（切り替えの動きが見分ける）', () => {
+  it('片方のエージェントだけのチップは data-agent-only を持ち、エージェント、プロジェクト、名前、「＋」のチップは持たない（切り替えの動きが見分ける）', () => {
     const agent = { value: 'claude-code' as const, onChange: vi.fn(), opencodeNote: null };
     const { unmount } = render(<LaunchChips lead={<button type="button">web-shop</button>} agent={agent} account={{ value: 'work', options: ACCOUNTS, onChange: vi.fn() }} values={{ ...BASE, name: 'n' }} onChange={vi.fn()} />);
     expect(within(group()).getAllByRole('button').map(agentOf)).toEqual([null, null, 'claude-code codex', 'claude-code', 'claude-code', 'claude-code', 'claude-code', null, null]);
@@ -303,7 +303,7 @@ describe('LaunchChips のエージェント（opencode、ベータ）', () => {
     expect(options.map((o) => o.querySelector('.agent-icon')?.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
   });
 
-  it('札にも、選んでいるエージェントの絵を名前の左に出す', () => {
+  it('チップにも、選んでいるエージェントの絵を名前の左に出す', () => {
     const { rerender } = render(<LaunchChips agent={{ value: 'claude-code', onChange: vi.fn(), opencodeNote: null }} values={BASE} onChange={vi.fn()} />);
     const face = () => screen.getByRole('button', { name: /^エージェント、/ });
     expect(face().querySelector('.agent-icon')?.getAttribute('data-agent')).toBe('claude-code');

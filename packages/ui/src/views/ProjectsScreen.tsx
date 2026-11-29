@@ -14,11 +14,11 @@ const STATUSES: ProjectStatus[] = ['active', 'paused', 'done', 'archived'];
 
 /**
  * Projects 画面（P1、行の表）。
- * 1 行 1 プロジェクトで、ステータスの札、名前と場所、いま、セッションの数、最後の活動、「…」を並べる。
+ * 1 行 1 プロジェクトで、ステータス、名前と場所、いま、セッションの数、最後の活動、「…」を並べる。
  * 節は Active、Paused、Done の順で、行の無い節は出さない。Archived は末尾の 1 行から開く。
  * 絞り込みとアーカイブの出し入れは画面内だけの一時状態なので Root が useState で持ち、props で受け取る。
  * 名前は本物のリンクで、行のほかの所を押しても開く。↓ ↑ Home End で前後の行の名前へ焦点を移す。
- * 文は辞書の鍵で引く。ステータスの札は英語のまま、両方の言語で同じ表記にする。
+ * 文は辞書の鍵で引く。ステータスは英語のまま、両方の言語で同じ表記にする。
  */
 export function ProjectsScreen(props: ProjectsProps & { filter: string; onFilter: (s: string) => void; onShowArchived: (b: boolean) => void }) {
   const emit = useEmit();

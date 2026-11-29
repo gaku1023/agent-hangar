@@ -73,7 +73,7 @@ describe('ダイアログ類（英語）', () => {
     noJapanese();
   });
 
-  it('Paused の入力：札、欄、字数', () => {
+  it('Paused の入力：ステータス、欄、字数', () => {
     const choices = pauseChoices(NOW, en);
     expect(choices.map((c) => c.label)).toEqual(['No date', 'This evening', 'Tomorrow', 'Monday', 'Next week', 'Pick a date…']);
     inEnglish(<PauseDialog sessionId="s1" sessionName="Demo" from="candidate" draft="" candidateNote={null} initialReturnOn="2026-10-07" initialReturnTime="" candidateReturnTime={null} wake={{ suggested: { repo: "acme/app", pr: 567, when: "ci_done" }, repo: "acme/app", pr: 567 }} today="2026-10-06" choices={choices} />);

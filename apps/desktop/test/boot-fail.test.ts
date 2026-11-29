@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { updateEn } from '../../../packages/shared/src/i18n/en/update.ts';
 import { updateJa } from '../../../packages/shared/src/i18n/ja/update.ts';
 
-// 起動の失敗の札の文（loading/boot-fail.js）。頁は UI の辞書を持たないので、この小さい日英の表が札の文を全部持つ。
+// 起動の失敗のカードの文（loading/boot-fail.js）。頁は UI の辞書を持たないので、この小さい日英の表がカードの文を全部持つ。
 // 殻は種類と数だけを渡し、文はここで作る（殻は文を書かない）。
 type Info = { kind: string; params?: Record<string, string | number>; detail?: string; lang?: string; version?: string; os?: string; home?: string; sep?: string };
 type View = {
@@ -40,7 +40,7 @@ describe('失敗の種類', () => {
     expect([...m.FAIL_KINDS].sort()).toEqual(['compat-mismatch', 'db-backup-failed', 'db-too-old', 'node-arch-mismatch', 'node-missing', 'node-unstable', 'node-version-mismatch', 'other', 'port-in-use', 'server-exited']);
     expect(m.NODE_KINDS).toEqual(['node-missing', 'node-version-mismatch', 'node-arch-mismatch', 'node-unstable']);
   });
-  it('Node の札のほかの種類は、どちらの言語でも、見出し、何が起きたか、2 つ以上の次にすること、詳細を持つ', () => {
+  it('Node のカードのほかの種類は、どちらの言語でも、見出し、何が起きたか、2 つ以上の次にすること、詳細を持つ', () => {
     for (const lang of ['ja', 'en']) {
       for (const kind of m.FAIL_KINDS.filter((k) => !m.NODE_KINDS.includes(k))) {
         const v = view(kind, { lang, params: { port: 4177, theirs: 1, ours: 2, found: 3, baseline: 10, file: '~/.agent-hangar/hangar.db', dir: '~/.agent-hangar/backups/db' } });
@@ -60,7 +60,7 @@ describe('失敗の種類', () => {
       }
     }
   });
-  it('英語の札には日本語が混ざらない（詳細は記録そのものなので除く）', () => {
+  it('英語のカードには日本語が混ざらない（詳細は記録そのものなので除く）', () => {
     for (const kind of m.FAIL_KINDS) {
       const v = view(kind, { lang: 'en', params: { port: 4177, theirs: 1, ours: 2, found: 3, baseline: 10 } });
       const text = [v.title, v.what, ...v.steps, v.command ?? '', v.footer, ...Object.values(v.labels)].join('\n');
@@ -174,8 +174,8 @@ describe('種類ごとの文', () => {
     const v = view('db-backup-failed', { os: 'Windows 11', sep: '\\', home: '~\\.agent-hangar' });
     expect(v.command).toBe('Get-ChildItem -Force -LiteralPath "$HOME\\.agent-hangar\\backups\\db"');
   });
-  // Hangar.app は macOS の呼び名である。Windows と Linux の札では、アプリを Hangar と呼ぶ。
-  it('macOS のほかでは、札の文に .app と言わず、アプリを Hangar と呼ぶ', () => {
+  // Hangar.app は macOS の呼び名である。Windows と Linux のカードでは、アプリを Hangar と呼ぶ。
+  it('macOS のほかでは、カードの文に .app と言わず、アプリを Hangar と呼ぶ', () => {
     const p = { port: 4177, theirs: 1, ours: 2, found: 3, baseline: 10 };
     for (const os of ['Windows 11', 'Ubuntu 24.04']) {
       for (const lang of ['ja', 'en']) {
@@ -197,7 +197,7 @@ describe('種類ごとの文', () => {
     expect(view('compat-mismatch', { os: 'Windows 11', params: { port: 4177, theirs: 14, ours: 16 } }).steps[1]).toBe('「もう一度試す」をクリックします。この Hangar が同梱のサーバーを起動します');
     expect(view('db-too-old', { os: 'Windows 11', lang: 'en', params: { found: 6, baseline: 10 } }).what).toContain('this Hangar can update version 10 or later');
   });
-  it('macOS の札の文は、Hangar.app と呼ぶまま変えない', () => {
+  it('macOS のカードの文は、Hangar.app と呼ぶまま変えない', () => {
     const v = view('compat-mismatch', { params: { port: 4177, theirs: 16, ours: 14 } });
     expect(v.title).toBe('この Hangar.app は、ポート 4177 で動作中の hangar のサーバーより古いバージョンです');
     expect(v.steps).toEqual(['Hangar.app を新しいバージョンに置き換えます', '置き換えずに使う場合は、そのサーバーを停止してから「もう一度試す」をクリックします']);
@@ -213,11 +213,11 @@ describe('種類ごとの文', () => {
   });
 });
 
-// Node の札（利用者が選んだ形、2026-10-11。版の規則を Node-API に変えて 3 つに分けた、2026-10-13）。
+// Node のカード（利用者が選んだ形、2026-10-11。版の規則を Node-API に変えて 3 つに分けた、2026-10-13）。
 // 見つからない（node-missing）、版が古い（node-version-mismatch）、アーキテクチャが違う（node-arch-mismatch）で、見出しを分ける。
 // 何も無いときは一般の入れ方のコマンドを 1 つ出し、古い Node があるときは今の Node を置き換えない入れ方を先に出す。
-// どの札にも「node を選ぶ…」（Windows は「node.exe を選ぶ…」）を出す。調べた場所と別の入れ方は畳んだ詳細に置く。
-describe('Node の札', () => {
+// どのカードにも「node を選ぶ…」（Windows は「node.exe を選ぶ…」）を出す。調べた場所と別の入れ方は畳んだ詳細に置く。
+describe('Node のカード', () => {
   const need = { min: '22.14', napi: 10, arch: 'arm64' };
   const node = (kind: string, params: Record<string, string | number> = {}, extra: Partial<Info> = {}) =>
     view(kind, { params: { ...need, ...params }, detail: 'Node 22.14 以上（arm64）が見つかりません。\n確認したパス:', ...extra });
@@ -317,7 +317,7 @@ describe('Node の札', () => {
       expect(e.steps[0]).toBe('Get the Windows zip of Node.js 24.16 or later (x64) from nodejs.org');
       expect(`${e.title}${e.what}${e.steps.join('')}`).not.toMatch(KANA_KANJI);
     });
-    it('見つかった版が渡されなければ、見つからない札に落とす', () => {
+    it('見つかった版が渡されなければ、見つからないカードに落とす', () => {
       expect(node('node-unstable', {}, win).title).toBe('Node.js が見つかりません');
     });
     it('選んだ Node が使えない版だったときの文', () => {
@@ -332,12 +332,12 @@ describe('Node の札', () => {
     expect(node('node-version-mismatch', { min: '24.1', found: '22.14.0' }).command).toBe('brew install node@24');
     expect(view('node-missing').what).toBe(reason);
   });
-  it('見つかった版や作りが渡されなければ、見つからない札の文に落とす（? を出さない）', () => {
+  it('見つかった版や作りが渡されなければ、見つからないカードの文に落とす（? を出さない）', () => {
     expect(node('node-version-mismatch').title).toBe('Node.js が見つかりません');
     expect(node('node-arch-mismatch').title).toBe('Node.js が見つかりません');
     expect(node('node-version-mismatch', { found: 'v20; rm' }).title).toBe('Node.js が見つかりません');
   });
-  it('英語の札', () => {
+  it('英語のカード', () => {
     const en = (kind: string, params: Record<string, string | number> = {}, os = 'macOS 15.1') => node(kind, params, { lang: 'en', os, ...(os.startsWith('Windows') ? { sep: '\\' } : {}) });
     const v = en('node-missing');
     expect(v.title).toBe('Node.js was not found');
@@ -383,7 +383,7 @@ describe('Node の札', () => {
     expect(node('node-version-mismatch', { found: '20.18.0' }).copyText.split('\n')[1]).toBe('node-version-mismatch');
   });
 
-  // 「node を選ぶ…」で選んだ Node が合わなかったとき、札に添える文（殻の pick_node の答えから作る）。
+  // 「node を選ぶ…」で選んだ Node が合わなかったとき、カードに添える文（殻の pick_node の答えから作る）。
   describe('選んだ Node が合わないときの文', () => {
     it('Node として答えない、版が古い、アーキテクチャが違う、保存できない、を分けて言う', () => {
       expect(m.pickText('ja', { result: 'notNode', path: '/x/node' })).toBe('/x/node は Node.js として応答しませんでした。node の実行ファイルを選択してください。');
@@ -432,7 +432,7 @@ describe('パスの区切り', () => {
   });
 });
 
-describe('札の下端と全文のコピー', () => {
+describe('カードの下端と全文のコピー', () => {
   it('下端に、アプリの版と OS を出す', () => {
     expect(view('other').footer).toBe('Hangar 0.1.0 · macOS 15.1');
   });
@@ -487,9 +487,9 @@ describe('命令の引用（shellQuote）', () => {
   });
 });
 
-// 札の中の更新（起動に失敗する版を入れた人が、UI まで届かなくても新しいバージョンを受け取る口）。
+// カードの中の更新（起動に失敗する版を入れた人が、UI まで届かなくても新しいバージョンを受け取る口）。
 // 語は UI の辞書（packages/shared の update.*）と同じものを使う。
-describe('札の中の更新', () => {
+describe('カードの中の更新', () => {
   const cur = '0.2.0-rc.5';
   const ja = (u: Upd) => m.updateView('ja', u, cur);
   const en = (u: Upd) => m.updateView('en', u, cur);
@@ -509,7 +509,7 @@ describe('札の中の更新', () => {
     expect(v.band).toBeNull();
     expect(en({ phase: 'latest' }).note).toBe('Up to date');
   });
-  it('新しいバージョンがあれば、札の中に帯を出し、ダウンロードしてインストールを主の釦にする', () => {
+  it('新しいバージョンがあれば、カードの中に帯を出し、ダウンロードしてインストールを主の釦にする', () => {
     const v = ja({ phase: 'available', version: '0.2.1' });
     expect(v.check.hidden).toBe(true);
     expect(v.demote).toBe(true);
@@ -518,7 +518,7 @@ describe('札の中の更新', () => {
     expect(en({ phase: 'available', version: '0.2.1' }).band).toMatchObject({ title: 'Hangar 0.2.1 is available', action: 'Download and install' });
   });
   // Node が無いときは、新しいバージョンを入れても Node は入らない。直ると言わず、今の版だけを言う。
-  it('Node が無いときの札では、新しいバージョンで直るとは言わない', () => {
+  it('Node が無いときのカードでは、新しいバージョンで直るとは言わない', () => {
     expect(m.updateView('ja', { phase: 'available', version: '0.2.1' }, cur, 'node-missing').band!.detail).toBe('現在のバージョンは 0.2.0-rc.5 です。');
     expect(m.updateView('en', { phase: 'available', version: '0.2.1' }, cur, 'node-missing').band!.detail).toBe('You have 0.2.0-rc.5.');
     expect(m.updateView('ja', { phase: 'available', version: '0.2.1' }, cur, 'node-version-mismatch').band!.detail).toBe('現在のバージョンは 0.2.0-rc.5 です。');
@@ -571,7 +571,7 @@ describe('札の中の更新', () => {
     }
   });
   // Smart App Control などにブロックされたときだけは、UI と文を変える（#617）。
-  // 起動画面の札にはリリースページの釦が無いので、行き先も文に書く。
+  // 起動画面のカードにはリリースページの釦が無いので、行き先も文に書く。
   it('アプリの制御にブロックされたら、リリースページから手動で入れるよう言う', () => {
     const blocked: Upd = { phase: 'failed', step: 'install', version: '9.9.9', reason: 'blocked' };
     expect(ja(blocked).band!.detail).toBe('現在のバージョン 0.2.0-rc.5 は変わりません。Smart App Control などにブロックされた可能性があります。リリースページから手動でインストールしてください。');
@@ -588,7 +588,7 @@ describe('札の中の更新', () => {
   it('知らない言語は日本語で出す', () => {
     expect(m.updateView('fr', { phase: 'idle' }, cur).check.label).toBe('更新を確認');
   });
-  it('札の材料は、殻が渡した動いている版をそのまま持つ（帯の文に使う）', () => {
+  it('カードの材料は、殻が渡した動いている版をそのまま持つ（帯の文に使う）', () => {
     expect(view('other', { version: '0.2.0-rc.5' }).current).toBe('0.2.0-rc.5');
     expect(view('other', { version: undefined }).current).toBe('');
   });

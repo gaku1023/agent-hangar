@@ -85,7 +85,7 @@ export type Settings = {
    */
   notifyPreference?: NotifyPreference | null;
   /**
-   * 新しいセッションのモデルの札の初めの値（0.6.0）。プロジェクトに前回の値があれば、画面はそちらを先に使う。
+   * 新しいセッションのモデルのチップの初めの値（0.6.0）。プロジェクトに前回の値があれば、画面はそちらを先に使う。
    * null は Claude Code の既定（--model を渡さない）である。
    */
   defaultModel?: string | null;

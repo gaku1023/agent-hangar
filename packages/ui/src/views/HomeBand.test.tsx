@@ -53,7 +53,7 @@ describe('HomeBand の錠剤', () => {
     expect(pill('実行中 1')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('0 件の群は押せない（ボタンにせず、薄い札で出す）', () => {
+  it('0 件の群は押せない（ボタンにせず、薄いラベルで出す）', () => {
     mount({ ...none, running: [running('x')] });
     expect(screen.queryByRole('button', { name: '要対応 0' })).toBeNull();
     expect(screen.getByText('要対応').closest('.count-chip')).toHaveAttribute('data-zero', 'true');
@@ -188,10 +188,10 @@ describe('HomeBand の行', () => {
   });
 });
 
-// 確認待ちの出どころの小札と、見出しのまとめて片付けるボタン（2026-10-13 の決定、知らせの 9d）。
+// 確認待ちの出どころのラベルと、見出しのまとめて片付けるボタン（2026-10-13 の決定、知らせの 9d）。
 describe('HomeBand の確認待ち（9d）', () => {
   const proposal = (id: string): ConfirmCard => ({ kind: 'session', id, name: `提案 ${id}`, projectName: 'alpha', status: 'done', label: 'Done にする？', note: '直した', ago: '2 時間前', source: 'post_hoc', daysLeft: 3 });
-  it('名前を押せる行でも、名前の後ろに出どころの小札を出し、右に自動で確定するまでの日数を出す', () => {
+  it('名前を押せる行でも、名前の後ろに出どころのラベルを出し、右に自動で確定するまでの日数を出す', () => {
     // 確認待ちだけに件数があるので、朝に開く群として初めから開いている。
     mount({ ...none, confirm: [proposal('s1')] });
     const row = screen.getByRole('button', { name: '提案 s1' }).closest('li')!;
@@ -237,7 +237,7 @@ describe('HomeBand の始める前の確認（2.11.4）', () => {
     expect(container.querySelector('.band-text')).toHaveTextContent(/^始めるには claude が必要です$/);
   });
 
-  it('直すものだけを 1 行ずつ出す。任意の行には「任意」の札があり、右端のボタンは 1 つ', () => {
+  it('直すものだけを 1 行ずつ出す。任意の行には「任意」のラベルがあり、右端のボタンは 1 つ', () => {
     open();
     const rows = drawer().getAllByRole('listitem');
     expect(rows).toHaveLength(3);
@@ -299,7 +299,7 @@ describe('HomeBand の始める前の確認（2.11.4）', () => {
     expect(within(last).getByRole('button')).toHaveTextContent('コピーしました');
   });
 
-  it('検索の最中は、引き出しを閉じて錠剤を件数だけの札にする', () => {
+  it('検索の最中は、引き出しを閉じて錠剤を件数だけのバッジにする', () => {
     mount(none, { extra: [band.group], note: band.note, searching: true });
     expect(screen.queryByRole('region', { name: 'セットアップの確認' })).toBeNull();
     expect(screen.getByText('セットアップの確認').closest('.count-chip')).toHaveTextContent('準備完了 4 / 7');
@@ -527,7 +527,7 @@ describe('HomeBand の要対応の行で答える', () => {
   });
   const withAsk = { ...none, attention: [{ ...waiting('a'), ask: askRow() }] };
 
-  it('札があれば「答える」は端末を開かず、行の下に札を開く。選択肢を押すと ask.answer を送る', () => {
+  it('確認があれば「答える」は端末を開かず、行の下に確認を開く。選択肢を押すと ask.answer を送る', () => {
     const { onAction, container } = mount(withAsk);
     expect(container.querySelector('.crow-ask')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /答える/ }));
@@ -537,7 +537,7 @@ describe('HomeBand の要対応の行で答える', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'ask.answer', sessionId: 'a', askId: 'k1', keys: ['once'] });
   });
 
-  it('もう一度「答える」を押すと札を閉じる', async () => {
+  it('もう一度「答える」を押すと確認を閉じる', async () => {
     const { container } = mount(withAsk);
     const btn = screen.getByRole('button', { name: /^答える/ });
     fireEvent.click(btn);
@@ -546,7 +546,7 @@ describe('HomeBand の要対応の行で答える', () => {
     await waitFor(() => expect(container.querySelector('.crow-ask')).toBeNull());
   });
 
-  it('札が無いときは今のまま端末を開く', () => {
+  it('確認が無いときは今のまま端末を開く', () => {
     const { onAction } = mount({ ...none, attention: [waiting('a')] });
     fireEvent.click(screen.getByRole('button', { name: /ターミナルで回答/ }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 'a', focus: 'terminal' });

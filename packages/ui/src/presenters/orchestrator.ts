@@ -86,7 +86,7 @@ export type OrchestratorPillarProps = {
   voice?: import('@agent-hangar/shared').VoiceStateDto | null;
   /** 見張りの状態（柱のメニュー）。stopped は止まった理由で、止まっていれば停止の代わりに再開を出す。switching の間は操作を押せない。 */
   keeper: { stopped: null | 'user' | 'failures'; switching: boolean };
-  /** 文脈の量（柱の上端の棒）。ratio は棒の幅（0〜1）、over は自動の切り替えの閾値を超えたか、label は札。量が分からなければ null。 */
+  /** 文脈の量（柱の上端の棒）。ratio は棒の幅（0〜1）、over は自動の切り替えの閾値を超えたか、label はラベル。量が分からなければ null。 */
   context: { ratio: number; over: boolean; label: string } | null;
 };
 

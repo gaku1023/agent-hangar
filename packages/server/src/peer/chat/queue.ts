@@ -17,7 +17,7 @@ import type { PeerBlobRef, PeerChatDevice, PeerChatQueued } from '@agent-hangar/
  * 時計は預かりが空になれば止まる。
  *
  * 10 分の数え方。
- * 数えるのは、ターンが止まっている（idle か stopped）間だけで、作業中（busy）と札が出ている間（waiting）は数えない。
+ * 数えるのは、ターンが止まっている（idle か stopped）間だけで、作業中（busy）と確認が出ている間（waiting）は数えない。
  * 途中でターンがまた始まれば、数え直す。
  * 預かった時刻ではなく、止まった時刻から数える。作業が 30 分続いたあとに止まっても、そこから 10 分待つ。
  * 止まっている会話へ、打ちかけのまま来た文は、預かった時刻から数える（止まって何時間もたつ会話で、すぐ捨てないため）。
@@ -47,7 +47,7 @@ export type TurnState = 'busy' | 'idle' | 'waiting' | 'stopped';
 
 export type PeerQueueDeps = {
   now(): number;
-  /** runId の会話のいまの状態。idle のときだけ渡す。waiting は許可か質問の札が出ている。stopped は Claude が動いていない。 */
+  /** runId の会話のいまの状態。idle のときだけ渡す。waiting は許可か質問の確認が出ている。stopped は Claude が動いていない。 */
   turnState(runId: string): TurnState;
   /** この PC の入力欄が空か。読めなかったら投げるか false を返す（渡さない側に倒れる）。 */
   inputEmpty(runId: string): Promise<boolean>;
@@ -73,7 +73,7 @@ export type PeerQueueDeps = {
 };
 
 /**
- * 預かりの変化。T5b が送り主への返事に、T8 が画面の帯と「{device} から送信しました」の札に使う。
+ * 預かりの変化。T5b が送り主への返事に、T8 が画面の帯と「{device} から送信しました」のラベルに使う。
  * item は、そのときの写し（text を含む）。
  * - queued：預かった。
  * - delivering：入力欄へ送り始めた。
@@ -187,7 +187,7 @@ export class PeerQueue {
   /**
    * 中断して渡す（呼び手が Escape を打ったあとに呼ぶ）。
    * by を渡せば、その預かりを先頭へ移す。送った PC（deviceId が同じ）だけができる。省けば先頭（元の PC の帯）。
-   * PEER_QUEUE_RUSH_MS の間は、作業中（busy）でも先頭を渡す。札が出ている間（waiting）と、入力欄に打ちかけがあるときは渡さない。
+   * PEER_QUEUE_RUSH_MS の間は、作業中（busy）でも先頭を渡す。確認が出ている間（waiting）と、入力欄に打ちかけがあるときは渡さない。
    */
   rush(runId: string, by?: { queueId: string; byDeviceId: string }): PeerQueueRush {
     const rs = this.runs.get(runId);
@@ -322,7 +322,7 @@ export class PeerQueue {
     this.emit({ type: 'delivered', runId, item: snap(item), from: item.from });
   }
 
-  /** 渡してよいターンか。止まっていれば渡す。急がせている間は、札が出ていなければ作業中でも渡す。 */
+  /** 渡してよいターンか。止まっていれば渡す。急がせている間は、確認が出ていなければ作業中でも渡す。 */
   private canDeliver(turn: TurnState, rs: RunState): boolean {
     return turn === 'idle' || (rs.rushAt !== null && turn === 'busy');
   }

@@ -16,7 +16,7 @@ describe('更新の状態の移り変わり', () => {
     expect(cardPhase(s)).toBeNull();
   });
 
-  it('確認して新しい版が無ければ最新になり、札は出ない', () => {
+  it('確認して新しい版が無ければ最新になり、通知カードは出ない', () => {
     const s = run(ready(), { type: 'check.start', manual: false }, { type: 'check.done', version: null, at: 1000 });
     expect(s.phase).toEqual({ kind: 'latest' });
     expect(s.checkedAt).toBe(1000);
@@ -28,13 +28,13 @@ describe('更新の状態の移り変わり', () => {
     expect(run(ready(), { type: 'check.start', manual: false })).toMatchObject({ phase: { kind: 'checking' }, manual: false });
   });
 
-  it('新しい版があれば札を出す', () => {
+  it('新しい版があれば通知カードを出す', () => {
     const s = run(ready(), { type: 'check.start', manual: false }, { type: 'check.done', version: '1.5.0', at: 1000 });
     expect(s.phase).toEqual({ kind: 'available', version: '1.5.0' });
     expect(cardPhase(s)).toEqual({ kind: 'available', version: '1.5.0' });
   });
 
-  it('知らせを切っていると、自動の確認で見つけても札は出さない。手動の確認なら出す', () => {
+  it('知らせを切っていると、自動の確認で見つけても通知カードは出さない。手動の確認なら出す', () => {
     const off = ready({ notify: false });
     expect(cardPhase(run(off, { type: 'check.start', manual: false }, { type: 'check.done', version: '1.5.0', at: 1 }))).toBeNull();
     expect(cardPhase(run(off, { type: 'check.start', manual: true }, { type: 'check.done', version: '1.5.0', at: 1 }))).toEqual({ kind: 'available', version: '1.5.0' });
@@ -52,13 +52,13 @@ describe('更新の状態の移り変わり', () => {
     expect(cardPhase(done)).toEqual({ kind: 'ready', version: '1.5.0' });
   });
 
-  it('取得できなければ失敗になり、その版を覚えて札に出す', () => {
+  it('取得できなければ失敗になり、その版を覚えて通知カードに出す', () => {
     const s = run(ready(), { type: 'check.start', manual: false }, { type: 'check.done', version: '1.5.0', at: 1 }, { type: 'download.start' }, { type: 'download.failed', reason: 'network' });
     expect(s.phase).toEqual({ kind: 'failed', step: 'download', version: '1.5.0', reason: 'network' });
     expect(cardPhase(s)?.kind).toBe('failed');
   });
 
-  it('インストールの最中とその失敗も札に出す', () => {
+  it('インストールの最中とその失敗も通知カードに出す', () => {
     const readyToInstall = run(ready(), { type: 'check.start', manual: false }, { type: 'check.done', version: '1.5.0', at: 1 }, { type: 'download.start' }, { type: 'download.done' });
     const installing = run(readyToInstall, { type: 'install.start' });
     expect(installing.phase).toEqual({ kind: 'installing', version: '1.5.0' });
@@ -68,8 +68,8 @@ describe('更新の状態の移り変わり', () => {
   });
 
   // 前にインストールに失敗した版（殻が覚えている、#617）を自動の確認で見つけたら、新しい版として勧め直さない。
-  // 失敗の札（理由と、手で入れる道）にし、もう一度試すかは利用者が決める。手動の確認なら新しい版として出す。
-  it('自動の確認で前にインストールに失敗した版が見つかったら、失敗の札にする', () => {
+  // 失敗の通知カード（理由と、手で入れる道）にし、もう一度試すかは利用者が決める。手動の確認なら新しい版として出す。
+  it('自動の確認で前にインストールに失敗した版が見つかったら、失敗の通知カードにする', () => {
     const auto = run(ready(), { type: 'check.start', manual: false }, { type: 'check.done', version: '1.5.0', failed: 'blocked', at: 1 });
     expect(auto.phase).toEqual({ kind: 'failed', step: 'install', version: '1.5.0', reason: 'blocked' });
     expect(auto.checkedAt).toBe(1);
@@ -86,7 +86,7 @@ describe('更新の状態の移り変わり', () => {
     expect(run(failed, { type: 'download.start' }).phase).toEqual({ kind: 'downloading', version: '1.5.0', done: 0, total: null });
   });
 
-  it('確認の失敗は札にせず、設定の節にだけ出す', () => {
+  it('確認の失敗は通知カードにせず、設定の節にだけ出す', () => {
     const s = run(ready(), { type: 'check.start', manual: false }, { type: 'check.failed', reason: 'network' });
     expect(s.phase).toEqual({ kind: 'failed', step: 'check', version: null, reason: 'network' });
     expect(cardPhase(s)).toBeNull();
@@ -108,7 +108,7 @@ describe('更新の状態の移り変わり', () => {
     expect(run(latest, { type: 'install.start' })).toBe(latest);
   });
 
-  it('閉じた版は覚え、同じ版の札は出さない。次の版が出たら出す', () => {
+  it('閉じた版は覚え、同じ版の通知カードは出さない。次の版が出たら出す', () => {
     const found = run(ready(), { type: 'check.start', manual: false }, { type: 'check.done', version: '1.5.0', at: 1 });
     const closed = run(found, { type: 'dismiss' });
     expect(closed.dismissed).toBe('1.5.0');
@@ -121,14 +121,14 @@ describe('更新の状態の移り変わり', () => {
     expect(cardPhase(next)).toEqual({ kind: 'available', version: '1.6.0' });
   });
 
-  it('準備完了と失敗の札も、閉じればその版では出さない', () => {
+  it('準備完了と失敗の通知カードも、閉じればその版では出さない', () => {
     const done = run(ready(), { type: 'check.start', manual: false }, { type: 'check.done', version: '1.5.0', at: 1 }, { type: 'download.start' }, { type: 'download.done' });
     expect(cardPhase(run(done, { type: 'dismiss' }))).toBeNull();
     const failed = run(done, { type: 'install.start' }, { type: 'install.failed', reason: 'other' });
     expect(cardPhase(run(failed, { type: 'dismiss' }))).toBeNull();
   });
 
-  it('閉じた版を自分で取得し直したら、その版の札をまた出す', () => {
+  it('閉じた版を自分で取得し直したら、その版の通知カードをまた出す', () => {
     const found = run(ready(), { type: 'check.start', manual: false }, { type: 'check.done', version: '1.5.0', at: 1 }, { type: 'dismiss' });
     const s = run(found, { type: 'download.start' });
     expect(s.dismissed).toBeNull();
@@ -150,7 +150,7 @@ describe('更新の状態の移り変わり', () => {
     expect(run(initialUpdate(), { type: 'restore', dismissed: 3, notify: 'no' })).toMatchObject({ dismissed: null, notify: true });
   });
 
-  it('殻が updater を持たないときは、札を出さない', () => {
+  it('殻が updater を持たないときは、通知カードを出さない', () => {
     const s = run(initialUpdate(), { type: 'check.start', manual: true }, { type: 'check.done', version: '1.5.0', at: 1 });
     expect(cardPhase(s)).toBeNull();
   });

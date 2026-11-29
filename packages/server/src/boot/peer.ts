@@ -35,7 +35,7 @@ export type PeerParts = {
 
 /**
  * 呼び出し元の会話の画面が、hangar の知らせを打ってよい状態か（PeerOutbox の screenReady）。
- * Claude Code の会話だけ画面を読み、札が出ておらず入力欄が空なら true にする（peer/chat/inputBox.ts の inputReadyFromCapture）。
+ * Claude Code の会話だけ画面を読み、確認が出ておらず入力欄が空なら true にする（peer/chat/inputBox.ts の inputReadyFromCapture）。
  * 入力欄の形を知らないほかのエージェントは true で、登録の状態だけで決める。
  * この PC で動いていない、画面の裏が無い、画面が読めないときは false で、知らせは捨てずに預かったままにする。
  */
@@ -67,7 +67,7 @@ export function bootPeer(p: {
   home: Pick<HomeParts, 'db' | 'device' | 'settings' | 'language'>;
   runs: {
     runs: Pick<RunManager, 'start' | 'sendInput' | 'kill' | 'on'>; accounts: RunsParts['accounts']; claudeBin: RunsParts['claudeBin'];
-    /** 画面の裏（tmux、psmux）。渡せば、知らせを打つ前に呼び出し元の画面を読む（札と打ちかけの間は打たない）。 */
+    /** 画面の裏（tmux、psmux）。渡せば、知らせを打つ前に呼び出し元の画面を読む（確認と打ちかけの間は打たない）。 */
     mux?: RunsParts['mux'];
   };
   /** 実行中の一覧と、画面への知らせの口。呼ぶ側が使う。 */
@@ -157,7 +157,7 @@ export function bootPeer(p: {
     if (sessionId === null) {
       const out = sent.filter((x) => x !== 'unread');
       if (out.length === 0) return;
-      // 消えた会話には未読を積めないので、起こした会話を軸に OS とスマホの通知を出す（押すと、その報告元の会話が開く）。軸が無いときだけ画面の札に落とす。
+      // 消えた会話には未読を積めないので、起こした会話を軸に OS とスマホの通知を出す（押すと、その報告元の会話が開く）。軸が無いときだけ画面の通知カードに落とす。
       if (anchor) noteUnread(anchor, clipped, 0, out, { kind: 'ask', immediate: true });
       else p.delivery.hub.broadcast({ type: 'toast', level: 'info', message: clipped });
       return;
@@ -186,12 +186,12 @@ export function bootPeer(p: {
       await p.runs.runs.sendInput(run.tmuxName, sanitizeInput(text), true);
       return true;
     },
-    // 打つ直前に画面を読み、札（許可や AskUserQuestion）が出ているか入力欄に打ちかけがあれば打たない。
-    // 札の「その他」の自由入力に知らせが入り、利用者の答えの代わりに確定してしまうのを防ぐ。
+    // 打つ直前に画面を読み、確認（許可や AskUserQuestion）が出ているか入力欄に打ちかけがあれば打たない。
+    // 確認の「その他」の自由入力に知らせが入り、利用者の答えの代わりに確定してしまうのを防ぐ。
     // 入力欄の形を知っているのは Claude Code だけなので、ほかのエージェントは登録の状態だけで決める。
     ...(p.runs.mux ? { screenReady: callerScreenReady({ db, deviceId, now, panes: () => panesOf(p.runs.mux!()) }) } : {}),
     notify,
-    // 画面から人が頼んだ起動の答えは、利用者が待っているので、知らせの出し先の決まりによらず画面の札で出す。
+    // 画面から人が頼んだ起動の答えは、利用者が待っているので、知らせの出し先の決まりによらず画面の通知カードで出す。
     toast: (level, message) => { p.delivery.hub.broadcast({ type: 'toast', level, message }); },
   });
   let stopOutbox: (() => void) | null = null;

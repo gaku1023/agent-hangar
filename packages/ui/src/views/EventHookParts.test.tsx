@@ -9,7 +9,7 @@ import { CopiedContext } from './primitives/CommandLine.tsx';
 import { LanguageRoot } from './primitives/language.tsx';
 import { SchedulesScreen } from './SchedulesScreen.tsx';
 
-/** 外の webhook の URL のカード（D1）、GitHub の repo の札（D3）、最初の結び付けの手順（D4）。 */
+/** 外の webhook の URL のカード（D1）、GitHub の repo のカード（D3）、最初の結び付けの手順（D4）。 */
 const t = translator('ja');
 const NOW = new Date(2026, 10, 10, 9, 0).getTime();
 const SYNC = { state: 'ok', revoked: false, workerCompat: 12 } as never;
@@ -178,11 +178,11 @@ describe('外の webhook の URL のカード（D1）', () => {
   });
 });
 
-describe('GitHub の repo の札（D3）', () => {
+describe('GitHub の repo のカード（D3）', () => {
   const chip = () => document.querySelector('.sch-hook-chip');
   const state = (s: EventRepoHookDto) => fakeHookApi({ repoHook: vi.fn(async () => s) });
 
-  it('登録済みは札だけで、操作は無い', async () => {
+  it('登録済みはカードだけで、操作は無い', async () => {
     const { api } = mount([bind()], { hookApi: state({ status: 'registered' }) });
     open('落ちた CI を直す');
     expect(await screen.findByText(t('schedules.event.hook.registered'))).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe('GitHub の repo の札（D3）', () => {
     expect(screen.queryByRole('button', { name: t('schedules.event.hook.retry') })).toBeNull();
   });
 
-  it('権限なしは札と説明の吹き出しで、再試行は出さない', async () => {
+  it('権限なしはカードと説明の吹き出しで、再試行は出さない', async () => {
     mount([bind()], { hookApi: state({ status: 'no_admin' }) });
     open('落ちた CI を直す');
     const el = await screen.findByText(t('schedules.event.hook.noAccess'));
@@ -201,7 +201,7 @@ describe('GitHub の repo の札（D3）', () => {
     expect(screen.queryByRole('button', { name: t('schedules.event.hook.retry') })).toBeNull();
   });
 
-  it('失敗は札と、決めた一文。承認待ちの下書きだけが再試行を持ち、承認の依頼を出し直す', async () => {
+  it('失敗はカードと、決めた一文。承認待ちの下書きだけが再試行を持ち、承認の依頼を出し直す', async () => {
     const { onAction } = mount([bind({ id: 'd1', state: 'draft', prompt: '下書き' })], { hookApi: state({ status: 'failed', message: 'gh failed (HTTP 500)' }) });
     expect(await screen.findByText(t('schedules.event.hook.failed'))).toBeInTheDocument();
     expect(chip()).toHaveAttribute('data-state', 'failed');
@@ -247,7 +247,7 @@ describe('GitHub の repo の札（D3）', () => {
     expect(api!.repoHook).toHaveBeenCalledTimes(1);
   });
 
-  it('外の webhook の行には repo の札を出さない', async () => {
+  it('外の webhook の行には repo のカードを出さない', async () => {
     const { api } = mount([hook()]);
     open('デプロイ通知を見る');
     expect(chip()).toBeNull();
@@ -283,7 +283,7 @@ describe('最初の結び付けの手順（D4）', () => {
     expect(step(t('schedules.event.steps.webhook'))).toHaveAttribute('data-state', 'active');
   });
 
-  it('済んだら全部が済みになり、登録済みの札を出して、少ししてから閉じる', async () => {
+  it('済んだら全部が済みになり、登録済みのカードを出して、少ししてから閉じる', async () => {
     const m = mount([]);
     await fill('new/repo');
     m.rerender({ busy: true });

@@ -54,7 +54,7 @@ const sameDraft = (a: ProviderPrep, b: ProviderPrep | null): boolean => !!b && a
 
 /**
  * 接続先の準備の欄（試作 s5-launch-prep の §4 案 1）。「始める前に」「終わったあと」（任意）「止める時期」を書き、保存でこの PC の設定に送る。
- * 保存したものが設定に戻ってきたら、保存中の札を下ろす。「準備を解除」は設定から外す。
+ * 保存したものが設定に戻ってきたら、保存中の表示を下ろす。「準備を解除」は設定から外す。
  */
 function PrepForm(props: { id: string; prep: ProviderPrep | null }) {
   const t = useT();

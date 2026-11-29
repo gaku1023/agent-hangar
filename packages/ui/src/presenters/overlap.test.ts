@@ -18,7 +18,7 @@ const overlap: SessionOverlapDto = {
 const storeOf = (list: SessionDto[]): Store => ({ ...initialStore(), projects: { p1: project }, sessions: Object.fromEntries(list.map((s) => [s.id, s])) });
 
 describe('presentOverlap', () => {
-  it('相手、ファイル（作業ディレクトリからの相対）、時刻、交互の印、札の文を組む', () => {
+  it('相手、ファイル（作業ディレクトリからの相対）、時刻、交互の印、バッジの文を組む', () => {
     const p = presentOverlap(storeOf([dto('a', '検索の並び順を直す', { overlap }), dto('b', '依存の更新', { live: 'busy' })]), 'a', NOW)!;
     expect(p.chip).toBe('同じファイル 2');
     expect(p.title).toBe('同じファイルを編集中');
@@ -46,7 +46,7 @@ describe('presentOverlap', () => {
 });
 
 describe('ホームの帯の実行中の行', () => {
-  it('重なっている行に札を足し、錠剤に琥珀の点を付ける。件数は変えない', async () => {
+  it('重なっている行にバッジを足し、錠剤に琥珀の点を付ける。件数は変えない', async () => {
     const { presentHomeScreen } = await import('./home.ts');
     const { initialState } = await import('../mediator/transition.ts');
     const p = presentHomeScreen(initialState(), storeOf([dto('a', '検索の並び順を直す', { overlap }), dto('b', '依存の更新')]), NOW);

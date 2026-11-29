@@ -57,7 +57,7 @@ describe('種類の行の束ね方（C 性質ごと）', () => {
   });
 });
 
-describe('ヘッダの札の件数', () => {
+describe('ヘッダのバッジの件数', () => {
   it('確認の件数は askCount と conflicts の和、自動で入った件数は autoUnseen。0 は null', () => {
     expect(presentSyncBadges(dto({ askCount: 2, conflicts: 1, autoUnseen: 3 }))).toEqual({ ask: 3, quiet: 3 });
     expect(presentSyncBadges(dto())).toEqual({ ask: null, quiet: null });

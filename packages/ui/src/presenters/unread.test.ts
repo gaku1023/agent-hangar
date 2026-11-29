@@ -51,7 +51,7 @@ describe('ホームの帯の「未読」', () => {
     expect(g.rows[1]!.trail.map((x) => x.text)).toEqual(['2 分前', '2']);
     expect(g.rows[1]!.trail[1]!.tone).toBe('unread');
   });
-  it('未読が無ければ 0 の札で行は無い。Done でも未読は残る', () => {
+  it('未読が無ければ 0 のバッジで行は無い。Done でも未読は残る', () => {
     const none = presentHomeScreen(stateWith(storeOf([dto('a', { live: 'busy' })])), storeOf([dto('a', { live: 'busy' })]), NOW).band.groups[1]!;
     expect(none).toMatchObject({ id: 'unread', count: 0, rows: [] });
     const done = storeOf([dto('d', { state: { status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: 1, candidate: null }, unread: unread(1) })]);

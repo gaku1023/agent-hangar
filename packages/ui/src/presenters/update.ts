@@ -6,7 +6,7 @@ import { relativeTime } from './format.ts';
 import { translatorOf } from './i18n.ts';
 
 /**
- * 札と節の操作 1 つ。primary は主の操作（青いボタン）、link は枠の無い文字だけのボタン（ノートを読む）。
+ * 通知カードと節の操作 1 つ。primary は主の操作（青いボタン）、link は枠の無い文字だけのボタン（ノートを読む）。
  * action の代わりに href を持つものは外へのページ（リリースページ）で、ボタンの見た目のリンクにし、殻が既定のブラウザで開く（runtime/anchorLinks.ts）。
  */
 export type UpdateAct = { label: string; primary: boolean; link?: true } & ({ action: UiAction; href?: undefined } | { href: string; action?: undefined });
@@ -14,15 +14,15 @@ export type UpdateAct = { label: string; primary: boolean; link?: true } & ({ ac
 /** その版のリリースページ。Smart App Control などに止められたとき、セットアップを手で落として入れる先である（#617）。 */
 export const releasePageUrl = (version: string): string => `https://github.com/gaku1023/agent-hangar/releases/tag/v${encodeURIComponent(version)}`;
 
-/** 札に載せる要点の数。残りは設定の節で読む。 */
+/** 通知カードに載せる要点の数。残りは設定の節で読む。 */
 const CARD_POINTS = 3;
 /** 取得の進み。大きさが分からないとき percent は null で、label は「ダウンロードしています…」になる。 */
 export type UpdateProgress = { percent: number | null; label: string };
 
 /**
- * 右下の更新の札（試作の A2）。新しい版が出たこと、取得の進み、再起動の確認、失敗までを、同じ札の中で済ませる。
+ * 右下の更新の通知カード（試作の A2）。新しい版が出たこと、取得の進み、再起動の確認、失敗までを、同じ通知カードの中で済ませる。
  * tone は見出しの色で、info は青、ok は緑、err は赤である。
- * 新しい版の札には、目録のノートから注意（before、「更新の前に」の節）と要点（points）を載せる（試作の C1）。ノートが無ければ null と空である。
+ * 新しい版の通知カードには、目録のノートから注意（before、「更新の前に」の節）と要点（points）を載せる（試作の C1）。ノートが無ければ null と空である。
  */
 export type UpdateCardProps = {
   kind: 'available' | 'downloading' | 'installing' | 'ready' | 'failed'; tone: 'info' | 'ok' | 'err';
@@ -31,7 +31,7 @@ export type UpdateCardProps = {
 };
 
 /**
- * 更新したあと、初めて開いたときに一度だけ出す札（試作の B1）。
+ * 更新したあと、初めて開いたときに一度だけ出す通知カード（試作の B1）。
  * 版を飛ばして上げたなら、間の版の要点と注意もまとめ、sub でその版を言う。閉じるか読みに行けば、次の版までは出さない。
  */
 export type WhatsNewCardProps = {
@@ -40,14 +40,14 @@ export type WhatsNewCardProps = {
 
 /**
  * 設定の「更新」の節に並べる、版ごとのノート（試作の A1）。新しい順で、見つけた版（まだ入れていない版）が先頭に来る。
- * tag は版の札（新しい版、使用中）、open ははじめから開いておくかである。
+ * tag は版のラベル（新しい版、使用中）、open ははじめから開いておくかである。
  * 開いた版は注意（before、「更新の前に」の節）と要点（points）だけを出し、本文（body）は「全文を読む」で出す（2026-10-17、試作の L1）。count は行に添える要点の数で、要点が無ければ null。
  */
 export type UpdateNoteRow = { version: string; tag: string | null; before: string | null; points: string[]; count: string | null; open: boolean; body: string };
 
 /**
  * 設定の「更新」の節。
- * badge は節の見出しの札、version は版の行、pending は見つけた版の行（無ければ null）、notify は知らせのスイッチの行である。
+ * badge は節の見出しのバッジ、version は版の行、pending は見つけた版の行（無ければ null）、notify は知らせのスイッチの行である。
  * tocState は目次の状態の 1 行。supported が偽（ブラウザ）のときは unsupported の 1 文だけを出す。
  */
 export type UpdateSectionProps = {
@@ -78,7 +78,7 @@ function progressOf(t: Translate, p: Extract<UpdatePhase, { kind: 'downloading' 
   return { percent, label: t('update.card.percent', { n: percent }) };
 }
 
-/** 札と節に共通の、見つけた版の題と説明と進み。 */
+/** 通知カードと節に共通の、見つけた版の題と説明と進み。 */
 function pendingText(t: Translate, store: Store, u: UpdateState, p: UpdatePhase): { title: string; detail: string | null; progress: UpdateProgress | null } | null {
   const current = u.current ?? '';
   switch (p.kind) {
@@ -135,7 +135,7 @@ export function presentUpdateCard(store: Store): UpdateCardProps | null {
   }
 }
 
-/** 更新したあとの札。知らせるノートが無ければ null。 */
+/** 更新したあとの通知カード。知らせるノートが無ければ null。 */
 export function presentWhatsNew(store: Store): WhatsNewCardProps | null {
   const notes = whatsNew(store.update);
   const latest = notes[0];
@@ -156,7 +156,7 @@ export function presentWhatsNew(store: Store): WhatsNewCardProps | null {
 
 /**
  * 節に並べるノート。見つけた版（目録にノートがあるとき）を先頭に、同梱のノートのうちいまの版までを新しい順に置く。
- * はじめから開くのは、見つけた版と、更新後の札で見せた版（無ければいまの版）である。
+ * はじめから開くのは、見つけた版と、更新後の通知カードで見せた版（無ければいまの版）である。
  */
 function noteRows(t: Translate, u: UpdateState): UpdateNoteRow[] {
   const v = phaseVersion(u.phase);
@@ -177,7 +177,7 @@ function noteRows(t: Translate, u: UpdateState): UpdateNoteRow[] {
   return rows;
 }
 
-/** 節の見出しの札。段階の札を先に、何も起きていなければ知らせのオフ、確認中、最新の順に見る。 */
+/** 節の見出しのバッジ。段階のバッジを先に、何も起きていなければ知らせのオフ、確認中、最新の順に見る。 */
 function badgeOf(t: Translate, u: UpdateState): UpdateSectionProps['badge'] {
   const p = u.phase;
   if (p.kind === 'failed' && p.step !== 'check') return { text: t('update.settings.badgeFailed'), tone: 'stop' };
@@ -200,7 +200,7 @@ export function presentUpdateSection(store: Store, now: number): UpdateSectionPr
       : u.checkedAt !== null ? t('update.settings.checkedAt', { time: relativeTime(t, u.checkedAt, now) })
         : t('update.settings.never');
   const versionTitle = u.current !== null ? t('update.settings.versionTitle', { version: u.current }) : t('update.settings.versionUnknown');
-  // 節では、閉じた版も出す（札を閉じても、ここから入れられる）。
+  // 節では、閉じた版も出す（通知カードを閉じても、ここから入れられる）。
   const text = phaseVersion(p) !== null ? pendingText(t, store, u, p) : null;
   const acts: UpdateAct[] = p.kind === 'available' ? [{ label: t('update.card.download'), action: DOWNLOAD, primary: true }]
     : p.kind === 'ready' ? [{ label: t('update.card.restart'), action: INSTALL, primary: true }]

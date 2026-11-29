@@ -44,7 +44,7 @@ export type PeerChatParts = {
   stop(): void;
   /** 試験と確認のために、中の host を返す。 */
   host: PeerChatHost;
-  /** この PC の会話の札の変化を拾って session.ask を流す（boot/askWatch.ts）。bootstrap の peerAsks と、画面が答えた後の読み直しに使う。 */
+  /** この PC の会話の確認の変化を拾って session.ask を流す（boot/askWatch.ts）。bootstrap の peerAsks と、画面が答えた後の読み直しに使う。 */
   asks: AskWatch;
   /**
    * 索引に本文が書き足されたときに呼ぶ（boot/indexing.ts の onAppended）。
@@ -63,8 +63,8 @@ export type PeerChatParts = {
 export function bootPeerChat(p: {
   home: Pick<HomeParts, 'db' | 'device' | 'settings' | 'home' | 'language'>;
   runs: { runs: Pick<RunManager, 'sendInput' | 'resumeWith' | 'switchAccount'>; mux: RunsParts['mux']; accounts?: Pick<RunsParts['accounts'], 'store' | 'auth'> };
-  delivery: { live: Pick<LiveHub, 'current' | 'onChange'>; /** 現在の札の材料（サブエージェントと意図）。無ければ別の PC の画面は右の欄を出さない。 */ digester?: Pick<LiveDigester, 'digest'>; hub: { broadcast(ev: PeerChatHostEvent | SessionAskEvent): void }; hookDecisions?: PeerChatHostDeps['hookDecisions'];
-    /** Codex の状態の面と opencode の driver（札の口と API での中断に使う）。無ければ Codex と opencode の札を出さず、API で止めない。 */
+  delivery: { live: Pick<LiveHub, 'current' | 'onChange'>; /** 現在のカードの材料（サブエージェントと意図）。無ければ別の PC の画面は右の欄を出さない。 */ digester?: Pick<LiveDigester, 'digest'>; hub: { broadcast(ev: PeerChatHostEvent | SessionAskEvent): void }; hookDecisions?: PeerChatHostDeps['hookDecisions'];
+    /** Codex の状態の面と opencode の driver（確認の口と API での中断に使う）。無ければ Codex と opencode の確認を出さず、API で止めない。 */
     codexLive?: Pick<CodexLive, 'askHandle' | 'turnHandle'>; opencode?: Pick<OpencodeDriver, 'pendingOf'>;
     /** 画面の道で答える口（codexDialog.ts、opencodeDialog.ts を束ねたもの）。 */
     screenAnswer?: NonNullable<PeerChatHostDeps['agentAsk']>['screenAnswer'] };
@@ -156,7 +156,7 @@ export function bootPeerChat(p: {
     ...(p.delivery.hookDecisions ? { hookDecisions: p.delivery.hookDecisions } : {}),
   });
 
-  // 札の変化。待っている会話（Claude Code の hook、Codex と opencode の要求も実行中の一覧の待ちに映る）と、覚えている会話を、一覧が変わるたびに読み直す。
+  // 確認の変化。待っている会話（Claude Code の hook、Codex と opencode の要求も実行中の一覧の待ちに映る）と、覚えている会話を、一覧が変わるたびに読み直す。
   const idOfProvider = db.prepare('select id from sessions where provider = ? and provider_session_id = ? and deleted_at is null');
   const asks = createAskWatch({
     currentAsk: (sessionId) => host.local.currentAsk(sessionId),
@@ -235,9 +235,9 @@ export function switchAccountOf(runs: Pick<RunManager, 'switchAccount'>, account
 }
 
 /**
- * hangar の会話の ID で引ける札の口（peer/chat/agentAsk.ts）。
+ * hangar の会話の ID で引ける確認の口（peer/chat/agentAsk.ts）。
  * provider 側の口は provider の会話の ID（Codex は thread の ID、opencode は会話の ID）で引くので、会話の行から引き換える。
- * 行が無い、引き換えられないときは、札は無い（current は null）、答えは 'unreachable'（画面の道へ）。
+ * 行が無い、引き換えられないときは、確認は無い（current は null）、答えは 'unreachable'（画面の道へ）。
  */
 export function agentAskOf(
   d: { codexLive?: Pick<CodexLive, 'askHandle'>; opencode?: Pick<OpencodeDriver, 'pendingOf'>; screenAnswer?: NonNullable<PeerChatHostDeps['agentAsk']>['screenAnswer'] },

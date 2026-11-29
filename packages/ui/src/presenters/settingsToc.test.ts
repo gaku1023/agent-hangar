@@ -25,7 +25,7 @@ describe('設定の目次の「スマホ」', () => {
     expect(row(present(store()).toc, 'phone')).toMatchObject({ title: 'スマホ', state: 'クラウド同期が必要' });
     expect(row(present(store({ sync: SYNC })).toc, 'phone').state).toBe('未接続');
   });
-  it('スマホの札（at=phone）は、その節を開く。クラウド同期の節の別名ではない', () => {
+  it('スマホのカード（at=phone）は、その節を開く。クラウド同期の節の別名ではない', () => {
     expect(present(store(), { name: 'settings', at: 'phone' }).section).toBe('phone');
   });
 });
@@ -52,7 +52,7 @@ describe('設定の目次（S1）', () => {
     const old = present(store({ settings: { ...SETTINGS, orchestrator: { enabled: true, sessionId: null, model: 'sonnet', effort: 'medium', account: null } as never } }));
     expect(old.orchestrator).toMatchObject({ agent: 'claude-code', model: 'sonnet' });
   });
-  it('統括の札のアプリは、設定で Codex を有効にしたときだけ並び、Codex のときのモデルの一覧は取れた一覧から作る', () => {
+  it('統括のチップのアプリは、設定で Codex を有効にしたときだけ並び、Codex のときのモデルの一覧は取れた一覧から作る', () => {
     const o = { enabled: true, sessionId: null, agent: 'claude-code' as const, model: 'sonnet', effort: 'medium', account: null, history: [] };
     expect(present(store({ settings: { ...SETTINGS, orchestrator: o } })).orchestrator).toMatchObject({ agent: 'claude-code', agents: ['claude-code'], codex: null });
     expect(present(store({ settings: { ...SETTINGS, codexEnabled: true, orchestrator: o } })).orchestrator).toMatchObject({ agents: ['claude-code', 'codex'], codex: null });
@@ -64,7 +64,7 @@ describe('設定の目次（S1）', () => {
     // 保存した値そのものは変えない（見せ方だけ寄せる）。
     expect(cx.model).toBe('gone-model');
   });
-  it('統括の札のアプリに opencode は設定で有効にしたときだけ並び、opencode のときはモデルの一覧（場所を決めない一覧）を渡し、アカウントは出さない', () => {
+  it('統括のチップのアプリに opencode は設定で有効にしたときだけ並び、opencode のときはモデルの一覧（場所を決めない一覧）を渡し、アカウントは出さない', () => {
     const o = { enabled: true, sessionId: null, agent: 'claude-code' as const, model: 'sonnet', effort: 'medium', account: null, history: [] };
     expect(present(store({ settings: { ...SETTINGS, opencodeEnabled: true, orchestrator: o } })).orchestrator).toMatchObject({ agents: ['claude-code', 'opencode'], opencode: null });
     const data = { version: '2.2.0', verified: true, modes: [], models: [{ id: 'lmstudio/qwen3.5-9b', label: 'Qwen3.5 9B', group: 'LM Studio', provider: 'lmstudio', tools: true, context: null, cost: null }], providers: [{ id: 'lmstudio', name: 'LM Studio', where: 'device' as const }], defaultModel: null, pricesAt: null, fetchedAt: 5, stale: false };

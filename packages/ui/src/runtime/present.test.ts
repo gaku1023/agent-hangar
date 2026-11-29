@@ -28,7 +28,7 @@ function fake(over: Partial<PresentEnv> = {}) {
   return { env, start, skips, run: () => updates.shift()!(), finish: (i?: number) => pick(i).ok(), skip: (i?: number) => pick(i).ng(new DOMException('skipped', 'AbortError')) };
 }
 
-// 行、Home の実行中の札、セッション画面の上段。点と名前を持つ。
+// 行、Home の実行中のカード、セッション画面の上段。点と名前を持つ。
 const row = (id: string, s = 's1') => `<div class="row" id="${id}" data-morph-id="${s}"><span class="dot" id="${id}-dot"></span><span class="row-main"><span class="row-name" id="${id}-name">名前</span></span></div>`;
 const card = (id: string, s = 's1') => `<div class="live-card" id="${id}" data-morph-id="${s}"><div class="live-head"><span class="dot" id="${id}-dot"></span><span class="live-name" id="${id}-name">名前</span></div></div>`;
 const hero = (s = 's1') => `<div class="session-hero" id="hero" data-morph-hero="${s}"><span class="dot" id="hero-dot"></span><h1 class="session-name" id="hero-name">名前</h1></div>`;
@@ -70,7 +70,7 @@ describe('createPresent', () => {
     expect(commit).toHaveBeenCalledTimes(1);
     expect(f.start).not.toHaveBeenCalled();
   });
-  it('押した行から上段へ広げる。同じセッションのほかの札には名前を付けない', async () => {
+  it('押した行から上段へ広げる。同じセッションのほかのカードには名前を付けない', async () => {
     document.body.innerHTML = '<div id="card" data-morph-id="s1"></div><div id="row" data-morph-id="s1"><span id="in"></span></div>';
     const f = fake({ pressed: () => $('#in') });
     const commit = vi.fn(() => { document.body.innerHTML = '<div id="hero" data-morph-hero="s1"></div>'; });
@@ -189,7 +189,7 @@ describe('createPresent', () => {
     await flush();
     expect(trio('hero')).toEqual(NONE);
   });
-  it('Home の札から開くと、札の点と名前が上段の点と名前へ動く', () => {
+  it('Home のカードから開くと、カードの点と名前が上段の点と名前へ動く', () => {
     document.body.innerHTML = card('card');
     const f = fake({ pressed: () => $('#card') });
     createPresent(f.env)(() => { document.body.innerHTML = hero(); }, at({ name: 'home' }), at({ name: 'session', id: 's1' }));
@@ -209,7 +209,7 @@ describe('createPresent', () => {
     await flush();
     expect(trio('row')).toEqual(NONE);
   });
-  it('最近の行から開いたセッションは、戻るときも実行中の札ではなく最近の行へ縮む', () => {
+  it('最近の行から開いたセッションは、戻るときも実行中のカードではなく最近の行へ縮む', () => {
     const home = card('card') + row('row');
     document.body.innerHTML = home;
     const f = fake({ pressed: () => $('#row') });
@@ -221,7 +221,7 @@ describe('createPresent', () => {
     expect(trio('row')).toEqual(MORPHS);
     expect(trio('card')).toEqual(NONE);
   });
-  it('札から開いたセッションは、戻るときも札へ縮む', () => {
+  it('カードから開いたセッションは、戻るときもカードへ縮む', () => {
     const home = row('row') + card('card');
     document.body.innerHTML = home;
     const f = fake({ pressed: () => $('#card-name') });

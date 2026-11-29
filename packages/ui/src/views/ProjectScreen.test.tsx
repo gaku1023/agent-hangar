@@ -163,13 +163,13 @@ describe('ProjectScreen の見出し', () => {
     expect(screen.getByRole('button', { name: 'VS Code で開く' })).not.toHaveAttribute('aria-disabled');
     expect(screen.getByRole('button', { name: 'ターミナルで開く' })).not.toHaveAttribute('aria-disabled');
   });
-  it('パスがこの PC で見つからないときは押せる札を出し、場所の再指定へ進む', () => {
+  it('パスがこの PC で見つからないときは押せるラベルを出し、場所の再指定へ進む', () => {
     const onAction = vi.fn();
     mount(props({ resolved: false }), onAction);
     fireEvent.click(screen.getByRole('button', { name: '見つかりません。パスを再指定' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'project.resolve.open', id: 'alpha' });
   });
-  it('同じフォルダを場所にしている別のプロジェクトがあれば押せる札を出し、同じパスで再指定を送る（まとめる確認へ進む）', () => {
+  it('同じフォルダを場所にしている別のプロジェクトがあれば押せるラベルを出し、同じパスで再指定を送る（まとめる確認へ進む）', () => {
     const onAction = vi.fn();
     mount(props({ path: '/w/alpha', sameFolder: { name: 'alpha' } }), onAction);
     fireEvent.click(screen.getByRole('button', { name: 'alpha と同じディレクトリです。統合' }));
@@ -293,7 +293,7 @@ describe('ProjectScreen の右パネル', () => {
     const panels = [...container.querySelectorAll('.rail > .rail-panel')];
     expect(panels.map((p) => p.querySelector('h2 .rail-title')?.textContent)).toEqual(['TODO', '指示とメモリ', 'アーティファクト']);
   });
-  it('TODO の見出しに、確認待ちの数の札を出す。無ければ出さない', () => {
+  it('TODO の見出しに、確認待ちの数のバッジを出す。無ければ出さない', () => {
     const { unmount } = mount(props({ pendingTodos: 2 }));
     const head = screen.getByRole('heading', { name: /TODO/ });
     expect(within(head).getByText('確認待ち 2')).toHaveAttribute('data-hot', 'true');
@@ -301,7 +301,7 @@ describe('ProjectScreen の右パネル', () => {
     mount(props({ pendingTodos: 0 }));
     expect(screen.queryByText(/確認待ち \d/)).toBeNull();
   });
-  it('言語を English にすると、見出しと操作が英語になる。札の語（Active など）は変わらない', () => {
+  it('言語を English にすると、見出しと操作が英語になる。ステータスの語（Active など）は変わらない', () => {
     render(<LanguageRoot language="en"><ActionRoot onAction={vi.fn()}><ProjectScreen {...props({ pendingTodos: 1 })} /></ActionRoot></LanguageRoot>);
     expect(screen.getByRole('heading', { name: /Pending review 1/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Instructions & memory' })).toBeInTheDocument();
@@ -402,7 +402,7 @@ describe('ProjectScreen の右パネルの節の折りたたみ', () => {
       expect(onAction).toHaveBeenLastCalledWith({ type: 'project.railFold', id: 'alpha', section, open: false });
     }
   });
-  it('折りたたんだ節は見出しだけになり、件数と確認待ちの札は残る。押すと開く意図を出す', () => {
+  it('折りたたんだ節は見出しだけになり、件数と確認待ちのバッジは残る。押すと開く意図を出す', () => {
     const { onAction } = mount(props({ pendingTodos: 2, railFolded: ['todo', 'artifacts'] }));
     expect(toggleOf(/^TODO/)).toHaveAttribute('aria-expanded', 'false');
     expect(bodyOf(/^TODO/)).toHaveAttribute('hidden');

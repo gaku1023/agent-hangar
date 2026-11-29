@@ -323,7 +323,7 @@ impl Session {
         self.failure = Some(f);
     }
 
-    /// 書いた結果を受け取る。書けたら完了の段にして、すぐ結果を返す（頁の札がすぐ変わる）。
+    /// 書いた結果を受け取る。書けたら完了の段にして、すぐ結果を返す（頁の表示がすぐ変わる）。
     pub fn written(&mut self, reply: Result<Value, Failure>) {
         match reply {
             Ok(r) => {

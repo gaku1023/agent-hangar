@@ -55,7 +55,7 @@ stripEntryToken(location.href, (u) => history.replaceState(null, '', u));
 // デスクトップの殻の頁は、窓を最小化しても凍らせない。入力待ちの通知は、この頁が WebSocket で受けて殻へ渡すからである（runtime/notifier.ts）。
 // 右クリックの WebKit の既定のメニュー（Back と Reload）も、殻の中では出さない（runtime/nativeMenu.ts）。ブラウザでは残す。
 // 外へのリンクは殻に既定のブラウザで開かせる。殻の窓は新しい窓の求めを受けない（runtime/anchorLinks.ts）。
-// 部品が伝わりを止める札（一覧の PR の札）もあるので、捕捉の段で受ける。
+// 部品が伝わりを止めるラベル（一覧の PR のラベル）もあるので、捕捉の段で受ける。
 if (typeof (window as unknown as Partial<DesktopEnv>).__TAURI_INTERNALS__?.invoke === 'function') {
   holdPageAwake(navigator as unknown as LockEnv);
   document.addEventListener('contextmenu', (e) => suppressNativeMenu(e, () => window.getSelection()?.toString() ?? ''));

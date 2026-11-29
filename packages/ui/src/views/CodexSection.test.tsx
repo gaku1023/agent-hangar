@@ -28,7 +28,7 @@ describe('設定の Codex の面', () => {
     render(ui(props({ enabled: true, version: { kind: 'unknown', installed: null, verified: '0.164.x', note: 'x', login: null } })));
     expect(within(section()).queryByRole('button', { name: 'エージェントで調査…' })).toBeNull();
   });
-  it('見出しは「Codex」と「ベータ」の小札', () => {
+  it('見出しは「Codex」と「ベータ」の小ラベル', () => {
     render(ui(props()));
     const h = within(section()).getByRole('heading');
     expect(h).toHaveTextContent('Codex');
@@ -40,7 +40,7 @@ describe('設定の Codex の面', () => {
     for (const t of ['バージョン', 'codex コマンドを hangar 経由で起動', 'システムプロンプトへの追記']) expect(screen.queryByText(t)).toBeNull();
     expect(section().querySelector('.badge')).toBeNull();
   });
-  it('入のときは版（インストール済み＋検証済みの範囲）、横取り、追記の行と札を出す', () => {
+  it('入のときは版（インストール済み＋検証済みの範囲）、横取り、追記の行とラベルを出す', () => {
     render(ui(props({ enabled: true })));
     expect(screen.getByText('バージョン')).toBeInTheDocument();
     expect(section()).toHaveTextContent('インストール済み 0.164.2 · 検証済み 0.164.x');

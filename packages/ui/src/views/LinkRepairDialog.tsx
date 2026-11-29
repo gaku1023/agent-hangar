@@ -12,9 +12,9 @@ type Keep = 'mine' | 'shared';
 
 /**
  * 共有のリンクが実ファイルに置き換わった衝突の修復（#513、試作の A）。
- * 設定の同期の競合のダイアログ（ConfigSyncDialog の ConflictsDialog）と同じ形で、ファイルごとに 1 枚の札を置き、差分を最初から出す。
+ * 設定の同期の競合のダイアログ（ConfigSyncDialog の ConflictsDialog）と同じ形で、ファイルごとに 1 枚のカードを置き、差分を最初から出す。
  * 差分は共有設定から、このアカウントのファイルへの行の差分で、赤は共有にだけあり、緑はこのアカウントにだけある。
- * 全部の札で残す側を選ぶまで「修復」は押せない。選ばなかった側は、サーバが名前に .bak-hangar-日時 を付けて残す。
+ * 全部のカードで残す側を選ぶまで「修復」は押せない。選ばなかった側は、サーバが名前に .bak-hangar-日時 を付けて残す。
  */
 export function LinkRepairDialog(props: LinkRepairProps) {
   const t = useT();

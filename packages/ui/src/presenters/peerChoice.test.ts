@@ -79,7 +79,7 @@ describe('peerAccountOptions（選べるものを先に、選べないものを�
   });
 });
 
-describe('peerAccountPick（札の値）', () => {
+describe('peerAccountPick（チップの値）', () => {
   const rows: PeerAccountRow[] = [{ name: 'Work', state: 'ok', localId: 'a2' }, { name: 'Main', state: 'missing', localId: 'a1' }, { name: 'Old', state: 'loggedOut', localId: null }];
   it('選んだ名前、無ければこの PC のいまのアカウントと同じ名前、それも無ければ選べる最初。選べない名前も黙って移さない', () => {
     expect(peerAccountPick(rows, 'Work', 'Main')).toBe('Work');

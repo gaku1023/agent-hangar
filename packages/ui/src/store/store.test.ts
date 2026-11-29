@@ -393,7 +393,7 @@ describe('次の入力待ち（C5）', () => {
     expect(nextWaitingSession(withSessions({ ...session('a', 'ua'), live: 'busy' }), null)).toBeNull();
   });
   it('待っている時間が長い順に回り、末尾の次は先頭へ戻る', () => {
-    // Home の要対応の札と同じ並び（最後の活動が古い順）にする。
+    // Home の要対応のカードと同じ並び（最後の活動が古い順）にする。
     const s = withSessions(waiting('a', 300), waiting('b', 100), { ...session('c', 'uc'), live: 'idle' }, waiting('d', 200));
     expect(nextWaitingSession(s, null)).toBe('b');
     expect(nextWaitingSession(s, 'b')).toBe('d');

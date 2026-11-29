@@ -438,7 +438,7 @@ describe('buildMobileFeed', () => {
       expect(claude).not.toHaveProperty('agent');
       expect(claude).not.toHaveProperty('usage');
       expect(oc).toMatchObject({ sessionId: 'o1', title: 'opencode の会話', agent: 'opencode', rcUrl: null });
-      // アカウントは Claude だけのもの。opencode の行は空にして、スマホにアカウントの札を出させない。
+      // アカウントは Claude だけのもの。opencode の行は空にして、スマホにアカウントのチップを出させない。
       expect(claude!.accountId).toBe(PRIMARY_ACCOUNT_ID);
       expect(oc!.accountId).toBe('');
     });

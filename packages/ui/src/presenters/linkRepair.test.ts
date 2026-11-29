@@ -28,7 +28,7 @@ describe('presentLinkRepair', () => {
   it('ダイアログを開いていなければ null', () => {
     expect(presentLinkRepair(initialState(), store)).toBeNull();
   });
-  it('読む前は読み込み中で、札は無い。アカウントの名前は一覧から引く', () => {
+  it('読む前は読み込み中で、カードは無い。アカウントの名前は一覧から引く', () => {
     const p = presentLinkRepair(open(null), store)!;
     expect(p).toMatchObject({ account: '大学', loading: true, cards: [], names: '', working: false, error: null });
   });
@@ -36,7 +36,7 @@ describe('presentLinkRepair', () => {
     const s: State = { ...open(null), overlay: { kind: 'linkRepair', agent: 'codex', accountId: 'cw', back: null } };
     expect(presentLinkRepair(s, store)!.account).toBe('会社用');
   });
-  it('札は、名前、2 つの更新時刻、共有から手元への行の差分を持つ', () => {
+  it('カードは、名前、2 つの更新時刻、共有から手元への行の差分を持つ', () => {
     const p = presentLinkRepair(open(detail()), store)!;
     expect(p.loading).toBe(false);
     expect(p.names).toBe('settings.json');

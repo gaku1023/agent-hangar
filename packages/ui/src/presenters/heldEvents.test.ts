@@ -10,8 +10,8 @@ const held = (bindingId: string, ...facts: EventFacts[]): HeldEventDto => ({ bin
 const store = (h: HeldEventDto[], sync: unknown = SYNC): Store => ({ ...initialStore(), sync: sync as never, heldEvents: h });
 const present = (s: Store) => presentHeldEvents(s, translatorOf(s));
 
-describe('溜まったイベントの札（presentHeldEvents）', () => {
-  it('溜まったものが無ければ札を出さない', () => {
+describe('溜まったイベントのカード（presentHeldEvents）', () => {
+  it('溜まったものが無ければカードを出さない', () => {
     expect(present(store([]))).toBeNull();
     expect(present(store([held('b1')]))).toBeNull();
   });
@@ -32,7 +32,7 @@ describe('溜まったイベントの札（presentHeldEvents）', () => {
     expect(p.groups[1]!.items.map((i) => i.text)).toEqual(['webhook']);
     expect(p.groups[0]!.items.every((i) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(i.at))).toBe(true);
   });
-  it('本文や題名は見せない（外から来た文を札に出さない）', () => {
+  it('本文や題名は見せない（外から来た文をカードに出さない）', () => {
     const p = present(store([held('b1', fact({ title: '悪意のある題名', body: '本文', actor: 'someone' }))]))!;
     expect(JSON.stringify(p)).not.toContain('悪意');
     expect(JSON.stringify(p)).not.toContain('本文');

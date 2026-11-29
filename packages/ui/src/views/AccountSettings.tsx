@@ -113,7 +113,7 @@ function ColorBand(props: { account: AccountView; agent: Agent; colors: string[]
 /** Codex の一覧のとき、各操作に付ける印。Claude Code では空。 */
 type Agent = { agent?: 'codex' };
 
-/** アカウント 1 行。色の点、名前（と札）、置き場、状態、右端の操作。 */
+/** アカウント 1 行。色の点、名前（とラベル）、置き場、状態、右端の操作。 */
 function AccountRow(props: { account: AccountView; agent: Agent; colors: string[] }) {
   const emit = useEmit();
   const t = useT();

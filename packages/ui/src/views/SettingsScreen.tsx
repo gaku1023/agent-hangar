@@ -140,14 +140,14 @@ function PathField(props: { field: keyof SettingsDto; label: string; info?: Reac
 /** 準備の帯が指す欄と、それを包む要素の id。パスの欄は PathField の外箱、互換は節そのもの。 */
 const FIELD_BOX: Record<SettingsField, string> = { workspace: 'settings-field-workspaceRoot', tmux: 'settings-field-tmuxPath', claude: 'settings-field-claudePath', compat: 'settings-compat', editor: 'settings-field-editor', opencode: 'settings-opencode', codex: 'settings-codex' };
 
-/** 札（✓ 登録済み、まだです）。形でも分け、色だけに頼らない。 */
+/** ラベル（✓ 登録済み、まだです）。形でも分け、色だけに頼らない。 */
 function Badge(props: { ok: boolean | null; yes: string; no: string }) {
   if (props.ok === null) return null;
   return <span className="badge" data-tone={props.ok ? 'ok' : 'warn'}><Icon name={props.ok ? 'check' : 'alert'} />{props.ok ? props.yes : props.no}</span>;
 }
 
 /**
- * 連携の札の書き込みの段（試作の連携 A）。
+ * 連携のカードの書き込みの段（試作の連携 A）。
  * 殻の中では、書き込む先とバックアップの添え書きをボタンの横に常に出し、コマンドは「ターミナルで行うとき」に畳む。
  * ボタンは殻に頼むだけで、書く中身は殻の承認の窓が見せ、承認されたときだけ書く（D9）。
  * ブラウザでは書き込まないので、ボタンを出さずに、その旨とコマンドを出す。
@@ -496,7 +496,7 @@ export function SettingsScreen(props: SettingsProps) {
     </>
   );
 
-  // 各エージェントの節（2026-10-28 の組み直し）。節の見出しの絵と札は、ページの見出しが出す。
+  // 各エージェントの節（2026-10-28 の組み直し）。節の見出しの絵とバッジは、ページの見出しが出す。
   const lead = (key: 'settings.agents.claude.lead' | 'settings.agents.codex.lead' | 'settings.agents.opencode.lead') => <p className="muted-p agent-lead">{t(key)}</p>;
   const agentClaude = (
     <>

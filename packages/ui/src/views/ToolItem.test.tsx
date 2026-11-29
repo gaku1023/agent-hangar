@@ -14,7 +14,7 @@ const draw = (item: ReturnType<typeof toolItem>) => render(<ActionRoot onAction=
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n');
 
 describe('ツールの行（T1、K1）', () => {
-  it('1 行に札、要約、添え書き、結果の印、時刻を並べ、札の色は手の種類で決める', () => {
+  it('1 行にラベル、要約、添え書き、結果の印、時刻を並べ、ラベルの色は手の種類で決める', () => {
     const { container } = draw(toolItem(0, 'Bash', { command: 'npm test', description: 'テストを流す' }, { text: 'ok', isError: false }));
     const row = container.querySelector('.trow')!;
     expect(row.querySelector('.badge')?.textContent).toBe('Bash');
@@ -23,7 +23,7 @@ describe('ツールの行（T1、K1）', () => {
     expect(row.querySelector('.meta [data-tone="ok"]')?.textContent).toBe('0');
     expect(row.querySelector('.when')?.textContent).toBe('12:00');
   });
-  it('失敗したツールの札は赤', () => {
+  it('失敗したツールのラベルは赤', () => {
     const { container } = draw(toolItem(0, 'Edit', { file_path: '/w/app/a.ts', old_string: 'a', new_string: 'b' }, { text: 'not found', isError: true }));
     expect(container.querySelector('.badge')?.getAttribute('data-k')).toBe('fail');
     expect(container.querySelector('.tool')?.getAttribute('data-failed')).toBe('true');

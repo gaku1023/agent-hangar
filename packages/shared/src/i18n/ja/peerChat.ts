@@ -39,7 +39,7 @@ export const peerChatJa: AreaDictionary<typeof peerChatKeys> = {
   'peerChat.ask.secretDone': '入力完了',
   'peerChat.ask.openTerminal': 'ターミナルを開く',
   'peerChat.ask.hostOnly': '{device} で答えてください',
-  'peerChat.ask.unanswerable': 'この札は中身をここから確認できないため、答えられません。{device} の画面で答えると進みます',
+  'peerChat.ask.unanswerable': 'この質問は中身をここから確認できないため、答えられません。{device} の画面で答えると進みます',
   'peerChat.ask.closed': '確認は終わりました',
   'peerChat.composer.label': 'メッセージ',
   'peerChat.composer.placeholder': '{device} の会話に送る',

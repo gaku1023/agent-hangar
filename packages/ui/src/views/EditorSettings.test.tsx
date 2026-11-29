@@ -35,12 +35,12 @@ describe('エディタの欄（試作の 1-1 の A）', () => {
     // 検出済みの数に任意のコマンドは数えない。
     expect(toggle()).toHaveTextContent('他のエディタ（検出済み 1 · 未検出 1）');
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
-    // 何に使うかは見出しの横の ⓘ に畳む。見つかり方は札で読めるので、文では言わない。
+    // 何に使うかは見出しの横の ⓘ に畳む。見つかり方はラベルで読めるので、文では言わない。
     expect(screen.queryByText(/検出状況/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'エディタの説明' }));
     expect(screen.getByRole('dialog', { name: 'エディタの説明' })).toHaveTextContent('変更したファイルを該当の行から開くときに使います');
   });
-  it('畳みを開くと、検出済み（任意のコマンドを含む）が上、「未検出 n」の見出しの下に未検出が並び、見つかり方の札と場所を出す', () => {
+  it('畳みを開くと、検出済み（任意のコマンドを含む）が上、「未検出 n」の見出しの下に未検出が並び、見つかり方のラベルと場所を出す', () => {
     ui(withMissing());
     fireEvent.click(toggle());
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
@@ -94,7 +94,7 @@ describe('エディタの欄（試作の 1-1 の A）', () => {
     fireEvent.blur(field);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { editor: { id: 'vscode', path: '/opt/code', fileCmd: '', dirCmd: '', terminal: 'none' } }, field: 'editor' });
   });
-  it('テストの答えは、選んだ行（テストのボタン）のすぐ下に出す。欄の下端に出すと右下の札に隠れるため', () => {
+  it('テストの答えは、選んだ行（テストのボタン）のすぐ下に出す。欄の下端に出すと右下の通知カードに隠れるため', () => {
     ui(props({ test: { running: false, result: { tone: 'ng', text: 'Cursor が未検出。インストール後に「再確認」をクリックするか、パスを指定してください。' } } }));
     expect(screen.getByRole('status')).toHaveTextContent('Cursor が未検出');
     expect(screen.getByRole('radio', { name: /VS Code/ }).nextElementSibling).toBe(screen.getByRole('status'));

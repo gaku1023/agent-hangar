@@ -44,7 +44,7 @@ export const EMPTY_CONFIG_DETAIL: ConfigDetail = { outgoing: null, inbox: null, 
 
 /**
  * opencode の選択肢の読み込み。dir は頼んだ場所（null はホーム）。
- * data は最後に読めた答えで、同じ場所を読み直す間と失敗したときも残す（ダイアログの札が空に戻らないように）。
+ * data は最後に読めた答えで、同じ場所を読み直す間と失敗したときも残す（ダイアログのチップが空に戻らないように）。
  */
 /** Codex のモデルと推論の段階（GET /api/codex/options）。場所に依らないので dir は持たない。 */
 export type CodexOptionsState = { status: 'loading' | 'ready' | 'failed'; data: CodexOptionsDto | null };
@@ -95,7 +95,7 @@ export type Store = {
    * サーバのメモリだけにある値。bootstrap が最初の状態を運び（つなぎ直しも同じ）、あとは peerChat.queue が全体を置き換える。
    */
   peerQueued: Record<string, PeerChatQueued[]>;
-  /** ほかの PC から来た文を渡した直後の知らせ（会話の id ごとの最後の 1 件）。at は渡した時刻で、札を出し直す鍵に使う。 */
+  /** ほかの PC から来た文を渡した直後の知らせ（会話の id ごとの最後の 1 件）。at は渡した時刻で、通知カードを出し直す鍵に使う。 */
   peerDelivered: Record<string, { from: PeerChatDevice; at: number }>;
   /** 開いている SSH のシェルタブ（手元だけ。id から）。bootstrap と remoteTab.upsert・remoteTab.closed で入る。 */
   remoteTabs: Record<string, RemoteTabDto>;
@@ -103,10 +103,10 @@ export type Store = {
   remoteHosts: Record<string, string>;
   /** ほかの PC の会話を見ている画面の状態（セッションごと。store/peerChat.ts）。 */
   peerChat: Record<string, PeerChatSlice>;
-  /** ほかの PC の会話の札にこの PC から答えて、相手の返事を待たずに待ちを外している会話（store/peerAnswer.ts）。 */
+  /** ほかの PC の会話の確認にこの PC から答えて、相手の返事を待たずに待ちを外している会話（store/peerAnswer.ts）。 */
   peerAnswered: Record<string, PeerAnswerHold>;
-  /** フォルダの信頼の確認へ答えを送っている会話（札の二度押しを止める。断られたら外す）。 */
-  /** この PC の会話の、いま出ている札（store/localAsk.ts）。bootstrap の peerAsks と session.ask で入る。 */
+  /** フォルダの信頼の確認へ答えを送っている会話（確認の二度押しを止める。断られたら外す）。 */
+  /** この PC の会話の、いま出ている確認（store/localAsk.ts）。bootstrap の peerAsks と session.ask で入る。 */
   localAsks: Record<string, LocalAsk>;
   /** 統括の柱が読む状態（store/orchestrator.ts）。 */
   orchestrator: OrchestratorSlice;
@@ -141,7 +141,7 @@ export type Store = {
   retention: RetentionDto | null; retentionPreview: RetentionPreviewDto | null;
   // 準備の確かめ。設定画面とホームの帯で取りに行く値なので、未取得は null である。
   readiness: ReadinessDto | null;
-  // セットアップのすゝめの写し（GET /api/setup-guide）。起動のたびに取る。未取得と、取れなかったときは null で、設定の札とホームの行を出さない。
+  // セットアップのすゝめの写し（GET /api/setup-guide）。起動のたびに取る。未取得と、取れなかったときは null で、設定のカードとホームの行を出さない。
   setupGuide: SetupGuideDto | null;
   // Claude Code との互換のずれの中身（GET /api/compat）。準備の確かめでずれが 1 件以上あるときだけ取りに行く。
   // 未取得と、ずれが無いときは null である。
@@ -198,7 +198,7 @@ export type Store = {
   /** 中断の群（ホームの帯の「前回実行中」）。bootstrap と interrupted.update で入る。無ければ null。 */
   interrupted: InterruptedDto | null;
   /**
-   * git の表示（0.5.0）。git は一覧と (i) の札の値で、取得の答えとサーバの git.upsert を重ねる（セッションごと、作業ツリーの根ごと）。
+   * git の表示（0.5.0）。git は一覧と (i) のラベルの値で、取得の答えとサーバの git.upsert を重ねる（セッションごと、作業ツリーの根ごと）。
    * gitChanges は「変更したファイル」の差分の一覧、gitDiffs と gitEdits は差分のダイアログで選んだファイルの中身（鍵は gitFileKey）。
    * 読めなかった差分と編集は error を持つ。projectGit はプロジェクト画面の「ブランチと worktree」。どれも端末ローカルで、同期しない。
    */
@@ -241,7 +241,7 @@ export type EventTriggerState = {
   ready: boolean; bindings: EventBindingDto[]; claims: PrClaimDto[];
   /**
    * 一覧が変わった読み直しと、操作が済むたびに増える番号。
-   * repo の札が状態を取り直す合図に使う。
+   * repo のラベルが状態を取り直す合図に使う。
    */
   rev: number;
   form: { busy: boolean; error: EventNotice | null; done: number };
@@ -328,14 +328,14 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
     case 'project.upsert': return sameValue(store.projects[ev.project.id], ev.project) ? store : { ...store, projects: { ...store.projects, [ev.project.id]: ev.project } };
     case 'session.upsert': {
       if (store.peerAnswered[ev.session.id]) {
-        // この PC から答えた札の見え方を持っている会話。相手の状態が動くまでは見え方を保つ（store/peerAnswer.ts）。
+        // この PC から答えた確認の見え方を持っている会話。相手の状態が動くまでは見え方を保つ（store/peerAnswer.ts）。
         const r = reconcilePeerAnswer(store, ev.session);
         return { ...store, peerAnswered: r.peerAnswered, sessions: { ...store.sessions, [ev.session.id]: r.session } };
       }
       return sameValue(store.sessions[ev.session.id], ev.session) ? store : { ...store, sessions: { ...store.sessions, [ev.session.id]: ev.session } };
     }
     case 'session.removed': {
-      // 預かりと札は、会話が Store に無くても持っていることがあるので、先に片付ける。
+      // 預かりと確認は、会話が Store に無くても持っていることがあるので、先に片付ける。
       const peer = ev.id in store.peerQueued || ev.id in store.peerDelivered
         ? { peerQueued: without(store.peerQueued, ev.id), peerDelivered: without(store.peerDelivered, ev.id) }
         : null;
@@ -420,7 +420,7 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
       return { ...store, summaryPending: without(store.summaryPending, ev.sessionId), summaryFailed: without(store.summaryFailed, ev.sessionId) };
     }
     case 'summary.failed': return { ...store, summaryPending: without(store.summaryPending, ev.sessionId), summaryFailed: { ...store.summaryFailed, [ev.sessionId]: ev.message } };
-    // 範囲の外の版で serve を起こした（C7）。検出の答えとして入れ、設定の版の行と右下の札が同じ答えを読む。
+    // 範囲の外の版で serve を起こした（C7）。検出の答えとして入れ、設定の版の行と右下の通知カードが同じ答えを読む。
     case 'opencode.version': {
       const status = { found: true, version: ev.version, verified: false };
       return sameValue(store.opencodeStatus, status) ? store : { ...store, opencodeStatus: status };
@@ -736,7 +736,7 @@ export function waitingAnywhereIds(store: Store): string[] {
 
 /**
  * 入力待ちのセッションの id。
- * 数え方は awaitsAnswer に従い、Home の要対応の札と同じ順（最後の活動が古い、つまり長く待っている順）に並べる。
+ * 数え方は awaitsAnswer に従い、Home の要対応のカードと同じ順（最後の活動が古い、つまり長く待っている順）に並べる。
  * 時刻の無いものは後ろに置き、時刻が同じものは id の順にして、並びが揺れないようにする。
  */
 export function waitingSessionIds(store: Store): string[] {

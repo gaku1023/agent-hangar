@@ -6,7 +6,7 @@
 //   4. 鍵付きの GET / が、HANGAR_UI_DIST の index.html をそのまま返し、そこから読む資産も返る。
 //   5. 殻が画面をサーバへ移し（navigating to the server）、WebKit の通信のプロセスがサーバへつないだ（UI は起動の時に WebSocket を張る）。
 //      起動画面の頁は tauri の中の頁で、サーバへはつながない。なので、サーバへのつなぎはサーバの頁のものである。
-//      起動画面の書き出し（HANGAR_BOOT_PROBE）は、失敗の札が出ていれば落とし、読み込みの合図を描いていれば記録に書く。
+//      起動画面の書き出し（HANGAR_BOOT_PROBE）は、失敗のカードが出ていれば落とし、読み込みの合図を描いていれば記録に書く。
 //      合図は必須にしない。サーバが起動画面の読み込みより先に用意できると、殻は合図を打たずに画面を移す（lib.rs の boot の drawing）。
 //      CI の空のホームでは索引が 0.1 秒で済み、起動画面は何も書かないうちに移った（2026-10-11）。
 //   6. 殻が消えると、サーバも自分で降りる（HANGAR_PARENT_PID の見張り）。
@@ -67,7 +67,7 @@ export function judgeReady(raw: string | null): Verdict {
     return { done: false, ok: false, message: '書き出しを読めない' };
   }
   if (d.level === 'ready') return { done: true, ok: true, message: '起動画面が読み込みの合図を描いた' };
-  if (d.level === 'error') return { done: true, ok: false, message: `起動画面が失敗の札を出した（${String(d.kind)}）: ${String(d.title)} / ${String(d.detail)}` };
+  if (d.level === 'error') return { done: true, ok: false, message: `起動画面が失敗のカードを出した（${String(d.kind)}）: ${String(d.title)} / ${String(d.detail)}` };
   return { done: false, ok: false, message: '頁は待っている間の画面のまま' };
 }
 
@@ -268,7 +268,7 @@ async function run(a: Args): Promise<void> {
   if (!got || got.status !== 200) throw new Failed(`資産 ${asset} が ${got ? got.status : '応えない'}`);
   say(`UI: GET / は同梱の index.html、${asset} も 200`);
 
-  // 5. 殻が画面をサーバへ移し、WebKit がサーバへつないだ。起動画面が失敗の札を出していれば落とす。
+  // 5. 殻が画面をサーバへ移し、WebKit がサーバへつないだ。起動画面が失敗のカードを出していれば落とす。
   let ready: Verdict = judgeReady(null);
   let clients: { pid: number; command: string }[] = [];
   await until('画面がサーバーへ移らない', async () => {

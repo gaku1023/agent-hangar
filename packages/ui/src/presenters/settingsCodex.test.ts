@@ -19,7 +19,7 @@ describe('設定の Codex の面', () => {
   it('追記の選択肢は最小限、Claude Code と同じ、追記しないの順', () => {
     expect(present(store()).injectionOptions.map((o) => o.value)).toEqual(['minimal', 'claude', 'none']);
   });
-  it('検証済みの版は、手元の版と確かめた範囲と「検証済み」の札を出す', () => {
+  it('検証済みの版は、手元の版と確かめた範囲と「検証済み」のバッジを出す', () => {
     const p = present(store({ codexEnabled: true }));
     expect(p.version).toEqual({ kind: 'verified', installed: '0.172.2', verified: '0.172.x', note: null, login: null });
     expect(p.badge).toEqual({ text: '検証済み', tone: 'ok' });
@@ -30,12 +30,12 @@ describe('設定の Codex の面', () => {
     expect(p.version?.note).toContain('app-server');
     expect(p.badge).toEqual({ text: '未検証のバージョン', tone: 'info' });
   });
-  it('見つからないときは「見つかりません」の札と PATH の注記で、ログインの注記は出さない', () => {
+  it('見つからないときは「見つかりません」のバッジと PATH の注記で、ログインの注記は出さない', () => {
     const p = present(store({ codexEnabled: true }, { found: false, version: null, verified: false, loggedIn: false }));
     expect(p.version).toEqual({ kind: 'missing', installed: null, verified: '0.172.x', note: 'Codex が見つかりません（PC の PATH を確認してください）。', login: null });
     expect(p.badge).toEqual({ text: '見つかりません', tone: 'warn' });
   });
-  it('ログインしていないときだけ、版の行の下に注記を足す（札は検証済みのまま）', () => {
+  it('ログインしていないときだけ、版の行の下に注記を足す（バッジは検証済みのまま）', () => {
     const p = present(store({ codexEnabled: true }, { ...FOUND, loggedIn: false }));
     expect(p.version?.login).toBe('codex にログインしていません（ターミナルで codex login を実行してください）。');
     expect(p.badge).toEqual({ text: '検証済み', tone: 'ok' });
@@ -44,7 +44,7 @@ describe('設定の Codex の面', () => {
     const p = present(store({ codexEnabled: true }, { ...FOUND, loggedIn: null }));
     expect(p.version?.login).toBeNull();
   });
-  it('答えが届く前は版も札も無い。コマンドの横取りは Windows では出さない', () => {
+  it('答えが届く前は版もバッジも無い。コマンドの横取りは Windows では出さない', () => {
     const p = present(store({ codexEnabled: true }, null));
     expect([p.version, p.badge]).toEqual([null, null]);
     expect(present(store(), 'win32').intercept.available).toBe(false);

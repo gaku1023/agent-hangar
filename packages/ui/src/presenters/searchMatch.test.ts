@@ -43,7 +43,7 @@ describe('ホームの検索の結果（名前、要約、トランスクリプ�
     expect(byId.c!.nameMarks).toBeUndefined();
   });
 
-  it('要約に当たった行には「要約に一致」の札の印を付ける', () => {
+  it('要約に当たった行には「要約に一致」のラベルの印を付ける', () => {
     const { state, store } = search(hits, 4);
     const r = presentSessionList(state, store, NOW);
     const byId = Object.fromEntries(r.rows.map((x) => [x.id, x]));

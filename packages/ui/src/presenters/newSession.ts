@@ -39,19 +39,19 @@ export type NewSessionProps = {
   picked: { path: string; n: number } | null;
   /** 作ってから起動する送信で、作れた後に起動だけ失敗したときのプロジェクト。ダイアログはこれを選び直す。 */
   createdProjectId: string | null;
-  /** どのアカウントで起こすかの札。アカウントが 1 件以下なら null で、段ごと出さず、起動の params にも account を入れない。 */
+  /** どのアカウントで起こすかのチップ。アカウントが 1 件以下なら null で、段ごと出さず、起動の params にも account を入れない。 */
   accounts: NewSessionAccounts | null;
-  /** Codex を選んだときのアカウントの札。決まりは accounts と同じ（2 件以上のときだけ）。opencode には札を出さない。 */
+  /** Codex を選んだときのアカウントのチップ。決まりは accounts と同じ（2 件以上のときだけ）。opencode にはチップを出さない。 */
   codexAccounts?: NewSessionAccounts | null;
-  /** 前回値にモデルが無いときのモデルの札の初めの値（設定の既定のモデル）。null と省略は Claude Code の既定。 */
+  /** 前回値にモデルが無いときのモデルのチップの初めの値（設定の既定のモデル）。null と省略は Claude Code の既定。 */
   defaultModel?: string | null;
-  /** worktree の札をオンにして開くか（同じファイルの編集の警告の「worktree で新しいセッション」から開いたとき）。名前はダイアログが付ける。 */
+  /** worktree のチップをオンにして開くか（同じファイルの編集の警告の「worktree で新しいセッション」から開いたとき）。名前はダイアログが付ける。 */
   worktree?: boolean;
   /** はじめに選んでおくフォルダ（作成のダイアログから、登録済みのプロジェクトの下のフォルダで始めるとき）。無ければ null。 */
   dir?: string | null;
-  /** 開いたときのエージェント（起動後にモデルが無かった札の「別のモデルでやり直す」から opencode で開く）。無ければ前回値に従う。 */
+  /** 開いたときのエージェント（起動後にモデルが無かった通知カードの「別のモデルでやり直す」から opencode で開く）。無ければ前回値に従う。 */
   agent?: 'opencode';
-  /** opencode のモデルの小窓を開いた状態で出すか（同じ札から開いたとき）。 */
+  /** opencode のモデルの小窓を開いた状態で出すか（同じ通知カードから開いたとき）。 */
   pickModel?: boolean;
   /**
    * 選んだフォルダの事前の問い合わせ（0.6.1）。登録済みのプロジェクトの下か、ほかの PC から届いた同じプロジェクトがあるか。
@@ -59,7 +59,7 @@ export type NewSessionProps = {
    */
   inspect?: FolderInspectState | null;
   /**
-   * opencode（ベータ）。設定で有効にしたときだけ渡し、ダイアログは札の先頭に「エージェント」を出す。null と省略は無効で、ダイアログは今のまま。
+   * opencode（ベータ）。設定で有効にしたときだけ渡し、ダイアログはチップの先頭に「エージェント」を出す。null と省略は無効で、ダイアログは今のまま。
    * options は opencode を選んだときに読むモードとモデル（最後に頼んだ場所の 1 件）。ダイアログは dir が自分の場所と同じときだけ使う。
    */
   opencode?: NewSessionOpencode | null;
@@ -70,7 +70,7 @@ export type NewSessionProps = {
   codex?: NewSessionCodex | null;
   /**
    * 送った起動の準備の進み（起動前の準備、docs/design.md）。段の無い準備と、まだ何も届かないうちは null で、今までどおりの見た目になる。
-   * 進みの箱、問いの札、失敗の札はこれから出す。
+   * 進みの箱、問いのカード、失敗のカードはこれから出す。
    */
   prep?: LaunchPrepView | null;
   /**
@@ -87,7 +87,7 @@ export type NewSessionProps = {
   workerCompat?: number | null;
 };
 /**
- * プロジェクトの札とエージェント、アカウントの札の中身。新しいセッションのダイアログと予定のフォームが同じ形で使う（views/useLaunchChoice.tsx）。
+ * プロジェクトのチップとエージェント、アカウントのチップの中身。新しいセッションのダイアログと予定のフォームが同じ形で使う（views/useLaunchChoice.tsx）。
  * 予定は prefs を空にして渡し、前回値を持ち込まない。
  */
 export type LaunchChoiceData = Pick<NewSessionProps, 'projects' | 'away' | 'recentIds' | 'recentAnywhere' | 'prefs' | 'dirs' | 'takenNames' | 'workspaceRoot' | 'desktop' | 'picked' | 'createdProjectId' | 'accounts' | 'codexAccounts' | 'defaultModel' | 'inspect' | 'opencode' | 'codex'>;
@@ -96,7 +96,7 @@ export type NewSessionCodex = { options: CodexOptionsState | null };
 export type NewSessionAccounts = { list: AccountView[]; currentId: string };
 
 /**
- * 札のはじめの選択。いまのアカウントが選べればそれ、選べなければ選べる最初の 1 件。
+ * チップのはじめの選択。いまのアカウントが選べればそれ、選べなければ選べる最初の 1 件。
  * 1 件も選べなければ、いまのアカウントのまま（起動はサーバが断る）。
  */
 export function defaultAccountChoice(accounts: NewSessionAccounts): string {
@@ -106,7 +106,7 @@ export function defaultAccountChoice(accounts: NewSessionAccounts): string {
 }
 
 /**
- * 利用者が選んだ id（まだ選んでいなければ null）から、いま札で選んでいる id を決める。
+ * 利用者が選んだ id（まだ選んでいなければ null）から、いまチップで選んでいる id を決める。
  * 選んだ id が一覧から消えた、または選べなくなったときは、はじめの選択に戻す。
  */
 export function accountChoice(accounts: NewSessionAccounts, picked: string | null): string {
@@ -114,10 +114,10 @@ export function accountChoice(accounts: NewSessionAccounts, picked: string | nul
   return chosen && isPickableAccount(chosen) ? chosen.id : defaultAccountChoice(accounts);
 }
 
-/** アカウントの札の一覧の 1 行。選べない行（未ログイン、初めてのログインの途中）は disabled で、理由を tag に持つ。 */
+/** アカウントのチップの一覧の 1 行。選べない行（未ログイン、初めてのログインの途中）は disabled で、理由を tag に持つ。 */
 export type NewSessionAccountOption = { value: string; label: string; color: string; disabled: boolean; tag?: string };
 
-/** 札から開く一覧の行。色の点は札の中のアカウントの色で、選べるかどうかは isPickableAccount が決める。 */
+/** チップから開く一覧の行。色の点はチップの中のアカウントの色で、選べるかどうかは isPickableAccount が決める。 */
 export function accountOptions(t: Translate, accounts: NewSessionAccounts): NewSessionAccountOption[] {
   return accounts.list.map((a) => {
     const reason = a.auth === 'out' ? loggedOutText(t) : a.auth === 'running' && !a.loggedIn ? approveText(t) : undefined;
@@ -152,7 +152,7 @@ export function newSessionTarget(state: State, store: Store): NewSessionTarget {
   return store.projects[projectId]?.isScratch ? { scratch: true } : { projectId };
 }
 
-/** プロジェクトの札と、エージェントとアカウントの札の中身。prefs と createdProjectId は呼び手が決める。 */
+/** プロジェクトのチップと、エージェントとアカウントのチップの中身。prefs と createdProjectId は呼び手が決める。 */
 export function presentLaunchChoice(store: Store, now: number, prefs: Record<string, LaunchPrefs>, createdProjectId: string | null): LaunchChoiceData {
   const t = translatorOf(store);
   // クイックセッションの擬似プロジェクトは選ばせない。
@@ -228,17 +228,17 @@ export function presentNewSession(state: State, store: Store, now: number): NewS
 }
 
 /**
- * opencode のモデルの札の値。remembered は前回の値（利用者がいま選んだ値も同じ扱い）で、空はデフォルト。
+ * opencode のモデルのチップの値。remembered は前回の値（利用者がいま選んだ値も同じ扱い）で、空はデフォルト。
  * 一覧が届いていて、そこから前回のモデルが消えていたら（無料枠の終わり、別の PC を選んだなど）、デフォルトに戻し、reset を真にする。
  * ただし opencode.json の既定がその PC で動かせない（一覧に無い、ローカルのサーバーに無い）ときは、デフォルトではなく代わりのモデル（opencodeFallbackModel）にする（#698）。
- * reset はダイアログが「デフォルトに戻した」ことを札の下に 1 行で知らせるための印である。
+ * reset はダイアログが「デフォルトに戻した」ことをチップの下に 1 行で知らせるための印である。
  * 一覧がまだ無いときは、消えたかどうか分からないので前回のままにする。options は手元の一覧か、別の PC の一覧（PeerDeviceDto.opencode）。
  */
 export function opencodeModelChoice(remembered: string, options: Pick<OpencodeOptionsDto, 'models' | 'defaultModel'> | null): { model: string; reset: boolean } {
   if (!options) return { model: remembered, reset: false };
   const runnable = (id: string) => options.models.some((m) => m.id === id && m.missing !== true);
   if (remembered && runnable(remembered)) return { model: remembered, reset: false };
-  // 既定（opencode.json）がその PC で動かせなければ、代わりのモデルを選ぶ（#698）。札にそのモデルが出るので、戻した知らせは出さない。
+  // 既定（opencode.json）がその PC で動かせなければ、代わりのモデルを選ぶ（#698）。チップにそのモデルが出るので、戻した知らせは出さない。
   const fallback = opencodeFallbackModel(options);
   if (fallback !== null) return { model: fallback, reset: false };
   return { model: '', reset: remembered !== '' };
@@ -250,14 +250,14 @@ export function opencodeAgentNote(t: Translate, options: OpencodeOptionsDto | nu
   return t(options.verified ? 'launch.agent.opencodeVerified' : 'launch.agent.opencodeUnverified', { version: options.version });
 }
 
-/** アカウントが 2 件以上のときだけ札の中身を作る。1 件以下の画面は今までと変えない。 */
+/** アカウントが 2 件以上のときだけチップの中身を作る。1 件以下の画面は今までと変えない。 */
 function newSessionAccounts(store: Store, now: number): NewSessionAccounts | null {
   if (!hasMultipleAccounts(store)) return null;
   const list = presentAccounts(store, now);
   return { list, currentId: list.find((a) => a.current)?.id ?? '' };
 }
 
-/** Codex のアカウントが 2 件以上のときだけ札の中身を作る。 */
+/** Codex のアカウントが 2 件以上のときだけチップの中身を作る。 */
 function newSessionCodexAccounts(store: Store, now: number): NewSessionAccounts | null {
   const list = presentCodexAccounts(store, now);
   if (list.length < 2) return null;

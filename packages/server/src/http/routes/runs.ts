@@ -112,7 +112,7 @@ export function runRoutes(api: Hono, deps: RunRouteDeps): void {
   });
   // 起動前の準備をやめる。鍵は起動の要求に添えた prepKey である。走っていなければ 404。
   api.delete('/runs/prep/:key', (c) => (deps.runs.cancelPrep(c.req.param('key')) ? c.body(null, 204) : c.json({ error: tr('launchPrep.error.notFound') }, 404)));
-  // 動いている opencode の会話のローカルのモデルを整え直す（起動後に長さが足りずに断られた札の「整えて再開」）。進みは prepKey の鍵で配る。
+  // 動いている opencode の会話のローカルのモデルを整え直す（起動後に長さが足りずに断られた通知カードの「整えて再開」）。進みは prepKey の鍵で配る。
   api.post('/sessions/:id/local-models', async (c) => {
     const b = await readJson(c, BODY_LIMITS.default);
     if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);

@@ -33,7 +33,7 @@ export function serveDirectory(requested: string | undefined, home: string = os.
 }
 
 /**
- * 確かめた範囲の外の版で serve を起こしたときの、知らせの種。表示（一度だけの札）は段 C（C7）で作る。
+ * 確かめた範囲の外の版で serve を起こしたときの、知らせの種。表示（一度だけの通知カード）は段 C（C7）で作る。
  * 起動は止めない（決定 8）。
  */
 export type OpencodeVersionNoticeSeed = {

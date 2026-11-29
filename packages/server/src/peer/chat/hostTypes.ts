@@ -14,9 +14,9 @@ export type HostSession = {
   live: LiveStatus | null;
   /** 本体は入力を受け付けていて、裏の作業（シェル、サブエージェント）だけが動いている（登録の aside）。預かりは止まっているときと同じに渡す。 */
   aside: boolean;
-  /** 登録の aside の中身（裏のシェルとサブエージェントの数）。現在の札の材料に載せる。無ければ裏の中身は分からないものとして読む。 */
+  /** 登録の aside の中身（裏のシェルとサブエージェントの数）。現在のカードの材料に載せる。無ければ裏の中身は分からないものとして読む。 */
   liveAside?: LiveAsideDto | null;
-  /** 使用制限で止まっていること。現在の札の材料に載せる。 */
+  /** 使用制限で止まっていること。現在のカードの材料に載せる。 */
   limit?: SessionLimitDto | null;
   waitingFor: WaitKind | null;
   permission: PermissionAskDto | null;
@@ -86,7 +86,7 @@ export type PeerChatHostDeps = {
   acceptFrom(kind: PeerChatSenderKind): boolean;
   /**
    * 端末の名前。
-   * 「Mac で許可」の札に使う。
+   * 「Mac で許可」の表示に使う。
    * 知らない ID は ID の先頭を返してよい。
    */
   deviceName(deviceId: string): string;
@@ -102,8 +102,8 @@ export type PeerChatHostDeps = {
   run(sessionId: string): { tmuxName: string } | null;
   pane(tmuxName: string): HostPane | null;
   /**
-   * 現在の札（NowCard）の材料を取る口（LiveDigester.digest）。
-   * 無ければ（組み立てが渡さない、古い構成）、状態に札の材料を付けない。見る側は右の欄を出さない。
+   * 現在のカード（NowCard）の材料を取る口（LiveDigester.digest）。
+   * 無ければ（組み立てが渡さない、古い構成）、状態にカードの材料を付けない。見る側は右の欄を出さない。
    */
   digest?(sessionId: string): LiveDigestDto;
   /**
@@ -111,13 +111,13 @@ export type PeerChatHostDeps = {
    * 長いターンは新しい側だけを返し、落とした手の数を dropped に入れる。
    */
   turnEvents?(sessionId: string, fromSeq: number | null): { events: TranscriptEvent[]; dropped: number };
-  /** この会話のアーティファクトの数（札のチップ）。 */
+  /** この会話のアーティファクトの数（カードのチップ）。 */
   artifactCount?(sessionId: string): number;
   /** 設定「ターンの意図と操作の短い説明を送る」（liveHints）が入りか。省けば入り。 */
   liveHints?(): boolean;
   /**
    * 本文（jsonl）の手がかりと解析の覚え。
-   * 許可と質問の札は host が画面から組んで渡す。
+   * 許可と質問の確認は host が画面から組んで渡す。
    */
   readTranscript: TailDeps['readTranscript'];
   /** 本文の読み口。渡せば readTranscript より先に使う（会話の provider で Claude の jsonl と codex、opencode の索引を選ぶ。tailSource.ts の routedTailSource）。 */
@@ -152,9 +152,9 @@ export type PeerChatHostDeps = {
    */
   interruptApi?(sessionId: string, provider: AgentKind): Promise<boolean>;
   /**
-   * Codex と opencode の札の口（agentAsk.ts）。hangar の会話の ID で引ける口を provider ごとに渡す。
-   * 無い provider の会話は札を出さず、答えない。
-   * screenAnswer は画面の道（codexDialog.ts、opencodeDialog.ts）。無ければ、API で届かない札は ask-mismatch で断る（answerable: false）。
+   * Codex と opencode の確認の口（agentAsk.ts）。hangar の会話の ID で引ける口を provider ごとに渡す。
+   * 無い provider の会話は確認を出さず、答えない。
+   * screenAnswer は画面の道（codexDialog.ts、opencodeDialog.ts）。無ければ、API で届かない確認は ask-mismatch で断る（answerable: false）。
    */
   agentAsk?: AgentAskDeps;
   /**
@@ -178,7 +178,7 @@ export type PeerChatHostDeps = {
   emit?(ev: PeerChatHostEvent): void;
   /**
    * PermissionRequest の hook の待ちの表（sessions/hookDecisions.ts）。
-   * あれば、札への答えは、待ちがあり hook で言えるとき（hookAnswer.ts）に、画面にキーを打たずにここへ決める。
+   * あれば、確認への答えは、待ちがあり hook で言えるとき（hookAnswer.ts）に、画面にキーを打たずにここへ決める。
    */
   hookDecisions?: Pick<HookDecisions, 'decide' | 'isDelivered' | 'withdraw' | 'peek'>;
   newId?(): string;

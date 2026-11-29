@@ -364,8 +364,8 @@ pub const RECHECK_EVERY: Duration = Duration::from_millis(500);
 pub const RECHECK_TRIES: u32 = 10;
 
 /// 許可の求めが断られたと答えたあと、許可が後から書かれたかを読み直す。
-/// macOS 27 では、札の「許可」を押しても求めの答えは断られた（エラー付き）になり、許可が書かれるのは約 2 秒後である（2026-10-30 に VM で確かめた）。
-/// 読み直さないと、札を出させた最初の通知を捨て、頁の「許可する」から求めたときは断られたと知らせてしまう。
+/// macOS 27 では、確認の「許可」を押しても求めの答えは断られた（エラー付き）になり、許可が書かれるのは約 2 秒後である（2026-10-30 に VM で確かめた）。
+/// 読み直さないと、確認を出させた最初の通知を捨て、頁の「許可する」から求めたときは断られたと知らせてしまう。
 /// read は許可の状態（UNAuthorizationStatus の値）を読み、wait は間を置く。OS に尋ねられなければ（`None`）すぐやめる。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn granted_after_refusal(
@@ -1052,7 +1052,7 @@ mod mac {
             }
             // SAFETY: OS が渡すエラーは、この呼び出しの間は生きている（無ければ null）。
             let reason = unsafe { err.as_ref() }.map(|e| e.localizedDescription().to_string());
-            // 札の「許可」でも断られたと答えることがあるので、OS の答えの口を塞がないよう別のスレッドで読み直す（granted_after_refusal）。
+            // 確認の「許可」でも断られたと答えることがあるので、OS の答えの口を塞がないよう別のスレッドで読み直す（granted_after_refusal）。
             std::thread::spawn(move || {
                 let granted = super::granted_after_refusal(read_status, std::thread::sleep);
                 if granted {
@@ -1190,7 +1190,7 @@ mod tests {
 
     #[test]
     fn a_grant_written_after_the_refusal_counts_as_granted() {
-        // macOS 27 では、札の「許可」を押しても答えは断られたで、許可は約 2 秒後に書かれる。
+        // macOS 27 では、確認の「許可」を押しても答えは断られたで、許可は約 2 秒後に書かれる。
         let mut reads = vec![Some(0), Some(0), Some(0), Some(2)].into_iter();
         let mut waited = Duration::ZERO;
         assert!(granted_after_refusal(

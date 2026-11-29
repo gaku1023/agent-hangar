@@ -8,14 +8,14 @@ import { collapseOut, growIn } from './primitives/motionKit.ts';
 import { usePresence } from './primitives/usePresence.ts';
 
 /**
- * 許可と質問の札の部品（peer chat の列、本文の真上の帯、ホームの行で共用する）。
+ * 許可と質問の確認の部品（peer chat の列、本文の真上の帯、ホームの行で共用する）。
  * 選択肢は縦 1 列のボタンで、label の下に description を置く。key が数字の選択肢だけ番号を振る。
  * 答えるとキーを onAnswer へ渡す。複数選択（multi）は、選んでから「選んだものを送る」で 1 度に送る。
  * 自由入力（allowText）は、他の答えを書いて「答える」で送る。
  * - header は問いの上に出す。secret の欄は伏せ字（password）にする。
  * - 数の欄（textKind）は、数として合わない、または min・max の外のときは送れない。
- * - 答えを送ってから札が閉じるまでの間（pending）は、同じ札へ 2 度送らない。受け付けない設定の PC（locked）では押せない。
- * - 答えられない札（hostOnly が非 null）は、選択肢を出さない。onOpenTerminal があれば「ターミナルを開く」ボタン、無ければ案内の一行にする
+ * - 答えを送ってから確認が閉じるまでの間（pending）は、同じ確認へ 2 度送らない。受け付けない設定の PC（locked）では押せない。
+ * - 答えられない確認（hostOnly が非 null）は、選択肢を出さない。onOpenTerminal があれば「ターミナルを開く」ボタン、無ければ案内の一行にする
  *   （ほかの PC の会話では、元の PC の端末をこの PC から開けない）。
  * - 答えると選択肢が collapseOut で閉じ、答えの記録が growIn で開く。
  */
@@ -30,7 +30,7 @@ export function AskCard(props: { row: AskCardModel; onAnswer: (askId: string, ke
   const answer = (keys: string[], free?: string) => { if (off) return; props.onAnswer(row.askId, keys, free); };
   const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
 
-  // 選択肢は答えると畳んで外す。答えの記録は、開いたままの札が閉じたときだけ伸ばして入れる（最初から閉じている札は動かさない）。
+  // 選択肢は答えると畳んで外す。答えの記録は、開いたままの確認が閉じたときだけ伸ばして入れる（最初から閉じている確認は動かさない）。
   const body = usePresence<HTMLDivElement>(!done, (el) => collapseOut(el));
   const rec = useRef<HTMLSpanElement>(null);
   const born = useRef(done);

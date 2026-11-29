@@ -42,7 +42,7 @@ describe('hangar.cmd の作り', () => {
     expect(lines.filter((l) => l.includes('launch-cli.mjs'))).toHaveLength(1);
   });
 
-  // cmd がどこにも Node を見つけられないときは、Node が何も無いので、殻の札と同じく winget の LTS を先に、nvm-windows を添えて案内する。
+  // cmd がどこにも Node を見つけられないときは、Node が何も無いので、殻のカードと同じく winget の LTS を先に、nvm-windows を添えて案内する。
   it('Node がどこにも無いときは、要る版と、winget の LTS の命令を先に、nvm-windows を添えて案内する', () => {
     const line = commandLines(text).find((l) => /^echo .*not found/i.test(l));
     expect(line).toBeDefined();

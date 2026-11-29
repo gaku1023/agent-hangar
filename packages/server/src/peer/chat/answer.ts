@@ -9,15 +9,15 @@ import { hookChoiceOf } from './hookAnswer.ts';
  *
  * 方式はペインへのキー入力である。
  * PermissionRequest hook で決定を返す方式も実機で確かめた（PR の説明を見る）。
- * こちらを選んだのは、どの会話にも効き（hook は起動時の設定にしか載らない）、hook の作りを変えずに済み、画面の札を消さないからである。
- * 札は 1 つの事実で、先に打った方が勝つ。
- * 利用者が手元で先に答えれば、画面の札は変わり、ここは打たずに断る。
+ * こちらを選んだのは、どの会話にも効き（hook は起動時の設定にしか載らない）、hook の作りを変えずに済み、画面の確認を消さないからである。
+ * 確認は 1 つの事実で、先に打った方が勝つ。
+ * 利用者が手元で先に答えれば、画面の確認は変わり、ここは打たずに断る。
  *
  * 安全のために、打つ前に必ず画面を取り込む。
- * 出ている札が ask と同じか（許可はツールと主な引数、質問は質問の文と選択肢のラベル）を確かめ、違えば何も打たずに ask-mismatch を返す。
+ * 出ている確認が ask と同じか（許可はツールと主な引数、質問は質問の文と選択肢のラベル）を確かめ、違えば何も打たずに ask-mismatch を返す。
  * 行は番号でなくラベルで当てる。
  * 番号は固定でない（自動のモードの行があるかで変わる）。
- * 打った後はもう一度取り込み、札が閉じたことを確かめる。
+ * 打った後はもう一度取り込み、確認が閉じたことを確かめる。
  * 数字は押した瞬間に効くので、許可の答えは 1 回のキーで済む。
  * 複数の手順にわたる答え（自由入力、複数選択）は、手順の間で画面を確かめる。
  *
@@ -30,12 +30,12 @@ import { hookChoiceOf } from './hookAnswer.ts';
  */
 
 /**
- * 打った後に札が閉じるのを待つ長さと間隔。
+ * 打った後に確認が閉じるのを待つ長さと間隔。
  */
 const CLOSE_WAIT_MS = 4000;
 const CLOSE_STEP_MS = 100;
 /**
- * hook で答えを決めてから、台本が受け取る（または札が閉じる）のを待つ長さ。
+ * hook で答えを決めてから、台本が受け取る（または確認が閉じる）のを待つ長さ。
  * 過ぎたら決めた答えを取り下げて、画面のキーで打つ。
  */
 const HOOK_DELIVER_MS = 1500;
@@ -60,11 +60,11 @@ export type AnswerPane = {
 export type AnswerRefusal = Extract<PeerChatRefusal, 'ask-mismatch' | 'already-answered' | 'session-unknown'>;
 /**
  * 断りの理由は計画の一覧のままにし、sent だけを足す。
- * sent が真は、キーを打った後に断ったこと（札が閉じなかった、確認の画面が出なかった）。
+ * sent が真は、キーを打った後に断ったこと（確認が閉じなかった、確認の画面が出なかった）。
  * 偽か無しは、何も打っていないこと。
  * sent が真の断りは、答えが画面に届いたかもしれない。呼び手は「打っていない断り」と同じに扱わない。
- * 残る危険：古い ask への答えが、同じ見た目の新しい札に当たりうる。
- * 照合は画面の文字だけなので、同じ命令の札が続けて出れば区別できない。
+ * 残る危険：古い ask への答えが、同じ見た目の新しい確認に当たりうる。
+ * 照合は画面の文字だけなので、同じ命令の確認が続けて出れば区別できない。
  * この窓は、頼みの期限（60 秒）と、答えた askId の記録（ANSWERED_TTL_MS）で抑える。
  */
 export type AnswerResult = { ok: true; label: string } | { ok: false; reason: AnswerRefusal; sent?: boolean };
@@ -81,7 +81,7 @@ export type PeerAnswererDeps = {
   pane: (runId: string) => AnswerPane | null;
   /**
    * run の作業ディレクトリ（Claude Code を起こした場所）。
-   * ファイルの道具の札は、cwd からの相対のパスを出すので、絶対の ask と突き合わせるのに使う。
+   * ファイルの道具の確認は、cwd からの相対のパスを出すので、絶対の ask と突き合わせるのに使う。
    * 分からなければ null（相対と絶対は突き合わせられず、同じ文字のときだけ通す）。
    */
   cwd?: (runId: string) => string | null;
@@ -103,12 +103,12 @@ export type PeerAnswererDeps = {
 
 export type PeerAnswerer = {
   /**
-   * 画面の札が ask と同じと確かめてから、keys（ask.options の key）と text で答える。
+   * 画面の確認が ask と同じと確かめてから、keys（ask.options の key）と text で答える。
    * */
   answerAsk(runId: string, ask: PeerChatAsk, keys: string[], text?: string): Promise<AnswerResult>;
   /**
    * 走っているターンにだけ Escape を打つ。
-   * 札が出ているときの Escape は断りになるので、打たずに断る。
+   * 確認が出ているときの Escape は断りになるので、打たずに断る。
    */
   interruptRun(runId: string): Promise<InterruptResult>;
 };
@@ -160,7 +160,7 @@ export type DialogFile = {
   path: string;
   /**
    * 問いの文の頭（ファイル名の前まで）。
-   * 問いがファイル名を含まない札（Read）は null。
+   * 問いがファイル名を含まない確認（Read）は null。
    */
   lead: string | null;
 };
@@ -175,38 +175,38 @@ export type Dialog = {
    * */
   question: string;
   /**
-   * 札の上の一続きの文字（空白を除く）。
+   * 確認の上の一続きの文字（空白を除く）。
    * 引数の照合に使う。
    */
   above: string;
   /**
-   * 許可の札の、2 本の罫線に挟まれた文字（命令や引数の本体）。
+   * 許可の確認の、2 本の罫線に挟まれた文字（命令や引数の本体）。
    * 罫線が 2 本見つからなければ null。
    */
   ruled: string | null;
   /**
-   * 札の頭の見出し（ツールの題名を含む行）の文字。
+   * 確認の頭の見出し（ツールの題名を含む行）の文字。
    * 小文字。
    */
   header: string;
   /**
-   * 札の題（罫線で挟んだ本体の上の見出しの 1 行目）。
+   * 確認の題（罫線で挟んだ本体の上の見出しの 1 行目）。
    * 小文字で、空白の連なりは 1 つにする。
    * 罫線で挟んだ本体が読めなければ null。
    */
   title: string | null;
   /**
-   * ファイルの道具（Edit、Write、NotebookEdit、Read）の札のとき、その中身。
-   * 見出しの題で決める（Bash などの命令の札は null）。
+   * ファイルの道具（Edit、Write、NotebookEdit、Read）の確認のとき、その中身。
+   * 見出しの題で決める（Bash などの命令の確認は null）。
    * 罫線の間は差分で引数ではないので、パスは見出しの 2 行目（Read は罫線の間の Read(パス)）から読む。
    */
   file: DialogFile | null;
   /**
-   * 1 回の呼び出しに質問が複数ある札か（step が null でないこと）。
+   * 1 回の呼び出しに質問が複数ある確認か（step が null でないこと）。
    * */
   manyQuestions: boolean;
   /**
-   * 質問が複数ある札の、今のタブ。問いが 1 つの札は null。
+   * 質問が複数ある確認の、今のタブ。問いが 1 つの確認は null。
    * total は問いの数（Submit のタブを数えない）。
    * submit は最後の確認のタブ（Submit answers と Cancel の行）。そのとき index は null。
    * index は 1 始まりで、頭の行の最初の ☐（まだ答えていない問い）である。
@@ -215,8 +215,8 @@ export type Dialog = {
    */
   step: DialogStep | null;
   /**
-   * 質問が複数ある札の、まだ答えていない問いの数（頭の行の ☐ の数。Submit の箱は数えない）。
-   * 問いが 1 つの札は 0。
+   * 質問が複数ある確認の、まだ答えていない問いの数（頭の行の ☐ の数。Submit の箱は数えない）。
+   * 問いが 1 つの確認は 0。
    */
   unanswered: number;
   /**
@@ -239,7 +239,7 @@ const OPTION_RE = /^\s*([❯>›]\s*)?(\d{1,2})\.\s+(?:\[([ ✔✓xX]?)\]\s*)?(\
 const RULE_RE = /^[╌─┄━]{8,}\s*$/;
 /**
  * 罫線の幅。
- * 画面の幅いっぱいなので、同じ札の罫線は同じ幅になる。
+ * 画面の幅いっぱいなので、同じ確認の罫線は同じ幅になる。
  */
 const ruleWidth = (l: string): number => l.trimEnd().length;
 const FOOTER_RE = /esc to cancel|enter to (?:select|confirm)/i;
@@ -247,17 +247,17 @@ const CHIP_RE = /[☐☒☑✔✓]/g;
 const CHIP_ONE_RE = /[☐☒☑✔✓]/;
 const DO_YOU_WANT_RE = /^\s*do you want\b/i;
 /**
- * 質問の札で、折り返す長い問いの各行の頭に付く縦線（2.1.325 の実機、questionDialogs.fixtures.ts）。
- * 左端（列 0）から始まるものだけにする。命令の札の本文の縦線（ │ cd …）は頭に空白があるので当たらない。
+ * 質問で、折り返す長い問いの各行の頭に付く縦線（2.1.325 の実機、questionDialogs.fixtures.ts）。
+ * 左端（列 0）から始まるものだけにする。命令の確認の本文の縦線（ │ cd …）は頭に空白があるので当たらない。
  */
 const QUOTE_BAR_RE = /^│ ?/;
 /**
- * 下の破線と問いの間に出る、決まった案内の行（2.1.319 の命令の札）。
+ * 下の破線と問いの間に出る、決まった案内の行（2.1.319 の命令の確認）。
  * 決まった文だけを許し、ほかの行が挟まれば本体を読まない。
  */
 const GAP_NOTICE_RE = /^\s*this command requires approval\s*$/i;
 /**
- * 札の見出しは、画面いっぱいの実線（─）の下に始まり、差分や引数を挟む破線（╌）の上で終わる。
+ * 確認の見出しは、画面いっぱいの実線（─）の下に始まり、差分や引数を挟む破線（╌）の上で終わる。
  * 3 本の罫線は左端から始まり、同じ幅である。
  */
 const SOLID_RE = /^─{8,}\s*$/;
@@ -269,18 +269,18 @@ const HEAD_MAX = 5;
 /** 題を探す行数の上限（題、Tip、モデルの書いた説明の行）。 */
 const TITLE_LINES = 8;
 /**
- * 命令の札の題。
- * hook の許可が無いとき、答えてよいのはこの題の札だけである（ほかの札は、画面の本体を input にして答えさせない）。
+ * 命令の確認の題。
+ * hook の許可が無いとき、答えてよいのはこの題の確認だけである（ほかの確認は、画面の本体を input にして答えさせない）。
  * 2.1.319 の実機で確かめたのは Bash command だけ。
  */
 const COMMAND_TITLES = new Set(['bash command']);
 export const isCommandTitle = (title: string): boolean => COMMAND_TITLES.has(title);
 /**
- * 見出しの窓の行数（札の最初の罫線の上）。
+ * 見出しの窓の行数（確認の最初の罫線の上）。
  */
 const HEADER_WINDOW = 4;
 /**
- * 札の上を読む行数。
+ * 確認の上を読む行数。
  */
 const ABOVE_LINES = 40;
 
@@ -293,9 +293,9 @@ export const strip = (s: string): string => s.replace(/\s+/g, '');
 export const stripControl = (s: string): string => s.replace(/[\r\n\t]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '');
 
 /**
- * ファイルの道具の札の題。
- * 見出しの 1 行目がこれと等しいときだけ、ファイルの札と読む（知らない題は読まず、照合は断る）。
- * lead は問いの文の頭で、null は問いが Do you want to proceed? の札（罫線の間が ツール名(引数) の 1 行になる Read）。
+ * ファイルの道具の確認の題。
+ * 見出しの 1 行目がこれと等しいときだけ、ファイルの確認と読む（知らない題は読まず、照合は断る）。
+ * lead は問いの文の頭で、null は問いが Do you want to proceed? の確認（罫線の間が ツール名(引数) の 1 行になる Read）。
  * 2.1.319 の実機で確かめた（fileDialogs.fixtures.ts）。
  * MultiEdit の道具はこの版には無く、Edit file に MultiEdit の名も当てておく。
  */
@@ -309,7 +309,7 @@ const FILE_TITLES: Record<string, { tools: string[]; lead: string | null }> = {
 const CALL_RE = /^([A-Za-z_]\w*)\(([\s\S]*)\)$/;
 
 /**
- * 問い（qTop 行から）の上にある、実線、見出し、破線、中身、破線の札を、ファイルの札として読む。
+ * 問い（qTop 行から）の上にある、実線、見出し、破線、中身、破線の確認を、ファイルの確認として読む。
  * 実線、題、パス、（説明の行）、破線、差分、破線、問いの順でなければ null。
  * 3 本の罫線は左端から始まり、同じ幅でなければならない。
  * 本文の行は先頭に空白か行番号が付くので、見出しや罫線の偽物は作れない。
@@ -344,8 +344,8 @@ function fileDialogOf(lines: string[], qTop: number): DialogFile | null {
 }
 
 /**
- * 上の罫線（topAbs 行）の上にある見出しの 1 行目を、札の題として返す。
- * 左端の罫線（札の頭の実線）か画面の頭までを見出しとし、行が多すぎるときは null にする。
+ * 上の罫線（topAbs 行）の上にある見出しの 1 行目を、確認の題として返す。
+ * 左端の罫線（確認の頭の実線）か画面の頭までを見出しとし、行が多すぎるときは null にする。
  */
 function titleAbove(lines: string[], topAbs: number): string | null {
   const head: string[] = [];
@@ -360,7 +360,7 @@ function titleAbove(lines: string[], topAbs: number): string | null {
 }
 
 /**
- * 画面から、出ている札（番号つきの選択肢と下の案内の行がある塊）を読む。
+ * 画面から、出ている確認（番号つきの選択肢と下の案内の行がある塊）を読む。
  * 無ければ null。
  */
 export function parseDialog(screen: string): Dialog | null {
@@ -382,9 +382,9 @@ export function parseDialog(screen: string): Dialog | null {
   }
   const last = group[group.length - 1]!;
   // アシスタントの番号つきの箇条書きと見分ける。
-  // 札の下には、必ず案内の行（Esc to cancel など）がある。
-  // ただし問いが複数ある札の最後の確認のタブ（Ready to submit your answers? と Submit answers・Cancel）には、
-  // 実機（2.1.326）で案内の行が出ない。その形だけは案内の行なしで札とみなす。
+  // 確認の下には、必ず案内の行（Esc to cancel など）がある。
+  // ただし問いが複数ある質問の最後の確認のタブ（Ready to submit your answers? と Submit answers・Cancel）には、
+  // 実機（2.1.326）で案内の行が出ない。その形だけは案内の行なしで確認とみなす。
   // 2.1.332 では「Ready to submit your answers?」の行も出ない。そのときは、頭の行（← … ✔ Submit →）の下に「Review your answers」の見出しがあることで見分ける。
   const submitTab = group.length === 2 && SUBMIT_ROW_RE.test(group[0]!.text) && /^cancel$/i.test(group[1]!.text.trim())
     && (lines.slice(Math.max(0, group[0]!.i - 4), group[0]!.i).some((l) => /ready to submit your answers\?/i.test(l)) || reviewBelowTabs(lines, group[0]!.i));
@@ -406,7 +406,7 @@ export function parseDialog(screen: string): Dialog | null {
   while (q >= 0 && (lines[q]!.trim() === '' || RULE_RE.test(lines[q]!))) q--;
   // 長いファイル名の問い（Do you want to create …）は 2 行に折り返す。
   // 最後の行は文の続きなので、すぐ上に続く行に Do you want… の頭があるときは、つないで 1 つの問いとして読む。
-  // つなぐのは、その問いがファイルの札として読めるときだけにする（質問の札を許可の札に変えない）。
+  // つなぐのは、その問いがファイルの確認として読めるときだけにする（質問を許可の確認に変えない）。
   let qTop = q;
   // 折り返す長い質問の問いは、各行の頭に縦線（│ ）が付く（2.1.325）。
   // 左端から続く縦線の行を 1 つの問いとして読み、縦線を外す（見出しの窓の照合にも外した文を使う）。
@@ -429,7 +429,7 @@ export function parseDialog(screen: string): Dialog | null {
   }
   const question = q >= 0 ? lines.slice(qTop, q + 1).map((l) => l.trim()).join(' ') : '';
   const aboveLines = lines.slice(Math.max(0, first.i - ABOVE_LINES), first.i);
-  // 札の最初の罫線（許可の札は命令を 2 本の罫線で挟む）の上の数行を、見出しの窓にする。
+  // 確認の最初の罫線（許可の確認は命令を 2 本の罫線で挟む）の上の数行を、見出しの窓にする。
   const rules = aboveLines.map((l, i) => (RULE_RE.test(l) ? i : -1)).filter((i) => i >= 0);
   const top = rules.length >= 2 ? rules[rules.length - 2]! : aboveLines.length;
   // 罫線で挟んだ本体は、2 本が同じ幅で、下の罫線のすぐ下が問いの行（間は空行か決まった案内の行だけ）のときだけ読む。
@@ -448,7 +448,7 @@ export function parseDialog(screen: string): Dialog | null {
   const headerLines = aboveLines.slice(Math.max(0, top - HEADER_WINDOW), top).filter((l) => l.trim() !== '');
   const body = rules.length >= 2 ? aboveLines.slice(Math.max(0, top - HEADER_WINDOW)) : aboveLines;
 
-  // 質問の札の頭の「← ☐ 質問 ✔ Submit →」の行。
+  // 質問の頭の「← ☐ 質問 ✔ Submit →」の行。
   // Submit の印を除いた箱の数が 2 以上なら、質問が複数ある。
   const chipLine = aboveLines.find((l) => (l.match(CHIP_RE)?.length ?? 0) > 0 && !OPTION_RE.test(l));
   const step = chipLine ? stepOf(chipLine, options) : null;
@@ -525,7 +525,7 @@ const TOOL_WORDS: Record<string, string[]> = {
 };
 
 function toolMatches(ask: PeerChatAsk, d: Dialog): boolean {
-  // 質問の札のツールは AskUserQuestion で、題名がない。
+  // 質問のツールは AskUserQuestion で、題名がない。
   // MCP のツールは題名の形が決まらないので、引数の照合に任せる。
   if (!ask.tool || ask.kind !== 'permission' || ask.tool.startsWith('mcp__')) return true;
   const words = TOOL_WORDS[ask.tool] ?? [ask.tool.toLowerCase()];
@@ -534,7 +534,7 @@ function toolMatches(ask: PeerChatAsk, d: Dialog): boolean {
 
 /**
  * 主な引数（許可）か質問の文（質問）が、画面と同じか。
- * input が無い、または空なら、何とも照合できないので通さない（どの札にも当たってしまう）。
+ * input が無い、または空なら、何とも照合できないので通さない（どの確認にも当たってしまう）。
  * 許可は、2 本の罫線に挟まれた文字と、空白を除いて等しいことを求める。
  * 部分一致にしない（短い ask が長い命令に当たる）。
  * モデルが書く説明の行は罫線の外なので、照合に入らない。
@@ -593,9 +593,9 @@ export function resolvePath(p: string, cwd: string | null): string | null {
 }
 
 /**
- * ask のパス（hook が届けた絶対パス）が、札に出ているパスと同じファイルか。
- * 札のパスは cwd からの相対で出ることがあるので、cwd を根にして絶対にしてから比べる。
- * 札のパスは長いと左が … で切れる。
+ * ask のパス（hook が届けた絶対パス）が、確認に出ているパスと同じファイルか。
+ * 確認のパスは cwd からの相対で出ることがあるので、cwd を根にして絶対にしてから比べる。
+ * 確認のパスは長いと左が … で切れる。
  * 切れていれば、ask の絶対パスがその末尾で終わることを求める（切れ目は区切りの途中でもよい）。
  * ask も切れていれば、同じ文字であることだけを求める。
  * 内側の空白は残して比べる。
@@ -621,7 +621,7 @@ export function samePath(want: string, shown: string, cwd: string | null): boole
 const baseName = (p: string): string => slashed(p).split('/').filter(Boolean).pop() ?? '';
 
 /**
- * ファイルの札が ask と同じか。
+ * ファイルの確認が ask と同じか。
  * ask のツールが題のさすツールで、パスが同じファイルで、問いの文が期待どおりであること。
  * 問いの文は、題ごとの決まった形に ask のファイル名を入れたものと、空白の連なりを 1 つにして等しいことを求める。
  * Read の問いは Do you want to proceed? に等しいこと。
@@ -637,23 +637,23 @@ function fileMatches(ask: PeerChatAsk, f: DialogFile, d: Dialog, cwd: string | n
 }
 
 /**
- * 画面の札が ask と同じか（種類、ツールと主な引数または質問の文、複数選択か）。
+ * 画面の確認が ask と同じか（種類、ツールと主な引数または質問の文、複数選択か）。
  * 選択肢のラベルは行を当てるときに見る。
- * ファイルの道具の札は、差分でなくパスで照合する（cwd は相対のパスを絶対にするのに使う）。
+ * ファイルの道具の確認は、差分でなくパスで照合する（cwd は相対のパスを絶対にするのに使う）。
  */
 export function dialogMatches(ask: PeerChatAsk, d: Dialog, cwd: string | null = null): boolean {
   if (d.kind !== ask.kind || d.multi !== ask.multi) return false;
   if (d.step) return stepMatches(ask, d, d.step);
   if (d.file) return ask.kind === 'permission' && fileMatches(ask, d.file, d, cwd);
-  // hook の許可が無い ask（ツールが無い）は、命令の札にだけ当てる。
-  // 知らない題の札は、画面の本体を input にしても答えさせない。
+  // hook の許可が無い ask（ツールが無い）は、命令の確認にだけ当てる。
+  // 知らない題の確認は、画面の本体を input にしても答えさせない。
   if (ask.kind === 'permission' && !ask.tool && !(d.title !== null && isCommandTitle(d.title))) return false;
   return toolMatches(ask, d) && inputMatches(ask, d);
 }
 
 /**
- * 質問が複数ある札は、今のタブの問いだけに当てる（1 問ずつ答える）。
- * 札の上には前の問いの文（会話の本文や、確認のタブの答えの一覧）が残りうるので、上の一続きの文字でなく、今のタブの問いの文と、空白を除いて等しいことを求める。
+ * 質問が複数ある確認は、今のタブの問いだけに当てる（1 問ずつ答える）。
+ * 確認の上には前の問いの文（会話の本文や、確認のタブの答えの一覧）が残りうるので、上の一続きの文字でなく、今のタブの問いの文と、空白を除いて等しいことを求める。
  * 確認のタブかどうかも ask の step と合わせる。
  * タブの中の複数選択も答える（進み方は answer の multi の手順。2.1.332 の実機で確かめた）。
  */
@@ -744,8 +744,8 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
   }
 
   /**
-   * ask の札が、もう画面に無いこと。
-   * 別の札に替わっていても、ask の札は閉じたとみなす。
+   * ask の確認が、もう画面に無いこと。
+   * 別の確認に替わっていても、ask の確認は閉じたとみなす。
    */
   const closed = (ask: PeerChatAsk, cwd: string | null) => (screen: string): boolean => {
     const d = parseDialog(screen);
@@ -753,8 +753,8 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
   };
 
   /**
-   * hook に決めた答えを台本が受け取る（または、札がもう閉じた）のを待つ。受け取らなければ false。
-   * pane が null は、画面から札が読めないとき（閉じたかどうかを画面では見られない）で、受け取りだけを見る。
+   * hook に決めた答えを台本が受け取る（または、確認がもう閉じた）のを待つ。受け取らなければ false。
+   * pane が null は、画面から確認が読めないとき（閉じたかどうかを画面では見られない）で、受け取りだけを見る。
    */
   async function waitHookDelivered(pane: AnswerPane | null, ask: PeerChatAsk, cwd: string | null, id: string): Promise<boolean> {
     for (let waited = 0; ; waited += CLOSE_STEP_MS) {
@@ -776,7 +776,7 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     if (!pane) return refuse('session-unknown');
 
     const hasText = text !== undefined && text !== '';
-    // 入力の形そのものが、札の種類と合わなければ、画面を見るまでもなく断る。
+    // 入力の形そのものが、確認の種類と合わなければ、画面を見るまでもなく断る。
     if (ask.kind === 'permission' && (keys.length !== 1 || hasText)) return refuse('ask-mismatch');
     if (ask.kind === 'question' && !ask.multi && (hasText ? keys.length !== 0 : keys.length !== 1)) return refuse('ask-mismatch');
     if (ask.kind === 'question' && ask.multi && keys.length === 0 && !hasText) return refuse('ask-mismatch');
@@ -792,8 +792,8 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     const dialog = parseDialog(pane.capture());
     const cwd = deps.cwd?.(runId) ?? null;
     if (!dialog || !dialogMatches(ask, dialog, cwd)) {
-      // 画面から読めない札（ファイルの道具の札など）は、hook の待ちが同じ札なら、hook で答える。待ちが無ければ断る。
-      // 待ちは道具と主な引数（質問は問いの文）で札と突き合わせる。待ちは登録が許可の待ちを抜けたら閉じるので、古い札には合わない。
+      // 画面から読めない確認（ファイルの道具の確認など）は、hook の待ちが同じ確認なら、hook で答える。待ちが無ければ断る。
+      // 待ちは道具と主な引数（質問は問いの文）で確認と突き合わせる。待ちは登録が許可の待ちを抜けたら閉じるので、古い確認には合わない。
       const choice = deps.hook ? hookChoiceOf(ask, labels, hasText ? text : undefined) : null;
       const hooked = choice ? deps.hook!.decide(runId, ask, choice) : null;
       if (!hooked) return refuse('ask-mismatch');
@@ -804,7 +804,7 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
       remember(ask.askId);
       return { ok: true, label: [...labels, ...(hasText ? [text!] : [])].join(', ') };
     }
-    // 質問の札は、ask が見せた選択肢がすべて画面にあるときだけ通す（別の質問に取り違えない）。
+    // 質問は、ask が見せた選択肢がすべて画面にあるときだけ通す（別の質問に取り違えない）。
     if (ask.kind === 'question' && ask.options.some((o) => !rowByLabel(dialog, o.label))) return refuse('ask-mismatch');
     const rows = labels.map((l) => rowByLabel(dialog, l));
     if (rows.some((r) => !r)) return refuse('ask-mismatch');
@@ -825,12 +825,12 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     }
     // 番号は数字 1 つで打つ。2 桁の行は 2 回のキーになり、別の行に当たるので断る。
     if (rows.some((r) => r!.n > 9) || (other && other.n > 9)) return refuse('ask-mismatch');
-    // 問いが複数ある札のタブの中の複数選択は、打つ前に手順を決める（決められなければ打たずに断る）。
+    // 問いが複数ある質問のタブの中の複数選択は、打つ前に手順を決める（決められなければ打たずに断る）。
     const tabPlan = ask.kind === 'question' && ask.multi && dialog.step ? multiTabPlan(dialog, rows as DialogOption[]) : undefined;
     if (tabPlan === null) return refuse('ask-mismatch');
 
     // ここから先は打つ。
-    // 途中で止まっても、同じ札に 2 度は打たせない。
+    // 途中で止まっても、同じ確認に 2 度は打たせない。
     remember(ask.askId);
     try {
       if (tabPlan) {
@@ -875,10 +875,10 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
       if (e instanceof Stop) return refuse('ask-mismatch', true);
       throw e;
     }
-    // 札が閉じたことを確かめる。
+    // 確認が閉じたことを確かめる。
     // 閉じなければ、打ったキーは受け付けられていない。
     if (!(await waitUntil(pane, closed(ask, cwd), CLOSE_WAIT_MS))) return refuse('ask-mismatch', true);
-    // 質問が複数ある札の問いに答えたら、確認のタブが出たときだけ続けて送る。
+    // 質問が複数ある確認の問いに答えたら、確認のタブが出たときだけ続けて送る。
     if (dialog.step && !dialog.step.submit) await submitWhenAllAnswered(pane);
     return { ok: true, label: [...labels, ...(hasText ? [text!] : [])].join(', ') };
   }
@@ -912,7 +912,7 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
   }
 
   /**
-   * 問いが複数ある札の、タブの中の複数選択に答える手順を決める。
+   * 問いが複数ある質問の、タブの中の複数選択に答える手順を決める。
    * 2.1.332 の実機（Mac の tmux と Windows の psmux）で確かめた動き：
    * 数字のキーはその行の箱を付け外しし、カーソルは動かさない。
    * 自由入力の行（Type something）は、カーソルをそこに置いて文字を打つと箱が付く。
@@ -931,11 +931,11 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
   }
 
   /**
-   * 質問が複数ある札の問いに答えた後、最後の確認のタブが出たら「Submit answers」を選ぶ。
+   * 質問が複数ある確認の問いに答えた後、最後の確認のタブが出たら「Submit answers」を選ぶ。
    * 利用者は問いに答え終えた時点で送るつもりなので、確認のタブを改めて聞かない。
-   * 次の問いのタブや別の札が出たら、何もしない。
+   * 次の問いのタブや別の確認が出たら、何もしない。
    * REVIEW_WAIT_MS のうちに確認のタブが出なければ、何もしない。
-   * 確認のタブに ☐（まだ答えていない問い）が残るとき（利用者が手で飛ばした等）は押さず、確認のタブを札として残す。
+   * 確認のタブに ☐（まだ答えていない問い）が残るとき（利用者が手で飛ばした等）は押さず、確認のタブを確認として残す。
    * 押すのは、行のラベルを照合したうえで、その行の番号のキー 1 つである。
    */
   async function submitWhenAllAnswered(pane: AnswerPane): Promise<void> {
@@ -957,7 +957,7 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     const pane = deps.pane(runId);
     if (!pane) return { ok: false, reason: 'session-unknown' };
     const screen = pane.capture();
-    // 札が出ているときの Escape は、断ると同じ。
+    // 確認が出ているときの Escape は、断ると同じ。
     // 答えのつもりのない断りを打たない。
     if (parseDialog(screen)) return { ok: false, reason: 'ask-mismatch' };
     // 印は画面の末尾（案内の行）に出る。

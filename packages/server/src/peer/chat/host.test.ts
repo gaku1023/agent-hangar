@@ -265,7 +265,7 @@ describe('PeerChatHost: tail', () => {
     expect(s.state(await s.ask(tailOp())).status).toBe('stopped');
   });
 
-  it('出ている許可を札の項目にして返す（画面の選択肢の文で）', async () => {
+  it('出ている許可を確認の項目にして返す（画面の選択肢の文で）', async () => {
     const s = await setup({ session: idleSession({ live: 'waiting', waitingFor: 'permission', permission: { tool: 'Bash', input: 'rm -rf build', description: 'd' } }) });
     s.w.pane.plain = PERMISSION_SCREEN;
     const st = s.state(await s.ask(tailOp()));
@@ -650,7 +650,7 @@ describe('PeerChatHost: 再送と想定外の失敗', () => {
   });
 });
 
-describe('PeerChatHost: 札が出ている間の画面の取り込み', () => {
+describe('PeerChatHost: 確認が出ている間の画面の取り込み', () => {
   it('長いポーリングは、登録の状態が同じなら画面を取り込み直さない。答えるときは必ず取り込み直す', async () => {
     const s = await setup({ session: idleSession({ live: 'waiting', waitingFor: 'permission', permission: { tool: 'Bash', input: 'rm -rf build', description: 'd' } }), deps: { recheckMs: 60_000 } });
     s.w.pane.plain = PERMISSION_SCREEN;
@@ -684,7 +684,7 @@ describe('PeerChatHost: answer と interrupt', () => {
   async function withPermission() {
     const s = await setup({ session: permSession() });
     s.w.pane.plain = PERMISSION_SCREEN;
-    // '1' を打てば札が閉じ、ターンが走る。
+    // '1' を打てば確認が閉じ、ターンが走る。
     s.w.pane.onText = (t) => {
       if (t === '1' && s.w.pane.plain === PERMISSION_SCREEN) { s.w.pane.plain = RUNNING_SCREEN; s.w.session!.live = 'busy'; }
     };
@@ -693,7 +693,7 @@ describe('PeerChatHost: answer と interrupt', () => {
     return { s, ask, askItemUuid: st.items.at(-1)!.uuid };
   }
 
-  it('札が合えばキーを 1 回打ち、答えた PC を記録する。両方の PC の tail に「Mac で許可」が出る', async () => {
+  it('確認が合えばキーを 1 回打ち、答えた PC を記録する。両方の PC の tail に「Mac で許可」が出る', async () => {
     const { s, ask, askItemUuid } = await withPermission();
     const r = await s.ask({ t: 'answer', askId: ask.askId, keys: ['1'] });
     expect(r.ok).toBe(true);
@@ -707,7 +707,7 @@ describe('PeerChatHost: answer と interrupt', () => {
     expect(again.items.filter((i) => !i.ask)).toEqual([]);
   });
 
-  it('ファイルの道具の札（Edit）も、hook の絶対パスと cwd で相対の画面のパスを突き合わせて答える', async () => {
+  it('ファイルの道具の確認（Edit）も、hook の絶対パスと cwd で相対の画面のパスを突き合わせて答える', async () => {
     const cwd = 'C:\\Users\\dev\\work\\proj';
     const s = await setup({ session: idleSession({ cwd, live: 'waiting', waitingFor: 'permission', permission: { tool: 'Edit', input: `${cwd}\\sub\\m.txt`, description: null } }) });
     s.w.pane.plain = EDIT_SUBDIR;
@@ -718,7 +718,7 @@ describe('PeerChatHost: answer と interrupt', () => {
     expect(s.w.pane.events).toEqual(['text:1']);
   });
 
-  it('ファイルの道具の札で、hook のパスと画面のパスが違えば、何も打たずに断る', async () => {
+  it('ファイルの道具の確認で、hook のパスと画面のパスが違えば、何も打たずに断る', async () => {
     const cwd = 'C:\\Users\\dev\\work\\proj';
     const s = await setup({ session: idleSession({ cwd, live: 'waiting', waitingFor: 'permission', permission: { tool: 'Edit', input: `${cwd}\\sub\\other.txt`, description: null } }) });
     s.w.pane.plain = EDIT_SUBDIR;
@@ -733,7 +733,7 @@ describe('PeerChatHost: answer と interrupt', () => {
     ['pc-c の頼みが先に着く', true],
   ])('二重の答え（%s）: 2 台から同じ許可に答えても、キーは 1 回だけ。後の 1 台は already-answered', async (_name, cFirst) => {
     const { s, ask } = await withPermission();
-    // どのキーでも札が閉じる（先に着いた方の答えが通る）。
+    // どのキーでも確認が閉じる（先に着いた方の答えが通る）。
     s.w.pane.onText = (t) => { if ((t === '1' || t === '3') && s.w.pane.plain === PERMISSION_SCREEN) { s.w.pane.plain = RUNNING_SCREEN; s.w.session!.live = 'busy'; } };
     const fromB = (): Promise<PeerChatReply> => s.ask({ t: 'answer', askId: ask.askId, keys: ['1'] });
     const fromC = (): Promise<PeerChatReply> => s.ask({ t: 'answer', askId: ask.askId, keys: ['3'] }, { from: 'pc-c' });
@@ -749,16 +749,16 @@ describe('PeerChatHost: answer と interrupt', () => {
     expect(s.w.pane.events).toEqual(typed);
   });
 
-  it('出ている札と askId が違えば ask-mismatch で、何も打たない', async () => {
+  it('出ている確認と askId が違えば ask-mismatch で、何も打たない', async () => {
     const { s } = await withPermission();
     expect(await s.ask({ t: 'answer', askId: 'old-ask', keys: ['1'] })).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(s.w.pane.events).toEqual([]);
   });
 
-  describe('拠り所のない札に tool_use が載って askId が変わったとき', () => {
+  describe('拠り所のない確認に tool_use が載って askId が変わったとき', () => {
     const useLine = (): string => jl({ type: 'assistant', message: { role: 'assistant', model: 'm', content: [{ type: 'tool_use', id: 'toolu_x1', name: 'Bash', input: { command: 'rm -rf build' } }] } });
 
-    it('見る側の画面は札が 1 枚のまま、答えは付かない。言い換え前の askId の答えは、今の札への答えとして受ける', async () => {
+    it('見る側の画面は確認が 1 件のまま、答えは付かない。言い換え前の askId の答えは、今の確認への答えとして受ける', async () => {
       const { s, ask } = await withPermission();
       const first = s.state(await s.ask(tailOp()));
       // tool_use が書かれ、拠り所が見つかって askId が変わる。
@@ -777,7 +777,7 @@ describe('PeerChatHost: answer と interrupt', () => {
       expect(done.items.at(-1)!.ask?.askId).toBe(renewed.askId);
     });
 
-    it('言い換えを見ていない askId は、今の札があっても ask-mismatch のまま', async () => {
+    it('言い換えを見ていない askId は、今の確認があっても ask-mismatch のまま', async () => {
       const { s } = await withPermission();
       const first = s.state(await s.ask(tailOp()));
       s.w.lines.push(useLine());
@@ -786,12 +786,12 @@ describe('PeerChatHost: answer と interrupt', () => {
       expect(s.w.pane.events).toEqual([]);
     });
 
-    it('言い換え前の askId でも、札が出ている画面が照合に通らなければ（別の命令の札）打たずに ask-mismatch', async () => {
+    it('言い換え前の askId でも、確認が出ている画面が照合に通らなければ（別の命令の確認）打たずに ask-mismatch', async () => {
       const { s, ask } = await withPermission();
       const first = s.state(await s.ask(tailOp()));
       s.w.lines.push(useLine());
       await s.ask(tailOp(first.cursor));
-      // 画面にも札は出ているが、命令が登録の許可と違う。
+      // 画面にも確認は出ているが、命令が登録の許可と違う。
       s.w.pane.plain = PERMISSION_SCREEN.replace('rm -rf build', 'rm -rf other');
       const before = s.w.pane.captures;
       expect(await s.ask({ t: 'answer', askId: ask.askId, keys: ['1'] })).toEqual({ ok: false, reason: 'ask-mismatch' });
@@ -814,13 +814,13 @@ describe('PeerChatHost: answer と interrupt', () => {
     });
   });
 
-  it('札が出ていなければ ask-mismatch', async () => {
+  it('確認が出ていなければ ask-mismatch', async () => {
     const s = await setup();
     expect(await s.ask({ t: 'answer', askId: 'x', keys: ['1'] })).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(s.w.pane.events).toEqual([]);
   });
 
-  it('画面の札が替わっていたら（人が手元で先に答えた）打たずに断る', async () => {
+  it('画面の確認が替わっていたら（人が手元で先に答えた）打たずに断る', async () => {
     const { s, ask } = await withPermission();
     // 登録はまだ waiting のまま、画面だけが閉じた。
     s.w.pane.plain = RUNNING_SCREEN;
@@ -829,7 +829,7 @@ describe('PeerChatHost: answer と interrupt', () => {
     expect(s.w.pane.events).toEqual([]);
   });
 
-  it('この PC の手元で札に答えたら、札を「この PC で答えた」記録にして閉じ、遅れて来た答えは already-answered', async () => {
+  it('この PC の手元で確認に答えたら、確認を「この PC で答えた」記録にして閉じ、遅れて来た答えは already-answered', async () => {
     const { s, ask, askItemUuid } = await withPermission();
     const before = s.state(await s.ask(tailOp()));
     // 手元の画面で人が答えた（登録も動き出す）。
@@ -840,12 +840,12 @@ describe('PeerChatHost: answer と interrupt', () => {
     const closed = st.items.find((i) => i.ask?.askId === ask.askId);
     expect(closed?.uuid).toBe(askItemUuid);
     expect(closed?.ask?.answered).toMatchObject({ by: { deviceId: 'pc-a', deviceName: 'pc-a' }, label: '' });
-    // 遅れて来た答えは、札が違うではなく、すでに答えがあると断る。
+    // 遅れて来た答えは、確認が違うではなく、すでに答えがあると断る。
     expect(await s.ask({ t: 'answer', askId: ask.askId, keys: ['1'] }, { from: 'pc-c' })).toEqual({ ok: false, reason: 'already-answered' });
     expect(s.w.pane.events).toEqual([]);
   });
 
-  it('札が出たまま会話が止まった（動いていない）ときは、答えたとは記録しない', async () => {
+  it('確認が出たまま会話が止まった（動いていない）ときは、答えたとは記録しない', async () => {
     const { s, ask } = await withPermission();
     const before = s.state(await s.ask(tailOp()));
     s.w.run = null;
@@ -871,7 +871,7 @@ describe('PeerChatHost: answer と interrupt', () => {
     expect(s.w.pane.events).toEqual(['key:escape']);
   });
 
-  it('札が出ているときの interrupt は断る（Escape は断りになる）', async () => {
+  it('確認が出ているときの interrupt は断る（Escape は断りになる）', async () => {
     const { s } = await withPermission();
     expect(await s.ask({ t: 'interrupt' })).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(s.w.pane.events).toEqual([]);
@@ -1057,7 +1057,7 @@ describe('PeerChatHost: この PC の中からの答え（統括の answer_ask �
     return s;
   }
 
-  it('いまの札を、ほかの PC に見せるのと同じ askId と選択肢で返す', async () => {
+  it('いまの確認を、ほかの PC に見せるのと同じ askId と選択肢で返す', async () => {
     const s = await withPermission();
     const local = s.host.local.currentAsk('s1');
     const peer = s.state(await s.ask(tailOp())).items.at(-1)!.ask!;
@@ -1065,7 +1065,7 @@ describe('PeerChatHost: この PC の中からの答え（統括の answer_ask �
     expect(local!.options.map((o) => o.label)).toEqual(peer.options.map((o) => o.label));
   });
 
-  it('札が合えばキーを 1 回打ち、押した行を返す。同じ札に後から来たほかの PC の答えは already-answered', async () => {
+  it('確認が合えばキーを 1 回打ち、押した行を返す。同じ確認に後から来たほかの PC の答えは already-answered', async () => {
     const s = await withPermission();
     const ask = s.host.local.currentAsk('s1')!;
     expect(await s.host.local.answer('s1', ask.askId, ['1'])).toEqual({ ok: true, label: 'Yes' });
@@ -1075,7 +1075,7 @@ describe('PeerChatHost: この PC の中からの答え（統括の answer_ask �
     expect(s.w.pane.events).toEqual(['text:1']);
   });
 
-  it('札と askId が違えば ask-mismatch で、何も打たない', async () => {
+  it('確認と askId が違えば ask-mismatch で、何も打たない', async () => {
     const s = await withPermission();
     expect(await s.host.local.answer('s1', 'old-ask', ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(s.w.pane.events).toEqual([]);
@@ -1088,7 +1088,7 @@ describe('PeerChatHost: この PC の中からの答え（統括の answer_ask �
     expect((await s.host.local.answer('s1', ask.askId, ['1'])).ok).toBe(true);
   });
 
-  it('この PC の会話でない会話には、札を返さず答えない。札の口の無い Codex の会話にも、Claude の画面の札は読まず、打たない', async () => {
+  it('この PC の会話でない会話には、確認を返さず答えない。確認の口の無い Codex の会話にも、Claude の画面の確認は読まず、打たない', async () => {
     const s1 = await setup({ session: { ...permSession(), lock: true } });
     s1.w.pane.plain = PERMISSION_SCREEN;
     expect(s1.host.local.currentAsk('s1')).toBeNull();
@@ -1166,7 +1166,7 @@ describe.each([
 ] as const)('PeerChatHost: %s の会話', (provider, EMPTY, TYPED) => {
   const agentSession = (over: Partial<HostSession> = {}) => idleSession({ provider, ...over });
 
-  it('not-claude を返さない。入力欄が空で札が無ければ、止まっているときにすぐ渡す', async () => {
+  it('not-claude を返さない。入力欄が空で確認が無ければ、止まっているときにすぐ渡す', async () => {
     const s = await setup({ session: agentSession() });
     s.w.pane.styled = EMPTY;
     expect(await s.ask(send('hello'))).toMatchObject({ ok: true });
@@ -1184,7 +1184,7 @@ describe.each([
     await settle(() => s.w.sent.length === 1);
   });
 
-  it('登録の待ち（waitingFor）か許可の札が出ている間は、入力欄が空でも渡さない。札が閉じたら渡す', async () => {
+  it('登録の待ち（waitingFor）か許可の確認が出ている間は、入力欄が空でも渡さない。確認が閉じたら渡す', async () => {
     const s = await setup({ session: agentSession({ live: 'waiting', waitingFor: 'permission' }) });
     s.w.pane.styled = EMPTY;
     await s.ask(send('not now'));
@@ -1218,7 +1218,7 @@ describe.each([
     }
   });
 
-  it('止まっていれば interrupt は何も打たない。札が出ているときは ask-mismatch', async () => {
+  it('止まっていれば interrupt は何も打たない。確認が出ているときは ask-mismatch', async () => {
     const calls: string[] = [];
     const s = await setup({ session: agentSession(), deps: { interruptApi: async () => { calls.push('x'); return true; } } });
     expect(await s.ask({ t: 'interrupt' })).toEqual({ ok: true });
@@ -1261,7 +1261,7 @@ describe('PeerChatHost: Claude の commands と作業中の Codex', () => {
   });
 });
 
-// ---- Codex と opencode の札 ----
+// ---- Codex と opencode の確認 ----
 
 const PERM_CHOICES = [
   { key: 'once', label: '今回だけ', scope: 'once' as const },
@@ -1274,7 +1274,7 @@ const permAsk = (provider: 'codex' | 'opencode' = 'codex', over: Partial<AgentPe
 const q = (id: string, over: Partial<AgentAskQuestion> = {}): AgentAskQuestion => ({ id, text: `question ${id}`, kind: 'choice', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], multi: false, allowText: false, required: true, ...over });
 const questionAsk = (qs: AgentAskQuestion[], over: Partial<AgentPendingAsk> = {}): AgentPendingAsk => ({ provider: 'codex', stableId: 'req-1', api: { requestKey: '8', method: 'item/tool/requestUserInput' }, kind: 'question', choices: [], questions: qs, ...over });
 
-/** 偽の札の口。cur を差し替えて「いま出ている要求」を動かす。answer の結果は next で決める。 */
+/** 偽の確認の口。cur を差し替えて「いま出ている要求」を動かす。answer の結果は next で決める。 */
 type FakePort = { cur: AgentPendingAsk | null; next: 'ok' | 'gone' | 'unreachable'; calls: { ask: AgentPendingAsk; reply: AgentAskReply }[]; port: AgentAskPort };
 function fakePort(cur: AgentPendingAsk | null): FakePort {
   const f: FakePort = {
@@ -1308,8 +1308,8 @@ async function agentSetup(provider: 'codex' | 'opencode', cur: AgentPendingAsk |
   return { s, port, screenCalls, askOf, answer };
 }
 
-describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の札（API で答える）', (provider) => {
-  it('許可の札が出て、答えると API に 1 回送り、answered を記録する（画面には何も打たない）', async () => {
+describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の確認（API で答える）', (provider) => {
+  it('許可の確認が出て、答えると API に 1 回送り、answered を記録する（画面には何も打たない）', async () => {
     const a = await agentSetup(provider, permAsk(provider));
     const ask = await a.askOf();
     expect(ask).toMatchObject({ askId: toPeerChatAsk(permAsk(provider), {}).askId, kind: 'permission', tool: 'Bash', input: 'npm test' });
@@ -1323,7 +1323,7 @@ describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の札（API で
     expect(a.port.calls.length).toBe(1);
   });
 
-  it('手元の口（local）も同じ札と答えの道を通る', async () => {
+  it('手元の口（local）も同じ確認と答えの道を通る', async () => {
     const a = await agentSetup(provider, permAsk(provider));
     const ask = a.s.host.local.currentAsk('s1')!;
     expect(ask.askId).toBe(toPeerChatAsk(permAsk(provider), {}).askId);
@@ -1331,7 +1331,7 @@ describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の札（API で
     expect(a.port.calls[0]!.reply).toEqual({ kind: 'permission', choice: 'deny' });
   });
 
-  it("'gone'（先に別の道で解かれた）は already-answered。札に無い選択肢は ask-mismatch で API に送らない", async () => {
+  it("'gone'（先に別の道で解かれた）は already-answered。確認に無い選択肢は ask-mismatch で API に送らない", async () => {
     const a = await agentSetup(provider, permAsk(provider));
     const ask = await a.askOf();
     expect(await a.answer(ask.askId, ['nope'])).toEqual({ ok: false, reason: 'ask-mismatch' });
@@ -1352,7 +1352,7 @@ describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の札（API で
     expect(a.s.state(await a.s.ask(tailOp())).items.filter((i) => i.ask).at(-1)!.ask!.answered).toMatchObject({ label: '以後も' });
   });
 
-  it("'unreachable' でも、画面の口が 'mismatch' か無ければ ask-mismatch。api が無い札は最初から画面の道へ（口が無ければ answerable: false）", async () => {
+  it("'unreachable' でも、画面の口が 'mismatch' か無ければ ask-mismatch。api が無い確認は最初から画面の道へ（口が無ければ answerable: false）", async () => {
     const a = await agentSetup(provider, permAsk(provider), { screen: async () => 'mismatch' });
     a.port.next = 'unreachable';
     const ask = await a.askOf();
@@ -1378,7 +1378,7 @@ describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の札（API で
     expect(a.screenCalls).toEqual([]);
   });
 
-  it('問いが 3 つ。1 問ずつ答え、最後に API を 1 回だけ呼ぶ。step、header、secret が札に載り、secret の答えは label に残さない', async () => {
+  it('問いが 3 つ。1 問ずつ答え、最後に API を 1 回だけ呼ぶ。step、header、secret が確認に載り、secret の答えは label に残さない', async () => {
     const qs = [q('q1', { header: 'First' }), q('q2', { kind: 'text', options: [], allowText: true, secret: true }), q('q3')];
     const a = await agentSetup(provider, questionAsk(qs, { provider }));
     const c1 = await a.askOf();
@@ -1409,7 +1409,7 @@ describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の札（API で
     expect((await a.askOf()).askId).toBe(c1.askId);
   });
 
-  it('途中で要求が消えたら、貯めた答えを捨てる（同じ札がまた出ても 1 問目から）。別の札に替わったときも捨てる', async () => {
+  it('途中で要求が消えたら、貯めた答えを捨てる（同じ確認がまた出ても 1 問目から）。別の確認に替わったときも捨てる', async () => {
     const ask = questionAsk([q('q1'), q('q2')], { provider });
     const a = await agentSetup(provider, ask);
     const c1 = await a.askOf();
@@ -1454,7 +1454,7 @@ describe.each(['codex', 'opencode'] as const)('PeerChatHost: %s の札（API で
     expect(a.port.calls[0]!.reply).toEqual({ kind: 'question', answers: { q2: 'x', q3: 'b' } });
   });
 
-  it('札が無いときは、tail に札が出ず、答えは ask-mismatch', async () => {
+  it('確認が無いときは、tail に確認が出ず、答えは ask-mismatch', async () => {
     const a = await agentSetup(provider, null);
     expect(a.s.state(await a.s.ask(tailOp())).items.some((i) => i.ask)).toBe(false);
     expect(await a.answer('x', ['once'])).toEqual({ ok: false, reason: 'ask-mismatch' });

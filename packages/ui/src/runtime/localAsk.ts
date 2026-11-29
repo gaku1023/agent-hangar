@@ -15,7 +15,7 @@ export type LocalAskRunnerDeps = {
   answer: (sessionId: string, body: { askId: string; keys: string[]; text?: string }) => Promise<LocalAskAnswerResult>;
   get: () => Store;
   set: (next: Store) => void;
-  /** 答えが断られた、または通らなかった。ほかの PC の札への答えと同じ、画面の下の知らせにする。 */
+  /** 答えが断られた、または通らなかった。ほかの PC の確認への答えと同じ、画面の下の知らせにする。 */
   failed: (sessionId: string) => void;
   /** 答えが通った。前の断りの知らせを外す。 */
   delivered: (sessionId: string) => void;
@@ -23,9 +23,9 @@ export type LocalAskRunnerDeps = {
 };
 
 /**
- * この PC の会話の札に、この画面から答える。
- * 送っている間は pending（押せない）。通れば答えの記録を持ち（札が閉じても片付けるまで見せる）、断られれば押せる形に戻して知らせる。
- * 札の最新の状態は session.ask の知らせで届く（store/localAsk.ts）。
+ * この PC の会話の確認に、この画面から答える。
+ * 送っている間は pending（押せない）。通れば答えの記録を持ち（確認が閉じても片付けるまで見せる）、断られれば押せる形に戻して知らせる。
+ * 確認の最新の状態は session.ask の知らせで届く（store/localAsk.ts）。
  */
 export function createLocalAskRunner(deps: LocalAskRunnerDeps): { run(cmd: LocalAskCommand): Promise<void> } {
   async function answer(cmd: Extract<LocalAskCommand, { op: 'answer' }>): Promise<void> {

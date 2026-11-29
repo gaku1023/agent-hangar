@@ -9,9 +9,9 @@
  *
  * 入力欄は、最後の 2 本の区切り線（─ の行。上の線には会話の名前が入ることがある）の間にある。
  * 1 行目は ❯ で始まる。複数行の打ちかけは、箱が伸びて 2 行目以降に続く。
- * 箱が見つからない、1 行目が ❯ で始まらない（許可や質問の札が出ている）画面は、空と言わない。
- * 薄字でも [ で始まる語は、貼り付けや画像の札かもしれないので、空でないとみなす。
- * 実機の psmux では、札（[Pasted text #1 +29 lines]、[Image #2]）は普通の字で描かれ、薄字ではない。
+ * 箱が見つからない、1 行目が ❯ で始まらない（許可や質問の確認が出ている）画面は、空と言わない。
+ * 薄字でも [ で始まる語は、貼り付けや画像の印かもしれないので、空でないとみなす。
+ * 実機の psmux では、印（[Pasted text #1 +29 lines]、[Image #2]）は普通の字で描かれ、薄字ではない。
  * 迷ったら空でないと答える。誤って渡すより、渡さずに待つほうが安全だからである。
  */
 
@@ -56,7 +56,7 @@ export function inputEmptyFromCapture(capture: string): boolean {
 }
 
 /**
- * 薄くない字が並びにあるか。薄字でも [ で始まる語は、貼り付けや画像の札かもしれないので、薄くない字と同じに扱う。
+ * 薄くない字が並びにあるか。薄字でも [ で始まる語は、貼り付けや画像の印かもしれないので、薄くない字と同じに扱う。
  * skip は数えない最初の 1 字（入力欄の印 ❯ や ›）。
  */
 function hasTyped(lines: readonly string[], skip: string): boolean {
@@ -102,7 +102,7 @@ function hasTyped(lines: readonly string[], skip: string): boolean {
  * 上に残る過去の入力も › で始まるが、入力欄より上にあるので、下から探せば取り違えない。
  * 複数行の打ちかけは、次の行から 2 字下げて続く。空行までを入力欄とみなす。
  * 空の入力欄には薄字（SGR 2）の案内（Ask Codex to do anything）が出る。打った字は薄字でない。
- * 承認の札が出ている間は、選択の › が下にあり、その字は薄字でないので、空と言わない。
+ * 承認の確認が出ている間は、選択の › が下にあり、その字は薄字でないので、空と言わない。
  * 作業中も入力欄は出ている。作業中かどうかは、この判定では見ない（Claude の判定と同じ）。
  * 迷ったら空でないと答える。
  */
@@ -168,9 +168,9 @@ export function inputEmptyFor(agent: string, capture: string): boolean {
 /**
  * hangar が会話へ知らせ（別の PC の起動の答えや、子の会話の報告）を打ってよい画面か。capture は capture-pane -p -e の出力。
  *
- * 札（許可や AskUserQuestion）が出ている間に打つと、札の「その他」の自由入力に入り、利用者の答えの代わりに確定してしまう。
- * だから、札が読めず（parseDialog が null）、かつ入力欄が空（inputEmptyFromCapture）のときだけ true にする。
- * 札の判定は、ほかの PC からの答え（answer.ts）と同じ parseDialog を使い、規則を二重に持たない。
+ * 確認（許可や AskUserQuestion）が出ている間に打つと、確認の「その他」の自由入力に入り、利用者の答えの代わりに確定してしまう。
+ * だから、確認が読めず（parseDialog が null）、かつ入力欄が空（inputEmptyFromCapture）のときだけ true にする。
+ * 確認の判定は、ほかの PC からの答え（answer.ts）と同じ parseDialog を使い、規則を二重に持たない。
  * 迷ったら false にする。打たずに待つほうが安全だからである。
  */
 export function inputReadyFromCapture(capture: string): boolean {
@@ -180,8 +180,8 @@ export function inputReadyFromCapture(capture: string): boolean {
 
 /**
  * そのエージェントの画面に、hangar が文を打ってよいか（inputReadyFromCapture の provider 版）。
- * Claude Code は札の読み手（parseDialog）も見る。
- * Codex と opencode は、画面から札を読まず、入力欄が空かだけを見る（札が出ているかは、呼び出し側が登録の待ち waitingFor で見る）。
+ * Claude Code は確認の読み手（parseDialog）も見る。
+ * Codex と opencode は、画面から確認を読まず、入力欄が空かだけを見る（確認が出ているかは、呼び出し側が登録の待ち waitingFor で見る）。
  */
 export function inputReadyFor(agent: string, capture: string): boolean {
   if (agent === 'claude-code') return inputReadyFromCapture(capture);

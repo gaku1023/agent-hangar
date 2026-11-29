@@ -10,7 +10,7 @@
  *
  * askId の名前が 2 か所に出る。
  * 外側の PeerChatRequest.askId は、この問い合わせ自体の ID（輸送の ID。AAD と期限の扱いに使う）である。
- * op が answer のときの op.askId は、答える相手の PeerChatAsk（会話の中の許可や質問の札）の ID である。
+ * op が answer のときの op.askId は、答える相手の PeerChatAsk（会話の中の許可や質問）の ID である。
  * 前者は route.requestId と同じ値でなければ、封じない、開けない。
  *
  * 大きさの上限は PEER_CHAT_* の定数で決める。
@@ -42,18 +42,18 @@ export const PEER_CHAT_ITEM_KINDS = ['user', 'assistant', 'tool', 'permission', 
 export type PeerChatItemKind = (typeof PEER_CHAT_ITEM_KINDS)[number];
 
 /**
- * 許可や質問の札。
+ * 許可や質問。
  * options は番号の選択肢（key は画面に打つキー）。
  * answered は、どの PC がどの選択肢で答えたか。
- * answerable は、元の PC が画面の札を照合して答えられるか。
- * 答えられない札（MCP の道具の札など）にだけ false が付く。無ければ答えられる（印を知らない古い相手の札も同じ）。
+ * answerable は、元の PC が画面の確認を照合して答えられるか。
+ * 答えられない確認（MCP の道具の確認など）にだけ false が付く。無ければ答えられる（印を知らない古い相手の確認も同じ）。
  */
 export type PeerChatAsk = {
   askId: string;
   kind: 'permission' | 'question';
   tool?: string;
   input?: string;
-  /** 札の理由（Codex は reason、opencode は message、Claude Code は description）。命令の下に小さく出す。無ければ付けない。 */
+  /** 確認の理由（Codex は reason、opencode は message、Claude Code は description）。命令の下に小さく出す。無ければ付けない。 */
   title?: string;
   /** description は選択肢の説明（AskUserQuestion の options[].description）。無い選択肢には付けない。 */
   options: { key: string; label: string; description?: string }[];
@@ -71,15 +71,15 @@ export type PeerChatAsk = {
   answered?: { by: PeerChatDevice; label: string; at: number };
   /**
    * 1 回の呼び出しに問いが複数ある質問の、今のタブ（index は 1 始まり、total は問いの数）。
-   * 問いは 1 つずつ札になり、答えると次のタブが別の askId の札になる。
+   * 問いは 1 つずつ確認になり、答えると次のタブが別の askId の確認になる。
    * submit は最後の確認のタブ（送るか取り消すか）で、index は total と同じにする。
-   * 問いが 1 つの札には付けない。
+   * 問いが 1 つの確認には付けない。
    */
   step?: PeerChatAskStep;
   /**
-   * この札が言い換えた前の札の askId（元の PC が、拠り所が決まって askId を言い換えたと見たとき）。
-   * 札を呼ぶ前の一言が後から載ると、札の位置（uuid の @ask: より前）がずれ、見る側は位置で同じ札と分からない。
-   * 見る側はこれを見て、答えの無い前の札を外し、同じ問いを 2 枚並べない。
+   * この確認が言い換えた前の確認の askId（元の PC が、拠り所が決まって askId を言い換えたと見たとき）。
+   * 確認を呼ぶ前の一言が後から載ると、確認の位置（uuid の @ask: より前）がずれ、見る側は位置で同じ確認と分からない。
+   * 見る側はこれを見て、答えの無い前の確認を外し、同じ問いを 2 つ並べない。
    */
   replaces?: string;
 };
@@ -118,23 +118,23 @@ export type PeerChatItem = {
   ask?: PeerChatAsk;
 };
 
-/** 許可と質問の札の uuid の目印（`<直前の項目の uuid>@ask:<askId>`）。 */
+/** 許可と質問の uuid の目印（`<直前の項目の uuid>@ask:<askId>`）。 */
 const PEER_ASK_MARK = '@ask:';
 
-/** 札の uuid の、@ask: より前（札を呼んだ位置、transcript の直前の項目の uuid）。札でなければ uuid そのもの。 */
+/** 確認の uuid の、@ask: より前（確認を呼んだ位置、transcript の直前の項目の uuid）。確認でなければ uuid そのもの。 */
 export function peerAskBase(uuid: string): string {
   const i = uuid.indexOf(PEER_ASK_MARK);
   return i === -1 ? uuid : uuid.slice(0, i);
 }
 
 /**
- * 項目の並びのどこに札を入れるか（札が呼んだ位置、直前の項目の直後）。
- * 答えの記録は、札が閉じて transcript が伸びたあとに来る。
+ * 項目の並びのどこに確認を入れるか（確認が呼んだ位置、直前の項目の直後）。
+ * 答えの記録は、確認が閉じて transcript が伸びたあとに来る。
  * 末尾に足すと、あとの返答より下に並んでしまう。
- * 同じ位置に答え済みの札がすでにあれば、その後ろに入れる（答えた順を保つ）。
+ * 同じ位置に答え済みの確認がすでにあれば、その後ろに入れる（答えた順を保つ）。
  * 直前の項目が並びに無いときは末尾。
  * front なら先頭（直前の項目が、この並びより前にあると分かっているとき）。
- * 直前の項目が無い札（transcript が空だった）も先頭。
+ * 直前の項目が無い確認（transcript が空だった）も先頭。
  */
 export function peerAskInsertIndex(items: readonly { uuid: string; ask?: { answered?: unknown } }[], ask: { uuid: string }, front = false): number {
   const base = peerAskBase(ask.uuid);
@@ -168,16 +168,16 @@ export type PeerChatGone = { queueId: string; reason: 'queue-expired' | 'session
 
 
 /**
- * 現在の札（NowCard）の材料の大きさの上限（バイト）。
- * 本文の項目を押し出さないよう、札は自前の小さな上限を持つ。超えたら元の PC が縮め、縮めきれなければ付けない。
+ * 現在のカード（NowCard）の材料の大きさの上限（バイト）。
+ * 本文の項目を押し出さないよう、カードは自前の小さな上限を持つ。超えたら元の PC が縮め、縮めきれなければ付けない。
  */
 export const PEER_CHAT_CARD_MAX_BYTES = 16 * 1024;
-/** 札の材料に載せる、今のターンの手（呼び出し）の数の上限。札が出すのは直近 30 回までである。 */
+/** カードの材料に載せる、今のターンの手（呼び出し）の数の上限。カードが出すのは直近 30 回までである。 */
 export const PEER_CHAT_CARD_CALLS_MAX = 30;
 
 /**
- * 札の材料に載せるトランスクリプトの行。
- * 見る側の presenter（presentNowCard）が読む形のうち、札に要る欄だけを持つ。
+ * カードの材料に載せるトランスクリプトの行。
+ * 見る側の presenter（presentNowCard）が読む形のうち、カードに要る欄だけを持つ。
  * tool_call の input は、引数の短い形（argOf）が読む欄だけに縮めてある。
  */
 export type PeerChatCardEvent =
@@ -186,10 +186,10 @@ export type PeerChatCardEvent =
   | { kind: 'tool_result'; seq: number; ts?: number; toolId: string; isError: boolean };
 
 /**
- * 現在の札の材料。見る側が手元の会話と同じ presenter（presentNowCard）に通して札を組む。
+ * 現在のカードの材料。見る側が手元の会話と同じ presenter（presentNowCard）に通してカードを組む。
  * aside は本体が入力を受け付けていて裏だけが動いていること（status は busy のまま）。
  * digest はサブエージェントの行と意図、events は今のターンの頭の発言と直近の手と答え、droppedCalls は events より前に落とした手の数である。
- * hints は元の PC が意図を書かせる設定か。artifacts は札に出す数である。
+ * hints は元の PC が意図を書かせる設定か。artifacts はカードに出す数である。
  */
 export type PeerChatCard = {
   aside: LiveAsideDto | null;
@@ -232,7 +232,7 @@ export type PeerChatState = {
    */
   account?: string;
   /**
-   * 現在の札の材料。実行中の会話にだけ付く。
+   * 現在のカードの材料。実行中の会話にだけ付く。
    * 無い（古い相手、止まっている会話）ときは、見る側は右の欄を出さない。
    */
   card?: PeerChatCard;
@@ -247,7 +247,7 @@ export type PeerBlobRef = MobileImageRef;
 export type PeerChatOp =
   | { t: 'tail'; after: string | null; waitMs: number }
   /**
-   * 古い分を読む（transcript の項目だけ。札は出ない）。
+   * 古い分を読む（transcript の項目だけ。確認は出ない）。
    * from が無いとき、before の前の項目を、新しい側から PEER_CHAT_TAIL_BYTE_BUDGET の予算で返す（before は含まない）。
    * from があるとき、from から前向きに、before の手前まで（before が null なら末尾まで）を予算で返す（目次のターンの頭から読む）。
    * どちらも項目は古い順で、入りきらない分があれば more が真になる。
@@ -361,7 +361,7 @@ export const PEER_CHAT_KEYS_MAX = 32;
 export const PEER_CHAT_KEY_MAX_CHARS = 64;
 /** files の問い合わせの長さ（文字数）。 */
 export const PEER_CHAT_QUERY_MAX_CHARS = 512;
-/** 札の見出し（header）の上限。選択肢の説明（description）と同じ 512 バイトで、越えたら欄ごと落とす。 */
+/** 確認の見出し（header）の上限。選択肢の説明（description）と同じ 512 バイトで、越えたら欄ごと落とす。 */
 export const PEER_CHAT_ASK_HEADER_MAX_BYTES = 512;
 /** commands の答えに載せる候補の数と、説明 1 件の長さ（文字数）。スマホの / の候補と同じ。 */
 export const PEER_CHAT_COMMANDS_MAX = 200;
@@ -523,7 +523,7 @@ function readAsk(v: unknown): PeerChatAsk | null {
   if (isStr(v.title) && v.title !== '') out.title = v.title;
   if (v.answerable === false) out.answerable = false;
   if (v.replaces !== undefined) out.replaces = v.replaces as string;
-  // 足した欄は、形の違うものを欄ごと落とす（札は捨てない）。
+  // 足した欄は、形の違うものを欄ごと落とす（確認は捨てない）。
   if (v.secret === true) out.secret = true;
   if (isStr(v.header) && v.header !== '' && byteLength(v.header) <= PEER_CHAT_ASK_HEADER_MAX_BYTES) out.header = v.header;
   if (v.textKind === 'number' || v.textKind === 'integer') {
@@ -584,8 +584,8 @@ const isCardEvent = (e: unknown): e is PeerChatCardEvent => {
 };
 
 /**
- * 札の材料の形を検べる。
- * 形が違えば null（札だけを捨てる。状態の残りは読む。新旧の版が混ざっても会話の画面を壊さないため）。
+ * カードの材料の形を検べる。
+ * 形が違えば null（カードだけを捨てる。状態の残りは読む。新旧の版が混ざっても会話の画面を壊さないため）。
  */
 function readCard(v: unknown): PeerChatCard | null {
   if (!isObj(v) || !(v.aside === null || (isObj(v.aside) && typeof v.aside.shell === 'boolean' && isNat(v.aside.agents)))) return null;
@@ -608,7 +608,7 @@ function readCard(v: unknown): PeerChatCard | null {
   };
 }
 
-/** 状態の札の材料を読む。付いていなければ undefined、形が違えば null（札だけ捨てる）。 */
+/** 状態のカードの材料を読む。付いていなければ undefined、形が違えば null（カードだけ捨てる）。 */
 export function parsePeerChatCard(v: unknown): PeerChatCard | null {
   return readCard(v);
 }
@@ -842,7 +842,7 @@ export type PeerChatLink = 'online' | 'offline' | 'host-error' | 'clock';
 /**
  * 見ている会話の更新（WebSocket の peerChat.update、GET /api/sessions/:id/peer-chat の update）。
  * items は uuid で重ね書きする（同じ uuid は置き換え、新しい uuid は末尾に足す）。
- * 許可と質問の札は、答えが付いたときに同じ uuid で届く。
+ * 許可と質問は、答えが付いたときに同じ uuid で届く。
  * replace が真のときは、手元の写しを捨てて items で差し替える（元の PC が truncated を返した、またはこの側の覚えが溢れた）。
  * status と queued は、そのときの全体である（差分ではない）。
  * つながっていない間は、最後に知った値のまま link だけが offline になる。
@@ -858,7 +858,7 @@ export type PeerChatUpdate = {
   cursor: string | null;
   /** 渡せずに消えた預かり（今回新しく分かったもの。GET では数分以内のもの全部）。画面は queueId で重ねず、文を入力欄に戻す。 */
   gone?: PeerChatGone[];
-  /** 現在の札の材料（PeerChatState.card）。そのときの全体で、無ければ札は無い。 */
+  /** 現在のカードの材料（PeerChatState.card）。そのときの全体で、無ければカードは無い。 */
   card?: PeerChatCard;
   reason?: PeerChatReason;
   /** 元の PC が知らせた全ターンの数。変わったときだけ目次を頼み直す。古い相手は付かない。 */

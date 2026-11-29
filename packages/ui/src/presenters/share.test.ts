@@ -33,7 +33,7 @@ describe('presentShare', () => {
     expect(codex.notes).toEqual(['作業ディレクトリの CLAUDE.md と CLAUDE.local.md は、セッションごとに読み込みます。', '長い指示はファイルのパスだけを渡し、Codex に読み込ませます。']);
     expect(presentShare(t, 'opencode', {}, PREVIEW, HOME).instructions.list!.notes).toHaveLength(1);
   });
-  it('MCP：渡すものに札（コマンド、URL）、渡さないものに理由を付ける', () => {
+  it('MCP：渡すものにラベル（コマンド、URL）、渡さないものに理由を付ける', () => {
     const list = presentShare(t, 'codex', { codexShareMcp: true }, PREVIEW, HOME).mcp.list!;
     expect(list.mcp).toEqual([{ name: 'files', kind: 'コマンド' }, { name: 'remote', kind: 'URL' }]);
     expect(list.skipped).toEqual([

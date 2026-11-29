@@ -1,4 +1,4 @@
-/* 同期の一行（ヘッダー）と、セッション画面のロックの札（フェーズ 4） */
+/* 同期の一行（ヘッダー）と、セッション画面のロックのラベル（フェーズ 4） */
 
 /* ヘッダーの真ん中に置く同期の一行。
    ヘッダーは 1 行の flex なので、幅が足りなくなると子はどれも縮み、
@@ -34,7 +34,7 @@
 /* ヘッダーの高さに収める小さいボタン。.btn を上書きするので .btn と一緒に付ける。 */
 .btn-sm { height: calc(var(--row-h) - 6px); padding: 0 calc(var(--u) * 2); font-size: var(--fs-sm); }
 
-/* 他端末が握っている間の札。応答が途絶えたら警告の色にする。 */
+/* 他端末が握っている間のラベル。応答が途絶えたら警告の色にする。 */
 .lock { color: var(--accent); }
 .warn { color: var(--waiting); }
 
@@ -80,7 +80,7 @@
   .rh-arrow { transform: rotate(90deg); justify-self: center; }
 }
 
-/* 設定の同期の札（P1）。確認の件数は waiting の色、自動で入った件数は静かな色。出入りは growIn と collapseOut、数の差し替えは RollingText。 */
+/* 設定の同期のカード（P1）。確認の件数は waiting の色、自動で入った件数は静かな色。出入りは growIn と collapseOut、数の差し替えは RollingText。 */
 .sync > .sync-badge { display: inline-flex; align-items: center; gap: calc(var(--u) * 0.75); flex: none; height: 20px; padding: 0 calc(var(--u) * 1.75); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; cursor: pointer; }
 .sync-badge .icon { width: 12px; height: 12px; stroke-width: 2; }
 .sync-badge[data-kind='ask'] { background: var(--waiting); color: #fff; }

@@ -14,7 +14,7 @@ export function isSummaryEngine(v: unknown): v is SummaryEngine {
 /** 要約に使う Claude のモデルの既定。軽いモデルで足り、使用枠の減りも小さい。 */
 export const DEFAULT_SUMMARY_CLAUDE_MODEL = 'haiku';
 
-/** 一覧から選べるモデルの別名。新しいセッションの札と、設定の既定のモデルと、要約の Claude のモデルで使う。一覧に無い名前も打てる。 */
+/** 一覧から選べるモデルの別名。新しいセッションのチップと、設定の既定のモデルと、要約の Claude のモデルで使う。一覧に無い名前も打てる。 */
 export const MODEL_CHOICES = ['fable', 'opus', 'sonnet', 'haiku'] as const;
 
 /**

@@ -10,9 +10,9 @@ const st = (o: Partial<SessionStateDto>): SessionStateDto => ({ status: 'done', 
 const sum = (state: SessionSummaryDto['state'], source: SessionSummaryDto['source'] = 'post_hoc'): SessionSummaryDto => ({ title: 't', oneLiner: 'o', body: 'b', state, nextSteps: [], source, sourceId: null, sourceModel: null, basedOnTurns: 5, updatedAt: 1 });
 const turns = (n: number) => ({ turns: n, model: null, effort: null, filesChanged: 0, prUrl: null, inputTokens: 0, outputTokens: 0, contextPercent: null, costUsd: null });
 
-// 状態の札は英語のまま、日本語の説明をツールチップで添える。自動で付いた Done は印で見分ける（2026-10-13 の決定、4a）。
-describe('statusMark（状態の札の説明と自動の印）', () => {
-  it('札ごとに、用語集の説明をツールチップにする', () => {
+// 状態のステータスは英語のまま、日本語の説明をツールチップで添える。自動で付いた Done は印で見分ける（2026-10-13 の決定、4a）。
+describe('statusMark（状態のステータスの説明と自動の印）', () => {
+  it('ステータスごとに、用語集の説明をツールチップにする', () => {
     expect(statusMark(ja, null, turns(5), null)).toEqual({ title: '進行中のもの', auto: false });
     expect(statusMark(ja, st({ status: 'paused' }), turns(5), null)).toEqual({ title: '一時的に止めているもの', auto: false });
     expect(statusMark(ja, st({ status: 'done' }), turns(5), null)).toEqual({ title: '完了したもの', auto: false });
@@ -39,7 +39,7 @@ describe('statusMark（状態の札の説明と自動の印）', () => {
     expect(statusMark(ja, st({ setBy: 'import', setAt: at }), turns(9), null, at - 2 * DAY).title).toBe('hangar が自動で Done にしました');
     expect(statusMark(ja, st({ setBy: 'import', setAt: at }), turns(9), null, null).title).toBe('hangar が自動で Done にしました');
   });
-  it('一覧の行は、札の説明と自動の印を持つ', () => {
+  it('一覧の行は、ステータスの説明と自動の印を持つ', () => {
     const base = sessionDto({ providerSessionId: 'u', name: 'n', cwd: '/w', startedAt: 1, lastActivityAt: 1, hasTranscript: true, stats: turns(1), state: st({ setBy: 'import' }) }) as SessionDto;
     const row = presentSessionRow(base, initialStore(), 10);
     expect(row).toMatchObject({ state: 'done', setBy: 'import', autoDone: true, statusTitle: 'hangar が自動で Done にしました（3 ターン以下で終了した会話）' });

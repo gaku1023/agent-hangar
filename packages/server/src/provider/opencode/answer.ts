@@ -2,7 +2,7 @@ import { settleAnswers, type AgentAnswerValue, type AgentAskChoice, type AgentAs
 import type { OpencodeClient, OpencodeForm, OpencodeFormField, OpencodePermissionDecision, OpencodePermissionRequest } from './client.ts';
 
 /**
- * opencode の札の面（agent/pendingAsk.ts の AgentAskPort の実装）。
+ * opencode の確認の面（agent/pendingAsk.ts の AgentAskPort の実装）。
  * 許可と form は live.ts の写し（perms、forms）から拾い、答えは serve の API（OpencodeClient の replyPermission、replyForm）へ 1 回で送る。
  * opencode に「止める」は無いので、許可の選択肢は 3 つ（once、session、deny）である。
  */

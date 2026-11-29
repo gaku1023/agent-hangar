@@ -22,7 +22,7 @@ function mount(p: ToastsProps) {
 
 afterEach(() => { vi.useRealTimers(); });
 
-describe('溜まったイベントの札', () => {
+describe('溜まったイベントの通知カード', () => {
   it('does not send twice while the first send is in flight, and works again after a failed send', () => {
     vi.useFakeTimers();
     const { onAction } = mount(props({ heldEvents: card() }));
@@ -32,7 +32,7 @@ describe('溜まったイベントの札', () => {
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(runAll).toBeDisabled();
     expect(screen.getByRole('button', { name: '選ぶ' })).toBeDisabled();
-    // 送れずに札が残ったときは、もう一度押せる。
+    // 送れずに通知カードが残ったときは、もう一度押せる。
     act(() => { vi.advanceTimersByTime(3000); });
     expect(screen.getByRole('button', { name: 'すべて実行' })).toBeEnabled();
   });

@@ -706,7 +706,7 @@ fn found_of(e: &NodeError) -> Found<'_> {
     }
 }
 
-/// 起動の失敗の種類（ログの `boot failed (<種類>)` と頁の札）。
+/// 起動の失敗の種類（ログの `boot failed (<種類>)` と頁のカード）。
 /// 見つからない（`node-missing`）、版が古い（`node-version-mismatch`）、アーキテクチャが違う（`node-arch-mismatch`）を分ける。
 /// 0.6.0 までは、Node 24 だけがある PC でも `node-missing` と「見つかりません」を出していた（2026-10-13 の報告）。
 pub fn failure_kind(e: &NodeError) -> &'static str {
@@ -718,7 +718,7 @@ pub fn failure_kind(e: &NodeError) -> &'static str {
     }
 }
 
-/// 起動の失敗の札に渡す数と短い名前。
+/// 起動の失敗のカードに渡す数と短い名前。
 /// `min`、`napi`、`arch` は要るもの、`found` と `foundArch` は見つけた Node の版と作り（見つからないときは持たない）。
 pub fn failure_params(e: &NodeError) -> serde_json::Map<String, serde_json::Value> {
     let NodeError::NotFound { manifest, .. } = e;
@@ -733,7 +733,7 @@ pub fn failure_params(e: &NodeError) -> serde_json::Map<String, serde_json::Valu
     p
 }
 
-/// 起動の失敗の札の「node を選ぶ…」で選んだ 1 つを確かめた結果。
+/// 起動の失敗のカードの「node を選ぶ…」で選んだ 1 つを確かめた結果。
 #[derive(Debug, Clone, PartialEq)]
 pub enum Picked {
     /// 合う。設定の nodePath に書いてよい。
@@ -892,7 +892,7 @@ struct Words {
     arch: String,
     lts: String,
     settings: String,
-    /// 起動の失敗の札の「node を選ぶ…」の名前（Windows は node.exe）。
+    /// 起動の失敗のカードの「node を選ぶ…」の名前（Windows は node.exe）。
     pick: &'static str,
 }
 
@@ -1703,7 +1703,7 @@ mod tests {
         })
     }
 
-    // 見つからない理由ごとに、ログの種類と頁の札を分ける（Node 24 だけの Windows で node-missing と出ていた、2026-10-13）。
+    // 見つからない理由ごとに、ログの種類と頁のカードを分ける（Node 24 だけの Windows で node-missing と出ていた、2026-10-13）。
     // 要る作りの別のアーキの Node があればそれを先に言う。入れ直すものがその作りだからである。
     #[test]
     fn failure_kind_says_missing_version_or_arch() {
@@ -1987,7 +1987,7 @@ mod tests {
         );
         assert_eq!(failure_kind(&err), "node-unstable");
         assert!(crate::bootfail::KINDS.contains(&failure_kind(&err)));
-        // 見つけた版は札へ渡す。
+        // 見つけた版はカードへ渡す。
         let p = failure_params(&err);
         assert_eq!(
             serde_json::Value::Object(p),

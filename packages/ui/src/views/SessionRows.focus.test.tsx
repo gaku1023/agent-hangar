@@ -63,8 +63,8 @@ describe('SessionRows の打鍵と行の印', () => {
   });
 });
 
-describe('SessionRows の状態の札（★ の E）', () => {
-  it('badgeAction があれば、状態の札がそのタブへ移るボタンになり、行は開かない', () => {
+describe('SessionRows のステータス（★ の E）', () => {
+  it('badgeAction があれば、ステータスがそのタブへ移るボタンになり、行は開かない', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><SessionRows rows={[row('d1', { state: 'done' }), row('a1', { state: 'archived' }), row('p1', { state: 'paused', returnOn: '2026-10-09' })]} height={400} variant="search" badgeAction={(status) => ({ type: 'search.filter', patch: { status } })} /></ActionRoot>);
     fireEvent.click(screen.getByRole('button', { name: 'Done のセッションだけを表示' }));
@@ -75,12 +75,12 @@ describe('SessionRows の状態の札（★ の E）', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'search.filter', patch: { status: 'paused' } });
     expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'session.open' }));
   });
-  it('badgeAction が無ければ札は押せない', () => {
+  it('badgeAction が無ければステータスは押せない', () => {
     render(<ActionRoot onAction={vi.fn()}><SessionRows rows={[row('d1', { state: 'done' })]} height={400} variant="project" /></ActionRoot>);
     expect(screen.queryByRole('button', { name: /のセッションだけを表示$/ })).toBeNull();
   });
-  // F1：Paused も状態の列に語の札で出すので、その札がタブへ移るボタンになる（戻る日は時刻の列で、ボタンではない）。
-  it('Paused の札も、Paused のタブへ移るボタンになる', () => {
+  // F1：Paused も状態の列に語のステータスで出すので、そのステータスがタブへ移るボタンになる（戻る日は時刻の列で、ボタンではない）。
+  it('Paused のステータスも、Paused のタブへ移るボタンになる', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><SessionRows rows={[row('p1', { state: 'paused', returnOn: null })]} height={400} variant="search" badgeAction={(status) => ({ type: 'search.filter', patch: { status } })} /></ActionRoot>);
     const b = screen.getByRole('button', { name: 'Paused のセッションだけを表示' });

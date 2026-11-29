@@ -81,7 +81,7 @@ function guarded<T>(f: () => T): T {
   }
 }
 
-/** 予定の札に出すアカウントの表示名の引き方。Claude Code と Codex は別の組から引く。 */
+/** 予定のカードに出すアカウントの表示名の引き方。Claude Code と Codex は別の組から引く。 */
 const namesOf = (deps: ToolDeps): AccountNamer | undefined => (deps.accounts ? accountNamerOf({ store: deps.accounts.store, ...(deps.codexAccounts ? { codex: { store: deps.codexAccounts } } : {}) }) : undefined);
 
 export function listSchedulesTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {

@@ -17,7 +17,7 @@ export type AccountView = {
   fiveHour: AccountGauge | null; sevenDay: AccountGauge | null;
   /** 値の時刻の文（「3 分前」）。1 度も届いていなければ null。 */
   updatedLabel: string | null;
-  /** 札に添える一言。上限が近い、値が古い、のどちらか 1 つ（上限が近いほうを優先）。無ければ null。 */
+  /** カードに添える一言。上限が近い、値が古い、のどちらか 1 つ（上限が近いほうを優先）。無ければ null。 */
   note: { tone: 'warn' | 'stale'; text: string } | null;
   linkProblem: string | null;
   /** 中身が違う実ファイルになっていて、選んで直せる項目の名前（修復のダイアログへ進める）。無ければ空。 */
@@ -35,7 +35,7 @@ export const approveText = (t: Translate): string => t('account.state.approve');
 /** 承認待ちの文。確認コードの方法なら、開く先とコードを言い、それ以外は「ブラウザで承認してください…」。 */
 export const approvalText = (t: Translate, a: Pick<AccountView, 'login'>): string =>
   a.login?.userCode && a.login.verificationUrl ? t('account.login.deviceCode', { url: a.login.verificationUrl, code: a.login.userCode }) : approveText(t);
-/** 別のアカウントのログインに取り消されたとき（承認待ちでなくなった札）に添える一文。無ければ null。 */
+/** 別のアカウントのログインに取り消されたとき（承認待ちでなくなったカード）に添える一文。無ければ null。 */
 export const cancelledText = (t: Translate, a: Pick<AccountView, 'login' | 'auth'>): string | null =>
   a.auth !== 'running' && a.login?.cancelledBy !== undefined ? t('account.login.cancelled') : null;
 
@@ -90,7 +90,7 @@ export function presentAccount(t: Translate, a: AccountDto, currentId: string, n
   };
 }
 
-/** Claude 以外のエージェントの枠の札（ヘッダの切り替えの面の Codex の節）。アカウントは持たず、プランと 2 本の棒だけ。 */
+/** Claude 以外のエージェントの枠のカード（ヘッダの切り替えの面の Codex の節）。アカウントは持たず、プランと 2 本の棒だけ。 */
 export type AgentUsageView = { plan: string | null; fiveHour: AccountGauge | null; sevenDay: AccountGauge | null; updatedLabel: string | null };
 
 /** planType の小文字の値（plus、pro など）。知らない値は頭だけ大文字にする。 */
@@ -104,7 +104,7 @@ export function presentAgentUsage(t: Translate, u: AgentUsageDto, now: number): 
 }
 
 /**
- * 札で選べるか（新規セッションの札、ヘッダの切り替え）。
+ * カードで選べるか（新規セッションのカード、ヘッダの切り替え）。
  * 選べないのは、未ログイン（out）と、初めてのログインの途中（running で loggedIn が偽）。
  * まだ読めていない（unknown）と、ログインし直しの途中（running で loggedIn が真）は、いまのログインが生きているので選べる。
  */
@@ -128,7 +128,7 @@ export function presentAccounts(store: Store, now: number): AccountView[] {
   return accountList(store).map((a) => presentAccount(t, a, currentId, now, store.home));
 }
 
-/** Codex のアカウントの札。AccountsDto.codex が無ければ空。currentId が一覧に無ければ最初のアカウントがいまのアカウント。 */
+/** Codex のアカウントのカード。AccountsDto.codex が無ければ空。currentId が一覧に無ければ最初のアカウントがいまのアカウント。 */
 export function presentCodexAccounts(store: Store, now: number): AccountView[] {
   const c = store.accounts?.codex;
   if (!c) return [];

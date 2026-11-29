@@ -32,7 +32,7 @@ export type OpencodeVersionKind = 'verified' | 'unverified' | 'legacy' | 'unknow
  * 設定の「連携 › opencode」の面（ベータ、試作の D1）。
  * available は面を出すか（いまはどの OS でも出す。Windows も実機で確かめた）。enabled が偽の間は、有効にする行だけを出す。
  * version は検出の答えが届く前は null。installed は手元の版、verified は確かめた範囲、note は版の並びの下に添える文である。
- * badge は見出しの右端の札で、答えが届く前は null。claudeNote は「Claude Code と同じ」を選んでいるときだけ添える注記である。
+ * badge は見出しの右端のバッジで、答えが届く前は null。claudeNote は「Claude Code と同じ」を選んでいるときだけ添える注記である。
  */
 export type OpencodeSettingsProps = {
   available: boolean; enabled: boolean; injection: OpencodeInjection;
@@ -91,7 +91,7 @@ export type CodexVersionKind = 'verified' | 'unverified' | 'unknown' | 'missing'
 /**
  * 設定の「連携 › Codex」の面（ベータ、C4 の案 A）。opencode の面と同じ形で、別の面に置く。
  * enabled のときだけ、版・横取り・追記の行を出す（切のままなら「有効にする」の 1 行だけ）。
- * version.login はログインしていないときだけの注記で、版の行の下に添える。札（badge）はログインでは変えない。
+ * version.login はログインしていないときだけの注記で、版の行の下に添える。バッジ（badge）はログインでは変えない。
  * 追記の 3 択と横取りは、保存するだけである（シェルの包みと追記の中身は別の段）。
  */
 export type CodexSettingsProps = {
@@ -165,7 +165,7 @@ export type CloudDeviceProps = { id: string; name: string; platform: string; las
  * skipped は送れなかった本文で、件数だけでは直しようが無いので鍵と理由もそのまま渡す。
  * stateLabel はヘッダーと同じ表から引いた状態の語である。
  */
-export type CloudSettingsProps = { configured: boolean; url: string | null; state: SyncStateKind; stateLabel: string; /** 節の見出しの右の札。目次の状態の語と同じもの。 */ badge: { text: string; tone: 'ok' | 'off' | 'warn' | 'stop' }; paused: boolean; /** Cloudflare の上限で退いているか。そのあいだは一時停止の切り替えを出さない（試作の Q4 の案 B）。 */ limited: boolean; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; lastPullAt: string; pending: number; sweepPending: number | null; skipped: SyncSkippedDto[]; devices: CloudDeviceProps[]; usage: CloudUsageProps | null; /** 参加、PC の一覧と解除、この PC の参加の解除（presenters/cloudMember.ts）。試験の固定値は省ける（省くと今までの一覧とコマンドの案内を出す）。 */ member?: CloudMemberProps;
+export type CloudSettingsProps = { configured: boolean; url: string | null; state: SyncStateKind; stateLabel: string; /** 節の見出しの右のバッジ。目次の状態の語と同じもの。 */ badge: { text: string; tone: 'ok' | 'off' | 'warn' | 'stop' }; paused: boolean; /** Cloudflare の上限で退いているか。そのあいだは一時停止の切り替えを出さない（試作の Q4 の案 B）。 */ limited: boolean; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; lastPullAt: string; pending: number; sweepPending: number | null; skipped: SyncSkippedDto[]; devices: CloudDeviceProps[]; usage: CloudUsageProps | null; /** 参加、PC の一覧と解除、この PC の参加の解除（presenters/cloudMember.ts）。試験の固定値は省ける（省くと今までの一覧とコマンドの案内を出す）。 */ member?: CloudMemberProps;
   /** cloud.json が古い形式で同期を止めているときの案内（再構築の手順の行き先と、状態を確かめるコマンド）。それ以外は null。試験の固定値は省ける。 */
   legacy?: { statusCommand: string; docUrl: string } | null;
   /** ほかの PC の画面からの送信（文・答え・止める・再開して送る）を受けるか（設定 peerChatAcceptFromPeers、この PC だけの設定）。省くと入りとして読む。 */
@@ -187,7 +187,7 @@ export const CLOUD_REBUILD_DOC_URL = 'https://github.com/gaku1023/agent-hangar/b
 export type ShellSettingsProps = { state: ShellHookStateDto | null; zshrc: string; line: string; command: string; uninstallCommand: string; available: boolean; devices: { id: string; name: string; self: boolean; state: ShellHookStateDto | null; label: string }[] };
 
 /**
- * 連携の 1 枚の札（MCP サーバー、ステータスライン、シェル連携）の書き込み。
+ * 連携の 1 枚のカード（MCP サーバー、ステータスライン、シェル連携）の書き込み。
  * 殻の中では、ボタン（action）と書き込む先（file）を出し、コマンドは「ターミナルで行うとき」に畳む。
  * ブラウザでは書き込まない（D9）ので、ボタンを出さずにコマンド（command）を出す。
  * action は押せる操作で、状態が分からないとき（読み込み前、tmux が無いなど）は null。running は殻の返事を待っているもの。
@@ -197,7 +197,7 @@ export type IntegrationCard = { file: string | null; action: IntegrationAction |
 export type IntegrationsProps = { desktop: boolean; mcp: IntegrationCard; statusline: IntegrationCard; shell: IntegrationCard };
 
 /**
- * エディタの欄の 1 行（試作の 1-1 の A）。tile は名前の頭の 2 文字の札（商標のアイコンは持たない決まり）。
+ * エディタの欄の 1 行（試作の 1-1 の A）。tile は名前の頭の 2 文字の印（商標のアイコンは持たない決まり）。
  * state は見つかり方で、一覧が届く前と任意のコマンドは null。path は CLI かアプリの場所で、任意のコマンドはファイルのコマンド。
  */
 export type EditorChoice = { id: EditorId; name: string; tile: string; state: EditorDetectState | null; path: string | null; version: string | null; selected: boolean; badge: { text: string; tone: 'ok' | 'warn' | 'mute' } | null };
@@ -251,7 +251,7 @@ const shellLabel = (t: Translate, s: ShellHookStateDto | null): string => {
 export type SettingsTocRow = { id: SettingsSection; title: string; state: string; tone: 'default' | 'warn'; label: string;
   /** 「エージェント」の群の行。目次は、群の最初の行の前に群の見出しを出し、行の絵はエージェントの絵にする。 */
   agent?: 'claude-code' | 'codex' | 'opencode'; group?: 'agents';
-  /** 上級者向けのベータの節（クラウド同期）。名前の横に「ベータ」の小札を添える。 */
+  /** 上級者向けのベータの節（クラウド同期）。名前の横に「ベータ」のバッジを添える。 */
   beta?: boolean };
 
 /** 会話の保持の節。押しても保存せず、確認（retention.edit）を開く。 */
@@ -276,9 +276,9 @@ export type AccountSettingsProps = { list: AccountView[]; colors: string[] };
 export type VoiceSettingsProps = { voice: import('@agent-hangar/shared').VoiceSetting; available: boolean; speakingId: string | null; catalog: import('@agent-hangar/shared').VoiceCatalog | null };
 
 /**
- * 統括の節の props。agent は統括を動かすアプリ、agents は札に並べるアプリ（設定で有効にしたもの。1 つだけなら札を出さない）。
+ * 統括の節の props。agent は統括を動かすアプリ、agents はチップに並べるアプリ（設定で有効にしたもの。1 つだけならチップを出さない）。
  * accounts は agent のアカウントの組。codex は agent が Codex のときだけ、モデルの一覧と推論の段階（Codex から取った一覧が届くまでは空）。
- * agentNote は札の一覧の Codex の行に、opencodeNote は opencode の行に添える版の確かめ。
+ * agentNote はチップの一覧の Codex の行に、opencodeNote は opencode の行に添える版の確かめ。
  * opencode は agent が opencode のときだけ、新しいセッションの opencode のモデルの小窓に渡すもの（場所を決めない一覧。届くまでは空）。opencode にはアカウントと effort が無い。
  */
 export type OrchestratorSettingsProps = {
@@ -290,7 +290,7 @@ export type OrchestratorSettingsProps = {
 export type SettingsProps = {
   /** 統括の声。サーバが設定の voice を返さない古い版では省かれ、節を出さない。 */
   voice?: VoiceSettingsProps;
-  /** 統括の節（入り切りと、起動の札のアカウント・モデル・effort）。サーバが設定を返さない古い版では省かれ、節を目次に出さない。account は設定の値で、一覧に無ければ null に寄せる。 */
+  /** 統括の節（入り切りと、起動のチップのアカウント・モデル・effort）。サーバが設定を返さない古い版では省かれ、節を目次に出さない。account は設定の値で、一覧に無ければ null に寄せる。 */
   orchestrator?: OrchestratorSettingsProps;
   workspaceRoot: string; claudeDir: string; device: { id: string; name: string } | null; version: string; index: IndexProgressDto; indexLabel: string; sessionCount: number; projectCount: number;
   tmuxPath: string | null; terminalApp: TerminalApp;
@@ -352,7 +352,7 @@ export type SettingsProps = {
   verify: { workspace: VerifyLine | null; tmux: VerifyLine | null; claude: VerifyLine | null; node: VerifyLine | null; git: VerifyLine | null };
   /** hangar の MCP サーバが user スコープに載っているか。届く前は null。 */
   mcpRegistered: boolean | null;
-  /** 連携の 3 枚の札の書き込み（ボタン、書き込む先、ターミナルで行うときのコマンド）。 */
+  /** 連携の 3 枚のカードの書き込み（ボタン、書き込む先、ターミナルで行うときのコマンド）。 */
   integrations: IntegrationsProps;
   /** 欄ごとの保存の知らせ（C1）。欄の名前で引く。 */
   save: Record<string, SaveMark>;
@@ -389,14 +389,14 @@ export type SettingsProps = {
   /** autoDoneIdleDays は長く動いていない会話を Done にする日数（0 はしない）。 */
   self: { autoDone: boolean; autoDoneIdleDays: AutoDoneIdleDays; autoPark: boolean };
   /**
-   * 連携の末尾の「Claude Code に環境を見てもらう」の札。prompt は貼る一言で、画面の言語で作る（setupGuidePrompt）。version は右上の版の札。
-   * 写しが取れていなければ null で、札を出さない。
+   * 連携の末尾の「Claude Code に環境を見てもらう」のカード。prompt は貼る一言で、画面の言語で作る（setupGuidePrompt）。version は右上の版のバッジ。
+   * 写しが取れていなければ null で、カードを出さない。
    */
   setupGuide: { prompt: string; version: string; /** すゝめをセッションのダイアログで開けるか（tmux と claude がある）。偽なら一言を見せてコピーさせる。 */ launch: boolean } | null;
 };
 
 /**
- * 連携の 3 枚の札の書き込み。入っていれば解除の操作、入っていなければ入れる操作を出す。
+ * 連携の 3 枚のカードの書き込み。入っていれば解除の操作、入っていなければ入れる操作を出す。
  * 解除のコマンドは、入れるコマンドの末尾の install を uninstall に替えたもの（同じ hangar の呼び方）。
  */
 function presentIntegrations(t: Translate, state: State, store: Store, install: { mcp: string; statusline: string; shell: string }): IntegrationsProps {
@@ -406,7 +406,7 @@ function presentIntegrations(t: Translate, state: State, store: Store, install: 
   const act = (target: SetupTarget, label: string, primary: boolean, disabled = false): IntegrationAction => ({
     target, primary, running: running === target,
     label: running === target ? t('settings.integrations.waiting') : label,
-    // 返事を待っているあいだは、ほかの札も押せなくする（殻は承認の窓を 1 つしか出さない）。
+    // 返事を待っているあいだは、ほかのカードも押せなくする（殻は承認の窓を 1 つしか出さない）。
     disabled: disabled || running !== null,
   });
   const mcpOn = r?.mcp.registered ?? null;
@@ -454,8 +454,8 @@ function retentionSettings(store: Store): RetentionSettingsProps | null {
 
 /** 「エージェント」の群の節と、その絵の組。 */
 /**
- * 統括の節の札。アカウントが 2 件未満なら札を出さない（空の一覧にする）。アカウントの組は統括のアプリのもの（Claude Code と Codex は別）。
- * 設定のアカウントが一覧に無い（消えた）ときは、account を null にして、札を既定の表示（選べる最初のアカウント）に寄せる。
+ * 統括の節のチップ。アカウントが 2 件未満ならチップを出さない（空の一覧にする）。アカウントの組は統括のアプリのもの（Claude Code と Codex は別）。
+ * 設定のアカウントが一覧に無い（消えた）ときは、account を null にして、チップを既定の表示（選べる最初のアカウント）に寄せる。
  * Codex のモデルは、一覧が届いて消えていたら既定（空）に戻して見せる。
  */
 function presentOrchestrator(t: Translate, o: OrchestratorSetting, store: Store, now: number, on: { codex: boolean; opencode: boolean }): OrchestratorSettingsProps {
@@ -508,7 +508,7 @@ function presentToc(a: {
       tone: a.cloudTone === 'warn' || a.cloudTone === 'stop' ? 'warn' : 'default',
     },
     agentClaude: a.readiness ? fix(a.todo.link, t('settings.toc.noIssues')) : checking,
-    // Codex と opencode は、切のままなら淡く「オフ」と言う。入れたあとは、版の札（検証済み、未検証、見つかりません）をそのまま状態にする。
+    // Codex と opencode は、切のままなら淡く「オフ」と言う。入れたあとは、版のバッジ（検証済み、未検証、見つかりません）をそのまま状態にする。
     agentCodex: agentState(t, a.codex.enabled, a.codex.badge),
     agentOpencode: agentState(t, a.opencode.enabled, a.opencode.badge),
     // 使わないときは淡く「オフ」とだけ言う（試作 3 節の 2b の案 A）。
@@ -521,7 +521,7 @@ function presentToc(a: {
     sessions: { state: a.retentionDays === null ? t('settings.toc.sessions', { n: a.sessionCount.toLocaleString('en-US') }) : t('settings.toc.sessionsRetention', { n: a.sessionCount.toLocaleString('en-US'), days: daysLabel(t, a.retentionDays) }), tone: 'default' },
     // セッションの数は、プロジェクト別の件数を足す（日ごとの件数は日をまたぐ会話を重ねて数える）。
     usage: a.usageAggregate === null ? checking : { state: t('settings.toc.usage', { n: a.usageAggregate.projects.reduce((n, p) => n + p.sessions, 0).toLocaleString('en-US') }), tone: 'default' },
-    // 殻の中では更新の状態、ブラウザではバージョンだけを言う。失敗と再起動待ちは注意の色にする（見出しの札の stop と warn）。
+    // 殻の中では更新の状態、ブラウザではバージョンだけを言う。失敗と再起動待ちは注意の色にする（見出しのバッジの stop と warn）。
     about: a.desktop
       ? { state: a.update.tocState, tone: a.update.badge?.tone === 'stop' || a.update.badge?.tone === 'warn' ? 'warn' : 'default' }
       : { state: t('settings.toc.version', { version: a.version }), tone: 'default' },
@@ -529,7 +529,7 @@ function presentToc(a: {
   // 「Hangar について」はブラウザでも出す。更新の段は殻の中だけで、ブラウザではバージョンとこの PC を出す。
   return SETTINGS_SECTIONS.filter((id) => id !== 'orchestrator' || a.orchestrator !== null).map((id) => {
     const title = t(`settings.section.${id}`);
-    // クラウド同期は上級者向けのベータ。小札は状態の段を潰さないよう、名前の横に添える（試作の 5 節の案 A）。
+    // クラウド同期は上級者向けのベータ。バッジは状態の段を潰さないよう、名前の横に添える（試作の 5 節の案 A）。
     const agent = AGENT_OF[id];
     const beta = id === 'cloud' || id === 'agentCodex' || id === 'agentOpencode';
     const name = beta ? `${title} ${t('settings.toc.beta')}` : title;
@@ -560,8 +560,8 @@ export function presentSettings(state: State, store: Store, now: number = Date.n
     : sync?.state === 'error' && sync.paused ? t('header.sync.pausedErrorShort')
     : syncStateWord(t, sync?.state ?? 'off');
   const limited = sync?.state === 'paused' && sync.limitedUntil !== null;
-  // 目次の行と節の見出しの札は、同じ短い語を使う（無料枠で停止は、戻る時刻を節の中に出す）。
-  // 古い形式の cloud.json で止まっている PC は、未参加と同じ「同期オフ」にせず、再構築が要ることを札と目次でも言う。
+  // 目次の行と節の見出しのバッジは、同じ短い語を使う（無料枠で停止は、戻る時刻を節の中に出す）。
+  // 古い形式の cloud.json で止まっている PC は、未参加と同じ「同期オフ」にせず、再構築が要ることをバッジと目次でも言う。
   const legacy = sync?.state === 'off' && sync.legacyConfig === true;
   const cloudWord = legacy ? t('settings.toc.cloudLegacy') : limited ? t('settings.toc.cloudLimited') : sync?.state === 'error' && sync.paused ? t('header.sync.pausedErrorShort') : syncStateWord(t, sync?.state ?? 'off');
   const cloudTone: 'ok' | 'off' | 'warn' | 'stop' = legacy ? 'warn' : limited ? 'stop' : sync?.state === 'error' ? 'warn' : sync === null || sync.state === 'off' ? 'off' : sync.state === 'paused' ? 'off' : 'ok';

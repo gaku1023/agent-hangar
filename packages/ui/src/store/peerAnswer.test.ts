@@ -63,7 +63,7 @@ describe('会話の更新で答えが届いたと分かる', () => {
   const opened = (s: Store): Store => ({ ...s, peerChat: { s1: { ...emptySlice('v'), phase: 'live', status: 'waiting', items: [ask('a1')] } } });
   const update = (s: Store, items: PeerChatItem[], status: 'busy' | 'waiting' = 'busy') => applyServerEvent(s, { type: 'peerChat.update', sessionId: 's1', link: 'online', replace: false, status, items, queued: [], cursor: 'c' });
 
-  it('札に答えが付いたら届いた印を付け、見え方は保つ（時間切れでも知らせない）', () => {
+  it('確認に答えが付いたら届いた印を付け、見え方は保つ（時間切れでも知らせない）', () => {
     const s = update(holdPeerAnswer(opened(withPeer()), 's1', 'a1', 'busy', 1000), [ask('a1', true)]);
     expect(peerAnswerHeld(s, 's1', 'a1')).toBe(true);
     expect(peerAnswerUnconfirmed(s, 's1', 'a1')).toBe(false);
@@ -75,7 +75,7 @@ describe('会話の更新で答えが届いたと分かる', () => {
     expect(peerAnswerHeld(s, 's1', 'a1')).toBe(false);
   });
 
-  it('札がまだ答えを待つ最後の項目なら、何も変えない', () => {
+  it('確認がまだ答えを待つ最後の項目なら、何も変えない', () => {
     const s = update(holdPeerAnswer(opened(withPeer()), 's1', 'a1', 'busy', 1000), [], 'waiting');
     expect(peerAnswerUnconfirmed(s, 's1', 'a1')).toBe(true);
   });
@@ -89,7 +89,7 @@ describe('releasePeerAnswer', () => {
     expect(peerAnswerHeld(s, 's1', 'a1')).toBe(false);
   });
 
-  it('別の札の解除や、もう捨てた見え方の解除は何もしない', () => {
+  it('別の確認の解除や、もう捨てた見え方の解除は何もしない', () => {
     const held = holdPeerAnswer(withPeer(), 's1', 'a1', 'busy', 1000);
     expect(releasePeerAnswer(held, 's1', 'a2')).toBe(held);
     const plain = withPeer();

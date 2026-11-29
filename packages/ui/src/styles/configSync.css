@@ -29,7 +29,7 @@
 .cfg-note { padding: calc(var(--u) * 1.5) calc(var(--u) * 2.5); font-size: var(--fs-xs); color: var(--ink-3); line-height: 1.45; border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .cfg-chev { transition: none; } }
 
-/* 群の中の 1 行（名前、値、右端に札と小さな字）。 */
+/* 群の中の 1 行（名前、値、右端にラベルと小さな字）。 */
 .cfg-it { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: calc(var(--u) * 3); min-height: 28px; padding: 0 calc(var(--u) * 2.5); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .cfg-it[data-dim] { color: var(--ink-3); }
 .cfg-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
@@ -39,7 +39,7 @@
 .cfg-gen .cfg-k { font-family: var(--font-mono); }
 .cfg-it .btn-sm { margin: calc(var(--u) * 0.5) 0; }
 
-/* 操作、種類、実行の印の小さな札。色だけに頼らず、語でも言う。 */
+/* 操作、種類、実行の印の小さなラベル。色だけに頼らず、語でも言う。 */
 .cfg-act { display: inline-flex; align-items: center; height: 18px; padding: 0 calc(var(--u) * 1.75); border-radius: 4px; font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .cfg-act[data-a='create'] { color: var(--st-done); background: var(--st-done-soft); }
 .cfg-act[data-a='overwrite'] { color: var(--st-active); background: var(--st-active-soft); }
@@ -78,7 +78,7 @@
 .cfg-cb[aria-checked='true']::after { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .cfg-cb:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* 競合の札（d1）。差分を最初から出し、採る側を押して選ぶ。 */
+/* 競合のカード（d1）。差分を最初から出し、採る側を押して選ぶ。 */
 .cfg-card { padding: calc(var(--u) * 2.5) calc(var(--u) * 3); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); }
 .cfg-card-t { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 2); font-size: 12px; font-weight: 600; }
 .cfg-card-d { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--ink-3); }

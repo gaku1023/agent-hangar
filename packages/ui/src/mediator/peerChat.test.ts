@@ -18,7 +18,7 @@ describe('mediator: ほかの PC の会話の操作は効果にして Runtime �
   });
 });
 
-describe('mediator: この PC の会話の札への答え', () => {
+describe('mediator: この PC の会話の確認への答え', () => {
   it('ask.answer と ask.settle は localAsk の効果になり、状態は変えない', () => {
     const a = step({ type: 'ask.answer', sessionId: 's1', askId: 'a1', keys: ['once'] });
     expect(a.effects).toEqual([{ kind: 'localAsk', command: { op: 'answer', sessionId: 's1', askId: 'a1', keys: ['once'] } }]);

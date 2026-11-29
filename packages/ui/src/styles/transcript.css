@@ -35,7 +35,7 @@
 .md h3, .md h4, .md h5, .md h6 { font-size: var(--fs); font-weight: 700; margin: calc(var(--u) * 3) 0 var(--u); }
 .md strong { font-weight: 700; }
 .md a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 2px; }
-/* 本文の hangar の会話へのリンクの札。状態の丸と題、違うときだけ薄い字でプロジェクト名と PC の名前。 */
+/* 本文の hangar の会話へのリンクのチップ。状態の丸と題、違うときだけ薄い字でプロジェクト名と PC の名前。 */
 .md a.sess-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); max-width: 100%; padding: 1px calc(var(--u) * 2.25); border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); text-decoration: none; vertical-align: middle; transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
 .md a.sess-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
 .md a.sess-chip > .dot { flex: none; }
@@ -77,7 +77,7 @@
 .clamp[data-clamped='true'] > .clamp-more { margin-top: -14px; }
 .clamp-more .btn { color: var(--ink); }
 
-/* ツールの行（T1）。28px の 1 行に、札、要約、結果の印、時刻を並べる。押すと下に中身を開く。 */
+/* ツールの行（T1）。28px の 1 行に、ラベル、要約、結果の印、時刻を並べる。押すと下に中身を開く。 */
 .tool { min-width: 0; }
 /* 続けて呼んだツールのまとめ（T1）。畳んだ 1 行は控えめな小さい字にし、押すと左の細い線の下に小さい等幅の行で開く。 */
 .tool-group { min-width: 0; }
@@ -113,8 +113,8 @@
 .tbody { margin: 2px 0 6px 28px; display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); }
 .sub { margin: 2px 0 4px 28px; }
 
-/* 札（K1）。色は手の種類で、live-explainer の色帯と同じ種類を同じ色にする（読む＝灰、書く＝藍、走らせる＝杏、コミット＝緑、失敗＝赤、その他＝薄い灰）。 */
-/* 札も狭い欄では縮めて省略する（mcp__hangar__set_turn_intent のような長い名前がある）。省略記号を効かせるため inline-block にする。 */
+/* ラベル（K1）。色は手の種類で、live-explainer の色帯と同じ種類を同じ色にする（読む＝灰、書く＝藍、走らせる＝杏、コミット＝緑、失敗＝赤、その他＝薄い灰）。 */
+/* ラベルも狭い欄では縮めて省略する（mcp__hangar__set_turn_intent のような長い名前がある）。省略記号を効かせるため inline-block にする。 */
 .trow .badge { flex: 0 1 auto; display: inline-block; min-width: 4ch; max-width: 22ch; height: 20px; white-space: nowrap; padding: 0 7px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; font: 600 var(--fs-xs)/20px var(--font-mono); letter-spacing: 0.01em; }
 .trow .badge[data-k='read'] { color: var(--ink-2); background: #e6e8f0; }
 .trow .badge[data-k='write'] { color: var(--accent); background: var(--accent-soft); }

@@ -102,7 +102,7 @@ describe('ChatScreen', () => {
     });
   });
 
-  it('許可の札の選択肢を押すと answer を送り、選択肢が畳まれて答えが残る', async () => {
+  it('許可の確認の選択肢を押すと answer を送り、選択肢が畳まれて答えが残る', async () => {
     const f = fake(state([as('a1', 'x'), permission()]));
     await show(f);
     await screen.findByText('npm test');
@@ -112,13 +112,13 @@ describe('ChatScreen', () => {
     expect(screen.getByText('はい')).toBeTruthy();
   });
 
-  it('答え済みの札は、答えた PC と選択肢だけを出す', async () => {
+  it('答え済みの確認は、答えた PC と選択肢だけを出す', async () => {
     await show(fake(state([permission({ answered: { by: { deviceId: 'd', deviceName: 'Mac' }, label: 'はい', at: 3 } })])));
     expect(await screen.findByText(/· Mac/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /いいえ/ })).toBeNull();
   });
 
-  it('input が偽なら入力欄も中断も出さず、札は答えられない', async () => {
+  it('input が偽なら入力欄も中断も出さず、確認は答えられない', async () => {
     await show(fake(state([permission()], { status: 'busy' })), target({ input: false }));
     await screen.findByText('npm test');
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -152,7 +152,7 @@ describe('ChatScreen', () => {
     expect(send).toBeEnabled();
   });
 
-  it('Codex の札は理由を命令の下に、説明を各選択肢の下に出し、文字のキーの印は出さず、中断は危険の色にする', async () => {
+  it('Codex の確認は理由を命令の下に、説明を各選択肢の下に出し、文字のキーの印は出さず、中断は危険の色にする', async () => {
     const f = fake(state([permission({
       tool: 'Bash',
       input: 'npm test -w packages/server',
@@ -175,7 +175,7 @@ describe('ChatScreen', () => {
     expect(f.ops.find((o) => o.t === 'answer')).toEqual({ t: 'answer', askId: 'k1', keys: ['once'] });
   });
 
-  it('数字のキーの札は今までどおり番号の印を出し、理由が命令と同じなら重ねて出さない', async () => {
+  it('数字のキーの確認は今までどおり番号の印を出し、理由が命令と同じなら重ねて出さない', async () => {
     await show(fake(state([permission({ title: 'npm test' })])));
     const yes = await screen.findByRole('button', { name: /はい/ });
     expect(yes.querySelector('.k')?.textContent).toBe('1');
@@ -225,7 +225,7 @@ describe('ChatScreen', () => {
   });
 
 
-  it('通知から開いたときは、問いの位置まで送る（札に data-open-ask）', async () => {
+  it('通知から開いたときは、問いの位置まで送る（確認に data-open-ask）', async () => {
     await show(fake(state([as('a1', 'x'), permission()])), target({ focusAsk: true }));
     await screen.findByText('npm test');
     expect(document.querySelector('[data-open-ask]')).toBeTruthy();

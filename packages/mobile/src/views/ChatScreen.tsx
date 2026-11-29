@@ -14,9 +14,9 @@ export type ChatTarget = {
   deviceName: string;
   projectName: string;
   title: string;
-  /** PC がスマホからの送信を受けるか（caps.chat.input）。偽なら入力欄と中断を出さず、札は答えられない。 */
+  /** PC がスマホからの送信を受けるか（caps.chat.input）。偽なら入力欄と中断を出さず、確認は答えられない。 */
   input: boolean;
-  /** 通知から開いた。着いたら問いの位置まで送り、札を軽く浮かせる（試作 3B）。 */
+  /** 通知から開いた。着いたら問いの位置まで送り、確認を軽く浮かせる（試作 3B）。 */
   focusAsk?: boolean;
   /** 受信箱の素に無い会話。1 度読めなければ頁を閉じて受信箱に印だけ付ける（onGone）。 */
   speculative?: boolean;
@@ -99,7 +99,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const [sending, setSending] = useState(false);
   const [locals, setLocals] = useState<Local[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  /** 答えを送って、結果を待っている札の askId と、自分が答えた札の選択肢の名前。 */
+  /** 答えを送って、結果を待っている確認の askId と、自分が答えた確認の選択肢の名前。 */
   const [answering, setAnswering] = useState<string[]>([]);
   const [answered, setAnswered] = useState<Record<string, string>>({});
   const [key] = useState(() => phoneKey);
@@ -444,7 +444,7 @@ function OptBody({ o }: { o: PeerChatAsk['options'][number] }): ReactNode {
   );
 }
 
-/** 許可と質問の札。選択肢のボタンは、答えると畳まれ、答えの 1 行が伸びて出る（collapseOut、growIn）。 */
+/** 許可・質問の確認。選択肢のボタンは、答えると畳まれ、答えの 1 行が伸びて出る（collapseOut、growIn）。 */
 function AskCard({ item, ask, cls, style, input, hostOnly, unanswerable, busy, myLabel, onAnswer }: AskProps): ReactNode {
   const [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState('');

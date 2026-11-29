@@ -36,7 +36,7 @@ const storeIn = (list: SessionDto[]): Store => ({ ...initialStore(), bootstrappe
 const row = (over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id: 'a', name: 'alpha work', oneLiner: 'one', projectName: null, live: 'waiting', aside: false, stateLabel: '', summaryState: null, model: '', effort: '', when: '3 min ago', whenAbs: '2026-09-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, cost: '', runId: null, transcript: 'expiring', state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, menu: { id: 'a', name: 'alpha work', status: over.state ?? null, resumeHere: null, stop: null, moveBlocked: null }, ...over });
 
 describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () => {
-  it('戻る日と提案の札：日付、超過の複数形、曜日、時刻', () => {
+  it('戻る日と提案のラベル：日付、超過の複数形、曜日、時刻', () => {
     expect(returnOnLabel(en, null, null)).toBe('No date');
     expect(returnOnLabel(en, '2026-10-05', 0, '13:30')).toBe('Today 13:30');
     expect(returnOnLabel(en, '2026-10-05', 0, '13:30', 0)).toBe('Now');
@@ -52,7 +52,7 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     expect(candidateLabel(en, { status: 'paused', returnOn: '2026-10-05' })).toBe('Paused · Mon 10/5?');
   });
 
-  it('ホームの札：入力待ち、確認待ち、実行中の一言（日本語が混ざらない）', () => {
+  it('ホームのカード：入力待ち、確認待ち、実行中の一言（日本語が混ざらない）', () => {
     const store = storeIn([
       session('w', { live: 'waiting' }),
       session('i', { live: 'idle', lastActivityAt: NOW - 3 * MIN }),
@@ -110,7 +110,7 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     noJapanese();
   });
 
-  it('入力待ちの札と、ほか N 件', () => {
+  it('入力待ちのカードと、ほか N 件', () => {
     const store = storeIn([session('w', { live: 'waiting', name: 'fix login' })]);
     const toasts = presentToasts({ ...initialState(), screen: { name: 'projects' }, waitingToasts: ['w'] } as never, store, NOW);
     expect(toasts.waiting[0]).toMatchObject({ name: 'fix login', waited: '5 min' });
@@ -132,7 +132,7 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     noJapanese();
   });
 
-  it('一覧の行：札、メニュー、提案のポップ', () => {
+  it('一覧の行：ステータス、メニュー、提案のポップ', () => {
     inEnglish(<SessionRows rows={[row({ state: 'paused', returnOn: '2026-10-09', overdueDays: null, returnTime: '09:30', setBy: 'conversation' }), row({ id: 'b', name: 'beta', live: null, transcript: 'gone', candidate: { status: 'paused', note: null, returnOn: '2026-10-09', returnTime: null, source: 'post_hoc', ago: '2 min ago' } })]} height={400} variant="recent" />);
     expect(screen.getByText('Deleting soon')).toBeInTheDocument();
     expect(document.querySelector('.row-live')).toHaveTextContent('Needs input');

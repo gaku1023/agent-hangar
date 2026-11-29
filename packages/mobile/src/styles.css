@@ -186,12 +186,12 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 .wait-text { margin: 6px 0 8px; font-size: 16px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .wait-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink-2); }
 .wait-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 本文の無い札は、上の行のすぐ下に下の行を置く。 */
+/* 本文の無い行は、上の行のすぐ下に下の行を置く。 */
 .wait-top + .wait-foot { margin-top: 8px; }
 .wait-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
-/* 待っているものの種別（許可待ち、質問）。下の行の小さな札。 */
+/* 待っているものの種別（許可待ち、質問）。下の行の小さなラベル。 */
 .wait-kind { flex: none; font-size: 11px; font-weight: 700; line-height: 1.5; border-radius: 99px; padding: 1px 8px; background: color-mix(in srgb, var(--waiting) 10%, #fff); color: var(--waiting); white-space: nowrap; }
-/* アカウントの札（色の丸と名前）。受信箱の行に付く。 */
+/* アカウントのチップ（色の丸と名前）。受信箱の行に付く。 */
 .acct-tag { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 7em; font-size: 11px; font-weight: 700; line-height: 1.5; border-radius: 99px; padding: 1px 8px 1px 6px; background: var(--accent-soft); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acct-tag i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--ink-3); }
 .wait-open { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-weight: 600; font-size: 12.5px; }
@@ -208,7 +208,7 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 /* opencode の行（試作 L1・U2）。エージェントの絵は題名の左の幅 20px の枠にそろえる。 */
 .agent-icon { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
 .agent-icon svg { display: block; }
-/* 押しても開けない札（opencode）。PC で答えてもらう旨を「開く ›」の場所に出す。 */
+/* 押しても開けない行（opencode）。PC で答えてもらう旨を「開く ›」の場所に出す。 */
 .wait-pc { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-weight: 600; font-size: 12.5px; }
 /* 実行中の opencode の行の使用量。右端を 2 段にし、下に小さく「13.6k · $0.00」、行の下端に 2px のコンテキストの帯。 */
 .thin.has-usage { position: relative; overflow: hidden; min-height: 50px; }
@@ -269,7 +269,7 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 .ns-actions { display: flex; gap: 8px; }
 .ns-actions > .ns-start { flex: 1; }
 
-/* プロジェクトの一覧（札を押したシートの中身）。 */
+/* プロジェクトの一覧（チップを押したシートの中身）。 */
 .ns-form:disabled .ns-form:disabled .pp-search { margin-top: 4px; }
 .pp-results { margin-top: 10px; }
 .pp-note { padding: 2px 4px; }
@@ -281,7 +281,7 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 .prow-pcs { flex: none; display: flex; gap: 4px; }
 .pcb { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--ink-3); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; }
 
-.ns-form:disabled /* エージェントの札（opencode の「ベータ」）と、題名の下に説明を置くモデルの札。 */
+.ns-form:disabled /* エージェントのチップ（opencode の「ベータ」）と、題名の下に説明を置くモデルのチップ。 */
 .choice > [aria-hidden] > .agent-icon { vertical-align: middle; }
 .beta { display: inline-block; margin-left: 6px; border-radius: 99px; padding: 0 7px; background: var(--st-paused-soft); color: var(--st-paused); font-size: 10.5px; font-weight: 700; line-height: 1.5; vertical-align: 1px; }
 .choice.stack { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 12px; text-align: left; }
@@ -304,7 +304,7 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 .bs-close { justify-self: end; border: 0; background: none; padding: 10px; min-height: 44px; color: var(--accent); font-size: 15px; font-weight: 600; cursor: pointer; }
 .bs-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 4px 16px 20px; }
 
-/* 起動のシート（D2）。送信、PC での受信、開始の 3 段と、始まった会話の札。 */
+/* 起動のシート（D2）。送信、PC での受信、開始の 3 段と、始まった会話のカード。 */
 .ls { display: flex; flex-direction: column; gap: 10px; }
 .stp { list-style: none; display: flex; margin: 4px 0 0; padding: 0; }
 .st { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-align: center; color: var(--ink-3); transition: color var(--dur) var(--ease-out); }
@@ -496,7 +496,7 @@ button.set-it:active { background: var(--surface-2); }
 .set-cancel-btn { background: none; color: var(--accent); font-weight: 600; }
 .set-danger-btn:disabled, .set-cancel-btn:disabled { opacity: 0.55; cursor: default; transform: none; }
 
-/* 会話の頁（入力待ちの札を押す、通知を押して開く）。設定の頁と同じ横の入りで、右から出る。
+/* 会話の頁（入力待ちの行を押す、通知を押して開く）。設定の頁と同じ横の入りで、右から出る。
    届いた項目は riseIn（PC の motionKit と同じ）で軽く浮かせる。 */
 @keyframes m-rise {
   from { opacity: 0; transform: translateY(var(--rise)); filter: blur(var(--blur-in)); }
@@ -557,7 +557,7 @@ button.set-it:active { background: var(--surface-2); }
 .input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--error); }
 .ns-start.danger { background: var(--error); }
 
-/* 起動の画面の札の列（試作 4A）。大きな入力欄の下に、PC の新規ダイアログと同じ順に並べる。押すと下からシートで選ぶ。 */
+/* 起動の画面のチップの列（試作 4A）。大きな入力欄の下に、PC の新規ダイアログと同じ順に並べる。押すと下からシートで選ぶ。 */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13.5px; color: var(--ink); white-space: nowrap; cursor: pointer; transition: box-shadow var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .chip:active { transform: scale(0.98); }

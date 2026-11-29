@@ -17,7 +17,7 @@ export type HandoffInput = {
   previousId: string;
   /** 前の統括が起こした・送った会話のうち、動いているもの。 */
   active: { id: string; title: string }[];
-  /** 預かり中の問い（許可の札と質問）。 */
+  /** 預かり中の問い（許可の確認と質問）。 */
   asks: { kind: string; id: string; title: string }[];
   /** 許可の方針（利用者の言葉）。無ければ null。 */
   policy: string | null;

@@ -139,7 +139,7 @@ function storeChanged(prev: State, store: Store): Step {
   // Store から消えたセッションのペインは外す。
   const pruned = prunePanes(orchSeen.state, store);
   // どちらも動かなかったら、整え（settled）を通さずそのまま返す。
-  // ストアは本文が伸びるたびに変わるので、そのたびに札を触ると、無関係な更新で札が動いてしまう。
+  // ストアは本文が伸びるたびに変わるので、そのたびにカードを触ると、無関係な更新でカードが動いてしまう。
   if (pruned === state && waiting.effects.length === 0 && live.effects.length === 0 && seen.effects.length === 0 && orchSeen.effects.length === 0) return { state, effects: [] };
   return settled(state, { state: pruned, effects: [...waiting.effects, ...live.effects, ...seen.effects, ...orchSeen.effects] }, store);
 }
@@ -163,7 +163,7 @@ function settled(prev: State, r: Step, store: Store): Step {
  */
 function fetchDirsOnOpen(prev: State, r: Step): Step {
   const k = r.state.overlay.kind;
-  // 予定の画面のフォームも、新しいセッションと同じプロジェクトの札を出すので、画面を開いたときに取る。
+  // 予定の画面のフォームも、新しいセッションと同じプロジェクトのチップを出すので、画面を開いたときに取る。
   const opened = ((k === 'newSession' || k === 'newProject') && prev.overlay.kind !== k) || (r.state.screen.name === 'schedules' && prev.screen.name !== 'schedules');
   // 新しいセッションのダイアログは、PC の選択のために、ほかの PC の様子も取る（読めなくても、この PC への起動は今までどおりできる）。
   return opened ? { ...r, effects: [...r.effects, { kind: 'api.workspaceDirs' }, ...(k === 'newSession' ? [{ kind: 'api.peers' as const }] : [])] } : r;

@@ -24,7 +24,7 @@ describe('pauseChoices', () => {
       { key: 'pick', label: '日付を選択…', returnOn: null },
     ]);
   });
-  it('札の言葉は言語で引き、日付は言語によらない', () => {
+  it('ラベルの言葉は言語で引き、日付は言語によらない', () => {
     const en = pauseChoices(THU, translator('en'));
     expect(en.map((c) => c.label)).toEqual(['No date', 'This evening', 'Tomorrow', 'Monday', 'Next week', 'Pick a date…']);
     expect(en.map((c) => c.returnOn)).toEqual(pauseChoices(THU, translator('ja')).map((c) => c.returnOn));

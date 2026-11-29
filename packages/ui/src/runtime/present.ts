@@ -3,7 +3,7 @@ import type { Screen, State } from '../mediator/types.ts';
 /**
  * 状態の変化を画面へ出す（RuntimeDeps.present）。
  * 画面が替わるときと、⌘K パレットが閉じて何も上に残らないときだけ、View Transitions で包んで描き替える。
- * 一覧の行か Home の実行中の札からセッションを開くと、その行がセッション画面の上段へ広がる（決めの動き）。
+ * 一覧の行か Home の実行中のカードからセッションを開くと、その行がセッション画面の上段へ広がる（決めの動き）。
  * 名前と状態の点は、行の中の場所から上段の場所へそれぞれ動く。
  * 戻ると、上段が元の行へ縮んで帰る。
  * 出る画面と入る画面の重ね合わせは base.css の ::view-transition の規則が、入る画面の動きは .screen の enter が受け持つ。
@@ -37,7 +37,7 @@ export const PALETTE_MORPH = 'palette-morph';
 type Pair = { name: string; from: HTMLElement | null; to: () => HTMLElement | null };
 /** 器と、その中の状態の点と名前。 */
 type Parts = { box: HTMLElement; dot: HTMLElement | null; name: HTMLElement | null };
-/** 行の種類。一覧の行と Home の実行中の札を分ける。 */
+/** 行の種類。一覧の行と Home の実行中のカードを分ける。 */
 type Kind = 'row' | 'card';
 
 // 画面の同一性は名前と id で見る。Home の検索語（q）はハッシュに載るが、画面は替わっていない。
@@ -63,9 +63,9 @@ export function createPresent(env: PresentEnv): Present {
   const shown = (el: HTMLElement | null | undefined) => (el && env.visible(el) ? el : null);
   // どの種類の行から開いたか。戻るときは同じ種類の行を好んで縮む。
   let origin: { id: string; kind: Kind } | null = null;
-  // 開いた行。押した要素、フォーカスのある札、フォーカスのある一覧のカーソルの行の順に探す。
+  // 開いた行。押した要素、フォーカスのあるカード、フォーカスのある一覧のカーソルの行の順に探す。
   // どれでもなければ（パレットやキーボードの近道から開いたとき）広げず、ふつうの画面遷移にする。
-  // 同じセッションが実行中の札と最近の行の両方にあっても、名前は 1 つにしか付けない。2 つあると遷移ごと捨てられる。
+  // 同じセッションが実行中のカードと最近の行の両方にあっても、名前は 1 つにしか付けない。2 つあると遷移ごと捨てられる。
   const opened = (id: string): HTMLElement | null => {
     const sel = rowOf(id);
     const hit = env.pressed()?.closest<HTMLElement>(sel) ?? env.focused()?.closest<HTMLElement>(sel);
@@ -73,7 +73,7 @@ export function createPresent(env: PresentEnv): Present {
     return shown(env.focused()?.closest('.rows-host')?.querySelector<HTMLElement>(`${sel}[data-cursor="true"]`));
   };
   // 縮んで帰る行。見えている行だけを候補にし、開いたときと同じ種類の行を好む。
-  // Home では実行中の札が DOM の先に来るので、最近の行から開いたのに札へ縮むことがある。
+  // Home では実行中のカードが DOM の先に来るので、最近の行から開いたのにカードへ縮むことがある。
   const returnTo = (id: string): HTMLElement | null => {
     const all = [...env.root.querySelectorAll<HTMLElement>(rowOf(id))].filter((el) => env.visible(el));
     const kind = origin?.id === id ? origin.kind : null;

@@ -59,7 +59,7 @@ export function bootOpencode(
   o: {
     bin?: () => string | null;
     version?: () => Promise<string | null>;
-    /** 範囲の外の版で serve を起こすたびに呼ぶ。server.ts が画面へ配る（右下の札の種、C7）。 */
+    /** 範囲の外の版で serve を起こすたびに呼ぶ。server.ts が画面へ配る（右下の通知カードの種、C7）。 */
     onVersionNotice?: (seed: OpencodeVersionNoticeSeed) => void;
     /** いまの画面の口（tmux、Windows は psmux）。serve を画面の中で起こすときと、残った serve の画面を閉じるときに使う。 */
     panes?: () => PaneOps | null;

@@ -65,7 +65,7 @@ pub fn after_failed_install(h: Handover, booting: bool, on_server_page: bool) ->
     }
 }
 
-/// 起動画面の札に出す版。前にインストールに失敗した版（`Found::failed`）は、自動では勧め直さない（#617）。
+/// 起動画面のカードに出す版。前にインストールに失敗した版（`Found::failed`）は、自動では勧め直さない（#617）。
 pub fn boot_offer(found: &Found) -> Option<&str> {
     match (&found.version, &found.failed) {
         (Some(v), None) => Some(v),
@@ -246,10 +246,10 @@ pub struct Status {
 }
 
 /// `update_check` の答え。新しい版が無ければ version は None。
-/// notes は目録（latest.json）の notes で、正式な版ならリリースノートの md が入る。頁が新しい版の札と設定の「更新」の節に出す。
+/// notes は目録（latest.json）の notes で、正式な版ならリリースノートの md が入る。頁が新しい版の通知カードと設定の「更新」の節に出す。
 /// 試しの版の空の notes と、取得の途中で途中の版だけを答えるときは None にする。
 /// failed は、見つけた版を前に入れようとして失敗していたら、その失敗の種類（`remembered_failure`）。
-/// 頁は自動の確認でこれを見たら、新しい版の札ではなく失敗の札を出し、同じ版を勧め直さない。
+/// 頁は自動の確認でこれを見たら、新しい版の通知カードではなく失敗のカードを出し、同じ版を勧め直さない。
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Found {
     pub version: Option<String>,
@@ -740,7 +740,7 @@ mod tests {
         assert_eq!(r(Handover::ServerStopped, false, false), window);
     }
 
-    // 起動画面の札に出すのは、前にインストールに失敗していない版だけである（#617 の見直し）。
+    // 起動画面のカードに出すのは、前にインストールに失敗していない版だけである（#617 の見直し）。
     #[test]
     fn the_boot_screen_is_offered_only_versions_without_a_remembered_failure() {
         let found = |version: Option<&str>, failed: Option<&str>| Found {

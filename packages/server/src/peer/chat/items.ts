@@ -98,7 +98,7 @@ export function buildScan(rows: Iterable<TailRow>): Scan {
   return { slots };
 }
 
-/** 結果の来ていない道具の呼び出しの手前までの項目と、その後ろで結果待ちの道具（札の拠り所を探すのに使う）。 */
+/** 結果の来ていない道具の呼び出しの手前までの項目と、その後ろで結果待ちの道具（確認の拠り所を探すのに使う）。 */
 export function settle(s: Scan): { items: PeerChatItem[]; waiting: Slot[] } {
   const items: PeerChatItem[] = [];
   let i = 0;
@@ -111,7 +111,7 @@ export function settle(s: Scan): { items: PeerChatItem[]; waiting: Slot[] } {
   return { items, waiting };
 }
 
-/** 縮めるときの max の下限（バイト）。札が大きくて余りが少ないときも、max が負や 0 にならないようにする。 */
+/** 縮めるときの max の下限（バイト）。確認が大きくて余りが少ないときも、max が負や 0 にならないようにする。 */
 const SHRINK_MIN_MAX_BYTES = 1024;
 
 /** 項目の JSON が max バイトに収まるまで本文を縮める。max は SHRINK_MIN_MAX_BYTES より小さくしない。 */

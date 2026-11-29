@@ -12,8 +12,8 @@ const storeOf = (update: UpdateState, over: Partial<Store> = {}): Store => ({ ..
 const run = (id: string, sessionId: string, endedAt: number | null = null) => ({ id, sessionId, endedAt }) as unknown as RunDto;
 const en = { language: 'en' } as unknown as SettingsDto;
 
-describe('presentUpdateCard：右下の札', () => {
-  it('新しいバージョンが無いとき、殻が updater を持たないときは札を出さない', () => {
+describe('presentUpdateCard：右下の通知カード', () => {
+  it('新しいバージョンが無いとき、殻が updater を持たないときは通知カードを出さない', () => {
     expect(presentUpdateCard(storeOf(up({ kind: 'latest' })))).toBeNull();
     expect(presentUpdateCard(storeOf({ ...up({ kind: 'available', version: '1.5.0' }), supported: false }))).toBeNull();
   });
@@ -27,7 +27,7 @@ describe('presentUpdateCard：右下の札', () => {
     ]);
   });
 
-  it('取得中は同じ札の中で進みを出し、操作は置かない', () => {
+  it('取得中は同じ通知カードの中で進みを出し、操作は置かない', () => {
     const c = presentUpdateCard(storeOf(up({ kind: 'downloading', version: '1.5.0', done: 62, total: 100 })))!;
     expect(c).toMatchObject({ kind: 'downloading', head: 'ダウンロード中', title: 'Hangar 1.5.0', progress: { percent: 62, label: '62%' }, actions: [] });
     // 大きさが分からないときは、割合を出さずに取得中とだけ言う。
@@ -74,7 +74,7 @@ describe('presentUpdateCard：右下の札', () => {
     expect(e.actions[0]).toMatchObject({ label: 'Open release page', href: 'https://github.com/gaku1023/agent-hangar/releases/tag/v1.5.0' });
   });
 
-  it('閉じた版の札は出さない', () => {
+  it('閉じた版の通知カードは出さない', () => {
     expect(presentUpdateCard(storeOf(up({ kind: 'available', version: '1.5.0' }, { dismissed: '1.5.0' })))).toBeNull();
   });
 
@@ -85,17 +85,17 @@ describe('presentUpdateCard：右下の札', () => {
 });
 
 describe('presentUpdateSection：設定の「Hangar について」の更新の段', () => {
-  it('最新なら、版と最終確認の時刻、最新の札を出す', () => {
+  it('最新なら、版と最終確認の時刻、最新の通知カードを出す', () => {
     const p = presentUpdateSection(storeOf(up({ kind: 'latest' }, { checkedAt: NOW - 5 * MIN })), NOW);
     expect(p).toMatchObject({ supported: true, badge: { text: '最新', tone: 'ok' }, version: { title: 'バージョン 1.4.2', sub: '最終確認：5 分前', checkLabel: '更新を確認', checkDisabled: false }, pending: null });
     expect(p.notify).toEqual({ on: true, info: '自動ではインストールしません。' });
     expect(p.tocState).toBe('最新');
   });
 
-  it('確認中はボタンを押せず、通知オフなら札は通知オフにする', () => {
+  it('確認中はボタンを押せず、通知オフなら通知カードは通知オフにする', () => {
     const p = presentUpdateSection(storeOf(up({ kind: 'checking' }, { notify: false })), NOW);
     expect(p).toMatchObject({ badge: { text: '通知オフ', tone: 'off' }, version: { sub: '確認中…', checkLabel: '確認中…', checkDisabled: true } });
-    // 切っているかはスイッチと見出しの札（通知オフ）で読めるので、言い直しの文は持たない。
+    // 切っているかはスイッチと見出しの通知カード（通知オフ）で読めるので、言い直しの文は持たない。
     expect(p.notify).toEqual({ on: false, info: '自動ではインストールしません。' });
   });
 
@@ -124,7 +124,7 @@ describe('presentUpdateSection：設定の「Hangar について」の更新の�
     expect(p.pending).toMatchObject({ progress: { percent: 25 }, actions: [] });
   });
 
-  it('準備ができたら再起動待ちの札と、再起動して更新を出す', () => {
+  it('準備ができたら再起動待ちの通知カードと、再起動して更新を出す', () => {
     const p = presentUpdateSection(storeOf(up({ kind: 'ready', version: '1.5.0' })), NOW);
     expect(p.badge).toEqual({ text: '再起動待ち', tone: 'warn' });
     expect(p.pending?.actions).toEqual([{ label: '再起動して更新', action: { type: 'update.install' }, primary: true }]);
@@ -138,7 +138,7 @@ describe('presentUpdateSection：設定の「Hangar について」の更新の�
     ]);
   });
 
-  it('取得の失敗は失敗の札にし、もう一度試すを出す', () => {
+  it('取得の失敗は失敗の通知カードにし、もう一度試すを出す', () => {
     const p = presentUpdateSection(storeOf(up({ kind: 'failed', step: 'download', version: '1.5.0', reason: 'other' })), NOW);
     expect(p.badge).toEqual({ text: '失敗', tone: 'stop' });
     expect(p.pending?.actions).toEqual([{ label: 'もう一度試す', action: { type: 'update.download' }, primary: true }]);
@@ -160,7 +160,7 @@ describe('リリースノート', () => {
   ];
   const withNotes = (phase: UpdatePhase, over: Partial<UpdateState> = {}) => up(phase, { notes: bundled, seenNotes: '1.4.2', ...over });
 
-  it('新しいバージョンの札に、目録のノートの注意と要点を 3 つまで載せ、ノートを読むで設定の「Hangar について」の節へ移す', () => {
+  it('新しいバージョンの通知カードに、目録のノートの注意と要点を 3 つまで載せ、ノートを読むで設定の「Hangar について」の節へ移す', () => {
     const c = presentUpdateCard(storeOf(withNotes({ kind: 'available', version: '1.5.0' }, { foundNotes: { version: '1.5.0', text: NOTE_150 } })))!;
     expect(c.before).toBe('すべての PC を 1.5.0 に上げてください。');
     expect(c.points).toEqual(['一つ目', '二つ目', '三つ目']);
@@ -182,7 +182,7 @@ describe('リリースノート', () => {
     ]);
   });
 
-  it('いまの版を見ていれば、更新後の札は出さない', () => {
+  it('いまの版を見ていれば、更新後の通知カードは出さない', () => {
     expect(presentWhatsNew(storeOf(withNotes({ kind: 'latest' })))).toBeNull();
   });
 
@@ -217,7 +217,7 @@ describe('リリースノート', () => {
     ]);
   });
 
-  it('更新後の札で読みに来たら、その札で見せた版を開いておく', () => {
+  it('更新後の通知カードで読みに来たら、その通知カードで見せた版を開いておく', () => {
     const p = presentUpdateSection(storeOf(withNotes({ kind: 'latest' }, { notesOpen: ['1.4.2', '1.4.1'] })), NOW);
     expect(p.notes.filter((n) => n.open).map((n) => n.version)).toEqual(['1.4.2', '1.4.1']);
   });

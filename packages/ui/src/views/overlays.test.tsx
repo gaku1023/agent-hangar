@@ -317,7 +317,7 @@ describe('ResolveProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'あとで' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'overlay.close' });
   });
-  it('他の PC から届いただけのものは、見出しと前のパスの札でそれを言う。パスが分からなければ「（パスなし）」', () => {
+  it('他の PC から届いただけのものは、見出しと前のパスのラベルでそれを言う。パスが分からなければ「（パスなし）」', () => {
     const { unmount } = render(<ActionRoot onAction={vi.fn()}><ResolveProjectDialog projectId="p1" name="alpha" elsewhere deviceName="Mac mini" previousPath="/o/alpha" candidates={[]} onQueryCandidates={() => {}} /></ActionRoot>);
     expect(screen.getByRole('dialog', { name: 'alpha はこの PC にパスがありません' })).toBeInTheDocument();
     expect(screen.getByText('Mac mini でのパス')).toBeInTheDocument();

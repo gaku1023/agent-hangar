@@ -64,7 +64,7 @@ describe('transcriptTail: 対応づけ', () => {
     expect(t.text.endsWith('…')).toBe(true);
   });
 
-  it('札の選択肢の description は 512 バイトで切り、無い選択肢には欄を付けない。askId は説明で変わらない', () => {
+  it('確認の選択肢の description は 512 バイトで切り、無い選択肢には欄を付けない。askId は説明で変わらない', () => {
     const q = (description: string | undefined): PeerPendingAsk => ({ kind: 'question', tool: 'AskUserQuestion', question: 'Which?', options: [{ key: '1', label: 'A', ...(description !== undefined ? { description } : {}) }, { key: '2', label: 'B' }], multi: false, allowText: true });
     const base = [user('go')];
     const a = transcriptTail('s', null, 200, deps(body(base), q('い'.repeat(400)))).items.at(-1)!.ask!;
@@ -232,7 +232,7 @@ describe('transcriptTail: 書きかけの行と道具の途中', () => {
   });
 });
 
-describe('transcriptTail: 許可と質問の札', () => {
+describe('transcriptTail: 許可と質問の確認', () => {
   const base = [user('go'), asst(use('toolu_A', 'Bash', { command: 'rm -rf build' }))];
 
   it('出ている許可を最後の項目として足し、ask に選択肢と multi と allowText を持たせる', () => {
@@ -276,19 +276,19 @@ describe('transcriptTail: 許可と質問の札', () => {
     expect(id(deps(body([...base, queued]), permissionAsk()))).toBe(before);
   });
 
-  it('札を受け取った後の after では札を繰り返さず、許可が消えれば続きの項目が出る', () => {
+  it('確認を受け取った後の after では確認を繰り返さず、許可が消えれば続きの項目が出る', () => {
     const d1 = deps(body(base), permissionAsk());
     const r1 = transcriptTail('s', null, 200, d1);
     const again = transcriptTail('s', r1.cursor, 200, d1);
     expect(again.items).toEqual([]);
     expect(again.cursor).toBe(r1.cursor);
-    // 許可して道具が終わり、許可の札が無くなった後
+    // 許可して道具が終わり、許可の確認が無くなった後
     const lines2 = [...base, result('toolu_A', 'ok'), asst(text('finished'))];
     const r2 = transcriptTail('s', r1.cursor, 200, deps(body(lines2), null));
     expect(r2.items.map((i) => [i.kind, i.text])).toEqual([['tool', 'Bash rm -rf build'], ['assistant', 'finished']]);
   });
 
-  it('transcript がまだ空でも札は出て、その uuid を after にすると繰り返さず、続きは先頭から出る', () => {
+  it('transcript がまだ空でも確認は出て、その uuid を after にすると繰り返さず、続きは先頭から出る', () => {
     const d = deps(Buffer.alloc(0), permissionAsk());
     const r1 = transcriptTail('s', null, 200, d);
     expect(r1.items).toHaveLength(1);
@@ -312,12 +312,12 @@ describe('transcriptTail: 許可と質問の札', () => {
     expect(got[0]!.key).toBe('1');
   });
 
-  it('札の項目には uuid が付き、transcript の項目と重ならない', () => {
+  it('確認の項目には uuid が付き、transcript の項目と重ならない', () => {
     const r = transcriptTail('s', null, 200, deps(body(base), permissionAsk()));
     expect(new Set(r.items.map((i) => i.uuid)).size).toBe(r.items.length);
   });
 
-  it('currentPendingAsk は tail が出す札と同じ askId を返す', () => {
+  it('currentPendingAsk は tail が出す確認と同じ askId を返す', () => {
     const d = deps(body(base), permissionAsk());
     const viaTail = transcriptTail('s', null, 200, d).items.at(-1)!.ask!;
     expect(currentPendingAsk('s', d)).toEqual(viaTail);
@@ -346,7 +346,7 @@ describe('transcriptTail: 大きさ', () => {
     expect(Buffer.byteLength(JSON.stringify(r.items))).toBeLessThanOrEqual(PEER_CHAT_TAIL_BYTE_BUDGET);
   });
 
-  it('許可の札は、予算で落とされる側に入らない', () => {
+  it('許可の確認は、予算で落とされる側に入らない', () => {
     const big = 'x'.repeat(8000);
     const many = Array.from({ length: 20 }, (_, i) => user(`${i}${big}`));
     const r = transcriptTail('s', null, 200, deps(body(many), permissionAsk()));
@@ -481,8 +481,8 @@ describe('transcriptTail: 読み直しの省き', () => {
   });
 });
 
-describe('transcriptTail: 札の大きさと重複した行', () => {
-  it('選択肢の数と label の長さを抑え、札を足しても予算に収まる', () => {
+describe('transcriptTail: 確認の大きさと重複した行', () => {
+  it('選択肢の数と label の長さを抑え、確認を足しても予算に収まる', () => {
     const options = Array.from({ length: 200 }, (_, i) => ({ key: String(i), label: 'L'.repeat(5000) }));
     const big = 'y'.repeat(500_000);
     const r = transcriptTail('s', null, 200, deps(body([user(big)]), permissionAsk({ options, input: 'z'.repeat(100_000) })));

@@ -111,7 +111,7 @@ a.sch-run-name:hover { text-decoration: underline; }
 @keyframes sch-glow { from { background: var(--st-paused-soft); } }
 .sch-ask { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--u) * 1.5); }
 .sch-hook-card .sch-ev-error { padding: 0; }
-/* GitHub の repo の札（D3）。 */
+/* GitHub の repo のラベル（D3）。 */
 .sch-hook { display: flex; align-items: center; flex-wrap: wrap; gap: calc(var(--u) * 2); }
 .sch-hook-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 calc(var(--u) * 2); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--ink-2); }
 .sch-hook-chip[data-state='registered'] { background: var(--st-done-soft); color: var(--st-done); }
@@ -120,7 +120,7 @@ a.sch-run-name:hover { text-decoration: underline; }
 .sch-hook-note { font-size: var(--fs-sm); color: var(--error); }
 /**
  * 最初の結び付けの手順（D4）。
- * 設定、webhook、待機の順に進み、済んだら札が出る。
+ * 設定、webhook、待機の順に進み、済んだらラベルが出る。
  */
 .sch-steps-row { display: flex; align-items: center; flex-wrap: wrap; gap: calc(var(--u) * 3); }
 .sch-steps { display: flex; align-items: center; gap: calc(var(--u) * 3.5); list-style: none; margin: 0; padding: 0; }
@@ -139,7 +139,7 @@ a.sch-run-name:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .sch-url[data-fresh='true'], .sch-step[data-state='active'] .sch-step-mark::after { animation: none; } }
 
 /**
- * 閉じている間に溜まったイベントの札（右下の知らせ、#563 の C4 と C6）。
+ * 閉じている間に溜まったイベントの通知カード（右下の知らせ、#563 の C4 と C6）。
  * info と同じ青の見出しで、見出し全体が開閉の押す所になる。
  * 畳んだ形は 2 つのボタンだけ。
  * 広げると、結び付けごとの群が並ぶ。

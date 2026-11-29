@@ -38,7 +38,7 @@ export const PANE_RATIO_MIN = 0.1;
 export const PANE_RATIO_MAX = 0.9;
 export const clampRatio = (r: number): number => Math.min(PANE_RATIO_MAX, Math.max(PANE_RATIO_MIN, r));
 
-/** 葉を左から右、上から下の並び（木の順）で返す。サイドバーの番号の札もこの順で数える。 */
+/** 葉を左から右、上から下の並び（木の順）で返す。サイドバーの番号のバッジもこの順で数える。 */
 export function paneLeaves(root: PaneNode | null): PaneLeaf[] {
   if (!root) return [];
   return root.kind === 'pane' ? [root] : [...paneLeaves(root.a), ...paneLeaves(root.b)];

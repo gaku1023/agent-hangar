@@ -295,7 +295,7 @@ export function writeBatch(db: Db, b: IndexBatch, opts: WriteOptions): WriteResu
  * 費用は記録の和なので、続きの束では前の値に足し、作り直しでは置き換える。文脈の量とモデルは最後の値にする。
  * 文脈の大きさ（context_size）は本文に無いので、モデル（束のものか、前に書いたもの）の上限を contextSizeOf で引いて書く。
  * 引けなければ書かず、前の値を残す。
- * モデルの切り替えだけの束（opencode の model-switched）でも書く。返答を待たずに札のモデルと文脈の大きさを切り替えるためである。
+ * モデルの切り替えだけの束（opencode の model-switched）でも書く。返答を待たずにカードのモデルと文脈の大きさを切り替えるためである。
  */
 function writeLiveStats(db: Db, providerSessionId: string, acc: Acc, reset: boolean, contextSizeOf?: (model: string) => number | null): void {
   const prev = stmt(db, 'select cost_usd, model from session_live_stats where provider_session_id = ?').get(providerSessionId) as { cost_usd: number | null; model: string | null } | undefined;

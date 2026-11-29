@@ -16,7 +16,7 @@ import { CodexRpcError, type CodexRpc, type CodexThreadStatus } from './appServe
  * - `turn/started`・`turn/completed` と、承認の要求（サーバからの要求）、`serverRequest/resolved` は、スレッドを購読した接続にだけ届く。
  *   thread/start した接続は購読済み。TUI が作ったスレッドは、最初の active で `thread/resume {excludeTurns:true}` を送って購読する。
  *   入力の前は "no rollout found" で断られるので、短い間隔で再試行する。最初のターンの冒頭は取りこぼす。
- * - hangar の接続は、ふだんは承認の要求に答えない（答えは TUI で行う。peer chat の札だけ answer.ts が答える）。要求が TUI で解かれたら（`serverRequest/resolved`、待ちの旗が消える、ターンの終わり、休み）、写しからも消す。
+ * - hangar の接続は、ふだんは承認の要求に答えない（答えは TUI で行う。peer chat の確認だけ answer.ts が答える）。要求が TUI で解かれたら（`serverRequest/resolved`、待ちの旗が消える、ターンの終わり、休み）、写しからも消す。
  * - 接続が閉じた（TUI を閉じて app-server を止めた、app-server が落ちた）ら、行ごと外す。「実行中」は残さない。app-server の pid が消えたときも同じ。
  */
 
@@ -62,7 +62,7 @@ type Conn = {
   statusAt: number;
   /** 待っている要求。key は要求の ID。 */
   pending: Map<string, CodexPending>;
-  /** item/started で見えたファイルの変更の項目 ID と、変更するパス（許可の札に出す）。 */
+  /** item/started で見えたファイルの変更の項目 ID と、変更するパス（許可の確認に出す）。 */
   fileChanges: Map<string, string[]>;
   subscribed: boolean;
   subscribing: boolean;

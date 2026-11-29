@@ -14,9 +14,9 @@ import { presentTool } from './tools.ts';
  */
 
 /**
- * 一覧の行、引き出しの行、現在の札、冒頭の 1 枚に置く小さい札。
+ * 一覧の行、引き出しの行、現在のカード、冒頭の 1 枚に置く小さいラベル。
  * kind の ok は作業ツリーを読めたもの、remote は他の PC のセッション（本文の gitBranch だけ）、gone は消えた worktree。
- * worktree が真なら、枝の印ではなく分かれ道の印と「worktree」の小札を出し、name は worktree の名前、title にブランチを持つ。
+ * worktree が真なら、枝の印ではなく分かれ道の印と「worktree」の小さなラベルを出し、name は worktree の名前、title にブランチを持つ。
  * value は「・」の後ろの語（未コミット N、件数なし、他の PC、削除済み。変更が無ければ空）で、count は件数（回すため）。dirty は琥珀にするか。
  * shared は自分を含めた本数で、2 本以上の実行中の行にだけ持つ。
  */
@@ -30,7 +30,7 @@ const tsep = (n: number) => n.toLocaleString('en-US');
 /** 未コミットの件数の語。cap を超えたものは「1,000+」。 */
 function countValue(t: Translate, tr: GitTreeDto): { value: string; count: number | null; dirty: boolean } {
   if (tr.slow || tr.dirty === null) return { value: t('gitUi.chip.noCount'), count: null, dirty: false };
-  // 変更が無ければ値を出さず、ブランチだけの札にする（「変更なし」と言い直さない）。
+  // 変更が無ければ値を出さず、ブランチだけのラベルにする（「変更なし」と言い直さない）。
   if (tr.dirty === 0) return { value: '', count: 0, dirty: false };
   if (tr.capped) return { value: t('gitUi.chip.uncommittedCapped', { n: tsep(tr.dirty) }), count: tr.dirty, dirty: true };
   return { value: t('gitUi.chip.uncommitted', { n: tsep(tr.dirty) }), count: tr.dirty, dirty: true };
@@ -47,12 +47,12 @@ function runningOn(git: GitDto, root: string, sessions: Record<string, SessionDt
 }
 
 /**
- * セッションの git の札。まだ届いていないもの、git でないものは null（札を出さない）。
+ * セッションの git のラベル。まだ届いていないもの、git でないものは null（ラベルを出さない）。
  * ブランチの名前は本文の gitBranch（セッションがどのブランチで作業したか）を先に使い、無ければ作業ツリーの今のブランチ、それも無ければコミットの短い名前。
  */
 export function presentGitChip(t: Translate, git: GitDto, sessionId: string, sessions: Record<string, SessionDto>): GitChipProps | null {
   const g = git.sessions[sessionId];
-  // 持ち主の違いで git が断ったものも札は出さない（訳と許し方は (i) で言う）。
+  // 持ち主の違いで git が断ったものもラベルは出さない（訳と許し方は (i) で言う）。
   if (!g || g.state === 'nogit' || g.state === 'unsafe') return null;
   const chip = (p: Omit<GitChipProps, 'label' | 'shared' | 'sharedTitle'> & { shared?: number | null }): GitChipProps => {
     const shared = p.shared ?? null;
@@ -123,7 +123,7 @@ export function gitUnsafeFix(git: GitDto, sessionId: string, platform: string = 
 /** 差分の一覧の 1 行。mark は状態の印（未追跡は A、コミット済みは ✓）、counts は「+20 −2」かバイナリかコミット済み。 */
 export type GitFileRow = { path: string; rel: string; status: GitFileStatus; mark: string; statusLabel: string; counts: string };
 /**
- * 「変更したファイル」の一覧（現在の札のポップオーバー、差分のダイアログ）。
+ * 「変更したファイル」の一覧（現在のカードのポップオーバー、差分のダイアログ）。
  * note は一覧の下の 1 行（git でないときの N1、他の PC、時間切れ）。othersLabel は「ほかに作業ツリーで変わったファイル N 件」で、無ければ null。
  * uncommitted は、このセッションが変えたうちの未コミットの件数。
  */
@@ -202,7 +202,7 @@ export function presentDiffBody(t: Translate, o: { source: 'git' | 'session'; fi
 }
 
 /**
- * プロジェクト画面の git。root はパスの行の札、rows は右パネルの「ブランチと worktree」の行（元の作業ツリーが先頭）。
+ * プロジェクト画面の git。root はパスの行のラベル、rows は右パネルの「ブランチと worktree」の行（元の作業ツリーが先頭）。
  * 行の sessions は、その作業ツリーで実行中（入力待ちを先）のセッションの数の語で、無ければ「セッションなし」。
  * state の noPath はこの PC にパスが無い、missing はフォルダが無い、unsafe は持ち主の違いで git が断ったもので、どれも行を持たない。
  * fix は unsafe のときの許すコマンドで、ほかは null。

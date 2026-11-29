@@ -7,7 +7,7 @@
 #   PATH は Finder から起きたときと同じ /usr/bin:/bin:/usr/sbin:/sbin にし、殻がサーバへ渡すときに置き場を足すこと（server.rs の augmented_path）を確かめる。
 #   settings.json の nodePath に --node の Node（CI では setup-node の Node 22）を書く。省けば PATH の先頭の node を使う。
 #   ランナーには Homebrew の Node もあるので、殻が nodePath のものを選んだことまで確かめる。
-# 殻には HANGAR_BOOT_PROBE で書き出しの先を渡す。起動画面が札や読み込みの合図を描くと、殻がそこへ書く（bootprobe.rs）。
+# 殻には HANGAR_BOOT_PROBE で書き出しの先を渡す。起動画面がカードや読み込みの合図を描くと、殻がそこへ書く（bootprobe.rs）。
 # 判定は boot-normal-check.ts が行う（/health の ok と ready、使った Node、サーバの環境、UI の配信、画面の移り、殻を止めたときのサーバの降り方）。
 # 画面を撮れれば app-screen.png を、殻の記録（desktop.log）と一緒に成果物の置き場に残す。撮れなくても落とさない。
 set -u

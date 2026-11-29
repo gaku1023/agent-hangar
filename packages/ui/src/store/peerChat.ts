@@ -19,19 +19,19 @@ export type PeerChatSlice = {
   device: PeerChatTargetDto | null;
   link: PeerChatLink;
   status: PeerChatStatus | null;
-  /** 元の PC が送ってきた現在の札の材料。送ってこない（古い相手、止まった会話）ときは null で、画面は右の欄を出さない。 */
+  /** 元の PC が送ってきた現在のカードの材料。送ってこない（古い相手、止まった会話）ときは null で、画面は右の欄を出さない。 */
   card: PeerChatCard | null;
   items: PeerChatItem[];
   queued: PeerChatQueued[];
   cursor: string | null;
   sending: boolean;
-  /** 答えを送って、結果を待っている札の askId。断られたら外す（札がまた押せるように）。 */
+  /** 答えを送って、結果を待っている確認の askId。断られたら外す（確認がまた押せるように）。 */
   answering: string[];
-  /** 答えを送った札の、選んだ答えの文（askId から）。相手の返事を待たずに、札を答えた形で見せるために持つ。 */
+  /** 答えを送った確認の、選んだ答えの文（askId から）。相手の返事を待たずに、確認を答えた形で見せるために持つ。 */
   picked: Record<string, string>;
   /** 「中断して渡す」を送った預かりの queueId。断られたら外す。渡し終えた預かりは一覧から消えるので、残っても表示には出ない。 */
   rushing: string[];
-  /** 元の PC が他の PC からの操作を受け付けない設定だと分かった。入力欄と札を閉じる（会話は読める）。 */
+  /** 元の PC が他の PC からの操作を受け付けない設定だと分かった。入力欄と確認を閉じる（会話は読める）。 */
   locked: boolean;
   restore: { n: number; text: string; images: string[] } | null;
   notice: { n: number; reason: PeerChatReason | 'gone' | 'cancel-late' | 'rush-ask-open' | 'answer-timeout' } | null;
@@ -71,8 +71,8 @@ export function emptySlice(viewer: string): PeerChatSlice {
 }
 
 /**
- * 項目を重ね書きする。同じ uuid は置き換え、札は askId が同じものも置き換え、新しいものは末尾に足す。
- * 初めて見る札は、札が呼んだ位置（直前の項目の直後）に入れる（答えの記録が、続きの返答のあとに届くことがある）。
+ * 項目を重ね書きする。同じ uuid は置き換え、確認は askId が同じものも置き換え、新しいものは末尾に足す。
+ * 初めて見る確認は、確認が呼んだ位置（直前の項目の直後）に入れる（答えの記録が、続きの返答のあとに届くことがある）。
  */
 export function upsertItems(items: PeerChatItem[], incoming: PeerChatItem[]): PeerChatItem[] {
   const out = [...items];
@@ -108,7 +108,7 @@ export function applyUpdate(s: PeerChatSlice, u: PeerChatUpdate): PeerChatSlice 
   if (u.reason) return { ...s, phase: 'fallback', fallback: u.reason, link: u.link };
   let { older, olderMore } = s;
   let incoming = u.items;
-  // 読み足した古い分にある項目（札の答えなど）は、その場で置き換え、末尾の窓へは足さない。
+  // 読み足した古い分にある項目（確認の答えなど）は、その場で置き換え、末尾の窓へは足さない。
   if (!u.replace && older.length > 0) {
     const inTail = new Set(s.items.map((i) => i.uuid));
     const inOlder = new Set(older.map((i) => i.uuid));

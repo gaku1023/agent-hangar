@@ -59,7 +59,7 @@ export function bootstrapRoutes(api: Hono, deps: BootstrapRouteDeps): void {
       ...(deps.configBundle ? { configSync: deps.configBundle.dto() } : {}),
       // ほかの PC から来た文の預かり。画面を開き直しても、渡すまでは帯と印を出し続けるために運ぶ。
       ...(deps.peerQueued ? { peerQueued: deps.peerQueued() } : {}),
-      // この PC の会話の、いま出ている札。画面を開き直しても、答えるまでは札を出し続けるために運ぶ。
+      // この PC の会話の、いま出ている確認。画面を開き直しても、答えるまでは確認を出し続けるために運ぶ。
       ...(deps.peerAsks ? { peerAsks: deps.peerAsks() } : {}),
       // 開いている SSH のシェルタブと上書きの Host 名。どちらも手元だけの表で、同期しない。
       ...(deps.remoteShell ? { remoteTabs: deps.remoteShell.tabs(), remoteHosts: deps.remoteShell.hosts() } : {}),

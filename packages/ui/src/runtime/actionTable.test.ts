@@ -413,7 +413,7 @@ describe('opencode のプロバイダー（設定）', () => {
   });
 });
 
-describe('閉じている間に溜まったイベントの札', () => {
+describe('閉じている間に溜まったイベントの通知カード', () => {
   const held = [{ bindingId: 'b1', facts: [{ source: 'github' as const, event: 'ci_done', repo: 'o/r', number: 3, receivedAt: 1 }] }];
   const SYNC = { state: 'ok', revoked: false, workerCompat: 12 } as never;
   const ready = (): Store => ({ ...initialStore(), sync: SYNC });
@@ -444,7 +444,7 @@ describe('閉じている間に溜まったイベントの札', () => {
     expect(r.store.heldEvents).toEqual([]);
     await expect(runRow({ type: 'heldEvents.run', choices }, fakeApi({ runHeldEvents: vi.fn(async () => { throw new Error('busy'); }) }), ready())).rejects.toThrow('busy');
   });
-  it('選びを送ったあとの読み直しだけが失敗しても、送った分は済んでいるので札は下げる', async () => {
+  it('選びを送ったあとの読み直しだけが失敗しても、送った分は済んでいるので通知カードは下げる', async () => {
     const r = await runRow({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'skip' }] }, fakeApi({ runHeldEvents: vi.fn(async () => ({ ok: true })), heldEvents: vi.fn(async () => { throw new Error('down'); }) }), { ...ready(), heldEvents: held });
     expect(r.store.heldEvents).toEqual([]);
   });
@@ -506,7 +506,7 @@ describe('予定の画面のイベント', () => {
     const removed = await runRow({ type: 'events.remove', id: 'b1' }, apiWith(down));
     expect(removed.store.eventTrigger.error).toBeNull();
   });
-  it('rev は読み直しと操作が済んだときに進み、始めたときには進めない（repo の札が取り直す合図）', async () => {
+  it('rev は読み直しと操作が済んだときに進み、始めたときには進めない（repo のラベルが取り直す合図）', async () => {
     const r = await runRow({ type: 'events.load' }, apiWith());
     expect(r.store.eventTrigger.rev).toBe(r.during.eventTrigger.rev + 1);
     // 一覧が同じままの読み直しでは、Store も rev も動かさない。

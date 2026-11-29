@@ -8,9 +8,9 @@ import { HookUrlCard, RepoHookChip } from './HookParts.tsx';
 import { Grow, RunDots, RunList } from './schedulesParts.tsx';
 
 /**
- * 行の中の、外の webhook の URL のカード（D1）と、GitHub の repo の札（D3）。
+ * 行の中の、外の webhook の URL のカード（D1）と、GitHub の repo のカード（D3）。
  * 承認待ちの外の webhook はまだ URL が無いので何も出さない。
- * 承認待ちの GitHub は、付けられなかった理由の札と、承認をやり直す再試行を持つ。
+ * 承認待ちの GitHub は、付けられなかった理由のカードと、承認をやり直す再試行を持つ。
  * 承認済みの行の失敗には再試行を出さない（サーバに付け直す道が、承認待ちの承認にしか無い）。
  */
 export function EventRowExtra(props: { row: EventRow; rev: number }) {
@@ -21,7 +21,7 @@ export function EventRowExtra(props: { row: EventRow; rev: number }) {
   return <RepoHookChip repo={r.repo} rev={props.rev} {...(r.pending ? { onRetry: () => emit({ type: 'events.approve', id: r.id }) } : {})} />;
 }
 
-/** 起動設定の札と、できごとなどの読み取り専用の札の列。 */
+/** 起動設定のチップと、できごとなどの読み取り専用のチップの列。 */
 function EventChips(props: { row: EventRow; detail: boolean }) {
   const t = useT();
   const r = props.row;

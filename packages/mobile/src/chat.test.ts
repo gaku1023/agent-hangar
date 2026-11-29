@@ -121,7 +121,7 @@ describe('applyChatState', () => {
     expect(s.items.map((i) => i.uuid)).toEqual(['z']);
   });
 
-  it('札は askId が同じなら置き換え、答えが付いたら answered を持つ', () => {
+  it('確認は askId が同じなら置き換え、答えが付いたら answered を持つ', () => {
     const ask = (uuid: string, answered?: boolean) => ({ uuid, at: 3, kind: 'permission' as const, text: '', ask: { askId: 'k1', kind: 'permission' as const, options: [{ key: '1', label: 'はい' }], multi: false, allowText: false, ...(answered ? { answered: { by: { deviceId: 'd', deviceName: 'Mac' }, label: 'はい', at: 5 } } : {}) } });
     let s = applyChatState(emptyChat(), { sessionId: 's', status: 'waiting', items: [as('b', 'x'), ask('b@ask:k1')], queued: [], cursor: 'b', truncated: false });
     s = applyChatState(s, { sessionId: 's', status: 'busy', items: [ask('b@ask:k1', true)], queued: [], cursor: 'b', truncated: false });

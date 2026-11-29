@@ -29,7 +29,7 @@ export type RewriteTerm = {
   shades(line: number, x0: number, x1: number, from: 'truth' | 'view'): string[];
   /**
    * 影の端末の buffer の行の x 桁目の、文字の飾りと色（sgr は太字・薄さ・文字の色などの SGR の引数。背景と反転は含めない。ふつうの文字なら空）。
-   * 質問の札の文を、元の色のまま訳で書くため。
+   * 質問の質問の文を、元の色のまま訳で書くため。
    */
   style(line: number, x: number): string;
   /** buffer の行の x 桁目から右を、色と飾りごと書き戻せる列にする（原文に戻すため）。 */
@@ -113,7 +113,7 @@ export function shadeRow(row: string, shades: readonly string[], cellWidth: (ch:
   let cur = '';
   const cols: string[] = shades.map(() => '');
   let c = 0;
-  // base は元の文字の飾りと色（質問の札の文）。選択の色と一緒に毎回付け直す（\x1b[0m で外れるため）。
+  // base は元の文字の飾りと色（質問の質問の文）。選択の色と一緒に毎回付け直す（\x1b[0m で外れるため）。
   const codeOf = (sh: string) => [base, sh].filter(Boolean).join(';');
   const put = (ch: string, cw: number) => {
     const sh = shades[c] ?? '';
@@ -247,7 +247,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
     const drop = (w: typeof v) => { clearTimeout(w.timer); for (const d of w.decos) { d.deco.dispose(); d.marker.dispose(); } veils.delete(w); };
     veils.add(v);
   };
-  /** 質問の札で訳す文（問いと選択肢の説明）。 */
+  /** 質問の質問で訳す文（問いと選択肢の説明）。 */
   let fields: string[] = [];
   let replies: string[] = [];
   let units: Unit[] = [];
@@ -391,7 +391,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
       const height = end - start + 1;
       const keep = g[g.length - 1]!.range.keep;
       const rows = fitRows(body, height, g[0]!.range.cut === true);
-      // 札（Jump to bottom）の重なった最後の行は、札より左に収まるように切り、空白で札の手前まで埋める。札は残し、札より右は消す。
+      // 表示（Jump to bottom）の重なった最後の行は、表示より左に収まるように切り、空白で表示の手前まで埋める。表示は残し、表示より右は消す。
       if (keep) rows[rows.length - 1] = clipCells(rows[rows.length - 1]!, keep.from - INDENT, cellW);
       const keys = g.map((f) => f.u.key);
       const text = keys.join('\u0000');
@@ -408,7 +408,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
       put(reply, start, 'ja');
     }
 
-    // 質問の札の文（docs/design.md「英語の返答の翻訳」の質問の札）。文の頭の桁から右を、元の文字の飾りと色のまま訳で書く。アイコンは置かない。
+    // 質問の質問の文（docs/design.md「英語の返答の翻訳」の質問の質問）。文の頭の桁から右を、元の文字の飾りと色のまま訳で書く。アイコンは置かない。
     for (const f of fields) {
       const range = findFieldRange(lines, f);
       if (!range || overlaps(range.start, range.end)) continue;
@@ -435,7 +435,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
     // 前に訳を書いた行で、もう訳を書かない行は、英語の本当の中身（影の端末）を行の頭から書き戻す。
     for (const line of touched) if (!desired.has(line) && term.cellsFrom(line, 0) !== (lines[line] ?? '').trimEnd()) writes.push({ x: 0, line, seq: term.snapshot(line, 0) });
     if (writes.length > 0) {
-      // 訳は書く桁ごとに（返答は 2 桁目、札の文はその頭の桁）、英語の書き戻しは行の頭から書く。
+      // 訳は書く桁ごとに（返答は 2 桁目、質問の文はその頭の桁）、英語の書き戻しは行の頭から書く。
       const en = writes.filter((w) => w.x === 0 && !desired.has(w.line));
       const ja = writes.filter((w) => !en.includes(w));
       let ok = true;
@@ -503,7 +503,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
       for (const u of units) translated(u.key);
       scan();
     },
-    /** 質問の札で訳す文（問いと選択肢の説明）。同じ中身を渡し直しても見直さない。 */
+    /** 質問の質問で訳す文（問いと選択肢の説明）。同じ中身を渡し直しても見直さない。 */
     setFields(next: readonly string[]) {
       if (next.length === fields.length && next.every((x, n) => x === fields[n])) return;
       fields = [...next];

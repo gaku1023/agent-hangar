@@ -7,7 +7,7 @@ import { useCopy } from './primitives/CommandLine.tsx';
 
 /**
  * 予定の画面の webhook の部品（#563）。
- * 外の webhook の URL のカード（D1）と、GitHub の repo の札（D3）と、最初の結び付けの手順（D4）。
+ * 外の webhook の URL のカード（D1）と、GitHub の repo のカード（D3）と、最初の結び付けの手順（D4）。
  */
 
 /**
@@ -116,7 +116,7 @@ export function HookUrlCard(props: { id: string }) {
 const CHIP_KEY = { registered: 'schedules.event.hook.registered', no_admin: 'schedules.event.hook.noAccess', failed: 'schedules.event.hook.failed' } as const;
 
 /**
- * repo の webhook の札。
+ * repo の webhook のカード。
  * 権限なしには、必要な権限の吹き出しを付ける。
  */
 export function HookChip(props: { status: 'registered' | 'no_admin' | 'failed' }) {
@@ -125,10 +125,10 @@ export function HookChip(props: { status: 'registered' | 'no_admin' | 'failed' }
 }
 
 /**
- * GitHub の repo の札。
+ * GitHub の repo のカード。
  * 表示したときと、rev が進むたび（一覧の読み直しや操作が済むたび）に状態を取り直す。
  * 再試行は onRetry を渡された行だけが持つ。
- * 失敗の札には決めた一文を添える。
+ * 失敗のカードには決めた一文を添える。
  * none（まだ何も無い）と読めなかったときは何も出さない。
  */
 export function RepoHookChip(props: { repo: string; rev: number; onRetry?: () => void }) {
@@ -155,7 +155,7 @@ export function RepoHookChip(props: { repo: string; rev: number; onRetry?: () =>
 
 /**
  * 最初の結び付けの手順。
- * 送っている間は設定、webhook と進み、済んだら待機に着いて登録済みの札を出す。
+ * 送っている間は設定、webhook と進み、済んだら待機に着いて登録済みのカードを出す。
  */
 export function HookSteps(props: { stage: 'setup' | 'webhook' | 'settled' }) {
   const t = useT();

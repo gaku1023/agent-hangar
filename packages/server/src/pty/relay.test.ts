@@ -175,7 +175,7 @@ describe('PtyRelay の SSH のシェルタブ（remote）', () => {
     return { r, f };
   }
 
-  it('tmux が null でも remote のタブは 101 でつながり、札を送る。知らないタブは 404', async () => {
+  it('tmux が null でも remote のタブは 101 でつながり、メッセージを送る。知らないタブは 404', async () => {
     const { r, f } = await setup(null);
     await expect(connect('tab=nope')).rejects.toThrow(/404/);
     const c = await connect('tab=rt1');

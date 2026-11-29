@@ -2,7 +2,7 @@ import type { SessionDto, SessionLockDto } from '@agent-hangar/shared';
 import type { Store } from './store.ts';
 
 /**
- * ほかの PC の会話の札に、この PC から答えたあとの手元の見え方。
+ * ほかの PC の会話の確認に、この PC から答えたあとの手元の見え方。
  * 答えを送った時点で、相手の返事を待たずに待ちを外す（許可は実行中、拒否は入力待ち）。
  * ロック（SessionDto.lock）を書き換えて持つので、行、ホームの帯の数、検索の is:permission が一緒に変わる。
  * sig は答えた時のロックの状態の印（鼓動の時刻は含めない）、raw は相手から届いた最新のロックで、解くときに戻す値である。
@@ -23,7 +23,7 @@ export function holdPeerAnswer(store: Store, sessionId: string, askId: string, l
   return { ...store, peerAnswered: { ...store.peerAnswered, [sessionId]: hold }, sessions: { ...store.sessions, [sessionId]: { ...s, lock: shown(raw, live) } } };
 }
 
-/** その札の答えを、まだ手元の見え方で持っているか（相手の更新が届いていない）。 */
+/** その確認の答えを、まだ手元の見え方で持っているか（相手の更新が届いていない）。 */
 export function peerAnswerHeld(store: Store, sessionId: string, askId: string): boolean {
   return store.peerAnswered[sessionId]?.askId === askId;
 }
@@ -36,8 +36,8 @@ export function peerAnswerUnconfirmed(store: Store, sessionId: string, askId: st
 
 /**
  * 会話の更新（peerChat.update）を入れたあとに、答えが届いたかを見る。
- * 札に答えが付いた、または後ろに項目が続いたら届いている。
- * そのとき次の札（複数の質問の次の問い）が答えを待っていれば、見え方を解いて本当の状態を出す。そうでなければ届いた印だけ付け、ロックの更新を待つ。
+ * 確認に答えが付いた、または後ろに項目が続いたら届いている。
+ * そのとき次の確認（複数の質問の次の問い）が答えを待っていれば、見え方を解いて本当の状態を出す。そうでなければ届いた印だけ付け、ロックの更新を待つ。
  */
 export function confirmPeerAnswer(store: Store, sessionId: string): Store {
   const hold = store.peerAnswered[sessionId];
@@ -57,7 +57,7 @@ export function confirmPeerAnswers(store: Store): Store {
   return s;
 }
 
-/** 断られた、または時間切れ。相手から届いた最新のロックに戻す。別の札や、もう捨てた見え方なら何もしない。 */
+/** 断られた、または時間切れ。相手から届いた最新のロックに戻す。別の確認や、もう捨てた見え方なら何もしない。 */
 export function releasePeerAnswer(store: Store, sessionId: string, askId: string): Store {
   const hold = store.peerAnswered[sessionId];
   if (!hold || hold.askId !== askId) return store;

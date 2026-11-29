@@ -5,7 +5,7 @@ import type { AnswerResult } from '../../peer/chat/answer.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
 
-// この PC の画面が、この PC の会話の札を読んで答える口（routes/sessionAsk.ts）。
+// この PC の画面が、この PC の会話の確認を読んで答える口（routes/sessionAsk.ts）。
 
 let t: TestWorld;
 let app: ReturnType<typeof createApp>;
@@ -34,7 +34,7 @@ beforeEach(async () => {
 afterEach(() => { t.dispose(); });
 
 describe('GET /api/sessions/:id/ask', () => {
-  it('いま出ている札を返し、無ければ null', async () => {
+  it('いま出ている確認を返し、無ければ null', async () => {
     expect(await (await get()).json()).toEqual(ask);
     expect(await (await get('s2')).json()).toBeNull();
     ask = null;
@@ -47,14 +47,14 @@ describe('GET /api/sessions/:id/ask', () => {
 });
 
 describe('POST /api/sessions/:id/ask/answer', () => {
-  it('askId と keys と text を host.local.answer へ渡し、答えを 200 で返す。答えたら札の変化を知らせる', async () => {
+  it('askId と keys と text を host.local.answer へ渡し、答えを 200 で返す。答えたら確認の変化を知らせる', async () => {
     const r = await post({ askId: 'A1', keys: ['once'], text: 'x' });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ok: true, label: '1 回だけ許可' });
     expect(answers).toEqual([{ id: 's1', askId: 'A1', keys: ['once'], text: 'x' }]);
     expect(changed).toEqual(['s1']);
   });
-  it('ディレクトリの信頼の札も、同じ口で読み、答えは同じ answerer（host.local.answer）へ渡る', async () => {
+  it('ディレクトリの信頼の確認も、同じ口で読み、答えは同じ answerer（host.local.answer）へ渡る', async () => {
     ask = { askId: 'T1', kind: 'permission', tool: 'FolderTrust', input: '/w/app', options: [{ key: '1', label: 'Yes, I trust this folder' }, { key: '2', label: 'No, exit' }], multi: false, allowText: false };
     expect(await (await get()).json()).toEqual(ask);
     result = { ok: true, label: 'Yes, I trust this folder' };
@@ -82,7 +82,7 @@ describe('POST /api/sessions/:id/ask/answer', () => {
   });
 });
 
-describe('札の口を持たない組み立て', () => {
+describe('確認の口を持たない組み立て', () => {
   it('どちらの経路も出さない', async () => {
     delete t.deps.askLocal;
     const bare = createApp(t.deps);

@@ -20,15 +20,15 @@ import { expiredText, goneNotice, heldNotice, PEER_TEXT_MAX, refusalText, result
  * 流れは、答え（started なら結び付きを残す、断りと期限切れは文にする）、結果（開いて、受けてよいものだけを預かりに積む）、
  * 送り込み（flush）の順である。送り込みは、呼び出し元の状態で分ける（D14）。
  * - 消されている：入力にせず、利用者への通知だけを出す。
- * - ターンの最中（作業中）と、札（許可、AskUserQuestion などの質問）が出ている間：預かる。止まって札が閉じたら渡す。
+ * - ターンの最中（作業中）と、確認（許可、AskUserQuestion などの質問）が出ている間：預かる。止まって確認が閉じたら渡す。
  * - 止められている（実行中の一覧に居ない）：預かったまま、未読と通知で 1 度だけ知らせる。再開して入力を待つようになったら渡す。
- * - 入力を待っている：画面を読み、札が無く入力欄が空なら、預かっている分を 1 通にまとめて入れる。
+ * - 入力を待っている：画面を読み、確認が無く入力欄が空なら、預かっている分を 1 通にまとめて入れる。
  *
- * 札の間に打つと、札の「その他」の自由入力に入り、利用者の答えの代わりに確定してしまう（v0.20.0-rc で 3 回起きた）。
+ * 確認の間に打つと、確認の「その他」の自由入力に入り、利用者の答えの代わりに確定してしまう（v0.20.0-rc で 3 回起きた）。
  * 登録の状態は遅れることがあるので、打つ直前に画面も読む（screenReady）。
  * 画面の都合で打てない知らせは捨てずに預かり続け、打てるようになったら渡す。
  * 画面で止めている間は短い間隔で読み直し、PEER_DELIVERY_NOTICE_MS たっても打てなければ、「質問に答えるか入力欄を空にすると渡す」と 1 度だけ利用者に知らせ、以後は 30 秒ごとの取得と登録の変化で見直す。
- * 数えるのは、登録では入力を待っているのに画面で止めている間だけで、作業中、札の間、止められている間は数えない（peer/chat/queue.ts の PeerQueue と同じ考え方）。
+ * 数えるのは、登録では入力を待っているのに画面で止めている間だけで、作業中、確認の間、止められている間は数えない（peer/chat/queue.ts の PeerQueue と同じ考え方）。
  * 預かりは呼び出し元ごとに PEER_DELIVERY_MAX_PER_CALLER 件までで、超えた古いものは、外したと利用者に知らせてから預かりから外し、ログに 1 行ずつ残す。
  * 画面を読んでから打つまでの間（capture と inject の間）に人が打ち始める余地は残る。仕様として受け入れる（PeerQueue も同じ）。
  *
@@ -48,7 +48,7 @@ const OUTBOX_PAGES = 10;
 /** 1 件の頼みで、1 回の取得に続けて読む結果の頁の上限。 */
 const RESULT_PAGES = 50;
 const CURSOR_KEY = 'peerOutboxSince';
-/** 入力を待っている呼び出し元に、画面の都合（打ちかけ、登録に出ない札）で打てないまま、この長さがたったら利用者に知らせる。 */
+/** 入力を待っている呼び出し元に、画面の都合（打ちかけ、登録に出ない確認）で打てないまま、この長さがたったら利用者に知らせる。 */
 export const PEER_DELIVERY_NOTICE_MS = PEER_QUEUE_EXPIRE_MS;
 /** 呼び出し元 1 つに預かれる知らせの件数。超えた古いものは、利用者への知らせに替えて預かりから外す。 */
 export const PEER_DELIVERY_MAX_PER_CALLER = 50;
@@ -65,7 +65,7 @@ export const PEER_OUTBOX_KEEP_MS = 7 * 24 * 60 * 60_000;
 /** 預かりから外した知らせをログに残すときの長さ。 */
 const DROP_LOG_CHARS = 300;
 
-/** 画面から人が頼んだ起動の呼び出し元。会話が無いので空で、答えは画面の札で知らせ、結び付きも結果の預かりも作らない。 */
+/** 画面から人が頼んだ起動の呼び出し元。会話が無いので空で、答えは画面の通知カードで知らせ、結び付きも結果の預かりも作らない。 */
 export const SCREEN_CALLER = '';
 
 export type PeerRequestState = 'requested' | 'started' | 'refused' | 'expired' | 'done';
@@ -112,7 +112,7 @@ export type PeerOutboxDeps = {
    */
   inject: (sessionId: string, text: string) => Promise<boolean>;
   /**
-   * 呼び出し元の画面が、知らせを打ってよい状態か（札が出ていない、かつ入力欄が空。peer/chat/inputBox.ts の inputReadyFromCapture）。
+   * 呼び出し元の画面が、知らせを打ってよい状態か（確認が出ていない、かつ入力欄が空。peer/chat/inputBox.ts の inputReadyFromCapture）。
    * 読めなければ false を返すか投げる（打たずに預かる）。inject の直前に呼ぶ。渡さなければ画面は読まず、登録の状態だけで決める。
    */
   screenReady?: (sessionId: string) => Promise<boolean>;
@@ -121,7 +121,7 @@ export type PeerOutboxDeps = {
    * null なら、会話が消えているので、OS とスマホの通知だけにする。そのとき anchorSessionId は、通知が開く先（起こした相手の会話）で、無ければ null である。
    */
   notify: (sessionId: string | null, text: string, anchorSessionId?: string | null) => void;
-  /** 画面から人が頼んだ起動（SCREEN_CALLER）の答えを、画面の札で知らせる。渡さなければ知らせない。 */
+  /** 画面から人が頼んだ起動（SCREEN_CALLER）の答えを、画面の通知カードで知らせる。渡さなければ知らせない。 */
   toast?: (level: 'info' | 'error', message: string) => void;
   /** PC の名前。分からなければ null で、ID をそのまま出す。既定は devices 表。 */
   deviceName?: (deviceId: string) => string | null;
@@ -312,10 +312,10 @@ export class PeerOutbox {
   private refuse(row: PeerRequestRow, reason: PeerLaunchRefusal, detail?: string, expired = false): void {
     const lang = this.language();
     const device = this.nameOf(row.to_device);
-    // 画面から人が頼んだ起動の断りは、入力にせず画面の札で知らせる。
+    // 画面から人が頼んだ起動の断りは、入力にせず画面の通知カードで知らせる。
     if (row.caller_session_id === SCREEN_CALLER) {
       if (!this.settle(row, expired ? 'expired' : 'refused', expired ? 'expired' : reason)) return;
-      // wake（今すぐ試す）の断りは札にしない。呼ぶ側（peer/screenWake.ts）が、断りを見て手元で起こす。
+      // wake（今すぐ試す）の断りは通知カードにしない。呼ぶ側（peer/screenWake.ts）が、断りを見て手元で起こす。
       if (row.op === 'wake') return;
       this.safeToast('error', expired ? screenExpiredText(lang, { device }) : screenRefusalText(lang, { device, reason, op: row.op, ...(detail ? { detail } : {}) }));
       return;
@@ -400,9 +400,9 @@ export class PeerOutbox {
   // ---- 送り込み ----
 
   /**
-   * 呼び出し元の会話の状態。gone は消されている、running はターンの途中か札が出ている、stopped は実行中の一覧に居ない、ready は入力を待っている。
-   * 札は、許可に限らず質問（AskUserQuestion）も名前の無いものも、登録の waiting をすべて running に数える。
-   * notify_user の預かり（live/unreadHold.ts の turnRunning）は質問を返答の終わりとみなすが、入力を打つこちらは札の間は打てないので、見方を分ける。
+   * 呼び出し元の会話の状態。gone は消されている、running はターンの途中か確認が出ている、stopped は実行中の一覧に居ない、ready は入力を待っている。
+   * 確認は、許可に限らず質問（AskUserQuestion）も名前の無いものも、登録の waiting をすべて running に数える。
+   * notify_user の預かり（live/unreadHold.ts の turnRunning）は質問を返答の終わりとみなすが、入力を打つこちらは確認の間は打てないので、見方を分ける。
    */
   private callerState(sessionId: string): 'gone' | 'running' | 'stopped' | 'ready' {
     const r = this.deps.db.prepare('select provider, provider_session_id, deleted_at from sessions where id = ?').get(sessionId) as { provider: string; provider_session_id: string; deleted_at: number | null } | undefined;
@@ -425,7 +425,7 @@ export class PeerOutbox {
 
   /**
    * 預かっている知らせを、利用者に 1 度だけ知らせる（未読と OS・スマホの通知）。知らせ済みの行には何もしない。
-   * stopped は積んだときの文（再開で渡す）、blocked は札か打ちかけで止めて長引いたときの文にする。
+   * stopped は積んだときの文（再開で渡す）、blocked は確認か打ちかけで止めて長引いたときの文にする。
    */
   private noteHeld(caller: string, d: Delivery, scene: 'stopped' | 'blocked'): void {
     if (d.notified) return;
@@ -490,7 +490,7 @@ export class PeerOutbox {
       } else if (state === 'stopped') {
         for (const d of rows) this.noteHeld(caller, d, 'stopped');
       } else if (state === 'ready') {
-        // 札が出ているか打ちかけがあれば打たない。捨てずに預かり、登録では入力を待っている間だけ数えて、長引いたら利用者に 1 度だけ知らせる。
+        // 確認が出ているか打ちかけがあれば打たない。捨てずに預かり、登録では入力を待っている間だけ数えて、長引いたら利用者に 1 度だけ知らせる。
         if (!(await this.screenOk(caller))) {
           const now = this.now();
           const since = this.blockedSince.get(caller) ?? now;

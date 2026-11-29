@@ -13,7 +13,7 @@ const view = (over: Partial<AccountDto> = {}): AccountView => presentAccount(tra
 const withUsage = (over: Partial<AccountDto> = {}) => view({ usage: { fiveHour: { usedPercent: 82, resetsAt: NOW + 2 * HOUR }, sevenDay: { usedPercent: 41, resetsAt: NOW + 30 * HOUR }, updatedAt: NOW - 60_000 }, ...over });
 
 describe('AccountMeters', () => {
-  it('色の点と名前とプランの札とメールを出す', () => {
+  it('色の点と名前とプランのバッジとメールを出す', () => {
     const { container } = render(<AccountMeters account={withUsage()} showResets={false} />);
     expect(screen.getByText('会社')).toBeInTheDocument();
     expect(screen.getByText('Max')).toHaveClass('account-plan');
@@ -21,7 +21,7 @@ describe('AccountMeters', () => {
     const dot = container.querySelector<HTMLElement>('.st-dot')!;
     expect(dot).toHaveStyle({ color: '#2a57b8' });
   });
-  it('プランが無ければ札を出さない', () => {
+  it('プランが無ければバッジを出さない', () => {
     const { container } = render(<AccountMeters account={view({ auth: { ...base.auth!, plan: null } })} showResets={false} />);
     expect(container.querySelector('.account-plan')).toBeNull();
   });

@@ -10,7 +10,7 @@ export type ShareListProps = {
   empty: string | null;
   /** 渡す指示のファイル（ホームを ~ に縮めた表示）。 */
   files: { path: string }[];
-  /** 渡す MCP。kind は札の文字（コマンド、URL）。 */
+  /** 渡す MCP。kind はラベルの文字（コマンド、URL）。 */
   mcp: { name: string; kind: string }[];
   /** 渡さないもの（指示のファイルも MCP も）。reason は理由の文。 */
   skipped: { name: string; reason: string }[];

@@ -114,7 +114,7 @@ export type ChatState = {
 
 export const emptyChat = (): ChatState => ({ items: [], queued: [], status: null, cursor: null });
 
-/** 項目を uuid で重ね書きする。札は askId が同じものも置き換え、初めて見る札は札が呼んだ位置に入れる。 */
+/** 項目を uuid で重ね書きする。確認は askId が同じものも置き換え、初めて見る確認は確認が呼んだ位置に入れる。 */
 function upsert(items: PeerChatItem[], incoming: PeerChatItem[]): PeerChatItem[] {
   const out = [...items];
   for (const it of incoming) {

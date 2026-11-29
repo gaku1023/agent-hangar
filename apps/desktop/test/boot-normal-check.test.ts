@@ -67,7 +67,7 @@ describe('起動画面が描いた様子（合図）', () => {
     expect(judgeReady(drawn({}))).toMatchObject({ done: false });
     expect(judgeReady('{"level":')).toMatchObject({ done: false });
   });
-  it('失敗の札が出たら、見出しと詳細を添えて落とす', () => {
+  it('失敗のカードが出たら、見出しと詳細を添えて落とす', () => {
     const r = judgeReady(drawn({ level: 'error', card: true, kind: 'node-missing', title: 'Could not start', detail: 'Node 22 was not found' }));
     expect(r).toMatchObject({ done: true, ok: false });
     expect(r.message).toContain('node-missing');
@@ -181,7 +181,7 @@ describe('CI の段', () => {
     const step = stepOf(d, probe);
     expect(step).toContain('--node "$(command -v node)"');
     expect(step).toMatch(/timeout-minutes: [1-5]\n/);
-    // 失敗の札の段が落ちても、正常な道の段は走らせる（どちらが壊れたかを 1 回で見分ける）。
+    // 失敗のカードの段が落ちても、正常な道の段は走らせる（どちらが壊れたかを 1 回で見分ける）。
     expect(step).toMatch(/if: \$\{\{ !cancelled\(\) && steps\.app\.outcome == 'success' \}\}/);
     expect(d).toMatch(/id: app\n/);
     expect(d.slice(probe)).toContain('name: boot-normal-macos');

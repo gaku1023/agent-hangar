@@ -33,7 +33,7 @@ describe('引き継がれた会話の見出しの下の 1 行', () => {
   });
 });
 
-describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出しの札、詳細）', () => {
+describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出しのラベル、詳細）', () => {
   describe('帯と冒頭の 1 枚の出し分け', () => {
     it('生きた run があれば帯を出し、冒頭の 1 枚は出さない', () => {
       const p = present(store(session({ live: 'busy' }), run()));
@@ -77,14 +77,14 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
   describe('ターンの少ない終わった会話の右の欄', () => {
     const peek = (open: boolean) => ({ ...initialState(), sessionView: { s1: { ...defaultSessionView(), tocPeek: open } } });
     const few = (over: Partial<SessionDto> = {}) => session({ stats: { ...stats, turns: 2 }, ...over });
-    it('ターンが 2 つ以下で要約の札が無ければ、はじめは畳み、その画面で開いた間だけ開く', () => {
+    it('ターンが 2 つ以下で要約のカードが無ければ、はじめは畳み、その画面で開いた間だけ開く', () => {
       expect(present(store(few())).transcriptOpen).toBe(false);
       expect(presentSession(peek(true), store(few()), NOW, 's1').transcriptOpen).toBe(true);
-      // 土台の要約は札にならないので、畳む。
+      // 土台の要約はカードにならないので、畳む。
       const baseline = { title: 't', oneLiner: 'o', body: '最初の依頼', state: 'done' as const, nextSteps: [], source: 'baseline' as const, sourceId: null, sourceModel: null, basedOnTurns: 2, updatedAt: NOW };
       expect(present(store(few({ summary: baseline }))).transcriptOpen).toBe(false);
     });
-    it('要約の札があるか、ターンが 3 つ以上なら、保存した開閉に従う', () => {
+    it('要約のカードがあるか、ターンが 3 つ以上なら、保存した開閉に従う', () => {
       expect(present(store(session({ stats: { ...stats, turns: 3 } }))).transcriptOpen).toBe(true);
       const written = { title: 't', oneLiner: 'o', body: 'b', state: 'done' as const, nextSteps: [], source: 'in_session' as const, sourceId: null, sourceModel: null, basedOnTurns: 2, updatedAt: NOW };
       expect(present(store(few({ summary: written }))).transcriptOpen).toBe(true);
@@ -103,8 +103,8 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
     });
   });
 
-  describe('見出しの名前の横の札', () => {
-    it('他の PC で実行中なら札を出す。無ければ空', () => {
+  describe('見出しの名前の横のラベル', () => {
+    it('他の PC で実行中ならラベルを出す。無ければ空', () => {
       const lock = { deviceId: 'd2', deviceName: 'MacBook', runId: 'r9', heartbeatAt: NOW - 30_000, stale: false };
       expect(present(store(session({ lock }))).badges).toMatchObject([{ kind: 'lock', label: 'MacBook で実行中' }]);
       expect(present(store()).badges).toEqual([]);
@@ -127,7 +127,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
       expect(row('変更したファイル').value).toBe('3 件');
       expect(row('PR').value).toBe('PR #88');
     });
-    it('コンテキスト使用量とコストは、届いていればターンとトークンの後に並べる（実行中の札には置かない）', () => {
+    it('コンテキスト使用量とコストは、届いていればターンとトークンの後に並べる（実行中のカードには置かない）', () => {
       const p = present(store(session({ live: 'busy', stats: { ...session().stats, contextPercent: 41.6, costUsd: 0.86 } }), run()));
       const at = names(p).indexOf('ターンとトークン');
       expect(names(p).slice(at, at + 3)).toEqual(['ターンとトークン', 'コンテキスト使用量', 'コスト']);
@@ -164,7 +164,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
   });
 
   describe('目次', () => {
-    it('目次の行数を、タブの列の札に出す数として持つ', () => {
+    it('目次の行数を、タブの列のバッジに出す数として持つ', () => {
       const st = store(session({ live: 'idle' }), run());
       const key = eventsKey('s1', null);
       const filled = applyEventsPage(st, key, { sessionId: 's1', events: [user(1, 'a'), user(2, 'b')], total: 2, nextSeq: null }, false, false);
@@ -248,7 +248,7 @@ describe('宛先のコピー（別の Claude に渡す 1 行）', () => {
   });
 });
 
-describe('見出しの状態の札（4A）', () => {
+describe('見出しの状態のステータス（4A）', () => {
   it('状態の無い会話は Active、付いていればその状態を、実行中でも終わった後でも渡す', () => {
     expect(present(store()).statusPick).toMatchObject({ value: 'active', auto: false });
     expect(present(store(session({ live: 'busy' }), run())).statusPick).toMatchObject({ value: 'active' });
@@ -264,9 +264,9 @@ describe('見出しの状態の札（4A）', () => {
   });
 });
 
-describe('opencode の会話の「いま」の札（計画の C5）', () => {
+describe('opencode の会話の「いま」のカード（計画の C5）', () => {
   const ocStats = { ...stats, model: 'lmstudio/qwen3.8-27b', contextPercent: 34, contextTokens: 13_600, costUsd: 0, turns: 1 };
-  it('使用量（コンテキストの割合、トークン、コスト、モデル）を札に渡す', () => {
+  it('使用量（コンテキストの割合、トークン、コスト、モデル）をカードに渡す', () => {
     const p = present(store(session({ provider: 'opencode', live: 'busy', stats: ocStats }), run()));
     expect(p.strip?.usage).toEqual({ percent: 34, percentLabel: '34%', chips: ['13.6k トークン', '$0.00', 'lmstudio/qwen3.8-27b'] });
   });

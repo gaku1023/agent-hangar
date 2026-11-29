@@ -11,7 +11,7 @@ export type ProjectNowItem = { kind: 'waiting' | 'running' | 'pending' | 'sugges
 
 /**
  * 名前の下に出す場所。
- * outside は親フォルダの外にあるときのパス、missing はこの PC でパスが見つからないとき（赤い札から場所の再指定へ進む）である。
+ * outside は親フォルダの外にあるときのパス、missing はこの PC でパスが見つからないとき（赤いラベルから場所の再指定へ進む）である。
  * 親フォルダの下にあるなら null で、何も出さない。
  */
 export type ProjectPlace = { kind: 'outside'; path: string } | { kind: 'missing' };
@@ -70,7 +70,7 @@ export function placeOutside(path: string | null, workspaceRoot: string): string
 }
 
 /**
- * そのプロジェクトのセッションに付いたリマインダーのうち、いちばん近いものの札の文。無ければ null。
+ * そのプロジェクトのセッションに付いたリマインダーのうち、いちばん近いもののラベルの文。無ければ null。
  * プロジェクト自身はリマインダーを持たない。見るのは、Paused で日付のあるセッションだけである。
  * 「近い」は日付の早いもの（同じ日は時刻の早いもの、時刻なしは「その日のうち」として時刻つきの後）で、過ぎたものも数える。
  * 見落としたものが、先の予定より前に出る。
