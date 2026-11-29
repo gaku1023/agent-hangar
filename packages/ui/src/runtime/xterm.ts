@@ -12,7 +12,19 @@ import { createEscState, groundCut } from './escState.ts';
 import { rewriteOf, type RewriteDeps } from './xtermRewrite.ts';
 import { trackDrag } from './dragCells.ts';
 import type { HangarLink } from './hangarLink.ts';
-import { activateLink, createLinkGate, linkOpener, linkProvidersOf, type LinkGate } from './terminalLinks.ts';
+import { activateLink, createLinkGate, createPathLinkProvider, linkOpener, linkProvidersOf, pathClickMode, type LinkGate } from './terminalLinks.ts';
+import { showPathAsk } from './pathAsk.ts';
+import type { LocalPathDto, LocalPathOpenMode } from '@agent-hangar/shared';
+
+/**
+ * 端末の中のローカルのパスを開くための口（main.tsx がタブごとに作る）。
+ * resolve は会話の PC に在るかを聞く。この PC の会話でないタブ（SSH のシェルタブ）では空を返す。
+ */
+export type TermPathLinks = {
+  resolve(paths: string[]): Promise<LocalPathDto[]>;
+  open(path: string, mode: LocalPathOpenMode): void;
+  labels(): { reveal: string; run: string };
+};
 import { clipboardProvider, createKeyHandler, guardEmptyCopy, terminalOptions } from './xtermSetup.ts';
 
 /**
@@ -38,7 +50,7 @@ function linkGate(): LinkGate {
 /** 列の途中で切れた出力の残りを、続きを待たずに渡すまでの間。 */
 const CARRY_MS = 50;
 
-export function createXterm(hangar?: (link: HangarLink) => void): TerminalLike {
+export function createXterm(hangar?: (link: HangarLink) => void, paths?: TermPathLinks): TerminalLike {
   const css = getComputedStyle(document.documentElement);
   const term = new Terminal(terminalOptions({ background: css.getPropertyValue('--term-bg').trim() || '#1c1b2e', foreground: css.getPropertyValue('--term-fg').trim() || '#e8e6f0' }));
   const fit = new FitAddon();
@@ -73,6 +85,20 @@ export function createXterm(hangar?: (link: HangarLink) => void): TerminalLike {
   const open = linkOpener(desktop?.openLink ? { openLink: desktop.openLink } : null);
   term.options.linkHandler = { activate: (e, text) => { activateLink(e, text, open, undefined, hangar); }, allowNonHttpProtocols: false };
   term.loadAddon(new WebLinksAddon((e, uri) => { activateLink(e, uri, open, undefined, hangar); }));
+  // ローカルのパス。URL と同じく ⌘（Ctrl）＋クリックで開き、⌥ も押せば Finder で表示、実行ファイルは押した所の下の吹き出しで確かめる。
+  // 包む（linkGate）前に足すので、下線とポインタも修飾キーを押している間だけ出る。
+  if (paths) {
+    term.registerLinkProvider(createPathLinkProvider({
+      buffer: () => term.buffer.active,
+      resolve: (list) => paths.resolve(list),
+      onActivate: (e, dto, target) => {
+        const mode = pathClickMode(e, dto.kind);
+        if (mode === null) return;
+        if (mode !== 'ask') { paths.open(target, mode); return; }
+        showPathAsk({ x: e.clientX, y: e.clientY, labels: paths.labels(), choose: (m) => paths.open(target, m) });
+      },
+    }));
+  }
   const providers = linkProvidersOf(term);
   if (providers) linkGate().wrapAll(providers);
   // Shift+Enter を送信ではなく改行にする。列は xtermSetup.ts の NEWLINE_SEQ を見よ。

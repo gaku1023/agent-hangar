@@ -1,6 +1,56 @@
 import type { ILink, ILinkProvider } from '@xterm/xterm';
 import { describe, expect, it, vi } from 'vitest';
-import { activateLink, createLinkGate, isLinkClick, linkOpener, openableUrl } from './terminalLinks.ts';
+import { activateLink, createLinkGate, createPathLinkProvider, isLinkClick, linkOpener, openableUrl, pathClickMode, readTermLine, type BufferLike, type BufferLineLike } from './terminalLinks.ts';
+
+/** 偽の端末のバッファ。全角の文字は 2 マス（後ろは幅 0 の空のセル）。wrapped の行は前の行の折り返し。 */
+function fakeBuffer(rows: { s: string; wrapped?: boolean }[]): BufferLike {
+  const lines: BufferLineLike[] = rows.map(({ s, wrapped }) => {
+    const cells: { c: string; w: number }[] = [];
+    for (const ch of s) { const wide = /[　-鿿＀-￯]/.test(ch); cells.push({ c: ch, w: wide ? 2 : 1 }); if (wide) cells.push({ c: '', w: 0 }); }
+    return { isWrapped: !!wrapped, length: cells.length, getCell: (x) => (cells[x] ? { getChars: () => cells[x]!.c, getWidth: () => cells[x]!.w } : undefined) };
+  });
+  return { getLine: (y) => lines[y] };
+}
+
+describe('端末の中のローカルのパス', () => {
+  it('全角の文字の後ろのパスを、正しいマスの範囲で読む', () => {
+    const line = readTermLine(fakeBuffer([{ s: '置き場所：/Users/a/x' }]), 1);
+    expect(line.text).toBe('置き場所：/Users/a/x');
+    expect(line.at[5]).toEqual({ x: 11, y: 1 });
+  });
+
+  it('折り返した行をつなぎ、在ると分かったパスだけを、押した行に掛かる範囲でリンクにする', async () => {
+    const buf = fakeBuffer([{ s: '⏺ 素材は /Users/a/本番' }, { s: '_v1/ にあります /no/such', wrapped: true }]);
+    const resolve = vi.fn(async (paths: string[]) => paths.filter((p) => p.startsWith('/Users')).map((p) => ({ path: p, length: p.length, kind: 'dir' as const })));
+    const onActivate = vi.fn();
+    const p = createPathLinkProvider({ buffer: () => buf, resolve, onActivate });
+    const links = await new Promise<ILink[] | undefined>((r) => p.provideLinks(2, r));
+    expect(resolve).toHaveBeenCalledWith(['/Users/a/本番_v1/', '/no/such']);
+    expect(links).toHaveLength(1);
+    expect(links![0]!.text).toBe('/Users/a/本番_v1/');
+    expect(links![0]!.range).toEqual({ start: { x: 10, y: 1 }, end: { x: 4, y: 2 } });
+    links![0]!.activate(click({ metaKey: true }), '');
+    expect(onActivate).toHaveBeenCalledWith(expect.anything(), { path: '/Users/a/本番_v1/', length: 15, kind: 'dir' }, '/Users/a/本番_v1/');
+    // 2 回目は控えから答え、聞き直さない。
+    await new Promise((r) => p.provideLinks(1, r));
+    expect(resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('候補の無い行は聞かない', async () => {
+    const resolve = vi.fn(async () => []);
+    const p = createPathLinkProvider({ buffer: () => fakeBuffer([{ s: 'hello and/or 1/2' }]), resolve, onActivate: () => {} });
+    expect(await new Promise((r) => p.provideLinks(1, r))).toBeUndefined();
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('押し方：修飾キーなしは何もしない、⌥ は表示、実行ファイルは確かめる', () => {
+    expect(pathClickMode(click(), 'dir', true)).toBeNull();
+    expect(pathClickMode(click({ metaKey: true }), 'dir', true)).toBe('open');
+    expect(pathClickMode(click({ metaKey: true, altKey: true }), 'exec', true)).toBe('reveal');
+    expect(pathClickMode(click({ metaKey: true }), 'exec', true)).toBe('ask');
+    expect(pathClickMode(click({ ctrlKey: true }), 'file', false)).toBe('open');
+  });
+});
 
 const click = (over: Partial<MouseEvent> = {}) => ({ metaKey: false, ctrlKey: false, ...over }) as MouseEvent;
 
