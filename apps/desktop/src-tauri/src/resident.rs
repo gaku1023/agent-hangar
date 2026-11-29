@@ -77,8 +77,8 @@ pub fn save(home: &Path, s: &Settings) -> Result<(), String> {
         .unwrap_or_default();
     obj.insert("keepRunning".into(), s.keep_running.into());
     obj.insert("openAtLogin".into(), s.open_at_login.into());
-    let text = serde_json::to_string_pretty(&serde_json::Value::Object(obj))
-        .map_err(|e| e.to_string())?;
+    let text =
+        serde_json::to_string_pretty(&serde_json::Value::Object(obj)).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(home).map_err(|e| e.to_string())?;
     let tmp = home.join(format!("{FILE}.tmp"));
     std::fs::write(&tmp, format!("{text}\n")).map_err(|e| e.to_string())?;
@@ -101,6 +101,12 @@ pub fn starts_hidden<S: AsRef<str>>(args: impl IntoIterator<Item = S>, s: &Setti
 /// 窓の閉じるを、終了ではなく隠すに変えるか。main の窓で、常駐が入のときだけ。
 pub fn hides_on_close(label: &str, s: &Settings) -> bool {
     label == "main" && s.keep_running
+}
+
+/// 殻がサーバの子を起こしてよいか。終了の手続きと、更新のインストーラへの引き渡しの間は起こさない。
+/// 止める側が先に印を立ててから子の枠を握り、起こす側は枠を握ったまま印を見る。どちらの順でも子は残らない。
+pub fn server_may_start(exiting: bool, handing_over: bool) -> bool {
+    !exiting && !handing_over
 }
 
 /// サーバの起こし直しの上限。`RESTART_WINDOW` の間に `RESTART_MAX` 回まで許す。
@@ -231,7 +237,7 @@ pub fn words(lang: &str) -> Words {
             quit: "Quit",
             tooltip: "Hangar",
             gave_up_title: "Hangar",
-            gave_up_body: "The server stopped several times in a short while, so Hangar stopped restarting it. Quit Hangar and start it again.",
+            gave_up_body: "The server stopped repeatedly in a short period, so automatic restart was turned off. Quit Hangar and start it again.",
         }
     } else {
         Words {
@@ -239,7 +245,7 @@ pub fn words(lang: &str) -> Words {
             quit: "終了",
             tooltip: "Hangar",
             gave_up_title: "Hangar",
-            gave_up_body: "サーバが短い間に何度も止まったため、自動での起こし直しをやめました。Hangar を終了して、もう一度起動してください。",
+            gave_up_body: "サーバーが短時間に何度も停止したため、自動再起動を停止しました。Hangar を終了し、もう一度起動してください。",
         }
     }
 }
@@ -381,8 +387,7 @@ mod tests {
             serde_json::to_string(&s).unwrap(),
             r#"{"keepRunning":true,"openAtLogin":false}"#
         );
-        let w: Vec<Waiting> =
-            serde_json::from_str(r#"[{"sessionId":"s1","title":"t"}]"#).unwrap();
+        let w: Vec<Waiting> = serde_json::from_str(r#"[{"sessionId":"s1","title":"t"}]"#).unwrap();
         assert_eq!(w[0].session_id, "s1");
     }
 
@@ -479,6 +484,19 @@ mod tests {
         );
         assert_eq!(parse_menu_id("resident-session:"), None);
         assert_eq!(parse_menu_id("hangar-reload"), None);
+    }
+
+    #[test]
+    fn the_server_is_not_started_while_exiting_or_handing_over() {
+        assert!(server_may_start(false, false));
+        assert!(!server_may_start(true, false));
+        assert!(!server_may_start(false, true));
+    }
+
+    #[test]
+    fn the_gave_up_message_is_the_agreed_text() {
+        assert_eq!(words("ja").gave_up_body, "サーバーが短時間に何度も停止したため、自動再起動を停止しました。Hangar を終了し、もう一度起動してください。");
+        assert_eq!(words("en").gave_up_body, "The server stopped repeatedly in a short period, so automatic restart was turned off. Quit Hangar and start it again.");
     }
 
     #[test]

@@ -66,6 +66,10 @@ struct AppState {
     gave_up: AtomicBool,
     /// 終了の手続きに入ったか。入った後は、サーバを起こし直さない。
     exiting: AtomicBool,
+    /// 更新のインストーラへ渡している間か。この間は、サーバを起こし直さない（戻ってきたら下ろす）。
+    handing_over: AtomicBool,
+    /// 常駐で main の窓を隠したか。この印があるときだけ、殻は窓を出し直す（隠していない窓には触れない）。
+    hidden_by_resident: AtomicBool,
 }
 
 /// ウィンドウが今どの段にいるか。
@@ -777,7 +781,28 @@ fn start_server(
         )
     })?;
     log(&format!("server pid {}", child.pid()));
-    *app.state::<AppState>().server.lock().unwrap() = Some(child);
+    {
+        // 枠を握ったまま、終了と引き渡しの印を見る。止める側は印を先に立ててから枠を握るので、子は残らない。
+        let state = app.state::<AppState>();
+        let mut slot = state.server.lock().unwrap();
+        if !resident::server_may_start(
+            state.exiting.load(Ordering::SeqCst),
+            state.handing_over.load(Ordering::SeqCst),
+        ) {
+            drop(slot);
+            let mut child = child;
+            child.stop();
+            log("server start abandoned: the app is exiting or handing over to the installer");
+            return Err(say(
+                hangar_home,
+                bootmsg::Msg::CannotSpawn {
+                    err: "exiting".to_string(),
+                },
+            )
+            .into());
+        }
+        *slot = Some(child);
+    }
     wait_for_server(app, addr, hangar_home, SERVER_START_WAIT)
 }
 
@@ -1355,6 +1380,8 @@ fn open_approve_window(app: &AppHandle, lang: &str) -> Result<(), String> {
         let _ = w.set_focus();
         return Ok(());
     }
+    // 承認の窓は main を親にする。main を隠したままだと承認の窓も見えないので、先に出す。
+    show_main_if_hidden(app);
     let words = approve::words(lang);
     let mut builder = tauri::WebviewWindowBuilder::new(
         app,
@@ -1771,6 +1798,11 @@ async fn find_update(app: &AppHandle) -> Result<updater::Found, updater::Failure
         .updater_builder()
         .on_before_exit(move || {
             log("update: handing over to the installer");
+            // 起こし直しと競合して子が残らないよう、止める前に印を立てる（`start_server`）。
+            handle
+                .state::<AppState>()
+                .handing_over
+                .store(true, Ordering::SeqCst);
             let stopped = stop_server(&handle);
             handle.state::<updater::UpdateSlot>().handing_over(stopped);
             handle.cleanup_before_exit();
@@ -1907,6 +1939,9 @@ async fn update_install(app: AppHandle) -> Result<(), updater::Failure> {
 /// 起こし直しは応答まで待つので別のスレッドで行う。頁はサーバが戻れば自分でつなぎ直す。
 /// 起こせなければログに残すだけにする。頁の切断の帯の「再起動」でアプリごと起こし直せる。
 fn resume_after_failed_handover(app: &AppHandle, resume: updater::Resume) {
+    app.state::<AppState>()
+        .handing_over
+        .store(false, Ordering::SeqCst);
     if resume.show_window {
         log("update: the installer did not start, showing the window again");
         if let Some(w) = app.get_webview_window("main") {
@@ -2332,19 +2367,27 @@ fn resident_language() -> &'static str {
     bootfail::page_language(&paths::hangar_home())
 }
 
-/// 隠れている main の窓だけを出す。出ている窓（最小化を含む）には何もしない。
+/// 常駐で隠した main の窓だけを出す。隠した覚えが無いとき（最小化した窓や、常駐が切のとき）は何もしない。
 fn show_main_if_hidden(app: &AppHandle) {
+    if !app
+        .state::<AppState>()
+        .hidden_by_resident
+        .swap(false, Ordering::SeqCst)
+    {
+        return;
+    }
     if let Some(w) = app.get_webview_window("main") {
-        if !w.is_visible().unwrap_or(true) {
-            let _ = w.show();
-            let _ = w.set_focus();
-        }
+        let _ = w.show();
+        let _ = w.set_focus();
     }
 }
 
 /// main の窓を前に出す。隠れていれば出し、最小化していれば戻す。
 /// 起こし直しを諦めていたら、窓が出たところで失敗の札を 1 度だけ出す。
 fn reveal_main(app: &AppHandle) {
+    app.state::<AppState>()
+        .hidden_by_resident
+        .store(false, Ordering::SeqCst);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -2356,7 +2399,11 @@ fn reveal_main(app: &AppHandle) {
 /// 起こし直しを諦めた知らせが残っていれば、確認の窓で 1 度だけ出す。
 /// 確認の窓は閉じるまで待つので、イベントを回す側（メニュー、Dock）を止めないよう別のスレッドで出す。
 fn announce_gave_up(app: &AppHandle) {
-    if !app.state::<AppState>().gave_up.swap(false, Ordering::SeqCst) {
+    if !app
+        .state::<AppState>()
+        .gave_up
+        .swap(false, Ordering::SeqCst)
+    {
         return;
     }
     let app = app.clone();
@@ -2369,7 +2416,9 @@ fn announce_gave_up(app: &AppHandle) {
 /// 諦める。窓が出ていればすぐ、隠れていれば次に窓を出したときに知らせる。
 fn give_up_restarting(app: &AppHandle) {
     log("the server exited too many times; giving up restarting it");
-    app.state::<AppState>().gave_up.store(true, Ordering::SeqCst);
+    app.state::<AppState>()
+        .gave_up
+        .store(true, Ordering::SeqCst);
     let visible = app
         .get_webview_window("main")
         .and_then(|w| w.is_visible().ok())
@@ -2386,7 +2435,11 @@ fn respawn_server(app: AppHandle) {
     let addr: SocketAddr = ([127, 0, 0, 1], server::PORT).into();
     loop {
         let state = app.state::<AppState>();
-        if state.exiting.load(Ordering::SeqCst) || !current_resident(&app).keep_running {
+        if !resident::server_may_start(
+            state.exiting.load(Ordering::SeqCst),
+            state.handing_over.load(Ordering::SeqCst),
+        ) || !current_resident(&app).keep_running
+        {
             return;
         }
         if !state.restarts.lock().unwrap().allow(Instant::now()) {
@@ -2567,6 +2620,9 @@ fn setup_resident(app: &AppHandle) {
         log("launched hidden");
         if let Some(w) = app.get_webview_window("main") {
             let _ = w.hide();
+            app.state::<AppState>()
+                .hidden_by_resident
+                .store(true, Ordering::SeqCst);
         }
     }
 }
@@ -2733,6 +2789,8 @@ pub fn run() {
             restarts: Mutex::new(resident::RestartLimiter::standard()),
             gave_up: AtomicBool::new(false),
             exiting: AtomicBool::new(false),
+            handing_over: AtomicBool::new(false),
+            hidden_by_resident: AtomicBool::new(false),
         })
         // 頁から呼べる殻の命令は、この 1 か所でまとめて登録する。
         // invoke_handler を 2 度呼ぶと後のものだけが残り、先に並べた命令が呼べなくなる。
@@ -2821,6 +2879,9 @@ pub fn run() {
                     api.prevent_close();
                     if let Some(w) = app.get_webview_window(&label) {
                         let _ = w.hide();
+                        app.state::<AppState>()
+                            .hidden_by_resident
+                            .store(true, Ordering::SeqCst);
                     }
                     log("window hidden; the server keeps running");
                 }
@@ -2861,14 +2922,18 @@ pub fn run() {
                 file_dropped(app, paths, position)
             }
             RunEvent::ExitRequested { code, .. } => {
-                app.state::<AppState>().exiting.store(true, Ordering::SeqCst);
+                app.state::<AppState>()
+                    .exiting
+                    .store(true, Ordering::SeqCst);
                 log(&match code {
                     None => "exit requested by the user".to_string(),
                     Some(c) => format!("exit requested with code {c}"),
                 })
             }
             RunEvent::Exit => {
-                app.state::<AppState>().exiting.store(true, Ordering::SeqCst);
+                app.state::<AppState>()
+                    .exiting
+                    .store(true, Ordering::SeqCst);
                 stop_server(app);
             }
             _ => {}
