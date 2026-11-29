@@ -23,7 +23,7 @@ export { planCodexFiles, writeCodex, type CodexApplyOptions } from './codexWrite
  * - `[mcp_servers.*]`（`codex:mcp:`）は別の対象の持ち分（S7）で、ここでは読まない。
  *
  * 入切は設定の configTargets と、その PC で Codex が有効か。有効でない PC では何も集めない。
- * 書き戻しは codexWrite.ts。CLI と殻の適用の口に繋ぐのは S11 で、ここは関数まで。
+ * 書き戻しは codexWrite.ts。CLI と Rust 側の適用の口に繋ぐのは S11 で、ここは関数まで。
  */
 
 export const CODEX_TARGET_NAME = 'codex';
@@ -96,7 +96,7 @@ function collectCodex(ctx: TargetContext): Collected {
   let top: string[] = [];
   try { top = fs.readdirSync(root); } catch { /* 入れ物が無い */ }
   for (const name of top.sort()) if (kindOfCodexRel(name)) addFile(name, path.join(root, name));
-  // rules/ と skills/。入れ物の途中がリンクなら、その先は読まず、同名の項目が届いても上書きしないよう塞ぐ。
+  // rules/ と skills/。入れ物の途中がリンクなら、その先は読まず、同名の項目が到着しても上書きしないよう塞ぐ。
   for (const dirName of ['rules', 'skills']) {
     let st: fs.Stats;
     try { st = fs.lstatSync(path.join(root, dirName)); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') blockRel(dirName); continue; }
@@ -118,7 +118,7 @@ function collectCodex(ctx: TargetContext): Collected {
       }
       for (const d of sorted.dropped) {
         dropped.push({ key: `codex:${dotted(d.path)}`, reason: d.reason });
-        // 手元にあるが運べない鍵。届いた同名の項目で上書きしないよう塞ぐ。
+        // ローカルにあるが運べない鍵。受信した同名の項目で上書きしないよう塞ぐ。
         if (parseCodexItemId(codexTomlId(d.path))) blocked.ids.add(codexTomlId(d.path));
       }
       for (const u of sorted.unknown) unknownKey(codexTomlId(u), dotted(u));
@@ -156,7 +156,7 @@ export const codexTarget: ConfigTarget = {
     if (parsed.ref.type === 'codex-file') return fileAlwaysConfirm(parsed.ref.rel);
     return parsed.ref.type === 'codex-toml' && needsApprovalPath(parsed.ref.path);
   },
-  // 絶対パスを値に持つ鍵と、運べない鍵を持つ profile は、この PC では使えない。届いても適用しない。
+  // 絶対パスを値に持つ鍵と、運べない鍵を持つ profile は、この PC では使えない。到着しても適用しない。
   isMachineBound: (item) => {
     const parsed = parseCodexItemId(item.id);
     if (!parsed) return false;

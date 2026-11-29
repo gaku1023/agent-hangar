@@ -7,10 +7,10 @@ import { InfoTip } from './primitives/InfoTip.tsx';
 import { useT } from './primitives/language.tsx';
 
 /**
- * ずれの中身（A4）。止めた機能は常に出し、契約、値、版、最初に見た時刻、止めた機能の表は「ずれ N 件の中身」で畳む。
- * 表の下に記録の置き場と「報告用に写す」を置く。設定の互換の節が使う。
+ * ずれの中身（A4）。止めた機能は常に出し、契約、値、版、最初に見た時刻、止めた機能の表は「ずれ N 件の中身」で折りたたむ。
+ * 表の下に記録の保存先と「報告用に写す」を置く。設定の互換の節が使う。
  * 開いているかどうかは画面の中だけの見え方なので、details に任せて Mediator には置かない。
- * 中身が届く前（rows が null）は何も出さない。
+ * 中身が到着する前（rows が null）は何も出さない。
  */
 export function CompatDrifts(props: { c: CompatProps }) {
   const c = props.c;
@@ -51,14 +51,14 @@ export function CompatDrifts(props: { c: CompatProps }) {
   );
 }
 
-/** 見出しの右端の札の調子。未確認の版は止めていないので、印の無い灰色にする。 */
+/** 見出しの右端のラベルの調子。未確認の版は止めていないので、印の無い灰色にする。 */
 const BADGE_TONE: Record<CompatState, 'ok' | 'info' | 'warn'> = { ok: 'ok', unverified: 'info', drift: 'warn' };
 
 /**
  * 設定の「連携」の群の先頭の節（C2）。
- * MCP と statusline の節と同じく、見出しと右端の札で状態を言い、本文に手元の版と確かめた版を出す。
- * 未確認の版は版の並びに止めていないことを添え、ずれは前置きの下に止めた機能と畳んだ細目（CompatDrifts）を出す。
- * 準備の確かめが届く前は「確かめています」と出す。
+ * MCP と statusline の節と同じく、見出しと右端のラベルで状態を言い、本文にこの PC の版と確かめた版を出す。
+ * 未確認の版は版の並びに止めていないことを添え、ずれは前置きの下に止めた機能と折りたたんだ細目（CompatDrifts）を出す。
+ * 準備の確かめが到着する前は「確かめています」と出す。
  */
 export function CompatSection(props: { compat: CompatProps | null }) {
   const c = props.compat;
@@ -75,7 +75,7 @@ export function CompatSection(props: { compat: CompatProps | null }) {
             {c.badge}
           </span>
         )}
-        {/* ずれはその場で直せない（hangar の更新か Claude Code の版の戻しが要る）。報告の文（中身が届く前は札と前置き）を入れてエージェントに調べさせる。 */}
+        {/* ずれはその場で直せない（hangar の更新か Claude Code の版の戻しが要る）。報告の文（中身が到着する前はラベルと前置き）を入れてエージェントに調べさせる。 */}
         {c?.state === 'drift' && <InvestigateButton ctx={{ op: 'compat', agent: 'claude-code', message: c.report ?? [c.badge, c.lead].filter(Boolean).join('\n') }} />}
       </h3>
       {c === null ? <div className="faint" style={{ marginTop: 4 }}>{t('compat.section.checking')}</div> : (

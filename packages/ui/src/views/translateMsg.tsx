@@ -23,29 +23,29 @@ export const TranslateContext = createContext<TranslateApi | null>(null);
 
 /**
  * 返答か思考の 1 通。英語なら訳文に置き換えて見せ、右上の切り替えで原文に戻す（2026-11-25 の試作の A）。
- * 訳は段落ごとに頼み（ターミナルと同じ runtime/termRewrite.ts の splitBlocks。訳の覚えも共有する）、届いた段落から訳文にする（2026-11-26 の試作の「段落ずつ」）。
- * 訳を待つ段落は文字の上に薄い光を流し、届いた段落は高さを滑らせながら、ぼかしから --dur-reveal でゆっくり浮かび上がる（resizeFrom と riseIn）。
+ * 訳は段落ごとに頼み（ターミナルと同じ runtime/termRewrite.ts の splitBlocks。訳の覚えも共有する）、到着した段落から訳文にする（2026-11-26 の試作の「段落ずつ」）。
+ * 訳を待つ段落は文字の上に薄い光を流し、到着した段落は高さを滑らせながら、ぼかしから --dur-reveal でゆっくり浮かび上がる（resizeFrom と riseIn）。
  * 初めから覚えていた段落は動かさずに訳文で出す。
- * lazy（思考）は自動では訳さない。Clamp の「すべて表示」で開いたとき、または畳まれない短いものは訳すアイコンを押したときに訳す（2026-11-25）。
- * 原文に戻したかは行の開閉と同じ置き場（part 'orig'）に持つ。既定は訳文で、検索や会話を開いたときの跳び先でも訳文のまま見せる。
+ * lazy（思考）は自動では訳さない。Clamp の「すべて表示」で開いたとき、または折りたたまれない短いものは訳すアイコンを押したときに訳す（2026-11-25）。
+ * 原文に戻したかは行の開閉と同じ保存先（part 'orig'）に持つ。既定は訳文で、検索や会話を開いたときの跳び先でも訳文のまま見せる。
  */
 export function TranslatableMsg(props: { className: string; seq: number; text: string; clamp: boolean; lazy?: boolean }) {
   const t = useT();
   const api = useContext(TranslateContext);
   const want = api !== null && isEnglishText(props.text);
   const blocks = useMemo(() => (want ? splitBlocks(props.text) : []), [want, props.text]);
-  // 段落ごとの訳。null は訳せなかったこと。無ければまだ届いていない。
+  // 段落ごとの訳。null は訳せなかったこと。無ければまだ到着していない。
   const [outs, setOuts] = useState<ReadonlyMap<string, string | null>>(() => {
     const m = new Map<string, string | null>();
     if (api) for (const b of blocks) { const hit = api.cached(b); if (hit !== null) m.set(b, hit); }
     return m;
   });
-  // 原文に戻したかは行の開閉と同じ置き場に持つ（窓から外れて戻っても保つ）。useOpen は使わない。useOpen は検索や会話を開いたときの跳び先（revealed）で開いた扱いになり、最新の返答が原文のまま出てしまう。
+  // 原文に戻したかは行の開閉と同じ保存先に持つ（表示範囲から外れて戻っても保つ）。useOpen は使わない。useOpen は検索や会話を開いたときの跳び先（revealed）で開いた扱いになり、最新の返答が原文のまま出てしまう。
   const opens = useContext(OpenContext);
   const [localOrig, setLocalOrig] = useState(false);
   const orig = opens ? (opens.get(props.seq, 'orig') ?? false) : localOrig;
   const setOrig = (v: boolean) => { if (opens) opens.set(props.seq, 'orig', v); else setLocalOrig(v); };
-  // 思考は開いたときか、訳すアイコンを押したときに訳す。押したかも同じ置き場（part 'go'）に持つ。
+  // 思考は開いたときか、訳すアイコンを押したときに訳す。押したかも同じ保存先（part 'go'）に持つ。
   const [localGo, setLocalGo] = useState(false);
   const go = opens ? (opens.get(props.seq, 'go') ?? false) : localGo;
   const [msgOpen] = useOpen(props.seq, 'msg');
@@ -56,7 +56,7 @@ export function TranslatableMsg(props: { className: string; seq: number; text: s
   const blockEls = useRef(new Map<number, HTMLDivElement>());
   /** 入れ替える前の高さ。入れ替えた後の描画で、ここから滑らせる。 */
   const from = useRef<number | null>(null);
-  /** 届いたばかりの段落。描いた後に浮かび上がらせる。 */
+  /** 到着したばかりの段落。描いた後に浮かび上がらせる。 */
   const fresh = useRef(new Set<string>());
 
   const missing = blocks.filter((b) => !outs.has(b));
@@ -64,7 +64,7 @@ export function TranslatableMsg(props: { className: string; seq: number; text: s
   useEffect(() => {
     if (!api || !want || !trigger || missing.length === 0) return;
     let alive = true;
-    // 翻訳は後から頼んだものを先に訳す（後入れ先出し）。下の段落から頼み、上の段落から届くようにする。
+    // 翻訳は後から頼んだものを先に訳す（後入れ先出し）。下の段落から頼み、上の段落から到着するようにする。
     for (const b of [...missing].reverse()) {
       void api.translate(b).then((out) => {
         if (!alive) return;

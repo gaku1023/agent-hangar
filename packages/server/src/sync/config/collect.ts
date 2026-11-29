@@ -9,14 +9,14 @@ import { findSecret } from './secrets.ts';
 import { canonicalJson, CLAUDE_KEYS2_KEYS, sortSettings, type DroppedKey } from './settingsSort.ts';
 
 /**
- * 手元の ~/.claude から、運ぶ項目を集める（設定の同期の設計書の 3 章）。
+ * ローカルの ~/.claude から、運ぶ項目を集める（設定の同期の設計書の 3 章）。
  * 読むだけで、何も書かない。
  *
  * 運ぶもの：CLAUDE.md、keybindings.json、settings.json の鍵（sortSettings が仕分ける）、
  * skills、commands、agents、~/.claude/memory、プロジェクトのメモリ（hangar のプロジェクトの id で運ぶ）。
- * シンボリックリンクは辿らず、大きすぎるファイルと除外の名前は拾わない（旧実装と同じ決まり）。
+ * シンボリックリンクは辿らず、大きすぎるファイルと除外の名前は取得しない（旧実装と同じ決まり）。
  *
- * 秘密らしい文字列のある項目は withheld にして返す。送る側は送らないが、手元に有ることは 3 方向の判定に要るので、項目としては残す。
+ * 秘密らしい文字列のある項目は withheld にして返す。送る側は送らないが、ローカルに有ることは 3 方向の判定に要るので、項目としては残す。
  */
 
 /** 項目の数の上限。想定外に大きな木（skills に何かを展開した、など）で束が膨らまないようにする。 */
@@ -31,7 +31,7 @@ export type LocalItem = {
   size: number;
   marks: ConfigExecMark[];
   content: Buffer;
-  /** 手元の更新時刻（ファイルの mtime。settings の鍵は settings.json の mtime）。競合の札に出す。 */
+  /** ローカルの更新時刻（ファイルの mtime。settings の鍵は settings.json の mtime）。競合のカードに出す。 */
   mtime: number | null;
   /** 書き込み先。ファイルは設定の入れ物からの相対パス、settings は `settings.json#<鍵>`。 */
   target: string;
@@ -52,8 +52,8 @@ export type UnsentCandidate = {
 };
 
 /**
- * 手元にあるが運べないものの id。リンク、大きすぎるファイル、読めないファイル、件数の上限を超えたもの、リンクのディレクトリの下、読めない settings.json。
- * これらは項目として集められないので、相手から同名の項目が届いても「手元に無い」と見て create と判定してはいけない（適用すると手元を上書きする）。
+ * ローカルにあるが運べないものの id。リンク、大きすぎるファイル、読めないファイル、件数の上限を超えたもの、リンクのディレクトリの下、読めない settings.json。
+ * これらは項目として集められないので、他の PC から同名の項目が到着しても「ローカルに無い」と見て create と判定してはいけない（適用するとローカル側を上書きする）。
  * ids は個別の id、prefixes は、その下の id を全部塞ぐ前置（`file:commands/`、`settings:`、`memory:<プロジェクトの id>/`）。
  */
 export type Blocked = { ids: Set<string>; prefixes: string[] };
@@ -110,7 +110,7 @@ export function collectLocal(o: { db: Db; deviceId: string; claudeDir: string; a
 
   const add = (id: string, kind: ConfigItemKind, label: string, target: string, content: Buffer, marks: ConfigExecMark[], mtime: number | null): void => {
     if (items.has(id)) return;
-    // 上限を超えたものは運ばないが、手元にあることは覚える。
+    // 上限を超えたものは運ばないが、ローカルにあることは覚える。
     if (items.size >= maxItems) { blocked.ids.add(id); return; }
     const hash = sha256(content);
     let withheld: 'secret' | null = null;
@@ -145,7 +145,7 @@ export function collectLocal(o: { db: Db; deviceId: string; claudeDir: string; a
   const relOf = (abs: string): string => toPosix(path.relative(claudeDir, abs));
   if (!keys2) for (const rel of ['CLAUDE.md', 'keybindings.json']) addFile(rel, path.join(claudeDir, rel));
   for (const top of keys2 ? [] : ['skills', 'commands', 'agents', 'memory']) {
-    // 入れ物の途中がリンクなら、その先は読まない。ただし、そこに同名の項目が届いて上書きされないよう、塞ぎに入れる。
+    // 入れ物の途中がリンクなら、その先は読まない。ただし、そこに同名の項目が到着して上書きされないよう、塞ぎに入れる。
     let st: fs.Stats;
     try { st = fs.lstatSync(path.join(claudeDir, top)); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') blockRel(top); continue; }
     if (st.isSymbolicLink() || !st.isDirectory()) { blockRel(top); if (st.isSymbolicLink()) noteLink(kindOfRel(`${top}/x`), top); continue; }
@@ -180,7 +180,7 @@ export function collectLocal(o: { db: Db; deviceId: string; claudeDir: string; a
   let json: unknown = null;
   const settingsRead = readRegular(path.join(claudeDir, 'settings.json'));
   const rawSettings = typeof settingsRead === 'object' ? settingsRead : null;
-  // リンク、大きすぎる、読めない、JSON でない、オブジェクトでない settings.json には、相手の鍵を書き込めない。
+  // リンク、大きすぎる、読めない、JSON でない、オブジェクトでない settings.json には、他の PC の鍵を書き込めない。
   const blockSettings = (): void => { if (keys2) for (const k of CLAUDE_KEYS2_KEYS) blocked.ids.add(settingsId(k)); else blocked.prefixes.push('settings:'); };
   if (settingsRead === 'blocked') blockSettings();
   if (rawSettings) {

@@ -48,7 +48,7 @@ const refusal = async (p: Promise<unknown> | (() => unknown)): Promise<string> =
 };
 
 describe('send_to_session', () => {
-  it('道具の名前に入っている', () => {
+  it('ツールの名前に入っている', () => {
     expect(TOOL_NAMES).toContain('send_to_session');
     expect(TOOL_NAMES).toContain('read_session_screen');
   });
@@ -117,7 +117,7 @@ describe('send_to_session', () => {
     deps = { ...deps, runs: { start: deps.runs.start } };
     expect(await refusal(send({ session_id: alphaId, text: 'x' }))).toContain('tmux');
   });
-  it('質問か許可の札で待っている相手には貼らずに断り、answer_ask を使うよう返す', async () => {
+  it('質問か許可の確認で待っている会話には貼らずに断り、answer_ask を使うよう返す', async () => {
     addRun('d', 'hangar-rA');
     for (const waitingFor of ['question', 'permission'] as const) {
       goLive({ status: 'waiting', waitingFor });

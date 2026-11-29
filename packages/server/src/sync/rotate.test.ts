@@ -60,7 +60,7 @@ import { SyncStateStore } from './state.ts';
 /**
  * PC の解除と世代の回し（sync/rotate.ts）。
  * 偽のクラウドに 3 台（pc-a、pc-b、pc-c）を置き、pc-a が pc-c を解除する。
- * 落ちたときの再開は、同じ DB の sync_state と、cloud.json の写し（cfg.current）から部品を作り直して確かめる。
+ * 落ちたときの再開は、同じ DB の sync_state と、cloud.json のコピー（cfg.current）から部品を作り直して確かめる。
  */
 
 type Pc = {
@@ -87,12 +87,12 @@ async function setup(ids = ['pc-a', 'pc-b', 'pc-c']) {
     return { id, wire, cfg, keyring, roster: new RosterStore(wire, keyring, cfg, id), state: s ?? new SyncStateStore(openDb(':memory:')) };
   };
   const a = await pcOf(ids[0]!, seeded.configs[ids[0]!]!);
-  /** 落ちた後の起動の真似。同じ DB と、cloud.json の写しから作り直す。 */
+  /** 落ちた後の起動の真似。同じ DB と、cloud.json のコピーから作り直す。 */
   const restart = (pc: Pc) => pcOf(pc.id, pc.cfg.current, pc.state);
   return { seeded, wire: seeded.wire, a, pcOf, restart, pairs, recovery };
 }
 
-/** 試し直しの間を待たない（次の周回へ譲るだけ）。 */
+/** 再試行の間を待たない（次の周回へ譲るだけ）。 */
 const quick = (): Promise<void> => new Promise((r) => setTimeout(r, 2));
 
 const opts = (pc: Pc, wire: RotateWire = pc.wire, more: { sleep?: (ms: number) => Promise<void>; roster?: RosterStore } = {}) => ({
@@ -235,7 +235,7 @@ describe('revokePc', () => {
     const old = await Keyring.fromConfig(seeded.configs['pc-c']!);
     await expect(openRoster(old.at(2)!.roster, got.version, fromBase64Url(got.sealed)!)).rejects.toBeInstanceOf(E2eOpenError);
 
-    // 解除した PC は、手元に新しい世代の鍵が無く、Worker からは 401 で断られる。
+    // 解除した PC は、この PC に新しい世代の鍵が無く、Worker からは 401 で断られる。
     expect(old.at(3)).toBeNull();
     await expect(wire.asDevice('pc-c').getKeyboxes()).rejects.toBeInstanceOf(RevokedError);
   });
@@ -263,7 +263,7 @@ describe('revokePc', () => {
     expect(await resumeRotation(opts(await restart(again)))).toBe(false);
   });
 
-  it('解除の口に届かずに落ちても、次の起動で解除からやり直す', async () => {
+  it('解除の口に到達せずに落ちても、次の起動で解除からやり直す', async () => {
     const { wire, a, restart } = await setup();
     await expect(revokePc({ id: 'pc-c', ...opts(a, crashingAt(a.wire, 'revokeDevice')) })).rejects.toThrow('crashed');
     expect(rotation(a)).toMatchObject({ id: 'pc-c', newEpoch: 3, step: 'revoke' });
@@ -372,12 +372,12 @@ describe('revokePc', () => {
     expect(a.wire.calls.length).toBe(0);
   });
 
-  it('解除済みの自分（RevokedError）では再開を試し直さない。ほかの失敗は試し直す', () => {
+  it('解除済みの自分（RevokedError）では再開を再試行しない。ほかの失敗は再試行する', () => {
     expect(retriesRotation(new RevokedError())).toBe(false);
     expect(retriesRotation(new Error('offline'))).toBe(true);
   });
 
-  it('続きの試し直しは、起動の失敗と動いている間の解除の失敗のどちらでも 5 分後に 1 つだけ予約し、解除済みの自分と記録の無いときは予約しない', async () => {
+  it('続きの再試行は、起動の失敗と動いている間の解除の失敗のどちらでも 5 分後に 1 つだけ予約し、解除済みの自分と記録の無いときは予約しない', async () => {
     const queued: { fn: () => void; ms: number }[] = [];
     const timers = { set: (fn: () => void, ms: number) => { const h = { fn, ms }; queued.push(h); return h; }, clear: (h: unknown) => { queued.splice(queued.indexOf(h as never), 1); } };
     let fails: unknown[] = [new Error('offline')];
@@ -404,7 +404,7 @@ describe('revokePc', () => {
     pending = false;
     r.failed(new Error('offline'));
     expect(queued).toHaveLength(0);
-    // 試し直しが解除済みで落ちたら、それ以上は予約しない。
+    // 再試行が解除済みで落ちたら、それ以上は予約しない。
     pending = true;
     fails = [new RevokedError()];
     r.failed(new Error('offline'));
@@ -438,7 +438,7 @@ describe('revokePc', () => {
     expect(a.keyring.current().epoch).toBe(3);
   });
 
-  it('名簿に足したばかりで Worker にまだいない PC（承認の途中）は捨てずに試し直し、端末になれば置く', async () => {
+  it('名簿に足したばかりで Worker にまだいない PC（承認の途中）は捨てずに再試行、端末になれば置く', async () => {
     const { wire, a, pairs } = await setup(['pc-a', 'pc-b', 'pc-c', 'pc-d']);
     wire.storeForScan().devices.delete('pc-d');
     await a.roster.update((r) => ({ ...r, entries: r.entries.map((e) => (e.id === 'pc-d' ? { ...e, joinedAt: Date.now() } : e)) }));
@@ -778,7 +778,7 @@ describe('revokePhone（スマホの解除）', () => {
     const b2 = (await phoneM(wire, 'phone-b', phones['phone-b']!))!;
     expect(b2.epoch).toBe(2);
     expect(await opensFeed(b2.key, feedRow.sealed)).toBe(true);
-    // A の keybox は古い世代のままで、端末トークンも無効。手元の M では新しい世代の素を開けない。
+    // A の keybox は古い世代のままで、端末トークンも無効。ローカルの M では新しい世代の素を開けない。
     expect(wire.phoneKeybox('phone-a')?.epoch).toBe(1);
     expect(await opensFeed(a1.key, feedRow.sealed)).toBe(false);
     await expect(wire.asDevice('phone-a').listDevices()).rejects.toBeInstanceOf(RevokedError);
@@ -804,7 +804,7 @@ describe('revokePhone（スマホの解除）', () => {
     expect(await resumeRotation(opts(again))).toBe(false);
   });
 
-  it('解除の口に届かずに落ちても、次の起動で解除してから M を回す', async () => {
+  it('解除の口に到達せずに落ちても、次の起動で解除してから M を回す', async () => {
     const { wire, a, restart } = await setup(['pc-a', 'pc-b']);
     const phones = await pairPhones(a, ['phone-a', 'phone-b']);
     await expect(revokePhone({ id: 'phone-a', ...opts(a, crashingAt(a.wire, 'revokeDevice')) })).rejects.toThrow('crashed');
@@ -888,7 +888,7 @@ function recordingRoster<W extends FakeWireClient>(w: W): { wire: W; puts: { ver
   return { wire, puts };
 }
 
-/** 解除した PC の手元の世代鍵で開ける名簿のうち、スマホ用の鍵 M の世代の一覧。 */
+/** 解除した PC のローカルの世代鍵で開ける名簿のうち、スマホ用の鍵 M の世代の一覧。 */
 async function phoneEpochsOpenableBy(old: Keyring, puts: { version: number; sealed: string }[]): Promise<number[]> {
   const out: number[] = [];
   for (const p of puts) {
@@ -920,7 +920,7 @@ describe('PC の解除とスマホ用の鍵 M', () => {
     await revokePc({ id: 'pc-c', ...opts(a, a.wire, { roster }) });
     expect(rotation(a)).toBeNull();
 
-    // 名簿の M は次の世代になり、この PC の手元にも写り、残りのスマホに置いてある。
+    // 名簿の M は次の世代になり、この PC にもコピーされ、残りのスマホに置いてある。
     expect(await phonesIn(a)).toMatchObject({ ids: ['phone-a', 'phone-b'], phoneKey: { epoch: 2 } });
     expect(a.keyring.phoneKey()?.epoch).toBe(2);
     expect(a.cfg.current.phoneKey?.epoch).toBe(2);
@@ -936,7 +936,7 @@ describe('PC の解除とスマホ用の鍵 M', () => {
     expect(await opensFeed(m2b.key, feedRow.sealed)).toBe(true);
     expect(await opensFeed(m1.key, feedRow.sealed)).toBe(false);
 
-    // 解除した PC は新しい M を持たない。手元の世代鍵で開ける名簿（D1 の写しを含む）に、新しい M は入っていない。
+    // 解除した PC は新しい M を持たない。ローカルの世代鍵で開ける名簿（D1 のコピーを含む）に、新しい M は入っていない。
     expect(c.keyring.phoneKey()?.epoch).toBe(1);
     expect(puts.length).toBeGreaterThan(0);
     const openable = await phoneEpochsOpenableBy(c.keyring, puts);
@@ -1002,7 +1002,7 @@ describe('PC の解除とスマホ用の鍵 M', () => {
     expect(await phonesIn(again)).toMatchObject({ ids: ['phone-b'], phoneKey: { epoch: 3 } });
     expect((await phoneM(wire, 'phone-b', phones['phone-b']!))?.epoch).toBe(3);
 
-    // 解除した PC の手元の鍵で開ける名簿には、最後の M（世代 3）は入っていない。
+    // 解除した PC のローカルの鍵で開ける名簿には、最後の M（世代 3）は入っていない。
     const openable = await phoneEpochsOpenableBy(c.keyring, [...puts, ...putsB, ...putsAgain]);
     expect(openable.every((n) => n < 3)).toBe(true);
     // もう一度起動しても M は回さない。

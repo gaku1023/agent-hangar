@@ -32,7 +32,7 @@ function OutText(props: { seq: number; part: string; text: string; tone?: 'surfa
 
 function DiffView(props: { seq: number; body: Extract<ToolBody, { kind: 'diff' }> }) {
   const t = useT();
-  // 見出しと行を 1 本の並びにして、畳んだときは先頭から DIFF_LINES 行だけを描く。
+  // 見出しと行を 1 本の並びにして、折りたたんだときは先頭から DIFF_LINES 行だけを描く。
   const rows: ({ kind: 'head'; text: string } | { kind: 'line'; line: DiffLine })[] = [];
   for (const h of props.body.hunks) {
     if (h.header) rows.push({ kind: 'head', text: h.header });
@@ -139,7 +139,7 @@ function Body(props: { item: ToolItemProps }): ReactNode {
 }
 
 /**
- * ツールの 1 行（T1）。押すと下に中身を開く。札の色は手の種類（K1、色は live-explainer の色帯に合わせる）。
+ * ツールの 1 行（T1）。押すと下に中身を開く。ラベルの色は手の種類（K1、色は live-explainer の色バーに合わせる）。
  * compact は、続けて呼んだツールのまとめ（ToolGroup）を開いた中の 1 行で、字を小さくして同じ中身を開く。
  */
 export function ToolItem({ sessionId, item, compact = false }: { sessionId: string; item: ToolItemProps; compact?: boolean }) {

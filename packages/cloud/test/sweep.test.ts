@@ -93,7 +93,7 @@ describe('孤児の掃除', () => {
     expect(await bucketKeys()).toEqual([B('justnow')]);
   });
 
-  it('本体の無い索引を消す（降ろす側が永久に 404 を踏み続けない）', async () => {
+  it('本体の無い索引を消す（ダウンロードする側が永久に 404 を踏み続けない）', async () => {
     const now = Date.now();
     await orphanIndex(B('gone'), now - 2 * HOUR);
     expect((await put(B('live'), 'honbun')).status).toBe(201);
@@ -209,7 +209,7 @@ describe('消す直前に置き直しが着地しても、生きているもの�
   it('索引の行（`head` の後に `PUT` が着地する筋）', async () => {
     const now = Date.now();
     const key = B('live2');
-    // 本体の無い索引を置く。`PUT` が落ちた跡そのもので、端末が送り直す相手である。
+    // 本体の無い索引を置く。`PUT` が落ちた跡そのもので、端末が送り直す対象である。
     await orphanIndex(key, now - 2 * HOUR);
     const env = { ...cloud.env, BUCKET: bucketWithLanding(cloud.env.BUCKET, key, async () => { await put(key, 'okurinaoshi'); }) };
     const r = await sweepOnce(env, now);

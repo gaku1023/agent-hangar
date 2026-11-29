@@ -2,8 +2,8 @@
  * URL のハッシュを画面の正とするための受け口。
  *
  * 履歴の段に「アプリの中で何段目か」の印を押す。
- * これが要るのは、アプリの最初の頁より前へ戻らせないためである。
- * デスクトップではその手前がサーバの起動を待つ頁で、そこへ戻ると二度と遷移せず詰む。
+ * これが要るのは、アプリの最初のページより前へ戻らせないためである。
+ * デスクトップではその手前がサーバの起動を待つページで、そこへ戻ると二度と遷移せず詰む。
  */
 
 export type HistoryLike = { readonly state: unknown; replaceState(state: unknown, title: string, url?: string): void; go(delta: number): void };

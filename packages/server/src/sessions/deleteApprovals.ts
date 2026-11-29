@@ -6,9 +6,9 @@ import { sessionTitleOf } from '../mobile/feed.ts';
 import { DeleteError } from './trash.ts';
 
 /**
- * MCP の delete_session の依頼を、利用者が答えるまで預かる（#547）。
- * 手元だけの表（delete_approvals）で、同期しない。依頼を受けた PC の画面と、その PC 宛てのスマホの操作でだけ答える。
- * 答える口は画面の HTTP とスマホの問い合わせだけで、MCP の道具には出さない（mcp/toolClasses.ts）。
+ * MCP の delete_session の依頼を、利用者が答えるまで保留する（#547）。
+ * ローカルだけの表（delete_approvals）で、同期しない。依頼を受けた PC の画面と、その PC 宛てのスマホの操作でだけ答える。
+ * 答える口は画面の HTTP とスマホの問い合わせだけで、MCP のツールには出さない（mcp/toolClasses.ts）。
  *
  * 状態は pending（待ち）、failed（承認したが消せなかった）、rejected（断った）の 3 つである。消せたら行を外す。
  * rejected の行は REJECT_HOLD_MS の間だけ残し、同じ会話への再度の依頼を断られたままにする。インジェクションされたエージェントが頼み続けても、利用者を煩わせないためである。
@@ -16,7 +16,7 @@ import { DeleteError } from './trash.ts';
 
 /** 断った依頼を覚えておく長さ。過ぎれば同じ会話をまた頼める。 */
 export const REJECT_HOLD_MS = 24 * 3_600_000;
-/** 答えを待てる依頼の上限。超える依頼は積まない（帯が埋まらないように）。 */
+/** 答えを待てる依頼の上限。超える依頼は積まない（バナーが埋まらないように）。 */
 export const PENDING_MAX = 20;
 
 export type RequestOutcome = { outcome: 'pending'; id: string; created: boolean } | { outcome: 'rejected'; id: string } | { outcome: 'too_many' };
@@ -32,7 +32,7 @@ const clipTitle = (s: string): string => {
 
 const rowOf = (db: Db, id: string): Row | undefined => db.prepare('select * from delete_approvals where id = ?').get(id) as Row | undefined;
 
-/** 依頼を預かる。同じ会話の行があれば増やさない。 */
+/** 依頼を保留する。同じ会話の行があれば増やさない。 */
 export function requestDeleteApproval(db: Db, o: { sessionId: string; fromSessionId: string | null; now: number }): RequestOutcome {
   const cur = db.prepare('select * from delete_approvals where session_id = ?').get(o.sessionId) as Row | undefined;
   if (cur?.state === 'pending') return { outcome: 'pending', id: cur.id, created: false };

@@ -17,8 +17,8 @@ import { usePresence } from './primitives/usePresence.ts';
  * 押すと節の中に欄が開き（growIn）、再発行の確認、作成、表示、末尾 4 文字の入力の段を、同じ欄の中で切り替える（resizeFrom と fadeIn）。
  * 暗号鍵は 120 秒たつと伏せる。「保存しました」で入力の欄が伸びて開き（growIn）、暗号鍵を伏せ字にする。
  * 入力の段では、コピー、ファイルに保存、残り時間を出さない。保存先を開いて読み返させるためで、コピーで末尾を確かめられないようにする。
- * ファイルに保存は、殻の中なら殻の保存のダイアログ、ブラウザならダウンロード（runtime/recoveryKeyOut.ts）。
- * コピーは、60 秒たってクリップボードが写した値のままなら空にする。
+ * ファイルに保存は、デスクトップアプリの中なら Rust 側の保存のダイアログ、ブラウザならダウンロード（runtime/recoveryKeyOut.ts）。
+ * コピーは、60 秒たってクリップボードにコピーした値のままなら空にする。
  * 末尾 4 文字が合うまで「完了」は押せない。確認が済むまで、サーバーは名簿も keybox も差し替えない。
  */
 
@@ -35,7 +35,7 @@ export function CloudRecoveryButton(props: { m: CloudMemberProps }) {
 }
 
 /**
- * リカバリーキーの欄。ボタンの下に growIn で開き、閉じると collapseOut で畳んでから外す。
+ * リカバリーキーの欄。ボタンの下に growIn で開き、閉じると collapseOut で折りたたんでから外す。
  * 節が外れたら（設定の画面を離れたなど）、リカバリーキーの文字列を Store から捨てる。
  */
 export function CloudRecoveryKey(props: { m: CloudMemberProps }) {
@@ -118,7 +118,7 @@ function RecoveryPanel(props: { r: CloudRecoveryProps; panelRef: RefObject<HTMLE
  * 表示と入力の段（試作 D2 の「リカバリーキーを表示」と「末尾を入力」）。
  * 見出し、作成日、URL、暗号鍵（区切りつきの base32）を並べ、コピーとファイルへの保存、120 秒の残り時間の棒を出す。
  * 入力の段では暗号鍵を伏せ字にし、コピー、保存、残り時間を出さず、戻る口として小さな「もう一度表示」だけを残す。
- * 時間切れの帯は入力の段では出さない（入力の段から時間が尽きても、帯と入力の欄を同時に出さない）。
+ * 時間切れのバナーは入力の段では出さない（入力の段から時間が尽きても、バナーと入力の欄を同時に出さない）。
  * 末尾 4 文字が合うまで「完了」を押せない。入力はサーバーの照合と同じくそろえて比べる。
  */
 function RecoveryShown(props: { r: CloudRecoveryProps; closing: boolean }) {

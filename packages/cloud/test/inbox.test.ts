@@ -37,7 +37,7 @@ async function createInbox(token: string): Promise<{ inboxId: string; privateKey
 }
 
 /**
- * 外から届く webhook の真似。
+ * 外から到着する webhook の真似。
  * 認証も互換の版の見出しも付けない（GitHub は付けられない）。
  */
 const hook = (inboxId: string, body: string, headers: Record<string, string> = {}) =>
@@ -74,7 +74,7 @@ const openBell = async (token: string) => {
     new Promise<PeerBellMessage | { t: string }>((resolve, reject) => {
       const m = queue.shift();
       if (m !== undefined) return resolve(JSON.parse(m));
-      const t = setTimeout(() => reject(new Error('呼び鈴に何も届きませんでした')), ms);
+      const t = setTimeout(() => reject(new Error('常時接続に何も届きませんでした')), ms);
       waiters.push((v) => {
         clearTimeout(t);
         resolve(JSON.parse(v));
@@ -308,14 +308,14 @@ describe('掃除', () => {
   });
 });
 
-describe('呼び鈴', () => {
+describe('常時接続', () => {
   it("rings the owner's bell with kind event", async () => {
     const { inboxId } = await createInbox(a);
     const bellA = await openBell(a);
     const bellB = await openBell(b);
     expect((await hook(inboxId, 'ping')).status).toBe(202);
     expect(await bellA.next()).toEqual({ t: 'peer', kind: 'event', id: inboxId });
-    // 持ち主ではない PC の呼び鈴は鳴らない。
+    // 所有者ではない PC へは常時接続で通知されない。
     await expect(bellB.next(300)).rejects.toThrow();
     bellA.close();
     bellB.close();

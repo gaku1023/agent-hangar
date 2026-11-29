@@ -1,6 +1,6 @@
 import type { CopyDrag } from './termRewrite.ts';
 
-/** ドラッグを放してから、届いた写しをそのドラッグのものとみなす間。Claude Code と tmux は放したときに写す。 */
+/** ドラッグを放してから、到着したコピーをそのドラッグのものとみなす間。Claude Code と tmux は放したときに写す。 */
 export const DRAG_COPY_MS = 3000;
 
 /**
@@ -20,7 +20,7 @@ export function trackDrag(el: EventTarget, win: EventTarget, toCell: (clientX: n
     start = null;
   };
   el.addEventListener('mousedown', down, true);
-  // 放すのは端末の外のこともあるので、窓で受ける。
+  // 放すのは端末の外のこともあるので、ウィンドウで受ける。
   win.addEventListener('mouseup', up, true);
   return {
     /** 放してから DRAG_COPY_MS 以内のドラッグ。無ければ null。 */

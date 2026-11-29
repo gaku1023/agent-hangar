@@ -14,7 +14,7 @@ describe('findGit', () => {
     expect(findGit(host({ platform: 'darwin', onPath: '/opt/homebrew/bin/git' }))).toBe('/opt/homebrew/bin/git');
     expect(findGit(host({ platform: 'linux', onPath: '/usr/bin/git' }))).toBe('/usr/bin/git');
   });
-  // macOS の /usr/bin/git は入れ物で、コマンドライン・デベロッパツールが無いと、起こしただけで入れる窓が出る。
+  // macOS の /usr/bin/git は入れ物で、コマンドライン・デベロッパツールが無いと、起動しただけで入れるダイアログが出る。
   it('macOS の /usr/bin/git は、開発ツールが入っているときだけ使う', () => {
     expect(findGit(host({ platform: 'darwin', onPath: '/usr/bin/git' }))).toBeNull();
     expect(findGit(host({ platform: 'darwin', onPath: '/usr/bin/git', files: ['/Library/Developer/CommandLineTools/usr/bin/git'] }))).toBe('/usr/bin/git');
@@ -32,7 +32,7 @@ describe('findGit', () => {
     expect(gitInstallCommand('win32')).toBe('winget install --id Git.Git -e');
     expect(gitInstallCommand('linux')).toBeNull();
   });
-  it('持ち主の違うリポジトリを許すコマンド。空白や引用符は OS のシェルの形で囲む', () => {
+  it('所有者の違うリポジトリを許すコマンド。空白や引用符は OS のシェルの形で囲む', () => {
     expect(safeDirectoryCommand('/Users/you/work/alpha', 'darwin')).toBe('git config --global --add safe.directory /Users/you/work/alpha');
     expect(safeDirectoryCommand('C:/Users/you/work/alpha', 'win32')).toBe('git config --global --add safe.directory C:/Users/you/work/alpha');
     expect(safeDirectoryCommand('/Users/you/my work', 'darwin')).toBe("git config --global --add safe.directory '/Users/you/my work'");

@@ -73,7 +73,7 @@ describe('ダイアログ類（英語）', () => {
     noJapanese();
   });
 
-  it('Paused の入力：札、欄、字数', () => {
+  it('Paused の入力：ステータス、欄、字数', () => {
     const choices = pauseChoices(NOW, en);
     expect(choices.map((c) => c.label)).toEqual(['No date', 'This evening', 'Tomorrow', 'Monday', 'Next week', 'Pick a date…']);
     inEnglish(<PauseDialog sessionId="s1" sessionName="Demo" from="candidate" draft="" candidateNote={null} initialReturnOn="2026-10-07" initialReturnTime="" candidateReturnTime={null} wake={{ suggested: { repo: "acme/app", pr: 567, when: "ci_done" }, repo: "acme/app", pr: 567 }} today="2026-10-06" choices={choices} />);
@@ -143,7 +143,7 @@ describe('ダイアログ類（英語）', () => {
     expect(screen.getByText('Add account')).toBeInTheDocument();
   });
 
-  it('未解決のプロジェクト：この PC で消えたものと、他の PC から届いただけのもの', () => {
+  it('未解決のプロジェクト：この PC で消えたものと、他の PC から到着しただけのもの', () => {
     const { unmount } = inEnglish(<ResolveProjectDialog projectId="p1" name="demo" previousPath="/w/demo" candidates={['/w/demo2']} onQueryCandidates={() => {}} />);
     expect(screen.getByRole('dialog', { name: 'demo: folder not found' })).toBeInTheDocument();
     expect(screen.getByText('Previous path')).toBeInTheDocument();

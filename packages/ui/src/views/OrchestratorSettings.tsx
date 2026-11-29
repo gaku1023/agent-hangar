@@ -14,12 +14,12 @@ import { usePresence } from './primitives/usePresence.ts';
 import { VoiceSettings } from './VoiceSettings.tsx';
 
 /**
- * 設定の「統括」の節。入り切りの行の下に、起動の札（アカウント、モデル、effort）と声を置く。
- * 切ると札の行と声は畳まれ（collapseOut）、入れると伸びて出る（growIn）。設定を開いたときに最初からあるものは動かさない。
- * 札は新しいセッションのダイアログと同じ部品で、選ぶたびに変えた項目だけを保存する。
- * 先頭のアプリの札（設定で有効なアプリが 2 つ以上のとき）でアプリを替えると、モデルと effort とアカウントを空に戻して一緒に保存する。
- * Codex のときの札は新しいセッションの Codex の札（モデルの一覧、推論）で、権限の札は出さない（read-only に固定）。入れ替えの動きは新しいセッションと同じ（agentSwap.ts）。
- * opencode のときは新しいセッションの opencode のモデルの小窓（接続先ごとのまとまり）だけを置き、アカウントと effort とモードと自動承認の札は出さない。
+ * 設定の「統括」の節。入り切りの行の下に、起動のチップ（アカウント、モデル、effort）と声を置く。
+ * 切るとチップの行と声は折りたたまれ（collapseOut）、入れると伸びて出る（growIn）。設定を開いたときに最初からあるものは動かさない。
+ * チップは新しいセッションのダイアログと同じ部品で、選ぶたびに変えた項目だけを保存する。
+ * 先頭のアプリのチップ（設定で有効なアプリが 2 つ以上のとき）でアプリを替えると、モデルと effort とアカウントを空に戻して一緒に保存する。
+ * Codex のときのチップは新しいセッションの Codex のチップ（モデルの一覧、推論）で、権限のチップは出さない（read-only に固定）。入れ替えの動きは新しいセッションと同じ（agentSwap.ts）。
+ * opencode のときは新しいセッションの opencode のモデルのポップオーバー（接続先ごとのまとまり）だけを置き、アカウントと effort とモードと自動承認のチップは出さない。
  */
 export function OrchestratorSettings(props: { orchestrator: OrchestratorSettingsProps; voice?: SettingsProps['voice']; voiceMark?: SettingsProps['save']['voice'] }) {
   const t = useT();

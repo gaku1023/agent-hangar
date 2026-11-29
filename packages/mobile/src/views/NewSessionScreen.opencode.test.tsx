@@ -96,7 +96,7 @@ describe('NewSessionScreen のエージェント', () => {
     expect(p.accountId).toBe('acc-1');
   });
 
-  it('opencode を選ぶとアカウントの段を畳み、札がモード、モデル、自動承認に変わる', async () => {
+  it('opencode を選ぶとアカウントの段を折りたたみ、チップがモード、モデル、自動承認に変わる', async () => {
     const { asker } = await setup();
     pick('プロジェクト', /project-a/);
     expect(chipOf('権限モード')).not.toBeNull();
@@ -169,7 +169,7 @@ describe('NewSessionScreen のエージェント', () => {
     expect(onLaunch).toHaveBeenCalledTimes(1);
   });
 
-  it('学習に使わないモデル（GLM と DeepSeek の無料など）には、PC の小窓と同じ「学習への利用なし」を添える', async () => {
+  it('学習に使わないモデル（GLM と DeepSeek の無料など）には、PC のポップオーバーと同じ「学習への利用なし」を添える', async () => {
     const models: MobileAgentOptions['models'] = [
       { id: 'opencode/glm-5.3-flash-free', label: 'GLM-5.3-Flash Free', group: 'OpenCode Zen', cost: 'free', data: 'no-training' },
       { id: 'opencode/deepseek-v4-flash-free', label: 'DeepSeek V4 Flash Free', group: 'OpenCode Zen', cost: 'free', data: 'no-training' },

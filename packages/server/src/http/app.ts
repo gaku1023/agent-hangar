@@ -57,7 +57,7 @@ export type { SyncSkippedDto, SyncStatusBody };
 
 /**
  * トークンのクッキーの寿命。
- * 期限を書かないとブラウザを閉じたときに消え、そのたびに鍵付きの URL が要る。
+ * 期限を書かないとブラウザを閉じたときに消え、そのたびにトークン付きの URL が要る。
  * ブックマークから開き直せるように 1 年残す。
  */
 const ENTRY_COOKIE_MAX_AGE = 31536000;
@@ -95,7 +95,7 @@ const entryNoticeHtml = (language: Language) => `<!doctype html>
 `;
 /**
  * UI に付ける守りの見出し。
- * `SameSite=Strict` の「サイト」はポートを数えないので、手元の別のポートに置かれたページでもクッキーは載る。
+ * `SameSite=Strict` の「サイト」はポートを数えないので、ローカルの別のポートに置かれたページでもクッキーは載る。
  * 枠に嵌めて被せて押させる手を止めるため、frame-ancestors と X-Frame-Options の両方を返す。
  * ほかの指示は、配っている dist の作りに合わせて絞っている。
  * インライン script は無いので script-src は 'self' だけでよい。
@@ -120,12 +120,12 @@ const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js
 /** HTTP API を組み立てる。/api 配下は認証必須で、/health と UI 配信だけが素通しになる。 */
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
-  // 言語の読み手は、組み立てる側が 1 つ作って渡す。経路と MCP の道具へ同じものを配る。
+  // 言語の読み手は、組み立てる側が 1 つ作って渡す。経路と MCP のツールへ同じものを配る。
   const { language } = deps;
   const { db, deviceId } = deps;
 
   // 鍵の要らない経路なので、起動の進み具合は段階と件数だけを載せる。
-  // compat は互換の版番号で、殻は 4177 の既存のサーバを、自分と同じ版のときだけ採る（apps/desktop/src-tauri/src/health.rs の judge_existing）。
+  // compat は互換の版番号で、Rust 側は 4177 の既存のサーバを、自分と同じ版のときだけ採る（apps/desktop/src-tauri/src/health.rs の judge_existing）。
   app.get('/health', (c) => c.json({ ok: true, version: deps.version, compat: COMPAT_VERSION, ready: deps.ready(), index: deps.indexer.progress() }));
 
   const api = new Hono();
@@ -173,7 +173,7 @@ export function createApp(deps: AppDeps): Hono {
     const assets = path.join(dist, 'assets');
     const index = () => fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
     app.get('/', (c) => {
-      // 鍵付きの URL で開かれたか、もうクッキーを持っているときだけ UI を配る。
+      // トークン付きの URL で開かれたか、もうクッキーを持っているときだけ UI を配る。
       // 素の GET / にクッキーを配ると、curl 1 本で誰でもトークンを取れてしまう。
       const authed = tokenEquals(c.req.query('t'), deps.token) || tokenEquals(tokenFromRequest(c.req.raw.headers, c.req.header('cookie')), deps.token);
       c.header('Cache-Control', 'no-store');
@@ -201,7 +201,7 @@ export function createApp(deps: AppDeps): Hono {
 }
 
 /**
- * MCP のプロジェクトを作る道具（mcp/projectTools.ts）の口。
+ * MCP のプロジェクトを作るツール（mcp/projectTools.ts）の口。
  * 書くのは画面と同じ POST /api/projects と POST /api/sessions/:id/promote の処理で、認証の層を外したその経路だけの Hono に投げる。
  * 名前と場所の検査、未分類の会話の紐づけ、画面への配りは、画面から呼んだときと同じになる。
  */
@@ -226,7 +226,7 @@ function projectAccessOf(deps: AppDeps): NonNullable<ToolDeps['projectAccess']> 
 }
 
 /**
- * MCP の設定の道具（mcp/settingsTools.ts）の口。
+ * MCP の設定のツール（mcp/settingsTools.ts）の口。
  * 書くのは画面と同じ PATCH /api/settings の処理で、認証の層を外した設定の経路だけの Hono に投げる（値の検査、保存、画面への配りをそのまま使う）。
  */
 function settingsAccessOf(deps: AppDeps): NonNullable<ToolDeps['settingsAccess']> {

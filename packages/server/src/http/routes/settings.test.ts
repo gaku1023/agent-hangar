@@ -102,7 +102,7 @@ describe('routes', () => {
     vi.stubEnv('HOME', ws);
     vi.stubEnv('USERPROFILE', ws);
     try {
-      // Windows の偽の道具は hometool.cmd になる。拡張子まで書いたパスで指す。
+      // Windows の偽のツールは hometool.cmd になる。拡張子まで書いたパスで指す。
       const r = await patch({ editor: { id: 'zed', path: `~/bin/${path.basename(tool)}` } });
       expect(r.status).toBe(200);
       expect((await r.json()).editor).toEqual({ id: 'zed', path: tool, fileCmd: '', dirCmd: '', terminal: 'none' });
@@ -205,8 +205,8 @@ describe('routes', () => {
     const r3 = await app.request('/api/settings', { method: 'PATCH', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ nodePath: 7 }) });
     expect(r3.status).toBe(400);
   });
-  // 殻（node.rs）は nodePath を絶対パスとして読み、Node-API が manifest.json の nodeApi 以上で、アーキが同じ Node だけを使う。
-  // 保存のときに同じ条件で確かめ、殻が使わない Node を保存しない。
+  // Rust 側（node.rs）は nodePath を絶対パスとして読み、Node-API が manifest.json の nodeApi 以上で、アーキが同じ Node だけを使う。
+  // 保存のときに同じ条件で確かめ、Rust 側が使わない Node を保存しない。
   const NEED = { napi: 10, min: '22.14', arch: 'arm64' };
   it('nodePath は node の実行ファイルの絶対パスだけを受け、Node-API が足りてアーキが同じ Node だけを保存する', async () => {
     const node = exe('node');
@@ -217,7 +217,7 @@ describe('routes', () => {
       return ((await r.json()) as { error: string }).error;
     };
     const right = withNode({ version: '22.14.0', napi: 10, arch: 'arm64' });
-    // ~ で始まる値も弾く。殻は ~ を展開しないので、展開すれば保存できても殻は使えない。
+    // ~ で始まる値も弾く。Rust 側は ~ を展開しないので、展開すれば保存できても Rust 側は使えない。
     for (const p of ['node', './node', 'bin/node', '~/bin/node', '~']) expect(await error(right, p), p).toBe('「Node のパス」には node の実行ファイルのフルパスを入力してください');
     expect(await error(withNode({ version: '20.18.0', napi: 9, arch: 'arm64' }), node)).toBe(`「Node のパス」の ${node} は Node 20.18.0 です。hangar のデータベースとターミナルのネイティブモジュールは Node-API 10 を使うため、Node 22.14 以上が必要です`);
     expect(await error(withNode({ version: '22.14.0', napi: 10, arch: 'x64' }), node)).toBe(`「Node のパス」の ${node} は x64 用の Node です。hangar には arm64 用の Node が必要です`);
@@ -318,7 +318,7 @@ describe('routes', () => {
   });
   it('設定の新しい項目を検査する', async () => {
     const patch = (body: unknown) => app.request('/api/settings', { method: 'PATCH', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    // 実物の置き場（/opt/homebrew/bin/tmux）は PC によって無いので、偽の道具を置いて指す。
+    // 実物のパス（/opt/homebrew/bin/tmux）は PC によって無いので、偽のツールを置いて指す。
     const tmuxBin = exe('tmux');
     expect(await (await patch({ terminalApp: OTHER_TERMINAL, tmuxPath: tmuxBin })).json()).toMatchObject({ terminalApp: OTHER_TERMINAL, tmuxPath: tmuxBin });
     expect((await patch({ terminalApp: 'kitty' })).status).toBe(400);
@@ -451,7 +451,7 @@ describe('設定の往復', () => {
       expect((await patch({ contextAlertTokens: 'x' })).status).toBe(400);
       // 受け口の項目が DTO の項目とそろっていることを、抜けが出たら落ちる形で見る。
       const dto = (await json(await get('/api/settings'))).body as SettingsDto;
-      // 統括（orchestrator）は届いた項目を足して返す形なので、往復の表ではなく専用の試験で見る。
+      // 統括（orchestrator）は受信した項目を足して返す形なので、往復の表ではなく専用の試験で見る。
       // フォルダの信頼の同意（trustedWorkspaceRoot）は読むだけで、POST /api/workspace/trust だけが書く。
       // 許可の方針（permissionPolicy）は読むだけで、統括の set_permission_policy だけが書く。
       expect([...cases.map(([k]) => k), 'orchestrator', 'voice', 'permissionPolicy', 'trustedWorkspaceRoot'].sort()).toEqual(Object.keys(dto).sort());
@@ -461,7 +461,7 @@ describe('設定の往復', () => {
     }
   });
 
-  it('接続先の準備は届いた接続先だけを替え、null と空のコマンドで外す。形の違うものは断る', async () => {
+  it('接続先の準備は受信した接続先だけを替え、null と空のコマンドで外す。形の違うものは断る', async () => {
     const prepOf = async (body: unknown) => (await (await patch({ opencodeProviderPrep: body })).json()).opencodeProviderPrep;
     expect(await prepOf({ gpu: { start: ' gpu up ', stop: 'gpu down', stopAfter: 60 } })).toEqual({ gpu: { start: 'gpu up', stop: 'gpu down', stopAfter: 60 } });
     // 止める時期が知らない値なら既定の 15 分。ほかの接続先は残す。
@@ -471,7 +471,7 @@ describe('設定の往復', () => {
     expect((await patch({ opencodeProviderPrep: { 'a\nb': { start: 'x' } } })).status).toBe(400);
   });
 
-  it('届いた設定の承認の仕方は、既定が毎回で、auto を保存でき、知らない値は断る', async () => {
+  it('受信した設定の承認の仕方は、既定が毎回で、auto を保存でき、知らない値は断る', async () => {
     expect((await json(await get('/api/settings'))).body.configApproval).toBe('each');
     expect((await json(await get('/api/bootstrap'))).body.settings.configApproval).toBe('each');
     expect((await (await patch({ configApproval: 'auto' })).json()).configApproval).toBe('auto');
@@ -496,7 +496,7 @@ describe('設定の往復', () => {
     expect((await patch({ configTargets: null })).status).toBe(400);
     expect((await json(await get('/api/settings'))).body.configTargets).toEqual({ hangar: true });
   });
-  it('設定の同期の種類ごとの状態は、21 鍵を埋めて返し、届いた鍵だけを替え、知らない鍵と取れない値は断る', async () => {
+  it('設定の同期の種類ごとの状態は、21 鍵を埋めて返し、受信した鍵だけを替え、知らない鍵と取れない値は断る', async () => {
     const all = (await json(await get('/api/settings'))).body.configKinds as Record<string, string>;
     expect(Object.keys(all)).toHaveLength(21);
     expect(all.skills).toBe('auto');
@@ -542,7 +542,7 @@ describe('設定の往復', () => {
     }
     expect((await json(await get('/api/settings'))).body.opencodePermissionPreset).toBe(false);
   });
-  it('机の音声の設定は届いた項目だけを替え、取れない値は 400', async () => {
+  it('机の音声の設定は受信した項目だけを替え、取れない値は 400', async () => {
     expect((await json(await get('/api/settings'))).body.voice.mode).toBe('off');
     const r = await patch({ voice: { mode: 'always' } });
     expect(r.status).toBe(200);
@@ -557,7 +557,7 @@ describe('設定の往復', () => {
     sent.length = 0;
     const r = await patch({ orchestrator: { enabled: true, model: 'opus' } });
     expect(r.status).toBe(200);
-    // 届いた項目だけを替え、見張りが書く sessionId は残す。
+    // 受信した項目だけを替え、監視が書く sessionId は残す。
     expect((await r.json()).orchestrator).toEqual({ enabled: true, sessionId: 'keep-me', agent: 'claude-code', model: 'opus', effort: 'medium', account: null, history: [] });
     expect(sent.find((e) => e.type === 'settings.changed')).toMatchObject({ keys: ['orchestrator'], settings: { orchestrator: { enabled: true } } });
     for (const v of [{ sessionId: 'x' }, { enabled: 'true' }, { model: '--evil' }, { effort: 'turbo' }, { extra: 1 }, {}, null, 'on']) {
@@ -667,7 +667,7 @@ describe('設定の往復', () => {
     expect((await (await patch({ codexShareInstructions: false, opencodeShareMcp: true })).json())).toMatchObject({ codexShareInstructions: false, opencodeShareMcp: true });
     const r = await patch({ codexShareMcp: 'yes' });
     expect(r.status).toBe(400);
-    expect((await r.json()).error).toBe('「Claude Code の MCP を渡す」の値の形式が正しくありません');
+    expect((await r.json()).error).toBe('「Claude Code の MCP を共有」の値の形式が正しくありません');
     expect((await json(await get('/api/settings'))).body).toMatchObject({ codexShareInstructions: false, codexShareMcp: false, opencodeShareMcp: true });
   });
   it('opencode を有効にするスイッチ（ベータ）は、既定が切で、保存でき、真偽値でない値は断る', async () => {
@@ -819,13 +819,13 @@ describe('設定の往復', () => {
 });
 
 // 経路は行を書くだけで、画面へのイベントは配る層（events/publisher.ts）が組む。
-// 書いた行のイベントが、1 回だけ、最新の中身で届くことを経路ごとに押さえる。
-describe('書いた行のイベントは配る層から届く', () => {
+// 書いた行のイベントが、1 回だけ、最新の中身で到着することを経路ごとに押さえる。
+describe('書いた行のイベントは配る層から到着する', () => {
   const send = (p: string, body?: unknown, method = 'POST') => app.request(p, { method, headers: { ...H, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const of = <T extends ServerEvent['type']>(type: T) => sent.filter((e): e is Extract<ServerEvent, { type: T }> => e.type === type);
 
   describe('プロジェクト', () => {
-    it('ワークスペースを変えると、新しく登録したプロジェクトと、そこへ入ったセッションが 1 回ずつ届く', async () => {
+    it('ワークスペースを変えると、新しく登録したプロジェクトと、そこへ入ったセッションが 1 回ずつ到着する', async () => {
       const ws2 = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-app3-'));
       try {
         fs.mkdirSync(path.join(ws2, 'other'));

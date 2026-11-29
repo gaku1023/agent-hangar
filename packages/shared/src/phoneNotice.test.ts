@@ -87,7 +87,7 @@ describe('スマホの通知の封じ（sealPhoneNotice / openPhoneNotice）', (
 });
 
 describe('スマホの通知の kind と body（未読）', () => {
-  it('kind と body を写して開ける。body は PHONE_NOTICE_TEXT_MAX 字で切る', async () => {
+  it('kind と body をコピーして開ける。body は PHONE_NOTICE_TEXT_MAX 字で切る', async () => {
     const key = keyBytes(1);
     const long = 'あ'.repeat(PHONE_NOTICE_TEXT_MAX + 50);
     const back = await openPhoneNotice(key, await sealPhoneNotice(key, 1, { ...notice, kind: 'unread', body: long }));

@@ -25,7 +25,7 @@ describe('hookChoiceOf', () => {
     expect(hookChoiceOf(q({ multi: true }), ['Apple'], 'kiwi')).toEqual({ kind: 'question', value: 'Apple, kiwi' });
   });
 
-  it('問いが複数ある札のタブ（step）と、答えが空のときは null', () => {
+  it('問いが複数ある質問のタブ（step）と、答えが空のときは null', () => {
     expect(hookChoiceOf(q({ step: { index: 1, total: 2 } }), ['Red'], undefined)).toBeNull();
     expect(hookChoiceOf(q(), [], undefined)).toBeNull();
   });

@@ -34,7 +34,7 @@ describe('キーマップ', () => {
     expect(matchKey({ key: 'N', metaKey: true, shiftKey: true })).toBe('session.newScratch');
   });
 
-  it('⌘⇧J は統括の柱を開け閉めする。⌘J の右パネルとは別で、一覧に載る', () => {
+  it('⌘⇧J は統括のパネルを開け閉めする。⌘J の右パネルとは別で、一覧に載る', () => {
     expect(matchKey({ key: 'J', metaKey: true, shiftKey: true }, { mac: true, terminal: false })).toBe('orchestrator.toggle');
     expect(matchKey({ key: 'J', code: 'KeyJ', metaKey: true, shiftKey: true }, MAC_TERM)).toBe('orchestrator.toggle');
     expect(matchKey({ key: 'j', metaKey: true })).toBe('transcript.toggle');
@@ -47,7 +47,7 @@ describe('キーマップ', () => {
   });
 
   it('⌘W の説明は、閉じるのがフォーカスのあるペインのシェルタブだけだと書く', () => {
-    expect(labelOf('tab.close')).toBe('操作中のペインのシェルタブを閉じる（無ければペインを分割から外す）');
+    expect(labelOf('tab.close')).toBe('操作中のペインのシェルタブを閉じる（無ければペインを分割から除外）');
   });
 
   it('文字キーは大小を問わない', () => {
@@ -153,7 +153,7 @@ describe('キーマップ', () => {
       // 日本語と英語の両方に説明があり、鍵のまま返ってはいない。
       expect(bindingLabel(ja, b), b.id).not.toBe(b.labelKey);
       expect(bindingLabel(en, b), b.id).not.toBe(b.labelKey);
-      // 引数の置き場が残っていない。
+      // 引数のディレクトリが残っていない。
       expect(bindingLabel(ja, b), b.id).not.toContain('{');
     }
   });

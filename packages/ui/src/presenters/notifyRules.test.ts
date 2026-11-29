@@ -33,8 +33,8 @@ describe('設定の知らせ方の欄', () => {
     expect(present(store({ language: 'en', notifyPreference: { text: 'x', unread: ['done'], os: ['ask', 'progress'], phone: [] } })).rows.map((r) => r.level)).toEqual(['Done', 'Needs you · Progress', 'Off']);
   });
   it('種の依頼文は、決まりがあれば今の決まりを引用し、なければ決めたい旨にする。引用の欄は空', () => {
-    expect(present(store({ notifyPreference: { text: '静かに', unread: [], os: [], phone: [] } })).seed).toEqual({ request: '知らせ方を変えたい。今の決まりは「静かに」。どう変えたいか聞いて。', quote: '' });
+    expect(present(store({ notifyPreference: { text: '静かに', unread: [], os: [], phone: [] } })).seed).toEqual({ request: '通知方法を変更したい。現在の設定は「静かに」。どう変更したいか聞いて。', quote: '' });
     expect(present(store()).seed).toEqual({ request: '知らせ方を決めたい。どう知らせてほしいか聞いて。', quote: '' });
-    expect(present(store({ notifyPreference: { text: '静かに。', unread: [], os: [], phone: [] } })).seed.request).toBe('知らせ方を変えたい。今の決まりは「静かに」。どう変えたいか聞いて。');
+    expect(present(store({ notifyPreference: { text: '静かに。', unread: [], os: [], phone: [] } })).seed.request).toBe('通知方法を変更したい。現在の設定は「静かに」。どう変更したいか聞いて。');
   });
 });

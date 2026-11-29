@@ -7,7 +7,7 @@ const settings = (over: Partial<SettingsDto> = {}): SettingsDto => ({ workspaceR
 const withSettings = (s: SettingsDto | null): Store => ({ ...initialStore(), settings: s });
 
 describe('Presenter から辞書を引く', () => {
-  it('設定が届く前と、言語の項目が無い設定は、日本語で引く', () => {
+  it('設定が到着する前と、言語の項目が無い設定は、日本語で引く', () => {
     expect(storeLanguage(withSettings(null))).toBe('ja');
     expect(storeLanguage(withSettings(settings()))).toBe('ja');
     expect(translatorOf(withSettings(null))('sessions.list.count', { n: 3 })).toBe('3 件のセッション');
@@ -26,7 +26,7 @@ describe('Presenter から辞書を引く', () => {
     expect(translatorOf(before)('common.button.cancel')).toBe('キャンセル');
     expect(translatorOf(after)('common.button.cancel')).toBe('Cancel');
   });
-  it('知らない言語が届いたら、日本語で引く', () => {
+  it('知らない言語が到着したら、日本語で引く', () => {
     expect(storeLanguage(withSettings(settings({ language: 'fr' as 'ja' })))).toBe('ja');
   });
 });

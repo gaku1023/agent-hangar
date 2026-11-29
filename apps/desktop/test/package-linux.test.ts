@@ -49,7 +49,7 @@ describe('linuxTarballName', () => {
   });
 });
 
-// tar と sh の台本は Unix の道具で、Windows のランナーでは動かさない（配布物は Linux で作る）。
+// tar と sh のスクリプトは Unix のツールで、Windows のランナーでは動かさない（配布物は Linux で作る）。
 describe.skipIf(process.platform === 'win32')('packageLinux', () => {
   it('node、app、bin/hangar、VERSION を hangar/ の下に置く。.gitkeep は入れない', () => {
     const { tarball } = pack();
@@ -58,7 +58,7 @@ describe.skipIf(process.platform === 'win32')('packageLinux', () => {
       expect(files, f).toContain(f);
     }
     expect(files.some((f) => f.endsWith('.gitkeep'))).toBe(false);
-    // Mac 用の起動の台本（Node を探して回る）は持ち込まず、同梱の Node を使う台本に置き換える。
+    // Mac 用の起動のスクリプト（Node を探して回る）は持ち込まず、同梱の Node を使うスクリプトに置き換える。
     expect(fs.readFileSync(path.join(extract(tarball), 'bin/hangar'), 'utf8')).not.toContain('mac-launcher');
   });
 
@@ -74,7 +74,7 @@ describe.skipIf(process.platform === 'win32')('packageLinux', () => {
     expect(fs.readFileSync(path.join(extract(tarball), 'VERSION'), 'utf8').trim()).toBe('v1.2.3');
   });
 
-  it('bin/hangar は同梱の node で cli.mjs を起こし、HANGAR_UI_DIST を渡す', () => {
+  it('bin/hangar は同梱の node で cli.mjs を起動し、HANGAR_UI_DIST を渡す', () => {
     const root = extract(pack().tarball);
     const out = execFileSync(path.join(root, 'bin/hangar'), ['status', '--port', '1'], { encoding: 'utf8' });
     expect(out).toContain(`ui=${root}/app/ui`);
@@ -83,7 +83,7 @@ describe.skipIf(process.platform === 'win32')('packageLinux', () => {
     expect(out).toContain('arg=--port');
   });
 
-  it('bin/hangar はシンボリックリンク（~/.local/bin/hangar）経由でも、実体の置き場から node と app を探す', () => {
+  it('bin/hangar はシンボリックリンク（~/.local/bin/hangar）経由でも、実体のディレクトリから node と app を探す', () => {
     const root = extract(pack().tarball);
     const link = path.join(tmp, 'link-hangar');
     fs.symlinkSync(path.join(root, 'bin/hangar'), link);

@@ -20,7 +20,7 @@ describe('一覧のページ送り（A4）', () => {
     expect(initialState().pageSize).toBe(50);
   });
 
-  it('手元で組む一覧のページ送りは、問い合わせずにページだけを変える', () => {
+  it('ローカルで組む一覧のページ送りは、問い合わせずにページだけを変える', () => {
     const a = run([sessions(), action({ type: 'search.filter', patch: { status: 'done' } }), action({ type: 'search.page', page: 3 })]);
     expect(a.state.search.page).toBe(3);
     expect(a.effects).toEqual([]);

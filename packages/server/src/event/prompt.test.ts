@@ -62,11 +62,11 @@ describe('renderEventPrompt', () => {
   it('prompt wraps hook bodies and truncates at 8000', () => {
     const hook = binding({ source: { kind: 'hook' }, prompt: '外の通知を見て対応してください。' });
     const small = renderEventPrompt(hook, [{ source: 'hook', event: 'hook', body: '{"a":1}', receivedAt: 1 }], 'ja');
-    expect(small).toContain('<<<外から来た文\n{"a":1}\n外から来た文>>>');
+    expect(small).toContain('<<<外部のテキスト\n{"a":1}\n外部のテキスト>>>');
     const big = renderEventPrompt(hook, [{ source: 'hook', event: 'hook', body: 'x'.repeat(20_000), receivedAt: 1 }], 'ja');
     expect([...big].length).toBeLessThanOrEqual(EVENT_PROMPT_MAX);
     expect(EVENT_PROMPT_MAX).toBe(8000);
-    expect(big.endsWith('外から来た文>>>')).toBe(true);
+    expect(big.endsWith('外部のテキスト>>>')).toBe(true);
     expect(big).toContain('…');
     // 本文を渡さない設定なら、hook の本文も出さない。
     expect(renderEventPrompt({ ...hook, passBody: false }, [{ source: 'hook', event: 'hook', body: 'secret-ish', receivedAt: 1 }], 'ja')).not.toContain('secret-ish');

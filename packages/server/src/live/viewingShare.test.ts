@@ -54,7 +54,7 @@ describe('ViewingShare', () => {
     expect(urgent).toEqual([true, false]);
   });
 
-  it('前の書き込みの値を行から読み戻す（起こし直した後も、同じなら書かない）', () => {
+  it('前の書き込みの値を行から読み戻す（起動し直した後も、同じなら書かない）', () => {
     noteViewing('win', 's1', clock);
     share().check();
     share().check();

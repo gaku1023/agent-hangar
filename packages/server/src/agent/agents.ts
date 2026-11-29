@@ -5,7 +5,7 @@ export type Agents = {
   of(provider: string): AgentDriver;
 };
 
-/** 新しい会話を起こすときの既定のエージェント。 */
+/** 新しい会話を開始するときの既定のエージェント。 */
 export const DEFAULT_AGENT: AgentKind = 'claude-code';
 
 /** driver を種類で引けるようにまとめる。同じ種類を 2 つ渡すのは組み立ての誤りなので投げる。 */

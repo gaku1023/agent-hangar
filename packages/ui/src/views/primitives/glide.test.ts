@@ -48,7 +48,7 @@ function box(scrollHeight: number, clientHeight = 200) {
 const timing = { ms: 400, ease: (t: number) => t };
 
 describe('createGlide', () => {
-  it('フレームごとに下端へ寄せ、長さの分だけ進んだら止まる', () => {
+  it('フレームごとに下端へスクロールし、長さの分だけ進んだら止まる', () => {
     const c = clock();
     const { el } = box(1200);
     const g = createGlide(el, { frame: c.frame, cancel: c.cancel, now: c.now, timing: () => timing });
@@ -59,7 +59,7 @@ describe('createGlide', () => {
     expect(el.scrollTop).toBe(1000);
     expect(c.pending()).toBe(0);
   });
-  it('寄せる途中で中身が伸びたら、伸びた後の下端まで寄せる', () => {
+  it('スクロールする途中で中身が伸びたら、伸びた後の下端までスクロールする', () => {
     // 行の高さを測り直すと、下端は動いている間にも伸びる。最初の下端で止まると末尾を外す。
     const c = clock();
     const b = box(1200);
@@ -81,7 +81,7 @@ describe('createGlide', () => {
     c.tick(300);
     expect(el.scrollTop).toBe(900);
   });
-  it('寄せている間に利用者が上へ戻したら、それ以上は動かさない', () => {
+  it('スクロールしている間に利用者が上へ戻したら、それ以上は動かさない', () => {
     const c = clock();
     const { el } = box(1200);
     const g = createGlide(el, { frame: c.frame, cancel: c.cancel, now: c.now, timing: () => timing });

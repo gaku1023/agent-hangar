@@ -11,13 +11,13 @@ import { opencodeProbeEnv } from '../src/provider/opencode/compat/version.ts';
 import { authHeader, killGroup, startServe, type ServeProcess } from '../src/provider/opencode/serve/spawn.ts';
 
 /**
- * 本物の opencode を、利用者の記録の置き場から切り離して 1 本だけ起こす道具。
- * 互換の見張り（opencodeLive.test.ts）と見本の採り直し（capture-opencode/run.ts）が同じものを使う。
+ * 本物の opencode を、利用者の記録のディレクトリから切り離して 1 本だけ起動するツール。
+ * 互換の見張り（opencodeLive.test.ts）とサンプルの採り直し（capture-opencode/run.ts）が同じものを使う。
  *
- * - LLM は呼ばない。OpenAI 互換の模擬（startMockLlm）を手元の 127.0.0.1 に立て、決まった並びで道具を呼ばせる。
+ * - LLM は呼ばない。OpenAI 互換の模擬（startMockLlm）をローカルの 127.0.0.1 に立て、決まった並びでツールを呼ばせる。
  * - hangar の MCP の代わりに、同じ形で設定する小さな MCP（startMockMcp）を立てる。
- * - serve は空の環境（opencodeProbeEnv と同じ鍵）に、試しの置き場の `XDG_*_HOME` を足して起こす。
- *   利用者の `~/.config/opencode` と `~/.local/share/opencode` には触らないので、試しの会話は置き場ごと消せる。
+ * - serve は空の環境（opencodeProbeEnv と同じ鍵）に、試験用ディレクトリの `XDG_*_HOME` を足して起動する。
+ *   利用者の `~/.config/opencode` と `~/.local/share/opencode` には触らないので、試しの会話はディレクトリごと消せる。
  * - hangar の MCP は、hangar が serve に渡すのと同じ `OPENCODE_CONFIG_CONTENT`（launch.ts の hangarServeConfig）で渡す。
  */
 
@@ -25,7 +25,7 @@ import { authHeader, killGroup, startServe, type ServeProcess } from '../src/pro
 export const LIVE_ECHO = 'echo hangar-live';
 /** 模擬の LLM が `question` で聞く問い。 */
 export const LIVE_QUESTION = 'Which color do you prefer?';
-/** 模擬の MCP の秘密。見本に残っていないかを見る網にも使う。 */
+/** 模擬の MCP の秘密。サンプルに残っていないかを見る網にも使う。 */
 export const MOCK_MCP_SECRET = 'hangar-live-mcp-secret';
 
 /** 利用者の発言の頭で、模擬の LLM の筋書きを選ぶ。 */
@@ -61,11 +61,11 @@ function readBody(req: http.IncomingMessage): Promise<string> {
 
 /**
  * OpenAI 互換の模擬 LLM（`/v1/chat/completions` の SSE と `/v1/models`）。
- * 頭（TURN:、SLEEP:、HI:）の付いた最後の利用者の発言と、その後に返った道具の結果の数で、次の一手を決める。
+ * 頭（TURN:、SLEEP:、HI:）の付いた最後の利用者の発言と、その後に返ったツールの結果の数で、次のステップを決める。
  * 頭の無い利用者の発言（opencode がターンの途中に差し込む知らせ）は、筋書きの切れ目と見ない。
  * TURN：shell → execute（中で hangar.set_turn_intent）→ write → edit → read → question → 文。execute が無ければ飛ばす。
- * SLEEP：shell で `sleep 20` → 文。HI：文だけ。道具の無い要求（題名づけ）は短い文で答える。
- * chats は chat/completions の要求の本文で、システムプロンプトへの追記がモデルまで届いたかを見るのに使う。
+ * SLEEP：shell で `sleep 20` → 文。HI：文だけ。ツールの無い要求（題名づけ）は短い文で答える。
+ * chats は chat/completions の要求の本文で、システムプロンプトへの追記がモデルまで到達したかを見るのに使う。
  */
 export async function startMockLlm(o: { repo: string }): Promise<MockServer & { chats: string[] }> {
   const requests: string[] = [];
@@ -108,7 +108,7 @@ export async function startMockLlm(o: { repo: string }): Promise<MockServer & { 
       if (tools.length === 0) return sse(text('Mock title'));
       const msgs = (Array.isArray(body.messages) ? body.messages : []).filter(isRec);
       // 筋書きは、頭の付いた利用者の発言で選ぶ。opencode はターンの途中にも利用者の発言を差し込む
-      // （hangar の MCP の道具が後から増えたときの「The Code Mode tool catalog has changed.」）ので、ただ最後の発言を見ると筋書きの頭に戻ってしまう。
+      // （hangar の MCP のツールが後から増えたときの「The Code Mode tool catalog has changed.」）ので、ただ最後の発言を見ると筋書きの頭に戻ってしまう。
       let lastUser = -1;
       msgs.forEach((m, k) => { if (m.role === 'user' && SCENARIO_HEADS.some((h) => userText(m).trimStart().startsWith(h))) lastUser = k; });
       const prompt = lastUser >= 0 ? userText(msgs[lastUser]!).trimStart() : '';
@@ -133,8 +133,8 @@ export async function startMockLlm(o: { repo: string }): Promise<MockServer & { 
 }
 
 /**
- * hangar の MCP の代わり。Streamable HTTP の最小（JSON で答える）で、道具は set_turn_intent の 1 つ。
- * 認証の header が hangar の形（`Bearer <秘密>`）でなければ 401 を返す。calls は呼ばれた道具の名前と引数。
+ * hangar の MCP の代わり。Streamable HTTP の最小（JSON で答える）で、ツールは set_turn_intent の 1 つ。
+ * 認証の header が hangar の形（`Bearer <秘密>`）でなければ 401 を返す。calls は呼ばれたツールの名前と引数。
  */
 export async function startMockMcp(): Promise<MockServer & { calls: { name: string; args: unknown }[] }> {
   const requests: string[] = [];
@@ -170,7 +170,7 @@ export async function startMockMcp(): Promise<MockServer & { calls: { name: stri
   return { url: `${url}/mcp`, requests, calls, close: () => closeServer(server) };
 }
 
-/** 試しの置き場。root の下に XDG の 4 つと作業のフォルダ（repo、シンボリックリンクを解いた形）を作る。 */
+/** 試験用ディレクトリ。root の下に XDG の 4 つと作業のフォルダ（repo、シンボリックリンクを解いた形）を作る。 */
 export type LiveWorld = { root: string; repo: string; xdg: { config: string; data: string; state: string; cache: string } };
 
 export function makeWorld(prefix = 'hangar-opencode-live-'): LiveWorld {
@@ -207,13 +207,13 @@ export function writeUserConfig(w: LiveWorld, llmUrl: string): void {
   }, null, 2));
 }
 
-/** opencode の場所。HANGAR_OPENCODE_BIN（絶対パス）か、hangar と同じ探し方（findOpencode）。空の環境の PATH の先頭に置き場を足すため、絶対パスで返す。 */
+/** opencode の場所。HANGAR_OPENCODE_BIN（絶対パス）か、hangar と同じ探し方（findOpencode）。空の環境の PATH の先頭にディレクトリを足すため、絶対パスで返す。 */
 export function opencodeBin(): string | null {
   const b = process.env.HANGAR_OPENCODE_BIN;
   return b && path.isAbsolute(b) ? b : findOpencode();
 }
 
-/** 空の環境に試しの置き場を足したもの。serve と CLI の両方に使う。 */
+/** 空の環境に試験用ディレクトリを足したもの。serve と CLI の両方に使う。 */
 export function liveEnv(bin: string, w: LiveWorld): NodeJS.ProcessEnv {
   return {
     ...opencodeProbeEnv(bin, process.env),
@@ -221,7 +221,7 @@ export function liveEnv(bin: string, w: LiveWorld): NodeJS.ProcessEnv {
   };
 }
 
-/** serve を 1 本起こす。hangar の MCP は hangar と同じ形で渡す。 */
+/** serve を 1 本起動する。hangar の MCP は hangar と同じ形で渡す。 */
 export function startLiveServe(bin: string, w: LiveWorld, mcpUrl: string): Promise<ServeProcess> {
   return startServe({ bin, env: { ...liveEnv(bin, w), OPENCODE_CONFIG_CONTENT: hangarServeConfig({ url: mcpUrl, secret: MOCK_MCP_SECRET }) }, readyTimeoutMs: 60_000 });
 }
@@ -254,7 +254,7 @@ export async function serveApi(s: { url: string; password: string }, method: str
 export type LiveEvent = { type: string; data: unknown; sessionID: string | null; raw: string };
 
 /**
- * `/api/event` を読み続ける。frames は heartbeat も含む生の全フレーム（見本に書く）、events は data の読めたもの。
+ * `/api/event` を読み続ける。frames は heartbeat も含む生の全フレーム（サンプルに書く）、events は data の読めたもの。
  * waitFor は条件に合う出来事が来るまで待つ（来ていれば即座に返す）。
  */
 export type EventTap = {
@@ -325,7 +325,7 @@ export async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean, wh
   }
 }
 
-/** opencode の CLI を空の環境で 1 回起こす。password を渡すと OPENCODE_PASSWORD に入れる（argv には載せない）。 */
+/** opencode の CLI を空の環境で 1 回起動する。password を渡すと OPENCODE_PASSWORD に入れる（argv には載せない）。 */
 export function runCli(bin: string, args: string[], env: NodeJS.ProcessEnv, o: { password?: string; timeoutMs?: number } = {}): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn(bin, args, { env: { ...env, ...(o.password ? { OPENCODE_PASSWORD: o.password } : {}) }, stdio: ['ignore', 'pipe', 'pipe'] });

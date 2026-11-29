@@ -43,7 +43,7 @@ describe('ホームの検索の結果（名前、要約、トランスクリプ�
     expect(byId.c!.nameMarks).toBeUndefined();
   });
 
-  it('要約に当たった行には「要約に一致」の札の印を付ける', () => {
+  it('要約に当たった行には「要約に一致」のラベルの印を付ける', () => {
     const { state, store } = search(hits, 4);
     const r = presentSessionList(state, store, NOW);
     const byId = Object.fromEntries(r.rows.map((x) => [x.id, x]));
@@ -96,7 +96,7 @@ describe('ホームの検索の結果（名前、要約、トランスクリプ�
     expect(r.rows.every((x) => x.nameMarks === undefined && !x.summaryMatch)).toBe(true);
   });
 
-  it('語の無い検索（触ったファイルだけ）と、手元の一覧は、見出しを付けない', () => {
+  it('語の無い検索（触ったファイルだけ）と、ローカルの一覧は、見出しを付けない', () => {
     const files = search(hits.map((h) => ({ sessionId: h.sessionId, matchCount: 1, snippets: [] })), 4, '');
     const withFile = { ...files.state, search: { text: '', filter: { file: 'a.ts' }, page: 1 } };
     expect(presentSessionList(withFile, files.store, NOW).items).toBeNull();

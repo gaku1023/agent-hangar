@@ -2,7 +2,7 @@
 // 受け取るパスは、呼ぶ側で path.resolve と NFC の正規化を済ませたものとする。
 //
 // 比べ方は、動いている OS ではなくパスの形から決める。
-// DB には、同期で届いた別の OS の端末のパスも入る。Windows で macOS のセッションを見ても、その逆でも、同じ答えになる。
+// DB には、同期で到着した別の OS の端末のパスも入る。Windows で macOS のセッションを見ても、その逆でも、同じ答えになる。
 
 /** ドライブ文字（C:\、C:/）か UNC（\\server）で始まるパスは Windows の形である。 */
 function styleOf(p: string): NodeJS.Platform {
@@ -45,8 +45,8 @@ export function isFsRoot(p: string, platform: NodeJS.Platform = styleOf(p)): boo
 }
 
 /**
- * 作業フォルダにも、フォルダの信頼の置き場にもできない場所か。ホームそのもの、ホームより上（ホームを中に含む場所）、ファイルシステムの根である。
- * 作業フォルダにすると直下が全部プロジェクトとして登録され、信頼の置き場にするとホームの下が全部信頼済みになる。
+ * 作業フォルダにも、信頼ディレクトリにもできない場所か。ホームそのもの、ホームより上（ホームを中に含む場所）、ファイルシステムの根である。
+ * 作業フォルダにすると直下が全部プロジェクトとして登録され、信頼ディレクトリにするとホームの下が全部信頼済みになる。
  * CLI の hangar workspace set と、サーバの POST /api/workspace/trust が同じ規則で断る。dir と home は resolve 済みのものを渡す。
  */
 export function coversHome(dir: string, home: string): boolean {

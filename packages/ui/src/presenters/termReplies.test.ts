@@ -51,15 +51,15 @@ describe('pendingAskTexts', () => {
   const D1 = 'The release is finished and the check stays recorded as unverified.';
   const qs = [{ question: Q, header: 'Session', options: [{ label: 'Done', description: D1 }, { label: 'Paused', description: '明日また見る' }, { label: 'Keep going' }] }];
 
-  it('答えを待っている札の、英語の問いと選択肢の説明を返す。選択肢の名前と日本語は外す', () => {
+  it('答えを待っている質問の、英語の問いと選択肢の説明を返す。選択肢の名前と日本語は外す', () => {
     expect(pendingAskTexts([{ kind: 'assistant', seq: 0, text: EN1 }, ask(1, 'a1', qs)])).toEqual([Q, D1]);
   });
 
-  it('答えた札（同じ toolId の結果がある）は返さない', () => {
+  it('答えた質問（同じ toolId の結果がある）は返さない', () => {
     expect(pendingAskTexts([ask(1, 'a1', qs), { kind: 'tool_result', seq: 2, toolId: 'a1', text: 'Done', isError: false }])).toEqual([]);
   });
 
-  it('動いている間でも、札で答えを待っていれば、そのターンの返答は書き終わっているので返す', () => {
+  it('動いている間でも、質問で答えを待っていれば、そのターンの返答は書き終わっているので返す', () => {
     const events: TranscriptEvent[] = [{ kind: 'user', seq: 0, text: 'go' }, { kind: 'assistant', seq: 1, text: EN1 }, ask(2, 'a1', qs)];
     expect(finishedReplies(events, true)).toEqual([EN1]);
     expect(finishedReplies([...events, { kind: 'tool_result', seq: 3, toolId: 'a1', text: 'Done', isError: false }], true)).toEqual([]);

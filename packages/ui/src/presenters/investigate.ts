@@ -27,7 +27,7 @@ function involved(store: Store, ctx: InvestigateContext): { agent: AgentKind | n
 /** 壊れていない（共有のリンクに問題が無く、ログアウトしていない）アカウントか。 */
 const healthy = (a: AccountDto): boolean => a.linkProblem === null && a.linkConflicts.length === 0 && a.auth?.loggedIn !== false;
 
-/** 調べる会話を起こすアカウント。エラーに絡むものと壊れたものを避け、いまのアカウント、主のアカウントの順に選ぶ。どちらも駄目なら付けない。 */
+/** 調べる会話を起動するアカウント。エラーに絡むものと壊れたものを避け、いまのアカウント、主のアカウントの順に選ぶ。どちらも駄目なら付けない。 */
 function pickAccount(set: AgentAccountsDto, avoid: string | null): string | undefined {
   const ok = (a: AccountDto | undefined): a is AccountDto => !!a && a.id !== avoid && healthy(a);
   const current = set.accounts.find((a) => a.id === set.currentId);
@@ -38,7 +38,7 @@ function pickAccount(set: AgentAccountsDto, avoid: string | null): string | unde
 /**
  * 「エージェントで調査…」で開く新しいセッションのダイアログの種（NewSessionSeed）。
  * 依頼の文と、エラーの引用（操作、エラー、コード、ファイル、エージェント、アカウントと設定ディレクトリ、版と OS）に分ける。
- * 手元の会話に渡すものなので、パスもエラーの文も伏せない。言葉はアプリの表示言語にする。
+ * ローカルの会話に渡すものなので、パスもエラーの文も伏せない。言葉はアプリの表示言語にする。
  */
 export function investigateSeed(store: Store, ctx: InvestigateContext, platform: string = clientPlatform()): NewSessionSeed {
   const t = translatorOf(store);
@@ -80,7 +80,7 @@ function workerOutdatedLines(store: Store, w: InvestigateWorker, t: Translate): 
   ];
 }
 
-/** エージェントごとに、調べる会話を起こすアカウント（pickAccount）。avoid は agent のアカウントのうち避ける id。どれも選べなければ undefined。 */
+/** エージェントごとに、調べる会話を起動するアカウント（pickAccount）。avoid は agent のアカウントのうち避ける id。どれも選べなければ undefined。 */
 function pickAccounts(store: Store, agent: AgentKind | null, avoid: string | null): NewSessionSeed['accounts'] {
   const accounts: { [K in AccountAgent]?: string } = {};
   for (const a of ['claude-code', 'codex'] as const) {
@@ -96,8 +96,8 @@ export const canLaunchGuide = (store: Store): boolean => !!store.setupGuide && !
 
 /**
  * 「エージェントで診断…」（setupGuide.launch）で開く新しいセッションのダイアログの種。
- * 依頼の文はすゝめの一言（設定の札とホームの「仕上げ」の行が写させていたもの）で、引用はいまの準備の状況（帯と同じ文）と版と OS である。
- * 引用はエラーではないので中立の色にする。すゝめの写しか準備の確かめがまだ無ければ null。
+ * 依頼の文はすゝめの一言（設定のカードとホームの「仕上げ」の行が写させていたもの）で、引用はいまの準備の状況（バナーと同じ文）と版と OS である。
+ * 引用はエラーではないので中立の色にする。すゝめのコピーか準備の確かめがまだ無ければ null。
  */
 export function setupGuideSeed(store: Store, platform: string = clientPlatform()): NewSessionSeed | null {
   if (!store.setupGuide || !store.readiness) return null;

@@ -9,12 +9,12 @@ import type { Db } from './open.ts';
  * - `write` は、この端末が共有の表に書いたもの（db/shared.ts の upsertShared と softDeleteShared）。changes に 1 行が積まれているので、同期はこれだけを push の契機にする。
  * - `apply` は、同期で他の端末から降りてきた行（sync/apply.ts）。changes には積まれていないので、push し返さない。
  * - `touch` は、行そのものは書いていないが、その行から組む DTO の中身が変わったもの。
- *   索引が手元だけの表（本文の索引、集計）を書き直したときや、セッションの紐づけでプロジェクトの中身が変わったときに使う。
+ *   索引がローカルだけの表（本文の索引、集計）を書き直したときや、セッションの紐づけでプロジェクトの中身が変わったときに使う。
  */
 export type RowOrigin = 'write' | 'apply' | 'touch';
 export type RowOp = 'upsert' | 'delete';
 /**
- * urgent は write のときだけ立つ。ほかの PC に早く見せたい変更（run の新規と終了、会話の新規）で、同期が最小間隔を飛ばして push し、ほかの PC を鳴らす。
+ * urgent は write のときだけ立つ。ほかの PC に早く見せたい変更（run の新規と終了、会話の新規）で、同期が最小間隔を飛ばして push し、ほかの PC へ通知する。
  */
 export type RowChange = { db: Db; table: string; rowId: string; op: RowOp; origin: RowOrigin; urgent?: boolean };
 
@@ -36,7 +36,7 @@ const pending = new Map<Db, PendingNotice[]>();
  * 外側のトランザクションに包まれているときは、その最外が確定するまで遅れる（そのぶん同期ではなくなる）。
  * 巻き戻った write は呼ばれない。
  * 購読が投げても、他の購読にも書き込んだ側にも波及しない。
- * 購読はプロセスに 1 つの集まりなので、複数の DB を開くときは `c.db` で自分の分だけを拾う。
+ * 購読はプロセスに 1 つの集まりなので、複数の DB を開くときは `c.db` で自分の分だけを受け取る。
  */
 export function onRowChange(cb: RowChangeListener): () => void {
   listeners.add(cb);

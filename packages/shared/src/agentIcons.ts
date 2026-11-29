@@ -4,21 +4,21 @@ import { AGENT_DISPLAY_NAME, AGENT_KINDS, type AgentKind } from './agents.ts';
  * 一覧、サイドバー、ターミナルのタブ、スマホの画面は、どれもここの絵を使う。
  * 絵を差し替えるときは、このファイルだけを直す。
  *
- * Claude Code の絵は Clawd（起動の見出しの文字絵）を升に起こしたもので、opencode の絵は opencode.ai/brand の公式の SVG である。
+ * Claude Code の絵は Clawd（起動の見出しの文字絵）を升に変換したもので、opencode の絵は opencode.ai/brand の公式の SVG である。
  * どちらも各社の商標で、hangar は非公式のツールである（README の「商標」の節）。
- * Codex の絵は、ChatGPT.app に同梱の Codex の公式のアイコン（白い地に青紫の雲と `>_`）を、小さく読めるように起こし直して縮めたものである。
+ * Codex の絵は、ChatGPT.app に同梱の Codex の公式のアイコン（白い地に青紫の雲と `>_`）を、小さく読めるように変換し直して縮めたものである。
  * OpenAI の商標で、承認は得ていない。opencode と Clawd と同じく、指摘されたら直す（このファイルだけを直す）。
  */
 
 /** 絵の種類は AgentKind と同じ。どの種類にも絵がある。知らない種類（古いサーバの値）は agentIconKindOf が null を返し、描く側は枠だけを置く。 */
 export const AGENT_ICON_KINDS = AGENT_KINDS;
 export type AgentIconKind = AgentKind;
-/** light は明るい地（一覧、サイドバー、選んでいないタブ）、dark は暗い地（ターミナルの板につながる、選んだタブ）に置く絵。 */
+/** light は明るい地（一覧、サイドバー、選んでいないタブ）、dark は暗い地（ターミナルのパネルにつながる、選んだタブ）に置く絵。 */
 export type AgentIconTone = 'light' | 'dark';
 
 /**
  * 1 つの絵。width と height は描く大きさ（px）。
- * stretch は縦横比を保たずに枠いっぱいに伸ばす（Clawd の縦 2 倍）。crisp は升の縁をぼかさない。
+ * stretch は縦横比を保たずに枠いっぱいに伸ばす（Clawd の縦 2 倍）。crisp は升の枠線をぼかさない。
  */
 export type AgentIconArt = { viewBox: string; width: number; height: number; stretch: boolean; crisp: boolean; paths: { d: string; fill: string }[] };
 
@@ -29,7 +29,7 @@ export const AGENT_ICON_FRAME = { width: 20, height: 14 } as const;
 export const AGENT_LABEL: Record<AgentIconKind, string> = AGENT_DISPLAY_NAME;
 
 /**
- * Clawd の升。Claude Code の起動の見出しの文字絵（▐▛███▜▌ / ▝▜█████▛▘ / ▘▘ ▝▝）を、1 文字 2×2 の升に起こしたもの。
+ * Clawd の升。Claude Code の起動の見出しの文字絵（▐▛███▜▌ / ▝▜█████▛▘ / ▘▘ ▝▝）を、1 文字 2×2 の升に変換したもの。
  * 文字の升は縦長なので、描くときに縦を 2 倍にする。
  */
 export const CLAWD_ROWS: readonly string[] = [
@@ -61,9 +61,9 @@ const OPENCODE_OUTER = 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z';
 const opencode = (inner: string, outer: string): AgentIconArt => ({ viewBox: '0 0 240 300', width: 9.6, height: 12, stretch: false, crisp: false, paths: [{ d: OPENCODE_INNER, fill: inner }, { d: OPENCODE_OUTER, fill: outer }] });
 
 /**
- * Codex の公式のアイコン（64×64 の png）を、20×14 の枠に 14px で置いて読める SVG に起こし直したもの。
+ * Codex の公式のアイコン（64×64 の png）を、20×14 の枠に 14px で置いて読める SVG に変換し直したもの。
  * 白い角丸の地、青紫の雲（円の重なり）、白い `>` と `_`。勾配は使わず、雲は 1 色にした。
- * 地が白いので暗い地でもそのまま読める。明るい地では、白が溶けないよう灰色の細い縁を 1 枚下に敷く。
+ * 地が白いので暗い地でもそのまま読める。明るい地では、白が溶けないよう灰色の細い枠線を 1 枚下に敷く。
  */
 const CODEX_TILE = (inset: number) => {
   const r = 14 - inset;

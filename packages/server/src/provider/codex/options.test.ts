@@ -67,7 +67,7 @@ describe('CodexOptionsService', () => {
     const fresh = make({ run: async () => { throw new Error('boom'); } });
     await expect(fresh.svc.get()).rejects.toThrow('boom');
   });
-  it('last は手元の一覧を待たずに返す。無ければ null を返して裏で取り始め、取れたら返す。間が空いていれば返したあとで取り直す', async () => {
+  it('last はローカルの一覧を待たずに返す。無ければ null を返して裏で取り始め、取れたら返す。間が空いていれば返したあとで取り直す', async () => {
     const { svc, calls, advance } = make();
     expect(svc.last()).toBeNull();
     await svc.get();

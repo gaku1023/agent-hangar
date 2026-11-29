@@ -2,7 +2,7 @@
 //! 依存を増やさず、生の HTTP を TcpStream で書く。
 //!
 //! 宛先は信用できない。
-//! 4177 に別のプログラムがいるかもしれず、その相手が何を返すかは分からない。
+//! 4177 に別のプログラムがいるかもしれず、その接続先が何を返すかは分からない。
 //! そのため、あふれない算術、応答全体の締め切り、本文の上限の 3 つを必ず守る。
 
 use std::io::{ErrorKind, Read, Write};
@@ -21,10 +21,10 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
 /// 進まない時計を渡されても必ず終わるための歯止めである。
 const MAX_TRIES: u32 = 10_000;
 
-/// 殻が名乗る互換の版。同梱するサーバと同じ版である。
-/// 正本は `packages/shared/src/compat.ts` の `COMPAT_VERSION` で、ここはその写しである。
-/// 片方だけ変えると `apps/desktop/test/config.test.ts` の「殻が名乗る互換の版」が落ちる。
-/// 殻は 4177 で動いている既存のサーバを、この版と同じ版を名乗るときだけ採る（`judge_existing`）。
+/// Rust 側が名乗る互換の版。同梱するサーバと同じ版である。
+/// 正本は `packages/shared/src/compat.ts` の `COMPAT_VERSION` で、ここはそのコピーである。
+/// 片方だけ変えると `apps/desktop/test/config.test.ts` の「Rust 側が名乗る互換の版」が落ちる。
+/// Rust 側は 4177 で動いている既存のサーバを、この版と同じ版を名乗るときだけ採る（`judge_existing`）。
 pub const COMPAT_VERSION: u64 = 13;
 
 /// chunked 転送のボディを連結する。
@@ -85,14 +85,14 @@ fn left(start: Instant, timeout: Duration) -> Option<Duration> {
 /// 接続できない、期限切れ、形が壊れている、大きすぎれば None。
 ///
 /// `timeout` は 1 回の read の上限ではなく、接続から応答を読み終えるまでの全体の締め切りである。
-/// 少しずつ永遠に垂れ流す相手に対しても、この時間で諦める。
-/// `Connection: close` を送るので、相手が閉じるまでを応答として読む。
+/// 少しずつ永遠に垂れ流す接続先に対しても、この時間で諦める。
+/// `Connection: close` を送るので、接続先が閉じるまでを応答として読む。
 pub fn http_get(addr: SocketAddr, path: &str, timeout: Duration) -> Option<(u16, String)> {
     http_get_with(addr, path, &[], timeout)
 }
 
 /// 見出しを足して GET する（`http_get` と同じ読み方）。
-/// 鍵の要る経路（通知の並び）を読むのに使う。見出しの名前と値は殻が決めたものだけを渡し、改行を含めない。
+/// 鍵の要る経路（通知の並び）を読むのに使う。見出しの名前と値は Rust 側が決めたものだけを渡し、改行を含めない。
 pub fn http_get_with(
     addr: SocketAddr,
     path: &str,
@@ -116,7 +116,7 @@ pub fn http_get_with(
         format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\n{extra}Connection: close\r\n\r\n");
     s.set_write_timeout(Some(left(start, timeout)?)).ok()?;
     // 1 回の write_all で送る。
-    // 断片に分けると、要求を 1 回だけ read して閉じる相手から RST を受けうる。
+    // 断片に分けると、要求を 1 回だけ read して閉じる接続先から RST を受けうる。
     s.write_all(request.as_bytes()).ok()?;
     s.flush().ok()?;
 
@@ -192,12 +192,12 @@ pub fn probe_health(addr: SocketAddr) -> bool {
     probe_health_with_timeout(addr, PROBE_TIMEOUT)
 }
 
-/// 4177 で応えた相手をどう扱うか。
+/// 4177 で応えた接続先をどう扱うか。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Existing {
     /// hangar のサーバは居ない。誰も応えないか、hangar の応答ではない。
     Absent,
-    /// 互換の版の合う hangar のサーバが居る。子を起こさずに採る。
+    /// 互換の版の合う hangar のサーバが居る。子を起動せずに採る。
     Adopt,
     /// 互換の版の合わない hangar のサーバが居る。採らない。
     /// `theirs` はその版で、`compat` を載せない古いサーバは 0 である。
@@ -207,7 +207,7 @@ pub enum Existing {
 /// `/health` の応答から、既存のサーバを採るかを決める。
 /// hangar の応答（`is_healthy`）でなければ、版を問わずに「居ない」とする。
 /// `compat` が無いか、0 以上の整数として読めない応答は、版 0 として読む（`packages/shared/src/compat.ts` の `parseCompat` と同じ）。
-/// 比べ方は一致である。版の違うサーバの UI を出すと、殻とサーバの合図（起動の進み具合、殻の命令）が食い違っても気付けない。
+/// 比べ方は一致である。版の違うサーバの UI を出すと、Rust 側とサーバの合図（起動の進み具合、Rust 側の命令）が食い違っても気付けない。
 pub fn judge_existing(status: u16, body: &str, ours: u64) -> Existing {
     if !is_healthy(status, body) {
         return Existing::Absent;
@@ -262,7 +262,7 @@ pub struct Boot {
 }
 
 /// `/health` の応答から起動の進み具合を読む。hangar の応答でなければ None。
-/// `ready` を真偽値で持たない応答も None にする。殻が採るのは互換の版の合うサーバだけで、それは必ず `ready` を持つ。
+/// `ready` を真偽値で持たない応答も None にする。Rust 側が採るのは互換の版の合うサーバだけで、それは必ず `ready` を持つ。
 /// 数は信用せず、整数でなければ 0、済んだ数が全体を超えれば全体に丸める。知らない段階は Idle にする。
 pub fn boot_state(status: u16, body: &str) -> Option<Boot> {
     if !is_healthy(status, body) {
@@ -342,7 +342,7 @@ mod tests {
     use std::sync::Arc;
 
     /// 試験で使う短い締め切り。
-    /// 全体の締め切りが効いていれば、意地悪な相手でもこの程度で終わる。
+    /// 全体の締め切りが効いていれば、意地悪な接続先でもこの程度で終わる。
     const T: Duration = Duration::from_millis(300);
 
     /// 1 接続だけ受けて固定の応答を返す。
@@ -515,7 +515,7 @@ mod tests {
     }
 
     /// `ready` を真偽値で持たない応答（進み具合を載せる前の古いサーバなど）は読まない。
-    /// 殻は互換の版の合うサーバだけを採り、それは必ず `ready` を持つ。
+    /// Rust 側は互換の版の合うサーバだけを採り、それは必ず `ready` を持つ。
     #[test]
     fn boot_state_does_not_read_a_response_without_ready() {
         assert_eq!(boot_state(200, r#"{"ok":true,"version":"1.2.3"}"#), None);
@@ -688,7 +688,7 @@ mod tests {
         );
     }
 
-    /// サイズ欄が `ffffffffffffffff` の相手を、ソケット越しに確かめる。
+    /// サイズ欄が `ffffffffffffffff` の接続先を、ソケット越しに確かめる。
     /// 落ちずに偽を返す。
     #[test]
     fn probe_health_survives_an_absurd_chunk_size_over_a_socket() {
@@ -701,7 +701,7 @@ mod tests {
         );
     }
 
-    /// chunked を始めて終端を送らずに切る相手。
+    /// chunked を始めて終端を送らずに切る接続先。
     #[test]
     fn probe_health_rejects_a_truncated_chunked_body() {
         let addr = serve_once("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n1d\r\n{\"ok\":true,\"version\":\"1.2.3\"}\r\n5\r\nab");
@@ -713,7 +713,7 @@ mod tests {
         );
     }
 
-    /// 少しずつ永遠に垂れ流す相手に対して、全体の締め切りで諦める。
+    /// 少しずつ永遠に垂れ流す接続先に対して、全体の締め切りで諦める。
     #[test]
     fn http_get_gives_up_on_a_slow_trickle() {
         let stop = Arc::new(AtomicBool::new(false));
@@ -746,7 +746,7 @@ mod tests {
         );
     }
 
-    /// 何も返さずに黙る相手にも、全体の締め切りで諦める。
+    /// 何も返さずに黙る接続先にも、全体の締め切りで諦める。
     #[test]
     fn http_get_gives_up_on_a_silent_server() {
         let stop = Arc::new(AtomicBool::new(false));
@@ -770,7 +770,7 @@ mod tests {
         );
     }
 
-    /// 数百 MB を送りつける相手は、本文の上限で打ち切る。
+    /// 数百 MB を送りつける接続先は、本文の上限で打ち切る。
     #[test]
     fn http_get_stops_reading_a_huge_body() {
         let addr = serve_with(|mut s| {
@@ -795,7 +795,7 @@ mod tests {
         assert_eq!(got, Some(None));
     }
 
-    /// 要求を 1 回だけ read して即座に応答し、閉じる相手。
+    /// 要求を 1 回だけ read して即座に応答し、閉じる接続先。
     /// 要求を 1 回の write_all で送っていれば、最初の read で全部が読める。
     #[test]
     fn http_get_works_with_a_server_that_reads_once_and_closes() {
@@ -813,7 +813,7 @@ mod tests {
         }
     }
 
-    /// 版の合うサーバだけを採る。合わなければ、相手の版を添えて採らない。
+    /// 版の合うサーバだけを採る。合わなければ、接続先の版を添えて採らない。
     #[test]
     fn judge_existing_adopts_only_a_server_of_the_same_compat() {
         let body =
@@ -847,7 +847,7 @@ mod tests {
         }
     }
 
-    /// hangar でない相手は、版を問う前に「居ない」とする。殻は採らずに、同梱のサーバを起こしにいく。
+    /// hangar でない接続先は、版を問う前に「居ない」とする。Rust 側は採らずに、同梱のサーバを起動しにいく。
     #[test]
     fn judge_existing_treats_another_program_as_absent() {
         assert_eq!(

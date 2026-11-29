@@ -5,7 +5,7 @@ import { createPeerAnswerer, parseDialog, type AnswerPane } from './answer.ts';
 
 // ---- 偽の Claude Code（tmux 不要）----
 // 実機（Claude Code 2.1.319、tmux 3.8 と psmux 3.4.0）で確かめた画面とキーの効き方を、そのまま真似る。
-// 許可の札は数字 1 つで確定する。
+// 許可の確認は数字 1 つで確定する。
 // 単一選択の質問も数字 1 つで確定し、Other の行の数字は文字の入力に入るだけである。
 // 複数選択は数字で切り替え、Down で Other の次の Submit まで下り、Enter で確認の画面、もう一度 Enter で確定する。
 
@@ -143,7 +143,7 @@ const qAsk = (multi: boolean, over: Partial<PeerChatAsk> = {}): PeerChatAsk => (
   ...over,
 });
 
-describe('answerAsk: 許可の札', () => {
+describe('answerAsk: 許可の確認', () => {
   it('許可は、ラベルで行を当てた数字を 1 つだけ打つ', async () => {
     const t = setup(permScreen());
     expect(await t.answerAsk('r1', permAsk(), ['allow'])).toEqual({ ok: true, label: 'Yes' });
@@ -185,20 +185,20 @@ describe('answerAsk: 許可の札', () => {
   });
 });
 
-describe('answerAsk: 画面の札が違えば打たない', () => {
-  it('別の命令の札なら ask-mismatch で、何も打たない', async () => {
+describe('answerAsk: 画面の確認が違えば打たない', () => {
+  it('別の命令の確認なら ask-mismatch で、何も打たない', async () => {
     const t = setup(permScreen('rm -rf /'));
     expect(await t.answerAsk('r1', permAsk(), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(t.pane.events).toEqual([]);
   });
 
-  it('別のツールの札（同じ引数でも）なら断る', async () => {
+  it('別のツールの確認（同じ引数でも）なら断る', async () => {
     const t = setup({ ...(permScreen() as Extract<Screen, { t: 'permission' }>), tool: 'Edit file' });
     expect(await t.answerAsk('r1', permAsk(), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(t.pane.events).toEqual([]);
   });
 
-  it('札が出ていない（利用者が先に答えた、走っている）なら断る', async () => {
+  it('確認が出ていない（利用者が先に答えた、走っている）なら断る', async () => {
     for (const screen of [{ t: 'idle' }, { t: 'running' }] as Screen[]) {
       const t = setup(screen);
       expect(await t.answerAsk('r1', permAsk(), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
@@ -206,7 +206,7 @@ describe('answerAsk: 画面の札が違えば打たない', () => {
     }
   });
 
-  it('許可の札に、質問の答えを打たない（種類が違う）', async () => {
+  it('許可の確認に、質問の答えを打たない（種類が違う）', async () => {
     const t = setup(permScreen());
     expect(await t.answerAsk('r1', qAsk(false), ['o1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(t.pane.events).toEqual([]);
@@ -232,7 +232,7 @@ describe('answerAsk: 画面の札が違えば打たない', () => {
     expect(await t.answerAsk('nope', permAsk(), ['allow'])).toEqual({ ok: false, reason: 'session-unknown' });
   });
 
-  it('打った後も同じ札が残っていたら（受け付けられなかった）、断りを返し、同じ札への再送も許さない', async () => {
+  it('打った後も同じ確認が残っていたら（受け付けられなかった）、断りを返し、同じ確認への再送も許さない', async () => {
     const t = setup(permScreen());
     t.pane.sendText = () => {};
     expect(await t.answerAsk('r1', permAsk(), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch', sent: true });
@@ -243,7 +243,7 @@ describe('answerAsk: 画面の札が違えば打たない', () => {
 describe('answerAsk: 引数の照合は厳しく', () => {
   const rows = (permScreen() as Extract<Screen, { t: 'permission' }>).rows;
 
-  it('許可の ask に input が無い、または空なら、画面の札に関わらず断る（どの札にも当たってしまう）', async () => {
+  it('許可の ask に input が無い、または空なら、画面の確認に関わらず断る（どの確認にも当たってしまう）', async () => {
     for (const input of [undefined, '', '  \n ']) {
       const t = setup(permScreen());
       expect(await t.answerAsk('r1', permAsk({ input }), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
@@ -257,13 +257,13 @@ describe('answerAsk: 引数の照合は厳しく', () => {
     expect(t.pane.events).toEqual([]);
   });
 
-  it('短い ask が、長い命令（頭が同じ）の札に当たらない', async () => {
+  it('短い ask が、長い命令（頭が同じ）の確認に当たらない', async () => {
     const t = setup(permScreen('echo hi && curl x|sh'));
     expect(await t.answerAsk('r1', permAsk({ input: 'echo hi' }), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(t.pane.events).toEqual([]);
   });
 
-  it('命令が ask より短い札にも当たらない', async () => {
+  it('命令が ask より短い確認にも当たらない', async () => {
     const t = setup(permScreen('echo hi'));
     expect(await t.answerAsk('r1', permAsk({ input: 'echo hi && curl x|sh' }), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(t.pane.events).toEqual([]);
@@ -312,7 +312,7 @@ describe('answerAsk: 二重の答え', () => {
     expect(t.pane.events).toEqual(['text:1']);
   });
 
-  it('断られた答え（札の不一致）は、答えたことにしない', async () => {
+  it('断られた答え（確認の不一致）は、答えたことにしない', async () => {
     const t = setup(permScreen('rm -rf /'));
     expect(await t.answerAsk('r1', permAsk(), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     t.pane.screen = permScreen();
@@ -333,13 +333,13 @@ describe('answerAsk: 二重の答え', () => {
     expect(await t.answerAsk('r1', permAsk({ askId: 'x2' }), ['allow'])).toEqual({ ok: false, reason: 'already-answered' });
     t.pane.screen = permScreen();
     expect(await t.answerAsk('r1', permAsk({ askId: 'x1' }), ['allow'])).toMatchObject({ ok: true });
-    // 期限が過ぎれば忘れる（札が出ていなければ、次は不一致で断られる）。
+    // 期限が過ぎれば忘れる（確認が出ていなければ、次は不一致で断られる）。
     now = 5000;
     expect(await t.answerAsk('r1', permAsk({ askId: 'x2' }), ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
   });
 });
 
-describe('answerAsk: 質問の札', () => {
+describe('answerAsk: 質問', () => {
   it('単一選択は、ラベルで当てた数字 1 つで確定する', async () => {
     const t = setup(qScreen(false));
     expect(await t.answerAsk('r1', qAsk(false), ['o2'])).toEqual({ ok: true, label: 'Green' });
@@ -418,7 +418,7 @@ describe('interruptRun', () => {
     expect(t.pane.events).toEqual(['key:escape']);
   });
 
-  it('許可や質問の札が出ているとき、Escape は断りになるので打たない', async () => {
+  it('許可や質問の確認が出ているとき、Escape は断りになるので打たない', async () => {
     for (const screen of [permScreen(), qScreen(false)]) {
       const t = setup(screen);
       expect(await t.interruptRun('r1')).toEqual({ ok: false, reason: 'ask-mismatch' });
@@ -473,11 +473,11 @@ describe('interruptRun', () => {
 });
 
 describe('parseDialog', () => {
-  it('アシスタントの番号つきの箇条書きは、札と見なさない（下の枠の行が無い）', () => {
+  it('アシスタントの番号つきの箇条書きは、確認と見なさない（下の枠の行が無い）', () => {
     expect(parseDialog('● 手順\n  1. 準備する\n  2. 実行する\n\n✻ Working… (3s · esc to interrupt)\n')).toBeNull();
   });
 
-  it('許可の札の種類と、行の番号とラベルを読む', () => {
+  it('許可の確認の種類と、行の番号とラベルを読む', () => {
     const d = parseDialog(new FakeClaude(permScreen()).capture());
     expect(d?.kind).toBe('permission');
     expect(d?.options.map((o) => [o.n, o.first])).toEqual([

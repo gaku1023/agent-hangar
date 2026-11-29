@@ -14,7 +14,7 @@ beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-artifact-
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('parsePublishedUrl', () => {
-  it('新旧の URL を拾い、無ければ null', () => {
+  it('新旧の URL を読み取り、無ければ null', () => {
     expect(parsePublishedUrl('Published /tmp/a.html at https://claude.ai/code/artifact/0199a2b3-1111-7000-8000-000000000001\nWatching: yes')).toBe('https://claude.ai/code/artifact/0199a2b3-1111-7000-8000-000000000001');
     expect(parsePublishedUrl('Done. https://claude.ai/artifact/abc123XYZ.')).toBe('https://claude.ai/artifact/abc123XYZ');
     expect(parsePublishedUrl('Read 3 files')).toBeNull();
@@ -27,7 +27,7 @@ describe('artifactCallOf', () => {
     expect(artifactCallOf({ action: 'read', url: 'x' })).toEqual({ filePath: null, description: null, icon: null });
     expect(artifactCallOf('nope')).toEqual({ filePath: null, description: null, icon: null });
   });
-  it('icon が無ければ、以前の favicon（絵文字）を拾う。両方あれば icon', () => {
+  it('icon が無ければ、以前の favicon（絵文字）を読み取る。両方あれば icon', () => {
     expect(artifactCallOf({ favicon: '📊' }).icon).toBe('📊');
     expect(artifactCallOf({ icon: 'map', favicon: '📊' }).icon).toBe('map');
   });

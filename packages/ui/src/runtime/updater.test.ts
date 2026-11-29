@@ -48,7 +48,7 @@ function setup(opts: { stored?: Record<string, unknown>; bridge?: Partial<Update
 }
 
 describe('更新の確認の頻度', () => {
-  it('起動したら殻の版を読み、すぐ 1 度確認する', async () => {
+  it('起動したら Rust 側の版を読み、すぐ 1 度確認する', async () => {
     const s = setup();
     s.runner.start();
     await flush();
@@ -56,7 +56,7 @@ describe('更新の確認の頻度', () => {
     expect(s.bridge.check).toHaveBeenCalledTimes(1);
   });
 
-  it('起動の確認で、前にインストールに失敗した版が見つかったら、失敗の札にする', async () => {
+  it('起動の確認で、前にインストールに失敗した版が見つかったら、失敗の通知カードにする', async () => {
     const s = setup({ bridge: { check: vi.fn(async () => ({ version: '1.5.0', notes: null, failed: 'blocked' as const })) } });
     s.runner.start();
     await flush();
@@ -72,7 +72,7 @@ describe('更新の確認の頻度', () => {
     expect(s.state().phase).toEqual({ kind: 'available', version: '1.5.0' });
   });
 
-  it('知らせを切っていれば、前にインストールに失敗した版でも自動では失敗の札を出さない', async () => {
+  it('知らせを切っていれば、前にインストールに失敗した版でも自動では失敗の通知カードを出さない', async () => {
     const s = setup({ stored: { 'update.notify': false }, bridge: { check: vi.fn(async () => ({ version: '1.5.0', notes: null, failed: 'blocked' as const })) } });
     s.runner.start();
     await flush();
@@ -113,7 +113,7 @@ describe('更新の確認の頻度', () => {
     expect(s.state()).toMatchObject({ manual: true, phase: { kind: 'available', version: '1.5.0' } });
   });
 
-  it('殻が版を答えなければ（古い殻、権限で断られた）、updater は無いものとして何もしない', async () => {
+  it('Rust 側が版を答えなければ（古い Rust 側、権限で断られた）、updater は無いものとして何もしない', async () => {
     const s = setup({ bridge: { status: vi.fn(async () => { throw new Error('not allowed'); }) } });
     s.runner.start();
     await flush();
@@ -174,7 +174,7 @@ describe('取得とインストール', () => {
     expect(s.state().phase).toEqual({ kind: 'failed', step: 'download', version: '1.5.0', reason: 'signature' });
   });
 
-  it('見つけた版が無いときに取得を押しても、殻を呼ばない', async () => {
+  it('見つけた版が無いときに取得を押しても、Rust 側を呼ばない', async () => {
     const s = setup({ bridge: { check: vi.fn(async () => ({ version: null, notes: null })) } });
     s.runner.start();
     await flush();
@@ -185,7 +185,7 @@ describe('取得とインストール', () => {
     expect(s.bridge.install).not.toHaveBeenCalled();
   });
 
-  it('準備ができてから再起動して更新を押すと、殻にインストールを頼む。失敗は失敗にする', async () => {
+  it('準備ができてから再起動して更新を押すと、Rust 側にインストールを頼む。失敗は失敗にする', async () => {
     const s = setup({ bridge: { install: vi.fn(async () => { throw new UpdateFailure('permission'); }) } });
     s.runner.start();
     await flush();
@@ -229,7 +229,7 @@ describe('閉じた版と知らせのスイッチ', () => {
 describe('リリースノート', () => {
   const note = (version: string) => ({ version, body: '', before: null, points: [] });
 
-  it('起動したら同梱のノートを置き、見つけた版のノートを目録から受け取る', async () => {
+  it('起動したら同梱のノートを置き、見つけた版のノートを一覧から受け取る', async () => {
     const s = setup({ bridge: { check: vi.fn(async () => ({ version: '1.5.0', notes: '## 足したこと' })) }, bundled: [note('1.4.2')] });
     s.runner.start();
     await flush();

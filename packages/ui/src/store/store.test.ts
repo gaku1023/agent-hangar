@@ -26,7 +26,7 @@ describe('索引の段階', () => {
 });
 
 describe('作業フォルダ', () => {
-  it('未登録の一覧は、取るまで null で、届いたら持つ', () => {
+  it('未登録の一覧は、取るまで null で、到着したら持つ', () => {
     expect(initialStore().workspaceDirs).toBeNull();
     const dirs = [{ name: 'a', path: '/w/a' }];
     expect(applyWorkspaceDirs(initialStore(), dirs).workspaceDirs).toEqual(dirs);
@@ -115,20 +115,20 @@ describe('store', () => {
     s = applyEventsPage(s, k, { sessionId: 's1', events: [{ kind: 'assistant', seq: 1, text: 'b' }], total: 2, nextSeq: null }, true);
     expect(s.events[k]?.items.map((e) => e.seq)).toEqual([0, 1]);
     expect(s.events[k]?.nextSeq).toBeNull();
-    // 同じ seq が重なって届いても増えない
+    // 同じ seq が重なって到着しても増えない
     s = applyEventsPage(s, k, { sessionId: 's1', events: [{ kind: 'assistant', seq: 1, text: 'b' }], total: 2, nextSeq: null }, true);
     expect(s.events[k]?.items).toHaveLength(2);
   });
   it('過去へ遡ったページは、後ろ（新しい側）の続きの印を消さない。空なら遡り終えた印を付ける', () => {
     const k = eventsKey('s1', null);
-    // 検索の結果から真ん中の頁を前向きに読んだ。後ろにまだ行がある。
+    // 検索の結果から真ん中のページを前向きに読んだ。後ろにまだ行がある。
     let s = applyEventsPage(initialStore(), k, { sessionId: 's1', events: [{ kind: 'user', seq: 100, text: 'a' }], total: 900, nextSeq: 101 }, false);
     expect(s.events[k]).toMatchObject({ nextSeq: 101, olderDone: false });
     s = applyEventsPage(s, k, { sessionId: 's1', events: [{ kind: 'user', seq: 50, text: 'b' }], total: 900, nextSeq: null }, true, true);
     expect(s.events[k]).toMatchObject({ nextSeq: 101, olderDone: false });
     s = applyEventsPage(s, k, { sessionId: 's1', events: [], total: 900, nextSeq: null }, true, true);
     expect(s.events[k]).toMatchObject({ nextSeq: 101, olderDone: true });
-    // 後ろを読み足したら、その頁の続きの印に替える。
+    // 後ろを読み足したら、そのページの続きの印に替える。
     s = applyEventsPage(s, k, { sessionId: 's1', events: [{ kind: 'user', seq: 101, text: 'c' }], total: 900, nextSeq: null }, true);
     expect(s.events[k]).toMatchObject({ nextSeq: null, olderDone: true });
   });
@@ -305,7 +305,7 @@ describe('フェーズ 3 のストア', () => {
 });
 
 describe('フェーズ 3 の繰り越し', () => {
-  it('最終公開が同じアーティファクトは id の昇順で、届いた順に依らない', () => {
+  it('最終公開が同じアーティファクトは id の昇順で、到着した順に依らない', () => {
     const ids = ['ab', 'aa', 'ac'];
     const fill = (order: string[]) => order.reduce((s, id) => applyServerEvent(s, { type: 'artifact.upsert', artifact: art(id, 'p1', 5) }), initialStore());
     expect(artifactsOf(fill(ids), {}).map((a) => a.id)).toEqual(['aa', 'ab', 'ac']);
@@ -369,7 +369,7 @@ describe('store の同期', () => {
   });
   it('sync.status で、片付いた取り残しと回復した失敗が消える', () => {
     // レビュアの再現筋である。サーバが 0 件になっても画面が 3 件のまま固まっていた。
-    // 片付いたことが画面に届かないと、件数を出す意味そのものが無くなる。
+    // 片付いたことが画面に到着しないと、件数を出す意味そのものが無くなる。
     const sync: SyncStatusBody = { state: 'idle', url: 'https://h', lastPushAt: 1, lastPullAt: 2, pending: 0, error: null, deviceCount: 2, limitedUntil: null, paused: false, skipped: [{ key: 'transcripts/mini/u1.jsonl.gz', attempts: 3, message: '復号できません' }], sweepPending: 3, oncePass: false, diskShort: null };
     let s = applyBootstrap(initialStore(), { ...boot, sync });
     expect(s.sync).toMatchObject({ sweepPending: 3 });
@@ -393,7 +393,7 @@ describe('次の入力待ち（C5）', () => {
     expect(nextWaitingSession(withSessions({ ...session('a', 'ua'), live: 'busy' }), null)).toBeNull();
   });
   it('待っている時間が長い順に回り、末尾の次は先頭へ戻る', () => {
-    // Home の要対応の札と同じ並び（最後の活動が古い順）にする。
+    // Home の要対応のカードと同じ並び（最後の活動が古い順）にする。
     const s = withSessions(waiting('a', 300), waiting('b', 100), { ...session('c', 'uc'), live: 'idle' }, waiting('d', 200));
     expect(nextWaitingSession(s, null)).toBe('b');
     expect(nextWaitingSession(s, 'b')).toBe('d');
@@ -434,7 +434,7 @@ describe('保持期間の store', () => {
 describe('アカウントの store', () => {
   const withAccounts = (accounts: typeof accountsFixture | null) => ({ ...initialStore(), accounts });
   const one = { ...accountsFixture, accounts: [accountsFixture.accounts[0]!], sessions: {} };
-  it('bootstrap の accounts をそのまま入れる。届く前は null', () => {
+  it('bootstrap の accounts をそのまま入れる。到着する前は null', () => {
     expect(initialStore().accounts).toBeNull();
     expect(applyBootstrap(initialStore(), { ...boot, accounts: accountsFixture }).accounts).toEqual(accountsFixture);
   });
@@ -476,7 +476,7 @@ describe('appendSearchResult（検索の続き）', () => {
     expect(r.hits.map((h) => h.sessionId)).toEqual(['a', 'b', 'c']);
     expect(r.total).toBe(6);
   });
-  it('持っている結果が無ければ、届いたものがそのまま結果になる', () => {
+  it('持っている結果が無ければ、到着したものがそのまま結果になる', () => {
     const next = { hits: [hit('a')], total: 1 };
     expect(appendSearchResult(null, next)).toBe(next);
   });
@@ -517,7 +517,7 @@ describe('git の表示の store', () => {
 });
 
 describe('opencode の版の知らせ（C7）', () => {
-  it('範囲の外の版で serve を起こした知らせは、検出の答えとして入れる（設定の版の行も同じ答えを読む）', () => {
+  it('範囲の外の版で serve を起動した知らせは、検出の答えとして入れる（設定の版の行も同じ答えを読む）', () => {
     const s = applyServerEvent(initialStore(), { type: 'opencode.version', version: '2.2.0', verdict: 'unverified' });
     expect(s.opencodeStatus).toEqual({ found: true, version: '2.2.0', verified: false });
     const legacy = applyServerEvent(s, { type: 'opencode.version', version: '1.4.0', verdict: 'legacy' });
@@ -530,7 +530,7 @@ describe('hotSessions（集計が見る会話だけの並び）', () => {
   const at = (s: SessionDto, patch: Partial<SessionDto>): SessionDto => ({ ...s, ...patch });
   const quiet = session('q', 'uq');
   const table = (...list: SessionDto[]) => Object.fromEntries(list.map((s) => [s.id, s]));
-  it('live、未読、Paused、提案、留め、ほかの PC の子のどれかを持つ会話だけを、表の順で拾う', () => {
+  it('live、未読、Paused、提案、留め、ほかの PC の子のどれかを持つ会話だけを、表の順で取得する', () => {
     const list = [
       quiet,
       at(session('w', 'uw'), { live: 'waiting' }),
@@ -543,7 +543,7 @@ describe('hotSessions（集計が見る会話だけの並び）', () => {
     ];
     expect(hotSessions(table(...list)).map((s) => s.id)).toEqual(['w', 'u', 'p', 'c', 'n', 'k']);
   });
-  it('同じ表には同じ並びを返し、表を替えたら拾い直す', () => {
+  it('同じ表には同じ並びを返し、表を替えたら取得し直す', () => {
     const t1 = table(quiet, at(session('w', 'uw'), { live: 'waiting' }));
     expect(hotSessions(t1)).toBe(hotSessions(t1));
     const t2 = { ...t1, q: at(quiet, { live: 'busy' }) };

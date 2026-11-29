@@ -94,7 +94,7 @@ describe('Markdown の hangar の会話へのリンク', () => {
     return { ...r, onAction, rerender: (st: Store) => r.rerender(tree(st)) };
   };
 
-  it('この PC で分かる会話は、状態の丸と題の札にする。同じプロジェクトと同じ PC なら、ほかは添えない', () => {
+  it('この PC で分かる会話は、状態の丸と題のチップにする。同じプロジェクトと同じ PC なら、ほかは添えない', () => {
     const { container } = view(storeOf());
     const chip = container.querySelector('a.sess-chip')!;
     expect(chip.querySelector('.dot')).toHaveAttribute('data-status', 'busy');
@@ -105,7 +105,7 @@ describe('Markdown の hangar の会話へのリンク', () => {
     const { container } = view(storeOf({ projectId: 'b', live: null, lock: { deviceId: 'd2', deviceName: 'MacBook', runId: 'r', heartbeatAt: 1, stale: false, live: 'idle' } }));
     expect([...container.querySelectorAll('.sess-chip-meta')].map((x) => x.textContent)).toEqual(['beta', 'MacBook']);
   });
-  it('状態が変われば札の丸も変わる', () => {
+  it('状態が変わればチップの丸も変わる', () => {
     const { container, rerender } = view(storeOf());
     expect(container.querySelector('.sess-chip .dot')).toHaveAttribute('data-status', 'busy');
     rerender(storeOf({ live: 'waiting' }));
@@ -135,7 +135,7 @@ describe('Markdown の hangar の会話へのリンク', () => {
     fireEvent.click(container.querySelector('a')!);
     expect(onAction.mock.calls).toEqual([[{ type: 'session.open', id: 's2' }]]);
   });
-  it('hangar:// のリンクも札になる。プロジェクトのリンクは札にせず、押すとプロジェクトを開く', () => {
+  it('hangar:// のリンクもチップになる。プロジェクトのリンクはチップにせず、押すとプロジェクトを開く', () => {
     const a = view(storeOf(), '[x](hangar://session/s2)');
     expect(a.container.querySelector('a.sess-chip')).not.toBeNull();
     const b = view(storeOf(), '[案件](hangar://project/p1)');

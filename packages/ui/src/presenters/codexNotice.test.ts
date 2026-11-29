@@ -9,7 +9,7 @@ import { presentToasts } from './toasts.ts';
 const storeOf = (status: CodexStatusDto | null, enabled = true): Store => ({ ...initialStore(), settings: { ...(initialStore().settings ?? {}), codexEnabled: enabled } as SettingsDto, codexStatus: status });
 const found = (version: string | null, verified = false): CodexStatusDto => ({ found: true, version, verified, loggedIn: true });
 
-describe('未検証の Codex の版の札（C4、opencode の C7 と同じ決まり）', () => {
+describe('未検証の Codex の版の通知カード（C4、opencode の C7 と同じ決まり）', () => {
   it('範囲の外の版なら、見出し・題・本文・操作をそろえて出す', () => {
     expect(presentCodexVersionCard(initialState(), storeOf(found('0.170.0')))).toEqual({
       version: '0.170.0', head: '未検証のバージョン', who: 'codex 0.170.0', title: 'codex 0.170.0 は未検証のバージョンです',
@@ -20,7 +20,7 @@ describe('未検証の Codex の版の札（C4、opencode の C7 と同じ決ま
     expect(presentCodexVersionCard({ ...initialState(), codexVersionSeen: '0.170.0' }, storeOf(found('0.170.0')))).toBeNull();
     expect(presentCodexVersionCard({ ...initialState(), codexVersionSeen: '0.170.0' }, storeOf(found('0.171.0')))).not.toBeNull();
   });
-  it('設定で有効にしていないとき、検証済み、版が読めない、見つからない、答えが届く前は出さない', () => {
+  it('設定で有効にしていないとき、検証済み、版が読めない、見つからない、答えが到着する前は出さない', () => {
     expect(presentCodexVersionCard(initialState(), storeOf(found('0.170.0'), false))).toBeNull();
     for (const s of [found('0.172.2', true), found(null), { found: false, version: null, verified: false, loggedIn: false }, null]) expect(presentCodexVersionCard(initialState(), storeOf(s)), JSON.stringify(s)).toBeNull();
   });

@@ -6,15 +6,15 @@ import { readEvents } from '../transcript/read.ts';
 // どのエージェントも、待ちを境界の同じ形に入れてくる。
 // 状態の面（LiveSource）の行の waitingFor と permission、許可と質問の面（AskSource）から hangar の書き手（sessions/questionHook.ts）が書く session_activity の問いである。
 // Claude は hook から、opencode は serve の出来事の流れ（permission.asked、form.created）から書く（provider/opencode/live.ts、sessions/agentAsks.ts）。
-// opencode の許可の tool は opencode の道具の名前（shell など）で、description は無い。form の問いは AskUserQuestion として書かれる。
+// opencode の許可の tool は opencode のツールの名前（shell など）で、description は無い。form の問いは AskUserQuestion として書かれる。
 
 /**
  * 入力待ちの中身。待っていなければ null。問いの文は session_activity、許可の中身は登録の permission から取る。
- * 画面の札（ui の presenters/live.ts の staleWait、shared の stopReasonOf）と同じく、今の待ちに合わない中身は出さない。
+ * 画面の確認（ui の presenters/live.ts の staleWait、shared の stopReasonOf）と同じく、今の待ちに合わない中身は出さない。
  * 許可の待ちでは、前の AskUserQuestion の問いが残っていても許可の中身を出す。
  * 問いの待ちでは、AskUserQuestion でない許可の中身を問いとして出さない。
  * Claude Code の版によっては AskUserQuestion の待ちに permission を書くので、許可の中身が AskUserQuestion なら問いとして扱う。
- * 道具の名前は利用者に見せる形にする（FolderTrust は「ディレクトリの信頼」）。言語は呼び手が渡し、無ければ既定（日本語）。
+ * ツールの名前は利用者に見せる形にする（FolderTrust は「ディレクトリの信頼」）。言語は呼び手が渡し、無ければ既定（日本語）。
  * 許可でない待ち（other）で、最後の呼び出しにもう答えが出ていれば、その問いは済んだものなので出さない（staleWait）。
  */
 export function waitingOf(db: Db, sessionId: string, live: LiveSessionDto, language: Language = DEFAULT_LANGUAGE): MobileWaiting | null {
@@ -40,7 +40,7 @@ export type PendingQuestion = { text: string; options: string[] };
 /**
  * 待っている AskUserQuestion の問いを、hook と本文に残ったものから読む。問いが無ければ null。
  * 文は session_activity（hook か本文の索引が書く）、選択肢はその呼び出し（tool_id）の入力の最初の問いの options から取る。
- * 画面の札が読めないとき（hangar の外の端末、札が描かれる前）に、統括へ中身を伝えるのに使う（orchestrator/asks.ts）。
+ * 画面の確認が読めないとき（hangar の外の端末、確認が描かれる前）に、統括へ中身を伝えるのに使う（orchestrator/asks.ts）。
  * 本文がまだ索引に入っていない、読めないときは、選択肢を空にする。
  */
 export function pendingQuestionOf(db: Db, sessionId: string): PendingQuestion | null {
@@ -71,7 +71,7 @@ function optionsOf(db: Db, sessionId: string, toolId: string): string[] {
 const ANSWER_TAIL = 40;
 
 /**
- * 呼び出し toolId に答え（tool_result）が出ているか。画面の札（presenters/live.ts の staleWait）が本文の出来事で見るのと同じものを、主線の末尾だけ読んで見る。
+ * 呼び出し toolId に答え（tool_result）が出ているか。画面の確認（presenters/live.ts の staleWait）が本文の出来事で見るのと同じものを、主線の末尾だけ読んで見る。
  * 読むのは索引で位置を引いた末尾の数件で、許可でない待ちの会話のときだけである。本文が無い、読めないときは、答えは無いものとする。
  */
 function answered(db: Db, sessionId: string, toolId: string): boolean {

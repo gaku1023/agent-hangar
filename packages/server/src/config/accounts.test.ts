@@ -29,7 +29,7 @@ describe('AccountStore', () => {
     expect(fs.existsSync(path.join(home, 'accounts.json'))).toBe(false);
   });
 
-  it('追加すると ~/.claude-2 から空いている連番の置き場を割り当て、色は使っていないものを選び、0600 で保存する', () => {
+  it('追加すると ~/.claude-2 から空いている連番のディレクトリを割り当て、色は使っていないものを選び、0600 で保存する', () => {
     fs.mkdirSync(path.join(homeDir, '.claude-2'));
     const s = make();
     const a = s.add({ name: '大学' });
@@ -39,7 +39,7 @@ describe('AccountStore', () => {
     expect(make().list().map((x) => x.name)).toEqual([s.primary().name, '大学']);
   });
 
-  it('既にある置き場を名指しで登録できる。相対パス、最初の置き場、登録済みの置き場は断る', () => {
+  it('既にあるディレクトリを名指しで登録できる。相対パス、最初のディレクトリ、登録済みのディレクトリは断る', () => {
     const s = make();
     const dir = path.join(homeDir, '.claude-univ');
     expect(s.add({ name: '大学', dir }).dir).toBe(dir);
@@ -64,7 +64,7 @@ describe('AccountStore', () => {
     expect(() => s.setCurrent('nope')).toThrow(AccountError);
   });
 
-  it('消すと、いまのアカウントだったときは最初のアカウントに戻る。置き場は消さない。最初のアカウントは消せない', () => {
+  it('消すと、いまのアカウントだったときは最初のアカウントに戻る。ディレクトリは消さない。最初のアカウントは消せない', () => {
     const s = make();
     const a = s.add({ name: '大学' });
     fs.mkdirSync(a.dir);
@@ -84,7 +84,7 @@ describe('AccountStore', () => {
     expect(s.list().map((a) => a.id)).toEqual([PRIMARY_ACCOUNT_ID, 'a1']);
   });
 
-  it('置き場からアカウントを引く。末尾の / と . は無視する', () => {
+  it('ディレクトリからアカウントを引く。末尾の / と . は無視する', () => {
     const s = make();
     const a = s.add({ name: '大学' });
     expect(s.byDir(a.dir + '/')?.id).toBe(a.id);
@@ -99,7 +99,7 @@ describe('AccountStore', () => {
     expect(() => s.update(PRIMARY_ACCOUNT_ID, { color: 'red' })).toThrow(AccountError);
   });
 
-  it('名前から場所の候補を作る。英数字は ~/.claude-<名前>、使えない文字は - に寄せ、英数字が無ければ空いている連番', () => {
+  it('名前から場所の候補を作る。英数字は ~/.claude-<名前>、使えない文字は - に統一し、英数字が無ければ空いている連番', () => {
     const s = make();
     expect(s.suggestDir('univ')).toBe(path.join(homeDir, '.claude-univ'));
     expect(s.suggestDir(' Work Account ')).toBe(path.join(homeDir, '.claude-work-account'));
@@ -127,7 +127,7 @@ describe('AccountStore', () => {
 describe('AccountStore (Codex)', () => {
   const makeCodex = () => new AccountStore({ home, primaryDir: path.join(homeDir, '.codex'), homeDir, file: 'codex-accounts.json', dirPrefix: '.codex-' });
 
-  it('codex-accounts.json に持ち、置き場は ~/.codex-<名前> と ~/.codex-N にする。accounts.json には触らない', () => {
+  it('codex-accounts.json に持ち、ディレクトリは ~/.codex-<名前> と ~/.codex-N にする。accounts.json には触らない', () => {
     const s = makeCodex();
     expect(s.suggestDir('Work')).toBe(path.join(homeDir, '.codex-work'));
     expect(s.add({ name: 'work' }).dir).toBe(path.join(homeDir, '.codex-2'));

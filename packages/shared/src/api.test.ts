@@ -14,7 +14,7 @@ describe('フェーズ 2 の DTO', () => {
     expect(ended.type).toBe('run.ended');
   });
   it('SettingsDto は claude の場所を持つ', () => {
-    // .app から起こすと PATH で claude を引けないので、絶対パスを設定で持てなければならない。
+    // .app から起動すると PATH で claude を引けないので、絶対パスを設定で持てなければならない。
     const s: SettingsDto = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryHourlyCap: 20, nodePath: null, claudePath: '/Users/x/.local/bin/claude' };
     expect(s.claudePath).toBe('/Users/x/.local/bin/claude');
   });
@@ -72,8 +72,8 @@ describe('フェーズ 4 の DTO', () => {
   });
 });
 
-describe('引き継ぎ（この PC で再開が相手を止める流れ）', () => {
-  it('旧い実装の UiAction は無く、段の変化は takeover.update で届く', () => {
+describe('引き継ぎ（この PC で再開が他の PC を止める流れ）', () => {
+  it('旧い実装の UiAction は無く、段の変化は takeover.update で到着する', () => {
     expectTypeOf<Extract<UiAction, { type: 'session.takeover' }>>().toBeNever();
     // 待ちの取り消しと延長は UiAction として持つ（mediator が api.takeoverCancel と api.takeoverExtend にする）。
     expectTypeOf<Extract<UiAction, { type: 'session.takeover.cancel' | 'session.takeover.extend' }>>().toEqualTypeOf<{ type: 'session.takeover.extend'; id: string } | { type: 'session.takeover.cancel'; id: string }>();
@@ -90,13 +90,13 @@ describe('使われていない UiAction を消した後', () => {
 });
 
 describe('使われていない ServerEvent を消した後', () => {
-  it('sync.applied は無い。pull で変わった行は session.upsert などで届く', () => {
+  it('sync.applied は無い。pull で変わった行は session.upsert などで到着する', () => {
     expectTypeOf<Extract<ServerEvent, { type: 'sync.applied' }>>().toBeNever();
   });
 });
 
 describe('古いサーバのための任意をやめた後', () => {
-  it('bootstrap と同期の付録は、どの項目も必ず届く', () => {
+  it('bootstrap と同期の付録は、どの項目も必ず到着する', () => {
     // configSync は、設定の同期の作り直し（段 4 の PR 14）で足した任意の項目である。クラウドに参加していない端末は送らない。peerQueued も任意で、古いサーバは送らない（画面は空として読む）。画面が受け取る PR 17 までは、既存の画面の組み立てが持たなくてよい。
     expectTypeOf<Omit<BootstrapDto, 'configSync' | 'peerQueued' | 'peerAsks' | 'remoteTabs' | 'remoteHosts'>>().toEqualTypeOf<Required<Omit<BootstrapDto, 'configSync' | 'peerQueued' | 'peerAsks' | 'remoteTabs' | 'remoteHosts'>>>();
     expectTypeOf<SyncDetailDto>().toEqualTypeOf<Required<SyncDetailDto>>();
@@ -111,7 +111,7 @@ describe('使用率の二重配信をやめた後', () => {
 });
 
 describe('セッションと TODO の任意をやめた後', () => {
-  it('SessionDto と TodoDto は、どの項目も必ず届く', () => {
+  it('SessionDto と TodoDto は、どの項目も必ず到着する', () => {
     // role は統括の会話に、headless は非対話の会話にだけ付くので、鍵ごと無いことを許す。
     expectTypeOf<Omit<SessionDto, 'role' | 'headless'>>().toEqualTypeOf<Required<Omit<SessionDto, 'role' | 'headless'>>>();
     expectTypeOf<TodoDto>().toEqualTypeOf<Required<TodoDto>>();

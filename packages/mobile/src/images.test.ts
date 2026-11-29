@@ -49,7 +49,7 @@ describe('imageFailureText', () => {
 
 /** XMLHttpRequest の代わり。送った中身を持ち、呼び手が応答を決める。 */
 class FakeXhr {
-  /** send が呼ばれたら、待っている試験へ渡す。waitFor の見回りは使わない（古い値を拾い、重いと取り違える）。 */
+  /** send が呼ばれたら、待っている試験へ渡す。waitFor の見回りは使わない（古い値を取得し、重いと取り違える）。 */
   static waiters: Array<(x: FakeXhr) => void> = [];
   /** 次に送られる XHR を待つ。putImage を呼ぶ前に作る。 */
   static nextSend(): Promise<FakeXhr> {

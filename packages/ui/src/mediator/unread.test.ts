@@ -48,7 +48,7 @@ describe('既読', () => {
     const store = storeOf([sess('u', { unread: unread(2) })], { unreadBadge: false });
     expect(transition(initialState(), store, hash('u')).effects).toContainEqual(seen('u'));
   });
-  it('開いて見ている間に未読が増えたら、窓が前にあるときだけ送る印を付けて、すぐ既読にする。同じ未読へは 1 回だけ', () => {
+  it('開いて見ている間に未読が増えたら、ウィンドウが前にあるときだけ送る印を付けて、すぐ既読にする。同じ未読へは 1 回だけ', () => {
     const at: State = { ...initialState(), screen: { name: 'session', id: 'u' } };
     const a = transition(at, storeOf([sess('u', { unread: unread(1, 100) })]), { kind: 'store' });
     expect(a.effects).toContainEqual(seen('u', true));

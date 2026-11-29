@@ -18,8 +18,8 @@ const byId = (T: number) => new Map(m.frameOf(T).map((c) => [c.id, c]));
 
 describe('起動画面のハンガー', () => {
   // 仕様：角度と位置は、掛かる前後、送りの前後、周期の境目のどこでも途切れない。
-  // 1ms ごとに見て、どの札もその間に動ける量より大きく跳ばないことを確かめる。
-  it('どの札の位置、傾き、縦のずれ、不透明度も途切れない', () => {
+  // 1ms ごとに見て、どのカードもその間に動ける量より大きく跳ばないことを確かめる。
+  it('どのカードの位置、傾き、縦のずれ、不透明度も途切れない', () => {
     const limit = { u: 0.01, ang: 0.2, dy: 0.5, op: 0.02 };
     let prev = byId(2 * m.CYCLE_MS / 1000);
     for (let ms = 2 * m.CYCLE_MS + 1; ms <= 6 * m.CYCLE_MS; ms++) {
@@ -27,20 +27,20 @@ describe('起動画面のハンガー', () => {
       for (const [id, c] of cur) {
         const p = prev.get(id);
         if (!p) continue;
-        for (const k of ['u', 'ang', 'dy', 'op'] as const) expect(Math.abs(c[k] - p[k]), `${ms}ms の札 ${id} の ${k}`).toBeLessThan(limit[k]);
+        for (const k of ['u', 'ang', 'dy', 'op'] as const) expect(Math.abs(c[k] - p[k]), `${ms}ms のカード ${id} の ${k}`).toBeLessThan(limit[k]);
       }
       prev = cur;
     }
   });
-  it('新しい札は透明から現れ、奥の札は霞に溶けてから消える', () => {
+  it('新しいカードは透明から現れ、奥のカードは霞に溶けてから消える', () => {
     for (let ms = 2 * m.CYCLE_MS; ms <= 6 * m.CYCLE_MS; ms++) {
       const T = ms / 1000;
       const before = byId(T - 0.001);
-      for (const [id, c] of byId(T)) if (!before.has(id)) expect(c.op, `${ms}ms に現れた札 ${id}`).toBeLessThan(0.02);
-      for (const [id, c] of before) if (!byId(T).has(id)) expect(c.op, `${ms}ms に消えた札 ${id}`).toBeLessThan(0.02);
+      for (const [id, c] of byId(T)) if (!before.has(id)) expect(c.op, `${ms}ms に現れたカード ${id}`).toBeLessThan(0.02);
+      for (const [id, c] of before) if (!byId(T).has(id)) expect(c.op, `${ms}ms に消えたカード ${id}`).toBeLessThan(0.02);
     }
   });
-  it('周期の境目では、札が静止した原図と同じ 1 本ずつの位置に並ぶ', () => {
+  it('周期の境目では、カードが静止した原図と同じ 1 本ずつの位置に並ぶ', () => {
     const us = m.frameOf(3 * m.CYCLE_MS / 1000).filter((c) => c.op > 0.5).map((c) => c.u).sort();
     expect(us).toEqual([1, 2, 3]);
   });
@@ -52,10 +52,10 @@ describe('起動画面のハンガー', () => {
     expect(m.nearestBoundary(C * 0.6)).toBe(C / 1000);
     expect(m.nearestBoundary(3 * C - 20)).toBe(3 * C / 1000);
     expect(m.nearestBoundary(3 * C + 20)).toBe(3 * C / 1000);
-    // 境目の絵は、送りを終えた並びである。新しい札はまだ降りてきていない。
+    // 境目の絵は、送りを終えた並びである。新しいカードはまだ降りてきていない。
     expect(m.frameOf(m.nearestBoundary(3 * C + 20)).filter((c) => c.op > 0.5).map((c) => c.u).sort()).toEqual([1, 2, 3]);
   });
-  it('描く SVG は竿のグラデーションと札を持つ', () => {
+  it('描く SVG は竿のグラデーションとカードを持つ', () => {
     const svg = m.frameSvg(1.2);
     expect(svg).toContain('<linearGradient id="RG"');
     expect((svg.match(/<rect x="-30"/g) ?? []).length).toBeGreaterThanOrEqual(3);
@@ -63,14 +63,14 @@ describe('起動画面のハンガー', () => {
 });
 
 // 仕様：読み込みが終わったら、周のどこからでも合図（K3「波紋が画面に広がる」）を打ち、続けて UI の背景の光を満たす（F4）。
-// 周の境目は待たない。送りの途中の札は行き先まで運び切り、降りている途中の札はそのまま掛ける。
+// 周の境目は待たない。送りの途中のカードは行き先まで運び切り、降りている途中のカードはそのまま掛ける。
 describe('読み込みが終わった合図', () => {
   const Tb = 3 * m.CYCLE_MS / 1000;
   const end = m.FINISH_MS / 1000;
-  // 周の頭（境目）、札が降りている途中、掛かって揺れている間、送りの途中、送りの終わり際。
+  // 周の頭（境目）、カードが降りている途中、掛かって揺れている間、送りの途中、送りの終わり際。
   const starts = [0, 0.1, 0.3, 0.45, 0.55, 0.62, 0.7, 0.8, 0.9, 0.97].map((x) => Tb + x * m.CYCLE_MS / 1000);
   const cardsById = (T: number, tb: number) => new Map(m.finishOf(T, tb).cards.map((c) => [c.id, c]));
-  it('合図と光が満ちるまでの長さを足すと、殻が待つ長さになる', () => {
+  it('合図と光が満ちるまでの長さを足すと、Rust 側が待つ長さになる', () => {
     expect(m.BEAT_S).toBe(0.5);
     expect(m.BLOOM_S).toBe(0.4);
     expect(m.FINISH_MS).toBe(Math.round((m.BEAT_S + m.BLOOM_S) * 1000));
@@ -79,7 +79,7 @@ describe('読み込みが終わった合図', () => {
     const at = (cs: Card[]) => cs.filter((c) => c.op > 0.02).map((c) => ({ id: c.id, u: c.u.toFixed(4), ang: c.ang.toFixed(3), dy: c.dy.toFixed(3), op: c.op.toFixed(3) })).sort((a, b) => a.id - b.id);
     for (const T of starts) expect(at(m.finishOf(T, 0).cards), `${T}`).toEqual(at(m.frameOf(T)));
   });
-  it('どこから合図に入っても、どの札の位置、傾き、縦のずれ、不透明度も途切れない', () => {
+  it('どこから合図に入っても、どのカードの位置、傾き、縦のずれ、不透明度も途切れない', () => {
     // 最後の一枚は 34 の高さを合図の 35% で降りる。降り始めの速さ（eOut の傾き 3）が 1ms の縦のずれの上限になる。
     const limit = { u: 0.01, ang: 0.2, dy: (34 * 3) / (m.BEAT_S * 0.35) / 1000 + 0.01, op: 0.02 };
     for (const T of starts) {
@@ -88,10 +88,10 @@ describe('読み込みが終わった合図', () => {
         const cur = cardsById(T, ms / 1000);
         for (const [id, c] of cur) {
           const p = prev.get(id);
-          if (!p) { expect(c.op, `${T} ${ms}ms に現れた札 ${id}`).toBeLessThan(0.02); continue; }
-          for (const k of ['u', 'ang', 'dy', 'op'] as const) expect(Math.abs(c[k] - p[k]), `${T} ${ms}ms の札 ${id} の ${k}`).toBeLessThan(limit[k]);
+          if (!p) { expect(c.op, `${T} ${ms}ms に現れたカード ${id}`).toBeLessThan(0.02); continue; }
+          for (const k of ['u', 'ang', 'dy', 'op'] as const) expect(Math.abs(c[k] - p[k]), `${T} ${ms}ms のカード ${id} の ${k}`).toBeLessThan(limit[k]);
         }
-        for (const [id, p] of prev) if (!cur.has(id)) expect(p.op, `${T} ${ms}ms に消えた札 ${id}`).toBeLessThan(0.02);
+        for (const [id, p] of prev) if (!cur.has(id)) expect(p.op, `${T} ${ms}ms に消えたカード ${id}`).toBeLessThan(0.02);
         prev = cur;
       }
     }
@@ -125,7 +125,7 @@ describe('読み込みが終わった合図', () => {
     expect(m.finishOf(Tb, end).bloom).toBe(1);
     expect(m.finishOf(Tb, end + 1).bloom).toBe(1);
   });
-  it('描く SVG は竿と 4 枚の札を持つ', () => {
+  it('描く SVG は竿と 4 枚のカードを持つ', () => {
     const svg = m.finishSvg(Tb, end);
     expect(svg).toContain('<linearGradient id="RG"');
     expect((svg.match(/<rect x="-30"/g) ?? []).length).toBe(4);

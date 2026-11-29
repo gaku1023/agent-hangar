@@ -33,12 +33,12 @@ describe('設定のエディタの欄（試作の 1-1 の A）', () => {
     expect(e.choices[2]).toMatchObject({ path: null, badge: { text: '未検出', tone: 'mute' } });
     expect(e.loading).toBe(false);
   });
-  it('一覧が届く前は、見つかり方を出さずに確かめている印にする', () => {
+  it('一覧が到着する前は、見つかり方を出さずに確かめている印にする', () => {
     const e = present(store());
     expect(e.loading).toBe(true);
     expect(e.choices.every((c) => c.badge === null)).toBe(true);
   });
-  it('任意のコマンドは、ファイルのコマンドを場所の代わりに出し、見本を作る', () => {
+  it('任意のコマンドは、ファイルのコマンドを場所の代わりに出し、サンプルを作る', () => {
     const custom: EditorSetting = { id: 'custom', path: null, fileCmd: 'subl {path}:{line}', dirCmd: '', terminal: 'none' };
     const e = present(store({ editors: EDITORS }, custom));
     expect(e.choices.at(-1)).toMatchObject({ id: 'custom', selected: true, path: 'subl {path}:{line}' });

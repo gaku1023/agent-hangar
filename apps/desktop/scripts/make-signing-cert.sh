@@ -1,7 +1,7 @@
 #!/bin/bash
-# Hangar.app の署名に使う自己署名のコード署名証明書を作る（利用者の手元で、一度だけ）。
+# Hangar.app の署名に使う自己署名のコード署名証明書を作る（利用者のローカル環境で、一度だけ）。
 # 手順の全体は docs/signing.md。
-# 新しい証明書を作る台本である。既にある p12 を手元のキーチェーンへ入れたいときは、これではなく import-signing-cert.sh を使う（作り直すと指紋と DR が変わり、全員の許可が外れる）。
+# 新しい証明書を作るスクリプトである。既にある p12 をローカルのキーチェーンへ入れたいときは、これではなく import-signing-cert.sh を使う（作り直すと指紋と DR が変わり、全員の許可が外れる）。
 #
 # 使い方:
 #   bash apps/desktop/scripts/make-signing-cert.sh --out <リポジトリの外のディレクトリ> [--keychain <新しいキーチェーンのパス>] [--days <日数>] [--cn <名前>]
@@ -75,7 +75,7 @@ FP="$("$OSSL" x509 -in "$TMP/cert.pem" -noout -fingerprint -sha1 | sed 's/.*=//;
 echo "$FP" > "$OUT/certificate-sha1.txt"
 
 if [ -n "$KC" ]; then
-  # security の -p と -P はパスワードを引数に取る。1 人の手元で一瞬だけ見える（CI の使い捨てのキーチェーンも同じ）。
+  # security の -p と -P はパスワードを引数に取る。1 人のローカル環境で一瞬だけ見える（CI の使い捨てのキーチェーンも同じ）。
   security create-keychain -p "$HANGAR_SIGN_P12_PASSWORD" "$KC"
   security set-keychain-settings -t 7200 "$KC"
   security unlock-keychain -p "$HANGAR_SIGN_P12_PASSWORD" "$KC"

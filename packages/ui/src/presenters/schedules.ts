@@ -5,7 +5,7 @@ import { durationLabel } from './format.ts';
 import { presentLaunchChoice, type LaunchChoiceData } from './newSession.ts';
 
 export type ScheduleRunRow = { id: string; result: ScheduleRunResult; label: string; sessionId: string | null; title: string | null; took: string | null; at: string };
-/** 保存した起動設定の 1 項目（読み取り専用の札）。danger は確認なしに動く設定（Bypass permissions、full-access、自動承認）。 */
+/** 保存した起動設定の 1 項目（読み取り専用の項目）。danger は確認なしに動く設定（Bypass permissions、full-access、自動承認）。 */
 export type ScheduleLaunchChip = { name: string; value: string; danger?: boolean; suffix?: string };
 export type ScheduleRow = {
   id: string; prompt: string; when: string; next: string; enabled: boolean; dest: string;
@@ -35,7 +35,7 @@ export type EventRow = {
    */
   when: string;
   /**
-   * PR の番号と札の絞り込み。
+   * PR の番号とラベルの絞り込み。
    * 無ければ空。
    */
   filters: string[];
@@ -68,7 +68,7 @@ export type EventsProps = {
   form: { busy: boolean; error: string | null; done: number };
   /** 承認や削除の失敗の一文。 */
   error: string | null;
-  /** 一覧が変わった読み直しと、操作が済むたびに増える番号（repo の札が状態を取り直す合図）。 */
+  /** 一覧が変わった読み直しと、操作が済むたびに増える番号（repo のチップが状態を取り直す合図）。 */
   rev: number;
 };
 export type SchedulesProps = {
@@ -79,13 +79,13 @@ export type SchedulesProps = {
    */
   events: EventsProps | null;
   sessions: { id: string; name: string }[];
-  /** プロジェクトの札とエージェント、アカウントの札の中身（新しいセッションのダイアログと同じ）。前回値は持ち込まない。 */
+  /** プロジェクトのチップとエージェント、アカウントのチップの中身（新しいセッションのダイアログと同じ）。前回値は持ち込まない。 */
   launch: LaunchChoiceData;
 };
 
 const CODEX_PERMISSION_LABEL = { 'read-only': 'launch.codexPermission.readOnly', auto: 'launch.codexPermission.auto', 'full-access': 'launch.codexPermission.fullAccess' } as const;
 
-/** 保存した起動設定を、詳細の札の並びにする。値の無い項目は出さない。 */
+/** 保存した起動設定を、詳細の項目の並びにする。値の無い項目は出さない。 */
 export function launchChips(t: Translate, target: Extract<ScheduleTarget, { kind: 'new' }>, accountName: string | null): ScheduleLaunchChip[] {
   const out: ScheduleLaunchChip[] = [];
   const codex = target.agent === 'codex';
@@ -177,7 +177,7 @@ function actionLabel(t: Translate, store: Store, a: EventAction): string {
 }
 
 /**
- * 新しい会話の動きの札。
+ * 新しい会話の動きのカード。
  * どこで何が動くかが承認の前に見えるよう、プロジェクト（クイックセッションはその名前）とエージェントを頭に置く。
  * アカウントは、ストアに名前があればその名前、無ければ id のまま出す（launchChips）。
  */

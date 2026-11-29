@@ -23,7 +23,7 @@ export function listDevicesTool(deps: ToolDeps) {
   return { devices: listPeerDevices(deps.db, deps.deviceId, deps.peer ?? none, now) };
 }
 
-/** device が自分を指しているか。自分なら今までどおり手元で起こす。 */
+/** device が自分を指しているか。自分なら今までどおりこの PC で起動する。 */
 export function isThisDevice(deps: ToolDeps, key: string): boolean {
   if (key === deps.deviceId) return true;
   const me = deps.db.prepare('select name from devices where id = ? and deleted_at is null').get(deps.deviceId) as { name: string | null } | undefined;
@@ -54,7 +54,7 @@ function workerOutdatedDetail(deps: ToolDeps) {
 
 /**
  * 呼び出し元の会話のアカウントの名前。頼まれた PC が account を省かれたときに使う（D7）。
- * 起こすエージェントと呼び出し元のエージェントが違えば、そのアカウントは使えないので空にする。
+ * 起動するエージェントと呼び出し元のエージェントが違えば、そのアカウントは使えないので空にする。
  */
 function callerAccountName(deps: ToolDeps, callerId: string, agent: AgentKind): string {
   const s = getSession(deps.db, deps.live(), callerId, { deviceId: deps.deviceId });
@@ -66,7 +66,7 @@ function callerAccountName(deps: ToolDeps, callerId: string, agent: AgentKind): 
 }
 
 /**
- * create_session に device を付けたときの本体。頼みを封じて置き、結果は後から入力で届く（D12）。
+ * create_session に device を付けたときの本体。頼みを封じて置き、結果は後から入力で到着する（D12）。
  * ほかのプロジェクトやクイックセッションも、承認を挟まずそのまま頼みとして置く（D8）。
  * 返り値の status は requested か refused。断りは例外にせず reason で返す。
  */
@@ -83,7 +83,7 @@ export async function createRemoteSessionTool(deps: ToolDeps, ctx: ToolContext, 
   const agent = args.agent;
   if (agent !== undefined && !isAgentKind(agent)) throw new ToolError(msg('run.agent.unknown', { agent: String(agent).slice(0, 40) }));
   const kind: AgentKind = agent ?? 'claude-code';
-  // 受け手が bad-payload で断る値は、封をする前に断る（利用者に「読めませんでした」が後から届くのを避ける）。
+  // 受け手が bad-payload で断る値は、封をする前に断る（利用者に「読めませんでした」が後から到着するのを避ける）。
   const permissionMode = str(args.permission_mode) ?? '';
   const modeArg = str(args.mode);
   if (!isPeerLaunchPermission({ agent: kind, permissionMode, ...(modeArg ? { mode: modeArg } : {}) })) {
@@ -120,8 +120,8 @@ export async function createRemoteSessionTool(deps: ToolDeps, ctx: ToolContext, 
 }
 
 /**
- * この会話が起こした、別の PC の会話か（D16）。そうならその結び付きを返す。
- * 別の PC の会話でも、自分が起こしたものでなければ null で、呼び出し側は今までどおり断る。
+ * この会話が起動した、別の PC の会話か（D16）。そうならその結び付きを返す。
+ * 別の PC の会話でも、自分が起動したものでなければ null で、呼び出し側は今までどおり断る。
  */
 export function remoteSpawnOf(deps: ToolDeps, ctx: ToolContext, targetId: string): SpawnLink | null {
   if (!ctx.sessionId) return null;
@@ -131,9 +131,9 @@ export function remoteSpawnOf(deps: ToolDeps, ctx: ToolContext, targetId: string
 }
 
 /**
- * 起こした別の PC の会話への send と stop（D16）。頼みを封じて置き、答えと断りは後から入力で届く。
- * 相手が op を読む版（deps.peer.version 以上）でなければ、置かずに device-outdated で断る。
- * 読まない版は launch と扱い、ダミーの欄で新しい会話を起こしてしまうからである。
+ * 起動した別の PC の会話への send と stop（D16）。頼みを封じて置き、答えと断りは後から入力で到着する。
+ * 他の PC が op を読む版（deps.peer.version 以上）でなければ、置かずに device-outdated で断る。
+ * 読まない版は launch と扱い、ダミーの欄で新しい会話を起動してしまうからである。
  * 返り値の status は requested か refused。
  */
 export async function remoteControlTool(deps: ToolDeps, ctx: ToolContext, op: 'send' | 'stop', link: SpawnLink, text: string) {

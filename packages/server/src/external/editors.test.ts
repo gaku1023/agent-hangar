@@ -27,7 +27,7 @@ describe('findEditor（macOS）', () => {
     const h = host({ platform: 'darwin', onPath: { code: '/usr/local/bin/code' } });
     expect(findEditor('vscode', h, null)).toMatchObject({ state: 'found', cli: '/usr/local/bin/code' });
   });
-  it('PATH に無くても既知の場所の CLI を拾う（Toolbox のスクリプト）', () => {
+  it('PATH に無くても既知の場所の CLI を検出する（Toolbox のスクリプト）', () => {
     const f = '/Users/u/Library/Application Support/JetBrains/Toolbox/scripts/idea';
     expect(findEditor('idea', host({ platform: 'darwin', files: [f] }), null)).toMatchObject({ state: 'found', cli: f });
   });
@@ -51,7 +51,7 @@ describe('findEditor（macOS）', () => {
 });
 
 describe('findEditor（Windows）', () => {
-  it('LOCALAPPDATA の Programs にある code.cmd を拾う', () => {
+  it('LOCALAPPDATA の Programs にある code.cmd を検出する', () => {
     const f = 'C:\\Users\\u\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd';
     expect(findEditor('vscode', host({ platform: 'win32', files: [f] }), null)).toMatchObject({ state: 'found', cli: f });
   });

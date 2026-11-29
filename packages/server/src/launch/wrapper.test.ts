@@ -34,7 +34,7 @@ describe('ensureWrapperScript', () => {
   });
 
   posixIt('中身が変わったときは、別のファイルに書いてから rename で入れ替える', () => {
-    // bash は台本を読みながら走る。走っている run の包みをその場で書き換えると、claude が終わったあと
+    // bash はスクリプトを読みながら走る。走っている run の包みをその場で書き換えると、claude が終わったあと
     // 残りを新しい中身の途中から読み、構文の誤りで落ちる（exit= も残らない）。rename なら古い中身を最後まで読める。
     const p = ensureWrapperScript(home);
     fs.writeFileSync(p, '#!/usr/bin/env bash\n# 古い版\n');
@@ -75,7 +75,7 @@ describe('pruneRunLogs', () => {
     expect(fs.readdirSync(logs()).sort()).toEqual(['run-alive.log', 'run-r2.log', 'run-r3.log']);
   });
 
-  it('run のログでないファイルには触らず、ログの置き場が無くても投げない', () => {
+  it('run のログでないファイルには触らず、ログのディレクトリが無くても投げない', () => {
     expect(pruneRunLogs(home, [], 1)).toEqual([]);
     fs.mkdirSync(logs(), { recursive: true });
     fs.writeFileSync(path.join(logs(), 'notes.txt'), 'x');
@@ -94,9 +94,9 @@ describe('pruneRunLogs', () => {
 // hangar-run.sh は macOS と Linux の包み。Windows の包みは hangar-run.mjs の試験が見る。
 posixDescribe('ラッパーの引用（bash を直接呼ぶ）', () => {
   it('空白と引用符を含むログのパスとコマンドの引数を、そのまま渡す', () => {
-    // 引用が抜けると、ログは別々のファイルに散り、引数は単語に割れて claude に届く。
+    // 引用が抜けると、ログは別々のファイルに散り、引数は単語に割れて claude に到達する。
     const wrapper = ensureWrapperScript(home);
-    const log = path.join(home, 'ログ の 置き場', 'run "x" it\'s.log');
+    const log = path.join(home, 'ログ の ディレクトリ', 'run "x" it\'s.log');
     const fake = writeFakeClaude(home, { sleepSec: 0, exitCode: 0 });
     const args = ['a b', "it's", '"quoted"', '$HOME', '*', 'tab\there'];
     const r = spawnSync('bash', [wrapper, log, fake.bin, ...args], { encoding: 'utf8' });
@@ -107,7 +107,7 @@ posixDescribe('ラッパーの引用（bash を直接呼ぶ）', () => {
     const body = fs.readFileSync(log, 'utf8');
     expect(body).toContain(`cmd=${fake.bin}`);
     expect(body).toMatch(/exit=0/);
-    // ログの置き場が単語に割れていれば、別の名前のファイルが増える。
+    // ログのディレクトリが単語に割れていれば、別の名前のファイルが増える。
     expect(fs.readdirSync(path.dirname(log))).toEqual([path.basename(log)]);
   });
 
@@ -121,7 +121,7 @@ posixDescribe('ラッパーの引用（bash を直接呼ぶ）', () => {
   });
 
   // 秘密（opencode の TUI のパスワード）は argv にも tmux の環境にも載せず、0600 のファイルから包みが読む（launch/secretEnv.ts）。
-  it('HANGAR_SECRET_ENV のファイルを読んで環境に入れ、起こす前に消し、HANGAR_SECRET_ENV そのものは渡さない', () => {
+  it('HANGAR_SECRET_ENV のファイルを読んで環境に入れ、起動する前に消し、HANGAR_SECRET_ENV そのものは渡さない', () => {
     const wrapper = ensureWrapperScript(home);
     const file = writeSecretEnv(home, 'r1', { OPENCODE_PASSWORD: "p a$s 'q' \"w\" =x", OTHER: '' });
     const log = runLogPath(home, 'r1');
@@ -133,7 +133,7 @@ posixDescribe('ラッパーの引用（bash を直接呼ぶ）', () => {
     expect(fs.readFileSync(log, 'utf8')).not.toContain('p a$s');
   });
 
-  it('HANGAR_SECRET_ENV のファイルが無くても、コマンドは起こし、そのことをログに残す', () => {
+  it('HANGAR_SECRET_ENV のファイルが無くても、コマンドは起動し、そのことをログに残す', () => {
     const wrapper = ensureWrapperScript(home);
     const log = runLogPath(home, 'r2');
     const r = spawnSync('env', [`HANGAR_SECRET_ENV=${path.join(home, 'run-env', 'none.env')}`, 'bash', wrapper, log, 'sh', '-c', 'printf "%s" "${HANGAR_SECRET_ENV-unset}"'], { encoding: 'utf8' });
@@ -143,7 +143,7 @@ posixDescribe('ラッパーの引用（bash を直接呼ぶ）', () => {
   });
 
   // 長い最初の指示は tmux の引数に入れず、ファイルから包みが読む（#817）。
-  it('HANGAR_ARGV_FILE のファイルから引数を読んで起こし、ファイルを消し、HANGAR_ARGV_FILE そのものは渡さない', () => {
+  it('HANGAR_ARGV_FILE のファイルから引数を読んで起動し、ファイルを消し、HANGAR_ARGV_FILE そのものは渡さない', () => {
     const wrapper = ensureWrapperScript(home);
     const long = 'あ'.repeat(8000);
     const args = ['sh', '-c', 'printf "%s|" "$@" "${HANGAR_ARGV_FILE-unset}"', 'x', "1 行目\n2 行目 'q' \"w\" $HOME", '', long];
@@ -156,7 +156,7 @@ posixDescribe('ラッパーの引用（bash を直接呼ぶ）', () => {
     expect(fs.readFileSync(log, 'utf8')).toMatch(/start pid=\d+ cmd=sh$/m);
   });
 
-  it('HANGAR_ARGV_FILE のファイルが無ければ、起こさずに 127 で終わり、そのことをログに残す', () => {
+  it('HANGAR_ARGV_FILE のファイルが無ければ、起動せずに 127 で終わり、そのことをログに残す', () => {
     const wrapper = ensureWrapperScript(home);
     const log = runLogPath(home, 'rb');
     const r = spawnSync('env', [`HANGAR_ARGV_FILE=${path.join(home, 'run-env', 'none.argv')}`, 'bash', wrapper, log], { encoding: 'utf8', input: '\n' });
@@ -226,8 +226,8 @@ describe.skipIf(!TMUX)('ラッパー（tmux 上）', () => {
 
   it('tee が遅れても、標準エラーを書き終えてからセッションを閉じる', async () => {
     // 込んだ機械では tee が後回しになり、正常終了した bash が先に抜けると、
-    // ペインのプロセス群へ届く SIGHUP で書きかけの tee が落ちて、終わり際の標準エラーが消えていた。
-    // 眠ってから本物の tee になる tee を PATH の先頭に置き、その遅れを毎回起こす。
+    // ペインのプロセス群へ到着する SIGHUP で書きかけの tee が落ちて、終わり際の標準エラーが消えていた。
+    // 眠ってから本物の tee になる tee を PATH の先頭に置き、その遅れを毎回起動する。
     const realTee = which('tee');
     expect(realTee).not.toBeNull();
     const bin = path.join(home, 'slow-bin');
@@ -278,7 +278,7 @@ describe.skipIf(!TMUX)('ラッパー（tmux 上）', () => {
   });
 });
 
-/** その試験の home の下に、新しい置き場を作る。home は afterEach が消す。 */
+/** その試験の home の下に、新しいディレクトリを作る。home は afterEach が消す。 */
 const tmpHome = (): string => fs.mkdtempSync(path.join(home, 'h-'));
 
 const RUN_MJS = fileURLToPath(new URL('./hangar-run.mjs', import.meta.url));
@@ -326,8 +326,8 @@ describe('hangar-run.mjs（Node の包み）', () => {
     expect(fs.readFileSync(log, 'utf8')).toMatch(/exit=3$/m);
   });
 
-  // hangar-run.sh は、ログを開けなくても claude を起こす。ログのために claude が起きないのは本末転倒である。
-  it('ログの置き場を作れなくても、コマンドは起こして同じ終了コードで終わる', () => {
+  // hangar-run.sh は、ログを開けなくても claude を起動する。ログのために claude が起きないのは本末転倒である。
+  it('ログのディレクトリを作れなくても、コマンドは起動して同じ終了コードで終わる', () => {
     const h = tmpHome();
     const blocker = path.join(h, 'not-a-dir');
     fs.writeFileSync(blocker, 'x');
@@ -337,7 +337,7 @@ describe('hangar-run.mjs（Node の包み）', () => {
     expect(r.stderr).toContain('ログを書けません');
   });
 
-  it('HANGAR_UNSET_ENV に挙げた変数を消してから起こし、HANGAR_UNSET_ENV そのものも渡さない', () => {
+  it('HANGAR_UNSET_ENV に挙げた変数を消してから起動し、HANGAR_UNSET_ENV そのものも渡さない', () => {
     const log = path.join(tmpHome(), 'run-6.log');
     const r = spawnSync(process.execPath, [RUN_MJS, log, ...child('console.log(JSON.stringify([process.env.CLAUDE_CONFIG_DIR ?? null, process.env.KEEP ?? null, process.env.HANGAR_UNSET_ENV ?? null]))')], {
       encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: '/elsewhere', KEEP: 'k', HANGAR_UNSET_ENV: 'CLAUDE_CONFIG_DIR' },
@@ -346,7 +346,7 @@ describe('hangar-run.mjs（Node の包み）', () => {
     expect(JSON.parse(r.stdout.trim())).toEqual([null, 'k', null]);
   });
 
-  it('HANGAR_SECRET_ENV のファイルを読んで環境に入れ、起こす前に消し、HANGAR_SECRET_ENV そのものは渡さない', () => {
+  it('HANGAR_SECRET_ENV のファイルを読んで環境に入れ、起動する前に消し、HANGAR_SECRET_ENV そのものは渡さない', () => {
     const h = tmpHome();
     const file = writeSecretEnv(h, 'r7', { OPENCODE_PASSWORD: 'p a=ss "q"', OTHER: '' });
     const log = path.join(h, 'run-7.log');
@@ -358,7 +358,7 @@ describe('hangar-run.mjs（Node の包み）', () => {
     expect(fs.readFileSync(log, 'utf8')).not.toContain('p a=ss');
   });
 
-  it('HANGAR_SECRET_ENV のファイルが無くても、コマンドは起こし、そのことをログに残す', () => {
+  it('HANGAR_SECRET_ENV のファイルが無くても、コマンドは起動し、そのことをログに残す', () => {
     const h = tmpHome();
     const log = path.join(h, 'run-8.log');
     const r = spawnSync(process.execPath, [RUN_MJS, log, ...child('console.log(process.env.HANGAR_SECRET_ENV ?? "unset")')], { encoding: 'utf8', env: { ...process.env, HANGAR_SECRET_ENV: path.join(h, 'none.env') } });
@@ -367,7 +367,7 @@ describe('hangar-run.mjs（Node の包み）', () => {
     expect(fs.readFileSync(log, 'utf8')).toContain('secret env missing');
   });
 
-  it('HANGAR_ARGV_FILE のファイルから引数を読んで起こし、ファイルを消し、HANGAR_ARGV_FILE そのものは渡さない', () => {
+  it('HANGAR_ARGV_FILE のファイルから引数を読んで起動し、ファイルを消し、HANGAR_ARGV_FILE そのものは渡さない', () => {
     const h = tmpHome();
     const out = path.join(h, 'args.json');
     const script = path.join(h, 'echo-args.cjs');
@@ -381,7 +381,7 @@ describe('hangar-run.mjs（Node の包み）', () => {
     expect(fs.existsSync(file)).toBe(false);
   });
 
-  it('HANGAR_ARGV_FILE のファイルが無ければ、起こさずに 127 で終わり、そのことをログに残す', () => {
+  it('HANGAR_ARGV_FILE のファイルが無ければ、起動せずに 127 で終わり、そのことをログに残す', () => {
     const h = tmpHome();
     const log = path.join(h, 'run-11.log');
     const r = spawnSync(process.execPath, [RUN_MJS, log], { encoding: 'utf8', input: '\n', env: { ...process.env, HANGAR_ARGV_FILE: path.join(h, 'none.argv') } });
@@ -389,7 +389,7 @@ describe('hangar-run.mjs（Node の包み）', () => {
     expect(fs.readFileSync(log, 'utf8')).toContain('argv file missing');
   });
 
-  it('起こせないコマンドは 127 で終わり、理由をログに残す', () => {
+  it('起動できないコマンドは 127 で終わり、理由をログに残す', () => {
     const log = path.join(tmpHome(), 'run-4.log');
     const r = run(log, [path.join(tmpHome(), 'no-such-command.exe')], '\n');
     expect(r.status).toBe(127);

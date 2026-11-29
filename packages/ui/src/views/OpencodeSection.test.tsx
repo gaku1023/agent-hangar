@@ -27,14 +27,14 @@ const ui = (o: OpencodeSettingsProps, onAction: (a: UiAction) => void = () => {}
 const section = () => screen.getByRole('region', { name: 'opencode' });
 
 describe('設定の opencode の面', () => {
-  it('見出しは「opencode」と「ベータ」の小札', () => {
+  it('見出しは「opencode」と「ベータ」のラベル', () => {
     render(ui(props()));
     const h = within(section()).getByRole('heading');
     expect(h).toHaveTextContent('opencode');
     expect(h.querySelector('.tag-beta')).toHaveTextContent('ベータ');
   });
 
-  it('切のときは有効にする行だけで、バージョンと追記の行と右端の札が無い', () => {
+  it('切のときは有効にする行だけで、バージョンと追記の行と右端のラベルが無い', () => {
     render(ui(props()));
     expect(screen.getByRole('switch', { name: 'opencode を有効にする' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByText('バージョン')).toBeNull();
@@ -42,7 +42,7 @@ describe('設定の opencode の面', () => {
     expect(section().querySelector('.badge')).toBeNull();
   });
 
-  it('入のときはバージョンと追記の行と「検証済み」の札を出す', () => {
+  it('入のときはバージョンと追記の行と「検証済み」のラベルを出す', () => {
     render(ui(props({ enabled: true })));
     expect(screen.getByRole('switch', { name: 'opencode を有効にする' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('バージョン')).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe('設定の opencode の面', () => {
     expect(within(section()).queryByRole('button', { name: 'エージェントで調査…' })).toBeNull();
   });
 
-  it('答えが届く前は「読み込み中…」を出す', () => {
+  it('答えが到着する前は「読み込み中…」を出す', () => {
     render(ui(props({ enabled: true, version: null, badge: null })));
     expect(within(section()).getByText('読み込み中…')).toBeInTheDocument();
   });
@@ -156,7 +156,7 @@ describe('設定の opencode の面', () => {
     expect(screen.getByRole('switch', { name: 'Launch the opencode command through hangar' })).toBeInTheDocument();
   });
 
-  it('追記の行の下に、選んでいる量で送る全文を Claude と同じ畳みで出す', () => {
+  it('追記の行の下に、選んでいる量で送る全文を Claude と同じ折りたたみで出す', () => {
     render(ui(props({ enabled: true })));
     const fold = section().querySelector('details.cp-more');
     expect(fold).not.toBeNull();
@@ -170,14 +170,14 @@ describe('設定の opencode の面', () => {
     expect(screen.getByText('意図の段').parentElement).toHaveClass('inject-off');
   });
 
-  it('追記しないときは全文の畳みを出さない', () => {
+  it('追記しないときは全文の折りたたみを出さない', () => {
     render(ui(props({ enabled: true, injection: 'none', full: [] })));
     expect(section().querySelector('details.cp-more')).toBeNull();
   });
 });
 
 describe('設定の opencode の面のローカルモデルのコンテキスト長', () => {
-  it('入のときだけ、追記の行の下に「ローカルモデルのコンテキスト長」を出し、いまの長さを札に見せる', () => {
+  it('入のときだけ、追記の行の下に「ローカルモデルのコンテキスト長」を出し、いまの長さをラベルに見せる', () => {
     const { rerender } = render(ui(props()));
     expect(screen.queryByText('ローカルモデルのコンテキスト長')).toBeNull();
     rerender(ui(props({ enabled: true })));

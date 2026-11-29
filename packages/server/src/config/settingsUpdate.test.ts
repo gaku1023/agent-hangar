@@ -27,14 +27,14 @@ describe('設定の書き替えを部品へ行き渡らせる', () => {
     onOrchestrator: () => { calls.push('orchestrator'); },
   }, p);
 
-  it('書き替えた値を返し、置き場と settings.json の両方に残す', () => {
+  it('書き替えた値を返し、保存先と settings.json の両方に残す', () => {
     const s = patch({ summaryClaudeModel: 'm1' });
     expect(s.summaryClaudeModel).toBe('m1');
     expect(box.current).toBe(s);
     expect(loadSettings(home).summaryClaudeModel).toBe('m1');
   });
 
-  it('orchestrator の欄が来たときだけ、統括の見張りに知らせる', () => {
+  it('orchestrator の欄が来たときだけ、統括の keeperに知らせる', () => {
     patch({ summaryClaudeModel: 'm1' });
     expect(calls).not.toContain('orchestrator');
     patch({ orchestrator: { enabled: true, sessionId: null, agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null, history: [] } });
@@ -76,7 +76,7 @@ describe('設定の書き替えを部品へ行き渡らせる', () => {
     expect(calls).toEqual(['tmux /t', 'shell', 'claude /c', 'cap', 'publish false']);
   });
 
-  it('phoneChatAccept の欄が来たら、スマホの一覧（caps.chat の input）を組み直させる', () => {
+  it('phoneChatAccept の欄が来たら、スマホの一覧（caps.chat の input）を作り直させる', () => {
     patch({ summaryClaudeModel: 'm1' });
     expect(calls).not.toContain('opencode');
     patch({ phoneChatAccept: false });
@@ -84,7 +84,7 @@ describe('設定の書き替えを部品へ行き渡らせる', () => {
     expect(loadSettings(home).phoneChatAccept).toBe(false);
   });
 
-  it('opencodeEnabled の欄が来たときだけ、opencode の入り切りの口を呼ぶ（スマホの一覧を組み直す）', () => {
+  it('opencodeEnabled の欄が来たときだけ、opencode の入り切りの口を呼ぶ（スマホの一覧を作り直す）', () => {
     patch({ summaryClaudeModel: 'm1' });
     patch({ opencodeIntercept: true });
     expect(calls).not.toContain('opencode');

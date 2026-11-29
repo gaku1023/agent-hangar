@@ -26,19 +26,19 @@ describe('Tmux.args', () => {
 });
 
 describe('Tmux の環境変数', () => {
-  // psmux は PSMUX_DATA_DIR で置き場を分けられる。試験が利用者のセッションに触れないために使う。
-  it('env を渡すと、tmux を起こすときの環境に足す', () => {
+  // psmux は PSMUX_DATA_DIR でディレクトリを分けられる。試験が利用者のセッションに触れないために使う。
+  it('env を渡すと、tmux を起動するときの環境に足す', () => {
     const t = new Tmux({ tmuxPath: process.execPath, env: { HANGAR_TMUX_ENV_TEST: '値' } });
     expect(t.run('-e', 'process.stdout.write(process.env.HANGAR_TMUX_ENV_TEST ?? "none")').stdout).toBe('値');
     expect(new Tmux({ tmuxPath: process.execPath }).run('-e', 'process.stdout.write(process.env.HANGAR_TMUX_ENV_TEST ?? "none")').stdout).toBe('none');
   });
 
-  // psmux はセッションのサーバを起こすと、次の new-session のための控えのサーバ（__warm__）を、そのセッションの cwd のまま起こす。
+  // psmux はセッションのサーバを起動すると、次の new-session のための控えのサーバ（__warm__）を、そのセッションの cwd のまま起動する。
   // 控えは最後のセッションを止めた後も残り、そのフォルダを掴み続ける（Windows ではフォルダを消せない）。
   // hangar の new-session は -c と -x と -y と -e とコマンドを渡すので、控えを引き取る条件に当たらず、控えは使われない。
-  // だから hangar が起こす psmux には PSMUX_NO_WARM=1 を渡して、控えも予備のシェルも作らせない。
+  // だから hangar が起動する psmux には PSMUX_NO_WARM=1 を渡して、控えも予備のシェルも作らせない。
   const warmOf = (t: Tmux): string => t.run('-e', 'process.stdout.write(process.env.PSMUX_NO_WARM ?? "none")').stdout;
-  it('Windows（psmux）では、控えのサーバを起こさせない PSMUX_NO_WARM=1 を足す', () => {
+  it('Windows（psmux）では、控えのサーバを起動させない PSMUX_NO_WARM=1 を足す', () => {
     expect(warmOf(new Tmux({ tmuxPath: process.execPath, platform: 'win32' }))).toBe('1');
     // 呼び手の env（試験の PSMUX_DATA_DIR など）とも合わせて渡す。
     const both = new Tmux({ tmuxPath: process.execPath, platform: 'win32', env: { HANGAR_TMUX_ENV_TEST: '値' } });
@@ -80,7 +80,7 @@ describe('Tmux.captureUnwrapped（偽の tmux）', () => {
   };
 
   // psmux は -J を受けても行の末尾の空白を落とすだけで、折り返しをつながない（connection.rs の capture-pane）。
-  // 0 で終わるので断られたとは分からず、幅を渡さないと URL が 2 行に割れたまま拾えなかった（CI の windows で時間切れ）。
+  // 0 で終わるので断られたとは分からず、幅を渡さないと URL が 2 行に割れたまま読み取れなかった（CI の windows で時間切れ）。
   it('Windows（psmux）では -J を付けず、折り返したままの画面とペインの幅を返す', async () => {
     const { t, calls } = fake('win32');
     expect(await t.captureUnwrapped('hangar-a')).toEqual({ text: 'https://claude.ai/code/session_01AbCdEfG\nhIjKlMnOpQrStUv\n', width: 40 });
@@ -134,7 +134,7 @@ describe('Tmux.listSessions（偽の実行）', () => {
   it('何も出さずに成功したら空配列を返す', () => {
     expect(tmuxWith({ status: 0 }).listSessions()).toEqual([]);
   });
-  // OS を再起動するとソケットの置き場ごと消えるので、tmux は「no server running」ではなく、つなぐ先が無いと言う（2026-10-12 実測、tmux 3.6a）。
+  // OS を再起動するとソケットのディレクトリごと消えるので、tmux は「no server running」ではなく、つなぐ先が無いと言う（2026-10-12 実測、tmux 3.6a）。
   // これを「観測できない」と読むと、起動の見回りも周期の見回りも run を閉じず、実行中のまま残る。
   it('ソケットが無い、つなぎ先が応えないときも、サーバが無いとして空配列を返す', () => {
     expect(tmuxWith({ status: 1, stderr: 'error connecting to /private/tmp/tmux-501/default (No such file or directory)\n' }).listSessions()).toEqual([]);
@@ -234,7 +234,7 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
     const long = 'hangar-test-d-long';
     tmux!.newSession({ name: long, cwd, command: ['sh', '-c', `read -r line; echo "$line" > ${out}`] });
 
-    // 短い名前では見つからず、オプションも入力も届かない。
+    // 短い名前では見つからず、オプションも入力も到着しない。
     expect(tmux!.hasSession('hangar-test-d')).toBe(false);
     expect(tmux!.hasSession(long)).toBe(true);
     tmux!.setOption('hangar-test-d', 'status', 'off');
@@ -244,7 +244,7 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
     tmux!.killSession('hangar-test-d');
     expect(tmux!.hasSession(long)).toBe(true);
 
-    // 完全一致の名前なら届く。
+    // 完全一致の名前なら到着する。
     tmux!.setOption(long, 'status', 'off');
     expect(tmux!.run('show-options', '-t', `${long}:`, 'status').stdout.trim()).toBe('status off');
     tmux!.sendKeys(long, 'ok', 'Enter');
@@ -279,7 +279,7 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
     const t = new Tmux({ tmuxPath: TMUX!, socketPath: p });
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-tmux-'));
     t.newSession({ name: 'hangar-test-clip', cwd, command: ['sh', '-c', 'sleep 30'] });
-    // 既定の external では、tmux のコピーモードの写しだけが外へ出て、アプリの OSC 52 は捨てられる。
+    // 既定の external では、tmux のコピーモードのコピーだけが外へ出て、アプリの OSC 52 は捨てられる。
     // 利用者の ~/.tmux.conf に左右されないよう、既定の値に揃えてから試す。
     t.run('set-option', '-s', 'set-clipboard', 'external');
     t.enableClipboard();
@@ -302,7 +302,7 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
     fs.rmSync(cwd, { recursive: true, force: true });
   });
 
-  it('enableClipboard は tmux サーバが動いていなければ何もせず、起こしもしない', () => {
+  it('enableClipboard は tmux サーバが動いていなければ何もせず、起動もしない', () => {
     const p = testSocketPath();
     const t = new Tmux({ tmuxPath: TMUX!, socketPath: p });
     expect(() => t.enableClipboard()).not.toThrow();
@@ -311,8 +311,8 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
     removeTestSocket(p);
   });
 
-  it('newSession の env は、もう動いているサーバでも新しいセッションに届く', async () => {
-    // tmux の新しいセッションは、起こしたシェルではなくサーバの環境を継ぐ。-e で渡したものだけが届く。
+  it('newSession の env は、もう動いているサーバでも新しいセッションに到着する', async () => {
+    // tmux の新しいセッションは、起動したシェルではなくサーバの環境を継ぐ。-e で渡したものだけが到着する。
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-tmux-'));
     const out = path.join(cwd, 'env.txt');
     tmux!.newSession({ name: 'hangar-test-env-first', cwd, command: ['sh', '-c', 'sleep 30'] });
@@ -339,7 +339,7 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
   });
 
   describe('ensureTerminalOptions', () => {
-    /** 既定の値に揃えた専用のサーバを起こす。利用者の ~/.tmux.conf に左右されないようにする。 */
+    /** 既定の値に揃えた専用のサーバを起動する。利用者の ~/.tmux.conf に左右されないようにする。 */
     function fresh(): { t: Tmux; cwd: string; done: () => void } {
       const p = testSocketPath();
       const t = new Tmux({ tmuxPath: TMUX!, socketPath: p });
@@ -410,7 +410,7 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
       done();
     });
 
-    it('tmux サーバが動いていなければ何もせず、起こしもしない', () => {
+    it('tmux サーバが動いていなければ何もせず、起動もしない', () => {
       const p = testSocketPath();
       const t = new Tmux({ tmuxPath: TMUX!, socketPath: p });
       expect(() => t.ensureTerminalOptions()).not.toThrow();
@@ -418,11 +418,11 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
       removeTestSocket(p);
     });
 
-    it('外の端末の Shift+Enter は、run では ESC CR、シェルタブでは CR として中に届く', async () => {
+    it('外の端末の Shift+Enter は、run では ESC CR、シェルタブでは CR として中に到着する', async () => {
       const { nodePtySpawn } = await import('../pty/nodePty.ts');
       const { t, cwd, done } = fresh();
       t.ensureTerminalOptions();
-      // 中のプログラムは端末を生のまま読み、届いたバイトを 16 進で書き出す。
+      // 中のプログラムは端末を生のまま読み、到着したバイトを 16 進で書き出す。
       const dump = (out: string) => ['sh', '-c', `stty raw -echo; dd bs=1 count=2 2>/dev/null | od -An -tx1 | tr -d ' \\n' > ${out}; sleep 5`];
       for (const [name, want] of [['hangar-abc12345', '1b0d'], ['hangar-abc12345-t1', '0d']] as const) {
         const out = path.join(cwd, `${name}.hex`);
@@ -447,8 +447,8 @@ describe.skipIf(!TMUX)('Tmux（実物）', () => {
 });
 
 describe.skipIf(!TMUX)('Tmux.listSessions（ソケットの無い tmux）', () => {
-  it('再起動の後のようにソケットの置き場が無ければ、空配列を返す', () => {
-    // UNIX ソケットのパスは 104 バイトまでなので、短い置き場を使う。作らないので片付けも要らない。
+  it('再起動の後のようにソケットのディレクトリが無ければ、空配列を返す', () => {
+    // UNIX ソケットのパスは 104 バイトまでなので、短いディレクトリを使う。作らないので片付けも要らない。
     const gone = path.join('/tmp', `hangar-nosock-${process.pid}`, 'default');
     expect(fs.existsSync(gone)).toBe(false);
     expect(new Tmux({ tmuxPath: TMUX!, socketPath: gone }).listSessions()).toEqual([]);

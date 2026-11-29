@@ -123,7 +123,7 @@ describe('getSession', () => {
     expect(listSessions(db, []).find((s) => s.id === id)).toEqual(after);
   });
 
-  it('本文から拾った題名があれば、hangar で付けた名前より先に出す。無ければ hangar の名前、ai-title の順', () => {
+  it('本文から取得した題名があれば、hangar で付けた名前より先に出す。無ければ hangar の名前、ai-title の順', () => {
     // alpha の本文には Claude Code の側で付けた名前（custom-title）がある。
     const alpha = listSessions(db, []).find((s) => s.providerSessionId === SESSION_ALPHA)!;
     expect(alpha.name).toBe('channels-cleanup');
@@ -143,7 +143,7 @@ describe('getSession', () => {
     expect(getSession(db, [], id)).toEqual(before);
   });
 
-  it('lastTurnAt は、手元の統計の最後の入力・返答の時刻（last_turn_ts）。統計が無ければ null', () => {
+  it('lastTurnAt は、この PC の統計の最後の入力・返答の時刻（last_turn_ts）。統計が無ければ null', () => {
     const alpha = listSessions(db, live).find((s) => s.providerSessionId === SESSION_ALPHA)!;
     expect(alpha.lastTurnAt).toBe((db.prepare('select last_turn_ts t from session_stats where session_id = ?').get(alpha.id) as { t: number }).t);
     expect(alpha.lastTurnAt).toBeTypeOf('number');
@@ -285,18 +285,18 @@ describe('フェーズ 3 の項目', () => {
     const setRecord = (tokens: number | null, model: string | null) => db.prepare('update session_stats set context_tokens = ?, context_model = ? where session_id = ?').run(tokens, model, alphaId());
     const liveRow = (sid: string, model: string, used: number | null, size: number | null, at = 1) =>
       db.prepare('insert into session_live_stats (provider_session_id, model, effort, context_used, context_size, cost_usd, updated_at) values (?,?,?,?,?,?,?)').run(sid, model, null, used, size, null, at);
-    it('statusline が無ければ記録の値を使い、窓が分からなければ contextSize と割合は null', () => {
+    it('statusline が無ければ記録の値を使い、コンテキストウィンドウが分からなければ contextSize と割合は null', () => {
       setRecord(448_000, 'claude-x');
       expect(getSession(db, live, alphaId())!.stats).toMatchObject({ contextTokens: 448_000, contextSize: null, contextPercent: null });
     });
-    it('窓は、同じモデルで statusline が最後に送った大きさから引く', () => {
+    it('コンテキストウィンドウは、同じモデルで statusline が最後に送った大きさから引く', () => {
       setRecord(448_000, 'claude-x');
       liveRow('other-1', 'claude-x', 10, 200_000, 1);
       liveRow('other-2', 'claude-x', 10, 1_000_000, 5);
       liveRow('other-3', 'claude-y', 10, 64_000, 9);
       expect(getSession(db, live, alphaId())!.stats).toMatchObject({ contextTokens: 448_000, contextSize: 1_000_000, contextPercent: 44.8 });
     });
-    it('statusline が窓を持つ会話は、その値を使う（記録より優先）', () => {
+    it('statusline がコンテキストウィンドウを持つ会話は、その値を使う（記録より優先）', () => {
       setRecord(1, 'claude-x');
       liveRow(SESSION_ALPHA, 'claude-x', 50_000, 200_000);
       expect(getSession(db, live, alphaId())!.stats).toMatchObject({ contextTokens: 50_000, contextSize: 200_000, contextPercent: 25 });
@@ -306,7 +306,7 @@ describe('フェーズ 3 の項目', () => {
       expect(getSession(db, live, alphaId(), { contextSizeOf: (m) => (m === 'claude-z' ? 128_000 : null) })!.stats).toMatchObject({ contextSize: 128_000, contextPercent: 25 });
     });
   });
-  it('cwd がちょうどクイックセッションの置き場なら fromScratch は偽', () => {
+  it('cwd がちょうどクイックセッションのディレクトリなら fromScratch は偽', () => {
     upsertShared(db, 'projects', { id: 'scratch', name: 'クイックセッション', status: 'active', is_scratch: 1 }, 'd');
     upsertShared(db, 'project_roots', { id: 'rs', project_id: 'scratch', device_id: 'd', path: '/Users/me/.agent-hangar/scratch', resolved: 1 }, 'd');
     const alpha = listSessions(db, live).find((s) => s.providerSessionId === SESSION_ALPHA)!;
@@ -317,7 +317,7 @@ describe('フェーズ 3 の項目', () => {
     db.prepare('update sessions set cwd = ? where id = ?').run('/Users/me/.agent-hangar/scratchpad', alpha.id);
     expect(getSession(db, live, alpha.id)!.fromScratch).toBe(false);
   });
-  it('別の端末のクイックセッションの置き場では fromScratch が反転しない', () => {
+  it('別の端末のクイックセッションのディレクトリでは fromScratch が反転しない', () => {
     upsertShared(db, 'projects', { id: 'scratch', name: 'クイックセッション', status: 'active', is_scratch: 1 }, 'd');
     upsertShared(db, 'project_roots', { id: 'rs', project_id: 'scratch', device_id: 'd', path: '/Users/me/.agent-hangar/scratch', resolved: 1 }, 'd');
     upsertShared(db, 'projects', { id: 'scratch-other', name: 'クイックセッション', status: 'active', is_scratch: 1 }, 'other');
@@ -330,7 +330,7 @@ describe('フェーズ 3 の項目', () => {
     db.prepare('update sessions set cwd = ? where id = ?').run('/Users/other/.agent-hangar/scratch/20260901-100000', alpha.id);
     expect(getSession(db, live, alpha.id)!.fromScratch).toBe(false);
   });
-  it('場所が quick-sessions に替わった後も、前の置き場（scratch）の下で始めた会話は fromScratch のまま。利用者の scratch という名前のフォルダは入れない', () => {
+  it('場所が quick-sessions に替わった後も、前のディレクトリ（scratch）の下で始めた会話は fromScratch のまま。利用者の scratch という名前のフォルダは入れない', () => {
     upsertShared(db, 'projects', { id: 'scratch', name: 'クイックセッション', status: 'active', is_scratch: 1 }, 'd');
     upsertShared(db, 'project_roots', { id: 'rs', project_id: 'scratch', device_id: 'd', path: '/Users/me/.agent-hangar/quick-sessions', resolved: 1 }, 'd');
     const alpha = listSessions(db, live).find((s) => s.providerSessionId === SESSION_ALPHA)!;
@@ -491,7 +491,7 @@ describe('ロックと remoteOnly と端末一覧', () => {
     expect(one(d2).parked).toBe(true);
   });
 
-  it('届いた動き（runs.live_status）が作業中か入力待ちなら、印があっても parked にしない。休みなら parked', () => {
+  it('到着した動き（runs.live_status）が作業中か入力待ちなら、印があっても parked にしない。休みなら parked', () => {
     const d2 = setup();
     addRun(d2, { id: 'r-b', device: 'dev-b', heartbeat: NOW, startedAt: NOW - 60_000 });
     setSessionState(d2, 'dev-a', 's1', { status: 'done', setBy: 'conversation', now: NOW - 1000 });
@@ -525,7 +525,7 @@ describe('ロックと remoteOnly と端末一覧', () => {
     expect(getSession(d2, [], 's1')!.lock).toBeNull();
   });
 
-  it('写しだけのセッションは hasTranscript が true で remoteOnly も true', () => {
+  it('コピーだけのセッションは hasTranscript が true で remoteOnly も true', () => {
     const d2 = setup();
     const ins = d2.prepare('insert into transcript_files (path, session_id, agent_id, device_id, size, mtime, indexed_bytes, indexer_version) values (?,?,?,?,?,?,?,?)');
     expect(one(d2)).toMatchObject({ hasTranscript: false, remoteOnly: false });
@@ -535,7 +535,7 @@ describe('ロックと remoteOnly と端末一覧', () => {
     expect(one(d2)).toMatchObject({ hasTranscript: true, remoteOnly: false });
   });
 
-  it('副エージェントの写しだけでは hasTranscript を立てない', () => {
+  it('副エージェントのコピーだけでは hasTranscript を立てない', () => {
     const d2 = setup();
     d2.prepare('insert into transcript_files (path, session_id, agent_id, device_id, size, mtime, indexed_bytes, indexer_version) values (?,?,?,?,?,?,?,?)')
       .run('/h/remote/dev-b/projects/-w-a/sub.jsonl', 's1', 'agent-1', 'dev-b', 10, 1, 10, 1);
@@ -726,7 +726,7 @@ describe('区切りを付けたので止めたセッション（stoppedByStatus�
     setSessionState(db, 'd', alphaId(), { status: 'done', setBy: 'user', now: 3000 });
     expect(getSession(db, [], alphaId())!.stoppedByStatus).toBe(false);
   });
-  it('ほかの理由で終わった run と、その後に起こした run では偽', () => {
+  it('ほかの理由で終わった run と、その後に起動した run では偽', () => {
     setSessionState(db, 'd', alphaId(), { status: 'done', setBy: 'user', now: 1500 });
     addRun({ id: 'r1', started: 1000, ended: 2000, reason: 'killed' });
     expect(getSession(db, [], alphaId())!.stoppedByStatus).toBe(false);
@@ -749,7 +749,7 @@ describe('中断（interrupted）と同じファイルの編集（overlap）', (
     expect(getSession(db, [], alphaId())!.interrupted).toEqual({ at: 2000, cause: 'restart' });
   });
 
-  it('ステータスを付けたもの、後から起こした run、ほかの終わり方では null', () => {
+  it('ステータスを付けたもの、後から起動した run、ほかの終わり方では null', () => {
     addRun({ id: 'r1', started: 1000, ended: 2000, reason: 'exited' });
     expect(getSession(db, [], alphaId())!.interrupted).toBeNull();
     addRun({ id: 'r2', started: 3000, ended: 4000, reason: 'lost' });
@@ -761,7 +761,7 @@ describe('中断（interrupted）と同じファイルの編集（overlap）', (
     expect(getSession(db, [], alphaId())!.interrupted).toBeNull();
   });
 
-  it('同じファイルの編集は、実行中のときだけ写しを載せる', () => {
+  it('同じファイルの編集は、実行中のときだけコピーを載せる', () => {
     const overlap = { with: ['s9'], files: [{ path: '/w/a.ts', with: 's9', mineAt: 1, theirsAt: 2, alternating: true }] };
     db.prepare('insert into session_overlaps (session_id, payload, updated_at) values (?, ?, 1)').run(alphaId(), JSON.stringify(overlap));
     expect(getSession(db, live, alphaId())!.overlap).toEqual(overlap);
@@ -769,8 +769,8 @@ describe('中断（interrupted）と同じファイルの編集（overlap）', (
   });
 });
 
-describe('spawnedBy（MCP の create_session で起こした起動元）', () => {
-  it('手元の session_spawns に起動元があれば spawnedBy に載せる。無ければ null', () => {
+describe('spawnedBy（MCP の create_session で起動した起動元）', () => {
+  it('この PC の session_spawns に起動元があれば spawnedBy に載せる。無ければ null', () => {
     const d2 = openDb(':memory:');
     for (const id of ['s-parent', 's-child']) upsertShared(d2, 'sessions', { id, provider: 'claude-code', provider_session_id: `u-${id}`, cwd: '/w/a', home_device: 'pc-a' }, 'pc-a');
     d2.prepare('insert into session_spawns (session_id, parent_id, created_at) values (?, ?, 1)').run('s-child', 's-parent');
@@ -804,8 +804,8 @@ describe('spawnPeer（別の PC にまたがる起動元の結び付き）', () 
   });
 });
 
-describe('fromPhone（この PC がスマホの依頼で起こした会話）', () => {
-  it('手元の mobile_launches に会話があれば fromPhone を載せ、Bypass permissions なら bypass が真。無ければ null', () => {
+describe('fromPhone（この PC がスマホの依頼で起動した会話）', () => {
+  it('この PC の mobile_launches に会話があれば fromPhone を載せ、Bypass permissions なら bypass が真。無ければ null', () => {
     const d2 = openDb(':memory:');
     for (const id of ['s-auto', 's-bypass', 's-pc']) upsertShared(d2, 'sessions', { id, provider: 'claude-code', provider_session_id: `u-${id}`, cwd: '/w/a', home_device: 'pc-a' }, 'pc-a');
     const ins = d2.prepare('insert into mobile_launches (id, handled_at, result, answered, session_id, permission_mode) values (?, 1, ?, 1, ?, ?)');
@@ -856,7 +856,7 @@ describe('takenOver（ほかの PC に引き継がれたこの PC の会話）',
     addRun(d3, { id: 'r1', device: 'pc-b', startedAt: 1000, endedAt: 5000, reason: 'taken_over' });
     expect(taken(d3)).toBeNull();
   });
-  it('この PC で後から run を起こしたら null。ほかの理由で終わった run も、PC を渡さないときも null', () => {
+  it('この PC で後から run を起動したら null。ほかの理由で終わった run も、PC を渡さないときも null', () => {
     const d2 = setup();
     addRun(d2, { id: 'r1', device: 'pc-b', startedAt: 1000, endedAt: 5000, reason: 'taken_over' });
     ask(d2, { runId: 'r1', from: 'pc-a', target: 'pc-b' });

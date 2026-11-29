@@ -5,12 +5,12 @@ const dir = new URL('./', import.meta.url);
 const read = (f: string) => fs.readFileSync(new URL(f, dir), 'utf8');
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.css'));
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-/** 入れ子の無い規則を、選択子と中身の組で取り出す。@media の中の規則も、内側の規則として拾える。 */
+/** 入れ子の無い規則を、選択子と中身の組で取り出す。@media の中の規則も、内側の規則として取り出せる。 */
 const rules = (css: string) => [...strip(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1]!.trim(), body: m[2]! }));
 const all = files.flatMap((f) => rules(read(f)).map((r) => ({ ...r, file: f })));
 const blurs = all.filter((r) => /(^|[^-])backdrop-filter\s*:/.test(r.body));
 
-// 仕様：ガラスは浮く部品（ヘッダ、サイドバー、⌘K、ダイアログ、通知と切断の帯、選ぶ部品の一覧、操作のメニュー、本文の中の検索の欄）にだけ使う。
+// 仕様：ガラスは浮く部品（ヘッダ、サイドバー、⌘K、ダイアログ、通知と切断のバナー、選ぶ部品の一覧、操作のメニュー、本文の中の検索の欄）にだけ使う。
 const GLASS = ['.header', '.conn-banner', '.del-approval', '.dialog', '.palette', '.toast', '.listbox-pop', '.menu-pop', '.tr-find'];
 
 describe('浮くガラス', () => {

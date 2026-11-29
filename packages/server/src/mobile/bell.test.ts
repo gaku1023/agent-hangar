@@ -7,7 +7,7 @@ import { FakeTimers } from '../../test/fake-timers.ts';
 import type { BellTarget } from '../sync/client.ts';
 import { BELL_PING_MS, BELL_PONG_TIMEOUT_MS, BELL_RETRY_MAX_MS, BELL_RETRY_MIN_MS, MobileBell } from './bell.ts';
 
-/** Worker の /m/bell の真似。受けた見出し、つながり、届いた文面を覚える。 */
+/** Worker の /m/bell の真似。受けた見出し、つながり、到着した文面を覚える。 */
 async function fakeWorker(o: { reject?: number | false; pong?: boolean } = {}) {
   const state: { reject: number | false; pong: boolean } = { reject: o.reject ?? false, pong: o.pong ?? true };
   const attempts: IncomingHttpHeaders[] = [];
@@ -90,7 +90,7 @@ describe('MobileBell', () => {
     const ws = s.w.open()[0]!;
     ws.send(JSON.stringify({ t: 'changes' }));
     await settle(() => s.onChanges.mock.calls.length === 1);
-    // 続けて別の知らせが届く（壊れず読み続ける）。
+    // 続けて別の知らせが到着する（壊れず読み続ける）。
     ws.send(JSON.stringify({ t: 'launch' }));
     await settle(() => s.onLaunch.mock.calls.length === 1);
     expect(s.bell.state()).toBe('open');
@@ -301,7 +301,7 @@ describe('MobileBell', () => {
   });
 
   for (const status of [503, 404, 426]) {
-    it(`${status}（呼び鈴の無い Worker）では、待ちを上限の 60 秒にして張り直す`, async () => {
+    it(`${status}（常時接続の無い Worker）では、待ちを上限の 60 秒にして張り直す`, async () => {
       const s = await setup({ reject: status });
       s.bell.check();
       await settle(() => s.w.attempts.length === 1 && s.bell.state() === 'waiting');

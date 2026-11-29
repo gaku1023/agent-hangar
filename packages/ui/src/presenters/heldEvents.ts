@@ -3,9 +3,9 @@ import type { Store } from '../store/store.ts';
 import { absoluteTime } from './format.ts';
 
 /**
- * 閉じている間に溜まったイベントの札（#563 の C4 と C6）。
- * 結び付けごとに畳んだ群で、items は古い順の 1 件ずつの行（種類と届いた時刻）である。
- * 本文と題名は外から来た文なので、札には出さない。
+ * 閉じている間に溜まったイベントのカード（#563 の C4 と C6）。
+ * 結び付けごとに折りたたんだ群で、items は古い順の 1 件ずつの行（種類と到着した時刻）である。
+ * 本文と題名は外部のテキストなので、カードには出さない。
  */
 export type HeldGroupProps = { bindingId: string; label: string; count: number; items: { text: string; at: string }[] };
 export type HeldEventsCardProps = { head: string; groups: HeldGroupProps[] };
@@ -33,7 +33,7 @@ function groupLabel(t: Translate, facts: HeldFactDto[]): string {
   return f.number !== undefined ? `${f.repo} #${f.number}` : f.repo!;
 }
 
-/** 溜まったものが無いか、イベントを使えない PC なら null（札を出さない）。 */
+/** 溜まったものが無いか、イベントを使えない PC なら null（カードを出さない）。 */
 export function presentHeldEvents(store: Store, t: Translate): HeldEventsCardProps | null {
   if (!eventsAvailable(store.sync)) return null;
   const groups = store.heldEvents.filter((h) => h.facts.length > 0).map((h): HeldGroupProps => ({

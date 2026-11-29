@@ -4,14 +4,14 @@ import { useT } from './language.tsx';
 import { liftIn } from './motionKit.ts';
 import { Popover } from './Popover.tsx';
 
-/** 札の幅の上限（px）。短い説明は中身の幅に縮む。 */
+/** ポップの幅の上限（px）。短い説明は中身の幅に縮む。 */
 const MAX_WIDTH = 440;
 
 /**
- * 見出しの横に置く小さな ⓘ。押すと、隠しておいた説明の札が浮かぶ。
+ * 見出しの横に置く小さな ⓘ。押すと、隠しておいた説明のポップが浮かぶ。
  * もう一度押す、外を押す、Esc で閉じる（開け閉めと焦点の扱いは Popover に任せる）。
- * ボタンと札は aria-expanded と aria-controls で結ぶ。名前は「{label}の説明」で、札も同じ名前で読む。
- * 札は 4px 下から持ち上がって現れる（liftIn）。減らす動きの設定では動かさない。
+ * ボタンとポップは aria-expanded と aria-controls で結ぶ。名前は「{label}の説明」で、ポップも同じ名前で読む。
+ * ポップは 4px 下から持ち上がって現れる（liftIn）。減らす動きの設定では動かさない。
  */
 export function InfoTip(props: { label: string; children: ReactNode; width?: number }) {
   const t = useT();
@@ -24,7 +24,7 @@ export function InfoTip(props: { label: string; children: ReactNode; width?: num
   );
 }
 
-/** 札の中身。描かれたとき（開くたび）に、包む札ごと持ち上げる。位置が決まる前の、塗られる前に掛ける。 */
+/** ポップの中身。描かれたとき（開くたび）に、包むポップごと持ち上げる。位置が決まる前の、塗られる前に掛ける。 */
 function Lift(props: { children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

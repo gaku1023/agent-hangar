@@ -1,6 +1,6 @@
 import type { MessageSpec } from '../messageSpec.ts';
 
-/** 1 つのプロジェクトの画面（見出し、一覧の空の札、右パネルの TODO、ノート、アーティファクト、(i) のポップオーバー）の文。 */
+/** 1 つのプロジェクトの画面（見出し、一覧の空の表示、右パネルの TODO、ノート、アーティファクト、(i) のポップオーバー）の文。 */
 export const projectScreenKeys = {
   'projectScreen.page.notFound': [],
   'projectScreen.status.label': [],

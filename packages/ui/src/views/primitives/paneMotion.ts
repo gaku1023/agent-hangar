@@ -13,7 +13,7 @@ export type PaneShape = { cols: string; gap: string };
 export const PANE_SHAPE = {
   /** セッション画面の本体（.c-body）。右は目次だけの 240px で、実行中も終わった後も同じである。 */
   toc: { open: { cols: 'minmax(0, 1fr) 240px', gap: 'calc(var(--u) * 2)' }, closed: { cols: 'minmax(0, 1fr) 0px', gap: '0px' } },
-  /** プロジェクト画面（.project-screen）。右パネルは窓が狭いと細くし、左の一覧に幅を残す。閉じても列の数は変えない。 */
+  /** プロジェクト画面（.project-screen）。右パネルはウィンドウが狭いと細くし、左の一覧に幅を残す。閉じても列の数は変えない。 */
   rail: { open: { cols: 'minmax(0, 1fr) clamp(220px, 30%, 280px)', gap: 'calc(var(--u) * 4)' }, closed: { cols: 'minmax(0, 1fr) 0px', gap: '0px' } },
 } as const satisfies Record<string, { open: PaneShape; closed: PaneShape }>;
 
@@ -50,7 +50,7 @@ export function playPaneMotion(box: HTMLElement, from: PaneShape, inner: HTMLEle
   if (inner && width > 0) { inner.style.width = `${width}px`; inner.style.minWidth = `${width}px`; }
   const easing = motionEase('--ease-out', box);
   // 動かすのは右の列の幅（と隙間）だけで、左の列は minmax(0, 1fr) のままにする。
-  // 左の列まで px に固めると、動きの間に箱の幅が変わるとき（統括の柱の開閉と同時に走るとき）に右の欄が置き去りになり、終わりに右へ跳ぶ。
+  // 左の列まで px に固めると、動きの間に箱の幅が変わるとき（統括のパネルの開閉と同時に走るとき）に右の欄が置き去りになり、終わりに右へ跳ぶ。
   const cols = box.animate([{ gridTemplateColumns: fluid(before.cols), columnGap: before.gap }, { gridTemplateColumns: fluid(to.cols), columnGap: to.gap }], { duration: dur, easing, id: ID });
   if (inner) {
     const blur = `blur(${motionValue('--blur-in', box)})`;

@@ -1,10 +1,10 @@
 import { createContext, useContext, useState } from 'react';
 
 /**
- * 本文の行の中で開いたものの控え（ツールの中身、畳んだ長い本文）。
- * 本文は仮想スクロールなので、窓の外へ出た行は DOM から外れる。部品の中に持つと、戻ったときに畳み直されてしまう。
+ * 本文の行の中で開いたものの控え（ツールの中身、折りたたんだ長い本文）。
+ * 本文は仮想スクロールなので、表示範囲の外へ出た行は DOM から外れる。部品の中に持つと、戻ったときに折りたたみ直されてしまう。
  * Transcript がこれを持ち、行の部品は seq と部位の名前で引く。
- * revealed は本文の中の検索がその行の一致へ跳んだことを表し、その行の畳んだものを全部開いて見せる。
+ * revealed は本文の中の検索がその行の一致へ跳んだことを表し、その行の折りたたんだものを全部開いて見せる。
  */
 export type OpenStore = { get(seq: number, part: string): boolean | undefined; set(seq: number, part: string, open: boolean): void; revealed(seq: number): boolean };
 
@@ -19,11 +19,11 @@ export function useOpen(seq: number, part: string, initial = false): [boolean, (
   return [v ?? (store.revealed(seq) || initial), (open) => store.set(seq, part, open)];
 }
 
-/** 一致の数を、畳んだツールの行に出すための表（seq から一致の数）。検索していなければ null。 */
+/** 一致の数を、折りたたんだツールの行に出すための表（seq から一致の数）。検索していなければ null。 */
 export const HitsContext = createContext<Map<number, number> | null>(null);
 export const useHits = (seq: number): number => useContext(HitsContext)?.get(seq) ?? 0;
 
-/** いくつかの行の一致の数の合計。まとめたツールの行（T1）が、畳んでいる間に中の一致を数で出すのに使う。 */
+/** いくつかの行の一致の数の合計。まとめたツールの行（T1）が、折りたたんでいる間に中の一致を数で出すのに使う。 */
 export function useHitsOf(seqs: number[]): number {
   const hits = useContext(HitsContext);
   if (!hits) return 0;

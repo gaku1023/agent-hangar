@@ -74,7 +74,7 @@ describe('addressee', () => {
 
   it('window opens only after a strong turn reply and lasts 10s', () => {
     const base: AddrInput[] = [seg('ねえハンガー、状況を教えて', 0)];
-    // 返答の前は窓は無い。
+    // 返答の前は受付期間は無い。
     const before = run([...base, seg('ついでにテストも', 500)]);
     expect(sends(before.outs)).toHaveLength(1);
 
@@ -97,7 +97,7 @@ describe('addressee', () => {
     expect(d.outs[0]?.phase).toBe('ambient');
     expect(sends(d.outs)).toEqual([]);
 
-    // 窓は返答 1 回につき 1 回だけ開く。
+    // 受付期間は返答 1 回につき 1 回だけ開く。
     const e = run([...base, { kind: 'replied', at: 1000 }, { kind: 'tick', at: 12000 }, { kind: 'replied', at: 13000 }, seg('じゃあそれで', 14000)]);
     expect(sends(e.outs)).toHaveLength(1);
   });
@@ -147,7 +147,7 @@ describe('addressee', () => {
     expect(isWindowOpen(state, 2000)).toBe(false);
     expect(sends(outs)).toEqual([{ text: '状況を教えて', origin: 'voice-called' }]);
 
-    // 会議が明けても、閉じた窓は戻らない。
+    // 会議が明けても、閉じた受付期間は戻らない。
     const after = run([{ kind: 'meeting', on: false, at: 4000 }, seg('じゃあそれで', 4500)], always, state);
     expect(after.outs[0]?.phase).toBe('ambient');
     expect(sends(after.outs)).toEqual([]);
@@ -156,7 +156,7 @@ describe('addressee', () => {
     const called = run([seg('ねえハンガー', 0), { kind: 'meeting', on: true, at: 100 }, { kind: 'meeting', on: false, at: 200 }, seg('これも', 300)]);
     expect(sends(called.outs)).toEqual([]);
 
-    // 会議中の返答でも窓は開かない。
+    // 会議中の返答でも受付期間は開かない。
     const reply = run([seg('ねえハンガー、状況を教えて', 0), { kind: 'meeting', on: true, at: 100 }, { kind: 'replied', at: 1000 }, { kind: 'meeting', on: false, at: 1100 }, seg('じゃあそれで', 1200)]);
     expect(sends(reply.outs)).toHaveLength(1);
   });

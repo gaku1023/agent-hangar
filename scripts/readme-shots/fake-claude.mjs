@@ -1,7 +1,7 @@
 // README の画像を撮るための偽の claude。本物の claude は呼ばない。
 // HANGAR_CLAUDE_BIN で差され、hangar の tmux の中で動く。
-// 台本（場面の seed.live()。READMESHOTS_LIVE の JSON）を -n の名前で選び、それらしい出力を端末へゆっくり流しながら、
-// transcript と登録（<claude の置き場>/sessions/<pid>.json）を本物と同じ形で書く。
+// スクリプト（場面の seed.live()。READMESHOTS_LIVE の JSON）を -n の名前で選び、それらしい出力を端末へゆっくり流しながら、
+// transcript と登録（<claude の保存先>/sessions/<pid>.json）を本物と同じ形で書く。
 // gate の行では、gate ディレクトリに同じ名前のファイルができるまで待つ（録画の開始の合図）。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,9 +15,9 @@ const name = opt('-n') ?? '';
 const claudeDir = process.env.HANGAR_CLAUDE_DIR || process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 const gateDir = process.env.READMESHOTS_GATES ?? '';
 const cwd = process.cwd();
-// 台本は撮影側が場面の seed.live() を集めて書いた JSON。
+// スクリプトは撮影側が場面の seed.live() を集めて書いた JSON。
 const live = process.env.READMESHOTS_LIVE ? JSON.parse(fs.readFileSync(process.env.READMESHOTS_LIVE, 'utf8')) : {};
-// 初期プロンプト（引数の末尾）で台本を選ぶ道（新しいセッションの場面）。場面が READMESHOTS_LIVE の隣の by-prompt.json に [{ prompt, steps }] を書く。
+// 初期プロンプト（引数の末尾）でスクリプトを選ぶ道（新しいセッションの場面）。場面が READMESHOTS_LIVE の隣の by-prompt.json に [{ prompt, steps }] を書く。
 const initialPrompt = (() => {
   const sp = argv.indexOf('--append-system-prompt');
   if (sp < 0) return '';
@@ -40,7 +40,7 @@ const c = {
   delLine: (s) => `${E}48;5;52m${E}38;5;217m${s}${E}0m`,
   ctxLine: (s) => `${E}38;5;245m${s}${E}0m`,
 };
-// 録画が長くならないよう、台本の間と打鍵の間をこの倍率で詰める。
+// 録画が長くならないよう、スクリプトの間と打鍵の間をこの倍率で詰める。
 const K = 0.6;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms * K));
 const out = (s) => process.stdout.write(s);
@@ -75,14 +75,14 @@ async function intent(text) {
       headers: { ...mcp.headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'set_turn_intent', arguments: { text } } }),
     });
-  } catch { /* 書けなくても台本は進める */ }
+  } catch { /* 書けなくてもスクリプトは進める */ }
 }
 
-// 任意の MCP の道具を呼ぶ（step の { mcp: { tool, args } }）。応答の本文（JSON）を返す。
+// 任意の MCP のツールを呼ぶ（step の { mcp: { tool, args } }）。応答の本文（JSON）を返す。
 // args の文字列 '@todo:<文言>' は、get_project で引いた、その文言を含む TODO の id に置き換える。
 async function callTool(tool, args) {
   if (!mcp) return null;
-  // project_id が要る道具は、省いたら、会話のプロジェクトを list_projects（会話別の URL では 1 件）から引く。
+  // project_id が要るツールは、省いたら、会話のプロジェクトを list_projects（会話別の URL では 1 件）から引く。
   if ((tool === 'get_project' || tool === 'update_project') && !args.project_id) {
     const ps = await callTool('list_projects', {});
     const id = (Array.isArray(ps) ? ps : ps?.projects)?.[0]?.id;
@@ -153,7 +153,7 @@ async function askPermission(a) {
         headers: { 'content-type': 'application/json', authorization: mcp.headers.Authorization },
         body: JSON.stringify({ hook_event_name: 'PermissionRequest', session_id: sessionId, tool_name: a.tool, tool_input: { command: a.input, description: a.description } }),
       });
-    } catch { /* 送れなくても台本は進める */ }
+    } catch { /* 送れなくてもスクリプトは進める */ }
   }
   const opts = ['Yes', a.always ?? "Yes, and don't ask again this session", 'No, and tell Claude what to do differently'];
   let sel = 0;

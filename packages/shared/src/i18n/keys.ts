@@ -85,8 +85,8 @@ import { phoneLaunchKeys } from './keys/phoneLaunch.ts';
  *
  * 領域を足すときは、`keys/`、`ja/`、`en/` に同じ名前のファイルを足し、この 3 つの束ね役（keys.ts、ja.ts、en.ts）に 1 行ずつ足す。
  *
- * common.button.cancel、session.kill.confirm、sessions.list.count の 3 つは、仕組みを通すための見本で、まだ画面では使っていない。
- * ほかは、サーバが出す文である。HTTP のエラー、起動の失敗、MCP の道具の説明と結果、Claude に渡す指示が入っている。
+ * common.button.cancel、session.kill.confirm、sessions.list.count の 3 つは、仕組みを通すためのサンプルで、まだ画面では使っていない。
+ * ほかは、サーバが出す文である。HTTP のエラー、起動の失敗、MCP のツールの説明と結果、Claude に渡す指示が入っている。
  */
 export const MESSAGES = {
   ...accountKeys,

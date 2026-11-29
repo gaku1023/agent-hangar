@@ -4,14 +4,14 @@ import { msg, render } from '../i18n/message.ts';
 import { ToolError } from './tools.ts';
 
 /**
- * 設定を読み書きする MCP の道具（get_settings と update_settings）。
+ * 設定を読み書きする MCP のツール（get_settings と update_settings）。
  * 書くときは項目ごとの段で分ける（2026-11-18 に利用者と決めた）。
  *
  * - direct：見た目と知らせ方。聞かずに書いてよい。
  * - confirm：それ以外の、書けても乗っ取りにならない項目。エージェントがチャットで利用者に聞き、confirmed: true を付けて渡したときだけ書く。
  *   hangar はその申告を確かめられない（propose_session_status と同じ余地）。インジェクションされたエージェントは付けられるので、守るのはうっかりの変更までである。
  * - refused：書かれると任意のコマンドが動く項目（パス、エディタ、準備のコマンド）、会話を外へ出せる項目（要約の宛先と外への許し）、鍵、
- *   専用の道具か画面にしか書かせない項目。MCP からは confirmed があっても受けない。画面で変える。
+ *   専用のツールか画面にしか書かせない項目。MCP からは confirmed があっても受けない。画面で変える。
  *
  * 書くのは画面と同じ PATCH /api/settings の処理（patchSettings）で、値の検査、保存、画面への配りはそちらに任せる。
  * 表は SettingsDto の全部の鍵を持つ。設定を足して段を付け忘れると、型が止める。

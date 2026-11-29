@@ -11,7 +11,7 @@ import { FakeTimers } from '../../test/fake-timers.ts';
 import { Publisher } from './publisher.ts';
 
 /**
- * 同期で降りた行が画面へ届くまでを、本物の同期エンジンと配る層で通す。クラウドだけが偽である。
+ * 同期で降りた行が画面へ配信されるまでを、本物の同期エンジンと配る層で通す。クラウドだけが偽である。
  * 端末 a が書いて送り、端末 b が受けて配る。
  */
 let dbA: Db;
@@ -38,7 +38,7 @@ afterEach(() => { publisher.stop(); a.stop(); b.stop(); });
 const types = () => sent.map((e) => e.type).sort();
 
 describe('同期で降りた行の配り', () => {
-  it('他端末が書いたセッション、状態、run、プロジェクト、端末が、行ごとに 1 つずつ届く。ロックも載る', async () => {
+  it('他端末が書いたセッション、状態、run、プロジェクト、端末が、行ごとに 1 つずつ配信される。ロックも載る', async () => {
     await a.start();
     await b.start();
     upsertShared(dbA, 'devices', { id: 'a', name: '端末 A', platform: 'darwin', last_seen_at: 1 }, 'a');
@@ -64,7 +64,7 @@ describe('同期で降りた行の配り', () => {
     expect(dbB.prepare('select count(*) c from changes').get()).toEqual({ c: 0 });
   });
 
-  it('続けて降りた変更は、変わった行の分だけ届く', async () => {
+  it('続けて降りた変更は、変わった行の分だけ配信される', async () => {
     await a.start();
     await b.start();
     upsertShared(dbA, 'sessions', { id: 's1', provider: 'claude-code', provider_session_id: 'u1', project_id: null, cwd: '/a', home_device: 'a' }, 'a');
@@ -74,7 +74,7 @@ describe('同期で降りた行の配り', () => {
     publisher.flush();
     sent.length = 0;
     await new Promise<void>((r) => { setTimeout(r, 5); });
-    // 名前は session_notes の行だけで降りる。sessions の行は動かないが、当のセッションが届く。
+    // 名前は session_notes の行だけで降りる。sessions の行は動かないが、当のセッションが配信される。
     setSessionName(dbA, 'a', 's2', '後から');
     await a.pushNow();
     await b.pullNow();

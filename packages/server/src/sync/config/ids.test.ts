@@ -32,7 +32,7 @@ describe('項目の id', () => {
     expect(parseItemId('file:skills/日本語 の/SKILL.md')?.kind).toBe('skills');
   });
 
-  it('他の PC から届いた id は、形が悪ければ受け取らない', () => {
+  it('他の PC から受信した id は、形が悪ければ受け取らない', () => {
     for (const id of [
       '', 'file:', 'file:../x', 'file:/etc/passwd', 'file:skills/../../x', 'file:skills//a', 'file:settings.json', 'file:hooks/x.sh',
       'file:skills/a/.git/config', 'file:skills/node_modules/x/y.js', 'file:skills/a/x.md.conflict-mac-1', 'file:skills/a/x.hangar-tmp-1-ab', 'file:skills/.DS_Store',

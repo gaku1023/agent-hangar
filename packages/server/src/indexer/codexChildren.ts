@@ -11,10 +11,10 @@ import { stmt } from './statements.ts';
  *
  * 本文の先頭に parent_thread_id を持つ rollout が、独立した会話として入っていれば、
  * - その rollout の索引（事象、検索、日別の使用量、読み進めた位置）を消し、次の全走査が親の下で先頭から読み直す。
- * - 独立した会話の行（sessions）は論理削除する。同期で届いた行と同じく、ほかの PC でも一覧から外れる。
+ * - 独立した会話の行（sessions）は論理削除する。同期で受信した行と同じく、ほかの PC でも一覧から外れる。
  * - この PC が上げた台帳の鍵（codex/<端末>/<子>.jsonl.gz）は、親の下の鍵（codex/<端末>/<親>/subagents/<子>.jsonl.gz）へ移す。R2 の鍵名は子の UUID で変わらないので、上げ直さない。
- * 別の PC が先に論理削除を流した子の行も、候補に含めて索引だけ外す（残すと、親の下に二度と出ない）。手元のファイルが消えた行は候補から外す。
- * 親が手元の索引に無い子は、独立した会話のまま残す（親が入らなければ、子だけが見えなくなるのを避ける）。
+ * 別の PC が先に論理削除を流した子の行も、候補に含めて索引だけ外す（残すと、親の下に二度と出ない）。この PC のファイルが消えた行は候補から外す。
+ * 親がこの PC の索引に無い子は、独立した会話のまま残す（親が入らなければ、子だけが見えなくなるのを避ける）。
  *
  * 済みの印（settings_local）は、前の版の索引の行が全部親の下に移ったあとは、再び調べる必要が無いので置く。
  * Codex を切にしている間は調べず、印も置かない（本文を読めないため）。
@@ -28,7 +28,7 @@ export function reparentCodexChildren(db: Db, deviceId: string): number {
   let moved = 0;
   let undecided = false;
   for (const c of candidates) {
-    // 手元のファイルが消えた行は、読めないので決められない候補に数えない（数えると印が立たず、起動のたびに全候補の先頭を読み直す）。
+    // この PC のファイルが消えた行は、読めないので決められない候補に数えない（数えると印が立たず、起動のたびに全候補の先頭を読み直す）。
     if (statLogical(c.path) === null) continue;
     const { known, parent } = parentThreadOf(c.path);
     if (!known) { undecided = true; continue; }

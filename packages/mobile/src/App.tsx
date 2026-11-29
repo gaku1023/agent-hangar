@@ -36,7 +36,7 @@ function expiryOf(pairText: string | null): number | null {
 
 /**
  * 画面の切り替え。
- * #pair= 付きで開かれたら、手元の接続があっても参加の画面を先に出す（新しい QR で接続し直す）。
+ * #pair= 付きで開かれたら、ローカルの接続があっても参加の画面を先に出す（新しい QR で接続し直す）。
  * 接続と鍵ペアとスマホ用の鍵がそろっていれば受信箱。
  * 接続と鍵ペアだけなら（keybox を待っている間に閉じた）、参加の画面の待ちから続ける。どれかが無ければ参加の画面（④）。
  */
@@ -62,9 +62,9 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   const [screen, setScreen] = useState<Screen>(() => (pairText ? { kind: 'join', pairText, guide: needsGuide() } : { kind: 'loading' }));
   // 通知から開いた会話。受信箱がその行に印を付ける。
   // 開いている hangar で通知を押したときは、サービスワーカーが message で会話の ID を渡すので、受信箱を読み直してから探す。
-  // stale は、押したときの受信箱の読み込み（開いている hangar に message で届いたときだけ持つ。読み直した新しいものを待つ）。
+  // stale は、押したときの受信箱の読み込み（開いている hangar に message で到着したときだけ持つ。読み直した新しいものを待つ）。
   const [openTarget, setOpenTarget] = useState<(OpenTarget & { n: number; stale: InboxView | null }) | null>(() => (openSession ? { ...openSession, n: 1, stale: null } : null));
-  // 通知の会話を受信箱の行で示す印（会話の頁を開けないとき）。
+  // 通知の会話を受信箱の行で示す印（会話のページを開けないとき）。
   const [mark, setMark] = useState<{ id: string; n: number } | null>(null);
 
   useEffect(() => {
@@ -88,13 +88,13 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   const onEnter = useCallback((pairing: Pairing, pair: PhonePair, keys: Keyring) => {
     setScreen(inboxOf(pairing, pair, keys) ?? { kind: 'join', pairText: null, guide: false, resume: { pairing, pair } });
   }, []);
-  // 受信箱が keybox を読み直して手元の鍵が変わった。次に開く新しい会話の画面から、新しい世代で封じる。
+  // 受信箱が keybox を読み直してローカルの鍵が変わった。次に開く新しい会話の画面から、新しい世代で封じる。
   const onKeys = useCallback((keys: Keyring) => {
     setScreen((s) => (s.kind === 'inbox' ? (inboxOf(s.pairing, s.pair, keys) ?? s) : s));
   }, []);
   // 新しい会話の画面は受信箱の上に重ねる（受信箱は読んだものと位置を保ったまま裏に残る）。
   // 閉じるときは下がって消える動きの間だけ残す（動きを減らす設定ではすぐ外す）。
-  // n は開くたびに増やす番号。畳んでいる間に開き直しても、前の画面の選択を持ち越さない（key に使う）。
+  // n は開くたびに増やす番号。折りたたんでいる間に開き直しても、前の画面の選択を持ち越さない（key に使う）。
   const [sheet, setSheet] = useState<{ view: InboxView; leaving: boolean; n: number } | null>(null);
   const opened = useRef(0);
   const [refresh, setRefresh] = useState(0);
@@ -121,7 +121,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   useEffect(() => () => run.current?.cancel(), []);
   // 設定の画面。n は開くたびに増やす番号で、開き直すたびに一覧から始める（key に使う）。
   const [settings, setSettings] = useState<{ open: boolean; n: number } | null>(null);
-  // 会話の頁。n は開くたびに増やす番号（key に使う）。鍵は開いたときのものに固める。
+  // 会話のページ。n は開くたびに増やす番号（key に使う）。鍵は開いたときのものに固める。
   const [chat, setChat] = useState<{ target: ChatTarget; key: PhoneKey; leaving: boolean; n: number } | null>(null);
   const chatNo = useRef(0);
   const toJoin = useCallback((notice: JoinNotice | null) => {
@@ -173,7 +173,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
     setChat((c) => (c ? { ...c, leaving: true } : c));
     setTimeout(() => setChat((c) => (c?.leaving && c.n === n ? null : c)), ms);
   }, []);
-  // 通知から開いた会話。受信箱の素から宛先を決めて会話の頁を開く。決められなければ受信箱のその行に印だけ付ける。
+  // 通知から開いた会話。受信箱の素から宛先を決めて会話のページを開く。決められなければ受信箱のその行に印だけ付ける。
   const handled = useRef(0);
   useEffect(() => {
     if (!openTarget || !inboxView || handled.current === openTarget.n) return;
@@ -183,14 +183,14 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
     if (t) openChat(t);
     else setMark({ id: openTarget.id, n: openTarget.n });
   }, [openTarget, inboxView, openChat]);
-  // 読み直しが返らなくても、押した通知を放っておかない（手元の受信箱で決める）。
+  // 読み直しが返らなくても、押した通知を放っておかない（ローカルの受信箱で決める）。
   useEffect(() => {
     if (!openTarget?.stale) return;
     const n = openTarget.n;
     const t = setTimeout(() => setOpenTarget((o) => (o && o.n === n ? { ...o, stale: null } : o)), 6000);
     return () => clearTimeout(t);
   }, [openTarget]);
-  // 読めなかった会話は頁を閉じ、受信箱に印だけ付ける（今までの振る舞い）。
+  // 読めなかった会話はページを閉じ、受信箱に印だけ付ける（今までの振る舞い）。
   const onChatGone = useCallback(() => {
     setChat(null);
     setOpenTarget((o) => {

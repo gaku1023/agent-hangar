@@ -36,7 +36,7 @@ function patch(state: State, id: string, p: Partial<SessionViewState>): Step {
 
 /**
  * 検索の結果から開くときの跳び先を覚える（jump が null なら忘れる）。
- * 跳ぶ間は末尾を追わない。追っていると窓が末尾に張り付き、跳び先が描かれない。
+ * 跳ぶ間は末尾を追わない。追っていると取得範囲が末尾に張り付き、跳び先が描かれない。
  * 同じ所をもう一度開いたときも跳び直すよう、開いた回数を進める。
  */
 export function jumpStep(state: State, id: string, jump: { seq: number; query: string } | null): State {
@@ -54,7 +54,7 @@ export function jumpStep(state: State, id: string, jump: { seq: number; query: s
  */
 export function openAtLatestStep(state: State, id: string): State {
   const cur = state.sessionView[id] ?? defaultSessionView();
-  // ターンの少ない終わった会話で、前にその画面だけ開いた右の欄は、開き直したら畳んだ形に戻す。
+  // ターンの少ない終わった会話で、前にその画面だけ開いた右の欄は、開き直したら折りたたんだ形に戻す。
   const p: Partial<SessionViewState> = {};
   if (cur.jump === null && !cur.follow) p.follow = true;
   if (cur.tocPeek) p.tocPeek = false;
@@ -63,7 +63,7 @@ export function openAtLatestStep(state: State, id: string): State {
 
 /**
  * 閉じたタブが左右どちらかの枠に居たら、その枠を空ける差分を返す。
- * 左右のどちらが閉じても相手だけでは分割が成立しないので、そのときは分割ごと畳む。
+ * 左右のどちらが閉じても相手だけでは分割が成立しないので、そのときは分割ごと撤去する。
  * 片側だけ空けて split を真のまま残すと、次にタブが増えた瞬間に押していない分割が復活してしまう。
  * どちらの枠にも居なければ null を返す。
  */
@@ -77,7 +77,7 @@ function closedTabPatch(cur: SessionViewState, tabId: string): Partial<SessionVi
 /**
  * そのセッションの左の枠を Claude のタブ（agent）に戻す。
  * 「ターミナルで答える」の問いは Claude のタブに出ているので、シェルのタブを選んだまま離れていても答える先はそこにする。
- * 分割中はどちらの枠に Claude のタブが居るかが run を見ないと分からず、左も Claude にすると同じ端末が左右に重なるので、分割ごと畳む。
+ * 分割中はどちらの枠に Claude のタブが居るかが run を見ないと分からず、左も Claude にすると同じ端末が左右に重なるので、分割ごと撤去する。
  * 変えるものが無ければ null を返す。
  */
 export function agentTabStep(state: State, id: string): Step | null {
@@ -144,7 +144,7 @@ export function sessionViewStep(state: State, store: Store, input: Input): Step 
         return { state: fresh, effects: [{ kind: 'terminal.disconnect', tabId: ev.run.id }] };
       }
       case 'remoteTab.closed': {
-        // 選んでいた画面はチャット本体へ戻す。つなぎは、どの画面で閉じても（別の窓の出来事でも）切る。
+        // 選んでいた画面はチャット本体へ戻す。つなぎは、どの画面で閉じても（別のウィンドウの出来事でも）切る。
         let next = state;
         const effects: Effect[] = [];
         for (const [sid, v] of Object.entries(state.sessionView)) {
@@ -181,7 +181,7 @@ export function sessionViewStep(state: State, store: Store, input: Input): Step 
   }
   if (input.kind === 'runtime' && input.event.type === 'turnJump.done') {
     const e = input.event;
-    // 別のターンを開いた後に届いた古い結果は捨てる。
+    // 別のターンを開いた後に到着した古い結果は捨てる。
     const cur = viewOf(state, e.sessionId).turnJump;
     if (cur?.seq !== e.seq) return { state, effects: [] };
     return patch(state, e.sessionId, { turnJump: { ...cur, status: e.status } });
@@ -195,7 +195,7 @@ export function sessionViewStep(state: State, store: Store, input: Input): Step 
     case 'transcript.loadMore': return { state, effects: [{ kind: 'api.loadEvents', sessionId: i.sessionId, fromSeq: -1 }] };
     case 'transcript.loadNewer': return { state, effects: [{ kind: 'api.loadEvents', sessionId: i.sessionId, fromSeq: -2 }] };
     case 'transcript.selectAgent': {
-      // 切り替えた窓も、本文は末尾から始める。
+      // 切り替えた取得範囲も、本文は末尾から始める。
       const r = patch(state, i.sessionId, { agentId: i.agentId, follow: true });
       return { state: r.state, effects: [...r.effects, { kind: 'api.loadEvents', sessionId: i.sessionId, fromSeq: 0 }] };
     }
@@ -227,7 +227,7 @@ export function sessionViewStep(state: State, store: Store, input: Input): Step 
     case 'transcript.toggle': {
       const sid = currentSession(state);
       if (!sid) return { state, effects: [] };
-      // ターンの少ない終わった会話では、右の欄ははじめ畳んである（presenters の tocFolds）。
+      // ターンの少ない終わった会話では、右の欄ははじめ折りたたんである（presenters の tocFolds）。
       // そのときは保存する開閉を替えず、その画面だけの開閉を替える。
       const v = viewOf(state, sid);
       if (tocFolds(store, v, sid, state.orchestratorOpen)) return local(state, sid, { tocPeek: !v.tocPeek });

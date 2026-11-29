@@ -6,7 +6,7 @@ import { MAC_DRAFT, MAC_GHOST, SYNTHETIC_FAINT_CHIP, WIN_CHIP_IMAGE, WIN_CHIP_PA
 
 const RULE = '─'.repeat(40);
 
-describe('inputEmptyFromCapture（実機の capture-pane -pe の見本）', () => {
+describe('inputEmptyFromCapture（実機の capture-pane -pe のサンプル）', () => {
   it('何も打っていない箱は空', () => {
     expect(inputEmptyFromCapture(WIN_EMPTY_AFTER_TURN)).toBe(true);
   });
@@ -23,7 +23,7 @@ describe('inputEmptyFromCapture（実機の capture-pane -pe の見本）', () =
     expect(inputEmptyFromCapture(WIN_MULTILINE)).toBe(false);
   });
 
-  it('貼り付けの札と画像の札（実機では普通の字）は打ちかけ。薄字で描かれる版でも、[ で始まる薄字は空でない', () => {
+  it('貼り付けの印と画像の印（実機では普通の字）は打ちかけ。薄字で描かれる版でも、[ で始まる薄字は空でない', () => {
     expect(inputEmptyFromCapture(WIN_CHIP_PASTE)).toBe(false);
     expect(inputEmptyFromCapture(WIN_CHIP_IMAGE)).toBe(false);
     expect(inputEmptyFromCapture(SYNTHETIC_FAINT_CHIP)).toBe(false);
@@ -61,7 +61,7 @@ describe('inputEmptyFromCapture（作り込んだ場面）', () => {
     expect(inputEmptyFromCapture(`${RULE}\n\x1b[0m!\x1b[0m\n${RULE}`)).toBe(false);
   });
 
-  it('箱が見つからない画面（許可の札など）は空と言わない', () => {
+  it('箱が見つからない画面（許可の確認など）は空と言わない', () => {
     expect(inputEmptyFromCapture('')).toBe(false);
     expect(inputEmptyFromCapture('Do you want to proceed?\n ❯ 1. Yes\n   2. No')).toBe(false);
     expect(inputEmptyFromCapture(`${RULE}\n❯ 1. Red\n  2. Green\n${RULE}\n  Enter to select`)).toBe(false);
@@ -83,10 +83,10 @@ describe('inputEmptyFromCapture（作り込んだ場面）', () => {
 });
 
 describe('inputReadyFromCapture（hangar の知らせを打ってよい画面か）', () => {
-  /** AskUserQuestion の札。「その他」の自由入力の行がある。 */
+  /** AskUserQuestion の確認。「その他」の自由入力の行がある。 */
   const QUESTION = [RULE, ' ☐ 向き', ' どちらにしますか', '❯ 1. 案 A', '  2. 案 B', '  3. Type something.', RULE, '  4. Chat about this', 'Enter to select · ↑/↓ to navigate · Esc to cancel'].join('\n');
 
-  it('札が無く、入力欄が空なら打ってよい', () => {
+  it('確認が無く、入力欄が空なら打ってよい', () => {
     expect(inputReadyFromCapture(WIN_EMPTY_AFTER_TURN)).toBe(true);
     expect(inputReadyFromCapture(MAC_GHOST)).toBe(true);
   });
@@ -96,24 +96,24 @@ describe('inputReadyFromCapture（hangar の知らせを打ってよい画面か
     expect(inputReadyFromCapture(MAC_DRAFT)).toBe(false);
   });
 
-  it('質問の札が出ていれば打たない', () => {
+  it('質問が出ていれば打たない', () => {
     expect(inputReadyFromCapture(QUESTION)).toBe(false);
   });
 
-  it('札の下に空の入力欄が見えていても、札が出ていれば打たない', () => {
+  it('確認の下に空の入力欄が見えていても、確認が出ていれば打たない', () => {
     const screen = [' Do you want to proceed?', '❯ 1. Yes', '  2. No', ' Esc to cancel · Tab to amend', RULE, '❯', RULE, 'footer'].join('\n');
     expect(inputEmptyFromCapture(screen)).toBe(true);
     expect(inputReadyFromCapture(screen)).toBe(false);
   });
 
-  it('色付きの画面でも札を読む', () => {
+  it('色付きの画面でも確認を読む', () => {
     const styled = QUESTION.split('\n').map((l) => `\x1b[0m${l}\x1b[0m`).join('\n');
     expect(inputReadyFromCapture(styled)).toBe(false);
   });
 });
 
 describe('inputEmptyFor と inputReadyFor（provider で分ける）', () => {
-  it('Claude の見本は claude-code で空、codex と opencode の読み手では空と言わない', () => {
+  it('Claude のサンプルは claude-code で空、codex と opencode の読み手では空と言わない', () => {
     expect(inputEmptyFor('claude-code', WIN_EMPTY_AFTER_TURN)).toBe(true);
     expect(inputEmptyFor('codex', WIN_EMPTY_AFTER_TURN)).toBe(false);
     expect(inputEmptyFor('opencode', WIN_EMPTY_AFTER_TURN)).toBe(false);
@@ -121,7 +121,7 @@ describe('inputEmptyFor と inputReadyFor（provider で分ける）', () => {
     expect(inputReadyFor('claude-code', WIN_DRAFT)).toBe(false);
   });
 
-  it('Codex の › と opencode の ┃ は、空のときだけ ready（札は呼び出し側が登録の待ちで見る）', () => {
+  it('Codex の › と opencode の ┃ は、空のときだけ ready（確認は呼び出し側が登録の待ちで見る）', () => {
     expect(inputReadyFor('codex', CODEX_EMPTY_AFTER_TURNS)).toBe(true);
     expect(inputReadyFor('codex', CODEX_TYPED)).toBe(false);
     expect(inputReadyFor('opencode', OPENCODE_EMPTY_AFTER_TURN)).toBe(true);

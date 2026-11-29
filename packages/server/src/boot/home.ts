@@ -13,7 +13,7 @@ import { bindUnreadDevice } from '../live/unread.ts';
 /**
  * サーバの寿命の印。
  * started は、起動の手続き（最初の索引づけと紐づけ）が済んだかである。済むまで .app は起動画面に残る。
- * closed は、閉じ始めたかである。閉じた後に届いた裏の読み取りが、消えた置き場に書かないようにする。
+ * closed は、閉じ始めたかである。閉じた後に受信した裏の読み取りが、消えたディレクトリに書かないようにする。
  */
 export type Life = { started: boolean; closed: boolean };
 
@@ -25,7 +25,7 @@ export type HomeParts = {
   settings: { current: Settings };
   /**
    * いまの言語を返す関数。設定の language を読む。
-   * サーバにこの関数は 1 つだけで、HTTP の経路、MCP の道具、起動の管理、要約、保持期間、知らせが同じものを受け取る。
+   * サーバにこの関数は 1 つだけで、HTTP の経路、MCP のツール、起動の管理、要約、保持期間、知らせが同じものを受け取る。
    */
   language: GetLanguage;
   /** 索引の読み取り元。opts.claudeDir、設定、既定の順に決める。 */
@@ -33,7 +33,7 @@ export type HomeParts = {
   db: Db;
   life: Life;
   /**
-   * 読み替えた設定（探した道具のパス、別の OS の外部ターミナル、古い鍵）を settings.json へ書き戻す。
+   * 読み替えた設定（探したツールのパス、別の OS の外部ターミナル、古い鍵）を settings.json へ書き戻す。
    * bootHome は書かない。起動の確かめ（DB の版、待ち受け）が通ってから startServer が呼ぶ。
    * 起動を断るときに利用者のファイルを書き換えると、前の版のアプリへ戻したときに読み替え済みの設定を掴まされるからである。
    */
@@ -43,8 +43,8 @@ export type HomeParts = {
 };
 
 /**
- * 同梱のセットアップのすゝめ（docs/setup-guide.md）を置き場へ写す。中身が同じなら書かない。
- * 写せなくても起動は止めない。画面の札が取りに来たとき（GET /api/setup-guide）にもう一度写す。
+ * 同梱のセットアップのすゝめ（docs/setup-guide.md）をディレクトリへコピーする。中身が同じなら書かない。
+ * 写せなくても起動は止めない。画面が取りに来たとき（GET /api/setup-guide）にもう一度写す。
  */
 function copySetupGuide(home: string): void {
   try {
@@ -52,26 +52,26 @@ function copySetupGuide(home: string): void {
     if (!dir) { console.warn('[setup-guide] 同梱の md が見つかりません'); return; }
     syncSetupGuide(home, { version: VERSION, sourceDir: dir });
   } catch (e) {
-    console.warn('[setup-guide] 置き場へ写せませんでした:', e instanceof Error ? e.message : String(e));
+    console.warn('[setup-guide] ディレクトリへコピーできませんでした:', e instanceof Error ? e.message : String(e));
   }
 }
 
 /**
- * 置き場と、そこに置く物を用意する。
- * 置き場、DB、トークン、statusline のヘッダ、端末の ID、設定、起動の包み、spawn-helper の順である。
+ * ディレクトリと、そこに置く物を用意する。
+ * ディレクトリ、DB、トークン、statusline のヘッダ、端末の ID、設定、起動の包み、spawn-helper の順である。
  * DB を先に開くのは、起動を断る確かめだからである。起点より古い DB（DbTooOldError）と控えの取れない DB（DbBackupError）はここで投げ、
- * 置き場の物を 1 つも書かずに終わる（置き場そのものを作ることと、緩い権限を締めることだけは先に行う）。
+ * ディレクトリの物を 1 つも書かずに終わる（ディレクトリそのものを作ることと、緩い権限を締めることだけは先に行う）。
  * 設定は読み替えをメモリの上で済ませ、書き戻すのは起動が通ってから（persistSettings）である。
  */
 export function bootHome(opts: Pick<StartOptions, 'home' | 'claudeDir'> = {}): HomeParts {
   const home = opts.home ?? hangarHome();
   ensureHome(home);
-  // 断る確かめを、置き場の物を書くより先に済ませる。
+  // 断る確かめを、ディレクトリの物を書くより先に済ませる。
   const db = openDb(dbPath(home));
   try {
     const token = readOrCreateToken(home);
     // statusline が curl に読ませるヘッダのファイルは、トークンと同じところで用意する。
-    // install のときにしか置かないと、置き場を消した利用者の使用量が何も言わずに止まる。
+    // install のときにしか置かないと、ディレクトリを消した利用者の使用量が何も言わずに止まる。
     ensureStatuslineHeaderFile(home, token);
     const device = readOrCreateDevice(home);
     backfillSpawnDevices(db, device.id);

@@ -50,7 +50,7 @@ describe('createLocalAskRunner', () => {
     expect(s.failed).toHaveBeenCalledWith('s1');
   });
 
-  it('別の札や、もう無い札には送らない', async () => {
+  it('別の確認や、もう無い確認には送らない', async () => {
     const s = setup(async () => ({ ok: true, label: 'x' }));
     await s.runner.run({ op: 'answer', sessionId: 's1', askId: 'other', keys: ['once'] });
     await s.runner.run({ op: 'answer', sessionId: 's9', askId: 'a1', keys: ['once'] });

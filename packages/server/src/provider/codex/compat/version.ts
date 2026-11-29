@@ -8,7 +8,7 @@ import { needsShell } from '../../../platform/exec.ts';
 import { codexBaseEnv } from '../env.ts';
 
 /**
- * 手元の codex の版と、確かめた範囲との突き合わせ（docs/design.md「Codex の検出（ベータ）」）。
+ * ローカルの codex の版と、確かめた範囲との突き合わせ（docs/design.md「Codex の検出（ベータ）」）。
  * 範囲の外でも起動は止めない。知らせの種（範囲外）を出すだけにする（決定 8）。
  */
 
@@ -41,12 +41,12 @@ export type LocalCodexDeps = {
   timeoutMs?: number;
   /** login status だけの時間の上限。無ければ timeoutMs。試験が版の読みと切り離して短くする。 */
   loginTimeoutMs?: number;
-  /** codex の本物の置き場（既定は ~/.codex）。無ければ login status は打たない（打つと置き場が生えるため）。 */
+  /** codex の本物のディレクトリ（既定は ~/.codex）。無ければ login status は打たない（打つとディレクトリが生えるため）。 */
   codexHome?: string;
 };
 
 /**
- * 手元の codex を読む係。版は `--version` を空の環境で 1 回だけ打って読む。
+ * ローカルの codex を読む係。版は `--version` を空の環境で 1 回だけ打って読む。
  * 同じファイル（パス、更新時刻、大きさ）なら打ち直さない。同時に聞かれても 1 回にまとめる。
  * 読めなかった答えも覚える。時間切れと起動の失敗だけは覚えず、次に聞かれたら打ち直す。
  * ログインの有無は `codex login status` の終了コード（0 ならログイン済み、0 以外は未ログイン、時間切れは null＝分からない）で、ログインや logout で変わるので、聞かれるたびに打つ。
@@ -69,9 +69,9 @@ export class LocalCodex {
     return captureOutput(bin, args, { timeoutMs, env, stderr: true, shell: needsShell(bin) });
   }
 
-  /** 終了コード 0 ならログイン済み、0 以外なら未ログイン。時間切れは分からない（null）。起こせなかったときは偽（起動はそのあと自分で失敗する）。 */
+  /** 終了コード 0 ならログイン済み、0 以外なら未ログイン。時間切れは分からない（null）。起動できなかったときは偽（起動はそのあと自分で失敗する）。 */
   private loggedIn(bin: string): Promise<boolean | null> {
-    // 置き場がまだ無いなら、ログインしたことが無い。打つと codex が置き場（tmp/arg0-*）を作ってしまうので、打たない。
+    // ディレクトリがまだ無いなら、ログインしたことが無い。打つと codex がディレクトリ（tmp/arg0-*）を作ってしまうので、打たない。
     const home = this.deps.codexHome ?? path.join(os.homedir(), '.codex');
     if (!fs.statSync(home, { throwIfNoEntry: false })?.isDirectory()) return Promise.resolve(false);
     return this.run(bin, ['login', 'status'], undefined, this.deps.loginTimeoutMs ?? this.deps.timeoutMs ?? 5000).then((r) => r.code === 0, (e: unknown) => (e instanceof MessageError && e.text?.key === 'platform.capture.timeout' ? null : false));
@@ -80,7 +80,7 @@ export class LocalCodex {
   private version(bin: string, key: string): Promise<string | null> {
     const hit = this.cache.get(key);
     if (hit) return hit;
-    // 版は一時の CODEX_HOME で読む。既定の置き場に何も作らせず、打ったあとに一時の置き場ごと消す。
+    // 版は一時の CODEX_HOME で読む。既定のディレクトリに何も作らせず、打ったあとに一時のディレクトリごと消す。
     const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-codex-ver-'));
     const p = this.run(bin, ['--version'], { ...codexBaseEnv(bin, this.deps.env), CODEX_HOME: tmpHome })
       .then((r) => codexVersionOf(r.stdout) ?? codexVersionOf(r.stderr))

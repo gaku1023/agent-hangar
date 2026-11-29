@@ -1,6 +1,6 @@
-// mobile 場面の補助。手元だけで動く偽の Worker。実物のクラウドには何もつながない。
+// mobile 場面の補助。ローカルだけで動く偽の Worker。実物のクラウドには何もつながない。
 // packages/mobile の PWA（dist/app）をそのまま配り、スマホが叩く /m/ の口だけを持つ。
-// 受信箱の素と、起動の依頼の答えは、本物と同じ封（shared の mobileCrypto）で作る。PC 側は撮影の台本が代わりに動かす。
+// 受信箱の素と、起動の依頼の答えは、本物と同じ封（shared の mobileCrypto）で作る。PC 側は撮影のスクリプトが代わりに動かす。
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -26,9 +26,9 @@ export type FakeWorker = {
   origin: string;
   /** feed をいま作る関数を差し替える（now を渡す）。 */
   setFeed(make: (now: number) => Omit<MobileFeed, 'v' | 'deviceId' | 'deviceName'>): void;
-  /** 届いた起動の依頼（開いた中身つき）。 */
+  /** 到着した起動の依頼（開いた中身つき）。 */
   launches: Map<string, Launch>;
-  /** 依頼が届いたときに呼ぶ。 */
+  /** 依頼が到着したときに呼ぶ。 */
   onLaunch(fn: (l: Launch) => void): void;
   /** 依頼を claimed にする。 */
   claim(id: string): void;

@@ -4,8 +4,8 @@ import type { PaneKey } from '../../tmux/pane.ts';
 import { createPeerAnswerer, parseDialog, type AnswerPane } from './answer.ts';
 import { REAL_MANY_SUBMIT, REAL_MANY_TAB1, REAL_MANY_TAB2 } from './questionDialogs.real.fixtures.ts';
 
-/** 実機の写しで、問いが複数ある札の読み取りを確かめる（見出しの空白や案内の行が作った見本と違う）。 */
-describe('parseDialog: 実機の問いが複数ある札', () => {
+/** 実機の採取例で、問いが複数ある確認の読み取りを確かめる（見出しの空白や案内の行が作ったサンプルと違う）。 */
+describe('parseDialog: 実機の問いが複数ある確認', () => {
   it('1 タブ目', () => {
     const d = parseDialog(REAL_MANY_TAB1)!;
     expect(d.step).toEqual({ index: 1, total: 2, submit: false });
@@ -32,10 +32,10 @@ describe('parseDialog: 実機の問いが複数ある札', () => {
 const skip1 = (screen: string): string => screen.replace('☒ 果物', '☐ 果物');
 
 /**
- * 実機の写しで動く、問いが 2 つの札の偽の Claude Code。
+ * 実機の採取例で動く、問いが 2 つの確認の偽の Claude Code。
  * 番号のキーでそのタブの行を選んで次のタブへ進む。
- * 確認のタブの 1 は送って札を閉じる。
- * noSubmit が真なら、2 問目に答えると札が閉じる（確認のタブが出ない）。
+ * 確認のタブの 1 は送って確認を閉じる。
+ * noSubmit が真なら、2 問目に答えると確認が閉じる（確認のタブが出ない）。
  */
 class FakeReal implements AnswerPane {
   events: string[] = [];
@@ -70,7 +70,7 @@ const rig = () => {
   return { pane, ...createPeerAnswerer({ pane: () => pane, sleep: async () => {} }) };
 };
 
-describe('answerAsk: 実機の写しで、最後の問いの後に確認のタブを送る', () => {
+describe('answerAsk: 実機の採取例で、最後の問いの後に確認のタブを送る', () => {
   it('1 問目は次のタブへ進むだけで、2 問目の後に確認のタブで 1 を打つ', async () => {
     const t = rig();
     expect(await t.answerAsk('r1', ASK1, ['1'])).toEqual({ ok: true, label: 'りんご' });

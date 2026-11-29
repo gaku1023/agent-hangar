@@ -27,7 +27,7 @@ describe('fuzzyScore', () => {
 const NOW = 10_000_000;
 const MIN = 60_000;
 const at = (s: SessionDto, patch: Partial<SessionDto>): SessionDto => ({ ...s, ...patch });
-/** 入力待ち 1 件、実行中 1 件、終わったもの 7 件、プロジェクト 6 件の手元。 */
+/** 入力待ち 1 件、実行中 1 件、終わったもの 7 件、プロジェクト 6 件のローカル。 */
 const busy = (): Store => {
   const base = store();
   const projects: Record<string, ProjectDto> = { ...base.projects };
@@ -128,11 +128,11 @@ describe('presentPalette（何も打っていないとき）', () => {
   it('空の群は出さない', () => {
     expect(titles(presentPalette(withPalette(), { ...store(), sessions: {} }, '', NOW))).toEqual(['操作', '設定']);
   });
-  it('後から届いた新しいセッションが最近の先頭に来る', () => {
+  it('後から到着した新しいセッションが最近の先頭に来る', () => {
     // session.upsert は辞書の末尾に鍵を足すので、積んだ順のままだと新しいセッションが枠の外に出てしまう。
     const many: Record<string, SessionDto> = {};
     for (let i = 0; i < 60; i++) many[`x${i}`] = { ...session(`x${i}`, `セッション ${i}`, null), lastActivityAt: 1000 + i };
-    const fresh = { ...session('fresh', 'いま起こしたセッション', null), lastActivityAt: 9999 };
+    const fresh = { ...session('fresh', 'いま起動したセッション', null), lastActivityAt: 9999 };
     const p = presentPalette(withPalette(), { ...store(), sessions: { ...many, fresh } }, '', NOW)!;
     expect(ids(p, '最近')[0]).toBe('session:fresh');
   });

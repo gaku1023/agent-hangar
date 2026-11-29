@@ -1,14 +1,14 @@
 /**
- * 常駐の設定と入力待ちの一覧を、デスクトップの殻（Tauri）に頼む口。
- * 設定は殻が持つ（<HANGAR_HOME>/shell.json）。サーバが止まっていても読め、ログイン項目の登録は殻にしかできないためである。
- * 命令は src-tauri の resident_get、resident_set、resident_waiting で、4177 の main の窓にだけ許される（remote-resident.json）。
- * 古い殻には命令が無いので、get が投げたら画面は節を出さない。
+ * 常駐の設定と入力待ちの一覧を、デスクトップアプリの Rust 側（Tauri）に頼む口。
+ * 設定はRust 側が持つ（<HANGAR_HOME>/shell.json）。サーバが止まっていても読め、ログイン項目の登録はRust 側にしかできないためである。
+ * 命令は src-tauri の resident_get、resident_set、resident_waiting で、4177 の main のウィンドウにだけ許される（remote-resident.json）。
+ * 古いアプリ本体には命令が無いので、get が投げたら画面は節を出さない。
  */
 export type ResidentSettingsValue = { keepRunning: boolean; openAtLogin: boolean };
 
 export type ResidentBridge = {
   get(): Promise<ResidentSettingsValue>;
-  /** 殻が決めた値（keepRunning を切にすると openAtLogin も切）を返す。失敗は Error で投げる。 */
+  /** Rust 側が決めた値（keepRunning をオフにすると openAtLogin も切）を返す。失敗は Error で投げる。 */
   set(next: ResidentSettingsValue): Promise<ResidentSettingsValue>;
 };
 

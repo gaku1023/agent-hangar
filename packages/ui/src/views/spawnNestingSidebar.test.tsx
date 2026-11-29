@@ -29,7 +29,7 @@ describe('サイドバーの実行中の入れ子（見た目と開閉）', () =
     expect(p.querySelector(':scope > .side-live-kids .side-live-kids [data-id="g"]')).not.toBeNull();
     expect(document.querySelector('[data-id="x"]')!.closest('li')!.parentElement!.closest('.side-live-kids')).toBeNull();
   });
-  it('子を持つ行だけに開閉の席（aria-expanded つきのボタン）がある。押すと開閉して、行は開かない', () => {
+  it('子を持つ行だけに開閉の位置（aria-expanded つきのボタン）がある。押すと開閉して、行は開かない', () => {
     const { onAction } = mount(props(family()));
     expect(document.querySelectorAll('.side-live-fold')).toHaveLength(2);
     const btn = within(document.querySelector('[data-id="p"]') as HTMLElement).getByRole('button', { name: /name-p/ });
@@ -38,7 +38,7 @@ describe('サイドバーの実行中の入れ子（見た目と開閉）', () =
     expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.fold', key: 'spawn:p', open: false });
     expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'session.open' }));
   });
-  it('開閉の印を持つ席だけに data-fold が付く（子の無い行は乗せても丸のまま）', () => {
+  it('開閉の印を持つ位置だけに data-fold が付く（子の無い行は乗せても丸のまま）', () => {
     mount(props(family()));
     const seat = (id: string) => document.querySelector(`[data-id="${id}"] .side-live-seat`)!;
     expect(seat('p')).toHaveAttribute('data-fold', 'true');
@@ -51,7 +51,7 @@ describe('サイドバーの実行中の入れ子（見た目と開閉）', () =
     fireEvent.click(document.querySelector('[data-id="p"]')!);
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 'p' });
   });
-  it('矢印キーでも開閉できる（→ で開き、← で畳む）', () => {
+  it('矢印キーでも開閉できる（→ で開き、← で折りたたむ）', () => {
     const { onAction } = mount(props(family()));
     fireEvent.keyDown(document.querySelector('[data-id="p"]')!, { key: 'ArrowLeft' });
     expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.fold', key: 'spawn:p', open: false });
@@ -59,7 +59,7 @@ describe('サイドバーの実行中の入れ子（見た目と開閉）', () =
     fireEvent.keyDown(document.querySelector('[data-id="p"]')!, { key: 'ArrowRight' });
     expect(onAction).not.toHaveBeenCalled();
   });
-  it('畳んだ起動元には子孫ごとの丸が並び、子の列は隠れる。開いているときは丸を出さない', () => {
+  it('折りたたんだ起動元には子孫ごとの丸が並び、子の列は隠れる。開いているときは丸を出さない', () => {
     const rows = family();
     rows[0] = row('p', { nest: { open: false, dots: [{ live: 'busy', aside: false, reason: null }, { live: 'waiting', aside: false, reason: null }] } });
     mount(props(rows));

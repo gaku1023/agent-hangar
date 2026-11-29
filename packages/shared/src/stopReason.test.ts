@@ -4,7 +4,7 @@ import { translator } from './i18n/t.ts';
 import { LIMIT_RESET_AUTO_GRACE_MS, LIMIT_RESET_GRACE_MS, limitKindOf, limitKindText, limitReset, liveWithLimit, permissionNoticeText, permissionToolLabel, resetAtText, stopReasonOf, waitKindOf } from './stopReason.ts';
 
 describe('permissionNoticeText のディレクトリの信頼', () => {
-  it('道具の名前（FolderTrust）を言い換え、「ディレクトリの信頼」とパスで出す', () => {
+  it('ツールの名前（FolderTrust）を言い換え、「ディレクトリの信頼」とパスで出す', () => {
     const ja = translator('ja');
     const en = translator('en');
     expect(permissionNoticeText(ja, { tool: 'FolderTrust', input: '/w/app', description: null })).toBe('許可待ち：ディレクトリの信頼 /w/app');

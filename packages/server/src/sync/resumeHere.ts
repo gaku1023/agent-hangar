@@ -10,19 +10,19 @@ import { msg } from '../i18n/message.ts';
 export type ResumeHereDeps = {
   db: Db; home: string; claudeDir: string;
   /**
-   * 写す前の確かめ。RunManager.resumeCwdOf を渡す。この PC で起こせない会話（この PC にプロジェクトの場所が無い）なら投げる。
-   * 写してから再開で断ると、~/.claude に本文だけが残り、利用者には 400 しか見えない。
+   * コピーする前の確かめ。RunManager.resumeCwdOf を渡す。この PC で起動できない会話（この PC にプロジェクトの場所が無い）なら投げる。
+   * コピーしてから再開で断ると、~/.claude に本文だけが残り、利用者には 400 しか見えない。
    */
   check?: (sessionId: string) => void;
-  /** 写し終えたあとの再開。RunManager.resume を渡す。 */
+  /** コピーし終えたあとの再開。RunManager.resume を渡す。 */
   resume: (sessionId: string) => LaunchResultDto;
   /** 本文の控えの世代を刈る。 */
   pruneTranscripts: () => void;
-  /** 試験が写しの結果を差し替える口。既定は copyTranscriptForResume である。 */
+  /** 試験がコピーの結果を差し替える口。既定は copyTranscriptForResume である。 */
   copy?: typeof copyTranscriptForResume;
 };
 
-/** 他端末の本文を手元に写してから再開する。~/.claude への本文の書き込みはここだけを通る。 */
+/** 他端末の本文をこの PC にコピーしてから再開する。~/.claude への本文の書き込みはここだけを通る。 */
 export function resumeHere(deps: ResumeHereDeps, sessionId: string, overwrite: boolean): LaunchResultDto | ResumeHereConflictDto {
   deps.check?.(sessionId);
   const r = (deps.copy ?? copyTranscriptForResume)({ db: deps.db, home: deps.home, claudeDir: deps.claudeDir, sessionId, overwrite });
@@ -35,9 +35,9 @@ export function resumeHere(deps: ResumeHereDeps, sessionId: string, overwrite: b
 
 /**
  * 「この PC で再開」を会話のエージェントで振り分ける。
- * Claude は今までどおり本文を ~/.claude に写して再開する（同期のまま返す）。
- * opencode は降ろした export を opencode に取り込んでから再開する（sync/opencodeResume.ts）。serve を起こすので約束で返す。
- * Codex は降ろした rollout を $CODEX_HOME に写してから再開する（sync/codexResume.ts）。app-server を起こすので約束で返す。
+ * Claude は今までどおり本文を ~/.claude にコピーして再開する（同期のまま返す）。
+ * opencode はダウンロードした export を opencode に取り込んでから再開する（sync/opencodeResume.ts）。serve を起動するので約束で返す。
+ * Codex はダウンロードした rollout を $CODEX_HOME にコピーしてから再開する（sync/codexResume.ts）。app-server を起動するので約束で返す。
  * opencode と Codex の口は使うときにだけ組む（serve の管理は同期より後に組まれるため）。
  */
 export function resumeHereFor(

@@ -8,7 +8,7 @@ import { OpencodeDisabledError, ServeManager, serveSecrets, type OpencodeVersion
 import { adoptableServes, isAlive, ServeRegistry } from './registry.ts';
 import { authHeader, killGroup } from './spawn.ts';
 
-// hangar を Claude Code のセッションから起こしたときにサーバの環境に入っている印。
+// hangar を Claude Code のセッションから起動したときにサーバの環境に入っている印。
 const dirtyEnv: NodeJS.ProcessEnv = {
   ...process.env,
   CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'abc', CLAUDE_CODE_ENTRYPOINT: 'cli',
@@ -17,7 +17,7 @@ const dirtyEnv: NodeJS.ProcessEnv = {
 
 const starts = (log: FakeOpencodeEvent[]): Extract<FakeOpencodeEvent, { ev: 'start' }>[] => log.filter((e): e is Extract<FakeOpencodeEvent, { ev: 'start' }> => e.ev === 'start');
 
-// 偽の opencode を本当に起こして止める。
+// 偽の opencode を本当に起動して止める。
 // Windows には SIGTERM が無く、interrupt の後は taskkill で木ごと強制で止めるので、偽の opencode に term の記録が残らない。
 describe('ServeManager', () => {
   let dir: string;
@@ -48,7 +48,7 @@ describe('ServeManager', () => {
     return { m, logFile, requestsFile, registry };
   };
 
-  it('5 本を同時に頼んでも、起動は 1 本ずつ。前の 1 本が応答してから次を起こす', async () => {
+  it('5 本を同時に頼んでも、起動は 1 本ずつ。前の 1 本が応答してから次を起動する', async () => {
     const { m, logFile } = make({ startDelayMs: 80 });
     const infos = await Promise.all(['a', 'b', 'c', 'd', 'e'].map((id) => m.ensure(id)));
     expect(new Set(infos.map((i) => i.pid)).size).toBe(5);
@@ -60,7 +60,7 @@ describe('ServeManager', () => {
     expect(evs).toEqual(['start', 'ready', 'start', 'ready', 'start', 'ready', 'start', 'ready', 'start', 'ready']);
   });
 
-  it('database is locked で落ちたら、間をあけて起こし直す', async () => {
+  it('database is locked で落ちたら、間をあけて再起動する', async () => {
     const { m, logFile } = make({ failLockTimes: 2 });
     const info = await m.ensure('a');
     expect(isAlive(info.pid)).toBe(true);
@@ -69,7 +69,7 @@ describe('ServeManager', () => {
     expect(log.filter((e) => e.ev === 'exit').map((e) => e.ev === 'exit' && e.reason)).toEqual(['locked', 'locked']);
   });
 
-  it('ロックが 3 回の起こし直しでも解けなければ諦める', async () => {
+  it('ロックが 3 回の再起動でも解けなければ諦める', async () => {
     const { m, logFile } = make({ failLockTimes: 10 });
     await expect(m.ensure('a')).rejects.toMatchObject({ reason: 'locked' });
     expect(starts(readFakeOpencodeLog(logFile))).toHaveLength(4);
@@ -88,7 +88,7 @@ describe('ServeManager', () => {
     expect(info.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   });
 
-  it('serve は頼まれた会話のフォルダで起こし、止めるときの問い合わせも同じ場所を指す。hangar の作業フォルダには寄らない', async () => {
+  it('serve は頼まれた会話のフォルダで起動し、止めるときの問い合わせも同じ場所を指す。hangar の作業フォルダにはならない', async () => {
     const work = path.join(dir, 'work');
     fs.mkdirSync(work);
     const { m, logFile, requestsFile } = make({ activeIds: ['ses_x'] });
@@ -103,7 +103,7 @@ describe('ServeManager', () => {
     expect(reqs.filter((r) => r.directory !== work)).toEqual([]);
   });
 
-  it('場所を言わずに頼まれた serve（選択肢とプロバイダーの問い合わせ）は、ホームで起こす', async () => {
+  it('場所を言わずに頼まれた serve（選択肢とプロバイダーの問い合わせ）は、ホームで起動する', async () => {
     const { m, logFile } = make();
     const info = await m.ensure('a');
     expect(info.directory).toBe(os.homedir());
@@ -120,7 +120,7 @@ describe('ServeManager', () => {
     expect(m.any()).toBeNull();
   });
 
-  it('同じ会話を 2 度頼んでも 1 本だけ起こす', async () => {
+  it('同じ会話を 2 度頼んでも 1 本だけ起動する', async () => {
     const { m, logFile } = make();
     const [a, b] = await Promise.all([m.ensure('a'), m.ensure('a')]);
     expect(a).toEqual(b);
@@ -159,7 +159,7 @@ describe('ServeManager', () => {
     expect(readFakeOpencodeLog(logFile).filter((e) => e.ev === 'term')).toHaveLength(1);
   });
 
-  it('設定が切なら何も起こさない', async () => {
+  it('設定が切なら何も起動しない', async () => {
     const { m, logFile } = make({}, { enabled: () => false });
     await expect(m.ensure('a')).rejects.toBeInstanceOf(OpencodeDisabledError);
     expect(readFakeOpencodeLog(logFile)).toEqual([]);
@@ -183,7 +183,7 @@ describe('ServeManager', () => {
     expect(seeds).toEqual([]);
   });
 
-  it('serve が自分で終わったら、次の ensure で起こし直す', async () => {
+  it('serve が自分で終わったら、次の ensure で再起動する', async () => {
     const { m, logFile, registry } = make();
     const first = await m.ensure('a');
     killGroup(first.pid, 'SIGTERM');
@@ -215,7 +215,7 @@ describe('ServeManager', () => {
     killGroup(a!.pid, 'SIGKILL');
   });
 
-  it('合言葉の元を記録に残し、起こし直した hangar は同じ鍵で合言葉を作り直して serve を引き継ぐ', async () => {
+  it('合言葉の元を記録に残し、再起動た hangar は同じ鍵で合言葉を作り直して serve を引き継ぐ', async () => {
     const secrets = serveSecrets(dir);
     const first = make({}, { secrets });
     const info = await first.m.ensure('a');
@@ -223,7 +223,7 @@ describe('ServeManager', () => {
     expect(rec.nonce).toEqual(expect.any(String));
     expect(fs.readFileSync(first.registry.file, 'utf8')).not.toContain(info.password);
     await first.m.stopAll({ keep: () => true });
-    // 起こし直し。鍵のファイルから読み直す。
+    // 再起動。鍵のファイルから読み直す。
     const second = make({}, { secrets: serveSecrets(dir), watchMs: 50 });
     expect(second.m.adopt(adoptableServes(second.registry, (id) => id === 'a'))).toEqual(['a']);
     const got = second.m.get('a')!;
@@ -235,7 +235,7 @@ describe('ServeManager', () => {
     expect(second.registry.list()).toEqual([]);
   });
 
-  it('引き継いだ serve が自分で終わったら手放し、記録から消す', async () => {
+  it('引き継いだ serve が自分で終わったら解除し、記録から消す', async () => {
     const secrets = serveSecrets(dir);
     const first = make({}, { secrets });
     const info = await first.m.ensure('a');
@@ -256,7 +256,7 @@ describe('ServeManager', () => {
     killGroup(info.pid, 'SIGKILL');
   });
 
-  it('起動の前の掃除が済むまで、起こさない', async () => {
+  it('起動の前の掃除が済むまで、起動しない', async () => {
     let release!: () => void;
     const swept = new Promise<void>((r) => { release = r; });
     const { m, logFile } = make({}, { ready: swept });

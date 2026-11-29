@@ -1,6 +1,6 @@
 import type { MessageSpec } from '../messageSpec.ts';
 
-// psmux（Windows）と tmux が無いときの案内。ホームの帯、始める前のダイアログ、設定のツールの行が使う。
+// psmux（Windows）と tmux が無いときの案内。ホームのバナー、始める前のダイアログ、設定のツールの行が使う。
 export const muxKeys = {
   'mux.status.notInstalled': ['name'],
   'mux.status.stillMissing': ['name'],

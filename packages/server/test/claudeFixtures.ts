@@ -3,11 +3,11 @@ import path from 'node:path';
 import { compareClaudeVersions } from '@agent-hangar/shared';
 import { FIXTURE_CLAUDE_DIR } from './fixtures.ts';
 
-/** 採った見本 1 つ。dir は packages/server/test/fixtures/claude/<版>/ である。手書きの見本（同じ置き場の直下）とは別に置く。 */
+/** 採ったサンプル 1 つ。dir は packages/server/test/fixtures/claude/<版>/ である。手書きのサンプル（同じディレクトリの直下）とは別に置く。 */
 export type ClaudeFixture = { version: string; dir: string; sessionId: string };
 const VERSION_DIR = /^\d+\.\d+\.\d+$/;
 
-/** 採った見本の一覧。版の古い順。 */
+/** 採ったサンプルの一覧。版の古い順。 */
 export function claudeFixtures(): ClaudeFixture[] {
   return fs.readdirSync(FIXTURE_CLAUDE_DIR, { withFileTypes: true })
     .filter((e) => e.isDirectory() && VERSION_DIR.test(e.name))

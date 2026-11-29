@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { linkProvidersOf } from '../runtime/terminalLinks.ts';
 
 // runtime/xterm.ts は xterm の内側の提供元の一覧（OSC 8 の組み込みの分）を包む。
-// xterm を上げて置き場が変わったら、ここで落として知らせる（落ちても動きは xterm の既定の飾りに戻るだけ）。
+// xterm を上げて保存先が変わったら、ここで落として知らせる（落ちても動きは xterm の既定の飾りに戻るだけ）。
 // 本物の xterm は DOM が要るので、jsdom で走る views の下に置く。
 describe('xterm のリンクの提供元', () => {
   it('作った直後に OSC 8 の組み込みの提供元があり、web-links を足すと 1 つ増える', () => {

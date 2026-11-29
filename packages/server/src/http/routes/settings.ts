@@ -110,7 +110,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (!(key in body)) continue;
       const v = body[key];
       if (v !== null && typeof v !== 'string') return c.json({ error: tr('settings.error.badValue', { label: label(key) }) }, 400);
-      // 空文字は「未設定」と同じ意味なので null に寄せる。
+      // 空文字は「未設定」と同じ意味なので null に揃える。
       // 前後の空白は落とす。空白付きのままでは、そのパスで起動できない。
       if (typeof v !== 'string' || v.trim() === '') { patch[key] = null; continue; }
       // 保存する前に、あることと実行できることを確かめる。
@@ -119,16 +119,16 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       // ./x や bin/x のような相対パスは、サーバの作業ディレクトリで読むとどこを指すかが分からないので弾く。
       const raw = v.trim();
       const name = isCommandName(raw);
-      // Node のパスは、殻（node.rs）が次の起動でそのまま起こす。殻は名前を PATH から引かず、相対のパスも読めないので、フルパスだけを受ける。
-      // 殻と CLI は ~ も展開しないので、展開前の値で見る（~/x は、展開すれば保存できても使われない）。
+      // Node のパスは、Rust 側（node.rs）が次の起動でそのまま起動する。Rust 側は名前を PATH から引かず、相対のパスも読めないので、フルパスだけを受ける。
+      // Rust 側と CLI は ~ も展開しないので、展開前の値で見る（~/x は、展開すれば保存できても使われない）。
       if (key === 'nodePath' && (name || !isFullPath(raw))) return c.json({ error: tr('settings.node.notAbsolute', { label: label(key) }) }, 400);
       if (!name && !path.isAbsolute(expandHome(raw))) return c.json({ error: tr('settings.path.badForm', { label: label(key) }) }, 400);
       // 判定は起動の前の確かめ（RunManager の precheck）と同じ toolPathIssue を使う。
       const issue = toolPathIssue(raw);
       if (issue) return c.json({ error: issue.key === 'settings.path.notOnPath' ? tr(issue.key, { label: label(key), name: issue.name }) : tr(issue.key, { label: label(key), path: issue.path }) }, 400);
       const t = checkToolPath(raw);
-      // Node は、殻と同じ条件（Node-API が manifest.json の nodeApi 以上で、アーキテクチャが同じ）で確かめる。
-      // 合わない Node を保存すると、画面では ✓ に見えても、次の起動で殻はその Node を使わず、ほかの場所を探す。
+      // Node は、Rust 側と同じ条件（Node-API が manifest.json の nodeApi 以上で、アーキテクチャが同じ）で確かめる。
+      // 合わない Node を保存すると、画面では ✓ に見えても、次の起動で Rust 側はその Node を使わず、ほかの場所を探す。
       if (key === 'nodePath' && t.path !== null) {
         const bad = await nodeBuildIssue(t.path, nodeCheck);
         if (bad?.kind === 'notNode') return c.json({ error: tr('settings.node.notNode', { label: label(key), path: t.path }) }, 400);
@@ -214,7 +214,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.configBundleSync') }) }, 400);
       patch.configBundleSync = v;
     }
-    // 設定の同期の種類ごとの状態。届いた鍵だけを替える。知らない鍵と取れない値（会話の本文の確認など）は断る。
+    // 設定の同期の種類ごとの状態。受信した鍵だけを替える。知らない鍵と取れない値（会話の本文の確認など）は断る。
     if ('configKinds' in body) {
       const v = body.configKinds;
       if (!isConfigKindsPatch(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.configBundleSync') }) }, 400);
@@ -226,7 +226,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (typeof v !== 'object' || v === null || Array.isArray(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.configBundleSync') }) }, 400);
       patch.configTargets = configTargetsOf(v);
     }
-    // hangar が起動する claude に足す段の入り切り（launch/injection.ts）。次に起こす claude から効く。
+    // hangar が起動する claude に足す段の入り切り（launch/injection.ts）。次に起動する claude から効く。
     // remoteControl は claude を会話アプリにつなぐ --remote-control の入り切り（launch/remoteControl.ts）。
     // notifyUser は notify_user を使う指示の段、unreadBadge・unreadOs・unreadPhone は未読の出し先（数、OS の通知、スマホ）の入り切りである。
     for (const key of ['askStatusAtEnd', 'liveHints', 'notifyUser', 'unreadBadge', 'unreadOs', 'unreadPhone', 'sidebarOtherPcs', 'remoteControl'] as const) {
@@ -256,7 +256,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (!isAutoDoneIdleDays(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.autoDoneIdleDays') }) }, 400);
       patch.autoDoneIdleDays = v;
     }
-    // opencode を有効にするか（ベータ）と、システムプロンプトへの追記。どちらも次に起こす opencode から効く。
+    // opencode を有効にするか（ベータ）と、システムプロンプトへの追記。どちらも次に起動する opencode から効く。
     if ('opencodeEnabled' in body) {
       const v = body.opencodeEnabled;
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.opencodeEnabled') }) }, 400);
@@ -289,13 +289,13 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.codexIntercept') }) }, 400);
       patch.codexIntercept = v;
     }
-    // hangar が起動する opencode に許可のひな形を重ねるか。次に起こす会話から効く。
+    // hangar が起動する opencode に許可のひな形を重ねるか。次に起動する会話から効く。
     if ('opencodePermissionPreset' in body) {
       const v = body.opencodePermissionPreset;
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.opencodePermissionPreset') }) }, 400);
       patch.opencodePermissionPreset = v;
     }
-    // Claude Code の指示と MCP の登録を Codex・opencode に渡すか。次に起こす会話から効く。
+    // Claude Code の指示と MCP の登録を Codex・opencode に渡すか。次に起動する会話から効く。
     for (const k of ['codexShareInstructions', 'codexShareMcp', 'opencodeShareInstructions', 'opencodeShareMcp'] as const) {
       if (!(k in body)) continue;
       const v = body[k];
@@ -308,7 +308,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (!isLocalContext(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.opencodeLocalContext') }) }, 400);
       patch.opencodeLocalContext = v;
     }
-    // 使っていないローカルのモデルを外すまでの分。選べる分だけを受ける（0 は外さない）。見張りが呼ばれるたびに読むので、すぐ効く。
+    // 使っていないローカルのモデルを外すまでの分。選べる分だけを受ける（0 は外さない）。監視が呼ばれるたびに読むので、すぐ効く。
     if ('opencodeIdleUnload' in body) {
       const v = body.opencodeIdleUnload;
       if (!isIdleUnload(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.opencodeIdleUnload') }) }, 400);
@@ -321,7 +321,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (!isContextTokens(v)) return c.json({ error: tr('settings.error.badValue', { label: tr(`settings.label.${k}`) }) }, 400);
       patch[k] = v;
     }
-    // 統括の入り切りとモデルと effort とアカウント。届いた項目だけを替え、見張りが書く sessionId は残す（会話の id はこの経路から書かせない）。
+    // 統括の入り切りとモデルと effort とアカウント。受信した項目だけを替え、監視が書く sessionId は残す（会話の id はこの経路から書かせない）。
     if ('orchestrator' in body) {
       const v = body.orchestrator;
       if (!isOrchestratorPatch(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.orchestrator') }) }, 400);
@@ -333,13 +333,13 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (v.agent !== undefined && v.agent !== cur.agent && !offered(v.agent)) return badOrch();
       // effort はそのアプリで取れる段階だけ（Claude Code は決まった段階、Codex は語の形、opencode は空だけ）。
       if (v.effort !== undefined && !isOrchestratorEffort(agent, v.effort)) return badOrch();
-      // アカウントは今あるものの id だけ（そのアプリの組から引く）。知らない id で起こすと、利用者が選んだものと違う枠を使うため。opencode にはアカウントが無い。
+      // アカウントは今あるものの id だけ（そのアプリの組から引く）。知らない id で起動すると、利用者が選んだものと違う枠を使うため。opencode にはアカウントが無い。
       const store = agent === 'claude-code' ? deps.accounts.store : agent === 'codex' ? deps.accounts.codex?.store : undefined;
       if (typeof v.account === 'string' && !store?.get(v.account)) return badOrch();
       // アプリだけを替えたときは、前のアプリのアカウントを持ち越さない。
       patch.orchestrator = orchestratorOf({ ...cur, ...(v.agent !== undefined && v.agent !== cur.agent && v.account === undefined ? { account: null } : {}), ...v });
     }
-    // 机の音声（聞き方、人格）。届いた項目だけを替え、取れない値は 400。次の聞き取りから効く。
+    // 机の音声（聞き方、人格）。受信した項目だけを替え、取れない値は 400。次の聞き取りから効く。
     if ('voice' in body) {
       const v = body.voice;
       if (!isVoicePatch(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.voice') }) }, 400);
@@ -351,7 +351,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.peerChatAcceptFromPeers') }) }, 400);
       patch.peerChatAcceptFromPeers = v;
     }
-    // スマホの会話の頁からの送信を受けるか。この PC だけの設定で、同期しない。受ける側が送信のたびに読み、受信箱の素の caps.chat にも載せる。
+    // スマホの会話のページからの送信を受けるか。この PC だけの設定で、同期しない。受ける側が送信のたびに読み、受信箱の素の caps.chat にも載せる。
     for (const key of ['peerLaunchAccept', 'phoneLaunchAccept'] as const) {
       if (!(key in body)) continue;
       const v = body[key];
@@ -369,7 +369,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.eventTrigger') }) }, 400);
       patch.eventTrigger = v;
     }
-    // AI の英語を表示の側で訳すか。この PC だけの設定で、同期しない。切に戻すと、翻訳のサーバは次の見回りで止まる（hangar が起こしたものだけ）。
+    // AI の英語を表示の側で訳すか。この PC だけの設定で、同期しない。切に戻すと、翻訳のサーバは次の見回りで止まる（hangar が起動したものだけ）。
     if ('translateEnglish' in body) {
       const v = body.translateEnglish;
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.translateEnglish') }) }, 400);
@@ -380,7 +380,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (typeof v !== 'boolean') return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.translateEnglish') }) }, 400);
       patch.translateHintDeclined = v;
     }
-    // 接続先の準備のコマンド。届いた接続先だけを替える（null か、始める前のコマンドが空なら外す）。次の起動から効く。
+    // 接続先の準備のコマンド。受信した接続先だけを替える（null か、始める前のコマンドが空なら外す）。次の起動から効く。
     if ('opencodeProviderPrep' in body) {
       const v = body.opencodeProviderPrep;
       const bad = () => c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.opencodeProviderPrep') }) }, 400);
@@ -415,7 +415,7 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
     // 自動の停止を替えると、休みのまま残る Done と Archived を実行中に数えるか（parked）が変わる。
     // 行は変わらないので、動いているもののうち印の付いたものを名指しして配り直してもらう。
     if (patch.autoPark !== undefined && patch.autoPark !== (before.autoPark !== false)) touchParkable(db, deps.live().map((l) => l.sessionId));
-    // 変えた欄を全部の画面へ知らせる。道具のパスや作業フォルダが変わると、準備の確かめ（ホームの帯、設定の欄の下）の答えも変わるので、画面は読み直す。
+    // 変えた欄を全部の画面へ知らせる。ツールのパスや作業フォルダが変わると、準備の確かめ（ホームのバナー、設定の欄の下）の答えも変わるので、画面は読み直す。
     // 保存の知らせは画面が欄の横に出す（設定の C1）。サーバからはトーストを配らない。
     deps.hub.broadcast({ type: 'settings.changed', settings: toSettingsDto(s), keys: Object.keys(patch) as (keyof SettingsDto)[] });
     return c.json(toSettingsDto(s));

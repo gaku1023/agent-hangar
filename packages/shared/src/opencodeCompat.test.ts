@@ -14,7 +14,7 @@ describe('opencode の設定の読み方', () => {
     expect(opencodeEnabledOf({ opencodeEnabled: false })).toBe(false);
     expect(opencodeEnabledOf({ opencodeEnabled: true })).toBe(true);
   });
-  it('システムプロンプトへの追記は 3 つで、既定は最小限。無い項目と知らない値は既定に寄せる', () => {
+  it('システムプロンプトへの追記は 3 つで、既定は最小限。無い項目と知らない値は既定に揃える', () => {
     expect(OPENCODE_INJECTIONS).toEqual(['minimal', 'claude', 'none']);
     expect(DEFAULT_OPENCODE_INJECTION).toBe('minimal');
     expect(opencodeInjectionOf({})).toBe('minimal');
@@ -29,7 +29,7 @@ describe('opencode の設定の読み方', () => {
 });
 
 describe('opencodeShareOf', () => {
-  it('指示は入、MCP は切が既定で、真偽値でない値も既定に寄せる', () => {
+  it('指示は入、MCP は切が既定で、真偽値でない値も既定に揃える', () => {
     expect(opencodeShareOf({})).toEqual({ instructions: true, mcp: false });
     expect(opencodeShareOf({ opencodeShareInstructions: false, opencodeShareMcp: true })).toEqual({ instructions: false, mcp: true });
     expect(opencodeShareOf({ opencodeShareInstructions: 'no' as never, opencodeShareMcp: 1 as never })).toEqual({ instructions: true, mcp: false });

@@ -1,8 +1,8 @@
-// agent-hangar: opencode serve を tmux（Windows は psmux）の画面の中で起こす包み。
+// agent-hangar: opencode serve を tmux（Windows は psmux）の画面の中で起動する包み。
 // 使い方: node hangar-serve.mjs <spec.json>
-// spec は hangar が 0600 で書く。起こす場所、引数、作業フォルダ、環境（合言葉と hangar の MCP の秘密を含む）、ログと状態のファイルの場所を持つ。
+// spec は hangar が 0600 で書く。起動する場所、引数、作業フォルダ、環境（合言葉と hangar の MCP の秘密を含む）、ログと状態のファイルの場所を持つ。
 // 読んだらすぐ消す。秘密を argv にも tmux のセッションの環境にも載せないためである（serve/pane.ts）。
-// serve の出力はログに書き、起こした serve の pid と終わりを状態のファイルに書く。serve が終わったら自分も終わる。
+// serve の出力はログに書き、起動した serve の pid と終わりを状態のファイルに書く。serve が終わったら自分も終わる。
 // 依存を持たない。hangar が置いた 1 ファイルだけで動く。
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -48,7 +48,7 @@ const state = (s) => {
   } catch { /* 書けなければ hangar は時間切れで諦める。 */ }
 };
 
-// .cmd と .bat は cmd.exe 越しにしか起こせない（spawn.ts と同じ）。場所は空白を含みうるので引用で包む。
+// .cmd と .bat は cmd.exe 越しにしか起動できない（spawn.ts と同じ）。場所は空白を含みうるので引用で包む。
 const child = spawn(spec.shell ? `"${spec.bin}"` : spec.bin, spec.args, {
   cwd: spec.cwd,
   env: spec.env,

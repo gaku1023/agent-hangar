@@ -39,7 +39,7 @@ describe('indexTailSource', () => {
     expect(r.cursor).toBe('s3');
   });
 
-  it('結果が来るまで道具は出ない。利用者の行が続くと中断（ok: false）で出る', () => {
+  it('結果が来るまでツールは出ない。利用者の行が続くと中断（ok: false）で出る', () => {
     put(sid, [user(0, 'q'), call(1, 't1')]);
     expect(transcriptTail(sid, null, undefined, deps()).items.map((i) => i.uuid)).toEqual(['s0']);
     put(sid, [user(2, 'stop')]);
@@ -77,7 +77,7 @@ describe('indexTailSource', () => {
     expect(src.key(sid)).toBe(k2);
   });
 
-  it('大きな会話は末尾の上限だけを読み、手前の項目は after から届かない（truncated）', () => {
+  it('大きな会話は末尾の上限だけを読み、手前の項目は after から到達しない（truncated）', () => {
     const events: TranscriptEvent[] = [];
     for (let i = 0; i < 30; i += 1) events.push(i % 2 === 0 ? user(i, `q${i}`) : asst(i, `a${i}`));
     put(sid, events);
@@ -87,7 +87,7 @@ describe('indexTailSource', () => {
     expect(transcriptTail(sid, 's3', 100, d).truncated).toBe(true);
   });
 
-  it('seq が飛んでいても末尾の窓の頭を正しく決める', () => {
+  it('seq が飛んでいても末尾の取得範囲の頭を正しく決める', () => {
     put(sid, [user(0, 'a'), asst(5, 'b'), user(10, 'c'), asst(20, 'd')]);
     const d: TailDeps = { source: indexTailSource(db, { maxEvents: 2 }), pendingAsk: () => null };
     expect(transcriptTail(sid, null, 100, d).items.map((i) => i.uuid)).toEqual(['s10', 's20']);

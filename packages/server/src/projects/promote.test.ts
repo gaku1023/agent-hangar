@@ -72,7 +72,7 @@ describe('promoteSession', () => {
     expect(db.prepare('select 1 from session_states where session_id = ?').get('s2')).toBeUndefined();
   });
 
-  it('前の置き場（~/.agent-hangar/scratch）の下の会話も、いままでどおり昇格してファイルを移せる', () => {
+  it('前のディレクトリ（~/.agent-hangar/scratch）の下の会話も、いままでどおり昇格してファイルを移せる', () => {
     const old = path.join(legacyScratchRoot(home), '20260901-100000');
     fs.mkdirSync(old, { recursive: true });
     fs.writeFileSync(path.join(old, 'old.txt'), 'O');
@@ -182,7 +182,7 @@ describe('promoteSession', () => {
     fs.symlinkSync(outside, link);
     upsertShared(db, 'sessions', { id: 's2', provider: 'claude-code', provider_session_id: 'u2', cwd: link, home_device: 'd', project_id: scratchId }, 'd');
     const r = promoteSession(deps(), { sessionId: 's2', name: 'linkproj', gitInit: false, moveFiles: true });
-    expect(r).toMatchObject({ moved: false, reason: expect.stringContaining('クイックセッションの保存先の外') });
+    expect(r).toMatchObject({ moved: false, reason: expect.stringContaining('クイックセッションの保存先の外部') });
     expect(fs.readFileSync(path.join(outside, 'secret.txt'), 'utf8')).toBe('S');
     expect(fs.existsSync(path.join(ws, 'linkproj', 'secret.txt'))).toBe(false);
     expect(fs.existsSync(link)).toBe(true);

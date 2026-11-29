@@ -28,7 +28,7 @@ describe('AccountSwitcher のボタンの読み上げ', () => {
   it('名前に、5 時間と週の使用率（丸めた値）を添える', () => {
     expect(label({ ...list[0]!, fiveHour: { percent: 82.4, high: true, resets: null }, sevenDay: { percent: 40.6, high: false, resets: null } })).toBe('アカウントを切り替え（現在は 会社、5 時間 82%、週 41%）');
   });
-  it('値の無い窓は言わない', () => {
+  it('値の無い期間は言わない', () => {
     expect(label({ ...list[0]!, fiveHour: { percent: 82, high: true, resets: null }, sevenDay: null })).toBe('アカウントを切り替え（現在は 会社、5 時間 82%）');
     document.body.innerHTML = '';
     expect(label({ ...list[0]!, fiveHour: null, sevenDay: { percent: 41, high: false, resets: null } })).toBe('アカウントを切り替え（現在は 会社、週 41%）');
@@ -55,7 +55,7 @@ describe('AccountSwitcher のボタン', () => {
     expect(face.querySelector('.account-caret')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
-  it('名前も印も畳む段に載らない（狭いときは名前の末尾を縮める）', () => {
+  it('名前も印も折りたたむ段に載らない（狭いときは名前の末尾を縮める）', () => {
     const { face } = mount(home());
     expect(face.querySelector('.account-name')).not.toHaveAttribute('data-fold-at');
     expect(face.querySelector('.account-face-agent')).not.toHaveAttribute('data-fold-at');
@@ -90,18 +90,18 @@ describe('AccountSwitcher の開いた先', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onAction).toHaveBeenCalledTimes(1);
   });
-  it('アカウントごとに 1 枚の札を並べ、shown の札に aria-checked を付ける', () => {
+  it('アカウントごとに 1 枚のカードを並べ、shown のカードに aria-checked を付ける', () => {
     const { face } = mount(home());
     fireEvent.click(face);
     expect(screen.getAllByRole('menuitemradio')).toHaveLength(2);
     expect(card(/会社/)).toHaveAttribute('aria-checked', 'true');
     expect(card(/大学/)).toHaveAttribute('aria-checked', 'false');
-    // 札の中は AccountMeters で、戻る時刻つきで出す。
+    // カードの中は AccountMeters で、戻る時刻つきで出す。
     expect(within(card(/会社/)).getByText('taro@example.co.jp')).toBeInTheDocument();
     expect(within(card(/会社/)).getAllByText(`${list[0]!.fiveHour!.resets} にリセット`).length).toBeGreaterThan(0);
     expect(within(card(/大学/)).getByRole('meter', { name: '大学 週の使用率' })).toBeInTheDocument();
   });
-  it('Claude の札の右上には一言を出さない。いまの札は aria-checked（青い輪）だけで示す', () => {
+  it('Claude のカードの右上には一言を出さない。いまのカードは aria-checked（青い輪）だけで示す', () => {
     const { face } = mount(home());
     fireEvent.click(face);
     expect(screen.getByRole('dialog').querySelector('.account-card-tag')).toBeNull();
@@ -114,12 +114,12 @@ describe('AccountSwitcher の開いた先', () => {
     expect(card(/会社/)).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('dialog').querySelector('.account-card-tag')).toBeNull();
   });
-  it('開いたとき、shown の札にフォーカスを置く', () => {
+  it('開いたとき、shown のカードにフォーカスを置く', () => {
     const { face } = mount(inSession());
     fireEvent.click(face);
     expect(document.activeElement).toBe(card(/大学/));
   });
-  it('↓ ↑ で札を移り、端では反対の端へ回る', () => {
+  it('↓ ↑ でカードを移り、端では反対の端へ回る', () => {
     const { face } = mount(home());
     fireEvent.click(face);
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
@@ -131,7 +131,7 @@ describe('AccountSwitcher の開いた先', () => {
   });
 });
 
-describe('AccountSwitcher で札を押す', () => {
+describe('AccountSwitcher でカードを押す', () => {
   it('ホームで「大学」を押すと account.choose を出して閉じる', () => {
     const { face, onAction } = mount(home());
     fireEvent.click(face);
@@ -155,7 +155,7 @@ describe('AccountSwitcher で札を押す', () => {
     fireEvent.click(card(/会社/));
     expect(onAction.mock.calls).toEqual([[{ type: 'account.switchSession', sessionId: 's9', accountId: 'primary', working: false }]]);
   });
-  it('いまの札を押しても UiAction は出さず、閉じるだけ', () => {
+  it('いまのカードを押しても UiAction は出さず、閉じるだけ', () => {
     for (const account of [home(), inSession()]) {
       const { face, onAction } = mount(account);
       fireEvent.click(face);
@@ -166,7 +166,7 @@ describe('AccountSwitcher で札を押す', () => {
       document.body.innerHTML = '';
     }
   });
-  it('未ログインの札は aria-disabled で、右上は空にし、メールの行だけが「未ログイン」と言う。押しても何も出ず、開いたまま', () => {
+  it('未ログインのカードは aria-disabled で、右上は空にし、メールの行だけが「未ログイン」と言う。押しても何も出ず、開いたまま', () => {
     const out = list.map((a) => (a.id === 'a1' ? { ...a, auth: 'out' as const } : a));
     const { face, onAction } = mount(home({ list: out }));
     fireEvent.click(face);
@@ -179,10 +179,10 @@ describe('AccountSwitcher で札を押す', () => {
     fireEvent.click(univ);
     expect(onAction).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    // ログイン済みの札は押せる印を持たない。
+    // ログイン済みのカードは押せる印を持たない。
     expect(card(/会社/)).not.toHaveAttribute('aria-disabled');
   });
-  it('初めてのログインの途中の札も押せず、右上は空で、メールの行が承認を促す', () => {
+  it('初めてのログインの途中のカードも押せず、右上は空で、メールの行が承認を促す', () => {
     const running = list.map((a) => (a.id === 'a1' ? { ...a, auth: 'running' as const, loggedIn: false, email: null } : a));
     const { face, onAction } = mount(home({ list: running }));
     fireEvent.click(face);
@@ -195,7 +195,7 @@ describe('AccountSwitcher で札を押す', () => {
     expect(onAction).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
-  it('ログインし直しの途中の札は押せて、メールも承認の添え書きも見える', () => {
+  it('ログインし直しの途中のカードは押せて、メールも承認の添え書きも見える', () => {
     const again = list.map((a) => (a.id === 'a1' ? { ...a, auth: 'running' as const, loggedIn: true } : a));
     const { face, onAction } = mount(home({ list: again }));
     fireEvent.click(face);
@@ -207,7 +207,7 @@ describe('AccountSwitcher で札を押す', () => {
     fireEvent.click(univ);
     expect(onAction.mock.calls).toEqual([[{ type: 'account.choose', accountId: 'a1' }]]);
   });
-  it('認証がまだ読めていない（unknown）札は、今までどおり押せる', () => {
+  it('認証がまだ読めていない（unknown）カードは、今までどおり押せる', () => {
     const unknown = list.map((a) => (a.id === 'a1' ? { ...a, auth: 'unknown' as const } : a));
     const { face, onAction } = mount(home({ list: unknown }));
     fireEvent.click(face);
@@ -274,7 +274,7 @@ describe('AccountSwitcher の下の段', () => {
 
 describe('AccountSwitcher でアカウントが 1 つ', () => {
   const one = [{ ...list[0]!, fiveHour: { percent: 24, high: false, resets: '14:00' }, sevenDay: { percent: 11, high: false, resets: '10/20 9:00' } }];
-  it('同じ顔で押せて、面にその 1 枚の札とリセットの時刻を出す', () => {
+  it('同じ顔で押せて、面にその 1 枚のカードとリセットの時刻を出す', () => {
     const { face, onAction } = mount(home({ shown: one[0]!, list: one }));
     expect(face.querySelector('.account-name')).toHaveTextContent('会社');
     expect(face.querySelector('.account-caret')).not.toBeNull();
@@ -298,7 +298,7 @@ describe('AccountSwitcher でアカウントが 1 つ', () => {
 
 describe('AccountSwitcher の Codex の節', () => {
   const codex = (here: boolean): Account['codex'] => ({ here, usage: { plan: 'Plus', fiveHour: { percent: 23, high: false, resets: '16:20' }, sevenDay: { percent: 37, high: false, resets: '11/01 12:00' }, updatedLabel: '2 分前' } });
-  it('Codex の枠があれば、Claude Code と Codex の見出しで節を分け、Codex の札は押せる札にしない', () => {
+  it('Codex の枠があれば、Claude Code と Codex の見出しで節を分け、Codex のカードは押せるカードにしない', () => {
     const { face } = mount(home({ codex: codex(false) }));
     fireEvent.click(face);
     const dialog = screen.getByRole('dialog');
@@ -315,7 +315,7 @@ describe('AccountSwitcher の Codex の節', () => {
     expect(group).toHaveTextContent('16:20 にリセット');
     expect(within(group).queryByText('このセッション')).toBeNull();
   });
-  it('Codex の会話を開いているときだけ、Codex の札に「このセッション」と出す', () => {
+  it('Codex の会話を開いているときだけ、Codex のカードに「このセッション」と出す', () => {
     const { face } = mount(home({ codex: codex(true) }));
     fireEvent.click(face);
     const group = screen.getByRole('group', { name: 'Codex' });
@@ -348,18 +348,18 @@ describe('AccountSwitcher の Codex のアカウント（A7）', () => {
   });
   const open = (a: Account) => { const m = mount(a); fireEvent.click(m.face); return m; };
 
-  it('Codex の札を押すと、いまの Codex アカウントを替える動作が出る（Claude 側は触らない）', () => {
+  it('Codex のカードを押すと、いまの Codex アカウントを替える動作が出る（Claude 側は触らない）', () => {
     const { onAction } = open(withCodex());
     fireEvent.click(within(screen.getByRole('menu', { name: 'Codex のアカウント' })).getByRole('menuitemradio', { name: /会社用/ }));
     expect(onAction.mock.calls.map((c) => c[0])).toContainEqual({ type: 'account.choose', agent: 'codex', accountId: 'cw' });
     expect(onAction.mock.calls.map((c) => c[0])).not.toContainEqual(expect.objectContaining({ type: 'account.choose', accountId: 'cw', agent: undefined }));
   });
-  it('Codex の会話の画面では、別の札を押すと switchSession を出す（確認はその先）', () => {
+  it('Codex の会話の画面では、別のカードを押すと switchSession を出す（確認はその先）', () => {
     const { onAction } = open(withCodex({ shownId: 'cw', sessionId: 'c1', working: true }));
     fireEvent.click(within(screen.getByRole('menu', { name: 'Codex のアカウント' })).getByRole('menuitemradio', { name: /個人/ }));
     expect(onAction.mock.calls.map((c) => c[0])).toContainEqual({ type: 'account.switchSession', agent: 'codex', sessionId: 'c1', accountId: 'primary', working: true });
   });
-  it('いまの札を押しても何も出さない', () => {
+  it('いまのカードを押しても何も出さない', () => {
     const { onAction } = open(withCodex());
     fireEvent.click(within(screen.getByRole('menu', { name: 'Codex のアカウント' })).getByRole('menuitemradio', { name: /個人/ }));
     expect(onAction.mock.calls.map((c) => c[0]).filter((a: { type: string }) => a.type.startsWith('account.'))).toEqual([]);
@@ -377,7 +377,7 @@ describe('AccountSwitcher の Codex のアカウント（A7）', () => {
     expect(screen.getByRole('button', { name: 'アカウントの設定' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'アカウントを追加' })).toBeNull();
   });
-  it('承認待ちの札は押せる札ではなく、「確認コードでログイン」と「キャンセル」を持つ', () => {
+  it('承認待ちのカードは押せるカードではなく、「確認コードでログイン」と「キャンセル」を持つ', () => {
     const pending = presentCodexAccounts({ ...initialStore(), accounts: { ...codexAccountsFixture, codex: { ...codexAccountsFixture.codex!, accounts: [
       codexAccountsFixture.codex!.accounts[0]!,
       { ...codexAccountsFixture.codex!.accounts[1]!, auth: { loggedIn: false, email: null, plan: null, orgName: null, checkedAt: 1 }, loginRunning: true, login: { method: 'browser' } },
@@ -389,7 +389,7 @@ describe('AccountSwitcher の Codex のアカウント（A7）', () => {
     fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'account.login.cancel', agent: 'codex', accountId: 'cw' });
   });
-  it('確認コードのログイン中の札は、URL とコードを折り返して全部見せ、「未取得」を出さない', () => {
+  it('確認コードのログイン中のカードは、URL とコードを折り返して全部見せ、「未取得」を出さない', () => {
     const coding = presentCodexAccounts({ ...initialStore(), accounts: { ...codexAccountsFixture, codex: { ...codexAccountsFixture.codex!, accounts: [
       codexAccountsFixture.codex!.accounts[0]!,
       { ...codexAccountsFixture.codex!.accounts[1]!, auth: null, usage: { fiveHour: null, sevenDay: null, updatedAt: null }, loginRunning: true, login: { method: 'deviceCode', userCode: 'ABCD-1234', verificationUrl: 'https://auth.openai.com/codex/device' } },
@@ -399,7 +399,7 @@ describe('AccountSwitcher の Codex のアカウント（A7）', () => {
     expect(text).toHaveAttribute('data-wrap', 'true');
     expect(screen.queryByText('未取得')).toBeNull();
   });
-  it('取り消された札には、取り消しの文が出る', () => {
+  it('取り消されたカードには、取り消しの文が出る', () => {
     const cancelled = presentCodexAccounts({ ...initialStore(), accounts: { ...codexAccountsFixture, codex: { ...codexAccountsFixture.codex!, accounts: [
       codexAccountsFixture.codex!.accounts[0]!,
       { ...codexAccountsFixture.codex!.accounts[1]!, login: { method: 'browser', cancelledBy: '個人' } },

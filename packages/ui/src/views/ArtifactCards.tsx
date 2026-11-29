@@ -33,7 +33,7 @@ function ArtifactCard(props: { a: ArtifactCardProps }) {
 
 /**
  * 箱を囲むスクロールの箱（右パネル）が、節（.rail-panel）の上端より下までスクロールしていたら、節の上端まで戻す。
- * 「少なく表示」で増えた分が畳まれたあと、見ていた所が空になって見出しを見失わないためである。上にいれば動かさない。
+ * 「少なく表示」で増えた分が折りたたまれたあと、見ていた所が空になって見出しを見失わないためである。上にいれば動かさない。
  */
 function revealSectionTop(from: HTMLElement): void {
   const scroller = from.closest<HTMLElement>('.rail');

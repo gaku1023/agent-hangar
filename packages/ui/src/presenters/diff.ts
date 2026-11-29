@@ -49,7 +49,7 @@ export function diffOps(before: string, after: string): DiffOp[] {
 /**
  * 1 か所の差分。start はその置き換えが始まる行の番号（分からなければ null）。
  * 置き換えは同じ行から始まるので、前と後の番号は同じ start から数える。
- * 変わらない行は、変わった所の前後 2 行だけを残し、2 行以上続く残りは畳んだ数（gap）にする。
+ * 変わらない行は、変わった所の前後 2 行だけを残し、2 行以上続く残りは折りたたんだ数（gap）にする。
  */
 export function diffHunk(before: string, after: string, opts: { start: number | null }): { hunk: DiffHunk; added: number; removed: number } {
   const ops = diffOps(before, after);
@@ -69,7 +69,7 @@ export function diffHunk(before: string, after: string, opts: { start: number | 
   return { hunk: { header, lines: foldContext(lines) }, added, removed };
 }
 
-/** 変わらない行の続きを、変わった所の前後 CONTEXT 行だけ残して畳む。隠れるのが 1 行だけなら畳まない。 */
+/** 変わらない行の続きを、変わった所の前後 CONTEXT 行だけ残して折りたたむ。隠れるのが 1 行だけなら折りたたまない。 */
 function foldContext(lines: DiffLine[]): DiffLine[] {
   const out: DiffLine[] = [];
   let i = 0;
@@ -109,7 +109,7 @@ export function snippetStart(result: string, after: string): number | null {
 /**
  * `git diff` の統合形式の本文（@@ から始まる）を、ハンクの並びに直す。
  * 見出しの外の行（diff --git、index、---、+++）は捨てる。「\ No newline at end of file」の行も捨てる。
- * 変わらない行は畳まない（git が前後 3 行に絞って返すので）。
+ * 変わらない行は折りたたまない（git が前後 3 行に絞って返すので）。
  */
 export function parseUnifiedDiff(text: string): DiffHunk[] {
   const hunks: DiffHunk[] = [];

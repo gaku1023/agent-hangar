@@ -3,7 +3,7 @@ import type { CatalogModel } from './catalog.ts';
 import type { OpencodeModelInfo } from './client.ts';
 import { OpencodeOptionsService, type OpencodeOptionsRaw } from './options.ts';
 
-// 会話の文脈の大きさ（右欄のコンテキストの帯の分母）を、取った選択肢のモデルの一覧から引く（計画の C5）。
+// 会話の文脈の大きさ（右欄のコンテキストのバーの分母）を、取った選択肢のモデルの一覧から引く（計画の C5）。
 const serve = { url: 'http://127.0.0.1:1', password: 'p', pid: 1 };
 const model = (providerID: string, id: string, context: number | null): OpencodeModelInfo => ({ providerID, id, name: id, enabled: true, tools: true, context, cost: null });
 const raw = (models: OpencodeModelInfo[]): OpencodeOptionsRaw => ({ agents: [{ id: 'build', description: null, mode: 'primary', hidden: false }], models, providers: [], defaultModel: null });

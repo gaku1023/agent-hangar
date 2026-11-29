@@ -9,7 +9,7 @@ const en = translator('en');
 const NOW = Date.UTC(2026, 9, 9, 3, 0, 0);
 const DAY = 86_400_000;
 
-const summary = (p: Partial<SessionSummaryDto> = {}): SessionSummaryDto => ({ title: 't', oneLiner: 'o', body: '商品一覧の画像を遅延読み込みにし、PR をマージした。', state: 'done', nextSteps: ['詳細の頁の画像にも同じ部品を使う'], source: 'post_hoc', sourceId: 'lmstudio', sourceModel: 'qwen3-8b', basedOnTurns: 11, updatedAt: Date.UTC(2026, 9, 6, 9, 40), ...p });
+const summary = (p: Partial<SessionSummaryDto> = {}): SessionSummaryDto => ({ title: 't', oneLiner: 'o', body: '商品一覧の画像を遅延読み込みにし、PR をマージした。', state: 'done', nextSteps: ['詳細のページの画像にも同じ部品を使う'], source: 'post_hoc', sourceId: 'lmstudio', sourceModel: 'qwen3-8b', basedOnTurns: 11, updatedAt: Date.UTC(2026, 9, 6, 9, 40), ...p });
 const state = (p: Partial<SessionStateDto> = {}): SessionStateDto => ({ status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: Date.UTC(2026, 9, 6, 3, 0), candidate: null, ...p });
 const session = (p: Partial<SessionDto> = {}): SessionDto => (sessionDto({ providerSessionId: 'u', projectId: 'p1', name: '画像の遅延読み込み', cwd: '/w/web-shop', startedAt: NOW - 4 * DAY, lastActivityAt: NOW - 3 * DAY, hasTranscript: true, summary: summary(), stats: { turns: 11, model: 'claude-sonnet-4-5', effort: null, filesChanged: 5, prUrl: 'https://github.com/o/r/pull/88', inputTokens: 12_000, outputTokens: 8_000, contextPercent: null, costUsd: 0.42 }, state: state(), ...p }));
 const artifact = (id: string): ArtifactCardProps => ({ id, title: `成果 ${id}`, description: null, icon: 'document', url: 'https://x', lastPublished: '3 日前', versionCount: 1, canOpenEditor: true });
@@ -18,7 +18,7 @@ const input = (p: Partial<LeadInput> = {}): LeadInput => ({ session: session(), 
 const present = (p: Partial<LeadInput> = {}, t = ja) => presentLeadCard(input(p), t);
 
 describe('冒頭の 1 枚の 1 行目', () => {
-  it('ステータスの札と設定した日、終了、ターンとトークンとコストを出す', () => {
+  it('ステータスのステータスと設定した日、終了、ターンとトークンとコストを出す', () => {
     const c = present();
     expect(c.status).toMatchObject({ value: 'done', label: 'Done', title: '完了したもの', auto: false });
     // 自動で付いた Done は印を立て、理由をツールチップにする（2026-10-13 の決定、4a）。
@@ -37,12 +37,12 @@ describe('冒頭の 1 枚の 1 行目', () => {
     expect(c.status).toEqual({ value: 'active', label: 'Active', since: null, title: '進行中のもの', auto: false });
     expect(present({ session: session({ state: state({ status: 'paused', setAt: null }) }) }).status).toMatchObject({ value: 'paused', label: 'Paused', since: null });
   });
-  it('コストが届いていなければ null（行の桁を崩さない）', () => {
+  it('コストが到着していなければ null（行の桁を崩さない）', () => {
     expect(present({ session: session({ stats: { ...session().stats, costUsd: null } }) }).cost).toBeNull();
   });
   it('終了の時刻は最後の入力・返答の時刻（lastTurnAt）で数える。後の system の記録や再開の時刻で進んだ最後の動きは使わない', () => {
     expect(present({ session: session({ lastActivityAt: NOW - 60_000, lastTurnAt: NOW - 2 * DAY }) }).ended).toBe('最終メッセージ 2 日前');
-    // 最後の入力・返答の時刻を持たない会話（ほかの PC の写しで統計がまだ無いなど）は、最後の動きで数える。
+    // 最後の入力・返答の時刻を持たない会話（ほかの PC のコピーで統計がまだ無いなど）は、最後の動きで数える。
     expect(present({ session: session({ lastTurnAt: null }) }).ended).toBe('最終メッセージ 3 日前');
     expect(present({ session: session({ lastTurnAt: NOW - 2 * DAY }) }, en).ended).toBe('Last message 2 days ago');
   });
@@ -52,7 +52,7 @@ describe('冒頭の 1 枚の 1 行目', () => {
     expect(c.ended).toBeNull();
     expect(present({ session: session({ stoppedByStatus: true, woke: false, state: state({ status: 'done' }) }) }, en).stopped).toBe('Stopped because it was marked Done. Resume to continue');
   });
-  it('ほかの PC で実行中（応答のあるロック）の間は、終了を出さない。見出しの札の「<PC 名> で実行中」と食い違うため', () => {
+  it('ほかの PC で実行中（応答のあるロック）の間は、終了を出さない。見出しのラベルの「<PC 名> で実行中」と食い違うため', () => {
     const lock = (stale: boolean) => ({ deviceId: 'd2', deviceName: 'office-pc', runId: 'r9', heartbeatAt: NOW - 60_000, stale });
     expect(present({ session: session({ lock: lock(false), remoteOnly: true }) }).ended).toBeNull();
     expect(present({ session: session({ lock: lock(false), provider: 'opencode' }) }).ended).toBeNull();
@@ -67,10 +67,10 @@ describe('冒頭の 1 枚の 1 行目', () => {
 });
 
 describe('冒頭の 1 枚の要約', () => {
-  it('本文、次のステップ、進捗とターン時点、作成元（札の進捗の title に置く）を出す', () => {
+  it('本文、次のステップ、進捗とターン時点、作成元（カードの進捗の title に置く）を出す', () => {
     const s = present().summary!;
     expect(s.body).toContain('遅延読み込み');
-    expect(s.nextSteps).toEqual(['詳細の頁の画像にも同じ部品を使う']);
+    expect(s.nextSteps).toEqual(['詳細のページの画像にも同じ部品を使う']);
     expect(s.nextStepsLabel).toBe('次のステップ');
     expect(s.progress).toBe('進捗 完了、11 ターン時点');
     expect(s.sourceLine).toBe(`作成元 事後、OpenAI 互換 / qwen3-8b、2026-10-06 ${new Date(Date.UTC(2026, 9, 6, 9, 40)).getHours().toString().padStart(2, '0')}:40 生成`);
@@ -117,8 +117,8 @@ describe('冒頭の 1 枚の要約', () => {
   });
 });
 
-describe('冒頭の 1 枚の札（変更したファイル、アーティファクト、PR、ノート）', () => {
-  it('変更したファイルは、サーバーの一覧を並びとし、読み込んだ窓にある分だけ足した行と消した行を付ける', () => {
+describe('冒頭の 1 枚のカード（変更したファイル、アーティファクト、PR、ノート）', () => {
+  it('変更したファイルは、サーバーの一覧を並びとし、読み込んだ取得範囲にある分だけ足した行と消した行を付ける', () => {
     const c = present({
       files: [{ path: '/w/web-shop/src/a.ts', edits: 2, agentId: null }, { path: '/w/web-shop/src/b.ts', edits: 1, agentId: 'abc' }, { path: '/w/web-shop/c.md', edits: 1, agentId: null }],
       windowFiles: [win('/w/web-shop/src/a.ts', { added: 52, removed: 18 }), win('/w/web-shop/c.md', { added: 3, removed: 0, created: true })],
@@ -129,7 +129,7 @@ describe('冒頭の 1 枚の札（変更したファイル、アーティファ�
       ['src/', 'b.ts', null, null, false, 'サブエージェント abc'],
       ['', 'c.md', 3, 0, true, null],
     ]);
-    // 数の分からない行は、編集の回数で添える。窓にある分だけの数であることも言う。
+    // 数の分からない行は、編集の回数で添える。取得範囲にある分だけの数であることも言う。
     expect(c.rows[1]!.edits).toBe('1 回');
     expect(c.note).toBe('追加した行と削除した行は、読み込んだ範囲のみ表示しています');
     expect(c.rows[0]!.openLabel).toBe('/w/web-shop/src/a.ts を VS Code で開く');
@@ -141,11 +141,11 @@ describe('冒頭の 1 枚の札（変更したファイル、アーティファ�
     }).files;
     expect(c.rows.map((r) => [r.dir, r.base])).toEqual([['src\\', 'a.ts'], ['', '作業.md'], ['D:\\other\\', 'b.ts']]);
   });
-  it('窓にある分が全部そろっていれば、注記は出さない', () => {
+  it('取得範囲にある分が全部そろっていれば、注記は出さない', () => {
     const c = present({ files: [{ path: '/w/web-shop/a.ts', edits: 1, agentId: null }], windowFiles: [win('/w/web-shop/a.ts')] }).files;
     expect(c.note).toBeNull();
   });
-  it('サーバーの一覧が届く前は、窓から数えた分だけを出し、件数は統計の数を使う', () => {
+  it('サーバーの一覧が到着する前は、取得範囲から数えた分だけを出し、件数は統計の数を使う', () => {
     const c = present({ files: null, windowFiles: [win('/w/web-shop/a.ts'), win('/w/web-shop/b.ts')] }).files;
     expect(c.rows.map((r) => r.base)).toEqual(['a.ts', 'b.ts']);
     expect(c.count).toBe(5);
@@ -169,7 +169,7 @@ describe('冒頭の 1 枚の札（変更したファイル、アーティファ�
   });
 });
 
-describe('見出しの名前の横の札（ロックと、トランスクリプトの在りか）', () => {
+describe('見出しの名前の横のカード（ロックと、トランスクリプトの在りか）', () => {
   const lock = (stale: boolean) => ({ deviceId: 'd2', deviceName: 'office-pc', runId: 'r9', heartbeatAt: NOW - 5 * 60_000, stale });
   it('他の PC で実行中なら「<PC 名> で実行中」。最終確認は title で読める', () => {
     expect(presentSessionBadges(session({ lock: lock(false) }), NOW, ja)).toEqual([{ kind: 'lock', label: 'office-pc で実行中', title: '最終確認 5 分前' }]);
@@ -177,11 +177,11 @@ describe('見出しの名前の横の札（ロックと、トランスクリプ�
   it('応答が途絶えていれば「<PC 名> から応答がありません」で、色の種類も替える', () => {
     expect(presentSessionBadges(session({ lock: lock(true) }), NOW, en)).toEqual([{ kind: 'stale', label: 'office-pc is not responding', title: 'Last seen 5 min ago' }]);
   });
-  it('トランスクリプトが他の PC にあるときは、ロックと同じ扱いの札を出す。両方あれば、ロック、トランスクリプトの順', () => {
+  it('トランスクリプトが他の PC にあるときは、ロックと同じ扱いのカードを出す。両方あれば、ロック、トランスクリプトの順', () => {
     expect(presentSessionBadges(session({ remoteOnly: true }), NOW, ja)).toEqual([{ kind: 'remote', label: 'トランスクリプトは他の PC にあります', title: null }]);
     expect(presentSessionBadges(session({ remoteOnly: true, lock: lock(false) }), NOW, ja).map((b) => b.kind)).toEqual(['lock', 'remote']);
   });
-  it('どちらも無ければ札は出さない', () => {
+  it('どちらも無ければカードは出さない', () => {
     expect(presentSessionBadges(session(), NOW, ja)).toEqual([]);
   });
 });

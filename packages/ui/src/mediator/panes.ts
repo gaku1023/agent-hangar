@@ -25,7 +25,7 @@ export type PanesState = {
   zoom: PaneId | null;
   /** 「もう開いている」ペインを光らせる一時状態。n は立てるたびに増え、同じペインをもう一度光らせるときの合図になる。保存しない。 */
   flash: { pane: PaneId; n: number } | null;
-  /** 統括の柱が開いている間に、⌘J やボタンでその場だけ右パネルを開いたペイン。保存しない。柱の開閉で空にする（orchestratorOpen）。 */
+  /** 統括のパネルが開いている間に、⌘J やボタンでその場だけ右パネルを開いたペイン。保存しない。パネルの開閉で空にする（orchestratorOpen）。 */
   tocPeek: PaneId[];
 };
 
@@ -38,7 +38,7 @@ export const PANE_RATIO_MIN = 0.1;
 export const PANE_RATIO_MAX = 0.9;
 export const clampRatio = (r: number): number => Math.min(PANE_RATIO_MAX, Math.max(PANE_RATIO_MIN, r));
 
-/** 葉を左から右、上から下の並び（木の順）で返す。サイドバーの番号の札もこの順で数える。 */
+/** 葉を左から右、上から下の並び（木の順）で返す。サイドバーの番号のバッジもこの順で数える。 */
 export function paneLeaves(root: PaneNode | null): PaneLeaf[] {
   if (!root) return [];
   return root.kind === 'pane' ? [root] : [...paneLeaves(root.a), ...paneLeaves(root.b)];
@@ -206,7 +206,7 @@ export const paneShows = (state: State, sessionId: string): boolean => paneSessi
 /**
  * 並べたペインの端末の接続を、木と画面に合わせる。
  * 画面（screen.ts）は操作中のセッションだけをつなぎ、離れたセッションを切る。
- * 並べたペインでは、操作中でないペインも接続を保たないと、データが届かず描画が止まり、寸法が tmux へ届かず右端が欠け、ホイールが tmux へ届かずスクロールできない。
+ * 並べたペインでは、操作中でないペインも接続を保たないと、データが到着せず描画が止まり、寸法が tmux へ到着せず右端が欠け、ホイールが tmux へ到着せずスクロールできない。
  * そこで、まだ見えているセッションを切る Effect を落とし、見えなくなったセッションを切り、新しく見えたセッションをつなぐ。
  * 分割していないときは、画面が出す Effect と同じになるので何も足さない。
  */
@@ -374,7 +374,7 @@ export function paneStep(state: State, store: Store, input: Input): Step | null 
     case 'pane.toc': {
       const leaf = findLeaf(root, i.pane);
       if (!root || !leaf || paneLeaves(root).length < 2) return { state, effects: [] };
-      // 統括の柱が開いている間は、保存する toc を替えず、そのペインだけ覗く（tocPeek）。
+      // 統括のパネルが開いている間は、保存する toc を替えず、そのペインだけ覗く（tocPeek）。
       if (state.orchestratorOpen) {
         const peek = state.panes.tocPeek;
         return { state: withPanes(quiet, { tocPeek: peek.includes(i.pane) ? peek.filter((p) => p !== i.pane) : [...peek, i.pane] }), effects: [] };

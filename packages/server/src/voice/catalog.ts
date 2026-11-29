@@ -88,7 +88,7 @@ const execFileP = (file: string, args: string[]): Promise<unknown> => new Promis
   execFile(file, args, { timeout: 10_000 }, (err) => { if (err) reject(err); else resolve(undefined); });
 });
 
-/** エンジンのアプリを `open -a` で起こす（シェルを通さない）。macOS 以外は何もせず unsupported。 */
+/** エンジンのアプリを `open -a` で起動する（シェルを通さない）。macOS 以外は何もせず unsupported。 */
 export async function openEngine(source: EngineId, deps: OpenEngineDeps): Promise<'ok' | 'unsupported' | { failed: string }> {
   if (deps.platform !== 'darwin') return 'unsupported';
   try {

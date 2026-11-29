@@ -34,7 +34,7 @@ function trusted(b: Pick<EventBindingDto, 'allowAuthors'>, login: string | undef
 }
 
 /**
- * 外から来た文として渡す題名と本文を決める。
+ * 外部のテキストとして渡す題名と本文を決める。
  * passBody が真のときだけ、次を渡す。
  * 題名は、PR か issue の作者（authorLogin）が信頼できるときだけ。
  * コメントやレビューの actor が自分でも、題名を書いたのが他人なら渡さない。
@@ -54,7 +54,7 @@ function externalText(b: Pick<EventBindingDto, 'passBody' | 'allowAuthors'>, f: 
 /**
  * 事実の 1 行。
  * 機械の語のまま書き、言語によらない。
- * 外から来た文は含めない。
+ * 外部のテキストは含めない。
  */
 function factLine(f: EventFacts): string {
   const parts = [f.event];
@@ -86,7 +86,7 @@ function share(lengths: number[], total: number): number[] {
 /**
  * できごとで動かすときの指示を組む。
  * 利用者が決めた指示のあとに、事実の行を並べる。
- * 題名と本文は、passBody が真で、書いた人が自分か allowAuthors に入っているときだけ、外から来た文の囲みに入れて渡す。
+ * 題名と本文は、passBody が真で、書いた人が自分か allowAuthors に入っているときだけ、外部のテキストの囲みに入れて渡す。
  * 題名の書き手は PR か issue の作者（authorLogin）、本文の書き手は actor で、別の人のことがある。
  * 外の webhook の本文も、渡すときは必ず囲む。
  * 囲みの中の指示には従わないよう、囲みの前に 1 度だけ断る。

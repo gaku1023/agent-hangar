@@ -17,7 +17,7 @@ describe('CSS はトークンを通して書く', () => {
       }
     }
   });
-  it('base.css のステータスの札は、data-status でトークンを引き、色を直書きしない', () => {
+  it('base.css のステータスのステータスは、data-status でトークンを引き、色を直書きしない', () => {
     const base = read('base.css');
     for (const s of ['active', 'paused', 'done', 'archived']) expect(base, s).toContain(`[data-status='${s}']`);
     const block = base.slice(base.indexOf('/* プロジェクトのステータス'));

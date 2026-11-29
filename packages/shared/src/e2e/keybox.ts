@@ -1,9 +1,9 @@
 /**
- * keybox：鍵を受け取る相手の X25519 公開鍵に、使い捨ての鍵ペアで鍵を封じる形。
+ * keybox：鍵を受け取る宛先の X25519 公開鍵に、使い捨ての鍵ペアで鍵を封じる形。
  *
  * `sealed = 使い捨ての公開鍵(32) || iv(12) || AES-256-GCM(鍵, 中身)` で、
- * 鍵は `HKDF(ECDH, salt = 使い捨ての公開鍵 || 相手の公開鍵, info = KEYBOX_INFO)` である。
- * AAD は世代の番号と相手の ID（PC の ID か recovery）で、別の世代や別の相手の keybox と取り違えると開けない。
+ * 鍵は `HKDF(ECDH, salt = 使い捨ての公開鍵 || 宛先の公開鍵, info = KEYBOX_INFO)` である。
+ * AAD は世代の番号と宛先の ID（PC の ID か recovery）で、別の世代や別の宛先の keybox と取り違えると開けない。
  */
 
 import { concatBytes, fromBase64Url, fromBase64UrlLen, utf8 } from './bytes.ts';
@@ -24,9 +24,9 @@ async function boxKey(shared: Uint8Array, ephPub: Uint8Array, recipientPub: Uint
   return importAesKey(await hkdf(shared, concatBytes(ephPub, recipientPub), KEYBOX_INFO, 32));
 }
 
-/** 相手の公開鍵に中身を封じる。 */
+/** 宛先の公開鍵に中身を封じる。 */
 export async function sealKeybox(recipientPub: string, aad: KeyboxAad, content: Uint8Array): Promise<Uint8Array> {
-  const recipient = fromBase64UrlLen(recipientPub, PUB_LEN, '相手の公開鍵');
+  const recipient = fromBase64UrlLen(recipientPub, PUB_LEN, '宛先の公開鍵');
   const eph = (await globalThis.crypto.subtle.generateKey({ name: 'X25519' }, false, ['deriveBits'])) as CryptoKeyPair;
   const ephPub = new Uint8Array(await globalThis.crypto.subtle.exportKey('raw', eph.publicKey));
   const key = await boxKey(await ecdhBits(eph.privateKey, recipient), ephPub, recipient);

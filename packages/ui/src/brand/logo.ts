@@ -1,6 +1,6 @@
 /**
  * ロゴの原図を SVG の文字列で作る。
- * 端末の窓を掛けたハンガーが、右奥へ向かって 4 本重なり、奥ほど霞む。
+ * 端末のウィンドウを掛けたハンガーが、右奥へ向かって 4 本重なり、奥ほど霞む。
  * 値の正本は docs/superpowers/specs/2026-09-29-ui-refresh-design.md の「原図」の表である。
  * ファイルは scripts/write-brand.ts がこの関数から書き出し、logo.test.ts が一致を確かめる。
  */
@@ -10,7 +10,7 @@ const BLUE = '#4a63e8';
 const HAZE = '#e2e7ff';
 const CHEVRON = '#e8e6e1';
 const LIGHTS = ['#ff6a55', '#ffc34d', '#3fb58a'] as const;
-/** 手前の札から順のカーソルの色。杏（作業中）、赤（入力待ち）、灰（休み）、杏。 */
+/** 手前のカードから順のカーソルの色。杏（作業中）、赤（入力待ち）、灰（休み）、杏。 */
 export const CURSORS = ['#ffb86b', '#e5533d', '#b5b2c4', '#ffb86b'] as const;
 
 const COUNT = 4;
@@ -18,7 +18,7 @@ const SHRINK = 0.85;
 const STEP_X = 0.13;
 const STEP_Y = 0.035;
 const HAZE_MAX = 0.86;
-/** 札 1 本の局所座標での幅と高さ（送りの割合の基準）と、描いた形の外枠。 */
+/** カード 1 枚の局所座標での幅と高さ（送りの割合の基準）と、描いた形の外枠。 */
 const W = 62;
 const H = 72;
 const BOX = { x0: -31, y0: -3, x1: 31, y1: 69 };
@@ -26,7 +26,7 @@ const BOX = { x0: -31, y0: -3, x1: 31, y1: 69 };
 export type Slot = { x: number; y: number; s: number; t: number };
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-/** 色 a を色 b へ割合 t だけ寄せる。 */
+/** 色 a を色 b へ割合 t だけ近づける。 */
 export const mix = (a: string, b: string, t: number): string => {
   const [x, y] = [rgb(a), rgb(b)];
   return '#' + x.map((v, i) => Math.round(v + (y[i]! - v) * t).toString(16).padStart(2, '0')).join('');
@@ -34,7 +34,7 @@ export const mix = (a: string, b: string, t: number): string => {
 /** 座標の数値を、小数 3 桁までの短い文字にする。出力を毎回同じにするため。 */
 const num = (v: number) => String(Number(v.toFixed(3)));
 
-/** 札の並び。0 が手前で、奥へ行くほど右上へずれ、小さくなり、霞む。 */
+/** カードの並び。0 が手前で、奥へ行くほど右上へずれ、小さくなり、霞む。 */
 export function slots(count: number): Slot[] {
   const out: Slot[] = [];
   let x = 0, y = 0, s = 1;
@@ -47,7 +47,7 @@ export function slots(count: number): Slot[] {
   return out;
 }
 
-/** 並んだ札の外枠を、100 × 100 の中の幅 w、高さ h の枠へ、中心 (cx, cy) で収める倍率と位置。 */
+/** 並んだカードの外枠を、100 × 100 の中の幅 w、高さ h の枠へ、中心 (cx, cy) で収める倍率と位置。 */
 function fit(sl: Slot[], w: number, h: number, cx: number, cy: number) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of sl) {
@@ -74,7 +74,7 @@ export function layout(opts: LogoOptions = {}) {
   return { slots: sl, ...(opts.front ? fit(sl, 80, 80, 50, 50) : fit(sl, 70, 66, 50, 51)) };
 }
 
-/** 札 1 本。t は霞の割合、cursor はカーソルの色。局所座標でフックの首が (0, 10) に来る。 */
+/** カード 1 枚。t は霞の割合、cursor はカーソルの色。局所座標でフックの首が (0, 10) に来る。 */
 function hanger(t: number, cursor: string): string {
   const c = (color: string, k = 1) => mix(color, HAZE, t * k);
   return [
@@ -99,7 +99,7 @@ export function logoParts(opts: LogoOptions = {}): { defs: string; body: string 
     defs = `<linearGradient id="hangar-rail" gradientUnits="userSpaceOnUse" x1="${num(x1)}" y1="0" x2="${num(x2)}" y2="0"><stop offset="0" stop-color="${INK}"/><stop offset="0.25" stop-color="${INK}"/><stop offset="1" stop-color="${HAZE}"/></linearGradient>`;
     rail = `<path d="M${num(x1)} ${num(y1)}L${num(x2)} ${num(y2)}" stroke="url(#hangar-rail)" stroke-width="2.6" stroke-linecap="round"/>`;
   }
-  // 奥の札から描き、手前の札を上に重ねる。
+  // 奥のカードから描き、手前のカードを上に重ねる。
   const hangers = sl
     .map((p, i) => ({ p, i }))
     .reverse()

@@ -25,15 +25,15 @@ describe('choosePeerRoute（受け入れ 17）', () => {
     expect(choosePeerRoute(peer(), deps(), NOW)).toMatchObject({ via: 'cloud', api: cloudApi });
   });
 
-  it('相手が SSH のホスト鍵と宛先を知らせていても、クラウドに未参加なら SSH に落とさず device-offline', () => {
+  it('他の PC が SSH のホスト鍵と宛先を知らせていても、クラウドに未参加なら SSH に落とさず device-offline', () => {
     expect(choosePeerRoute(peer(), deps({ cloud: false }), NOW)).toEqual({ refuse: 'device-offline' });
   });
 
-  it('相手の行が古い（online でない）なら device-offline', () => {
+  it('他の PC の行が古い（online でない）なら device-offline', () => {
     expect(choosePeerRoute(peer({ last_seen_at: NOW - 60 * 60_000 }), deps(), NOW)).toEqual({ refuse: 'device-offline' });
   });
 
-  it('Worker の版が足りなければ worker-outdated、相手の版が古ければ device-outdated、両方なら Worker を先に言う', () => {
+  it('Worker の版が足りなければ worker-outdated、他の PC の版が古ければ device-outdated、両方なら Worker を先に言う', () => {
     expect(choosePeerRoute(peer(), deps({ worker: false }), NOW)).toEqual({ refuse: 'worker-outdated' });
     expect(choosePeerRoute(peer({ outdated: true }, null), deps(), NOW)).toEqual({ refuse: 'device-outdated' });
     expect(choosePeerRoute(peer({ outdated: true }, null), deps({ worker: false }), NOW)).toEqual({ refuse: 'worker-outdated' });

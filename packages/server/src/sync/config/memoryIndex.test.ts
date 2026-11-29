@@ -3,12 +3,12 @@ import { memoryLinkOf, mergeMemoryIndex, type MergeOptions } from './memoryIndex
 
 /**
  * メモリの索引（MEMORY.md）の行の和（memoryIndex.ts）。
- * 2 台が同じ規則で合わせるので、手元と相手を入れ替えても同じバイト列になることを、どの試験でも確かめる。
+ * 2 台が同じ規則で合わせるので、ローカルと他の PC を入れ替えても同じバイト列になることを、どの試験でも確かめる。
  */
 
 const all: MergeOptions = { present: () => true, newer: () => null };
 
-/** 手元 a、相手 b で合わせた結果と、入れ替えて合わせた結果が一致することを確かめて返す。newer は a 側から見た答えで、入れ替えた側には反転して渡す。 */
+/** ローカル a、他の PC b で合わせた結果と、入れ替えて合わせた結果が一致することを確かめて返す。newer は a 側から見た答えで、入れ替えた側には反転して渡す。 */
 function both(a: string, b: string, o: MergeOptions = all): string {
   const flip = (s: 'a' | 'b' | null): 'a' | 'b' | null => (s === 'a' ? 'b' : s === 'b' ? 'a' : null);
   const ab = mergeMemoryIndex(a, b, o);
@@ -74,7 +74,7 @@ describe('mergeMemoryIndex', () => {
     expect(tie.split('\n').filter((l) => memoryLinkOf(l) === 'x.md')).toHaveLength(1);
   });
 
-  it('リンクの無い行（見出し、空行）は手元の位置に残し、相手だけのものも失わない', () => {
+  it('リンクの無い行（見出し、空行）はローカルの位置に残し、他の PC だけのものも失わない', () => {
     const a = doc('# 索引', '', line('x'));
     const b = doc('# 索引', '', line('x'), '', '## 古いもの', line('old'));
     const out = both(a, b);

@@ -27,7 +27,7 @@ describe('orchestratorRows', () => {
     expect(r.speak.voiceOn).toBe(true);
     expect(r.speak.reply).toMatchObject({ text: '順調です' });
   });
-  it('出来事で始まったターンでも、notify_user の文は統括の発言として描く。ほかの道具は描かない', () => {
+  it('出来事で始まったターンでも、notify_user の文は統括の発言として描く。ほかのツールは描かない', () => {
     const r = orchestratorRows([user('[hangar] 許可待ちが 1 件'), other(), ...notifyOk('判断をお願いします'), ai('伝えました')]);
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0]).toMatchObject({ kind: 'assistant', text: '判断をお願いします' });
@@ -73,7 +73,7 @@ function store(over: { enabled?: boolean; sessionId?: string | null; live?: Live
 }
 
 describe('presentOrchestrator', () => {
-  it('無効か、会話がまだ無ければ柱を出さない', () => {
+  it('無効か、会話がまだ無ければパネルを出さない', () => {
     expect(presentOrchestrator(store({ enabled: false }), ja)).toBeNull();
     expect(presentOrchestrator(store({ sessionId: null }), ja)).toBeNull();
   });
@@ -88,18 +88,18 @@ describe('presentOrchestrator', () => {
     expect(presentOrchestrator(store({ policy: '読むだけなら通す' }), ja)!.policy).toBe('読むだけなら通す');
     expect(presentOrchestrator(store(), ja)!.policy).toBeNull();
   });
-  it('記録の行は 会話の題名 / 道具 / 中身の先頭 で、押す先の会話を持つ', () => {
+  it('記録の行は 会話の題名 / ツール / 中身の先頭 で、押す先の会話を持つ', () => {
     const p = presentOrchestrator(store({ approvals: [{ id: 'a1', at: 5, sessionId: 's9', title: '調べもの', tool: 'Read', input: '/a/b/c.ts\nつづき', label: 'Yes', reason: '読むだけ', policyText: null }] }), ja)!;
     expect(p.approvals).toEqual([{ id: 'a1', sessionId: 's9', title: '調べもの', tool: 'Read', head: '/a/b/c.ts' }]);
   });
-  it('ディレクトリの信頼の行は、道具の名前（FolderTrust）を「ディレクトリの信頼」に言い換える', () => {
+  it('ディレクトリの信頼の行は、ツールの名前（FolderTrust）を「ディレクトリの信頼」に言い換える', () => {
     const p = presentOrchestrator(store({ approvals: [{ id: 'a2', at: 5, sessionId: 's9', title: '調べもの', tool: 'FolderTrust', input: '/w/app', label: 'Yes, I trust this folder', reason: '', policyText: null }] }), ja)!;
     expect(p.approvals[0]).toMatchObject({ tool: 'ディレクトリの信頼', head: '/w/app' });
   });
 });
 
-describe('presentOrchestrator の見張りの状態（柱のメニュー）', () => {
-  it('動いているときは止まった印が無く、文脈の量を棒の割合と札にする', () => {
+describe('presentOrchestrator の監視の状態（パネルのメニュー）', () => {
+  it('動いているときは止まった印が無く、文脈の量を棒の割合とラベルにする', () => {
     const p = presentOrchestrator(store({ keeper: { status: 'running', contextTokens: 77_264 } }), ja)!;
     expect(p.keeper).toEqual({ stopped: null, switching: false });
     expect(p.context).toEqual({ ratio: 77_264 / 200_000, over: false, label: '文脈: 77.3k トークン' });

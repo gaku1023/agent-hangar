@@ -7,25 +7,25 @@ import { readStoredPage } from '../../../transcript/stored.ts';
 import { convertMessages, settledCount } from './convert.ts';
 
 /**
- * ほかの PC から降ろした opencode の本文の写しを、閲覧のために索引へ入れる面（docs/design.md「opencode の本文の同期」）。
+ * ほかの PC からダウンロードした opencode の本文のコピーを、閲覧のために索引へ入れる面（docs/design.md「opencode の本文の同期」）。
  *
- * 写しは同期の puller が `~/.agent-hangar/remote/<元の PC>/opencode/<会話>.json` に置く export の JSON（info と、古い順の messages）である。
- * 手元の会話と同じ変換（convert.ts の convertMessages）に通し、作り直しの束（reset）として sink に渡す。読む側は手元の会話と同じ transcript/stored.ts である。
- * 束には元の PC（remoteDevice）を付ける。索引は他端末の写しとして書く（会話の行には書かず、行がまだ届いていなければ書かない）。
+ * コピーは同期の puller が `~/.agent-hangar/remote/<元の PC>/opencode/<会話>.json` に置く export の JSON（info と、古い順の messages）である。
+ * ローカルの会話と同じ変換（convert.ts の convertMessages）に通し、作り直しの束（reset）として sink に渡す。読む側はローカルの会話と同じ transcript/stored.ts である。
+ * 束には元の PC（remoteDevice）を付ける。索引は他端末のコピーとして書く（会話の行には書かず、行がまだ到着していなければ書かない）。
  *
- * 見る契機は、索引が始まったときと refresh（写しが降りたときと、会話の行が届いたとき。boot/indexing.ts）である。
- * 同じ会話の写しが何台分もあれば、本文のいちばん新しいものを選ぶ。
- * この PC で動いている会話と、この PC の書き出し（`opencode/export/<会話>.json`）の方が新しい会話には入れない（手元の写しの面が受け持つ）。
- * どの写しを入れたかの印（写しの大きさと更新時刻）は marks に残し、変わっていなければ読み直さない。印は hangar を起こし直しても残す（sync_state）。
+ * 見る契機は、索引が始まったときと refresh（コピーがダウンロードされたときと、会話の行が到着したとき。boot/indexing.ts）である。
+ * 同じ会話のコピーが何台分もあれば、本文のいちばん新しいものを選ぶ。
+ * この PC で動いている会話と、この PC の書き出し（`opencode/export/<会話>.json`）の方が新しい会話には入れない（ローカルのコピーの面が受け持つ）。
+ * どのコピーを入れたかの印（コピーの大きさと更新時刻）は marks に残し、変わっていなければ読み直さない。印は hangar を再起動ても残す（sync_state）。
  */
 
 export type RemoteOpencodeOptions = {
   db: Db;
-  /** ほかの PC から降ろした本文の置き場（`~/.agent-hangar/remote`）。 */
+  /** ほかの PC からダウンロードした本文のディレクトリ（`~/.agent-hangar/remote`）。 */
   remoteRoot: string;
-  /** この PC の書き出しの置き場（`~/.agent-hangar/opencode/export`）。 */
+  /** この PC の書き出しのディレクトリ（`~/.agent-hangar/opencode/export`）。 */
   exportDir: string;
-  /** 会話ごとの、入れた写しの印。 */
+  /** 会話ごとの、入れたコピーの印。 */
   marks: { get(providerSessionId: string): string | null; set(providerSessionId: string, value: string | null): void };
   /** その会話がこの PC で動いているか。 */
   isRunningHere: (providerSessionId: string) => boolean;
@@ -37,7 +37,7 @@ type Parsed = { directory: string | null; messages: unknown[]; last: number };
 
 const NAME_RE = /^(.+)\.json$/;
 const SAFE_DEVICE = /^[A-Za-z0-9._-]+$/;
-/** 入れても本文が無かった写しの印に添える。 */
+/** 入れても本文が無かったコピーの印に添える。 */
 const EMPTY = '#empty';
 
 /** export の JSON を読む。本文のいちばん新しい時刻（info.time.updated とメッセージの時刻の最大）も求める。読めなければ null。 */
@@ -72,7 +72,7 @@ export class RemoteOpencodeTranscripts implements TranscriptSource {
     this.sink = null;
   }
 
-  /** 写しを見直し、変わった会話を入れる。入れた会話の数を返す。索引が始まる前は何もしない。 */
+  /** コピーを見直し、変わった会話を入れる。入れた会話の数を返す。索引が始まる前は何もしない。 */
   refresh(): number {
     if (!this.sink) return 0;
     let n = 0;
@@ -86,7 +86,7 @@ export class RemoteOpencodeTranscripts implements TranscriptSource {
     return n;
   }
 
-  /** 置き場にある写しを、会話ごとにまとめる。リンクと、形の違う名前は読まない。 */
+  /** ディレクトリにあるコピーを、会話ごとにまとめる。リンクと、形の違う名前は読まない。 */
   private copies(): Map<string, Copy[]> {
     const out = new Map<string, Copy[]>();
     let devices: fs.Dirent[];
@@ -113,16 +113,16 @@ export class RemoteOpencodeTranscripts implements TranscriptSource {
 
   private apply(id: string, copies: Copy[]): boolean {
     const mark = copies.map((c) => `${c.device}:${c.size}:${c.mtimeMs}`).sort().join('|');
-    // 会話の行が届いていない（または消した）なら、まだ入れない。印も付けず、行が届いた後の refresh で入れる。
+    // 会話の行が到着していない（または消した）なら、まだ入れない。印も付けず、行が到着した後の refresh で入れる。
     const row = this.o.db.prepare("select id from sessions where provider = 'opencode' and provider_session_id = ? and deleted_at is null").get(id) as { id: string } | undefined;
     if (!row) return false;
-    // 同じ写しを入れてあれば読み直さない。ただし索引の本文が消えていれば（ゴミ箱から戻した会話など）入れ直す。
-    // 入れても本文が無かった写し（まだ何も話していない会話）は、印に EMPTY を添えて覚え、写しが変わるまで飛ばす。
-    // 本文が無いのを「消えた」と取り違えると、他の PC の会話の行が届くたびに作り直し、作り直しが event_fts を全部なめる（2026-11-14、Windows で 9 秒止まった）。
+    // 同じコピーを入れてあれば読み直さない。ただし索引の本文が消えていれば（ゴミ箱から戻した会話など）入れ直す。
+    // 入れても本文が無かったコピー（まだ何も話していない会話）は、印に EMPTY を添えて覚え、コピーが変わるまで飛ばす。
+    // 本文が無いのを「消えた」と取り違えると、他の PC の会話の行が到着するたびに作り直し、作り直しが event_fts を全部なめる（2026-11-14、Windows で 9 秒止まった）。
     const saved = this.o.marks.get(id);
     if (saved === `${mark}${EMPTY}`) return false;
     if (saved === mark && this.hasBody(row.id)) return false;
-    // この PC で動いている会話は、手元の写しの面が受け持つ。止まった後に見直せるよう、印は付けない。
+    // この PC で動いている会話は、ローカルのコピーの面が受け持つ。止まった後に見直せるよう、印は付けない。
     if (this.o.isRunningHere(id)) return false;
     let best: { copy: Copy; parsed: Parsed } | null = null;
     for (const c of copies) {

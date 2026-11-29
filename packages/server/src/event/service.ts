@@ -35,13 +35,13 @@ export type EventServiceDeps = {
   db: Db;
   /**
    * この PC の ID。
-   * 起こす結び付けは、会話を最後に動かした PC でだけ作る。
+   * 起動する結び付けは、会話を最後に動かした PC でだけ作る。
    */
   deviceId: string;
   hooks: Pick<EventHooks, 'ensureRepoHook' | 'removeRepoHookIfUnused' | 'sweep' | 'ensureHookInbox' | 'rotateHookInbox' | 'hookUrlOf'>;
   /**
    * 結び付けが増えた、減った。
-   * スマホの呼び鈴を組み直させる（呼び鈴は結び付けがあるときだけ張る）。
+   * スマホの常時接続を作り直させる（常時接続は結び付けがあるときだけ張る）。
    */
   changed: () => void;
   language: GetLanguage;
@@ -56,7 +56,7 @@ const overCap = (): MessageError => new MessageError(msg('schedules.event.error.
 
 export class EventBindingService {
   /**
-   * 最後に付けられなかった理由を repo ごとに覚える（画面の札の元）。
+   * 最後に付けられなかった理由を repo ごとに覚える（画面のカードの元）。
    * 付けられたら忘れる。
    * メモリだけ。
    */
@@ -65,7 +65,7 @@ export class EventBindingService {
   constructor(private readonly d: EventServiceDeps) {}
 
   private now(): number { return (this.d.now ?? Date.now)(); }
-  private changed(): void { try { this.d.changed(); } catch { /* 呼び鈴の組み直しの失敗で、作った結び付けを無かったことにしない */ } }
+  private changed(): void { try { this.d.changed(); } catch { /* 常時接続の作り直しの失敗で、作った結び付けを無かったことにしない */ } }
 
   list(): EventBindingDto[] { return listBindings(this.d.db); }
 
@@ -222,13 +222,13 @@ export class EventBindingService {
   }
 
   /**
-   * Paused の確定で、起こす結び付けを作る。
+   * Paused の確定で、起動する結び付けを作る。
    * 会話を最後に動かした PC でだけ作る（結び付けは作った PC のローカルにだけ置き、動かすのもこの PC だけなので）。
    * ほかの PC の会話には 'other_pc' を返す。
-   * 同じ会話の前の起こす結び付けは、新しいものを作れてから消す。
+   * 同じ会話の前の起動する結び付けは、新しいものを作れてから消す。
    * 作れなかったときは前のものを残し、
    * 同じ repo の webhook も付け直さずに済む。
-   * 同じ条件がすでにあれば足さず、ほかの起こす結び付けだけを消す。
+   * 同じ条件がすでにあれば足さず、ほかの起動する結び付けだけを消す。
    * GitHub の webhook を付けられなかったときは、その理由を返す（Paused は確定したまま）。
    */
   async createWake(sessionId: string, wakeOn: WakeOn): Promise<{ status: 'created' } | HookFailure> {
@@ -246,7 +246,7 @@ export class EventBindingService {
       keep = r.binding.id;
     }
     for (const b of wakes) if (b.id !== keep) this.remove(b.id);
-    // 付けているあいだ（gh の待ち）に会話が Paused を離れていたら、見張りは消すものが無いまま通り過ぎている。
+    // 付けているあいだ（gh の待ち）に会話が Paused を離れていたら、監視は消すものが無いまま通り過ぎている。
     // ここで取り残しを消す。
     if (dropStaleWakes(this.d.db, sessionId, this.now()) > 0) { void this.d.hooks.sweep(); this.changed(); }
     return { status: 'created' };

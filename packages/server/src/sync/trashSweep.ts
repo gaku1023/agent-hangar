@@ -11,10 +11,10 @@ import type { RowKeyring } from './sealedClient.ts';
  *
  * 削除の印から 30 日（TRASH_KEEP_MS）たったセッションの、この PC が上げた本文を `DELETE /blobs` で消す。
  * Worker は中身を読めないので、30 日の判定も鍵名の計算も PC が行う。
- * Worker が消させるのは自分の端末 ID の下（`b/<自分>/`）だけなので、ほかの PC が上げた写しはその PC が自分で消す。
+ * Worker が消させるのは自分の端末 ID の下（`b/<自分>/`）だけなので、ほかの PC が上げたコピーはその PC が自分で消す。
  *
  * 鍵名は世代の `/index` の鍵の HMAC なので、世代を回した後に上げ直した本文は世代ごとに別の鍵名で残っている。
- * 上げた世代は blob_uploads（版 32）に控えてあり、控えた世代ごとに鍵名を求め直す（手元の鍵で当て推量の鍵名を作らない）。
+ * 上げた世代は blob_uploads（版 32）に控えてあり、控えた世代ごとに鍵名を求め直す（ローカルの鍵で当て推量の鍵名を作らない）。
  * 消えたと返った鍵（索引に無かったものを含む）は控えから外し、次の回は Worker に送らない。
  * 断られた鍵（置いてから 1 時間たっていない、1 日の上限からあふれた）は控えに残し、次の回に回す。
  * 1 日の上限を使い切った 429 は、黙ってその回を終える。
@@ -38,7 +38,7 @@ export type TrashSweepResult = { deleted: number; refused: number };
 
 type Target = { blobKey: string; ledgerKey: string; epoch: number };
 
-/** 消す鍵名を求める。主線とサブエージェントの本文の、上げた世代ごとの鍵名。手元に鍵の無い世代は飛ばす。 */
+/** 消す鍵名を求める。主線とサブエージェントの本文の、上げた世代ごとの鍵名。この PC に鍵の無い世代は飛ばす。 */
 async function targets(db: Db, ring: RowKeyring, deviceId: string, now: number): Promise<Target[]> {
   const out: Target[] = [];
   const pick = db.prepare("select ledger_key ledgerKey, epoch from blob_uploads where ledger_key = ? or ledger_key like ? escape '\\' order by ledger_key, epoch");
@@ -84,7 +84,7 @@ async function targets(db: Db, ring: RowKeyring, deviceId: string, now: number):
 
 /**
  * ゴミ箱に入って 30 日を過ぎた自分のセッションの本文を、Worker から消す。
- * 投げるのは、Worker に届かない、断られた（429 を除く）ときだけで、それまでに消せた分の控えは外してある。
+ * 投げるのは、Worker に到達しない、断られた（429 を除く）ときだけで、それまでに消せた分の控えは外してある。
  */
 export async function sweepTrashBlobs(o: {
   db: Db;

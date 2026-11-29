@@ -1,17 +1,17 @@
-//! 窓に落とされたファイルを、どのプロセスからも読める場所へ写してから UI に渡す。
+//! ウィンドウに落とされたファイルを、どのプロセスからも読める場所へコピーしてから UI に渡す。
 //!
 //! 撮影直後のスクリーンショットは `TemporaryItems` の保護された一時フォルダに置かれ、
 //! macOS は落とした先のアプリにしか読ませない（ファイルの `com.apple.macl` に記録される）。
-//! 殻はそのアプリなので読めるが、端末の向こうの Claude が読めるとは限らない。
-//! そこで `~/.agent-hangar/drops/` に写し、写した先のパスを渡す。
+//! Rust 側はそのアプリなので読めるが、端末の向こうの Claude が読めるとは限らない。
+//! そこで `~/.agent-hangar/drops/` にコピーし、コピー先のパスを渡す。
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-/// 写したファイルを残しておく期間。会話の中で読み直されることがあるので、すぐには消さない。
+/// コピーしたファイルを残しておく期間。会話の中で読み直されることがあるので、すぐには消さない。
 pub const KEEP_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
-/// 写した先の名前に使えない文字を `_` に置き換える。
+/// コピー先の名前に使えない文字を `_` に置き換える。
 /// 空白や引用符を落としておくと、端末に渡すパスを囲まずに済む。日本語はそのまま残す。
 pub fn sanitize(name: &str) -> String {
     let s: String = name
@@ -31,7 +31,7 @@ pub fn sanitize(name: &str) -> String {
     }
 }
 
-/// 落とされたパスごとに、写した先のパスを返す。
+/// 落とされたパスごとに、コピー先のパスを返す。
 /// ファイルでないもの（フォルダ）と、写せなかったものは元のパスのまま返す。
 pub fn stash(paths: &[PathBuf], dir: &Path, stamp: u128) -> Vec<PathBuf> {
     let _ = std::fs::create_dir_all(dir);
@@ -55,7 +55,7 @@ pub fn stash(paths: &[PathBuf], dir: &Path, stamp: u128) -> Vec<PathBuf> {
         .collect()
 }
 
-/// 残しておく期間を過ぎた写しを消す。
+/// 残しておく期間を過ぎたコピーを消す。
 pub fn prune(dir: &Path, now: SystemTime, keep_for: Duration) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -88,8 +88,8 @@ pub fn drop_js(paths: &[PathBuf], x: f64, y: f64) -> String {
     format!("window.dispatchEvent(new CustomEvent(\"hangar:drop\",{{detail:{lit}}}));")
 }
 
-/// UI に `hangar:drag` を投げる式。窓の上をドラッグしている間は位置（CSS の px）を、出たら null を渡す。
-/// 殻が Web 側のドラッグのイベントを止めているので、落とせる場所の色を変えるにはここから知らせる。
+/// UI に `hangar:drag` を投げる式。ウィンドウの上をドラッグしている間は位置（CSS の px）を、出たら null を渡す。
+/// Rust 側が Web 側のドラッグのイベントを止めているので、落とせる場所の色を変えるにはここから知らせる。
 pub fn drag_js(over: Option<(f64, f64)>) -> String {
     let detail = match over {
         Some((x, y)) => serde_json::json!({ "x": x, "y": y }),
@@ -121,7 +121,7 @@ mod tests {
         assert_eq!(sanitize(".."), "file");
     }
 
-    // 写した先は元と同じ中身で、名前に空白を含まない。フォルダは写さずに元のパスを返す。
+    // コピー先は元と同じ中身で、名前に空白を含まない。フォルダはコピーせずに元のパスを返す。
     #[test]
     fn stash_copies_files_and_passes_folders_through() {
         let src = tmp("src");
@@ -139,7 +139,7 @@ mod tests {
         let src = tmp("src2");
         let f = src.join("a.png");
         std::fs::write(&f, b"x").unwrap();
-        // 写し先がファイルなので、その下には作れない。
+        // コピー先がファイルなので、その下には作れない。
         let blocked = src.join("blocked");
         std::fs::write(&blocked, b"").unwrap();
         assert_eq!(stash(std::slice::from_ref(&f), &blocked, 1), vec![f]);

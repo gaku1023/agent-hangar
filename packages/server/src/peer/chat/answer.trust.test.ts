@@ -40,8 +40,8 @@ function askOf(pane: FakeTrust): PeerChatAsk {
 }
 const answerer = (pane: FakeTrust) => createPeerAnswerer({ pane: () => pane, sleep: async () => {}, now: () => 0 });
 
-describe('フォルダの信頼の札', () => {
-  it('画面から permission の札を組む。道具は FolderTrust、input はパス、選択肢は画面のラベルで Yes が 1、No が 2', () => {
+describe('フォルダの信頼の確認', () => {
+  it('画面から permission の確認を組む。ツールは FolderTrust、input はパス、選択肢は画面のラベルで Yes が 1、No が 2', () => {
     const plain = pendingAskFrom(session, new FakeTrust('plain').capture())!;
     expect(plain).toMatchObject({ kind: 'permission', tool: 'FolderTrust', input: 'D:\\workspace\\ops', multi: false, allowText: false });
     expect(plain.options).toEqual([{ key: '1', label: 'Yes, I trust this folder' }, { key: '2', label: 'No, exit' }]);
@@ -80,7 +80,7 @@ describe('フォルダの信頼の確認に答える', () => {
     expect(r.ok).toBe(true);
     expect(pane.events).toEqual(['up', 'enter']);
   });
-  it('札のフォルダが画面と違えば、何も打たずに断る', async () => {
+  it('確認のフォルダが画面と違えば、何も打たずに断る', async () => {
     const pane = new FakeTrust('plain');
     const ask = { ...askOf(pane), input: 'D:\\other' };
     const r = await answerer(pane).answerAsk('r', ask, ['1']);
@@ -100,14 +100,14 @@ describe('フォルダの信頼の確認に答える', () => {
     expect(await answerer(pane).answerAsk('r', ask, ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(pane.events).toEqual([]);
   });
-  it('札に無い key や、文字つきの答えは断る', async () => {
+  it('確認に無い key や、文字つきの答えは断る', async () => {
     const pane = new FakeTrust('plain');
     const a = answerer(pane);
     expect(await a.answerAsk('r', askOf(pane), ['3'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(await a.answerAsk('r', askOf(pane), ['1'], 'x')).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(pane.events).toEqual([]);
   });
-  it('同じ札に 2 度は打たない', async () => {
+  it('同じ確認に 2 度は打たない', async () => {
     const pane = new FakeTrust('plain');
     const a = answerer(pane);
     const ask = askOf(pane);

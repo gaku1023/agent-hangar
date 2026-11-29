@@ -7,7 +7,7 @@ import { stopReasonsOf } from './stopReasons.ts';
 const entry = (sessionId: string, status: LiveSessionDto['status'], over: Partial<LiveSessionDto> = {}): LiveSessionDto => ({ sessionId, status, name: null, nameSource: null, cwd: '/w', pid: 1, ...over });
 
 describe('stopReasonsOf', () => {
-  it('登録と手元の表から、許可待ち・使用制限・リセット済みを引く', () => {
+  it('登録とローカルの表から、許可待ち・使用制限・リセット済みを引く', () => {
     const db = openDb(':memory:');
     const a = ensureSession(db, 'u1', '/w', 'd');
     const b = ensureSession(db, 'u2', '/w', 'd');

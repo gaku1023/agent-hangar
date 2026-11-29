@@ -30,7 +30,7 @@ describe('鍵名（HMAC）', () => {
   });
 
   it('Claude の本文の鍵名は、opencode を足す前と 1 字も変わらない', async () => {
-    // 固定の世代鍵で求めた値を書き写してある。HMAC の入力を変えると、上げ済みの本文がほかの PC から見つからなくなる。
+    // 固定の世代鍵で求めた値をコピーしてある。HMAC の入力を変えると、上げ済みの本文がほかの PC から見つからなくなる。
     const { index } = await deriveEpochKeys(1, 'A'.repeat(43));
     expect(await transcriptBlobKey(index, 'pc-a', 'pc-a', UUID, null)).toBe('b/pc-a/NkHKDU8Nbc60bTFsADMrZcURVfGXZXTHofDvz5R0RZM');
     expect(await transcriptBlobKey(index, 'pc-a', 'pc-b', UUID, 'a1b2c3')).toBe('b/pc-a/PwSmqymm9mECQSKKGoX1FFBhk239OGDOlskLIwuy6nk');

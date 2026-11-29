@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /**
- * インストーラが、同梱の hangar.cmd の置き場（$INSTDIR\server\bin）を利用者単位の PATH に足し、アンインストールで外す。
+ * インストーラが、同梱の hangar.cmd のディレクトリ（$INSTDIR\server\bin）を利用者単位の PATH に足し、アンインストールで外す。
  * 書き換えは NSIS の文字列（長さに上限がある）を通さず、PowerShell が HKCU\Environment の Path を直に読み書きする。
  * 長い PATH を切り詰めたり、%USERPROFILE% のような展開前の項目を展開して書き戻したりしないためである。
  */
@@ -34,7 +34,7 @@ describe('NSIS のフックで PATH を足し、外す', () => {
   // 同梱サーバは resources で server/ に置かれ、hangar.cmd はその bin に入る（bundle-server.ts）。
   const binDir = `$INSTDIR\\${conf.bundle.resources['../server-dist']}\\bin`;
 
-  it('置き場と、足すか外すかを環境変数で渡して PowerShell を動かし、開いているプログラムに環境が変わったことを知らせる', () => {
+  it('ディレクトリと、足すか外すかを環境変数で渡して PowerShell を動かし、開いているプログラムに環境が変わったことを知らせる', () => {
     const b = macro('HANGAR_EDIT_USER_PATH');
     expect(b).toContain(`SetEnvironmentVariable(t "HANGAR_PATH_DIR", t "${binDir}")`);
     expect(b).toContain('SetEnvironmentVariable(t "HANGAR_PATH_OP", t "${OP}")');
@@ -43,10 +43,10 @@ describe('NSIS のフックで PATH を足し、外す', () => {
     expect(b).toContain(`System::Call 'user32::SendMessageTimeoutW(p 0xFFFF, i 0x1A, p 0, w "Environment", i 0x2, i 5000, p 0)'`);
   });
 
-  // NSIS の SendMessage /TIMEOUT は、応答しない窓 1 つごとに上限まで待つ。
-  // 実機では応答しない窓が 10 個あり、入れるのも消すのも約 50 秒止まった。
-  // SendMessageTimeout に SMTO_ABORTIFHUNG（0x2）を渡し、固まった窓は待たずに飛ばす。
-  it('環境の変化の一斉送信は、固まった窓を待たない（SMTO_ABORTIFHUNG）', () => {
+  // NSIS の SendMessage /TIMEOUT は、応答しないウィンドウ 1 つごとに上限まで待つ。
+  // 実機では応答しないウィンドウが 10 個あり、入れるのも消すのも約 50 秒止まった。
+  // SendMessageTimeout に SMTO_ABORTIFHUNG（0x2）を渡し、固まったウィンドウは待たずに飛ばす。
+  it('環境の変化の一斉送信は、固まったウィンドウを待たない（SMTO_ABORTIFHUNG）', () => {
     expect(hooks).not.toMatch(/^\s*SendMessage\s/m);
     const m = /SendMessageTimeoutW\(([^)]*)\)/.exec(macro('HANGAR_EDIT_USER_PATH'));
     expect(m).not.toBeNull();
@@ -60,7 +60,7 @@ describe('NSIS のフックで PATH を足し、外す', () => {
     expect(macro('NSIS_HOOK_POSTINSTALL').trim()).toBe('!insertmacro HANGAR_EDIT_USER_PATH "add"');
   });
 
-  // Tauri の雛形では、PREUNINSTALL は動いている殻を止める確認（CheckIfAppIsRunning）より前に走る。
+  // Tauri の雛形では、PREUNINSTALL は動いているアプリ本体を止める確認（CheckIfAppIsRunning）より前に走る。
   // そこで外すと、Hangar を開いたまま消そうとして確認で取り消したとき、入ったままの版の hangar が PATH から消えたまま残る。
   // 取り消せる確認の後（POSTUNINSTALL）に外す。$INSTDIR は消したあとも入れた場所を指したままである。
   it('消したあと（POSTUNINSTALL）に外し、消す前（PREUNINSTALL）には外さない', () => {
@@ -78,8 +78,8 @@ describe('NSIS のフックで PATH を足し、外す', () => {
     expect(psScript()).not.toContain('"');
   });
 
-  // 配布物の段（windows-installer の action）は、入れたあと PATH に置き場があり、消したあと外れていることを実物で見る。
-  it('配布物の段は、入れたあと PATH に置き場があり、静かに消したあと外れていることを見る', () => {
+  // 配布物の段（windows-installer の action）は、入れたあと PATH にディレクトリがあり、消したあと外れていることを実物で見る。
+  it('配布物の段は、入れたあと PATH にディレクトリがあり、静かに消したあと外れていることを見る', () => {
     const action = fs.readFileSync(path.resolve(app, '../../.github/actions/windows-installer/action.yml'), 'utf8');
     const install = action.indexOf("-ArgumentList '/S' -Wait -PassThru");
     const onPath = action.indexOf('入れても PATH に');

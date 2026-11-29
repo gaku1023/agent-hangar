@@ -2,7 +2,7 @@ import { beginLayoutMotion, endLayoutMotion } from './layoutMotion.ts';
 import { motionEase, motionMs } from './motion.ts';
 
 /**
- * 統括の柱の開閉の動き（試作の案 A）。
+ * 統括のパネルの開閉の動き（試作の案 A）。
  * 外側の箱（panel）だけ幅を伸び縮みさせて切り抜き、中身（inner）は動きの間だけ開いたときの幅に留める。
  * 中の文は折り返し直されず、会話の列の高さも変わらないので、スクロール位置は動かない。
  * 長さと曲線は右の欄（paneMotion.ts）と同じ --dur と --ease-out で、閉じるときも同じ曲線にする（右の欄と同時に始まり、同時に終わる）。
@@ -10,7 +10,7 @@ import { motionEase, motionMs } from './motion.ts';
  */
 const ID = 'pillar-motion';
 
-/** 柱の動きの世代。捨てた動きの後始末が、新しい動きの固定を外さないようにする。 */
+/** パネルの動きの世代。捨てた動きの後始末が、新しい動きの固定を外さないようにする。 */
 const generation = new WeakMap<HTMLElement, number>();
 
 function play(panel: HTMLElement, inner: HTMLElement | null, from: { width: number; opacity: number }, to: { width: number; opacity: number }, pinned: number, release: boolean): Promise<void> | null {
@@ -26,8 +26,8 @@ function play(panel: HTMLElement, inner: HTMLElement | null, from: { width: numb
   );
   const done = () => {
     if (generation.get(panel) === gen) {
-      // 閉じ終えた柱は外されるので、幅は留めたままにする（外す前の 1 コマで、0 幅に折り返し直さない）。
-      // 開き終えたときだけ、固定と動きを外して CSS の幅に任せる（窓の大きさが変わっても追う）。
+      // 閉じ終えたパネルは外されるので、幅は留めたままにする（外す前の 1 コマで、0 幅に折り返し直さない）。
+      // 開き終えたときだけ、固定と動きを外して CSS の幅に任せる（ウィンドウの大きさが変わっても追う）。
       if (release) {
         if (inner) { inner.style.width = ''; inner.style.minWidth = ''; inner.style.flex = ''; }
         a.cancel();
@@ -45,7 +45,7 @@ export function pillarOpen(panel: HTMLElement, inner: HTMLElement | null): Promi
   return play(panel, inner, { width: 0, opacity: 0 }, { width: w, opacity: 1 }, w, true);
 }
 
-/** 閉じる。いまの幅から 0 へ畳む。終わったら解決し、畳んだ形を残す（呼び出し側が外す）。 */
+/** 閉じる。いまの幅から 0 へ折りたたむ。終わったら解決し、折りたたんだ形を残す（呼び出し側が外す）。 */
 export function pillarClose(panel: HTMLElement, inner: HTMLElement | null): Promise<void> | null {
   const r = panel.getBoundingClientRect();
   const pinned = inner ? Number.parseFloat(inner.style.width) || inner.getBoundingClientRect().width : r.width;

@@ -61,7 +61,7 @@ export function presentInjection(t: Translate, parts: InjectionSwitches): Inject
   ];
 }
 
-/** 全文の畳みが見るスイッチ。サーバの InjectionParts のうち、Claude の段の入り切り。 */
+/** 全文の折りたたみが見るスイッチ。サーバの InjectionParts のうち、Claude の段の入り切り。 */
 export type InjectionSwitches = { askStatusAtEnd: boolean; liveHints: boolean; notifyUser: boolean };
 
 /** presentInjection の段のうち、opencode 向けの文に替える段の位置（意図と notify_user）。 */
@@ -69,11 +69,11 @@ const NOTIFY_PART = 1;
 const LIVE_PART = 5;
 
 /**
- * 設定の opencode の「システムプロンプトへの追記」の全文の畳みの中身。
+ * 設定の opencode の「システムプロンプトへの追記」の全文の折りたたみの中身。
  * サーバの renderOpencodeInjectionEntries（launch/injection.ts）と同じ組み方を、同じ辞書の鍵で画面の言語に埋める。
  * 最小限は辞書の本文と notify_user の段と状態の段で、本文の名前は選択肢の名前、ほかの段の名前はスイッチの名前にする。切った段は打ち消しで残す。
  * Claude Code と同じは presentInjection の 6 段で、意図の段と notify_user の段の文だけ opencode 向けの文に替える。スイッチの入り切りも Claude と同じく効く。
- * 追記しないは段が無い（画面は畳みごと出さない）。
+ * 追記しないは段が無い（画面は折りたたみごと出さない）。
  */
 export function presentOpencodeInjection(t: Translate, parts: InjectionSwitches, choice: OpencodeInjection): InjectionPart[] {
   if (choice === 'none') return [];

@@ -1,6 +1,6 @@
 /* 設定の同期（作り直した実装）の画面。値の正本は試作 docs/superpowers/specs/2026-10-09-settings-screen/options.html の設定の同期の流れ（a1、b1、c2、d1、e2）。 */
 
-/* 設定の節の中の補助の 1 行と、注意の帯（Worker の更新待ち、自動にするときの注意）。 */
+/* 設定の節の中の補助の 1 行と、注意のバナー（Worker の更新待ち、自動にするときの注意）。 */
 .cfg-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u) calc(var(--u) * 2); margin-top: calc(var(--u) * 1); }
 .cfg-strip { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 1); padding: calc(var(--u) * 2) calc(var(--u) * 3); border-radius: var(--r); font-size: var(--fs-sm); line-height: 1.45; }
 .cfg-strip .icon { flex: none; width: 16px; height: 16px; }
@@ -13,11 +13,11 @@
 /* 行の中の一覧（送らなかった項目、バックアップの世代）。 */
 .cfg-list { margin-top: calc(var(--u) * 1); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 
-/* ダイアログは試作に合わせて 800px にする。窓が狭いときは .dialog の max-width が縮める。 */
+/* ダイアログは試作に合わせて 800px にする。ウィンドウが狭いときは .dialog の max-width が縮める。 */
 .dialog-config { width: 800px; }
 .dialog-config .dialog-body { gap: calc(var(--u) * 2); }
 
-/* 群（種類ごと、操作ごとの折りたたみ）。見出しに件数、畳んだときは先頭の名前を添える。 */
+/* 群（種類ごと、操作ごとの折りたたみ）。見出しに件数、折りたたんだときは先頭の名前を添える。 */
 .cfg-grp { border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .cfg-grp-h { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 32px; padding: 0 calc(var(--u) * 2.5); background: var(--surface-2); font-weight: 600; white-space: nowrap; cursor: pointer; list-style: none; }
 .cfg-grp-h::-webkit-details-marker { display: none; }
@@ -29,7 +29,7 @@
 .cfg-note { padding: calc(var(--u) * 1.5) calc(var(--u) * 2.5); font-size: var(--fs-xs); color: var(--ink-3); line-height: 1.45; border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .cfg-chev { transition: none; } }
 
-/* 群の中の 1 行（名前、値、右端に札と小さな字）。 */
+/* 群の中の 1 行（名前、値、右端にラベルと小さな字）。 */
 .cfg-it { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: calc(var(--u) * 3); min-height: 28px; padding: 0 calc(var(--u) * 2.5); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .cfg-it[data-dim] { color: var(--ink-3); }
 .cfg-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
@@ -39,7 +39,7 @@
 .cfg-gen .cfg-k { font-family: var(--font-mono); }
 .cfg-it .btn-sm { margin: calc(var(--u) * 0.5) 0; }
 
-/* 操作、種類、実行の印の小さな札。色だけに頼らず、語でも言う。 */
+/* 操作、種類、実行の印の小さなラベル。色だけに頼らず、語でも言う。 */
 .cfg-act { display: inline-flex; align-items: center; height: 18px; padding: 0 calc(var(--u) * 1.75); border-radius: 4px; font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .cfg-act[data-a='create'] { color: var(--st-done); background: var(--st-done-soft); }
 .cfg-act[data-a='overwrite'] { color: var(--st-active); background: var(--st-active-soft); }
@@ -55,7 +55,7 @@
 /* 適用内容の確認の「すべて」で、対象ごとの書き込み先。パスは長いので折り返す。 */
 .cfg-dests { margin: 0; padding-left: calc(var(--u) * 5); overflow-wrap: anywhere; }
 
-/* 承認の表（c2）。チェック、名前、種類、印、届いた、内容。 */
+/* 承認の表（c2）。チェック、名前、種類、印、到着した、内容。 */
 .cfg-chips { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 2); }
 .cfg-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); font: 600 var(--fs-xs) var(--font-sans); color: var(--ink-2); background: var(--surface-2); cursor: pointer; white-space: nowrap; }
 .cfg-chip:hover:not(:disabled) { color: var(--ink); background: var(--line-strong); }
@@ -78,7 +78,7 @@
 .cfg-cb[aria-checked='true']::after { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .cfg-cb:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* 競合の札（d1）。差分を最初から出し、採る側を押して選ぶ。 */
+/* 競合のカード（d1）。差分を最初から出し、採る側を押して選ぶ。 */
 .cfg-card { padding: calc(var(--u) * 2.5) calc(var(--u) * 3); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); }
 .cfg-card-t { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 2); font-size: 12px; font-weight: 600; }
 .cfg-card-d { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--ink-3); }
@@ -87,7 +87,7 @@
 .cfg-card .btn[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
 .cfg-card .btn .icon { width: 12px; height: 12px; }
 
-/* 下端の左の注記（件数、バックアップの置き場）は 1 行に収め、入らなければ省く。ボタンを押し出さない。 */
+/* 下端の左の注記（件数、バックアップの保存先）は 1 行に収め、入らなければ省く。ボタンを押し出さない。 */
 .dialog-config .dialog-foot > .faint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 適用内容の確認のバックアップ先は、パスが 2 つ並ぶことがあるので切らずに折り返す。 */
 .dialog-config .dialog-foot > .cfg-backup { white-space: normal; overflow-wrap: anywhere; }
@@ -107,8 +107,8 @@
 .cfg-review-body { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .cfg-chip-n { margin-left: calc(var(--u) * 1.5); font-weight: 500; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
-/* 種類ごとの行（C 性質ごと）と、右の「届いたもの」。値の正本は試作 docs/superpowers/specs/2026-11-13-config-sync-default-on/options.html。 */
-/* 設定の頁は左に節の一覧を持つので、画面の幅ではなく入れ物の幅で折り返す。
+/* 種類ごとの行（C 性質ごと）と、右の「到着したもの」。値の正本は試作 docs/superpowers/specs/2026-11-13-config-sync-default-on/options.html。 */
+/* 設定のページは左に節の一覧を持つので、画面の幅ではなく入れ物の幅で折り返す。
    種類の一覧が 680px を取れないときは「受信したもの」を下へ回し、種類の 2 段は 1 段が 320px を取れるときだけ並べる。 */
 .cfg-cols { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 4); align-items: flex-start; margin: calc(var(--u) * 2) 0; }
 .cfg-cols > :first-child { flex: 1 1 680px; min-width: 0; }
@@ -143,7 +143,7 @@
 .tri[data-s='auto'] .tri-thumb { background: var(--accent-soft); }
 .tri[data-mixed] .tri-thumb { opacity: 0; }
 
-/* 右の「届いたもの」。確認と競合は waiting の色でまとめ、履歴は 1 回ごとに開く。 */
+/* 右の「到着したもの」。確認と競合は waiting の色でまとめ、履歴は 1 回ごとに開く。 */
 .cfg-inbox { min-width: 0; }
 .cfg-inbox .h2 { margin: 0 0 calc(var(--u) * 1.5); }
 .ib-ask { display: flex; flex-direction: column; gap: calc(var(--u) * 1); padding: calc(var(--u) * 0.5) calc(var(--u) * 2.5) calc(var(--u) * 1.5); margin-bottom: calc(var(--u) * 2); border-radius: var(--r); background: color-mix(in srgb, var(--waiting-soft) 60%, var(--surface)); }
@@ -172,14 +172,14 @@
 .ib-it[data-undone] .ib-t { color: var(--ink-3); text-decoration: line-through; }
 .ib-it[data-undone] .btn { visibility: hidden; }
 
-/* 初回の突き合わせ（競合のダイアログ）。左に件数、右に行ごとの手元か相手。 */
+/* 初回の突き合わせ（競合のダイアログ）。左に件数、右に行ごとのこの PC か他の PC。 */
 .cfg-first { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: calc(var(--u) * 4); align-items: start; }
 @media (max-width: 700px) { .cfg-first { grid-template-columns: minmax(0, 1fr); } }
 .cfg-first-sum { display: grid; gap: calc(var(--u) * 2); align-content: start; }
 .cfg-first-s { padding: calc(var(--u) * 2.5) calc(var(--u) * 3); border-radius: var(--r); background: var(--surface-2); font-size: var(--fs-sm); color: var(--ink-2); }
 .cfg-first-n { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
 
-/* 行の下に開く注意の帯は、段が狭いと文が 1 字ずつ折れるので、ボタンを次の行へ回す。 */
+/* 行の下に開く注意のバナーは、段が狭いと文が 1 字ずつ折れるので、ボタンを次の行へ回す。 */
 .klist .cfg-strip { flex-wrap: wrap; }
 .klist .cfg-strip > span:not(.spacer):not(.cfg-strip-acts) { flex: 1 1 200px; min-width: 0; }
 .klist .cfg-strip .cfg-strip-acts { margin-left: auto; }

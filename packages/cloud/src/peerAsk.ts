@@ -8,8 +8,8 @@ import { peerBlobsApp } from './mobileBlobs.ts';
 /**
  * PC から PC への会話の問い合わせの口（互換の版 11）。app.ts が `/peer` に載せる。
  *
- * 認証と種類の検査（PC だけ）は app.ts の一覧が付ける。スマホのトークンはここへ届かない（403）。
- * 見る側の PC が `POST /peer/ask` で頼み、Durable Object（bell.ts）が宛先の PC の呼び鈴の WebSocket に枠を渡し、答えを待って返す。
+ * 認証と種類の検査（PC だけ）は app.ts の一覧が付ける。スマホのトークンはここへ到着しない（403）。
+ * 見る側の PC が `POST /peer/ask` で頼み、Durable Object（bell.ts）が宛先の PC の常時接続の WebSocket に枠を渡し、答えを待って返す。
  * 頼みも答えも PC どうしの鍵で封じたままで、Worker も Durable Object も開かない。D1 にも R2 にも書かない（画像だけは peerBlobsApp が R2 に置く）。
  * 待ちと回数の数えは Durable Object のメモリに置く（bell.ts）。
  *

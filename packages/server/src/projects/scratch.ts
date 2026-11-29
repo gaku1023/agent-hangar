@@ -14,24 +14,24 @@ import { moveProjectContents } from './contents.ts';
  */
 export const SCRATCH_PROJECT_NAME = 'クイックセッション';
 
-/** 新しいクイックセッションの置き場の名前。~/.agent-hangar/quick-sessions である。 */
+/** 新しいクイックセッションのディレクトリの名前。~/.agent-hangar/quick-sessions である。 */
 const QUICK_DIR = 'quick-sessions';
-/** 前の置き場の名前。~/.agent-hangar/scratch である。中身は動かさず、いままでどおり使える。 */
+/** 前のディレクトリの名前。~/.agent-hangar/scratch である。中身は動かさず、いままでどおり使える。 */
 const LEGACY_DIR = 'scratch';
 
-/** 新しいクイックセッションの置き場。この PC のクイックセッションのプロジェクトの場所（project_roots）でもある。 */
+/** 新しいクイックセッションのディレクトリ。この PC のクイックセッションのプロジェクトの場所（project_roots）でもある。 */
 export function quickSessionsRoot(home: string): string {
   return path.join(home, QUICK_DIR);
 }
 
-/** 前の置き場。既存の利用者の会話の cwd がここの下に残っている。 */
+/** 前のディレクトリ。既存の利用者の会話の cwd がここの下に残っている。 */
 export function legacyScratchRoot(home: string): string {
   return path.join(home, LEGACY_DIR);
 }
 
 /**
- * クイックセッションのプロジェクトの場所の行のパスから、それが表すクイックセッションの置き場の完全なパスを返す。
- * 場所が `<hangar のホーム>/quick-sessions` なら、同じホームの前の置き場 `<hangar のホーム>/scratch` も返す。
+ * クイックセッションのプロジェクトの場所の行のパスから、それが表すクイックセッションのディレクトリの完全なパスを返す。
+ * 場所が `<hangar のホーム>/quick-sessions` なら、同じホームの前のディレクトリ `<hangar のホーム>/scratch` も返す。
  * そうでなければ（まだ前の版の PC の行など）、その場所だけを返す。
  * ほかの PC の行も読むので、/ と \ のどちらの区切りでも扱う。名前の一致ではなく、場所の行から組んだ完全なパスで判定するためのものである。
  */
@@ -48,8 +48,8 @@ export function scratchPlacesOf(root: string): string[] {
  * - ほかのクイックセッションのプロジェクトの会話、TODO、成果物、メモはまとめ先へ移す（registry.ts の moveProjectContents）。状態（session_states）は会話の id に付くので引き継がれる。移した先（session_states.project_id）がまとめる元を指していれば、まとめ先へ付け替える。
  * - 動かす場所の行は、この PC の行だけである。同じ PC の行を 2 台が別々に作ると `(project_id, device_id)` の一意の制約が同期でぶつかるからである。
  *   ほかの PC の行が残っている方は消さずに置き、その PC が新しい版で起きて自分の行を外したときに消す。
- * - この PC の場所は `~/.agent-hangar/quick-sessions` にする。前の置き場 `~/.agent-hangar/scratch` は動かさず消さない。
- *   その下の会話は cwd もそのままで、振り分け（registry.ts の resolvedRoots）と判定（isUnderScratch、db/queries.ts の fromScratch）は 2 つの置き場を見る。
+ * - この PC の場所は `~/.agent-hangar/quick-sessions` にする。前のディレクトリ `~/.agent-hangar/scratch` は動かさず消さない。
+ *   その下の会話は cwd もそのままで、振り分け（registry.ts の resolvedRoots）と判定（isUnderScratch、db/queries.ts の fromScratch）は 2 つのディレクトリを見る。
  */
 export function ensureScratchProject(db: Db, deviceId: string, home: string): string {
   const root = quickSessionsRoot(home);
@@ -98,9 +98,9 @@ export function isScratchRow(db: Db, c: { tableName: string; rowId: string }): b
 }
 
 /**
- * 同期の取り込みの受け手（sync/engine.ts の applied）。クイックセッションのプロジェクトかその場所の行が届いたら、まとめ直す（ensureScratchProject）。
+ * 同期の取り込みの受け手（sync/engine.ts の applied）。クイックセッションのプロジェクトかその場所の行が到着したら、まとめ直す（ensureScratchProject）。
  * 前の版の PC が作った会話が、次の起動まで別のクイックセッションのプロジェクトに割れたままにならないようにする。
- * 1 回の取り込みで届いた行は同期のうちに続けて渡されるので、マイクロタスクで 1 回にまとめる。ほかの表の行では何もしない。
+ * 1 回の取り込みで到着した行は同期のうちに続けて渡されるので、マイクロタスクで 1 回にまとめる。ほかの表の行では何もしない。
  * まとめに失敗しても投げずに onError へ渡す（マイクロタスクで投げるとプロセスごと落ちる）。
  */
 export function followRemoteScratch(db: Db, deviceId: string, home: string, o: { onError: (e: unknown) => void; ensure?: typeof ensureScratchProject }): (c: { tableName: string; rowId: string }) => void {
@@ -136,7 +136,7 @@ export function newScratchDir(home: string, now: Date = new Date()): string {
 }
 
 /**
- * cwd がクイックセッションの置き場（quick-sessions と前の scratch）の下（置き場そのものは含まない）にあるか。
+ * cwd がクイックセッションのディレクトリ（quick-sessions と前の scratch）の下（ディレクトリそのものは含まない）にあるか。
  * 判定は 2 つの完全なパスで行う。利用者が自分で作った scratch という名前のフォルダ（~/workspace/scratch など）は当たらない。
  * 綴りの違いで判定が変わらないよう、どちらも path.resolve で正規化してから比べる。
  * 末尾の区切り、重なった区切り、`.` と `..` はここで消える。

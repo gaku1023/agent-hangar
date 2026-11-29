@@ -23,32 +23,32 @@ describe('3 方向の判定と対象（SPEC 12 章）', () => {
     expect(j2.forget).toEqual([]);
   });
 
-  it('claude だけと書いた束も、新しい対象を扱わない相手として数える', () => {
+  it('claude だけと書いた束も、新しい対象を扱わない他の PC として数える', () => {
     const j = judge({ local: m({ 'fake:a': 'x' }), base: m({ 'fake:a': 'x' }), remotes: [snap('B', 10, {}, ['claude'])] });
     expect(j.actions).toEqual([]);
   });
 
-  it('対象を扱う相手が持っていなければ、今までどおり delete と forget になる', () => {
+  it('対象を扱う他の PC が持っていなければ、今までどおり delete と forget になる', () => {
     const b = snap('B', 10, {}, ['claude', 'fake']);
     expect(judge({ local: m({ 'fake:a': 'x' }), base: m({ 'fake:a': 'x' }), remotes: [b] }).actions)
       .toEqual([{ id: 'fake:a', op: 'delete', fromDeviceId: 'B', remoteSha256: null, localSha256: 'x' }]);
     expect(judge({ local: m({}), base: m({ 'fake:a': 'x' }), remotes: [b] }).forget).toEqual(['fake:a']);
   });
 
-  it('対象を扱う相手が holder を持つときは今までどおり判定する。古い版の相手は数えない', () => {
+  it('対象を扱う他の PC が holder を持つときは今までどおり判定する。古い版の他の PC は数えない', () => {
     const old = snap('B', 30, {});
     const neu = snap('C', 10, { 'fake:a': 'y' }, ['claude', 'fake']);
     const j = judge({ local: m({ 'fake:a': 'x' }), base: m({ 'fake:a': 'x' }), remotes: [old, neu] });
     expect(j.actions).toEqual([{ id: 'fake:a', op: 'overwrite', fromDeviceId: 'C', remoteSha256: 'y', localSha256: 'x' }]);
   });
 
-  it('手元でその対象が切なら、その対象の項目は create されない', () => {
+  it('ローカルでその対象が切なら、その対象の項目は create されない', () => {
     const b = snap('B', 10, { 'fake:a': 'y', 'file:a': 'z' }, ['claude', 'fake']);
     const j = judge({ local: m({}), base: m({}), remotes: [b], localTargets: new Set(['claude']) });
     expect(j.actions.map((a) => [a.id, a.op])).toEqual([['file:a', 'create']]);
   });
 
-  it('手元でその対象が切なら、基準の行も消さず、delete や conflict もしない', () => {
+  it('ローカルでその対象が切なら、基準の行も消さず、delete や conflict もしない', () => {
     const b = snap('B', 10, {}, ['claude', 'fake']);
     const j = judge({ local: m({ 'fake:a': 'x' }), base: m({ 'fake:a': 'x' }), remotes: [b], localTargets: new Set(['claude']) });
     expect(j.actions).toEqual([]);

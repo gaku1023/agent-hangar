@@ -2,7 +2,7 @@ import type { CompatContract } from '@agent-hangar/shared';
 
 /**
  * ずれの 1 回分。value は「どこが、どう違ったか」（type=foo、status=(missing) など）。
- * version は値を読んだ元に載っていた claude の版で、無ければ null（記録の側で手元の版を入れる）。
+ * version は値を読んだ元に載っていた claude の版で、無ければ null（記録の側でローカルの版を入れる）。
  */
 export type Drift = { contract: CompatContract; value: string; version: string | null };
 /**

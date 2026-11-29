@@ -19,7 +19,7 @@ const batch = (records: IndexRecord[], o: { reset?: boolean; agentId?: string | 
   ({ agent: 'claude-code', providerSessionId: SID, agentId: o.agentId ?? null, reset: o.reset ?? false, records });
 
 describe('記録から出す文脈の量', () => {
-  it('手元の主線は、最後の記録の値とモデルを session_stats に書き、live_stats には触れない', () => {
+  it('ローカルの主線は、最後の記録の値とモデルを session_stats に書き、live_stats には触れない', () => {
     writeBatch(db, batch([rec(0, 100), rec(1, 250, 'claude-test-2'), rec(2, undefined)], { reset: true }), { deviceId: DEV });
     expect(stats()).toEqual({ context_tokens: 250, context_model: 'claude-test-2' });
     expect(db.prepare('select count(*) n from session_live_stats').get()).toEqual({ n: 0 });
@@ -43,7 +43,7 @@ describe('記録から出す文脈の量', () => {
     writeBatch(db, batch([rec(0, 7)], { reset: true, agentId: 'sub1' }), { deviceId: DEV });
     expect(stats()).toMatchObject({ context_tokens: 500 });
   });
-  it('他端末の写しにも書く（会話の行が届いていれば）', () => {
+  it('他端末のコピーにも書く（会話の行が到着していれば）', () => {
     writeBatch(db, batch([rec(0, 1)], { reset: true }), { deviceId: DEV });
     writeBatch(db, batch([rec(0, 123)], { reset: true }), { deviceId: DEV, remote: true, origin: 'x@peer' });
     expect(stats()).toMatchObject({ context_tokens: 123 });

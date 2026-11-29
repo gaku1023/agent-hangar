@@ -76,7 +76,7 @@ describe('bootPeerChat', () => {
     expect(events.at(-1)).toMatchObject({ type: 'peerChat.queue', sessionId: session, queued: [{ text: 'x', from: { deviceId: PEER, deviceName: 'Mac' } }] });
   });
 
-  it('会話をゴミ箱へ入れたら、預かりを捨てる', async () => {
+  it('会話をゴミ箱へ入れたら、保留分を捨てる', async () => {
     const r = (await ask({ t: 'send', text: 'x', images: [] })) as { ok: true; queueId: string };
     expect(r.queueId).toBeTruthy();
     db.prepare('update sessions set deleted_at = 1 where id = ?').run(session);
@@ -86,9 +86,9 @@ describe('bootPeerChat', () => {
   });
 });
 
-describe('フォルダの信頼の札（手元の画面の札の道）', () => {
+describe('フォルダの信頼の確認（この PC の画面の確認の道）', () => {
   const TRUST = ' Accessing workspace:\n\n /w\n\n Quick safety check: Is this a project you created or one you trust?\n\n ❯ 1. Yes, I trust this folder\n   2. No, exit\n\n Enter to confirm · Esc to cancel\n';
-  it('信頼の確認の行（waiting、FolderTrust）の会話で session.ask を流し、札に答えると画面にキーを打つ', async () => {
+  it('信頼の確認の行（waiting、FolderTrust）の会話で session.ask を流し、質問に答えると画面にキーを打つ', async () => {
     screen = { text: TRUST, keys: [] };
     live = [{ sessionId: 'u1', status: 'waiting', name: null, nameSource: null, cwd: '/w', pid: 0, waitingFor: 'permission', permission: { tool: 'FolderTrust', input: '/w', description: null } }];
     parts.asks.checkAll();
@@ -143,7 +143,7 @@ describe('switchAccountOf（ほかの PC からの switch-account）', () => {
 describe('agentAskOf と interruptApiOf', () => {
   const psid = (id: string): string | null => (id === 's1' ? 'thr-1' : null);
 
-  it('札の口は hangar の会話の ID を provider の会話の ID に引き換える。引き換えられない会話は札が無く、答えは unreachable', async () => {
+  it('確認の口は hangar の会話の ID を provider の会話の ID に引き換える。引き換えられない会話は確認が無く、答えは unreachable', async () => {
     const seen: string[] = [];
     const codexLive = { askHandle: (id: string) => { seen.push(id); return { pending: [], rpc: {} as never }; } };
     const a = agentAskOf({ codexLive }, psid)!;

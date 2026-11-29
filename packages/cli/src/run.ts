@@ -10,8 +10,8 @@ import { assertPortFree, serverArgs } from './start.ts';
 /**
  * hangar run。会話を作るか既存の会話に送り、ターンの終わりか入力待ちまで待って、結果を返す。
  * スクリプトから使う入口で、端末の無い場所でも動く。対話の問いは作らない。
- * 動いているサーバの MCP の道具（create_session、send_to_session、wait_for_session）をそのまま呼ぶ。画面と同じ道を通すので、動き方を別に持たない。
- * サーバが止まっていれば、アプリを開かずに画面なしで起こし、終わりに止める。
+ * 動いているサーバの MCP のツール（create_session、send_to_session、wait_for_session）をそのまま呼ぶ。画面と同じ道を通すので、動き方を別に持たない。
+ * サーバが止まっていれば、アプリを開かずに画面なしで起動し、終わりに止める。
  */
 
 /** 終了の符号。2 は hangar project などと同じく「サーバが使えない」に当てる。 */
@@ -23,16 +23,16 @@ export function exitCodeOf(state: SessionWaitState): number {
 
 /** 1 回の待ちの長さ（秒）。fetch は本文が 5 分流れないと切るので、それより短く区切って呼び直す。 */
 const WAIT_CHUNK_SECONDS = 240;
-/** サーバが消えたときに起こし直す回数。ほかの hangar run が止めた分を拾うためで、落ち続けるときは諦める。 */
+/** サーバが消えたときに起動し直す回数。ほかの hangar run が止めた分を検出するためで、落ち続けるときは諦める。 */
 const MAX_SERVER_RETRIES = 5;
-/** ふつうの道具の呼び出しの上限。create_session は準備を待たずに 15 秒で返す。 */
+/** ふつうのツールの呼び出しの上限。create_session は準備を待たずに 15 秒で返す。 */
 const CALL_TIMEOUT_MS = 60_000;
 /** 画面なしのサーバの起動を待つ上限。初回の索引は履歴の量に比例する（8 GB で約 2 分）ので、長めにとる。 */
 const READY_TIMEOUT_MS = 600_000;
 /** 止める合図の後に待つ上限。サーバは STOP_WATCHDOG_MS で必ず降りるが、それでも居座れば落とす。 */
 const STOP_TIMEOUT_MS = 20_000;
 
-/** サーバの面。試験が差し替える。ensure は使える状態にして、自分で起こしたかを返す。 */
+/** サーバの面。試験が差し替える。ensure は使える状態にして、自分で起動したかを返す。 */
 export type RunServer = { ensure(): Promise<{ owned: boolean }>; stop(): Promise<void> };
 
 export type RunCommandOptions = {
@@ -68,7 +68,7 @@ class RunFailure extends Error {
   }
 }
 
-/** MCP の道具を 1 回呼ぶ。つながらなければ ServerGone、断りは RunFailure にする。 */
+/** MCP のツールを 1 回呼ぶ。つながらなければ ServerGone、断りは RunFailure にする。 */
 async function callTool<T>(o: RunCommandOptions, name: string, args: Record<string, unknown>, timeoutMs = CALL_TIMEOUT_MS): Promise<T> {
   const fetchFn = o.fetch ?? fetch;
   let text: string;
@@ -88,7 +88,7 @@ async function callTool<T>(o: RunCommandOptions, name: string, args: Record<stri
   }
   if (status === 401 || status === 403) throw new RunFailure('unauthorized', 'トークンが一致しません。サーバーと同じ HANGAR_HOME で実行しているか確認してください');
   if (status < 200 || status >= 300) throw new RunFailure('http_error', `HTTP ${status}`);
-  // 長く待つ道具は SSE で、ほかは JSON で返る。
+  // 長く待つツールは SSE で、ほかは JSON で返る。
   const json = text.trimStart().startsWith('{') ? text : text.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).find((l) => l.includes('"result"') || l.includes('"error"'));
   let m: { result?: { content?: { text?: string }[]; isError?: boolean }; error?: { message?: string } };
   try {
@@ -136,7 +136,7 @@ export async function runCommand(o: RunCommandOptions): Promise<number> {
   };
   let retries = 0;
   const ensure = async (): Promise<void> => { owned = (await o.server.ensure()).owned || owned; };
-  /** サーバが消えたら起こし直して呼び直す。行き違いで 2 重に送らないよう、読むだけの道具と待ちにだけ使う。 */
+  /** サーバが消えたら起動し直して呼び直す。行き違いで 2 重に送らないよう、読むだけのツールと待ちにだけ使う。 */
   const withServer = async <T>(call: () => Promise<T>): Promise<T> => {
     for (;;) {
       try {
@@ -200,10 +200,10 @@ export async function runCommand(o: RunCommandOptions): Promise<number> {
 export class ServerStartError extends Error {}
 
 /**
- * 本物のサーバの面。止まっていれば子プロセスで画面なしのサーバを起こす。
- * 子の出力は置き場のログへ流す。標準出力は結果のために空けておく（--json を汚さない）。
+ * 本物のサーバの面。止まっていれば子プロセスで画面なしのサーバを起動する。
+ * 子の出力はディレクトリのログへ流す。標準出力は結果のために空けておく（--json を汚さない）。
  * HANGAR_PARENT_PID を渡すので、CLI が強制終了されても子は自分から降りる。
- * 起こしたサーバを残さないのは、残すと次に開くアプリがポートを取れないためである。止めても tmux の会話は動き続け、次のサーバがつなぎ直す。
+ * 起動したサーバを残さないのは、残すと次に開くアプリがポートを取れないためである。止めても tmux の会話は動き続け、次のサーバがつなぎ直す。
  */
 export function headlessServer(o: { port: number; home: string; args?: string[] }): RunServer {
   let child: ChildProcess | null = null;
@@ -234,7 +234,7 @@ export function headlessServer(o: { port: number; home: string; args?: string[] 
       const out = fs.openSync(logPath, 'a');
       const win = process.platform === 'win32';
       const c = spawn(process.execPath, o.args ?? serverArgs(), {
-        // Windows には SIGTERM が無いので、殻と同じく標準入力の管を閉じて止める。
+        // Windows には SIGTERM が無いので、Rust 側と同じく標準入力の管を閉じて止める。
         stdio: [win ? 'pipe' : 'ignore', out, out],
         env: { ...process.env, HANGAR_PORT: String(o.port), HANGAR_PARENT_PID: String(process.pid), ...(win ? { HANGAR_STOP_ON_STDIN_END: '1' } : {}) },
       });
@@ -244,7 +244,7 @@ export function headlessServer(o: { port: number; home: string; args?: string[] 
       c.on('error', () => { gone = true; });
       child = c;
       if (await waitReady(() => !gone)) {
-        // 同時に起こした別の hangar run に負けたときは、勝った方のサーバを借りる。
+        // 同時に起動した別の hangar run に負けたときは、勝った方のサーバを借りる。
         if (gone) { child = null; return { owned: false }; }
         return { owned: true };
       }

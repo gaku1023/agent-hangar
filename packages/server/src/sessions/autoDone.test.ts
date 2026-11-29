@@ -92,7 +92,7 @@ describe('autoDoneCandidates：要約が完了', () => {
     summary(db, 'blk', 'blocked');
     expect(cands(db).sort((a, b) => a.id.localeCompare(b.id))).toEqual([{ id: 'ab', reason: 'summary' }, { id: 'in', reason: 'summary' }, { id: 'post', reason: 'summary' }]);
   });
-  it('外で起こした長いものも、要約が完了なら対象', () => {
+  it('外で起動した長いものも、要約が完了なら対象', () => {
     const db = seed();
     session(db, 'ext', { turns: 12 });
     summary(db, 'ext', 'done', 'post_hoc');
@@ -177,7 +177,7 @@ describe('markAutoDone', () => {
 });
 
 describe('summaryCandidates', () => {
-  it('外で起こした 4 ターン以上で、要約が土台のまま、since より後に止まったものを返す', () => {
+  it('外で起動した 4 ターン以上で、要約が土台のまま、since より後に止まったものを返す', () => {
     const db = seed();
     session(db, 'ext', { turns: 8 });
     summary(db, 'ext', 'done', 'baseline');

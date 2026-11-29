@@ -38,8 +38,8 @@ describe('版とハッシュの行', () => {
   });
 });
 
-describe('写し（syncSetupGuide）', () => {
-  it('2 つの md を置き場へ写し、どれも先頭に版の行を持つ', () => {
+describe('コピー（syncSetupGuide）', () => {
+  it('2 つの md をディレクトリへコピー、どれも先頭に版の行を持つ', () => {
     const r = syncSetupGuide(home, { version: '0.7.0', sourceDir: src });
     expect(r.map((x) => path.basename(x.file))).toEqual([...SETUP_GUIDE_FILES]);
     for (const name of SETUP_GUIDE_FILES) {
@@ -71,13 +71,13 @@ describe('写し（syncSetupGuide）', () => {
     expect(fs.readFileSync(file, 'utf8').split('\n')[0]).toBe(guideHeader('0.7.1', r[0]!.sha));
   });
 
-  it('置き場が無ければ作る', () => {
+  it('ディレクトリが無ければ作る', () => {
     const nested = path.join(home, 'a', 'b');
     syncSetupGuide(nested, { version: '0.7.0', sourceDir: src });
     expect(fs.existsSync(path.join(nested, 'setup-guide.md'))).toBe(true);
   });
 
-  it('同梱の md が無ければ投げ、置き場には何も書かない', () => {
+  it('同梱の md が無ければ投げ、ディレクトリには何も書かない', () => {
     fs.rmSync(path.join(src, 'setup-guide-habits.md'));
     expect(() => syncSetupGuide(home, { version: '0.7.0', sourceDir: src })).toThrow();
     expect(fs.readdirSync(home)).toEqual([]);

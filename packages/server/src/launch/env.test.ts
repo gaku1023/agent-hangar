@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLAUDE_CHILD_ENV } from '../provider/claude-code/compat/childEnv.ts';
 import { RUN_DROPPED_ENV, SERVER_DROPPED_ENV, takeServerEnv } from './env.ts';
 
-/** Claude Code のセッションの Bash から起こされたときの環境を模す。値は形だけで、意味を持たない。 */
+/** Claude Code のセッションの Bash から起動されたときの環境を模す。値は形だけで、意味を持たない。 */
 const dirty = (): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(CLAUDE_CHILD_ENV.map((n) => [n, 'x'])),
   HANGAR_PORT: '4199', HANGAR_PARENT_PID: '4242', HANGAR_UI_DIST: '/app/ui', HANGAR_STOP_ON_STDIN_END: '1', HANGAR_LAUNCHER: 'C:\\Hangar\\Hangar.exe',
@@ -42,8 +42,8 @@ describe('RUN_DROPPED_ENV', () => {
     for (const n of [...CLAUDE_CHILD_ENV, 'HANGAR_PORT', 'HANGAR_PARENT_PID', 'HANGAR_UI_DIST', 'HANGAR_CLOUD_DIR', 'HANGAR_LAUNCHED']) expect(RUN_DROPPED_ENV, n).toContain(n);
     expect(new Set(RUN_DROPPED_ENV).size).toBe(RUN_DROPPED_ENV.length);
   });
-  // HANGAR_HOME は statusline の台本と hangar の CLI が claude の中で読む。
-  // HANGAR_RUN_ID は run ごとに立て直し、HANGAR_UNSET_ENV は Windows の包みが、HANGAR_SECRET_ENV と HANGAR_ARGV_FILE はどちらの包みも、自分で読んで消す。外すと包みに届かない。
+  // HANGAR_HOME は statusline のスクリプトと hangar の CLI が claude の中で読む。
+  // HANGAR_RUN_ID は run ごとに立て直し、HANGAR_UNSET_ENV は Windows の包みが、HANGAR_SECRET_ENV と HANGAR_ARGV_FILE はどちらの包みも、自分で読んで消す。外すと包みに到達しない。
   // CLAUDE_CONFIG_DIR はアカウントで決まるので、呼び手が足すかを決める。
   it('claude の中で読むもの、run ごとに立てるもの、利用者の設定は入れない', () => {
     for (const n of ['HANGAR_HOME', 'HANGAR_RUN_ID', 'HANGAR_UNSET_ENV', 'HANGAR_SECRET_ENV', 'HANGAR_ARGV_FILE', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_BEDROCK', 'ANTHROPIC_BASE_URL']) {

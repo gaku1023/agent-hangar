@@ -40,14 +40,14 @@ const isStrOrObj = (v: unknown): boolean => isStr(v) || isObject(v);
 
 /** 運ぶ入れ物の下のディレクトリ。v1 形（単数）と v2 形（複数）は名前を変えずに運ぶ。 */
 export const OC_DIRS = ['agents', 'agent', 'commands', 'command', 'skills', 'skill', 'plugins', 'plugin', 'themes'] as const;
-/** 実行される指示や台本の置き場。他の PC から届いたときに承認が要る。 */
+/** 実行される指示やスクリプトの保存先。他の PC から到着したときに承認が要る。 */
 const EXEC_DIRS = new Set(['agents', 'agent', 'commands', 'command', 'skills', 'skill', 'plugins', 'plugin']);
 /** 設定の鍵として別に運ぶ、または PC の状態なので、ファイルとしては運ばない名前。 */
 const DENY_ROOT = new Set(['opencode.json', 'opencode.jsonc', 'cli.json', 'tui.json', 'service.json', 'package.json', 'package-lock.json', 'bun.lock', 'bun.lockb', '.gitignore']);
 const EXCLUDE_SEGMENTS = new Set(['node_modules', '.git', '__pycache__', '.venv', '.DS_Store']);
 const OURS_RE = /\.conflict-[^/]*$|\.hangar-tmp-[^/]*$|\.part$/;
 
-/** 運んでよいファイルの相対パスか。`{file:}` が指すファイルも運ぶので、置き場の外と設定そのもの以外は通す。 */
+/** 運んでよいファイルの相対パスか。`{file:}` が指すファイルも運ぶので、保存先の外と設定そのもの以外は通す。 */
 export function isCarriedRel(rel: string): boolean {
   if (!isSafeRelPath(rel)) return false;
   const segs = rel.split('/');
@@ -171,7 +171,7 @@ export function sortOpencodeJson(root: Record<string, unknown>): OcJsonSort {
   return out;
 }
 
-/** 受け手が id から決まる鍵の道に、届いた値を書いてよいか（型の検査）。 */
+/** 受け手が id から決まる鍵の道に、受信した値を書いてよいか（型の検査）。 */
 export function jsonValueFits(segs: readonly string[], v: unknown): boolean {
   const k = segs[0]!;
   if (segs.length === 1) {

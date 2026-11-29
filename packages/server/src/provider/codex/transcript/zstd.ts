@@ -12,7 +12,7 @@ export class ZstdTooLargeError extends Error {
 
 class HeadFound extends Error {}
 
-/** zstd の先頭から、最初の 1 行（改行まで）だけを展開する。全体を展開しない。改行まで届かなければ null。壊れていれば投げる。 */
+/** zstd の先頭から、最初の 1 行（改行まで）だけを展開する。全体を展開しない。改行まで到達しなければ null。壊れていれば投げる。 */
 export function decompressZstdHeadLine(input: Uint8Array, maxBytes = 4 * 1024 * 1024): string | null {
   const chunks: Buffer[] = [];
   let total = 0;

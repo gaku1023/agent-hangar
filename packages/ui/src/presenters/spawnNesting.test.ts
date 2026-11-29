@@ -40,7 +40,7 @@ describe('別の PC の子（案 3A）', () => {
     expect(live.rows.find((r) => r.id === 'c')!.peer).toEqual({ name: 'Mac', ended: false });
     expect(live.rows.find((r) => r.id === 'p')!.peer).toBeUndefined();
   });
-  it('結び付きが終わった（closed）子は ended。同じ PC の子と、相手の PC から見た子（親が別の PC）は札を持たない', () => {
+  it('結び付きが終わった（closed）子は ended。同じ PC の子と、他の PC から見た子（親が別の PC）はラベルを持たない', () => {
     const store = storeOf([
       session('p', { live: 'busy', startedAt: 1 }), session('c', { live: 'busy', spawnedBy: 'p', startedAt: 2, ...peerSpawn({ closed: true }) }),
       session('l', { live: 'busy', spawnedBy: 'p', startedAt: 3 }), session('r', { live: 'busy', startedAt: 4, spawnedBy: 'far', ...peerSpawn({ parent: 'Win', child: null }) }),
@@ -75,7 +75,7 @@ describe('サイドバーの実行中の入れ子', () => {
     const live = presentShell(initialState(), store, NOW).live;
     expect(live.rows.map((r) => [r.id, r.depth ?? 0])).toEqual([['o', 0]]);
   });
-  it('畳んだ向きは起動元ごとに sidebarFolded から読む', () => {
+  it('折りたたんだ向きは起動元ごとに sidebarFolded から読む', () => {
     const store = storeOf([session('p', { live: 'busy' }), session('c', { live: 'busy', spawnedBy: 'p' })]);
     const live = presentShell({ ...initialState(), sidebarFolded: [spawnFoldKey('p')] }, store, NOW).live;
     expect(live.rows.find((r) => r.id === 'p')!.nest).toMatchObject({ open: false });
@@ -103,7 +103,7 @@ describe('一覧の入れ子', () => {
     expect(rows[0]!.nest!.toggle).toMatchObject({ open: true });
     expect(rows[2]!.nest?.toggle ?? null).toBeNull();
   });
-  it('畳んだ起動元の子は行から外し、丸だけを持たせる', () => {
+  it('折りたたんだ起動元の子は行から外し、丸だけを持たせる', () => {
     const store = storeOf([session('p'), session('c', { spawnedBy: 'p', live: 'busy' })]);
     const rows = rowsOf(store, undefined, [spawnFoldKey('p')]);
     expect(rows.map((r) => r.id)).toEqual(['p']);
@@ -125,7 +125,7 @@ describe('別の PC の子のサイドバーと一覧（実物の確かめの直
   const done = { state: { status: 'done', setBy: 'user', setAt: NOW, note: null, returnOn: null, candidate: null } as SessionDto['state'] };
   const remote = (id: string, over: Partial<SessionDto> = {}) => session(id, { live: null, remoteOnly: true, spawnedBy: 'p', startedAt: 2, ...peerSpawn(), ...over });
   const rowsOf = (store: Store) => presentShell(initialState(), store, NOW).live.groups.flatMap((g) => g.rows);
-  it('この PC で動く親の下に、別の PC の子を札つきで入れ子にする（run も live も無くてよい）', () => {
+  it('この PC で動く親の下に、別の PC の子をラベルつきで入れ子にする（run も live も無くてよい）', () => {
     const rows = rowsOf(storeOf([session('p', { live: 'busy', startedAt: 1 }), remote('c')]));
     expect(rows.map((r) => [r.id, r.depth ?? 0])).toEqual([['p', 0], ['c', 1]]);
     expect(rows[1]!.peer).toEqual({ name: 'Mac', ended: false });

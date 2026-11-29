@@ -20,8 +20,8 @@ function view(over: Partial<ViewDeps> & { s?: HostSession | null } = {}): ChatVi
   });
 }
 
-describe('ChatView の現在の札の材料', () => {
-  it('digest の口が無ければ札を付けない（古い構成）。status は busy のまま', () => {
+describe('ChatView の現在のカードの材料', () => {
+  it('digest の口が無ければカードを付けない（古い構成）。status は busy のまま', () => {
     const r = view().build('s1', 'pc-b', null);
     expect(r.state.card).toBeUndefined();
     expect(r.state.status).toBe('busy');
@@ -48,7 +48,7 @@ describe('ChatView の現在の札の材料', () => {
     expect(c.droppedCalls).toBe(15);
   });
 
-  it('裏だけ（登録の aside）のとき、status は busy のまま、札の aside に裏の中身を載せる', () => {
+  it('裏だけ（登録の aside）のとき、status は busy のまま、カードの aside に裏の中身を載せる', () => {
     const v = view({ s: session({ aside: true, liveAside: { shell: true, agents: 2 } }), digest: () => digest() });
     const st = v.build('s1', 'pc-b', null).state;
     expect(st.status).toBe('busy');
@@ -58,11 +58,11 @@ describe('ChatView の現在の札の材料', () => {
     expect(idle.card!.aside).toBeNull();
   });
 
-  it('止まっている会話には札を付けない', () => {
+  it('止まっている会話にはカードを付けない', () => {
     expect(view({ s: session({ live: null }), digest: () => digest() }).build('s1', 'pc-b', null).state.card).toBeUndefined();
   });
 
-  it('サブエージェントの行は終わった本も残り、大きな文は刈られる。札は自前の上限に収まり、収めきれなければ付けない', () => {
+  it('サブエージェントの行は終わった本も残り、大きな文は刈られる。カードは自前の上限に収まり、収めきれなければ付けない', () => {
     const agent = (n: number, state: 'running' | 'done') => ({ agentId: `a${n}`, title: 't'.repeat(500), state, startedAt: 1, lastAt: 2, last: { text: 'l'.repeat(5000), mono: false, kind: 'read' as const, isError: false }, report: state === 'done' ? 'r'.repeat(20000) : null, endNote: null, linked: true });
     const many = Array.from({ length: 14 }, (_, i) => agent(i, i % 2 ? 'done' : 'running'));
     const c = view({ digest: () => digest({ agents: many }) }).build('s1', 'pc-b', null).state.card!;
@@ -72,7 +72,7 @@ describe('ChatView の現在の札の材料', () => {
     expect(huge.build('s1', 'pc-b', null).state.card).toBeUndefined();
   });
 
-  it('札の材料が大きくても、状態全体は STATE_JSON_MAX に収まり、答えの形検査も通る', () => {
+  it('カードの材料が大きくても、状態全体は STATE_JSON_MAX に収まり、答えの形検査も通る', () => {
     const agent = (n: number) => ({ agentId: `a${n}`, title: 't', state: 'done' as const, startedAt: 1, lastAt: 2, last: null, report: 'r'.repeat(20000), endNote: null, linked: true });
     const v = view({ digest: () => digest({ agents: Array.from({ length: 30 }, (_, i) => agent(i)) }) });
     const st = v.build('s1', 'pc-b', null).state;
@@ -80,7 +80,7 @@ describe('ChatView の現在の札の材料', () => {
     expect(parsePeerChatReply({ ok: true, state: st })).toMatchObject({ ok: true, state: { card: { artifacts: 0 } } });
   });
 
-  it('札の材料が変わると sig が変わり、長いポーリングがすぐ返る（本文が変わらなくても）', async () => {
+  it('カードの材料が変わると sig が変わり、長いポーリングがすぐ返る（本文が変わらなくても）', async () => {
     let n = 0;
     const v = view({ digest: () => digest({ agents: n === 0 ? [] : [{ agentId: 'a', title: 't', state: 'running', startedAt: 1, lastAt: null, last: null, report: null, endNote: null, linked: true }] }) });
     const first = await v.tail('s1', 'pc-b', null, 0);

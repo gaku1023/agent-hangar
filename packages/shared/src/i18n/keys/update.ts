@@ -1,6 +1,6 @@
 import type { MessageSpec } from '../messageSpec.ts';
 
-/** アプリの自動更新（右下の札と、設定の「更新」の節）。 */
+/** アプリの自動更新（右下の通知カードと、設定の「更新」の節）。 */
 export const updateKeys = {
   'update.card.headAvailable': [],
   'update.card.headDownloading': [],

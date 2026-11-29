@@ -8,7 +8,7 @@ import { presentSessionList } from './sessions.ts';
 import { presentShell } from './shell.ts';
 import { sessionDto } from '../test/sessionDto.ts';
 
-// ほかの PC で動いている会話（lock を持つもの）を、この PC の実行中と同じに数え、PC の札つきで出す。
+// ほかの PC で動いている会話（lock を持つもの）を、この PC の実行中と同じに数え、PC のラベルつきで出す。
 
 const NOW = Date.parse('2026-10-07T12:00:00Z');
 const session = (id: string, over: Partial<SessionDto> = {}): SessionDto => (sessionDto({ id, providerSessionId: 'u' + id, projectId: 'alpha', name: 'name-' + id, cwd: '/w', firstPrompt: 'first', startedAt: NOW - 7_200_000, lastActivityAt: NOW - 180_000, hasTranscript: true, stats: { turns: 2, model: null, effort: null, filesChanged: 0, prUrl: null, inputTokens: 0, outputTokens: 0, contextPercent: null, costUsd: null }, ...over }));
@@ -31,7 +31,7 @@ describe('aliveAnywhere', () => {
 });
 
 describe('サイドバーの実行中に、ほかの PC の会話が混ざる', () => {
-  it('同じプロジェクトの群に、始めた順で混ざり、PC の札と灰の点（idle）を持つ', () => {
+  it('同じプロジェクトの群に、始めた順で混ざり、PC のラベルと灰の点（idle）を持つ', () => {
     const store = storeOf([session('a', { live: 'busy', startedAt: 1 }), session('b', { lock: lock(), startedAt: 2 }), session('c', { live: 'busy', startedAt: 3 })]);
     const live = presentShell(initialState(), store, NOW).live;
     expect(live.groups).toHaveLength(1);
@@ -54,7 +54,7 @@ describe('サイドバーの実行中に、ほかの PC の会話が混ざる', 
   it('ロックが消えれば行も消える', () => {
     expect(rowsOf(storeOf([session('b', { lock: null })]))).toEqual([]);
   });
-  it('この PC の run が生きていれば、札は付けない', () => {
+  it('この PC の run が生きていれば、ラベルは付けない', () => {
     const store = storeOf([session('b', { lock: lock(), live: 'busy' })]);
     store.runs = { r1: { id: 'r1', sessionId: 'b', endedAt: null } as never };
     const b = rowsOf(store)[0]!;
@@ -133,7 +133,7 @@ describe('ほかの PC の本当の状態（lock.live）', () => {
     expect(rowsOf(storeOf([session('b', { lock: lock({ live: 'busy', liveAt: NOW - 1000, aside: shell, stale: true }) })]))[0]!.aside).toBe(false);
   });
 
-  it('ホームの実行中の札も、ほかの PC の裏だけの会話を aside にして、裏の語を添える', () => {
+  it('ホームの実行中のラベルも、ほかの PC の裏だけの会話を aside にして、裏の語を添える', () => {
     const store = storeOf([session('b', { lock: lock({ live: 'busy', liveAt: NOW - 1000, aside: { shell: true, agents: 0 } }) })]);
     const card = presentHome(initialState(), store, NOW).running.find((c) => c.id === 'b')!;
     expect(card).toMatchObject({ live: 'busy', aside: true });

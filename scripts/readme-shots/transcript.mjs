@@ -1,5 +1,5 @@
-// Claude Code の transcript（.jsonl）を書く小さな道具。
-// 偽の claude（fake-claude.mjs）と、過去の会話の見本づくり（seed.ts）が使う。
+// Claude Code の transcript（.jsonl）を書く小さなツール。
+// 偽の claude（fake-claude.mjs）と、過去の会話のサンプル作成（seed.ts）が使う。
 // 形は packages/server/test/fixtures/claude/2.1.310/transcript.jsonl に合わせてある。
 import crypto from 'node:crypto';
 import fs from 'node:fs';

@@ -24,8 +24,8 @@ import { pathRefId } from '../db/pathRef.ts';
 /**
  * セッションの削除（docs/design.md の「セッションの削除」）。
  * 消した PC は本文をゴミ箱へ移してから印（session_states.trashed_at）を書き、sessions の行を論理削除する。
- * 印を受け取った PC は、本文の持ち主ならゴミ箱へ移し（実行中は止まるまで待つ）、hangar が降ろした写しは消す。
- * 古い sessions の upsert が届いても、索引し直しても、生き返らない。ゴミ箱から戻せば復元する。
+ * 印を受け取った PC は、本文の所有者ならゴミ箱へ移し（実行中は止まるまで待つ）、hangar がダウンロードしたコピーは消す。
+ * 古い sessions の upsert が到着しても、索引し直しても、生き返らない。ゴミ箱から戻せば復元する。
  */
 
 const DEV = 'dev-1';
@@ -139,7 +139,7 @@ describe('消した PC', () => {
     expect(db.prepare("select deleted_at from session_summaries where session_id = 's1'").get()).toEqual({ deleted_at: null });
     expect(db.prepare("select deleted_at from session_notes where session_id = 's1'").get()).toEqual({ deleted_at: null });
   });
-  it('hangar が降ろした写しは、ゴミ箱を通さずに消す', async () => {
+  it('hangar がダウンロードしたコピーは、ゴミ箱を通さずに消す', async () => {
     fs.mkdirSync(path.dirname(remoteMain()), { recursive: true });
     fs.writeFileSync(remoteMain(), LINES);
     indexMain(remoteMain(), OTHER);
@@ -203,7 +203,7 @@ describe('消した PC', () => {
 });
 
 describe('生き返らない', () => {
-  it('消した後に、古い sessions の upsert（持ち主が受け取る前に書いた新しい時刻）が届いても、論理削除のまま', async () => {
+  it('消した後に、古い sessions の upsert（所有者が受け取る前に書いた新しい時刻）が到着しても、論理削除のまま', async () => {
     await service().deleteSession('s1');
     const t = Date.now() + 60_000;
     const stale: ChangeOut = {
@@ -213,7 +213,7 @@ describe('生き返らない', () => {
     expect(applyRemoteBatch(db, [stale], { ownDeviceId: DEV, skipOwn: true })).toHaveLength(1);
     expect(sessionRow().deleted_at).toEqual(expect.any(Number));
   });
-  it('同じ束で sessions の upsert と印が届いても、論理削除になる', () => {
+  it('同じ束で sessions の upsert と印が到着しても、論理削除になる', () => {
     const t = Date.now() + 60_000;
     const batch: ChangeOut[] = [
       { seq: 2, tableName: 'session_states', op: 'upsert', deviceId: OTHER, rowId: 's1', updatedAt: t, payload: { session_id: 's1', status: null, trashed_at: t, updated_at: t, deleted_at: null, origin_device: OTHER } },
@@ -246,7 +246,7 @@ describe('生き返らない', () => {
   });
 });
 
-/** 別の PC（OTHER）が消した印が届いた形にする。 */
+/** 別の PC（OTHER）が消した印が到着した形にする。 */
 function receiveMark(at = Date.now() + 60_000): number {
   applyRemoteBatch(db, [
     { seq: 10, tableName: 'session_states', op: 'upsert', deviceId: OTHER, rowId: 's1', updatedAt: at, payload: { session_id: 's1', status: null, trashed_at: at, updated_at: at, deleted_at: null, origin_device: OTHER } },
@@ -256,7 +256,7 @@ function receiveMark(at = Date.now() + 60_000): number {
 }
 
 describe('印を受け取った PC', () => {
-  it('本文の持ち主なら、本文をゴミ箱へ移し、論理削除を自分でも書き直す', async () => {
+  it('本文の所有者なら、本文をゴミ箱へ移し、論理削除を自分でも書き直す', async () => {
     writeTranscript();
     indexMain();
     receiveMark();
@@ -266,7 +266,7 @@ describe('印を受け取った PC', () => {
     expect(fs.existsSync(mainPath())).toBe(false);
     expect(fs.existsSync(subDir())).toBe(false);
     expect(db.prepare("select count(*) n from trashed_transcripts where session_id = 's1'").get()).toEqual({ n: 2 });
-    // 持ち主が論理削除を書き直して上げる。持ち主が先に上げていた古い upsert にクラウドで勝つためである。
+    // 所有者が論理削除を書き直して上げる。所有者が先に上げていた古い upsert にクラウドで勝つためである。
     expect(unpushed('sessions')).toEqual([{ op: 'delete' }]);
     // 同じ印は二度処理しない。
     trashCalls = [];
@@ -286,7 +286,7 @@ describe('印を受け取った PC', () => {
     expect(r2.trashed).toEqual(['s1']);
     expect(fs.existsSync(mainPath())).toBe(false);
   });
-  it('hangar が降ろした写しは消す（ゴミ箱を通さない）', async () => {
+  it('hangar がダウンロードしたコピーは消す（ゴミ箱を通さない）', async () => {
     fs.mkdirSync(path.dirname(remoteMain()), { recursive: true });
     fs.writeFileSync(remoteMain(), LINES);
     indexMain(remoteMain(), OTHER);
@@ -308,7 +308,7 @@ describe('印を受け取った PC', () => {
     expect(r.trashed).toEqual(['s1']);
     expect(fs.existsSync(mainPath())).toBe(false);
   });
-  it('起きていなかった PC は、索引に本文の行が無くても、cwd の置き場から本文を見つけて移す', async () => {
+  it('起きていなかった PC は、索引に本文の行が無くても、cwd のディレクトリから本文を見つけて移す', async () => {
     writeTranscript();
     receiveMark();
     await service().applyMarks();
@@ -317,7 +317,7 @@ describe('印を受け取った PC', () => {
 });
 
 describe('戻せる', () => {
-  it('持ち主の PC で、同じパスに本文が戻ってきたら、印と論理削除を外し、同期に載せる', async () => {
+  it('所有者の PC で、同じパスに本文が戻ってきたら、印と論理削除を外し、同期に載せる', async () => {
     writeTranscript();
     indexMain();
     await service().deleteSession('s1');
@@ -340,7 +340,7 @@ describe('戻せる', () => {
     expect(service().checkRestores()).toEqual([]);
     expect(trashedAt()).toEqual(expect.any(Number));
   });
-  it('ほかの PC での復元が届けば、論理削除を外し、写しを降ろし直してもらう', async () => {
+  it('ほかの PC での復元が到着すれば、論理削除を外し、コピーを再ダウンロードしてもらう', async () => {
     writeTranscript();
     const at = receiveMark();
     await service().applyMarks();
@@ -380,11 +380,11 @@ describe('削除の印は、明示の復元でしか外れない', () => {
     seq: 30, tableName: 'session_states', op: 'upsert', deviceId: OTHER, rowId: 's1', updatedAt: t,
     payload: { session_id: 's1', status: 'done', set_by: 'import', set_at: t, trashed_at: null, restored_at: null, updated_at: t, deleted_at: null, origin_device: OTHER, ...extra },
   });
-  /** この PC が積んだ、まだ上げていない session_states の変更を、届く形にする。 */
+  /** この PC が積んだ、まだ上げていない session_states の変更を、到着する形にする。 */
   const outgoing = (from: Db): ChangeOut[] => (from.prepare("select seq, table_name, row_id, op, payload, updated_at, device_id from changes where table_name = 'session_states' and pushed_at is null order by seq").all() as { seq: number; table_name: string; row_id: string; op: 'upsert' | 'delete'; payload: string; updated_at: number; device_id: string }[])
     .map((r) => ({ seq: r.seq, tableName: r.table_name as ChangeOut['tableName'], op: r.op, deviceId: r.device_id, rowId: r.row_id, updatedAt: r.updated_at, payload: JSON.parse(r.payload) as Record<string, unknown> }));
 
-  it('印を受け取る前のほかの PC の行（自動の Done）が後から届いても、消えたままで、状態の変更は取り込み、印を上げ直す', async () => {
+  it('印を受け取る前のほかの PC の行（自動の Done）が後から到着しても、消えたままで、状態の変更は取り込み、印を上げ直す', async () => {
     await service().deleteSession('s1');
     const t0 = trashedAt()!;
     db.prepare('update changes set pushed_at = 1').run();
@@ -393,13 +393,13 @@ describe('削除の印は、明示の復元でしか外れない', () => {
     expect(trashedAt()).toBe(t0);
     expect(sessionRow().deleted_at).toEqual(expect.any(Number));
     expect(getSessionState(db, 's1')).toMatchObject({ status: 'done' });
-    // 保った印をクラウドへ上げ直す。届いた行より新しい時刻で書くので、クラウドでも勝つ。
+    // 保った印をクラウドへ上げ直す。到着した行より新しい時刻で書くので、クラウドでも勝つ。
     const out = outgoing(db);
     expect(out).toHaveLength(1);
     expect(out[0]!.payload).toMatchObject({ trashed_at: t0, status: 'done' });
     expect(out[0]!.updatedAt).toBeGreaterThan(t);
   });
-  it('往復しない：上げ直した行を受け取った PC は印をそのまま取り込み、何も上げ返さない。同じ行がまた届いても上げ直さない', async () => {
+  it('往復しない：上げ直した行を受け取った PC は印をそのまま取り込み、何も上げ返さない。同じ行がまた到着しても上げ直さない', async () => {
     await service().deleteSession('s1');
     db.prepare('update changes set pushed_at = 1').run();
     // ほかの PC の DB。印を受け取る前に自動の Done を書いた。
@@ -414,7 +414,7 @@ describe('削除の印は、明示の復元でしか外れない', () => {
       const reraised = outgoing(db);
       expect(reraised).toHaveLength(1);
       db.prepare('update changes set pushed_at = 1').run();
-      // 上げ直した行がほかの PC に届く。印を取り込み、上げ返さない。
+      // 上げ直した行がほかの PC に到着する。印を取り込み、上げ返さない。
       applyRemoteBatch(other, reraised, { ownDeviceId: OTHER, skipOwn: true });
       expect((other.prepare("select trashed_at from session_states where session_id = 's1'").get() as { trashed_at: number | null }).trashed_at).toBe(trashedAt());
       expect(outgoing(other)).toEqual([]);
@@ -425,7 +425,7 @@ describe('削除の印は、明示の復元でしか外れない', () => {
       other.close();
     }
   });
-  it('明示の復元（restored_at が印より新しい）は届く', async () => {
+  it('明示の復元（restored_at が印より新しい）は到着する', async () => {
     await service().deleteSession('s1');
     const t0 = trashedAt()!;
     db.prepare('update changes set pushed_at = 1').run();
@@ -464,7 +464,7 @@ describe('削除の印は、明示の復元でしか外れない', () => {
     db.prepare('update changes set pushed_at = 1').run();
     return { t0, r };
   };
-  it('戻した後に、戻す前の印を持つ行が新しい updated_at で届いても、戻ったままで本文を移さず、戻した行を上げ直す', async () => {
+  it('戻した後に、戻す前の印を持つ行が新しい updated_at で到着しても、戻ったままで本文を移さず、戻した行を上げ直す', async () => {
     const { t0, r } = await deleteAndRestore();
     const calls = trashCalls.length;
     const t = r + 60_000;
@@ -477,7 +477,7 @@ describe('削除の印は、明示の復元でしか外れない', () => {
     await service().applyMarks();
     expect(trashCalls).toHaveLength(calls);
     expect(fs.existsSync(mainPath())).toBe(true);
-    // 戻した行を、届いた行より新しい時刻で上げ直す。クラウドでも印の無い行が勝つ。
+    // 戻した行を、到着した行より新しい時刻で上げ直す。クラウドでも印の無い行が勝つ。
     const out = outgoing(db);
     expect(out).toHaveLength(1);
     expect(out[0]!.payload).toMatchObject({ trashed_at: null, restored_at: r, status: 'done' });
@@ -502,7 +502,7 @@ describe('削除の印は、明示の復元でしか外れない', () => {
       const reraised = outgoing(db);
       expect(reraised).toHaveLength(1);
       db.prepare('update changes set pushed_at = 1').run();
-      // 上げ直した行がほかの PC に届く。印を外し、上げ返さない。
+      // 上げ直した行がほかの PC に到着する。印を外し、上げ返さない。
       applyRemoteBatch(other, reraised, { ownDeviceId: OTHER, skipOwn: true });
       expect((other.prepare("select trashed_at from session_states where session_id = 's1'").get() as { trashed_at: number | null }).trashed_at).toBeNull();
       expect(outgoing(other)).toEqual([]);
@@ -516,8 +516,8 @@ describe('削除の印は、明示の復元でしか外れない', () => {
   });
 });
 
-describe('同期で届く ID の検査', () => {
-  /** provider_session_id が UUID でないセッションを作り、ほかの PC の印が届いた形にする。 */
+describe('同期で到着する ID の検査', () => {
+  /** provider_session_id が UUID でないセッションを作り、ほかの PC の印が到着した形にする。 */
   const badSession = (psid: string) => {
     upsertShared(db, 'sessions', { id: 's9', provider: 'claude-code', provider_session_id: psid, cwd: CWD, home_device: DEV, project_id: 'pa' }, DEV);
     const at = Date.now() + 60_000;
@@ -526,7 +526,7 @@ describe('同期で届く ID の検査', () => {
     ], { ownDeviceId: DEV, skipOwn: true });
   };
   for (const psid of ['', '..']) {
-    it(`provider_session_id が ${JSON.stringify(psid)} なら、何もゴミ箱へ移さず、写しの置き場も消さない`, async () => {
+    it(`provider_session_id が ${JSON.stringify(psid)} なら、何もゴミ箱へ移さず、コピーの保存先も消さない`, async () => {
       writeTranscript();
       fs.mkdirSync(path.dirname(remoteMain()), { recursive: true });
       fs.writeFileSync(remoteMain(), LINES);
@@ -575,7 +575,7 @@ describe('使用量は残す', () => {
 
 describe('削除は印の処理の後ろで待たされない', () => {
   it('印の処理が 1 件ごとに譲るので、途中で頼んだ削除が残りの印より先に走る', async () => {
-    // 印のある 2 件（sA、sB）と、これから消す s1。
+    // 印のある 2 件（sA、sB）と、今後消す s1。
     const ids = { sA: 'aaaaaaaa-0000-0000-0000-000000000001', sB: 'bbbbbbbb-0000-0000-0000-000000000002' };
     const at = Date.now() + 60_000;
     for (const [id, psid] of Object.entries(ids)) {
@@ -614,10 +614,10 @@ describe('削除は印の処理の後ろで待たされない', () => {
   });
 });
 
-describe('持ち主の PC で戻したら、本文を上げ直す', () => {
-  // 削除の印から 30 日たつと、各 PC のゴミ箱の掃除がクラウドの写しを消す（sync/trashSweep.ts の sweepTrashBlobs）。
-  // その後に戻しても、上げた控え（file_sync）が残っていると、中身が同じなので上げ直さず、ほかの PC が降ろせない。
-  // 手元の台帳（file_sync）の鍵。R2 の鍵名（HMAC）とは別である。
+describe('所有者の PC で戻したら、本文を上げ直す', () => {
+  // 削除の印から 30 日たつと、各 PC のゴミ箱の掃除がクラウドのコピーを消す（sync/trashSweep.ts の sweepTrashBlobs）。
+  // その後に戻しても、上げた控え（file_sync）が残っていると、中身が同じなので上げ直さず、ほかの PC がダウンロードできない。
+  // ローカルの台帳（file_sync）の鍵。R2 の鍵名（HMAC）とは別である。
   const MAIN_KEY = `transcripts/${DEV}/${UUID}.jsonl.gz`;
   const SUB_KEY = `transcripts/${DEV}/${UUID}/subagents/agent-x.jsonl.gz`;
   const subPath = () => path.join(subDir(), 'subagents', 'agent-x.jsonl');
@@ -655,7 +655,7 @@ describe('持ち主の PC で戻したら、本文を上げ直す', () => {
     expect([...cloud.files.keys()].sort()).toEqual(await blobKeys());
   });
 
-  it('30 日を過ぎてクラウドの写しが消えていても、次の走査で主線とサブエージェントを上げ直す', async () => {
+  it('30 日を過ぎてクラウドのコピーが消えていても、次の走査で主線とサブエージェントを上げ直す', async () => {
     await trashAndRestore(() => cloud.files.clear());
     expect(ownUploads()).toEqual([]);
     const up = uploader();
@@ -679,7 +679,7 @@ describe('持ち主の PC で戻したら、本文を上げ直す', () => {
     expect(await plain('x')).toBe(LINES);
   });
 
-  it('忘れるのは自分が上げたそのセッションの控えだけで、降ろした写しの台帳とほかのセッションの控えは残す', async () => {
+  it('忘れるのは自分が上げたそのセッションの控えだけで、ダウンロードしたコピーの台帳とほかのセッションの控えは残す', async () => {
     const other = '11111111-2222-3333-4444-555555555556';
     const ins = db.prepare("insert into file_sync (key, kind, path, device_id, sha256, size, mtime, remote_seq, synced_at) values (?, 'transcript', ?, ?, 'x', 1, 1, 1, 1)");
     ins.run(`transcripts/${OTHER}/${UUID}.jsonl.gz`, `projects/${mangleCwd(CWD)}/${UUID}.jsonl`, OTHER);
@@ -722,7 +722,7 @@ describe('opencode の会話', () => {
     db.prepare("insert into usage_daily (session_id, day, file_path, input_tokens, output_tokens) values ('s-oc', '2026-10-25', ?, 5, 5)").run(`opencode:${SES}`);
   });
 
-  it('消すと、書き出しのファイルと降ろした写しを消し、索引の本文を片付ける。使用量は残す。ゴミ箱は使わない', async () => {
+  it('消すと、書き出しのファイルとダウンロードしたコピーを消し、索引の本文を片付ける。使用量は残す。ゴミ箱は使わない', async () => {
     await ocService().deleteSession('s-oc');
     expect(fs.existsSync(exportFile())).toBe(false);
     expect(fs.existsSync(remoteCopy())).toBe(false);
@@ -736,7 +736,7 @@ describe('opencode の会話', () => {
     expect(db.prepare("select trashed_at from session_states where session_id = 's-oc'").get()).toEqual({ trashed_at: expect.any(Number) });
   });
 
-  it('印を受け取った PC でも、写しと索引の本文を片付ける', async () => {
+  it('印を受け取った PC でも、コピーと索引の本文を片付ける', async () => {
     db.prepare("insert into session_states (session_id, trashed_at, updated_at, origin_device) values ('s-oc', ?, 1, ?)").run(Date.now(), OTHER);
     const r = await ocService().applyMarks();
     expect(r.trashed).toContain('s-oc');
@@ -769,7 +769,7 @@ describe('Codex の会話', () => {
     ins.run(`codex/${DEV}/${THREAD}.jsonl.gz`, SYNC_PATH, DEV);
   });
 
-  it('消すと、手元の rollout をゴミ箱へ移し、降ろした写し（remote/<PC>/codex/...）を消す', async () => {
+  it('消すと、ローカルの rollout をゴミ箱へ移し、ダウンロードしたコピー（remote/<PC>/codex/...）を消す', async () => {
     await service().deleteSession('s-cx');
     expect([...binned.keys()]).toEqual([rollout()]);
     expect(fs.existsSync(rollout())).toBe(false);
@@ -784,7 +784,7 @@ describe('Codex の会話', () => {
     expect([...binned.keys()]).toEqual([`${rollout()}.zst`]);
   });
 
-  it('印を受け取った PC でも、降ろした写しを消す', async () => {
+  it('印を受け取った PC でも、ダウンロードしたコピーを消す', async () => {
     fs.rmSync(rollout());
     db.prepare("insert into session_states (session_id, trashed_at, updated_at, origin_device) values ('s-cx', ?, 1, ?)").run(Date.now(), OTHER);
     const r = await service().applyMarks();
@@ -814,14 +814,14 @@ describe('Codex の会話', () => {
       db.prepare("insert into file_sync (key, kind, path, device_id, sha256, size, mtime, remote_seq, synced_at) values (?, 'transcript', ?, ?, 'x', 1, 1, 1, 1)").run(`codex/${DEV}/${THREAD}/subagents/${CHILD}.jsonl.gz`, CHILD_SYNC, DEV);
     });
 
-    it('消すと、親と一緒に子の rollout もゴミ箱へ移し、降ろした子の写しも消す', async () => {
+    it('消すと、親と一緒に子の rollout もゴミ箱へ移し、ダウンロードした子のコピーも消す', async () => {
       await service().deleteSession('s-cx');
       expect([...binned.keys()].sort()).toEqual([childFile(), rollout()].sort());
       expect(fs.existsSync(childFile())).toBe(false);
       expect(fs.existsSync(childRemote())).toBe(false);
     });
 
-    it('子の索引の行が手元に無い（写しだけの PC）ときも、写しの先頭の parent_thread_id で親を引いて子の写しを消す', async () => {
+    it('子の索引の行がローカルに無い（コピーだけの PC）ときも、コピーの先頭の parent_thread_id で親を引いて子のコピーを消す', async () => {
       fs.writeFileSync(childRemote(), `${JSON.stringify({ type: 'session_meta', payload: { id: CHILD, parent_thread_id: THREAD } })}\n`);
       db.prepare('delete from transcript_files where agent_id = ?').run(CHILD);
       await service().deleteSession('s-cx');

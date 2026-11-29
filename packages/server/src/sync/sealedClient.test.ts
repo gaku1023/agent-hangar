@@ -102,7 +102,7 @@ describe('SealedCloudClient', () => {
     expect(page.changes).toEqual([]);
     expect(page.unreadable).toEqual([{ seq: 1, epoch: 2 }]);
     expect(onRoster).not.toHaveBeenCalled();
-    // 手元にある世代だけなら、読み直しても変わらないので走らせない。
+    // この PC にある世代だけなら、読み直しても変わらないので走らせない。
     expect(await b.refreshKeys([1])).toBe('not-needed');
     expect(onRoster).not.toHaveBeenCalled();
     expect(await b.refreshKeys([2, 2])).toBe('gained');
@@ -110,7 +110,7 @@ describe('SealedCloudClient', () => {
     expect((await b.pullChanges(0, 500)).changes.map((c) => c.rowId)).toEqual(['s1']);
   });
 
-  it('読み直しても鍵が届かなければ missing と答える', async () => {
+  it('読み直しても鍵が到着しなければ missing と答える', async () => {
     const ringA = await ring({ epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 2 });
     const onRoster = vi.fn(async () => {});
     const { b } = await twoPcs({ ringA, onRosterB: onRoster });
@@ -127,7 +127,7 @@ describe('SealedCloudClient', () => {
     expect(page.changes.map((c) => c.rowId)).toEqual(['s1']);
     expect(page.unreadable).toEqual([]);
     expect(onRoster).toHaveBeenCalledTimes(1);
-    // 写しにも印は載るが、もう見た印なので走らせない。
+    // コピーにも印は載るが、もう見た印なので走らせない。
     const snap = await b.snapshot(null, 500);
     expect(snap.changes.map((c) => c.rowId)).toEqual(['s1']);
     expect(snap.unreadable).toEqual([]);
@@ -242,7 +242,7 @@ describe('SealedCloudClient の本文', () => {
     return key;
   }
 
-  it('上げた本文を別の PC が降ろせる', async () => {
+  it('上げた本文を別の PC がダウンロードできる', async () => {
     const ringA = await ring();
     const { a, b } = await twoPcs({ ringA });
     const key = await put(a, ringA, 'pc-a');
@@ -273,7 +273,7 @@ describe('SealedCloudClient の本文', () => {
     expect(wireA.files.get(k1)!.entry.seq).toBe(2);
   });
 
-  it('過去の世代で封じた本文を新しい世代の PC が降ろせる', async () => {
+  it('過去の世代で封じた本文を新しい世代の PC がダウンロードできる', async () => {
     const ringA = await ring({ epochs: { '1': testKey(3) }, currentEpoch: 1 });
     const ringB = await ring({ epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 2 });
     const { a, b } = await twoPcs({ ringA, ringB });
@@ -289,7 +289,7 @@ describe('SealedCloudClient の本文', () => {
     const key = await put(a, ringA, 'pc-a');
     expect(wireA.files.get(key)!.entry.epoch).toBe(2);
     await expect(collect(await b.getFile(key, 1))).rejects.toThrow();
-    // 手元に無い世代を名乗る本文は降ろさない。
+    // この PC に無い世代を名乗る本文はダウンロードしない。
     await expect(b.getFile(key, 7)).rejects.toThrow(/epoch 7/);
   });
 
@@ -315,13 +315,13 @@ describe('SealedCloudClient の本文', () => {
     expect((await b.listFiles(0, 500)).files.map((f) => f.path)).toEqual(['projects/-w/u-2.jsonl']);
   });
 
-  it('中身のパスと違う鍵名に置いた本文は、上げる側で断り、降ろす側でも飛ばす', async () => {
+  it('中身のパスと違う鍵名に置いた本文は、上げる側で断り、ダウンロード側でも飛ばす', async () => {
     const ringA = await ring();
     const { a, b, wireA } = await twoPcs({ ringA });
     // 鍵名は u-1 のもので、中身は u-2 のパスを名乗る。
     await expect(put(a, ringA, 'pc-a', TEXT, { uuid: 'u-1', rel: 'projects/-w/u-2.jsonl' })).rejects.toMatchObject({ status: 400 });
     expect(wireA.calls.filter((c) => c.method === 'putFile')).toEqual([]);
-    // 鍵を持つ PC が上げる側の検査を通さずに置いても、降ろす側は開かない。
+    // 鍵を持つ PC が上げる側の検査を通さずに置いても、ダウンロード側は開かない。
     const cur = ringA.current();
     const key = await transcriptBlobKey(cur.index, 'pc-a', 'pc-a', 'u-1', null);
     const meta = await sealFileMeta(cur.row, { key, deviceId: 'pc-a', kind: 'transcript', epoch: 1 }, { path: 'projects/-w/u-2.jsonl', sha256: sha(TEXT), mtime: 1, origin: 'pc-a' });
@@ -330,7 +330,7 @@ describe('SealedCloudClient の本文', () => {
     expect((await b.listFiles(0, 500)).files.map((f) => f.path)).toEqual(['projects/-w/u-3.jsonl']);
   });
 
-  it('知らない世代の本文を受けたら 1 度だけ名簿を読み直し、鍵が届けば開く', async () => {
+  it('知らない世代の本文を受けたら 1 度だけ名簿を読み直し、鍵が到着すれば開く', async () => {
     const ringA = await ring({ epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 2 });
     const ringB = await ring();
     const onRoster = vi.fn(async () => { await ringB.addEpochs({ epochs: { '2': testKey(4) } }); });
@@ -342,7 +342,7 @@ describe('SealedCloudClient の本文', () => {
     expect(onRoster).toHaveBeenCalledTimes(1);
   });
 
-  it('読み直しても鍵の届かない世代の本文は unreadable で返し、付け替えた行は返さない', async () => {
+  it('読み直しても鍵の到着しない世代の本文は unreadable で返し、付け替えた行は返さない', async () => {
     const ringA = await ring({ epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 2 });
     const ringOld = await ring({ epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 1 });
     const onRoster = vi.fn(async () => {});

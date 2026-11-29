@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { permissionPresetFor, permissionPresetRules, userConfigDefinesPermissions, userDefinesPermissions, type OpencodePermissionRule } from './permissionPreset.ts';
 
 /**
- * opencode 2.1.4 の照らし方（packages/core の util/wildcard.ts と permission.ts の evaluate）を写したもの。
+ * opencode 2.1.4 の照らし方（packages/core の util/wildcard.ts と permission.ts の evaluate）をコピーしたもの。
  * 型の `*` は何にでも当たり、末尾の ` *` は無しにも当たる。規則は後に書いたものが勝ち、当たらなければ ask。
  * 1 回の shell の呼び出しは、つないだコマンドごとの照らす文（resources）に割られ、1 つでも ask なら全体が ask になる。
  */
@@ -56,7 +56,7 @@ describe('permissionPresetRules', () => {
     expect(evaluate('shell', resources, rules)).toBe('ask');
   });
 
-  it('ほかの道具は opencode の既定のまま（.env を読むときの ask を上書きしない）', () => {
+  it('ほかのツールは opencode の既定のまま（.env を読むときの ask を上書きしない）', () => {
     expect(rules.every((r) => r.action === 'shell')).toBe(true);
     expect(evaluate('read', ['.env'], rules)).toBe('ask');
     expect(evaluate('edit', ['src/a.ts'], rules)).toBe('allow');

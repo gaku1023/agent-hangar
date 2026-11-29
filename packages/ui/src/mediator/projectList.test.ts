@@ -49,7 +49,7 @@ describe('プロジェクトの画面に入る・出る', () => {
 });
 
 describe('プロジェクトの画面の検索', () => {
-  it('状態のタブだけなら手元で絞り、問い合わせない', () => {
+  it('状態のタブだけならローカルで絞り、問い合わせない', () => {
     const a = onProject('p1', [action({ type: 'search.filter', patch: { status: 'paused' } })]);
     expect(a.effects.filter((e) => (e as { kind: string }).kind === 'api.search')).toEqual([]);
     expect(a.state.search.filter).toEqual({ status: 'paused' });
@@ -97,7 +97,7 @@ describe('プロジェクトの画面の検索', () => {
     const b = run([action({ type: 'search.more' })], a.state, storeWith(50, 120));
     expect(b.effects).toEqual([{ kind: 'api.search', params: { q: '動画', projectId: 'p1', hideArchived: true, limit: 50, offset: 50 }, append: true }]);
   });
-  it('ページ送りは手元の一覧のページだけを覚える', () => {
+  it('ページ送りはローカルの一覧のページだけを覚える', () => {
     const a = onProject('p1', [action({ type: 'search.page', page: 3 })]);
     expect(a.state.search.page).toBe(3);
   });

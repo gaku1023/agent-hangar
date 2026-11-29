@@ -31,8 +31,8 @@ jobs:
           DISABLE_AUTOUPDATER: '1'
       # 照合の試験は better-sqlite3 も node-pty も読まないので、ネイティブのビルドを飛ばして入れる。
       - run: npm ci --ignore-scripts
-      # サブコマンドか引数が最も新しい見本と違えば落ちる。見本を採り直す合図である（npm run capture-claude-fixtures）。
-      - name: 最も新しい見本と突き合わせる
+      # サブコマンドか引数が最も新しいフィクスチャと違えば落ちる。フィクスチャを採り直す合図である（npm run capture-claude-fixtures）。
+      - name: 最も新しいフィクスチャと突き合わせる
         run: npx vitest run --project server packages/server/test/claudeLive.test.ts
         env:
           HANGAR_LIVE_CLAUDE: '1'

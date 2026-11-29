@@ -3,8 +3,8 @@ import { touchRow } from '../db/notify.ts';
 import type { QuestionHook } from '../provider/claude-code/hooks/question.ts';
 
 /**
- * hook から届いた AskUserQuestion の出入りを、索引と同じ表（session_activity）へ書く。
- * 索引（indexer/write.ts）は、この行を前の値として本文の追記を畳む。
+ * hook から受信した AskUserQuestion の出入りを、索引と同じ表（session_activity）へ書く。
+ * 索引（indexer/write.ts）は、この行を前の値として本文の追記を集約する。
  * 同じ呼び出しが本文に載ってもそのまま残り、その呼び出しへの答え（tool_result）が載れば消える。
  * 本文が答えの時まで呼び出しを書かなくても、問いはここで先に入る。
  *
@@ -24,7 +24,7 @@ export function applyQuestionHook(db: Db, sessionId: string, hook: QuestionHook,
   } else {
     changed = db.prepare('update session_activity set question = null, updated_at = ? where session_id = ? and tool_id = ? and question is not null').run(now, sessionId, hook.toolId).changes > 0;
   }
-  // 行は手元だけの表なので、SessionDto を配り直してもらう（events/publisher.ts）。
+  // 行はローカルだけの表なので、SessionDto を配り直してもらう（events/publisher.ts）。
   if (changed) touchRow(db, 'sessions', sessionId);
   return changed;
 }

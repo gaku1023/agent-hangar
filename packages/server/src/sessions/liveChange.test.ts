@@ -13,7 +13,7 @@ import { setSessionState } from './states.ts';
 
 /**
  * 実行中の一覧が変わったときの受け手。
- * 見本の本文を索引した DB の上で、一覧の出入りと動きの変化を手で渡し、行と配られたイベントを見る。
+ * サンプルの本文を索引した DB の上で、一覧の出入りと動きの変化を手で渡し、行と配られたイベントを見る。
  * 行の変化を画面へ配るのは配る層（events/publisher.ts）なので、本番と同じ組で動かす。
  */
 describe('実行中の一覧の変化', () => {
@@ -107,7 +107,7 @@ describe('実行中の一覧の変化', () => {
   });
 
   it('印を付けたセッションは、動きが変わるたびに行ごと配り直す。休みになれば parked が立ち、作業中に戻れば外れる', () => {
-    // UI は live.update から動きしか直せない。行を配り直さないと、休みになっても実行中の札に残る。
+    // UI は live.update から動きしか直せない。行を配り直さないと、休みになっても実行中の表示に残る。
     setSessionState(db, 'd', alpha, { status: 'done', setBy: 'user' });
     publisher.flush();
     const h = handler();
@@ -137,7 +137,7 @@ describe('実行中の一覧の変化', () => {
     expect(upserts().at(-1)!.session.woke).toBe(false);
     change(h, [entry('idle')]);
     expect(upserts().at(-1)!.session.woke).toBe(false);
-    // 見張りの終わりで動き出した。
+    // 監視の終わりで動き出した。
     sent.length = 0;
     change(h, [entry('busy')]);
     expect(upserts().at(-1)!.session.woke).toBe(true);

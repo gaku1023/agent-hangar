@@ -14,7 +14,7 @@ const en = translator('en');
 const NOW = Date.UTC(2026, 9, 9, 3, 0, 0);
 const DAY = 86_400_000;
 
-const session = (p: Partial<SessionDto> = {}): SessionDto => (sessionDto({ providerSessionId: 'u', projectId: 'p1', name: '画像の遅延読み込み', cwd: '/w/web-shop', startedAt: NOW - 4 * DAY, lastActivityAt: NOW - 3 * DAY, hasTranscript: true, summary: { title: 't', oneLiner: 'o', body: '商品一覧の画像を遅延読み込みにした。', state: 'done', nextSteps: ['詳細の頁の画像にも同じ部品を使う'], source: 'post_hoc', sourceId: null, sourceModel: null, basedOnTurns: 11, updatedAt: NOW - 3 * DAY }, stats: { turns: 11, model: null, effort: null, filesChanged: 3, prUrl: 'https://github.com/o/r/pull/88', inputTokens: 12_000, outputTokens: 8_000, contextPercent: null, costUsd: 0.42 }, state: { status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: NOW - 3 * DAY, candidate: null }, ...p }));
+const session = (p: Partial<SessionDto> = {}): SessionDto => (sessionDto({ providerSessionId: 'u', projectId: 'p1', name: '画像の遅延読み込み', cwd: '/w/web-shop', startedAt: NOW - 4 * DAY, lastActivityAt: NOW - 3 * DAY, hasTranscript: true, summary: { title: 't', oneLiner: 'o', body: '商品一覧の画像を遅延読み込みにした。', state: 'done', nextSteps: ['詳細のページの画像にも同じ部品を使う'], source: 'post_hoc', sourceId: null, sourceModel: null, basedOnTurns: 11, updatedAt: NOW - 3 * DAY }, stats: { turns: 11, model: null, effort: null, filesChanged: 3, prUrl: 'https://github.com/o/r/pull/88', inputTokens: 12_000, outputTokens: 8_000, contextPercent: null, costUsd: 0.42 }, state: { status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: NOW - 3 * DAY, candidate: null }, ...p }));
 const art = (id: string, p: Partial<ArtifactCardProps> = {}): ArtifactCardProps => ({ id, title: `成果 ${id}`, description: null, icon: 'document', url: 'https://x', lastPublished: '3 日前', versionCount: 1, canOpenEditor: false, ...p });
 const input = (p: Partial<LeadInput> = {}): LeadInput => ({
   session: session(), now: NOW, gone: false, summaryPending: false, summaryError: null, artifacts: [art('a1')],
@@ -36,18 +36,18 @@ const facts = () => screen.getByRole('group', { name: 'このセッションの�
 const card = () => screen.getByRole('region', { name: '要約' });
 
 describe('見出しの下の 1 行（H1）', () => {
-  it('自動で付いた Done の札は、頭に ✦ を置き、理由をツールチップで言う', () => {
+  it('自動で付いた Done のステータスは、頭に ✦ を置き、理由をツールチップで言う', () => {
     mount({ session: session({ state: { status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'import', setAt: NOW - DAY, candidate: null }, stats: { ...session().stats, turns: 2 } }) });
     const tag = facts().querySelector('.lead-status')!;
     expect(tag).toHaveAttribute('data-auto', 'true');
     expect(tag.querySelector('.icon')).toHaveAttribute('data-icon', 'autoMark');
     expect(tag).toHaveAttribute('title', 'hangar が自動で Done にしました（3 ターン以下で終了した会話）');
   });
-  it('ステータスの札、設定した日、終了、ターンとトークンとコストを 1 行に並べる。要約の本文はここに無い', () => {
+  it('ステータス、設定した日、終了、ターンとトークンとコストを 1 行に並べる。要約の本文はここに無い', () => {
     mount();
     const c = within(facts());
     expect(c.getByText('Done')).toHaveAttribute('data-s', 'done');
-    // 札の語は英語のまま、日本語の説明をツールチップで添える。
+    // ステータスの語は英語のまま、日本語の説明をツールチップで添える。
     expect(c.getByText('Done')).toHaveAttribute('title', '完了したもの');
     expect(c.getByText(/に設定$/)).toBeInTheDocument();
     expect(c.getByText('最終メッセージ 3 日前')).toBeInTheDocument();
@@ -73,8 +73,8 @@ describe('見出しの下の 1 行（H1）', () => {
   });
 });
 
-describe('見出しの下の 1 行の札', () => {
-  it('変更したファイルの札は、件数の名前で、押すと 1 行の下へ一覧が開く。もう一度押すと閉じる', () => {
+describe('見出しの下の 1 行のバッジ', () => {
+  it('変更したファイルのバッジは、件数の名前で、押すと 1 行の下へ一覧が開く。もう一度押すと閉じる', () => {
     const m = mount();
     const chip = within(facts()).getByRole('button', { name: '変更したファイル 3' });
     expect(chip).toHaveAttribute('aria-expanded', 'false');
@@ -91,7 +91,7 @@ describe('見出しの下の 1 行の札', () => {
     expect(within(facts()).queryByRole('region', { name: '変更したファイル' })).toBeNull();
   });
 
-  it('ファイルの行は、足した行と消した行（窓にある分だけ）、新規の印、サブエージェントの名を出し、押すと VS Code で開く', () => {
+  it('ファイルの行は、足した行と消した行（取得範囲にある分だけ）、新規の印、サブエージェントの名を出し、押すと VS Code で開く', () => {
     const m = mount();
     fireEvent.click(within(facts()).getByRole('button', { name: '変更したファイル 3' }));
     const panel = within(facts()).getByRole('region', { name: '変更したファイル' });
@@ -108,7 +108,7 @@ describe('見出しの下の 1 行の札', () => {
     expect(m.onAction).toHaveBeenCalledWith({ type: 'session.openFile', sessionId: 's1', path: '/w/web-shop/src/ProductImage.tsx' });
   });
 
-  it('アーティファクトの札を押すと一覧が開き、同時に開くのは 1 つだけ。題名で開き、鉛筆で VS Code', () => {
+  it('アーティファクトのバッジを押すと一覧が開き、同時に開くのは 1 つだけ。題名で開き、鉛筆で VS Code', () => {
     const m = mount({ artifacts: [art('a1'), art('a2', { canOpenEditor: true })] });
     fireEvent.click(within(facts()).getByRole('button', { name: '変更したファイル 3' }));
     fireEvent.click(within(facts()).getByRole('button', { name: 'アーティファクト 2' }));
@@ -120,7 +120,7 @@ describe('見出しの下の 1 行の札', () => {
     expect(m.onAction).toHaveBeenLastCalledWith({ type: 'artifact.openEditor', id: 'a2' });
   });
 
-  it('変更もアーティファクトも無ければ、その札を出さない', () => {
+  it('変更もアーティファクトも無ければ、そのバッジを出さない', () => {
     mount({ files: [], artifacts: [], session: session({ stats: { ...session().stats, filesChanged: 0 } }) });
     expect(within(facts()).queryByRole('button', { name: /^変更したファイル/ })).toBeNull();
     expect(within(facts()).queryByRole('button', { name: /^アーティファクト/ })).toBeNull();
@@ -135,13 +135,13 @@ describe('見出しの下の 1 行の札', () => {
   });
 });
 
-describe('要約の札（S5）', () => {
+describe('要約のカード（S5）', () => {
   it('本文、次のステップ、進捗を出し、作成元は進捗の title で読める', () => {
     mount();
     const c = within(card());
     expect(c.getByText('商品一覧の画像を遅延読み込みにした。')).toBeInTheDocument();
     expect(c.getByText('次のステップ')).toBeInTheDocument();
-    expect(c.getByText('詳細の頁の画像にも同じ部品を使う')).toBeInTheDocument();
+    expect(c.getByText('詳細のページの画像にも同じ部品を使う')).toBeInTheDocument();
     expect(c.getByText('進捗 完了、11 ターン時点')).toHaveAttribute('title', expect.stringMatching(/^作成元 事後、/));
     expect(c.queryByText(/^作成元/)).toBeNull();
   });
@@ -152,7 +152,7 @@ describe('要約の札（S5）', () => {
     m.rerender({ gone: true });
     expect(within(card()).queryByRole('button', { name: '要約を再生成' })).toBeNull();
   });
-  it('土台の要約（索引が組んだ事実）だけなら、札を出さない。「要約はありません」も「設定で有効に」も言わない', () => {
+  it('土台の要約（索引が組んだ事実）だけなら、カードを出さない。「要約はありません」も「設定で有効に」も言わない', () => {
     const baseline = { title: 't', oneLiner: 'o', body: '最初の依頼：画像を遅延読み込みに', state: 'done' as const, nextSteps: [], source: 'baseline' as const, sourceId: null, sourceModel: null, basedOnTurns: 5, updatedAt: NOW - 3 * DAY };
     mount({ session: session({ summary: baseline }), summaryOff: true });
     expect(screen.queryByRole('region', { name: '要約' })).toBeNull();
@@ -160,17 +160,17 @@ describe('要約の札（S5）', () => {
     expect(document.body).not.toHaveTextContent('要約は設定で有効にできます');
     expect(screen.queryByText('要約はありません')).toBeNull();
   });
-  it('要約が無くても、作成中と失敗は札に出す。失敗の理由は title に持つ', () => {
+  it('要約が無くても、作成中と失敗はカードに出す。失敗の理由は title に持つ', () => {
     const m = mount({ session: session({ summary: null }) });
     expect(screen.queryByRole('region', { name: '要約' })).toBeNull();
     m.rerender({ session: session({ summary: null }), summaryPending: true });
     expect(within(card()).getByText('要約を作成中…')).toBeInTheDocument();
-    m.rerender({ session: session({ summary: null }), summaryError: 'LM Studio に届かない' });
-    expect(within(card()).getByText('要約を作成できませんでした')).toHaveAttribute('title', 'LM Studio に届かない');
+    m.rerender({ session: session({ summary: null }), summaryError: 'LM Studio に接続できない' });
+    expect(within(card()).getByText('要約を作成できませんでした')).toHaveAttribute('title', 'LM Studio に接続できない');
   });
 });
 
-describe('見出しの下の 1 行と要約の札の英語', () => {
+describe('見出しの下の 1 行と要約のカードの英語', () => {
   it('辞書の英語の文が出る', () => {
     mount({}, 'en');
     const f = within(screen.getByRole('group', { name: 'Summary of this session' }));

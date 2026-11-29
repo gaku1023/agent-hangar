@@ -78,7 +78,7 @@ describe('TODO の操作と取り消し', () => {
     expect(r.state.todoUndo).toEqual([{ projectId: 'p2', rows: [b], removed: null }]);
   });
 
-  it('todoId を添えると、その TODO を消した操作を戻す（帯の「元に戻す」）', () => {
+  it('todoId を添えると、その TODO を消した操作を戻す（バナーの「元に戻す」）', () => {
     const a = todo('a'), b = todo('b');
     const r = run(storeWith(a, b), [action({ type: 'todo.remove', id: 'a' }), action({ type: 'todo.toggle', id: 'b' }), action({ type: 'todo.undo', projectId: 'p1', todoId: 'a' })]);
     expect(r.effects.at(-1)).toEqual({ kind: 'api.todo', call: { op: 'restore', rows: [a] } });

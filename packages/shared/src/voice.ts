@@ -3,7 +3,7 @@
  * 画面も VoiceMode と VoicePhase を使う。
  */
 
-/** 聞き方。off は押している間だけ、toggle は丸を押して入れる、always は呼びかけ語と窓。 */
+/** 聞き方。off は押している間だけ、toggle は丸を押して入れる、always は呼びかけ語と受付期間。 */
 export type VoiceMode = 'off' | 'toggle' | 'always';
 
 /** いまの聞き取りの状態。画面の丸の見せ方が受ける。 */
@@ -130,7 +130,7 @@ function personaOf(raw: unknown, strict = false): VoicePersona | null {
   };
 }
 
-/** 手で書き換えた値と古い設定を、既定に寄せて読む。知らない値は既定に戻す。 */
+/** 手で書き換えた値と古い設定を、既定に揃えて読む。知らない値は既定に戻す。 */
 export function voiceOf(raw: unknown): VoiceSetting {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const seen = new Set<string>();

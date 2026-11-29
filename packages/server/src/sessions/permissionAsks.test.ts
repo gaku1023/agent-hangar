@@ -16,7 +16,7 @@ describe('PermissionAsks', () => {
     expect(a.apply([live('waiting', { sessionId: 'u2' })], 100)[0]?.permission).toBeUndefined();
   });
 
-  it('hook が登録より先に届いても、待ちに入るまで残す', () => {
+  it('hook が登録より先に到着しても、待ちに入るまで残す', () => {
     const a = new PermissionAsks();
     a.put('u1', ask, 0);
     expect(a.apply([live('busy')], 100)[0]?.permission).toBeUndefined();
@@ -40,11 +40,11 @@ describe('PermissionAsks', () => {
     expect(a.apply([live('waiting', { waitingFor: 'permission' })], 300)[0]?.permission).toBeUndefined();
   });
 
-  it('許可でない待ちには、預かった中身を足さない', () => {
+  it('許可でない待ちには、保留した中身を足さない', () => {
     const a = new PermissionAsks();
     a.put('u1', ask, 0);
     expect(a.apply([live('waiting', { waitingFor: 'other' })], 100)[0]?.permission).toBeUndefined();
-    // 後から許可の待ちに入れば足す（hook が先に届いていた）。
+    // 後から許可の待ちに入れば足す（hook が先に到着していた）。
     expect(a.apply([live('waiting', { waitingFor: 'permission' })], 200)[0]?.permission).toEqual(ask);
   });
 

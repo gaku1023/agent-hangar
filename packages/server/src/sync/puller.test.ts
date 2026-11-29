@@ -49,7 +49,7 @@ describe('remoteTranscriptPath', () => {
     expect(() => remoteTranscriptPath('/h', 'dev-b', '/projects/x.jsonl')).toThrow();
   });
 
-  it('opencode の本文の写し（opencode/<会話>.json）は remote/<端末>/opencode/ に置き、ほかの形は拒む', () => {
+  it('opencode の本文のコピー（opencode/<会話>.json）は remote/<端末>/opencode/ に置き、ほかの形は拒む', () => {
     const ses = 'ses_0123456789abcdefABCDEF';
     expect(remoteTranscriptPath('/h', 'dev-b', `opencode/${ses}.json`)).toBe(path.join('/h', 'remote', 'dev-b', 'opencode', `${ses}.json`));
     for (const bad of [`opencode/x/${ses}.json`, 'opencode/../x.json', 'opencode/..json', `opencode/${ses}.jsonl`, 'opencode/', 'opencode/-a.json']) {
@@ -59,7 +59,7 @@ describe('remoteTranscriptPath', () => {
 });
 
 describe('RemotePuller', () => {
-  it('本文の入切が切の間は降ろさず区切りも進めず、入に戻すと取り残しを降ろす', async () => {
+  it('本文の入切が切の間はダウンロードせず区切りも進めず、入に戻すと取り残しをダウンロードする', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, '{"a":1}\n');
     let on = false;
     const p = make({ transcriptEnabled: () => on });
@@ -80,13 +80,13 @@ describe('RemotePuller', () => {
     expect(Math.floor(fs.statSync(target).mtimeMs)).toBe(1_700_000_000_000);
     expect(db.prepare('select device_id, sha256, size from file_sync where key = ?').get(`transcripts/dev-b/${UUID}.jsonl.gz`)).toEqual({ device_id: 'dev-b', sha256: sha256Hex('{"a":1}\n'), size: 8 });
     expect(state.getNumber('filesSeq', 0)).toBe(1);
-    // 同じ指紋のまま手元にあるものは降ろし直さない。
+    // 同じ指紋のままこの PC にあるものはダウンロードし直さない。
     expect(await p.pullNow()).toEqual({ downloaded: 0 });
     // 一時ファイルを残さない。
     expect(fs.readdirSync(path.dirname(target)).filter((f) => f.endsWith('.part'))).toEqual([]);
   });
 
-  it('写しを置いた回だけ、置いた数を onDownloaded で知らせる', async () => {
+  it('コピーを置いた回だけ、置いた数を onDownloaded で知らせる', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, '{"a":1}\n');
     const seen: number[] = [];
     const p = make({ onDownloaded: (n) => seen.push(n) });
@@ -97,8 +97,8 @@ describe('RemotePuller', () => {
     expect(seen).toEqual([1]);
   });
 
-  it('自端末の分は降ろさず、設定（kind が config）も降ろさずに先へ進む', async () => {
-    // 束の本体は、設定の同期が束の行を見て自分で取りに行く。ここでは降ろさず、filesSeq は通り過ぎる。
+  it('自端末の分はダウンロードせず、設定（kind が config）もダウンロードせずに先へ進む', async () => {
+    // 束の本体は、設定の同期が束の行を見て自分で取りに行く。ここではダウンロードせず、filesSeq は通り過ぎる。
     await putRemote('dev-a', `projects/-w-alpha/${UUID}.jsonl`, 'mine\n');
     await putRemote('dev-b', 'CLAUDE.md', '# hi\n', 'config');
     const p = make();
@@ -136,7 +136,7 @@ describe('RemotePuller', () => {
     expect(state.get('filesSkippedFrom')).toBeNull();
   });
 
-  it('過去の世代で封じた本文を、世代 1 と 2 を持つ PC が降ろせる', async () => {
+  it('過去の世代で封じた本文を、世代 1 と 2 を持つ PC がダウンロードできる', async () => {
     const ring = await Keyring.fromConfig(testCloudConfig({ epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 2 }));
     cloud = new FakeCloudClient({ deviceId: 'dev-a', keyring: ring });
     // dev-b は世代 1 だけを持ったまま上げる。
@@ -147,7 +147,7 @@ describe('RemotePuller', () => {
     expect(fs.readFileSync(remoteTranscriptPath(home, 'dev-b', `projects/-w-alpha/${UUID}.jsonl`), 'utf8')).toBe('old epoch\n');
   });
 
-  it('鍵の届いていない世代の本文は控えて先へ進み、鍵が届いて巻き戻せば降ろす', async () => {
+  it('鍵の到着していない世代の本文は控えて先へ進み、鍵が到着して巻き戻せばダウンロードする', async () => {
     const ringB = await Keyring.fromConfig(testCloudConfig({ epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 2 }));
     const devB2 = cloud.asDevice('dev-b', { keyring: ringB });
     // 世代 2 の本文（dev-a はまだ鍵を持たない）と、その後ろに世代 1 の本文。
@@ -165,7 +165,7 @@ describe('RemotePuller', () => {
     expect(state.getNumber('filesSeq', -1)).toBe(3);
     expect(state.getNumber('filesSkippedFrom', -1)).toBe(1);
     expect(errors).toEqual([]);
-    // 名簿の読み直しで世代 2 の鍵が届いたら、巻き戻して読み直す。
+    // 名簿の読み直しで世代 2 の鍵が到着したら、巻き戻して読み直す。
     await (await cloud.keyring).addEpochs({ epochs: { '2': testKey(4) } });
     await p.rewindSkipped();
     expect(state.getNumber('filesSeq', -1)).toBe(0);
@@ -178,7 +178,7 @@ describe('RemotePuller', () => {
     expect(state.getNumber('filesSeq', -1)).toBe(3);
   });
 
-  it('知らない世代で封じた本文は、keybox が届いた後に降りる（名簿の読み直しから巻き戻す）', async () => {
+  it('知らない世代で封じた本文は、keybox を受信した後にダウンロードされる（名簿の読み直しから巻き戻す）', async () => {
     const ringB = await Keyring.fromConfig(testCloudConfig({ epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 2 }));
     await cloud.asDevice('dev-b', { keyring: ringB }).putText({ path: `projects/-w-alpha/${UUID}.jsonl` }, 'new epoch\n');
     const p = make();
@@ -208,7 +208,7 @@ describe('RemotePuller', () => {
     expect(rewindSkippedFiles(state)).toBe(false);
   });
 
-  it('上げた本文を別の PC が降ろせる（uploader と同じ鍵名の求め方）', async () => {
+  it('上げた本文を別の PC がダウンロードできる（uploader と同じ鍵名の求め方）', async () => {
     const ring = await cloud.asDevice('dev-b').keyring;
     const key = await transcriptBlobKey(ring.current().index, 'dev-b', 'dev-b', UUID, null);
     await cloud.asDevice('dev-b').putText({ path: `projects/-w-alpha/${UUID}.jsonl`, key }, 'hello\n');
@@ -230,14 +230,14 @@ describe('RemotePuller', () => {
     expect(state.getNumber('filesSeq', -1)).toBe(0);
   });
 
-  it('サブエージェントの写しも降ろす', async () => {
+  it('サブエージェントのコピーもダウンロードする', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}/subagents/agent-ab12.jsonl`, 'sub\n');
     const p = make();
     expect(await p.pullNow()).toEqual({ downloaded: 1 });
     expect(fs.readFileSync(remoteTranscriptPath(home, 'dev-b', `projects/-w-alpha/${UUID}/subagents/agent-ab12.jsonl`), 'utf8')).toBe('sub\n');
   });
 
-  it('latestRemoteMain は更新時刻が最新の写しを返す', async () => {
+  it('latestRemoteMain は更新時刻が最新のコピーを返す', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, 'b-body\n');
     await putRemote('dev-c', `projects/-w-alpha/${UUID}.jsonl`, 'c-body-longer\n');
     const p = make();
@@ -249,14 +249,14 @@ describe('RemotePuller', () => {
     expect(best.path).toBe(remoteTranscriptPath(home, 'dev-c', `projects/-w-alpha/${UUID}.jsonl`));
     expect(best.size).toBe(Buffer.byteLength('c-body-longer\n'));
     expect(p.latestRemoteMain('22222222-2222-4222-8222-222222222222')).toBeNull();
-    // 台帳にあっても手元に実体が無ければ飛ばす。
+    // 台帳にあってもこの PC に実体が無ければ飛ばす。
     fs.rmSync(best.path);
     expect(p.latestRemoteMain(UUID)!.deviceId).toBe('dev-b');
   });
 
-  it('上げる側の鍵の形と、降ろす側の鍵と相対パスの検査が一致する', async () => {
+  it('上げる側の鍵の形と、ダウンロード側の鍵と相対パスの検査が一致する', async () => {
     // uploader は path に path.relative(claudeDir, ファイル) を、key に shared の transcriptBlobKey（セッションの UUID とサブエージェントの ID）を使う。
-    // 降ろす側（SealedCloudClient）は中身のパスから鍵名を求め直して比べる。どちらか片方の形が変わったら、ここが落ちて気付けるようにしておく。
+    // ダウンロード側（SealedCloudClient）は中身のパスから鍵名を求め直して比べる。どちらか片方の形が変わったら、ここが落ちて気付けるようにしておく。
     const claudeDir = path.join(path.sep, 'c');
     const cases: { agentId: string | null; file: string }[] = [
       { agentId: null, file: path.join(claudeDir, 'projects', '-w-alpha', `${UUID}.jsonl`) },
@@ -280,11 +280,11 @@ describe('RemotePuller', () => {
     const other = '33333333-3333-4333-8333-333333333333';
     await putRemote('dev-b', `projects/-w-alpha/${other}.jsonl`, 'good\n');
     const p = make();
-    // 同じ回の後ろの項目は降ろす。止まるのは filesSeq を進めることだけである。
+    // 同じ回の後ろの項目はダウンロードする。止まるのは filesSeq を進めることだけである。
     expect(await p.pullNow()).toEqual({ downloaded: 1 });
     expect(fs.existsSync(remoteTranscriptPath(home, 'dev-b', `projects/-w-alpha/${other}.jsonl`))).toBe(true);
     expect(state.getNumber('filesSeq', -1)).toBe(0);
-    // 2 回目も手前で止まるので、降ろし終えた本文まで毎回読み直しに掛かる。
+    // 2 回目も手前で止まるので、ダウンロードし終えた本文まで毎回読み直しに掛かる。
     expect(await p.pullNow()).toEqual({ downloaded: 0 });
     expect(state.getNumber('filesSeq', -1)).toBe(0);
     // 3 回目で諦め、ようやく filesSeq が進む。
@@ -352,7 +352,7 @@ describe('RemotePuller', () => {
     const gaveUp = p.skippedEntries();
     expect(gaveUp).toHaveLength(2);
     fs.rmSync(path.join(home, 'remote'));
-    // 起こし直した直後は諦めた項目を取り直す。その取り直しが上限で断られる。
+    // 再起動した直後は諦めた項目を取り直す。その取り直しが上限で断られる。
     let gets = 0;
     cloud.getFile = async () => { gets++; throw new LimitError('d1-read', 429); };
     const p2 = make();
@@ -363,7 +363,7 @@ describe('RemotePuller', () => {
     expect(gets).toBe(1);
   });
 
-  it('置き場は 0700、降ろした本文は 0600 で置く', async () => {
+  it('保存先は 0700、ダウンロードした本文は 0600 で置く', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, '{"a":1}\n');
     const p = make();
     await p.pullNow();
@@ -373,18 +373,18 @@ describe('RemotePuller', () => {
     for (const d of dirs) expectMode(d, 0o700);
   });
 
-  it('諦めた本文は、原因が直ってサーバを起こし直せば降りてくる', async () => {
-    // レビューの scratchpad/giveup2.ts の筋。置き場を普通のファイルで塞いで一時的な事故を作る。
+  it('諦めた本文は、原因が直ってサーバを再起動すればダウンロードされる', async () => {
+    // レビューの scratchpad/giveup2.ts の筋。保存先を普通のファイルで塞いで一時的な事故を作る。
     const { key } = await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, 'body\n');
     fs.writeFileSync(path.join(home, 'remote'), 'ふさぐ');
     const p = make();
     for (let i = 0; i < 3; i++) await p.pullNow();
     expect(p.skippedEntries()).toHaveLength(1);
     expect(state.getNumber('filesSeq', -1)).toBe(1);
-    // 事故を直して、サーバを起こし直す（新しい RemotePuller を作る）。
+    // 事故を直して、サーバを再起動する（新しい RemotePuller を作る）。
     fs.rmSync(path.join(home, 'remote'));
     const p2 = make();
-    // 諦めた記録は起こし直しても残っている。控えの鍵は R2 の鍵名である。
+    // 諦めた記録は再起動しても残っている。控えの鍵は R2 の鍵名である。
     expect(p2.skippedEntries()).toEqual([{ key, attempts: 3, message: expect.any(String) }]);
     // filesSeq は進んだままなので一覧には載らないが、諦めた記録から取り直す。
     expect(await p2.pullNow()).toEqual({ downloaded: 1 });
@@ -393,7 +393,7 @@ describe('RemotePuller', () => {
     expect((db.prepare('select count(*) c from file_sync').get() as { c: number }).c).toBe(1);
   });
 
-  it('諦めた記録は起こし直しても数を引き継ぎ、鳴らし直さない', async () => {
+  it('諦めた記録は再起動しても数を引き継ぎ、鳴らし直さない', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, 'body\n');
     fs.writeFileSync(path.join(home, 'remote'), 'ふさぐ');
     const p = make();
@@ -401,7 +401,7 @@ describe('RemotePuller', () => {
     expect(errors).toHaveLength(1); // 1 回目だけ鳴る
     const p2 = make();
     await p2.pullNow();
-    // 起こし直しても数は 1 から数え直さない。2 回目なので黙る。
+    // 再起動しても数は 1 から数え直さない。2 回目なので黙る。
     expect(errors).toHaveLength(1);
     const p3 = make();
     await p3.pullNow();
@@ -409,7 +409,7 @@ describe('RemotePuller', () => {
     expect(errors).toHaveLength(2);
     expect(errors[1]!.message).toContain('飛ばします');
     expect(p3.skippedEntries()[0]!.attempts).toBe(3);
-    // 以降、何度起こし直しても鳴らない。
+    // 以降、何度再起動しても鳴らない。
     const p4 = make();
     await p4.pullNow();
     await p4.pullNow();
@@ -417,7 +417,7 @@ describe('RemotePuller', () => {
     expect(p4.skippedEntries()[0]!.attempts).toBeGreaterThan(3);
   });
 
-  it('諦めた本文は、起こし直さなくても時間が経てば取り直す', async () => {
+  it('諦めた本文は、再起動しなくても時間が経てば取り直す', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, 'body\n');
     fs.writeFileSync(path.join(home, 'remote'), 'ふさぐ');
     let clock = 1_000_000;
@@ -488,7 +488,7 @@ describe('RemotePuller', () => {
     expect(await p.pullNow()).toEqual({ downloaded: 2 });
     expect(state.getNumber('filesSeq', -1)).toBe(2);
     state.set('filesSeq', 0);
-    // 手元に実体があって指紋も合うので降ろし直しはしないが、filesSeq は先頭まで戻る。
+    // この PC に実体があって指紋も合うのでダウンロードし直しはしないが、filesSeq は先頭まで戻る。
     expect(await p.pullNow()).toEqual({ downloaded: 0 });
     expect(state.getNumber('filesSeq', -1)).toBe(2);
   });
@@ -497,16 +497,16 @@ describe('RemotePuller', () => {
 /**
  * 止め方の作法。
  * SyncEngine と TranscriptUploader と同じく、
- * 降ろしも 1 本の鎖に並べて `idle()` で待ち合わせ、`stop()` で以後を 1 件も出さない形にする。
+ * ダウンロードも 1 本の鎖に並べて `idle()` で待ち合わせ、`stop()` で以後を 1 件も出さない形にする。
  */
 describe('RemotePuller の止め方', () => {
-  it('止めたら、鎖に並んだ降ろしは 1 件も要求を出さない', async () => {
+  it('止めたら、鎖に並んだダウンロードは 1 件も要求を出さない', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, '{"a":1}\n');
     const realList = cloud.listFiles.bind(cloud);
     let issued = 0;
     let answering = false;
     const waiting: (() => void)[] = [];
-    // 応答が返らない状況を作る。クラウドへ届かないときは 30 秒待ちなので、鎖は減るより速く伸びる。
+    // 応答が返らない状況を作る。クラウドへ到着しないときは 30 秒待ちなので、鎖は減るより速く伸びる。
     cloud.listFiles = ((since: number, limit: number) => {
       issued++;
       if (answering) return realList(since, limit);
@@ -548,7 +548,7 @@ describe('RemotePuller の止め方', () => {
     expect(fs.existsSync(remoteTranscriptPath(home, 'dev-b', `projects/-w-alpha/${UUID}.jsonl`))).toBe(false);
   });
 
-  it('鎖に並べるので、同時に頼んでも降ろしは重ならない', async () => {
+  it('鎖に並べるので、同時に頼んでもダウンロードは重ならない', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, '{"a":1}\n');
     const p = make();
     // 重なると同じ鍵を 2 本の流れが同じ一時ファイルへ書き、filesSeq も互いに上書きし合う。
@@ -559,27 +559,27 @@ describe('RemotePuller の止め方', () => {
   });
 });
 
-describe('削除したセッションの写し', () => {
+describe('削除したセッションのコピー', () => {
   const rel = `projects/-w-alpha/${UUID}.jsonl`;
   const trash = (at: number | null) => {
     db.prepare("insert into sessions (id, provider, provider_session_id, cwd, home_device, updated_at, origin_device) values ('s1', 'claude-code', ?, '/w/alpha', 'dev-b', 1, 'dev-b') on conflict(id) do nothing").run(UUID);
     db.prepare("insert into session_states (session_id, trashed_at, updated_at, origin_device) values ('s1', ?, 1, 'dev-b') on conflict(session_id) do update set trashed_at = excluded.trashed_at").run(at);
   };
-  it('削除の印のあるセッションの写しは降ろさない（区切りは先へ進める）', async () => {
+  it('削除の印のあるセッションのコピーはダウンロードしない（区切りは先へ進める）', async () => {
     trash(1);
     await putRemote('dev-b', rel, '{"a":1}\n');
     expect(await make().pullNow()).toEqual({ downloaded: 0 });
     expect(fs.existsSync(remoteTranscriptPath(home, 'dev-b', rel))).toBe(false);
     expect(state.getNumber('filesSeq', 0)).toBe(1);
   });
-  it('Codex の子の写しは、先頭の parent_thread_id の親に削除の印があれば降ろさず、降ろしてあれば消す', async () => {
+  it('Codex の子のコピーは、先頭の parent_thread_id の親に削除の印があればダウンロードせず、ダウンロードしてあれば消す', async () => {
     const PARENT = '00000000-0000-7000-8000-000000000010';
     const CHILD = '00000000-0000-7000-8000-000000000011';
     const crel = `codex/sessions/2026/11/25/rollout-2026-11-25T20-14-35-${CHILD}.jsonl`;
     const body = `${JSON.stringify({ type: 'session_meta', payload: { id: CHILD, parent_thread_id: PARENT } })}\n`;
     db.prepare("insert into sessions (id, provider, provider_session_id, cwd, home_device, updated_at, origin_device) values ('sp', 'codex', ?, '/w/alpha', 'dev-b', 1, 'dev-b')").run(PARENT);
     await putRemote('dev-b', crel, body);
-    // 印の前に降ろした写しは、印を受けた後の降ろしで消す。
+    // 印の前にダウンロードしたコピーは、印を受けた後のダウンロードで消す。
     const target = remoteTranscriptPath(home, 'dev-b', crel);
     const p = make({ codexEnabled: () => true });
     await p.pullNow();
@@ -590,17 +590,17 @@ describe('削除したセッションの写し', () => {
     expect(await make({ codexEnabled: () => true }).pullNow()).toEqual({ downloaded: 0 });
     expect(fs.existsSync(target)).toBe(false);
   });
-  it('ほかの PC で戻されたら、台帳に残る写しを降ろし直す', async () => {
+  it('ほかの PC で戻されたら、台帳に残るコピーをダウンロードし直す', async () => {
     await putRemote('dev-b', rel, '{"a":1}\n');
     const p = make();
     await p.pullNow();
     const target = remoteTranscriptPath(home, 'dev-b', rel);
-    // 消したときに写しを消した形にする。台帳（file_sync）の行は残っている。
+    // 消したときにコピーを消した形にする。台帳（file_sync）の行は残っている。
     fs.rmSync(target);
     expect(await p.refetchSession(UUID)).toEqual({ downloaded: 1 });
     expect(fs.readFileSync(target, 'utf8')).toBe('{"a":1}\n');
   });
-  it('台帳に行が無くても（印の後に一覧を見た PC）、写しの一覧を引き直して降ろす', async () => {
+  it('台帳に行が無くても（印の後に一覧を見た PC）、コピーの一覧を引き直してダウンロードする', async () => {
     trash(1);
     await putRemote('dev-b', rel, '{"a":1}\n');
     const p = make();
@@ -611,13 +611,13 @@ describe('削除したセッションの写し', () => {
     expect(fs.readFileSync(remoteTranscriptPath(home, 'dev-b', rel), 'utf8')).toBe('{"a":1}\n');
     expect(errors).toEqual([]);
   });
-  it('台帳の指紋が古くても、一覧の最新の項目を降ろす（指紋の食い違いを繰り返さない）', async () => {
+  it('台帳の指紋が古くても、一覧の最新の項目をダウンロードする（指紋の食い違いを繰り返さない）', async () => {
     await putRemote('dev-b', rel, '{"a":1}\n');
     const p = make();
     await p.pullNow();
     const target = remoteTranscriptPath(home, 'dev-b', rel);
     fs.rmSync(target);
-    // 消えている間に持ち主が続きを上げた。印があるので通常の pull では降ろさず、台帳は古い指紋のまま。
+    // 消えている間に所有者が続きを上げた。印があるので通常の pull ではダウンロードせず、台帳は古い指紋のまま。
     trash(1);
     await putRemote('dev-b', rel, '{"a":1}\n{"b":2}\n');
     await p.pullNow();
@@ -626,25 +626,25 @@ describe('削除したセッションの写し', () => {
     expect(fs.readFileSync(target, 'utf8')).toBe('{"a":1}\n{"b":2}\n');
     expect(errors).toEqual([]);
   });
-  it('ほかのセッションと自分の写しは降ろさない', async () => {
+  it('ほかのセッションと自分のコピーはダウンロードしない', async () => {
     await putRemote('dev-b', `projects/-w-alpha/22222222-2222-4222-8222-222222222222.jsonl`, '{"x":1}\n');
     expect(await make().refetchSession(UUID)).toEqual({ downloaded: 0 });
   });
 });
 
 /**
- * opencode の本文の写しは、path が projects/ で始まらない（opencode/<セッション>.json）。
- * 取り込む版（段 E の E3）は remote/<端末>/opencode/ に降ろす。
+ * opencode の本文のコピーは、path が projects/ で始まらない（opencode/<セッション>.json）。
+ * 取り込む版（段 E の E3）は remote/<端末>/opencode/ にダウンロードする。
  * 知らない形の path の行は、その行だけが降りてこず、Claude の本文は降り続けなければならない。守りは 2 段ある。
- * 1 段目は SealedCloudClient で、中身のパスから鍵名を求め直せない行を開かずに捨てる（puller まで届かない）。
- * 2 段目は puller で、届いてしまっても行ごとの失敗として数え、3 回で飛ばして先へ進む。
+ * 1 段目は SealedCloudClient で、中身のパスから鍵名を求め直せない行を開かずに捨てる（puller まで到着しない）。
+ * 2 段目は puller で、到着してしまっても行ごとの失敗として数え、3 回で飛ばして先へ進む。
  */
-describe('projects/ で始まらない写し（opencode の本文）', () => {
+describe('projects/ で始まらないコピー（opencode の本文）', () => {
   const OTHER = '22222222-2222-4222-8222-222222222222';
   const LATER = '33333333-3333-4333-8333-333333333333';
   const OPENCODE_PATH = 'opencode/ses_0123456789abcdefABCDEF.json';
 
-  /** dev-b として、opencode の本文の写しを置く。鍵名は Claude の求め方と別の入力の HMAC で、パスからは求め直せない。 */
+  /** dev-b として、opencode の本文のコピーを置く。鍵名は Claude の求め方と別の入力の HMAC で、パスからは求め直せない。 */
   const seedOpencode = async (): Promise<{ seq: number; key: string }> => {
     const devB = cloud.asDevice('dev-b');
     const cur = (await devB.keyring).current();
@@ -663,7 +663,7 @@ describe('projects/ で始まらない写し（opencode の本文）', () => {
     return (fs.readdirSync(root, { recursive: true }) as string[]).map((p) => p.split(path.sep).join('/')).sort();
   };
 
-  it('一覧の間に挟まっても、その行だけを捨てて Claude の本文を降ろし続け、区切りを先へ進める', async () => {
+  it('一覧の間に挟まっても、その行だけを捨てて Claude の本文をダウンロードし続け、区切りを先へ進める', async () => {
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, '{"a":1}\n');
     const oc = await seedOpencode();
     await putRemote('dev-b', `projects/-w-alpha/${OTHER}.jsonl`, '{"b":2}\n');
@@ -687,7 +687,7 @@ describe('projects/ で始まらない写し（opencode の本文）', () => {
     expect(cloud.calls.filter((c) => c.method === 'getFile' && c.args[0] === oc.key)).toEqual([]);
   });
 
-  it('上げる側（uploader）が本物の鍵名で上げた opencode の本文は、remote/<端末>/opencode/ に降ろし、台帳を opencode の鍵で書く', async () => {
+  it('上げる側（uploader）が本物の鍵名で上げた opencode の本文は、remote/<端末>/opencode/ にダウンロードし、台帳を opencode の鍵で書く', async () => {
     const ses = 'ses_0123456789abcdefABCDEF';
     const devB = cloud.asDevice('dev-b');
     const exportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-ocx-'));
@@ -717,12 +717,12 @@ describe('projects/ で始まらない写し（opencode の本文）', () => {
       .toEqual({ kind: 'transcript', path: `opencode/${ses}.json`, device_id: 'dev-b', sha256: sha256Hex(text), size: Buffer.byteLength(text) });
     // Claude の台帳の鍵（transcripts/）には混ざらない。
     expect(db.prepare("select count(*) n from file_sync where key like 'transcripts/%' and path like 'opencode/%'").get()).toEqual({ n: 0 });
-    // 同じ指紋のものは降ろし直さない。
+    // 同じ指紋のものはダウンロードし直さない。
     expect(await p.pullNow()).toEqual({ downloaded: 0 });
     fs.rmSync(exportDir, { recursive: true, force: true });
   });
 
-  it('削除の印のある opencode の会話の写しは降ろさず、戻されたら refetchSession で降ろし直す', async () => {
+  it('削除の印のある opencode の会話のコピーはダウンロードせず、戻されたら refetchSession でダウンロードし直す', async () => {
     const ses = 'ses_0123456789abcdefABCDEF';
     db.prepare('insert into sessions (id, provider, provider_session_id, cwd, started_at, last_activity_at, home_device, origin_device, updated_at) values (?,?,?,?,?,?,?,?,?)')
       .run('s-oc', 'opencode', ses, '/w/alpha', 1, 1, 'dev-b', 'dev-b', 1);
@@ -735,10 +735,10 @@ describe('projects/ で始まらない写し（opencode の本文）', () => {
     expect(fs.readFileSync(remoteTranscriptPath(home, 'dev-b', `opencode/${ses}.json`), 'utf8')).toBe('{"x":1}\n');
   });
 
-  it('知らない形の path（projects/ と opencode/ の外）が client を通り抜けて puller に届いても、行ごとの失敗として 3 回で飛ばし、ほかの本文は止めない', async () => {
+  it('知らない形の path（projects/ と opencode/ の外）が client を通り抜けて puller に到着しても、行ごとの失敗として 3 回で飛ばし、ほかの本文は止めない', async () => {
     const OPENCODE_PATH = 'elsewhere/ses_0123456789abcdefABCDEF.json';
     await putRemote('dev-b', `projects/-w-alpha/${UUID}.jsonl`, '{"a":1}\n');
-    // 2 番目の行を、client が開いた後の opencode の写しに差し替える（鍵名の検査を持たない client を真似る）。
+    // 2 番目の行を、client が開いた後の opencode のコピーに差し替える（鍵名の検査を持たない client を真似る）。
     const own = await putRemote('dev-a', `projects/-w-alpha/${OTHER}.jsonl`, 'mine\n');
     await putRemote('dev-b', `projects/-w-alpha/${OTHER}.jsonl`, '{"b":2}\n');
     const swap = (e: FileEntry): FileEntry => (e.key === own.key ? { ...e, deviceId: 'dev-b', origin: 'dev-b', path: OPENCODE_PATH } : e);
@@ -760,7 +760,7 @@ describe('projects/ で始まらない写し（opencode の本文）', () => {
     expect(state.getNumber('filesSeq', -1)).toBe(1);
     expect(errors).toHaveLength(1);
     expect(errors[0]!.message).toContain(OPENCODE_PATH);
-    // 2 回目：同じ所から読み直すが、降ろし済みの本文は降ろし直さない。鳴らさない。
+    // 2 回目：同じ所から読み直すが、ダウンロード済みの本文はダウンロードし直さない。鳴らさない。
     expect(await p.pullNow()).toEqual({ downloaded: 0 });
     expect(state.getNumber('filesSeq', -1)).toBe(1);
     expect(errors).toHaveLength(1);
@@ -779,17 +779,17 @@ describe('projects/ で始まらない写し（opencode の本文）', () => {
 });
 
 /**
- * 新しく参加した PC での降ろし方。
- * 一覧を先に読み切り、新しい会話から順に降ろす。降ろす前に空きを見て、残す分を割るならそこで止める。
+ * 新しく参加した PC でのダウンロードの方法。
+ * 一覧を先に読み切り、新しい会話から順にダウンロードする。ダウンロードする前に空きを見て、残す分を割るならそこで止める。
  */
-describe('新しい会話から順に、空きを見て降ろす', () => {
+describe('新しい会話から順に、空きを見てダウンロードする', () => {
   const S1 = 'a1111111-1111-4111-8111-111111111111';
   const S2 = 'a2222222-2222-4222-8222-222222222222';
   const S3 = 'a3333333-3333-4333-8333-333333333333';
   const rel = (s: string) => `projects/-w-alpha/${s}.jsonl`;
   const T = 1_700_000_000_000;
   const GB = 1024 ** 3;
-  /** 降ろした順。getFile を呼んだ鍵の並びで見る。 */
+  /** ダウンロードした順。getFile を呼んだ鍵の並びで見る。 */
   const fetched = () => {
     const keys: string[] = [];
     const orig = cloud.getFile.bind(cloud);
@@ -810,7 +810,7 @@ describe('新しい会話から順に、空きを見て降ろす', () => {
     expect(diskReserve(20 * GB)).toBe(2 * GB);
   });
 
-  it('上げた順ではなく、新しい会話から順に降ろす（会話の中の写しはまとめて）', async () => {
+  it('上げた順ではなく、新しい会話から順にダウンロードする（会話の中のコピーはまとめて）', async () => {
     const k1 = await putRemote('dev-b', rel(S1), 'one\n', 'transcript', { mtime: T + 1 });
     const k3 = await putRemote('dev-b', rel(S3), 'three\n', 'transcript', { mtime: T + 3 });
     const k2 = await putRemote('dev-b', rel(S2), 'two\n', 'transcript', { mtime: T + 2 });
@@ -822,7 +822,7 @@ describe('新しい会話から順に、空きを見て降ろす', () => {
     expect(state.getNumber('filesSeq', -1)).toBe(4);
   });
 
-  it('同じ写しの古い版は降ろさず、最新の版だけを降ろす', async () => {
+  it('同じコピーの古い版はダウンロードせず、最新の版だけをダウンロードする', async () => {
     await putRemote('dev-b', rel(S1), 'old\n', 'transcript', { mtime: T + 1 });
     await putRemote('dev-b', rel(S1), 'old\nnew\n', 'transcript', { mtime: T + 2 });
     const keys = fetched();
@@ -831,7 +831,7 @@ describe('新しい会話から順に、空きを見て降ろす', () => {
     expect(fs.readFileSync(remoteTranscriptPath(home, 'dev-b', rel(S1)), 'utf8')).toBe('old\nnew\n');
   });
 
-  it('降ろした後の空きが残す分を割るなら、そこで止めて古い会話を残し、区切りもその手前で止める', async () => {
+  it('ダウンロードした後の空きが残す分を割るなら、そこで止めて古い会話を残し、区切りもその手前で止める', async () => {
     const body = 'x'.repeat(99) + '\n';
     await putRemote('dev-b', rel(S1), body, 'transcript', { mtime: T + 1 });
     await putRemote('dev-b', rel(S2), body, 'transcript', { mtime: T + 2 });
@@ -852,7 +852,7 @@ describe('新しい会話から順に、空きを見て降ろす', () => {
     expect(errors).toEqual([]);
   });
 
-  it('止まっている間は、空きが戻るまで一覧を読みに行かない。戻れば続きを降ろして知らせを消す', async () => {
+  it('止まっている間は、空きが戻るまで一覧を読みに行かない。戻れば続きをダウンロードして知らせを消す', async () => {
     const body = 'x'.repeat(99) + '\n';
     await putRemote('dev-b', rel(S1), body, 'transcript', { mtime: T + 1 });
     await putRemote('dev-b', rel(S2), body, 'transcript', { mtime: T + 2 });
@@ -872,7 +872,7 @@ describe('新しい会話から順に、空きを見て降ろす', () => {
     expect(state.getNumber('filesSeq', -1)).toBe(2);
   });
 
-  it('空きが測れない端末では、測らずに降ろす', async () => {
+  it('空きが測れない端末では、測らずにダウンロードする', async () => {
     await putRemote('dev-b', rel(S1), 'one\n');
     const p = make({ diskSpace: () => null });
     expect(await p.pullNow()).toEqual({ downloaded: 1 });

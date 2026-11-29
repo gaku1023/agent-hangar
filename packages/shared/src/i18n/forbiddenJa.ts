@@ -1,5 +1,5 @@
 /**
- * 用語集（docs/superpowers/specs/2026-10-09-glossary.md の 13 章「使わない語」と、その後の章）のうち、機械で見張れるもの。
+ * 用語集（docs/superpowers/specs/2026-10-09-glossary.md の 13 章「使わない語」と、その後の章）のうち、機械で監視できるもの。
  * 辞書の文の試験（i18n/glossary.test.ts）と、CLI の文の試験（packages/cli/src/glossary.test.ts）が使う。
  * 画面には出さない。
  */
@@ -38,7 +38,7 @@ export const FORBIDDEN_JA: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   { pattern: /写し/, use: 'コピー' },
   { pattern: /外す|外し|外せ/, use: '解除する' },
   { pattern: /日を変える|名前を変える|色を変える/, use: '日付を変更、名前を変更、色を変更' },
-  { pattern: /やり終え|いま進めている|一覧の奥/, use: '札の説明（完了したもの、進行中のもの、一覧に表示しないもの）' },
+  { pattern: /やり終え|いま進めている|一覧の奥/, use: 'ステータスの説明（完了したもの、進行中のもの、一覧に表示しないもの）' },
   { pattern: /(?:を|で)探す/, use: '検索' },
   { pattern: /手目/, use: 'ツール呼び出し' },
   { pattern: /降ろせ/, use: '取得できなかった' },
@@ -58,6 +58,8 @@ export const FORBIDDEN_JA: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   { pattern: /送らなかった|それでも送る/, use: '送信しなかった、それでも送信' },
   { pattern: /持ち主/, use: '所有者' },
   { pattern: /手元|相手/, use: 'この PC、他の PC' },
+  // 2026-11-29 に廃止した語（用語集 20 章）。この行に語を書かないよう文字コードで書く。
+  { pattern: /\u672d|\u6bbb|\u91e6|\u9801|\u67f1|\u7a93|\u8033|\u7e01/, use: 'カード、チップ、ラベル、バッジ、通知カード、質問、ステータス、Rust 側、ウィンドウ、期間、ページ、ボタン、パネル、タブ、枠線' },
   { pattern: /読むだけ/, use: '読み取り専用' },
   { pattern: /索引/, use: 'インデックス' },
   { pattern: /既定/, use: 'デフォルト' },
@@ -68,7 +70,7 @@ export const FORBIDDEN_JA: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   { pattern: /困って|代わりの案|直し方の案/, use: '課題、代替案、修正案' },
   { pattern: /最後の活動|審査|聞いたこと/, use: '最終アクティビティ、レビュー、プロンプト' },
   { pattern: /\} 本/, use: '{n} 件' },
-  // 2026-10-17 の文言の洗い直し（用語集 18 章）。造語と擬人化、揺れを見張る。
+  // 2026-10-17 の文言の洗い直し（用語集 18 章）。造語と擬人化、揺れを監視する。
   { pattern: /届(?:い|く)/, use: '受信する' },
   { pattern: /らしい/, use: 'と思われる' },
   { pattern: /延ばす/, use: '延長' },
@@ -85,4 +87,5 @@ export const FORBIDDEN_JA: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   // E2E の作り直し（互換の版 9、用語集 19 章）。参加トークンと IP、所在地の表示をやめた。
   { pattern: /参加トークン/, use: '参加コード' },
   { pattern: /最後の IP|おおよその場所/, use: '（表示しない）' },
+  { pattern: /(?<!文字)起こ[すしさそせ]|届[くけかきこ]|畳[むんまみめ]|拾[うっわいえお]|抱え|預か|預け|見張|降ろ/, use: '起動する、再開する、受信する、送信する、折りたたむ、検出する、保持する、保留する、監視する、ダウンロードする' },
 ];

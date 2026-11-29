@@ -7,7 +7,7 @@ import { upsertShared } from '../db/shared.ts';
 import { ensureSession } from '../indexer/write.ts';
 import { SyncEngine } from './engine.ts';
 
-/** 同じ会話が PC ごとに別の ID を持つとき、届いた ID を手元の ID へ読み替える（#532）。 */
+/** 同じ会話が PC ごとに別の ID を持つとき、到着した ID をローカルの ID へ読み替える（#532）。 */
 
 const OLD = 100;
 
@@ -36,7 +36,7 @@ beforeEach(async () => {
   cloud = new FakeCloudClient({ deviceId: 'a' });
   timers = new FakeTimers();
   timers.now = 1_000_000;
-  // 行が届く前に手元の本文を索引すると、同じ会話に手元の ID ができる。
+  // 行が到着する前にローカルの本文を索引すると、同じ会話にローカルの ID ができる。
   localId = ensureSession(db, 'same', '/this-pc', 'b');
   db.prepare('update sessions set first_prompt = null, ai_title = ?, started_at = 50, last_activity_at = 500 where id = ?').run('手元の題', localId);
   engine = new SyncEngine({ db, deviceId: 'b', client: cloud.asDevice('b'), now: () => timers.now, timers, url: 'https://h', home: '/nonexistent-home' });
@@ -45,8 +45,8 @@ beforeEach(async () => {
 });
 afterEach(() => { engine.stop(); err.mockRestore(); });
 
-describe('別の ID で届いた会話', () => {
-  it('手元の行は ID も cwd も置き場の PC も変えず、足りない所だけ埋める', async () => {
+describe('別の ID で到着した会話', () => {
+  it('ローカルの行は ID も cwd も保存先の PC も変えず、足りない所だけ埋める', async () => {
     await cloud.pushChanges([sessionRow()]);
     await engine.pullNow();
     expect(get('select count(*) c from sessions')).toEqual({ c: 1 });
@@ -54,7 +54,7 @@ describe('別の ID で届いた会話', () => {
     expect(get('select session_id from session_aliases where alias_id = ?', 'other-id')).toEqual({ session_id: localId });
   });
 
-  it('子の行が親より先に届いても、手元の会話に当たり、持ち越しが残らない', async () => {
+  it('子の行が親より先に到着しても、ローカルの会話に当たり、持ち越しが残らない', async () => {
     await cloud.pushChanges([summary('ほかの PC の要約')]);
     await engine.pullNow();
     expect(get("select 1 x from sync_state where key = 'orphans'")).toBeDefined();
@@ -71,14 +71,14 @@ describe('別の ID で届いた会話', () => {
     expect(unsent()).toBe(before);
   });
 
-  it('寄せる前の削除の印と論理削除は手元の会話に当てない', async () => {
+  it('集約する前の削除の印と論理削除はローカルの会話に当てない', async () => {
     await cloud.pushChanges([sessionRow({ deleted_at: 90 }), child('session_states', { status: 'done', trashed_at: 90 })]);
     await engine.pullNow();
     expect(get('select deleted_at from sessions where id = ?', localId)).toEqual({ deleted_at: null });
     expect(get('select status, trashed_at from session_states where session_id = ?', localId)).toEqual({ status: 'done', trashed_at: null });
   });
 
-  it('寄せた後の削除の印は、ほかの PC で利用者が消したものとして当てる', async () => {
+  it('集約した後の削除の印は、ほかの PC で利用者が消したものとして当てる', async () => {
     await cloud.pushChanges([sessionRow()]);
     await engine.pullNow();
     const later = Date.now() + 1000;
@@ -88,7 +88,7 @@ describe('別の ID で届いた会話', () => {
     expect(get('select deleted_at from sessions where id = ?', localId)).toEqual({ deleted_at: later });
   });
 
-  it('手元の方が新しい行は残す', async () => {
+  it('ローカルの方が新しい行は残す', async () => {
     upsertShared(db, 'session_notes', { session_id: localId, name: '手元の名前' }, 'b', 'session_id', 5000);
     await cloud.pushChanges([sessionRow(), child('session_notes', { name: '古い名前' }, 200)]);
     await engine.pullNow();
@@ -110,7 +110,7 @@ describe('別の ID で届いた会話', () => {
   describe('ほかの PC の終わっていない run（#552）', () => {
     const run = (id: string, updatedAt: number, ended_at: number | null = null): ChangeIn => ({ tableName: 'runs', rowId: id, op: 'upsert', updatedAt, payload: { id, session_id: 'other-id', device_id: 'c', kind: 'resume', tmux_name: 't', launch_params: '{}', started_at: 1, ended_at, heartbeat_at: 1, updated_at: updatedAt, origin_device: 'c' } });
 
-    it('読み替えを覚える前の時刻の行は当てず、手元の会話のロックにしない', async () => {
+    it('読み替えを覚える前の時刻の行は当てず、ローカルの会話のロックにしない', async () => {
       await cloud.pushChanges([sessionRow(), run('old-open', OLD)]);
       await engine.pullNow();
       expect(get('select 1 x from runs where id = ?', 'old-open')).toBeUndefined();
@@ -123,7 +123,7 @@ describe('別の ID で届いた会話', () => {
       expect(get('select session_id from runs where id = ?', 'old-ended')).toEqual({ session_id: localId });
     });
 
-    it('読み替えを覚えた後に起きた行は当てる。見送った行も、終わりが届けば当たる', async () => {
+    it('読み替えを覚えた後に起きた行は当てる。見送った行も、終わりが到着すれば当たる', async () => {
       await cloud.pushChanges([sessionRow(), run('r', OLD)]);
       await engine.pullNow();
       const later = Date.now() + 1000;
@@ -134,7 +134,7 @@ describe('別の ID で届いた会話', () => {
     });
   });
 
-  it('上限を超えて捨てた子の行を拾うため、最初の読み替えのあとに写しを 1 度だけ読み直す', async () => {
+  it('上限を超えて捨てた子の行を検出するため、最初の読み替えのあとにコピーを 1 度だけ読み直す', async () => {
     const snapshotDone = () => get("select value from sync_state where key = 'snapshotDone'");
     expect(snapshotDone()).toBeDefined();
     await cloud.pushChanges([sessionRow()]);
@@ -146,7 +146,7 @@ describe('別の ID で届いた会話', () => {
     expect(snapshotDone()).toBeDefined();
   });
 
-  it('手元の行とぶつからなければ、これまでどおり届いた ID で当たる', async () => {
+  it('ローカルの行とぶつからなければ、これまでどおり到着した ID で当たる', async () => {
     await cloud.pushChanges([sessionRow({ provider_session_id: 'another' })]);
     await engine.pullNow();
     expect(get('select id from sessions where provider_session_id = ?', 'another')).toEqual({ id: 'other-id' });

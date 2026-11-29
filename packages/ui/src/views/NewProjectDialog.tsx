@@ -59,7 +59,7 @@ export function NewProjectDialog(props: NewProjectProps) {
     choosePath(p.path);
   }, [props.picked?.n]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 既存のフォルダの事前の問い合わせ（0.6.1）。登録済みのプロジェクトの下か、ほかの PC から届いた同じプロジェクトがあるかを読む。
+  // 既存のフォルダの事前の問い合わせ（0.6.1）。登録済みのプロジェクトの下か、ほかの PC から到着した同じプロジェクトがあるかを読む。
   // 名前を自分で直したときだけ名前を添える（弱い一致をその名前で見る）。
   const target = mode === 'dir' ? path.trim() : '';
   const askName = nameTouched ? name.trim() : '';
@@ -70,7 +70,7 @@ export function NewProjectDialog(props: NewProjectProps) {
   }, [target, askName]);   // eslint-disable-line react-hooks/exhaustive-deps
   const { data: inspected, loading: inspecting } = inspectOf(props.inspect, target || null);
   // 登録済みのプロジェクトの下なら、既定は作らずにそのプロジェクトを開く（試作の 6 の A）。「別のプロジェクトにする」で分けて登録する。
-  // ほかの PC から届いた同じプロジェクトがあれば、既定はそれに結び付ける。「新しく作る」で新しいプロジェクトにする。切り替えはパスごとである。
+  // ほかの PC から到着した同じプロジェクトがあれば、既定はそれに結び付ける。「新しく作る」で新しいプロジェクトにする。切り替えはパスごとである。
   const [splitAt, setSplitAt] = useState<string | null>(null);
   const [linkNewAt, setLinkNewAt] = useState<string | null>(null);
   const enclosing = inspected && !inspected.registered ? inspected.enclosing : null;
@@ -99,7 +99,7 @@ export function NewProjectDialog(props: NewProjectProps) {
   const shown = props.dirs.filter((d) => !needle || d.name.toLowerCase().includes(needle));
   const current = shown.length ? Math.min(active, shown.length - 1) : -1;
   const rowId = (i: number) => `${uid}-dir-${i}`;
-  // キーで動かした行を、一覧の箱の中だけで見える位置へ寄せる。
+  // キーで動かした行を、一覧の箱の中だけで見える位置へスクロールする。
   // scrollIntoView は WebKit で外側の箱（アプリ全体）までずらすので使わない。
   const rowsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -115,7 +115,7 @@ export function NewProjectDialog(props: NewProjectProps) {
     // Enter は行を選ぶだけで、送信はしない。
     else if (e.key === 'Enter') { e.preventDefault(); if (current >= 0) choosePath(shown[current]!.path); }
   };
-  // 作る場所。作成場所が空なら選んだ場所で、設定が届く前は仮の場所にする。区切りは画面の OS に合わせる。
+  // 作る場所。作成場所が空なら選んだ場所で、設定が到着する前は仮の場所にする。区切りは画面の OS に合わせる。
   const root = rootless ? parent.trim() : props.workspaceRoot ?? joinPath('~', 'workspace');
   // 作成場所が空で、作る場所をまだ選んでいなければ送れない。
   // 既存のフォルダの事前の問い合わせを待つ間も送れない（開くか、分けるか、結び付けるかが決まらないため）。

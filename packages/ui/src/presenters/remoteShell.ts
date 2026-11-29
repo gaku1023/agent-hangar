@@ -3,7 +3,7 @@ import type { Store } from '../store/store.ts';
 import { remoteTabsOf } from '../store/remoteShell.ts';
 import type { TabItemProps } from './session.ts';
 
-/** WS の {t:'remote'} の札から t を除いたもの（runtime/terminals.ts の RemoteLink と同じ形）。 */
+/** WS の {t:'remote'} のメッセージから t を除いたもの（runtime/terminals.ts の RemoteLink と同じ形）。 */
 export type RemoteLinkState = Omit<RemoteShellStatusMsg, 't'>;
 
 /** peer chat の画面のタブ列で、チャット本体のタブの id。remote のタブの id（サーバが振る）とは重ならない。 */
@@ -15,7 +15,7 @@ export const REASON_KEY = {
   'no-mux': 'remoteShell.reason.noMux', 'no-client': 'remoteShell.reason.noClient', outdated: 'remoteShell.reason.outdated', dropped: 'remoteShell.reason.dropped', 'bad-cwd': 'remoteShell.reason.badCwd',
 } as const satisfies Record<RemoteShellFailure, string>;
 
-/** 輪を出す間か。札がまだ届いていない間は、つないでいる途中として扱う。 */
+/** 輪を出す間か。メッセージがまだ到着していない間は、つないでいる途中として扱う。 */
 export const remoteBusy = (link: RemoteLinkState | null): boolean => link === null || link.phase === 'connecting' || link.phase === 'retrying';
 
 export type RemoteShellFace = {
@@ -31,7 +31,7 @@ export type RemoteShellFace = {
   address: string | null;
 };
 
-/** 札から、画面が決めること（輪、薄め、理由の文）を引く。device は相手の PC の名前。 */
+/** メッセージから、画面が決めること（輪、薄め、理由の文）を引く。device は他の PC の名前。 */
 export function presentRemoteShell(link: RemoteLinkState | null, device: string, t: Translate): RemoteShellFace {
   const phase = link?.phase ?? 'connecting';
   const reason: RemoteShellFailure | null = phase === 'failed' ? link?.reason ?? 'dropped' : null;
@@ -52,7 +52,7 @@ export type PeerShellProps = {
 
 /**
  * peerTab は保存されたまま、タブが閉じていることがある。store.remoteTabs にあるものだけを選んだとみなし、無ければ本体を出す。
- * deviceName は、store.devices になければ会話の相手の PC（peerChat の device）、それも無ければ id にする。
+ * deviceName は、store.devices になければ会話の他の PC（peerChat の device）、それも無ければ id にする。
  */
 export function presentPeerShell(store: Store, sessionId: string, peerTab: string | null, chatTitle: string, t: Translate): PeerShellProps {
   const list = remoteTabsOf(store, sessionId);

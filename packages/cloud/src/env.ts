@@ -24,14 +24,14 @@ export type Env = {
   DB: D1Database;
   BUCKET: R2Bucket;
   /**
-   * 呼び鈴（bell.ts の HangarBell）。
-   * rc.1 の設定のまま再配備していない Worker には無いので、省ける形にする。無ければ鳴らさず、問い合わせは 503 で返す。
+   * 常時接続（bell.ts の HangarBell）。
+   * rc.1 の設定のまま再配備していない Worker には無いので、省ける形にする。無ければ通知せず、問い合わせは 503 で返す。
    */
   BELL?: DurableObjectNamespace;
   BOOTSTRAP_TOKEN_HASH: string;
   USAGE_API_TOKEN?: string;
   CF_ACCOUNT_ID?: string;
-  /** 呼び鈴の答えの待ちを短くする。試験のためだけのもので、実物の配備では置かない（bell.ts の askTimeoutMs）。 */
+  /** 常時接続の答えの待ちを短くする。試験のためだけのもので、実物の配備では置かない（bell.ts の askTimeoutMs）。 */
   BELL_ASK_TIMEOUT_MS?: string;
 };
 

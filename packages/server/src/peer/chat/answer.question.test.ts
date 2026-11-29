@@ -5,7 +5,7 @@ import { createPeerAnswerer, dialogMatches, parseDialog } from './answer.ts';
 import { pendingAskFrom } from './hostView.ts';
 import { LONG_QUESTION_TEXT, LONG_QUESTION_WIN, SHORT_QUESTION_MAC } from './questionDialogs.fixtures.ts';
 
-// 質問の札を、実機の見本（questionDialogs.fixtures.ts）で読み、hook の問いの文と照合する試験。
+// 質問を、実機のサンプル（questionDialogs.fixtures.ts）で読み、hook の問いの文と照合する試験。
 
 const ask = (input: string, labels: string[]): PeerChatAsk => ({
   askId: 'a1', kind: 'question', tool: 'AskUserQuestion', input,
@@ -17,7 +17,7 @@ const session = (question: string): HostSession => ({
   activity: { question } as HostSession['activity'], cwd: '/p', lock: false, newerElsewhere: false, remoteOnly: false, takenOver: false,
 });
 
-describe('質問の札の縦線（Claude Code 2.1.325）', () => {
+describe('質問の縦線（Claude Code 2.1.325）', () => {
   it('折り返した長い問いの頭の │ を外して、問いの文を 1 つに読む', () => {
     const d = parseDialog(LONG_QUESTION_WIN)!;
     expect(d.kind).toBe('question');
@@ -30,13 +30,13 @@ describe('質問の札の縦線（Claude Code 2.1.325）', () => {
     expect(dialogMatches(ask(LONG_QUESTION_TEXT, ['VM へ移す（推奨）', '今は PC のまま', '別の案']), d)).toBe(true);
   });
 
-  it('縦線つきの札を、ほかの PC から答えられる札として載せる', () => {
+  it('縦線つきの確認を、ほかの PC から答えられる確認として載せる', () => {
     const a = pendingAskFrom(session(LONG_QUESTION_TEXT), LONG_QUESTION_WIN)!;
     expect(a.answerable).toBeUndefined();
     expect(a.options.map((o) => o.label)).toEqual(['VM へ移す（推奨）', '今は PC のまま', '別の案']);
   });
 
-  it('縦線つきの札に、ほかの PC の答えを打てる', async () => {
+  it('縦線つきの確認に、ほかの PC の答えを打てる', async () => {
     let screen = LONG_QUESTION_WIN;
     const sent: string[] = [];
     const pane = {

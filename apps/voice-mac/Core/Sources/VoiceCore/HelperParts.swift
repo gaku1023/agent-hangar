@@ -45,7 +45,7 @@ public struct ChangeGate<T: Equatable> {
 
 // MARK: - 枠への切り分け
 
-/// 届いた音を決まった長さの枠に切る。余りは次へ持ち越す。
+/// 受信した音を決まった長さの枠に切る。余りは次へ持ち越す。
 public struct Framer {
     public let size: Int
     private var rest: [Float] = []

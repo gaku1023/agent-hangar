@@ -35,13 +35,13 @@ export const defaultInteractive: Interactive = (args, o) =>
   });
 
 /**
- * wrangler がエージェント（AI のコーディング道具）の中で走っているかを見る印。
+ * wrangler がエージェント（AI のコーディングツール）の中で走っているかを見る印。
  * wrangler 4.135 は am-i-vibing 0.5.0 の一覧で判定し（src/utils/detect-agent.ts）、見るのは環境変数だけである（祖先のプロセスは見ない）。
  * エージェントと判定すると、deploy は workers.dev のサブドメインが無いアカウントで、問わずに package.json の名前で登録しに行く
  * （runDeployCommandHandler の autoRegisterWorkersDevSubdomain）。
  * サブドメインは Worker の URL に出て、あとで変えると URL（参加の接続先）が変わるので、利用者が自分で決める。
  * hangar の中の claude から setup cloud を打つことがあるので、ここに挙げた印は wrangler に渡さない。
- * 一覧は、その道具だけが立てる変数に絞った。TERM_PROGRAM や PAGER のように他の用途のある変数との組み合わせで見るものは外さない。
+ * 一覧は、そのツールだけが立てる変数に絞った。TERM_PROGRAM や PAGER のように他の用途のある変数との組み合わせで見るものは外さない。
  */
 export const AGENT_MARKER_ENV: readonly string[] = [
   // Claude Code
@@ -57,7 +57,7 @@ const CLAUDE_CODE_PREFIX = 'CLAUDE_CODE_';
 
 /**
  * wrangler に渡す環境。
- * 手元の環境から、エージェントの印（AGENT_MARKER_ENV と CLAUDE_CODE_ で始まるもの）を外す。
+ * ローカルの環境から、エージェントの印（AGENT_MARKER_ENV と CLAUDE_CODE_ で始まるもの）を外す。
  * アカウント ID が決まっていればそれを立て、計測は切る。base は書き換えない。
  */
 export function wranglerEnv(base: NodeJS.ProcessEnv, accountId: string | null): NodeJS.ProcessEnv {
@@ -169,8 +169,8 @@ export function parseWhoamiJson(text: string): WhoamiResult | null {
 
 /**
  * `wrangler whoami` の表を読む（--json を持たない版のため）。
- * 表は `│ 名前 │ ID │` の行を、アカウントの数だけ並べる。ID の形の升を持つ行だけを拾う。
- * 1 つ目だけを拾うと、アカウントが複数ある人の作り先が並び順で決まってしまう。
+ * 表は `│ 名前 │ ID │` の行を、アカウントの数だけ並べる。ID の形の升を持つ行だけを読み取る。
+ * 1 つ目だけを読み取ると、アカウントが複数ある人の作り先が並び順で決まってしまう。
  */
 export function parseWhoamiTable(text: string): WhoamiResult {
   const accounts: CfAccount[] = [];
@@ -184,7 +184,7 @@ export function parseWhoamiTable(text: string): WhoamiResult {
   return { loggedIn: accounts.length > 0, accounts };
 }
 
-/** `d1 create` の TOML の断片からも、`d1 info --json` の JSON からも同じ形で拾える。 */
+/** `d1 create` の TOML の断片からも、`d1 info --json` の JSON からも同じ形で読み取れる。 */
 export function parseDatabaseId(text: string): string | null {
   const m = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.exec(text);
   return m ? m[0] : null;

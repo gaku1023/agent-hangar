@@ -8,7 +8,7 @@ export type SectionName = 'symptom' | 'steps' | 'cause' | 'fix' | 'notes' | 'pro
 export type ReportInput = { kind: ReportKind; title: string; sections: [SectionName, string][] };
 export type ReportEnv = { hangarVersion: string; claudeVersion: string | null; os: string; arch: string };
 
-/** 本文の末尾に入れる印。作者は検索でこれを拾う。形を変えるときは版を上げる。 */
+/** 本文の末尾に入れる印。作者は検索でこれを検出する。形を変えるときは版を上げる。 */
 export const REPORT_MARKER = '<!-- via-hangar report v1 -->';
 
 /** 種類ごとの節。並びは本文の並びで、required は無ければ断る。 */
@@ -24,7 +24,7 @@ const SECTIONS: Record<ReportKind, { name: SectionName; required: boolean }[]> =
 };
 
 /**
- * 道具の引数を検査して取り出す。種類に無い節は読まない。
+ * ツールの引数を検査して取り出す。種類に無い節は読まない。
  * 空白だけの節は無いものと見る。必須の節が無いか、節が文字列でなければ断る。
  */
 export function parseReportInput(args: Record<string, unknown>): ReportInput {

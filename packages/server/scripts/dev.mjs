@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 開発用のサーバを起こす。HANGAR_DEV=1 を立てて tsx watch に渡す（http/auth.ts の devMode が読む）。
+// 開発用のサーバを起動する。HANGAR_DEV=1 を立てて tsx watch に渡す（http/auth.ts の devMode が読む）。
 import { spawn } from 'node:child_process';
 
 const child = spawn('tsx', ['watch', 'src/main.ts'], { stdio: 'inherit', env: { ...process.env, HANGAR_DEV: '1' }, shell: process.platform === 'win32' });

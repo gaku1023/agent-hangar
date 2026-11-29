@@ -2,7 +2,7 @@ import type { CloudUsageProps } from '../presenters/cloudUsage.ts';
 import { useT } from './primitives/language.tsx';
 
 /**
- * 設定の「使用量と費用」。上に札、下に全部の枠の棒（今日の枠、区切り、今月の枠）。
+ * 設定の「使用量と費用」。上にカード、下に全部の枠の棒（今日の枠、区切り、今月の枠）。
  * 試作 docs/superpowers/specs/2026-10-02-cloud-usage/usage-merged.html の左上が正本。
  * props だけで描き、状態を持たない。
  */

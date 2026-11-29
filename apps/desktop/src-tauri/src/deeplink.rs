@@ -54,7 +54,7 @@ pub fn deep_link_to_hash(raw: &str) -> Option<String> {
                 (Some((k, v)), None) if k == "q" => v.into_owned(),
                 _ => return None,
             };
-            // 空の検索語は `parseRoute` が落とすので、こちらでも落として `#/sessions` に寄せる。
+            // 空の検索語は `parseRoute` が落とすので、こちらでも落として `#/sessions` に揃える。
             if q.trim().is_empty() {
                 return Some("#/sessions".to_string());
             }

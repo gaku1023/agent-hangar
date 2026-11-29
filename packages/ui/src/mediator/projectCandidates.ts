@@ -9,7 +9,7 @@ import type { Input, State, Step } from './types.ts';
  * 開くと候補を取り（答えは Store の folderCandidates。フォルダの中からの開いた時点の親にも使う）、送ると作成場所を決めてから、選んだフォルダをまとめて登録する。
  * フォルダの中からの親の直下は、ダイアログが頼むたびに取る（答えは Store の workspaceChildren）。
  * 入口は、ホームの始める前の確認の「プロジェクト」の行、設定のツールの節、新しいプロジェクトのダイアログの「フォルダの中からまとめて選ぶ…」である。
- * 登録できたら閉じて件数を知らせ、準備の確かめを取り直す（帯の行が消える）。登録そのものが失敗したら、開いたまま理由を出す。
+ * 登録できたら閉じて件数を知らせ、準備の確かめを取り直す（バナーの行が消える）。登録そのものが失敗したら、開いたまま理由を出す。
  */
 export function projectCandidatesStep(state: State, store: Store, input: Input): Step | null {
   if (input.kind === 'runtime') {

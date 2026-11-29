@@ -12,8 +12,8 @@ import { fadeIn, motionOn, popOut } from './primitives/motionKit.ts';
 import { usePresence } from './primitives/usePresence.ts';
 
 /**
- * 本文を描くダイアログ。開くときは板の pop（.dialog の CSS）に背景のフェードを添え、閉じるときは popOut で逆にたどってから外す。
- * 外枠は display: contents の箱で、背景（.overlay）と板は Dialog の殻が組む。動かすのは中の .overlay である。
+ * 本文を描くダイアログ。開くときはパネルの pop（.dialog の CSS）に背景のフェードを添え、閉じるときは popOut で逆にたどってから外す。
+ * 外枠は display: contents の箱で、背景（.overlay）とパネルは Dialog の枠が組む。動かすのは中の .overlay である。
  * 閉じている間に選びが消えても、引っ込める間は最後の行を描き続ける。
  */
 function FileDialog(props: { projectId: string; row: InstructionRowProps | null; onClose: () => void }) {

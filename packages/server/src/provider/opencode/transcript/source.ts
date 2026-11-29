@@ -13,16 +13,16 @@ import { convertMessages, messageIdOf, settledCount } from './convert.ts';
  *
  * 読む契機は、状態の面（live.ts）が読んでいる serve の出来事の流れのうち、本文が伸びたことを表すものである（TRIGGERS）。
  * 流れを別に開かないのは、serve 1 本に流れを 1 本だけにし、つなぎ直しと取り直しを状態の面の 1 か所に置くためである。
- * つないだとき（つなぎ直しも）の `server.connected` でも読むので、切れていた間に伸びた分も拾う。
+ * つないだとき（つなぎ直しも）の `server.connected` でも読むので、切れていた間に伸びた分も読み取る。
  *
- * 読み方は、新しい方からページを送り、前に写した最後のメッセージに着いたら止める。その手前（より新しいもの）が続きである。
- * まだ終わっていない返答は、まだ無いものとして写さない（convert.ts の settledCount）。写しは続きを足すだけにするためである。
- * 前に写した最後のメッセージが見つからなければ（巻き戻しで消えた、など）、全部を読み直して作り直しの束にする。
- * どこまで写したかはメモリだけに持つ。載せ直したとき（hangar の再起動、再開）は分からないので、全部を作り直しの束として読み直す。
+ * 読み方は、新しい方からページを送り、前にコピーした最後のメッセージに着いたら止める。その手前（より新しいもの）が続きである。
+ * まだ終わっていない返答は、まだ無いものとしてコピーしない（convert.ts の settledCount）。コピーは続きを足すだけにするためである。
+ * 前にコピーした最後のメッセージが見つからなければ（巻き戻しで消えた、など）、全部を読み直して作り直しの束にする。
+ * どこまでコピーしたかはメモリだけに持つ。載せ直したとき（hangar の再起動、再開）は分からないので、全部を作り直しの束として読み直す。
  */
 
 /**
- * 本文が伸びたことを表す出来事。手順の終わり、文の終わり、使用量、作業の終わり、発言が届いたとき、モデルの切り替え、つないだとき。
+ * 本文が伸びたことを表す出来事。手順の終わり、文の終わり、使用量、作業の終わり、発言が到着したとき、モデルの切り替え、つないだとき。
  * モデルの切り替えは、TUI で /models を選んだ後の最初の送信で届き、本文に model-switched の印が 1 つ入る（返答より先）。
  */
 const TRIGGERS = new Set([
@@ -43,7 +43,7 @@ export type OpencodeTranscriptOptions = {
   events?: (cb: OpencodeEventListener) => () => void;
   /** 1 ページのメッセージの数。既定は 100。 */
   pageSize?: number;
-  /** 出来事から読み直すまでの間。続けて届く出来事（手順の終わり、使用量、文の終わり）を 1 回にまとめる。既定は 150 ミリ秒。 */
+  /** 出来事から読み直すまでの間。続けて到着する出来事（手順の終わり、使用量、文の終わり）を 1 回にまとめる。既定は 150 ミリ秒。 */
   debounceMs?: number;
   requestTimeoutMs?: number;
   log?: (line: string) => void;
@@ -52,7 +52,7 @@ export type OpencodeTranscriptOptions = {
 type Follow = {
   t: OpencodeTranscriptTarget;
   client: OpencodeClient;
-  /** 前に写した最後のメッセージの ID。まだ写していなければ null。 */
+  /** 前にコピーした最後のメッセージの ID。まだコピーしていなければ null。 */
   last: string | null;
   timer: ReturnType<typeof setTimeout> | null;
   running: Promise<void> | null;
@@ -90,7 +90,7 @@ export class OpencodeTranscript implements TranscriptSource {
     for (const f of this.follows.values()) this.clearTimer(f);
   }
 
-  /** 会話を載せ、すぐに全部を読む。同じ会話を載せ直したら、どこまで写したかを忘れて全部を読み直す。 */
+  /** 会話を載せ、すぐに全部を読む。同じ会話を載せ直したら、どこまでコピーしたかを忘れて全部を読み直す。 */
   track(t: OpencodeTranscriptTarget): void {
     this.untrack(t.providerSessionId);
     const f: Follow = { t, client: new OpencodeClient(t.serve, { timeoutMs: this.o.requestTimeoutMs ?? 10_000 }), last: null, timer: null, running: null, again: false };
@@ -171,14 +171,14 @@ export class OpencodeTranscript implements TranscriptSource {
       if (found || page.next === null || page.data.length === 0) break;
       cursor = page.next;
     }
-    // 前に写した最後のメッセージが見つからなければ、集めたのは全部なので、作り直しとして渡す。
+    // 前にコピーした最後のメッセージが見つからなければ、集めたのは全部なので、作り直しとして渡す。
     const reset = !found;
     const oldestFirst = newestFirst.reverse();
     const take = oldestFirst.slice(0, settledCount(oldestFirst));
     const sink = this.sink;
     if (!sink) return;
     if (take.length === 0) {
-      // 写したものが全部消えていたら、空の作り直しで索引を空にする。まだ何も写していなければ渡すものは無い。
+      // コピーしたものが全部消えていたら、空の作り直しで索引を空にする。まだ何もコピーしていなければ渡すものは無い。
       if (reset && f.last !== null) {
         sink.batch(batchOf(f, true, []));
         f.last = null;
@@ -190,7 +190,7 @@ export class OpencodeTranscript implements TranscriptSource {
   }
 }
 
-/** 主線の束。「いま」は最後の道具の呼び出しで、問いは答え（結果）が来たら消える（Claude と同じ畳み方）。使用制限は本文に無いので前の値のままにする。 */
+/** 主線の束。「いま」は最後のツールの呼び出しで、問いは答え（結果）が来たら消える（Claude と同じ集約方法）。使用制限は本文に無いので前の値のままにする。 */
 function batchOf(f: Follow, reset: boolean, records: IndexRecord[]): IndexBatch {
   return {
     agent: 'opencode',

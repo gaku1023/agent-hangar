@@ -8,15 +8,15 @@ import { claudeMcpServers, instructionSources } from './sources.ts';
 
 /**
  * 設定の画面向けの、入にしたら何を渡すかの一覧（docs/superpowers/plans/done/2026-10-28-agent-share.md の T5）。
- * 作業フォルダは決まらないので、利用者の CLAUDE.md（Claude のいまのアカウントの置き場）と、利用者の MCP の登録（.claude.json の mcpServers）だけで作る。
+ * 作業フォルダは決まらないので、利用者の CLAUDE.md（Claude のいまのアカウントのディレクトリ）と、利用者の MCP の登録（.claude.json の mcpServers）だけで作る。
  * 名前のぶつかりは、Codex はいまの Codex アカウントの config.toml、opencode は利用者のグローバルの opencode.json(c) で見る。
  * 読むだけで、何も書かない。秘密（env、headers の値）は返さない。
  */
 export type SharePreviewOptions = {
   agent: SharePreviewAgent;
-  /** Claude のいまのアカウントの置き場。 */
+  /** Claude のいまのアカウントのディレクトリ。 */
   claudeDir: string;
-  /** その置き場の .claude.json（claudeJsonFor で決める）。 */
+  /** そのディレクトリの .claude.json（claudeJsonFor で決める）。 */
   claudeJsonPath: string;
   homeDir: string;
   /** いまの Codex アカウントの CODEX_HOME。 */
@@ -34,7 +34,7 @@ function readText(file: string): string | null {
 }
 const isFile = (p: string): boolean => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 
-/** 登録の本文から、既定が無くて環境にも無い `${VAR}` の最初の名前を拾う。値は読まない。 */
+/** 登録の本文から、既定が無くて環境にも無い `${VAR}` の最初の名前を取得する。値は読まない。 */
 function missingEnvName(raw: unknown, env: Record<string, string | undefined>): string | undefined {
   const re = /\$\{([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}/g;
   for (const m of JSON.stringify(raw ?? null).matchAll(re)) if (m[2] === undefined && env[m[1]!] === undefined) return m[1];

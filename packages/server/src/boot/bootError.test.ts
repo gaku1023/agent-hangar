@@ -17,7 +17,7 @@ const blockFile = (home: string) => {
 };
 
 describe('起動の失敗の種類（classifyBootError）', () => {
-  it('DB の控えが取れなかった失敗は db-backup-failed で、控えのファイルと置き場を params に持つ', () => {
+  it('DB の控えが取れなかった失敗は db-backup-failed で、控えのファイルとディレクトリを params に持つ', () => {
     const file = path.join(root, 'backups', 'db', 'hangar-v16-20261009T000000000Z.db');
     const e = classifyBootError(new DbBackupError(file, new Error('ENOSPC')));
     expect(e.kind).toBe('db-backup-failed');
@@ -54,14 +54,14 @@ describe('起動の失敗の種類（classifyBootError）', () => {
 });
 
 describe('boot-error.json を書く（writeBootError）', () => {
-  it('置き場に { kind, params, detail } だけを書く。置き場がまだ無くても作る', () => {
+  it('ディレクトリに { kind, params, detail } だけを書く。ディレクトリがまだ無くても作る', () => {
     const home = path.join(root, 'new', 'home');
     expect(writeBootError(home, new DbTooOldError('/x/hangar.db', 3, 16))).toBe(true);
     expect(bootErrorPath(home)).toBe(path.join(home, 'boot-error.json'));
     expect(read(home)).toEqual({ kind: 'db-too-old', params: { file: '/x/hangar.db', found: 3, baseline: 16 }, detail: expect.stringContaining('バージョン 3') });
   });
 
-  it('置き場の設定の言語で detail を書く。設定が無いか壊れていれば OS の表示言語、言語の無い設定と知らない言語は日本語', () => {
+  it('ディレクトリの設定の言語で detail を書く。設定が無いか壊れていれば OS の表示言語、言語の無い設定と知らない言語は日本語', () => {
     vi.stubEnv('HANGAR_OS_LANGUAGE', 'en');
     const e = new DbTooOldError('/x/hangar.db', 3, 16);
     const detailIn = (home: string): unknown => { writeBootError(home, e); return (read(home) as { detail: string }).detail; };
@@ -95,7 +95,7 @@ describe('boot-error.json を書く（writeBootError）', () => {
 });
 
 describe('古い boot-error.json を消す（clearBootError）', () => {
-  it('あれば消す。無くても、置き場が無くても、消せなくても投げない', () => {
+  it('あれば消す。無くても、ディレクトリが無くても、消せなくても投げない', () => {
     writeBootError(root, new Error('boom'));
     clearBootError(root);
     expect(fs.existsSync(bootErrorPath(root))).toBe(false);

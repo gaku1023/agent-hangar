@@ -61,7 +61,7 @@ describe('POST /api/events/bindings', () => {
     expect(await json(await send('POST', '/api/events/bindings', input()))).toEqual({ hook: { status: 'failed', message: 'gh not found' } });
     expect(listBindings(t.db)).toEqual([]);
     expect(changed).not.toHaveBeenCalled();
-    // 付け直せたら、札は none（結び付けが組を持つので registered）に戻る。
+    // 付け直せたら、表示は none（結び付けが組を持つので registered）に戻る。
     expect((await send('POST', '/api/events/bindings', input())).status).toBe(200);
     expect(await json(await send('GET', '/api/events/repo-hook/octo/repo'))).toEqual({ hook: { status: 'registered' } });
   });

@@ -13,8 +13,8 @@ import type { OpencodeShareConfig } from '../../share/opencode.ts';
 import { modelOf } from './transcript/convert.ts';
 
 /**
- * opencode の会話を hangar から起こす面（docs/design.md「opencode の起動」）。
- * hangar の会話 1 つに serve を 1 本起こし（serve/manager.ts）、API で会話を作ってから、TUI を tmux の中でその serve につなぐ。
+ * opencode の会話を hangar から起動する面（docs/design.md「opencode の起動」）。
+ * hangar の会話 1 つに serve を 1 本起動し（serve/manager.ts）、API で会話を作ってから、TUI を tmux の中でその serve につなぐ。
  */
 
 /** hangar の MCP の名前。opencode の設定の `mcp.servers` の鍵で、モデルは Code Mode の中から `tools.hangar.…` で呼ぶ。 */
@@ -32,7 +32,7 @@ export type OpencodeServes = {
 /**
  * serve にだけ足す設定。hangar の MCP を remote で、この run の秘密を Authorization の header で渡す。
  * permissions は許可のひな形（permissionPreset.ts）で、渡されたときだけ 2.x の `permissions` に並びのまま入れる。
- * extra は起動前の準備が重ねる設定（1 モデルに寄せるときの agent と small_model の上書き）。
+ * extra は起動前の準備が重ねる設定（1 モデルに集約するときの agent と small_model の上書き）。
  * 利用者の opencode.json は書き換えない（opencode はこれを利用者の設定に重ねて読む）。
  */
 export function hangarServeConfig(mcp: { url: string; secret: string }, permissions: readonly OpencodePermissionRule[] | null = null, extra: Record<string, unknown> = {}, share: OpencodeShareConfig | null = null): string {
@@ -58,12 +58,12 @@ export function instructionValue(entries: readonly InjectionEntry[]): string | n
 }
 
 /**
- * tmux の中で起こす TUI。返った ID の会話を、その会話の serve につなぐ。
+ * tmux の中で起動する TUI。返った ID の会話を、その会話の serve につなぐ。
  * パスワードは環境（`OPENCODE_PASSWORD`）で渡し、argv に載せない（URL に入れても通るが、argv は `ps` で誰からも読める）。
  * tmux の `-e` で渡すと tmux クライアントの argv とセッションの環境に残るので、秘密の環境（`secretEnv`）として 0600 のファイルから包みに読ませる。
  * `--auto` は自動承認がオンのときだけ、初期プロンプトは `--prompt` で渡す（2.1.4 では `-s` の会話にそのまま送られる）。
  * Claude だけの指定（effort、追加ディレクトリ、worktree、Remote Control）は捨てる。RunManager が入口で断る。
- * 起こすものへは CLAUDE 系と HANGAR_* を持ち込まない。アカウントの置き場（CLAUDE_CONFIG_DIR）も opencode には効かせない（決定 9）。
+ * 起動するものへは CLAUDE 系と HANGAR_* を持ち込まない。アカウントのディレクトリ（CLAUDE_CONFIG_DIR）も opencode には効かせない（決定 9）。
  */
 export function planOpencode(bin: string, providerSessionId: string, spec: LaunchSpec, serve: Pick<ServeInfo, 'url' | 'password'>, droppedEnv: readonly string[]): LaunchPlan {
   const argv = [bin, spec.cwd, '--server', serve.url, '-s', providerSessionId];
@@ -110,17 +110,17 @@ function serveRulesOf(deps: Pick<MaterializeDeps, 'permissions'>, spec: LaunchSp
 const AVAILABLE_SHOWN = 5;
 
 /**
- * 新しい会話を起こす前の下ごしらえ。返すのは opencode が振った会話の ID である。
- * 1. serve を会話のフォルダで起こす（hangar の MCP の設定と、許可のひな形を足して）。
+ * 新しい会話を起動する前の下ごしらえ。返すのは opencode が振った会話の ID である。
+ * 1. serve を会話のフォルダで起動する（hangar の MCP の設定と、許可のひな形を足して）。
  * 2. ID を付けずに `POST /api/session` で会話を作る。hangar が決めた ID の会話は、OpenCode Zen の無料枠のモデルが FreeTierError（403）で断るからである。
  * 3. 追記を `PUT …/instructions/entries/hangar` で差し込む。API が無い版でも起動は続け、知らせだけ出す。
- * 4. hangar の MCP が connected になるのを待つ。待たずに最初のプロンプトを送ると、1 歩目の Code Mode の目録に hangar の道具が載らない。
+ * 4. hangar の MCP が connected になるのを待つ。待たずに最初のプロンプトを送ると、1 歩目の Code Mode の一覧に hangar のツールが載らない。
  *    上限を過ぎても、failed でも、起動は続ける（2 歩目から呼べるようになる）。
- * 会話を作れなければ、起こした serve を止めて投げる。
+ * 会話を作れなければ、起動した serve を止めて投げる。
  *
  * 再開（resume）は、終わった画面の「再開」から来る。既にある会話（mode.id）に、新しい serve でつなぎ直す。
- * serve が残っていれば先に止める。起きている serve には新しい run の MCP の秘密を当て直せない（ensure の config は起こすときにだけ効く）からである。
- * 会話は作らず、追記を PUT し直し（serve を起こし直すと追記は消える）、MCP を待つ。
+ * serve が残っていれば先に止める。起きている serve には新しい run の MCP の秘密を当て直せない（ensure の config は起動するときにだけ効く）からである。
+ * 会話は作らず、追記を PUT し直し（serve を再起動すると追記は消える）、MCP を待つ。
  * 起動前の準備は、会話が最後に使ったモデル（lastSessionModel）について走らせる。
  * フォークは受けない（caps.fork が偽で、RunManager が入口で断る）。
  */
@@ -137,13 +137,13 @@ export async function materializeOpencode(deps: MaterializeDeps, mode: Materiali
     let model = spec.model;
     if (spec.prep && deps.providerPreps?.any() && !spec.prep.choice.skip) await prepareProviders(deps, deps.providerPreps, serve, spec);
     if (spec.prep && deps.localServers) await prepareServers(deps, deps.localServers, serve, spec);
-    // モデルの有無は、接続先の準備（サーバーを起こすコマンド）の後、モデルを載せる前に確かめる。準備を飛ばす答えでも確かめる（無いモデルでは最初の発言で必ず落ちる）。
+    // モデルの有無は、接続先の準備（サーバーを起動するコマンド）の後、モデルを載せる前に確かめる。準備を飛ばす答えでも確かめる（無いモデルでは最初の発言で必ず落ちる）。
     // 外のターミナルからの起動（prep が無い）は確かめない。選び直す画面が無く、TUI の /models で替えられるからである。
     if (spec.prep && deps.localListing && mode.kind === 'start') await checkSessionModel(deps, deps.localListing, serve, spec);
     // LM Studio の段は新しい会話だけ（問いに答える画面が新しいセッションのダイアログにしか無い）。再開は接続先の準備だけを走らせる。
     if (spec.prep && deps.localModels && !spec.prep.choice.skip && mode.kind === 'start') ({ serve, model, later } = await prepareModels(deps, deps.localModels, serve, spec));
     // 統括の規則は会話の permissions にも載せる。opencode は会話の規則を agent の規則（利用者の agent ごとの規則を含む）より後に照らすので、利用者の規則に勝つ。
-    // 再開では当て直す（前の版の hangar が作った会話や、途中で書き換えられた会話でも、統括の規則にそろえる）。当て直せなければ起こさない。
+    // 再開では当て直す（前の版の hangar が作った会話や、途中で書き換えられた会話でも、統括の規則にそろえる）。当て直せなければ起動しない。
     const lock = spec.handsOff ? [...ORCHESTRATOR_OPENCODE_RULES] : undefined;
     if (mode.kind === 'resume') {
       providerSessionId = mode.id;
@@ -165,7 +165,7 @@ export async function materializeOpencode(deps: MaterializeDeps, mode: Materiali
 
 /**
  * 起動前に、会話と agent が使う接続先の準備のコマンドを走らせる（docs/design.md「接続先の準備」）。LM Studio のモデルを整えるより先に走らせる。
- * 使う接続先は起きた serve の設定の層から読む。答えが「1 モデルに寄せる」なら、そのモデルの接続先だけを使う。
+ * 使う接続先は起きた serve の設定の層から読む。答えが「1 モデルに集約する」なら、そのモデルの接続先だけを使う。
  * 準備のある接続先が無ければ何もしない。失敗は ProviderPrepFailed で投げる（起動の口が serve を止めて断る）。
  */
 export async function prepareProviders(deps: MaterializeDeps, preps: ProviderPreps, serve: ServeInfo, spec: LaunchSpec): Promise<void> {
@@ -198,8 +198,8 @@ export async function prepareServers(deps: MaterializeDeps, servers: Pick<LmServ
 
 /**
  * 起動前に、会話のモデルがこの PC のローカルのサーバー（LM Studio など）にあるかを確かめる（docs/design.md「起動前の準備」の「モデルの有無」）。
- * opencode.json のモデルは PC の間で共有されるので、ほかの PC にだけあるモデルも候補に出る。無いモデルで起こすと、最初の発言でサーバーが 400 を返して会話が止まる。
- * 確かめるのは会話のモデル（1 モデルに寄せる答え、指定、設定の既定の順）だけで、この PC でない接続先は聞かない。
+ * opencode.json のモデルは PC の間で共有されるので、ほかの PC にだけあるモデルも候補に出る。無いモデルで起動すると、最初の発言でサーバーが 400 を返して会話が止まる。
+ * 確かめるのは会話のモデル（1 モデルに集約する答え、指定、設定の既定の順）だけで、この PC でない接続先は聞かない。
  * 無ければ使えるモデルを添えて、サーバーにつながらなければそう言って、MessageError で断る（起動の口が serve を止めて断る）。
  */
 export async function checkSessionModel(deps: MaterializeDeps, listing: LocalModelListing, serve: ServeInfo, spec: LaunchSpec): Promise<void> {
@@ -209,7 +209,7 @@ export async function checkSessionModel(deps: MaterializeDeps, listing: LocalMod
   if (!model || slash <= 0) return;
   const provider = model.slice(0, slash);
   const [rows, configured] = await Promise.all([client.providerRows(spec.cwd), client.configuredBaseURLs(spec.cwd)]);
-  // 接続先がこの PC の opencode に無い（つないでいない、opencode.json にも無い）なら、起こしても「Model unavailable」で止まる（#698）。
+  // 接続先がこの PC の opencode に無い（つないでいない、opencode.json にも無い）なら、起動しても「Model unavailable」で止まる（#698）。
   // 起きたばかりの serve は接続先の行を空で答えることがあるので、行が空のときは決めない。
   if (rows.length > 0 && !rows.some((r) => r.id === provider) && !configured.has(provider)) {
     const device = deps.deviceName?.() || msg('launchPrep.device.thisPc');
@@ -233,8 +233,8 @@ export async function checkSessionModel(deps: MaterializeDeps, listing: LocalMod
 /**
  * 起動前に、会話と agent が使うローカルのモデルを整える（docs/design.md「起動前の準備」）。
  * 使うモデルは起きた serve の設定の層から読む（場所の opencode.json も重なるので、hangar が自分で読むより確か）。
- * 答えが「1 モデルに寄せる」（choice.singleModel）なら、agent と small_model のモデルをそのモデルに上書きする設定で serve を起こし直し、会話もそのモデルで作る。
- * 返すのは、使う serve（起こし直したらその serve）と会話のモデル。
+ * 答えが「1 モデルに集約する」（choice.singleModel）なら、agent と small_model のモデルをそのモデルに上書きする設定で serve を再起動、会話もそのモデルで作る。
+ * 返すのは、使う serve（再起動たらその serve）と会話のモデル。
  */
 export async function prepareModels(deps: MaterializeDeps, local: LocalModelsDeps, serve: ServeInfo, spec: LaunchSpec): Promise<{ serve: ServeInfo; model: string | undefined; later: () => Promise<void> }> {
   const prep = spec.prep!;
@@ -262,7 +262,7 @@ export async function prepareModels(deps: MaterializeDeps, local: LocalModelsDep
 const DEFAULT_PRIMARY = 'build';
 
 /**
- * 動いている会話のモデルを整え直す（起動後に長さが足りずに落ちた札の「整えて再開」）。serve は起こし直さない。
+ * 動いている会話のモデルを整え直す（起動後に長さが足りずに落ちた通知カードの「整えて再開」）。serve は起動し直さない。
  * 利用者が頼んだので、使うモデルが短く載っていれば、手で載せたものでも載せ直す（reloadShort）。ほかのモデルは外さない。
  * model は会話のモデル（分からなければ設定の既定）。
  */

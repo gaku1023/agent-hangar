@@ -138,7 +138,7 @@ describe('checkSessionModel（この PC にモデルがあるか）', () => {
     await expect(checkSessionModel(deps([]), listing({ models: ['other'] }), serve, spec())).rejects.toThrow('lmstudio/gemma はこの PC にありません');
   });
 
-  it('1 モデルに寄せる答えなら、そのモデルを確かめる', async () => {
+  it('1 モデルに集約する答えなら、そのモデルを確かめる', async () => {
     const { serve } = await serveStarting({ providerRowsAfter: 0, rows: lmRow, configProviders: {} });
     const s = { ...spec(), model: 'lmstudio/gemma', prep: { run: preps.begin(undefined), choice: { singleModel: 'lmstudio/nope' } } };
     await expect(checkSessionModel(deps([]), listing({ models: ['gemma'] }), serve, s)).rejects.toThrow('lmstudio/nope はこの PC にありません');

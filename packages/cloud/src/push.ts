@@ -28,7 +28,7 @@ export const META_VAPID = 'vapid';
 const MAX_SUBSCRIPTION_BODY_BYTES = 4 * 1024;
 /** `POST /notices` の本文の上限。 */
 const MAX_NOTICE_BODY_BYTES = 8 * 1024;
-/** push サービスの応答を待つ上限。届かない宛先で要求を抱えたままにしない。 */
+/** push サービスの応答を待つ上限。到達できない宛先で要求を保持したままにしない。 */
 const PUSH_TIMEOUT_MS = 10_000;
 /** tzOffset として受ける幅（分）。実物は -840（UTC+14）から 720（UTC-12）である。 */
 const MAX_TZ_OFFSET = 840;
@@ -65,10 +65,10 @@ async function loadVapid(db: D1Database): Promise<VapidKeys> {
   return importVapidKeys(JSON.parse(value) as StoredVapid);
 }
 
-/** PC ごとの回数の窓（isolate の記憶）。 */
+/** PC ごとの回数の期間（isolate の記憶）。 */
 const noticeWindows = new Map<string, { start: number; n: number }>();
 
-/** 回数を 1 つ数え、上限の内なら true。窓の過ぎたものは、表が膨らんだときに掃く。 */
+/** 回数を 1 つ数え、上限の内なら true。期間の過ぎたものは、表が膨らんだときに掃く。 */
 function takeNotice(deviceId: string, now: number): boolean {
   if (noticeWindows.size > 1000) for (const [k, w] of noticeWindows) if (now - w.start >= NOTICE_RATE.windowMs) noticeWindows.delete(k);
   const w = noticeWindows.get(deviceId);
@@ -167,7 +167,7 @@ noticesApp.post('/', async (c) => {
   if (targets.length === 0) return c.json(out);
   const keys = await vapidOf(db);
   const payload = new TextEncoder().encode(body.sealed);
-  // VAPID の sub は Worker の URL。push サービスが送り手に連絡するための名乗りで、持ち主のメールアドレスは渡さない。
+  // VAPID の sub は Worker の URL。push サービスが送り手に連絡するための名乗りで、所有者のメールアドレスは渡さない。
   const subject = new URL(c.req.url).origin;
   const gone: SubRow[] = [];
   await Promise.all(

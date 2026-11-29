@@ -2,22 +2,22 @@ import { randomUUID } from 'node:crypto';
 import type { LiveSessionDto } from '@agent-hangar/shared';
 
 /**
- * PermissionRequest の hook（台本 launch/hookScript.ts）が、答えを待っている間の待ち合わせの表。
+ * PermissionRequest の hook（スクリプト launch/hookScript.ts）が、答えを待っている間の待ち合わせの表。
  *
- * 札が出ると、claude は PermissionRequest の hook を同期で走らせる。
- * 台本は入力を /hook に送って待ちの id をもらい、/decision を繰り返し呼んで答えを待つ。
- * 札に答える手（peer/chat/answer.ts）は、画面にキーを打つ代わりに、ここへ答えを決める（decide）。
- * 台本は答えを標準出力に書き、claude は札を出さずに（出ていた札を閉じて）その答えを使う。
- * 手元の画面や別の PC が先に答えたとき、claude は hook のプロセスを止めない（Claude Code 2.1.326 で確かめた）。
- * そのため、PostToolUse（AskUserQuestion）、登録が待ちを抜けたこと、会話が一覧から消えたことで、待ちを閉じて台本を抜けさせる。
+ * 確認が出ると、claude は PermissionRequest の hook を同期で走らせる。
+ * スクリプトは入力を /hook に送って待ちの id をもらい、/decision を繰り返し呼んで答えを待つ。
+ * 確認に答える手（peer/chat/answer.ts）は、画面にキーを打つ代わりに、ここへ答えを決める（decide）。
+ * スクリプトは答えを標準出力に書き、claude は確認を出さずに（出ていた確認を閉じて）その答えを使う。
+ * ローカルの画面や別の PC が先に答えたとき、claude は hook のプロセスを止めない（Claude Code 2.1.326 で確かめた）。
+ * そのため、PostToolUse（AskUserQuestion）、登録が待ちを抜けたこと、会話が一覧から消えたことで、待ちを閉じてスクリプトを抜けさせる。
  *
- * 手元だけの一時の事実なので、DB にも同期にも載せない。サーバを起こし直したら忘れる（台本は gone を受けて抜け、札は画面に残る）。
+ * ローカルだけの一時の事実なので、DB にも同期にも載せない。サーバを再起動したら忘れる（スクリプトは gone を受けて抜け、確認は画面に残る）。
  */
 
 /** 決められた答えの形。hook で言えるものだけを持つ。 */
 export type HookChoice = { kind: 'permission'; behavior: 'allow' | 'deny' } | { kind: 'question'; value: string };
 
-/** 札の照合に使う、画面の札の側の見え方（PeerChatAsk の一部）。 */
+/** 確認の照合に使う、画面の確認の側の見え方（PeerChatAsk の一部）。 */
 export type HookAsk = { kind: 'permission' | 'question'; tool?: string; input?: string };
 
 export type HookDecisionInput = {
@@ -32,7 +32,7 @@ export type HookDecisionInput = {
 
 export type WaitResult = { t: 'answer'; output: Record<string, unknown> } | { t: 'gone' } | { t: 'pending' };
 
-/** 画面を読む前に hook が届いた待ちを、一覧に現れなくても残す長さ（permissionAsks.ts と同じ考え方）。 */
+/** 画面を読む前に hook が到着した待ちを、一覧に現れなくても残す長さ（permissionAsks.ts と同じ考え方）。 */
 const UNSEEN_TTL_MS = 30_000;
 /** 待ちの寿命の上限。claude 側の hook の timeout（3600 秒）より少し長い。 */
 const MAX_AGE_MS = 3_700_000;
@@ -75,7 +75,7 @@ export class HookDecisions {
     this.onOpen = o.onOpen ?? (() => {});
   }
 
-  /** hook の入力を待ちとして開き、台本へ渡す id を返す。sessionId は hangar のセッションの id。 */
+  /** hook の入力を待ちとして開き、スクリプトへ渡す id を返す。sessionId は hangar のセッションの id。 */
   open(sessionId: string, d: HookDecisionInput): string {
     const id = randomUUID();
     this.entries.set(id, { id, sessionId, d, at: this.now(), seen: false, output: null, closed: false, wake: null });
@@ -88,7 +88,7 @@ export class HookDecisions {
     return e && e.sessionId === sessionId && !e.closed ? e : null;
   }
 
-  /** 台本の待ち。決まっていれば返し、決まらなければ ms まで待って pending を返す。 */
+  /** スクリプトの待ち。決まっていれば返し、決まらなければ ms まで待って pending を返す。 */
   async wait(sessionId: string, id: string, ms: number): Promise<WaitResult> {
     const e = this.live(id, sessionId);
     if (!e) return { t: 'gone' };
@@ -118,8 +118,8 @@ export class HookDecisions {
   }
 
   /**
-   * 画面の札（ask）に合う待ちへ、答えを決める。合う待ちが無い、まだ決めていない待ちが無い、hook で言えない札は null。
-   * 札の照合は、道具の名前と主な引数（質問は問いの文）である。
+   * 画面の確認（ask）に合う待ちへ、答えを決める。合う待ちが無い、まだ決めていない待ちが無い、hook で言えない確認は null。
+   * 確認の照合は、ツールの名前と主な引数（質問は問いの文）である。
    */
   decide(sessionId: string, ask: HookAsk, choice: HookChoice): { id: string } | null {
     const list = [...this.entries.values()].filter((e) => e.sessionId === sessionId && !e.closed && e.output === null).reverse();
@@ -146,7 +146,7 @@ export class HookDecisions {
     return outOf({ behavior: 'allow', updatedInput: { questions, answers: { [q]: choice.value } } });
   }
 
-  /** そのセッションの、開いていて、まだ答えが決まっていない最新の待ちの入力（札の代わりを作る）。無ければ null。 */
+  /** そのセッションの、開いていて、まだ答えが決まっていない最新の待ちの入力（確認の代わりを作る）。無ければ null。 */
   peek(sessionId: string): HookDecisionInput | null {
     let found: HookDecisionInput | null = null;
     for (const e of this.entries.values()) if (e.sessionId === sessionId && !e.closed && e.output === null) found = e.d;
@@ -160,18 +160,18 @@ export class HookDecisions {
     return n;
   }
 
-  /** 決めた答えが、台本に渡ったか（渡した後は待ちが消えるので、覚えている）。 */
+  /** 決めた答えが、スクリプトに渡ったか（渡した後は待ちが消えるので、覚えている）。 */
   isDelivered(id: string): boolean {
     return this.delivered.has(id);
   }
 
-  /** 台本に渡る前の答えを取り下げる（台本が来ない。画面で打つ道に戻る）。 */
+  /** スクリプトに渡る前の答えを取り下げる（スクリプトが来ない。画面で打つ道に戻る）。 */
   withdraw(id: string): void {
     const e = this.entries.get(id);
     if (e && !e.closed) e.output = null;
   }
 
-  /** 画面で先に答えられた（PostToolUse、取り消し）。そのセッションの、その道具の待ちを閉じる。 */
+  /** 画面で先に答えられた（PostToolUse、取り消し）。そのセッションの、そのツールの待ちを閉じる。 */
   closeTool(sessionId: string, tool: string): void {
     for (const e of [...this.entries.values()]) if (e.sessionId === sessionId && e.d.tool === tool) this.drop(e);
   }
@@ -183,7 +183,7 @@ export class HookDecisions {
 
   /**
    * 実行中の一覧の読み直しのたびに呼ぶ。登録が許可の待ちを抜けた待ち、一覧から消えた会話の待ちを閉じる。
-   * hook と登録の waiting のどちらが先に届くかは決まらないので、待ちを見るまでは閉じない（見ないまま UNSEEN_TTL_MS で閉じる）。
+   * hook と登録の waiting のどちらが先に到着するかは決まらないので、待ちを見るまでは閉じない（見ないまま UNSEEN_TTL_MS で閉じる）。
    */
   apply(live: LiveSessionDto[], now: number): void {
     for (const e of [...this.entries.values()]) {

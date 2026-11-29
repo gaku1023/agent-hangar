@@ -34,7 +34,7 @@ import { decryptStream, encryptStream, fileKeyFrom } from './crypto.ts';
 
 /**
  * 行を封じて開くのに使う鍵の束。この PC の Keyring（sync/keyring.ts）が満たす。
- * 書くときは今の世代（current）を、読むときは行が名乗る世代（at）を引く。手元に無い世代は null。
+ * 書くときは今の世代（current）を、読むときは行が名乗る世代（at）を引く。この PC に無い世代は null。
  */
 export type RowKeyring = { current(): EpochKeys; at(epoch: number): EpochKeys | null };
 
@@ -65,7 +65,7 @@ function isPlainChange(v: unknown): v is ChangeIn {
 
 /**
  * 封じた行を 1 行開く。開けなければ null を返す。
- * 世代の鍵が手元に無い、AAD（k、device_id、updated_at、op、epoch）が合わない、中身の k が名乗る k と違う、のどれでも開けない。
+ * 世代の鍵がこの PC に無い、AAD（k、device_id、updated_at、op、epoch）が合わない、中身の k が名乗る k と違う、のどれでも開けない。
  * 表の一覧に無い表の行（この PC より新しい版の PC が書いた行）は、開けた行として返す。当てる側（apply.ts）が飛ばす。
  */
 export async function openSealedRow(ring: RowKeyring, r: SealedChangeOut): Promise<ChangeOut | null> {
@@ -83,21 +83,21 @@ export async function openSealedRow(ring: RowKeyring, r: SealedChangeOut): Promi
   }
 }
 
-/** 本文の写しの相対パス。主線は `projects/<フォルダ>/<uuid>.jsonl`、サブエージェントはその下の `subagents/agent-<id>.jsonl` である。 */
+/** 本文のコピーの相対パス。主線は `projects/<フォルダ>/<uuid>.jsonl`、サブエージェントはその下の `subagents/agent-<id>.jsonl` である。 */
 const TRANSCRIPT_MAIN_RE = /^projects\/[^/]+\/([^/]+)\.jsonl$/;
 const TRANSCRIPT_AGENT_RE = /^projects\/[^/]+\/([^/]+)\/subagents\/agent-([^/]+)\.jsonl$/;
 
 /**
  * 中身（種類、元の PC、パス）から、そのファイルが置かれるはずの R2 の鍵名を求める。
  * 本文はパスからセッションの UUID とサブエージェントの ID を取り出して transcriptBlobKey に、設定は相対パスのまま configBlobKey に渡す。
- * opencode の本文（`opencode/<会話>.json`）と Codex の本文（`codex/sessions/...` か `codex/archived_sessions/...`）は、会話の ID を持ち主のエージェントの鍵名の求め方（AGENT_SYNC の blobKey）に渡す。
+ * opencode の本文（`opencode/<会話>.json`）と Codex の本文（`codex/sessions/...` か `codex/archived_sessions/...`）は、会話の ID を所有者のエージェントの鍵名の求め方（AGENT_SYNC の blobKey）に渡す。
  * 種類は Worker が受ける `transcript` のままで、path で見分ける。
  * 形の違うパスと、鍵名に使えない端末 ID は null。
  */
 export async function blobKeyFor(index: CryptoKey, deviceId: string, kind: FileKind, origin: string, path: string): Promise<string | null> {
   try {
     if (kind === 'config') return await configBlobKey(index, deviceId, origin, path);
-    // 専用の形の path（opencode の書き出し、Codex の rollout）は、持ち主のエージェントの求め方で求める。
+    // 専用の形の path（opencode の書き出し、Codex の rollout）は、所有者のエージェントの求め方で求める。
     const own = agentOfSyncPath(path);
     if (own !== null) return await AGENT_SYNC[own.provider].blobKey(index, deviceId, origin, own.sessionId, null);
     const sub = TRANSCRIPT_AGENT_RE.exec(path);
@@ -111,7 +111,7 @@ export async function blobKeyFor(index: CryptoKey, deviceId: string, kind: FileK
 
 /**
  * 封じた索引の 1 行を開く。開けなければ null を返す。
- * 世代の鍵が手元に無い、AAD（鍵名、device_id、kind、epoch）が合わない、中身から求めた鍵名が名乗る鍵名と違う、のどれでも開けない。
+ * 世代の鍵がこの PC に無い、AAD（鍵名、device_id、kind、epoch）が合わない、中身から求めた鍵名が名乗る鍵名と違う、のどれでも開けない。
  * 鍵を持つ PC どうしでも、中身と違う鍵名に置いたファイルは信じない（行の k と同じ考え）。
  */
 export async function openSealedFile(ring: RowKeyring, f: SealedFileEntry): Promise<FileEntry | null> {
@@ -131,7 +131,7 @@ export async function openSealedFile(ring: RowKeyring, f: SealedFileEntry): Prom
 export type SealedCloudClientOptions = {
   /**
    * 名簿か keybox が変わったときに呼ぶ（pull で名簿の印の行を見たとき、知らない世代の行を受けたとき）。
-   * 名簿と keybox を読み直し、届いた世代鍵を Keyring に足す。投げると、その pull も倒れる。
+   * 名簿と keybox を読み直し、到着した世代鍵を Keyring に足す。投げると、その pull も倒れる。
    * 名簿の読み書き（RosterStore）が入るまで、既定は何もしない。
    */
   onRoster?: () => Promise<void>;
@@ -142,7 +142,7 @@ export type SealedCloudClientOptions = {
  *
  * push は各行を今の世代の鍵で封じる。k は `/index` の鍵で表名と行 ID から求め、AAD に k、この PC の ID、updated_at、op、世代を入れる。
  * Worker は認証した端末の ID を device_id に書くので、deviceId はこの PC の端末トークンの ID と同じでなければならない。
- * pull と写しは、名簿の印の行（`~roster`）を開かずに onRoster に回し、ほかを行が名乗る世代の鍵で開く。
+ * pull とコピーは、名簿の印の行（`~roster`）を開かずに onRoster に回し、ほかを行が名乗る世代の鍵で開く。
  * 開けなかった行は unreadable に入れる。印の行の epoch は後戻りしうるので、「名簿が変わったかもしれない」以上の意味に使わない。
  * 本文は gzip してから世代の本文の鍵（`/file`）でストリーム暗号に通し、パス、平文の SHA-256、mtime、元の PC はメタとして `/row` の鍵で封じる。
  * 索引は名乗る世代の鍵で開き、本文は索引の世代の鍵で復号する。
@@ -152,7 +152,7 @@ export type SealedCloudClientOptions = {
 export class SealedCloudClient implements CloudClient {
   private readonly ring: Promise<RowKeyring>;
   private readonly onRoster: () => Promise<void>;
-  /** 走らせ終えた名簿の印の行の連番。写しと読み直しで同じ印を見ても、2 度走らせない。印の行は書き換えのたびに末尾の連番で入り直す。 */
+  /** 走らせ終えた名簿の印の行の連番。コピーと読み直しで同じ印を見ても、2 度走らせない。印の行は書き換えのたびに末尾の連番で入り直す。 */
   private rosterSeenSeq = 0;
 
   listDevices?: CloudClient['listDevices'];
@@ -225,14 +225,14 @@ export class SealedCloudClient implements CloudClient {
       body.destroy();
       throw new Error(`file epoch ${meta.epoch} is not the current epoch`);
     }
-    // 中身と違う鍵名に置くと、ほかの PC は開かずに飛ばす。上げても届かないので、ここで断る。
+    // 中身と違う鍵名に置くと、ほかの PC は開かずに飛ばす。上げても到着しないので、ここで断る。
     if ((await blobKeyFor(keys.index, this.deviceId, meta.kind, meta.origin, meta.path)) !== meta.key) {
       body.destroy();
       throw new CloudError(400, errorBody('invalid key'));
     }
     const sealed = await sealFileMeta(keys.row, { key: meta.key, deviceId: this.deviceId, kind: meta.kind, epoch: meta.epoch }, { path: meta.path, sha256: meta.sha256, mtime: meta.mtime, origin: meta.origin });
     // gzip してから暗号化する（逆の順では縮まない）。
-    // pipeline でつなぎ、途中の失敗は Worker へ流す側を壊して putFile まで届ける。
+    // pipeline でつなぎ、途中の失敗は Worker へ流す側を壊して putFile まで伝播させる。
     const enc = new PassThrough();
     const pump = pipeline(body, createGzip(), encryptStream(fileKeyFrom(keys.fileBytes)), enc).catch((e: unknown) => { enc.destroy(e as Error); });
     try {
@@ -252,7 +252,7 @@ export class SealedCloudClient implements CloudClient {
     if (!keys) throw new Error(`no file key for epoch ${epoch}`);
     const raw = await this.wire.getFile(key);
     const out = new PassThrough();
-    // 復号と展開の失敗は、受け取る側の流れを壊して届ける（呼び手の pipeline が倒れる）。
+    // 復号と展開の失敗は、受け取る側の流れを壊して伝播させる（呼び手の pipeline が倒れる）。
     pipeline(raw, decryptStream(fileKeyFrom(keys.fileBytes)), createGunzip(), out).catch((e: unknown) => { out.destroy(e as Error); });
     return out;
   }
@@ -270,7 +270,7 @@ export class SealedCloudClient implements CloudClient {
     opened.forEach((e, i) => {
       const f = page.files[i]!;
       if (e) files.push(e);
-      // 鍵の無い世代の行は、鍵が届けば開けるので名指しで返す（呼び手が後で読み直す）。
+      // 鍵の無い世代の行は、鍵が到着すれば開けるので名指しで返す（呼び手が後で読み直す）。
       else if (ring.at(f.epoch) === null) unreadable.push({ seq: f.seq, epoch: f.epoch });
       // 鍵があっても開けない行（付け替え、鍵名と中身の食い違い）は、何度読んでも開けないので捨てる。
       else dropped++;
@@ -328,8 +328,8 @@ export class SealedCloudClient implements CloudClient {
   }
 
   /**
-   * 頁の行を開く。
-   * 名簿の印の行があれば、先に onRoster を走らせる。新しい世代の鍵が届けば、同じ頁のその世代の行も開ける。
+   * ページの行を開く。
+   * 名簿の印の行があれば、先に onRoster を走らせる。新しい世代の鍵が到着すれば、同じページのその世代の行も開ける。
    */
   private async openPage(ring: RowKeyring, rows: SealedChangeOut[]): Promise<{ changes: ChangeOut[]; unreadable: Unreadable[] }> {
     const marker = rows.filter((r) => r.k === ROSTER_MARKER_K).reduce((m, r) => Math.max(m, r.seq), 0);

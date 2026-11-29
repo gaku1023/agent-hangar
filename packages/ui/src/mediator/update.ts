@@ -6,10 +6,10 @@ import type { Input, State, Step } from './types.ts';
 
 /**
  * update 領域：アプリの自動更新（段 5-4）。
- * 更新の段階（確認中、新しい版あり、取得中、準備完了、失敗）は殻の updater の結果で、Runtime しか知らない事実なので、Store が持つ（store/update.ts）。
+ * 更新の段階（確認中、新しい版あり、取得中、準備完了、失敗）は Rust 側の updater の結果で、Runtime しか知らない事実なので、Store が持つ（store/update.ts）。
  * ここは画面の操作を効果にするだけで、State は変えない（通知の切り替えの notify.ts と同じ作り）。
  * 効果は Runtime が runtime/updater.ts の run に渡す。
- * 更新後の札（リリースノート）を閉じると、札で見せた版を渡し、設定の履歴でその版を開いておく。読みに行くときは設定の「Hangar について」の節へも移る。
+ * 更新後の通知カード（リリースノート）を閉じると、通知カードで見せた版を渡し、設定の履歴でその版を開いておく。読みに行くときは設定の「Hangar について」の節へも移る。
  */
 export function updateStep(state: State, store: Store, input: Input): Step | null {
   if (input.kind !== 'action') return null;

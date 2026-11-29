@@ -19,7 +19,7 @@ export const EVENT_PATH_SQL = "coalesce((select p.path from event_paths p where 
 
 /**
  * 旧い列（file_path_ref）でパスを持つ行のうち、id の小さいほうから limit 行に番号を振り、旧い列を空にする。振った行数を返す（0 なら埋め終わり）。
- * 旧い列の NOT NULL は後から外せないので、空の文字で埋める。空にすると、行が縮んで頁の中に空きができ、後の書き込みが使い回す。
+ * 旧い列の NOT NULL は後から外せないので、空の文字で埋める。空にすると、行が縮んでページの中に空きができ、後の書き込みが使い回す。
  * 1 回は 1 つの取引で、途中で止まっても、振った行は番号のまま、残りは旧い列のままで、次の呼びが続きから振る。
  */
 export function fillPathRefs(db: Db, limit = 5000): number {

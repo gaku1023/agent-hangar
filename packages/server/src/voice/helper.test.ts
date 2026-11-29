@@ -37,7 +37,7 @@ describe('VoiceHelper（偽の補助）', () => {
   let h: VoiceHelper | null = null;
   afterEach(async () => { await h?.stop(); h = null; });
 
-  it('bin が null なら unavailable で何も起こさない', () => {
+  it('bin が null なら unavailable で何も起動しない', () => {
     const spawn = vi.fn();
     h = new VoiceHelper({ bin: null, spawn: spawn as unknown as typeof realSpawn });
     h.start();
@@ -85,7 +85,7 @@ describe('VoiceHelper（偽の補助）', () => {
   });
 });
 
-describe('VoiceHelper の見張り', () => {
+describe('VoiceHelper の監視', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   function fakeChild() {
@@ -105,7 +105,7 @@ describe('VoiceHelper の見張り', () => {
     h.start();
     expect(spawn).toHaveBeenCalledTimes(1);
 
-    // 1 秒、2 秒、4 秒、8 秒と間を空けて起こし直す。
+    // 1 秒、2 秒、4 秒、8 秒と間を空けて再起動する。
     for (const [i, wait] of [1000, 2000, 4000, 8000].entries()) {
       children[i]!.emit('exit', 1, null);
       expect(h.status).toBe('crashed');
@@ -171,7 +171,7 @@ describe('VoiceHelper の見張り', () => {
     vi.advanceTimersByTime(1000);
     t += 120_000;
     children[1]!.emit('exit', 1, null);
-    vi.advanceTimersByTime(1000); // 数え直したので 1 秒で起こす
+    vi.advanceTimersByTime(1000); // 数え直したので 1 秒で起動する
     expect(spawn).toHaveBeenCalledTimes(3);
   });
 });

@@ -13,19 +13,19 @@ import { remoteTranscriptPath } from './puller.ts';
 /**
  * opencode の会話の「この PC で再開」（docs/design.md「opencode の本文の同期」）。
  *
- * Claude は降ろした jsonl を ~/.claude に写して `claude -r` で開く（sync/copy.ts）。
- * opencode の本文は opencode の記録の置き場（SQLite）にあり、hangar はそこを読み書きしない。
- * そこで、降ろした export の JSON を `opencode session import --directory <この PC の場所>` で入れてから、ふだんの再開（RunManager.resumeWith）で開く。
+ * Claude はダウンロードした jsonl を ~/.claude にコピーして `claude -r` で開く（sync/copy.ts）。
+ * opencode の本文は opencode の記録の保存先（SQLite）にあり、hangar はそこを読み書きしない。
+ * そこで、ダウンロードした export の JSON を `opencode session import --directory <この PC の場所>` で入れてから、ふだんの再開（RunManager.resumeWith）で開く。
  *
- * 手元の会話と写しの比べ方は、Claude の大きさの比べ方ではなく、メッセージの ID で行う。
+ * ローカルの会話とコピーの比べ方は、Claude の大きさの比べ方ではなく、メッセージの ID で行う。
  * export の JSON は場所（info.location.directory）を含むので、同じ中身でも PC ごとに大きさが変わるからである。
- * - 写しのメッセージが全部手元にある（写しが古いか同じ）なら、取り込まずに手元の会話を開く。
- * - 手元に会話が無ければ、そのまま取り込む。
- * - 写しに手元に無い続きがあれば、Claude と同じく上書きの承認を求め（local_smaller）、承認があれば手元の書き出しの控えを取ってから置き換える。
+ * - コピーのメッセージが全部この PC にある（コピーが古いか同じ）なら、取り込まずにローカルの会話を開く。
+ * - この PC に会話が無ければ、そのまま取り込む。
+ * - コピーにこの PC に無い続きがあれば、Claude と同じく上書きの承認を求め（local_smaller）、承認があればローカルの書き出しの控えを取ってから置き換える。
  *   既にある ID への import は上書きされない（実物の 2.1.4）ので、置き換えは消してから入れる（provider/opencode/transfer.ts）。
  */
 
-/** 写しと手元の比べ。none は写しも手元も無い、kept は手元を開く、import は手元が無いので入れる、ask は置き換えるかを尋ねる。 */
+/** コピーとローカルの比べ。none はコピーもローカルも無い、kept はローカルを開く、import はローカル側が無いので入れる、ask は置き換えるかを尋ねる。 */
 type Decision = { kind: 'none' } | { kind: 'kept' } | { kind: 'import'; pick: RemotePick } | { kind: 'ask'; pick: RemotePick; replace: ResumeHereReplaceDto['kind']; localSize: number };
 
 function sha256File(file: string): string {
@@ -44,8 +44,8 @@ function messageIds(file: string): string[] | null {
 }
 
 /**
- * 手元に降ろした opencode の写しのうち、台帳（file_sync）の指紋と合う最も新しいものを選ぶ。
- * 自分が上げたもの（device が自分）は選ばない。置き場の組み立ては puller の remoteTranscriptPath に任せる。
+ * この PC にダウンロードした opencode のコピーのうち、台帳（file_sync）の指紋と合う最も新しいものを選ぶ。
+ * 自分が上げたもの（device が自分）は選ばない。保存先の組み立ては puller の remoteTranscriptPath に任せる。
  */
 export function pickRemoteOpencode(db: Db, home: string, self: string, providerSessionId: string): RemotePick | null {
   if (!isSafeKeyId(providerSessionId)) return null;
@@ -63,13 +63,13 @@ export function pickRemoteOpencode(db: Db, home: string, self: string, providerS
   return null;
 }
 
-/** 写しと手元の書き出し（無ければ null）を比べる。 */
+/** コピーとローカルの書き出し（無ければ null）を比べる。 */
 function decide(pick: RemotePick | null, localFile: string | null): Decision {
   if (!pick) return localFile ? { kind: 'kept' } : { kind: 'none' };
   if (!localFile) return { kind: 'import', pick };
   const remoteIds = messageIds(pick.path) ?? [];
   const localIds = messageIds(localFile);
-  // 手元の書き出しが読めなければ、手元の中身が分からないので置き換えるかを尋ねる。
+  // ローカルの書き出しが読めなければ、ローカルの中身が分からないので置き換えるかを尋ねる。
   if (localIds !== null) {
     const have = new Set(localIds);
     if (remoteIds.every((id) => have.has(id))) return { kind: 'kept' };
@@ -87,8 +87,8 @@ function opencodeRow(db: Db, sessionId: string): { id: string; provider_session_
 }
 
 /**
- * 「この PC で再開」の確認に出す、手元の会話を置き換えるか（ResumeHereReplaceDto）。opencode の会話のときだけ答える。
- * 手元は、上げるために書き出した最後のファイル（`~/.agent-hangar/opencode/export/<会話>.json`）で見る。ここでは opencode を起こさない。
+ * 「この PC で再開」の確認に出す、ローカルの会話を置き換えるか（ResumeHereReplaceDto）。opencode の会話のときだけ答える。
+ * ローカル側は、上げるために書き出した最後のファイル（`~/.agent-hangar/opencode/export/<会話>.json`）で見る。ここでは opencode を起動しない。
  */
 export function compareOpencodeForResume(o: { db: Db; home: string; deviceId: string; sessionId: string }): ResumeHereReplaceDto | null {
   const s = opencodeRow(o.db, o.sessionId);
@@ -111,16 +111,16 @@ export type OpencodeResumeDeps = {
   /** この PC の opencode にある会話を書き出し直し、そのファイルを返す。この PC に会話が無ければ null（OpencodeExporter.export）。 */
   exportLocal: (providerSessionId: string) => Promise<string | null>;
   transfer: Pick<OpencodeTransfer, 'importSession'>;
-  /** 取り込みに起こした会話の serve を止める（失敗したとき）。 */
+  /** 取り込みに起動した会話の serve を止める（失敗したとき）。 */
   stopServe: (sessionId: string) => Promise<void>;
-  /** 取り込んだあとの再開。RunManager.resumeWith を渡す（opencode は serve を起こし直してから TUI をつなぐ）。 */
+  /** 取り込んだあとの再開。RunManager.resumeWith を渡す（opencode は serve を再起動してから TUI をつなぐ）。 */
   resume: (sessionId: string) => Promise<LaunchResultDto>;
   /** 本文の控えの世代を刈る。 */
   pruneTranscripts: () => void;
   now?: () => number;
 };
 
-/** opencode の会話を、ほかの PC の写しで取り込んでから再開する。opencode の記録の置き場への書き込みは、ここ（と新しい起動）だけを通る。 */
+/** opencode の会話を、ほかの PC のコピーで取り込んでから再開する。opencode の記録の保存先への書き込みは、ここ（と新しい起動）だけを通る。 */
 export async function resumeOpencodeHere(deps: OpencodeResumeDeps, sessionId: string, overwrite: boolean): Promise<LaunchResultDto | ResumeHereConflictDto> {
   const s = opencodeRow(deps.db, sessionId);
   if (!s) throw new RunError(400, msg('sync.resume.noTranscript'));

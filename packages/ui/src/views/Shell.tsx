@@ -30,7 +30,7 @@ export function Shell(props: ShellProps & { children: ReactNode; overlays: React
     if (shell.dataset.sidebarDropped) { delete shell.dataset.sidebarDropped; return; }
     playSidebarWidth(shell, from);
   }, [props.sidebarWidth]);
-  // 右下の札は .shell の外にあるので、柱の幅は根にも写す（札が柱の左に出る。styles/base.css）。
+  // 右下の通知カードは .shell の外にあるので、パネルの幅は根にも写す（通知カードがパネルの左に出る。styles/base.css）。
   const orchW = orchWidthCss(props.orchestratorWidth ?? ORCH_WIDTH_DEFAULT);
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--orch-w', orchW);
@@ -42,7 +42,7 @@ export function Shell(props: ShellProps & { children: ReactNode; overlays: React
       <Sidebar nav={props.nav} foot={props.foot} collapsed={props.sidebarCollapsed} live={props.live} orch={props.orchNav} history={props.history} />
       {!props.sidebarCollapsed && <SidebarGrip width={props.sidebarWidth} />}
       <Header indexLabel={props.indexLabel} usage={props.usage} account={props.account} sync={props.sync} notices={props.notices} newSession={props.newSession} />
-      {/* 帯は 2 行目に置く。切断の帯だけで、無いときは箱が空になり、:empty で潰れる。保持期間は帯でなくベルの一覧の行になった。 */}
+      {/* バナーは 2 行目に置く。切断のバナーだけで、無いときは箱が空になり、:empty で潰れる。保持期間はバナーでなくベルの一覧の行になった。 */}
       <div className="banners"><ConnectionBanner {...props.conn} /></div>
       <main className="main"><div className="approval-stack"><DeleteApprovalStrip rows={props.approvals} /></div><div className="main-inner">{props.children}</div></main>
       {props.orchestrator && <OrchestratorPillar orch={props.orchestrator} width={props.orchestratorWidth ?? ORCH_WIDTH_DEFAULT} />}

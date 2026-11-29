@@ -30,7 +30,7 @@ describe('hangar.cmd の作り', () => {
     expect([...text].every((c) => c.charCodeAt(0) < 128)).toBe(true);
   });
 
-  it('node を起こす前にバッチを終える。node の行が最後に実行する行で、その前に endlocal と、無い label への goto を置く', () => {
+  it('node を起動する前にバッチを終える。node の行が最後に実行する行で、その前に endlocal と、無い label への goto を置く', () => {
     const lines = commandLines(text);
     const last = lines.at(-1)!;
     expect(last).toMatch(/^endlocal & goto #\S+# 2>nul \|\| /i);
@@ -42,7 +42,7 @@ describe('hangar.cmd の作り', () => {
     expect(lines.filter((l) => l.includes('launch-cli.mjs'))).toHaveLength(1);
   });
 
-  // cmd がどこにも Node を見つけられないときは、Node が何も無いので、殻の札と同じく winget の LTS を先に、nvm-windows を添えて案内する。
+  // cmd がどこにも Node を見つけられないときは、Node が何も無いので、Rust 側のカードと同じく winget の LTS を先に、nvm-windows を添えて案内する。
   it('Node がどこにも無いときは、要る版と、winget の LTS の命令を先に、nvm-windows を添えて案内する', () => {
     const line = commandLines(text).find((l) => /^echo .*not found/i.test(l));
     expect(line).toBeDefined();
@@ -151,10 +151,10 @@ describe.runIf(onWindows)('hangar.cmd を Windows で動かす', () => {
 
   /**
    * Ctrl+C の確かめ。
-   * 隠した新しいコンソールで cmd /c <バッチ> を起こし、バッチが起こした node が、同じコンソールの全員へ Ctrl+C を送る。
+   * 隠した新しいコンソールで cmd /c <バッチ> を起動し、バッチが起動した node が、同じコンソールの全員へ Ctrl+C を送る。
    * 「バッチ ジョブを終了しますか (Y/N)?」が出ると、cmd は答えを待って止まったままになる（隠したコンソールなので誰も答えない）。
    * 出なければ、node が Ctrl+C で終わったところで cmd も終わる。
-   * 試しの仕掛けが本当に Ctrl+C を届けていることは、古い作りのバッチ（node の後に行が続く）が止まったままになることで確かめる。
+   * 試しの仕掛けが本当に Ctrl+C を送っていることは、古い作りのバッチ（node の後に行が続く）が止まったままになることで確かめる。
    */
   const ctrlC =
     "Add-Type -Name K -Namespace W -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern bool GenerateConsoleCtrlEvent(uint e, uint g);'; " +
@@ -163,7 +163,7 @@ describe.runIf(onWindows)('hangar.cmd を Windows で動かす', () => {
     "import { spawnSync } from 'node:child_process';",
     // 引用符の揺れを避けるため、PowerShell には UTF-16LE の base64 で渡す。
     `spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', ${JSON.stringify(Buffer.from(ctrlC, 'utf16le').toString('base64'))}], { stdio: 'ignore' });`,
-    // Ctrl+C が届かなかったときだけ、ここまで来る。少し待ってから普通に終える。
+    // Ctrl+C が到達しなかったときだけ、ここまで来る。少し待ってから普通に終える。
     'setTimeout(() => {}, 10000);',
     '',
   ].join('\n');
@@ -195,10 +195,10 @@ describe.runIf(onWindows)('hangar.cmd を Windows で動かす', () => {
 
   it('Ctrl+C で node が終わると、cmd も問わずに終わる', { timeout: 120_000 }, () => {
     const { root, cmd } = fakeBundle(sendCtrlC);
-    // 対照：node の後に行が続く古い作り。Ctrl+C が届いていれば、ここで問いが出て止まる。
+    // 対照：node の後に行が続く古い作り。Ctrl+C が到達していれば、ここで問いが出て止まる。
     const naive = path.join(root, 'bin', 'naive.cmd');
     fs.writeFileSync(naive, ['@echo off', 'setlocal', '"%HANGAR_NODE%" "%~dp0..\\launch-cli.mjs" %*', 'exit /b %ERRORLEVEL%', ''].join('\r\n'));
-    expect(underCtrlC(naive), '対照のバッチが止まらない。試しの仕掛けが Ctrl+C を届けていない').toBe('hung');
+    expect(underCtrlC(naive), '対照のバッチが止まらない。試しの仕掛けが Ctrl+C を送っていない').toBe('hung');
     // Ctrl+C で終わった node の終了コード（STATUS_CONTROL_C_EXIT、0xC000013A）が、そのまま cmd の終了コードになる。
     expect(underCtrlC(cmd)).toBe('exited -1073741510');
   });

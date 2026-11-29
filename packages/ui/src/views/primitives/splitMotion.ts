@@ -9,16 +9,16 @@ import { motionEase, motionMs, motionValue } from './motion.ts';
  */
 
 export type Rect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
-/** 名前の札の元の姿。位置、文字の大きさ、文字。 */
+/** 名前のラベルの元の姿。位置、文字の大きさ、文字。 */
 export type NameSnap = { text: string; rect: Rect; font: number };
 
-/** --ease-out（cubic-bezier(0.16, 1, 0.3, 1)）に近い指数の曲線。こまごとに補間する名前の札が使う。 */
+/** --ease-out（cubic-bezier(0.16, 1, 0.3, 1)）に近い指数の曲線。こまごとに補間する名前のラベルが使う。 */
 const easeOutExpo = (t: number): number => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 const lerp = (a: number, b: number, e: number): number => a + (b - a) * e;
 
 const enterBlur = (el: Element) => `blur(${motionValue('--blur-in', el)})`;
 
-/** afterHeavyFrames が動きを止めている間の印。名前の札は、これが解けてから飛び始める。 */
+/** afterHeavyFrames が動きを止めている間の印。名前のラベルは、これが解けてから飛び始める。 */
 let held: Promise<void> | null = null;
 /** こまの間隔がこれ以下に戻ったら、重いこまは過ぎたとみなす。 */
 const SMOOTH_FRAME_MS = 20;
@@ -57,7 +57,7 @@ export function afterHeavyFrames(run: () => void): void {
 /**
  * root の中の画面（.screen）の入場（CSS の enter）を、すぐ終わらせる。
  * 分割の形が替わると、ペインの中の画面は描き直されて入場をやり直し、不透明度 0 から出る。その間、ペインの白い地が透ける。
- * 出入りは分割の動きが受け持つので、画面の入場は重ねない。ほかの CSS の動き（端末の縁の明滅など）には触れない。
+ * 出入りは分割の動きが受け持つので、画面の入場は重ねない。ほかの CSS の動き（端末の枠線の明滅など）には触れない。
  */
 export function settleEntrance(root: Element): void {
   if (typeof root.getAnimations !== 'function') return;
@@ -74,7 +74,7 @@ export function nameSnap(el: HTMLElement): NameSnap {
 }
 
 /**
- * 名前の札を、元の位置から target まで、位置と文字の大きさを補間しながら飛ばす。
+ * 名前のラベルを、元の位置から target まで、位置と文字の大きさを補間しながら飛ばす。
  * 行き先は毎こま測り直す（ペインも見出しも同時に動いているため）。飛んでいる間、target は隠す。
  * 動かないときは null。動くときは、途中で止めて後始末をする関数を返す（終われば自分で後始末する）。
  */
@@ -213,8 +213,8 @@ export function previewIn(el: HTMLElement): Animation | null {
 }
 
 /**
- * ドラッグの札の終わり。ok なら入る場所（to の中心）へ縮みながら吸い込まれ、やめたなら元の行（to の左上）へ戻る。to が無ければ、その場で薄れる。
- * 札の座標は、いまの位置を fixed の left と top に書いてから動かす。終わったら解決する。動かないときはすぐ解決する。
+ * ドラッグの表示の終わり。ok なら入る場所（to の中心）へ縮みながら吸い込まれ、やめたなら元の行（to の左上）へ戻る。to が無ければ、その場で薄れる。
+ * 表示の座標は、いまの位置を fixed の left と top に書いてから動かす。終わったら解決する。動かないときはすぐ解決する。
  */
 export function landGhost(el: HTMLElement, to: Rect | null, ok: boolean): Promise<void> {
   if (!motionOn(el)) return Promise.resolve();
@@ -230,7 +230,7 @@ export function landGhost(el: HTMLElement, to: Rect | null, ok: boolean): Promis
 }
 
 /**
- * 外れる前に測った要素を、元の位置に fixed で戻す（閉じるペインと、畳まれる大きな見出しの片付け）。
+ * 外れる前に測った要素を、元の位置に fixed で戻す（閉じるペインと、折りたたまれる大きな見出しの片付け）。
  * below があれば、その直前に差し込んで z-index を付けない。同じ重なりの中で DOM の順に描かれるので、below の下に敷かれる。
  */
 function ghostAt(el: HTMLElement, rect: Rect, below?: Element | null): void {
@@ -266,7 +266,7 @@ export function leavePane(el: HTMLElement, rect: Rect, below?: Element | null): 
   return a.finished.then(gone, gone);
 }
 
-/** 1 つ → 分割で、外れた大きな見出しが、高さ 0 へ畳まれる。 */
+/** 1 つ → 分割で、外れた大きな見出しが、高さ 0 へ折りたたまれる。 */
 export function collapseHead(el: HTMLElement, rect: Rect): Promise<void> {
   if (!motionOn(document.documentElement) || typeof el.animate !== 'function') return Promise.resolve();
   ghostAt(el, rect);
@@ -276,7 +276,7 @@ export function collapseHead(el: HTMLElement, rect: Rect): Promise<void> {
   return a.finished.then(gone, gone);
 }
 
-/** 上の余白を from px から 0 へ。畳まれる大きな見出しの分だけ、下の本体を押し下げておいて、見出しと同じ拍で戻す。 */
+/** 上の余白を from px から 0 へ。折りたたまれる大きな見出しの分だけ、下の本体を押し下げておいて、見出しと同じ拍で戻す。 */
 export function settleTop(el: HTMLElement, from: number): Animation | null {
   if (!motionOn(el) || from <= 0) return null;
   return el.animate([{ marginTop: `${from}px` }, { marginTop: '0px' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });

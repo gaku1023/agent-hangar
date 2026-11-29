@@ -1,7 +1,7 @@
-/* git の表示（0.5.0）。札、変更したファイルの一覧、差分のダイアログ、プロジェクトの「ブランチと worktree」。
+/* git の表示（0.5.0）。ラベル、変更したファイルの一覧、差分のダイアログ、プロジェクトの「ブランチと worktree」。
    色は既存の変数に載せる。未コミットは作業中と同じ琥珀（--busy）、共有はしおりの色（Paused）、ほかは墨の 3 番目。 */
 
-/* 札。ブランチの名前は 150px で切り、全文は title。 */
+/* ラベル。ブランチの名前は 150px で切り、全文は title。 */
 .gitchip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; font-size: var(--fs-xs); color: var(--ink-2); white-space: nowrap; }
 .gitchip[data-fresh='true'] { animation: gitchip-in var(--dur-fast) var(--ease-out); }
 @keyframes gitchip-in { from { opacity: 0; } }
@@ -15,9 +15,9 @@
 .gitchip-share { flex: none; font-size: 10px; font-weight: 600; line-height: 1.4; padding: 0 4px; border-radius: 4px; background: var(--st-paused-soft); color: var(--st-paused); }
 .gitchip[data-kind='remote'], .gitchip[data-kind='gone'] { color: var(--ink-3); }
 
-/* 一覧の行の 2 段目の右端。要約が先に縮み、札は右に残る。PR の番号はその右に続ける。 */
-/* 要約が先に縮み、札は右端に残る。要約は札の残りの幅だけを受け取り（基準 0）、要約が縮みきるまで札を縮めない。
-   縮む量の重みで分けると札も少しは縮み、ブランチの名前が「r…」や空になる。 */
+/* 一覧の行の 2 段目の右端。要約が先に縮み、ラベルは右に残る。PR の番号はその右に続ける。 */
+/* 要約が先に縮み、ラベルは右端に残る。要約はラベルの残りの幅だけを受け取り（基準 0）、要約が縮みきるまでラベルを縮めない。
+   縮む量の重みで分けるとラベルも少しは縮み、ブランチの名前が「r…」や空になる。 */
 .row-sub > .row-peer { margin-left: auto; }
 .row-sub > .row-peer + .row-marks { margin-left: 0; }
 .row-sub:has(> .row-peer) > .row-text { flex: 1 1 0; }
@@ -25,11 +25,11 @@
 .row-sub:has(> .row-git) > .row-text { flex: 1 1 0; }
 .row-sub > .row-git + .row-marks { margin-left: 0; }
 
-/* 現在の札の git の札（押すと変更したファイルの一覧）。数の札と同じ器に載せる。 */
+/* 現在のカードの git のラベル（押すと変更したファイルの一覧）。数のチップと同じ器に載せる。 */
 .count-chip.gitchip-btn { gap: calc(var(--u) * 1); max-width: 100%; }
 .count-chip.gitchip-btn > .gitchip { min-width: 0; }
 
-/* 冒頭の 1 枚の git の札（読むだけ）と、変更したファイルの一覧の下の差分の入口。 */
+/* 冒頭の 1 枚の git のラベル（読むだけ）と、変更したファイルの一覧の下の差分の入口。 */
 .chip.lead-git { cursor: default; }
 .lead-panel-foot { display: flex; justify-content: flex-end; margin-top: calc(var(--u) * 1.5); }
 
@@ -91,7 +91,7 @@ button.gitf-row:hover { background: var(--surface-2); }
 .git-rail-2 { font-size: var(--fs-xs); margin-left: calc(14px + var(--u) * 1.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .git-rail-note { display: flex; align-items: flex-start; gap: var(--u); font-size: var(--fs-xs); line-height: 1.5; }
 .git-rail-note > .icon { flex: none; width: 13px; height: 13px; margin-top: 2px; }
-/* 持ち主の違いで git が断ったときの案内（セッションの (i) と、プロジェクトの「ブランチと worktree」）。 */
+/* 所有者の違いで git が断ったときの案内（セッションの (i) と、プロジェクトの「ブランチと worktree」）。 */
 .git-unsafe { display: grid; gap: calc(var(--u) * 1.5); margin-top: calc(var(--u) * 2); }
 .rail-body .git-unsafe { margin-top: 0; }
 .git-unsafe-note { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-2); white-space: normal; }

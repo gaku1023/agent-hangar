@@ -48,7 +48,7 @@ describe('configKinds への移行（決定 11、受け入れの試験 7）', ()
   it('新しく作る設定だけ configBundleSync を入りで始める', () => {
     fs.rmSync(path.join(tmp, 'settings.json'), { force: true });
     expect(loadSettings(tmp).configBundleSync).toBe(true);
-    // 殻が先に書いた言語だけのファイルも、新しい利用者として読む。
+    // Rust 側が先に書いた言語だけのファイルも、新しい利用者として読む。
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ language: 'en' }));
     expect(loadSettings(tmp).configBundleSync).toBe(true);
   });

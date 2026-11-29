@@ -8,8 +8,8 @@ export type SharedTable = 'devices' | 'projects' | 'project_roots' | 'sessions' 
  * 親から子の順。pull の適用はこの順に並べ替えて外部キーの順序違反を避ける。
  * Worker（packages/cloud/src/changes.ts）はこの一覧に無い表の変更を含む push を断るので、表を足したら Worker も配備し直す。
  * session_notes（セッションの名前とメモ）は互換の版 2 で足した。版 1 の Worker はこの表の行を断るので、端末は Worker に版 2 を求める。
- * takeovers と takeover_answers（ほかの PC で動く会話を止めて引き継ぐ頼みと応答）は互換の版 6 で足した。版 5 までの Worker はこの 2 表の行を含む push を 400 で丸ごと断るので、端末は Worker の版が TAKEOVER_MIN_WORKER_COMPAT に届くまで書かない。
- * session_spawns（MCP で起こした会話の親子の結び付き）は、別の PC への起動で足した。封じた行は表名を Worker に見せないので、Worker の更新は要らない。古い版の端末は知らない表の行を捨てる。
+ * takeovers と takeover_answers（ほかの PC で動く会話を止めて引き継ぐ頼みと応答）は互換の版 6 で足した。版 5 までの Worker はこの 2 表の行を含む push を 400 で丸ごと断るので、端末は Worker の版が TAKEOVER_MIN_WORKER_COMPAT に到達するまで書かない。
+ * session_spawns（MCP で起動した会話の親子の結び付き）は、別の PC への起動で足した。封じた行は表名を Worker に見せないので、Worker の更新は要らない。古い版の端末は知らない表の行を捨てる。
  * account_usage（アカウントの名前ごとの使用率）も封じた行で運ぶので、Worker の更新は要らない。
  * takeover_requests は v1 のマイグレーションに表が残るが、誰も書かないので一覧に入れない。
  */
@@ -36,7 +36,7 @@ export const MAX_FUTURE_SKEW_MS = 5 * 60_000;
 /**
  * push で Worker が捨てた行の名指しである。
  * `stale` は表にある行の `updated_at` が同じか新しかったので捨てた行、`future` は `MAX_FUTURE_SKEW_MS` より先の時刻なので断った行である。
- * 同じ塊の中の重複で畳んだ古い版は、同じ PC の新しい版が採られているので名指ししない。
+ * 同じ塊の中の重複でまとめた古い版は、同じ PC の新しい版が採られているので名指ししない。
  */
 export type PushDropReason = 'stale' | 'future';
 export type PushDropped = { k: string; reason: PushDropReason };
@@ -93,9 +93,9 @@ export type FileKind = 'transcript' | 'config';
 export type FileMetaIn = { key: string; epoch: number; kind: FileKind; path: string; sha256: string; size: number; mtime: number; origin: string };
 export type FileEntry = FileMetaIn & { seq: number; deviceId: string; uploadedAt: number; storedSize: number };
 /**
- * 開いた索引の頁。
- * unreadable は、世代の鍵が手元に無くて開けなかった行（読み直しても届かなかったもの）の連番と世代である。
- * 鍵があっても開けない行（付け替え、鍵名と中身の食い違い）は、鍵が届いても開けないので、どちらにも入れない。
+ * 開いた索引のページ。
+ * unreadable は、世代の鍵がローカルに無くて開けなかった行（読み直しても取得できなかったもの）の連番と世代である。
+ * 鍵があっても開けない行（付け替え、鍵名と中身の食い違い）は、鍵が到着しても開けないので、どちらにも入れない。
  */
 export type ListFilesResponse = { files: FileEntry[]; unreadable: { seq: number; epoch: number }[]; nextSeq: number; more: boolean };
 
@@ -124,7 +124,7 @@ export const BLOB_DELETE_DAILY = 500;
 /** 置いてからこれだけたっていない本文は消さない。 */
 export const BLOB_DELETE_GRACE_MS = 3_600_000;
 /**
- * ゴミ箱に入れたセッションのクラウドの写しを残す期間。
+ * ゴミ箱に入れたセッションのクラウドのコピーを残す期間。
  * 削除の印（session_states.trashed_at）からこれだけたったら、各 PC が自分の上げた本文を `DELETE /blobs` で消す。
  */
 export const TRASH_KEEP_MS = 30 * 86_400_000;
@@ -178,7 +178,7 @@ export type JoinStatusOut = { status: 'waiting' | 'approved' | 'rejected' | 'exp
 export type RosterOut = { version: number; sealed: string };
 
 /**
- * 名簿の書き換え（`PUT /roster`）。`ifVersion` は手元で読んだ版で、最初は 0。
+ * 名簿の書き換え（`PUT /roster`）。`ifVersion` はローカルで読んだ版で、最初は 0。
  * 版が合えば 200 の `RosterPutOut`（1 進んだ版）、合わなければ 409 の `RosterPutOut`（今の版）。
  * 通った書き換えは、同じ要求の中で `rows` の印の行（`ROSTER_MARKER_K`）の連番を進める。`epoch` はその行に載せる今の世代である。
  */
@@ -299,7 +299,7 @@ export function isHeaderSafe(s: string): boolean {
  *
  * 非 ASCII をそのまま見出しに渡すと、Node の fetch（undici）は送る前に
  * `TypeError: Cannot convert argument to a ByteString ...` を投げる。
- * 要求が届かないので Worker 側では直せない。端末が符号化して送り、Worker が復号する。
+ * 要求が到達しないので Worker 側では直せない。端末が符号化して送り、Worker が復号する。
  *
  * `/` は読みやすさのために残す（`%` は必ず `%25` になるので往復できる）。
  * 単独のサロゲートなど符号化できない文字列は null を返す。
@@ -330,7 +330,7 @@ export function encodeFileKeyPath(key: string): string {
 }
 
 /**
- * Cloudflare の無料プランの日の枠。正本は料金の頁（D1 と Workers）で、API からは取れない
+ * Cloudflare の無料プランの日の枠。正本は料金のページ（D1 と Workers）で、API からは取れない
  * （entitlements に入っていないことを 2026-10-02 に実物で確かめた）。
  * 設定の「使用量と費用」の表示（packages/server/src/sync/usage.ts）がこの値を使う。
  */

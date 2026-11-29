@@ -42,7 +42,7 @@ describe('waitPhoneKeys（接続の後に keybox を待つ）', () => {
     expect(KEYBOX_GIVE_UP_MS).toBe(60_000);
   });
 
-  it('keybox が置かれるまで 2 秒ごとに GET /m/keybox を読み、置かれたら開いて M を手元に置く', async () => {
+  it('keybox が置かれるまで 2 秒ごとに GET /m/keybox を読み、置かれたら開いて M をローカルに置く', async () => {
     const m = mBytes();
     let n = 0;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -58,7 +58,7 @@ describe('waitPhoneKeys（接続の後に keybox を待つ）', () => {
     expect([...ring.keys()]).toEqual([2]);
     const k = (await loadPhoneKeys()).get(2)!;
     expect(k.extractable).toBe(false);
-    // 手元に置いた M は PC が封じた M と同じ鍵である。
+    // ローカルに置いた M は PC が封じた M と同じ鍵である。
     const pcKey = await globalThis.crypto.subtle.importKey('raw', m as BufferSource, 'AES-GCM', false, ['encrypt']);
     expect(await open(k, aadFeed('pc-1'), await seal(pcKey, aadFeed('pc-1'), { ok: 1 }))).toEqual({ ok: 1 });
   });
@@ -97,7 +97,7 @@ describe('waitPhoneKeys（接続の後に keybox を待つ）', () => {
 });
 
 describe('refreshPhoneKeys（新しい世代の keybox を読み直す）', () => {
-  it('新しい世代を手元の鍵に足す', async () => {
+  it('新しい世代をローカルの鍵に足す', async () => {
     await savePhoneKey(1, await makeKey());
     fetchMock.mockImplementation(async () => keyboxRes(2, mBytes()));
     const ring = await refreshPhoneKeys(pairing, pair);
@@ -105,7 +105,7 @@ describe('refreshPhoneKeys（新しい世代の keybox を読み直す）', () =
     expect([...(await loadPhoneKeys()).keys()].sort()).toEqual([1, 2]);
   });
 
-  it('keybox が無い（404）、開けないときは手元の鍵のまま', async () => {
+  it('keybox が無い（404）、開けないときはローカルの鍵のまま', async () => {
     await savePhoneKey(1, await makeKey());
     expect([...(await refreshPhoneKeys(pairing, pair)).keys()]).toEqual([1]);
     const other = await generatePhoneKeyPair();

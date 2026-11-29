@@ -50,7 +50,7 @@ describe('ミュート（setSessionMuted）', () => {
     setSessionMuted(db, 'd', 's1', true, 100);
     expect(getSession(db, [], 's1')?.mutedAt).toBe(100);
   });
-  it('同期の変更に載り、相手の PC で読める', () => {
+  it('同期の変更に載り、他の PC で読める', () => {
     const a = seed();
     const b = seed();
     setSessionMuted(a, 'a', 's1', true, Date.now() + 1000);

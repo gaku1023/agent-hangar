@@ -6,7 +6,7 @@ import type { Db } from '../db/open.ts';
  *
  * 統括の今のターンが、何で始まったかを 3 つに分けて返す。
  * - user：利用者の打鍵か、強い声（`[voice]`）で始まった。
- * - weak：弱い声（`[voice:window]`、返答の直後の窓など）で始まった。読む道具と自分の記録の道具だけを通す（mcp/orchestratorTools.ts）。
+ * - weak：弱い声（`[voice:window]`、返答の直後の期間など）で始まった。読むツールと自分の記録のツールだけを通す（mcp/orchestratorTools.ts）。
  * - fed：hangar が送り込んだ出来事の文（`[hangar]`）か、要約で続けた頭で始まった。
  * answer_ask(by: 'user') と set_permission_policy は、user のターンでだけ通す（userTurnOf）。
  *

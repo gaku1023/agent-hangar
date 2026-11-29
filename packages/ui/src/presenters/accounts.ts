@@ -15,9 +15,9 @@ export type AccountView = {
   /** 認証が読めていて、ログイン済みか。未読は false。ログインし直しの途中（auth が running）でも、元がログイン済みなら true。 */
   loggedIn: boolean;
   fiveHour: AccountGauge | null; sevenDay: AccountGauge | null;
-  /** 値の時刻の文（「3 分前」）。1 度も届いていなければ null。 */
+  /** 値の時刻の文（「3 分前」）。1 度も到着していなければ null。 */
   updatedLabel: string | null;
-  /** 札に添える一言。上限が近い、値が古い、のどちらか 1 つ（上限が近いほうを優先）。無ければ null。 */
+  /** カードに添える一言。上限が近い、値が古い、のどちらか 1 つ（上限が近いほうを優先）。無ければ null。 */
   note: { tone: 'warn' | 'stale'; text: string } | null;
   linkProblem: string | null;
   /** 中身が違う実ファイルになっていて、選んで直せる項目の名前（修復のダイアログへ進める）。無ければ空。 */
@@ -25,7 +25,7 @@ export type AccountView = {
   /** ログイン中の Codex の方法と確認コード、取り消されたときの相手の名前。無ければ null（Claude は常に null）。 */
   login: AccountDto['login'] | null;
   dir: string;
-  /** 画面に出す置き場。サーバが返したホームの下なら ~ で始まる形に縮める。ホームが分からなければ dir のまま。 */
+  /** 画面に出すディレクトリ。サーバが返したホームの下なら ~ で始まる形に縮める。ホームが分からなければ dir のまま。 */
   dirLabel: string;
 };
 
@@ -35,7 +35,7 @@ export const approveText = (t: Translate): string => t('account.state.approve');
 /** 承認待ちの文。確認コードの方法なら、開く先とコードを言い、それ以外は「ブラウザで承認してください…」。 */
 export const approvalText = (t: Translate, a: Pick<AccountView, 'login'>): string =>
   a.login?.userCode && a.login.verificationUrl ? t('account.login.deviceCode', { url: a.login.verificationUrl, code: a.login.userCode }) : approveText(t);
-/** 別のアカウントのログインに取り消されたとき（承認待ちでなくなった札）に添える一文。無ければ null。 */
+/** 別のアカウントのログインに取り消されたとき（承認待ちでなくなったカード）に添える一文。無ければ null。 */
 export const cancelledText = (t: Translate, a: Pick<AccountView, 'login' | 'auth'>): string | null =>
   a.auth !== 'running' && a.login?.cancelledBy !== undefined ? t('account.login.cancelled') : null;
 
@@ -44,15 +44,15 @@ const HOUR = 3_600_000;
 /** 既存の計器（UsageGauge）の警告色と同じ線。 */
 const HIGH = 80;
 
-/** 戻る時刻を過ぎた窓は 0% として出す（windowAt）。 */
+/** 戻る時刻を過ぎた期間は 0% として出す（windowAt）。 */
 const gauge = (raw: RateWindowDto | null, now: number): AccountGauge | null => {
   const w = windowAt(raw, now);
   return w === null ? null : { percent: w.usedPercent, high: w.usedPercent >= HIGH, resets: resetsLabel(w.resetsAt, now) };
 };
 
 /**
- * 5 時間の枠が無いアカウント（週だけが届いた）。5 時間の枠は順に撤廃されているので、5 時間の行や計器を出さない。
- * どちらも届いていないときは、まだ読めていないだけなので、枠が無いとは言わない。
+ * 5 時間の枠が無いアカウント（週だけが到着した）。5 時間の枠は順に撤廃されているので、5 時間の行や計器を出さない。
+ * どちらも到着していないときは、まだ読めていないだけなので、枠が無いとは言わない。
  */
 export const fiveHourDropped = (u: { fiveHour: unknown; sevenDay: unknown }): boolean => u.fiveHour === null && u.sevenDay !== null;
 
@@ -90,7 +90,7 @@ export function presentAccount(t: Translate, a: AccountDto, currentId: string, n
   };
 }
 
-/** Claude 以外のエージェントの枠の札（ヘッダの切り替えの面の Codex の節）。アカウントは持たず、プランと 2 本の棒だけ。 */
+/** Claude 以外のエージェントの枠のカード（ヘッダの切り替えの面の Codex の節）。アカウントは持たず、プランと 2 本の棒だけ。 */
 export type AgentUsageView = { plan: string | null; fiveHour: AccountGauge | null; sevenDay: AccountGauge | null; updatedLabel: string | null };
 
 /** planType の小文字の値（plus、pro など）。知らない値は頭だけ大文字にする。 */
@@ -104,7 +104,7 @@ export function presentAgentUsage(t: Translate, u: AgentUsageDto, now: number): 
 }
 
 /**
- * 札で選べるか（新規セッションの札、ヘッダの切り替え）。
+ * カードで選べるか（新規セッションのカード、ヘッダの切り替え）。
  * 選べないのは、未ログイン（out）と、初めてのログインの途中（running で loggedIn が偽）。
  * まだ読めていない（unknown）と、ログインし直しの途中（running で loggedIn が真）は、いまのログインが生きているので選べる。
  */
@@ -112,7 +112,7 @@ export const isPickableAccount = (a: AccountView): boolean => a.auth !== 'out' &
 
 /**
  * ヘッダの切り替えボタンの読み上げ。
- * 名前に 5 時間と週の使用率（丸めた値）を添える。値が無い窓は言わない。メールアドレスは入れない。
+ * 名前に 5 時間と週の使用率（丸めた値）を添える。値が無い期間は言わない。メールアドレスは入れない。
  */
 export function switchLabel(t: Translate, a: Pick<AccountView, 'name' | 'fiveHour' | 'sevenDay'>): string {
   const parts = [a.name];
@@ -128,7 +128,7 @@ export function presentAccounts(store: Store, now: number): AccountView[] {
   return accountList(store).map((a) => presentAccount(t, a, currentId, now, store.home));
 }
 
-/** Codex のアカウントの札。AccountsDto.codex が無ければ空。currentId が一覧に無ければ最初のアカウントがいまのアカウント。 */
+/** Codex のアカウントのカード。AccountsDto.codex が無ければ空。currentId が一覧に無ければ最初のアカウントがいまのアカウント。 */
 export function presentCodexAccounts(store: Store, now: number): AccountView[] {
   const c = store.accounts?.codex;
   if (!c) return [];
@@ -145,5 +145,5 @@ export function codexAccountIdOfSession(store: Store, sessionId: string): string
   return (id ? c.accounts.find((a) => a.id === id) : undefined)?.id ?? c.accounts.find((a) => a.primary)?.id ?? c.accounts[0]?.id ?? null;
 }
 
-/** ホームの下の置き場を、~ で始まる形に縮める（macOS、Linux、Windows。lib/paths.ts）。ホームはサーバが返したものを渡す。 */
+/** ホームの下のディレクトリを、~ で始まる形に縮める（macOS、Linux、Windows。lib/paths.ts）。ホームはサーバが返したものを渡す。 */
 export { homePath };

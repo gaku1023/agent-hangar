@@ -7,7 +7,7 @@ import { startCloud, type CloudHarness } from './harness.ts';
 
 let cloud: CloudHarness | null = null;
 
-/** Worker を起こし、表を用意する。下限を渡すと、その下限の Worker を起こす。 */
+/** Worker を起動し、表を用意する。下限を渡すと、その下限の Worker を起動する。 */
 const boot = async (minDeviceCompat?: number): Promise<CloudHarness> => {
   resetSchemaCache();
   const c = await startCloud(minDeviceCompat === undefined ? {} : { minDeviceCompat });
@@ -60,7 +60,7 @@ describe('互換の版（本番の下限）', () => {
     expect(r.status).toBe(404);
   });
 
-  it('/health は compat 13 と cloudId を返し、版を名乗らない相手にも答える', async () => {
+  it('/health は compat 13 と cloudId を返し、版を名乗らない接続元にも答える', async () => {
     const c = await boot();
     const r = await c.RAW.fetch('https://x/health');
     expect(r.status).toBe(200);

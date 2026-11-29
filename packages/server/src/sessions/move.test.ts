@@ -83,13 +83,13 @@ describe('同期の取り込みは移した先を保つ', () => {
     seq: 1, tableName: 'sessions', op: 'upsert', deviceId: 'other', rowId: 's1', updatedAt,
     payload: { id: 's1', provider: 'claude-code', provider_session_id: 'u1', cwd: '/w/alpha', home_device: DEV, project_id: 'pa', updated_at: updatedAt, deleted_at: null, origin_device: 'other' },
   });
-  it('移した後に、古い所属を持った sessions の upsert が届いても、移した先のまま', () => {
+  it('移した後に、古い所属を持った sessions の upsert が到着しても、移した先のまま', () => {
     moveSession(db, DEV, 's1', 'pb');
     const applied = applyRemoteBatch(db, [stale(Date.now() + 60_000)], { ownDeviceId: DEV, skipOwn: true });
     expect(applied).toHaveLength(1);
     expect(projectOf()).toBe('pb');
   });
-  it('移した印（session_states）が後から届けば、その時点で sessions の所属を合わせる', () => {
+  it('移した印（session_states）が後から到着すれば、その時点で sessions の所属を合わせる', () => {
     const t = Date.now() + 60_000;
     const st: ChangeOut = {
       seq: 2, tableName: 'session_states', op: 'upsert', deviceId: 'other', rowId: 's1', updatedAt: t,

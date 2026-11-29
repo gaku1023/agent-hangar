@@ -201,7 +201,7 @@ describe('RecoveryKeyReissuer.confirm', () => {
     expect(c.state.get('recoveryBoxPending')).toBeNull();
   });
 
-  it('4xx は試し直さず、続く間は巡の度に打たずに 60 秒に 1 回だけ置き直す', async () => {
+  it('4xx は再試行せず、続く間は周の度に打たずに 60 秒に 1 回だけ置き直す', async () => {
     const c = await cloud();
     const d = await c.reissuer.reissue();
     let puts = 0;

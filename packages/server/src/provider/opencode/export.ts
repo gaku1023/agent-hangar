@@ -15,20 +15,20 @@ import { LOCK_RETRY_DELAYS_MS } from './serve/queue.ts';
  *
  * - CLI を既定にする。serve の `/api/experimental/session/{id}/export` は実験用で、版で変わりうるからである。
  * - 会話の serve が起きていれば `--server <url>` でつなぎ、パスワードは環境の `OPENCODE_PASSWORD` だけで渡す（argv は `ps` で誰からも読める）。
- *   serve が無ければ（止まった後の run の終わり）`--standalone` で、私用のサーバを一時だけ起こして書き出す。
+ *   serve が無ければ（止まった後の run の終わり）`--standalone` で、私用のサーバを一時だけ起動して書き出す。
  *   `--server` で失敗したら（serve が先に止まった）`--standalone` で取り直す。
- *   ただし、opencode が会話を知らない（`Session not found`）と答えたら取り直さない。serve も私用のサーバも同じ記録の置き場を見るからである。
- * - 空の環境から起こす（compat/version.ts の opencodeProbeEnv）。hangar の環境の CLAUDE 系と HANGAR_* と API キーを渡さない。
- * - 原子的に書く。同じ置き場の一時ファイルに書き、終わりの状態が 0 で、中身が JSON で、会話の ID が頼んだ ID と同じときだけ名前を付け替える。
+ *   ただし、opencode が会話を知らない（`Session not found`）と答えたら取り直さない。serve も私用のサーバも同じ記録のディレクトリを見るからである。
+ * - 空の環境から起動する（compat/version.ts の opencodeProbeEnv）。hangar の環境の CLAUDE 系と HANGAR_* と API キーを渡さない。
+ * - 原子的に書く。同じディレクトリの一時ファイルに書き、終わりの状態が 0 で、中身が JSON で、会話の ID が頼んだ ID と同じときだけ名前を付け替える。
  *   失敗したら一時ファイルを消し、前に書いたファイルはそのまま残す。上げる側は途中まで書いたファイルを決して読まない。
  * - `database is locked` で落ちたら、serve の起動と同じ間をあけて取り直す（serve/queue.ts）。
  * - 同じ会話を同時に頼まれたら、書き出しを重ねずに同じ結果を返す。
  *
- * 本文を含むので、置き場は 0700、ファイルは 0600 にする。ログには本文も秘密も出さない。
+ * 本文を含むので、ディレクトリは 0700、ファイルは 0600 にする。ログには本文も秘密も出さない。
  * 書き出せなかったときだけ、理由を追えるように、会話の ID、理由、標準エラーの最初の行（serve のパスワードは伏せ、200 字で切る）を 1 行に出す。
  */
 
-/** 書き出しの置き場。 */
+/** 書き出しのディレクトリ。 */
 export function opencodeExportDir(home: string): string {
   return path.join(home, 'opencode', 'export');
 }
@@ -57,7 +57,7 @@ export type OpencodeExporterDeps = {
 type Attempt = { ok: true } | { ok: false; locked: boolean; missing?: boolean; reason: string; detail?: string };
 
 const DEFAULT_TIMEOUT_MS = 60_000;
-/** 標準エラーは理由を見分けるのにだけ使う。長い出力を抱えない。 */
+/** 標準エラーは理由を見分けるのにだけ使う。長い出力を保持しない。 */
 const STDERR_CAP = 4096;
 /** ログに出す標準エラーの最初の行の長さの上限。 */
 const DETAIL_CAP = 200;
@@ -90,7 +90,7 @@ export class OpencodeExporter {
   private log(line: string): void { (this.deps.log ?? ((l: string) => { console.warn(l); }))(line); }
 
   private async run(id: string): Promise<string | null> {
-    // 置き場の外を指す名前にしない。ID は opencode が振った `ses_…` で、鍵に使える形しか受けない。
+    // ディレクトリの外を指す名前にしない。ID は opencode が振った `ses_…` で、鍵に使える形しか受けない。
     if (!isSafeKeyId(id)) return null;
     const bin = this.deps.bin();
     if (bin === null) return null;

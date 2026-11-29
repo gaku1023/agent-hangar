@@ -75,7 +75,7 @@ describe('/api/drops', () => {
   // ブラウザは本文を送るとき必ず Content-Length を付ける。app.request は付けないので、実際の形に合わせてここで付ける。
   const post = (name: string, body: Uint8Array<ArrayBuffer> | string, headers: Record<string, string> = {}) => app.request(`/api/drops?name=${encodeURIComponent(name)}`, { method: 'POST', body, headers: { ...H, 'content-type': 'application/octet-stream', 'content-length': String(typeof body === 'string' ? Buffer.byteLength(body) : body.byteLength), ...headers } });
 
-  it('本文を置き場に置き、パスと名前と大きさを返す', async () => {
+  it('本文を保存先に置き、パスと名前と大きさを返す', async () => {
     const r = await json(await post('画面 1.png', new Uint8Array([1, 2, 3])));
     expect(r.status).toBe(201);
     const d = r.body as { path: string; name: string; size: number };
@@ -98,7 +98,7 @@ describe('/api/drops', () => {
     const r = await get(`/api/drops/${encodeURIComponent(path.basename(d.path))}`);
     expect(r.headers.get('content-type')).toBe('application/octet-stream');
   });
-  it('置き場の外を指す名前は 404', async () => {
+  it('ディレクトリの外を指す名前は 404', async () => {
     fs.writeFileSync(path.join(deps.home, 'secret'), 's');
     for (const n of ['..%2Fsecret', '%2e%2e%2fsecret', '..', 'nope.png']) expect((await get(`/api/drops/${n}`)).status).toBe(404);
   });
@@ -114,7 +114,7 @@ describe('/api/drops', () => {
   it('長さの申告が 20 MB を超えていれば、読む前に 413 にする', async () => {
     expect((await post('lie.bin', new Uint8Array([1]), { 'content-length': String(20 * 1024 * 1024 + 1) })).status).toBe(413);
   });
-  it('置き場の中の、外を指すシンボリックリンクは読ませない', async () => {
+  it('ディレクトリの中の、外を指すシンボリックリンクは読ませない', async () => {
     const outside = path.join(deps.home, 'outside-secret');
     fs.writeFileSync(outside, 's');
     const drops = path.join(deps.home, 'drops');

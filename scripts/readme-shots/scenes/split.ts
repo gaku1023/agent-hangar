@@ -63,7 +63,7 @@ const scene: Scene = {
     c.gate('split');
     await c.sleep(500);
     c.gate('split2');
-    await c.until('split の台本', () => c.transcriptHas('ビルドも通りました')() && c.transcriptHas('書かなければ摂氏です')(), 40_000);
+    await c.until('split のスクリプト', () => c.transcriptHas('ビルドも通りました')() && c.transcriptHas('書かなければ摂氏です')(), 40_000);
     await c.sleep(1200);
     // 境目を左右にドラッグして、幅を変えられるところを見せる。
     const div = page.locator('.pane-divider').first();

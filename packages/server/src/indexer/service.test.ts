@@ -67,7 +67,7 @@ describe('IndexerService', () => {
     expect(changed).toEqual([1]);
   });
 
-  it('新しいファイルは tick で拾う', async () => {
+  it('新しいファイルは tick で検出する', async () => {
     const svc = make();
     await svc.fullScan();
     const p = path.join(dir, 'projects/-Users-me-workspace-beta');
@@ -144,7 +144,7 @@ describe('IndexerService', () => {
     expect(errors).toEqual([bad, bad]);
   });
 
-  it('start は全走査してから定期 tick で追記を拾い、stop で止まる', async () => {
+  it('start は全走査してから定期 tick で追記を検出し、stop で止まる', async () => {
     const svc = make({ sweepMs: 30 });
     cleanups.push(() => svc.stop());
     const appended: number[] = [];
@@ -176,7 +176,7 @@ describe('他端末の本文の索引化', () => {
     fs.rmSync(remote, { recursive: true, force: true });
   });
 
-  it('remote の写しを索引化し、手元の本文が現れたら写しを落とす', async () => {
+  it('remote のコピーを索引化し、ローカルの本文が現れたらコピーを落とす', async () => {
     upsertShared(db, 'sessions', { id: 's1', provider: 'claude-code', provider_session_id: u, cwd: '/w/alpha', home_device: 'dev-b' }, 'dev-b');
     const rp = path.join(remote, 'dev-b', 'projects', '-w-alpha', `${u}.jsonl`);
     fs.mkdirSync(path.dirname(rp), { recursive: true });
@@ -188,7 +188,7 @@ describe('他端末の本文の索引化', () => {
     expect(db.prepare('select device_id from transcript_files where session_id = ?').get('s1')).toEqual({ device_id: 'dev-b' });
     expect(count('select count(*) c from event_index where session_id = ?', 's1')).toBe(1);
     expect(seen).toEqual([{ deviceId: 'dev-b', path: rp }]);
-    // 他端末の写しからは土台の要約を書かない（共有テーブルなので本文を持つ端末だけが書く）。
+    // 他端末のコピーからは土台の要約を書かない（共有テーブルなので本文を持つ端末だけが書く）。
     expect(count('select count(*) c from session_summaries')).toBe(0);
 
     const lp = path.join(claudeDir, 'projects', '-w-alpha', `${u}.jsonl`);
@@ -200,7 +200,7 @@ describe('他端末の本文の索引化', () => {
     svc.stop();
   });
 
-  it('sessions の行がまだ届いていない写しは飛ばし、届いたら索引化する', async () => {
+  it('sessions の行がまだ到着していないコピーは飛ばし、到着したら索引化する', async () => {
     const rp = path.join(remote, 'dev-b', 'projects', '-w-alpha', `${u}.jsonl`);
     fs.mkdirSync(path.dirname(rp), { recursive: true });
     fs.writeFileSync(rp, line('remote-body'));
@@ -214,7 +214,7 @@ describe('他端末の本文の索引化', () => {
     svc.stop();
   });
 
-  it('remoteRoot を渡さなければ手元だけを索引化する', async () => {
+  it('remoteRoot を渡さなければこの PC だけを索引化する', async () => {
     const svc = make();
     await svc.fullScan();
     expect(count('select count(*) c from transcript_files where device_id is not null')).toBe(0);
@@ -222,7 +222,7 @@ describe('他端末の本文の索引化', () => {
     svc.stop();
   });
 
-  it('start は remote の置き場を 0700 で作る', async () => {
+  it('start は remote のディレクトリを 0700 で作る', async () => {
     const root = path.join(remote, 'not-yet');
     const svc = new IndexerService({ db, deviceId: 'dev-a', transcript: claudeTranscriptSource({ claudeDir, remoteRoot: root }), isRunning: () => false, sweepMs: 10_000 });
     cleanups.push(() => svc.stop());
@@ -232,7 +232,7 @@ describe('他端末の本文の索引化', () => {
     svc.stop();
   });
 
-  it('写しから手元へ切り替わってもトークンの集計が二重にならない', async () => {
+  it('コピーからこの PC へ切り替わってもトークンの集計が二重にならない', async () => {
     // レビューの scratchpad/usage.ts の筋。「この PC で再開」の主動線そのものである。
     const withUsage = JSON.stringify({
       type: 'assistant',
@@ -249,7 +249,7 @@ describe('他端末の本文の索引化', () => {
     const at = Date.parse('2026-09-01T12:00:00.000Z');
     expect(aggregateUsage(db, { days: 7, now: at }).days).toEqual([{ day: '2026-09-01', inputTokens: 1000, outputTokens: 500, sessions: 1 }]);
 
-    // 同じ会話が手元にも現れて、写しが索引から外れる。
+    // 同じ会話がこの PC にも現れて、コピーが索引から外れる。
     const lp = path.join(claudeDir, 'projects', '-w-alpha', `${u}.jsonl`);
     fs.mkdirSync(path.dirname(lp), { recursive: true });
     fs.writeFileSync(lp, body);
@@ -263,7 +263,7 @@ describe('他端末の本文の索引化', () => {
 describe('消えた本文の片付け', () => {
   const alphaId = () => (db.prepare('select id from sessions where provider_session_id = ?').get(SESSION_ALPHA) as { id: string }).id;
 
-  it('手元の本文ファイルが消えたら、その索引を片付けて transcriptGone を出す', async () => {
+  it('ローカルの本文ファイルが消えたら、その索引を片付けて transcriptGone を出す', async () => {
     const svc = make();
     await svc.fullScan();
     const id = alphaId();
@@ -277,7 +277,7 @@ describe('消えた本文の片付け', () => {
     expect(gone).toEqual([id]);
   });
 
-  it('他の PC の写し（device_id あり）の行は片付けない', async () => {
+  it('他の PC のコピー（device_id あり）の行は片付けない', async () => {
     const svc = make();
     await svc.fullScan();
     const ghost = path.join(dir, 'nowhere', 'other.jsonl');

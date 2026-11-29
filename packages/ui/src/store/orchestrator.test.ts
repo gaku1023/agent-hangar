@@ -11,8 +11,8 @@ function withOrch(sessionId: string): Store {
 }
 const changed = (s: Store, sessionId: string) => applyServerEvent(s, { type: 'settings.changed', settings: { ...s.settings!, orchestrator: { ...s.settings!.orchestrator!, sessionId } } as SettingsDto, keys: ['orchestrator'] });
 
-describe('統括の柱の Store', () => {
-  it('orchestrator.state で見張りの状態を置き換える', () => {
+describe('統括のパネルの Store', () => {
+  it('orchestrator.state で keeper の状態を置き換える', () => {
     const s = applyServerEvent(withOrch('o1'), { type: 'orchestrator.state', state: { status: 'stopped', reason: 'user' } });
     expect(s.orchestrator.keeper).toEqual({ status: 'stopped', reason: 'user' });
   });

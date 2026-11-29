@@ -9,7 +9,7 @@ let tmp: string;
 beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-remote-shell-')); });
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
-describe('版 73：SSH のシェルタブの手元だけの表', () => {
+describe('版 73：SSH のシェルタブのローカルだけの表', () => {
   it('版 72 の DB から上がり、remote_tabs と remote_ssh_hosts ができて書ける', () => {
     const file = path.join(tmp, 'hangar.db');
     seedDbAt(file, 72, (db) => {

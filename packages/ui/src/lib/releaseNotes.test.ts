@@ -18,7 +18,7 @@ describe('docs/release-notes のノート（書き方は docs/release.md の「�
     }
   });
 
-  it('どの版も、札に出す要点を 1 つ以上拾える', () => {
+  it('どの版も、通知カードに出す要点を 1 つ以上取得できる', () => {
     for (const f of files) {
       const note = parseNote(f.slice(0, -'.md'.length), fs.readFileSync(path.join(NOTES_DIR, f), 'utf8'));
       expect(note.points.length, f).toBeGreaterThan(0);

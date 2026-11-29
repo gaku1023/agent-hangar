@@ -4,7 +4,7 @@ import { getSession, listSessions } from './queries.ts';
 import { upsertShared } from './shared.ts';
 
 /**
- * SessionDto.lastDevice（最後の run の PC。手元なら null）。新規のダイアログが、止まった会話の PC を既定に選ぶのに使う。
+ * SessionDto.lastDevice（最後の run の PC。この PC なら null）。新規のダイアログが、止まった会話の PC を既定に選ぶのに使う。
  */
 let db: Db;
 
@@ -21,7 +21,7 @@ describe('lastDevice（最後に動いた PC）', () => {
   it('run が無ければ null', () => {
     expect(last()).toBeNull();
   });
-  it('最後の run がほかの PC ならその PC の id、手元なら null', () => {
+  it('最後の run がほかの PC ならその PC の id、この PC なら null', () => {
     run('mac', 1);
     expect(last()).toBeNull();
     run('win', 2);

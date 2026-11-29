@@ -20,7 +20,7 @@ describe('remoteControlAllowed', () => {
   it('ANTHROPIC_BASE_URL があれば false', () => {
     expect(remoteControlAllowed({ enabled: true, supported: true, auth: claudeAi, env: { ANTHROPIC_BASE_URL: 'https://proxy.example.com' } })).toBe(false);
   });
-  it('手元の claude の --help に --remote-control が無い（または読めていない）なら false', () => {
+  it('ローカルの claude の --help に --remote-control が無い（または読めていない）なら false', () => {
     expect(remoteControlAllowed({ enabled: true, supported: false, auth: claudeAi, env: {} })).toBe(false);
   });
   it('auth が null（読めない）なら false、ログインしていなくても false', () => {

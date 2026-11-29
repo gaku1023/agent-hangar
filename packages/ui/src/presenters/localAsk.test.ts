@@ -11,13 +11,13 @@ const base = (): Store => ({ ...initialStore(), device: { id: 'd1', name: 'Mac' 
 const t = (s: Store) => translatorOf(s);
 
 describe('presentLocalAsk', () => {
-  it('札が無い会話は null', () => {
+  it('確認が無い会話は null', () => {
     const s = base();
     expect(presentLocalAsk(s, 's1', t(s))).toBeNull();
     expect(presentLocalAskBand(s, 's1', t(s))).toBeNull();
   });
 
-  it('許可の札は、選択肢と説明と命令を持ち、答えられる', () => {
+  it('許可の確認は、選択肢と説明と命令を持ち、答えられる', () => {
     const s = askUpdated(base(), 's1', ask());
     const m = presentLocalAsk(s, 's1', t(s))!;
     expect(m).toMatchObject({ askId: 'a1', askKind: 'permission', input: 'ls', hostOnly: null, pending: false, locked: false, answered: null });
@@ -29,7 +29,7 @@ describe('presentLocalAsk', () => {
     expect(presentLocalAsk(s, 's1', t(s))!.pending).toBe(true);
   });
 
-  it('答えられない札は hostOnly に案内を入れる', () => {
+  it('答えられない確認は hostOnly に案内を入れる', () => {
     const s = askUpdated(base(), 's1', ask({ answerable: false, options: [] }));
     expect(presentLocalAsk(s, 's1', t(s))!.hostOnly).not.toBeNull();
   });
@@ -39,19 +39,19 @@ describe('presentLocalAsk', () => {
     expect(presentLocalAsk(s, 's1', t(s))!.answered).toBe('Mac で 1 回だけ許可');
   });
 
-  it('札の理由（title）は reason に載る', () => {
+  it('確認の理由（title）は reason に載る', () => {
     const s = askUpdated(base(), 's1', ask({ title: 'テスト用のファイルを作るため' }));
     expect(presentLocalAsk(s, 's1', t(s))!.reason).toBe('テスト用のファイルを作るため');
   });
 
-  it('ディレクトリの信頼の札は、題名が「ディレクトリの信頼」で、答えの記録は質問の形（「」つき）になる', () => {
+  it('ディレクトリの信頼の確認は、題名が「ディレクトリの信頼」で、答えの記録は質問の形（「」つき）になる', () => {
     const trust = ask({ askId: 'a2', tool: 'FolderTrust', input: '/w/app', options: [{ key: '1', label: 'Yes, I trust this folder' }, { key: '2', label: 'No, exit' }] });
     const s = askUpdated(base(), 's1', trust);
     expect(presentLocalAsk(s, 's1', t(s))).toMatchObject({ title: 'ディレクトリの信頼', input: '/w/app', options: [{ key: '1' }, { key: '2' }] });
     expect(localAnsweredLine(t(s), trust, 'Yes, I trust this folder', 'Mac')).toBe('Mac で「Yes, I trust this folder」');
   });
 
-  it('帯は会話の id と札を持つ', () => {
+  it('バナーは会話の id と確認を持つ', () => {
     const s = askUpdated(base(), 's1', ask());
     expect(presentLocalAskBand(s, 's1', t(s))).toMatchObject({ sessionId: 's1', row: { askId: 'a1' } });
   });

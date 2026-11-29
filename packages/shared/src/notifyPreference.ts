@@ -11,7 +11,7 @@ export type NotifyPreference = {
   text: string;
   /** 未読に数える場面。 */
   unread: NotifyKind[];
-  /** 窓が裏のとき OS の通知を出す場面。 */
+  /** ウィンドウが裏のとき OS の通知を出す場面。 */
   os: NotifyKind[];
   /** つないだスマホへ知らせる場面。 */
   phone: NotifyKind[];

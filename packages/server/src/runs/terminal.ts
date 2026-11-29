@@ -7,7 +7,7 @@ import { BUILTIN_CODEX_SUBCOMMANDS, CODEX_INTERCEPT_FLAGS, CODEX_SESSION_ID } fr
 import { RunError } from './errors.ts';
 import { msg } from '../i18n/message.ts';
 
-/** ターミナルの包み方から届く起動の頼み。 */
+/** ターミナルの包み方から到着する起動の頼み。 */
 export type TerminalRequest = { cwd: string; args: string[]; env: Record<string, string> };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -57,7 +57,7 @@ const OPENCODE_SESSION_ID = /^ses_[0-9A-Za-z]+$/;
  * 外のターミナルの opencode の引数を読む。許可リスト方式で、包み方（config/shellHook.ts の opencode()）と同じ一覧を使う。
  * 写せるのは --auto（自動承認）、--prompt（初期プロンプト）、-s と --session（再開する会話）、位置引数のディレクトリ 1 つだけである。
  * ほかのフラグ、サブコマンド、2 つ目の位置引数、値の無い値を取るフラグは 400 で断り、包み方は素の opencode を起動する。
- * 包み方が先に素通しにしているので、ここに届くのは古い包み方か、包み方を通さない頼みだけである。
+ * 包み方が先に素通しにしているので、ここに到着するのは古い包み方か、包み方を通さない頼みだけである。
  */
 export function splitOpencodeTerminalArgs(args: string[]): OpencodeTerminalArgs {
   const out: OpencodeTerminalArgs = { session: null, prompt: null, autoApprove: false, dir: null };
@@ -101,7 +101,7 @@ const APPROVALS = ['on-request', 'never'];
  * 写せるのは、プロンプト 1 つ、-m と --model、-c model_reasoning_effort=…、-s と -a（権限の 3 段へ）、resume <ID> だけである。
  * -s と -a は、hangar の 3 段（read-only、auto、full-access）のどれかに当たる組だけを受ける。省いた側は codex の既定（workspace-write と on-request）とみる。
  * ほかのフラグ、サブコマンド、写せない -c、2 つ目の位置引数、値の無いフラグ、ID の形でない resume は 400 で断り、包み方は素の codex を起動する。
- * 包み方が先に素通しにしているので、ここに届くのは古い包み方か、包み方を通さない頼みだけである。
+ * 包み方が先に素通しにしているので、ここに到着するのは古い包み方か、包み方を通さない頼みだけである。
  */
 export function splitCodexTerminalArgs(args: string[]): CodexTerminalArgs {
   const out: CodexTerminalArgs = { resume: null, prompt: null, model: null, effort: null, permission: null };
@@ -185,7 +185,7 @@ export function splitTerminalArgs(args: string[]): { resume: string | null; rest
  * tmux のセッションに渡さない変数。
  * 端末の種類と大きさは tmux が自分の値を入れる。外の端末の名前（TERM_PROGRAM など）を渡すと、中の claude が iTerm2 だと思って tmux を越えない列を送る。
  * シェルの状態と、hangar が中で立てる印（HANGAR_ で始まるもの）も渡さない。
- * Claude Code が子に立てる印は、run の起こし方と同じ一覧（provider/claude-code/compat/childEnv.ts）で落とす。
+ * Claude Code が子に立てる印は、run の起動方法と同じ一覧（provider/claude-code/compat/childEnv.ts）で落とす。
  * 外の端末が Claude Code のセッションの中から起きていると、そのセッションの印を持っている。
  */
 const DROPPED = new Set(['TMUX', 'TMUX_PANE', 'TERM', 'TERM_PROGRAM', 'TERM_PROGRAM_VERSION', 'TERM_SESSION_ID', 'ITERM_SESSION_ID', 'ITERM_PROFILE', 'LC_TERMINAL', 'LC_TERMINAL_VERSION', 'SHLVL', 'PWD', 'OLDPWD', '_', 'COLUMNS', 'LINES', ...CLAUDE_CHILD_ENV]);

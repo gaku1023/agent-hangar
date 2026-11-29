@@ -9,15 +9,15 @@ import type { ServeRecord, ServeRegistry } from './registry.ts';
 import { killGroup, serveHeaders, startServe, watchExit, type ServeProcess, type StartServeOptions } from './spawn.ts';
 
 /**
- * 会話ごとの `opencode serve` を起こし、止める（docs/design.md「opencode の serve の管理」）。
- * 起動は待ち行列で 1 本ずつにし、ロックで落ちたら起こし直す。止めるときは interrupt、SIGTERM、SIGKILL の順にする。
+ * 会話ごとの `opencode serve` を起動し、止める（docs/design.md「opencode の serve の管理」）。
+ * 起動は待ち行列で 1 本ずつにし、ロックで落ちたら再起動する。止めるときは interrupt、SIGTERM、SIGKILL の順にする。
  */
 
 /** 起きている serve。directory は serve の作業フォルダ（会話のフォルダ）で、OpencodeClient は場所を言わない要求もここを指す。ServeManager は必ず埋める（試験の偽物は省ける）。 */
 export type ServeInfo = { url: string; password: string; pid: number; directory?: string };
 
 /**
- * 起こすときにだけ効く指定。directory は serve の作業フォルダで、会話のフォルダを渡す。
+ * 起動するときにだけ効く指定。directory は serve の作業フォルダで、会話のフォルダを渡す。
  * 省くと（会話に依らない選択肢とプロバイダーの問い合わせ）ホームにする。hangar の作業フォルダは継がない。
  * 渡した場所がフォルダとして無ければ（消した、まだ作っていない）ホームにする。無い場所を cwd にすると spawn が ENOENT で落ちるからである。
  */
@@ -33,7 +33,7 @@ export function serveDirectory(requested: string | undefined, home: string = os.
 }
 
 /**
- * 確かめた範囲の外の版で serve を起こしたときの、知らせの種。表示（一度だけの札）は段 C（C7）で作る。
+ * 確かめた範囲の外の版で serve を起動したときの、知らせの種。表示（一度だけの通知カード）は段 C（C7）で作る。
  * 起動は止めない（決定 8）。
  */
 export type OpencodeVersionNoticeSeed = {
@@ -43,9 +43,9 @@ export type OpencodeVersionNoticeSeed = {
 };
 
 /**
- * serve の合言葉の作り方。起動ごとに元（nonce）を乱数で作り、合言葉はそれと hangar の置き場の鍵から作る。
+ * serve の合言葉の作り方。起動ごとに元（nonce）を乱数で作り、合言葉はそれと hangar のディレクトリの鍵から作る。
  * 記録（serves.json）には元だけを書くので、記録を読まれても合言葉は漏れない。
- * hangar を起こし直したら、記録の元から同じ合言葉を作り直し、動いている会話の serve につなぎ直す（adopt）。
+ * hangar を再起動たら、記録の元から同じ合言葉を作り直し、動いている会話の serve につなぎ直す（adopt）。
  */
 export type ServeSecrets = { nonce: () => string; password: (nonce: string) => string };
 
@@ -70,10 +70,10 @@ export function serveSecrets(home: string): ServeSecrets {
   };
 }
 
-/** serve を起こす口。既定は直に起こす（spawn.ts）。Windows は画面の中で起こす（pane.ts）。key は会話の ID。 */
+/** serve を起動する口。既定は直に起動する（spawn.ts）。Windows は画面の中で起動する（pane.ts）。key は会話の ID。 */
 export type ServeStarter = (o: StartServeOptions & { key: string }) => Promise<ServeProcess>;
 
-/** 設定の「opencode を有効にする」が切なので起こさない。 */
+/** 設定の「opencode を有効にする」が切なので起動しない。 */
 export class OpencodeDisabledError extends Error {
   constructor() {
     super('opencode is disabled in settings');
@@ -94,17 +94,17 @@ export type ServeManagerDeps = {
   enabled: () => boolean;
   /** opencode の場所。見つからなければ null。 */
   bin: () => string | null;
-  /** 手元の opencode の版（compat/version.ts の LocalOpencode）。読めなければ null。 */
+  /** ローカルの opencode の版（compat/version.ts の LocalOpencode）。読めなければ null。 */
   version: () => Promise<string | null>;
   registry: ServeRegistry;
-  /** 起動の前に済ませること（残った serve の掃除）。済むまで 1 本も起こさない。 */
+  /** 起動の前に済ませること（残った serve の掃除）。済むまで 1 本も起動しない。 */
   ready?: Promise<unknown>;
   /** 空の環境を作る元。既定はサーバの環境。 */
   env?: NodeJS.ProcessEnv;
   onVersionNotice?: (seed: OpencodeVersionNoticeSeed) => void;
   log?: (line: string) => void;
   queue?: LaunchQueue;
-  /** ロックで落ちたときの起こし直しの間。 */
+  /** ロックで落ちたときの再起動の間。 */
   lockDelaysMs?: readonly number[];
   pickPort?: () => Promise<number>;
   readyTimeoutMs?: number;
@@ -114,7 +114,7 @@ export type ServeManagerDeps = {
   interruptTimeoutMs?: number;
   /** 合言葉の作り方。省くと起動ごとの乱数にし、元を記録に書かない（引き継げない）。 */
   secrets?: ServeSecrets;
-  /** serve を起こす口。省くと直に起こす。 */
+  /** serve を起動する口。省くと直に起動する。 */
   start?: ServeStarter;
   /** 止めた serve の画面を閉じ、ファイルを片付ける（pane.ts の disposeServePane）。 */
   disposePane?: (name: string) => void;
@@ -133,8 +133,8 @@ export class ServeManager {
   }
 
   /**
-   * 会話の serve。起きていればそれを返し、無ければ待ち行列で起こす。同じ会話を同時に頼まれても 1 本だけ起こす。
-   * config は起こすときにだけ渡す設定（hangar の MCP）と作業フォルダで、起きている serve には効かない。
+   * 会話の serve。起きていればそれを返し、無ければ待ち行列で起動する。同じ会話を同時に頼まれても 1 本だけ起動する。
+   * config は起動するときにだけ渡す設定（hangar の MCP）と作業フォルダで、起きている serve には効かない。
    */
   async ensure(sessionId: string, config: ServeEnsureOptions = {}): Promise<ServeInfo> {
     const s = this.live.get(sessionId) ?? (await this.launch(sessionId, config));
@@ -147,7 +147,7 @@ export class ServeManager {
     return s ? infoOf(s) : null;
   }
 
-  /** 起きている serve のどれか 1 本。1 本も無ければ null。会話に依らない問い合わせ（新しいセッションの選択肢）が、新しく起こさずに済ませるために使う。 */
+  /** 起きている serve のどれか 1 本。1 本も無ければ null。会話に依らない問い合わせ（新しいセッションの選択肢）が、新しく起動せずに済ませるために使う。 */
   any(): ServeInfo | null {
     const s = this.live.values().next();
     return s.done ? null : infoOf(s.value);
@@ -180,9 +180,9 @@ export class ServeManager {
   }
 
   /**
-   * 前の hangar が起こし、いまも動いている serve を引き継ぐ。記録の元から合言葉を作り直す。
-   * 呼び手（boot/opencode.ts）が、動いている会話の serve で、いまも hangar の起こした serve であるものだけを渡す（registry.ts の adoptableServes）。
-   * 引き継いだ serve は子として持たないので、終わりは間をおいて生死を見て拾う。
+   * 前の hangar が起動し、いまも動いている serve を引き継ぐ。記録の元から合言葉を作り直す。
+   * 呼び手（boot/opencode.ts）が、動いている会話の serve で、いまも hangar の起動した serve であるものだけを渡す（registry.ts の adoptableServes）。
+   * 引き継いだ serve は子として持たないので、終わりは間をおいて生死を見て検知する。
    */
   adopt(records: readonly ServeRecord[]): string[] {
     const { secrets } = this.deps;
@@ -240,7 +240,7 @@ export class ServeManager {
     return s;
   }
 
-  /** 起きている serve として持つ。自分で終わった serve は手放し（次の ensure で起こし直す）、画面を片付ける。 */
+  /** 起きている serve として持つ。自分で終わった serve は解除し（次の ensure で再起動する）、画面を片付ける。 */
   private hold(sessionId: string, s: ServeProcess): void {
     this.live.set(sessionId, s);
     void s.exited.then(() => {

@@ -7,7 +7,7 @@
 # 環境変数（GitHub の同じ名前の secret から渡す）:
 #   HANGAR_SIGN_P12_BASE64     p12（秘密鍵と証明書）の base64。
 #   HANGAR_SIGN_P12_PASSWORD   p12 のパスワード。
-#   HANGAR_SIGN_FINGERPRINT_FILE  期待する指紋の置き場。既定は apps/desktop/signing/certificate-sha1.txt。
+#   HANGAR_SIGN_FINGERPRINT_FILE  期待する指紋の保存先。既定は apps/desktop/signing/certificate-sha1.txt。
 #                                 試験（apps/desktop/test/ci-sign-macos.test.ts）だけが、その場で作った証明書の指紋を指すのに使う。
 #   HANGAR_SIGN_REQUIRED       true なら署名を必須にする。release.yml の plan が、本家のリポジトリのときに true を渡す。
 #
@@ -58,9 +58,9 @@ if [ -z "$EXPECTED" ]; then
   exit 1
 fi
 case "$EXPECTED" in
-  *[!0-9a-f]*) echo "指紋の置き場の値が SHA-1 の 40 桁の 16 進でない: $FP_FILE" >&2; exit 1 ;;
+  *[!0-9a-f]*) echo "指紋の保存先の値が SHA-1 の 40 桁の 16 進でない: $FP_FILE" >&2; exit 1 ;;
 esac
-[ "${#EXPECTED}" -eq 40 ] || { echo "指紋の置き場の値が SHA-1 の 40 桁の 16 進でない: $FP_FILE" >&2; exit 1; }
+[ "${#EXPECTED}" -eq 40 ] || { echo "指紋の保存先の値が SHA-1 の 40 桁の 16 進でない: $FP_FILE" >&2; exit 1; }
 
 # macOS 標準の LibreSSL を使う（make-signing-cert.sh と同じ）
 OSSL=/usr/bin/openssl
@@ -122,7 +122,7 @@ rm -f "$TMP/sign.p12"
 if on_actions; then
   # macOS 26 のランナーでは、自作の証明書をコード署名用に信頼し、キーチェーンを検索リストへ足さないと、
   # codesign が「no identity found」で落ちる（docs/signing.md の「署名する機械の前提」）。
-  # 信頼は機械全体の設定を書き換えるので、使い捨てのランナーの中でだけ行い、終わりに外す。利用者の手元ではこの道を通らない。
+  # 信頼は機械全体の設定を書き換えるので、使い捨てのランナーの中でだけ行い、終わりに外す。利用者のローカル環境ではこの道を通らない。
   "$OSSL" x509 -in "$TMP/cert.pem" -outform DER -out "$TMP/cert.cer"
   TRUSTED=1
   LISTED=1

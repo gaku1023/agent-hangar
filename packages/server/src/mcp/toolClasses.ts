@@ -2,12 +2,12 @@ import type { ORCHESTRATOR_TOOL_NAMES } from './orchestratorTools.ts';
 import type { TOOL_NAMES } from './tools.ts';
 
 /**
- * MCP の道具の棚卸し（#547）。hangar の外のエージェントにも、プロンプトインジェクションされたエージェントにも届く口なので、道具ごとに何ができるかと、外に出してよい理由を残す。
- * 道具を足したら、ここにも足す。足し忘れは型と toolClasses.test.ts が止める。
+ * MCP のツールの棚卸し（#547）。hangar の外のエージェントにも、プロンプトインジェクションされたエージェントにも到達する口なので、ツールごとに何ができるかと、外に出してよい理由を残す。
+ * ツールを足したら、ここにも足す。足し忘れは型と toolClasses.test.ts が止める。
  *
  * - irreversible：取り消せない、または利用者の手で戻す必要がある。利用者の承認を挟む。
  * - stop：動いているものを止める。止めても会話は残り、再開できる。
- * - launch：会話を起こす、再開する。増えるだけで、何も失わない。
+ * - launch：会話を起動する、再開する。増えるだけで、何も失わない。
  * - drive：別の会話へ入力を渡す。
  * - outward：hangar の外へ出す。
  * - write：hangar の中の記録を書く。
@@ -48,7 +48,7 @@ export const TOOL_CLASSES: Record<(typeof TOOL_NAMES)[number] | (typeof ORCHESTR
   update_settings: { kind: 'write', why: "Writes through the same checks as the settings screen. Keys that run commands, send conversations out or hold secrets are refused. Other keys beyond appearance and notifications need confirmed: true, which the agent sets after asking the user in the chat; hangar cannot verify that, so it only guards against accidental changes (settingsTools.ts)." },
   create_project: { kind: 'write', why: "Registers an existing folder or creates an empty one under the workspace root, through the same checks as the screen. Nothing is deleted. It runs only with confirmed: true, which the agent sets after asking the user in the chat; hangar cannot verify that, so it only guards against accidental changes (projectTools.ts)." },
   promote_session: { kind: 'write', why: "Promotes a quick session through the same steps as the screen. Files are moved only when no run is alive, a failed move is rolled back, and nothing is deleted. It runs only with confirmed: true, which the agent sets after asking the user in the chat (projectTools.ts)." },
-  // 統括だけの道具（orchestratorTools.ts）。統括のセッション別 URL のほかには出さない。
+  // 統括だけのツール（orchestratorTools.ts）。統括のセッション別 URL のほかには出さない。
   list_pending_asks: { kind: 'read', why: "Reads the pending permission and question prompts of other sessions on this computer. Only the orchestrator's own URL has it, and its own prompts are left out." },
   answer_ask: { kind: 'drive', why: "Presses a row of another session's prompt after matching the screen. With by policy, hangar only lets it press the one-time allow row for a tool in the user's policy (read and search by default), records it first, and caps it at 20 a minute. Questions and its own prompts are refused. Only the orchestrator's own URL has it." },
   set_permission_policy: { kind: 'write', why: "Saves the user's own words about what the orchestrator may allow. It is refused in a turn that hangar started, every change is shown on the screen, and only the orchestrator's own URL has it." },
@@ -57,7 +57,7 @@ export const TOOL_CLASSES: Record<(typeof TOOL_NAMES)[number] | (typeof ORCHESTR
   delete_session: { kind: 'irreversible', why: "Deletes a session. The tool only files a request. hangar deletes after the user approves on the screen (sessions/deleteApprovals.ts)." },
 };
 
-/** 利用者の承認を挟む道具。 */
+/** 利用者の承認を挟むツール。 */
 export function toolsNeedingApproval(): string[] {
   return Object.entries(TOOL_CLASSES).filter(([, c]) => c.kind === 'irreversible').map(([n]) => n);
 }

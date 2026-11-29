@@ -62,7 +62,7 @@ describe('IndexerService（本文を DB に持つエージェント）', () => {
     const id = sessionId()!;
     const n = count('select count(*) c from event_index where session_id = ?', id);
     await source.sync(SID);
-    // 載せ直すと、写した所を知らないので全部を作り直しとして読み直す（hangar の再起動や再開と同じ道）。
+    // 載せ直すと、コピーした所を知らないので全部を作り直しとして読み直す（hangar の再起動や再開と同じ道）。
     source.track({ providerSessionId: SID, cwd: CWD, serve });
     await until(() => changed.length === 2);
     expect(count('select count(*) c from event_index where session_id = ?', id)).toBe(n);
@@ -82,7 +82,7 @@ describe('IndexerService（本文を DB に持つエージェント）', () => {
     expect(readEvents(db, id, {}).events).toEqual(convertMessages(ALL).flatMap((r) => r.events));
   });
 
-  it('知らせ（sessionChanged）は本文のファイルを持たない（path は null）手元の変化として出す', async () => {
+  it('知らせ（sessionChanged）は本文のファイルを持たない（path は null）この PC の変化として出す', async () => {
     serve.state.messages.set(SID, ALL);
     source.track({ providerSessionId: SID, cwd: CWD, serve });
     await until(() => changed.length === 1);

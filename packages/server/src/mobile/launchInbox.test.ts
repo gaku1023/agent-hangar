@@ -42,7 +42,7 @@ function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchRe
     ...(o.onStarted ? { onStarted: o.onStarted } : {}),
     ...(o.acceptLaunch ? { acceptLaunch: o.acceptLaunch } : {}),
   });
-  /** スマホの依頼を置き、pull で届く形（launches）を返す。key は封じる M（省けば M[1]）、epoch は依頼が名乗る世代（省けば 1）。置くのはスマホ phone-1 である。 */
+  /** スマホの依頼を置き、pull で到着する形（launches）を返す。key は封じる M（省けば M[1]）、epoch は依頼が名乗る世代（省けば 1）。置くのはスマホ phone-1 である。 */
   const post = async (id: string, p: unknown, o2: { key?: string; epoch?: number; aadTarget?: string; target?: string } = {}) => {
     const key = await phoneCryptoKey(o2.key ?? PHONE_KEY_1);
     cloud.asDevice('phone-1').postLaunch({ id, targetDevice: o2.target ?? 'pc-a', sealed: await seal(key, aadLaunch(id, o2.aadTarget ?? 'pc-a'), p), epoch: o2.epoch ?? 1 });
@@ -59,13 +59,13 @@ function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchRe
 }
 
 describe('MobileLaunchInbox', () => {
-  it('mobile_launches の表がある（版 29、答えの控えは版 31、起こした会話と権限モードは版 33）', () => {
+  it('mobile_launches の表がある（版 29、答えの控えは版 31、起動した会話と権限モードは版 33）', () => {
     const db = openDb(':memory:');
     const cols = (db.prepare("select name from pragma_table_info('mobile_launches')").all() as { name: string }[]).map((r) => r.name);
     expect(cols).toEqual(['id', 'handled_at', 'result', 'sealed_answer', 'ok', 'answered', 'session_id', 'permission_mode']);
   });
 
-  it('スマホから起こすと、手元の記録に会話の ID と権限モードを控え、受け手に送り手のスマホと会話とプロジェクトと権限モードを渡す', async () => {
+  it('スマホから起動すると、この PC の記録に会話の ID と権限モードを控え、受け手に送り手のスマホと会話とプロジェクトと権限モードを渡す', async () => {
     const onStarted = vi.fn();
     const { db, inbox, post } = setup({ onStarted });
     await inbox.receive(await post('l1', payload({ permissionMode: 'auto' })));
@@ -74,7 +74,7 @@ describe('MobileLaunchInbox', () => {
     expect(onStarted).toHaveBeenCalledWith({ sessionId: 's-new', from: 'phone-1', projectId: 'project-a', scratch: false, permissionMode: 'auto', title: 'TODO の先頭をやって' });
   });
 
-  it('Bypass permissions の依頼も権限モードを控える。既定の権限モードは空で控える。起こせなかった依頼は会話を控えず、受け手も呼ばない', async () => {
+  it('Bypass permissions の依頼も権限モードを控える。既定の権限モードは空で控える。起動できなかった依頼は会話を控えず、受け手も呼ばない', async () => {
     const onStarted = vi.fn();
     const { db, inbox, post } = setup({ onStarted });
     await inbox.receive(await post('l1', payload({ permissionMode: 'bypassPermissions' })));
@@ -87,7 +87,7 @@ describe('MobileLaunchInbox', () => {
     expect(onStarted.mock.calls.map((c) => (c[0] as { permissionMode: string }).permissionMode)).toEqual(['bypassPermissions', '']);
   });
 
-  it('受け手が投げても、起こした依頼の答えは started のまま送る', async () => {
+  it('受け手が投げても、起動した依頼の答えは started のまま送る', async () => {
     const { cloud, inbox, post } = setup({ onStarted: () => { throw new Error('boom'); } });
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     await inbox.receive(await post('l1', payload()));
@@ -111,7 +111,7 @@ describe('MobileLaunchInbox', () => {
     expect(start).toHaveBeenCalledWith({ projectId: 'project-a', account: 'primary', prompt: 'TODO の先頭をやって' });
   });
 
-  it('すぐ始める（scratch）はプロジェクトを見ずにクイックセッションで起こす', async () => {
+  it('すぐ始める（scratch）はプロジェクトを見ずにクイックセッションで起動する', async () => {
     const { start, hasProjectHere, inbox, post, answerOf } = setup();
     await inbox.receive(await post('l1', payload({ scratch: true, projectId: null })));
     expect(hasProjectHere).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe('MobileLaunchInbox', () => {
 
   it('同じ依頼を 2 回 receive しても start は 1 回（並行に 2 回呼んでも 1 回）', async () => {
     const { cloud, start, inbox, post } = setup();
-    // Worker の claim が 2 度通ってしまっても、手元の記録で止める。
+    // Worker の claim が 2 度通ってしまっても、この PC の記録で止める。
     cloud.claimLaunch = async () => true;
     const l = await post('l1', payload());
     await inbox.receive(l);
@@ -168,7 +168,7 @@ describe('MobileLaunchInbox', () => {
     await expect(answerOf('l2', PHONE_KEY_1)).rejects.toThrow();
   });
 
-  it('鍵の無い世代の依頼は claim せずに残し（答えない、記録しない）、鍵が届いた後の pull で扱う', async () => {
+  it('鍵の無い世代の依頼は claim せずに残し（答えない、記録しない）、鍵が到着した後の pull で扱う', async () => {
     const have: Record<number, string> = { 1: PHONE_KEY_1 };
     const { cloud, start, inbox, post, recorded } = setup({ phoneKeys: { at: (e) => fixedPhoneKeys(have).at(e) } });
     const l = await post('l1', payload(), { key: PHONE_KEY_2, epoch: 2 });
@@ -177,7 +177,7 @@ describe('MobileLaunchInbox', () => {
     expect(cloud.calls.filter((c) => c.method === 'claimLaunch')).toHaveLength(0);
     expect(cloud.launches.get('l1')!.status).toBe('pending');
     expect(recorded('l1')).toBeUndefined();
-    // 名簿の読み直しで M[2] が届いた。
+    // 名簿の読み直しで M[2] が到着した。
     have[2] = PHONE_KEY_2;
     await inbox.receive(l);
     expect(start).toHaveBeenCalledTimes(1);
@@ -241,7 +241,7 @@ describe('MobileLaunchInbox', () => {
     expect(recorded('l1')?.result).toBe('launch-failed');
   });
 
-  it('answerLaunch が失敗しても、次の receive で同じ依頼を起こさない', async () => {
+  it('answerLaunch が失敗しても、次の receive で同じ依頼を起動しない', async () => {
     const { cloud, start, inbox, post, recorded } = setup();
     cloud.claimLaunch = async () => true;
     const answer = vi.spyOn(cloud, 'answerLaunch').mockRejectedValueOnce(new Error('offline'));
@@ -268,13 +268,13 @@ describe('MobileLaunchInbox', () => {
     expect(cloud.launches.get('l1')!.status).toBe('started');
     expect(await answerOf('l1')).toMatchObject({ ok: true, sessionId: 's-new' });
     expect(row().answered).toBe(1);
-    // 届いた答えはもう送らない。会話も二度起こさない。
+    // 到着した答えはもう送らない。会話も二度起動しない。
     await inbox.resendAnswers();
     expect(answer).toHaveBeenCalledTimes(2);
     expect(start).toHaveBeenCalledTimes(1);
   });
 
-  it('届いた答えは answered にし、送り直さない', async () => {
+  it('到着した答えは answered にし、送り直さない', async () => {
     const { cloud, inbox, post, db } = setup();
     await inbox.receive(await post('l1', payload()));
     expect((db.prepare('select answered from mobile_launches where id = ?').get('l1') as { answered: number }).answered).toBe(1);
@@ -287,7 +287,7 @@ describe('MobileLaunchInbox', () => {
     const { cloud, inbox, post, db } = setup();
     const answer = vi.spyOn(cloud, 'answerLaunch').mockRejectedValueOnce(new Error('offline'));
     await inbox.receive(await post('l1', payload()));
-    // Worker ではもう claimed でない（ほかの経路で答えが届いた）。
+    // Worker ではもう claimed でない（ほかの経路で答えが到着した）。
     cloud.launches.get('l1')!.status = 'started';
     await inbox.resendAnswers();
     expect(answer).toHaveBeenCalledTimes(2);
@@ -331,7 +331,7 @@ describe('MobileLaunchInbox', () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
-  it('起こせた会話の題は手元の表示名、無ければ最初の指示の先頭 40 字', async () => {
+  it('起動できた会話の題はこの PC の表示名、無ければ最初の指示の先頭 40 字', async () => {
     const long = 'あ'.repeat(50);
     const { db, inbox, post, answerOf } = setup({ start: () => result('s-1') });
     await inbox.receive(await post('l1', payload({ prompt: long })));
@@ -364,7 +364,7 @@ describe('MobileLaunchInbox', () => {
     expect((await answerOf('l4')).ok).toBe(true);
   });
 
-  it('起こした後に題を読めなくても started と答え、題は最初の指示の最初の行にする', async () => {
+  it('起動した後に題を読めなくても started と答え、題は最初の指示の最初の行にする', async () => {
     const { db, cloud, inbox, post, answerOf, recorded } = setup();
     const l = await post('l1', payload({ prompt: '\n会話 1 の指示\n続きの行' }));
     const prepare = db.prepare.bind(db);
@@ -378,7 +378,7 @@ describe('MobileLaunchInbox', () => {
     expect(recorded('l1')?.result).toBe('started');
   });
 
-  it('扱ってよくないあいだは claim せずに残し、扱えるようになったら起こす', async () => {
+  it('扱ってよくないあいだは claim せずに残し、扱えるようになったら起動する', async () => {
     const { cloud, start, inbox, post, recorded, setCanProcess } = setup();
     const l = await post('l1', payload());
     setCanProcess(false);
@@ -391,7 +391,7 @@ describe('MobileLaunchInbox', () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
-  it('scratch なら projectId が入っていても見ずに、クイックセッションで起こす', async () => {
+  it('scratch なら projectId が入っていても見ずに、クイックセッションで起動する', async () => {
     const { start, hasProjectHere, inbox, post, answerOf } = setup();
     await inbox.receive(await post('l1', payload({ scratch: true, projectId: 'project-b' })));
     expect(hasProjectHere).not.toHaveBeenCalled();
@@ -415,7 +415,7 @@ describe('MobileLaunchInbox の effort', () => {
     expect(start.mock.calls[1]![0]).not.toHaveProperty('effort');
   });
 
-  it('値表に無い effort は bad-payload で起こさない', async () => {
+  it('値表に無い effort は bad-payload で起動しない', async () => {
     const { start, inbox, post, answerOf } = setup();
     await inbox.receive(await post('l1', payload({ effort: 'ultra' })));
     await inbox.receive(await post('l2', { ...payload(), effort: 3 }));
@@ -457,7 +457,7 @@ describe('MobileLaunchInbox の worktree と名前', () => {
 const ocPayload = (over: Partial<MobileLaunchPayload> = {}): MobileLaunchPayload => payload({ agent: 'opencode', accountId: '', permissionMode: '', model: 'opencode/glm-5.3-flash-free', mode: 'plan', autoApprove: true, ...over });
 
 describe('MobileLaunchInbox の opencode', () => {
-  it('agent が opencode なら、アカウントを見ずに agent、mode、model、autoApprove を params に写して起こす', async () => {
+  it('agent が opencode なら、アカウントを見ずに agent、mode、model、autoApprove を params にコピーて起動する', async () => {
     const { start, inbox, post, answerOf } = setup();
     await inbox.receive(await post('l1', ocPayload()));
     expect(start).toHaveBeenCalledWith({ projectId: 'project-a', agent: 'opencode', mode: 'plan', model: 'opencode/glm-5.3-flash-free', autoApprove: true, prompt: 'TODO の先頭をやって' });
@@ -472,13 +472,13 @@ describe('MobileLaunchInbox の opencode', () => {
     expect(start.mock.calls[1]![0]).toEqual({ scratch: true, agent: 'opencode', mode: 'plan', model: 'opencode/glm-5.3-flash-free', prompt: 'TODO の先頭をやって' });
   });
 
-  it('agent が claude-code と明示された依頼は、無いときと同じく Claude を起こす（params に agent を付けない）', async () => {
+  it('agent が claude-code と明示された依頼は、無いときと同じく Claude を起動する（params に agent を付けない）', async () => {
     const { start, inbox, post } = setup();
     await inbox.receive(await post('l1', payload({ agent: 'claude-code' })));
     expect(start).toHaveBeenCalledWith({ projectId: 'project-a', account: 'primary', permissionMode: 'acceptEdits', model: 'sonnet', prompt: 'TODO の先頭をやって' });
   });
 
-  it('知らない agent は bad-payload で起こさない', async () => {
+  it('知らない agent は bad-payload で起動しない', async () => {
     const { start, inbox, post, answerOf } = setup();
     await inbox.receive(await post('l1', payload({ agent: 'gemini' as never })));
     await inbox.receive(await post('l2', { ...payload(), agent: 1 }));
@@ -487,7 +487,7 @@ describe('MobileLaunchInbox の opencode', () => {
     for (const id of ['l1', 'l2', 'l3']) expect(await answerOf(id)).toMatchObject({ ok: false, reason: 'bad-payload' });
   });
 
-  it('opencode に権限モード、effort、アカウントが混ざった依頼は bad-payload で起こさない', async () => {
+  it('opencode に権限モード、effort、アカウントが混ざった依頼は bad-payload で起動しない', async () => {
     const { start, inbox, post, answerOf } = setup();
     await inbox.receive(await post('l1', ocPayload({ permissionMode: 'bypassPermissions' })));
     await inbox.receive(await post('l2', ocPayload({ effort: 'high' })));
@@ -518,7 +518,7 @@ describe('MobileLaunchInbox の opencode', () => {
     for (const id of ['l1', 'l2', 'l3']) expect(await answerOf(id)).toMatchObject({ ok: false, reason: 'bad-payload' });
   });
 
-  it('この PC で opencode を使えない（無効、見つからない）なら agent-missing と答え、起こさない', async () => {
+  it('この PC で opencode を使えない（無効、見つからない）なら agent-missing と答え、起動しない', async () => {
     const { start, inbox, post, answerOf, recorded } = setup({ opencodeReady: false });
     await inbox.receive(await post('l1', ocPayload()));
     expect(start).not.toHaveBeenCalled();
@@ -549,7 +549,7 @@ const IMG = (...v: number[]) => new Uint8Array(v);
 const ref = (n: number, bytes: number, mime: 'image/jpeg' | 'image/png' | 'image/webp' = 'image/jpeg') => ({ n, mime, bytes });
 
 describe('MobileLaunchInbox の画像', () => {
-  it('画像を取って開き、drops に置き、指示の末尾にパスを足して起こす（指示欄と同じ並び）', async () => {
+  it('画像を取って開き、drops に置き、指示の末尾にパスを足して起動する（指示欄と同じ並び）', async () => {
     const { start, inbox, post, putImage, answerOf, dropsDir } = setup();
     const l = await post('l1', payload({ images: [ref(0, 3), ref(1, 4, 'image/png')] }));
     await putImage('l1', 0, IMG(1, 2, 3));
@@ -567,7 +567,7 @@ describe('MobileLaunchInbox の画像', () => {
     expect(start.mock.calls[0]![0].prompt).toContain(`\n\n${quotePath(paths[0]!)}\n${quotePath(paths[1]!)}`);
   });
 
-  it('指示が空でも、画像のパスだけの指示で起こす', async () => {
+  it('指示が空でも、画像のパスだけの指示で起動する', async () => {
     const { start, inbox, post, putImage, dropsDir } = setup();
     const l = await post('l1', payload({ prompt: '', images: [ref(0, 1, 'image/webp')] }));
     await putImage('l1', 0, IMG(5));
@@ -576,7 +576,7 @@ describe('MobileLaunchInbox の画像', () => {
     expect(start.mock.calls[0]![0].prompt).toBe(quotePath(path.join(dropsDir, f!)));
   });
 
-  it('画像が取れない（Worker に無い）なら起こさず images-missing と答える。置いた分は消す', async () => {
+  it('画像が取れない（Worker に無い）なら起動せず images-missing と答える。置いた分は消す', async () => {
     const { cloud, start, inbox, post, putImage, answerOf, dropsDir, recorded } = setup();
     const l = await post('l1', payload({ images: [ref(0, 3), ref(1, 3)] }));
     await putImage('l1', 0, IMG(1, 2, 3));
@@ -610,9 +610,9 @@ describe('MobileLaunchInbox の画像', () => {
     expect(await answerOf('l1')).toMatchObject({ ok: false, reason: 'images-missing' });
   });
 
-  it('画像の置き場に書けないときも起こさず images-missing', async () => {
+  it('画像の保存先に書けないときも起動せず images-missing', async () => {
     const { start, inbox, post, putImage, answerOf, dropsDir } = setup();
-    // 置き場の場所をファイルで塞ぐ。
+    // 保存先の場所をファイルで塞ぐ。
     fs.mkdirSync(path.dirname(dropsDir), { recursive: true });
     fs.writeFileSync(dropsDir, 'not a dir');
     const l = await post('l1', payload({ images: [ref(0, 1)] }));
@@ -666,7 +666,7 @@ describe('MobileLaunchInbox の画像', () => {
     expect(cloud.calls.filter((c) => c.method === 'getMobileBlob')).toHaveLength(0);
   });
 
-  it('起こすのに失敗したら置いた画像を消す', async () => {
+  it('起動するのに失敗したら置いた画像を消す', async () => {
     const { inbox, post, putImage, answerOf, dropsDir } = setup({ start: () => { throw new Error('boom'); } });
     const l = await post('l1', payload({ images: [ref(0, 1)] }));
     await putImage('l1', 0, IMG(1));
@@ -675,7 +675,7 @@ describe('MobileLaunchInbox の画像', () => {
     expect(fs.readdirSync(dropsDir)).toEqual([]);
   });
 
-  it('起こすのに失敗した後の始末で例外が出ても、置いた画像は消す（7 日残さない）', async () => {
+  it('起動するのに失敗した後の始末で例外が出ても、置いた画像は消す（7 日残さない）', async () => {
     // 失敗の理由を読むところで投げる Error。decide の外まで例外が抜ける出口になる。
     const { inbox, post, putImage, answerOf, dropsDir, start } = setup({
       start: () => { const e = new Error('x'); Object.defineProperty(e, 'message', { get() { throw new Error('unreadable'); } }); throw e; },
@@ -705,7 +705,7 @@ describe('MobileLaunchInbox の画像', () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
-  it('起こした会話の題は、パスを足す前の指示から付ける', async () => {
+  it('起動した会話の題は、パスを足す前の指示から付ける', async () => {
     const { inbox, post, putImage, answerOf } = setup();
     const l = await post('l1', payload({ prompt: '画像を見て直して', images: [ref(0, 1)] }));
     await putImage('l1', 0, IMG(1));
@@ -715,7 +715,7 @@ describe('MobileLaunchInbox の画像', () => {
 });
 
 describe('MobileLaunchInbox の記録の掃除', () => {
-  it('手元の mobile_launches の 7 日より古い行を、受け取るついでに消す', async () => {
+  it('この PC の mobile_launches の 7 日より古い行を、受け取るついでに消す', async () => {
     const { db, inbox, post, recorded, setNow } = setup();
     const ins = db.prepare('insert into mobile_launches (id, handled_at, result, answered) values (?, ?, ?, 1)');
     ins.run('old', T0 - MOBILE_LAUNCH_KEEP_MS - 1, 'started');
@@ -730,7 +730,7 @@ describe('MobileLaunchInbox の記録の掃除', () => {
     expect(recorded('l1')).toBeDefined();
   });
 
-  it('起こした会話の行は、7 日を過ぎても会話が残っている間は消さない（ラベル「スマホから」を保つ）。会話を消したら消す', async () => {
+  it('起動した会話の行は、7 日を過ぎても会話が残っている間は消さない（ラベル「スマホから」を保つ）。会話を消したら消す', async () => {
     const { db, inbox, post, recorded, setNow } = setup();
     upsertShared(db, 'sessions', { id: 's-kept', provider: 'claude-code', provider_session_id: 'u-kept', cwd: '/w/a', home_device: 'pc-a' }, 'pc-a');
     upsertShared(db, 'sessions', { id: 's-gone', provider: 'claude-code', provider_session_id: 'u-gone', cwd: '/w/a', home_device: 'pc-a' }, 'pc-a');
@@ -751,7 +751,7 @@ describe('MobileLaunchInbox の記録の掃除', () => {
 const cxPayload = (over: Partial<MobileLaunchPayload> = {}): MobileLaunchPayload => payload({ agent: 'codex', accountId: '', permissionMode: 'read-only', model: 'gpt-5.5', effort: 'high', ...over });
 
 describe('MobileLaunchInbox の Codex', () => {
-  it('agent が codex なら、アカウントを見ずに agent、model、effort、権限（mode）を params に写して起こす', async () => {
+  it('agent が codex なら、アカウントを見ずに agent、model、effort、権限（mode）を params にコピーて起動する', async () => {
     const { start, inbox, post, answerOf } = setup();
     await inbox.receive(await post('l1', cxPayload()));
     expect(start).toHaveBeenCalledWith({ projectId: 'project-a', agent: 'codex', model: 'gpt-5.5', effort: 'high', mode: 'read-only', prompt: 'TODO の先頭をやって' });
@@ -766,7 +766,7 @@ describe('MobileLaunchInbox の Codex', () => {
     expect(start.mock.calls[1]![0]).toEqual({ scratch: true, agent: 'codex', model: 'gpt-5.5', effort: 'high', mode: 'full-access', prompt: 'TODO の先頭をやって' });
   });
 
-  it('Codex の推論の段階は Codex の語（minimal など）も通す。引数に読まれる形と、知らない権限は bad-payload で起こさない', async () => {
+  it('Codex の推論の段階は Codex の語（minimal など）も通す。引数に読まれる形と、知らない権限は bad-payload で起動しない', async () => {
     const { start, inbox, post, answerOf } = setup();
     await inbox.receive(await post('ok', cxPayload({ effort: 'minimal' })));
     expect(start).toHaveBeenCalledTimes(1);
@@ -788,7 +788,7 @@ describe('MobileLaunchInbox の Codex', () => {
     expect(await answerOf('l1')).toMatchObject({ ok: false, reason: 'bad-payload' });
   });
 
-  it('この PC で Codex を使えない（無効、見つからない）なら agent-missing と答え、起こさない。opencode の PC かどうかとは別', async () => {
+  it('この PC で Codex を使えない（無効、見つからない）なら agent-missing と答え、起動しない。opencode の PC かどうかとは別', async () => {
     const { start, inbox, post, answerOf } = setup({ codexReady: false });
     await inbox.receive(await post('l1', cxPayload()));
     expect(start).not.toHaveBeenCalled();

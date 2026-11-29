@@ -17,7 +17,7 @@ describe('DB の起動の失敗の文', () => {
     expect(errorText('en', e)).toBe('The database (/x/hangar.db) is at version 3, but this app can only open version 16 or later. There is no upgrade path from older versions, so the database was left untouched and no migrations were applied. Move the database aside under another name, then start this app again. The index will be rebuilt from Claude Code transcripts (names and statuses cannot be kept)');
   });
 
-  it('控えが取れなかった失敗は、控えの置き場と理由を言語ごとに言い、理由も同じ言語で出す', () => {
+  it('控えが取れなかった失敗は、控えの保存先と理由を言語ごとに言い、理由も同じ言語で出す', () => {
     const e = new DbBackupError('/x/backups/db/a.db', new Error('ENOSPC'));
     expect(e.message).toBe('DB のバックアップを /x/backups/db/a.db に作成できなかったため、マイグレーションを適用せずに停止しました（ENOSPC）。ディレクトリへの書き込み権限と空き容量を確認してください');
     expect(errorText('en', e)).toBe('Could not save a database backup to /x/backups/db/a.db, so startup stopped without applying migrations (ENOSPC). Check that the folder is writable and has free space');
@@ -42,7 +42,7 @@ describe('DB の起動の失敗の文', () => {
     });
   });
 
-  it('起動の失敗の札に添える詳細は、渡された言語の文である', () => {
+  it('起動の失敗のカードに添える詳細は、渡された言語の文である', () => {
     expect(classifyBootError(new DbTooOldError('/x/hangar.db', 3, 16), 'ja').detail).toContain('バージョン 3');
     expect(classifyBootError(new DbTooOldError('/x/hangar.db', 3, 16), 'en').detail).toContain('is at version 3');
     // 言語を渡さなければ、今までどおり日本語である。

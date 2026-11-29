@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { EventHub } from '../../ws/hub.ts';
 import { attachPeerChatSocket } from './wire.ts';
 
-// 画面の WebSocket と見張りの結び（peerChat.watch、peerChat.unwatch、切断）。実際の EventHub に、見る側の部品の偽物をつなぐ。
+// 画面の WebSocket と監視の結び（peerChat.watch、peerChat.unwatch、切断）。実際の EventHub に、見る側の部品の偽物をつなぐ。
 
 let server: http.Server;
 let hub: EventHub;
@@ -47,7 +47,7 @@ afterEach(async () => {
 });
 
 describe('attachPeerChatSocket', () => {
-  it('peerChat.watch と peerChat.unwatch を見張りへ渡し、形の違う本文は捨てる', async () => {
+  it('peerChat.watch と peerChat.unwatch を監視へ渡し、形の違う本文は捨てる', async () => {
     const ws = await connect();
     ws.send(JSON.stringify({ type: 'peerChat.watch', sessionId: 's1', viewer: 'tab-1' }));
     ws.send('garbage');
@@ -58,7 +58,7 @@ describe('attachPeerChatSocket', () => {
     expect(calls).toEqual(['watch s1 tab-1 undefined', 'watch s2 tab-1 u3', 'unwatch s1 tab-1 own']);
   });
 
-  it('peerChat.read（older と turns）を見張りへ渡し、形の違う頼みは捨てる', async () => {
+  it('peerChat.read（older と turns）を監視へ渡し、形の違う頼みは捨てる', async () => {
     const ws = await connect();
     ws.send(JSON.stringify({ type: 'peerChat.read', sessionId: 's1', viewer: 'tab-1', req: 'r1', op: { t: 'older', before: 'u3' } }));
     ws.send(JSON.stringify({ type: 'peerChat.read', sessionId: 's1', viewer: 'tab-1', req: 'r2', op: { t: 'turns', before: 'u2' } }));
@@ -70,7 +70,7 @@ describe('attachPeerChatSocket', () => {
     expect(calls).toEqual(['read s1 tab-1 r1 {"t":"older","before":"u3"}', 'read s1 tab-1 r2 {"t":"turns","before":"u2"}', 'unwatch s1 tab-1 own']);
   });
 
-  it('接続が切れたら、その接続で見始めた人を外す（画面を閉じたら見張りが止まる）', async () => {
+  it('接続が切れたら、その接続で見始めた人を外す（画面を閉じたら監視が止まる）', async () => {
     const a = await connect();
     const b = await connect();
     a.send(JSON.stringify({ type: 'peerChat.watch', sessionId: 's1', viewer: 'tabA' }));

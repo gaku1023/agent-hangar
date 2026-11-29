@@ -47,7 +47,7 @@ export const SAVED_TICK_MS = 2000;
 const SECTION_ICON: Record<SettingsSection, IconName> = { general: 'general', phone: 'phone', sessions: 'sessions', orchestrator: 'orchestrator', summary: 'permissionAuto', environment: 'tool', cloud: 'cloud', usage: 'usage', agentClaude: 'agent', agentCodex: 'agent', agentOpencode: 'agent', about: 'info' };
 
 /** 欄の横に「✓ 保存しました」を 2 秒出す。n が進むたびに出し直す（設定の C1）。 */
-/** 外部ターミナルの選択肢の印。製品のアプリは窓の印、OS の素のターミナルはターミナルの印にする。 */
+/** 外部ターミナルの選択肢の印。製品のアプリはウィンドウの印、OS の素のターミナルはターミナルの印にする。 */
 const TERMINAL_ICON: Record<TerminalApp, IconName> = { terminal: 'openTerminal', iterm: 'appWindow', windowsTerminal: 'appWindow', windowsDefault: 'openTerminal' };
 
 function SavedTick(props: { mark: SaveMark | undefined }) {
@@ -66,7 +66,7 @@ function SavedTick(props: { mark: SaveMark | undefined }) {
 /**
  * 欄の下の 1 行（設定の B1）。
  * 保存を断られたときは、その理由を先に出す。
- * 準備の確かめが届く前は「確かめています」と出す。
+ * 準備の確かめが到着する前は「確かめています」と出す。
  */
 function VerifyRow(props: { line: VerifyLine | null; mark?: SaveMark | undefined; waiting?: string }) {
   const t = useT();
@@ -101,7 +101,7 @@ function PathField(props: { field: keyof SettingsDto; label: string; info?: Reac
   const [v, setV] = useState(saved);
   // サーバが整えた値（~ を直したパスなど）を欄に映す。
   useEffect(() => { setV(saved); }, [saved]);
-  // 「選ぶ…」（Finder）。押した後に殻が返した選択だけを、この欄の値として保存する（ほかのダイアログで選んだものは当てない）。
+  // 「選ぶ…」（Finder）。押した後に Rust 側が返した選択だけを、この欄の値として保存する（ほかのダイアログで選んだものは当てない）。
   const pickedSeen = useRef(props.pick?.picked?.n ?? 0);
   const waiting = useRef(false);
   const picked = props.pick?.picked;
@@ -138,19 +138,19 @@ function PathField(props: { field: keyof SettingsDto; label: string; info?: Reac
   );
 }
 
-/** 準備の帯が指す欄と、それを包む要素の id。パスの欄は PathField の外箱、互換は節そのもの。 */
+/** 準備のバナーが指す欄と、それを包む要素の id。パスの欄は PathField の外箱、互換は節そのもの。 */
 const FIELD_BOX: Record<SettingsField, string> = { workspace: 'settings-field-workspaceRoot', tmux: 'settings-field-tmuxPath', claude: 'settings-field-claudePath', compat: 'settings-compat', editor: 'settings-field-editor', opencode: 'settings-opencode', codex: 'settings-codex' };
 
-/** 札（✓ 登録済み、まだです）。形でも分け、色だけに頼らない。 */
+/** ラベル（✓ 登録済み、まだです）。形でも分け、色だけに頼らない。 */
 function Badge(props: { ok: boolean | null; yes: string; no: string }) {
   if (props.ok === null) return null;
   return <span className="badge" data-tone={props.ok ? 'ok' : 'warn'}><Icon name={props.ok ? 'check' : 'alert'} />{props.ok ? props.yes : props.no}</span>;
 }
 
 /**
- * 連携の札の書き込みの段（試作の連携 A）。
- * 殻の中では、書き込む先とバックアップの添え書きをボタンの横に常に出し、コマンドは「ターミナルで行うとき」に畳む。
- * ボタンは殻に頼むだけで、書く中身は殻の承認の窓が見せ、承認されたときだけ書く（D9）。
+ * 連携のカードの書き込みの段（試作の連携 A）。
+ * デスクトップアプリの中では、書き込む先とバックアップの添え書きをボタンの横に常に出し、コマンドは「ターミナルで行うとき」に折りたたむ。
+ * ボタンは Rust 側に頼むだけで、書く中身は Rust 側の承認のダイアログが見せ、承認されたときだけ書く（D9）。
  * ブラウザでは書き込まないので、ボタンを出さずに、その旨とコマンドを出す。
  */
 function IntegrationWrite(props: { card: IntegrationCard; desktop: boolean; extra?: ReactNode }) {
@@ -260,7 +260,7 @@ export function SettingsScreen(props: SettingsProps) {
   const summarizerDirty = claudeModel !== props.summaryClaudeModel || capNumber !== props.summaryHourlyCap;
   const engineName = (id: string) => (id === 'claude-headless' ? t('settings.summary.engine.claude.name') : id);
 
-  // 節を切り替えたら、頁をスクロールする枠の先頭へ戻す。前の節の途中の位置から始めない。
+  // 節を切り替えたら、ページをスクロールする枠の先頭へ戻す。前の節の途中の位置から始めない。
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -268,7 +268,7 @@ export function SettingsScreen(props: SettingsProps) {
   }, [props.section]);
 
   // ヘッダのアカウントの設定から来たときは、セッションの節のアカウントの位置が見える所へ移る。
-  // 節は一覧が届いてから出るので、出たときにも見直す。
+  // 節は一覧が到着してから出るので、出たときにも見直す。
   const showAccounts = props.accounts.list.length > 0;
   useEffect(() => {
     if (props.focus !== 'accounts' || props.section !== 'agentClaude' || !showAccounts) return;
@@ -276,7 +276,7 @@ export function SettingsScreen(props: SettingsProps) {
     document.getElementById('settings-accounts')?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }, [props.focus, props.section, showAccounts]);
 
-  // ホームの準備の帯の「設定を開く」から来たときは、直す欄が見える所へ移り、淡い黄で一瞬目立たせる（検索から跳んだ行と同じ動き）。
+  // ホームの準備のバナーの「設定を開く」から来たときは、直す欄が見える所へ移り、淡い黄で一瞬目立たせる（検索から跳んだ行と同じ動き）。
   // パスの欄は入力欄へフォーカスも置く。互換の節は入力欄が無いので、移って目立たせるだけにする。
   // 節は目次から切り替えるとここへ入らない（focus が欄の名前でなくなる）。
   useEffect(() => {
@@ -310,7 +310,7 @@ export function SettingsScreen(props: SettingsProps) {
       <SetRow title={t('settings.general.language.title')} info={t('settings.general.language.desc')}
         control={<Segmented label={t('settings.general.language.title')} value={props.language.value} options={[{ value: 'ja', label: t('settings.general.language.ja') }, { value: 'en', label: t('settings.general.language.en') }]} onChange={(v) => setNow({ language: v as Language })} />} />
       {/* 入力待ちを OS の通知で知らせる。直すものの数には入れない（無くても動くため）。 */}
-      {/* 何をするかは ⓘ に畳み、行には許可が要るときの案内だけを出す。 */}
+      {/* 何をするかは ⓘ に折りたたみ、行には許可が要るときの案内だけを出す。 */}
       <SetRow title={t('settings.general.notify.title')} info={t('settings.general.notify.desc')}
         desc={!props.notify.available ? t('settings.general.notify.unavailable')
           : props.notify.blocked ? t(notifyBlockedKey(clientPlatform(), 'settings'))
@@ -323,7 +323,7 @@ export function SettingsScreen(props: SettingsProps) {
             ) : undefined}
         control={<Switch label={t('settings.general.notify.title')} checked={props.notify.on} disabled={!props.notify.available} onChange={(next) => emit({ type: 'notify.set', on: next })} />} />
       <NotifyRulesRow rules={props.notifyRules} />
-      {/* 殻が持つ常駐の設定。デスクトップの殻が無いか、古い殻のときは何も出ない。 */}
+      {/* Rust 側が持つ常駐の設定。デスクトップアプリの Rust 側が無いか、古いアプリ本体のときは何も出ない。 */}
       <ResidentSettings />
       <SetRow title={t('settings.label.sidebarOtherPcs')}
         control={<Switch label={t('settings.label.sidebarOtherPcs')} checked={props.sidebarOtherPcs !== false} onChange={(next) => setNow({ sidebarOtherPcs: next })} />} />
@@ -408,7 +408,7 @@ export function SettingsScreen(props: SettingsProps) {
                 <CommandLine command={props.cloud.legacy.statusCommand} />
               </>
             ) : <p className="muted-p">{t('settings.cloud.off.lead')}</p>}
-            {/* 殻の中では、参加コードでの参加を節の中の段で行う（試作 B2）。クラウドの用意はターミナルのまま。 */}
+            {/* デスクトップアプリの中では、参加コードでの参加を節の中の段で行う（試作 B2）。クラウドの用意はターミナルのまま。 */}
             {member?.desktop ? (
               <>
                 <div className="btns">
@@ -471,7 +471,7 @@ export function SettingsScreen(props: SettingsProps) {
             {/* この PC の会話へ、ほかの PC の画面から送る・答える・止めるのを受けるか。PC ごとの設定で、同期しない。 */}
             <SetRow title={t('settings.label.peerChatAcceptFromPeers')} info={t('settings.cloud.peerChat.info')}
               control={<Switch label={t('settings.label.peerChatAcceptFromPeers')} checked={props.cloud.peerChatAccept !== false} onChange={(next) => setNow({ peerChatAcceptFromPeers: next })} />} />
-            {/* 外のできごとで会話を起こす機能。既定は切で、入れるまで予定の画面に出来事の設定を出さない。PC ごとの設定で、同期しない。 */}
+            {/* 外のできごとで会話を起動する機能。既定は切で、入れるまで予定の画面に出来事の設定を出さない。PC ごとの設定で、同期しない。 */}
             <SetRow title={t('settings.label.eventTrigger')} info={t('settings.cloud.eventTrigger.info')}
               control={<Switch label={t('settings.label.eventTrigger')} checked={props.cloud.eventTrigger === true} onChange={(next) => setNow({ eventTrigger: next })} />} />
             {/* 小見出し「PC」の表（試作 cloud-e2e の E2）。Worker の一覧から、参加日、最終同期、解除を出す。IP と所在地は出さない。 */}
@@ -502,7 +502,7 @@ export function SettingsScreen(props: SettingsProps) {
     </>
   );
 
-  // 各エージェントの節（2026-10-28 の組み直し）。節の見出しの絵と札は、ページの見出しが出す。
+  // 各エージェントの節（2026-10-28 の再構成）。節の見出しの絵とバッジは、ページの見出しが出す。
   const lead = (key: 'settings.agents.claude.lead' | 'settings.agents.codex.lead' | 'settings.agents.opencode.lead') => <p className="muted-p agent-lead">{t(key)}</p>;
   const agentClaude = (
     <>
@@ -525,12 +525,12 @@ export function SettingsScreen(props: SettingsProps) {
         {props.statusline?.scriptPath && (
           <>
             <div className="muted">{props.statusline.installed ? t('settings.integrations.statusline.installed') : t('settings.integrations.statusline.notInstalled')}</div>
-            {/* 殻の中では、書き込む先としてボタンの横に出す。 */}
+            {/* デスクトップアプリの中では、書き込む先としてボタンの横に出す。 */}
             {!props.integrations.desktop && <div className="faint mono">{props.statusline.scriptPath}</div>}
           </>
         )}
         {/* 追記されるスニペットの宛先はこのコマンドの --port で決まる。 */}
-        {/* 既定の 4177 のまま追記すると、別のポートで動かしているサーバには届かない。ボタンは殻のポートを渡すので、添えるのはコマンドの側だけである。 */}
+        {/* 既定の 4177 のまま追記すると、別のポートで動かしているサーバには到着しない。ボタンは Rust 側のポートを渡すので、添えるのはコマンドの側だけである。 */}
         <IntegrationWrite card={props.integrations.statusline} desktop={props.integrations.desktop} extra={<div className="faint" style={{ marginTop: 4 }}>{t('settings.integrations.statusline.port')}</div>} />
       </section>
       {/* 包みは zsh のもので、Windows では作らない。Windows のサーバでは節ごと出さない。 */}
@@ -551,7 +551,7 @@ export function SettingsScreen(props: SettingsProps) {
           </div>
         )}
         {props.shell.state === null && <div className="faint" style={{ marginTop: 4 }}>{t('settings.common.loading')}</div>}
-        {/* 殻の中では、ボタンで殻に頼む。書くのは殻の承認の窓を経た CLI で、サーバと画面は書かない（D9）。 */}
+        {/* デスクトップアプリの中では、ボタンで Rust 側に頼む。書くのは Rust 側の承認のダイアログを経た CLI で、サーバと画面は書かない（D9）。 */}
         {props.integrations.desktop && (props.shell.state === 'off' || props.shell.state === 'on') && (
           <>
             {props.shell.state === 'on' && <div className="faint" style={{ marginTop: 8 }}>{t('settings.integrations.shell.installedHintApp')}</div>}
@@ -572,7 +572,7 @@ export function SettingsScreen(props: SettingsProps) {
         <h3 className="h2">{t('settings.integrations.mcp.title')}<InfoTip label={t('settings.integrations.mcp.title')}>{t('settings.integrations.mcp.desc')}</InfoTip><Badge ok={props.mcpRegistered} yes={t('settings.integrations.mcp.yes')} no={t('settings.integrations.mcp.no')} /></h3>
         <IntegrationWrite card={props.integrations.mcp} desktop={props.integrations.desktop} />
       </section>
-      {/* セットアップのすゝめ（試作の案 C）。連携の最後に置き、Claude Code に貼る一言を見せる。写しが取れていなければ出さない。 */}
+      {/* セットアップのすゝめ（試作の案 C）。連携の最後に置き、Claude Code に貼る一言を見せる。コピーが取れていなければ出さない。 */}
       {props.setupGuide && <SetupGuideCard {...props.setupGuide} />}
       <section>
         <h3 className="h2">{t('settings.tools.paths.title')}</h3>

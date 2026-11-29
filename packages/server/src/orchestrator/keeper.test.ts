@@ -10,7 +10,7 @@ type Sw = {
   onSend?: (id: string, text: string, keeper: OrchestratorKeeper) => boolean;
 };
 
-function rig(initial: Partial<OrchestratorSetting> = {}, o: { resumable?: boolean; failStart?: number; sw?: Sw; /** 役の文の版。渡すと起こした run に今の版を記録する。 */ role?: { now: string; record?: boolean }; /** 本物の配線と同じく、保存のたびに apply を呼ぶ。 */ applyOnSave?: boolean } = {}) {
+function rig(initial: Partial<OrchestratorSetting> = {}, o: { resumable?: boolean; failStart?: number; sw?: Sw; /** 役の文の版。渡すと起動した run に今の版を記録する。 */ role?: { now: string; record?: boolean }; /** 本物の配線と同じく、保存のたびに apply を呼ぶ。 */ applyOnSave?: boolean } = {}) {
   let setting: OrchestratorSetting = { ...DEFAULT_ORCHESTRATOR, ...initial };
   let clock = 1_000_000;
   let listener: { runEnded?(r: RunDto): void } = {};
@@ -21,7 +21,7 @@ function rig(initial: Partial<OrchestratorSetting> = {}, o: { resumable?: boolea
   const calls: string[] = [];
   const sent: { id: string; text: string }[] = [];
   const tokens = new Map<string, number>();
-  // 会話ごとのアプリ。見張りが起こしたものは起こしたアプリ、ほかは Claude Code。
+  // 会話ごとのアプリ。keeper が起動したものは起動したアプリ、ほかは Claude Code。
   const providers = new Map<string, AgentKind>();
   let n = 0;
   // run ごとに記録した役の文の版（runs.launch_params の roleHash）。
@@ -75,7 +75,7 @@ function rig(initial: Partial<OrchestratorSetting> = {}, o: { resumable?: boolea
 }
 
 describe('OrchestratorKeeper', () => {
-  it('切のあいだは何も起こさない', async () => {
+  it('切のあいだは何も起動しない', async () => {
     const t = rig();
     t.keeper.start();
     await t.settle();
@@ -83,7 +83,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.keeper.state()).toEqual({ status: 'off' });
   });
 
-  it('有効で sessionId が無ければ、新しく 1 つ起こして設定に書く。2 度有効にしても 2 つ起こさない', async () => {
+  it('有効で sessionId が無ければ、新しく 1 つ起動して設定に書く。2 度有効にしても 2 つ起動しない', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();
@@ -104,7 +104,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.setting().sessionId).toBe('orch-9');
   });
 
-  it('会話が消えている、または再開できる本文が無ければ、新しく起こして sessionId を書き換える', async () => {
+  it('会話が消えている、または再開できる本文が無ければ、新しく起動して sessionId を書き換える', async () => {
     const t = rig({ enabled: true, sessionId: 'gone' }, { resumable: false });
     t.keeper.start();
     await t.settle();
@@ -112,7 +112,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.setting().sessionId).toBe('orch-1');
   });
 
-  it('run が消えたら起こし直す', async () => {
+  it('run が消えたら起動し直す', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();
@@ -130,7 +130,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.calls).toEqual(['start:orch-1']);
   });
 
-  it('10 分に 3 回失敗したら止まり、自動では再試行しない。画面の柱が読める状態に理由を出す', async () => {
+  it('10 分に 3 回失敗したら止まり、自動では再試行しない。画面のパネルが読める状態に理由を出す', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();
@@ -145,7 +145,7 @@ describe('OrchestratorKeeper', () => {
     await t.settle();
     expect(t.calls).toHaveLength(3);
     expect(t.keeper.state()).toEqual({ status: 'stopped', reason: 'failures' });
-    // 時間がたっても、自分では起こさない。
+    // 時間がたっても、自分では起動しない。
     t.advance(60 * MIN);
     await t.settle();
     expect(t.calls).toHaveLength(3);
@@ -175,7 +175,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.calls.filter((c) => c.startsWith('resume'))).toHaveLength(4);
   });
 
-  it('起こすのが投げたら失敗に数える。3 回で止まる', async () => {
+  it('起動するのが投げたら失敗に数える。3 回で止まる', async () => {
     const t = rig({ enabled: true }, { failStart: 5 });
     t.keeper.start();
     await t.settle();
@@ -184,7 +184,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.setting().sessionId).toBeNull();
   });
 
-  it('利用者が止めたら（killed）起こし直さず、enabled を false にする', async () => {
+  it('利用者が止めたら（killed）起動し直さず、enabled を false にする', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();
@@ -195,7 +195,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.keeper.state()).toEqual({ status: 'off' });
   });
 
-  it('設定を切にすると、以後 run が消えても起こさない。stop すると購読を外す', async () => {
+  it('設定を切にすると、以後 run が消えても起動しない。stop すると購読を外す', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();
@@ -211,7 +211,7 @@ describe('OrchestratorKeeper', () => {
     expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1']);
   });
 
-  it('設定を切にすると、動いている統括の run を止める。止めた終わり（killed）で起こし直さず、入れ直せば同じ会話を再開する', async () => {
+  it('設定を切にすると、動いている統括の run を止める。止めた終わり（killed）で起動し直さず、入れ直せば同じ会話を再開する', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();
@@ -248,7 +248,7 @@ describe('OrchestratorKeeper', () => {
     expect(seen).toEqual(['running', 'off']);
   });
 
-  it('設定のアカウントで起こし、再開にも前に使ったアカウントより設定の値を渡す', async () => {
+  it('設定のアカウントで起動し、再開にも前に使ったアカウントより設定の値を渡す', async () => {
     const t = rig({ enabled: true, account: 'acc-2' });
     t.keeper.start();
     await t.settle();
@@ -259,7 +259,7 @@ describe('OrchestratorKeeper', () => {
   });
 
   describe('アプリ（agent）', () => {
-    it('設定のアプリで起こす。Codex は Promise を待ってから sessionId を書く', async () => {
+    it('設定のアプリで起動する。Codex は Promise を待ってから sessionId を書く', async () => {
       const t = rig({ enabled: true, agent: 'codex', model: '', effort: '' });
       t.keeper.start();
       await t.settle();
@@ -284,7 +284,7 @@ describe('OrchestratorKeeper', () => {
       expect(t.keeper.state()).toEqual({ status: 'running' });
     });
 
-    it('opencode の統括のモデルを変えたら、同じ会話の起こし直しではなく新しい会話へ切り替える（opencode は会話のモデルを途中で替えられない）', async () => {
+    it('opencode の統括のモデルを変えたら、同じ会話の起動し直しではなく新しい会話へ切り替える（opencode は会話のモデルを途中で替えられない）', async () => {
       const t = rig({ enabled: true, agent: 'opencode', model: 'lmstudio/a', effort: '' });
       t.keeper.start();
       await t.settle();
@@ -314,7 +314,7 @@ describe('OrchestratorKeeper', () => {
       expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1', 'start:orch-2#codex']);
     });
 
-    it('アプリが同じでモデルだけ変わったときは、今までどおり同じ会話を起こし直す', async () => {
+    it('アプリが同じでモデルだけ変わったときは、今までどおり同じ会話を起動し直す', async () => {
       const t = rig({ enabled: true, agent: 'codex', model: '', effort: '' });
       t.keeper.start();
       await t.settle();
@@ -327,7 +327,7 @@ describe('OrchestratorKeeper', () => {
       expect(t.calls).toEqual(['start:orch-1#codex', 'kill:run-orch-1', 'resume:orch-1!stop']);
     });
 
-    it('動いていない統括の会話が別のアプリのものなら、再開せず新しい会話を起こして reason agent で残す', async () => {
+    it('動いていない統括の会話が別のアプリのものなら、再開せず新しい会話を起動して reason agent で残す', async () => {
       const t = rig({ enabled: true, sessionId: 'orch-old', agent: 'codex' });
       t.keeper.start();
       await t.settle();
@@ -337,7 +337,7 @@ describe('OrchestratorKeeper', () => {
     });
   });
 
-  it('新しい会話を起こした直後の保存で apply が走っても、起こしたばかりの会話を止めない（二重の起動をしない）', async () => {
+  it('新しい会話を起動した直後の保存で apply が走っても、起動したばかりの会話を止めない（二重の起動をしない）', async () => {
     const t = rig({ enabled: true, sessionId: 'lost-1' }, { resumable: false, applyOnSave: true });
     t.live('orch-1', 'idle');
     t.keeper.start();
@@ -443,7 +443,7 @@ describe('OrchestratorKeeper', () => {
       expect(t.calls).toEqual(['start:orch-1']);
     });
 
-    it('前の hangar から引き継いだ run は、起動時は触らず、設定の変更で idle なら起こし直す', async () => {
+    it('前の hangar から引き継いだ run は、起動時は触らず、設定の変更で idle なら起動し直す', async () => {
       const t = rig({ enabled: true, sessionId: 'old-1' });
       t.alive.add('old-1');
       t.keeper.start();
@@ -569,7 +569,7 @@ describe('OrchestratorKeeper の切り替え（fresh）', () => {
     expect(t.sent.map((x) => x.id)).toEqual(['orch-1']);
   });
 
-  it('会話が消えて新しく起こしたときは、reason gone で history に残す', async () => {
+  it('会話が消えて新しく起動したときは、reason gone で history に残す', async () => {
     const t = rig({ enabled: true, sessionId: 'lost' }, { resumable: false });
     t.keeper.start();
     await t.settle();
@@ -578,8 +578,8 @@ describe('OrchestratorKeeper の切り替え（fresh）', () => {
   });
 });
 
-describe('OrchestratorKeeper の止める・起こす', () => {
-  it('stop で stopped: user になり、enabled は変わらない。起こし直さない', async () => {
+describe('OrchestratorKeeper の止める・起動する', () => {
+  it('stop で stopped: user になり、enabled は変わらない。起動し直さない', async () => {
     const t = rig({ enabled: true, sessionId: 'orch-9' });
     t.keeper.start();
     await t.settle();
@@ -643,7 +643,7 @@ describe('OrchestratorKeeper の役の文の版', () => {
     expect(t.calls).toEqual(['kill:run-old-1', 'resume:old-1!stop']);
     expect(t.setting()).toMatchObject({ enabled: true, sessionId: 'old-1', history: [] });
     expect(t.keeper.state()).toEqual({ status: 'running' });
-    // 新しい版で起こし直したので、もう止めない。
+    // 新しい版で起動し直したので、もう止めない。
     t.live('old-1', 'idle');
     await t.settle();
     expect(t.calls).toHaveLength(2);
@@ -656,7 +656,7 @@ describe('OrchestratorKeeper の役の文の版', () => {
     expect(t.calls).toEqual([]);
   });
 
-  it('版の記録が無い（この仕組みより前の）run も、1 回だけ再開し直す。起こし直した後も記録が無ければ繰り返さない', async () => {
+  it('版の記録が無い（この仕組みより前の）run も、1 回だけ再開し直す。起動し直した後も記録が無ければ繰り返さない', async () => {
     const { t } = await inherited(null, { record: false });
     t.live('old-1', 'idle');
     await t.settle();
@@ -668,7 +668,7 @@ describe('OrchestratorKeeper の役の文の版', () => {
     expect(t.calls).toHaveLength(2);
   });
 
-  it('預かりがある、入力欄が空でないなど手すきでなければ待ち、手すきになった次の idle で再開し直す', async () => {
+  it('保留がある、入力欄が空でないなど手すきでなければ待ち、手すきになった次の idle で再開し直す', async () => {
     let quiet = false;
     const { t } = await inherited('v1', { quiet: () => quiet });
     t.live('old-1', 'idle');

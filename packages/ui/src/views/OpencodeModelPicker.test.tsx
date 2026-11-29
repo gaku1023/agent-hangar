@@ -29,8 +29,8 @@ function mount(over: Partial<OpencodeModelPickerProps> = {}) {
 }
 const list = () => screen.getByRole('listbox', { name: 'モデル' });
 
-describe('OpencodeModelPicker（モデルの小窓）', () => {
-  it('札は名前を「モデル」で読ませ、値（選んだモデルの名前かデフォルト）を見せる', () => {
+describe('OpencodeModelPicker（モデルのポップオーバー）', () => {
+  it('チップは名前を「モデル」で読ませ、値（選んだモデルの名前かデフォルト）を見せる', () => {
     mount({ value: 'opencode/big-pickle' });
     expect(screen.getByRole('button', { name: 'モデル' })).toHaveTextContent('Big Pickle');
     mount({ reset: true });
@@ -96,7 +96,7 @@ describe('OpencodeModelPicker（モデルの小窓）', () => {
     expect(outer).not.toHaveBeenCalledWith('Enter');
   });
 
-  it('まとまりは見出しで畳め、畳んだまとまりの行は出さず、矢印でも辿らない。開き直すと戻る', async () => {
+  it('まとまりは見出しで折りたため、折りたたんだまとまりの行は出さず、矢印でも辿らない。開き直すと戻る', async () => {
     const { open } = mount();
     open();
     const head = screen.getByRole('button', { name: 'LM Studio（2）' });
@@ -110,7 +110,7 @@ describe('OpencodeModelPicker（モデルの小窓）', () => {
     expect(within(list()).getByRole('option', { name: 'Qwen3.6 35B A3B' })).toBeInTheDocument();
   });
 
-  it('畳んだまとまりは、閉じて開き直しても畳んだまま', async () => {
+  it('折りたたんだまとまりは、閉じて開き直しても折りたたんだまま', async () => {
     const { open } = mount();
     open();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'OpenCode Zen（2）' })); });
@@ -119,7 +119,7 @@ describe('OpencodeModelPicker（モデルの小窓）', () => {
     expect(screen.getByRole('button', { name: 'OpenCode Zen（2）' })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('絞り込む間は、畳んだまとまりも開いて合う行を見せる。消すと畳んだ形に戻る', async () => {
+  it('絞り込む間は、折りたたんだまとまりも開いて合う行を見せる。消すと折りたたんだ形に戻る', async () => {
     const { open } = mount();
     open();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'LM Studio（2）' })); });
@@ -149,7 +149,7 @@ describe('OpencodeModelPicker（モデルの小窓）', () => {
     expect(screen.getByRole('button', { name: '取得中…' })).toBeDisabled();
   });
 
-  it('「プロバイダーを管理…」は小窓を閉じて設定へ移ることを頼む', () => {
+  it('「プロバイダーを管理…」はポップオーバーを閉じて設定へ移ることを頼む', () => {
     const { open, props } = mount();
     open();
     fireEvent.click(screen.getByRole('button', { name: 'プロバイダーを管理…' }));

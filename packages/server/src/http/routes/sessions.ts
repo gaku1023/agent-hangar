@@ -57,7 +57,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
   const finite = (v: string | undefined): number | undefined => { const n = numberOr(v); return n !== undefined && Number.isFinite(n) ? n : undefined; };
   /** ids で一度に取れる会話の数の上限。 */
   const IDS_LIMIT = 500;
-  // ids（カンマ区切り）で行をまとめて取る。開いたペイン、URL で開いた会話、起動元、知らせから跳んだ先が手元に無いときに画面が使う。
+  // ids（カンマ区切り）で行をまとめて取る。開いたペイン、URL で開いた会話、起動元、知らせから跳んだ先がこの PC に無いときに画面が使う。
   // spawnedBy で、その会話を起動元に持つ子を取る。どちらも無ければ今までどおり全件（projectId で絞れる）を返す。
   api.get('/sessions', (c) => {
     const includeHeadless = c.req.query('headless') === '1';
@@ -76,7 +76,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     const days = finite(c.req.query('days'));
     return c.json(sessionCounts(db, { retentionDays: days ?? deps.retention.current().days, now: Date.now() }));
   });
-  // 非対話の会話だけを、新しい順の頁で返す（プロジェクトの画面の末尾に畳んだまとまりが使う）。limit を渡さなければ件数だけ。
+  // 非対話の会話だけを、新しい順のページで返す（プロジェクトの画面の末尾に折りたたんだまとまりが使う）。limit を渡さなければ件数だけ。
   // :id より先に置く（headless が id として読まれないように）。
   api.get('/sessions/headless', (c) => {
     const projectId = c.req.query('projectId') || undefined;
@@ -110,7 +110,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     }
   });
   api.get('/sessions/:id/subagents', (c) => c.json(subagentIds(db, c.req.param('id'))));
-  // そのセッションが編集系のツールで変えたファイル。索引だけから引くので、読み込んだ本文の窓には依らず、本文のファイルが無くても返せる。
+  // そのセッションが編集系のツールで変えたファイル。索引だけから引くので、読み込んだ本文の取得範囲には依らず、本文のファイルが無くても返せる。
   api.get('/sessions/:id/files', (c) => {
     const id = c.req.param('id');
     if (!session(id)) return c.json({ error: tr('session.error.notFound') }, 404);
@@ -139,7 +139,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     const withRows = q.rows === '1';
     const tokens = splitFtsTokens(q.q ?? '');
     if (tokens.long.length === 0 && tokens.short.length === 0 && !q.file) {
-      // 語も触ったファイルも無ければ、一覧の形にする。並び、絞り込み、入れ子は画面の手元の一覧と同じ（shared の listPageOf）。
+      // 語も触ったファイルも無ければ、一覧の形にする。並び、絞り込み、入れ子は画面のローカルの一覧と同じ（shared の listPageOf）。
       // 「すべて」（status なし）はいつも Archived を除くので、hideArchived は見ない。
       const limit = Math.min(Math.max(finite(q.limit) ?? 50, 1), 200);
       const offset = Math.max(finite(q.offset) ?? 0, 0);
@@ -159,7 +159,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     const stops = stopReasonsOf(db, deps.live(), Date.now());
     const liveOf = (sid: string, psid: string) => liveFilterOf(quietLive(liveWithLimit(liveStatus.get(psid) ?? null, stops.limit(psid)), settled.get(sid)?.status, wokeSince(db, sid, settled.get(sid)?.at ?? null)), alive.has(sid), parked.has(sid));
     const result = searchSessions(db, { q: q.q ?? '', projectId: q.projectId || undefined, since: numberOr(q.since), until: numberOr(q.until), live, stop, file: q.file || undefined, limit: numberOr(q.limit), offset: numberOr(q.offset), status, hideArchived }, liveOf, (_sid, psid) => stops.reason(psid));
-    // rows=1 なら当たった会話の行を添える。手元に無い会話の行も、非対話の会話も出せる（ids で名指しするので外されない）。
+    // rows=1 なら当たった会話の行を添える。この PC に無い会話の行も、非対話の会話も出せる（ids で名指しするので外されない）。
     if (withRows) {
     const byId = new Map(listSessions(db, deps.live(), { deviceId, ids: result.hits.map((h) => h.sessionId) }).map((s) => [s.id, s]));
     return c.json({ ...result, sessions: result.hits.map((h) => byId.get(h.sessionId)).filter((s) => s !== undefined) });
@@ -209,8 +209,8 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     }
   };
   /**
-   * 状態を書いたあとで、Paused を起こす結び付けを作る（#563）。
-   * wakeOn は画面が持つ、起こす条件（外されていれば null）。
+   * 状態を書いたあとで、Paused を再開させる結び付けを作る（#563）。
+   * wakeOn は画面が持つ、再開の条件（外されていれば null）。
    * Paused は確定したままで、結び付けを作れなかったときは wake にその理由を載せる。
    */
   const settled = async (c: Context, fn: () => { state: SessionStateDto; result?: string }, wakeOn: WakeOn | null, id: string) => {
@@ -311,7 +311,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     }
     return c.json({ ok: true });
   });
-  // 同じファイルの編集の警告の「このファイルでは表示しない」。相手（with）とパスの組で覚え、向きによらず効く。
+  // 同じファイルの編集の警告の「このファイルでは表示しない」。他の会話（with）とパスの組で覚え、向きによらず効く。
   api.post('/sessions/:id/overlap/dismiss', async (c) => {
     const b = await readJson(c, BODY_LIMITS.default);
     if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
@@ -324,10 +324,10 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     deps.overlapRefresh?.();
     return c.body(null, 204);
   });
-  // Paused の会話を今すぐ起こす（#549）。渡せてから Active にする。渡せなければ Paused のまま残し、理由を返す。
+  // Paused の会話を今すぐ再開する（#549）。渡せてから Active にする。渡せなければ Paused のまま残し、理由を返す。
   api.post('/sessions/:id/try-now', async (c) => {
     const id = c.req.param('id');
-    // 最後に動いた PC が別なら、そこで起こすよう頼む。届かなければ手元で起こす（今までの動き）。手元が Paused でなければ頼まない。
+    // 最後に動いた PC が別なら、そこで起動するよう頼む。到達しなければこの PC で起動する（今までの動き）。この PC が Paused でなければ頼まない。
     const owner = deps.wakeOwner && getSessionState(db, id)?.status === 'paused' ? deps.wakeOwner.ownerOf(id) : null;
     if (owner && (await deps.wakeOwner!.wake(id)) === 'woken-remote') return c.json({ ok: true, device: owner.name });
     try {
@@ -339,7 +339,7 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     }
     return c.json({ ok: true });
   });
-  // MCP の削除の依頼への答え（#547）。答えられるのは画面（とスマホの問い合わせ）だけで、MCP の道具には出さない。
+  // MCP の削除の依頼への答え（#547）。答えられるのは画面（とスマホの問い合わせ）だけで、MCP のツールには出さない。
   api.post('/delete-approvals/:id/approve', async (c) => c.json({ outcome: await approveDeleteApproval(db, deps.trash, c.req.param('id')) }));
   api.post('/delete-approvals/:id/reject', (c) => c.json({ ok: rejectDeleteApproval(db, c.req.param('id'), Date.now()) }));
   api.post('/delete-approvals/:id/dismiss', (c) => c.json({ ok: dismissDeleteApproval(db, c.req.param('id')) }));

@@ -1,14 +1,14 @@
-//! 起動の失敗を、頁に出す札の種類と数に直す。
-//! サーバが書いた `boot-error.json`（packages/server/src/boot/bootError.ts）を読み、殻が自分で決める失敗
-//! （互換の版が合わない別のサーバ、合う Node が無い 3 つ、殻のそれ以外の失敗）と合わせて、9 種類のどれかにする。
-//! 殻は札の文を書かない。札の文は読み込みの頁の表（loading/boot-fail.js）が種類と数から作る。
-//! 殻が書くのは詳細（`detail`）だけで、殻が自分で書く詳細は頁の言語で作る（bootmsg.rs）。
+//! 起動の失敗を、ページに出すカードの種類と数に直す。
+//! サーバが書いた `boot-error.json`（packages/server/src/boot/bootError.ts）を読み、Rust 側が自分で決める失敗
+//! （互換の版が合わない別のサーバ、合う Node が無い 3 つ、Rust 側のそれ以外の失敗）と合わせて、9 種類のどれかにする。
+//! Rust 側はカードの文を書かない。カードの文は読み込みのページの表（loading/boot-fail.js）が種類と数から作る。
+//! Rust 側が書くのは詳細（`detail`）だけで、Rust 側が自分で書く詳細はページの言語で作る（bootmsg.rs）。
 
 use serde_json::{Map, Value};
 use std::path::Path;
 use std::time::SystemTime;
 
-/// 札を出せる失敗の種類。loading/boot-fail.js の FAIL_KINDS と同じ並びにする（config.test.ts が突き合わせる）。
+/// カードを出せる失敗の種類。loading/boot-fail.js の FAIL_KINDS と同じ並びにする（config.test.ts が突き合わせる）。
 pub const KINDS: &[&str] = &[
     "server-exited",
     "port-in-use",
@@ -22,7 +22,7 @@ pub const KINDS: &[&str] = &[
     "other",
 ];
 
-/// サーバが `boot-error.json` に書いてよい種類。互換の別のサーバ、合う Node が無い 3 つ、殻のそれ以外は、サーバが起きる前に殻が決めるので入れない。
+/// サーバが `boot-error.json` に書いてよい種類。互換の別のサーバ、合う Node が無い 3 つ、Rust 側のそれ以外は、サーバが起きる前に Rust 側が決めるので入れない。
 const SERVER_KINDS: &[&str] = &[
     "server-exited",
     "port-in-use",
@@ -47,9 +47,9 @@ impl From<String> for BootFailure {
     }
 }
 
-/// 頁に渡す文字の params の長さの上限（文字数）。
+/// ページに渡す文字の params の長さの上限（文字数）。
 const PARAM_MAX: usize = 512;
-/// 頁に渡す詳細の長さの上限（バイト）。例外の文やログの終わりは長いことがあるので、画面へ渡す前に切る。
+/// ページに渡す詳細の長さの上限（バイト）。例外の文やログの終わりは長いことがあるので、画面へ渡す前に切る。
 const DETAIL_MAX: usize = 8 * 1024;
 /// params に入れる項目の数の上限。
 const PARAMS_MAX: usize = 16;
@@ -65,7 +65,7 @@ impl BootFailure {
 
     /// 合う Node が無い。種類は node.rs の `failure_kind` で、見つからない（`node-missing`）、版が古い（`node-version-mismatch`）、
     /// アーキテクチャが違う（`node-arch-mismatch`）、Windows で使えない版（`node-unstable`）のどれか。知らない種類は `node-missing` にする。
-    /// 頁は params（node.rs の `failure_params`）から見出しと入れ方を作り、詳細（調べた場所と別の入れ方）は畳んで出す。
+    /// ページは params（node.rs の `failure_params`）から見出しと入れ方を作り、詳細（調べた場所と別の入れ方）は折りたたんで出す。
     pub fn node(kind: &str, params: Map<String, Value>, detail: impl Into<String>) -> Self {
         let kind = match kind {
             "node-version-mismatch" => "node-version-mismatch",
@@ -76,7 +76,7 @@ impl BootFailure {
         Self::new(kind, params, detail.into())
     }
 
-    /// 殻のそれ以外の失敗（App Translocation、頁を移せない、応答が途切れた、など）。
+    /// Rust 側のそれ以外の失敗（App Translocation、ページを移せない、応答が途切れた、など）。
     pub fn other(detail: impl Into<String>) -> Self {
         Self::new("other", Map::new(), detail.into())
     }
@@ -157,12 +157,12 @@ pub fn parse_boot_error(text: &str) -> Option<BootFailure> {
     Some(BootFailure::new(kind, params, detail))
 }
 
-/// 更新の時刻が、子を起こした時刻以後か。それより古いファイルは前の起動のものなので捨てる。
+/// 更新の時刻が、子を起動した時刻以後か。それより古いファイルは前の起動のものなので捨てる。
 pub fn is_fresh(modified: SystemTime, child_started: SystemTime) -> bool {
     modified >= child_started
 }
 
-/// 置き場の `boot-error.json` を、今の子の失敗として読む。無い、読めない、子の起動より古い、のどれかなら None。
+/// ディレクトリの `boot-error.json` を、今の子の失敗として読む。無い、読めない、子の起動より古い、のどれかなら None。
 pub fn read_boot_error(home: &Path, child_started: SystemTime) -> Option<BootFailure> {
     let file = home.join(BOOT_ERROR_FILE);
     let modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok()?;
@@ -299,18 +299,18 @@ pub fn shorten_home(text: &str, home: &Path) -> String {
     out
 }
 
-/// 頁に渡す、失敗のほかの材料。
+/// ページに渡す、失敗のほかの材料。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Env {
     pub lang: &'static str,
     pub version: String,
     pub os: String,
     pub home: String,
-    /// パスの区切り（`std::path::MAIN_SEPARATOR_STR`）。頁は置き場の名前とファイルの名前をこれでつなぐ。
+    /// パスの区切り（`std::path::MAIN_SEPARATOR_STR`）。ページはディレクトリ名とファイルの名前をこれでつなぐ。
     pub sep: &'static str,
 }
 
-/// 頁に渡す JSON。種類、数、詳細、言語、版、OS、置き場の名前、パスの区切り。
+/// ページに渡す JSON。種類、数、詳細、言語、版、OS、ディレクトリ名、パスの区切り。
 pub fn payload(f: &BootFailure, env: &Env) -> String {
     payload_value(f, env).to_string()
 }
@@ -329,7 +329,7 @@ pub fn payload_value(f: &BootFailure, env: &Env) -> Value {
     })
 }
 
-/// 頁の失敗の口（__hangarBootFail）を呼ぶ式。決まった式に JSON だけを埋める。
+/// ページの失敗の口（__hangarBootFail）を呼ぶ式。決まった式に JSON だけを埋める。
 /// 口の名前は loading/boot.js と同じにする（config.test.ts が突き合わせる）。
 pub fn fail_js(f: &BootFailure, env: &Env) -> String {
     format!(
@@ -338,7 +338,7 @@ pub fn fail_js(f: &BootFailure, env: &Env) -> String {
     )
 }
 
-/// 言語の名前（`ja-JP`、`ja_JP.UTF-8` など）を ja か en に寄せる。日本語以外は英語にする（画面の辞書は 2 つだけである）。
+/// 言語の名前（`ja-JP`、`ja_JP.UTF-8` など）を ja か en に揃える。日本語以外は英語にする（画面の辞書は 2 つだけである）。
 fn language_of_tag(tag: &str) -> &'static str {
     if tag.to_ascii_lowercase().starts_with("ja") {
         "ja"
@@ -347,7 +347,7 @@ fn language_of_tag(tag: &str) -> &'static str {
     }
 }
 
-/// macOS の `defaults read -g AppleLanguages` の出力から、先頭の言語を ja か en に寄せる。
+/// macOS の `defaults read -g AppleLanguages` の出力から、先頭の言語を ja か en に揃える。
 pub fn language_from_apple_languages(out: &str) -> Option<&'static str> {
     let first = out
         .split(|c: char| matches!(c, '(' | ')' | ',' | '"') || c.is_whitespace())
@@ -418,7 +418,7 @@ pub fn decide_language(
     (os().unwrap_or("en"), LanguageFrom::Os)
 }
 
-/// Windows の表示言語の並び（NUL で区切った名前、`ja-JP\0en-US\0\0`）から、先頭の言語を ja か en に寄せる。
+/// Windows の表示言語の並び（NUL で区切った名前、`ja-JP\0en-US\0\0`）から、先頭の言語を ja か en に揃える。
 pub fn language_from_ui_languages(names: &str) -> Option<&'static str> {
     let first = names.split('\0').find(|t| !t.is_empty())?;
     Some(language_of_tag(first))
@@ -476,14 +476,14 @@ fn os_language() -> Option<&'static str> {
         .find_map(|v| language_from_locale(&v))
 }
 
-/// 置き場の設定ファイルと OS から、頁の言語を決める（`decide_language`）。
+/// ディレクトリの設定ファイルと OS から、ページの言語を決める（`decide_language`）。
 /// 設定で決まれば、OS には聞かない（失敗の最中に外のコマンドを呼ばない）。
 pub fn page_language(home: &Path) -> &'static str {
     let settings = std::fs::read_to_string(home.join("settings.json")).ok();
     decide_language(settings.as_deref(), os_language).0
 }
 
-/// 初めての起動の言語を決めて、`settings.json` に書く。起動の頭で、サーバを起こす前に呼ぶ。
+/// 初めての起動の言語を決めて、`settings.json` に書く。起動の頭で、サーバを起動する前に呼ぶ。
 /// 書くのは `settings.json` が無いとき（初めての起動）だけで、OS の表示言語の `{"language": …}` だけのファイルを作る。
 /// サーバはこのファイルに既定の値を足して読み、起動が通ってから自分の形で書き戻す。
 /// 設定がある人のファイルには触らない。言語の無い設定はサーバが日本語で書き戻す（`decide_language` の 2）。
@@ -590,7 +590,7 @@ fn windows_current_version(name: &str) -> Option<String> {
     )
 }
 
-/// 今の OS の名前と版（「macOS 15.1」など）。失敗の札の下端に出す。
+/// 今の OS の名前と版（「macOS 15.1」など）。失敗のカードの下端に出す。
 pub fn os_label() -> String {
     if cfg!(target_os = "macos") {
         let version = std::process::Command::new("/usr/bin/sw_vers")
@@ -678,7 +678,7 @@ mod tests {
         }
     }
 
-    // サーバは、互換の別のサーバと殻のそれ以外の失敗を決めない。ファイルがそう名乗っても、殻は採らない。
+    // サーバは、互換の別のサーバと Rust 側のそれ以外の失敗を決めない。ファイルがそう名乗っても、Rust 側は採らない。
     #[test]
     fn a_kind_only_the_shell_may_decide_or_an_unknown_kind_falls_to_server_exited() {
         for k in ["compat-mismatch", "node-missing", "other", "weird", ""] {
@@ -715,7 +715,7 @@ mod tests {
         );
     }
 
-    // 頁へは文字と数だけを渡す。入れ子や真偽値は捨て、長い文字は切る。
+    // ページへは文字と数だけを渡す。入れ子や真偽値は捨て、長い文字は切る。
     #[test]
     fn params_keep_only_strings_and_numbers_and_long_ones_are_cut() {
         let long = "x".repeat(2000);
@@ -920,7 +920,7 @@ mod tests {
             shorten_home(r"D:\c\users\taro\x", home),
             r"D:\c\users\taro\x"
         );
-        // 頁へ渡す置き場の名前も、同じ比べ方で縮める。
+        // ページへ渡すディレクトリ名も、同じ比べ方で縮める。
         assert_eq!(
             tilde(r"c:\users\taro\.agent-hangar", home),
             r"~\.agent-hangar"
@@ -987,7 +987,7 @@ mod tests {
         assert_eq!(BootFailure::server_exited("x").kind, "server-exited");
     }
 
-    // 合う Node が無いときは、見つからない、版が古い、アーキテクチャが違うの 3 つの種類に分け、要る版などの数と、調べた場所の詳細を頁へ渡す。
+    // 合う Node が無いときは、見つからない、版が古い、アーキテクチャが違うの 3 つの種類に分け、要る版などの数と、調べた場所の詳細をページへ渡す。
     #[test]
     fn a_node_failure_is_its_own_kind_with_its_params_and_detail() {
         let params = obj(
@@ -1058,7 +1058,7 @@ mod tests {
         );
     }
 
-    // 殻が評価するのは決まった式に JSON を埋めたものだけ。詳細に何が入っていても、式の形は崩れない。
+    // Rust 側が評価するのは決まった式に JSON を埋めたものだけ。詳細に何が入っていても、式の形は崩れない。
     #[test]
     fn the_script_is_a_fixed_call_with_one_json_argument() {
         let f = BootFailure::other("line1\nline2 \"q\" </script> ');alert(1);//");
@@ -1172,7 +1172,7 @@ mod tests {
         assert!(!asked.get());
     }
 
-    // 英語の OS で入れたばかりの状態。殻が最初に動けば、OS の表示言語を settings.json に書き、札もサーバも UI も英語で始まる。
+    // 英語の OS で入れたばかりの状態。Rust 側が最初に動けば、OS の表示言語を settings.json に書き、カードもサーバも UI も英語で始まる。
     #[test]
     fn a_fresh_home_on_an_english_os_gets_en_written_to_settings_json() {
         let dir = tempfile::tempdir().unwrap();

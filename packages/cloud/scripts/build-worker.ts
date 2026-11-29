@@ -3,12 +3,12 @@ import path from 'node:path';
 import { build, type BuildOptions } from 'esbuild';
 
 /**
- * Worker を 1 本の ESM に束ねる道具と、その束縛の定義。
+ * Worker を 1 本の ESM に束ねるツールと、その束縛の定義。
  * 使うのは 2 か所である。
- * test/harness.ts は、束ねた Worker を miniflare で起こして試す。
+ * test/harness.ts は、束ねた Worker を miniflare で起動して試す。
  * 端末に求める下限を差し替えた Worker を試すときは、入口だけを差し替え、workerBuildOptions の設定はそのまま通す。
  * apps/desktop/scripts/bundle-server.ts は、同じ束を配布版の cloud/worker.mjs に、定義を cloud/metadata.json に置く。
- * 同じ関数を通すので、配布物に入る束は試験で起こした束と同じになる。
+ * 同じ関数を通すので、配布物に入る束は試験で起動した束と同じになる。
  */
 
 /** 同梱する束の名前。metadata.json の main_module もこれを指す。 */
@@ -24,7 +24,7 @@ export type WorkerMigration = { tag: string; new_sqlite_classes: string[] };
 
 /**
  * 束縛の定義。
- * 形は Cloudflare の REST で Worker のスクリプトを上げるときの metadata に寄せてある（段 5 でそのまま使うため）。
+ * 形は Cloudflare の REST で Worker のスクリプトを上げるときの metadata に揃えてある（段 5 でそのまま使うため）。
  * 資源ごとの値（D1 の id、R2 の bucket_name）と Worker の名前は利用者ごとに違うので、ここには持たない。
  */
 export type WorkerMetadata = {
@@ -38,14 +38,14 @@ export type WorkerMetadata = {
 
 /**
  * wrangler.jsonc の鍵のうち、定義へ写すものと、写さずに捨てるもの。
- * name、main、$schema は手元の開発用の値なので捨てる。
+ * name、main、$schema はローカルの開発用の値なので捨てる。
  * assets（スマホの画面の静的ファイル）は束縛ではないので、定義へは写さず捨てる。段 5 の REST で上げるときは assets を別に運ぶ要がある。vars は空であることだけを確かめる。
  * ここに無い鍵があれば止める。束縛の種類が増えたのに定義から黙って落ちると、段 5 で上げた Worker がその束縛を持たない。
  * d1_databases と r2_buckets の各項目から写すのは binding だけで、ほかの欄（R2 の jurisdiction など）は写さず、止めもしない。
  * 段 5 で REST から上げる処理を書くときに、そうした項目ごとの欄を運ぶ要があるかを決める。
- * durable_objects（呼び鈴）は name と class_name だけを写し、ほかの欄（script_name など）があれば止める。
+ * durable_objects（常時接続）は name と class_name だけをコピーし、ほかの欄（script_name など）があれば止める。
  * 別の Worker のクラスを指す束縛は、同梱の束だけでは動かないからである。
- * migrations は SQLite 型のクラスを足す段（tag と new_sqlite_classes）だけを写し、ほかの段（名前の変更、消す）があれば止める。
+ * migrations は SQLite 型のクラスを足す段（tag と new_sqlite_classes）だけをコピーし、ほかの段（名前の変更、消す）があれば止める。
  */
 const KNOWN_KEYS = ['$schema', 'name', 'main', 'compatibility_date', 'compatibility_flags', 'd1_databases', 'r2_buckets', 'durable_objects', 'migrations', 'vars', 'assets'];
 
@@ -99,21 +99,21 @@ export function workerMetadata(cloudDir: string): WorkerMetadata {
   }
   const unknown = Object.keys(w).filter((k) => !KNOWN_KEYS.includes(k));
   if (unknown.length > 0) {
-    throw new Error(`${file} に、同梱の定義への写し方を決めていない設定があります: ${unknown.join(', ')}。packages/cloud/scripts/build-worker.ts に写し方を足してください`);
+    throw new Error(`${file} に、同梱の定義へのコピー方法を決めていない設定があります: ${unknown.join(', ')}。packages/cloud/scripts/build-worker.ts にコピー方法を足してください`);
   }
   if (w.vars && Object.keys(w.vars).length > 0) {
-    throw new Error(`${file} の vars が空ではありません。同梱の定義への写し方を packages/cloud/scripts/build-worker.ts に足してください`);
+    throw new Error(`${file} の vars が空ではありません。同梱の定義へのコピー方法を packages/cloud/scripts/build-worker.ts に足してください`);
   }
   if (typeof w.compatibility_date !== 'string') throw new Error(`${file} に compatibility_date がありません`);
   const objects = (w.durable_objects?.bindings ?? []).map((b): WorkerBinding => {
     const extra = Object.keys(b).filter((k) => k !== 'name' && k !== 'class_name');
-    if (extra.length > 0) throw new Error(`${file} の durable_objects に、同梱の定義への写し方を決めていない欄があります: ${extra.join(', ')}`);
+    if (extra.length > 0) throw new Error(`${file} の durable_objects に、同梱の定義へのコピー方法を決めていない欄があります: ${extra.join(', ')}`);
     if (typeof b.name !== 'string' || typeof b.class_name !== 'string') throw new Error(`${file} の durable_objects に name か class_name がありません`);
     return { type: 'durable_object_namespace', name: b.name, class_name: b.class_name };
   });
   const migrations = (w.migrations ?? []).map((m): WorkerMigration => {
     const extra = Object.keys(m).filter((k) => k !== 'tag' && k !== 'new_sqlite_classes');
-    if (extra.length > 0) throw new Error(`${file} の migrations に、同梱の定義への写し方を決めていない欄があります: ${extra.join(', ')}`);
+    if (extra.length > 0) throw new Error(`${file} の migrations に、同梱の定義へのコピー方法を決めていない欄があります: ${extra.join(', ')}`);
     const classes = m.new_sqlite_classes;
     if (typeof m.tag !== 'string' || !Array.isArray(classes) || !classes.every((x) => typeof x === 'string')) throw new Error(`${file} の migrations の形が違います`);
     return { tag: m.tag, new_sqlite_classes: classes as string[] };

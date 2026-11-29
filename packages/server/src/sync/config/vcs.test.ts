@@ -51,7 +51,7 @@ describe('detectVcs', () => {
     mk(home, '.local', 'share', 'chezmoi', 'private_dot_claude');
     expect(detectVcs(box, home)).toEqual(['chezmoi']);
   });
-  it('chezmoi：入れ物の写しが無ければ印にしない', () => {
+  it('chezmoi：入れ物のコピーが無ければ印にしない', () => {
     mk(home, '.local', 'share', 'chezmoi', 'dot_zshrc');
     expect(detectVcs(box, home)).toEqual([]);
   });
@@ -87,7 +87,7 @@ describe('detectVcs', () => {
     fs.symlinkSync(path.join(home, 'dotfiles', 'claude', '.claude'), box);
     expect(detectVcs(box, home)).toEqual([]);
   });
-  it('複数の道具が重なれば全部返す', () => {
+  it('複数のツールが重なれば全部返す', () => {
     mk(box, '.git');
     mk(home, '.local', 'share', 'chezmoi', 'dot_claude');
     expect(detectVcs(box, home)).toEqual(['git', 'chezmoi']);

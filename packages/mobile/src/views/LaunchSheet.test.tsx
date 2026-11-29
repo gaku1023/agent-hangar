@@ -73,7 +73,7 @@ describe('LaunchSheet（D2）', () => {
     expect(screen.getByText('Mac で受信しました。開始を確認中…')).toBeInTheDocument();
   });
 
-  it('始まったら会話の札（プロジェクトと題、PC、アカウント、実行中）を出し、URL が無いあいだは開くボタンを押せない', () => {
+  it('始まったら会話のカード（プロジェクトと題、PC、アカウント、実行中）を出し、URL が無いあいだは開くボタンを押せない', () => {
     setup({ state: started });
     expect(steps()).toEqual(['done', 'done', 'done']);
     expect(screen.getByRole('dialog', { name: '会話が始まりました' })).toBeInTheDocument();
@@ -119,13 +119,13 @@ describe('LaunchSheet（D2）', () => {
     expect(screen.getByText('意図：README を読んでいます')).toBeInTheDocument();
   });
 
-  it('claude.ai でない URL は信じず、アカウントが無ければ札なしの文言', () => {
+  it('claude.ai でない URL は信じず、アカウントが無ければカードなしの文言', () => {
     setup({ spec: spec({ accountName: null, accountColor: null }), state: started, view: viewOf([row({ rcUrl: 'https://evil.example/x', accountName: null })]) });
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'URL を受信中…' })).toBeDisabled();
   });
 
-  it('クイックセッションは札にそう書く。URL が来たらアカウント無しの文言', () => {
+  it('クイックセッションはカードにそう書く。URL が来たらアカウント無しの文言', () => {
     setup({ spec: spec({ projectName: null, accountName: null }), state: started, view: viewOf([row({ rcUrl: 'https://claude.ai/code/session_x' })]) });
     const card = screen.getByRole('region', { name: '開始した会話' });
     expect(within(card).getByText('クイックセッション')).toBeInTheDocument();

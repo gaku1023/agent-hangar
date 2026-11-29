@@ -22,7 +22,7 @@ function fake(screen: string | null) {
 }
 
 describe('createAgentScreenAnswer', () => {
-  it('Codex の札に合えば、1 文字のキーは sendText で打つ', async () => {
+  it('Codex の確認に合えば、1 文字のキーは sendText で打つ', async () => {
     const f = fake(CODEX_EXEC_ASK);
     expect(await f.answer('codex', 's1', codexAsk, { kind: 'permission', choice: 'once' })).toBe('ok');
     expect(f.sent).toEqual(['text:y']);

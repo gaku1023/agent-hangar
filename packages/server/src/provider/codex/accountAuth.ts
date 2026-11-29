@@ -4,7 +4,7 @@ import { PRIMARY_ACCOUNT_ID, type AgentUsageTracker } from '../../usage/agentUsa
 import { codexAccounts, type CodexAccountRead, type CodexAccountService } from './account.ts';
 
 /**
- * Codex のアカウントの認証の写し（計画の S5）。Claude の AccountAuth にあたる。
+ * Codex のアカウントの認証のコピー（計画の S5）。Claude の AccountAuth にあたる。
  * 「開くたびに、まだ読んでいないものだけ読む」（ensureChecked）。サーバの起動時には読まない。
  * 読んだとき、ログイン済みなら使用量（account/rateLimits）も読み、AgentUsageTracker にアカウントの id で入れる。
  * 読んだ chatgptAccountId から、「chatgptAccountId からアカウントの id」を引く表も持つ（hangar の外の会話の枠を結ぶ）。
@@ -31,7 +31,7 @@ export class CodexAccountAuth {
     void this.refresh(a);
   }
 
-  /** 読み直す。読めなかったときは前の写しを保ち、投げない。 */
+  /** 読み直す。読めなかったときは前のコピーを保ち、投げない。 */
   refresh(a: Account): Promise<void> {
     const prior = this.inflight.get(a.id);
     if (prior) return prior;

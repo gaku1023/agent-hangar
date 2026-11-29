@@ -49,19 +49,19 @@ import { createPresent } from './runtime/present.ts';
 import { FILE_DROP_EVENT, handleFileDrop } from './runtime/fileDrop.ts';
 import { holdPageAwake, pickNotifier, type BrowserEnv, type DesktopEnv, type LockEnv } from './runtime/notifier.ts';
 
-// 鍵付きの URL で開かれたときは、サーバがもうクッキーを配り終えている。
+// トークン付きの URL で開かれたときは、サーバがもうクッキーを配り終えている。
 // 履歴に鍵を残さないよう、ここで URL から消す。ハッシュの経路は残す。
 stripEntryToken(location.href, (u) => history.replaceState(null, '', u));
 
-// デスクトップの殻の頁は、窓を最小化しても凍らせない。入力待ちの通知は、この頁が WebSocket で受けて殻へ渡すからである（runtime/notifier.ts）。
-// 右クリックの WebKit の既定のメニュー（Back と Reload）も、殻の中では出さない（runtime/nativeMenu.ts）。ブラウザでは残す。
-// 外へのリンクは殻に既定のブラウザで開かせる。殻の窓は新しい窓の求めを受けない（runtime/anchorLinks.ts）。
-// 部品が伝わりを止める札（一覧の PR の札）もあるので、捕捉の段で受ける。
+// デスクトップアプリのページは、ウィンドウを最小化しても凍らせない。入力待ちの通知は、このページが WebSocket で受けて Rust 側へ渡すからである（runtime/notifier.ts）。
+// 右クリックの WebKit の既定のメニュー（Back と Reload）も、デスクトップアプリの中では出さない（runtime/nativeMenu.ts）。ブラウザでは残す。
+// 外へのリンクは Rust 側に既定のブラウザで開かせる。Rust 側のウィンドウは新しいウィンドウの求めを受けない（runtime/anchorLinks.ts）。
+// 部品が伝わりを止めるラベル（一覧の PR のラベル）もあるので、捕捉の段で受ける。
 if (typeof (window as unknown as Partial<DesktopEnv>).__TAURI_INTERNALS__?.invoke === 'function') {
   holdPageAwake(navigator as unknown as LockEnv);
   document.addEventListener('contextmenu', (e) => suppressNativeMenu(e, () => window.getSelection()?.toString() ?? ''));
 }
-// 外へのリンクは殻に既定のブラウザで開かせる。hangar 自身のリンクは、デスクトップ版でもブラウザで開いた UI でも、いまのペインでその会話を開く。
+// 外へのリンクは Rust 側に既定のブラウザで開かせる。hangar 自身のリンクは、デスクトップ版でもブラウザで開いた UI でも、いまのペインでその会話を開く。
 const shell = typeof (window as unknown as Partial<DesktopEnv>).__TAURI_INTERNALS__?.invoke === 'function' ? createDesktopBridge(window) : null;
 const shellOpen = shell?.openLink ? linkOpener({ openLink: shell.openLink }) : null;
 // runtime は下で作るが、呼ばれるのは押された後なので、そのときには出来ている。
@@ -88,7 +88,7 @@ window.addEventListener(FILE_DROP_EVENT, (e) => { handleFileDrop((e as CustomEve
 const PRESS_FRESH_MS = 1000;
 let pressed: { el: Element; at: number } | null = null;
 window.addEventListener('pointerdown', (e) => { if (e.target instanceof Element) pressed = { el: e.target, at: performance.now() }; }, true);
-// 行が見えているか。.main の枠のうち、浮いているヘッダと切断の帯より下を見える範囲とする。
+// 行が見えているか。.main の枠のうち、浮いているヘッダと切断のバナーより下を見える範囲とする。
 // 仮想の一覧は先読みの行を枠の外にも描くので、一覧のスクロールの枠とも重ねて見る。
 const visibleInMain = (el: Element): boolean => {
   const r = el.getBoundingClientRect();
@@ -112,7 +112,7 @@ const present = createPresent({
   focused: () => document.activeElement,
   visible: visibleInMain,
 });
-// 遷移の写しに当たったクリックは、遷移を終わらせて下の部品へ通す。
+// 遷移のコピーに当たったクリックは、遷移を終わらせて下の部品へ通す。
 document.addEventListener('click', (e) => clickThrough(e, { root: document.documentElement, skip: present.skip, hit: (x, y) => document.elementFromPoint(x, y) }), true);
 const runtime = createRuntime({
   api,
@@ -120,39 +120,39 @@ const runtime = createRuntime({
   location: createHashLocation(history, location, (cb) => { window.addEventListener('hashchange', cb); return () => window.removeEventListener('hashchange', cb); }),
   storage: createSafeStorage(() => localStorage),
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-  // サーバの配信は 1 コマ（約 16ms）ぶん溜めてまとめて当てる。プロジェクトの配り直しのように何十件も続けて届いても、描き直しは 1 回で済む。
-  // requestAnimationFrame は隠れた窓で止まり、入力待ちの知らせが遅れるので使わない。
+  // サーバの配信は 1 コマ（約 16ms）ぶん溜めてまとめて当てる。プロジェクトの配り直しのように何十件も続けて到着しても、描き直しは 1 回で済む。
+  // requestAnimationFrame は隠れたウィンドウで止まり、入力待ちの知らせが遅れるので使わない。
   batchServerEvents: (fn) => { window.setTimeout(fn, 16); },
   terminals,
   // ダイアログは状態が変わった次の描画で現れる。画面の移り変わりで包むと描き替えがさらに遅れるので、現れるまで次の描画ごとに探す。
   focus: (t) => focusSoon(() => document.getElementById(FOCUS_IDS[t]), (cb) => { requestAnimationFrame(cb); }),
-  // 窓に戻ってきたら他端末の変更を引く。間引きはサーバ側で行う。
+  // ウィンドウに戻ってきたら他端末の変更を引く。間引きはサーバ側で行う。
   onWindowFocus: (cb) => { window.addEventListener('focus', cb); return () => window.removeEventListener('focus', cb); },
-  // 窓が前面を離れたら、見ている会話の知らせを外す。
+  // ウィンドウが前面を離れたら、見ている会話の知らせを外す。
   onWindowBlur: (cb) => { window.addEventListener('blur', cb); return () => window.removeEventListener('blur', cb); },
-  // 頁を閉じる間際（アプリを閉じる、再読み込み）。WebKit は beforeunload を出さないことがあるので pagehide も聞く。
+  // ページを閉じる間際（アプリを閉じる、再読み込み）。WebKit は beforeunload を出さないことがあるので pagehide も聞く。
   onPageHide: (cb) => {
     window.addEventListener('pagehide', cb);
     window.addEventListener('beforeunload', cb);
     return () => { window.removeEventListener('pagehide', cb); window.removeEventListener('beforeunload', cb); };
   },
-  // 頁が見える状態に戻ったら、通知の許可を読み直す（focus が来ない戻り方もある）。
+  // ページが見える状態に戻ったら、通知の許可を読み直す（focus が来ない戻り方もある）。
   onWindowVisible: (cb) => {
     const h = () => { if (document.visibilityState === 'visible') cb(); };
     document.addEventListener('visibilitychange', h);
     return () => document.removeEventListener('visibilitychange', h);
   },
-  // 頁が隠れたら、ほかの PC の会話の見張りを外す。
+  // ページが隠れたら、ほかの PC の会話の監視を外す。
   onWindowHidden: (cb) => {
     const h = () => { if (document.visibilityState === 'hidden') cb(); };
     document.addEventListener('visibilitychange', h);
     return () => document.removeEventListener('visibilitychange', h);
   },
   present,
-  // 入力待ちを窓の外へ知らせる。
-  // デスクトップの殻では macOS の通知と Dock のバッジ、ブラウザでは Web Notification を使う。
+  // 入力待ちをウィンドウの外へ知らせる。
+  // デスクトップの Rust 側では macOS の通知と Dock のバッジ、ブラウザでは Web Notification を使う。
   notifier: pickNotifier(window as unknown as Partial<DesktopEnv> & BrowserEnv),
-  // デスクトップの殻の中なら、ログを開くと再起動を殻に頼める。ブラウザでは null になる。
+  // デスクトップアプリの中なら、ログを開くと再起動を Rust 側に頼める。ブラウザでは null になる。
   desktop: createDesktopBridge(window),
   releaseNotes: RELEASE_NOTES,
 });

@@ -12,7 +12,7 @@ import { RemotePuller, remoteTranscriptPath } from './puller.ts';
 import { SyncStateStore } from './state.ts';
 import { REUPLOAD_GAP_MS, TranscriptUploader } from './uploader.ts';
 
-// Codex の本文（rollout 1 ファイル）の上げ下ろし。振る舞いの見本は実機の記録（trials の probe-codex-e0）で、本文は合成の見本（test/fixtures/codex）を使う。
+// Codex の本文（rollout 1 ファイル）のアップロードとダウンロード。振る舞いのサンプルは実機の記録（trials の probe-codex-e0）で、本文は合成のサンプル（test/fixtures/codex）を使う。
 // CODEX_HOME はどれも一時のディレクトリで、本物の ~/.codex は読まない・書かない。
 
 const ID = CODEX_ONE_TURN.id;
@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe('Codex の本文を上げる', () => {
-  it('本文の変化から 30 秒の窓で、rollout 全体を jsonl として上げ、台帳を thread の UUID で引く', async () => {
+  it('本文の変化から 30 秒の期間で、rollout 全体を jsonl として上げ、台帳を thread の UUID で引く', async () => {
     const up = make();
     up.noteChanged(target());
     await timers.advance(30_000);
@@ -184,7 +184,7 @@ describe('Codex の本文を上げる', () => {
     up.stop();
   });
 
-  it('アーカイブ（archived_sessions へ移る）は、中身が同じでも置き場を変えて上げ直し、同じ鍵名に上書きする。戻したらまた上げ直す', async () => {
+  it('アーカイブ（archived_sessions へ移る）は、中身が同じでも保存先を変えて上げ直し、同じ鍵名に上書きする。戻したらまた上げ直す', async () => {
     const up = make();
     expect(await up.uploadFile(target())).toBe('uploaded');
     fs.mkdirSync(path.dirname(archivedFile()), { recursive: true });
@@ -193,7 +193,7 @@ describe('Codex の本文を上げる', () => {
     expect((await openedCodex()).entry.path).toBe(ARCHIVED_PATH);
     expect(cloud.files.size).toBe(1);
     expect(ledgerRows()).toEqual([{ key: LEDGER('dev-a'), path: ARCHIVED_PATH, sha256: sha256Hex(BODY), size: BODY.length }]);
-    // 消えた元の置き場は上げない。
+    // 消えた元の保存先は上げない。
     expect(await up.uploadFile(target())).toBe('skipped');
     // codex unarchive で sessions/YYYY/MM/DD/ へ戻った。
     fs.renameSync(archivedFile(), logical());
@@ -248,7 +248,7 @@ describe('Codex の本文を上げる', () => {
   });
 });
 
-describe('Codex の本文を降ろす', () => {
+describe('Codex の本文をダウンロードする', () => {
   /** dev-b として、その CODEX_HOME の rollout を上げる。 */
   const uploadFromB = async (file: string) => {
     const dbB = openDb(':memory:');
@@ -268,7 +268,7 @@ describe('Codex の本文を降ろす', () => {
     return (fs.readdirSync(root, { recursive: true }) as string[]).map((p) => p.split(path.sep).join('/')).filter((p) => fs.statSync(path.join(root, p)).isFile()).sort();
   };
 
-  it('ほかの PC の rollout を remote/<元の PC>/codex/sessions/YYYY/MM/DD/<元の名前>.jsonl に降ろし、台帳を UUID で書く', async () => {
+  it('ほかの PC の rollout を remote/<元の PC>/codex/sessions/YYYY/MM/DD/<元の名前>.jsonl にダウンロードし、台帳を UUID で書く', async () => {
     expect(await uploadFromB(logical())).toBe('uploaded');
     const p = makePuller();
     expect(await p.pullNow()).toEqual({ downloaded: 1 });
@@ -276,9 +276,9 @@ describe('Codex の本文を降ろす', () => {
     const placed = remoteTranscriptPath(remoteHome, 'dev-b', SESSIONS_PATH);
     expect(fs.readFileSync(placed).equals(BODY)).toBe(true);
     expect(ledgerRows()).toEqual([{ key: LEDGER('dev-b'), path: SESSIONS_PATH, sha256: sha256Hex(BODY), size: BODY.length }]);
-    // 同じ指紋のものは降ろし直さない。
+    // 同じ指紋のものはダウンロードし直さない。
     expect(await p.pullNow()).toEqual({ downloaded: 0 });
-    // Codex の置き場の中の降ろし先は、元の名前のまま sessions/YYYY/MM/DD/ の下（「この PC で再開」が使う）。
+    // Codex の保存先の中のダウンロード先は、元の名前のまま sessions/YYYY/MM/DD/ の下（「この PC で再開」が使う）。
     expect(codexHomePath('/c', SESSIONS_PATH)).toBe(path.join('/c', 'sessions', '2026', '10', '26', NAME));
     expect(errors).toEqual([]);
   });
@@ -292,7 +292,7 @@ describe('Codex の本文を降ろす', () => {
     expect(fs.readFileSync(remoteTranscriptPath(remoteHome, 'dev-b', SESSIONS_PATH)).equals(BODY)).toBe(true);
   });
 
-  it('アーカイブの印は置き場で届き、archived_sessions/ の下に置き直す。同じ会話の写しは 1 つだけ残す', async () => {
+  it('アーカイブの印は保存先で到着し、archived_sessions/ の下に置き直す。同じ会話のコピーは 1 つだけ残す', async () => {
     expect(await uploadFromB(logical())).toBe('uploaded');
     const p = makePuller();
     expect(await p.pullNow()).toEqual({ downloaded: 1 });
@@ -310,7 +310,7 @@ describe('Codex の本文を降ろす', () => {
     expect(remoteTree()).toEqual([`dev-b/${SESSIONS_PATH}`]);
   });
 
-  it('Codex を有効にしていない PC は Codex の行を降ろさず、Claude の本文は降ろし続けて区切りを進める', async () => {
+  it('Codex を有効にしていない PC は Codex の行をダウンロードせず、Claude の本文はダウンロードし続けて区切りを進める', async () => {
     codexOn = false;
     const devB = cloud.asDevice('dev-b');
     await devB.putText({ path: 'projects/-w-alpha/11111111-1111-4111-8111-111111111111.jsonl' }, '{"a":1}\n');
@@ -331,14 +331,14 @@ describe('Codex の本文を降ろす', () => {
     expect(errors).toEqual([]);
   });
 
-  it('latestRemoteMain は Codex の写しも台帳の鍵（codex/<PC>/<UUID>.jsonl.gz）で引く', async () => {
+  it('latestRemoteMain は Codex のコピーも台帳の鍵（codex/<PC>/<UUID>.jsonl.gz）で引く', async () => {
     expect(await uploadFromB(logical())).toBe('uploaded');
     const p = makePuller();
     await p.pullNow();
     expect(p.latestRemoteMain(ID)).toEqual({ deviceId: 'dev-b', path: remoteTranscriptPath(remoteHome, 'dev-b', SESSIONS_PATH), size: BODY.length, mtime: expect.any(Number) });
   });
 
-  it('切の間に越えた Codex の行は、有効にした後の最初の降ろしで、会話ごとの最新を取り直す。取り直すのは 1 度だけ', async () => {
+  it('切の間に越えた Codex の行は、有効にした後の最初のダウンロードで、会話ごとの最新を取り直す。取り直すのは 1 度だけ', async () => {
     // dev-b は Codex を有効にしていて、この PC（dev-a）は切である。
     const fromB = async () => { codexOn = true; const r = await uploadFromB(logical()); codexOn = false; return r; };
     expect(await fromB()).toBe('uploaded');
@@ -360,7 +360,7 @@ describe('Codex の本文を降ろす', () => {
     expect(errors).toEqual([]);
   });
 
-  it('上げた写しの path は Codex の置き場の形にそろう（降ろした先をそのまま CODEX_HOME へ写せる）', () => {
+  it('上げたコピーの path は Codex の保存先の形にそろう（ダウンロードした先をそのまま CODEX_HOME へ写せる）', () => {
     expect(codexSyncPath(NAME, false)).toBe(SESSIONS_PATH);
     expect(remoteTranscriptPath('/h', 'dev-b', SESSIONS_PATH)).toBe(path.join('/h', 'remote', 'dev-b', 'codex', 'sessions', '2026', '10', '26', NAME));
     expect(remoteTranscriptPath('/h', 'dev-b', ARCHIVED_PATH)).toBe(path.join('/h', 'remote', 'dev-b', 'codex', 'archived_sessions', NAME));

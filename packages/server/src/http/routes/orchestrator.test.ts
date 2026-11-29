@@ -4,7 +4,7 @@ import { turnStrengthOf } from '../../orchestrator/turnMark.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
 
-// 統括の柱が使う口（GET /api/orchestrator/approvals、POST /api/orchestrator/send）の試験。
+// 統括のパネルが使う口（GET /api/orchestrator/approvals、POST /api/orchestrator/send）の試験。
 
 let t: TestWorld;
 let app: ReturnType<typeof createApp>;
@@ -31,7 +31,7 @@ describe('POST /api/orchestrator/send', () => {
     expect(r.status).toBe(409);
     expect(t.runs.sendInput).not.toHaveBeenCalled();
   });
-  it('統括の run の窓へ文を送り、待つ側の印も残す', async () => {
+  it('統括の run へ文を送り、待つ側の印も残す', async () => {
     alive();
     const r = await post('/api/orchestrator/send', { text: '進み具合は' });
     expect(r.status).toBe(200);
@@ -81,7 +81,7 @@ describe('POST /api/orchestrator/send', () => {
   });
 });
 
-describe('統括の見張りの口（fresh、stop、wake、state）', () => {
+describe('統括の keeperの口（fresh、stop、wake、state）', () => {
   const fake = (error: 'off' | 'switching' | null = null) => {
     const k = {
       fresh: vi.fn(() => (error ? { ok: false as const, error } : { ok: true as const, done: Promise.resolve('orch-2') })),
@@ -94,13 +94,13 @@ describe('統括の見張りの口（fresh、stop、wake、state）', () => {
     app = createApp(t.deps);
     return k;
   };
-  it('fresh は利用者の切り替え（reason fresh）として見張りへ渡し、待たずに 202 を返す', async () => {
+  it('fresh は利用者の切り替え（reason fresh）として監視へ渡し、待たずに 202 を返す', async () => {
     const k = fake();
     const r = await post('/api/orchestrator/fresh', {});
     expect(r.status).toBe(202);
     expect(k.fresh).toHaveBeenCalledWith('fresh');
   });
-  it('stop と wake は見張りへ渡す', async () => {
+  it('stop と wake は監視へ渡す', async () => {
     const k = fake();
     expect((await post('/api/orchestrator/stop', {})).status).toBe(200);
     expect((await post('/api/orchestrator/wake', {})).status).toBe(200);
@@ -113,7 +113,7 @@ describe('統括の見張りの口（fresh、stop、wake、state）', () => {
     fake('switching');
     expect((await post('/api/orchestrator/fresh', {})).status).toBe(409);
   });
-  it('GET state は見張りの状態を返し、見張りが無ければ off', async () => {
+  it('GET state は監視の状態を返し、監視が無ければ off', async () => {
     expect(await (await app.request('/api/orchestrator/state', { headers: H })).json()).toEqual({ status: 'off' });
     fake();
     expect(await (await app.request('/api/orchestrator/state', { headers: H })).json()).toEqual({ status: 'running', contextTokens: 1234 });

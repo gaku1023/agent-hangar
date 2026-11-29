@@ -5,8 +5,8 @@ import { BODY_LIMITS, readJson } from './common.ts';
 
 /**
  * ほかの PC の会話の画面から開く SSH のシェルタブ（docs/design.md「SSH のシェルタブ」）。
- * - POST   /api/sessions/:id/remote-tabs   その会話の持ち主の PC へのタブを開く。持ち主が手元か引けなければ 404。sshd の有無は見ない（つなぐときに理由を出す）。
- * - DELETE /api/remote-tabs/:id            タブを閉じる。相手の kill-session は後ろで打ち、届かなければ kill_pending を立てる。
+ * - POST   /api/sessions/:id/remote-tabs   その会話の所有者の PC へのタブを開く。所有者がこの PC か引けなければ 404。sshd の有無は見ない（つなぐときに理由を出す）。
+ * - DELETE /api/remote-tabs/:id            タブを閉じる。接続先の kill-session は後ろで打ち、到達しなければ kill_pending を立てる。
  * - PUT    /api/devices/:deviceId/ssh-host 上書きの Host 名を置く。null で外す。ssh の引数に渡るので形を検査する。
  * サービス（remoteShell）を持たない組み立てでは、どれも出さない。
  */

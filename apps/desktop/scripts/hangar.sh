@@ -47,10 +47,10 @@ custom=""
 [ -f "$home/settings.json" ] && custom="$(sed -n 's/.*"nodePath": *"\([^"]*\)".*/\1/p' "$home/settings.json")"
 # 版ごとのディレクトリの下の node を、新しい版から並べる。
 # $1 は版のディレクトリを並べた親、$2 は版のディレクトリから node までの相対。
-# 版と読むのは node@<数>（Homebrew の keg）と v<数>.<数>.<数>、<数>.<数>.<数> だけで、殻（node.rs の parse_dir_version）と同じ。
+# 版と読むのは node@<数>（Homebrew の keg）と v<数>.<数>.<数>、<数>.<数>.<数> だけで、Rust 側（node.rs の parse_dir_version）と同じ。
 # mise の別名（22、lts）は実体の版と重なるので見ない。
 # 文字列として並べると v22.9.0 が v22.10.0 より前に来るので、-V で版として並べる。
-# 名前は展開だけで切り出す。/opt/homebrew/opt には keg が数百並ぶので、1 つごとに外のコマンドを起こさない。
+# 名前は展開だけで切り出す。/opt/homebrew/opt には keg が数百並ぶので、1 つごとに外のコマンドを起動しない。
 versions() {
   for d in "$1"/*/; do
     [ -d "$d" ] || continue
@@ -65,10 +65,10 @@ versions() {
 candidates="$(
   printf '%s\n' "${HANGAR_NODE:-}" "$custom"
   # node-places: begin
-  # この印の間は、殻（src-tauri の node.rs の UNIX_NODE_PLACES）と同じ並びにする。
+  # この印の間は、Rust 側（src-tauri の node.rs の UNIX_NODE_PLACES）と同じ並びにする。
   # 並びの一致は、node.rs の試験がこの間の行を読んで縛る。
   # Homebrew の node@22 は、今の Homebrew では /opt/homebrew/bin にもリンクされるが、前の版では keg-only でリンクされなかった。
-  # どちらの場合も拾えるよう、bin/node に加えて keg の場所（opt/node@N）も見る。
+  # どちらの場合も検出できるよう、bin/node に加えて keg の場所（opt/node@N）も見る。
   # 版の管理ツールは、PATH を切り替える仕掛けではなく、版ごとの実体の場所を見る。
   printf '%s\n' /opt/homebrew/bin/node
   printf '%s\n' /usr/local/bin/node
@@ -84,14 +84,14 @@ candidates="$(
   versions "$HOME/.nodenv/versions" bin/node
   # node-places: end
 )"
-# 見つからないときに、調べた場所とそれぞれが合わなかった理由を並べる（殻の describe_error と同じ形）。
+# 見つからないときに、調べた場所とそれぞれが合わなかった理由を並べる（Rust 側の describe_error と同じ形）。
 tried=""
 # 同じ場所は 1 度しか調べない。HANGAR_NODE や nodePath が探索先と重なることがあるためである。
 seen="
 "
 # 候補の一覧は標準入力ではなく fd 3 から読む。
 # 標準入力のまま回すと、最後の exec で CLI の標準入力が一覧になり、
-# `echo CODE | hangar cloud join-request <url>` のパイプも、端末で打つ参加コードや復元の語も CLI に届かない。
+# `echo CODE | hangar cloud join-request <url>` のパイプも、端末で打つ参加コードや復元の語も CLI に到達しない。
 # ループの中の標準入力は利用者のものなので、exec はそれをそのまま CLI へ渡す。
 while IFS= read -r n <&3; do
   [ -n "$n" ] || continue
@@ -151,8 +151,8 @@ $n
     continue
   fi
   # 同梱した UI の場所を、バンドルの中から渡す。
-  # 単一ファイルにまとめた時点で、コードの置き場からの相対では探せなくなる。
-  # hangar start が子として起こす server.mjs も、この値を継ぐ。
+  # 単一ファイルにまとめた時点で、コードのディレクトリからの相対では探せなくなる。
+  # hangar start が子として起動する server.mjs も、この値を継ぐ。
   export HANGAR_UI_DIST="$dist/ui"
   # 一覧を読んでいた fd 3 は閉じてから渡す。
   exec "$n" "$dist/cli.mjs" "$@" 3<&-

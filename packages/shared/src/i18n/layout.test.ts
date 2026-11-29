@@ -44,7 +44,7 @@ describe('辞書の割り方', () => {
   });
 
   it('どのファイルも、自分の領域の鍵だけを持つ', async () => {
-    // ファイルの名前が鍵の最初の語と同じなら、鍵の持ち主が 1 つに決まり、2 つのファイルが同じ鍵を持つことも無い。
+    // ファイルの名前が鍵の最初の語と同じなら、鍵の所有者が 1 つに決まり、2 つのファイルが同じ鍵を持つことも無い。
     for (const kind of KINDS) {
       for (const area of AREAS) {
         const strays = Object.keys(await load(kind, area)).filter((key) => !key.startsWith(`${area}.`));

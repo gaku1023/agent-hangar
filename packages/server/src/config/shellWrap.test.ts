@@ -47,7 +47,7 @@ describe('包みの本体と、この PC の状態', () => {
     expect(text).toContain('    agents|newcmd) command claude');
   });
 
-  it('どこからでも受ける待ち受け（0.0.0.0、::）でも、本体が叩く先は手元にする', () => {
+  it('どこからでも受ける待ち受け（0.0.0.0、::）でも、本体が叩く先はローカルにする', () => {
     for (const host of ['0.0.0.0', '::']) {
       wrap({ host }).w.write();
       expect(script()).toContain('http://127.0.0.1:4321');
@@ -66,7 +66,7 @@ describe('包みの本体と、この PC の状態', () => {
   });
 
   it('本体を書けなくても投げない', () => {
-    // 置き場が普通のファイルの下を指している。
+    // 保存先が普通のファイルの下を指している。
     fs.writeFileSync(path.join(home, 'shell'), 'x');
     expect(() => wrap().w.write()).not.toThrow();
   });

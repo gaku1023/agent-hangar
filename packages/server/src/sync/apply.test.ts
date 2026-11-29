@@ -125,7 +125,7 @@ describe('applyRemoteChange のメモの競合', () => {
     return db;
   };
 
-  it('本文が違えば手元の本文と端末名を渡してから上書きする', () => {
+  it('本文が違えばローカルの本文と端末名を渡してから上書きする', () => {
     const db = seed();
     const local = (db.prepare('select updated_at from project_memos where project_id = ?').get('p1') as { updated_at: number }).updated_at;
     const seen: { projectId: string; markdown: string; deviceName: string }[] = [];
@@ -176,7 +176,7 @@ describe('applyRemoteBatch', () => {
   });
 });
 
-/** 負けたメモの写しは、畳んだ端末名で名付け、既にあるファイルを決して潰さない。 */
+/** 負けたメモのコピーは、正規化した端末名で名付け、既にあるファイルを決して潰さない。 */
 describe('writeMemoConflictCopy', () => {
   const dirs: string[] = [];
   const tmp = (): string => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-memo-')); dirs.push(d); return d; };
@@ -185,7 +185,7 @@ describe('writeMemoConflictCopy', () => {
   const at = Date.UTC(2026, 8, 19, 3, 4, 5);
   const conflict = (deviceName: string, markdown = '手元のメモ') => ({ projectId: 'p1', markdown, deviceName });
 
-  it('端末名を畳んでからファイル名に入れる', () => {
+  it('端末名を正規化してからファイル名に入れる', () => {
     const dir = tmp();
     const file = writeMemoConflictCopy(path.join(dir, 'memo.md'), conflict('さとうの Mac'), at);
     expect(path.dirname(file)).toBe(dir);
@@ -193,7 +193,7 @@ describe('writeMemoConflictCopy', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe('手元のメモ');
   });
 
-  it('畳むと何も残らない名前でも、端末ごとに違う名前になる', () => {
+  it('正規化すると何も残らない名前でも、端末ごとに違う名前になる', () => {
     const dir = tmp();
     const one = writeMemoConflictCopy(path.join(dir, 'memo.md'), conflict('さとうのマック'), at);
     const two = writeMemoConflictCopy(path.join(dir, 'memo.md'), conflict('たなかのマック'), at);
@@ -204,7 +204,7 @@ describe('writeMemoConflictCopy', () => {
   it('同じ名前が既にあれば連番を足し、元のファイルを潰さない', () => {
     const dir = tmp();
     const first = writeMemoConflictCopy(path.join(dir, 'memo.md'), conflict('Mac', '1 つめ'), at);
-    // 畳んだ名前は元と 1 対 1 ではないので、別の端末でも同じ名前に当たりうる。
+    // 正規化した名前は元と 1 対 1 ではないので、別の端末でも同じ名前に当たりうる。
     const second = writeMemoConflictCopy(path.join(dir, 'memo.md'), conflict('さとうの Mac', '2 つめ'), at);
     const third = writeMemoConflictCopy(path.join(dir, 'memo.md'), conflict('Mac', '3 つめ'), at);
     expect(second).not.toBe(first);
@@ -215,7 +215,7 @@ describe('writeMemoConflictCopy', () => {
     expect(fs.readdirSync(dir).sort()).toHaveLength(3);
   });
 
-  it('メモの置き場がまだ無ければ作る', () => {
+  it('メモの保存先がまだ無ければ作る', () => {
     const dir = tmp();
     const file = writeMemoConflictCopy(path.join(dir, 'projects', 'p1', 'memo.md'), conflict('Mac'), at);
     expect(fs.existsSync(file)).toBe(true);
@@ -242,7 +242,7 @@ describe('セッションの名前の同期', () => {
     seq: 7, tableName: 'sessions', rowId: 's1', op: 'upsert', deviceId: 'b', updatedAt,
     payload: { id: 's1', provider: 'claude-code', provider_session_id: 'u-s1', project_id: null, name, cwd: '/x', first_prompt: '向こうの最初の発言', ai_title: null, started_at: null, last_activity_at: null, home_device: 'a', memo, updated_at: updatedAt, deleted_at: null, origin_device: 'b' },
   });
-  /** 控えの置き場を明に渡す。実物の home には絶対に書かない。 */
+  /** 控えの保存先を明に渡す。実物の home には絶対に書かない。 */
   let home: string;
   beforeEach(() => { home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-home-')); });
   afterEach(() => { fs.rmSync(home, { recursive: true, force: true }); });
@@ -264,14 +264,14 @@ describe('セッションの名前の同期', () => {
       const db = seed();
       expect(applyRemoteChange(db, note(100, { name: '向こうの名前', memo: '向こうのノート' }), so())).toBe('applied');
       expect(noteRow(db)).toEqual({ name: '向こうの名前', updated_at: 100, origin_device: 'b', deleted_at: null });
-      // memo だけが違う行でも、手元の名前は控えに取らない（名前は負けていない）。
+      // memo だけが違う行でも、ローカルの名前は控えに取らない（名前は負けていない）。
       setSessionName(db, 'a', 's1', '手元の名前');
       expect(applyRemoteChange(db, note(future(), { name: '手元の名前', memo: '別のノート' }), so())).toBe('applied');
       expect(backups()).toEqual([]);
       expect(getSessionNote(db, 's1')).toEqual({ name: '手元の名前' });
     });
 
-    it('古い版の PC（session_notes に memo の列がある DB）に新しい版の行が降りても、手元のノートは消えず、名前だけが当たる', () => {
+    it('古い版の PC（session_notes に memo の列がある DB）に新しい版の行が降りても、ローカルのノートは消えず、名前だけが当たる', () => {
       const file = path.join(home, 'old.db');
       seedDbAt(file, 20, (old) => {
         old.prepare("insert into sessions (id, provider, provider_session_id, cwd, home_device, updated_at, origin_device) values ('s1', 'claude-code', 'u-s1', '/x', 'a', 1, 'a')").run();
@@ -293,7 +293,7 @@ describe('セッションの名前の同期', () => {
     });
   });
 
-  it('新しい方が勝つ。同じ時刻なら手元を残す', () => {
+  it('新しい方が勝つ。同じ時刻ならローカル側を残す', () => {
     const db = seed();
     setSessionName(db, 'a', 's1', '手元の名前');
     const local = (db.prepare('select updated_at u from session_notes where session_id = ?').get('s1') as { u: number }).u;
@@ -304,7 +304,7 @@ describe('セッションの名前の同期', () => {
     expect(getSessionNote(db, 's1')).toEqual({ name: '新しい' });
   });
 
-  it('古い形の sessions の payload（name と memo を含む）が降りても、手元の名前を壊さない', () => {
+  it('古い形の sessions の payload（name と memo を含む）が降りても、ローカルの名前を壊さない', () => {
     const db = seed();
     setSessionName(db, 'a', 's1', '手元の名前');
     const before = noteRow(db);
@@ -316,10 +316,10 @@ describe('セッションの名前の同期', () => {
     expect((db.prepare('select first_prompt f from sessions where id = ?').get('s1') as { f: string }).f).toBe('向こうの最初の発言');
   });
 
-  it('古い形の sessions の payload に名前があり、手元に行が無ければ、その名前で行を作る。上げ直しはしない', () => {
+  it('古い形の sessions の payload に名前があり、ローカルに行が無ければ、その名前で行を作る。上げ直しはしない', () => {
     const db = seed();
     expect(applyRemoteChange(db, oldSession(future(), '向こうの古い名前', '向こうの古いメモ'), o)).toBe('applied');
-    // 時刻は写しの定数、書き手は payload の書き手である。メモは拾わない。
+    // 時刻はコピーの定数、書き手は payload の書き手である。メモは取得しない。
     expect(noteRow(db)).toEqual({ name: '向こうの古い名前', updated_at: MIGRATED_NOTE_AT, origin_device: 'b', deleted_at: null });
     expect((db.prepare("select count(*) c from changes where table_name = 'session_notes'").get() as { c: number }).c).toBe(0);
   });
@@ -332,7 +332,7 @@ describe('セッションの名前の同期', () => {
     expect(noteRow(db)).toBeUndefined();
   });
 
-  it('古い形の payload から作るのは、手元に行が無いときだけである。消した行があるときも作らない', () => {
+  it('古い形の payload から作るのは、ローカルに行が無いときだけである。消した行があるときも作らない', () => {
     const db = seed();
     setSessionName(db, 'a', 's1', '手元の名前');
     softDeleteShared(db, 'session_notes', 's1', 'a', 'session_id');
@@ -342,7 +342,7 @@ describe('セッションの名前の同期', () => {
     expect(backups()).toEqual([]);
   });
 
-  describe('写し同士（どちらも写しの定数の時刻）', () => {
+  describe('コピー同士（どちらもコピーの定数の時刻）', () => {
     const copy = (payload: Record<string, unknown>) => note(MIGRATED_NOTE_AT, payload);
     const seedCopy = (name: string | null) => {
       const db = seed();
@@ -350,7 +350,7 @@ describe('セッションの名前の同期', () => {
       return db;
     };
 
-    it('名前が違えば、降りてきた側（先にクラウドへ上がった写し）が勝ち、手元の名前は控えに残る', () => {
+    it('名前が違えば、降りてきた側（先にクラウドへ上がったコピー）が勝ち、ローカルの名前は控えに残る', () => {
       const db = seedCopy('手元の名前');
       expect(applyRemoteChange(db, copy({ name: '向こうの名前' }), so())).toBe('applied');
       expect(noteRow(db)).toEqual({ name: '向こうの名前', updated_at: MIGRATED_NOTE_AT, origin_device: 'b', deleted_at: null });
@@ -367,7 +367,7 @@ describe('セッションの名前の同期', () => {
       expect(backups()).toHaveLength(1);
     });
 
-    it('手元が本物の書き込み（定数より新しい時刻）なら、写しには負けない', () => {
+    it('ローカル側が本物の書き込み（定数より新しい時刻）なら、コピーには負けない', () => {
       const db = seed();
       setSessionName(db, 'a', 's1', '上げた後に付けた名前');
       expect(applyRemoteChange(db, copy({ name: '古い写し' }), so())).toBe('skipped');
@@ -375,7 +375,7 @@ describe('セッションの名前の同期', () => {
       expect(backups()).toEqual([]);
     });
 
-    it('ほかの表では、同じ時刻なら手元が残る（共通の決まりは変えない）', () => {
+    it('ほかの表では、同じ時刻ならローカル側が残る（共通の決まりは変えない）', () => {
       const db = openDb(':memory:');
       db.prepare('insert into projects (id, name, status, is_scratch, updated_at, deleted_at, origin_device) values (?,?,?,?,?,?,?)').run('p1', 'local', 'active', 0, MIGRATED_NOTE_AT, null, 'a');
       expect(applyRemoteChange(db, ch({ rowId: 'p1', updatedAt: MIGRATED_NOTE_AT }), o)).toBe('skipped');
@@ -413,7 +413,7 @@ describe('セッションの名前の同期', () => {
     expect(getSessionNote(db, 's1')).toEqual({ name: '名前' });
   });
 
-  it('相手が消した名前は、新しければ消える（空にするのも後勝ちの 1 つである）。負けた名前は控えに残る', () => {
+  it('他の PC が消した名前は、新しければ消える（空にするのも後勝ちの 1 つである）。負けた名前は控えに残る', () => {
     const db = seed();
     setSessionName(db, 'a', 's1', '手元の名前');
     expect(applyRemoteChange(db, note(future(), { name: null }), so())).toBe('applied');
@@ -422,7 +422,7 @@ describe('セッションの名前の同期', () => {
   });
 
   describe('負けた名前の控え', () => {
-    it('名前が別の中身で上書きされるとき、手元の名前を控えに残してから上書きし、呼び手へ知らせる', () => {
+    it('名前が別の中身で上書きされるとき、ローカルの名前を控えに残してから上書きし、呼び手へ知らせる', () => {
       const db = seed();
       upsertShared(db, 'devices', { id: 'a', name: 'MacBook', platform: 'darwin' }, 'a');
       setSessionName(db, 'a', 's1', '手元の名前');
@@ -438,7 +438,7 @@ describe('セッションの名前の同期', () => {
       expectMode(file, 0o600);
     });
 
-    it('中身が同じ、手元が空、手元の行が無い、採らない（古い）ときは控えを作らない', () => {
+    it('中身が同じ、ローカル側が空、ローカルの行が無い、採らない（古い）ときは控えを作らない', () => {
       const same = seed();
       setSessionName(same, 'a', 's1', '名前');
       expect(applyRemoteChange(same, note(future(), { name: '名前' }), so())).toBe('applied');
@@ -542,14 +542,14 @@ describe('セッションの状態の同期', () => {
     applyRemoteBatch(db, [
       { seq: 2, tableName: 'session_states', rowId: 's1', op: 'upsert', deviceId: 'b', updatedAt: fresh, payload: { status: 'done', set_by: 'user', set_at: 1 } },
       { seq: 1, tableName: 'sessions', rowId: 's1', op: 'delete', deviceId: 'b', updatedAt: fresh, payload: { provider: 'claude-code', provider_session_id: 'u1', cwd: '/w', home_device: 'b' } },
-      // 手元の方が新しいので採らない行。
+      // ローカル側が新しいので採らない行。
       { seq: 3, tableName: 'sessions', rowId: 's1', op: 'upsert', deviceId: 'b', updatedAt: 1, payload: { memo: '古い' } },
     ], o);
     off();
     offWrite();
-    // 親から子の順（sessions が先）に、当てた 2 行だけが届く。
+    // 親から子の順（sessions が先）に、当てた 2 行だけが到着する。
     expect(seen).toEqual(['apply:delete:sessions:s1:外', 'apply:upsert:session_states:s1:外']);
-    // この端末の書き込みの購読（同期の push の契機）には届かない。降りた行を push し返さない。
+    // この端末の書き込みの購読（同期の push の契機）には到着しない。降りた行を push し返さない。
     expect(writes).toEqual([]);
   });
 });

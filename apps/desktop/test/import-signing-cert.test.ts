@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /**
- * 既にある p12 を手元の専用のキーチェーンへ取り込む台本（import-signing-cert.sh）の試験。
+ * 既にある p12 をローカルの専用のキーチェーンへ取り込むスクリプト（import-signing-cert.sh）の試験。
  * 作り直すと別の証明書になって全員の許可が外れるので、指紋がリポジトリの値と違えば取り込まないことを確かめる。
  */
 
@@ -48,7 +48,7 @@ function makeCert(out: string): { p12: string; fingerprintFile: string; fingerpr
   return { p12: path.join(out, 'hangar-signing.p12'), fingerprintFile, fingerprint: fs.readFileSync(fingerprintFile, 'utf8').trim() };
 }
 
-describe.skipIf(!posix)('証明書を取り込む台本（引数の検査）', () => {
+describe.skipIf(!posix)('証明書を取り込むスクリプト（引数の検査）', () => {
   it('--p12 か --keychain が無ければ断る', () => {
     const d = tmp('hangar-import-args-');
     expect(run(['--keychain', path.join(d, 'k.keychain-db')]).status).not.toBe(0);
@@ -78,7 +78,7 @@ describe.skipIf(!posix)('証明書を取り込む台本（引数の検査）', (
   });
 });
 
-describe.skipIf(!onMac)('証明書を取り込む台本（実際のキーチェーン）', () => {
+describe.skipIf(!onMac)('証明書を取り込むスクリプト（実際のキーチェーン）', () => {
   it('指紋がリポジトリの値と一致する p12 だけを、新しいキーチェーンへ取り込む', () => {
     const d = tmp('hangar-import-real-');
     const { p12, fingerprintFile, fingerprint } = makeCert(path.join(d, 'out'));

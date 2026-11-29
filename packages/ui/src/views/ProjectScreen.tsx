@@ -26,7 +26,7 @@ import type { ProjectGitProps } from '../presenters/git.ts';
 const ARTIFACT_LIMIT = 3;
 
 /**
- * 右パネルの 1 つの節（A1）。見出しの左のシェブロンを押すと中身を折りたたみ、見出しだけの札になる。件数と確認待ちの札は見出しに残る。
+ * 右パネルの 1 つの節（A1）。見出しの左のシェブロンを押すと中身を折りたたみ、見出しだけの表示になる。件数と確認待ちのバッジは見出しに残る。
  * 折りたたんだ節はプロジェクトごとに覚える（project.railFold、mediator/projectRail.ts）。
  * 中身は FoldBox で growIn と collapseOut で出入りし、折りたたみの間も外さない（TODO の欄の書きかけを残す）。
  * 見出しは右パネルのスクロールの間も節の上に留まる（workbench.css の .rail-h）。
@@ -41,7 +41,7 @@ function RailSection(props: { section: ProjectRailSection; title: string; aside?
         <button type="button" className="rail-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => emit({ type: 'project.railFold', id: props.projectId, section: props.section, open: !open })}>
           <Icon name="chevron" /><span className="rail-title">{props.title}</span>{props.aside}
         </button>
-        {/* 説明は見出しの横の ⓘ に隠す。押しても節は畳まない（折りたたみのボタンの外に置く）。 */}
+        {/* 説明は見出しの横の ⓘ に隠す。押しても節は折りたたまない（折りたたみのボタンの外に置く）。 */}
         {props.info != null && <InfoTip label={props.title}>{props.info}</InfoTip>}
       </h2>
       <FoldBox open={open} keep id={bodyId} className="rail-body">{props.children}</FoldBox>
@@ -80,7 +80,7 @@ function GitRail(props: { git: ProjectGitProps }) {
  * 1 つのプロジェクトの画面（Q3、左右に割る）。
  * 左は、ホームと同じ部品（ステータスのタブ、検索の欄、平らな行、ページ送り）で、このプロジェクトのセッションだけを出す。
  * 右パネルは TODO（見出しに確認待ちの数）、指示とメモリ、アーティファクトで、パネルごと閉じられ、節ごとにも折りたためる。
- * 画面は窓の高さに収め、左の一覧が残りの高さを受け取り、右パネルは 1 本でスクロールする（workbench.css）。
+ * 画面はウィンドウの高さに収め、左の一覧が残りの高さを受け取り、右パネルは 1 本でスクロールする（workbench.css）。
  * 右パネルの開閉は、セッション画面の右の列と同じ動き（paneMotion）で、右の列の幅を縮め（広げ）て左の一覧を滑らかに広げる（戻す）。
  * 閉じる間は中身を描き続け、薄れてから外す。開閉の形は画面の中だけで持ち、覚えない。
  * 見出しの (i) に、場所、セッションの数、最後の活動と、場所や名前を直す操作を置く。
@@ -92,12 +92,12 @@ export function ProjectScreen(props: ProjectProps) {
   const editorLabels = useEditorLabels();
   const [railOpen, setRailOpen] = useState(true);
   // ブランチと worktree は、画面を開いたときとプロジェクトを替えたときに読む（git の表示）。
-  // 開いたままの間は、ランタイムが git の表示の周期と窓が前に戻ったときに読み直す（runtime の reloadProjectGit）。
+  // 開いたままの間は、ランタイムが git の表示の周期とウィンドウが前に戻ったときに読み直す（runtime の reloadProjectGit）。
   // この PC にパスの無いプロジェクト（他の PC から同期したもの）は読まない。読む先が無く、右パネルは presenter が「この PC にパスが無い」にする。
   const bg = useBackgroundEmit();
   const hasPath = props.path !== null;
   useEffect(() => { if (!props.isScratch && !props.notFound && hasPath) bg({ type: 'project.git.load', projectId: props.id }); }, [bg, props.id, props.isScratch, props.notFound, hasPath]);
-  // 非対話の会話の件数は、画面を開いたときに読む（行は畳んだ末尾を開いたときに頁で読む）。
+  // 非対話の会話の件数は、画面を開いたときに読む（行は折りたたんだ末尾を開いたときにページで読む）。
   useEffect(() => { if (!props.notFound) bg({ type: 'project.headless.load', projectId: props.id }); }, [bg, props.id, props.notFound]);
   const boxRef = useRef<HTMLDivElement>(null);
   const pane = usePresence<HTMLElement>(railOpen, (inner) => (boxRef.current ? playPaneMotion(boxRef.current, PANE_SHAPE.rail.open, inner, false) : null));
@@ -133,7 +133,7 @@ export function ProjectScreen(props: ProjectProps) {
           <span className="mono faint">{props.path ?? t('projectScreen.path.none')}</span>
           {/* ルートのブランチと件数（試作の 2-4 の A）。場所の情報の隣に置き、見出しの行は増やさない。 */}
           {props.git?.root && <GitChip id={`proj:${props.id}`} chip={props.git.root} />}
-          {/* パスはあるが、この PC で見つからない。押すと場所の再指定へ進む（プロジェクトの一覧の赤い札と同じ入口）。 */}
+          {/* パスはあるが、この PC で見つからない。押すと場所の再指定へ進む（プロジェクトの一覧の赤いラベルと同じ入口）。 */}
           {!props.resolved && props.path !== null && (
             <button type="button" className="project-path-warn" onClick={() => emit({ type: 'project.resolve.open', id: props.id })}><Icon name="warning" />{t('projectScreen.path.missing')}</button>
           )}

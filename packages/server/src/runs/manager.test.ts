@@ -71,13 +71,13 @@ afterEach(async () => {
   await removeDirsWhenIdle([home, cwd, claudeDir]);
 });
 
-/** バックグラウンドのサービスの一覧は既定で空にする。実物の口のままだと、偽の claude を一覧のために起こしてしまう。 */
+/** バックグラウンドのサービスの一覧は既定で空にする。実物の口のままだと、偽の claude を一覧のために起動してしまう。 */
 const noJobs: ProcOps = { ...realProcOps, listJobs: () => [] };
 type Deps = ConstructorParameters<typeof RunManager>[0];
 /**
  * 試験は tmux とアカウントの一覧をそのまま渡す。RunManager が受け取る口（PaneOps、RunAccounts）へは、ここで包む。
  * panes を渡したときは、tmux を使わずにその口をそのまま使う。
- * live は Claude の登録の写し、isLive は外で動いているかの答えで、実行中の一覧（LiveHub）と Claude の driver の状態の面へは、ここで包む。
+ * live は Claude の登録のコピー、isLive は外で動いているかの答えで、実行中の一覧（LiveHub）と Claude の driver の状態の面へは、ここで包む。
  * どちらも渡さなければ、一覧を読まない構成として組む。
  */
 const make = (over: Partial<Omit<Deps, 'accounts' | 'live' | 'agents' | 'claude'>> & { tmux?: Tmux | null; accounts?: AccountStore; live?: () => LiveSession[]; isLive?: (providerSessionId: string) => boolean } = {}) => {
@@ -101,15 +101,15 @@ const launchedArgs = async (runId: string) => {
   return readArgs(fake.argsFile);
 };
 
-describe('RunManager.assertCanStart（起こす前の確かめだけ）', async () => {
-  // 引き継ぎは相手の claude を停止してから再開するので、頼む前にこの PC で起こせるかだけを確かめる。
+describe('RunManager.assertCanStart（起動する前の確かめだけ）', async () => {
+  // 引き継ぎは他の PC の claude を停止してから再開するので、頼む前にこの PC で起動できるかだけを確かめる。
   it('tmux の口が無い、指したものが無い、claude が無いときは起動と同じ理由で断る', async () => {
     expect(() => make({ tmux: null }).assertCanStart()).toThrow(expect.objectContaining({ status: 400, message: 'tmux が見つかりません。設定の「tmux のパス」にパスを入力してください' }));
     const gone = path.join(home, 'gone-tmux');
     expect(() => make({ tmux: new Tmux({ tmuxPath: gone }), muxPath: () => gone }).assertCanStart()).toThrow(expect.objectContaining({ status: 400 }));
     expect(() => make({ tmux: null, panes: {} as never, claudeBin: null }).assertCanStart()).toThrow(expect.objectContaining({ status: 400 }));
   });
-  it('起こせるなら何もしない（run も会話も作らない）', async () => {
+  it('起動できるなら何もしない（run も会話も作らない）', async () => {
     expect(() => make({ tmux: null, panes: {} as never }).assertCanStart()).not.toThrow();
     expect(db.prepare('select count(*) c from runs').get()).toEqual({ c: 0 });
   });
@@ -149,8 +149,8 @@ describe('RunManager.start の入力検査（tmux 不要）', async () => {
     expect(errorText('ja', await caught(rm.start({ projectId: 'p1' })))).toBe('tmux が見つかりません。設定の「tmux のパス」にパスを入力してください');
     expect(errorText('en', await caught(() => rm.kill('nope')))).toBe('The Claude that was started was not found');
   });
-  it('claude の場所が分からなければ、tmux を起こす前に断る', async () => {
-    // .app を Finder から起こすと PATH は /usr/bin:/bin:/usr/sbin:/sbin だけになり、
+  it('claude の場所が分からなければ、tmux を起動する前に断る', async () => {
+    // .app を Finder から起動すると PATH は /usr/bin:/bin:/usr/sbin:/sbin だけになり、
     // 裸の `claude` は引けない。それを tmux に渡すと、ペインの中で 127 で落ちるだけで
     // 応答は成功になり、利用者はターミナルを開くまで理由が分からない。
     // tmux はある前提にする。実物の tmux を使わない OS でも、claude の検査まで進ませる。
@@ -201,8 +201,8 @@ describe('RunManager.start の入力検査（tmux 不要）', async () => {
     expect((db.prepare('select deleted_at from sessions').get() as { deleted_at: number | null }).deleted_at).not.toBeNull();
   });
 
-  // npm で入れた古い Claude Code は claude.cmd になる。.cmd はシェル越しでしか起こせず、改行や引用符を含む引数を安全に渡せない。
-  it('Windows で claude が .cmd なら、起こす前に断ってネイティブ版を案内する', async () => {
+  // npm で入れた古い Claude Code は claude.cmd になる。.cmd はシェル越しでしか起動できず、改行や引用符を含む引数を安全に渡せない。
+  it('Windows で claude が .cmd なら、起動する前に断ってネイティブ版を案内する', async () => {
     const rm = make({ claudeBin: 'C:\\Users\\me\\AppData\\Roaming\\npm\\claude.cmd', tmux: fakeTmux({ status: 0 }), platform: 'win32' });
     await expect(rm.start({ projectId: 'p1' })).rejects.toThrow(expect.objectContaining({ status: 400, message: expect.stringMatching(/claude\.exe/) }));
     expect(rm.listAlive()).toEqual({ runs: [], tabs: [] });
@@ -225,8 +225,8 @@ describe('RunManager.start の入力検査（tmux 不要）', async () => {
 });
 
 describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
-  it('続けて起こした 2 つの run は、tmux の名前が重ならず、どちらも動く', async () => {
-    // 名前が run の id の先頭 8 桁だけだったときは、約 65 秒の窓の中の 2 つ目が duplicate session で落ちていた。
+  it('続けて起動した 2 つの run は、tmux の名前が重ならず、どちらも動く', async () => {
+    // 名前が run の id の先頭 8 桁だけだったときは、約 65 秒の期間の中の 2 つ目が duplicate session で落ちていた。
     const rm = make();
     const a = await rm.start({ projectId: 'p1', name: 'a' });
     const b = await rm.start({ projectId: 'p1', name: 'b' });
@@ -340,7 +340,7 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
     expect(plain.run).not.toHaveProperty('permissionMode');
   });
 
-  it('run を起こすと、外の端末からつなぐための設定を tmux サーバに入れる', async () => {
+  it('run を起動すると、外の端末からつなぐための設定を tmux サーバに入れる', async () => {
     const r = await make().start({ projectId: 'p1' });
     expect(tmux!.hasSession(r.run.tmuxName)).toBe(true);
     expect(tmux!.run('show-options', '-s', '-v', 'extended-keys').stdout.trim()).not.toBe('off');
@@ -363,7 +363,7 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
     expect(fs.readFileSync(fake.envFile, 'utf8')).toContain('LC_CTYPE=ja_JP.UTF-8\n');
   });
 
-  it('シェルタブは、名前と先に起こすコマンドを受ける（ターミナルの中のエディタ）', async () => {
+  it('シェルタブは、名前と先に起動するコマンドを受ける（ターミナルの中のエディタ）', async () => {
     const r = await make().start({ projectId: 'p1' });
     const tab = make().openTab(r.run.id, { then: ['true'], title: 'a.ts' });
     expect(tab.title).toBe('a.ts');
@@ -405,22 +405,22 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
     expect(tmux!.hasSession(r.run.tmuxName)).toBe(true);
   });
 
-  describe('添付のある初期プロンプトは、置き場を --add-dir で渡す', () => {
+  describe('添付のある初期プロンプトは、ディレクトリを --add-dir で渡す', () => {
     const addDirsOf = (args: string[]) => args.flatMap((a, i) => (a === '--add-dir' ? [args[i + 1]!] : []));
     const attach = () => path.join(home, 'drops', '1000-0-a.png');
 
-    it('プロンプトに置き場の直下のパスの行があれば、置き場を 1 つ渡す', async () => {
+    it('プロンプトにディレクトリの直下のパスの行があれば、ディレクトリを 1 つ渡す', async () => {
       const r = await make().start({ projectId: 'p1', prompt: `見て\n\n${attach()}` });
       const args = await launchedArgs(r.run.id);
       expect(addDirsOf(args)).toEqual([path.join(home, 'drops')]);
       // 可変長のオプションが位置引数（プロンプト）を飲まない。
       expect(args.at(-2)).toBe(`見て\n\n${attach()}`);
     });
-    it('利用者の addDirs が先で、置き場は後ろに 1 度だけ足す', async () => {
+    it('利用者の addDirs が先で、ディレクトリは後ろに 1 度だけ足す', async () => {
       const r = await make().start({ projectId: 'p1', prompt: `見て\n\n'${attach()}'`, addDirs: [cwd] });
       expect(addDirsOf(await launchedArgs(r.run.id))).toEqual([cwd, path.join(home, 'drops')]);
     });
-    it('すでに置き場を渡していれば重ねない', async () => {
+    it('すでにディレクトリを渡していれば重ねない', async () => {
       const r = await make().start({ projectId: 'p1', prompt: attach(), addDirs: [path.join(home, 'drops')] });
       expect(addDirsOf(await launchedArgs(r.run.id))).toEqual([path.join(home, 'drops')]);
     });
@@ -432,7 +432,7 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
       const r = await make().start({ projectId: 'p1' });
       expect(addDirsOf(await launchedArgs(r.run.id))).toEqual([]);
     });
-    it('run に残る起動の指定は、送られたままで、足した置き場を含まない', async () => {
+    it('run に残る起動の指定は、送られたままで、足したディレクトリを含まない', async () => {
       const params = { projectId: 'p1', prompt: attach(), addDirs: [cwd] };
       const r = await make().start(params);
       const row = db.prepare('select launch_params from runs where id = ?').get(r.run.id) as { launch_params: string };
@@ -601,9 +601,9 @@ describe('RunManager の回復と結びつけ（tmux 不要）', () => {
 
 /**
  * 待機中に tmux（Windows は psmux）を呼ぶ回数を減らす（2026-10-14、0.6.1）。
- * 一覧の読み取りは子プロセスを 1 つ起こすので、Windows では 1 回ごとの負荷が重い。
+ * 一覧の読み取りは子プロセスを 1 つ起動するので、Windows では 1 回ごとの負荷が重い。
  */
-describe('RunManager の終了の見張りの周期（tmux 不要）', () => {
+describe('RunManager の終了の監視の周期（tmux 不要）', () => {
   const countingPanes = (names: () => string[]) => {
     const c = { lists: 0 };
     const panes: PaneOps = { open: () => {}, close: () => {}, list: () => { c.lists++; return names(); }, capture: () => '', sendText: () => {}, sendKey: () => {}, prepareForOutsideTerminals: () => {} };
@@ -741,7 +741,7 @@ describe('RunManager の終了の見張りの周期（tmux 不要）', () => {
       }
     });
 
-    it('見張るものが無ければ、待たない一覧も読まない', async () => {
+    it('監視するものが無ければ、待たない一覧も読まない', async () => {
       vi.useFakeTimers();
       try {
         const { panes, pending } = asyncPanes();
@@ -756,7 +756,7 @@ describe('RunManager の終了の見張りの周期（tmux 不要）', () => {
     });
   });
 
-  it('heartbeat の書き直しは画面へ配らない（同期で他の PC へ届けるための書き込みである）', () => {
+  it('heartbeat の書き直しは画面へ配らない（同期で他の PC へ送信するための書き込みである）', () => {
     let t = 1_000_000;
     aliveRun('r1', t);
     const { panes } = countingPanes(() => ['hangar-r1']);
@@ -769,7 +769,7 @@ describe('RunManager の終了の見張りの周期（tmux 不要）', () => {
     expect(updated).toEqual([]);
   });
 
-  it('heartbeat の書き直しは手元だけで、共有の changes に積まない（同期の版 6）', () => {
+  it('heartbeat の書き直しはローカルだけで、共有の changes に積まない（同期の版 6）', () => {
     let t = 1_000_000;
     aliveRun('r1', t);
     const { panes } = countingPanes(() => ['hangar-r1']);
@@ -782,7 +782,7 @@ describe('RunManager の終了の見張りの周期（tmux 不要）', () => {
     rm.tick();
     expect(rm.getRun('r1')?.heartbeatAt).toBe(1_031_000);
     expect(db.prepare('select count(*) c from changes where pushed_at is null').get()).toEqual({ c: 0 });
-    // 行の updated_at も変えない。同期の後勝ちの比べに、手元だけの書き込みを混ぜない。
+    // 行の updated_at も変えない。同期の後勝ちの比べに、ローカルだけの書き込みを混ぜない。
     expect((db.prepare('select updated_at u from runs where id = ?').get('r1') as { u: number }).u).toBe(updatedAt);
   });
 });
@@ -839,7 +839,7 @@ describe.skipIf(!TMUX)('RunManager の寿命（tmux 上）', () => {
     expect(rm.listAlive().runs).toEqual([]);
   });
 
-  it('OS を再起動した後（tmux のソケットの置き場が無い）、起動の見回りは run を lost で閉じて中断の群にする', () => {
+  it('OS を再起動した後（tmux のソケットのディレクトリが無い）、起動の見回りは run を lost で閉じて中断の群にする', () => {
     upsertShared(db, 'sessions', { id: 's1', provider: 'claude-code', provider_session_id: 'u1', cwd, home_device: 'd' }, 'd');
     upsertShared(db, 'runs', { id: 'r1', session_id: 's1', device_id: 'd', kind: 'resume', tmux_name: 'hangar-gone', pid: null, launch_params: '{}', started_at: 1, ended_at: null, end_reason: null, heartbeat_at: 1 }, 'd');
     const gone = path.join('/tmp', `hangar-nosock-${process.pid}`, 'default');
@@ -1078,7 +1078,7 @@ describe.skipIf(!TMUX)('RunManager.startFromTerminal（tmux 上）', () => {
     fs.rmSync(outside, { recursive: true, force: true });
   });
 
-  it('-r <id> の会話の run が動いていれば、新しく起こさずにその run を返す', () => {
+  it('-r <id> の会話の run が動いていれば、新しく起動せずにその run を返す', () => {
     const rm = make();
     const first = rm.startFromTerminal(fromTerminal(cwd, []));
     const uuid = (db.prepare('select provider_session_id from sessions where id = ?').get(first.sessionId) as { provider_session_id: string }).provider_session_id;
@@ -1137,7 +1137,7 @@ describe.skipIf(!TMUX)('resume と fork（tmux 上）', () => {
     expect(args[5]).toBe('u-old');
     expect(args).not.toContain('--session-id');
     expect(args).not.toContain('-n');
-    // 添付の置き場を渡すのは新規の起動だけで、再開には足さない。
+    // 添付のディレクトリを渡すのは新規の起動だけで、再開には足さない。
     expect(args).not.toContain('--add-dir');
     expect(args.at(-2)).toBe(args[args.indexOf('--append-system-prompt') + 1]);
     expect(() => rm.resume(id)).toThrow(expect.objectContaining({ status: 409 }));
@@ -1146,7 +1146,7 @@ describe.skipIf(!TMUX)('resume と fork（tmux 上）', () => {
   it('ほかの PC のクイックセッションは、この PC の quick-sessions に同名のフォルダを作って再開する。確かめ（resumeCwdOf）では作らない', async () => {
     const id = seedOldSession();
     const qid = ensureScratchProject(db, 'd', home);
-    // Windows の PC の置き場。読み替えは、cwd がどれかの PC の置き場の下にあるかで決める。
+    // Windows の PC のディレクトリ。読み替えは、cwd がどれかの PC のディレクトリの下にあるかで決める。
     upsertShared(db, 'project_roots', { id: 'rq-win', project_id: qid, device_id: 'win', path: 'C:\\Users\\x\\.agent-hangar\\quick-sessions', resolved: 1 }, 'win');
     const remote = 'C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261016-101010';
     db.prepare('update sessions set cwd = ?, project_id = ? where id = ?').run(remote, qid, id);
@@ -1174,7 +1174,7 @@ describe.skipIf(!TMUX)('resume と fork（tmux 上）', () => {
     expect(args).not.toContain('--add-dir');
     const s = db.prepare('select * from sessions where id = ?').get(f.sessionId) as Record<string, unknown>;
     expect(s).toMatchObject({ provider_session_id: args[i + 2], project_id: 'p1', cwd });
-    // 元のセッションの名前は引き継がない。名前は Claude が本文から引き継ぎ、索引が sessions.custom_title に拾う。
+    // 元のセッションの名前は引き継がない。名前は Claude が本文から引き継ぎ、索引が sessions.custom_title に取り込む。
     expect(getSessionNote(db, f.sessionId)).toBeNull();
     expect(args[1]).toBe(path.join(home, 'mcp', `${f.sessionId}.json`));
     expect(JSON.parse(fs.readFileSync(args[1]!, 'utf8')).mcpServers.hangar.url).toBe(`http://127.0.0.1:4177/mcp/s/${f.sessionId}`);
@@ -1320,7 +1320,7 @@ describe('attach と引き取りの入力検査（tmux 不要）', () => {
 });
 
 describe.skipIf(!TMUX)('attach と引き取り（tmux 上）', () => {
-  it('attach は tmux の中で claude attach <jobId> を起こし、指示も MCP も付けない', async () => {
+  it('attach は tmux の中で claude attach <jobId> を起動し、指示も MCP も付けない', async () => {
     const id = seedOldSession();
     const live = [liveEntry({ status: 'idle', background: { jobId: 'abcd1234' } })];
     const r = make({ live: () => live }).attach(id);
@@ -1381,7 +1381,7 @@ describe.skipIf(!TMUX)('attach と引き取り（tmux 上）', () => {
     expect(f.calls.terminate).toEqual([]);
   });
 
-  it('バックグラウンドのサービスが持っていたセッションの再開は、claude attach で起こす', async () => {
+  it('バックグラウンドのサービスが持っていたセッションの再開は、claude attach で起動する', async () => {
     const id = seedOldSession();
     const f = fakeProcs([], { jobs: [{ id: 'abcd1234', sessionId: 'u-old' }, { id: 'ffff0000', sessionId: 'u-other' }] });
     const r = make({ live: () => [], procs: f.procs }).resume(id);
@@ -1413,18 +1413,18 @@ function seedRun(o: { runId?: string; sessionId?: string; kind?: 'start' | 'resu
   return { runId, sessionId, tabId };
 }
 
-/** 決まった終了コードと出力を返す偽の tmux。sh のスクリプトにすると Windows で起こせないので、起こす口を差し替える。 */
+/** 決まった終了コードと出力を返す偽の tmux。sh のスクリプトにすると Windows で起動できないので、起動の入口を差し替える。 */
 function fakeTmux(r: { status: number; stdout?: string; stderr?: string }): Tmux {
   return new Tmux({ tmuxPath: 'tmux', exec: () => ({ status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' }) });
 }
 
-describe('アカウントの置き場と tmux サーバの環境（tmux 不要）', () => {
-  // tmux の新しいセッションは、tmux サーバを起こしたシェルの環境を継ぐ。
-  // 大学のアカウントのシェルから tmux サーバが起きていると、何も足さない最初のアカウントの起動まで、その置き場で動いてしまう。
+describe('アカウントのディレクトリと tmux サーバの環境（tmux 不要）', () => {
+  // tmux の新しいセッションは、tmux サーバを起動したシェルの環境を継ぐ。
+  // 大学のアカウントのシェルから tmux サーバが起きていると、何も足さない最初のアカウントの起動まで、そのディレクトリで動いてしまう。
   let userHome: string;
   beforeEach(() => { userHome = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-rm-env-')); });
   afterEach(() => fs.rmSync(userHome, { recursive: true, force: true }));
-  /** new-session に渡したコマンドを拾う偽の tmux。 */
+  /** new-session に渡したコマンドを受け取る偽の tmux。 */
   const capture = () => {
     const calls: string[][] = [];
     const t = new Tmux({ tmuxPath: 'tmux', exec: (_file, args) => { calls.push(args); return { status: 0, stdout: '', stderr: '' }; } });
@@ -1439,13 +1439,13 @@ describe('アカウントの置き場と tmux サーバの環境（tmux 不要�
     return args.flatMap((x, i) => (x === '-u' ? [args[i + 1]!] : []));
   };
 
-  it('最初のアカウントで起こすときは、CLAUDE_CONFIG_DIR を env -u で外す', async () => {
+  it('最初のアカウントで起動するときは、CLAUDE_CONFIG_DIR を env -u で外す', async () => {
     const accounts = new AccountStore({ home, primaryDir: claudeDir, homeDir: userHome });
     const c = capture();
     await make({ accounts, tmux: c.t }).start({ projectId: 'p1' });
     expect(unsetOf(c.launched())).toContain('CLAUDE_CONFIG_DIR');
   });
-  it('別のアカウントで起こすときは外さず、その置き場を渡す', async () => {
+  it('別のアカウントで起動するときは外さず、そのディレクトリを渡す', async () => {
     const accounts = new AccountStore({ home, primaryDir: claudeDir, homeDir: userHome });
     const a = accounts.add({ name: '大学' });
     const c = capture();
@@ -1454,7 +1454,7 @@ describe('アカウントの置き場と tmux サーバの環境（tmux 不要�
     expect(unsetOf(args)).not.toContain('CLAUDE_CONFIG_DIR');
     expect(args).toContain(`CLAUDE_CONFIG_DIR=${a.dir}`);
   });
-  it('起こす直前に、起こすアカウントの置き場（最初のアカウントは null）と cwd でフォルダの信頼を頼む', async () => {
+  it('起動する直前に、起動するアカウントのディレクトリ（最初のアカウントは null）と cwd でフォルダの信頼を頼む', async () => {
     const accounts = new AccountStore({ home, primaryDir: claudeDir, homeDir: userHome });
     const a = accounts.add({ name: '大学' });
     const asked: [string | null, string][] = [];
@@ -1512,7 +1512,7 @@ describe('アカウントの置き場と tmux サーバの環境（tmux 不要�
       const last = () => c.calls.filter((x) => x[0] === 'new-session').at(-1)!;
       expect(last()).toContain(`CLAUDE_CONFIG_DIR=${a.dir}`);
       expect(last()).toContain(target());
-      // 止まっていて、この PC のフォルダがまだ無い会話も、確かめでは断らず、起こす直前に作る。
+      // 止まっていて、この PC のフォルダがまだ無い会話も、確かめでは断らず、起動する直前に作る。
       rm.kill(next.run.id);
       fs.rmSync(target(), { recursive: true, force: true });
       const b = accounts.add({ name: '会社 2' });
@@ -1522,7 +1522,7 @@ describe('アカウントの置き場と tmux サーバの環境（tmux 不要�
       expect(last()).toContain(`CLAUDE_CONFIG_DIR=${b.dir}`);
     });
 
-    it('作ったフォルダで起こし、そのフォルダに信頼を書く（再開とフォーク）', () => {
+    it('作ったフォルダで起動し、そのフォルダに信頼を書く（再開とフォーク）', () => {
       const id = seedRemoteQuick();
       for (const how of ['resume', 'fork'] as const) {
         fs.rmSync(target(), { recursive: true, force: true });
@@ -1536,7 +1536,7 @@ describe('アカウントの置き場と tmux サーバの環境（tmux 不要�
       }
     });
   });
-  // tmux サーバを Claude Code のセッションの中から起こしていると、全体の環境にそのセッションの印が残る。
+  // tmux サーバを Claude Code のセッションの中から起動していると、全体の環境にそのセッションの印が残る。
   // 印を持った claude は子のセッションと見なされ、再開の一覧から外れ、別のセッションのソケットへ話しかける。
   it('Claude Code の印と、サーバが読み終えた hangar の変数を、どのアカウントでも外す', async () => {
     const accounts = new AccountStore({ home, primaryDir: claudeDir, homeDir: userHome });
@@ -1546,11 +1546,11 @@ describe('アカウントの置き場と tmux サーバの環境（tmux 不要�
       await make({ accounts, tmux: c.t }).start({ projectId: 'p1', account });
       const unset = unsetOf(c.launched());
       for (const n of RUN_DROPPED_ENV) expect(unset, n).toContain(n);
-      // statusline の台本と hangar の CLI が読む置き場、run の印、包みへの合図は外さない。
+      // statusline のスクリプトと hangar の CLI が読むディレクトリ、run の印、包みへの合図は外さない。
       for (const n of ['HANGAR_HOME', 'HANGAR_RUN_ID', 'HANGAR_UNSET_ENV']) expect(unset, n).not.toContain(n);
     }
   });
-  it('シェルのタブも、同じ名前を外してからシェルを起こす', async () => {
+  it('シェルのタブも、同じ名前を外してからシェルを起動する', async () => {
     const c = capture();
     const rm = make({ tmux: c.t });
     const r = await rm.start({ projectId: 'p1' });
@@ -1568,7 +1568,7 @@ describe('アカウントの置き場と tmux サーバの環境（tmux 不要�
 });
 
 describe.skipIf(!TMUX)('tmux サーバの全体の環境が汚れているとき（tmux 上）', () => {
-  // 専用のソケットの tmux サーバを、Claude Code のセッションの印を持った環境から起こす。
+  // 専用のソケットの tmux サーバを、Claude Code のセッションの印を持った環境から起動する。
   // 2026-10-08 に、利用者の既定の tmux サーバがこの状態になっていた。値は形だけである。
   const dirty = { ...Object.fromEntries(RUN_DROPPED_ENV.map((n) => [n, 'leak'])), CLAUDE_CODE_USE_BEDROCK: '1', HANGAR_HOME: '/leak/home' };
   beforeEach(() => {
@@ -1577,7 +1577,7 @@ describe.skipIf(!TMUX)('tmux サーバの全体の環境が汚れているとき
   const lines = (file: string): Map<string, string> =>
     new Map(fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 
-  it('claude には印を渡さず、利用者の設定と hangar の置き場は渡す', async () => {
+  it('claude には印を渡さず、利用者の設定と hangar のディレクトリは渡す', async () => {
     fake = writeFakeClaude(home, { recordEnv: [...RUN_DROPPED_ENV, 'CLAUDE_CODE_USE_BEDROCK', 'HANGAR_HOME'] });
     const r = await make().start({ projectId: 'p1' });
     expect(await launchedArgs(r.run.id)).toContain(r.run.id);
@@ -1585,7 +1585,7 @@ describe.skipIf(!TMUX)('tmux サーバの全体の環境が汚れているとき
     const env = lines(fake.envFile);
     for (const n of RUN_DROPPED_ENV) expect(env.get(n), n).toBe('');
     expect(env.get('CLAUDE_CODE_USE_BEDROCK')).toBe('1');
-    // statusline の台本と hangar の CLI が、claude の中でこの値から置き場を知る。
+    // statusline のスクリプトと hangar の CLI が、claude の中でこの値からディレクトリを知る。
     expect(env.get('HANGAR_HOME')).toBe('/leak/home');
   });
 
@@ -1816,7 +1816,7 @@ describe('transcript の中の指示へ跳ぶ（tmux 不要）', () => {
 });
 
 describe('画面の口を偽物に差し替える（tmux 不要）', () => {
-  /** 名前の集合だけを持つ偽の画面。tmux もプロセスも起こさない。 */
+  /** 名前の集合だけを持つ偽の画面。tmux もプロセスも起動しない。 */
   function fakePanes() {
     const open = new Map<string, { cwd: string; command: string[]; env: Record<string, string> }>();
     const calls: string[] = [];
@@ -1840,7 +1840,7 @@ describe('画面の口を偽物に差し替える（tmux 不要）', () => {
     return { panes, open, calls, sent };
   }
 
-  it('起動、シェルタブ、見張り、停止が、口だけを通って動く', async () => {
+  it('起動、シェルタブ、監視、停止が、口だけを通って動く', async () => {
     const f = fakePanes();
     const rm = make({ panes: f.panes });
     const r = await rm.start({ projectId: 'p1' });
@@ -1854,7 +1854,7 @@ describe('画面の口を偽物に差し替える（tmux 不要）', () => {
     expect(f.calls).toEqual([`open ${r.run.tmuxName}`, 'prepare', `open ${tab.tmuxName}`]);
     expect(f.open.get(tab.tmuxName)!.cwd).toBe(cwd);
     expect(rm.tick()).toEqual({ ended: [], closedTabs: [] });
-    // シェルタブが自分で終わったら、見張りがタブだけを閉じる。
+    // シェルタブが自分で終わったら、監視がタブだけを閉じる。
     f.open.delete(tab.tmuxName);
     expect(rm.tick().closedTabs.map((t) => t.id)).toEqual([tab.id]);
     expect(rm.kill(r.run.id).endReason).toBe('killed');
@@ -1862,7 +1862,7 @@ describe('画面の口を偽物に差し替える（tmux 不要）', () => {
     expect(f.calls.at(-1)).toBe(`close ${r.run.tmuxName}`);
   });
 
-  it('画面が自分で消えたら、見張りが run を exited で閉じる', async () => {
+  it('画面が自分で消えたら、監視が run を exited で閉じる', async () => {
     const f = fakePanes();
     const rm = make({ panes: f.panes });
     const r = await rm.start({ projectId: 'p1' });
@@ -1958,7 +1958,7 @@ describe.skipIf(!TMUX)('tmux が一瞬消えたとき（tmux 上）', () => {
 });
 
 describe.skipIf(!TMUX)('トークンを argv に載せない（tmux 上）', () => {
-  // 64 桁の 16 進。実物のトークンと同じ形にして、ps から拾えないことを確かめる。
+  // 64 桁の 16 進。実物のトークンと同じ形にして、ps から取得できないことを確かめる。
   const TOKEN = 'a1b2c3d4'.repeat(8);
 
   it('claude の argv にトークンが出ず、ps からも読めない', async () => {
@@ -1984,7 +1984,7 @@ describe.skipIf(!TMUX)('トークンを argv に載せない（tmux 上）', () 
     expect(fs.existsSync(cfgPath)).toBe(false);
   });
 
-  it('消し忘れた設定ファイルは、次の起動と起動時の回復で拾う', async () => {
+  it('消し忘れた設定ファイルは、次の起動と起動時の回復で検出する', async () => {
     const rm = make({ token: TOKEN });
     const stale = path.join(home, 'mcp', '00000000-0000-7000-8000-000000000000.json');
     fs.mkdirSync(path.dirname(stale), { recursive: true });
@@ -2041,7 +2041,7 @@ describe.skipIf(!TMUX)('run に配る秘密は、その run の入口しか開�
     expect((await mcp().request(`/s/${r.sessionId}`, { method: 'POST', headers: hdr(got), body: rpcBody })).status).toBe(401);
   });
 
-  it('消し忘れた秘密は、次の起動と起動時の回復で拾う', async () => {
+  it('消し忘れた秘密は、次の起動と起動時の回復で検出する', async () => {
     const rm = make({ token: TOKEN });
     issueMcpSecret(db, '00000000-0000-7000-8000-000000000000', 1);
     const r = await rm.start({ projectId: 'p1' });
@@ -2181,7 +2181,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     expect(params(r.run.id).account).toBe('primary');
   });
 
-  it('アカウントを指定すると、置き場のリンクを張ってから、その置き場で起こす', async () => {
+  it('アカウントを指定すると、ディレクトリのリンクを張ってから、そのディレクトリで起動する', async () => {
     const a = accounts.add({ name: '大学' });
     const r = await make({ accounts }).start({ projectId: 'p1', account: a.id });
     expect(await envOf(r.run.id)).toBe(`CLAUDE_CONFIG_DIR=${a.dir}\n`);
@@ -2189,7 +2189,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     expect(params(r.run.id).account).toBe(a.id);
   });
 
-  it('指定が無ければ、いまのアカウントで起こす', async () => {
+  it('指定が無ければ、いまのアカウントで起動する', async () => {
     const a = accounts.add({ name: '大学' });
     accounts.setCurrent(a.id);
     const r = await make({ accounts }).start({ projectId: 'p1' });
@@ -2200,7 +2200,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     type Ask = { account: string | null; configDir: string | undefined };
     const gate = (asked: Ask[], allow = true) => ({ remoteControl: ({ account, env }: { account: { id: string } | null; env: Record<string, string | undefined> }) => { asked.push({ account: account?.id ?? null, configDir: env.CLAUDE_CONFIG_DIR }); return allow; } });
 
-    it('2 つ目のアカウントで起こすと、そのアカウントと置き場が門に渡り、--remote-control が付く', async () => {
+    it('2 つ目のアカウントで起動すると、そのアカウントとディレクトリが門に渡り、--remote-control が付く', async () => {
       const a = accounts.add({ name: '大学' });
       const asked: Ask[] = [];
       const rm = make({ accounts, ...gate(asked) });
@@ -2227,7 +2227,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
       rm.kill(again.run.id);
     });
 
-    it('利用者が自分で付けた登録済みの置き場は、そのアカウントとして判定する', async () => {
+    it('利用者が自分で付けた登録済みのディレクトリは、そのアカウントとして判定する', async () => {
       const a = accounts.add({ name: '大学' });
       const asked: Ask[] = [];
       const rm = make({ accounts, ...gate(asked) });
@@ -2237,7 +2237,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
       rm.kill(r.run.id);
     });
 
-    it('利用者が自分で付けた未登録の置き場は、認証を知れないので門を通さず、付けない', async () => {
+    it('利用者が自分で付けた未登録のディレクトリは、認証を知れないので門を通さず、付けない', async () => {
       const asked: Ask[] = [];
       const rm = make({ accounts, ...gate(asked) });
       const r = rm.startFromTerminal(fromTerminal(cwd, [], { CLAUDE_CONFIG_DIR: path.join(userHome, 'unregistered') }));
@@ -2311,7 +2311,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     expect((db.prepare('select count(*) n from sessions').get() as { n: number }).n).toBe(before);
   });
 
-  it('再開は最後に動かしたアカウントで起こす。消えたアカウントは最初のアカウントに落とす', async () => {
+  it('再開は最後に動かしたアカウントで起動する。消えたアカウントは最初のアカウントに落とす', async () => {
     const a = accounts.add({ name: '大学' });
     const m = make({ accounts });
     const first = await m.start({ projectId: 'p1', account: a.id });
@@ -2327,7 +2327,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     expect(accountFor(accounts, first.sessionId)).toBe('primary');
   });
 
-  it('ターミナルから：CLAUDE_CONFIG_DIR が無ければいまのアカウント、登録済みの置き場ならそのアカウント、未登録ならそのまま渡して記録しない', async () => {
+  it('ターミナルから：CLAUDE_CONFIG_DIR が無ければいまのアカウント、登録済みのディレクトリならそのアカウント、未登録ならそのまま渡して記録しない', async () => {
     const a = accounts.add({ name: '大学' });
     const b = accounts.add({ name: '個人' });
     accounts.setCurrent(a.id);
@@ -2346,7 +2346,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     expect(params(r3.run.id).account).toBeUndefined();
   });
 
-  it('ターミナルから再開するとき、未登録の置き場を付けたら、最後のアカウントを記録しない', async () => {
+  it('ターミナルから再開するとき、未登録のディレクトリを付けたら、最後のアカウントを記録しない', async () => {
     const a = accounts.add({ name: '大学' });
     const m = make({ accounts });
     const first = await m.start({ projectId: 'p1', account: a.id });
@@ -2360,7 +2360,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     expect(params(r.run.id).account).toBeUndefined();
   });
 
-  it('フォークは、最後に動かしたアカウントの置き場のリンクが壊れていれば 400 で断り、セッションの行を作らない', async () => {
+  it('フォークは、最後に動かしたアカウントのディレクトリのリンクが壊れていれば 400 で断り、セッションの行を作らない', async () => {
     const a = accounts.add({ name: '大学' });
     const m = make({ accounts });
     const first = await m.start({ projectId: 'p1', account: a.id });
@@ -2375,7 +2375,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     expect((db.prepare('select count(*) n from sessions').get() as { n: number }).n).toBe(before);
   });
 
-  it('attach は、そのセッションを最後に動かしたアカウントを引き継ぎ、その置き場で claude attach を起こす', async () => {
+  it('attach は、そのセッションを最後に動かしたアカウントを引き継ぎ、そのディレクトリで claude attach を起動する', async () => {
     const a = accounts.add({ name: '大学' });
     const m0 = make({ accounts });
     const first = await m0.start({ projectId: 'p1', account: a.id });
@@ -2401,7 +2401,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
     expect((db.prepare('select count(*) n from sessions').get() as { n: number }).n).toBe(before);
   });
 
-  it('ターミナルの CLAUDE_CONFIG_DIR が空文字なら、付けていないものとして、いまのアカウントの置き場で起こす', async () => {
+  it('ターミナルの CLAUDE_CONFIG_DIR が空文字なら、付けていないものとして、いまのアカウントのディレクトリで起動する', async () => {
     const a = accounts.add({ name: '大学' });
     accounts.setCurrent(a.id);
     const r = make({ accounts }).startFromTerminal(fromTerminal(cwd, [], { PATH: process.env.PATH ?? '', CLAUDE_CONFIG_DIR: '' }));
@@ -2546,7 +2546,7 @@ describe.skipIf(!TMUX)('アカウント', () => {
 // 設定の tmux のパス（Windows は psmux）が指すものが、起動の前に実在して実行できるかを確かめる。
 // 指したファイルが消えていると、引き取りは外の claude を止めたあとで再開に失敗し、元の会話が止まったまま残る。
 describe('tmux のパスの実物を起動の前に確かめる（tmux 不要）', () => {
-  /** 開いた名前だけを覚える偽の画面。tmux は起こさない。 */
+  /** 開いた名前だけを覚える偽の画面。tmux は起動しない。 */
   const stubPanes = () => {
     const opened: string[] = [];
     const panes: PaneOps = { open: (o) => { opened.push(o.name); }, close: () => {}, list: () => [], capture: () => '', sendText: () => {}, sendKey: () => {}, prepareForOutsideTerminals: () => {} };
@@ -2575,10 +2575,10 @@ describe('tmux のパスの実物を起動の前に確かめる（tmux 不要）
     }
     expect(p.opened).toEqual([]);
   });
-  it('実在して実行できるパスなら、そのまま起こす', () => {
+  it('実在して実行できるパスなら、そのまま起動する', () => {
     const id = seedOldSession();
     const p = stubPanes();
-    // Windows は拡張子で実行できるかを見るので、偽の claude（拡張子なし）ではなく、OS ごとの偽の道具を置く。
+    // Windows は拡張子で実行できるかを見るので、偽の claude（拡張子なし）ではなく、OS ごとの偽のツールを置く。
     const mux = writeFakeTool(path.join(home, 'muxbin'), 'tmux', { sh: '', cmd: '' });
     const r = make({ panes: p.panes, muxPath: () => mux }).resume(id);
     expect(p.opened).toEqual([r.run.tmuxName]);
@@ -2611,7 +2611,7 @@ describe('ほかの PC で進めた会話の再開とフォーク（tmux 不要�
     return 'sw';
   };
 
-  it('resume は前の PC のパスをこの PC の場所に読み替えて起こし、引き継ぎの段を足す。共有の行の cwd は書き換えない', () => {
+  it('resume は前の PC のパスをこの PC の場所に読み替えて起動し、引き継ぎの段を足す。共有の行の cwd は書き換えない', () => {
     const id = seedRemote();
     const p = capturing();
     make({ panes: p.panes }).resume(id);
@@ -2645,7 +2645,7 @@ describe('ほかの PC で進めた会話の再開とフォーク（tmux 不要�
     expect(promptOf(p.opened[0]!)).toContain('この会話は work-pc（Windows）で');
   });
 
-  it('移した会話をフォークすると、新しい会話にも移した印を写す。起こす場所は元の cwd の読み替えのまま', () => {
+  it('移した会話をフォークすると、新しい会話にも移した印を写す。起動する場所は元の cwd の読み替えのまま', () => {
     const id = seedRemote();
     upsertShared(db, 'projects', { id: 'p2', name: 'docs', status: 'active', is_scratch: 0 }, 'd');
     moveSession(db, 'd', id, 'p2');
@@ -2678,7 +2678,7 @@ describe('ほかの PC で進めた会話の再開とフォーク（tmux 不要�
     expect(db.prepare('select count(*) c from runs').get()).toEqual({ c: 1 });
   });
 
-  it('この PC で作った会話は、今までどおり sessions.cwd で起こし、段を足さない', () => {
+  it('この PC で作った会話は、今までどおり sessions.cwd で起動し、段を足さない', () => {
     const id = seedOldSession();
     const p = capturing();
     make({ panes: p.panes }).resume(id);
@@ -2820,7 +2820,7 @@ describe('一覧から一瞬抜けた run（tmux 不要、issue #258）', () => 
     // 同期にも載せる（共有の行の書き込みは changes に残る）。
     const last = db.prepare("select payload from changes where table_name = 'runs' and row_id = ? order by rowid desc limit 1").get(runId) as { payload: string };
     expect(JSON.parse(last.payload)).toMatchObject({ ended_at: null, end_reason: null });
-    // 生き返った run は、ふつうの生きた run として見張る。
+    // 生き返った run は、ふつうの生きた run として監視する。
     expect(rm.tick().ended).toEqual([]);
     expect(started).toHaveLength(1);
   });
@@ -2893,7 +2893,7 @@ describe('一覧から一瞬抜けた run（tmux 不要、issue #258）', () => 
     expect(rm.getRun(b.runId)!.endedAt).toBeNull();
   });
 
-  it('ほかの PC がその会話の run を後から始めていれば、手元の古い run を生き返らせない', () => {
+  it('ほかの PC がその会話の run を後から始めていれば、ローカルの古い run を生き返らせない', () => {
     const a = seed({ id: '1', endReason: 'exited', startedAt: 5 });
     const b = seed({ id: '2', endReason: 'exited', startedAt: 5 });
     // a の会話は、別の PC で後から始まって終わった run がある（生きた run があれば元から生き返らせない）。b の会話は、別の PC の run のほうが古い。
@@ -3083,7 +3083,7 @@ describe('終わった扱いの run の claude が動き続けているときの
   });
 });
 
-describe('Remote Control の URL を画面から拾う（tmux 不要）', () => {
+describe('Remote Control の URL を画面から読み取る（tmux 不要）', () => {
   const URL_A = 'https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQrStUv';
   const SCREEN = `  ▘▘ ▝▝    ~/w/project-a · /rc active\n           /remote-control is active · Continue here, on your phone, or at ${URL_A}\n`;
   /** 何回目の読みで URL を出すかを決められる偽の画面。読んだ名前と指定を覚える。 */
@@ -3098,7 +3098,7 @@ describe('Remote Control の URL を画面から拾う（tmux 不要）', () => 
   };
   const rows = () => db.prepare('select session_id, url, at from run_remote_urls').all();
 
-  it('--remote-control を付けて起こした run の画面を 2 秒ごとに読み、拾った URL を表に書いて知らせる', async () => {
+  it('--remote-control を付けて起動した run の画面を 2 秒ごとに読み、検出した URL を表に書いて知らせる', async () => {
     const timers = new FakeTimers();
     const p = screenPanes(2);
     const rm = make({ panes: p.panes, remoteControl: () => true, timers, now: () => timers.now });
@@ -3125,7 +3125,7 @@ describe('Remote Control の URL を画面から拾う（tmux 不要）', () => 
     expect(timers.pendingCount()).toBe(0);
   });
 
-  it('run が終わったら見張りを止める', async () => {
+  it('run が終わったら監視を止める', async () => {
     const timers = new FakeTimers();
     const p = screenPanes(Infinity);
     const rm = make({ panes: p.panes, remoteControl: () => true, timers, now: () => timers.now });
@@ -3139,7 +3139,7 @@ describe('Remote Control の URL を画面から拾う（tmux 不要）', () => 
     expect(rows()).toEqual([]);
   });
 
-  it('再開でも --remote-control を付けたら見張る', async () => {
+  it('再開でも --remote-control を付けたら監視する', async () => {
     const timers = new FakeTimers();
     const p = screenPanes(1);
     const id = seedOldSession();
@@ -3150,7 +3150,7 @@ describe('Remote Control の URL を画面から拾う（tmux 不要）', () => 
   });
 });
 
-describe('フォルダの信頼の確認を見張る（tmux 不要）', () => {
+describe('フォルダの信頼の確認を監視する（tmux 不要）', () => {
   const TRUST = ' Accessing workspace:\n\n D:\\workspace\\ops\n\n Quick safety check: Is this a project you created or one you trust?\n\n ❯ No, exit\n   Yes, I trust this folder\n\n Enter to confirm · Esc to cancel\n';
   const trustPanes = (state: { screen: string; reads: number }) => {
     const panes: PaneOps = {
@@ -3177,7 +3177,7 @@ describe('フォルダの信頼の確認を見張る（tmux 不要）', () => {
     expect(trustLive.current()).toEqual([]);
   });
 
-  it('hangar を起こし直したとき、登録の無い生きた run の見張りを付け直す', async () => {
+  it('hangar を再起動したとき、登録の無い生きた run の監視を付け直す', async () => {
     const timers = new FakeTimers();
     upsertShared(db, 'sessions', { id: 's9', provider: 'claude-code', provider_session_id: 'u9', cwd, home_device: 'd' }, 'd');
     upsertShared(db, 'runs', { id: 'r9', session_id: 's9', device_id: 'd', kind: 'start', tmux_name: 'hangar-r9', pid: null, launch_params: '{}', started_at: 1, ended_at: null, end_reason: null, heartbeat_at: 1 }, 'd');
@@ -3209,7 +3209,7 @@ describe('フォルダの信頼の確認を見張る（tmux 不要）', () => {
     expect(state.reads).toBe(reads);
   });
 
-  it('run が終わったら見張りを止め、確認の行を外す', async () => {
+  it('run が終わったら監視を止め、確認の行を外す', async () => {
     const timers = new FakeTimers();
     const state = { screen: TRUST, reads: 0 };
     const trustLive = new FolderTrustLive();
@@ -3234,7 +3234,7 @@ describe('フォルダの信頼の確認を見張る（tmux 不要）', () => {
     expect(row).toEqual({ live_status: 'waiting', live_reason: 'permission', pid: null });
   });
 
-  it('trustLive を渡さなければ見張らない', async () => {
+  it('trustLive を渡さなければ監視しない', async () => {
     const timers = new FakeTimers();
     const state = { screen: TRUST, reads: 0 };
     await make({ panes: trustPanes(state), timers }).start({ projectId: 'p1' });

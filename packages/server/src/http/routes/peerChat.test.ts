@@ -32,7 +32,7 @@ beforeEach(async () => {
 afterEach(() => { t.dispose(); });
 
 describe('GET /api/sessions/:id/peer-chat', () => {
-  it('見張りを始めて、いまの状態を返す。after を省くと undefined（手元の写しの続き）、空なら null（頭から）で渡す', async () => {
+  it('監視を開始して、いまの状態を返す。after を省くと undefined（ローカルのコピーの続き）、空なら null（頭から）で渡す', async () => {
     const r = await get('?viewer=tab-1');
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual(viewDto);
@@ -130,7 +130,7 @@ describe('見る側の部品を持たない組み立て', () => {
   });
 });
 
-describe('POST /api/sessions/:id/peer-queue/rush（元の PC の帯）', () => {
+describe('POST /api/sessions/:id/peer-queue/rush（元の PC のバナー）', () => {
   it('会話の id で rush を呼び、断りも 200 の本文で返す。認証が要る', async () => {
     const calls: string[] = [];
     let reply: { ok: true } | { ok: false; reason: 'queue-expired' } = { ok: true };

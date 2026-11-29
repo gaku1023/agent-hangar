@@ -9,8 +9,8 @@ import { RunError } from './errors.ts';
 import { msg } from '../i18n/message.ts';
 
 /**
- * run を起こすときのアカウントの解決。
- * どのアカウントで起こすか、その置き場で起こすための環境変数は何か、を答える。
+ * run を起動するときのアカウントの解決。
+ * どのアカウントで起動するか、そのディレクトリで起動するための環境変数は何か、を答える。
  * store を持たないときは、アカウントを使わない構成として、どの問いにも「無い」と答える。
  */
 export class RunAccounts {
@@ -19,7 +19,7 @@ export class RunAccounts {
    * アカウントの id と名前は PC ごとの設定なので、ほかの PC の run のアカウントをこの PC で引くと、別のアカウントで起きる。
    */
   constructor(private readonly deps: { db: Db; claudeDir: string; store?: AccountStore; deviceId?: string;
-    /** Codex のアカウント。持たなければ（設定の codexEnabled が切など）、Codex はアカウント無しで起こす。primaryDir は最初のアカウントの置き場（~/.codex）。 */
+    /** Codex のアカウント。持たなければ（設定の codexEnabled が切など）、Codex はアカウント無しで起動する。primaryDir は最初のアカウントのディレクトリ（~/.codex）。 */
     codex?: { store: AccountStore; primaryDir: string } }) {}
 
   /** そのエージェントのアカウントの store。Claude 以外は Codex だけが持つ。 */
@@ -40,7 +40,7 @@ export class RunAccounts {
 
   /**
    * 起動に使うアカウントを解く。id が無ければいまのアカウントで、store を持たなければ null を返す。
-   * 知らない id は 400 で断る。黙って別のアカウントで起こすと、利用者が選んだものと違う枠を使うためである。
+   * 知らない id は 400 で断る。黙って別のアカウントで起動すると、利用者が選んだものと違う枠を使うためである。
    */
   resolve(id: string | undefined, agent: AgentKind = 'claude-code'): Account | null {
     const store = this.storeOf(agent);
@@ -53,7 +53,7 @@ export class RunAccounts {
 
   /**
    * そのセッションを最後に動かしたアカウント。記録が無い、またはアカウントが消えていれば最初のアカウント。
-   * PC を持てば、この PC の最後の run のアカウントにする（A → B → A と戻ったときに、この PC で前に使ったアカウントで起こす）。
+   * PC を持てば、この PC の最後の run のアカウントにする（A → B → A と戻ったときに、この PC で前に使ったアカウントで起動する）。
    * この PC に run が無ければ、この PC でいま選んでいるアカウントにする。ほかの PC の run のアカウントは引かない。
    */
   accountFor(sessionId: string, agent: AgentKind = 'claude-code'): string {
@@ -63,19 +63,19 @@ export class RunAccounts {
     return (this.deps.deviceId !== undefined ? store?.current().id : undefined) ?? PRIMARY_ACCOUNT_ID;
   }
 
-  /** accountFor のアカウントそのもの。再開、フォーク、attach が、前と同じアカウントで起こすのに使う。 */
+  /** accountFor のアカウントそのもの。再開、フォーク、attach が、前と同じアカウントで起動するのに使う。 */
   lastUsed(sessionId: string, agent: AgentKind = 'claude-code'): Account | null {
     return this.storeOf(agent) ? this.resolve(this.accountFor(sessionId, agent), agent) : null;
   }
 
-  /** その置き場を持つ登録済みのアカウント。未登録なら null。 */
+  /** そのディレクトリを持つ登録済みのアカウント。未登録なら null。 */
   byDir(dir: string): Account | null {
     return this.deps.store?.byDir(dir) ?? null;
   }
 
   /**
-   * アカウントの置き場で起こすための環境変数。最初のアカウントは何も足さない。
-   * 起動の前にリンクを確かめる。リンクの場所に別のものがあれば、起こさずに伝える。
+   * アカウントのディレクトリで起動するための環境変数。最初のアカウントは何も足さない。
+   * 起動の前にリンクを確かめる。リンクの場所に別のものがあれば、起動せずに伝える。
    */
   envFor(a: Account | null, agent: AgentKind = 'claude-code'): Record<string, string> {
     if (!a || a.id === PRIMARY_ACCOUNT_ID) return {};
@@ -83,7 +83,7 @@ export class RunAccounts {
       const c = this.deps.codex;
       if (!c) return {};
       const r = ensureCodexAccountLinks(c.primaryDir, a.dir);
-      // 張れなかった項目（Windows の開発者モードが切のときのファイル）は、そのアカウントだけのものとして起動する。札で案内する。
+      // 張れなかった項目（Windows の開発者モードが切のときのファイル）は、そのアカウントだけのものとして起動する。通知カードで案内する。
       this.refuseConflicts(r.conflicts, c.primaryDir, a, 'codex');
       return { CODEX_HOME: a.dir };
     }
@@ -130,8 +130,8 @@ export type SwitchHost = {
 
 /**
  * 開いているセッションを、別のアカウントで再開し直す。
- * 動いていれば止め、Claude のレジストリから消えるのを待ってから、同じ会話を選んだアカウントの置き場で起こす。
- * 本文は置き場の間で共有なので写さない。
+ * 動いていれば止め、Claude のレジストリから消えるのを待ってから、同じ会話を選んだアカウントのディレクトリで起動する。
+ * 本文はディレクトリの間で共有なのでコピーしない。
  * 断る理由（知らないアカウント、壊れたリンク、同じアカウント、本文が無い、起動できない、外で動いている）は、止める前に確かめる。止めてから断ると、利用者の作業だけが失われる。
  */
 export async function switchAccount(accounts: RunAccounts, host: SwitchHost, sessionId: string, accountId: string): Promise<LaunchResultDto> {
@@ -141,11 +141,11 @@ export async function switchAccount(accounts: RunAccounts, host: SwitchHost, ses
   if (!account) throw new RunError(400, msg('account.error.notFound'));
   if (accounts.accountFor(s.id, agent) === account.id) throw new RunError(409, msg('account.switch.sameAccount'));
   accounts.envFor(account, agent);
-  // resume の前提も止める前に確かめる。本文が無いと、止めた時点でセッションの行ごと消え、起こし直せない。
-  // Codex の再開は thread/resume で会話を開くので、hangar の本文の写しは要らない。
+  // resume の前提も止める前に確かめる。本文が無いと、止めた時点でセッションの行ごと消え、起動し直せない。
+  // Codex の再開は thread/resume で会話を開くので、hangar の本文のコピーは要らない。
   if (agent === 'claude-code' && !host.hasBody(s.id)) throw new RunError(400, msg('account.switch.noTranscript'));
   host.precheck(s.id);
-  // バックグラウンドのサービスは置き場ごとに別で、jobs と sessions は共有のリンクになる。この組み合わせの動きは実物で確かめていないので、確かめが済むまで断る。
+  // バックグラウンドのサービスはディレクトリごとに別で、jobs と sessions は共有のリンクになる。この組み合わせの動きは実物で確かめていないので、確かめが済むまで断る。
   if (host.isBackground(s.provider_session_id)) throw new RunError(409, msg('account.switch.background'));
   const alive = host.aliveRun(s.id);
   // hangar の run が無いのにレジストリに残っているのは、hangar の外で動いている Claude である。止められないので待たずに断る。

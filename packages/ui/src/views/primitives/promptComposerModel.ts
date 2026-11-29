@@ -50,7 +50,7 @@ export function arrangeCommands(t: Translate, commands: PromptCommandDto[], quer
 
 /**
  * 候補を確定したときの文とカーソル。きっかけからカーソルまでを置き換え、後ろに空白を 1 つ置く。
- * カーソルの後ろの文は、ひとつも消さない。「ファイル」や「スキル」の釦はカーソルの前に記号だけを入れるので、後ろには利用者が打った文が続いている。
+ * カーソルの後ろの文は、ひとつも消さない。「ファイル」や「スキル」のボタンはカーソルの前に記号だけを入れるので、後ろには利用者が打った文が続いている。
  * 日本語の文では「語」が文の残り全部になりうるため、語の末尾まで置き換えると、打った文を黙って消すことになる（ユーザーが打った文を黙って消さないため）。
  * 後ろがすでに空白で始まるなら足さない。そこにカーソルを置く。
  */
@@ -63,24 +63,24 @@ export function acceptText(text: string, caret: number, trigger: Trigger, value:
   return { text: head + sep + kept, caret: head.length + 1 };
 }
 
-/** 初期プロンプトに添えるファイル。size は、殻から届いたもの（大きさが分からない）では null。 */
+/** 初期プロンプトに添えるファイル。size は、Rust 側から到着したもの（大きさが分からない）では null。 */
 export type Attachment = { path: string; name: string; size: number | null };
 
 /**
  * 起動のときに claude へ渡す文。本文の後に空行を置き、添付のパスを 1 行ずつ足す。
  * 起動の API は変えず、パスを文に書く。Claude はパスを見てファイルを読む（仕様書の「確かめたこと」）。
- * 置き場の名前は空白を含まないが、フォルダを落としたときは元のパスがそのまま来るので、端末へのドロップと同じ規則で囲む。
+ * 保存先の名前は空白を含まないが、フォルダを落としたときは元のパスがそのまま来るので、端末へのドロップと同じ規則で囲む。
  */
 export function composePrompt(body: string, attachments: Attachment[]): string {
   // 並べ方は shared の appendPaths（スマホから起動を受けるサーバも同じ形で足す）。
   return appendPaths(body, attachments.map((a) => a.path));
 }
 
-// 置き場は HANGAR_HOME の下の drops だが、UI は HANGAR_HOME を知らない。
-// 場所を決め打ちすると、HANGAR_HOME を変えた環境で札の絵が出なくなるので、親のフォルダが drops かどうかで見る。
-// 当てが外れても、サーバが置き場の外を 404 にし、札が拡張子の印へ替わる。
+// 保存先は HANGAR_HOME の下の drops だが、UI は HANGAR_HOME を知らない。
+// 場所を決め打ちすると、HANGAR_HOME を変えた環境でチップの絵が出なくなるので、親のフォルダが drops かどうかで見る。
+// 当てが外れても、サーバが保存先の外を 404 にし、チップが拡張子の印へ替わる。
 // Windows のパス（`C:\…\drops\名前`）も、同じく親のフォルダで見る。
-/** 置き場のファイルらしければ、その名前（GET /api/drops/:name に渡す）。親が drops でないものや、さらに下のフォルダは null。 */
+/** 保存先のファイルらしければ、その名前（GET /api/drops/:name に渡す）。親が drops でないものや、さらに下のフォルダは null。 */
 export function dropFileName(path: string): string | null {
   const { dir, base } = splitLast(path);
   if (!base) return null;
@@ -89,7 +89,7 @@ export function dropFileName(path: string): string | null {
   return parent.base === 'drops' && parent.dir !== '' ? base : null;
 }
 
-/** 殻から届いたパスを添付にする。置き場の名前の頭（時刻と連番）は、札に出す名前から落とす。 */
+/** Rust 側から到着したパスを添付にする。保存先の名前の頭（時刻と連番）は、チップに出す名前から落とす。 */
 export function attachmentFromPath(path: string): Attachment {
   const base = baseName(path);
   const name = dropFileName(path) ? base.replace(/^\d+-\d+-/, '') : base;

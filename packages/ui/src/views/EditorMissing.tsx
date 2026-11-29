@@ -7,7 +7,7 @@ import { installLastPressed, lastPressed } from './primitives/lastPressed.ts';
 
 installLastPressed();
 
-/** 面の幅。ボタンの下に出し、窓からはみ出すときは内側へ寄せる。 */
+/** 面の幅。ボタンの下に出し、ウィンドウからはみ出すときは内側へ近づける。 */
 const WIDTH = 300;
 const GAP = 6;
 

@@ -10,7 +10,7 @@ import { useT } from './primitives/language.tsx';
 
 const MARK = { ctx: ' ', add: '+', del: '-' } as const;
 
-/** 適用の指示書を書き、殻のネイティブの確認へ進む。ブラウザでは、指示書を書いたあとにターミナルで hangar config apply を実行する。 */
+/** 適用の指示書を書き、Rust 側のネイティブの確認へ進む。ブラウザでは、指示書を書いたあとにターミナルで hangar config apply を実行する。 */
 function NativeNote(props: { native: boolean }) {
   const t = useT();
   return props.native ? null : <span className="faint">{t('configSyncUi.dialog.browserNote')}</span>;
@@ -48,21 +48,21 @@ function SendDialog(props: ConfigSendDialogProps) {
 
 /**
  * (b) 2 台目：適用内容の確認。操作ごとの折りたたみで、競合、削除、上書き、新規の順に置く。各群の見出しの下に、その操作で何が起きるかを 1 文で書く。
- * 「適用…」を押すと、承認できる項目が指示書になり、殻がネイティブの確認を出す（D9）。
+ * 「適用…」を押すと、承認できる項目が指示書になり、Rust 側がネイティブの確認を出す（D9）。
  */
 function ReviewDialog(props: ConfigReviewDialogProps) {
   const t = useT();
   const emit = useEmit();
   const close = () => { if (!props.working) emit({ type: 'overlay.close' }); };
-  // 対象の札での絞り込み（4B）。見せる行を変えるだけで、適用するものは変えない。対象が 1 つなら札は出さない。
+  // 対象のチップでの絞り込み（4B）。見せる行を変えるだけで、適用するものは変えない。対象が 1 つならチップは出さない。
   const [filter, setFilter] = useState<string>('all');
   const showChips = props.targets.length > 1;
   const live = !showChips || props.targets.some((x) => x.id === filter) ? filter : 'all';
-  // 群と説明文は札ごとに presenter が作る（抜粋も書き込み先も、その札の項目だけで決める）。
+  // 群と説明文はチップごとに presenter が作る（抜粋も書き込み先も、そのチップの項目だけで決める）。
   const view = props.views.find((v) => v.id === live) ?? props.views[0];
   const groups = view?.groups ?? props.groups;
   const total = props.targets.reduce((n, x) => n + x.count, 0);
-  // 札を替えたら、札は動かさず下の中身だけを入れ替える。高さは前の高さから伸び縮みさせ、中身は淡く出す（試作の 4B の動き）。
+  // チップを替えたら、チップは動かさず下の中身だけを入れ替える。高さは前の高さから伸び縮みさせ、中身は淡く出す（試作の 4B の動き）。
   const body = useRef<HTMLDivElement | null>(null);
   const before = useRef<number | null>(null);
   const pick = (id: string) => { if (id === live) return; before.current = body.current?.offsetHeight ?? null; setFilter(id); };
@@ -114,7 +114,7 @@ function ReviewDialog(props: ConfigReviewDialogProps) {
 }
 
 /**
- * (c) 届いたスキル、コマンド、エージェントの承認。1 本の表にチェックを付ける。
+ * (c) 到着したスキル、コマンド、エージェントの承認。1 本の表にチェックを付ける。
  * フックとコマンド実行の印が無い行だけを「まとめて選択」でき、印のある行は中身を開いてから 1 件ずつ選ぶ。「すべて選択」は置かない。
  */
 function ApproveDialog(props: ConfigApproveDialogProps) {
@@ -194,8 +194,8 @@ function ApproveDialog(props: ConfigApproveDialogProps) {
 }
 
 /**
- * (d) 競合。1 件を 1 枚の札にし、差分を最初から出す。採る側を選び、選んだ分をまとめて適用する。
- * 手元から相手への差分で、赤は手元にだけあり、緑は相手にだけある。
+ * (d) 競合。1 件を 1 枚のカードにし、差分を最初から出す。採る側を選び、選んだ分をまとめて適用する。
+ * この PC から他の PC への差分で、赤はこの PC にだけあり、緑は他の PC にだけある。
  */
 function ConflictsDialog(props: ConfigConflictsDialogProps) {
   const t = useT();
@@ -203,7 +203,7 @@ function ConflictsDialog(props: ConfigConflictsDialogProps) {
   const [take, setTake] = useState<Readonly<Record<string, 'remote' | 'mine'>>>({});
   const entries: ConfigApplyOrderEntryIn[] = props.cards.filter((c) => take[c.id] !== undefined).map((c) => ({ id: c.id, take: take[c.id]! }));
   const close = () => { if (!props.working) emit({ type: 'overlay.close' }); };
-  // 全部手元、全部相手：どの行も同じ側にそろえる（片方にしか無いものは自動で書き足すので、ここには並ばない）。
+  // 全部この PC、全部他の PC：どの行も同じ側にそろえる（片方にしか無いものは自動で書き足すので、ここには並ばない）。
   const setAll = (side: 'remote' | 'mine') => setTake(Object.fromEntries(props.cards.map((c) => [c.id, side])));
   const pick = (id: string, side: 'remote' | 'mine') => setTake((s) => (s[id] === side ? Object.fromEntries(Object.entries(s).filter(([k]) => k !== id)) : { ...s, [id]: side }));
   return (

@@ -9,9 +9,9 @@ import { ResidentContext } from './residentApi.ts';
 
 /**
  * 設定の「全般」の常駐の節（設計書 2026-11-29-resident-app-design.md）。
- * 「ウィンドウを閉じてもバックグラウンドで実行」を入にすると、下に「ログイン時に起動」が growIn で開く。切にすると collapseOut で畳んでから外す。
- * 値は殻が持つ。殻が決めた値（切にすると、ログイン時に起動も切）を答えから読み、断られたら元の値のまま理由を出す。
- * デスクトップの殻が無いとき、殻の命令が無い古い殻のとき（get が失敗する）は何も出さない。
+ * 「ウィンドウを閉じてもバックグラウンドで実行」をオンにすると、下に「ログイン時に起動」が growIn で開く。オフにすると collapseOut で畳んでから外す。
+ * 値はRust 側が持つ。Rust 側が決めた値（オフにすると、ログイン時に起動も切）を答えから読み、断られたら元の値のまま理由を出す。
+ * デスクトップアプリの Rust 側が無いとき、Rust 側の命令が無い古いアプリ本体のとき（get が失敗する）は何も出さない。
  */
 export function ResidentSettings() {
   const bridge = useContext(ResidentContext);

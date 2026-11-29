@@ -29,10 +29,10 @@ export class MuxServers {
   private legacyNames = new Set<string>();
   /** 既定のサーバを一度でも読んだか。 */
   private observed = false;
-  /** 既定のサーバをまだ見張るか。 */
+  /** 既定のサーバをまだ監視するか。 */
   private watching: boolean;
 
-  /** legacy が null なら移行の相手を持たない（試験と、Tmux 1 つから作った口）。 */
+  /** legacy が null なら移行先を持たない（試験と、Tmux 1 つから作った口）。 */
   constructor(
     readonly own: Tmux,
     readonly legacy: Tmux | null,

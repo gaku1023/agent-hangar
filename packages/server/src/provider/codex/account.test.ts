@@ -37,7 +37,7 @@ function service(apps: ReturnType<typeof fake>[]) {
 }
 
 describe('account/read', () => {
-  it('未ログインの置き場は loggedIn false で、app-server を止める', async () => {
+  it('未ログインのディレクトリは loggedIn false で、app-server を止める', async () => {
     const f = fake({ 'account/read': { account: null, requiresOpenaiAuth: true, workspaceRouting: null } });
     const { svc, launched } = service([f]);
     expect(await svc.readAccount(null)).toEqual({ loggedIn: false, email: null, plan: null, chatgptAccountId: null });
@@ -57,7 +57,7 @@ describe('account/read', () => {
 });
 
 describe('account/rateLimits/read', () => {
-  it('窓を codexRateLimitsOf で読む', async () => {
+  it('期間を codexRateLimitsOf で読む', async () => {
     const f = fake({ 'account/rateLimits/read': { rateLimits: { primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 1_800_000_000 }, secondary: { usedPercent: 3, windowDurationMins: 10080, resetsAt: 1_800_100_000 }, planType: 'plus' } } });
     const { svc } = service([f]);
     const w = await svc.readRateLimits('/home/x');

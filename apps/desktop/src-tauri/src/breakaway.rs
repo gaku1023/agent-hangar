@@ -1,29 +1,29 @@
-//! 殻の実行ファイルを「ジョブの外で子を起こす役」として使う口（Windows だけ）。
+//! アプリ本体の実行ファイルを「ジョブの外で子を起動する役」として使う口（Windows だけ）。
 //!
-//! Windows の殻はサーバとその孫をジョブに入れ、Hangar を閉じるとジョブごと止める（winjob.rs）。
-//! サーバがそのまま起こした外のアプリ（Windows Terminal、既定のターミナル、VS Code、ブラウザ）もジョブに入り、道連れになる。
-//! Node は子を起こすときに `CREATE_BREAKAWAY_FROM_JOB` を付けられない。
-//! そこでサーバは、殻の実行ファイルを `--hangar-breakaway <起こすもの> <引数の 1 行>` で起こす
+//! Windows の Rust 側はサーバとその孫をジョブに入れ、Hangar を閉じるとジョブごと止める（winjob.rs）。
+//! サーバがそのまま起動した外のアプリ（Windows Terminal、既定のターミナル、VS Code、ブラウザ）もジョブに入り、道連れになる。
+//! Node は子を起動するときに `CREATE_BREAKAWAY_FROM_JOB` を付けられない。
+//! そこでサーバは、アプリ本体の実行ファイルを `--hangar-breakaway <起動するもの> <引数の 1 行>` で起動する
 //! （packages/server/src/external/breakaway.ts）。
-//! 殻はこの印を見たら Tauri を立ち上げず、印を付けて子を起こし、子の終わりを待ってその終了コードで降りる。
+//! Rust 側はこの印を見たら Tauri を立ち上げず、印を付けて子を起動し、子の終わりを待ってその終了コードで降りる。
 //! 子とその子孫はジョブの外にいるので、Hangar を閉じても残る。macOS の `open` で開いたアプリと同じである。
 //!
 //! 引数の 1 行は、サーバが Windows の規則で引用し終えたものを、そのまま子のコマンド行の後ろに付ける（`raw_arg`）。
 //! cmd.exe へ自前で組んだ行（`start "" ...`）を崩さずに渡すためである。
-//! 標準入出力は受け継ぐので、サーバは子の出力と終了コードを、直に起こしたときと同じに受け取る。
+//! 標準入出力は受け継ぐので、サーバは子の出力と終了コードを、直に起動したときと同じに受け取る。
 use std::ffi::OsString;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
 
 use windows_sys::Win32::System::Threading::CREATE_BREAKAWAY_FROM_JOB;
 
-/// 起こし役として振る舞う印。正本はここで、サーバの写し（external/breakaway.ts の BREAKAWAY_FLAG）との一致は試験で縛る。
+/// 起動役として振る舞う印。正本はここで、サーバのコピー（external/breakaway.ts の BREAKAWAY_FLAG）との一致は試験で縛る。
 pub const FLAG: &str = "--hangar-breakaway";
 
 /// 拒まれた（ERROR_ACCESS_DENIED）。外側のジョブが抜けるのを許していないときに返る。
 const ERROR_ACCESS_DENIED: i32 = 5;
 
-/// 引数（先頭は自分の実行ファイル）が起こし役の印で始まっていれば、子を起こして終了コードを返す。印が無ければ None。
+/// 引数（先頭は自分の実行ファイル）が起動役の印で始まっていれば、子を起動して終了コードを返す。印が無ければ None。
 pub fn run_if_requested(args: &[OsString]) -> Option<i32> {
     if args.get(1).map(|a| a.as_os_str()) != Some(std::ffi::OsStr::new(FLAG)) {
         return None;
@@ -41,13 +41,13 @@ fn command(program: &OsString, line: &OsString, flags: u32) -> Command {
     if !line.is_empty() {
         cmd.raw_arg(line);
     }
-    // 窓の無いコンソールを持たせる。cmd.exe を経て start で開く端末の窓は、start が別に作るので出る。
+    // ウィンドウの無いコンソールを持たせる。cmd.exe を経て start で開く端末のウィンドウは、start が別に作るので出る。
     cmd.creation_flags(crate::winjob::CREATE_NO_WINDOW | flags);
     cmd
 }
 
-/// 子をジョブの外で起こし、終わりを待って終了コードを返す。
-/// 外側のジョブが抜けるのを許していなければ、印を付けずに起こし直す（psmux のサーバの起こし方と同じ）。
+/// 子をジョブの外で起動し、終わりを待って終了コードを返す。
+/// 外側のジョブが抜けるのを許していなければ、印を付けずに再起動する（psmux のサーバの起動方法と同じ）。
 pub fn run(program: &OsString, line: &OsString) -> i32 {
     let spawned = match command(program, line, CREATE_BREAKAWAY_FROM_JOB).spawn() {
         Err(e) if e.raw_os_error() == Some(ERROR_ACCESS_DENIED) => {
@@ -132,7 +132,7 @@ mod tests {
         cmd
     }
 
-    /// サーバの役。`go` を待ってから、起こし役の口（run）で孫を起こす。
+    /// サーバの役。`go` を待ってから、起動役の口（run）で孫を起動する。
     /// 孫は自分の番号を書いて居座るので、run は戻らない。別のスレッドで呼び、自分も居座る。
     #[test]
     #[ignore]
@@ -163,7 +163,7 @@ mod tests {
         std::thread::sleep(Duration::from_secs(60));
     }
 
-    // ジョブの中のサーバが起こし役越しに起こした外のアプリは、ジョブの外にいて、ジョブを止めても（Hangar を閉じても）残る。
+    // ジョブの中のサーバが起動役越しに起動した外のアプリは、ジョブの外にいて、ジョブを止めても（Hangar を閉じても）残る。
     #[test]
     fn an_app_started_through_the_launcher_outlives_the_job() {
         let dir = tempfile::tempdir().unwrap();

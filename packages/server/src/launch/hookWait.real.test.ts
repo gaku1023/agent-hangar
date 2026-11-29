@@ -22,7 +22,7 @@ import { ensureHookScript } from './hookScript.ts';
 
 /**
  * 本物の claude（偽の Anthropic API につないだもの）で、PermissionRequest の同期の hook が答えを運ぶことを確かめる。
- * hangar の本物の hook の設定と台本と受け口（/hook と /decision）を使い、札に答える手は HookDecisions.decide を直に呼ぶ。
+ * hangar の本物の hook の設定とスクリプトと受け口（/hook と /decision）を使い、質問に答える手は HookDecisions.decide を直に呼ぶ。
  * claude が PATH に無い環境（CI）と、tmux が無い環境では飛ばす。モデルは使わないので、料金はかからない。
  * 利用者の ~/.claude には触れず、使い捨ての HOME と CLAUDE_CONFIG_DIR で動かす。
  */
@@ -54,7 +54,7 @@ describe.skipIf(!CLAUDE || !TMUX)('本物の claude：PermissionRequest の hook
     server = null;
   });
 
-  /** claude を起こし、合言葉を送る。hangar 側は本物の受け口を、1 本の HTTP で立てる。 */
+  /** claude を起動し、合言葉を送る。hangar 側は本物の受け口を、1 本の HTTP で立てる。 */
   async function start(command: string, word: string): Promise<{ sid: string; capture: () => string; work: string }> {
     fake = await startFakeAnthropic(command);
     const psid = randomUUID();
@@ -87,31 +87,31 @@ describe.skipIf(!CLAUDE || !TMUX)('本物の claude：PermissionRequest の hook
     await waitFor(() => { ok = decisions.decide(sid, ask, choice) !== null; return ok; }, 30_000, 200);
   }
 
-  it('Bash の許可に allow を返すと、札を出さずに道具が走る', async () => {
+  it('Bash の許可に allow を返すと、確認を出さずにツールが走る', async () => {
     const t = await start('echo hello > out.txt', 'BASH');
     await decideWhenOpen(t.sid, { kind: 'permission', tool: 'Bash', input: 'echo hello > out.txt' }, { kind: 'permission', behavior: 'allow' });
     await waitFor(() => fs.existsSync(path.join(t.work, 'out.txt')), 20_000, 200);
     expect(fs.readFileSync(path.join(t.work, 'out.txt'), 'utf8')).toBe('hello\n');
   }, 90_000);
 
-  it('Bash の許可に No（interrupt つきの deny）を返すと、道具は走らず、画面の No と同じく中断になる', async () => {
+  it('Bash の許可に No（interrupt つきの deny）を返すと、ツールは走らず、画面の No と同じく中断になる', async () => {
     const t = await start('echo hello > out.txt', 'BASH');
     await decideWhenOpen(t.sid, { kind: 'permission', tool: 'Bash', input: 'echo hello > out.txt' }, { kind: 'permission', behavior: 'deny' });
     await waitFor(() => /Interrupted/.test(t.capture()), 20_000, 200);
     expect(fs.existsSync(path.join(t.work, 'out.txt'))).toBe(false);
   }, 90_000);
 
-  it('AskUserQuestion の答えを返すと、札を出さずに、その答えがモデルへの道具の結果になる', async () => {
+  it('AskUserQuestion の答えを返すと、確認を出さずに、その答えがモデルへのツールの結果になる', async () => {
     const t = await start('true', 'ASK');
     await decideWhenOpen(t.sid, { kind: 'question', tool: 'AskUserQuestion', input: 'Which color?' }, { kind: 'question', value: 'Blue' });
     await waitFor(() => fake!.results.some((r) => /Which color\?.{0,12}Blue/.test(r)), 20_000, 200);
   }, 90_000);
 
-  it('画面で先に答えられたら、待ちが閉じて台本が抜ける（後から決められる答えは無い）', async () => {
+  it('画面で先に答えられたら、待ちが閉じてスクリプトが抜ける（後から決められる答えは無い）', async () => {
     const t = await start('true', 'ASK');
     await waitFor(() => decisions.pending(t.sid) === 1, 30_000, 200);
     await waitFor(() => /Which color\?/.test(t.capture()), 20_000, 200);
-    // 札が出た直後のキーは、claude が受けない（実測）。少し置いてから打つ。
+    // 確認が出た直後のキーは、claude が受けない（実測）。少し置いてから打つ。
     await new Promise((r) => setTimeout(r, 2500));
     spawnSync(TMUX!, ['-S', sock, 'send-keys', '-t', 't', '2']);
     await waitFor(() => fake!.results.some((r) => /Which color\?.{0,12}Blue/.test(r)), 20_000, 200);

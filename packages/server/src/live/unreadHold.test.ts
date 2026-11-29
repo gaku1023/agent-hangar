@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => { for (const o of offs) o(); db.close(); });
 
 describe('UnreadHold', () => {
-  it('作業中に呼ばれた done は、ターンを抜ける（idle）まで預かり、抜けたら出す', () => {
+  it('作業中に呼ばれた done は、ターンを抜ける（idle）まで保留、抜けたら出す', () => {
     const h = hold();
     noteUnread(s1, '調べ終えました', 1, ['unread', 'os', 'phone'], { kind: 'done' });
     expect(ready).toEqual([]);
@@ -46,7 +46,7 @@ describe('UnreadHold', () => {
     expect(ready).toHaveLength(1);
   });
 
-  it('ターンを抜けたときにどちらかの PC で開いて見ている会話なら、預かった未読を積まず、OS にもスマホにも出さない', () => {
+  it('ターンを抜けたときにどちらかの PC で開いて見ている会話なら、保留した未読を積まず、OS にもスマホにも出さない', () => {
     const h = hold();
     noteUnread(s1, '見ている間に終わりました', 0, ['unread', 'os', 'phone'], { kind: 'done', unreadHeld: true });
     noteViewing('win', s1);
@@ -88,7 +88,7 @@ describe('UnreadHold', () => {
     expect(ready.map((r) => r.text)).toEqual(['a', 'b', 'c']);
   });
 
-  it('同じ会話の預かりは 1 つにまとめ、本文は最後のもの、出し先は合わせ、ask を残す', () => {
+  it('同じ会話の保留は 1 つにまとめ、本文は最後のもの、出し先は合わせ、ask を残す', () => {
     const h = hold();
     noteUnread(s1, '1 回目', 1, ['os'], { kind: 'ask' });
     noteUnread(s1, '2 回目', 2, ['unread', 'phone'], { kind: 'done' });
@@ -151,7 +151,7 @@ describe('UnreadHold の未読の数と裏だけの印', () => {
     expect(ready).toEqual([{ id: s1, text: '2 回目', count: 1, sent: ['os'], meta: { kind: 'done' } }]);
   });
 
-  it('出し先が未読の数だけでも、unreadHeld なら預かって、抜けたら積む（流すものは無い）', () => {
+  it('出し先が未読の数だけでも、unreadHeld なら保留して、抜けたら積む（流すものは無い）', () => {
     const h = hold();
     noteUnread(s1, '数だけ', 0, ['unread'], { kind: 'ask', unreadHeld: true });
     expect(h.pending()).toBe(true);
@@ -169,7 +169,7 @@ describe('UnreadHold の未読の数と裏だけの印', () => {
     expect(ready).toEqual([{ id: s1, text: '入力待ち', count: 1, sent: ['phone'], meta: { kind: 'done' } }]);
   });
 
-  it('預かりは表に残り、サーバを立て直した新しい預かりが読み戻して、ターンを抜けたら出す', () => {
+  it('保留は表に残り、サーバを立て直した新しい保留が読み戻して、ターンを抜けたら出す', () => {
     const h = hold();
     noteUnread(s1, '調べ終えました', 1, ['unread', 'os'], { kind: 'ask', unreadHeld: true });
     expect(ready).toEqual([]);
@@ -187,7 +187,7 @@ describe('UnreadHold の未読の数と裏だけの印', () => {
     void h;
   });
 
-  it('出した預かりは表から消え、読み戻しても二重に出ない', () => {
+  it('出した保留は表から消え、読み戻しても二重に出ない', () => {
     const h = hold();
     noteUnread(s1, 'a', 1, ['os'], { kind: 'done' });
     live = [entry('u1', 'idle'), entry('u2', 'busy')];
@@ -198,7 +198,7 @@ describe('UnreadHold の未読の数と裏だけの印', () => {
     expect(h2.pending()).toBe(false);
   });
 
-  it('消えた会話の預かりは、読み戻すときに捨てる', () => {
+  it('消えた会話の保留は、読み戻すときに捨てる', () => {
     const h = hold();
     noteUnread(s1, 'a', 1, ['os'], { kind: 'done' });
     for (const o of offs.splice(1)) o();

@@ -16,8 +16,8 @@ export function nestTops<T extends { id: string }>(visible: T[], store: Store): 
  * 根の行に、起動元の下の子の行を足して並べる（深さ優先）。
  * 子は pool（いまの条件の、状態の絞り込み前の全部）から引くので、状態が起動元と違う子も起動元の下に出る。その子は、自分の区分でも根として平らに出る。
  * 同じ一覧に同じ行を 2 度並べないよう、ほかの根になっている子は起動元の下には足さない。
- * 畳んだ起動元（state.sidebarFolded の spawn:id）の子は並べず、丸だけを toggle に持たせる。
- * tops と pool は id を持つ軽い札で、並べる行だけを rowOf で組む（全件の行を組むと重いため）。
+ * 折りたたんだ起動元（state.sidebarFolded の spawn:id）の子は並べず、丸だけを toggle に持たせる。
+ * tops と pool は id を持つ軽い項目で、並べる行だけを rowOf で組む（全件の行を組むと重いため）。
  */
 export function nestRows<T extends { id: string }>(tops: T[], pool: T[], store: Store, folded: ReadonlySet<string>, rowOf: (x: T) => SessionRowProps): SessionRowProps[] {
   // 木の組み方（どの子をどの起動元の下に置くか）は、サーバの一覧の形の検索と同じものを使う（shared の sessionList.ts）。

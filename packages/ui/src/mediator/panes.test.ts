@@ -110,7 +110,7 @@ describe('ペインの木：外す', () => {
     const s = one();
     const r = run(s, [act({ type: 'pane.remove', pane: s.panes.focus! })]);
     expect(ids(r.state)).toEqual(['s1']);
-    expect(r.effects).toEqual([{ kind: 'toast', level: 'info', message: '最後のペインは外せません' }]);
+    expect(r.effects).toEqual([{ kind: 'toast', level: 'info', message: '最後のペインは分割から除外できません' }]);
   });
   it('ほかのペインを全部外す', () => {
     const s = three();
@@ -282,7 +282,7 @@ describe('消されたセッション', () => {
 });
 
 // 並べたペインの端末は、操作中でなくても接続を保つ。
-// 切ると、データが届かず描画が止まり、寸法が tmux へ届かず右端が欠け、ホイールが tmux へ届かずスクロールできない。
+// 切ると、データが到着せず描画が止まり、寸法が tmux へ到着せず右端が欠け、ホイールが tmux へ到着せずスクロールできない。
 describe('ペインの木：端末の接続', () => {
   type Eff = { kind: string; sessionId?: string; tabId?: string | null };
   const offs = (effects: Eff[]) => effects.filter((e) => e.kind === 'terminal.disconnectSession').map((e) => e.sessionId);
@@ -372,10 +372,10 @@ describe('ペインの木：右欄と本文の取り直し', () => {
   });
 });
 
-describe('ペインの右パネルと統括の柱', () => {
+describe('ペインの右パネルと統括のパネル', () => {
   const two = () => open(one(), 's2', 'right');
   const tocOf = (s: State) => paneLeaves(s.panes.root).map((l) => l.toc);
-  it('柱が開いている間の pane.toc は、保存した toc を替えず、その場の開閉（tocPeek）だけを替える', () => {
+  it('パネルが開いている間の pane.toc は、保存した toc を替えず、その場の開閉（tocPeek）だけを替える', () => {
     const base = two();
     const pane = base.panes.focus!;
     const pillar = run(base, [act({ type: 'orchestrator.pillar', open: true })]).state;
@@ -384,10 +384,10 @@ describe('ペインの右パネルと統括の柱', () => {
     expect(peeked.state.panes.tocPeek).toEqual([pane]);
     expect(saves(peeked.effects)).toEqual([]);
     expect(run(peeked.state, [act({ type: 'pane.toc', pane })]).state.panes.tocPeek).toEqual([]);
-    // 柱を閉じると覗いていた分は戻る。
+    // パネルを閉じると覗いていた分は戻る。
     expect(run(peeked.state, [act({ type: 'orchestrator.pillar', open: false })]).state.panes.tocPeek).toEqual([]);
   });
-  it('柱が閉じていれば、今までどおり toc を替える', () => {
+  it('パネルが閉じていれば、今までどおり toc を替える', () => {
     const base = two();
     const next = run(base, [act({ type: 'pane.toc', pane: base.panes.focus! })]).state;
     expect(tocOf(next)).not.toEqual(tocOf(base));

@@ -7,7 +7,7 @@ import { SetRow } from './primitives/SetRow.tsx';
 import { Switch } from './primitives/Switch.tsx';
 import { usePresence } from './primitives/usePresence.ts';
 
-/** 入にしたら何を渡すかの一覧の箱。渡すファイル、渡す MCP（名前と札）、渡さないもの（名前と理由）、注記を並べる。 */
+/** 入にしたら何を渡すかの一覧の箱。渡すファイル、渡す MCP（名前とラベル）、渡さないもの（名前と理由）、注記を並べる。 */
 function ShareList(props: { list: ShareListProps }) {
   const t = useT();
   const l = props.list;
@@ -39,13 +39,13 @@ function ShareList(props: { list: ShareListProps }) {
 
 /**
  * スイッチ 1 つと、入のときだけ下に伸びる一覧の箱の 1 行。
- * 箱は入れたら growIn で伸ばし、切ったら collapseOut で畳んでから外す。最初の描画では動かさない（Codex・opencode の節の more と同じやり方）。
+ * 箱は入れたら growIn で伸ばし、切ったら collapseOut で折りたたんでから外す。最初の描画では動かさない（Codex・opencode の節の more と同じやり方）。
  */
 function ShareRow(props: { label: string; row: ShareRowProps; onToggle: (next: boolean) => void }) {
   const row = props.row;
   const open = row.on && row.list !== null;
   const box = usePresence<HTMLDivElement>(open, (el) => (motionOn(el) ? collapseOut(el) : null));
-  // 畳む間も中身を描けるよう、最後の一覧を覚えておく。
+  // 折りたたむ間も中身を描けるよう、最後の一覧を覚えておく。
   const last = useRef<ShareListProps | null>(row.list);
   if (row.list) last.current = row.list;
   const live = useRef(false);

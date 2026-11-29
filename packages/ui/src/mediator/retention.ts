@@ -2,7 +2,7 @@ import type { Input, State, Step } from './types.ts';
 
 /**
  * retention 領域：書き込む前の確認。
- * 保持期間の帯はヘッダーの下から無くなり、ベルの一覧の行になった（presenters/notices.ts）。
+ * 保持期間のバナーはヘッダーの下から無くなり、ベルの一覧の行になった（presenters/notices.ts）。
  * 確認は開いた時点で下見を取りに行き、書き込みは送信中の間もう一度押しても重ねない。
  * 閉じる（overlay.close）は overlay 領域がまとめて扱う。ただし書き込んでいる間だけは、ここで握りつぶす（overlay 領域より前に置く）。
  * 書けたときのトーストは、日数の言い方を知っているランタイムが出す（Mediator は表示の言い方を持たない）。

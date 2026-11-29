@@ -45,7 +45,7 @@ describe('presentSessionList のタブと平らな一覧（★）', () => {
     expect(p.tab).toBe('all');
     expect(p.rows.find((r) => r.id === 'orphan')!.projectName).toBeNull();
   });
-  it('タブはプロジェクトの状態と同じ順で、件数は手元の全件を行の持ち物で数える。4 状態を足すと全件になる', () => {
+  it('タブはプロジェクトの状態と同じ順で、件数はローカルの全件を行の持ち物で数える。4 状態を足すと全件になる', () => {
     const p = presentSessionList(withSearch({ text: '', filter: { projectId: 'beta' } }), scene(), NOW);
     expect(p.tabs.map((t) => [t.tab, t.label, t.count, t.hot])).toEqual([
       ['all', 'すべて', '10', false], ['proposed', '確認待ち', '2', true], ['active', 'Active', '6', false],
@@ -55,11 +55,11 @@ describe('presentSessionList のタブと平らな一覧（★）', () => {
     expect(n('active') + n('paused') + n('done') + n('archived')).toBe(11);
     expect(presentSessionList(initialState(), storeOf([dto('x', 1)]), NOW).tabs.find((t) => t.tab === 'proposed')!.hot).toBe(false);
   });
-  it('Active のタブは、並ぶ行に提案があれば状態の列を出し、無ければ畳む', () => {
+  it('Active のタブは、並ぶ行に提案があれば状態の列を出し、無ければ折りたたむ', () => {
     const col = (store: Store, filter: SearchFilter) => presentSessionList(withSearch({ text: '', filter }), store, NOW).statusColumn;
     expect(col(scene(), { status: 'active' })).toBe(true);
     expect(col(storeOf([dto('a', 1), dto('b', 2, { live: 'busy' })]), { status: 'active' })).toBe(false);
-    // ほかの条件で絞った結果で決める。提案のある行が条件から外れれば畳む。
+    // ほかの条件で絞った結果で決める。提案のある行が条件から外れれば折りたたむ。
     expect(col(scene(), { status: 'active', projectId: 'beta' })).toBe(true);
     expect(col(storeOf([dto('a', 1), dto('c', 2, { projectId: 'beta', state: st({ candidate: cand('done', NOW) }) })]), { status: 'active', projectId: 'alpha' })).toBe(false);
   });
@@ -126,7 +126,7 @@ describe('presentSessionList のタブと平らな一覧（★）', () => {
     expect(ids({ projectId: 'deleted' }, store)).toEqual(['gone']);
     expect(ids({ projectId: 'alpha' }, store)).toEqual(['ok']);
   });
-  it('期間の帯に無い値（since:14d）は、チップと条件の行には出て、帯のための値はそのまま 14 日で持つ', () => {
+  it('期間のバーに無い値（since:14d）は、チップと条件の行には出て、バーのための値はそのまま 14 日で持つ', () => {
     const p = presentSessionList(withSearch({ text: '', filter: { days: 14 } }), scene(), NOW);
     expect(p.tokens).toEqual([{ key: 'days', token: 'since:14d' }]);
     expect(p.conditions).toEqual(['14 日']);

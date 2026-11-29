@@ -40,7 +40,7 @@ describe('入力待ちのカード', () => {
     expect(c.querySelector('.notice-title')).toHaveTextContent('名前 s1');
     expect(within(c.querySelector<HTMLElement>('.notice-head')!).getByText('2 分')).toBeInTheDocument();
   });
-  it('許可待ちは見出しを「許可待ち」と盾にし、問いの場所に道具と命令を出す（試作の K1）', () => {
+  it('許可待ちは見出しを「許可待ち」と盾にし、問いの場所にツールと命令を出す（試作の K1）', () => {
     mount(props({ waiting: [card('s1', { question: null, reason: 'permission', ask: { tool: 'Bash', input: 'rm -rf ./build/cache' } })] }));
     const c = screen.getByRole('button', { name: '名前 s1 が許可待ちです：Bash rm -rf ./build/cache' });
     const head = within(c.querySelector<HTMLElement>('.notice-head')!);
@@ -79,7 +79,7 @@ describe('入力待ちのカード', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'nav.go', to: { name: 'home' } });
   });
   // 通知の誘いはベルの一覧の行になった（PR 29）。右下には積まない。
-  it('通知の誘いも戻る時刻の札も積まない', () => {
+  it('通知の誘いも戻る時刻のラベルも積まない', () => {
     mount(props({ waiting: [card('s1'), card('s2')] }));
     expect(screen.queryByRole('button', { name: '通知を受け取る' })).toBeNull();
     expect(document.querySelector('.notice[data-kind="return"]')).toBeNull();
@@ -125,7 +125,7 @@ describe('スマホの解除の「元に戻す」（試作 E2）', () => {
     const c = screen.getByRole('status', { name: 'スマホ' });
     // 5 秒の間はまだ送っていないので、もうすぐ起きることの形で書く。秒数は PHONE_UNDO_MS と二重に持たないので入れない。
     expect(c).toHaveTextContent('iPhone を解除します');
-    expect(c).toHaveTextContent('このあと iPhone からセッションを起動できなくなります。');
+    expect(c).toHaveTextContent('以降、iPhone からセッションを起動できなくなります。');
     expect(c).not.toHaveTextContent('解除しました');
     act(() => { vi.advanceTimersByTime(INFO_TOAST_MS * 3); });
     expect(onAction).not.toHaveBeenCalled();
@@ -304,7 +304,7 @@ describe('info と error のトースト', () => {
   });
 });
 
-describe('更新の札', () => {
+describe('更新の通知カード', () => {
   const upd = (over: Partial<UpdateCardProps> = {}): UpdateCardProps => ({
     kind: 'available', tone: 'info', head: '更新あり', title: 'Hangar 1.5.0 を利用できます', detail: '現在は 1.4.2 です。', progress: null,
     beforeLabel: '更新の前に', before: null, points: [],
@@ -322,7 +322,7 @@ describe('更新の札', () => {
     fireEvent.click(within(c).getByRole('button', { name: 'あとで' }));
     expect(onAction.mock.calls).toEqual([[{ type: 'update.download' }], [{ type: 'update.dismiss' }]]);
   });
-  // リリースページは外へのリンクとして置き、殻が既定のブラウザで開く（runtime/anchorLinks.ts、#617）。
+  // リリースページは外へのリンクとして置き、Rust 側が既定のブラウザで開く（runtime/anchorLinks.ts、#617）。
   it('外へのページの操作はリンクにし、押しても操作を送らない', () => {
     const href = 'https://github.com/gaku1023/agent-hangar/releases/tag/v1.5.0';
     const { onAction } = mount(props({ update: upd({ kind: 'failed', tone: 'err', actions: [{ label: 'リリースページを開く', href, primary: true }, { label: '閉じる', action: { type: 'update.dismiss' }, primary: false }] }) }));
@@ -355,7 +355,7 @@ describe('更新の札', () => {
     fireEvent.click(read);
     expect(onAction).toHaveBeenCalledWith({ type: 'nav.go', to: { name: 'settings', at: 'update' } });
   });
-  it('更新したあとの札は、要点と含む版を出し、閉じるとすべて読むを置く', () => {
+  it('更新したあとの通知カードは、要点と含む版を出し、閉じるとすべて読むを置く', () => {
     const { onAction } = mount(props({ whatsNew: { head: '更新しました', title: 'Hangar 1.4.2 になりました', beforeLabel: '更新の前に', before: null, points: ['直した。'], sub: '1.4.1 の分も含みます', actions: [{ label: '閉じる', action: { type: 'update.notesClose' }, primary: false }, { label: 'すべて読む', action: { type: 'update.notesRead' }, primary: true }] } }));
     const c = document.querySelector<HTMLElement>('.notice[data-kind="whats-new"]')!;
     expect(c).toHaveAttribute('data-tone', 'ok');
@@ -364,7 +364,7 @@ describe('更新の札', () => {
     fireEvent.click(within(c).getByRole('button', { name: 'すべて読む' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'update.notesRead' });
   });
-  it('入力待ちのカードより上（窓の角から遠い側）に積む', () => {
+  it('入力待ちのカードより上（ウィンドウの角から遠い側）に積む', () => {
     mount(props({ update: upd(), waiting: [card('s1')] }));
     const kinds = [...document.querySelectorAll<HTMLElement>('.toasts .notice')].map((n) => n.dataset.kind);
     expect(kinds).toEqual(['update', 'waiting']);
@@ -393,7 +393,7 @@ describe('知らせの出る動き（⑨ の b）', () => {
   const info: Toast = { id: 't1', level: 'info', message: '要約を作り直しました' };
   const step = async (i: number) => { await act(async () => { animations[i]!.resolve(); await Promise.resolve(); await Promise.resolve(); }); };
 
-  it('出る札は右へ 28px 抜けて薄れ、そのあと高さだけを畳み、終わったら外れる。最後の 1 枚でも同じ', async () => {
+  it('出る通知カードは右へ 28px 抜けて薄れ、そのあと高さだけを折りたたみ、終わったら外れる。最後の 1 枚でも同じ', async () => {
     const m = mount(props({ toasts: [info] }));
     // 入りは今のまま（CSS の slide）で、JS では動かさない。
     expect(animations).toHaveLength(0);
@@ -434,9 +434,9 @@ describe('知らせの出る動き（⑨ の b）', () => {
   });
 });
 
-describe('未検証の Codex の版の札（C4）', () => {
+describe('未検証の Codex の版の通知カード（C4）', () => {
   const cx = { version: '0.170.0', head: '未検証のバージョン', who: 'codex 0.170.0', title: 'codex 0.170.0 は未検証のバージョンです', body: '検証済み：0.164.x。app-server の変更により、状態や権限確認が正しく表示されない可能性があります。', settings: '設定を開く', proceed: 'このまま続行' };
-  it('opencode の札と同じ形で、codex の操作を送る', () => {
+  it('opencode の通知カードと同じ形で、codex の操作を送る', () => {
     const { onAction } = mount(props({ codexVersion: cx }));
     const c = document.querySelector<HTMLElement>('.notice[data-kind="codex-version"]')!;
     expect(c.querySelector('.notice-title')).toHaveTextContent('codex 0.170.0 は未検証のバージョンです');
@@ -446,7 +446,7 @@ describe('未検証の Codex の版の札（C4）', () => {
   });
 });
 
-describe('未検証の opencode の版の札（C7、試作の N1）', () => {
+describe('未検証の opencode の版の通知カード（C7、試作の N1）', () => {
   const oc = { version: '2.2.0', head: '未検証のバージョン', who: 'opencode 2.2.0', title: 'opencode 2.2.0 は未検証のバージョンです', body: '検証済み：2.1.x。API の変更により、状態や権限確認が正しく表示されない可能性があります。', settings: '設定を開く', proceed: 'このまま続行' };
   it('見出しに種類と版、その下に題と本文、ボタンと文字だけの操作を並べる', () => {
     mount(props({ opencodeVersion: oc }));
@@ -478,14 +478,14 @@ describe('未検証の opencode の版の札（C7、試作の N1）', () => {
     expect(within(c).getByRole('button', { name: '設定を開く' })).toBeDisabled();
     expect(within(c).getByRole('button', { name: 'このまま続行' })).not.toBeDisabled();
   });
-  it('更新の札の下、入力待ちのカードより上に積む', () => {
+  it('更新の通知カードの下、入力待ちのカードより上に積む', () => {
     mount(props({ opencodeVersion: oc, waiting: [card('s1')], update: { kind: 'available', tone: 'info', head: '更新あり', title: 'Hangar 1.5.0', detail: null, progress: null, beforeLabel: '更新の前に', before: null, points: [], actions: [] } }));
     const kinds = [...document.querySelectorAll<HTMLElement>('.toasts .notice')].map((n) => n.dataset.kind);
     expect(kinds).toEqual(['update', 'opencode-version', 'waiting']);
   });
 });
 
-describe('閉じた後に走り続ける起動前の準備の札', () => {
+describe('閉じた後に走り続ける起動前の準備の通知カード', () => {
   it('今の段の 1 行と経過時間を出し、「準備を中止」で鍵を添えて止める', () => {
     vi.useFakeTimers({ now: 100_000 });
     try {
@@ -501,7 +501,7 @@ describe('閉じた後に走り続ける起動前の準備の札', () => {
   });
 });
 
-describe('起動後にコンテキストが足りなかった札', () => {
+describe('起動後にコンテキストが足りなかった通知カード', () => {
   const short = (over: Partial<NonNullable<ToastsProps['contextShorts']>[number]> = {}) => ({ sessionId: 's1', fix: null, done: false, ...over });
   it('見出しと本文と、「再ロードして再開」「閉じる」を出す。「再ロードして再開」は鍵を作って頼む', () => {
     const { onAction } = mount(props({ contextShorts: [short()] }));
@@ -515,7 +515,7 @@ describe('起動後にコンテキストが足りなかった札', () => {
     fireEvent.click(within(c).getByRole('button', { name: '閉じる' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'launchPrep.short.dismiss', sessionId: 's1' });
   });
-  it('整え直しの最中は、進みを札の中に 1 行で出し、ボタンは外す', () => {
+  it('整え直しの最中は、進みを通知カードの中に 1 行で出し、ボタンは外す', () => {
     mount(props({ contextShorts: [short({ fix: { text: 'qwen を再ロード中…（64K）', startedAt: Date.now() - 4_000 } })] }));
     const c = document.querySelector<HTMLElement>('[data-kind="context-short"]')!;
     expect(within(c).getByText('qwen を再ロード中…（64K）')).toBeInTheDocument();
@@ -533,13 +533,13 @@ describe('起動後にコンテキストが足りなかった札', () => {
       expect(onAction).toHaveBeenCalledWith({ type: 'launchPrep.short.dismiss', sessionId: 's1' });
     } finally { vi.useRealTimers(); }
   });
-  it('同じ会話の札は 1 枚、別の会話は別の札', () => {
+  it('同じ会話の通知カードは 1 枚、別の会話は別の通知カード', () => {
     mount(props({ contextShorts: [short(), short({ sessionId: 's2' })] }));
     expect(document.querySelectorAll('[data-kind="context-short"]')).toHaveLength(2);
   });
 });
 
-describe('起動後にモデルが見つからなかった札', () => {
+describe('起動後にモデルが見つからなかった通知カード', () => {
   const card = (over: Partial<NonNullable<ToastsProps['modelMissings']>[number]> = {}) => ({ sessionId: 's1', model: 'lmstudio/qwen3.6-35b-a3b', name: 'LM Studio', projectId: 'p1', ...over });
   it('見出しと本文と、「別のモデルでやり直す」「閉じる」を出す', () => {
     const { onAction } = mount(props({ modelMissings: [card()] }));

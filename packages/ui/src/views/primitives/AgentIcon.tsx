@@ -2,7 +2,7 @@ import { agentIconArt, AGENT_LABEL, type AgentIconKind, type AgentIconTone } fro
 
 /**
  * エージェントの絵（shared の agentIcons.ts の組）。
- * tone は置く地の明るさで、light は明るい地、dark は暗い地（ターミナルの板につながるタブ）である。
+ * tone は置く地の明るさで、light は明るい地、dark は暗い地（ターミナルのパネルにつながるタブ）である。
  * decorative は、隣に名前の語があるとき（タブ）に絵を読み上げから外す。外さないときは、絵そのものがエージェントの名前を持つ。
  */
 export function AgentIcon(props: { kind: AgentIconKind; tone?: AgentIconTone; decorative?: boolean }) {

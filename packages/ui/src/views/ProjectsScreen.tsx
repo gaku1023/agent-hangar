@@ -14,11 +14,11 @@ const STATUSES: ProjectStatus[] = ['active', 'paused', 'done', 'archived'];
 
 /**
  * Projects 画面（P1、行の表）。
- * 1 行 1 プロジェクトで、ステータスの札、名前と場所、いま、セッションの数、最後の活動、「…」を並べる。
+ * 1 行 1 プロジェクトで、ステータス、名前と場所、いま、セッションの数、最後の活動、「…」を並べる。
  * 節は Active、Paused、Done の順で、行の無い節は出さない。Archived は末尾の 1 行から開く。
  * 絞り込みとアーカイブの出し入れは画面内だけの一時状態なので Root が useState で持ち、props で受け取る。
  * 名前は本物のリンクで、行のほかの所を押しても開く。↓ ↑ Home End で前後の行の名前へ焦点を移す。
- * 文は辞書の鍵で引く。ステータスの札は英語のまま、両方の言語で同じ表記にする。
+ * 文は辞書の鍵で引く。ステータスは英語のまま、両方の言語で同じ表記にする。
  */
 export function ProjectsScreen(props: ProjectsProps & { filter: string; onFilter: (s: string) => void; onShowArchived: (b: boolean) => void }) {
   const emit = useEmit();
@@ -160,8 +160,8 @@ function EmptyCard(props: { promoteSessionId: string | null }) {
 
 /**
  * 「いま」の列。入り切らない項目は途中で切らず、丸ごと落として最後に「ほか N」を置く。
- * 落とす数は描いた後の幅で決める。項目と「ほか N」を見えない写し（.pcounts-measure）に全部並べて幅を測り、列の幅と見比べる（fitCount）。
- * 列の幅が変わったとき（窓、サイドバーの開閉）は ResizeObserver で測り直す。
+ * 落とす数は描いた後の幅で決める。項目と「ほか N」を見えない複製（.pcounts-measure）に全部並べて幅を測り、列の幅と見比べる（fitCount）。
+ * 列の幅が変わったとき（ウィンドウ、サイドバーの開閉）は ResizeObserver で測り直す。
  * 全文は title に持つ。読み上げの名前は行の側が全部の数を言っているので、ここは見た目だけを決める。
  */
 function NowCell(props: { items: ProjectNowItem[] }) {

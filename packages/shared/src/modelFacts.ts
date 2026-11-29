@@ -1,5 +1,5 @@
 /**
- * opencode のモデルの小窓（新しいセッションの「モデル」の札）に添える、手書きの事実の表（docs/design.md「opencode のモデルの小窓」）。
+ * opencode のモデルのポップオーバー（新しいセッションの「モデル」のチップ）に添える、手書きの事実の表（docs/design.md「opencode のモデルのポップオーバー」）。
  * 料金、コンテキストの長さ、ツール呼び出しの対応は、opencode の `/api/model` と models.dev から取れる。
  * データの扱い（学習に使うか、記録するか）と、費用の型（定額など）は、どこの API も返さないので、各社の公開情報を読んでここに書く。
  * 書いた日を MODEL_FACTS_UPDATED に持ち、MODEL_FACTS_STALE_DAYS を過ぎたら画面は「要確認」を添える。
@@ -84,9 +84,9 @@ export function dataUseOf(provider: string, model: string): ModelDataUse | null 
 }
 
 /**
- * モデルの札に出すデータの扱い。PC のモデルの小窓とスマホの答えが同じ決め方を使う。
+ * モデルのチップに出すデータの扱い。PC のモデルのポップオーバーとスマホの答えが同じ決め方を使う。
  * m はプロバイダーと `<プロバイダー>/<モデル>` の ID、kind は費用の型（modelCostKind）、where はプロバイダーの宛先。
- * この PC のプロバイダーは on-device、ほかのローカル（内側の網や自前のサーバー）は null（札を出さない）、それ以外は表から引き、表に無ければ null（分からない）。
+ * この PC のプロバイダーは on-device、ほかのローカル（内側の網や自前のサーバー）は null（チップを出さない）、それ以外は表から引き、表に無ければ null（分からない）。
  */
 export function modelDataUse(m: { provider: string; id: string }, kind: ModelCostKind, where: 'device' | 'lan' | 'remote'): ModelDataUse | null {
   if (where === 'device') return 'on-device';
@@ -97,7 +97,7 @@ export function modelDataUse(m: { provider: string; id: string }, kind: ModelCos
 /**
  * 費用の型。定額のプロバイダー（手書きの表）、この PC か内側の網、料金のあるもの（従量）、0 円のもの（無料）の順に決める。
  * 料金の分からないものは、opencode.json で足した自前のサーバーとしてローカルにする（opencode も models.dev も知らないモデルである）。
- * where はプロバイダーの宛先（device、lan、remote）。PC のモデルの小窓とスマホの答えが同じ決め方を使う。
+ * where はプロバイダーの宛先（device、lan、remote）。PC のモデルのポップオーバーとスマホの答えが同じ決め方を使う。
  */
 export function modelCostKind(provider: string, cost: { input: number; output: number } | null, where: 'device' | 'lan' | 'remote'): ModelCostKind {
   const fact = providerFactOf(provider);

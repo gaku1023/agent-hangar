@@ -2,7 +2,7 @@ import { DEFAULT_LANGUAGE, languageOf, type Language } from '@agent-hangar/share
 
 /**
  * いまの言語を返す関数。
- * 経路、MCP の道具、起動の管理は、これを依存として受け取り、文を出すたびに呼ぶ。
+ * 経路、MCP のツール、起動の管理は、これを依存として受け取り、文を出すたびに呼ぶ。
  * 起動のあとで設定を変えても、次の文から新しい言語になる。
  */
 export type GetLanguage = () => Language;

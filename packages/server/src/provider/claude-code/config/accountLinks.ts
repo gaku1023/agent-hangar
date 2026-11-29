@@ -5,7 +5,7 @@ import { msg, render, type Message } from '../../../i18n/message.ts';
 import { linkEntries, type LinkOptions, type LinkResult } from '../../../platform/links.ts';
 
 /**
- * 2 つ目以降の置き場で、最初の置き場へのリンクにする項目。
+ * 2 つ目以降のディレクトリで、最初のディレクトリへのリンクにする項目。
  * 認証（.claude.json と Keychain）と、組織から配られる設定、キャッシュ、常駐のサービスの状態は入れない。
  * 実物で確かめた組である（docs/superpowers/specs/2026-10-06-account-switch-design.md）。
  */
@@ -15,7 +15,7 @@ export const LINKED_ENTRIES: readonly string[] = [
 ];
 
 /**
- * 置き場を作り、最初の置き場にある項目へリンクを張る。
+ * ディレクトリを作り、最初のディレクトリにある項目へリンクを張る。
  * リンクの場所に別のもの（実ファイル、実ディレクトリ、別の先を指すリンク）があれば、触らずに conflicts へ挙げる。
  * 黙って張り直すと、そこへ書かれた設定や履歴を失うためである。
  * 張れなかった項目（Windows の EPERM など）は、残りを止めずに unlinked へ挙げる（platform/links.ts）。

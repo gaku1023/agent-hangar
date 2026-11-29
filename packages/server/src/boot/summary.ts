@@ -33,9 +33,9 @@ export type SummaryParts = {
 };
 
 /**
- * claude -p の要約を走らせるアカウント。そのセッションを最後に動かした run のアカウントで、その置き場の枠と使用率で数える。
- * 本文は置き場の間で共有なので、どの置き場で読んでも同じである。
- * run の記録が無いもの（hangar の外で起こしたもの）と、消したアカウントのものは、最初のアカウントで走らせる（RunAccounts.accountFor）。
+ * claude -p の要約を走らせるアカウント。そのセッションを最後に動かした run のアカウントで、その保存先の枠と使用率で数える。
+ * 本文は保存先の間で共有なので、どの保存先で読んでも同じである。
+ * run の記録が無いもの（hangar の外で起動したもの）と、消したアカウントのものは、最初のアカウントで走らせる（RunAccounts.accountFor）。
  */
 export function summaryAccountOf(accounts: Pick<RunAccounts, 'lastUsed'>): (sessionId: string) => SummaryAccount {
   return (sessionId) => {
@@ -63,7 +63,7 @@ export function bootSummary(
   // RunManager.on は listener を足せるので、上の登録はそのまま残して 2 つ目として足す。
   runs.runs.on({ runEnded: flushOnRunEnded({ db, get uploader() { return sync.uploader; } }) });
   // 止まったセッションを自動で Done にする（sessions/autoDone.ts）。
-  // 外で起こした長いものの事後要約は、このサーバが起きてから止まったものだけに回す。
+  // 外で起動した長いものの事後要約は、このサーバが起きてから止まったものだけに回す。
   const bootedAt = Date.now();
   const liveProviderIds = () => new Set(delivery.live.current().map((l) => l.sessionId));
   const autoDone = new AutoDoneWatch({

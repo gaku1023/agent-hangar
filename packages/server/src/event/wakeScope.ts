@@ -3,10 +3,10 @@ import { onRowChange } from '../db/notify.ts';
 import { deleteBinding, listBindings } from './store.ts';
 
 /**
- * 起こす結び付けは、作った Paused のあいだだけ生きる（#563）。
- * 会話が Paused を離れたら（手で再開、Done、新しい発言、他の PC からの同期、削除、ゴミ箱へ移す）、その会話の起こす結び付けを消す。
+ * 再開する結び付けは、作った Paused のあいだだけ生きる（#563）。
+ * 会話が Paused を離れたら（手で再開、Done、新しい発言、他の PC からの同期、削除、ゴミ箱へ移す）、その会話の再開する結び付けを消す。
  * Paused のまま書き直したとき（理由や戻る日を変えたとき）は、何もしない。
- * 起こした会話の結び付けも、起こした側が Active にした時点でここで消える。
+ * 再開した会話の結び付けも、再開した側が Active にした時点でここで消える。
  */
 
 /**
@@ -19,7 +19,7 @@ export function isPaused(db: Db, sessionId: string): boolean {
   return r.trashed_at === null || (r.restored_at ?? 0) > r.trashed_at;
 }
 
-/** Paused でない会話の起こす結び付けを消す。sessionId を省くと全部の会話を見る（起動のときの片付け）。消した数を返す。 */
+/** Paused でない会話の再開する結び付けを消す。sessionId を省くと全部の会話を見る（起動のときの片付け）。消した数を返す。 */
 export function dropStaleWakes(db: Db, sessionId?: string, now: number = Date.now()): number {
   let dropped = 0;
   const paused = new Map<string, boolean>();
@@ -34,10 +34,10 @@ export function dropStaleWakes(db: Db, sessionId?: string, now: number = Date.no
 }
 
 /**
- * 会話の状態の行の変化を見張る。
- * この PC で書いたもの（write）も、同期で降りてきたもの（apply）も拾う。
+ * 会話の状態の行の変化を監視する。
+ * この PC で書いたもの（write）も、同期で降りてきたもの（apply）も検出する。
  * 結び付けを消したら onDropped を呼ぶ（webhook と受け箱の後片付けを頼む）。
- * 戻り値を呼ぶと見張りをやめる。
+ * 戻り値を呼ぶと監視をやめる。
  */
 export function watchWakeScope(db: Db, onDropped: () => void, onError?: (e: unknown) => void): () => void {
   return onRowChange((c) => {

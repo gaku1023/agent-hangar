@@ -1,6 +1,6 @@
 /**
- * rollout（codex の会話の記録、jsonl）の形の控え。行の種類ごとに、キーの道とその型だけを畳む。値は見ない。
- * hangar の読み手（provider/codex/transcript/）が頼る形が変わったかを、ログイン無しで採った記録で見張る（docs/design.md「Codex の互換の見張り」）。
+ * rollout（codex の会話の記録、jsonl）の形の控え。行の種類ごとに、キーの道とその型だけを集約する。値は見ない。
+ * hangar の読み手（provider/codex/transcript/）が頼る形が変わったかを、ログイン無しで採った記録で監視する（docs/design.md「Codex の互換の監視」）。
  */
 
 /** hangar が読み捨てる行。形が変わっても読み手に響かないので、見ない（transcript/normalize.ts の DROPPED_LINE_TYPES と同じ）。 */
@@ -30,7 +30,7 @@ function flatten(v: unknown, path: string, into: Map<string, Set<string>>): void
   into.set(path, set);
 }
 
-/** 行の並びを、種類ごとの形（道 → 型の和）に畳む。 */
+/** 行の並びを、種類ごとの形（道 → 型の和）に集約する。 */
 export function shapeOfRollout(lines: readonly unknown[]): Record<string, Record<string, string>> {
   const byKey = new Map<string, Map<string, Set<string>>>();
   for (const rec of lines) {

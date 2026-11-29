@@ -12,7 +12,7 @@ import { anyKindOn, type ConfigTarget, type TargetContext, type TargetStore } fr
  * 入れ物の読み方（read）と書き方（McpFlavor）だけを対象ごとに持つ。
  *
  * - 名前ごとに 1 項目。値は、そのエージェントの設定ファイルの中の形のまま運ぶ。
- * - Hangar 自身の登録、形の読めない値は運ばない。形の読めないものは、同名の項目が届いても上書きしないよう塞ぐ。
+ * - Hangar 自身の登録、形の読めない値は運ばない。形の読めないものは、同名の項目が到着しても上書きしないよう塞ぐ。
  * - 秘密らしい値があれば withheld にして「送らなかった項目」に出す。「それでも送る」を選んだ項目（同じ指紋のとき）は送る。
  * - 入切は設定の `configTargets` で、既定は切。承認は設定が each のあいだ、消去も含めて全部（起動するコマンドを足すため）。
  */
@@ -21,7 +21,7 @@ export type McpRead = { servers: Record<string, unknown>; mtime: number } | 'abs
 
 export type McpTargetSpec = {
   flavor: McpFlavor;
-  /** 書き戻しの入れ物と控えの置き場（stores.ts）。 */
+  /** 書き戻しの入れ物と控えの保存先（stores.ts）。 */
   store: TargetStore;
   /** 入れ物から、MCP の表（名前→値）を読む。 */
   read(ctx: TargetContext): McpRead;
@@ -63,7 +63,7 @@ export function collectMcp(spec: McpTargetSpec, ctx: TargetContext): Collected {
     const value = r.servers[name];
     const id = mcpIdOf(f.idPrefix, name);
     if (isHangarEntry(f.kind, name, isObject(value) ? value : {})) continue; // Hangar 自身は運ばない（塞ぎもしない）
-    // 運べない名前（形の悪い名前、読めない値）は、同名の項目が届いても手元を上書きしないよう塞ぐ。
+    // 運べない名前（形の悪い名前、読めない値）は、同名の項目が到着してもローカル側を上書きしないよう塞ぐ。
     if (parseMcpName(f.idPrefix, id) === null || !mcpValueFits(f.kind, value)) { out.blocked.ids.add(id); continue; }
     const content = Buffer.from(canonicalJson(value));
     if (content.length > MAX_ITEM_BYTES || out.items.length >= maxItems) { out.blocked.ids.add(id); continue; }
@@ -76,7 +76,7 @@ export function collectMcp(spec: McpTargetSpec, ctx: TargetContext): Collected {
       out.unsent.push({ id: uid, kind: 'secret', itemId: id, label: name, reason: `secret:${found}`, contentSha256: hash, allowed } satisfies UnsentCandidate);
       if (!allowed) withheld = 'secret';
     }
-    // 起動するコマンドを足す項目なので、承認の窓で実行の印を付けて見せる。
+    // 起動するコマンドを足す項目なので、承認ダイアログで実行の印を付けて見せる。
     out.items.push({ id, kind: f.itemKind, label: name, sha256: hash, size: content.length, marks: commandOf(f.kind, value) !== null ? ['shell'] : [], content, mtime: r.mtime, target: f.targetOf(name), withheld });
   }
   return out;

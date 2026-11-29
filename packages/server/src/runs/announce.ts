@@ -13,7 +13,7 @@ export function runAnnouncer(o: { db: Db; hub: { broadcast(ev: NoticeEvent): voi
   return {
     runStarted: (r) => {
       o.hub.broadcast({ type: 'run.started', run: r.run, tabs: r.tabs });
-      // run が付いたセッションは、行は変わらなくても中身が変わる。run.started の後に届くよう、ここで名指しする。
+      // run が付いたセッションは、行は変わらなくても中身が変わる。run.started の後に到着するよう、ここで名指しする。
       touchRow(o.db, 'sessions', r.sessionId);
     },
     runUpdated: (run) => o.hub.broadcast({ type: 'run.upsert', run }),

@@ -2,7 +2,7 @@
  * 受け箱の封：Worker が受けた webhook の荷物を、受け箱の X25519 公開鍵に封じる形（#563）。
  *
  * PC は受け箱ごとに鍵の対を作り、公開鍵だけを Worker に渡す。
- * Worker は届いた本文と見出しをこの公開鍵で封じてから置き、中身を読まない。
+ * Worker は受信した本文と見出しをこの公開鍵で封じてから置き、中身を読まない。
  * 開けるのは秘密鍵を持つ PC だけである。
  *
  * 封は `<版>.<base64url>` の文字列で、版は INBOX_SEAL_VERSION（今は 1）。
@@ -30,8 +30,8 @@ export const INBOX_SEAL_VERSION = '1';
 export const INBOX_HEADER_NAMES = ['x-github-event', 'x-github-delivery', 'x-hub-signature-256', 'content-type'] as const;
 
 /**
- * 受け箱に届いた荷物。
- * receivedAt は Worker が受けた時刻（ミリ秒）、body は届いた本文そのもの。
+ * 受け箱に受信した荷物。
+ * receivedAt は Worker が受けた時刻（ミリ秒）、body は受信した本文そのもの。
  */
 export type InboxParcel = { receivedAt: number; headers: Record<string, string>; body: string };
 

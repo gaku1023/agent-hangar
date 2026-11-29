@@ -81,7 +81,7 @@ describe('resumeCwd（再開とフォークの作業ディレクトリ）', () =
       fs.rmSync(other, { recursive: true, force: true });
     }
   });
-  it('移していない会話は、cwd を含む別のプロジェクトにこの PC の場所が無ければ、所属するプロジェクトの場所で起こす', () => {
+  it('移していない会話は、cwd を含む別のプロジェクトにこの PC の場所が無ければ、所属するプロジェクトの場所で起動する', () => {
     // 所属（p1）の場所は cwd を含まない。cwd を含む H には、この PC の場所が無い。
     upsertShared(db, 'projects', { id: 'h', name: 'work', status: 'active', is_scratch: 0 }, 'win');
     upsertShared(db, 'project_roots', { id: 'rh-win', project_id: 'h', device_id: 'win', path: 'E:\\work', resolved: 1 }, 'win');
@@ -184,7 +184,7 @@ describe('前の PC の作業ディレクトリ（A → B → A）', () => {
     expect(handoverFacts(db, { sessionId: id, selfDeviceId: 'me', cwd: here })?.prevPath).toBe('D:\\src\\notes-app');
     expect(resumeHerePlan(db, 'me', id)?.from.path).toBe('D:\\src\\notes-app');
   });
-  it('前の PC の写しの末尾の cwd が、その PC のプロジェクトの場所の下にあれば、それを使う（worktree も）', () => {
+  it('前の PC のコピーの末尾の cwd が、その PC のプロジェクトの場所の下にあれば、それを使う（worktree も）', () => {
     const id = session({ cwd: here, home: 'me' });
     run(id, 'me', 1);
     run(id, 'win', 2);
@@ -203,7 +203,7 @@ describe('前の PC の作業ディレクトリ（A → B → A）', () => {
     run(id, 'win', 1);
     expect(handoverFacts(db, { sessionId: id, selfDeviceId: 'me', cwd: here })?.prevPath).toBe('D:\\src\\notes-app\\sub');
   });
-  it('クイックセッションは、前の PC の置き場そのものではなく、その下の会話のフォルダ（日付の段）を返す（写しの末尾の cwd が無い opencode の会話も）', () => {
+  it('クイックセッションは、前の PC のディレクトリそのものではなく、その下の会話のフォルダ（日付の段）を返す（コピーの末尾の cwd が無い opencode の会話も）', () => {
     upsertShared(db, 'projects', { id: 'pq', name: 'quick', status: 'active', is_scratch: 1 }, 'me');
     const quickHere = path.join(here, '.agent-hangar', 'quick-sessions');
     upsertShared(db, 'project_roots', { id: 'q-me', project_id: 'pq', device_id: 'me', path: quickHere, resolved: 1 }, 'me');
@@ -217,7 +217,7 @@ describe('前の PC の作業ディレクトリ（A → B → A）', () => {
     expect(resumeHerePlan(db, 'me', id)?.from.path).toBe('C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261025-120000');
     run(id, 'mac2', 3);
     expect(resumeHerePlan(db, 'me', id)?.from.path).toBe('/Users/someone/.agent-hangar/quick-sessions/20261025-120000');
-    // ほかのプロジェクトへ移した会話も、cwd がクイックセッションの置き場の下なら同じに読む。
+    // ほかのプロジェクトへ移した会話も、cwd がクイックセッションのディレクトリの下なら同じに読む。
     const moved = session({ id: 's-moved', cwd, home: 'me', project: 'p1' });
     run(moved, 'win', 4);
     expect(resumeHerePlan(db, 'me', moved)?.from.path).toBe('C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261025-120000');
@@ -261,7 +261,7 @@ describe('resumeHerePlan（この PC で再開の確認に出すもの）', () =
     recordPeers(db, { selfDeviceId: 'me', peers: [{ id: 'win', lastSeenAt: hb }], workerNow: now, localNow: now });
     expect(resumeHerePlan(db, 'me', id, { now })?.lock).toEqual({ deviceName: 'work-pc', stale: false, heartbeatAt: hb });
     const later = hb + 200_000;
-    // この PC の覚えが古いままなら、相手の生死は分からないので stale にしない。
+    // この PC の覚えが古いままなら、他の PC の生死は分からないので stale にしない。
     expect(resumeHerePlan(db, 'me', id, { now: later })?.lock).toMatchObject({ stale: false });
     // 受け取り直した覚えで応答が途絶えていれば stale。
     recordPeers(db, { selfDeviceId: 'me', peers: [{ id: 'win', lastSeenAt: hb }], workerNow: later, localNow: later });
@@ -272,7 +272,7 @@ describe('resumeHerePlan（この PC で再開の確認に出すもの）', () =
     run(id, 'win', 3);
     expect(resumeHerePlan(db, 'me', id, { now: 1_000_000 })?.lock).toBeNull();
   });
-  it('手元のトランスクリプトを置き換えるときは、その種類と大きさを添える', () => {
+  it('ローカルのトランスクリプトを置き換えるときは、その種類と大きさを添える', () => {
     const id = session({ cwd: 'D:\\src\\notes-app', lastAt: 99 });
     run(id, 'win', 3);
     const replace = { kind: 'diverged' as const, localSize: 5, remoteSize: 9 };
@@ -302,7 +302,7 @@ describe('ほかの PC のクイックセッションの再開', () => {
     expect(resumeTarget(db, 'me', { cwd: '/Users/o/.agent-hangar/scratch/20260901-090000', project_id: 'q' })).toEqual({ path: path.join(quick, '20260901-090000'), createsFolder: true });
     // 下位のフォルダで動いていた会話も、元のクイックセッションのフォルダの名前を使う。
     expect(resumeTarget(db, 'me', { cwd: 'C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261016-101010\\sub', project_id: 'q' })?.path).toBe(path.join(quick, '20261016-101010'));
-    // 前の置き場（scratch）の下でも、その PC の場所が quick-sessions に替わった後でも読める。
+    // 前のディレクトリ（scratch）の下でも、その PC の場所が quick-sessions に替わった後でも読める。
     expect(resumeTarget(db, 'me', { cwd: 'C:\\Users\\x\\.agent-hangar\\scratch\\20250101-000000', project_id: 'q' })?.path).toBe(path.join(quick, '20250101-000000'));
     // 見積もりだけで、フォルダは作らない。
     expect(fs.readdirSync(quick)).toEqual([]);
@@ -315,7 +315,7 @@ describe('ほかの PC のクイックセッションの再開', () => {
     expect(resumeTarget(db, 'me', { cwd: 'C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261016-101010', project_id: 'q' })).toEqual({ path: path.join(quick, '20261016-101010'), createsFolder: false });
   });
 
-  it('cwd がこの PC にあれば、前の置き場（scratch）の下でもそのまま使う', () => {
+  it('cwd がこの PC にあれば、前のディレクトリ（scratch）の下でもそのまま使う', () => {
     const legacy = path.join(here, 'scratch', '20260901-090000');
     fs.mkdirSync(legacy, { recursive: true });
     expect(resumeTarget(db, 'me', { cwd: legacy, project_id: 'q' })).toEqual({ path: legacy, createsFolder: false });
@@ -332,7 +332,7 @@ describe('ほかの PC のクイックセッションの再開', () => {
     upsertShared(db, 'session_states', { session_id: id, project_id: 'q' }, 'me', 'session_id');
     expect(resumeTarget(db, 'me', { id, cwd: 'D:\\src\\notes-app\\src', project_id: 'q' })).toEqual({ path: path.join(here, 'src'), createsFolder: false });
     expect(resumeHerePlan(db, 'me', id)?.to.path).toBe(path.join(here, 'src'));
-    // cwd を含む場所を持つプロジェクトが無ければ、移した先（クイックセッションの置き場）には倒さない。
+    // cwd を含む場所を持つプロジェクトが無ければ、移した先（クイックセッションのディレクトリ）には倒さない。
     expect(resumeTarget(db, 'me', { id, cwd: 'E:\\elsewhere', project_id: 'q' })).toBeNull();
   });
 
@@ -349,7 +349,7 @@ describe('ほかの PC のクイックセッションの再開', () => {
     expect(fs.existsSync(path.join(quick, '20261016-101010'))).toBe(false);
   });
 
-  it('置き場の外の cwd と、置き場そのものの cwd は、フォルダを作らず場所が無い（null）にする', () => {
+  it('ディレクトリの外の cwd と、ディレクトリそのものの cwd は、フォルダを作らず場所が無い（null）にする', () => {
     for (const cwd of [
       'E:\\odd\\place\\20261016-111111',
       'C:\\Users\\x\\.agent-hangar\\quick-sessions',
@@ -366,10 +366,10 @@ describe('ほかの PC のクイックセッションの再開', () => {
     expect(fs.readdirSync(quick)).toEqual([]);
   });
 
-  it('読み替えは、所属ではなく cwd がどれかの PC の置き場の下にあるかで決める', () => {
-    // クイックセッションから普通のプロジェクトへ移した会話も、置き場の下の cwd ならこの PC の quick-sessions で再開する。
+  it('読み替えは、所属ではなく cwd がどれかの PC のディレクトリの下にあるかで決める', () => {
+    // クイックセッションから普通のプロジェクトへ移した会話も、ディレクトリの下の cwd ならこの PC の quick-sessions で再開する。
     expect(resumeTarget(db, 'me', { cwd: 'C:\\Users\\x\\.agent-hangar\\quick-sessions\\20261016-101010', project_id: 'p1' })).toEqual({ path: path.join(quick, '20261016-101010'), createsFolder: true });
-    // クイックセッションへ移した普通の会話は、置き場の下ではないので、quick-sessions の下にも置き場そのものにも読み替えない。
+    // クイックセッションへ移した普通の会話は、ディレクトリの下ではないので、quick-sessions の下にもディレクトリそのものにも読み替えない。
     // cwd を含む場所を持つプロジェクト（p1）の、この PC の場所で読み替える（下位のフォルダが無ければ場所そのもの）。
     expect(resumeTarget(db, 'me', { cwd: 'D:\\src\\notes-app\\sub', project_id: 'q' })).toEqual({ path: here, createsFolder: false });
     // 普通のプロジェクトの会話は、今までどおりそのプロジェクトの場所で読み替える。

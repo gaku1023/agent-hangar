@@ -14,16 +14,16 @@ import { revealWithin } from './primitives/revealWithin.ts';
 const DEFAULT_ROW = ':default';
 /** 開いたときに浮き上がらせる行の数。多いと最後の行が遅れて見える。 */
 const RISE_ROWS = 10;
-/** 小窓の幅（試作の W1）。窓が狭ければ place() が縁に収める。 */
+/** ポップオーバーの幅（試作の W1）。ウィンドウが狭ければ place() が端に収める。 */
 const WIDTH = 520;
-/** 一覧の高さの上限と、札の下に開くために要る最低の高さ。下にこれだけ入らなければ、place() が札の上に開く。 */
+/** 一覧の高さの上限と、チップの下に開くために要る最低の高さ。下にこれだけ入らなければ、place() がチップの上に開く。 */
 const BODY_MAX = 360;
 const BODY_MIN = 200;
-/** 札と小窓の間と、窓の下端に残す余白の和。 */
+/** チップとポップオーバーの間と、ウィンドウの下端に残す余白の和。 */
 const BELOW_MARGIN = 16;
 
 export type OpencodeModelPickerProps = {
-  /** 札の名前（「モデル」）。小窓と一覧の名前にも使う。 */
+  /** チップの名前（「モデル」）。ポップオーバーと一覧の名前にも使う。 */
   label: string;
   /** 選んでいるモデル。空はデフォルト。 */
   value: string;
@@ -32,7 +32,7 @@ export type OpencodeModelPickerProps = {
   defaultModel: string | null;
   pricesAt: number | null;
   fetchedAt: number;
-  /** 前回のモデルが一覧から消えてデフォルトに戻したこと。札に data-reset で持つ。 */
+  /** 前回のモデルが一覧から消えてデフォルトに戻したこと。チップに data-reset で持つ。 */
   reset: boolean;
   /** 再読み込みの途中。 */
   reloading: boolean;
@@ -40,20 +40,20 @@ export type OpencodeModelPickerProps = {
   device?: string | null;
   onChange: (value: string) => void;
   onReload: () => void;
-  /** 「プロバイダーを管理…」。小窓は閉じてから呼ぶ。 */
+  /** 「プロバイダーを管理…」。ポップオーバーは閉じてから呼ぶ。 */
   onManage: () => void;
   /** 開いた状態で出す。 */
   defaultOpen?: boolean;
-  /** 札に足す data- 属性（エージェントの切り替えの動きが使う data-agent-only）。 */
+  /** チップに足す data- 属性（エージェントの切り替えの動きが使う data-agent-only）。 */
   faceProps?: Record<`data-${string}`, string>;
 };
 
 /**
- * opencode のモデルの小窓（試作 model-picker.html の W1・L2・D1。docs/design.md「opencode のモデルの小窓」）。
- * 「モデル」の札の下に、幅 520px の小窓を開く。選ぶだけの面で、プロバイダーの接続は設定で行う。
- * 並びはプロバイダーごとのまとまりで、見出しに費用の型と接続の状態を出し、見出しを押すと畳める（growIn と collapseOut）。畳んだまとまりは、小窓を閉じても覚えている。
- * 絞り込む間は、畳んだまとまりも開いて合う行を見せる。
- * 行は札だけの簡潔な形で、ツール呼び出しに対応しない行は薄くして選べない。矢印キーは選べる行だけを辿る。
+ * opencode のモデルのポップオーバー（試作 model-picker.html の W1・L2・D1。docs/design.md「opencode のモデルのポップオーバー」）。
+ * 「モデル」のチップの下に、幅 520px のポップオーバーを開く。選ぶだけの面で、プロバイダーの接続は設定で行う。
+ * 並びはプロバイダーごとのまとまりで、見出しに費用の型と接続の状態を出し、見出しを押すと折りたためる（growIn と collapseOut）。折りたたんだまとまりは、ポップオーバーを閉じても覚えている。
+ * 絞り込む間は、折りたたんだまとまりも開いて合う行を見せる。
+ * 行はチップだけの簡潔な形で、ツール呼び出しに対応しない行は薄くして選べない。矢印キーは選べる行だけを辿る。
  * 開くときは面が listbox-in で現れ、上の行から --stagger ずつ浮き上がる（staggerIn）。再読み込みで増えた行は growIn で伸びて入る。
  */
 export function OpencodeModelPicker(props: OpencodeModelPickerProps) {
@@ -63,7 +63,7 @@ export function OpencodeModelPicker(props: OpencodeModelPickerProps) {
   const anchor = useRef<HTMLButtonElement | null>(null);
   const chosen = props.models.find((m) => m.id === props.value);
   const shown = chosen?.label ?? (props.value || t('launch.value.default'));
-  // 起動先の PC を替えて札の値が変わったら、値を薄れから現す（#698）。初めの描画では動かさない。
+  // 起動先の PC を替えてチップの値が変わったら、値を薄れから現す（#698）。初めの描画では動かさない。
   const valueEl = useRef<HTMLSpanElement | null>(null);
   const lastShown = useRef(shown);
   useLayoutEffect(() => {
@@ -105,7 +105,7 @@ function PickerBody(props: OpencodeModelPickerProps & { anchor: RefObject<HTMLBu
     models: props.models, providers: props.providers, defaultModel: props.defaultModel, pricesAt: props.pricesAt, fetchedAt: props.fetchedAt,
     selected: props.value, query, now: Date.now(), device: props.device ?? null,
   });
-  // 絞り込む間は、畳んだまとまりも開いて合う行を見せる（畳んだことは覚えたままで、消すと戻る）。
+  // 絞り込む間は、折りたたんだまとまりも開いて合う行を見せる（折りたたんだことは覚えたままで、消すと戻る）。
   const filtering = query.trim() !== '';
   const isOpen = (key: string) => filtering || !props.closed.has(key);
   // 矢印キーで辿る行。デフォルトの行と、開いているまとまりの選べる行だけ。
@@ -123,7 +123,7 @@ function PickerBody(props: OpencodeModelPickerProps & { anchor: RefObject<HTMLBu
     props.onChange(v === DEFAULT_ROW ? '' : v);
   };
 
-  // 札の下に開く（試作の W1）。下の空きに収まるよう一覧の高さを縮め、BODY_MIN も入らないときだけ縮めずに place() へ任せる（札の上に開く）。
+  // チップの下に開く（試作の W1）。下の空きに収まるよう一覧の高さを縮め、BODY_MIN も入らないときだけ縮めずに place() へ任せる（チップの上に開く）。
   // Popover が位置を決める（親の layout effect）より先に走るので、縮めた高さで位置が決まる。
   useLayoutEffect(() => {
     const face = props.anchor.current;

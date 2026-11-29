@@ -203,7 +203,7 @@ describe('通知の購読', () => {
     expect(await readPushStatus(pairing, { tzOffset: 0 })).toEqual({ kind: 'off' });
   });
 
-  it('止めるときに Worker へ送れなくても、手元はオフにする', async () => {
+  it('止めるときに Worker へ送れなくても、ローカルはオフにする', async () => {
     await turnOnPush(pairing, { tzOffset: 0 });
     fetchMock.mockImplementation(async () => {
       throw new TypeError('offline');

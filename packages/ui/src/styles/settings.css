@@ -9,19 +9,19 @@
 .settings-toc-item .icon { flex: none; width: 18px; height: 18px; }
 .settings-toc-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .settings-toc-t { font-weight: 600; white-space: nowrap; }
-/* 上級者向けのベータの小札（クラウド同期）。状態の段は潰さず、名前の横に添える。色は注意の琥珀で、警告ほど強くしない。 */
+/* 上級者向けのベータの小ラベル（クラウド同期）。状態の段は潰さず、名前の横に添える。色は注意の琥珀で、警告ほど強くしない。 */
 .tag-beta { display: inline-flex; align-items: center; height: 16px; margin-left: calc(var(--u) * 1.5); padding: 0 6px; border-radius: 4px; vertical-align: 1px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; color: var(--st-paused); background: var(--st-paused-soft); }
 .settings-toc-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--ink-3); }
 .settings-toc-s[data-tone='warn'] { color: var(--st-paused); font-weight: 600; }
-/* 目次を縦に置く幅が無い窓では、頁の上に 3 列 2 段で並べる。目次は消さない（節を切り替える道は目次だけである）。
-   殻の中は「更新」が加わって 7 つになるので、4 列 2 段にする（3 列だと最後の段に 1 つだけ残る）。 */
+/* 目次を縦に置く幅が無いウィンドウでは、ページの上に 3 列 2 段で並べる。目次は消さない（節を切り替える道は目次だけである）。
+   デスクトップアプリの中は「更新」が加わって 7 つになるので、4 列 2 段にする（3 列だと最後の段に 1 つだけ残る）。 */
 @media (max-width: 1000px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 3); }
   .settings-toc { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .settings-toc:has(> :nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* 右に出す節。見出しの右に、状態の札（クラウド同期）か要修正の札を置く。 */
+/* 右に出す節。見出しの右に、状態のラベル（クラウド同期）か要修正のラベルを置く。 */
 .settings-group { scroll-margin-top: calc(var(--u) * 2); }
 .settings-group-h { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--u) * 2); margin: 0 0 calc(var(--u) * 2.5) var(--u); font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.01em; }
 .settings-group-h > .badge { margin-left: auto; }
@@ -32,7 +32,7 @@
 .settings-group > section > .h2:first-child { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-top: 0; }
 .settings-group > section > .h2:first-child > .badge { margin-left: auto; }
 
-/* 面に敷いた使用量の節（.cu）は、頁の中の 1 枚の面である。区切りの線とすき間は面の側が持つ。 */
+/* 面に敷いた使用量の節（.cu）は、ページの中の 1 枚の面である。区切りの線とすき間は面の側が持つ。 */
 .settings-group > section.cu { border-top: 0; }
 
 /* 設定の 1 行（試作の set-row）。名前と説明を左、操作を右端に置く。below は行の下いっぱいの中身。 */
@@ -60,13 +60,13 @@
 /* クラウド同期の頭のベータの 1 文。下の状態や説明と段を分ける。 */
 .cloud-beta-lead { margin-bottom: calc(var(--u) * 2.5); }
 
-/* 札（✓ 登録済み、まだです）。 */
+/* ラベル（✓ 登録済み、まだです）。 */
 .badge { display: inline-flex; align-items: center; gap: var(--u); height: 20px; padding: 0 calc(var(--u) * 2); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .badge[data-tone='ok'] { color: var(--st-done); background: var(--st-done-soft); }
 .badge[data-tone='warn'] { color: var(--st-paused); background: var(--st-paused-soft); }
 .badge[data-tone='off'] { color: var(--ink-3); background: var(--surface-2); }
 .badge[data-tone='stop'] { color: var(--error); background: color-mix(in srgb, var(--error) 10%, var(--surface)); }
-/* 未確認の版（Claude Code との互換）。止めてはいないので、印の無い灰色の地と縁にする。 */
+/* 未確認の版（Claude Code との互換）。止めてはいないので、印の無い灰色の地と枠線にする。 */
 .badge[data-tone='info'] { color: var(--ink-2); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .badge .icon { width: 12px; height: 12px; stroke-width: 2; }
 
@@ -87,7 +87,7 @@
 .mini td.cell-right, .mini th.cell-right { text-align: right; }
 
 
-/* 外部の要約エンジンを許可する前の確かめの帯。 */
+/* 外部の要約エンジンを許可する前の確かめのバナー。 */
 .confirm-strip { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 2); padding: calc(var(--u) * 2) calc(var(--u) * 3); border-radius: var(--r-lg); font-size: var(--fs-sm); color: var(--ink); background: color-mix(in srgb, var(--error) 6%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--error) 30%, transparent); }
 
 /* 設定の「使用量と費用」（2026-10-02 の決定。試作 usage-merged.html）。 */
@@ -119,14 +119,14 @@
 .cu-cmd { margin-top: calc(var(--u) * 1.5); }
 .cu-cmd-where { margin-top: calc(var(--u) * 1.5); }
 .cu-cmd-where + .cu-cmd { margin-top: calc(var(--u) * 0.5); }
-/* 狭い窓では、名前と数の列を縮めて棒を残す。 */
+/* 狭いウィンドウでは、名前と数の列を縮めて棒を残す。 */
 @media (max-width: 700px) { .cu-row { grid-template-columns: 110px minmax(0, 1fr) 120px; } }
 
 /* 設定の「アカウント」の節（2026-10-06）。行の作りはクラウド同期の PC の一覧と同じ（.list の中に 1 行ずつ）。 */
 /* 頭文字の四角い印は作らず、8px の色の点（.st-dot）で目印にする。 */
 .account-set-section { scroll-margin-top: calc(var(--u) * 2); }
-/* 列は一覧が 1 つ持ち、li と行は subgrid で受ける。全行で、名前と「いま」の列、置き場の列、状態の列、操作の列の左端がそろう。
-   名前と置き場の列は全行でいちばん長い中身の幅（fit-content）、状態の列が残りを取る。
+/* 列は一覧が 1 つ持ち、li と行は subgrid で受ける。全行で、名前と「いま」の列、保存先の列、状態の列、操作の列の左端がそろう。
+   名前と保存先の列は全行でいちばん長い中身の幅（fit-content）、状態の列が残りを取る。
    行の左右の余白（padding）は、subgrid の端の項目の margin として端の列に入るので、端の 2 列は余白の分だけ広げる。 */
 .account-set-list { display: grid; grid-template-columns: calc(8px + var(--u) * 3) fit-content(16em) fit-content(260px) minmax(0, 1fr) minmax(calc(116px + var(--u) * 3), max-content); column-gap: calc(var(--u) * 3); margin: calc(var(--u) * 2) 0 0; padding: 0; list-style: none; }
 .account-set { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: calc(var(--u) * 3); border-bottom: 1px solid var(--line); }
@@ -134,7 +134,7 @@
 .account-set > * { grid-column: 1 / -1; }
 .account-set-row { display: grid; grid-template-columns: subgrid; column-gap: calc(var(--u) * 3); align-items: center; min-height: calc(var(--row-h) + var(--u) * 3); padding: 0 calc(var(--u) * 3); font-size: var(--fs-sm); white-space: nowrap; }
 .account-set-who { display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; }
-/* 名前は行でいちばん大事な文字なので、札より先に縮めない。縮めるのは札が先で、名前は長すぎる（12em を超える）ときだけ省略する。 */
+/* 名前は行でいちばん大事な文字なので、ラベルより先に縮めない。縮めるのはラベルが先で、名前は長すぎる（12em を超える）ときだけ省略する。 */
 .account-set-name { flex: 0 0 auto; max-width: 12em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ink); }
 .account-set-tag { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-weight: 500; color: var(--ink-3); }
 .account-set-tag[data-kind='current'] { padding: 0 6px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
@@ -150,13 +150,13 @@
 /* 確認コードの文は、URL とコードを切らずに折り返す（行は 1 行の決まりだが、読めないコードは役に立たない）。 */
 .account-set-approve[data-wrap='true'] { white-space: normal; overflow-wrap: anywhere; color: var(--ink-2); }
 .account-set-state:has(.account-set-approve[data-wrap='true']) { white-space: normal; }
-/* 色を選ぶ帯。点は大きめの押せる面に載せ、選んでいる色に輪を付ける。 */
+/* 色を選ぶバー。点は大きめの押せる面に載せ、選んでいる色に輪を付ける。 */
 .account-set-colors { display: flex; align-items: center; gap: calc(var(--u) * 2); padding: 0 calc(var(--u) * 3) calc(var(--u) * 2) calc(var(--u) * 3 + 8px + var(--u) * 3); }
 .account-set-color { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: box-shadow var(--dur-fast) var(--ease-out); }
 .account-set-color .st-dot { width: 14px; height: 14px; }
 .account-set-color:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
 .account-set-color[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
-/* 置き場のリンクの不整合など、注意の 1 行。 */
+/* 保存先のリンクの不整合など、注意の 1 行。 */
 .account-set-problem { padding: 0 calc(var(--u) * 3) calc(var(--u) * 2) calc(var(--u) * 3 + 8px + var(--u) * 3); font-size: var(--fs-xs); font-weight: 600; color: var(--st-paused); }
 .account-set-add { display: flex; align-items: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 3); }
 /* アカウントを足すダイアログ（試作の 7 節の案 A）。名前と場所の 2 つの欄、共有するものと分けるものの 2 列、場所の中身の知らせ。 */
@@ -176,7 +176,7 @@
 @media (max-width: 700px) {
   .add-account-fields, .add-account-cols { grid-template-columns: minmax(0, 1fr); }
 }
-/* 狭い窓では、置き場と状態を 2 行目へ回す。 */
+/* 狭いウィンドウでは、保存先と状態を 2 行目へ回す。 */
 @media (max-width: 700px) {
   .account-set-list { grid-template-columns: calc(8px + var(--u) * 3) minmax(0, 1fr) auto; }
   .account-set-row { row-gap: 0; padding-top: var(--u); padding-bottom: var(--u); }
@@ -249,10 +249,10 @@
 .ocp-login-note { font-size: var(--fs-sm); color: var(--ink-2); }
 .ocp-login[data-state='failed'] .ocp-login-note, .ocp-login[data-state='expired'] .ocp-login-note { color: var(--error); }
 .cp-lead { margin-top: calc(var(--u) * 2.5); padding-top: calc(var(--u) * 2.5); border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--ink-2); }
-/* 更新の節の取得の進み（棒は右下の札と同じ .update-bar）。 */
+/* 更新の節の取得の進み（棒は右下の通知カードと同じ .update-bar）。 */
 .update-progress { display: block; max-width: 280px; }
 
-/* 連携の札の書き込みの段（試作の連携 A）。書き込む先とバックアップの添え書きを左に、ボタンを右に置く。狭い窓ではボタンが下の行へ回る。 */
+/* 連携のカードの書き込みの段（試作の連携 A）。書き込む先とバックアップの添え書きを左に、ボタンを右に置く。狭いウィンドウではボタンが下の行へ回る。 */
 .integ-write { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 2) calc(var(--u) * 3); margin-top: calc(var(--u) * 2); }
 .integ-dest { flex: 1; min-width: 200px; display: flex; flex-wrap: wrap; gap: 0 calc(var(--u) * 2); overflow-wrap: anywhere; }
 .integ-dest > span + span::before { content: '\00b7'; margin-right: calc(var(--u) * 2); }
@@ -289,10 +289,10 @@
 .editor-result[data-tone='ok'] { background: var(--st-done-soft); color: var(--st-done); }
 .editor-result[data-tone='warn'] { background: var(--st-paused-soft); color: var(--st-paused); }
 .editor-result[data-tone='ng'] { background: color-mix(in srgb, var(--error) 10%, var(--surface)); color: var(--error); }
-/* テストの答えは選んだ行のすぐ下に、行の続きとして出す（右下の知らせの札に隠れないため）。文は名前の列にそろえる。 */
+/* テストの答えは選んだ行のすぐ下に、行の続きとして出す（右下の知らせの通知カードに隠れないため）。文は名前の列にそろえる。 */
 .editor-choices > .editor-result { border-radius: 0; border-top: 1px solid var(--line); padding-left: calc(var(--u) * 7.5 + 48px); }
 .editor-choices > .editor-result + .editor-choice { border-top: 1px solid var(--line); }
-/* 任意のコマンド（試作の 1-4 の A）。2 つの欄と、打つそばから変わる見本。 */
+/* 任意のコマンド（試作の 1-4 の A）。2 つの欄と、打つそばから変わるサンプル。 */
 .editor-custom { display: grid; gap: calc(var(--u) * 2); font-size: var(--fs-sm); }
 .editor-custom-desc { margin: 0; font-size: var(--fs-xs); }
 .editor-tokens { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.5); align-items: center; font-size: var(--fs-xs); }
@@ -341,12 +341,12 @@
 /* 古い psmux の上げ方の注意（issue #245）。止まることと外の PowerShell の 2 点を、本文の続きとして並べる。 */
 .mux-notes { margin: calc(var(--u) * 0.75) 0 0; padding-left: calc(var(--u) * 5); }
 .mux-notes li { margin: calc(var(--u) * 0.5) 0; font-weight: 600; }
-/* 連携の末尾の「Claude Code に環境を見てもらう」の札（試作の案 C）。貼る一言を等幅の枠でそのまま見せ、右に主ボタンを置く。 */
+/* 連携の末尾の「Claude Code に環境を見てもらう」のカード（試作の案 C）。貼る一言を等幅の枠でそのまま見せ、右に主ボタンを置く。 */
 .guide-head { display: flex; align-items: flex-start; gap: calc(var(--u) * 4); }
 .guide-head > div { flex: 1; min-width: 0; }
 .guide-head .h2 { margin-top: 0; }
 .guide-head > .btn { flex: none; margin-top: calc(var(--u) * 0.5); }
-/* 見出しの右の「エージェントで調査…」（その場で直す口の無い注意）。札は margin-left: auto で右へ寄せてあり、その後ろに並べる。 */
+/* 見出しの右の「エージェントで調査…」（その場で直す口の無い注意）。ボタンは margin-left: auto で右へ寄せてあり、その後ろに並べる。 */
 .settings-group > section > .h2:first-child > .btn { flex: none; }
 .strip-head { display: flex; align-items: center; gap: calc(var(--u) * 2); }
 .strip-head > .btn { margin-left: auto; flex: none; }

@@ -1,10 +1,10 @@
 #!/bin/bash
-# 既にある署名の証明書（p12）を、手元の専用のキーチェーンへ取り込む（手元で署名する開発者が、一度だけ）。
+# 既にある署名の証明書（p12）を、ローカルの専用のキーチェーンへ取り込む（ローカルで署名する開発者が、一度だけ）。
 # 手順の全体は docs/signing.md の手順 6。
 #
-# make-signing-cert.sh は新しい証明書を作るので、手元の取り込みに使ってはいけない。
+# make-signing-cert.sh は新しい証明書を作るので、ローカルの取り込みに使ってはいけない。
 # 作り直すと指紋が変わり、DR が変わって、利用者の許可が全員分外れる。
-# この台本は、p12 の葉の証明書の指紋がリポジトリの値（certificate-sha1.txt）と一致するときだけ取り込む。
+# このスクリプトは、p12 の葉の証明書の指紋がリポジトリの値（certificate-sha1.txt）と一致するときだけ取り込む。
 #
 # 使い方:
 #   bash apps/desktop/scripts/import-signing-cert.sh --p12 <リポジトリの外の p12> --keychain <新しいキーチェーンのパス>
@@ -14,7 +14,7 @@
 # p12 は取り込んだあとも消さない。取り出し先から消すのは呼び手の仕事である。
 #
 # 環境変数:
-#   HANGAR_SIGN_FINGERPRINT_FILE  期待する指紋の置き場。既定は apps/desktop/signing/certificate-sha1.txt。試験が差し替える。
+#   HANGAR_SIGN_FINGERPRINT_FILE  期待する指紋の保存先。既定は apps/desktop/signing/certificate-sha1.txt。試験が差し替える。
 set -euo pipefail
 
 P12=""; KC=""
@@ -38,12 +38,12 @@ fi
 
 DESKTOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 FP_FILE="${HANGAR_SIGN_FINGERPRINT_FILE:-$DESKTOP/signing/certificate-sha1.txt}"
-[ -f "$FP_FILE" ] || { echo "指紋の置き場が無い: $FP_FILE" >&2; exit 1; }
+[ -f "$FP_FILE" ] || { echo "指紋の保存先が無い: $FP_FILE" >&2; exit 1; }
 EXPECT="$(grep -v '^[[:space:]]*#' "$FP_FILE" | tr -d '[:space:]:' | tr 'A-F' 'a-f' | head -c 80)"
 case "$EXPECT" in
-  *[!0-9a-f]*|'') echo "指紋の置き場の中身が 40 桁の 16 進ではない: $FP_FILE" >&2; exit 1 ;;
+  *[!0-9a-f]*|'') echo "指紋の保存先の中身が 40 桁の 16 進ではない: $FP_FILE" >&2; exit 1 ;;
 esac
-[ "${#EXPECT}" -eq 40 ] || { echo "指紋の置き場の中身が 40 桁の 16 進ではない: $FP_FILE" >&2; exit 1; }
+[ "${#EXPECT}" -eq 40 ] || { echo "指紋の保存先の中身が 40 桁の 16 進ではない: $FP_FILE" >&2; exit 1; }
 
 if [ -z "${HANGAR_SIGN_P12_PASSWORD:-}" ]; then
   read -r -s -p "p12 のパスワード（取り込み先のキーチェーンにも同じものを使う）: " HANGAR_SIGN_P12_PASSWORD; echo
@@ -64,7 +64,7 @@ if [ "$GOT" != "$EXPECT" ]; then
   exit 1
 fi
 
-# security の -p と -P はパスワードを引数に取る。1 人の手元で一瞬だけ見える（make-signing-cert.sh と同じ）。
+# security の -p と -P はパスワードを引数に取る。1 人のローカル環境で一瞬だけ見える（make-signing-cert.sh と同じ）。
 KC_CREATED=1
 cleanup() { [ "${KC_CREATED:-0}" -eq 0 ] || security delete-keychain "$KC" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -78,4 +78,4 @@ KC_CREATED=0
 
 echo "取り込んだ: 指紋 $GOT"
 echo "キーチェーン: $KC"
-echo "手元で署名するときは、環境変数 HANGAR_SIGN_KEYCHAIN にこのパスを渡す（docs/signing.md）。p12 は、取り出した場所から消す。"
+echo "ローカルで署名するときは、環境変数 HANGAR_SIGN_KEYCHAIN にこのパスを渡す（docs/signing.md）。p12 は、取り出した場所から消す。"

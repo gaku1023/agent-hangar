@@ -9,10 +9,10 @@ import { usePresence } from './primitives/usePresence.ts';
 
 /**
  * 起動前の準備の見せ方（docs/design.md「起動前の準備」、試作 s5-launch-prep の案 1）。新しいセッションのダイアログの本文の末尾に置く 3 つの箱。
- * どれも出るときは高さを 0 から伸ばし（growIn）、消えるときは高さを畳んでから外れる（collapseOut）。畳む間は前の中身のまま描き、読み上げからは外す。
+ * どれも出るときは高さを 0 から伸ばし（growIn）、消えるときは高さを折りたたんでから外れる（collapseOut）。折りたたむ間は前の中身のまま描き、読み上げからは外す。
  */
 
-/** 伸びて入り、畳んで出る箱の出入り。open の向きが変わった描画でだけ動かす。 */
+/** 伸びて入り、折りたたんで出る箱の出入り。open の向きが変わった描画でだけ動かす。 */
 function useGrow<E extends HTMLElement>(open: boolean) {
   const p = usePresence<E>(open, (el) => (motionOn(el) ? collapseOut(el) : null));
   useLayoutEffect(() => {
@@ -23,14 +23,14 @@ function useGrow<E extends HTMLElement>(open: boolean) {
   return p;
 }
 
-/** 畳む間も中身を読めるように、最後に渡されたものを控えておく。 */
+/** 折りたたむ間も中身を読めるように、最後に渡されたものを控えておく。 */
 function useLast<T>(value: T | null): T | null {
   const last = useRef(value);
   if (value !== null) last.current = value;
   return value ?? last.current;
 }
 
-/** 今の段の 1 行（スピナー、文、経過時間 m:ss）。ダイアログの箱と右下の札が同じ形で使う。 */
+/** 今の段の 1 行（スピナー、文、経過時間 m:ss）。ダイアログの箱と右下の通知カードが同じ形で使う。 */
 export function PrepLine(props: { text: string; startedAt: number | null; active: boolean }) {
   const now = useNow(1000, { active: props.active && props.startedAt !== null });
   return (
@@ -50,7 +50,7 @@ function DoneRow(props: { text: string }) {
 }
 
 /**
- * 進みの箱。1 行の今の段、load と reload の間だけの進みの帯（中身は不定）、済んだ段の一覧を出す。
+ * 進みの箱。1 行の今の段、load と reload の間だけの進みのバー（中身は不定）、済んだ段の一覧を出す。
  * open は、準備が走っていて起動を待っている間（呼び手が決める）。経過時間は準備を始めた時刻から数える。
  */
 export function LaunchPrepBox(props: { open: boolean; view: LaunchPrepView | null }) {
@@ -77,7 +77,7 @@ export function CancelPrepButton(props: { onClick: () => void }) {
 }
 
 /**
- * 準備が問いで止まったときの札（試作の黄色い札）。見出し、本文、補足、答えのボタンを出す。
+ * 準備が問いで止まったときのカード（試作の黄色いカード）。見出し、本文、補足、答えのボタンを出す。
  * 答えは起動の要求に添えて送り直す（呼び手が onChoose で送る）。
  */
 export function LaunchPrepAsk(props: { ask: LaunchPrepAskView | null; onChoose: (choice: LaunchPrepChoice) => void }) {
@@ -99,7 +99,7 @@ export function LaunchPrepAsk(props: { ask: LaunchPrepAskView | null; onChoose: 
   );
 }
 
-/** 準備が失敗したときの札。見出しは「モデルのロードに失敗しました」か「（接続先）の準備に失敗しました」、本文は理由。 */
+/** 準備が失敗したときのカード。見出しは「モデルのロードに失敗しました」か「（接続先）の準備に失敗しました」、本文は理由。 */
 export function LaunchPrepFailed(props: { reason: string | null; title: string | null }) {
   const card = useGrow<HTMLDivElement>(props.reason !== null);
   const reason = useLast(props.reason);

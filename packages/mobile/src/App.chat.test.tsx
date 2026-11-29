@@ -43,8 +43,8 @@ afterEach(() => {
   void NOW;
 });
 
-describe('App の会話の頁', () => {
-  it('caps.chat のある PC の入力待ちの札を押すと、会話の頁が開き、戻ると閉じる', async () => {
+describe('App の会話のページ', () => {
+  it('caps.chat のある PC の入力待ちの行を押すと、会話のページが開き、戻ると閉じる', async () => {
     render(<App pairText={null} />);
     fireEvent.click(await screen.findByText(/会話の題/));
     expect(await screen.findByRole('dialog', { name: '会話の題' })).toBeTruthy();
@@ -54,7 +54,7 @@ describe('App の会話の頁', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '会話の題' })).toBeNull());
   });
 
-  it('通知から開く（deviceId つき）と、受信箱の素に無い会話も、その PC で読んで頁を開く', async () => {
+  it('通知から開く（deviceId つき）と、受信箱の素に無い会話も、その PC で読んでページを開く', async () => {
     sessions['s-9'] = { ...state('通知の会話'), sessionId: 's-9' };
     render(<App pairText={null} openSession={{ id: 's-9', deviceId: 'pc-1' }} />);
     expect(await screen.findByText('通知の会話')).toBeTruthy();
@@ -67,19 +67,19 @@ describe('App の会話の頁', () => {
     expect(await screen.findByText('名前で見つけた')).toBeTruthy();
   });
 
-  it('素の行がある会話は、その行から頁を開く（題が出る）', async () => {
+  it('素の行がある会話は、その行からページを開く（題が出る）', async () => {
     render(<App pairText={null} openSession={{ id: 's-1', deviceId: 'pc-1' }} />);
     expect(await screen.findByRole('dialog', { name: '会話の題' })).toBeTruthy();
   });
 
-  it('宛先の PC が見つからない通知は、頁を開かず受信箱を開いたままにする', async () => {
+  it('宛先の PC が見つからない通知は、ページを開かず受信箱を開いたままにする', async () => {
     render(<App pairText={null} openSession={{ id: 's-9', pcName: 'どこにもない' }} />);
     await screen.findByText(/会話の題/);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('素に無い会話が読めなければ、頁を閉じて受信箱に戻る', async () => {
+  it('素に無い会話が読めなければ、ページを閉じて受信箱に戻る', async () => {
     render(<App pairText={null} openSession={{ id: 's-gone', deviceId: 'pc-1' }} />);
     await waitFor(() => expect(asked.some((a) => a.sessionId === 's-gone')).toBe(true));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

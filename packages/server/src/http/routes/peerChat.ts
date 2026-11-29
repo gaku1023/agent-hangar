@@ -5,10 +5,10 @@ import { readJson } from './common.ts';
 
 /**
  * ほかの PC の Claude Code の会話を、チャットの形で見て続ける入口（見る側の PC。中身は peer/chat/viewer.ts）。
- * - GET  /api/sessions/:id/peer-chat?viewer=&after=   見張りを始めて（動いていれば加わって）、いまの状態を返す。
+ * - GET  /api/sessions/:id/peer-chat?viewer=&after=   監視を開始して（動いていれば加わって）、いまの状態を返す。
  * 更新は WebSocket の peerChat.update で流れる。
  * viewer は画面が振る見ている人の ID。
- * after を省くと手元の写しの最後の uuid から、空にすると頭から取る。
+ * after を省くとローカルのコピーの最後の uuid から、空にすると頭から取る。
  * - POST /api/sessions/:id/peer-chat/ops               tail 以外の op を元の PC へ運ぶ。
  * どちらも、断りは 200 の本文（ok: false と reason）で返す。
  * 画面はそれを見て、読み取り専用のトランスクリプトに落とすか、文を入力欄に戻す。
@@ -68,7 +68,7 @@ export function parseOpIn(v: unknown): PeerChatOpIn | null {
 }
 
 export function peerChatRoutes(api: Hono, deps: PeerChatRouteDeps): void {
-  // 元の PC の側。ほかの PC から預かった文の先頭を、ターンを中断して渡す（端末の下の帯）。断りは 200 の本文で返す。
+  // 元の PC の側。ほかの PC から保留した文の先頭を、ターンを中断して渡す（端末の下のバナー）。断りは 200 の本文で返す。
   const rush = deps.peerRush;
   if (rush) api.post('/sessions/:id/peer-queue/rush', async (c) => c.json(await rush(c.req.param('id'))));
   const chat = deps.peerChat;

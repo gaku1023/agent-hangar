@@ -65,7 +65,7 @@ const valueOf = (argv: string[], flag: string) => argv[argv.indexOf(flag) + 1]!;
 const settingsOf = (argv: string[]) => JSON.parse(fs.readFileSync(valueOf(argv, '--settings'), 'utf8')) as { hooks: unknown; permissions?: { allow: string[]; deny: string[] } };
 
 describe.skipIf(!TMUX)('RunManager.startOrchestrator', () => {
-  it('専用の cwd、設定のモデルと effort、役の文で起こす。プロジェクトには属さない', async () => {
+  it('専用の cwd、設定のモデルと effort、役の文で起動する。プロジェクトには属さない', async () => {
     setting = orchestratorOf({ enabled: true, model: 'opus', effort: 'low' });
     const r = make().startOrchestrator();
     const args = await launchedArgs(r.run.id);
@@ -82,7 +82,7 @@ describe.skipIf(!TMUX)('RunManager.startOrchestrator', () => {
     expect(sys).not.toContain('プロジェクト：');
   });
 
-  it('run の settings に、hook に加えて permissions を書く。deny は手を動かす道具、allow は hangar の道具', async () => {
+  it('run の settings に、hook に加えて permissions を書く。deny は手を動かすツール、allow は hangar のツール', async () => {
     const r = make().startOrchestrator();
     const s = settingsOf(await launchedArgs(r.run.id));
     expect(s.hooks).toBeDefined();
@@ -151,7 +151,7 @@ describe.skipIf(!TMUX)('RunManager.startOrchestrator', () => {
     expect(valueOf(args, '--append-system-prompt')).not.toContain('[voice]');
   });
 
-  it('設定のアカウントの置き場で起こす。省けばいまのアカウント', async () => {
+  it('設定のアカウントのディレクトリで起動する。省けばいまのアカウント', async () => {
     fake = writeFakeClaude(home, { recordEnv: ['CLAUDE_CONFIG_DIR'] });
     const accounts = new AccountStore({ home, primaryDir: claudeDir, homeDir: home });
     const a = accounts.add({ name: '別' });
@@ -177,7 +177,7 @@ describe.skipIf(!TMUX)('RunManager.startOrchestrator', () => {
     expect(fs.readFileSync(fake.envFile, 'utf8')).toContain(`CLAUDE_CONFIG_DIR=${a.dir}\n`);
   });
 
-  it('orchestrator の口を渡さない RunManager は、統括を起こさない', () => {
+  it('orchestrator の口を渡さない RunManager は、統括を生成しない', () => {
     expect(() => make({ orchestrator: false }).startOrchestrator()).toThrow();
   });
 });

@@ -74,7 +74,7 @@ describe('声のサービス', () => {
     expect(sent).toEqual([]);
   });
 
-  it('補助は always のとき起こし、off のときは hold が来るまで起こさない', () => {
+  it('補助は always のとき起動し、off のときは hold が来るまで起動しない', () => {
     voice = voiceOf({ mode: 'always' });
     make();
     expect(helper.started).toBe(1);
@@ -166,7 +166,7 @@ describe('声のサービス', () => {
   /** 統括の様子を変えて、サービスに知らせる。 */
   const live = (svc: VoiceService, st: LiveStatus | null) => { status = st; svc.onLiveChange(); };
 
-  it('強い声の後に始まったターンが終わると窓が開き、読み上げが終わった時刻から 10 秒の間の区間が voice-window で送られる', async () => {
+  it('強い声の後に始まったターンが終わると受付期間が開き、読み上げが終わった時刻から 10 秒の間の区間が voice-window で送られる', async () => {
     const svc = make();
     seg('ねえハンガー、調べて');
     await vi.waitFor(() => expect(sent).toHaveLength(1));
@@ -184,7 +184,7 @@ describe('声のサービス', () => {
     await vi.waitFor(() => expect(sent.at(-1)).toEqual({ text: '続きをお願い', origin: 'voice-window' }));
   });
 
-  it('読み上げが来なければターンの終わりの時刻から窓が数える', async () => {
+  it('読み上げが来なければターンの終わりの時刻から受付期間が数える', async () => {
     const svc = make();
     seg('ねえハンガー、調べて');
     await vi.waitFor(() => expect(sent).toHaveLength(1));
@@ -196,7 +196,7 @@ describe('声のサービス', () => {
     expect(svc.state().phase).toBe('ambient');
   });
 
-  it('送った時点で走っていた前のターンの途中と終わりでは窓を開かず、次のターンの終わりで開く', async () => {
+  it('送った時点で走っていた前のターンの途中と終わりでは受付期間を開かず、次のターンの終わりで開く', async () => {
     const svc = make();
     status = 'busy';
     seg('ねえハンガー、調べて');
@@ -217,7 +217,7 @@ describe('声のサービス', () => {
     expect(svc.state().phase).toBe('window');
   });
 
-  it('ターンが始まらないまま idle が続いても窓は開かない', async () => {
+  it('ターンが始まらないまま idle が続いても受付期間は開かない', async () => {
     const svc = make();
     seg('ねえハンガー、調べて');
     await vi.waitFor(() => expect(sent).toHaveLength(1));
@@ -227,7 +227,7 @@ describe('声のサービス', () => {
     expect(svc.state().phase).toBe('ambient');
   });
 
-  it('統括が止まったら待ちを捨て、窓は開かない', async () => {
+  it('統括が止まったら待ちを捨て、受付期間は開かない', async () => {
     const svc = make();
     seg('ねえハンガー、調べて');
     await vi.waitFor(() => expect(sent).toHaveLength(1));
@@ -239,7 +239,7 @@ describe('声のサービス', () => {
     expect(svc.state().phase).toBe('ambient');
   });
 
-  it('統括へ送れなかった強い声は、送った扱いにしない（字幕を出さず、後のターンの終わりで窓を開かない）', async () => {
+  it('統括へ送れなかった強い声は、送った扱いにしない（字幕を出さず、後のターンの終わりで受付期間を開かない）', async () => {
     sendResult = { ok: false };
     const svc = make();
     seg('ねえハンガー、調べて');
@@ -252,7 +252,7 @@ describe('声のサービス', () => {
     expect(svc.state().phase).toBe('ambient');
   });
 
-  it('送れなかった後に送れた強い声は、いつもどおり窓を開く', async () => {
+  it('送れなかった後に送れた強い声は、いつもどおり受付期間を開く', async () => {
     sendResult = { ok: false };
     const svc = make();
     seg('ねえハンガー、調べて');
@@ -267,7 +267,7 @@ describe('声のサービス', () => {
     expect(svc.state().phase).toBe('window');
   });
 
-  it('統括の様子が変わらなければ（他の会話の動きだけ）窓は開かない', async () => {
+  it('統括の様子が変わらなければ（他の会話の動きだけ）受付期間は開かない', async () => {
     const svc = make();
     seg('ねえハンガー、調べて');
     await vi.waitFor(() => expect(sent).toHaveLength(1));
@@ -349,7 +349,7 @@ describe('声のサービス', () => {
     expect(broadcasts.some((e) => (e as { type: string }).type === 'voice.state')).toBe(true);
   });
 
-  it('形の合わない出来事が届いても投げず、ログに出して続ける', async () => {
+  it('形の合わない出来事が到着しても投げず、ログに出して続ける', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const svc = make();
     expect(() => helper.emit('event', { ev: 'micUsers' })).not.toThrow();

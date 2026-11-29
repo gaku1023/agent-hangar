@@ -116,7 +116,7 @@ describe('createKeyHandler（Windows と Linux の貼り付け）', () => {
 });
 
 describe('createKeyHandler（macOS の外の Ctrl+Shift のショートカット）', () => {
-  it('Hangar に回す Ctrl+Shift の打鍵は xterm に処理させず、画面へ届ける', () => {
+  it('Hangar に回す Ctrl+Shift の打鍵は xterm に処理させず、画面へ送る', () => {
     const handle = createKeyHandler(vi.fn(), false);
     const e = key({ key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true, keyCode: 75 });
     expect(handle(e)).toBe(false);
@@ -179,7 +179,7 @@ describe('clipboardProvider', () => {
     return { send: async (data: string) => { await osc52!(data); }, raw: (data: string) => osc52!(data), replies };
   }
 
-  it('アプリが写したものをクリップボードに書く', async () => {
+  it('アプリがコピーしたものをクリップボードに書く', async () => {
     const write = vi.fn(async () => {});
     const { send } = withAddon(write);
     await send('c;aGVsbG8=');
@@ -187,7 +187,7 @@ describe('clipboardProvider', () => {
   });
 
   it('tmux のコピーモードが送る、選択先の空いた OSC 52 も書く', async () => {
-    // tmux は `ESC ] 52 ; ; <base64>` の形で送る。addon の既定の提供者は c 以外を捨てるので、これが届かない。
+    // tmux は `ESC ] 52 ; ; <base64>` の形で送る。addon の既定の提供者は c 以外を捨てるので、これが到着しない。
     const write = vi.fn(async () => {});
     const { send } = withAddon(write);
     await send(';aGVsbG8td29ybGQ=');
@@ -248,7 +248,7 @@ describe('guardEmptyCopy', () => {
     expect(e.defaultPrevented).toBe(true);
   });
 
-  it('xterm が選択を写したコピーには手を出さない', () => {
+  it('xterm が選択からコピーしたものには手を出さない', () => {
     const el = document.createElement('div');
     // xterm は自分の選択があれば clipboardData に書いて preventDefault する。その後ろに付く。
     const xtermCopy = vi.fn((e: Event) => e.preventDefault());

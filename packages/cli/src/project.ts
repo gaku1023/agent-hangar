@@ -7,12 +7,12 @@ import { serverDownMessage } from './probe.ts';
 /**
  * hangar project（candidates、add、remove）と hangar workspace（set、unset）。
  * 2026-10-15。
- * セットアップのすゝめで、Claude Code が Bash から叩く道具である。
+ * セットアップのすゝめで、Claude Code が Bash から叩くツールである。
  * 端末が無い（TTY が無い）前提なので、対話の y/n は作らない。
  * 承認は Claude の会話の中で取り、書く前の見せ方は --dry-run だけにする（問いを飛ばす旗は作らない）。
  *
  * どれも動いているサーバの API を鍵（Bearer）付きで呼ぶ。
- * サーバは起こさない。
+ * サーバは起動しない。
  * 終了の符号は、全部成功が 0、一部でも失敗が 1、サーバが止まっているときが 2 である。
  * --json は標準出力に 1 行の JSON を出す。
  * 失敗は { error: 符号, message } の形で、サーバが止まっているときは { error: 'server_down', hint: 'hangar start' } である。
@@ -181,7 +181,7 @@ export function candidatesCommand(o: ApiCommandOptions): Promise<number> {
 
 /**
  * 登録の 1 行の結果を、人向けの 1 行にする。
- * dry は試し（これから行う形の言い方）。
+ * dry は試し（今後行う形の言い方）。
  */
 export function outcomeLine(r: FolderRegisterOutcomeDto, dry: boolean): string {
   const into = (n: number | undefined) => `未分類の会話 ${n ?? 0} 件が${dry ? '入ります' : '入りました'}`;

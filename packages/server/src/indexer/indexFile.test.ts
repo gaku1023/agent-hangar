@@ -186,7 +186,7 @@ describe('indexFile', () => {
     expect((db.prepare('select cwd from sessions where id = ?').get(r.sessionId) as { cwd: string }).cwd).toBe('/Users/me/workspace/alpha');
   });
 
-  it('Artifact の呼び出しと結果からアーティファクトを作り、追記で結果だけ届いても結びつける', () => {
+  it('Artifact の呼び出しと結果からアーティファクトを作り、追記で結果だけ到着しても結びつける', () => {
     const r0 = indexFile(db, alphaMain(), { deviceId: DEV });
     const url = 'https://claude.ai/code/artifact/0199a2b3-1111-7000-8000-000000000001';
     const call = artifactCall('toolu_art', { file_path: missing(), description: '週報', favicon: '📊' });
@@ -298,7 +298,7 @@ describe('last_activity_at の共有の間引き（同期の版 6）', () => {
   const unsent = () => count("select count(*) c from changes where table_name = 'sessions' and pushed_at is null");
   const settle = () => { db.prepare('update changes set pushed_at = 1').run(); };
 
-  it('ほかの事実が変わらず、進みが 5 分未満なら共有の行を書かない。画面の時刻は手元の統計で進む', () => {
+  it('ほかの事実が変わらず、進みが 5 分未満なら共有の行を書かない。画面の時刻はこの PC の統計で進む', () => {
     const { sessionId } = indexFile(db, alphaMain(), { deviceId: DEV });
     expect(shared(sessionId)).toBe(T0);
     settle();
@@ -332,7 +332,7 @@ describe('last_activity_at の共有の間引き（同期の版 6）', () => {
     expect(unsent()).toBe(1);
   });
 
-  it('一覧の並びも手元の統計の時刻で決める', () => {
+  it('一覧の並びもこの PC の統計の時刻で決める', () => {
     const { sessionId } = indexFile(db, alphaMain(), { deviceId: DEV });
     upsertShared(db, 'sessions', { id: 'other', provider: 'claude-code', provider_session_id: 'u-other', cwd: '/w', home_device: DEV, last_activity_at: T0 + 60_000 }, DEV);
     expect(listSessions(db, []).map((x) => x.id).slice(0, 2)).toEqual(['other', sessionId]);
@@ -345,7 +345,7 @@ describe('last_activity_at の共有の間引き（同期の版 6）', () => {
 
 describe('論理削除されたセッション', () => {
   const u = '22222222-2222-4222-8222-222222222222';
-  it('手元のファイルが伸びても、削除された行には積み直さない', () => {
+  it('この PC のファイルが伸びても、削除された行には積み直さない', () => {
     const r = indexFile(db, alphaMain(), { deviceId: DEV });
     const before = count('select count(*) c from event_index where session_id = ?', r.sessionId);
     const usageBefore = count('select count(*) c from usage_daily where session_id = ?', r.sessionId);
@@ -362,7 +362,7 @@ describe('論理削除されたセッション', () => {
     softDeleteShared(db, 'sessions', 's-del', DEV);
     expect(findSession(db, u)).toBeNull();
   });
-  it('削除された行の写しは索引化しない', () => {
+  it('削除された行のコピーは索引化しない', () => {
     upsertShared(db, 'sessions', { id: 's-del', provider: 'claude-code', provider_session_id: u, cwd: '/w/alpha', home_device: 'dev-b' }, 'dev-b');
     softDeleteShared(db, 'sessions', 's-del', DEV);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-del-'));
@@ -387,7 +387,7 @@ describe('最後のツール呼び出し（session_activity）', () => {
     appendJson(alphaMain().path, askCall('q1', 'どちらにしますか？'));
     indexFile(db, alphaMain(), { deviceId: DEV });
     expect(activity(first.sessionId)).toEqual({ tool: 'AskUserQuestion', summary: 'AskUserQuestion', tool_id: 'q1', question: 'どちらにしますか？' });
-    // 答えは次の追記で届く。前の追記で残した呼び出しと突き合わせて消す。
+    // 答えは次の追記で到着する。前の追記で残した呼び出しと突き合わせて消す。
     appendJson(alphaMain().path, artifactResult('q1', '右上に置く'));
     indexFile(db, alphaMain(), { deviceId: DEV });
     expect(activity(first.sessionId)).toEqual({ tool: 'AskUserQuestion', summary: 'AskUserQuestion', tool_id: 'q1', question: null });
@@ -489,7 +489,7 @@ describe('使用制限（session_limits）', () => {
     expect(limit(r.sessionId)).toBeUndefined();
   });
 
-  it('初めの発言ですぐ 429 が返り、使用制限の行が発言の行より先に書かれても拾う。取り消しの知らせで auto を下ろす', () => {
+  it('初めの発言ですぐ 429 が返り、使用制限の行が発言の行より先に書かれても検出する。取り消しの知らせで auto を下ろす', () => {
     const u = '22222222-2222-4222-8222-222222222222';
     const file = path.join(dir, 'projects', '-Users-me-workspace-alpha', `${u}.jsonl`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -527,7 +527,7 @@ describe('使用制限（session_limits）', () => {
   });
 });
 
-describe('他端末の写しの索引化', () => {
+describe('他端末のコピーの索引化', () => {
   const u = '11111111-1111-4111-8111-111111111111';
   const remoteFile = (root: string, text: string): string => {
     const p = path.join(root, 'dev-b', 'projects', '-w-alpha', `${u}.jsonl`);
@@ -674,7 +674,7 @@ describe('新しい発言で状態を外す', () => {
     indexFile(db, alphaSub(), resumed);
     expect(stateOf(sessionId)).toMatchObject({ status: 'done' });
   });
-  it('他端末の写しの発言では外さず、共有テーブルに書かない', () => {
+  it('他端末のコピーの発言では外さず、共有テーブルに書かない', () => {
     const u = '22222222-2222-4222-8222-222222222222';
     const remoteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-rem-state-'));
     try {
@@ -693,7 +693,7 @@ describe('新しい発言で状態を外す', () => {
   });
 });
 
-describe('Claude Code との互換の見張り', () => {
+describe('Claude Code との互換の監視', () => {
   const NEW = 'bbbbbbbb-0000-4000-8000-0000000000c1';
   const lines = (uuid: string) => [
     { type: 'user', message: { role: 'user', content: '古い版の発言' }, uuid: 'c1', timestamp: '2026-10-01T00:00:00.000Z', cwd: '/Users/me/workspace/alpha', sessionId: uuid, version: '2.1.100' },
@@ -701,7 +701,7 @@ describe('Claude Code との互換の見張り', () => {
     { type: 'system', subtype: 'turn_end', content: '', timestamp: '2026-10-01T00:00:01.000Z', sessionId: uuid, version: '2.1.300' },
     { type: 'new-meta', sessionId: uuid },
   ];
-  it('手元の本文の行を見張り、版を添えてずれを渡す。索引の中身は変えない', () => {
+  it('ローカルの本文の行を監視、版を添えてずれを渡す。索引の中身は変えない', () => {
     const p = path.join(dir, 'projects', '-Users-me-workspace-alpha', `${NEW}.jsonl`);
     appendJson(p, ...lines(NEW));
     const seen: Drift[] = [];
@@ -721,7 +721,7 @@ describe('Claude Code との互換の見張り', () => {
     const sid = findSession(db, NEW)!;
     expect((db.prepare('select kind from event_index where session_id = ? order by seq').all(sid) as { kind: string }[]).map((r) => r.kind)).toEqual(['user', 'meta', 'system', 'meta']);
   });
-  it('他端末から降ろした写しは見張らない', () => {
+  it('他端末から取得したコピーは監視しない', () => {
     const p = path.join(dir, 'remote-copy.jsonl');
     appendJson(p, ...lines(NEW));
     ensureSession(db, NEW, '/Users/me/workspace/alpha', DEV);

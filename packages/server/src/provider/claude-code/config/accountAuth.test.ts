@@ -13,7 +13,7 @@ const univ: Account = { id: 'a1', name: '大学', dir: '/h/.claude-2', color: '#
 const OK = JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'taro@example.ac.jp', orgName: 'Example University', subscriptionType: 'enterprise' });
 
 describe('accountEnv', () => {
-  it('最初のアカウントは CLAUDE_CONFIG_DIR を外し、ほかは置き場を入れる。API キーの類は渡さない', () => {
+  it('最初のアカウントは CLAUDE_CONFIG_DIR を外し、ほかはディレクトリを入れる。API キーの類は渡さない', () => {
     const base = { PATH: '/bin', CLAUDE_CONFIG_DIR: '/stale', ANTHROPIC_API_KEY: 'k', ANTHROPIC_AUTH_TOKEN: 't', CLAUDE_CODE_OAUTH_TOKEN: 'o' };
     expect(accountEnv(primary, base)).toEqual({ PATH: '/bin' });
     expect(accountEnv(univ, base)).toEqual({ PATH: '/bin', CLAUDE_CONFIG_DIR: '/h/.claude-2' });
@@ -34,7 +34,7 @@ describe('parseAuthStatus', () => {
 });
 
 describe('AccountAuth', () => {
-  it('置き場を環境変数で渡して auth status を呼び、結果を覚える', async () => {
+  it('ディレクトリを環境変数で渡して auth status を呼び、結果を覚える', async () => {
     const run = vi.fn<RunClaude>(async () => ({ code: 0, stdout: OK }));
     const onChange = vi.fn();
     const auth = new AccountAuth({ claudeBin: () => '/bin/claude', run, now: () => 9, onChange });
@@ -71,7 +71,7 @@ describe('AccountAuth', () => {
     expect((await auth.refresh(univ))?.loggedIn).toBe(false);
   });
 
-  it('login は claude auth login を起こし、終わったら状態を読み直す。走っている間の二度目は起こさない', async () => {
+  it('login は claude auth login を起動し、終わったら状態を読み直す。走っている間の二度目は起動しない', async () => {
     let finish: (v: { code: number | null; stdout: string }) => void = () => {};
     const calls: string[][] = [];
     const run: RunClaude = (_bin, args) => {
@@ -230,7 +230,7 @@ describe('AccountAuth', () => {
   });
 });
 
-// npm で入れた Windows の claude は claude.cmd である。.cmd は cmd.exe を通さないと execFile が起こせず（EINVAL）、
+// npm で入れた Windows の claude は claude.cmd である。.cmd は cmd.exe を通さないと execFile が起動できず（EINVAL）、
 // 認証が読めないまま --remote-control が付かなかった。--help の読み取り（compat/cli.ts の readClaudeHelp）と同じく、.cmd と .bat だけ cmd.exe を通す。
 describe('claudeExecOf', () => {
   const ARGS = ['auth', 'status', '--json'];
@@ -238,18 +238,18 @@ describe('claudeExecOf', () => {
     expect(claudeExecOf('C:\\Users\\u\\App Data\\npm\\claude.cmd', ARGS, 'win32')).toEqual({ file: '"C:\\Users\\u\\App Data\\npm\\claude.cmd" auth status --json', args: [], shell: true });
     expect(claudeExecOf('C:\\tools\\claude.BAT', ['auth', 'login'], 'win32')).toEqual({ file: '"C:\\tools\\claude.BAT" auth login', args: [], shell: true });
   });
-  it('.exe と、Windows 以外はそのまま起こす', () => {
+  it('.exe と、Windows 以外はそのまま起動する', () => {
     expect(claudeExecOf('C:\\Users\\u\\.local\\bin\\claude.exe', ARGS, 'win32')).toEqual({ file: 'C:\\Users\\u\\.local\\bin\\claude.exe', args: ARGS, shell: false });
     expect(claudeExecOf('/usr/local/bin/claude.cmd', ARGS, 'darwin')).toEqual({ file: '/usr/local/bin/claude.cmd', args: ARGS, shell: false });
   });
 });
 
-describe('AccountAuth の本物の起こし方', () => {
+describe('AccountAuth の本物の起動し方', () => {
   let dir: string;
   beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-auth-')); });
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-  // Windows では偽の claude が .cmd になる。cmd.exe を通さないと起こせない。
+  // Windows では偽の claude が .cmd になる。cmd.exe を通さないと起動できない。
   it('偽の claude（Windows では .cmd）から認証を読む', async () => {
     const bin = writeFakeTool(dir, 'claude', {
       sh: `echo '{"loggedIn":true,"email":"user@example.com"}'`,

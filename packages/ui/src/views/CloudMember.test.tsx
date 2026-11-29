@@ -48,13 +48,13 @@ describe('参加コードで参加（試作 B2）', () => {
     expect(screen.getByLabelText('参加コード')).toBeInTheDocument();
   });
 
-  it('形の違うコードはその場で「参加コードの形が違います」と出し、送らない。正しいコードは半角にそろえて送る', () => {
+  it('形の違うコードはその場で「参加コードの形式が違います」と出し、送らない。正しいコードは半角にそろえて送る', () => {
     const onAction = vi.fn();
     render(ui(<CloudJoinSteps m={props({ join: { kind: 'code', check } })} onClose={() => {}} />, onAction));
     const field = screen.getByLabelText('参加コード');
     fireEvent.change(field, { target: { value: 'K7QM-2XF0' } });
     fireEvent.click(screen.getByRole('button', { name: '参加をリクエスト' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('参加コードの形が違います');
+    expect(screen.getByRole('alert')).toHaveTextContent('参加コードの形式が違います');
     expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'cloud.join.request' }));
     fireEvent.change(field, { target: { value: 'ｋ７ｑｍ－２ｘｆｄ' } });
     expect(screen.queryByRole('alert')).toBeNull();
@@ -161,7 +161,7 @@ describe('PC を追加（試作 A1）', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'investigate.open', op: 'cloud', message: '承認できませんでした（x）。新しい参加コードを発行して、もう一度試してください' });
   });
 
-  it('承認で欄が閉じ、完了の帯を出す', () => {
+  it('承認で欄が閉じ、完了のバナーを出す', () => {
     const { rerender } = render(ui(<AddPc m={props({ add: requested })} />));
     rerender(ui(<AddPc m={props({ add: { kind: 'done', name: 'pc-b' } })} />));
     expect(screen.queryByRole('region', { name: 'PC を追加' })).toBeNull();
@@ -267,7 +267,7 @@ describe('PC の表', () => {
 });
 
 describe('この PC の参加を解除', () => {
-  it('節の末尾の帯から確認を開き、削除するもの・削除しないもの・元に戻すにはを並べる。クラウドでの解除は既定でオン', () => {
+  it('節の末尾のバナーから確認を開き、削除するもの・削除しないもの・元に戻すにはを並べる。クラウドでの解除は既定でオン', () => {
     const onAction = vi.fn();
     render(ui(<CloudLeaveBand m={props()} />, onAction));
     fireEvent.click(screen.getByRole('button', { name: '参加を解除…' }));
@@ -303,7 +303,7 @@ describe('この PC の参加を解除', () => {
 });
 
 describe('この PC が解除されたとき', () => {
-  it('節の先頭に帯を出し、参加し直すか、同期の設定を削除するかを選べる', () => {
+  it('節の先頭にバナーを出し、参加し直すか、同期の設定を削除するかを選べる', () => {
     const onAction = vi.fn();
     render(ui(<CloudRevokedBand m={props({}, { sync: { ...SYNC, state: 'error', revoked: true, pending: 3 } })} joinCommand="hangar cloud join <URL>" />, onAction));
     expect(screen.getByRole('alert')).toHaveTextContent('この PC は同期から解除されました');
@@ -326,9 +326,9 @@ describe('スマホの接続（試作 A1）', () => {
     vi.useFakeTimers({ now: NOW });
     const onAction = vi.fn();
     const { rerender } = render(ui(both(props()), onAction));
-    expect(screen.getByText(/スマホで受信箱を見て/)).toBeInTheDocument();
+    expect(screen.getByText(/スマホで受信箱を確認し/)).toBeInTheDocument();
     // 解除の確認を無くしたので、なくしたときの注意は表の下の説明に置く。
-    expect(screen.getByText(/スマホで受信箱を見て/)).toHaveTextContent('スマホをなくしたときは、すぐに「解除」してください。');
+    expect(screen.getByText(/スマホで受信箱を確認し/)).toHaveTextContent('スマホを紛失したときは、すぐに「解除」してください。');
     expect(screen.getByText('「Remote Control を付けて起動する」の設定は「Claude Code」にあります。')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'スマホを接続' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'cloud.phone.pair' });
@@ -337,15 +337,15 @@ describe('スマホの接続（試作 A1）', () => {
     expect(qr.tagName.toLowerCase()).toBe('svg');
     expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M\d+ \d+h1v1h-1z/);
     expect(screen.getByText('残り 5:00')).toBeInTheDocument();
-    expect(screen.getByText(/この QR と「コードをコピー」でコピーしたコードは同じ内容です。どちらも人に見せたり、写真やメッセージで送ったりしないでください/)).toBeInTheDocument();
-    expect(screen.getByText('スマホのカメラで QR を読む')).toBeInTheDocument();
+    expect(screen.getByText(/この QR と「コードをコピー」でコピーしたコードは同じ内容です。どちらも他の人に見せたり、写真やメッセージで送信したりしないでください/)).toBeInTheDocument();
+    expect(screen.getByText('スマホのカメラで QR を読み取る')).toBeInTheDocument();
     // QR を出している間は見出しのボタンを隠す（閉じるか期限が切れたら戻る）。
     expect(screen.queryByRole('button', { name: 'スマホを接続' })).toBeNull();
     // QR の中身はリンクにも title にも出さない（QR とコピーのボタンだけ）。
     expect(document.body.innerHTML).not.toContain(PAIR);
   });
 
-  it('5 分たつと QR を薄くして「新しい QR を出す」を出し、押すと新しい QR を頼む', () => {
+  it('5 分たつと QR を薄くして「新しい QR を作成」を出し、押すと新しい QR を頼む', () => {
     vi.useFakeTimers({ now: NOW });
     const onAction = vi.fn();
     render(ui(both(props({ phone: ready })), onAction));
@@ -355,13 +355,13 @@ describe('スマホの接続（試作 A1）', () => {
     expect(document.querySelector('.cm-qr')).toHaveAttribute('data-dead', 'true');
     expect(screen.getByText('この QR は期限切れです')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'コードをコピー' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '新しい QR を出す' }));
+    fireEvent.click(screen.getByRole('button', { name: '新しい QR を作成' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'cloud.phone.pair' });
     // Runtime が expired にした後も同じ姿で、QR の中身を持たない。
     cleanup();
     render(ui(both(props({ phone: { kind: 'expired' } })), onAction));
     expect(document.querySelector('.cm-qr')).toHaveAttribute('data-dead', 'true');
-    expect(screen.getByRole('button', { name: '新しい QR を出す' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '新しい QR を作成' })).toBeInTheDocument();
   });
 
   it('QR を出している間に cloud-devices に新しい kind=mobile の行が現れたら「〈名前〉が接続しました」を出し、スマホの表に行が増える', () => {
@@ -374,10 +374,10 @@ describe('スマホの接続（試作 A1）', () => {
     expect(within(screen.getByRole('table', { name: 'PC' })).queryByText('iPhone')).toBeNull();
     expect(screen.getAllByText('iPhone が接続しました').length).toBeGreaterThan(0);
     expect(screen.getByText('この QR はもう使えません')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('iPhone が接続しました。上の一覧に並んでいます。');
+    expect(screen.getByRole('status')).toHaveTextContent('iPhone が接続しました。上の一覧に表示されています。');
   });
 
-  it('「コードをコピー」で pairText をクリップボードへ写し、「閉じる」で QR を閉じる', () => {
+  it('「コードをコピー」で pairText をクリップボードへコピー、「閉じる」で QR を閉じる', () => {
     vi.useFakeTimers({ now: NOW });
     const onAction = vi.fn();
     render(ui(both(props({ phone: ready })), onAction));
@@ -457,7 +457,7 @@ describe('スマホの接続（試作 A1）', () => {
     expect(screen.getByRole('note')).toHaveTextContent('QR に収まりませんでした');
   });
 
-  it('worker-too-old の帯に「エージェントで調査…」を置き、スマホの接続と今の互換値を渡す', () => {
+  it('worker-too-old のバナーに「エージェントで調査…」を置き、スマホの接続と今の互換値を渡す', () => {
     const onAction = vi.fn();
     render(ui(both(props({ phone: { kind: 'old', compat: 6 } })), onAction));
     fireEvent.click(screen.getByRole('button', { name: 'エージェントで調査…' }));
@@ -508,7 +508,7 @@ describe('スマホの接続の動き', () => {
     expect(animations).toHaveLength(0);
   });
 
-  it('QR の段は growIn で伸びて開き、閉じると collapseOut で畳んでから外す', async () => {
+  it('QR の段は growIn で伸びて開き、閉じると collapseOut で折りたたんでから外す', async () => {
     const { rerender, container } = render(both(props()));
     rerender(both(props({ phone: ready })));
     const panel = container.querySelector('.cm-pair')!;
@@ -534,7 +534,7 @@ describe('スマホの接続の動き', () => {
     expect(on(row)[0]!.frames[0]).toMatchObject({ height: '0px', opacity: 0 });
   });
 
-  it('「新しい QR を出す」の後、新しい券を待つ間も段を畳まず、薄い図のまま待つ', () => {
+  it('「新しい QR を作成」の後、新しい券を待つ間も段を折りたたまず、薄い図のまま待つ', () => {
     const { rerender, container } = render(both(props({ phone: { kind: 'expired' } })));
     const panel = container.querySelector('.cm-pair')!;
     animations = [];
@@ -549,14 +549,14 @@ describe('スマホの接続の動き', () => {
     expect(on(panel)).toHaveLength(0);
   });
 
-  it('解除した PC の行と、解除したスマホの行は collapseOut で畳んでから外す', async () => {
+  it('解除した PC の行と、解除したスマホの行は collapseOut で折りたたんでから外す', async () => {
     const all = (over: { desk?: number; p1?: number } = {}) => ({ state: 'ok' as const, devices: [dev('studio', { self: true }), dev('desk', { revokedAt: over.desk ?? null }), dev('p1', { name: 'iPhone', platform: null, kind: 'mobile', revokedAt: over.p1 ?? null })], creator: false, message: null });
     const { rerender } = render(both(props({ devices: all() })));
     expect(animations).toHaveLength(0);
     const pcs = screen.getByRole('table', { name: 'PC' });
     const deskRow = within(pcs).getByText('desk').closest('[role="rowgroup"]');
     rerender(both(props({ devices: all({ desk: NOW }), revoke: { id: 'desk', kind: 'done', name: 'desk' } })));
-    // 畳む間は同じ要素を描き続ける。
+    // 折りたたむ間は同じ要素を描き続ける。
     expect(within(pcs).getByText('desk').closest('[role="rowgroup"]')).toBe(deskRow);
     expect(on(deskRow).at(-1)!.frames.at(-1)).toMatchObject({ height: '0px', opacity: 0 });
     await done();
@@ -572,7 +572,7 @@ describe('スマホの接続の動き', () => {
     expect(screen.queryByText('iPhone')).toBeNull();
   });
 
-  it('スマホの「解除」の 1 クリックで行が collapseOut で畳まれ、右下に「元に戻す」を出す。元に戻すと行は growIn で戻る', async () => {
+  it('スマホの「解除」の 1 クリックで行が collapseOut で折りたたまれ、右下に「元に戻す」を出す。元に戻すと行は growIn で戻る', async () => {
     const devices = { state: 'ok' as const, devices: [dev('studio', { self: true }), dev('p1', { name: 'iPhone', platform: null, kind: 'mobile' })], creator: false, message: null };
     const store = (phoneUndo: { id: string; name: string } | null): Store => ({ ...initialStore(), sync: SYNC, desktop: true, device: { id: 'studio', name: 'studio' }, cloudMember: { ...initialCloudMember(), devices, phoneUndo } });
     const screenOf = (s: Store) => ui(<><CloudPhones m={presentCloudMember(s, NOW)} /><ToastStack {...presentToasts(initialState(), s, NOW)} /></>);
@@ -582,7 +582,7 @@ describe('スマホの接続の動き', () => {
     rerender(screenOf(store({ id: 'p1', name: 'iPhone' })));
     expect(on(row).at(-1)!.frames.at(-1)).toMatchObject({ height: '0px', opacity: 0 });
     expect(screen.getByText('iPhone を解除します')).toBeInTheDocument();
-    expect(screen.getByText('このあと iPhone からセッションを起動できなくなります。')).toBeInTheDocument();
+    expect(screen.getByText('以降、iPhone からセッションを起動できなくなります。')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '元に戻す' })).toBeInTheDocument();
     await done();
     expect(screen.queryByRole('table', { name: 'スマホ' })).toBeNull();
@@ -601,7 +601,7 @@ describe('スマホの接続の動き', () => {
     expect(animations).toHaveLength(0);
   });
 
-  it('解除の失敗の帯は PC の表の下に出し、行が「解除した PC」へ移っても残す', () => {
+  it('解除の失敗のバナーは PC の表の下に出し、行が「解除した PC」へ移っても残す', () => {
     motion('0ms');
     const onAction = vi.fn();
     const devices = (revokedAt: number | null) => ({ state: 'ok' as const, devices: [dev('studio', { self: true }), dev('desk', { revokedAt }), dev('pc-c')], creator: false, message: null });
@@ -613,7 +613,7 @@ describe('スマホの接続の動き', () => {
     expect(band()).toHaveTextContent('暗号鍵の配布が終わっていません。この PC が自動で再試行します。');
     // 行に結び付けない（表の中に置かない）。
     expect(within(screen.getByRole('table', { name: 'PC' })).queryByRole('alert')).toBeNull();
-    // サーバーが端末トークンを無効にした後で一覧を取り直すと、行は「解除した PC」へ移るが、帯は残る。
+    // サーバーが端末トークンを無効にした後で一覧を取り直すと、行は「解除した PC」へ移るが、バナーは残る。
     rerender(view(props({ devices: devices(NOW), revoke })));
     expect(within(screen.getByRole('table', { name: 'PC' })).queryByText('desk')).toBeNull();
     expect(within(screen.getByRole('table', { name: '解除した PC' })).getByText('desk')).toBeInTheDocument();
@@ -715,7 +715,7 @@ describe('設定のクラウド同期の節', () => {
   const SETTINGS = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: null, terminalApp: 'terminal' as const, editor: { id: 'vscode' as const, path: null, fileCmd: '', dirCmd: '', terminal: 'none' as const }, summaryHourlyCap: 20, nodePath: null, claudePath: null };
   const page = (over: Partial<Store>) => presentSettings({ ...initialState(), screen: { name: 'settings', at: 'cloud' } }, { ...initialStore(), settings: SETTINGS, device: { id: 'studio', name: 'studio' }, ...over }, NOW, 'darwin');
 
-  it('殻の中で同期していなければ、参加コードで参加の段を節の中で開く', () => {
+  it('デスクトップアプリの中で同期していなければ、参加コードで参加の段を節の中で開く', () => {
     render(ui(<SettingsScreen {...page({ desktop: true, sync: { ...SYNC, state: 'off', url: null } })} />));
     fireEvent.click(screen.getByRole('button', { name: '参加コードで参加' }));
     expect(screen.getByLabelText('接続先の URL')).toBeInTheDocument();
@@ -754,7 +754,7 @@ describe('設定のクラウド同期の節', () => {
     expect(screen.queryByRole('button', { name: 'スマホを接続' })).toBeNull();
   });
 
-  it('この PC が解除されていれば、節の先頭に帯を出し、参加の解除の帯は出さない', () => {
+  it('この PC が解除されていれば、節の先頭にバナーを出し、参加の解除のバナーは出さない', () => {
     render(ui(<SettingsScreen {...page({ desktop: true, sync: { ...SYNC, state: 'error', revoked: true } })} />));
     expect(screen.getByText('この PC は同期から解除されました')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'この PC の参加を解除' })).toBeNull();

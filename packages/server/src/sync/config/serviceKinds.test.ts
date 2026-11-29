@@ -100,7 +100,7 @@ describe('権限の鍵は、種類が自動でもいつも確認', () => {
     });
   });
 
-  it('settings が切なら、権限の鍵も送らず、届いても判定に載せない', () => {
+  it('settings が切なら、権限の鍵も送らず、到着しても判定に載せない', () => {
     const { svc, home } = make({ kinds: { settings: 'off' } });
     fs.writeFileSync(path.join(tmp, 'claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash(ls)'] } }));
     expect(svc.outgoing().items.map((i) => i.id).filter((id) => id.startsWith('settings:'))).toEqual([]);
@@ -121,7 +121,7 @@ describe('切の種類は送らず、受けても判定に載せない（試験 
     expect(m.offKinds).toEqual(['skills']);
   });
 
-  it('手元で skills が切なら、届いた skills は判定に載らない', () => {
+  it('ローカルで skills が切なら、受信した skills は判定に載らない', () => {
     const { svc, home } = make({ kinds: { skills: 'off' } });
     arrive(home, [
       { id: 'file:skills/s/SKILL.md', kind: 'skills', content: 'S' },
@@ -131,10 +131,10 @@ describe('切の種類は送らず、受けても判定に載せない（試験 
     expect(svc.dto().incoming).toBe(1);
   });
 
-  it('相手で skills が切なら、相手の束に skills が無くても、手元の skills を消去と読まない', () => {
+  it('他の PC で skills が切なら、他の PC の束に skills が無くても、ローカルの skills を消去と読まない', () => {
     const { svc, home, write } = make();
     write('skills/s/SKILL.md', 'S');
-    // 前回の共通に載っている（以前は相手も持っていた）。
+    // 前回の共通に載っている（以前は他の PC も持っていた）。
     arrive(home, [{ id: 'file:skills/s/SKILL.md', kind: 'skills', content: 'S' }], { targets: ['claude'] });
     expect(svc.inbox().items).toEqual([]);
     arrive(home, [], { targets: ['claude'], offKinds: ['skills'] });
@@ -166,7 +166,7 @@ describe('configKinds は hangar の好みで全部の PC に効く（試験 6�
     expect(HANGAR_PREF_KEYS).not.toContain('configApproval');
   });
 
-  it('届いた configKinds を適用すると、この PC の settings.json に書かれ、次の判定から効く', () => {
+  it('受信した configKinds を適用すると、この PC の settings.json に書かれ、次の判定から効く', () => {
     const { svc, home, box } = make();
     fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify({ workspaceRoot: '/w' }));
     const value = { skills: 'off', 'claude-hooks': 'auto' };

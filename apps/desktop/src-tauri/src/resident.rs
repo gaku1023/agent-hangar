@@ -1,9 +1,9 @@
-//! アプリの常駐（窓を閉じても動かし続ける）の、画面に依らない部分。
+//! アプリの常駐（ウィンドウを閉じても動かし続ける）の、画面に依らない部分。
 //! 設計は docs/design.md の「アプリの常駐」の節にある。
 //!
 //! 設定は `<HANGAR_HOME>/shell.json` に置く。
-//! サーバが止まっていても読め、ログイン項目の登録は殻にしかできないためで、サーバの設定と同期には載せない。
-//! 窓、トレイ、ログイン項目の実物に触る部分は lib.rs にあり、ここは決めること（設定の読み書き、起こし直しの上限、メニューの中身、文言）だけを持つ。
+//! サーバが止まっていても読め、ログイン項目の登録はRust 側にしかできないためで、サーバの設定と同期には載せない。
+//! ウィンドウ、トレイ、ログイン項目の実物に触る部分は lib.rs にあり、ここは決めること（設定の読み書き、再起動の上限、メニューの中身、文言）だけを持つ。
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::notify;
 
-/// ログイン時の起動に付ける引数。付いていれば窓を出さずに起動する。
+/// ログイン時の起動に付ける引数。付いていればウィンドウを出さずに起動する。
 pub const HIDDEN_ARG: &str = "--hidden";
 /// 設定のファイル名。
 pub const FILE: &str = "shell.json";
@@ -20,7 +20,7 @@ pub const FILE: &str = "shell.json";
 pub const MAX_ITEMS: usize = 10;
 /// メニューに出す題の長さの上限（文字数）。
 const MENU_TITLE_MAX: usize = 50;
-/// サーバが自分で落ちたときの起こし直しの上限。この間に `RESTART_MAX` 回まで。
+/// サーバが自分で落ちたときの再起動の上限。この間に `RESTART_MAX` 回まで。
 pub const RESTART_MAX: usize = 3;
 pub const RESTART_WINDOW: Duration = Duration::from_secs(600);
 /// トレイのアイコンの id。
@@ -29,7 +29,7 @@ pub const TRAY_ID: &str = "resident";
 /// windows/hooks.nsh のアンインストールが消す名前と同じにする（apps/desktop/test/config.test.ts が突き合わせる）。
 pub const LOGIN_ITEM_NAME: &str = "Hangar";
 
-/// 殻の設定。頁との JSON の鍵は camelCase。
+/// Rust 側の設定。ページとの JSON の鍵は camelCase。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -40,7 +40,7 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// `keepRunning` が切なら `openAtLogin` も切にする。
+    /// `keepRunning` がオフなら `openAtLogin` もオフにする。
     pub fn normalized(self) -> Self {
         Settings {
             keep_running: self.keep_running,
@@ -53,8 +53,8 @@ pub fn path(home: &Path) -> PathBuf {
     home.join(FILE)
 }
 
-/// 設定を読む。ファイルが無い、壊れている、型が違うときは既定（両方切）にする。
-/// 切のときは今の動きと完全に同じにするため、読めないものは切として扱う。
+/// 設定を読む。ファイルが無い、壊れている、型が違うときはデフォルト（両方オフ）にする。
+/// オフのときは今の動きと完全に同じにするため、読めないものはオフとして扱う。
 pub fn load(home: &Path) -> Settings {
     std::fs::read_to_string(path(home))
         .ok()
@@ -93,23 +93,23 @@ pub fn is_hidden_launch<S: AsRef<str>>(args: impl IntoIterator<Item = S>) -> boo
     args.into_iter().any(|a| a.as_ref() == HIDDEN_ARG)
 }
 
-/// 窓を出さずに起動するか。`--hidden` が付いていても、常駐が切なら今までどおり窓を出す。
+/// ウィンドウを出さずに起動するか。`--hidden` が付いていても、常駐がオフなら今までどおりウィンドウを出す。
 pub fn starts_hidden<S: AsRef<str>>(args: impl IntoIterator<Item = S>, s: &Settings) -> bool {
     s.keep_running && is_hidden_launch(args)
 }
 
-/// 窓の閉じるを、終了ではなく隠すに変えるか。main の窓で、常駐が入のときだけ。
+/// ウィンドウの閉じるを、終了ではなく隠すに変えるか。main のウィンドウで、常駐がオンのときだけ。
 pub fn hides_on_close(label: &str, s: &Settings) -> bool {
     label == "main" && s.keep_running
 }
 
-/// 殻がサーバの子を起こしてよいか。終了の手続きと、更新のインストーラへの引き渡しの間は起こさない。
-/// 止める側が先に印を立ててから子の枠を握り、起こす側は枠を握ったまま印を見る。どちらの順でも子は残らない。
+/// Rust 側がサーバの子を起動してよいか。終了の手続きと、更新のインストーラへの引き渡しの間は起動しない。
+/// 止める側が先に印を立ててから子の枠を握り、起動する側は枠を握ったまま印を見る。どちらの順でも子は残らない。
 pub fn server_may_start(exiting: bool, handing_over: bool) -> bool {
     !exiting && !handing_over
 }
 
-/// サーバの起こし直しの上限。`RESTART_WINDOW` の間に `RESTART_MAX` 回まで許す。
+/// サーバの再起動の上限。`RESTART_WINDOW` の間に `RESTART_MAX` 回まで許す。
 #[derive(Debug)]
 pub struct RestartLimiter {
     max: usize,
@@ -130,7 +130,7 @@ impl RestartLimiter {
         Self::new(RESTART_MAX, RESTART_WINDOW)
     }
 
-    /// いま起こし直してよいか。よければ 1 回に数える。
+    /// いま再起動てよいか。よければ 1 回に数える。
     pub fn allow(&mut self, now: Instant) -> bool {
         while let Some(first) = self.at.front() {
             if now.saturating_duration_since(*first) >= self.window {
@@ -147,7 +147,7 @@ impl RestartLimiter {
     }
 }
 
-/// 頁が渡す入力待ちの 1 件。
+/// ページが渡す入力待ちの 1 件。
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Waiting {
@@ -155,7 +155,7 @@ pub struct Waiting {
     pub title: String,
 }
 
-/// 頁から来た一覧を確かめる。
+/// ページから来た一覧を確かめる。
 /// 不正な id は捨て、題は通知と同じ整え方（`notify::waiting`）にし、同じ id は 1 件にして、上限で切る。
 pub fn clean_waiting(items: Vec<Waiting>, lang: &str) -> Vec<Waiting> {
     let mut out: Vec<Waiting> = Vec::new();
@@ -220,7 +220,7 @@ pub fn parse_menu_id(id: &str) -> Option<MenuAction> {
     }
 }
 
-/// 殻の文言。言語は設定の language（ja か en）で、en のほかは日本語にする。
+/// Rust 側の文言。言語は設定の language（ja か en）で、en のほかは日本語にする。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Words {
     pub open: &'static str,
@@ -288,7 +288,7 @@ pub fn with_badge(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
             let d = (dx * dx + dy * dy).sqrt();
             if d <= r {
                 let i = ((y * width + x) * 4) as usize;
-                // 縁の 1 字分は白にして、どんな背景でも丸が見えるようにする。
+                // 端の 1 ピクセル分は白にして、どんな背景でも丸が見えるようにする。
                 let rgb: [u8; 3] = if d > r - (r * 0.25).max(1.0) {
                     [255, 255, 255]
                 } else {

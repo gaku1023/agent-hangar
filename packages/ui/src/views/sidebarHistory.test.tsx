@@ -41,7 +41,7 @@ describe('サイドバーの戻る・進む（案 3：開閉の隣にいつも�
     expect(screen.getByRole('button', { name: '戻る' })).not.toHaveAttribute('aria-disabled');
   });
 
-  it('畳んだ帯でも同じ 2 つを出す', () => {
+  it('折りたたんだサイドバーでも同じ 2 つを出す', () => {
     render(view({ back: true, forward: true }, vi.fn(), true));
     expect(screen.getByRole('button', { name: '戻る' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '進む' })).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe('戻れる・進めるの状態（hash.changed に添える）', () => 
 
 describe('ホームの丸と戻る・進むが重ならない', () => {
   const base = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../styles/base.css'), 'utf8');
-  it('開いた帯でも、ホームの数の丸はアイコンの右上に載せる（畳んだ帯と同じ置き方）。項目の右端には置かない', () => {
+  it('開いたサイドバーでも、ホームの数の丸はアイコンの右上に載せる（折りたたんだサイドバーと同じ置き方）。項目の右端には置かない', () => {
     // 戻る・進むと開閉に幅を取られ、ホームの項目は「ホーム」と 2 桁の丸が入り切らない。右端に置くと ‹ にかぶる。
     expect(base).toMatch(/\.shell:not\(\[data-sidebar='collapsed'\]\) \.nav-row > \.nav-item \{[^}]*position: relative/);
     expect(base).toMatch(/\.shell:not\(\[data-sidebar='collapsed'\]\) \.nav-row \.nav-count \{[^}]*position: absolute[^}]*min-width: 16px[^}]*height: 16px/);

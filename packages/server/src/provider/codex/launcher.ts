@@ -11,7 +11,7 @@ import type { InjectionEntry, LaunchPlan, LaunchSpec, SessionMode } from '../../
  * ~/.codex の設定ファイルは書かない（`-c` だけ）。
  */
 
-/** hangar の MCP の名前。Codex の設定の `mcp_servers.<名前>` の鍵で、道具は `mcp__hangar` の名前空間に載る。 */
+/** hangar の MCP の名前。Codex の設定の `mcp_servers.<名前>` の鍵で、ツールは `mcp__hangar` の名前空間に載る。 */
 export const HANGAR_MCP_NAME = 'hangar';
 /** MCP の bearer token を入れる環境変数の名前。値は app-server の環境にだけ置き、argv にも設定にも載せない。 */
 export const MCP_TOKEN_ENV = 'HANGAR_CODEX_MCP_TOKEN';
@@ -75,7 +75,7 @@ export function codexAppServerConfig(spec: LaunchSpec, perm: CodexPermission): s
   const out = [
     `mcp_servers.${HANGAR_MCP_NAME}.url=${toml(spec.mcp.url)}`,
     `mcp_servers.${HANGAR_MCP_NAME}.bearer_token_env_var=${toml(MCP_TOKEN_ENV)}`,
-    // 注釈の無い道具は既定で承認が要り、承認を待つ手が無い（never だと失敗する）。hangar の道具は承認なしで呼ばせる。
+    // 注釈の無いツールは既定で承認が要り、承認を待つ手が無い（never だと失敗する）。hangar のツールは承認なしで呼ばせる。
     `mcp_servers.${HANGAR_MCP_NAME}.default_tools_approval_mode="approve"`,
     `sandbox_mode=${toml(flags.sandbox)}`,
     `approval_policy=${toml(flags.approval)}`,
@@ -89,11 +89,11 @@ export function codexAppServerConfig(spec: LaunchSpec, perm: CodexPermission): s
 }
 
 /**
- * tmux の中で起こす TUI の argv と環境。
+ * tmux の中で起動する TUI の argv と環境。
  * 新しい会話で ID がまだ無い（pending:）ときは、resume を付けずにつなぐ。TUI が自分でスレッドを作り、hangar は `thread/started` で ID を知る。
  * token は環境変数（TUI_TOKEN_ENV）で渡し、argv に載せない。秘密の環境（secretEnv）として 0600 のファイルから包みが読んで消す（launch/secretEnv.ts）。
  * Claude だけの指定（アカウント、worktree、追加ディレクトリ、Remote Control）は捨てる。RunManager が入口で断る。
- * 起こすものへは CLAUDE 系と HANGAR_* を持ち込まない。CLAUDE_CONFIG_DIR は効かせない。CODEX_HOME は、選んだ Codex のアカウントの置き場（spec.env）だけを効かせる。
+ * 起動するものへは CLAUDE 系と HANGAR_* を持ち込まない。CLAUDE_CONFIG_DIR は効かせない。CODEX_HOME は、選んだ Codex のアカウントのディレクトリ（spec.env）だけを効かせる。
  */
 export function planCodex(bin: string, mode: SessionMode, spec: LaunchSpec, remote: { args: string[]; env: Record<string, string> }, droppedEnv: readonly string[]): LaunchPlan {
   // フォークは、呼び手が materialize（thread/fork）で作ったスレッドの ID を newId に入れて渡す。TUI は新しいスレッドを resume でつなぐ。
@@ -106,7 +106,7 @@ export function planCodex(bin: string, mode: SessionMode, spec: LaunchSpec, remo
   if (effort) argv.push('-c', `model_reasoning_effort=${toml(effort)}`);
   if (threadId.startsWith(PENDING_PREFIX)) argv.push('-s', flags.sandbox, '-a', flags.approval);
   else argv.push('resume', threadId);
-  // 選んだアカウントの置き場（CODEX_HOME）は効かせる。最初のアカウントでは spec.env に無いので、利用者の環境の CODEX_HOME が漏れないよう外す。
+  // 選んだアカウントのディレクトリ（CODEX_HOME）は効かせる。最初のアカウントでは spec.env に無いので、利用者の環境の CODEX_HOME が漏れないよう外す。
   const home = spec.env.CODEX_HOME?.trim();
   return { argv, env: home ? { CODEX_HOME: home } : {}, secretEnv: { ...remote.env }, unset: [...new Set([...droppedEnv, 'CLAUDE_CONFIG_DIR', ...(home ? [] : ['CODEX_HOME'])])] };
 }

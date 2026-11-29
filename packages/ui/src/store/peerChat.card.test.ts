@@ -6,7 +6,7 @@ const card: PeerChatCard = { aside: null, turnFrom: 0, digest: { sessionId: 's',
 const update = (over: Partial<PeerChatUpdate> = {}): PeerChatUpdate => ({ sessionId: 's', link: 'online', replace: false, status: 'busy', items: [], queued: [], cursor: null, ...over });
 
 describe('PeerChatSlice.card', () => {
-  it('update の札の材料を持ち、材料の無い update（古い相手、止まった会話）で外す', () => {
+  it('update のカードの材料を持ち、材料の無い update（古い接続先、止まった会話）で外す', () => {
     const s = applyUpdate(emptySlice('v'), update({ card }));
     expect(s.card).toEqual(card);
     expect(applyUpdate(s, update()).card).toBeNull();

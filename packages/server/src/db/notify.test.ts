@@ -12,7 +12,7 @@ function watch(db: ReturnType<typeof openDb>) {
 }
 
 describe('行の変化の購読', () => {
-  it('共有の表の書き込みは write で届き、消した行は delete で届く', () => {
+  it('共有の表の書き込みは write で配信され、消した行は delete で配信される', () => {
     const db = openDb(':memory:');
     const other = openDb(':memory:');
     const w = watch(db);
@@ -23,7 +23,7 @@ describe('行の変化の購読', () => {
     w.off();
   });
 
-  it('主キーが id でない表は、その主キーの値で届く', () => {
+  it('主キーが id でない表は、その主キーの値で配信される', () => {
     const db = openDb(':memory:');
     upsertShared(db, 'projects', PROJECT('p1'), 'd');
     const w = watch(db);
@@ -32,7 +32,7 @@ describe('行の変化の購読', () => {
     w.off();
   });
 
-  it('解除したら届かない', () => {
+  it('解除したら配信されない', () => {
     const db = openDb(':memory:');
     const w = watch(db);
     upsertShared(db, 'projects', PROJECT('p1'), 'd');
@@ -42,7 +42,7 @@ describe('行の変化の購読', () => {
     expect(w.seen).toEqual(['write:upsert:projects:p1']);
   });
 
-  it('同期の apply と、書き込みを伴わない touch は、別の出どころで届く', () => {
+  it('同期の apply と、書き込みを伴わない touch は、別の出どころで配信される', () => {
     const db = openDb(':memory:');
     const w = watch(db);
     noteApplied(db, 'sessions', 's1', 'upsert');
@@ -65,7 +65,7 @@ describe('行の変化の購読', () => {
 });
 
 describe('トランザクションの中の知らせ', () => {
-  it('確定してから、書いた順に 1 行 1 回で届く', async () => {
+  it('確定してから、書いた順に 1 行 1 回で配信される', async () => {
     const db = openDb(':memory:');
     const w = watch(db);
     db.transaction(() => {
@@ -81,7 +81,7 @@ describe('トランザクションの中の知らせ', () => {
     w.off();
   });
 
-  it('同じ行を書いてから消したら、最後の操作で届く', async () => {
+  it('同じ行を書いてから消したら、最後の操作で配信される', async () => {
     const db = openDb(':memory:');
     const w = watch(db);
     db.transaction(() => {
@@ -93,7 +93,7 @@ describe('トランザクションの中の知らせ', () => {
     w.off();
   });
 
-  it('巻き戻った書き込みは届かない', async () => {
+  it('巻き戻った書き込みは配信されない', async () => {
     const db = openDb(':memory:');
     const w = watch(db);
     expect(() => db.transaction(() => {
@@ -134,7 +134,7 @@ describe('トランザクションの中の知らせ', () => {
 
 // 書かずに試す（hangar project add --dry-run などの試し、2026-10-15）。
 describe('tryWrites（書き込みを試して捨てる）', () => {
-  it('中で書いた行は残らず、changes にも積まれず、write も touch も届かない', async () => {
+  it('中で書いた行は残らず、changes にも積まれず、write も touch も配信されない', async () => {
     const db = openDb(':memory:');
     const w = watch(db);
     const out = tryWrites(db, () => {

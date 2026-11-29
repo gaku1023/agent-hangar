@@ -55,7 +55,7 @@ describe('表の鍵', () => {
 });
 
 describe('同じファイルの編集', () => {
-  it('「このファイルでは表示しない」は相手とパスを渡し、応答は Store に入れない（写しは session.upsert で消える）', async () => {
+  it('「このファイルでは表示しない」は相手とパスを渡し、応答は Store に入れない（コピーは session.upsert で消える）', async () => {
     const dismissOverlap = vi.fn(async () => {});
     const r = await runRow({ type: 'overlap.dismiss', sessionId: 's1', with: 's2', paths: ['/w/a.ts'] }, fakeApi({ dismissOverlap }));
     expect(dismissOverlap.mock.calls).toEqual([['s1', 's2', ['/w/a.ts']]]);
@@ -68,12 +68,12 @@ describe('プロジェクト', () => {
     const setProjectStatus = vi.fn(async () => ({ id: 'p1' }) as never);
     const r = await runRow({ type: 'project.setStatus', id: 'p1', status: 'paused' }, fakeApi({ setProjectStatus }));
     expect(setProjectStatus.mock.calls).toEqual([['p1', 'paused']]);
-    // 画面の正は後から届く project.upsert である。
+    // 画面の正は後から到着する project.upsert である。
     expect(r.called).toBe(true);
     expect(r.store).toBe(r.during);
     expect(r.toast).toBeNull();
   });
-  it('名前の変更は renameProject を呼び、応答は Store に入れない（画面の正は後から届く project.upsert）', async () => {
+  it('名前の変更は renameProject を呼び、応答は Store に入れない（画面の正は後から到着する project.upsert）', async () => {
     const renameProject = vi.fn(async () => ({}) as never);
     const r = await runRow({ type: 'project.rename', id: 'p1', name: '新しい名前' }, fakeApi({ renameProject }));
     expect(renameProject.mock.calls).toEqual([['p1', '新しい名前']]);
@@ -131,21 +131,21 @@ describe('セッション', () => {
     const api = fakeApi();
     const r = await runRow({ type: 'session.state.reject', id: 's1' }, api);
     expect(vi.mocked(api.rejectSessionState).mock.calls).toEqual([['s1']]);
-    // 画面の正は後から届く session.upsert である。
+    // 画面の正は後から到着する session.upsert である。
     expect(r.store).toBe(r.during);
   });
   it('セッションの移動は moveSession を呼び、応答は Store に入れない', async () => {
     const api = fakeApi();
     const r = await runRow({ type: 'session.move', id: 's1', projectId: 'p2' }, api);
     expect(vi.mocked(api.moveSession).mock.calls).toEqual([['s1', 'p2']]);
-    // 画面の正は後から届く session.upsert である。
+    // 画面の正は後から到着する session.upsert である。
     expect(r.store).toBe(r.during);
   });
   it('セッションの削除は deleteSession を呼び、応答は Store に入れない', async () => {
     const api = fakeApi();
     const r = await runRow({ type: 'session.delete', id: 's1' }, api);
     expect(vi.mocked(api.deleteSession).mock.calls).toEqual([['s1']]);
-    // 画面の正は後から届く session.removed である。
+    // 画面の正は後から到着する session.removed である。
     expect(r.store).toBe(r.during);
   });
   it('要約の作り直しは regenerateSummary を呼ぶだけで、結果は待たない', async () => {
@@ -184,7 +184,7 @@ describe('作業台', () => {
     // ほかの失敗は、ふつうどおりトーストにする（投げ直す）。
     await expect(runRow({ type: 'session.openFile', sessionId: 's1', path: '/w/a.ts', line: 3 }, fakeApi({ openEditor: vi.fn(async () => { throw new Error('boom'); }) }))).rejects.toThrow('boom');
   });
-  it('セットアップのすゝめの中身を見るは、写した md をエディタで開く。見つからなければ同じ面を出し、今回だけのエディタで送り直せる', async () => {
+  it('セットアップのすゝめの中身を見るは、コピーした md をエディタで開く。見つからなければ同じ面を出し、今回だけのエディタで送り直せる', async () => {
     const missing = { code: 'editor_missing' as const, error: 'Cursor が見つかりません', editor: 'cursor' as const, name: 'Cursor', lastPath: null, others: ['vscode' as const] };
     const openSetupGuide = vi.fn(async (once?: string) => { if (!once) throw new EditorMissingApiError(missing); });
     const r = await runRow({ type: 'setupGuide.openEditor' }, fakeApi({ openSetupGuide }));
@@ -263,7 +263,7 @@ describe('アカウント', () => {
     expect(vi.mocked(api.refreshAccount).mock.calls).toEqual([['a3']]);
     expect(stores).toEqual([next, next, next, next]);
   });
-  it('ログインは loginAccount を呼ぶだけで、進みは後から届く', async () => {
+  it('ログインは loginAccount を呼ぶだけで、進みは後から到着する', async () => {
     const loginAccount = vi.fn(async () => {});
     const r = await runRow({ type: 'account.login', accountId: 'a1' }, fakeApi({ loginAccount }));
     expect(loginAccount.mock.calls).toEqual([['a1']]);
@@ -331,7 +331,7 @@ describe('設定の同期（作り直した実装）', () => {
 });
 
 describe('非対話の会話', () => {
-  it('件数だけを読み、頁は後ろへ足し、DTO は sessions に入れる', async () => {
+  it('件数だけを読み、ページは後ろへ足し、DTO は sessions に入れる', async () => {
     const dto = (id: string) => ({ id, projectId: 'p1', headless: true as const }) as never;
     const api = fakeApi({ headless: vi.fn(async (_p: string, limit?: number, offset?: number) => ({ total: 3, sessions: limit === undefined ? [] : offset === 0 ? [dto('a'), dto('b')] : [dto('c')] })) });
     const count = await runRow({ type: 'project.headless.load', projectId: 'p1' }, api);
@@ -395,7 +395,7 @@ describe('opencode のプロバイダー（設定）', () => {
     expect(JSON.stringify(r.store)).not.toContain(SECRET);
   });
 
-  it('ログインを始めて進みを聞く。始め直したあとに届いた古い答えは捨て、取り消すと消える', async () => {
+  it('ログインを始めて進みを聞く。始め直したあとに到着した古い答えは捨て、取り消すと消える', async () => {
     const opencodeLoginStatus = vi.fn(async () => ({ status: 'complete' as const, message: null }));
     const started = await runRow({ type: 'opencode.providers.login', id: 'github-copilot', method: 'device' }, fakeApi());
     expect(started.store.opencodeProviders?.login).toMatchObject({ id: 'github-copilot', status: 'pending', attempt: { attemptId: 'a1' } });
@@ -413,7 +413,7 @@ describe('opencode のプロバイダー（設定）', () => {
   });
 });
 
-describe('閉じている間に溜まったイベントの札', () => {
+describe('閉じている間に溜まったイベントの通知カード', () => {
   const held = [{ bindingId: 'b1', facts: [{ source: 'github' as const, event: 'ci_done', repo: 'o/r', number: 3, receivedAt: 1 }] }];
   const SYNC = { state: 'ok', revoked: false, workerCompat: 12 } as never;
   const ready = (): Store => ({ ...initialStore(), sync: SYNC });
@@ -444,7 +444,7 @@ describe('閉じている間に溜まったイベントの札', () => {
     expect(r.store.heldEvents).toEqual([]);
     await expect(runRow({ type: 'heldEvents.run', choices }, fakeApi({ runHeldEvents: vi.fn(async () => { throw new Error('busy'); }) }), ready())).rejects.toThrow('busy');
   });
-  it('選びを送ったあとの読み直しだけが失敗しても、送った分は済んでいるので札は下げる', async () => {
+  it('選びを送ったあとの読み直しだけが失敗しても、送った分は済んでいるので通知カードは下げる', async () => {
     const r = await runRow({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'skip' }] }, fakeApi({ runHeldEvents: vi.fn(async () => ({ ok: true })), heldEvents: vi.fn(async () => { throw new Error('down'); }) }), { ...ready(), heldEvents: held });
     expect(r.store.heldEvents).toEqual([]);
   });
@@ -506,7 +506,7 @@ describe('予定の画面のイベント', () => {
     const removed = await runRow({ type: 'events.remove', id: 'b1' }, apiWith(down));
     expect(removed.store.eventTrigger.error).toBeNull();
   });
-  it('rev は読み直しと操作が済んだときに進み、始めたときには進めない（repo の札が取り直す合図）', async () => {
+  it('rev は読み直しと操作が済んだときに進み、始めたときには進めない（repo のラベルが取り直す合図）', async () => {
     const r = await runRow({ type: 'events.load' }, apiWith());
     expect(r.store.eventTrigger.rev).toBe(r.during.eventTrigger.rev + 1);
     // 一覧が同じままの読み直しでは、Store も rev も動かさない。

@@ -22,7 +22,7 @@ import { RunManager } from './manager.ts';
 
 type Row = { id: string; provider: string; provider_session_id: string; cwd: string; project_id: string | null };
 
-// 統括を Codex で起こす（docs/design.md「統括」）。偽の codex の app-server を本当に起こし、画面は開いた中身を記録するだけにする。
+// 統括を Codex で起動する（docs/design.md「統括」）。偽の codex の app-server を本当に起動し、画面は開いた中身を記録するだけにする。
 posixDescribe('RunManager.startOrchestrator（Codex）', () => {
   let db: Db;
   let home: string;
@@ -82,7 +82,7 @@ posixDescribe('RunManager.startOrchestrator（Codex）', () => {
   /** app-server の -c の値（key=value の value）。 */
   const configOf = (argv: string[], key: string): string | undefined => argv.find((a) => a.startsWith(`${key}=`))?.slice(key.length + 1);
 
-  it('専用の cwd、read-only の sandbox、承認 never（昇格を求められない）、役の文、設定のモデルと effort で起こす。プロジェクトの段は足さず、プロジェクトにも属さない', async () => {
+  it('専用の cwd、read-only の sandbox、承認 never（昇格を求められない）、役の文、設定のモデルと effort で起動する。プロジェクトの段は足さず、プロジェクトにも属さない', async () => {
     const { rm, opened, boots } = make();
     const r = await rm.startOrchestrator({ agent: 'codex' });
     const dir = path.join(home, 'orchestrator');
@@ -112,7 +112,7 @@ posixDescribe('RunManager.startOrchestrator（Codex）', () => {
     expect(cmd.slice(cmd.indexOf(path.join(home, 'cx', 'codex')))).toEqual(expect.arrayContaining(['-s', 'read-only', '-a', 'on-request']));
   });
 
-  it('Claude Code を渡す（または省く）と、今までどおり同期で起こす', () => {
+  it('Claude Code を渡す（または省く）と、今までどおり同期で起動する', () => {
     const { rm } = make();
     const r = rm.startOrchestrator({ agent: 'claude-code' });
     expect(r).not.toBeInstanceOf(Promise);
@@ -126,7 +126,7 @@ posixDescribe('RunManager.startOrchestrator（Codex）', () => {
     expect(boots()).toEqual([]);
   });
 
-  it('再開でも read-only と役の文で起こす', async () => {
+  it('再開でも read-only と役の文で起動する', async () => {
     const EXT = '01bffff0-0000-7000-8000-00000000e0a1';
     const dir = path.join(home, 'orchestrator');
     fs.mkdirSync(dir, { recursive: true });

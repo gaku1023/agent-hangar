@@ -21,7 +21,7 @@ const until = async (f: () => boolean, ms = 5000): Promise<void> => {
 
 const SNAP = { limitId: 'codex', primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 4_000_000_000 }, secondary: { usedPercent: 3, windowDurationMins: 10080, resetsAt: 4_000_500_000 }, planType: 'plus' };
 
-// 起こした会話の接続から枠を読む（driver が codexUsage.track / untrack を呼ぶ位置）。
+// 起動した会話の接続から枠を読む（driver が codexUsage.track / untrack を呼ぶ位置）。
 posixDescribe('Codex の driver と使用量のつなぎ（B7b）', () => {
   let dir: string;
   let cwd: string;
@@ -54,7 +54,7 @@ posixDescribe('Codex の driver と使用量のつなぎ（B7b）', () => {
   };
   const spec = (over: Partial<LaunchSpec> = {}): LaunchSpec => ({ cwd, hangarSessionId: 's1', instructions: [], mcp: { url: 'http://127.0.0.1:4177/mcp/s/s1', secret: 's' }, env: {}, ...over });
 
-  it('初期プロンプトあり：起こした会話の枠が載り、止めたら untrack する', async () => {
+  it('初期プロンプトあり：起動した会話の枠が載り、止めたら untrack する', async () => {
     const { d, tracker, tracked, untracked } = make();
     const r = (await d.launch.materialize!({ kind: 'start' }, spec({ prompt: 'work' }))) as { providerSessionId: string };
     await until(() => tracker.of('codex') !== null);
@@ -71,7 +71,7 @@ posixDescribe('Codex の driver と使用量のつなぎ（B7b）', () => {
     expect(tracked).toEqual(['ext-thread']);
   });
 
-  it('hangar を起こし直したあと：つなぎ直した接続で枠を読む', async () => {
+  it('hangar を再起動したあと：つなぎ直した接続で枠を読む', async () => {
     const a = make();
     const r = (await a.d.launch.materialize!({ kind: 'start' }, spec({ prompt: 'work' }))) as { providerSessionId: string };
     await until(() => a.tracker.of('codex') !== null);

@@ -75,7 +75,7 @@ export class ReportService {
 
   /**
    * 承認の検査を下書きの検索より先に行う。承認が無ければ下書きは残し、承認を得た後にそのまま送れるようにする。
-   * gh で作るのに失敗したらブラウザへ回す。送り先へ届いたかは分からないので、下書きは送る操作を始めた時点で消す。
+   * gh で作るのに失敗したらブラウザへ回す。送り先へ到達したかは分からないので、下書きは送る操作を始めた時点で消す。
    */
   async submit(args: Record<string, unknown>): Promise<SubmitResult> {
     if (args.confirmed !== true) throw new MessageError(msg('report.submit.notConfirmed'));

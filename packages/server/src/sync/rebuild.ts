@@ -9,35 +9,35 @@ import type { SyncStateStore } from './state.ts';
 /**
  * 作り直しの 3 つの道（設計書「作り直しの手順」）。
  *
- * 新しいクラウドへ移ると、手元の記録は前のクラウドのものしか残っていない。
+ * 新しいクラウドへ移ると、ローカルの記録は前のクラウドのものしか残っていない。
  * 台帳（file_sync）は「上げ済み」と言い、区切り（lastSeq、filesSeq）は前のクラウドの連番を指し、送り済みの行は二度と送らない。
- * そのままでは、新しいクラウドには作り直した後に動いたものしか届かない。
+ * そのままでは、新しいクラウドには作り直した後に動いたものしか到着しない。
  * 接続先の印（cloudId）が前と違えば、ここで記録を戻して全部を送り直す。
  */
 
 /**
- * remote/ の写しを上げ直す印の、台帳（file_sync）の kind。
- * 本文の台帳（kind が transcript）を引く問い合わせ（引き継ぎ、再開の写し、削除）に混ざらないよう、別の kind にする。
- * sha256 が空の行はまだ上げていない写しで、uploader の走査が拾う。
+ * remote/ のコピーを上げ直す印の、台帳（file_sync）の kind。
+ * 本文の台帳（kind が transcript）を引く問い合わせ（引き継ぎ、再開のコピー、削除）に混ざらないよう、別の kind にする。
+ * sha256 が空の行はまだ上げていないコピーで、uploader の走査が検出する。
  */
 export const RELAY_KIND = 'remote_copy';
 
 /**
- * 作り直しから写しを上げ始めるまでの日数（ミリ秒）。
+ * 作り直しからコピーを上げ始めるまでの日数（ミリ秒）。
  * 元の PC が新しいクラウドに参加し直せば、自分の本文を自分で上げる。
- * 各 PC が他の PC の写しをすぐに上げると、同じ本文が PC の台数の 2 乗の数だけ上がる。
- * そこで、元の PC が参加し直す時間を待ち、待っても名簿に居ない PC の写しだけを上げる（sync/uploader.ts の sweepRelays）。
+ * 各 PC が他の PC のコピーをすぐに上げると、同じ本文が PC の台数の 2 乗の数だけ上がる。
+ * そこで、元の PC が参加し直す時間を待ち、待っても名簿に居ない PC のコピーだけを上げる（sync/uploader.ts の sweepRelays）。
  */
 export const RELAY_HOLD_MS = 3 * 86_400_000;
 
-/** remote/ の写しの台帳の鍵。降ろした写しの鍵（transcripts/<元の PC>/...）と重ならないよう、頭に relay: を付ける。 */
+/** remote/ のコピーの台帳の鍵。ダウンロードしたコピーの鍵（transcripts/<元の PC>/...）と重ならないよう、頭に relay: を付ける。 */
 export function relayLedgerKey(origin: string, rel: string): string | null {
   const k = ledgerKeyOfPath(origin, rel);
   return k === null ? null : `relay:${k}`;
 }
 
 /**
- * 写しの相対パス（projects/ の下）から、セッションの ID とサブエージェントの ID を取り出す。形が違えば null。
+ * コピーの相対パス（projects/ の下）から、セッションの ID とサブエージェントの ID を取り出す。形が違えば null。
  * 主線は projects/<フォルダ>/<uuid>.jsonl、サブエージェントは projects/<フォルダ>/<uuid>/subagents/agent-<id>.jsonl である。
  */
 export function relayTargetOf(rel: string): { sessionId: string; agentId: string | null } | null {
@@ -54,7 +54,7 @@ export function relayTargetOf(rel: string): { sessionId: string; agentId: string
   return null;
 }
 
-/** remote/<元の PC>/projects の下の写しを、相対パス（projects/...）で並べる。リンクは辿らない。 */
+/** remote/<元の PC>/projects の下のコピーを、相対パス（projects/...）で並べる。リンクは辿らない。 */
 function listRemoteCopies(dir: string): string[] {
   const out: string[] = [];
   const walk = (abs: string, rel: string): void => {
@@ -91,7 +91,7 @@ function requeueSharedRows(db: Db, deviceId: string): number {
   return n;
 }
 
-/** remote/ にある他の PC の写しを、上げ直す対象として台帳に置く。自分の ID の下の写しは原本が ~/.claude にあるので置かない。 */
+/** remote/ にある他の PC のコピーを、上げ直す対象として台帳に置く。自分の ID の下のコピーは原本が ~/.claude にあるので置かない。 */
 function queueRemoteCopies(db: Db, home: string, deviceId: string): number {
   const root = remoteRoot(home);
   let origins: fs.Dirent[];
@@ -114,15 +114,15 @@ function queueRemoteCopies(db: Db, home: string, deviceId: string): number {
  * 接続先の印（cloudId）が前と違えば、新しいクラウドへ全部を送り直す支度をする。
  *
  * 1. この PC が上げた本文の台帳（file_sync の自分の行）と、諦めた控え（sync_state の skipped:）を消す。走査が全部の本文を積み直す。
- * 2. 区切り（lastSeq、filesSeq、snapshotDone と、飛ばした行の控え）を戻す。新しいクラウドの写しと索引を頭から読む。
+ * 2. 区切り（lastSeq、filesSeq、snapshotDone と、飛ばした行の控え）を戻す。新しいクラウドのコピーと索引を頭から読む。
  * 3. 共有テーブルの全行を changes に積み直す。前のクラウドへ送り済みの行も、他の PC が書いた行も送る。
- * 4. remote/ にある他の PC の写しを、元の PC の ID を origin にして、自分の device_id の下へ上げる対象に置く。元の PC がもう無くても、本文が新しいクラウドに残る。
+ * 4. remote/ にある他の PC のコピーを、元の PC の ID を origin にして、自分の device_id の下へ上げる対象に置く。元の PC がもう無くても、本文が新しいクラウドに残る。
  *    上げるのは作り直しから RELAY_HOLD_MS が過ぎ、元の PC が新しいクラウドの名簿に居ないときだけである（sync/uploader.ts）。
- * 5. 新しい cloudId と、作り直した時刻（rebuiltAt、写しの保留の起点）を書く。
+ * 5. 新しい cloudId と、作り直した時刻（rebuiltAt、コピーの保留の起点）を書く。
  *
  * 前のクラウドについての記録（設定の同期の束の指紋 configBundleKey、recovery の箱の印、上限で退く時刻 limitedUntil、他の PC の最終接続 peers）も消す。
  *
- * 他の PC から降ろした写しの台帳（file_sync の他の PC の行）は残す。新しいクラウドに同じ本文が上がっても、指紋が同じなので降ろし直さない。
+ * 他の PC からダウンロードしたコピーの台帳（file_sync の他の PC の行）は残す。新しいクラウドに同じ本文が上がっても、指紋が同じなのでダウンロードし直さない。
  * 上げた世代の控え（blob_uploads）は前のクラウドの鍵名なので空にする。
  * 前に cloudId を書いていない（0.9.0 より前から同期していた PC と、初めて参加した PC）ときも、作り直しとみなす。
  * 初めて参加した PC では、送る行が増えるだけで食い違いは生まれない。

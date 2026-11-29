@@ -19,11 +19,11 @@ const SETTINGS = { name: 'settings', at: 'accounts' } as const;
 /**
  * ヘッダのアカウントの切り替え。
  * エージェントの印、アカウントの色の名前、計器（children）、▾ の全体が 1 つのボタンで、押すとアカウントの一覧が開く。
- * アカウントが 1 件のときも同じ顔と同じ面にする。面の札でリセットの時刻が読め、下の段から 2 件目を足せる。
- * ヘッダは窓を掴む領域なので、押す部品はボタンにする。
- * 一覧はアカウントごとに 1 枚の札で、選ぶと、ホームなら「いまのアカウント」を、セッション画面ならそのセッションのアカウントを替える。
- * いまの札を押しても何も出さず、閉じるだけにする。未ログインの札と初めてのログインの途中の札は押せない（理由は札の中身が言う）。ログインし直しの途中の札は、いまのログインが生きているので押せる。
- * Codex の枠が届いていれば、面を Claude Code と Codex の節に分け、Codex の枠も並べる（顔は開いている会話のエージェントの枠だけを出すので、ほかの枠はここで見る）。
+ * アカウントが 1 件のときも同じ顔と同じ面にする。面のカードでリセットの時刻が読め、下の段から 2 件目を足せる。
+ * ヘッダはウィンドウを掴む領域なので、押す部品はボタンにする。
+ * 一覧はアカウントごとに 1 枚のカードで、選ぶと、ホームなら「いまのアカウント」を、セッション画面ならそのセッションのアカウントを替える。
+ * いまのカードを押しても何も出さず、閉じるだけにする。未ログインのカードと初めてのログインの途中のカードは押せない（理由はカードの中身が言う）。ログインし直しの途中のカードは、いまのログインが生きているので押せる。
+ * Codex の枠が到着していれば、面を Claude Code と Codex の節に分け、Codex の枠も並べる（顔は開いている会話のエージェントの枠だけを出すので、ほかの枠はここで見る）。
  * 開くたびに accounts.load を出し、認証を読み直させる。
  * 面は document.body への portal に描く（ヘッダの重なりに切られないため）。
  * 位置は place() で決め、Esc と外側の押下で閉じる。Esc ではボタンへフォーカスを戻す。
@@ -31,7 +31,7 @@ const SETTINGS = { name: 'settings', at: 'accounts' } as const;
 export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps>; children: ReactNode }) {
   const { shown, list, sessionId, working, codex, codexAccounts, peer } = props.account;
   const agent = props.account.agent ?? 'claude';
-  // Claude の節でいまの札。Codex の会話の画面では顔が Codex のアカウントなので、Claude の節は別に持つ。
+  // Claude の節でいまのカード。Codex の会話の画面では顔が Codex のアカウントなので、Claude の節は別に持つ。
   const claudeShownId = codexAccounts?.claudeShownId ?? shown.id;
   const emit = useEmit();
   const t = useT();
@@ -55,7 +55,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
   }, []);
   useLayoutEffect(() => { if (open) reposition(); }, [open, reposition]);
 
-  // 位置が決まって見えてから、開くたびに一度だけ、shown の札へフォーカスを送り、節の見出しと札を上から順に浮かせる。
+  // 位置が決まって見えてから、開くたびに一度だけ、shown のカードへフォーカスを送り、節の見出しとカードを上から順に浮かせる。
   const ready = open && pos !== null;
   useLayoutEffect(() => {
     if (!ready || !pop.current) return;
@@ -80,7 +80,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
     };
   }, [open, reposition]);
 
-  // 選べない札（isPickableAccount）は、押しても切り替えられない。shown の札だけは、押すと閉じるので除く。
+  // 選べないカード（isPickableAccount）は、押しても切り替えられない。shown のカードだけは、押すと閉じるので除く。
   const blocked = (a: AccountView) => !isPickableAccount(a) && a.id !== claudeShownId;
   const choose = (a: AccountView) => {
     if (blocked(a)) return;
@@ -101,7 +101,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
     cards[(next + cards.length) % cards.length]!.focus();
   };
 
-  // Codex の札。Codex の会話の画面なら、確認を挟んでその会話を別のアカウントで再開し、それ以外ではいまの Codex アカウントを替える。Claude 側は触らない。
+  // Codex のカード。Codex の会話の画面なら、確認を挟んでその会話を別のアカウントで再開し、それ以外ではいまの Codex アカウントを替える。Claude 側は触らない。
   const chooseCodex = (a: AccountView) => {
     if (!codexAccounts) return;
     if (!isPickableAccount(a) && a.id !== codexAccounts.shownId) return;
@@ -113,7 +113,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
     <div role="menu" aria-label={t('accountSwitcher.menu.codexAria')} className="account-cards">
       {codexAccounts.list.map((a) => {
         const isShown = a.id === codexAccounts.shownId;
-        // 承認待ち（初めてのログインの途中）の札は、中に押せる操作を持つので、ボタンではなく枠にする。
+        // 承認待ち（初めてのログインの途中）のカードは、中に押せる操作を持つので、ボタンではなく枠にする。
         if (a.auth === 'running' && !a.loggedIn) {
           return (
             <div key={a.id} className="account-card" aria-disabled="true" data-approval="true">
@@ -145,7 +145,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
         const disabled = blocked(a);
         return (
           <button key={a.id} type="button" role="menuitemradio" aria-checked={isShown} data-face={isShown && codexAccounts?.sessionId == null ? 'true' : undefined} aria-disabled={disabled ? 'true' : undefined} className="account-card" onClick={() => choose(a)}>
-            {/* 右上に一言（「現在のアカウント」「切り替える」）は置かない（2026-10-27 の利用者の決定）。いまの札は青い輪で、押せない理由は札の中身（メールの行）が言う。 */}
+            {/* 右上に一言（「現在のアカウント」「切り替える」）は置かない（2026-10-27 の利用者の決定）。いまのカードは青い輪で、押せない理由はカードの中身（メールの行）が言う。 */}
             <AccountMeters account={a} showResets />
           </button>
         );
@@ -157,8 +157,8 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
     <>
       <button ref={face} type="button" className="account-switch" aria-label={switchLabel(t, shown)} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? popId : undefined}
         onClick={() => (open ? hide(false) : show())}>
-        {/* 顔の頭は、エージェントの印と、アカウントの色で書いた名前（大学・会社など）。名前は畳まず、狭いときは末尾を縮める。
-            どのエージェントの枠かは印で分かるので、計器の前に Claude・Codex の札は置かない。 */}
+        {/* 顔の頭は、エージェントの印と、アカウントの色で書いた名前（大学・会社など）。名前は折りたたまず、狭いときは末尾を縮める。
+            どのエージェントの枠かは印で分かるので、計器の前に Claude・Codex のカードは置かない。 */}
         <span className="account-face-agent" data-agent={agent} aria-hidden="true"><AgentIcon kind={agent === 'codex' ? 'codex' : 'claude-code'} decorative /></span>
         <span className="account-name" style={{ color: shown.color }}>{shown.name}</span>
         {props.children}
@@ -167,7 +167,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
       {open && createPortal(
         <div ref={pop} id={popId} role="dialog" aria-label={t('accountSwitcher.dialog.aria')} tabIndex={-1} className="menu-pop account-pop" data-up={pos?.up ? 'true' : undefined} onKeyDown={onKey}
           style={pos ? { left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom } : { visibility: 'hidden', left: 0, top: 0, width: WIDTH }}>
-          {/* Codex の枠が届いていれば、Claude Code と Codex の見出しで節を分ける（試作 usage-pop-proto の B）。届いていなければ、見出しを出さず Claude の札だけにする。 */}
+          {/* Codex の枠が到着していれば、Claude Code と Codex の見出しで節を分ける（試作 usage-pop-proto の B）。到着していなければ、見出しを出さず Claude のカードだけにする。 */}
           {codexAccounts ? (
             <div className="account-cards">
               <div role="group" aria-labelledby={`${popId}-claude`} className="account-group">
@@ -192,7 +192,7 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
             </div>
           ) : claudeMenu}
           {/* 下の段は、左に「アカウントを追加」、右に「アカウントの設定」（試作の 1A）。追加は設定の画面にある「アカウントを足す」のダイアログを直接開く。
-              Codex のアカウントが届いているときは、追加は節の見出しの「＋」に移り、下の段は「アカウントの設定」だけにする。 */}
+              Codex のアカウントが到着しているときは、追加は節の見出しの「＋」に移り、下の段は「アカウントの設定」だけにする。 */}
           <div className="account-pop-foot" data-solo={codexAccounts ? 'true' : undefined}>
             {!codexAccounts && <button type="button" className="account-add" onClick={() => { hide(true); emit({ type: 'account.add.open' }); }}><Icon name="add" />{t('accountSwitcher.footer.add')}</button>}
             <button type="button" className="account-settings" onClick={() => { hide(true); emit({ type: 'nav.go', to: SETTINGS }); }}>{t('accountSwitcher.footer.settings')}</button>
@@ -205,8 +205,8 @@ export function AccountSwitcher(props: { account: NonNullable<HeaderAccountProps
 }
 
 /**
- * 面の Codex の節の札。Codex にはアカウントの切り替えが無いので、押せる札（ボタン）にしない。
- * 中身は Claude の札（AccountMeters）と同じ格子で、名前の行、最終更新の行、5 時間と週の行（5 時間の枠が無ければ週だけ）。Codex の会話を開いているときだけ、右上に「このセッション」と出す。
+ * 面の Codex の節のカード。Codex にはアカウントの切り替えが無いので、押せるカード（ボタン）にしない。
+ * 中身は Claude のカード（AccountMeters）と同じ格子で、名前の行、最終更新の行、5 時間と週の行（5 時間の枠が無ければ週だけ）。Codex の会話を開いているときだけ、右上に「このセッション」と出す。
  */
 function CodexCard(props: { usage: AgentUsageView; here: boolean }) {
   const t = useT();

@@ -2,7 +2,7 @@ import { firstQuestion } from '../transcript/activity.ts';
 import { toolSummary } from '../transcript/normalize.ts';
 
 /**
- * hangar が起こした claude の hook から届く、AskUserQuestion の出入り。
+ * hangar が起動した claude の hook から到着する、AskUserQuestion の出入り。
  *
  * Windows の実機（Claude Code 2.1.296）で、AskUserQuestion だけを呼んだ回に、入力待ちの間はトランスクリプトから問いの文が取れなかった。
  * そのときホームの要対応と通知は「入力待ちです」になる。
@@ -19,8 +19,8 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ?
 
 /**
  * hook の入力（JSON を読んだもの）から、AskUserQuestion の出入りを読む。
- * ほかの道具と出来事、サブエージェントの呼び出し（agent_id がある）、欠けた値は null にする。
- * 入口に届く値は claude が書いたもので、形を信じない。
+ * ほかのツールと出来事、サブエージェントの呼び出し（agent_id がある）、欠けた値は null にする。
+ * 入口に到着する値は claude が書いたもので、形を信じない。
  */
 export function readQuestionHook(body: unknown): QuestionHook | null {
   if (typeof body !== 'object' || body === null) return null;

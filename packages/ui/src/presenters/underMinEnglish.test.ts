@@ -37,7 +37,7 @@ describe('英語の 1 分未満の表示は <1 min', () => {
     expect(rows.find((r) => r.id === 'w1')?.waited).toBe('Waiting <1 min');
   });
 
-  it('ホームの入力待ちの札と、アイドルの札', () => {
+  it('ホームの入力待ちのカードと、アイドルのカード', () => {
     const home = presentHome(initialState(), store('en'), NOW);
     expect(home.attention[0]?.waited).toBe('<1 min');
     expect(home.running.find((c) => c.id === 'i1')?.idleFor).toBe('<1 min');
@@ -48,12 +48,12 @@ describe('英語の 1 分未満の表示は <1 min', () => {
     expect(JSON.stringify(p)).toContain('Waiting <1 min');
   });
 
-  it('セッションの現在の札', () => {
+  it('セッションの現在のカード', () => {
     const p = presentSession({ ...initialState(), screen: { name: 'session', id: 'w1' } }, store('en'), NOW, 'w1');
     expect(p.strip?.sub).toBe('for <1 min');
   });
 
-  it('トーストの入力待ちの札', () => {
+  it('トーストの入力待ちの通知カード', () => {
     const p = presentToasts({ ...initialState(), waitingToasts: ['w1'] }, store('en'), NOW);
     expect(p.waiting[0]?.waited).toBe('<1 min');
   });

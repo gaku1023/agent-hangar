@@ -39,7 +39,7 @@ describe('ホームの項目の丸とサイドバーの行', () => {
   });
 });
 
-describe('ホームの帯の「未読」', () => {
+describe('ホームのバナーの「未読」', () => {
   it('要対応と実行中の間に置き、数は未読の合計。引き出しは知らせの新しい会話が先で、最後の文と時刻と数を持つ', () => {
     const store = storeOf([dto('a', { live: 'busy', unread: unread(2, NOW - 120_000) }), dto('b', { live: null, unread: unread(1, NOW - 60_000) }), dto('c', { live: 'waiting' })]);
     const band = presentHomeScreen(stateWith(store), store, NOW).band;
@@ -51,7 +51,7 @@ describe('ホームの帯の「未読」', () => {
     expect(g.rows[1]!.trail.map((x) => x.text)).toEqual(['2 分前', '2']);
     expect(g.rows[1]!.trail[1]!.tone).toBe('unread');
   });
-  it('未読が無ければ 0 の札で行は無い。Done でも未読は残る', () => {
+  it('未読が無ければ 0 のバッジで行は無い。Done でも未読は残る', () => {
     const none = presentHomeScreen(stateWith(storeOf([dto('a', { live: 'busy' })])), storeOf([dto('a', { live: 'busy' })]), NOW).band.groups[1]!;
     expect(none).toMatchObject({ id: 'unread', count: 0, rows: [] });
     const done = storeOf([dto('d', { state: { status: 'done', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: 1, candidate: null }, unread: unread(1) })]);

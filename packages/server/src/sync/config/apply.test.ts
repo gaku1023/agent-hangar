@@ -33,7 +33,7 @@ const read = (rel: string): string | null => { try { return fs.readFileSync(abs(
 const exists = (rel: string): boolean => fs.existsSync(abs(rel));
 
 type InboxItem = { id: string; kind: ConfigItemKind; content: string; marks?: ConfigExecMark[] };
-/** 他の PC の束を開いた写しを置く。 */
+/** 他の PC の束を開いたコピーを置く。 */
 function inbox(deviceId: string, items: InboxItem[], at = NOW): void {
   const blobs = new Map<string, Buffer>();
   const manifestItems = items.map((i) => {
@@ -83,7 +83,7 @@ describe('適用の指示書を読む', () => {
     expect(fail(() => planApply({ home })).code).toBe('broken-order');
   });
 
-  it('指示書の項目が、中身の置き場とずれていたら断る（書き込み先が id と合わない）', () => {
+  it('指示書の項目が、中身の保存先とずれていたら断る（書き込み先が id と合わない）', () => {
     inbox('dev-b', [{ id: 'file:commands/x.md', kind: 'commands', content: 'x' }]);
     order({ ...fileOrder('commands/x.md', 'create', 'x'), target: '../outside.md' });
     expect(fail(() => planApply({ home })).code).toBe('unsafe');
@@ -101,7 +101,7 @@ describe('適用の指示書を読む', () => {
     expect(gens()).toEqual([]);
   });
 
-  it('削除の指示で、相手がまだその項目を持っているときは古いものとして断る', () => {
+  it('削除の指示で、他の PC がまだその項目を持っているときは古いものとして断る', () => {
     write('commands/x.md', 'mine');
     inbox('dev-b', [{ id: 'file:commands/x.md', kind: 'commands', content: 'mine' }]);
     order(fileOrder('commands/x.md', 'delete', null));
@@ -110,7 +110,7 @@ describe('適用の指示書を読む', () => {
   });
 });
 
-describe('適用の見立て（殻の確認に出す件数と種類）', () => {
+describe('適用の見立て（Rust 側の確認に出す件数と種類）', () => {
   it('操作と種類ごとの件数、実行される指示、フックとコマンド実行の印を数える', () => {
     inbox('dev-b', [
       { id: 'file:skills/a/SKILL.md', kind: 'skills', content: 'a', marks: ['hooks'] },
@@ -133,7 +133,7 @@ describe('適用の見立て（殻の確認に出す件数と種類）', () => {
     const plan = planApply({ home });
     expect(plan.counts).toEqual({ create: 2, overwrite: 1, delete: 1, conflictRemote: 1, conflictMine: 1 });
     expect(plan.byKind).toEqual({ skills: 2, commands: 2, 'claude-md': 1, settings: 1 });
-    // 書き込む skills と commands は、Claude が実行する指示である。削除と手元を残すものは数えない。
+    // 書き込む skills と commands は、Claude が実行する指示である。削除とローカル側を残すものは数えない。
     expect(plan.instructions).toBe(3);
     expect(plan.exec.map((i) => [i.id, i.marks])).toEqual([['file:skills/a/SKILL.md', ['hooks']], ['file:commands/c.md', ['shell']]]);
     expect(plan.items).toHaveLength(6);
@@ -183,7 +183,7 @@ describe('適用する', () => {
     if (process.platform !== 'win32') expect(fs.statSync(abs('skills/run/tool.sh')).mode & 0o111).toBe(0);
   });
 
-  posixIt('上書きでは、手元のファイルの権限を保つ（Unix だけ）', () => {
+  posixIt('上書きでは、ローカルのファイルの権限を保つ（Unix だけ）', () => {
     write('commands/x.md', 'old', 0o600);
     inbox('dev-b', [{ id: 'file:commands/x.md', kind: 'commands', content: 'new' }]);
     order(fileOrder('commands/x.md', 'overwrite', 'new'));
@@ -191,7 +191,7 @@ describe('適用する', () => {
     if (process.platform !== 'win32') expect(fs.statSync(abs('commands/x.md')).mode & 0o777).toBe(0o600);
   });
 
-  it('競合で手元を採る項目は書かず、基準を相手の指紋に合わせる（次の同期で手元が送られる）', () => {
+  it('競合でローカル側を採る項目は書かず、基準を他の PC の指紋に合わせる（次の同期でローカル側が送られる）', () => {
     write('CLAUDE.md', 'local');
     inbox('dev-b', [{ id: 'file:CLAUDE.md', kind: 'claude-md', content: 'remote' }]);
     order(fileOrder('CLAUDE.md', 'conflict', 'remote', 'claude-md', 'mine'));
@@ -204,7 +204,7 @@ describe('適用する', () => {
     expect(fs.existsSync(applyOrderPath(home))).toBe(false);
   });
 
-  it('相手が消した項目の競合で手元を採るときは、基準の行を消す（手元だけの項目になる）', () => {
+  it('他の PC が消した項目の競合でローカル側を採るときは、基準の行を消す（ローカルだけの項目になる）', () => {
     write('commands/x.md', 'local edit');
     new ConfigBase(db).set('file:commands/x.md', sha('before'), NOW);
     inbox('dev-b', []);
@@ -214,7 +214,7 @@ describe('適用する', () => {
     expect(base().has('file:commands/x.md')).toBe(false);
   });
 
-  it('競合で相手を採る項目は、手元の中身を控えてから上書きする', () => {
+  it('競合で他の PC 側を採る項目は、ローカルの中身を控えてから上書きする', () => {
     write('CLAUDE.md', 'local');
     inbox('dev-b', [{ id: 'file:CLAUDE.md', kind: 'claude-md', content: 'remote' }]);
     order(fileOrder('CLAUDE.md', 'conflict', 'remote', 'claude-md', 'remote'));
@@ -262,7 +262,7 @@ describe('settings.json の鍵', () => {
   const settingsOrder = (key: string, op: ConfigInboxOp, value: unknown | null, take: 'remote' | 'mine' = 'remote'): OrderIn => ({ id: `settings:${key}`, kind: 'settings', op, content: value === null ? null : JSON.stringify(value), target: `settings.json#${key}`, take });
   const inboxSettings = (entries: [string, unknown][]): void => inbox('dev-b', entries.map(([k, v]) => ({ id: `settings:${k}`, kind: 'settings' as const, content: JSON.stringify(v) })));
 
-  it('届いた鍵だけを書き、ほかの鍵と並びと字下げは保つ', () => {
+  it('受信した鍵だけを書き、ほかの鍵と並びと字下げは保つ', () => {
     write('settings.json', '{\n    "env": {"A":"1"},\n    "model": "sonnet",\n    "hooks": {"x": 1}\n}\n');
     inboxSettings([['model', 'opus'], ['theme', 'dark']]);
     order(settingsOrder('model', 'overwrite', 'opus'), settingsOrder('theme', 'create', 'dark'));
@@ -279,7 +279,7 @@ describe('settings.json の鍵', () => {
     expect(JSON.parse(read('settings.json')!)).toEqual({ model: 'opus' });
   });
 
-  it('権限の規則は、届いた規則を入れ、手元の絶対パスの規則は残す', () => {
+  it('権限の規則は、受信した規則を入れ、ローカルの絶対パスの規則は残す', () => {
     write('settings.json', JSON.stringify({ permissions: { allow: ['Bash(ls)', 'Read(//Users/me/data/**)', 'Read(//C:/data/**)'], deny: ['Bash(rm *)'] } }, null, 2));
     inboxSettings([['permissions.allow', ['Bash(git status)', 'Read(/src/**)']]]);
     order(settingsOrder('permissions.allow', 'overwrite', ['Bash(git status)', 'Read(/src/**)']));
@@ -290,7 +290,7 @@ describe('settings.json の鍵', () => {
     });
   });
 
-  it('相手が権限の鍵を消したとき、手元の絶対パスの規則だけを残す（無ければ鍵ごと消す）', () => {
+  it('他の PC が権限の鍵を消したとき、ローカルの絶対パスの規則だけを残す（無ければ鍵ごと消す）', () => {
     write('settings.json', JSON.stringify({ permissions: { allow: ['Bash(ls)', 'Read(//Users/me/data/**)'], ask: ['Bash(curl *)'] } }));
     inboxSettings([]);
     order(settingsOrder('permissions.allow', 'delete', null), settingsOrder('permissions.ask', 'delete', null));
@@ -496,7 +496,7 @@ describe('指示書の読み書きの補助', () => {
   });
 });
 
-describe('承認の窓に見せる中身（ファイルごとの差分）と、書く直前の確かめ', () => {
+describe('承認ダイアログに見せる中身（ファイルごとの差分）と、書く直前の確かめ', () => {
   function prepared(): void {
     write('commands/over.md', 'old\n');
     write('commands/del.md', 'bye\n');
@@ -515,7 +515,7 @@ describe('承認の窓に見せる中身（ファイルごとの差分）と、�
     );
   }
 
-  it('適用：書く先ごとに、新規、変更、削除と、手元から届いた中身への差分を返す。何も書かない', () => {
+  it('適用：書く先ごとに、新規、変更、削除と、ローカルから受信した中身への差分を返す。何も書かない', () => {
     prepared();
     const d = planApplyFiles({ home, claudeDir });
     expect(d.files.map((f) => [f.rel, f.op])).toEqual([['commands/new.md', 'create'], ['commands/over.md', 'modify'], ['commands/del.md', 'remove'], ['settings.json', 'modify']]);
@@ -528,7 +528,7 @@ describe('承認の窓に見せる中身（ファイルごとの差分）と、�
     expect(fs.existsSync(applyOrderPath(home))).toBe(true);
   });
 
-  it('適用：見せた後に手元のファイルが変わっていたら、何も書かずに changed で断り、指示書は残す', () => {
+  it('適用：見せた後にローカルのファイルが変わっていたら、何も書かずに changed で断り、指示書は残す', () => {
     prepared();
     const d = planApplyFiles({ home, claudeDir });
     write('commands/over.md', 'edited by hand\n');

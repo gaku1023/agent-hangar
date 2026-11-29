@@ -62,7 +62,7 @@ describe('OpencodeTranscript', () => {
     expect(batches[0]!.records.every((r) => r.locator.kind === 'stored')).toBe(true);
   });
 
-  it('二度読んでも、写した所から先が無ければ束を渡さない', async () => {
+  it('二度読んでも、コピーした所から先が無ければ束を渡さない', async () => {
     const { serve, source, sink, batches } = await setup();
     serve.state.messages.set(SID, ALL);
     source.start(sink);
@@ -103,7 +103,7 @@ describe('OpencodeTranscript', () => {
     expect(batches[1]!.records).toEqual(convertMessages(ALL.slice(WHILE_FORM.length - 1)));
   });
 
-  it('写した最後のメッセージが消えていたら（巻き戻し）、全部を読み直して作り直しの束にする', async () => {
+  it('コピーした最後のメッセージが消えていたら（巻き戻し）、全部を読み直して作り直しの束にする', async () => {
     const { serve, source, sink, batches } = await setup();
     serve.state.messages.set(SID, ALL);
     source.start(sink);
@@ -115,7 +115,7 @@ describe('OpencodeTranscript', () => {
     expect(brief(batches[1]!)).toMatchObject({ reset: true, records: FIRST_TURN });
   });
 
-  it('ページを送って読み、写した所に着いたらそれより古いページは読まない', async () => {
+  it('ページを送って読み、コピーした所に着いたらそれより古いページは読まない', async () => {
     const { serve, source, sink, batches, messageReads } = await setup({ pageSize: 4 });
     serve.state.messages.set(SID, ALL.slice(0, ALL.length - 1));
     source.start(sink);
@@ -152,7 +152,7 @@ describe('OpencodeTranscript', () => {
     expect(batches[1]!.reset).toBe(false);
   });
 
-  it('続けて届いた出来事は、間をおいて 1 回の読み直しにまとめる', async () => {
+  it('続けて到着した出来事は、間をおいて 1 回の読み直しにまとめる', async () => {
     const { serve, source, sink, batches, emit, messageReads } = await setup({ debounceMs: 40 });
     serve.state.messages.set(SID, ALL);
     source.start(sink);
@@ -207,7 +207,7 @@ describe('OpencodeTranscript', () => {
     expect(batches[0]!.reset).toBe(true);
   });
 
-  it('いまの手（最後の道具）を畳む口を束に持たせる。使用制限は持たない', async () => {
+  it('いまの手（最後のツール）を集約する口を束に持たせる。使用制限は持たない', async () => {
     const { serve, source, sink, batches } = await setup();
     serve.state.messages.set(SID, ALL);
     source.start(sink);

@@ -6,8 +6,8 @@ import { translatorOf } from './i18n.ts';
 
 /**
  * 設定のクラウド同期の節の、参加と、PC の一覧と解除と、この PC の参加の解除（0.4.0。試作 settings-040-proto の推す組み合わせ）。
- * 参加は節の中の段（貼る → 宛先の確認 → 参加）、PC は表と行の中の確認、この PC の参加の解除は節の末尾に離した帯で出す。
- * 参加と解除は殻の中でだけ行い、ブラウザではターミナルのコマンドを案内する（desktop が偽）。
+ * 参加は節の中の段（貼る → 宛先の確認 → 参加）、PC は表と行の中の確認、この PC の参加の解除は節の末尾に離したバナーで出す。
+ * 参加と解除はデスクトップアプリの中でだけ行い、ブラウザではターミナルのコマンドを案内する（desktop が偽）。
  */
 
 /**
@@ -58,7 +58,7 @@ function presentPhone(p: PhoneStage): CloudPhoneProps {
 
 /**
  * PC の一覧。state の ok は Worker の一覧、fallback は Worker が古いか繋がらないので同期の表（共有テーブルの devices）に戻したもの、
- * loading はまだ Worker の一覧が届いていないもの（同期の表を出しておく）。fallback と loading では解除を出さない。
+ * loading はまだ Worker の一覧が到着していないもの（同期の表を出しておく）。fallback と loading では解除を出さない。
  */
 export type CloudPcsProps = { state: 'ok' | 'fallback' | 'loading'; rows: CloudPcRow[]; removed: CloudPcRow[]; note: string | null };
 
@@ -175,7 +175,7 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 const ymd = (ms: number): string => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const md = (ms: number): string => { const d = new Date(ms); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
-/** 殻と CLI の失敗の符号を、画面の文にする（参加の段のほかで使う短い文）。 */
+/** Rust 側と CLI の失敗の符号を、画面の文にする（参加の段のほかで使う短い文）。 */
 export function failureMessage(t: Translate, f: CloudFailure): string {
   switch (f.code) {
     case 'busy': return t('cloudMember.fail.busy');
@@ -288,7 +288,7 @@ export function presentCloudMember(store: Store, now: number = Date.now()): Clou
       ? { state: 'fallback', rows: shared(), removed: [], note: cloud.message }
       : { state: 'loading', rows: shared(), removed: [], note: null };
   // 解除したスマホは出さない。再接続は新しい QR で別の行になるので、解除した PC のように並べておく意味が無い。
-  // 「元に戻す」を待っているスマホと、解除を送っているスマホと、送る順を待っているスマホも出さない（1 クリックで行を畳む。試作 E2）。失敗したら行を戻す。
+  // 「元に戻す」を待っているスマホと、解除を送っているスマホと、送る順を待っているスマホも出さない（1 クリックで行を折りたたむ。試作 E2）。失敗したら行を戻す。
   const hidden = new Set([m.phoneUndo?.id, m.revoke?.kind === 'busy' ? m.revoke.id : undefined, ...m.phoneQueued].filter((x): x is string => x !== undefined));
   const phones = listed.filter((d) => d.kind === 'mobile' && d.revokedAt === null && !hidden.has(d.id)).map(phoneRow);
   const names = new Map((cloud?.devices ?? []).map((d) => [d.id, d.name]));

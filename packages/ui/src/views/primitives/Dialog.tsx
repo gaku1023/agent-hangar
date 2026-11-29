@@ -5,7 +5,7 @@ import { useT } from './language.tsx';
 
 const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]';
 
-/** 畳んだ詳細（details）の中にあって、見えていない要素か。見出し（summary）だけは畳んでいても押せる。 */
+/** 折りたたんだ詳細（details）の中にあって、見えていない要素か。見出し（summary）だけは折りたたんでいても押せる。 */
 function hiddenInClosedDetails(el: HTMLElement): boolean {
   for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
     if (d.open) continue;
@@ -40,7 +40,7 @@ function initialTarget(panel: HTMLElement): HTMLElement {
 export type DialogProps = {
   /** 見出し。器の名前（aria-labelledby）にもなるので、見える文と読み上げが一致する。 */
   title: ReactNode;
-  /** 見出しの右に添えるもの（下書きの札など）。 */
+  /** 見出しの右に添えるもの（下書きのバッジなど）。 */
   titleAside?: ReactNode;
   /** 見出しの前のアイコン。danger のときは赤い丸の中に置く。 */
   icon?: IconName;
@@ -61,16 +61,16 @@ export type DialogProps = {
   footer?: ReactNode;
   /** 器に足す class（dialog-wide など）。 */
   className?: string;
-  /** 器の中の打鍵。殻の Esc と Tab より先に呼ぶ。既定を止めれば殻は何もしない。 */
+  /** 器の中の打鍵。枠の Esc と Tab より先に呼ぶ。既定を止めれば枠は何もしない。 */
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
   children?: ReactNode;
 };
 
 /**
- * ダイアログの共通の殻。見出し、中身、下端のボタンの 3 段で組む（A1）。
+ * ダイアログの共通の枠。見出し、中身、下端のボタンの 3 段で組む（A1）。
  * 器の高さには上限があり、溢れた中身だけがスクロールする。見出しと下端はいつも見える。
  * 開いたら最初の安全な操作へフォーカスを当て、Tab を器の中に閉じ込め、閉じたら開いた元へフォーカスを返す。
- * Esc は殻が受けて onClose を呼び、既定を止める。Root の Esc（何も開いていないときの入力欄を離れる打鍵、器の外の Esc）と重ねないためである。
+ * Esc は枠が受けて onClose を呼び、既定を止める。Root の Esc（何も開いていないときの入力欄を離れる打鍵、器の外の Esc）と重ねないためである。
  */
 export function Dialog(props: DialogProps) {
   const t = useT();
@@ -107,7 +107,7 @@ export function Dialog(props: DialogProps) {
   }, []);
   // 描き直すたびに付け直す。中身の段が増えたり減ったりするのは、描き直しのときだからである。
   useLayoutEffect(shade);
-  // 描き直しを伴わない高さの変化（詳細の開閉、窓の大きさ）でも付け直す。
+  // 描き直しを伴わない高さの変化（詳細の開閉、ウィンドウの大きさ）でも付け直す。
   useLayoutEffect(() => {
     const b = body.current;
     if (!b || typeof ResizeObserver === 'undefined') return;

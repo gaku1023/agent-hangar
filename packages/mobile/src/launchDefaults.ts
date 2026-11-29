@@ -14,7 +14,7 @@ import { EFFORT_VALUES, MODEL_CHOICES, PERMISSION_MODE_VALUES } from '@agent-han
 
 /**
  * 権限モードの表示名。PC の新規セッションのダイアログ（packages/ui の permissionModel.ts と ja の launch.value.default）と同じ文。
- * スマホは packages/ui を読まないので写して持つ。並びと値は shared の PERMISSION_MODE_VALUES。
+ * スマホは packages/ui を読まないのでコピーして持つ。並びと値は shared の PERMISSION_MODE_VALUES。
  */
 export const PERMISSION_NAMES: Record<(typeof PERMISSION_MODE_VALUES)[number], string> = {
   '': 'デフォルト',

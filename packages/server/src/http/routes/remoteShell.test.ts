@@ -37,13 +37,13 @@ beforeEach(async () => {
 afterEach(() => { t.dispose(); });
 
 describe('POST /api/sessions/:id/remote-tabs', () => {
-  it('持ち主の PC が別なら 201 で RemoteTabDto（status が無くても開ける）', async () => {
+  it('所有者の PC が別なら 201 で RemoteTabDto（status が無くても開ける）', async () => {
     const r = await req('POST', '/api/sessions/rs1/remote-tabs');
     expect(r.status).toBe(201);
     expect(await r.json()).toEqual({ id: 'rt1', sessionId: 'rs1', deviceId: PEER, title: 'Win', createdAt: 7 });
     expect(sent).toEqual([{ type: 'remoteTab.upsert', tab: { id: 'rt1', sessionId: 'rs1', deviceId: PEER, title: 'Win', createdAt: 7 } }]);
   });
-  it('持ち主が引けない会話は 404', async () => {
+  it('所有者が引けない会話は 404', async () => {
     expect((await req('POST', '/api/sessions/nope/remote-tabs')).status).toBe(404);
   });
   it('サービスを持たない組み立てでは経路が無い', async () => {

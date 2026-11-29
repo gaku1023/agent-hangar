@@ -56,21 +56,21 @@ export type PeerLaunchRequest = {
   effort?: string;
   mode?: string;
   autoApprove?: boolean;
-  /** 静かな会話として起こす（create_session の silent）。受けた PC が起こした会話をミュートする。知らない古い PC は読み捨てる。 */
+  /** 静かな会話として起動する（create_session の silent）。受けた PC が起動した会話をミュートする。知らない古い PC は読み捨てる。 */
   silent?: boolean;
   name?: string;
-  /** 頼んだ PC の会話のアカウントの名前。account が空のとき、頼まれた PC はこの名前のアカウントで起こす（D7）。 */
+  /** 頼んだ PC の会話のアカウントの名前。account が空のとき、頼まれた PC はこの名前のアカウントで起動する（D7）。 */
   callerAccount?: string;
-  /** 頼んだ PC の会話が、さらに別の PC から起こされたものなら true（D11 の深さの検査。同期の遅れで結び付きが届いていなくても断れる）。 */
+  /** 頼んだ PC の会話が、さらに別の PC から起動されたものなら true（D11 の深さの検査。同期の遅れで結び付きが到着していなくても断れる）。 */
   spawnedRemotely?: boolean;
   /**
-   * 頼みの種類。省けば launch（起動）。send は起こした会話への入力、stop は起こした会話を止める、wake は Paused の会話を起こす（画面の「今すぐ試す」）。
-   * 古い版の PC はこの欄を読まずに launch と扱うので、send、stop、wake は版が新しい PC にしか送らない（呼ぶ側が相手の hangar_version で確かめる）。
+   * 頼みの種類。省けば launch（起動）。send は起動した会話への入力、stop は起動した会話を止める、wake は Paused の会話を再開する（画面の「今すぐ試す」）。
+   * 古い版の PC はこの欄を読まずに launch と扱うので、send、stop、wake は版が新しい PC にしか送らない（呼ぶ側が他の PC の hangar_version で確かめる）。
    * send、stop、wake では起動の欄（projectId、scratch、agent など）は使われない。形の検査を通るように、scratch を真、projectId を null、agent を claude-code、ほかを空にして送る。
    * send の本文は prompt に入れる。
    */
   op?: PeerLaunchOp;
-  /** send、stop、wake の対象。頼まれた PC にある、頼んだ側が起こした会話の ID。 */
+  /** send、stop、wake の対象。頼まれた PC にある、頼んだ側が起動した会話の ID。 */
   targetSessionId?: string;
 };
 
@@ -214,9 +214,9 @@ async function openWith(ring: PeerKeyring, aad: (epoch: number) => string, seale
   return openJson(keys.peer, aad(epoch), raw);
 }
 
-/** 封じる共通の道具。会話の封（peerChat.ts）が、同じ鍵と同じ封の形で使う。aad は世代から AAD の文字列を作る関数。 */
+/** 封じる共通のツール。会話の封（peerChat.ts）が、同じ鍵と同じ封の形で使う。aad は世代から AAD の文字列を作る関数。 */
 export const sealPeerPayload = sealWith;
-/** 開く共通の道具。封が名乗る世代の鍵で開く。世代の鍵が無ければ PeerUnknownEpochError、そのほかは E2eOpenError を投げる。 */
+/** 開く共通のツール。封が名乗る世代の鍵で開く。世代の鍵が無ければ PeerUnknownEpochError、そのほかは E2eOpenError を投げる。 */
 export const openPeerPayload = openWith;
 
 /** 起動の頼みを今の世代の鍵で封じる（頼む PC が呼ぶ）。 */

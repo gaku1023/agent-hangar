@@ -56,13 +56,13 @@ describe('diffJson', () => {
 
 describe('shapeOfRollout', () => {
   const l = (type: string, payload: unknown) => ({ timestamp: 't', type, payload });
-  it('行の種類ごとに、キーの道と型を畳む。値は見ない', () => {
+  it('行の種類ごとに、キーの道と型をまとめる。値は見ない', () => {
     const a = shapeOfRollout([l('session_meta', { id: 'a', n: 1 }), l('event_msg', { type: 'task_started', x: null }), l('event_msg', { type: 'task_started', x: 'y' })]);
     const b = shapeOfRollout([l('session_meta', { id: 'zzz', n: 99 }), l('event_msg', { type: 'task_started', x: 'q' }), l('event_msg', { type: 'task_started', x: null })]);
     expect(a).toEqual(b);
     expect(a['event_msg/task_started']).toEqual({ timestamp: 'string', type: 'string', 'payload.type': 'string', 'payload.x': 'null|string' });
   });
-  it('配列は中身を 1 つに畳み、型が変われば形が変わる', () => {
+  it('配列は中身を 1 つにまとめ、型が変われば形が変わる', () => {
     const a = shapeOfRollout([l('response_item', { type: 'message', content: [{ type: 'output_text', text: 'a' }, { type: 'output_text', text: 'b' }] })]);
     expect(a['response_item/message']?.['payload.content[].text']).toBe('string');
     const b = shapeOfRollout([l('response_item', { type: 'message', content: [{ type: 'output_text', text: 1 }] })]);
@@ -110,17 +110,17 @@ describe('builtinSubcommandDrifts', () => {
 
 describe('helpDrifts（機種によるサブコマンドを許す）', () => {
   const sample = { commands: ['app', 'exec', 'resume'], aliases: ['e'] };
-  it('Linux の help に app が無くても、見本と同じとみなす', () => {
+  it('Linux の help に app が無くても、サンプルと同じとみなす', () => {
     expect(helpDrifts({ commands: ['exec', 'resume'], aliases: ['e'] }, sample)).toEqual([]);
   });
   it('app があっても同じ', () => {
     expect(helpDrifts(sample, sample)).toEqual([]);
   });
-  it('見本に無いサブコマンドが増えたら落とす（機種によるものの名でも、見本に無ければ別）', () => {
+  it('サンプルに無いサブコマンドが増えたら落とす（機種によるものの名でも、サンプルに無ければ別）', () => {
     expect(helpDrifts({ commands: ['exec', 'resume', 'newcmd'], aliases: ['e'] }, sample)).toEqual(['in codex --help but not in the sample: newcmd']);
     expect(helpDrifts({ commands: ['app', 'exec', 'resume'], aliases: ['e', 'x'] }, { commands: ['exec', 'resume'], aliases: ['e'] })).toEqual(['in codex --help but not in the sample: app', 'in codex --help but not in the sample: x']);
   });
-  it('見本にある普通のサブコマンドが消えたら落とす', () => {
+  it('サンプルにある普通のサブコマンドが消えたら落とす', () => {
     expect(helpDrifts({ commands: ['app', 'exec'], aliases: ['e'] }, sample)).toEqual(['in the sample but not in codex --help: resume']);
   });
   it('横取りの一覧に app があっても、help に無いだけでは落とさない', () => {
@@ -128,7 +128,7 @@ describe('helpDrifts（機種によるサブコマンドを許す）', () => {
   });
 });
 
-describe('rollout の置かれ方の見張り（compat/storage.ts）', () => {
+describe('rollout の置かれ方の監視（compat/storage.ts）', () => {
   const list = [
     'agent_message_board                      under development  false',
     'local_thread_store_compression           under development  false',

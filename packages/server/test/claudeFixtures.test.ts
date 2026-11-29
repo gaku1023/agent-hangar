@@ -21,8 +21,8 @@ import { parseStatusline } from '../src/usage/statusline.ts';
 import { PLACEHOLDER, SCENARIO } from './capture/scenario.ts';
 import { claudeFixtures, fixtureSubagents, newestClaudeFixture, readFixtureJsonl, readFixtureText } from './claudeFixtures.ts';
 
-// 採った見本（packages/server/test/fixtures/claude/<版>/）の試験。
-// すべての版の見本について、ずれが 0 件であることと、主な読み取りが筋書き（capture/scenario.ts）どおりに取れることを確かめる。
+// 採ったサンプル（packages/server/test/fixtures/claude/<版>/）の試験。
+// すべての版のサンプルについて、ずれが 0 件であることと、主な読み取りが筋書き（capture/scenario.ts）どおりに取れることを確かめる。
 // 落ちたら、その値を知っている集合に足すか、読み方を変えるかを決める。足すだけで済むか分からなければ、値と版を利用者に報告して止まる。
 
 const fixtures = claudeFixtures();
@@ -30,13 +30,13 @@ const tmps: string[] = [];
 const tmpDir = (prefix: string): string => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); tmps.push(d); return d; };
 afterAll(() => { for (const d of tmps) fs.rmSync(d, { recursive: true, force: true }); });
 
-it('採った見本が 1 つ以上ある', () => {
+it('採ったサンプルが 1 つ以上ある', () => {
   expect(fixtures.length).toBeGreaterThan(0);
 });
 
 for (const f of fixtures) {
-  describe(`Claude Code ${f.version} の見本`, () => {
-    it('version.txt の版が置き場の名前と同じ', () => {
+  describe(`Claude Code ${f.version} のサンプル`, () => {
+    it('version.txt の版がディレクトリ名と同じ', () => {
       expect(claudeVersionOf(readFixtureText(f, 'version.txt'))).toBe(f.version);
     });
     it('トランスクリプトのどの行もずれが無い。利用者と Claude の行は版を持つ', () => {
@@ -48,9 +48,9 @@ for (const f of fixtures) {
         }
       }
     });
-    it('レジストリのどの写しもずれが無く、作業中と休みを通る。最後の写しを読める', () => {
+    it('レジストリのどのコピーもずれが無く、作業中と休みを通る。最後のコピーを読める', () => {
       const recs = readFixtureJsonl(f, 'registry.jsonl');
-      // 起動の直後は status の欄がまだ無い写しがある（2.1.310 の見本は 5ms 後の写しを拾った）。本番と同じ門に、写しが書かれた時刻で通す。
+      // 起動の直後は status の欄がまだ無いコピーがある（2.1.310 のサンプルは 5ms 後のコピーを取得した）。本番と同じ門に、コピーが書かれた時刻で通す。
       const gate = new RegistryMissGate();
       const drifts = recs.flatMap((r) => {
         const key = registryKey('fixture.json', r);
@@ -74,7 +74,7 @@ for (const f of fixtures) {
       expect(parsed.every((p) => p.providerSessionId === f.sessionId && p.model !== null)).toBe(true);
       expect(parsed.some((p) => p.contextSize !== null && p.contextSize > 0)).toBe(true);
       // 戻る時刻が 1 つも読めないと、下のミリ秒の確かめが素通りする。
-      // 窓はアカウントとその時の使い方で出たり出なかったりする（2.1.319 の見本は seven_day だけ）ので、どちらかの窓で読めればよい。
+      // 期間はアカウントとその時の使い方で出たり出なかったりする（2.1.319 のサンプルは seven_day だけ）ので、どちらかの期間で読めればよい。
       expect(parsed.some((p) => p.rateLimits?.fiveHour?.resetsAt != null || p.rateLimits?.sevenDay?.resetsAt != null)).toBe(true);
       for (const p of parsed) {
         for (const w of [p.rateLimits?.fiveHour, p.rateLimits?.sevenDay]) if (w && w.resetsAt !== null) expect(w.resetsAt).toBeGreaterThan(1e12);
@@ -122,7 +122,7 @@ for (const f of fixtures) {
       ensureShellScript(home, { url: 'http://127.0.0.1:4177', tokenFile: path.join(home, 'token'), tmuxPath: null, subcommands: subcommandsFromHelp(readFixtureText(f, 'help.txt')).subcommands });
       expect(fs.readFileSync(shellScriptPath(home), 'utf8')).toContain(`    ${help!.subcommands.join('|')}) command claude "$@"; return ;;`);
     });
-    it('索引から、筋書きどおりのターン、積んだ指示、道具、サブエージェント、題名、使用量、ターンの終わりが取れる', async () => {
+    it('索引から、筋書きどおりのターン、積んだ指示、ツール、サブエージェント、題名、使用量、ターンの終わりが取れる', async () => {
       const claudeDir = tmpDir('hangar-fx-claude-');
       const proj = path.join(claudeDir, 'projects', mangleCwd(PLACEHOLDER.work));
       fs.mkdirSync(path.join(proj, f.sessionId, 'subagents'), { recursive: true });
@@ -151,19 +151,19 @@ for (const f of fixtures) {
   });
 }
 
-// 組み込みの一覧は最も新しい版に合わせる。古い見本とは違ってよいので、最も新しい見本でだけ確かめる。
-it('最も新しい見本の --help のサブコマンドは、組み込みの一覧と同じ', () => {
+// 組み込みの一覧は最も新しい版に合わせる。古いサンプルとは違ってよいので、最も新しいサンプルでだけ確かめる。
+it('最も新しいサンプルの --help のサブコマンドは、組み込みの一覧と同じ', () => {
   const f = newestClaudeFixture()!;
   expect(subcommandsFromHelp(readFixtureText(f, 'help.txt'))).toEqual({ subcommands: [...BUILTIN_SUBCOMMANDS], drifts: [] });
 });
 
-it('確かめた版は最も新しい見本の版で、docs/usage.md にも書いてある', () => {
+it('確かめた版は最も新しいサンプルの版で、docs/usage.md にも書いてある', () => {
   expect(VERIFIED_CLAUDE_VERSION).toBe(newestClaudeFixture()!.version);
   const readme = fs.readFileSync(fileURLToPath(new URL('../../../docs/usage.md', import.meta.url)), 'utf8');
-  expect(readme).toContain(`確かめた Claude Code の版は \`${VERIFIED_CLAUDE_VERSION}\` です`);
+  expect(readme).toContain(`動作を確認した Claude Code のバージョンは \`${VERIFIED_CLAUDE_VERSION}\` です`);
 });
 
-it('見本に、伏せたはずの値（手元のパス、一時ディレクトリ、メールアドレス）が残っていない', () => {
+it('サンプルに、伏せたはずの値（ローカルのパス、一時ディレクトリ、メールアドレス）が残っていない', () => {
   const PRIVATE: [string, RegExp][] = [
     ['ホームのパス', /\/(?:Users|home)\/(?!me\b)[^/\s"\\]+/],
     ['一時ディレクトリのパス', /\/var\/folders\//],

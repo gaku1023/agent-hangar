@@ -7,7 +7,7 @@ import { useT } from './primitives/language.tsx';
  * 新しいフォルダを作る場所の欄（作成場所が空のとき。2026-10-13）。
  * 設定の作成場所は任意なので、決めていなければ作るたびに場所を選ぶ。デスクトップでは「選ぶ…」で Finder を開き、ブラウザではパスを打つ。
  * 新しいプロジェクト、新しいセッションの新しいフォルダ、クイックセッションの昇格が使う。
- * Finder の結果は、この欄の「選ぶ…」を押した後に届いたものだけを入れる（同じダイアログのほかの「選ぶ…」の結果を当てない）。
+ * Finder の結果は、この欄の「選ぶ…」を押した後に到着したものだけを入れる（同じダイアログのほかの「選ぶ…」の結果を当てない）。
  */
 export function ParentField(props: { value: string; onChange: (v: string) => void; desktop: boolean; picked: { path: string; n: number } | null }) {
   const emit = useEmit();

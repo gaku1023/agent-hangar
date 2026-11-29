@@ -84,7 +84,7 @@ posixDescribe('linkEntries', () => {
     expect(f.types).toEqual({});
   });
 
-  it('最初の置き場に無い項目は飛ばす', () => {
+  it('最初のディレクトリに無い項目は飛ばす', () => {
     expect(linkEntries(primary, dir, ['nothing', 'skills'], true, {})).toEqual({ created: ['skills'], conflicts: [], unlinked: [] });
   });
 });
@@ -181,7 +181,7 @@ posixDescribe('resolveLinkConflict', () => {
 
   beforeEach(() => fs.writeFileSync(path.join(dir, 'config.toml'), 'mine'));
 
-  it('shared を残す：手元を .bak-hangar-日時 へ退避してリンクを張る', () => {
+  it('shared を残す：ローカルを .bak-hangar-日時 へ退避してリンクを張る', () => {
     const r = resolveLinkConflict(primary, dir, 'config.toml', 'shared', now);
     const bak = path.join(dir, `config.toml.bak-hangar-${stamp}`);
     expect(r.backup).toBe(bak);
@@ -190,7 +190,7 @@ posixDescribe('resolveLinkConflict', () => {
     expect(fs.readFileSync(path.join(primary, 'config.toml'), 'utf8')).toBe('x');
   });
 
-  it('mine を残す：共有側を退避し、手元の中身を共有側に書いてリンクを張る', () => {
+  it('mine を残す：共有側を退避し、ローカルの中身を共有側に書いてリンクを張る', () => {
     const r = resolveLinkConflict(primary, dir, 'config.toml', 'mine', now);
     const bak = path.join(primary, `config.toml.bak-hangar-${stamp}`);
     expect(r.backup).toBe(bak);
@@ -218,7 +218,7 @@ posixDescribe('resolveLinkConflict', () => {
     expect(fs.readFileSync(first, 'utf8')).toBe('older');
   });
 
-  it('リンクが張れなかったら、手元のファイルを戻して投げる', () => {
+  it('リンクが張れなかったら、ローカルのファイルを戻して投げる', () => {
     const f = fakeFs({ symlinkSync: () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); } });
     expect(() => resolveLinkConflict(primary, dir, 'config.toml', 'shared', now, { fs: f.fs })).toThrow('EPERM');
     expect(fs.readFileSync(path.join(dir, 'config.toml'), 'utf8')).toBe('mine');

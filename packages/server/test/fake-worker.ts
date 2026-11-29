@@ -3,7 +3,7 @@ import type net from 'node:net';
 import { COMPAT_HEADER, COMPAT_VERSION } from '@agent-hangar/shared';
 
 /**
- * 立て替えの Worker。手元のループバックで待ち受けるだけで、実物のクラウドには触らない。
+ * 立て替えの Worker。ローカルのループバックで待ち受けるだけで、実物のクラウドには触らない。
  * 全体を起動する試験（src/server.test.ts）と、同期の組み立ての試験（src/boot/sync.test.ts）が同じものを使う。
  */
 

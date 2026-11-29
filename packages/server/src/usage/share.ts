@@ -27,8 +27,8 @@ export const sameWindow = (a: RateWindowDto | null, b: RateWindowDto | null): bo
 
 /**
  * アカウントの使用率を、アカウントの名前ごとに 1 行で 2 台に共有する（表 account_usage）。
- * 使用率はアカウントに付く値なので、どちらの PC で観測しても同じ値である。読む側は手元の観測と比べて新しい方を出す。
- * 書くのは使用率が変わったときだけにする（呼び手が決める）。statusline は数秒ごとに届くので、毎回書くと同期の書き込みが増える。
+ * 使用率はアカウントに付く値なので、どちらの PC で観測しても同じ値である。読む側はローカルの観測と比べて新しい方を出す。
+ * 書くのは使用率が変わったときだけにする（呼び手が決める）。statusline は数秒ごとに到着するので、毎回書くと同期の書き込みが増える。
  */
 export class UsageShare {
   constructor(private readonly db: Db, private readonly deviceId: string) {}
@@ -52,7 +52,7 @@ export class UsageShare {
   }
 }
 
-/** 共有表のうち、そのエージェントの全行。キーはアカウントの名前。手元に無い名前の顔（AccountsDto.peerUsage）に使う。 */
+/** 共有表のうち、そのエージェントの全行。キーはアカウントの名前。ローカルに無い名前の顔（AccountsDto.peerUsage）に使う。 */
 export function sharedUsagesOf(db: Db, agent: ShareAgent): Map<string, SharedUsage> {
   const rows = db.prepare('select account_name, five_hour, seven_day, plan, observed_at from account_usage where agent = ? and deleted_at is null').all(agent) as
     { account_name: unknown; five_hour: unknown; seven_day: unknown; plan: unknown; observed_at: unknown }[];
@@ -67,7 +67,7 @@ export function sharedUsagesOf(db: Db, agent: ShareAgent): Map<string, SharedUsa
 /** 呼び手（UsageTracker、AgentUsageTracker）に渡す口。nameOf はアカウントの id から名前を引く。引けなければ共有しない。 */
 export type UsageShareLink<NameOf> = { usage: UsageShare; nameOf: NameOf };
 
-/** 共有表の値と手元の値が食い違うか。共有表に行が無ければ食い違うとみなす。 */
+/** 共有表の値とローカルの値が食い違うか。共有表に行が無ければ食い違うとみなす。 */
 export function differsFromShared(shared: SharedUsage | null, next: { fiveHour: RateWindowDto | null; sevenDay: RateWindowDto | null; plan?: string | null }): boolean {
   if (!shared) return true;
   return !sameWindow(shared.fiveHour, next.fiveHour) || !sameWindow(shared.sevenDay, next.sevenDay) || (next.plan !== undefined && next.plan !== null && next.plan !== shared.plan);

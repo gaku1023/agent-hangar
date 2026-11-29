@@ -18,7 +18,7 @@ describe('SessionRows', () => {
     render(<ActionRoot onAction={onAction}><SessionRows rows={[row('a'), row('b')]} height={400} variant="search" /></ActionRoot>);
     fireEvent.click(screen.getByText('na'));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 'a' });
-    // 行の Enter は、その行にフォーカスがあるときにだけ届く。フォーカスした行がカーソルになる。
+    // 行の Enter は、その行にフォーカスがあるときにだけ到達する。フォーカスした行がカーソルになる。
     const rb = screen.getByText('nb').closest('[role="row"]') as HTMLElement;
     act(() => rb.focus());
     fireEvent.keyDown(rb, { key: 'Enter' });
@@ -155,7 +155,7 @@ describe('カーソルの行を見える位置へ運ぶ', () => {
   });
   afterEach(() => { delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView; });
 
-  it('j で選んだ行を可視範囲へ寄せる', () => {
+  it('j で選んだ行を可視範囲へスクロールする', () => {
     render(<ActionRoot onAction={() => {}}><SessionRows rows={[p3Row('s1'), p3Row('s2')]} height={400} variant="project" /></ActionRoot>);
     const list = screen.getByTestId('session-rows');
     fireEvent.keyDown(list, { key: 'j' });
@@ -166,7 +166,7 @@ describe('カーソルの行を見える位置へ運ぶ', () => {
     expect(calls).toHaveLength(2);
     expect(calls[1]!.el.textContent).toContain('名前 s2');
   });
-  it('k でも寄せ、選んでいないうちは動かさない', () => {
+  it('k でもスクロールし、選んでいないうちは動かさない', () => {
     render(<ActionRoot onAction={() => {}}><SessionRows rows={[p3Row('s1'), p3Row('s2')]} height={400} variant="project" /></ActionRoot>);
     const list = screen.getByTestId('session-rows');
     fireEvent.keyDown(list, { key: 'x' });
@@ -200,7 +200,7 @@ describe('SessionRows（2 段の行）', () => {
     for (const t of ['opus 4.1', '変更 6', '$1.82', 'スワイプは実機で']) expect(row).not.toHaveTextContent(t);
     expect(within(row).queryByText('PR')).toBeNull();
   });
-  it('2 段目の頭に要約の見立ての札を置き、詰まっているとやめただけに調子を付ける', () => {
+  it('2 段目の頭に要約の見立てのラベルを置き、詰まっているとやめただけに調子を付ける', () => {
     const rows = [r('a', { summaryState: { label: '詰まっている', tone: 'blocked' } }), r('b', { summaryState: { label: '済んだ', tone: null } }), r('c')];
     for (const variant of ['recent', 'project', 'search'] as const) {
       const { unmount } = render(<ActionRoot onAction={() => {}}><SessionRows rows={rows} height={400} variant={variant} /></ActionRoot>);
@@ -355,7 +355,7 @@ describe('一覧のキー操作（C1）', () => {
     }
   });
 
-  it('autoFocus は、行が後から届いたときに 1 度だけ当てる', () => {
+  it('autoFocus は、行が後から到着したときに 1 度だけ当てる', () => {
     const onAction = vi.fn();
     const { rerender } = render(<ActionRoot onAction={onAction}><SessionRows rows={[]} height={400} variant="search" autoFocus /></ActionRoot>);
     expect(document.activeElement).toBe(document.body);
@@ -393,10 +393,10 @@ const mount = (rows: SessionRowProps[], onAction = vi.fn()) => {
 const opened = (onAction: ReturnType<typeof vi.fn>) => onAction.mock.calls.filter(([i]) => (i as { type: string }).type === 'session.open');
 const labels = () => screen.getAllByRole('menuitem').map((i) => i.querySelector('.menu-item-text > span')?.textContent);
 
-describe('セッションの状態の札と「⋯」', () => {
+describe('セッションのステータスと「⋯」', () => {
   const rowOf = (name: string) => screen.getByText(name).closest('[role="row"]') as HTMLElement;
   // F1：状態は点の右の固定幅の列に語だけで出し、戻る日は右端の時刻の列に出す。
-  it('状態の列に語の札、動きの語は右端、戻る日は時刻の列に描き分ける', () => {
+  it('状態の列に語のステータス、動きの語は右端、戻る日は時刻の列に描き分ける', () => {
     mount([
       sr('a', { live: 'waiting' }),
       sr('b', { live: 'idle' }),
@@ -406,17 +406,17 @@ describe('セッションの状態の札と「⋯」', () => {
       sr('f', { state: 'paused', returnOn: '2026-10-02', overdueDays: null }),
     ]);
     expect(screen.getByText('入力待ち')).toHaveClass('row-live');
-    // 「実行中」の語は出さない。動いていることは札の中の点が言う。
+    // 「実行中」の語は出さない。動いていることはステータスの中の点が言う。
     expect(screen.queryByText('実行中')).toBeNull();
     expect(rowOf('名前 b').querySelector('.row-status > .dot')).toHaveAttribute('data-status', 'idle');
     const status = (name: string) => rowOf(name).querySelector('.row-status')!;
     expect(status('名前 c')).toHaveTextContent('Done');
-    // 札の説明（と会話で承認したこと）はツールチップで添える。説明は Presenter が決める（statusMark）。
+    // ステータスの説明（と会話で承認したこと）はツールチップで添える。説明は Presenter が決める（statusMark）。
     expect(screen.getByText('Done')).toHaveAttribute('title', '完了したもの · 会話で承認');
     expect(status('名前 d')).toHaveTextContent('Archived');
     expect(screen.getByText('Archived')).not.toHaveAttribute('title');
     expect(status('名前 e')).toHaveTextContent('Paused');
-    // 状態の無い行は Active の札を出す。動いている行も止まっている行も同じ札で、動きは札の中の点（と入力待ちの語）が言う。
+    // 状態の無い行は Active のステータスを出す。動いている行も止まっている行も同じステータスで、動きはステータスの中の点（と入力待ちの語）が言う。
     expect(status('名前 a')).toHaveTextContent('Active');
     expect(status('名前 a').querySelector('.row-sq')).toHaveAttribute('data-s', 'active');
     expect(status('名前 b').querySelector('.row-sq')).toHaveAttribute('data-s', 'active');
@@ -430,8 +430,8 @@ describe('セッションの状態の札と「⋯」', () => {
     // Paused の行も 2 段目の頭は要約の見立てになる。
     expect(rowOf('名前 e').querySelector('.row-sub > .row-state')).toHaveTextContent('済んだ');
   });
-  // 自動で付いた Done は、札の頭に ✦ を置き、枠を点線にし、理由はツールチップで言う（2026-10-13 の決定、4a、試作の A）。
-  it('自動で付いた Done の札は印と点線の枠で見分け、手で付けた Done には付けない', () => {
+  // 自動で付いた Done は、ステータスの頭に ✦ を置き、枠を点線にし、理由はツールチップで言う（2026-10-13 の決定、4a、試作の A）。
+  it('自動で付いた Done のステータスは印と点線の枠で見分け、手で付けた Done には付けない', () => {
     mount([sr('a', { state: 'done', setBy: 'import', autoDone: true, statusTitle: 'hangar が自動で Done にしました（3 ターン以下で止まった会話）' }), sr('b', { state: 'done', setBy: 'user', statusTitle: '完了したもの' })]);
     const auto = rowOf('名前 a').querySelector('.row-sq')!;
     expect(auto).toHaveAttribute('data-auto', 'true');
@@ -448,23 +448,23 @@ describe('セッションの状態の札と「⋯」', () => {
     expect(rowOf('名前 a').querySelector('.row-time')).toHaveTextContent('日付なし');
     expect(screen.getByText('日付なし')).toHaveAttribute('data-due', 'true');
   });
-  it('提案のある行は Active の札ではなく提案の札を出す', () => {
+  it('提案のある行は Active のステータスではなく提案のラベルを出す', () => {
     mount([sr('a', { candidate: { status: 'done', note: '直した', returnOn: null, returnTime: null, source: 'in_session', ago: '1 時間前' } })]);
     const col = rowOf('名前 a').querySelector('.row-status')!;
     expect(col.querySelector('.row-sq')).toBeNull();
     expect(col).toHaveTextContent('Done？');
   });
-  it('Active の札はプロジェクトの Active と同じ青で、地を塗る', () => {
+  it('Active のステータスはプロジェクトの Active と同じ青で、地を塗る', () => {
     expect(rowsCss).toMatch(/\.row-sq\[data-s='active'\] \{[^}]*color: var\(--st-active\);[^}]*background: var\(--st-active-soft\);/);
   });
-  it('statusColumn が偽なら状態の列を畳み、点は行の頭に置く', () => {
+  it('statusColumn が偽なら状態の列を折りたたみ、点は行の頭に置く', () => {
     render(<ActionRoot onAction={vi.fn()}><SessionRows rows={[sr('a', { state: 'done', live: 'busy' })]} height={400} variant="search" statusColumn={false} /></ActionRoot>);
     expect(screen.getByTestId('session-rows')).toHaveAttribute('data-status-col', 'false');
     expect(rowOf('名前 a').querySelector('.row-status')).toBeNull();
     expect(screen.queryByText('Done')).toBeNull();
     expect(rowOf('名前 a').querySelector(':scope > .dot')).toHaveAttribute('data-status', 'busy');
   });
-  it('状態の列があれば、点は札の中に畳み、動いていない行には点を置かない', () => {
+  it('状態の列があれば、点はステータスの中に折りたたみ、動いていない行には点を置かない', () => {
     mount([sr('a', { live: 'busy' }), sr('b', { state: 'done' }), sr('c', { live: 'waiting', candidate: { status: 'done', note: null, returnOn: null, returnTime: null, source: 'post_hoc', ago: '1 分前' } })]);
     for (const name of ['名前 a', '名前 b', '名前 c']) expect(rowOf(name).querySelector(':scope > .dot'), name).toBeNull();
     const a = rowOf('名前 a').querySelector('.row-status')!;
@@ -473,13 +473,13 @@ describe('セッションの状態の札と「⋯」', () => {
     expect(a).toHaveTextContent('Active');
     expect(rowOf('名前 b').querySelector('.row-status')).not.toHaveAttribute('data-live');
     expect(rowOf('名前 b').querySelector('.row-status .dot')).toBeNull();
-    // 提案の札の行も、点は札の中に置く。
+    // 提案のラベルの行も、点はラベルの中に置く。
     expect(rowOf('名前 c').querySelector('.row-status > .dot')).toHaveAttribute('data-status', 'waiting');
   });
-  it('札の中の点は脈打たない（止まらない動きは GPU を動かし続ける）', () => {
+  it('ステータスの中の点は脈打たない（止まらない動きは GPU を動かし続ける）', () => {
     expect(rowsCss).not.toContain('live-pulse');
   });
-  it('状態の列は 72px（点はその札の中）、時刻の列は 72px の右寄せで、行ごとにずれない', () => {
+  it('状態の列は 72px（点はそのステータスの中）、時刻の列は 72px の右寄せで、行ごとにずれない', () => {
     expect(rowsCss).toMatch(/\.rows-host\[data-status-col='true'\] \.row-2 \{[^}]*grid-template-columns: 72px minmax\(0, 1fr\) auto;/);
     expect(rowsCss).toMatch(/\.row-time \{[^}]*justify-content: flex-end;[^}]*width: 72px;/);
   });
@@ -565,11 +565,11 @@ describe('セッションの状態の札と「⋯」', () => {
   });
 });
 
-describe('提案の札とポップ（Q3＋Q1）', () => {
+describe('提案のラベルとポップ（Q3＋Q1）', () => {
   const cand = { status: 'paused' as const, note: '明日の朝、CPU の数字を確かめる', returnOn: '2026-10-02', returnTime: null, source: 'exit' as const, ago: '12 分前' };
-  it('枠だけの札を押すと根拠・出どころ・時刻のポップが開き、確定・日を変える・却下を選べる。行は開かない', () => {
+  it('枠だけのラベルを押すと根拠・出どころ・時刻のポップが開き、確定・日を変える・却下を選べる。行は開かない', () => {
     const onAction = mount([sr('a', { candidate: cand })]);
-    // 札は状態の列に短い語で置き、言い切りはポインタを乗せると読める（F1）。
+    // ラベルは状態の列に短い語で置き、言い切りはポインタを乗せると読める（F1）。
     const face = screen.getByRole('button', { name: 'Paused？' });
     expect(face).toHaveClass('row-cand');
     expect(face).toHaveAttribute('title', 'Paused · 10/2（金）？');
@@ -606,7 +606,7 @@ describe('提案の札とポップ（Q3＋Q1）', () => {
     expect(menu).not.toHaveTextContent('根拠はありません');
     expect(menu).toHaveTextContent(/にしますか終了時 · 12 分前/);
   });
-  it.each([['y', 'session.state.confirm'], ['n', 'session.state.reject']])('札から Enter で開いて %s で選び、札が消えても、フォーカスは行に残る', (key, type) => {
+  it.each([['y', 'session.state.confirm'], ['n', 'session.state.reject']])('ラベルから Enter で開いて %s で選び、ラベルが消えても、フォーカスは行に残る', (key, type) => {
     const onAction = vi.fn();
     const ui = (rows: SessionRowProps[]) => <ActionRoot onAction={onAction}><SessionRows rows={rows} height={400} variant="project" /></ActionRoot>;
     const { rerender } = render(ui([sr('a', { candidate: cand })]));
@@ -615,7 +615,7 @@ describe('提案の札とポップ（Q3＋Q1）', () => {
     fireEvent.click(face);
     fireEvent.keyDown(document.activeElement!, { key });
     expect(onAction).toHaveBeenCalledWith({ type, id: 'a' });
-    // session.upsert で candidate が消え、札がアンマウントされる。
+    // session.upsert で candidate が消え、ラベルがアンマウントされる。
     rerender(ui([sr('a')]));
     expect(document.activeElement).toBe(screen.getByRole('row'));
   });
@@ -643,7 +643,7 @@ describe('スマホから起動した新しい行の動き（試作 F1）', () =
   const ui = (rows: SessionRowProps[]) => <ActionRoot onAction={() => {}}><SessionRows rows={rows} height={400} variant="recent" scope="home" /></ActionRoot>;
   const rowOf = (id: string) => screen.getByText('n' + id).closest('[role="row"]');
 
-  it('一覧に新しく入ったスマホからの行は growIn で伸びて入る。PC で起こした新しい行は今までどおり淡い黄の印だけ', () => {
+  it('一覧に新しく入ったスマホからの行は growIn で伸びて入る。PC で起動した新しい行は今までどおり淡い黄の印だけ', () => {
     const { rerender } = render(ui([row('a'), row('b')]));
     expect(animations).toHaveLength(0);
     rerender(ui([{ ...row('p'), phone }, row('n'), row('a'), row('b')]));

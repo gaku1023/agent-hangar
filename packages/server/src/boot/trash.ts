@@ -9,9 +9,9 @@ import type { IndexingParts } from './indexing.ts';
 import type { SyncParts } from './sync.ts';
 
 export type TrashParts = {
-  /** セッションの削除と、届いた印の処理と、ゴミ箱からの復元。 */
+  /** セッションの削除と、到着した印の処理と、ゴミ箱からの復元。 */
   trash: SessionTrash;
-  /** 周期の処理を始め、すぐに 1 回回す。起きていなかった間に届いた印も、ここで処理する。 */
+  /** 周期の処理を始め、すぐに 1 回回す。起きていなかった間に到着した印も、ここで処理する。 */
   start(): void;
   /** 周期の処理を止め、走っている回を待つ。 */
   stop(): Promise<void>;
@@ -20,8 +20,8 @@ export type TrashParts = {
 /**
  * セッションの削除の受け持ち（sessions/trash.ts）を組む。
  * 本文は OS のゴミ箱へ移す（platform/trash.ts）。実行中かどうかは、run の行と実行中の一覧から見る。
- * 同期で session_states が届いたとき、索引が削除したセッションの本文を見たときに、次の回を回す。
- * この PC で戻したら索引に全件走査を頼み、ほかの PC で戻されたら写しを降ろし直す。
+ * 同期で session_states が到着したとき、索引が削除したセッションの本文を見たときに、次の回を回す。
+ * この PC で戻したら索引に全件走査を頼み、ほかの PC で戻されたらコピーをダウンロードし直す。
  */
 export function bootTrash(
   home: Pick<HomeParts, 'home' | 'db' | 'device' | 'claudeDir'>,

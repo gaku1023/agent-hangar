@@ -82,7 +82,7 @@ describe('presentModelPicker', () => {
     expect(v.groups.map((g) => g.kind.tone)).toEqual(['local', 'local', 'free', 'metered', 'plan']);
   });
 
-  it('行は名前、費用の型、データの扱い、コンテキスト、期間限定の札と、右端の値段', () => {
+  it('行は名前、費用の型、データの扱い、コンテキスト、期間限定のラベルと、右端の値段', () => {
     const rows = presentModelPicker(ja, input()).groups.flatMap((g) => g.rows);
     const row = (id: string) => rows.find((r) => r.id === id)!;
     expect(labels(row('lmstudio/qwen3.6-35b-a3b').tags)).toEqual(['ローカル', 'PC 外への送信なし', '262K']);
@@ -95,7 +95,7 @@ describe('presentModelPicker', () => {
     expect(row('opencode-go/kimi-k3.1-pro').price).toEqual({ main: '定額に含む', sub: null });
   });
 
-  it('「学習利用の可能性あり」と「プロバイダー側で記録」は警告の札にする', () => {
+  it('「学習利用の可能性あり」と「プロバイダー側で記録」は警告のラベルにする', () => {
     const rows = presentModelPicker(ja, input()).groups.flatMap((g) => g.rows);
     const tag = (id: string) => rows.find((r) => r.id === id)!.tags[1]!;
     expect(tag('opencode/big-pickle')).toEqual({ label: '⚠ 学習利用の可能性あり', tone: 'warn' });
@@ -103,7 +103,7 @@ describe('presentModelPicker', () => {
     expect(tag('opencode/glm-5.3-flash-free')).toEqual({ label: '学習への利用なし', tone: 'ok' });
   });
 
-  it('データの扱いを書いていないモデルは「要確認」。手書きの表が古くなったら、事実の札に「要確認」を添える', () => {
+  it('データの扱いを書いていないモデルは「要確認」。手書きの表が古くなったら、事実のラベルに「要確認」を添える', () => {
     const fresh = presentModelPicker(ja, input()).groups.flatMap((g) => g.rows);
     expect(labels(fresh.find((r) => r.id === 'opencode/brand-new-free')!.tags)).toEqual(['無料', '要確認', '200K', '期間限定']);
     const old = presentModelPicker(ja, input({ now: STALE })).groups.flatMap((g) => g.rows);
@@ -162,7 +162,7 @@ describe('presentModelPicker', () => {
     expect(presentModelPicker(ja, input({ query: 'zzz' })).empty).toBe(true);
   });
 
-  it('同じプロバイダーに無料と従量が混ざれば、費用の型ごとのまとまりに分ける（見出しの札で見分ける）', () => {
+  it('同じプロバイダーに無料と従量が混ざれば、費用の型ごとのまとまりに分ける（見出しのラベルで見分ける）', () => {
     const v = presentModelPicker(ja, input({ models: [m('opencode/glm-5.3-flash-free', { label: 'GLM' }), m('opencode/kimi-k3.1-pro', { label: 'Kimi', cost: { input: 2, output: 10 } })] }));
     expect(v.groups.map((g) => [g.key, g.name, g.kind.label, g.status])).toEqual([
       ['opencode:free', 'OpenCode Zen（1）', '無料', 'API キー不要 · 期間限定'],

@@ -53,7 +53,7 @@ describe('他の PC の生存（pull の応答の peers）', () => {
     recordPeers(db, { selfDeviceId: SELF, peers: [{ id: 'dev-b', lastSeenAt: W - PEER_STALE_MS - 1 }], workerNow: W, localNow: L });
     const book = readPeers(db);
     expect(peerStale(book, 'dev-b', L + PEERS_FRESH_MS)).toBe(true);
-    // 起動直後や同期が止まっている間は、この PC の目が古い。相手を死んだとは言わない。
+    // 起動直後や同期が止まっている間は、この PC の目が古い。他の PC を死んだとは言わない。
     expect(peerStale(book, 'dev-b', L + PEERS_FRESH_MS + 1)).toBe(false);
   });
 

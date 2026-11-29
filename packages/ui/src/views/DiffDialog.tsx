@@ -11,7 +11,7 @@ import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
 import { Segmented } from './primitives/Segmented.tsx';
 
-/** ハンクの並びを、トランスクリプトの差分と同じ部品（.tdiff の行）で描く。畳まない。 */
+/** ハンクの並びを、トランスクリプトの差分と同じ部品（.tdiff の行）で描く。折りたたまない。 */
 export function DiffRows(props: { hunks: DiffHunk[] }) {
   const t = useT();
   return (

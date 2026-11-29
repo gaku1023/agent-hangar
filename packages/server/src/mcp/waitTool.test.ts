@@ -15,7 +15,7 @@ let alphaId: string;
 let live: LiveSessionDto[];
 let deps: ToolDeps;
 let t: number;
-/** 眠るたびに時計を進め、その時刻の出来事を起こす。 */
+/** 眠るたびに時計を進め、その時刻の出来事を発火させる。 */
 let script: { at: number; run: () => void }[];
 let clock: WaitClock;
 
@@ -58,7 +58,7 @@ const refusal = async (p: Promise<unknown>): Promise<string> => {
 };
 
 describe('wait_for_session', () => {
-  it('道具の名前に入り、callTool から呼べる', async () => {
+  it('ツールの名前に入り、callTool から呼べる', async () => {
     expect(TOOL_NAMES).toContain('wait_for_session');
     goLive();
     const r = await callTool(deps, { sessionId: null }, 'wait_for_session', { session_id: alphaId, timeout_seconds: 0 }) as WaitResult;

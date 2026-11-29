@@ -1,5 +1,5 @@
 // 撮った記録（docs/images/shots.json）と、場面ごとの watch から、README の画像が古くなった場面を調べる。
-// git の呼び出しは execFileSync だけで行う。撮影の道具（tmux、ffmpeg）は要らない。
+// git の呼び出しは execFileSync だけで行う。撮影のツール（tmux、ffmpeg）は要らない。
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

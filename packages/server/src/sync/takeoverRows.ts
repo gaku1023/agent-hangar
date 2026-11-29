@@ -5,14 +5,14 @@ import type { Db } from '../db/open.ts';
 /**
  * 引き継ぎの頼み（takeovers）と応答（takeover_answers）の行の読み書き。
  * 「この PC で再開」が、ほかの PC で動いている会話を止めて引き継ぐための、PC どうしの伝言である。
- * ほかの PC の runs の行は持ち主が 30 秒ごとに書き直して消えるので、頼みは別の共有表で運ぶ。
+ * ほかの PC の runs の行は所有者が 30 秒ごとに書き直して消えるので、頼みは別の共有表で運ぶ。
  *
  * 行の書き手は一つに決まっている。頼みは頼む側の PC だけが書き（取り下げ、force への切り替えも含む）、応答は頼まれた側の PC だけが書く。
- * 行が別なので、頼む側の取り下げと相手の応答は行き違っても消し合わない。
- * 互換の版 6 に届かない Worker へ書かないのは、呼び出し側（同期の流れ）の務めである。ここは手元の表への書き込みだけを持つ。
+ * 行が別なので、頼む側の取り下げと他の PC の応答は行き違っても消し合わない。
+ * 互換の版 6 に満たない Worker へ書かないのは、呼び出し側（同期の流れ）の務めである。ここはローカルの表への書き込みだけを持つ。
  */
 
-/** ask は相手の返事を待つ頼み、force は待たずに引き継ぐと決めた印である。 */
+/** ask は他の PC の返事を待つ頼み、force は待たずに引き継ぐと決めた印である。 */
 export type TakeoverMode = 'ask' | 'force';
 export type TakeoverAsk = {
   id: string;
@@ -25,7 +25,7 @@ export type TakeoverAsk = {
   mode: TakeoverMode;
   cancelledAt: number | null;
 };
-/** stopped は頼まれて止めた、not_running は頼みが届いたときすでに動いていなかった。 */
+/** stopped は頼まれて止めた、not_running は頼みが到着したときすでに動いていなかった。 */
 export type TakeoverResult = 'stopped' | 'not_running';
 export type TakeoverAnswer = {
   askId: string;
@@ -93,7 +93,7 @@ export function cancelAsk(db: Db, self: string, askId: string, now: number): voi
 /**
  * この PC が出した ask のうち、取り下げも削除もされておらず、まだ答えの無いものを取り下げ、取り下げた数を返す。
  * 起動のときに呼ぶ。待つ状態はメモリにしか無いので、再起動の前の ask を待つ者はもう居ない。
- * force の行は残す（相手の次の起動で止める約束である）。
+ * force の行は残す（他の PC の次の起動で止める約束である）。
  */
 export function cancelOrphanAsks(db: Db, self: string, now: number): number {
   const ids = db.prepare(`

@@ -2,7 +2,7 @@ import type { Db } from '../../db/open.ts';
 
 /**
  * 基準の表 config_base。項目ごとに、最後に両方で同じだった中身の指紋を持つ（3 方向の判定の共通の祖先）。
- * 同期の本体（service.ts）と、適用する側（apply.ts。CLI の hangar config apply と殻の命令）の両方が使う。
+ * 同期の本体（service.ts）と、適用する側（apply.ts。CLI の hangar config apply と Rust 側の命令）の両方が使う。
  * サーバ全体を引かないよう、この表の出し入れだけをここに分けてある。
  */
 export class ConfigBase {

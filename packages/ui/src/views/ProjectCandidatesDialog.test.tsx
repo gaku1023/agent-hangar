@@ -4,7 +4,7 @@ import { ActionRoot } from '../action/chain.tsx';
 import type { CandidateRow, FolderBrowseProps, FolderRow, ProjectCandidatesProps } from '../presenters/projectCandidates.ts';
 import { ProjectCandidatesDialog } from './ProjectCandidatesDialog.tsx';
 
-// 初日のプロジェクト（2026-10-13）。試作の 4 節 3b の案 B：会話 3 件以上はチェック済み、そのほかは畳む。過半が同じ親なら作成場所のチェック。
+// 初日のプロジェクト（2026-10-13）。試作の 4 節 3b の案 B：会話 3 件以上はチェック済み、そのほかは折りたたむ。過半が同じ親なら作成場所のチェック。
 const row = (path: string, count: number, over: Partial<CandidateRow> = {}): CandidateRow => ({ path: `/Users/me/${path}`, label: `~/${path}`, parent: `/Users/me/${path.split('/').slice(0, -1).join('/')}`, count, countLabel: `会話 ${count} 件`, when: '昨日', worktrees: null, ...over });
 const idle: FolderBrowseProps = { status: 'idle', failure: null, parent: null, band: null, rows: [], initialParent: '~/src', rootable: false, home: '/Users/me', desktop: true, picked: null };
 const props = (over: Partial<ProjectCandidatesProps> = {}): ProjectCandidatesProps => ({
@@ -25,7 +25,7 @@ const mount = (p: ProjectCandidatesProps = props(), onAction = vi.fn()) => {
 const box = (name: string) => screen.getByRole('checkbox', { name });
 
 describe('ProjectCandidatesDialog', () => {
-  it('よく使うフォルダはチェック済みで、そのほかは畳み、件数だけを見せる', () => {
+  it('よく使うフォルダはチェック済みで、そのほかは折りたたみ、件数だけを見せる', () => {
     mount(props({ suggestedRoot: null }));
     expect(screen.getByText('よく使うディレクトリ')).toBeInTheDocument();
     expect(box('~/src/notes-app')).toHaveAttribute('aria-checked', 'true');
@@ -70,7 +70,7 @@ describe('ProjectCandidatesDialog', () => {
     rerender(props({ frequent: [], others: [], suggestedRoot: null }));
     expect(screen.getByText(/Claude Code で会話したディレクトリは見つかりませんでした/)).toBeInTheDocument();
   });
-  it('候補が後から届いたら、よく使うフォルダをチェックしておく', () => {
+  it('候補が後から到着したら、よく使うフォルダをチェックしておく', () => {
     const { rerender } = mount(props({ status: 'loading', frequent: [], others: [], suggestedRoot: null }));
     rerender(props());
     expect(box('~/src/notes-app')).toHaveAttribute('aria-checked', 'true');
@@ -200,7 +200,7 @@ describe('ProjectCandidatesDialog（フォルダの中から）', () => {
     fireEvent.click(screen.getByRole('button', { name: '1 件を登録' }));
     expect(submitted(onAction).items).toEqual([{ path: '/Users/me/src/api-gateway' }]);
   });
-  it('親そのものがプロジェクトの中なら黄の帯で言い、選んだ行は分けることを明示して送る', () => {
+  it('親そのものがプロジェクトの中なら黄のバナーで言い、選んだ行は分けることを明示して送る', () => {
     const { onAction } = mount(folder({ band: 'agent-hangar', parent: { path: '/Users/me/src/agent-hangar/packages', label: '~/src/agent-hangar/packages' }, rows: ['server', 'ui'].map((n) => frow(n, { inside: true, path: `/Users/me/src/agent-hangar/packages/${n}` })) }));
     expect(screen.getByText('agent-hangar 内のディレクトリです')).toBeInTheDocument();
     expect(screen.getByText('ここから登録すると、そのディレクトリの今後の会話は agent-hangar から分かれます。')).toBeInTheDocument();

@@ -25,13 +25,13 @@ const pane = (peer: PeerOriginProps | null) => (
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
-describe('端末の下の預かりの帯', () => {
-  it('預かりが入ると帯が出て、空になると畳む', () => {
+describe('端末の下の保留のバナー', () => {
+  it('保留が入るとバナーが出て、空になると折りたたむ', () => {
     const { rerender } = render(pane(null));
     expect(screen.queryByTestId('peer-band')).toBeNull();
     rerender(pane(origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a'), q('b')] }])));
     const band = screen.getByTestId('peer-band');
-    expect(band).toHaveTextContent('Mac から 2 件を預かっています。止まったら渡します');
+    expect(band).toHaveTextContent('Mac から 2 件を保留しています。作業が終了したら送信します');
     expect(band).toHaveAttribute('role', 'status');
     // 端末の本体より後ろ（下）に置く。
     const host = document.querySelector('.term-host')!;
@@ -40,38 +40,38 @@ describe('端末の下の預かりの帯', () => {
     expect(screen.queryByTestId('peer-band')).toBeNull();
   });
 
-  it('件数が変わったら、帯の文が替わる', () => {
+  it('件数が変わったら、バナーの文が替わる', () => {
     const { rerender } = render(pane(origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] }])));
     expect(screen.getByTestId('peer-band')).toHaveTextContent('1 件');
     rerender(pane(origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a'), q('b'), q('c')] }])));
     expect(screen.getByTestId('peer-band')).toHaveTextContent('3 件');
   });
 
-  it('「中断して渡す」を押すと、進みの文に替わり、何も動かなければ戻る。件数が変われば戻る', () => {
+  it('「中断して送信」を押すと、進みの文に替わり、何も動かなければ戻る。件数が変われば戻る', () => {
     const onRush = vi.fn();
     const one = origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a'), q('b')] }]);
     const view = (p: PeerOriginProps | null) => (
       <LanguageRoot language="ja"><TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" hint={null} live="busy" agent peer={p} onPeerRush={onRush} /></TerminalHostContext.Provider></LanguageRoot>
     );
     const { rerender } = render(view(one));
-    fireEvent.click(screen.getByRole('button', { name: '中断して渡す' }));
+    fireEvent.click(screen.getByRole('button', { name: '中断して送信' }));
     expect(onRush).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('peer-band')).toHaveTextContent('中断して渡しています');
-    expect(screen.queryByRole('button', { name: '中断して渡す' })).toBeNull();
+    expect(screen.getByTestId('peer-band')).toHaveTextContent('中断して送信しています');
+    expect(screen.queryByRole('button', { name: '中断して送信' })).toBeNull();
     act(() => { vi.advanceTimersByTime(12_000); });
     expect(screen.getByTestId('peer-band')).toHaveTextContent('2 件');
-    fireEvent.click(screen.getByRole('button', { name: '中断して渡す' }));
+    fireEvent.click(screen.getByRole('button', { name: '中断して送信' }));
     rerender(view(origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('b')] }])));
     expect(screen.getByTestId('peer-band')).toHaveTextContent('1 件');
   });
 
   it('呼び手が onPeerRush を渡さなければ、ボタンを出さない', () => {
     render(pane(origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] }])));
-    expect(screen.queryByRole('button', { name: '中断して渡す' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '中断して送信' })).toBeNull();
   });
 });
 
-describe('「{device} から送信しました」の札', () => {
+describe('「{device} から送信しました」の通知', () => {
   const delivered = (at: number) => origin([{ type: 'peerChat.delivered', sessionId: 's1', from: mac, at }]);
 
   it('渡した知らせで出て、3 秒で消える', () => {
@@ -84,7 +84,7 @@ describe('「{device} から送信しました」の札', () => {
     expect(screen.queryByTestId('peer-badge')).toBeNull();
   });
 
-  it('開いた時点で残っている札は出さない（開き直した画面で古い札を見せない）', () => {
+  it('開いた時点で残っている通知は出さない（開き直した画面で古い通知を見せない）', () => {
     render(pane(delivered(100)));
     expect(screen.queryByTestId('peer-badge')).toBeNull();
   });
@@ -100,13 +100,13 @@ describe('「{device} から送信しました」の札', () => {
     expect(screen.queryByTestId('peer-badge')).toBeNull();
   });
 
-  it('消える前に外れたら、数えていた時計を残さない（アンマウントと、会話を替えて札が無くなったとき）', () => {
+  it('消える前に外れたら、数えていた時計を残さない（アンマウントと、会話を替えて通知が無くなったとき）', () => {
     const idle = vi.getTimerCount();
     const a = render(pane(null));
     const base = vi.getTimerCount();
     a.rerender(pane(delivered(100)));
     expect(vi.getTimerCount()).toBeGreaterThan(base);
-    // 会話を替えて、新しい会話には札が無い。
+    // 会話を替えて、新しい会話には通知が無い。
     a.rerender(pane(null));
     expect(screen.queryByTestId('peer-badge')).toBeNull();
     expect(vi.getTimerCount()).toBe(base);
@@ -115,9 +115,9 @@ describe('「{device} から送信しました」の札', () => {
     expect(vi.getTimerCount()).toBe(idle);
   });
 
-  it('預かりの帯と札は同時に出せる（渡した直後に次の預かりが入った）', () => {
+  it('保留のバナーと通知は同時に出せる（渡した直後に次の保留が入った）', () => {
     const { rerender } = render(pane(null));
-    const both: PeerOriginProps = { band: 'Mac から 1 件を預かっています。止まったら渡します', flash: { text: 'Mac から送信しました', key: 5 } };
+    const both: PeerOriginProps = { band: 'Mac から 1 件を保留しています。作業が終了したら送信します', flash: { text: 'Mac から送信しました', key: 5 } };
     rerender(pane(both));
     expect(screen.getByTestId('peer-badge')).toBeInTheDocument();
     expect(screen.getByTestId('peer-band')).toBeInTheDocument();
@@ -132,13 +132,13 @@ describe('サイドバーの印', () => {
     <LanguageRoot language="ja"><ActionRoot onAction={vi.fn()}><Sidebar nav={[]} foot={[]} collapsed={false} live={live(r)} /></ActionRoot></LanguageRoot>
   );
 
-  it('預かりがある間は印が出て、無くなると消える。説明は title と読み上げに持つ', () => {
+  it('保留がある間は印が出て、無くなると消える。説明は title と読み上げに持つ', () => {
     const queued = origin([{ type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] }]);
     const { rerender, container } = render(side(row(queued)));
     const mark = container.querySelector('.side-live-peer')!;
     expect(mark).toBeInTheDocument();
-    expect(mark).toHaveAttribute('title', 'Mac から 1 件を預かっています。止まったら渡します');
-    expect(mark.querySelector('.sr-only')).toHaveTextContent('Mac から 1 件を預かっています。止まったら渡します');
+    expect(mark).toHaveAttribute('title', 'Mac から 1 件を保留しています。作業が終了したら送信します');
+    expect(mark.querySelector('.sr-only')).toHaveTextContent('Mac から 1 件を保留しています。作業が終了したら送信します');
     rerender(side(row(null)));
     expect(container.querySelector('.side-live-peer')).toBeNull();
   });

@@ -5,9 +5,9 @@ import type { SessionStatus } from './sessionState.ts';
 import { liveWithLimit, matchesStopFilter, stopReasonOf, type StopReason } from './stopReason.ts';
 
 /**
- * 会話の一覧の並び、絞り込み、入れ子、頁の切り出し。
+ * 会話の一覧の並び、絞り込み、入れ子、ページの切り出し。
  * 画面の一覧（ui の presenters/sessions.ts）と、サーバの一覧の形の検索（/api/search の語が空のとき）が同じ答えを出すよう、ここに 1 つだけ持つ。
- * 画面が手元の全件から組む並びと、サーバが頁ごとに返す並びが食い違うと、頁を送ったときに行が抜けたり重なったりする。
+ * 画面がローカルの全件から組む並びと、サーバがページごとに返す並びが食い違うと、ページを送ったときに行が抜けたり重なったりする。
  */
 
 /**
@@ -90,7 +90,7 @@ export type SpawnTable = Record<string, { spawnedBy?: string | null; projectId?:
 
 /**
  * 入れ子にするときの起動元。自分自身を指すもの、無いもの、Done か Archived のもの、プロジェクトが違うものは null。
- * 別のプロジェクトに起こした子は、起動元の下には入れず、子のプロジェクトの群に独立した行で出す（起動元の記録 session_spawns は残る）。
+ * 別のプロジェクトに起動した子は、起動元の下には入れず、子のプロジェクトの群に独立した行で出す（起動元の記録 session_spawns は残る）。
  * 終わった会話の下に、動いている仕事を並べないためである。起動元を Active に戻せば、また入れ子になる。
  * 起動元は SessionDto.spawnedBy で、古いサーバは返さないので undefined は null と読む。
  */
@@ -180,16 +180,16 @@ export function filterForList(sorted: SessionDto[], f: ListFilter, alive: Readon
   return { list, rows };
 }
 
-/** 一覧の頁の 1 行。depth は入れ子の深さ（根は 0）。畳みは画面が持つので、ここでは全部を開いた並びにする。 */
+/** 一覧のページの 1 行。depth は入れ子の深さ（根は 0）。折りたたみは画面が持つので、ここでは全部を開いた並びにする。 */
 export type ListRowDto = { id: string; depth: number };
 /**
- * 一覧の頁。rows は頁の根と、その下の子を深さ優先で並べたもの。
- * total は条件に合う行の数（画面の件数の表示と同じく、子も 1 件に数える）、roots は根の数（頁送りはこの数で数える）。
+ * 一覧のページ。rows はページの根と、その下の子を深さ優先で並べたもの。
+ * total は条件に合う行の数（画面の件数の表示と同じく、子も 1 件に数える）、roots は根の数（ページ送りはこの数で数える）。
  */
 export type ListPageDto = { rows: ListRowDto[]; total: number; roots: number };
 
 /**
- * 会話の全件から一覧の 1 頁を組む。画面の presentSessionList の手元の一覧と同じ並び、同じ件数になる。
+ * 会話の全件から一覧の 1 ページを組む。画面の presentSessionList のローカルの一覧と同じ並び、同じ件数になる。
  * all は会話の全件（並びは問わない）、alive は終わっていない run がどこかの PC にある会話の id である。
  */
 export function listPageOf(all: SessionDto[], f: ListFilter, alive: ReadonlySet<string>, offset: number, limit: number): ListPageDto {
@@ -205,7 +205,7 @@ export function listPageOf(all: SessionDto[], f: ListFilter, alive: ReadonlySet<
 }
 
 /**
- * 会話の件数の集計。画面が手元の全件を数えていた所（状態のタブ、プロジェクトの件数、エージェントの印、保存期間）が読む。
+ * 会話の件数の集計。画面がローカルの全件を数えていた所（状態のタブ、プロジェクトの件数、エージェントの印、保存期間）が読む。
  * tabs の all は Archived を除いた数で、proposed は提案のある会話（Active と重なる）。
  * byProject は、プロジェクトごとの会話の数（Archived を含む）と、そのうちの Archived の数。
  * providers は、opencode と Codex の会話が 1 件でもあるか。

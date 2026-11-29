@@ -68,7 +68,7 @@ export function linkProjectHere(db: Db, deviceId: string, projectId: string, dir
 
 /**
  * 作成場所の直下の 1 つのフォルダを、自動の登録の規則でプロジェクトにする。
- * ほかの PC から届いた同じプロジェクト（remote が同じもの、名前が同じで remote が食い違わないもの）があれば、新しく作らずに結び付ける。
+ * ほかの PC から到着した同じプロジェクト（remote が同じもの、名前が同じで remote が食い違わないもの）があれば、新しく作らずに結び付ける。
  * remote が食い違うときは結び付けず、今までどおり作る。
  */
 function adoptWorkspaceChild(db: Db, deviceId: string, dir: string): { projectId: string; linked: boolean } {
@@ -82,7 +82,7 @@ function adoptWorkspaceChild(db: Db, deviceId: string, dir: string): { projectId
 
 /**
  * ワークスペース直下のディレクトリのうち、セッションを持つものをプロジェクトとして登録する。
- * ほかの PC から届いた同じプロジェクトがあれば、作らずに結び付ける（adoptWorkspaceChild）。created は作った id、linked は結び付けた id である。
+ * ほかの PC から到着した同じプロジェクトがあれば、作らずに結び付ける（adoptWorkspaceChild）。created は作った id、linked は結び付けた id である。
  */
 export function syncProjectsFromWorkspace(db: Db, deviceId: string, workspaceRoot: string): { created: string[]; linked: string[] } {
   const created: string[] = [];
@@ -178,7 +178,7 @@ function longestMatch(roots: RootRow[], cwd: string): RootRow | undefined {
 
 /**
  * 未分類のセッションを、この端末の解決済みルートの最長一致で紐づける。
- * 一覧から削除したプロジェクトに紐づいたままのセッションも、未分類として拾う。
+ * 一覧から削除したプロジェクトに紐づいたままのセッションも、未分類として取得する。
  * まとめる（mergeProjects）前の行を持っていた PC の索引が、消えたプロジェクトへの紐づけを後から書き戻すことがあるからである。
  * 場所の当たらないものは、そのままにする。
  * 利用者が移したセッション（sessions/move.ts）は、場所ではなく移した先に合わせ直す。古い所属が書き戻されていても戻す。
@@ -224,9 +224,9 @@ export function assignSession(db: Db, deviceId: string, sessionId: string): stri
 }
 
 /**
- * この端末で、同じフォルダを置き場にしている別のプロジェクト。無ければ null。
+ * この端末で、同じフォルダをルートにしている別のプロジェクト。無ければ null。
  * 他の PC が同じフォルダを別の ID で登録していると、同期で同名のプロジェクトが 2 つ並ぶ。
- * 届いた方の場所にそのフォルダを選ぶと、同じフォルダを指すプロジェクトが 2 つになるので、置き場を書く前にここで見る。
+ * 到着した方の場所にそのフォルダを選ぶと、同じフォルダを指すプロジェクトが 2 つになるので、ルートを書く前にここで見る。
  * 綴りの違い（NFC と NFD、Windows の大文字小文字）は同じフォルダとして比べる。一覧から削除したものは数えない。
  */
 export function rootConflict(db: Db, deviceId: string, projectId: string, dir: string): { projectId: string; name: string } | null {
@@ -249,7 +249,7 @@ function sessionCounts(db: Db, ids: string[]): Map<string, number> {
 /**
  * 同じフォルダを場所にしているプロジェクトのうち、残す方を先頭に並べる。
  * セッションの多い方を残す。同じなら先に作った方（id は uuidv7 なので、文字列の小さい方）を残す。
- * まとめる方はたいてい、他の PC から届いてこの PC の会話を持たない方である。
+ * まとめる方はたいてい、他の PC から到着してこの PC の会話を持たない方である。
  */
 function rankToKeep(db: Db, ids: string[]): string[] {
   const n = sessionCounts(db, ids);
@@ -258,7 +258,7 @@ function rankToKeep(db: Db, ids: string[]): string[] {
 
 /**
  * 「場所を再指定」で選んだフォルダが別のプロジェクト（conflictId）の場所だったときの、まとめる向き。
- * 選んだフォルダがまだ projectId の場所でなければ、選んだ方（projectId）を相手へまとめる。
+ * 選んだフォルダがまだ projectId の場所でなければ、選んだ方（projectId）をもう一方へまとめる。
  * 既に両方の場所になっているとき（直す前の版で二重に結び付けたもの）は、どちらから選んでも同じ向きになるよう rankToKeep で決める。
  */
 export function mergeDirection(db: Db, deviceId: string, projectId: string, conflictId: string, dir: string): { fromId: string; intoId: string } {
@@ -270,7 +270,7 @@ export function mergeDirection(db: Db, deviceId: string, projectId: string, conf
 
 /**
  * この PC で同じフォルダを場所にしているプロジェクトの組。まとめる方の id から、残す方の id と名前を引く。
- * 直す前の版では「場所を再指定」が重複を見なかったので、他の PC から届いた方にも同じフォルダを結び付けられた。その残りを見つけて、まとめる入口に出す。
+ * 直す前の版では「場所を再指定」が重複を見なかったので、他の PC から到着した方にも同じフォルダを結び付けられた。その残りを見つけて、まとめる入口に出す。
  * 3 つ以上が同じフォルダなら、残す方 1 つへ、ほかを全部向ける。クイックセッションと、一覧から削除したものは数えない。
  * ふつうは組が無く、そのときはセッションを数えない（プロジェクトを配るたびに呼ばれるので軽くしておく）。
  */
@@ -319,7 +319,7 @@ export function mergePreview(db: Db, deviceId: string, fromId: string, intoId: s
  * プロジェクト from を into へまとめる。from は論理削除し、into の名前と状態は変えない。
  * セッション、TODO、成果物は into へ移す。TODO は into の後ろに、元の順で並べる。
  * メモは、into が空なら移し、両方にあれば into の後ろへ空行を挟んでつなぐ。
- * 置き場は PC ごとに 1 つなので、into がその PC に置き場を持てば into のものを保ち、持たなければ from のものを引き継ぐ。
+ * ルートは PC ごとに 1 つなので、into がその PC にルートを持てば into のものを保ち、持たなければ from のものを引き継ぐ。
  * 行の project_id は書き換えず、into の行を作る（消した行があれば戻す）。`(project_id, device_id)` が一意で、消した行もそれに数えるからである。
  * from へ移したセッション（sessions/move.ts）の移した先も into へ付け替える。
  * 途中で失敗したら全部を巻き戻す。
@@ -373,9 +373,9 @@ export function resolveProject(db: Db, deviceId: string, projectId: string, acti
       if (root) upsertShared(db, 'project_roots', { ...root, path: dir, resolved: 1 }, deviceId);
       else upsertShared(db, 'project_roots', { id: newId(), project_id: projectId, device_id: deviceId, path: dir, resolved: 1 }, deviceId);
       assignSessions(db, deviceId);
-      // クイックセッション用のプロジェクトの置き場は、SessionDto の fromScratch（作業の場所がその下にあるか）を決める。
-      // 置き場が動くと、行は変わらないのに fromScratch が変わるセッションが出るので、名指しして配り直してもらう。
-      // 当たるのは、この端末のセッションのうち、作業の場所が前の置き場か新しい置き場の下にあるものだけである。
+      // クイックセッション用のプロジェクトのルートは、SessionDto の fromScratch（作業の場所がその下にあるか）を決める。
+      // ルートが動くと、行は変わらないのに fromScratch が変わるセッションが出るので、名指しして配り直してもらう。
+      // 当たるのは、この端末のセッションのうち、作業の場所が前の置き場か新しいルートの下にあるものだけである。
       if (project.is_scratch === 1) {
         const roots = [root?.path, dir].filter((p): p is string => typeof p === 'string').map((p) => p.normalize('NFC'));
         const mine = db.prepare('select id, cwd from sessions where home_device = ? and deleted_at is null').all(deviceId) as { id: string; cwd: string }[];

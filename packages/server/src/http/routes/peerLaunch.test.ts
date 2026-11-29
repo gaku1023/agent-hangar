@@ -56,7 +56,7 @@ describe('/api/peers と /api/peer-launch', () => {
     expect((await post({ device: 'Mac', scratch: true, projectId: null, agent: 'nope' })).status).toBe(400);
   });
 
-  it('MCP の秘密では呼べない。エージェントが承認なしで別の PC に起こす道にしない', async () => {
+  it('MCP の秘密では呼べない。エージェントが承認なしで別の PC に起動する道にしない', async () => {
     const sid = (t.db.prepare('select id from sessions limit 1').get() as { id: string } | undefined)?.id ?? 's1';
     const secret = issueMcpSecret(t.db, sid, 1);
     const h = { authorization: `Bearer ${secret}`, 'content-type': 'application/json' };

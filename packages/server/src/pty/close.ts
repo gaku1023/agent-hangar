@@ -2,7 +2,7 @@
  * pty の閉じ方。
  *
  * Windows では、node-pty の kill を直には呼ばない。理由は 2 つある。
- * 1 つ目に、kill は子のコンソールの一覧を取る補助のプロセス（conpty_console_list_agent）を起こし、その直後に pseudoconsole を閉じる。
+ * 1 つ目に、kill は子のコンソールの一覧を取る補助のプロセス（conpty_console_list_agent）を起動し、その直後に pseudoconsole を閉じる。
  * 補助が子のコンソールにつなぐ（AttachConsole）より先にコンソールが無くなると、補助は "Error: AttachConsole failed" のスタックトレースを標準エラーへ出す。
  * 補助の標準エラーは親から引き継がれるので、サーバのログにそのまま残る。すでに終わった子を閉じ直したときも、同じ失敗になる。
  * 2 つ目に、子が先に終わって pid が使い回されると、補助は呼んだ側のコンソールの一覧を取り、kill はこのプロセス自身を止めうる。
@@ -14,7 +14,7 @@
  *
  * そこで Windows では、子の pid が決まっていれば、まず解放（release）を呼ぶ。
  * 解放は node-pty の内側から、native の kill（ClosePseudoConsole と pipe の後始末）と conout の Worker の dispose だけを呼ぶ（nodePty.ts の releaseConpty）。
- * pseudoconsole が閉じると conhost が終わり、つながっている子（tmux attach、孫を持たない）も終わる。補助のプロセスは起こさない。
+ * pseudoconsole が閉じると conhost が終わり、つながっている子（tmux attach、孫を持たない）も終わる。補助のプロセスは起動しない。
  * 子が終われば node-pty が終了を見て、出力の socket を閉じ、終了を知らせる。
  * 待っても終わらないときは子の pid を止め、さらに待っても終わらないときだけ、元の kill に落とす。
  * 最初の出力より前に解放すると、pseudoconsole を閉じても conhost と子が終わらないことがある。このとき node-pty は、socket が閉じただけで終了を知らせる。
@@ -57,7 +57,7 @@ export function createPtyCloser(o: {
   const hard = (): void => {
     try { o.hardKill(); } catch { /* 既に終わっている */ }
   };
-  // 終わらせるのは子だけ。既に無くて投げたときは、終了の通知がもうすぐ届くので、待ちの後に確かめる。
+  // 終わらせるのは子だけ。既に無くて投げたときは、終了の通知がもうすぐ到着するので、待ちの後に確かめる。
   const stopChild = (pid: number): void => {
     try { o.killPid(pid); } catch { /* 既に終わっている */ }
     later(hard);

@@ -30,7 +30,7 @@ import { anyKindOn, type ConfigTarget, type ParsedId, type TargetContext } from 
  * - opencode.json(c) の鍵：id は `opencode:json:<道>`。jsonc があれば jsonc を正とする（opencode も両方読み、jsonc を優先する）。
  * - cli.json の鍵：id は `opencode:cli:<道>`。plugins と attention.sounds は運ばない。
  * - 書き戻しは、jsonc と cli.json は鍵だけ差し替えて体裁を保ち、json は opencode が書くのと同じ 2 空白で整形し直す。
- *   書く前に `<hangar の置き場>/backups/opencode-config/<時刻>/` に控える。取れなければ書かない。
+ *   書く前に `<hangar のディレクトリ>/backups/opencode-config/<時刻>/` に控える。取れなければ書かない。
  * - MCP（`mcp.<名前>`、`opencode:mcp:`）はこの対象では運ばない。
  */
 export const OPENCODE_TARGET_NAME = 'opencode';
@@ -152,7 +152,7 @@ function collectOpencode(ctx: TargetContext): Collected {
       emitted.add(id);
       add(id, 'opencode-config', it.path.join('.'), `${CONFIG_JSON}#${id.slice(OC_JSON_PREFIX.length)}`, Buffer.from(canonicalJson(it.value)), [], main.mtime);
     }
-    // 外を指す `{file:}` や絶対パスだけの instructions で運べなかった項目は、手元にあるので塞ぐ（相手の同名の項目で上書きしない）。
+    // 外を指す `{file:}` や絶対パスだけの instructions で運べなかった項目は、ローカルにあるので塞ぐ（他の PC の同名の項目で上書きしない）。
     for (const d of sorted.dropped) if (d.reason === 'path' && !emitted.has(d.key)) blocked.ids.add(d.key);
     for (const r of sorted.fileRefs) for (const rel of r.rels) addFile(rel, fileOf(dir, rel));
   }
@@ -299,7 +299,7 @@ function editConfig(text: string | null, edits: KeyEdit[], jsonc: boolean, name:
     for (const e of edits) {
       const p = e.path;
       if (e.path.length === 1 && e.path[0] === 'instructions') {
-        // 手元の絶対パスの要素は他の PC に運ばれていない。届いた値で消さずに残す。
+        // ローカルの絶対パスの要素は他の PC に運ばれていない。受信した値で消さずに残す。
         const local = getIn(getJsonc(cur, []), p);
         const keep = Array.isArray(local) ? local.filter((x): x is string => typeof x === 'string' && isAbsolutePathLike(x)) : [];
         const incoming = e.remove ? [] : (e.value as string[]);
@@ -459,7 +459,7 @@ export function writeOpencode(o: ApplyOptions): ApplyResult {
   return result(gen.name);
 }
 
-/** 書く先ごとの、書いた後の中身（承認の窓の差分と指紋）。何も書かない。 */
+/** 書く先ごとの、書いた後の中身（承認ダイアログの差分と指紋）。何も書かない。 */
 export function planOpencodeOps(o: WritePaths, read?: PlanReader): PlannedOp[] {
   const dir = OPENCODE_STORE.root(o);
   const { items } = prepare(o.home);

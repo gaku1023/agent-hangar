@@ -63,8 +63,8 @@ function stdioOf(out: Out, o: CaptureOptions): StdioOptions {
 const timeoutError = (ms: number) => new MessageError(msg('platform.capture.timeout', { ms }));
 
 /**
- * file を起こし、標準出力を一時ファイルへ書かせて、終わったら読む。
- * 起こせない、時間切れ、上限を越えたときは投げる。0 以外で終わっただけなら、終了コードを返す。
+ * file を起動し、標準出力を一時ファイルへ書かせて、終わったら読む。
+ * 起動できない、時間切れ、上限を越えたときは投げる。0 以外で終わっただけなら、終了コードを返す。
  * 一時ファイルは、どの終わり方でも消す。
  */
 export function captureOutput(file: string, args: string[], o: CaptureOptions): Promise<Captured> {
@@ -117,7 +117,7 @@ export function captureOutput(file: string, args: string[], o: CaptureOptions): 
   });
 }
 
-/** captureOutput の同期版。起こせない、時間切れ、上限を越えたときは投げる。 */
+/** captureOutput の同期版。起動できない、時間切れ、上限を越えたときは投げる。 */
 export function captureOutputSync(file: string, args: string[], o: CaptureOptions): Captured {
   const out = openOut(o.tmpDir ?? os.tmpdir());
   try {

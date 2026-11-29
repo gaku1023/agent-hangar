@@ -19,7 +19,7 @@ const session = (live: string | null) => ({ id: 's1', live }) as never;
 const session_ = vi.mocked(queries.getSession);
 
 describe('予定を流す', () => {
-  it('新しい会話は指示を渡して起こす。名前は指示の頭から取る', async () => {
+  it('新しい会話は指示を渡して起動する。名前は指示の頭から取る', async () => {
     const r = await launchScheduled(deps(false), { prompt: 'a'.repeat(60), target: { kind: 'new', projectId: 'p', agent: 'codex' }, plannedAt: PLANNED }, clock());
     expect(r).toEqual({ sessionId: 'new1' });
     const args = vi.mocked(tools.createSessionTool).mock.calls.at(-1)![2];
@@ -27,7 +27,7 @@ describe('予定を流す', () => {
     expect([...(args.name as string)]).toHaveLength(40);
   });
 
-  it('新しい会話は、人のいない起動（予定）として起こす', async () => {
+  it('新しい会話は、人のいない起動（予定）として起動する', async () => {
     await launchScheduled(deps(false), { prompt: 'x', target: { kind: 'new', projectId: 'p' }, plannedAt: PLANNED }, clock());
     expect(vi.mocked(tools.createSessionTool).mock.calls.at(-1)![1]).toMatchObject({ sessionId: null, launchedBy: 'schedule' });
   });
@@ -58,7 +58,7 @@ describe('予定を流す', () => {
 });
 
 describe('worktree の名前', () => {
-  it('予定の時刻を手元の時刻で MMDD-HHmm にして付ける', () => {
+  it('予定の時刻をローカルの時刻で MMDD-HHmm にして付ける', () => {
     expect(worktreeForRun('deps-audit', new Date(2026, 10, 5, 9, 0).getTime())).toBe('deps-audit-1105-0900');
     expect(worktreeForRun('w', new Date(2026, 0, 2, 23, 7).getTime())).toBe('w-0102-2307');
   });
@@ -73,7 +73,7 @@ describe('新しい会話の起動の項目', () => {
   }) as unknown as ToolDeps;
   const lastArgs = () => vi.mocked(tools.createSessionTool).mock.calls.at(-1)![2];
 
-  it('Claude Code の全項目を createSessionTool の引数へ写し、worktree には予定の時刻を付ける', async () => {
+  it('Claude Code の全項目を createSessionTool の引数へコピー、worktree には予定の時刻を付ける', async () => {
     await launchScheduled(withAccounts({ claude: ['a1'] }), {
       prompt: '指示', plannedAt: PLANNED,
       target: { kind: 'new', projectId: 'p', name: '夜の点検', account: 'a1', model: 'sonnet', effort: 'high', permissionMode: 'acceptEdits', worktree: 'w', addDirs: ['/x', '/y'], cwd: '/p/sub' },
@@ -101,7 +101,7 @@ describe('新しい会話の起動の項目', () => {
     expect(lastArgs()).toMatchObject({ agent: 'opencode', mode: 'plan', auto_approve: true });
   });
 
-  it.each([['claude-code', { claude: [], codex: ['x1'] }], ['codex', { claude: ['x1'], codex: [] }]] as const)('消えた id の %s のアカウントは schedules.error.accountGone で投げ、起こさない', async (agent, sets) => {
+  it.each([['claude-code', { claude: [], codex: ['x1'] }], ['codex', { claude: ['x1'], codex: [] }]] as const)('消えた id の %s のアカウントは schedules.error.accountGone で投げ、起動しない', async (agent, sets) => {
     vi.mocked(tools.createSessionTool).mockClear();
     const err = await launchScheduled(withAccounts(sets), { prompt: 'p', plannedAt: PLANNED, target: { kind: 'new', projectId: 'p', agent, account: 'x1' } }, clock()).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(MessageError);
@@ -109,7 +109,7 @@ describe('新しい会話の起動の項目', () => {
     expect(tools.createSessionTool).not.toHaveBeenCalled();
   });
 
-  it('起こす口が断った理由（同名の worktree があるなど）は、そのまま投げる', async () => {
+  it('起動の入口が断った理由（同名の worktree があるなど）は、そのまま投げる', async () => {
     vi.mocked(tools.createSessionTool).mockRejectedValueOnce(new Error('worktree exists'));
     await expect(launchScheduled(withAccounts(), { prompt: 'p', plannedAt: PLANNED, target: { kind: 'new', projectId: 'p', worktree: 'w' } }, clock())).rejects.toThrow('worktree exists');
   });

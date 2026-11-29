@@ -14,7 +14,7 @@ import { flashPane } from './primitives/splitMotion.ts';
 
 /** この幅（ペインの内側）より狭いと一言とプロジェクト名と主の操作の文字を消す。 */
 export const PANE_TIGHT_WIDTH = 620;
-/** この幅より狭いと、さらにステータスの札の文字を消し、主の操作と ⓘ を ⋯ の中へ移す。 */
+/** この幅より狭いと、さらにステータスの文字を消し、主の操作と ⓘ を ⋯ の中へ移す。 */
 export const PANE_TINY_WIDTH = 420;
 
 /**

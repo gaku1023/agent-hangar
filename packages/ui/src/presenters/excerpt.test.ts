@@ -46,7 +46,7 @@ describe('cardExcerpt（カードの抜粋）', () => {
     const list = [session('old', 1, { firstPrompt: '古い依頼' }), session('new', 2, { firstPrompt: '<input class="txt1">', summary: summary('トークン更新の競合を調べている') })];
     expect(cardExcerpt(list)).toEqual({ text: 'トークン更新の競合を調べている', fromPrompt: false });
   });
-  it('土台の要約は発言の写しなので要約とみなさず、雑音なら次へ進む', () => {
+  it('土台の要約は発言のコピーなので要約とみなさず、雑音なら次へ進む', () => {
     const list = [session('a', 2, { firstPrompt: '/init', summary: summary('/init', 'baseline') }), session('b', 1, { firstPrompt: '画像の圧縮率を 3 形式で比べたい' })];
     expect(cardExcerpt(list)).toEqual({ text: '画像の圧縮率を 3 形式で比べたい', fromPrompt: true });
   });

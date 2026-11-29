@@ -28,15 +28,15 @@ export const opencodeInterceptOf = (s: { opencodeIntercept?: boolean }): boolean
 /** hangar が起動する opencode に許可のひな形を重ねるか。既定は入りで、false のときだけ切として読む。 */
 export const opencodePermissionPresetOf = (s: { opencodePermissionPreset?: boolean }): boolean => s.opencodePermissionPreset !== false;
 
-/** Claude Code の指示（CLAUDE.md）と MCP の登録を、起動のときに渡すか。指示は入、MCP は切が既定（2026-10-28 に利用者が決めた）。真偽値でない値は既定に寄せる。 */
+/** Claude Code の指示（CLAUDE.md）と MCP の登録を、起動のときに渡すか。指示は入、MCP は切が既定（2026-10-28 に利用者が決めた）。真偽値でない値は既定に揃える。 */
 export const opencodeShareOf = (s: { opencodeShareInstructions?: boolean; opencodeShareMcp?: boolean }): { instructions: boolean; mcp: boolean } => ({ instructions: s.opencodeShareInstructions !== false, mcp: s.opencodeShareMcp === true });
 
-/** システムプロンプトへの追記。無い項目と知らない値は既定（最小限）に寄せる。 */
+/** システムプロンプトへの追記。無い項目と知らない値は既定（最小限）に揃える。 */
 export const opencodeInjectionOf = (s: { opencodeInjection?: OpencodeInjection }): OpencodeInjection => (isOpencodeInjection(s.opencodeInjection) ? s.opencodeInjection : DEFAULT_OPENCODE_INJECTION);
 
 /**
  * GET /api/opencode/status。
- * found は PATH と既知の置き場に opencode があるか、version は `opencode --version` から読めた版（読めなければ null）、
+ * found は PATH と既知のディレクトリに opencode があるか、version は `opencode --version` から読めた版（読めなければ null）、
  * verified は版が確かめた範囲の中にあるか。見つからないときと版が読めないときは false である。
  * configPermissions は設定の画面が、許可のひな形のスイッチを無効にして注記を出すのに使う。
  */

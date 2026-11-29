@@ -4,7 +4,7 @@ import { unreadOf, type Store } from '../store/store.ts';
 import type { PeerChatRow } from './peerChat.ts';
 
 /**
- * 統括の柱（views/OrchestratorPillar.tsx、docs/design.md「統括」）の描き分け。
+ * 統括のパネル（views/OrchestratorPillar.tsx、docs/design.md「統括」）の描き分け。
  * 画面は state を読まず、ここで決めた値だけを描く。
  * 会話の列は PeerChatLog と同じ行（PeerChatRow）にして、ほかの PC の会話の表示の部品をそのまま使う。
  */
@@ -34,7 +34,7 @@ const notifyText = (e: Extract<TranscriptEvent, { kind: 'tool_call' }>): string 
   return typeof t === 'string' ? t.trim() : '';
 };
 
-/** 統括の会話の本文を、柱の列と読み上げの計画にする（純粋）。 */
+/** 統括の会話の本文を、パネルの列と読み上げの計画にする（純粋）。 */
 export function orchestratorRows(events: readonly TranscriptEvent[]): { rows: PeerChatRow[]; speak: SpeakPlan } {
   const rows: PeerChatRow[] = [];
   const notices: Speak[] = [];
@@ -84,16 +84,16 @@ export type OrchestratorPillarProps = {
   speak: SpeakPlan;
   /** 机の音声の状態。補助が使えるとき（available）だけ丸が VoicePill になる。 */
   voice?: import('@agent-hangar/shared').VoiceStateDto | null;
-  /** 見張りの状態（柱のメニュー）。stopped は止まった理由で、止まっていれば停止の代わりに再開を出す。switching の間は操作を押せない。 */
+  /** 監視の状態（パネルのメニュー）。stopped は止まった理由で、止まっていれば停止の代わりに再開を出す。switching の間は操作を押せない。 */
   keeper: { stopped: null | 'user' | 'failures'; switching: boolean };
-  /** 文脈の量（柱の上端の棒）。ratio は棒の幅（0〜1）、over は自動の切り替えの閾値を超えたか、label は札。量が分からなければ null。 */
+  /** 文脈の量（パネルの上端の棒）。ratio は棒の幅（0〜1）、over は自動の切り替えの閾値を超えたか、label はラベル。量が分からなければ null。 */
   context: { ratio: number; over: boolean; label: string } | null;
 };
 
 /** 棒の右端の量。閾値が棒の 3/4 の位置に来るようにする。 */
 const CONTEXT_FULL = (ORCHESTRATOR_CONTEXT_LIMIT * 4) / 3;
 
-/** 見張りの状態を、メニューと棒の値にする（純粋）。 */
+/** 監視の状態を、メニューと棒の値にする（純粋）。 */
 export function keeperView(k: OrchestratorStateDto | null, t: Translate): Pick<OrchestratorPillarProps, 'keeper' | 'context'> {
   const tokens = k?.contextTokens;
   return {
@@ -107,7 +107,7 @@ const STATUS_KEY = { busy: 'peerChat.status.busy', idle: 'peerChat.status.idle',
 /** 記録の中身の先頭（最初の空でない行）。 */
 const headOf = (input: string): string => input.split('\n').find((l) => l.trim() !== '')?.trim() ?? '';
 
-/** 柱の中身。統括が無効か、会話がまだ無ければ null（柱ごと出さない）。 */
+/** パネルの中身。統括が無効か、会話がまだ無ければ null（パネルごと出さない）。 */
 export function presentOrchestrator(store: Store, t: Translate): OrchestratorPillarProps | null {
   const o = store.settings?.orchestrator;
   if (!o?.enabled || !o.sessionId) return null;
@@ -130,7 +130,7 @@ export function presentOrchestrator(store: Store, t: Translate): OrchestratorPil
 
 /**
  * サイドバーの上の「統括」の行（views/Sidebar.tsx）。無効か会話がまだ無ければ null（行ごと出さない）。
- * 色は柱の丸と同じ tone。数は、判断待ちの 1 に統括の会話の未読の数を足したもの（ホームの行の数と同じ組み方）。
+ * 色はパネルの丸と同じ tone。数は、判断待ちの 1 に統括の会話の未読の数を足したもの（ホームの行の数と同じ組み方）。
  */
 export type OrchestratorNavProps = { label: string; tone: OrchestratorPillarProps['tone']; statusLabel: string; count: number; waiting: number; unread: number };
 

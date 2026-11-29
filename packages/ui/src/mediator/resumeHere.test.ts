@@ -39,7 +39,7 @@ describe('引き継ぎの流れ（takeover）', () => {
     expect(r.state.overlay).toEqual({ kind: 'confirm', confirm: { kind: 'takeover', sessionId: 's1', plan, takeover: { ...dto, stage: 'receiving' } } });
     expect(r.effects).toEqual([]);
   });
-  it('ready が届いたら閉じて、今の再開に入る', () => {
+  it('ready が到着したら閉じて、今の再開に入る', () => {
     const r = transition(waiting, store, server({ type: 'takeover.update', takeover: { ...dto, stage: 'ready' } }));
     expect(r.state.overlay).toEqual({ kind: 'none' });
     expect(r.state.launch).toEqual({ kind: 'submitting' });
@@ -58,7 +58,7 @@ describe('引き継ぎの流れ（takeover）', () => {
     expect(closed.state.overlay).toEqual({ kind: 'none' });
     expect(closed.state.launch).toEqual({ kind: 'idle' });
     expect(closed.effects).toEqual([]);
-    // 確認の 1 枚（頼む前）にも、頼む前の知らせは届かない。
+    // 確認の 1 枚（頼む前）にも、頼む前の知らせは到着しない。
     const before = transition(withResumeHereConfirm, store, server({ type: 'takeover.update', takeover: { ...dto, stage: 'ready' } }));
     expect(before.state).toBe(withResumeHereConfirm);
     expect(before.effects).toEqual([]);
@@ -89,9 +89,9 @@ describe('引き継ぎの流れ（takeover）', () => {
   });
 });
 
-// 進み具合の 1 枚で「取り消す」のフォーカスが外れると、Esc は Root の overlay.close として届く。
+// 進み具合の 1 枚で「取り消す」のフォーカスが外れると、Esc は Root の overlay.close として到着する。
 // そのまま閉じるとサーバに待ちが残るので、takeover の 1 枚では取り消しと同じに読む。
-describe('引き継ぎの 1 枚に届いた overlay.close', () => {
+describe('引き継ぎの 1 枚に到着した overlay.close', () => {
   it('待っている 1 枚の overlay.close は取り下げを送って閉じる', () => {
     const r = transition(waiting, store, action({ type: 'overlay.close' }));
     expect(r.state.overlay).toEqual({ kind: 'none' });

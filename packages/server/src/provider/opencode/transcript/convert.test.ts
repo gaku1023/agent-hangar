@@ -54,12 +54,12 @@ describe('convertMessages（記録した 2.1.4 の本文）', () => {
     expect(call).toMatchObject({ kind: 'tool_call', toolId: 'call_shell_1', summary: 'Bash echo hangar-capture', input: { command: 'echo hangar-capture\necho second-line' } });
   });
 
-  it('道具の結果は呼び出しのすぐ後に置き、本文の文を text に持つ', () => {
+  it('ツールの結果は呼び出しのすぐ後に置き、本文の文を text に持つ', () => {
     const i = events.findIndex((e) => e.kind === 'tool_call' && e.toolId === 'call_shell_1');
     expect(events[i + 1]).toMatchObject({ kind: 'tool_result', toolId: 'call_shell_1', text: 'hangar-capture\nsecond-line\n', isError: false });
   });
 
-  it('編集の道具は共通の名前と引数の形に直し、触ったファイルを filePath に持つ', () => {
+  it('編集のツールは共通の名前と引数の形に直し、触ったファイルを filePath に持つ', () => {
     const edit = events.find((e) => e.kind === 'tool_call' && e.name === 'Edit');
     expect(edit).toMatchObject({ toolId: 'call_edit_6', filePath: '/work/repo/notes.txt', input: { file_path: '/work/repo/notes.txt', old_string: 'beta', new_string: 'gamma' } });
     const write = events.find((e) => e.kind === 'tool_call' && e.name === 'Write');
@@ -73,14 +73,14 @@ describe('convertMessages（記録した 2.1.4 の本文）', () => {
     expect(q).toMatchObject({ toolId: 'call_question_8', input: { questions: [{ question: 'Which color do you prefer?', header: 'Color' }] } });
   });
 
-  it('Code Mode の execute は metadata.toolCalls を MCP の道具の呼び出しに展開する', () => {
+  it('Code Mode の execute は metadata.toolCalls を MCP のツールの呼び出しに展開する', () => {
     const call = events.find((e) => e.kind === 'tool_call' && e.name.startsWith('mcp__'));
     expect(call).toMatchObject({ toolId: 'call_execute_4#0', name: 'mcp__hangar__set_turn_intent', input: { text: 'Capture the transcript' } });
     expect(events.find((e) => e.kind === 'tool_result' && e.toolId === 'call_execute_4#0')).toMatchObject({ text: 'ok', isError: false });
     expect(events.some((e) => e.kind === 'tool_call' && e.name === 'execute')).toBe(false);
   });
 
-  it('interrupt で止まった道具は失敗の結果にし、手順の失敗を system に残す', () => {
+  it('interrupt で止まったツールは失敗の結果にし、手順の失敗を system に残す', () => {
     const r = events.find((e) => e.kind === 'tool_result' && e.isError);
     expect(r).toMatchObject({ toolId: 'call_shell_10', text: 'Tool execution interrupted' });
     expect(events.find((e) => e.kind === 'system' && e.subtype === 'error')).toMatchObject({ text: 'Step interrupted' });
@@ -126,7 +126,7 @@ describe('convertMessages（記録した 2.1.4 の本文）', () => {
     expect(r.events[0]).toMatchObject({ input: { code: 'return 1 + 1;' } });
   });
 
-  it('知らない道具は名前と引数をそのまま持つ', () => {
+  it('知らないツールは名前と引数をそのまま持つ', () => {
     const r = convertMessage({ id: 'msg_z', type: 'assistant', time: { created: 9, completed: 10 }, content: [
       { type: 'tool', id: 'call_w', name: 'webfetch', state: { status: 'completed', input: { url: 'https://example.com' }, content: [{ type: 'text', text: 'page' }] } },
     ] }, 0);

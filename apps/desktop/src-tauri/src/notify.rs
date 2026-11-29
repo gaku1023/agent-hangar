@@ -1,10 +1,10 @@
 //! 入力待ち、戻る時刻、使用制限の OS の通知（macOS は UNUserNotificationCenter、Windows はトースト）。
-//! 入力待ち（許可待ちとリセット済みも含む）と使用制限は、サーバが決めて並べ、殻が読みに行って出す（`feed`）。
-//! 戻る時刻と、ブラウザの頁の通知は、今までどおり頁が `notify_waiting` を呼ぶ。
-//! 通知を押されたら、窓を前に出し、頁の `__hangarOpenWaiting` でそのセッションを開く。
+//! 入力待ち（許可待ちとリセット済みも含む）と使用制限は、サーバが決めて並べ、Rust 側が読みに行って出す（`feed`）。
+//! 戻る時刻と、ブラウザのページの通知は、今までどおりページが `notify_waiting` を呼ぶ。
+//! 通知を押されたら、ウィンドウを前に出し、ページの `__hangarOpenWaiting` でそのセッションを開く。
 //! 押された通知からセッションを読み戻す入口（`session_of` と `install` に渡す受け口）は、どちらの OS でも同じである。
-//! 頁の値はここで確かめてから OS に渡す。
-//! 頁は remote の頁なので、中身をそのまま信じない。
+//! ページの値はここで確かめてから OS に渡す。
+//! ページは remote のページなので、中身をそのまま信じない。
 
 use std::collections::HashSet;
 use std::time::Duration;
@@ -27,7 +27,7 @@ pub const JOIN_SESSION: &str = "join-request";
 /// セッションに紐づかない知らせ（設定の同期の確認、競合、自動の適用の失敗。shared の APP_NOTICE_ID）。押すと設定の同期の節を開く。
 pub const APP_NOTICE: &str = "app-notice";
 const APP_NOTICE_HASH: &str = "#/settings?at=sync";
-/// 参加リクエストの知らせを押したときに移る頁の場所（設定のクラウド同期の節。shared の route.ts の `settings` と `at=cloud`）。
+/// 参加リクエストの知らせを押したときに移るページの場所（設定のクラウド同期の節。shared の route.ts の `settings` と `at=cloud`）。
 const JOIN_HASH: &str = "#/settings?at=cloud";
 /// 題と本文の長さの上限（文字数）。
 /// 通知は 2 行ほどしか見せないので、長い問いは切る。
@@ -55,8 +55,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// 頁が渡す種類の名前を読む。
-    /// 名前の無いもの（種類を渡さない前の版の頁）は入力待ちとみなす。
+    /// ページが渡す種類の名前を読む。
+    /// 名前の無いもの（種類を渡さない前の版のページ）は入力待ちとみなす。
     pub fn parse(name: Option<&str>) -> Result<Kind, String> {
         match name {
             None | Some("waiting") => Ok(Kind::Waiting),
@@ -97,7 +97,7 @@ pub struct Waiting {
 }
 
 /// 通知センターに残してよい知らせ。
-/// 頁が、いま入力待ちのセッションと、今日の戻る時刻を過ぎてまだ Paused のセッションと、使用制限でリセットを待っているセッションを渡す。
+/// ページが、いま入力待ちのセッションと、今日の戻る時刻を過ぎてまだ Paused のセッションと、使用制限でリセットを待っているセッションを渡す。
 /// ここに無いセッションの知らせは、通知センターから外す（`prune`）。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Keep {
@@ -106,14 +106,14 @@ pub struct Keep {
     limited: HashSet<String>,
 }
 
-/// id の並びから、id の形のものだけを集める。頁の値なので、形でないものは捨てる（そういう id の通知は出していない）。
+/// id の並びから、id の形のものだけを集める。ページの値なので、形でないものは捨てる（そういう id の通知は出していない）。
 fn plain_ids(ids: &[String]) -> HashSet<String> {
     ids.iter().filter(|id| valid_id(id)).cloned().collect()
 }
 
 impl Keep {
-    /// 頁から届いた id の並びから作る。
-    /// 頁の値なので、id の形でないものは捨てる（そういう id の通知は出していない）。
+    /// ページから受信した id の並びから作る。
+    /// ページの値なので、id の形でないものは捨てる（そういう id の通知は出していない）。
     pub fn new(waiting: &[String], returning: &[String]) -> Keep {
         Keep {
             waiting: plain_ids(waiting),
@@ -123,14 +123,14 @@ impl Keep {
     }
 
     /// 使用制限でリセットを待っているセッション（その知らせを残す）を足す。
-    /// 渡さない前の版の頁では空のままで、使用制限の知らせは次の顔ぶれで外れる。
+    /// 渡さない前の版のページでは空のままで、使用制限の知らせは次の顔ぶれで外れる。
     pub fn with_limited(mut self, limited: &[String]) -> Keep {
         self.limited = plain_ids(limited);
         self
     }
 
     /// その種類の、そのセッションの知らせを残すか。
-    /// 参加リクエストの知らせは頁の一覧に載らないので、いつも残す（利用者が通知センターから消す）。
+    /// 参加リクエストの知らせはページの一覧に載らないので、いつも残す（利用者が通知センターから消す）。
     pub fn holds(&self, kind: Kind, session_id: &str) -> bool {
         match kind {
             Kind::Waiting => self.waiting.contains(session_id),
@@ -140,7 +140,7 @@ impl Keep {
         }
     }
 
-    /// 出したばかりの知らせを、次の一覧が届くまで残すものに足す。
+    /// 出したばかりの知らせを、次の一覧が到達するまで残すものに足す。
     pub fn insert(&mut self, kind: Kind, session_id: &str) {
         let set = match kind {
             Kind::Waiting => &mut self.waiting,
@@ -152,7 +152,7 @@ impl Keep {
     }
 
     /// 出してあるトーストの識別子を、残すものに足す。
-    /// 外すのは別の糸で、頁が一覧を渡した後に出したトーストを、前の一覧で外さないためである。
+    /// 外すのは別のスレッドで、ページが一覧を渡した後に出したトーストを、前の一覧で外さないためである。
     /// hangar の識別子でないものは足さない。
     pub fn extend_shown<'a>(&mut self, shown: impl IntoIterator<Item = &'a str>) {
         for id in shown {
@@ -163,7 +163,7 @@ impl Keep {
     }
 }
 
-/// macOS の通知センターに届いている通知の識別子から、外すものを選ぶ。
+/// macOS の通知センターに到着している通知の識別子から、外すものを選ぶ。
 /// hangar の識別子で、残すものに無いものだけを返す。
 /// hangar の識別子でないものには触らない。
 pub fn stale_identifiers(delivered: &[String], keep: &Keep) -> Vec<String> {
@@ -210,11 +210,11 @@ fn fallbacks(lang: &str) -> (&'static str, &'static str) {
     }
 }
 
-/// 頁から届いた値を、通知に出せる形に整える。
+/// ページから受信した値を、通知に出せる形に整える。
 /// id が変なら断る。
 /// 題が空なら名前の無いセッションとして、本文が空なら問いの取れなかった入力待ちとして出す。
-/// 代わりの文の言語は殻の頁と同じ（`bootfail::page_language` の ja か en）。en のほかは日本語にする。
-/// 戻る時刻の知らせは、頁がいつも本文（時刻とメモ）を入れて渡す。
+/// 代わりの文の言語は Rust 側のページと同じ（`bootfail::page_language` の ja か en）。en のほかは日本語にする。
+/// 戻る時刻の知らせは、ページがいつも本文（時刻とメモ）を入れて渡す。
 pub fn waiting(
     kind: Kind,
     session_id: &str,
@@ -234,24 +234,24 @@ pub fn waiting(
     })
 }
 
-/// 窓が利用者の目の前にあるか。
+/// ウィンドウが利用者の目の前にあるか。
 /// 見えていて、最小化しておらず、フォーカスがあるときだけ前にあるとみなし、入力待ちの通知を出さない（右下のカードで足りる）。
-/// 頁の `document.visibilityState` と `hasFocus()` には頼らない。
-/// WebView は最小化や背面で絞られ、その間の頁の答えは当てにならないためである。
+/// ページの `document.visibilityState` と `hasFocus()` には頼らない。
+/// WebView は最小化や背面で絞られ、その間のページの答えは当てにならないためである。
 pub fn window_in_front(visible: bool, minimized: bool, focused: bool) -> bool {
     visible && !minimized && focused
 }
 
-/// 通知を出さずに済ませるか。窓が前にあれば出さないが、項目が前でも出す印（`even_in_front`、決まりの whileFocused）を持てば出す。
+/// 通知を出さずに済ませるか。ウィンドウが前にあれば出さないが、項目が前でも出す印（`even_in_front`、決まりの whileFocused）を持てば出す。
 pub fn skip_in_front(in_front: bool, even_in_front: bool) -> bool {
     in_front && !even_in_front
 }
 
-/// Windows で、前景の窓が hangar の窓（`ours`）か、その子孫か、hangar の窓が持ち主の窓（ダイアログなど）か。
-/// tao の `is_focused` は、最上位の窓そのものがフォーカスを持つときだけ真になる。
-/// hangar の窓では、フォーカスはふだん中の WebView2 の子窓（Chrome_WidgetWin_1）にあるので、窓が前にあっても偽になる。
-/// そこで Windows では、OS の前景の窓（GetForegroundWindow）とその根（GetAncestor の GA_ROOTOWNER）で見て、`window_in_front` の focused に足す。
-/// GA_ROOTOWNER は親と持ち主をたどるので、hangar の窓が持ち主のダイアログ（ファイルの選択など）が前にあるときも、利用者は hangar を見ているとみなせる。
+/// Windows で、前景のウィンドウが hangar のウィンドウ（`ours`）か、その子孫か、hangar のウィンドウが所有者のウィンドウ（ダイアログなど）か。
+/// tao の `is_focused` は、最上位のウィンドウそのものがフォーカスを持つときだけ真になる。
+/// hangar のウィンドウでは、フォーカスはふだん中の WebView2 の子ウィンドウ（Chrome_WidgetWin_1）にあるので、ウィンドウが前にあっても偽になる。
+/// そこで Windows では、OS の前景のウィンドウ（GetForegroundWindow）とその根（GetAncestor の GA_ROOTOWNER）で見て、`window_in_front` の focused に足す。
+/// GA_ROOTOWNER は親と所有者をたどるので、hangar のウィンドウが所有者のダイアログ（ファイルの選択など）が前にあるときも、利用者は hangar を見ているとみなせる。
 /// macOS の `is_focused` は NSWindow の isKeyWindow で、中の WKWebView がフォーカスを持っていても真なので、この穴は無い。
 #[cfg(windows)]
 pub fn window_owns_foreground(ours: windows::Win32::Foundation::HWND) -> bool {
@@ -259,7 +259,7 @@ pub fn window_owns_foreground(ours: windows::Win32::Foundation::HWND) -> bool {
     owns_foreground_window(unsafe { GetForegroundWindow() }, ours)
 }
 
-/// 前景の窓 `foreground` が、`ours` そのものか、親と持ち主をたどった根が `ours` か。
+/// 前景のウィンドウ `foreground` が、`ours` そのものか、親と所有者をたどった根が `ours` か。
 /// 前景が無い（ほかのアプリへ移る途中など）ときは偽。
 #[cfg(windows)]
 fn owns_foreground_window(
@@ -298,10 +298,10 @@ pub fn session_of(identifier: &str) -> Option<&str> {
     parse_identifier(identifier).map(|(_, id)| id)
 }
 
-/// 押された通知のセッションを頁で開く JavaScript。
-/// 頁が受け口を持っていれば、それでセッションを開いてターミナルにフォーカスする。
+/// 押された通知のセッションをページで開く JavaScript。
+/// ページが受け口を持っていれば、それでセッションを開いてターミナルにフォーカスする。
 /// 受け口が無ければ（読み込みの途中など）、ハッシュでそのセッションへ移るだけにする。
-/// 参加リクエストの知らせ（`JOIN_SESSION`）は、頁の `__hangarOpenJoin` で設定のクラウド同期を開き、受け口が無ければ `open_hash` の場所へ移る。
+/// 参加リクエストの知らせ（`JOIN_SESSION`）は、ページの `__hangarOpenJoin` で設定のクラウド同期を開き、受け口が無ければ `open_hash` の場所へ移る。
 pub fn open_js(session_id: &str) -> String {
     if session_id == JOIN_SESSION {
         let lit = serde_json::to_string(JOIN_HASH).unwrap_or_else(|_| "\"\"".to_string());
@@ -322,7 +322,7 @@ pub fn open_js(session_id: &str) -> String {
     )
 }
 
-/// 頁がまだ出来上がっていないときに、押された通知の行き先として貯めるハッシュ。
+/// ページがまだ出来上がっていないときに、押された通知の行き先として貯めるハッシュ。
 /// セッションの知らせはそのセッション、参加リクエストの知らせは設定のクラウド同期の節である。
 pub fn open_hash(session_id: &str) -> String {
     if session_id == JOIN_SESSION {
@@ -334,8 +334,8 @@ pub fn open_hash(session_id: &str) -> String {
     }
 }
 
-/// macOS に通知の許可を断られたときに、殻のログへ書く 1 行。
-/// 署名の壊れた .app（署名せずに入れた手元の build）では、システム設定で許可していても、macOS はダイアログを出さずにエラーで断る。
+/// macOS に通知の許可を断られたときに、Rust 側のログへ書く 1 行。
+/// 署名の壊れた .app（署名せずに入れたローカルの build）では、システム設定で許可していても、macOS はダイアログを出さずにエラーで断る。
 /// 通知が黙って消えると気づけないので、理由を残す。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn refused_line(reason: Option<&str>) -> String {
@@ -345,7 +345,7 @@ pub fn refused_line(reason: Option<&str>) -> String {
     )
 }
 
-/// 通知の許可の状態（UNAuthorizationStatus の値）を、頁に返す名前にする。
+/// 通知の許可の状態（UNAuthorizationStatus の値）を、ページに返す名前にする。
 /// `None` は OS に尋ねられないこと（.app の外で動いているとき）を表す。
 /// 仮の許可（Provisional）と一時の許可（Ephemeral）は、通知を出せるので許可とみなす。
 pub fn status_name(raw: Option<isize>) -> &'static str {
@@ -364,8 +364,8 @@ pub const RECHECK_EVERY: Duration = Duration::from_millis(500);
 pub const RECHECK_TRIES: u32 = 10;
 
 /// 許可の求めが断られたと答えたあと、許可が後から書かれたかを読み直す。
-/// macOS 27 では、札の「許可」を押しても求めの答えは断られた（エラー付き）になり、許可が書かれるのは約 2 秒後である（2026-10-30 に VM で確かめた）。
-/// 読み直さないと、札を出させた最初の通知を捨て、頁の「許可する」から求めたときは断られたと知らせてしまう。
+/// macOS 27 では、確認の「許可」を押しても求めの答えは断られた（エラー付き）になり、許可が書かれるのは約 2 秒後である（2026-10-30 に VM で確かめた）。
+/// 読み直さないと、確認を出させた最初の通知を捨て、ページの「許可する」から求めたときは断られたと知らせてしまう。
 /// read は許可の状態（UNAuthorizationStatus の値）を読み、wait は間を置く。OS に尋ねられなければ（`None`）すぐやめる。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn granted_after_refusal(
@@ -383,7 +383,7 @@ pub fn granted_after_refusal(
     false
 }
 
-/// Windows のトーストの中身と、押されたトーストを殻へ戻すための登録の値。
+/// Windows のトーストの中身と、押されたトーストを Rust 側へ戻すための登録の値。
 /// OS を呼ばない純関数だけを置き、どの OS の試験でも同じ答えになるようにする。
 /// 使うのは Windows の `win` だけなので、ほかの OS では使われない警告を黙らせる。
 mod toast {
@@ -406,14 +406,14 @@ mod toast {
     const UNREAD_GROUP: &str = "hangar-unread";
     /// アプリが閉じている間に押されたトーストを受け取る COM の口の CLSID。
     /// 値は一度だけ作って固定した。
-    /// 変えると、前の版が出したトーストを押しても、この版へ届かなくなる。
+    /// 変えると、前の版が出したトーストを押しても、この版へ到達しなくなる。
     pub const ACTIVATOR_CLSID: u128 = 0x1ce6ab2a_d79d_49f4_88b0_5a9e624a75e4;
     /// 1 回の押下を Windows が 2 つの道（COM の口と、トーストの Activated）で知らせても、1 回だけ開くための間合い。
     const OPEN_AGAIN_AFTER: Duration = Duration::from_secs(2);
 
     /// Windows の呼び出しの失敗を、ログの 1 行の形にする。
     /// 文は、コード（HRESULT）から OS が引いた文だけを使い、コードを 16 進で添える。
-    /// windows の Error の表示は、糸に残った前の失敗の説明（IErrorInfo）を拾うことがある。
+    /// windows の Error の表示は、スレッドに残った前の失敗の説明（IErrorInfo）を取得することがある。
     /// そのため、コードと合わない文（0x8001010D に「クラスが登録されていません」）や、化けた文が出た。
     pub fn hresult_line(code: i32, message: &str) -> String {
         let code = format!("0x{:08X}", code as u32);
@@ -445,7 +445,7 @@ mod toast {
     /// 題と本文は整え終えた値を、XML の文字として入れる。
     /// launch には macOS の通知の識別子と同じ値を入れ、押されたら `session_of` でセッションへ読み戻す。
     /// 押したら前に出る種類（foreground）にする。
-    /// アプリが閉じていれば、Windows が COM の口を通してアプリを起こしてから渡す。
+    /// アプリが閉じていれば、Windows が COM の口を通してアプリを起動してから渡す。
     pub fn toast_xml(w: &Waiting) -> String {
         format!(
             "<toast launch=\"{}\" activationType=\"foreground\">\
@@ -509,7 +509,7 @@ mod toast {
         )
     }
 
-    /// アプリが閉じているときに、COM が起こす実行ファイルを書く場所（HKEY_CURRENT_USER の下）。
+    /// アプリが閉じているときに、COM が起動する実行ファイルを書く場所（HKEY_CURRENT_USER の下）。
     pub fn server_key() -> String {
         format!(
             r"Software\Classes\CLSID\{}\LocalServer32",
@@ -517,8 +517,8 @@ mod toast {
         )
     }
 
-    /// COM が起こす実行ファイルの行。
-    /// 印の引数は起きた理由をログで見分けるためだけにあり、殻は読まない。
+    /// COM が起動する実行ファイルの行。
+    /// 印の引数は起きた理由をログで見分けるためだけにあり、Rust 側は読まない。
     pub fn server_command(exe: &str) -> String {
         format!("\"{exe}\" -ToastActivated")
     }
@@ -571,7 +571,7 @@ pub use mac::{install, prune, request, show, status};
 pub use win::{install, prune, request, show, status};
 
 /// macOS と Windows の外では通知を出さない。
-/// 殻はこの 2 つの OS 向けにしか作らないが、型を揃えておく。
+/// Rust 側はこの 2 つの OS 向けにしか作らないが、型を揃えておく。
 #[cfg(not(any(target_os = "macos", windows)))]
 pub fn install(_on_open: impl Fn(String) + Send + Sync + 'static) {}
 #[cfg(not(any(target_os = "macos", windows)))]
@@ -590,10 +590,10 @@ pub fn prune(_keep: Keep) {}
 /// Windows のトーストを WinRT（Windows.UI.Notifications）で出し、押されたものを受け取る。
 /// tauri-plugin-notification は Windows でも押されたトーストを返さない（出した後の受け口を捨てる）ので、ここで直に呼ぶ。
 ///
-/// 押されたトーストは 2 つの道で届く。
-/// アプリが動いている間は、出したトーストの Activated で届く。
-/// アプリが閉じた後に通知センターで押されたときは、Windows が登録の COM の口（`LocalServer32`）でアプリを起こし、
-/// 起きたアプリが `install` で口を開くと `INotificationActivationCallback::Activate` で届く。
+/// 押されたトーストは 2 つの道で到達する。
+/// アプリが動いている間は、出したトーストの Activated で到達する。
+/// アプリが閉じた後に通知センターで押されたときは、Windows が登録の COM の口（`LocalServer32`）でアプリを起動し、
+/// 起動したアプリが `install` で口を開くと `INotificationActivationCallback::Activate` で到達する。
 /// どちらも launch の値から `session_of` でセッションを読み戻し、macOS と同じ受け口（`install` に渡したもの）へ渡す。
 #[cfg(windows)]
 mod win {
@@ -642,14 +642,14 @@ mod win {
     /// Activated の受け口が生きているよう、セッションと種類ごと（識別子ごと）に最後の 1 つを持っておく。
     static TOASTS: LazyLock<Mutex<HashMap<String, ToastNotification>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
-    /// 通知センターから外す糸へ、残すものの一覧を渡す口（`prune`）。
+    /// 通知センターから外すスレッドへ、残すものの一覧を渡す口（`prune`）。
     static PRUNER: OnceLock<Mutex<Sender<Keep>>> = OnceLock::new();
     /// 通知センターの頭に出す絵。
-    /// 登録の IconUri は画像のファイルを指す決まりなので、hangar の置き場に書き出して指す。
+    /// 登録の IconUri は画像のファイルを指す決まりなので、hangar のディレクトリに書き出して指す。
     static ICON_PNG: &[u8] = include_bytes!("../icons/128x128.png");
 
     fn exe_path() -> Option<String> {
-        // トーストの登録（LocalServer32）に書く。verbatim の形で起こされたときも、普通の形で書く。
+        // トーストの登録（LocalServer32）に書く。verbatim の形で起動されたときも、普通の形で書く。
         std::env::current_exe()
             .ok()
             .map(|p| crate::paths::plain(&p).to_string_lossy().into_owned())
@@ -771,9 +771,9 @@ mod win {
     }
 
     /// COM の口を開き、アプリが終わるまで持ち続ける。
-    /// 呼び出しは COM の糸から来るので、窓の糸の流れを止めない。
+    /// 呼び出しは COM のスレッドから来るので、ウィンドウのスレッドの流れを止めない。
     fn serve() {
-        // SAFETY: この糸で COM を一度だけ始め、終わりまで抜けない。
+        // SAFETY: このスレッドで COM を一度だけ始め、終わりまで抜けない。
         let registered = unsafe {
             if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
                 crate::log("toast activator: COM did not start");
@@ -801,8 +801,8 @@ mod win {
 
     /// 押されたトーストを受け取る口を付ける。
     /// 起動の途中で一度だけ呼ぶ。
-    /// 閉じている間に押されたトーストで COM がアプリを起こしたときは、ここで口を開くと Windows が押されたトーストを渡してくる。
-    /// 頁が出来上がる前に届いたものは、受け口（`open_waiting`）がハッシュとして貯める。
+    /// 閉じている間に押されたトーストで COM がアプリを起動したときは、ここで口を開くと Windows が押されたトーストを渡してくる。
+    /// ページが出来上がる前に受信したものは、受け口（`open_waiting`）がハッシュとして貯める。
     pub fn install(on_open: impl Fn(String) + Send + Sync + 'static) {
         let Some(exe) = exe_path() else {
             return;
@@ -865,7 +865,7 @@ mod win {
     /// トーストを出す。
     /// 設定で切られていれば、Windows が黙って捨てる。
     /// 出せたかどうかを 1 行ずつ残す。
-    /// 出なかったときに、頁が呼ばなかったのか、OS が捨てたのかを殻のログから見分けるためである。
+    /// 出なかったときに、ページが呼ばなかったのか、OS が捨てたのかを Rust 側のログから見分けるためである。
     pub fn show(w: &Waiting) {
         if !installed() {
             crate::log("toast skipped: not an installed build");
@@ -895,17 +895,17 @@ mod win {
     }
 
     /// 失敗をログの 1 行の文にする。
-    /// Error の表示は糸に残った前の失敗の説明を拾うことがあるので、コードとコードから引いた文だけを使う（`hresult_line`）。
+    /// Error の表示はスレッドに残った前の失敗の説明を取得することがあるので、コードとコードから引いた文だけを使う（`hresult_line`）。
     fn describe(e: &Error) -> String {
         hresult_line(e.code().0, &e.code().message())
     }
 
     /// もう待っていないセッションのトーストを、通知センターから外す。
-    /// 頁は、入力待ちの顔ぶれか今日の戻る時刻を過ぎた顔ぶれが変わるたびと、起動して一覧を読み終えたときに呼ぶ。
+    /// ページは、入力待ちの顔ぶれか今日の戻る時刻を過ぎた顔ぶれが変わるたびと、起動して一覧を読み終えたときに呼ぶ。
     /// 起動のときは前の起動の間に出したトーストが残っているので、ここで外す。今も待っているものは残し、出し直しはしない。
     /// 通知センターの履歴は別のプロセスにあり、読むと外への呼び出しになる。
-    /// 頁の命令は窓の糸で、WebView2 の知らせを配っている途中に呼ばれるので、そこから外へ呼ぶと Windows が断る（0x8001010D、RPC_E_CANTCALLOUT_ININPUTSYNCCALL）。
-    /// なので、外すのは COM を自分で始めた別の糸（`prune_loop`）に任せ、ここは覚えておくトーストを絞って一覧を渡すだけにする。
+    /// ページの命令はウィンドウのスレッドで、WebView2 の知らせを配っている途中に呼ばれるので、そこから外へ呼ぶと Windows が断る（0x8001010D、RPC_E_CANTCALLOUT_ININPUTSYNCCALL）。
+    /// なので、外すのは COM を自分で始めた別のスレッド（`prune_loop`）に任せ、ここは覚えておくトーストを絞って一覧を渡すだけにする。
     pub fn prune(keep: Keep) {
         if !installed() {
             return;
@@ -929,11 +929,11 @@ mod win {
         }
     }
 
-    /// 通知センターから外す糸。
-    /// 一覧は届いた順に扱い、溜まっていれば、いちばん新しいものだけを使う。
-    /// 頁が一覧を渡した後に出したトーストは、出したもの（TOASTS）に入っているので、残すものに足してから外す。
+    /// 通知センターから外すスレッド。
+    /// 一覧は受信した順に扱い、溜まっていれば、いちばん新しいものだけを使う。
+    /// ページが一覧を渡した後に出したトーストは、出したもの（TOASTS）に入っているので、残すものに足してから外す。
     fn prune_loop(rx: Receiver<Keep>) {
-        // SAFETY: この糸で COM を一度だけ始め、終わりまで抜けない。
+        // SAFETY: このスレッドで COM を一度だけ始め、終わりまで抜けない。
         if unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_err() {
             crate::log("toasts not removed: COM did not start");
             return;
@@ -977,8 +977,8 @@ mod mac {
     /// install で一度だけ決まる。
     static ON_OPEN: OnceLock<OnOpen> = OnceLock::new();
     /// 通知センターに残してよい知らせ。
-    /// 頁が最後に渡した一覧に、その後に出した知らせを足したもの。
-    /// 届いている通知の一覧は OS が後から答えるので、その間に出した知らせを、古い一覧で外さないためである。
+    /// ページが最後に渡した一覧に、その後に出した知らせを足したもの。
+    /// 到着している通知の一覧は OS が後から答えるので、その間に出した知らせを、古い一覧で外さないためである。
     static KEEP: LazyLock<Mutex<Keep>> = LazyLock::new(|| Mutex::new(Keep::default()));
 
     define_class!(
@@ -1022,7 +1022,7 @@ mod mac {
 
     /// 押された通知を受け取る口を付ける。
     /// 起動の途中で一度だけ呼ぶ。
-    /// 押された通知でアプリが起きたときも受け取れるよう、窓より先に付ける。
+    /// 押された通知でアプリが起きたときも受け取れるよう、ウィンドウより先に付ける。
     pub fn install(on_open: impl Fn(String) + Send + Sync + 'static) {
         if !bundled() || ON_OPEN.set(Box::new(on_open)).is_err() {
             return;
@@ -1030,7 +1030,7 @@ mod mac {
         let delegate = Delegate::new();
         let center = UNUserNotificationCenter::currentNotificationCenter();
         center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-        // 通知の受け口は弱い参照でしか持たれないので、アプリが終わるまで手放さない。
+        // 通知の受け口は弱い参照でしか持たれないので、アプリが終わるまで解放しない。
         std::mem::forget(delegate);
     }
 
@@ -1052,7 +1052,7 @@ mod mac {
             }
             // SAFETY: OS が渡すエラーは、この呼び出しの間は生きている（無ければ null）。
             let reason = unsafe { err.as_ref() }.map(|e| e.localizedDescription().to_string());
-            // 札の「許可」でも断られたと答えることがあるので、OS の答えの口を塞がないよう別のスレッドで読み直す（granted_after_refusal）。
+            // 確認の「許可」でも断られたと答えることがあるので、OS の答えの口を塞がないよう別のスレッドで読み直す（granted_after_refusal）。
             std::thread::spawn(move || {
                 let granted = super::granted_after_refusal(read_status, std::thread::sleep);
                 if granted {
@@ -1132,14 +1132,14 @@ mod mac {
             );
             UNUserNotificationCenter::currentNotificationCenter()
                 .addNotificationRequest_withCompletionHandler(&req, None);
-            // Windows の「toast handed to Windows」と同じく、出した回数を殻のログで数えられるようにする。
+            // Windows の「toast handed to Windows」と同じく、出した回数を Rust 側のログで数えられるようにする。
             crate::log("notification handed to macOS");
         };
         request(deliver);
     }
 
     /// もう待っていないセッションの知らせを、通知センターから外す。
-    /// 頁は、入力待ちの顔ぶれか今日の戻る時刻を過ぎた顔ぶれが変わるたびと、起動して一覧を読み終えたときに呼ぶ。
+    /// ページは、入力待ちの顔ぶれか今日の戻る時刻を過ぎた顔ぶれが変わるたびと、起動して一覧を読み終えたときに呼ぶ。
     /// 外すのは hangar の識別子の通知だけである。
     pub fn prune(keep: Keep) {
         if !bundled() {
@@ -1190,7 +1190,7 @@ mod tests {
 
     #[test]
     fn a_grant_written_after_the_refusal_counts_as_granted() {
-        // macOS 27 では、札の「許可」を押しても答えは断られたで、許可は約 2 秒後に書かれる。
+        // macOS 27 では、確認の「許可」を押しても答えは断られたで、許可は約 2 秒後に書かれる。
         let mut reads = vec![Some(0), Some(0), Some(0), Some(2)].into_iter();
         let mut waited = Duration::ZERO;
         assert!(granted_after_refusal(
@@ -1316,7 +1316,7 @@ mod tests {
 
     #[test]
     fn only_a_window_the_user_is_looking_at_skips_the_notification() {
-        // 見えていて、最小化しておらず、フォーカスがあるときだけ、窓が前にあるとみなす。
+        // 見えていて、最小化しておらず、フォーカスがあるときだけ、ウィンドウが前にあるとみなす。
         assert!(window_in_front(true, false, true));
         // 別のアプリを前に出した（macOS の Cmd+Tab、Windows の Alt+Tab）。
         assert!(!window_in_front(true, false, false));
@@ -1335,7 +1335,7 @@ mod tests {
     }
 
     /// OS の前景を取り合う試験を 1 本ずつにする錠。
-    /// cargo test は試験を並列の糸で走らせ、前景は机に 1 つしかない。
+    /// cargo test は試験を並列のスレッドで走らせ、前景は机に 1 つしかない。
     /// 錠が無いと、前に出してから確かめるまでのあいだに、もう一方の試験が前景を取って落ちる（CI の windows で起きた）。
     /// 錠を持ったまま落ちた試験があっても、残りは中身の無い錠をそのまま使う（毒を気にしない）。
     #[cfg(windows)]
@@ -1346,7 +1346,7 @@ mod tests {
         FOREGROUND.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// 前景を取り合う試験は、どちらも錠を持ってから窓を作る。
+    /// 前景を取り合う試験は、どちらも錠を持ってからウィンドウを作る。
     /// Windows でない机でも、錠を使う試験の名前がそろっていることを確かめられるように、ここに挙げる。
     #[test]
     fn the_tests_that_take_the_foreground_hold_one_lock() {
@@ -1365,8 +1365,8 @@ mod tests {
         assert_eq!(src.matches(call.as_str()).count(), 2);
     }
 
-    /// Windows では、フォーカスが WebView2 の子窓にあっても、hangar の窓が前景なら前にあるとみなす。
-    /// 実物の窓（最上位の窓とその子）を作って、子にフォーカスを置いた形で確かめる。
+    /// Windows では、フォーカスが WebView2 の子ウィンドウにあっても、hangar のウィンドウが前景なら前にあるとみなす。
+    /// 実物のウィンドウ（最上位のウィンドウとその子）を作って、子にフォーカスを置いた形で確かめる。
     #[cfg(windows)]
     #[test]
     fn a_focused_child_window_still_counts_as_the_window_in_front() {
@@ -1398,7 +1398,7 @@ mod tests {
             };
             let ours = top_level(w!("hangar-front-test"));
             let other = top_level(w!("hangar-front-other"));
-            // WebView2 の子窓（Chrome_WidgetWin_1）の代わり。
+            // WebView2 の子ウィンドウ（Chrome_WidgetWin_1）の代わり。
             let child = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 w!("STATIC"),
@@ -1414,7 +1414,7 @@ mod tests {
                 None,
             )
             .unwrap();
-            // 前景の窓を名指しして見る形は、OS の前景の取り合いに左右されない。
+            // 前景のウィンドウを名指しして見る形は、OS の前景の取り合いに左右されない。
             assert!(owns_foreground_window(ours, ours));
             assert!(owns_foreground_window(child, ours));
             assert!(!owns_foreground_window(other, ours));
@@ -1424,7 +1424,7 @@ mod tests {
             let _ = SetForegroundWindow(ours);
             if GetForegroundWindow() == ours {
                 let _ = SetFocus(Some(child));
-                // 最上位の窓そのものにはフォーカスが無い（tao の is_focused が偽になる形）。
+                // 最上位のウィンドウそのものにはフォーカスが無い（tao の is_focused が偽になる形）。
                 assert_eq!(GetFocus(), child);
                 assert!(window_owns_foreground(ours));
             } else {
@@ -1438,8 +1438,8 @@ mod tests {
         }
     }
 
-    /// Windows では、hangar の窓が持ち主のダイアログ（ファイルの選択など）が前景にあるときも、利用者は hangar を見ているので前にあるとみなす。
-    /// 持ち主のある最上位の窓（owned window）とその中の子を、実物で作って確かめる。
+    /// Windows では、hangar のウィンドウが所有者のダイアログ（ファイルの選択など）が前景にあるときも、利用者は hangar を見ているので前にあるとみなす。
+    /// 所有者のある最上位のウィンドウ（owned window）とその中の子を、実物で作って確かめる。
     #[cfg(windows)]
     #[test]
     fn a_dialog_owned_by_the_window_counts_as_the_window_in_front() {
@@ -1451,7 +1451,7 @@ mod tests {
             WINDOW_EX_STYLE, WINDOW_STYLE, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
         };
         unsafe {
-            // owner に Some を渡し WS_CHILD を付けなければ、親ではなく持ち主になる。
+            // owner に Some を渡し WS_CHILD を付けなければ、親ではなく所有者になる。
             let window = |style: WINDOW_STYLE, owner: Option<HWND>| {
                 CreateWindowExW(
                     WINDOW_EX_STYLE(0),
@@ -1471,10 +1471,10 @@ mod tests {
             };
             let ours = window(WS_OVERLAPPEDWINDOW, None);
             let other = window(WS_OVERLAPPEDWINDOW, None);
-            // hangar の窓が持ち主のダイアログと、その中のボタンなどの子。
+            // hangar のウィンドウが所有者のダイアログと、その中のボタンなどの子。
             let dialog = window(WS_POPUP, Some(ours));
             let in_dialog = window(WS_CHILD, Some(dialog));
-            // ほかのアプリの窓が持ち主のダイアログ。
+            // ほかのアプリのウィンドウが所有者のダイアログ。
             let foreign = window(WS_POPUP, Some(other));
             assert!(owns_foreground_window(dialog, ours));
             assert!(owns_foreground_window(in_dialog, ours));
@@ -1498,7 +1498,7 @@ mod tests {
 
     #[test]
     fn the_authorization_status_is_named_for_the_page() {
-        // 殻が .app の外で動いているときは、OS に尋ねられない。
+        // Rust 側が .app の外で動いているときは、OS に尋ねられない。
         assert_eq!(status_name(None), "unsupported");
         assert_eq!(status_name(Some(0)), "undetermined");
         assert_eq!(status_name(Some(1)), "denied");
@@ -1542,7 +1542,7 @@ mod tests {
 
     #[test]
     fn a_click_on_the_toast_reads_back_the_same_session_as_on_macos() {
-        // Windows は押されたトーストの launch の値を、そのまま殻へ返す。
+        // Windows は押されたトーストの launch の値を、そのまま Rust 側へ返す。
         let w = waiting(Kind::Waiting, "s_1-A", "t", "b", "ja").unwrap();
         let xml = toast_xml(&w);
         let launch = xml.split('"').nth(1).unwrap();
@@ -1720,14 +1720,14 @@ mod tests {
         assert!(js.contains("__hangarOpenJoin"));
         assert!(js.contains("\"#/settings?at=cloud\""));
         assert!(!js.contains("#/session/"));
-        // 頁が出来上がる前に押されたら、設定のクラウド同期の節を貯める。
+        // ページが出来上がる前に押されたら、設定のクラウド同期の節を貯める。
         assert_eq!(open_hash(JOIN_SESSION), "#/settings?at=cloud");
         assert_eq!(open_hash("s1"), "#/session/s1");
         // セッションの知らせは今までどおりセッションを開く。
         assert!(open_js("s1").contains("__hangarOpenWaiting"));
     }
 
-    /// 未読の知らせは入力待ちとは別の枠（識別子、タグの組）に入り、押すとそのセッションを開く。頁の顔ぶれの一覧に載らないので、一覧で外さない。
+    /// 未読の知らせは入力待ちとは別の枠（識別子、タグの組）に入り、押すとそのセッションを開く。ページの顔ぶれの一覧に載らないので、一覧で外さない。
     #[test]
     fn an_unread_notice_has_its_own_slot_and_opens_the_session() {
         assert_eq!(Kind::parse(Some("unread")), Ok(Kind::Unread));
@@ -1749,7 +1749,7 @@ mod tests {
         assert!(stale_identifiers(&ids(&["hangar-unread:s1"]), &keep).is_empty());
     }
 
-    /// 参加リクエストの知らせは、頁の顔ぶれの一覧に載らないので、一覧で外さない。
+    /// 参加リクエストの知らせは、ページの顔ぶれの一覧に載らないので、一覧で外さない。
     #[test]
     fn the_keep_list_always_holds_join_notices() {
         let keep = Keep::new(&[], &[]);
@@ -1790,7 +1790,7 @@ mod tests {
 
     #[test]
     fn a_notice_shown_after_the_list_was_sent_is_kept_until_the_next_list() {
-        // macOS は届いた通知の一覧を後から答えるので、その間に出した通知を古い一覧で消さない。
+        // macOS は受信した通知の一覧を後から答えるので、その間に出した通知を古い一覧で消さない。
         let mut keep = Keep::new(&[], &[]);
         keep.insert(Kind::Waiting, "s1");
         assert!(keep.holds(Kind::Waiting, "s1"));
@@ -1825,7 +1825,7 @@ mod tests {
         assert_eq!(stale_toasts(&history, &Keep::new(&[], &[])), history);
     }
 
-    /// macOS の通知センターに届いている通知の識別子から、外すものを選ぶ。
+    /// macOS の通知センターに到着している通知の識別子から、外すものを選ぶ。
     /// hangar の識別子でないものには触らない。
     #[test]
     fn the_delivered_notifications_of_sessions_that_no_longer_wait_are_removed() {
@@ -1860,7 +1860,7 @@ mod tests {
         assert!(js.contains("location.hash=\"#/session/\"+id"));
     }
 
-    /// 外す前に出したトーストは、外す時点の一覧になくても残す（外すのは別の糸で、出すのより後になることがある）。
+    /// 外す前に出したトーストは、外す時点の一覧になくても残す（外すのは別のスレッドで、出すのより後になることがある）。
     #[test]
     fn toasts_shown_before_the_removal_runs_are_kept() {
         let mut keep = Keep::new(&ids(&["s1"]), &[]);
@@ -1872,7 +1872,7 @@ mod tests {
     }
 
     /// 失敗の 1 行は、コードと、コードから OS が引いた文だけで書く。
-    /// 糸に残った前の失敗の説明は使わない（コードと合わない文や、化けた文が出た）。
+    /// スレッドに残った前の失敗の説明は使わない（コードと合わない文や、化けた文が出た）。
     #[test]
     fn a_failure_line_names_the_code_in_hex_with_its_own_message() {
         let msg = "the call cannot be made now";

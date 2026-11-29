@@ -28,7 +28,7 @@ describe('設定の Codex の面', () => {
     render(ui(props({ enabled: true, version: { kind: 'unknown', installed: null, verified: '0.164.x', note: 'x', login: null } })));
     expect(within(section()).queryByRole('button', { name: 'エージェントで調査…' })).toBeNull();
   });
-  it('見出しは「Codex」と「ベータ」の小札', () => {
+  it('見出しは「Codex」と「ベータ」の小ラベル', () => {
     render(ui(props()));
     const h = within(section()).getByRole('heading');
     expect(h).toHaveTextContent('Codex');
@@ -40,7 +40,7 @@ describe('設定の Codex の面', () => {
     for (const t of ['バージョン', 'codex コマンドを hangar 経由で起動', 'システムプロンプトへの追記']) expect(screen.queryByText(t)).toBeNull();
     expect(section().querySelector('.badge')).toBeNull();
   });
-  it('入のときは版（インストール済み＋検証済みの範囲）、横取り、追記の行と札を出す', () => {
+  it('入のときは版（インストール済み＋検証済みの範囲）、横取り、追記の行とラベルを出す', () => {
     render(ui(props({ enabled: true })));
     expect(screen.getByText('バージョン')).toBeInTheDocument();
     expect(section()).toHaveTextContent('インストール済み 0.164.2 · 検証済み 0.164.x');
@@ -73,21 +73,21 @@ describe('設定の Codex の面', () => {
     const base = shareOff('codex');
     render(ui(props({ enabled: true, share: { ...base, instructions: { ...base.instructions, on: true } } }), (a) => seen.push(a)));
     const rows =[...section().querySelectorAll('.set-row-t')].map((e) => e.textContent);
-    expect(rows.slice(-2)).toEqual(['Claude Code の指示を渡す', 'Claude Code の MCP を渡す']);
-    expect(rows.indexOf('システムプロンプトへの追記')).toBeLessThan(rows.indexOf('Claude Code の指示を渡す'));
-    fireEvent.click(screen.getByRole('switch', { name: 'Claude Code の MCP を渡す' }));
+    expect(rows.slice(-2)).toEqual(['Claude Code の指示を共有', 'Claude Code の MCP を共有']);
+    expect(rows.indexOf('システムプロンプトへの追記')).toBeLessThan(rows.indexOf('Claude Code の指示を共有'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Claude Code の MCP を共有' }));
     expect(seen).toEqual([{ type: 'settings.update', patch: { codexShareMcp: true } }, { type: 'share.preview', agent: 'codex' }]);
-    fireEvent.click(screen.getByRole('switch', { name: 'Claude Code の指示を渡す' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Claude Code の指示を共有' }));
     expect(seen.slice(2)).toEqual([{ type: 'settings.update', patch: { codexShareInstructions: false } }]);
   });
-  it('入のときだけ一覧の箱を出し、切ると畳む（動かない環境ではすぐ外す）', () => {
+  it('入のときだけ一覧の箱を出し、切ると折りたたむ（動かない環境ではすぐ外す）', () => {
     const on = { on: true, desc: 'd', list: { empty: null, files: [{ path: '~/.claude/CLAUDE.md' }], mcp: [], skipped: [], notes: ['注記'] } };
     const base = shareOff('codex');
     const { rerender } = render(ui(props({ enabled: true, share: { ...base, instructions: on } })));
-    expect(section()).toHaveTextContent('渡すファイル');
+    expect(section()).toHaveTextContent('共有するファイル');
     expect(section()).toHaveTextContent('~/.claude/CLAUDE.md');
     expect(section()).toHaveTextContent('注記');
     rerender(ui(props({ enabled: true, share: base })));
-    expect(section()).not.toHaveTextContent('渡すファイル');
+    expect(section()).not.toHaveTextContent('共有するファイル');
   });
 });

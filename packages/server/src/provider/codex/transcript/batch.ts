@@ -66,7 +66,7 @@ export function readCodexBatch(file: TranscriptFile, from: number): FileBatch {
     reset: read.reset || from === 0,
     records,
     fold: {
-      // 「いま」は最後のツール呼び出し。Codex には質問の道具が rollout に出ないので、asked は常に偽になる。
+      // 「いま」は最後のツール呼び出し。Codex には質問のツールが rollout に出ないので、asked は常に偽になる。
       activity(prev: Activity | null) {
         let cur = prev;
         for (const r of records) cur = foldActivity(cur, r.events);

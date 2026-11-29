@@ -29,7 +29,7 @@ describe('ensureAccountLinks', () => {
   });
 
   // Windows の symlink は管理者権限か開発者モードが要るので、Unix だけで確かめる（リンクを張る道は、アカウントを足したときだけ通る）。
-  posixIt('置き場を 0700 で作り、最初の置き場にある項目だけをリンクにする', () => {
+  posixIt('ディレクトリを 0700 で作り、最初のディレクトリにある項目だけをリンクにする', () => {
     const r = ensureAccountLinks(primary, dir);
     expect(r).toEqual({ created: ['settings.json', 'skills', 'projects'], conflicts: [], unlinked: [] });
     expectMode(dir, 0o700);
@@ -38,7 +38,7 @@ describe('ensureAccountLinks', () => {
     expect(fs.existsSync(path.join(dir, '.claude.json'))).toBe(false);
   });
 
-  posixIt('二度目は何も作らない。あとから最初の置き場に増えた項目は足す', () => {
+  posixIt('二度目は何も作らない。あとから最初のディレクトリに増えた項目は足す', () => {
     ensureAccountLinks(primary, dir);
     expect(ensureAccountLinks(primary, dir)).toEqual({ created: [], conflicts: [], unlinked: [] });
     fs.writeFileSync(path.join(primary, 'CLAUDE.md'), '# x');
@@ -66,7 +66,7 @@ describe('ensureAccountLinks', () => {
     expect(r).toEqual({ created: ['skills', 'projects'], conflicts: [], unlinked: ['settings.json'] });
   });
 
-  it('最初の置き場そのものを渡したら何もしない', () => {
+  it('最初のディレクトリそのものを渡したら何もしない', () => {
     expect(ensureAccountLinks(primary, path.join(primary, '.'))).toEqual({ created: [], conflicts: [], unlinked: [] });
     expect(fs.lstatSync(path.join(primary, 'projects')).isSymbolicLink()).toBe(false);
   });

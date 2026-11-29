@@ -7,7 +7,7 @@ import { applyRemoteBatch } from './apply.ts';
 
 /**
  * session_states の 1 行には、独立した事実（状態、提案、移した先、ピン、削除の印）が入っている。
- * 同期が届く前に 2 台が別の事実を書いても、どちらの事実も残ることを確かめる（事実ごとの後勝ち）。
+ * 同期が到着する前に 2 台が別の事実を書いても、どちらの事実も残ることを確かめる（事実ごとの後勝ち）。
  */
 
 type Db = ReturnType<typeof openDb>;
@@ -19,7 +19,7 @@ function seed(): Db {
   return db;
 }
 
-/** この PC が積んだ、まだ上げていない session_states の変更を、届く形にして上げた印を付ける。 */
+/** この PC が積んだ、まだ上げていない session_states の変更を、到着する形にして上げた印を付ける。 */
 function push(from: Db): ChangeOut[] {
   const rows = from.prepare("select seq, table_name, row_id, op, payload, updated_at, device_id from changes where table_name = 'session_states' and pushed_at is null order by seq").all() as { seq: number; table_name: string; row_id: string; op: 'upsert' | 'delete'; payload: string; updated_at: number; device_id: string }[];
   from.prepare('update changes set pushed_at = 1 where pushed_at is null').run();
@@ -56,7 +56,7 @@ const projectOf = (db: Db) => (db.prepare("select project_id from session_states
 afterEach(() => { vi.useRealTimers(); });
 
 describe('session_states は事実ごとに新しい方を採る', () => {
-  it('A がピンを留め、同期が届く前に B が Done にしても、両方が残る（A が先に上げた場合）', () => {
+  it('A がピンを留め、同期が到着する前に B が Done にしても、両方が残る（A が先に上げた場合）', () => {
     vi.useFakeTimers();
     const a = seed(), b = seed();
     const cloud = new Cloud();

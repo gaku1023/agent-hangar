@@ -1,4 +1,4 @@
-// 場面に渡す道具（ShootCtx）を作る。ページを開く、API の応答を差し替える、コマを集める、静止画を撮る。
+// 場面に渡すツール（ShootCtx）を作る。ページを開く、API の応答を差し替える、コマを集める、静止画を撮る。
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
@@ -48,7 +48,7 @@ async function demoPaths(ctx: BrowserContext, e: Env, mocks: ApiMock[]): Promise
       const json = typeof mock.json === 'function' ? (mock.json as (r: unknown) => unknown)({ url: req.url(), method: req.method(), body }) : mock.json;
       return route.fulfill({ status: mock.status ?? 200, contentType: 'application/json', body: JSON.stringify(json) });
     }
-    // 撮り終えて文脈を閉じた後に残った要求は、捨てる（捨てないと未処理の例外で台本が落ちる）。
+    // 撮り終えて文脈を閉じた後に残った要求は、捨てる（捨てないと未処理の例外でスクリプトが落ちる）。
     const res = await route.fetch({ url: back(req.url()), ...(body !== null ? { postData: back(body) } : {}) }).catch(() => null);
     if (!res) return;
     const type = res.headers()['content-type'] ?? '';
@@ -93,7 +93,7 @@ function makeCtx(browser: Browser, e: Env, ids: Ids, tools: { ffmpeg: string; im
       throw new Error(`サイドバーに無い: ${text}`);
     },
     async openPage(opts: OpenOpts = {}) {
-      // viewport を指定した場面は、context のエミュレーションでなく、その大きさの窓を持つ専用のブラウザで開く
+      // viewport を指定した場面は、context のエミュレーションでなく、その大きさのウィンドウを持つ専用のブラウザで開く
       // （エミュレーションだと xterm の WebGL がセルを測り違えて、端末の文字が小さくなる）。
       const own = opts.viewport
         ? await chromium.launch({ args: ['--force-device-scale-factor=2', `--window-size=${opts.viewport.width},${opts.viewport.height}`, '--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults'] })

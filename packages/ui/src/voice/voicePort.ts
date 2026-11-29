@@ -1,6 +1,6 @@
 /**
  * 音声の口（設計書「机の音声」）。聞く側と話す側を、画面の部品から切り離す。
- * 裏は Web Speech API でも殻の実装でも替えられる。
+ * 裏は Web Speech API でも Rust 側の実装でも替えられる。
  */
 export type ListenHandlers = {
   /** 認識の途中の文（入力欄にそのまま出す）。 */
@@ -12,7 +12,7 @@ export type ListenHandlers = {
 };
 
 export type ListenSession = {
-  /** 聞くのをやめる。そこまでの結果は届く。 */
+  /** 聞くのをやめる。そこまでの結果は到着する。 */
   stop(): void;
   /** 聞くのをやめ、結果を捨てる。 */
   abort(): void;
@@ -32,7 +32,7 @@ export interface VoicePort {
   lastSpokenEnd(): number;
 }
 
-/** 読み上げの後に聞く側を閉じておく長さ。自分の声の余韻を拾わないため（spike 15 の実測）。 */
+/** 読み上げの後に聞く側を閉じておく長さ。自分の声の余韻を検出しないため（spike 15 の実測）。 */
 export const ECHO_GUARD_MS = 1500;
 
 /** 確定までの無音の長さ。 */

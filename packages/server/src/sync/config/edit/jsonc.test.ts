@@ -78,7 +78,7 @@ describe('jsonc の書き手は 1 つで、元の字下げを保つ', () => {
     expect(out).toContain('\t"mcp": {\n\t\t"s": {');
     expect(out).toContain('"b": { "x": 1, },');
   });
-  it('触っていない配列を組み直さない', () => {
+  it('触っていない配列を再構成しない', () => {
     const out = setJsonc(TAB, ['b', 'y'], 2);
     expect(out).toContain('"a": [1,\n\t\t2],');
     expect(out).toContain('"instructions": ["p"]');

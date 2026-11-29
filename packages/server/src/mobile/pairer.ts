@@ -19,21 +19,21 @@ import type { RosterStore } from '../sync/roster.ts';
 /**
  * スマホ向けの部品が同期から引くもの（boot/sync.ts の mobileLink）。
  * client は今の同期の client、url は Worker の URL（QR に入れる）、phoneKeys はスマホ用の鍵 M の引き口、pairer はスマホの接続の PC 側である。
- * cloud.json を後から拾って組み直すと、別のものを返す。鍵そのものは含まず、ログにも画面にも出さない。
+ * cloud.json を後から読み取って作成し直すと、別のものを返す。鍵そのものは含まず、ログにも画面にも出さない。
  */
 export type MobileLink = { client: CloudClient; url: string; phoneKeys: PhoneKeySource; pairer: Pick<PhonePairer, 'watch' | 'pairedFor'> };
 
 /** QR を出している間に、接続してきたスマホの参加リクエストを問い合わせる間隔。券は 5 分なので 1 枚で最大 100 回。 */
 export const PAIR_POLL_MS = 3_000;
 /**
- * 発行した券を手元に覚えておく長さ（期限から）。
- * スマホは keybox を 60 秒待って届かなければ「もう一度待つ」を出す。その後に PC で QR を出し直したとき、前の券の参加リクエストも開けるようにする。
+ * 発行した券をこの PC に覚えておく長さ（期限から）。
+ * スマホは keybox を 60 秒待って到着しなければ「もう一度待つ」を出す。その後に PC で QR を出し直したとき、前の券の参加リクエストも開けるようにする。
  */
 export const PAIR_TICKET_KEEP_MS = 60 * 60_000;
-/** 手元に覚える券の数の上限。券は 1 台の PC から 10 分に 5 枚までなので、ふつうは数枚である。 */
+/** この PC に覚える券の数の上限。券は 1 台の PC から 10 分に 5 枚までなので、ふつうは数枚である。 */
 export const PAIR_TICKETS_MAX = 20;
 /**
- * 扱いが失敗した参加リクエストを、問い合わせごとに試し直す回数。
+ * 扱いが失敗した参加リクエストを、問い合わせごとに再試行する回数。
  * これを超えたら PAIR_RETRY_MS おきにだけ試す（1 回の試しごとに GET /roster を読むので、失敗が続くと名簿の読みが 3 秒おきに増えるため）。
  */
 export const PAIR_RETRIES_EACH_POLL = 3;
@@ -87,12 +87,12 @@ const kindOf = (e: unknown): string => {
  * スマホの接続の PC 側（互換の版 9）。
  *
  * QR を出すたびに watch で券を覚え、券の期限まで PAIR_POLL_MS ごとに `GET /m/pairings/mine` を問い合わせる。
- * 期限の後にも 1 回だけ問い合わせる（期限の直前に接続したスマホを拾う）。端末の一覧（GET /devices）は読まない。
+ * 期限の後にも 1 回だけ問い合わせる（期限の直前に接続したスマホを検出する）。端末の一覧（GET /devices）は読まない。
  * QR を出し直したときは、覚えている前の券の参加リクエストも同じ問い合わせで開く（スマホの「もう一度待つ」のため）。
  *
  * 1 件の扱いの順は、参加リクエストを券で開く、名簿にスマホを足す（kind 'phone'）、
  * 名簿に phoneKey が無ければ M[1] を作って同じ書き換えで名簿に入れる、M をスマホの公開鍵に封じて `PUT /phone-keyboxes` に置く、である。
- * 名簿は扱うたびに Worker から読み直す（手元の写しが古いと、他の PC が回す前の世代の M を新しいスマホに封じうる）。
+ * 名簿は扱うたびに Worker から読み直す（この PC のコピーが古いと、他の PC が回す前の世代の M を新しいスマホに封じうる）。
  * keybox を置くと Worker は参加リクエストを消すので、名簿を先に書く（落ちても次の問い合わせでやり直せる）。
  * `PUT /phone-keyboxes` が 400 の unknown recipient（接続の直後に解除されたスマホ）なら、その券を捨て、名簿に足した行も外す。
  * keybox を置き終えたスマホは、watch が返した券の印で pairedFor から引ける（設定の画面が QR を出している間に見る軽い口）。
@@ -143,7 +143,7 @@ export class PhonePairer {
     return p ? { ...p } : null;
   }
 
-  /** 1 回だけ問い合わせて、届いた参加リクエストを扱う。走っている問い合わせの後に並ぶ。投げない。 */
+  /** 1 回だけ問い合わせて、到着した参加リクエストを扱う。走っている問い合わせの後に並ぶ。投げない。 */
   pollOnce(): Promise<void> {
     const run = this.chain.then(() => this.tick());
     this.chain = run.catch(() => undefined);

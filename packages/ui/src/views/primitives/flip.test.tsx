@@ -14,7 +14,7 @@ describe('useFlip', () => {
   beforeEach(() => { restore = fakeMotionTokens(); (HTMLElement.prototype as unknown as { animate: unknown }).animate = animate; });
   afterEach(() => { restore(); animate.mockReset(); delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate; });
 
-  it('新しく入った札だけが、ぼかしから現れる。最初の描画では動かさない', () => {
+  it('新しく入った項目だけが、ぼかしから現れる。最初の描画では動かさない', () => {
     const { rerender, container } = render(<Cards keys={['a', 'b']} />);
     expect(animate).not.toHaveBeenCalled();
     rerender(<Cards keys={['a', 'b', 'c']} />);

@@ -25,7 +25,7 @@ function storeOf(list: SessionDto[], todos: TodoDto[] = []): Store {
 }
 
 describe('presentHome の今日戻る（C1）', () => {
-  it('戻る日が今日か過ぎた Paused を、入力待ちの札とは別に戻る日の古い順で出し、先のものと動いているものは出さない', () => {
+  it('戻る日が今日か過ぎた Paused を、入力待ちのカードとは別に戻る日の古い順で出し、先のものと動いているものは出さない', () => {
     const store = storeOf([dto('w', 0.2, { live: 'waiting' }), paused('sync', 24, '2026-10-02'), paused('e2e', 72, '2026-09-29'), paused('later', 30, '2026-10-05'), paused('busy', 1, '2026-10-01', { live: 'busy' })]);
     const h = presentHome(initialState(), store, NOW);
     expect(h.attention.map((a) => a.id)).toEqual(['w']);
@@ -40,10 +40,10 @@ describe('presentHome の今日戻る（C1）', () => {
     const screen = presentHomeScreen(initialState(), storeOf([paused('sync', 24, '2026-10-02'), paused('later', 30, '2026-10-05'), dto('x', 2)]), NOW);
     expect(screen.band.groups[0]).toMatchObject({ id: 'attention', count: 1 });
     expect(screen.idle).toBe(false);
-    // 戻る日が先のものだけなら、帯は空で idle になる。
+    // 戻る日が先のものだけなら、バナーは空で idle になる。
     expect(presentHomeScreen(initialState(), storeOf([paused('later', 30, '2026-10-05')]), NOW).idle).toBe(true);
   });
-  it('「今日」の境は手元の暦の 0 時で、期間の「今日」（periodStart(1, now)）と同じ', () => {
+  it('「今日」の境はローカルの暦の 0 時で、期間の「今日」（periodStart(1, now)）と同じ', () => {
     const midnight = periodStart(1, NOW);
     const store = storeOf([paused('p', 24, '2026-10-02')]);
     expect(presentHome(initialState(), store, midnight).returning.map((r) => r.id)).toEqual(['p']);
@@ -80,20 +80,20 @@ describe('presentHome の、区切りを付けて休みのまま残っている�
   const runOf = (sessionId: string): RunDto => ({ id: `r-${sessionId}`, sessionId, deviceId: 'd', kind: 'start', tmuxName: `hangar-r-${sessionId}`, pid: null, startedAt: NOW - 2 * H, endedAt: null, endReason: null, heartbeatAt: NOW });
   const withRuns = (store: Store, ids: string[]): Store => ({ ...store, runs: Object.fromEntries(ids.map((id) => [`r-${id}`, runOf(id)])) });
 
-  it('帯の実行中には出さず、一覧に印付きの行として出す。hangar の run が生きていても同じ', () => {
+  it('バナーの実行中には出さず、一覧に印付きの行として出す。hangar の run が生きていても同じ', () => {
     const store = withRuns(storeOf([paused('later', 1, '2026-10-05', { live: 'idle', parked: true }), dto('d', 2, { live: 'idle', parked: true, state: st({ status: 'done', setBy: 'conversation', setAt: NOW - H }) }), dto('i', 3, { live: 'idle' })]), ['later']);
     const h = presentHome(initialState(), store, NOW);
     expect(h.running.map((r) => r.id)).toEqual(['i']);
     const rows = presentHomeScreen(initialState(), store, NOW).list.rows;
     expect(rows.filter((r) => r.id === 'later' || r.id === 'd').map((r) => [r.id, r.state, r.live, r.runId])).toEqual([['later', 'paused', null, null], ['d', 'done', null, null]]);
   });
-  it('戻る日が来ている Paused は、プロセスが残っていても今日戻るの札に出す', () => {
+  it('戻る日が来ている Paused は、プロセスが残っていても今日戻るのカードに出す', () => {
     const h = presentHome(initialState(), storeOf([paused('sync', 24, '2026-10-02', { live: 'idle', parked: true })]), NOW);
     expect(h.returning.map((r) => r.id)).toEqual(['sync']);
     expect(h.running).toEqual([]);
   });
   // Paused は自動で止めない（#206）。戻る時点が来た Paused は、Claude Code が休みのまま生きていても今日戻るに出し、実行中には出さない（二重にしない）。
-  it('戻る時点が来た Paused は、プロセスが休みのまま生きていても今日戻るに寄せ、実行中から外す。来る前は実行中のまま', () => {
+  it('戻る時点が来た Paused は、プロセスが休みのまま生きていても今日戻るに分類し、実行中から外す。来る前は実行中のまま', () => {
     const store = withRuns(storeOf([paused('due', 24, '2026-10-02', { live: 'idle' }), paused('later', 1, '2026-10-05', { live: 'idle' }), paused('none', 1, null, { live: 'idle' })]), ['due', 'later', 'none']);
     const h = presentHome(initialState(), store, NOW);
     expect(h.returning.map((r) => r.id)).toEqual(['due']);
@@ -113,7 +113,7 @@ describe('presentHome の、区切りを付けて休みのまま残っている�
     expect(screen.idle).toBe(true);
     expect(screen.band.groups[2]).toMatchObject({ id: 'running', count: 0 });
   });
-  it('印が付いていても、作業中は実行中の札に、動き出した後の入力待ちは要対応の札に今までどおり出す', () => {
+  it('印が付いていても、作業中は実行中のカードに、動き出した後の入力待ちは要対応のカードに今までどおり出す', () => {
     const h = presentHome(initialState(), storeOf([paused('b', 1, '2026-10-05', { live: 'busy' }), paused('w', 1, '2026-10-05', { live: 'waiting', woke: true })]), NOW);
     expect(h.running.map((r) => r.id)).toEqual(['b']);
     expect(h.attention.map((a) => a.id)).toEqual(['w']);
@@ -128,13 +128,13 @@ describe('presentHome の確かめる', () => {
     // Done の提案は 7 日で自動で確定するので、残りの日数を切り上げて持つ（2 時間前の提案は、あと 7 日）。
     expect(h.confirm[1]).toEqual({ kind: 'session', id: 'nfd', name: 'nfd', projectName: 'alpha', status: 'done', label: 'Done にする？', note: '直した', ago: '2 時間前', source: 'in_session', daysLeft: 7 });
   });
-  // 文言は行の提案の札（第 1 段の candidateLabel）と同じにする。Home と一覧で言い方が食い違わないように。
-  it('提案の札は行の提案の札と同じ文言で、Paused は戻る日を言う', () => {
+  // 文言は行の提案のラベル（第 1 段の candidateLabel）と同じにする。Home と一覧で言い方が食い違わないように。
+  it('提案のラベルは行の提案のラベルと同じ文言で、Paused は戻る日を言う', () => {
     const label = (returnOn: string | null) => (presentHome(initialState(), storeOf([proposed('p', 'paused', NOW - H, returnOn)]), NOW).confirm[0] as { label: string }).label;
     expect(label('2026-10-03')).toBe('Paused · 10/3（土）？');
     expect(label(null)).toBe('Paused · 日付なし？');
   });
-  it('帯の確認待ちは、TODO の候補もセッションの提案も数える', () => {
+  it('バナーの確認待ちは、TODO の候補もセッションの提案も数える', () => {
     const store = storeOf([proposed('nfd', 'done', NOW - 2 * H), proposed('orphan', 'done', NOW - H, null, { projectId: null })], [todo('a', NOW - 60_000)]);
     expect(presentHomeScreen(initialState(), store, NOW).band.groups[3]).toMatchObject({ id: 'pending', count: 3 });
   });

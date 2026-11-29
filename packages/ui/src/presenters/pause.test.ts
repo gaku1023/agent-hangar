@@ -6,7 +6,7 @@ import { initialStore, type Store } from '../store/store.ts';
 import { pauseChoices, presentPause } from './pause.ts';
 import { sessionDto } from '../test/sessionDto.ts';
 
-/** 手元の暦の時刻。試験を走らせる機械のタイムゾーンによらず、同じ日付になる。 */
+/** ローカルの暦の時刻。試験を走らせる機械のタイムゾーンによらず、同じ日付になる。 */
 const at = (y: number, m: number, d: number, h = 9, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 const THU = at(2026, 10, 1);
 const session = (state: SessionDto['state']): SessionDto => (sessionDto({ projectId: 'p1', name: 'Worker の CPU 超過', cwd: '/w', startedAt: 1, lastActivityAt: 2, hasTranscript: true, stats: { turns: 1, model: null, effort: null, filesChanged: 0, prUrl: null, inputTokens: 0, outputTokens: 0, contextPercent: null, costUsd: null }, state }));
@@ -24,7 +24,7 @@ describe('pauseChoices', () => {
       { key: 'pick', label: '日付を選択…', returnOn: null },
     ]);
   });
-  it('札の言葉は言語で引き、日付は言語によらない', () => {
+  it('ラベルの言葉は言語で引き、日付は言語によらない', () => {
     const en = pauseChoices(THU, translator('en'));
     expect(en.map((c) => c.label)).toEqual(['No date', 'This evening', 'Tomorrow', 'Monday', 'Next week', 'Pick a date…']);
     expect(en.map((c) => c.returnOn)).toEqual(pauseChoices(THU, translator('ja')).map((c) => c.returnOn));
@@ -57,7 +57,7 @@ describe('presentPause', () => {
 });
 
 describe('presentPause wake (#563)', () => {
-  const cand = (wakeOn?: { repo: string; pr: number; when: 'ci_done' }) => session({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', note: '直したら起こす', returnOn: '2026-10-02', returnTime: null, source: 'in_session', at: 1, ...(wakeOn ? { wakeOn } : {}) } });
+  const cand = (wakeOn?: { repo: string; pr: number; when: 'ci_done' }) => session({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', note: '直したら起動する', returnOn: '2026-10-02', returnTime: null, source: 'in_session', at: 1, ...(wakeOn ? { wakeOn } : {}) } });
   const cloud = (s: SessionDto, state: 'idle' | 'off' | null = 'idle', workerCompat: number | null = 12): Store => ({ ...storeOf(s), sync: state === null ? null : ({ state, workerCompat } as Store['sync']) });
   const withPr = (s: SessionDto): SessionDto => ({ ...s, stats: { ...s.stats!, prUrl: 'https://github.com/acme/app/pull/570' } });
   it('is null without cloud (no sync status, or sync off)', () => {

@@ -5,7 +5,7 @@ import { createPeerAnswerer, dialogMatches, parseDialog, type AnswerPane } from 
 import { REAL_MANY_MULTI_TAB1, REAL_MANY_MULTI_TAB2_LAST, REAL_MANY_SUBMIT_2332 } from './questionDialogs.real.fixtures.ts';
 
 /**
- * 問いが複数あり、タブの中が複数選択の札。
+ * 問いが複数あり、タブの中が複数選択の確認。
  * 2.1.332 の実機（Mac の tmux と Windows の psmux、2026-11-25）で確かめた動き：
  * - 数字のキーは、その行の箱を付け外しする。カーソル（❯）は動かない。
  * - 自由入力の行（Type something）は、カーソルをその行に置いて文字を打つと、箱が付いて文字が入る。
@@ -28,7 +28,7 @@ const rows = (labels: string[], checked: boolean[], cursor: number, other: strin
 
 const RULE = '─'.repeat(120);
 
-/** 実機の動きを写した偽の Claude Code。1 タブ目は果物（複数選択）、2 タブ目は色（複数選択）。 */
+/** 実機の動きを再現した偽の Claude Code。1 タブ目は果物（複数選択）、2 タブ目は色（複数選択）。 */
 class FakeManyMulti implements AnswerPane {
   events: string[] = [];
   tab: 1 | 2 | 3 | 0 = 1;
@@ -110,7 +110,7 @@ describe('parseDialog と dialogMatches: 実機のタブの中の複数選択', 
     expect(d.options.map((o) => o.first)).toEqual(['Submit answers', 'Cancel']);
     expect(d.unanswered).toBe(0);
   });
-  it('頭の行の無い Submit answers と Cancel の箇条書きは、札と読まない', () => {
+  it('頭の行の無い Submit answers と Cancel の箇条書きは、確認と読まない', () => {
     expect(parseDialog('Review your answers\n\n❯ 1. Submit answers\n  2. Cancel\n')).toBeNull();
   });
   it('最後の問いのタブ（Submit の行）も合う', () => {
@@ -137,7 +137,7 @@ describe('answerAsk: タブの中の複数選択に答える', () => {
     expect(r.pane.answers).toEqual([['りんご', 'もも']]);
   });
 
-  it('最後の問いに答えると、確認のタブの Submit answers を続けて押し、札が閉じる', async () => {
+  it('最後の問いに答えると、確認のタブの Submit answers を続けて押し、確認が閉じる', async () => {
     const r = rig();
     await r.answerAsk('run', ASK1, ['1']);
     expect(await r.answerAsk('run', ASK2, [], 'みどり')).toEqual({ ok: true, label: 'みどり' });
@@ -145,7 +145,7 @@ describe('answerAsk: タブの中の複数選択に答える', () => {
     expect(r.pane.tab).toBe(0);
   });
 
-  it('手元で付けた箱は、選ばれていなければ外し、選ばれていれば打たない', async () => {
+  it('この PC で付けた箱は、選ばれていなければ外し、選ばれていれば打たない', async () => {
     const r = rig();
     r.pane.checked[0]![0] = true; // りんご
     r.pane.checked[0]![1] = true; // みかん
@@ -154,7 +154,7 @@ describe('answerAsk: タブの中の複数選択に答える', () => {
     expect(r.pane.events.slice(0, 2)).toEqual(['text:1', 'text:3']);
   });
 
-  it('カーソルが手元で動いていても、そこから数えて Next に着く', async () => {
+  it('カーソルがこの PC で動いていても、そこから数えて Next に着く', async () => {
     const r = rig();
     r.pane.cursor = 3;
     expect(await r.answerAsk('run', ASK1, ['1'])).toEqual({ ok: true, label: 'りんご' });
@@ -162,7 +162,7 @@ describe('answerAsk: タブの中の複数選択に答える', () => {
     expect(r.pane.tab).toBe(2);
   });
 
-  it('自由入力の行に手元の文字が入っていると、打たずに断る', async () => {
+  it('自由入力の行にこの PC の文字が入っていると、打たずに断る', async () => {
     const r = rig();
     r.pane.typed[0] = 'なし';
     r.pane.checked[0]![3] = true;

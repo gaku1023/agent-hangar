@@ -31,7 +31,7 @@ describe('CodexAccountAuth', () => {
     expect(auth.accountOfChatgptId('cg-1')).toBe('primary');
     expect(auth.accountOfChatgptId('zz')).toBeNull();
   });
-  it('読めなかったら写しを作らず、投げず、変化は知らせる', async () => {
+  it('読めなかったらコピーを作らず、投げず、変化は知らせる', async () => {
     const svc = { readAccount: async () => { throw new Error('boom'); }, readRateLimits: async () => null } as unknown as CodexAccountService;
     let n = 0;
     const auth = new CodexAccountAuth({ service: svc });
@@ -40,7 +40,7 @@ describe('CodexAccountAuth', () => {
     expect(auth.get('b')).toBeNull();
     expect(n).toBe(1);
   });
-  it('forget で写しを捨てる', async () => {
+  it('forget でコピーを捨てる', async () => {
     const { svc } = fakeSvc({ '/x/.codex-b': { loggedIn: false, email: null, plan: null, chatgptAccountId: null } });
     const auth = new CodexAccountAuth({ service: svc });
     await auth.refresh(acct('b'));

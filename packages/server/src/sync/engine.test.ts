@@ -37,7 +37,7 @@ const unpushed = () => (db.prepare('select count(*) c from changes where pushed_
 const project = (id: string, name = id) => upsertShared(db, 'projects', { id, name, status: 'active', is_scratch: 0 }, 'a');
 const pushBatches = () => cloud.calls.filter((c) => c.method === 'pushChanges').map((c) => (c.args[0] as unknown[]).length);
 
-/** Worker が 413 で断る相手を作る。名指しは先頭の 1 件だけで、本文は 200 字に収まる。 */
+/** Worker が 413 で断る接続先を作る。名指しは先頭の 1 件だけで、本文は 200 字に収まる。 */
 const rejectOversize = (c: FakeCloudClient, tooBig: (rowId: string) => boolean, bytes = 200_000): void => {
   const push = c.pushChanges.bind(c);
   c.pushChanges = async (changes) => {
@@ -168,7 +168,7 @@ describe('SyncEngine の push', () => {
   });
 
   it('off のあいだは送り先が無いので、未送信として数えない', async () => {
-    // 入れたての端末は、クイックセッションのプロジェクトとその置き場と自分の端末の行を書く。
+    // 入れたての端末は、クイックセッションのプロジェクトとその保存先と自分の端末の行を書く。
     // 同期を有効にしていないのに「未送信の変更 3」と出ていた。
     const e = make({ client: null, url: null });
     await e.start();
@@ -231,7 +231,7 @@ describe('SyncEngine の push', () => {
 
   it('クラウドが応答しないとき、stop の後は要求を 1 件も出さない', async () => {
     // 要求は「出した時点」で数える。偽クラウドの calls は応答を返した時点に積まれるので、
-    // 届かないまま止まっている回を数えられない。
+    // 到着しないまま止まっている回を数えられない。
     let issued = 0;
     const waiting: (() => void)[] = [];
     let answering = false;
@@ -241,7 +241,7 @@ describe('SyncEngine の push', () => {
     cloud.snapshot = ((after: string | null, limit: number) => { issued++; return realSnapshot(after, limit); }) as typeof cloud.snapshot;
     cloud.pushChanges = ((batch: Parameters<typeof realPush>[0]) => { issued++; return realPush(batch); }) as typeof cloud.pushChanges;
     // pull だけを止めて、応答が定期実行の周期より遅い状況を作る。
-    // クラウドへ届かないときは応答も 30 秒待ちなので、鎖は減るより速く伸びる。
+    // クラウドへ到着しないときは応答も 30 秒待ちなので、鎖は減るより速く伸びる。
     cloud.pullChanges = ((since: number, limit: number) => {
       issued++;
       if (answering) return realPull(since, limit);
@@ -319,7 +319,7 @@ describe('SyncEngine の pull', () => {
 
   beforeEach(() => { dbB = openDb(':memory:'); cloudB = cloud.asDevice('b'); });
 
-  it('初回は rows の写しを受け、以後は差分を受け、changes には積まない', async () => {
+  it('初回は rows のコピーを受け、以後は差分を受け、changes には積まない', async () => {
     const a = make();
     await a.start();
     project('p1');
@@ -379,7 +379,7 @@ describe('SyncEngine の pull', () => {
     a.stop(); b.stop();
   });
 
-  it('古い since でも断られず、手元に無い行だけが差分で降りる（Worker は変更ログを持たない）', async () => {
+  it('古い since でも断られず、ローカルに無い行だけが差分で降りる（Worker は変更ログを持たない）', async () => {
     const a = make();
     await a.start();
     project('p1');
@@ -399,7 +399,7 @@ describe('SyncEngine の pull', () => {
     a.stop(); b.stop();
   });
 
-  it('写しを読み終える前に更新された行を取りこぼさない', async () => {
+  it('コピーを読み終える前に更新された行を取りこぼさない', async () => {
     const a = make();
     await a.start();
     for (const id of ['p1', 'p2', 'p3', 'p4', 'p5']) project(id);
@@ -423,12 +423,12 @@ describe('SyncEngine の pull', () => {
 
     const b = makeB({ client: paged });
     await b.start();
-    // 最後のページの seq を since にすると、この変更は二度と届かない。
+    // 最後のページの seq を since にすると、この変更は二度と到着しない。
     expect((dbB.prepare('select name from projects where id = ?').get('p1') as { name: string }).name).toBe('updated');
     a.stop(); b.stop();
   });
 
-  it('メモが他端末の新しいバージョンで上書きされるとき、手元の本文を呼び手へ渡す', async () => {
+  it('メモが他端末の新しいバージョンで上書きされるとき、ローカルの本文を呼び手へ渡す', async () => {
     const conflicts: { projectId: string; markdown: string; deviceName: string }[] = [];
     const a = make();
     await a.start();
@@ -459,7 +459,7 @@ describe('SyncEngine の pull', () => {
     setSessionName(dbB, 'b', 's1', 'b で付けた名前');
     await b.pushNow();
 
-    // a は b の行を受ける前に、手元の古い行に本文の伸びを重ねて書く（索引がしていること）。
+    // a は b の行を受ける前に、ローカルの古い行に本文の伸びを重ねて書く（索引がしていること）。
     await realDelay(2);
     const row = db.prepare('select * from sessions where id = ?').get('s1') as Record<string, unknown>;
     upsertShared(db, 'sessions', { ...row, last_activity_at: 999 }, 'a');
@@ -467,7 +467,7 @@ describe('SyncEngine の pull', () => {
     await a.pullNow();
     await b.pullNow();
 
-    // どちらの PC でも、名前は残り、本文の伸びも届いている。
+    // どちらの PC でも、名前は残り、本文の伸びも到着している。
     for (const d of [db, dbB]) {
       expect(getSessionNote(d, 's1')).toEqual({ name: 'b で付けた名前' });
       expect((d.prepare('select last_activity_at l from sessions where id = ?').get('s1') as { l: number }).l).toBe(999);
@@ -553,7 +553,7 @@ describe('開けない行（封じた行、世代鍵の欠け）', () => {
     expect(b.state.get('lastError')).toContain('2');
     expect(b.status()).toMatchObject({ state: 'error' });
     expect(b.state.get('snapshotDone')).toBe('1');
-    // 止まらない。次の行は届き、開けない行の無い 1 巡で印も消える。
+    // 止まらない。次の行は到着し、開けない行の無い 1 周で印も消える。
     project('p4');
     await a.pushNow();
     await b.pullNow();
@@ -579,7 +579,7 @@ describe('開けない行（封じた行、世代鍵の欠け）', () => {
     a.stop(); b.stop();
   });
 
-  it('知らない世代の行を受け取ると keybox を読み直し、読めたら当て直す（写し）', async () => {
+  it('知らない世代の行を受け取ると keybox を読み直し、読めたら当て直す（コピー）', async () => {
     cloud = new FakeCloudClient({ deviceId: 'a', keyring: rotated() });
     const a = make();
     await a.start();
@@ -611,14 +611,14 @@ describe('開けない行（封じた行、世代鍵の欠け）', () => {
     await b.pullNow();
     expect(nameB('p1')).toBe('p1');
     expect(onRoster).toHaveBeenCalledTimes(1);
-    // 同じ頁を 1 度だけ読み直す。
+    // 同じページを 1 度だけ読み直す。
     expect(pulls() - before).toBe(2);
     expect(b.state.getNumber('lastSeq', -1)).toBe(1);
     expect(b.status()).toMatchObject({ state: 'idle', error: null });
     a.stop(); b.stop();
   });
 
-  it('読み直しても鍵が届かなければ、1 巡に 1 度だけ読み直し、その行は飛ばして数を残す', async () => {
+  it('読み直しても鍵が到着しなければ、1 周に 1 度だけ読み直し、その行は飛ばして数を残す', async () => {
     cloud = new FakeCloudClient({ deviceId: 'a', keyring: rotated() });
     const a = make();
     await a.start();
@@ -631,7 +631,7 @@ describe('開けない行（封じた行、世代鍵の欠け）', () => {
     expect(nameB('p1')).toBe(null);
     expect(onRoster).toHaveBeenCalledTimes(1);
     expect(b.state.get('lastError')).toContain('1');
-    // 次の 1 巡は差分だけで、飛ばした行はもう降りてこない。
+    // 次の 1 周は差分だけで、飛ばした行はもう降りてこない。
     await b.pullNow();
     expect(onRoster).toHaveBeenCalledTimes(1);
     expect(b.status()).toMatchObject({ state: 'idle', error: null });
@@ -672,7 +672,7 @@ describe('開けない行（封じた行、世代鍵の欠け）', () => {
     a.stop(); b.stop();
   });
 
-  it('知らない世代で封じた行は、keybox が届いた後に当たる（名簿の読み直しから巻き戻す）', async () => {
+  it('知らない世代で封じた行は、keybox が到着した後に当たる（名簿の読み直しから巻き戻す）', async () => {
     cloud = new FakeCloudClient({ deviceId: 'a', keyring: rotated() });
     const a = make();
     await a.start();
@@ -729,7 +729,7 @@ describe('他の PC の生存（同期の版 6）', () => {
     e.stop();
   });
 
-  it('engine は pull の応答の launches を listener に渡す。頁をまたいでも 1 巡に 1 回で、空なら呼ばない', async () => {
+  it('engine は pull の応答の launches を listener に渡す。ページをまたいでも 1 周に 1 回で、空なら呼ばない', async () => {
     const e = make();
     const got: string[][] = [];
     e.on({ launches: (l) => got.push(l.map((x) => x.id)) });
@@ -737,7 +737,7 @@ describe('他の PC の生存（同期の版 6）', () => {
     expect(got).toEqual([]);
     cloud.asDevice('phone').postLaunch({ id: 'l1', targetDevice: 'a', sealed: 'x', epoch: 1 });
     cloud.asDevice('phone').postLaunch({ id: 'l2', targetDevice: 'b', sealed: 'y', epoch: 1 });
-    // 2 頁にまたがる pull（どの頁にも同じ依頼が載る）。
+    // 2 ページにまたがる pull（どのページにも同じ依頼が載る）。
     const b = cloud.asDevice('b');
     const bdb = openDb(':memory:');
     const eb = settled(new SyncEngine({ db: bdb, deviceId: 'b', client: b, now: () => timers.now, timers, url: 'https://h' }));
@@ -953,7 +953,7 @@ describe('SyncEngine の 413（大きすぎる行）', () => {
     e.stop();
   });
 
-  it('偽クラウドの実物の上限でも、大きすぎるメモだけが諦められて残りは届く', async () => {
+  it('偽クラウドの実物の上限でも、大きすぎるメモだけが諦められて残りは到着する', async () => {
     // ここだけは 413 を手で組み立てず、偽クラウドに実物の上限（封じた sealed の 180 KiB）で断らせる。
     // 手で組み立てた本文とずれていれば、この 1 件だけが落ちる。
     const e = make();
@@ -969,7 +969,7 @@ describe('SyncEngine の 413（大きすぎる行）', () => {
 
     await e.pushNow();
 
-    // 大きすぎる 1 行だけが落ち、同じ塊にいた 2 行は普通に届く。
+    // 大きすぎる 1 行だけが落ち、同じ塊にいた 2 行は普通に到着する。
     expect((await cloud.opened()).map((c) => `${c.tableName}:${c.rowId}`)).toEqual(['projects:p1', 'projects:p2']);
     expect(unpushed()).toBe(0);
     expect(e.status()).toMatchObject({ state: 'idle', error: null });
@@ -982,12 +982,12 @@ describe('SyncEngine の 413（大きすぎる行）', () => {
     // 知らせに本文そのものを混ぜない。
     expect(toasts[0]?.message).not.toContain(huge.slice(0, 16));
 
-    // 手元の本文は消えていない。届かないだけである。
+    // ローカルの本文は消えていない。到着しないだけである。
     expect((db.prepare('select markdown from project_memos where project_id = ?').get('p1') as { markdown: string }).markdown).toBe(huge);
     e.stop();
   });
 
-  it('413 の名指しが手元に無ければ、その push を止める（永久に送り直さない）', async () => {
+  it('413 の名指しがローカルに無ければ、その push を止める（永久に送り直さない）', async () => {
     const e = make();
     await e.start();
     project('p1');
@@ -1003,7 +1003,7 @@ describe('SyncEngine の 413（大きすぎる行）', () => {
     e.stop();
   });
 
-  it('413 を繰り返す相手でも、10 分で諦めて push が止まらない', async () => {
+  it('413 を繰り返す接続先でも、10 分で諦めて push が止まらない', async () => {
     const e = make();
     await e.start();
     rejectOversize(cloud, (id) => id.startsWith('big'));
@@ -1112,11 +1112,11 @@ describe('互換の版', () => {
     e.stop();
   });
 
-  it('止まった後も、利用者の今すぐ同期は 1 度だけ試し直し、直っていれば戻る', async () => {
+  it('止まった後も、利用者の今すぐ同期は 1 度だけ再試行し、直っていれば戻る', async () => {
     const e = make();
     await e.start();
     await blockOnPush(e);
-    // まだ合わなければ、試し直しても止まったまま。
+    // まだ合わなければ、再試行しても止まったまま。
     const before = cloud.calls.length;
     await e.syncNow();
     // 試すのは push の 1 回だけで、断られた後の pull は外へ出ない。
@@ -1145,7 +1145,7 @@ describe('互換の版', () => {
     await e.start();
     await blockOnPush(e);
     e.stop();
-    // この PC の hangar を入れ替えて立て直した筋（相手とも版が合っている）。
+    // この PC の hangar を入れ替えて立て直した筋（接続先とも版が合っている）。
     cloud.minDeviceCompat = 0;
     const e2 = make();
     expect(e2.compatBlocked()).toBe(false);
@@ -1177,7 +1177,7 @@ describe('互換の版', () => {
     project('p1');
     await e.syncNow({ evenIfPaused: true });
     expect(e.compatBlocked()).toBe(true);
-    // 一時停止の 1 巡でない今すぐ同期は何も送らないので、表示だけが一時停止に戻ることはない。
+    // 一時停止の 1 周でない今すぐ同期は何も送らないので、表示だけが一時停止に戻ることはない。
     await e.syncNow();
     expect(e.compatBlocked()).toBe(true);
     expect(e.status().state).toBe('error');
@@ -1259,7 +1259,7 @@ describe('この PC の解除', () => {
       await first.idle();
       first.stop();
       expect(lines()).toHaveLength(1);
-      // 再参加すると、殻は Hangar を再起動する。新しいエンジンが最初に通った同期で、戻った旨を残す。
+      // 再参加すると、Rust 側は Hangar を再起動する。新しいエンジンが最初に通った同期で、戻った旨を残す。
       cloud.unrevoke(ID);
       const second = make({ deviceId: ID });
       await second.start();
@@ -1377,7 +1377,7 @@ describe('上限で退く', () => {
     e.stop();
   });
 
-  it('利用者の今すぐ同期は 1 度だけ試し直し、まだ断られれば退いたまま知らせ直し、通れば戻る', async () => {
+  it('利用者の今すぐ同期は 1 度だけ再試行し、まだ断られれば退いたまま知らせ直し、通れば戻る', async () => {
     beforeMidnight();
     const toasts: string[] = [];
     const e = make();
@@ -1427,7 +1427,7 @@ describe('上限で退く', () => {
     e.stop();
   });
 
-  describe('利用者が一時停止している間に頼んだ 1 巡', () => {
+  describe('利用者が一時停止している間に頼んだ 1 周', () => {
     it('上限で断られたら、時刻を入れない文を 1 件だけ知らせる', async () => {
       beforeMidnight();
       const toasts: string[] = [];

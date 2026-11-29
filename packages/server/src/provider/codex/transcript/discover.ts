@@ -5,7 +5,7 @@ import type { TranscriptFile } from '../../../agent/types.ts';
 import { statLogical } from './logical.ts';
 import { parentThreadOf } from './subagent.ts';
 
-// Codex の会話の置き場（$CODEX_HOME）の見分け方。
+// Codex の会話のディレクトリ（$CODEX_HOME）の見分け方。
 // 本文は sessions/YYYY/MM/DD/rollout-<ローカル時刻>-<thread の UUID>.jsonl[.zst] で、アーカイブされたものは archived_sessions/ に平らに置かれる。
 // auth.json、config.toml、sqlite、*.log は読まない。名前が rollout の形のものだけを本文として数える。
 
@@ -20,13 +20,13 @@ export function parseRolloutName(name: string): RolloutName | null {
   return { sessionId: m[2]!, localTime: m[1]!, logicalName: compressed ? name.slice(0, -'.zst'.length) : name, compressed };
 }
 
-/** Codex の置き場。環境変数 CODEX_HOME があればそれ、無ければ ~/.codex。 */
+/** Codex のディレクトリ。環境変数 CODEX_HOME があればそれ、無ければ ~/.codex。 */
 export function defaultCodexHome(env: NodeJS.ProcessEnv = process.env): string {
   const v = env.CODEX_HOME;
   return v !== undefined && v !== '' ? v : path.join(os.homedir(), '.codex');
 }
 
-/** 本文の置き場。どちらも $CODEX_HOME の下である。 */
+/** 本文のディレクトリ。どちらも $CODEX_HOME の下である。 */
 export const sessionsDirOf = (codexHome: string): string => path.join(codexHome, 'sessions');
 export const archivedDirOf = (codexHome: string): string => path.join(codexHome, 'archived_sessions');
 
@@ -101,8 +101,8 @@ export function listRolloutFiles(codexHome: string): { files: TranscriptFile[]; 
 }
 
 /**
- * ほかの PC から降ろした写しを、PC ごとに列挙する。置き場は remote/<PC>/codex/ の下で、$CODEX_HOME と同じ sessions と archived_sessions の形である（同期の puller が置く）。
- * deviceId はその PC の ID（フォルダの名前）にする。codex のフォルダが無い PC（Claude の写しだけの PC）は飛ばす。
+ * ほかの PC からダウンロードしたコピーを、PC ごとに列挙する。ディレクトリは remote/<PC>/codex/ の下で、$CODEX_HOME と同じ sessions と archived_sessions の形である（同期の puller が置く）。
+ * deviceId はその PC の ID（フォルダの名前）にする。codex のフォルダが無い PC（Claude のコピーだけの PC）は飛ばす。
  */
 export function listRemoteRolloutFiles(remoteRoot: string): { files: TranscriptFile[]; drop: TranscriptFile[] } {
   const files: TranscriptFile[] = [];
@@ -118,11 +118,11 @@ export function listRemoteRolloutFiles(remoteRoot: string): { files: TranscriptF
   return { files, drop };
 }
 
-/** 見張りの通知の名前を、索引にとっての意味に振り分けた結果。 */
+/** 監視の通知の名前を、索引にとっての意味に振り分けた結果。 */
 export type CodexWatched = { kind: 'file'; file: TranscriptFile } | { kind: 'rescan' } | { kind: 'ignore' };
 
 /**
- * sessions か archived_sessions の見張りが渡した相対の名前を振り分ける。
+ * sessions か archived_sessions の監視が渡した相対の名前を振り分ける。
  * rollout の名前なら本文（.jsonl.zst の名前も論理パスの .jsonl にする）、名前の無い通知は全件の見比べ、それ以外は無視する。
  */
 export function classifyCodexEntry(root: string, rel: string | null): CodexWatched {

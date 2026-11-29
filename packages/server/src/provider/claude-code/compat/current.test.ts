@@ -9,7 +9,7 @@ import { statuslineDrifts } from './statusline.ts';
 import { KNOWN_ASSISTANT_BLOCKS, KNOWN_LINE_TYPES, KNOWN_META_TYPES, KNOWN_SYSTEM_SUBTYPES, KNOWN_USER_BLOCKS, READ_ATTACHMENT_TYPE, transcriptDrifts } from './transcript.ts';
 import type { Drift } from './types.ts';
 
-// 記録は手元の claude の版が変わるまで残る。そのあいだに hangar が知っている集合を広げると、
+// 記録はローカルの claude の版が変わるまで残る。そのあいだに hangar が知っている集合を広げると、
 // 前の hangar が記録した値が、今の hangar から見ればずれでないのに残り続ける。
 // isCurrentDrift は、記録の契約と値だけで「今の hangar でもずれか」を答える。
 
@@ -22,7 +22,7 @@ describe('isCurrentDrift', () => {
     for (const v of KNOWN_USER_BLOCKS) expect(isCurrentDrift('transcript', `user.content=${v}`), v).toBe(false);
     for (const v of KNOWN_ASSISTANT_BLOCKS) expect(isCurrentDrift('transcript', `assistant.content=${v}`), v).toBe(false);
     expect(isCurrentDrift('transcript', `attachment.type=${READ_ATTACHMENT_TYPE}`)).toBe(false);
-    // 見本の PR で meta に足した値。前の hangar の記録に残っていた。
+    // サンプルの PR で meta に足した値。前の hangar の記録に残っていた。
     expect(isCurrentDrift('transcript', 'type=isolation-latch')).toBe(false);
   });
   it('トランスクリプト：知らない値と欠けはずれのまま', () => {
@@ -69,7 +69,7 @@ describe('isCurrentDrift', () => {
       expect(isCurrentDrift(c, 'some.future.key=busy'), c).toBe(true);
     }
   });
-  it('今の見張りが出すずれは、どれも今もずれと判定する（見張りと判定が食い違わない）', () => {
+  it('今の監視が出すずれは、どれも今もずれと判定する（監視と判定が食い違わない）', () => {
     const produced: Drift[] = [
       ...transcriptDrifts({ type: 'brand-new' }),
       ...transcriptDrifts({ sessionId: 'x' }),

@@ -10,7 +10,7 @@
 export const SWIPE_OVERFLOW_SLACK = 8;
 
 export function blocksSwipe(target: EventTarget | null, deltaX: number): boolean {
-  // 打鍵の宛先は要素とは限らない（document や window に直に届くことがある）。その回は誰にも譲らない。
+  // 打鍵の宛先は要素とは限らない（document や window に直接渡されることがある）。その回は誰にも譲らない。
   for (let n = target instanceof Element ? target : null; n; n = n.parentElement) {
     const overflowX = getComputedStyle(n).overflowX;
     if (overflowX !== 'auto' && overflowX !== 'scroll') continue;

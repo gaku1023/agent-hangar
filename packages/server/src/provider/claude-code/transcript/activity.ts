@@ -4,13 +4,13 @@ import type { TranscriptEvent } from '@agent-hangar/shared';
 export type { Activity } from '../../../agent/types.ts';
 import type { Activity } from '../../../agent/types.ts';
 
-/** 札の 1 行に収まらない問いは、ここで切っておく。 */
+/** 確認の 1 行に収まらない問いは、ここで切っておく。 */
 const QUESTION_MAX = 300;
 
 /**
  * AskUserQuestion の入力から、最初の問いの文を取り出す。
  * 入力は { questions: [{ question, header, options, multiSelect }] } の形である。
- * 形が崩れていれば null を返し、札は決まりの文を出す。
+ * 形が崩れていれば null を返し、確認は決まりの文を出す。
  */
 export function firstQuestion(input: unknown): string | null {
   if (typeof input !== 'object' || input === null) return null;
@@ -22,7 +22,7 @@ export function firstQuestion(input: unknown): string | null {
 }
 
 /**
- * 正規化した出来事を順に畳み、最後のツール呼び出しを残す。
+ * 正規化した出来事を順に集約し、最後のツール呼び出しを残す。
  * AskUserQuestion の問いは、その呼び出しへの tool_result が来たら答えが済んだとして消す。
  * 呼び出しが 1 つも無ければ、前の値をそのまま返す。
  */

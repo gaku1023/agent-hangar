@@ -19,7 +19,7 @@ let live: LiveSessionDto[];
 let calls: string[][];
 let exec: GitExec;
 
-/** git を数える口。実物の git を起こしたうえで、渡した引数を覚える。 */
+/** git を数える口。実物の git を起動したうえで、渡した引数を覚える。 */
 const counting = (inner: GitExec): GitExec => async (args, o) => { calls.push(args); return inner(args, o); };
 
 const assistant = (uuid: string, cwd: string, branch: string, content: unknown[]) => ({ type: 'assistant', message: { role: 'assistant', model: 'm', content, usage: { input_tokens: 0, output_tokens: 1 } }, uuid, timestamp: '2026-10-01T00:00:00.000Z', cwd, sessionId: 'u1', gitBranch: branch });
@@ -101,7 +101,7 @@ describe.skipIf(!hasGit)('GitService', () => {
     expect(calls).toEqual([]);
   });
 
-  it('他の PC が古ければ、その PC の終わっていない run があっても手元の git を読む（#553）', async () => {
+  it('他の PC が古ければ、その PC の終わっていない run があってもこの PC の git を読む（#553）', async () => {
     const repo = makeRepo(path.join(tmp, 'alpha'));
     const id = writeSession({ cwd: repo, branch: 'feature-x' });
     upsertShared(db, 'runs', { id: 'r9', session_id: id, device_id: 'other', kind: 'resume', tmux_name: 'hangar-r9', pid: null, started_at: 1, ended_at: null, end_reason: null, heartbeat_at: 1, launch_params: '{}' }, 'other');
@@ -231,7 +231,7 @@ describe.skipIf(!hasGit)('GitService', () => {
     expect(await make().project(plain)).toEqual({ root: null, worktrees: [] });
   });
 
-  it('持ち主の違いで git が断ったリポジトリは unsafe にし、断った場所を持つ', async () => {
+  it('所有者の違いで git が断ったリポジトリは unsafe にし、断った場所を持つ', async () => {
     const repo = makeRepo(path.join(tmp, 'alpha'));
     const id = writeSession({ cwd: repo, branch: 'main' });
     const same = (p: string | null | undefined) => (p && process.platform === 'win32' ? path.resolve(p).toLowerCase() : p && path.resolve(p));

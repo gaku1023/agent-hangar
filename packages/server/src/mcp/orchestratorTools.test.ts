@@ -10,7 +10,7 @@ import { ORCHESTRATOR_TOOL_NAMES, permissionPolicySaver } from './orchestratorTo
 import { callTool, ToolError, TOOL_NAMES, type ToolDeps } from './tools.ts';
 
 /**
- * 統括だけが使う許可の道具 4 本（list_pending_asks、answer_ask、set_permission_policy、list_auto_approvals）の入口。
+ * 統括だけが使う許可のツール 4 本（list_pending_asks、answer_ask、set_permission_policy、list_auto_approvals）の入口。
  * 中身（照合と方針）は orchestrator/asks.test.ts が見る。ここは、誰に見せるか、引数の形、保存の道を見る。
  */
 
@@ -62,7 +62,7 @@ async function rpc(path: string, method: string, params: unknown, bearer = path 
 }
 const toolNames = async (path: string, bearer?: string) => ((await rpc(path, 'tools/list', {}, bearer)).result!.tools as { name: string }[]).map((t) => t.name);
 
-describe('統括だけの道具', () => {
+describe('統括だけのツール', () => {
   it('統括のセッション別 URL だけが 5 本を持ち、共通 URL とほかの会話の URL には出さない', async () => {
     expect([...ORCHESTRATOR_TOOL_NAMES].sort()).toEqual(['answer_ask', 'list_auto_approvals', 'list_pending_asks', 'set_permission_policy', 'write_handoff']);
     expect((await toolNames('/s/orch')).sort()).toEqual([...TOOL_NAMES, ...ORCHESTRATOR_TOOL_NAMES].sort());
@@ -77,7 +77,7 @@ describe('統括だけの道具', () => {
     orchestrator = { enabled: false, sessionId: 'orch' };
     expect((await toolNames('/s/orch')).sort()).toEqual([...TOOL_NAMES].sort());
   });
-  it('ほかの URL から呼ぶと「知らない道具」と同じ断りで、何もしない', async () => {
+  it('ほかの URL から呼ぶと「知らないツール」と同じ断りで、何もしない', async () => {
     for (const path of ['/', '/s/other']) {
       const r = await rpc(path, 'tools/call', { name: 'answer_ask', arguments: { ask_id: 'a', option: '1', by: 'user' } });
       const failed = r.error !== undefined || r.result?.isError === true;
@@ -120,7 +120,7 @@ describe('set_permission_policy', () => {
     for (const a of bad) expect(() => call('set_permission_policy', a), JSON.stringify(a)).toThrow(ToolError);
     expect(saved).toEqual([]);
   });
-  it('利用者の言葉と道具の名前を保存し、保存した方針を返す', () => {
+  it('利用者の言葉とツールの名前を保存し、保存した方針を返す', () => {
     const r = call('set_permission_policy', { text: '  読むのと git status は許して  ', auto_tools: ['Read', 'Bash', 'Read'] }) as Record<string, unknown>;
     expect(r).toMatchObject({ text: '読むのと git status は許して', auto_tools: ['Read', 'Bash'] });
     expect(saved).toHaveLength(1);
@@ -148,7 +148,7 @@ describe('set_permission_policy', () => {
 });
 
 describe('write_handoff', () => {
-  it('切り替えの申し送りを見張りへ渡す', () => {
+  it('切り替えの申し送りを keeper へ渡す', () => {
     expect(call('write_handoff', { text: '  s1 の CI を見ている  ' })).toEqual({ ok: true });
     expect(handoffs).toEqual([{ self: 'orch', text: 's1 の CI を見ている' }]);
   });
@@ -161,7 +161,7 @@ describe('write_handoff', () => {
     expect(() => call('write_handoff', {})).toThrow(ToolError);
     expect(handoffs).toEqual([]);
   });
-  it('統括のほかの URL からは「知らない道具」として断る', () => {
+  it('統括のほかの URL からは「知らないツール」として断る', () => {
     expect(() => call('write_handoff', { text: 'x' }, { sessionId: 'other', sessionSecret: true })).toThrow(ToolError);
     expect(handoffs).toEqual([]);
   });
@@ -228,7 +228,7 @@ describe('弱い声のターンの縛り（docs/design.md「統括」の安全�
     expect(saved).toEqual([]);
   });
 
-  it('弱いターンでも、読む道具と自分の記録の道具と answer_ask(by: policy) は通す', async () => {
+  it('弱いターンでも、読むツールと自分の記録のツールと answer_ask(by: policy) は通す', async () => {
     stats(1, '[voice:window] 状況は');
     for (const name of ['list_sessions', 'list_pending_asks', 'list_auto_approvals']) expect(await refusal(name, {}), name).toBeNull();
     for (const name of ['get_transcript', 'read_session_screen', 'list_schedules', 'get_usage']) expect(await refusal(name, { session_id: 'other' }), name).not.toEqual(WEAK);

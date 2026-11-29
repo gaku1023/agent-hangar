@@ -3,8 +3,8 @@ import type { AddressInfo } from 'node:net';
 
 /**
  * 本物の claude に向ける、偽の Anthropic API（ANTHROPIC_BASE_URL で向ける）。
- * 最後の発言の合言葉で、Bash か AskUserQuestion（1 問）を呼ぶ。道具の結果が返ったら、その中身を text で返して終える。
- * 道具の結果（tool_result）の文字は results に溜める。試験が、claude が答えをどう受け取ったかを見る。
+ * 最後の発言の合言葉で、Bash か AskUserQuestion（1 問）を呼ぶ。ツールの結果が返ったら、その中身を text で返して終える。
+ * ツールの結果（tool_result）の文字は results に溜める。試験が、claude が答えをどう受け取ったかを見る。
  * モデルは使わないので、料金はかからない。
  */
 export type FakeAnthropic = { url: string; results: string[]; close(): Promise<void> };

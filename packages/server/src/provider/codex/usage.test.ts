@@ -4,7 +4,7 @@ import { AgentUsageTracker } from '../../usage/agentUsage.ts';
 import type { CodexRpc, CodexNotification } from './appServer.ts';
 import { codexRateLimitsOf, codexRolloutRateLimitsOf, codexTokenUsageOf, createCodexUsage } from './usage.ts';
 
-// 本物の app-server（0.164.0、ChatGPT Plus）の account/rateLimits/read の応答の形を、値を合成して写した。
+// 本物の app-server（0.164.0、ChatGPT Plus）の account/rateLimits/read の応答の形を、値を合成してコピーした。
 const REAL_READ = {
   ordinaryUsageAllowed: true,
   rateLimits: {
@@ -24,7 +24,7 @@ describe('app-server の枠の読み', () => {
       fiveHour: { usedPercent: 12, resetsAt: 1793040104000 }, sevenDay: { usedPercent: 34, resetsAt: 1793626904000 }, plan: 'plus',
     });
   });
-  it('窓の長さで決める。長さが逆の並びでも取り違えない', () => {
+  it('期間の長さで決める。長さが逆の並びでも取り違えない', () => {
     const r = codexRateLimitsOf({ primary: { usedPercent: 1, windowDurationMins: 10080, resetsAt: 5 }, secondary: { usedPercent: 2, windowDurationMins: 300, resetsAt: 6 } });
     expect(r).toMatchObject({ fiveHour: { usedPercent: 2 }, sevenDay: { usedPercent: 1 } });
   });
@@ -33,7 +33,7 @@ describe('app-server の枠の読み', () => {
       fiveHour: { usedPercent: 3, resetsAt: null }, sevenDay: { usedPercent: 4, resetsAt: null }, plan: null,
     });
   });
-  it('窓が 1 つも読めなければ null', () => {
+  it('期間が 1 つも読めなければ null', () => {
     expect(codexRateLimitsOf({ primary: null, secondary: null })).toBeNull();
     expect(codexRateLimitsOf(undefined)).toBeNull();
     expect(codexRateLimitsOf({ primary: { usedPercent: 'x' } })).toBeNull();
@@ -42,7 +42,7 @@ describe('app-server の枠の読み', () => {
 
 describe('rollout の枠の読み（B5 の meta rate_limits）', () => {
   const rl = { limit_id: 'codex', primary: { used_percent: 7.5, window_minutes: 300, resets_at: 1793040104 }, secondary: { used_percent: 2, window_minutes: 10080, resets_at: 1793626904 }, credits: {}, plan_type: 'plus' };
-  it('meta の値から窓と plan を読み、観測の時刻は行の ts にする', () => {
+  it('meta の値から期間と plan を読み、観測の時刻は行の ts にする', () => {
     expect(codexRolloutRateLimitsOf({ rate_limits: rl, model_context_window: 258400 }, '2026-10-27T01:00:00.000Z')).toEqual({
       fiveHour: { usedPercent: 7.5, resetsAt: 1793040104000 }, sevenDay: { usedPercent: 2, resetsAt: 1793626904000 }, plan: 'plus', at: Date.parse('2026-10-27T01:00:00.000Z'),
     });
@@ -177,7 +177,7 @@ describe('CodexUsage（接続の通知から枠と会話の値を取る）', () 
     usage.noteRolloutRateLimits(rl(10), '2026-10-27T01:00:00.000Z');
     expect(tracker.of('codex')?.fiveHour?.usedPercent).toBe(50);
   });
-  it('hangar が起こした会話の枠は、その会話のアカウントに付く（渡されなければ primary）', async () => {
+  it('hangar が起動した会話の枠は、その会話のアカウントに付く（渡されなければ primary）', async () => {
     const { tracker, usage } = setup();
     const r = new Stub();
     usage.track({ providerSessionId: 'tA', rpc: asRpc(r), accountId: 'work' });
@@ -186,7 +186,7 @@ describe('CodexUsage（接続の通知から枠と会話の値を取る）', () 
     expect(tracker.of('codex', 'work')?.fiveHour?.usedPercent).toBe(33);
     expect(tracker.of('codex')).toBeNull();
   });
-  it('accountId が無ければ、起こしたときの CODEX_HOME からアカウントを引く（null は最初のアカウント）', async () => {
+  it('accountId が無ければ、起動したときの CODEX_HOME からアカウントを引く（null は最初のアカウント）', async () => {
     const tracker = new AgentUsageTracker({ now: () => 1793000000000 });
     const usage = createCodexUsage({ db: openDb(':memory:'), tracker, now: () => 1793000000000, accountOfCodexHome: (h) => (h === null ? 'primary' : h === '/h/.codex-2' ? 'work' : null) });
     const r = new Stub();

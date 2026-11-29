@@ -12,7 +12,7 @@ export type RewriteDeps = {
   ground(): boolean;
   /** xterm に渡して、まだ読み終わっていない書き込みの数。 */
   pending(): number;
-  /** OSC 52 の写しを通す口を差し替える。 */
+  /** OSC 52 のコピーを通す口を差し替える。 */
   setCopyMap(map: Parameters<RewriteTerm['setCopyMap']>[0]): void;
   /** 同じ出力を訳を書かずに読んだ影の端末（英語の本当の画面）。 */
   truth: Terminal;
@@ -124,7 +124,7 @@ export function rewriteOf(term: Terminal, deps: RewriteDeps): RewriteTerm {
       for (const r of rows) {
         const y = r.line - b.viewportY;
         if (y < 0 || y >= term.rows) continue;
-        // keep があれば、札（keep.from から keep.to の手前）は残し、札より右を消す。seq は札の手前までに収めてある。
+        // keep があれば、表示（keep.from から keep.to の手前）は残し、表示より右を消す。seq は表示の手前までに収めてある。
         seq += `\x1b[${y + 1};${x + 1}H\x1b[0m${r.seq}\x1b[0m${r.keep ? `\x1b[${y + 1};${r.keep.to + 1}H` : ''}\x1b[K`;
       }
       if (!seq) return false;
@@ -142,7 +142,7 @@ export function rewriteOf(term: Terminal, deps: RewriteDeps): RewriteTerm {
       if (!d) return null;
       // 訳を待つ段落の光（styles の .term-tr-glow）。押せないので、選択やクリックはその下の端末へ通す。
       if (box.glow) d.onRender((el) => { el.classList.add('term-tr-glow'); });
-      // 訳が届いた行に重ねて消していく幕（.term-tr-veil）。行ごとの遅れは animation-delay で付ける。
+      // 訳が到着した行に重ねて消していく幕（.term-tr-veil）。行ごとの遅れは animation-delay で付ける。
       if (box.veil !== undefined) { const delay = `${box.veil}ms`; d.onRender((el) => { el.classList.add('term-tr-veil'); el.style.animationDelay = delay; }); }
       // xterm は代わりの画面（tmux に attach した Claude のタブ）では decoration を隠し、位置も合わせ直さない。
       // そこで、描かれるたびに、画面の中にあるものは出して、位置と寸法をセルの大きさから当て直す。

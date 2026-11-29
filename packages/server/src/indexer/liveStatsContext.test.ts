@@ -86,8 +86,8 @@ describe('IndexerService の contextSizeOf', () => {
     expect(stats(db)).toEqual({ model: 'mock/mock', context_used: 12, context_size: 200, cost_usd: 0 });
   });
 
-  // スマホの一覧（boot/mobile.ts の FEED_TABLES）は session_live_stats を見ない。使用量の変化は、束を書いた後の sessions の名指しで届く（計画の F1）。
-  it('使用量を書いた束の後に sessions の行を名指しする（スマホの一覧の組み直しの契機）', async () => {
+  // スマホの一覧（boot/mobile.ts の FEED_TABLES）は session_live_stats を見ない。使用量の変化は、束を書いた後の sessions の名指しで到着する（計画の F1）。
+  it('使用量を書いた束の後に sessions の行を名指しする（スマホの一覧の再構成の契機）', async () => {
     const seen: RowChange[] = [];
     const off = onRowChange((c) => { if (c.db === db) seen.push(c); });
     try {
@@ -102,7 +102,7 @@ describe('IndexerService の contextSizeOf', () => {
     } finally { off(); }
   });
 
-  // TUI の /models の後の送信で、serve は本文に model-switched を入れて session.model.selected を流す（2.1.4 で確かめた）。返答を待たずに札を切り替える。
+  // TUI の /models の後の送信で、serve は本文に model-switched を入れて session.model.selected を流す（2.1.4 で確かめた）。返答を待たずにカードを切り替える。
   it('流れの session.model.selected で読み直し、返答の前に今の値のモデルを切り替えて sessions を名指しする', async () => {
     const seen: RowChange[] = [];
     const off = onRowChange((c) => { if (c.db === db) seen.push(c); });

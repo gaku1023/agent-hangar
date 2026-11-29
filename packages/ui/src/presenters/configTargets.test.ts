@@ -41,7 +41,7 @@ describe('送らなかった項目を理由ごとの群に（3A）', () => {
   });
 });
 
-describe('適用内容の確認を対象の札で 1 つに（4B、4a、4α）', () => {
+describe('適用内容の確認を対象のチップで 1 つに（4B、4a、4α）', () => {
   const items = [
     inb('file:CLAUDE.md', 'claude-md', 'CLAUDE.md', 'conflict'),
     inb('codex:file:rules/a.rules', 'codex-file', 'rules/a.rules', 'create', { needsApproval: true }),
@@ -56,11 +56,11 @@ describe('適用内容の確認を対象の札で 1 つに（4B、4a、4α）', 
     if (p?.part !== 'review') throw new Error('part');
     return p;
   };
-  it('競合、承認が必要なもの、そのまま適用するもの、保留（畳む）の順に群を作る', () => {
+  it('競合、承認が必要なもの、そのまま適用するもの、保留（折りたたむ）の順に群を作る', () => {
     expect(r().groups.map((g) => [g.id, g.count, g.open])).toEqual([['conflict', 1, true], ['approve', 1, true], ['auto', 3, true]]);
     expect(r().groups[1]!.title).toBe('承認が必要なもの');
   });
-  it('対象の札は、項目のある対象だけを件数つきで並べる（保留は数えない）', () => {
+  it('対象のチップは、項目のある対象だけを件数つきで並べる（保留は数えない）', () => {
     expect(r().targets).toEqual([{ id: 'claude', label: 'Claude Code', count: 2 }, { id: 'codex', label: 'Codex', count: 1 }, { id: 'opencode', label: 'opencode', count: 1 }, { id: 'hangar', label: 'Hangar の設定', count: 1 }]);
     const row = (id: string) => r().groups.flatMap((g) => g.rows).find((x) => x.id === id)!;
     expect(row('codex:file:rules/a.rules').target).toBe('codex');
@@ -82,7 +82,7 @@ describe('バックアップの世代に対象名', () => {
   });
 });
 
-describe('適用内容の確認の説明文を札ごとに（rc.2 B2、B3）', () => {
+describe('適用内容の確認の説明文をチップごとに（rc.2 B2、B3）', () => {
   const stores = [
     { name: 'claude', dir: '~/.claude', backup: '~/.agent-hangar/backups/claude-config/' },
     { name: 'claude-mcp', dir: '~/.claude.json', backup: '~/.agent-hangar/backups/claude-mcp-config/' },
@@ -116,7 +116,7 @@ describe('適用内容の確認の説明文を札ごとに（rc.2 B2、B3）', (
     expect(v.backupNote).toBe('バックアップ：~/.agent-hangar/backups/ 内の対象ごとのディレクトリ');
     expect(v.applyNote).toBeNull();
   });
-  it('対象の札は、その対象の件数と書き込み先とバックアップ先を言い、適用…が全部を書くことを添える', () => {
+  it('対象のチップは、その対象の件数と書き込み先とバックアップ先を言い、適用…が全部を書くことを添える', () => {
     const v = view('codex');
     expect(v.lead).toBe('2 項目を ~/.codex に書き込みます（削除 0、上書き 1、新規 1）。変更前にバックアップを作成します。');
     expect(v.dests).toEqual([]);
@@ -133,10 +133,10 @@ describe('適用内容の確認の説明文を札ごとに（rc.2 B2、B3）', (
     expect(v.lead).toBe('1 項目を ~/.codex に書き込みます（削除 0、上書き 1、新規 0）。変更前にバックアップを作成します。');
     expect(v.backupNote).toBe('バックアップ：~/.agent-hangar/backups/codex-config/');
   });
-  it('そのまま書き込む項目が無い札は、そう言う', () => {
+  it('そのまま書き込む項目が無いチップは、そう言う', () => {
     expect(view('all', [inb('file:CLAUDE.md', 'claude-md', 'CLAUDE.md', 'conflict')]).lead).toBe('そのまま書き込む項目はありません。');
   });
-  it('畳んだ「そのまま適用するもの」の抜粋は、札の対象の項目だけから作る（B3）', () => {
+  it('折りたたんだ「そのまま適用するもの」の抜粋は、チップの対象の項目だけから作る（B3）', () => {
     const many = [...Array.from({ length: 14 }, (_, i) => inb(`settings:k${i}`, 'settings', `k${i}`, 'overwrite')), inb('hangar:language', 'hangar-pref', 'language', 'overwrite')];
     const auto = (id: string) => view(id, many).groups.find((g) => g.id === 'auto')!;
     expect(auto('all')).toMatchObject({ count: 15, open: false, peek: 'k0、k1、k2、ほか 12' });

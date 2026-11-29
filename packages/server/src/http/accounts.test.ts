@@ -71,7 +71,7 @@ describe('アカウントの HTTP', () => {
     expect(r.json.sessions).toEqual({});
   });
 
-  it('追加すると置き場を作ってリンクを張り、認証を読み、配る', async () => {
+  it('追加するとディレクトリを作ってリンクを張り、認証を読み、配る', async () => {
     const r = await call('POST', '/accounts', { name: '大学' });
     expect(r.status).toBe(201);
     const a = r.json.accounts[1]!;
@@ -81,7 +81,7 @@ describe('アカウントの HTTP', () => {
     expect(sent.at(-1)?.accounts).toHaveLength(2);
   });
 
-  it('既にある置き場を登録するとき、リンクの場所に実物があれば linkProblem に出す（登録は通す）', async () => {
+  it('既にあるディレクトリを登録するとき、リンクの場所に実物があれば linkProblem に出す（登録は通す）', async () => {
     const dir = path.join(userHome, '.claude-univ');
     fs.mkdirSync(path.join(dir, 'projects'), { recursive: true });
     const r = await call('POST', '/accounts', { name: '大学', dir });
@@ -247,8 +247,8 @@ describe('アカウントの HTTP', () => {
     expect(r.json.accounts[1]!.linkProblem).toContain('projects');
   });
 
-  it('追加のとき、置き場を作れなくても登録は通し、linkProblem に文を出して配る', async () => {
-    // 置き場の場所に通常のファイルがある。
+  it('追加のとき、ディレクトリを作れなくても登録は通し、linkProblem に文を出して配る', async () => {
+    // ディレクトリの場所に通常のファイルがある。
     const dir = path.join(userHome, '.claude-file');
     fs.writeFileSync(dir, 'x');
     const r = await call('POST', '/accounts', { name: '大学', dir });
@@ -315,18 +315,18 @@ describe('agents（Claude 以外のエージェントの枠）', () => {
     expect('agents' in d).toBe(false);
     expect(buildAccountsDto(deps)).toEqual(buildAccountsDto({ ...deps, agentUsage: new AgentUsageTracker() }));
   });
-  it('Codex の枠が届いたら agents.codex に付ける', () => {
+  it('Codex の枠が到着したら agents.codex に付ける', () => {
     const t = new AgentUsageTracker({ now: () => 10 });
     t.set('codex', { fiveHour: { usedPercent: 5, resetsAt: 100 }, sevenDay: null, plan: 'plus' }, 9);
     expect(buildAccountsDto({ ...deps, agentUsage: t }).agents).toEqual({ codex: { fiveHour: { usedPercent: 5, resetsAt: 100 }, sevenDay: null, updatedAt: 9, plan: 'plus' } });
   });
 });
 
-describe('peerUsage（手元に無い名前のアカウントの、ほかの PC から届いた使用率）', () => {
+describe('peerUsage（この PC に無い名前のアカウントの、ほかの PC から受信した使用率）', () => {
   it('共有表に行が無ければ peerUsage を付けない', () => {
     expect('peerUsage' in buildAccountsDto(deps)).toBe(false);
   });
-  it('手元に無い Claude のアカウント名だけを、名前ごとに付ける（手元の名前と Codex の行は入れない）', () => {
+  it('この PC に無い Claude のアカウント名だけを、名前ごとに付ける（この PC の名前と Codex の行は入れない）', () => {
     const share = new UsageShare(db, 'dev-b');
     const w = (p: number) => ({ usedPercent: p, resetsAt: 1000 });
     share.publish('claude', '研究室', { fiveHour: w(2), sevenDay: w(53), plan: null, observedAt: 50 });
@@ -379,7 +379,7 @@ describe('リンクの修復（Claude）', () => {
     expect(r.json).toMatchObject({ accountId: id, agent: 'claude-code', entries: [{ name: 'settings.json', kind: 'file', mine: { text: '{"mine":1}' }, shared: { text: '{"shared":1}' } }] });
   });
 
-  it('POST で shared を残すと、手元は .bak-hangar- へ退避され、リンクになり、DTO の linkConflicts が空になる', async () => {
+  it('POST で shared を残すと、この PC は .bak-hangar- へ退避され、リンクになり、DTO の linkConflicts が空になる', async () => {
     const id = store.list()[1]!.id;
     const r = await raw('POST', `/accounts/${id}/link-conflicts`, { entries: [{ name: 'settings.json', keep: 'shared' }] });
     expect(r.status).toBe(200);

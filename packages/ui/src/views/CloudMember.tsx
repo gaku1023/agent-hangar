@@ -14,8 +14,8 @@ import { InvestigateButton } from './InvestigateButton.tsx';
 /**
  * 設定のクラウド同期の節の、参加と「PC を追加」、PC の一覧と解除、この PC の参加の解除。
  * 参加は試作 cloud-e2e の B2（接続先の確認から参加コード）、「PC を追加」は A1（節の中に開く欄）、参加リクエストの通知は C1（ToastStack）である。
- * PC の一覧は小見出し「PC」と「スマホ」の 2 つの表と行の中の確認（E2）、この PC の参加の解除は節の末尾の帯（0.4.0）のままである。
- * 参加と解除は殻の命令が行う。ブラウザで開いているときは、ボタンの代わりにターミナルのコマンドを出す。
+ * PC の一覧は小見出し「PC」と「スマホ」の 2 つの表と行の中の確認（E2）、この PC の参加の解除は節の末尾のバナー（0.4.0）のままである。
+ * 参加と解除は Rust 側の命令が行う。ブラウザで開いているときは、ボタンの代わりにターミナルのコマンドを出す。
  */
 
 export function Strip(props: { tone?: 'ok' | 'danger' | 'warn'; icon?: IconName; children: ReactNode; role?: 'alert' | 'status' }) {
@@ -71,7 +71,7 @@ export function useSwap<E extends HTMLElement>(group: string) {
  * 参加コードで参加（新しい PC の側、試作 B2）。接続先の URL と「次へ」で接続先を確認し、ホスト名と参加済みの PC の台数を出す。
  * 参加済みの PC の名前は封じた名簿にあり、承認の前は復号できないので出さない（設計書「試作との差」）。
  * 確認が済むと参加コードの欄が growIn で開き、「参加をリクエスト」で承認待ちの段へ resizeFrom で移る。
- * 形の違う参加コードは、その場で「参加コードの形が違います」と出し、殻にも Worker にも送らない。
+ * 形の違う参加コードは、その場で「参加コードの形が違います」と出し、Rust 側にも Worker にも送らない。
  * onClose は段を閉じたときに呼ぶ（見出しのボタンの姿へ戻す）。
  */
 export function CloudJoinSteps(props: { m: CloudMemberProps; onClose: () => void }) {
@@ -103,7 +103,7 @@ export function CloudJoinSteps(props: { m: CloudMemberProps; onClose: () => void
   const send = () => {
     const n = normalizeJoinCode(code);
     if (n === null) { setBad(true); return; }
-    // 送ったら欄を空にする。参加コードは殻へ渡すだけで、画面にも保持しない。
+    // 送ったら欄を空にする。参加コードは Rust 側へ渡すだけで、画面にも保持しない。
     setCode('');
     emit({ type: 'cloud.join.request', code: n });
   };
@@ -222,7 +222,7 @@ const addOpen = (a: CloudAddProps): boolean => a.kind !== 'idle' && a.kind !== '
  * 「PC を追加」の欄（参加済みの PC の側、試作 A1）。ボタンの下に growIn で開く。
  * 参加コード（大きな等幅、コピー）、接続先の URL（コピー）、残り時間（5 分）と、参加リクエストを待つ 1 行を出す。
  * 参加リクエストを受信すると、同じ欄が承認の欄（名前、OS、確認コード、承認、拒否）に切り替わる（resizeFrom と fadeIn）。
- * 承認で欄は collapseOut で閉じ、完了の帯を出す。PC の表には新しい行が growIn で入る（CloudPcTable）。
+ * 承認で欄は collapseOut で閉じ、完了のバナーを出す。PC の表には新しい行が growIn で入る（CloudPcTable）。
  * 参加コードの平文はこの PC の画面にだけ出す（サーバーはこの PC の画面にだけ渡す）。
  */
 export function CloudAddPc(props: { m: CloudMemberProps }) {
@@ -403,7 +403,7 @@ function useAsking(revoke: CloudMemberProps['revoke']) {
   return [asking, setAsking] as const;
 }
 
-/** 行の右端の「解除…」。押すと確認を開き（開いていれば閉じ）、前の失敗の帯を片付ける。 */
+/** 行の右端の「解除…」。押すと確認を開き（開いていれば閉じ）、前の失敗のバナーを片付ける。 */
 function RevokeButton(props: { m: CloudMemberProps; id: string; label: string; asking: string | null; setAsking: (id: string | null) => void }) {
   const emit = useEmit();
   const t = useT();
@@ -419,7 +419,7 @@ function RevokeButton(props: { m: CloudMemberProps; id: string; label: string; a
 
 /**
  * 表の 1 台分（行と、その下に開く確認）。enter なら、現れたときに growIn で伸びて入る。
- * leave になったら collapseOut で畳み、畳み終えたら onGone を呼ぶ（動かない設定では、すぐ呼ぶ）。
+ * leave になったら collapseOut で折りたたみ、折りたたみ終えたら onGone を呼ぶ（動かない設定では、すぐ呼ぶ）。
  */
 function RowGroup(props: { enter: boolean; leave: boolean; onGone: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -433,7 +433,7 @@ function RowGroup(props: { enter: boolean; leave: boolean; onGone: () => void; c
     const el = ref.current;
     const was = wasLeaving.current;
     wasLeaving.current = props.leave;
-    // 畳む途中で戻った（スマホの「元に戻す」）。畳む動きを取り消して、伸ばして戻す。
+    // 折りたたむ途中で戻った（スマホの「元に戻す」）。折りたたむ動きを取り消して、伸ばして戻す。
     if (!props.leave && was && el) {
       el.getAnimations?.().forEach((a) => a.cancel());
       growIn(el);
@@ -450,13 +450,13 @@ function RowGroup(props: { enter: boolean; leave: boolean; onGone: () => void; c
 
 /**
  * 表の行の出入り。Worker の一覧に新しく現れた行（承認した新しい PC、QR で接続したスマホ）は growIn で入り、
- * 一覧から抜けた行（解除した PC とスマホ）は、前の位置のまま collapseOut で畳んでから外す。
+ * 一覧から抜けた行（解除した PC とスマホ）は、前の位置のまま collapseOut で折りたたんでから外す。
  * live（Worker の一覧を出している）でない描画と、同期の表の一覧から Worker の一覧へ替わった描画では、どちらも動かさない。
  */
 function useRowMotion<T extends { id: string }>(rows: T[], live: boolean) {
   const prev = useRef<{ live: boolean; rows: T[]; shown: T[] } | null>(null);
   const leaving = useRef(new Map<string, T>());
-  // 畳み終えた ID。同じ描画の中で控えより先に畳み終える（動かない設定）ことがあるので、別に持つ。
+  // 折りたたみ終えた ID。同じ描画の中で控えより先に折りたたみ終える（動かない設定）ことがあるので、別に持つ。
   const finished = useRef(new Set<string>());
   const [, setTick] = useState(0);
   const p = prev.current;
@@ -483,7 +483,7 @@ function useRowMotion<T extends { id: string }>(rows: T[], live: boolean) {
   useLayoutEffect(() => {
     prev.current = { live, rows, shown: shown.map((s) => s.row) };
     leaving.current = out;
-    // 参加し直して戻った ID は、次に解除したときにまた畳めるよう控えから外す。
+    // 参加し直して戻った ID は、次に解除したときにまた折りたためるよう控えから外す。
     for (const id of finished.current) if (ids.has(id)) finished.current.delete(id);
   });
   const isNew = (id: string) => live && p !== null && p.live && !p.rows.some((r) => r.id === id) && !out.has(id);
@@ -495,10 +495,10 @@ function useRowMotion<T extends { id: string }>(rows: T[], live: boolean) {
  * PC の表（試作 cloud-e2e の E2）。名前、OS、参加日、最終同期と、他の PC には「解除…」を置く。IP と所在地は出さない。
  * スマホはこの表に入れず、下の「スマホ」の小見出しに並べる（CloudPhones）。
  * 解除の間は、行の下に暗号鍵を再生成して残りの PC に配っている旨を 1 行出す。
- * 解除の失敗の帯は表の下に出し、行が「解除した PC」へ移っても残す。
- * 帯から試し直したときに行がもう表に無ければ、配布している旨の 1 行も表の下に出す。
- * 解除した PC の行は collapseOut で畳んでから表を抜け、下の「解除した PC」へ移る。
- * Worker の一覧が無いとき（Worker が古い、繋がらない、まだ届かない）は、同期の表の一覧を出し、解除は出さない。
+ * 解除の失敗のバナーは表の下に出し、行が「解除した PC」へ移っても残す。
+ * バナーから再試行したときに行がもう表に無ければ、配布している旨の 1 行も表の下に出す。
+ * 解除した PC の行は collapseOut で折りたたんでから表を抜け、下の「解除した PC」へ移る。
+ * Worker の一覧が無いとき（Worker が古い、繋がらない、まだ到着しない）は、同期の表の一覧を出し、解除は出さない。
  */
 export function CloudPcTable(props: { m: CloudMemberProps; heading: string }) {
   const t = useT();
@@ -508,10 +508,10 @@ export function CloudPcTable(props: { m: CloudMemberProps; heading: string }) {
   const motion = useRowMotion(pcs.rows, pcs.state === 'ok');
   // 解除の後に暗号鍵を受け取る PC（この PC と、解除するもの以外の PC）。
   const remaining = pcs.rows.filter((r) => r.id !== revoke?.id).length;
-  // 解除に失敗した PC。行が「解除した PC」へ移っていても、帯は表の下に残す。
+  // 解除に失敗した PC。行が「解除した PC」へ移っていても、バナーは表の下に残す。
   const isPc = (id: string) => pcs.rows.some((r) => r.id === id) || pcs.removed.some((r) => r.id === id);
   const failed = revoke?.kind === 'failed' && isPc(revoke.id) ? revoke : null;
-  // 失敗の帯から「もう一度試す」を押したとき、行がもう「解除した PC」へ移っていれば、配布している旨は帯と同じ表の下に出す。
+  // 失敗のバナーから「もう一度試す」を押したとき、行がもう「解除した PC」へ移っていれば、配布している旨はバナーと同じ表の下に出す。
   const busyBelow = revoke?.kind === 'busy' && !pcs.rows.some((r) => r.id === revoke.id) && isPc(revoke.id);
   return (
     <>
@@ -602,7 +602,7 @@ function LeaveConfirm(props: { m: CloudMemberProps; revokeChoice: boolean; onCan
   );
 }
 
-/** 参加の解除の進みと結果。済んだら殻が再起動する（クラウドで解除できなかったときだけ、読んでから押してもらう）。 */
+/** 参加の解除の進みと結果。済んだら Rust 側が再起動する（クラウドで解除できなかったときだけ、読んでから押してもらう）。 */
 function LeaveProgress(props: { m: CloudMemberProps }) {
   const emit = useEmit();
   const t = useT();
@@ -654,7 +654,7 @@ export function CloudLeaveBand(props: { m: CloudMemberProps }) {
 }
 
 /**
- * この PC が同期から解除されたときの帯（節の先頭）。
+ * この PC が同期から解除されたときのバナー（節の先頭）。
  * 参加コードで再参加するか、この PC の同期の設定を削除するかを選ぶ。ブラウザではコマンドを出す。
  */
 export function CloudRevokedBand(props: { m: CloudMemberProps; joinCommand: string }) {
@@ -682,7 +682,7 @@ export function CloudRevokedBand(props: { m: CloudMemberProps; joinCommand: stri
   );
 }
 
-/** QR の段が開いている段。段を開いたまま新しい券を待つ間（loading の renew）も、段を畳まずに薄い図で待つ。 */
+/** QR の段が開いている段。段を開いたまま新しい券を待つ間（loading の renew）も、段を折りたたまずに薄い図で待つ。 */
 type PanelStage = Extract<CloudPhoneProps, { kind: 'ready' | 'expired' | 'paired' }> | { kind: 'loading'; renew: true };
 const isPanel = (p: CloudPhoneProps): p is PanelStage => p.kind === 'ready' || p.kind === 'expired' || p.kind === 'paired' || (p.kind === 'loading' && p.renew === true);
 
@@ -703,7 +703,7 @@ function Appear(props: { animate: boolean; className?: string; children: ReactNo
 }
 
 /**
- * QR の段（試作 A1）。左に QR、右に 3 つの手順、残り時間の棒、「この QR を人に見せない」の黄色の帯、「文字列をコピー」と「閉じる」。
+ * QR の段（試作 A1）。左に QR、右に 3 つの手順、残り時間の棒、「この QR を人に見せない」の黄色のバナー、「文字列をコピー」と「閉じる」。
  * 5 分を過ぎたら QR を薄くして「新しい QR を出す」を重ね、スマホが参加したら「〈名前〉が接続しました」を重ねる（どちらも fadeIn）。
  */
 function PairPanel(props: { p: PanelStage }) {
@@ -774,7 +774,7 @@ function PairPanel(props: { p: PanelStage }) {
 /**
  * スマホの表（試作 cloud-e2e の E2）。名前と、その下に残りの日数の細い棒と、残りの日数と再接続の日付の 1 行、参加日、最終同期、「解除」を置く。
  * 残りの日数と再接続の日付は、Worker が期限を返す行だけに出す。
- * 「解除」は確認を開かない。1 クリックで行が collapseOut で畳まれ、右下に「元に戻す」が 5 秒出る（ToastStack）。
+ * 「解除」は確認を開かない。1 クリックで行が collapseOut で折りたたまれ、右下に「元に戻す」が 5 秒出る（ToastStack）。
  * その間は Worker に何も送らず、元に戻すと行は growIn で戻る。解除に失敗したら行が戻り、行の下に理由を出す。0 台なら、表の代わりに 1 行で言う。
  */
 function PhoneTable(props: { m: CloudMemberProps; heading: string }) {

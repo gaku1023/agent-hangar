@@ -77,7 +77,7 @@ describe('UsageTracker', () => {
     const again = new UsageTracker(db, { now: () => t, keep: 3 });
     expect(again.current()).toEqual({ fiveHour: { usedPercent: 47, resetsAt: 1_760_000_000_000 }, sevenDay: { usedPercent: 7, resetsAt: 1_760_500_000_000 }, updatedAt: t });
   });
-  it('週だけの読みが届いたら、5 時間の枠は撤廃されたとみなし、前の値を引き継がない', () => {
+  it('週だけの読みが到着したら、5 時間の枠は撤廃されたとみなし、前の値を引き継がない', () => {
     const db = openDb(':memory:');
     let t = 1_000;
     const tr = new UsageTracker(db, { now: () => t });
@@ -154,7 +154,7 @@ describe('アカウントごとの使用量', () => {
     expect(new UsageTracker(db, { now: () => 0 }).current().fiveHour?.usedPercent).toBe(70);
   });
 
-  it('戻る時刻を過ぎた窓は、新しい値が届かなくても 0% として読む', () => {
+  it('戻る時刻を過ぎた期間は、新しい値が到着しなくても 0% として読む', () => {
     const db = openDb(':memory:');
     let t = 100;
     const u = new UsageTracker(db, { now: () => t, accountOf });

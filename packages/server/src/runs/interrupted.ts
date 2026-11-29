@@ -2,7 +2,7 @@ import type { InterruptCause, InterruptedDto, InterruptedItemDto, LiveStatus, Ru
 import type { Db } from '../db/open.ts';
 
 /**
- * 中断の群（ホームの帯の「前回実行中」）の置き場。端末ローカルの表 interrupted_runs と run_last_live を読み書きする。
+ * 中断の群（ホームのバナーの「前回実行中」）のディレクトリ。端末ローカルの表 interrupted_runs と run_last_live を読み書きする。
  *
  * 中断は、利用者が止めたのではなく、PC の再起動や tmux のサーバの停止で Claude が終わったことである。
  * 群は最後に記録した 1 つの束で、新しい束を記録すると前の束は捨てる。前の束の行は、一覧の「中断」の印（最後の run が lost のもの）としてだけ残る。
@@ -62,7 +62,7 @@ const accountIn = (launchParams: string | null): string | null => {
 };
 
 /**
- * 中断の群。再開しないと決めた行、その後に起こし直したセッション（最後の run がこの run でない）、消したセッションは含めない。
+ * 中断の群。再開しないと決めた行、その後に再起動したセッション（最後の run がこの run でない）、消したセッションは含めない。
  * 残りが無ければ null である。ステータス（Paused、Done、Archived）で除くのは画面の側である（session.upsert で変わるので）。
  */
 export function interruptedGroup(db: Db): InterruptedDto | null {

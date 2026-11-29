@@ -3,7 +3,7 @@ import type { InboxView, Row } from './inbox.ts';
 import type { ChatTarget } from './views/ChatScreen.tsx';
 
 /**
- * 行の会話の頁を開けるか。caps.chat のある PC の Claude Code の会話と、caps.chat.agents にある provider（Codex、opencode）の会話。
+ * 行の会話のページを開けるか。caps.chat のある PC の Claude Code の会話と、caps.chat.agents にある provider（Codex、opencode）の会話。
  * agents を名乗らない古い PC の Codex と opencode の行は、今までどおり PC で答える。
  */
 export function chatTargetOf(view: InboxView, row: Row): ChatTarget | null {
@@ -14,9 +14,9 @@ export function chatTargetOf(view: InboxView, row: Row): ChatTarget | null {
 }
 
 /**
- * 通知から開く会話の頁の宛先。
+ * 通知から開く会話のページの宛先。
  * 受信箱の素にある会話ならその行から。無ければ（もう待っていない、終わった）、通知の PC の ID で、無ければ名前で PC を探し、素に無い会話として読む。
- * PC が見つからないか、会話の頁に答えない PC なら null（受信箱に印だけ付ける）。
+ * PC が見つからないか、会話のページに答えない PC なら null（受信箱に印だけ付ける）。
  */
 export function chatTargetOfNotice(view: InboxView, open: OpenTarget): ChatTarget | null {
   const rows = [...view.waiting, ...view.running, ...view.returning, ...view.doneToday];

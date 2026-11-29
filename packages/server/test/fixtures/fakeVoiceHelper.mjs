@@ -1,4 +1,4 @@
-// 補助 hangar-voice の偽物。約束（1 行 1 JSON）どおりに台本で返す。
+// 補助 hangar-voice の偽物。約束（1 行 1 JSON）どおりにスクリプトで返す。
 // FAKE_VOICE_MODE: ok（既定。ready を出し、命令に答える）、crash（起動してすぐ落ちる）、garbage（壊れた行を挟んでから ready）、
 // malformed（ev を持つが形の合わない行を挟んでから ready）。
 const mode = process.env.FAKE_VOICE_MODE ?? 'ok';

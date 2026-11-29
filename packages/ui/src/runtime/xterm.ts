@@ -16,8 +16,8 @@ import { activateLink, createLinkGate, linkOpener, linkProvidersOf, type LinkGat
 import { clipboardProvider, createKeyHandler, guardEmptyCopy, terminalOptions } from './xtermSetup.ts';
 
 /**
- * リンクの飾りの見張り（runtime/terminalLinks.ts）。端末が何枚あっても、修飾キーの押し下げは 1 つなので 1 つにする。
- * xterm は打鍵を自分で止めることがあるので、窓の捕捉の段で受ける。窓を離れたら押していないことにする（離したことが届かないため）。
+ * リンクの飾りの監視（runtime/terminalLinks.ts）。端末が何枚あっても、修飾キーの押し下げは 1 つなので 1 つにする。
+ * xterm は打鍵を自分で止めることがあるので、ウィンドウの捕捉の段で受ける。ウィンドウを離れたら押していないことにする（離したことが到着しないため）。
  */
 let gate: LinkGate | null = null;
 function linkGate(): LinkGate {
@@ -46,14 +46,14 @@ export function createXterm(hangar?: (link: HangarLink) => void): TerminalLike {
   // 既定の Unicode 6 では絵文字を 1 桁に数え、Claude Code の数え方とずれて後ろの文字が重なる。
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = '11';
-  // 中のアプリや tmux のコピーモードが OSC 52 で写したものを、手元のクリップボードに書く。
+  // 中のアプリや tmux のコピーモードが OSC 52 でコピーしたものを、この PCのクリップボードに書く。
   // navigator.clipboard は安全な文脈（127.0.0.1 は含まれる）にしか無いので、無ければ書かずに捨てる。
-  // 訳の上書き（termRewrite.ts）が付いている間は、ドラッグで写した英語を、画面に見えている訳に取り直してから書く。
+  // 訳の上書き（termRewrite.ts）が付いている間は、ドラッグでコピーした英語を、画面に見えている訳に取り直してから書く。
   let copyMap: Parameters<RewriteDeps['setCopyMap']>[0] = null;
   let drag: ReturnType<typeof trackDrag> | null = null;
   const copied = (text: string) => (copyMap ? copyMap(text, drag?.recent() ?? null) : text);
   term.loadAddon(new ClipboardAddon(undefined, clipboardProvider((text) => navigator.clipboard.writeText(copied(text)))));
-  // 訳の上書きが、出力の列の途中や読み終わる前に差し込まないための見張り（xtermRewrite.ts）。
+  // 訳の上書きが、出力の列の途中や読み終わる前に差し込まないための監視（xtermRewrite.ts）。
   const esc = createEscState();
   let pending = 0;
   // 影の端末。同じ出力を、訳を書かずにそのまま読ませる。英語の本当の画面を持ち、訳の上書きが探す元と書き戻す元にする（termRewrite.ts）。
@@ -80,7 +80,7 @@ export function createXterm(hangar?: (link: HangarLink) => void): TerminalLike {
   // DOM の描画はブロック文字と罫線もフォントで描くので、行間に隙間が出て Claude のロゴが崩れる。WebGL はセルいっぱいに自前で描く。
   let gl: WebglAddon | null = null;
   const dropGpu = () => { const a = gl; gl = null; a?.dispose(); };
-  // 変換中の文字の見張り（compositionWrap.ts）を、ターミナルと同じ寿命で止める。
+  // 変換中の文字の監視（compositionWrap.ts）を、ターミナルと同じ寿命で止める。
   let stopWrap = () => {};
   return {
     get cols() { return term.cols; },
@@ -92,7 +92,7 @@ export function createXterm(hangar?: (link: HangarLink) => void): TerminalLike {
       if (term.element) guardEmptyCopy(term.element);
       // 変換中の文字をターミナルの右端で折り返し、下端を超える分は上へずらす（compositionWrap.ts）。捨てるときに止める。
       if (term.element) { stopWrap(); stopWrap = wrapComposition(term.element); }
-      // ドラッグの範囲を覚える。写しを画面に見えている訳に取り直すため（termRewrite.ts の mapCopy）。
+      // ドラッグの範囲を覚える。コピーを画面に見えている訳に取り直すため（termRewrite.ts の mapCopy）。
       if (term.element) {
         drag?.dispose();
         const screen = term.element.querySelector<HTMLElement>('.xterm-screen');

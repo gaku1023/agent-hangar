@@ -19,11 +19,11 @@ describe('which', () => {
     expect(which('definitely-not-a-command-xyz', { PATH: dir })).toBeNull();
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  // /bin/sh は Unix にしか無い。Windows の既知の置き場は次の試験が見る。
+  // /bin/sh は Unix にしか無い。Windows の既知のインストール先は次の試験が見る。
   posixIt('PATH に無くても既知の場所を見る', () => {
     expect(['/bin/sh', '/usr/bin/sh']).toContain(which('sh', { PATH: '' }));   // macOS は /bin/sh、Ubuntu は /usr/bin/sh
   });
-  it('PATH に無くても手元の ~/.local/bin と ~/.claude/local を見る', () => {
+  it('PATH に無くてもこの PC の ~/.local/bin と ~/.claude/local を見る', () => {
     // claude のネイティブ版は ~/.local/bin に入る。GUI 起動の PATH には入らないので、
     // 既知の場所として自分で見に行かなければ、アプリからは claude を見つけられない。
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-home-'));
@@ -33,7 +33,7 @@ describe('which', () => {
     const oldtool = writeFakeTool(path.join(home, '.claude', 'local'), 'oldtool', { sh: '', cmd: '' });
     const env = { PATH: '', HOME: home, USERPROFILE: home };
     expect(which('mytool', env)).toBe(mytool);
-    // ~/.claude/local は古い npm 版の置き場で、Windows の既知の置き場には入れていない。
+    // ~/.claude/local は古い npm 版のインストール先で、Windows の既知のインストール先には入れていない。
     if (!isWindows) expect(which('oldtool', env)).toBe(oldtool);
     fs.rmSync(home, { recursive: true, force: true });
   });
@@ -57,15 +57,15 @@ describe('findOpencode', () => {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(home, { recursive: true, force: true });
   });
-  it('PATH に無くても、公式の入れ方の置き場（~/.opencode/bin）を見る', () => {
-    // 公式の install の台本は ~/.opencode/bin に入れ、シェルの rc で PATH に足す。
-    // Finder から起こした .app の PATH には入らないので、自分で見に行かなければ見つけられない。
+  it('PATH に無くても、公式の入れ方のインストール先（~/.opencode/bin）を見る', () => {
+    // 公式の install のスクリプトは ~/.opencode/bin に入れ、シェルの rc で PATH に足す。
+    // Finder から起動した .app の PATH には入らないので、自分で見に行かなければ見つけられない。
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-home-'));
     const tool = writeFakeTool(path.join(home, '.opencode', 'bin'), 'opencode', { sh: '', cmd: '' });
     expect(findOpencode({ PATH: '', HOME: home, USERPROFILE: home })).toBe(tool);
     fs.rmSync(home, { recursive: true, force: true });
   });
-  // npm で入れた opencode は、PATH に opencode.cmd（npm の包み）が置かれる。.cmd は cmd.exe 越しにしか起こせないので、包みが指す .exe を返す。
+  // npm で入れた opencode は、PATH に opencode.cmd（npm の包み）が置かれる。.cmd は cmd.exe 越しにしか起動できないので、包みが指す .exe を返す。
   it.skipIf(!isWindows)('Windows で npm の .cmd を見つけたら、それが指す opencode.exe を返す', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-opencode-npm-'));
     const exe = path.join(dir, 'node_modules', '@opencode', 'cli', 'bin', 'opencode.exe');

@@ -127,7 +127,7 @@ describe('a wake binding lives only while its session stays Paused', () => {
       wait: () => new Promise(() => undefined),
     });
     await d.handle([event(b.id)]);
-    // 準備の途中で利用者が再開し、別の理由でまた Paused にした（起こす条件は無い）。
+    // 準備の途中で利用者が再開し、別の理由でまた Paused にした（再開する条件は無い）。
     setSessionState(db, 'dev', 's-1', { status: null, setBy: 'user', now: now + 1 });
     pause();
     release();

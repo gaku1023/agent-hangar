@@ -19,7 +19,7 @@ function normalizeSql(sql: string | null): string | null {
 }
 
 /**
- * スキーマと中身の写し。
+ * スキーマと中身のコピー。
  * sqlite_master の全行（表、索引、トリガー、ビュー、FTS の仮想表とその影の表）と、
  * 表ごとの列（順、型、not null、既定値、主キー、隠し列）、外部キー、索引の列を持つ。
  * rootpage は作る順で変わるので見ない。
@@ -43,7 +43,7 @@ function snapshot(db: Raw): { master: Row[]; tables: Record<string, Row>; data: 
   return { master, tables, data };
 }
 
-/** 畳む前のマイグレーションを、版 1 から順に全部当てた DB。 */
+/** まとめる前のマイグレーションを、版 1 から順に全部当てた DB。 */
 function legacyDb(): Raw {
   const db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
@@ -60,7 +60,7 @@ beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-baseline-
 afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('起点のマイグレーション', () => {
-  it('畳む前のマイグレーションは版 1 から起点の版まで抜けなく並んでいる', () => {
+  it('まとめる前のマイグレーションは版 1 から起点の版まで抜けなく並んでいる', () => {
     expect(LEGACY_MIGRATIONS.map((m) => m.version)).toEqual(Array.from({ length: BASELINE_VERSION }, (_, i) => i + 1));
     expect(BASELINE_DB_VERSION).toBe(BASELINE_VERSION);
   });
@@ -143,7 +143,7 @@ describe('起点より古い版の DB', () => {
       expect(e.message).toContain(`バージョン ${BASELINE_VERSION}`);
       expect(e.message).toContain(file);
       expect(e.message).toContain('再起動してください');
-      // 起動の札の手順（退避して索引を作り直す）と食い違わない。配布版では以前の版の Hangar は手に入らないので、それを勧めない。
+      // 起動のカードの手順（退避して索引を作り直す）と食い違わない。配布版では以前の版の Hangar は手に入らないので、それを勧めない。
       expect(e.message).toContain('別の名前に退避');
       expect(e.message).toContain('再構築します');
       expect(e.message).not.toContain('以前のバージョン');
@@ -166,8 +166,8 @@ describe('起点より古い版の DB', () => {
 
   // WAL の DB は、読み取り専用の接続でも SQLite が -shm（-wal の索引。中身は DB の内容ではなく、読む側が作り直す）を書く。
   // -wal が無ければ、空の -wal も作る。これは避けられなかった（排他のロックは I/O の失敗になり、この SQLite の組み方は immutable の URI を受けない）。
-  // なので見るのは、DB の中身を持つ本体と -wal の頁が 1 バイトも変わらないことである。
-  it('WAL の DB（きれいに閉じてあり、-wal も -shm も無い）を断っても、本体は変わらず、-wal に頁を書かない', () => {
+  // なので見るのは、DB の中身を持つ本体と -wal のページが 1 バイトも変わらないことである。
+  it('WAL の DB（きれいに閉じてあり、-wal も -shm も無い）を断っても、本体は変わらず、-wal にページを書かない', () => {
     const file = path.join(tmp, 'hangar.db');
     seedDbAt(file, BASELINE_VERSION - 1, (db) => { db.pragma('journal_mode = WAL'); });
     const before = filesOf(file);
@@ -175,12 +175,12 @@ describe('起点より古い版の DB', () => {
     refuse(file);
     const after = filesOf(file);
     expect(after.main).toBe(before.main);
-    // 空の -wal ができることはあるが、頁は 1 つも無い。
+    // 空の -wal ができることはあるが、ページは 1 つも無い。
     expect(after['-wal'] ?? '').toBe('');
     expect(fs.readdirSync(tmp).filter((n) => !/^hangar\.db(-wal|-shm)?$/.test(n))).toEqual([]);
   });
 
-  it('WAL の DB（-wal に本体へ書き戻していない頁が残っている）を断っても、本体と -wal は変わらず、書き戻しも起きない', () => {
+  it('WAL の DB（-wal に本体へ書き戻していないページが残っている）を断っても、本体と -wal は変わらず、書き戻しも起きない', () => {
     // 開いたままの DB の 3 つのファイルを写す。落ちたプロセスが残した形と同じで、版の行は -wal の中にしか無い。
     const src = path.join(tmp, 'src');
     fs.mkdirSync(src);

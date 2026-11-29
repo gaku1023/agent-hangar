@@ -5,7 +5,7 @@ import { upsertShared } from '../db/shared.ts';
 
 // Artifact ツールの呼び出しには元ファイルのパス、説明、アイコンが、結果には公開先の URL が残る。
 // 呼び出しと結果は別の記録なので、呼び出しを artifact_calls に控えておき、結果が来たときに突き合わせる。
-// アイコンは icon（chart、map などの英単語）。以前のツールは favicon に絵文字を渡していたので、icon が無ければそれを拾う。
+// アイコンは icon（chart、map などの英単語）。以前のツールは favicon に絵文字を渡していたので、icon が無ければそれを読み取る。
 // 表の列の名前は favicon のまま（同期の表の形を変えないため）で、中身は icon の語か昔の絵文字である。
 
 export type ArtifactCall = { filePath: string | null; description: string | null; icon: string | null };

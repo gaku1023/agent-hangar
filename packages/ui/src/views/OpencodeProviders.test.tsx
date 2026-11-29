@@ -103,7 +103,7 @@ describe('設定のプロバイダー', () => {
     expect(typesOf(on).filter((x) => x === 'opencode.providers.login.poll')).toHaveLength(2);
   });
 
-  it('モデルの小窓から来たときだけ「‹ 新しいセッションに戻る」を出す。失敗したら理由と再読み込み', () => {
+  it('モデルのポップオーバーから来たときだけ「‹ 新しいセッションに戻る」を出す。失敗したら理由と再読み込み', () => {
     const on = vi.fn();
     const { rerender } = render(ui(props({ back: true }), on));
     fireEvent.click(screen.getByText('‹ 新しいセッションに戻る'));

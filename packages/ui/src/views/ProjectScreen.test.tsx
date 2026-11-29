@@ -15,7 +15,7 @@ import { fakeMotionTokens } from '../test/motion.ts';
 const row = (id: string, over: Partial<SessionRowProps> = {}): SessionRowProps => ({ id, name: 'n' + id, oneLiner: 'one', projectName: 'alpha', live: null, aside: false, stateLabel: '', summaryState: null, model: 'opus', effort: '', when: '3 分前', whenAbs: '2026-10-01 10:00', filesChanged: 0, prUrl: null, hasTranscript: true, transcript: 'present', cost: '', runId: null, state: null, returnOn: null, returnTime: null, overdueDays: null, returnDue: false, returnPastMin: null, candidate: null, setBy: null, ...over });
 const TABS: StatusTabProps[] = ([['all', 'すべて', '2'], ['proposed', '確認待ち', '0'], ['active', 'Active', '2'], ['paused', 'Paused', '0'], ['done', 'Done', '0'], ['archived', 'Archived', '0']] as [StatusTab, string, string][]).map(([tab, label, count]) => ({ tab, label, count, hot: false }));
 const list = (over: Partial<SessionListProps> = {}): SessionListProps => ({ text: '', filter: {}, projects: [{ id: 'alpha', name: 'alpha' }], rows: [row('a'), row('b')], total: 2, loading: false, mode: 'all', conditions: [], tabs: TABS, tab: 'all', pager: null, statusColumn: true, tokens: [], hints: [], allCount: 2, ...over });
-const claudeRow: InstructionRowProps = { kind: 'project', name: 'CLAUDE.md', desc: 'プロジェクト指示・チームで共有', meta: '2.3 KB · 2 日前', off: false, markdown: '# 見本\n\n- 試験を先に書く', truncated: false };
+const claudeRow: InstructionRowProps = { kind: 'project', name: 'CLAUDE.md', desc: 'プロジェクト指示・チームで共有', meta: '2.3 KB · 2 日前', off: false, markdown: '# サンプル\n\n- 試験を先に書く', truncated: false };
 const agentsRow: InstructionRowProps = { kind: 'agents', name: 'AGENTS.md', desc: 'CLAUDE.md があるため読み込まれない', meta: '0.4 KB · 1 か月前', off: true, markdown: '# agents', truncated: false };
 const INSTRUCTIONS: InstructionsProps = { state: 'ready', rows: [claudeRow, agentsRow] };
 const props = (over: Partial<ProjectProps> = {}): ProjectProps => ({
@@ -28,9 +28,9 @@ const mount = (p: ProjectProps = props(), onAction = vi.fn()) => ({ ...render(<A
 const iconOf = (el: Element | null) => el?.querySelector('svg')?.getAttribute('data-icon') ?? null;
 const openInfo = () => { fireEvent.click(screen.getByRole('button', { name: '詳細' })); return screen.getByRole('dialog', { name: '詳細' }); };
 
-describe('一覧の末尾に畳んだ非対話の会話', () => {
+describe('一覧の末尾に折りたたんだ非対話の会話', () => {
   const hl = (over: Partial<NonNullable<ProjectProps['headless']>> = {}) => ({ total: 3214, rows: [row('h1', { name: 'claude -p "list todo"' })], remaining: 3213, ...over });
-  it('開くまで行を描かず、開くとき（まだ読んでいなければ）先頭の頁を読む。件数は画面を開いたときに読む', () => {
+  it('開くまで行を描かず、開くとき（まだ読んでいなければ）先頭のページを読む。件数は画面を開いたときに読む', () => {
     const onAction = vi.fn();
     const background = vi.fn();
     const { container } = render(<ActionRoot onAction={onAction} background={background}><ProjectScreen {...props({ headless: hl({ rows: [], remaining: 3214 }) })} /></ActionRoot>);
@@ -42,7 +42,7 @@ describe('一覧の末尾に畳んだ非対話の会話', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'project.headless.load', projectId: 'alpha', offset: 0 });
     expect(fold).toHaveAttribute('aria-expanded', 'true');
   });
-  it('開くと低い行が並び、押すと会話を開き、末尾の 1 行で続きを読む。畳むと行は外れる', async () => {
+  it('開くと低い行が並び、押すと会話を開き、末尾の 1 行で続きを読む。折りたたむと行は外れる', async () => {
     const onAction = vi.fn();
     const { container } = mount(props({ headless: hl() }), onAction);
     fireEvent.click(screen.getByRole('button', { name: '非対話の会話 3,214 件' }));
@@ -145,7 +145,7 @@ describe('ProjectScreen の見出し', () => {
     expect(within(rail).getByText('この PC にパスがないため、git の情報を取得しません')).toBeInTheDocument();
     expect(within(rail).queryByText('取得中…')).toBeNull();
   });
-  it('パスがあれば、プロジェクトの git を読む。持ち主の違いで git が断ったら、訳と許すコマンドを出す', () => {
+  it('パスがあれば、プロジェクトの git を読む。所有者の違いで git が断ったら、訳と許すコマンドを出す', () => {
     const background = vi.fn();
     render(<ActionRoot onAction={vi.fn()} background={background}><ProjectScreen {...props({ git: { state: 'unsafe', root: null, rows: [], fix: 'git config --global --add safe.directory /w/alpha' } })} /></ActionRoot>);
     expect(background).toHaveBeenCalledWith({ type: 'project.git.load', projectId: 'alpha' });
@@ -163,19 +163,19 @@ describe('ProjectScreen の見出し', () => {
     expect(screen.getByRole('button', { name: 'VS Code で開く' })).not.toHaveAttribute('aria-disabled');
     expect(screen.getByRole('button', { name: 'ターミナルで開く' })).not.toHaveAttribute('aria-disabled');
   });
-  it('パスがこの PC で見つからないときは押せる札を出し、場所の再指定へ進む', () => {
+  it('パスがこの PC で見つからないときは押せるラベルを出し、場所の再指定へ進む', () => {
     const onAction = vi.fn();
     mount(props({ resolved: false }), onAction);
     fireEvent.click(screen.getByRole('button', { name: '見つかりません。パスを再指定' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'project.resolve.open', id: 'alpha' });
   });
-  it('同じフォルダを場所にしている別のプロジェクトがあれば押せる札を出し、同じパスで再指定を送る（まとめる確認へ進む）', () => {
+  it('同じフォルダを場所にしている別のプロジェクトがあれば押せるラベルを出し、同じパスで再指定を送る（まとめる確認へ進む）', () => {
     const onAction = vi.fn();
     mount(props({ path: '/w/alpha', sameFolder: { name: 'alpha' } }), onAction);
     fireEvent.click(screen.getByRole('button', { name: 'alpha と同じディレクトリです。統合' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'project.resolve', id: 'alpha', action: { kind: 'repoint', path: '/w/alpha' } });
   });
-  it('クイックセッションの置き場は、状態と外で開く操作を出さず、始める操作を出す', () => {
+  it('クイックセッションの保存先は、状態と外で開く操作を出さず、始める操作を出す', () => {
     const onAction = vi.fn();
     mount(props({ isScratch: true }), onAction);
     expect(screen.queryByLabelText('プロジェクトのステータス')).toBeNull();
@@ -244,7 +244,7 @@ describe('ProjectScreen の (i) の詳細', () => {
     expect(onAction).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: '詳細' })).toBeNull();
   });
-  it('クイックセッションの置き場は、場所と名前を直す操作も削除も出さず、パスのコピーだけを出す', () => {
+  it('クイックセッションの保存先は、場所と名前を直す操作も削除も出さず、パスのコピーだけを出す', () => {
     mount(props({ isScratch: true }));
     const pop = openInfo();
     expect(within(pop).getByRole('button', { name: 'パスをコピー' })).toBeInTheDocument();
@@ -293,7 +293,7 @@ describe('ProjectScreen の右パネル', () => {
     const panels = [...container.querySelectorAll('.rail > .rail-panel')];
     expect(panels.map((p) => p.querySelector('h2 .rail-title')?.textContent)).toEqual(['TODO', '指示とメモリ', 'アーティファクト']);
   });
-  it('TODO の見出しに、確認待ちの数の札を出す。無ければ出さない', () => {
+  it('TODO の見出しに、確認待ちの数のバッジを出す。無ければ出さない', () => {
     const { unmount } = mount(props({ pendingTodos: 2 }));
     const head = screen.getByRole('heading', { name: /TODO/ });
     expect(within(head).getByText('確認待ち 2')).toHaveAttribute('data-hot', 'true');
@@ -301,7 +301,7 @@ describe('ProjectScreen の右パネル', () => {
     mount(props({ pendingTodos: 0 }));
     expect(screen.queryByText(/確認待ち \d/)).toBeNull();
   });
-  it('言語を English にすると、見出しと操作が英語になる。札の語（Active など）は変わらない', () => {
+  it('言語を English にすると、見出しと操作が英語になる。ステータスの語（Active など）は変わらない', () => {
     render(<LanguageRoot language="en"><ActionRoot onAction={vi.fn()}><ProjectScreen {...props({ pendingTodos: 1 })} /></ActionRoot></LanguageRoot>);
     expect(screen.getByRole('heading', { name: /Pending review 1/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Instructions & memory' })).toBeInTheDocument();
@@ -341,7 +341,7 @@ describe('ProjectScreen の指示とメモリ', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'CLAUDE.md を表示' }));
     const dialog = screen.getByRole('dialog', { name: 'CLAUDE.md' });
-    expect(within(dialog).getByRole('heading', { name: '見本' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'サンプル' })).toBeInTheDocument();
     expect(within(dialog).getByText('試験を先に書く')).toBeInTheDocument();
     expect(dialog).toHaveTextContent('プロジェクト指示・チームで共有');
     expect(onAction).toHaveBeenCalledWith({ type: 'instructions.load', projectId: 'alpha' });
@@ -383,7 +383,7 @@ describe('ProjectScreen の指示とメモリ', () => {
 
 });
 
-// 窓に収めた右パネル（A1 + B + C3 + D1）。節の見出しの左のシェブロンで折りたたみ、アーティファクトは新しい方から 3 件だけ出す。
+// ウィンドウに収めた右パネル（A1 + B + C3 + D1）。節の見出しの左のシェブロンで折りたたみ、アーティファクトは新しい方から 3 件だけ出す。
 const artN = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 'a' + (i + 1), title: '題名 a' + (i + 1), description: null, icon: 'chart' as const, url: 'https://claude.ai/code/artifact/a' + (i + 1), lastPublished: '1 分前', versionCount: 1, canOpenEditor: false }));
 const headOf = (name: RegExp) => screen.getByRole('heading', { name });
 // 見出しには ⓘ（説明）のボタンも並ぶので、折りたたみのボタンを名指しで取る。
@@ -402,7 +402,7 @@ describe('ProjectScreen の右パネルの節の折りたたみ', () => {
       expect(onAction).toHaveBeenLastCalledWith({ type: 'project.railFold', id: 'alpha', section, open: false });
     }
   });
-  it('折りたたんだ節は見出しだけになり、件数と確認待ちの札は残る。押すと開く意図を出す', () => {
+  it('折りたたんだ節は見出しだけになり、件数と確認待ちのバッジは残る。押すと開く意図を出す', () => {
     const { onAction } = mount(props({ pendingTodos: 2, railFolded: ['todo', 'artifacts'] }));
     expect(toggleOf(/^TODO/)).toHaveAttribute('aria-expanded', 'false');
     expect(bodyOf(/^TODO/)).toHaveAttribute('hidden');
@@ -548,7 +548,7 @@ describe('ProjectScreen の右パネルの動き', () => {
     expect(container.querySelector('.rail')).not.toBeNull();
     expect(animations).toHaveLength(0);
   });
-  it('折りたたむと、中身は collapseOut で薄れながら畳み、終わってから隠す。開くと growIn で 0 から伸びる', async () => {
+  it('折りたたむと、中身は collapseOut で薄れながら折りたたみ、終わってから隠す。開くと growIn で 0 から伸びる', async () => {
     const { rerender } = mount();
     const body = bodyOf(/^アーティファクト/);
     rerender(ui({ railFolded: ['artifacts'] }));
@@ -569,7 +569,7 @@ describe('ProjectScreen の右パネルの動き', () => {
     expect(bodyOf(/^TODO/)).toHaveAttribute('hidden');
     expect(animations.filter((a) => (a.el as HTMLElement).classList.contains('rail-body'))).toHaveLength(0);
   });
-  it('「すべて表示」は、増えた分の箱を growIn で伸ばし、「少なく表示」で collapseOut で畳んでから外す', async () => {
+  it('「すべて表示」は、増えた分の箱を growIn で伸ばし、「少なく表示」で collapseOut で折りたたんでから外す', async () => {
     const { container } = mount(props({ artifacts: artN(5) }));
     fireEvent.click(screen.getByRole('button', { name: 'すべて表示（5 件）' }));
     const more = container.querySelector('.artifacts-more')!;

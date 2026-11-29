@@ -17,7 +17,7 @@ const isCssAnimation = (a: Animation) =>
 export function usePresence<E extends HTMLElement>(open: boolean, exit: (el: E) => Promise<unknown> | null): { mounted: boolean; leaving: boolean; ref: RefObject<E | null> } {
   const ref = useRef<E | null>(null);
   const [shown, setShown] = useState(open);
-  // 出る動きの最中かどうか。開き直したときに取り消す相手がいるかを、これで決める。
+  // 出る動きの最中かどうか。開き直したときに取り消す対象があるかを、これで決める。
   const exiting = useRef(false);
   useLayoutEffect(() => {
     if (open) {

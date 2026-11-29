@@ -12,11 +12,11 @@ describe('Segmented', () => {
     expect(radios.map((r) => r.textContent)).toEqual(['全期間', '今日', '7 日']);
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
   });
-  it('選んだ項目だけが Tab で届く', () => {
+  it('選んだ項目だけが Tab で到達する', () => {
     render(<Segmented label="期間" value="7" options={periods} onChange={() => {}} />);
     expect(screen.getAllByRole('radio').map((r) => r.tabIndex)).toEqual([-1, -1, 0]);
   });
-  it('どれも選ばれていなければ、先頭が Tab で届く', () => {
+  it('どれも選ばれていなければ、先頭が Tab で到達する', () => {
     render(<Segmented label="期間" value="3" options={periods} onChange={() => {}} />);
     expect(screen.getAllByRole('radio').map((r) => r.tabIndex)).toEqual([0, -1, -1]);
     expect(screen.getAllByRole('radio').every((r) => r.getAttribute('aria-checked') === 'false')).toBe(true);

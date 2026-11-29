@@ -9,7 +9,7 @@ export type CloudDevicesDeps = {
   client: Pick<CloudClient, 'listDevices' | 'lastWorkerCompat'> | null;
   /**
    * 封じた名簿。名前と OS はここにしか無い。null なら名前なしで出す。
-   * 一覧を読むたびに invalidate してから読む。一時停止の間は印の行を受けないので、写しが古いままになりうるからである。
+   * 一覧を読むたびに invalidate してから読む。一時停止の間は印の行を受けないので、コピーが古いままになりうるからである。
    */
   roster: (Pick<RosterStore, 'read'> & Partial<Pick<RosterStore, 'invalidate'>>) | null;
   deviceId: string;
@@ -128,7 +128,7 @@ export function leftPhoneSweeper(revoke: (id: string) => Promise<unknown>): (ids
  * 解除した PC の、共有の devices の行に消した印（deleted_at）を付ける口。
  * 解除は Worker の端末トークンと鍵の世代だけを変え、devices の行は残していた。そのため解除した PC が、
  * 新しい会話の起動先や端末の一覧（queries.ts の listDevices、mcp の list_devices）に出続けていた。
- * 印は同期でほかの PC にも届く。解除した PC はもう書けないので、行が生き返ることはない（参加し直せば touchDevice が印を外す）。
+ * 印は同期でほかの PC にも到着する。解除した PC はもう書けないので、行が生き返ることはない（参加し直せば touchDevice が印を外す）。
  * 名前の控え（sharedDeviceOf）は消した行も読むので、設定の「解除した PC」の名前はそのまま出る。
  * 行が無い、もう印がある、この PC 自身のときは書かない。一覧を読むたびに changes を増やさないためである。
  */

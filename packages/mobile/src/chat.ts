@@ -8,7 +8,7 @@ import type { Pairing, PhoneKey } from './store.ts';
 
 /**
  * 会話の問い合わせ（POST /m/chat）が答えを返さなかった理由。
- * - pc-offline：宛先の PC が呼び鈴につないでいない（409、503）。
+ * - pc-offline：宛先の PC が常時接続につないでいない（409、503）。
  * - pc-timeout：PC が待ちの間に答えなかった（504）。
  * - unsupported：口の無い古い Worker（応答の版の見出しが PHONE_CHAT_MIN_WORKER_COMPAT 未満）。
  * - not-found：宛先の PC が無いか、解除された（404）。
@@ -36,7 +36,7 @@ export { PEER_CHAT_WAIT_MAX_MS as CHAT_TAIL_WAIT_MS } from '@agent-hangar/shared
 type CallOptions = {
   /** 宛先の PC の中の会話の ID。 */
   sessionId: string;
-  /** Worker の時刻からスマホの時刻を引いた差（ms）。頼みの期限は Worker の時刻に寄せて決める。 */
+  /** Worker の時刻からスマホの時刻を引いた差（ms）。頼みの期限は Worker の時刻に揃えて決める。 */
   skewMs?: number;
   now?: () => number;
   signal?: AbortSignal;
@@ -104,7 +104,7 @@ export async function chatCall(p: Pairing, key: PhoneKey, to: string, op: PeerCh
   }
 }
 
-/** 会話の頁の手元の写し。 */
+/** 会話のページのローカルのコピー。 */
 export type ChatState = {
   items: PeerChatItem[];
   queued: PeerChatQueued[];
@@ -114,7 +114,7 @@ export type ChatState = {
 
 export const emptyChat = (): ChatState => ({ items: [], queued: [], status: null, cursor: null });
 
-/** 項目を uuid で重ね書きする。札は askId が同じものも置き換え、初めて見る札は札が呼んだ位置に入れる。 */
+/** 項目を uuid で重ね書きする。確認は askId が同じものも置き換え、初めて見る確認は確認が呼んだ位置に入れる。 */
 function upsert(items: PeerChatItem[], incoming: PeerChatItem[]): PeerChatItem[] {
   const out = [...items];
   for (const it of incoming) {
@@ -127,7 +127,7 @@ function upsert(items: PeerChatItem[], incoming: PeerChatItem[]): PeerChatItem[]
   return out;
 }
 
-/** tail の答えを手元の写しに重ねる。truncated なら手元を捨てて差し替える。 */
+/** tail の答えをローカルのコピーに重ねる。truncated ならローカルを捨てて差し替える。 */
 export function applyChatState(s: ChatState, st: PeerChatState): ChatState {
   return {
     items: st.truncated ? upsert([], st.items) : upsert(s.items, st.items),

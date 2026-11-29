@@ -9,7 +9,7 @@ function Button({ action, label }: { action: UiAction; label: string }) {
 }
 
 describe('UiAction chain', () => {
-  it('View の UiAction は Root に届く', () => {
+  it('View の UiAction は Root に到達する', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><Button action={{ type: 'palette.open' }} label="open" /></ActionRoot>);
     fireEvent.click(screen.getByText('open'));

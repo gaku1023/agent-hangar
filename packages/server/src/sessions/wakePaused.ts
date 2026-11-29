@@ -8,14 +8,14 @@ export type WakeDeps = {
   /**
    * 会話へ文を渡す。
    * 動いていて渡せなければ 'busy'。
-   * 止まっている会話は、渡す前に起こし直す。
+   * 止まっている会話は、渡す前に再起動する。
    */
   deliver(sessionId: string, text: string): Promise<{ sessionId: string } | 'busy'>;
 };
 
 /**
- * Paused の会話を起こす。
- * 「今すぐ試す」（/sessions/:id/try-now）と、できごとで起こす結び付け（event/dispatcher.ts）が使う。
+ * Paused の会話を生成する。
+ * 「今すぐ試す」（/sessions/:id/try-now）と、できごとで起動する結び付け（event/dispatcher.ts）が使う。
  * 渡せてから Active にする。
  * 渡せなければ Paused のまま残す。
  * Paused でなければ何も渡さず 'not_paused'、動いていて渡せなければ 'busy'。

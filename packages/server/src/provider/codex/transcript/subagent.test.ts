@@ -39,7 +39,7 @@ describe('子の rollout を親の会話のサブエージェントとして発�
     expect(listRolloutFiles(home).drop).toEqual([]);
   });
 
-  it('見張りの通知も、子の rollout を親の会話のサブエージェントに振り分ける。先頭がまだ書かれていない rollout は無視する', () => {
+  it('監視の通知も、子の rollout を親の会話のサブエージェントに振り分ける。先頭がまだ書かれていない rollout は無視する', () => {
     putAll();
     const root = path.join(home, 'sessions');
     const childRel = path.relative(root, path.join(home, rolloutName(CODEX_SUBAGENT_A.id, '2026-11-25T20-14-35').rel));

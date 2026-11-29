@@ -175,7 +175,7 @@ keysApp.put('/keyboxes', async (c) => {
   const ids = [...new Set(list.map((b) => b.recipient).filter((r) => r !== RECOVERY_RECIPIENT))];
   if (ids.length > 0) {
     const marks = ids.map(() => '?').join(', ');
-    // union で重なりを畳み、受け手ごとに 1 つと数える。参加コードは索引 join_codes_by（created_by）で引く。
+    // union で重なりを折りたたみ、受け手ごとに 1 つと数える。参加コードは索引 join_codes_by（created_by）で引く。
     const found = await db
       .prepare(
         `select count(*) n from (select id from devices where id in (${marks}) and kind = 'pc' and revoked_at is null union select device_id from join_codes where created_by = ? and device_id in (${marks}) and ((status = 'requested' and expires_at > ?) or (status = 'approved' and used_at is null and expires_at > ?)))`,

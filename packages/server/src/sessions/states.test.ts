@@ -59,20 +59,20 @@ describe('無人で起動した run の提案', () => {
     upsertShared(db, 'runs', { id, session_id: 's1', device_id: 'd', kind: 'start', tmux_name: `hangar-${id}`, pid: null, launch_params: JSON.stringify(params), started_at: startedAt, ended_at: null, end_reason: null, heartbeat_at: startedAt }, 'd');
   const done = { status: 'done' as const, note: '前夜の準備が済んだ', returnOn: null, source: 'in_session' as const };
 
-  it('予定から起こした run の中で出した提案は、あとの人の発言では消さない', () => {
+  it('予定から起動した run の中で出した提案は、あとの人の発言では消さない', () => {
     const db = seed();
     runAt(db, 'r1', 50, { projectId: 'p', launchedBy: 'schedule' });
     proposeSessionState(db, 'd', 's1', { ...done, now: 100 });
     expect(clearOnNewPrompt(db, 'd', 's1', 200, () => null)).toBe(false);
     expect(getSessionState(db, 's1')?.candidate).toMatchObject({ status: 'done', at: 100 });
   });
-  it('別の会話から起こした run の提案も同じく残す', () => {
+  it('別の会話から起動した run の提案も同じく残す', () => {
     const db = seed();
     runAt(db, 'r1', 50, { projectId: 'p', launchedBy: 'session' });
     proposeSessionState(db, 'd', 's1', { ...done, now: 100 });
     expect(clearOnNewPrompt(db, 'd', 's1', 200, () => null)).toBe(false);
   });
-  it('人が起こした run の提案は、今までどおり人の発言で消す', () => {
+  it('人が起動した run の提案は、今までどおり人の発言で消す', () => {
     const db = seed();
     runAt(db, 'r1', 50, { projectId: 'p' });
     proposeSessionState(db, 'd', 's1', { ...done, now: 100 });
@@ -122,7 +122,7 @@ describe('会話で選ぶ・手で選ぶ', () => {
 });
 
 describe('確定と却下', () => {
-  it('確定：提案の中身を写し、日を変えればその日にする', () => {
+  it('確定：提案の中身をコピー、日を変えればその日にする', () => {
     const db = seed();
     proposeSessionState(db, 'd', 's1', { ...paused, now: 100 });
     const r = confirmSessionState(db, 'd', 's1', { returnOn: '2026-10-05', now: 200 });
@@ -374,10 +374,10 @@ describe('放っておかれた提案', () => {
   });
 });
 
-// 削除の印と復元（sessions/trash.ts）。クラウドは行ごとの後勝ち（packages/cloud/src/changes.ts）なので、手元の行より必ず新しい時刻で書く。
+// 削除の印と復元（sessions/trash.ts）。クラウドは行ごとの後勝ち（packages/cloud/src/changes.ts）なので、ローカルの行より必ず新しい時刻で書く。
 describe('削除の印と復元の時刻', () => {
   const stateRow = (db: Db) => db.prepare("select trashed_at, restored_at, updated_at from session_states where session_id = 's1'").get() as { trashed_at: number | null; restored_at: number | null; updated_at: number };
-  it('印を書いた PC の時計が進んでいても、復元の行は手元の行より新しい updated_at で書く', () => {
+  it('印を書いた PC の時計が進んでいても、復元の行はローカルの行より新しい updated_at で書く', () => {
     const db = seed();
     const future = Date.now() + 3_600_000;
     upsertShared(db, 'session_states', { session_id: 's1', trashed_at: future }, 'other', 'session_id', future);
@@ -387,7 +387,7 @@ describe('削除の印と復元の時刻', () => {
     expect(r.restored_at).toBeGreaterThan(future);
     expect(r.updated_at).toBeGreaterThan(future);
   });
-  it('印の行も、手元の行より新しい updated_at で書き、印は前の復元より後にする', () => {
+  it('印の行も、ローカルの行より新しい updated_at で書き、印は前の復元より後にする', () => {
     const db = seed();
     const future = Date.now() + 3_600_000;
     upsertShared(db, 'session_states', { session_id: 's1', trashed_at: null, restored_at: future }, 'other', 'session_id', future);

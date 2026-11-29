@@ -19,7 +19,7 @@ export const FEED_REFRESH_MS = 24 * 60 * 60_000;
 
 /** 未読の知らせ（notify_user）を、同じ会話ごとに 1 通へまとめる待ち。 */
 export const UNREAD_COALESCE_MS = 3_000;
-/** 1 回のまとめで送る未読の通知の数の上限。Worker は 1 台の PC から 1 分に 10 回までなので、入力待ちの分を残す。超えた分は捨てる（未読の数は手元に残る）。 */
+/** 1 回のまとめで送る未読の通知の数の上限。Worker は 1 台の PC から 1 分に 10 回までなので、入力待ちの分を残す。超えた分は捨てる（未読の数はこの PC に残る）。 */
 export const UNREAD_MAX_PER_BATCH = 5;
 
 export type FeedWriteResult = 'written' | 'unchanged' | 'skipped';
@@ -40,9 +40,9 @@ export type MobileFeedPublisherDeps = {
    */
   hasPhones: () => boolean;
   /**
-   * その会話の許可待ちの通知を、統括が預かっているか（orchestrator/feed.ts の held、15 秒の猶予）。
+   * その会話の許可待ちの通知を、統括が保留しているか（orchestrator/feed.ts の held、15 秒の猶予）。
    * 真の間は、要対応に入った会話として数えず、通知を送らない。明けたあとに書いた素（中身が同じでも）で、まだ待っていれば送る。
-   * 省けば預からない。
+   * 省けば保留しない。
    */
   held?: (sessionId: string) => boolean;
   /** 今の時刻。既定は Date.now。 */
@@ -58,7 +58,7 @@ const defaultOnError = (e: unknown): void => {
 };
 
 /**
- * スマホへの通知の失敗を記録する。送り直さない（受信箱の素は別に届く）。
+ * スマホへの通知の失敗を記録する。送り直さない（受信箱の素は別に到着する）。
  * 口を知らない古い Worker の 404 と、上限の 429 は、起きて当然のものなので記録しない。
  * ほかの失敗も種類と状態の番号だけを出し、題や PC の名前を含みうる文は出さない。
  */
@@ -86,7 +86,7 @@ const waitingOf = (feed: MobileFeed) => feed.live.filter((l) => l.status === 'wa
  *
  * 素を書けたら、前に書けた素の要対応の会話と比べ、新しく入った会話があればスマホへ通知を 1 回送る（POST /notices）。
  * 複数なら 1 回にまとめて件数を入れ、題と会話の ID は先に待ち始めた会話のものにする。
- * 通知の中身はスマホ用の鍵 M の今の世代で封じる（shared の sealPhoneNotice）。PC の名前は素の deviceName で、PC の ID（deviceId）も添える（スマホが通知から会話の頁を開く宛先）。
+ * 通知の中身はスマホ用の鍵 M の今の世代で封じる（shared の sealPhoneNotice）。PC の名前は素の deviceName で、PC の ID（deviceId）も添える（スマホが通知から会話のページを開く宛先）。
  * 起動の後で最初に書けた素では送らない（前から要対応だった会話を鳴らさない）。前の集合はメモリにだけ持つ。
  * 同じ会話が要対応を出て、また入れば、もう 1 回送る。スマホが無い（hasPhones が偽）あいだは送らないが、集合は覚え直す。
  * 素の書き込みに失敗したら集合を覚えないので、その回の会話は次に書けたときに知らせる。
@@ -107,7 +107,7 @@ export class MobileFeedPublisher {
   private deleted = false;
   /** 前に書けた素で要対応だった会話の ID。起動の後でまだ 1 回も書けていなければ null。 */
   private lastWaiting: Set<string> | null = null;
-  /** 統括が預かっていて、まだ知らせていない要対応の会話。素が変わらなくても、明けたら確かめる。 */
+  /** 統括が保留していて、まだ知らせていない要対応の会話。素が変わらなくても、明けたら確かめる。 */
   private heldBack = new Set<string>();
   private chain: Promise<unknown> = Promise.resolve();
   /** まとめを待っている未読の知らせ。会話の ID ごとに、題、最後の文、回数。 */
@@ -131,7 +131,7 @@ export class MobileFeedPublisher {
   }
 
   /**
-   * notify_user の知らせ（出し先に phone を含むもの）を 1 つ預かる。
+   * notify_user の知らせ（出し先に phone を含むもの）を 1 つ保留する。
    * 受信箱の素の書き込み（2 秒のデバウンスと 15 秒の間）とは別に、UNREAD_COALESCE_MS 待って、同じ会話の分を 1 通（kind unread、count は回数、本文は最後の文）にして送る。
    * 入力待ちの比較（lastWaiting）には混ぜない。スマホが無いか、止めた後なら何もしない。投げない。
    */
@@ -259,7 +259,7 @@ export class MobileFeedPublisher {
     const hash = createHash('sha256').update(JSON.stringify([key.epoch, feed])).digest('hex');
     const now = (this.deps.now ?? Date.now)();
     if (hash === this.lastHash && now - this.lastWrittenAt < FEED_REFRESH_MS) {
-      // 預かっていた会話の猶予が明けたかもしれない。素は同じでも、要対応の比べだけはやり直す。
+      // 保留していた会話の猶予が明けたかもしれない。素は同じでも、要対応の比べだけはやり直す。
       if (this.heldBack.size > 0) await this.noticeNew(feed, key);
       return 'unchanged';
     }
@@ -278,7 +278,7 @@ export class MobileFeedPublisher {
   private async noticeNew(feed: MobileFeed, key: PhoneKey): Promise<void> {
     const all = waitingOf(feed);
     const prev = this.lastWaiting;
-    // 統括が預かっている会話は、まだ要対応に入っていないものとして扱う（覚えないので、明けたあとの比べで新しく入ったと数える）。
+    // 統括が保留している会話は、まだ要対応に入っていないものとして扱う（覚えないので、明けたあとの比べで新しく入ったと数える）。
     const heldNow = (id: string): boolean => { try { return this.deps.held?.(id) === true; } catch { return false; } };
     const waiting = prev === null ? all : all.filter((l) => !heldNow(l.sessionId));
     this.heldBack = new Set(all.filter((l) => !waiting.includes(l)).map((l) => l.sessionId));

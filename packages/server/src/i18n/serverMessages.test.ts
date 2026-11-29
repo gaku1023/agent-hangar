@@ -16,7 +16,7 @@ import { SUMMARY_SYSTEM_PROMPT, summarySystemPrompt, SummarizerError, type Summa
 import { errorText, msg, render } from './message.ts';
 
 /**
- * 経路や道具より下の層の文が、日本語でも英語でも出ることを、領域ごとに代表で見る。
+ * 経路やツールより下の層の文が、日本語でも英語でも出ることを、領域ごとに代表で見る。
  * 日本語の文そのものは、各領域の既存の試験が見ている。ここは、同じ失敗や結果を英語で出せることを見る。
  */
 
@@ -66,7 +66,7 @@ describe('プロジェクト', () => {
   });
 });
 
-describe('設定のファイルと外部の道具', () => {
+describe('設定のファイルと外部のツール', () => {
   it('保持期間を書けない理由', () => {
     const o = { claudeDir: path.join(dir, 'nowhere'), managedDir: null };
     expect(readRetention(o).unwritableReason).toBe('設定の保存先のディレクトリが見つからないため、変更できません');

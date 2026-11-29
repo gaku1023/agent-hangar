@@ -25,9 +25,9 @@ export type RuntimeEvent =
   | { type: 'launch.done'; sessionId: string; runId: string } | { type: 'launch.failed'; message: string; /** 起動が、リンクの場所のファイルの衝突だけで断られた（修復のダイアログを開ける）。 */ linkConflict?: LinkConflictRef }
   // 準備が問い（ask）で止まった、または利用者がやめた（cancel）。どちらも失敗ではない。message はサーバの文で、閉じた後に問いで止まったときだけ知らせる。
   | { type: 'launch.halted'; why: 'ask' | 'cancel'; message: string }
-  // 選んだ PC への起動の頼みが置けた（起きたかどうかは、後からサーバが札で知らせる）。device は頼んだ PC の名前。
+  // 選んだ PC への起動の頼みが置けた（起きたかどうかは、後からサーバが通知カードで知らせる）。device は頼んだ PC の名前。
   | { type: 'peerLaunch.sent'; device: string }
-  // 起動した後にコンテキストが足りなかった札の「再ロードして再開」の結果。
+  // 起動した後にコンテキストが足りなかった通知カードの「再ロードして再開」の結果。
   | { type: 'contextShort.done'; sessionId: string } | { type: 'contextShort.failed'; sessionId: string; message: string }
   | { type: 'promote.done'; projectId: string; moved: boolean; reason: string | null }
   | { type: 'promote.failed'; message: string }
@@ -44,15 +44,15 @@ export type RuntimeEvent =
   | { type: 'project.candidates.done'; registered: number; linked: number; failed: string[] } | { type: 'project.candidates.failed'; message: string }
   // 時刻つきの Paused のうち、今日その時刻を過ぎたものの鍵（mediator/returnDue.ts の dueReturnKeys）。
   | { type: 'return.due'; keys: string[] }
-  // 同期で、この PC に場所を持ったことが無いプロジェクトが降りてきた（Runtime が project.upsert から見分ける）。ids は降りたプロジェクト。起動の読み込みで入るものは届けない。
+  // 同期で、この PC に場所を持ったことが無いプロジェクトが降りてきた（Runtime が project.upsert から見分ける）。ids は降りたプロジェクト。起動の読み込みで入るものは送信しない。
   | { type: 'projects.arrived'; ids: string[] }
-  // 窓が前面に戻ったら、寝ていた間の変更をすぐ取りに行く。
+  // ウィンドウが前面に戻ったら、寝ていた間の変更をすぐ取りに行く。
   | { type: 'window.focus' }
   // 目次から左のターミナルを跳ばした結果。
   | { type: 'turnJump.done'; sessionId: string; seq: number; status: TurnJumpStatus }
   // サーバが 409 で断ったときに、ランタイムがこの形に直して返す。
   | { type: 'api.conflict'; kind: 'resumeHere'; sessionId: string; localSize: number; remoteSize: number }
-  // 「この PC で再開」の確認に出すもの（GET /api/sessions/:id/resume-here）が届いた。
+  // 「この PC で再開」の確認に出すもの（GET /api/sessions/:id/resume-here）が到着した。
   | { type: 'resumeHere.plan'; plan: ResumeHerePlanDto }
   // 「場所を再指定」で選んだフォルダが、この PC で別のプロジェクトの場所だった。まとめる確認を出す。
   | { type: 'api.conflict'; kind: 'sameFolder'; conflict: ProjectSameFolderDto }
@@ -65,13 +65,13 @@ export type RuntimeEvent =
   | { type: 'retention.previewFailed'; days: number; message: string }
   // 欄ごとの保存の結果。失敗はトーストにせず、その欄の下に理由を出す。
   | { type: 'settings.saved'; field: string } | { type: 'settings.failed'; field: string; message: string }
-  // クリップボードに写せた。写せなかったときはランタイムがトーストで知らせ、これは届かない。
+  // クリップボードに写せた。写せなかったときはランタイムがトーストで知らせ、これは到着しない。
   | { type: 'clipboard.copied'; text: string }
-  // 設定の同期の適用（指示書を書き、殻のネイティブの確認を待った）の結果。close が真ならダイアログを閉じる。
+  // 設定の同期の適用（指示書を書き、Rust 側のネイティブの確認を待った）の結果。close が真ならダイアログを閉じる。
   | { type: 'configSync.done'; close: boolean }
   // psmux（tmux）の再確認の答え。found は、答えの準備の確かめで tmux の行が動かせるか。答えは Runtime が先に Store へ入れてある。
   | { type: 'mux.checked'; found: boolean }
-  // 連携の書き込みを殻に頼んだ返事が来た（書いた、取り消した、失敗した、のどれでも）。
+  // 連携の書き込みを Rust 側に頼んだ返事が来た（書いた、取り消した、失敗した、のどれでも）。
   | { type: 'setup.done'; target: SetupTarget }
   // まとめて再開（中断の群）の 1 本が起きた、または断られた。
   | { type: 'resumeQueue.done'; sessionId: string } | { type: 'resumeQueue.failed'; sessionId: string; message: string };
@@ -100,7 +100,7 @@ export type Effect =
   // fromSeq の 0 は「開いた（最新側）」、-1 は「過去へ遡る」、-2 は「追記の取り込み（後ろを読み足す）」。
   // aroundSeq は検索の結果から開いたときの跳び先で、開いたときに最新の側ではなくその周りを読む。
   | { kind: 'api.loadEvents'; sessionId: string; fromSeq: number; aroundSeq?: number }
-  // append が真なら、届いた行を持っている結果の後ろに足す（「さらに読み込む」）。偽か無ければ置き換える。
+  // append が真なら、到着した行を持っている結果の後ろに足す（「さらに読み込む」）。偽か無ければ置き換える。
   | { kind: 'api.search'; params: SearchQuery; append?: boolean }
   | { kind: 'api.resolveProject'; projectId: string; action: ResolveAction }
   | { kind: 'api.updateSettings'; patch: Partial<SettingsDto>; field?: string }
@@ -117,7 +117,7 @@ export type Effect =
   | { kind: 'api.resumeQueued'; sessionId: string; stray?: ResumeStray }
   // 中断の群の「再開しない」と、その取り消し。返った群を Store に入れる。
   | { kind: 'api.dismissInterrupted'; runIds: string[]; dismissed: boolean }
-  // セッションの未読を既読にする（POST /api/sessions/:id/seen）。ifFront は、開いて見ている間に増えた分のためで、窓が前にあるときだけ送る（裏にある間は、前に出たときに送り直す）。
+  // セッションの未読を既読にする（POST /api/sessions/:id/seen）。ifFront は、開いて見ている間に増えた分のためで、ウィンドウが前にあるときだけ送る（裏にある間は、前に出たときに送り直す）。
   | { kind: 'api.markSeen'; sessionId: string; ifFront?: boolean }
   | { kind: 'api.killRun'; runId: string } | { kind: 'api.openTab'; sessionId: string } | { kind: 'api.closeTab'; tabId: string }
   | { kind: 'api.jumpToPrompt'; sessionId: string; runId: string; seq: number; heads: string[]; index: number; from: 'top' | 'bottom' }
@@ -131,7 +131,7 @@ export type Effect =
   | { kind: 'focus'; target: FocusTarget }
   | { kind: 'toast'; level: 'info' | 'error'; message: string }
   // 入力待ちになったセッションを通知で知らせる。
-  // 受け取る設定か、窓が背面かはランタイムが見る。
+  // 受け取る設定か、ウィンドウが背面かはランタイムが見る。
   | { kind: 'notify.waiting'; sessionId: string }
   // 戻る時刻を過ぎた Paused を通知で知らせる。出すかどうかは notify.waiting と同じくランタイムが見る。
   | { kind: 'notify.return'; sessionId: string }
@@ -140,22 +140,22 @@ export type Effect =
   | { kind: 'notify.request' }
   // 通知を受け取らないにする。Runtime がその場で切り替えて覚える。
   | { kind: 'notify.off' }
-  // アプリの自動更新の操作。Runtime が殻の updater に頼み、結果を Store の update に置く（runtime/updater.ts）。
+  // アプリの自動更新の操作。Runtime が Rust 側の updater に頼み、結果を Store の update に置く（runtime/updater.ts）。
   | { kind: 'update'; command: UpdateCommand }
-  // クラウド同期への参加と、PC の解除と、この PC の参加の解除。Runtime が殻の命令に頼み、結果を Store の cloudMember に置く（runtime/cloudMember.ts）。
+  // クラウド同期への参加と、PC の解除と、この PC の参加の解除。Runtime が Rust 側の命令に頼み、結果を Store の cloudMember に置く（runtime/cloudMember.ts）。
   | { kind: 'cloudMember'; command: CloudMemberCommand }
-  // ほかの PC の会話の見張りと操作。Runtime が runtime/peerChat.ts に渡し、結果は Store の peerChat に置く。
+  // ほかの PC の会話の監視と操作。Runtime が runtime/peerChat.ts に渡し、結果は Store の peerChat に置く。
   | { kind: 'peerChat'; command: PeerChatCommand }
-  // この PC の会話の札への答えと、答えの記録の片付け。Runtime が runtime/localAsk.ts に渡し、結果は Store の localAsks に置く。
+  // この PC の会話の確認への答えと、答えの記録の片付け。Runtime が runtime/localAsk.ts に渡し、結果は Store の localAsks に置く。
   | { kind: 'localAsk'; command: LocalAskCommand }
-  // 統括の柱の読み込みと送信。Runtime が runtime/orchestrator.ts に渡し、結果は Store の orchestrator に置く。
+  // 統括のパネルの読み込みと送信。Runtime が runtime/orchestrator.ts に渡し、結果は Store の orchestrator に置く。
   | { kind: 'orchestrator'; command: OrchestratorCommand }
   // Dock（ブラウザならアプリ）のバッジに入力待ちの数を出す。
   // 0 で消す。
   | { kind: 'badge'; count: number }
   | { kind: 'storage.save'; key: string; value: unknown }
   | { kind: 'api.addTodo'; projectId: string; text: string }
-  // TODO の操作。どれも API を 1 回呼ぶだけで、画面の正は後から届く todos.update である。
+  // TODO の操作。どれも API を 1 回呼ぶだけで、画面の正は後から到着する todos.update である。
   | { kind: 'api.todo'; call: TodoCall }
   // セッションの状態。本文には渡されたものだけを載せる。
   | { kind: 'api.detachSpawn'; id: string }
@@ -184,18 +184,18 @@ export type Effect =
   | { kind: 'api.registerFolders'; items: FolderRegisterItem[]; workspaceRoot: string | null }
   // Finder でフォルダを選ぶ。defaultPath を省けば、ワークスペースのルートから開く（プロジェクトの作成）。
   | { kind: 'desktop.pickFolder'; defaultPath?: string | null }
-  // 連携の書き込みを殻に頼む（setup_integration）。殻が承認の窓を出す。ブラウザでは殻が無いので、すぐ setup.done を返す。
+  // 連携の書き込みを Rust 側に頼む（setup_integration）。Rust 側が承認のダイアログを出す。ブラウザではデスクトップアプリが無いので、すぐ setup.done を返す。
   | { kind: 'desktop.setup'; target: SetupTarget }
   | { kind: 'api.loadSettingsExtras' }
   | { kind: 'api.syncFocus' }
   | { kind: 'api.resumeHere'; sessionId: string; overwrite: boolean }
   | { kind: 'api.resumeHerePlan'; sessionId: string }
-  // ほかの PC で動く会話の引き継ぎ。start は停止の頼み（force は応答のない相手を頼まずに引き継ぐ）、extend は打ち切りの延長、cancel は取り下げ。
-  // 応答の TakeoverDto は Runtime が takeover.update のサーバの知らせと同じ道で流すので、段の変化は mediator に 1 本の入力で届く。
+  // ほかの PC で動く会話の引き継ぎ。start は停止の頼み（force は応答のない接続先を頼まずに引き継ぐ）、extend は打ち切りの延長、cancel は取り下げ。
+  // 応答の TakeoverDto は Runtime が takeover.update のサーバの知らせと同じ道で流すので、段の変化は mediator に 1 本の入力で到着する。
   | { kind: 'api.takeoverStart'; sessionId: string; force: boolean }
   | { kind: 'api.takeoverExtend'; sessionId: string }
   | { kind: 'api.takeoverCancel'; sessionId: string }
-  // 設定の同期（作り直した実装）。Load は中身を取る。Apply は指示書を書き（entries が null なら、いまある指示書を使い）、殻のネイティブの確認へ進む。Restore は控えの世代へ戻す。
+  // 設定の同期（作り直した実装）。Load は中身を取る。Apply は指示書を書き（entries が null なら、いまある指示書を使い）、Rust 側のネイティブの確認へ進む。Restore は控えの世代へ戻す。
   | { kind: 'api.configSyncLoad'; parts: ConfigDetailPart[] }
   | { kind: 'api.configSyncApply'; entries: ConfigApplyOrderEntryIn[] | null }
   | { kind: 'api.configSyncRestore'; name: string; target: string }
@@ -214,13 +214,13 @@ export type Screen = { name: 'booting' } | Route;
 export type FocusTarget = 'newSessionName' | 'terminal' | 'palette' | 'promoteName' | 'todoInput' | 'results';
 /**
  * 押し切る前に一言聞く必要があるもの。
- * 他端末の本文で手元を上書きする場面、外のターミナルの claude を引き取る場面、作業中かシェルタブのあるランを止める場面、
+ * 他端末の本文でローカルを上書きする場面、外のターミナルの claude を引き取る場面、作業中かシェルタブのあるランを止める場面、
  * 見つからないプロジェクトを一覧から削除する場面、終わった扱いの claude が動き続けている会話を再開する場面である。
  */
 export type ConfirmRequest =
   // ほかの PC で進めた会話をこの PC で再開する前の確認（前の PC とこの PC、同期されないもの）。毎回出す。
   | { kind: 'resumeHere'; sessionId: string; plan: ResumeHerePlanDto }
-  // 同じ 1 枚が、停止を頼んでから引き継ぐ進み具合に変わる。takeover は最新の段で、頼みの応答が届くまでは null（asking と同じに見せる）。
+  // 同じ 1 枚が、停止を頼んでから引き継ぐ進み具合に変わる。takeover は最新の段で、頼みの応答が到着するまでは null（asking と同じに見せる）。
   | { kind: 'takeover'; sessionId: string; plan: ResumeHerePlanDto; takeover: TakeoverDto | null }
   | { kind: 'overwriteTranscript'; sessionId: string; localSize: number; remoteSize: number }
   | { kind: 'adoptSession'; sessionId: string }
@@ -242,7 +242,7 @@ export type ConfirmRequest =
 export type Overlay =
   | { kind: 'none' } | { kind: 'resolveProject'; projectId: string } | { kind: 'palette' }
   | { kind: 'shortcuts' }
-  // worktree は、worktree の札をオンにして開くこと（同じファイルの編集の警告から開いたとき）。名前はダイアログが付ける。
+  // worktree は、worktree のチップをオンにして開くこと（同じファイルの編集の警告から開いたとき）。名前はダイアログが付ける。
   // dir は、はじめに選んでおくフォルダ（作成のダイアログから、登録済みのプロジェクトの下のフォルダで始めるとき。0.6.1）。
   // seed は、欄とアカウントを埋めて開いたときの種（「エージェントで調査…」）。この開き方では下書きを読まず、書かず、消さない。
   | { kind: 'newSession'; projectId: string | null; scratch: boolean; worktree?: boolean; dir?: string; agent?: 'opencode'; pickModel?: true; seed?: NewSessionSeed }
@@ -276,14 +276,14 @@ export type MuxPending = Extract<UiAction, { type: 'session.new.submit' | 'sessi
 export type MuxCheck = 'idle' | 'checking' | 'missing';
 /**
  * 新しいセッションのダイアログの書きかけ。プロジェクトごとではなく 1 つだけ持つ。
- * 添付は、置き場（~/.agent-hangar/drops/）のパスで覚える。
+ * 添付は、ディレクトリ（~/.agent-hangar/drops/）のパスで覚える。
  * mediator から views の型を import しないよう、形をここに書く（promptComposerModel.ts の Attachment と同じ形）。
  */
 export type NewSessionDraft = { name: string; prompt: string; attachments: { path: string; name: string; size: number | null }[] };
 /** 新しいセッションの詳細の前回値。起動したときの値のうち、既定でないものだけを持つ。 */
 /**
- * 新しいセッションの、プロジェクトごとの前回値。model、effort、permissionMode、addDirs は Claude Code の札の値である。
- * agent は前回 Claude Code 以外で起こしたときだけその種類を持ち、無ければ Claude Code である。opencodeModel は opencode のモデル（`provider/model`）で、無ければデフォルト。
+ * 新しいセッションの、プロジェクトごとの前回値。model、effort、permissionMode、addDirs は Claude Code のチップの値である。
+ * agent は前回 Claude Code 以外で起動したときだけその種類を持ち、無ければ Claude Code である。opencodeModel は opencode のモデル（`provider/model`）で、無ければデフォルト。
  */
 export type LaunchPrefs = Pick<LaunchParams, 'model' | 'effort' | 'permissionMode' | 'worktree' | 'addDirs'> & { agent?: NonDefaultAgentKind; opencodeModel?: string; codexModel?: string; codexEffort?: string };
 /** 起動を断った理由が、直せるリンクの衝突であること。どのアカウントの、どのエージェントか。 */
@@ -296,13 +296,13 @@ export type LinkRepairState = { detail: LinkConflictsDto | null; working: boolea
  */
 export type LaunchState = { kind: 'idle' } | { kind: 'submitting'; createdProjectId?: string } | { kind: 'failed'; message: string; createdProjectId?: string; linkConflict?: LinkConflictRef } | { kind: 'halted'; createdProjectId?: string };
 /**
- * 起動前の準備の見張り（起動の要求に添えた prepKey）。model は起動のモデル（provider/model）で、問いの答えの provider を取る。
- * name は利用者が付けた名前で、閉じた後に済んだときの知らせに使う（会話の名前が Store に届く前のため）。
+ * 起動前の準備の監視（起動の要求に添えた prepKey）。model は起動のモデル（provider/model）で、問いの答えの provider を取る。
+ * name は利用者が付けた名前で、閉じた後に済んだときの知らせに使う（会話の名前が Store に到着する前のため）。
  */
-export type LaunchPrepMark = { key: string; model: string | null; name: string | null; /** 再開の準備（進みは右下の札に出す）。 */ resume?: true };
-/** 起動した後にコンテキストが足りなかった会話の札。fix は整え直しの最中の鍵、done は済んだこと。 */
+export type LaunchPrepMark = { key: string; model: string | null; name: string | null; /** 再開の準備（進みは右下の通知カードに出す）。 */ resume?: true };
+/** 起動した後にコンテキストが足りなかった会話の通知カード。fix は整え直しの最中の鍵、done は済んだこと。 */
 export type ContextShort = { sessionId: string; fix: { key: string } | null; done: boolean };
-/** 起動した後にモデルが見つからなかった会話の札。model は文から取れたモデルの名前（provider を含まない）で、取れなければ null。 */
+/** 起動した後にモデルが見つからなかった会話の通知カード。model は文から取れたモデルの名前（provider を含まない）で、取れなければ null。 */
 export type ModelMissing = { sessionId: string; model: string | null };
 /** 目次から左のターミナルを跳ばした結果。pending の間は注記を出さない。 */
 export type TurnJumpStatus = 'pending' | 'found' | 'notFound' | 'mode' | 'failed';
@@ -329,9 +329,9 @@ export type SessionViewState = {
 /** action の title は、ボタンに添える説明（「エージェントで調査…」）。 */
 /**
  * 右下の知らせ 1 枚。openPrompt があるのは、エージェントが open_in_hangar で会話を見てほしいと求めた知らせ（session.openPrompt）で、
- * 開く先の会話と求めた会話を持ち、描き方は presenters/toasts.ts の OpenPromptCardProps が決める（message は札を描けないときの代わりの文）。
+ * 開く先の会話と求めた会話を持ち、描き方は presenters/toasts.ts の OpenPromptCardProps が決める（message は通知カードを描けないときの代わりの文）。
  */
-export type Toast = { id: string; level: 'info' | 'error'; message: string; holdMs?: number; /** ほかの PC への答えが届かなかった知らせの会話。あとで答えが通ったら外す。 */ peerAnswer?: string; action?: { label: string; send: UiAction; title?: string }; openPrompt?: { sessionId: string; deviceId: string; fromSessionId: string | null } };
+export type Toast = { id: string; level: 'info' | 'error'; message: string; holdMs?: number; /** ほかの PC への答えが到着しなかった知らせの会話。あとで答えが通ったら外す。 */ peerAnswer?: string; action?: { label: string; send: UiAction; title?: string }; openPrompt?: { sessionId: string; deviceId: string; fromSessionId: string | null } };
 /**
  * まとめて再開（中断の群）の進み。queued は順番待ち、active は再開を頼んで返事を待っているもの、failed は断られた理由（セッションの id から）。
  * 同時に頼むのは RESUME_CONCURRENCY 本までである。
@@ -344,7 +344,7 @@ export type ResumeQueue = { queued: string[]; active: string[]; failed: Record<s
  * error は欄の下に出す理由で、同じ欄をもう一度保存し始めたら消える。
  */
 export type SaveMark = { kind: 'saved'; n: number } | { kind: 'error'; message: string };
-/** TODO の API の呼び出し。restore は取り消しで、写しの行をそのまま書き戻す。 */
+/** TODO の API の呼び出し。restore は取り消しで、コピーの行をそのまま書き戻す。 */
 export type TodoCall =
   | { op: 'setDone'; id: string; done: boolean } | { op: 'edit'; id: string; text: string } | { op: 'remove'; id: string }
   | { op: 'confirm'; id: string } | { op: 'reject'; id: string } | { op: 'accept'; id: string }
@@ -359,13 +359,13 @@ export type State = {
   nextRetryAt: number | null;
   sessionView: Record<string, SessionViewState>;
   /**
-   * 統括の柱が開いているか。柱（views/orchestratorOpen.ts が localStorage に持つ）が変わるたびに orchestrator.pillar で写す。
-   * 開いている間は、どの会話も右の欄を畳む（presenters の tocFolds と、ペインの右パネル）。保存した開閉は替えない。
+   * 統括のパネルが開いているか。パネル（views/orchestratorOpen.ts が localStorage に持つ）が変わるたびに orchestrator.pillar で写す。
+   * 開いている間は、どの会話も右の欄を折りたたむ（presenters の tocFolds と、ペインの右パネル）。保存した開閉は替えない。
    */
   orchestratorOpen: boolean;
-  /** 開いた統括の柱の幅（px）。左の縁を掴んで変え、端末ごとに保存して起動時に読み戻す。 */
+  /** 開いた統括のパネルの幅（px）。左の枠線を掴んで変え、端末ごとに保存して起動時に読み戻す。 */
   orchestratorWidth: number;
-  /** 統括の会話の既読を頼んだ未読の鍵（「セッションの id|未読の最後の時刻」）。柱を開いている間に同じ未読へ何度も頼まないために覚える。 */
+  /** 統括の会話の既読を頼んだ未読の鍵（「セッションの id|未読の最後の時刻」）。パネルを開いている間に同じ未読へ何度も頼まないために覚える。 */
   orchSeenAsked: string | null;
   /**
    * 一覧の語と絞り込み、平らな一覧のいまのページ（1 から）。ページは条件を変えるか画面に入り直すと 1 に戻る。
@@ -379,18 +379,18 @@ export type State = {
   launch: LaunchState;
   /** 送った起動の準備の鍵（opencode のときだけ）。ダイアログが進みと問いを、閉じた後の知らせが成否の出し方を、これで決める。 */
   launchPrep: LaunchPrepMark | null;
-  /** 起動した後にコンテキストが足りなかった会話の右下の札（opencode.contextShort）。同じ会話は 1 枚で、古いものが先。 */
+  /** 起動した後にコンテキストが足りなかった会話の右下の通知カード（opencode.contextShort）。同じ会話は 1 枚で、古いものが先。 */
   contextShorts: ContextShort[];
-  /** 起動した後にモデルが見つからなかった会話の右下の札（opencode.modelMissing）。同じ会話は 1 枚で、古いものが先。 */
+  /** 起動した後にモデルが見つからなかった会話の右下の通知カード（opencode.modelMissing）。同じ会話は 1 枚で、古いものが先。 */
   modelMissings: ModelMissing[];
   /**
-   * できごとで起こした会話の印（session.woken）。
+   * できごとで起動した会話の印（session.woken）。
    * 行が Active に入るときに 1 度だけ光らせ、光り終えたら下げる。
    * 新しいものが後。
    */
   wakeGlow: { id: string; at: number }[];
   /**
-   * 新しいセッションのモデルの小窓の「プロバイダーを管理…」で設定へ移ったときの、ダイアログの開き方。
+   * 新しいセッションのモデルのポップオーバーの「プロバイダーを管理…」で設定へ移ったときの、ダイアログの開き方。
    * 設定の opencode の面に「‹ 新しいセッションに戻る」を出し、押すと同じ開き方で開き直す。設定の外へ移ったら忘れる。持っていなければ null か無し。
    */
   opencodeReturn?: { projectId: string | null; scratch: boolean; dir?: string } | null;
@@ -401,7 +401,7 @@ export type State = {
   waitingSeen: string[];
   /**
    * 問いの文が取れないまま知らせた入力待ちのセッション（waitingSeen の一部）。
-   * 問いの文は入力待ちより少し遅れて届くことがあるので、届いたら同じセッションの通知をもう一度出す（OS は同じ識別子の通知を書き換える）。
+   * 問いの文は入力待ちより少し遅れて到着することがあるので、到着したら同じセッションの通知をもう一度出す（OS は同じ識別子の通知を書き換える）。
    * 書き換えたものと、入力待ちが解けたものは外す。
    */
   waitingBare: string[];
@@ -412,8 +412,8 @@ export type State = {
   waitingKeys: string[];
   /**
    * 開き直す前に残した入力待ちの鍵のうち、まだ引き当てていないもの。起動のときに localStorage から読み戻す。
-   * この頁で初めて入力待ちと見たセッションの鍵がここにあれば、開き直す前に知らせ終えているので、通知の効果を出さない。
-   * 引き当てたセッションの鍵は、当たっても外れても外す。この頁で解けてまた入力待ちになったときは、鍵が同じでも知らせる。
+   * このページで初めて入力待ちと見たセッションの鍵がここにあれば、開き直す前に知らせ終えているので、通知の効果を出さない。
+   * 引き当てたセッションの鍵は、当たっても外れても外す。このページで解けてまた入力待ちになったときは、鍵が同じでも知らせる。
    */
   waitingCarried: string[];
   /** Dock のバッジに数えた未読の合計。入力待ちの数と合わせて出すので、どちらかが変わったときにバッジを出し直すために覚える。 */
@@ -429,13 +429,13 @@ export type State = {
    */
   waitingToasts: string[];
   /**
-   * 同期で他の PC から降りてきたプロジェクトで、まだ札を下げていないもの（降りた順）。
-   * 右下に「他の PC のプロジェクト N 件が届きました」の札を 1 枚だけ出す（設計書 2.11.5）。N は、いまも他の PC から届いたままのものを数える。
-   * 「プロジェクトで見る」か「あとで決める」で空にする。帯の件数には入らない。
+   * 同期で他の PC から降りてきたプロジェクトで、まだ通知カードを下げていないもの（降りた順）。
+   * 右下に「他の PC のプロジェクト N 件が届きました」の通知カードを 1 枚だけ出す（設計書 2.11.5）。N は、いまも他の PC から届いたままのものを数える。
+   * 「プロジェクトで見る」か「あとで決める」で空にする。バナーの件数には入らない。
    */
   arrivedProjects: string[];
   /**
-   * スマホからの依頼でこの PC が起こした会話の右下の通知（試作 F1、サーバーの phone.launch）。受信した順で、同じ会話は 1 枚にまとめる。
+   * スマホからの依頼でこの PC が起動した会話の右下の通知（試作 F1、サーバーの phone.launch）。受信した順で、同じ会話は 1 枚にまとめる。
    * 「開く」「停止」と、通常の通知の時間切れで下げる。Bypass permissions の通知は時間では下げない。
    */
   phoneLaunches: PhoneLaunchDto[];
@@ -454,7 +454,7 @@ export type State = {
   toasts: Toast[]; nextToastId: number;
   /** 履歴を戻れるか・進めるか。サイドバーの戻る・進むのボタンが、行けないほうを薄くするのに使う。runtime が段の動くたびに知らせる。 */
   history: { back: boolean; forward: boolean };
-  /** サイドバーを図とアイコンだけの帯に縮めているか。開閉のたびに保存し、起動時に読み戻す。 */
+  /** サイドバーを図とアイコンだけの細いバーに縮めているか。開閉のたびに保存し、起動時に読み戻す。 */
   sidebarCollapsed: boolean;
   /** 開いたサイドバーの幅（px）。境目を掴んで変え、端末ごとに保存して起動時に読み戻す。 */
   sidebarWidth: number;
@@ -465,7 +465,7 @@ export type State = {
   sidebarOrder: string[];
   /** 画面の分割（別のセッションを並べる）。木と操作中は localStorage の panes.layout に残す（mediator/panes.ts）。 */
   panes: PanesState;
-  /** サイドバーの「実行中」で畳んだグループ（プロジェクトの id。未分類は空の文字列）。 */
+  /** サイドバーの「実行中」で折りたたんだグループ（プロジェクトの id。未分類は空の文字列）。 */
   sidebarFolded: string[];
   /**
    * プロジェクト画面の右パネルで折りたたんだ節（プロジェクトの id から節の並びへ）。無いプロジェクトは 3 つとも開く。
@@ -477,13 +477,13 @@ export type State = {
    * 一覧の行は事実から Presenter が組み、ここは既読の鍵だけを持つ（mediator/notices.ts）。
    */
   noticesRead: string[];
-  /** 空きが足りずに本文の取得を止めた札を、いまの止まりで出し終えたか（mediator/diskShort.ts）。解けたら false に戻す。 */
+  /** 空きが足りずに本文の取得を止めた通知カードを、いまの止まりで出し終えたか（mediator/diskShort.ts）。解けたら false に戻す。 */
   diskShortToasted: boolean;
   /**
-   * 未検証の opencode の版の札（C7）を閉じた版。同じ版では二度出さない。端末ごとに localStorage に残し、起動時に読み戻す（mediator/opencodeVersion.ts）。
+   * 未検証の opencode の版の通知カード（C7）を閉じた版。同じ版では二度出さない。端末ごとに localStorage に残し、起動時に読み戻す（mediator/opencodeVersion.ts）。
    */
   opencodeVersionSeen: string | null;
-  /** 未検証の Codex の版の札を閉じた版（mediator/codexVersion.ts）。扱いは opencodeVersionSeen と同じ。 */
+  /** 未検証の Codex の版の通知カードを閉じた版（mediator/codexVersion.ts）。扱いは opencodeVersionSeen と同じ。 */
   codexVersionSeen: string | null;
   /** 新しいセッションのダイアログの書きかけ。閉じても残し、次に開いたときに戻す。端末ごとに localStorage に残す。 */
   newSessionDraft: NewSessionDraft | null;
@@ -511,13 +511,13 @@ export type State = {
    * 写せなかったときは進まない。
    */
   copied: { text: string; n: number } | null;
-  /** psmux（tmux）の再確認の進み。帯、案内のダイアログ、設定のツールの行が同じものを読む。 */
+  /** psmux（tmux）の再確認の進み。バナー、案内のダイアログ、設定のツールの行が同じものを読む。 */
   muxCheck: MuxCheck;
-  /** 連携の書き込みで、殻の返事を待っている対象。待っていなければ null。 */
+  /** 連携の書き込みで、Rust 側の返事を待っている対象。待っていなければ null。 */
   setupRunning: SetupTarget | null;
   /**
-   * TODO の取り消しの積み（古いものが先、mediator/todos.ts）。操作の前の行の写しを持つ。
-   * removed は、その操作で消した TODO の ID（消した場所の帯の「元に戻す」が引く）。端末には残さない。
+   * TODO の取り消しの積み（古いものが先、mediator/todos.ts）。操作の前の行のコピーを持つ。
+   * removed は、その操作で消した TODO の ID（消した場所のバナーの「元に戻す」が引く）。端末には残さない。
    */
   todoUndo: TodoUndoEntry[];
   /** まとめて再開（中断の群）の進み（mediator/interrupted.ts）。端末には残さない。 */

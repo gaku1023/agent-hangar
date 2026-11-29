@@ -87,7 +87,7 @@ const scene: Scene = {
     await page.locator('.xterm').first().click();
     await c.sleep(900);
     await page.keyboard.press('1');
-    await c.until('B の台本', c.transcriptHas('ビルドも通りました'), 30_000);
+    await c.until('B のスクリプト', c.transcriptHas('ビルドも通りました'), 30_000);
     await c.sleep(1500);
     await rec.save('attention');
     await close();

@@ -59,8 +59,8 @@ export function CommandPalette(props: PaletteProps & { onQuery: (q: string) => v
   }, []);
   // 入力が変わると並びが変わるので、選択を先頭に戻す。
   useEffect(() => { setIndex(0); }, [props.query]);
-  // 矢印で動かした選択は、一覧の見える位置へ寄せる。
-  // マウスで乗せたときは寄せない。端の行に乗せただけで一覧が動き、指の下の行が入れ替わってしまうからである。
+  // 矢印で動かした選択は、一覧の見える位置へスクロールする。
+  // マウスで乗せたときはスクロールしない。端の行に乗せただけで一覧が動き、指の下の行が入れ替わってしまうからである。
   const byKey = useRef(false);
   useEffect(() => {
     if (!byKey.current) return;

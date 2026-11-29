@@ -48,7 +48,7 @@ describe('ProjectsScreen の表', () => {
     expect(heads.map((h) => h.textContent)).toEqual(['Active2', 'Paused1']);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
-  it('1 行にステータスの札、名前、セッションの数、最後の活動を出す', () => {
+  it('1 行にステータス、名前、セッションの数、最後の活動を出す', () => {
     const { container } = mount(props({ sections: [{ status: 'paused', label: 'Paused', rows: [row('alpha', { status: 'paused', sessionsText: '12 本', lastActivity: '3 日前' })] }] }));
     const r = screen.getByRole('listitem');
     expect(within(r).getByText('Paused')).toHaveAttribute('data-s', 'paused');
@@ -106,7 +106,7 @@ describe('ProjectsScreen の場所', () => {
     expect(container.querySelector('.ppath')).toBeNull();
     expect(container.querySelector('.pwarn')).toBeNull();
   });
-  it('パスが見つからない行は赤い札を出し、押すと場所の再指定へ進む。行は開かない', () => {
+  it('パスが見つからない行は赤いラベルを出し、押すと場所の再指定へ進む。行は開かない', () => {
     const { onAction } = mount(props({ sections: [{ status: 'active', label: 'Active', rows: [row('alpha', { place: { kind: 'missing' } })] }] }));
     const warn = screen.getByRole('button', { name: 'この PC にパスがありません' });
     expect(warn.querySelector('svg')?.getAttribute('data-icon')).toBe('warning');
@@ -248,7 +248,7 @@ describe('ProjectsScreen の「いま」が入り切らないとき', () => {
 });
 
 describe('ProjectsScreen の言語と見た目', () => {
-  it('English では列と語が英語になる（ステータスの札は英語のまま）', () => {
+  it('English では列と語が英語になる（ステータスは英語のまま）', () => {
     const p = props({ sections: [{ status: 'paused', label: 'Paused', rows: [row('alpha', { status: 'paused', sessionsText: '3' })] }] });
     const { container } = render(<LanguageRoot language="en"><ActionRoot onAction={vi.fn()}><ProjectsScreen {...p} filter="" onFilter={() => {}} onShowArchived={() => {}} /></ActionRoot></LanguageRoot>);
     expect([...container.querySelectorAll('.pcols > span')].map((c) => c.textContent)).toEqual(['Status', 'Name and location', 'Now', 'Sessions', 'Last activity', '']);

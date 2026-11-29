@@ -53,7 +53,7 @@ describe('ProjectPicker（シートの中身）', () => {
     expect(onSel).toHaveBeenLastCalledWith({ scratch: true });
   });
 
-  it('行に、入っている PC の名前を札で添える', () => {
+  it('行に、入っている PC の名前をラベルで添える', () => {
     render(<Harness />);
     const row = within(main()).getByRole('radio', { name: /project-2/ });
     expect(within(row).getByText('Mac')).toBeInTheDocument();

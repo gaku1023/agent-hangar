@@ -66,7 +66,7 @@ beforeEach(() => {
 afterEach(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('MCP と好みの鍵が混ざった指示書', () => {
-  it('同じ config.toml・opencode.json に 1 回の適用で両方書かれ、互いの鍵も手元の鍵も消えない', () => {
+  it('同じ config.toml・opencode.json に 1 回の適用で両方書かれ、互いの鍵もローカルの鍵も消えない', () => {
     deliver(MIXED());
     const files = planApplyFiles(opts());
     // 同じファイルは 1 つにまとめ、後の対象の結果まで重ねた差分を見せる。
@@ -126,7 +126,7 @@ describe('MCP と好みの鍵が混ざった指示書', () => {
     expect(new ConfigBase(db).all().size).toBe(0);
   });
 
-  it('届いた MCP の起動コマンドがこの PC に無ければ、適用で断って何も書かない', () => {
+  it('受信した MCP の起動コマンドがこの PC に無ければ、適用で断って何も書かない', () => {
     deliver([codexModel, { ...claudeSrv, value: { type: 'stdio', command: '/nowhere/bin/x', args: [] } }]);
     const e = failOf(() => runApply(opts({ exists: () => false })));
     expect(e.code).toBe('unsafe');

@@ -11,9 +11,9 @@ import { usePaneHeaderDrag } from './usePaneHeaderDrag.ts';
 export type PaneView = { id: PaneId; toc: boolean; tight: boolean; tiny: boolean; zoomed: boolean };
 
 /**
- * ペインの小さな見出し（案 A）。点、名前、プロジェクト名、一言、ステータスの札、主の操作、⋯、ⓘ、☰、✕ を 1 行に並べる。
- * 幅で畳む：tight（620px 未満）は一言とプロジェクト名と主の操作の文字を消し、
- * tiny（420px 未満）はステータスの札の文字も消し、主の操作と ⓘ を ⋯ の中へ移す（呼び出し側が渡す形を替える）。
+ * ペインの小さな見出し（案 A）。点、名前、プロジェクト名、一言、ステータス、主の操作、⋯、ⓘ、☰、✕ を 1 行に並べる。
+ * 幅で折りたたむ：tight（620px 未満）は一言とプロジェクト名と主の操作の文字を消し、
+ * tiny（420px 未満）はステータスの文字も消し、主の操作と ⓘ を ⋯ の中へ移す（呼び出し側が渡す形を替える）。
  * data-pane-header は T3 のドラッグ（見出しをつかんで動かす）と T4 の右クリックのつなぎ目である。
  * 最大化中だけ、✕ の隣に解除のボタンを出す。
  */
@@ -25,7 +25,7 @@ export function PaneHeader(props: {
   lead: ReactNode;
   badges?: ReactNode;
   oneLiner: string | null;
-  /** ステータスの札。出さないときは null。 */
+  /** ステータス。出さないときは null。 */
   status: ReactNode;
   /** 主の操作のボタン。tiny では null で、代わりに menu の先頭に入る。 */
   primary: ReactNode;

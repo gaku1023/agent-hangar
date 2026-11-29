@@ -11,17 +11,17 @@ import { versionAtLeast } from './version.ts';
 import type { PeerDeviceStatus } from '@agent-hangar/shared';
 
 /**
- * 画面からの起動（案 1C）。新規ダイアログで選んだ PC に、人が直接起動を頼む（D8：人が画面から起こすときは承認しない）。
+ * 画面からの起動（案 1C）。新規ダイアログで選んだ PC に、人が直接起動を頼む（D8：人が画面から起動するときは承認しない）。
  * MCP の create_session（mcp/peerTools.ts）と同じ封じ方と置き方で、違いは次のとおり。
- * - 呼び出し元の会話が無い。親の会話は空（SCREEN_CALLER）で記録し、相手は結び付きも結果の返却も作らない。
+ * - 呼び出し元の会話が無い。親の会話は空（SCREEN_CALLER）で記録し、接続先は結び付きも結果の返却も作らない。
  * - ほかのプロジェクトやクイックセッションも、そのまま置く。
- * - 置く前に、相手の様子（同期で届いたもの）で断れるものは断る。選ぶ前に画面が見せているので、ここは食い違いと直接の呼び出しへの備えである。
- * 起きたかどうかの答えは、後から PeerOutbox が画面の札で知らせる。
+ * - 置く前に、接続先の様子（同期で到着したもの）で断れるものは断る。選ぶ前に画面が見せているので、ここは食い違いと直接の呼び出しへの備えである。
+ * 起きたかどうかの答えは、後から PeerOutbox が画面の通知カードで知らせる。
  */
 
 type RouteDeps = Pick<PeerCallDeps, 'link' | 'workerOk' | 'version'>;
 
-/** 頼めるか。経路と、相手がこの機能（親の会話が空の頼み）を読む版かで決める。 */
+/** 頼めるか。経路と、接続先がこの機能（親の会話が空の頼み）を読む版かで決める。 */
 function stateOf(p: PeerDeviceStatus, deps: RouteDeps, now: number): PeerDeviceDto['state'] {
   if (!deps.workerOk()) return 'worker-outdated';
   if (p.outdated || (deps.version !== undefined && !versionAtLeast(p.status?.hangar_version, deps.version))) return 'outdated';
@@ -30,12 +30,12 @@ function stateOf(p: PeerDeviceStatus, deps: RouteDeps, now: number): PeerDeviceD
   return route.refuse === 'device-outdated' ? 'outdated' : route.refuse === 'worker-outdated' ? 'worker-outdated' : 'offline';
 }
 
-/** 相手に、解決済みの置き場があるプロジェクトと、その置き場（相手の PC のパス）。 */
+/** 接続先に、解決済みのディレクトリがあるプロジェクトと、そのディレクトリ（他の PC のパス）。 */
 function rootsOn(db: Db, deviceId: string): { id: string; path: string }[] {
   return db.prepare('select r.project_id id, min(r.path) path from project_roots r join projects p on p.id = r.project_id where r.device_id = ? and r.deleted_at is null and r.resolved = 1 and p.deleted_at is null and p.is_scratch = 0 group by r.project_id order by r.project_id').all(deviceId) as { id: string; path: string }[];
 }
 
-/** 相手に、解決済みの置き場があるプロジェクトの id。 */
+/** 接続先に、解決済みのディレクトリがあるプロジェクトの id。 */
 function projectsOn(db: Db, deviceId: string): string[] {
   return rootsOn(db, deviceId).map((r) => r.id);
 }
@@ -47,11 +47,11 @@ export function listPeersForScreen(db: Db, selfId: string, deps: RouteDeps, now:
     accounts: (p.status?.accounts ?? []).map((a) => ({ name: a.name, agent: a.agent, loggedIn: a.logged_in })),
     agents: p.status?.agents ?? [],
     ...(() => {
-      // 置き場のパスは相手の PC のもの。作成画面は、この PC に無いプロジェクトも相手の置き場で出す。
+      // ディレクトリのパスは他の PC のもの。作成画面は、この PC に無いプロジェクトも接続先のディレクトリで出す。
       const roots = rootsOn(db, p.device_id);
       return { projects: roots.map((r) => r.id), paths: Object.fromEntries(roots.map((r) => [r.id, r.path])) };
     })(),
-    // 相手の opencode の一覧（#698）。作成画面は、別の PC を選んだときにこれからモードとモデルを出す。
+    // 接続先の opencode の一覧（#698）。作成画面は、別の PC を選んだときにこれからモードとモデルを出す。
     ...(p.status?.opencode ? { opencode: p.status.opencode } : {}),
   }));
 }

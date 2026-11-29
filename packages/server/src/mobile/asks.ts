@@ -26,7 +26,7 @@ import { changedFiles, listProjectFiles, listRecentFiles } from '../prompt/files
 import { listPromptCommandsWithKind, type PromptCommandKind } from '../provider/claude-code/prompt/commands.ts';
 import type { PhoneKeySource } from '../sync/phoneKeys.ts';
 
-/** 承認の問い合わせで、消し終わるのを待つ長さ。呼び鈴の 5 秒より短くする。 */
+/** 承認の問い合わせで、消し終わるのを待つ長さ。常時接続の 5 秒より短くする。 */
 export const APPROVAL_WAIT_MS = 4_000;
 /** `@` の問いが空のときに返す件数。 */
 export const ASK_RECENT_FILES = 30;
@@ -40,7 +40,7 @@ export const ASK_DESCRIPTION_MAX = 120;
 type CommandRow = { name: string; description: string; kind: PromptCommandKind; uses: number };
 
 export type AskDeps = {
-  /** スマホ用の鍵 M。問い合わせが名乗る世代（呼び鈴の epoch）の M で開き、答えも同じ世代で封じる。 */
+  /** スマホ用の鍵 M。問い合わせが名乗る世代（常時接続の epoch）の M で開き、答えも同じ世代で封じる。 */
   phoneKeys: Pick<PhoneKeySource, 'at'>;
   /** この PC の端末 ID。問い合わせの封の AAD（aadAsk）の宛先と照らす。 */
   deviceId: string;
@@ -58,7 +58,7 @@ export type AskDeps = {
   commands?: (o: { claudeDir: string; projectPath: string | null }) => CommandRow[];
   /**
    * opencode の口（0.10.0 で足した）。省けば opencode を使えない PC として答える。
-   * ready は設定で有効にしているか。options と commands は手元に持った一覧（provider/opencode/options.ts の last と lastCommands）で、取りに行かない。
+   * ready は設定で有効にしているか。options と commands はローカルに持った一覧（provider/opencode/options.ts の last と lastCommands）で、取りに行かない。
    * 場所（プロジェクトの根）を省くと、ホームか最後に取った場所の一覧になる。持っていなければ null。
    */
   opencode?: {
@@ -71,7 +71,7 @@ export type AskDeps = {
   /** 別の PC への起動の承認待ちへの答えの口（D8）。省けば断る。 */
   /**
    * Codex の口（0.12.0 で足した）。省けば Codex を使えない PC として答える。
-   * ready は設定で有効にしてあり、手元に見つかること。options は手元に持った一覧で、取りに行かない（持っていなければ null。裏で取り直しを始めてよい）。
+   * ready は設定で有効にしてあり、この PC に見つかること。options はローカルに持った一覧で、取りに行かない（持っていなければ null。裏で取り直しを始めてよい）。
    * Codex の一覧は場所に依らない（codex debug models）。
    */
   codex?: {
@@ -145,7 +145,7 @@ function commandsReply(d: AskDeps, projectId: string | null, accountId: string):
   return { commands: ordered.slice(0, ASK_COMMANDS_MAX).map((c) => ({ name: c.name, description: clip(c.description, ASK_DESCRIPTION_MAX), kind: c.kind })) };
 }
 
-/** opencode の問い合わせの場所。プロジェクトが無ければ null（ホームか最後に取った場所）、手元に無いプロジェクトなら undefined。 */
+/** opencode の問い合わせの場所。プロジェクトが無ければ null（ホームか最後に取った場所）、この PC に無いプロジェクトなら undefined。 */
 function opencodeDir(d: AskDeps, projectId: string | null): string | null | undefined {
   if (projectId === null) return null;
   return d.projectPath(projectId) ?? undefined;
@@ -154,7 +154,7 @@ function opencodeDir(d: AskDeps, projectId: string | null): string | null | unde
 /**
  * PC の選択肢（OpencodeOptionsDto）をスマホの形に縮める。
  * モードとモデルは、起動の依頼で PC が受ける形（isMobileMode、isModelName）のものだけを残す。ツール呼び出しに対応しないモデルはエージェントで使えないので載せない。
- * 費用の型とデータの扱いは、PC のモデルの小窓と同じ表（shared/modelFacts.ts）から付ける。この PC のプロバイダーは「PC 外への送信なし」、ほかのローカルは付けない。
+ * 費用の型とデータの扱いは、PC のモデルのポップオーバーと同じ表（shared/modelFacts.ts）から付ける。この PC のプロバイダーは「PC 外への送信なし」、ほかのローカルは付けない。
  */
 export function mobileAgentOptions(dto: OpencodeOptionsDto): MobileAgentOptions {
   const whereOf = new Map(dto.providers.map((p) => [p.id, p.where]));
@@ -221,11 +221,11 @@ function opencodeCommandsReply(d: AskDeps, projectId: string | null): MobileRepl
 
 /**
  * 開けた問い合わせ（MobileAsk）に答える。形が違えば bad-request。
- * opencode と Codex の問い合わせ（agent-options と、agent が opencode の commands）は、PC が手元に持った一覧で答え、取りに行かない。そのエージェントを使えない PC は agent-missing。Codex に commands は無い（bad-request）。
- * 手元に無いプロジェクトは project-missing、手元に無いアカウントは account-missing。投げない。
+ * opencode と Codex の問い合わせ（agent-options と、agent が opencode の commands）は、PC が持った一覧で答え、取りに行かない。そのエージェントを使えない PC は agent-missing。Codex に commands は無い（bad-request）。
+ * この PC に無いプロジェクトは project-missing、この PC に無いアカウントは account-missing。投げない。
  */
 /**
- * 削除の依頼への答え。消すのに時間がかかっても、呼び鈴の待ち（MOBILE_ASK_TIMEOUT_MS）のうちに返す。間に合わなければ accepted と答え、結果は受信箱の素が運ぶ。
+ * 削除の依頼への答え。消すのに時間がかかっても、常時接続の待ち（MOBILE_ASK_TIMEOUT_MS）のうちに返す。間に合わなければ accepted と答え、結果は受信箱の素が運ぶ。
  */
 async function approvalReply(d: AskDeps, id: string, answer: MobileApprovalAnswer): Promise<MobileReply> {
   const a = d.deleteApprovals;
@@ -254,7 +254,7 @@ export async function replyTo(d: AskDeps, ask: unknown): Promise<MobileReply> {
 }
 
 /**
- * 封じた答えを呼び鈴の 1 通（`{"t":"reply","id","sealed"}`）に入れたとき、MOBILE_REPLY_MAX_BYTES に収まる中身の JSON のバイト数の上限。
+ * 封じた答えを常時接続の 1 通（`{"t":"reply","id","sealed"}`）に入れたとき、MOBILE_REPLY_MAX_BYTES に収まる中身の JSON のバイト数の上限。
  * 封は base64url(IV 12 バイト、暗号文、タグ 16 バイト) なので、中身の 4/3 に 28 バイトの分が足される。
  */
 function plainBudget(id: string): number {
@@ -290,10 +290,10 @@ function fitReply(reply: MobileReply, budget: number): MobileReply {
 }
 
 /**
- * 呼び鈴で届いた問い合わせ（`{t:'ask', id, sealed, epoch}`）に答える。
+ * 常時接続で到着した問い合わせ（`{t:'ask', id, sealed, epoch}`）に答える。
  * 封はスマホ用の鍵 M の epoch の世代で、AAD は aadAsk(id, この PC)。
  * その世代の鍵が無い（名簿を読み直しても見つからない）か、開けなければ（別の宛先、別の ID、別の鍵、壊れた封）null を返し、答えない。スマホは 5 秒で待つのをやめる。
- * 答えは同じ世代の M と aadReply(id) で封じ、呼び鈴の 1 通が MOBILE_REPLY_MAX_BYTES に収まるまで一覧の後ろから落とす。
+ * 答えは同じ世代の M と aadReply(id) で封じ、常時接続の 1 通が MOBILE_REPLY_MAX_BYTES に収まるまで一覧の後ろから落とす。
  * Worker と Durable Object は中身を読めない。投げない。
  */
 export async function answerAsk(d: AskDeps, id: string, sealed: string, epoch: number): Promise<string | null> {

@@ -92,7 +92,7 @@ const scene: Scene = {
       c.gate('agents-codex');
       await c.sleep(300);
       c.gate('agents-opencode');
-      await c.until('agents の台本', c.transcriptHas('テストは 2 本とも通っています。'), 40_000);
+      await c.until('agents のスクリプト', c.transcriptHas('テストは 2 本とも通っています。'), 40_000);
       await c.sleep(4000);
       await rec.save('agents');
     } catch (err) {

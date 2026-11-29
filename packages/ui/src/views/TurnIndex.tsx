@@ -25,21 +25,21 @@ export type TurnIndexProps = {
   hasMore: boolean;
   /** 利用者が押した「古いターンを読み込む」の最中か。追記の読み込みでは立たない。 */
   loading: boolean;
-  /** 見出しの数。最初の events が届くまでは null で、数を出さない（仮の 0 を出さない）。 */
+  /** 見出しの数。最初の events が到着するまでは null で、数を出さない（仮の 0 を出さない）。 */
   count?: TurnCount | null;
-  /** 最初の events が届く前。仮の行を出す。 */
+  /** 最初の events が到着する前。仮の行を出す。 */
   pending?: boolean;
   agentId: string | null;
-  /** 見出しの行の右端に置くもの。タブの列の無い画面（終わった後）で、右の列を畳むボタンが入る。 */
+  /** 見出しの行の右端に置くもの。タブの列の無い画面（終わった後）で、右の列を折りたたむボタンが入る。 */
   trail?: ReactNode;
   /**
-   * 行を押したときの動き。省くと手元の会話の動き（ターンを開いて、左のターミナルも跳ばす）。
+   * 行を押したときの動き。省くとこの PC の会話の動き（ターンを開いて、左のターミナルも跳ばす）。
    * ほかの PC の会話は、本文の項目へ跳ぶ頼みに替える。
    */
   onOpen?: (row: TurnRowProps) => void;
-  /** 「古いターンを読み込む」を押したときの動き。省くと手元の会話の読み込み。 */
+  /** 「古いターンを読み込む」を押したときの動き。省くとこの PC の会話の読み込み。 */
   onLoadMore?: () => void;
-  /** 「最新へ移動」を押したときの動き。省くと手元の会話の動き。ほかの PC の会話は、一覧を末尾へ寄せるだけでよい。 */
+  /** 「最新へ移動」を押したときの動き。省くとこの PC の会話の動き。ほかの PC の会話は、一覧を末尾へスクロールするだけでよい。 */
   onLatest?: () => void;
   /** 古い分を読み足している間の行。番号が明滅し、押せない。 */
   busySeq?: number | null;
@@ -81,7 +81,7 @@ export function TurnIndex(props: TurnIndexProps) {
     wasPending.current = !!props.pending && props.rows.length === 0;
   }, [props.rows.length, props.pending]);
 
-  // 見出しの数が届いたとき、一度だけ薄れから現す。以後は数字だけを回す（RollingText）。
+  // 見出しの数が到着したとき、一度だけ薄れから現す。以後は数字だけを回す（RollingText）。
   // 最初から数があった描画は、現し方を付けない。
   const countRef = useRef<HTMLSpanElement>(null);
   const hasCount = !!props.count;
@@ -120,10 +120,10 @@ export function TurnIndex(props: TurnIndexProps) {
 
   // 一覧が末尾（いちばん新しい指示）まで見えているか。スクロールと大きさの変化のたびに測る。
   // 末尾にいて、ターンを開いておらず、左のターミナルも跳ばしていなければ、「最新へ移動」は何もしないので出さない。
-  // 一覧の高さが変わったとき（上の現在の札が伸びた、窓を縮めた）、末尾にいて何も開いていなければ、末尾に留める。
+  // 一覧の高さが変わったとき（上の現在のカードが伸びた、ウィンドウを縮めた）、末尾にいて何も開いていなければ、末尾に留める。
   const [atEnd, setAtEnd] = useState(true);
   const stick = useRef(true);
-  // 大きさの見張りは最初の描画の関数を持ち続けるので、開いているターンは ref で読む。
+  // 大きさの監視は最初の描画の関数を持ち続けるので、開いているターンは ref で読む。
   const openNow = useRef(openSeq);
   openNow.current = openSeq;
   const measureEnd = () => {
@@ -148,8 +148,8 @@ export function TurnIndex(props: TurnIndexProps) {
   }, []);
   const showLatest = !atEnd || openSeq !== null || props.turnJump !== null;
 
-  // 閉じたターンの中身の控え。畳んで出る動きの間だけ描く。
-  // 控えは毎回の描画の後で更新する（中身は開いたあとに読み込まれて届くので、開いた瞬間の値では足りない）。
+  // 閉じたターンの中身の控え。折りたたんで出る動きの間だけ描く。
+  // 控えは毎回の描画の後で更新する（中身は開いたあとに読み込まれて到着するので、開いた瞬間の値では足りない）。
   type OpenBody = { seq: number; items: TranscriptItem[] };
   const lastOpen = useRef<OpenBody | null>(null);
   const [closing, setClosing] = useState<OpenBody | null>(null);
@@ -157,11 +157,11 @@ export function TurnIndex(props: TurnIndexProps) {
   const closingRef = useRef<HTMLDivElement>(null);
   const lastScope = useRef(scope);
   const prevRows = useRef(0);
-  // 伸びて入る動き。開いたターンの寄せは、これが終わったあとの大きさで行う。
+  // 伸びて入る動き。開いたターンのスクロールは、これが終わったあとの大きさで行う。
   const growing = useRef<Animation | null>(null);
   useLayoutEffect(() => {
     growing.current = null;
-    // セッションやサブエージェントが替わったら、前の控えは捨てる（別のものの中身を畳まない）。
+    // セッションやサブエージェントが替わったら、前の控えは捨てる（別のものの中身を折りたたまない）。
     if (lastScope.current !== scope) {
       lastScope.current = scope;
       lastOpen.current = null;
@@ -179,16 +179,16 @@ export function TurnIndex(props: TurnIndexProps) {
   });
   useLayoutEffect(() => {
     if (!closing) return;
-    // 描く先の行が無い（消えた、開き直した）なら、畳むものが無いので控えを捨てる。
+    // 描く先の行が無い（消えた、開き直した）なら、折りたたむものが無いので控えを捨てる。
     if (!closingRef.current) { setClosing(null); return; }
     let alive = true;
     void collapseOut(closingRef.current).then(() => { if (alive) setClosing(null); });
     return () => { alive = false; };
   }, [closing]);
 
-  // 開いたターンは中身ごと見える位置へ寄せる。動かすのは目次の一覧だけにする。
+  // 開いたターンは中身ごと見える位置へスクロールする。動かすのは目次の一覧だけにする。
   // scrollIntoView は WebKit で外側の箱（アプリ全体）までずらし、手で戻せなくなる。
-  // 伸びて入る間は、伸び切ったあとの大きさで寄せる（伸びる前に測ると、中身が下へはみ出す）。
+  // 伸びて入る間は、伸び切ったあとの大きさでスクロールする（伸びる前に測ると、中身が下へはみ出す）。
   useEffect(() => {
     const list = listRef.current;
     const item = openSeq === null ? null : openRef.current;
@@ -220,7 +220,7 @@ export function TurnIndex(props: TurnIndexProps) {
     if (to !== null) {
       // 端で止まっても、矢印で一覧がスクロールしないように既定の動きは止める。
       e.preventDefault();
-      // 畳んで出る途中の行（disabled）は飛ばす。
+      // 折りたたんで出る途中の行（disabled）は飛ばす。
       const rowsNow = [...(listRef.current?.querySelectorAll<HTMLElement>('.turn-row:not(:disabled)') ?? [])];
       rowsNow[rowsNow.indexOf(e.currentTarget as HTMLElement) + (to - i)]?.focus();
       return;

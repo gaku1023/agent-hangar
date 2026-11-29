@@ -30,7 +30,7 @@ describe('AddAccountDialog', () => {
     expect(sent(onAction, 'account.add.preview').at(-1)).toEqual({ type: 'account.add.preview', name: 'univ', dir: '' });
   });
 
-  it('場所は、名前に合った答えが届くと ~ の形で埋まる。古い名前の答えでは埋めない', () => {
+  it('場所は、名前に合った答えが到着すると ~ の形で埋まる。古い名前の答えでは埋めない', () => {
     const { rerender } = mount();
     fireEvent.change(nameField(), { target: { value: 'univ' } });
     rerender({ preview: preview({ name: 'uni', dir: `${HOME}/.claude-uni` }) });
@@ -90,7 +90,7 @@ describe('AddAccountDialog', () => {
     expect(screen.getByText('この設定ディレクトリはすでにあります。足りないリンクだけを追加します。')).toBeInTheDocument();
   });
 
-  it('「選ぶ…」はホームから Finder を開き、選んだフォルダを場所に入れる。殻が無ければ出さない', () => {
+  it('「選ぶ…」はホームから Finder を開き、選んだフォルダを場所に入れる。Rust 側が無ければ出さない', () => {
     const { onAction, rerender } = mount({ picked: { path: '/old', n: 3 } });
     // 開く前に選んだ結果は使わない。
     expect(dirField()).toHaveValue('');
@@ -101,7 +101,7 @@ describe('AddAccountDialog', () => {
     expect(sent(onAction, 'account.add.preview').at(-1)).toEqual({ type: 'account.add.preview', name: '', dir: '~/.claude-univ' });
   });
 
-  it('殻の外では「選ぶ…」を出さない', () => {
+  it('デスクトップアプリの外では「選ぶ…」を出さない', () => {
     mount({ desktop: false });
     expect(screen.queryByRole('button', { name: '選択…' })).toBeNull();
   });

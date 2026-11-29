@@ -57,7 +57,7 @@ async function mounted(over: { boot?: BootstrapDto; api?: Partial<ApiClient>; te
   return { ...m, wsHandlers: m.handlers };
 }
 
-/** デスクトップの殻の偽物。殻の中かどうかだけを表示試験に使い、どの命令も呼ばれない前提で置く。 */
+/** デスクトップの Rust 側の偽物。デスクトップアプリの中かどうかだけを表示試験に使い、どの命令も呼ばれない前提で置く。 */
 const fakeShell = (): NonNullable<RuntimeDeps['desktop']> => ({
   openLog: vi.fn(), restart: vi.fn(), pickFolder: vi.fn(async () => null), applyConfigSync: vi.fn(), restoreConfigSync: vi.fn(), setupIntegration: vi.fn(),
   update: { status: vi.fn(async () => { throw new Error('not allowed'); }), check: vi.fn(), download: vi.fn(), install: vi.fn() },
@@ -98,7 +98,7 @@ describe('Root', () => {
     const arrived = (id: string) => ({ ...lost, id, name: id, path: null, unresolved: { kind: 'elsewhere' as const, previousPath: `/o/${id}`, deviceName: 'Mac mini' } });
     const bootWith = (projects: BootstrapDto['projects']): BootstrapDto => ({ ...boot, projects: [...boot.projects, ...projects] });
 
-    it('起動時には、場所の消えたプロジェクトがあってもダイアログを出さない。帯の 4 つ目の錠剤に 1 件と出て、届いただけの 3 件は数えない', async () => {
+    it('起動時には、場所の消えたプロジェクトがあってもダイアログを出さない。バナーの 4 つ目の錠剤に 1 件と出て、到着しただけの 3 件は数えない', async () => {
       await mounted({ boot: bootWith([lost, arrived('x1'), arrived('x2'), arrived('x3')]) });
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(screen.getByRole('button', { name: 'パスが不明なプロジェクト 1' })).toBeInTheDocument();
@@ -125,7 +125,7 @@ describe('Root', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('他の PC から届いただけのプロジェクトは、帯に数えず、プロジェクトの一覧に「この PC にパスがありません」の札で出る。札から「場所を再指定」が開く', async () => {
+    it('他の PC から到着しただけのプロジェクトは、バナーに数えず、プロジェクトの一覧に「この PC にパスがありません」のカードで出る。カードから「場所を再指定」が開く', async () => {
       const { setHash } = await mounted({ boot: bootWith([arrived('x1'), arrived('x2')]) });
       expect(screen.queryByRole('button', { name: /^パスが不明なプロジェクト/ })).toBeNull();
       act(() => setHash('#/projects'));
@@ -137,7 +137,7 @@ describe('Root', () => {
       expect(screen.getByRole('dialog', { name: 'x1 はこの PC にパスがありません' })).toHaveTextContent('Mac mini でのパス');
     });
 
-    it('同期で他の PC のプロジェクトが降りたら、札を 1 枚だけ出す。「あとで決める」で下がる', async () => {
+    it('同期で他の PC のプロジェクトが降りたら、通知カードを 1 枚だけ出す。「あとで決める」で下がる', async () => {
       const { handlers } = await mounted();
       act(() => { for (const id of ['x1', 'x2', 'x3']) handlers[0]!.onEvent({ type: 'project.upsert', project: arrived(id) }); });
       await flush();
@@ -147,7 +147,7 @@ describe('Root', () => {
       expect(screen.queryByText(/件を受信しました/)).toBeNull();
     });
 
-    it('札の「プロジェクトで表示」で、プロジェクトの一覧へ移る', async () => {
+    it('通知カードの「プロジェクトで表示」で、プロジェクトの一覧へ移る', async () => {
       const { handlers } = await mounted();
       act(() => handlers[0]!.onEvent({ type: 'project.upsert', project: arrived('x1') }));
       await flush();
@@ -168,7 +168,7 @@ describe('Root', () => {
     expect(screen.queryByText('hello')).toBeNull();
     vi.useRealTimers();
   });
-  it('切断の帯は秒を刻む', () => {
+  it('切断のバナーは秒を刻む', () => {
     vi.useFakeTimers();
     const { rt, deps, handlers } = make();
     rt.start();
@@ -204,7 +204,7 @@ describe('Root', () => {
     expect(screen.getByLabelText('コマンドパレット')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
-    // 仮の板を本物のパレットに差し替えたので、見出しの文字ではなく入力欄のラベルで探す。
+    // 仮のパネルを本物のパレットに差し替えたので、見出しの文字ではなく入力欄のラベルで探す。
     expect(screen.getByLabelText('コマンドパレット')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByLabelText('コマンドパレット')).toBeNull();
@@ -256,7 +256,7 @@ describe('Root', () => {
     const group = screen.getByRole('radiogroup', { name: 'サブエージェント' });
     expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['メイン会話', 'agent-1']);
   });
-  it('ターミナルの状態は SessionScreen まで届く', async () => {
+  it('ターミナルの状態は SessionScreen まで到達する', async () => {
     const run: RunDto = { id: 'r1', sessionId: 's1', deviceId: 'd', kind: 'start', tmuxName: 'hangar-r1', pid: null, startedAt: Date.now(), endedAt: null, endReason: null, heartbeatAt: 1 };
     const tab: TabDto = { id: 'r1', runId: 'r1', sessionId: 's1', kind: 'agent', title: 'Claude', tmuxName: 'hangar-r1', createdAt: 1, closedAt: null };
     const host: TerminalHost = { ...terminals, status: () => 'error' };
@@ -274,7 +274,7 @@ describe('Root', () => {
 describe('フェーズ 3 のショートカットとオーバーレイ', () => {
   const key = (init: KeyboardEventInit) => fireEvent.keyDown(window, init);
 
-  describe('⌘⇧J で統括の柱を開け閉めする', () => {
+  describe('⌘⇧J で統括のパネルを開け閉めする', () => {
     const withOrch = (enabled: boolean): BootstrapDto => ({ ...boot, settings: { ...boot.settings, orchestrator: { enabled, sessionId: enabled ? 'o1' : null } } as BootstrapDto['settings'] });
     const stored = () => localStorage.getItem('hangar.orchestrator.open');
     it('統括があれば開閉が替わる', async () => {
@@ -610,7 +610,7 @@ describe('フェーズ 4 のオーバーレイ', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  // 確認の中のボタンにフォーカスがあるときの Esc は、確認の殻が受けて既定を止める。
+  // 確認の中のボタンにフォーカスがあるときの Esc は、確認の Rust 側が受けて既定を止める。
   // Root の Esc も重ねて閉じると、戻ったはずの未解決のダイアログまで「あとで」で閉じてしまう。
   it('一覧から削除の確認の中の Esc は 1 度だけ閉じ、未解決のダイアログへ戻る', async () => {
     const { rt } = await mounted();
@@ -637,7 +637,7 @@ describe('キーの見直し', () => {
   };
   const wheel = (deltaX: number, deltaY = 0, target: EventTarget = window) =>
     act(() => { target.dispatchEvent(new WheelEvent('wheel', { deltaX, deltaY, bubbles: true })); });
-  // スワイプはデスクトップの殻の中だけの機能で、指の位相が届くことが前提になる。
+  // スワイプはデスクトップアプリの中だけの機能で、指の位相が到着することが前提になる。
   const shell = () => window as unknown as { __hangarPhaseAware?: boolean; __hangarSwipeBegin?: () => void; __hangarSwipeEnd?: () => void };
   const phaseOn = () => { shell().__hangarPhaseAware = true; };
   const beginGesture = () => act(() => { shell().__hangarSwipeBegin!(); });
@@ -665,7 +665,7 @@ describe('キーの見直し', () => {
     expect(key({ key: 'w', metaKey: true }).defaultPrevented).toBe(true);
   });
 
-  // セッション画面の ⌘W は窓（アプリ）を閉じない。閉じてよいのはフォーカスのあるペインのシェルタブだけである。
+  // セッション画面の ⌘W はウィンドウ（アプリ）を閉じない。閉じてよいのはフォーカスのあるペインのシェルタブだけである。
   const sessionWithShell = async () => {
     const m = await mounted();
     act(() => m.setHash('#/session/s1'));
@@ -676,14 +676,14 @@ describe('キーの見直し', () => {
   };
   const paneHost = (tabId: string) => document.querySelector<HTMLElement>(`.term-host[data-tab="${tabId}"]`)!;
 
-  it('セッション画面の ⌘W は、Claude のタブでも窓に渡さず、何も閉じない', async () => {
+  it('セッション画面の ⌘W は、Claude のタブでもウィンドウに渡さず、何も閉じない', async () => {
     const { rt } = await sessionWithShell();
     const emit = vi.spyOn(rt, 'emit');
     expect(key({ key: 'w', metaKey: true }).defaultPrevented).toBe(true);
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it('run の無いセッション画面でも ⌘W は窓に渡さない', async () => {
+  it('run の無いセッション画面でも ⌘W はウィンドウに渡さない', async () => {
     const { rt, setHash } = await mounted();
     act(() => setHash('#/session/s1'));
     await flush();
@@ -730,7 +730,7 @@ describe('キーの見直し', () => {
     expect(emit).toHaveBeenCalledWith({ type: 'tab.close', tabId: 't2' });
   });
 
-  it('確認ダイアログを開いている間の ⌘W は、裏のシェルタブを閉じず、窓にも渡さない', async () => {
+  it('確認ダイアログを開いている間の ⌘W は、裏のシェルタブを閉じず、ウィンドウにも渡さない', async () => {
     const { rt } = await sessionWithShell();
     act(() => rt.emit({ type: 'tab.select', tabId: 't2' }));
     act(() => rt.emit({ type: 'session.kill', runId: 'r1', working: true, shellTabs: 1 }));
@@ -867,7 +867,7 @@ describe('キーの見直し', () => {
     await ctrlBInFields();
   });
 
-  it('Windows の会話の画面でも、Ctrl+Shift+B と帯のボタンとパレットはサイドバーを開閉する', async () => {
+  it('Windows の会話の画面でも、Ctrl+Shift+B とバーのボタンとパレットはサイドバーを開閉する', async () => {
     setClientUserAgent(WINDOWS_UA);
     const { rt, input } = await conversation();
     const emit = vi.spyOn(rt, 'emit');
@@ -913,7 +913,7 @@ describe('キーの見直し', () => {
     key(ctrlB, outside);
     expect(focus).toHaveBeenLastCalledWith('t2');
     expect(input).toHaveBeenLastCalledWith('t2', '\x02');
-    // 枠の帯（ターミナルの外）で打った Ctrl+B は、その枠のターミナルへ。
+    // 枠のバー（ターミナルの外）で打った Ctrl+B は、その枠のターミナルへ。
     const band = paneHost('r1').closest('.term-pane')!;
     key(ctrlB, band);
     expect(focus).toHaveBeenLastCalledWith('r1');
@@ -1236,7 +1236,7 @@ describe('キーの見直し', () => {
     } finally { vi.useRealTimers(); restore(); }
   });
 
-  it('位相が届く環境でも、時間では確定しない', async () => {
+  it('位相が到着する環境でも、時間では確定しない', async () => {
     // 時間で打ち切る経路を残すと、合図が遅れた回に、指を置いたまま画面が動く。
     const { setHash, go } = await mounted();
     act(() => setHash('#/projects'));
@@ -1263,7 +1263,7 @@ describe('キーの見直し', () => {
   });
 
   it('離した後の惰性で矢印が戻ってこない', async () => {
-    // 指が離れた後もホイールは流れ続ける。それを拾って描き直すと、矢印が消えないまま残る。
+    // 指が離れた後もホイールは流れ続ける。それを検出して描き直すと、矢印が消えないまま残る。
     const { setHash } = await mounted();
     act(() => setHash('#/projects'));
     phaseOn();
@@ -1311,8 +1311,8 @@ describe('キーの見直し', () => {
     expect(go).not.toHaveBeenCalled();
   });
 
-  it('アプリの最初の頁からはスワイプでも戻らない', async () => {
-    // デスクトップでは、その手前がサーバーの起動を待つ頁である。そこへ戻ると二度と遷移せず詰む。
+  it('アプリの最初のページからはスワイプでも戻らない', async () => {
+    // デスクトップでは、その手前がサーバーの起動を待つページである。そこへ戻ると二度と遷移せず詰む。
     const { go } = await mounted();
     phaseOn();
     beginGesture();
@@ -1359,7 +1359,7 @@ describe('キーの見直し', () => {
   });
 
   it('箱の端から始めた手勢は、途中で箱に余地ができても画面のもの', async () => {
-    // 箱は引かれている間に実際にスクロールし、持ち主の判定が打鍵ごとに裏返る。
+    // 箱は引かれている間に実際にスクロールし、所有者の判定が打鍵ごとに裏返る。
     // そのたびに積みを捨てていたので、箱の上では矢印が戻ったり荒ぶっていた。
     const { setHash, go } = await mounted();
     act(() => setHash('#/projects'));
@@ -1372,7 +1372,7 @@ describe('キーの見直し', () => {
     document.body.appendChild(box);
     beginGesture();
     for (let i = 0; i < 3; i++) wheel(-30, 0, box);
-    // 同じ手勢の途中で箱に余地ができても、持ち主は変わらない。
+    // 同じ手勢の途中で箱に余地ができても、所有者は変わらない。
     box.scrollLeft = 150;
     for (let i = 0; i < 3; i++) wheel(-30, 0, box);
     endGesture();
@@ -1380,8 +1380,8 @@ describe('キーの見直し', () => {
     box.remove();
   });
 
-  describe('Windows の殻のスワイプ', () => {
-    // Windows の殻は指の位相を送らない。打鍵が短く途切れたことを「指が離れた」の合図にする。
+  describe('Windows の Rust 側のスワイプ', () => {
+    // Windows の Rust 側は指の位相を送らない。打鍵が短く途切れたことを「指が離れた」の合図にする。
     const windowsShell = async () => {
       setClientUserAgent(WINDOWS_UA);
       const m = await mounted({ desktop: fakeShell() });
@@ -1542,7 +1542,7 @@ describe('キーの見直し', () => {
       expect(go).not.toHaveBeenCalled();
     });
 
-    it('アプリの最初の頁からは戻らない', async () => {
+    it('アプリの最初のページからは戻らない', async () => {
       setClientUserAgent(WINDOWS_UA);
       const { go } = await mounted({ desktop: fakeShell() });
       vi.useFakeTimers();
@@ -1563,7 +1563,7 @@ describe('キーの見直し', () => {
     });
   });
 
-  it('macOS の殻で位相が届いていなければ、時間では動かない', async () => {
+  it('macOS の Rust 側で位相が到着していなければ、時間では動かない', async () => {
     const { go, setHash } = await mounted({ desktop: fakeShell() });
     act(() => setHash('#/projects'));
     for (let i = 0; i < 8; i++) wheel(-30);
@@ -1579,17 +1579,17 @@ describe('キーの見直し', () => {
       return ev;
     };
 
-    it('殻の中では、戻るボタンで戻り、進むボタンで進む', async () => {
+    it('デスクトップアプリの中では、戻るボタンで戻り、進むボタンで進む', async () => {
       const { go, setHash } = await mounted({ desktop: fakeShell() });
       act(() => setHash('#/projects'));
-      // WebView2 の既定（mouseup の既定の動作で履歴を動かす）は、最初の頁の手前の起動の頁まで戻ってしまうので止める。
+      // WebView2 の既定（mouseup の既定の動作で履歴を動かす）は、最初のページの手前の起動のページまで戻ってしまうので止める。
       expect(mouseUp(3).defaultPrevented).toBe(true);
       expect(go).toHaveBeenLastCalledWith(-1);
       expect(mouseUp(4).defaultPrevented).toBe(true);
       expect(go).toHaveBeenLastCalledWith(1);
     });
 
-    it('Windows の殻でも同じに効く', async () => {
+    it('Windows の Rust 側でも同じに効く', async () => {
       setClientUserAgent(WINDOWS_UA);
       const { go, setHash } = await mounted({ desktop: fakeShell() });
       act(() => setHash('#/projects'));
@@ -1627,7 +1627,7 @@ describe('キーの見直し', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
-    it('アプリの最初の頁からは戻らない', async () => {
+    it('アプリの最初のページからは戻らない', async () => {
       const { go } = await mounted({ desktop: fakeShell() });
       mouseUp(3);
       expect(go).not.toHaveBeenCalled();
@@ -1915,7 +1915,7 @@ describe('画面に入ったときの一覧のフォーカス（C1）', () => {
       expect(document.activeElement).toBe(rows());
     }
   });
-  // Paused の入力（B1）。Dialog の殻が持つ Esc と、開いた元へのフォーカスの戻りを Root ごしに確かめる。
+  // Paused の入力（B1）。Dialog の枠が持つ Esc と、開いた元へのフォーカスの戻りを Root ごしに確かめる。
   it('「⋯」から Paused の入力を開き、Esc で閉じると「⋯」へフォーカスが戻る', async () => {
     await mounted();
     const more = screen.getByRole('button', { name: 'せっしょん のメニュー' });

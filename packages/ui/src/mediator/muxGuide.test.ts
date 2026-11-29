@@ -33,7 +33,7 @@ describe('セッションを始める前の止め（B2）', () => {
     expect(transition(initialState(), storeWith(READY), action({ type: 'session.resume', id: 's1' })).effects).toEqual([{ kind: 'api.resume', sessionId: 's1' }]);
     expect(transition(initialState(), storeWith(null), action({ type: 'session.resume', id: 's1' })).effects).toEqual([{ kind: 'api.resume', sessionId: 's1' }]);
   });
-  it('再開に準備の鍵が添えてあれば、送る要求に載せ、右下の札で進みを受けるために覚える', () => {
+  it('再開に準備の鍵が添えてあれば、送る要求に載せ、右下の通知カードで進みを受けるために覚える', () => {
     const r = transition(initialState(), storeWith(READY), action({ type: 'session.resume', id: 's1', prepKey: 'key-resume1' }));
     expect(r.effects).toEqual([{ kind: 'api.resume', sessionId: 's1', prepKey: 'key-resume1' }]);
     expect(r.state.launchPrep).toEqual({ key: 'key-resume1', model: null, name: null, resume: true });
@@ -89,8 +89,8 @@ describe('再確認（B1、B2、B3 が共有する）', () => {
   });
 });
 
-// adopt（hangar に移動）は外の claude を終わらせてから hangar の tmux で起こすので、無ければ元の会話を止めたまま失敗する。
-// attach も hangar の tmux のペインで `claude attach` を起こすので、無ければ断られる。どちらも始める前に止める。
+// adopt（hangar に移動）は外の claude を終わらせてから hangar の tmux で起動するので、無ければ元の会話を止めたまま失敗する。
+// attach も hangar の tmux のペインで `claude attach` を起動するので、無ければ断られる。どちらも始める前に止める。
 describe('hangar に移動と接続も止める', () => {
   it('adopt は確認の前に止め、見つかったら確認へ進む', () => {
     const g = transition(initialState(), storeWith(MISSING), action({ type: 'session.adopt', id: 's1' }));
@@ -119,7 +119,7 @@ describe('hangar に移動と接続も止める', () => {
   });
 });
 
-// 引き継ぎは、ほかの PC の claude を停止してからこの PC で再開する。無いまま進むと、相手を止めたあとで再開に失敗する。
+// 引き継ぎは、ほかの PC の claude を停止してからこの PC で再開する。無いまま進むと、他の PC の claude を止めたあとで再開に失敗する。
 describe('引き継ぎ（session.takeover.start）も止める', () => {
   const plan: ResumeHerePlanDto = {
     sessionId: 's1',

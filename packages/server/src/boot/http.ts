@@ -67,7 +67,7 @@ export type ListeningParts = {
   port: number;
   /** 組み上がったアプリを差し込む。差し込むまでは、どの要求にも 503 を返す。 */
   serve(handler: Fetch): void;
-  /** 残った keep-alive の接続を切ってから listen を閉じる。WebSocket を畳んだ後に呼ぶ。 */
+  /** 残った keep-alive の接続を切ってから listen を閉じる。WebSocket を終了した後に呼ぶ。 */
   stop(): Promise<void>;
 };
 
@@ -102,25 +102,25 @@ export async function bootListen(opts: Pick<StartOptions, 'port' | 'host'>, home
 export type HttpParts = {
   /** 端末の中継を閉じる。 */
   stopRelay(): void;
-  /** ほかの PC の会話の見張りを全部止める（長いポーリングを出し切らない）。 */
+  /** ほかの PC の会話の監視を全部止める（長いポーリングを出し切らない）。 */
   stopPeerChat(): void;
-  /** 統括の会話の見張り。起動の手続きの最後に start() を呼び、閉じるときに stop() を呼ぶ。 */
+  /** 統括の keeper。起動の手続きの最後に start() を呼び、閉じるときに stop() を呼ぶ。 */
   orchestrator: OrchestratorKeeper;
-  /** 机の音声のサービス。閉じるときに stop() を呼ぶ。補助が無い環境では何も起こさない。 */
+  /** 机の音声のサービス。閉じるときに stop() を呼ぶ。補助が無い環境では何も起動しない。 */
   voice: VoiceService;
-  /** 翻訳のサーバの見張り。閉じるときに stop() を呼び、hangar が起こした plamo-translate を止める。 */
+  /** 翻訳のサーバの監視。閉じるときに stop() を呼び、hangar が起動した plamo-translate を止める。 */
   translator: PlamoTranslator;
 };
 
 /**
  * HTTP と MCP のアプリを組んで待ち受けに差し込み、WebSocket の経路を結ぶ。
  * ここで作る部品は端末の中継（PtyRelay）だけで、残りは前の関数が作った部品を createApp の依存へ並べる。
- * serverDir は、サーバの入口のファイルがある場所である。UI の置き場所の既定をそこから決める。
+ * serverDir は、サーバの入口のファイルがある場所である。UI のディレクトリの既定をそこから決める。
  */
 export function bootHttp(p: {
   home: HomeParts; delivery: DeliveryParts; sync: SyncParts; indexing: IndexingParts; listening: ListeningParts; runs: RunsParts; schedules: AppDeps['schedules']; summary: SummaryParts; trash: TrashParts; takeover: Pick<TakeoverParts, 'setNotePane' | 'service'>;
   opencode: Pick<OpencodeParts, 'options' | 'providers' | 'exporter' | 'transfer' | 'serves'>;
-  /** スマホの受信箱の素。opencode の入り切りで組み直させる。 */
+  /** スマホの受信箱の素。opencode の入り切りで再構成させる。 */
   mobile: Pick<MobileParts, 'settingsChanged'>;
   /** Codex の検出と選択肢。スマホの問い合わせと同じ一覧を使う（server.ts で 1 つ作る）。 */
   codex: { local: LocalCodex; options: CodexOptionsService };
@@ -129,7 +129,7 @@ export function bootHttp(p: {
   opts: Pick<StartOptions, 'uiDist'>; serverDir: string;
   /** 別の PC への起動の承認待ち（boot/peer.ts）。渡せば、承認の口と、MCP からの承認待ちの預け口を持つ。 */
   peer?: Pick<PeerParts, 'syncNow'>;
-  /** ほかの PC の会話の頼みを受ける部品（boot/peerChat.ts）。渡せば、bootstrap が預かりを運ぶ。 */
+  /** ほかの PC の会話の頼みを受ける部品（boot/peerChat.ts）。渡せば、bootstrap が保留を運ぶ。 */
   peerChat?: { host: Pick<PeerChatHost, 'queued' | 'local' | 'rush'>; asks: Pick<AskWatch, 'snapshot' | 'check'> };
   /** 統括への出来事の送り込み（boot/orchestratorFeed.ts）。渡せば、統括を新しい会話へ切り替えられる（申し送りと引き継ぎを渡す口）。 */
   orchestratorFeed?: Pick<OrchestratorFeedParts, 'feed' | 'inputEmpty' | 'sendEvent' | 'handoffFacts'>;
@@ -138,20 +138,20 @@ export function bootHttp(p: {
   const { db, settings, device } = home;
   const { server, port } = listening;
   // 終了した run の Claude のタブには繋がせない。attachTarget がその判断を持つ。
-  // attach が終わったら、画面が閉じたかもしれないので run の見張りを急がせる（待機中の見張りは間が空く）。
-  // ほかの PC の会話の画面から開く SSH のシェルタブ。relay は tmux のタブより先にこちらへ分ける（手元に tmux が無くても開ける）。
+  // attach が終わったら、画面が閉じたかもしれないので run の監視を急がせる（待機中の監視は間が空く）。
+  // ほかの PC の会話の画面から開く SSH のシェルタブ。relay は tmux のタブより先にこちらへ分ける（ローカルに tmux が無くても開ける）。
   const remoteShell = bootRemoteShell({ db, selfId: device.id, spawn: nodePtySpawn, broadcast: (ev) => { delivery.hub.broadcast(ev); } });
   const relay = new PtyRelay({ token: home.token, port, tmux: runs.mux(), remote: (id) => remoteShell.connector(id), resolveTab: (id) => runs.runs.attachTarget(id)?.tmuxName ?? null, spawn: nodePtySpawn, controlTab: (id) => runs.runs.attachTarget(id)?.kind === 'shell', onExit: () => runs.runs.stir() });
   // 引き継がれて止める claude の端末へ、止める理由の 1 行を差し込めるようにする。
   takeover.setNotePane((tmuxName, text) => { relay.note(tmuxName, text); });
-  // 配布版（Tauri のバンドル）では UI の置き場所を環境変数 HANGAR_UI_DIST で受ける。
+  // 配布版（Tauri のバンドル）では UI のディレクトリを環境変数 HANGAR_UI_DIST で受ける。
   // 入口（main.ts）が読んで消してから opts.uiDist で渡す。無ければリポジトリ内の packages/ui/dist を使う。
   const uiDist = p.opts.uiDist ?? path.resolve(p.serverDir, '../../ui/dist');
   // opencode の検出（ベータ）。版は聞かれたときに 1 度だけ読み、同じファイルなら覚えた版を返す。
   const opencode = new LocalOpencode({ bin: () => findOpencode() });
   // Codex の検出と選択肢（ベータ）。版は 1 度だけ読んで覚え、ログインの有無は聞かれるたびに読む。codex debug models は空の環境で打つ。
   const { local: codex, options: codexOptions } = p.codex;
-  // 設定の書き替えは 1 か所で受ける。設定の同期で届いた hangar の好み（hangar:）も、同じ口でサーバの中の設定に入れる
+  // 設定の書き替えは 1 か所で受ける。設定の同期で受信した hangar の好み（hangar:）も、同じ口でサーバの中の設定に入れる
   // （ファイルだけ書くと、走っているサーバの入れ物が古いまま、次の書き替えで上書きされる）。
   const updateSettings = (patch: Partial<SettingsDto>) => applySettingsPatch({
     home: home.home, box: settings,
@@ -166,7 +166,7 @@ export function bootHttp(p: {
     onSummaryCap: summary.rebuildClaude,
     publishConfigSync: sync.publishConfigSync,
     onOpencodeEnabled: () => { p.mobile.settingsChanged(); indexing.onSettingsChanged(); runs.agentUsage.refresh(); },
-    // 統括の入り切りとモデルの変更を、見張りが受けて起こす・止まる。
+    // 統括の入り切りとモデルの変更を、keeper が受けて起動する・止まる。
     // 系譜が変わったら、devices の自分の行の様子に載せ直す（ほかの PC がサイドバーから外すため）。
     onOrchestrator: () => { orchestrator.apply(); runs.refreshStatus(); },
     onPeerLaunchAccept: () => { runs.refreshStatus(); },
@@ -190,7 +190,7 @@ export function bootHttp(p: {
       userWords: recentUserWords(db, h.previousId, HANDOFF_USER_WORDS),
     }),
   });
-  // 統括の会話の見張り（orchestrator/keeper.ts）。会話の id と、利用者が止めたときの入り切りは、ここから設定へ書き、全部の画面へ配る。
+  // 統括の keeper（orchestrator/keeper.ts）。会話の id と、利用者が止めたときの入り切りは、ここから設定へ書き、全部の画面へ配る。
   const orchestrator: OrchestratorKeeper = new OrchestratorKeeper({
     settings: () => orchestratorOf(settings.current.orchestrator),
     save: (patch) => {
@@ -203,22 +203,22 @@ export function bootHttp(p: {
     providerOf: (id) => { const r = providerIdOf.get(id) as { provider: string } | undefined; return r && isAgentKind(r.provider) ? r.provider : null; },
     liveStatus: (id) => liveStatusOf(id),
     onLiveChange: (cb) => delivery.live.onChange(cb),
-    // 切り替え（docs/design.md「統括」の切り替えの手順）。手すきは、idle で、出来事と許可の預かりが空で、入力欄が空のとき。
+    // 切り替え（docs/design.md「統括」の切り替えの手順）。手すきは、idle で、出来事と許可の保留が空で、入力欄が空のとき。
     ...(p.orchestratorFeed ? switchDeps(p.orchestratorFeed) : {}),
     startedAt: (id) => (db.prepare('select started_at s from sessions where id = ?').get(id) as { s: number | null } | undefined)?.s ?? null,
     contextTokens: (id) => getSession(db, delivery.live.current(), id, { deviceId: device.id, now: Date.now })?.stats.contextTokens ?? null,
-    // 再開できる会話か（orchestrator/resumable.ts）。Claude Code は本文の写しがあるとき、Codex と opencode は相手の会話の id があるとき。
+    // 再開できる会話か（orchestrator/resumable.ts）。Claude Code は本文のコピーがあるとき、Codex と opencode はエージェント側の会話の id があるとき。
     resumable: (id) => orchestratorResumable(db, id),
   });
-  // 見張りの状態（止まった、切り替え中）が変わったら、全部の画面へ配る。柱のメニューと上端の棒が読む。
+  // 監視の状態（止まった、切り替え中）が変わったら、全部の画面へ配る。パネルのメニューと上端の棒が読む。
   orchestrator.onState((state) => { delivery.hub.broadcast({ type: 'orchestrator.state', state }); });
   // 統括の文脈が太ったら、送り込みの側が idle を見て、新しい会話への切り替え（reason auto）を頼む（docs/design.md「統括」の太ったとき）。
   p.orchestratorFeed?.feed.bindFresh(() => orchestrator.fresh('auto').ok);
-  // AI の英語の返答と思考の翻訳（translate/）。plamo-translate のサーバは訳すときに起こし、使わなければ止める。
+  // AI の英語の返答と思考の翻訳（translate/）。plamo-translate のサーバは訳すときに起動し、使わなければ止める。
   const plamo = new PlamoTranslator(realPlamoDeps((m) => { console.log(`[translate] ${m}`); }), () => translateEnglishOf(home.settings.current));
   plamo.startWatch();
   const translate = new TranslateService(plamo, () => translateEnglishOf(home.settings.current));
-  // 机の音声（voice/service.ts）。補助は常に聞くのときと、押す・切り替え・読み上げ・準備が来たときだけ起こす。
+  // 机の音声（voice/service.ts）。補助は常に聞くのときと、押す・切り替え・読み上げ・準備が来たときだけ起動する。
   const voiceBin = resolveVoiceBin(process.env, process.platform, fs.existsSync);
   const titles = db.prepare('select coalesce(n.name, s.custom_title, s.ai_title, s.first_prompt) t from sessions s left join session_notes n on n.session_id = s.id where s.deleted_at is null order by s.last_activity_at desc limit 100');
   const projectNames = db.prepare('select name from projects where deleted_at is null');
@@ -238,7 +238,7 @@ export function bootHttp(p: {
   // 強い声のターンの終わり（統括が入力待ちに戻った）を、実行中の一覧の変化で見る。
   delivery.live.onChange(() => { voice.onLiveChange(); });
   setHangarPrefsApplier((_home, patch) => { updateSettings(patch as Partial<SettingsDto>); });
-  // ほかの PC の会話の見張り。
+  // ほかの PC の会話の監視。
   // 画面の WebSocket の peerChat.watch と peerChat.unwatch、切断で見ている人を数え、いなくなれば止める。
   const dropsDir = path.join(home.home, 'drops');
   const peerChat = new PeerChatViewer({
@@ -267,11 +267,11 @@ export function bootHttp(p: {
     // 最初の索引づけと紐づけが済むまで偽。.app はこれを見て起動画面に残る。
     ready: () => home.life.started,
     settings: () => settings.current,
-    // 経路と MCP の道具も、起動の管理や要約と同じ言語の関数で文を出す。
+    // 経路と MCP のツールも、起動の管理や要約と同じ言語の関数で文を出す。
     language: home.language,
     updateSettings,
     live: () => delivery.live.current(), indexer: indexing.indexer, git: indexing.git, hub: delivery.hub, runs: runs.runs, schedules: p.schedules, external: runs.external, usage: runs.usage, digester: delivery.digester, permissionAsks: delivery.permissionAsks, hookDecisions: delivery.hookDecisions, asksOf: (provider) => delivery.agents.of(provider).asks, osNotices: delivery.osNotices,
-    // 預かり（UnreadHold）は boot/runs.ts が必ず起こすので、未読の数も預ける。
+    // 保留（UnreadHold）は boot/runs.ts が必ず起動するので、未読の数も保留する。
     holdUnread: true,
     summary: summary.api,
     trash: trash.trash,
@@ -287,15 +287,15 @@ export function bootHttp(p: {
       onFocus: () => sync.engine.onFocus(),
       pullBeforeLaunch: (timeoutMs) => sync.engine.pullBeforeLaunch(timeoutMs),
     },
-    // 降ろすのを諦めた項目。onError は 1 度しか鳴らないので、状態にも載せて後から見られるようにする。
+    // ダウンロードするのを諦めた項目。onError は 1 度しか鳴らないので、状態にも載せて後から見られるようにする。
     syncSkipped: () => sync.feed.skipped(),
     syncSweep: () => sync.feed.sweep(),
     syncOncePass: () => sync.feed.oncePass(),
     syncDiskShort: () => sync.feed.diskShort(),
     takeover: takeover.service,
-    // 手元を置き換えるかの確認。opencode の会話は、上げるために書き出した最後のファイルとメッセージの ID で比べる（sync/opencodeResume.ts）。
+    // ローカルを置き換えるかの確認。opencode の会話は、上げるために書き出した最後のファイルとメッセージの ID で比べる（sync/opencodeResume.ts）。
     resumeHereReplace: (sessionId) => compareOpencodeForResume({ db, home: home.home, deviceId: device.id, sessionId }) ?? compareForResume({ db, home: home.home, claudeDir: home.claudeDir, sessionId }),
-    // Claude は本文を ~/.claude に写して再開し、opencode は降ろした export を opencode に取り込んでから、Codex は rollout を $CODEX_HOME に写してから再開する（sync/resumeHere.ts の resumeHereFor）。
+    // Claude は本文を ~/.claude にコピーして再開し、opencode はダウンロードした export を opencode に取り込んでから、Codex は rollout を $CODEX_HOME にコピーしてから再開する（sync/resumeHere.ts の resumeHereFor）。
     resumeHere: (sessionId, overwrite) => resumeHereFor({
       db,
       claude: { db, home: home.home, claudeDir: home.claudeDir, check: (id) => { runs.runs.resumeCwdOf(id); }, resume: (id) => runs.runs.resume(id), pruneTranscripts: () => sync.pruneBackups('transcripts') },
@@ -308,7 +308,7 @@ export function bootHttp(p: {
         resume: (id) => runs.runs.resumeWith(id),
         pruneTranscripts: () => sync.pruneBackups('transcripts'),
       }),
-      // Codex は降ろした rollout を $CODEX_HOME（索引と同じ置き場）に写し、thread を握るこの PC の app-server を止めてから再開する（sync/codexResume.ts）。
+      // Codex はダウンロードした rollout を $CODEX_HOME（索引と同じディレクトリ）にコピーし、thread を握るこの PC の app-server を止めてから再開する（sync/codexResume.ts）。
       codex: () => ({
         db, home: home.home, deviceId: device.id,
         codexHome: () => defaultCodexHome(),
@@ -332,7 +332,7 @@ export function bootHttp(p: {
     // 利用者の opencode.json が許可を決めているかも、聞かれるたびに読み直して添える（設定の画面の許可のひな形の行）。
     opencodeStatus: async () => ({ ...(await opencode.status()), configPermissions: userConfigDefinesPermissions(home.home) }),
     codexOptions: (o) => codexOptions.get(o),
-    // 「今すぐ試す」を、その会話が最後に動いた PC で起こす（peer/screenWake.ts）。
+    // 「今すぐ試す」を、その会話が最後に動いた PC で起動する（peer/screenWake.ts）。
     ...(p.peer ? { wakeOwner: { ownerOf: (id: string) => ownerOf(home.db, home.device.id, id), wake: (id: string) => wakeOnOwner({ db: home.db, deviceId: home.device.id, peer: peerCallOf(), language: home.language, sync: () => p.peer!.syncNow() }, id) } } : {}),
     peerCall: {
       link: () => (sync.canCarryPeer() ? sync.peerLink() : null),
@@ -342,7 +342,7 @@ export function bootHttp(p: {
       version: VERSION,
     },
     ...(p.peerChat ? { peerQueued: () => p.peerChat!.host.queued(), peerRush: (id: string) => p.peerChat!.host.rush(id) } : {}),
-    // 統括がこの PC の会話の札に答える口。ほかの PC の答えと同じ答え手と記録を通す（同じ札に 2 度打たない）。
+    // 統括がこの PC の会話の質問に答える口。ほかの PC の答えと同じ答え手と記録を通す（同じ確認に 2 度打たない）。
     ...(p.peerChat ? { askLocal: p.peerChat.host.local, peerAsks: () => p.peerChat!.asks.snapshot(), askChanged: (id: string) => { p.peerChat!.asks.check(id); } } : {}),
     codexStatus: () => codex.status(),
     opencodeOptions: (dir, o) => p.opencode.options.get(dir, o),

@@ -5,7 +5,7 @@ import { parseRolloutName } from '../provider/codex/transcript/discover.ts';
 
 /**
  * 台帳（file_sync）の本文の鍵。Claude の鍵は 1 字も変えない（上げた本文の台帳を引き直せなくなる）。
- * ID は他端末から届いた値が混ざる経路があるので、組み立ての側でも形を検査する。
+ * ID は他端末から受信した値が混ざる経路があるので、組み立ての側でも形を検査する。
  * 検査が無いと、スラッシュ入りのセッション ID がサブエージェントの鍵と衝突する。
  */
 export function transcriptLedgerKey(deviceId: string, sessionUuid: string, agentId: string | null): string {
@@ -15,13 +15,13 @@ export function transcriptLedgerKey(deviceId: string, sessionUuid: string, agent
   return agentId === null ? `transcripts/${deviceId}/${sessionUuid}.jsonl.gz` : `transcripts/${deviceId}/${sessionUuid}/subagents/agent-${agentId}.jsonl.gz`;
 }
 
-/** opencode の本文の写しの相対パス（封じたメタの path）。`projects/` の外に置く（下に置くと、opencode を知らない版の PC が Claude の本文として取り込む）。 */
+/** opencode の本文のコピーの相対パス（封じたメタの path）。`projects/` の外に置く（下に置くと、opencode を知らない版の PC が Claude の本文として取り込む）。 */
 export function opencodeSyncPath(sessionId: string): string {
   if (!isSafeKeyId(sessionId)) throw new Error('invalid session id');
   return `opencode/${sessionId}.json`;
 }
 
-/** 封じたメタの path が opencode の本文の写しなら、その会話の ID を返す。違えば null。 */
+/** 封じたメタの path が opencode の本文のコピーなら、その会話の ID を返す。違えば null。 */
 export function opencodeSessionOfPath(rel: string): string | null {
   const m = /^opencode\/([^/]+)\.json$/.exec(rel);
   return m && isSafeKeyId(m[1]!) ? m[1]! : null;
@@ -31,9 +31,9 @@ export function opencodeSessionOfPath(rel: string): string | null {
 export const CODEX_THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * Codex の本文の写しの相対パス（封じたメタの path）。`projects/` と `opencode/` の外の `codex/` に置く。
- * 形は `$CODEX_HOME` の中の置き場にそろえ、`codex/sessions/YYYY/MM/DD/<名前>.jsonl` か、アーカイブ済みなら `codex/archived_sessions/<名前>.jsonl` である。
- * アーカイブの印はこの置き場で運ぶ（hangar の Archived とは別）。日付のフォルダは名前の日付にそろえる（codex unarchive の戻り先がこの形）。
+ * Codex の本文のコピーの相対パス（封じたメタの path）。`projects/` と `opencode/` の外の `codex/` に置く。
+ * 形は `$CODEX_HOME` の中のディレクトリにそろえ、`codex/sessions/YYYY/MM/DD/<名前>.jsonl` か、アーカイブ済みなら `codex/archived_sessions/<名前>.jsonl` である。
+ * アーカイブの印はこのディレクトリで運ぶ（hangar の Archived とは別）。日付のフォルダは名前の日付にそろえる（codex unarchive の戻り先がこの形）。
  * 名前は .jsonl.zst でも .jsonl に直す（上げるのは展開した jsonl である）。rollout の名前でなければ投げる。
  */
 export function codexSyncPath(name: string, archived: boolean): string {
@@ -46,7 +46,7 @@ export function codexSyncPath(name: string, archived: boolean): string {
 
 const CODEX_SYNC_RE = /^codex\/(?:sessions\/(\d{4})\/(\d\d)\/(\d\d)|archived_sessions)\/([^/]+)$/;
 
-/** 封じたメタの path が Codex の本文の写しなら、その thread の UUID を返す。決まった形（codexSyncPath が組む形）でなければ null。 */
+/** 封じたメタの path が Codex の本文のコピーなら、その thread の UUID を返す。決まった形（codexSyncPath が組む形）でなければ null。 */
 export function codexSessionOfPath(rel: string): string | null {
   const m = CODEX_SYNC_RE.exec(rel);
   if (!m) return null;
@@ -55,11 +55,11 @@ export function codexSessionOfPath(rel: string): string | null {
   return codexSyncPath(m[4]!, m[1] === undefined) === rel ? n.sessionId : null;
 }
 
-/** Codex の本文の写しが、アーカイブ済みの置き場のものか。 */
+/** Codex の本文のコピーが、アーカイブ済みのディレクトリのものか。 */
 export const isCodexArchivedPath = (rel: string): boolean => codexSessionOfPath(rel) !== null && rel.startsWith('codex/archived_sessions/');
 
 /**
- * `$CODEX_HOME` の中の rollout（.jsonl か .jsonl.zst、論理パスでも実体でもよい）から、写しの相対パスを求める。
+ * `$CODEX_HOME` の中の rollout（.jsonl か .jsonl.zst、論理パスでも実体でもよい）から、コピーの相対パスを求める。
  * sessions/YYYY/MM/DD/ の下ならアーカイブされていない、archived_sessions/ の直下ならアーカイブ済みである。どちらでもなければ null。
  */
 export function codexSyncPathOfFile(codexHome: string, file: string): string | null {
@@ -75,9 +75,9 @@ export function codexSyncPathOfFile(codexHome: string, file: string): string | n
 }
 
 /**
- * 写しの相対パスを、`$CODEX_HOME` の中の置き場（`sessions/YYYY/MM/DD/<名前>.jsonl` か `archived_sessions/<名前>.jsonl`）に直す。形が違えば null。
- * Codex の DB（state_5.sqlite など）と索引は触らない。codex が起動のときに拾い直す（probe-codex-e0）。
- * 書くのは「この PC で再開」（計画の E2）で、降ろした写し（remote/<元の PC>/codex/ の下）をここへ置く。
+ * コピーの相対パスを、`$CODEX_HOME` の中のディレクトリ（`sessions/YYYY/MM/DD/<名前>.jsonl` か `archived_sessions/<名前>.jsonl`）に直す。形が違えば null。
+ * Codex の DB（state_5.sqlite など）と索引は触らない。codex が起動のときに検出し直す（probe-codex-e0）。
+ * 書くのは「この PC で再開」（計画の E2）で、ダウンロードしたコピー（remote/<元の PC>/codex/ の下）をここへ置く。
  */
 export function codexHomePath(codexHome: string, rel: string): string | null {
   if (codexSessionOfPath(rel) === null) return null;
@@ -92,12 +92,12 @@ export type LedgerKeyIds = { uuid: string; agentId: string | null };
  * 新しいエージェントは、AGENT_SYNC に 1 行足す（AgentKind に足すと、足し忘れは型で落ちる）。
  *
  * 上げ方（source）：
- * - watched-file：エージェントが書き足すファイルを、そのまま見張って上げる（Claude の jsonl と Codex の rollout）。
- *   Claude の写しの path は ~/.claude からの相対で、サブエージェントの本文は別の鍵になる。remote/ の写しは上げ直す。
- *   Codex の写しの path は専用の形（codexSyncPath）で、.jsonl.zst は展開してから上げる。remote/ の写しは上げ直さない。
- * - none：同期しない（上げも降ろしもしない）。ledgerKey と blobKey は呼ばれたら投げ、isSessionId はどの ID も断る。
+ * - watched-file：エージェントが書き足すファイルを、そのまま監視して上げる（Claude の jsonl と Codex の rollout）。
+ *   Claude のコピーの path は ~/.claude からの相対で、サブエージェントの本文は別の鍵になる。remote/ のコピーは上げ直す。
+ *   Codex のコピーの path は専用の形（codexSyncPath）で、.jsonl.zst は展開してから上げる。remote/ のコピーは上げ直さない。
+ * - none：同期しない（上げもダウンロードもしない）。ledgerKey と blobKey は呼ばれたら投げ、isSessionId はどの ID も断る。
  * - export：本文が DB にあり、上げる直前に書き出したファイルを上げる（opencode）。
- *   写しの path は projects/ の外の専用の形で、書き出しの口（deps）が要る。remote/ の写しは上げ直さない。
+ *   コピーの path は projects/ の外の専用の形で、書き出しの口（deps）が要る。remote/ のコピーは上げ直さない。
  */
 export type AgentSyncUnit = {
   source: 'watched-file' | 'export' | 'none';
@@ -111,15 +111,15 @@ export type AgentSyncUnit = {
   sessionOfPath(rel: string): string | null;
   /** 専用の形の path を組む。export だけ。 */
   syncPath: ((sessionId: string) => string) | null;
-  /** 降ろし先（remote/<元の PC>/ の下）の専用のフォルダ名。専用の形の path を持つ行だけ。 */
+  /** ダウンロード先（remote/<元の PC>/ の下）の専用のフォルダ名。専用の形の path を持つ行だけ。 */
   remoteDir: string | null;
-  /** 専用の形の path（sessionOfPath が ID を返したもの）の、remote/<元の PC>/ の下の置き場の区切り。Claude は null。 */
+  /** 専用の形の path（sessionOfPath が ID を返したもの）の、remote/<元の PC>/ の下のディレクトリの区切り。Claude は null。 */
   remoteFile: ((rel: string, sessionId: string) => string[]) | null;
-  /** 上げた書き出しの、この PC の置き場（home は ~/.agent-hangar）。降ろし直しを省くのに見る。export だけ。 */
+  /** 上げた書き出しの、この PC のディレクトリ（home は ~/.agent-hangar）。再ダウンロードを省くのに見る。export だけ。 */
   exportFile: ((home: string, sessionId: string) => string) | null;
   /** 会話の ID として受けられる形か（削除の掃除が、鍵名にならない ID を外す）。 */
   isSessionId(id: string): boolean;
-  /** remote/ の写しを、作り直しで上げ直すか。 */
+  /** remote/ のコピーを、作り直しで上げ直すか。 */
   relays: boolean;
 };
 
@@ -173,9 +173,9 @@ export const AGENT_SYNC: Record<AgentKind, AgentSyncUnit> = {
     relays: false,
   },
   // Codex は rollout 1 ファイルを会話 1 つとして、thread の UUID で台帳と鍵名を引く（`codex/<端末>/<UUID>.jsonl.gz`）。
-  // 子（サブエージェント）の rollout は親の下の台帳の鍵（`codex/<端末>/<親>/subagents/<子>.jsonl.gz`）で上げる。写しの path は主線と同じ形（子の名前）で、降ろす側は先頭の parent_thread_id から親を知る。
-  // 名前が .jsonl から .jsonl.zst に変わっても、アーカイブで置き場が変わっても、台帳と鍵名は 1 つのままである。
-  // 降ろした写しは remote/<元の PC>/ の下に、写しの path のまま置く（codex/sessions/... か codex/archived_sessions/...）。
+  // 子（サブエージェント）の rollout は親の下の台帳の鍵（`codex/<端末>/<親>/subagents/<子>.jsonl.gz`）で上げる。コピーの path は主線と同じ形（子の名前）で、ダウンロードする側は先頭の parent_thread_id から親を知る。
+  // 名前が .jsonl から .jsonl.zst に変わっても、アーカイブでディレクトリが変わっても、台帳と鍵名は 1 つのままである。
+  // ダウンロードしたコピーは remote/<元の PC>/ の下に、コピーの path のまま置く（codex/sessions/... か codex/archived_sessions/...）。
   // 削除の掃除（ゴミ箱の 30 日）は thread の UUID の形の ID だけを受ける（鍵名を求められない ID を外す）。
   codex: {
     source: 'watched-file',
@@ -192,7 +192,7 @@ export const AGENT_SYNC: Record<AgentKind, AgentSyncUnit> = {
       const m = /^codex\/([^/]+)\/([^/]+)\.jsonl\.gz$/.exec(ledgerKey);
       return m && m[1] === deviceId && CODEX_THREAD_ID.test(m[2]!) ? { uuid: m[2]!, agentId: null } : null;
     },
-    // 子の R2 の鍵名は、子の thread の UUID で求める（前の版が子を独立した会話として上げた鍵名と同じ。上げ直しは同じオブジェクトへの上書きで、ほかの PC に写しが二重に並ばない）。
+    // 子の R2 の鍵名は、子の thread の UUID で求める（前の版が子を独立した会話として上げた鍵名と同じ。上げ直しは同じオブジェクトへの上書きで、ほかの PC にコピーが二重に並ばない）。
     blobKey: (indexKey, deviceId, origin, sessionId, agentId) => codexBlobKey(indexKey, deviceId, origin, agentId ?? sessionId),
     sessionOfPath: codexSessionOfPath,
     syncPath: null,
@@ -204,7 +204,7 @@ export const AGENT_SYNC: Record<AgentKind, AgentSyncUnit> = {
   },
 };
 
-/** 台帳の鍵から ID を取り出す。どのエージェントの形でもなければ null。取れた鍵の持ち主のエージェントも返す。 */
+/** 台帳の鍵から ID を取り出す。どのエージェントの形でもなければ null。取れた鍵の所有者のエージェントも返す。 */
 export function idsOfAnyLedgerKey(deviceId: string, ledgerKey: string): (LedgerKeyIds & { provider: AgentKind }) | null {
   for (const provider of Object.keys(AGENT_SYNC) as AgentKind[]) {
     const ids = AGENT_SYNC[provider].idsOfLedgerKey(deviceId, ledgerKey);
@@ -213,7 +213,7 @@ export function idsOfAnyLedgerKey(deviceId: string, ledgerKey: string): (LedgerK
   return null;
 }
 
-/** 本文が、専用の形の写し（projects/ の外）か。そうならその持ち主のエージェントと会話の ID。 */
+/** 本文が、専用の形のコピー（projects/ の外）か。そうならその所有者のエージェントと会話の ID。 */
 export function agentOfSyncPath(rel: string): { provider: AgentKind; sessionId: string } | null {
   for (const provider of Object.keys(AGENT_SYNC) as AgentKind[]) {
     const id = AGENT_SYNC[provider].sessionOfPath(rel);

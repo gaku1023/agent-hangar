@@ -41,7 +41,7 @@ export type ToolDeps = {
   deviceId: string;
   port: number;
   live: () => LiveSessionDto[];
-  /** agentEnabled はそのエージェントを起こしてよいか（runs/manager.ts）。無ければ Claude Code だけを起こす。 */
+  /** agentEnabled はそのエージェントを起動してよいか（runs/manager.ts）。無ければ Claude Code だけを起動する。 */
   runs: {
     start(params: LaunchParams, hooks?: LaunchHooks): LaunchResult | Promise<LaunchResult>; agentEnabled?(kind: AgentKind): boolean;
     /** その鍵の起動前の準備が走っているか。無ければ準備を待たずに返すことはしない。 */
@@ -54,39 +54,39 @@ export type ToolDeps = {
     resumeWith?(sessionId: string, o?: { account?: string; prepKey?: string }): LaunchResult | Promise<LaunchResult>;
     /** tmux の名前の画面にいま見えている文字。画面が無ければ null。無ければ read_session_screen は断る。 */
     readScreen?(tmuxName: string): string | null;
-    /** tmux の名前の画面へ、text を 1 つの入力として貼り、submit なら Enter で確定する。届けられなければ投げる。無ければ send_to_session は断る。 */
+    /** tmux の名前の画面へ、text を 1 つの入力として貼り、submit なら Enter で確定する。送信できなければ投げる。無ければ send_to_session は断る。 */
     sendInput?(tmuxName: string, text: string, submit: boolean): Promise<void>;
   };
-  /** 削除（DELETE /api/sessions/:id）の口。無ければ delete_session は知らない道具として断る。道具は承認待ちを預けるだけで、これを直に呼ばない。 */
+  /** 削除（DELETE /api/sessions/:id）の口。無ければ delete_session は知らないツールとして断る。ツールは承認待ちを保留するだけで、これを直に呼ばない。 */
   trash?: { deleteSession(sessionId: string): Promise<void> };
   usage: () => UsageDto;
-  /** アカウントの口。無ければ get_usage は最初のアカウントの値だけを返し、create_session はアカウントを選ばない（runs.start がいまのアカウントで起こす）。 */
+  /** アカウントの口。無ければ get_usage は最初のアカウントの値だけを返し、create_session はアカウントを選ばない（runs.start がいまのアカウントで起動する）。 */
   accounts?: { store: Pick<AccountStore, 'list' | 'current' | 'get'>; usage: { of(accountId: string): UsageDto } };
-  /** Codex のアカウントの組。無ければ Codex の account は引けず、断る（省けば runs.start がいまのアカウントで起こす）。 */
+  /** Codex のアカウントの組。無ければ Codex の account は引けず、断る（省けば runs.start がいまのアカウントで起動する）。 */
   codexAccounts?: Pick<AccountStore, 'list' | 'get' | 'current'>;
-  /** 道具の説明と結果の文の言語。渡さなければ日本語で出す。 */
+  /** ツールの説明と結果の文の言語。渡さなければ日本語で出す。 */
   language?: GetLanguage;
   /** notify_user の出し先の設定（notifyPreference と、古いスイッチの unreadBadge、unreadOs、unreadPhone）。無ければ既定（全部入り）として読む。 */
   settings?: () => { notifyPreference?: NotifyPreference | null; unreadBadge?: boolean; unreadOs?: boolean; unreadPhone?: boolean; orchestrator?: unknown; eventTrigger?: boolean; permissionPolicy?: unknown };
-  /** 設定の保存（PATCH /api/settings と同じ道）。保存して、変えた欄を全部の画面へ配る。無ければ set_notify_preference は知らない道具として断る。 */
+  /** 設定の保存（PATCH /api/settings と同じ道）。保存して、変えた欄を全部の画面へ配る。無ければ set_notify_preference は知らないツールとして断る。 */
   saveNotifyPreference?: (p: NotifyPreference) => void;
-  /** 設定の道具（settingsTools.ts）の口。画面と同じ形で読み、画面と同じ PATCH /api/settings の処理で書く。無ければ get_settings と update_settings は知らない道具として断る。 */
+  /** 設定のツール（settingsTools.ts）の口。画面と同じ形で読み、画面と同じ PATCH /api/settings の処理で書く。無ければ get_settings と update_settings は知らないツールとして断る。 */
   settingsAccess?: Omit<SettingsToolDeps, 'language'>;
-  /** プロジェクトを作る道具（projectTools.ts）の口。画面と同じ POST /api/projects と POST /api/sessions/:id/promote の処理で書く。無ければ create_project と promote_session は知らない道具として断る。 */
+  /** プロジェクトを作るツール（projectTools.ts）の口。画面と同じ POST /api/projects と POST /api/sessions/:id/promote の処理で書く。無ければ create_project と promote_session は知らないツールとして断る。 */
   projectAccess?: Omit<ProjectToolDeps, 'language'>;
-  /** 統括の許可の道具の芯（orchestrator/asks.ts）。無ければ createMcpApp が askLocal から作る。統括の URL 以外からは使わない。 */
+  /** 統括の許可のツールの芯（orchestrator/asks.ts）。無ければ createMcpApp が askLocal から作る。統括の URL 以外からは使わない。 */
   orchestratorAsks?: OrchestratorAsks;
-  /** この PC の Claude Code の会話の札に答える口（peer/chat/host.ts の local）。無ければ統括はどの札にも答えられない（answerable: false）。 */
+  /** この PC の Claude Code の会話の質問に答える口（peer/chat/host.ts の local）。無ければ統括はどの確認にも答えられない（answerable: false）。 */
   askLocal?: Pick<PeerChatLocal, 'currentAsk' | 'answer'>;
-  /** 許可の方針の保存（orchestratorTools.ts の permissionPolicySaver）。無ければ set_permission_policy は知らない道具として断る。 */
+  /** 許可の方針の保存（orchestratorTools.ts の permissionPolicySaver）。無ければ set_permission_policy は知らないツールとして断る。 */
   savePermissionPolicy?: (p: PermissionPolicy) => void;
-  /** 統括の切り替えの申し送りを見張りへ渡す口（orchestrator/keeper.ts の receiveHandoff）。受けなければ偽。無ければ write_handoff は知らない道具として断る。 */
+  /** 統括の切り替えの申し送りを keeper へ渡す口（orchestrator/keeper.ts の receiveHandoff）。受けなければ偽。無ければ write_handoff は知らないツールとして断る。 */
   orchestratorHandoff?: (sessionId: string, text: string) => boolean;
-  /** notify_user の未読の数を、作業中ならターンの終わりまで預かりに任せるか（live/unreadHold.ts）。預かりが動いているサーバだけが立てる。無ければその場で積む。 */
+  /** notify_user の未読の数を、作業中ならターンの終わりまで保留に任せるか（live/unreadHold.ts）。保留が動いているサーバだけが立てる。無ければその場で積む。 */
   holdUnread?: boolean;
-  /** hook から届いた許可の確認の預け先（sessions/permissionAsks.ts）。無ければ許可の確認は読まない。 */
+  /** hook から到着した許可の確認の保管先（sessions/permissionAsks.ts）。無ければ許可の確認は読まない。 */
   permissionAsks?: { put(providerSessionId: string, ask: PermissionAskDto, now: number): void };
-  /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、台本はすぐ抜ける。 */
+  /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、スクリプトはすぐ抜ける。 */
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
   /** 作者への問い合わせの口（report/service.ts）。無ければ draft_issue_report と submit_issue_report は断る。 */
   report?: Pick<ReportService, 'draft' | 'submit'>;
@@ -94,7 +94,7 @@ export type ToolDeps = {
   openUrl?: (url: string) => Promise<void>;
   /** create_session と resume_session が起動を待つ上限（ミリ秒）。越えても準備が走っていれば、待たずに preparing で返す。渡さなければ LAUNCH_WAIT_MS。 */
   launchWaitMs?: number;
-  /** 別の PC へ起こす口（peer/caller.ts）。無ければ list_devices は空で、device を付けた create_session は device-unknown で断る。 */
+  /** 別の PC へ起動する口（peer/caller.ts）。無ければ list_devices は空で、device を付けた create_session は device-unknown で断る。 */
   peer?: PeerCallDeps;
   /** open_in_hangar が画面へ流す口。無ければ知らせは出さず、URL だけ返す。 */
   openPrompt?: (ev: Extract<ServerEvent, { type: 'session.openPrompt' }>) => void;
@@ -103,8 +103,8 @@ export type ToolDeps = {
 };
 /**
  * セッション別 URL では、そのセッションに固定される。共通 URL では null。
- * sessionSecret は、セッション別 URL をそのセッションの秘密（hangar が起こした run にだけ配る）で開けたこと。本体のトークンで開けたときは偽。
- * launchedBy は、サーバの中から道具を呼ぶときの、人のいない起動元（予定や出来事は 'schedule'）。MCP の呼び出しでは付かない。
+ * sessionSecret は、セッション別 URL をそのセッションの秘密（hangar が起動した run にだけ配る）で開けたこと。本体のトークンで開けたときは偽。
+ * launchedBy は、サーバの中からツールを呼ぶときの、人のいない起動元（予定や出来事は 'schedule'）。MCP の呼び出しでは付かない。
  */
 export type ToolContext = { sessionId: string | null; sessionSecret?: boolean; launchedBy?: LaunchedBy };
 
@@ -117,9 +117,9 @@ export class ToolError extends MessageError {
 }
 
 /**
- * 道具の名前。
- * セッションのノートを書く set_session_memo は 0.4.0 で道具ごと外した（要約の set_session_summary と Paused の戻る日が役を担う）。
- * モデルにこの道具を使うよう指示したことも無いので、古い指示を覚えた Claude が呼び続けることもない。
+ * ツールの名前。
+ * セッションのノートを書く set_session_memo は 0.4.0 でツールごと外した（要約の set_session_summary と Paused の戻る日が役を担う）。
+ * モデルにこのツールを使うよう指示したことも無いので、古い指示を覚えた Claude が呼び続けることもない。
  */
 export const TOOL_NAMES = [
   'list_projects', 'get_project', 'update_project', 'list_sessions', 'search_sessions', 'get_transcript',
@@ -161,14 +161,14 @@ export function sessionIdOf(ctx: ToolContext, args: Record<string, unknown>): st
 
 /**
  * 統括の系譜（今と前の統括）の会話か。検索の結果と一覧の項目に印を付け、統括が自分の過去の話とほかの会話を見分けられるようにする。
- * 手元の設定の系譜に加え、一覧の DTO の role と同じ判定（db/queries.ts の isOrchestratorId。ほかの PC が宿主の統括の系譜も含む）を見る。
+ * この PC の設定の系譜に加え、一覧の DTO の role と同じ判定（db/queries.ts の isOrchestratorId。ほかの PC が宿主の統括の系譜も含む）を見る。
  */
 function isOrchestratorSession(deps: ToolDeps, sessionId: string): boolean {
   return orchestratorLineage(orchestratorOf(deps.settings?.().orchestrator)).includes(sessionId) || isOrchestratorId(deps.db, sessionId);
 }
 
 /**
- * プロジェクトを 1 件に決める道具のための project_id。
+ * プロジェクトを 1 件に決めるツールのための project_id。
  * 引数の project_id を使い、省けば呼んだ会話のプロジェクトを使う。会話がプロジェクトに属さず省いたときは断る。
  */
 export function projectIdOf(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>): string {
@@ -332,7 +332,7 @@ export function getProjectTool(deps: ToolDeps, ctx: ToolContext, args: Record<st
 
 /**
  * status、add_todos、toggle_todos、propose_done を受けて書く。
- * 画面へのイベントは、書いた行から配る層（events/publisher.ts）が配る。道具は hub を持たない。
+ * 画面へのイベントは、書いた行から配る層（events/publisher.ts）が配る。ツールは hub を持たない。
  */
 export function updateProjectTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
   const id = projectIdOf(deps, ctx, args);
@@ -418,7 +418,7 @@ export function searchSessionsTool(deps: ToolDeps, ctx: ToolContext, args: Recor
 }
 
 export function getTranscriptTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
-  // 読むだけの道具なので、セッション別 URL でも別のセッションを指せる。
+  // 読むだけのツールなので、セッション別 URL でも別のセッションを指せる。
   // 画面からコピーした宛先の 1 行（session_id 入り）を渡された Claude が、そのセッションの様子を読むためである。
   const id = str(args.session_id) ?? sessionIdOf(ctx, args);
   requireSession(deps, id);
@@ -440,8 +440,8 @@ export const LAUNCH_WAIT_MS = 15_000;
 /**
  * 起動（runs.start か resumeWith）を待って結果を返す。
  * 上限を越えても終わらず、起動前の準備（接続先の準備のコマンド、LM Studio のモデル）が走っていれば、待たずに preparing で返す（#545）。
- * 準備は数分から 20 分かかり、そのまま待つと MCP の呼び出しが時間切れになって、結果も失敗の理由も呼んだ側に届かないためである。
- * 準備の進みは画面の札が鍵（prepKey）で拾い、返した後の失敗は reportLateFailure が起動元の会話の知らせにする。
+ * 準備は数分から 20 分かかり、そのまま待つと MCP の呼び出しが時間切れになって、結果も失敗の理由も呼んだ側に到着しないためである。
+ * 準備の進みは画面が鍵（prepKey）で取得し、返した後の失敗は reportLateFailure が起動元の会話の知らせにする。
  * 準備が走っていなければ（Claude Code、Codex、準備の前後の段）、1 秒ごとに見直しながら起動を待つ。
  */
 function awaitLaunch(deps: ToolDeps, ctx: ToolContext, launch: Promise<LaunchResult>, o: { key: string | undefined; sessionId: () => string | null; name: string; announce?: (sessionId: string) => string; done: (r: LaunchResult) => Record<string, unknown>; detached: (sessionId: string) => void }): Promise<Record<string, unknown>> {
@@ -475,7 +475,7 @@ function awaitLaunch(deps: ToolDeps, ctx: ToolContext, launch: Promise<LaunchRes
 }
 
 /**
- * preparing で返した後の起動の失敗を届ける。呼び出しはもう返っているので、ここで知らせないと理由がどこにも残らない。
+ * preparing で返した後の起動の失敗を通知する。呼び出しはもう返っているので、ここで知らせないと理由がどこにも残らない。
  * ログ（desktop.log）には必ず書く。起動元の会話が分かれば、その会話の知らせ（未読、OS、スマホ。場面は ask）にする。
  */
 function reportLateFailure(deps: ToolDeps, ctx: ToolContext, name: string, e: unknown): void {
@@ -508,7 +508,7 @@ const newPrepKey = (): string => `mcp-${randomUUID().replaceAll('-', '')}`;
  * Claude Code だけのもので、Codex と opencode に付けると start が UI と同じ文で断る（黙って捨てない）。
  * 知らない agent と、設定で有効でない agent は、黙って Claude Code にせず、start の前に UI と同じ文で断る。
  * auto_approve は opencode だけ（start の autoApprove。opencode の --auto）で、Claude Code と Codex に付けると断る。
- * scratch: true で project_id が無ければクイックセッションを起こす。project_id を省けば、呼んだ会話のプロジェクトで起こす。
+ * scratch: true で project_id が無ければクイックセッションを起動する。project_id を省けば、呼んだ会話のプロジェクトで起動する。
  * cwd は MCP のスキーマに出さない内部の引数で、予定が登録済みのプロジェクトの下のフォルダを渡すのに使う。
  */
 export function createSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
@@ -525,13 +525,13 @@ export function createSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record
   const key = agent !== undefined && agent !== 'claude-code' ? newPrepKey() : undefined;
   // 呼んだセッションを起動元として残す。引き継ぎと、呼んだセッションが分からない共通の URL では残さない。
   const spawned = (id: string) => { if (ctx.sessionId && !bool(args.handoff)) recordSpawn(deps.db, deps.deviceId, id, ctx.sessionId, Date.now()); };
-  // silent: true は静かな会話として起こす（ミュート）。呼んだ会話がミュートでも引き継がず、毎回指定したときだけにする（2026-11-21）。
+  // silent: true は静かな会話として起動する（ミュート）。呼んだ会話がミュートでも引き継がず、毎回指定したときだけにする（2026-11-21）。
   const silenced = (id: string) => { if (bool(args.silent) === true) setSessionMuted(deps.db, deps.deviceId, id, true); };
-  // 待つ道具（wait_for_session）が、起動の途中と起動直後の idle をターンの終わりと読まないための印。
+  // 待つツール（wait_for_session）が、起動の途中と起動直後の idle をターンの終わりと読まないための印。
   const launchedAt = Date.now();
   const marked = (id: string) => noteTurnStart(deps.db, id, { at: launchedAt, expectsReply: str(args.prompt) !== undefined, ...(key ? { prepKey: key } : {}) });
   let pending: string | null = null;
-  // 人のいない起動元。予定や出来事はサーバの中から呼ぶ側が付け、別の会話から起こしたら session にする。引き継ぎは人が続けるので付けない。
+  // 人のいない起動元。予定や出来事はサーバの中から呼ぶ側が付け、別の会話から起動したら session にする。引き継ぎは人が続けるので付けない。
   const launchedBy: LaunchedBy | undefined = ctx.launchedBy ?? (ctx.sessionId && !bool(args.handoff) ? 'session' : undefined);
   const launch = Promise.resolve(deps.runs.start({
     ...(launchedBy ? { launchedBy } : {}), projectId, name: str(args.name), prompt: str(args.prompt), model: str(args.model),
@@ -542,7 +542,7 @@ export function createSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record
   }, { onPending: (id) => { pending = id; } }));
   return awaitLaunch(deps, ctx, launch, {
     key, name: str(args.name) ?? agent ?? '', sessionId: () => pending, announce: (id) => announceOf(deps, id, args),
-    // 準備の間も、起こした会話を起動元の下に並べる。
+    // 準備の間も、起動した会話を起動元の下に並べる。
     detached: (id) => { silenced(id); spawned(id); marked(id); },
     done: (r) => {
       silenced(r.sessionId);
@@ -554,10 +554,10 @@ export function createSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record
 }
 
 /**
- * create_session で起こすアカウント。Claude Code と Codex だけが選び、opencode では null（アカウントを持たない）。
- * Codex は、明示されたら Codex の組（deps.codexAccounts）から名前か id で引く。省けば null で、runs.start が Codex のいまのアカウントで起こす。
- * 明示されたら名前か id で引く。知らないものは、使える名前を添えて断る。黙っていまのアカウントで起こすと、頼まれたのと違う枠を使うためである。
- * 省けば、呼んだセッションがこの PC で最後に使ったアカウントを引き継ぐ。別セッションを起こしてと頼んだ会話と同じ枠で続けるのが自然なためである。
+ * create_session で起動するアカウント。Claude Code と Codex だけが選び、opencode では null（アカウントを持たない）。
+ * Codex は、明示されたら Codex の組（deps.codexAccounts）から名前か id で引く。省けば null で、runs.start が Codex のいまのアカウントで起動する。
+ * 明示されたら名前か id で引く。知らないものは、使える名前を添えて断る。黙っていまのアカウントで起動すると、頼まれたのと違う枠を使うためである。
+ * 省けば、呼んだセッションがこの PC で最後に使ったアカウントを引き継ぐ。別セッションを起動してと頼んだ会話と同じ枠で続けるのが自然なためである。
  * ヘッダで選んでいるアカウント（store.current）は最後に画面で選んだものにすぎず、呼んだ会話とは関係が無い。
  * ほかの PC の run は見ない（アカウントの id は PC ごとの設定。RunAccounts.accountFor と同じ）。
  * 呼んだセッションが分からない（共通の URL）か、この PC で動かしたことが無いか、そのアカウントが消えていれば、いま選んでいるアカウントにする。
@@ -589,7 +589,7 @@ export function accountNamed(store: Pick<AccountStore, 'list' | 'get'>, name: st
 }
 
 /**
- * 会話の寿命の 3 つの道具は、セッション別 URL でも別のセッションを指せる（session_id が要る）。
+ * 会話の寿命の 3 つのツールは、セッション別 URL でも別のセッションを指せる（session_id が要る）。
  * 自分自身を止める・消すことだけを断る。呼び出しの途中で自分が落ちる、または動いたまま消えるため。
  */
 function targetSession(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, selfMessage?: Message): SessionDto {
@@ -603,7 +603,7 @@ function targetSession(deps: ToolDeps, ctx: ToolContext, args: Record<string, un
 /** UI の停止と同じ runs.kill を通す。この PC の run だけ止められる。 */
 export function stopSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
   if (!deps.runs.aliveRun || !deps.runs.kill) throw new ToolError(msg('mcp.error.unknownTool', { name: 'stop_session' }));
-  // 自分が起こした別の PC の会話は、sessions の行が同期で届く前でも、結び付きの行で引き、頼みを置いて止めてもらう（D16）。
+  // 自分が起動した別の PC の会話は、sessions の行が同期で到着する前でも、結び付きの行で引き、頼みを置いて止めてもらう（D16）。
   const targetId = str(args.session_id);
   const spawn = targetId ? remoteSpawnOf(deps, ctx, targetId) : null;
   if (spawn) return remoteControlTool(deps, ctx, 'stop', spawn, '');
@@ -721,7 +721,7 @@ export function setTurnIntentTool(deps: ToolDeps, ctx: ToolContext, args: Record
 
 /**
  * 利用者に見てほしい出力を出したことを知らせる。そのセッションの未読が 1 つ増え、画面へ配り、購読（OS の通知、スマホ）へ知らせる。
- * 長さの数え方と上限は set_turn_intent と同じ。道具の名前に state と status を入れない（sessions.test.ts の決まり）。
+ * 長さの数え方と上限は set_turn_intent と同じ。ツールの名前に state と status を入れない（sessions.test.ts の決まり）。
  * Done、Archived、Paused にしたセッションは、付けた後に休みから動き出すまで何も出さない（shared の isQuietStatus、sessions/wake.ts）。
  * 付けたターンの終わりの知らせで、サイドバーから消えた会話に未読が残り、通知が鳴るのを防ぐ（2026-10-31）。断らずに sent を空で返す。
  */
@@ -753,13 +753,13 @@ export function notifyUserTool(deps: ToolDeps, ctx: ToolContext, args: Record<st
   noteNotifyKind(id, kind, o.immediate === true);
   let unread = session.unread?.count ?? 0;
   if (sent.length > 0) {
-    // 未読の数も、done と ask で作業中なら預かりが積む（holdUnread のとき）。返答を書き終える前に数が増えないようにするためである。
+    // 未読の数も、done と ask で作業中なら保留が積む（holdUnread のとき）。返答を書き終える前に数が増えないようにするためである。
     const unreadHeld = sent.includes('unread') && deps.holdUnread === true && kind !== 'progress' && !o.immediate && sessionTurnRunning(deps.db, deps.live(), id);
     if (sent.includes('unread') && !unreadHeld) {
       unread = addUnread(deps.db, id, text, now, { kind });
       touchRow(deps.db, 'sessions', id);
     }
-    // OS とスマホへの通知は、done と ask ならこのターンが終わるまで預かってから出る（live/unreadHold.ts）。
+    // OS とスマホへの通知は、done と ask ならこのターンが終わるまで保留してから出る（live/unreadHold.ts）。
     noteUnread(id, text, unread, sent, { kind, ...(o.immediate ? { immediate: true } : {}), ...(unreadHeld ? { unreadHeld: true } : {}) });
   }
   return { ok: true, session_id: id, at: now, unread, sent };
@@ -798,8 +798,8 @@ export function setNotifyPreferenceTool(deps: ToolDeps, ctx: ToolContext, args: 
  * 却下された提案は、そのセッションに新しい発言があるまで受け付けない（rejected_before）。
  * note と return_on の中身の検査は states.ts の validateStateInput に任せる。ここでは型と status だけを見て、StateInputError を ToolError に変える。
  * 検査は confirmed の有無によらず、already_set を比べる前に済ませる。どれかに落ちたら何も書かず、何も配らない。
- * 戻る時点は return_on（日付）と、任意の return_time（HH:MM）で受ける。どちらも手元の暦と時計で読み、返す状態にはオフセット付きの returnAt を添えて、どのゾーンで読んだかを残す。
- * 過去の時点はここで断る。states.ts では断らない（時刻を過ぎた提案を画面で確定でき、同期で届いた行も弾かないようにするため）。
+ * 戻る時点は return_on（日付）と、任意の return_time（HH:MM）で受ける。どちらもこの PC の暦と時計で読み、返す状態にはオフセット付きの returnAt を添えて、どのゾーンで読んだかを残す。
+ * 過去の時点はここで断る。states.ts では断らない（時刻を過ぎた提案を画面で確定でき、同期で到着した行も弾かないようにするため）。
  */
 /** 状態と提案に、戻る時点をオフセット付きで添える（2026-10-05T13:30+09:00）。時刻が無ければ null。 */
 function withReturnAt(state: SessionStateDto) {
@@ -824,7 +824,7 @@ function rejectPastReturn(returnOn: string | null, returnTime: string | null, no
 
 export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
   // 止める・消すと同じく、セッション別 URL からもほかの会話を指せる。MCP で立てた子や、利用者が片付けを頼んだ会話を、
-  // 呼んだ会話が Done・Paused にできるようにする。Done・Paused は画面で戻せるので、承認の帯は付けない。
+  // 呼んだ会話が Done・Paused にできるようにする。Done・Paused は画面で戻せるので、承認のバナーは付けない。
   const id = str(args.session_id) ?? sessionIdOf(ctx, args);
   requireSession(deps, id);
   const status = args.status;
@@ -833,7 +833,7 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
   if (args.return_on !== undefined && typeof args.return_on !== 'string') throw new ToolError(msg('mcp.sessionStatus.returnOnMustBeString'));
   if (args.return_time !== undefined && typeof args.return_time !== 'string') throw new ToolError(msg('mcp.sessionStatus.returnTimeMustBeString'));
   if (args.confirmed !== undefined && typeof args.confirmed !== 'boolean') throw new ToolError(msg('common.field.mustBeBoolean', { field: 'confirmed' }));
-  // 起こす条件は提案に添えるだけで、結び付けは作らない（利用者が Paused を確定したときに、画面が作る）。
+  // 復帰条件は提案に添えるだけで、結び付けは作らない（利用者が Paused を確定したときに、画面が作る）。
   // 会話で確定する道には居場所が無いので断る。
   let wakeOn: WakeOn | undefined;
   if (args.wake_on !== undefined) {
@@ -862,14 +862,14 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
   }
 }
 
-/** UsageDto を MCP の応答の形にする。まだ届いていない窓は null になる。 */
+/** UsageDto を MCP の応答の形にする。まだ到着していない期間は null になる。 */
 function usageBody(u: UsageDto) {
   const w = (x: { usedPercent: number; resetsAt: number | null } | null) => (x ? { used_percentage: x.usedPercent, resets_at: x.resetsAt } : null);
   return { five_hour: w(u.fiveHour), seven_day: w(u.sevenDay), updated_at: u.updatedAt };
 }
 
 /**
- * statusline から届いた最新の使用率。上の 3 項目は最初のアカウントの値のまま、accounts にアカウントごとの値を並べる。
+ * statusline から到着した最新の使用率。上の 3 項目は最初のアカウントの値のまま、accounts にアカウントごとの値を並べる。
  * メールアドレスなど認証の情報は入れない。
  */
 export function getUsageTool(deps: ToolDeps) {
@@ -886,7 +886,7 @@ export function openInHangarTool(deps: ToolDeps, ctx: ToolContext, args: Record<
     requireProject(deps, projectId);
     return { url: url(deps, `project/${projectId}`), deep_link: `hangar://project/${projectId}` };
   }
-  // 知らせを出して URL を返すだけなので、セッション別 URL からでもほかの会話（自分が起こした子など）を指せる。省けば自分。
+  // 知らせを出して URL を返すだけなので、セッション別 URL からでもほかの会話（自分が起動した子など）を指せる。省けば自分。
   const id = str(args.session_id) ?? sessionIdOf(ctx, args);
   requireSession(deps, id);
   const r = deps.db.prepare('select home_device d from sessions where id = ?').get(id) as { d: string } | undefined;
@@ -894,13 +894,13 @@ export function openInHangarTool(deps: ToolDeps, ctx: ToolContext, args: Record<
   return { url: sessionUrl(deps, id), deep_link: `hangar://session/${id}`, prompted: true };
 }
 
-/** 設定の道具の口。無ければ知らない道具として断る。 */
+/** 設定のツールの口。無ければ知らないツールとして断る。 */
 function settingsOf(deps: ToolDeps, name: string): SettingsToolDeps {
   if (!deps.settingsAccess) throw new ToolError(msg('mcp.error.unknownTool', { name }));
   return { ...deps.settingsAccess, ...(deps.language ? { language: deps.language } : {}) };
 }
 
-/** プロジェクトを作る道具の口。無ければ知らない道具として断る。 */
+/** プロジェクトを作るツールの口。無ければ知らないツールとして断る。 */
 function projectsOf(deps: ToolDeps, name: string): ProjectToolDeps {
   if (!deps.projectAccess) throw new ToolError(msg('mcp.error.unknownTool', { name }));
   return { ...deps.projectAccess, ...(deps.language ? { language: deps.language } : {}) };
@@ -925,7 +925,7 @@ function reportOf(deps: ToolDeps, name: string): NonNullable<ToolDeps['report']>
  * 問い合わせの 2 つと create_session は待つので Promise を返す。MCP の層は await してから包む。
  */
 export function callTool(deps: ToolDeps, ctx: ToolContext, name: string, args: Record<string, unknown>): unknown {
-  // 統括の弱い声のターンは、読むことと自分の記録だけにする（orchestratorTools.ts）。どの道具より先に見る。
+  // 統括の弱い声のターンは、読むことと自分の記録だけにする（orchestratorTools.ts）。どのツールより先に見る。
   guardWeakTurn(deps, ctx, name, args);
   switch (name) {
     case 'list_projects': return listProjectsTool(deps);
@@ -961,7 +961,7 @@ export function callTool(deps: ToolDeps, ctx: ToolContext, name: string, args: R
     case 'create_project': return createProjectTool(projectsOf(deps, name), args);
     case 'promote_session': return promoteSessionOf(deps, ctx, args);
     default:
-      // 統括だけの道具。統括の URL でなければ、知らない道具と同じ断りを返す（orchestratorTools.ts）。
+      // 統括だけのツール。統括の URL でなければ、知らないツールと同じ断りを返す（orchestratorTools.ts）。
       if (isOrchestratorToolName(name)) return callOrchestratorTool(deps, ctx, name, args);
       throw new ToolError(msg('mcp.error.unknownTool', { name }));
   }

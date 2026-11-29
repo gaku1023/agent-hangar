@@ -62,7 +62,7 @@ async function placeAndRespond(): Promise<void> {
 }
 
 describe('bootPeer の呼ぶ側', () => {
-  it('呼び鈴の result で取得を回し、呼び出し元の画面へ入力として送り込む', async () => {
+  it('常時接続の result で取得を回し、呼び出し元の画面へ入力として送り込む', async () => {
     await placeAndRespond();
     parts.onBell('result', 'req-1');
     await vi.waitFor(() => { expect(sent).toHaveLength(1); });
@@ -85,14 +85,14 @@ describe('bootPeer の呼ぶ側', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('呼び出し元の run が無ければ入力にせず預かったままにする', async () => {
+  it('呼び出し元の run が無ければ入力にせず保留したままにする', async () => {
     await placeAndRespond();
     db.prepare('update runs set ended_at = 1 where id = ?').run('run-1');
     parts.onBell('result', 'req-1');
     await new Promise((r) => setTimeout(r, 50));
     expect(sent).toHaveLength(0);
   });
-  it('呼び出し元が消えていれば、起こした会話を軸に OS とスマホの通知を ask で出し、画面の札だけにしない（D14）', async () => {
+  it('呼び出し元が消えていれば、起動した会話を軸に OS とスマホの通知を ask で出し、画面の通知カードだけにしない（D14）', async () => {
     const child = 'child-1';
     upsertShared(db, 'sessions', { id: child, provider: 'claude-code', provider_session_id: 'uc', cwd: '/w', home_device: PEER }, PEER);
     await placeAndRespond();
@@ -110,7 +110,7 @@ describe('bootPeer の呼ぶ側', () => {
     expect(toasts).toEqual([]);
   });
 
-  it('軸にする会話がこの PC に無ければ、画面の札に落とす', async () => {
+  it('軸にする会話がこの PC に無ければ、画面の通知カードに落とす', async () => {
     await placeAndRespond();
     softDeleteShared(db, 'sessions', caller, ME);
     parts.onBell('result', 'req-1');
@@ -126,7 +126,7 @@ describe('callerScreenReady（知らせを打つ前に呼び出し元の画面�
   const ready = (capture: (name: string) => Promise<string | null>, panes = true) =>
     callerScreenReady({ db, deviceId: ME, now: () => NOW, panes: () => (panes ? { captureStyled: capture } : null) });
 
-  it('札が無く入力欄が空なら true、打ちかけか札があれば false', async () => {
+  it('確認が無く入力欄が空なら true、打ちかけか確認があれば false', async () => {
     const names: string[] = [];
     expect(await ready(async (n) => { names.push(n); return EMPTY; })(caller)).toBe(true);
     expect(names).toEqual(['hangar-run-1']);
@@ -149,7 +149,7 @@ describe('callerScreenReady（知らせを打つ前に呼び出し元の画面�
     expect(await ready(async () => EMPTY)(caller)).toBe(false);
   });
 
-  it('画面の読み出しが投げたら、そのまま投げる（PeerOutbox が預かったままにする）', async () => {
+  it('画面の読み出しが投げたら、そのまま投げる（PeerOutbox が保留したままにする）', async () => {
     await expect(ready(async () => { throw new Error('pane gone'); })(caller)).rejects.toThrow('pane gone');
   });
 });

@@ -45,7 +45,7 @@ describe('returnOnLabel の時刻', () => {
   it('形の違う時刻は出さない', () => {
     expect(returnOnLabel(ja, '2026-10-05', 0, '25:00')).toBe('今日');
   });
-  it('提案の札にも時刻を出す', () => {
+  it('提案のラベルにも時刻を出す', () => {
     expect(candidateLabel(ja, { status: 'paused', returnOn: '2026-10-06', returnTime: '13:30' })).toBe('Paused · 10/6（火）13:30？');
     expect(candidateLabel(ja, { status: 'paused', returnOn: '2026-10-06', returnTime: null })).toBe('Paused · 10/6（火）？');
     expect(candidateLabel(ja, { status: 'paused', returnOn: '2026-10-06' })).toBe('Paused · 10/6（火）？');
@@ -138,14 +138,14 @@ describe('returnOnRowLabel（行の時刻の列は 72px）', () => {
   });
 });
 
-describe('時刻を過ぎた当日の札は、過ぎた長さを言う', () => {
+describe('時刻を過ぎた当日のラベルは、過ぎた長さを言う', () => {
   it('returnOnLabel：1 分未満は「いま」、60 分未満は分、それ以上は時間（切り捨て）', () => {
     expect(returnOnLabel(ja, '2026-10-05', 0, '13:30', 0)).toBe('現在');
     expect(returnOnLabel(ja, '2026-10-05', 0, '13:30', 3)).toBe('3 分過ぎ');
     expect(returnOnLabel(ja, '2026-10-05', 0, '13:30', 59)).toBe('59 分過ぎ');
     expect(returnOnLabel(ja, '2026-10-05', 0, '13:30', 60)).toBe('1 時間過ぎ');
     expect(returnOnLabel(ja, '2026-10-05', 0, '13:30', 150)).toBe('2 時間過ぎ');
-    // 時刻の前（過ぎた長さが無い）は時刻を言う。行の短い札も同じ。
+    // 時刻の前（過ぎた長さが無い）は時刻を言う。行の短いラベルも同じ。
     expect(returnOnLabel(ja, '2026-10-05', 0, '13:30', null)).toBe('今日 13:30');
     expect(returnOnRowLabel(ja, '2026-10-05', 0, '13:30', 3)).toBe('3 分過ぎ');
     // 前の日に過ぎたものは日数のまま。
@@ -161,7 +161,7 @@ describe('時刻を過ぎた当日の札は、過ぎた長さを言う', () => {
     expect(past(s, at(9, 0, 6))).toBeNull();
     expect(past(paused('a', '2026-10-05', null), at(15))).toBeNull();
   });
-  it('Home の今日戻るの札にも渡す', () => {
+  it('Home の今日戻るのカードにも渡す', () => {
     const h = presentHome(initialState(), storeOf([paused('timer', '2026-10-05', '11:30'), paused('night', '2026-10-05', '21:50')]), NOW);
     expect(h.returning.map((r) => [r.id, r.pastMin])).toEqual([['timer', 30]]);
   });

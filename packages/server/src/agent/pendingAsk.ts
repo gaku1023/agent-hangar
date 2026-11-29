@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { PEER_CHAT_ASK_HEADER_MAX_BYTES, type PeerChatAsk, type PeerChatAskStep } from '@agent-hangar/shared';
 
 /**
- * Codex と opencode の札（許可と質問）の、共通の形と純粋な関数。
+ * Codex と opencode の確認（許可と質問）の、共通の形と純粋な関数。
  * provider ごとの読み書き（要求の解析、API への応答）は、この層の外にある。
  * ここは、AgentPendingAsk と、元の PC が貯めた答えから、いま見せる 1 枚の PeerChatAsk を作る。
  * 答えの検査（checkAnswer）も、見る側と元の PC の両方が同じ規則で通す。
@@ -41,7 +41,7 @@ export type AgentAskQuestion = {
 
 export type AgentPendingAsk = {
   provider: 'codex' | 'opencode';
-  /** 札の安定した名前（Codex は approvalId か itemId、opencode は permission id か form id）。askId の種。接続の id は入れない。 */
+  /** 確認の安定した名前（Codex は approvalId か itemId、opencode は permission id か form id）。askId の種。接続の id は入れない。 */
   stableId: string;
   /** API で答えるのに要るもの。無ければ API では答えられない（画面の道へ）。 */
   api: { requestKey: string; method: string } | null;
@@ -51,7 +51,7 @@ export type AgentPendingAsk = {
   description?: string | null;
   /** 許可の選択肢。 */
   choices: AgentAskChoice[];
-  /** 質問（質問の札は 1 つ以上）。 */
+  /** 質問（質問は 1 つ以上）。 */
   questions: AgentAskQuestion[];
 };
 
@@ -61,7 +61,7 @@ export type AgentAskReply =
 
 export type AgentAskPort = {
   current(sessionId: string): AgentPendingAsk | null;
-  /** 'ok'＝確定、'gone'＝もう解かれていた、'unreachable'＝API で届かない（画面の道へ落とす）。 */
+  /** 'ok'＝確定、'gone'＝もう解かれていた、'unreachable'＝API で到達できない（画面の道へ落とす）。 */
   answer(sessionId: string, ask: AgentPendingAsk, reply: AgentAskReply): Promise<'ok' | 'gone' | 'unreachable'>;
 };
 
@@ -79,10 +79,10 @@ export const AGENT_BOOLEAN_CHOICES: AgentAskChoice[] = [
 // ---- askId ----
 
 /**
- * 札の askId。sha256(JSON [kind, provider, stableId, step.index, step.submit]) の先頭 24 桁（16 進）。
+ * 確認の askId。sha256(JSON [kind, provider, stableId, step.index, step.submit]) の先頭 24 桁（16 進）。
  * Claude の peerAskId と同じ作り（sha256 の JSON、先頭 24 桁、step は index と submit）にそろえる。
  * 接続ごとに変わる JSON-RPC の id や requestKey は種にしない。
- * 問いが 1 つか許可の札は step が無く、index は 0、submit は false になる。
+ * 問いが 1 つか許可の確認は step が無く、index は 0、submit は false になる。
  */
 export function agentAskId(provider: AgentPendingAsk['provider'], kind: AgentPendingAsk['kind'], stableId: string, step: PeerChatAskStep | undefined): string {
   const parts: unknown[] = [kind, provider, stableId, step?.index ?? 0, step?.submit === true];
@@ -156,7 +156,7 @@ export function settleAnswers(ask: AgentPendingAsk, answers: AgentStoredAnswers)
   return out;
 }
 
-/** いま見せる問いと、そのタブ。全部答え済みなら最後の問い。許可の札や問いが無い札は null。 */
+/** いま見せる問いと、そのタブ。全部答え済みなら最後の問い。許可の確認や問いが無い確認は null。 */
 export function currentQuestion(ask: AgentPendingAsk, answers: AgentStoredAnswers): { question: AgentAskQuestion; step: PeerChatAskStep | undefined } | null {
   if (ask.kind !== 'question') return null;
   const plan = stepPlan(ask, answers);
@@ -168,7 +168,7 @@ export function currentQuestion(ask: AgentPendingAsk, answers: AgentStoredAnswer
   return { question: plan[i]!, step };
 }
 
-// ---- 見せる札 ----
+// ---- 見せる確認 ----
 
 function clipBytes(s: string, max: number): string {
   if (Buffer.byteLength(s, 'utf8') <= max) return s;
@@ -181,7 +181,7 @@ const toOption = (c: AgentAskChoice): { key: string; label: string; description?
   c.description ? { key: c.key, label: c.label, description: c.description } : { key: c.key, label: c.label };
 
 /**
- * いま見せる 1 枚の札（PeerChatAsk）。許可は choices をそのまま、質問は 1 問ずつ。
+ * いま見せる 1 件の確認（PeerChatAsk）。許可は choices をそのまま、質問は 1 問ずつ。
  * 問いの文は PeerChatAsk に欄が無いので、currentQuestion(...).question.text を項目の text に使う。
  * external の問い、問いが 1 つも見えない質問は answerable: false。
  * 選択肢の数と label の長さの上限は、受け取る側（tail の normalizeOptions）が掛ける。
@@ -213,7 +213,7 @@ export function toPeerChatAsk(ask: AgentPendingAsk, answers: AgentStoredAnswers)
     allowText: question.allowText,
   };
   if (ask.tool !== undefined) out.tool = ask.tool;
-  // Claude の質問の札と同じく、今の問いの文は input に載せる（手元の帯とホームの行はここから読む）。
+  // Claude の質問と同じく、今の問いの文は input に載せる（ローカルのバナーとホームの行はここから読む）。
   if (question.text) out.input = question.text;
   if (step) out.step = step;
   if (question.header) out.header = clipBytes(question.header, PEER_CHAT_ASK_HEADER_MAX_BYTES);

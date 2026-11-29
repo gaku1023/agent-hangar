@@ -11,10 +11,10 @@ import { MAX_ITEM_BYTES } from '../bundle.ts';
 import type { HostOs } from './hookCommands.ts';
 
 /**
- * settings.json の鍵を、受け手の手元と混ぜて書く項目（hooks、statusLine、plugins）の書き戻し。
+ * settings.json の鍵を、受け手のローカルと混ぜて書く項目（hooks、statusLine、plugins）の書き戻し。
  * 今の Claude の settings の書き方（apply.ts の editSettings、控えの世代、一時ファイルから rename、失敗したら戻す）に倣う。
- * 違いは 2 つ。鍵の値を「届いた値」で置き換えるのではなく、項目ごとの merge で手元だけの部分を残すこと。
- * 項目が台本のファイルを伴うとき、それも同じ世代に控えて書くこと。
+ * 違いは 2 つ。鍵の値を「受信した値」で置き換えるのではなく、項目ごとの merge でローカルだけの部分を残すこと。
+ * 項目がスクリプトのファイルを伴うとき、それも同じ世代に控えて書くこと。
  *
  * 指示書の項目のうち spec を持つ id だけを扱う。ほかの対象の項目は読み飛ばす（指示書を消すのも呼び手の役目）。
  */
@@ -24,11 +24,11 @@ export type FileWrite = { rel: string; data: Buffer; exec: boolean };
 export type ItemSpec = {
   /** settings.json の鍵。 */
   key: string;
-  /** 届いた中身を読む。形が悪い、保留すべきものは ApplyError を投げる。 */
+  /** 受信した中身を読む。形が悪い、保留すべきものは ApplyError を投げる。 */
   decode(blob: Buffer, from: { senderOs: HostOs | undefined }): { value: unknown; files: FileWrite[] };
-  /** 手元の settings.json の中身（cur）と、届いた値（消去なら undefined）から、書く値を決める。undefined なら鍵を消す。 */
+  /** ローカルの settings.json の中身（cur）と、受信した値（消去なら undefined）から、書く値を決める。undefined なら鍵を消す。 */
   merge(cur: Record<string, unknown>, remote: unknown): unknown;
-  /** 承認の窓に出す印。 */
+  /** 承認ダイアログに出す印。 */
   marks(files: FileWrite[]): ConfigExecMark[];
 };
 
@@ -120,7 +120,7 @@ function buildItemOps(o: { claudeDir: string }, items: Prep[], read?: PlanReader
   return ops;
 }
 
-/** 書く先ごとの、書いた後の中身（承認の窓の差分と指紋）。何も書かない。 */
+/** 書く先ごとの、書いた後の中身（承認ダイアログの差分と指紋）。何も書かない。 */
 export function planItemOps(o: WritePaths, specs: ReadonlyMap<string, ItemSpec>, read?: PlanReader): PlannedOp[] {
   const { items } = prepare(o.home, specs);
   return buildItemOps(o, items, read).map((op) => ({ rel: op.rel, path: fileOf(o.claudeDir, op.rel), after: op.data }));
@@ -159,7 +159,7 @@ export function writeItems(o: ApplyOptions, specs: ReadonlyMap<string, ItemSpec>
       o.onWrite?.(op.rel, i);
       const dest = fileOf(o.claudeDir, op.rel);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      // 権限は手元のものを保つ。新しいファイルは settings.json だけ自分専用にする。台本は、送り手が実行できる印を付けていた分だけ実行できるようにする（posix のみ）。
+      // 権限はローカルのものを保つ。新しいファイルは settings.json だけ自分専用にする。スクリプトは、送り手が実行できる印を付けていた分だけ実行できるようにする（posix のみ）。
       let mode = op.rel === 'settings.json' ? 0o600 : op.exec && process.platform !== 'win32' ? 0o755 : 0o644;
       try { mode = (fs.statSync(dest).mode & 0o777) | (op.exec && process.platform !== 'win32' ? 0o100 : 0); } catch { /* 新しいファイル */ }
       writeAtomic(dest, op.data, mode);
@@ -174,7 +174,7 @@ export function writeItems(o: ApplyOptions, specs: ReadonlyMap<string, ItemSpec>
 
 /**
  * 集めるときの settings.json の読み方。読めたら中身と mtime、無ければ absent、リンクや大きすぎ、JSON でない、オブジェクトでない、読めないは blocked
- * （相手の鍵を書き込めないので、同名の項目が届いても create と見てはいけない）。
+ * （他の PC の鍵を書き込めないので、同名の項目が到着しても create と見てはいけない）。
  */
 export function readSettingsForCollect(claudeDir: string): { json: Record<string, unknown>; mtime: number } | 'absent' | 'blocked' {
   const file = path.join(claudeDir, 'settings.json');

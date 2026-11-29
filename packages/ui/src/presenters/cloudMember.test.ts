@@ -73,7 +73,7 @@ describe('presentCloudMember', () => {
 
   it('接続先の確認の失敗は URL の欄の下の文にし、確認コードは 3 桁ずつ区切る', () => {
     const p = (j: CloudMemberState['join']) => presentCloudMember(store({ cloudMember: member({ join: j }) }), NOW).join;
-    expect(p({ kind: 'url', failure: { code: 'invalid-url', message: '' } }).urlError).toBe('接続先の URL は https:// で始まる形で入力してください。');
+    expect(p({ kind: 'url', failure: { code: 'invalid-url', message: '' } }).urlError).toBe('接続先の URL は https:// で始まる形式で入力してください。');
     expect(p({ kind: 'url', failure: { code: 'outdated', message: '' } }).urlError).toContain('Worker');
     // 古い形式の Worker を作成した PC は、参加の前に teardown が要る（CLI の長い文ではなく、画面の文で言う）。
     const legacy = p({ kind: 'url', failure: { code: 'legacy-config', message: '/x/cloud.json は古い形式' } }).urlError!;
@@ -105,7 +105,7 @@ describe('presentCloudMember', () => {
     expect(p.join.rejoin).toEqual({ current: 'https://n.example', next: 'https://n.example', legacy: true });
   });
 
-  it('殻の中か、クラウドを作った PC か、ターミナルのコマンドを渡す', () => {
+  it('デスクトップアプリの中か、クラウドを作った PC か、ターミナルのコマンドを渡す', () => {
     const p = presentCloudMember(store({ desktop: true, cloudMember: member({ devices: { state: 'ok', devices: [], creator: true, message: null } }) }), NOW);
     expect(p.desktop).toBe(true);
     expect(p.creator).toBe(true);

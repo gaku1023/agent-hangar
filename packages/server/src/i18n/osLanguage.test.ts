@@ -12,10 +12,10 @@ type Cases = {
   override: [string, Lang | null][];
   decide: { settings: string | null; os: Lang | null; language: Lang; from: string }[];
 };
-// 殻（bootfail.rs）の試験も同じ表を読む。Node と殻で答えが割れたら、どちらかの試験が落ちる。
+// Rust 側（bootfail.rs）の試験も同じ表を読む。Node と Rust 側で答えが割れたら、どちらかの試験が落ちる。
 const cases = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'language-cases.json'), 'utf8')) as Cases;
 
-describe('言語の決め方の表（殻と同じ表）', () => {
+describe('言語の決め方の表（Rust 側と同じ表）', () => {
   it('言語の名前は ja で始まれば日本語、ほかは英語', () => {
     for (const [tag, want] of cases.tags) expect(languageOfTag(tag), tag).toBe(want);
   });
@@ -61,7 +61,7 @@ describe('OS の表示言語（osDisplayLanguage）', () => {
     expect(s.calls).toEqual([['/usr/bin/defaults', ['read', '-g', 'AppleLanguages']]]);
   });
 
-  // 地域の書式（Intl の既定の locale、登録簿の LocaleName）ではなく、表示言語（UI の言語）を読む。殻の GetUserPreferredUILanguages と同じものを見る。
+  // 地域の書式（Intl の既定の locale、登録簿の LocaleName）ではなく、表示言語（UI の言語）を読む。Rust 側の GetUserPreferredUILanguages と同じものを見る。
   it('Windows は PowerShell で表示言語（CurrentUICulture）を読み、地域の書式は見ない', () => {
     const s = sys('win32', { SystemRoot: 'C:\\Windows', LANG: 'ja_JP.UTF-8' }, 'en-US\r\n');
     expect(osDisplayLanguage(s)).toBe('en');

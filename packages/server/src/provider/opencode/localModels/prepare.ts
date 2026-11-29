@@ -10,12 +10,12 @@ import { planLocalModels, type OwnedInstance, type PlanAction, type WantedModel 
 /**
  * 起動前に、会話が使うローカルのモデルを LM Studio に足りる長さで載せる（docs/design.md「起動前の準備」）。
  * 触るのはこの PC（127.0.0.1、localhost）の宛先だけである。LAN の LM Studio はほかの人の PC かもしれないので触らない。
- * LM Studio ではない宛先（`/api/v1/models` が 404、つながらない）は黙って飛ばす。起動後に落ちたときは live.ts の検出が拾う。
+ * LM Studio ではない宛先（`/api/v1/models` が 404、つながらない）は黙って飛ばす。起動後に落ちたときは live.ts の検出が検出する。
  * hangar が載せた instance は、ホームの opencode/local-models.json に、宛先と、使った hangar の会話と一緒に記録する。
  */
 
 export type LocalModelsDeps = {
-  /** hangar のホーム。記録の置き場。 */
+  /** hangar のホーム。記録のディレクトリ。 */
   home: string;
   /** 設定の長さ（opencodeLocalContext）。呼ばれた時点の値を読む。 */
   context: () => number;
@@ -155,7 +155,7 @@ async function prepareAt(deps: LocalModelsDeps, input: PrepareInput, origin: str
   return deferred;
 }
 
-/** 記録のうち、その宛先で今は載っていないもの（利用者が外した、LM Studio を起こし直した）を捨てる。 */
+/** 記録のうち、その宛先で今は載っていないもの（利用者が外した、LM Studio を再起動た）を捨てる。 */
 function pruneLedger(entries: LedgerEntry[], origin: string, models: LmModel[]): LedgerEntry[] {
   const live = new Set(models.flatMap((m) => m.instances.map((x) => x.id)));
   return entries.filter((e) => e.origin !== origin || live.has(e.instanceId));

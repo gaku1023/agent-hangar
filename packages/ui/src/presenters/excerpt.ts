@@ -36,8 +36,8 @@ export type CardExcerpt = { text: string; fromPrompt: boolean };
 /**
  * セッションを最後に動いた順に新しいものから見て、最初に取れた抜粋を返す。
  * 1 件のセッションの中では、要約の 1 文を発言より先に使う。
- * 土台の要約（source が baseline）の 1 文は最初の発言の写しなので、要約とはみなさない。
- * 手元に届く発言は最初の発言（firstPrompt）だけである。
+ * 土台の要約（source が baseline）の 1 文は最初の発言のコピーなので、要約とはみなさない。
+ * ローカルに到着する発言は最初の発言（firstPrompt）だけである。
  */
 export function cardExcerpt(sessions: SessionDto[]): CardExcerpt | null {
   const newest = [...sessions].sort((a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0));

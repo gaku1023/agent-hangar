@@ -39,8 +39,8 @@ function localArtifact(db: Db, id: string, publishedAt = 100): void {
   upsertShared(db, 'artifact_versions', { id: `v-${id}-${publishedAt}`, artifact_id: id, session_id: 's1', published_at: publishedAt }, 'a');
 }
 
-describe('同じ URL の Artifact が別の ID で届いたとき', () => {
-  it('手元の ID が小さければ手元を残し、届いた ID の版は手元へ付け替える。同じ版は重ねない', () => {
+describe('同じ URL の Artifact が別の ID で到着したとき', () => {
+  it('ローカルの ID が小さければローカル側を残し、受信した ID の版はローカルへ付け替える。同じ版は重ねない', () => {
     const db = seed();
     localArtifact(db, 'a1');
     const failed: ChangeOut[] = [];
@@ -50,7 +50,7 @@ describe('同じ URL の Artifact が別の ID で届いたとき', () => {
     expect(versions(db)).toEqual([{ artifact_id: 'a1', published_at: 100 }, { artifact_id: 'a1', published_at: 200 }]);
   });
 
-  it('届いた ID が小さければ届いた方を残し、手元の版をそちらへ移す', () => {
+  it('受信した ID が小さければ受信した方を残し、ローカルの版をそちらへ移す', () => {
     const db = seed();
     localArtifact(db, 'b9', 300);
     const failed: ChangeOut[] = [];
@@ -63,7 +63,7 @@ describe('同じ URL の Artifact が別の ID で届いたとき', () => {
     expect(artifacts(db)).toHaveLength(1);
   });
 
-  it('負けた ID の版は、行が後の束で届いても付け替える', () => {
+  it('負けた ID の版は、行が後の束で到着しても付け替える', () => {
     const db = seed();
     localArtifact(db, 'a1');
     applyRemoteBatch(db, [art('b1')], o);
@@ -73,7 +73,7 @@ describe('同じ URL の Artifact が別の ID で届いたとき', () => {
     expect(versions(db)).toEqual([{ artifact_id: 'a1', published_at: 100 }, { artifact_id: 'a1', published_at: 200 }]);
   });
 
-  it('負けた ID の行の後の書き換えや削除が届いても、当てずに落とさない', () => {
+  it('負けた ID の行の後の書き換えや削除が到着しても、当てずに落とさない', () => {
     const db = seed();
     localArtifact(db, 'a1');
     applyRemoteBatch(db, [art('b1')], o);

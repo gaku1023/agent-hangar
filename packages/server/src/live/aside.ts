@@ -10,13 +10,13 @@ import { LiveDigester } from './digest.ts';
 export const ASIDE_SETTLE_MS = 2000;
 /** ターンの終わりを探すとき、主線の新しい側から見る件数。記録（meta）は数えない。 */
 const LOOK_BACK = 40;
-/** 本体が動いた印になる種類。system は中身を読んで決める（バックグラウンドのタスクの知らせは本体を起こす）。 */
+/** 本体が動いた印になる種類。system は中身を読んで決める（バックグラウンドのタスクの知らせは本体を再開させる）。 */
 const ACTIVE = new Set(['user', 'assistant', 'thinking', 'tool_call', 'tool_result']);
 /**
- * 本体を起こさない <task-notification> の印。
- * - 報告は SubagentHandback で先に届いていて、ここには繰り返さない、という終わりの知らせ（2.1.332）。ターンの終わりの後に来る。
+ * 本体を再開させない <task-notification> の印。
+ * - 報告は SubagentHandback で先に到着していて、ここには繰り返さない、という終わりの知らせ（2.1.332）。ターンの終わりの後に来る。
  * - サブエージェントが自分の裏の作業を待っていて、まだ報告していない、という途中の知らせ。
- * どちらも、実物の記録では知らせのあとに API への要求が無かった。これを本体の動きと数えると、裏だけの間を作業中と見誤り、別の PC からの預かりが渡らない。
+ * どちらも、実物の記録では知らせのあとに API への要求が無かった。これを本体の動きと数えると、裏だけの間を作業中と見誤り、別の PC からの保留が渡らない。
  * 途中の知らせで本体が起きることもあるが、そのときは数秒で返答が本文に載り、裏だけの印はそこで外れる。
  */
 const QUIET_NOTICE = /report was delivered to you as a message|has not reported yet/;

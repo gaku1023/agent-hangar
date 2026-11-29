@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { FORBIDDEN_JA } from '../../shared/src/i18n/forbiddenJa.ts';
 
 /**
- * CLI がユーザーに出す文（console の出力、エラー文、コマンドの説明）に、用語集で使わない語が残っていないかを見張る。
+ * CLI がユーザーに出す文（console の出力、エラー文、コマンドの説明）に、用語集で使わない語が残っていないかを検知する。
  * 辞書の文の試験（packages/shared/src/i18n/glossary.test.ts）と同じ一覧を、CLI のソースの文字列とテンプレートに当てる。
  * 見るのは、かなか漢字を含む文字列だけである（コメントと試験のファイルは見ない）。
  * 用語集 18 章のとおり、CLI では「端末トークン」も使わない（「端末」は解除の確認の文の中だけ可で、CLI の解除の確認には出さない）。

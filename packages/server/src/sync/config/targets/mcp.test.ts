@@ -25,7 +25,7 @@ import { kindsOf } from '../../../../test/configKinds.ts';
 const sha = (s: string | Buffer): string => createHash('sha256').update(s).digest('hex');
 const NOW = new Date(2026, 9, 27, 12, 0, 0).getTime();
 
-/** 実物の ~/.claude.json の形を、値を作り物にして写した見本。Claude Code は JSON.stringify の 2 空白で書く。プロジェクトの中の mcpServers は読まない。 */
+/** 実物の ~/.claude.json の形を、値を作り物にして写したサンプル。Claude Code は JSON.stringify の 2 空白で書く。プロジェクトの中の mcpServers は読まない。 */
 const CLAUDE_JSON = `${JSON.stringify({
   numStartups: 12,
   installMethod: 'native',
@@ -90,7 +90,7 @@ beforeEach(() => {
 });
 afterEach(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-describe('MCP の id と持ち主', () => {
+describe('MCP の id と所有者', () => {
   it('3 つの対象が別々に持つ。Claude や好みの鍵の対象は持たない', () => {
     expect(targetNameOfId('claude-mcp:docs')).toBe('claude-mcp');
     expect(targetNameOfId('codex:mcp:docs')).toBe('codex-mcp');
@@ -143,7 +143,7 @@ describe('集める：Claude の ~/.claude.json', () => {
     fs.writeFileSync(claudeJson, '{ broken');
     expect(claudeMcpTarget.collect(ctx()).blocked.prefixes).toContain('claude-mcp:');
   });
-  it('形の読めない登録は運ばず、同名の項目が届いても上書きしないよう塞ぐ', () => {
+  it('形の読めない登録は運ばず、同名の項目が到着しても上書きしないよう塞ぐ', () => {
     fs.writeFileSync(claudeJson, JSON.stringify({ mcpServers: { bad: { type: 'http' }, bad2: 'x', ok: { command: 'npx' } } }));
     const c = claudeMcpTarget.collect(ctx());
     expect(c.items.map((i) => i.id)).toEqual(['claude-mcp:ok']);
@@ -257,11 +257,11 @@ describe('古い版の束', () => {
       expect(j.forget).toEqual([]);
     }
   });
-  it('MCP の対象を扱う相手が持っていなければ、今までどおり消去になる。対象ごとに数える', () => {
+  it('MCP の対象を扱う他の PC が持っていなければ、今までどおり消去になる。対象ごとに数える', () => {
     const j = judge({ local: m(mine), base: m(mine), remotes: [snap('B', 10, { 'file:CLAUDE.md': 'h' }, ['claude', 'claude-mcp'])] });
     expect(j.actions.map((a) => [a.id, a.op])).toEqual([['claude-mcp:a', 'delete']]);
   });
-  it('手元で切の対象の項目は create されない', () => {
+  it('ローカルで切の対象の項目は create されない', () => {
     const j = judge({ local: m({}), base: m({}), remotes: [snap('B', 10, { 'codex:mcp:a': 'y' }, ['claude', 'codex-mcp'])], localTargets: new Set(['claude']) });
     expect(j.actions).toEqual([]);
   });
@@ -363,7 +363,7 @@ describe('書き戻し：Claude の ~/.claude.json', () => {
     const b = path.join(hangarHome, 'backups', 'claude-mcp-config', r.generation!, 'claude.json');
     expect(rd(b)).toBe(CLAUDE_JSON);
     expectMode(b, 0o600);
-    // 控えの置き場が作れない（backups がファイル）なら、何も書かない。
+    // 控えの保存先が作れない（backups がファイル）なら、何も書かない。
     fs.rmSync(path.join(hangarHome, 'backups'), { recursive: true, force: true });
     fs.writeFileSync(path.join(hangarHome, 'backups'), 'not a dir');
     fs.writeFileSync(claudeJson, CLAUDE_JSON);
@@ -426,7 +426,7 @@ describe('書き戻し：Claude の ~/.claude.json', () => {
     expect(failOf(() => writeClaudeMcp(opts())).code).toBe('unsafe');
     expect(rd(real)).toBe(CLAUDE_JSON);
   });
-  it('手元を残す指定だけなら何も書かず、基準だけ更新する。指示書は消さない', () => {
+  it('ローカル側を残す指定だけなら何も書かず、基準だけ更新する。指示書は消さない', () => {
     deliver([{ ...claudeItem('docs', 'conflict', { type: 'http', url: 'https://remote' }), take: 'mine' }]);
     const r = writeClaudeMcp(opts());
     expect(r).toMatchObject({ generation: null, keptMine: 1, written: 0 });
@@ -514,7 +514,7 @@ describe('書き戻し：opencode', () => {
   it('設定ファイルが無ければ opencode.json を 2 空白で作る。command が配列の stdio も受ける', () => {
     deliver([ocItem('local1', 'create', { type: 'local', command: ['uvx', 'tool'], environment: { A: 'b' } })]);
     writeOpencodeMcp(opts());
-    // 運ぶ値の鍵は正規の並び（名前順）で届くので、書く並びもそれに従う。
+    // 運ぶ値の鍵は正規の並び（名前順）で到着するので、書く並びもそれに従う。
     expect(rd(path.join(opencodeDir, 'opencode.json'))).toBe(`${JSON.stringify({ mcp: { local1: { command: ['uvx', 'tool'], environment: { A: 'b' }, type: 'local' } } }, null, 2)}\n`);
   });
   it('受け手に無い絶対パスの command（配列の先頭）は保留', () => {

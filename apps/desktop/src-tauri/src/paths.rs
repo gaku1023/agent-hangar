@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// 利用者のホーム。`HOME` が無ければ `/`。
-/// Windows は `USERPROFILE` を先に見る。スタートメニューから起こしたアプリに `HOME` は無く、あっても Git Bash の持ち物である。
+/// Windows は `USERPROFILE` を先に見る。スタートメニューから起動したアプリに `HOME` は無く、あっても Git Bash の持ち物である。
 /// サーバ側の `os.homedir()` も Windows では `USERPROFILE` を返す。
 pub fn user_home() -> PathBuf {
     #[cfg(windows)]
@@ -36,7 +36,7 @@ pub fn hangar_home_from(hangar_home: Option<OsString>, user_home: &Path) -> Path
 ///
 /// Tauri の `resource_dir()` は Windows で `\\?\C:\…` の形を返す（current_exe を canonicalize するため）。
 /// Node 22.20 以降はこの形の主スクリプトを読めず、`lstat 'C:'` の EISDIR で落ちる。
-/// 殻が子（Node、CLI）や登録へ渡すパスは、ここを通して普通の形にしてから渡す。
+/// Rust 側が子（Node、CLI）や登録へ渡すパスは、ここを通して普通の形にしてから渡す。
 ///
 /// 外すのは、外しても同じものを指すときだけである（`strip_verbatim`）。
 /// macOS と Linux には verbatim の形が無いので、何も変えない。
@@ -56,7 +56,7 @@ pub fn plain(path: &Path) -> PathBuf {
 /// 接頭辞を外すと、次のものは別のものを指すか、開けなくなる。
 ///
 /// - 全体が 260 字（UTF-16 の数）を超えるもの。接頭辞なしでは MAX_PATH に掛かる。
-/// - `.`、`..`、空の段。普通の形では畳まれる。
+/// - `.`、`..`、空の段。普通の形では解決される。
 /// - 末尾が点か空白の名前。普通の形では落とされる。
 /// - `/`、`:`、`*` などの字を含む名前。普通の形では区切りや特別な意味になる。
 /// - 予約名（CON、NUL、COM1 など、拡張子付きも）。普通の形では装置を指す。

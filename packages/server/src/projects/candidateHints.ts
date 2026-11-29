@@ -43,7 +43,7 @@ export function defaultCloudSyncEnv(homeDir: string = os.homedir()): CloudSyncEn
 }
 
 /**
- * Windows の OneDrive の置き場を指す環境変数。
+ * Windows の OneDrive のディレクトリを指す環境変数。
  * 個人用と職場用で名前が分かれる。
  */
 const ONEDRIVE_VARS = ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial'] as const;
@@ -61,7 +61,7 @@ function trimSep(p: string): string {
 /**
  * フォルダがクラウドで同期されている場所にあるか。
  * macOS は iCloud（~/Library/Mobile Documents の下、実体がそこにあるもの、iCloud の「デスクトップと書類」）、
- * Windows は OneDrive（環境変数の置き場の下、ホームの直下の OneDrive の名前のフォルダの下）を見る。
+ * Windows は OneDrive（環境変数のディレクトリの下、ホームの直下の OneDrive の名前のフォルダの下）を見る。
  * ほかの OS は null。
  * 同期の中のフォルダでは、git の作業と同期が同じファイルを取り合うので、セットアップのすゝめが注意を促す。
  */
@@ -109,10 +109,10 @@ function atOrDirectlyUnder(p: string, dir: string): boolean {
 }
 
 /**
- * name（Desktop か Downloads）の置き場の候補。
- * ホームの直下に加えて、Windows では OneDrive の置き場の直下も入れる。
+ * name（Desktop か Downloads）のディレクトリの候補。
+ * ホームの直下に加えて、Windows では OneDrive のディレクトリの直下も入れる。
  * OneDrive に既知のフォルダを移すと、デスクトップの実体は ~\OneDrive\Desktop になり、~\Desktop は無くなるからである（2026-10-15、実機で確かめた）。
- * 置き場は環境変数のものと、ホームの直下の OneDrive の名前のフォルダ（環境変数が無いとき）の両方を見る。
+ * ディレクトリは環境変数のものと、ホームの直下の OneDrive の名前のフォルダ（環境変数が無いとき）の両方を見る。
  */
 function knownFolderDirs(name: string, homeDir: string, env: Record<string, string | undefined>): string[] {
   const P = pathOf(homeDir);
@@ -139,7 +139,7 @@ function underHomeOneDrive(p: string, name: string, homeDir: string): boolean {
  * 候補の注記の符号。
  * 並びは desktop-direct、downloads-direct、not-git、stale-30d、single-session の順である。
  * desktop-direct と downloads-direct は、そのフォルダそのものか直下のフォルダに付ける（散らばった作業か、落とした物を開いた場所であることが多い）。
- * env は OneDrive の置き場を引く環境変数で、Windows のときだけ見る。
+ * env は OneDrive のディレクトリを引く環境変数で、Windows のときだけ見る。
  */
 export function candidateNotes(c: NoteInput, e: { homeDir: string; now: number; env?: Record<string, string | undefined> }): CandidateNote[] {
   const out: CandidateNote[] = [];

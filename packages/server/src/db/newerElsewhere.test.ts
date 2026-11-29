@@ -5,7 +5,7 @@ import { upsertShared } from './shared.ts';
 
 /**
  * SessionDto.newerElsewhere（A → B → A）。
- * 最後の run がほかの PC のもので、ほかの PC の写しが手元のトランスクリプトより大きいときだけ真にする。
+ * 最後の run がほかの PC のもので、ほかの PC のコピーがこの PC のトランスクリプトより大きいときだけ真にする。
  */
 let db: Db;
 
@@ -21,7 +21,7 @@ const file = (p: string, size: number, device: string | null, agent: string | nu
 const newer = (device = 'mac') => getSession(db, [], 's1', { deviceId: device })?.newerElsewhere;
 
 describe('newerElsewhere（ほかの PC にこの PC より新しい続きがある）', () => {
-  it('最後の run がほかの PC で、その写しが手元より大きいときだけ真', () => {
+  it('最後の run がほかの PC で、そのコピーがこの PC より大きいときだけ真', () => {
     file('/local.jsonl', 100, null);
     run('mac', 1);
     file('/remote/win.jsonl', 300, 'win');
@@ -37,7 +37,7 @@ describe('newerElsewhere（ほかの PC にこの PC より新しい続きがあ
     run('mac', 2);
     expect(newer()).toBe(false);
   });
-  it('写しが手元より大きくない、手元が無い（remoteOnly の側で扱う）、写しが無いときは偽', () => {
+  it('コピーがこの PC より大きくない、この PC が無い（remoteOnly の側で扱う）、コピーが無いときは偽', () => {
     run('win', 1);
     file('/remote/win.jsonl', 300, 'win');
     expect(newer()).toBe(false);

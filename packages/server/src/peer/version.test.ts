@@ -10,7 +10,7 @@ describe('versionAtLeast', () => {
     expect(versionAtLeast('1.0.0', '0.19.3')).toBe(true);
     expect(versionAtLeast('0.19.10', '0.19.9')).toBe(true);
   });
-  it('相手の版が無いか読めなければ false', () => {
+  it('接続先の版が無いか読めなければ false', () => {
     expect(versionAtLeast(null, '0.19.0')).toBe(false);
     expect(versionAtLeast('dev', '0.19.0')).toBe(false);
   });

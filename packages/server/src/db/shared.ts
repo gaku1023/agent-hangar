@@ -58,9 +58,9 @@ function unreadMoved(db: Db, row: Record<string, unknown>, pk: string): boolean 
 
 /**
  * 書く行の updated_at を決める。
- * 手元の行の updated_at より 1 ミリ秒以上後にする（Evolu の HLC に倣った）。
+ * この PC の行の updated_at より 1 ミリ秒以上後にする（Evolu の HLC に倣った）。
  * 同期は updated_at の後勝ちなので、時計の進んだ PC が書いた行を取り込んだ後に今の時刻で書くと、その行に負けて黙って捨てられる。
- * 手元の行より後にしておけば、見てから書いた変更は必ず勝つ。
+ * この PC の行より後にしておけば、見てから書いた変更は必ず勝つ。
  */
 function stampAfter(db: Db, table: string, pk: string, id: unknown, at: number): number {
   const prev = db.prepare(`select updated_at from ${table} where ${pk} = ?`).get(id) as { updated_at: number | null } | undefined;
@@ -70,8 +70,8 @@ function stampAfter(db: Db, table: string, pk: string, id: unknown, at: number):
 
 /**
  * 共有テーブルへの書き込み。updated_at と origin_device を補い、changes に追記する。
- * at は updated_at に使う時刻で、省けば今の時刻である。同期で届いた行より確実に新しく書き直したいとき（sync/apply.ts）だけ渡す。
- * どちらでも、手元の行の updated_at より前にはしない（stampAfter）。
+ * at は updated_at に使う時刻で、省けば今の時刻である。同期で到着した行より確実に新しく書き直したいとき（sync/apply.ts）だけ渡す。
+ * どちらでも、この PC の行の updated_at より前にはしない（stampAfter）。
  */
 export function upsertShared(db: Db, table: string, row: Record<string, unknown>, deviceId: string, pk = 'id', at = Date.now()): void {
   const urgent = isUrgentWrite(db, table, row, pk);

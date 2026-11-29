@@ -4,7 +4,7 @@ import { pendingAskFromHook } from './hookCard.ts';
 const uq = (questions: unknown) => ({ providerSessionId: 'u1', tool: 'AskUserQuestion', input: '', toolInput: { questions }, suggestions: [] as unknown[] });
 
 describe('pendingAskFromHook', () => {
-  it('許可は、道具と主な引数と、Yes・No の 2 行の札にする（いつも許可は出さない）', () => {
+  it('許可は、ツールと主な引数と、Yes・No の 2 行の確認にする（いつも許可は出さない）', () => {
     const a = pendingAskFromHook({ providerSessionId: 'u1', tool: 'Write', input: '/w/a.txt', toolInput: { file_path: '/w/a.txt' }, suggestions: [{ type: 'addRules' }] }, 'write a file');
     expect(a).toEqual({ kind: 'permission', tool: 'Write', input: '/w/a.txt', description: 'write a file', options: [{ key: 'allow', label: 'Yes' }, { key: 'deny', label: 'No' }], multi: false, allowText: false });
   });
@@ -19,13 +19,13 @@ describe('pendingAskFromHook', () => {
     expect(pendingAskFromHook(uq(q), null)!.options).toEqual([{ key: '1', label: 'A', description: 'about A' }, { key: '2', label: 'B' }, { key: '3', label: 'C' }, { key: '4', label: 'D' }]);
   });
 
-  it('問いが 2 つ以上の質問と、形の違う入力は札にしない（画面の札だけにする）', () => {
+  it('問いが 2 つ以上の質問と、形の違う入力は確認にしない（画面の確認だけにする）', () => {
     expect(pendingAskFromHook(uq([{ question: 'a', options: [{ label: 'x' }] }, { question: 'b', options: [{ label: 'y' }] }]), null)).toBeNull();
     expect(pendingAskFromHook(uq([{ question: 'a' }]), null)).toBeNull();
     expect(pendingAskFromHook(uq('x'), null)).toBeNull();
   });
 
-  it('許可で主な引数が読めない道具（input が空）は札にしない（どの札とも照合できない）', () => {
+  it('許可で主な引数が読めないツール（input が空）は確認にしない（どの確認とも照合できない）', () => {
     expect(pendingAskFromHook({ providerSessionId: 'u1', tool: 'Weird', input: '', toolInput: {}, suggestions: [] }, null)).toBeNull();
   });
 });

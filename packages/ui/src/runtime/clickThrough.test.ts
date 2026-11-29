@@ -11,7 +11,7 @@ const click = (over: Partial<ClickLike> = {}): ClickLike => ({
 beforeEach(() => { document.body.innerHTML = '<a id="nav" href="#/projects">Projects</a>'; });
 
 describe('clickThrough', () => {
-  it('遷移の写しに当たったクリックは、遷移を終わらせて、同じ位置の部品へ渡し直す', () => {
+  it('遷移のコピーに当たったクリックは、遷移を終わらせて、同じ位置の部品へ渡し直す', () => {
     const nav = document.getElementById('nav')!;
     const got: MouseEvent[] = [];
     nav.addEventListener('click', (e) => { got.push(e); e.preventDefault(); });

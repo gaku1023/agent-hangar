@@ -2,16 +2,16 @@ import { LmStudio } from './lmstudio.ts';
 import { readLedger, writeLedger, type LedgerEntry } from './prepare.ts';
 
 /**
- * 使っていない LM Studio のモデルを自動で外す見張り（docs/design.md「起動前の準備」）。
+ * 使っていない LM Studio のモデルを自動で外す監視（docs/design.md「起動前の準備」）。
  * 見るのは hangar が載せた instance（記録 opencode/local-models.json）だけで、手で載せたものは触らない。
  * その instance を使う会話がすべて止まってから設定の分が過ぎたら外し、記録から消して知らせる。
- * 止まっているかは数えない。いつから止まっているかは、見張りが初めて気付いた時刻から数える（起こし直しでも数え直しになる）。
+ * 止まっているかは数えない。いつから止まっているかは、監視が初めて気付いた時刻から数える（再起動でも数え直しになる）。
  */
 
 export const IDLE_UNLOAD_POLL_MS = 30_000;
 
 export type IdleUnloadDeps = {
-  /** hangar のホーム。記録の置き場。 */
+  /** hangar のホーム。記録のディレクトリ。 */
   home: string;
   /** 設定の分（opencodeIdleUnload）。0 は外さない。呼ばれた時点の値を読む。 */
   minutes: () => number;

@@ -12,7 +12,7 @@ describe('readOpencodeVersionSeen：localStorage から知らせ終えた版を�
   });
 });
 
-describe('未検証の版の札の操作（C7）', () => {
+describe('未検証の版の通知カードの操作（C7）', () => {
   it('はじめはどの版も知らせ終えていない', () => {
     expect(initialState().opencodeVersionSeen).toBeNull();
   });

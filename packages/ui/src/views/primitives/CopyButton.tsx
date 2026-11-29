@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon.tsx';
 import { useT } from './language.tsx';
 
-/** 写したことを見せておく長さ。 */
+/** コピーしたことを見せておく長さ。 */
 const DONE_MS = 1600;
 
 /** 押すと text をクリップボードへ写す小さなボタン。写せたら少しの間「コピーしました」にする。 */

@@ -52,7 +52,7 @@ describe('normalizeCodexRecord', () => {
     expect(e).toEqual([expect.objectContaining({ kind: 'thinking', text: 'Planning the edit' })]);
   });
 
-  it('道具の名前：shell は Bash、apply_patch は Edit（filePath 付き）、mcp は mcp__server__tool、exec は tools.exec_command が 1 つだけなら Bash', () => {
+  it('ツールの名前：shell は Bash、apply_patch は Edit（filePath 付き）、mcp は mcp__server__tool、exec は tools.exec_command が 1 つだけなら Bash', () => {
     const rs = recs(CODEX_TOOLS.file);
     const calls = rs.flatMap((r) => ev(r)).filter((e) => e.kind === 'tool_call');
     const byId = Object.fromEntries(calls.map((c) => [c.kind === 'tool_call' ? c.toolId : '', c]));

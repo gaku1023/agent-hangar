@@ -411,7 +411,7 @@ describe('SettingsScreen の接続', () => {
     expect(loadLaunchDefaults().pc).toBeNull();
   });
 
-  it('401 でも外れたとみなす。404（古い Worker）は手元だけ消して old を渡す', async () => {
+  it('401 でも外れたとみなす。404（古い Worker）はローカルだけ消して old を渡す', async () => {
     leaveRes = async () => json({ error: 'not found' }, 404);
     savePairing(pairing);
     const { onLeft } = await setup();

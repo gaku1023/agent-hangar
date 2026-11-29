@@ -59,7 +59,7 @@ describe('TerminalPane', () => {
     render(<div className="outer"><div className="inner"><TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" hint={null} live={null} /></TerminalHostContext.Provider></div></div>);
     const outer = document.querySelector<HTMLElement>('.outer')!;
     outer.setAttribute(LAYOUT_MOVING_ATTR, '');
-    // 別の箱（たとえば案内の帯）の動きが止まった。
+    // 別の箱（たとえば案内のバナー）の動きが止まった。
     window.dispatchEvent(new Event(LAYOUT_SETTLED));
     expect(host.fit).not.toHaveBeenCalled();
     outer.removeAttribute(LAYOUT_MOVING_ATTR);
@@ -67,7 +67,7 @@ describe('TerminalPane', () => {
     expect(host.fit).toHaveBeenCalledTimes(1);
   });
   // 画面の分割では、操作中でないペインの端末もペインの幅に合わせる（右端が欠けないように）。
-  it('並べた 2 つのペインは、境目のドラッグや最大化の動きが止まると両方とも合わせ直し、窓の大きさが変わっても両方合わせる', () => {
+  it('並べた 2 つのペインは、境目のドラッグや最大化の動きが止まると両方とも合わせ直し、ウィンドウの大きさが変わっても両方合わせる', () => {
     const observers: { cb: () => void; el: Element | null }[] = [];
     vi.stubGlobal('ResizeObserver', class { o: { cb: () => void; el: Element | null }; constructor(cb: () => void) { this.o = { cb, el: null }; observers.push(this.o); } observe(el: Element) { this.o.el = el; } disconnect() {} });
     const host = fakeHost();
@@ -88,12 +88,12 @@ describe('TerminalPane', () => {
     window.dispatchEvent(new Event(LAYOUT_SETTLED));
     expect(fitted()).toEqual(['a', 'b']);
     fit.mockClear();
-    // 窓の大きさの変更や右パネルの開閉は、どちらの枠の大きさも変える。
+    // ウィンドウの大きさの変更や右パネルの開閉は、どちらの枠の大きさも変える。
     for (const o of observers) o.cb();
     expect(fitted()).toEqual(['a', 'b']);
     vi.unstubAllGlobals();
   });
-  it('最初のデータが届くまで、端末の面は data-painted="false" で透明にしておく', () => {
+  it('最初のデータが到着するまで、端末の面は data-painted="false" で透明にしておく', () => {
     const host = { ...fakeHost(), painted: () => false };
     render(<TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" hint={null} live={null} /></TerminalHostContext.Provider>);
     expect(document.querySelector('.term-host')).toHaveAttribute('data-painted', 'false');
@@ -108,7 +108,7 @@ describe('TerminalPane', () => {
     rerender(<TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" hint={null} live={null} /></TerminalHostContext.Provider>);
     expect(screen.queryByRole('status')).toBeNull();
   });
-  describe('帯の出入り（動く環境）', () => {
+  describe('バナーの出入り（動く環境）', () => {
     let restore = () => {};
     afterEach(() => { restore(); delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate; delete (HTMLElement.prototype as unknown as { getAnimations?: unknown }).getAnimations; });
     const install = () => {
@@ -120,7 +120,7 @@ describe('TerminalPane', () => {
       return { resolve, calls };
     };
     const pane = (host: TerminalHost, hint: string | null, transcript: { when: string; onLatest: () => void } | null = null) => <TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" agent hint={hint} live={null} transcript={transcript} /></TerminalHostContext.Provider>;
-    it('案内が消えるときは、畳み終わるまで描き続け、その間は寸法を合わせず、終わったら外す', async () => {
+    it('案内が消えるときは、折りたたみ終わるまで描き続け、その間は寸法を合わせず、終わったら外す', async () => {
       const { resolve, calls } = install();
       const host = fakeHost();
       const { rerender } = render(pane(host, '待っています'));
@@ -134,7 +134,7 @@ describe('TerminalPane', () => {
       expect(screen.queryByText('待っています')).toBeNull();
       expect(document.querySelector('.term-pane')).not.toHaveAttribute(LAYOUT_MOVING_ATTR);
     });
-    it('出る途中で案内が戻ったら、取り消された畳みの後始末では印が外れず、伸び直しが終わってから外れる', async () => {
+    it('出る途中で案内が戻ったら、取り消された折りたたみの後始末では印が外れず、伸び直しが終わってから外れる', async () => {
       restore = fakeMotionTokens(undefined, { everywhere: true });
       const anims: { resolve: () => void; reject: () => void }[] = [];
       const live: { cancel: () => void }[] = [];
@@ -152,14 +152,14 @@ describe('TerminalPane', () => {
       const { rerender } = render(pane(host, '待っています'));
       rerender(pane(host, null));
       rerender(pane(host, '待っています'));
-      // 畳みが取り消され、伸び直しが始まっている。
+      // 折りたたみが取り消され、伸び直しが始まっている。
       expect(anims).toHaveLength(2);
       await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
       expect(document.querySelector('.term-pane')).toHaveAttribute(LAYOUT_MOVING_ATTR);
       await act(async () => { anims[1]!.resolve(); await Promise.resolve(); await Promise.resolve(); });
       expect(document.querySelector('.term-pane')).not.toHaveAttribute(LAYOUT_MOVING_ATTR);
     });
-    it('transcript の帯が消えるときは、畳む間も「いつのターンか」を読み続ける', async () => {
+    it('transcript のバナーが消えるときは、折りたたむ間も「いつのターンか」を読み続ける', async () => {
       const { resolve } = install();
       const host = fakeHost();
       const { rerender } = render(pane(host, null, { when: '10:30', onLatest: () => {} }));
@@ -189,7 +189,7 @@ describe('TerminalPane', () => {
     const { container, rerender } = render(<TerminalHostContext.Provider value={host}><TerminalPane tabId="r1" agent hint={null} live="busy" /></TerminalHostContext.Provider>);
     expect(screen.getByText('ターミナルとの接続が切れました')).toBeInTheDocument();
     expect(screen.getByText('Claude は実行を続けています。5 秒後に再接続します。')).toBeInTheDocument();
-    // 板は暗く沈め、縁の灯も消す。
+    // パネルは暗く沈め、枠線の灯も消す。
     expect(container.querySelector('.term-pane')).toHaveAttribute('data-off', 'true');
     fireEvent.click(screen.getByRole('button', { name: '再接続' }));
     expect(reconnect).toHaveBeenCalledWith('r1');
@@ -240,7 +240,7 @@ describe('TerminalPane', () => {
     render(<TerminalPane tabId="t1" hint={null} live={null} />);
     expect(document.querySelector('.term-host')).not.toBeNull();
   });
-  it('セッションの状態を縁の印にする。状態が無ければ終了として灯さない', () => {
+  it('セッションの状態を枠線の印にする。状態が無ければ終了として灯さない', () => {
     const host = fakeHost();
     const pane = (live: 'busy' | 'waiting' | 'idle' | null) => <TerminalHostContext.Provider value={host}><TerminalPane tabId="t1" hint={null} live={live} /></TerminalHostContext.Provider>;
     const { rerender, container } = render(pane('busy'));

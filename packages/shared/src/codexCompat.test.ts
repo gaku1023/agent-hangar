@@ -13,7 +13,7 @@ describe('Codex の確かめた範囲と設定の読み方', () => {
     expect(codexEnabledOf({ codexEnabled: true })).toBe(true);
     expect(codexInterceptOf({ codexIntercept: true })).toBe(true);
   });
-  it('システムプロンプトへの追記は 3 つで、既定は最小限。無い項目と知らない値は既定に寄せる', () => {
+  it('システムプロンプトへの追記は 3 つで、既定は最小限。無い項目と知らない値は既定に揃える', () => {
     expect(CODEX_INJECTIONS).toEqual(['minimal', 'claude', 'none']);
     expect(DEFAULT_CODEX_INJECTION).toBe('minimal');
     expect(codexInjectionOf({})).toBe('minimal');
@@ -24,7 +24,7 @@ describe('Codex の確かめた範囲と設定の読み方', () => {
 });
 
 describe('codexShareOf', () => {
-  it('指示は入、MCP は切が既定で、真偽値でない値も既定に寄せる', () => {
+  it('指示は入、MCP は切が既定で、真偽値でない値も既定に揃える', () => {
     expect(codexShareOf({})).toEqual({ instructions: true, mcp: false });
     expect(codexShareOf({ codexShareInstructions: false, codexShareMcp: true })).toEqual({ instructions: false, mcp: true });
     expect(codexShareOf({ codexShareInstructions: 'no' as never, codexShareMcp: 1 as never })).toEqual({ instructions: true, mcp: false });

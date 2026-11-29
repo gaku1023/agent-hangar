@@ -26,7 +26,7 @@ import { RunManager } from './manager.ts';
 const ev = <K extends FakeOpencodeEvent['ev']>(log: FakeOpencodeEvent[], k: K) => log.filter((e): e is Extract<FakeOpencodeEvent, { ev: K }> => e.ev === k);
 type Row = { id: string; provider: string; provider_session_id: string; cwd: string; project_id: string | null };
 
-// 統括を opencode で起こす（docs/design.md「統括」）。偽の opencode の serve を本当に起こし、画面は開いた中身を記録するだけにする。
+// 統括を opencode で起動する（docs/design.md「統括」）。偽の opencode の serve を本当に起動し、画面は開いた中身を記録するだけにする。
 posixDescribe('RunManager.startOrchestrator（opencode）', () => {
   let db: Db;
   let home: string;
@@ -75,7 +75,7 @@ posixDescribe('RunManager.startOrchestrator（opencode）', () => {
     return { rm, opened, configs, manager, log: () => readFakeOpencodeLog(logFile) };
   };
 
-  posixIt('専用の cwd、統括の規則（serve の設定と会話の permissions）、役の文、設定のモデルで起こす。プロジェクトには属さない', async () => {
+  posixIt('専用の cwd、統括の規則（serve の設定と会話の permissions）、役の文、設定のモデルで起動する。プロジェクトには属さない', async () => {
     const { rm, opened, configs, log } = make();
     const r = await rm.startOrchestrator({ agent: 'opencode' });
     const dir = path.join(home, 'orchestrator');
@@ -101,7 +101,7 @@ posixDescribe('RunManager.startOrchestrator（opencode）', () => {
     expect(begin).toHaveBeenCalledWith(undefined, r.sessionId);
   });
 
-  posixIt('アカウントを渡されても opencode には無いので捨てて起こす', async () => {
+  posixIt('アカウントを渡されても opencode には無いので捨てて起動する', async () => {
     const { rm } = make();
     const r = await rm.startOrchestrator({ agent: 'opencode', account: 'acc-1' });
     expect(sessions()).toEqual([expect.objectContaining({ id: r.sessionId, provider: 'opencode' })]);
@@ -114,7 +114,7 @@ posixDescribe('RunManager.startOrchestrator（opencode）', () => {
     expect(ev(log(), 'start')).toEqual([]);
   });
 
-  posixIt('再開でも統括の規則で serve を起こし、会話の permissions を当て直す', async () => {
+  posixIt('再開でも統括の規則で serve を起動し、会話の permissions を当て直す', async () => {
     const { rm, manager, configs, log } = make();
     const r = await rm.startOrchestrator({ agent: 'opencode' });
     setting = { ...setting, sessionId: r.sessionId };

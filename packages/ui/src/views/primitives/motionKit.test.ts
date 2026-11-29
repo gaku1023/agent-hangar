@@ -49,7 +49,7 @@ describe('motionKit', () => {
     expect(calls[1]!.frames[1]).toMatchObject({ opacity: 1, transform: 'none' });
     expect(calls.every((c) => c.opts.duration === 420 && c.opts.easing === 'ease-out')).toBe(true);
   });
-  it('垂れて出る形は、面を奥へ倒し切ってから高さを畳む。倒す途中で取り消されたら畳まずに解決する', async () => {
+  it('垂れて出る形は、面を奥へ倒し切ってから高さを折りたたむ。倒す途中で取り消されたら折りたたまずに解決する', async () => {
     tokens('200ms');
     let made = controlledAnimate();
     const box = document.createElement('li');
@@ -80,7 +80,7 @@ describe('motionKit', () => {
     await hangOut(box);
     expect(calls).toHaveLength(0);
   });
-  it('並べて入る形は、riseIn を --stagger ずつ遅らせる。札の入れ替えの薄れは --dur-swap で、最後の形を残す', async () => {
+  it('並べて入る形は、riseIn を --stagger ずつ遅らせる。チップの入れ替えの薄れは --dur-swap で、最後の形を残す', async () => {
     tokens('420ms');
     const calls = fakeAnimate();
     const els = [document.createElement('div'), document.createElement('div'), document.createElement('div')];
@@ -119,14 +119,14 @@ describe('motionKit', () => {
     expect(liftIn(document.createElement('div'))).toBeNull();
     expect(calls).toHaveLength(1);
   });
-  it('畳んで出る形は --dur-exit と --dur-fast の和で、--ease-in で、最後の形を残す', async () => {
+  it('折りたたんで出る形は --dur-exit と --dur-fast の和で、--ease-in で、最後の形を残す', async () => {
     tokens('100ms');
     const calls = fakeAnimate();
     await collapseOut(document.createElement('div'));
     expect(calls[0]!.opts).toMatchObject({ duration: 200, easing: 'ease-in', fill: 'forwards' });
     expect(calls[0]!.frames.at(-1)).toMatchObject({ height: '0px', opacity: 0 });
   });
-  it('ダイアログを引っ込める形は、背景を薄れさせ、板を少し縮める。--dur-exit と --ease-in で、最後の形を残す', async () => {
+  it('ダイアログを引っ込める形は、背景を薄れさせ、パネルを少し縮める。--dur-exit と --ease-in で、最後の形を残す', async () => {
     tokens('100ms');
     const calls = fakeAnimate();
     const overlay = document.createElement('div');
@@ -144,7 +144,7 @@ describe('motionKit', () => {
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = () => ({ finished: Promise.reject(new DOMException('cancelled', 'AbortError')), cancel: vi.fn() });
     await expect(popOut(overlay)).resolves.toBeUndefined();
   });
-  it('畳む途中で取り消されたら、はみ出しの指定を元に戻す。終わったときは隠したままにする', async () => {
+  it('折りたたむ途中で取り消されたら、はみ出しの指定を元に戻す。終わったときは隠したままにする', async () => {
     tokens('100ms');
     const el = document.createElement('div');
     el.style.overflow = 'auto';
@@ -165,8 +165,8 @@ describe('motionKit', () => {
     await settle(() => ctl[0]!.resolve());
     expect(el.style.overflow).toBe('auto');
   });
-  // 畳み終えて隠したまま置いた箱（FoldBox の keep、ホームの引き出し）を開き直したとき。畳んだときの hidden を元の指定と取り違えない。
-  it('畳み終えた箱を伸ばすと、伸び終わりで畳む前の指定に戻す', async () => {
+  // 折りたたみ終えて隠したまま置いた箱（FoldBox の keep、ホームの引き出し）を開き直したとき。折りたたんだときの hidden を元の指定と取り違えない。
+  it('折りたたみ終えた箱を伸ばすと、伸び終わりで折りたたむ前の指定に戻す', async () => {
     tokens('100ms');
     const ctl = controlledAnimate();
     const el = document.createElement('div');
@@ -180,8 +180,8 @@ describe('motionKit', () => {
     await settle(() => ctl[1]!.resolve());
     expect(el.style.overflow).toBe('auto');
   });
-  // 畳む途中で開き直したとき。取り消した畳みの後始末は非同期に遅れて届くので、伸びている最中の hidden を外さない。
-  it('畳む途中で取り消した後始末が伸びる途中に届いても、伸び終わるまで hidden のまま。終わったら元の指定に戻す', async () => {
+  // 折りたたむ途中で開き直したとき。取り消した折りたたみの後始末は非同期に遅れて到着するので、伸びている最中の hidden を外さない。
+  it('折りたたむ途中で取り消した後始末が伸びる途中に到着しても、伸び終わるまで hidden のまま。終わったら元の指定に戻す', async () => {
     tokens('100ms');
     const ctl = controlledAnimate();
     const el = document.createElement('div');
@@ -193,7 +193,7 @@ describe('motionKit', () => {
     await settle(() => ctl[1]!.resolve());
     expect(el.style.overflow).toBe('auto');
   });
-  it('伸びる途中で畳み始めたら、伸びの後始末は畳みの hidden を外さない', async () => {
+  it('伸びる途中で折りたたみ始めたら、伸びの後始末は折りたたみの hidden を外さない', async () => {
     tokens('100ms');
     const ctl = controlledAnimate();
     const el = document.createElement('div');
@@ -202,7 +202,7 @@ describe('motionKit', () => {
     await settle(() => ctl[0]!.resolve());
     expect(el.style.overflow).toBe('hidden');
   });
-  it('動かない環境で伸ばすときは、畳んで残した hidden を元の指定に戻す', async () => {
+  it('動かない環境で伸ばすときは、折りたたんで残した hidden を元の指定に戻す', async () => {
     tokens('100ms');
     const ctl = controlledAnimate();
     const el = document.createElement('div');
@@ -266,7 +266,7 @@ describe('motionKit', () => {
     // 止めた滑りは忘れる。
     expect(haltSlide(el)).toEqual({ left: 0, top: 0 });
   });
-  it('横に畳むときは幅を 0 にする', async () => {
+  it('横に折りたたむときは幅を 0 にする', async () => {
     tokens('100ms');
     const calls = fakeAnimate();
     await collapseOut(document.createElement('div'), 'x');
@@ -313,7 +313,7 @@ describe('motionKit', () => {
     tokens('0ms');
     expect(resizeFrom(el, 120)).toBeNull();
   });
-  it('横の補間は、幅を前の幅から今の幅へ動かす（新しいセッションのエージェントの札）', () => {
+  it('横の補間は、幅を前の幅から今の幅へ動かす（新しいセッションのエージェントのチップ）', () => {
     tokens('420ms');
     const calls = fakeAnimate();
     const el = document.createElement('button');
@@ -322,7 +322,7 @@ describe('motionKit', () => {
     resizeFrom(el, 130, 'x');
     expect(calls[0]!.frames).toEqual([{ width: '130px' }, { width: '96px' }]);
   });
-  it('高さだけを畳む形は、不透明度に触れない（先に薄れた札を、もう一度見せない）', async () => {
+  it('高さだけを折りたたむ形は、不透明度に触れない（先に薄れた通知カードを、もう一度見せない）', async () => {
     tokens('100ms');
     const calls = fakeAnimate();
     await collapseOut(document.createElement('div'), 'y', { fade: false });
@@ -339,7 +339,7 @@ describe('motionKit', () => {
     tokens('0ms');
     await expect(slideAway(document.createElement('div'), 28)).resolves.toBe(true);
     expect(calls).toHaveLength(1);
-    // 取り消されたら偽で解決し、呼び手に続きの畳みを始めさせない。
+    // 取り消されたら偽で解決し、呼び手に続きの折りたたみを始めさせない。
     tokens('100ms');
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = () => ({ finished: Promise.reject(new DOMException('cancelled', 'AbortError')), cancel: vi.fn() });
     await expect(slideAway(document.createElement('div'), 28)).resolves.toBe(false);

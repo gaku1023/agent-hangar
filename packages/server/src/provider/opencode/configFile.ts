@@ -6,7 +6,7 @@ import { parseJsonc } from '../../config/jsonTextEdit.ts';
  * 利用者の opencode の設定（`~/.config/opencode/opencode.json`）を、hangar が書き換える口（docs/design.md「opencode のプロバイダー」）。
  * hangar が書くのは、設定のプロバイダーの面の「OpenAI 互換のサーバー」と「モデル ID を追加」と、OpenAI 互換のサーバーの「接続を解除」だけである。
  * 書く前に、同じディレクトリへ `opencode.json.bak-<日時>` の形でバックアップする。書き方（コメント、字下げ、キーの順）は config/jsonTextEdit.ts で保つ。
- * opencode の serve は hangar の空の環境で起こし、利用者が置いていれば XDG_CONFIG_HOME も渡す（serve/env.ts の XDG_KEYS）。
+ * opencode の serve は hangar の空の環境で起動し、利用者が置いていれば XDG_CONFIG_HOME も渡す（serve/env.ts の XDG_KEYS）。
  * そこで、読む設定は XDG_CONFIG_HOME があればその下の opencode、無ければ HOME の下の .config/opencode である。
  */
 

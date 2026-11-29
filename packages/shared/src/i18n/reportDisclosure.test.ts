@@ -3,11 +3,11 @@ import { en } from './en.ts';
 import { ja } from './ja.ts';
 
 /*
- * 報告の下書きの道具の説明を、外への通信の実際に合わせる（issue #615）。
+ * 報告の下書きのツールの説明を、外への通信の実際に合わせる（issue #615）。
  * 下書きの段で、重なる issue を探すために題名の語を GitHub の検索に送っている。
  * 「何も送らない」とは書かず、issue を作らないことだけを書く。
  */
-describe('報告の下書きの道具の説明', () => {
+describe('報告の下書きのツールの説明', () => {
   it('日本語は GitHub の検索に送ることを書き、何も送らないとは書かない', () => {
     const s = ja['report.tool.draft'];
     expect(s).not.toContain('これだけでは送らない');

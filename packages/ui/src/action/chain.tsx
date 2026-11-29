@@ -7,7 +7,7 @@ export type Emit = (action: UiAction) => void;
 
 export const ActionContext = createContext<Emit>(() => {});
 
-/** View が UiAction を発行するための関数。木を上へ伝播し、途中で処理されなければ Root に届く。 */
+/** View が UiAction を発行するための関数。木を上へ伝播し、途中で処理されなければ Root に到達する。 */
 export function useEmit(): Emit {
   return useContext(ActionContext);
 }
@@ -30,7 +30,7 @@ export function useBackgroundEmit(): Emit {
   return useContext(BackgroundContext);
 }
 
-/** 木の頂点。届いた UiAction をすべて Mediator へ渡す。background は裏の読み込みの行き先（useBackgroundEmit）。 */
+/** 木の頂点。到着した UiAction をすべて Mediator へ渡す。background は裏の読み込みの行き先（useBackgroundEmit）。 */
 export function ActionRoot(props: { onAction: Emit; background?: Emit; children: ReactNode }) {
   return (
     <BackgroundContext.Provider value={props.background ?? noop}>

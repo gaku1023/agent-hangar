@@ -16,7 +16,7 @@ export function artifactRoutes(api: Hono, deps: ArtifactRouteDeps): void {
   const requireProject = projectOf(deps);
   const external = externalOf(deps);
 
-  // アーティファクト。索引化が拾うほかに、手で URL を足せる。
+  // アーティファクト。索引化が検出するほかに、手で URL を足せる。
   api.get('/artifacts', (c) => c.json(listArtifacts(db, { projectId: c.req.query('projectId') || undefined, sessionId: c.req.query('sessionId') || undefined })));
   api.post('/projects/:id/artifacts', async (c) => {
     const id = c.req.param('id');

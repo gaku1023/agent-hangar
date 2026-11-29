@@ -145,7 +145,7 @@ describe('スマホの接続の QR', () => {
     expect(x.paired).not.toHaveBeenCalled();
   });
 
-  it('QR の段を開いたまま新しい QR を頼むと renew つきの loading にし（段を畳まない）、届いたら ready に戻る', async () => {
+  it('QR の段を開いたまま新しい QR を頼むと renew つきの loading にし（段を折りたたまない）、到着したら ready に戻る', async () => {
     const x = phoneRig();
     x.r.run({ op: 'pair' });
     await flush();
@@ -239,7 +239,7 @@ describe('スマホの解除と「元に戻す」', () => {
     expect(revoke.mock.calls).toEqual([['p1'], ['p2']]);
   });
 
-  it('5 秒の間に頁を閉じる（pagehide、beforeunload）と、待っている解除をすぐ送り、5 秒の予約は何もしない', async () => {
+  it('5 秒の間にページを閉じる（pagehide、beforeunload）と、待っている解除をすぐ送り、5 秒の予約は何もしない', async () => {
     const revoke = vi.fn(async (id: string) => ({ ok: true as const, value: { id, kind: 'mobile' as const, joinedAt: 1, lastSeenAt: 2, revokedAt: 3, expiresAt: null } }));
     const x = rig({ revoke });
     withPhones(x);
@@ -276,7 +276,7 @@ describe('スマホの解除と「元に戻す」', () => {
     expect(x.get().phoneQueued).toEqual([]);
   });
 
-  it('ブラウザ（殻が無い）では何もしない', () => {
+  it('ブラウザ（デスクトップアプリが無い）では何もしない', () => {
     const x = rig(null);
     withPhones(x);
     x.r.run({ op: 'phoneRevoke', id: 'p1' });
@@ -314,7 +314,7 @@ describe('createCloudMemberRunner', () => {
     expect(x.restart).toHaveBeenCalledTimes(1);
   });
 
-  it('形の違う参加コードは殻に渡さず、参加コードの段のまま bad-code にする', async () => {
+  it('形の違う参加コードは Rust 側に渡さず、参加コードの段のまま bad-code にする', async () => {
     const joinRequest = vi.fn(async () => ({ ok: true as const, value: { sas: '123456', expiresAt: 1 } }));
     const x = rig({ joinRequest });
     x.r.run({ op: 'check', url: 'https://h.example' });
@@ -325,7 +325,7 @@ describe('createCloudMemberRunner', () => {
     expect(x.get().join).toEqual({ kind: 'failed', reason: 'bad-code', message: '', check });
   });
 
-  it('https で始まらない URL は殻に渡さず、URL の段に理由を出す', async () => {
+  it('https で始まらない URL は Rust 側に渡さず、URL の段に理由を出す', async () => {
     const joinCheck = vi.fn(async () => ({ ok: true as const, value: check }));
     const x = rig({ joinCheck });
     x.r.run({ op: 'check', url: 'h.example' });
@@ -344,7 +344,7 @@ describe('createCloudMemberRunner', () => {
     expect(joinRequest).toHaveBeenCalledWith('https://h.example', 'K7QM2XFD', true);
   });
 
-  it('殻が busy のときは待ち続け、拒否と期限切れでは問い合わせを停止する', async () => {
+  it('Rust 側が busy のときは待ち続け、拒否と期限切れでは問い合わせを停止する', async () => {
     const answers = [{ ok: false as const, failure: { code: 'busy', message: '' } }, { ok: true as const, value: { status: 'rejected' as const } }];
     const x = rig({ joinPoll: async () => answers.shift()! });
     x.r.run({ op: 'check', url: 'https://h.example' });
@@ -568,7 +568,7 @@ describe('createCloudMemberRunner', () => {
     expect(x.get().recovery).toEqual({ kind: 'failed', message: MESSAGE });
   });
 
-  it('リカバリーキーの再発行：作成の失敗は failed。閉じたら暗号鍵を捨て、閉じた後に届いた答えは何もしない', async () => {
+  it('リカバリーキーの再発行：作成の失敗は failed。閉じたら暗号鍵を捨て、閉じた後に到着した答えは何もしない', async () => {
     const x = rig(null, { now: () => NOW, recovery: fakeRecovery({ reissue: vi.fn(async () => { throw statusError(502, 'Worker に接続できません'); }) }) });
     x.r.run({ op: 'recoveryReissue' });
     await flush();
@@ -585,7 +585,7 @@ describe('createCloudMemberRunner', () => {
     expect(JSON.stringify(y.get())).not.toContain('K2VB');
   });
 
-  it('一覧を取る。殻が無くても取る（ブラウザでも一覧は見せる）', async () => {
+  it('一覧を取る。デスクトップアプリが無くても取る（ブラウザでも一覧は見せる）', async () => {
     const x = rig(null);
     x.r.run({ op: 'load' });
     await flush();

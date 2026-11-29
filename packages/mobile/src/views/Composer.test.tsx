@@ -69,7 +69,7 @@ function setup(o: Opts = {}) {
 const sheet = () => screen.queryByRole('region', { name: '候補' });
 
 describe('findTrigger と insertAt', () => {
-  it('行頭か空白の直後の / と @ だけを拾う', () => {
+  it('行頭か空白の直後の / と @ だけを検出する', () => {
     expect(findTrigger('/', 1)).toEqual({ kind: '/', q: '', start: 0, caret: 1 });
     expect(findTrigger('直して /re', 7)).toEqual({ kind: '/', q: 're', start: 4, caret: 7 });
     expect(findTrigger('a\n@sr', 5)).toEqual({ kind: '@', q: 'sr', start: 2, caret: 5 });
@@ -86,7 +86,7 @@ describe('findTrigger と insertAt', () => {
   });
 });
 
-describe('Composer の道具の列', () => {
+describe('Composer のツールバー', () => {
   it('画像を受け取れない PC（canAttach が false）では「＋」を出さない', () => {
     setup({ canAttach: false });
     expect(screen.queryByRole('button', { name: '画像を添付' })).not.toBeInTheDocument();
@@ -242,7 +242,7 @@ describe('Composer の @ の候補', () => {
     expect(within(sheet()!).queryByText(/解除されています/)).not.toBeInTheDocument();
   });
 
-  it('呼び鈴の口が無いときは「この PC は候補を返せません」と更新を促し、再試行を出さない', async () => {
+  it('常時接続の口が無いときは「この PC は候補を返せません」と更新を促し、再試行を出さない', async () => {
     const { type } = setup({ asker: { commands: vi.fn(async () => Promise.reject(new AskError('unsupported', 404))) } });
     type('/');
     await waitFor(() => expect(within(sheet()!).getByText('この PC は候補を返せません')).toBeInTheDocument());

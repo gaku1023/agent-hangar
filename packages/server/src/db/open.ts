@@ -6,7 +6,7 @@ import { BASELINE_VERSION, MIGRATIONS, type Migration } from './migrations.ts';
 
 export type Db = Database.Database;
 /**
- * backupDir は控えの置き場（既定は DB と同じ置き場の backups/db）、now は控えの名前に使う時刻、
+ * backupDir は控えの保存先（既定は DB と同じ保存先の backups/db）、now は控えの名前に使う時刻、
  * migrations は当てるマイグレーションの一覧（既定は製品の一覧）。どれも試験が差し替える。
  */
 export type OpenDbOptions = { backupDir?: string; now?: () => Date; migrations?: Migration[] };
@@ -21,8 +21,8 @@ export class DbTooOldError extends MessageError {
 
 /**
  * そのファイルが当てた最後の版を、読み取り専用の接続で読む。ファイルが無い、または 1 本も当てていなければ null。
- * 書き込み用の接続で読まないのは、WAL の DB では、読むだけでも最後の接続を閉じるときに -wal の頁が本体へ書き戻され、-wal と -shm が消えるからである（実測）。
- * 読み取り専用の接続は書き戻さず、本体と -wal の頁を 1 バイトも変えない。
+ * 書き込み用の接続で読まないのは、WAL の DB では、読むだけでも最後の接続を閉じるときに -wal のページが本体へ書き戻され、-wal と -shm が消えるからである（実測）。
+ * 読み取り専用の接続は書き戻さず、本体と -wal のページを 1 バイトも変えない。
  * ただし WAL の DB では、読み取り専用でも SQLite が -shm（-wal の索引で、DB の内容は持たない）を作るか書き直し、-wal が無ければ空の -wal も作る（実測）。
  * これを避ける手は無かった。排他のロック（locking_mode = EXCLUSIVE）は I/O の失敗になり、better-sqlite3 の SQLite は URI の名前を受けないので immutable も使えない。
  * WAL でない DB では、何もできず何も変わらない。

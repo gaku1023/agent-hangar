@@ -3,7 +3,7 @@ import { notifyRulesOf, type NotifyKind } from '@agent-hangar/shared';
 /**
  * セッションに紐づかない知らせ（設定の同期の確認、競合、自動の適用の失敗など）。
  * notify_user はセッションの ID が前提で、未読の数も OS の通知もスマホの通知もセッションごとに積む。
- * ここは会話を持たない知らせの口で、出し先は os と phone だけにする（unread は使わない。画面のヘッダの札が代わる）。
+ * ここは会話を持たない知らせの口で、出し先は os と phone だけにする（unread は使わない。画面のヘッダのバッジが代わる）。
  * 振り分けは notify_user と同じ決まり（notifyRulesOf）で、kind を含む先にだけ出す。
  */
 export type AppNotice = { text: string; kind: NotifyKind; sent: ('os' | 'phone')[] };

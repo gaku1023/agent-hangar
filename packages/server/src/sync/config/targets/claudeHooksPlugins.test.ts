@@ -30,7 +30,7 @@ let db: Db;
 beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-s8-')); db = openDb(':memory:'); });
 afterEach(() => { try { db.close(); } catch { /* 閉じ済み */ } fs.rmSync(tmp, { recursive: true, force: true }); });
 
-/** 1 台分の入れ物。home は利用者のホーム、claudeDir は home/.claude、hangar はその PC の hangar の置き場。 */
+/** 1 台分の入れ物。home は利用者のホーム、claudeDir は home/.claude、hangar はその PC の hangar のディレクトリ。 */
 function pc(name: string) {
   const userHome = path.join(tmp, name, 'home');
   const claudeDir = path.join(userHome, '.claude');
@@ -88,7 +88,7 @@ describe('対象の登録', () => {
 });
 
 describe('claude-hooks：集める', () => {
-  it('hooks と statusLine は 2 つの項目。台本と鍵が 1 項目で、台本を変えると指紋が変わる', () => {
+  it('hooks と statusLine は 2 つの項目。スクリプトと鍵が 1 項目で、スクリプトを変えると指紋が変わる', () => {
     const a = pc('a');
     a.putSettings({ model: 'opus', hooks: HOOKS, statusLine: STATUS });
     a.put('hooks/fmt.sh', '#!/bin/sh\necho fmt\n', 0o755);
@@ -160,7 +160,7 @@ describe('claude-hooks：集める', () => {
     expect(collectHooks(a).items).toEqual([]);
   });
 
-  it('秘密らしい文字列が台本にあれば withheld にして、送らなかった項目に出す', () => {
+  it('秘密らしい文字列がスクリプトにあれば withheld にして、送らなかった項目に出す', () => {
     const a = pc('a');
     a.putSettings({ hooks: HOOKS });
     a.put('hooks/fmt.sh', 'curl -H "Authorization: Bearer sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH"');
@@ -208,7 +208,7 @@ describe('claude-hooks：書き戻し', () => {
   };
   const targetFor = (p: Pc, os: HostOs = 'darwin') => createClaudeHooksTarget({ userHome: () => p.userHome, os });
 
-  posixIt('台本と鍵を 1 項目で書き、書いた後の集め直しが送り手と同じ指紋になる。控えの世代を取る', () => {
+  posixIt('スクリプトと鍵を 1 項目で書き、書いた後の集め直しが送り手と同じ指紋になる。控えの世代を取る', () => {
     const a = sender();
     const b = pc('b');
     b.putSettings({ model: 'sonnet' });
@@ -244,7 +244,7 @@ describe('claude-hooks：書き戻し', () => {
     expect(byId(collectHooks(b).items)[STATUSLINE_ID]!.sha256).toBe(byId(collectHooks(a).items)[STATUSLINE_ID]!.sha256);
   });
 
-  posixIt('手元だけの hook（~/.claude の外を指すもの）は残す。届いた分は置き換わる', () => {
+  posixIt('ローカルだけの hook（~/.claude の外を指すもの）は残す。受信した分は置き換わる', () => {
     const a = sender();
     const b = pc('b');
     b.putSettings({
@@ -265,7 +265,7 @@ describe('claude-hooks：書き戻し', () => {
     expect(s.statusLine).toEqual(STATUS);
   });
 
-  posixIt('相手が消した（delete）ときも、手元だけの hook は残す', () => {
+  posixIt('他の PC が消した（delete）ときも、ローカルだけの hook は残す', () => {
     const b = pc('b');
     b.putSettings({ hooks: { Stop: [{ hooks: [{ type: 'command', command: '~/.claude/gone.sh' }, { type: 'command', command: '/usr/local/bin/ping' }] }] }, statusLine: STATUS });
     writeApplyOrder(b.hangar, 'dev-b', [
@@ -307,7 +307,7 @@ describe('claude-hooks：書き戻し', () => {
     expect(holdOfHooks(h!.content, { senderOs: undefined, os: 'darwin', userHome: '/Users/b' })).toBe('other-os');
   });
 
-  it('~/.claude の外を指すもの、hangar の包みを指すものが（別の版から）届いても書かない', () => {
+  it('~/.claude の外を指すもの、hangar の包みを指すものが（別の版から）到着しても書かない', () => {
     const b = pc('b');
     const fake = (value: unknown, id = HOOKS_ID): LocalItem => {
       const content = Buffer.from(JSON.stringify({ v: 1, value, files: [] }));
@@ -395,7 +395,7 @@ describe('claude-plugins', () => {
     expect(collectPlugins(a).items).toEqual([]);
   });
 
-  it('届いたものを書く。手元だけの（ローカルの marketplace とその plugin）は残し、書いた後の指紋は送り手と同じ', () => {
+  it('受信したものを書く。ローカルだけの（ローカルの marketplace とその plugin）は残し、書いた後の指紋は送り手と同じ', () => {
     const a = pc('a');
     a.putSettings({ enabledPlugins: { 'p1@shared': true }, extraKnownMarketplaces: { shared: MK.shared } });
     const b = pc('b');
@@ -410,7 +410,7 @@ describe('claude-plugins', () => {
     expect(byId(collectPlugins(b).items)['settings:enabledPlugins']!.sha256).toBe(byId(sent)['settings:enabledPlugins']!.sha256);
   });
 
-  it('ローカルの marketplace が届いたら保留（書かない）', () => {
+  it('ローカルの marketplace が到着したら保留（書かない）', () => {
     const b = pc('b');
     const content = Buffer.from(JSON.stringify(MK));
     expect(holdOfPlugins('settings:extraKnownMarketplaces', content)).toBe('local-marketplace');

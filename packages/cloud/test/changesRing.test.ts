@@ -30,7 +30,7 @@ const openBell = async (token: string): Promise<Bell> => {
     new Promise<{ t: string }>((resolve, reject) => {
       const m = queue.shift();
       if (m !== undefined) return resolve(JSON.parse(m));
-      const t = setTimeout(() => reject(new Error('呼び鈴に何も届きませんでした')), ms);
+      const t = setTimeout(() => reject(new Error('常時接続に何も届きませんでした')), ms);
       waiters.push((v) => {
         clearTimeout(t);
         resolve(JSON.parse(v));
@@ -61,8 +61,8 @@ afterEach(async () => {
   await cloud.dispose();
 });
 
-describe('急ぐ push の呼び鈴（POST /changes?ring=1）', () => {
-  it('印付きの push が通ると、送り主以外の PC に { t: changes } が届く', async () => {
+describe('急ぐ push の常時接続（POST /changes?ring=1）', () => {
+  it('印付きの push が通ると、送り主以外の PC に { t: changes } が到着する', async () => {
     const ba = await openBell(a);
     const bb = await openBell(b);
     const bc = await openBell(c);
@@ -73,28 +73,28 @@ describe('急ぐ push の呼び鈴（POST /changes?ring=1）', () => {
     [ba, bb, bc].forEach((x) => x.close());
   });
 
-  it('印が無い push では鳴らさない', async () => {
+  it('印が無い push では通知しない', async () => {
     const bb = await openBell(b);
     expect((await push(a, '', [row('x')])).status).toBe(200);
     await bb.silent(300);
     bb.close();
   });
 
-  it('印が ring=1 でなければ鳴らさない', async () => {
+  it('印が ring=1 でなければ通知しない', async () => {
     const bb = await openBell(b);
     expect((await push(a, '?ring=0', [row('x')])).status).toBe(200);
     await bb.silent(300);
     bb.close();
   });
 
-  it('断られた push（本文が不正）では鳴らさない', async () => {
+  it('断られた push（本文が不正）では通知しない', async () => {
     const bb = await openBell(b);
     expect((await push(a, '?ring=1', 'nope')).status).toBe(400);
     await bb.silent(300);
     bb.close();
   });
 
-  it('解除した PC には鳴らさず、ほかの PC には鳴らす', async () => {
+  it('解除した PC へは通知せず、ほかの PC へは通知する', async () => {
     await cloud.env.DB.prepare('update devices set revoked_at = 1 where id = ?').bind('pc-c').run();
     const bb = await openBell(b);
     expect((await push(a, '?ring=1', [row('x')])).status).toBe(200);

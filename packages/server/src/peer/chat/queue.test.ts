@@ -34,7 +34,7 @@ const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
 afterEach(() => { vi.useRealTimers(); });
 
-describe('PeerQueue：全部の預かり（listAll）', () => {
+describe('PeerQueue：全部のキュー（listAll）', () => {
   it('会話ごとに古い順で返し、空の会話は含めない', async () => {
     const { q } = setup({ turn: 'busy' });
     expect(q.listAll()).toEqual({});
@@ -50,8 +50,8 @@ describe('PeerQueue：全部の預かり（listAll）', () => {
   });
 });
 
-describe('PeerQueue：預かる', () => {
-  it('作業中に来た文は預かり、渡さない。waiting で一覧に出る', async () => {
+describe('PeerQueue：キューに入れる', () => {
+  it('作業中に来た文はキューに入れ、渡さない。waiting で一覧に出る', async () => {
     const { q, st, events } = setup({ turn: 'busy' });
     const id = q.add(RUN, MAC, 'hello', [])!;
     await advance(5000);
@@ -72,7 +72,7 @@ describe('PeerQueue：預かる', () => {
     q.dispose();
   });
 
-  it('別の会話の預かりは混ざらない', async () => {
+  it('別の会話のキューは混ざらない', async () => {
     const { q } = setup({ turn: 'busy' });
     q.add('run-a', MAC, 'a', []);
     q.add('run-b', MAC, 'b', []);
@@ -126,7 +126,7 @@ describe('PeerQueue：渡す', () => {
     q.dispose();
   });
 
-  it('許可や質問の札が出ている間（waiting）と、止まった会話（stopped）には渡さない', async () => {
+  it('許可や質問の確認が出ている間（waiting）と、止まった会話（stopped）には渡さない', async () => {
     const { q, st } = setup({ turn: 'waiting' });
     q.add(RUN, MAC, 'hello', []);
     await advance(5000);
@@ -146,7 +146,7 @@ describe('PeerQueue：渡す', () => {
     q.dispose();
   });
 
-  it('渡せなかった（deliver が偽、または投げた）ときは預かりに戻し、次の確認で試す', async () => {
+  it('渡せなかった（deliver が偽、または投げた）ときはキューに戻し、次の確認で試す', async () => {
     const { q, st, events } = setup({ turn: 'idle' });
     st.deliverOk = false;
     q.add(RUN, MAC, 'hello', []);
@@ -260,7 +260,7 @@ describe('PeerQueue：10 分で捨てる（U11）', () => {
     q.dispose();
   });
 
-  it('許可の札が出ている間は、止まったとみなさず時計も進めない', async () => {
+  it('許可の確認が出ている間は、止まったとみなさず時計も進めない', async () => {
     const { q } = setup({ turn: 'waiting', empty: false });
     q.add(RUN, MAC, 'hello', []);
     await advance(30 * MIN);
@@ -270,7 +270,7 @@ describe('PeerQueue：10 分で捨てる（U11）', () => {
 });
 
 describe('PeerQueue：取り消し', () => {
-  it('送った PC だけが取り消せ、文が返る。預かりから消える', () => {
+  it('送った PC だけが取り消せ、文が返る。キューから消える', () => {
     const { q, events } = setup({ turn: 'busy' });
     const id = q.add(RUN, MAC, 'oops', [])!;
     expect(q.cancel(id, WIN.deviceId)).toEqual({ ok: false, reason: 'not-sender' });
@@ -282,7 +282,7 @@ describe('PeerQueue：取り消し', () => {
     q.dispose();
   });
 
-  it('無い ID と、すでに渡した預かりは取り消せない', async () => {
+  it('無い ID と、すでに渡したキューは取り消せない', async () => {
     const { q, st } = setup({ turn: 'idle' });
     expect(q.cancel('nope', MAC.deviceId)).toEqual({ ok: false, reason: 'not-found' });
     const id = q.add(RUN, MAC, 'x', [])!;
@@ -316,7 +316,7 @@ describe('PeerQueue：取り消し', () => {
 });
 
 describe('PeerQueue：メモリだけ・後始末', () => {
-  it('作り直した PeerQueue は空（再起動で預かりは残らない）', () => {
+  it('作り直した PeerQueue は空（再起動でキューは残らない）', () => {
     const a = setup({ turn: 'busy' });
     a.q.add(RUN, MAC, 'x', []);
     a.q.dispose();
@@ -325,7 +325,7 @@ describe('PeerQueue：メモリだけ・後始末', () => {
     b.q.dispose();
   });
 
-  it('預かりが空なら確認の時計を止める。dispose のあとは何も渡さない', async () => {
+  it('キューが空なら確認の時計を止める。dispose のあとは何も渡さない', async () => {
     const { q, st } = setup({ turn: 'busy' });
     expect(vi.getTimerCount()).toBe(0);
     const id = q.add(RUN, MAC, 'x', [])!;
@@ -340,7 +340,7 @@ describe('PeerQueue：メモリだけ・後始末', () => {
     expect(st.delivered).toEqual([]);
   });
 
-  it('購読は外せる。購読した側が投げても預かりは壊れない', async () => {
+  it('購読は外せる。購読した側が投げてもキューは壊れない', async () => {
     const { q, st } = setup({ turn: 'idle' });
     const seen: string[] = [];
     const off = q.subscribe((e) => seen.push(e.type));
@@ -415,7 +415,7 @@ describe('PeerQueue：外の口が投げたとき', () => {
 });
 
 describe('PeerQueue：渡す直前の確かめ', () => {
-  it('入力欄を読んでから渡すまでの間に打ちかけが現れたら、渡さず預かりに残す', async () => {
+  it('入力欄を読んでから渡すまでの間に打ちかけが現れたら、渡さずキューに残す', async () => {
     const reads: boolean[] = [true, false];
     const delivered: string[] = [];
     const q = new PeerQueue({
@@ -461,7 +461,7 @@ describe('PeerQueue：渡す直前の確かめ', () => {
 });
 
 describe('PeerQueue：後始末のあと・上限・会話の消去', () => {
-  it('dispose のあとの add は預からず null を返す', () => {
+  it('dispose のあとの add はキューに入れず null を返す', () => {
     const { q } = setup({ turn: 'busy' });
     q.dispose();
     expect(q.add(RUN, MAC, 'late', [])).toBeNull();
@@ -469,7 +469,7 @@ describe('PeerQueue：後始末のあと・上限・会話の消去', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('1 つの会話に預かれるのは PEER_QUEUE_MAX_PER_RUN 件まで。超えたら null を返し、ほかの会話は預かる', () => {
+  it('1 つの会話にキューに入れられるのは PEER_QUEUE_MAX_PER_RUN 件まで。超えたら null を返し、ほかの会話はキューに入れる', () => {
     const { q, events } = setup({ turn: 'busy' });
     const ids: (string | null)[] = [];
     for (let i = 0; i < PEER_QUEUE_MAX_PER_RUN; i++) ids.push(q.add(RUN, MAC, `m${i}`, []));
@@ -484,7 +484,7 @@ describe('PeerQueue：後始末のあと・上限・会話の消去', () => {
     q.dispose();
   });
 
-  it('dropRun は、その会話の預かりを全部消し、1 件ごとに dropped を出す（送り主へ早く返せる）', async () => {
+  it('dropRun は、その会話のキューを全部消し、1 件ごとに dropped を出す（送り主へ早く返せる）', async () => {
     const { q, st, events } = setup({ turn: 'busy' });
     q.add(RUN, MAC, 'a', []);
     q.add(RUN, WIN, 'b', []);
@@ -522,7 +522,7 @@ describe('PeerQueue：後始末のあと・上限・会話の消去', () => {
 });
 
 describe('PeerQueue：中断して渡す（rush）', () => {
-  it('作業中でも、急がせた預かりを先頭へ移し、ターンを待たずに渡す', async () => {
+  it('作業中でも、急がせたキューを先頭へ移し、ターンを待たずに渡す', async () => {
     const { q, st } = setup({ turn: 'busy' });
     q.add(RUN, MAC, 'one', []);
     const id = q.add(RUN, WIN, 'two', [])!;
@@ -536,7 +536,7 @@ describe('PeerQueue：中断して渡す（rush）', () => {
     q.dispose();
   });
 
-  it('queueId を省けば先頭を急がせる（元の PC の帯）', async () => {
+  it('queueId を省けば先頭を急がせる（元の PC のバナー）', async () => {
     const { q, st } = setup({ turn: 'busy' });
     q.add(RUN, MAC, 'one', []);
     expect(q.rush(RUN)).toEqual({ ok: true });
@@ -554,7 +554,7 @@ describe('PeerQueue：中断して渡す（rush）', () => {
     q.dispose();
   });
 
-  it('札が出ている（waiting）間は、急がせても渡さない', async () => {
+  it('確認が出ている（waiting）間は、急がせても渡さない', async () => {
     const { q, st } = setup({ turn: 'waiting' });
     q.add(RUN, MAC, 'one', []);
     q.rush(RUN);
@@ -577,7 +577,7 @@ describe('PeerQueue：中断して渡す（rush）', () => {
     q.dispose();
   });
 
-  it('ほかの PC の預かりは急がせられない。無い預かりは not-found', () => {
+  it('ほかの PC のキューは急がせられない。無いキューは not-found', () => {
     const { q } = setup({ turn: 'busy' });
     const id = q.add(RUN, MAC, 'one', [])!;
     expect(q.rush(RUN, { queueId: id, byDeviceId: WIN.deviceId })).toEqual({ ok: false, reason: 'not-sender' });

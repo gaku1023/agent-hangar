@@ -1,16 +1,16 @@
-# opencode 2.2.0 の見本
+# opencode 2.2.0 のサンプル
 
 - 採った日：2026-10-27
 - 版：`opencode --version` の出力（`version.txt`）。
 - 入れ方：Homebrew の `opencode`。
 - 採り方：`npm run capture-opencode-fixtures`（`packages/server/test/capture-opencode/run.ts`）。
-  空の環境（`HOME`、`USER`、`LOGNAME`、`SHELL`、`TMPDIR`、`LANG` と最小の `PATH`）に、試しの置き場の `XDG_CONFIG_HOME`・`XDG_DATA_HOME`・`XDG_STATE_HOME`・`XDG_CACHE_HOME` を足して、`opencode serve` を 1 本だけ起こした。
-  LLM は呼んでいない。試しの置き場の `opencode.json` の `provider` に OpenAI 互換の模擬（手元の 127.0.0.1）を置き、`permission` は shell を `ask`、edit と write を `allow` にした。
-  hangar の MCP の代わりに同じ形の小さな MCP（道具は `set_turn_intent`）を、hangar と同じく `OPENCODE_CONFIG_CONTENT` で渡した。
-- 書き留めた後で、手元のパスだけを置き換えた（作業のフォルダは `/work/repo`、試しの置き場は `/work/env2`、一時ディレクトリは `/work/tmp`、ホームは `/work/home`）。ほかは手で直していない。
+  空の環境（`HOME`、`USER`、`LOGNAME`、`SHELL`、`TMPDIR`、`LANG` と最小の `PATH`）に、試験用ディレクトリの `XDG_CONFIG_HOME`・`XDG_DATA_HOME`・`XDG_STATE_HOME`・`XDG_CACHE_HOME` を足して、`opencode serve` を 1 本だけ起動した。
+  LLM は呼んでいない。試験用ディレクトリの `opencode.json` の `provider` に OpenAI 互換の模擬（ローカルの 127.0.0.1）を置き、`permission` は shell を `ask`、edit と write を `allow` にした。
+  hangar の MCP の代わりに同じ形の小さな MCP（ツールは `set_turn_intent`）を、hangar と同じく `OPENCODE_CONFIG_CONTENT` で渡した。
+- 書き留めた後で、ローカルのパスだけを置き換えた（作業のフォルダは `/work/repo`、試験用ディレクトリは `/work/env2`、一時ディレクトリは `/work/tmp`、ホームは `/work/home`）。ほかは手で直していない。
 
 `help.txt` と `version.txt` は空の環境での標準出力そのままで、手で直さない。
-`provider/opencode/compat/cli.ts` の組み込みの一覧は、最も新しい見本の `help.txt` と揃える（`cli.test.ts` が突き合わせる）。
+`provider/opencode/compat/cli.ts` の組み込みの一覧は、最も新しいサンプルの `help.txt` と揃える（`cli.test.ts` が突き合わせる）。
 
 ## 筋書き
 

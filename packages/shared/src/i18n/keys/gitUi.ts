@@ -1,6 +1,6 @@
 import type { MessageSpec } from '../messageSpec.ts';
 
-/** git の表示の画面の文（0.5.0）。札、(i) の行、差分のダイアログ、プロジェクトの右パネルの「ブランチと worktree」。 */
+/** git の表示の画面の文（0.5.0）。ラベル、(i) の行、差分のダイアログ、プロジェクトの右パネルの「ブランチと worktree」。 */
 export const gitUiKeys = {
   'gitUi.chip.uncommitted': ['n'],
   'gitUi.chip.uncommittedCapped': ['n'],

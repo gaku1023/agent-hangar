@@ -49,10 +49,10 @@ export function launchChoices(feeds: MobileFeed[], alive: Set<string>): LaunchCh
 /**
  * 起動の依頼を封じて Worker に置き、依頼の id を返す。
  * 中身は aadLaunch(id, targetDevice) で封じるので、Worker が宛先を付け替えても PC は開けない。
- * createdAt は Worker の時刻に寄せる（skewMs、受信箱の InboxView.skewMs）。PC はこれで古すぎる依頼を断る。
+ * createdAt は Worker の時刻に揃える（skewMs、受信箱の InboxView.skewMs）。PC はこれで古すぎる依頼を断る。
  * 通信が切れたら同じ id で 1 度だけ送り直す（Worker は同じ id の再送で行を増やさない）。
- * id を渡すと、その id で送る。届いたか分からないまま失敗した依頼を、同じ中身で送り直すときに使う。
- * 前の依頼が Worker に置けていれば、Worker は行を増やさず前の行の状態を返し、PC も同じ id を二度起こさない。
+ * id を渡すと、その id で送る。到着したか分からないまま失敗した依頼を、同じ中身で送り直すときに使う。
+ * 前の依頼が Worker に置けていれば、Worker は行を増やさず前の行の状態を返し、PC も同じ id を二度起動しない。
  * 封は毎回作り直すので、前の依頼が置けていなかったときは新しい createdAt で置かれる。
  */
 export async function requestLaunch(
@@ -78,12 +78,12 @@ export async function requestLaunch(
  * 依頼の行き着いた先。
  * - unreadable：PC の答えが無いか、開けないか、Worker の状態と食い違う。始まったかどうかをスマホは言えない。
  * - unpaired：このスマホの接続が外された（401）。onStage の 3 つ目に 401 の理由を添える。
- * - unanswered：PC は受け取った（claimed を見た）が、諦めるまでに答えが届かなかった。会話が始まっているかもしれない。
+ * - unanswered：PC は受け取った（claimed を見た）が、諦めるまでに答えが到着しなかった。会話が始まっているかもしれない。
  */
 export type LaunchStage = 'waiting' | 'started' | 'failed' | 'expired' | 'unreadable' | 'unpaired' | 'unanswered';
 
 /** 既定の読み直しの間隔と、諦めるまでの長さ（LAUNCH_TTL_MS の 75 秒に少し足す）。 */
-/** 呼び鈴で数秒のうちに答えが来るので 2 秒ごとに読む。 */
+/** 常時接続で数秒のうちに答えが来るので 2 秒ごとに読む。 */
 export const LAUNCH_POLL_MS = 2_000;
 export const LAUNCH_GIVE_UP_MS = 80_000;
 

@@ -6,7 +6,7 @@ import path from 'node:path';
  * ssh（`git@host:owner/repo.git`、`ssh://git@host:22/owner/repo`）と https を同じ形に読む。
  * 資格情報（`user:token@`）、ポート、問い（`?`）と断片（`#`）、末尾の `.git` と `/` は入れない。
  * ホストは小文字にし、パスの大文字小文字は残す（比べるときは sameRemote が大文字小文字を無視する）。
- * 手元のパス（`/srv/repo.git`、`file://`、`../x`、`C:\x`）と、パスの無いものは null である。ほかの PC と比べる意味が無いからである。
+ * ローカルのパス（`/srv/repo.git`、`file://`、`../x`、`C:\x`）と、パスの無いものは null である。ほかの PC と比べる意味が無いからである。
  */
 export function normalizeRemote(raw: string): string | null {
   const url = raw.trim();
@@ -65,7 +65,7 @@ function gitDirOf(dir: string): { configDir: string; worktree: boolean } | null 
 }
 
 /**
- * dir が git のフォルダ（直下に .git を持つ）か、worktree か。子プロセスは起こさない。
+ * dir が git のフォルダ（直下に .git を持つ）か、worktree か。子プロセスは起動しない。
  * リポジトリの中の下のフォルダは git のフォルダに数えない（フォルダの一覧の git の印に使う）。
  */
 export function gitFolderOf(dir: string): { git: boolean; worktree: boolean } {

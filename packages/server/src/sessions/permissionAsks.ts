@@ -4,14 +4,14 @@ import type { PermissionHook } from '../provider/claude-code/hooks/permission.ts
 
 /**
  * 待ちに入らないまま残った中身を捨てるまでの長さ。
- * hook と登録の waiting のどちらが先に届くかは決まらない。hook が先なら、登録が追いつくまで残す。
+ * hook と登録の waiting のどちらが先に到着するかは決まらない。hook が先なら、登録が追いつくまで残す。
  * 自動で許された（許可の規則に当たった）確認でも hook は走るので、待ちに入らなかった中身はこの長さで捨てる。
  */
 export const PERMISSION_ASK_TTL_MS = 30_000;
 
 /**
- * Claude が求めている許可の中身を、会話（Claude のセッションの id）ごとに預かる。
- * 手元だけの一時の事実なので、DB にも同期にも載せない。サーバを起こし直したら忘れる（札は「内容はターミナルに出ています」に戻る）。
+ * Claude が求めている許可の中身を、会話（Claude のセッションの id）ごとに保留する。
+ * ローカルだけの一時の事実なので、DB にも同期にも載せない。サーバを再起動したら忘れる（確認は「内容はターミナルに出ています」に戻る）。
  * 実行中の一覧の読み直し（agent/liveHub.ts の LiveHub が持つ足し付けの鎖）のたびに apply を通し、入力待ちの登録に permission を足す。
  * 待ちに入ったのを見た後、待ちを抜けたら忘れる（許可した、断った）。
  * 許可でない待ち（waitingFor が other、たとえば許可した直後に Claude Code が出すダイアログ）には足さず、
@@ -23,7 +23,7 @@ export class PermissionAsks {
 
   /**
    * onPut は預けたときに呼ぶ。実行中の一覧（LiveHub.kick）に、次の読み直しを繰り上げさせる。
-   * 待機中の読み直しは間が空くので、hook が登録の後に届いたとき、許可の中身を札と通知に載せるのが遅れないようにする。
+   * 待機中の読み直しは間が空くので、hook が登録の後に到着したとき、許可の中身を確認と通知に載せるのが遅れないようにする。
    */
   constructor(private readonly onPut: () => void = () => {}) {}
 
@@ -53,14 +53,14 @@ export class PermissionAsks {
   }
 }
 
-/** 預かった確認が、その入力待ちの中身か。waitingFor の無い登録（古い Claude Code）は今までどおり足す。 */
+/** 保留した確認が、その入力待ちの中身か。waitingFor の無い登録（古い Claude Code）は今までどおり足す。 */
 function forThisWait(ask: PermissionAskDto, l: LiveSessionDto): boolean {
   if (l.waitingFor === undefined || l.waitingFor === 'permission') return true;
   return l.waitingFor === 'question' && ask.tool === 'AskUserQuestion';
 }
 
 /**
- * hook から届いた許可の確認を預ける。
+ * hook から受信した許可の確認を保留する。
  * sessionId は受け口の URL のセッション（hangar の id）で、run の秘密はそのセッションの入口だけを開ける。
  * hook の会話がそのセッションのものでなければ預けない（/clear で会話が替わった後など）。預けたら true。
  */

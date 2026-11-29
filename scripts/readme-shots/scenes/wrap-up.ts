@@ -56,7 +56,7 @@ const scene: Scene = {
     await (await c.sidebarItem(page, NAME)).click();
     await c.sleep(1200);
     c.gate('wrap-up');
-    await c.until('wrap-up の台本', c.transcriptHas('Done にすることを提案します'), 40_000);
+    await c.until('wrap-up のスクリプト', c.transcriptHas('Done にすることを提案します'), 40_000);
     await c.sleep(3500);
     await page.locator('main').getByText('weather-cli').first().click();
     await c.sleep(1500);

@@ -15,27 +15,27 @@ const enterFrames = (el: Element): Keyframe[] => [
   { opacity: 1, transform: 'none', filter: 'none' },
 ];
 
-/** 入る形。delay は ms で、トークンから読んだ値を渡す。token は長さ（訳が届いた段落は --dur-reveal でゆっくり入る）。 */
+/** 入る形。delay は ms で、トークンから読んだ値を渡す。token は長さ（訳が到着した段落は --dur-reveal でゆっくり入る）。 */
 export function riseIn(el: HTMLElement, delay = 0, token: DurationToken = '--dur'): Animation | null {
   if (!motionOn(el)) return null;
   return el.animate(enterFrames(el), { duration: motionMs(token, el), delay, easing: motionEase('--ease-out', el), fill: 'backwards' });
 }
 
 /**
- * 並べて入る形。els を riseIn で、1 枚ずつ --stagger ずつ遅らせて入れる（新しいセッションのエージェントの切り替えで、新しい札が浮き上がる M1）。
+ * 並べて入る形。els を riseIn で、1 枚ずつ --stagger ずつ遅らせて入れる（新しいセッションのエージェントの切り替えで、新しいチップが浮き上がる M1）。
  */
 export function staggerIn(els: readonly HTMLElement[]): (Animation | null)[] {
   return els.map((el, i) => riseIn(el, i * motionMs('--stagger', el)));
 }
 
-/** 薄れから現すだけ（一覧を一度に入れたとき、端末の最初の描画）。中身を入れ替えるとき（ホームの引き出しの群、帯の注記）は --dur-fast で短く現す。 */
+/** 薄れから現すだけ（一覧を一度に入れたとき、端末の最初の描画）。中身を入れ替えるとき（ホームの引き出しの群、バナーの注記）は --dur-fast で短く現す。 */
 export function fadeIn(el: HTMLElement, token: DurationToken = '--dur'): Animation | null {
   if (!motionOn(el)) return null;
   return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs(token, el), easing: motionEase('--ease-out', el) });
 }
 
 /**
- * 薄れから現しながら、4px 下から持ち上がる（見出しの横の ⓘ の札、InfoTip）。
+ * 薄れから現しながら、4px 下から持ち上がる（見出しの横の ⓘ のポップ、InfoTip）。
  * 長さと曲線は fadeIn の短い形（--dur-fast、--ease-out）にそろえる。
  */
 export function liftIn(el: HTMLElement): Animation | null {
@@ -43,16 +43,16 @@ export function liftIn(el: HTMLElement): Animation | null {
   return el.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: motionMs('--dur-fast', el), easing: motionEase('--ease-out', el) });
 }
 
-/** 薄れて消えるだけ（ホームの帯の注記）。最後の形を残し、終わったら解決する。動かないときはすぐ解決する。 */
+/** 薄れて消えるだけ（ホームのバナーの注記）。最後の形を残し、終わったら解決する。動かないときはすぐ解決する。 */
 export function fadeOut(el: HTMLElement, token: DurationToken = '--dur-fast'): Promise<void> {
   if (!motionOn(el)) return Promise.resolve();
   return el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionMs(token, el), easing: motionEase('--ease-in', el), fill: 'forwards' }).finished.then(() => undefined, () => undefined);
 }
 
 /**
- * 高さの補間。中身を入れ替えた箱を、前の高さ（from、px）から今の高さへ --dur で動かし、下の要素を押して滑らせる（ホームの引き出しの群の切替、帯と 1 行の入れ替え）。
+ * 高さの補間。中身を入れ替えた箱を、前の高さ（from、px）から今の高さへ --dur で動かし、下の要素を押して滑らせる（ホームの引き出しの群の切替、バナーと 1 行の入れ替え）。
  * 前の高さは入れ替える前に呼び手が測って渡す。高さが同じなら動かさない。動く間は中身をはみ出させない。
- * axis が x なら幅を動かす（新しいセッションのエージェントの札。名前の長さで幅が変わる）。
+ * axis が x なら幅を動かす（新しいセッションのエージェントのチップ。名前の長さで幅が変わる）。
  */
 export function resizeFrom(el: HTMLElement, from: number, axis: 'y' | 'x' = 'y'): Animation | null {
   const to = sizeOf(el, axis);
@@ -87,9 +87,9 @@ const edgesNow = (el: HTMLElement, axis: 'y' | 'x'): Keyframe => {
 
 /**
  * 伸び縮みの間だけ、はみ出しを隠す（overflow: hidden）。元の指定は要素ごとに 1 つだけ控え、外すのはいちばん新しい動きの後始末だけにする。
- * 畳み終えた箱は隠したまま置かれる（外される要素ではそのまま消え、FoldBox の keep やホームの引き出しでは次に伸ばすまで残る）。
- * そのときも控えは残し、次に伸ばした動きが終わったら畳む前の指定へ戻す。
- * 畳む途中で開き直すと、取り消した畳みの後始末は非同期に遅れて届く。世代を比べ、伸びている最中の hidden を外させない。
+ * 折りたたみ終えた箱は隠したまま置かれる（外される要素ではそのまま消え、FoldBox の keep やホームの引き出しでは次に伸ばすまで残る）。
+ * そのときも控えは残し、次に伸ばした動きが終わったら折りたたむ前の指定へ戻す。
+ * 折りたたむ途中で開き直すと、取り消した折りたたみの後始末は非同期に遅れて到着する。世代を比べ、伸びている最中の hidden を外させない。
  */
 const clipped = new WeakMap<HTMLElement, { overflow: string; gen: number }>();
 function clip(el: HTMLElement): number {
@@ -109,7 +109,7 @@ function unclip(el: HTMLElement, gen?: number): void {
 
 /**
  * いまの形。高さ（横なら幅）、不透明度、その向きの余白の計算済みの値で、動きの途中なら途中の値を読む。
- * 畳む途中で開き直すとき、畳む動きを取り消す前に読んで growIn に渡すと、0 へ跳ばずにその形から伸び直す。
+ * 折りたたむ途中で開き直すとき、折りたたむ動きを取り消す前に読んで growIn に渡すと、0 へ跳ばずにその形から伸び直す。
  */
 export function shapeNow(el: HTMLElement, axis: 'y' | 'x' = 'y'): Keyframe {
   const r = el.getBoundingClientRect();
@@ -140,8 +140,8 @@ export function growIn(el: HTMLElement, axis: 'y' | 'x' = 'y', from?: Keyframe):
 }
 
 /**
- * 畳んで出る形。薄れながら高さ（横なら幅）を 0 にする。終わったら解決する。動かないときはすぐ解決する。
- * fade が偽なら不透明度に触れず、高さだけを畳む（先に別の形で薄れ切った札の後始末。右下の知らせ）。
+ * 折りたたんで出る形。薄れながら高さ（横なら幅）を 0 にする。終わったら解決する。動かないときはすぐ解決する。
+ * fade が偽なら不透明度に触れず、高さだけを折りたたむ（先に別の形で薄れ切った通知カードの後始末。右下の知らせ）。
  */
 export function collapseOut(el: HTMLElement, axis: 'y' | 'x' = 'y', opts: { fade?: boolean } = {}): Promise<void> {
   if (!motionOn(el)) return Promise.resolve();
@@ -176,7 +176,7 @@ export function hangIn(box: HTMLElement, face: HTMLElement = box): void {
   face.animate([{ transform: HUNG_BACK, opacity: 0, transformOrigin: HANG_ORIGIN }, { transform: 'none', opacity: 1, transformOrigin: HANG_ORIGIN }], opts);
 }
 
-/** 垂れて出る形。面を奥へ倒し切ってから、箱の高さを畳む。終わったら解決する。途中で取り消されたら畳まずに解決する。 */
+/** 垂れて出る形。面を奥へ倒し切ってから、箱の高さを折りたたむ。終わったら解決する。途中で取り消されたら折りたたまずに解決する。 */
 export function hangOut(box: HTMLElement, face: HTMLElement = box): Promise<void> {
   if (!motionOn(box)) return Promise.resolve();
   const size = box.offsetHeight;
@@ -187,7 +187,7 @@ export function hangOut(box: HTMLElement, face: HTMLElement = box): Promise<void
 }
 
 /**
- * ダイアログを引っ込める形。背景（.overlay）を薄れさせ、板（.dialog）を少し沈めて縮める。開くときの pop を逆にたどる。
+ * ダイアログを引っ込める形。背景（.overlay）を薄れさせ、パネル（.dialog）を少し沈めて縮める。開くときの pop を逆にたどる。
  * 終わったら解決する。取り消されたとき（引っ込める途中で開き直したとき）と、動かないときも解決する。
  */
 export function popOut(overlay: HTMLElement): Promise<void> {
@@ -200,8 +200,8 @@ export function popOut(overlay: HTMLElement): Promise<void> {
 
 /**
  * 横へ抜ける形。薄れながら dx（px）だけ横へ動き、最後の形を残す。--dur-exit、--ease-in で動かす。
- * 右下の知らせが出るときに使い、そのあと collapseOut の fade: false で高さを畳む。
- * 抜け切ったら真で、途中で取り消された（出る途中で戻った）ら偽で解決する。呼び手は偽なら続きの畳みを始めない。動かないときはすぐ真で解決する。
+ * 右下の知らせが出るときに使い、そのあと collapseOut の fade: false で高さを折りたたむ。
+ * 抜け切ったら真で、途中で取り消された（出る途中で戻った）ら偽で解決する。呼び手は偽なら続きの折りたたみを始めない。動かないときはすぐ真で解決する。
  */
 export function slideAway(el: HTMLElement, dx: number): Promise<boolean> {
   if (!motionOn(el)) return Promise.resolve(true);
@@ -248,7 +248,7 @@ export function bumpMark(el: HTMLElement): Animation | null {
   return el.animate([{ transform: 'none' }, { transform: 'translateY(-2px) scale(1.12)', offset: 0.4 }, { transform: 'none' }], { duration: motionMs('--dur', el), easing: motionEase('--ease-out', el) });
 }
 
-/** 押せない操作を押したとき、原因の札が小さく横に揺れる（起動を止めている札。NewSessionDialog）。 */
+/** 押せない操作を押したとき、原因のチップが小さく横に揺れる（起動を止めているチップ。NewSessionDialog）。 */
 export function shakeX(el: HTMLElement): Animation | null {
   if (!motionOn(el)) return null;
   return el.animate([

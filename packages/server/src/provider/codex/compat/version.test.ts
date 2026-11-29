@@ -33,7 +33,7 @@ describe('codexVersionOf と judgeCodexVersion', () => {
 
 describe('codexBaseEnv', () => {
   const src: NodeJS.ProcessEnv = { HOME: '/Users/me', USER: 'me', LANG: 'ja_JP.UTF-8', PATH: '/x/bin', CLAUDECODE: '1', HANGAR_TOKEN: 's', CODEX_HOME: '/other', OPENAI_API_KEY: 'k' };
-  posixIt('空の環境に、codex と hangar の node の置き場を PATH へ足す。呼び手の印と CODEX_HOME は渡さない', () => {
+  posixIt('空の環境に、codex と hangar の node のディレクトリを PATH へ足す。呼び手の印と CODEX_HOME は渡さない', () => {
     const env = codexBaseEnv('/opt/codex/bin/codex', src, 'darwin', '/Users/me/.nvm/versions/node/v22/bin/node');
     expect(env).toEqual({ HOME: '/Users/me', USER: 'me', LANG: 'ja_JP.UTF-8', PATH: '/opt/codex/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Users/me/.nvm/versions/node/v22/bin' });
   });
@@ -87,7 +87,7 @@ describe('LocalCodex', () => {
     const bin = writeFakeCodex(dir, { version: '0.172.2', loginHang: true });
     expect(await new LocalCodex({ bin: () => bin, codexHome: dir, loginTimeoutMs: 600 }).status()).toEqual({ found: true, version: '0.172.2', verified: true, loggedIn: null });
   });
-  it('版は一時の CODEX_HOME で読み、本物の置き場には何も作らせない。.codex が無ければ login status は起こさず未ログイン', async () => {
+  it('版は一時の CODEX_HOME で読み、本物のディレクトリには何も作らせない。.codex が無ければ login status は起動せず未ログイン', async () => {
     const logFile = path.join(dir, 'log.jsonl');
     const bin = writeFakeCodex(dir, { logFile });
     const home = path.join(dir, 'nohome');
@@ -109,7 +109,7 @@ describe('LocalCodex', () => {
     const lines = fs.readFileSync(logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { argv: string[]; env: Record<string, string> });
     expect(lines.find((l) => l.argv[0] === 'login')!.env.CODEX_HOME).toBeUndefined();
   });
-  it('起こせない codex は、拒否せず読めなかった答えにする', async () => {
+  it('起動できない codex は、拒否せず読めなかった答えにする', async () => {
     const bin = path.join(dir, 'codex');
     fs.writeFileSync(bin, 'not executable');
     expect(await new LocalCodex({ bin: () => bin, codexHome: dir }).status()).toEqual({ found: true, version: null, verified: false, loggedIn: false });

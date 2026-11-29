@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-describe('手元の項目を集める', () => {
+describe('ローカルの項目を集める', () => {
   it('何も無ければ空', () => {
     const c = collect();
     expect(c.items).toEqual([]);
@@ -36,7 +36,7 @@ describe('手元の項目を集める', () => {
     expect(c.unsent).toEqual([]);
   });
 
-  it('skills/synced（デスクトップアプリが写す置き場）は集めない', () => {
+  it('skills/synced（デスクトップアプリが写す保存先）は集めない', () => {
     write('skills/a/SKILL.md', 'x');
     write('skills/synced/u_v/manifest.json', '{}');
     write('skills/synced/u_v/docs/SKILL.md', 'y');
@@ -63,7 +63,7 @@ describe('手元の項目を集める', () => {
     expect(c.dropped).toEqual([{ key: 'hooks', reason: 'execution' }]);
   });
 
-  it('シンボリックリンク、大きすぎるファイル、除外の名前は拾わない', () => {
+  it('シンボリックリンク、大きすぎるファイル、除外の名前は取得しない', () => {
     write('skills/real/SKILL.md', 'x');
     fs.mkdirSync(path.join(tmp, 'outside'));
     fs.writeFileSync(path.join(tmp, 'outside', 'secret.md'), 'outside');
@@ -185,7 +185,7 @@ describe('手元の項目を集める', () => {
   });
 });
 
-describe('手元にあるが運ばないもの（相手の同名の項目に上書きさせない）', () => {
+describe('ローカルにあるが運ばないもの（他の PC の同名の項目に上書きさせない）', () => {
   const outside = (): string => { const f = path.join(tmp, 'outside.md'); fs.writeFileSync(f, 'outside'); return f; };
 
   it('何も塞がっていなければ、塞がりは無い', () => {
@@ -196,7 +196,7 @@ describe('手元にあるが運ばないもの（相手の同名の項目に上�
     expect(isBlocked(c.blocked, 'settings:model')).toBe(false);
   });
 
-  it('リンクのファイルと、リンクのディレクトリの下は、運ばず「手元にある」と記録する', () => {
+  it('リンクのファイルと、リンクのディレクトリの下は、運ばず「ローカルにある」と記録する', () => {
     write('skills/real/SKILL.md', 'x');
     fs.symlinkSync(outside(), path.join(claudeDir, 'skills', 'real', 'link.md'));
     fs.mkdirSync(path.join(tmp, 'elsewhere'));
@@ -248,7 +248,7 @@ describe('手元にあるが運ばないもの（相手の同名の項目に上�
     expect(isBlocked(collect().blocked, 'settings:model')).toBe(false);
   });
 
-  it('プロジェクトのメモリの置き場がリンクなら、そのプロジェクトのメモリを全部塞ぐ', () => {
+  it('プロジェクトのメモリの保存先がリンクなら、そのプロジェクトのメモリを全部塞ぐ', () => {
     upsertShared(db, 'projects', { id: 'proj1', name: 'app', status: 'active', is_scratch: 0 }, 'dev-a');
     upsertShared(db, 'project_roots', { id: 'r1', project_id: 'proj1', device_id: 'dev-a', path: '/Users/me/app', resolved: 1 }, 'dev-a');
     const dir = path.join(claudeDir, 'projects', slugOfPath('/Users/me/app'));

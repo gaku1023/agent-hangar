@@ -44,7 +44,7 @@ function draftOf(props: SchedulesProps, row: ScheduleRow | null): Draft {
   };
 }
 
-/** 入力から送る形を組む。足りなければ null で、作成のボタンが押せない。new は新しい会話の札から組んだ起動の項目で、送り先が既存の会話のときは null。 */
+/** 入力から送る形を組む。足りなければ null で、作成のボタンが押せない。new は新しい会話のチップから組んだ起動の項目で、送り先が既存の会話のときは null。 */
 function inputOf(d: Draft, built: LaunchBuilt | null, blocked: boolean): ScheduleInput | null {
   if (!d.prompt.trim() || d.prompt.length > SCHEDULE_PROMPT_MAX) return null;
   let spec: ScheduleSpec;
@@ -73,7 +73,7 @@ function ScheduleForm(props: SchedulesProps & { row: ScheduleRow | null; onClose
   const t = useT();
   const [d, setD] = useState<Draft>(() => draftOf(props, props.row));
   const set = (p: Partial<Draft>) => setD((cur) => ({ ...cur, ...p }));
-  // 新しい会話の札は新しいセッションのダイアログと同じ部品で、前回値と下書きは持ち込まない。作るときは、最初のプロジェクト（無ければクイックセッション）を選んでおく。
+  // 新しい会話のチップは新しいセッションのダイアログと同じ部品で、前回値と下書きは持ち込まない。作るときは、最初のプロジェクト（無ければクイックセッション）を選んでおく。
   const saved = props.row?.target.kind === 'new' ? props.row.target : null;
   const first = props.launch.projects.find((p) => p.status !== 'archived')?.id ?? null;
   const lc = useLaunchChoice({ data: props.launch, projectId: first, scratch: first === null, schedule: { target: saved } });
@@ -113,7 +113,7 @@ function ScheduleForm(props: SchedulesProps & { row: ScheduleRow | null; onClose
       </div>
       <Segmented label={t('schedules.form.dest')} value={d.dest} onChange={(v) => set({ dest: v as Draft['dest'] })}
         options={[{ value: 'new', label: t('schedules.form.dest.new') }, { value: 'session', label: t('schedules.form.dest.session') }]} />
-      {/* 送り先の切り替えで、札の列と会話の選択を高さで開け閉めする。札の値は開け閉めで失わない（useLaunchChoice が親で持つ）。 */}
+      {/* 送り先の切り替えで、チップの列と会話の選択を高さで開け閉めする。チップの値は開け閉めで失わない（useLaunchChoice が親で持つ）。 */}
       <Grow open={d.dest === 'new'}>{() => <div className="sch-launch">{lc.chips}{lc.notes}</div>}</Grow>
       <Grow open={d.dest === 'session'}>
         {() => <div className="sch-line"><select className="input sch-session" aria-label={t('schedules.form.session')} value={d.sessionId} onChange={(e) => set({ sessionId: e.target.value })}>{props.sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>}

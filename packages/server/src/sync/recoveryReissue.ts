@@ -15,7 +15,7 @@ export const RECOVERY_TAIL_MAX_MISSES = 5;
 export const RECOVERY_BOX_PUT_TRIES = 3;
 /** 箱を置いた後に、名簿の公開鍵か世代が変わっていたら置き直す回数の上限。 */
 const RECOVERY_BOX_ROUNDS = 3;
-/** 試し直しの間の待ち（ミリ秒）。 */
+/** 再試行の間の待ち（ミリ秒）。 */
 const RECOVERY_BOX_RETRY_MS = 1_000;
 /** resumePending が箱を置きに行く最短の間隔。pull のたびに PUT を打ち続けないため。 */
 export const RECOVERY_RESUME_MIN_INTERVAL_MS = 60_000;
@@ -37,7 +37,7 @@ export async function sealRecoveryBoxes(pub: string, ring: Keyring): Promise<Key
   return boxes;
 }
 
-/** 4xx は要求そのものが断られたので、すぐに試し直しても通らない。 */
+/** 4xx は要求そのものが断られたので、すぐに再試行しても通らない。 */
 const isPermanent = (e: unknown): boolean => e instanceof CloudError && e.status >= 400 && e.status < 500;
 
 /** recovery 宛ての箱を置き終えていない印（sync_state）。同期の巡で resumePending が置き直して消す。 */
@@ -92,9 +92,9 @@ type Draft = { id: string; pub: string; text: string; createdAt: number; misses:
  * 過去の世代の箱を古い公開鍵宛てのまま残さない。
  *
  * 名簿を書いた後で箱を置けないと、古いキーは名簿の照合で断られ、新しいキーは箱を開けない。
- * その窓を閉じるため、名簿を書く前に sync_state に印を残し、箱を置き終えたら消す。
+ * その空白期間を閉じるため、名簿を書く前に sync_state に印を残し、箱を置き終えたら消す。
  * 箱の PUT はその場で RECOVERY_BOX_PUT_TRIES 回まで試し、それでも通らなければ印を残したまま投げる。
- * 4xx は試し直しても通らないので、その場では試し直さない。
+ * 4xx は再試行しても通らないので、その場では再試行しない。
  * 印は同期の巡（resumePending）が見て、名簿の recoveryPub 宛てに置き直す。箱は公開鍵だけで封じるので、下書きが無くても置ける。
  * 巡からの置き直しは、前に置きに行ってから RECOVERY_RESUME_MIN_INTERVAL_MS が過ぎるまで打たない。
  *

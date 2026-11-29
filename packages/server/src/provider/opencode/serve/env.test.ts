@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { serveEnv, WINDOWS_SERVE_ALLOWLIST } from './env.ts';
 
-// hangar を Claude Code のセッションから起こしたときにサーバの環境に入っている印と、opencode が読む設定の鍵を混ぜる。
+// hangar を Claude Code のセッションから起動したときにサーバの環境に入っている印と、opencode が読む設定の鍵を混ぜる。
 const dirty: NodeJS.ProcessEnv = {
   HOME: '/Users/u', USER: 'u', LOGNAME: 'u', SHELL: '/bin/zsh', TMPDIR: '/var/folders/x/', LANG: 'ja_JP.UTF-8',
   PATH: '/Users/u/.nvm/bin:/usr/bin',
@@ -34,7 +34,7 @@ describe('serveEnv', () => {
     expect(env.OPENCODE_CONFIG_CONTENT).toBe('{"mcp":{}}');
   });
 
-  it('置き場が固定の PATH に無ければ先頭に足す', () => {
+  it('ディレクトリが固定の PATH に無ければ先頭に足す', () => {
     expect(serveEnv('/home/u/.opencode/bin/opencode', dirty, 'linux').PATH).toBe('/home/u/.opencode/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin');
   });
 
@@ -42,7 +42,7 @@ describe('serveEnv', () => {
     expect(serveEnv('/opt/homebrew/bin/opencode', { HOME: '/h' }, 'darwin').LANG).toBe('en_US.UTF-8');
   });
 
-  // Windows で Explorer から起こした hangar の環境に近いもの。呼び手の印と、OS が配る鍵のうち渡さないもの（PSModulePath、COMPUTERNAME など）も混ぜる。
+  // Windows で Explorer から起動した hangar の環境に近いもの。呼び手の印と、OS が配る鍵のうち渡さないもの（PSModulePath、COMPUTERNAME など）も混ぜる。
   const winDirty: NodeJS.ProcessEnv = {
     SystemRoot: 'C:\\WINDOWS', windir: 'C:\\WINDOWS', SystemDrive: 'C:', ComSpec: 'C:\\WINDOWS\\system32\\cmd.exe', PATHEXT: '.COM;.EXE;.BAT;.CMD',
     Path: 'C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\Program Files\\Git\\cmd;C:\\Users\\u\\AppData\\Roaming\\npm',
@@ -71,18 +71,18 @@ describe('serveEnv', () => {
     for (const k of ['ANTHROPIC_API_KEY', 'NODE_OPTIONS', 'PSModulePath', 'COMPUTERNAME']) expect(keys).not.toContain(k);
   });
 
-  it('Windows の PATH は呼び手の PATH を写し、opencode の置き場を先頭に足す。既にあれば足さない', () => {
+  it('Windows の PATH は呼び手の PATH をコピー、opencode のディレクトリを先頭に足す。既にあれば足さない', () => {
     const dir = 'C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\@opencode\\cli\\bin';
     expect(serveEnv(exe, winDirty, 'win32').PATH).toBe(`${dir};${winDirty.Path}`);
     expect(serveEnv('c:\\windows\\System32\\opencode.exe', winDirty, 'win32').PATH).toBe(winDirty.Path);
   });
 
-  it('Windows の鍵は大文字小文字を問わずに拾い、許可リストの綴りで 1 つだけ渡す', () => {
+  it('Windows の鍵は大文字小文字を問わずに読み取り、許可リストの綴りで 1 つだけ渡す', () => {
     const env = serveEnv(exe, { SYSTEMROOT: 'C:\\WINDOWS', path: 'C:\\bin', userprofile: 'C:\\Users\\u', claudecode: '1', hangar_token: 's' }, 'win32');
     expect(env).toEqual({ SystemRoot: 'C:\\WINDOWS', USERPROFILE: 'C:\\Users\\u', PATH: `${exe.slice(0, exe.lastIndexOf('\\'))};C:\\bin` });
   });
 
-  it('Windows で PATH が無ければ、置き場と System32 と SystemRoot にする', () => {
+  it('Windows で PATH が無ければ、ディレクトリと System32 と SystemRoot にする', () => {
     expect(serveEnv('C:\\oc\\opencode.exe', { SystemRoot: 'D:\\Win' }, 'win32').PATH).toBe('C:\\oc;D:\\Win\\System32;D:\\Win');
     expect(serveEnv('C:\\oc\\opencode.exe', {}, 'win32').PATH).toBe('C:\\oc;C:\\Windows\\System32;C:\\Windows');
   });
@@ -93,9 +93,9 @@ describe('serveEnv', () => {
     expect(env.OPENCODE_CONFIG_CONTENT).toBe('{"mcp":{}}');
   });
 
-  // 利用者が置き場を変えていれば、ふだんの opencode と同じ設定と DB を見るように渡す（段 G1 の申し送り）。
+  // 利用者がディレクトリを変えていれば、ふだんの opencode と同じ設定と DB を見るように渡す（段 G1 の申し送り）。
   const xdg = { XDG_DATA_HOME: '/d/data', XDG_CONFIG_HOME: '/d/config', XDG_CACHE_HOME: '/d/cache', XDG_STATE_HOME: '/d/state' };
-  it('macOS と Linux は、利用者の XDG の置き場 4 つがあれば渡す（印は渡さないまま）', () => {
+  it('macOS と Linux は、利用者の XDG のディレクトリ 4 つがあれば渡す（印は渡さないまま）', () => {
     for (const platform of ['darwin', 'linux'] as const) {
       const env = serveEnv('/opt/homebrew/bin/opencode', { ...dirty, ...xdg, XDG_RUNTIME_DIR: '/run/user/1' }, platform);
       expect(env).toMatchObject(xdg);
@@ -103,11 +103,11 @@ describe('serveEnv', () => {
       expect(Object.keys(env).filter((k) => /^(CLAUDE|HANGAR_|OPENCODE_)/.test(k))).toEqual([]);
     }
   });
-  it('XDG の置き場が無ければ足さない（空の値も渡さない）', () => {
+  it('XDG のディレクトリが無ければ足さない（空の値も渡さない）', () => {
     const env = serveEnv('/opt/homebrew/bin/opencode', { ...dirty, XDG_CONFIG_HOME: '' }, 'darwin');
     expect(Object.keys(env).filter((k) => k.startsWith('XDG_'))).toEqual([]);
   });
-  it('Windows でも、利用者の XDG の置き場があれば許可リストに足して渡す', () => {
+  it('Windows でも、利用者の XDG のディレクトリがあれば許可リストに足して渡す', () => {
     const env = serveEnv(exe, { ...winDirty, xdg_config_home: 'C:\\x\\config', XDG_DATA_HOME: 'C:\\x\\data' }, 'win32');
     expect(env.XDG_CONFIG_HOME).toBe('C:\\x\\config');
     expect(env.XDG_DATA_HOME).toBe('C:\\x\\data');

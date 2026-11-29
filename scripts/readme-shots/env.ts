@@ -1,5 +1,5 @@
-// 撮影用の環境。一時ディレクトリの中に HOME、hangar の置き場、Claude の置き場、tmux のソケットを作り、
-// 4177 以外の空いたポートでサーバを起こす。利用者の実データには触らない。
+// 撮影用の環境。一時ディレクトリの中に HOME、hangar のディレクトリ、Claude のディレクトリ、tmux のソケットを作り、
+// 4177 以外の空いたポートでサーバを起動する。利用者の実データには触らない。
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -26,13 +26,13 @@ export type Env = {
   server: ChildProcess | null;
   /** 過去の会話の id（past の登録順）。 */
   pastIds: string[];
-  /** 生きた会話の台本の置き場（偽の claude が読む）。 */
+  /** 生きた会話のスクリプトの保存先（偽の claude が読む）。 */
   liveFile: string;
   /** プロジェクトの dir から cwd へ。 */
   cwdOf: Record<string, string>;
 };
 
-/** ビルド済みかを確かめる。無ければ案内を出して止まる（台本は長い build をしない）。 */
+/** ビルド済みかを確かめる。無ければ案内を出して止まる（スクリプトは長い build をしない）。 */
 export function requireBuilt(): void {
   const dist = path.join(REPO, 'packages/ui/dist/index.html');
   if (!fs.existsSync(dist)) {
@@ -74,7 +74,7 @@ async function freePort(): Promise<number> {
   });
 }
 
-/** 一時ディレクトリを作り、見本のデータを置く。 */
+/** 一時ディレクトリを作り、サンプルのデータを置く。 */
 export type SeedData = { projects: Project[]; past: PastSession[]; live: Record<string, LiveScript> };
 
 export async function prepare(tools: { tmux: string }, data: SeedData): Promise<Env> {
@@ -157,7 +157,7 @@ export async function prepare(tools: { tmux: string }, data: SeedData): Promise<
 
 export function startServer(e: Env): void {
   const env: Record<string, string> = {
-    // root/bin は偽の codex・opencode の置き場（場面 agents、new-session が足す）。hangar が PATH から探す。
+    // root/bin は偽の codex・opencode のディレクトリ（場面 agents、new-session が足す）。hangar が PATH から探す。
     PATH: `${path.join(e.root, 'bin')}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`,
     HOME: e.home,
     LANG: 'ja_JP.UTF-8',
@@ -204,7 +204,7 @@ export async function api<T = unknown>(e: Env, method: string, p: string, body?:
   return (text ? JSON.parse(text) : null) as T;
 }
 
-/** 自分が起こしたサーバと、自分の専用ソケットの tmux だけを止めて、一時ディレクトリを消す。 */
+/** 自分が起動したサーバと、自分の専用ソケットの tmux だけを止めて、一時ディレクトリを消す。 */
 export async function teardown(e: Env, tools: { tmux: string }, keep = false): Promise<void> {
   if (e.server && e.server.exitCode === null) {
     e.server.kill('SIGTERM');
@@ -223,7 +223,7 @@ export async function teardown(e: Env, tools: { tmux: string }, keep = false): P
 
 /**
  * この環境から起きて親を失ったプロセスを止める。
- * 偽の codex の app-server と opencode の serve、hangar が `-L hangar` で起こした tmux のサーバは、
+ * 偽の codex の app-server と opencode の serve、hangar が `-L hangar` で起動した tmux のサーバは、
  * サーバを止めても残る。引数にこの環境の一時ディレクトリを含むものと、その子孫だけを対象にする。
  */
 async function sweep(root: string): Promise<void> {

@@ -25,7 +25,7 @@ describe('statuslineDrifts', () => {
       s('session_id=(missing)'), s('model=(missing)'), s('context_window.context_window_size=(missing)'), s('cost.total_cost_usd=(missing)'),
     ]);
   });
-  it('窓の中の欠けた項目と、ミリ秒に見える resets_at を返す', () => {
+  it('期間の中の欠けた項目と、ミリ秒に見える resets_at を返す', () => {
     expect(statuslineDrifts({ ...full, rate_limits: { five_hour: { resets_at: '2026-10-07T10:00:00Z' }, seven_day: { used_percentage: 3, resets_at: 1_800_500_000_000 } } })).toEqual([
       s('rate_limits.five_hour.used_percentage=(missing)'), s('rate_limits.five_hour.resets_at=(missing)'), s('rate_limits.seven_day.resets_at=ms'),
     ]);

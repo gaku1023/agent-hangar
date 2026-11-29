@@ -36,8 +36,8 @@ const until = async (f: () => boolean, ms = 5000): Promise<void> => {
   }
 };
 
-// 偽の codex の app-server を本当に起こす。画面（tmux）は開いた中身を記録するだけの口にする。
-posixDescribe('RunManager.start で Codex を起こす（materialize）', () => {
+// 偽の codex の app-server を本当に起動する。画面（tmux）は開いた中身を記録するだけの口にする。
+posixDescribe('RunManager.start で Codex を起動する（materialize）', () => {
   let db: Db;
   let home: string;
   let cwd: string;
@@ -119,7 +119,7 @@ posixDescribe('RunManager.start で Codex を起こす（materialize）', () => 
     await expect(rm.start(params({ effort: 'low', permissionMode: 'read-only', prompt: 'x' }))).resolves.toBeTruthy();
   });
 
-  it('Codex のアカウントで起こすと、app-server と TUI の環境に CODEX_HOME が入り、launch_params に id が残る。知らないアカウントは断る', async () => {
+  it('Codex のアカウントで起動すると、app-server と TUI の環境に CODEX_HOME が入り、launch_params に id が残る。知らないアカウントは断る', async () => {
     const codexPrimary = path.join(home, 'codex-primary');
     fs.mkdirSync(codexPrimary, { recursive: true });
     const store = new AccountStore({ home, primaryDir: codexPrimary, homeDir: home, file: 'codex-accounts.json', dirPrefix: '.codex-' });
@@ -139,7 +139,7 @@ posixDescribe('RunManager.start で Codex を起こす（materialize）', () => 
     expect(booted()).toBe(false);
   });
 
-  it('初期プロンプトあり：仮の行 → app-server → thread/start と turn/start → ID の記録 → resume でつなぐ TUI、の順で起こす', async () => {
+  it('初期プロンプトあり：仮の行 → app-server → thread/start と turn/start → ID の記録 → resume でつなぐ TUI、の順で起動する', async () => {
     const { rm, opened, rpcs } = make({ fake: { mcpPendingPolls: 1 } });
     const r = await rm.start(params({ name: 'しごと', prompt: '直して', permissionMode: 'full-access', effort: 'high', model: 'gpt-x' }));
     const start = rpcs().find((x) => x.method === 'thread/start')!;
@@ -175,7 +175,7 @@ posixDescribe('RunManager.start で Codex を起こす（materialize）', () => 
     expect(JSON.parse((db.prepare('select launch_params from runs where id = ?').get(r.run.id) as { launch_params: string }).launch_params)).toMatchObject({ agent: 'codex', model: 'gpt-x', effort: 'medium', permissionMode: 'auto' });
   });
 
-  it('初期プロンプトなし：仮の ID のまま TUI を resume なしで開き、TUI がつないで thread/started が届いたら ID を記録する', async () => {
+  it('初期プロンプトなし：仮の ID のまま TUI を resume なしで開き、TUI がつないで thread/started が到着したら ID を記録する', async () => {
     const { rm, codex, opened, rpcs } = make();
     const r = await rm.start(params());
     expect(rpcs().map((x) => x.method)).not.toContain('thread/start');
@@ -234,7 +234,7 @@ posixDescribe('RunManager.start で Codex を起こす（materialize）', () => 
     expect(codex.served(sid)?.threadId).toBe(EXT);
   });
 
-  it('この PC で再開の前に、その thread の書き手の座を握る app-server（この PC の hangar が起こしたもの）を止める。別の会話の行が握っていても止める', async () => {
+  it('この PC で再開の前に、その thread の書き手の座を握る app-server（この PC の hangar が起動したもの）を止める。別の会話の行が握っていても止める', async () => {
     const EXT = '01bffff0-0000-7000-8000-00000000e004';
     const { rm, codex } = make({ fake: { knownThreads: [{ id: EXT, cwd }] } });
     const sid = ensureSession(db, EXT, cwd, 'd', 'codex');
@@ -256,10 +256,10 @@ posixDescribe('RunManager.start で Codex を起こす（materialize）', () => 
     expect(codex.served(sid)).toBeNull();
   });
 
-  // 外のターミナルの codex（シェルの包みからの起動、段 D1）。端末の環境変数は届いても使わない。
+  // 外のターミナルの codex（シェルの包みからの起動、段 D1）。端末の環境変数は到着しても使わない。
   const term = (args: string[], at = cwd) => ({ cwd: at, args, env: { CODEX_HOME: '/x/codex', PATH: '/from-terminal' } });
 
-  it('外のターミナルの codex は、作業ディレクトリのプロジェクトで新しい会話を起こし、プロンプト、-m、推論、権限を写す。端末の環境は使わない', async () => {
+  it('外のターミナルの codex は、作業ディレクトリのプロジェクトで新しい会話を生成し、プロンプト、-m、推論、権限を写す。端末の環境は使わない', async () => {
     const { rm, opened, rpcs } = make();
     const r = await rm.startCodexFromTerminal(term(['-m', 'gpt-x', '-c', 'model_reasoning_effort=high', '-s', 'danger-full-access', '-a', 'never', '直して']));
     expect(r.attached).toBe(false);
@@ -345,7 +345,7 @@ posixDescribe('RunManager.start で Codex を起こす（materialize）', () => 
     (rm as unknown as { deps: { panes: PaneOps } }).deps.panes.open = () => { throw new Error('no room'); };
     await expect(rm.start(params({ prompt: 'x' }))).rejects.toMatchObject({ status: 400 });
     expect(sessions()).toEqual([]);
-    // 起こした app-server に SIGTERM が届いている（偽の codex が記録する）。
+    // 起動した app-server に SIGTERM が到着している（偽の codex が記録する）。
     await until(() => rpcs().some((x) => x.ev === 'sigterm'));
     const dir = path.join(home, SECRET_ENV_DIR);
     expect(fs.existsSync(dir) ? fs.readdirSync(dir) : []).toEqual([]);

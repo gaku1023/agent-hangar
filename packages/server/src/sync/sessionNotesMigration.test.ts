@@ -56,7 +56,7 @@ function upgrade(device: string, file: string): Db {
   return db;
 }
 
-/** その PC のアプリを新しい版で起こす。DB は版 17 に上がり、同期が動き出す（起動のときに 1 度 push と pull をする）。 */
+/** その PC のアプリを新しい版で起動する。DB は版 17 に上がり、同期が動き出す（起動のときに 1 度 push と pull をする）。 */
 async function boot(device: string, file: string, db: Db = upgrade(device, file)): Promise<{ db: Db; engine: SyncEngine }> {
   const engine = new SyncEngine({ db, deviceId: device, client: cloud.asDevice(device), now: () => timers.now, timers, url: 'https://h', home: homeOf(device) });
   engines.push(engine);
@@ -64,7 +64,7 @@ async function boot(device: string, file: string, db: Db = upgrade(device, file)
   return { db, engine };
 }
 
-/** まっさらな DB の PC が、後から参加する。クラウドの写しだけから組み上がる。 */
+/** まっさらな DB の PC が、後から参加する。クラウドのコピーだけから組み上がる。 */
 async function joinFresh(device: string): Promise<Db> {
   const { db, engine } = await boot(device, path.join(tmp, `${device}.db`));
   await engine.pullNow();
@@ -78,7 +78,7 @@ const oldSessionChange = (o: Old): ChangeIn => ({
 });
 
 const noteOf = (db: Db) => getSessionNote(db, 's1');
-/** その PC の控えの置き場。一時ディレクトリの下に置き、実物の home には書かない。 */
+/** その PC の控えの保存先。一時ディレクトリの下に置き、実物の home には書かない。 */
 const homeOf = (device: string) => path.join(tmp, `home-${device}`);
 /** その PC に残った、負けた名前とメモの控えの本文。 */
 const backupsOf = (device: string): string[] => {
@@ -89,7 +89,7 @@ const cloudNotes = async () => (await cloud.opened()).filter((c) => c.tableName 
 const sync = async (...es: SyncEngine[]) => { for (const e of es) { await e.pushNow(); await e.pullNow(); } };
 
 describe('(a) 上げた直後の名前が、クラウドへ上がる', () => {
-  it('写した行は、クラウドにまだ無い状態から上がり、後から参加した PC に届く。メモは手元の表から落ちる', async () => {
+  it('コピーした行は、クラウドにまだ無い状態から上がり、後から参加した PC に到着する。メモはローカルの表から落ちる', async () => {
     await cloud.asDevice('old-pc1').pushChanges([oldSessionChange({ name: '名前', memo: 'メモ', updatedAt: 1000 })]);
     const file1 = seedV16('pc1', { name: '名前', memo: 'メモ', updatedAt: 1000 });
     const db1 = upgrade('pc1', file1);
@@ -111,7 +111,7 @@ describe('(a) 上げた直後の名前が、クラウドへ上がる', () => {
 });
 
 describe('(b) クラウドに残る古い形の sessions の行', () => {
-  it('古い形の行が降りてきても、手元の名前を壊さない', async () => {
+  it('古い形の行が到着しても、ローカルの名前を壊さない', async () => {
     const pc1 = await boot('pc1', seedV16('pc1', { name: '手元の名前', memo: '手元のメモ', updatedAt: 1000 }));
     // まだ上げていない別の PC が、上げる前に sessions の行を書き直していた。名前とメモは古いか、空である。
     await cloud.asDevice('old-pc2').pushChanges([oldSessionChange({ name: null, memo: null, updatedAt: 5000, origin: 'old-pc2' })]);
@@ -123,19 +123,19 @@ describe('(b) クラウドに残る古い形の sessions の行', () => {
     expect(noteOf(pc1.db)).toEqual({ name: '手元の名前' });
   });
 
-  it('古い形の行だけがクラウドにあるとき、その名前が新しい PC に届く。メモは拾わない', async () => {
+  it('古い形の行だけがクラウドにあるとき、その名前が新しい PC に到着する。メモは検出しない', async () => {
     // 書いた PC はまだ上げていない。クラウドにあるのは、名前とメモを含む古い形の sessions の行だけである。
     await cloud.asDevice('old-pc1').pushChanges([oldSessionChange({ name: '古い形の名前', memo: '古い形のメモ', updatedAt: 1000, origin: 'old-pc1' })]);
     const pc3 = await joinFresh('pc3');
     expect(noteOf(pc3)).toEqual({ name: '古い形の名前' });
     expect(getSession(pc3, [], 's1', { deviceId: 'pc3' })).toMatchObject({ name: '古い形の名前' });
-    // 時刻は写しの定数、書き手は payload の書き手である。こちらからは上げ直さない。
+    // 時刻はコピーの定数、書き手は payload の書き手である。こちらからは上げ直さない。
     expect(pc3.prepare('select updated_at, origin_device from session_notes where session_id = ?').get('s1')).toEqual({ updated_at: MIGRATED_NOTE_AT, origin_device: 'old-pc1' });
     expect(pc3.prepare("select count(*) c from changes where table_name = 'session_notes'").get()).toEqual({ c: 0 });
     expect(await cloudNotes()).toHaveLength(0);
   });
 
-  it('クラウドに本物の名前があれば、古い形の行の中身は拾わない。控えも作らない', async () => {
+  it('クラウドに本物の名前があれば、古い形の行の中身は検出しない。控えも作らない', async () => {
     // 書いた PC は上がっていて、上げた後に名前を付け直した。クラウドの sessions の行は、古い形のまま古い名前を持っている。
     await cloud.asDevice('old-pc1').pushChanges([oldSessionChange({ name: '古い名前', memo: '古い形のメモ', updatedAt: 1000 })]);
     const pc1 = await boot('pc1', seedV16('pc1', { name: '古い名前', memo: '古い形のメモ', updatedAt: 1000 }));
@@ -153,7 +153,7 @@ describe('(b) クラウドに残る古い形の sessions の行', () => {
     expect(pc3.prepare('select 1 from session_notes').get()).toBeUndefined();
   });
 
-  it('古い形の行から作った名前は、書いた PC が上がって届いた本物に置き換わる', async () => {
+  it('古い形の行から作った名前は、書いた PC が上がって到着した本物に置き換わる', async () => {
     await cloud.asDevice('old-pc1').pushChanges([oldSessionChange({ name: '古い名前', memo: '古い形のメモ', updatedAt: 1000 })]);
     const pc3 = await joinFresh('pc3');
     expect(noteOf(pc3)).toEqual({ name: '古い名前' });
@@ -173,7 +173,7 @@ describe('(b) クラウドに残る古い形の sessions の行', () => {
 });
 
 describe('(c) 2 台目が後から上がる', () => {
-  it('同じ行から写した 2 台の名前は、同じ中身なのでぶつからない', async () => {
+  it('同じ行からコピーした 2 台の名前は、同じ中身なのでぶつからない', async () => {
     const same = { name: '名前', memo: 'メモ', updatedAt: 1000 };
     const file2 = seedV16('pc2', { ...same, updatedAt: 7000 });
     const pc1 = await boot('pc1', seedV16('pc1', same));
@@ -182,12 +182,12 @@ describe('(c) 2 台目が後から上がる', () => {
     await sync(pc2.engine, pc1.engine);
     expect(noteOf(pc1.db)).toEqual({ name: '名前' });
     expect(noteOf(pc2.db)).toEqual({ name: '名前' });
-    // 2 台目の写しは同じ時刻（写しの定数）なので、クラウドは採らない。
+    // 2 台目のコピーは同じ時刻（コピーの定数）なので、クラウドは採らない。
     expect(await cloudNotes()).toHaveLength(1);
     for (const d of ['pc1', 'pc2']) expect(backupsOf(d), d).toEqual([]);
   });
 
-  it('写しの時刻は、元の行の時刻に依らず、どの PC でも同じ定数である', async () => {
+  it('コピーの時刻は、元の行の時刻に依らず、どの PC でも同じ定数である', async () => {
     const db1 = upgrade('pc1', seedV16('pc1', { name: '名前', updatedAt: 1000 }));
     const db2 = upgrade('pc2', seedV16('pc2', { name: '名前', updatedAt: Date.now() + 600_000 }));
     for (const d of [db1, db2]) expect(d.prepare('select updated_at u from session_notes').get()).toEqual({ u: MIGRATED_NOTE_AT });
@@ -229,7 +229,7 @@ describe('(c) 2 台目が後から上がる', () => {
   it.each([
     { first: 'pc1', second: 'pc2' },
     { first: 'pc2', second: 'pc1' },
-  ])('写し同士の名前が違えば、先にクラウドへ上がった側（$first）に 2 台とも収束し、負けた側は控えに残る', async ({ first, second }) => {
+  ])('コピー同士の名前が違えば、先にクラウドへ上がった側（$first）に 2 台とも収束し、負けた側は控えに残る', async ({ first, second }) => {
     const rows = {
       pc1: { name: '1 台目の名前', memo: '1 台目のメモ', updatedAt: 1000, origin: 'pc1' },
       pc2: { name: '2 台目の名前', memo: '2 台目のメモ', updatedAt: 2000, origin: 'pc2' },
@@ -275,9 +275,9 @@ describe('(c) 2 台目が後から上がる', () => {
     expect(await cloudNotes()).toHaveLength(1);
   });
 
-  it('メモだけの写し（名前が空）が先に上がると、後から上がった PC の名前はそれに負け、控えに残る', async () => {
-    // 2 台目はメモだけを持っていた。版 17 は名前の空の行を写し、版 21 はメモを落としても行を残す。
-    // その写しが先に上がると、後から上がった 1 台目の名前は、写し同士の決着で負ける（版 17 の決まりのまま）。
+  it('メモだけのコピー（名前が空）が先に上がると、後から上がった PC の名前はそれに負け、控えに残る', async () => {
+    // 2 台目はメモだけを持っていた。版 17 は名前の空の行をコピーし、版 21 はメモを落としても行を残す。
+    // そのコピーが先に上がると、後から上がった 1 台目の名前は、コピー同士の決着で負ける（版 17 の決まりのまま）。
     const file1 = seedV16('pc1', { name: '1 台目だけにある名前', updatedAt: 1000 });
     const pc2 = await boot('pc2', seedV16('pc2', { name: null, memo: '2 台目のメモ', updatedAt: 2000, origin: 'pc2' }));
     await sync(pc2.engine);
@@ -290,7 +290,7 @@ describe('(c) 2 台目が後から上がる', () => {
     expect(backupsOf('pc2')).toEqual([]);
   });
 
-  it('同じ中身の写し、手元が空の写しでは、控えを作らない', async () => {
+  it('同じ中身のコピー、ローカル側が空のコピーでは、控えを作らない', async () => {
     const same = { name: '名前', memo: 'メモ', updatedAt: 1000 };
     const file2 = seedV16('pc2', same);
     const file3 = seedV16('pc3', { name: null, memo: null, updatedAt: 500, origin: 'pc3' });

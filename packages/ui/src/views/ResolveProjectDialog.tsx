@@ -11,8 +11,8 @@ type ResolveAction = { kind: 'repoint'; path: string } | { kind: 'archive' } | {
 /**
  * 場所の無いプロジェクトの扱いを決めるダイアログ（設計書 2.11.5）。保持する状態は新しいパスの入力だけ。
  * 「場所を再指定」を押したときだけ開く。起動時にも、同期の直後にも、作業中にも出さない。
- * 押して開くので、閉じる手（Esc、背景、×、あとで）を持つ。閉じても、帯の錠剤か一覧の札が残るので、いつでも開き直せる。
- * elsewhere は、他の PC から届いただけで、この PC に場所を持ったことが無いもの。見出しと前のパスの札でそれを言い、前のパスと PC の名前は他の PC のものを出す。
+ * 押して開くので、閉じる手（Esc、背景、×、あとで）を持つ。閉じても、バーの錠剤か一覧のラベルが残るので、いつでも開き直せる。
+ * elsewhere は、他の PC から到着しただけで、この PC に場所を持ったことが無いもの。見出しと前のパスのラベルでそれを言い、前のパスと PC の名前は他の PC のものを出す。
  * 開いたら中の最初の操作（新しいパスの欄）にフォーカスを入れる。背景の打鍵がダイアログの裏の一覧へ流れないようにするためである。
  */
 export function ResolveProjectDialog(props: { projectId: string; name: string; previousPath: string | null; elsewhere?: boolean; deviceName?: string | null; candidates: string[]; onQueryCandidates: (name: string) => void }) {

@@ -6,11 +6,11 @@ import { parseItemId } from './ids.ts';
 import { applyOrderPath } from './paths.ts';
 
 /**
- * 適用の指示書。承認した項目を、サーバから殻の命令と hangar config apply へ渡す 1 つのファイルである。
+ * 適用の指示書。承認した項目を、サーバから Rust 側の命令と hangar config apply へ渡す 1 つのファイルである。
  *
  * サーバは `~/.claude` に書かない（全体計画の D9）。書くのは、この指示書を読んでネイティブの確認を出し、
- * 控えを取ってから書く殻の命令と CLI だけである。指示書は、適用が済むか、利用者が取り消したら消す。
- * 指示書には項目の id、操作、採る側、相手の指紋、書き込み先だけを載せる。中身は inbox にあり、適用する側が指紋で突き合わせる。
+ * 控えを取ってから書く Rust 側の命令と CLI だけである。指示書は、適用が済むか、利用者が取り消したら消す。
+ * 指示書には項目の id、操作、採る側、他の PC の指紋、書き込み先だけを載せる。中身は inbox にあり、適用する側が指紋で突き合わせる。
  */
 
 export type ApplyOrderFile = ConfigApplyOrderDto & { version: 1; deviceId: string };

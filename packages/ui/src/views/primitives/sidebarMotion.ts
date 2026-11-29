@@ -6,7 +6,7 @@ import { beginLayoutMotion, endLayoutMotion, LAYOUT_SETTLED } from './layoutMoti
  * 開閉で .shell の data-sidebar が替わった直後に呼ぶ。
  * 前の形と今の形の配置を同じ描画の中で測り（前の形は印を一瞬戻して測る）、差を Web Animations で埋める。
  * 幅、項目の箱、アイコン、項目名、開閉のボタンを同じ長さと曲線で動かすので、文字やアイコンが飛ばない。
- * ロゴはヘッダにあって開閉では動かないが、図のハンガーは帯の動きに引かれて、起動画面と同じ振り子で揺れて止まる。
+ * ロゴはヘッダにあって開閉では動かないが、図のハンガーはサイドバーの動きに引かれて、起動画面と同じ振り子で揺れて止まる。
  * reduced motion では --dur が 0 になり、動かさない。
  */
 
@@ -43,7 +43,7 @@ export function swingKeyframes(dir: 1 | -1): Keyframe[] {
 }
 
 type Box = { x: number; y: number; w: number; h: number };
-/** 位置は帯の左上から測る。帯の動きと中身の動きを分けて数えるためである。 */
+/** 位置はサイドバーの左上から測る。サイドバーの動きと中身の動きを分けて数えるためである。 */
 const boxIn = (el: Element, side: DOMRect | undefined): Box => {
   const r = el.getBoundingClientRect();
   return { x: r.left - (side?.left ?? 0), y: r.top - (side?.top ?? 0), w: r.width, h: r.height };
@@ -59,12 +59,12 @@ function parts(shell: HTMLElement): Parts {
   return {
     side: shell.querySelector<HTMLElement>('.sidebar'),
     mark: shell.querySelector<HTMLElement>('.header .brand-mark'),
-    // 開閉のボタンも、項目と同じく箱とアイコンを移す（ホームの行の右端から帯の一番上へ）。項目の後ろに並べる。
-    // ボタンは帯の右端に寄せて置く（edge）。横は帯の右端に付いて動かし、ホームの項目名の上を横切らないようにする。
+    // 開閉のボタンも、項目と同じく箱とアイコンを移す（ホームの行の右端からサイドバーの一番上へ）。項目の後ろに並べる。
+    // ボタンはサイドバーの右端に揃えて置く（edge）。横はサイドバーの右端に付いて動かし、ホームの項目名の上を横切らないようにする。
     items: [
       ...[...shell.querySelectorAll<HTMLElement>('.sidebar .nav-item')].map((el) => ({ box: el, icon: el.querySelector('svg'), label: el.querySelector<HTMLElement>('.nav-label'), edge: false })),
       ...[...shell.querySelectorAll<HTMLElement>('.sidebar .sidebar-toggle')].map((el) => ({ box: el, icon: el.querySelector('svg'), label: null, edge: true })),
-      // 戻る・進むも開閉のボタンと同じく、ホームの行の右端から帯の上のほうへ移す。
+      // 戻る・進むも開閉のボタンと同じく、ホームの行の右端からサイドバーの上のほうへ移す。
       ...[...shell.querySelectorAll<HTMLElement>('.sidebar .nav-history-btn')].map((el) => ({ box: el, icon: el.querySelector('svg'), label: null, edge: true })),
     ],
   };
@@ -119,14 +119,14 @@ export function playSidebarMotion(shell: HTMLElement): void {
   const shown = { visibility: 'visible' } as const;
   p.items.forEach((it, i) => {
     const a = F.items[i]!, b = L.items[i]!;
-    // 右端に寄せた箱は、帯の幅に付いて横へ動くので、帯の右端からの位置の差だけを埋める。
+    // 右端に揃えた箱は、サイドバーの幅に付いて横へ動くので、サイドバーの右端からの位置の差だけを埋める。
     const dx = it.edge ? (a.box.x + a.box.w - F.sideW) - (b.box.x + b.box.w - L.sideW) : a.box.x - b.box.x;
     it.box.animate([
       { transform: `translate(${dx}px, ${a.box.y - b.box.y}px)`, width: `${a.box.w}px`, height: `${a.box.h}px`, borderRadius: a.radius },
       { transform: 'none', width: `${b.box.w}px`, height: `${b.box.h}px`, borderRadius: b.radius },
     ], opts);
     if (it.icon && a.icon && b.icon) it.icon.animate([{ transform: shift(a.icon, a.box, b.icon, b.box) }, { transform: 'none' }], opts);
-    // 項目名は、閉じるときはその場で早めに薄れて帯に切られ、開くときは帯が広がってから現れる。閉じた帯では吹き出しとして隠れている。
+    // 項目名は、閉じるときはその場で早めに薄れてサイドバーに切られ、開くときはサイドバーが広がってから現れる。閉じたサイドバーでは吹き出しとして隠れている。
     if (it.label && a.label && b.label) {
       if (collapsed) {
         const t = shift(a.label, a.box, b.label, b.box);
@@ -137,7 +137,7 @@ export function playSidebarMotion(shell: HTMLElement): void {
     }
   });
 
-  // 図のハンガーは、帯の動きに引かれて振り子で揺れて止まる。閉じると右へ、開くと左へ引かれる（composite: add、回転の中心はフックの辺り）。
+  // 図のハンガーは、サイドバーの動きに引かれて振り子で揺れて止まる。閉じると右へ、開くと左へ引かれる（composite: add、回転の中心はフックの辺り）。
   p.mark?.animate(swingKeyframes(collapsed ? 1 : -1), { duration: swingMs(), composite: 'add', id: ID });
 }
 

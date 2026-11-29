@@ -20,7 +20,7 @@ const SIGNATURE = /^sha256=([0-9a-fA-F]{64})$/;
 
 /**
  * x-hub-signature-256 を確かめる。
- * 本文（届いたままの文字列）の HMAC-SHA256 を、定数時間で比べる。
+ * 本文（到着したままの文字列）の HMAC-SHA256 を、定数時間で比べる。
  * 見出しが無い、形が違う、秘密の値が空のときは偽。
  */
 export function verifyGithubSignature(secret: string, body: string, header: string | undefined): boolean {
@@ -35,7 +35,7 @@ export function verifyGithubSignature(secret: string, body: string, header: stri
 type Outcome = NonNullable<EventFacts['outcome']>;
 
 /**
- * スイートの結論を、成否の 3 通りに寄せる。
+ * スイートの結論を、成否の 3 通りに集約する。
  * 知らない結論（action_required、startup_failure など）は失敗として数える。
  */
 export function outcomeOf(conclusion: unknown): Outcome {
@@ -92,7 +92,7 @@ function facts(f: Omit<EventFacts, 'source'>): EventFacts {
  * 形の違う本文は投げずに null にする。
  * check_suite の completed は、そのスイート 1 つの成否の ci_done にする。
  * 同じ head の残りのスイートを見て 1 件にまとめるのは puller の仕事で、GitHub への問い合わせが要るのでここでは行わない。
- * labels は issue か PR の札の名前で、結び付けの札の絞り込みに使う。
+ * labels は issue か PR のラベルの名前で、結び付けのラベルの絞り込みに使う。
  * 本文（body）は切らずに入れる。
  * 渡すかどうかと長さは、指示を組む側（Task 5）が決める。
  * me は今の PC の gh のユーザー名。
@@ -113,7 +113,7 @@ export function normalizeGithub(eventName: string, payload: unknown, _me: string
       const s = obj(p.check_suite);
       const sha = str(s?.head_sha);
       if (!s || !sha || !repo) return null;
-      // リポジトリの webhook に届く check_suite は completed だけである（requested と rerequested は持ち主の App にだけ届く）。
+      // リポジトリの webhook に到着する check_suite は completed だけである（requested と rerequested は所有者の App にだけ到着する）。
       if (action !== 'completed') return null;
       const outcome = outcomeOf(s.conclusion);
       const prs = Array.isArray(s.pull_requests) ? s.pull_requests : [];

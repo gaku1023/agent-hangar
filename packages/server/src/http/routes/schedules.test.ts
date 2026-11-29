@@ -115,7 +115,7 @@ describe('POST /api/sessions/:id/try-now の最後に動いた PC', () => {
     return { deliver, wake };
   };
 
-  it('別の PC が起きたと答えれば、手元では起こさず、その PC の名前を返す', async () => {
+  it('別の PC が起きたと答えれば、この PC では起動せず、その PC の名前を返す', async () => {
     await pause();
     const { deliver, wake } = setup('woken-remote', { name: 'Mac' });
     const r = await send('POST', `/api/sessions/${sessionId}/try-now`);
@@ -123,7 +123,7 @@ describe('POST /api/sessions/:id/try-now の最後に動いた PC', () => {
     expect(wake).toHaveBeenCalledWith(sessionId);
     expect(deliver).not.toHaveBeenCalled();
   });
-  it('届かなければ手元で起こす', async () => {
+  it('到達しなければこの PC で起動する', async () => {
     await pause();
     const { deliver } = setup('fallback', { name: 'Mac' });
     const r = await send('POST', `/api/sessions/${sessionId}/try-now`);
@@ -131,25 +131,25 @@ describe('POST /api/sessions/:id/try-now の最後に動いた PC', () => {
     expect(deliver).toHaveBeenCalledTimes(1);
     expect(state()?.status ?? null).toBeNull();
   });
-  it('最後の run が手元なら今までどおり（別の PC へは頼まない）', async () => {
+  it('最後の run がこの PC なら今までどおり（別の PC へは頼まない）', async () => {
     await pause();
     const { deliver, wake } = setup('woken-remote', null);
     expect((await send('POST', `/api/sessions/${sessionId}/try-now`)).status).toBe(200);
     expect(wake).not.toHaveBeenCalled();
     expect(deliver).toHaveBeenCalledTimes(1);
   });
-  it('手元で Paused でなければ、別の PC にも頼まず 409', async () => {
+  it('この PC で Paused でなければ、別の PC にも頼まず 409', async () => {
     const { wake } = setup('woken-remote', { name: 'Mac' });
     expect((await send('POST', `/api/sessions/${sessionId}/try-now`)).status).toBe(409);
     expect(wake).not.toHaveBeenCalled();
   });
 });
 
-describe('予定の MCP の道具', () => {
+describe('予定の MCP のツール', () => {
   const tools = () => ({ db: t.db, deviceId: t.deps.deviceId, port: 1, live: () => [], runs: t.deps.runs, language: t.deps.language, usage: () => t.deps.usage.current() }) as unknown as ToolDeps;
   const create = (ctx: { sessionId: string | null }, over = {}) => callTool(tools(), ctx, 'create_schedule', { kind: 'every', every_minutes: 30, prompt: 'p', project_id: projectId, ...over }) as ScheduleDto;
 
-  it('消す道具は無く、どれも承認の要らない分類に入っている', () => {
+  it('消すツールは無く、どれも承認の要らない分類に入っている', () => {
     expect(TOOL_NAMES.filter((n) => n.includes('schedule'))).toEqual(['list_schedules', 'create_schedule', 'update_schedule']);
     expect(TOOL_CLASSES.create_schedule.kind).toBe('drive');
     expect(toolsNeedingApproval()).not.toContain('create_schedule');
@@ -166,13 +166,13 @@ describe('予定の MCP の道具', () => {
     expect((callTool(tools(), { sessionId: null }, 'list_schedules', {}) as { schedules: ScheduleDto[] }).schedules).toHaveLength(1);
   });
 
-  it('既存の会話を宛先にできる。形の誤りは道具の断りになる', () => {
+  it('既存の会話を宛先にできる。形の誤りはツールの断りになる', () => {
     expect(create({ sessionId: null }, { session_id: sessionId }).target).toEqual({ kind: 'session', sessionId });
     expect(() => create({ sessionId: null }, { every_minutes: 1 })).toThrow(/5/);
     expect(() => create({ sessionId: null }, { agent: 'nope' })).toThrow();
   });
 
-  it('セッション別の URL でも、共通の URL と同じくほかのプロジェクトの予定に届く。project_id を省けば呼んだ会話のプロジェクト', () => {
+  it('セッション別の URL でも、共通の URL と同じくほかのプロジェクトの予定に到達する。project_id を省けば呼んだ会話のプロジェクト', () => {
     const other = create({ sessionId: null });
     t.db.prepare('update schedules set project_id = ? where id = ?').run('other-project', other.id);
     const ctx = { sessionId };

@@ -22,7 +22,7 @@ import type { PaneOps } from '../tmux/pane.ts';
 export type OpencodeParts = {
   /** 会話ごとの serve。設定が切なら ensure は OpencodeDisabledError で断る。 */
   serves: ServeManager;
-  /** 新しいセッションの選択肢（モードとモデル）。取った一覧を場所ごとに手元に持つ。 */
+  /** 新しいセッションの選択肢（モードとモデル）。取った一覧を場所ごとにローカルに持つ。 */
   options: OpencodeOptionsService;
   /** 設定のプロバイダー（つないだ先、API キー、ログイン、OpenAI 互換のサーバー）。変えたら options を取り直させる。 */
   providers: OpencodeProvidersService;
@@ -32,7 +32,7 @@ export type OpencodeParts = {
   transfer: OpencodeTransfer;
   /** 起動のときの掃除が済むと解決する。 */
   swept: Promise<unknown>;
-  /** 最後に出た、範囲の外の版の知らせの種。画面へは起こすたびに onVersionNotice で配る（C7）。 */
+  /** 最後に出た、範囲の外の版の知らせの種。画面へは起動するたびに onVersionNotice で配る（C7）。 */
   versionNotice: () => OpencodeVersionNoticeSeed | null;
   /** hangar の終わりの後片付け。動いている run の会話の serve は残し、ほかを止める。上限を過ぎたら待たずに返す。 */
   stop: (ms: number) => Promise<void>;
@@ -51,19 +51,19 @@ function aliveOpencodeSessions(db: Db | undefined, deviceId: string | undefined)
  * opencode（ベータ）の serve の管理を組む。
  * 前の hangar が残した serve は、動いている run の会話のものを引き継ぎ（hangar を閉じても会話は続く）、ほかを止める。
  * この掃除だけは、設定の入り切りに関わらず起動のときに回す（切にしたあとで落ちた回の残りを止めるため）。
- * 設定が切なら、ほかには何も起こさない。
- * Windows は、tmux（psmux）があれば serve を画面の中で起こす（serve/pane.ts）。直に起こすと、hangar のサーバの終わりに道連れになるからである。
+ * 設定が切なら、ほかには何も起動しない。
+ * Windows は、tmux（psmux）があれば serve を画面の中で起動する（serve/pane.ts）。直に起動すると、hangar のサーバの終わりに道連れになるからである。
  */
 export function bootOpencode(
   p: { home: string; settings: { current: Pick<Settings, 'opencodeEnabled'> }; db?: Db; device?: { id: string } },
   o: {
     bin?: () => string | null;
     version?: () => Promise<string | null>;
-    /** 範囲の外の版で serve を起こすたびに呼ぶ。server.ts が画面へ配る（右下の札の種、C7）。 */
+    /** 範囲の外の版で serve を起動するたびに呼ぶ。server.ts が画面へ配る（右下の通知カードの種、C7）。 */
     onVersionNotice?: (seed: OpencodeVersionNoticeSeed) => void;
-    /** いまの画面の口（tmux、Windows は psmux）。serve を画面の中で起こすときと、残った serve の画面を閉じるときに使う。 */
+    /** いまの画面の口（tmux、Windows は psmux）。serve を画面の中で起動するときと、残った serve の画面を閉じるときに使う。 */
     panes?: () => PaneOps | null;
-    /** serve を画面の中で起こすか。既定は Windows だけ。 */
+    /** serve を画面の中で起動するか。既定は Windows だけ。 */
     serveInPane?: boolean;
   } = {},
 ): OpencodeParts {
@@ -84,7 +84,7 @@ export function bootOpencode(
     console.warn(`[opencode] could not sweep leftover serve processes: ${(e as Error).message}`);
   });
   const inPane = o.serveInPane ?? process.platform === 'win32';
-  // 画面が使えないとき（tmux の設定が無い）は直に起こす。
+  // 画面が使えないとき（tmux の設定が無い）は直に起動する。
   const start: ServeStarter = (x) => (inPane && panes() ? startServeInPane({ ...x, host }) : startServe(x));
   let notice: OpencodeVersionNoticeSeed | null = null;
   const serves = new ServeManager({
@@ -102,7 +102,7 @@ export function bootOpencode(
   serves.adopt(adoptable);
   // models.dev の料金の保存。取りに行くのは選択肢を取ったときだけ（1 日 1 回まで）。
   const catalog = new ModelsDevCatalog({ file: catalogPath(p.home), log });
-  // 小窓に出すモデルのうち、この PC の LM Studio などに無いものに印を付ける。
+  // ポップオーバーに出すモデルのうち、この PC の LM Studio などに無いものに印を付ける。
   const options = new OpencodeOptionsService({ serves, status: () => local.status(), home: os.homedir(), catalog, listing: new LocalModelListing() });
   const providers = new OpencodeProvidersService({ serves, home: os.homedir(), configFile: opencodeConfigPath(os.homedir()), catalog, onChange: () => options.forget() });
   // serve は hangar の会話の ID で持つので、opencode の会話の ID から引き直す。DB が無ければ（試験）serve につながず私用のサーバで書き出す。

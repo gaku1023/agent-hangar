@@ -89,13 +89,13 @@ describe('RunAccounts', () => {
     expect(ra.accountFor('s1')).toBe(a.id);
   });
 
-  it('byDir：登録済みの置き場ならそのアカウント、未登録なら null', () => {
+  it('byDir：登録済みのディレクトリならそのアカウント、未登録なら null', () => {
     const a = store.add({ name: '別' });
     expect(make().byDir(a.dir)?.id).toBe(a.id);
     expect(make().byDir('/elsewhere')).toBeNull();
   });
 
-  it('envFor：最初のアカウントは何も足さない。別のアカウントはリンクを張って置き場を渡す', () => {
+  it('envFor：最初のアカウントは何も足さない。別のアカウントはリンクを張ってディレクトリを渡す', () => {
     const a = store.add({ name: '別' });
     const ra = make();
     expect(ra.envFor(null)).toEqual({});
@@ -140,7 +140,7 @@ describe('RunAccounts', () => {
     expect(fs.lstatSync(path.join(a.dir, 'settings.json')).isSymbolicLink()).toBe(true);
   });
 
-  it('envFor：張れない項目（Windows の開発者モードが切のファイル）があっても断らず、残りは張って置き場を渡す', () => {
+  it('envFor：張れない項目（Windows の開発者モードが切のファイル）があっても断らず、残りは張ってディレクトリを渡す', () => {
     const a = store.add({ name: '別' });
     fs.writeFileSync(path.join(claudeDir, 'settings.json'), '{}');
     const real = fs.symlinkSync;
@@ -261,7 +261,7 @@ describe('Codex のアカウント', () => {
     expect(() => makeCodex().envFor(a, 'codex')).toThrow(expect.objectContaining({ status: 400, body: { code: 'account_link_conflict', accountId: a.id, agent: 'codex', files: ['config.toml'] } }));
   });
 
-  it('Codex の store を持たなければ、アカウント無しで起こす', () => {
+  it('Codex の store を持たなければ、アカウント無しで起動する', () => {
     const r = makeCodex(false);
     expect(r.resolve('x', 'codex')).toBeNull();
     expect(r.lastUsed('c1', 'codex')).toBeNull();

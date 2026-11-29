@@ -13,8 +13,8 @@ function Host(props: { value?: string; onPick?: (v: string) => void }) {
 const names = () => screen.getAllByRole('option').map((o) => o.textContent);
 const list = () => screen.getByRole('listbox', { name: 'モデル' });
 
-describe('PickList の more（畳んだ行）', () => {
-  it('はじめは畳んでおき、見出しを押すと開いて選べる', () => {
+describe('PickList の more（折りたたんだ行）', () => {
+  it('はじめは折りたたんでおき、見出しを押すと開いて選べる', () => {
     const onPick = vi.fn();
     render(<Host onPick={onPick} />);
     const toggle = screen.getByRole('button', { name: '過去のモデル' });
@@ -26,12 +26,12 @@ describe('PickList の more（畳んだ行）', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Old B' }));
     expect(onPick).toHaveBeenCalledWith('old-b');
   });
-  it('選んでいる値が畳む側にあれば、開いて始める', () => {
+  it('選んでいる値が折りたたむ側にあれば、開いて始める', () => {
     render(<Host value="old-a" />);
     expect(screen.getByRole('button', { name: '過去のモデル' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('option', { name: 'Old A' })).toHaveAttribute('aria-selected', 'true');
   });
-  it('↓ で見出しまで進み、Enter で開き、さらに ↓ で畳んでいた行へ入る', () => {
+  it('↓ で見出しまで進み、Enter で開き、さらに ↓ で折りたたんでいた行へ入る', () => {
     const onPick = vi.fn();
     render(<Host onPick={onPick} />);
     fireEvent.keyDown(list(), { key: 'ArrowDown' });
@@ -60,7 +60,7 @@ describe('PickList の more（畳んだ行）', () => {
     await vi.waitFor(() => expect(box.scrollTo).toHaveBeenCalledWith({ top: 150, behavior: 'smooth' }));
     spy.mockRestore();
   });
-  it('畳んでいる間は、↓ が見出しで止まる', () => {
+  it('折りたたんでいる間は、↓ が見出しで止まる', () => {
     render(<Host />);
     for (let i = 0; i < 5; i++) fireEvent.keyDown(list(), { key: 'ArrowDown' });
     expect(list()).toHaveAttribute('aria-activedescendant', screen.getByRole('button', { name: '過去のモデル' }).id);

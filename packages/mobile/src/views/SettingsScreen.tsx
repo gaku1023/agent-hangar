@@ -33,7 +33,7 @@ type Props = {
   onClose: () => void;
   /** 「QR を読んで接続し直す」。参加の画面へ進む（今の接続は消さない）。 */
   onRescan: () => void;
-  /** このスマホの接続を外し終えた。old は口の無い古い Worker で、手元だけを消した。 */
+  /** このスマホの接続を外し終えた。old は口の無い古い Worker で、ローカルだけを消した。 */
   onLeft: (kind: 'left' | 'old') => void;
 };
 
@@ -263,7 +263,7 @@ export function SettingsScreen({ open, pairing, view, onClose, onRescan, onLeft 
       );
       return;
     }
-    // 外れたら、通知の購読を解除し（Worker に送れなくても手元は消す）、接続とキーと既定を消す。
+    // 外れたら、通知の購読を解除し（Worker に送れなくてもローカルは消す）、接続とキーと既定を消す。
     await turnOffPush(pairing).catch(() => undefined);
     await clearPairing();
     clearLaunchDefaults();

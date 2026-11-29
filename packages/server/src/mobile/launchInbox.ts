@@ -40,7 +40,7 @@ export const LAUNCH_CLOCK_SLACK_MS = 5 * 60_000;
 /** 答えを送れなかった依頼を送り直す長さ（扱った時刻から）。スマホは 80 秒で待つのをやめるが、受信箱の確かめのために少し長く送る。 */
 export const ANSWER_RESEND_WINDOW_MS = 10 * 60_000;
 
-/** 手元の記録（mobile_launches）を残す長さ。同じ依頼の再送は Worker の TTL（数分）で止まるので、これは重複を防ぐ控えの掃除である。 */
+/** この PC の記録（mobile_launches）を残す長さ。同じ依頼の再送は Worker の TTL（数分）で止まるので、これは重複を防ぐ控えの掃除である。 */
 export const MOBILE_LAUNCH_KEEP_MS = 7 * 24 * 60 * 60_000;
 
 type FailReason = Extract<MobileLaunchAnswer, { ok: false }>['reason'];
@@ -53,7 +53,7 @@ export type MobileLaunchInboxDeps = {
   deviceId: string;
   /** 画像を置く場所（PC の指示欄の添付と同じ drops）。 */
   dropsDir: string;
-  /** 会話を起こす（RunManager.start）。tmux と psmux の違いは RunManager が持つ。 */
+  /** 会話を起動する（RunManager.start）。tmux と psmux の違いは RunManager が持つ。 */
   start: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>;
   /** この PC がスマホからの起動を受けるか（設定 phoneLaunchAccept）。依頼のたびに読み直す。省けば受ける。 */
   acceptLaunch?: () => boolean;
@@ -61,17 +61,17 @@ export type MobileLaunchInboxDeps = {
   hasProjectHere: (projectId: string) => boolean;
   /** この PC に登録したアカウントか。 */
   hasAccount: (id: string) => boolean;
-  /** この PC でそのエージェントを起こせるか（opencode と Codex なら、設定で有効にしてあり、手元に見つかること）。省けばどちらも起こせない PC。 */
+  /** この PC でそのエージェントを起動できるか（opencode と Codex なら、設定で有効にしてあり、この PC に見つかること）。省けばどちらも起動できない PC。 */
   hasAgent?: (agent: MobileAgent) => boolean;
   /** いま依頼を扱ってよいか（boot/sync.ts の canCarryMobile）。偽なら claim せずに残す（Worker の行は pending のまま）。 */
   canProcess: () => boolean;
   now: () => number;
-  /** 依頼で会話を起こせたときの受け手（右下の通知、試作 F1）。記録の後、答えの前に 1 回だけ呼ぶ。投げても答えは送る。 */
+  /** 依頼で会話を起動できたときの受け手（右下の通知、試作 F1）。記録の後、答えの前に 1 回だけ呼ぶ。投げても答えは送る。 */
   onStarted?: (e: PhoneLaunchStarted) => void;
 };
 
 /**
- * 依頼で起こした会話。from は依頼を置いたスマホの ID（Worker の launches の from、返さない Worker では null）。
+ * 依頼で起動した会話。from は依頼を置いたスマホの ID（Worker の launches の from、返さない Worker では null）。
  * permissionMode は依頼の権限モード（空は既定）、title は答えに入れた会話の名前。
  */
 export type PhoneLaunchStarted = { sessionId: string; from: string | null; projectId: string | null; scratch: boolean; permissionMode: string; title: string };
@@ -192,7 +192,7 @@ function paramsOf(p: MobileLaunchPayload, prompt = p.prompt): LaunchParams {
 }
 
 /**
- * 手元の記録と右下の通知に控える権限モード。
+ * この PC の記録と右下の通知に控える権限モード。
  * opencode の自動承認（deny 以外をすべて許可）と Codex のフルアクセス（確認なしですべて実行）は、Claude の Bypass permissions と同じラベル（「スマホから」の危険の印）を出すため bypassPermissions として控える。
  */
 const recordedMode = (p: MobileLaunchPayload): string => (isOpencode(p) ? (p.autoApprove ? 'bypassPermissions' : '') : isCodex(p) ? (p.permissionMode === 'full-access' ? 'bypassPermissions' : '') : p.permissionMode);
@@ -207,18 +207,18 @@ const kindOf = (e: unknown): string => {
 };
 
 /**
- * スマホからの起動の依頼（pull の応答の launches）を受け取って、この PC で会話を起こす。
+ * スマホからの起動の依頼（pull の応答の launches）を受け取って、この PC で会話を起動する。
  *
- * 1 件の扱いの順は、手元の記録（mobile_launches）にあれば何もしない、依頼の世代（epoch）のスマホ用の鍵が無ければ何もしない、Worker で claim できなければ何もしない、
- * 開封する（開けなければ bad-payload）、時間切れを見る（expired）、プロジェクトとアカウントを確かめる、画像を取って drops に置く（欠ければ images-missing）、起こす、記録する、答える、である。
- * 記録は答えより先に書く。答えを送れなくても、同じ依頼を二度起こさない。
- * 起こせた依頼は、記録に会話の ID と権限モードも控え（一覧のラベル「スマホから」）、onStarted で右下の通知に知らせる（試作 F1）。
+ * 1 件の扱いの順は、この PC の記録（mobile_launches）にあれば何もしない、依頼の世代（epoch）のスマホ用の鍵が無ければ何もしない、Worker で claim できなければ何もしない、
+ * 開封する（開けなければ bad-payload）、時間切れを見る（expired）、プロジェクトとアカウントを確かめる、画像を取って drops に置く（欠ければ images-missing）、起動する、記録する、答える、である。
+ * 記録は答えより先に書く。答えを送れなくても、同じ依頼を二度起動しない。
+ * 起動できた依頼は、記録に会話の ID と権限モードも控え（一覧のラベル「スマホから」）、onStarted で右下の通知に知らせる（試作 F1）。
  * 記録には封じた答えも控える。送れなかった答えは resendAnswers が、扱ってから ANSWER_RESEND_WINDOW_MS のあいだ同じ封のまま送り直す。
  * Worker が受け取るか、409（もう答えた、ほかの PC 宛て、無い ID）を返したら answered にして、それ以上送らない。
  * claim が通信で倒れたときは記録しないので、次の pull でもう一度試す（Worker で受け取れていれば 409 で止まる）。
- * 手元より新しい世代の依頼は、名簿を読み直してから鍵を探す（PhoneKeySource.at）。
- * 読み直しても鍵が無い世代（手元より古い世代を含む）は、claim せずに残す。答えを封じる鍵が無いので受け取らず、Worker の TTL でスマホに時間切れが出る。
- * 次の pull でもう一度試すので、鍵が後から届けば（名簿の読み直しで）扱える。
+ * この PC より新しい世代の依頼は、名簿を読み直してから鍵を探す（PhoneKeySource.at）。
+ * 読み直しても鍵が無い世代（この PC より古い世代を含む）は、claim せずに残す。答えを封じる鍵が無いので受け取らず、Worker の TTL でスマホに時間切れが出る。
+ * 次の pull でもう一度試すので、鍵が後から到着すれば（名簿の読み直しで）扱える。
  * receive と resendAnswers は 1 本ずつ順に走らせる。並行に 2 回呼んでも、同じ依頼を 2 度扱わない。
  */
 export class MobileLaunchInbox {
@@ -252,7 +252,7 @@ export class MobileLaunchInbox {
     for (const r of rows) await this.sendAnswer(r.id, r.ok === 1, r.sealed_answer);
   }
 
-  /** 答えを 1 回送る。届いたか、409 でもう受け取れないなら answered にする。ほかの失敗は次の回に送り直す。 */
+  /** 答えを 1 回送る。送信できたか、409 でもう受け取れないなら answered にする。ほかの失敗は次の回に送り直す。 */
   private async sendAnswer(id: string, ok: boolean, sealed: string): Promise<void> {
     try {
       await this.deps.client.answerLaunch!(id, ok, sealed);
@@ -280,8 +280,8 @@ export class MobileLaunchInbox {
   }
 
   /**
-   * 手元の記録のうち、残す長さを過ぎたものを消す。失敗しても受け取りは続ける。
-   * 起こした会話の行は、その会話が一覧にある間は残す（ラベル「スマホから」の元なので）。会話を消したら、次の掃除で消える。
+   * この PC の記録のうち、残す長さを過ぎたものを消す。失敗しても受け取りは続ける。
+   * 起動した会話の行は、その会話が一覧にある間は残す（ラベル「スマホから」の元なので）。会話を消したら、次の掃除で消える。
    */
   private pruneRecords(): void {
     if (this.keyless.size > 500) this.keyless.clear();
@@ -318,9 +318,9 @@ export class MobileLaunchInbox {
     // 確かめの途中で思わぬ失敗をしても、受け取った依頼は答えずに残さない（claim はもう通らない）。
     const opened: { p: MobileLaunchPayload | null } = { p: null };
     const answer = await this.decide(key, l, opened).catch((): MobileLaunchAnswer => ({ ok: false, reason: 'launch-failed' }));
-    // 封じられなくても記録は残す（同じ依頼を二度起こさない）。封の無い行は送り直さない。
+    // 封じられなくても記録は残す（同じ依頼を二度起動しない）。封の無い行は送り直さない。
     const sealed = await seal(key, aadAnswer(l.id), answer).catch(() => null);
-    // 起こした会話と権限モードも控える（一覧のラベル「スマホから」、試作 F1）。起こせなかった依頼はどちらも null。
+    // 起動した会話と権限モードも控える（一覧のラベル「スマホから」、試作 F1）。起動できなかった依頼はどちらも null。
     const started = answer.ok && opened.p ? { ...answer, p: opened.p } : null;
     this.deps.db
       .prepare('insert or ignore into mobile_launches (id, handled_at, result, sealed_answer, ok, answered, session_id, permission_mode) values (?, ?, ?, ?, ?, 0, ?, ?)')
@@ -335,7 +335,7 @@ export class MobileLaunchInbox {
     if (sealed !== null) await this.sendAnswer(l.id, answer.ok, sealed);
   }
 
-  /** 依頼を確かめて起こす。開けた中身は opened に置く（起こした後の記録と知らせに使う）。 */
+  /** 依頼を確かめて起動する。開けた中身は opened に置く（起動した後の記録と知らせに使う）。 */
   private async decide(key: CryptoKey, l: MobileLaunchOut, opened: { p: MobileLaunchPayload | null }): Promise<MobileLaunchAnswer> {
     const fail = (reason: FailReason, detail?: string): MobileLaunchAnswer => (detail ? { ok: false, reason, detail } : { ok: false, reason });
     let p: unknown;
@@ -353,8 +353,8 @@ export class MobileLaunchInbox {
     if (isOpencode(p) || isCodex(p)) {
       if (!this.deps.hasAgent?.(p.agent as MobileAgent)) return fail('agent-missing');
     } else if (!this.deps.hasAccount(p.accountId)) return fail('account-missing');
-    // 画像は、起こすと決まってから取る（プロジェクトの無い依頼で本体を運ばない）。1 枚でも欠ければ起こさない。
-    // 置いた画像は、起こせたときだけ残す。それ以外の出口（欠け、起動の失敗、途中の例外）では、finally で必ず消す。
+    // 画像は、起動すると決まってから取る（プロジェクトの無い依頼で本体を運ばない）。1 枚でも欠ければ起動しない。
+    // 置いた画像は、起動できたときだけ残す。それ以外の出口（欠け、起動の失敗、途中の例外）では、finally で必ず消す。
     const saved: string[] = [];
     let started = false;
     try {
@@ -371,7 +371,7 @@ export class MobileLaunchInbox {
         return fail('launch-failed', clampText(e instanceof Error ? e.message : String(e)) ?? undefined);
       }
       started = true;
-      // 起こした後は、題が読めなくても started と答える（会話は動いている）。
+      // 起動した後は、題が読めなくても started と答える（会話は動いている）。
       let title: string;
       try {
         title = this.titleOf(r.sessionId, p.prompt);
@@ -408,14 +408,14 @@ export class MobileLaunchInbox {
     }
   }
 
-  /** 起こさなかった依頼の画像を drops から消す。消せなかったものは drops の掃除（7 日）に任せる。 */
+  /** 起動しなかった依頼の画像を drops から消す。消せなかったものは drops の掃除（7 日）に任せる。 */
   private discard(paths: string[]): void {
     for (const f of paths.splice(0)) {
       try { fs.unlinkSync(f); } catch { /* 無ければよい */ }
     }
   }
 
-  /** 起こした会話の表示名。行がまだ無ければ、最初の指示の先頭 40 字（表示名の決め方と同じ）。 */
+  /** 起動した会話の表示名。行がまだ無ければ、最初の指示の先頭 40 字（表示名の決め方と同じ）。 */
   private titleOf(sessionId: string, prompt: string): string {
     const s = this.deps.db
       .prepare('select s.custom_title, n.name, s.ai_title, s.first_prompt from sessions s left join session_notes n on n.session_id = s.id and n.deleted_at is null where s.id = ?')

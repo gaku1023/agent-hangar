@@ -1,19 +1,19 @@
 # 本当の更新の経路を 1 回通す（Windows）。CI の windows-update ジョブが呼ぶ（配布物の段の windows ジョブと並んで回る）。
-# 使い方: pwsh apps/desktop/scripts/ci-update-windows.ps1 -Target x86_64-pc-windows-msvc -Out <成果物の置き場>
+# 使い方: pwsh apps/desktop/scripts/ci-update-windows.ps1 -Target x86_64-pc-windows-msvc -Out <成果物の保存先>
 #
 # 1. CI の中で使い捨ての updater の鍵を作る（tauri signer generate）。本物の secret は使わない。
-# 2. 版 A（今の版）と版 B（版を一時的に上げたもの）のインストーラを、その鍵とローカルの目録を重ねて build する（update-rehearsal.ts の config）。
+# 2. 版 A（今の版）と版 B（版を一時的に上げたもの）のインストーラを、その鍵とローカルのマニフェストを重ねて build する（update-rehearsal.ts の config）。
 #    版のファイルは build の後で git checkout で元に戻す。
-# 3. 版 B のインストーラと目録（latest.json）を 127.0.0.1 で配り、版 A を静かに入れる。
-# 4. 入れた版 A の UI に、確認、取得、インストールを殻へ頼む台本を差し込み（update-rehearsal.ts の inject）、殻を起こす。
-#    殻はふだんと同じ updater の経路で、取得した版 B のインストーラを /P /UPDATE /R /ARGS で起こし、その直前（on_before_exit）に子のサーバを止めて抜ける。
-#    インストーラは入れるときのフック（hooks.nsh の NSIS_HOOK_PREINSTALL）で殻が抜けるのを待ち、入れ終えたら殻を起こし直す。
-# 5. 起き直した殻のサーバが /health で版 B を名乗ること、インストーラの引数、desktop.log の印、目録と更新物が取られたことを確かめる。
-# 6. 版 B が開いている間にアンインストーラを起こし、動いている殻の問いで取り消すと、PATH と入れた先が残ることを確かめる（hooks.nsh の NSIS_HOOK_POSTUNINSTALL）。
-# 7. 殻を止めて静かに消し、PATH から外れたことを見て片付ける。
+# 3. 版 B のインストーラとマニフェスト（latest.json）を 127.0.0.1 で配り、版 A を静かに入れる。
+# 4. 入れた版 A の UI に、確認、取得、インストールを Rust 側へ頼むスクリプトを差し込み（update-rehearsal.ts の inject）、アプリ本体を起動する。
+#    Rust 側はふだんと同じ updater の経路で、取得した版 B のインストーラを /P /UPDATE /R /ARGS で起動し、その直前（on_before_exit）に子のサーバを止めて抜ける。
+#    インストーラは入れるときのフック（hooks.nsh の NSIS_HOOK_PREINSTALL）でアプリ本体が抜けるのを待ち、入れ終えたらアプリ本体を再起動する。
+# 5. 再起動したアプリ本体のサーバが /health で版 B を名乗ること、インストーラの引数、desktop.log の印、マニフェストと更新物が取られたことを確かめる。
+# 6. 版 B が開いている間にアンインストーラを起動し、動いているアプリ本体の問いで取り消すと、PATH と入れた先が残ることを確かめる（hooks.nsh の NSIS_HOOK_POSTUNINSTALL）。
+# 7. アプリ本体を止めて静かに消し、PATH から外れたことを見て片付ける。
 #
-# 殻は、更新のあと updater のインストーラから起こし直される（nsis_tauri_utils の RunAsUser）。
-# そのとき殻が受け取る環境はこの台本のものとは限らないので、HANGAR_HOME は使わず、既定のホーム（~\.agent-hangar）の settings.json の nodePath で setup-node の Node を指す。
+# Rust 側は、更新のあと updater のインストーラから再起動される（nsis_tauri_utils の RunAsUser）。
+# そのとき Rust 側が受け取る環境はこのスクリプトのものとは限らないので、HANGAR_HOME は使わず、既定のホーム（~\.agent-hangar）の settings.json の nodePath で setup-node の Node を指す。
 # CI の機械は使い捨てで、終わったら settings.json を元に戻す。
 param(
   [Parameter(Mandatory = $true)][string]$Target,
@@ -47,19 +47,19 @@ function Get-Health {
   try { return Invoke-RestMethod -Uri $health -TimeoutSec 2 } catch { return $null }
 }
 
-# 利用者単位の PATH（展開前）に、同梱の hangar.cmd の置き場があるか。書き方の違い（大文字小文字、末尾の \）は同じものとみなす。
+# 利用者単位の PATH（展開前）に、同梱の hangar.cmd のディレクトリがあるか。書き方の違い（大文字小文字、末尾の \）は同じものとみなす。
 function Test-BinOnPath {
   $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
   $v = if ($k) { [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames') } else { '' }
   return @($v -split ';' | Where-Object { $_.TrimEnd('\') -eq $bin }).Count -gt 0
 }
 
-# 入れた先の殻のプロセス（版を問わない）。
+# 入れた先のアプリ本体のプロセス（版を問わない）。
 function Get-Shell {
   return @(Get-Process | Where-Object { $_.Path -and $_.Path -like "$dir\*" -and $_.Name -notlike 'uninstall*' })
 }
 
-# 版 A と版 B のインストーラを、使い捨ての鍵とローカルの目録を重ねて build し、署名と一緒に $dest へ写す。
+# 版 A と版 B のインストーラを、使い捨ての鍵とローカルのマニフェストを重ねて build し、署名と一緒に $dest へコピーする。
 function Build-Installer([string]$version, [string]$dest) {
   $bundle = Join-Path $desktop "src-tauri/target/$Target/release/bundle/nsis"
   Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $bundle
@@ -115,24 +115,24 @@ try {
   if ($LASTEXITCODE -ne 0) { throw '版のファイルを戻せなかった' }
   $restoreVersions = $false
 
-  # --- 3. 目録と更新物を配り、版 A を入れる ---
+  # --- 3. マニフェストと更新物を配り、版 A を入れる ---
   $serveDir = Join-Path $work 'serve'
   Invoke-Helper stage $serveDir $versionB 'windows-x86_64' $setupB $port
   $serveLog = Join-Path $Out 'serve.log'
   $server = Start-Process -FilePath (Get-Command node).Source -ArgumentList @('--experimental-strip-types', '--no-warnings', $helper, 'serve', $serveDir, $port) -RedirectStandardOutput $serveLog -RedirectStandardError (Join-Path $Out 'serve.err.log') -PassThru -NoNewWindow
   $deadline = (Get-Date).AddSeconds(20)
   while ((Get-Date) -lt $deadline -and -not ((Test-Path $serveLog) -and (Get-Content $serveLog -Raw) -match 'listening on')) { Start-Sleep -Milliseconds 200 }
-  if (-not ((Get-Content $serveLog -Raw) -match 'listening on')) { throw '目録を配る HTTP が起きない' }
+  if (-not ((Get-Content $serveLog -Raw) -match 'listening on')) { throw 'マニフェストを配る HTTP が起動しない' }
 
-  if (Get-Health) { throw '版 A を起こす前から 4177 が応えている' }
-  if (Get-Shell) { throw '版 A を入れる前から殻が動いている' }
+  if (Get-Health) { throw '版 A を起動する前から 4177 が応えている' }
+  if (Get-Shell) { throw '版 A を入れる前からアプリ本体が動いている' }
   $p = Start-Process -FilePath $setupA -ArgumentList '/S' -Wait -PassThru
   if ($p.ExitCode -ne 0) { throw "版 A のインストーラが終了コード $($p.ExitCode) で終わった" }
   if (-not (Test-BinOnPath)) { throw "版 A を入れても PATH に $bin が無い" }
   $exe = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -ne 'uninstall.exe' } | Select-Object -First 1
-  if (-not $exe) { throw '殻の exe が入っていない' }
+  if (-not $exe) { throw 'アプリ本体の exe が入っていない' }
 
-  # --- 4. 版 A の UI に更新を進める台本を差し込み、殻を起こす ---
+  # --- 4. 版 A の UI に更新を進めるスクリプトを差し込み、アプリ本体を起動する ---
   $ui = Join-Path $dir 'server\ui'
   Invoke-Helper inject $ui
   $injected = Join-Path $ui 'assets\ci-update-rehearsal.js'
@@ -142,10 +142,10 @@ try {
   @{ nodePath = $node } | ConvertTo-Json | Set-Content -Path $settings -Encoding utf8
   if (Test-Path $desktopLog) { Remove-Item $desktopLog -Force }
   $a = Start-Process -FilePath $exe.FullName -PassThru
-  "版 A の殻を起こした（pid $($a.Id)）"
+  "版 A のアプリ本体を起動した（pid $($a.Id)）"
 
   # --- 5. 版 B が起き直すのを待つ ---
-  # 殻がインストーラに渡す引数は、インストーラが動いている間にだけ読める。0.25 秒おきに見る。
+  # アプリ本体がインストーラに渡す引数は、インストーラが動いている間にだけ読める。0.25 秒おきに見る。
   $installerLine = $null
   $sawA = $false
   $serverA = $null
@@ -166,7 +166,7 @@ try {
         "版 A のサーバーが応えた（pid ${serverA}）"
       }
       if ($h -and $h.version -eq $versionB) { break }
-      if ((Test-Path $desktopLog) -and (Get-Content $desktopLog -Raw) -match 'update: (check|download|install) failed[^\r\n]*') { throw "殻の更新が失敗した: $($Matches[0])" }
+      if ((Test-Path $desktopLog) -and (Get-Content $desktopLog -Raw) -match 'update: (check|download|install) failed[^\r\n]*') { throw "Rust 側の更新が失敗した: $($Matches[0])" }
     }
     Start-Sleep -Milliseconds 250
   }
@@ -177,36 +177,36 @@ try {
   Get-Content $serveLog
   if (-not $sawA) { throw '版 A のサーバーが応えなかった' }
   if (-not ($h -and $h.version -eq $versionB)) { throw "更新のあと $health が版 $versionB を名乗らなかった（最後の答え: $($h | ConvertTo-Json -Compress)）" }
-  "起き直した殻のサーバーが版 $versionB を名乗った"
+  "起き直したアプリ本体のサーバーが版 $versionB を名乗った"
 
-  # インストーラは、殻の updater が passive（/P）、更新（/UPDATE）、入れ終えたら起こし直す（/R と /ARGS）で起こしたもの。
+  # インストーラは、Rust 側の updater が passive（/P）、更新（/UPDATE）、入れ終えたら再起動する（/R と /ARGS）で起動したもの。
   if (-not $installerLine) { throw '更新のインストーラが動いているところを見られなかった' }
   $words = @($installerLine -split '\s+')
   foreach ($a1 in @('/P', '/UPDATE', '/R', '/ARGS')) {
     if ($words -notcontains $a1) { throw "インストーラの引数に $a1 が無い: $installerLine" }
   }
-  # 殻は、インストーラへ渡す直前（on_before_exit）に子のサーバを止めてから抜けた。
+  # Rust 側は、インストーラへ渡す直前（on_before_exit）に子のサーバを止めてから抜けた。
   $log = Get-Content $desktopLog -Raw
   foreach ($mark in @("update: checked, found $versionB", "update: downloaded $versionB", 'update: handing over to the installer')) {
     if (-not $log.Contains($mark)) { throw "desktop.log に「${mark}」が無い" }
   }
   $handOver = $log.IndexOf('update: handing over to the installer')
-  if ($log.IndexOf('server stopped', $handOver) -lt 0) { throw 'インストーラへ渡すときに、殻がサーバーを止めていない（desktop.log に server stopped が無い）' }
+  if ($log.IndexOf('server stopped', $handOver) -lt 0) { throw 'インストーラへ渡すときに、Rust 側がサーバーを止めていない（desktop.log に server stopped が無い）' }
   if ($serverA -and (Get-Process -Id $serverA -ErrorAction SilentlyContinue)) { throw "版 A のサーバー（pid ${serverA}）が残っている" }
-  # 入れるときのフック（NSIS_HOOK_PREINSTALL）は、殻が抜けてから同梱サーバの置き場を空にした。差し込んだ台本は版 B に無い。
-  if (Test-Path $injected) { throw '版 A に差し込んだ台本が残っている（入れるときのフックが置き場を空にしていない）' }
+  # 入れるときのフック（NSIS_HOOK_PREINSTALL）は、アプリ本体が抜けてから同梱サーバのディレクトリを空にした。差し込んだスクリプトは版 B に無い。
+  if (Test-Path $injected) { throw '版 A に差し込んだスクリプトが残っている（入れるときのフックがディレクトリを空にしていない）' }
   $display = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hangar' -ErrorAction SilentlyContinue).DisplayVersion
   if ($display -ne $versionB) { throw "アンインストールの登録の版が ${display}（期待は ${versionB}）" }
   $served = Get-Content $serveLog -Raw
-  if ($served -notmatch 'GET /latest\.json 200') { throw '殻が目録を取りに来ていない' }
-  if ($served -notmatch "GET /[^ ]*$([regex]::Escape([uri]::EscapeDataString((Split-Path $setupB -Leaf)))) 200") { throw '殻が版 B のインストーラを取りに来ていない' }
+  if ($served -notmatch 'GET /latest\.json 200') { throw 'Rust 側がマニフェストを取りに来ていない' }
+  if ($served -notmatch "GET /[^ ]*$([regex]::Escape([uri]::EscapeDataString((Split-Path $setupB -Leaf)))) 200") { throw 'Rust 側が版 B のインストーラを取りに来ていない' }
   if (-not (Test-BinOnPath)) { throw "更新のあと PATH に $bin が無い" }
   $shells = Get-Shell
-  if ($shells.Count -eq 0) { throw '起き直した殻が見つからない' }
-  "起き直した殻: $($shells | ForEach-Object { "$($_.Id) $($_.Path)" })"
+  if ($shells.Count -eq 0) { throw '起き直したアプリ本体が見つからない' }
+  "起き直したアプリ本体: $($shells | ForEach-Object { "$($_.Id) $($_.Path)" })"
 
-  # --- 6. 殻を開いたまま消そうとして、動いている殻の問いで取り消す ---
-  # Tauri の雛形では、消す前のフック（NSIS_HOOK_PREUNINSTALL）は、動いている殻の確認（CheckIfAppIsRunning）より前に走る。
+  # --- 6. アプリ本体を開いたまま消そうとして、動いているアプリ本体の問いで取り消す ---
+  # Tauri の雛形では、消す前のフック（NSIS_HOOK_PREUNINSTALL）は、動いているアプリ本体の確認（CheckIfAppIsRunning）より前に走る。
   # 取り消したアンインストールは、PATH も入れた先も変えない。
   Add-Type -TypeDefinition @'
 using System;
@@ -221,7 +221,7 @@ public static class HangarWindows {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
-  // このプロセスの、見えている対話の窓（#32770）。NSIS の本体の窓も MessageBox もこの形である。
+  // このプロセスの、見えている対話のウィンドウ（#32770）。NSIS の本体のウィンドウも MessageBox もこの形である。
   public static IntPtr[] Dialogs(uint pid) {
     var found = new List<IntPtr>();
     EnumWindows((h, l) => {
@@ -249,9 +249,9 @@ public static class HangarWindows {
       $d = [HangarWindows]::Dialogs([uint32]$u.Id)
       if ($d.Count -gt 0) { $main = $d[0] } else { Start-Sleep -Milliseconds 250 }
     }
-    if ($main -eq [IntPtr]::Zero) { throw 'アンインストーラの確認の頁が出ない' }
+    if ($main -eq [IntPtr]::Zero) { throw 'アンインストーラの確認のページが出ない' }
     Start-Sleep -Seconds 1
-    # 確認の頁の「アンインストール」（NSIS の次へのボタン、IDOK）を押す。
+    # 確認のページの「アンインストール」（NSIS の次へのボタン、IDOK）を押す。
     [HangarWindows]::PostMessageW($main, $WM_COMMAND, [IntPtr]$IDOK, [HangarWindows]::GetDlgItem($main, $IDOK)) | Out-Null
     $box = [IntPtr]::Zero
     $deadline = (Get-Date).AddSeconds(30)
@@ -260,15 +260,15 @@ public static class HangarWindows {
       if ($others.Count -gt 0) { $box = $others[0] } else { Start-Sleep -Milliseconds 250 }
       if ($u.HasExited) { break }
     }
-    if ($box -eq [IntPtr]::Zero) { throw "動いている殻を止めるかの問いが出ない（アンインストーラの終了: $($u.HasExited)）" }
+    if ($box -eq [IntPtr]::Zero) { throw "動いているアプリ本体を止めるかの問いが出ない（アンインストーラの終了: $($u.HasExited)）" }
     # 問いの「キャンセル」（IDCANCEL）を押す。雛形はここで Abort し、何も消さずに止まる。
     [HangarWindows]::PostMessageW($box, $WM_COMMAND, [IntPtr]$IDCANCEL, [IntPtr]::Zero) | Out-Null
     Start-Sleep -Seconds 3
     if ($u.HasExited -and $u.ExitCode -eq 0) { throw '取り消したのにアンインストールが終わった' }
     if (-not (Test-BinOnPath)) { throw "取り消したのに PATH から $bin が外れた" }
     if (-not (Test-Path $exe.FullName) -or -not (Test-Path (Join-Path $dir 'server\server.mjs'))) { throw '取り消したのに入れた先のファイルが消えた' }
-    if ((Get-Shell).Count -eq 0) { throw '取り消したのに殻が止まった' }
-    '殻を開いたまま消そうとして取り消すと、PATH と入れた先が残った'
+    if ((Get-Shell).Count -eq 0) { throw '取り消したのにアプリ本体が止まった' }
+    'アプリ本体を開いたまま消そうとして取り消すと、PATH と入れた先が残った'
   } finally {
     if (-not $u.HasExited) { Stop-Process -Id $u.Id -Force }
     $u.WaitForExit(15000) | Out-Null

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeMotionTokens } from '../../test/motion.ts';
 import { FoldBox } from './FoldBox.tsx';
 
-// 開く・折りたたむ箱。畳む途中で開き直したときに、0 へ跳ばずにいまの高さから伸び直すこと。
+// 開く・折りたたむ箱。折りたたむ途中で開き直したときに、0 へ跳ばずにいまの高さから伸び直すこと。
 
 type Made = { el: Element; frames: Keyframe[]; playState: string; cancel: () => void };
 
@@ -29,13 +29,13 @@ describe('FoldBox', () => {
   });
   const box = (open: boolean) => <FoldBox open={open} keep className="fb">中身</FoldBox>;
 
-  it('畳む途中で開き直すと、畳む動きを取り消し、いまの高さから伸び直す', () => {
+  it('折りたたむ途中で開き直すと、折りたたむ動きを取り消し、いまの高さから伸び直す', () => {
     const { rerender, container } = render(box(true));
     const el = container.querySelector<HTMLElement>('.fb')!;
     rerender(box(false));
     const collapse = made.at(-1)!;
     expect(collapse.frames.at(-1)).toMatchObject({ height: '0px' });
-    // 途中まで畳んだ形。
+    // 途中まで折りたたんだ形。
     el.getBoundingClientRect = () => ({ width: 200, height: 30 }) as DOMRect;
     rerender(box(true));
     expect(collapse.playState).toBe('idle');
@@ -43,7 +43,7 @@ describe('FoldBox', () => {
     expect(grow).not.toBe(collapse);
     expect(grow.frames[0]).toMatchObject({ height: '30px' });
   });
-  it('畳み終えて隠れた箱を開くときは、0 から伸ばす', () => {
+  it('折りたたみ終えて隠れた箱を開くときは、0 から伸ばす', () => {
     const { rerender, container } = render(box(false));
     const el = container.querySelector<HTMLElement>('.fb')!;
     expect(el).toHaveAttribute('hidden');

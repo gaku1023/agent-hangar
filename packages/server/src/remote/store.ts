@@ -1,8 +1,8 @@
 import type { Db } from '../db/open.ts';
 
 /**
- * SSH のシェルタブの手元だけの表（版 73）。同期しないので、changes にも載せず upsertShared も通さない。
- * remote_name は相手の PC の端末の多重化に付けた会話の名前（hangar-ssh-<id>）。
+ * SSH のシェルタブのローカルだけの表（版 73）。同期しないので、changes にも載せず upsertShared も通さない。
+ * remote_name は接続先の PC の端末の多重化に付けた会話の名前（hangar-ssh-<id>）。
  */
 export type RemoteTabRow = { id: string; sessionId: string; deviceId: string; remoteName: string; title: string; createdAt: number; closedAt: number | null; killPending: boolean };
 
@@ -37,7 +37,7 @@ export function setKillPending(db: Db, id: string, pending: boolean): void {
 
 export function markKillDone(db: Db, id: string): void { setKillPending(db, id, false); }
 
-/** 閉じたのに相手のシェルを消せていないタブ。次にその PC へつながったときに消す。 */
+/** 閉じたのに接続先のシェルを消せていないタブ。次にその PC へつながったときに消す。 */
 export function listPendingKills(db: Db, deviceId: string): RemoteTabRow[] {
   return (db.prepare('select * from remote_tabs where device_id = ? and kill_pending = 1 order by created_at, id').all(deviceId) as Raw[]).map(toRow);
 }

@@ -1,7 +1,7 @@
 import { AGENT_KINDS, type AgentKind } from './agents.ts';
 import { CODEX_PERMISSIONS, isCodexPermission } from './codexCompat.ts';
 /**
- * 新しい会話を起こすときに選べる値。PC の新規セッションのダイアログとスマホの画面が同じ値を使う。
+ * 新しい会話を起動するときに選べる値。PC の新規セッションのダイアログとスマホの画面が同じ値を使う。
  * 空は「既定」で、起動の params に含めず Claude Code の設定に従わせる。
  */
 export const PERMISSION_MODE_VALUES = ['', 'plan', 'manual', 'acceptEdits', 'auto', 'dontAsk', 'bypassPermissions'] as const;
@@ -35,7 +35,7 @@ export function peerLaunchPermissionChoices(agent: AgentKind): readonly string[]
 }
 
 /**
- * effort の選択肢。PC の新規セッションの札とスマホの画面と、スマホの依頼を受ける PC が同じ値を使う。
+ * effort の選択肢。PC の新規セッションのチップとスマホの画面と、スマホの依頼を受ける PC が同じ値を使う。
  * 空は「既定」で、起動の params に含めず Claude Code の設定に従わせる。
  */
 export const EFFORT_VALUES = ['', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
@@ -46,7 +46,7 @@ export function isEffort(v: unknown): v is EffortValue {
 }
 
 /**
- * 起こすエージェント（新しいセッションの「エージェント」の札）。並びは札の一覧の順で、先頭が既定である。
+ * 起動するエージェント（新しいセッションの「エージェント」のチップ）。並びはチップの一覧の順で、先頭が既定である。
  * opencode（ベータ）は設定で有効にしたときだけ選べる。
  */
 export const AGENT_VALUES = AGENT_KINDS;

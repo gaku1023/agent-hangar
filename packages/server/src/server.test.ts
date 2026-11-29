@@ -24,23 +24,23 @@ import { expectMode, posixDescribe, posixIt } from '../test/platform.ts';
 import { testCloudConfig } from '../test/cloudConfig.ts';
 
 /**
- * サーバを丸ごと起こす端到端の試験。
+ * サーバを丸ごと起動する端到端の試験。
  * ここに置くのは、全体を起動しないと確かめられない振る舞いだけである。
- * 起動して止まる、認証と WebSocket の経路、同期が 1 巡する、実行中の登録の出入り、起こし直しで続きから動く、の 5 つである。
+ * 起動して止まる、認証と WebSocket の経路、同期が 1 周する、実行中の登録の出入り、再起動で続きから動く、の 5 つである。
  * 全体の起動は重いので、起動の回数を絞ってある。同じ起動で確かめられるものは、1 度の起動を分け合う。
  *
  * 部品ごとの振る舞いは、組み立て関数の試験（boot/*.test.ts）と、業務の関数の試験（projects/、sync/、sessions/ など）にある。
- * 配るイベントの数と順は events/delivery.test.ts が、同じく全体を起こして押さえている。
+ * 配るイベントの数と順は events/delivery.test.ts が、同じく全体を起動して押さえている。
  */
 
-/** 見本の登録の pid は実在しない。Windows の既定は動いていない pid の登録を読まないので、試験では全部読ませる。 */
+/** サンプルの登録の pid は実在しない。Windows の既定は動いていない pid の登録を読まないので、試験では全部読ませる。 */
 const ALL_ALIVE = (): boolean => false;
 
-/** 試験 1 回ぶん（または describe 1 つぶん）の置き場。 */
+/** 試験 1 回ぶん（または describe 1 つぶん）のディレクトリ。 */
 type Dirs = { home: string; claudeDir: string; ws: string; cleanup(): void };
 /**
- * 置き場を作る。
- * サーバは起動の裏で claude --help と --version を読む。手元の本物の claude を起こさないよう、無いパスに向ける。
+ * ディレクトリを作る。
+ * サーバは起動の裏で claude --help と --version を読む。ローカルの本物の claude を起動しないよう、無いパスに向ける。
  * 偽の claude を使う試験は、設定の claudePath で渡す（環境変数は設定より先に効くので、その試験は環境変数を外す）。
  */
 function makeDirs(): Dirs {
@@ -95,13 +95,13 @@ function collector(port: number, token: string) {
 }
 
 /**
- * 起動直後に本文を書き、索引が拾って配るまで、同じ本文を書き直す。
- * macOS の fs.watch（FSEvents）は、見張りを付けた直後の変更を通知しないことがある。
- * libuv は 1 つのプロセスの見張りを 1 本の FSEvents の流れにまとめ、見張りが増えるたびに流れを別のスレッドで作り直す。
+ * 起動直後に本文を書き、索引が取得して配るまで、同じ本文を書き直す。
+ * macOS の fs.watch（FSEvents）は、監視を付けた直後の変更を通知しないことがある。
+ * libuv は 1 つのプロセスの監視を 1 本の FSEvents の流れにまとめ、監視が増えるたびに流れを別のスレッドで作り直す。
  * 作り直した流れは、動き出した後の変更しか通知しない。
- * サーバーは起動の終わりに cloud.json の見張りを足すので、起動の直後に 1 度だけ書くと、混んだ機械ではその変更が流れの外に落ちる。
- * 落ちた通知は、待ちを延ばしても戻らない（製品は 5 分ごとの全件走査で拾い直す）。
- * そこで、書き直して新しい通知を起こす。前の書き込みが遅れて拾われても、貯めた配信から見つかるので取りこぼさない。
+ * サーバーは起動の終わりに cloud.json の監視を足すので、起動の直後に 1 度だけ書くと、混んだ機械ではその変更が流れの外に落ちる。
+ * 落ちた通知は、待ちを延ばしても戻らない（製品は 5 分ごとの全件走査で検出し直す）。
+ * そこで、書き直して新しい通知を発生させる。前の書き込みが遅れて検出されても、貯めた配信から見つかるので取りこぼさない。
  * 待ちの合計は、1 度だけ書いていた頃と同じ 8 秒である。
  */
 async function writeUntilSeen<T extends ServerEvent>(c: ReturnType<typeof collector>, write: () => void, pred: (e: ServerEvent) => e is T): Promise<T> {
@@ -129,7 +129,7 @@ async function until<T>(fn: () => Promise<T | null>, ms = 8000): Promise<T> {
 
 describe('startServer', () => {
   /**
-   * 参加していない端末を 1 度だけ起こし、載っている経路と配線を順に確かめる。
+   * 参加していない端末を 1 度だけ起動し、載っている経路と配線を順に確かめる。
    * 下の it は上から順に走る。登録を消す確かめと、設定を書き替える確かめと、止める確かめは、後ろに置く。
    */
   describe('参加していない端末を起動して確かめる', () => {
@@ -180,14 +180,14 @@ describe('startServer', () => {
 
     it('起動でヘッダのファイルを用意する。~/.agent-hangar を消しても使用量が静かに止まらない', () => {
       // statusline はヘッダのファイルが読めなければ何も送らない。
-      // 置き場ごと消した利用者のために、トークンと同じところで起動のたびに用意する。
+      // ディレクトリごと消した利用者のために、トークンと同じところで起動のたびに用意する。
       const header = path.join(d.home, 'statusline-header');
       expect(headerBefore).toBe(false);
       expect(fs.readFileSync(header, 'utf8')).toBe(`Authorization: Bearer ${token}\n`);
       expectMode(header, 0o600);
     });
 
-    it('試験の準備は claude を無いパスに向け、手元の本物の claude を起こさない', async () => {
+    it('試験の準備は claude を無いパスに向け、ローカルの本物の claude を起動しない', async () => {
       const body = (await (await api('/api/compat')).json()) as CompatDto;
       expect(body.localVersion).toBeNull();
       // 準備の確かめも答える。
@@ -259,7 +259,7 @@ describe('startServer', () => {
     }, 20000);
 
     it('実行中の登録が消えたら要約の状態を done に書き替える', async () => {
-      // 登録の見張り、出入りの受け手、土台の要約、一覧の読み直しが、端から端まで結ばれていることを見る。
+      // 登録の監視、出入りの受け手、土台の要約、一覧の読み直しが、端から端まで結ばれていることを見る。
       const stateOf = async (): Promise<string | null> => {
         const list = (await (await api('/api/sessions')).json()) as SessionDto[];
         return list.find((x) => x.providerSessionId === SESSION_ALPHA)?.summary?.state ?? null;
@@ -270,7 +270,7 @@ describe('startServer', () => {
         expect(await stateOf()).toBe('in_progress');
         fs.rmSync(path.join(d.claudeDir, 'sessions', '12345.json'));
         await until(async () => ((await stateOf()) === 'done' ? true : null));
-        // 画面にも、実行中の一覧の変化と、そのセッションの行が届く。
+        // 画面にも、実行中の一覧の変化と、そのセッションの行が到着する。
         await c.waitFor((e): e is Extract<ServerEvent, { type: 'live.update' }> => e.type === 'live.update' && e.live.length === 0);
         await c.waitFor((e): e is Extract<ServerEvent, { type: 'session.upsert' }> => e.type === 'session.upsert' && e.session.providerSessionId === SESSION_ALPHA && e.session.live === null);
       } finally {
@@ -279,13 +279,13 @@ describe('startServer', () => {
     }, 20000);
 
     // 偽の claude は sh の case で引数を見るので、Windows では飛ばす。
-    posixIt('設定で claude のパスを変えると、包みと手元の版が新しいパスに揃う', async () => {
-      // 設定の書き替えが、動いている部品（手元の claude の読み取り、包みの本体）まで行き渡ることを見る。
+    posixIt('設定で claude のパスを変えると、包みとローカルの版が新しいパスに揃う', async () => {
+      // 設定の書き替えが、動いている部品（ローカルの claude の読み取り、包みの本体）まで行き渡ることを見る。
       const fast = writeFakeTool(path.join(d.home, 'fast'), 'claude', {
         sh: 'case "$1" in --version) echo "9.9.9 (Claude Code)" ;; --help) printf "Commands:\\n  newcmd  New\\n" ;; esac',
         cmd: '',
       });
-      // HANGAR_CLAUDE_BIN があると設定より先に効くので外す。置き場の片付けが元に戻す。
+      // HANGAR_CLAUDE_BIN があると設定より先に効くので外す。ディレクトリの片付けが元に戻す。
       delete process.env.HANGAR_CLAUDE_BIN;
       const r = await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ claudePath: fast }) });
       expect(r.status).toBe(200);
@@ -300,7 +300,7 @@ describe('startServer', () => {
       const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { authorization: `Bearer ${token}` } });
       const ready = await new Promise<string>((resolve, reject) => { ws.once('message', (x) => resolve(String(x))); ws.once('error', reject); });
       expect(JSON.parse(ready).type).toBe('ready');
-      // close フレームに応えない相手。ブラウザのタブが止まっているときや代理を挟むときに起こる。
+      // close フレームに応えない接続先。ブラウザのタブが止まっているときや代理を挟むときに起こる。
       const stalled = net.connect(s.port, '127.0.0.1');
       await new Promise<void>((r) => stalled.once('connect', r));
       stalled.write(`GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer ${token}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`);
@@ -331,8 +331,8 @@ describe('startServer', () => {
     afterEach(() => { d.cleanup(); });
 
     it('DB の控えが取れなければ、マイグレーションを当てずに起動を止める', async () => {
-      // いまの版の DB を置き、控えの置き場（backups/db）を通常のファイルにして作れなくする。
-      // 当てるものがあるように、仮の次の版を足して起こす。
+      // いまの版の DB を置き、控えのディレクトリ（backups/db）を通常のファイルにして作れなくする。
+      // 当てるものがあるように、仮の次の版を足して起動する。
       const file = path.join(d.home, 'hangar.db');
       seedDbAt(file, LATEST_DB_VERSION);
       fs.mkdirSync(path.join(d.home, 'backups'), { recursive: true });
@@ -341,7 +341,7 @@ describe('startServer', () => {
       expect(dbVersionOf(file)).toBe(LATEST_DB_VERSION);
     });
 
-    /** 置き場の中の全ファイルの中身。起動を断ったときに、何も書き換えていないことを見る。 */
+    /** ディレクトリの中の全ファイルの中身。起動を断ったときに、何も書き換えていないことを見る。 */
     const snapshot = (dir: string): Record<string, string> => Object.fromEntries(
       fs.readdirSync(dir, { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile())
@@ -350,8 +350,8 @@ describe('startServer', () => {
     /** 起動のときに読み替えが入る設定（古い鍵と知らない言語）。読み替えて書き戻せば中身が変わる。 */
     const rewrittenSettings = (d: Dirs): string => JSON.stringify({ workspaceRoot: d.ws, claudeDir: d.claudeDir, syncClaudeConfig: true, language: 'xx' });
 
-    it('起点より古い DB で起動を断るときは、置き場のファイルを 1 つも書き換えない', async () => {
-      // 前の版のアプリへ戻す利用者が、読み替え済みの設定や作り直した置き場の物を掴まされないようにする。
+    it('起点より古い DB で起動を断るときは、ディレクトリのファイルを 1 つも書き換えない', async () => {
+      // 前の版のアプリへ戻す利用者が、読み替え済みの設定や作り直したディレクトリの物を掴まされないようにする。
       ensureHome(d.home);
       fs.writeFileSync(path.join(d.home, 'token'), 'old-token');
       readOrCreateDevice(d.home);
@@ -392,7 +392,7 @@ describe('startServer', () => {
     });
 
     it('起動後に現れたセッションにもプロジェクトを紐づけて配信する', async () => {
-      // 本文の見張り、索引、紐づけ、配る層、WebSocket が、端から端まで結ばれていることを見る。
+      // 本文の監視、索引、紐づけ、配る層、WebSocket が、端から端まで結ばれていることを見る。
       const dir = path.join(d.ws, 'alpha');
       fs.mkdirSync(dir);
       // 起動時にプロジェクトが登録されるよう、ワークスペース配下のセッションを 1 つ置いておく。
@@ -415,7 +415,7 @@ describe('startServer', () => {
 
     /**
      * 本文は「クラウドを使い始めた後に動いたもの」だけを上げる。
-     * 止めて起こし直しても索引が残り、後からクラウドに参加した 2 度目の起動が、続きから同期することを見る。
+     * 止めて再起動しても索引が残り、後からクラウドに参加した 2 度目の起動が、続きから同期することを見る。
      */
     it('参加より前に止まっていた本文は上げず、その後に動いた本文だけを上げる', async () => {
       /** 本文が最後に動いた時刻を決める。索引する前に置くので、台帳にはこの値がそのまま入る。 */
@@ -456,7 +456,7 @@ describe('startServer', () => {
       }
       const sink = await fileSink();
       joinTo(d.home, sink.url);
-      // 2 度目の起動。同じ置き場で、同じ端末として続きから動く。
+      // 2 度目の起動。同じディレクトリで、同じ端末として続きから動く。
       const s = await start(d);
       try {
         expect(tokenIn(d.home)).toBe(firstToken);
@@ -479,7 +479,7 @@ describe('startServer', () => {
     }, 20000);
   });
 
-  /** クラウドに参加した端末を 1 度だけ起こす。宛先は手元の立て替えの Worker で、実物のクラウドには触らない。 */
+  /** クラウドに参加した端末を 1 度だけ起動する。宛先はローカルの立て替えの Worker で、実物のクラウドには触らない。 */
   describe('クラウドに参加した端末を起動して確かめる', () => {
     let d: Dirs;
     let w: Awaited<ReturnType<typeof fakeWorker>>;
@@ -506,7 +506,7 @@ describe('startServer', () => {
       expect(st.state).not.toBe('error');
       expect(w.seen.length).toBeGreaterThan(0);
       for (const r of w.seen) expect(r.compat, `${r.method} ${r.path}`).toBe(String(COMPAT_VERSION));
-      // 索引が書いた行を送り、相手の変更と本文の一覧を取りに行っている。メタデータと本文の両方の道が 1 巡する。
+      // 索引が書いた行を送り、他の PC の変更と本文の一覧を取りに行っている。メタデータと本文の両方の道が 1 周する。
       expect(w.seen.some((r) => r.method === 'POST' && r.path === '/changes')).toBe(true);
       expect(w.seen.some((r) => r.method === 'GET' && r.path === '/files')).toBe(true);
     });
@@ -546,7 +546,7 @@ describe('startServer', () => {
 
 /**
  * 起動の手続きと止める手続きの配線。
- * 組み立て関数の試験は部品を 1 つずつ起こすので、startServer が呼び忘れた手続きは拾えない。ここで全体を起こして見る。
+ * 組み立て関数の試験は部品を 1 つずつ起動するので、startServer が呼び忘れた手続きは検出できない。ここで全体を起動して見る。
  */
 describe('起動と停止の手続きの配線', () => {
   let d: Dirs;
@@ -591,7 +591,7 @@ describe('起動と停止の手続きの配線', () => {
       await col.opened;
       const strayToasts = () => col.all().filter((e) => e.type === 'toast' && e.message.includes(outside)).length;
       // 済んだ後に現れた未分類も、知らせは流さない（toast は操作の結果だけ。一覧にそのまま出る）。
-      // 起動の直後に書くので、見張りが動き出す前の書き込みを書き直す（writeUntilSeen）。
+      // 起動の直後に書くので、監視が動き出す前の書き込みを書き直す（writeUntilSeen）。
       const prior = new Set(col.all());
       await writeUntilSeen(col, () => writeTranscript(d.claudeDir, outside, 'cccccccc-0000-4000-8000-999999999999', 'late'),
         (e): e is Extract<ServerEvent, { type: 'transcript.appended' }> => e.type === 'transcript.appended' && !prior.has(e));
@@ -605,7 +605,7 @@ describe('起動と停止の手続きの配線', () => {
     }
   }, 30_000);
 
-  it('閉じた後に、ファイルの見張りが 1 つも残らない', async () => {
+  it('閉じた後に、ファイルの監視が 1 つも残らない', async () => {
     const dir = path.join(d.ws, 'alpha');
     fs.mkdirSync(dir);
     writeTranscript(d.claudeDir, dir, 'bbbbbbbb-0000-4000-8000-000000000031', 'first');
@@ -662,14 +662,14 @@ describe('起動と停止の手続きの配線', () => {
       const db = openDb(dbPath(d.home));
       try { return (db.prepare('select end_reason r from runs where id = ?').get(id) as { r: string | null }).r; } finally { db.close(); }
     };
-    /** 端末の中継へ繋ぎ、相手が閉じるまで待つ。偽の tmux はすぐ終わるので、中継も閉じる。 */
+    /** 端末の中継へ繋ぎ、接続先が閉じるまで待つ。偽の tmux はすぐ終わるので、中継も閉じる。 */
     const attachOnce = (port: number, tab: string): Promise<void> => new Promise<void>((resolve, reject) => {
       const sock = new WebSocket(`ws://127.0.0.1:${port}/ws/pty?tab=${tab}`, { headers: { authorization: `Bearer ${tokenIn(d.home)}` } });
       sock.once('close', () => resolve());
       sock.once('error', reject);
     });
 
-    it('起動で、tmux に残っていない run を lost で閉じ、その後も run の終了を見張る', async () => {
+    it('起動で、tmux に残っていない run を lost で閉じ、その後も run の終了を監視する', async () => {
       const tmux = fakeTmux('tmux-a', [`hangar-${RUN_ENDS}`, `hangar-${RUN_STAYS}`]);
       seedRuns([RUN_LOST, RUN_ENDS, RUN_STAYS]);
       fs.writeFileSync(path.join(d.home, 'settings.json'), JSON.stringify({ tmuxPath: tmux.bin }));
@@ -681,7 +681,7 @@ describe('起動と停止の手続きの配線', () => {
         expect(endReasonOf(RUN_STAYS)).toBeNull();
         const alive = async (): Promise<string[]> => ((await (await fetch(`http://127.0.0.1:${s.port}/api/runs`, { headers: { authorization: `Bearer ${tokenIn(d.home)}` } })).json()) as { runs: { id: string }[] }).runs.map((r) => r.id).sort();
         expect(await alive()).toEqual([RUN_STAYS, RUN_ENDS].sort());
-        // tmux から 1 つ消える。見張りが動いていれば、次の周期で終わりを拾う。
+        // tmux から 1 つ消える。監視が動いていれば、次の周期で終わりを検出する。
         tmux.setSessions([`hangar-${RUN_STAYS}`]);
         await until(async () => (endReasonOf(RUN_ENDS) !== null ? true : null));
         expect(await alive()).toEqual([RUN_STAYS]);
@@ -691,7 +691,7 @@ describe('起動と停止の手続きの配線', () => {
       }
     }, 20_000);
 
-    it('設定で tmux のパスを替えると、run の見張りも端末の中継も新しいパスを使う', async () => {
+    it('設定で tmux のパスを替えると、run の監視も端末の中継も新しいパスを使う', async () => {
       const a = fakeTmux('tmux-a', [`hangar-${RUN_STAYS}`]);
       const b = fakeTmux('tmux-b', [`hangar-${RUN_STAYS}`]);
       seedRuns([RUN_STAYS]);
@@ -712,7 +712,7 @@ describe('起動と停止の手続きの配線', () => {
         await attachOnce(s.port, RUN_STAYS);
         expect(attaches(b.calls())).toEqual([`attach -t =hangar-${RUN_STAYS}`]);
         expect(attaches(a.calls()).length).toBe(1);
-        // run の見張りも、次の周期から新しいパスで一覧を取る。前のパスの一覧は、もう増えない。
+        // run の監視も、次の周期から新しいパスで一覧を取る。前のパスの一覧は、もう増えない。
         await until(async () => (lists(b.calls()) > 0 ? true : null));
         const settled = lists(a.calls());
         await new Promise((res) => setTimeout(res, 2_500));
@@ -727,7 +727,7 @@ describe('起動と停止の手続きの配線', () => {
 });
 
 describe('終了の時間の予算', () => {
-  /** .app の猶予は Rust の現物から読む。写しを持つと、片方だけ直されて必ず食い違う。 */
+  /** .app の猶予は Rust の現物から読む。コピーを持つと、片方だけ直されて必ず食い違う。 */
   const rust = fs.readFileSync(new URL('../../../apps/desktop/src-tauri/src/server.rs', import.meta.url), 'utf8');
   const secs = (re: RegExp): number => {
     const m = re.exec(rust);
@@ -738,11 +738,11 @@ describe('終了の時間の予算', () => {
   it('close の締め切り < サーバの番犬 < .app の猶予、の順になっている', () => {
     const graceMs = secs(/pub const STOP_GRACE: Duration = Duration::from_secs\((\d+)\)/) * 1000;
     const rustWatchdogMs = secs(/pub const SERVER_WATCHDOG_SECS: u64 = (\d+);/) * 1000;
-    // 番犬が close() を切ると、db.close() まで届かない（WAL が残る）。
+    // 番犬が close() を切ると、db.close() まで到着しない（WAL が残る）。
     expect(CLOSE_DEADLINE_MS).toBeLessThan(STOP_WATCHDOG_MS);
     // .app が番犬より先に殺すと、サーバは自分で降りられない。
     expect(STOP_WATCHDOG_MS).toBeLessThan(graceMs);
-    // Rust が持つ写しは、正本と同じ値でなければならない。
+    // Rust が持つコピーは、正本と同じ値でなければならない。
     expect(rustWatchdogMs).toBe(STOP_WATCHDOG_MS);
     // ⌘Q から消えるまでが長くならない値に収める。普段はそもそも待ちが出ない。
     expect(CLOSE_DEADLINE_MS).toBeLessThanOrEqual(5_000);
@@ -766,7 +766,7 @@ describe('終了の受け口', () => {
 
   it('起動が終わる前に SIGTERM が来ても close() が走る', async () => {
     // /health は startServer の解決より早く 200 を返し、.app はそれを準備完了の合図にしている。
-    // 解決を待ってから受け口を立てると、その窓で届いた信号が close() を 1 行も走らせずにプロセスを殺す。
+    // 解決を待ってから受け口を立てると、その期間で到着した信号が close() を 1 行も走らせずにプロセスを殺す。
     const h = host();
     let closed = 0;
     let ready: (s: { close(): Promise<void> }) => void = () => {};
@@ -817,7 +817,7 @@ describe('終了の受け口', () => {
     expect(h.exits).toEqual([0]);
   });
 
-  it('後始末が終わらなくても番犬が降ろす', async () => {
+  it('後始末が終わらなくても番犬がダウンロードする', async () => {
     const handlers = new Map<string, () => void>();
     const exits: number[] = [];
     installShutdown(Promise.resolve({ close: () => new Promise<void>(() => {}) }), {

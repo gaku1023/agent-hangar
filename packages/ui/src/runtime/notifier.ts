@@ -6,7 +6,7 @@ export type NotifyPermission = 'granted' | 'denied' | 'undetermined' | 'unsuppor
 const PERMISSIONS: readonly string[] = ['granted', 'denied', 'undetermined', 'unsupported'];
 
 /**
- * 知らせの種類。入力待ちと、Paused の戻る時刻を過ぎた知らせと、使用制限の知らせである（使用制限はデスクトップの殻だけが出す）。
+ * 知らせの種類。入力待ちと、Paused の戻る時刻を過ぎた知らせと、使用制限の知らせである（使用制限はデスクトップの Rust 側だけが出す）。
  * 種類ごとに通知の枠（macOS の識別子、Windows のタグと組、ブラウザの tag）を分ける。
  * 同じ枠に入れると、後から来た戻る時刻の知らせが、同じセッションの入力待ちの知らせを置き換えて問いの文を消すからである。
  */
@@ -19,8 +19,8 @@ export type NotifyKind = 'waiting' | 'return' | 'limit';
 export type NotifyKeep = { waiting: string[]; returning: string[]; limited?: string[] };
 
 /**
- * 窓の外へ入力待ちを知らせる口。
- * デスクトップの殻（Tauri）では macOS の通知と Dock のバッジ、ブラウザでは Web Notification とアプリのバッジを使う。
+ * ウィンドウの外へ入力待ちを知らせる口。
+ * デスクトップの Rust 側（Tauri）では macOS の通知と Dock のバッジ、ブラウザでは Web Notification とアプリのバッジを使う。
  * どちらも無い環境では、ランタイムは通知を出さず、右下のカードとサイドバーの数だけで知らせる。
  */
 export type Notifier = {
@@ -47,30 +47,30 @@ export type Notifier = {
   /**
    * いまの許可の状態を読む。
    * 尋ねはしないので、ダイアログは出ない。
-   * デスクトップでは殻が UNUserNotificationCenter から読む。
+   * デスクトップでは Rust 側が UNUserNotificationCenter から読む。
    */
   status(): Promise<NotifyPermission>;
   /**
-   * 窓が背面にあるか。
+   * ウィンドウが背面にあるか。
    * 前にあるときは右下のカードで足りるので、通知を出さない。
-   * デスクトップでは頁では決めず、いつも true を返す。殻の notify_waiting が窓の実物の様子を見て決める。
+   * デスクトップではページでは決めず、いつも true を返す。Rust 側の notify_waiting がウィンドウの実物の様子を見て決める。
    */
   background(): boolean;
   /**
    * 知らせを出す。
    * bare は、問いの文が取れず代わりの文で出す入力待ちの印である。
-   * デスクトップの殻はこれを少し預かり、問いの文が届いたら 1 回にまとめて出す（notify::hold）。
+   * デスクトップの Rust 側はこれを少し保留、問いの文が到着したら 1 回にまとめて出す（notify::hold）。
    * ブラウザは同じ tag の知らせを黙って置き換える（renotify が既定で false）ので、印を使わない。
    */
   show(n: { sessionId: string; title: string; body: string; kind: NotifyKind; bare?: boolean }): void;
   /**
-   * 入力待ちと使用制限の通知を、頁ではなくサーバが決めて殻が出すか（デスクトップ）。
-   * 真なら、頁は入力待ちの通知を呼ばない（呼ぶと 2 回出る）。背面で頁の JS が止まっても通知が出るよう、きっかけをサーバに置いた（0.5.0）。
+   * 入力待ちと使用制限の通知を、ページではなくサーバが決めて Rust 側が出すか（デスクトップ）。
+   * 真なら、ページは入力待ちの通知を呼ばない（呼ぶと 2 回出る）。背面でページの JS が止まっても通知が出るよう、きっかけをサーバに置いた（0.5.0）。
    */
   serverFed?: boolean;
   /**
-   * 利用者が通知を受け取ると選んでいるかを殻へ伝える（serverFed のときだけ意味を持つ）。
-   * 殻はサーバから届いた通知を、これが真のときだけ出す。
+   * 利用者が通知を受け取ると選んでいるかを Rust 側へ伝える（serverFed のときだけ意味を持つ）。
+   * Rust 側はサーバから到着した通知を、これが真のときだけ出す。
    */
   feed?(on: boolean): void;
   /**
@@ -79,8 +79,8 @@ export type Notifier = {
    */
   prune(keep: NotifyKeep): void;
   /**
-   * 入力待ちの会話の一覧（id と題名）を殻へ渡す（デスクトップの殻だけ。resident_waiting）。
-   * 常駐のトレイのメニューと印の元で、殻は渡されるたびに作り直す。メニューから会話を開く道は殻が持つ。
+   * 入力待ちの会話の一覧（id と題名）をRust 側へ渡す（デスクトップアプリの Rust 側だけ。resident_waiting）。
+   * 常駐のトレイのメニューと印の元で、Rust 側は渡されるたびに作り直す。メニューから会話を開く道はRust 側が持つ。
    */
   waiting?(items: { sessionId: string; title: string }[]): void;
   /**
@@ -94,22 +94,22 @@ export type Notifier = {
    */
   onOpen(cb: (sessionId: string) => void): () => void;
   /**
-   * 参加リクエストの通知が押されたときの受け口（デスクトップの殻だけ）。殻は頁の window.__hangarOpenJoin を引数なしで呼ぶ。
-   * 受け口が無ければ、殻は #/settings?at=cloud へ移る。
+   * 参加リクエストの通知が押されたときの受け口（デスクトップの Rust 側だけ）。Rust 側はページの window.__hangarOpenJoin を引数なしで呼ぶ。
+   * 受け口が無ければ、Rust 側は #/settings?at=cloud へ移る。
    */
   onOpenJoin?(cb: () => void): () => void;
 };
 
 type Doc = { visibilityState: string; hasFocus(): boolean };
 /**
- * 隠れているか、窓にフォーカスが無ければ背面とみなす。
+ * 隠れているか、ウィンドウにフォーカスが無ければ背面とみなす。
  * 別のアプリを前に出したときは後者で分かる。
  */
 const inBackground = (d: Doc): boolean => d.visibilityState !== 'visible' || !d.hasFocus();
 
 /**
- * デスクトップの殻が頁に置く IPC と、殻が通知を押されたときに呼ぶ受け口。
- * 頁は 127.0.0.1:4177 から読む remote の頁なので、呼べるコマンドは capabilities/remote-notify.json が許したものだけである。
+ * デスクトップの Rust 側がページに置く IPC と、Rust 側が通知を押されたときに呼ぶ受け口。
+ * ページは 127.0.0.1:4177 から読む remote のページなので、呼べるコマンドは capabilities/remote-notify.json が許したものだけである。
  */
 export type DesktopEnv = {
   __TAURI_INTERNALS__: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
@@ -120,16 +120,16 @@ export type DesktopEnv = {
 
 /**
  * macOS と Windows の通知と Dock のバッジ（Tauri の set_badge_count）。
- * 入力待ちと使用制限の通知は、サーバが決めて殻が読みに行く（serverFed）。頁は受け取るかどうかを notify_feed で伝えるだけである。
- * 戻る時刻の知らせは、今までどおり頁が殻の notify_waiting を呼ぶ。
+ * 入力待ちと使用制限の通知は、サーバが決めて Rust 側が読みに行く（serverFed）。ページは受け取るかどうかを notify_feed で伝えるだけである。
+ * 戻る時刻の知らせは、今までどおりページが Rust 側の notify_waiting を呼ぶ。
  * 許可は OS が持つ。
  * 尋ねる前も出せるとみなす。尋ねる（notify_request）のは、利用者が「許可する」かスイッチを押したときだけである（2026-10-13 の決定、9c）。
  * システム設定で切られているかは notify_status で読む。
- * 殻の命令が失敗したとき（権限で断られた、殻が答えない）と知らない答えのときは、まだ決まっていないとみなし、これまでどおり出せるものとして扱う。
- * 殻の失敗は画面に出さない。
+ * Rust 側の命令が失敗したとき（権限で断られた、Rust 側が答えない）と知らない答えのときは、まだ決まっていないとみなし、これまでどおり出せるものとして扱う。
+ * Rust 側の失敗は画面に出さない。
  * 通知が出ないだけで、右下のカードとサイドバーの数は残るからである。
- * 窓が前にあるかは、殻が窓の実物の様子（見えている、最小化していない、フォーカスがある）で決める。
- * 頁の visibilityState と hasFocus は、WebView が最小化や背面で絞られている間は当てにならないためである（Windows の実機で、最小化の後に通知が呼ばれなかった）。
+ * ウィンドウが前にあるかは、Rust 側がウィンドウの実物の様子（見えている、最小化していない、フォーカスがある）で決める。
+ * ページの visibilityState と hasFocus は、WebView が最小化や背面で絞られている間は当てにならないためである（Windows の実機で、最小化の後に通知が呼ばれなかった）。
  */
 export function createDesktopNotifier(env: DesktopEnv): Notifier {
   const invoke = (cmd: string, args?: Record<string, unknown>) => env.__TAURI_INTERNALS__.invoke(cmd, args);
@@ -145,7 +145,7 @@ export function createDesktopNotifier(env: DesktopEnv): Notifier {
     feed: (on) => { invoke('notify_feed', { on }).catch(() => {}); },
     show: (n) => { invoke('notify_waiting', { sessionId: n.sessionId, title: n.title, body: n.body, kind: n.kind, bare: n.bare === true }).catch(() => {}); },
     prune: (keep) => { invoke('notify_prune', { waiting: keep.waiting, returning: keep.returning, limited: keep.limited ?? [] }).catch(() => {}); },
-    // 命令を知らない古い殻の失敗は握る。
+    // 命令を知らない古いアプリ本体の失敗は握る。
     waiting: (items) => { invoke('resident_waiting', { items }).catch(() => {}); },
     badge: (count) => { invoke('plugin:window|set_badge_count', { value: count > 0 ? count : null }).catch(() => {}); },
     onOpen: (cb) => {
@@ -221,21 +221,21 @@ export function createBrowserNotifier(env: BrowserEnv): Notifier {
 export type LockEnv = { locks?: { request(name: string, cb: () => Promise<void>): Promise<unknown> } };
 
 /**
- * 頁が凍らされないよう、解けない Web Lock を 1 つ握る。デスクトップの殻の頁で、起動のときに 1 度だけ呼ぶ。
- * WebView2（Chromium）は、隠れた頁を凍らせたり捨てたりすることがあり、Tauri の backgroundThrottling も Windows では効かない。
- * Chromium は Web Lock を握っている頁を凍らせない。凍らなければ、WebSocket で届いた入力待ちから通知を呼べる。
- * 時計（timer）の絞りは変えないので、電池への響きは小さい。macOS は窓の設定（tauri.conf.json の backgroundThrottling）で止まらないようにしてある。
+ * ページが凍らされないよう、解けない Web Lock を 1 つ握る。デスクトップアプリのページで、起動のときに 1 度だけ呼ぶ。
+ * WebView2（Chromium）は、隠れたページを凍らせたり捨てたりすることがあり、Tauri の backgroundThrottling も Windows では効かない。
+ * Chromium は Web Lock を握っているページを凍らせない。凍らなければ、WebSocket で到着した入力待ちから通知を呼べる。
+ * 時計（timer）の絞りは変えないので、電池への響きは小さい。macOS はウィンドウの設定（tauri.conf.json の backgroundThrottling）で止まらないようにしてある。
  * 無いか断られたら何もしない。
  */
 export function holdPageAwake(nav: LockEnv): void {
   try {
     nav.locks?.request('hangar-keep-page-awake', () => new Promise<void>(() => {})).catch(() => {});
   } catch {
-    // Web Lock を使えない頁では、何もしない。
+    // Web Lock を使えないページでは、何もしない。
   }
 }
 
-/** 殻の IPC があればデスクトップ、無ければブラウザの口を使う。 */
+/** Rust 側の IPC があればデスクトップ、無ければブラウザの口を使う。 */
 export function pickNotifier(win: Partial<DesktopEnv> & BrowserEnv): Notifier {
   if (typeof win.__TAURI_INTERNALS__?.invoke === 'function') return createDesktopNotifier(win as DesktopEnv & BrowserEnv);
   return createBrowserNotifier(win);

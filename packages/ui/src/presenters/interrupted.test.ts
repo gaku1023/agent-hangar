@@ -34,7 +34,7 @@ function storeOf(over: Partial<Store> = {}): Store {
   return { ...initialStore(), projects: { p1: project }, sessions: Object.fromEntries(sessions.map((s) => [s.id, s])), interrupted: group, ...over };
 }
 
-describe('presentInterrupted（帯の「前回実行中」の群）', () => {
+describe('presentInterrupted（バナーの「前回実行中」の群）', () => {
   it('止まる前に作業中だったもの、入力待ち、アイドルの順で、同じなら新しい順に並べる', () => {
     const g = presentInterrupted(initialState(), storeOf(), NOW)!;
     expect(g).toMatchObject({ id: 'interrupted', label: '前回実行中', count: 4, summary: 'PC の再起動で中断（03:12）', morning: true });
@@ -110,7 +110,7 @@ describe('presentInterrupted（帯の「前回実行中」の群）', () => {
     expect(presentInterrupted(initialState(), storeOf(), group.at + 25 * 3_600_000)!.morning).toBe(false);
   });
 
-  it('ホームの帯では、場所の不明なプロジェクトより前の群になり、静かな朝はこれが開く', () => {
+  it('ホームのバナーでは、場所の不明なプロジェクトより前の群になり、静かな朝はこれが開く', () => {
     const p = presentHomeScreen(initialState(), storeOf(), NOW);
     expect(p.band.groups.map((g) => g.id)).toEqual(['interrupted']);
     expect(p.band.morning).toBe('interrupted');

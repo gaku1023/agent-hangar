@@ -1,15 +1,15 @@
 /**
  * アプリの自動更新の状態（段 5-4）。
  * 更新は「知らせて、押して入れる」で、勝手には入れない。
- * 確認、取得、インストールは殻（Tauri の updater）が行い、ここはその結果を受けて状態を移すだけの純関数である。
- * Runtime が殻を呼び（runtime/updater.ts）、結果をこの reduceUpdate に通して Store に置く。
- * 右下の札（presenters/update.ts）と設定の「更新」の節が、同じ状態から描く。
+ * 確認、取得、インストールは Rust 側（Tauri の updater）が行い、ここはその結果を受けて状態を移すだけの純関数である。
+ * Runtime が Rust 側を呼び（runtime/updater.ts）、結果をこの reduceUpdate に通して Store に置く。
+ * 右下の通知カード（presenters/update.ts）と設定の「更新」の節が、同じ状態から描く。
  */
 
 import { notesBetween, type ReleaseNote } from '../lib/releaseNotes.ts';
 
 /**
- * 失敗の理由。殻が updater の誤りを分けて返す（src-tauri/src/updater.rs の failure_kind と install_failure_kind）。
+ * 失敗の理由。Rust 側が updater の誤りを分けて返す（src-tauri/src/updater.rs の failure_kind と install_failure_kind）。
  * blocked は、Windows の Smart App Control などのアプリの制御がインストーラを止めた（止めた見込みが高い）ときである。
  */
 export type UpdateFailReason = 'network' | 'signature' | 'permission' | 'blocked' | 'other';
@@ -29,11 +29,11 @@ export type UpdatePhase =
   | { kind: 'failed'; step: 'check' | 'download' | 'install'; version: string | null; reason: UpdateFailReason };
 
 /**
- * supported は殻が updater を持つか（ブラウザでは偽）。current は動いている版。
+ * supported は Rust 側が updater を持つか（ブラウザでは偽）。current は動いている版。
  * checkedAt は最後に確認が済んだ時刻、manual は最後の確認が手動（設定の「更新を確認」）だったか。
  * notify は新しい版を知らせるか（設定のスイッチ）。切ると自動の確認もしない。手動の確認は常に使える。
- * dismissed は札を閉じた版。同じ版の札は 2 度出さない。端末ごとに localStorage に残す。
- * notes はアプリに同梱したリリースノート（新しい順）、foundNotes は見つけた版のノートで、殻が目録（latest.json の notes）から渡す。
+ * dismissed は通知カードを閉じた版。同じ版の通知カードは 2 度出さない。端末ごとに localStorage に残す。
+ * notes はアプリに同梱したリリースノート（新しい順）、foundNotes は見つけた版のノートで、Rust 側が一覧（latest.json の notes）から渡す。
  * seenNotes は更新後の知らせを閉じた版（端末ごとに localStorage に残す）、notesOpen は設定の履歴で開いておく版（閉じたときに見せていた版）である。
  */
 export type UpdateState = {
@@ -92,7 +92,7 @@ export function reduceUpdate(s: UpdateState, e: UpdateEvent): UpdateState {
       if (updateBusy(p)) return s;
       return { ...s, phase: { kind: 'checking' }, manual: e.manual };
     case 'check.done': {
-      // 取得の途中に確かめると、殻は途中の版だけを答えてノートを持たない。同じ版なら前のノートを残す。
+      // 取得の途中に確かめると、Rust 側は途中の版だけを答えてノートを持たない。同じ版なら前のノートを残す。
       const foundNotes = e.version === null ? null
         : typeof e.notes === 'string' && e.notes.trim() !== '' ? { version: e.version, text: e.notes }
           : s.foundNotes?.version === e.version ? s.foundNotes : null;
@@ -110,7 +110,7 @@ export function reduceUpdate(s: UpdateState, e: UpdateEvent): UpdateState {
       const ok = p.kind === 'available' || (p.kind === 'failed' && p.step !== 'check' && p.version !== null);
       const version = phaseVersion(p);
       if (!ok || version === null) return s;
-      // 閉じた版を自分で取りに行ったなら、その版の札をまた出す。
+      // 閉じた版を自分で取りに行ったなら、その版の通知カードをまた出す。
       return { ...s, phase: { kind: 'downloading', version, done: 0, total: null }, dismissed: s.dismissed === version ? null : s.dismissed };
     }
     case 'download.progress':
@@ -132,10 +132,10 @@ export function reduceUpdate(s: UpdateState, e: UpdateEvent): UpdateState {
 }
 
 /**
- * 右下の札に出す段階。出さないときは null。
+ * 右下の通知カードに出す段階。出さないときは null。
  * 新しい版の知らせは、知らせを入れているか、手動で確認したときだけ出す。
  * 取得してからの段階（取得中、準備完了、インストール中、その失敗）は、利用者が押して始めたものなので知らせのスイッチに依らず出す。
- * どれも、閉じた版なら出さない。確認の失敗は札にしない（設定の節にだけ出す）。
+ * どれも、閉じた版なら出さない。確認の失敗は通知カードにしない（設定の節にだけ出す）。
  */
 export function cardPhase(s: UpdateState): UpdatePhase | null {
   if (!s.supported) return null;

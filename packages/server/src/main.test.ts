@@ -43,11 +43,11 @@ async function waitFor(cond: () => Promise<boolean> | boolean, ms: number): Prom
   return false;
 }
 
-// tmux の新しいサーバは、起こした側（hangar のサーバ）の環境を全体の環境として持つ。
-// 偽の tmux に環境を書き出させ、サーバが子へ渡す環境を外から見る。claude を起こす子（captureOutput など）も同じ環境を継ぐ。
-// sh の台本を tmux に見立てるので、Windows では走らせない。
+// tmux の新しいサーバは、起動した側（hangar のサーバ）の環境を全体の環境として持つ。
+// 偽の tmux に環境を書き出させ、サーバが子へ渡す環境を外から見る。claude を起動する子（captureOutput など）も同じ環境を継ぐ。
+// sh のスクリプトを tmux に見立てるので、Windows では走らせない。
 describe.skipIf(process.platform === 'win32')('サーバの起動（main.ts）', () => {
-  it('受け継いだ Claude Code の印と hangar の受け渡しの変数を、子を起こす前に自分の環境から消す', async () => {
+  it('受け継いだ Claude Code の印と hangar の受け渡しの変数を、子を起動する前に自分の環境から消す', async () => {
     const root = tmp('hangar-main-');
     const home = path.join(root, 'home');
     const claude = path.join(root, 'claude');
@@ -65,7 +65,7 @@ describe.skipIf(process.platform === 'win32')('サーバの起動（main.ts）',
       stdio: 'ignore',
       env: {
         ...process.env,
-        // Claude Code のセッションの Bash から起こされたときの印。値は形だけである。
+        // Claude Code のセッションの Bash から起動されたときの印。値は形だけである。
         ...Object.fromEntries(CLAUDE_CHILD_ENV.map((n) => [n, 'x'])),
         HANGAR_RUN_ID: 'r', HANGAR_UNSET_ENV: 'A;B', HANGAR_CLOUD_DIR: path.join(root, 'cloud'),
         HANGAR_PORT: String(port), HANGAR_PARENT_PID: String(process.pid), HANGAR_UI_DIST: ui,
@@ -91,7 +91,7 @@ describe.skipIf(process.platform === 'win32')('サーバの起動（main.ts）',
   }, 90_000);
 });
 
-// Windows の殻はサーバを SIGTERM で止められない。代わりに標準入力の管を閉じる（apps/desktop/src-tauri/src/server.rs）。
+// Windows の Rust 側はサーバを SIGTERM で止められない。代わりに標準入力の管を閉じる（apps/desktop/src-tauri/src/server.rs）。
 // 本物の管とプロセスで、閉じたらサーバが自分で後始末をして 0 で降りることを見る。Windows の CI でもここは走る。
 describe('標準入力を閉じて止める（main.ts、HANGAR_STOP_ON_STDIN_END）', () => {
   it('HANGAR_STOP_ON_STDIN_END=1 のとき、標準入力が閉じたら後始末をして 0 で降りる', async () => {
@@ -100,7 +100,7 @@ describe('標準入力を閉じて止める（main.ts、HANGAR_STOP_ON_STDIN_END
     const claude = path.join(root, 'claude');
     const ws = path.join(root, 'ws');
     for (const d of [home, path.join(claude, 'projects'), path.join(claude, 'sessions'), ws]) fs.mkdirSync(d, { recursive: true });
-    // tmux も claude も起こさない。止め方だけを見る。
+    // tmux も claude も起動しない。止め方だけを見る。
     fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify({ workspaceRoot: ws, claudeDir: claude, tmuxPath: null, toolsResolved: true, claudePath: null }));
     const port = await freePort();
     const env: NodeJS.ProcessEnv = { ...process.env };

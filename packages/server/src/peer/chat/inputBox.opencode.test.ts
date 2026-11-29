@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inputEmptyFor, opencodeInputEmptyFromCapture } from './inputBox.ts';
 import { OPENCODE_EMPTY_AFTER_TURN, OPENCODE_EMPTY_FRESH, OPENCODE_MULTILINE, OPENCODE_TYPED, OPENCODE_WORKING } from './inputBox.opencode.fixtures.ts';
 
-describe('opencodeInputEmptyFromCapture（実機の opencode の capture-pane -pe の見本）', () => {
+describe('opencodeInputEmptyFromCapture（実機の opencode の capture-pane -pe のサンプル）', () => {
   it('新しい会話の空の入力欄は空', () => {
     expect(opencodeInputEmptyFromCapture(OPENCODE_EMPTY_FRESH)).toBe(true);
   });

@@ -30,7 +30,7 @@ posixDescribe('~/.zshrc の 1 行', () => {
     expect(fs.readFileSync(rc, 'utf8')).toBe(`export A=1\nalias ll="ls -l"\n${line}\n`);
     expect(shellHookInstalled(rc)).toBe(true);
     expect(installShellHook(rc, line).changed).toBe(false);
-    // 置き場が変わったら、古い行を今の行に置き換える。
+    // ディレクトリが変わったら、古い行を今の行に置き換える。
     const moved = shellHookLine('/opt/hangar', dir);
     installShellHook(rc, moved, new Date(2026, 8, 30, 12, 0, 1));
     expect(fs.readFileSync(rc, 'utf8')).toBe(`export A=1\nalias ll="ls -l"\n${moved}\n`);
@@ -136,7 +136,7 @@ function runWrapped(args: string, o: { hangar?: Hangar; tty?: boolean; tmux?: 'n
   const sockets = { hangar: 'hangar', default: 'default', other: 'mine' } as const;
   const tmuxEnv = o.insideTmux ? `${tmpdir}/tmux-${process.getuid!()}/${sockets[o.insideTmux]},1,0` : '';
   const inner = `source ${JSON.stringify(shellScriptPath(home))}; cd ${JSON.stringify(dir)}; ${o.cmd ?? 'claude'} ${args}`;
-  // 試験を動かす端末の opencode と XDG の置き場の変数は持ち込まない（持ち込むと opencode の包みが素通しになる）。
+  // 試験を動かす端末の opencode と XDG のディレクトリの変数は持ち込まない（持ち込むと opencode の包みが素通しになる）。
   const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(OPENCODE|CODEX|XDG)_/.test(k)));
   const env = { ...base, PATH: `${bin}:/usr/bin:/bin`, HANGAR_NO_WRAP: o.noWrap ? '1' : '', TMUX: tmuxEnv, TMUX_TMPDIR: tmpdir, AGENT_TEST_FROM_SHELL: 'a b', ...o.env };
   // script(1) が疑似端末を用意するので、包み方は端末の上で動いていると見る。
@@ -294,7 +294,7 @@ describe.skipIf(!ZSH)('opencode の包み（zsh 上）', () => {
     expect(oc('', { env: { OPENCODE_CONFIG: '/x/opencode.json' } }).calls).toEqual(['opencode']);
     expect(oc('', { env: { OPENCODE_PASSWORD: '' } }).calls).toEqual(['opencode']);
   });
-  it('XDG の置き場を既定と違う場所にしていれば、そのまま渡す。既定と同じ場所と、置き場でない XDG の変数は包む', () => {
+  it('XDG のディレクトリを既定と違う場所にしていれば、そのまま渡す。既定と同じ場所と、ディレクトリでない XDG の変数は包む', () => {
     const home = process.env.HOME!;
     expect(oc('', { env: { XDG_DATA_HOME: '/elsewhere/data' } }).calls).toEqual(['opencode']);
     expect(oc('', { env: { XDG_CONFIG_HOME: '/elsewhere/config' } }).calls).toEqual(['opencode']);

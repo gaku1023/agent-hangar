@@ -7,7 +7,7 @@ describe('CLAUDE_CHILD_ENV', () => {
     expect(new Set(CLAUDE_CHILD_ENV).size).toBe(CLAUDE_CHILD_ENV.length);
   });
 
-  // 2026-10-08 に、Claude Code のセッションの Bash から .app を起こしたとき、殻とサーバに入っていた印。
+  // 2026-10-08 に、Claude Code のセッションの Bash から .app を起動したとき、Rust 側とサーバに入っていた印。
   it('Claude Code の Bash の子に立つ印を持つ', () => {
     for (const n of [
       'CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH',
@@ -16,7 +16,7 @@ describe('CLAUDE_CHILD_ENV', () => {
     ]) expect(CLAUDE_CHILD_ENV, n).toContain(n);
   });
 
-  it('裏のセッション（claude --bg）の起こし方で立つ印を持つ', () => {
+  it('裏のセッション（claude --bg）の起動し方で立つ印を持つ', () => {
     for (const n of ['CLAUDE_CODE_SESSION_KIND', 'CLAUDE_JOB_DIR', 'CLAUDE_CODE_SESSION_NAME', 'CLAUDE_BG_BACKEND', 'CLAUDE_BG_SOURCE']) {
       expect(CLAUDE_CHILD_ENV, n).toContain(n);
     }
@@ -31,8 +31,8 @@ describe('CLAUDE_CHILD_ENV', () => {
     ]) expect(CLAUDE_CHILD_ENV, n).not.toContain(n);
   });
 
-  // Claude Code が子に立てることはあるが、名前だけでは利用者やほかの道具が立てたものと見分けられない。
-  it('ほかの道具と共有する名前は入れない', () => {
+  // Claude Code が子に立てることはあるが、名前だけでは利用者やほかのツールが立てたものと見分けられない。
+  it('ほかのツールと共有する名前は入れない', () => {
     for (const n of ['GIT_EDITOR', 'COREPACK_ENABLE_AUTO_PIN', 'NoDefaultCurrentDirectoryInExePath', 'TRACEPARENT', 'FORCE_COLOR', 'COLORTERM', 'BROWSER', 'SHELL', 'TMPDIR', 'TMUX', 'PATH']) {
       expect(CLAUDE_CHILD_ENV, n).not.toContain(n);
     }

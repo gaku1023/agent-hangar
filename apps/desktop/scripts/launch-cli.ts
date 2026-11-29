@@ -26,13 +26,13 @@ export type Probed = NodeBuild;
 /**
  * 候補を 1 つ調べた答え。
  * 版とアーキが読めたとき（Probed）のほか、ファイルが無い（missing）、起動できないか Node として答えない（failed）、時間内に答えない（timeout）に分ける。
- * 見つからないときの文で、利用者が次の一手を選べるようにするためである。
+ * 見つからないときの文で、利用者が次の手順を選べるようにするためである。
  */
 export type ProbeResult = Probed | 'missing' | 'failed' | 'timeout';
 /** 調べた候補とその答え。 */
 export type Tried = { node: string; result: ProbeResult };
 
-/** 候補の応答を待つ時間。殻（node.rs の PROBE_TIMEOUT）と同じ 5 秒である。 */
+/** 候補の応答を待つ時間。Rust 側（node.rs の PROBE_TIMEOUT）と同じ 5 秒である。 */
 const PROBE_TIMEOUT_MS = 5000;
 
 /** 候補を 1 つ起動して版、Node-API の版、アーキテクチャを訊く。 */
@@ -45,7 +45,7 @@ export function probeNode(node: string): ProbeResult {
     return 'failed';
   }
   if (r.status !== 0) return 'failed';
-  // 前置きや後置きの行が混ざっても拾えるように、全行から探す。
+  // 前置きや後置きの行が混ざっても読み取れるように、全行から探す。
   return parseNodeProbe(r.stdout) ?? 'failed';
 }
 
@@ -70,19 +70,19 @@ export function chooseNode(candidates: string[], want: Want, probe: (node: strin
   return { node: undefined, tried };
 }
 
-/** 見つからないときの文の言語。殻の札と同じく、日本語と英語の 2 つだけである。 */
+/** 見つからないときの文の言語。Rust 側のカードと同じく、日本語と英語の 2 つだけである。 */
 export type Lang = 'ja' | 'en';
 
 /**
- * 見つからないときの文の言語を決める。サーバの設定の読み込みと殻の札（src-tauri の bootfail.rs）と同じ決め方で、読み口も同じ関数である（decideLanguage）。
+ * 見つからないときの文の言語を決める。サーバの設定の読み込みと Rust 側のカード（src-tauri の bootfail.rs）と同じ決め方で、読み口も同じ関数である（decideLanguage）。
  * 設定（settings.json）の language、設定はあるが言語が無ければ日本語、設定が無いか読めなければ OS の表示言語。
- * この入口は設定を書かない。初めての起動の言語を書くのは、殻かサーバである。
+ * この入口は設定を書かない。初めての起動の言語を書くのは、Rust 側かサーバである。
  */
 export function cliLanguage(settingsText: string | undefined, os: () => Lang | undefined = osDisplayLanguage): Lang {
   return decideLanguage(settingsText, os).language;
 }
 
-/** Windows で Node を入れる命令（いまの LTS）。殻の札（node.rs の WINGET_LTS）と hangar.cmd と同じ形にする。公式のインストーラで入れた今の Node は置き換わる。 */
+/** Windows で Node を入れる命令（いまの LTS）。Rust 側のカード（node.rs の WINGET_LTS）と hangar.cmd と同じ形にする。公式のインストーラで入れた今の Node は置き換わる。 */
 export const WINGET_NODE_LTS = 'winget install -e --id OpenJS.NodeJS.LTS';
 
 const TEXT = {
@@ -148,10 +148,10 @@ const describeResult = (want: Want, r: ProbeResult, lang: Lang): string => {
 
 /**
  * 合う Node が見つからなかったときの文。
- * 何を探したか、なぜその版が要るか、いま動いている Node が何か、どの場所をどの順に調べて、それぞれがなぜ合わなかったかを並べ、最後に次の一手を書く。
+ * 何を探したか、なぜその版が要るか、いま動いている Node が何か、どの場所をどの順に調べて、それぞれがなぜ合わなかったかを並べ、最後に次の手順を書く。
  * この入口は hangar.cmd が見つけた Node で動いているので、合わない Node がすでにある。
- * 次の一手は、今の Node を置き換えない入れ方（公式の zip を別のフォルダに展開する、nvm-windows）を先に、指し方を続け、
- * 今の Node を置き換える winget の LTS は最後に添える（殻の札と同じ順）。
+ * 次の手順は、今の Node を置き換えない入れ方（公式の zip を別のフォルダに展開する、nvm-windows）を先に、指し方を続け、
+ * 今の Node を置き換える winget の LTS は最後に添える（Rust 側のカードと同じ順）。
  */
 export function describeNotFound(want: Want, mine: { path: string; result: ProbeResult }, tried: Tried[], settingsFile: string, lang: Lang = 'ja'): string {
   const t = TEXT[lang];
@@ -175,7 +175,7 @@ const versionKey = (name: string): [number, number, number] | undefined => {
 
 /**
  * fnm、Volta、scoop の版ごとのディレクトリの名前から版を読む。`v22.14.0` と `22.14.0` の 3 つ組だけを採る。
- * 殻（node.rs の parse_dir_version）と同じく、`current` のような別名は版と読まない。
+ * Rust 側（node.rs の parse_dir_version）と同じく、`current` のような別名は版と読まない。
  */
 const dirVersionKey = (name: string): [number, number, number] | undefined => {
   const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(name);
@@ -185,7 +185,7 @@ const dirVersionKey = (name: string): [number, number, number] | undefined => {
 /** 版の新しい順に並べる。 */
 const newestFirst = (a: { k: [number, number, number] }, b: { k: [number, number, number] }) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2];
 
-/** scoop で Node を入れるアプリの名前か。`nodejs`、`nodejs-lts`、versions の桶の `nodejs22` などを採る（殻の is_scoop_node_app と同じ）。 */
+/** scoop で Node を入れるアプリの名前か。`nodejs`、`nodejs-lts`、versions の桶の `nodejs22` などを採る（Rust 側の is_scoop_node_app と同じ）。 */
 const isScoopNodeApp = (name: string): boolean => /^nodejs(-lts|\d+)?$/.test(name);
 
 /** 環境変数の値を、名前の大文字小文字を問わず引く。Windows の PATH は Path と書かれることが多い。 */
@@ -198,11 +198,11 @@ const envValue = (env: NodeJS.ProcessEnv, name: string): string | undefined => {
 /**
  * Windows で Node がありそうな場所。
  * 順は、HANGAR_NODE、settings.json の nodePath、公式のインストーラの入れ先、nvm-windows（新しい版が先）、fnm、Volta、scoop（それぞれ新しい版が先）、PATH の順。
- * HANGAR_NODE のあとは、殻（src-tauri の node.rs の windows_node_paths）の探索と同じ並びにそろえてある。
- * fnm、Volta、scoop の置き場は、環境変数（FNM_DIR、VOLTA_HOME、SCOOP）があればそれ、無ければ既定の場所（%APPDATA%\fnm、%LOCALAPPDATA%\Volta、%USERPROFILE%\scoop）である。
+ * HANGAR_NODE のあとは、Rust 側（src-tauri の node.rs の windows_node_paths）の探索と同じ並びにそろえてある。
+ * fnm、Volta、scoop のディレクトリは、環境変数（FNM_DIR、VOLTA_HOME、SCOOP）があればそれ、無ければ既定の場所（%APPDATA%\fnm、%LOCALAPPDATA%\Volta、%USERPROFILE%\scoop）である。
  * PATH は、項目ごとの node.exe のうち実在するものを、PATH の順にすべて並べる。
  * winget の Packages や Links など、PATH に入っていればどの入れ方の Node でも候補になる。
- * nvm-windows、版の管理ツール、PATH は、実在しないものを並べない。見つからないときの文が読みにくくなるためである（殻と同じ）。
+ * nvm-windows、版の管理ツール、PATH は、実在しないものを並べない。見つからないときの文が読みにくくなるためである（Rust 側と同じ）。
  * パスは常に Windows の書式で組むので、どの OS 上でも同じ答えになる。
  */
 export function windowsNodeCandidates(env: NodeJS.ProcessEnv, settingsNodePath: string | undefined, listDir: (dir: string) => string[], isFile: (p: string) => boolean): string[] {
@@ -297,7 +297,7 @@ function readWant(dist: string): Want | string {
 }
 
 /**
- * dist は束の根（この入口の置き場）。
+ * dist は束の根（この入口のディレクトリ）。
  * 走っている Node が合えばそのまま cli.mjs を動かす。
  * 合わなければ、合う Node を探して、同じ引数でこの入口を渡し直す。
  */
@@ -310,13 +310,13 @@ export async function run(dist: string, argv: string[] = process.argv.slice(2), 
   }
   const mine: Probed = { version: process.versions.node, napi: Number(process.versions.napi ?? 0), arch: process.arch };
   // 渡し直された側は、探した側が確かめた Node なので、もう一度は確かめない。輪になるのを避けるためでもある。
-  // 印は読んだらすぐ消す。残すと cli.mjs から、hangar start が起こすサーバ、tmux、ペインの中の hangar まで届き、
+  // 印は読んだらすぐ消す。残すと cli.mjs から、hangar start が起動するサーバ、tmux、ペインの中の hangar まで到達し、
   // ペインの中の hangar が版の確かめを飛ばして、PATH の先頭の Node で cli.mjs を直に読む。
   const launched = env.HANGAR_LAUNCHED === '1';
   delete env.HANGAR_LAUNCHED;
   delete process.env.HANGAR_LAUNCHED;
   if (launched || nodeFit(mine, want) === 'ok') {
-    // 同梱した UI の場所を、束の中から渡す。hangar start が子として起こす server.mjs もこの値を継ぐ。
+    // 同梱した UI の場所を、束の中から渡す。hangar start が子として起動する server.mjs もこの値を継ぐ。
     process.env.HANGAR_UI_DIST = path.join(dist, 'ui');
     await import(pathToFileURL(path.join(dist, 'cli.mjs')).href);
     return;
@@ -335,9 +335,9 @@ export async function run(dist: string, argv: string[] = process.argv.slice(2), 
     },
     (p) => fs.statSync(p, { throwIfNoEntry: false })?.isFile() ?? false,
   );
-  // いま動いている Node は、もう答えが分かっているので起こし直さない。
+  // いま動いている Node は、もう答えが分かっているので再起動しない。
   const self = process.execPath.toLowerCase();
-  // 絶対パスでない候補（名前だけの nodePath など）は起こさない。起こすと PATH から引かれ、殻（node.rs）が使う Node と食い違う。
+  // 絶対パスでない候補（名前だけの nodePath など）は起動しない。起動すると PATH から引かれ、Rust 側（node.rs）が使う Node と食い違う。
   const { node: found, tried } = chooseNode(candidates, want, (c) => (!isFullWindowsPath(c) && !path.isAbsolute(c) ? 'missing' : c.toLowerCase() === self ? mine : probeNode(c)));
   if (found) {
     const r = spawnSync(found, [path.join(dist, 'launch-cli.mjs'), ...argv], { stdio: 'inherit', env: { ...env, HANGAR_LAUNCHED: '1' }, windowsHide: true });

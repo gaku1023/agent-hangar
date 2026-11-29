@@ -14,7 +14,7 @@ const mount = (list: DeleteApprovalDto[], onAction = vi.fn()) => {
   return { onAction, ...r };
 };
 
-describe('削除の承認の帯', () => {
+describe('削除の承認のバナー', () => {
   it('依頼が無ければ何も描かない', () => {
     expect(mount([]).container.querySelector('.del-approvals')).toBeNull();
   });
@@ -49,7 +49,7 @@ describe('削除の承認の帯', () => {
   });
   it('消せなかった行は理由と閉じるだけを出す', () => {
     const { onAction } = mount([dto({ failure: 'running' })]);
-    expect(screen.getByText('実行中のため消せませんでした')).toBeInTheDocument();
+    expect(screen.getByText('実行中のため削除できませんでした')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'ゴミ箱へ移動' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'deleteApproval.answer', id: 'a1', answer: 'dismiss' });

@@ -6,7 +6,7 @@ import { useLanguage, useT } from './language.tsx';
 /**
  * 押して話すマイクのボタン（切り替え式）。押すと聞き始め、確定の文のあと 1.2 秒黙ると送る。
  * もう一度押すとそこまでを送り、Esc は捨てる。読み上げ中に押すと読み上げを止めて聞く。
- * 読み上げの間と直後 1.5 秒の認識は捨てる（自分の声を拾わないため）。
+ * 読み上げの間と直後 1.5 秒の認識は捨てる（自分の声を検出しないため）。
  * listen が使えない環境ではボタン自体を出さない。
  */
 export function MicButton(props: { port: VoicePort; onSend: (text: string) => void; onInterim?: (text: string) => void }) {

@@ -7,14 +7,14 @@ import { usePresence } from './primitives/usePresence.ts';
 
 /**
  * 前回のモデルが opencode の一覧から消えていて、デフォルトに戻したことの注記（C7、試作の M1）。
- * 新しいセッションのダイアログの札の列の下に、ⓘ 付きの 1 行で置く。読み逃しても残る。
- * 入るときは高さを 0 から伸ばし（growIn）、✕ かモデルを選び直したときは高さを畳んで外れる（collapseOut）。畳む間は前の文のまま描き、読み上げからは外す。
+ * 新しいセッションのダイアログのチップの列の下に、ⓘ 付きの 1 行で置く。読み逃しても残る。
+ * 入るときは高さを 0 から伸ばし（growIn）、✕ かモデルを選び直したときは高さを折りたたんで外れる（collapseOut）。折りたたむ間は前の文のまま描き、読み上げからは外す。
  * model は前回のモデルの ID（provider/id）。一覧に無いので名前は引けない。
  */
 export function OpencodeModelResetNote(props: { open: boolean; model: string; onClose: () => void }) {
   const t = useT();
   const note = usePresence<HTMLDivElement>(props.open, (el) => (motionOn(el) ? collapseOut(el) : null));
-  // 畳む間も文を読めるように、最後に出していた ID を控えておく。
+  // 折りたたむ間も文を読めるように、最後に出していた ID を控えておく。
   const last = useRef(props.model);
   if (props.open) last.current = props.model;
   useLayoutEffect(() => {

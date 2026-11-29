@@ -9,7 +9,7 @@
 # tauri の dmg は build の途中で .app を詰めるので、build の後で署名した .app が入らない。
 # tauri bundle --bundles dmg も .app を作り直してから詰めるので、署名が消える。
 # だから dmg は、署名を終えた .app を hdiutil で詰めて作る。
-# Finder を AppleScript で動かさないので、窓の無い CI でも同じに動く。
+# Finder を AppleScript で動かさないので、ウィンドウの無い CI でも同じに動く。
 set -euo pipefail
 
 usage='使い方: make-dmg.sh <Hangar.app> <出力の .dmg>'

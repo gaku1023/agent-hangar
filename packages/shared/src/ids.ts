@@ -13,7 +13,7 @@ export function shortId(id: string): string {
 /**
  * run の tmux セッション名に使う ID。
  * uuidv7 の先頭 8 桁はミリ秒の時刻の上位 32 ビットで、約 65.5 秒のあいだ変わらない。
- * それだけを名前にすると、その間に起こした 2 つ目の run が tmux の duplicate session で落ちる。
+ * それだけを名前にすると、その間に起動した 2 つ目の run が tmux の duplicate session で落ちる。
  * 末尾 8 桁（乱数）を足して重ならないようにする。先頭は時刻のままなので、名前の並びは作った順に近い。
  */
 export function runTmuxId(id: string): string {

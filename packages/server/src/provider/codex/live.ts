@@ -7,23 +7,23 @@ import { CodexRpcError, type CodexRpc, type CodexThreadStatus } from './appServe
 /**
  * Codex の状態の面（docs/design.md「Codex の状態と許可」）。
  *
- * hangar の会話 1 つに app-server が 1 本あり（B3a が起こす）、その app-server への接続（CodexRpc）の通知から、実行中の一覧の写しを持つ。
+ * hangar の会話 1 つに app-server が 1 本あり（B3a が起動する）、その app-server への接続（CodexRpc）の通知から、実行中の一覧のコピーを持つ。
  * 状態は app-server からだけ取る。rollout の task_started だけでは実行中とみなさない（素の TUI を kill すると、task_complete が書かれずに残る）。
  * hangar の外の会話は状態を持たない（track されないので、行が無い）。
  *
- * - `thread/status/changed` は購読しなくても全接続へ届く。idle と notLoaded と systemError は休み、active は作業中、
+ * - `thread/status/changed` は購読しなくても全接続へ到着する。idle と notLoaded と systemError は休み、active は作業中、
  *   `activeFlags` の waitingOnApproval は許可の待ち、waitingOnUserInput は質問の待ちである。
- * - `turn/started`・`turn/completed` と、承認の要求（サーバからの要求）、`serverRequest/resolved` は、スレッドを購読した接続にだけ届く。
+ * - `turn/started`・`turn/completed` と、承認の要求（サーバからの要求）、`serverRequest/resolved` は、スレッドを購読した接続にだけ到着する。
  *   thread/start した接続は購読済み。TUI が作ったスレッドは、最初の active で `thread/resume {excludeTurns:true}` を送って購読する。
  *   入力の前は "no rollout found" で断られるので、短い間隔で再試行する。最初のターンの冒頭は取りこぼす。
- * - hangar の接続は、ふだんは承認の要求に答えない（答えは TUI で行う。peer chat の札だけ answer.ts が答える）。要求が TUI で解かれたら（`serverRequest/resolved`、待ちの旗が消える、ターンの終わり、休み）、写しからも消す。
+ * - hangar の接続は、ふだんは承認の要求に答えない（答えは TUI で行う。peer chat の確認だけ answer.ts が答える）。要求が TUI で解かれたら（`serverRequest/resolved`、待ちの旗が消える、ターンの終わり、休み）、コピーからも消す。
  * - 接続が閉じた（TUI を閉じて app-server を止めた、app-server が落ちた）ら、行ごと外す。「実行中」は残さない。app-server の pid が消えたときも同じ。
  */
 
-/** 写しに使う接続の口。CodexRpc の一部。 */
+/** コピーに使う接続の口。CodexRpc の一部。 */
 export type CodexRpcLike = Pick<CodexRpc, 'request' | 'on' | 'onAny' | 'onServerRequest' | 'onClose' | 'isClosed' | 'respond' | 'respondError'>;
 
-/** 写しに載せる会話。providerSessionId は thread の ID（thread_id と session_id は同じ）。pid は app-server の pid。 */
+/** コピーに載せる会話。providerSessionId は thread の ID（thread_id と session_id は同じ）。pid は app-server の pid。 */
 export type CodexLiveTarget = {
   providerSessionId: string;
   cwd: string;
@@ -37,13 +37,13 @@ export type CodexLiveTarget = {
 export const CODEX_SUBSCRIBE_DELAYS_MS: readonly number[] = [100, 200, 400, 800, 1500];
 
 export type CodexLiveOptions = {
-  /** 足し付けの鎖（agent/liveHub.ts の LiveHub.enrich）。組み直すたびに通す。 */
+  /** 足し付けの鎖（agent/liveHub.ts の LiveHub.enrich）。再構成すたびに通す。 */
   enrich?: (live: LiveSessionDto[]) => LiveSessionDto[];
   /** app-server の pid が生きているか。既定は OS に聞く。 */
   pidAlive?: (pid: number) => boolean;
   subscribeDelaysMs?: readonly number[];
   maxSubscribeAttempts?: number;
-  /** pid の見張りの間。 */
+  /** pid の監視の間。 */
   pidCheckMs?: number;
   now?: () => number;
   log?: (line: string) => void;
@@ -62,7 +62,7 @@ type Conn = {
   statusAt: number;
   /** 待っている要求。key は要求の ID。 */
   pending: Map<string, CodexPending>;
-  /** item/started で見えたファイルの変更の項目 ID と、変更するパス（許可の札に出す）。 */
+  /** item/started で見えたファイルの変更の項目 ID と、変更するパス（許可の確認に出す）。 */
   fileChanges: Map<string, string[]>;
   subscribed: boolean;
   subscribing: boolean;
@@ -93,7 +93,7 @@ export class CodexLive implements LiveSource, CodexAskFeed {
     this.pidAlive = o.pidAlive ?? isAlive;
   }
 
-  /** 会話を写しに載せ、その接続の通知を読み始める。同じ会話を載せ直したら、前の接続の読みは外す。接続がもう閉じていれば載せない。 */
+  /** 会話をコピーに載せ、その接続の通知を読み始める。同じ会話を載せ直したら、前の接続の読みは外す。接続がもう閉じていれば載せない。 */
   track(t: CodexLiveTarget): void {
     if (this.conns.has(t.providerSessionId)) this.drop(t.providerSessionId);
     if (t.rpc.isClosed) return;
@@ -121,7 +121,7 @@ export class CodexLive implements LiveSource, CodexAskFeed {
     return c ? { turnId: c.turnId, rpc: c.t.rpc } : null;
   }
 
-  /** 会話を写しから外す。答えを待っていた問いは、答えたと流す（もう答えられない）。 */
+  /** 会話をコピーから外す。答えを待っていた問いは、答えたと流す（もう答えられない）。 */
   untrack(providerSessionId: string): void {
     if (this.drop(providerSessionId)) this.rebuild();
   }
@@ -240,8 +240,8 @@ export class CodexLive implements LiveSource, CodexAskFeed {
   }
 
   /**
-   * status を当てる。待ちの旗が消えたら、その種類の要求を写しから消す（TUI で解かれた。serverRequest/resolved を取りこぼしても直る）。
-   * 旗が消えるのを見て消すので、要求のほうが先に届いて旗が後から付く順でも、新しい要求を消さない。
+   * status を当てる。待ちの旗が消えたら、その種類の要求をコピーから消す（TUI で解かれた。serverRequest/resolved を取りこぼしても直る）。
+   * 旗が消えるのを見て消すので、要求のほうが先に到着して旗が後から付く順でも、新しい要求を消さない。
    */
   private applyStatus(c: Conn, s: CodexThreadStatus): void {
     const prev = c.flags;
@@ -345,7 +345,7 @@ export class CodexLive implements LiveSource, CodexAskFeed {
 
   // ---- 状態 ----
 
-  /** 状態が変わったかもしれない。動きを決め直し、許可と問いを流し、行を組み直す。 */
+  /** 状態が変わったかもしれない。動きを決め直し、許可と問いを流し、行を再構成す。 */
   private update(c: Conn): void {
     if (this.conns.get(c.t.providerSessionId) !== c) return;
     const waiting = c.pending.size > 0 || c.flags.includes(APPROVAL) || c.flags.includes(USER_INPUT);
@@ -371,7 +371,7 @@ export class CodexLive implements LiveSource, CodexAskFeed {
     for (const cb of this.askListeners) cb(a);
   }
 
-  /** 行を組み直し、足し付けを通して、変わったときだけ差し替えて知らせる。 */
+  /** 行を再構成し、足し付けを通して、変わったときだけ差し替えて知らせる。 */
   private rebuild(): void {
     const rows = [...this.conns.values()].map((c) => rowOf(c)).sort((a, b) => a.sessionId.localeCompare(b.sessionId));
     const live = this.o.enrich ? this.o.enrich(rows) : rows;
@@ -390,7 +390,7 @@ function saidOf(c: Conn): Set<string> {
   return s;
 }
 
-/** 写しの 1 行。名前は hangar の会話の名前を使うので持たない。待ちは許可を先に見せる。要求の中身が無い待ち（購読の前）は、旗だけで種類を出す。 */
+/** コピーの 1 行。名前は hangar の会話の名前を使うので持たない。待ちは許可を先に見せる。要求の中身が無い待ち（購読の前）は、旗だけで種類を出す。 */
 function rowOf(c: Conn): LiveSessionDto {
   const l: LiveSessionDto = { sessionId: c.t.providerSessionId, status: c.status, name: null, nameSource: null, cwd: c.t.cwd, pid: c.t.pid, statusAt: c.statusAt, agent: 'codex' };
   if (c.status !== 'waiting') return l;

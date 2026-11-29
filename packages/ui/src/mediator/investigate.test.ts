@@ -78,7 +78,7 @@ describe('失敗のトーストに「エージェントで調査…」', () => {
     const sent = transition(base(), store, action({ type: 'session.resume', id: 's1' })).state;
     const r = transition(sent, store, runtime({ type: 'launch.failed', message: '再開できませんでした' }));
     expect(r.state.toasts.at(-1)?.message).toBe('再開できませんでした');
-    expect(toastSend(r.state)).toEqual({ label: 'エージェントで調査…', title: 'エラーの内容を入れた新しいセッションのダイアログを開きます。', send: { type: 'investigate.open', op: 'resume', message: '再開できませんでした', sessionId: 's1' } });
+    expect(toastSend(r.state)).toEqual({ label: 'エージェントで調査…', title: 'エラーの内容を入力した状態で、新しいセッションのダイアログを開きます。', send: { type: 'investigate.open', op: 'resume', message: '再開できませんでした', sessionId: 's1' } });
   });
   it('ダイアログを閉じた後の起動の失敗は、送ったエージェントとアカウントを添える', () => {
     const opened = transition(base(), store, action({ type: 'session.new.open' })).state;
@@ -103,7 +103,7 @@ describe('失敗のトーストに「エージェントで調査…」', () => {
     const o = r.state.overlay as Extract<State['overlay'], { kind: 'newSession' }>;
     expect(o.seed?.request).toContain('setup-guide.md');
     expect(o.seed?.quote).toContain('tmux（準備完了）：/t（3.5）');
-    // 写しが無ければ何もしない。
+    // コピーが無ければ何もしない。
     expect(transition(base(), store, action({ type: 'setupGuide.launch' })).state.overlay).toEqual(base().overlay);
   });
 

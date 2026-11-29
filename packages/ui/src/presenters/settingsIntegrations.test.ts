@@ -4,7 +4,7 @@ import { initialState } from '../mediator/transition.ts';
 import { initialStore, type Store } from '../store/store.ts';
 import { presentSettings } from './settings.ts';
 
-// 連携の 3 枚の札の書き込み（試作の連携 A）。殻の中はボタン、ブラウザはコマンドを出す（D9）。
+// 連携の 3 枚のカードの書き込み（試作の連携 A）。デスクトップアプリの中はボタン、ブラウザはコマンドを出す（D9）。
 const SETTINGS: SettingsDto = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode' as const, path: null, fileCmd: '', dirCmd: '', terminal: 'none' as const }, summaryHourlyCap: 20, nodePath: null, claudePath: null };
 const READY: ReadinessDto = {
   tools: { tmux: { path: '/t', ok: true, problem: null, version: '3.4' }, claude: { path: '/c', ok: true, problem: null, version: '2.1.0' }, git: { path: '/usr/bin/git', ok: true, problem: null, version: '2.51.0' }, node: { path: '/n', ok: true, problem: null, version: 'v22.9.0', auto: true } },
@@ -20,7 +20,7 @@ const store = (over: Partial<Store> = {}): Store => ({
 });
 const present = (s: Store, running: ReturnType<typeof initialState>['setupRunning'] = null) => presentSettings({ ...initialState(), screen: { name: 'settings' }, setupRunning: running }, s).integrations;
 
-describe('連携の札の書き込み', () => {
+describe('連携のカードの書き込み', () => {
   it('入っていなければ入れるボタン（主）、書き込む先、入れるコマンドを出す', () => {
     const p = present(store());
     expect(p.desktop).toBe(true);
@@ -47,7 +47,7 @@ describe('連携の札の書き込み', () => {
     const before = present(store({ readiness: null, statusline: null, shellHook: null }));
     expect([before.mcp.action, before.statusline.action, before.shell.action]).toEqual([null, null, null]);
   });
-  it('殻の返事を待つあいだは、押した札を「確認中…」にし、ほかの札も押せなくする', () => {
+  it('Rust 側の返事を待つあいだは、押したカードを「確認中…」にし、ほかのカードも押せなくする', () => {
     const p = present(store(), 'mcp-install');
     expect(p.mcp.action).toMatchObject({ label: '確認中…', disabled: true, running: true });
     expect(p.statusline.action).toMatchObject({ label: '設定…', disabled: true, running: false });
@@ -57,7 +57,7 @@ describe('連携の札の書き込み', () => {
   });
 });
 
-describe('連携の末尾の「Claude Code に環境を見てもらう」の札', () => {
+describe('連携の末尾の「Claude Code に環境を見てもらう」のカード', () => {
   const guide = { path: '~/.agent-hangar/setup-guide.md', version: '0.7.0', sha: '3f9a1c2e', prompt: 'サーバの一言' };
   const of = (s: Store) => presentSettings({ ...initialState(), screen: { name: 'settings' } }, s).setupGuide;
 
@@ -73,7 +73,7 @@ describe('連携の末尾の「Claude Code に環境を見てもらう」の札'
     expect(of(store({ setupGuide: guide, readiness: tools(false) }))?.launch).toBe(false);
   });
 
-  it('写しが取れていなければ null', () => {
+  it('コピーが取れていなければ null', () => {
     expect(of(store())).toBeNull();
   });
 });

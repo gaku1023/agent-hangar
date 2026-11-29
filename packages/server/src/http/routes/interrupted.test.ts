@@ -6,7 +6,7 @@ import { SESSION_ALPHA } from '../../../test/fixtures.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
 
-// 中断の群（ホームの帯の「前回実行中」）と、同じファイルの編集の「このファイルでは表示しない」の経路の試験。
+// 中断の群（ホームのバナーの「前回実行中」）と、同じファイルの編集の「このファイルでは表示しない」の経路の試験。
 
 let t: TestWorld;
 let app: ReturnType<typeof createApp>;
@@ -46,7 +46,7 @@ describe('中断の群', () => {
 });
 
 describe('同じファイルの編集', () => {
-  it('「このファイルでは表示しない」を組とパスで覚え、見張りに読み直させる', async () => {
+  it('「このファイルでは表示しない」を組とパスで覚え、監視に読み直させる', async () => {
     const refresh = vi.fn();
     t.dispose();
     t = await testDeps({ overlapRefresh: refresh });

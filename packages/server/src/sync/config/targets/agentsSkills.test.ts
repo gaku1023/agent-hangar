@@ -57,7 +57,7 @@ describe('agents-skills: 集める', () => {
     expect(targetNameOfId('agents-skills:top.md')).toBe('agents-skills');
   });
 
-  it('除外の名前、同期の写し、大きすぎるファイルは今の skills と同じに扱う', () => {
+  it('除外の名前、同期のコピー、大きすぎるファイルは今の skills と同じに扱う', () => {
     put('a/node_modules/x.js', '1');
     put('a/.git/config', '1');
     put('a/.DS_Store', '1');
@@ -70,7 +70,7 @@ describe('agents-skills: 集める', () => {
     expect(c.blocked.ids.has('agents-skills:big.bin')).toBe(true);
   });
 
-  posixIt('リンクは辿らず、同名の項目が届いても上書きされないよう塞ぐ', () => {
+  posixIt('リンクは辿らず、同名の項目が到着しても上書きされないよう塞ぐ', () => {
     put('real/SKILL.md', 'x');
     fs.symlinkSync(path.join(skills, 'real'), path.join(skills, 'linked'));
     fs.symlinkSync(path.join(skills, 'real', 'SKILL.md'), path.join(skills, 'file-link.md'));
@@ -198,7 +198,7 @@ describe('agents-skills: 書き戻し', () => {
     expect(() => runAgentsSkillsApply({ ...opts(), agentsSkillsDir: undefined })).toThrow(ApplyError);
   });
 
-  it('競合で手元を採る項目は書かず、基準だけ相手に合わせる', () => {
+  it('競合でローカル側を採る項目は書かず、基準だけ他の PC に合わせる', () => {
     put('a/SKILL.md', 'mine');
     inbox({ 'agents-skills:a/SKILL.md': 'theirs' });
     order(oi('agents-skills:a/SKILL.md', 'conflict', 'theirs', 'mine'));

@@ -161,7 +161,7 @@ describe('startLaunch', () => {
     await vi.waitFor(() => expect(last()).toEqual({ kind: 'unpaired', reason: 'unknown' }));
   });
 
-  it('届いたか分からない失敗の後の retry は同じ id で送り、受け取られた後の失敗の retry は新しい id', async () => {
+  it('到着したか分からない失敗の後の retry は同じ id で送り、受け取られた後の失敗の retry は新しい id', async () => {
     let failPosts = 2;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST') {

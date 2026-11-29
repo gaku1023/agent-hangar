@@ -40,7 +40,7 @@ describe('今すぐ同期', () => {
   let stop: (() => void) | null = null;
   afterEach(() => { stop?.(); stop = null; });
 
-  it('利用者が止めていなければ、エンジンに頼むだけで 1 巡の道に回らない', async () => {
+  it('利用者が止めていなければ、エンジンに頼むだけで 1 周の道に回らない', async () => {
     const t = setup({ paused: false });
     stop = t.once.stopTicker;
     await t.once.syncNow();
@@ -50,7 +50,7 @@ describe('今すぐ同期', () => {
     expect(t.sent).toEqual([]);
   });
 
-  it('止めていれば、メタデータ、本文の降ろし、設定、本文の上げきり、使用量の順に 1 巡だけ回し、停止のままだと知らせる', async () => {
+  it('止めていれば、メタデータ、本文のダウンロード、設定、本文の上げきり、使用量の順に 1 周だけ回し、停止のままだと知らせる', async () => {
     const t = setup({ paused: true });
     stop = t.once.stopTicker;
     const done = t.once.syncNow();
@@ -65,7 +65,7 @@ describe('今すぐ同期', () => {
     expect(t.toasts).toEqual([{ level: 'info', message: '1 回だけ同期しました。同期は一時停止のままです' }]);
   });
 
-  it('1 巡の最中は進みを配り続け、終われば止める。進みが変わらない間は配り直さない', async () => {
+  it('1 周の最中は進みを配り続け、終われば止める。進みが変わらない間は配り直さない', async () => {
     let release = (): void => {};
     const t = setup({ paused: true, pending: 3, metadata: () => new Promise<void>((r) => { release = r; }) });
     stop = t.once.stopTicker;
@@ -102,7 +102,7 @@ describe('今すぐ同期', () => {
     expect(t.toasts).toEqual([{ level: 'error', message: '1 回だけ同期しましたが、未送信 2 件、未送信のトランスクリプト 3 件が残りました。同期は一時停止のままです' }]);
   });
 
-  it('版で断られた 1 巡は、本文の降ろしに行かず、成功の知らせも toast も出さない（版の文は同期の状態が運ぶ）', async () => {
+  it('版で断られた 1 周は、本文のダウンロードに行かず、成功の知らせも toast も出さない（版の文は同期の状態が運ぶ）', async () => {
     const t = setup({ paused: true, compatBlocked: true, haltedDuringPass: true });
     stop = t.once.stopTicker;
     await t.once.syncNow();
@@ -113,13 +113,13 @@ describe('今すぐ同期', () => {
     expect(t.sent.length).toBeGreaterThan(0);
   });
 
-  it('上限で退いた 1 巡は、その終わりに成功や残りの件数の知らせを重ねない', async () => {
+  it('上限で退いた 1 周は、その終わりに成功や残りの件数の知らせを重ねない', async () => {
     const t = setup({ paused: true, limited: true, pending: 4, haltedDuringPass: true });
     stop = t.once.stopTicker;
     await t.once.syncNow();
     await t.once.pass.idle();
     expect(t.toasts).toEqual([]);
-    // 状態は配る。件数は 1 巡で動いているが、エンジンは paused のまま配り直さない。
+    // 状態は配る。件数は 1 周で動いているが、エンジンは paused のまま配り直さない。
     expect(t.sent.length).toBeGreaterThan(0);
   });
 

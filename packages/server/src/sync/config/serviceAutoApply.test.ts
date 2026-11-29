@@ -12,7 +12,7 @@ import { readApplyOrder, writeApplyOrder } from './applyOrder.ts';
 import { ConfigSyncService } from './service.ts';
 
 /**
- * 届いた束を、種類の状態が自動の項目だけ、サーバが自分で適用する（計画の受け入れの試験 1〜4）。
+ * 受信した束を、種類の状態が自動の項目だけ、サーバが自分で適用する（計画の受け入れの試験 1〜4）。
  * 適用は控えを取り、基準を進め、履歴（config_history）に 1 行を書く。
  */
 
@@ -71,7 +71,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); for (const p of pcs) p.db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('自動の適用（受け入れの試験 1）', () => {
-  it('既定の設定で skills が届くと、画面を触らずに書かれ、控えの世代と履歴の 1 行ができる', async () => {
+  it('既定の設定で skills が到着すると、画面を触らずに書かれ、控えの世代と履歴の 1 行ができる', async () => {
     const a = pc('dev-a'); const b = pc('dev-b'); addDevices();
     a.write('skills/demo/SKILL.md', 'skill body');
     await sync(a, b);
@@ -83,7 +83,7 @@ describe('自動の適用（受け入れの試験 1）', () => {
     expect(rows[0]).toMatchObject({ mode: 'auto', from_device: 'dev-a', seen: 0, undone: '[]' });
     expect(JSON.parse(rows[0]!.items)).toEqual([{ id: 'file:skills/demo/SKILL.md', kind: 'skills', label: 'skills/demo/SKILL.md', op: 'create' }]);
     expect(JSON.parse(rows[0]!.generations)).toEqual([{ target: 'claude', name: listAllBackups(b.home)[0]!.name }]);
-    // 適用したので、届いた変更としては残らない。
+    // 適用したので、受信した変更としては残らない。
     const dto = b.service.dto();
     expect(dto.incoming).toBe(0);
     expect(dto.autoUnseen).toBe(1);
@@ -183,14 +183,14 @@ describe('飛ばすとき', () => {
   it('書けなければ元に戻し、指示書を消し、失敗を dto に出す。次の成功で消える', async () => {
     const a = pc('dev-a'); const b = pc('dev-b'); addDevices();
     a.write('skills/demo/SKILL.md', 'skill body');
-    // 控えの置き場をファイルで塞ぐ。
+    // 控えの保存先をファイルで塞ぐ。
     fs.writeFileSync(path.join(b.home, 'backups'), 'not a dir');
     await sync(a, b);
     expect(readApplyOrder(b.home)).toBeNull();
     expect(historyRows(b)).toHaveLength(0);
     expect(b.service.dto().lastAutoError).toMatchObject({ at: clock });
     expect(b.read('skills/demo/SKILL.md')).toBeNull();
-    // 同じ組は、間を置くまで試し直さない。
+    // 同じ組は、間を置くまで再試行しない。
     fs.rmSync(path.join(b.home, 'backups'));
     await b.service.receive();
     expect(b.read('skills/demo/SKILL.md')).toBeNull();

@@ -27,7 +27,7 @@ describe('LinkRepairDialog', () => {
     expect(screen.getByText('選択しなかった方は、名前に .bak-hangar-日時 を付けてバックアップします')).toBeInTheDocument();
     expect(screen.getByText('2 件中 0 件を選択')).toBeInTheDocument();
   });
-  it('札に 2 つの更新時刻と差分（赤は共有だけ、緑はこのアカウントだけ）を出す', () => {
+  it('カードに 2 つの更新時刻と差分（赤は共有だけ、緑はこのアカウントだけ）を出す', () => {
     mount();
     const c = within(cardOf('settings.json'));
     expect(c.getByText(/^このアカウント：2026-10-29 08:40 更新\s共有設定：2026-10-28 21:05 更新$/)).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe('LinkRepairDialog', () => {
   it('足の左の「エージェントで調査…」は、修復の事情を渡す', () => {
     const onAction = mount();
     const button = within(document.querySelector('.dialog-foot') as HTMLElement).getByRole('button', { name: 'エージェントで調査…' });
-    expect(button).toHaveAttribute('title', 'エラーの内容を入れた新しいセッションのダイアログを開きます。');
+    expect(button).toHaveAttribute('title', 'エラーの内容を入力した状態で、新しいセッションのダイアログを開きます。');
     fireEvent.click(button);
     expect(onAction).toHaveBeenCalledWith({ type: 'investigate.open', ...investigate });
   });
@@ -78,7 +78,7 @@ describe('LinkRepairDialog', () => {
     expect(screen.getByRole('button', { name: 'キャンセル' })).toBeDisabled();
     for (const b of screen.getAllByRole('button', { name: /を残す$/ })) expect(b).toBeDisabled();
   });
-  it('読み込み中は札を出さず、押せない。失敗の理由はダイアログの中に出す', () => {
+  it('読み込み中はカードを出さず、押せない。失敗の理由はダイアログの中に出す', () => {
     const { unmount } = render(<ActionRoot onAction={() => {}}><LinkRepairDialog {...base} loading cards={[]} /></ActionRoot>);
     expect(screen.getByText('読み込み中…')).toBeInTheDocument();
     expect(repair()).toBeDisabled();

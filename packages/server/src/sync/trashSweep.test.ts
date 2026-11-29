@@ -112,7 +112,7 @@ describe('sweepTrashBlobs', () => {
     expect(deletes()).toEqual([50, 10, 50]);
   });
 
-  it('同期で届いた印でも、この PC が上げたものだけを消す（ほかの PC の下の鍵は求めない）', async () => {
+  it('同期で到着した印でも、この PC が上げたものだけを消す（ほかの PC の下の鍵は求めない）', async () => {
     trash(OLD, clock - TRASH_KEEP_MS - 1);
     clock += 2 * BLOB_DELETE_GRACE_MS;
     const other = await cloud.asDevice('dev-b', { keyring: ring }).putText({ path: `projects/-w-alpha/${OLD}.jsonl` }, '{}\n');
@@ -202,7 +202,7 @@ describe('sweepSupersededBlobs（世代を回した後に上げ直した本文�
 
 describe('opencode の会話のゴミ箱の掃除', () => {
   const SES = 'ses_e8e86939cffewIeT7kgc690PVE';
-  it('30 日を過ぎた opencode の会話も拾い、上げた export の鍵名を消す', async () => {
+  it('30 日を過ぎた opencode の会話も検出し、上げた export の鍵名を消す', async () => {
     db.prepare('insert into sessions (id, provider, provider_session_id, cwd, started_at, last_activity_at, home_device, origin_device, updated_at) values (?,?,?,?,?,?,?,?,?)')
       .run('s-oc', 'opencode', SES, '/w/alpha', 1, 1, 'dev-a', 'dev-a', 1);
     setSessionTrashed(db, 'dev-a', 's-oc', clock - TRASH_KEEP_MS - 1, clock - TRASH_KEEP_MS - 1);
@@ -221,7 +221,7 @@ describe('opencode の会話のゴミ箱の掃除', () => {
 describe('Codex の会話のゴミ箱の掃除', () => {
   const THREAD = '0198a7c2-0000-7000-8000-00000000c0de';
   const NAME = `rollout-2026-10-26T14-00-00-${THREAD}.jsonl`;
-  it('30 日を過ぎた Codex の会話も拾い、上げた rollout の鍵名を消す', async () => {
+  it('30 日を過ぎた Codex の会話も検出し、上げた rollout の鍵名を消す', async () => {
     db.prepare('insert into sessions (id, provider, provider_session_id, cwd, started_at, last_activity_at, home_device, origin_device, updated_at) values (?,?,?,?,?,?,?,?,?)')
       .run('s-cx', 'codex', THREAD, '/w/alpha', 1, 1, 'dev-a', 'dev-a', 1);
     setSessionTrashed(db, 'dev-a', 's-cx', clock - TRASH_KEEP_MS - 1, clock - TRASH_KEEP_MS - 1);
@@ -236,7 +236,7 @@ describe('Codex の会話のゴミ箱の掃除', () => {
     expect(remembered()).toBe(0);
   });
 
-  it('UUID の形でない Codex の ID は拾わない', () => {
+  it('UUID の形でない Codex の ID は検出しない', () => {
     db.prepare('insert into sessions (id, provider, provider_session_id, cwd, started_at, last_activity_at, home_device, origin_device, updated_at) values (?,?,?,?,?,?,?,?,?)')
       .run('s-bad', 'codex', 'hangar-pending-x', '/w/alpha', 1, 1, 'dev-a', 'dev-a', 1);
     setSessionTrashed(db, 'dev-a', 's-bad', clock - TRASH_KEEP_MS - 1, clock - TRASH_KEEP_MS - 1);

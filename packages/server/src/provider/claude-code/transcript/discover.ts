@@ -43,7 +43,7 @@ export function listTranscriptFiles(claudeDir: string): DiscoveredFile[] {
   return listUnderProjects(path.join(claudeDir, 'projects'), null);
 }
 
-/** ~/.agent-hangar/remote 配下を端末ごとに歩き、他端末から降ろした写しを列挙する。 */
+/** ~/.agent-hangar/remote 配下を端末ごとに歩き、他端末からダウンロードしたコピーを列挙する。 */
 export function listRemoteTranscriptFiles(remoteRootDir: string): DiscoveredFile[] {
   if (!fs.existsSync(remoteRootDir)) return [];
   const out: DiscoveredFile[] = [];
@@ -87,14 +87,14 @@ function classifyParts(root: string, parts: string[], deviceId: string | null): 
 
 /**
  * ~/.claude/projects の監視が渡した相対の名前を振り分ける。
- * 本文のファイルならそのファイルを返し、入れ物のディレクトリや置き場の外の名前は全件走査に回す。
+ * 本文のファイルならそのファイルを返し、入れ物のディレクトリやディレクトリの外の名前は全件走査に回す。
  */
 export function classifyProjectsEntry(projectsRoot: string, rel: string, deviceId: string | null): WatchedEntry {
   const parts = splitRel(rel);
   return parts ? classifyParts(projectsRoot, parts, deviceId) : { kind: 'rescan' };
 }
 
-/** ~/.agent-hangar/remote の監視が渡した相対の名前を振り分ける。<端末>/projects/ の下を手元と同じ規則で見る。 */
+/** ~/.agent-hangar/remote の監視が渡した相対の名前を振り分ける。<端末>/projects/ の下をローカルと同じ規則で見る。 */
 export function classifyRemoteEntry(remoteRootDir: string, rel: string): WatchedEntry {
   const parts = splitRel(rel);
   if (!parts || parts.length <= 1) return { kind: 'rescan' };
@@ -111,8 +111,8 @@ const defaultStat = (p: string): { mtimeMs: number } | null => {
 
 /**
  * 同じセッションの同じ位置（主線かサブエージェント）にあるファイルから、索引化する 1 つを選ぶ。
- * 手元のファイルを優先し、無ければ更新時刻が最新の写しを採る。
- * 引き継ぎで譲ったセッションは持ち主が他端末なので、手元を優先しない。
+ * ローカルのファイルを優先し、無ければ更新時刻が最新のコピーを採る。
+ * 引き継ぎで譲ったセッションは所有者が他端末なので、ローカルを優先しない。
  * 選ばれなかったものは drop に入る。呼び手が forgetTranscriptFile で索引から外す。
  */
 export function selectFilesToIndex(files: DiscoveredFile[], opts: SelectOptions = {}): { index: DiscoveredFile[]; drop: DiscoveredFile[] } {
@@ -170,8 +170,8 @@ export function hasTranscriptFile(claudeDir: string, sessionUuid: string, cwd?: 
 export type HistoryEntry = { cwd: string; firstTs: number; lastTs: number; firstDisplay: string; count: number };
 
 /**
- * history.jsonl の 1 行を畳む。行の中身は書き換えず、同じセッションの項目は新しい物に置き換える。
- * 返した Map の写しを後から畳み足しても、前の写しの項目は変わらない。
+ * history.jsonl の 1 行を集約する。行の中身は書き換えず、同じセッションの項目は新しい物に置き換える。
+ * 返した Map のコピーを後から集約し足しても、前のコピーの項目は変わらない。
  */
 function foldHistoryLine(map: Map<string, HistoryEntry>, line: string): void {
   if (!line.trim()) return;
@@ -219,9 +219,9 @@ const NEWLINE = 0x0a;
  * 結果は readHistoryIndex と同じになる。改行の無い最後の行も数え、続きが来たら改めて読む。
  */
 export class HistoryIndexReader {
-  /** 改行まで読み終えた行だけを畳んだもの。 */
+  /** 改行まで読み終えた行だけを集約したもの。 */
   private base = new Map<string, HistoryEntry>();
-  /** base に畳んだバイト数。最後の改行の次の位置。 */
+  /** base に集約したバイト数。最後の改行の次の位置。 */
   private offset = 0;
   /** offset の直前の数十バイト。追記かどうかの見分けに使う。 */
   private seam: Buffer = Buffer.alloc(0);
@@ -286,7 +286,7 @@ export class HistoryIndexReader {
     this.consume(readRange(fd, 0, size), 0, 0);
   }
 
-  /** buf の from から先を畳む。buf の頭はファイルの base の位置にある。改行の無い最後の行は current にだけ足す。 */
+  /** buf の from から先を集約する。buf の頭はファイルの base の位置にある。改行の無い最後の行は current にだけ足す。 */
   private consume(buf: Buffer, from: number, base: number): void {
     const lastNl = buf.lastIndexOf(NEWLINE);
     const end = lastNl >= from ? lastNl + 1 : from;

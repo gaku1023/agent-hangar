@@ -10,7 +10,7 @@ import type { Pairing, PhoneKey } from './store.ts';
 export const IMAGE_LONG_EDGE = 2048;
 /** 縮めるときの JPEG の品質。 */
 export const IMAGE_QUALITY = 0.85;
-/** 知らせの帯を出しておく長さ。 */
+/** 知らせのバナーを出しておく長さ。 */
 const NOTICE_MS = 4_500;
 
 type Mime = MobileImageRef['mime'];
@@ -179,7 +179,7 @@ export const shrinkImage: Shrink = async (file) => {
 /** 欄に付けた画像 1 枚。 */
 export type Attachment = {
   id: number;
-  /** 置き場の番号（0 から 3）。 */
+  /** 保存先の番号（0 から 3）。 */
   n: number;
   name: string;
   /** サムネイル（URL.createObjectURL）。外すときに放す。 */

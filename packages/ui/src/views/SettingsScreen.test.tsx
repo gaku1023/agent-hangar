@@ -38,7 +38,7 @@ const updateProps = (over: Partial<SettingsProps['update']> = {}): SettingsProps
   ...over,
 });
 
-/** 連携の 3 枚の札の書き込み。既定はブラウザ（殻が無い）の形。 */
+/** 連携の 3 枚のカードの書き込み。既定はブラウザ（Rust 側が無い）の形。 */
 const integrationsProps = (over: Partial<SettingsProps['integrations']> = {}): SettingsProps['integrations'] => ({
   desktop: false,
   mcp: { file: '/h/.claude.json', action: { target: 'mcp-install', label: '登録…', primary: true, disabled: false, running: false }, command: 'hangar mcp install' },
@@ -47,7 +47,7 @@ const integrationsProps = (over: Partial<SettingsProps['integrations']> = {}): S
   ...over,
 });
 
-/** エディタの欄。VS Code を選び、候補はまだ届いていない。 */
+/** エディタの欄。VS Code を選び、候補はまだ到着していない。 */
 const editorProps = (over: Partial<SettingsProps['editor']> = {}): SettingsProps['editor'] => ({
   setting: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, name: 'VS Code', loading: false, test: { running: false, result: null },
   choices: [
@@ -128,7 +128,7 @@ describe('設定の目次（S1）', () => {
     render(ui(settingsProps()));
     expect(toc().getAllByRole('button').map((b) => b.querySelector('.settings-toc-t')!.textContent)).toEqual(['一般', 'スマホ', 'セッション', '要約', 'クラウド同期ベータ', '環境', '使用量', 'Claude Code', 'Codexベータ', 'opencodeベータ', 'Hangar について']);
     expect(toc().getAllByRole('button').map((b) => b.querySelector('.settings-toc-s')!.textContent)).toEqual(['確認中', '確認中', '確認中', '確認中', '同期オフ', '確認中', '確認中', '要修正 2', '確認中', '確認中', '確認中']);
-    // ベータの小札はクラウド同期の名前の横だけで、状態の段は潰さない。
+    // ベータのバッジはクラウド同期の名前の横だけで、状態の段は潰さない。
     expect(toc().getAllByRole('button').map((b) => b.querySelector('.tag-beta')?.textContent ?? null)).toEqual([null, null, null, null, 'ベータ', null, null, null, 'ベータ', 'ベータ', null]);
     // 要修正は注意の色で言う。
     expect(toc().getByRole('button', { name: 'Claude Code、要修正 2' }).querySelector('.settings-toc-s')).toHaveAttribute('data-tone', 'warn');
@@ -193,7 +193,7 @@ describe('設定の目次（S1）', () => {
     fireEvent.keyDown(rows[0]!, { key: 'End' });
     expect(rows[10]).toHaveFocus();
   });
-  it('節を切り替えたら、頁をスクロールする枠の先頭へ戻す', () => {
+  it('節を切り替えたら、ページをスクロールする枠の先頭へ戻す', () => {
     const scrollTo = vi.fn();
     const main = document.createElement('div');
     main.className = 'main';
@@ -208,14 +208,14 @@ describe('設定の目次（S1）', () => {
       main.remove();
     }
   });
-  it('Claude Code の節と環境の見出しに、直すものがあれば「要修正 N」の札を付ける', () => {
+  it('Claude Code の節と環境の見出しに、直すものがあれば「要修正 N」のバッジを付ける', () => {
     const { rerender } = render(ui(at('agentClaude', { todo: { must: 0, link: 2 } })));
     expect(screen.getByRole('heading', { level: 2, name: /^Claude Code/ })).toHaveTextContent('要修正 2');
     rerender(ui(at('environment', { todo: { must: 1, link: 0 } })));
     expect(screen.getByRole('heading', { level: 2, name: /^環境/ })).toHaveTextContent('要修正 1');
     rerender(ui(at('environment', { todo: { must: 0, link: 2 } })));
     expect(screen.getByRole('heading', { level: 2, name: /^環境/ })).not.toHaveTextContent('要修正');
-    // セッションの節は、作成先が無くても要修正の札を付けない（作成先は任意）。
+    // セッションの節は、作成先が無くても要修正のバッジを付けない（作成先は任意）。
     rerender(ui(at('sessions', { todo: { must: 1, link: 2 } })));
     expect(screen.getByRole('heading', { level: 2, name: /^セッション/ })).not.toHaveTextContent('要修正');
   });
@@ -236,7 +236,7 @@ describe('設定の一般', () => {
     expect([...document.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['言語', '通知を有効にする', '知らせ方', '他の PC の会話もサイドバーに出す', 'AI の英語を日本語で表示する', 'ターミナルアプリ', 'エディタ']);
     expect(screen.queryByRole('heading', { level: 3, name: 'ステータスの自動処理' })).toBeNull();
   });
-  it('帯のエディタの行から来たとき（focus が editor）は、エディタの欄を目立たせ、他のエディタを開いて始める', () => {
+  it('バナーのエディタの行から来たとき（focus が editor）は、エディタの欄を目立たせ、他のエディタを開いて始める', () => {
     const { unmount } = render(ui(at('general', { focus: 'editor' })));
     expect(document.getElementById('settings-field-editor')).toHaveAttribute('data-hit');
     expect(screen.getByRole('button', { name: /^他のエディタ/ })).toHaveAttribute('aria-expanded', 'true');
@@ -323,7 +323,7 @@ describe('設定のセッション', () => {
     render(ui(at('agentClaude', { accounts: { list: one, colors: ACCOUNT_COLORS }, retention: { days: 365, options: [{ value: '365', label: '1 年' }], writable: true, reason: null, valueLabel: '1 年', bar: null, syncNote: false } })));
     const group = screen.getByRole('group', { name: /^Claude Code/ });
     const heads = within(group).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    const order = ['Claude Code のアカウント', '新しいセッションのデフォルト', 'Claude Code に渡す設定', 'Claude Code との互換性', 'ステータスライン', 'MCP サーバー', '実行ファイルのパス'];
+    const order = ['Claude Code のアカウント', '新しいセッションのデフォルト', '起動時に Claude Code へ適用する設定', 'Claude Code との互換性', 'ステータスライン', 'MCP サーバー', '実行ファイルのパス'];
     expect(order.every((n) => heads.some((h) => h?.startsWith(n)))).toBe(true);
     const idx = order.map((n) => heads.findIndex((h) => h?.startsWith(n)));
     expect(idx).toEqual([...idx].sort((x, y) => x - y));
@@ -334,7 +334,7 @@ describe('設定のセッション', () => {
     // 共通の節に残した通知は、ここには無い。
     expect(screen.queryByText('通知')).toBeNull();
   });
-  it('保持の設定が届く前は、トランスクリプトの保持の行を出さない', () => {
+  it('保持の設定が到着する前は、トランスクリプトの保持の行を出さない', () => {
     render(ui(at('agentClaude')));
     expect(screen.queryByText('会話を残す期間')).toBeNull();
   });
@@ -343,9 +343,9 @@ describe('設定のセッション', () => {
     render(ui(at('sessions', { self: { autoDone: true, autoDoneIdleDays: 7, autoPark: false } }), onAction));
     const card = screen.getByRole('heading', { level: 3, name: 'ステータスの自動処理' }).closest('section')!;
     expect([...card.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['停止したセッションを自動で Done にする', '長期間アクティビティの無いセッションも Done にする', 'Done と Archived にしたセッションを停止する']);
-    // 説明は見出しの横の ⓘ に畳む。
+    // 説明は見出しの横の ⓘ に折りたたむ。
     fireEvent.click(screen.getByRole('button', { name: '停止したセッションを自動で Done にするの説明' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('止まって 1 分、3 ターン以下か要約が「完了」「中止」のもの。再開して発言すると戻ります。');
+    expect(screen.getByRole('dialog')).toHaveTextContent('停止から 1 分が経過し、3 ターン以下か、要約が「完了」「中止」の会話が対象です。再開して発言すると戻ります。');
     fireEvent.click(screen.getByRole('button', { name: '停止したセッションを自動で Done にするの説明' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done と Archived にしたセッションを停止するの説明' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('アイドルになって 10 秒後に停止します。Paused は停止しません。');
@@ -378,7 +378,7 @@ describe('設定のセッション', () => {
   describe('トランスクリプトの保持', () => {
     const bar = { nowLabel: 'いま 1.5 GB', projLabel: '10 年後に約 178 GB', freeLabel: '空き 400 GB', nowPct: 0.4, projPct: 44, warn: false };
     const retention = { days: 3650, options: [{ value: '30', label: '30 日' }, { value: '90', label: '90 日' }, { value: '365', label: '1 年' }, { value: '3650', label: '10 年' }], writable: true, reason: null, valueLabel: '10 年', bar, syncNote: true };
-    it('切り替えの帯で選ぶと確認を開き、今の値を押しても何も出さない', () => {
+    it('切り替えのバナーで選ぶと確認を開き、今の値を押しても何も出さない', () => {
       const onAction = vi.fn();
       render(ui(at('agentClaude', { retention }), onAction));
       expect(screen.getByText('会話を残す期間')).toBeInTheDocument();
@@ -392,7 +392,7 @@ describe('設定のセッション', () => {
       fireEvent.click(screen.getByRole('radio', { name: '10 年' }));
       expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'retention.edit' }));
     });
-    it('書けないときは帯を出さず、値と理由を出す', () => {
+    it('書けないときはバナーを出さず、値と理由を出す', () => {
       render(ui(at('agentClaude', { retention: { ...retention, days: 14, writable: false, reason: '組織の設定で管理されています', valueLabel: '14 日' } })));
       expect(screen.queryByRole('radio', { name: '1 年' })).toBeNull();
       expect(screen.getByText(/組織の設定で管理されています/)).toBeInTheDocument();
@@ -433,7 +433,7 @@ describe('設定のクラウド同期', () => {
     render(ui(at('cloud')));
     expect(screen.getByText(lead)).toBeInTheDocument();
   });
-  it('「他の PC からの送信を受ける」のスイッチは、入りの値を映し、押すと切る設定を送る。説明は ⓘ に畳む', () => {
+  it('「他の PC からの送信を受ける」のスイッチは、入りの値を映し、押すと切る設定を送る。説明は ⓘ に折りたたむ', () => {
     const onAction = vi.fn();
     const { unmount } = render(ui(at('cloud', { cloud: cloudProps({ peerChatAccept: true }) }), onAction));
     const sw = screen.getByRole('switch', { name: '他の PC からの送信を受ける' });
@@ -447,13 +447,13 @@ describe('設定のクラウド同期', () => {
     fireEvent.click(off);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { peerChatAcceptFromPeers: true } });
     fireEvent.click(screen.getByRole('button', { name: '他の PC からの送信を受けるの説明' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('切ると、送信、回答、中断を受け付けません。');
+    expect(screen.getByRole('dialog')).toHaveTextContent('オフにすると、送信、回答、中断を受け付けません。');
   });
   it('クラウドに参加していない PC には、このスイッチを出さない', () => {
     render(ui(at('cloud', { cloud: cloudProps({ configured: false, url: null, state: 'off', devices: [], peerChatAccept: true }) })));
     expect(screen.queryByRole('switch', { name: '他の PC からの送信を受ける' })).toBeNull();
   });
-  it('同期している人には、状態の札と、状態、操作、PC の一覧、設定の同期、使用量を上から並べる', () => {
+  it('同期している人には、状態の表示と、状態、操作、PC の一覧、設定の同期、使用量を上から並べる', () => {
     render(ui(at('cloud', { cloud: cloudProps() })));
     expect(screen.getByRole('heading', { level: 2, name: /^クラウド同期/ })).toHaveTextContent('同期済み');
     expect(screen.getByRole('heading', { level: 3, name: '設定を同期' })).toBeInTheDocument();
@@ -486,7 +486,7 @@ describe('設定のクラウド同期', () => {
     expect(screen.queryByText(/この PC だけで使用しています/)).toBeNull();
     expect(screen.getByRole('button', { name: '参加コードで参加' })).toBeInTheDocument();
   });
-  it('古い形式の帯は、題の行の右に「エージェントで調査…」を置き、帯の文を入れて調べさせる', () => {
+  it('古い形式のバナーは、題の行の右に「エージェントで調査…」を置き、バナーの文を入れて調べさせる', () => {
     const onAction = vi.fn();
     render(ui(at('cloud', { cloud: cloudProps({ configured: false, url: null, state: 'off', devices: [], legacy: { statusCommand: 'hangar cloud status', docUrl: 'https://example.test/d' } }) }), onAction));
     const band = screen.getByRole('alert');
@@ -495,7 +495,7 @@ describe('設定のクラウド同期', () => {
     expect(sent).toMatchObject({ op: 'cloudLegacy' });
     expect(sent.message).toMatch(/^クラウドの再構築が必要です\n/);
   });
-  it('印の無い未参加の PC には、再構築の帯を出さない', () => {
+  it('印の無い未参加の PC には、再構築のバナーを出さない', () => {
     render(ui(at('cloud', { cloud: cloudProps({ configured: false, url: null, state: 'off', devices: [], legacy: null }) })));
     expect(screen.queryByText('クラウドの再構築が必要です')).toBeNull();
     expect(screen.getByText(/この PC だけで使用しています/)).toBeInTheDocument();
@@ -555,7 +555,7 @@ describe('設定のクラウド同期', () => {
     fireEvent.click(screen.getByRole('button', { name: '同期を再開' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'sync.pause', paused: false });
   });
-  it('上限で退いている間は、状態の札を止まった色で言い、今すぐ同期だけを出す', () => {
+  it('上限で退いている間は、状態の表示を止まった色で言い、今すぐ同期だけを出す', () => {
     const onAction = vi.fn();
     render(ui(at('cloud', { cloud: cloudProps({ state: 'paused', paused: false, limited: true, stateLabel: '無料枠の上限で停止 · 9:00 にリセット', badge: { text: '無料枠の上限で停止', tone: 'stop' } }) }), onAction));
     expect(screen.getByText('状態 無料枠の上限で停止 · 9:00 にリセット')).toBeInTheDocument();
@@ -627,11 +627,11 @@ describe('設定の連携', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Codex のアカウント' })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem').map((li) => li.querySelector('.account-set-name')?.textContent).filter(Boolean)).toEqual(['個人', '会社用']);
   });
-  it('Codex のアカウントが届いていなければ、Codex の節に一覧を出さない', () => {
+  it('Codex のアカウントが到着していなければ、Codex の節に一覧を出さない', () => {
     render(ui(at('agentCodex')));
     expect(screen.queryByRole('heading', { level: 3, name: 'Codex のアカウント' })).toBeNull();
   });
-  it('アカウントがまだ届いていなければ、節を出さない', () => {
+  it('アカウントがまだ到着していなければ、節を出さない', () => {
     render(ui(at('agentClaude', { accounts: { list: [], colors: ACCOUNT_COLORS } })));
     expect(screen.queryByRole('heading', { level: 3, name: 'Claude Code のアカウント' })).toBeNull();
   });
@@ -647,7 +647,7 @@ describe('設定の連携', () => {
       Element.prototype.scrollIntoView = orig;
     }
   });
-  it('帯から来たとき（focus が tmux など）、その欄を淡い黄で目立たせて、入力欄へフォーカスを置く', () => {
+  it('バナーから来たとき（focus が tmux など）、その欄を淡い黄で目立たせて、入力欄へフォーカスを置く', () => {
     for (const [section, focus, label] of [['environment', 'tmux', 'tmux のパス'], ['agentClaude', 'claude', 'claude のパス'], ['sessions', 'workspace', '新しいディレクトリの作成先']] as const) {
       const { unmount } = render(ui(at(section, { focus })));
       const input = screen.getByLabelText(label);
@@ -665,18 +665,18 @@ describe('設定の連携', () => {
   it('Codex の節は、リード、Codex の面、codex のパスの順に並べ、切のままでも「有効にする」の行は出す。Claude 専用の行は置かない', () => {
     render(ui(at('agentCodex')));
     const group = screen.getByRole('group', { name: /^Codex/ });
-    expect(within(group).getByText('Codex にだけ効く設定です。アカウントごとにログインを分けます。設定と会話の履歴は ~/.codex を共有します。')).toBeInTheDocument();
+    expect(within(group).getByText('Codex にだけ適用される設定です。アカウントごとにログインを分けます。設定と会話の履歴は ~/.codex を共有します。')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Codex を有効にする' })).toHaveAttribute('aria-checked', 'false');
     expect(document.getElementById('settings-codex')!.nextElementSibling).toContainElement(screen.getByLabelText('codex のパス'));
     expect(screen.queryByLabelText('claude のパス')).toBeNull();
     expect(screen.queryByText('MCP サーバー')).toBeNull();
-    // 見出しの絵とベータの札は、節の見出しが出す（面の中では重ねない）。
+    // 見出しの絵とベータのバッジは、節の見出しが出す（面の中では重ねない）。
     expect(within(screen.getByRole('heading', { level: 2 })).getByText('ベータ')).toBeInTheDocument();
     expect(group.querySelectorAll('.tag-beta')).toHaveLength(1);
   });
   it('opencode の節は、リード、opencode の面、opencode のパスの順に並べる（面が偽なら面は出さない）', () => {
     const { unmount } = render(ui(at('agentOpencode')));
-    expect(screen.getByText('opencode にだけ効く設定です。')).toBeInTheDocument();
+    expect(screen.getByText('opencode にだけ適用される設定です。')).toBeInTheDocument();
     expect(document.getElementById('settings-opencode')!.nextElementSibling).toContainElement(screen.getByLabelText('opencode のパス'));
     unmount();
     render(ui(at('agentOpencode', { opencode: { ...settingsProps().opencode, available: false } })));
@@ -712,7 +712,7 @@ describe('設定の連携', () => {
       Element.prototype.scrollIntoView = orig;
     }
   });
-  it('MCP の登録を札で出す', () => {
+  it('MCP の登録をラベルで出す', () => {
     const { rerender } = render(ui(at('agentClaude', { mcpRegistered: true })));
     const mcp = () => within(screen.getByRole('heading', { name: /^MCP/ }).closest('section')!);
     expect(mcp().getByText('登録済み')).toBeInTheDocument();
@@ -755,7 +755,7 @@ describe('設定の連携', () => {
       render(ui(at('agentClaude', { statusline: { command: null, scriptPath: null, installed: false } })));
       expect(screen.getByText('ステータスラインの設定が見つかりません')).toBeTruthy();
     });
-    it('まだ届いていなければ読み込み中を出す', () => {
+    it('まだ到着していなければ読み込み中を出す', () => {
       render(ui(at('agentClaude', { statusline: null })));
       expect(screen.getByText('読み込み中…')).toBeTruthy();
     });
@@ -788,10 +788,10 @@ describe('設定の連携', () => {
       expect(screen.getByRole('heading', { name: /^ステータスライン/ })).toBeInTheDocument();
     });
   });
-  describe('殻の中の連携（ボタンで殻に頼む）', () => {
+  describe('デスクトップアプリの中の連携（ボタンで Rust 側に頼む）', () => {
     const desktop = (over: Partial<SettingsProps['integrations']> = {}) => at('agentClaude', { integrations: integrationsProps({ desktop: true, ...over }) });
     const card = (name: RegExp) => within(screen.getByRole('heading', { name }).closest('section')!);
-    it('書き込む先とバックアップの添え書きをボタンの横に出し、押すと殻に頼む。コマンドは「ターミナルで行うとき」に畳む', () => {
+    it('書き込む先とバックアップの添え書きをボタンの横に出し、押すと Rust 側に頼む。コマンドは「ターミナルで行うとき」に折りたたむ', () => {
       const onAction = vi.fn();
       render(ui(desktop(), onAction));
       const mcp = card(/^MCP/);
@@ -834,7 +834,7 @@ describe('設定の連携', () => {
       ],
     };
     const DRIFT = { verifiedVersion: '2.1.292', localVersion: '2.1.300', driftCount: 3 };
-    /** 互換の節。見出しの名前には右端の札の文も入る。 */
+    /** 互換の節。見出しの名前には右端のバッジの文も入る。 */
     const section = () => screen.getByRole('heading', { level: 3, name: /^Claude Code との互換/ }).closest('section')!;
     it('互換の節は、Claude Code の節の中の連携の先頭に置く', () => {
       render(ui(at('agentClaude')));
@@ -842,20 +842,20 @@ describe('設定の連携', () => {
       const heads = within(link).getAllByRole('heading', { level: 3 });
       expect(heads[heads.findIndex((h) => /^Claude Code との互換/.test(h.textContent ?? '')) + 1]).toHaveTextContent(/^ステータスライン/);
     });
-    it('準備の確かめが届く前は、本文の下に「確かめています」と出し、札は出さない', () => {
+    it('準備の確かめが到着する前は、本文の下に「確かめています」と出し、バッジは出さない', () => {
       render(ui(at('agentClaude', { compat: null })));
       expect(within(section()).getByText('確認中…')).toBeInTheDocument();
       fireEvent.click(within(section()).getByRole('button', { name: 'Claude Code との互換性の説明' }));
       expect(screen.getByRole('dialog')).toHaveTextContent('hangar は Claude Code のトランスクリプト、状態ファイル、ステータスライン、~/.claude の内容、CLI の出力、画面出力を読み取ります。未知の形式を検出すると、ここに表示します。');
     });
-    it('問題なしは緑の札で、手元の版と確かめた版を出す', () => {
+    it('問題なしは緑のバッジで、この PC の版と確かめた版を出す', () => {
       render(ui(at('agentClaude', { compat: presentCompat(translator('ja'), { verifiedVersion: '2.1.292', localVersion: '2.1.292', driftCount: 0 }, null, '') })));
       expect(within(section()).getByText('問題なし')).toHaveAttribute('data-tone', 'ok');
       expect(section()).toHaveTextContent('インストール済みのバージョン 2.1.292');
       expect(section()).toHaveTextContent('検証済みのバージョン 2.1.292');
       expect(within(section()).queryByRole('list', { name: '無効にした機能' })).toBeNull();
     });
-    it('未確認の版は灰色の札で、版の並びに止めていないことを添える', () => {
+    it('未確認の版は灰色のバッジで、版の並びに止めていないことを添える', () => {
       render(ui(at('agentClaude', { compat: presentCompat(translator('ja'), { verifiedVersion: '2.1.292', localVersion: '2.1.300', driftCount: 0 }, null, '') })));
       expect(within(section()).getByText('未検証のバージョン')).toHaveAttribute('data-tone', 'info');
       expect(section()).toHaveTextContent('インストール済みのバージョン 2.1.300');
@@ -863,7 +863,7 @@ describe('設定の連携', () => {
       // 止めた機能が無いので、調べる口は置かない。
       expect(within(section()).queryByRole('button', { name: 'エージェントで調査…' })).toBeNull();
     });
-    it('ずれは注意の札で、止めた機能の一覧を常に出し、細目は畳む。表の下に置き場と報告用に写す', () => {
+    it('ずれは注意のバッジで、止めた機能の一覧を常に出し、細目は折りたたむ。表の下に保存先と報告用に写す', () => {
       const onAction = vi.fn();
       const c = presentCompat(translator('ja'), DRIFT, DETAIL, '0.3.0');
       render(ui(at('agentClaude', { compat: c }), onAction));
@@ -879,7 +879,7 @@ describe('設定の連携', () => {
       expect(onAction).toHaveBeenCalledWith({ type: 'clipboard.copy', text: c.report });
       // その場で直す口は無いので、見出しの右に「エージェントで調査…」を置き、報告の文を入れて調べさせる。
       const inv = within(section().querySelector('h3')!).getByRole('button', { name: 'エージェントで調査…' });
-      expect(inv).toHaveAttribute('title', 'この注意の内容を入れた新しいセッションのダイアログを開きます。');
+      expect(inv).toHaveAttribute('title', 'この注意の内容を入力した状態で、新しいセッションのダイアログを開きます。');
       fireEvent.click(inv);
       expect(onAction).toHaveBeenCalledWith({ type: 'investigate.open', op: 'compat', agent: 'claude-code', message: c.report });
     });
@@ -898,14 +898,14 @@ describe('設定の連携', () => {
   });
 });
 
-describe('設定の連携の末尾の「Claude Code に環境を見てもらう」の札', () => {
+describe('設定の連携の末尾の「Claude Code に環境を見てもらう」のカード', () => {
   const guide = { prompt: '~/.agent-hangar/setup-guide.md（v0.7.0 sha256:3f9a1c2e）を読んで、私の環境を診断して。書き換えは私が承認してから', version: '0.7.0', launch: false };
   const card = () => screen.getByRole('heading', { name: /Claude Code で環境を診断/ }).closest('section') as HTMLElement;
 
-  it('連携の節の最後の札に、題、版の札、説明、貼る一言をそのまま見せる', () => {
+  it('連携の節の最後のカードに、題、版のバッジ、説明、貼る一言をそのまま見せる', () => {
     const { container } = render(ui(at('agentClaude', { setupGuide: guide })));
     const c = card();
-    // 最後の札は claude のパスの欄で、環境を診断する札はその 1 つ前に置く。
+    // 最後のカードは claude のパスの欄で、環境を診断するカードはその 1 つ前に置く。
     const sections = container.querySelectorAll('.settings-group > section');
     expect(sections[sections.length - 2]).toBe(c);
     expect(within(c).getByText('v0.7.0')).toBeInTheDocument();
@@ -926,7 +926,7 @@ describe('設定の連携の末尾の「Claude Code に環境を見てもらう�
     expect(within(card()).getByRole('button', { name: 'コピーしました' })).toBeInTheDocument();
   });
 
-  it('「手引きの中身を表示」は写した md をエディタで開く', () => {
+  it('「手引きの中身を表示」はコピーした md をエディタで開く', () => {
     const onAction = vi.fn();
     render(ui(at('agentClaude', { setupGuide: guide }), onAction));
     fireEvent.click(within(card()).getByRole('button', { name: 'セットアップのすゝめを表示' }));
@@ -940,28 +940,28 @@ describe('設定の連携の末尾の「Claude Code に環境を見てもらう�
     expect(within(c).queryByText(guide.prompt)).toBeNull();
     expect(within(c).queryByRole('button', { name: 'コピー' })).toBeNull();
     const button = within(c).getByRole('button', { name: 'エージェントで診断…' });
-    expect(button).toHaveAttribute('title', '診断の依頼を入れた新しいセッションのダイアログを開きます。');
+    expect(button).toHaveAttribute('title', '診断の依頼を入力した状態で、新しいセッションのダイアログを開きます。');
     fireEvent.click(button);
     expect(onAction).toHaveBeenCalledWith({ type: 'setupGuide.launch' });
     // 足（注記と中身の表示）は残す。
     expect(within(c).getByRole('button', { name: 'セットアップのすゝめを表示' })).toBeInTheDocument();
   });
 
-  it('写しが取れていなければ札を出さない', () => {
+  it('コピーが取れていなければカードを出さない', () => {
     render(ui(at('agentClaude', { setupGuide: null })));
     expect(screen.queryByRole('heading', { name: /Claude Code で環境を診断/ })).toBeNull();
   });
 });
 
-describe('設定のセッションの「Claude Code に渡す設定」と「新しいセッション」（1e）', () => {
+describe('設定のセッションの「起動時に Claude Code へ適用する設定」と「新しいセッション」（1e）', () => {
   it('3 つを行にし、切れない 2 つに「常に」を添え、2 つのスイッチは追記の行の中に置く', () => {
     render(ui(at('agentClaude')));
-    const box = screen.getByRole('region', { name: 'Claude Code に渡す設定' });
-    fireEvent.click(within(box).getByRole('button', { name: 'Claude Code に渡す設定の説明' }));
-    // 足す範囲の例外と、効く時期は、見出しの横の ⓘ に畳む。
-    expect(screen.getByRole('dialog')).toHaveTextContent('ターミナルから直接起動した Claude Code には追加しません。');
+    const box = screen.getByRole('region', { name: '起動時に Claude Code へ適用する設定' });
+    fireEvent.click(within(box).getByRole('button', { name: '起動時に Claude Code へ適用する設定の説明' }));
+    // 足す範囲の例外と、効く時期は、見出しの横の ⓘ に折りたたむ。
+    expect(screen.getByRole('dialog')).toHaveTextContent('ターミナルから直接起動した Claude Code には適用しません。');
     expect(screen.getByRole('dialog')).toHaveTextContent('次に起動・再開したセッションから有効になります。');
-    fireEvent.click(within(box).getByRole('button', { name: 'Claude Code に渡す設定の説明' }));
+    fireEvent.click(within(box).getByRole('button', { name: '起動時に Claude Code へ適用する設定の説明' }));
     const items = within(box).getAllByRole('listitem');
     expect(items.map((li) => li.querySelector('.add-t')?.textContent)).toEqual(['MCP の設定', '入力待ちと許可の確認を通知する hook', 'システムプロンプトの追記']);
     expect(within(items[0]!).getByText('常に')).toBeInTheDocument();
@@ -994,19 +994,19 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     expect(screen.getByText('既定の文')).toHaveAttribute('data-default', 'true');
     expect(screen.queryByText('静かにしてほしい')).toBeNull();
   });
-  it('「エージェントで変える…」は、種を入れた新しいセッションのダイアログを開く（起動はしない）', () => {
+  it('「エージェントで変更…」は、種を入れた新しいセッションのダイアログを開く（起動はしない）', () => {
     const onAction = vi.fn();
     render(ui(at('general', { notifyRules: rulesProps() }), onAction));
-    fireEvent.click(screen.getByRole('button', { name: 'エージェントで変える…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'エージェントで変更…' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'session.new.open', scratch: true, seed: { request: '知らせ方を変えたい。', quote: '' } });
   });
   it('「Remote Control を付けて起動する」の切り替えが PATCH { remoteControl } を送る。説明に、claude.ai のログインのアカウントだけで効く旨がある', () => {
     const onAction = vi.fn();
     render(ui(at('agentClaude'), onAction));
-    // 起動の既定なので、「新しいセッション」の小見出しの下に置く（Claude Code に渡す設定の線の外）。
+    // 起動の既定なので、「新しいセッション」の小見出しの下に置く（起動時に Claude Code へ適用する設定の線の外）。
     const sw = screen.getByRole('switch', { name: 'Remote Control を付けて起動する' });
     expect(sw.closest('section')!.querySelector('h3')).toHaveTextContent('新しいセッション');
-    expect(screen.getByRole('region', { name: 'Claude Code に渡す設定' })).not.toContainElement(sw);
+    expect(screen.getByRole('region', { name: '起動時に Claude Code へ適用する設定' })).not.toContainElement(sw);
     expect(sw).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Remote Control を付けて起動するの説明' }));
     expect(screen.getByRole('dialog')).toHaveTextContent(/claude\.ai でログインしたアカウントだけで有効です/);
@@ -1050,10 +1050,10 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     fireEvent.click(sw);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { orchestrator: { enabled: true } } });
   });
-  it('統括の札で、アカウント、モデル、effort を選ぶと、その項目だけを保存する', () => {
+  it('統括のチップで、アカウント、モデル、effort を選ぶと、その項目だけを保存する', () => {
     const onAction = vi.fn();
     render(ui(atOrch({ orchestrator: orch() }), onAction));
-    // 設定のアカウントが null のときは、既定の表示（先頭の選べるアカウント）に寄せる。
+    // 設定のアカウントが null のときは、既定の表示（先頭の選べるアカウント）に揃える。
     fireEvent.click(screen.getByRole('button', { name: /アカウント/ }));
     fireEvent.click(screen.getByRole('option', { name: /サブ/ }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { orchestrator: { account: 'a2' } } });
@@ -1065,7 +1065,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { orchestrator: { effort: 'high' } } });
   });
   const cxModels = [{ id: 'gpt-x', label: 'GPT X', description: '', efforts: [{ id: 'low', description: '' }, { id: 'medium', description: '' }], defaultEffort: 'medium' }];
-  it('統括のアプリの札は、設定で有効なアプリが 2 つ以上のときだけ出し、替えるとモデルと effort とアカウントを空に戻して一緒に保存する', async () => {
+  it('統括のアプリのチップは、設定で有効なアプリが 2 つ以上のときだけ出し、替えるとモデルと effort とアカウントを空に戻して一緒に保存する', async () => {
     const onAction = vi.fn();
     const { unmount } = render(ui(atOrch({ orchestrator: orch() }), onAction));
     expect(screen.queryByRole('button', { name: /^エージェント/ })).toBeNull();
@@ -1082,7 +1082,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     fireEvent.click(screen.getByRole('option', { name: /Claude Code/ }));
     await waitFor(() => { expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { orchestrator: { agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null } } }); });
   });
-  it('統括のアプリが Codex のときは、Codex の札（モデルの一覧、推論）に替わり、権限の札と Claude の札は出ない', () => {
+  it('統括のアプリが Codex のときは、Codex のチップ（モデルの一覧、推論）に替わり、権限のチップと Claude のチップは出ない', () => {
     const onAction = vi.fn();
     render(ui(atOrch({ orchestrator: orch({ agent: 'codex', agents: ['claude-code', 'codex'], model: '', effort: '', codex: { model: '', models: cxModels, effort: 'medium', efforts: cxModels[0]!.efforts } }) }), onAction));
     expect(screen.queryByRole('button', { name: /権限/ })).toBeNull();
@@ -1096,7 +1096,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     // Codex の一覧は、Codex が統括のアプリのときに読む。
     expect(onAction).toHaveBeenCalledWith({ type: 'codex.options' });
   });
-  it('統括のアプリが opencode のときは、モデルの小窓（接続先ごとのまとまり）だけを出し、アカウントと effort の札は出さない', () => {
+  it('統括のアプリが opencode のときは、モデルのポップオーバー（接続先ごとのまとまり）だけを出し、アカウントと effort のチップは出さない', () => {
     const onAction = vi.fn();
     const models = [{ id: 'lmstudio/qwen3.5-9b', label: 'Qwen3.5 9B', group: 'LM Studio', provider: 'lmstudio', tools: true, context: null, cost: null }];
     render(ui(atOrch({ orchestrator: orch({ agent: 'opencode', agents: ['claude-code', 'opencode'], model: '', effort: '', accounts: [], opencode: { model: '', models, providers: [{ id: 'lmstudio', name: 'LM Studio', where: 'device' }], defaultModel: null, pricesAt: null, fetchedAt: 1, reloading: false } }) }), onAction));
@@ -1109,12 +1109,12 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     // opencode の一覧は、場所を決めずに読む（統括はプロジェクトに属さない）。
     expect(onAction).toHaveBeenCalledWith({ type: 'opencode.options', dir: null });
   });
-  it('アカウントが 1 つの PC では、アカウントの札を出さない', () => {
+  it('アカウントが 1 つの PC では、アカウントのチップを出さない', () => {
     render(ui(atOrch({ orchestrator: orch({ accounts: [{ value: 'a1', label: 'メイン', color: '#c96', disabled: false }] }) })));
     expect(screen.queryByRole('button', { name: /アカウント/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^モデル/ })).toBeInTheDocument();
   });
-  it('統括を切ると、札の行と声が畳まれて消える（モーションを切った環境では即座に）', () => {
+  it('統括を切ると、チップの行と声が折りたたまれて消える（モーションを切った環境では即座に）', () => {
     render(ui(atOrch({ orchestrator: orch({ on: false }), voice: { voice: DEFAULT_VOICE, available: true, speakingId: null, catalog: null } })));
     expect(screen.queryByRole('button', { name: /^モデル/ })).toBeNull();
     expect(screen.queryByRole('group', { name: '統括の声' })).toBeNull();
@@ -1124,7 +1124,7 @@ describe('設定のセッションの「Claude Code に渡す設定」と「新�
     expect(screen.queryByRole('switch', { name: '統括' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^モデル/ })).toBeNull();
   });
-  it('全文の畳みは、段落の名前を添え、切った段落は打ち消し線で残し、差し込む値は印にする', () => {
+  it('全文の折りたたみは、段落の名前を添え、切った段落は打ち消し線で残し、差し込む値は印にする', () => {
     const full = presentInjection(translator('ja'), { askStatusAtEnd: true, liveHints: false, notifyUser: true });
     render(ui(at('agentClaude', { injection: { askStatusAtEnd: true, liveHints: false, remoteControl: true, defaultModel: null, full } })));
     const details = screen.getByText('追加する指示の全文を表示').closest('details')!;
@@ -1424,7 +1424,7 @@ describe('設定の環境と、セッションの節の作成先', () => {
     expect(screen.getByLabelText('新しいディレクトリの作成先')).toHaveValue('/w2');
   });
   it('claude のパスを保存する', () => {
-    // .app から起こすと PATH で claude を引けない。欄が無いと、起動が 400 で断られたまま直せない。
+    // .app から起動すると PATH で claude を引けない。欄が無いと、起動が 400 で断られたまま直せない。
     const onAction = vi.fn();
     render(ui(at('agentClaude'), onAction));
     typeAndLeave('claude のパス', ' /Users/x/.local/bin/claude ');
@@ -1471,7 +1471,7 @@ describe('設定の読む面', () => {
 // 段 6 の B3。環境の節（旧 ツール）の先頭に、psmux（tmux）の状態の行を置く。
 describe('設定の環境の psmux と tmux の行', () => {
   const missing = { name: 'psmux', windows: true, installed: false, version: null, path: null, command: 'winget install marlocarlo.psmux', checking: false, stillMissing: false, outdated: null };
-  it('未インストールなら札と入れるコマンドと再確認を出す', () => {
+  it('未インストールならバッジと入れるコマンドと再確認を出す', () => {
     const onAction = vi.fn();
     render(ui(at('environment', { mux: missing }), onAction));
     const sec = within(screen.getByRole('region', { name: 'psmux' }));
@@ -1487,7 +1487,7 @@ describe('設定の環境の psmux と tmux の行', () => {
     render(ui(at('environment', { mux: { ...missing, checking: true } })));
     expect(screen.getByRole('button', { name: '確認中…' })).toBeDisabled();
   });
-  it('インストール済みなら札と版とパスを出し、コマンドは出さない', () => {
+  it('インストール済みならバッジと版とパスを出し、コマンドは出さない', () => {
     render(ui(at('environment', { mux: { ...missing, name: 'tmux', windows: false, installed: true, version: '3.4', path: '/opt/homebrew/bin/tmux', command: 'brew install tmux' } })));
     const sec = within(screen.getByRole('region', { name: 'tmux' }));
     expect(sec.getByText('インストール済み')).toBeInTheDocument();
@@ -1496,7 +1496,7 @@ describe('設定の環境の psmux と tmux の行', () => {
     expect(sec.getByRole('button', { name: '再確認' })).toBeEnabled();
   });
   // psmux 3.4.0 未満（issue #245）。上げ方の注意 2 点とコマンドを本文に出す（設定 A）。
-  it('古い psmux なら「更新が必要」の札と、止まることと外の PowerShell の注意、上げるコマンド、再確認を出す', () => {
+  it('古い psmux なら「更新が必要」のバッジと、止まることと外の PowerShell の注意、上げるコマンド、再確認を出す', () => {
     const command = 'Get-Process psmux -ErrorAction SilentlyContinue | Stop-Process -Force; winget upgrade marlocarlo.psmux; tmux -V';
     const onAction = vi.fn();
     render(ui(at('environment', { mux: { ...missing, installed: true, version: '3.3.8', path: 'C:\\x\\psmux.exe', outdated: { min: '3.4.0', command } } }), onAction));
@@ -1510,7 +1510,7 @@ describe('設定の環境の psmux と tmux の行', () => {
     fireEvent.click(sec.getByRole('button', { name: '再確認' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'mux.recheck' });
   });
-  it('準備の確かめが届く前は行を出さない', () => {
+  it('準備の確かめが到着する前は行を出さない', () => {
     render(ui(at('environment', { mux: null })));
     expect(screen.queryByRole('region', { name: 'psmux' })).toBeNull();
   });
@@ -1522,7 +1522,7 @@ describe('Hangar について（更新）の節', () => {
     render(<ActionRoot onAction={onAction}><SettingsScreen {...p} /></ActionRoot>);
     return onAction;
   }
-  it('版と最終確認、見出しの札、更新を確認、知らせのスイッチを出す', () => {
+  it('版と最終確認、見出しのバッジ、更新を確認、知らせのスイッチを出す', () => {
     const onAction = mountAt(at('about'));
     const group = screen.getByRole('group', { name: /^Hangar について/ });
     expect(within(group).getByText('最新')).toBeInTheDocument();
@@ -1546,17 +1546,17 @@ describe('Hangar について（更新）の節', () => {
     mountAt(at('about', { update: updateProps({ pending: { title: 'Hangar 1.5.0', detail: null, progress: { percent: 40, label: '40%' }, actions: [] } }) }));
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
   });
-  it('殻が updater を持たないとき（ブラウザ）は、更新の段の代わりにバージョンの行と 1 文だけを出す', () => {
+  it('Rust 側が updater を持たないとき（ブラウザ）は、更新の段の代わりにバージョンの行と 1 文だけを出す', () => {
     mountAt(at('about', { version: '0.3.0', update: updateProps({ supported: false }) }));
     const row = screen.getByText('バージョン 0.3.0').closest('.set-row')!;
     expect(row).toHaveTextContent('更新の確認はデスクトップアプリで行います。');
     expect(screen.queryByRole('button', { name: '更新を確認' })).toBeNull();
     expect(screen.queryByRole('switch', { name: '更新を通知する' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'リリースノート' })).toBeNull();
-    // 見出しの更新の札も出さない。
+    // 見出しの更新のバッジも出さない。
     expect(screen.getByRole('heading', { level: 2, name: /^Hangar について/ }).querySelector('.badge')).toBeNull();
   });
-  it('殻の中でもブラウザでも、更新の下に「この PC」の名前と ID を出し、agent-hangar の版の行は出さない', () => {
+  it('デスクトップアプリの中でもブラウザでも、更新の下に「この PC」の名前と ID を出し、agent-hangar の版の行は出さない', () => {
     for (const supported of [true, false]) {
       const { unmount } = render(ui(at('about', { version: '0.3.0', update: updateProps({ supported }) })));
       const pc = screen.getByRole('heading', { level: 3, name: 'この PC' }).closest('section')!;
@@ -1583,7 +1583,7 @@ describe('Hangar について（更新）の節', () => {
     fireEvent.click(screen.getByRole('button', { name: /1\.4\.2/ }));
     expect(screen.queryByText('直した。')).toBeNull();
   });
-  it('開いている版があれば「すべて閉じる」で全部畳み、全部畳んでいれば「すべて開く」で全部開く', () => {
+  it('開いている版があれば「すべて閉じる」で全部折りたたみ、全部折りたたんでいれば「すべて開く」で全部開く', () => {
     mountAt(at('about', { update: updateProps({ notes: [
       { version: '1.4.2', tag: '使用中', before: null, points: ['直した。'], count: '1 件', open: true, body: '- 直した。' },
       { version: '1.4.1', tag: null, before: null, points: ['足した。'], count: '1 件', open: false, body: '- 足した。' },
@@ -1609,7 +1609,7 @@ describe('Hangar について（更新）の節', () => {
     fireEvent.click(screen.getByRole('button', { name: '要点だけにする' }));
     expect(screen.queryByText('足した。本文の続き。')).toBeNull();
   });
-  it('要点を拾えない版は、はじめから本文を出す', () => {
+  it('要点を読み取れない版は、はじめから本文を出す', () => {
     mountAt(at('about', { update: updateProps({ notes: [
       { version: '1.4.0', tag: null, before: null, points: [], count: null, open: true, body: '前書きだけの版。' },
     ] }) }));
@@ -1618,7 +1618,7 @@ describe('Hangar について（更新）の節', () => {
   });
 });
 
-describe('設定の説明は見出しの横の ⓘ に畳む（lean-labels の組 2）', () => {
+describe('設定の説明は見出しの横の ⓘ に折りたたむ（lean-labels の組 2）', () => {
   const tip = (label: string) => screen.getByRole('button', { name: `${label}の説明` });
   it('一般の行の説明は常には出さず、見出しの横の ⓘ を押すと浮かぶ', () => {
     render(ui(at('general')));
@@ -1630,17 +1630,17 @@ describe('設定の説明は見出しの横の ⓘ に畳む（lean-labels の�
     }
     expect(screen.queryByText(/入力待ちのセッションを/)).toBeNull();
   });
-  it('Claude Code の節の行の説明も、見出しの横の ⓘ に畳む', () => {
+  it('Claude Code の節の行の説明も、見出しの横の ⓘ に折りたたむ', () => {
     render(ui(at('agentClaude')));
     for (const label of ['デフォルトのモデル', 'Remote Control を付けて起動する']) expect(tip(label)).toBeInTheDocument();
   });
-  it('セッションの行の説明も、見出しの横の ⓘ に畳む', () => {
+  it('セッションの行の説明も、見出しの横の ⓘ に折りたたむ', () => {
     render(ui(at('sessions')));
     for (const label of ['新しいディレクトリの作成先', '停止したセッションを自動で Done にする', '長期間アクティビティの無いセッションも Done にする', 'Done と Archived にしたセッションを停止する']) {
       expect(tip(label)).toBeInTheDocument();
     }
   });
-  it('通知が拒否されているときの案内は、ⓘ に畳まずに常に出す', () => {
+  it('通知が拒否されているときの案内は、ⓘ に折りたたまずに常に出す', () => {
     render(ui(at('general', { notify: { available: true, on: false, blocked: true } })));
     expect(screen.getByText(/「通知」で Hangar を許可してください/)).toBeInTheDocument();
   });
@@ -1658,7 +1658,7 @@ describe('設定の説明は見出しの横の ⓘ に畳む（lean-labels の�
     render(ui(at('cloud', { cloud: cloudProps({ configured: false, url: null, state: 'off', devices: [] }) })));
     expect(screen.queryByText(/クリックすると、ターミナルで実行するコマンドを表示します/)).toBeNull();
   });
-  it('環境の「プロジェクトの登録」の行には説明を添えず、セッションの作成先の説明は ⓘ に畳む', () => {
+  it('環境の「プロジェクトの登録」の行には説明を添えず、セッションの作成先の説明は ⓘ に折りたたむ', () => {
     const { unmount } = render(ui(at('environment')));
     expect(screen.queryByText('ディレクトリをまとめてプロジェクトとして登録します。')).toBeNull();
     unmount();

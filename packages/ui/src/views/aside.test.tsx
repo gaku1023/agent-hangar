@@ -24,7 +24,7 @@ describe('裏だけ動いている', () => {
     expect(container.querySelector('.dot')).not.toHaveAttribute('data-aside');
     expect(screen.getByLabelText('入力待ち')).toBeInTheDocument();
   });
-  it('端末の縁は裏だけの灯にする', () => {
+  it('端末の枠線は裏だけの灯にする', () => {
     const { container } = render(<TerminalHostContext.Provider value={fakeHost()}><TerminalPane tabId="t1" hint={null} live="busy" aside /></TerminalHostContext.Provider>);
     expect(container.querySelector('.term-pane')).toHaveAttribute('data-live', 'aside');
   });

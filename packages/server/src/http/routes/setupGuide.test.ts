@@ -15,7 +15,7 @@ const get = (app: ReturnType<typeof createApp>) => app.request('/api/setup-guide
 const open = (app: ReturnType<typeof createApp>, body?: unknown) => app.request('/api/setup-guide/open', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
 describe('GET /api/setup-guide', () => {
-  it('置き場へ写し、場所、アプリの版、ハッシュ、貼る一言を返す', async () => {
+  it('ディレクトリへコピー、場所、アプリの版、ハッシュ、貼る一言を返す', async () => {
     t = await testDeps();
     const app = createApp(t.deps);
     const r = await get(app);
@@ -46,7 +46,7 @@ describe('GET /api/setup-guide', () => {
 });
 
 describe('POST /api/setup-guide/open', () => {
-  it('写した本編をエディタで開く', async () => {
+  it('コピーした本編をエディタで開く', async () => {
     t = await testDeps();
     const r = await open(createApp(t.deps));
     expect(r.status).toBe(204);

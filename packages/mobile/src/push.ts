@@ -4,7 +4,7 @@
  * 「通知を受け取る」で、利用者の操作の中で Notification.requestPermission を呼び、許されたら Worker の VAPID の公開鍵（GET /m/push/key）で PushManager.subscribe し、購読を PUT /m/push/subscription で Worker に置く。
  * 購読と一緒に、鳴らさない夜の時間帯（quiet、既定は 23:00〜7:00、設定の通知のページで変える）と、端末の今の tzOffset を送る。
  * 通知の中身はスマホ用の鍵で封じてあり、開くのはサービスワーカー（public/sw.js）である。
- * 手元には、どの接続で、どの購読を、どの夜の時間帯と tzOffset で置いたかだけを localStorage に持つ。
+ * ローカルには、どの接続で、どの購読を、どの夜の時間帯と tzOffset で置いたかだけを localStorage に持つ。
  * 開くたびに tzOffset が変わっていれば、同じ夜の時間帯のまま送り直す。
  */
 
@@ -143,7 +143,7 @@ const sameBytes = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean =>
   return x.every((v, i) => v === b[i]);
 };
 
-/** 購読を Worker に置き、手元に記録する。quiet は省かずに毎回送る（null は夜も鳴らす）。 */
+/** 購読を Worker に置き、ローカルに記録する。quiet は省かずに毎回送る（null は夜も鳴らす）。 */
 async function put(p: Pairing, sub: PushSubscription, tzOffset: number, quiet: Quiet): Promise<void> {
   const j = sub.toJSON();
   const keys = j.keys as { p256dh?: string; auth?: string } | undefined;
@@ -228,7 +228,7 @@ export async function turnOnPush(p: Pairing, o: Options & { quiet?: Quiet } = {}
   return { kind: 'on' };
 }
 
-/** 「通知を止める」。購読を外し、Worker の行を消す。Worker に送れなくても手元はオフにする（購読が無ければ push サービスが断り、Worker が行を消す）。 */
+/** 「通知を止める」。購読を外し、Worker の行を消す。Worker に送れなくてもローカルはオフにする（購読が無ければ push サービスが断り、Worker が行を消す）。 */
 export async function turnOffPush(p: Pairing): Promise<PushStatus> {
   const sub = await currentSubscription();
   await sub?.unsubscribe().catch(() => false);

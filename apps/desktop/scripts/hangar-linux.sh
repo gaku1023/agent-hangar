@@ -1,5 +1,5 @@
 #!/bin/sh
-# Linux の tar に入れる hangar コマンド。同梱の Node で、同梱の CLI を起こす。
+# Linux の tar に入れる hangar コマンド。同梱の Node で、同梱の CLI を起動する。
 # Mac 用の hangar.sh と違い、Node を探して回らない（Node は tar の中にある）。
 set -e
 # $0 が symlink（~/.local/bin/hangar など）のときは実体まで辿る。readlink -f は環境で挙動が違うので、一段ずつ辿る。

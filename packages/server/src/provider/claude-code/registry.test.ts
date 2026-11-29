@@ -6,7 +6,7 @@ import { REGISTRY_STATUS_GRACE_MS } from './compat/registry.ts';
 import type { Drift } from './compat/types.ts';
 import { goneOn, readRegistry, RegistryWatcher, UNREADABLE_CARRY_MS, WATCH_SETTLE_MS, watchDir, type WatchDir } from './registry.ts';
 
-/** 見本の登録の pid は実在しない。Windows の既定は動いていない pid の項目を読まないので、試験では全部読ませる。 */
+/** サンプルの登録の pid は実在しない。Windows の既定は動いていない pid の項目を読まないので、試験では全部読ませる。 */
 const ALL_ALIVE = (): boolean => false;
 
 describe('readRegistry', () => {
@@ -298,7 +298,7 @@ describe('RegistryWatcher', () => {
   });
 
   it('前から書かれている登録の欠けは、最初の読み取りで数える', () => {
-    // hangar を起こし直したとき、ずっと前から status の無い登録は待たない。
+    // hangar を起動し直したとき、ずっと前から status の無い登録は待たない。
     write(withoutStatus({ startedAt: Date.now() - REGISTRY_STATUS_GRACE_MS - 1 }));
     const seen: Drift[] = [];
     const w = new RegistryWatcher(dir, 500, ALL_ALIVE, undefined, { note: (d) => seen.push(d) });
@@ -399,7 +399,7 @@ describe('RegistryWatcher', () => {
   });
 
   it('renoteDrifts() の後は、登録が同じでも次の読み直しで 1 回だけ数え直す', () => {
-    // ずれの記録が手元の版の変化で空になったとき、残っている登録のずれを数え直すために使う。
+    // ずれの記録がローカルの版の変化で空になったとき、残っている登録のずれを数え直すために使う。
     const file = path.join(dir, 'sessions/12345.json');
     const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
     fs.writeFileSync(file, JSON.stringify({ ...rec, status: 'thinking' }));
@@ -478,7 +478,7 @@ describe('RegistryWatcher', () => {
     w.onChange((l) => seen.push(l));
     w.start();
     fs.writeFileSync(path.join(dir, 'sessions/12345.json'), '{"pid":');
-    // 見張りの知らせが続けて来て、短い間に何度読み直しても、見切るのは時間が過ぎてからである。
+    // 監視の知らせが続けて来て、短い間に何度読み直しても、見切るのは時間が過ぎてからである。
     for (let i = 0; i < 10; i++) { w.kick(0); vi.advanceTimersByTime(0); }
     expect(seen).toEqual([]);
     vi.advanceTimersByTime(UNREADABLE_CARRY_MS + 500);
@@ -489,7 +489,7 @@ describe('RegistryWatcher', () => {
   });
 });
 
-/** 見張りの代わり。fire で「ディレクトリが変わった」を、fail で見張りの故障を起こす。 */
+/** 監視の代わり。fire で「ディレクトリが変わった」を、fail で監視の故障を起動する。 */
 function fakeWatch(o: { unavailable?: boolean } = {}) {
   const handlers: { event: () => void; error: () => void }[] = [];
   let attaches = 0;
@@ -514,10 +514,10 @@ const NO_SINK = { note: () => {} };
 
 /**
  * 待機中に読み直しを減らす（2026-10-14、0.6.1）。
- * 登録のディレクトリを見張れている間は、全部が休みか入力待ちなら idleMs ごとにしか読まない。
- * 変化は見張りの知らせで WATCH_SETTLE_MS のうちに拾う。作業中が 1 つでもあれば、裏だけの印のために intervalMs ごとに読む。
+ * 登録のディレクトリを監視できている間は、全部が休みか入力待ちなら idleMs ごとにしか読まない。
+ * 変化は監視の知らせで WATCH_SETTLE_MS のうちに取得する。作業中が 1 つでもあれば、裏だけの印のために intervalMs ごとに読む。
  */
-describe('RegistryWatcher（見張りと周期）', () => {
+describe('RegistryWatcher（監視と周期）', () => {
   let dir: string;
   const file = () => path.join(dir, 'sessions/12345.json');
   const setStatus = (status: string) => {
@@ -532,7 +532,7 @@ describe('RegistryWatcher（見張りと周期）', () => {
   beforeEach(() => { dir = copyFixtureClaudeDir(); vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); fs.rmSync(dir, { recursive: true, force: true }); });
 
-  it('見張れていて全部が休みなら、idleMs ごとにしか読まない', () => {
+  it('監視できていて全部が休みなら、idleMs ごとにしか読まない', () => {
     setStatus('idle');
     const { c, enrich } = counting();
     const w = new RegistryWatcher(dir, 500, ALL_ALIVE, enrich, NO_SINK, { idleMs: 2000, watch: fakeWatch().watch });
@@ -547,7 +547,7 @@ describe('RegistryWatcher（見張りと周期）', () => {
     w.stop();
   });
 
-  it('入力待ちだけでも idleMs ごとにしか読まない。許可の中身は kick で拾う', () => {
+  it('入力待ちだけでも idleMs ごとにしか読まない。許可の中身は kick で取得する', () => {
     setStatus('waiting');
     const { c, enrich } = counting();
     const w = new RegistryWatcher(dir, 500, ALL_ALIVE, enrich, NO_SINK, { idleMs: 2000, watch: fakeWatch().watch });
@@ -570,7 +570,7 @@ describe('RegistryWatcher（見張りと周期）', () => {
     w.stop();
   });
 
-  it('休みから入力待ちへの変化は、見張りの知らせから WATCH_SETTLE_MS のうちに知らせる（入力待ちの知らせの遅れの上限）', () => {
+  it('休みから入力待ちへの変化は、監視の知らせから WATCH_SETTLE_MS のうちに知らせる（入力待ちの知らせの遅れの上限）', () => {
     setStatus('idle');
     const fw = fakeWatch();
     const w = new RegistryWatcher(dir, 500, ALL_ALIVE, undefined, NO_SINK, { idleMs: 2000, watch: fw.watch });
@@ -587,7 +587,7 @@ describe('RegistryWatcher（見張りと周期）', () => {
     w.stop();
   });
 
-  it('見張りの知らせが来なくても、作業中からの変化は intervalMs、休みからの変化は idleMs のうちに拾う', () => {
+  it('監視の知らせが来なくても、作業中からの変化は intervalMs、休みからの変化は idleMs のうちに取得する', () => {
     setStatus('busy');
     const w = new RegistryWatcher(dir, 500, ALL_ALIVE, undefined, NO_SINK, { idleMs: 2000, watch: fakeWatch().watch });
     const seen: { status: string }[][] = [];
@@ -605,7 +605,7 @@ describe('RegistryWatcher（見張りと周期）', () => {
     w.stop();
   });
 
-  it('見張れないあいだは intervalMs ごとに読み、見張りを付け直し続ける', () => {
+  it('監視できないあいだは intervalMs ごとに読み、監視を付け直し続ける', () => {
     setStatus('idle');
     const fw = fakeWatch({ unavailable: true });
     const { c, enrich } = counting();
@@ -617,7 +617,7 @@ describe('RegistryWatcher（見張りと周期）', () => {
     w.stop();
   });
 
-  it('見張りが壊れたら閉じて、速い周期に戻し、次の読み直しで付け直す', () => {
+  it('監視が壊れたら閉じて、速い周期に戻し、次の読み直しで付け直す', () => {
     setStatus('idle');
     const fw = fakeWatch();
     const { c, enrich } = counting();
@@ -638,14 +638,14 @@ describe('RegistryWatcher（見張りと周期）', () => {
     expect(fw.closes).toBe(2);
   });
 
-  it('本物の見張り（watchDir）は、登録のディレクトリへの書き込みを知らせる', async () => {
+  it('本物の監視（watchDir）は、登録のディレクトリへの書き込みを知らせる', async () => {
     vi.useRealTimers();
     const sessions = path.join(dir, 'sessions');
     let events = 0;
     const h = watchDir(sessions, () => { events++; }, () => {});
     expect(h).not.toBeNull();
     try {
-      // 見張りが付くまでの間に書いた分を取りこぼす OS がある（macOS の FSEvents）。届くまで書き直す。
+      // 監視が付くまでの間に書いた分を取りこぼす OS がある（macOS の FSEvents）。到着するまで書き直す。
       // 試験を並べて走らせると知らせが遅れることがあるので、長めに待つ。
       for (let i = 0; i < 200 && events === 0; i++) {
         if (i % 20 === 0) fs.writeFileSync(path.join(sessions, `${777 + i}.json`), '{}');
@@ -775,8 +775,8 @@ describe('readRegistry（使い回された pid の登録）', () => {
     }
   });
 
-  // 止める候補を決めるとき（boot/runs.ts の parkedIds）も、見張りと同じ判定で読む。
-  it('RegistryWatcher.readNow は、その場で読み直し、見張りと同じ isGone を通す', () => {
+  // 止める候補を決めるとき（boot/runs.ts の parkedIds）も、監視と同じ判定で読む。
+  it('RegistryWatcher.readNow は、その場で読み直し、監視と同じ isGone を通す', () => {
     const dir = copyFixtureClaudeDir();
     try {
       const sessions = path.join(dir, 'sessions');

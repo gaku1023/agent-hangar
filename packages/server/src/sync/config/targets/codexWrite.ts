@@ -20,13 +20,13 @@ import { defaultTargetPaths } from './paths.ts';
  * Codex の書き戻し（`$CODEX_HOME` に書く）。Claude の apply.ts と同じ流れで、書く先と書き方だけが違う。
  *
  * 1. 指示書（applyOrder）と inbox を突き合わせ、Codex の項目が全部書ける状態かを先に確かめる。1 つでも合わなければ何も書かない。
- * 2. 書く先の元の中身を、世代（`<hangar の置き場>/backups/codex-config/<時刻>/`）に控える。取れなければ書かない。
+ * 2. 書く先の元の中身を、世代（`<hangar のディレクトリ>/backups/codex-config/<時刻>/`）に控える。取れなければ書かない。
  * 3. 書く。config.toml は鍵ごとに差し替え、コメントと並びを保つ（S2 の setToml・removeToml）。他のファイルは一時ファイルから rename する。
  *    config.toml を書いた後は、読み直して書いたとおりかを確かめる。Codex の常駐（app-server）が同時に書き換えていたら合わず、元へ戻して失敗にする。
  * 4. 失敗したら、世代から元へ戻し、世代は消し、指示書は残す。
  * 5. 基準（config_base）を更新する。指示書が Codex の項目だけなら消す。古い世代は 20 個までに保つ。
  *
- * 呼ぶのは CLI と殻の適用の口（S11 で繋ぐ）。サーバは呼ばない。
+ * 呼ぶのは CLI と Rust 側の適用の口（S11 で繋ぐ）。サーバは呼ばない。
  */
 
 const KEEP_GENERATIONS = 20;
@@ -45,7 +45,7 @@ const isCodexId = (id: string): boolean => id.startsWith('codex:file:') || id.st
 
 type Prepared = { item: ConfigApplyOrderItemDto; plan: ApplyPlanItem; ref: ItemRef; content: Buffer | null; value: unknown };
 
-/** 承認の窓で「実行や指示」と数える Codex のファイル。 */
+/** 承認ダイアログで「実行や指示」と数える Codex のファイル。 */
 const isInstructionRel = (rel: string): boolean => rel === 'hooks.json' || SCRIPT_ONLY.has(rel.split('/')[0]!) || rel.endsWith('.config.toml');
 
 function prepare(home: string): { createdAt: number; items: Prepared[] } {
@@ -192,7 +192,7 @@ function plannedFile(root: string, rel: string, before: Buffer | null, after: Bu
   return { rel, path: fileOf(root, rel), op, lines, binary };
 }
 
-/** 書く先ごとの、書いた後の中身（承認の窓の差分と指紋）。何も書かない。 */
+/** 書く先ごとの、書いた後の中身（承認ダイアログの差分と指紋）。何も書かない。 */
 export function planCodexOps(o: WritePaths, read?: PlanReader): PlannedOp[] {
   const root = codexHomeOf(o);
   const { items } = prepare(o.home);
@@ -342,7 +342,7 @@ export function writeCodex(o: CodexApplyOptions): ApplyResult {
       const dest = fileOf(root, op.rel);
       if (op.remove) { fs.rmSync(dest, { force: true }); o.afterWrite?.(op.rel); return; }
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      // 権限は手元のものを保つ。新しいファイルは自分専用にする。実行の許可は付けない。
+      // 権限はローカルのものを保つ。新しいファイルは自分専用にする。実行の許可は付けない。
       let mode = op.rel === CODEX_CONFIG_FILE ? 0o600 : 0o644;
       try { mode = fs.statSync(dest).mode & 0o777; } catch { /* 新しいファイル */ }
       writeAtomic(dest, op.data as Buffer | string, mode);

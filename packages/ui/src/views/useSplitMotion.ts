@@ -48,7 +48,7 @@ type PaneSnap = { el: HTMLElement; rect: Rect; session: string | null; title: Na
 /** 替わる前の姿。 */
 export type Snap = {
   frame: Frame;
-  /** 1 つのときの大きな見出し（.page-head）。外れたあとも中身は残るので、畳むときに戻して使う。 */
+  /** 1 つのときの大きな見出し（.page-head）。外れたあとも中身は残るので、折りたたむときに戻して使う。 */
   head: { el: HTMLElement; rect: Rect; title: NameSnap | null } | null;
   /** 1 つのときのセッション画面の矩形。 */
   screen: Rect | null;
@@ -78,7 +78,7 @@ function split(pre: Snap, next: Frame, root: ParentNode): void {
   if (!ws) return;
   const origin = pre.frame.single;
   const anims = [];
-  // 大きな見出しは、外れたあとの中身を元の位置へ戻して高さ 0 へ畳む。本体は同じ拍で上へ寄る。
+  // 大きな見出しは、外れたあとの中身を元の位置へ戻して高さ 0 へ折りたたむ。本体は同じ拍で上へ近づく。
   if (pre.head) {
     const title = pre.head.el.querySelector<HTMLElement>('.page-title');
     if (title) title.style.visibility = 'hidden';
@@ -89,7 +89,7 @@ function split(pre: Snap, next: Frame, root: ParentNode): void {
     const el = paneEl(root, id);
     if (!el) continue;
     if (el.dataset.session === origin && origin) {
-      // 元のセッションのペイン。見出しが高さ 0 から伸び、部品が上からずれて出て、名前の札が降りてくる。
+      // 元のセッションのペイン。見出しが高さ 0 から伸び、部品が上からずれて出て、名前のラベルが降りてくる。
       const head = el.querySelector<HTMLElement>('.pane-head');
       if (head) {
         anims.push(growIn(head));
@@ -108,7 +108,7 @@ function split(pre: Snap, next: Frame, root: ParentNode): void {
 /** 分割 → 1 つ。 */
 function unsplit(pre: Snap, next: Frame, root: ParentNode): void {
   const screen = root.querySelector<HTMLElement>('.session-screen:not([data-variant])');
-  // 薄れるのは閉じるペインだけ。残るペインは、描き直された大きな見出しへ名前の札だけを飛ばす。
+  // 薄れるのは閉じるペインだけ。残るペインは、描き直された大きな見出しへ名前のラベルだけを飛ばす。
   // 残るペインは、操作中のセッション（画面の id）ではなく、木に残った葉で決める。
   const survivor = pre.panes.get(next.leafIds[0] ?? '') ?? [...pre.panes.values()].find((p) => p.session === next.single);
   // 閉じるペインは 1 つの画面の下に敷き、画面が残ったペインの場所から広がって覆う。

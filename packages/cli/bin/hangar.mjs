@@ -8,7 +8,7 @@ const child = spawn(process.execPath, ['--import', 'tsx', entry, ...process.argv
 
 // spawnSync だと、この包みが止まっているあいだ signal を受けられず、
 // 包みの PID を kill してもサーバ本体が生き残ってポートを掴み続ける。
-// 端末からの Ctrl-C は process group に届くので気付きにくい（実物確認で見つかった）。
+// 端末からの Ctrl-C は process group に到着するので気付きにくい（実物確認で見つかった）。
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(sig, () => { if (child.exitCode === null && child.signalCode === null) child.kill(sig); });
 }

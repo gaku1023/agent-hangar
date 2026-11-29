@@ -40,7 +40,7 @@ describe('git の取得', () => {
     expect(fetch.mock.calls).toEqual([[['a', 'b', 'c', 'live1']]]);
     expect(apply).toHaveBeenCalledWith(empty);
   });
-  it('窓が前にある間は周期で取り直し、裏にある間は取らない', async () => {
+  it('ウィンドウが前にある間は周期で取り直し、裏にある間は取らない', async () => {
     const c = clock();
     const fetch = vi.fn(async () => empty);
     let visible = true;
@@ -60,7 +60,7 @@ describe('git の取得', () => {
     await c.advance(GIT_BATCH_MS);
     expect(fetch).toHaveBeenCalledTimes(3);
   });
-  it('行のほかに取り直すもの（開いているプロジェクト画面）は、窓が前にある間の周期と、前に戻ったときに呼ぶ', async () => {
+  it('行のほかに取り直すもの（開いているプロジェクト画面）は、ウィンドウが前にある間の周期と、前に戻ったときに呼ぶ', async () => {
     const c = clock();
     const also = vi.fn();
     let visible = true;

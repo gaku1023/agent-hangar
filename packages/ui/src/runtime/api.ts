@@ -5,7 +5,7 @@ import type { AccountLinkConflictDto, LinkConflictsDto, EditorMissingDto, Editor
 import type { GitDiffDto, GitDto, HeadlessPageDto, ProjectGitDto, SessionChangesDto, SessionEditsDto, SessionLaunchSettingsDto } from '@agent-hangar/shared';
 import type { EventBindingDto, EventCreateInput, EventRepoHookDto, HeldChoiceDto, HeldEventDto, EventSaveResultDto, PrClaimDto, WakeOn, WakeResultDto, SharePreviewAgent, SharePreviewDto, AccountDirPreviewDto, AccountsDto, AgentAccountsDto, ArtifactDto, CodexOptionsDto, BootstrapDto, CloudDevicesDto, CloudUsageDto, CompatDto, ConfigApplyOrderDto, ConfigApplyOrderEntryIn, ConfigBackupsDto, ConfigConflictDto, ConfigInboxDto, ConfigOutgoingDto, InstructionFileKind, InstructionsDto, InterruptedDto, ConfigSyncDto, ConfigUnsentDto, DropDto, EventsPageDto, FolderCandidatesDto, FolderInspectDto, FolderRegisterItem, FolderRegisterResultDto, LaunchParams, LaunchResultDto, LiveDigestDto, MobilePairedDto, MobilePairingDto, MuxRecheckDto, OpencodeOptionsDto, OpencodeStatusDto, CodexStatusDto, OpencodeProvidersDto, OpencodeLoginDto, OpencodeLoginStatusDto, OpencodeCustomProviderBody, ProjectDto, ProjectNestedDto, ProjectPlace, ProjectStatus, PromoteResultDto, PromptCommandDto, ReadinessDto, ResolveAction, ResumeHereConflictDto, ResumeHerePlanDto, ResumeStray, StrayProcessDto, TakeoverDto, RetentionDto, RetentionPreviewDto, RunDto, SearchParamsDto, SearchResultDto, SessionDto, SessionFilesDto, SessionStateDto, SessionStatus, SettingsDto, ShellHookDto, StatuslineStatusDto, SummarizerTestDto, SyncStatusBody, TabDto, TerminalApp, TodoDto, UsageAggregateDto, WorkspaceChildrenDto, WorkspaceDirDto, ProjectSameFolderDto } from '@agent-hangar/shared';
 
-/** 「この PC で再開」で手元の本文の方が小さいときの 409。UI は確認ダイアログにする。 */
+/** 「この PC で再開」でこの PCの本文の方が小さいときの 409。UI は確認ダイアログにする。 */
 export class ApiConflictError extends Error {
   constructor(public readonly body: ResumeHereConflictDto) { super('local_smaller'); this.name = 'ApiConflictError'; }
 }
@@ -35,7 +35,7 @@ export class ProjectNestedApiError extends Error {
   constructor(public readonly body: ProjectNestedDto) { super(body.error); this.name = 'ProjectNestedApiError'; }
 }
 
-/** 起動前の準備が、利用者に聞くことができて止まった（409、code は prep-ask）。聞くことの中身は、届いている launch.prep の ask にある。 */
+/** 起動前の準備が、利用者に聞くことができて止まった（409、code は prep-ask）。聞くことの中身は、到着している launch.prep の ask にある。 */
 export class LaunchPrepAskApiError extends Error {
   constructor(message: string) { super(message); this.name = 'LaunchPrepAskApiError'; }
 }
@@ -51,7 +51,7 @@ export class RetentionConflictApiError extends Error {
 }
 
 /**
- * 相手が無い（404）。文はサーバの理由のままで、ふつうの失敗と同じく札にできる。
+ * 相手が無い（404）。文はサーバの理由のままで、ふつうの失敗と同じく通知カードにできる。
  * 裏の読み直し（開いたままのプロジェクト画面の git）は、これで「画面の外で消えた」と見分ける。
  */
 export class ApiNotFoundError extends Error {
@@ -82,7 +82,7 @@ export type ApiClient = {
   subagents(sessionId: string): Promise<string[]>;
   /** 実行中のセッションの右ペインに出すライブの要約。 */
   live(sessionId: string): Promise<LiveDigestDto>;
-  /** そのセッションが編集系のツールで変えたファイル（索引から。読み込んだ本文の窓には依らない）。冒頭の 1 枚の「変更したファイル」が使う。 */
+  /** そのセッションが編集系のツールで変えたファイル（索引から。読み込んだ本文の取得範囲には依らない）。冒頭の 1 枚の「変更したファイル」が使う。 */
   sessionFiles(sessionId: string): Promise<SessionFilesDto>;
   /** git の表示（0.5.0）。見えている行のセッションの git（POST /api/git/sessions）。 */
   gitSessions(ids: string[]): Promise<GitDto>;
@@ -94,7 +94,7 @@ export type ApiClient = {
   sessionEdits(sessionId: string, file: string): Promise<SessionEditsDto>;
   /** プロジェクトのブランチと worktree。 */
   projectGit(projectId: string): Promise<ProjectGitDto>;
-  /** 非対話の会話の頁。limit を省くと件数だけ。 */
+  /** 非対話の会話のページ。limit を省くと件数だけ。 */
   headless(projectId: string, limit?: number, offset?: number): Promise<HeadlessPageDto>;
   search(params: SearchParamsDto): Promise<SearchResultDto>;
   setProjectStatus(id: string, status: ProjectStatus): Promise<ProjectDto>;
@@ -112,7 +112,7 @@ export type ApiClient = {
   launch(params: LaunchParams): Promise<LaunchResultDto>;
   /** 起動前の準備をやめる（鍵は起動の要求に添えた prepKey）。走っていなければ 404 で投げる。 */
   cancelPrep(key: string): Promise<void>;
-  /** 動いている opencode の会話のローカルのモデルを整え直す。進みは prepKey の鍵の launch.prep で届く。 */
+  /** 動いている opencode の会話のローカルのモデルを整え直す。進みは prepKey の鍵の launch.prep で到着する。 */
   prepareModels(sessionId: string, prepKey: string): Promise<void>;
   /** stray は、残った claude の確認で選んだもの。付けなければ、残っていれば StrayProcessApiError で投げる。 */
   /** prepKey は起動前の準備（opencode の接続先の準備）の進みの鍵。 */
@@ -134,7 +134,7 @@ export type ApiClient = {
   projectOpenEditor(projectId: string, once?: KnownEditorId): Promise<void>;
   /** この PC で見つけたエディタと、選んでいるエディタの状態（設定のエディタの欄）。 */
   editors(): Promise<EditorsDto>;
-  /** 見本のファイルを書いて 3 行目を開く（設定の「テスト」）。 */
+  /** サンプルのファイルを書いて 3 行目を開く（設定の「テスト」）。 */
   testEditor(): Promise<EditorTestDto>;
   projectOpenTerminal(projectId: string): Promise<{ app: TerminalApp; fellBack: boolean }>;
   createProject(place: ProjectPlace): Promise<ProjectDto>;
@@ -150,7 +150,7 @@ export type ApiClient = {
   usageAggregate(days: number): Promise<UsageAggregateDto>;
   statusline(): Promise<StatuslineStatusDto>;
   shellHook(): Promise<ShellHookDto>;
-  /** 準備の確かめ。設定画面の検証と、ホームの帯の始める前の確認が読む。 */
+  /** 準備の確かめ。設定画面の検証と、ホームのバナーの始める前の確認が読む。 */
   readiness(): Promise<ReadinessDto>;
   /** psmux（tmux）を探し直させ、取り直した準備の確かめを受け取る。 */
   recheckMux(): Promise<MuxRecheckDto>;
@@ -160,22 +160,22 @@ export type ApiClient = {
   opencodeStatus(): Promise<OpencodeStatusDto>;
   /** Codex の検出（ベータ）。設定の「連携 › Codex」の版の行が読む。設定が切でも答える。 */
   codexStatus(): Promise<CodexStatusDto>;
-  /** 新しいセッションで opencode を選んだときのモードとモデル。dir はその場所で、null はホーム。refresh は手元の一覧を使わずに取り直す。 */
+  /** 新しいセッションで opencode を選んだときのモードとモデル。dir はその場所で、null はホーム。refresh はローカルの一覧を使わずに取り直す。 */
   opencodeOptions(dir: string | null, refresh?: boolean): Promise<OpencodeOptionsDto>;
   codexOptions(refresh?: boolean): Promise<CodexOptionsDto>;
-  /** 新しいセッションのダイアログの PC の選択。ほかの PC の様子（アカウント、エージェント、置き場のあるプロジェクト、頼めるか）。 */
+  /** 新しいセッションのダイアログの PC の選択。ほかの PC の様子（アカウント、エージェント、保存先のあるプロジェクト、頼めるか）。 */
   peers(): Promise<{ peers: PeerDeviceDto[] }>;
-  /** ほかの PC の会話の見張りを始める（GET /api/sessions/:id/peer-chat）。after が空文字なら頭から取る。 */
+  /** ほかの PC の会話の監視を始める（GET /api/sessions/:id/peer-chat）。after が空文字なら頭から取る。 */
   peerChatOpen(sessionId: string, viewer: string, after: string): Promise<PeerChatViewDto>;
   /** ほかの PC の会話への操作（POST /api/sessions/:id/peer-chat/ops）。断りは 200 の本文で返る。 */
   peerChatOp(sessionId: string, body: PeerChatOpIn): Promise<PeerChatOpResult>;
-  /** 統括の柱の自動許可の記録（新しい順）。 */
+  /** 統括のパネルの自動許可の記録（新しい順）。 */
   orchestratorApprovals(): Promise<{ approvals: AutoApprovalDto[] }>;
-  /** 統括の柱の入力欄の文を、統括の窓へ送る。origin は由来で、省けば打鍵（印はサーバが付ける）。統括が動いていなければ 409 の一文で投げる。 */
+  /** 統括のパネルの入力欄の文を、統括のウィンドウへ送る。origin は由来で、省けば打鍵（印はサーバが付ける）。統括が動いていなければ 409 の一文で投げる。 */
   orchestratorSend(text: string, origin?: OrchestratorOrigin): Promise<unknown>;
-  /** 統括の見張りの状態（GET /api/orchestrator/state）。 */
+  /** 統括の keeperの状態（GET /api/orchestrator/state）。 */
   orchestratorState(): Promise<OrchestratorStateDto>;
-  /** 柱のメニューの操作（POST /api/orchestrator/fresh・stop・wake）。断られたら 409 の error を投げる。 */
+  /** パネルのメニューの操作（POST /api/orchestrator/fresh・stop・wake）。断られたら 409 の error を投げる。 */
   orchestratorControl(op: 'fresh' | 'stop' | 'wake'): Promise<unknown>;
   /** 机の音声（補助 hangar-voice）。補助が使えないとき、動かす口は 409 で投げる。 */
   voice(): Promise<import('@agent-hangar/shared').VoiceStateDto>;
@@ -272,16 +272,16 @@ export type ApiClient = {
   /** repo の webhook の状態。 */
   eventRepoHook(repo: string): Promise<{ hook: EventRepoHookDto }>;
   answerDeleteApproval(id: string, answer: 'approve' | 'reject' | 'dismiss'): Promise<unknown>;
-  /** ほかの PC から預かった文の先頭を、ターンを中断して渡す。断り（預かりが無い、札が出ている）は ok: false で返る。 */
+  /** ほかの PC から保留した文の先頭を、ターンを中断して渡す。断り（保留が無い、確認が出ている）は ok: false で返る。 */
   rushPeerQueue(sessionId: string): Promise<unknown>;
-  /** この PC の会話の札に答える（POST /api/sessions/:id/ask/answer）。断りは ok: false で返る。 */
+  /** この PC の会話の質問に答える（POST /api/sessions/:id/ask/answer）。断りは ok: false で返る。 */
   answerLocalAsk(sessionId: string, body: { askId: string; keys: string[]; text?: string }): Promise<import('./localAsk.ts').LocalAskAnswerResult>;
   /** 開いたセッションを既読にする（未読の数を 0 にする）。 */
   markSeen(sessionId: string): Promise<void>;
   /** いま前に出して見ている会話を送る（null は見ていない）。client は画面ごとの鍵。古いサーバでは 404 になるだけで、呼ぶ側は捨てる。 */
   viewing?(client: string, sessionId: string | null): Promise<void>;
   markUnread(sessionId: string): Promise<void>;
-  /** フォルダの信頼の確認へ答える。札の askId を取り直し、key（Yes が 1、No が 2）を送る。札が無い、断られたときは投げる。 */
+  /** フォルダの信頼の確認へ答える。確認の askId を取り直し、key（Yes が 1、No が 2）を送る。確認が無い、断られたときは投げる。 */
   setPinned(sessionId: string, pinned: boolean): Promise<void>;
   setMuted(sessionId: string, muted: boolean): Promise<void>;
   launchSettings(sessionId: string): Promise<SessionLaunchSettingsDto>;
@@ -289,15 +289,15 @@ export type ApiClient = {
   instructions(projectId: string): Promise<InstructionsDto>;
   /** 指示とメモリのファイルをエディタで開く。無いファイルは作らず、404 の一文で投げる。 */
   openInstruction(projectId: string, kind: InstructionFileKind, once?: KnownEditorId): Promise<void>;
-  /** セットアップのすゝめの写しの場所、版、ハッシュ、貼る一言。 */
+  /** セットアップのすゝめのコピーの場所、版、ハッシュ、貼る一言。 */
   setupGuide(): Promise<SetupGuideDto>;
-  /** 写したセットアップのすゝめをエディタで開く。エディタが見つからなければ EditorMissingApiError で投げる。 */
+  /** コピーしたセットアップのすゝめをエディタで開く。エディタが見つからなければ EditorMissingApiError で投げる。 */
   openSetupGuide(once?: KnownEditorId): Promise<void>;
   addArtifact(projectId: string, url: string): Promise<ArtifactDto>;
   openArtifact(id: string): Promise<void>;
   openArtifactEditor(id: string, once?: KnownEditorId): Promise<void>;
   promote(sessionId: string, body: { name: string; gitInit: boolean; moveFiles: boolean; parent?: string }): Promise<PromoteResultDto>;
-  /** 202 と { accepted } が返るが、本文は使わない。結果は summary.pending と summary.updated で届く。 */
+  /** 202 と { accepted } が返るが、本文は使わない。結果は summary.pending と summary.updated で到着する。 */
   regenerateSummary(sessionId: string): Promise<void>;
   testSummarizer(): Promise<SummarizerTestDto>;
   // ここから下はクラウド同期（フェーズ 4）である。
@@ -305,12 +305,12 @@ export type ApiClient = {
   syncUsage(refresh: boolean): Promise<CloudUsageDto | null>;
   syncNow(): Promise<SyncStatusBody>;
   syncPause(paused: boolean): Promise<SyncStatusBody>;
-  /** 窓が前面に来たことをサーバに伝えて pull を促す。サーバ側で間引く。 */
+  /** ウィンドウが前面に来たことをサーバに伝えて pull を促す。サーバ側で間引く。 */
   syncFocus(): Promise<void>;
   resumeHere(sessionId: string, overwrite: boolean): Promise<LaunchResultDto>;
   /** 「この PC で再開」の確認に出すもの。 */
   resumeHerePlan(sessionId: string): Promise<ResumeHerePlanDto>;
-  /** ほかの PC で動く会話の引き継ぎ。start は停止を頼む（force は応答のない相手を頼まずに引き継ぐ）、extend は打ち切りを延ばす、cancel は取り下げる。応答の段は takeover.update と同じ形。 */
+  /** ほかの PC で動く会話の引き継ぎ。start は停止を頼む（force は応答のない接続先を頼まずに引き継ぐ）、extend は打ち切りを延ばす、cancel は取り下げる。応答の段は takeover.update と同じ形。 */
   takeoverStart(sessionId: string, force: boolean): Promise<TakeoverDto>;
   takeoverExtend(sessionId: string): Promise<TakeoverDto>;
   takeoverCancel(sessionId: string): Promise<void>;
@@ -330,13 +330,13 @@ export type ApiClient = {
    */
   recoveryKeyReissue(): Promise<RecoveryKeyDraftDto>;
   recoveryKeyConfirm(draftId: string, tail: string): Promise<void>;
-  /** Worker の PC の一覧（参加日、解除日、最後に同期した IP と場所）。解除と参加の口は HTTP に無い（殻の命令だけ）。 */
+  /** Worker の PC の一覧（参加日、解除日、最後に同期した IP と場所）。解除と参加の口は HTTP に無い（Rust 側の命令だけ）。 */
   cloudDevices(): Promise<CloudDevicesDto>;
   /** スマホを接続する QR。押すたびに新しい券を取る。中身にスマホ用の暗号鍵が入るので、QR と「文字列をコピー」にだけ使う。 */
   mobilePairing(): Promise<MobilePairingDto>;
   /** QR を出している間の見回り。その券で接続し、PC が keybox を置き終えたスマホ。サーバーは Worker に問い合わせない。 */
   mobilePaired(pairId: string): Promise<MobilePairedDto>;
-  // 設定の同期（作り直した実装）。同期を組んでいない端末のサーバは 404 を返す。読む経路はどれも ~/.claude に触れず、書くのは hangar の置き場の指示書だけである。
+  // 設定の同期（作り直した実装）。同期を組んでいない端末のサーバは 404 を返す。読む経路はどれも ~/.claude に触れず、書くのは hangar の保存先の指示書だけである。
   configSyncState(): Promise<ConfigSyncDto>;
   configOutgoing(): Promise<ConfigOutgoingDto>;
   configInbox(): Promise<ConfigInboxDto>;
@@ -367,7 +367,7 @@ export type ApiClient = {
   sharePreview(agent: SharePreviewAgent): Promise<SharePreviewDto>;
   updateAccount(id: string, patch: { name?: string; color?: string }): Promise<AccountsDto>;
   removeAccount(id: string): Promise<AccountsDto>;
-  /** 202 が返るが、本文は使わない。ログインの進みは accounts.update で届く。 */
+  /** 202 が返るが、本文は使わない。ログインの進みは accounts.update で到着する。 */
   loginAccount(id: string): Promise<void>;
   cancelAccountLogin(id: string): Promise<AccountsDto>;
   refreshAccount(id: string): Promise<AccountsDto>;
@@ -378,7 +378,7 @@ export type ApiClient = {
   previewCodexAccountDir(name: string, dir: string): Promise<AccountDirPreviewDto>;
   updateCodexAccount(id: string, patch: { name?: string; color?: string }): Promise<AccountsDto>;
   removeCodexAccount(id: string): Promise<AccountsDto>;
-  /** 202 が返る。進みは accounts.update で届く。method の既定は browser。 */
+  /** 202 が返る。進みは accounts.update で到着する。method の既定は browser。 */
   loginCodexAccount(id: string, method?: 'browser' | 'deviceCode'): Promise<void>;
   cancelCodexAccountLogin(id: string): Promise<AccountsDto>;
   refreshCodexAccount(id: string): Promise<AccountsDto>;
@@ -438,7 +438,7 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     promptCommands: (projectId) => call<{ commands: PromptCommandDto[] }>(`/api/prompt/commands${qs({ projectId })}`).then((r) => r.commands),
     promptFiles: (projectId, query) => call<{ files: string[] }>(`/api/prompt/files${qs({ projectId, q: query })}`).then((r) => r.files),
     // 本文はそのまま送る。サーバが通すのは application/octet-stream だけなので、call の既定の種類を上書きする。
-    // 送りきれないまま止まると「送っています」の札が残り、起動もできなくなる。60 秒で打ち切って、ふつうの失敗として知らせる。
+    // 送りきれないまま止まると「送っています」の通知カードが残り、起動もできなくなる。60 秒で打ち切って、ふつうの失敗として知らせる。
     uploadDrop: (file, name) => call(`/api/drops${qs({ name })}`, { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' }, signal: AbortSignal.timeout(60_000) }),
     existingDrops: (paths) => post<{ paths: string[] }>('/api/drops/existing', { paths }).then((r) => r.paths),
     updateSettings: (patch) => call('/api/settings', { method: 'PATCH', body: JSON.stringify(patch) }),

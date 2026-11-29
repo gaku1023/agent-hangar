@@ -20,7 +20,7 @@ const log = (s: string): void => { out.push(s); };
 const text = (): string => out.join('\n');
 const read = (rel: string): string | null => { try { return fs.readFileSync(path.join(claudeDir, ...rel.split('/')), 'utf8'); } catch { return null; } };
 
-/** 他の PC から、skills 1 件（フックの印つき）、commands 1 件、settings の鍵 1 件が届いた状態を作る。 */
+/** 他の PC から、skills 1 件（フックの印つき）、commands 1 件、settings の鍵 1 件が到着した状態を作る。 */
 function arrive(): void {
   const items = [
     { id: 'file:skills/demo/SKILL.md', kind: 'skills' as const, content: '---\nname: demo\nhooks: {}\n---\nbody', marks: ['hooks' as const] },
@@ -74,7 +74,7 @@ describe('hangar config apply', () => {
     expect(fs.existsSync(applyOrderPath(home))).toBe(true);
   });
 
-  it('--plan --json は、見立てをそのまま JSON で出す（殻の確認が読む）', async () => {
+  it('--plan --json は、見立てをそのまま JSON で出す（Rust 側の確認が読む）', async () => {
     arrive();
     expect(await runConfigApply({ ...opts(), plan: true, json: true })).toBe(0);
     const j = JSON.parse(out.join('')) as { ok: boolean; plan: { counts: Record<string, number>; instructions: number; exec: { id: string; marks: string[] }[] } };
@@ -178,12 +178,12 @@ describe('hangar config restore', () => {
     try { expect(db.prepare('select count(*) n from config_base').get()).toEqual({ n: 0 }); } finally { db.close(); }
   });
 
-  it('--plan は戻す先と消す先だけを出し、何も戻さない（--json は殻の確認が読む）', async () => {
+  it('--plan は戻す先と消す先だけを出し、何も戻さない（--json は Rust 側の確認が読む）', async () => {
     arrive();
     await runConfigApply({ ...opts(), yes: true });
     out = [];
     expect(await runConfigRestore({ ...opts(), name: '20261010-120000', plan: true, json: true })).toBe(0);
-    // 殻の承認の窓のために、書く先ごとの差分（files）と指紋（fingerprint）も添える。
+    // Rust 側の承認ダイアログのために、書く先ごとの差分（files）と指紋（fingerprint）も添える。
     expect(JSON.parse(out.join(''))).toMatchObject({ ok: true, plan: { name: '20261010-120000', restore: ['commands/hello.md'], remove: ['skills/demo/SKILL.md', 'settings.json'], fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) } });
     expect((JSON.parse(out.join('')) as { plan: { files: { rel: string; op: string }[] } }).plan.files.map((f) => [f.rel, f.op])).toEqual([['commands/hello.md', 'modify'], ['skills/demo/SKILL.md', 'remove'], ['settings.json', 'remove']]);
     expect(read('commands/hello.md')).toBe('say hello');
@@ -210,7 +210,7 @@ describe('hangar config restore', () => {
   });
 });
 
-describe('承認の窓のための差分と、書く直前の確かめ（--expect）', () => {
+describe('承認ダイアログのための差分と、書く直前の確かめ（--expect）', () => {
   it('apply の --plan --json は書く先ごとの差分と指紋を添え、--expect が合わなければ書かない', async () => {
     arrive();
     expect(await runConfigApply({ ...opts(), plan: true, json: true })).toBe(0);
@@ -272,7 +272,7 @@ describe('対象ごとの適用と世代へ戻す', () => {
     expect(text()).toContain('hangar config restore --target codex ');
   });
 
-  it('控えの置き場を作れない対象があれば、どの入れ物にも書かない', async () => {
+  it('控えのディレクトリを作れない対象があれば、どの入れ物にも書かない', async () => {
     arriveMixed();
     fs.mkdirSync(path.join(home, 'backups'), { recursive: true });
     fs.writeFileSync(path.join(home, 'backups', 'agents-skills-config'), 'not a dir');
@@ -285,7 +285,7 @@ describe('対象ごとの適用と世代へ戻す', () => {
 });
 
 describe('hangar config restore --history', () => {
-  it('--item で 1 項目だけ戻し、ほかはそのまま。--json は殻が読む結果を返し、履歴の undone に入る', async () => {
+  it('--item で 1 項目だけ戻し、ほかはそのまま。--json は Rust 側が読む結果を返し、履歴の undone に入る', async () => {
     arrive();
     await runConfigApply({ ...opts(), yes: true });
     out = [];

@@ -29,7 +29,7 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim
 
 /**
  * 貼り付けに入れてよい文字だけにする。
- * 貼り付けは ESC[200~ と ESC[201~ で囲んで届く。text の中に ESC[201~ があると、そこで貼り付けが終わり、後ろが素のキー入力として解釈される。
+ * 貼り付けは ESC[200~ と ESC[201~ で囲んで到着する。text の中に ESC[201~ があると、そこで貼り付けが終わり、後ろが素のキー入力として解釈される。
  * なので ESC を含む制御文字は落とす。改行（LF）とタブは残し、CRLF と CR は LF にそろえる。
  */
 export function sanitizeInput(text: string): string {
@@ -62,7 +62,7 @@ function requireTarget(deps: ToolDeps, id: string): void {
 export async function sendToSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
   const id = str(args.session_id);
   if (!id) throw new ToolError(msg('mcp.args.sessionIdRequired'));
-  // 自分が起こした別の PC の会話は、sessions の行が同期で届く前でも、結び付きの行で引く。
+  // 自分が起動した別の PC の会話は、sessions の行が同期で到着する前でも、結び付きの行で引く。
   const spawn = remoteSpawnOf(deps, ctx, id);
   if (!spawn) requireTarget(deps, id);
   // 送るのはどのセッションにも許すが、自分自身には送らない。自分に送った入力は、自分の次の入力として返ってくる。
@@ -72,15 +72,15 @@ export async function sendToSessionTool(deps: ToolDeps, ctx: ToolContext, args: 
   if (raw.length > MAX_SEND_CHARS) throw new ToolError(msg('mcp.sendToSession.textTooLong', { max: MAX_SEND_CHARS }));
   const text = sanitizeInput(raw);
   const submit = typeof args.submit === 'boolean' ? args.submit : true;
-  // 自分が起こした別の PC の会話には、頼みを置いて渡す（D16）。そうでない別の PC の会話は、paneOf が断る。
+  // 自分が起動した別の PC の会話には、頼みを置いて渡す（D16）。そうでない別の PC の会話は、paneOf が断る。
   if (spawn) return remoteControlTool(deps, ctx, 'send', spawn, text);
   const name = paneOf(deps, id);
   if (!deps.runs.sendInput) throw new ToolError(msg('mcp.screen.noPanes'));
-  // 許可か質問の札が出ている会話に貼ると、文が札の自由入力の欄に入って確定し、札の問いに答えてしまう。
-  // 札には answer_ask で答えさせる（hangar が画面の札を確かめてから選ぶ）。
+  // 許可の確認か質問が出ている会話に貼ると、文が確認の自由入力の欄に入って確定し、確認の問いに答えてしまう。
+  // 確認には answer_ask で答えさせる（hangar が画面の確認を確かめてから選ぶ）。
   const target = getSession(deps.db, deps.live(), id, { deviceId: deps.deviceId });
   if (target?.live === 'waiting' && (target.waitingFor === 'permission' || target.waitingFor === 'question')) throw new ToolError(msg('mcp.sendToSession.askOpen'));
-  // 届ける前に残す。届いた直後に待ち始めた wait_for_session が、前のターンの idle を終わりと読まないためである。
+  // 送信する前に残す。到着した直後に待ち始めた wait_for_session が、前のターンの idle を終わりと読まないためである。
   if (submit) noteTurnStart(deps.db, id, { at: Date.now() });
   // 統括が送った会話は、その終わりを統括へ出来事として伝える（orchestrator/involved.ts）。
   if (ctx.sessionId) noteSessionSend(deps.db, ctx.sessionId, id, Date.now());

@@ -166,7 +166,7 @@ describe('propose_session_status with wake_on', () => {
 describe('what the tools may return', () => {
   it('mcp responses never include a hook url or secret', () => {
     // 結び付けは受け箱と秘密を持っている（承認済みの GitHub と外の webhook）。
-    // 道具の応答にはどれも出ない。
+    // ツールの応答にはどれも出ない。
     createBinding(db, { inboxId: 'inbox-real-id', inboxPublicKey: 'public-key', inboxPrivateKey: 'private-key', webhookId: 42, hookSecret: 'hook-signing-secret', source: { ...github, when: ['ci_done'] }, action: { kind: 'send_pr_owner' }, prompt: 'p', state: 'active' }, 1);
     createBinding(db, { inboxId: 'hook-inbox-real-id', inboxPublicKey: 'public-key', inboxPrivateKey: 'private-key', source: { kind: 'hook' }, action: { kind: 'send_pr_owner' }, prompt: 'p', state: 'active' }, 1);
     const out = [

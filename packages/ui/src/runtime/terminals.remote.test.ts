@@ -21,8 +21,8 @@ function make() {
   return createTerminalHost({ wsUrl: (id) => `ws://x/ws/pty?tab=${id}`, createTerminal: fakeTerm, wsFactory: (u) => new FakeWs(u) as unknown as WebSocket, alive: () => true });
 }
 
-describe('terminals: SSH のシェルタブの札', () => {
-  it('{t:remote} の札を受けて状態を持ち、知らないタブは null', () => {
+describe('terminals: SSH のシェルタブのメッセージ', () => {
+  it('{t:remote} のメッセージを受けて状態を持ち、知らないタブは null', () => {
     const host = make();
     expect(host.remote('r1')).toBeNull();
     host.connect('r1');
@@ -49,7 +49,7 @@ describe('terminals: SSH のシェルタブの札', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('retry は開いている WS に {t:retry} を送り、状態を connecting に戻す。disconnect で札を忘れる', () => {
+  it('retry は開いている WS に {t:retry} を送り、状態を connecting に戻す。disconnect でメッセージを忘れる', () => {
     const host = make();
     host.connect('r1');
     const ws = FakeWs.all[0]!; ws.open();

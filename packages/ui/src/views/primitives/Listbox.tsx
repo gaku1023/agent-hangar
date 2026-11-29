@@ -61,7 +61,7 @@ export function Listbox(props: ListboxProps) {
   const items = sections.flatMap((s) => s.items);
   const acts = open && props.actions ? props.actions(query) : [];
   const total = items.length + acts.length;
-  // 開いている間に選択肢が減ると、選ばれかけの行が範囲の外に出る。いちばん近い行に寄せる。
+  // 開いている間に選択肢が減ると、選ばれかけの行が範囲の外に出る。いちばん近い行に揃える。
   // 一致する行が無いときは、最初の操作に印を置く。打って Enter で作れるようにするためである。
   const current = total ? Math.min(items.length === 0 && acts.length ? Math.max(active, 0) : active, total - 1) : -1;
   const selected = props.options.find((o) => o.value === props.value);

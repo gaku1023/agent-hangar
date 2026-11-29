@@ -12,7 +12,7 @@ function devToken(): string {
 
 /**
  * 要求のたびにトークンを読んで付ける。
- * 設定を読んだ時点の値を固定で持つと、初回の起動（置き場がまだ無い）では Vite がサーバより先に立ち上がり、
+ * 設定を読んだ時点の値を固定で持つと、初回の起動（保存先がまだ無い）では Vite がサーバより先に立ち上がり、
  * 空のトークンを付け続けて全部の要求が 401 になる。
  */
 const withToken = (proxy: { on(event: string, cb: (req: { setHeader(name: string, value: string): void }) => void): void }): void => {

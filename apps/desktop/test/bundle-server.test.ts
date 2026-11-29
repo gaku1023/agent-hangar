@@ -83,7 +83,7 @@ describe.skipIf(!host)('bundleServer', () => {
     );
 
     // バンドルが外部のまま残した import の宛先と、同梱した node_modules がぴたり一致することを見る。
-    // 定数を書き写しても何も主張しないが、これは「外に出したものは必ず隣に置いてある」という起動の条件である。
+    // 定数をコピーしても何も主張しないが、これは「外に出したものは必ず隣に置いてある」という起動の条件である。
     const bare = [...new Set([...fs.readFileSync(path.join(out, 'server.mjs'), 'utf8').matchAll(/^import[^\n]* from "([^"]+)";$/gm)].map((m) => m[1]!))]
       .filter((sp) => !sp.startsWith('node:'));
     expect(bare.sort()).toEqual([...NATIVE_MODULES].sort());
@@ -116,7 +116,7 @@ describe.skipIf(!host)('bundleServer', () => {
       'node_modules/node-pty/third_party',
       ...BUNDLE_TARGETS.filter((t) => t !== host).map((t) => `node_modules/node-pty/prebuilds/${t}`),
       'node_modules/node-pty/prebuilds/darwin-x64',
-      // sourcemap は配布物に入れない。UI の写しの大半を占めるうえ、利用者の役には立たない。
+      // sourcemap は配布物に入れない。UI のコピーの大半を占めるうえ、利用者の役には立たない。
       'ui/assets/index.js.map',
     ]) {
       expect(fs.existsSync(path.join(out, f)), f).toBe(false);
@@ -145,11 +145,11 @@ describe.skipIf(!host)('bundleServer', () => {
       expect(await waitHealth('http://127.0.0.1:4199/health', 30_000)).toBe(true);
       // サーバの名乗る版は、束ねたときのアプリの版である（packages/server/src/boot/options.ts）。
       expect(((await (await fetch('http://127.0.0.1:4199/health')).json()) as { version: string }).version).toBe(desktopVersion);
-      // 素の GET / は 401 の案内を返す。UI は鍵付きの URL でだけ配られる。
+      // 素の GET / は 401 の案内を返す。UI はトークン付きの URL でだけ配られる。
       const token = fs.readFileSync(path.join(home, 'token'), 'utf8').trim();
       const html = await (await fetch(`http://127.0.0.1:4199/?t=${token}`)).text();
       expect(html).toContain('bundled-ui');
-      // 同梱のセットアップのすゝめ（隣の docs/）を、束ねたサーバが置き場へ写している。版の行は束ねたときのアプリの版である。
+      // 同梱のセットアップのすゝめ（隣の docs/）を、束ねたサーバが保存先へコピーしている。版の行は束ねたときのアプリの版である。
       for (const name of ['setup-guide.md', 'setup-guide-habits.md']) {
         expect(fs.readFileSync(path.join(out, 'docs', name), 'utf8')).toBe(fs.readFileSync(path.join(repoRoot, 'docs', name), 'utf8'));
         expect(fs.readFileSync(path.join(home, name), 'utf8').split('\n')[0]).toMatch(new RegExp(`^<!-- hangar-setup-guide v${desktopVersion.replace(/\./g, '\\.')} sha256:[0-9a-f]{8} -->$`));
@@ -185,7 +185,7 @@ describe.skipIf(!host)('bundleServer', () => {
     expect(token.length).toBeGreaterThan(16);
   });
 
-  it.skipIf(onWindows)('bin/hangar start がリンク越しでも隣の server.mjs を子で起こし、同梱の UI を配り、SIGINT で子も降りる', async () => {
+  it.skipIf(onWindows)('bin/hangar start がリンク越しでも隣の server.mjs を子で起動し、同梱の UI を配り、SIGINT で子も降りる', async () => {
     const out = tmp('hangar-dist-');
     const ui = tmp('hangar-ui-');
     const home = tmp('hangar-home-');
@@ -199,7 +199,7 @@ describe.skipIf(!host)('bundleServer', () => {
     fs.mkdirSync(path.join(claude, 'sessions'));
     fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify({ workspaceRoot: ws, claudeDir: claude }));
     await bundleServer({ repoRoot, outDir: out, uiDist: ui, buildNodeMajor: BUNDLE_NODE_MAJOR });
-    // docs/install.md が案内する /usr/local/bin/hangar と同じ形のリンク越しに起こす。
+    // docs/install.md が案内する /usr/local/bin/hangar と同じ形のリンク越しに起動する。
     fs.symlinkSync(path.join(out, 'bin/hangar'), path.join(link, 'hangar'));
     const port = await freePort();
     const { HANGAR_PARENT_PID: _pid, HANGAR_UI_DIST: _ui, HANGAR_PORT: _port, HANGAR_CLOUD_DIR: _cloud, ...base } = process.env;
@@ -226,7 +226,7 @@ describe.skipIf(!host)('bundleServer', () => {
     expect(await waitHealth(`http://127.0.0.1:${port}/health`, 500)).toBe(false);
   });
 
-  it('cli.mjs はサーバ本体を抱えない。外に残す import は better-sqlite3 だけで、大きさは 2MB に満たない', async () => {
+  it('cli.mjs はサーバ本体を含まない。外に残す import は better-sqlite3 だけで、大きさは 2MB に満たない', async () => {
     const out = tmp('hangar-dist-');
     const ui = tmp('hangar-ui-');
     dirs.push(out, ui);
@@ -239,29 +239,29 @@ describe.skipIf(!host)('bundleServer', () => {
     // サーバにしか無い関数。CLI がサーバの入口から import すると、esbuild がこれらを束ねてしまう。
     expect(cli).not.toContain('function startServer(');
     expect(cli).not.toContain('function createApp(');
-    // 2026-10-07 の試しでは約 240KB だった。サーバを抱えると 2MB を超える。
-    // 辞書（shared の i18n）を丸ごと束ねるので、段 4 で画面の文が増えるにつれて太る（2026-10-10 に約 550KB）。サーバを抱えたかを見分けるには 768KB で足りる。
-    // 0.4.0 で参加と PC の一覧、連携の見立ての CLI を足して約 790KB になったので、上限を 1MB にした（サーバを抱えた 2MB とは十分に離れている）。
-    // 2026-10-17 に CLI と画面の語をそろえた（サーバーなど）ところ 1MB をわずかに超えたので、上限を 1.5MB にした（サーバーを抱えた 2MB とはまだ離れている）。
-    // 2026-10-27 に v0.12 の設定の同期の対象ごとの画面の文を足して 1.5MB をわずかに超えたので、上限を 1.75MB にした。サーバーを抱えたかは、上の startServer と createApp の見張りが先に見分ける。
+    // 2026-10-07 の試しでは約 240KB だった。サーバを含むと 2MB を超える。
+    // 辞書（shared の i18n）を丸ごと束ねるので、段 4 で画面の文が増えるにつれて太る（2026-10-10 に約 550KB）。サーバを含んだかを見分けるには 768KB で足りる。
+    // 0.4.0 で参加と PC の一覧、連携の見立ての CLI を足して約 790KB になったので、上限を 1MB にした（サーバを含んだ 2MB とは十分に離れている）。
+    // 2026-10-17 に CLI と画面の語をそろえた（サーバーなど）ところ 1MB をわずかに超えたので、上限を 1.5MB にした（サーバーを含んだ 2MB とはまだ離れている）。
+    // 2026-10-27 に v0.12 の設定の同期の対象ごとの画面の文を足して 1.5MB をわずかに超えたので、上限を 1.75MB にした。サーバーを含んでいるかは、上の startServer と createApp の試験が先に見分ける。
     // 2026-11-18 に同期の時計のずれの知らせの文を足して 1.75MB をわずかに超えたので、上限を 1.9MB にした。
     // 2026-11-18 に外のできごとの設定の文を足して 1.75MB をわずかに超えたので、上限を 1.8MB にした。
     // 2026-11-18 に main の cli.mjs が 1.75MB のすぐ下まで来て、複数の PR が落ちたので、上限を 2MB にした。
-    // 2026-11-18 に起動の指示の無人の段と区切りの問いの文を足して 1.75MB をわずかに超えたので、上限を 2MB にした。サーバーを抱えたかは、引き続き startServer と createApp の見張りで見分ける。
+    // 2026-11-18 に起動の指示の無人の段と区切りの問いの文を足して 1.75MB をわずかに超えたので、上限を 2MB にした。サーバーを含んでいるかは、引き続き startServer と createApp の試験で見分ける。
     expect(fs.statSync(path.join(out, 'cli.mjs')).size).toBeLessThan(2 * 1024 * 1024);
   });
 
-  it('cloud/ には Worker を 1 本に束ねた worker.mjs と束縛の定義 metadata.json だけを置き、源の写しを置かない', async () => {
+  it('cloud/ には Worker を 1 本に束ねた worker.mjs と束縛の定義 metadata.json だけを置き、源のコピーを置かない', async () => {
     const out = tmp('hangar-dist-');
     const ui = tmp('hangar-ui-');
     dirs.push(out, ui);
     fs.writeFileSync(path.join(ui, 'index.html'), '<!doctype html><title>bundled-ui</title>');
     await bundleServer({ repoRoot, outDir: out, uiDist: ui, buildNodeMajor: BUNDLE_NODE_MAJOR });
-    // 源（src、wrangler.jsonc、package.json）も、手元の秘密や記録（.dev.vars、.env、.wrangler、ログ）も置かない。
-    // 束は src/index.ts から届くコードだけでできているので、手元の秘密のファイルは入りようがない。
+    // 源（src、wrangler.jsonc、package.json）も、ローカルの秘密や記録（.dev.vars、.env、.wrangler、ログ）も置かない。
+    // 束は src/index.ts から到達できるコードだけでできているので、ローカルの秘密のファイルは入りようがない。
     expect(fs.readdirSync(path.join(out, 'cloud')).sort()).toEqual(['metadata.json', 'worker.mjs']);
     const cloudSrc = path.join(repoRoot, 'packages/cloud');
-    // 置いた束は、packages/cloud の試験が miniflare で起こしているのと同じ束である。
+    // 置いた束は、packages/cloud の試験が miniflare で起動しているのと同じ束である。
     expect(fs.readFileSync(path.join(out, 'cloud/worker.mjs'), 'utf8')).toBe(await bundleWorker(cloudSrc));
     expect(JSON.parse(fs.readFileSync(path.join(out, 'cloud/metadata.json'), 'utf8'))).toEqual(workerMetadata(cloudSrc));
   });
@@ -274,7 +274,7 @@ describe.skipIf(!host)('bundleServer', () => {
     dirs.push(out, ui, home, userHome);
     fs.writeFileSync(path.join(ui, 'index.html'), '<!doctype html><title>bundled-ui</title>');
     await bundleServer({ repoRoot, outDir: out, uiDist: ui, buildNodeMajor: BUNDLE_NODE_MAJOR });
-    // runHangar は PATH と LANG のほかは渡さないので、手元の HANGAR_CLOUD_DIR は届かない。
+    // runHangar は PATH と LANG のほかは渡さないので、ローカルの HANGAR_CLOUD_DIR は渡らない。
     const r = await runHangar(path.join(out, 'bin/hangar'), ['setup', 'cloud'], { HANGAR_HOME: home, HANGAR_NODE: process.execPath, HOME: userHome });
     expect(r.code).toBe(1);
     // 存在しない .app の中のパスは見せず、clone してからの手順を全文で案内する。
@@ -306,7 +306,7 @@ const fakeVersion = (napi: number): string => `${napi}.0.0`;
 /**
  * hangar.sh だけを試すための最小の dist。
  * バンドルを作らずに済むので、Apple silicon 以外でも走る。
- * 置き場の名前に空白を入れてあるのは、空白で語分割される壊れ方を常に踏むためである。
+ * ディレクトリの名前に空白を入れてあるのは、空白で語分割される壊れ方を常に踏むためである。
  */
 function fakeDist(o: { nodeApi?: number | null; arch?: string; manifest?: string } = {}): string {
   const dist = tmp('hangar dist-');
@@ -342,7 +342,7 @@ type Ran = { stdout: string; stderr: string; code: number };
 
 /**
  * 素の環境で走らせる。
- * PATH と LANG 以外は渡さないので、手元の設定に結果が左右されない。
+ * PATH と LANG 以外は渡さないので、ローカルの設定に結果が左右されない。
  * LANG を渡すのは、利用者の環境がそうだからである。
  * bash 3.2 は UTF-8 のロケールのときだけ、`$変数` の直後の多バイト文字を変数名の一部として食う。
  * C ロケールで走らせると、その壊れ方を見逃す。
@@ -363,12 +363,12 @@ const emptyDirFor = (name: string): string => {
   return d;
 };
 
-// hangar.sh は macOS の起動スクリプト。Windows の起動は殻の区切りで作る。
+// hangar.sh は macOS の起動スクリプト。Windows の起動はRust 側の区切りで作る。
 describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () => {
   it.each([
     ['空白の無い', 'nd99'],
     ['空白を含む', 'nd 99'],
-  ])('settings.json の nodePath が%sパスでも Node を見つけ、UI の置き場を渡し、Worker の置き場は渡さない', async (_label, leaf) => {
+  ])('settings.json の nodePath が%sパスでも Node を見つけ、UI のディレクトリを渡し、Worker のディレクトリは渡さない', async (_label, leaf) => {
     const dist = fakeDist();
     const node = fakeNode(path.join(emptyDirFor('hangar nodes-'), leaf, 'node'));
     const home = emptyDirFor('hangar home-');
@@ -411,7 +411,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(JSON.parse(r.stdout).node).toBe(newer);
   });
 
-  // 殻（node.rs の UNIX_NODE_PLACES）と同じ場所を探す。並びの一致は node.rs の試験が hangar.sh を読んで縛る。
+  // Rust 側（node.rs の UNIX_NODE_PLACES）と同じ場所を探す。並びの一致は node.rs の試験が hangar.sh を読んで縛る。
   it.each([
     ['fnm（macOS の既定）', 'Library/Application Support/fnm/node-versions/v99.0.0/installation/bin/node'],
     ['fnm（XDG）', '.local/share/fnm/node-versions/v99.0.0/installation/bin/node'],
@@ -439,7 +439,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(JSON.parse(r.stdout).node).toBe(newer);
   });
 
-  it('mise の別名のディレクトリ（99、lts など）は版と見なさない（殻と同じ）', async () => {
+  it('mise の別名のディレクトリ（99、lts など）は版と見なさない（Rust 側と同じ）', async () => {
     const dist = fakeDist();
     const userHome = emptyDirFor('hangar user home-');
     fakeNode(path.join(userHome, '.local/share/mise/installs/node/99/bin/node'));
@@ -467,8 +467,8 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(JSON.parse(r.stdout).node).toBe(newer);
   });
 
-  // 殻（node.rs）、launch-cli.ts、設定の確かめ（nodeRule.ts）と同じ見本の表で、採るかどうかと理由が同じになる。
-  it('候補に訊く式と、採る規則は、見本の表（node-rule-cases.json）のとおり', async () => {
+  // Rust 側（node.rs）、launch-cli.ts、設定の確かめ（nodeRule.ts）と同じサンプルの表で、採るかどうかと理由が同じになる。
+  it('候補に訊く式と、採る規則は、サンプルの表（node-rule-cases.json）のとおり', async () => {
     const sh = fs.readFileSync(path.join(repoRoot, 'apps/desktop/scripts/hangar.sh'), 'utf8');
     expect(sh).toContain(`-p '${NODE_PROBE_EXPR}'`);
     const table = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages/server/src/config/node-rule-cases.json'), 'utf8')) as {
@@ -539,7 +539,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
   });
 
   it('manifest.json が壊れていれば、sed の生のエラーではなく何が起きたかを述べて止まる', async () => {
-    // 1 鍵 1 行で書かれる前提が崩れた写しでも、空の版で探し続けて「Node  が見つかりません」と言わない。
+    // 1 鍵 1 行で書かれる前提が崩れたコピーでも、空の版で探し続けて「Node  が見つかりません」と言わない。
     const dist = fakeDist({ manifest: '{ "version": "0.0.0" }\n' });
     const node = fakeNode(path.join(emptyDirFor('hangar nodes-'), 'nd', 'node'));
     const r = await runHangar(path.join(dist, 'bin/hangar'), [], { HANGAR_NODE: node, HANGAR_HOME: emptyDirFor('hangar home-'), HOME: emptyDirFor('hangar userhome-') });
@@ -549,7 +549,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(r.stderr).toContain('再インストールしてください');
   });
 
-  // 殻（node.rs）は nodePath を絶対パスとしてしか読まない。相対のまま読むと、打った場所にある node を掴み、アプリと CLI で使う Node が食い違う。
+  // Rust 側（node.rs）は nodePath を絶対パスとしてしか読まない。相対のまま読むと、打った場所にある node を掴み、アプリと CLI で使う Node が食い違う。
   it('nodePath が絶対パスでなければ、打った場所の node を掴まず、そう述べる', async () => {
     const dist = fakeDist();
     const here = emptyDirFor('hangar cwd-');
@@ -599,7 +599,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
   });
 
   it('候補が後置きの行を出しても、健全な Node を取り逃がさない', async () => {
-    // node.rs の parse_probe は行を後ろから探すので、後置きの行があっても拾う。
+    // node.rs の parse_probe は行を後ろから探すので、後置きの行があっても読み取る。
     // bin/hangar も同じ扱いにする。
     const dist = fakeDist();
     const at = path.join(emptyDirFor('hangar nodes-'), 'noisy', 'node');
@@ -627,7 +627,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     expect(JSON.parse(r.stdout)).toMatchObject({ ui: path.join(dist, 'ui'), cloud: null });
   });
 
-  it('利用者が HANGAR_CLOUD_DIR を決めていれば、そのまま CLI へ届く（開発用の上書きを残す）', async () => {
+  it('利用者が HANGAR_CLOUD_DIR を決めていれば、そのまま CLI へ渡る（開発用の上書きを残す）', async () => {
     const dist = fakeDist();
     const node = fakeNode(path.join(emptyDirFor('hangar nodes-'), 'n d', 'node'));
     const mine = emptyDirFor('hangar cloud-');
@@ -637,7 +637,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
   });
 
   // `echo CODE | hangar cloud join-request <url>` や `hangar recover` は、利用者の標準入力を CLI が読む。
-  // 候補を回す作りが標準入力を候補の一覧に差し替えると、CLI には利用者の入力が届かない。
+  // 候補を回す作りが標準入力を候補の一覧に差し替えると、CLI には利用者の入力が渡らない。
   describe('利用者の標準入力', () => {
     /** cli.mjs の代わりに、標準入力を最後まで読み、読んだ中身と、選ばれた node を印字する。 */
     function stdinDist(): string {
@@ -660,7 +660,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar の Node 探索', () =
     const runWithInput = (bin: string, args: string[], input: string, env: NodeJS.ProcessEnv) =>
       spawnSync(bin, args, { input, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', LANG: 'ja_JP.UTF-8', ...env } });
 
-    it('パイプで渡した標準入力が、そのまま CLI に届く', () => {
+    it('パイプで渡した標準入力が、そのまま CLI に渡る', () => {
       const dist = stdinDist();
       const node = fakeNode(path.join(emptyDirFor('hangar nodes-'), 'n d', 'node'));
       const input = 'ABCD-1234\n2 行目\n';
@@ -736,8 +736,8 @@ describe('bundleServer の target 別の同梱物', () => {
     expect(fs.readdirSync(out)).toEqual(['keep.txt']);
   });
 
-  // 起動の失敗の札は、殻が版を渡さなかったときに同じ値を書く。
-  it('起動の失敗の札（boot-fail.js）が既定に使う値は、規則の値（nodeRule.ts）と同じ', async () => {
+  // 起動の失敗のカードは、Rust 側が版を渡さなかったときに同じ値を書く。
+  it('起動の失敗のカード（boot-fail.js）が既定に使う値は、規則の値（nodeRule.ts）と同じ', async () => {
     const bootFail = (await import(pathToFileURL(path.join(repoRoot, 'apps/desktop/loading/boot-fail.js')).href)) as { DEFAULT_NODE_MIN: string; DEFAULT_NODE_API: number };
     expect(bootFail.DEFAULT_NODE_MIN).toBe(NODE_MIN_LABEL);
     expect(bootFail.DEFAULT_NODE_API).toBe(NODE_API_MIN);
@@ -838,7 +838,7 @@ describe('bundleServer の target 別の同梱物', () => {
   });
 });
 
-// Git Bash 用の shim を、手元の sh で動かす。cygpath が無い機械では、パスの変換は何もしない形になる。
+// Git Bash 用の shim を、ローカルの sh で動かす。cygpath が無い機械では、パスの変換は何もしない形になる。
 // Windows の実機で Git Bash から動かすことは、CI の windows ジョブ（windows-installer の action）が見る。
 describe.skipIf(process.platform === 'win32')('bin/hangar（Git Bash 用の shim）', () => {
   const shimSrc = path.join(repoRoot, 'apps/desktop/scripts/hangar-gitbash.sh');
@@ -909,7 +909,7 @@ describe.skipIf(process.platform === 'win32')('bin/hangar（Git Bash 用の shim
     expect(r3.stdout.trimEnd().split('\n')).toEqual(want);
   });
 
-  it('パイプで渡した標準入力が、そのまま launch-cli.mjs に届く', () => {
+  it('パイプで渡した標準入力が、そのまま launch-cli.mjs に渡る', () => {
     const dist = shimDist();
     fs.writeFileSync(path.join(dist, 'launch-cli.mjs'), "import fs from 'node:fs';\nconsole.log(JSON.stringify(fs.readFileSync(0, 'utf8')));\n");
     const input = 'ABCD-1234\n';
@@ -941,12 +941,12 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
       'console.log(JSON.stringify({ ui: process.env.HANGAR_UI_DIST, args: process.argv.slice(2), node: process.execPath, launched: process.env.HANGAR_LAUNCHED ?? null }));\n',
     );
     if (manifest) fs.writeFileSync(path.join(dist, 'manifest.json'), JSON.stringify(manifest) + '\n');
-    // 入口は自分の置き場を実体のパスで知る（macOS の /var は /private/var、Windows の短い名前）。比べる側も実体にそろえるため、実在させておく。
+    // 入口は自分のディレクトリを実体のパスで知る（macOS の /var は /private/var、Windows の短い名前）。比べる側も実体にそろえるため、実在させておく。
     fs.mkdirSync(path.join(dist, 'ui'));
     return dist;
   }
 
-  /** 印字された UI の置き場が、dist の ui と同じ実体であること。 */
+  /** 印字された UI のディレクトリが、dist の ui と同じ実体であること。 */
   const sameUi = (printed: string | undefined, dist: string): boolean =>
     printed !== undefined && fs.realpathSync.native(printed) === fs.realpathSync.native(path.join(dist, 'ui'));
 
@@ -958,7 +958,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     return { stdout: r.stdout, stderr: r.stderr, code: r.status ?? -1 };
   };
 
-  it('走っている Node が manifest と合えば、そのまま cli.mjs を動かし、UI の置き場を渡す', async () => {
+  it('走っている Node が manifest と合えば、そのまま cli.mjs を動かし、UI のディレクトリを渡す', async () => {
     const dist = await fakeLaunchDist(fits());
     const r = run(dist, ['status', '--port', '4231']);
     expect(r.code, r.stderr).toBe(0);
@@ -968,7 +968,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     expect(out.node).toBe(process.execPath);
   });
 
-  it('どの候補も合わなければ、探した Node と次の一手を述べて exit 1 になる', async () => {
+  it('どの候補も合わなければ、探した Node と次の操作を述べて exit 1 になる', async () => {
     const dist = await fakeLaunchDist(unreachable);
     const home = emptyDirFor('hangar home-');
     // 文の言語は設定か OS の言語で決まる。この機械の言語に左右されないよう、設定で日本語に決める。
@@ -994,8 +994,8 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     expect(r.stderr).not.toContain('見つかりません');
   });
 
-  // 英語の OS で入れたばかりの状態（設定が無い）。殻の札、サーバ、UI と同じく、OS の表示言語で英語になる。
-  it('設定が無ければ OS の表示言語で述べ、設定は書かない（書くのは殻かサーバ）', async () => {
+  // 英語の OS で入れたばかりの状態（設定が無い）。Rust 側のカード、サーバ、UI と同じく、OS の表示言語で英語になる。
+  it('設定が無ければ OS の表示言語で述べ、設定は書かない（書くのはRust 側かサーバ）', async () => {
     const dist = await fakeLaunchDist(unreachable);
     const home = emptyDirFor('hangar home-');
     const r = run(dist, [], { HANGAR_HOME: home, HANGAR_NODE: process.execPath, HANGAR_OS_LANGUAGE: 'en' });
@@ -1055,7 +1055,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     expect(out.args).toEqual(['url', '--port', '4231']);
   });
 
-  // 渡し直しの印は、渡された側が読んだらすぐ消す。cli.mjs と、hangar start が起こすサーバ、tmux、ペインへ持ち込まない。
+  // 渡し直しの印は、渡された側が読んだらすぐ消す。cli.mjs と、hangar start が起動するサーバ、tmux、ペインへ持ち込まない。
   it('渡し直しの印 HANGAR_LAUNCHED は、cli.mjs を読む前に環境から消す', async () => {
     const dist = await fakeLaunchDist(fits());
     const r = run(dist, ['url'], { HANGAR_LAUNCHED: '1' });
@@ -1063,7 +1063,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     expect((JSON.parse(r.stdout) as { launched: string | null }).launched).toBeNull();
   });
 
-  // 殻（node.rs）は nodePath を絶対パスとしてしか読まない。名前だけの nodePath を PATH から引くと、アプリと CLI で使う Node が食い違う。
+  // Rust 側（node.rs）は nodePath を絶対パスとしてしか読まない。名前だけの nodePath を PATH から引くと、アプリと CLI で使う Node が食い違う。
   it('設定の nodePath が絶対パスでなければ、PATH から引かずに「ありません」と扱う', async () => {
     const dist = await fakeLaunchDist(unreachable);
     const home = emptyDirFor('hangar home-');
@@ -1124,8 +1124,8 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
       chooseNode(['C:\\a\\node.exe', 'C:\\a\\node.exe', 'c:\\A\\NODE.EXE', 'C:\\b\\node.exe'], want, (p) => (seen.push(p), 'failed'));
       expect(seen).toEqual(['C:\\a\\node.exe', 'C:\\b\\node.exe']);
     });
-    // 殻（node.rs）と設定の確かめ（nodeRule.ts）と同じ見本の表で、同じ答えになる。
-    it('見本の表（node-rule-cases.json）のとおりに採る', () => {
+    // Rust 側（node.rs）と設定の確かめ（nodeRule.ts）と同じサンプルの表で、同じ答えになる。
+    it('サンプルの表（node-rule-cases.json）のとおりに採る', () => {
       const table = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages/server/src/config/node-rule-cases.json'), 'utf8')) as {
         need: { napi: number; min: string; arch: string };
         cases: { answer: string; version?: string; napi?: number; arch?: string; fit: 'ok' | 'version' | 'arch' | null; fitOnWindows?: string }[];
@@ -1210,8 +1210,8 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
       expect(lines[winget]).toContain('置き換わります');
       expect(WINGET_NODE_LTS).toBe('winget install -e --id OpenJS.NodeJS.LTS');
     });
-    // 探す場所は殻と docs/install.md に合わせる（fnm、Volta、scoop、PATH）。殻の文（node.rs の詳細）と同じ中身である。
-    it('nvm-windows の行は、fnm、Volta、scoop と PATH も探すと言い、殻の札と同じ文にする', () => {
+    // 探す場所はRust 側と docs/install.md に合わせる（fnm、Volta、scoop、PATH）。Rust 側の文（node.rs の詳細）と同じ中身である。
+    it('nvm-windows の行は、fnm、Volta、scoop と PATH も探すと言い、Rust 側のカードと同じ文にする', () => {
       const me = { path: 'node', result: 'failed' as const };
       expect(describeNotFound(want, me, [], 's.json').split('\n')).toContain('nvm-windows を使う場合は、nvm install 22 でインストールしたバージョンも検出します（fnm、Volta、scoop でインストールしたバージョンと、PATH にあるバージョンも検索します）。');
       expect(describeNotFound(want, me, [], 's.json', 'en').split('\n')).toContain('With nvm-windows, a version installed with nvm install 22 is found too (Hangar also looks in fnm, Volta, scoop, and PATH).');
@@ -1237,10 +1237,10 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
     });
   });
 
-  // 見つからないときの文の言語は、殻の札と同じ決め方にする（bootfail.rs の choose_language）。
+  // 見つからないときの文の言語は、Rust 側のカードと同じ決め方にする（bootfail.rs の choose_language）。
   // 設定の language が ja か en ならそれ、無ければ OS の言語（日本語なら ja、ほかは en）、それも分からなければ日本語。
   describe('cliLanguage', () => {
-    // 決め方はサーバの設定の読み込みと殻の札と同じ（packages/server/src/i18n/osLanguage.ts の decideLanguage）。
+    // 決め方はサーバの設定の読み込みとRust 側のカードと同じ（packages/server/src/i18n/osLanguage.ts の decideLanguage）。
     it('設定の language、設定はあるが言語が無ければ日本語、設定が無いか読めなければ OS の表示言語（読めなければ英語）', () => {
       expect(cliLanguage('{"language":"en"}', () => 'ja')).toBe('en');
       expect(cliLanguage('{"language":"ja"}', () => 'en')).toBe('ja');
@@ -1255,7 +1255,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
 
   describe('windowsNodeCandidates', () => {
     const exists = (files: string[]) => (p: string) => files.some((f) => f.toLowerCase() === p.toLowerCase());
-    it('HANGAR_NODE、設定の nodePath、公式の入れ先、nvm-windows、PATH の順に並べ、nvm は新しい版から（殻の node.rs と同じ並び）', () => {
+    it('HANGAR_NODE、設定の nodePath、公式の入れ先、nvm-windows、PATH の順に並べ、nvm は新しい版から（Rust 側の node.rs と同じ並び）', () => {
       const env = {
         HANGAR_NODE: 'D:\\mine\\node.exe',
         ProgramFiles: 'C:\\Program Files',
@@ -1306,7 +1306,7 @@ describe('launch-cli（Windows の bin/hangar.cmd が呼ぶ入口）', () => {
         [`${winget}\\node.exe`, v22],
       ]);
     });
-    // 殻の node.rs の windows_node_paths と同じ並び。fnm、Volta、scoop は版ごとの実体の場所を、新しい版から並べる。
+    // Rust 側の node.rs の windows_node_paths と同じ並び。fnm、Volta、scoop は版ごとの実体の場所を、新しい版から並べる。
     it('nvm-windows のあと PATH の前に、fnm、Volta、scoop の版ごとの Node を新しい版から並べる', () => {
       const env = {
         LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local',

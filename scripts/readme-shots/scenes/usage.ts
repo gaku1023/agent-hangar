@@ -1,4 +1,4 @@
-// usage：ヘッダの使用量のゲージを押して面を開く → Claude と Codex の窓ごとの残りが見える → 閉じる。
+// usage：ヘッダの使用量のゲージを押して面を開く → Claude と Codex の期間ごとの残りが見える → 閉じる。
 import type { Scene } from '../kit.ts';
 
 const scene: Scene = {

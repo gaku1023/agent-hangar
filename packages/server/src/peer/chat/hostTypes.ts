@@ -12,11 +12,11 @@ export type HostSession = {
    * 動いていなければ null。
    */
   live: LiveStatus | null;
-  /** 本体は入力を受け付けていて、裏の作業（シェル、サブエージェント）だけが動いている（登録の aside）。預かりは止まっているときと同じに渡す。 */
+  /** 本体は入力を受け付けていて、裏の作業（シェル、サブエージェント）だけが動いている（登録の aside）。キューは止まっているときと同じに渡す。 */
   aside: boolean;
-  /** 登録の aside の中身（裏のシェルとサブエージェントの数）。現在の札の材料に載せる。無ければ裏の中身は分からないものとして読む。 */
+  /** 登録の aside の中身（裏のシェルとサブエージェントの数）。現在のカードの材料に載せる。無ければ裏の中身は分からないものとして読む。 */
   liveAside?: LiveAsideDto | null;
-  /** 使用制限で止まっていること。現在の札の材料に載せる。 */
+  /** 使用制限で止まっていること。現在のカードの材料に載せる。 */
   limit?: SessionLimitDto | null;
   waitingFor: WaitKind | null;
   permission: PermissionAskDto | null;
@@ -24,8 +24,8 @@ export type HostSession = {
   /** files の探す根。 */
   cwd: string;
   /**
-   * この PC の手元が、いまの会話の持ち主でないことの印。
-   * どれかが真なら、この PC の写しは古いか、ここで動かしてはならない。
+   * この PC が、いまの会話の所有者でないことの印。
+   * どれかが真なら、この PC のコピーは古いか、ここで動かしてはならない。
    * send、answer、interrupt、cancel、tail、files は session-unknown、resume-send と switch-account は resume-failed で断る。
    * lock：ほかの PC で動いている。
    * newerElsewhere：ほかの PC に、この PC より新しい続きがある。
@@ -44,7 +44,7 @@ export type HostSession = {
  */
 export type HostPane = AnswerPane & { captureStyled(): Promise<string | null> };
 
-/** 頼みの送り主の種類。pc はほかの PC（呼び鈴の chat の枠）、phone はスマホ（呼び鈴の phone-chat の枠、mobile/chatHost.ts）。 */
+/** 頼みの送り主の種類。pc はほかの PC（常時接続の chat の枠）、phone はスマホ（常時接続の phone-chat の枠、mobile/chatHost.ts）。 */
 export type PeerChatSenderKind = 'pc' | 'phone';
 
 /**
@@ -59,8 +59,8 @@ export type PeerChatHostEvent = Extract<ServerEvent, { type: 'peerChat.queue' | 
 
 /**
  * PeerChatHost の外の世界。
- * DB、画面、run、時計、呼び鈴は全部ここから入れる（試験は偽物を渡す）。
- * 会話の鍵は sessionId で、預かりも答えの順番も sessionId ごとに持つ（再開で run が替わっても続く）。
+ * DB、画面、run、時計、常時接続は全部ここから入れる（試験は偽物を渡す）。
+ * 会話の鍵は sessionId で、キューも答えの順番も sessionId ごとに持つ（再開で run が替わっても続く）。
  */
 export type PeerChatHostDeps = {
   /** この PC の端末 ID（封の宛先）。 */
@@ -79,7 +79,7 @@ export type PeerChatHostDeps = {
   /**
    * 送り主の種類ごとの入り切り。
    * pc は設定 peerChatAcceptFromPeers（peerChatAcceptOf）、phone は設定 phoneChatAccept（phoneChatAcceptOf）を読む。
-   * 偽なら、その種類の送り主の送る系の頼み（send、answer、interrupt、resume-send、rush、switch-account）を断り、預かっていた文は渡さずに捨てる。
+   * 偽なら、その種類の送り主の送る系の頼み（send、answer、interrupt、resume-send、rush、switch-account）を断り、キューに入れていた文は渡さずに捨てる。
    * cancel は断らない（預けた文を取り戻すだけ）。
    * 読む系（tail、files）は通す。
    */
@@ -91,7 +91,7 @@ export type PeerChatHostDeps = {
   acceptLaunchFrom?(kind: PeerChatSenderKind): boolean;
   /**
    * 端末の名前。
-   * 「Mac で許可」の札に使う。
+   * 「Mac で許可」の表示に使う。
    * 知らない ID は ID の先頭を返してよい。
    */
   deviceName(deviceId: string): string;
@@ -107,8 +107,8 @@ export type PeerChatHostDeps = {
   run(sessionId: string): { tmuxName: string } | null;
   pane(tmuxName: string): HostPane | null;
   /**
-   * 現在の札（NowCard）の材料を取る口（LiveDigester.digest）。
-   * 無ければ（組み立てが渡さない、古い構成）、状態に札の材料を付けない。見る側は右の欄を出さない。
+   * 現在のカード（NowCard）の材料を取る口（LiveDigester.digest）。
+   * 無ければ（組み立てが渡さない、古い構成）、状態にカードの材料を付けない。見る側は右の欄を出さない。
    */
   digest?(sessionId: string): LiveDigestDto;
   /**
@@ -116,13 +116,13 @@ export type PeerChatHostDeps = {
    * 長いターンは新しい側だけを返し、落とした手の数を dropped に入れる。
    */
   turnEvents?(sessionId: string, fromSeq: number | null): { events: TranscriptEvent[]; dropped: number };
-  /** この会話のアーティファクトの数（札のチップ）。 */
+  /** この会話のアーティファクトの数（カードのチップ）。 */
   artifactCount?(sessionId: string): number;
   /** 設定「ターンの意図と操作の短い説明を送る」（liveHints）が入りか。省けば入り。 */
   liveHints?(): boolean;
   /**
    * 本文（jsonl）の手がかりと解析の覚え。
-   * 許可と質問の札は host が画面から組んで渡す。
+   * 許可と質問の確認は host が画面から組んで渡す。
    */
   readTranscript: TailDeps['readTranscript'];
   /** 本文の読み口。渡せば readTranscript より先に使う（会話の provider で Claude の jsonl と codex、opencode の索引を選ぶ。tailSource.ts の routedTailSource）。 */
@@ -134,7 +134,7 @@ export type PeerChatHostDeps = {
    */
   sendInput(sessionId: string, tmuxName: string, text: string): Promise<void>;
   /**
-   * 止まった会話を、画面の再開と同じ道（RunManager.resumeWith）で起こす。
+   * 止まった会話を、画面の再開と同じ道（RunManager.resumeWith）で起動する。
    * 投げれば resume-failed。
    */
   resume(sessionId: string): Promise<unknown>;
@@ -157,9 +157,9 @@ export type PeerChatHostDeps = {
    */
   interruptApi?(sessionId: string, provider: AgentKind): Promise<boolean>;
   /**
-   * Codex と opencode の札の口（agentAsk.ts）。hangar の会話の ID で引ける口を provider ごとに渡す。
-   * 無い provider の会話は札を出さず、答えない。
-   * screenAnswer は画面の道（codexDialog.ts、opencodeDialog.ts）。無ければ、API で届かない札は ask-mismatch で断る（answerable: false）。
+   * Codex と opencode の確認の口（agentAsk.ts）。hangar の会話の ID で引ける口を provider ごとに渡す。
+   * 無い provider の会話は確認を出さず、答えない。
+   * screenAnswer は画面の道（codexDialog.ts、opencodeDialog.ts）。無ければ、API で到達できない確認は ask-mismatch で断る（answerable: false）。
    */
   agentAsk?: AgentAskDeps;
   /**
@@ -183,11 +183,11 @@ export type PeerChatHostDeps = {
   emit?(ev: PeerChatHostEvent): void;
   /**
    * PermissionRequest の hook の待ちの表（sessions/hookDecisions.ts）。
-   * あれば、札への答えは、待ちがあり hook で言えるとき（hookAnswer.ts）に、画面にキーを打たずにここへ決める。
+   * あれば、確認への答えは、待ちがあり hook で言えるとき（hookAnswer.ts）に、画面にキーを打たずにここへ決める。
    */
   hookDecisions?: Pick<HookDecisions, 'decide' | 'isDelivered' | 'withdraw' | 'peek'>;
   newId?(): string;
-  /** 預かりの時計（試験で縮める）。 */
+  /** キューの時計（試験で縮める）。 */
   queue?: { pollMs?: number; expireMs?: number; settleMs?: number };
   /**
    * resume-send で、再開した画面が使えるのを待つ長さ。

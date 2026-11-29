@@ -3,12 +3,12 @@ import type { Screen, State } from '../mediator/types.ts';
 /**
  * 状態の変化を画面へ出す（RuntimeDeps.present）。
  * 画面が替わるときと、⌘K パレットが閉じて何も上に残らないときだけ、View Transitions で包んで描き替える。
- * 一覧の行か Home の実行中の札からセッションを開くと、その行がセッション画面の上段へ広がる（決めの動き）。
+ * 一覧の行か Home の実行中のカードからセッションを開くと、その行がセッション画面の上段へ広がる（決めの動き）。
  * 名前と状態の点は、行の中の場所から上段の場所へそれぞれ動く。
  * 戻ると、上段が元の行へ縮んで帰る。
  * 出る画面と入る画面の重ね合わせは base.css の ::view-transition の規則が、入る画面の動きは .screen の enter が受け持つ。
  * View Transitions が無い環境（macOS 13 と 14 の WKWebView）と reduced motion では、包まずにその場で描く。
- * 遷移の間は写しが画面を覆い、クリックが下の部品に届かない。skip で遷移を終わらせ、clickThrough.ts がクリックを通す。
+ * 遷移の間はコピーが画面を覆い、クリックが下の部品に到着しない。skip で遷移を終わらせ、clickThrough.ts がクリックを通す。
  */
 
 /** 見た目の移り変わりに要る、ブラウザの受け口。試験が差し替える。 */
@@ -16,14 +16,14 @@ export type PresentEnv = {
   /** document.startViewTransition。無い環境では undefined。 */
   startViewTransition?: (update: () => void) => { ready: Promise<unknown>; finished: Promise<unknown>; skipTransition(): void };
   reducedMotion(): boolean;
-  /** react-dom の flushSync。包んだ中で React の描画を同期させ、入る画面の写しに間に合わせる。 */
+  /** react-dom の flushSync。包んだ中で React の描画を同期させ、入る画面のコピーに間に合わせる。 */
   flushSync(fn: () => void): void;
   root: ParentNode;
   /** 直前に押された要素と、いまフォーカスのある要素。どの行から広げるかを決めるのに使う。 */
   pressed(): Element | null;
   focused(): Element | null;
   /** 要素が、ヘッダの下の見えている中身の範囲に掛かっているか。
-   * 写しは祖先に切り取られないので、見えていない行に名前を付けると、一覧の外に影が描かれる。 */
+   * コピーは祖先に切り取られないので、見えていない行に名前を付けると、一覧の外に影が描かれる。 */
   visible(el: Element): boolean;
 };
 
@@ -37,7 +37,7 @@ export const PALETTE_MORPH = 'palette-morph';
 type Pair = { name: string; from: HTMLElement | null; to: () => HTMLElement | null };
 /** 器と、その中の状態の点と名前。 */
 type Parts = { box: HTMLElement; dot: HTMLElement | null; name: HTMLElement | null };
-/** 行の種類。一覧の行と Home の実行中の札を分ける。 */
+/** 行の種類。一覧の行と Home の実行中のカードを分ける。 */
 type Kind = 'row' | 'card';
 
 // 画面の同一性は名前と id で見る。Home の検索語（q）はハッシュに載るが、画面は替わっていない。
@@ -63,9 +63,9 @@ export function createPresent(env: PresentEnv): Present {
   const shown = (el: HTMLElement | null | undefined) => (el && env.visible(el) ? el : null);
   // どの種類の行から開いたか。戻るときは同じ種類の行を好んで縮む。
   let origin: { id: string; kind: Kind } | null = null;
-  // 開いた行。押した要素、フォーカスのある札、フォーカスのある一覧のカーソルの行の順に探す。
+  // 開いた行。押した要素、フォーカスのあるカード、フォーカスのある一覧のカーソルの行の順に探す。
   // どれでもなければ（パレットやキーボードの近道から開いたとき）広げず、ふつうの画面遷移にする。
-  // 同じセッションが実行中の札と最近の行の両方にあっても、名前は 1 つにしか付けない。2 つあると遷移ごと捨てられる。
+  // 同じセッションが実行中のカードと最近の行の両方にあっても、名前は 1 つにしか付けない。2 つあると遷移ごと捨てられる。
   const opened = (id: string): HTMLElement | null => {
     const sel = rowOf(id);
     const hit = env.pressed()?.closest<HTMLElement>(sel) ?? env.focused()?.closest<HTMLElement>(sel);
@@ -73,7 +73,7 @@ export function createPresent(env: PresentEnv): Present {
     return shown(env.focused()?.closest('.rows-host')?.querySelector<HTMLElement>(`${sel}[data-cursor="true"]`));
   };
   // 縮んで帰る行。見えている行だけを候補にし、開いたときと同じ種類の行を好む。
-  // Home では実行中の札が DOM の先に来るので、最近の行から開いたのに札へ縮むことがある。
+  // Home では実行中のカードが DOM の先に来るので、最近の行から開いたのにカードへ縮むことがある。
   const returnTo = (id: string): HTMLElement | null => {
     const all = [...env.root.querySelectorAll<HTMLElement>(rowOf(id))].filter((el) => env.visible(el));
     const kind = origin?.id === id ? origin.kind : null;
@@ -102,11 +102,11 @@ export function createPresent(env: PresentEnv): Present {
     }
     if (paletteClosed) {
       // ヘッダーの「移動・操作」の錠剤へ戻す。狭いときも錠剤は虫眼鏡だけになって残る。
-      // 畳んだ（display: none の）要素は写しの行き先にならず、名前だけ付けるとパレットの写しがその場に残って薄れていくので、見えていなければ組を作らない。
+      // 折りたたんだ（display: none の）要素はコピーの行き先にならず、名前だけ付けるとパレットのコピーがその場に残って薄れていくので、見えていなければ組を作らない。
       // 要素は描き替えの後に探す（描き替えで作り直されることがある）。
       if (drawn(q('#global-search'))) pairs.push({ name: PALETTE_MORPH, from: q('.palette'), to: () => q('#global-search') });
     }
-    // 出る側に名前を付けてから写しを取らせる。
+    // 出る側に名前を付けてからコピーを取らせる。
     const froms = pairs.map((p) => p.from);
     froms.forEach((el, i) => { if (el) el.style.viewTransitionName = pairs[i]!.name; });
     const named: HTMLElement[] = [];

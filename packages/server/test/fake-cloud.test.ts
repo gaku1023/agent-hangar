@@ -27,7 +27,7 @@ const meta = (key: string, over: Record<string, unknown> = {}): SealedFileIn => 
 
 /**
  * 実物の Worker が持つ上限を、その原本から読み出す。
- * 偽物は実物を写したものなので、実物だけが変わったら落ちて写し直しを促す。
+ * 偽物は実物をコピーしたものなので、実物だけが変わったら落ちてコピーし直しを促す。
  * `packages/server` は `packages/cloud` に依存しないので、import ではなく原本の文字列から読む。
  */
 function workerConstant(file: 'changes.ts' | 'files.ts' | 'compat.ts' | 'seen.ts' | 'mobile.ts', name: string): number {
@@ -75,12 +75,12 @@ describe('FakeCloudClient', () => {
     const p2 = await b.pullChanges(p1.nextSeq, 2);
     expect(p2.changes.map((c) => c.seq)).toEqual([3]);
     expect(p2).toMatchObject({ nextSeq: 3, more: false });
-    // 写しは k（HMAC）の順なので、行 ID の順とは限らない。nextAfter は頁の最後の行の k である。
+    // コピーは k（HMAC）の順なので、行 ID の順とは限らない。nextAfter はページの最後の行の k である。
     const s1 = await b.snapshot(null, 2);
     expect(s1.changes).toHaveLength(2);
     const ks = [...a.rows.keys()].sort();
     expect(s1).toMatchObject({ nextAfter: ks[1], seq: 3 });
-    // 写しの行も実物と同じく自分の連番を持つ。
+    // コピーの行も実物と同じく自分の連番を持つ。
     expect(s1.changes.map((c) => c.seq).sort()).toEqual(ks.slice(0, 2).map((k) => a.rows.get(k)!.seq).sort());
     const s2 = await b.snapshot(s1.nextAfter, 2);
     expect(s2.changes).toHaveLength(1);
@@ -127,11 +127,11 @@ describe('FakeCloudClient', () => {
     expect(marker.sealed).toHaveLength(0);
     expect((await b.pullChanges(0, 500)).changes.map((c) => [c.k, c.seq, c.sealed])).toEqual([[sealedRow(1).k, 1, expect.any(String)], [ROSTER_MARKER_K, 3, '']]);
     expect((await a.pullChanges(0, 500)).changes).toEqual([]);
-    // 写しでは `~` が base64url のどの字よりも後ろに並ぶ。
+    // コピーでは `~` が base64url のどの字よりも後ろに並ぶ。
     expect((await b.snapshot(null, 500)).changes.map((c) => c.k).at(-1)).toBe(ROSTER_MARKER_K);
   });
 
-  it('1 頁の sealed の合計が上限を超えた行を入れたところで頁を切る', async () => {
+  it('1 ページの sealed の合計が上限を超えた行を入れたところでページを切る', async () => {
     const a = new FakeWireClient({ deviceId: 'a' });
     const bytes = (MAX_ROW_BYTES * 3) / 4;
     for (let i = 0; i < 50; i += 25) await a.pushChanges(Array.from({ length: 25 }, (_, j) => sealedRow(i + j + 1, { bytes })));
@@ -197,10 +197,10 @@ describe('FakeCloudClient', () => {
     const a = new FakeWireClient({ deviceId: 'a' });
     const m = meta(bk('a', 1), { kind: 'config', size: 1 });
     expect(await a.putFile(m, Readable.from([Buffer.from('1')]))).toEqual({ seq: 1 });
-    // 端末ごとに写しを持つので、別の端末は自分の接頭辞へ置く。他人の下へは書けない。
+    // 端末ごとにコピーを持つので、別の端末は自分の接頭辞へ置く。他人の下へは書けない。
     await expect(a.asDevice('b').putFile(m, Readable.from([Buffer.from('2')]))).rejects.toMatchObject({ status: 403 });
     expect(await a.asDevice('b').putFile({ ...m, key: bk('b', 1) }, Readable.from([Buffer.from('2')]))).toEqual({ seq: 2 });
-    // 鍵が別なので写しは 2 つ並ぶ。どちらを採るかは受け取る側が決める。
+    // 鍵が別なのでコピーは 2 つ並ぶ。どちらを採るかは受け取る側が決める。
     const l = await a.listFiles(0, 500);
     expect(l.files.map((f) => [f.seq, f.deviceId])).toEqual([[1, 'a'], [2, 'b']]);
     expect((await a.listFiles(1, 500)).files.map((f) => f.seq)).toEqual([2]);
@@ -417,7 +417,7 @@ describe('FakeCloudClient', () => {
     const a = new FakeWireClient({ deviceId: 'a' });
     const m = meta(bk('a'));
     const chunk = Buffer.alloc(1024 * 1024);
-    // 上限を 1 MiB だけ超える本文を流す。偽物は超えた時点で畳む。
+    // 上限を 1 MiB だけ超える本文を流す。偽物は超えた時点で接続を終了する。
     const over = (async function* () { for (let i = 0; i <= MAX_BODY_BYTES / chunk.length; i++) yield chunk; })();
     const e = await a.putFile(m, Readable.from(over)).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(CloudError);
@@ -453,7 +453,7 @@ describe('FakeCloudClient', () => {
   });
 
   it('上限は実物の Worker と同じ数である', () => {
-    // 偽物は実物を写したものである。実物だけが変わったら、ここで落ちて写し直しを促す。
+    // 偽物は実物をコピーしたものである。実物だけが変わったら、ここで落ちてコピーし直しを促す。
     // 行の上限は、偽物も実物も封じた sealed（base64url）の字数で測る。
     expect(MAX_ROW_BYTES).toBe(workerConstant('changes.ts', 'MAX_ROW_BYTES'));
     expect(MAX_PAGE_SEALED_CHARS).toBe(workerConstant('changes.ts', 'MAX_PAGE_SEALED_CHARS'));
@@ -491,7 +491,7 @@ describe('FakeCloudClient', () => {
 describe('外のできごとの受け箱', () => {
   const PUB = 'A'.repeat(43);
 
-  it('受け箱を作り、荷物を古い順に 1 ページずつ返し、ack で消す。呼び鈴は荷物が置けたときだけ鳴る', async () => {
+  it('受け箱を作り、荷物を古い順に 1 ページずつ返し、ack で消す。常時接続は荷物が置けたときだけ通知される', async () => {
     const a = new FakeCloudClient({ deviceId: 'pc-a' });
     const { inboxId } = await a.createInbox(PUB);
     expect(a.postParcel('nope', 'x')).toBe(false);
@@ -546,7 +546,7 @@ describe('PC どうしの頼み（peerLaunch）', () => {
     return { a, b };
   }
 
-  it('頼みを置くと宛先の pull の peerLaunches に from つきで出て、受け取ると消える。呼び鈴の鳴らした記録が残る', async () => {
+  it('頼みを置くと宛先の pull の peerLaunches に from つきで出て、受け取ると消える。常時接続で通知した記録が残る', async () => {
     const a = new FakeCloudClient({ deviceId: 'pc-a', now: () => 1_000 });
     const b = a.asDevice('pc-b');
     await b.pullChanges(0, 10);
@@ -611,7 +611,7 @@ describe('PC どうしの頼み（peerLaunch）', () => {
 });
 
 describe('互換の版', () => {
-  it('端末に求める下限は実物の Worker の写しで、既定では今の版どうしなので通る', async () => {
+  it('端末に求める下限は実物の Worker のコピーで、既定では今の版どうしなので通る', async () => {
     expect(MIN_DEVICE_COMPAT).toBe(workerConstant('compat.ts', 'MIN_DEVICE_COMPAT'));
     const a = new FakeCloudClient({ deviceId: 'a' });
     expect(a.workerCompat).toBe(COMPAT_VERSION);
@@ -623,7 +623,7 @@ describe('互換の版', () => {
     expect(await a.pushChanges([ch('p1', 1)])).toEqual(pushResult({ seq: 1, accepted: 1, skipped: 0 }));
   });
 
-  it('Worker が下限を上げたら、どの経路も 426 の CompatError で断って何も預からず、/health だけは通る', async () => {
+  it('Worker が下限を上げたら、どの経路も 426 の CompatError で断って何も保留せず、/health だけは通る', async () => {
     const a = new FakeCloudClient({ deviceId: 'a' });
     a.minDeviceCompat = COMPAT_VERSION + 1;
     await expect(a.pushChanges([ch('p1', 1)])).rejects.toMatchObject({ name: 'CompatError', status: 426, upgrade: 'device', have: COMPAT_VERSION, need: COMPAT_VERSION + 1 });

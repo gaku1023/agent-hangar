@@ -10,7 +10,7 @@ const qAsk = { kind: 'question' as const, tool: 'AskUserQuestion', input: 'Which
 const out = (decision: unknown) => ({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } });
 
 describe('HookDecisions', () => {
-  it('許可の Yes は allow、No は interrupt つきの deny で、待っている台本に返す', async () => {
+  it('許可の Yes は allow、No は interrupt つきの deny で、待っているスクリプトに返す', async () => {
     const d = new HookDecisions();
     const id = d.open('s1', bash);
     const w = d.wait('s1', id, 1000);
@@ -22,7 +22,7 @@ describe('HookDecisions', () => {
     expect(r).toMatchObject({ t: 'answer', output: out({ behavior: 'deny', interrupt: true }) });
   });
 
-  it('台本が待っていない間に決めても、次の待ちが受け取る。受け取ったら delivered', async () => {
+  it('スクリプトが待っていない間に決めても、次の待ちが受け取る。受け取ったら delivered', async () => {
     const d = new HookDecisions();
     const id = d.open('s1', bash);
     d.decide('s1', permAsk, { kind: 'permission', behavior: 'allow' });
@@ -32,7 +32,7 @@ describe('HookDecisions', () => {
     expect(await d.wait('s1', id, 10)).toEqual({ t: 'gone' });
   });
 
-  it('決まらないまま待ちが切れたら pending を返す（台本は繰り返す）', async () => {
+  it('決まらないまま待ちが切れたら pending を返す（スクリプトは繰り返す）', async () => {
     const d = new HookDecisions();
     const id = d.open('s1', bash);
     expect(await d.wait('s1', id, 20)).toEqual({ t: 'pending' });
@@ -65,7 +65,7 @@ describe('HookDecisions', () => {
     expect(d.decide('s2', permAsk, { kind: 'permission', behavior: 'allow' })).toBeNull();
   });
 
-  it('決めた待ちに 2 度は決めない。取り下げれば、台本には渡らず pending に戻る', async () => {
+  it('決めた待ちに 2 度は決めない。取り下げれば、スクリプトには渡らず pending に戻る', async () => {
     const d = new HookDecisions();
     const id = d.open('s1', bash);
     d.decide('s1', permAsk, { kind: 'permission', behavior: 'allow' });
@@ -75,7 +75,7 @@ describe('HookDecisions', () => {
     expect(d.decide('s1', permAsk, { kind: 'permission', behavior: 'deny' })).toEqual({ id });
   });
 
-  it('画面で先に答えられたら（PostToolUse、closeTool）待っている台本を gone で抜けさせる', async () => {
+  it('画面で先に答えられたら（PostToolUse、closeTool）待っているスクリプトを gone で抜けさせる', async () => {
     const d = new HookDecisions();
     const id = d.open('s1', askUq);
     const w = d.wait('s1', id, 5000);

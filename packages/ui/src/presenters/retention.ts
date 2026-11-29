@@ -1,6 +1,6 @@
 import type { SessionDto, Translate } from '@agent-hangar/shared';
 
-/** 保持期間の周知で使う決まりと言い方。帯、確認、一覧、詳細、設定画面の presenter がここを通す。 */
+/** 保持期間の周知で使う決まりと言い方。バナー、確認、一覧、詳細、設定画面の presenter がここを通す。 */
 export const DAY_MS = 86_400_000;
 /** 期限までこの日数を切った本文を「まもなく削除」とする。 */
 export const SOON_DAYS = 7;
@@ -9,10 +9,10 @@ export const SOON_DAYS = 7;
  * 今の保持期間ではなく 30 日にするのは、今日延ばしても、過去の本文は既定の 30 日で消えているからである。
  */
 export const GONE_AFTER_DAYS = 30;
-/** 保持期間がまだ届いていないときに使う、Claude Code の既定の日数。 */
+/** 保持期間がまだ到着していないときに使う、Claude Code の既定の日数。 */
 export const DEFAULT_DAYS = 30;
 export const RETENTION_CHOICES = [30, 90, 365, 3650] as const;
-/** 帯と詳細から延ばすときの行き先。 */
+/** バナーと詳細から延ばすときの行き先。 */
 export const EXTEND_TO = 365;
 
 /** 日数の言い方。365 の倍数なら年、それ以外は日で言う。 */

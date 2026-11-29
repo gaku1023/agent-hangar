@@ -4,7 +4,7 @@ import { dueReturnKeys, nextReturnAt, readReturnSeen, RETURN_SEEN_KEY, returnSte
 import { initialState } from './transition.ts';
 import type { State } from './types.ts';
 
-/** 2026-10-05（月）。時刻は手元の時刻で作る。 */
+/** 2026-10-05（月）。時刻はローカルの時刻で作る。 */
 const at = (h: number, min = 0, d = 5) => new Date(2026, 9, d, h, min).getTime();
 const st = (o: Partial<SessionStateDto>): SessionStateDto => ({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: null, ...o });
 const paused = (id: string, returnOn: string | null, returnTime: string | null): SessionDto => ({ id, name: id, state: st({ status: 'paused', note: `${id} を見る`, returnOn, returnTime, setBy: 'user', setAt: 1 }) } as unknown as SessionDto);
@@ -35,7 +35,7 @@ describe('dueReturnKeys', () => {
 });
 
 describe('nextReturnAt', () => {
-  it('これから来るいちばん近い時点を返す。無ければ null', () => {
+  it('今後来るいちばん近い時点を返す。無ければ null', () => {
     const all = sessions(paused('timer', '2026-10-05', '13:30'), paused('night', '2026-10-05', '21:50'), paused('next', '2026-10-06', '09:00'), paused('allday', '2026-10-07', null));
     expect(nextReturnAt(all, at(12))).toBe(at(13, 30));
     expect(nextReturnAt(all, at(13, 30))).toBe(at(21, 50));
@@ -47,7 +47,7 @@ describe('nextReturnAt', () => {
 describe('returnStep', () => {
   const K1 = 'timer|2026-10-05 13:30';
   const K2 = 'night|2026-10-05 21:50';
-  // 右下の札は入力待ちだけになった（PR 29）。戻る時刻は OS の通知と、ベルの一覧の行（presenters/notices.ts）で知らせる。
+  // 右下の通知カードは入力待ちだけになった（PR 29）。戻る時刻は OS の通知と、ベルの一覧の行（presenters/notices.ts）で知らせる。
   it('新しく過ぎたものに通知の効果を出し、知らせた鍵を覚える。画面の状態は増やさない', () => {
     const r = returnStep(initialState(), due([K1]))!;
     expect(r.state.returnSeen).toEqual([K1]);
@@ -58,7 +58,7 @@ describe('returnStep', () => {
     const seen: State = { ...initialState(), returnSeen: [K1] };
     const r = returnStep(seen, due([K1, K2]))!;
     expect(r.effects).toEqual([{ kind: 'notify.return', sessionId: 'night' }, { kind: 'storage.save', key: RETURN_SEEN_KEY, value: [K1, K2] }]);
-    // 同じ並びがもう一度届いても何もしない。
+    // 同じ並びがもう一度到着しても何もしない。
     expect(returnStep(r.state, due([K1, K2]))).toEqual({ state: r.state, effects: [] });
   });
   it('過ぎたものから外れたら（resume や付け直し）、鍵を忘れる。時刻を付け直せばまた知らせる', () => {
@@ -69,12 +69,12 @@ describe('returnStep', () => {
     const again = returnStep(gone.state, due(['timer|2026-10-05 15:00']))!;
     expect(again.effects[0]).toEqual({ kind: 'notify.return', sessionId: 'timer' });
   });
-  it('いま開いているセッションでも通知の効果は出す（窓が背面かはランタイムが見る）', () => {
+  it('いま開いているセッションでも通知の効果は出す（ウィンドウが背面かはランタイムが見る）', () => {
     const open: State = { ...initialState(), screen: { name: 'session', id: 'timer' } };
     const r = returnStep(open, due([K1]))!;
     expect(r.effects[0]).toEqual({ kind: 'notify.return', sessionId: 'timer' });
   });
-  it('ほかの入力は扱わない（札を下げる意図は無くなった）', () => {
+  it('ほかの入力は扱わない（通知カードを下げる意図は無くなった）', () => {
     expect(returnStep(initialState(), { kind: 'runtime', event: { type: 'window.focus' } })).toBeNull();
     expect(returnStep(initialState(), { kind: 'action', action: { type: 'nav.go', to: { name: 'home' } } })).toBeNull();
   });

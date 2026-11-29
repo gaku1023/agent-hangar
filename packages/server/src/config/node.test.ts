@@ -6,8 +6,8 @@ import { createNodeCheck, isFullPath, nodeBuildIssue, probeNodeBuild, readNodeNe
 import { NODE_API_MIN, NODE_MIN_LABEL, type NodeBuild } from './nodeRule.ts';
 
 // 設定の「Node のパス」の確かめ。
-// 殻（apps/desktop/src-tauri/src/node.rs）は、manifest.json の nodeApi 以上の Node-API を持ち、アーキテクチャが同じ Node だけを採る。
-// 設定の画面が同じ条件で確かめないと、画面では ✓ なのに、次の起動で殻がその Node を使わない。
+// Rust 側（apps/desktop/src-tauri/src/node.rs）は、manifest.json の nodeApi 以上の Node-API を持ち、アーキテクチャが同じ Node だけを採る。
+// 設定の画面が同じ条件で確かめないと、画面では ✓ なのに、次の起動で Rust 側がその Node を使わない。
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -46,11 +46,11 @@ describe('createNodeCheck', () => {
     expect(createNodeCheck({ manifestFile: path.join(d, 'manifest.json') }).need()).toEqual({ napi: 10, min: '22.14', arch: 'x64' });
     expect(createNodeCheck({ manifestFile: path.join(d, 'none.json') }).need()).toEqual({ napi: NODE_API_MIN, min: NODE_MIN_LABEL, arch: process.arch });
   });
-  it('実物の Node を起こして、版、Node-API の版、アーキを読む', async () => {
+  it('実物の Node を起動して、版、Node-API の版、アーキを読む', async () => {
     expect(await probeNodeBuild(process.execPath)).toEqual(running);
     expect(await createNodeCheck().probe(process.execPath)).toEqual(running);
   });
-  it('起こせないものは null', async () => {
+  it('起動できないものは null', async () => {
     expect(await probeNodeBuild(path.join(tmp(), 'no-node'))).toBeNull();
   });
 });
@@ -82,7 +82,7 @@ describe('nodeBuildIssue', () => {
   it('Node として答えなければ notNode', async () => {
     expect(await nodeBuildIssue('/n/node', check(null))).toEqual({ kind: 'notNode' });
   });
-  // Windows で Node 24.0 から 24.15 は黙って落ちる（nodejs/node#63620）ので、殻も使わない。OS は check から差し替える。
+  // Windows で Node 24.0 から 24.15 は黙って落ちる（nodejs/node#63620）ので、Rust 側も使わない。OS は check から差し替える。
   it('Windows では、Node 24.0 から 24.15 を unstable として返す。ほかの OS と 24.16 以上は null', async () => {
     const bad = { version: '24.15.0', napi: 10, arch: 'arm64' };
     const on = (platform: NodeJS.Platform, found: NodeBuild): NodeCheck => ({ need: () => need, probe: async () => found, platform });

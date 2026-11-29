@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       # 確かめた範囲（packages/shared/src/codexCompat.ts の CODEX_VERIFIED_RANGE。0.164.x）のうち、いちばん新しい codex を npm から入れる。
       # 版を持つのはその 1 か所だけで、ここへは書かない（scripts/codex-compat-version.mjs が範囲から npm の指定を作る）。
-      # 範囲を広げるときは、見本を採り直してから範囲を上げる。最新の版に追いかけて上がることはしない。
+      # 範囲を広げるときは、フィクスチャを採り直してから範囲を上げる。最新の版に追いかけて上がることはしない。
       # postinstall が Linux の本体を置く。--version と --help と app-server の schema とログイン無しの話しかけと、模擬のモデルで動かす exec に、認証は要らない。
       - name: 確かめた範囲の codex を入れる
         run: |
@@ -31,9 +31,9 @@ jobs:
           codex --version
       # 照合の試験は better-sqlite3 も node-pty も読まないので、ネイティブのビルドを飛ばして入れる。
       - run: npm ci --ignore-scripts
-      # --help のサブコマンド、hangar が使う app-server の要求と通知の形、rollout の形が、見本と違うと落ちる。見本を採り直す合図である（npm run capture-codex-fixtures）。
-      # codex は試しの置き場（HOME と CODEX_HOME を一時ディレクトリへ）と空の環境で動かし、モデルは使わない（OpenAI 互換の Responses の模擬を手元に立てる）。ログインもしない。
-      - name: 見本と突き合わせる
+      # --help のサブコマンド、hangar が使う app-server の要求と通知の形、rollout の形が、フィクスチャと違うと落ちる。フィクスチャを採り直す合図である（npm run capture-codex-fixtures）。
+      # codex は試しのディレクトリ（HOME と CODEX_HOME を一時ディレクトリへ）と空の環境で動かし、モデルは使わない（OpenAI 互換の Responses の模擬をローカルに立てる）。ログインもしない。
+      - name: フィクスチャと突き合わせる
         run: npx vitest run --project server packages/server/test/codexLive.test.ts
         env:
           HANGAR_LIVE_CODEX: '1'

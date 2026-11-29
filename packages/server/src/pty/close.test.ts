@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPtyCloser } from './close.ts';
 
-// node-pty は Windows で pty を閉じるとき、子のコンソールの一覧を取る補助のプロセスを起こす。
+// node-pty は Windows で pty を閉じるとき、子のコンソールの一覧を取る補助のプロセスを起動する。
 // 補助は pty を閉じる直前か後に動くので、すでに無いコンソールにつなごうとして "AttachConsole failed" を出す。
-// そこで Windows では補助を起こさずに閉じ、node-pty が終了を見て自分で後始末するのを待つ。
+// そこで Windows では補助を起動せずに閉じ、node-pty が終了を見て自分で後始末するのを待つ。
 // 解放の口（release）を渡さないときは、今までどおり子のプロセスだけを終わらせる。
 describe('createPtyCloser', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -94,7 +94,7 @@ describe('createPtyCloser', () => {
 
   // node-pty 1.2 の Windows は、子が自分で終わった経路で pseudoconsole（conhost）と conout の Worker を放さない。
   // pty ごとにスレッドが 1 本、私用メモリが約 16MB 残り、開け閉めを繰り返すとサーバが heap out of memory で落ちた。
-  // そこで pid が決まっていれば、まず pseudoconsole を閉じて Worker を放す（release）。補助のプロセスは起こさない。
+  // そこで pid が決まっていれば、まず pseudoconsole を閉じて Worker を放す（release）。補助のプロセスは起動しない。
   describe('Windows で解放の口があるとき', () => {
     const makeR = (release: () => boolean = () => true, pid: number | (() => number) = 4321) => {
       const order: string[] = [];

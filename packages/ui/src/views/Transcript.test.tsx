@@ -57,7 +57,7 @@ describe('Transcript の追従', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'transcript.follow', sessionId: 's1', follow: false });
   });
   it('終了したセッションでは末尾に着いても追従に戻さない', () => {
-    // 新着が届かないので、末尾に貼り付け直す意味がない。
+    // 新着が到着しないので、末尾に貼り付け直す意味がない。
     const { onAction, scrollTo } = setup(false, false);
     scrollTo(790);
     expect(onAction).not.toHaveBeenCalled();
@@ -80,7 +80,7 @@ function draw(over: Over) {
   return { ...r, el, scrollTo, seqs, redraw, onAction };
 }
 
-describe('Transcript の追従の寄せ', () => {
+describe('Transcript の追従のスクロール', () => {
   // WebKit の滑らかなスクロール（scrollIntoView の smooth）は、途中で scrollTop を書き換えても止まらず、書き換えを古い位置で上書きする。
   // 追従は測り直しのたびに下端へ跳び直すので、任せると上へ引き戻され、それを利用者が戻したと読んで追従が切れていた。
   it('新着を追うのに、ブラウザの滑らかなスクロールを使わない', () => {
@@ -94,7 +94,7 @@ describe('Transcript の追従の寄せ', () => {
       expect(spy.mock.calls.filter(([o]) => (o as ScrollIntoViewOptions | undefined)?.behavior === 'smooth')).toEqual([]);
     } finally { Element.prototype.scrollIntoView = orig; }
   });
-  it('末尾のすぐ近くに新着が届いたら、下端へ寄せる', () => {
+  it('末尾のすぐ近くに新着が到着したら、下端へスクロールする', () => {
     const t = draw({ items: many(20), follow: true });
     Object.defineProperty(t.el, 'scrollHeight', { value: 1500, configurable: true });
     Object.defineProperty(t.el, 'scrollTop', { value: 800, configurable: true, writable: true });
@@ -116,8 +116,8 @@ describe('Transcript の仮想スクロール', () => {
     expect(big).toBeGreaterThan(0);
     expect(big).toBeLessThan(80);
   });
-  // 箱の高さは窓の残りで決まる。
-  // 帯が出入りしたり右欄を開け閉めしたりすると、窓の大きさが変わらなくても箱が変わる。
+  // 箱の高さはウィンドウの残りで決まる。
+  // バナーが出入りしたり右欄を開け閉めしたりすると、ウィンドウの大きさが変わらなくても箱が変わる。
   it('箱の大きさが変わったら測り直して、見える分の行を描く', () => {
     const observers: { cb: () => void; el: Element | null }[] = [];
     vi.stubGlobal('ResizeObserver', class { o: { cb: () => void; el: Element | null }; constructor(cb: () => void) { this.o = { cb, el: null }; observers.push(this.o); } observe(el: Element) { this.o.el = el; } disconnect() {} });
@@ -161,27 +161,27 @@ describe('Transcript の仮想スクロール', () => {
     expect(t.seqs()).toEqual(before);
     expect(t.el.scrollTop).toBe(10_000);
   });
-  it('描いた行の高さを測り、次の窓はその高さで決める', () => {
+  it('描いた行の高さを測り、次の表示範囲はその高さで決める', () => {
     const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
     // 行の器だけが 200px の高さを持つ jsdom を作る。見積もり（1 行 56px）より十分に高い。
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: HTMLElement) { return this.classList.contains('tr-row') ? 200 : 0; } });
     try {
       const t = draw({ items: many(5000), follow: false });
       t.scrollTo(0);
-      // 窓は 600px と前後 600px ずつ、合わせて 1800px 分。200px の行なら 10 行前後に収まる。
+      // 表示範囲は 600px と前後 600px ずつ、合わせて 1800px 分。200px の行なら 10 行前後に収まる。
       expect(t.seqs().length).toBeLessThanOrEqual(12);
       expect(t.seqs().length).toBeGreaterThanOrEqual(6);
     } finally {
       if (desc) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', desc);
     }
   });
-  it('窓の外に居る行は本文ごと DOM から外れる', () => {
+  it('表示範囲の外に居る行は本文ごと DOM から外れる', () => {
     const t = draw({ items: many(5000), follow: false });
     t.scrollTo(200_000);
     expect(t.container.textContent).not.toContain('行 0');
     expect(t.container.querySelectorAll('.msg').length).toBe(t.seqs().length);
   });
-  it('窓に入っているサブエージェントのボタンは今までどおり効く', () => {
+  it('表示範囲に入っているサブエージェントのボタンは今までどおり効く', () => {
     const tail: TranscriptItem[] = [...many(4999), toolItem(4999, 'Agent', { description: 'x' }, null, { subagent: { agentId: 'abc', label: 'Agent x' } })];
     const t = draw({ items: tail, follow: true });
     t.scrollTo(999_000);
@@ -213,13 +213,13 @@ describe('Transcript の仮想スクロール', () => {
   });
   it('古い行を前に足しても、高さを測り直しても、見ていた行は 1px も動かない', () => {
     // 行の器だけが 200px の世界を作る。前に入る 500 行の見積もり（56px）は実寸と食い違う。
-    // 窓の外の行は描かれないので測れない。それでも見ていた行は動いてはならない。
+    // 表示範囲の外の行は描かれないので測れない。それでも見ていた行は動いてはならない。
     const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: HTMLElement) { return this.classList.contains('tr-row') ? 200 : 0; } });
     try {
       const t = draw({ items: many(500, 500), follow: false, hasMore: true, remaining: 500 });
       t.scrollTo(10_000);
-      // 窓の真ん中の行が、器の上端から何 px のところに見えているか。
+      // 表示範囲の真ん中の行が、器の上端から何 px のところに見えているか。
       const at = (seq: number) => {
         const rows = t.container.querySelector('.tr-rows') as HTMLElement;
         let y = parseFloat(rows.style.paddingTop || '0');
@@ -266,7 +266,7 @@ describe('終了したセッションのトランスクリプト', () => {
   });
   it('高さを測り直しても、見ている行はその場に留まる', () => {
     // 1 行の見積もりは 56px なので、scrollTop 10,000 は 178 行目の 32px 目にあたる。
-    // 測り直しで窓の中の行が 200px になると、178 行目より上では 167 から 177 までの 11 行が 56 から 200 へ変わる。
+    // 測り直しで表示範囲の中の行が 200px になると、178 行目より上では 167 から 177 までの 11 行が 56 から 200 へ変わる。
     // 上に増えた 11 * (200 - 56) = 1,584px だけ scrollTop を足せば、178 行目の 32px 目に留まる。
     const t = draw({ items: many(5000), follow: false, live: false });
     t.scrollTo(10_000);
@@ -299,7 +299,7 @@ describe('止まったセッションの本文は最新の末尾から開く', (
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: HTMLElement) { return this.classList.contains('tr-row') ? h : 0; } });
     try { fn(); } finally { if (desc) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', desc); else delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight; }
   };
-  it('最初のページが届いて描き終わったら、末尾へ送る（届く前の仮の高さのままにしない）', () => {
+  it('最初のページが到着して描き終わったら、末尾へ送る（到着する前の仮の高さのままにしない）', () => {
     const t = draw({ items: [], follow: true, live: false });
     withRowHeight(200, () => {
       Object.defineProperty(t.el, 'scrollHeight', { value: 5000, configurable: true });
@@ -318,15 +318,15 @@ describe('止まったセッションの本文は最新の末尾から開く', (
     });
   });
   it('冒頭の 1 枚（head）が後から伸びて本文が下へ押されても、末尾に居る', () => {
-    // 要約やファイルの一覧は後から届く。本文の位置は 1 枚の高さの分だけ下がる。
+    // 要約やファイルの一覧は後から到着する。本文の位置は 1 枚の高さの分だけ下がる。
     const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop');
     let top = 100;
     Object.defineProperty(HTMLElement.prototype, 'offsetTop', { configurable: true, get(this: HTMLElement) { return this.classList.contains('tr-rows') ? top : 0; } });
     try {
-      const t = draw({ items: many(40), follow: true, live: false, head: <div>札</div> });
+      const t = draw({ items: many(40), follow: true, live: false, head: <div>カード</div> });
       top = 400;
       Object.defineProperty(t.el, 'scrollHeight', { value: 9000, configurable: true });
-      t.redraw({ head: <div>伸びた札</div> });
+      t.redraw({ head: <div>伸びたカード</div> });
       expect(t.el.scrollTop).toBeGreaterThanOrEqual(9000 - 600);
     } finally {
       if (desc) Object.defineProperty(HTMLElement.prototype, 'offsetTop', desc); else delete (HTMLElement.prototype as { offsetTop?: number }).offsetTop;
@@ -385,7 +385,7 @@ describe('Transcript のツールの行', () => {
     expect(container.querySelector('.trow')?.getAttribute('title')).toBe(long);
     cleanup();
   });
-  it('開いたツールは、窓の外へ出て戻っても開いたまま', () => {
+  it('開いたツールは、表示範囲の外へ出て戻っても開いたまま', () => {
     const t = draw({ items: [toolItem(0, 'Bash', { command: 'npm test' }, { text: 'PASS', isError: false }), ...many(3000, 1)], follow: false });
     t.scrollTo(0);
     fireEvent.click(t.container.querySelector('.tr-row[data-seq="0"] .trow')!);
@@ -416,7 +416,7 @@ describe('Transcript の本文', () => {
   });
   it('長い返答は高さで切り、「全文を表示（残り N 行）」で開く', () => {
     const text = Array.from({ length: 64 }, (_, i) => `段落 ${i + 1}`).join('\n');
-    // いちばん新しい返答は畳まないので、後ろにもう 1 つ返答を置く。
+    // いちばん新しい返答は折りたたまないので、後ろにもう 1 つ返答を置く。
     const md: TranscriptItem[] = [{ kind: 'assistant', seq: 0, text, when: '10:00' }, { kind: 'assistant', seq: 1, text: '続き', when: '10:01' }];
     const { container, getByRole } = render(<ActionRoot onAction={vi.fn()}><Transcript sessionId="s1" items={md} hasMore={false} loading={false} follow={true} live={true} remaining={0} /></ActionRoot>);
     expect(container.querySelector('.msg-assistant .clamp[data-clamped="true"]')).not.toBeNull();
@@ -425,7 +425,7 @@ describe('Transcript の本文', () => {
     expect(getByRole('button', { name: '折りたたむ' })).toBeInTheDocument();
     cleanup();
   });
-  describe('いちばん新しい返答は畳まずに開く', () => {
+  describe('いちばん新しい返答は折りたたまずに開く', () => {
     const long = Array.from({ length: 64 }, (_, i) => `段落 ${i + 1}`).join('\n');
     const two: TranscriptItem[] = [
       { kind: 'user', seq: 0, text: '一つ目', when: '10:00' },
@@ -435,7 +435,7 @@ describe('Transcript の本文', () => {
     ];
     const clamped = (c: HTMLElement, seq: number) => c.querySelector(`[data-seq="${seq}"] .clamp[data-clamped="true"]`) !== null;
     const view = (items: TranscriptItem[], hasNewer = false, live = false) => <ActionRoot onAction={vi.fn()}><Transcript sessionId="s1" items={items} hasMore={false} loading={false} follow={true} live={live} remaining={0} hasNewer={hasNewer} /></ActionRoot>;
-    it('終わったセッションでは、返答をどれも畳まず全文で出し、開閉のボタンも置かない', () => {
+    it('終わったセッションでは、返答をどれも折りたたまず全文で出し、開閉のボタンも置かない', () => {
       const { container } = render(view(two));
       expect(clamped(container, 1)).toBe(false);
       expect(clamped(container, 3)).toBe(false);
@@ -443,7 +443,7 @@ describe('Transcript の本文', () => {
       expect(container.querySelector('[data-seq="1"] .md')?.textContent).toContain('段落 64');
       cleanup();
     });
-    it('終わったセッションでも、利用者の長い指示は畳む', () => {
+    it('終わったセッションでも、利用者の長い指示は折りたたむ', () => {
       const { container } = render(view([{ kind: 'user', seq: 0, text: long, when: '10:00' }, ...two.slice(1)]));
       expect(clamped(container, 0)).toBe(true);
       cleanup();
@@ -453,12 +453,12 @@ describe('Transcript の本文', () => {
       expect(clamped(container, 3)).toBe(false);
       cleanup();
     });
-    it('後ろをまだ読んでいない（hasNewer）ときは、手元の最後の返答を最新とみなさない（返答を畳むのは動いているセッションだけ）', () => {
+    it('後ろをまだ読んでいない（hasNewer）ときは、この PC の最後の返答を最新とみなさない（返答を折りたたむのは動いているセッションだけ）', () => {
       const { container } = render(view(two, true, true));
       expect(clamped(container, 3)).toBe(true);
       cleanup();
     });
-    it('新しい返答が届いても、前に開いた返答は畳み直さない', () => {
+    it('新しい返答が到着しても、前に開いた返答は折りたたみ直さない', () => {
       const { container, rerender } = render(view(two));
       rerender(view([...two, { kind: 'assistant', seq: 5, text: long, when: '10:05' }]));
       expect(clamped(container, 3)).toBe(false);
@@ -472,7 +472,7 @@ describe('Transcript の本文', () => {
     expect(container.querySelector('.msg-user')?.textContent).toBe('**そのまま**');
     cleanup();
   });
-  it('貼り付けのタグを出さず、貼り付けは帯に、本人の文はその下に描く', () => {
+  it('貼り付けのタグを出さず、貼り付けはブロックに、本人の文はその下に描く', () => {
     const text = '\n\n<pasted_content id="bf73">\nTOB の比例配分\n</pasted_content id="bf73">\n\n対応することある？';
     const its: TranscriptItem[] = [{ kind: 'user', seq: 0, text, when: '10:00' }];
     const { container } = render(<ActionRoot onAction={vi.fn()}><Transcript sessionId="s1" items={its} hasMore={false} loading={false} follow={false} live={false} remaining={0} /></ActionRoot>);

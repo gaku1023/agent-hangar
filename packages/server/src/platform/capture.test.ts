@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-/** 台本を置き、いまの Node で起こす引数を返す。.cmd を通さないので、どの OS でも同じに動く。 */
+/** スクリプトを置き、いまの Node で起動する引数を返す。.cmd を通さないので、どの OS でも同じに動く。 */
 function script(name: string, body: string): string {
   const p = path.join(tmp, `${name}.mjs`);
   fs.writeFileSync(p, body);
@@ -61,7 +61,7 @@ describe('captureOutput', () => {
     await expect(captureOutput(process.execPath, [js], { timeoutMs: 10_000, maxBytes: 1024, tmpDir: outDir })).rejects.toThrow('上限');
     expect(fs.readdirSync(outDir)).toEqual([]);
   });
-  it('起こせないもの（無い、空、NUL 入り）は投げる。その場で投げる場所も拒否にする', async () => {
+  it('起動できないもの（無い、空、NUL 入り）は投げる。その場で投げる場所も拒否にする', async () => {
     await expect(captureOutput(path.join(tmp, 'missing'), [], { timeoutMs: 1000, tmpDir: outDir })).rejects.toThrow();
     await expect(captureOutput('', [], { timeoutMs: 1000, tmpDir: outDir })).rejects.toThrow();
     await expect(captureOutput('claude\0x', [], { timeoutMs: 1000, tmpDir: outDir })).rejects.toThrow();
@@ -88,7 +88,7 @@ describe('captureOutputSync', () => {
     expect(Date.now() - t0).toBeLessThan(5000);
     expect(fs.readdirSync(outDir)).toEqual([]);
   });
-  it('起こせないもの（無い、空、NUL 入り）は投げ、一時ファイルを残さない', () => {
+  it('起動できないもの（無い、空、NUL 入り）は投げ、一時ファイルを残さない', () => {
     expect(() => captureOutputSync(path.join(tmp, 'missing'), [], { timeoutMs: 1000, tmpDir: outDir })).toThrow();
     expect(() => captureOutputSync('', [], { timeoutMs: 1000, tmpDir: outDir })).toThrow();
     expect(() => captureOutputSync('claude\0x', [], { timeoutMs: 1000, tmpDir: outDir })).toThrow();

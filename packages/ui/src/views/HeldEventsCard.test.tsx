@@ -22,7 +22,7 @@ function mount(p: ToastsProps) {
 
 afterEach(() => { vi.useRealTimers(); });
 
-describe('溜まったイベントの札', () => {
+describe('溜まったイベントの通知カード', () => {
   it('does not send twice while the first send is in flight, and works again after a failed send', () => {
     vi.useFakeTimers();
     const { onAction } = mount(props({ heldEvents: card() }));
@@ -32,7 +32,7 @@ describe('溜まったイベントの札', () => {
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(runAll).toBeDisabled();
     expect(screen.getByRole('button', { name: '選ぶ' })).toBeDisabled();
-    // 送れずに札が残ったときは、もう一度押せる。
+    // 送れずに通知カードが残ったときは、もう一度押せる。
     act(() => { vi.advanceTimersByTime(3000); });
     expect(screen.getByRole('button', { name: 'すべて実行' })).toBeEnabled();
   });
@@ -56,7 +56,7 @@ describe('溜まったイベントの札', () => {
     const { onAction } = mount(props({ heldEvents: card() }));
     expect(screen.queryByText('octo/demo #7')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '選ぶ' }));
-    // 結び付けごとに畳んだ群。
+    // 結び付けごとに折りたたんだ群。
     // 群の見出しに名前と件数、選びは「最新のみ / すべて / 実行しない」。
     const g1 = screen.getByRole('group', { name: 'octo/demo #7' });
     expect(within(g1).getByText('3')).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('溜まったイベントの札', () => {
     fireEvent.click(screen.getByRole('button', { name: '今すぐ実行' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'all' }, { bindingId: 'b2', mode: 'latest' }, { bindingId: 'b3', mode: 'latest' }] });
   });
-  it('見出しを押すと、広げた群を畳める', () => {
+  it('見出しを押すと、広げた群を折りたためる', () => {
     mount(props({ heldEvents: card() }));
     const choose = screen.getByRole('button', { name: '選ぶ' });
     fireEvent.click(choose);

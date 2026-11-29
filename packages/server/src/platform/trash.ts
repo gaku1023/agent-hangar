@@ -3,13 +3,13 @@ import fs from 'node:fs';
 
 /**
  * ファイルやフォルダを OS のゴミ箱へ移す（docs/design.md の原則「ファイルを消さない」の例外）。
- * セッションの削除（sessions/trash.ts）が、手元の本文をゴミ箱へ移すのに使う。
+ * セッションの削除（sessions/trash.ts）が、ローカルの本文をゴミ箱へ移すのに使う。
  * 利用者がゴミ箱から戻せるようにするため、移せなかったら投げるだけで、rm には決して倒さない。
  *
  * - macOS：`osascript -l JavaScript` で NSFileManager の trashItemAtURL を呼ぶ。Finder を操作しないので、自動操作の許可を求められない。
  * - Windows：PowerShell で Microsoft.VisualBasic.FileIO.FileSystem の DeleteFile（フォルダは DeleteDirectory）に SendToRecycleBin を渡す。
  * - Linux：`gio trash`。
- * パスは台本の文字列に埋めない。macOS は run(argv) の引数、Windows は環境変数で渡し、引用符や空白を含むパスでも台本が壊れないようにする。
+ * パスはスクリプトの文字列に埋めない。macOS は run(argv) の引数、Windows は環境変数で渡し、引用符や空白を含むパスでもスクリプトが壊れないようにする。
  */
 
 /** ゴミ箱へ移せなかった。message は OS の答え（標準エラー）か、移せなかった理由である。 */
@@ -20,7 +20,7 @@ export class TrashError extends Error {
   }
 }
 
-/** コマンドを 1 回打った結果。error は起こせなかったとき（コマンドが無いなど）と、止める合図で殺したときに入る。 */
+/** コマンドを 1 回打った結果。error は起動できなかったとき（コマンドが無いなど）と、止める合図で殺したときに入る。 */
 export type TrashRunResult = { code: number | null; stdout: string; stderr: string; error?: Error };
 /**
  * コマンドを打つ口。試験が差し替える。
@@ -40,7 +40,7 @@ export type TrashFn = (p: string) => Promise<void>;
 export const TRASH_TIMEOUT_MS = 30_000;
 
 /**
- * macOS の台本。JavaScript for Automation で Foundation を呼ぶ。
+ * macOS のスクリプト。JavaScript for Automation で Foundation を呼ぶ。
  * 移した先（resultingItemURL）と誤り（error）の受け口は null で渡す。
  * JXA の Ref() を受け口に渡すと、osascript ごと落ちる（終了コード 139、2026-10-16 に macOS 27 で実測）。
  * 落ちても移動は済んでいることがあり、成否が読めなくなるので、受け口は使わず、成否の真偽だけを受け取る。
@@ -58,7 +58,7 @@ const MAC_SCRIPT = [
 ].join('\n');
 
 /**
- * Windows の台本。パスは環境変数 HANGAR_TRASH_PATH で受ける。
+ * Windows のスクリプト。パスは環境変数 HANGAR_TRASH_PATH で受ける。
  * UICancelOption を ThrowException にし、失敗を終了コードで返す。
  * 文は `; ` でつなぐので、if と elseif と else は 1 つの文（配列の 1 つの要素）に書く。
  * 区切りの後に elseif を置くと、PowerShell は elseif をコマンド名と読んで落ちる（フォルダは移った後なのに失敗になる）。
@@ -105,7 +105,7 @@ function exists(p: string): boolean {
 /**
  * p（ファイルかフォルダ）を OS のゴミ箱へ移す。ゴミ箱の中のどこへ入ったかは返さない（OS が同じ名前を避けて名前を変えることがある）。
  * 成否は元のパスの有無で決める。コマンドの答えより、パスが無くなったかどうかを正とする。
- * - コマンドが失敗した、上限の時間（timeoutMs、既定は TRASH_TIMEOUT_MS）を過ぎた、起こせなかったときでも、元のパスが無くなっていれば成功とみなす。移した後に誤りを返すことがあるからである。
+ * - コマンドが失敗した、上限の時間（timeoutMs、既定は TRASH_TIMEOUT_MS）を過ぎた、起動できなかったときでも、元のパスが無くなっていれば成功とみなす。移した後に誤りを返すことがあるからである。
  * - 元のパスが残っていれば、コマンドが成功を返しても TrashError を投げる。
  * 無いパスは、コマンドを打たずに TrashError を投げる。
  * 上限を過ぎたら、止める合図で子プロセスを殺し、返りを待たずにパスの有無を見る。どの場合も元のパスには hangar から触らない。

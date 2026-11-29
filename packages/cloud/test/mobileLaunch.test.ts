@@ -176,7 +176,7 @@ describe('起動の依頼（POST /m/launches と GET /changes の launches）', 
     expect(await countRows()).toBe(LAUNCH_RATE.max);
     // ほかのスマホは出せる。
     expect((await launch(other.token, { id: 'o-1', targetDevice: 'pc-a', sealed: 's' })).status).toBe(201);
-    // 窓を過ぎれば、また出せる。
+    // 期間を過ぎれば、また出せる。
     await cloud.env.DB.prepare('update launch_requests set created_at = created_at - ? where from_device = ?').bind(LAUNCH_RATE.windowMs, phone.deviceId).run();
     expect((await launch(phone.token, { id: 'l-11', targetDevice: 'pc-a', sealed: 's' })).status).toBe(201);
   });

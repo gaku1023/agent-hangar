@@ -48,7 +48,7 @@ describe('presentAccount', () => {
     expect([first.auth, first.loggedIn]).toEqual(['running', false]);
     expect(view({ loginRunning: true, auth: null }).loggedIn).toBe(false);
   });
-  it('計器：80 以上は high、resets は resetsLabel の文、値の無い窓は null', () => {
+  it('計器：80 以上は high、resets は resetsLabel の文、値の無い期間は null', () => {
     const v = view({ usage: { fiveHour: { usedPercent: 82, resetsAt: NOW + 3 * HOUR }, sevenDay: { usedPercent: 41, resetsAt: NOW + 30 * HOUR }, updatedAt: NOW - MIN } });
     expect(v.fiveHour).toEqual({ percent: 82, high: true, resets: resetsLabel(NOW + 3 * HOUR, NOW) });
     expect(v.sevenDay).toEqual({ percent: 41, high: false, resets: resetsLabel(NOW + 30 * HOUR, NOW) });
@@ -69,7 +69,7 @@ describe('presentAccount', () => {
     expect(view({ usage: usage(79, HOUR + MIN) }).note).toEqual({ tone: 'stale', text: '1 時間前の値' });
     expect(view({ usage: usage(79, 26 * HOUR) }).note).toEqual({ tone: 'stale', text: '1 日前の値' });
   });
-  it('戻る時刻を過ぎた窓は 0% で、戻る時刻は出さない。上限の注記も出さず、古い値の注記だけ残る', () => {
+  it('戻る時刻を過ぎた期間は 0% で、戻る時刻は出さない。上限の注記も出さず、古い値の注記だけ残る', () => {
     const v = view({ usage: { fiveHour: { usedPercent: 85, resetsAt: NOW - 2 * HOUR }, sevenDay: { usedPercent: 41, resetsAt: NOW + 30 * HOUR }, updatedAt: NOW - 3 * HOUR } });
     expect(v.fiveHour).toEqual({ percent: 0, high: false, resets: null });
     expect(v.sevenDay).toEqual({ percent: 41, high: false, resets: resetsLabel(NOW + 30 * HOUR, NOW) });
@@ -113,8 +113,8 @@ describe('presentAccounts', () => {
   it('store.accounts が null なら空の配列', () => {
     expect(presentAccounts(initialStore(), NOW)).toEqual([]);
   });
-  // 置き場の表示は、サーバが返した本当のホーム（bootstrap の home）で ~ に縮める。/Users/<誰か> の形から推測しない。
-  it('置き場の表示（dirLabel）は、サーバが返したホームの下だけを ~ に縮め、ホームが分からなければそのまま', () => {
+  // ディレクトリの表示は、サーバが返した本当のホーム（bootstrap の home）で ~ に縮める。/Users/<誰か> の形から推測しない。
+  it('ディレクトリの表示（dirLabel）は、サーバが返したホームの下だけを ~ に縮め、ホームが分からなければそのまま', () => {
     const dto = { ...accountsFixture, accounts: accountsFixture.accounts.map((a, i) => ({ ...a, dir: i === 0 ? '/Users/taro/.claude' : '/Users/Shared/.claude' })) };
     const known = presentAccounts({ ...initialStore(), home: '/Users/taro', accounts: dto }, NOW);
     expect(known.map((a) => a.dirLabel)).toEqual(['~/.claude', '/Users/Shared/.claude']);
@@ -138,7 +138,7 @@ describe('isPickableAccount', () => {
 });
 
 describe('fiveHourDropped と leadGauge', () => {
-  it('週だけが届いたら 5 時間の枠は無い。1 本だけ出す所は週で代える', () => {
+  it('週だけが到着したら 5 時間の枠は無い。1 本だけ出す所は週で代える', () => {
     const v = view({ usage: { fiveHour: null, sevenDay: { usedPercent: 9, resetsAt: null }, updatedAt: NOW - MIN } });
     expect(fiveHourDropped(v)).toBe(true);
     expect(leadGauge(ja, v)).toEqual({ percent: 9, high: false, label: '週 9%' });

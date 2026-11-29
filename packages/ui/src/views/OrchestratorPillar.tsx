@@ -37,9 +37,9 @@ let sharedVoiceApi: VoiceApi | null = null;
 const defaultVoiceApi = (): VoiceApi => (sharedVoiceApi ??= createApi());
 
 /**
- * 統括の柱（案 A、docs/design.md「統括」）。窓の右端に、いつも同じ場所にある。
- * 畳むと丸 1 つ（統括の状態の色）。開くと、上に方針の 1 行と自動許可の記録、下に統括との会話と入力欄を置く。入力欄の右にマイク。
- * 開き閉じは外側の箱だけの幅の伸び縮み（pillarMotion.ts。中身は開いたときの幅のまま切り抜く）で、丸と柱の入れ替えは usePresence を通る。
+ * 統括のパネル（案 A、docs/design.md「統括」）。ウィンドウの右端に、いつも同じ場所にある。
+ * 折りたたむと丸 1 つ（統括の状態の色）。開くと、上に方針の 1 行と自動許可の記録、下に統括との会話と入力欄を置く。入力欄の右にマイク。
+ * 開き閉じは外側の箱だけの幅の伸び縮み（pillarMotion.ts。中身は開いたときの幅のまま切り抜く）で、丸とパネルの入れ替えは usePresence を通る。
  * 見出しや説明の文は置かない。方針の下に並ぶ記録が「方針で通したもの」で、会話の列が「聞かれたもの」である。
  */
 export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?: VoicePort; voiceApi?: VoiceApi; defaultOpen?: boolean; width?: number }) {
@@ -67,9 +67,9 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
   // 補助で聞いている間も、マイクを使ったとみなす（返答のあとの知らせを読む）。
   if (orch.voice?.phase === 'listening') micUsed.current = true;
 
-  // 会話と記録の読み込み。柱が出たとき（読み上げは畳んでいても要る）と、開くたびに頼む。
+  // 会話と記録の読み込み。パネルが出たとき（読み上げは折りたたんでいても要る）と、開くたびに頼む。
   useEffect(() => { emit({ type: 'orchestrator.open' }); }, [emit, open]);
-  // 柱の開閉を mediator へ写す（開いている間は、どの会話も右の欄を畳む）。
+  // パネルの開閉を mediator へ反映する（開いている間は、どの会話も右の欄を折りたたむ）。
   useEffect(() => { emit({ type: 'orchestrator.pillar', open }); }, [emit, open]);
   const toggle = (next: boolean) => setOrchestratorOpen(next);
 
@@ -79,7 +79,7 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
     if (wasMounted.current && !presence.mounted && dot.current) fadeIn(dot.current);
     wasMounted.current = presence.mounted;
   }, [presence.mounted]);
-  // 柱は外側の箱の幅を伸ばして入る。最初の描画（開いたまま始まる）は動かさない。
+  // パネルは外側の箱の幅を伸ばして入る。最初の描画（開いたまま始まる）は動かさない。
   const first = useRef(true);
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -117,7 +117,7 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
   const send = (text: string, origin?: OrchestratorOrigin) => { speaker.stop(); setSpeakingKey(null); emit({ type: 'orchestrator.send', text, ...(origin !== undefined ? { origin } : {}) }); };
   const rows = speakingKey === null ? orch.rows : orch.rows.map((r) => (r.kind === 'assistant' && r.key === speakingKey ? { ...r, speaking: true } : r));
 
-  // 柱のメニュー（右上の丸、試作 A）。頭に状態の行、項目は 会話を新しくする・停止か再開・統括を閉じる。
+  // パネルのメニュー（右上の丸、試作 A）。頭に状態の行、項目は 会話を新しくする・停止か再開・統括を閉じる。
   const menuHead = <span className="orch-menu-status"><span className="orch-dot" data-tone={orch.tone} aria-hidden="true" />{orch.statusLabel}</span>;
   const busyNote = orch.keeper.switching ? orch.statusLabel : null;
   const menuItems: MenuItem[] = [
@@ -128,8 +128,8 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
     { key: 'close', label: t('orchestratorPane.pillar.close'), icon: 'paneClose', separatorBefore: true, onSelect: () => toggle(false) },
   ];
 
-  // 新しい会話に切り替わったら、前の会話の行を畳み（collapseOut）、区切りの線（fadeIn）の下に新しい会話を積む。
-  // 柱を開いている間だけの見せ方で、開き直せば区切りは無い（前の話は検索とその会話を開く操作で読む）。
+  // 新しい会話に切り替わったら、前の会話の行を折りたたみ（collapseOut）、区切りの線（fadeIn）の下に新しい会話を積む。
+  // パネルを開いている間だけの見せ方で、開き直せば区切りは無い（前の話は検索とその会話を開く操作で読む）。
   const [retired, setRetired] = useState<{ key: string; rows: PeerChatRow[] } | null>(null);
   const [switched, setSwitched] = useState(false);
   const lastId = useRef(orch.sessionId);
@@ -180,7 +180,7 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
   );
 }
 
-/** 自動許可の記録。行は 会話の題名 / 道具 / 中身の先頭 で、押すとその会話へ移る。行の出入りは growIn と collapseOut（useMotionList）。 */
+/** 自動許可の記録。行は 会話の題名 / ツール / 中身の先頭 で、押すとその会話へ移る。行の出入りは growIn と collapseOut（useMotionList）。 */
 function Approvals({ rows }: { rows: ApprovalRowView[] }) {
   const t = useT();
   const emit = useEmit();
@@ -242,7 +242,7 @@ function Composer(props: { canSend: boolean; sending: boolean; port: VoicePort; 
   );
 }
 
-/** 前の会話の行。出たとたんに高さを畳み（collapseOut）、畳み終えたら外れる。 */
+/** 前の会話の行。出たとたんに高さを折りたたみ（collapseOut）、折りたたみ終えたら外れる。 */
 function Retired(props: { rows: PeerChatRow[]; label: string; onGone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const gone = useRef(props.onGone);

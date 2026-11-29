@@ -12,7 +12,7 @@ import { remoteTranscriptPath } from './puller.ts';
 import { resumeHereFor } from './resumeHere.ts';
 
 // Codex の会話の「この PC で再開」（docs/design.md「Codex の本文」の「この PC で再開」）。
-// CODEX_HOME はどれも一時のディレクトリで、本物の ~/.codex は読まない・書かない。偽のクラウドの代わりに、降ろした写しと台帳の行を直に置く。
+// CODEX_HOME はどれも一時のディレクトリで、本物の ~/.codex は読まない・書かない。偽のクラウドの代わりに、ダウンロードしたコピーと台帳の行を直に置く。
 
 const ID = CODEX_ONE_TURN.id;
 const { name: NAME, rel: REL } = rolloutName(ID);
@@ -33,7 +33,7 @@ let prepared: string | null;
 const local = () => path.join(codexHome, REL);
 const archivedLocal = () => path.join(codexHome, 'archived_sessions', NAME);
 
-/** dev-b が上げた写しを降ろした状態を作る（remote/dev-b/ の下と、台帳の行）。 */
+/** dev-b が上げたコピーをダウンロードした状態を作る（remote/dev-b/ の下と、台帳の行）。 */
 function putRemote(body: Buffer, rel = SESSIONS_PATH, o: { sha?: string; mtime?: number; device?: string } = {}): string {
   const device = o.device ?? 'dev-b';
   const p = remoteTranscriptPath(home, device, rel);
@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 describe('Codex の会話の「この PC で再開」', () => {
-  it('手元に無ければ、写しを $CODEX_HOME/sessions/YYYY/MM/DD/<元の名前>.jsonl に置いてから再開する。止めるのは置く前', async () => {
+  it('ローカルに無ければ、コピーを $CODEX_HOME/sessions/YYYY/MM/DD/<元の名前>.jsonl に置いてから再開する。止めるのは置く前', async () => {
     putRemote(LONGER);
     await resumeCodexHere(deps({
       stopWriters: async (id, thread) => { calls.push(`stop:${id}:${thread}`); expect(fs.existsSync(local())).toBe(false); },
@@ -84,7 +84,7 @@ describe('Codex の会話の「この PC で再開」', () => {
     expect(fs.readdirSync(codexHome).sort()).toEqual(['sessions']);
   });
 
-  it('一致：手元が写しと同じなら書かずに再開する', async () => {
+  it('一致：ローカル側がコピーと同じなら書かずに再開する', async () => {
     putRollout(codexHome, REL, BODY);
     const before = fs.statSync(local()).mtimeMs;
     putRemote(BODY);
@@ -94,7 +94,7 @@ describe('Codex の会話の「この PC で再開」', () => {
     expect(calls.at(-1)).toBe(`resume:${SID}`);
   });
 
-  it('伸びた：手元が写しの先頭部分なら、写しで置き換えてから再開する', async () => {
+  it('伸びた：ローカル側がコピーの先頭部分なら、コピーで置き換えてから再開する', async () => {
     putRollout(codexHome, REL, BODY);
     putRemote(LONGER);
     await resumeCodexHere(deps(), SID);
@@ -102,7 +102,7 @@ describe('Codex の会話の「この PC で再開」', () => {
     expect(calls.at(-1)).toBe(`resume:${SID}`);
   });
 
-  it('手元の方が先へ進んでいる（写しが手元の先頭部分）なら、書かずに再開する', async () => {
+  it('ローカル側が先へ進んでいる（コピーがローカルの先頭部分）なら、書かずに再開する', async () => {
     putRollout(codexHome, REL, LONGER);
     putRemote(BODY);
     await resumeCodexHere(deps(), SID);
@@ -110,7 +110,7 @@ describe('Codex の会話の「この PC で再開」', () => {
     expect(calls.at(-1)).toBe(`resume:${SID}`);
   });
 
-  it('食い違う：手元が写しの先頭部分でなく、写しも手元の先頭部分でなければ、競合として上書きせず 409 で断る（承認があっても）', async () => {
+  it('食い違う：ローカル側がコピーの先頭部分でなく、コピーもローカルの先頭部分でなければ、競合として上書きせず 409 で断る（承認があっても）', async () => {
     const mine = Buffer.concat([BODY, RESUME_LINE('/a/alpha')]);
     putRollout(codexHome, REL, mine);
     putRemote(LONGER);
@@ -121,7 +121,7 @@ describe('Codex の会話の「この PC で再開」', () => {
     expect(calls.filter((c) => c.startsWith('resume:'))).toEqual([]);
   });
 
-  it('手元が .jsonl.zst なら展開して比べ、伸びていれば .jsonl で置き、.zst を消す', async () => {
+  it('ローカル側が .jsonl.zst なら展開して比べ、伸びていれば .jsonl で置き、.zst を消す', async () => {
     putRollout(codexHome, `${REL}.zst`, fixtureBytes(`${CODEX_ONE_TURN.file}.zst`));
     putRemote(LONGER);
     await resumeCodexHere(deps(), SID);
@@ -129,14 +129,14 @@ describe('Codex の会話の「この PC で再開」', () => {
     expect(fs.existsSync(`${local()}.zst`)).toBe(false);
   });
 
-  it('アーカイブ済みの写しは sessions/ に置く（unarchive）', async () => {
+  it('アーカイブ済みのコピーは sessions/ に置く（unarchive）', async () => {
     putRemote(LONGER, ARCHIVED_PATH);
     await resumeCodexHere(deps(), SID);
     expect(fs.readFileSync(local()).equals(LONGER)).toBe(true);
     expect(fs.existsSync(archivedLocal())).toBe(false);
   });
 
-  it('この PC でアーカイブ済みの会話は、その置き場のまま書き直す（codex の DB がアーカイブ済みと覚えているので、戻すのは再開の thread/unarchive に任せる）', async () => {
+  it('この PC でアーカイブ済みの会話は、その保存先のまま書き直す（codex の DB がアーカイブ済みと覚えているので、戻すのは再開の thread/unarchive に任せる）', async () => {
     putRollout(codexHome, path.join('archived_sessions', NAME), BODY);
     putRemote(LONGER);
     await resumeCodexHere(deps(), SID);
@@ -144,19 +144,19 @@ describe('Codex の会話の「この PC で再開」', () => {
     expect(fs.existsSync(local())).toBe(false);
   });
 
-  it('台帳の指紋と合わない写しは使わない。使える写しが無く、手元にも無ければ 400', async () => {
+  it('台帳の指紋と合わないコピーは使わない。使えるコピーが無く、ローカルにも無ければ 400', async () => {
     putRemote(LONGER, SESSIONS_PATH, { sha: 'f'.repeat(64) });
     await expect(resumeCodexHere(deps(), SID)).rejects.toMatchObject({ status: 400 });
     expect(fs.existsSync(local())).toBe(false);
   });
 
-  it('写しが無くても、手元にあればそのまま再開する', async () => {
+  it('コピーが無くても、ローカルにあればそのまま再開する', async () => {
     putRollout(codexHome, REL, BODY);
     await resumeCodexHere(deps(), SID);
     expect(calls.at(-1)).toBe(`resume:${SID}`);
   });
 
-  it('自分が上げた台帳の行は写しに使わない。写しが何台分もあれば新しい方を使う', async () => {
+  it('自分が上げた台帳の行はコピーに使わない。コピーが何台分もあれば新しい方を使う', async () => {
     putRemote(BODY, SESSIONS_PATH, { device: 'dev-a', mtime: 9 });
     putRemote(BODY, SESSIONS_PATH, { device: 'dev-c', mtime: 1 });
     putRemote(LONGER, SESSIONS_PATH, { device: 'dev-b', mtime: 5 });
@@ -171,7 +171,7 @@ describe('Codex の会話の「この PC で再開」', () => {
     expect(fs.existsSync(local())).toBe(false);
   });
 
-  it('置き場の途中のシンボリックリンクは踏まずに断る', async () => {
+  it('保存先の途中のシンボリックリンクは踏まずに断る', async () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-cxr-out-'));
     try {
       fs.mkdirSync(path.join(codexHome, 'sessions'), { recursive: true });

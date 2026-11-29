@@ -110,7 +110,7 @@ describe('splitMotion（動くとき）', () => {
     expect(animate.mock.calls[1]![1]).toMatchObject({ delay: 120 });
   });
 
-  it('ドラッグの札は、落としたなら入る場所の中心へ縮みながら、やめたなら元の行へ戻る', async () => {
+  it('ドラッグの表示は、落としたなら入る場所の中心へ縮みながら、やめたなら元の行へ戻る', async () => {
     const g = div();
     g.getBoundingClientRect = () => ({ left: 300, top: 200, width: 40, height: 20 }) as DOMRect;
     await landGhost(g, { left: 0, top: 0, width: 200, height: 100 }, true);
@@ -133,7 +133,7 @@ describe('splitMotion（動くとき）', () => {
     expect(host.hasAttribute(LAYOUT_MOVING_ATTR)).toBe(false);
   });
 
-  it('閉じるペインは元の位置に置かれて薄れ、終わったら外れる。畳む大きな見出しも同じ', async () => {
+  it('閉じるペインは元の位置に置かれて薄れ、終わったら外れる。折りたたむ大きな見出しも同じ', async () => {
     const pane = document.createElement('div');
     await leavePane(pane, rect);
     expect(pane.isConnected).toBe(false);
@@ -248,7 +248,7 @@ describe('splitMotion（動くとき）', () => {
       expect(made.play).toHaveBeenCalledTimes(1);
     });
 
-    it('名前の札も、動き出すまで飛ばない', () => {
+    it('名前のラベルも、動き出すまで飛ばない', () => {
       const target = div();
       afterHeavyFrames(() => { flyName({ text: '名前', rect, font: 15 }, target); });
       expect(frames).toHaveLength(1);
@@ -263,7 +263,7 @@ describe('splitMotion（動くとき）', () => {
     });
   });
 
-  it('名前の札は見出しの上に作られ、飛ぶ間は行き先を隠す。止めると元に戻る', () => {
+  it('名前のラベルは見出しの上に作られ、飛ぶ間は行き先を隠す。止めると元に戻る', () => {
     vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
     const target = div();
     const stop = flyName({ text: '名前', rect, font: 15 }, target)!;

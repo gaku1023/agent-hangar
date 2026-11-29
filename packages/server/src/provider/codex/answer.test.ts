@@ -22,8 +22,8 @@ const T = 'thread-1';
 const req = (id: number | string, method: string, params: object): CodexServerRequest => ({ id, method, params: { threadId: T, turnId: 'u', itemId: 'i1', ...params } });
 const pend = (id: number | string, method: string, params: object): CodexPending => codexPendingOf(req(id, method, params))!;
 
-describe('要求の札への直し', () => {
-  it('命令・ファイルの変更・権限は許可の札。命令は once・session・deny・cancel と description を持つ', () => {
+describe('要求の確認への直し', () => {
+  it('命令・ファイルの変更・権限は許可の確認。命令は once・session・deny・cancel と description を持つ', () => {
     const cmd = codexAgentAsk(pend(7, 'item/commandExecution/requestApproval', { command: 'rm x', reason: 'why' }));
     expect(cmd).toMatchObject({ provider: 'codex', kind: 'permission', tool: 'Bash', input: 'rm x', description: 'why', api: { requestKey: '7', method: 'item/commandExecution/requestApproval' } });
     expect(cmd.choices.map((c) => [c.key, c.scope])).toEqual([['once', 'once'], ['session', 'session'], ['deny', 'deny'], ['cancel', 'deny-stop']]);
@@ -64,7 +64,7 @@ describe('要求の札への直し', () => {
     expect(toPeerChatAsk(form, {}).answerable).toBe(false);
   });
 
-  it('質問の札の input に今の問いの文が入る。許可の説明は同じ命令またはファイルに限る', () => {
+  it('質問の input に今の問いの文が入る。許可の説明は同じ命令またはファイルに限る', () => {
     const q = toPeerChatAsk(codexAgentAsk(pend(5, 'item/tool/requestUserInput', { questions: [{ id: 'q1', header: 'H', question: 'Which language?' }, { id: 'q2', header: 'H', question: 'Which file?' }] })), {});
     expect(q.input).toBe('Which language?');
     expect(CODEX_CHOICE_TEXT.session.description).toBe('同一の命令またはファイルへの再度の操作を、この会話中に限り確認なしで許可します。');
@@ -85,7 +85,7 @@ describe('要求の札への直し', () => {
       expect(a.askId, method).toBe(b.askId);
       expect(a.options.length, method).toBeGreaterThan(0);
     }
-    // approvalId があれば、itemId が違っても同じ札
+    // approvalId があれば、itemId が違っても同じ確認
     const x = toPeerChatAsk(codexAgentAsk(pend(1, 'item/commandExecution/requestApproval', { approvalId: 'ap', itemId: 'i1' })), {});
     const y = toPeerChatAsk(codexAgentAsk(pend(2, 'item/commandExecution/requestApproval', { approvalId: 'ap', itemId: 'i2' })), {});
     expect(x.askId).toBe(y.askId);
@@ -219,7 +219,7 @@ describe('偽の app-server に対して答える', () => {
     expect(responses()[0]!.result).toEqual({ action: 'decline' });
   });
 
-  it('接続が閉じていれば unreachable、api が無い札も unreachable', async () => {
+  it('接続が閉じていれば unreachable、api が無い確認も unreachable', async () => {
     const { sid, port, rpc } = await setup('ask:command');
     const ask = port.current(sid)!;
     const noApi: AgentPendingAsk = { ...ask, api: null };

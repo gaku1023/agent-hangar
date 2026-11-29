@@ -57,7 +57,7 @@ describe('種類の行の束ね方（C 性質ごと）', () => {
   });
 });
 
-describe('ヘッダの札の件数', () => {
+describe('ヘッダのバッジの件数', () => {
   it('確認の件数は askCount と conflicts の和、自動で入った件数は autoUnseen。0 は null', () => {
     expect(presentSyncBadges(dto({ askCount: 2, conflicts: 1, autoUnseen: 3 }))).toEqual({ ask: 3, quiet: 3 });
     expect(presentSyncBadges(dto())).toEqual({ ask: null, quiet: null });
@@ -92,7 +92,7 @@ describe('右の「届いたもの」', () => {
     expect(h.kinds).toContain('スキル');
     expect(h.items.map((i) => [i.id, i.undone, i.canUndo])).toEqual([['file:skills/a', false, true], ['file:skills/b', true, false], ['file:CLAUDE.md', false, false]]);
   });
-  it('restoreConfigHistory を持たない殻（canRestoreHistory が偽）では、戻す入口を全部出さない', () => {
+  it('restoreConfigHistory を持たない Rust 側（canRestoreHistory が偽）では、戻す入口を全部出さない', () => {
     const p = presentInbox(storeOf(dto({ history: [batch()] }), settings(), {}, { canRestoreHistory: false }), NOW, t);
     expect(p.canRestore).toBe(false);
     expect(p.history[0]!.canUndoBatch).toBe(false);
@@ -102,7 +102,7 @@ describe('右の「届いたもの」', () => {
     const p = presentInbox(storeOf(dto({ history: [batch({ undone: ['file:skills/a', 'file:skills/b'] })] }), settings(), {}, { canRestoreHistory: true }), NOW, t);
     expect(p.history[0]!.canUndoBatch).toBe(false);
   });
-  it('確認は届いた項目の承認待ちから、競合は競合の一覧から取る。件数はサーバの値を使う', () => {
+  it('確認は到着した項目の承認待ちから、競合は競合の一覧から取る。件数はサーバの値を使う', () => {
     const inbox = { items: [{ id: 'settings:hooks', kind: 'claude-hooks' as const, label: 'PreToolUse', op: 'create' as const, fromDeviceId: 'm', fromDevice: 'MacBook', size: 1, marks: [], head: '', held: null, needsApproval: true }, { id: 'file:x', kind: 'skills' as const, label: 'x', op: 'create' as const, fromDeviceId: 'm', fromDevice: 'MacBook', size: 1, marks: [], head: '', held: null, needsApproval: false }], approval: 'each' as const };
     const conflicts = [{ id: 'file:keybindings.json', kind: 'keybindings' as const, label: 'keybindings.json', marks: [], local: { at: 1, deviceName: 'ここ' }, remote: { at: 2, deviceName: 'MacBook' }, diff: [] }];
     const p = presentInbox(storeOf(dto({ askCount: 1, conflicts: 1 }), settings(), { inbox, conflicts: conflicts as unknown as ConfigDetail['conflicts'] }), NOW, t);

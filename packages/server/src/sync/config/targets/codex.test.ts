@@ -19,7 +19,7 @@ import { kindsOf } from '../../../../test/configKinds.ts';
 const sha = (s: string | Buffer): string => createHash('sha256').update(s).digest('hex');
 const NOW = new Date(2026, 9, 27, 12, 0, 0).getTime();
 
-/** probe-codex.md の実物の config.toml を、値を伏せて写した見本。名前とパスは作り物。 */
+/** probe-codex.md の実物の config.toml を、値を伏せて写したサンプル。名前とパスは作り物。 */
 const SAMPLE = `# my codex config
 model = "m-main"            # /model が書く
 model_reasoning_effort = "medium"
@@ -100,7 +100,7 @@ beforeEach(() => {
 afterEach(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('codex の id', () => {
-  it('持ち主は codex。Claude の id や他の対象の id は持たない', () => {
+  it('所有者は codex。Claude の id や他の対象の id は持たない', () => {
     expect(targetNameOfId('codex:file:AGENTS.md')).toBe('codex');
     expect(targetNameOfId('codex:toml:model')).toBe('codex');
     expect(codexTarget.owns('file:AGENTS.md')).toBe(false);
@@ -152,7 +152,7 @@ describe('codex の id', () => {
   });
 });
 
-describe('config.toml の仕分け（実物を伏せた見本）', () => {
+describe('config.toml の仕分け（実物を伏せたサンプル）', () => {
   beforeEach(() => put('config.toml', SAMPLE));
 
   it('運ぶ鍵だけが項目になる', () => {
@@ -285,14 +285,14 @@ describe('古い版の束との互換（SPEC 12 章）', () => {
     const j = judge({ local: m({ 'codex:toml:model': 'x' }), base: m({ 'codex:toml:model': 'x' }), remotes: [snap({}, ['claude'])] });
     expect(j.actions).toEqual([]);
   });
-  it('codex を扱う相手が持っていなければ、消去になる', () => {
+  it('codex を扱う他の PC が持っていなければ、消去になる', () => {
     const j = judge({ local: m({ 'codex:toml:model': 'x' }), base: m({ 'codex:toml:model': 'x' }), remotes: [snap({}, ['claude', 'codex'])] });
     expect(j.actions.map((a) => [a.id, a.op])).toEqual([['codex:toml:model', 'delete']]);
   });
 });
 
 describe('PC に依る項目', () => {
-  it('絶対パスを値に持つ届いた項目は、その PC では適用しない', () => {
+  it('絶対パスを値に持つ受信した項目は、その PC では適用しない', () => {
     const mb = (id: string, kind: ConfigItemKind, s: string) => codexTarget.isMachineBound({ id, kind, content: Buffer.from(s) });
     expect(mb(codexTomlId(['instructions']), 'codex-config', '"/Users/x/a.md"')).toBe(true);
     expect(mb(codexTomlId(['tui', 'theme']), 'codex-config', '"dark"')).toBe(false);
@@ -406,7 +406,7 @@ describe('書き戻し：config.toml', () => {
     expect(read('config.toml')).toBe('model = \n[[[');
   });
 
-  it('運ばない鍵や絶対パスの値が届いても書かない', () => {
+  it('運ばない鍵や絶対パスの値が到着しても書かない', () => {
     deliver([toml(['instructions'], 'create', '/Users/x/y.md')]);
     expect(failOf(() => writeCodex(opts())).code).toBe('bad-content');
     expect(read('config.toml')).toBe(ORIG);
@@ -417,7 +417,7 @@ describe('書き戻し：config.toml', () => {
     expect(failOf(() => writeCodex(opts())).code).toBe('unsafe');
   });
 
-  it('競合で手元を採る項目は書かず、基準だけ進める', () => {
+  it('競合でローカル側を採る項目は書かず、基準だけ進める', () => {
     deliver([{ ...toml(['model'], 'conflict', 'new'), take: 'mine' }]);
     const r = writeCodex(opts());
     expect(r).toMatchObject({ written: 0, keptMine: 1, generation: null });

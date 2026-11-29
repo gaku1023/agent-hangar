@@ -9,8 +9,8 @@ import { psmuxPaneOps, tmuxPaneOps, type PaneOps } from '../../tmux/pane.ts';
 import { Tmux } from '../../tmux/tmux.ts';
 import { answerPaneOf, createPeerAnswerer } from './answer.ts';
 
-// 実物のペイン（Mac と Linux は tmux、Windows は psmux）に、answerAsk と interruptRun が打つキーが 1 回ずつ届くことの確かめ。
-// ペインの中は、許可の札か走っているターンの画面を描き、受け取ったバイトを 16 進で 1 行ずつ記録する Node のスクリプトである。
+// 実物のペイン（Mac と Linux は tmux、Windows は psmux）に、answerAsk と interruptRun が打つキーが 1 回ずつ到着することの確かめ。
+// ペインの中は、許可の確認か走っているターンの画面を描き、受け取ったバイトを 16 進で 1 行ずつ記録する Node のスクリプトである。
 // どちらの裏も無い環境では丸ごと飛ぶ。
 
 const SCRIPT = `
@@ -21,7 +21,7 @@ process.stdin.setRawMode(true);
 process.stdin.resume();
 const dialog = [' Bash command', RULE, ' echo hi > a.txt', RULE, ' Do you want to proceed?', ' ❯ 1. Yes', '   2. Yes, and always allow access to this project', '   3. No', ' Esc to cancel · Tab to amend'].join('\\n');
 const running = ['● Bash(sleep 100)', '  ⎿  Running…', '', '✻ Working… (3s · esc to interrupt)'].join('\\n');
-// Edit の札（2.1.319 の実機と同じ並び。パスは cwd からの相対で出る）。
+// Edit の確認（2.1.319 の実機と同じ並び。パスは cwd からの相対で出る）。
 const edit = ['● Update(sub/m.txt)', '', '─'.repeat(44), ' Edit file', ' sub/m.txt', RULE, ' 1  one', ' 2 -two', ' 2 +TWO', RULE, ' Do you want to make this edit to m.txt?', ' ❯ 1. Yes', '   2. Yes, and switch to accept edits (shift+tab)', '   3. No', ' Esc to cancel · Tab to amend'].join('\\n');
 process.stdout.write(mode === 'perm' ? dialog : mode === 'edit' ? edit : running);
 process.stdin.on('data', (d) => {
@@ -73,24 +73,24 @@ describe.skipIf(!real)('answerAsk と interruptRun（実物のペイン）', () 
     allowText: false,
   };
 
-  it('許可の答えは数字 1 回のキーで届き、札が閉じる。2 度目は何も打たない', async () => {
+  it('許可の答えは数字 1 回のキーで届き、確認が閉じる。2 度目は何も打たない', async () => {
     const t = start('hangar-ans-perm', 'perm');
     await waitFor(() => panes!.capture('hangar-ans-perm').includes('Do you want to proceed?'), 15_000);
     expect(await t.answerer.answerAsk('hangar-ans-perm', ask, ['deny'])).toEqual({ ok: true, label: 'No' });
-    // 3 行目の No の数字（3）だけが 1 回届く。
+    // 3 行目の No の数字（3）だけが 1 回到着する。
     expect(t.keys()).toEqual(['33']);
     expect(await t.answerer.answerAsk('hangar-ans-perm', ask, ['allow'])).toEqual({ ok: false, reason: 'already-answered' });
     expect(t.keys()).toEqual(['33']);
   }, 40_000);
 
-  it('画面の札が違えば何も打たない', async () => {
+  it('画面の確認が違えば何も打たない', async () => {
     const t = start('hangar-ans-mis', 'perm');
     await waitFor(() => panes!.capture('hangar-ans-mis').includes('Do you want to proceed?'), 15_000);
     expect(await t.answerer.answerAsk('hangar-ans-mis', { ...ask, askId: 'real-2', input: 'rm -rf /' }, ['allow'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(t.keys()).toEqual([]);
   }, 40_000);
 
-  it('Edit の札は、cwd からの相対のパスを絶対の ask と突き合わせて、数字 1 回で答える。別のファイルなら打たない', async () => {
+  it('Edit の確認は、cwd からの相対のパスを絶対の ask と突き合わせて、数字 1 回で答える。別のファイルなら打たない', async () => {
     const t = start('hangar-ans-edit', 'edit');
     await waitFor(() => panes!.capture('hangar-ans-edit').includes('Do you want to make this edit'), 15_000);
     const editAsk = (askId: string, file: string): PeerChatAsk => ({ ...ask, askId, tool: 'Edit', input: path.join(t.dir, file), options: [{ key: 'allow', label: 'Yes' }, { key: 'deny', label: 'No' }] });
@@ -102,12 +102,12 @@ describe.skipIf(!real)('answerAsk と interruptRun（実物のペイン）', () 
     expect(t.keys()).toEqual(['31']);
   }, 40_000);
 
-  it('Escape は 1 回だけ届き、札が出ている画面には打たない', async () => {
+  it('Escape は 1 回だけ届き、確認が出ている画面には打たない', async () => {
     const t = start('hangar-ans-run', 'run');
     await waitFor(() => panes!.capture('hangar-ans-run').includes('esc to interrupt'), 15_000);
     expect(await t.answerer.interruptRun('hangar-ans-run')).toEqual({ ok: true, sent: true });
     await waitFor(() => t.keys().length > 0, 10_000);
-    // 少し待っても増えない（2 回目が遅れて届かない）。
+    // 少し待っても増えない（2 回目が遅れて到着しない）。
     await new Promise((r) => setTimeout(r, 500));
     expect(t.keys()).toEqual(['1b']);
 

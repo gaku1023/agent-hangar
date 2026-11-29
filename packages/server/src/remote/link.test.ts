@@ -114,7 +114,7 @@ const killCalls = (h: Harness) => h.calls.filter((c) => c.args[c.args.length - 1
 const hostOf = (c: { args: string[] }) => c.args[c.args.length - 2];
 
 describe('RemoteShellLink: つなぐ', () => {
-  it('connecting から ready。準備の ssh は tty なし、本番は -tt で pty に起こす', async () => {
+  it('connecting から ready。準備の ssh は tty なし、本番は -tt で pty に起動する', async () => {
     const h = harness();
     await h.link.start();
     expect(h.msgs.map((m) => m.phase)).toEqual(['connecting', 'ready']);
@@ -171,7 +171,7 @@ describe('RemoteShellLink: つなぐ', () => {
     expect(h.probed[0]).toBe('100.1.1.1');
   });
 
-  it('相手の status が無ければ outdated、手元に ssh が無ければ no-client', async () => {
+  it('接続先の status が無ければ outdated、ローカルに ssh が無ければ no-client', async () => {
     const a = harness({ status: null });
     await a.link.start();
     expect(a.msgs.map((m) => [m.phase, m.reason])).toEqual([['connecting', undefined], ['failed', 'outdated']]);
@@ -181,7 +181,7 @@ describe('RemoteShellLink: つなぐ', () => {
     expect(a.calls.length + b.calls.length + a.ptys.length + b.ptys.length).toBe(0);
   });
 
-  it('ssh の欄が無い古めの相手は、platform からシェルを決め -l を付けずに試す', async () => {
+  it('ssh の欄が無い古めの接続先は、platform からシェルを決め -l を付けずに試す', async () => {
     const h = harness({ status: status({ ssh: undefined }) });
     await h.link.start();
     expect(h.msgs.at(-1)?.phase).toBe('ready');
@@ -313,7 +313,7 @@ describe('RemoteShellLink: つなぎ直し', () => {
     expect(h.ended()).toBe(0);
   });
 
-  it('0 のあとの has-session が届かない（255）ときは dropped と同じつなぎ直し', async () => {
+  it('0 のあとの has-session が到達しない（255）ときは dropped と同じつなぎ直し', async () => {
     const h = harness({ replies: (c) => (c.args[c.args.length - 1]!.match(/^(?!.*hangar-prep).*has-session/s) ? { code: 255, stderr: 'ssh: connect to host x port 22: Operation timed out' } : undefined) });
     await h.link.start();
     h.ptys[0]!.exit(0);
@@ -353,7 +353,7 @@ describe('RemoteShellLink: 閉じる', () => {
     expect(getRemoteTab(db, 'tab1')?.killPending).toBe(false);
   });
 
-  it('閉じた後は出力も切れも拾わず、やり直さない', async () => {
+  it('閉じた後は出力も切れも受け取らず、やり直さない', async () => {
     const h = harness({ db: withTab('tab1') });
     await h.link.start();
     const n = h.msgs.length;
@@ -365,7 +365,7 @@ describe('RemoteShellLink: 閉じる', () => {
     expect(h.clock.timers.size).toBe(0);
   });
 
-  it('届かなければ kill_pending を立て、次にその PC につながったとき消して下ろす', async () => {
+  it('到達しなければ kill_pending を立て、次にその PC につながったとき消して下ろす', async () => {
     const db = withTab('tab1');
     insertRemoteTab(db, { id: 'tab2', sessionId: 's1', deviceId: 'dev1', remoteName: 'hangar-ssh-tab2', title: 'shell', createdAt: 2 });
     let down = false;
@@ -390,7 +390,7 @@ describe('RemoteShellLink: 閉じる', () => {
     expect(getRemoteTab(db, 'tab1')?.killPending).toBe(true);
   });
 
-  it('相手で消すセッションがもう無い（ssh 自体は届いた）なら、kill_pending は立てない', async () => {
+  it('接続先で消すセッションがもう無い（ssh 自体は到達した）なら、kill_pending は立てない', async () => {
     const db = withTab('tab1');
     const h = harness({ db, replies: (c) => (c.args[c.args.length - 1]!.includes('kill-session') ? { code: 1, stderr: "can't find session: =hangar-ssh-tab1" } : undefined) });
     await h.link.start();
@@ -406,7 +406,7 @@ describe('RemoteShellLink: 外す（WS が閉じた）と、つながずに閉�
     return db;
   };
 
-  it('detach は ssh の子だけを止め、kill-session を打たず、kill_pending も立てない。後の出力と切れも拾わない', async () => {
+  it('detach は ssh の子だけを止め、kill-session を打たず、kill_pending も立てない。後の出力と切れも受け取らない', async () => {
     const db = withTab('tab1');
     const h = harness({ db });
     await h.link.start();
@@ -422,7 +422,7 @@ describe('RemoteShellLink: 外す（WS が閉じた）と、つながずに閉�
     expect(h.clock.timers.size).toBe(0);
   });
 
-  it('closeUnattached は本番の ssh を起こさず、住所と鍵だけ用意して kill-session を 1 回打つ', async () => {
+  it('closeUnattached は本番の ssh を起動せず、住所と鍵だけ用意して kill-session を 1 回打つ', async () => {
     const db = withTab('tab1');
     const h = harness({ db });
     await h.link.closeUnattached();

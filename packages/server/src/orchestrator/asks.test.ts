@@ -6,7 +6,7 @@ import { createOrchestratorAsks, ORCHESTRATOR_POLICY_RATE } from './asks.ts';
 import { listAutoApprovals } from './autoApprovals.ts';
 
 /**
- * 統括の許可の道具の芯（list_pending_asks と answer_ask の中身）。
+ * 統括の許可のツールの芯（list_pending_asks と answer_ask の中身）。
  * 画面へのキー入力は偽の口（local）に置き換え、何が打たれたかだけを見る。
  */
 
@@ -40,7 +40,7 @@ const svc = () => createOrchestratorAsks({
     answer: async (sessionId, askId, keys, text) => {
       w.typed.push({ sessionId, askId, keys, ...(text !== undefined ? { text } : {}) });
       const r = w.result;
-      // 打てた答えは札を閉じる。
+      // 打てた答えは確認を閉じる。
       if (r.ok) w.asks.delete(sessionId);
       return r;
     },
@@ -93,7 +93,7 @@ describe('list_pending_asks', () => {
     const { asks } = svc().list('orch');
     expect(asks.map((a) => a.session_id).sort()).toEqual(['s1', 's2', 's3']);
   });
-  it('Claude Code の札は答えられる。Codex と opencode も、口に札があれば答えられる', () => {
+  it('Claude Code の確認は答えられる。Codex と opencode も、口に確認があれば答えられる', () => {
     w.asks.set('s2', codexAsk('peer-s2', 'Bash', 'ls'));
     w.asks.set('s3', codexAsk('peer-s3', 'bash', 'ls'));
     const { asks } = svc().list('orch');
@@ -107,7 +107,7 @@ describe('list_pending_asks', () => {
     w.policy = { text: '全部聞いて', autoTools: [], updatedAt: 1 };
     expect(svc().list('orch').policy).toEqual({ text: '全部聞いて', auto_tools: [] });
   });
-  it('問いが複数ある質問は、今のタブの問いを input にし、step（1 始まり）を載せる。問いが 1 つの札は step を載せない', () => {
+  it('問いが複数ある質問は、今のタブの問いを input にし、step（1 始まり）を載せる。問いが 1 つの確認は step を載せない', () => {
     w.live = [waiting('u-s1', { waitingFor: 'question' })];
     const q = (askId: string, input: string, step?: PeerChatAsk['step']): PeerChatAsk => ({ askId, kind: 'question', tool: 'AskUserQuestion', input, options: [{ key: '1', label: 'A' }], multi: false, allowText: true, ...(step ? { step } : {}) });
     w.asks.set('s1', q('peer-tab2', 'どう進めますか', { index: 2, total: 2 }));
@@ -119,7 +119,7 @@ describe('list_pending_asks', () => {
     w.asks.set('s1', q('peer-one', 'どちらにしますか'));
     expect(askOf('s1')).not.toHaveProperty('step');
   });
-  it('ask_id は会話ごとに違い、同じ札なら何度引いても同じ', () => {
+  it('ask_id は会話ごとに違い、同じ確認なら何度引いても同じ', () => {
     w.asks.set('s1', permAsk('same', 'Read', '/w/a.txt'));
     w.asks.set('orch', permAsk('same', 'Read', '/w/a.txt'));
     const a = askOf('s1').ask_id;
@@ -127,7 +127,7 @@ describe('list_pending_asks', () => {
     expect(svc().list('other').asks.find((x) => x.session_id === 'orch')!.ask_id).not.toBe(a);
   });
 
-  describe('画面の札が読めない質問（answerable: false）', () => {
+  describe('画面の確認が読めない質問（answerable: false）', () => {
     beforeEach(() => {
       addSession('q1', 'claude-code', 'u-q1', '質問の会話');
       w.live.push(waiting('u-q1', { waitingFor: 'question', permission: { tool: 'AskUserQuestion', input: '', description: null } }));
@@ -142,7 +142,7 @@ describe('list_pending_asks', () => {
     it('hangar の run が無ければ、hangar の外の端末として、この PC の名前を添える', () => {
       expect(askOf('q1').unanswerable).toEqual({ reason: 'outside-hangar', device: 'MacBook' });
     });
-    it('hangar の run があって画面の札がまだ読めなければ、not-on-screen', () => {
+    it('hangar の run があって画面の確認がまだ読めなければ、not-on-screen', () => {
       addRun('q1');
       expect(askOf('q1').unanswerable).toEqual({ reason: 'not-on-screen', device: 'MacBook' });
     });
@@ -161,17 +161,17 @@ describe('list_pending_asks', () => {
       expect(w.typed).toEqual([]);
     });
   });
-  it('Codex と opencode も、口に札が無ければ、Claude Code と同じ理由（agent は使わない）で載せる', () => {
+  it('Codex と opencode も、口に確認が無ければ、Claude Code と同じ理由（agent は使わない）で載せる', () => {
     addRun('s2');
     addRun('s3');
     expect(askOf('s2')).toMatchObject({ answerable: false, unanswerable: { reason: 'not-on-screen', device: 'MacBook' } });
     expect(askOf('s3').unanswerable?.reason).toBe('not-on-screen');
   });
-  it('画面の札が読めても答えられない形なら、理由を screen にする', () => {
+  it('画面の確認が読めても答えられない形なら、理由を screen にする', () => {
     w.asks.set('s1', { ...permAsk('peer-s1', 'Read', '/w/a.txt'), answerable: false });
     expect(askOf('s1')).toMatchObject({ answerable: false, unanswerable: { reason: 'screen', device: 'MacBook' } });
   });
-  it('答えられる札には unanswerable を付けない', () => {
+  it('答えられる確認には unanswerable を付けない', () => {
     expect(askOf('s1')).not.toHaveProperty('unanswerable');
   });
 });
@@ -179,13 +179,13 @@ describe('list_pending_asks', () => {
 describe('answer_ask(by: policy)', () => {
   const policy = (option = '1', over: Record<string, unknown> = {}) => ({ askId: askOf('s1').ask_id, option, by: 'policy' as const, reason: '読むだけ', ...over });
 
-  it('方針の道具の「今回だけ許す」の行は通り、打つ前に記録が 1 行増える', async () => {
+  it('方針のツールの「今回だけ許す」の行は通り、打つ前に記録が 1 行増える', async () => {
     const s = svc();
     expect(await s.answer('orch', policy())).toEqual({ ok: true, label: 'Yes' });
     expect(w.typed).toEqual([{ sessionId: 's1', askId: 'peer-s1', keys: ['1'] }]);
     expect(listAutoApprovals(w.db, {})).toMatchObject([{ sessionId: 's1', title: 'ログイン修正', tool: 'Read', input: '/w/a.txt', label: 'Yes', reason: '読むだけ', policyText: null, at: w.now }]);
   });
-  it('autoTools に無い道具は not-allowed で、キーを打たず、記録も無い', async () => {
+  it('autoTools に無いツールは not-allowed で、キーを打たず、記録も無い', async () => {
     w.asks.set('s1', permAsk('peer-s1', 'Bash', 'rm -rf /'));
     expect(await svc().answer('orch', policy())).toEqual({ ok: false, reason: 'not-allowed' });
     expect(w.typed).toEqual([]);
@@ -208,17 +208,17 @@ describe('answer_ask(by: policy)', () => {
     expect(w.typed).toEqual([]);
     expect(listAutoApprovals(w.db, {})).toEqual([]);
   });
-  it('統括自身の札には答えない', async () => {
+  it('統括自身の確認には答えない', async () => {
     const own = svc().list('someone-else').asks.find((a) => a.session_id === 'orch')!.ask_id;
     expect(await svc().answer('orch', { ...policy(), askId: own })).toEqual({ ok: false, reason: 'not-allowed' });
     expect(await svc().answer('orch', { ...policy(), askId: own, by: 'user' })).toEqual({ ok: false, reason: 'not-allowed' });
     expect(w.typed).toEqual([]);
   });
-  it('口に札が無い Codex の会話は not-answerable', async () => {
+  it('口に確認が無い Codex の会話は not-answerable', async () => {
     expect(await svc().answer('orch', { ...policy(), askId: askOf('s2').ask_id })).toEqual({ ok: false, reason: 'not-answerable' });
     expect(w.typed).toEqual([]);
   });
-  it('Codex の札：方針は once だけ押せる。session・deny・cancel は not-allowed', async () => {
+  it('Codex の確認：方針は once だけ押せる。session・deny・cancel は not-allowed', async () => {
     w.policy = { text: '', autoTools: ['Bash'], updatedAt: 1 };
     w.asks.set('s2', codexAsk('peer-s2', 'Bash', 'ls'));
     for (const key of ['session', 'deny', 'cancel']) {
@@ -229,13 +229,13 @@ describe('answer_ask(by: policy)', () => {
     expect(await svc().answer('orch', { ...policy(), askId: askOf('s2').ask_id, option: 'once' })).toEqual({ ok: true, label: '1 回だけ許可' });
     expect(w.typed).toEqual([{ sessionId: 's2', askId: 'peer-s2', keys: ['once'] }]);
   });
-  it('opencode の札：by: user は session も押せる', async () => {
+  it('opencode の確認：by: user は session も押せる', async () => {
     w.asks.set('s3', codexAsk('peer-s3', 'bash', 'ls'));
     w.result = { ok: true, label: 'この会話中のみ許可' };
     expect(await svc().answer('orch', { askId: askOf('s3').ask_id, option: 'session', by: 'user' })).toMatchObject({ ok: true });
     expect(w.typed).toEqual([{ sessionId: 's3', askId: 'peer-s3', keys: ['session'] }]);
   });
-  it('画面の札が違えば ask-mismatch で、記録を消す', async () => {
+  it('画面の確認が違えば ask-mismatch で、記録を消す', async () => {
     w.result = { ok: false, reason: 'ask-mismatch' };
     expect(await svc().answer('orch', policy())).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(listAutoApprovals(w.db, {})).toEqual([]);
@@ -279,7 +279,7 @@ describe('answer_ask(by: policy)', () => {
 });
 
 describe('answer_ask(by: user)', () => {
-  it('利用者の入力で始まったターンなら、方針に無い道具や断る行も押せ、記録は書かない', async () => {
+  it('利用者の入力で始まったターンなら、方針に無いツールや断る行も押せ、記録は書かない', async () => {
     w.asks.set('s1', permAsk('peer-s1', 'Bash', 'rm -rf build'));
     w.result = { ok: true, label: 'No' };
     expect(await svc().answer('orch', { askId: askOf('s1').ask_id, option: '3', by: 'user' })).toEqual({ ok: true, label: 'No' });

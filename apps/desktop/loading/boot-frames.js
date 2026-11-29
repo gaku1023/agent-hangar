@@ -7,7 +7,7 @@ const INK = '#1c1b2e';
 const BLUE = '#4a63e8';
 const HAZE = '#e2e7ff';
 const CHEV = '#e8e6e1';
-/** 札ごとのカーソルの色。杏、赤、灰、杏、杏、灰の順に巡る。 */
+/** カードごとのカーソルの色。杏、赤、灰、杏、杏、灰の順に巡る。 */
 const CURSORS = ['#ffb86b', '#e5533d', '#b5b2c4', '#ffb86b', '#ffb86b', '#b5b2c4'];
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -17,11 +17,11 @@ const eOut = (t) => 1 - Math.pow(1 - t, 3);
 /** 0→1 の間で 0 から膨らんで 0 に戻る山。t が a〜b の外では 0。 */
 const bump = (t, a, b) => Math.sin(Math.PI * clamp((t - a) / (b - a)));
 
-// 並べ方。1 本奥へ行くごとに 0.85 倍、横へ札の幅 62 の 13%、上へ札の高さ 72 の 3.5%（静止した原図と同じ）。
+// 並べ方。1 本奥へ行くごとに 0.85 倍、横へカードの幅 62 の 13%、上へカードの高さ 72 の 3.5%（静止した原図と同じ）。
 const R = 0.85;
 const K = 0.13 * 62;
 const UP = 0.035 * 72;
-/** 奥への位置 u（0 が手前、小数も取る）の札の置き場所と倍率。 */
+/** 奥への位置 u（0 が手前、小数も取る）のカードの配置位置と倍率。 */
 export const geo = (u) => { const g = (1 - Math.pow(R, u)) / (1 - R); return { x: K * g, y: -UP * g, s: Math.pow(R, u) }; };
 
 // 振り子の角速度（約 1 往復／秒）と減衰。
@@ -30,7 +30,7 @@ const Z = 2.4;
 /** 1 周期の長さ。待っている間の文の点も同じ周期で増やす。 */
 export const CYCLE_MS = 1600;
 const PER = CYCLE_MS / 1000;
-// 周期のうち、新しい札が掛かる部分（H）、全体が奥へ送られる部分（SL）、札ごとの送りの遅れ（WV）の割合。
+// 周期のうち、新しいカードが掛かる部分（H）、全体が奥へ送られる部分（SL）、カードごとの送りの遅れ（WV）の割合。
 const H = 0.34;
 const SL = 0.34;
 const WV = 0.07;
@@ -43,8 +43,8 @@ const pendulum = (d, tau, landed) => {
 };
 
 /**
- * 時刻 T 秒の札の並び。奥の札から順に返す。
- * u は奥への位置、id は札の通し番号、ang は傾き（度）、dy は縦のずれ、op は不透明度。
+ * 時刻 T 秒のカードの並び。奥のカードから順に返す。
+ * u は奥への位置、id はカードの通し番号、ang は傾き（度）、dy は縦のずれ、op は不透明度。
  */
 export function frameOf(T) {
   const n = Math.floor(T / PER);
@@ -66,7 +66,7 @@ export function frameOf(T) {
     if (local > 0 && local < 1) ang = -B * Math.sin(local * Math.PI);
     else if (local >= 1) { const tau = tSec - endT; ang = B * 0.7 * Math.exp(-Z * tau) * Math.sin(W * tau); }
     else if (k > 0) { const tau = tSec + PER - (endT - WV * PER); ang = B * 0.7 * Math.exp(-Z * tau) * Math.sin(W * tau); } // 前の周期の送りの揺れの続き
-    // 先頭の札は、周期の頭で掛かる。その揺れが送りの前まで続く。
+    // 先頭のカードは、周期の頭で掛かる。その揺れが送りの前まで続く。
     if (k === 0) {
       const landed = tSec >= landT;
       const d = clamp(tSec / landT);
@@ -115,20 +115,20 @@ export const BEAT_S = 0.5;
 /** 合図の後、UI の背景の光が画面いっぱいに満ちる長さ（秒）。 */
 export const BLOOM_S = 0.4;
 /** 合図を打ち始めてから光が満ち切るまで。lib.rs の BOOT_FINISH_MS と揃える（config.test.ts が突き合わせる）。
- * 殻はこの長さだけ待ってから画面を移す。 */
+ * Rust 側はこの長さだけ待ってから画面を移す。 */
 export const FINISH_MS = 900;
-// 最後の一枚が掛かるまで。待っている間の札（掛かるまで周期の 31%）より速く降ろし、「終わった」を詰めて見せる。
+// 最後の一枚が掛かるまで。待っている間のカード（掛かるまで周期の 31%）より速く降ろし、「終わった」を詰めて見せる。
 const DROP = BEAT_S * 0.35;
-// 送りの途中で合図に入ったとき、奥の札を行き先まで運び切る長さ。
+// 送りの途中で合図に入ったとき、奥のカードを行き先まで運び切る長さ。
 const SLIDE = BEAT_S * 0.6;
-// 掛かった札が振れ始める角度。待っている間の札（pendulum の A）と同じにする。
+// 掛かったカードが振れ始める角度。待っている間のカード（pendulum の A）と同じにする。
 const SWING = 5;
 const eOutSine = (t) => Math.sin((t * Math.PI) / 2);
 
 /**
  * ループの時刻 T 秒で合図を打ち始めてから tb 秒の様子。周の境目でなくてよい。
- * 送りの途中の札は行き先の位置まで運び切り、揺れは今の角度から収める。
- * 手前の位置（u=0）へ降りてきている札があればそれを掛け、無ければ新しい札を上から素早く降ろす。
+ * 送りの途中のカードは行き先の位置まで運び切り、揺れは今の角度から収める。
+ * 手前の位置（u=0）へ降りてきているカードがあればそれを掛け、無ければ新しいカードを上から素早く降ろす。
  * どちらでも最後は 4 枚の原図になり（cards）、ロゴが小さく一度弾む（scale）。
  * そこから光の輪が二重に画面の端まで広がり（rings、各 0→1）、輪を追って UI の背景の光が満ちる（bloom）。
  * 待っている間のループが一度もしない動き（弾む、輪が広がる）を使い、終わったことをはっきり分からせる。
@@ -137,16 +137,16 @@ export function finishOf(T, tb) {
   const settle = Math.exp(-4 * tb);
   const slide = eOutSine(clamp(tb / SLIDE));
   const n = Math.floor(T / PER);
-  // この周の送りが始まっていれば、どの札も 1 本奥が行き先になる。送りは手前から波で始まるので、動き出す前の札も含める。
+  // この周の送りが始まっていれば、どのカードも 1 本奥が行き先になる。送りは手前から波で始まるので、動き出す前のカードも含める。
   const sliding = (T / PER) % 1 >= H;
   const cards = [];
   let front = null;
   for (const c of frameOf(T)) {
-    // 札の並び順（手前から 0, 1, 2 …）から行き先を決める。
+    // カードの並び順（手前から 0, 1, 2 …）から行き先を決める。
     const to = n - c.id + (sliding ? 1 : 0);
     if (to === 0) { front = c; continue; }
     const u = c.u + (to - c.u) * slide;
-    // 奥へ抜ける札は、ループと同じく霞に溶けてから消える。
+    // 奥へ抜けるカードは、ループと同じく霞に溶けてから消える。
     const op = u > 3 ? clamp(1 - (u - 3) / 0.8) : 1;
     if (op <= 0) continue;
     cards.push({ u, id: c.id, ang: c.ang * settle, dy: 0, op });
@@ -154,7 +154,7 @@ export function finishOf(T, tb) {
   const id = front ? front.id : n + 1;
   let last;
   if (front && front.dy === 0 && front.op >= 1) {
-    // もう掛かっている札は、揺れを収めるだけにする。
+    // もう掛かっているカードは、揺れを収めるだけにする。
     last = { ang: front.ang * settle, dy: 0, op: 1 };
   } else if (tb < DROP) {
     const from = front ?? { dy: -34, op: 0, ang: 0 };
@@ -178,7 +178,7 @@ export function finishOf(T, tb) {
 export const finishSvg = (T, tb) => scene(finishOf(T, tb).cards);
 
 /** 経過 ms にいちばん近い周の境目の時刻（秒）。失敗の文が出て止めるときは、この時刻の絵で静止する。
- * 境目の絵は送りを終えた並びで、新しい札はまだ降りてきていない。 */
+ * 境目の絵は送りを終えた並びで、新しいカードはまだ降りてきていない。 */
 export const nearestBoundary = (ms) => (Math.round(ms / CYCLE_MS) * CYCLE_MS) / 1000;
 
 /** 待っている間の文の後ろの点。ハンガーの 1 周期で 1 つ、2 つ、3 つと増えて戻る。 */
@@ -188,8 +188,8 @@ export const dots = (ms) => '.'.repeat(1 + (Math.floor(ms / (CYCLE_MS / 3)) % 3)
 export const SLOW_AFTER_MS = 3000;
 
 /**
- * 待っている間の文の日英の表。言語は殻が起動の頭で決めて boot_state で渡す（lib.rs）。
- * 頁は UI の辞書を使えないので、ここに持つ。知らない言語は日本語（UI の既定）で出す。
+ * 待っている間の文の日英の表。言語は Rust 側が起動の頭で決めて boot_state で渡す（lib.rs）。
+ * ページは UI の辞書を使えないので、ここに持つ。知らない言語は日本語（UI の既定）で出す。
  */
 const WAIT = {
   ja: {
@@ -221,9 +221,9 @@ export const slowSuffix = (ms, lang = 'ja') => (ms < SLOW_AFTER_MS ? '' : wait(l
 
 const count = (n) => n.toLocaleString('en-US');
 /**
- * 何をしているかの文。殻が渡す索引の進み具合（lib.rs の progress_js）から作る。
+ * 何をしているかの文。Rust 側が渡す索引の進み具合（lib.rs の progress_js）から作る。
  * ふだんは 0.2 秒で済むので、最初の周の境目（CYCLE_MS）までは出さない。一瞬だけ出て消える文は読めない。
- * 進み具合がまだ届いていなければ、サーバの起動を待っているところである。
+ * 進み具合がまだ到着していなければ、サーバの起動を待っているところである。
  */
 export function detailText(p, ms, lang = 'ja') {
   const w = wait(lang);

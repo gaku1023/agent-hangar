@@ -6,7 +6,7 @@ function doc(visible: boolean, focused: boolean) {
 }
 
 describe('デスクトップの常駐の入力待ち', () => {
-  it('入力待ちの一覧を殻の resident_waiting へ渡す。失敗は握る', async () => {
+  it('入力待ちの一覧をRust 側の resident_waiting へ渡す。失敗は握る', async () => {
     const invoke = vi.fn(async () => { throw new Error('unknown command'); });
     const n = createDesktopNotifier({ __TAURI_INTERNALS__: { invoke }, document: { visibilityState: 'visible', hasFocus: () => true } });
     n.waiting?.([{ sessionId: 's1', title: '題名' }]);
@@ -31,12 +31,12 @@ describe('デスクトップの通知', () => {
     expect(n.available()).toBe(true);
     expect(n.granted()).toBe(true);
   });
-  it('通知とバッジは殻のコマンドへ渡す', () => {
+  it('通知とバッジは Rust 側のコマンドへ渡す', () => {
     const { e, invoke } = env();
     const n = createDesktopNotifier(e);
     n.show({ sessionId: 's1', title: '名前', body: '問い', kind: 'waiting' });
     expect(invoke).toHaveBeenCalledWith('notify_waiting', { sessionId: 's1', title: '名前', body: '問い', kind: 'waiting', bare: false });
-    // 問いの文の無い入力待ちは、殻が問いの文を少し待てるよう印を付けて渡す。
+    // 問いの文の無い入力待ちは、Rust 側が問いの文を少し待てるよう印を付けて渡す。
     n.show({ sessionId: 's2', title: '名前', body: '入力待ちです', kind: 'waiting', bare: true });
     expect(invoke).toHaveBeenCalledWith('notify_waiting', { sessionId: 's2', title: '名前', body: '入力待ちです', kind: 'waiting', bare: true });
     n.badge(3);
@@ -44,13 +44,13 @@ describe('デスクトップの通知', () => {
     n.badge(0);
     expect(invoke).toHaveBeenLastCalledWith('plugin:window|set_badge_count', { value: null });
   });
-  // 種類ごとに殻が通知の枠を分ける。戻る時刻の知らせが、同じセッションの入力待ちの知らせを置き換えて問いの文を消さないためである。
-  it('戻る時刻の知らせは、種類を添えて殻へ渡す', () => {
+  // 種類ごとに Rust 側が通知の枠を分ける。戻る時刻の知らせが、同じセッションの入力待ちの知らせを置き換えて問いの文を消さないためである。
+  it('戻る時刻の知らせは、種類を添えて Rust 側へ渡す', () => {
     const { e, invoke } = env();
     createDesktopNotifier(e).show({ sessionId: 's1', title: '名前', body: '13:30 を過ぎました', kind: 'return' });
     expect(invoke).toHaveBeenCalledWith('notify_waiting', { sessionId: 's1', title: '名前', body: '13:30 を過ぎました', kind: 'return', bare: false });
   });
-  it('残してよい知らせの顔ぶれを殻へ渡し、ほかを通知センターから外させる', async () => {
+  it('残してよい知らせの顔ぶれを Rust 側へ渡し、ほかを通知センターから外させる', async () => {
     const { e, invoke } = env();
     createDesktopNotifier(e).prune({ waiting: ['s1'], returning: ['s2'], limited: ['s3'] });
     expect(invoke).toHaveBeenCalledWith('notify_prune', { waiting: ['s1'], returning: ['s2'], limited: ['s3'] });
@@ -58,8 +58,8 @@ describe('デスクトップの通知', () => {
     expect(() => failing.prune({ waiting: [], returning: [], limited: [] })).not.toThrow();
     await Promise.resolve();
   });
-  // 入力待ちと使用制限の通知は、サーバが決めて殻が読みに行く。頁が背面で止まっていても出るようにするためである。
-  it('入力待ちの通知はサーバから殻へ届くので、頁は受け取るかどうかだけを殻に伝える', () => {
+  // 入力待ちと使用制限の通知は、サーバが決めて Rust 側が読みに行く。ページが背面で止まっていても出るようにするためである。
+  it('入力待ちの通知はサーバから Rust 側へ到着するので、ページは受け取るかどうかだけを Rust 側に伝える', () => {
     const { e, invoke } = env();
     const n = createDesktopNotifier(e);
     expect(n.serverFed).toBe(true);
@@ -68,7 +68,7 @@ describe('デスクトップの通知', () => {
     n.feed?.(false);
     expect(invoke).toHaveBeenLastCalledWith('notify_feed', { on: false });
   });
-  it('許可を求めると殻が OS に尋ね、その答えを返す', async () => {
+  it('許可を求めると Rust 側が OS に尋ね、その答えを返す', async () => {
     const { e, invoke } = env();
     const n = createDesktopNotifier(e);
     await expect(n.request()).resolves.toBe(true);
@@ -77,8 +77,8 @@ describe('デスクトップの通知', () => {
     // 起動したときに前もって尋ねる口（prepare）は持たない。尋ねるのは、利用者が「許可する」を押したときだけである（9c）。
     expect('prepare' in n).toBe(false);
   });
-  // 許可は OS が持つ。システム設定で切られていれば、殻が UNUserNotificationCenter の状態を読んで返す。
-  it('許可の状態は殻が OS から読んで返す。読めなければまだ決まっていないとみなす', async () => {
+  // 許可は OS が持つ。システム設定で切られていれば、Rust 側が UNUserNotificationCenter の状態を読んで返す。
+  it('許可の状態は Rust 側が OS から読んで返す。読めなければまだ決まっていないとみなす', async () => {
     const { e, invoke } = env();
     await expect(createDesktopNotifier(e).status()).resolves.toBe('denied');
     expect(invoke).toHaveBeenLastCalledWith('notify_status', undefined);
@@ -86,20 +86,20 @@ describe('デスクトップの通知', () => {
       const n = createDesktopNotifier({ __TAURI_INTERNALS__: { invoke: vi.fn(async () => answer) }, document: doc(true, true) });
       await expect(n.status()).resolves.toBe(answer);
     }
-    // 殻の命令が失敗したとき（権限で断られた、殻が答えない）や、知らない答えのときは、これまでどおり出せるとみなす。
+    // Rust 側の命令が失敗したとき（権限で断られた、Rust 側が答えない）や、知らない答えのときは、これまでどおり出せるとみなす。
     const failing = createDesktopNotifier({ __TAURI_INTERNALS__: { invoke: vi.fn(async () => { throw new Error('not allowed'); }) }, document: doc(true, true) });
     await expect(failing.status()).resolves.toBe('undetermined');
     const odd = createDesktopNotifier({ __TAURI_INTERNALS__: { invoke: vi.fn(async () => 42) }, document: doc(true, true) });
     await expect(odd.status()).resolves.toBe('undetermined');
   });
-  it('殻のコマンドが失敗しても、投げ出さない', async () => {
+  it('Rust 側のコマンドが失敗しても、投げ出さない', async () => {
     const invoke = vi.fn(async () => { throw new Error('not allowed'); });
     const n = createDesktopNotifier({ __TAURI_INTERNALS__: { invoke }, document: doc(true, true) });
     expect(() => n.show({ sessionId: 's1', title: 't', body: 'b', kind: 'waiting' })).not.toThrow();
     expect(() => n.badge(1)).not.toThrow();
     await expect(n.request()).resolves.toBe(false);
   });
-  it('通知を押したときは、殻が __hangarOpenWaiting を呼ぶ', () => {
+  it('通知を押したときは、Rust 側が __hangarOpenWaiting を呼ぶ', () => {
     const { e } = env();
     const n = createDesktopNotifier(e);
     const cb = vi.fn();
@@ -109,7 +109,7 @@ describe('デスクトップの通知', () => {
     off();
     expect(e.__hangarOpenWaiting).toBeUndefined();
   });
-  it('参加リクエストの通知を押したときは、殻が引数なしで __hangarOpenJoin を呼ぶ', () => {
+  it('参加リクエストの通知を押したときは、Rust 側が引数なしで __hangarOpenJoin を呼ぶ', () => {
     const { e } = env();
     const n = createDesktopNotifier(e);
     const cb = vi.fn();
@@ -119,8 +119,8 @@ describe('デスクトップの通知', () => {
     off();
     expect(e.__hangarOpenJoin).toBeUndefined();
   });
-  it('窓が前にあるかは頁では決めず、殻に任せる（頁の見え方は WebView が最小化や背面で絞られると当てにならない）', () => {
-    // 殻の notify_waiting が、窓の実物の様子（見えている、最小化していない、フォーカスがある）を見て、前にあれば出さない。
+  it('ウィンドウが前にあるかはページでは決めず、Rust 側に任せる（ページの見え方は WebView が最小化や背面で絞られると当てにならない）', () => {
+    // Rust 側の notify_waiting が、ウィンドウの実物の様子（見えている、最小化していない、フォーカスがある）を見て、前にあれば出さない。
     expect(createDesktopNotifier(env({ document: doc(true, true) }).e).background()).toBe(true);
     expect(createDesktopNotifier(env({ document: doc(true, false) }).e).background()).toBe(true);
     expect(createDesktopNotifier(env({ document: doc(false, true) }).e).background()).toBe(true);
@@ -128,8 +128,8 @@ describe('デスクトップの通知', () => {
 });
 
 describe('holdPageAwake', () => {
-  // WebView2（Chromium）は、隠れた頁を凍らせたり捨てたりすることがある。Web Lock を握っている頁は凍らせない。
-  // 凍ると、WebSocket で入力待ちが届いても通知を呼べない。握るだけで、時計（timer）の絞りは変えない。
+  // WebView2（Chromium）は、隠れたページを凍らせたり捨てたりすることがある。Web Lock を握っているページは凍らせない。
+  // 凍ると、WebSocket で入力待ちが到着しても通知を呼べない。握るだけで、時計（timer）の絞りは変えない。
   it('解けない Web Lock を 1 つ握る', () => {
     const request = vi.fn((_name: string, _cb: () => Promise<void>) => new Promise<void>(() => {}));
     holdPageAwake({ locks: { request } });
@@ -184,7 +184,7 @@ describe('ブラウザの通知', () => {
     const denied = createBrowserNotifier(env({ Notification: fakeNotification('default', 'denied').N }));
     await expect(denied.request()).resolves.toBe(false);
   });
-  it('通知を押すと窓を前に出し、そのセッションで呼び、通知を閉じる', () => {
+  it('通知を押すとウィンドウを前に出し、そのセッションで呼び、通知を閉じる', () => {
     const { N, made } = fakeNotification('granted');
     const e = env({ Notification: N });
     const n = createBrowserNotifier(e);
@@ -229,7 +229,7 @@ describe('ブラウザの通知', () => {
 });
 
 describe('どちらを使うか', () => {
-  it('殻の IPC があればデスクトップ、無ければブラウザ', () => {
+  it('Rust 側の IPC があればデスクトップ、無ければブラウザ', () => {
     const invoke = vi.fn(async () => true);
     expect(pickNotifier({ __TAURI_INTERNALS__: { invoke }, navigator: {}, document: doc(true, true), focus: () => {} }).defaultOn).toBe(true);
     expect(pickNotifier({ navigator: {}, document: doc(true, true), focus: () => {} }).defaultOn).toBe(false);

@@ -8,12 +8,12 @@ let dir: string;
 beforeEach(() => { dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-drops-')), 'drops'); });
 
 describe('sanitizeDropName', () => {
-  it('殻（filedrop.rs）と同じく、空白と引用符とシェルの記号を _ にし、日本語は残す', () => {
+  it('Rust 側（filedrop.rs）と同じく、空白と引用符とシェルの記号を _ にし、日本語は残す', () => {
     expect(sanitizeDropName('スクリーンショット 2026-09-30 19.51.52.png')).toBe('スクリーンショット_2026-09-30_19.51.52.png');
     expect(sanitizeDropName('a\'b"c$d`e\\f.png')).toBe('a_b_c_d_e_f.png');
     expect(sanitizeDropName('../../etc/passwd')).toBe('.._.._etc_passwd');
   });
-  it('殻（Rust の is_control と is_whitespace）と同じく、C1 の制御文字は _ にし、U+FEFF は残す', () => {
+  it('Rust 側（Rust の is_control と is_whitespace）と同じく、C1 の制御文字は _ にし、U+FEFF は残す', () => {
     expect(sanitizeDropName('a\u0085b\u009fc.png')).toBe('a_b_c.png');
     expect(sanitizeDropName('a\u007fb.png')).toBe('a_b.png');
     expect(sanitizeDropName('a b　c.png')).toBe('a_b_c.png');
@@ -26,7 +26,7 @@ describe('sanitizeDropName', () => {
 });
 
 describe('saveDrop', () => {
-  it('置き場を作り、<時刻>-<連番>-<名前> で置いて、パスと大きさを返す', () => {
+  it('保存先を作り、<時刻>-<連番>-<名前> で置いて、パスと大きさを返す', () => {
     const d = saveDrop(dir, 'a b.png', new Uint8Array([1, 2, 3]), 1000);
     expect(d).toEqual({ path: path.join(dir, '1000-0-a_b.png'), name: 'a b.png', size: 3 });
     expect([...fs.readFileSync(d.path)]).toEqual([1, 2, 3]);
@@ -43,7 +43,7 @@ describe('saveDrop', () => {
 });
 
 describe('resolveDrop', () => {
-  it('置き場にあるファイルの名前だけを、その絶対パスにする', () => {
+  it('保存先にあるファイルの名前だけを、その絶対パスにする', () => {
     const d = saveDrop(dir, 'x.png', new Uint8Array([1]), 1000);
     expect(resolveDrop(dir, '1000-0-x.png')).toBe(d.path);
   });
@@ -56,7 +56,7 @@ describe('resolveDrop', () => {
 });
 
 describe('resolveDrop と シンボリックリンク', () => {
-  it('置き場の中の、外を指すリンクは null（辿って読ませない）', () => {
+  it('保存先の中の、外を指すリンクは null（辿って読ませない）', () => {
     saveDrop(dir, 'x.png', new Uint8Array([1]), 1000);
     const outside = path.join(dir, '..', 'secret');
     fs.writeFileSync(outside, 's');
@@ -67,7 +67,7 @@ describe('resolveDrop と シンボリックリンク', () => {
 
 describe('promptMentionsDrops', () => {
   const D = '/home/u/.agent-hangar/drops';
-  it('置き場の直下のパスだけの行があれば true', () => {
+  it('保存先の直下のパスだけの行があれば true', () => {
     expect(promptMentionsDrops(`これを見て\n\n${D}/1000-0-a.png`, D)).toBe(true);
   });
   it('引用符で包まれたパス（空白入りの名前）も、外側の引用符を 1 組外して見る', () => {
@@ -81,7 +81,7 @@ describe('promptMentionsDrops', () => {
     expect(promptMentionsDrops(undefined, D)).toBe(false);
     expect(promptMentionsDrops('', D)).toBe(false);
   });
-  it('置き場そのもの、サブフォルダ、接頭辞だけ同じ別のフォルダは false', () => {
+  it('保存先そのもの、サブフォルダ、接頭辞だけ同じ別のフォルダは false', () => {
     expect(promptMentionsDrops(D, D)).toBe(false);
     expect(promptMentionsDrops(`${D}/`, D)).toBe(false);
     expect(promptMentionsDrops(`${D}/sub/a.png`, D)).toBe(false);
@@ -93,7 +93,7 @@ describe('promptMentionsDrops', () => {
     expect(promptMentionsDrops(`見て ${D}/a.png`, D)).toBe(false);
     expect(promptMentionsDrops(`見て '${D}/a.png' を`, D)).toBe(false);
   });
-  it('置き場が Windows のパスなら、\\ の区切りの行を数え、サブフォルダは数えない', () => {
+  it('保存先が Windows のパスなら、\\ の区切りの行を数え、サブフォルダは数えない', () => {
     const W = 'C:\\Users\\u\\.agent-hangar\\drops';
     expect(promptMentionsDrops(`見て\n\n${W}\\1000-0-a.png`, W)).toBe(true);
     expect(promptMentionsDrops(`見て\n\n'${W}\\1000-0-画面 1.png'`, W)).toBe(true);
@@ -125,7 +125,7 @@ describe('pruneDrops', () => {
     expect(fs.existsSync(old.path)).toBe(false);
     expect(fs.existsSync(fresh.path)).toBe(true);
   });
-  it('置き場が無くても落ちない', () => {
+  it('保存先が無くても落ちない', () => {
     expect(() => pruneDrops(path.join(dir, 'none'), Date.now())).not.toThrow();
   });
 });

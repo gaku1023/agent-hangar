@@ -6,7 +6,7 @@ import { hostAlias, keyscanArgs, knownHostsText, matchingHostKey, parseKeyscan, 
 
 /**
  * hangar 専用の known_hosts（~/.agent-hangar/ssh/known_hosts）と、空の全体の known_hosts を用意する。
- * 相手の status に host_pubkey があればそれを書く。無ければ ssh-keyscan して、指紋が同期の ssh_host_key と合ったときだけ書く。
+ * 接続先の status に host_pubkey があればそれを書く。無ければ ssh-keyscan して、指紋が同期の ssh_host_key と合ったときだけ書く。
  */
 
 export type HostKeyExec = (file: string, args: string[], opts?: { timeoutMs?: number }) => Promise<{ code: number; stdout: string; stderr: string }>;

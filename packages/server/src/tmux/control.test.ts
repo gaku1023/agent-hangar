@@ -104,7 +104,7 @@ function fakeChild(answer: (cmd: string, out: (s: string) => void) => void, onSt
 
 describe('controlSpawn（答えの数え方）', () => {
   const fakeTmux = (): Tmux => new Tmux({ tmuxPath: 'tmux', exec: () => ({ status: 0, stdout: '%1\n', stderr: '' }) });
-  /** capture-pane と display-message に答える。n は答えの番号。echo は psmux のようにコマンドの行を写し返す。keysError は psmux のように send-keys に %error を返す。 */
+  /** capture-pane と display-message に答える。n は答えの番号。echo は psmux のようにコマンドの行をエコーバックする。keysError は psmux のように send-keys に %error を返す。 */
   const reply = (n: number, cmd: string, out: (s: string) => void, o: { echo?: boolean; keysError?: boolean } = {}): void => {
     if (o.echo) out(cmd + '\n');
     let body = '';
@@ -130,7 +130,7 @@ describe('controlSpawn（答えの数え方）', () => {
     expect(await run(() => fakeChild((c, out) => reply(++n, c, out), (out) => out('%begin 1 1 0\n%end 1 1 0\n')))).toBe(painted);
   });
 
-  it('psmux：attach の答えが来ず、コマンドの行が写し返されても、答えがずれない', async () => {
+  it('psmux：attach の答えが来ず、コマンドの行がエコーバックされても、答えがずれない', async () => {
     let n = 0;
     expect(await run(() => fakeChild((c, out) => reply(++n, c, out, { echo: true }), (out) => out('%window-add @1\n%session-changed $0 x\n')))).toBe(painted);
   });
@@ -167,7 +167,7 @@ describe('controlSpawn（流量の制御、偽の tmux）', () => {
     await waitFor(() => got.includes('hello'));
     out('%pause %1\n');
     await waitFor(() => cmds.includes("refresh-client -A '%1:continue'"));
-    // 止まっている間に届いた分は捨てる（描き直しに含まれる）
+    // 止まっている間に到着した分は捨てる（描き直しに含まれる）
     await waitFor(() => got.filter((g) => g.startsWith('\x1b[H')).length === 2);
     expect(cmds.filter((c) => c.startsWith('capture-pane'))).toHaveLength(4);
   });
@@ -212,7 +212,7 @@ describe.skipIf(!TMUX)('controlSpawn（実物の tmux）', () => {
     p.onData((d) => { got += d; });
     p.onExit(() => { exited = true; });
     p.resize(80, 10);
-    // 画面の外へ流れた 1 行目も、履歴として届く
+    // 画面の外へ流れた 1 行目も、履歴として到着する
     await waitFor(() => /\r\n40\r\n/.test(got));
     expect(got.startsWith('\x1b[H\x1b[2J\x1b[3J')).toBe(true);
     expect(got).toMatch(/\b1\r\n2\r\n3\r\n/);
@@ -273,7 +273,7 @@ describe.skipIf(!TMUX)('controlSpawn（実物の tmux）', () => {
     // 戻ったあとも出力は流れ続ける
     const mid = got.length;
     await waitFor(() => got.length > mid + 1000, 5000);
-    // 打鍵が通る：Ctrl-C で yes を止め、続けて打った行の答えが届く
+    // 打鍵が通る：Ctrl-C で yes を止め、続けて打った行の答えが到着する
     p.write('\x03');
     await new Promise((r) => setTimeout(r, 300));
     p.write('echo flow-$((40+2))\r');

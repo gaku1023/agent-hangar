@@ -4,16 +4,16 @@ import { isModelName } from './summaryEngine.ts';
 
 /**
  * 統括（全セッションを統括する常駐の会話、docs/design.md「統括」）の設定。この PC だけの設定で、同期しない。
- * enabled を入れた PC が宿主になる。sessionId は宿主が起こした会話の id で、見張り（OrchestratorKeeper）だけが書く。
- * agent は統括を動かすアプリ（既定は Claude Code）。model、effort、account は統括を起こすたびに渡す（account が null なら、その時のいまのアカウント）。
+ * enabled を入れた PC が宿主になる。sessionId は宿主が起動した会話の id で、監視（OrchestratorKeeper）だけが書く。
+ * agent は統括を動かすアプリ（既定は Claude Code）。model、effort、account は統括を起動するたびに渡す（account が null なら、その時のいまのアカウント）。
  * model の空は、そのアプリの既定に任せる。Claude Code の既定の値は Sonnet と medium（用途ごとには分けない）。
- * history は前の統括の会話（系譜）で、古い順。見張りだけが書く（docs/design.md「統括」の系譜）。
+ * history は前の統括の会話（系譜）で、古い順。keeper だけが書く（docs/design.md「統括」の系譜）。
  */
 export type OrchestratorSetting = { enabled: boolean; sessionId: string | null; agent: AgentKind; model: string; effort: string; account: string | null; history: OrchestratorHistoryEntry[] };
 
 /**
  * 統括を新しい会話に切り替えた理由。
- * fresh は利用者が始め直した、auto は文脈が太った、agent は起動の設定でアプリが変わった、gone は会話が消えて起こし直した。
+ * fresh は利用者が始め直した、auto は文脈が太った、agent は起動の設定でアプリが変わった、gone は会話が消えて再起動た。
  */
 export const ORCHESTRATOR_SWITCH_REASONS = ['fresh', 'auto', 'agent', 'gone'] as const;
 export type OrchestratorSwitchReason = (typeof ORCHESTRATOR_SWITCH_REASONS)[number];
@@ -60,7 +60,7 @@ export type SessionRole = 'orchestrator';
  * 統括へ送る文の由来（docs/design.md「統括」の安全の境界と「机の音声」）。端末は本文と由来を送り、印はサーバが付ける。
  * - typed：打鍵。印を付けない。
  * - 強い声（voice-held、voice-called、voice-toggle-first）：押している間、呼びかけ語つき、ショートカットで聞くを入れて最初の発話。`[voice]` を付ける。
- * - 弱い声（voice-window、voice-toggle-rest）：返答の直後の窓、ショートカットで入れたままの 2 つ目以降。`[voice:window]` を付け、読むことと自分の記録だけに縛る。
+ * - 弱い声（voice-window、voice-toggle-rest）：返答の直後の受付期間、ショートカットで入れたままの 2 つ目以降。`[voice:window]` を付け、読むことと自分の記録だけに縛る。
  */
 export const ORCHESTRATOR_ORIGINS = ['typed', 'voice-held', 'voice-called', 'voice-toggle-first', 'voice-window', 'voice-toggle-rest'] as const;
 export type OrchestratorOrigin = (typeof ORCHESTRATOR_ORIGINS)[number];
@@ -88,7 +88,7 @@ export function markOrchestratorText(text: string, origin: OrchestratorOrigin): 
   return `${WEAK_ORIGINS.includes(origin) ? VOICE_WINDOW_MARK : VOICE_MARK} ${body}`;
 }
 
-/** 手で書き換えた値と古い設定を、既定に寄せて読む。 */
+/** 手で書き換えた値と古い設定を、既定に揃えて読む。 */
 export function orchestratorOf(raw: unknown): OrchestratorSetting {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const agent = (AGENT_KINDS as readonly unknown[]).includes(o.agent) ? (o.agent as AgentKind) : DEFAULT_ORCHESTRATOR.agent;

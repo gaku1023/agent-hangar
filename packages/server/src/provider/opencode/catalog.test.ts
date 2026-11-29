@@ -59,7 +59,7 @@ describe('ModelsDevCatalog', () => {
   };
   const ok = () => new Response(JSON.stringify(ANSWER), { status: 200, headers: { 'content-type': 'application/json' } });
 
-  it('手元に無ければ取りに行き、削った形をファイルに保存する', async () => {
+  it('ローカルに無ければ取りに行き、削った形をファイルに保存する', async () => {
     const { catalog, urls } = make(ok);
     expect(catalog.current()).toBeNull();
     expect(await catalog.refresh()).toBe(true);

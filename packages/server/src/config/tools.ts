@@ -15,8 +15,8 @@ export function findOnPath(cmd: string, pathEnv: string | undefined = pathOf(pro
 }
 
 /**
- * 子プロセスを起こさずにコマンドの絶対パスを探す。
- * macOS の .app を Finder から起こすと PATH は `/usr/bin:/bin:/usr/sbin:/sbin` だけになるので、既知の置き場も自分で見に行く。
+ * 子プロセスを起動せずにコマンドの絶対パスを探す。
+ * macOS の .app を Finder から起動すると PATH は `/usr/bin:/bin:/usr/sbin:/sbin` だけになるので、既知のインストール先も自分で見に行く。
  */
 export function which(cmd: string, env: NodeJS.ProcessEnv = process.env): string | null {
   return findInDirs(cmd, [...splitPathEnv(pathOf(env)), ...knownDirs(env)], env);
@@ -33,9 +33,9 @@ export function setAgentBinPaths(s: Pick<Settings, 'codexPath' | 'opencodePath'>
 }
 
 /**
- * opencode を探す（ベータ）。PATH の次に公式の install の台本の置き場（~/.opencode/bin）を見て、最後に既知の置き場を見る。
- * 台本はシェルの rc で PATH の先頭に足すだけなので、Finder から起こした .app の PATH には入らない。
- * 台本で入れた人のシェルでは Homebrew より先に引かれるので、既知の置き場（/opt/homebrew/bin など）より前に置く。
+ * opencode を探す（ベータ）。PATH の次に公式の install のスクリプトのインストール先（~/.opencode/bin）を見て、最後に既知のインストール先を見る。
+ * スクリプトはシェルの rc で PATH の先頭に足すだけなので、Finder から起動した .app の PATH には入らない。
+ * スクリプトで入れた人のシェルでは Homebrew より先に引かれるので、既知のインストール先（/opt/homebrew/bin など）より前に置く。
  * 設定には場所を埋めない。見つけた場所は、版を読むたびと起動のたびにこれで引き直す。
  * Windows で npm の .cmd の包みを見つけたら、包みが指す .exe を返す（platform/exec.ts の resolveNpmExeShim）。
  */
@@ -43,14 +43,14 @@ export function findOpencode(env: NodeJS.ProcessEnv = process.env): string | nul
   if (binPaths.opencodePath) return binPaths.opencodePath;
   const home = (process.platform === 'win32' ? env.USERPROFILE : env.HOME) ?? os.homedir();
   const found = findInDirs('opencode', [...splitPathEnv(pathOf(env)), path.join(home, '.opencode', 'bin'), ...knownDirs(env)], env);
-  // Windows で npm で入れた opencode は、PATH に opencode.cmd（npm の包み）が置かれる。包みが指す opencode.exe を直に起こす。
+  // Windows で npm で入れた opencode は、PATH に opencode.cmd（npm の包み）が置かれる。包みが指す opencode.exe を直に起動する。
   return found === null ? null : resolveNpmExeShim(found);
 }
 
 /**
- * codex を探す（ベータ）。PATH と既知の置き場だけを見る。ChatGPT.app の同梱の codex は使わない（版が利用者の入れたものと別で、hangar の確かめた版を持てないため）。
+ * codex を探す（ベータ）。PATH と既知のインストール先だけを見る。ChatGPT.app の同梱の codex は使わない（版が利用者の入れたものと別で、hangar の確かめた版を持てないため）。
  * 設定には場所を埋めない。見つけた場所は、版を読むたびと起動のたびにこれで引き直す。
- * Windows で npm で入れた Codex の codex.cmd は node の台本を指すので、本体の codex.exe へ読み替える（platform/exec.ts の resolveCodexNpmShim）。
+ * Windows で npm で入れた Codex の codex.cmd は node のスクリプトを指すので、本体の codex.exe へ読み替える（platform/exec.ts の resolveCodexNpmShim）。
  */
 export function findCodex(env: NodeJS.ProcessEnv = process.env): string | null {
   if (binPaths.codexPath) return binPaths.codexPath;
@@ -58,7 +58,7 @@ export function findCodex(env: NodeJS.ProcessEnv = process.env): string | null {
   return found === null ? null : resolveCodexNpmShim(resolveNpmExeShim(found));
 }
 
-/** tmux の役を担う道具を探す。Windows では psmux を先に見る。 */
+/** tmux の役を担うツールを探す。Windows では psmux を先に見る。 */
 export function whichMux(whichFn: (cmd: string) => string | null = which): string | null {
   for (const name of MUX_NAMES()) {
     const found = whichFn(name);

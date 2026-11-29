@@ -8,8 +8,8 @@ import type { Drift } from './types.ts';
 import { VERIFIED_CLAUDE_VERSION } from './version.ts';
 
 /**
- * claude の場所。run を起こす tmux のペインは hangar の PATH を継ぐので、
- * 裸の `claude` では .app から起こしたときに引けない（PATH は /usr/bin:/bin:/usr/sbin:/sbin だけになる）。
+ * claude の場所。run を起動する tmux のペインは hangar の PATH を継ぐので、
+ * 裸の `claude` では .app から起動したときに引けない（PATH は /usr/bin:/bin:/usr/sbin:/sbin だけになる）。
  * 起動と要約の両方が同じ絶対パスを使う。
  */
 export function claudeBinOf(s: Pick<Settings, 'claudePath'>): string | null {
@@ -19,32 +19,32 @@ export function claudeBinOf(s: Pick<Settings, 'claudePath'>): string | null {
 export type LocalClaudeDeps = {
   /** いまの claude の場所。設定は書き替わるので、呼ばれた時点の値を読む。 */
   bin: () => string | null;
-  /** サーバを閉じたか。閉じた後に届いた裏の読み取りが、消えた置き場に書かないようにする。 */
+  /** サーバを閉じたか。閉じた後に到着した裏の読み取りが、消えたディレクトリに書かないようにする。 */
   closed: () => boolean;
-  /** 手元の claude の版の置き場。ずれの記録（CompatLog）が同じものを読む。 */
+  /** ローカルの claude の版のディレクトリ。ずれの記録（CompatLog）が同じものを読む。 */
   version: { current: string | null };
   log: Pick<CompatLog, 'note' | 'setLocalVersion' | 'list'>;
   /**
-   * 版の変化でずれの記録を空にしたあと、1 度しか数えない元（登録、アカウントの置き場）から数え直させる。
-   * 置き場の項目はサーバの寿命で 1 度、登録は登録が変わったときに 1 度しか数えないので、
+   * 版の変化でずれの記録を空にしたあと、1 度しか数えない元（登録、アカウントのディレクトリ）から数え直させる。
+   * ディレクトリの項目はサーバの寿命で 1 度、登録は登録が変わったときに 1 度しか数えないので、
    * 数え直さないと、次に起動し直すか登録が変わるまで一覧から消えたままになる。
    * トランスクリプトは新しい行を読むたびに数えるので、何もしなくてよい。
    */
   renote: () => void;
   /** 包みがそのまま渡すサブコマンドを作り直したときに呼ぶ。包みの本体を書き直す。 */
   onSubcommands: (list: readonly string[]) => void;
-  /** GET /api/compat の手前で呼ぶ。アカウントの置き場の項目を見直す。 */
+  /** GET /api/compat の手前で呼ぶ。アカウントのディレクトリの項目を見直す。 */
   beforeList?: () => void;
   errorLog?: (...a: unknown[]) => void;
 };
 
 /**
- * 手元の claude を裏で読む係。版（--version）と、包みがそのまま渡すサブコマンド（--help）を読む。
+ * ローカルの claude を裏で読む係。版（--version）と、包みがそのまま渡すサブコマンド（--help）を読む。
  * どちらも起動を待たせないよう裏で走らせるので、決して拒否しない（捕まらない拒否は Node ごと落とす）。
- * 待つ間に閉じたか、claude のパスが変わったときは、遅れて届いた古い結果で上書きしない。
+ * 待つ間に閉じたか、claude のパスが変わったときは、遅れて到着した古い結果で上書きしない。
  */
 export class LocalClaude {
-  // 同じファイルなら起こし直さない。
+  // 同じファイルなら起動し直さない。
   private readonly versions = new ToolVersions();
   // 最後に claude --help から作り直したときのずれ。読んだ claude のパスと組で持つ。
   private lastSubcommandDrifts: { bin: string | null; drifts: readonly Drift[] } | null = null;
@@ -56,7 +56,7 @@ export class LocalClaude {
   constructor(private readonly deps: LocalClaudeDeps) {}
 
   /**
-   * 手元の claude の版を読む。ずれの記録の既定の版と、GET /api/compat の手元の版に使う。
+   * ローカルの claude の版を読む。ずれの記録の既定の版と、GET /api/compat のローカルの版に使う。
    * パスが普通のファイルの下を指すと stat が ENOTDIR で投げるので、読めないもの（null）として扱う。
    * 読めた版はずれの記録にも知らせる。版が変わっていれば記録が空になるので、1 度しか数えない元から数え直す。
    */
@@ -85,7 +85,7 @@ export class LocalClaude {
   /**
    * 包みがそのまま渡すサブコマンドを claude --help から作り直し、包みを書き直させる。
    * 読めなければ組み込みの一覧を使う。組み込みとの差は Claude Code との互換のずれとして記録する。
-   * 閉じた後に届いたときと、待つ間に claude のパスが変わったときは何もしない（新しいパスの読み取りが書く）。
+   * 閉じた後に到着したときと、待つ間に claude のパスが変わったときは何もしない（新しいパスの読み取りが書く）。
    */
   refreshSubcommands = async (): Promise<void> => {
     try {
@@ -105,8 +105,8 @@ export class LocalClaude {
   };
 
   /**
-   * 手元の claude が `--remote-control` を知っているか。最後に読んだ --help の Options に載っているときだけ true。
-   * まだ読んでいない、読めなかったときは false（付けずに起こす安全な側）。
+   * ローカルの claude が `--remote-control` を知っているか。最後に読んだ --help の Options に載っているときだけ true。
+   * まだ読んでいない、読めなかったときは false（付けずに起動する安全な側）。
    */
   remoteControlSupported(): boolean {
     return this.options?.has('--remote-control') ?? false;

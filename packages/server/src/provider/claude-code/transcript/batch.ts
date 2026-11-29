@@ -9,7 +9,7 @@ import { isTypedPrompt, normalizeRecord, recordFacts } from './normalize.ts';
  * Claude の本文（jsonl）を from バイト目から読み、索引に入れる束（agent/types.ts の IndexBatch）にする。
  * 改行で終わった行だけを読み、JSON として読めない行は数えて飛ばす。
  * ファイルが from より短くなっていたら作り直されたと見て先頭から読み、reset を立てる。from が 0 のときも reset を立てる。
- * compat を渡すと、読んだ行を Claude Code との互換の契約で見張る。手元の本文にだけ渡す（他端末の写しは、その端末の claude の版で書かれている）。
+ * compat を渡すと、読んだ行を Claude Code との互換の契約で監視する。ローカルの本文にだけ渡す（他端末のコピーは、その端末の claude の版で書かれている）。
  * DB は読み書きしない。束を DB に書くのは indexer/write.ts である。
  */
 export function readClaudeBatch(file: TranscriptFile, from: number, o: { compat?: TranscriptCompat } = {}): FileBatch {
@@ -22,8 +22,8 @@ export function readClaudeBatch(file: TranscriptFile, from: number, o: { compat?
   for (const l of read.lines) {
     let rec: unknown;
     try { rec = JSON.parse(l.text); } catch { badLines++; continue; }
-    // 受け口が投げても、見張りのせいで索引を止めない。
-    try { watch?.(rec); } catch { /* 見張りは振る舞いを変えない */ }
+    // 受け口が投げても、監視のせいで索引を止めない。
+    try { watch?.(rec); } catch { /* 監視は振る舞いを変えない */ }
     const events = normalizeRecord(rec, seq, file.agentId);
     const facts = recordFacts(rec);
     seq += events.length;

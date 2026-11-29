@@ -1,6 +1,6 @@
-// README の画像に写す見本のデータ。名前も中身も架空である。
+// README の画像に写すサンプルのデータ。名前も中身も架空である。
 // 共通の土台（プロジェクト 3 つと過去の会話）。場面が足す分は scenes/<名前>.ts の setup(seed) で足す。
-// 生きた会話の台本は各場面の seed.live() で登録する。
+// 生きた会話のスクリプトは各場面の seed.live() で登録する。
 
 export const PROJECTS = [
   { dir: 'photo-tagger', name: 'photo-tagger' },
@@ -8,7 +8,7 @@ export const PROJECTS = [
   { dir: 'weather-cli', name: 'weather-cli' },
 ];
 
-/** 会話ごとの今の context の量（トークン）。窓は 1,000,000。多くは灰、1 つだけ黄（30〜40 万）。 */
+/** 会話ごとの今の context の量（トークン）。コンテキストウィンドウは 1,000,000。多くは灰、1 つだけ黄（30〜40 万）。 */
 export const CONTEXT_SIZE = 1_000_000;
 export const CONTEXT_TOKENS = {
   'タグの重複を除く': 48_000,

@@ -2,7 +2,7 @@ import { SCENARIO } from './scenario.ts';
 import { leaks, redactAgents, redactAuth, redactRegistry, redactStatusline, redactTranscriptLine, replacements, type Secrets } from './redact.ts';
 
 // 採った生の値から、書き出すファイルの中身を組み立てる。伏せ残しの見つけ方もここに置く。
-// run.ts（採る道具）が使う。純粋な関数にして、作り物の採取で試験する。
+// run.ts（採取ツール）が使う。純粋な関数にして、作り物の採取で試験する。
 
 /**
  * JSON Lines を読む。空の行は飛ばす。name は、壊れた行を言うときのファイル名である。

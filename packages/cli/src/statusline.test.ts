@@ -16,7 +16,7 @@ function claudeDir(command: string | null, script = '#!/bin/bash\necho x\n') {
   return { home, dir, file };
 }
 
-/** hangar 自身の置き場。実物の ~/.agent-hangar には触れない。 */
+/** hangar 自身のディレクトリ。実物の ~/.agent-hangar には触れない。 */
 const homes: string[] = [];
 function hangarHome(): string {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-cli-home-'));
@@ -126,7 +126,7 @@ describe('runStatuslineInstall', () => {
   });
 
   it('スクリプトが見つからなくても、ヘッダのファイルは置く', async () => {
-    // 手でスニペットを入れる人にも、置き場だけは用意しておく。
+    // 手でスニペットを入れる人にも、ディレクトリだけは用意しておく。
     const a = claudeDir('npx something');
     const home = hangarHome();
     const r = await runStatuslineInstall({ claudeDir: a.dir, port: 4177, yes: true, home, log: () => {} });

@@ -31,7 +31,7 @@ describe('isStrictlyUnder', () => {
 });
 
 describe('samePath と pathKey', () => {
-  it('Windows だけ大文字小文字を畳む', () => {
+  it('Windows だけ大文字小文字を同一視する', () => {
     expect(samePath('D:\\A', 'd:\\a', 'win32')).toBe(true);
     expect(samePath('/A', '/a', 'darwin')).toBe(false);
     expect(pathKey('D:\\Work', 'win32')).toBe('d:\\work');
@@ -39,7 +39,7 @@ describe('samePath と pathKey', () => {
   });
 });
 
-// DB には、同期で届いた別の OS の端末のパスも入る。どの OS で動いていても、パスの形から比べ方を決める。
+// DB には、同期で到着した別の OS の端末のパスも入る。どの OS で動いていても、パスの形から比べ方を決める。
 describe('OS を渡さないとき', () => {
   it('ドライブ文字か UNC で始まるパスは Windows の形として比べる', () => {
     expect(isUnder('d:\\Workspace\\Alpha\\src', 'D:\\workspace\\alpha')).toBe(true);

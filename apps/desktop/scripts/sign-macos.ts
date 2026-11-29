@@ -14,15 +14,15 @@ import { fileURLToPath } from 'node:url';
  *
  * 2 つの道がある。
  * - 証明書（既定）：キーチェーンの自作の証明書で署名し、DR を `certificate leaf = H"<指紋>"` に固定する。
- * - ad-hoc（`--adhoc`）：証明書が無い開発者の手元で、識別子だけを固定する。DR は build ごとに変わるので、識別子以外の許可は保たれない。
- * - 手元の build（`--local`）：専用のキーチェーン（既定は `~/.agent-hangar/signing/hangar-signing.keychain-db`）があれば証明書で、無ければ警告して ad-hoc で署名する。
- *   ad-hoc の build を入れ替えるたびに画面収録やアクセシビリティの許可が外れていたので、手元でも証明書で署名できるようにした。
+ * - ad-hoc（`--adhoc`）：証明書が無い開発者のローカル環境で、識別子だけを固定する。DR は build ごとに変わるので、識別子以外の許可は保たれない。
+ * - ローカルの build（`--local`）：専用のキーチェーン（既定は `~/.agent-hangar/signing/hangar-signing.keychain-db`）があれば証明書で、無ければ警告して ad-hoc で署名する。
+ *   ad-hoc の build を入れ替えるたびに画面収録やアクセシビリティの許可が外れていたので、ローカルでも証明書で署名できるようにした。
  *   パスワードが環境変数に無ければ、ログインのキーチェーンの項目（KEYCHAIN_PASSWORD_SERVICE）を読み、無人で開ける。
  *
  * 内側の Mach-O から外側へ署名し、`--deep` には頼らない。ハードンドランタイムは付けない（公証をしないので要らず、Node の JIT の entitlement も要らない）。
  * 声の補助（Resources/voice/hangar-voice）も内側の Mach-O として同じ身元で署名し、隣の束（*.bundle。Mach-O は無い）は資源として封じる。
  * 補助にもハードンドランタイムを付けないので、マイクの entitlement（com.apple.security.device.audio-input）は要らない。
- * マイクの許可は起こした元の Hangar に付き、尋ねる文は Info.plist の NSMicrophoneUsageDescription である。
+ * マイクの許可は起動した元の Hangar に付き、尋ねる文は Info.plist の NSMicrophoneUsageDescription である。
  * 秘密（キーチェーンのパスワード）は引数に取らず、環境変数か、端末の対話で受け取る。
  */
 
@@ -47,7 +47,7 @@ export type Runner = (cmd: string, args: string[], opts?: { inheritStdio?: boole
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CONF = path.resolve(here, '../src-tauri/tauri.conf.json');
-/** リポジトリに置く指紋の置き場（公開の値だけ）。環境変数 HANGAR_SIGN_CERT_SHA1 が先に効く。 */
+/** リポジトリに置く指紋の保存先（公開の値だけ）。環境変数 HANGAR_SIGN_CERT_SHA1 が先に効く。 */
 export const DEFAULT_FINGERPRINT_FILE = path.resolve(here, '../signing/certificate-sha1.txt');
 /** `--local` で探す専用のキーチェーン。import-signing-cert.sh の --keychain にこのパスを渡して作る。 */
 export const DEFAULT_LOCAL_KEYCHAIN = path.join(os.homedir(), '.agent-hangar/signing/hangar-signing.keychain-db');
@@ -68,7 +68,7 @@ export function normalizeFingerprint(s: string): string {
   return v;
 }
 
-/** 指紋の置き場の最初の値。# の行と空行は読み飛ばす。ファイルが無い、値が無いときは undefined。 */
+/** 指紋の保存先の最初の値。# の行と空行は読み飛ばす。ファイルが無い、値が無いときは undefined。 */
 export function readFingerprintFile(file: string): string | undefined {
   if (!fs.existsSync(file)) return undefined;
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
@@ -100,7 +100,7 @@ export type ParseDefaults = { identifier: string; fingerprintFile: string; local
 /**
  * 引数と環境変数を読む。
  * 環境変数：HANGAR_SIGN_CERT_SHA1（指紋）、HANGAR_SIGN_KEYCHAIN（キーチェーンのパス）、HANGAR_SIGN_KEYCHAIN_PASSWORD（任意）。
- * 指紋が環境変数に無ければ、リポジトリの置き場を読む。証明書が無いときに黙って ad-hoc に落とさない（身元が弱くなるので、`--adhoc` を明示させる）。
+ * 指紋が環境変数に無ければ、リポジトリのディレクトリを読む。証明書が無いときに黙って ad-hoc に落とさない（身元が弱くなるので、`--adhoc` を明示させる）。
  */
 export function parseArgs(argv: string[], env: Record<string, string | undefined>, defaults: ParseDefaults): SignOptions {
   let app: string | undefined;
@@ -129,7 +129,7 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
   const fromEnv = env.HANGAR_SIGN_CERT_SHA1;
   const fingerprint = fromEnv ? normalizeFingerprint(fromEnv) : readFingerprintFile(defaults.fingerprintFile);
   if (!fingerprint) {
-    throw new Error('証明書の指紋が無い。HANGAR_SIGN_CERT_SHA1 を渡すか、証明書が無い開発者の手元なら --adhoc で識別子だけ固定する');
+    throw new Error('証明書の指紋が無い。HANGAR_SIGN_CERT_SHA1 を渡すか、証明書が無い開発者のローカル環境なら --adhoc で識別子だけ固定する');
   }
   const keychain = env.HANGAR_SIGN_KEYCHAIN;
   if (!keychain) throw new Error('秘密鍵の入ったキーチェーンのパスを HANGAR_SIGN_KEYCHAIN で渡す');
@@ -186,7 +186,7 @@ export function withStoredPassword(opts: SignOptions, run: Runner = defaultRun):
 /**
  * キーチェーンを開ける。
  * パスワードが環境変数にあればそれを使う（security の -p は引数に載るので、CI のように 1 人しか使わない機械の話である）。
- * 無ければ、security 自身に端末で尋ねさせる（この台本はパスワードを受け取らない）。
+ * 無ければ、security 自身に端末で尋ねさせる（このスクリプトはパスワードを受け取らない）。
  */
 export function unlockKeychain(opts: SignOptions, run: Runner = defaultRun): void {
   if (opts.mode !== 'cert' || !opts.keychain) return;
@@ -241,7 +241,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const opts = withStoredPassword(parseArgs(process.argv.slice(2), process.env, { identifier: readIdentifier(), fingerprintFile: DEFAULT_FINGERPRINT_FILE }));
     if (opts.local && opts.mode === 'adhoc') {
-      console.warn(`警告: ${DEFAULT_LOCAL_KEYCHAIN} が無いので ad-hoc で署名する。入れ替えるたびに画面収録などの許可が外れる。証明書で署名する準備は docs/signing.md の「手元の build を証明書で署名する」`);
+      console.warn(`警告: ${DEFAULT_LOCAL_KEYCHAIN} が無いので ad-hoc で署名する。入れ替えるたびに画面収録などの許可が外れる。証明書で署名する準備は docs/signing.md の「ローカルの build を証明書で署名する」`);
     }
     unlockKeychain(opts);
     signApp(opts);

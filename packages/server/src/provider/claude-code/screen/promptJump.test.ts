@@ -69,7 +69,7 @@ describe('jumpToPrompt', () => {
     expect(c.typed).toEqual([]);
   });
 
-  it('描かれない指示が数えた側に無いときは、新しい側から寄せる', async () => {
+  it('描かれない指示が数えた側に無いときは、新しい側に揃える', async () => {
     const shown = ['一', '二', 'おお、治った', '隠れ 1', '隠れ 2', '三', 'y'];
     const counted = ['一', '二', 'おお、治った', '三', 'y'];
     const c = fakeClaude(shown);

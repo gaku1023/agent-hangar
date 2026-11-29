@@ -19,7 +19,7 @@ const mount = () => {
 };
 
 describe('InfoTip', () => {
-  it('閉じて始まり、押すと説明の札が浮かぶ。もう一度押すと閉じる', () => {
+  it('閉じて始まり、押すと説明のポップが浮かぶ。もう一度押すと閉じる', () => {
     const tip = mount();
     expect(tip).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -32,7 +32,7 @@ describe('InfoTip', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(tip).toHaveAttribute('aria-expanded', 'false');
   });
-  it('ボタンと札を aria-expanded と aria-controls で結ぶ', () => {
+  it('ボタンとポップを aria-expanded と aria-controls で結ぶ', () => {
     const tip = mount();
     expect(tip).not.toHaveAttribute('aria-controls');
     fireEvent.click(tip);
@@ -47,7 +47,7 @@ describe('InfoTip', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(tip).toHaveFocus();
   });
-  it('外を押すと閉じる。札の中を押しても閉じない', async () => {
+  it('外を押すと閉じる。ポップの中を押しても閉じない', async () => {
     const tip = mount();
     fireEvent.click(tip);
     act(() => { fireEvent.mouseDown(screen.getByText('ステータスは英語のままです')); });
@@ -56,7 +56,7 @@ describe('InfoTip', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(tip).toHaveFocus());
   });
-  it('開くたびに札を持ち上げる動きを 1 度だけ掛ける', () => {
+  it('開くたびにポップを持ち上げる動きを 1 度だけ掛ける', () => {
     const tip = mount();
     fireEvent.click(tip);
     expect(liftIn).toHaveBeenCalledTimes(1);
@@ -65,7 +65,7 @@ describe('InfoTip', () => {
     fireEvent.click(tip);
     expect(liftIn).toHaveBeenCalledTimes(2);
   });
-  it('札は中身に合わせた幅で、上限を超えない', () => {
+  it('ポップは中身に合わせた幅で、上限を超えない', () => {
     const tip = mount();
     fireEvent.click(tip);
     const pop = screen.getByRole('dialog');

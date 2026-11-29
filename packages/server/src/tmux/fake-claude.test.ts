@@ -1,5 +1,5 @@
 // test/fake-claude.ts のテスト。
-// vitest は src/**/*.test.ts しか集めないため、補助の置き場（test/）ではなくここに置く。
+// vitest は src/**/*.test.ts しか集めないため、補助のディレクトリ（test/）ではなくここに置く。
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

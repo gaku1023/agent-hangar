@@ -111,7 +111,7 @@ describe('presentProject の見出しと (i) の詳細', () => {
     expect(presentProject(initialState(), store, NOW, 'alpha')).toMatchObject({ path: null, resolved: false });
     expect(presentProject(initialState(), store, NOW, 'beta')).toMatchObject({ path: '/w/beta', resolved: false });
   });
-  it('クイックセッションの置き場（クイックセッション）は isScratch を立てる', () => {
+  it('クイックセッションのディレクトリ（クイックセッション）は isScratch を立てる', () => {
     const store = storeOf([]);
     store.projects = { sc: project('sc', { isScratch: true }) };
     expect(presentProject(initialState(), store, NOW, 'sc').isScratch).toBe(true);
@@ -146,7 +146,7 @@ describe('presentProject の右パネル', () => {
     ]);
   });
   describe('指示とメモリ', () => {
-    const file = (o: Partial<InstructionFileDto>): InstructionFileDto => ({ kind: 'project', name: 'CLAUDE.md', size: 2300, updatedAt: NOW - 2 * DAY, read: true, markdown: '# 見本', truncated: false, ...o });
+    const file = (o: Partial<InstructionFileDto>): InstructionFileDto => ({ kind: 'project', name: 'CLAUDE.md', size: 2300, updatedAt: NOW - 2 * DAY, read: true, markdown: '# サンプル', truncated: false, ...o });
     const loaded = (files: InstructionFileDto[], available = true) => ({ instructions: { alpha: { projectId: 'alpha', available, files } } });
     const of = (extra: Partial<Store>, id = 'alpha') => presentProject(initialState(), storeOf([], extra), NOW, id).instructions;
 
@@ -156,7 +156,7 @@ describe('presentProject の右パネル', () => {
     });
 
     it('行は名前、説明、大きさと更新、本文を持つ', () => {
-      expect(of(loaded([file({})])).rows).toEqual([{ kind: 'project', name: 'CLAUDE.md', desc: 'プロジェクト指示・チームで共有', meta: '2.3 KB · 2 日前', off: false, markdown: '# 見本', truncated: false }]);
+      expect(of(loaded([file({})])).rows).toEqual([{ kind: 'project', name: 'CLAUDE.md', desc: 'プロジェクト指示・チームで共有', meta: '2.3 KB · 2 日前', off: false, markdown: '# サンプル', truncated: false }]);
     });
 
     it('種類ごとの説明。AGENTS.md は読まれるかで替える', () => {
@@ -177,7 +177,7 @@ describe('presentProject の右パネル', () => {
       expect(presentProject(initialState(), en, NOW, 'alpha').instructions.rows.map((r) => r.desc)).toEqual(['Project instructions · shared with team', 'Auto memory · written by Claude']);
     });
   });
-  it('候補の TODO の根拠が無いときは空にし、出したセッションが手元に無いときの文は言語に従う', () => {
+  it('候補の TODO の根拠が無いときは空にし、出したセッションがローカルに無いときの文は言語に従う', () => {
     const t = todo('t1', { candidate: { sessionId: 'gone', note: null, at: NOW - 60_000 } });
     const ja = storeOf([]);
     expect(presentTodoCandidate(t, ja, NOW)).toEqual({ note: '', sessionId: null, sessionName: '不明なセッション', ago: '1 分前' });

@@ -1,20 +1,20 @@
-//! 殻が自分で書く起動の失敗の詳細（`BootFailure::detail`）の文を、頁の言語で作る。
-//! 札の見出しや次にすることは頁の表（loading/boot-fail.js）が作るが、`other` の詳細は殻が書く。
+//! Rust 側が自分で書く起動の失敗の詳細（`BootFailure::detail`）の文を、ページの言語で作る。
+//! カードの見出しや次にすることはページの表（loading/boot-fail.js）が作るが、`other` の詳細は Rust 側が書く。
 //! 英語の設定でも詳細だけが日本語のまま出ていた（2026-10-11、Windows の実機の確かめで見つけた）ので、ここで日英を持つ。
 //! 例外の文（`err`）や OS が返した文は記録なので、言語を替えずにそのまま埋める。
 //! Node が見つからないときの文は、調べた場所を並べるので node.rs の `describe_error_in` にある。
 
-/// 殻が書く起動の失敗の詳細。
+/// Rust 側が書く起動の失敗の詳細。
 /// パスは画面に出す形（利用者のホームを `~` に縮めたもの）で渡す。
 #[derive(Debug, Clone, PartialEq)]
 pub enum Msg {
     /// 起動の手続きの途中で、サーバが応答しなくなった。
     Unresponsive { secs: u64, log: String },
-    /// 子を起こしてから、締め切りまでに応答が無かった。
+    /// 子を起動してから、締め切りまでに応答が無かった。
     NoAnswerWithin { secs: u64, log: String },
     /// 入場の鍵（`token`）が読めない。
     TokenUnreadable { file: String, log: String },
-    /// メインの窓が見つからない。
+    /// メインのウィンドウが見つからない。
     NoWindow,
     /// 入口の URL を組み立てられない。
     BadUrl { err: String },
@@ -26,9 +26,9 @@ pub enum Msg {
     NoBundledServer { dir: String },
     /// 配布版で `HANGAR_SERVER_DIR` が指された。
     ServerDirDevOnly,
-    /// macOS の App Translocation で、読み取り専用の写しから起動された。
+    /// macOS の App Translocation で、読み取り専用のコピーから起動された。
     Translocated,
-    /// サーバの子を起こせない。
+    /// サーバの子を起動できない。
     CannotSpawn { err: String },
     /// 同梱の `manifest.json` が読めない。
     ManifestUnreadable { file: String, err: String },
@@ -37,7 +37,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    /// 頁の言語（`bootfail::page_language` の ja か en）で文にする。en のほかは日本語にする（UI の既定）。
+    /// ページの言語（`bootfail::page_language` の ja か en）で文にする。en のほかは日本語にする（UI の既定）。
     pub fn text(&self, lang: &str) -> String {
         if lang == "en" {
             self.en()
@@ -46,7 +46,7 @@ impl Msg {
         }
     }
 
-    // CI の rustfmt は日本語の幅を手元と違って数えるので、文の表は整形を止めて書いたままにする。
+    // CI の rustfmt は日本語の幅をローカルと違って数えるので、文の表は整形を止めて書いたままにする。
     #[rustfmt::skip]
     fn ja(&self) -> String {
         match self {
@@ -170,7 +170,7 @@ mod tests {
         ]
     }
 
-    // 英語の設定で、殻の詳細に日本語が混ざらない。
+    // 英語の設定で、Rust 側の詳細に日本語が混ざらない。
     #[test]
     fn every_detail_has_an_english_text_without_japanese() {
         for m in all() {
@@ -187,7 +187,7 @@ mod tests {
         }
     }
 
-    // 頁の言語は ja か en だけが来るが、知らない値は UI の既定の日本語にする。
+    // ページの言語は ja か en だけが来るが、知らない値は UI の既定の日本語にする。
     #[test]
     fn an_unknown_language_falls_back_to_japanese() {
         assert_eq!(Msg::NoWindow.text("fr"), Msg::NoWindow.text("ja"));

@@ -35,7 +35,7 @@ const sent: ServerEvent[] = [];
 const live: LiveSessionDto[] = [{ sessionId: SESSION_ALPHA, status: 'busy', name: null, nameSource: null, cwd: '/Users/me/workspace/alpha', pid: 1 }];
 const started: LaunchParams[] = [];
 let deps: ToolDeps;
-/** 道具は行を書くだけである。画面へのイベントは、配る層が書いた行から組んで sent へ渡す。 */
+/** ツールは行を書くだけである。画面へのイベントは、配る層が書いた行から組んで sent へ渡す。 */
 let publisher: Publisher;
 
 beforeEach(async () => {
@@ -52,7 +52,7 @@ beforeEach(async () => {
 });
 afterEach(() => { publisher.stop(); fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); });
 
-/** 道具を呼ぶ。イベントは tick の終わりに出るので、呼んだ後にその場で配らせてから返す（失敗したときも同じ）。 */
+/** ツールを呼ぶ。イベントは tick の終わりに出るので、呼んだ後にその場で配らせてから返す（失敗したときも同じ）。 */
 const call = (name: string, args: Record<string, unknown> = {}, ctx = { sessionId: null as string | null }) => {
   try {
     return callTool(deps, ctx, name, args) as Record<string, unknown>;
@@ -110,7 +110,7 @@ describe('MCP tools', () => {
     expect((r.project as { status: string }).status).toBe('paused');
     // MCP から足した TODO は、利用者が受け入れるまで提案として置かれ、未完の数に入らない。
     expect((r.todos as { text: string; done: boolean; session_id: string | null; suggestion: unknown }[]).map((t) => [t.text, t.done, t.session_id, t.suggestion])).toEqual([['x', false, alphaId, { note: null }], ['y', false, alphaId, { note: null }]]);
-    // 状態と TODO を 1 回の呼び出しで変えても、プロジェクトは最後の中身で 1 回だけ届く。
+    // 状態と TODO を 1 回の呼び出しで変えても、プロジェクトは最後の中身で 1 回だけ到着する。
     expect(sent.map((e) => e.type)).toEqual(['todos.update', 'project.upsert']);
     expect(sent[0]).toMatchObject({ type: 'todos.update', projectId: 'p1', todos: [{ text: 'x', suggestion: { note: null } }, { text: 'y' }] });
     expect(sent[1]).toMatchObject({ type: 'project.upsert', project: { id: 'p1', status: 'paused', openTodoCount: 0 } });
@@ -437,7 +437,7 @@ describe('MCP tools', () => {
       expect(() => call('create_session', { project_id: 'p1', agent: 'codex', auto_approve: true })).toThrow(ToolError);
       expect(started).toHaveLength(1);
     });
-    it('scratch: true で project_id が無くてもクイックセッションを起こす（セッション別 URL からも）', async () => {
+    it('scratch: true で project_id が無くてもクイックセッションを起動する（セッション別 URL からも）', async () => {
       await call('create_session', { scratch: true });
       expect(started[0]).toMatchObject({ scratch: true });
       expect(started[0]!.projectId).toBeUndefined();
@@ -461,7 +461,7 @@ describe('MCP tools', () => {
         await call('create_session', { project_id: 'p1', agent: 'codex', account: work.id });
         expect(started[1]!.account).toBe(work.id);
         expect(() => call('create_session', { project_id: 'p1', agent: 'codex', account: '個人' })).toThrow(/メイン.*仕事/);
-        // 省けば何も渡さない（runs.start が Codex のいまのアカウントで起こす）。
+        // 省けば何も渡さない（runs.start が Codex のいまのアカウントで起動する）。
         await call('create_session', { project_id: 'p1', agent: 'codex' });
         expect(started[2]!.account).toBeUndefined();
       } finally { fs.rmSync(userHome, { recursive: true, force: true }); }
@@ -498,7 +498,7 @@ describe('MCP tools', () => {
     });
     const parentOf = (id: string) => (db.prepare('select parent_id from session_spawns where session_id = ?').get(id) as { parent_id: string } | undefined)?.parent_id ?? null;
 
-    it('opencode の起動には準備の鍵（prepKey）を添える。画面の札が準備の進みを拾えるようにするため', async () => {
+    it('opencode の起動には準備の鍵（prepKey）を添える。画面が準備の進みを取得できるようにするため', async () => {
       const r = call('create_session', { project_id: 'p1', agent: 'opencode' });
       finish!();
       await r;
@@ -531,7 +531,7 @@ describe('MCP tools', () => {
       finish!();
       expect(await r).toMatchObject({ run_id: 'rP' });
     });
-    it('返した後に起動が失敗したら、理由を起動元の会話の知らせとして利用者に届け、ログにも残す', async () => {
+    it('返した後に起動が失敗したら、理由を起動元の会話の知らせとして利用者に通知し、ログにも残す', async () => {
       const seen: string[] = [];
       const off = onUnread((id, text) => { if (id === alphaId) seen.push(text); });
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -720,7 +720,7 @@ describe('MCP tools', () => {
       off();
       expect(heard).toEqual([{ id: alphaId, sent: ['os', 'phone'] }]);
     });
-    it('3 つとも、道具の口が無ければ知らない道具として断る', () => {
+    it('3 つとも、ツールの口が無ければ知らないツールとして断る', () => {
       deps = { ...deps, runs: { start: deps.runs.start } };
       delete (deps as { trash?: unknown }).trash;
       for (const n of ['stop_session', 'resume_session', 'delete_session']) expect(() => call(n, { session_id: alphaId, confirmed: true })).toThrow(ToolError);
@@ -758,7 +758,7 @@ describe('MCP tools', () => {
     expect(JSON.stringify(out)).not.toContain('@');
     fs.rmSync(userHome, { recursive: true, force: true });
   });
-  it('get_usage、open_in_hangar。セッションのノート（set_session_memo）は道具ごと無い', () => {
+  it('get_usage、open_in_hangar。セッションのノート（set_session_memo）はツールごと無い', () => {
     expect(TOOL_NAMES).not.toContain('set_session_memo');
     expect(() => call('set_session_memo', { session_id: alphaId, text: 'メモ' })).toThrow(ToolError);
     expect(call('get_usage')).toEqual({ five_hour: { used_percentage: 47, resets_at: 1_760_000_000_000 }, seven_day: null, updated_at: 5 });
@@ -845,7 +845,7 @@ describe('MCP tools', () => {
       // 付けた時刻より前に動き出したのは、付けたターンの続きである。
       noteWake(db, alphaId, 999);
       expect(call('notify_user', { text: 'まだ' }, { sessionId: alphaId })).toMatchObject({ sent: [] });
-      // 付けた後に休みから動き出した（見張りの終わりや、続けて打った発言）。
+      // 付けた後に休みから動き出した（監視の終わりや、続けて打った発言）。
       noteWake(db, alphaId, 1001);
       expect(call('notify_user', { text: '通った' }, { sessionId: alphaId })).toMatchObject({ unread: 1, sent: ['unread', 'os', 'phone'] });
       expect(seen).toEqual(['通った']);
@@ -853,7 +853,7 @@ describe('MCP tools', () => {
       off();
     }
   });
-  it('holdUnread のとき、作業中の done と ask は未読の数を積まず、unreadHeld の印を付けて預かりへ渡す。progress と作業中でないときはその場で積む', () => {
+  it('holdUnread のとき、作業中の done と ask は未読の数を積まず、unreadHeld の印を付けて保留へ渡す。progress と作業中でないときはその場で積む', () => {
     const seen: [string, number, boolean][] = [];
     const off = onUnread((_id, text, count, _sent, meta) => seen.push([text, count, meta.unreadHeld === true]));
     const was = live[0]!;
@@ -956,7 +956,7 @@ describe('MCP tools', () => {
     expect(call('set_notify_preference', { text: 't3', unread: ['done'], os: [], phone: [], merge: true })).toMatchObject({ whileFocused: true, merge: true });
     expect(saved.at(-1)).toMatchObject({ text: 't3', whileFocused: true, merge: true });
   });
-  it('set_notify_preference は必須の欠けと形の違いを断り、何も保存しない。保存の口が無ければ知らない道具として断る', () => {
+  it('set_notify_preference は必須の欠けと形の違いを断り、何も保存しない。保存の口が無ければ知らないツールとして断る', () => {
     const saved: unknown[] = [];
     deps = { ...deps, saveNotifyPreference: (p) => { saved.push(p); } };
     const ok = { text: 't', unread: ['done'], os: ['done'], phone: [] };
@@ -999,7 +999,7 @@ describe('MCP tools', () => {
       { type: 'session.openPrompt', sessionId: alphaId, deviceId: 'd', fromSessionId: alphaId },
     ]);
   });
-  it('open_in_hangar はセッション別 URL からでも、ほかの会話（自分が起こした子など）を開ける', () => {
+  it('open_in_hangar はセッション別 URL からでも、ほかの会話（自分が起動した子など）を開ける', () => {
     const other = (db.prepare('select id from sessions where id != ? limit 1').get(alphaId) as { id: string }).id;
     const evs: unknown[] = [];
     deps = { ...deps, openPrompt: (e) => { evs.push(e); } };
@@ -1025,7 +1025,7 @@ describe('MCP tools', () => {
   });
 });
 
-describe('セッション別 URL は、書く道具の session_id を自分に絞り、プロジェクトは共通の URL と同じく全部に効く', () => {
+describe('セッション別 URL は、書くツールの session_id を自分に絞り、プロジェクトは共通の URL と同じく全部に効く', () => {
   let otherId: string;
   const scoped = () => ({ sessionId: alphaId });
   beforeEach(() => {
@@ -1037,7 +1037,7 @@ describe('セッション別 URL は、書く道具の session_id を自分に�
 
   it('get_transcript は、セッション別 URL からでも別のセッションの本文を読める', () => {
     // 画面からコピーした宛先の 1 行を渡された Claude が、そのセッションの様子を読むためである（2026-10-15 の利用者の決定）。
-    // 書き込みの道具は今までどおり自分のセッションに閉じる（次の it）。
+    // 書き込みのツールは今までどおり自分のセッションに閉じる（次の it）。
     expect((call('get_transcript', { session_id: otherId }).events as unknown[]).length).toBeGreaterThan(0);
     expect(call('get_transcript', { session_id: otherId }, scoped()).session_id).toBe(otherId);
     // 自分のセッションは、明示しても省いても読める。
@@ -1045,7 +1045,7 @@ describe('セッション別 URL は、書く道具の session_id を自分に�
     expect(call('get_transcript', {}, scoped()).session_id).toBe(alphaId);
   });
 
-  it('セッションを取る他の道具は、別のセッションを断る', () => {
+  it('セッションを取る他のツールは、別のセッションを断る', () => {
     // open_in_hangar は知らせを出して URL を返すだけなので、どの会話でも指せる（上の試験）。
     // propose_session_status は、止める・消すと同じく、ほかの会話を指せる（describe('propose_session_status')）。
     for (const [name, args] of SESSION_TOOL_CALLS.filter(([n]) => n !== 'get_transcript' && n !== 'open_in_hangar' && n !== 'propose_session_status')) {
@@ -1094,7 +1094,7 @@ describe('セッション別 URL は、書く道具の session_id を自分に�
     expect(() => call('search_sessions', { query: 'a', project_id: 'p2' }, scoped())).not.toThrow();
   });
 
-  it('create_session は別のプロジェクトでも起動し、クイックセッションも起こせる', async () => {
+  it('create_session は別のプロジェクトでも起動し、クイックセッションも起動できる', async () => {
     await call('create_session', { project_id: 'p2', prompt: 'x' }, scoped());
     expect(started).toHaveLength(1);
     expect(started[0]!.projectId).toBe('p2');
@@ -1116,20 +1116,20 @@ describe('セッション別 URL は、書く道具の session_id を自分に�
     expect(parentOf('sNew')).toBeUndefined();
   });
 
-  it('create_session は silent: true のときだけ、起こした会話をミュートする（呼んだ会話から引き継がない）', async () => {
-    // 本物の runs.start は起こす前に会話の行を作る（runs/manager.ts）。ここでは偽の start の代わりに置く。
+  it('create_session は silent: true のときだけ、起動した会話をミュートする（呼んだ会話から引き継がない）', async () => {
+    // 本物の runs.start は起動する前に会話の行を作る（runs/manager.ts）。ここでは偽の start の代わりに置く。
     upsertShared(db, 'sessions', { id: 'sNew', provider: 'claude-code', provider_session_id: 'uNew', cwd: '/w', home_device: 'd' }, 'd');
     const mutedAt = (id: string) => (db.prepare('select muted_at from session_states where session_id = ?').get(id) as { muted_at: number | null } | undefined)?.muted_at ?? null;
     await call('create_session', { project_id: 'p1', silent: true }, scoped());
     expect(mutedAt('sNew')).not.toBeNull();
     db.prepare('update session_states set muted_at = null').run();
-    // 呼んだ会話がミュートでも、指定しなければ普通の会話として起こす。
+    // 呼んだ会話がミュートでも、指定しなければ普通の会話として起動する。
     db.prepare("insert into session_states (session_id, muted_at, updated_at, origin_device) values (?, 1, 1, 'd') on conflict(session_id) do update set muted_at = 1").run(alphaId);
     await call('create_session', { project_id: 'p1' }, scoped());
     expect(mutedAt('sNew')).toBeNull();
   });
 
-  it('create_session は、会話から呼ばれたら人のいない起動（session）として起こし、引き継ぎと共通の URL では付けない', async () => {
+  it('create_session は、会話から呼ばれたら人のいない起動（session）として起動し、引き継ぎと共通の URL では付けない', async () => {
     await call('create_session', { project_id: 'p1' }, scoped());
     expect(started.at(-1)!.launchedBy).toBe('session');
     await call('create_session', { project_id: 'p1', handoff: true }, scoped());
@@ -1151,7 +1151,7 @@ describe('セッション別 URL は、書く道具の session_id を自分に�
 
 describe('propose_session_status', () => {
   const scoped = () => ({ sessionId: alphaId });
-  // 過去の時点は断るので、今を 2026-10-01 12:00（手元の時刻）に止める。Date だけを偽り、タイマーは本物のままにする。
+  // 過去の時点は断るので、今を 2026-10-01 12:00（この PC の時刻）に止める。Date だけを偽り、タイマーは本物のままにする。
   beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 1, 12, 0)); });
   afterEach(() => { vi.useRealTimers(); });
   const NONE = { status: null, note: null, returnOn: null, returnTime: null, returnAt: null, setBy: null, setAt: null };
@@ -1325,7 +1325,7 @@ describe('統括の URL は、共通の URL と同じく全プロジェクトを
     expect(call('get_transcript', { session_id: alphaId }, orch()).session_id).toBe(alphaId);
   });
 
-  it('書く道具もプロジェクトを指して通る。省くと断る', () => {
+  it('書くツールもプロジェクトを指して通る。省くと断る', () => {
     expect((call('update_project', { project_id: 'p1', status: 'paused' }, orch()).project as { status: string }).status).toBe('paused');
     expect(call('open_in_hangar', { project_id: 'p1' }, orch()).url).toContain('p1');
     expect(() => call('update_project', { status: 'paused' }, orch())).toThrow(ToolError);
@@ -1358,7 +1358,7 @@ describe('統括の URL は、共通の URL と同じく全プロジェクトを
     expect(list.find((s) => s.id === alphaId)?.orchestrator).toBe(false);
   });
 
-  it('本体のトークンで開けた URL と、統括を切ったときも、読む道具は全プロジェクトに効く', () => {
+  it('本体のトークンで開けた URL と、統括を切ったときも、読むツールは全プロジェクトに効く', () => {
     expect(hitsOf(call('search_sessions', { query: 'チャンネル' }, { sessionId: orchId })).map((h) => h.session_id)).toContain(alphaId);
     deps.settings = () => ({ orchestrator: { enabled: false, sessionId: orchId, model: 'sonnet', effort: 'medium' } });
     expect(hitsOf(call('search_sessions', { query: 'チャンネル' }, orch())).map((h) => h.session_id)).toContain(alphaId);

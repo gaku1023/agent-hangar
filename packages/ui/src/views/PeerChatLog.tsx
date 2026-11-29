@@ -16,13 +16,13 @@ const FOLLOW_PX = 80;
 /** 目次から跳んだ行に付ける目印の属性名（base.css の [data-hit]）。 */
 const HIT = 'data-hit';
 
-/** 動きの印。seen は一度でも列に居た項目、entering は入る動きを持つ項目、delivered は預かりが渡って入った項目、queued は前の描画の預かり。 */
+/** 動きの印。seen は一度でも列に居た項目、entering は入る動きを持つ項目、delivered は保留が渡って入った項目、queued は前の描画の保留。 */
 type Track = { seen: Set<string> | null; entering: Set<string>; delivered: Set<string>; queued: string[] };
 const EMPTY_TRACK: Track = { seen: null, entering: new Set(), delivered: new Set(), queued: [] };
 
 /**
  * 前の描画との差から、次の動きの印を決める（純粋）。
- * 預かりの吹き出しが消え、同じ描画で新しい文（user）が現れたら、その文を「渡った」ものとして、消えた預かりの数だけ先頭から印を付ける。
+ * 保留の吹き出しが消え、同じ描画で新しい文（user）が現れたら、その文を「渡った」ものとして、消えた保留の数だけ先頭から印を付ける。
  * 取り消し（消えるだけで新しい文が無い）には印を付けない。文の中身は見ない。
  */
 export function nextTrack(prev: Track, rows: PeerChatRow[], loading: boolean): Track {
@@ -43,7 +43,7 @@ export function nextTrack(prev: Track, rows: PeerChatRow[], loading: boolean): T
 }
 
 /**
- * 続けて呼んだツールのまとめ（2026-11-18 の試作の案 1）。畳んだ行は「✓ ツール呼び出し N 回」で、押すと 1 本ずつの行が開く。
+ * 続けて呼んだツールのまとめ（2026-11-18 の試作の案 1）。折りたたんだ行は「✓ ツール呼び出し N 回」で、押すと 1 本ずつの行が開く。
  * 動きは本文の画面のまとめ（ToolGroup）と同じ growIn と collapseOut。
  */
 function PeerToolFold({ row }: { row: Extract<PeerChatRow, { kind: 'tools' }> }) {
@@ -74,17 +74,17 @@ function PeerToolFold({ row }: { row: Extract<PeerChatRow, { kind: 'tools' }> })
 /**
  * 会話の列（試作の 1A。スマホの受信箱と同じ系統の吹き出し）。
  * 新しい項目は下から 6px とぼかしで入る（--dur と --ease-out）。開いた直後の項目は動かさない。
- * 預かり（2A）は列の末尾の点線の吹き出しで、渡ると、同じ文が会話に入り、小さく弾む。
- * 札（3A）は列の中に置き、答えが付くと答えの行に変わる。
- * 返答は手元の会話の画面と同じ Markdown の部品で描く。
+ * 保留（2A）は列の末尾の点線の吹き出しで、渡ると、同じ文が会話に入り、小さく弾む。
+ * 確認（3A）は列の中に置き、答えが付くと答えの行に変わる。
+ * 返答はこの PC の会話の画面と同じ Markdown の部品で描く。
  */
-export function PeerChatLog(props: { rows: PeerChatRow[]; loading: boolean; onCancel: (queueId: string) => void; /** 自分の預かりを、ターンを中断して渡す。省くとボタンを出さない。 */ onRush?: (queueId: string) => void; onAnswer: (askId: string, keys: string[], text?: string) => void; /** 列の名前。省くと「他の PC の会話」。 */ label?: string; /** 会話が空のときの 1 行を出さない（統括の柱）。 */ quietEmpty?: boolean;
+export function PeerChatLog(props: { rows: PeerChatRow[]; loading: boolean; onCancel: (queueId: string) => void; /** 自分の保留を、ターンを中断して渡す。省くとボタンを出さない。 */ onRush?: (queueId: string) => void; onAnswer: (askId: string, keys: string[], text?: string) => void; /** 列の名前。省くと「他の PC の会話」。 */ label?: string; /** 会話が空のときの 1 行を出さない（統括のパネル）。 */ quietEmpty?: boolean;
   /** さらに古い分が元の PC に残っている。上へスクロールして先頭に着いたら onLoadOlder を呼ぶ。 */ hasMore?: boolean; /** 古い分を読み足している間。 */ loadingOlder?: boolean; onLoadOlder?: () => void;
-  /** 目次の行を押した。この項目へ寄せる。n が増えるたびに 1 度寄せる。 */ jump?: { uuid: string; n: number } | null }) {
+  /** 目次の行を押した。この項目へスクロールする。n が増えるたびに 1 度スクロールする。 */ jump?: { uuid: string; n: number } | null }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   // 最初の描画（読み込みが済んだ最初の列）に居た項目は動かさず、あとから増えた項目だけ入れる。
-  // 前の描画との比べは state に持ち、描画の中で畳み直す（ref を描画中に書き換えない）。
+  // 前の描画との比べは state に持ち、描画の中で折りたたみ直す（ref を描画中に書き換えない）。
   const [track, setTrack] = useState<Track>(EMPTY_TRACK);
   const next = nextTrack(track, props.rows, props.loading);
   if (next !== track) setTrack(next);
@@ -117,7 +117,7 @@ export function PeerChatLog(props: { rows: PeerChatRow[]; loading: boolean; onCa
     top.current = { first, height: el.scrollHeight };
   });
 
-  // 目次から跳ぶ。行を箱の上から 3 分の 1 のあたりへ送り、手元の会話と同じ目印（data-hit）を付ける。追っていたらやめる。
+  // 目次から跳ぶ。行を箱の上から 3 分の 1 のあたりへ送り、この PC の会話と同じ目印（data-hit）を付ける。追っていたらやめる。
   const jumped = useRef(0);
   useLayoutEffect(() => {
     const j = props.jump;

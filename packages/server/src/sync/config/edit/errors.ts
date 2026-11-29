@@ -6,13 +6,13 @@
 export type ConfigEditErrorCode =
   /** 入力が TOML・JSON として読めない。line は 1 から数えた行（分かるとき）。 */
   | 'parse'
-  /** この道具が扱わない形（表の配列をまたぐ道、根が入れ物でない文書など）。 */
+  /** このツールが扱わない形（表の配列をまたぐ道、根が入れ物でない文書など）。 */
   | 'unsupported'
   /** 道の途中が値で、その下に足せない。 */
   | 'conflict'
   /** TOML・JSON にできない値（undefined、null、関数、NaN など）。 */
   | 'invalid-value'
-  /** 書いた結果を読み直すと、狙った中身にならなかった（道具の不具合）。 */
+  /** 書いた結果を読み直すと、狙った中身にならなかった（ツールの不具合）。 */
   | 'verify';
 
 export class ConfigEditError extends Error {

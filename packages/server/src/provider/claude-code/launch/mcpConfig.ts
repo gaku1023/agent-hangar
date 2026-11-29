@@ -24,13 +24,13 @@ function safeName(sessionId: string): string {
   return sessionId;
 }
 
-/** セッションごとの設定ファイルの置き場。URL がセッションごとに違うので、名前もセッションで分ける。 */
+/** セッションごとの設定ファイルのディレクトリ。URL がセッションごとに違うので、名前もセッションで分ける。 */
 export function mcpConfigPath(home: string, sessionId: string): string {
   return path.join(home, MCP_CONFIG_DIR, `${safeName(sessionId)}.json`);
 }
 
 /**
- * `--settings` に渡す設定（hook）の置き場。MCP の設定の隣に置き、同じ後始末で消す（hookSettings.ts）。
+ * `--settings` に渡す設定（hook）のディレクトリ。MCP の設定の隣に置き、同じ後始末で消す（hookSettings.ts）。
  * 名前は `<sessionId>.settings.json` で、掃除はこれも `<sessionId>` のものとして数える。
  */
 export function runSettingsPath(home: string, sessionId: string): string {
@@ -64,7 +64,7 @@ export function removeMcpConfig(home: string, sessionId: string): void {
 
 /**
  * 生きている run のもの以外を消す。
- * run の終わりで消し損ねても、次の起動と起動時の回復でここが拾う。
+ * run の終わりで消し損ねても、次の起動と起動時の回復でここが取得する。
  * 消せた名前を返す。
  */
 export function pruneMcpConfigs(home: string, aliveSessionIds: Iterable<string>): string[] {

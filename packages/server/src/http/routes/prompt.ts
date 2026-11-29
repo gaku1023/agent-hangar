@@ -11,7 +11,7 @@ import { BODY_LIMITS, projectOf, readJson, tooLargeResult } from './common.ts';
 /** 初期プロンプト欄の経路が使う依存。 */
 export type PromptRouteDeps = Pick<AppDeps, 'db' | 'deviceId' | 'live' | 'settings' | 'home'> & LanguageDeps;
 
-/** 初期プロンプト欄の経路。`/` と `@` の候補と、添付の置き場（drops）を持つ。 */
+/** 初期プロンプト欄の経路。`/` と `@` の候補と、添付の保存先（drops）を持つ。 */
 export function promptRoutes(api: Hono, deps: PromptRouteDeps): void {
   const tr = translatorOf(deps.language);
   const requireProject = projectOf(deps);
@@ -31,7 +31,7 @@ export function promptRoutes(api: Hono, deps: PromptRouteDeps): void {
     if (!project) return c.json({ error: tr('project.error.notFound') }, 404);
     return c.json({ files: project.path ? await listProjectFiles(project.path, c.req.query('q') ?? '') : [] });
   });
-  // 初期プロンプト欄の添付。端末へのドロップ（殻の filedrop.rs）と同じ置き場に置く。
+  // 初期プロンプト欄の添付。端末へのドロップ（Rust 側の filedrop.rs）と同じディレクトリに置く。
   const dropsDir = path.join(deps.home, 'drops');
   const DROP_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
   api.post('/drops/existing', async (c) => {
@@ -54,7 +54,7 @@ export function promptRoutes(api: Hono, deps: PromptRouteDeps): void {
   api.get('/drops/:name', (c) => {
     const file = resolveDrop(dropsDir, c.req.param('name'));
     if (!file) return c.notFound();
-    // 画像だけを画像として返す。ほかは開かせない。置いたものを頁として解釈させないためである。
+    // 画像だけを画像として返す。ほかは開かせない。置いたものをページとして解釈させないためである。
     c.header('Content-Type', DROP_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Cache-Control', 'private, max-age=3600');

@@ -20,7 +20,7 @@ function setup(width: number) {
   return { panel, inner, frames, opts, cancel };
 }
 
-describe('柱の開閉の動き', () => {
+describe('パネルの開閉の動き', () => {
   it('動かない環境では null を返し、印も固定も付けない', () => {
     const panel = document.createElement('section');
     expect(pillarOpen(panel, null)).toBeNull();
@@ -39,7 +39,7 @@ describe('柱の開閉の動き', () => {
     expect(inner.style.width).toBe('');
     expect(cancel).toHaveBeenCalled();
   });
-  it('閉じるときも同じ長さと曲線で、中身の幅を留めたまま外側を 0 へ畳み、畳んだ形を残す', async () => {
+  it('閉じるときも同じ長さと曲線で、中身の幅を留めたまま外側を 0 へ折りたたみ、折りたたんだ形を残す', async () => {
     const { panel, inner, frames, opts, cancel } = setup(340);
     const p = pillarClose(panel, inner);
     expect(inner.style.width).toBe('340px');

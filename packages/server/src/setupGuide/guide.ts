@@ -8,7 +8,7 @@ import { displayHomePath, setupGuidePrompt, translator, type Language, type Setu
 /**
  * セットアップのすゝめの md。
  * 正本はリポジトリの `docs/` にあり、配布物には同梱する（`apps/desktop/scripts/bundle-server.ts` が `server-dist/docs/` へ写す）。
- * サーバは起動のたびに、hangar の置き場（既定は `~/.agent-hangar`）へ写す。先頭が本編で、Claude Code に読ませるのはこれである。
+ * サーバは起動のたびに、hangar のディレクトリ（既定は `~/.agent-hangar`）へ写す。先頭が本編で、Claude Code に読ませるのはこれである。
  */
 export const SETUP_GUIDE_FILES = ['setup-guide.md', 'setup-guide-habits.md'] as const;
 /** Claude Code に読ませる本編。API の版とハッシュは、これのものである。 */
@@ -54,7 +54,7 @@ export function bundledGuideDir(candidates: string[] = defaultCandidates()): str
 export type GuideCopy = { file: string; sha: string; written: boolean };
 
 /**
- * 同梱の md を置き場へ写す。中身が同じなら書かず、違えば上書きする。
+ * 同梱の md をディレクトリへ写す。中身が同じなら書かず、違えば上書きする。
  * 利用者が書き換えたものも上書きする（正本は同梱物で、Claude Code に読ませる版とハッシュを一言と合わせるため）。
  * 同梱の md を先に全部読み、1 つでも読めなければ何も書かずに投げる。
  */
@@ -85,7 +85,7 @@ export class SetupGuideMissingError extends Error {}
 
 /**
  * `GET /api/setup-guide` の答え。
- * 写しを確かめてから（利用者が消していても置き直す）、本編の場所、版、ハッシュ、言語に合わせた一言を返す。
+ * コピーを確かめてから（利用者が消していても置き直す）、本編の場所、版、ハッシュ、言語に合わせた一言を返す。
  */
 export function readSetupGuide(opts: ReadGuideOptions): SetupGuideDto {
   const sourceDir = opts.sourceDir === undefined ? bundledGuideDir() : opts.sourceDir;

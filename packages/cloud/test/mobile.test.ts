@@ -211,7 +211,7 @@ describe('スマホの参加（POST /m/pairings と POST /m/join）', () => {
     // PC の読み手（readCloudLimit）が D1 の 1 日の上限と読み違えない。
     expect(readCloudLimit(429, text)).toBeNull();
     expect((await takePairing(other)).status).toBe(201);
-    // 窓を過ぎれば、また取れる。
+    // 期間を過ぎれば、また取れる。
     await cloud.env.DB.prepare('update mobile_pairings set created_at = created_at - ? where created_by = ?').bind(PAIRING_RATE.windowMs, 'pc-a').run();
     expect((await takePairing(pc)).status).toBe(201);
   });
@@ -221,7 +221,7 @@ describe('スマホの参加（POST /m/pairings と POST /m/join）', () => {
     const pc = await joinPc('pc-a');
     const tokens: MobileJoinResponse[] = [];
     for (let i = 0; i < MAX_ACTIVE_PHONES; i++) {
-      // 券は 10 分に 5 枚までなので、取った券の時刻を戻して窓を空ける。
+      // 券は 10 分に 5 枚までなので、取った券の時刻を戻して期間を空ける。
       await cloud.env.DB.prepare('update mobile_pairings set created_at = created_at - ?').bind(PAIRING_RATE.windowMs).run();
       tokens.push(await joinPhone(pc));
     }

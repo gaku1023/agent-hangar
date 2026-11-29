@@ -1,5 +1,5 @@
 /**
- * HTTP の試験の組み立ての道具。
+ * HTTP の試験の組み立てのツール。
  * `testDeps()` が createApp に渡す依存の束（AppDeps）を、試験用の既定で全部組む。
  * 既定は一時ディレクトリの DB とワークスペース、何もしない偽物である。
  * 試験は変えたい項目だけ overrides で渡す。
@@ -157,7 +157,7 @@ export type TestWorld = {
   db: Db;
   /** ワークスペースのルート。home も同じ場所である。alpha というフォルダが 1 つある。 */
   ws: string;
-  /** 取り込み元の Claude のディレクトリ（フィクスチャの写し）。 */
+  /** 取り込み元の Claude のディレクトリ（フィクスチャのコピー）。 */
   claudeDir: string;
   /** 画面へ配られたイベント。経路が渡した知らせと、配る層（events/publisher.ts）が書いた行から組んだ行のイベントが、配られた順に並ぶ。 */
   events: ServerEvent[];
@@ -287,7 +287,7 @@ export async function testDeps(overrides: Partial<AppDeps> = {}): Promise<TestWo
     shellHook: () => ({ state: 'off' as const, zshrc: '/Users/me/.zshrc', line: 'x  # agent-hangar', command: 'hangar shell install' }),
     retention: fakeRetention(),
     readiness: async () => READY,
-    // 「Node のパス」の確かめ。既定ではどのファイルも同梱のサーバと同じ Node と答える（偽の道具を Node として保存できるように）。
+    // 「Node のパス」の確かめ。既定ではどのファイルも同梱のサーバと同じ Node と答える（偽のツールを Node として保存できるように）。
     nodeCheck: { need: () => ({ napi: 10, min: '22.14', arch: 'x64' }), probe: async () => ({ version: '22.14.0', napi: 10, arch: 'x64' }) },
     findMux: () => null,
     compat: async () => ({ verifiedVersion: VERIFIED_CLAUDE_VERSION, localVersion: null, drifts: [] }),

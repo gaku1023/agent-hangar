@@ -130,7 +130,7 @@ describe('承認の表（c2）', () => {
   });
 });
 
-describe('競合の札（d1）', () => {
+describe('競合のカード（d1）', () => {
   const c = (id: string, label: string): ConfigConflictDto => ({ id, kind: 'claude-md', label, marks: [], local: { deviceName: 'MacBook', at: 1, size: 4 }, remote: { deviceName: 'Studio', at: 2, size: 5 }, diff: [{ kind: 'ctx', text: 'a' }, { kind: 'del', text: 'mine' }, { kind: 'add', text: 'theirs' }] });
   it('差分を最初から出し、採る側を選んで、選んだ分を適用する', () => {
     const onAction = vi.fn();

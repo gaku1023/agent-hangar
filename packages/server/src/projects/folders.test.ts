@@ -112,7 +112,7 @@ describe('workspaceChildren', () => {
     expect(r.enclosing).toEqual({ projectId: 'h', name: 'hangar', path: top });
     expect(r.children.find((c) => c.name === 'wt')).toMatchObject({ git: true, worktree: true, link: null, enclosing: { projectId: 'h' } });
     expect(r.children.find((c) => c.name === 'packages')).toMatchObject({ enclosing: { projectId: 'h', path: top } });
-    // 親の下のフォルダを親にしても、帯は包むプロジェクトを指す。
+    // 親の下のフォルダを親にしても、バナーは包むプロジェクトを指す。
     expect(workspaceChildren(db, DEV, path.join(top, 'packages')).enclosing).toEqual({ projectId: 'h', name: 'hangar', path: top });
   });
   it('親は ~ をホームに直す。相対パス、無いフォルダ、ファイルは 400 で断る', () => {
@@ -135,7 +135,7 @@ describe('inspectFolder', () => {
     });
     expect(inspectFolder(db, DEV, top)).toMatchObject({ registered: { projectId: 'h', name: 'agent-hangar' }, enclosing: null, link: null });
   });
-  it('ほかの PC から届いた同じプロジェクトがあれば、結び付く候補を返す。name を渡せばその名前で弱い一致を見る', () => {
+  it('ほかの PC から到着した同じプロジェクトがあれば、結び付く候補を返す。name を渡せばその名前で弱い一致を見る', () => {
     const dir = path.join(src, 'notes-app');
     repo(dir, 'git@github.com:me/notes-app.git');
     elsewhere('far', 'notes', 'github.com/me/notes-app');

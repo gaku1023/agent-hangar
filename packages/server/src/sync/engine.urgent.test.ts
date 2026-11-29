@@ -5,7 +5,7 @@ import { FakeCloudClient } from '../../test/fake-cloud.ts';
 import { FakeTimers } from '../../test/fake-timers.ts';
 import { SyncEngine } from './engine.ts';
 
-/** 急ぐ変更（run の出入りと新しい会話）は最小間隔を待たずに、呼び鈴の印つきで push される。 */
+/** 急ぐ変更（run の出入りと新しい会話）は最小間隔を待たずに、常時接続の印つきで push される。 */
 
 let db: Db;
 let cloud: FakeCloudClient;

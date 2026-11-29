@@ -3,11 +3,11 @@ import type { AutoApprovalDto } from '@agent-hangar/shared';
 import type { Db } from '../db/open.ts';
 
 /**
- * 統括が許可の方針に沿って自分で出した許可の記録（手元だけの表 auto_approvals、版 59）。
+ * 統括が許可の方針に沿って自分で出した許可の記録（この PC だけの表 auto_approvals、版 59）。
  * 書いてからキーを打ち、打てなければ消す（orchestrator/asks.ts）。記録の無い自動の許可を残さない。
  */
 
-/** 道具の主な引数を残す長さの上限（文字）。 */
+/** ツールの主な引数を残す長さの上限（文字）。 */
 export const AUTO_APPROVAL_INPUT_MAX = 2000;
 /** 記録を残す長さ。これより古い行は書くときに捨てる。 */
 export const AUTO_APPROVAL_KEEP_MS = 90 * 86_400_000;

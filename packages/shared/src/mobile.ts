@@ -21,9 +21,9 @@ export const MOBILE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const MOBILE_IMAGES_PER_LAUNCH = 4;
 /** 1 台のスマホが R2 に置いたままにできる画像の枚数。 */
 export const MOBILE_IMAGES_PER_PHONE = 40;
-/** 呼び鈴の問い合わせ（封をした本文）の上限。 */
+/** 常時接続の問い合わせ（封をした本文）の上限。 */
 export const MOBILE_ASK_MAX_BYTES = 4 * 1024;
-/** 呼び鈴の答え（封をした本文）の上限。 */
+/** 常時接続の答え（封をした本文）の上限。 */
 export const MOBILE_REPLY_MAX_BYTES = 64 * 1024;
 /** 問い合わせを PC に渡してから答えを待つ時間。超えたら Worker が 504 を返す。 */
 export const MOBILE_ASK_TIMEOUT_MS = 5_000;
@@ -81,14 +81,14 @@ export type MobileProject = { id: string; name: string; lastUsedAt: number | nul
  * asks は `/` と `@` の問い合わせに答えること、images は起動の依頼の画像を受け取ること、effort は依頼の effort を効かせること。
  * rc.1 の PC は caps を載せず、依頼の images と effort を黙って捨てるので、スマホは caps の無い PC にそれらを出さない。
  *
- * agents は、この PC で起こせるエージェント（0.10.0 で足した）。opencode と Codex は、PC の設定で有効にしているときだけ載せる。
- * 無ければ Claude Code だけの PC である。古い PC は依頼の知らない欄（agent）を断らずに Claude を起こしてしまうので、スマホは agents にそのエージェントのある PC にだけ、そのエージェントの依頼を出す。
+ * agents は、この PC で起動できるエージェント（0.10.0 で足した）。opencode と Codex は、PC の設定で有効にしているときだけ載せる。
+ * 無ければ Claude Code だけの PC である。古い PC は依頼の知らない欄（agent）を断らずに Claude を起動してしまうので、スマホは agents にそのエージェントのある PC にだけ、そのエージェントの依頼を出す。
  *
- * launchExtras は、起動の依頼の worktree と name を読む PC の印（互換の版 13 と同じ頃に足した）。古い PC は知らない欄を捨てて起こすので、スマホは印のある PC にだけ 2 つの欄を出す。
- * chat は、スマホの会話の頁（POST /m/chat）に答える PC の印である。Worker が版 13（PHONE_CHAT_MIN_WORKER_COMPAT）に届いたときだけ載せる。
- * input は設定「スマホからの送信を受ける」（phoneChatAccept）で、偽なら頁は読むだけにし、入力欄と中断を出さない。
+ * launchExtras は、起動の依頼の worktree と name を読む PC の印（互換の版 13 と同じ頃に足した）。古い PC は知らない欄を捨てて起動するので、スマホは印のある PC にだけ 2 つの欄を出す。
+ * chat は、スマホの会話のページ（POST /m/chat）に答える PC の印である。Worker が版 13（PHONE_CHAT_MIN_WORKER_COMPAT）に到達したときだけ載せる。
+ * input は設定「スマホからの送信を受ける」（phoneChatAccept）で、偽ならページは読むだけにし、入力欄と中断を出さない。
  * 画像を送れる印は、PC が受けるようになってから chat に足す。
- * chat.agents は、会話の頁で受ける provider（PEER_CHAT_AGENT_PROVIDERS）。無い古い PC は Claude Code の会話だけを受ける。
+ * chat.agents は、会話のページで受ける provider（PEER_CHAT_AGENT_PROVIDERS）。無い古い PC は Claude Code の会話だけを受ける。
  */
 export type MobileCaps = { /** この PC がスマホからの起動を受けない（設定 phoneLaunchAccept が切）ときだけ false。 */ launch?: false; asks: boolean; images: boolean; effort: boolean; agents?: AgentKind[]; launchExtras?: boolean; chat?: { input: boolean; agents?: string[] } };
 
@@ -126,8 +126,8 @@ export type MobileLaunchPayload = {
   /** 付けた画像。依頼は画像を全部置いてから出す。 */
   images?: MobileImageRef[];
   /**
-   * 起こすエージェント（0.10.0 で足した）。無ければ Claude Code。
-   * スマホは caps.agents に opencode のある PC にだけ opencode を送る。古い PC は知らない欄を断らずに Claude を起こすからである。
+   * 起動するエージェント（0.10.0 で足した）。無ければ Claude Code。
+   * スマホは caps.agents に opencode のある PC にだけ opencode を送る。古い PC は知らない欄を断らずに Claude を起動するからである。
    * opencode のとき、accountId と permissionMode は空、effort は無い。PC はこれが崩れた依頼を断る。
    * codex のとき、accountId は空で、permissionMode は Codex の権限（CODEX_PERMISSIONS。空は自動）、model は Codex のモデルの slug（空は既定）、effort は推論の段階（無ければ既定）。mode と autoApprove は無い。
    */
@@ -137,8 +137,8 @@ export type MobileLaunchPayload = {
   /** opencode の自動承認（--auto）。真なら deny 以外をすべて許可する。 */
   autoApprove?: boolean;
   /**
-   * worktree の名前（PC の新しいセッションのダイアログの worktree の札と同じ）。空か無ければ使わない。Claude Code だけ。MOBILE_WORKTREE_RE の形だけ。
-   * スマホは caps.launchExtras のある PC にだけ送る。古い PC は知らない欄を捨てて起こすからである。
+   * worktree の名前（PC の新しいセッションのダイアログの worktree のチップと同じ）。空か無ければ使わない。Claude Code だけ。MOBILE_WORKTREE_RE の形だけ。
+   * スマホは caps.launchExtras のある PC にだけ送る。古い PC は知らない欄を捨てて起動するからである。
    */
   worktree?: string;
   /** 会話の名前。空か無ければ付けない。MOBILE_LAUNCH_NAME_MAX 字まで。worktree と同じく caps.launchExtras のある PC にだけ送る。 */
@@ -166,7 +166,7 @@ export type MobileLaunchAnswer =
 /**
  * スマホから PC への問い合わせ（封の中身。AAD は aadAsk）。`@` のファイル、`/` の候補、opencode の選択肢。
  * commands の agent が opencode なら、accountId は空で、PC は opencode のコマンドとスキルを返す。
- * agent-options は opencode のモードとモデル（0.10.0 で足した）。PC は手元に持った一覧を答え、取りに行かない（呼び鈴は 5 秒しか待てない）。
+ * agent-options は opencode のモードとモデル（0.10.0 で足した）。PC はローカルに持った一覧を答え、取りに行かない（常時接続は 5 秒しか待てない）。
  */
 export type MobileAsk =
   | { v: 1; kind: 'files'; projectId: string; q: string }
@@ -185,7 +185,7 @@ export const MOBILE_CODEX_EFFORTS_MAX = 8;
 
 /**
  * スマホに渡す Codex のモデル 1 つ。id は起動の model に入れる slug、efforts はそのモデルで選べる推論の段階（Codex の並びのまま）、defaultEffort は既定の段階（分からなければ null）。
- * PC の CodexOptionsDto から、説明の文を落として縮めたもの（呼び鈴の答えは 64KB に収める）。
+ * PC の CodexOptionsDto から、説明の文を落として縮めたもの（常時接続の答えは 64KB に収める）。
  */
 export type MobileCodexModel = { id: string; label: string; efforts: string[]; defaultEffort: string | null };
 
@@ -194,7 +194,7 @@ export type MobileCodexOptions = { version: string | null; verified: boolean; mo
 
 /**
  * スマホに渡す opencode のモデル 1 つ。id は `provider/model`、label は opencode の表示名、group はプロバイダーの表示名。
- * cost は費用の型、data はデータの扱い（分からなければ null）で、PC がモデルの小窓と同じ決め方で付ける。ツール呼び出しに対応しないモデルは載せない。
+ * cost は費用の型、data はデータの扱い（分からなければ null）で、PC がモデルのポップオーバーと同じ決め方で付ける。ツール呼び出しに対応しないモデルは載せない。
  */
 export type MobileModelOption = { id: string; label: string; group: string; cost: ModelCostKind; data: ModelDataUse | null };
 
@@ -273,7 +273,7 @@ export type MobileAskOut = { sealed: string };
 /**
  * スマホから PC の会話への問い合わせ（`POST /m/chat`、互換の版 13）。
  * 中身は peer chat の PeerChatRequest と同じ形で、スマホ用の鍵 `M[m]` で封じる（AAD は aadPhoneChat）。Worker と Durable Object は読まない。
- * Durable Object は宛先の PC の WebSocket に PhoneChatBellAsk を送り、PhoneChatBellReply（id と from は届いた枠のまま）を待って `{ sealed }` を返す。
+ * Durable Object は宛先の PC の WebSocket に PhoneChatBellAsk を送り、PhoneChatBellReply（id と from は到着した枠のまま）を待って `{ sealed }` を返す。
  * 本文の上限、待ち（waitMs）、答えの上限は PC どうしの /peer/ask と同じである。
  */
 export type PhoneChatIn = { askId: string; to: string; sealed: string; epoch: number; waitMs: number };
@@ -294,7 +294,7 @@ export type MobileLaunchStatus = { id: string; status: 'pending' | 'claimed' | '
  * count は新しく要対応に入った会話の数で、2 以上なら「〈題〉ほか n 件」と出す。題と ID は先頭の 1 件のもの。
  * kind が 'unread' のときは notify_user の知らせで、題は会話の名前、body が本文、count はまとめた回数である（出し方は本文を使い、「ほか n 件」は付けない）。
  * kind が無いものは今までどおり入力待ちとして読む（古いスマホは kind と body を無視して入力待ちの文で出す）。
- * deviceId は通知を送った PC の ID（互換の版 13 と同じ頃に足した）。スマホは通知から会話の頁を開くとき、これで宛先の PC を決める。無ければ（古い PC）pcName で探す。
+ * deviceId は通知を送った PC の ID（互換の版 13 と同じ頃に足した）。スマホは通知から会話のページを開くとき、これで宛先の PC を決める。無ければ（古い PC）pcName で探す。
  */
 export type PhoneNotice = { title: string; pcName: string; sessionId: string; count: number; kind?: 'waiting' | 'unread'; body?: string; deviceId?: string };
 /** 通知の題と PC の名前の字数の上限。封じる前に切る。 */

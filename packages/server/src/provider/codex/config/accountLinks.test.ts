@@ -33,7 +33,7 @@ describe('ensureCodexAccountLinks', () => {
   });
 
   // A1
-  posixIt('置き場を 0700 で作り、共有の項目だけをリンクにする。分ける項目は作らない', () => {
+  posixIt('ディレクトリを 0700 で作り、共有の項目だけをリンクにする。分ける項目は作らない', () => {
     const r = ensureCodexAccountLinks(primary, dir);
     expect(r).toEqual({ created: ['config.toml', 'skills', 'sessions'], conflicts: [], unlinked: [] });
     expectMode(dir, 0o700);
@@ -69,7 +69,7 @@ describe('ensureCodexAccountLinks', () => {
     expect(r).toEqual({ created: ['skills', 'sessions'], conflicts: [], unlinked: ['config.toml'] });
   });
 
-  it('最初の置き場そのものを渡したら何もしない', () => {
+  it('最初のディレクトリそのものを渡したら何もしない', () => {
     expect(ensureCodexAccountLinks(primary, path.join(primary, '.'))).toEqual({ created: [], conflicts: [], unlinked: [] });
     expect(fs.lstatSync(path.join(primary, 'sessions')).isSymbolicLink()).toBe(false);
   });
@@ -91,7 +91,7 @@ describe('inspectCodexAccountLinks', () => {
     ensureCodexAccountLinks(primary, dir);
     expect(inspectCodexAccountLinks(primary, dir)).toEqual({ exists: true, conflicts: [] });
   });
-  it('最初の置き場そのものは、問題なしとする', () => {
+  it('最初のディレクトリそのものは、問題なしとする', () => {
     expect(inspectCodexAccountLinks(primary, primary)).toEqual({ exists: true, conflicts: [] });
   });
 });

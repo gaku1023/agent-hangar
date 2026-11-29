@@ -1,5 +1,5 @@
-// 実機（Claude Code 2.1.319、psmux 3.4.0、Windows）の capture-pane -p から、許可の札とその周りだけを切り出した見本。
-// ファイルの道具（Edit、Write、NotebookEdit、Read）の札は、題（Edit file など）、パス、罫線に挟まれた差分、問いの順に出る。
+// 実機（Claude Code 2.1.319、psmux 3.4.0、Windows）の capture-pane -p から、許可の確認とその周りだけを切り出したサンプル。
+// ファイルのツール（Edit、Write、NotebookEdit、Read）の確認は、題（Edit file など）、パス、罫線に挟まれた差分、問いの順に出る。
 // 利用者名と作業の場所は、C:\Users\dev\work に置き換えた。
 
 export type FileDialogFixture = { name: string; screen: string };
@@ -240,7 +240,7 @@ export const BASH_MULTILINE = `      echo one…)
  Esc to cancel · Tab to amend
 `;
 
-/** Bash、命令に CR と ESC を入れるよう頼んだ札（描画では制御文字が消える）。 */
+/** Bash、命令に CR と ESC を入れるよう頼んだ確認（描画では制御文字が消える）。 */
 export const BASH_CONTROL_CHARS = `● Bash(touch forge2.tmp ; echo AB[2JC)
   ⎿  Waiting…
 
@@ -305,7 +305,7 @@ export const WRITE_NARROW_TRUNCATED = `
 
 
 /**
- * 命令の札の下の破線と問いの間に「This command requires approval」が入る形（Claude Code 2.1.319、psmux、Windows の実機）。
+ * 命令の確認の下の破線と問いの間に「This command requires approval」が入る形（Claude Code 2.1.319、psmux、Windows の実機）。
  * モデルの書いた説明の行だけ英語に替えた。
  */
 export const BASH_REQUIRES_APPROVAL = `  ⎿  $ curl -s -o /dev/null -w "%{http_code}" https://example.com

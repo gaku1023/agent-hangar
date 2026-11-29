@@ -1,5 +1,5 @@
-/* 中断の再開（ホームの帯の「前回実行中」）と、同じファイルの編集の警告（2026-10-12 の試作の推す組み合わせ）。
-   琥珀は、まもなく削除の札と同じく Paused の色のトークン（--st-paused、--st-paused-soft）で描く。 */
+/* 中断の再開（ホームのバナーの「前回実行中」）と、同じファイルの編集の警告（2026-10-12 の試作の推す組み合わせ）。
+   琥珀は、まもなく削除のラベルと同じく Paused の色のトークン（--st-paused、--st-paused-soft）で描く。 */
 
 /* 中断の印。中身の無い輪で、再開を頼んでいる間は回る。 */
 .int-ring { flex: none; display: inline-block; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ended); vertical-align: middle; }
@@ -36,7 +36,7 @@
 .count-chip { position: relative; }
 .count-chip .chip-mark { position: absolute; top: 2px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--st-paused); box-shadow: 0 0 0 2px var(--surface); }
 
-/* 同じファイルの編集の札（ホームの実行中の行の右端）。 */
+/* 同じファイルの編集のラベル（ホームの実行中の行の右端）。 */
 .ov-chip { flex: none; display: inline-flex; align-items: center; gap: calc(var(--u) * 1); height: 22px; padding: 0 calc(var(--u) * 2); border: 0; border-radius: var(--r-pill); background: var(--st-paused-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-paused) 30%, transparent); font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--st-paused); cursor: pointer; white-space: nowrap; }
 .ov-chip .icon { width: 13px; height: 13px; }
 .ov-chip:hover { background: color-mix(in srgb, var(--st-paused) 16%, var(--surface)); }
@@ -52,7 +52,7 @@
 /* 冒頭の 1 枚の「PC の再起動で中断 · 時刻」。 */
 .lead-interrupted { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); }
 
-/* 現在の札の 1 節。 */
+/* 現在のカードの 1 節。 */
 .ov-block { margin-top: calc(var(--u) * 2); padding: calc(var(--u) * 1.75) calc(var(--u) * 2.25); border-radius: var(--r); background: var(--st-paused-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-paused) 30%, transparent); font-size: var(--fs-sm); color: var(--ink-2); }
 .ov-block-h { display: flex; align-items: center; gap: calc(var(--u) * 1.25); font-weight: 700; color: var(--st-paused); }
 .ov-block-h .icon { width: 13px; height: 13px; }

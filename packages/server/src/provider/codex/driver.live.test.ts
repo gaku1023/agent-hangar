@@ -18,7 +18,7 @@ const until = async (f: () => boolean, ms = 5000): Promise<void> => {
   }
 };
 
-// 偽の codex の app-server に、driver が live・asks（B4）をつなぐ。起動したら写しに載り、止めたら消える。
+// 偽の codex の app-server に、driver が live・asks（B4）をつなぐ。起動したらコピーに載り、止めたら消える。
 posixDescribe('Codex の driver と状態の面のつなぎ（B3a + B4）', () => {
   let dir: string;
   let cwd: string;
@@ -84,7 +84,7 @@ posixDescribe('Codex の driver と状態の面のつなぎ（B3a + B4）', () =
     ws.close();
   });
 
-  it('hangar を起こし直したあと：引き継いだ app-server につなぎ直して写り、止めたら消える', async () => {
+  it('hangar を再起動したあと：引き継いだ app-server につなぎ直して反映され、止めたら消える', async () => {
     const a = make();
     const r = (await a.d.launch.materialize!({ kind: 'start' }, spec({ prompt: 'work' }))) as { providerSessionId: string };
     const b = make();

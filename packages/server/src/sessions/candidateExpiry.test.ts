@@ -20,7 +20,7 @@ describe('CandidateExpiryWatch', () => {
     const d = deps({ clients: 0, confirmed: ['a', 'b', 'c'] });
     const w = new CandidateExpiryWatch(d);
     w.tick();
-    // 画面がつながっていなければ、知らせが届かないので待つ（まだ確定もしない）。
+    // 画面がつながっていなければ、知らせが到着しないので待つ（まだ確定もしない）。
     expect(d.expire).not.toHaveBeenCalled();
     d.clients.mockReturnValue(1);
     w.tick();

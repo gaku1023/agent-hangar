@@ -14,40 +14,40 @@ import { type NestDot } from './spawnTree.ts';
 import { presentGitChip, type GitChipProps } from './git.ts';
 
 /**
- * 要約の見立ての札（試作 home-lists の B1）。
+ * 要約の見立てのラベル（試作 home-lists の B1）。
  * tone は色の調子で、詰まっている（blocked）とやめた（abandoned）だけに付け、ほかは null にして語だけを出す。
  */
 export type SummaryStateTag = { label: string; tone: 'blocked' | 'abandoned' | null };
 
-/** summaryState は 2 段目の頭に置く見立ての札。要約が無いときと、土台の要約のときは null。 */
+/** summaryState は 2 段目の頭に置く見立てのラベル。要約が無いときと、土台の要約のときは null。 */
 export type SessionRowProps = { id: string; name: string; oneLiner: string; projectName: string | null; live: LiveStatus | null; aside: boolean; reason?: StopReason | null; reasonWord?: string | null; stateLabel: string; summaryState: SummaryStateTag | null; model: string; effort: string; when: string; whenAbs: string; filesChanged: number; prUrl: string | null; hasTranscript: boolean; transcript: TranscriptMark; cost: string; runId: string | null; excerpt?: Segment[];
-  /** 入れ子の位置（MCP の create_session で起こした子は起動元の下に並ぶ）。depth は深さ。toggle は子を持つ行だけが持ち、open は子を並べているか、dots は子孫ごとの状態の丸。 */
+  /** 入れ子の位置（MCP の create_session で起動した子は起動元の下に並ぶ）。depth は深さ。toggle は子を持つ行だけが持ち、open は子を並べているか、dots は子孫ごとの状態の丸。 */
   nest?: { depth: number; toggle: { open: boolean; dots: NestDot[] } | null };
   /** 検索の結果の行を開いたときの跳び先（抜粋の seq と検索語）。 */
   jump?: { seq: number; q: string };
   /** 検索で名前に当たった行の、名前の中の一致箇所（印を付ける塊）。名前に当たった行だけが持ち、名前の中に語が見つからないときも持たない。 */
   nameMarks?: Segment[];
-  /** 検索で要約に当たった行。2 段目の札「要約に一致」を出す。 */
+  /** 検索で要約に当たった行。2 段目のラベル「要約に一致」を出す。 */
   summaryMatch?: boolean;
   /** セッションの状態。Active は null。 */
   state: SessionStatus | null;
   /** Paused の戻る日（YYYY-MM-DD）。Paused 以外は null。 */
   returnOn: string | null;
-  /** Paused の戻る時刻（HH:MM、手元の時刻）。時刻の無い Paused（その日のうち）と、Paused 以外は null。 */
+  /** Paused の戻る時刻（HH:MM、この PCの時刻）。時刻の無い Paused（その日のうち）と、Paused 以外は null。 */
   returnTime: string | null;
   /** 戻る日が今日か過ぎていれば過ぎた日数（今日は 0）、先なら null。 */
   overdueDays: number | null;
-  /** 戻る時点を過ぎたか（札を塗る）。時刻つきは当日でもその時刻から、時刻なしは当日の朝から。戻る日の欠けた Paused も true。 */
+  /** 戻る時点を過ぎたか（ラベルを塗る）。時刻つきは当日でもその時刻から、時刻なしは当日の朝から。戻る日の欠けた Paused も true。 */
   returnDue: boolean;
-  /** 当日の戻る時刻を過ぎてからの分。札に「3 分過ぎ」と出す。時刻の前、時刻なし、前の日に過ぎたものは null。 */
+  /** 当日の戻る時刻を過ぎてからの分。ラベルに「3 分過ぎ」と出す。時刻の前、時刻なし、前の日に過ぎたものは null。 */
   returnPastMin: number | null;
   /** Claude の提案。状態が付いていれば null（サーバの toStateDto が状態を正にしている）。 */
   candidate: { status: 'paused' | 'done'; note: string | null; returnOn: string | null; returnTime: string | null; source: CandidateSource; ago: string } | null;
-  /** 状態を誰が付けたか。conversation は会話で利用者が選んだもので、札に「会話で承認」と添える。Active は null。 */
+  /** 状態を誰が付けたか。conversation は会話で利用者が選んだもので、ラベルに「会話で承認」と添える。Active は null。 */
   setBy: StateSetBy | null;
-  /** 状態の札のツールチップ（札の日本語の説明、自動の Done はその理由）。省けば出さない（statusMark）。 */
+  /** 状態のステータスのツールチップ（ステータスの日本語の説明、自動の Done はその理由）。省けば出さない（statusMark）。 */
   statusTitle?: string;
-  /** hangar が自動で付けた Done（set_by が import）。札の頭に ✦ を置き、枠を点線にする（4a、試作の A）。 */
+  /** hangar が自動で付けた Done（set_by が import）。ステータスの頭に ✦ を置き、枠を点線にする（4a、試作の A）。 */
   autoDone?: boolean;
   /** ほかの PC の会話の「この PC で再開」（行の「⋯」の項目）。disabled は押せない理由。ほかの PC の会話でなければ省く。 */
   resumeHere?: { setLocation: string | null };
@@ -55,21 +55,21 @@ export type SessionRowProps = { id: string; name: string; oneLiner: string; proj
   interrupted?: { label: string; title: string };
   /** ミュートした会話（静かな会話）の印の名前（右端のベルの斜線、試作の L1）。ミュートしていなければ持たない。 */
   muted?: string;
-  /** スマホから起動した会話のラベル（試作 F1、名前の後ろ）。bypass は Bypass permissions で、赤い枠にする。PC で起こした会話は持たない。 */
+  /** スマホから起動した会話のラベル（試作 F1、名前の後ろ）。bypass は Bypass permissions で、赤い枠にする。PC で起動した会話は持たない。 */
   phone?: { label: string; title: string; bypass: boolean };
   /** 題名の左のエージェントのアイコン（B10、agentIcon.ts）。null は空の枠（絵の無い種類）。アイコンを出さないとき（opencode が切で、その会話も無い）は持たない。 */
   agent?: AgentIconKind | null;
 
-  /** 別の PC に起こした会話の PC の名前（spawnPeer.child）。あれば、git の札の「他の PC」の代わりに PC の札を出す。 */
+  /** 別の PC に起動した会話の PC の名前（spawnPeer.child）。あれば、git のラベルの「他の PC」の代わりに PC のラベルを出す。 */
   peer?: { name: string; ended: boolean };
-  /** git の札（2 段目の右端、試作の 2-1 の A）。まだ届いていないものと git でないものは null。 */
+  /** git のラベル（2 段目の右端、試作の 2-1 の A）。まだ到着していないものと git でないものは null。 */
   git?: GitChipProps | null;
   /** 行の「⋯」と右クリックで開くセッションのメニュー（1A）。無ければ「⋯」を置かない。 */
   menu?: SessionMenuProps };
 
 /**
- * 見立ての札を作る。札にするのは「ブロック中」だけで、進行中、完了、中止は出さない（2026-10-24 の決定。状態の札と時刻が既に言っている）。
- * 土台の要約の state は Claude の見立てではなく、プロセスが生きているかどうかの写しなので札にしない。
+ * 見立てのラベルを作る。ラベルにするのは「ブロック中」だけで、進行中、完了、中止は出さない（2026-10-24 の決定。ステータスと時刻が既に言っている）。
+ * 土台の要約の state は Claude の見立てではなく、プロセスが生きているかどうかの反映なのでラベルにしない。
  */
 function summaryStateTag(t: Translate, summary: SessionSummaryDto | null): SummaryStateTag | null {
   if (!summary || summary.source === 'baseline' || summary.state !== 'blocked') return null;
@@ -92,12 +92,12 @@ const DAY_MS = 86_400_000;
 /** 長く動いていなかったので付いた Done とみなす、動きの無い日数の下限（選べる日数の最小）。 */
 const MIN_IDLE_DAYS = Math.min(...AUTO_DONE_IDLE_DAYS.filter((d) => d > 0));
 
-/** 札の説明の鍵。札の語は英語のまま、意味を日本語で添える（用語集の「札の説明」）。 */
+/** ステータスの説明の鍵。ステータスの語は英語のまま、意味を日本語で添える（用語集の「ステータスの説明」）。 */
 const STATUS_TIP = { active: 'row.status.tip.active', paused: 'row.status.tip.paused', done: 'row.status.tip.done', archived: 'row.status.tip.archived' } as const;
 
 /**
- * 状態の札のツールチップと自動の印（2026-10-13 の決定、4a）。一覧の行とセッション画面の冒頭の札が使う。
- * 自動の Done は set_by が import の Done で、理由を言う。理由は残していないので、手元の事実から読み直す。
+ * 状態のステータスのツールチップと自動の印（2026-10-13 の決定、4a）。一覧の行とセッション画面の冒頭のカードが使う。
+ * 自動の Done は set_by が import の Done で、理由を言う。理由は残していないので、この PCの事実から読み直す。
  * 提案の理由（note）を持つものは、放っておかれた Done の提案を確定したもの（sessions/states.ts の expireCandidates）である。
  * ターンが 3 以下なら使い捨て、会話の中か事後の要約が「完了」か「中止」なら要約で決めたもの（sessions/autoDone.ts）。
  * 付けた時点で最後の動きから 3 日（選べる日数の最小）以上たっていれば、長く動いていなかったもので、その日数を言う。
@@ -122,7 +122,7 @@ export function presentSessionRow(s: SessionDto, store: Store, now: number, exce
   // state が null なら Active として読む。
   const st = s.state;
   const status = st?.status ?? null;
-  // 戻る日が欠けた・暦に無い・形の違う Paused（同期や古い端末から届く）は null にして、undefined や壊れた文字列を行に流さない。
+  // 戻る日が欠けた・暦に無い・形の違う Paused（同期や古い端末から到着する）は null にして、undefined や壊れた文字列を行に流さない。
   const returnOn = status === 'paused' && typeof st!.returnOn === 'string' && isReturnOn(st!.returnOn) ? st!.returnOn : null;
   // 時刻は日があってはじめて意味を持つ。古いサーバは returnTime を送らないので、欠けたものと形の違うものは時刻なしとして読む。
   const returnTime = returnOn !== null && typeof st!.returnTime === 'string' && isReturnTime(st!.returnTime) ? st!.returnTime : null;
@@ -172,9 +172,9 @@ export { sortForList };
 
 /**
  * 戻る時点が来たか（ホームの今日戻るに出すか）。
- * 日付だけのものはその日の朝から、時刻つきのものはその時刻を過ぎてから来たものとする（2026-10-13。時刻の前は一覧の行に枠だけの札が出る）。
+ * 日付だけのものはその日の朝から、時刻つきのものはその時刻を過ぎてから来たものとする（2026-10-13。時刻の前は一覧の行に枠だけのラベルが出る）。
  * 日付なし（null と空）は利用者が選んだもので、来ることはない（ホームには出さず、一覧の Paused で見る）。
- * 暦に無い日や形の違う日の Paused（同期や古い端末から届いた行）は、来ているとみなす。黙って埋もれると、しおりとして挟んだものを見失うからである。
+ * 暦に無い日や形の違う日の Paused（同期や古い端末から到着した行）は、来ているとみなす。黙って埋もれると、しおりとして挟んだものを見失うからである。
  */
 export function returnHasCome(returnOn: string | null | undefined, returnTime: string | null | undefined, now: number): boolean {
   if (returnOn === null || returnOn === undefined || returnOn === '') return false;
@@ -192,7 +192,7 @@ export function matchesStatus(r: Pick<SessionRowProps, 'state'> & { candidate: u
 }
 
 /**
- * 今日戻るの並びの鍵。欠けた日と壊れた日は空にして先頭へ置く（ホームの帯と知らせの一覧が同じ並びに使う）。
+ * 今日戻るの並びの鍵。欠けた日と壊れた日は空にして先頭へ置く（ホームのバナーと知らせの一覧が同じ並びに使う）。
  * 同じ日の中は時刻の早い順にし、時刻なし（その日のうち）はその日の最後に置く（24:00 は時刻として通らない値なので、どの時刻よりも後ろに並ぶ）。
  */
 export const returnKey = (r: { returnOn: string | null; returnTime?: string | null }) =>
@@ -207,9 +207,9 @@ export function prNumberOf(url: string | null): string | null {
   return m ? m[1]! : null;
 }
 
-/** 状態の札の語。プロジェクトの状態と同じ英語にする。 */
+/** 状態のステータスの語。プロジェクトの状態と同じ英語にする。 */
 export const STATUS_LABEL: Record<SessionStatus, string> = { paused: 'Paused', done: 'Done', archived: 'Archived' };
-/** 状態の無い行（Active）の札の語。Active は値として持たないので、STATUS_LABEL とは別に置く。 */
+/** 状態の無い行（Active）のステータスの語。Active は値として持たないので、STATUS_LABEL とは別に置く。 */
 export const ACTIVE_LABEL = 'Active';
 /** 提案の出どころの語。ポップに「出どころ：会話 · 12 分前」と出す。exit は型に残るだけで、いまは書き手がいない。 */
 const CANDIDATE_SOURCE_KEY = { in_session: 'row.candidateSource.conversation', exit: 'row.candidateSource.exit', post_hoc: 'row.candidateSource.summary' } as const;
@@ -219,9 +219,9 @@ export const candidateSourceLabel = (t: Translate, source: CandidateSource): str
 const WEEKDAY_KEY = ['row.weekday.sun', 'row.weekday.mon', 'row.weekday.tue', 'row.weekday.wed', 'row.weekday.thu', 'row.weekday.fri', 'row.weekday.sat'] as const;
 
 /**
- * 戻る日の札の文言。今日は「今日」、過ぎたものは「N 日過ぎ」、先のものは「10/2（金）」。
+ * 戻る日のラベルの文言。今日は「今日」、過ぎたものは「N 日過ぎ」、先のものは「10/2（金）」。
  * 曜日は日付だけから決まるので、今の時刻は要らない（過ぎたかどうかは overdue で受け取る）。
- * 戻る日が無いか、暦に無い日と形の違う日は「日付なし」にする（NaN や undefined を札に出さない）。
+ * 戻る日が無いか、暦に無い日と形の違う日は「日付なし」にする（NaN や undefined をラベルに出さない）。
  * 時刻があれば「今日 13:30」「10/2（金）13:30」と日の後ろに添える。過ぎた日は日数だけを言う（何日も前の時刻は読んでも使い道が無い）。
  * 当日の時刻を過ぎたら（pastMin）、日と同じく過ぎた長さを言う。1 分未満は「いま」、60 分未満は分、それ以上は時間（切り捨て）。
  */
@@ -243,19 +243,19 @@ function returnOnText(t: Translate, returnOn: string | null, overdue: number | n
 }
 
 /**
- * 行の時刻の列に置く戻る日の札の文言。列は 72px なので、先の日の時刻つきだけ曜日を省いて「10/6 13:30」にする。
+ * 行の時刻の列に置く戻る日のラベルの文言。列は 72px なので、先の日の時刻つきだけ曜日を省いて「10/6 13:30」にする。
  * 省いた曜日は、ポインタを乗せたときの説明（returnOnLabel）で読める。
  */
 export function returnOnRowLabel(t: Translate, returnOn: string | null, overdue: number | null, returnTime: string | null, pastMin: number | null = null): string {
   return returnOnText(t, returnOn, overdue, returnTime, pastMin, overdue === null);
 }
 
-/** 行の状態の列に置く提案の札の語（F1）。列は 62px なので短く言い、言い切り（candidateLabel）はポインタを乗せると読める。 */
+/** 行の状態の列に置く提案のラベルの語（F1）。列は 62px なので短く言い、言い切り（candidateLabel）はポインタを乗せると読める。 */
 export function candidateShortLabel(t: Translate, c: { status: 'paused' | 'done' }): string {
   return t(c.status === 'done' ? 'row.candidate.doneShort' : 'row.candidate.pausedShort');
 }
 
-/** 提案の札の文言（Q3 の枠だけの札）。 */
+/** 提案のラベルの文言（Q3 の枠だけのラベル）。 */
 export function candidateLabel(t: Translate, c: { status: 'paused' | 'done'; returnOn: string | null; returnTime?: string | null }): string {
   return c.status === 'done' ? t('row.candidate.done') : t('row.candidate.paused', { date: returnOnLabel(t, c.returnOn, null, c.returnTime ?? null) });
 }

@@ -5,7 +5,7 @@ import { initialState, transition } from './transition.ts';
 
 const act = (type: 'codex.version.continue' | 'codex.version.settings') => transition(initialState(), initialStore(), { kind: 'action', action: { type, version: '0.170.0' } });
 
-describe('未検証の Codex の版の札の操作', () => {
+describe('未検証の Codex の版の通知カードの操作', () => {
   it('はじめはどの版も知らせ終えていない', () => {
     expect(initialState().codexVersionSeen).toBeNull();
   });

@@ -139,7 +139,7 @@ describe('PromptComposer の / の候補', () => {
     type(ta, '/Users/x');
     expect(screen.queryByRole('listbox')).toBeNull();
   });
-  it('道具の段の「スキル」を押すと、カーソルの位置に / を入れて候補を開く。前が空白でなければ空白を挟む', async () => {
+  it('ツールの段の「スキル」を押すと、カーソルの位置に / を入れて候補を開く。前が空白でなければ空白を挟む', async () => {
     const onValue = vi.fn();
     const { ta } = await mount({}, { onValue });
     type(ta, '速くする');
@@ -258,7 +258,7 @@ describe('PromptComposer の @ の候補', () => {
     fireEvent.keyDown(ta, { key: 'Enter' });
     expect(onValue).toHaveBeenLastCalledWith('見て @src/views/Dialog.tsx ');
   });
-  it('古い問いの返事が後から届いても、いまの問いの結果を上書きしない', async () => {
+  it('古い問いの返事が後から到着しても、いまの問いの結果を上書きしない', async () => {
     let slow: (v: string[]) => void = () => {};
     const f = vi.fn((_: string, q: string) => (q === 'd' ? new Promise<string[]>((r) => { slow = r; }) : Promise.resolve(['docs/dialogs.md'])));
     const { ta } = await mount({ files: f }, { projectId: 'p1' });
@@ -282,7 +282,7 @@ describe('PromptComposer の @ の候補', () => {
     expect(b).toBeDisabled();
     expect(b).toHaveAttribute('title', 'プロジェクトを選択すると使えます');
   });
-  it('道具の段の「ファイル」は、カーソルの位置に @ を入れて候補を開く。前が空白でなければ空白を挟む', async () => {
+  it('ツールの段の「ファイル」は、カーソルの位置に @ を入れて候補を開く。前が空白でなければ空白を挟む', async () => {
     const onValue = vi.fn();
     const { ta } = await mount({ files: files() }, { projectId: 'p1', onValue });
     type(ta, '見て');
@@ -621,11 +621,11 @@ describe('PromptComposer の @ の候補', () => {
   });
 });
 
-describe('PromptComposer の候補の高さ（窓に収める）', () => {
-  // jsdom は寸法を持たない。欄の位置、窓の高さ、一覧の高さ（offsetHeight）を差し替えて、置く側の高さの上限を確かめる。
+describe('PromptComposer の候補の高さ（ウィンドウに収める）', () => {
+  // jsdom は寸法を持たない。欄の位置、ウィンドウの高さ、一覧の高さ（offsetHeight）を差し替えて、置く側の高さの上限を確かめる。
   const saved = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
   const innerHeight = window.innerHeight;
-  // 一覧の高さを読む（= 描き直しを強いる）たびに呼ぶ。本物の窓が、上限の変更に合わせて scrollTop を詰める動きを写すのに使う。
+  // 一覧の高さを読む（= 描き直しを強いる）たびに呼ぶ。本物のウィンドウが、上限の変更に合わせて scrollTop を詰める動きを写すのに使う。
   let onLayout: () => void = () => {};
   afterEach(() => {
     vi.restoreAllMocks();
@@ -643,7 +643,7 @@ describe('PromptComposer の候補の高さ（窓に収める）', () => {
     const rows = screen.getByRole('listbox');
     return { pop: rows.parentElement as HTMLElement, rows, rect };
   }
-  it('上に開くときは、欄の上にある高さより高くしない（窓の上へはみ出さない）', async () => {
+  it('上に開くときは、欄の上にある高さより高くしない（ウィンドウの上へはみ出さない）', async () => {
     // 下は 600-380-14=206、上は 260-14=246。300px の一覧は下に入らず、広い上へ開く。
     const { pop } = await openAt(260, 380);
     expect(pop).toHaveAttribute('data-up', 'true');
@@ -663,9 +663,9 @@ describe('PromptComposer の候補の高さ（窓に収める）', () => {
     fireEvent.scroll(document.body);
     expect(rect.mock.calls.length).toBe(calls + 1);
   });
-  it('窓の大きさが変わって置き直しても、上限が効いている一覧のスクロール位置は動かない', async () => {
+  it('ウィンドウの大きさが変わって置き直しても、上限が効いている一覧のスクロール位置は動かない', async () => {
     const { pop, rows } = await openAt(260, 380);
-    // 行は 600px 分。上限 300 のときの scrollTop の最大は 300、上限 246 なら 354。本物の窓は、上限を戻した時点で scrollTop を詰める。
+    // 行は 600px 分。上限 300 のときの scrollTop の最大は 300、上限 246 なら 354。本物のウィンドウは、上限を戻した時点で scrollTop を詰める。
     let stored = 0;
     const clamp = () => { stored = Math.min(stored, Math.max(0, 600 - parseFloat(pop.style.maxHeight || '300'))); };
     Object.defineProperty(rows, 'scrollTop', { configurable: true, get: () => stored, set: (v: number) => { stored = v; clamp(); } });
@@ -678,7 +678,7 @@ describe('PromptComposer の候補の高さ（窓に収める）', () => {
   });
 });
 
-describe('PromptComposer の道具の段と、カーソルの後ろの文', () => {
+describe('PromptComposer のツールの段と、カーソルの後ろの文', () => {
   it('「スキル」を押した文の後ろの文は、候補を入れても残る', async () => {
     const onValue = vi.fn();
     const { ta } = await mount({}, { onValue });
@@ -706,7 +706,7 @@ describe('PromptComposer の添付', () => {
   const png = () => new File([new Uint8Array([1, 2, 3])], '画面 1.png', { type: 'image/png' });
   const upload = () => vi.fn((f: File) => Promise.resolve({ path: `/Users/a/.agent-hangar/drops/1700-0-${f.name.replaceAll(' ', '_')}`, name: f.name, size: f.size }));
 
-  it('貼り付けたファイルを置き場に送り、絵の札で出す', async () => {
+  it('貼り付けたファイルを保存先に送り、絵のチップで出す', async () => {
     const up = upload();
     const onAttachments = vi.fn();
     const { ta } = await mount({ upload: up }, { onAttachments });
@@ -761,7 +761,7 @@ describe('PromptComposer の添付', () => {
       expect(notPrevented).toBe(true);
     });
   });
-  it('画像でないものは、拡張子の印の札にする', async () => {
+  it('画像でないものは、拡張子の印のチップにする', async () => {
     const { ta } = await mount({ upload: upload() });
     fireEvent.paste(ta, { clipboardData: { files: [new File(['x'], 'server.log')] } });
     await act(async () => {});
@@ -795,7 +795,7 @@ describe('PromptComposer の添付', () => {
     expect(up).not.toHaveBeenCalled();
     expect(notify).toHaveBeenCalledWith('big.bin は 20 MB を超えているため添付できません');
   });
-  it('送るのに失敗したら知らせを出し、札は足さない', async () => {
+  it('送るのに失敗したら知らせを出し、チップは足さない', async () => {
     const notify = vi.fn();
     const { ta } = await mount({ upload: () => Promise.reject(new Error('だめ')), notify });
     fireEvent.paste(ta, { clipboardData: { files: [png()] } });
@@ -841,7 +841,7 @@ describe('PromptComposer の添付', () => {
     if (!document.elementFromPoint) Object.defineProperty(document, 'elementFromPoint', { configurable: true, writable: true, value: () => null });
     return vi.spyOn(document, 'elementFromPoint').mockReturnValue(el);
   };
-  it('殻からのドロップは、落とした位置が欄のときだけ、届いたパスを添付にする', async () => {
+  it('Rust 側からのドロップは、落とした位置が欄のときだけ、到着したパスを添付にする', async () => {
     const onAttachments = vi.fn();
     const { ta } = await mount({}, { onAttachments });
     const hit = pointAt(ta);
@@ -853,7 +853,7 @@ describe('PromptComposer の添付', () => {
     expect(onAttachments).not.toHaveBeenCalled();
     hit.mockRestore();
   });
-  it('殻のドラッグが欄の上にある間だけ、落とせる印を付ける', async () => {
+  it('Rust 側のドラッグが欄の上にある間だけ、落とせる印を付ける', async () => {
     const { ta } = await mount();
     const box = ta.closest('.pc-box')!;
     const hit = pointAt(ta);
@@ -876,7 +876,7 @@ describe('PromptComposer の添付', () => {
     fireEvent.dragLeave(ta);
     expect(box).not.toHaveAttribute('data-drop');
   });
-  it('殻のドロップが届いたら、欄の中でも外でも、落とせる印を消す', async () => {
+  it('Rust 側のドロップが到着したら、欄の中でも外でも、落とせる印を消す', async () => {
     const { ta } = await mount();
     const box = ta.closest('.pc-box')!;
     const hit = pointAt(ta);
@@ -935,7 +935,7 @@ describe('PromptComposer の添付', () => {
     expect(onAttachments).not.toHaveBeenCalled();
     hit.mockRestore();
   });
-  it('開いたときに置き場から消えていた添付は、札から外す', async () => {
+  it('開いたときに保存先から消えていた添付は、チップから外す', async () => {
     const onAttachments = vi.fn();
     await mount({ existing: (paths) => Promise.resolve(paths.filter((p) => p.endsWith('b.png'))) }, { initial: [{ path: '/d/a.png', name: 'a.png', size: 1 }, { path: '/d/b.png', name: 'b.png', size: 1 }], onAttachments });
     expect(onAttachments).toHaveBeenLastCalledWith([{ path: '/d/b.png', name: 'b.png', size: 1 }]);
@@ -948,7 +948,7 @@ describe('PromptComposer の添付', () => {
   });
 });
 
-describe('PromptComposer の送っている最中の札', () => {
+describe('PromptComposer の送っている最中のチップ', () => {
   const file = (name: string) => new File([new Uint8Array([1])], name, { type: 'image/png' });
   /** 手で解決できる送信。呼んだ順に resolvers へ積む。 */
   function manual() {
@@ -959,7 +959,7 @@ describe('PromptComposer の送っている最中の札', () => {
     return { upload, resolvers };
   }
 
-  it('送っている間は「送っています」の札を出し、件数を知らせ、終わったら本物の札に替える', async () => {
+  it('送っている間は「送っています」のチップを出し、件数を知らせ、終わったら本物のチップに替える', async () => {
     const { upload, resolvers } = manual();
     const onPending = vi.fn();
     const { ta } = await mount({ upload }, { onPending });
@@ -976,7 +976,7 @@ describe('PromptComposer の送っている最中の札', () => {
     expect(within(real).getByRole('button', { name: 'a.png を削除' })).toBeInTheDocument();
     expect(onPending.mock.calls).toEqual([[1], [0]]);
   });
-  it('2 件送って後のほうが先に終わっても、札は渡した順に並ぶ', async () => {
+  it('2 件送って後のほうが先に終わっても、チップは渡した順に並ぶ', async () => {
     const { upload, resolvers } = manual();
     const onAttachments = vi.fn();
     const { ta } = await mount({ upload }, { onAttachments });
@@ -993,7 +993,7 @@ describe('PromptComposer の送っている最中の札', () => {
     expect(screen.getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))).toEqual(['a.png', 'b.png']);
     expect(document.querySelector('[aria-busy]')).toBeNull();
   });
-  it('失敗した送信の札は外し、件数を戻す。知らせは出す', async () => {
+  it('失敗した送信のチップは外し、件数を戻す。知らせは出す', async () => {
     const { upload, resolvers } = manual();
     const onPending = vi.fn();
     const notify = vi.fn();

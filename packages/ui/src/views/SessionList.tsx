@@ -23,7 +23,7 @@ const unset = (key: keyof SearchFilter) => ({ [key]: undefined }) as Partial<Sea
 /**
  * 件数つきの状態のタブ。押すと search.filter で状態を絞り、「すべて」は外す。いま選んでいるタブは何も出さない。
  * 数字を灯すのは hot のタブ（確認待ちが 1 件以上のとき）。
- * 選んだタブの塗りは 1 つだけ敷き、タブを替えると塗りがタブの間を滑る（Segmented と同じ useThumb。帯は折り返すので縦も合わせる）。件数は回す。
+ * 選んだタブの塗りは 1 つだけ敷き、タブを替えると塗りがタブの間を滑る（Segmented と同じ useThumb。タブバーは折り返すので縦も合わせる）。件数は回す。
  */
 export function StatusTabs(props: { tabs: StatusTabProps[]; tab: StatusTab }) {
   const emit = useEmit();
@@ -134,7 +134,7 @@ export function Filters(props: Pick<SessionListProps, 'filter' | 'projects'> & {
         <Listbox label={t('list.filter.project')} value={props.filter.projectId ?? ''} options={[{ value: '', label: t('list.filter.allProjects') }, ...props.projects.map((p) => ({ value: p.id, label: p.name }))]}
           onChange={(v) => emit({ type: 'search.filter', patch: { projectId: v || undefined } })} faceClassName="listbox-face listbox-pill" minWidth={280} searchPlaceholder={t('list.filter.projectSearch')} />
       )}
-      {/* 帯に無い期間（since:14d など）では、どの帯にも印を付けない。「全期間」に印が付くと、絞っていないように読める。 */}
+      {/* バーに無い期間（since:14d など）では、どのバーにも印を付けない。「全期間」に印が付くと、絞っていないように読める。 */}
       <Segmented label={t('list.filter.period')} value={period} options={periods}
         onChange={(v) => emit({ type: 'search.filter', patch: { days: v ? Number(v) : undefined } })} />
       {/* 条件をクリアしたときに欄の文字も消えるよう、値が変わったら作り直す。 */}
@@ -145,7 +145,7 @@ export function Filters(props: Pick<SessionListProps, 'filter' | 'projects'> & {
 
 /**
  * 条件の行。効いている条件、「条件をクリア」、件数を並べる（D1）。
- * 状態のタブだけで絞っているときは出さない。選んだタブと欄の札（is:done）が、同じ条件と件数を既に言っている。
+ * 状態のタブだけで絞っているときは出さない。選んだタブと欄のラベル（is:done）が、同じ条件と件数を既に言っている。
  * 語、期間、プロジェクト、ファイルのどれかが加わったら出す（そのときの件数はタブの数と違う）。
  */
 export function ConditionRow(props: Pick<SessionListProps, 'conditions' | 'tab' | 'filter' | 'loading' | 'total'>) {
@@ -153,7 +153,7 @@ export function ConditionRow(props: Pick<SessionListProps, 'conditions' | 'tab' 
   const t = useT();
   const tabOnly = props.tab !== 'all' && props.conditions.length === 1 && props.filter.status !== undefined;
   if (props.conditions.length === 0 || tabOnly) return null;
-  // 件数は条件に合う全件で、いまのページの範囲は下のページ送りの帯が言う。
+  // 件数は条件に合う全件で、いまのページの範囲は下のページ送りのバーが言う。
   const count = props.loading ? t('list.cond.searching') : t('list.cond.count', { n: fmt(props.total) });
   return (
     <div className="sessions-cond" role="status" aria-label={t('list.cond.label')}>
@@ -188,12 +188,12 @@ export type SessionListOptions = {
   projectFixed?: boolean;
   /** 検索の結果の末尾に「さらに読み込む」を出す。あれば、ページ送りの代わりに出る。 */
   loadMore?: { remaining: number; step: number; loading?: boolean; onLoad: () => void };
-  /** 行が 1 つも無いときに、既定の 1 行の代わりに出す札（ホームの初めての人の札）。 */
+  /** 行が 1 つも無いときに、既定の 1 行の代わりに出すカード（ホームの初めての人のカード）。 */
   empty?: ReactNode;
   /** 行の一覧の id と、開いたときにフォーカスを取るか。 */
   id?: string;
   autoFocus?: boolean;
-  /** 一覧の末尾に置くもの（プロジェクトの画面の、非対話の会話を畳んだまとまり）。 */
+  /** 一覧の末尾に置くもの（プロジェクトの画面の、非対話の会話を折りたたんだまとまり）。 */
   foot?: ReactNode;
 };
 
@@ -201,7 +201,7 @@ export type SessionListOptions = {
  * セッションの一覧。上から、件数つきの状態のタブ、欄と絞り込みのボタン、（開いていれば）絞り込み、読めなかったトークンの知らせ、条件の行、行、ページ送りの順に置く。
  * 見出しと器（.screen）は持たない。呼び手の器に直接並べ、一覧は器の高さを受け取る。
  * 一覧はいつも平らで、状態のタブで絞る。条件が無いときも節には分けない。
- * 動きの切替は外した。入力待ちと実行中は Home の帯が出し、ここでは is:running と is:waiting で届く。
+ * 動きの切替は外した。入力待ちと実行中は Home のバーが出し、ここでは is:running と is:waiting で到達できる。
  */
 export function SessionList(props: SessionListProps & SessionListOptions) {
   const emit = useEmit();
@@ -209,7 +209,7 @@ export function SessionList(props: SessionListProps & SessionListOptions) {
   const uid = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = `${uid}-filters`;
-  // 行の状態の札を押すと、そのタブへ移る（★ の E）。
+  // 行のステータスを押すと、そのタブへ移る（★ の E）。
   const badgeAction = (status: StatusFilter): UiAction => ({ type: 'search.filter', patch: { status } });
   const id = props.id ?? 'session-results';
   // 並びの替わりを知らせる範囲。タブ、語、条件、ページ、1 ページの件数が替わったら、一覧はいきなり替えて何も知らせない（⑥）。

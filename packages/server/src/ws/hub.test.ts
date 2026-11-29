@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { EventHub } from './hub.ts';
 
-// 画面から来る WebSocket の知らせ（onMessage と onClose）。ほかの PC の会話の見張り（peer/chat/viewer.ts）が使う。
+// 画面から来る WebSocket の知らせ（onMessage と onClose）。ほかの PC の会話の監視（peer/chat/viewer.ts）が使う。
 
 let server: http.Server;
 let hub: EventHub;
@@ -98,7 +98,7 @@ describe('EventHub の送り直しの間引き', () => {
     hub.broadcast({ type: 'project.upsert', project: project('p2') });
     hub.broadcast({ type: 'project.upsert', project: project('p1', { runningCount: 1 }) });
     hub.broadcast({ type: 'project.upsert', project: project('p1', { runningCount: 1 }) });
-    // 区切りに、間引かない知らせを送る。これが届けば、前のものは全部届いている。
+    // 区切りに、間引かない知らせを送る。これが到着すれば、前のものは全部到着している。
     hub.broadcast({ type: 'index.progress' } as never);
     await until(() => got.length === 4);
     expect(types(got)).toEqual(['project.upsert:p1:0', 'project.upsert:p2:0', 'project.upsert:p1:1', 'index.progress']);

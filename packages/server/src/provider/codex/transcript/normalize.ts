@@ -26,7 +26,7 @@ export const DROPPED_LINE_TYPES: ReadonlySet<string> = new Set(['world_state']);
 /** response_item のうち、同じ理由で捨てる種類。 */
 export const DROPPED_ITEM_TYPES: ReadonlySet<string> = new Set(['additional_tools']);
 
-/** 発話の写しや区切りの印で、会話の本文を作らない event_msg。ts だけ事実に残る。 */
+/** 発話のコピーや区切りの印で、会話の本文を作らない event_msg。ts だけ事実に残る。 */
 const SILENT_EVENTS: ReadonlySet<string> = new Set([
   'item_completed', 'user_message', 'agent_message', 'agent_reasoning', 'agent_reasoning_raw_content', 'agent_reasoning_section_break',
   'thread_settings_applied', 'task_started', 'exec_command_begin', 'exec_command_end', 'exec_command_output_delta', 'mcp_tool_call_begin', 'mcp_tool_call_end',
@@ -85,7 +85,7 @@ function isInjectedUser(payload: Rec, text: string): boolean {
   return Array.isArray(kinds) && kinds.length > 0 && !kinds.some((k) => typeof k === 'string' && k.startsWith('user.'));
 }
 
-/** 未知の行を meta に残すときの浅い写し。1KB に収める。 */
+/** 未知の行を meta に残すときの浅いコピー。1KB に収める。 */
 function shallow(payload: unknown): unknown {
   if (!isRec(payload)) return payload === undefined ? {} : { value: String(payload).slice(0, 200) };
   const out: Rec = {};
@@ -124,7 +124,7 @@ function singleExecCommand(js: string): string | null {
 
 type ToolCall = Extract<TranscriptEvent, { kind: 'tool_call' }>;
 
-/** Codex の道具を hangar の語彙（EDIT_TOOLS と toolSummary が読む名前）にそろえる。 */
+/** Codex のツールを hangar の語彙（EDIT_TOOLS と toolSummary が読む名前）にそろえる。 */
 function toolCallOf(seq: number, ts: number | undefined, toolId: string, name: string, namespace: string | undefined, input: unknown): ToolCall {
   if (namespace && namespace.startsWith('mcp__')) {
     const full = namespace.endsWith('__') ? `${namespace}${name}` : `${namespace}__${name}`;
@@ -231,7 +231,7 @@ function eventMsgEvents(p: Rec, seq: number, ts: number | undefined): Transcript
 
 /**
  * rollout の 1 行を、正規化イベントにする。seqStart はその行から出る最初のイベントの seq である。
- * 行の前後は見ない。同じ発話や同じトークンを写した行（event_msg の写しなど）は、行の種類だけで常にイベントを作らない。
+ * 行の前後は見ない。同じ発話や同じトークンをコピーした行（event_msg のコピーなど）は、行の種類だけで常にイベントを作らない。
  * 3 つ目の引数は agentId（Claude のサブエージェント用）で、Codex は使わない。
  */
 export function normalizeCodexRecord(raw: unknown, seqStart: number, _agentId?: string | null): TranscriptEvent[] {

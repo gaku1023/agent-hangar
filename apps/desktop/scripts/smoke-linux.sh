@@ -1,5 +1,5 @@
 #!/bin/sh
-# Linux の tar を、install.sh で空の HOME に入れ、サーバーを起こして応えるところまで見る。
+# Linux の tar を、install.sh で空の HOME に入れ、サーバーを起動して応えるところまで見る。
 # 使い方: smoke-linux.sh <tar> <install.sh> [ポート]
 # CI（ci.yml の linux-package）と release.yml の linux ジョブが同じ手順で回す。
 set -eu
@@ -24,7 +24,7 @@ hangar="$HOME/.local/bin/hangar"
 echo "== hangar --help"
 "$hangar" --help >/dev/null
 
-echo "== サーバーを起こす"
+echo "== サーバーを起動する"
 "$hangar" start --no-open --port "$port" >"$work/start.log" 2>&1 &
 pid=$!
 i=0

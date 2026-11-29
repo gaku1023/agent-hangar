@@ -8,9 +8,9 @@ import { buildManifest, platformOf, readEntries } from '../scripts/updater-manif
 
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// release.yml の publish ジョブが、各 OS の更新物の .sig から updater の目録（latest.json）を作る。
-// 形は tauri-plugin-updater の静的な目録（version、notes、pub_date、platforms の url と signature）である。
-describe('updater の目録', () => {
+// release.yml の publish ジョブが、各 OS の更新物の .sig から updater のマニフェスト（latest.json）を作る。
+// 形は tauri-plugin-updater の静的なマニフェスト（version、notes、pub_date、platforms の url と signature）である。
+describe('updater のマニフェスト', () => {
   it('Release の資産の名前から、updater の platform を決める', () => {
     expect(platformOf('Hangar-v1.5.0-macos-arm64.app.tar.gz')).toBe('darwin-aarch64');
     expect(platformOf('Hangar-v1.5.0-macos-x64.app.tar.gz')).toBe('darwin-x86_64');
@@ -41,7 +41,7 @@ describe('updater の目録', () => {
     expect(() => buildManifest({ ...base, tag: '1.5.0', entries: [{ asset: 'Hangar-v1.5.0-macos-arm64.app.tar.gz', signature: 's' }] })).toThrow();
   });
 
-  it('置き場の .sig を読み、名前と中身の組にする', () => {
+  it('ディレクトリの .sig を読み、名前と中身の組にする', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'updater-'));
     fs.writeFileSync(path.join(dir, 'Hangar-v1.5.0-macos-arm64.app.tar.gz'), 'bin');
     fs.writeFileSync(path.join(dir, 'Hangar-v1.5.0-macos-arm64.app.tar.gz.sig'), 'SIG-MAC\n');
@@ -53,7 +53,7 @@ describe('updater の目録', () => {
   });
 
   // CI の publish ジョブは npm ci をしないので、Node がそのまま型を剥がして動かせる形でなければならない。
-  it('Node だけで動き、目録を標準出力に書く', () => {
+  it('Node だけで動き、マニフェストを標準出力に書く', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'updater-'));
     fs.writeFileSync(path.join(dir, 'Hangar-v1.5.0-macos-arm64.app.tar.gz.sig'), 'SIG-MAC');
     const out = execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', path.join(app, 'scripts/updater-manifest.ts'), dir, 'v1.5.0', 'owner/repo'], { encoding: 'utf8' });
@@ -63,7 +63,7 @@ describe('updater の目録', () => {
     expect(m.notes).toBe('');
   });
 
-  it('リリースノートのファイルを渡せば、その中身を notes に入れる（アプリが更新の札と設定に出す）', () => {
+  it('リリースノートのファイルを渡せば、その中身を notes に入れる（アプリが更新の通知カードと設定に出す）', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'updater-'));
     fs.writeFileSync(path.join(dir, 'Hangar-v1.5.0-macos-arm64.app.tar.gz.sig'), 'SIG-MAC');
     const notes = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'notes-')), '1.5.0.md');

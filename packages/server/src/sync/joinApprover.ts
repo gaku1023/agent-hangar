@@ -241,7 +241,7 @@ export class JoinApprover {
         if (added) await this.undoEntry(p);
         if (gen !== this.gen) return;
         if (e instanceof RosterMissingError) {
-          // 新しい PC が期限まで待ち続けないよう、Worker では拒否として閉じる（届かなくても状態は変えない）。
+          // 新しい PC が期限まで待ち続けないよう、Worker では拒否として閉じる（到達しなくても状態は変えない）。
           await this.deps.wire.rejectJoinCode(cur.hash).catch(() => {});
           if (gen === this.gen) this.set({ kind: 'failed', message: translatorOf(this.deps.language)('sync.join.notSetUp') });
           return;
@@ -312,7 +312,7 @@ export class JoinApprover {
     if (this.st.kind !== 'idle') this.set({ kind: 'idle' });
   }
 
-  /** 止める（サーバを閉じる、同期の部品を組み直す）。Worker には何も送らず、状態も変えない。 */
+  /** 止める（サーバを閉じる、同期の部品を再構成する）。Worker には何も送らず、状態も変えない。 */
   stop(): void {
     this.halt();
   }

@@ -74,35 +74,35 @@ describe('PeerChatPane の状態ごとの描き分け', () => {
     expect(screen.getByRole('button', { name: /^送る/ })).toBeDisabled();
   });
 
-  it('作業中は「預ける」と中断を出し、中断で interrupt を送る', () => {
+  it('作業中は「送信予約」と中断を出し、中断で interrupt を送る', () => {
     const { actions } = mount(viewOf({ status: 'busy' }));
-    expect(screen.getByText('作業中に送ると、止まってから渡します')).toBeInTheDocument();
+    expect(screen.getByText('作業中に送ると、作業の終了後に送信します')).toBeInTheDocument();
     type('あとで');
-    fireEvent.click(screen.getByRole('button', { name: /^預ける/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^送信予約/ }));
     expect(actions[0]).toEqual({ type: 'peerChat.send', sessionId: 's1', body: { t: 'send', text: 'あとで' } });
     fireEvent.click(screen.getByRole('button', { name: /中断/ }));
     expect(actions[1]).toEqual({ type: 'peerChat.send', sessionId: 's1', body: { t: 'interrupt' } });
   });
 
-  it('預かりは会話の末尾の点線の吹き出しで、取り消すと cancel を送る（ほかの PC の預かりには取り消しが無い）', () => {
+  it('保留は会話の末尾の点線の吹き出しで、取り消すと cancel を送る（ほかの PC の保留には取り消しが無い）', () => {
     const { actions, container } = mount(viewOf({ status: 'busy', items: [ai('a1', '見ます')], queued: [queued('q1', 'あとで'), queued('q2', 'ほかの文', 'phone')] }));
     const bubbles = container.querySelectorAll('.pchat-queued');
     expect(bubbles).toHaveLength(2);
     expect(bubbles[0]).toHaveTextContent('あとで');
-    expect(bubbles[0]).toHaveTextContent('止まったら渡す');
+    expect(bubbles[0]).toHaveTextContent('作業終了後に送信');
     expect(bubbles[1]!.querySelector('.pchat-link')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '取り消す' }));
     expect(actions).toEqual([{ type: 'peerChat.send', sessionId: 's1', body: { t: 'cancel', queueId: 'q1' } }]);
   });
 
-  it('自分の預かりには「中断して渡す」があり、rush を送る。押した後は取り消しもボタンも消える', () => {
+  it('自分の保留には「中断して送信」があり、rush を送る。押した後は取り消しもボタンも消える', () => {
     const { actions, container } = mount(viewOf({ status: 'busy', queued: [queued('q1', 'あとで'), queued('q2', 'ほかの文', 'phone')] }));
     expect(container.querySelectorAll('.pchat-qbtn')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: '中断して渡す' }));
+    fireEvent.click(screen.getByRole('button', { name: '中断して送信' }));
     expect(actions).toEqual([{ type: 'peerChat.send', sessionId: 's1', body: { t: 'rush', queueId: 'q1' } }]);
     mount(viewOf({ status: 'busy', queued: [queued('q3', 'つぎ')], rushing: ['q3'] }));
     const last = [...document.querySelectorAll('.pchat-queued')].at(-1)!;
-    expect(last).toHaveTextContent('中断して渡しています');
+    expect(last).toHaveTextContent('中断して送信しています');
     expect(last.querySelector('.pchat-qbtn')).toBeNull();
     expect(last.querySelector('.pchat-link')).toBeNull();
   });
@@ -139,8 +139,8 @@ describe('PeerChatPane の状態ごとの描き分け', () => {
   });
 });
 
-describe('会話の中の札（3A）', () => {
-  it('許可の札の選択肢を押すと、そのキーで answer を送り、答えを待つ間（pending）は押せない', () => {
+describe('会話の中の確認（3A）', () => {
+  it('許可の確認の選択肢を押すと、そのキーで answer を送り、答えを待つ間（pending）は押せない', () => {
     const { actions, update } = mount(viewOf({ status: 'waiting', items: [ask()] }));
     expect(screen.getByText('git push origin fix')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '1. 許可' }));
@@ -149,12 +149,12 @@ describe('会話の中の札（3A）', () => {
     expect(screen.getByRole('button', { name: '2. 拒否' })).toBeDisabled();
   });
 
-  it('答えが付くと、札は閉じて答えの行（「Mac で許可」）に変わる', async () => {
+  it('答えが付くと、確認は閉じて答えの行（「Mac で許可」）に変わる', async () => {
     const { update, container } = mount(viewOf({ status: 'waiting', items: [ask()] }));
     expect(screen.queryByText('Mac で許可')).toBeNull();
     update(viewOf({ status: 'busy', items: [ask(true)] }));
     expect(screen.getByText('Mac で許可')).toBeInTheDocument();
-    // 選択肢は collapseOut で畳んでから外れる。
+    // 選択肢は collapseOut で折りたたんでから外れる。
     await waitFor(() => expect(screen.queryByRole('button', { name: '1. 許可' })).toBeNull());
     expect(container.querySelector('.pchat-ask')).toHaveAttribute('data-done', 'true');
     expect(container.querySelectorAll('.pchat-ask')).toHaveLength(1);
@@ -198,7 +198,7 @@ describe('会話の中の札（3A）', () => {
 });
 
 describe('入力欄へ戻る文（取り消し、渡せなかった、送れなかった）', () => {
-  it('restore が届くと欄に文が戻り、断りの理由が出る。打ちかけがあれば前に足す', () => {
+  it('restore が到着すると欄に文が戻り、断りの理由が出る。打ちかけがあれば前に足す', () => {
     const { update } = mount(viewOf({ status: 'busy' }));
     type('打ちかけ');
     update(viewOf({ status: 'busy', restore: { n: 1, text: '戻った文', images: [] }, notice: { n: 1, reason: 'offline' } }));
@@ -216,9 +216,9 @@ describe('入力欄へ戻る文（取り消し、渡せなかった、送れな�
     expect(box().value).toBe('戻った文');
   });
 
-  it('渡せなかった預かりが戻ったときは、その旨を出す', () => {
+  it('渡せなかった保留が戻ったときは、その旨を出す', () => {
     mount(viewOf({ status: 'idle', notice: { n: 1, reason: 'gone' }, restore: { n: 1, text: 'x', images: [] } }));
-    expect(screen.getByText('渡せなかったため入力欄に戻しました')).toBeInTheDocument();
+    expect(screen.getByText('送信できなかったため入力欄に戻しました')).toBeInTheDocument();
   });
 });
 
@@ -260,7 +260,7 @@ describe('@ と画像', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
-  it('画像を添付すると置き場へ送り、パスで渡す。形と大きさの決まりに合わないものは断る', async () => {
+  it('画像を添付すると保存先へ送り、パスで渡す。形と大きさの決まりに合わないものは断る', async () => {
     const upload = vi.fn(async (f: File) => ({ path: `/h/drops/1-1-${f.name}`, name: f.name, size: f.size }));
     const { actions, container } = mount(viewOf({ status: 'idle' }), assist({ upload }));
     const picker = screen.getByTestId('pchat-picker');
@@ -288,7 +288,7 @@ describe('動き（試作に合わせる）', () => {
     expect(container.querySelectorAll('.pchat-in')).toHaveLength(1);
   });
 
-  it('預かりが渡ると、会話に入った文が小さく弾む', () => {
+  it('保留が渡ると、会話に入った文が小さく弾む', () => {
     const { update, container } = mount(viewOf({ status: 'busy', items: [ai('a1', '見ます')], queued: [queued('q1', 'あとで')] }));
     expect(container.querySelectorAll('.pchat-deliver')).toHaveLength(0);
     act(() => { update(viewOf({ status: 'busy', items: [ai('a1', '見ます'), user('u9', 'あとで', MAC)], queued: [] })); });
@@ -299,8 +299,8 @@ describe('動き（試作に合わせる）', () => {
   });
 });
 
-describe('札の再び押せる状態と、受け付けない設定', () => {
-  it('答えが断られて pending が外れたら、同じ札をまた押せる', () => {
+describe('確認の再び押せる状態と、受け付けない設定', () => {
+  it('答えが断られて pending が外れたら、同じ確認をまた押せる', () => {
     const { actions, update } = mount(viewOf({ status: 'waiting', items: [ask()], answering: ['ask-1'] }));
     expect(screen.getByRole('button', { name: '1. 許可' })).toBeDisabled();
     update(viewOf({ status: 'waiting', items: [ask()], answering: [] }));
@@ -308,7 +308,7 @@ describe('札の再び押せる状態と、受け付けない設定', () => {
     expect(actions).toEqual([{ type: 'peerChat.send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } }]);
   });
 
-  it('受け付けない設定の PC は、札も入力欄も閉じ、理由を先に出す。会話は読める', () => {
+  it('受け付けない設定の PC は、確認も入力欄も閉じ、理由を先に出す。会話は読める', () => {
     mount(viewOf({ status: 'waiting', locked: true, items: [ai('a1', '読める会話'), ask()] }));
     expect(screen.getByText('読める会話')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1. 許可' })).toBeDisabled();
@@ -317,23 +317,23 @@ describe('札の再び押せる状態と、受け付けない設定', () => {
     expect(screen.getByText('Mac は、この操作を受け付けない設定です')).toBeInTheDocument();
   });
 
-  it('元の PC が答えられないと印を付けた札は、番号の釦を出さず、元の PC で答える案内を出す', () => {
+  it('元の PC が答えられないと印を付けた確認は、番号のボタンを出さず、元の PC で答える案内を出す', () => {
     mount(viewOf({ status: 'waiting', items: [ask(false, { answerable: false })] }));
     expect(screen.queryByRole('button', { name: /許可/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /拒否/ })).toBeNull();
-    expect(screen.getByText('この札は中身をここから確認できないため、答えられません。Mac の画面で答えると進みます')).toBeInTheDocument();
-    // 印の無い札は、これまでどおり押せる。
+    expect(screen.getByText('この質問は中身をここから確認できないため、答えられません。Mac の画面で答えると進みます')).toBeInTheDocument();
+    // 印の無い確認は、これまでどおり押せる。
     mount(viewOf({ status: 'waiting', items: [ask()] }));
     expect(screen.getAllByRole('button', { name: '1. 許可' })).toHaveLength(1);
   });
 
-  it('取り消し（預かりが消えるだけ）では弾まない', () => {
+  it('取り消し（保留が消えるだけ）では弾まない', () => {
     const { update, container } = mount(viewOf({ status: 'busy', items: [ai('a1', '見ます')], queued: [queued('q1', 'あとで')] }));
     update(viewOf({ status: 'busy', items: [ai('a1', '見ます')], queued: [] }));
     expect(container.querySelectorAll('.pchat-deliver')).toHaveLength(0);
   });
 
-  it('預かりの文と渡った文が違っても（元の PC が整えた文でも）、預かりが消えて文が現れれば渡ったとして弾む', () => {
+  it('保留の文と渡った文が違っても（元の PC が整えた文でも）、保留が消えて文が現れれば渡ったとして弾む', () => {
     const { update, container } = mount(viewOf({ status: 'busy', items: [ai('a1', '見ます')], queued: [queued('q1', 'あとで')] }));
     update(viewOf({ status: 'busy', items: [ai('a1', '見ます'), user('u9', 'あとで\n', MAC)], queued: [] }));
     expect(container.querySelectorAll('.pchat-deliver')).toHaveLength(1);

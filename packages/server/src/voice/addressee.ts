@@ -10,7 +10,7 @@ import { fold } from './hints.ts';
 
 /** 呼びかけ語だけを言った後、次の区間を呼ばれたものとして受ける長さ。 */
 export const CALLED_MS = 8000;
-/** 強い由来のターンの返答の後に開く窓の長さ。 */
+/** 強い由来のターンの返答の後に開く受付期間の長さ。 */
 export const WINDOW_MS = 10000;
 
 const CALL_HEADS = ['ねえ', 'ねー', 'ねぇ'];
@@ -21,7 +21,7 @@ export type AddrInput =
   | { kind: 'segment'; text: string; at: number }
   | { kind: 'holdStart' | 'holdEnd' | 'toggleOn' | 'toggleOff'; at: number }
   | { kind: 'replied'; at: number }
-  /** 送った文が統括へ届かなかった。送った扱いを取り消す（返答の待ちを立てない）。 */
+  /** 送った文が統括へ到達しなかった。送った扱いを取り消す（返答の待ちを立てない）。 */
   | { kind: 'sendFailed'; at: number }
   | { kind: 'meeting'; on: boolean; at: number }
   | { kind: 'tick'; at: number };
@@ -39,9 +39,9 @@ export type AddrState = {
   toggleFirst: boolean;
   /** 呼びかけ語だけを言った後、次の区間を受ける期限（この時刻を含まない）。 */
   calledUntil: number | null;
-  /** 窓の期限（この時刻を含まない）。 */
+  /** 受付期間の期限（この時刻を含まない）。 */
   windowUntil: number | null;
-  /** 最後に送ったのが強い由来で、まだ返答が来ていないか。来たら窓を開く。 */
+  /** 最後に送ったのが強い由来で、まだ返答が来ていないか。来たら受付期間を開く。 */
   awaitingStrongReply: boolean;
   /** 会議中か。 */
   meeting: boolean;
@@ -57,7 +57,7 @@ export function isWindowOpen(state: AddrState, at: number): boolean {
 
 /**
  * 区間の文の頭が「ねえ＋名前の読み」なら、その後ろの残り（頭の句読点と空白を除く）を返す。呼ばれていなければ null。
- * 比べるのはひらがなに寄せ、句読点と空白を除いた形で、返す残りは元の文から切り出す。
+ * 比べるのはひらがなに変換し、句読点と空白を除いた形で、返す残りは元の文から切り出す。
  */
 export function matchCall(text: string, callReading: string): string | null {
   const reading = fold(callReading);
@@ -149,7 +149,7 @@ export function addressee(state: AddrState, input: AddrInput, cfg: Cfg): [AddrSt
         s.calledUntil = null;
         send = { text, origin: 'voice-called' };
       } else if (s.windowUntil !== null) {
-        // 窓の区間は 1 回だけ送り、窓を閉じる。続きは呼びかけ語か押している間で受ける。
+        // 受付期間の区間は 1 回だけ送り、受付期間を閉じる。続きは呼びかけ語か押している間で受ける。
         s.windowUntil = null;
         send = { text, origin: 'voice-window' };
       }
@@ -163,19 +163,19 @@ export function addressee(state: AddrState, input: AddrInput, cfg: Cfg): [AddrSt
     s.toggleFirst = false;
   }
   if (cfg.mode !== 'always') {
-    // 常に聞くを外したら、呼ばれた後の待ちと窓を残さない。戻したときに古い窓で送らないため。
+    // 常に聞くを外したら、呼ばれた後の待ちと受付期間を残さない。戻したときに古い受付期間で送らないため。
     s.calledUntil = null;
     s.windowUntil = null;
   }
   return [s, { ...(send ? { send } : {}), ...(stopSpeaking ? { stopSpeaking } : {}), phase: phaseOf(s, cfg.mode) }];
 }
 
-/** 強い由来か。強い由来の返答の後だけ窓を開く。 */
+/** 強い由来か。強い由来の返答の後だけ受付期間を開く。 */
 export function isStrongOrigin(origin: OrchestratorOrigin): boolean {
   return origin === 'voice-held' || origin === 'voice-called' || origin === 'voice-toggle-first';
 }
 
-/** 期限を過ぎた待ちと窓を閉じた写しを返す。 */
+/** 期限を過ぎた待ちと受付期間を閉じたコピーを返す。 */
 function expire(state: AddrState, at: number): AddrState {
   const s = { ...state, heldTexts: [...state.heldTexts] };
   if (s.calledUntil !== null && at >= s.calledUntil) s.calledUntil = null;

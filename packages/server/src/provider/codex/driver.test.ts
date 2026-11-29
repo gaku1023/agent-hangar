@@ -25,7 +25,7 @@ const until = async (f: () => boolean, ms = 5000): Promise<void> => {
 };
 const alive = (pid: number): boolean => isProcessAlive(pid);
 
-// 偽の codex の app-server を本当に起こす（tmux は使わない。TUI は呼び手が argv を見るだけにする）。Windows の孫の停止は別の試験が受け持つ。
+// 偽の codex の app-server を本当に起動する（tmux は使わない。TUI は呼び手が argv を見るだけにする）。Windows の孫の停止は別の試験が受け持つ。
 posixDescribe('Codex の driver（materialize、plan、release、reattach）', () => {
   let dir: string;
   let cwd: string;
@@ -91,7 +91,7 @@ posixDescribe('Codex の driver（materialize、plan、release、reattach）', (
     expect(plan.argv.join(' ')).not.toContain(plan.secretEnv![TUI_TOKEN_ENV]!);
   });
 
-  it('アカウントの置き場（spec.env の CODEX_HOME）は app-server の環境に入る', async () => {
+  it('アカウントのディレクトリ（spec.env の CODEX_HOME）は app-server の環境に入る', async () => {
     const { d } = make();
     await d.launch.materialize!({ kind: 'start' }, spec({ env: { CODEX_HOME: '/h/.codex-b' } }));
     expect(boots()[0]!.env.CODEX_HOME).toBe('/h/.codex-b');
@@ -147,7 +147,7 @@ posixDescribe('Codex の driver（materialize、plan、release、reattach）', (
     expect(methods()).toContain('turn/start');
   });
 
-  it('初期プロンプトなし：thread/started を先に待ち、TUI（resume なし）がつないだら ID を拾う。拾うまでは resume を付けない', async () => {
+  it('初期プロンプトなし：thread/started を先に待ち、TUI（resume なし）がつないだら ID を取得する。取得するまでは resume を付けない', async () => {
     const { d } = make();
     const r = await d.launch.materialize!({ kind: 'start' }, spec());
     expect(r).toEqual({ providerSessionId: expect.stringMatching(/^pending:/), lateSessionId: expect.any(Promise) });
@@ -156,7 +156,7 @@ posixDescribe('Codex の driver（materialize、plan、release、reattach）', (
 
     const plan = d.launch.plan('/bin/codex', { kind: 'start', id: 'pending:abc' }, spec());
     expect(plan.argv).not.toContain('resume');
-    // 実物の TUI の真似：つないだ時点で thread/started が全接続に届く。
+    // 実物の TUI の真似：つないだ時点で thread/started が全接続に到着する。
     const info = d.served('s1')!;
     const ws = new WebSocket(`${info.url}/?tui=1&cwd=${encodeURIComponent(cwd)}`, { headers: { authorization: `Bearer ${info.token}` } });
     await new Promise((res) => ws.once('open', res));
@@ -195,7 +195,7 @@ posixDescribe('Codex の driver（materialize、plan、release、reattach）', (
     await until(() => !alive(pid));
   });
 
-  it('権限や推論が Codex に通らない値なら、app-server を起こさずに断る', async () => {
+  it('権限や推論が Codex に通らない値なら、app-server を起動せずに断る', async () => {
     const { d } = make();
     await expect(d.launch.materialize!({ kind: 'start' }, spec({ mode: 'plan', prompt: 'x' }))).rejects.toThrow(/unknown codex permission/);
     await expect(d.launch.materialize!({ kind: 'start' }, spec({ effort: 'a"b', prompt: 'x' }))).rejects.toThrow(/reasoning effort/);
@@ -211,7 +211,7 @@ posixDescribe('Codex の driver（materialize、plan、release、reattach）', (
     await expect(none.launch.materialize!({ kind: 'resume', id: EXT }, spec())).rejects.toThrow(/not found/);
   });
 
-  it('再開：app-server を起こし、thread/resume（cwd、権限）で開き、MCP がつながるのを待つ。最初の入力は流さない。TUI は resume <ID> でつなぐ', async () => {
+  it('再開：app-server を起動し、thread/resume（cwd、権限）で開き、MCP がつながるのを待つ。最初の入力は流さない。TUI は resume <ID> でつなぐ', async () => {
     const { d } = make({ knownThreads: [{ id: EXT, cwd: cwd }], mcpPendingPolls: 1 });
     const r = await d.launch.materialize!({ kind: 'resume', id: EXT }, spec({ mode: 'read-only' }));
     expect(r).toEqual({ providerSessionId: EXT });
@@ -259,14 +259,14 @@ posixDescribe('Codex の driver（materialize、plan、release、reattach）', (
     expect(methods()).toContain('sigterm');
   });
 
-  it('仮の ID（まだ最初の入力が無く、ID が分からない会話）の再開は、app-server を起こさずに同じ断りで返す', async () => {
+  it('仮の ID（まだ最初の入力が無く、ID が分からない会話）の再開は、app-server を起動せずに同じ断りで返す', async () => {
     const { d } = make();
     const err = (await d.launch.materialize!({ kind: 'resume', id: 'pending:abc' }, spec()).then(() => null, (e: unknown) => e)) as MessageError;
     expect(err.text?.key).toBe('run.agent.codex.noRollout');
     expect(fs.existsSync(log)).toBe(false);
   });
 
-  it('ログインしていないときは、app-server を起こさずに断る。ログイン済みなら通る', async () => {
+  it('ログインしていないときは、app-server を起動せずに断る。ログイン済みなら通る', async () => {
     const out = make({}, { loggedIn: async () => false });
     const err = (await out.d.launch.materialize!({ kind: 'start' }, spec({ prompt: 'x' })).then(() => null, (e: unknown) => e)) as MessageError;
     expect(err).toBeInstanceOf(MessageError);
@@ -297,7 +297,7 @@ posixDescribe('Codex の driver（materialize、plan、release、reattach）', (
     expect(d.served('s1')).toBeNull();
   });
 
-  it('hangar を起こし直したあと：レジストリから app-server を引き継ぎ（reattach）、止められる。止まったものは引き継げない', async () => {
+  it('hangar を再起動したあと：レジストリから app-server を引き継ぎ（reattach）、止められる。止まったものは引き継げない', async () => {
     const a = make({ turnMs: 30_000 });
     const r = await a.d.launch.materialize!({ kind: 'start' }, spec({ prompt: '長い' }));
     const id = (r as { providerSessionId: string }).providerSessionId;

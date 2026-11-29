@@ -13,10 +13,10 @@ const two = (over: Partial<State> = {}, tocPeek: string[] = []): State => ({
 });
 
 describe('分割のペインの右パネル', () => {
-  it('柱が閉じていれば、ペインの toc に従う', () => {
+  it('パネルが閉じていれば、ペインの toc に従う', () => {
     expect(presentPanes(two(), initialStore(), 0)?.toc).toEqual({ p1: true, p2: false });
   });
-  it('柱が開いている間は、全部畳み、tocPeek のペインだけ開く', () => {
+  it('パネルが開いている間は、全部折りたたみ、tocPeek のペインだけ開く', () => {
     expect(presentPanes(two({ orchestratorOpen: true }), initialStore(), 0)?.toc).toEqual({ p1: false, p2: false });
     expect(presentPanes(two({ orchestratorOpen: true }, ['p2']), initialStore(), 0)?.toc).toEqual({ p1: false, p2: true });
   });

@@ -14,7 +14,7 @@ let b: string;
 let ka: string;
 let kb: string;
 beforeEach(() => {
-  // Windows の一時の置き場は 8.3 の短い名前（RUNNER~1）で返り、native だけが長い名前に直す。鍵は native の実体で作る。
+  // Windows の一時のディレクトリは 8.3 の短い名前（RUNNER~1）で返り、native だけが長い名前に直す。鍵は native の実体で作る。
   root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-trust-')));
   fs.mkdirSync(path.join(root, 'home'));
   file = path.join(root, 'home', '.claude.json');
@@ -33,7 +33,7 @@ afterEach(() => {
 const read = () => JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
 
 describe('claudeJsonFor', () => {
-  it('最初のアカウント（置き場なし）はホームの直下、ほかは置き場の直下の .claude.json', () => {
+  it('最初のアカウント（ディレクトリなし）はホームの直下、ほかはディレクトリの直下の .claude.json', () => {
     expect(claudeJsonFor(null, '/h')).toBe(path.join('/h', '.claude.json'));
     expect(claudeJsonFor('/h/.claude-univ', '/h')).toBe(path.join('/h/.claude-univ', '.claude.json'));
   });
@@ -46,7 +46,7 @@ describe('信頼の鍵', () => {
   });
 
   it('Windows の path で作ったパスも、区切りだけを / にし、ドライブと大小はそのまま残す', () => {
-    // 置き場とリポジトリの根は path.join と realpath の形（\ 区切り）で来る。それを鍵にしたときの形を、Mac でも押さえる。
+    // ディレクトリとリポジトリの根は path.join と realpath の形（\ 区切り）で来る。それを鍵にしたときの形を、Mac でも押さえる。
     const ws = path.win32.resolve('D:\\Work');
     expect(toTrustKey(path.win32.join(ws, 'app', 'packages'), 'win32')).toBe('D:/Work/app/packages');
     expect(toTrustKey(path.win32.join('C:\\Users\\runneradmin', '.agent-hangar', 'quick-sessions'), 'win32')).toBe('C:/Users/runneradmin/.agent-hangar/quick-sessions');
@@ -90,7 +90,7 @@ describe('trustFolders', () => {
     expect(fs.existsSync(backups)).toBe(false);
   });
 
-  it('ファイルが無ければ作らない（まだ一度も claude を起こしていない置き場）', () => {
+  it('ファイルが無ければ作らない（まだ一度も claude を起動していないディレクトリ）', () => {
     const r = trustFolders(file, [a], { backupDir: backups });
     expect(r).toMatchObject({ added: [], backup: null, missing: true });
     expect(fs.existsSync(file)).toBe(false);
@@ -111,7 +111,7 @@ describe('trustFolders', () => {
     expect(read()).toEqual({ late: 1, projects: { '/late': { hasTrustDialogAccepted: false }, [ka]: { hasTrustDialogAccepted: true } } });
   });
 
-  it('置き場のフォルダがまだ無ければ（登録したばかりのアカウント）、投げずに missing で返す', () => {
+  it('ディレクトリのフォルダがまだ無ければ（登録したばかりのアカウント）、投げずに missing で返す', () => {
     const none = path.join(root, 'none', '.claude.json');
     expect(trustFolders(none, [a], { backupDir: backups })).toMatchObject({ added: [], backup: null, missing: true });
     expect(untrustedFolders(none, [a])).toBeNull();

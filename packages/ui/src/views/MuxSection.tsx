@@ -8,9 +8,9 @@ import { useT } from './primitives/language.tsx';
 
 /**
  * 設定のツールの節の先頭に置く、psmux（Windows）か tmux の状態（段 6 の B3）。
- * 見出しの札でインストール済みか未インストールかを出す（連携の節の札と同じ形）。
+ * 見出しのバッジでインストール済みか未インストールかを出す（連携の節のバッジと同じ形）。
  * 済んでいれば版とパスを、無ければ入れるコマンドを添える。
- * 再確認は、入れたあとにその場で探し直すボタンで、帯と始める前の案内と同じ操作（mux.recheck）である。
+ * 再確認は、入れたあとにその場で探し直すボタンで、バナーと始める前の案内と同じ操作（mux.recheck）である。
  */
 export function MuxSection(props: { mux: MuxStatus }) {
   const emit = useEmit();

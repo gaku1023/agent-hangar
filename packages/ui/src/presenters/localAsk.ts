@@ -3,9 +3,9 @@ import type { Store } from '../store/store.ts';
 import { answeredText, askModelOf, type AskCardModel } from './peerChat.ts';
 
 /**
- * この PC の会話の札（許可と質問。Claude Code、Codex、opencode）を、札の部品（views/AskCard.tsx）が描く値にする。
- * 本文の真上の帯とホームの行が使う。札が無い会話は null。
- * 答えられない札（answerable: false）は hostOnly を立てる。画面は「ターミナルを開く」ボタンだけを出す。
+ * この PC の会話の確認（許可と質問。Claude Code、Codex、opencode）を、確認の部品（views/AskCard.tsx）が描く値にする。
+ * 本文の真上のバナーとホームの行が使う。確認が無い会話は null。
+ * 答えられない確認（answerable: false）は hostOnly を立てる。画面は「ターミナルを開く」ボタンだけを出す。
  */
 export function presentLocalAsk(store: Store, sessionId: string, t: Translate): AskCardModel | null {
   const cur = store.localAsks[sessionId];
@@ -14,7 +14,7 @@ export function presentLocalAsk(store: Store, sessionId: string, t: Translate): 
   return askModelOf(t, cur.ask, { answered: cur.answered, hostOnly, pending: cur.pending, locked: false });
 }
 
-/** 本文の真上の帯の値。開いている会話に札があるときだけ持つ。 */
+/** 本文の真上のバナーの値。開いている会話に確認があるときだけ持つ。 */
 export type LocalAskBandProps = { sessionId: string; row: AskCardModel };
 
 export function presentLocalAskBand(store: Store, sessionId: string | null, t: Translate): LocalAskBandProps | null {

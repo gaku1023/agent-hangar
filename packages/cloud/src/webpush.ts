@@ -7,7 +7,7 @@
  *
  * 送り手の名乗りは RFC 8292（VAPID）である。
  * Worker が持つ ECDSA P-256 の鍵で ES256 の JWT に署名し、`Authorization: vapid t=<JWT>, k=<公開鍵>` で送る。
- * aud は endpoint の origin、exp は 12 時間後、sub は Worker の https の URL である（mailto: は使わない。持ち主のメールアドレスを push サービスに渡さない）。
+ * aud は endpoint の origin、exp は 12 時間後、sub は Worker の https の URL である（mailto: は使わない。所有者のメールアドレスを push サービスに渡さない）。
  *
  * 運ぶ本文は PC がスマホ用の鍵で封じた通知（shared の sealPhoneNotice）で、Worker は開けない。
  * ここで掛ける暗号は、その外側にもう 1 枚、push サービスに中身を見せないための封である。
@@ -27,7 +27,7 @@ const TAG_LEN = 16;
  */
 export const PUSH_PAYLOAD_MAX = RECORD_SIZE - HEADER_LEN - 1 - TAG_LEN;
 
-/** push サービスに頼む保持の時間（秒）。スマホの電源が切れていても、1 時間までは届け直してもらう。 */
+/** push サービスに頼む保持の時間（秒）。スマホの電源が切れていても、1 時間までは再配信してもらう。 */
 export const PUSH_TTL_SECONDS = 3600;
 /** VAPID の JWT の有効期間（秒）。RFC 8292 の上限は 24 時間で、ここでは 12 時間にする。 */
 export const VAPID_EXP_SECONDS = 12 * 3600;

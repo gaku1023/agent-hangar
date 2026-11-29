@@ -20,22 +20,22 @@ const nameOf = (prompt: string): string => {
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
-/** 回ごとの worktree の名前。予定の時刻を手元の時刻で MMDD-HHmm にして付ける。遅れて走った回も、走った時刻でなく予定の時刻で付く。 */
+/** 回ごとの worktree の名前。予定の時刻をローカルの時刻で MMDD-HHmm にして付ける。遅れて走った回も、走った時刻でなく予定の時刻で付く。 */
 export function worktreeForRun(base: string, plannedAt: number): string {
   const d = new Date(plannedAt);
   return `${base}-${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}`;
 }
 
 /**
- * 予定の account（id）がいまの組にまだあるか。無ければ、別のアカウントで黙って起こさず、その回を失敗にする。
- * 組が渡されていない（アカウントを使わない構成）ときも、頼まれた枠で起こせないので同じ扱いにする。
+ * 予定の account（id）がいまの組にまだあるか。無ければ、別のアカウントで黙って起動せず、その回を失敗にする。
+ * 組が渡されていない（アカウントを使わない構成）ときも、頼まれた枠で起動できないので同じ扱いにする。
  */
 function checkAccount(deps: ToolDeps, agent: AgentKind, id: string): void {
   const store = agent === 'codex' ? deps.codexAccounts : agent === 'claude-code' ? deps.accounts?.store : undefined;
   if (!store?.get(id)) throw new MessageError(msg('schedules.error.accountGone'));
 }
 
-/** 予定を流す。新しい会話を起こすか、既存の会話へ送る。動いている会話には送らず 'busy' を返す。止まっている会話は再開してから送る。 */
+/** 予定を流す。新しい会話を生成するか、既存の会話へ送る。動いている会話には送らず 'busy' を返す。止まっている会話は再開してから送る。 */
 export async function launchScheduled(deps: ToolDeps, s: { prompt: string; target: ScheduleTarget; plannedAt: number }, clock: WaitClock = REAL): Promise<{ sessionId: string } | 'busy'> {
   if (s.target.kind === 'new') {
     const t = s.target;

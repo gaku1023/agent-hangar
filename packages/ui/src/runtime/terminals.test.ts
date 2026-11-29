@@ -62,7 +62,7 @@ describe('createTerminalHost の ack', () => {
 });
 
 describe('createTerminalHost', () => {
-  it('最初のデータが届くまで painted は偽で、届いたら真になって知らせる', () => {
+  it('最初のデータが到着するまで painted は偽で、到着したら真になって知らせる', () => {
     const { host } = make();
     const cb = vi.fn();
     host.subscribe(cb);
@@ -571,7 +571,7 @@ describe('タブごとのつなぎ直し（F1）', () => {
   });
 });
 
-describe('届いた出力のまとめ書き', () => {
+describe('到着した出力のまとめ書き', () => {
   function makeFrames() {
     FakeWs.all = [];
     const terms: FakeTerm[] = [];

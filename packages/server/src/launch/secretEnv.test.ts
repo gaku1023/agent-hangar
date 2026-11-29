@@ -28,7 +28,7 @@ describe('secretEnvBody', () => {
 });
 
 describe('writeSecretEnv', () => {
-  it('<home>/run-env/<runId>.env に 0600 で書き、置き場は 0700 にする', () => {
+  it('<home>/run-env/<runId>.env に 0600 で書き、ディレクトリは 0700 にする', () => {
     const file = writeSecretEnv(home, 'run1', { OPENCODE_PASSWORD: 'secret' });
     expect(file).toBe(path.join(home, SECRET_ENV_DIR, 'run1.env'));
     expect(file).toBe(secretEnvPath(home, 'run1'));
@@ -36,7 +36,7 @@ describe('writeSecretEnv', () => {
     expectMode(file, 0o600);
     expectMode(path.dirname(file), 0o700);
   });
-  it('既にあるファイルと置き場の権限も絞り直す', () => {
+  it('既にあるファイルとディレクトリの権限も絞り直す', () => {
     const dir = path.join(home, SECRET_ENV_DIR);
     fs.mkdirSync(dir, { mode: 0o755 });
     fs.chmodSync(dir, 0o755);
@@ -83,7 +83,7 @@ describe('removeSecretEnv と pruneSecretEnvs', () => {
     expect(fs.existsSync(file)).toBe(false);
     expect(() => removeSecretEnv(home, 'run1')).not.toThrow();
   });
-  it('生きている run のもの以外を消し、関係の無いファイルには触らない。置き場が無くても投げない', () => {
+  it('生きている run のもの以外を消し、関係の無いファイルには触らない。ディレクトリが無くても投げない', () => {
     expect(pruneSecretEnvs(home, [])).toEqual([]);
     writeSecretEnv(home, 'alive', { A: 'x' });
     writeSecretEnv(home, 'gone', { A: 'x' });

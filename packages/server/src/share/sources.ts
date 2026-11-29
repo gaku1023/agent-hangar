@@ -140,7 +140,7 @@ function guessTransport(raw: unknown): ShareMcp['transport'] {
 
 export type ClaudeMcpOptions = {
   cwd: string;
-  /** ~/.claude.json（アカウントの置き場のもの）を読んだ値。 */
+  /** ~/.claude.json（アカウントのディレクトリのもの）を読んだ値。 */
   claudeJson: unknown;
   /** 作業フォルダの .mcp.json を読んだ値。無ければ null。 */
   mcpJson: unknown | null;
@@ -219,7 +219,7 @@ export type ShareSourcesOptions = {
   cwd: string;
   claudeDir: string;
   homeDir: string;
-  /** その置き場の .claude.json（claudeJsonFor で決める）。 */
+  /** そのディレクトリの .claude.json（claudeJsonFor で決める）。 */
   claudeJsonPath: string;
   env: Record<string, string | undefined>;
 };

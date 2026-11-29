@@ -52,7 +52,7 @@ describe('準備の確かめ', () => {
   });
 });
 
-describe('殻の操作', () => {
+describe('Rust 側の操作', () => {
   it('ログを開く、再起動、コピーは効果にする', () => {
     const { effects } = run([action({ type: 'shell.openLog' }), action({ type: 'shell.restart' }), action({ type: 'clipboard.copy', text: '~/.agent-hangar/desktop.log' })]);
     expect(effects).toEqual([{ kind: 'shell.openLog' }, { kind: 'shell.restart' }, { kind: 'clipboard.copy', text: '~/.agent-hangar/desktop.log' }]);

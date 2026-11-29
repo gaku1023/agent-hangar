@@ -1,5 +1,5 @@
 /**
- * Codex と opencode の札を画面から読む二つの読み手（codexDialog.ts、opencodeDialog.ts）の共通の部品。
+ * Codex と opencode の確認を画面から読む二つの読み手（codexDialog.ts、opencodeDialog.ts）の共通の部品。
  * 画面は capture-pane -p -e の文字列（SGR 付き）。色は読み手が必要なときだけ見る。
  */
 
@@ -37,7 +37,7 @@ export function unwrapShell(cmd: string): string {
 /** 命令の文を照合のために整える（包みを外し、空白を除く）。 */
 export const commandKey = (cmd: string): string => squash(unwrapShell(cmd));
 
-/** 空でない最後の n 行の、plain の中での添字の下限（それより前は札の外とみなす）。 */
+/** 空でない最後の n 行の、plain の中での添字の下限（それより前は確認の外とみなす）。 */
 export function lastNonBlankIndexes(lines: string[], n: number): number[] {
   const out: number[] = [];
   for (let i = lines.length - 1; i >= 0 && out.length < n; i--) if (lines[i]!.trim() !== '') out.push(i);

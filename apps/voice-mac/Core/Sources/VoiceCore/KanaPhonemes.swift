@@ -3,7 +3,7 @@
 // misaki/cutlet.py の HEPBURN と Cutlet._get_single_mapping を移したもの。
 // cutlet.py 自体は cutlet（https://github.com/polm/cutlet、MIT）を misaki が手直ししたもの。
 // misaki は辞書（unidic）の発音形から読むので、長音（とう → とー）は辞書が済ませている。
-// こちらは CFStringTokenizer の読み（りょうかい）から作るので、長音への寄せを足してある。
+// こちらは CFStringTokenizer の読み（りょうかい）から作るので、長音への統一を足してある。
 import Foundation
 
 private let hepburn: [String: String] = {
@@ -46,7 +46,7 @@ private let hepburn: [String: String] = {
 
 private let sutegana: Set<Character> = ["ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ"]
 
-/// カタカナをひらがなに寄せる（ー はそのまま）。
+/// カタカナをひらがなに揃える（ー はそのまま）。
 func toHiragana(_ s: String) -> String {
     var out = ""
     for u in s.unicodeScalars {
@@ -59,7 +59,7 @@ func toHiragana(_ s: String) -> String {
     return out
 }
 
-/// 辞書の発音形と同じく、伸ばす母音を ー に寄せる。
+/// 辞書の発音形と同じく、伸ばす母音を ー に揃える。
 /// お段＋う・お、う段＋う、え段＋い。
 private func foldLongVowels(_ hira: [Character]) -> [Character] {
     var out: [Character] = []

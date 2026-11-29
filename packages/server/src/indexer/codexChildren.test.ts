@@ -74,7 +74,7 @@ describe('前の版が独立した会話として索引した子を、起動時�
     expect(rows<{ ledger_key: string }>('select ledger_key from blob_uploads').map((r) => r.ledger_key)).toEqual([`codex/d/${P}/subagents/${A}.jsonl.gz`]);
   });
 
-  it('親が手元の索引に無い子は、独立した会話のまま残す（行を消さない）', async () => {
+  it('親がこの PC の索引に無い子は、独立した会話のまま残す（行を消さない）', async () => {
     fs.rmSync(path.join(home, rolloutName(P, '2026-11-25T20-14-16').rel));
     indexLikeOldVersion([A]);
     const s = svc();
@@ -122,7 +122,7 @@ describe('前の版が独立した会話として索引した子を、起動時�
     expect(rows<{ session_id: string; agent_id: string | null }>("select session_id, agent_id from transcript_files where agent = 'codex' order by agent_id").map((r) => [r.session_id === parentRow.id, r.agent_id])).toEqual([[true, null], [true, A], [true, B]]);
   });
 
-  it('手元のファイルが消えた行が 1 本あっても、済みの印は立つ', async () => {
+  it('この PC のファイルが消えた行が 1 本あっても、済みの印は立つ', async () => {
     indexLikeOldVersion([P, A, B]);
     fs.rmSync(path.join(home, rolloutName(B, '2026-11-25T20-14-36').rel));
     const s = svc();

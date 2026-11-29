@@ -1,5 +1,5 @@
 // drop：スクリーンショットを端末へドロップする。画像のパスが端末に入り、「この崩れを直して」と送ると、偽の claude が画像を読んで返事をする。
-// Hangar.app の殻は、落とされたファイルを写して `hangar:drop`（paths と位置）を頁へ送る。ブラウザではその知らせを自分で送って再現する。
+// Hangar.app の Rust 側は、落とされたファイルをコピーして `hangar:drop`（paths と位置）をページへ送る。ブラウザではその知らせを自分で送って再現する。
 import type { Scene } from '../kit.ts';
 
 const NAME = '料金カードの崩れを直す';
@@ -89,7 +89,7 @@ const scene: Scene = {
       };
     }, { svg: SVG, target });
     await c.sleep(500);
-    // tsx が関数に足す __name は頁に無いので、ここは文字列で渡す。
+    // tsx が関数に足す __name はページに無いので、ここは文字列で渡す。
     await page.evaluate(`new Promise((done) => {
       const t0 = performance.now();
       const step = (now) => {
@@ -117,7 +117,7 @@ const scene: Scene = {
     }
     await c.sleep(700);
     await page.keyboard.press('Enter');
-    await c.until('drop の台本', c.transcriptHas('金額の長さにも合わせて縮みます'), 40_000);
+    await c.until('drop のスクリプト', c.transcriptHas('金額の長さにも合わせて縮みます'), 40_000);
     await c.sleep(1500);
     await rec.save('drop');
     await close();

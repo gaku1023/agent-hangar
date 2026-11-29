@@ -26,12 +26,12 @@ import { addHookOrphan, bindingsForInbox, bindingsForRepo, dropHookOrphan, getBi
  *   結び付けを作るまでの組はメモリに持ち、removeRepoHookIfUnused が外す。
  *
  * 解除：
- * 受け箱を使う最後の結び付けが消えると、store が後片付けの預かり（event_hook_orphans）に 1 行を残す。
- * 結び付けの行はもう無いので、webhook の ID と受け箱の ID はこの預かりから引く。
- * removeRepoHookIfUnused（repo ごと）と sweep（全部）が、webhook を外し、受け箱を消し、預かりを消す。
+ * 受け箱を使う最後の結び付けが消えると、store が後片付けの保留分（event_hook_orphans）に 1 行を残す。
+ * 結び付けの行はもう無いので、webhook の ID と受け箱の ID はこの保留分から引く。
+ * removeRepoHookIfUnused（repo ごと）と sweep（全部）が、webhook を外し、受け箱を消し、保留分を消す。
  * 404 は成功とみなす。
  * 403（もう管理者でない）は webhook を外せないので諦め、受け箱だけ消す。
- * それ以外の失敗（gh が無い、ネットワーク、クラウド未設定）では預かりを残し、次の sweep が続きをする。
+ * それ以外の失敗（gh が無い、ネットワーク、クラウド未設定）では保留分を残し、次の sweep が続きをする。
  * どちらも投げない。
  *
  * 秘密の値、受け箱の ID、URL は、ログにも失敗の文にも出さない。
@@ -59,7 +59,7 @@ export type EventHooksDeps = {
   db: Db;
   /**
    * 今の受け箱の口。
-   * 同期が組み直されると別のものになるので、毎回引く。
+   * 同期が作り直されると別のものになるので、毎回引く。
    * 使えないとき（クラウド未設定、口の無い client）は null。
    */
   api: () => Pick<InboxApi, 'createInbox' | 'deleteInbox'> | null;
@@ -70,13 +70,13 @@ export type EventHooksDeps = {
   baseUrl: () => string | null;
   /**
    * 受け箱を作ったか消した。
-   * スマホの呼び鈴を、受け箱だけを使う利用者にも開けるために知らせる。
+   * スマホの常時接続を、受け箱だけを使う利用者にも開けるために知らせる。
    */
   onInboxChanged?: () => void;
   env?: NodeJS.ProcessEnv;
   /**
    * gh を探す口。
-   * 試験が差し替える（既定は findTool で、PATH のほかに既知の置き場も見るので、環境に gh があると見つかる）。
+   * 試験が差し替える（既定は findTool で、PATH のほかに既知の保存先も見るので、環境に gh があると見つかる）。
    */
   findGh?: (env: NodeJS.ProcessEnv) => string | null;
   capture?: Capture;
@@ -111,7 +111,7 @@ export class EventHooks {
    */
   private sweepWaiting: Promise<void> | null = null;
   /**
-   * 外しきれなかった預かりの、次に試してよい時刻と、今の間隔。
+   * 外しきれなかった保留分の、次に試してよい時刻と、今の間隔。
    * メモリだけで持ち、再起動で忘れる。
    */
   private readonly retry = new Map<string, { at: number; wait: number }>();
@@ -187,7 +187,7 @@ export class EventHooks {
     if (!r.ok || hookId === null) {
       // 付けられなかった。
       // 作った受け箱は要らないので消す。
-      // 消せなければ預かりに残し、次の sweep で消す。
+      // 消せなければ保留分に残し、次の sweep で消す。
       addHookOrphan(this.d.db, { inboxId, repo, webhookId: null }, this.now());
       await this.drain([{ inboxId, repo, webhookId: null }]);
       if (r.ok) return { status: 'failed', message: 'gh printed no hook id' };
@@ -202,7 +202,7 @@ export class EventHooks {
    * その repo の結び付けが 1 つも無ければ、webhook と受け箱を外す。
    * 結び付けを消したあとと、結び付けを作れなかったときに呼ぶ。
    * まだ使っているなら何もしない。
-   * 結び付けを消した分の預かりは store が残しているので、ここでは預かりを片付ける。
+   * 結び付けを消した分の保留分は store が残しているので、ここでは保留分を片付ける。
    */
   removeRepoHookIfUnused(repo: string): Promise<void> {
     return this.locked(async () => {
@@ -218,7 +218,7 @@ export class EventHooks {
   }
 
   /**
-   * 預かっている後片付けを全部進める。
+   * 保留している後片付けを全部進める。
    * 結び付けを消したあとと、起動のときに呼ぶ。
    */
   sweep(): Promise<void> {
@@ -232,8 +232,8 @@ export class EventHooks {
   }
 
   /**
-   * 預かりを 1 件ずつ片付ける。
-   * 外しきれたものだけ預かりから消す。
+   * 保留分を 1 件ずつ片付ける。
+   * 外しきれたものだけ保留分から消す。
    */
   private async drain(orphans: HookOrphan[]): Promise<void> {
     for (const o of orphans) {
@@ -245,7 +245,7 @@ export class EventHooks {
           continue;
         }
         // 外すと決めた組は、付けたばかりの組の控えからも捨てる。
-        // 残すと、次の ensureRepoHook が外した後の組を返し、結び付けが何も届かない受け箱を指す。
+        // 残すと、次の ensureRepoHook が外した後の組を返し、結び付けが何も到着しない受け箱を指す。
         this.forgetPending(o.inboxId);
         if ((this.retry.get(o.inboxId)?.at ?? 0) > this.now()) continue;
         if (o.webhookId !== null && o.repo !== null && REPO_RE.test(o.repo)) {
@@ -278,7 +278,7 @@ export class EventHooks {
     }
   }
 
-  /** 外しきれなかった預かりの次の試しを、間隔を倍にして遅らせる。 */
+  /** 外しきれなかった保留分の次の試しを、間隔を倍にして遅らせる。 */
   private later(inboxId: string): void {
     const wait = Math.min((this.retry.get(inboxId)?.wait ?? RETRY_FIRST_MS / 2) * 2, RETRY_MAX_MS);
     this.retry.set(inboxId, { at: this.now() + wait, wait });
@@ -320,7 +320,7 @@ export class EventHooks {
       setBindingInbox(this.d.db, bindingId, { inboxId, inboxPublicKey: keys.publicKey, inboxPrivateKey: keys.privateKey });
     } catch {
       // 結び付けが先に消えた。
-      // 作った受け箱は預かりに回す。
+      // 作った受け箱は保留分に回す。
       addHookOrphan(this.d.db, { inboxId, repo: null, webhookId: null }, this.now());
       await this.drain([{ inboxId, repo: null, webhookId: null }]);
       return { status: 'failed', message: 'binding is gone' };

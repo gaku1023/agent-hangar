@@ -53,11 +53,11 @@ import { saveRemoteUrl, watchRemoteUrl } from '../mobile/remoteUrl.ts';
 import { isFolderTrustRow, watchTrustDialog, type FolderTrustLive } from './folderTrust.ts';
 import type { Timers } from '../sync/engine.ts';
 
-/** 生きた run の heartbeat をこの間隔で更新する。手元だけの書き込みで、共有の changes には積まない（同期の版 6）。 */
+/** 生きた run の heartbeat をこの間隔で更新する。ローカルだけの書き込みで、共有の changes には積まない（同期の版 6）。 */
 const HEARTBEAT_MS = 30_000;
 /**
- * stir（run の出入り、登録の変化、端末の中継の終わり）の後、終了の見張りを短い周期で回す長さ。
- * claude は登録を消してから終わり、tmux の画面はその後に閉じるので、登録の変化の直後の 1 回では消えた画面を拾えないことがある。
+ * stir（run の出入り、登録の変化、端末の中継の終わり）の後、終了の監視を短い周期で回す長さ。
+ * claude は登録を消してから終わり、tmux の画面はその後に閉じるので、登録の変化の直後の 1 回では消えた画面を読み取れないことがある。
  */
 export const RUN_STIR_MS = 10_000;
 /** 応答に載せる外部コマンドの失敗の長さの上限。 */
@@ -82,7 +82,7 @@ export function safeErrorText(language: Language, token: string, e: unknown): st
 const TERMINATE_MS = 10_000;
 /**
  * tmux のセッションに渡す環境に、UTF-8 の文字のロケールを足す。
- * tmux の新しいセッションはサーバの環境を継ぎ、.app から起こした hangar が立てたサーバには LANG が無い。
+ * tmux の新しいセッションはサーバの環境を継ぎ、.app から起動した hangar が立てたサーバには LANG が無い。
  * ロケールが無いと、claude が選んだ範囲を写すときの pbcopy が日本語を読めず、クリップボードを空にする。
  * 呼び手（ターミナルのシェル）が LC_ALL か LC_CTYPE を決めていれば、そちらを使う。
  */
@@ -104,7 +104,7 @@ const PENDING_SWEEP_MS = 60_000;
 /**
  * hangar が持つ serve につながる run（opencode）の、TUI の包みが終わったかを見る間隔。
  * opencode の TUI が閉じても Claude の登録のようには何も変わらず stir されないので、待機の周期（RUN_IDLE_POLL_MS）で 2 回抜けるのを待つと 5〜19 秒かかっていた。
- * 包みの生存は kill(pid, 0) で見るだけで、子プロセスを起こさない。
+ * 包みの生存は kill(pid, 0) で見るだけで、子プロセスを起動しない。
  */
 export const WRAPPER_WATCH_MS = 500;
 /**
@@ -122,18 +122,18 @@ export { RunError };
 
 export type LaunchResult = LaunchResultDto;
 /** interrupted は、中断の群を記録し直したとき（起動の見回りと、tmux のサーバが消えたとき）に、新しい群を渡す。 */
-/** remoteUrl は、--remote-control で起こした run の画面から Remote Control の URL を拾い、run_remote_urls に書いたこと。 */
+/** remoteUrl は、--remote-control で起動した run の画面から Remote Control の URL を検出し、run_remote_urls に書いたこと。 */
 export type RunListener = { runStarted?(r: LaunchResult): void; runUpdated?(run: RunDto): void; runEnded?(run: RunDto): void; tabChanged?(tab: TabDto): void; interrupted?(group: InterruptedDto | null): void; remoteUrl?(e: { runId: string; sessionId: string; url: string }): void };
 /**
  * live は実行中の一覧（agent/liveHub.ts の LiveHub）である。外で動いている会話の再開を断り、引き取りと attach が外で動く claude の pid とバックグラウンドの id を引くのに使う。
  * 渡さなければ一覧を読まない構成として動き、見回りは pid の生存だけで run を閉じるかを決める。
- * agents は sessions.provider の値から driver を引く口（agent/agents.ts）、claude はその中の Claude の driver で、attach のような Claude にしか無い起こし方に直に使う。組み立てるのは boot/agents.ts である。
+ * agents は sessions.provider の値から driver を引く口（agent/agents.ts）、claude はその中の Claude の driver で、attach のような Claude にしか無い起動方法に直に使う。組み立てるのは boot/agents.ts である。
  * procs は外のプロセスに触る口で、テストでは差し替える。
- * panes は run とシェルタブの画面に触る口（tmux/pane.ts）。無ければ起動を断り、見張りは何も閉じない。
+ * panes は run とシェルタブの画面に触る口（tmux/pane.ts）。無ければ起動を断り、監視は何も閉じない。
  * accounts はアカウントの解決（runs/accounts.ts）。渡さなければ、アカウントを使わない構成として動く。
  * language は、Claude に渡す指示とシェルタブの名前の言語。組み立てる側が、設定を読む関数を渡す。
  * injection は、Claude に渡す指示のうち、区切りの問いの段とターンの意図の段を足すか。起動のたびに読むので、設定の変更は次の起動から効く。渡さなければ両方を足す。
- * 失敗（RunError）の文は鍵のまま投げ、経路と MCP の道具が出すときに言語を選ぶので、ここでは決めない。
+ * 失敗（RunError）の文は鍵のまま投げ、経路と MCP のツールが出すときに言語を選ぶので、ここでは決めない。
  */
 /**
  * エージェントごとの断りの文。opencode の文は鍵ごと変えず、Codex は別の鍵（run.agent.codex.*）を持つ。
@@ -153,13 +153,13 @@ export function agentEnabledLabel(agent: AgentKind): Message {
   return msg(AGENT_ENTRY[agent].enabledLabelKey ?? 'settings.label.opencodeEnabled');
 }
 
-export type RunManagerDeps = { db: Db; deviceId: string; home: string; panes: PaneOps | null; /** 設定の tmux のパス（Windows は psmux）。起動の前に実物を確かめる。渡さなければ確かめない。 */ muxPath?: () => string | null; claudeBin: string | null; claudeDir: string; port: number; token: string; shell?: string; /** 動いている OS。試験で差し替える。 */ platform?: NodeJS.Platform; live?: Pick<LiveHub, 'current' | 'isLive'>; agents: Agents; claude: ClaudeDriver; procs?: ProcOps; now?: () => number; sleep?: (ms: number) => Promise<void>; accounts?: RunAccounts; /** Claude Code の形式のずれを受け取る口（provider/claude-code/compat/）。 */ compat?: CompatSink; language: GetLanguage; injection?: () => InjectionParts; /** Remote Control（--remote-control）を足してよいか。account は起こすアカウント、env はそのアカウントの置き場を足した後の、利用者が足した環境（呼び出し側が自分の環境と合わせて判定する）。渡さなければ足さない。 */ remoteControl?: (o: { account: Account | null; env: Record<string, string | undefined> }) => boolean; /** pid のプロセスが生きているか。試験で差し替える。渡さなければ platform/proc.ts の isAlive。 */ pidAlive?: (pid: number) => boolean; /** claude を起こす直前に、その置き場（CLAUDE_CONFIG_DIR、最初のアカウントは null）の .claude.json へ cwd のフォルダの信頼を書く（projects/folderTrust.ts の trustBeforeLaunch）。渡さなければ書かない。 */ trustFolder?: (configDir: string | null, cwd: string) => void; /** フォルダの信頼の確認（会話の前に出る）を実行中の一覧へ載せる写し（runs/folderTrust.ts）。渡さなければ確認を見張らない。 */ trustLive?: FolderTrustLive; /** Remote Control の URL を拾う見張りと、包みの見張り（watchWrappers）の時計。試験で差し替える。渡さなければ本物のタイマー。 */ timers?: Pick<Timers, 'setInterval' | 'clearInterval'>; /** そのエージェントを起こしてよいか（opencode は設定の opencodeEnabled）。渡さなければ Claude Code だけ。 */ agentEnabled?: (kind: AgentKind) => boolean; /** Claude Code 以外のエージェントの実行ファイル。見つからなければ null。Claude は claudeBin を使う。 */ agentBin?: (kind: AgentKind) => string | null; /** 外のターミナルで打ったそのエージェントのコマンドを受けるか（opencode は設定の opencodeIntercept）。渡さなければ受けない。Claude の包みはこれを見ない。 */ terminalIntercept?: (kind: AgentKind) => boolean; /** 起動前の準備の進みを配る口（runs/launchPrep.ts）。渡さなければ準備をしない。 */ preps?: LaunchPreps; /** 手元の状態を共有の行へ書くまで、idle と busy を保留する長さ（ms）。試験で差し替える。 */ liveShareHoldMs?: number; /** 統括（docs/design.md「統括」）の今の設定。渡せば、その会話の起動に専用の cwd、モデル、effort、役の文、permissions を足せる。渡さなければ統括を起こせない。 */ orchestrator?: () => OrchestratorSetting; /** 統括の指示文へ足す人格の名前と口調（設定の voice）。口調が空なら何も足さない。 */ orchestratorPersona?: () => { name: string; tone: string } | null };
+export type RunManagerDeps = { db: Db; deviceId: string; home: string; panes: PaneOps | null; /** 設定の tmux のパス（Windows は psmux）。起動の前に実物を確かめる。渡さなければ確かめない。 */ muxPath?: () => string | null; claudeBin: string | null; claudeDir: string; port: number; token: string; shell?: string; /** 動いている OS。試験で差し替える。 */ platform?: NodeJS.Platform; live?: Pick<LiveHub, 'current' | 'isLive'>; agents: Agents; claude: ClaudeDriver; procs?: ProcOps; now?: () => number; sleep?: (ms: number) => Promise<void>; accounts?: RunAccounts; /** Claude Code の形式のずれを受け取る口（provider/claude-code/compat/）。 */ compat?: CompatSink; language: GetLanguage; injection?: () => InjectionParts; /** Remote Control（--remote-control）を足してよいか。account は起動するアカウント、env はそのアカウントのディレクトリを足した後の、利用者が足した環境（呼び出し側が自分の環境と合わせて判定する）。渡さなければ足さない。 */ remoteControl?: (o: { account: Account | null; env: Record<string, string | undefined> }) => boolean; /** pid のプロセスが生きているか。試験で差し替える。渡さなければ platform/proc.ts の isAlive。 */ pidAlive?: (pid: number) => boolean; /** claude を起動する直前に、そのディレクトリ（CLAUDE_CONFIG_DIR、最初のアカウントは null）の .claude.json へ cwd のフォルダの信頼を書く（projects/folderTrust.ts の trustBeforeLaunch）。渡さなければ書かない。 */ trustFolder?: (configDir: string | null, cwd: string) => void; /** フォルダの信頼の確認（会話の前に出る）を実行中の一覧へ載せるコピー（runs/folderTrust.ts）。渡さなければ確認を監視しない。 */ trustLive?: FolderTrustLive; /** Remote Control の URL を検出する監視と、包みの監視（watchWrappers）の時計。試験で差し替える。渡さなければ本物のタイマー。 */ timers?: Pick<Timers, 'setInterval' | 'clearInterval'>; /** そのエージェントを起動してよいか（opencode は設定の opencodeEnabled）。渡さなければ Claude Code だけ。 */ agentEnabled?: (kind: AgentKind) => boolean; /** Claude Code 以外のエージェントの実行ファイル。見つからなければ null。Claude は claudeBin を使う。 */ agentBin?: (kind: AgentKind) => string | null; /** 外のターミナルで打ったそのエージェントのコマンドを受けるか（opencode は設定の opencodeIntercept）。渡さなければ受けない。Claude の包みはこれを見ない。 */ terminalIntercept?: (kind: AgentKind) => boolean; /** 起動前の準備の進みを配る口（runs/launchPrep.ts）。渡さなければ準備をしない。 */ preps?: LaunchPreps; /** ローカルの状態を共有の行へ書くまで、idle と busy を保留する長さ（ms）。試験で差し替える。 */ liveShareHoldMs?: number; /** 統括（docs/design.md「統括」）の今の設定。渡せば、その会話の起動に専用の cwd、モデル、effort、役の文、permissions を足せる。渡さなければ統括を生成できない。 */ orchestrator?: () => OrchestratorSetting; /** 統括の指示文へ足す人格の名前と口調（設定の voice）。口調が空なら何も足さない。 */ orchestratorPersona?: () => { name: string; tone: string } | null };
 
 /** 起動の途中を知らせる口。onPending は ID を後で決める driver（opencode）が仮の行を作った直後に呼ぶ（準備の前）。 */
 export type LaunchHooks = { onPending?: (sessionId: string) => void };
 
 type ProjectInfo = { id: string; name: string; path: string | null; resolved: boolean };
-/** baseInput が Remote Control を足すかを決めるための、起こすアカウントと環境。渡さない起動（試験のための口など）は足さない。userArgs は利用者がターミナルで付けた引数。 */
+/** baseInput が Remote Control を足すかを決めるための、起動するアカウントと環境。渡さない起動（試験のための口など）は足さない。userArgs は利用者がターミナルで付けた引数。 */
 type RemoteControlAsk = { account: Account | null; env?: Record<string, string>; userArgs?: string[] };
 
 type SessionRow = { id: string; provider: string; provider_session_id: string; project_id: string | null; cwd: string };
@@ -191,11 +191,11 @@ export class RunManager {
   /** 区切りを付けたので落としにいった run。tmux から消えたのを見たときに、終わり方を parked と書くために持つ。 */
   private lastPendingSweep = 0;
   private parking = new Map<string, 'parked' | 'killed'>();
-  /** startOrchestrator が起こしている会話の id。設定の sessionId に書かれるまでの間も、baseInput が統括として扱うため。 */
+  /** startOrchestrator が起動している会話の id。設定の sessionId に書かれるまでの間も、baseInput が統括として扱うため。 */
   private orchestrating = new Set<string>();
   /**
    * 一覧に無かった生きた run ごとの、続けて抜けた見回りの回数と、最初に抜けたときに tmux のサーバごと消えて見えたか（mux）。
-   * 一覧に出たら消す。メモリだけに持ち、サーバを起こし直したら数え直す。
+   * 一覧に出たら消す。メモリだけに持ち、サーバを再起動したら数え直す。
    */
   private misses = new Map<string, { count: number; mux: boolean }>();
   /**
@@ -203,9 +203,9 @@ export class RunManager {
    * 一覧から抜けた最初の見回りで読み、run が一覧に戻るか閉じるまで覚える（wrapperAlive）。
    */
   private wrapperPids = new Map<string, number | null>();
-  /** 包みの見張り（watchWrappers）が読んだ包みの pid。ログに `start pid=` が書かれてから覚え、run が閉じたら消す。 */
+  /** 包みの監視（watchWrappers）が読んだ包みの pid。ログに `start pid=` が書かれてから覚え、run が閉じたら消す。 */
   private watchedWrappers = new Map<string, number>();
-  /** 包みの見張りが、包みが終わったと見た run。一覧から 1 回抜けただけで閉じる（MISSES_TO_END を待たない）。 */
+  /** 包みの監視が、包みが終わったと見た run。一覧から 1 回抜けただけで閉じる（MISSES_TO_END を待たない）。 */
   private wrappersGone = new Set<string>();
   private wrapperWatch: ReturnType<Timers['setInterval']> | null = null;
   /** この時刻までは、生きた run が無くても一覧を読む（REVIVE_WATCH_MS）。 */
@@ -218,11 +218,11 @@ export class RunManager {
   private readonly accounts: RunAccounts;
   /** いまの言語で引く。指示とタブの名前にだけ使う。 */
   private readonly tr: Translate;
-  /** --remote-control で起こした run の、URL を拾う見張りの止め口。run が終わったら止める。 */
+  /** --remote-control で起動した run の、URL を検出する監視の止め口。run が終わったら止める。 */
   private remoteWatches = new Map<string, () => void>();
-  /** 信頼の確認を見張る run と、その会話の確認の行（providerSessionId）。 */
+  /** 信頼の確認を監視する run と、その会話の確認の行（providerSessionId）。 */
   private trustWatches = new Map<string, { stop: () => void; providerSessionId: string }>();
-  /** Claude の driver。attach のような Claude にしか無い起こし方に、直に使う。 */
+  /** Claude の driver。attach のような Claude にしか無い起動方法に、直に使う。 */
   private readonly claude: ClaudeDriver;
   /** sessions.provider の値から driver を引く（agent/agents.ts）。 */
   private readonly agents: Agents;
@@ -261,7 +261,7 @@ export class RunManager {
     this.deps.panes = panes;
   }
 
-  /** Settings で claudePath が変わったときに差し替える。これから起こす run が新しい場所を使う。 */
+  /** Settings で claudePath が変わったときに差し替える。今後起動する run が新しい場所を使う。 */
   setClaudeBin(claudeBin: string | null): void {
     this.deps.claudeBin = claudeBin;
   }
@@ -295,9 +295,9 @@ export class RunManager {
   }
 
   /**
-   * 起こすための画面の口。口が無いのに加えて、設定の tmux のパスが指すものが無いか実行できなければ断る。
+   * 起動するための画面の口。口が無いのに加えて、設定の tmux のパスが指すものが無いか実行できなければ断る。
    * 口はパスが入っていれば作られるので、指したファイルが後から消えても残る。そのまま進むと、ペインを開く段で初めて失敗する。
-   * 引き取り（adopt）は外の claude を止めたあとに開くので、それでは元の会話を止めたまま終わる。だから起こす前にここで確かめる。
+   * 引き取り（adopt）は外の claude を止めたあとに開くので、それでは元の会話を止めたまま終わる。だから起動する前にここで確かめる。
    * 止める、画面を読むといった既存の run への操作は、この確かめを通さない（panes()）。
    */
   private startPanes(): PaneOps {
@@ -312,9 +312,9 @@ export class RunManager {
   }
 
   /**
-   * この PC でセッションを起こせるかだけを確かめ、起こせなければ起動と同じ RunError で断る。何も書かない。
+   * この PC でセッションを生成できるかだけを確かめ、起動できなければ起動と同じ RunError で断る。何も書かない。
    * 引き継ぎ（sync/takeover.ts）はほかの PC の会話を停止してからこの PC で再開するので、頼む前に確かめる。
-   * 確かめないと、相手を止めたあとで再開に失敗する（adopt が startPanes を止める前に通すのと同じ理由）。
+   * 確かめないと、他の PC を止めたあとで再開に失敗する（adopt が startPanes を止める前に通すのと同じ理由）。
    * 確かめる実行ファイルは会話のエージェントで決める。opencode の会話は、再開（resumeMaterialized）と同じく設定と opencode の有無を見て、claude は見ない。
    * claude の無い PC（opencode だけ入れた PC）でも opencode の会話を引き継げるようにするためである。
    * 会話を渡さないか、行が無ければ Claude として見る。
@@ -334,13 +334,13 @@ export class RunManager {
 
   /**
    * claude の絶対パス。分からなければ起動そのものを断る。
-   * tmux のペインは hangar の PATH を継ぐので、.app から起こしたときは裸の `claude` を引けない。
+   * tmux のペインは hangar の PATH を継ぐので、.app から起動したときは裸の `claude` を引けない。
    * 引けない名前をそのまま渡すと、応答は成功のままペインの中で 127 で落ち、
    * 利用者はターミナルを開くまで理由が分からない。だから渡す前にここで止める。
    */
   private claudeBin(): string {
     if (!this.deps.claudeBin) throw new RunError(400, msg('run.launch.claudeMissing', { label: msg('settings.label.claudePath') }));
-    // npm で入れた古い Claude Code は Windows で claude.cmd になる。.cmd は cmd.exe 越しにしか起こせず、
+    // npm で入れた古い Claude Code は Windows で claude.cmd になる。.cmd は cmd.exe 越しにしか起動できず、
     // 注入するシステムプロンプトのような改行や引用符を含む引数を安全に渡せない。
     if (needsShell(this.deps.claudeBin, this.deps.platform)) throw new RunError(400, msg('run.launch.claudeIsCmd', { label: msg('settings.label.claudePath') }));
     return this.deps.claudeBin;
@@ -348,8 +348,8 @@ export class RunManager {
 
   /**
    * Claude Code 以外のエージェントの実行ファイル。見つからなければ起動そのものを断る。
-   * Windows で npm の包み（opencode.cmd）が .exe に読み替えられずに届いたら、それも入口で断る（Claude の claudeIsCmd と同じ扱い）。
-   * .cmd は tmux（psmux）から直に起こせず、そのまま渡すと serve を起こした後に TUI が EINVAL で落ち、理由が画面に出ないためである。
+   * Windows で npm の包み（opencode.cmd）が .exe に読み替えられずに到着したら、それも入口で断る（Claude の claudeIsCmd と同じ扱い）。
+   * .cmd は tmux（psmux）から直に起動できず、そのまま渡すと serve を起動した後に TUI が EINVAL で落ち、理由が画面に出ないためである。
    */
   private agentBin(agent: AgentKind): string {
     const bin = this.deps.agentBin?.(agent) ?? null;
@@ -379,7 +379,7 @@ export class RunManager {
    */
   private precheck(cwd: string, o: { create?: boolean; mayCreate?: boolean; agent?: AgentKind } = {}): PaneOps {
     if (!o.create && !o.mayCreate && !isDirectory(cwd)) throw new RunError(400, msg('run.launch.dirMissing', { path: cwd }));
-    // claude の場所は Claude を起こすときだけ確かめる。ほかのエージェントの実行ファイルは、行を作る前に呼び手が確かめる（agentBin）。
+    // claude の場所は Claude を起動するときだけ確かめる。ほかのエージェントの実行ファイルは、行を作る前に呼び手が確かめる（agentBin）。
     if ((o.agent ?? DEFAULT_AGENT) === DEFAULT_AGENT) this.claudeBin();
     const panes = this.startPanes();
     if (o.create) fs.mkdirSync(cwd, { recursive: true });
@@ -410,7 +410,7 @@ export class RunManager {
   /**
    * 再開とフォークの作業ディレクトリ（runs/handover.ts の resumeTarget）。
    * 前の PC のパスは、この PC のプロジェクトの場所に読み替える。共有の行の sessions.cwd は書き換えない。
-   * プロジェクトに属する会話で、この PC に場所が無いときは、起こす前に場所が無いと断る。
+   * プロジェクトに属する会話で、この PC に場所が無いときは、起動する前に場所が無いと断る。
    * プロジェクトに属さない会話は今までどおり sessions.cwd を使い、無ければ precheck が断る。
    * ここではフォルダを作らない。ほかの PC のクイックセッションの quick-sessions/<元のフォルダ名> は、起動の確かめ（precheck）が通ってから作る。
    */
@@ -422,19 +422,19 @@ export class RunManager {
   }
 
   /**
-   * 「この PC で再開」が本文を写す前に呼ぶ。この PC で起こせない会話なら、写す前に断る。
-   * 無いセッションはここでは断らずに null を返す。写しの側が「トランスクリプトがありません」で断る。
+   * 「この PC で再開」が本文を写す前に呼ぶ。この PC で起動できない会話なら、写す前に断る。
+   * 無いセッションはここでは断らずに null を返す。コピーの側が「トランスクリプトがありません」で断る。
    */
   resumeCwdOf(sessionId: string): string | null {
     const s = this.db.prepare('select * from sessions where id = ? and deleted_at is null').get(sessionId) as SessionRow | undefined;
-    // 確かめるだけなので、クイックセッションのフォルダはまだ作らない。写しに失敗したときに空のフォルダを残さないためである。
+    // 確かめるだけなので、クイックセッションのフォルダはまだ作らない。コピーに失敗したときに空のフォルダを残さないためである。
     return s ? this.cwdFor(s).path : null;
   }
 
   /**
    * 下ごしらえの要る driver（opencode）の会話を「この PC で再開」するとき、ほかの PC の本文を取り込む前に呼ぶ（sync/opencodeResume.ts）。
    * 再開（resumeMaterialized）と同じ理由（設定が切、動いている run、実行ファイルが無い、場所が無い）で断り、通れば再開する場所を返す。
-   * opencode の import は無い場所を断るので、ほかの PC のクイックセッションのフォルダはここで作る。serve は起こさない。
+   * opencode の import は無い場所を断るので、ほかの PC のクイックセッションのフォルダはここで作る。serve は起動しない。
    */
   prepareResumeDir(sessionId: string): string {
     const s = this.session(sessionId);
@@ -460,13 +460,13 @@ export class RunManager {
 
   /**
    * claude に足す `--remote-control` の名前。足さないときは null。
-   * 足してよいかは、起こすアカウントと、そのアカウントの置き場を足した後の環境で決める（deps.remoteControl）。
+   * 足してよいかは、起動するアカウントと、そのアカウントのディレクトリを足した後の環境で決める（deps.remoteControl）。
    * 利用者がターミナルで自分の引数に付けているとき（--remote-control、--rc）と、対話でない起動（-p、--print）では足さない。
    */
   private remoteControlFor(rc: RemoteControlAsk | undefined, o: { projectId: string | null; name?: string; prompt?: string; handoverFrom?: string }): string | null {
     if (!rc || !this.deps.remoteControl) return null;
     if (rc.userArgs?.some((a) => a === '--remote-control' || a.startsWith('--remote-control=') || a === '--rc' || a.startsWith('--rc=') || a === '-p' || a === '--print')) { console.log('[runs] launching without --remote-control (user-args)'); return null; }
-    // launch() と同じ決め方で、利用者が自分で付けた置き場（rc.env）があればそれを優先する。未登録の置き場は認証を知れないので足さない。
+    // launch() と同じ決め方で、利用者が自分で付けたディレクトリ（rc.env）があればそれを優先する。未登録のディレクトリは認証を知れないので足さない。
     const own = rc.env?.CLAUDE_CONFIG_DIR;
     const account = own ? this.accounts.byDir(own) : rc.account;
     if (own && !account) { console.log('[runs] launching without --remote-control (unregistered-config-dir)'); return null; }
@@ -476,7 +476,7 @@ export class RunManager {
   }
 
   /**
-   * 起こすものの指定（agent/types.ts の LaunchSpec）のうち、環境を除いた部分。環境はアカウントを決めた後に launch が足す。
+   * 起動するものの指定（agent/types.ts の LaunchSpec）のうち、環境を除いた部分。環境はアカウントを決めた後に launch が足す。
    * エージェントに渡すのは本体のトークンではなく、この run 専用の秘密である。
    * 本体のトークンを渡すと、claude は自分の設定ファイルを読んで共通の /mcp と /api に回れる。
    * 秘密をどう渡すか（Claude は 0600 のファイルに置き、パスだけを argv に載せる）は driver が決める。
@@ -487,9 +487,9 @@ export class RunManager {
     const claude = agent === DEFAULT_AGENT;
     const orch = this.orchestratorOf(sessionId);
     if (orch) {
-      // 統括は、起こすたび（新しい起動も再開も）に同じ指定にする。プロジェクトの段は足さず、手を動かす道具は禁じ、Remote Control は付けない。
-      // 手を動かす道具の禁じ方はエージェントで違う。Claude は run の settings の permissions、Codex は sandbox を read-only にし、承認を never にして昇格も求められなくする（hangar の MCP の道具は承認なしで通る）。
-      // opencode は、全部を断って hangar の MCP の道具だけを通す規則を、serve の設定と会話の permissions に重ねる（handsOff）。effort と agent（mode）は渡さない。
+      // 統括は、起動するたび（新しい起動も再開も）に同じ指定にする。プロジェクトの段は足さず、手を動かすツールは禁じ、Remote Control は付けない。
+      // 手を動かすツールの禁じ方はエージェントで違う。Claude は run の settings の permissions、Codex は sandbox を read-only にし、承認を never にして昇格も求められなくする（hangar の MCP のツールは承認なしで通る）。
+      // opencode は、全部を断って hangar の MCP のツールだけを通す規則を、serve の設定と会話の permissions に重ねる（handsOff）。effort と agent（mode）は渡さない。
       const opencode = agent === 'opencode';
       return {
         cwd,
@@ -531,15 +531,15 @@ export class RunManager {
   }
 
   /**
-   * 今の役の文の版（文の sha256 の先頭 16 桁）。統括の run を起こすたびに runs.launch_params の roleHash に記録する。
-   * 見張り（orchestrator/keeper.ts）は、動いている統括の版がこれと違えば、手すきのときに同じ会話を再開し直す（docs/design.md「統括」の役の文）。
+   * 今の役の文の版（文の sha256 の先頭 16 桁）。統括の run を起動するたびに runs.launch_params の roleHash に記録する。
+   * keeper（orchestrator/keeper.ts）は、動いている統括の版がこれと違えば、手すきのときに同じ会話を再開し直す（docs/design.md「統括」の役の文）。
    */
   orchestratorRoleHash(): string {
     const text = this.orchestratorRole().map((e) => `${e.key}\n${e.text}`).join('\n');
     return createHash('sha256').update(text).digest('hex').slice(0, 16);
   }
 
-  /** その run を起こしたときの役の文の版。統括でない run と、この記録より前の run は null。 */
+  /** その run を起動したときの役の文の版。統括でない run と、この記録より前の run は null。 */
   roleHashOf(runId: string): string | null {
     const row = this.db.prepare('select launch_params from runs where id = ?').get(runId) as { launch_params: string | null } | undefined;
     try {
@@ -548,7 +548,7 @@ export class RunManager {
     } catch { return null; }
   }
 
-  /** 統括として起こす会話か。起こしている最中の会話と、設定の sessionId の会話。 */
+  /** 統括として起動する会話か。起動している最中の会話と、設定の sessionId の会話。 */
   private orchestratorOf(sessionId: string): OrchestratorSetting | null {
     const o = this.deps.orchestrator?.();
     if (!o) return null;
@@ -556,11 +556,11 @@ export class RunManager {
   }
 
   /**
-   * 統括の会話を新しく起こす（docs/design.md「統括」）。
-   * cwd は hangar の置き場の下の専用のディレクトリで、プロジェクトには属さない。
+   * 統括の会話を新しく生成する（docs/design.md「統括」）。
+   * cwd は hangar のディレクトリの下の専用のディレクトリで、プロジェクトには属さない。
    * account は設定のアカウントの id で、省けばいまのアカウント。
    * 起動の指定（モデル、effort、役の文、permissions）は baseInput が統括として足す。設定の sessionId に書くのは呼び手（OrchestratorKeeper）である。
-   * agent は統括を起こすエージェントで、省けば Claude Code。Claude Code は今までどおり同期で返す。
+   * agent は統括を生成するエージェントで、省けば Claude Code。Claude Code は今までどおり同期で返す。
    * Codex は会話の ID を先に決めないので、一般の起動と同じ下ごしらえ（startMaterialized）を待つ Promise を返す。
    */
   startOrchestrator(o?: { account?: string; agent?: typeof DEFAULT_AGENT }): LaunchResult;
@@ -622,7 +622,7 @@ export class RunManager {
 
   /**
    * Claude にしか無い操作（フォーク、attach、引き取り、アカウントの切り替え）を、そのエージェントが持たなければ入口で断る（driver の caps）。
-   * 'resume' は同期の再開（resume）の口で、Claude だけにする。opencode の再開は serve を起こし直すのを待つので、非同期の resumeWith（resumeMaterialized）が受ける。
+   * 'resume' は同期の再開（resume）の口で、Claude だけにする。opencode の再開は serve を再起動するのを待つので、非同期の resumeWith（resumeMaterialized）が受ける。
    * 同期の再開を使うターミナルの包み方と「この PC で再開」は、opencode の会話では断ったままにする。
    */
   private assertCan(s: SessionRow, what: keyof AgentDriver['caps'] | 'resume'): void {
@@ -631,22 +631,22 @@ export class RunManager {
     if (!ok) throw new RunError(400, agentMsg.actionUnsupported(d.kind));
   }
 
-  /** 起こす前に新しい会話の ID を決める。ID を後で知る driver は、起動を async にするまで受けない。 */
+  /** 起動する前に新しい会話の ID を決める。ID を後で知る driver は、起動を async にするまで受けない。 */
   private newSessionId(driver: AgentDriver): string {
     if (!driver.launch.newSessionId) throw new Error(`agent ${driver.kind} cannot choose a session id before launch`);
     return driver.launch.newSessionId();
   }
 
   /**
-   * run の行を作り、tmux セッションでエージェントを起こす。失敗したら run を閉じて 400 を投げる。
-   * plan は、アカウントの置き場を足した後の環境を受けて、driver が組み立てた起動（agent/types.ts の LaunchPlan）を返す。
+   * run の行を作り、tmux セッションでエージェントを起動する。失敗したら run を閉じて 400 を投げる。
+   * plan は、アカウントのディレクトリを足した後の環境を受けて、driver が組み立てた起動（agent/types.ts の LaunchPlan）を返す。
    */
-  private launch(o: { sessionId: string; cwd: string; kind: RunKind; plan: (env: Record<string, string>) => LaunchPlan; params: LaunchParams; env?: Record<string, string>; account?: Account | null; /** cwd がまだ無く、確かめが通ったら作る（precheck の create）。 */ createFolder?: boolean; /** 起こすエージェント。省けば Claude Code。 */ agent?: AgentKind }): LaunchResult {
+  private launch(o: { sessionId: string; cwd: string; kind: RunKind; plan: (env: Record<string, string>) => LaunchPlan; params: LaunchParams; env?: Record<string, string>; account?: Account | null; /** cwd がまだ無く、確かめが通ったら作る（precheck の create）。 */ createFolder?: boolean; /** 起動するエージェント。省けば Claude Code。 */ agent?: AgentKind }): LaunchResult {
     const agent = o.agent ?? DEFAULT_AGENT;
     // フォルダを作るのは確かめの後で、信頼を書く（trustFolder）より前である。作ったフォルダに信頼を書く。
     const panes = this.precheck(o.cwd, { create: o.createFolder, agent });
-    // 利用者が自分で付けた CLAUDE_CONFIG_DIR（o.env）は、アカウントの置き場で上書きしない。
-    // その置き場が登録済みならそのアカウントとして、未登録なら何も記録しない。呼び手が別のアカウントを渡していても、実際に動く置き場に合わせる。
+    // 利用者が自分で付けた CLAUDE_CONFIG_DIR（o.env）は、アカウントのディレクトリで上書きしない。
+    // そのディレクトリが登録済みならそのアカウントとして、未登録なら何も記録しない。呼び手が別のアカウントを渡していても、実際に動くディレクトリに合わせる。
     const own = o.env?.CLAUDE_CONFIG_DIR;
     const account = own ? this.accounts.byDir(own) : o.account ?? null;
     const env = { ...this.accounts.envFor(own ? null : account, agent), ...o.env };
@@ -664,7 +664,7 @@ export class RunManager {
     const inline = runCommand({ runId, wrapper, log, command: plan.argv, unset: plan.unset, secretEnvFile });
     const argvFile = commandBytes(inline.command) > ARGV_INLINE_MAX ? argvFilePath(this.deps.home, runId) : undefined;
     const wrapped = argvFile ? runCommand({ runId, wrapper, log, command: plan.argv, unset: plan.unset, secretEnvFile, argvFile }) : inline;
-    // クイックセッションの置き場と、同意を得た作業フォルダでは、信頼の確認を出さずに始められるよう、起こすアカウントの設定に前もって書く。
+    // クイックセッションのディレクトリと、同意を得た作業フォルダでは、信頼の確認を出さずに始められるよう、起動するアカウントの設定に前もって書く。
     // 書けなくても（Claude Code がロックを握っている、設定が壊れているなど）起動は止めない。そのときは claude がいつもどおり確認を出す。
     try {
       // 信頼は Claude の .claude.json に書くものなので、ほかのエージェントでは書かない。
@@ -673,7 +673,7 @@ export class RunManager {
       console.error('[runs] フォルダの信頼を書けませんでした', e instanceof Error ? e.message : e);
     }
     const now = this.now();
-    // 統括の run には、渡した役の文の版を添える（見張りが古い役の文のまま動いている統括を見分ける）。
+    // 統括の run には、渡した役の文の版を添える（keeper が古い役の文のまま動いている統括を見分ける）。
     const stored = this.orchestratorOf(o.sessionId) ? { ...params, roleHash: this.orchestratorRoleHash() } : params;
     upsertShared(this.db, 'runs', { id: runId, session_id: o.sessionId, device_id: this.deps.deviceId, kind: o.kind, tmux_name: tmuxName, pid: null, launch_params: JSON.stringify(stored), started_at: now, ended_at: null, end_reason: null, heartbeat_at: now }, this.deps.deviceId);
     try {
@@ -694,7 +694,7 @@ export class RunManager {
     } catch (e) {
       console.error('[runs] ログの掃除に失敗しました', e instanceof Error ? e.message : e);
     }
-    // 異常終了などで消し損ねた MCP の設定と秘密を、ここで拾う。中に鍵が入っているので残さない。
+    // 異常終了などで消し損ねた MCP の設定と秘密を、ここで検出する。中に鍵が入っているので残さない。
     this.pruneMcpConfigs(alive.map((r) => r.sessionId));
     this.pruneSecretEnvs(alive.map((r) => r.id));
     const result: LaunchResult = { run: getRun(this.db, runId)!, sessionId: o.sessionId, tabs: listTabs(this.db, runId) };
@@ -705,8 +705,8 @@ export class RunManager {
   }
 
   /**
-   * --remote-control で起こした run の画面を読み、Remote Control の URL を拾う（mobile/remoteUrl.ts）。
-   * claude は URL を見出しに出すだけで、ほかに取り出す口が無い。拾えたら run_remote_urls に書き、remoteUrl で知らせる。
+   * --remote-control で起動した run の画面を読み、Remote Control の URL を検出する（mobile/remoteUrl.ts）。
+   * claude は URL を見出しに出すだけで、ほかに取り出す口が無い。検出できたら run_remote_urls に書き、remoteUrl で知らせる。
    * 起動から 60 秒で諦め、run が終わったら止める。
    */
   private watchRemoteUrl(runId: string, sessionId: string, tmuxName: string, panes: PaneOps): void {
@@ -729,7 +729,7 @@ export class RunManager {
   }
 
   /**
-   * 起こした claude が会話の前に出す「フォルダの信頼」の確認を見張る（runs/folderTrust.ts）。
+   * 起動した claude が会話の前に出す「フォルダの信頼」の確認を監視する（runs/folderTrust.ts）。
    * claude は確認に答えるまで登録も本文も作らず、live が無いまま止まって見える。
    * 登録が現れるまで画面を読み、確認が出ている間、その会話を入力待ち（FolderTrust）として実行中の一覧へ載せる。
    * 登録が現れるか run が終わったら止める。
@@ -813,7 +813,7 @@ export class RunManager {
    * 起動の途中で落ちて残った、仮の ID（pending:…）のままの行を片付ける。
    * 仮の ID は、準備中、起動中、画面をつないだ後の ID 待ちの 3 つの段で使う。どの段でも、起動が成功すれば run が生きるか、本当の ID に替わる。
    * 長く経っても run が 1 本も無く、仮の ID のままなら、準備の途中でサーバが落ちたか、画面を開く前に失敗したものである。
-   * run が終わったあとに仮の ID のまま残った行（最初の入力の前に終わった Codex の会話）は、終了の札を出すので消さない。
+   * run が終わったあとに仮の ID のまま残った行（最初の入力の前に終わった Codex の会話）は、終了の通知カードを出すので消さない。
    * 本文は生まれていないので、行を消す。1 分に 1 回だけ見る。
    */
   sweepStalePending(): void {
@@ -828,18 +828,18 @@ export class RunManager {
     }
   }
 
-  /** そのエージェントを起こしてよいか。Claude Code はいつでも起こせる。MCP の create_session が start の前に断るために読む。 */
+  /** そのエージェントを起動してよいか。Claude Code はいつでも起動できる。MCP の create_session が start の前に断るために読む。 */
   agentEnabled(kind: AgentKind): boolean {
     return kind === DEFAULT_AGENT || (this.deps.agentEnabled?.(kind) ?? false);
   }
 
   /**
-   * 新しいセッションを起こす。検査をすべて先に済ませてから行を作る。
-   * agent を省けば Claude Code で起こす。ID を先に決めない driver（opencode）は、下ごしらえ（materialize）を待つので非同期である。
+   * 新しいセッションを生成する。検査をすべて先に済ませてから行を作る。
+   * agent を省けば Claude Code で起動する。ID を先に決めない driver（opencode）は、下ごしらえ（materialize）を待つので非同期である。
    */
   async start(params: LaunchParams, hooks: LaunchHooks = {}): Promise<LaunchResult> {
     const agent = this.agentKindOf(params.agent);
-    // 「この会話の続きから」。元の会話のプロジェクトと cwd で分岐して起こす（Claude Code だけ）。
+    // 「この会話の続きから」。元の会話のプロジェクトと cwd で分岐して起動する（Claude Code だけ）。
     if (params.fork !== undefined) {
       if (agent !== DEFAULT_AGENT) throw new RunError(400, msg('run.agent.forkClaudeOnly'));
       return this.fork(params.fork, params);
@@ -893,19 +893,19 @@ export class RunManager {
   }
 
   /**
-   * ID を先に決めない driver（opencode）で新しい会話を起こす（docs/design.md「opencode の起動」）。
+   * ID を先に決めない driver（opencode）で新しい会話を生成する（docs/design.md「opencode の起動」）。
    * 1. 設定、実行ファイル、Claude だけの指定、作業の場所、画面の口を、行を作る前に確かめる。
    * 2. 会話の ID がまだ無いので、仮の ID（pending:…）で sessions の行を作る。MCP の秘密と URL は hangar の会話の ID で決まるので、先に要る。
    * 3. driver の materialize（serve、ID なしの作成、追記、MCP の接続）を待ち、返った ID を行に書く。
-   * 4. その ID で TUI を tmux の中に起こす。
+   * 4. その ID で TUI を tmux の中に起動する。
    * 下ごしらえか画面で失敗したら、serve を止め、仮の行と秘密を消して 400 で断る。
-   * from は外のターミナルからの起動（startOpencodeFromTerminal）で、その作業ディレクトリで起こし、プロジェクトは場所の最長一致で紐づける（無ければ未分類）。
+   * from は外のターミナルからの起動（startOpencodeFromTerminal）で、その作業ディレクトリで起動し、プロジェクトは場所の最長一致で紐づける（無ければ未分類）。
    */
-  private async startMaterialized(agent: AgentKind, params: LaunchParams, from?: { cwd: string; /** 統括として起こす（startOrchestrator）。cwd を作り、プロジェクトに属させず、baseInput が統括の指定にする。 */ orchestrator?: boolean }, hooks: LaunchHooks = {}): Promise<LaunchResult> {
+  private async startMaterialized(agent: AgentKind, params: LaunchParams, from?: { cwd: string; /** 統括として起動する（startOrchestrator）。cwd を作り、プロジェクトに属させず、baseInput が統括の指定にする。 */ orchestrator?: boolean }, hooks: LaunchHooks = {}): Promise<LaunchResult> {
     const driver = this.agents.of(agent);
     if (!(this.deps.agentEnabled?.(agent) ?? false)) throw new RunError(400, agentMsg.disabled(agent));
     if (!driver.launch.materialize) throw new Error(`agent ${agent} cannot launch without choosing a session id`);
-    // Claude だけの指定は黙って捨てずに断る（画面の札は出さないので、届くのは API を直に叩いたときだけ）。
+    // Claude だけの指定は黙って捨てずに断る（画面の通知カードは出さないので、到着するのは API を直に叩いたときだけ）。
     const claudeOnly: [string, boolean][] = [
       ['account', !driver.caps.accounts && !!params.account],
       ['effort', !driver.caps.effort && !!params.effort?.trim()],
@@ -916,7 +916,7 @@ export class RunManager {
     const bad = claudeOnly.find(([, v]) => v);
     if (bad) throw new RunError(400, agentMsg.optionUnsupported(agent, bad[0]));
     const bin = this.agentBin(agent);
-    // アカウントとリンクは、app-server を起こす前（行を作る前）に確かめる。知らないアカウントや壊れたリンクで、何も残さず断る。
+    // アカウントとリンクは、app-server を起動する前（行を作る前）に確かめる。知らないアカウントや壊れたリンクで、何も残さず断る。
     const account = this.accounts.resolve(params.account, agent);
     const accountEnv = this.accounts.envFor(account, agent);
     if (params.scratch && !from) this.startPanes();
@@ -937,7 +937,7 @@ export class RunManager {
     let providerSessionId: string;
     let base: Omit<LaunchSpec, 'env'>;
     // 起動前の準備（LM Studio のサーバーとモデル）。外のターミナルからの起動は、問いに答える画面が無いので準備しない。
-    // 統括は準備する（再開の resumeMaterialized と同じ）。しないと、止まっている LM Studio のサーバーを起こす人がいない。問いが要るときは起動の失敗になる。
+    // 統括は準備する（再開の resumeMaterialized と同じ）。しないと、止まっている LM Studio のサーバーを起動する人がいない。問いが要るときは起動の失敗になる。
     const prep = from && !from.orchestrator ? null : this.deps.preps?.begin(params.prepKey, sessionId) ?? null;
     hooks.onPending?.(sessionId);
     try {
@@ -974,7 +974,7 @@ export class RunManager {
 
   /**
    * 準備か下ごしらえの失敗を、起動の口の答えにする。
-   * 問いは 409（code: prep-ask）で、画面は届いている進み（launch.prep の ask）を読んで問いを出す。やめたときは 400（code: prep-cancelled）。
+   * 問いは 409（code: prep-ask）で、画面は到着している進み（launch.prep の ask）を読んで問いを出す。やめたときは 400（code: prep-cancelled）。
    * ほかの失敗は、準備の進みにも理由を載せてから 400 にする。
    */
   private prepError(prep: { fail(reason: string): void } | null, e: unknown, agent: AgentKind = 'opencode'): RunError {
@@ -997,7 +997,7 @@ export class RunManager {
   }
 
   /**
-   * 動いている会話のローカルのモデルを整え直す（起動後に長さが足りずに落ちた札の「整えて再開」）。進みは prepKey の鍵で配る。
+   * 動いている会話のローカルのモデルを整え直す（起動後に長さが足りずに落ちた通知カードの「整えて再開」）。進みは prepKey の鍵で配る。
    * 会話のモデルは、起動のときの指定（run の params）を使う。動いていなければ 409 で断る。
    */
   async prepareModels(sessionId: string, prepKey: string | undefined): Promise<void> {
@@ -1017,7 +1017,7 @@ export class RunManager {
     }
   }
 
-  /** Claude Code で新しいセッションを起こす。ID を先に決めるので、行を作ってからすぐ起こす。 */
+  /** Claude Code で新しいセッションを生成する。ID を先に決めるので、行を作ってからすぐ起動する。 */
   private startClaude(params: LaunchParams): LaunchResult {
     this.addDirs(params);
     // 行を作る前に、アカウントとリンクを確かめる。知らないアカウントや壊れたリンクで、本文の無いセッションが残らないようにする。
@@ -1038,8 +1038,8 @@ export class RunManager {
     // 起動のときに付けた名前は session_notes に書く。付けなければ行を作らない。
     setSessionName(this.db, this.deps.deviceId, sessionId, params.name?.trim() || null);
     const base = this.baseInput(sessionId, p.id, cwd, params, undefined, { account });
-    // 添付つきの初期プロンプトは、置き場（hangar の home の drops）の中のファイルを指す。
-    // 置き場は作業ディレクトリの外なので、足さないと claude が読む前に許可を尋ねて止まる。
+    // 添付つきの初期プロンプトは、ディレクトリ（hangar の home の drops）の中のファイルを指す。
+    // ディレクトリは作業ディレクトリの外なので、足さないと claude が読む前に許可を尋ねて止まる。
     // 足すのは claude に渡す引数だけで、run に残す起動の指定（params）は変えない。画面が覚える addDirs に混ざらないためである。
     const dropsDir = path.join(this.deps.home, 'drops');
     const addDirs = promptMentionsDrops(params.prompt, dropsDir) && !base.addDirs?.includes(dropsDir) ? [...(base.addDirs ?? []), dropsDir] : base.addDirs;
@@ -1048,7 +1048,7 @@ export class RunManager {
   }
 
   /**
-   * 起動の指定の作業の場所（cwd）を、プロジェクトの場所の下の正規化したパスにする。渡されなければ null（プロジェクトの場所で起こす）。
+   * 起動の指定の作業の場所（cwd）を、プロジェクトの場所の下の正規化したパスにする。渡されなければ null（プロジェクトの場所で起動する）。
    * 相対パスと、プロジェクトの場所の外は 400 で断る。実在は precheck が確かめる。
    */
   private workDir(projectPath: string, raw: string | undefined): string | null {
@@ -1110,7 +1110,7 @@ export class RunManager {
 
   /**
    * hangar では終わった扱い（exited か lost）なのに、その run の claude がまだ動いているときの pid。無ければ null。
-   * 見張りが一覧の読み違いで run を閉じたとき（issue #258）に起きる。このまま再開すると、2 つの claude が同じ会話を進める。
+   * 監視が一覧の読み違いで run を閉じたとき（issue #258）に起きる。このまま再開すると、2 つの claude が同じ会話を進める。
    * 見るのは、この端末のそのセッションの最も新しい run だけである。
    * pid は使い回されるので、そのプロセスの起動時刻が、run の起動の少し前（STRAY_SLACK_MS）から終わりまでの間にあるときだけ、同じ claude と見る。
    * 起動時刻が読めなければ、同じとは言えないので null にする（関係の無いプロセスを止めないため）。
@@ -1147,9 +1147,9 @@ export class RunManager {
   /**
    * 下ごしらえの要る driver（opencode）の会話を再開する（docs/design.md「opencode の寿命」）。
    * 1. 設定、動いている run、実行ファイル、作業の場所、画面の口を確かめる。設定が切なら断る（新しい起動と同じ）。
-   * 2. 新しい run の MCP の秘密で、driver の materialize（serve の起こし直し、追記の PUT、MCP の接続、状態とトランスクリプトの面への載せ直し）を待つ。
-   * 3. 既にある会話へ -s でつなぐ TUI を tmux の中に起こす（kind = 'resume'）。
-   * 本文の有無は見ない。会話は opencode の記録の置き場にあり、本文がまだ写っていなくても -s でつなげるからである。
+   * 2. 新しい run の MCP の秘密で、driver の materialize（serve の再起動、追記の PUT、MCP の接続、状態とトランスクリプトの面への載せ直し）を待つ。
+   * 3. 既にある会話へ -s でつなぐ TUI を tmux の中に起動する（kind = 'resume'）。
+   * 本文の有無は見ない。会話は opencode の記録のディレクトリにあり、本文がまだ写っていなくても -s でつなげるからである。
    * 初期プロンプトと自動承認は持ち越さない（Claude の再開と同じく、起動の指定を引き継がない）。
    * 外のターミナルで -s と一緒に打った --prompt と --auto だけは、その再開の指定として extra で受ける（startOpencodeFromTerminal）。
    * 失敗したら serve を止め、秘密を無効にして 400 で断る。会話の行は消さない。
@@ -1165,7 +1165,7 @@ export class RunManager {
     // serve と会話の場所が要るので、ほかの PC のクイックセッションのフォルダは下ごしらえの前に作る。
     this.precheck(cwd, { agent, create: createsFolder });
     const id = s.provider_session_id;
-    // 指定が無ければ最後に動かしたアカウント。リンクの確かめは app-server を起こす前に済ませる。
+    // 指定が無ければ最後に動かしたアカウント。リンクの確かめは app-server を起動する前に済ませる。
     const account = extra.account !== undefined ? this.accounts.resolve(extra.account, agent) : this.accounts.lastUsed(s.id, agent);
     const accountEnv = this.accounts.envFor(account, agent);
     const fail = async (e: unknown): Promise<never> => {
@@ -1193,7 +1193,7 @@ export class RunManager {
   /**
    * 同じ cwd で claude -r <uuid> を実行し、同じセッションに kind = 'resume' の run を付ける。
    * Claude のバックグラウンドのサービスが持っていたセッション（止まったもの、1 時間つながれずに止まったもの）は、
-   * claude -r ではなく `claude attach` で起こす。-r で hangar の tmux に開くと、元のターミナルから attach で戻れなくなる。
+   * claude -r ではなく `claude attach` で起動する。-r で hangar の tmux に開くと、元のターミナルから attach で戻れなくなる。
    * 終わった扱いの run の claude が動き続けていれば 409 で断る（strayPid）。stray が ignore なら、その判定を飛ばす。
    */
   resume(sessionId: string, extra: { args?: string[]; env?: Record<string, string>; account?: string; stray?: 'ignore' } = {}): LaunchResult {
@@ -1206,7 +1206,7 @@ export class RunManager {
     const bin = this.claudeBin();
     const job = this.procs().listJobs(bin)?.find((j) => j.sessionId === s.provider_session_id) ?? null;
     if (job) return this.launch({ sessionId: s.id, cwd, kind: 'resume', plan: (env) => this.claude.attachPlan(bin, job.id, env), params: { projectId: s.project_id ?? undefined }, env: extra.env, account, createFolder });
-    // claude -r <uuid> は、cwd が前と違っても、どのプロジェクトの置き場にある本文でも見つけて、その本文に書き足す（Claude Code 2.1 で確かめた）。
+    // claude -r <uuid> は、cwd が前と違っても、どのプロジェクトのディレクトリにある本文でも見つけて、その本文に書き足す（Claude Code 2.1 で確かめた）。
     const base = this.baseInput(s.id, s.project_id, cwd, {}, s.id, { account, env: extra.env, userArgs: extra.args });
     const driver = this.agentOf(s);
     const plan = (env: Record<string, string>): LaunchPlan => {
@@ -1221,28 +1221,28 @@ export class RunManager {
    * Claude Code は、バックグラウンドのセッションには利用上限の後に自動で続ける予約を入れないからである。
    * 作業ディレクトリを含むルートのうち最も深いプロジェクトに紐づけ、無ければ未分類にする。
    * 利用者の引数は hangar が組み立てる引数の後ろに足す。環境変数は端末に固有のものを落として tmux に渡す。
-   * `-r <id>` の会話の run が動いていれば、新しく起こさずにその run を返す（attached が真）。包み方はその tmux につなぐだけにする。
+   * `-r <id>` の会話の run が動いていれば、新しく起動せずにその run を返す（attached が真）。包み方はその tmux につなぐだけにする。
    * 断ったとき（RunError）は、包み方が素の claude を起動する。
    */
   startFromTerminal(req: TerminalRequest): LaunchResult & { attached: boolean } {
     const { resume, rest } = splitTerminalArgs(req.args);
     const env = terminalEnv(req.env);
-    // 空文字は付けていないのと同じに扱う。渡すと、いまのアカウントの置き場を空文字で上書きして既定の置き場で動いてしまう。
+    // 空文字は付けていないのと同じに扱う。渡すと、いまのアカウントのディレクトリを空文字で上書きして既定のディレクトリで動いてしまう。
     if (env.CLAUDE_CONFIG_DIR === '') delete env.CLAUDE_CONFIG_DIR;
-    // 利用者が自分で置き場を付けたら、それを優先する。登録済みの置き場ならそのアカウントとして記録し、未登録なら記録しない。
+    // 利用者が自分でディレクトリを付けたら、それを優先する。登録済みのディレクトリならそのアカウントとして記録し、未登録なら記録しない。
     const account = env.CLAUDE_CONFIG_DIR ? this.accounts.byDir(env.CLAUDE_CONFIG_DIR) : this.accounts.resolve(undefined);
     if (resume) {
       const id = findSession(this.db, resume);
       if (!id) throw new RunError(404, msg('run.terminal.notInHangar'));
       const alive = aliveRunForSession(this.db, id, this.deps.deviceId, this.now());
       if (alive) return { run: alive, sessionId: id, tabs: listTabs(this.db, alive.id), attached: true };
-      // 以前の包み方や `claude --bg` で起こしたものはバックグラウンドで動いている。素の claude -r は写しを作るので、attach でつなぐ。
+      // 以前の包み方や `claude --bg` で起動したものはバックグラウンドで動いている。素の claude -r はコピーを作るので、attach でつなぐ。
       const provider = (this.db.prepare('select provider_session_id from sessions where id = ?').get(id) as { provider_session_id: string }).provider_session_id;
       if (this.liveOf(provider)?.background) return { ...this.attach(id), attached: false };
       return { ...this.resume(id, { args: rest, env, account: env.CLAUDE_CONFIG_DIR ? account?.id : undefined }), attached: false };
     }
     this.precheck(req.cwd);
-    // リンクの確かめは行を作る前に済ませる。利用者が自分で置き場を付けたときは、アカウントの置き場を使わないので確かめない。
+    // リンクの確かめは行を作る前に済ませる。利用者が自分でディレクトリを付けたときは、アカウントのディレクトリを使わないので確かめない。
     if (!env.CLAUDE_CONFIG_DIR) this.accounts.envFor(account);
     const driver = this.agents.of(DEFAULT_AGENT);
     const sessionUuid = this.newSessionId(driver);
@@ -1262,9 +1262,9 @@ export class RunManager {
 
   /**
    * 外のターミナルで打った opencode（シェルの包みの opencode()、docs/design.md「外のターミナルの opencode」）。
-   * 引数は許可リストで読む（splitOpencodeTerminalArgs）。端末の環境変数は使わない。serve も TUI も、hangar の画面から起こすときと同じく hangar が組む環境で起こす。
+   * 引数は許可リストで読む（splitOpencodeTerminalArgs）。端末の環境変数は使わない。serve も TUI も、hangar の画面から起動するときと同じく hangar が組む環境で起動する。
    * -s の会話が hangar の opencode の会話なら、動いている run にはつなぐだけにし（attached が真）、止まっていれば再開する（resumeMaterialized）。
-   * それ以外は、作業ディレクトリ（ディレクトリの引数があればそこ）で新しい会話を起こす。会話の ID は opencode が振ったものを記録する（startMaterialized）。
+   * それ以外は、作業ディレクトリ（ディレクトリの引数があればそこ）で新しい会話を生成する。会話の ID は opencode が振ったものを記録する（startMaterialized）。
    * 設定の opencode かコマンドの横取りが切なら断り、包み方は素の opencode を起動する。
    */
   async startOpencodeFromTerminal(req: TerminalRequest): Promise<LaunchResult & { attached: boolean }> {
@@ -1291,9 +1291,9 @@ export class RunManager {
 
   /**
    * 外のターミナルで打った codex（シェルの包みの codex()、docs/design.md「外のターミナルの codex」）。
-   * 引数は許可リストで読む（splitCodexTerminalArgs）。端末の環境変数は使わない。app-server も TUI も、hangar の画面から起こすときと同じく hangar が組む環境で起こす。
+   * 引数は許可リストで読む（splitCodexTerminalArgs）。端末の環境変数は使わない。app-server も TUI も、hangar の画面から起動するときと同じく hangar が組む環境で起動する。
    * resume <ID> が hangar の codex の会話なら、動いている run にはつなぐだけにし（attached が真）、止まっていれば再開する（resumeMaterialized）。
-   * それ以外は、作業ディレクトリで新しい会話を起こす（startMaterialized。会話の ID は codex が振ったものを記録する）。
+   * それ以外は、作業ディレクトリで新しい会話を生成する（startMaterialized。会話の ID は codex が振ったものを記録する）。
    * 設定の Codex を有効にするかコマンドの横取りが切なら断り、包み方は素の codex を起動する。
    */
   async startCodexFromTerminal(req: TerminalRequest): Promise<LaunchResult & { attached: boolean }> {
@@ -1317,18 +1317,18 @@ export class RunManager {
     return { ...(await this.startMaterialized(agent, { ...params, agent }, { cwd: req.cwd })), attached: false };
   }
 
-  /** 新しい sessions 行を作り、claude -r <uuid> --fork-session --session-id <new> で起動する。名前は Claude が本文から引き継ぐ（索引が sessions.custom_title に拾う）ので、hangar の名前は付けない。 */
+  /** 新しい sessions 行を作り、claude -r <uuid> --fork-session --session-id <new> で起動する。名前は Claude が本文から引き継ぐ（索引が sessions.custom_title に取り込む）ので、hangar の名前は付けない。 */
   fork(sessionId: string, params: LaunchParams = {}): LaunchResult {
     const s = this.session(sessionId);
     this.assertCan(s, 'fork');
     this.assertResumable(s);
-    // 続きから始めるときも、アカウントは元の会話を最後に動かしたもの（本文の置き場がそのアカウントにある）。
+    // 続きから始めるときも、アカウントは元の会話を最後に動かしたもの（本文のディレクトリがそのアカウントにある）。
     const account = this.accounts.lastUsed(s.id);
     // リンクの確かめも行を作る前に済ませる。壊れていると、本文の無い行が残る。
     this.accounts.envFor(account);
     this.addDirs(params);
     // 新しい行を作る前に起動できるかを確かめる。失敗しても本文の無いセッションが残らないようにするため。
-    // フォークした本文はこの PC の cwd の置き場に生まれるので、新しい行の cwd は読み替えた方にする。
+    // フォークした本文はこの PC の cwd のディレクトリに生まれるので、新しい行の cwd は読み替えた方にする。
     // ほかの PC のクイックセッションのフォルダは、この確かめが通ってから作る（precheck の create）。
     const { path: cwd, createsFolder } = this.cwdFor(s);
     this.precheck(cwd, { create: createsFolder });
@@ -1362,8 +1362,8 @@ export class RunManager {
    * ID を後から受ける driver（Codex）で会話を分岐する（docs/design.md「Codex の起動」）。
    * 1. 設定、実行ファイル、作業の場所、画面の口を、行を作る前に確かめる。
    * 2. 新しい会話の ID はまだ無いので、仮の ID（pending:…）で sessions の行を作る。MCP の秘密は hangar の会話の ID で決まるので先に要る。
-   * 3. driver の materialize（kind = 'fork'。app-server を起こして thread/fork）を待ち、返った ID を行に書く。
-   * 4. その ID を resume でつなぐ TUI を tmux の中に起こす（kind = 'fork' の run）。
+   * 3. driver の materialize（kind = 'fork'。app-server を起動して thread/fork）を待ち、返った ID を行に書く。
+   * 4. その ID を resume でつなぐ TUI を tmux の中に起動する（kind = 'fork' の run）。
    * 元の会話の行と run は変えない。rollout の無い会話は driver が断る。失敗したら app-server を止め、仮の行と秘密を消して 400 で断る。
    */
   async forkMaterialized(sessionId: string): Promise<LaunchResult> {
@@ -1373,7 +1373,7 @@ export class RunManager {
     const agent = driver.kind;
     if (!(this.deps.agentEnabled?.(agent) ?? false)) throw new RunError(400, agentMsg.disabled(agent));
     const bin = this.agentBin(agent);
-    // フォークは元の会話を最後に動かしたアカウントで起こす。リンクの確かめは行を作る前に済ませる。
+    // フォークは元の会話を最後に動かしたアカウントで起動する。リンクの確かめは行を作る前に済ませる。
     const account = this.accounts.lastUsed(s.id, agent);
     const accountEnv = this.accounts.envFor(account, agent);
     const { path: cwd, createsFolder } = this.cwdFor(s);
@@ -1429,7 +1429,7 @@ export class RunManager {
       isLive: (providerSessionId) => !!this.deps.live?.isLive(providerSessionId),
       aliveRun: (id) => aliveRunForSession(this.db, id, this.deps.deviceId, this.now()),
       kill: (runId) => { this.kill(runId); },
-      // Codex など下ごしらえの要る会話は非同期の再開（app-server を起こし直す）、Claude は同期の再開。
+      // Codex など下ごしらえの要る会話は非同期の再開（app-server を再起動する）、Claude は同期の再開。
       resume: (id, extra) => (this.agentOf(this.session(id)).launch.materialize ? this.resumeMaterialized(this.session(id), extra) : this.resume(id, extra)),
       sleep: this.deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
     }, sessionId, accountId);
@@ -1517,7 +1517,7 @@ export class RunManager {
     }
   }
 
-  /** 見張るものがあるか。無ければ tmux を呼ばない。 */
+  /** 監視するものがあるか。無ければ tmux を呼ばない。 */
   private hasWatched(): boolean {
     return this.openShellTabs().length > 0 || listAliveRuns(this.db, this.deviceId).length > 0 || this.now() < this.reviveWatchUntil;
   }
@@ -1528,7 +1528,7 @@ export class RunManager {
     // tmux が無いのも、tmux を呼べなかったのも「観測できない」であって「動いていない」ではない。
     // ここで一覧を空と見なすと、設定から tmuxPath を外した瞬間や、
     // tmux のバイナリが一瞬消えた隙に、実際には動いている run が全部 exited になって二度と戻らない。
-    // 見張るものが無ければ tmux を呼ばない。一覧の読み取りは子プロセスを 1 つ起こす。
+    // 監視するものが無ければ tmux を呼ばない。一覧の読み取りは子プロセスを 1 つ起動する。
     // 閉じたばかりの run があれば、しばらくは読み続ける。戻ってきたら生き返らせる（revive）。
     if (!this.hasWatched()) return { ended: [], closedTabs: [] };
     const shellTabs = this.openShellTabs();
@@ -1576,7 +1576,7 @@ export class RunManager {
       this.wrapperPids.delete(run.id);
       // 落としにいったのに残っているなら、落とせていない。後で自分で終わったときに parked と書かないよう、印を外す。
       this.parking.delete(run.id);
-      // heartbeat は手元だけの書き込みで、共有の changes に積まない（同期の版 6）。
+      // heartbeat はローカルだけの書き込みで、共有の changes に積まない（同期の版 6）。
       // 他の PC はこの PC の生存を、Worker が見た最終接続（pull の応答の peers）で見るので、この列を読まない。
       // 版 5 までは 30 秒ごとに共有の行を書き直し、端末が送る変更の 6 割を占めていた。
       // updated_at も変えない。起動、生き返り、終了の共有の書き込みは、そのときの値を行ごと運ぶ。
@@ -1606,7 +1606,7 @@ export class RunManager {
   }
 
   /**
-   * hangar が持つ serve につながる画面（opencode の TUI）を起こした包みが、まだ動いているか。
+   * hangar が持つ serve につながる画面（opencode の TUI）を起動した包みが、まだ動いているか。
    * その run には pid が無い（linkRegistry が serve の pid を書かない）ので、包み（hangar-run.sh、hangar-run.mjs）が run のログの頭に書く `start pid=` を読む。
    * Windows の psmux は、混んだときに一覧からセッションが一瞬抜ける（issue #258）。
    * 閉じると serve も止める（release の tui-gone）ので、抜けた間も包みが動いていれば、TUI は閉じていないと見る。
@@ -1636,7 +1636,7 @@ export class RunManager {
    * 一覧にある tmux 名のうち、生きた run もシェルタブも持たないものについて、閉じた run を同じ run として開き直す。
    * 選ぶのは、この端末の run で、同じ tmux 名、exited か lost で閉じ、そのセッションに生きた run が他に無い、最も新しい行である。
    * killed と parked は hangar が止めにいったものなので、画面が残っていても生き返らせない。
-   * ほかの PC から止めてほしいと頼まれた run（取り下げられていない takeovers の宛先）と、ほかの PC が後から始めた会話の古い run も生き返らせない。引き継がれた会話を手元で動かし直すと、二つの PC で同じ会話が動くためである。
+   * ほかの PC から止めてほしいと頼まれた run（取り下げられていない takeovers の宛先）と、ほかの PC が後から始めた会話の古い run も生き返らせない。引き継がれた会話をローカルで動かし直すと、二つの PC で同じ会話が動くためである。
    * 閉じたときに MCP の設定と秘密は消している。秘密は作り直せないので、生き返った claude からは hangar の MCP を使えない（受け入れる）。
    * 画面には起動と同じ知らせ（runStarted）を出し、ターミナルと入力欄を戻す。
    */
@@ -1727,7 +1727,7 @@ export class RunManager {
     for (const run of listAliveRuns(this.db, this.deviceId)) {
       // hangar が持つ serve につながる画面（opencode の TUI）は、前の hangar から引き継いだ serve につなぎ直す（hangar を閉じても会話は続く）。
       // serve を失っていれば（hangar が落ちて Windows で道連れになった、前の版が止めた）画面を閉じ、中断として lost で閉じる。
-      // 開いていない会話の serve は起こさない。続けるときは利用者が「再開」で serve を起こし直す。
+      // 開いていない会話の serve は起動しない。続けるときは利用者が「再開」で serve を再起動する。
       if (names.has(run.tmuxName) && this.servedByHangar(this.providerOf(run.sessionId)) && !this.reattach(run)) {
         this.deps.panes?.close(run.tmuxName);
         names.delete(run.tmuxName);
@@ -1737,7 +1737,7 @@ export class RunManager {
         if (e) out.push(e);
       }
     }
-    // lost で閉じた run は、ホームの帯の「前回実行中」の群になる。無ければ前の群を残す。
+    // lost で閉じた run は、ホームのバナーの「前回実行中」の群になる。無ければ前の群を残す。
     if (out.length) {
       this.interrupted(out, 'restart', this.now());
       this.reviveWatchUntil = this.now() + REVIVE_WATCH_MS;
@@ -1748,8 +1748,8 @@ export class RunManager {
     // 前回サーバが落ちた拍子に残った設定と秘密も、ここで落とす。
     // tmux の上で生き残った run の分は残る。その claude は再起動後も同じ秘密で繋ぎに来る。
     const alive = listAliveRuns(this.db, this.deviceId);
-    // 信頼の確認の見張りは起こしたときにしか付かない。確認が出たまま hangar を起こし直すと、誰も見ずに止まったままになるので付け直す。
-    // 登録がまだ無い Claude Code の run だけが対象で、見張りは登録が現れたら自分で止まる。
+    // 信頼の確認の監視は起動したときにしか付かない。確認が出たまま hangar を再起動すると、誰も見ずに止まったままになるので付け直す。
+    // 登録がまだ無い Claude Code の run だけが対象で、監視は登録が現れたら自分で止まる。
     const panes = this.deps.panes;
     if (panes) {
       const registered = new Set(this.deps.claude.live.current().map((l) => l.sessionId));
@@ -1874,7 +1874,7 @@ export class RunManager {
   }
 
   /**
-   * 周期の見回りの 1 回。一覧は psmux を起こすので、Windows では 1 回に数十 ms かかる（issue #534）。その間サーバを止めないよう、待たずに読む。
+   * 周期の見回りの 1 回。一覧は psmux を起動するので、Windows では 1 回に数十 ms かかる（issue #534）。その間サーバを止めないよう、待たずに読む。
    * 読んでいる間に画面を作るか閉じたら、その一覧は古いので捨てて次の回に任せる。作ったばかりのシェルタブは、古い一覧に無いだけで閉じてしまう。
    */
   private poll(): void | Promise<void> {
@@ -1893,9 +1893,9 @@ export class RunManager {
   /**
    * 終了検知の周期起動。tick の失敗でサーバが落ちないよう、必ず捕まえる。
    * stir の後 RUN_STIR_MS の間は intervalMs ごとに、それ以外は idleMs ごとに見る（2026-10-14、0.6.1）。
-   * tmux の一覧の読み取りは子プロセスを 1 つ起こすので、待機中（何も出入りしない間）は間を空ける。
-   * claude が終わると登録が変わり（linkRegistry）、そこで stir するので、claude の終わりは今までどおり数秒で拾う。
-   * idleMs が拾うのは、見ていないシェルタブで exit したことと、tmux のサーバごと落ちたことである。
+   * tmux の一覧の読み取りは子プロセスを 1 つ起動するので、待機中（何も出入りしない間）は間を空ける。
+   * claude が終わると登録が変わり（linkRegistry）、そこで stir するので、claude の終わりは今までどおり数秒で検出する。
+   * idleMs が検出するのは、見ていないシェルタブで exit したことと、tmux のサーバごと落ちたことである。
    */
   startPolling(intervalMs = 2000, idleMs = intervalMs): void {
     if (this.pacer) return;
@@ -1984,8 +1984,8 @@ export class RunManager {
   }
 
   /**
-   * 同じ cwd で利用者のログインシェルを起こした独立の tmux セッションをタブとして足す。
-   * opts.then はシェルより先に起こすコマンドで、ターミナルの中で動くエディタ（任意のコマンドの「シェルタブで開く」）に使う。title はそのタブの名前。
+   * 同じ cwd で利用者のログインシェルを起動した独立の tmux セッションをタブとして足す。
+   * opts.then はシェルより先に起動するコマンドで、ターミナルの中で動くエディタ（任意のコマンドの「シェルタブで開く」）に使う。title はそのタブの名前。
    */
   openTab(runId: string, opts: { then?: string[]; title?: string } = {}): TabDto {
     const run = getRun(this.db, runId);
@@ -2074,8 +2074,8 @@ export class RunManager {
   }
 
   /**
-   * tmux の名前の画面へ、text を 1 つの入力として届け、submit なら Enter で確定する（MCP の send_to_session が使う）。
-   * 複数行は 1 回の貼り付けで届ける。send-keys は 1 行ごとに Enter を打つのと変わらず、入力が行ごとに確定してしまう。
+   * tmux の名前の画面へ、text を 1 つの入力として送信し、submit なら Enter で確定する（MCP の send_to_session が使う）。
+   * 複数行は 1 回の貼り付けで送信する。send-keys は 1 行ごとに Enter を打つのと変わらず、入力が行ごとに確定してしまう。
    * 貼れない裏（psmux が貼り付けを断ったときなど）では、1 行の text に限って素の文字で打ち込む。複数行は投げる。
    * Enter の前に短い間を置く。TUI が貼り付けを入力欄へ取り込み終えてから確定するためである。
    */

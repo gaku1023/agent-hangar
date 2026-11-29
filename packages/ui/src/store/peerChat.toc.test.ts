@@ -9,7 +9,7 @@ const live = (items: string[]) => applyUpdate(emptySlice('v'), upd({ items: item
 const ids = (xs: { uuid: string }[]) => xs.map((x) => x.uuid);
 
 describe('目次と古い分の継ぎ目（store/peerChat）', () => {
-  it('turnCount を覚える。無い更新（古い相手）では null のまま', () => {
+  it('turnCount を覚える。無い更新（古い接続先）では null のまま', () => {
     expect(applyUpdate(emptySlice('v'), upd()).turnCount).toBeNull();
     const s = applyUpdate(emptySlice('v'), upd({ turnCount: 5 }));
     expect(s.turnCount).toBe(5);
@@ -45,7 +45,7 @@ describe('目次と古い分の継ぎ目（store/peerChat）', () => {
     expect(gap.olderMore).toBe(true);
   });
 
-  it('目次の最新の頁は、前に読んだ古い行を残してつなぐ。つながらなければ差し替える', () => {
+  it('目次の最新のページは、前に読んだ古い行を残してつなぐ。つながらなければ差し替える', () => {
     let s = applyTurns({ ...live(['a']), turnCount: 3 }, { rows: [turn('t1'), turn('t2'), turn('t3')], total: 3, more: true }, null);
     expect(ids(s.turns)).toEqual(['t1', 't2', 't3']);
     expect(s.turnsMore).toBe(true);

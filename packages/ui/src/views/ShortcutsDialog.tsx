@@ -35,7 +35,7 @@ export function ShortcutsDialog() {
           ))}
         </div>
       ))}
-      {/* ターミナルは打鍵の持ち主が違うので、一覧の下に一言添える。 */}
+      {/* ターミナルは打鍵の所有者が違うので、一覧の下に一言添える。 */}
       <div className="faint">{t(mac ? 'shortcuts.dialog.terminalNote' : 'shortcuts.dialog.terminalNoteCtrl')}</div>
     </Dialog>
   );

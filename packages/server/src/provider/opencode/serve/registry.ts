@@ -5,12 +5,12 @@ import { parseStartTime, spawnRun, type ProcRun } from '../../../platform/proc.t
 import { killGroup } from './spawn.ts';
 
 /**
- * hangar が起こした serve の記録（pid、ポート、起こした時刻）。
+ * hangar が起動した serve の記録（pid、ポート、起動した時刻）。
  *
- * hangar を閉じても serve は残る（macOS と Linux はプロセスのまとまりを分けて起こし、Windows は psmux の画面の中で起こす）。
+ * hangar を閉じても serve は残る（macOS と Linux はプロセスのまとまりを分けて起動し、Windows は psmux の画面の中で起動する）。
  * 次に hangar が起きたら、この記録から残った serve を探し、動いている会話の serve は引き継ぎ（ServeManager.adopt）、ほかは止める。
  * 1 本あたり 160〜260MB を握るので、開いていない会話の serve は残さない。
- * パスワードは書かない。書くのは合言葉の元（nonce）だけで、合言葉は hangar の置き場の鍵と合わせて作り直す（manager.ts の ServeSecrets）。
+ * パスワードは書かない。書くのは合言葉の元（nonce）だけで、合言葉は hangar のディレクトリの鍵と合わせて作り直す（manager.ts の ServeSecrets）。
  */
 
 export type ServeRecord = {
@@ -22,7 +22,7 @@ export type ServeRecord = {
   nonce?: string;
   /** serve の作業フォルダ。引き継いだ serve への要求の場所に使う。 */
   directory?: string;
-  /** serve を包んでいる画面の名前（pane.ts）。直に起こした serve には無い。 */
+  /** serve を包んでいる画面の名前（pane.ts）。直に起動した serve には無い。 */
   pane?: string;
 };
 
@@ -69,7 +69,7 @@ export class ServeRegistry {
   }
 }
 
-/** プロセスがまだ居るか。信号 0 は届くかだけを見る。権限が無くて断られたときも、居るものとして扱う。 */
+/** プロセスがまだ居るか。信号 0 は到達するかだけを見る。権限が無くて断られたときも、居るものとして扱う。 */
 export function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -133,11 +133,11 @@ export function defaultProbe(pids: readonly number[]): ProcessProbe {
   return process.platform === 'win32' ? windowsProbeAll(pids) : psProbe;
 }
 
-/** 起こした時刻と、ps から逆算した起動の時刻の、許すずれ。etime は秒の刻みなので、数秒の幅を持たせる。 */
+/** 起動した時刻と、ps から逆算した起動の時刻の、許すずれ。etime は秒の刻みなので、数秒の幅を持たせる。 */
 const START_TOLERANCE_MS = 10_000;
 
 /**
- * 記録の行のプロセスが、いまも hangar の起こした serve か。
+ * 記録の行のプロセスが、いまも hangar の起動した serve か。
  * pid は使い回されるので、コマンド行（serve と、記録したポート）と、起動の時刻の両方が合うときだけ真にする。
  * Windows のコマンド行は引用符を含む（空白を含む場所、cmd.exe 越しの .cmd の `/c ""…" serve … --port N"`）ので、引用符を区切りとして読む。
  */
@@ -151,7 +151,7 @@ export function isOurServe(r: ServeRecord, probe: ProcessProbe = psProbe, now: n
 }
 
 /**
- * 引き継げる serve の記録。動いている会話の serve（keep が真）で、合言葉の元があり、いまも hangar の起こした serve であるものだけ。
+ * 引き継げる serve の記録。動いている会話の serve（keep が真）で、合言葉の元があり、いまも hangar の起動した serve であるものだけ。
  */
 export function adoptableServes(reg: ServeRegistry, keep: (sessionId: string) => boolean, probe?: ProcessProbe): ServeRecord[] {
   const rows = reg.list().filter((r) => keep(r.sessionId) && r.nonce !== undefined);
@@ -174,7 +174,7 @@ export type SweepOptions = {
 /**
  * 前の hangar が残した serve のうち、引き継がないもの（keep に無いもの）を止め、記録から消す。
  * 合言葉を持っていないので interrupt は送れない。SIGTERM を送り、間をおいて残っていれば SIGKILL で止める（Windows は最初から木ごと強制で止める）。
- * hangar の起こした serve と見分けられないプロセスには触らず、記録から消すだけにする。
+ * hangar の起動した serve と見分けられないプロセスには触らず、記録から消すだけにする。
  */
 export async function sweepLeftoverServes(reg: ServeRegistry, o: SweepOptions = {}): Promise<{ stopped: number[] }> {
   const rows = reg.list().filter((r) => !o.keep?.has(r.pid));

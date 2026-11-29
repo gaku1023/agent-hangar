@@ -21,7 +21,7 @@ const say = (s: number, text: string) => ({ type: 'assistant', message: { role: 
 const system = (s: number, subtype: string) => ({ type: 'system', subtype, ...base(s) });
 const notify = (s: number, agentId: string) => user(s, `<task-notification>\n<task-id>${agentId}</task-id>\n<status>completed</status>\n<summary>Agent finished</summary>\n</task-notification>`);
 const launched = (agentId: string) => ({ toolUseResult: { agentId, status: 'async_launched', isAsync: true } });
-/** 裏の担当を 1 本起こして、本体のターンを 10 秒で終える。 */
+/** 裏の担当を 1 本起動して、本体のターンを 10 秒で終える。 */
 const launchAndEnd = () => [
   user(0, 'レビューを裏で回して'),
   toolUse(1, 'toolu_a1', 'Agent', { description: 'コードレビュー', prompt: 'p', run_in_background: true }),
@@ -69,9 +69,9 @@ describe('裏だけ動いている（サブエージェント）', () => {
       expect(read([busy()], END + 10_000)).toEqual([busy()]);
     }
   });
-  it('報告がもう届いた知らせと、まだ報告していない途中の知らせは、本体の動きとみなさない', async () => {
+  it('報告がもう到着した知らせと、まだ報告していない途中の知らせは、本体の動きとみなさない', async () => {
     // 2.1.332 では、サブエージェントの報告は SubagentHandback で先に届き、終わりの知らせはターンの終わりの後に来る。
-    // この知らせも、自分の裏の作業を待つ途中の知らせも、本体を起こさない（実物の記録で確かめた）。
+    // この知らせも、自分の裏の作業を待つ途中の知らせも、本体を再開させない（実物の記録で確かめた）。
     const handedBack = user(12, '<task-notification>\n<task-id>aaa1</task-id>\n<status>completed</status>\n<summary>Agent "レビュー" finished</summary>\n<result>This agent\'s report was delivered to you as a message from "aaa1" (its SubagentHandback call). Read it there; it is not repeated here.\n</result>\n</task-notification>');
     const interim = user(12, '<task-notification>\n<task-id>aaa1</task-id>\n<status>completed</status>\n<summary>Agent "レビュー" is waiting on its own background work</summary>\n<note>This agent stopped with background work of its own still running. It may resume on its own when that work completes or reports, and the same task-id notifies again if it does; the result below may be interim.</note>\n<result>This agent has not reported yet: it is waiting on its own background work and will deliver its report through SubagentHandback when that finishes.\n</result>\n</task-notification>');
     // 終わった本は数えない。ほかの本がまだ動いていて、登録が busy のままの場面にあたる。

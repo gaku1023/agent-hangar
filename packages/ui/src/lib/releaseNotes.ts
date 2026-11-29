@@ -3,7 +3,7 @@ import { mdLeaves, parseMarkdown, type Block, type Inline } from '../presenters/
 /**
  * リリースノート（docs/release-notes/<版>.md）を、アプリの中で見せる形に読む。
  * version は版、body は表題の行（`# Hangar <版>`）を外した本文の Markdown である。
- * before は「更新の前に」（か「上げる前に」）の節の最初の段落か小見出しで、無ければ null。上げる前に他の PC や Worker とそろえる注意を、札で目立たせるために持つ。
+ * before は「更新の前に」（か「上げる前に」）の節の最初の段落か小見出しで、無ければ null。上げる前に他の PC や Worker とそろえる注意を、通知カードで目立たせるために持つ。
  * points は要点で、見出しが文の節はその見出しを、小見出しのある節は小見出しを、ほかは箇条書きの各項目の最初の 1 文を、出てくる順に並べる。「更新の前に」の節は要点に入れない。
  */
 export type ReleaseNote = { version: string; body: string; before: string | null; points: string[] };

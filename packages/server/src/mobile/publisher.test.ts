@@ -325,7 +325,7 @@ describe('MobileFeedPublisher のスマホへの通知', () => {
     expect(notices(s)).toHaveLength(2);
   });
 
-  it('統括が預かっている会話（held）は送らず、明けても待っていれば素が同じでも 1 回送り、消えていれば送らない', async () => {
+  it('統括が保留している会話（held）は送らず、明けても待っていれば素が同じでも 1 回送り、消えていれば送らない', async () => {
     let held = new Set(['s1', 's2']);
     const s = setup({ held: (id) => held.has(id) });
     s.setFeed(withLive([liveOf('s1', 'busy'), liveOf('s2', 'busy')]));

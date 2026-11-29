@@ -40,12 +40,12 @@ describe('phoneKeysOf', () => {
     const cur = await keys.current();
     expect(cur?.epoch).toBe(1);
     expect(w.a.cfg().phoneKey).toEqual({ epoch: 1, key: PHONE_KEY_1 });
-    // 写した鍵で封じたものは M[1] で開ける。
+    // コピーした鍵で封じたものは M[1] で開ける。
     const sealed = await seal(cur!.key, aadFeed('pc-a'), { x: 1 });
     expect(await open(await phoneCryptoKey(PHONE_KEY_1), aadFeed('pc-a'), sealed)).toEqual({ x: 1 });
   });
 
-  it('手元より新しい世代を聞かれたら名簿を読み直し、古い世代と読み直しても無い世代は null（名簿を読まない、または 1 回だけ）', async () => {
+  it('この PC より新しい世代を聞かれたら名簿を読み直し、古い世代と読み直しても無い世代は null（名簿を読まない、または 1 回だけ）', async () => {
     const w = await world();
     await w.a.roster.update((r) => ({ ...r, phoneKey: { epoch: 1, key: PHONE_KEY_1 } }));
     const keys = phoneKeysOf(w.a.keyring, w.a.roster);
@@ -58,7 +58,7 @@ describe('phoneKeysOf', () => {
     expect(k2?.epoch).toBe(2);
     expect(getRosters(w.a.wire)).toBe(before + 1);
     expect((await keys.current())?.epoch).toBe(2);
-    // 手元より古い世代は持たないので null で、名簿も読まない。
+    // この PC より古い世代は持たないので null で、名簿も読まない。
     expect(await keys.at(1)).toBeNull();
     expect(getRosters(w.a.wire)).toBe(before + 1);
     // 名簿にも無い世代は、読み直しても null。
@@ -88,7 +88,7 @@ describe('phoneKeysOf', () => {
     expect(getRosters(w.a.wire)).toBe(before + 3);
   });
 
-  it('名簿の phoneKey より新しい世代を手元に持っていれば、古い世代に戻さない', async () => {
+  it('名簿の phoneKey より新しい世代をこの PC に持っていれば、古い世代に戻さない', async () => {
     const w = await world();
     await w.a.keyring.setPhoneKey({ epoch: 2, key: PHONE_KEY_2 });
     await w.b.roster.update((r) => ({ ...r, phoneKey: { epoch: 1, key: PHONE_KEY_1 } }));

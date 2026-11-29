@@ -62,7 +62,7 @@ describe('planOpencode', () => {
     const plan = planOpencode('oc', 'ses_1', spec({ autoApprove: true, prompt: '直して' }), serve, dropped);
     expect(plan.argv).toEqual(['oc', '/w/alpha', '--server', 'http://127.0.0.1:40123', '-s', 'ses_1', '--auto', '--prompt', '直して']);
   });
-  it('CLAUDE 系と HANGAR_* を外し、アカウントの置き場（CLAUDE_CONFIG_DIR）も持ち込まない', () => {
+  it('CLAUDE 系と HANGAR_* を外し、アカウントのディレクトリ（CLAUDE_CONFIG_DIR）も持ち込まない', () => {
     const plan = planOpencode('oc', 'ses_1', spec({ env: { CLAUDE_CONFIG_DIR: '/x' } }), serve, dropped);
     expect(plan.unset).toEqual(expect.arrayContaining([...dropped, 'CLAUDE_CONFIG_DIR']));
   });

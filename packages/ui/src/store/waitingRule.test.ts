@@ -12,7 +12,7 @@ import { sessionDto } from '../test/sessionDto.ts';
 /**
  * 入力待ちの数え方の規則。
  * 問いで待っている最中に Done、Archived、Paused にしたセッションは、Claude が止まらず live が waiting のまま残るが、利用者の注意を求める数や印には入れない。
- * 付けた後に休みから動き出したもの（woke）は入れる。見本の p は動き出した Paused である。
+ * 付けた後に休みから動き出したもの（woke）は入れる。サンプルの p は動き出した Paused である。
  * 数や印は、どの画面でも同じ 1 つの規則（quietLive）を通す。
  */
 const NOW = 1_800_000_000_000;
@@ -34,7 +34,7 @@ describe('Done と Archived で live が waiting のセッションは、入力�
   it('画面で数える状態（liveFilterOfSession）は、入力待ちでなく実行中（休み）に数える', () => {
     expect(list.map((s) => [s.id, liveFilterOfSession(store, s)])).toEqual([['d', 'running'], ['a', 'running'], ['w', 'waiting'], ['p', 'waiting']]);
   });
-  it('一覧の行の動き（shownLive）は休みで、入力待ちの札を付けない', () => {
+  it('一覧の行の動き（shownLive）は休みで、入力待ちのステータスを付けない', () => {
     expect(list.map((s) => [s.id, shownLive(s)])).toEqual([['d', 'idle'], ['a', 'idle'], ['w', 'waiting'], ['p', 'waiting']]);
     expect(presentSessionRow(list[0]!, store, NOW).live).toBe('idle');
     expect(presentSessionRow(list[2]!, store, NOW).live).toBe('waiting');
@@ -45,10 +45,10 @@ describe('Done と Archived で live が waiting のセッションは、入力�
     const quiet = storeWith([session('d', 'waiting', 'done'), session('a', 'waiting', 'archived')]);
     expect(presentProjects(initialState(), quiet, NOW, '', false).sections[0]!.rows[0]!.now.map((n) => n.kind)).not.toContain('waiting');
   });
-  it('ホームの要対応と、実行中の札', () => {
+  it('ホームの要対応と、実行中のカード', () => {
     const home = presentHome(initialState(), store, NOW);
     expect(home.attention.map((c) => c.id).sort()).toEqual(['p', 'w']);
-    // 動いてはいるので、実行中の札には休みとして入る。入力待ちの点は付けない。
+    // 動いてはいるので、実行中のカードには休みとして入る。入力待ちの点は付けない。
     expect(home.running.map((c) => [c.id, c.live]).sort()).toEqual([['a', 'idle'], ['d', 'idle']]);
   });
   it('サイドバーの行は残すが、入力待ちの言葉も点も付けない', () => {

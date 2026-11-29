@@ -50,7 +50,7 @@ describe('リカバリーキーの再発行（試作 D2）', () => {
     expect(within(panel).getByText(SECRET)).toBeInTheDocument();
     expect(SECRET).toMatch(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/);
     expect(within(panel).getByRole('button', { name: 'リカバリーキーをコピー' })).toBeInTheDocument();
-    // 殻の外（ブラウザ）では、ファイルに保存は 4 行の文字列をそのままダウンロードさせる。
+    // デスクトップアプリの外（ブラウザ）では、ファイルに保存は 4 行の文字列をそのままダウンロードさせる。
     let blob: Blob | null = null;
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn((b: Blob) => { blob = b; return 'blob:x'; }) });
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
@@ -115,7 +115,7 @@ describe('リカバリーキーの再発行（試作 D2）', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'cloud.recovery.reveal' });
   });
 
-  it('入力の段で時間が尽きても、時間切れの帯を出さず、入力の欄だけを残す', () => {
+  it('入力の段で時間が尽きても、時間切れのバナーを出さず、入力の欄だけを残す', () => {
     vi.useFakeTimers({ now: NOW });
     render(ui(<Page m={props(shown({ entering: true, hideAt: NOW + 1000 }))} />));
     const panel = screen.getByRole('region', { name: 'リカバリーキー' });
@@ -125,7 +125,7 @@ describe('リカバリーキーの再発行（試作 D2）', () => {
     expect(within(panel).getByLabelText('保存した暗号鍵の末尾 4 文字')).toBeInTheDocument();
   });
 
-  it('殻の中では、ファイルに保存を殻の保存のダイアログに頼み、ブラウザのダウンロードを使わない', async () => {
+  it('デスクトップアプリの中では、ファイルに保存を Rust 側の保存のダイアログに頼み、ブラウザのダウンロードを使わない', async () => {
     vi.useFakeTimers({ now: NOW });
     const invoke = vi.fn(async () => true);
     (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };

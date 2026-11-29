@@ -5,7 +5,7 @@ import { dropReason } from './filters.ts';
 import type { VoiceHelper } from './helper.ts';
 import { buildHints, hintContext } from './hints.ts';
 
-/** 窓と、呼ばれた後の待ちの期限を見るため、これだけの間隔で tick を入れる。 */
+/** 受付期間と、呼ばれた後の待ちの期限を見るため、これだけの間隔で tick を入れる。 */
 const TICK_MS = 1000;
 /** 離したあと、補助の flushed を待つ上限。 */
 const FLUSH_WAIT_MS = 3000;
@@ -23,7 +23,7 @@ export type VoiceServiceDeps = {
   /** 補助の実行ファイルがあるか（resolveVoiceBin が null でないか）。無ければ available は偽のまま。 */
   hasHelper: boolean;
   settings: () => { voice: VoiceSetting; orchestratorSessionId: string | null };
-  /** 統括へ 1 本の文を送る（sendToOrchestrator）。ok が偽なら届いていない。 */
+  /** 統括へ 1 本の文を送る（sendToOrchestrator）。ok が偽なら到達していない。 */
   send: (text: string, origin: OrchestratorOrigin) => Promise<{ ok: boolean }>;
   broadcast: (ev: { type: 'voice.state'; state: VoiceStateDto }) => void;
   /** 補助の voices の事象を待つ上限（既定 1 秒）。 */
@@ -38,7 +38,7 @@ export type VoiceServiceDeps = {
 /**
  * 机の音声のサービス（docs/design.md「机の音声」）。補助（hangar-voice）の出来事を、捨てる決まりと誰宛ての状態機械に通し、
  * 送ってよい文だけを統括へ送る。画面へは状態（voice.state）を配り、読み上げは画面の頼みで補助へ渡す。
- * 補助を起こすのは、常に聞くのとき、または押す・切り替え・読み上げ・準備が来たときだけである。
+ * 補助を起動するのは、常に聞くのとき、または押す・切り替え・読み上げ・準備が来たときだけである。
  */
 export class VoiceService {
   private addr: AddrState = initialAddrState();
@@ -87,7 +87,7 @@ export class VoiceService {
     this.timers = deps.timers ?? { setInterval: (f, ms) => setInterval(f, ms), clearInterval: (t) => { clearInterval(t); } };
   }
 
-  /** 補助の出来事を聞き始め、時計を回す。補助はここでは起こさない。 */
+  /** 補助の出来事を聞き始め、時計を回す。補助はここでは起動しない。 */
   start(): void {
     if (this.started) return;
     this.started = true;
@@ -105,7 +105,7 @@ export class VoiceService {
     await this.deps.helper.stop();
   }
 
-  /** 設定の voice が変わった。常に聞くなら補助を起こし、聞く状態と語彙のヒントを合わせる。 */
+  /** 設定の voice が変わった。常に聞くなら補助を起動し、聞く状態と語彙のヒントを合わせる。 */
   onSettingsChanged(): void {
     if (this.cfg().mode === 'always') this.ensureHelper();
     this.feed({ kind: 'tick', at: this.now() });
@@ -155,7 +155,7 @@ export class VoiceService {
     const p = activePersona(this.cfg());
     this.deps.helper.send({ cmd: 'speak', id, text: spoken, voice: p.voice, speed: p.speed });
     this.lastSpeak = id;
-    // ターンが終わった直後の依頼なら、窓はその読み上げが終わった時刻から数える。
+    // ターンが終わった直後の依頼なら、受付期間はその読み上げが終わった時刻から数える。
     if (this.pendingReply && this.pendingReply.speakId === null) this.pendingReply.speakId = id;
     return true;
   }
@@ -248,7 +248,7 @@ export class VoiceService {
     const at = this.now();
     switch (e.ev) {
       case 'ready':
-        // 起こし直した補助は、前の補助に出した flush に答えない。
+        // 再起動した補助は、前の補助に出した flush に答えない。
         this.flushesSeen = this.flushesSent;
         this.listening = false;
         this.refreshHints(true);
@@ -277,7 +277,7 @@ export class VoiceService {
         else {
           if (this.speakingId === e.id) this.speakingId = null;
           if (this.lastSpeak === e.id) this.lastSpeak = null;
-          // 読み上げが終わった時刻が、窓の起点になる。
+          // 読み上げが終わった時刻が、受付期間の起点になる。
           if (this.pendingReply?.speakId === e.id) this.fireReplied(at);
         }
         break;
@@ -310,7 +310,7 @@ export class VoiceService {
   /**
    * 強い声のターンが終わったかを、統括の様子（busy・waiting と idle の行き来）で見る。
    * 送った時点で走っていたターンの途中の文や、その終わりでは開かない（そのターンは送った文への返答ではない）。
-   * 送れたと分かる前の終わりは、送った文のターンではないので数えない。統括が止まったら待ちを捨てる。迷う場合は窓を開かない側に倒す。
+   * 送れたと分かる前の終わりは、送った文のターンではないので数えない。統括が止まったら待ちを捨てる。迷う場合は受付期間を開かない側に倒す。
    */
   private observeTurn(): void {
     const t = this.turn;
@@ -326,7 +326,7 @@ export class VoiceService {
     this.onTurnEnded(this.now());
   }
 
-  /** 強い声のターンが終わった。読み上げ中か、頼まれたばかりの読み上げがあれば、その終わりから窓を数える。 */
+  /** 強い声のターンが終わった。読み上げ中か、頼まれたばかりの読み上げがあれば、その終わりから受付期間を数える。 */
   private onTurnEnded(at: number): void {
     this.pendingReply = { at, speakId: this.speakingId ?? this.lastSpeak };
   }
@@ -338,7 +338,7 @@ export class VoiceService {
     const r = this.pendingReply;
     if (r) {
       if (r.speakId === null && at - r.at >= REPLY_SPEAK_WAIT_MS) {
-        // 読み上げが頼まれなかった返答は、届いた時刻から数える。
+        // 読み上げが頼まれなかった返答は、到着した時刻から数える。
         this.pendingReply = null;
         this.feed({ kind: 'replied', at: r.at });
       } else if (r.speakId !== null && at - r.at >= REPLY_SPEAK_MAX_MS) this.fireReplied(r.at);

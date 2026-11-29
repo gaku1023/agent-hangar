@@ -40,8 +40,8 @@ describe('Keyring', () => {
     expect(k.toConfigPatch()).toEqual({ epochs: { '1': testKey(3), '2': testKey(4), '3': testKey(5) }, currentEpoch: 3, phoneKey: null });
   });
 
-  it('手元にある世代の鍵を別の値で書き換えない', async () => {
-    // keybox は署名を持たないので、手元にある世代の鍵を差し替える一覧は信じない。
+  it('この PC にある世代の鍵を別の値で書き換えない', async () => {
+    // keybox は署名を持たないので、この PC にある世代の鍵を差し替える一覧は信じない。
     const k = await Keyring.fromConfig(testCloudConfig());
     const before = k.at(1);
     await k.addEpochs({ epochs: { '1': testKey(7) } });

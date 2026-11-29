@@ -70,8 +70,8 @@ describe('Header', () => {
     expect(screen.getByText('週').closest('.gauge')).toHaveAttribute('title', '週の使用率 7%、10/4 09:00 にリセットされます、最終更新 10 分前');
     expect(screen.queryByText('最終更新 10 分前')).toBeNull();
   });
-  // 幅が狭いと、同期のボタンと錠剤の文字と新規セッションの文字を畳む（headerFold.ts が測って畳む）。畳んでも同じ操作ができる。
-  it('畳んだときの逃げ道。同期の文は設定へ、虫眼鏡はパレットへ、新規セッションは名前を残す', () => {
+  // 幅が狭いと、同期のボタンと錠剤の文字と新規セッションの文字を折りたたむ（headerFold.ts が測って折りたたむ）。折りたたんでも同じ操作ができる。
+  it('折りたたんだときの逃げ道。同期の文は設定へ、虫眼鏡はパレットへ、新規セッションは名前を残す', () => {
     const onAction = vi.fn();
     const sync = syncFixture({ label: '同期済み · 3 分前', pending: '未送信の変更 2' });
     render(<ActionRoot onAction={onAction}><Header account={null} notices={{ rows: [], unread: 0, keys: [], label: '通知' }} newSession={{}} indexLabel={null} usage={{ fiveHour: 42, sevenDay: 18, fiveHourResets: null, sevenDayResets: null, updatedLabel: '3 分前' }} sync={sync} /></ActionRoot>);
@@ -93,7 +93,7 @@ describe('Header', () => {
     expect(document.querySelector('.header-bell .bell')).not.toBeNull();
     expect(screen.getByRole('button', { name: '注意、未読 1 件' })).toBeTruthy();
   });
-  // 「停止 N」の錠剤は外した（2026-10-13 の決定、9b）。止まっている会話はホームの帯の実行中の行で見る。
+  // 「停止 N」の錠剤は外した（2026-10-13 の決定、9b）。止まっている会話はホームのバナーの実行中の行で見る。
   it('使用制限で止まっている枠は、砂時計の色にして % の代わりにリセットの時刻を出す。「停止 N」の錠剤は置かない', () => {
     render(<ActionRoot onAction={vi.fn()}><Header account={null} notices={{ rows: [], unread: 0, keys: [], label: '注意' }} newSession={{}} indexLabel={null} usage={{ fiveHour: 100, sevenDay: 41, fiveHourResets: '16:50', sevenDayResets: null, updatedLabel: null, fiveHourLimit: '16:50' }} sync={noSync} /></ActionRoot>);
     const five = screen.getByText('5 時間').closest('.gauge')!;
@@ -108,11 +108,11 @@ describe('Header', () => {
     render(<ActionRoot onAction={() => {}}><Header account={null} notices={{ rows: [], unread: 0, keys: [], label: '通知' }} newSession={{}} indexLabel={null} usage={{ fiveHour: 18, sevenDay: null, fiveHourResets: null, sevenDayResets: null, updatedLabel: null }} sync={noSync} /></ActionRoot>);
     expect(screen.queryByText(/最終更新/)).toBeNull();
     expect(screen.getAllByText('未取得')).toHaveLength(1);
-    // 戻る時刻が届いていなければ、title に時刻を添えない。
+    // 戻る時刻が到着していなければ、title に時刻を添えない。
     expect(screen.getByText('5 時間').closest('.gauge')).toHaveAttribute('title', '5 時間の使用率 18%');
     expect(screen.getByText('週').closest('.gauge')).toHaveAttribute('title', '週の使用率 未取得');
   });
-  it('使用率が一度も届いていない間は、空の棒を並べず 1 語にまとめ、押すと設定へ行く', () => {
+  it('使用率が一度も到着していない間は、空の棒を並べず 1 語にまとめ、押すと設定へ行く', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><Header account={null} notices={{ rows: [], unread: 0, keys: [], label: '通知' }} newSession={{}} indexLabel={null} usage={{ fiveHour: null, sevenDay: null, fiveHourResets: null, sevenDayResets: null, updatedLabel: null }} sync={noSync} /></ActionRoot>);
     expect(screen.queryByRole('meter')).toBeNull();
@@ -122,7 +122,7 @@ describe('Header', () => {
 });
 
 describe('ArtifactCards', () => {
-  it('札の頭は絵文字でなく線画で、icon の名前の絵を描く', () => {
+  it('カードの頭は絵文字でなく線画で、icon の名前の絵を描く', () => {
     const { container } = render(<ActionRoot onAction={vi.fn()}><ArtifactCards projectId="p1" artifacts={[art('a1', { icon: 'map' }), art('a2', { icon: 'document' })]} canAdd={false} /></ActionRoot>);
     const marks = [...container.querySelectorAll('.artifact-icon')];
     expect(marks.map((m) => m.querySelector('svg')?.getAttribute('data-icon'))).toEqual(['artifact-map', 'artifact-document']);

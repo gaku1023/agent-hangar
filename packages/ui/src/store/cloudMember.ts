@@ -2,17 +2,17 @@ import type { CloudDevicesDto, DeviceOut, JoinApproverState, MobilePairingDto } 
 
 /**
  * クラウド同期への参加と、PC の一覧と解除と、この PC の参加の解除の状態。
- * 参加と解除は殻の命令（CLI）が行い、結果は Runtime しか知らない事実なので、Store が持つ（store/update.ts と同じ作り）。
- * Runtime が殻を呼び（runtime/cloudMember.ts）、結果をこの reduceCloudMember に通して Store に置く。
- * 新しい PC が入力した参加コードはここに置かない。Runtime が殻へ渡すだけである。
- * 発行した PC の参加コードは、サーバーの承認の状態（JoinApproverState）の写しとして add に置く。この PC の画面にだけ出すものである。
+ * 参加と解除は Rust 側の命令（CLI）が行い、結果は Runtime しか知らない事実なので、Store が持つ（store/update.ts と同じ作り）。
+ * Runtime が Rust 側を呼び（runtime/cloudMember.ts）、結果をこの reduceCloudMember に通して Store に置く。
+ * 新しい PC が入力した参加コードはここに置かない。Runtime が Rust 側へ渡すだけである。
+ * 発行した PC の参加コードは、サーバーの承認の状態（JoinApproverState）のコピーとして add に置く。この PC の画面にだけ出すものである。
  */
 
 /** 接続先の確認の答え（hangar cloud join-check）。url は origin の形にそろえたもの、current は今参加しているクラウドか null。 */
 /** current.legacy は、今の設定が古い形式（版 1）であること（CLI の JoinCheck と同じ）。 */
 export type JoinCheckView = { url: string; host: string; pcCount: number; current: { url: string; legacy?: true } | null };
 
-/** 殻か CLI が返した失敗。code で画面の言い方を選び、message は CLI か OS の文をそのまま持つ。 */
+/** Rust 側か CLI が返した失敗。code で画面の言い方を選び、message は CLI か OS の文をそのまま持つ。 */
 export type CloudFailure = { code: string; message: string };
 
 /**
@@ -35,7 +35,7 @@ export type JoinStage =
   | { kind: 'failed'; reason: JoinFailReason; message: string; check: JoinCheckView | null };
 
 /**
- * 「PC を追加」の段（参加済みの PC の側、試作 A1）。サーバーの承認の状態の写しに、画面だけの 2 つを加える。
+ * 「PC を追加」の段（参加済みの PC の側、試作 A1）。サーバーの承認の状態のコピーに、画面だけの 2 つを加える。
  * issuing は参加コードの発行を頼んでいる、rejected は拒否した後の知らせ（サーバーは idle に戻るが、閉じるまで拒否した旨を保持する）。
  */
 export type AddPcStage = JoinApproverState | { kind: 'issuing' } | { kind: 'rejected'; name: string };
@@ -48,7 +48,7 @@ export type LeaveStage = { kind: 'idle' } | { kind: 'busy' } | { kind: 'left'; r
 
 /**
  * スマホを接続する QR の段。loading は券を取っている、ready は QR を出している（pairId は券の印で、サーバーの軽い口に渡して接続の済んだスマホを見る）、
- * loading の renew は、QR の段を開いたまま新しい券を待っている（段を畳まない）。expired は 5 分を過ぎた、paired は QR を出している間にスマホが接続し、PC が keybox を置き終えた、old は Worker の版が足りない、limited は券の取りすぎ、notJoined は同期に参加していない、failed はそれ以外の失敗。
+ * loading の renew は、QR の段を開いたまま新しい券を待っている（段を折りたたまない）。expired は 5 分を過ぎた、paired は QR を出している間にスマホが接続し、PC が keybox を置き終えた、old は Worker の版が足りない、limited は券の取りすぎ、notJoined は同期に参加していない、failed はそれ以外の失敗。
  * QR の中身（pairUrl と pairText、使い捨ての券を含む）を持つのは ready の間だけで、閉じる、期限が切れる、参加する、のどれでも捨てる。
  */
 export type PhoneStage =
@@ -178,7 +178,7 @@ export function reduceCloudMember(s: CloudMemberState, e: CloudMemberEvent): Clo
     case 'leave.done': return { ...s, leave: { kind: 'left', revokeError: e.revokeError } };
     case 'leave.failed': return { ...s, leave: { kind: 'failed', failure: e.failure } };
     case 'leave.reset': return { ...s, leave: { kind: 'idle' } };
-    // QR の段を開いたまま新しい QR を頼んだとき（期限切れの「新しい QR を出す」など）は renew を立て、段を畳まずに待つ。
+    // QR の段を開いたまま新しい QR を頼んだとき（期限切れの「新しい QR を出す」など）は renew を立て、段を折りたたまずに待つ。
     case 'phone.loading': return { ...s, phone: s.phone.kind === 'ready' || s.phone.kind === 'expired' || s.phone.kind === 'paired' ? { kind: 'loading', renew: true } : { kind: 'loading' } };
     case 'phone.loaded': return { ...s, phone: phoneOf(e.pairing) };
     case 'phone.paired': return s.phone.kind === 'ready' ? { ...s, phone: { kind: 'paired', id: e.id, name: e.name } } : s;

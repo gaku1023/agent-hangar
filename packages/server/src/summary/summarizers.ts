@@ -19,10 +19,10 @@ export type SummarizerSetDeps = {
   claudeBin: () => string | null;
   /** アカウントごとの使用率。Claude の要約エンジンが、要約するセッションのアカウントの 7 日の使用率で止めるのに使う。 */
   usage: (accountId: string) => UsageDto;
-  /** 要約するセッションを最後に動かしたアカウント。Claude の要約エンジンは、その置き場（CLAUDE_CONFIG_DIR）で走る。 */
+  /** 要約するセッションを最後に動かしたアカウント。Claude の要約エンジンは、そのディレクトリ（CLAUDE_CONFIG_DIR）で走る。 */
   accountOf?: (sessionId: string) => SummaryAccount;
   compat: CompatSink;
-  /** claude を起こす口。試験で差し替える。 */
+  /** claude を起動する入口。試験で差し替える。 */
   spawn?: SpawnText;
 };
 
@@ -30,7 +30,7 @@ export type SummarizerSetDeps = {
  * 要約器の列を持つ。列は設定の要約エンジン（summaryEngine）で決まる。
  * off は空の列で、SummaryJob は要約を受け付けない。claude は Claude だけ。
  * Claude の呼び出しの件数はプロセスの寿命で数えるので、Claude の要約器は 1 度だけ作り、
- * 設定の変更は列の組み立てで反映する。毎回作り直すと 1 時間の窓が空になる。
+ * 設定の変更は列の組み立てで反映する。毎回作り直すと 1 時間の期間が空になる。
  * モデルは呼ぶたびに設定から読む。claude の場所と上限だけは要約器が内側に持つので、変わったときに rebuildClaude で作り直す。
  */
 export class SummarizerSet {

@@ -7,8 +7,8 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 import { backfillTranscripts, backupsRoot, cloudConfigPath, type CloudConfig, decryptStream, agentOfSyncPath, AGENT_SYNC, codexHomePath, resolvePhysical, HttpCloudClient, Keyring, openSealedFile, openTranscriptsFloor, parseCloudConfigV2, type WireCloudClient, readCloudConfig, readLegacyCloudConfig, readTranscriptsFrom, remoteRoot, remoteTranscriptPath, saveCloudConfig, SealedCloudClient, sha256Stream } from '@agent-hangar/server/src/cliEntry.ts';
-// 同期の本体（暗号、置き場の組み立て、Worker の叩き方）はサーバ側の実装を借りる。
-// ここで写しを作ると、鍵の導出やパスの検査が片方だけ直されて食い違う。
+// 同期の本体（暗号、ディレクトリの組み立て、Worker の叩き方）はサーバ側の実装を借りる。
+// ここでコピーを作ると、鍵の導出やパスの検査が片方だけ直されて食い違う。
 import {
   COMPAT_VERSION,
   compatHeaders,
@@ -60,7 +60,7 @@ export type SetupCloudOptions = {
   interactive?: boolean;
   /** アカウントが複数あるときに選ばせる。null は選ばなかった（中止）。 */
   chooseAccount?: ChooseAccount;
-  /** スマホの画面（packages/mobile）を建てる。引数は mobile の置き場。既定は buildMobileApp。試験で差し替える。 */
+  /** スマホの画面（packages/mobile）を建てる。引数は mobile のディレクトリ。既定は buildMobileApp。試験で差し替える。 */
   buildMobile?: (mobileDir: string) => Promise<void>;
   /** --save。リカバリーキーを 0600 で書くファイル。 */
   saveRecoveryTo?: string;
@@ -129,8 +129,8 @@ export const WORKER_TIMEOUT_MS = 30_000;
 export const RENAME_WORD = 'replace';
 
 /**
- * packages/cloud の置き場。
- * HANGAR_CLOUD_DIR があればそこを使う（開発で別の写しを指すための上書き）。
+ * packages/cloud のディレクトリ。
+ * HANGAR_CLOUD_DIR があればそこを使う（開発で別のコピーを指すための上書き）。
  * 無ければ、この CLI の src からの相対で探す。
  * 配布版の cli.mjs では、この相対は .app の中の存在しない場所を指すので、requireCloudDir が clone を案内して止まる。
  * 配布版に同梱した cloud/ は Worker を束ねたもの（worker.mjs と metadata.json）で、源ではないので、ここでは指さない。
@@ -188,7 +188,7 @@ export function cloudDirMissingMessage(version: string | null): string {
  *
  * 源（src/index.ts、wrangler.jsonc、package.json）を、依存より先に見る。
  * createRequire の解決は親をたどるので、.app をリポジトリの中や node_modules を持つディレクトリの下に置くと、
- * 無関係な wrangler を拾って依存の検査が素通りし、実物のアカウントに資源を作ってしまう。
+ * 無関係な wrangler を検出して依存の検査が素通りし、実物のアカウントに資源を作ってしまう。
  * 配布版に同梱した cloud/ は束ねた worker.mjs だけで源を持たないので、依存を見る前にここで止まる。
  */
 export function requireCloudDir(o: { dir?: string; version?: string | null } = {}): string {
@@ -263,7 +263,7 @@ const realFetch: typeof fetch = (...a) => fetch(...a);
 /**
  * 標準入力を、聞いているあいだだけ掴む。
  * 掴みっぱなしだと、最後の行まで印字してもプロセスが終わらない（実物の片付けで踏んだ）。
- * 手放しっぱなしだと、次の問いを待っているあいだに他に誰も待っていなければ node が終わる。
+ * 解放しっぱなしだと、次の問いを待っているあいだに他に誰も待っていなければ node が終わる。
  * pause だけでは足りず、unref まで要ることは実測で確かめた。
  */
 function holdStdin(on: boolean): void {
@@ -282,7 +282,7 @@ function holdStdin(on: boolean): void {
 /**
  * 標準入力から 1 行だけ聞く。
  * 入力が閉じられている（/dev/null、EOF）ときは空文字を返す。
- * readline の question の callback は EOF では呼ばれないので、close を拾わないと約束が解けないまま
+ * readline の question の callback は EOF では呼ばれないので、close を検出しないと約束が解けないまま
  * node が落ちる。落ちると 中止しました も出ず、終了コードが 0 になって「消えた」と取り違えられる。
  */
 export function askLine(prompt: string): Promise<string> {
@@ -318,7 +318,7 @@ const MAX_STDIN_BYTES = 64 * 1024;
 /**
  * 参加コードを標準入力から受け取る。
  * argv に載せると ps -axww とシェルの履歴から読めてしまう。
- * 端末なら 1 行を尋ね、パイプなら全部を読む（殻は標準入力で渡す）。
+ * 端末なら 1 行を尋ね、パイプなら全部を読む（Rust 側は標準入力で渡す）。
  */
 export async function readJoinCodeInput(): Promise<string> {
   if (!process.stdin.isTTY) {
@@ -362,7 +362,7 @@ export async function waitForHealth(url: string, o: { fetch: typeof fetch; sleep
 }
 
 /**
- * Worker との話の失敗の種類。殻と画面は、この符号で言い方を選ぶ（CLI の文は日本語のままなので、画面は辞書の文を出す）。
+ * Worker との話の失敗の種類。Rust 側と画面は、この符号で言い方を選ぶ（CLI の文は日本語のままなので、画面は辞書の文を出す）。
  * forbidden は最初の端末トークンが通らない、compat は版が合わない、network は接続できない、timeout は応答が無い、
  * failed はそれ以外（待っても 503 のまま、など）である。
  */
@@ -390,7 +390,7 @@ function reasonOf(e: unknown): string {
   return causeCodeOf(e) ?? (e instanceof Error ? e.name : 'unknown');
 }
 
-/** 426 の本文から、Worker が求める版を読んで文にする。本文が流れてこない相手でも締め切りで打ち切る。 */
+/** 426 の本文から、Worker が求める版を読んで文にする。本文が流れてこないサーバでも締め切りで打ち切る。 */
 async function compatRefusal(r: Response, timeout: number): Promise<JoinError> {
   let bodyTimer: ReturnType<typeof setTimeout> | undefined;
   const body = await Promise.race([
@@ -483,7 +483,7 @@ export function writeWranglerConfig(home: string, o: { name: string; main: strin
     r2_buckets: [{ binding: 'BUCKET', bucket_name: o.bucketName }],
     // スマホの画面（/app/ 以下）は静的ファイルとして Worker より先に返る。run_worker_first は置かない。
     assets: { directory: o.assetsDir },
-    // 呼び鈴（Durable Object の HangarBell）。PC が WebSocket でつなぎ、スマホの起動と問い合わせを渡す。
+    // 常時接続（Durable Object の HangarBell）。PC が WebSocket でつなぎ、スマホの起動と問い合わせを渡す。
     // 無料プランで使えるのは SQLite 型だけなので、new_sqlite_classes で足す。packages/cloud/wrangler.jsonc と同じにする。
     durable_objects: { bindings: [{ name: 'BELL', class_name: 'HangarBell' }] },
     migrations: [{ tag: 'bell-v1', new_sqlite_classes: ['HangarBell'] }],
@@ -499,7 +499,7 @@ export function writeWranglerConfig(home: string, o: { name: string; main: strin
   return file;
 }
 
-/** スマホの画面の置き場（packages/mobile）。cloudDir（packages/cloud）の隣である。 */
+/** スマホの画面のディレクトリ（packages/mobile）。cloudDir（packages/cloud）の隣である。 */
 export function mobileDirOf(cloudDir: string): string {
   return path.resolve(cloudDir, '..', 'mobile');
 }
@@ -527,7 +527,7 @@ function resolveViteBin(mobileDir: string): string {
 
 /**
  * いまの cloud.json が別の Worker を指しているときの警告と確認。
- * teardown は cloud.json に書いてある名前しか見ないので、黙って書き換えると前の資源に手が届かなくなる。
+ * teardown は cloud.json に書いてある名前しか見ないので、黙って書き換えると前の資源にアクセスできなくなる。
  * hangar-dev で試してから本番を作る段取り（決定 7 と決定 9）で、まさにここを通る。
  */
 async function confirmRename(log: (l: string) => void, prev: CloudConfig, name: string, confirm: ConfirmWord): Promise<void> {
@@ -536,7 +536,7 @@ async function confirmRename(log: (l: string) => void, prev: CloudConfig, name: 
     log(`警告: この PC はすでに Worker ${prev.workerName} を作成しています。`);
     log('');
     log(`  現在のリソース: Worker ${prev.workerName}、D1 ${prev.dbName ?? '?'}、R2 ${prev.bucketName ?? '?'}（${prev.url}）`);
-    log(`  これから作成するリソース: Worker ${name}、D1 ${name}、R2 ${name}-files`);
+    log(`  今後作成するリソース: Worker ${name}、D1 ${name}、R2 ${name}-files`);
     log('');
     log(`${name} で作成し直すと、cloud.json の接続先が新しい方へ移ります。`);
     log(`teardown は cloud.json に書いてある名前しか見ないため、前のリソース（Worker ${prev.workerName}、D1 ${prev.dbName ?? '?'}、R2 ${prev.bucketName ?? '?'}）は、この PC からは削除できなくなります。`);
@@ -546,7 +546,7 @@ async function confirmRename(log: (l: string) => void, prev: CloudConfig, name: 
     log('警告: この PC は他の PC が作成したクラウドに参加しています。');
     log('');
     log(`  現在の接続先: ${prev.url}`);
-    log(`  これから作成するリソース: Worker ${name}、D1 ${name}、R2 ${name}-files`);
+    log(`  今後作成するリソース: Worker ${name}、D1 ${name}、R2 ${name}-files`);
     log('');
     log('自分の Worker を作成すると、cloud.json の接続先がそちらへ移り、現在のクラウドとの同期は停止します。');
     log('この PC の暗号鍵も新しく作成するため、現在のクラウドのデータはこの PC から読み取れなくなります（すでにダウンロードしたトランスクリプトはそのまま読み取れます）。');
@@ -851,7 +851,7 @@ export async function runSetupCloud(o: SetupCloudOptions): Promise<SetupCloudRes
       log,
     });
     if (prev?.workerName && prev.accountId && prev.accountId.toLowerCase() !== account.id) await confirmAccountChange(log, prev, account, o.confirm ?? promptWord);
-    // 下書きの Worker は別のアカウントにある。その端末トークンは、これから作る Worker では使えない。
+    // 下書きの Worker は別のアカウントにある。その端末トークンは、今後作る Worker では使えない。
     if (resume && resume.accountId?.toLowerCase() !== account.id) {
       log('途中で止まった前回の setup とは別のアカウントのため、最初から作成します。');
       resume = null;
@@ -1111,7 +1111,7 @@ function transcriptFloorLine(from: number): string {
 }
 
 /**
- * cloud.json、Worker の /health、手元のサーバの同期の状態を並べる。
+ * cloud.json、Worker の /health、ローカルのサーバの同期の状態を並べる。
  * 「未参加」と「壊れている」を分けて見せる。分けないと、権限の事故を参加し直しで潰しに行くことになる。
  * アカウント ID は出さない。画面共有と貼り付けで漏れる値を、見て嬉しくもないのに置かない。
  */
@@ -1125,7 +1125,7 @@ export async function cloudStatus(o: CloudStatusOptions): Promise<string> {
   const c = read.config;
 
   const lines: string[] = [];
-  // Worker の互換の版。届かなければ null（不明）である。
+  // Worker の互換の版。到達できなければ null（不明）である。
   let workerCompat: number | null = null;
   try {
     const r = await fetchFn(`${c.url}/health`, { headers: compatHeaders(), signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
@@ -1182,12 +1182,12 @@ export function cloudBackfill(o: { home: string }): string {
 
 // ---- hangar cloud teardown ----
 
-/** 他端末の本文の置き場は 0700、中身は 0600。会話の本文そのものである。 */
+/** 他端末の本文のディレクトリは 0700、中身は 0600。会話の本文そのものである。 */
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
 
 /**
- * 設定ファイルの写しを置く入れ物の名前。
+ * 設定ファイルのコピーを置く入れ物の名前。
  * 端末 ID の下に置く（remote/<端末 ID>/_config/<相対パス>）ので、本文と同じ並びになる。
  * 本文は必ず projects/ の下なので、この名前と衝突しない。
  */
@@ -1220,14 +1220,14 @@ export type RescueResult = { downloaded: number; already: number; failed: { key:
 
 /**
  * 版 8 までの Worker の索引の 1 行（平文のメタと平文の鍵名）。
- * teardown が、作り直しの前の Worker から本文を降ろすのに使う（版 1 の cloud.json の道）。
+ * teardown が、作り直しの前の Worker から本文をダウンロードするのに使う（版 1 の cloud.json の道）。
  * shared とサーバからは封じた形（互換の版 9）に置き換えて消したので、この形はここにだけ持つ。
  */
 export type LegacyFileEntry = { key: string; path: string; kind: 'transcript' | 'config'; sha256: string; size: number; mtime: number; encrypted: boolean; seq: number; deviceId: string; uploadedAt: number; storedSize: number };
 
 /**
  * 版 8 までの本文の鍵。参加用の秘密から HKDF（SHA-256）で導く。
- * サーバからは消した（版 9 の本文は世代鍵から導く）ので、teardown のためにここにだけ写しを持つ。
+ * サーバからは消した（版 9 の本文は世代鍵から導く）ので、teardown のためにここにだけコピーを持つ。
  * 版 1 の cloud.json の teardown（旧い Worker の片付け）のほかに使わない。
  * teardown の版 1 の道でだけ使う（export は cloud.test.ts が古い本文を封じるためだけにある）。
  */
@@ -1236,7 +1236,7 @@ export function legacyFileKey(joinSecret: string): Buffer {
 }
 
 /**
- * R2 の 1 件を手元のどこへ置くか。
+ * R2 の 1 件をローカルのどこへ置くか。
  * 鍵と相対パスが同じファイルを指していることも確かめる。
  * 復号と SHA-256 は「その申告どおりのもの」しか見ないので、
  * 正しく暗号化された別のファイルへ丸ごと差し替えられたときに気付けない。
@@ -1247,7 +1247,7 @@ export function rescueTargetPath(home: string, e: LegacyFileEntry): string {
     if (!isSafeKeyId(e.deviceId)) throw new Error(`PC の ID が不正です: ${e.deviceId}`);
     if (!isSafeRelPath(e.path) || e.key !== `config/${e.deviceId}/${e.path}`) throw new Error(`設定ファイルのキーと相対パスが食い違っています: ${e.key}`);
     // 端末ごとに分ける。分けないと、2 台の同じ名前の設定（CLAUDE.md など）が同じ場所へ降りて、
-    // 中身が違えば後から降ろした方が前の方を消してしまう。R2 の鍵も端末ごとに分かれている。
+    // 中身が違えば後からダウンロードした方が前の方を消してしまう。R2 の鍵も端末ごとに分かれている。
     return path.join(remoteRoot(home), e.deviceId, CONFIG_DIR, ...e.path.split('/'));
   }
   const parts = path.posix.normalize(e.path).split('/');
@@ -1276,11 +1276,11 @@ export async function listAllFiles(client: LegacyFileLister): Promise<LegacyFile
   throw new Error('R2 の一覧の取得が終わりません。もう一度実行してください');
 }
 
-/** 1 件を降ろす。復号して gzip を解き、指紋が合ったものだけを本物の名前にする。 */
+/** 1 件をダウンロードする。復号して gzip を解き、指紋が合ったものだけを本物の名前にする。 */
 async function downloadOne(client: RawFileGetter, e: LegacyFileEntry, target: string, key: Buffer): Promise<void> {
   // 決定 5 のとおり、本文は必ず暗号化して置く。puller と同じ判定にする。
   // 申告を鵜呑みにして平文の道を開けておくと、参加用の秘密を持たない Worker の側から
-  // ~/.agent-hangar/remote に中身を仕込める（sha256 は索引も本体も相手が握るので守りにならない）。
+  // ~/.agent-hangar/remote に中身を仕込める（sha256 は索引も本体も接続先が握るので守りにならない）。
   if (!e.encrypted) throw new Error(`ファイルが暗号化されていません: ${e.key}`);
   fs.mkdirSync(path.dirname(target), { recursive: true, mode: DIR_MODE });
   const tmp = `${target}.part`;
@@ -1301,10 +1301,10 @@ async function downloadOne(client: RawFileGetter, e: LegacyFileEntry, target: st
 }
 
 /**
- * R2 にしか無い本文を手元へ降ろす。
+ * R2 にしか無い本文をローカルへダウンロードする。
  * teardown は R2 のオブジェクトを全部消すので、他端末にしか本文が無いセッションは、
- * ここで写しを取らないと消した瞬間に失われる。
- * 自分が上げた本文は原本が ~/.claude にあるので、原本があるものは降ろさない。
+ * ここでコピーを取らないと消した瞬間に失われる。
+ * 自分が上げた本文は原本が ~/.claude にあるので、原本があるものはダウンロードしない。
  */
 export async function rescueRemoteBodies(o: {
   home: string;
@@ -1320,7 +1320,7 @@ export async function rescueRemoteBodies(o: {
   const r: RescueResult = { downloaded: 0, already: 0, failed: [] };
   for (const e of o.entries) {
     try {
-      // 自分が上げた本文で、原本が手元にあるものは降ろし直さない。
+      // 自分が上げた本文で、原本がローカルにあるものは再ダウンロードしない。
       if (e.kind === 'transcript' && o.deviceId && e.deviceId === o.deviceId && o.claudeDir && fs.existsSync(path.join(o.claudeDir, e.path))) {
         r.already++;
         continue;
@@ -1341,10 +1341,10 @@ export async function rescueRemoteBodies(o: {
 }
 
 /**
- * 版 2 のクラウドの R2 の本文を手元へ降ろす。
+ * 版 2 のクラウドの R2 の本文をローカルへダウンロードする。
  * 索引は封じたメタなので、cloud.json の世代鍵で開く（同期と同じ openSealedFile と SealedCloudClient を使う）。
- * 置き場は元の PC の ID の下（remote/<origin>/）で、作り直しで上げ直した写しも元の PC の下に戻る。
- * 開けない行（手元に鍵の無い世代、付け替えられたメタ）は降ろせないものに数える。消すと失われるからである。
+ * ディレクトリは元の PC の ID の下（remote/<origin>/）で、作り直しで上げ直したコピーも元の PC の下に戻る。
+ * 開けない行（ローカルに鍵の無い世代、付け替えられたメタ）はダウンロードできないものに数える。消すと失われるからである。
  * 戻り値の keys は、索引にある全部の R2 の鍵名で、開けたかどうかに依らない（消すのに使う）。
  */
 export async function rescueSealedBodies(o: {
@@ -1353,7 +1353,7 @@ export async function rescueSealedBodies(o: {
   wire: WireCloudClient;
   deviceId?: string;
   claudeDir?: string;
-  /** 自端末の $CODEX_HOME。自分の Codex の会話の原本があるかを見るために使う。省くと見ない（降ろす）。 */
+  /** 自端末の $CODEX_HOME。自分の Codex の会話の原本があるかを見るために使う。省くと見ない（ダウンロードする）。 */
   codexHome?: string;
   log?: (line: string) => void;
 }): Promise<{ keys: string[]; rescued: RescueResult }> {
@@ -1375,21 +1375,21 @@ export async function rescueSealedBodies(o: {
       const e = await openSealedFile(ring, f);
       if (!e) throw new Error(ring.at(f.epoch) ? 'インデックスの行を復号できません' : `世代 ${f.epoch} の暗号鍵がこの PC にありません`);
       const origin = e.origin || e.deviceId;
-      // 自分の本文で、原本が手元にあるものは降ろし直さない。
+      // 自分の本文で、原本がローカルにあるものは再ダウンロードしない。
       if (e.kind === 'transcript' && o.deviceId && origin === o.deviceId && o.claudeDir && fs.existsSync(path.join(o.claudeDir, e.path))) {
         r.already++;
         continue;
       }
-      // opencode の本文の写し（opencode/<会話>.json）は、ほかの PC のものは Claude と同じく remote/<元の PC>/opencode/ に降ろす。
-      // 自分の会話は原本が opencode の記録の置き場にあり、上げた書き出しも ~/.agent-hangar/opencode/export にあるので、それがあれば降ろし直さない。
+      // opencode の本文のコピー（opencode/<会話>.json）は、ほかの PC のものは Claude と同じく remote/<元の PC>/opencode/ にダウンロードする。
+      // 自分の会話は原本が opencode の記録のディレクトリにあり、上げた書き出しも ~/.agent-hangar/opencode/export にあるので、それがあれば再ダウンロードしない。
       const own = agentOfSyncPath(e.path);
       const ownFile = own === null ? null : AGENT_SYNC[own.provider].exportFile;
       if (e.kind === 'transcript' && own && ownFile && o.deviceId && origin === o.deviceId && fs.existsSync(ownFile(o.home, own.sessionId))) {
         r.already++;
         continue;
       }
-      // Codex の本文の写し（codex/sessions/... か codex/archived_sessions/...）も、自分の会話で原本が $CODEX_HOME にあれば降ろし直さない。
-      // 原本は .jsonl.zst に圧縮されていることもある。原本の無い自分の会話は、消すと失われるので降ろす。
+      // Codex の本文のコピー（codex/sessions/... か codex/archived_sessions/...）も、自分の会話で原本が $CODEX_HOME にあれば再ダウンロードしない。
+      // 原本は .jsonl.zst に圧縮されていることもある。原本の無い自分の会話は、消すと失われるのでダウンロードする。
       const codexOriginal = own?.provider === 'codex' && o.codexHome ? codexHomePath(o.codexHome, e.path) : null;
       if (e.kind === 'transcript' && codexOriginal && o.deviceId && origin === o.deviceId && resolvePhysical(codexOriginal) !== null) {
         r.already++;
@@ -1438,7 +1438,7 @@ export type TeardownOptions = {
   confirm?: ConfirmWord;
   log?: (line: string) => void;
   cloudDir?: string;
-  /** 自端末の ID。自分が上げた本文を降ろし直さないために使う。 */
+  /** 自端末の ID。自分が上げた本文を再ダウンロードしないために使う。 */
   deviceId?: string;
   /** 自端末の ~/.claude。原本があるかを見るために使う。 */
   claudeDir?: string;
@@ -1448,9 +1448,9 @@ export type TeardownOptions = {
 
 /**
  * Worker、R2、D1 を消す。setup cloud を実行した端末だけが使え、確認を 2 段で取る。
- * 消す前に、R2 にしか無い本文を手元へ降ろす。1 件でも降ろせなければ、何も消さずに止める。
- * Cloudflare 側が全部消えたときだけ、手元の cloud.json と wrangler.jsonc を消す。
- * 1 つでも残ったら手元の設定を残して false を返す。もう一度実行すれば続きから消せる。
+ * 消す前に、R2 にしか無い本文をローカルへダウンロードする。1 件でもダウンロードできなければ、何も消さずに止める。
+ * Cloudflare 側が全部消えたときだけ、ローカルの cloud.json と wrangler.jsonc を消す。
+ * 1 つでも残ったらローカルの設定を残して false を返す。もう一度実行すれば続きから消せる。
  * cloud.json が無く setup の下書き（cloud-setup-pending.json）だけがあれば、下書きの Worker、D1、R2 を同じ順で消し、最後に下書きを消す。
  */
 export async function runTeardown(o: TeardownOptions): Promise<boolean> {
@@ -1458,7 +1458,7 @@ export async function runTeardown(o: TeardownOptions): Promise<boolean> {
   const confirm = o.confirm ?? promptWord;
   // 版 2（今の形）と版 1（参加用の秘密を持つ旧い形）の cloud.json の両方を片付けられる。
   // 版 1 の道は、0.9.0 に上げた後でも旧い Worker を片付けるためにある（作り直しの手順の 2）。
-  // どちらも、消す前に R2 にしか無い本文を手元へ降ろし、1 件でも降ろせなければ何も消さずに止める。
+  // どちらも、消す前に R2 にしか無い本文をローカルへダウンロードし、1 件でもダウンロードできなければ何も消さずに止める。
   // cloud.json が無く、setup の下書きだけがあるとき（確認の段で止めて放置した）は、下書きの Worker、D1、R2 を片付ける。
   // 下書きは版 2 の設定と同じ形で、端末トークンも暗号鍵も入っている。片付け終えたら下書きも消す。
   const now = readCloudConfig(o.home);
@@ -1492,12 +1492,12 @@ export async function runTeardown(o: TeardownOptions): Promise<boolean> {
   log(`Worker ${c.workerName}、D1 ${c.dbName}、R2 ${c.bucketName} を削除します。元に戻せません。`);
   log('同期したメタデータと、R2 にあるトランスクリプトのコピーはすべて失われます。');
 
-  // 消す前に、R2 にしか無い本文を手元へ降ろす。
+  // 消す前に、R2 にしか無い本文をローカルへダウンロードする。
   let keys: string[];
   let rescued: RescueResult;
   if (legacy === null) {
     const cloud = v2!;
-    // 版 2 の Worker とだけ話す（版 9 に届かない Worker なら HttpCloudClient が断る）。
+    // 版 2 の Worker とだけ話す（版 9 に達しない Worker なら HttpCloudClient が断る）。
     const wire = o.wire ?? new HttpCloudClient({ url: cloud.url, token: cloud.deviceToken, fetch: o.fetch ?? realFetch });
     let r: { keys: string[]; rescued: RescueResult };
     try {
@@ -1510,7 +1510,7 @@ export async function runTeardown(o: TeardownOptions): Promise<boolean> {
     rescued = r.rescued;
     log(`R2 にはトランスクリプトが ${keys.length} 件あります。`);
   } else {
-    // 旧い Worker は互換の版が 9 に届かないので、版の下限を外して読む。読むだけで、何も書かない。
+    // 旧い Worker は互換の版が 9 に達しないので、版の下限を外して読む。読むだけで、何も書かない。
     const client = new HttpCloudClient({ url: legacy.url, token: legacy.deviceToken, fetch: o.fetch ?? realFetch, minWorkerCompat: 0 });
     let entries: LegacyFileEntry[];
     try {
@@ -1561,7 +1561,7 @@ export async function runTeardown(o: TeardownOptions): Promise<boolean> {
 
   /**
    * 途中で止めるときの報告。
-   * 手元の cloud.json は残す。Worker の名前もアカウントも暗号鍵（版 1 では参加用の秘密）もここにしか無いので、
+   * ローカルの cloud.json は残す。Worker の名前もアカウントも暗号鍵（版 1 では参加用の秘密）もここにしか無いので、
    * 消すと、残った資源を片付ける道も R2 の本文を復号する道も同時に失う。
    */
   const stopHere = (): false => {
@@ -1583,11 +1583,11 @@ export async function runTeardown(o: TeardownOptions): Promise<boolean> {
   };
 
   // R2 を先に空にする。
-  // --remote を付ける。付けないと wrangler は手元の miniflare の入れ物を消して、R2 には何もしない。
+  // --remote を付ける。付けないと wrangler はローカルの miniflare の入れ物を消して、R2 には何もしない。
   for (const key of keys) await step(`R2 object ${key}`, ['r2', 'object', 'delete', `${c.bucketName}/${key}`, '--remote', ...withCfg]);
   await step(`R2 bucket ${c.bucketName}`, ['r2', 'bucket', 'delete', c.bucketName, ...withCfg]);
-  // Worker は R2 の中身へ手が届く唯一の入口である（GET /files と GET /files/<key>）。
-  // オブジェクトが残っているうちに消すと、次の teardown は一覧すら読めず、本文も降ろせなくなる。
+  // Worker は R2 の中身へアクセスできる唯一の入口である（GET /files と GET /files/<key>）。
+  // オブジェクトが残っているうちに消すと、次の teardown は一覧すら読めず、本文もダウンロードできなくなる。
   if (failures.length > 0) return stopHere();
 
   await step(`Worker ${c.workerName}`, ['delete', '--name', c.workerName, ...withCfg], 'y\n');

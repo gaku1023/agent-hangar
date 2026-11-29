@@ -32,7 +32,7 @@ const gets = (w: FakeWireClient) => w.calls.filter((c) => c.method === 'getRoste
 const puts = (w: FakeWireClient) => w.calls.filter((c) => c.method === 'putRoster').length;
 
 describe('RosterStore', () => {
-  it('cached は手元の写しだけを返し、Worker に読みに行かない（読む前は null）', async () => {
+  it('cached はローカルのコピーだけを返し、Worker に読みに行かない（読む前は null）', async () => {
     const wire = new FakeWireClient();
     const a = await pc(wire, 'pc-a');
     await a.store.update(() => seed);
@@ -75,7 +75,7 @@ describe('RosterStore', () => {
     const wire = new FakeWireClient();
     const a = await pc(wire, 'pc-a');
     await a.store.update(() => seed);
-    // 自分で書いた版は手元にある。
+    // 自分で書いた版はこの PC にある。
     expect(await a.store.read()).toEqual({ version: 1, roster: seed });
     expect(gets(a.wire)).toBe(1);
     const b = await pc(wire, 'pc-b');
@@ -86,7 +86,7 @@ describe('RosterStore', () => {
     b.store.invalidate();
     expect(await b.store.read()).toEqual({ version: 1, roster: seed });
     expect(gets(b.wire)).toBe(2);
-    // cloud.json の版が手元の写しと違えば（ほかの道で書かれた）、読み直す。
+    // cloud.json の版がローカルのコピーと違えば（ほかの道で書かれた）、読み直す。
     b.cfg.current = { ...b.cfg.current, rosterVersion: 7 };
     await b.store.read();
     expect(gets(b.wire)).toBe(3);
@@ -154,7 +154,7 @@ describe('RosterStore', () => {
     const a = await pc(wire, 'pc-a', { epochs: { '1': testKey(3), '2': testKey(4) }, currentEpoch: 2 });
     await a.store.update(() => seed);
     const b = await pc(wire, 'pc-b');
-    // 別の相手宛てに封じた箱。
+    // 別の宛先に封じた箱。
     wire.putKeybox('pc-b', 2, toBase64Url(await sealKeybox(a.cfg.current.keyPair.pub, { epoch: 2, recipient: 'pc-b' }, encodeEpochList({ epochs: { '2': testKey(4) } }))));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(await b.store.refresh()).toBe(false);

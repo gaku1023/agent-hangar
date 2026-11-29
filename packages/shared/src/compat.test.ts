@@ -27,7 +27,7 @@ describe('互換の版番号', () => {
     expect(shared.PEER_CHAT_MIN_WORKER_COMPAT).toBe(11);
   });
 
-  it('版 8 は呼び鈴と画像を知る Worker の版', () => {
+  it('版 8 は常時接続と画像を知る Worker の版', () => {
     expect(COMPAT_VERSION).toBeGreaterThanOrEqual(8);
     expect(MOBILE_BELL_MIN_WORKER_COMPAT).toBe(8);
     expect(shared.MOBILE_BELL_MIN_WORKER_COMPAT).toBe(8);
@@ -52,13 +52,13 @@ describe('互換の版番号', () => {
     expect(shared.readCompatRefusal).toBe(readCompatRefusal);
   });
 
-  it('相手が名乗った版を整数で読む', () => {
+  it('接続先が名乗った版を整数で読む', () => {
     expect(parseCompat('1')).toBe(1);
     expect(parseCompat('12')).toBe(12);
     expect(parseCompat(' 3 ')).toBe(3);
   });
 
-  it('見出しの無い相手と、整数として読めない値は版 0 として読む', () => {
+  it('見出しの無い接続先と、整数として読めない値は版 0 として読む', () => {
     for (const v of [null, undefined, '', 'abc', '-1', '1.5', '1e3', '0x10', '99999999999999999999']) {
       expect(parseCompat(v), String(v)).toBe(0);
     }

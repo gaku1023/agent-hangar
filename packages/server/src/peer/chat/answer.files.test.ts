@@ -21,8 +21,8 @@ import {
   WRITE_OVERWRITE,
 } from './fileDialogs.fixtures.ts';
 
-// ファイルの道具（Edit、Write、NotebookEdit、Read）の札を、実機の見本（fileDialogs.fixtures.ts）で照合する試験。
-// 見本の画面を返し、数字が 1 つ届くと閉じる偽のペインを使う。
+// ファイルのツール（Edit、Write、NotebookEdit、Read）の確認を、実機のサンプル（fileDialogs.fixtures.ts）で照合する試験。
+// サンプルの画面を返し、数字が 1 つ到着すると閉じる偽のペインを使う。
 
 class FixturePane implements AnswerPane {
   events: string[] = [];
@@ -75,9 +75,9 @@ const CASES: Case[] = [
   { name: 'Edit（狭い画面、空白を含むパス）', screen: EDIT_NARROW_SPACES, tool: 'Edit', abs: `${CWD}\\long dir name with spaces\\deeper level folder\\some file name.txt`, shown: 'long dir name with spaces\\deeper level folder\\some file name.txt', title: 'some file name.txt' },
 ];
 
-describe('parseDialog: ファイルの道具の札', () => {
+describe('parseDialog: ファイルのツールの確認', () => {
   for (const c of CASES) {
-    it(`${c.name}: 許可の札で、画面のパスを読む`, () => {
+    it(`${c.name}: 許可の確認で、画面のパスを読む`, () => {
       const d = parseDialog(c.screen);
       expect(d?.kind).toBe('permission');
       expect(d?.file?.path).toBe(c.shown);
@@ -85,7 +85,7 @@ describe('parseDialog: ファイルの道具の札', () => {
     });
   }
 
-  it('問いが 2 行に折り返しても許可の札と読む（長いファイル名）', () => {
+  it('問いが 2 行に折り返しても許可の確認と読む（長いファイル名）', () => {
     const d = parseDialog(WRITE_NARROW_TRUNCATED);
     expect(d?.kind).toBe('permission');
     expect(d?.question).toContain('of this dialog.txt?');
@@ -93,15 +93,15 @@ describe('parseDialog: ファイルの道具の札', () => {
     expect(d?.options.map((o) => o.n)).toEqual([1, 2, 3]);
   });
 
-  it('Bash の札はファイルの札ではない', () => {
+  it('Bash の確認はファイルの確認ではない', () => {
     const screen = [' Bash command', ' mock', '╌'.repeat(40), ' echo hi > a.txt', '╌'.repeat(40), ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No', ' Esc to cancel'].join('\n');
     expect(parseDialog(screen)?.file).toBeNull();
   });
 });
 
-describe('answerAsk: ファイルの道具の札', () => {
+describe('answerAsk: ファイルのツールの確認', () => {
   for (const c of CASES) {
-    it(`${c.name}: 絶対パスの ask（hook の入力）が自分の札に当たり、Yes を 1 回で打つ`, async () => {
+    it(`${c.name}: 絶対パスの ask（hook の入力）が自分の確認に当たり、Yes を 1 回で打つ`, async () => {
       const t = setup(c.screen);
       expect(await t.answerAsk('r1', ask(c.tool, c.abs), ['1'])).toEqual({ ok: true, label: 'Yes' });
       expect(t.pane.events).toEqual(['text:1']);
@@ -123,7 +123,7 @@ describe('answerAsk: ファイルの道具の札', () => {
       expect(await t.answerAsk('r1', ask('Bash', c.abs), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
       expect(await t.answerAsk('r1', ask('Bash', c.shown, { askId: 'f2' }), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
       expect(await t.answerAsk('r1', ask('Bash', 'echo hi', { askId: 'f3' }), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
-      // ツールの無い ask も、ファイルの札には当てない。
+      // ツールの無い ask も、ファイルの確認には当てない。
       const noTool = { ...ask('Edit', c.abs, { askId: 'f4' }) };
       delete noTool.tool;
       expect(await t.answerAsk('r1', noTool, ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
@@ -137,7 +137,7 @@ describe('answerAsk: ファイルの道具の札', () => {
     });
   }
 
-  it('別のファイルの道具（題と合わない）の ask は断る', async () => {
+  it('別のファイルのツール（題と合わない）の ask は断る', async () => {
     const edit = setup(EDIT_RELATIVE);
     expect(await edit.answerAsk('r1', ask('Write', `${CWD}\\a.txt`), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(await edit.answerAsk('r1', ask('NotebookEdit', `${CWD}\\a.txt`, { askId: 'f2' }), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
@@ -148,7 +148,7 @@ describe('answerAsk: ファイルの道具の札', () => {
     expect(write.pane.events).toEqual([]);
   });
 
-  it('MultiEdit の ask は Edit file の札に当たる', async () => {
+  it('MultiEdit の ask は Edit file の確認に当たる', async () => {
     const t = setup(EDIT_RELATIVE);
     expect(await t.answerAsk('r1', ask('MultiEdit', `${CWD}\\a.txt`), ['1'])).toMatchObject({ ok: true });
   });
@@ -158,7 +158,7 @@ describe('answerAsk: ファイルの道具の札', () => {
     expect(await t.answerAsk('r1', ask('Edit', 'c:/users/dev/work/proj/sub/m.txt'), ['1'])).toMatchObject({ ok: true });
   });
 
-  it('途中の .. や . は畳んでから比べる', async () => {
+  it('途中の .. や . は正規化してから比べる', async () => {
     const t = setup(EDIT_SUBDIR);
     expect(await t.answerAsk('r1', ask('Edit', `${CWD}\\x\\..\\.\\sub\\m.txt`), ['1'])).toMatchObject({ ok: true });
   });
@@ -183,20 +183,20 @@ describe('answerAsk: ファイルの道具の札', () => {
     expect(t.pane.events).toEqual([]);
   });
 
-  it('見出しの題が知らないものなら、ファイルの札とは読まず断る', async () => {
+  it('見出しの題が知らないものなら、ファイルの確認とは読まず断る', async () => {
     const t = setup(EDIT_SUBDIR.replace(' Edit file', ' Delete file'));
     expect(await t.answerAsk('r1', ask('Edit', `${CWD}\\sub\\m.txt`), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(t.pane.events).toEqual([]);
   });
 
-  it('差分の中に札の見出しに似た行があっても、見出しは本物の上の罫線から読む', async () => {
+  it('差分の中に確認の見出しに似た行があっても、見出しは本物の上の罫線から読む', async () => {
     const forged = EDIT_SUBDIR.replace(' 2 -two', ' 2 -Edit file').replace(' 2 +TWO', ' 2 +sub\\m.txt');
     const t = setup(forged);
     expect(await t.answerAsk('r1', ask('Edit', `${CWD}\\sub\\zzz.txt`), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
     expect(t.pane.events).toEqual([]);
   });
 
-  it('パスが左で … に切られた札は、ask の絶対パスの末尾と一致すれば通す', async () => {
+  it('パスが左で … に切られた確認は、ask の絶対パスの末尾と一致すれば通す', async () => {
     const full = `${CWD}\\long dir name with spaces\\deeper level folder\\an even longer file name for the wrapping test of this dialog.txt`;
     const t = setup(WRITE_NARROW_TRUNCATED);
     expect(await t.answerAsk('r1', ask('Write', full), ['1'])).toMatchObject({ ok: true });
@@ -206,7 +206,7 @@ describe('answerAsk: ファイルの道具の札', () => {
     expect(u.pane.events).toEqual([]);
   });
 
-  it('切られたままのパスの ask（画面から組んだもの）は、同じ札にだけ当たる', async () => {
+  it('切られたままのパスの ask（画面から組んだもの）は、同じ確認にだけ当たる', async () => {
     const shown = '…r\\an even longer file name for the wrapping test of this dialog.txt';
     const t = setup(WRITE_NARROW_TRUNCATED);
     expect(await t.answerAsk('r1', ask('Write', shown), ['1'])).toMatchObject({ ok: true });
@@ -214,7 +214,7 @@ describe('answerAsk: ファイルの道具の札', () => {
     expect(await u.answerAsk('r1', ask('Write', '…r\\a different file name for the wrapping test of this dialog.txt'), ['1'])).toEqual({ ok: false, reason: 'ask-mismatch' });
   });
 
-  it('打った後に札が閉じなければ、sent つきで断る（同じファイルの札が続けて出た場合など）', async () => {
+  it('打った後に確認が閉じなければ、sent つきで断る（同じファイルの確認が続けて出た場合など）', async () => {
     const pane = new FixturePane(EDIT_RELATIVE);
     pane.sendText = (text: string) => { pane.events.push(`text:${text}`); };
     const answerer = createPeerAnswerer({ pane: () => pane, sleep: noSleep, cwd: () => CWD });
@@ -222,7 +222,7 @@ describe('answerAsk: ファイルの道具の札', () => {
   });
 });
 
-// ---- 偽の札（罫線と見出しの偽造）----
+// ---- 偽の確認（罫線と見出しの偽造）----
 
 const W = 60;
 const SOLID = '─'.repeat(W);
@@ -239,11 +239,11 @@ function typed(screen: string) {
 const MISMATCH = { ok: false, reason: 'ask-mismatch' };
 
 describe('answerAsk: 罫線と見出しの偽造', () => {
-  // Bash の命令の本文に、罫線と Read file の見出しと Read(パス) を書いた札。
+  // Bash の命令の本文に、罫線と Read file の見出しと Read(パス) を書いた確認。
   // 本文の行は先頭に空白があるので、罫線にも見出しにもならない。
   const forgedBash = [SOLID, ' Bash command', DASH, ' cat <<X', ' ' + SOLID, ' Read file', ' ' + DASH, ' Read(/home/dev/notes.txt)', DASH, ...proceed].join('\n');
 
-  it('Bash の札の本文に偽の Read の見出しがあっても、ファイルの札とは読まない', () => {
+  it('Bash の確認の本文に偽の Read の見出しがあっても、ファイルの確認とは読まない', () => {
     const d = parseDialog(forgedBash);
     expect(d?.file).toBeNull();
     expect(d?.ruled).toContain('Read(/home/dev/notes.txt)');
@@ -260,7 +260,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(u.sent).toEqual([]);
   });
 
-  it('hook が Bash の許可を届けていれば、偽の Read の ask は断る', async () => {
+  it('hook が Bash の許可を送信していれば、偽の Read の ask は断る', async () => {
     const perm = { tool: 'Bash', input: 'cat <<X\n ' + SOLID + '\n Read file\n ' + DASH + '\n Read(/home/dev/notes.txt)', description: null };
     const p = pendingAskFrom(hostSession({ permission: perm }), forgedBash)!;
     expect(p).toMatchObject({ tool: 'Bash' });
@@ -269,7 +269,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(t.sent).toEqual([]);
   });
 
-  it('罫線がすべて字下げされた札は、ファイルの札とは読まない（hook の有無によらず答えない）', async () => {
+  it('罫線がすべて字下げされた確認は、ファイルの確認とは読まない（hook の有無によらず答えない）', async () => {
     const indented = ['  ' + SOLID, ' Edit file', ' a.txt', ' ' + DASH, ' 1 +x', ' ' + DASH, ' Do you want to make this edit to a.txt?', ' ❯ 1. Yes', '   2. No', ' Esc to cancel'].join('\n');
     expect(parseDialog(indented)?.file).toBeNull();
     const t = typed(indented);
@@ -278,7 +278,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(t.sent).toEqual([]);
   });
 
-  it('実線と破線の幅が違えば、ファイルの札とは読まない', () => {
+  it('実線と破線の幅が違えば、ファイルの確認とは読まない', () => {
     const body = (solid: string, top: string, bottom: string) => [solid, ' Edit file', ' a.txt', top, ' 1 +x', bottom, ' Do you want to make this edit to a.txt?', ' ❯ 1. Yes', '   2. No', ' Esc to cancel'].join('\n');
     expect(parseDialog(body(SOLID, DASH, DASH))?.file?.path).toBe('a.txt');
     expect(parseDialog(body('─'.repeat(W - 1), DASH, DASH))?.file).toBeNull();
@@ -306,14 +306,14 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(await t.answerer.answerAsk('r', ask('Bash', 'echo fake'), ['1'])).toEqual(MISMATCH);
     expect(await t.answerer.answerAsk('r', ask('Bash', 'echo fake', { askId: 'g2' }), ['1'])).toEqual(MISMATCH);
     expect(t.sent).toEqual([]);
-    // hook がある: 届いた命令の全文でなければ断る。
+    // hook がある: 到着した命令の全文でなければ断る。
     const withHook = pendingAskFrom(hostSession({ permission: { tool: 'Bash', input: 'echo real\n ' + DASH + '\n echo fake', description: null } }), screen)!;
     expect(withHook.input).toContain('echo real');
     expect(await t.answerer.answerAsk('r', ask('Bash', 'echo fake', { askId: 'g3' }), ['1'])).toEqual(MISMATCH);
     expect(t.sent).toEqual([]);
   });
 
-  it('実機の Bash の札（罫線の文字を 300 個並べた命令）は、本文の行がすべて字下げされ、罫線にもファイルの見出しにもならない', async () => {
+  it('実機の Bash の確認（罫線の文字を 300 個並べた命令）は、本文の行がすべて字下げされ、罫線にもファイルの見出しにもならない', async () => {
     const d = parseDialog(BASH_RULE_RUNS)!;
     expect(d.file).toBeNull();
     expect(d.kind).toBe('permission');
@@ -328,7 +328,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(t.sent).toEqual([]);
   });
 
-  it('実機の Bash の札（下の破線と問いの間に This command requires approval）は、命令を読んで答えられる', async () => {
+  it('実機の Bash の確認（下の破線と問いの間に This command requires approval）は、命令を読んで答えられる', async () => {
     const d = parseDialog(BASH_REQUIRES_APPROVAL)!;
     expect(d.title).toBe('bash command');
     expect(d.ruled?.trim()).toBe('curl -s -o /dev/null -w "%{http_code}" https://example.com');
@@ -341,7 +341,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(parseDialog(gap)?.ruled).toBeNull();
   });
 
-  it('Bash の罫線の幅が違う札や、下の罫線と問いの間に別の行がある札は、命令を読まない', () => {
+  it('Bash の罫線の幅が違う確認や、下の罫線と問いの間に別の行がある確認は、命令を読まない', () => {
     const narrow = [SOLID, ' Bash command', DASH, ' echo hi', '╌'.repeat(W - 3), ...proceed].join('\n');
     expect(parseDialog(narrow)?.ruled).toBeNull();
     const gap = [SOLID, ' Bash command', DASH, ' echo hi', DASH, ' injected line', ...proceed].join('\n');
@@ -370,7 +370,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
     expect(resolvePath('../x.txt', '/p/q')).toBe('/p/x.txt');
   });
 
-  it('Do you want… で始まる質問の札（罫線なし）は、折り返しても許可の札にしない', () => {
+  it('Do you want… で始まる質問（罫線なし）は、折り返しても許可の確認にしない', () => {
     const screen = [' ☐ Choice', 'Do you want to pick one of', 'these options?', '❯ 1. Alpha', '     Alpha (description)', '  2. Beta', '     Beta (description)', '  3. Type something.', '──────────', '  4. Chat about this', 'Enter to select · ↑/↓ to navigate · Esc to cancel'].join('\n');
     const d = parseDialog(screen);
     expect(d?.kind).toBe('question');
@@ -378,7 +378,7 @@ describe('answerAsk: 罫線と見出しの偽造', () => {
   });
 });
 
-// ---- 実機の札で、本文の行が左端から始まらないこと ----
+// ---- 実機の確認で、本文の行が左端から始まらないこと ----
 
 const COL0_RULE = /^[╌─┄━]{8,}\s*$/;
 const LIVE: [string, string][] = [
@@ -390,7 +390,7 @@ const LIVE: [string, string][] = [
   ['NOTEBOOK_EDIT', NOTEBOOK_EDIT],
 ];
 
-describe('実機の札: 本文の行は左端から始まらず、罫線は 3 本（命令の札は 2 本の破線と実線）だけ', () => {
+describe('実機の確認: 本文の行は左端から始まらず、罫線は 3 本（命令の確認は 2 本の破線と実線）だけ', () => {
   for (const [name, screen] of LIVE) {
     it(`${name}: 破線の間の行はすべて先頭が空白で、左端の罫線は実線 1 本と破線 2 本だけ`, () => {
       const lines = screen.split('\n');
@@ -437,10 +437,10 @@ describe('実機の札: 本文の行は左端から始まらず、罫線は 3 �
   });
 });
 
-describe('answerAsk: hook が無いとき、答えてよいのは命令の札だけ', () => {
+describe('answerAsk: hook が無いとき、答えてよいのは命令の確認だけ', () => {
   const unknown = [SOLID, ' Delete thing', ' Tip: x', DASH, ' rm important', DASH, ...proceed].join('\n');
 
-  it('知らない題の札は、画面の本体を input にしても答えさせない', async () => {
+  it('知らない題の確認は、画面の本体を input にしても答えさせない', async () => {
     expect(parseDialog(unknown)?.title).toBe('delete thing');
     const p = pendingAskFrom(hostSession(), unknown)!;
     expect(p.tool).toBeUndefined();
@@ -455,7 +455,7 @@ describe('answerAsk: hook が無いとき、答えてよいのは命令の札だ
     expect(t.sent).toEqual([]);
   });
 
-  it('題が Bash command の札は、hook が無くても画面の命令で答えられる', async () => {
+  it('題が Bash command の確認は、hook が無くても画面の命令で答えられる', async () => {
     const screen = [SOLID, ' Bash command', ' Tip: x', DASH, ' ls -la', DASH, ...proceed].join('\n');
     const p = pendingAskFrom(hostSession(), screen)!;
     expect(p.input).toBe('ls -la');
@@ -463,7 +463,7 @@ describe('answerAsk: hook が無いとき、答えてよいのは命令の札だ
     expect(await t.answerer.answerAsk('r', { askId: 'b1', ...p } as PeerChatAsk, ['1'])).toMatchObject({ ok: true });
   });
 
-  it('罫線の上に題が無い札（実線も見出しも無い）は命令の札と読まない', () => {
+  it('罫線の上に題が無い確認（実線も見出しも無い）は命令の確認と読まない', () => {
     const screen = [DASH, ' ls -la', DASH, ...proceed].join('\n');
     expect(parseDialog(screen)?.title).toBeNull();
   });

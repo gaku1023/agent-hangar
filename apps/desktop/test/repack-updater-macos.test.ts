@@ -8,7 +8,7 @@ import { readFingerprintFile, signApp } from '../scripts/sign-macos.ts';
 import { withKeychainLock } from './keychain-lock.ts';
 
 /**
- * 自動更新の更新物（Hangar.app.tar.gz と .sig）を、署名を終えた .app から作り直す台本（repack-updater-macos.sh）の試験。
+ * 自動更新の更新物（Hangar.app.tar.gz と .sig）を、署名を終えた .app から作り直すスクリプト（repack-updater-macos.sh）の試験。
  * tauri build の中で作られる更新物は署名の前の .app から詰められるので、署名の段の後で作り直す。
  */
 
@@ -123,7 +123,7 @@ describe.skipIf(!onMac)('更新物の作り直し（実物の tar と codesign�
     const d = tmp('hangar-repack-utf8-');
     const app = makeBundleDir(d);
     signApp({ app, mode: 'adhoc', identifier: ID });
-    // release の macOS ランナーは UTF-8 のロケール。手元の試験はロケールを渡さないので、ここで明示する
+    // release の macOS ランナーは UTF-8 のロケール。ローカルの試験はロケールを渡さないので、ここで明示する
     const utf8 = { LC_ALL: 'en_US.UTF-8', LANG: 'en_US.UTF-8' };
     const p = run(['pack', app], { ...updaterKey(d), ...utf8 });
     expect(p.status, p.out).toBe(0);
@@ -164,7 +164,7 @@ describe.skipIf(!onMac)('更新物の作り直し（実物の tar と codesign�
     expect(r.out).toMatch(/DR/);
   });
 
-  it('verify --expect-signed は、試しの証明書で CI の台本が署名した .app なら、識別子と DR が保たれて 0', () => {
+  it('verify --expect-signed は、試しの証明書で CI のスクリプトが署名した .app なら、識別子と DR が保たれて 0', () => {
     const d = tmp('hangar-repack-cert-');
     const out = path.join(d, 'cert');
     const mk = spawnSync('bash', [MAKE_CERT, '--out', out], { encoding: 'utf8', env: { ...baseEnv(), HANGAR_SIGN_P12_PASSWORD: PW }, timeout: 60_000 });

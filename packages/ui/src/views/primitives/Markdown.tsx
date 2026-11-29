@@ -16,14 +16,14 @@ import { Icon } from './Icon.tsx';
  * 葉を描く順は mdLeaves と同じにする。本文の中の検索がその順で一致を数えるからである。
  */
 /**
- * 本文の hangar の会話へのリンクを札で描くための、ストアと、いま見ている会話。
- * 無い（文脈の外で描く）ときは、札にせずふつうのリンクのまま描く。値が変わると、札だけが描き直される（Markdown そのものは文脈を読まない）。
+ * 本文の hangar の会話へのリンクをチップで描くための、ストアと、いま見ている会話。
+ * 無い（文脈の外で描く）ときは、チップにせずふつうのリンクのまま描く。値が変わると、チップだけが描き直される（Markdown そのものは文脈を読まない）。
  */
 export const SessionLinkContext = createContext<{ store: Store; viewingId: string | null } | null>(null);
 
 /**
  * 本文のリンク。hangar 自身のリンク（runtime/hangarLink.ts）は、アプリの中で、いまのペインでその会話（プロジェクト）を開く。
- * 会話のリンクで、その会話がこの PC で分かるなら札（状態の丸と題。見ている会話と違うときだけ、プロジェクト名と PC の名前を薄い字で添える）にする。
+ * 会話のリンクで、その会話がこの PC で分かるならチップ（状態の丸と題。見ている会話と違うときだけ、プロジェクト名と PC の名前を薄い字で添える）にする。
  * 分からない会話は、ふつうのリンクのまま。ふつうの外へのリンクは、外で開く既存の経路（PR のリンクと同じ）に乗せる。
  * 文書の click が先に開いていたら（defaultPrevented）、ここでは重ねて開かない。
  */
@@ -65,7 +65,7 @@ function inline(nodes: Inline[]): ReactNode[] {
   });
 }
 
-/** 囲みのコード。上の帯に言語名とコピーのボタンを置く。中身を差し替えるときは children に渡す。 */
+/** 囲みのコード。上のバーに言語名とコピーのボタンを置く。中身を差し替えるときは children に渡す。 */
 export function CodeBlock(props: { lang: string; text: string; note?: ReactNode; children?: ReactNode }) {
   return (
     <div className="codeblock">

@@ -4,7 +4,7 @@ import { ActionRoot } from '../action/chain.tsx';
 import { PageHeading } from './PageHeading.tsx';
 
 describe('PageHeading', () => {
-  it('親へのリンクを見出しの上に出し、押すとその頁へ移る', () => {
+  it('親へのリンクを見出しの上に出し、押すとそのページへ移る', () => {
     const onAction = vi.fn();
     const { container } = render(<ActionRoot onAction={onAction}><PageHeading title="名前" parent={{ label: 'agent-hangar', route: { name: 'project', id: 'p1' } }} /></ActionRoot>);
     expect(screen.getByRole('heading', { level: 1, name: '名前' })).toBeInTheDocument();
@@ -13,7 +13,7 @@ describe('PageHeading', () => {
     fireEvent.click(link);
     expect(onAction).toHaveBeenCalledWith({ type: 'nav.go', to: { name: 'project', id: 'p1' } });
   });
-  // 親の行は親が無くても空けて取る。どの頁でも見出しと線の高さが揃う。
+  // 親の行は親が無くても空けて取る。どのページでも見出しと線の高さが揃う。
   it('親が無くても、親の行を空けて置く', () => {
     const { container } = render(<ActionRoot onAction={() => {}}><PageHeading title="ホーム" /></ActionRoot>);
     const parent = container.querySelector('.page-head > .page-parent');

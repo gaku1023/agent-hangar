@@ -22,7 +22,7 @@ const BULLETS = new Set(['⏺', '●', '•']);
 export const MIN_STREAM = 24;
 /** 頭が切れた返答で、見えている部分の列の長さの下限。返答の途中のどこからでも合いうるので、MIN_STREAM より厳しくする。 */
 export const MIN_CUT = 40;
-/** 札の重なった頭の 1 行だけが見えているとき、札より左で合わせる字数の下限。 */
+/** 表示の重なった頭の 1 行だけが見えているとき、表示より左で合わせる字数の下限。 */
 const MIN_PILL = 12;
 /** 画面の上の端に残った段落の終わりのかけらを、段落の終わりと合わせる字数の下限（空の行が続くことも条件にする）。 */
 const MIN_TAIL = 6;
@@ -106,11 +106,11 @@ function startsBlock(lines: readonly string[], k: number, head: boolean): boolea
  * 頭が画面の上に切れて、下の部分だけが見えているときは cut を真にする。
  * 見つからなければ null。
  */
-/** 最後の行に重なった Claude Code の札（Jump to bottom）の桁の範囲。from から to の手前までが札。 */
+/** 最後の行に重なった Claude Code の表示（Jump to bottom）の桁の範囲。from から to の手前までが表示。 */
 export type Keep = { from: number; to: number };
 export type ReplyRange = { start: number; end: number; cut?: true; cutEnd?: true; keep?: Keep };
 
-/** 行に重なった「Jump to bottom」の札の桁。無ければ null（札の行は英語なので、文字の位置と桁は同じ）。 */
+/** 行に重なった「Jump to bottom」の表示の桁。無ければ null（表示の行は英語なので、文字の位置と桁は同じ）。 */
 export function pillOf(line: string): Keep | null {
   const at = line.indexOf('Jump to bottom');
   if (at < 3) return null;
@@ -134,12 +134,12 @@ export function findReplyRange(lines: readonly string[], reply: string, opts: { 
     // 続かなかった行が返答の続きらしい字下げの行なら、中身が食い違っている（描き直しで変わった）ので扱わない。画面の終わり、区切りの罫線、入力欄、「Jump to bottom」の行で止まったときだけにする。
     if (got && !partial && got.pos >= MIN_CUT && stopsAtEdge(lines, streams, got.end)) {
       partial = { start: k, end: got.end, cutEnd: true };
-      // すぐ下の行に「Jump to bottom」の札が重なっているなら、その行も範囲に入れ、札より左だけを書き換える（英語のかけらを残さない）。keep は札の左端の桁。
+      // すぐ下の行に「Jump to bottom」の表示が重なっているなら、その行も範囲に入れ、表示より左だけを書き換える（英語のかけらを残さない）。keep は表示の左端の桁。
       const next = lines[got.end + 1] ?? '';
       const pill = pillOf(next);
       if (pill && /^ {2,}\S/.test(next)) partial = { ...partial, end: got.end + 1, keep: pill };
     }
-    // 頭の行そのものに札が重なっている（見えているのは頭の 1 行の左だけ）。札より左の文字が返答の頭と合えば、その 1 行を返す。
+    // 頭の行そのものに表示が重なっている（見えているのは頭の 1 行の左だけ）。表示より左の文字が返答の頭と合えば、その 1 行を返す。
     if (!partial) {
       const pill = pillOf(lines[k]!);
       const left = pill ? replyStream(Array.from(lines[k]!).slice(0, pill.from).join('')) : '';
@@ -188,18 +188,18 @@ export function lineStreams(lines: readonly string[]): string[] {
   return out;
 }
 
-/** 札の文の範囲。x は文の頭の桁（行の頭の字下げと左の縦線の後ろ）。 */
+/** 質問の文の範囲。x は文の頭の桁（行の頭の字下げと左の縦線の後ろ）。 */
 export type FieldRange = { start: number; end: number; x: number };
-/** 札の文の列の長さの下限。頭の桁でも合わせるので、返答より短くてよい。 */
+/** 質問の文の列の長さの下限。頭の桁でも合わせるので、返答より短くてよい。 */
 export const MIN_FIELD = 12;
-/** 札の問いの左の縦線（Claude Code は │ を 1 桁目に置き、1 桁空けて問いを書く）。 */
+/** 質問の問いの左の縦線（Claude Code は │ を 1 桁目に置き、1 桁空けて問いを書く）。 */
 const FIELD_PREFIX = /^ *(?:[│┃▏▌] +)? */;
 
 /**
- * 画面の行の中で、質問の札（AskUserQuestion）の文 text が描かれている行の範囲を返す（docs/design.md「英語の返答の翻訳」の質問の札）。
+ * 画面の行の中で、質問（AskUserQuestion）の文 text が描かれている行の範囲を返す（docs/design.md「英語の返答の翻訳」の質問）。
  * 問いは「│ 」の内側から、選択肢の説明は 5 桁の字下げの後ろから描かれる。文の頭は行の頭（字下げと縦線の後ろ）に限り、続く行も同じ桁から始まることを求める。
  * 問いの行は │ で始まるので、表の行と取り違えないよう lineStreams は使わず、行ごとに頭を落として列にする。
- * 同じ文がいくつもあれば、いちばん下（札は画面の下にある）を返す。見つからなければ null。
+ * 同じ文がいくつもあれば、いちばん下（質問は画面の下にある）を返す。見つからなければ null。
  */
 export function findFieldRange(lines: readonly string[], text: string): FieldRange | null {
   const r = replyStream(text);

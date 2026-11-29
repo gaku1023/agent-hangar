@@ -33,9 +33,9 @@ export function redactedPath(pathname: string): string {
 const MAX_LOG_LEN = 200;
 
 /**
- * クラウド Worker を組み立てる。端末ごとのトークンで認証し、変更ログとファイルを預かる。中身の暗号化は端末側で行う。
+ * クラウド Worker を組み立てる。端末ごとのトークンで認証し、変更ログとファイルを保管する。中身の暗号化は端末側で行う。
  *
- * 端末に求める互換の版の下限を引数で受けるのは、試験が下限を上げた Worker を起こすためである（test/harness.ts）。
+ * 端末に求める互換の版の下限を引数で受けるのは、試験が下限を上げた Worker を起動するためである（test/harness.ts）。
  * 配備される Worker は、入口（index.ts）の既定の輸出だけを使う（下限は MIN_DEVICE_COMPAT）。
  */
 export function createApp(o: { minDeviceCompat: number }): AppType {

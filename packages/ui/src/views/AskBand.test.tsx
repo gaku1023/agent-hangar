@@ -21,15 +21,15 @@ function mount(ask: LocalAskBandProps | null) {
   return { onAction, ...r, update: (a: LocalAskBandProps | null) => r.rerender(ui(a)) };
 }
 
-describe('AskBand（本文の真上の札）', () => {
+describe('AskBand（本文の真上の確認）', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('札が無ければ何も描かない', () => {
+  it('確認が無ければ何も描かない', () => {
     expect(mount(null).container.querySelector('.ask-band')).toBeNull();
   });
 
-  it('選択肢を押すと、会話の id と札の id と鍵で ask.answer を送る', () => {
+  it('選択肢を押すと、会話の id と確認の id と鍵で ask.answer を送る', () => {
     const { onAction } = mount(band());
     fireEvent.click(screen.getByRole('button', { name: /1 回だけ許可/ }));
     expect(onAction).toHaveBeenCalledWith({ type: 'ask.answer', sessionId: 's1', askId: 'a1', keys: ['once'] });
@@ -42,7 +42,7 @@ describe('AskBand（本文の真上の札）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'ask.answer', sessionId: 's1', askId: 'a1', keys: [], text: 'はい' });
   });
 
-  it('答えられない札は「ターミナルを開く」だけで、押すとターミナルのセッションを開く', () => {
+  it('答えられない確認は「ターミナルを開く」だけで、押すとターミナルのセッションを開く', () => {
     const { onAction } = mount(band({ hostOnly: '答えられません', options: [] }));
     expect(screen.queryByRole('button', { name: /1 回だけ許可/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'ターミナルを開く' }));
@@ -57,7 +57,7 @@ describe('AskBand（本文の真上の札）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'ask.settle', sessionId: 's1' });
   });
 
-  it('答えの記録が出る前に札が替われば、片付けの時計を止める', () => {
+  it('答えの記録が出る前に確認が替われば、片付けの時計を止める', () => {
     const { onAction, update } = mount(band({ answered: 'x' }));
     update(band({ askId: 'a2' }));
     act(() => { vi.advanceTimersByTime(ASK_SETTLE_MS * 2); });

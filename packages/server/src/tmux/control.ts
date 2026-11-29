@@ -36,7 +36,7 @@ type StreamHandlers = {
    */
   block(lines: string[], ok: boolean, fromClient: boolean): void;
   exit(): void;
-  /** `%pause`：pause-after の時間より遅れた pane の出力を tmux が止めた。止まっている間の出力は届かない。 */
+  /** `%pause`：pause-after の時間より遅れた pane の出力を tmux が止めた。止まっている間の出力は到着しない。 */
   pause?(pane: string): void;
   /** `%continue`：止めていた pane の出力がまた流れ出した。 */
   resume?(pane: string): void;
@@ -75,7 +75,7 @@ export class ControlStream {
       if (sp > 0) this.h.output(line.slice(8, sp), unescapeOutput(line.slice(sp + 1)));
       return;
     }
-    // pause-after を頼んだ後は、%output の代わりに %extended-output %<pane> <遅れ> ... : <中身> で届く。
+    // pause-after を頼んだ後は、%output の代わりに %extended-output %<pane> <遅れ> ... : <中身> で到着する。
     if (line.startsWith('%extended-output ')) {
       const sp = line.indexOf(' ', 17);
       const colon = line.indexOf(' : ', sp);
@@ -91,7 +91,7 @@ export class ControlStream {
 /** 一度に送る send-keys のバイト数。コマンドの 1 行を短く保つ。 */
 const KEYS_PER_COMMAND = 256;
 
-/** 打鍵のバイトを send-keys -H の列にする。16 進で送れば、制御文字や `;` も tmux に解釈されずに届く。 */
+/** 打鍵のバイトを send-keys -H の列にする。16 進で送れば、制御文字や `;` も tmux に解釈されずに到着する。 */
 export function sendKeysCommands(pane: string, bytes: Buffer): string[] {
   const cmds: string[] = [];
   for (let i = 0; i < bytes.length; i += KEYS_PER_COMMAND) {
@@ -154,8 +154,8 @@ const latin1ToUtf8 = (s: string): string => Buffer.from(s, 'latin1').toString('u
 
 /**
  * `tmux -C attach` を PtyProcess の口で包む。PtyRelay は擬似端末の attach と同じように扱える。
- * 最初の resize で、同じ制御の経路に履歴と今の画面の写しを頼む。tmux は答えと出力を起きた順に流すので、
- * 今の画面の答えより前の出力は写しに含まれていて捨ててよく、後の出力だけを通せばよい。
+ * 最初の resize で、同じ制御の経路に履歴と今の画面のコピーを頼む。tmux は答えと出力を起きた順に流すので、
+ * 今の画面の答えより前の出力はコピーに含まれていて捨ててよく、後の出力だけを通せばよい。
  */
 /**
  * tmux が pane の出力を止めるまでの遅れ（秒）。tmux の pause-after で、3.2 から使える。
@@ -175,10 +175,10 @@ export function controlSpawn(tmux: Tmux, name: string, spawn: Spawn = defaultSpa
   const decoder = new TextDecoder('utf-8');
   /** 答えを待っているコマンドの受け手。送った順に並ぶ。attach そのものの答え（fromClient が偽）は数えない。 */
   const replies: ((lines: string[], ok: boolean) => void)[] = [];
-  /** 'wait' は今の画面の写しが届くまで（出力は写しに含まれるので捨てる）、'capture' はカーソルの位置を待つ間（溜める）、'live' は出力を通す。 */
+  /** 'wait' は今の画面のコピーが到着するまで（出力はコピーに含まれるので捨てる）、'capture' はカーソルの位置を待つ間（溜める）、'live' は出力を通す。 */
   let phase: 'wait' | 'capture' | 'live' = 'wait';
   let painting = false;
-  /** paint の世代。止められて描き直すとき、前の描きの答えが後から届いても状態を触らない。 */
+  /** paint の世代。止められて描き直すとき、前の描きの答えが後から到着しても状態を触らない。 */
   let gen = 0;
   /** pause-after を受け付けた tmux か。受け付けなければ %output のまま、読みを止めるだけで流量を抑える。 */
   let flow = false;
@@ -203,7 +203,7 @@ export function controlSpawn(tmux: Tmux, name: string, spawn: Spawn = defaultSpa
     },
     pause: (p) => {
       if (p !== pane || !flow) return;
-      // 止まっていた間の出力は届かないので、今までの出力も描き直しに任せて捨てる。
+      // 止まっていた間の出力は到着しないので、今までの出力も描き直しに任せて捨てる。
       tmuxPaused = true;
       phase = 'wait';
       held.length = 0;
@@ -243,7 +243,7 @@ export function controlSpawn(tmux: Tmux, name: string, spawn: Spawn = defaultSpa
     command(`capture-pane -p -e -t ${pane}`, (lines, ok) => {
       if (g !== gen) return;
       screen = ok ? lines.map(latin1ToUtf8) : [];
-      // ここから後の出力は写しに含まれない。カーソルの位置が届くまで溜める。
+      // ここから後の出力はコピーに含まれない。カーソルの位置が到着するまで溜める。
       phase = 'capture';
     });
     command(`display-message -p -t ${pane} '#{history_size} #{cursor_x} #{cursor_y} #{alternate_on} ${MODE_FORMAT}'`, (lines) => {

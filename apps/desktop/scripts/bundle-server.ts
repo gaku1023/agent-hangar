@@ -7,7 +7,7 @@ import { NODE_API_MIN, NODE_MIN_LABEL } from '../../../packages/server/src/confi
 import { SETUP_GUIDE_FILES } from '../../../packages/server/src/setupGuide/guide.ts';
 
 /**
- * 配布物を作る相手。`<process.platform>-<process.arch>` の形で、prebuild の置き場の名前と同じである。
+ * 配布物を作る対象。`<process.platform>-<process.arch>` の形で、prebuild のディレクトリ名と同じである。
  * Apple silicon の macOS、x64 の Windows 11、x64 と arm64 の Linux（glibc）を作る。
  */
 export const BUNDLE_TARGETS = ['darwin-arm64', 'win32-x64', 'linux-x64', 'linux-arm64'] as const;
@@ -21,7 +21,7 @@ export function hostBundleTarget(platform: string = process.platform, arch: stri
 /**
  * 束を作る Node のメジャー版。build している Node のメジャー版が違えば止める。
  * 束が要る Node は、これではなく規則の値（packages/server/src/config/nodeRule.ts の NODE_API_MIN と NODE_MIN_LABEL）で、`manifest.json` の `nodeApi` と `nodeMin` に書く。
- * 殻（node.rs）、`bin/hangar`、`launch-cli.mjs` は、Node-API が `nodeApi` 以上でアーキが同じ Node を使う。
+ * Rust 側（node.rs）、`bin/hangar`、`launch-cli.mjs` は、Node-API が `nodeApi` 以上でアーキが同じ Node を使う。
  * 同梱のネイティブモジュール（better-sqlite3、node-pty）は Node-API の prebuild なので作る Node の版に縛られないが、CI と配布の build の道筋を 1 つに固めておく。
  * 版を上げるときは、ここと CI の setup-node を一緒に上げる。
  */
@@ -65,11 +65,11 @@ const SKIP_DEBUG_SYMBOLS = /\.pdb$/;
 /**
  * ネイティブモジュールのうち、実行に要らない中身。
  * パッケージの root からの相対パスで見る。
- * 絶対パスで見ると、リポジトリの置き場に src などが混ざったときに全部を落としてしまう。
+ * 絶対パスで見ると、リポジトリのディレクトリに src などが混ざったときに全部を落としてしまう。
  */
 const SKIP_IN_NATIVE = /^(deps|src|test|third_party|scripts|node_modules|binding\.gyp|build\/Release\/obj(\.target)?)(\/|$)/;
 
-/** UI の写しのうち、配布物に要らない中身。 */
+/** UI のコピーのうち、配布物に要らない中身。 */
 const SKIP_IN_UI = /\.map$/;
 
 const BANNER = "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);";
@@ -107,8 +107,8 @@ function emptyDir(dir: string): void {
 }
 
 /**
- * 写し取りの跡に残った空のディレクトリを消す。
- * 中身だけを落として入れ物を残すと、手元に何の並びがあったかは配布物から読めてしまう。
+ * コピーの跡に残った空のディレクトリを消す。
+ * 中身だけを落として入れ物を残すと、ローカルに何の並びがあったかは配布物から読めてしまう。
  * 下から順に見るので、中が空になった親も続けて消える。
  */
 function pruneEmptyDirs(dir: string): void {
@@ -120,13 +120,13 @@ function pruneEmptyDirs(dir: string): void {
   }
 }
 
-/** src からの相対パスで判定する写し取り。 */
+/** src からの相対パスで判定するコピー。 */
 function copyTree(src: string, dest: string, skip: RegExp, extra?: (rel: string) => boolean): void {
   fs.cpSync(src, dest, {
     recursive: true,
     dereference: true,
     filter: (from) => {
-      // 下の正規表現と prebuilds の判定は / を前提に書いてある。Windows の \ のままでは絞り込みが外れ、.env まで写してしまう。
+      // 下の正規表現と prebuilds の判定は / を前提に書いてある。Windows の \ のままでは絞り込みが外れ、.env までコピーしてしまう。
       const rel = path.relative(src, from).split(path.sep).join('/');
       if (rel === '') return true;
       if (skip.test(rel)) return false;
@@ -177,17 +177,17 @@ export async function bundleServer(opts: BundleOptions): Promise<{ files: string
 
   // Windows で claude を包むスクリプト。束には入らない単独のファイルで、server.mjs が隣から読む（launch/wrapper.ts）。
   fs.copyFileSync(path.join(opts.repoRoot, 'packages/server/src/launch/hangar-run.mjs'), path.join(opts.outDir, 'hangar-run.mjs'));
-  // opencode の serve を tmux（Windows は psmux）の画面の中で起こす包み。同じく server.mjs が隣から読む（provider/opencode/serve/pane.ts）。
+  // opencode の serve を tmux（Windows は psmux）の画面の中で起動する包み。同じく server.mjs が隣から読む（provider/opencode/serve/pane.ts）。
   fs.copyFileSync(path.join(opts.repoRoot, 'packages/server/src/provider/opencode/serve/hangar-serve.mjs'), path.join(opts.outDir, 'hangar-serve.mjs'));
 
-  // セットアップのすゝめの md。束には入らない単独のファイルで、server.mjs が隣の docs/ から読み、起動のたびに置き場へ写す（setupGuide/guide.ts）。
+  // セットアップのすゝめの md。束には入らない単独のファイルで、server.mjs が隣の docs/ から読み、起動のたびにディレクトリへコピーする（setupGuide/guide.ts）。
   // 束と同じく build のときの中身が入るので、版とハッシュは配布物ごとに決まる。
   fs.mkdirSync(path.join(opts.outDir, 'docs'));
   for (const name of SETUP_GUIDE_FILES) fs.copyFileSync(path.join(opts.repoRoot, 'docs', name), path.join(opts.outDir, 'docs', name));
 
   // sourcemap は配布物に入れない。
-  // UI の写しの 68 パーセント（実測 2.19 MB）が index-*.js.map で、利用者の役には立たない。
-  // 開発では packages/ui/dist をそのまま使うので、こちらの写しから落としても調査の手は減らない。
+  // UI のコピーの 68 パーセント（実測 2.19 MB）が index-*.js.map で、利用者の役には立たない。
+  // 開発では packages/ui/dist をそのまま使うので、こちらのコピーから落としても調査の手は減らない。
   copyTree(opts.uiDist, path.join(opts.outDir, 'ui'), SKIP_IN_UI);
 
   for (const m of NATIVE_MODULES) {
@@ -197,7 +197,7 @@ export async function bundleServer(opts: BundleOptions): Promise<{ files: string
   }
 
   // Worker を 1 本に束ねたものと、その束縛の定義を同梱する。
-  // 源の写しは置かない。wrangler も hono も同梱しないので源からはデプロイできず、手元の秘密を運ぶ道になるだけだった。
+  // 源のコピーは置かない。wrangler も hono も同梱しないので源からはデプロイできず、ローカルの秘密を運ぶ道になるだけだった。
   // 段 5 で、利用者の API トークンと Cloudflare の REST でこの束を上げる。いまは置くだけで、誰も読まない。
   const cloudSrc = path.join(opts.repoRoot, 'packages/cloud');
   fs.mkdirSync(path.join(opts.outDir, 'cloud'));
@@ -218,7 +218,7 @@ export async function bundleServer(opts: BundleOptions): Promise<{ files: string
   }
 
   const pkg = JSON.parse(fs.readFileSync(path.join(opts.repoRoot, 'apps/desktop/package.json'), 'utf8')) as { version: string };
-  // manifest の arch は、束の相手のもの。別の target の束を作るときに、作る機械のものを書かないためである。
+  // manifest の arch は、束の対象のもの。別の target の束を作るときに、作る機械のものを書かないためである。
   // nodeApi は要る Node-API の版、nodeMin はそれを持つ最初の Node の版（案内に出すだけ）。値は nodeRule.ts の 1 か所で決める。
   const manifest = { version: pkg.version, nodeApi: NODE_API_MIN, nodeMin: NODE_MIN_LABEL, arch: target.split('-')[1]!, builtAt: new Date().toISOString() };
   fs.writeFileSync(path.join(opts.outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

@@ -34,13 +34,13 @@ type GlideDeps = {
 };
 
 /**
- * 器を下端へ滑らかに寄せる。
+ * 器を下端へ滑らかにスクロールする。
  * WebKit の滑らかなスクロール（scrollIntoView や scrollTo の smooth）は、途中で scrollTop を書き換えても止まらず、
  * その書き換えを古い位置で上書きする（instant の scrollTo でも止まらない）。
  * 本文の追従は行の高さを測り直すたびに下端へ跳び直すので、ブラウザに任せると上へ引き戻され、
  * それを利用者が戻したと読んで追従が切れ、古い下端で止まっていた。
  * ここでは 1 フレームずつ自分で動かし、跳ぶ側が先に stop() で止める。
- * 寄せ先は毎フレームその時の下端を読み直すので、動いている間に行が伸びても末尾を外さない。
+ * スクロール先は毎フレームその時の下端を読み直すので、動いている間に行が伸びても末尾を外さない。
  */
 export function createGlide(el: HTMLElement, deps: GlideDeps = {}): Glide {
   const frame = deps.frame ?? ((cb) => requestAnimationFrame(cb));

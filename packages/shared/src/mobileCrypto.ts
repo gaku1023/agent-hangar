@@ -194,7 +194,7 @@ export function decodePairing(s: string): PairingBlob {
 
 /**
  * `/rc` の URL として開いてよいか。会話から来た文は攻撃者が操れるので、https://claude.ai/ で始まり、URL として読めて、
- * 送り先が claude.ai そのものであるものだけを通す（PC で拾うときとスマホで開くときの両方で使う）。
+ * 送り先が claude.ai そのものであるものだけを通す（PC で取得するときとスマホで開くときの両方で使う）。
  */
 export function isRemoteControlUrl(u: string): boolean {
   if (typeof u !== 'string' || !u.startsWith('https://claude.ai/')) return false;

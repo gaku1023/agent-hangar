@@ -12,7 +12,7 @@
 .msg-system { color: var(--ink-3); font-size: var(--fs-xs); align-self: center; white-space: pre-wrap; }
 
 /* 英語の返答と思考の翻訳（translateMsg.tsx、2026-11-25 の試作の A）。
-   訳を待つ段落は文字の上を薄い光が流れ、届いた段落から訳文に入れ替わる。右上の切り替えは、訳文を見ている間は青く出し続け、原文に戻すと行に乗ったときだけ出す。 */
+   訳を待つ段落は文字の上を薄い光が流れ、到着した段落から訳文に入れ替わる。右上の切り替えは、訳文を見ている間は青く出し続け、原文に戻すと行に乗ったときだけ出す。 */
 .msg[data-translated], .msg[data-offer] { position: relative; padding-right: 30px; }
 .msg[data-translating]:not([data-split]) .msg-body, .msg-block[data-translating] { background: linear-gradient(90deg, currentColor 0 40%, color-mix(in srgb, currentColor 35%, transparent) 50%, currentColor 60% 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: msg-sheen var(--skel-period) linear infinite; }
 .msg[data-translating]:not([data-split]) .msg-body code, .msg-block[data-translating] code { -webkit-text-fill-color: currentColor; }
@@ -35,7 +35,7 @@
 .md h3, .md h4, .md h5, .md h6 { font-size: var(--fs); font-weight: 700; margin: calc(var(--u) * 3) 0 var(--u); }
 .md strong { font-weight: 700; }
 .md a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 2px; }
-/* 本文の hangar の会話へのリンクの札。状態の丸と題、違うときだけ薄い字でプロジェクト名と PC の名前。 */
+/* 本文の hangar の会話へのリンクのチップ。状態の丸と題、違うときだけ薄い字でプロジェクト名と PC の名前。 */
 .md a.sess-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); max-width: 100%; padding: 1px calc(var(--u) * 2.25); border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); text-decoration: none; vertical-align: middle; transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
 .md a.sess-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
 .md a.sess-chip > .dot { flex: none; }
@@ -55,7 +55,7 @@
 .md blockquote { margin: 0 0 calc(var(--u) * 2); padding: 2px 12px; border-left: 3px solid var(--line-strong); color: var(--ink-2); }
 .md hr { border: 0; border-top: 1px solid var(--line-strong); margin: calc(var(--u) * 3) 0; }
 
-/* 囲みのコード。上の帯に言語名とコピー。 */
+/* 囲みのコード。上のバーに言語名とコピー。 */
 .codeblock { margin: 6px 0 10px; border-radius: var(--r); background: #f7f8fb; box-shadow: 0 0 0 1px var(--line-strong); overflow: hidden; font-style: normal; }
 .codeblock-h { display: flex; align-items: center; gap: calc(var(--u) * 2); height: var(--row-h); padding: 0 var(--u) 0 calc(var(--u) * 3); border-bottom: 1px solid var(--line); font: 500 var(--fs-xs) var(--font-mono); color: var(--ink-3); }
 .code-note { color: var(--ink-3); }
@@ -66,7 +66,7 @@
 .copy-btn .icon { width: 14px; height: 14px; }
 .copy-btn[data-done='true'] { color: var(--st-done); }
 
-/* 長いものの畳み（F1）。切った下端をぼかし、ボタンをぼかしの上に重ねる。 */
+/* 長いものの折りたたみ（F1）。切った下端をぼかし、ボタンをぼかしの上に重ねる。 */
 .clamp { position: relative; --clamp-bg: var(--surface); }
 .clamp[data-tone='term'] { --clamp-bg: var(--term-bg); }
 .clamp[data-tone='accent'] { --clamp-bg: var(--accent); }
@@ -77,9 +77,9 @@
 .clamp[data-clamped='true'] > .clamp-more { margin-top: -14px; }
 .clamp-more .btn { color: var(--ink); }
 
-/* ツールの行（T1）。28px の 1 行に、札、要約、結果の印、時刻を並べる。押すと下に中身を開く。 */
+/* ツールの行（T1）。28px の 1 行に、ラベル、要約、結果の印、時刻を並べる。押すと下に中身を開く。 */
 .tool { min-width: 0; }
-/* 続けて呼んだツールのまとめ（T1）。畳んだ 1 行は控えめな小さい字にし、押すと左の細い線の下に小さい等幅の行で開く。 */
+/* 続けて呼んだツールのまとめ（T1）。折りたたんだ 1 行は控えめな小さい字にし、押すと左の細い線の下に小さい等幅の行で開く。 */
 .tool-group { min-width: 0; }
 .tg-row { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); max-width: 100%; min-height: 22px; padding: 0 calc(var(--u) * 2) 0 4px; border: 0; border-radius: var(--r); background: none; color: var(--ink-3); font: inherit; font-size: 11.5px; text-align: left; white-space: nowrap; cursor: pointer; }
 .tg-row:hover { background: var(--surface-2); }
@@ -113,8 +113,8 @@
 .tbody { margin: 2px 0 6px 28px; display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); }
 .sub { margin: 2px 0 4px 28px; }
 
-/* 札（K1）。色は手の種類で、live-explainer の色帯と同じ種類を同じ色にする（読む＝灰、書く＝藍、走らせる＝杏、コミット＝緑、失敗＝赤、その他＝薄い灰）。 */
-/* 札も狭い欄では縮めて省略する（mcp__hangar__set_turn_intent のような長い名前がある）。省略記号を効かせるため inline-block にする。 */
+/* ラベル（K1）。色は手の種類で、live-explainer の色バーと同じ種類を同じ色にする（読む＝灰、書く＝藍、走らせる＝杏、コミット＝緑、失敗＝赤、その他＝薄い灰）。 */
+/* ラベルも狭い欄では縮めて省略する（mcp__hangar__set_turn_intent のような長い名前がある）。省略記号を効かせるため inline-block にする。 */
 .trow .badge { flex: 0 1 auto; display: inline-block; min-width: 4ch; max-width: 22ch; height: 20px; white-space: nowrap; padding: 0 7px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; font: 600 var(--fs-xs)/20px var(--font-mono); letter-spacing: 0.01em; }
 .trow .badge[data-k='read'] { color: var(--ink-2); background: #e6e8f0; }
 .trow .badge[data-k='write'] { color: var(--accent); background: var(--accent-soft); }
@@ -201,14 +201,14 @@
 .tr-ticks i { position: absolute; left: 0; width: 6px; height: 3px; border-radius: 2px; background: #e8b400; }
 .tr-ticks i[data-cur='true'] { height: 4px; background: var(--busy); }
 
-/* 一致の印。淡い黄（--hit）が一致、濃い黄と杏の縁が今の一致。青い吹き出しの上では地を透かす。 */
+/* 一致の印。淡い黄（--hit）が一致、濃い黄と杏の枠線が今の一致。青い吹き出しの上では地を透かす。 */
 .tr mark.hit { background: var(--hit); color: inherit; border-radius: 3px; padding: 0 1px; }
 .tr mark.hit.cur { background: #ffd35c; box-shadow: 0 0 0 1.5px var(--busy); }
 .tr .msg-user mark.hit { background: rgba(255, 243, 196, 0.35); color: var(--accent-ink); }
 .tr .msg-user mark.hit.cur { background: rgba(255, 211, 92, 0.75); color: var(--ink); }
 .hitcount { flex: none; display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-pill); background: var(--hit); color: #6b4a10; font: 600 10.5px var(--font-mono); }
 
-/* 検索の結果から開いたとき（J1）。跳んだ行の地を淡い黄から薄れさせる。reduced motion では動かさず、縁の印だけを残す。 */
+/* 検索の結果から開いたとき（J1）。跳んだ行の地を淡い黄から薄れさせる。reduced motion では動かさず、枠線の印だけを残す。 */
 .tr-flash > * { border-radius: var(--r-lg); animation: tr-flash var(--dur-flash) var(--ease-out) var(--dur-exit) both; }
 @keyframes tr-flash { 0% { box-shadow: 0 0 0 3px #ffd35c; background-color: #fff3c4; } 100% { box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { .tr-flash > * { animation: none; box-shadow: 0 0 0 2px #ffd35c; } }

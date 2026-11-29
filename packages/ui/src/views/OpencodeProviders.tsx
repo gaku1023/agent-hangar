@@ -13,7 +13,7 @@ const LOGIN_POLL_MS = 2000;
 const CUSTOM = ':custom';
 
 /**
- * 開くと growIn で伸びて入り、閉じると collapseOut で畳んでから外れる箱。最初の描画で開いていても伸ばさない（設定を開いたときに動かない）。
+ * 開くと growIn で伸びて入り、閉じると collapseOut で折りたたんでから外れる箱。最初の描画で開いていても伸ばさない（設定を開いたときに動かない）。
  * 開き閉じの動きはアプリの決まった動き（motionKit）にそろえる。
  */
 function Grow(props: { open: boolean; className: string; children: ReactNode; as?: 'div' | 'form'; onSubmit?: (e: FormEvent) => void }) {
@@ -54,7 +54,7 @@ const sameDraft = (a: ProviderPrep, b: ProviderPrep | null): boolean => !!b && a
 
 /**
  * 接続先の準備の欄（試作 s5-launch-prep の §4 案 1）。「始める前に」「終わったあと」（任意）「止める時期」を書き、保存でこの PC の設定に送る。
- * 保存したものが設定に戻ってきたら、保存中の札を下ろす。「準備を解除」は設定から外す。
+ * 保存したものが設定に戻ってきたら、保存中の表示を下ろす。「準備を解除」は設定から外す。
  */
 function PrepForm(props: { id: string; prep: ProviderPrep | null }) {
   const t = useT();
@@ -228,7 +228,7 @@ function CustomForm(props: { open: boolean; busy: boolean; error: string | null;
 /**
  * 設定の「連携 › opencode › プロバイダー」（試作 model-picker.html の設定の面）。opencode を有効にしたときだけ、opencode の面の下に出る。
  * 出たときに一覧を読み、ログインの途中は数秒おきに進みを聞き、終わったら一覧を読み直す。
- * 「＋ プロバイダーを追加」の一覧と、行の下の欄は growIn で伸び、collapseOut で畳む。接続した行は伸びて入り、地を淡く光らせる。
+ * 「＋ プロバイダーを追加」の一覧と、行の下の欄は growIn で伸び、collapseOut で折りたたむ。接続した行は伸びて入り、地を淡く光らせる。
  */
 export function OpencodeProviders(props: { p: OpencodeProvidersProps }) {
   const t = useT();

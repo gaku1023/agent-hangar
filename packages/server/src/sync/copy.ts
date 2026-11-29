@@ -15,7 +15,7 @@ export type CopyResult =
   | { kind: 'ask'; localSize: number; remoteSize: number }
   | { kind: 'none' };
 
-/** 手元に降ろした写しの選び方。Task 14 の RemotePuller.latestRemoteMain をそのまま渡せる形にしてある。 */
+/** ローカルにダウンロードしたコピーの選び方。Task 14 の RemotePuller.latestRemoteMain をそのまま渡せる形にしてある。 */
 export type RemotePick = { deviceId: string; path: string; size: number; mtime: number };
 
 export type CopyOptions = {
@@ -25,7 +25,7 @@ export type CopyOptions = {
   sessionId: string;
   overwrite: boolean;
   now?: () => number;
-  /** 写しの選び方を差し替える口。既定は puller と同じ規則で file_sync を引く。 */
+  /** コピーの選び方を差し替える口。既定は puller と同じ規則で file_sync を引く。 */
   pickRemote?: (sessionUuid: string) => RemotePick | null;
 };
 
@@ -46,13 +46,13 @@ export function timestampLabel(ts: number): string {
 }
 
 /**
- * 端末の名前を、競合ファイルの名前に埋め込める形に畳む。
+ * 端末の名前を、競合ファイルの名前に埋め込める形に正規化する。
  *
  * 参加の入口は名前に空白と `.` を通すので（ホスト名が「さとうの Mac」のような形を取りうる）、
  * ここで英数字とハイフンとアンダースコアだけに落とす。
  * それ以外（空白、`.`、記号、制御文字、非 ASCII）は続く分をまとめて 1 文字のハイフンにする。
  *
- * 日本語だけの名前は畳むと何も残らないので、そのときは名前の SHA-256 の頭 8 桁を付けた
+ * 日本語だけの名前は正規化すると何も残らないので、そのときは名前の SHA-256 の頭 8 桁を付けた
  * `device-<8 桁>` に倒す。既定の名前を 1 つに決めてしまうと、日本語名の端末が 2 台あったときに
  * 競合ファイルの名前が同じになって見分けが付かなくなる。指紋にしておけば端末ごとに別の名前になる。
  */
@@ -84,9 +84,9 @@ function sha256File(file: string): string {
 }
 
 /**
- * 選んだ写しが台帳の指紋と一致するか確かめる。
+ * 選んだコピーが台帳の指紋と一致するか確かめる。
  * ここで通したものだけが ~/.claude の本物を置き換えるので、
- * 降ろした後に壊れた（あるいは差し替えられた）写しを上書きに使わない。
+ * ダウンロードした後に壊れた（あるいは差し替えられた）コピーを上書きに使わない。
  * file_sync の sha256 と size は平文の jsonl のものである（uploader が上げる前に取り、puller が復号して展開した後に突き合わせる）。
  */
 function verifiedAgainstLedger(db: Db, pick: RemotePick, ledgerKey: string): boolean {
@@ -102,9 +102,9 @@ function verifiedAgainstLedger(db: Db, pick: RemotePick, ledgerKey: string): boo
 const claudeLedgerKey = (deviceId: string, sessionUuid: string): string => `transcripts/${deviceId}/${sessionUuid}.jsonl.gz`;
 
 /**
- * 降ろした写しのうち、台帳の指紋と合う最も新しいものを選ぶ（Claude と Codex の本文）。
+ * ダウンロードしたコピーのうち、台帳の指紋と合う最も新しいものを選ぶ（Claude と Codex の本文）。
  * keyLike は台帳の鍵の LIKE の型（Claude は `transcripts/%/<UUID>.jsonl.gz`、Codex は `codex/%/<UUID>.jsonl.gz`）、ledgerKeyOf はその PC の台帳の鍵である。
- * exclude を渡せば、その PC（自分）の行は選ばない。置き場の組み立ては puller の remoteTranscriptPath に任せる。
+ * exclude を渡せば、その PC（自分）の行は選ばない。保存先の組み立ては puller の remoteTranscriptPath に任せる。
  */
 export function pickVerifiedRemote(o: { db: Db; home: string; keyLike: string; ledgerKeyOf: (deviceId: string) => string; exclude?: string }): RemotePick | null {
   const rows = o.db.prepare("select path, device_id, size, mtime from file_sync where kind = 'transcript' and key like ? and device_id <> ? order by mtime desc")
@@ -120,8 +120,8 @@ export function pickVerifiedRemote(o: { db: Db; home: string; keyLike: string; l
 }
 
 /**
- * 台帳と食い違う写しを飛ばしながら、使える写しを 1 つ選ぶ。
- * 置き場の組み立ては puller の remoteTranscriptPath に任せる。規則を 2 か所に持つと、片方だけ変わったときに黙って外れる。
+ * 台帳と食い違うコピーを飛ばしながら、使えるコピーを 1 つ選ぶ。
+ * 保存先の組み立ては puller の remoteTranscriptPath に任せる。規則を 2 か所に持つと、片方だけ変わったときに黙って外れる。
  */
 function chooseRemote(o: CopyOptions, sessionUuid: string): RemotePick | null {
   if (o.pickRemote) {
@@ -216,13 +216,13 @@ export function backupBeforeOverwrite(target: string, home: string, sessionUuid:
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const base = `${sessionUuid}-${timestampLabel(now)}`;
   for (let i = 1; i <= MAX_BACKUP_TRIES; i++) {
-    // 控えの置き場も段ごとに解く。transcripts がリンクだと控えが控えの外へ出る。
+    // 控えの保存先も段ごとに解く。transcripts がリンクだと控えが控えの外へ出る。
     const dest = resolveUnder(root, `transcripts/${i === 1 ? `${base}${ext}` : `${base}-${i}${ext}`}`, msg('sync.copy.labelBackups'), { create: true });
     const tmp = `${dest}.hangar-tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
     try {
       fs.copyFileSync(target, tmp, fs.constants.COPYFILE_EXCL);
     } catch (e) {
-      try { fs.rmSync(tmp, { force: true }); } catch { /* 残っても控えの置き場の中である */ }
+      try { fs.rmSync(tmp, { force: true }); } catch { /* 残っても控えの保存先の中である */ }
       throw e;
     }
     try {
@@ -273,10 +273,10 @@ export function isPrefixOf(a: string, b: string): boolean {
 }
 
 /**
- * 「この PC で再開」で手元のトランスクリプトを置き換えるかを、写す前に答える（確認の 1 枚に出す、A → B → A）。
- * 写す先と写しの選び方は copyTranscriptForResume と同じにする。比べたものと置き換えるものが食い違わないためである。
- * 手元が無い、写しが無い、手元の方が大きいか同じ（写しで置き換えない）ときは null。
- * 手元が写しの先頭部分なら ahead、そうでなければ diverged。ここでは何も書かない。
+ * 「この PC で再開」でローカルのトランスクリプトを置き換えるかを、写す前に答える（確認の 1 枚に出す、A → B → A）。
+ * 写す先とコピーの選び方は copyTranscriptForResume と同じにする。比べたものと置き換えるものが食い違わないためである。
+ * ローカル側が無い、コピーが無い、ローカル側が大きいか同じ（コピーで置き換えない）ときは null。
+ * ローカル側がコピーの先頭部分なら ahead、そうでなければ diverged。ここでは何も書かない。
  */
 export function compareForResume(o: Omit<CopyOptions, 'overwrite'>): ResumeHereReplaceDto | null {
   const s = o.db.prepare('select provider_session_id, cwd from sessions where id = ? and deleted_at is null')
@@ -297,7 +297,7 @@ export function compareForResume(o: Omit<CopyOptions, 'overwrite'>): ResumeHereR
 /**
  * 他端末の本文を ~/.claude にコピーして claude -r で再開できるようにする。
  * ~/.claude への書き込みはここと Claude Code 設定の取り込みだけで、どちらも利用者の明示の操作から呼ぶ。
- * 上書きするのは手元の方が小さいときだけで、しかも控えを取れたときだけである。
+ * 上書きするのはローカル側が小さいときだけで、しかも控えを取れたときだけである。
  */
 export function copyTranscriptForResume(o: CopyOptions): CopyResult {
   const s = o.db.prepare('select provider_session_id, cwd from sessions where id = ? and deleted_at is null')
@@ -311,7 +311,7 @@ export function copyTranscriptForResume(o: CopyOptions): CopyResult {
   const best = chooseRemote(o, s.provider_session_id);
   if (!best) return fs.existsSync(target) ? { kind: 'kept', target } : { kind: 'none' };
   const local = fs.existsSync(target) ? fs.statSync(target) : null;
-  // 手元の方が大きいか同じなら、頼まれていても上書きしない。減らす向きの書き込みは作らない。
+  // ローカル側が大きいか同じなら、頼まれていても上書きしない。減らす向きの書き込みは作らない。
   if (local && local.size >= best.size) return { kind: 'kept', target };
   if (local && !o.overwrite) return { kind: 'ask', localSize: local.size, remoteSize: best.size };
 

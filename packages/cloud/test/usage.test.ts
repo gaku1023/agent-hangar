@@ -88,13 +88,13 @@ describe('collectUsage', () => {
     expect(JSON.stringify(u)).not.toContain('Authentication error');
   });
 
-  it('届かなかったときも部分ごとに畳む', async () => {
+  it('取得できなかったときも部分ごとにまとめる', async () => {
     const f = (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
     const u = await collectUsage({ token: TOKEN, accountId: ACC, fetch: f, now: NOW });
     expect(u.errors.map((e) => e.message)).toEqual(['Cloudflare に届きませんでした', 'Cloudflare に届きませんでした', 'Cloudflare に届きませんでした']);
   });
 
-  it('写しは今日の数が 5 分、プランと請求が 6 時間', async () => {
+  it('キャッシュは今日の数が 5 分、プランと請求が 6 時間', async () => {
     const { fetch, calls } = cf();
     await collectUsage({ token: TOKEN, accountId: ACC, fetch, now: NOW });
     await collectUsage({ token: TOKEN, accountId: ACC, fetch, now: NOW + TODAY_TTL_MS - 1 });
@@ -138,7 +138,7 @@ describe('collectUsage', () => {
     expect(u.today).toBeNull();
   });
 
-  it('写しが温まっていても、一つがトークン無効なら三つとも null にし、写しを捨てる', async () => {
+  it('キャッシュが温まっていても、一つがトークン無効なら三つとも null にし、キャッシュを捨てる', async () => {
     let deny = false;
     const forbid = () => new Response(JSON.stringify({ success: false, errors: [{ code: 10000, message: 'Authentication error' }] }), { status: 403 });
     const { fetch, calls } = cf({ graphql: () => (deny ? forbid() : new Response(JSON.stringify(fixture('graphql-today')))) });
@@ -147,13 +147,13 @@ describe('collectUsage', () => {
     const u = await collectUsage({ token: TOKEN, accountId: ACC, fetch, now: NOW + TODAY_TTL_MS });
     expect([u.today, u.plan, u.month]).toEqual([null, null, null]);
     expect(u.errors).toEqual([{ part: 'today', message: INVALID_TOKEN_MESSAGE }]);
-    // 写しを捨てたので、次は三つとも取り直す。
+    // キャッシュを捨てたので、次は三つとも取り直す。
     calls.length = 0;
     await collectUsage({ token: TOKEN, accountId: ACC, fetch, now: NOW + TODAY_TTL_MS + 1 });
     expect(calls.map((c) => c.url.split('/').pop()).sort()).toEqual(['billable-usage', 'graphql', 'subscriptions']);
   });
 
-  it('fetchedAt は今日の数を取った時刻（プランと請求の写しが古くても引きずられない）', async () => {
+  it('fetchedAt は今日の数を取った時刻（プランと請求のキャッシュが古くても引きずられない）', async () => {
     const { fetch } = cf();
     await collectUsage({ token: TOKEN, accountId: ACC, fetch, now: NOW });
     const u = await collectUsage({ token: TOKEN, accountId: ACC, fetch, now: NOW + TODAY_TTL_MS });
@@ -170,7 +170,7 @@ describe('collectUsage', () => {
     expect(u.fetchedAt).toBe(NOW);
   });
 
-  it('fetchedAt は写しを取った時刻', async () => {
+  it('fetchedAt はキャッシュを取った時刻', async () => {
     const { fetch } = cf();
     await collectUsage({ token: TOKEN, accountId: ACC, fetch, now: NOW });
     const u = await collectUsage({ token: TOKEN, accountId: ACC, fetch, now: NOW + 60_000 });

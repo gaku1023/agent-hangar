@@ -46,7 +46,7 @@ export async function probeHealth(port: number, timeoutMs = 1000): Promise<boole
 /**
  * そのポートの hangar が起動を済ませたか。
  * `/health` は待ち受けた時点で 200 を返し、索引などの起動の残りが済むと `ready` が真になる。
- * `ready` が真のときだけ済んだとみなす。`hangar start` が待つのは自分で起こした同じ束のサーバで、`ready` は必ずある（.app の health.rs の boot_state も、`ready` の無い応答を読まない）。
+ * `ready` が真のときだけ済んだとみなす。`hangar start` が待つのは自分で起動した同じ束のサーバで、`ready` は必ずある（.app の health.rs の boot_state も、`ready` の無い応答を読まない）。
  */
 export async function probeReady(port: number, timeoutMs = 1000): Promise<boolean> {
   try {
@@ -63,7 +63,7 @@ export async function probeReady(port: number, timeoutMs = 1000): Promise<boolea
 }
 
 /**
- * 手元の鍵で、認証の要る経路を 1 つ叩く。
+ * ローカルの鍵で、認証の要る経路を 1 つ叩く。
  * `/health` だけでは「そのポートで何かが応答する」ことしか分からず、
  * `HANGAR_HOME` がサーバとずれていれば、違う鍵を書いたまま成功と言ってしまう。
  * 鍵は問い合わせ文字列ではなく Authorization の見出しで送る。URL はログに残りうるためである。
@@ -118,7 +118,7 @@ export function cliErrorText(e: unknown): string {
 
 /**
  * 起動に失敗したときの 1 行。
- * よくある失敗は理由と次の一手を日本語で言い、それ以外も 1 行にたたむ。
+ * よくある失敗は理由と次の手順を日本語で言い、それ以外も 1 行にまとめる。
  */
 export function startErrorMessage(e: unknown, port: number): string {
   const code = (e as NodeJS.ErrnoException | null)?.code;

@@ -145,7 +145,7 @@ describe('NewSessionScreen', () => {
     expect(specOf(onLaunch).payload).toMatchObject({ projectId: null, scratch: true, accountId: 'acc-1', permissionMode: '', model: '' });
   });
 
-  it('PC とアカウントの札は、前を選ぶまで押せず、選ぶと押せる', async () => {
+  it('PC とアカウントのチップは、前を選ぶまで押せず、選ぶと押せる', async () => {
     await setup();
     expect(chipOf('PC')).toBeDisabled();
     expect(chipOf('PC')).toHaveTextContent('PC');
@@ -158,7 +158,7 @@ describe('NewSessionScreen', () => {
     expect(chipOf('アカウント')).toBeEnabled();
   });
 
-  it('札の列は PC、プロジェクト、アカウント、モデル、effort、権限、worktree の順で、押すとシートが開く', async () => {
+  it('チップの列は PC、プロジェクト、アカウント、モデル、effort、権限、worktree の順で、押すとシートが開く', async () => {
     await setup();
     const keys = [...document.querySelectorAll('.chips [data-chip]')].map((c) => c.getAttribute('data-chip'));
     expect(keys).toEqual(['pc', 'project', 'account', 'model', 'effort', 'perm']);
@@ -167,7 +167,7 @@ describe('NewSessionScreen', () => {
     expect(screen.getByRole('dialog', { name: 'プロジェクト' })).toBeInTheDocument();
   });
 
-  it('選ぶとシートは閉じ、札の文字が選んだものに替わる', async () => {
+  it('選ぶとシートは閉じ、チップの文字が選んだものに替わる', async () => {
     await setup();
     pick('プロジェクト', /project-a/);
     expect(screen.queryByRole('dialog', { name: 'プロジェクト' })).not.toBeInTheDocument();
@@ -208,8 +208,8 @@ describe('NewSessionScreen', () => {
     expect(specOf(onLaunch)).toMatchObject({ projectName: 'proj-8' });
   });
 
-  describe('権限モード、モデル、effort の札', () => {
-    it('「詳しい設定」の畳みは無く、札が既定の値を薄く出す。押すとシートに選択肢が並ぶ', async () => {
+  describe('権限モード、モデル、effort のチップ', () => {
+    it('「詳しい設定」の折りたたみは無く、チップが既定の値を薄く出す。押すとシートに選択肢が並ぶ', async () => {
       await setup();
       expect(screen.queryByRole('button', { name: /詳しい設定/ })).not.toBeInTheDocument();
       expect(chipOf('権限モード')).toHaveTextContent('権限 デフォルト');
@@ -228,7 +228,7 @@ describe('NewSessionScreen', () => {
       for (const g of [perms, models, efforts]) expect(g[0]).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('選んだものは、札の文字に出る', async () => {
+    it('選んだものは、チップの文字に出る', async () => {
       await setup();
       pick('権限モード', 'Plan');
       pick('モデル', 'opus');
@@ -401,7 +401,7 @@ describe('NewSessionScreen と古い PC、古い Worker', () => {
 
   it('caps の無い（rc.1 の）PC を選ぶと「＋」と effort の欄を出さず、依頼に effort を入れない', async () => {
     const { onLaunch } = await setup([feedOf('pc-1', 'Mac', { caps: undefined })]);
-    // PC を選ぶ前は、どちらも出る（effort の札は「＋」の代わりに画像の添付と並べて確かめる）。
+    // PC を選ぶ前は、どちらも出る（effort のチップは「＋」の代わりに画像の添付と並べて確かめる）。
     expect(screen.getByRole('button', { name: '画像を添付' })).toBeInTheDocument();
     pick('effort', 'high');
     // PC は 1 台なので、プロジェクトを選ぶと決まる。
@@ -442,7 +442,7 @@ describe('NewSessionScreen と古い PC、古い Worker', () => {
     expect(screen.getByRole('button', { name: 'この PC では画像を添付できません' })).toBeDisabled();
   });
 
-  it('Worker が呼び鈴の版に届かなければ「＋」を出さず、/ は問い合わせずに「この PC は候補を返せません」', async () => {
+  it('Worker が常時接続の版に達しなければ「＋」を出さず、/ は問い合わせずに「この PC は候補を返せません」', async () => {
     const a = asker();
     await setup(twoPcs(), undefined, { asker: a }, { workerCompat: MOBILE_BELL_MIN_WORKER_COMPAT - 1 });
     pick('プロジェクト', /project-a/);

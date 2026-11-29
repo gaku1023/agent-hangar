@@ -18,7 +18,7 @@ export function parseClaudeHook(body: unknown): AgentAsk[] {
 
 /**
  * Claude の許可と質問の面。
- * hangar が起こした claude の hook（launch/hookSettings.ts）が、台本を通して hangar の受け口（mcp/app.ts）へ入力を送ってくる。
+ * hangar が起動した claude の hook（launch/hookSettings.ts）が、スクリプトを通して hangar の受け口（mcp/app.ts）へ入力を送ってくる。
  * 受け口はこの parseHook で読み、書くのは hangar の側（sessions/questionHook.ts、sessions/permissionAsks.ts）である。
  * 流してくる口（subscribe）は持たない。
  */

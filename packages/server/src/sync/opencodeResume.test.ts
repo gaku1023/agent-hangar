@@ -35,7 +35,7 @@ describe('opencode の「この PC で再開」', () => {
   });
   afterEach(() => { db.close(); fs.rmSync(home, { recursive: true, force: true }); });
 
-  /** dev から降ろした写しを置き、台帳に行を書く（puller と同じ形）。 */
+  /** dev からダウンロードしたコピーを置き、台帳に行を書く（puller と同じ形）。 */
   const landed = (dev: string, text: string, o: { mtime?: number; sha?: string } = {}): string => {
     const rel = `opencode/${SES}.json`;
     const p = remoteTranscriptPath(home, dev, rel);
@@ -69,20 +69,20 @@ describe('opencode の「この PC で再開」', () => {
     now: () => new Date(2026, 9, 25, 12, 0, 0).getTime(),
   });
 
-  it('この PC に会話が無ければ、降ろした写しを、この PC の場所で取り込んでから再開する', async () => {
+  it('この PC に会話が無ければ、ダウンロードしたコピーを、この PC の場所で取り込んでから再開する', async () => {
     const p = landed('dev-b', exportText('/Users/other/work/alpha', ['m1', 'm2']));
     expect(await resumeOpencodeHere(deps(), sessionId, false)).toBe(launched);
     expect(calls).toEqual([`prepare ${sessionId}`, `export ${SES}`, `import ${SES} ${p} /Users/me/work/alpha new`, `resume ${sessionId}`]);
   });
 
-  it('手元が写しの全部を持っていれば（写しが古い）、取り込まずに再開する', async () => {
+  it('ローカル側がコピーの全部を持っていれば（コピーが古い）、取り込まずに再開する', async () => {
     landed('dev-b', exportText('/x', ['m1', 'm2']));
     local(exportText('/Users/me/work/alpha', ['m1', 'm2', 'm3']));
     expect(await resumeOpencodeHere(deps(), sessionId, false)).toBe(launched);
     expect(calls).toEqual([`prepare ${sessionId}`, `export ${SES}`, `resume ${sessionId}`]);
   });
 
-  it('写しに手元に無い続きがあれば、上書きの承認が無いうちは大きさを返して尋ねる（local_smaller）', async () => {
+  it('コピーにこの PC に無い続きがあれば、上書きの承認が無いうちは大きさを返して尋ねる（local_smaller）', async () => {
     const remote = exportText('/x', ['m1', 'm2', 'm3']);
     landed('dev-b', remote);
     const mine = exportText('/Users/me/work/alpha', ['m1']);
@@ -91,7 +91,7 @@ describe('opencode の「この PC で再開」', () => {
     expect(calls).toEqual([`prepare ${sessionId}`, `export ${SES}`]);
   });
 
-  it('承認があれば、手元の書き出しの控えを取り、消してから取り込み、控えを刈って再開する', async () => {
+  it('承認があれば、ローカルの書き出しの控えを取り、消してから取り込み、控えを刈って再開する', async () => {
     const p = landed('dev-b', exportText('/x', ['m1', 'm2', 'm3']));
     const mine = exportText('/Users/me/work/alpha', ['m1', 'mine']);
     local(mine);
@@ -102,7 +102,7 @@ describe('opencode の「この PC で再開」', () => {
     expect(fs.readFileSync(path.join(home, 'backups', 'transcripts', backups[0]!), 'utf8')).toBe(mine);
   });
 
-  it('取り込めなければ、起こした serve を止めて 400 で断る', async () => {
+  it('取り込めなければ、起動した serve を止めて 400 で断る', async () => {
     landed('dev-b', exportText('/x', ['m1']));
     importErr = new OpencodeImportError('directory');
     const err = await resumeOpencodeHere(deps(), sessionId, false).catch((e: unknown) => e);
@@ -112,7 +112,7 @@ describe('opencode の「この PC で再開」', () => {
     expect(calls.some((c) => c.startsWith('resume'))).toBe(false);
   });
 
-  it('写しも手元の会話も無ければ 400、この PC で起こせなければ書き出しの前に断る', async () => {
+  it('コピーもローカルの会話も無ければ 400、この PC で起動できなければ書き出しの前に断る', async () => {
     const none = await resumeOpencodeHere(deps(), sessionId, false).catch((e: unknown) => e);
     expect((none as RunError).status).toBe(400);
     expect((none as RunError).message).toBe('このセッションのトランスクリプトがありません');
@@ -122,7 +122,7 @@ describe('opencode の「この PC で再開」', () => {
     expect(calls).toEqual(['prepare']);
   });
 
-  it('写しの選び方：台帳と指紋の合わない写しと、自分の写しは使わず、新しい方を選ぶ', () => {
+  it('コピーの選び方：台帳と指紋の合わないコピーと、自分のコピーは使わず、新しい方を選ぶ', () => {
     landed('dev-b', exportText('/b', ['m1']), { mtime: 1000 });
     const c = landed('dev-c', exportText('/c', ['m1', 'm2']), { mtime: 2000 });
     expect(pickRemoteOpencode(db, home, SELF, SES)?.path).toBe(c);
@@ -131,7 +131,7 @@ describe('opencode の「この PC で再開」', () => {
     expect(pickRemoteOpencode(db, home, 'dev-b', SES)).toBeNull();
   });
 
-  it('確認の 1 枚：手元の書き出しが写しの先頭部分なら ahead、別の続きなら diverged、手元が全部を持てば null', () => {
+  it('確認の 1 枚：ローカルの書き出しがコピーの先頭部分なら ahead、別の続きなら diverged、ローカル側が全部を持てば null', () => {
     landed('dev-b', exportText('/x', ['m1', 'm2', 'm3']));
     expect(compareOpencodeForResume({ db, home, deviceId: SELF, sessionId })).toBeNull();
     local(exportText('/me', ['m1']));

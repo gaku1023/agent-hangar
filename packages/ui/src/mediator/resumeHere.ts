@@ -1,17 +1,17 @@
 import type { Input, State, Step } from './types.ts';
 
 /**
- * resumeHere 領域：他端末の本文を手元に降ろして再開するときの確認。
+ * resumeHere 領域：他端末の本文をローカルにダウンロードして再開するときの確認。
  *
- * 押した（session.resumeHere.open）ら、確認に出すもの（前の PC とこの PC）を取りに行き、届いたら確認の 1 枚を毎回出す。
- * 確認で承認すると session.resumeHere が来て、写して再開する。手元の方が小さいときは、さらに上書きの確認（409）が出る。
+ * 押した（session.resumeHere.open）ら、確認に出すもの（前の PC とこの PC）を取りに行き、到着したら確認の 1 枚を毎回出す。
+ * 確認で承認すると session.resumeHere が来て、コピーして再開する。ローカルの方が小さいときは、さらに上書きの確認（409）が出る。
  *
  * この領域は overlayStep の後ろに置く。
  * 確認のダイアログを閉じるのは overlayStep の overlay.close であって、ここではない。
  * そのおかげで Esc と外側のクリックがそのまま効く。
  *
  * 送信中の状態は launch を共有する。
- * この操作は本文を降ろして新しい run を立てるので、再開やフォークと同じ「起動の進み」だからである。
+ * この操作は本文をダウンロードして新しい run を立てるので、再開やフォークと同じ「起動の進み」だからである。
  * 解くのも launchStep の launch.done と launch.failed に任せる。
  */
 export function resumeHereStep(state: State, input: Input): Step | null {
@@ -48,12 +48,12 @@ export function resumeHereStep(state: State, input: Input): Step | null {
  * ほかの PC で動いている会話を、停止を頼んでから引き継ぐ流れ。
  *
  * 確認の 1 枚（resumeHere）で承認すると、同じ 1 枚が進み具合（takeover）に変わり、頼みを送る。
- * 段の変化は takeover.update のサーバの知らせで届く（頼みの応答も Runtime が同じ道で流す）。
+ * 段の変化は takeover.update のサーバの知らせで到着する（頼みの応答も Runtime が同じ道で流す）。
  * ready なら閉じて今の再開に入る。timeout なら同じ 1 枚が警告に変わり、取り消す、もう少し待つ、このまま引き継ぐ（force）を選ばせる。
  *
  * 閉じるのは取り消し（session.takeover.cancel）だけにする。overlay.close で閉じるとサーバに待ちが残る。
  * 1 枚の Esc と外側のクリックは、View が overlay.close の代わりに cancel を送る。
- * フォーカスが外れて Root から overlay.close が届いたときも、overlayStep が取り消しと同じに読む（閉じて api.takeoverCancel）。
+ * フォーカスが外れて Root から overlay.close が到着したときも、overlayStep が取り消しと同じに読む（閉じて api.takeoverCancel）。
  * 再開が通ったあとに取り下げは送らない。サーバの cancel は force の頼みも取り下げるからである。
  */
 function takeoverOf(state: State, input: Input): Step | null {

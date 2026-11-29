@@ -22,7 +22,7 @@ describe('servePaneName', () => {
   });
 });
 
-// 本物の tmux の画面の中で、偽の opencode を包みごと起こす。Windows の psmux でも同じ口で通る（実機で確かめる）。
+// 本物の tmux の画面の中で、偽の opencode を包みごと起動する。Windows の psmux でも同じ口で通る（実機で確かめる）。
 describe.skipIf(!TMUX)('startServeInPane（本物の tmux）', () => {
   const socketPath = testSocketPath();
   const tmux = new Tmux({ tmuxPath: TMUX ?? 'tmux', socketPath });
@@ -44,7 +44,7 @@ describe.skipIf(!TMUX)('startServeInPane（本物の tmux）', () => {
     removeTestSocket(socketPath);
   });
 
-  it('画面の中で serve を起こして応答を待つ。環境は渡したものだけで、指定のファイルは残さない', async () => {
+  it('画面の中で serve を起動して応答を待つ。環境は渡したものだけで、指定のファイルは残さない', async () => {
     const { bin, logFile } = writeFakeOpencode(path.join(dir, 'oc'));
     const dirty = { ...process.env, CLAUDECODE: '1', HANGAR_TOKEN: 'secret' };
     const s = await startServeInPane({ key: 'a', bin, env: serveEnv(bin, dirty), directory: dir, host });
@@ -71,7 +71,7 @@ describe.skipIf(!TMUX)('startServeInPane（本物の tmux）', () => {
     expect(tmux.listSessions() ?? []).not.toContain('hangar-serve-a');
   });
 
-  it('包みを起こせなければ、時間切れを待たずに諦める', async () => {
+  it('包みを起動できなければ、時間切れを待たずに諦める', async () => {
     const { bin } = writeFakeOpencode(path.join(dir, 'oc'));
     const t0 = Date.now();
     const err = await startServeInPane({ key: 'a', bin, env: serveEnv(bin), host: { ...host, node: path.join(dir, 'no-node') }, readyTimeoutMs: 15_000 }).catch((e: unknown) => e);
@@ -79,7 +79,7 @@ describe.skipIf(!TMUX)('startServeInPane（本物の tmux）', () => {
     expect(Date.now() - t0).toBeLessThan(10_000);
   });
 
-  it('hangar を閉じても画面の serve は残り、起こし直した hangar が引き継いで止めると、画面もファイルも片付く', async () => {
+  it('hangar を閉じても画面の serve は残り、再起動た hangar が引き継いで止めると、画面もファイルも片付く', async () => {
     const { bin } = writeFakeOpencode(path.join(dir, 'oc'));
     const registry = new ServeRegistry(path.join(dir, 'serves.json'));
     const deps = {

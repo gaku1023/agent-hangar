@@ -5,9 +5,9 @@ import { FakeTimers } from '../../test/fake-timers.ts';
 import { SyncEngine } from './engine.ts';
 
 /**
- * 呼び鈴で始める pull（pullAfterBell）。
- * 走っている pull は鳴る前に始まっていて、鳴らした変更をまだ見ていないことがある。そのときは終わった後にもう 1 回取る。
- * 実測（2026-11-13、0.22.0-rc.2 の 2 台）：前の急ぐ push の呼び鈴で始まった pull に相乗りし、10 本中 1 本が 0.6 秒でなく 2.5 秒かかった。
+ * 常時接続で始める pull（pullAfterBell）。
+ * 走っている pull は通知を受ける前に始まっていて、通知された変更をまだ見ていないことがある。そのときは終わった後にもう 1 回取る。
+ * 実測（2026-11-13、0.22.0-rc.2 の 2 台）：前の急ぐ push の常時接続で始まった pull に相乗りし、10 本中 1 本が 0.6 秒でなく 2.5 秒かかった。
  */
 
 let db: Db;
@@ -40,7 +40,7 @@ const make = async (): Promise<SyncEngine> => {
 
 const hold = () => { gate = new Promise((r) => { open = () => { gate = null; r(); }; }); };
 
-describe('呼び鈴で始める pull', () => {
+describe('常時接続で始める pull', () => {
   it('pull が走っていなければ、すぐ 1 回取る', async () => {
     const e = await make();
     const before = pulls();
@@ -49,7 +49,7 @@ describe('呼び鈴で始める pull', () => {
     e.stop();
   });
 
-  it('pull が走っているときに鳴ったら、その pull の後にもう 1 回取る', async () => {
+  it('pull が走っているときに通知を受けたら、その pull の後にもう 1 回取る', async () => {
     const e = await make();
     const before = pulls();
     hold();
@@ -62,7 +62,7 @@ describe('呼び鈴で始める pull', () => {
     e.stop();
   });
 
-  it('同じ pull の最中に何度鳴っても、後の pull は 1 回にまとめる', async () => {
+  it('同じ pull の最中に何度通知されても、後の pull は 1 回にまとめる', async () => {
     const e = await make();
     const before = pulls();
     hold();

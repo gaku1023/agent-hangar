@@ -45,7 +45,7 @@ const openBell = async (token: string): Promise<Bell> => {
     new Promise<string>((resolve, reject) => {
       const m = queue.shift();
       if (m !== undefined) return resolve(m);
-      const t = setTimeout(() => reject(new Error('呼び鈴に何も届きませんでした')), ms);
+      const t = setTimeout(() => reject(new Error('常時接続に何も届きませんでした')), ms);
       waiters.push((v) => {
         clearTimeout(t);
         resolve(v);
@@ -73,7 +73,7 @@ afterEach(async () => {
 });
 
 describe('POST /peer/ask（PC から PC への会話の問い合わせ）', () => {
-  it('宛先の呼び鈴に chat の枠が届き、宛先の chat-reply が頼んだ側の応答になる', async () => {
+  it('宛先の常時接続に chat の枠が届き、宛先の chat-reply が頼んだ側の応答になる', async () => {
     const a = await joinPc('pc-a');
     const b = await joinPc('pc-b');
     const bell = await openBell(b);

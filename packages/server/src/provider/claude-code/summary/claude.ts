@@ -10,15 +10,15 @@ import { PRIMARY_ACCOUNT_ID } from '../../../config/accounts.ts';
 export type SpawnText = (cmd: string, args: string[], stdin: string, timeoutMs: number, env?: NodeJS.ProcessEnv) => Promise<{ code: number; stdout: string; stderr: string }>;
 
 /**
- * 要約するセッションのアカウント。configDir はその置き場で、最初のアカウントは null（CLAUDE_CONFIG_DIR を付けない）。
+ * 要約するセッションのアカウント。configDir はそのディレクトリで、最初のアカウントは null（CLAUDE_CONFIG_DIR を付けない）。
  * 呼び手（boot/summary.ts）が、そのセッションを最後に動かした run のアカウントから組む。
  */
 export type SummaryAccount = { id: string; configDir: string | null };
 const PRIMARY: SummaryAccount = { id: PRIMARY_ACCOUNT_ID, configDir: null };
 
 /**
- * そのアカウントの置き場で claude を起こす環境。run の起動（RunManager.launch）と同じく、最初のアカウントは CLAUDE_CONFIG_DIR を外す。
- * サーバを別のアカウントのシェルから起こしていると、外さないだけではその置き場の枠を使ってしまう。
+ * そのアカウントのディレクトリで claude を起動する環境。run の起動（RunManager.launch）と同じく、最初のアカウントは CLAUDE_CONFIG_DIR を外す。
+ * サーバを別のアカウントのシェルから起動していると、外さないだけではそのディレクトリの枠を使ってしまう。
  */
 export function summaryEnv(account: SummaryAccount, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...base };
@@ -45,7 +45,7 @@ const SEVEN_DAY_STOP = 80;
  * claude -p の要約器。設定の要約エンジンで Claude を選んだときと、OpenAI 互換の URL が使えないときの切り替えに使う。
  * モデルは設定の summaryClaudeModel（既定 haiku）で、呼ぶたびに読む。
  * サブスクリプションのレート制限を消費するので、1 時間の件数と 7 日の使用率で止める。
- * 走らせるのは、要約するセッションのアカウントの置き場である（accountOf）。枠を使うのは会話のアカウントで、既定のアカウントではない。
+ * 走らせるのは、要約するセッションのアカウントのディレクトリである（accountOf）。枠を使うのは会話のアカウントで、既定のアカウントではない。
  * 7 日の使用率も、そのアカウントのもので見る。accountOf を渡さなければ、最初のアカウントで走らせる。
  */
 export class ClaudeHeadlessSummarizer implements Summarizer {

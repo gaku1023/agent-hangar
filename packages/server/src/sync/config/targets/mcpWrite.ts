@@ -18,7 +18,7 @@ import { holdOfMcp, isHangarEntry, mcpValueFits, parseMcpName, type McpFlavorKin
  *
  * 1. 指示書と inbox を突き合わせ、全項目が書ける状態かを先に確かめる。1 つでも合わなければ何も書かない。
  *    ここで、Hangar 自身の登録、形の悪い値、受け手に無い絶対パスの command（保留）を断る。
- * 2. 書く先のファイルを、世代（`<hangar の置き場>/backups/<対象>-config/<時刻>/`）に控える。取れなければ書かない。
+ * 2. 書く先のファイルを、世代（`<hangar のディレクトリ>/backups/<対象>-config/<時刻>/`）に控える。取れなければ書かない。
  * 3. 書く直前にファイルを読み直し、名前の鍵だけを差し替えて、一時ファイルから rename する。
  *    ~/.claude.json は Claude Code も頻繁に書くので、書いた後にもう一度読み、自分の鍵が入っていて他の鍵が書く前のままかを確かめる。
  *    合わなければ読み直しからやり直し（3 回まで）、それでも合わなければ控えから戻して失敗にする。
@@ -36,7 +36,7 @@ export type McpFlavor = {
   kind: McpFlavorKind;
   idPrefix: string;
   itemKind: ConfigItemKind;
-  /** 控えの置き場（`backups/` の下）。 */
+  /** 控えの保存先（`backups/` の下）。 */
   backupDir: string;
   /** 指示書の書き込み先の形（id から決まる）。 */
   targetOf(name: string): string;
@@ -117,7 +117,7 @@ export function planMcp(f: McpFlavor, o: { home: string }, env: McpHoldEnv = {})
     if (p.op === 'conflict') counts[p.take === 'mine' ? 'conflictMine' : 'conflictRemote']++;
     else counts[p.op as ConfigInboxOp & ('create' | 'overwrite' | 'delete')]++;
   }
-  // 起動コマンドを足す設定なので、承認の窓では実行の印を付けて見せる。
+  // 起動コマンドを足す設定なので、承認ダイアログでは実行の印を付けて見せる。
   const writes = plans.filter((p) => p.act === 'write');
   return { createdAt, items: plans, counts, byKind: { [f.itemKind]: plans.length }, instructions: 0, exec: writes.filter((p) => p.marks.length > 0) };
 }

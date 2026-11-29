@@ -58,7 +58,7 @@ describe('ClaudeHeadlessSummarizer', () => {
     expect(out.proposal).toEqual({ status: 'done', note: '直して main に入れた', returnInDays: null });
     expect(JSON.parse(spawn.mock.calls[0]![1][6]!).required).toEqual(expect.arrayContaining(['proposed_status', 'proposed_note', 'proposed_return_in_days']));
   });
-  it('会話を最後に動かしたアカウントの置き場（CLAUDE_CONFIG_DIR）で claude -p を走らせる', async () => {
+  it('会話を最後に動かしたアカウントのディレクトリ（CLAUDE_CONFIG_DIR）で claude -p を走らせる', async () => {
     const spawn = vi.fn(spawnOk);
     const accountOf = vi.fn((sessionId: string) => (sessionId === CANNED_INPUT.sessionId ? { id: 'acc-2', configDir: '/accounts/second' } : { id: 'primary', configDir: null }));
     const s = new ClaudeHeadlessSummarizer({ claudeBin: '/c', hourlyCap: 20, usage: () => usage(null), spawn, accountOf });
@@ -69,7 +69,7 @@ describe('ClaudeHeadlessSummarizer', () => {
     // サーバの環境のほかの変数は、そのまま渡す。
     expect(env.PATH).toBe(process.env.PATH);
   });
-  it('最初のアカウントの会話は CLAUDE_CONFIG_DIR を付けずに走らせる。サーバが別の置き場の値を継いでいても外す', async () => {
+  it('最初のアカウントの会話は CLAUDE_CONFIG_DIR を付けずに走らせる。サーバが別のディレクトリの値を継いでいても外す', async () => {
     vi.stubEnv('CLAUDE_CONFIG_DIR', '/inherited/elsewhere');
     try {
       const spawn = vi.fn(spawnOk);

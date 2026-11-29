@@ -24,7 +24,7 @@ export type UnitSpec = {
 export type ServiceOptions = UnitSpec & {
   platform: NodeJS.Platform;
   uid: number;
-  /** ユーザユニットの置き場の元（試験は一時ディレクトリを渡す）。 */
+  /** ユーザユニットのディレクトリの元（試験は一時ディレクトリを渡す）。 */
   home: string;
   run: Runner;
   log: (line: string) => void;
@@ -40,7 +40,7 @@ function quote(arg: string): string {
 
 /**
  * systemd のユニットの本文。
- * サーバは hangar start を通さず直に起こす。start は鍵付きの URL を標準出力に印字し、journald に残るためである。
+ * サーバは hangar start を通さず直に起動する。start はトークン付きの URL を標準出力に印字し、journald に残るためである。
  * KillMode=process は、ユニットの再起動で、hangar の tmux サーバとその中の会話を道連れにしないため。
  * 既定の control-group だと、ユニットの cgroup に居る tmux ごと止まる（Docker 上の systemd で確かめた）。
  */
@@ -51,7 +51,7 @@ export function buildUnit(s: UnitSpec): string {
   const service: string[] = [];
   if (system) service.push(`User=${s.userName}`);
   if (s.ephemeral) {
-    // 置き場を再起動で消える領域に置くので、端末 ID も鍵も次の起動に引き継がれない。
+    // ディレクトリを再起動で消える領域に置くので、端末 ID も鍵も次の起動に引き継がれない。
     if (system) service.push('RuntimeDirectory=hangar');
     env.push(`Environment=HANGAR_HOME=${system ? '/run/hangar' : '%t/hangar'}`);
   }

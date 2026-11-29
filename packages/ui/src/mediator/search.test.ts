@@ -28,7 +28,7 @@ describe('状態のタブと欄の条件（★）', () => {
     const b = run([action({ type: 'search.filter', patch: { status: 'archived' } })], a.state);
     expect(b.effects).toEqual([{ kind: 'api.search', params: { q: '動画', status: 'archived', limit: 50 } }]);
   });
-  it('状態のタブだけなら手元で絞り、問い合わせない', () => {
+  it('状態のタブだけならローカルで絞り、問い合わせない', () => {
     const a = run([runtime({ type: 'hash.changed', route: { name: 'home' } }), action({ type: 'search.filter', patch: { status: 'paused' } })]);
     expect(a.effects).toEqual([]);
   });

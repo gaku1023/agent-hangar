@@ -9,7 +9,7 @@ vi.mock('./primitives/motionKit.ts', () => ({ resizeFrom: vi.fn(() => ({ cancel 
 const moved = vi.mocked(resizeFrom);
 
 // jsdom には配置が無いので、中身の箱（.nc-body に当たる）の背と幅、右の列の背を決めて返す。
-// 札の背は style.height に書いた値をそのまま返す（書く前は 0）。
+// カードの背は style.height に書いた値をそのまま返す（書く前は 0）。
 let content = { h: 100, w: 240 };
 let column = 0;
 const observers: (() => void)[] = [];
@@ -37,7 +37,7 @@ const card = () => document.querySelector<HTMLElement>('[data-card]')!;
 /** 中身が変わって ResizeObserver が呼ばれた形。 */
 const resize = (next: Partial<typeof content>) => { content = { ...content, ...next }; for (const cb of observers) cb(); };
 
-describe('useCardHeight（札の背は伸びるとすぐ、縮むのは節目だけ）', () => {
+describe('useCardHeight（カードの背は伸びるとすぐ、縮むのは節目だけ）', () => {
   it('描いた直後は中身の背に合わせ、動かさない', () => {
     stubLayout();
     render(<Card s="s1" k="0" />);

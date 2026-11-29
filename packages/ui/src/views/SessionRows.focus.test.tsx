@@ -63,8 +63,8 @@ describe('SessionRows の打鍵と行の印', () => {
   });
 });
 
-describe('SessionRows の状態の札（★ の E）', () => {
-  it('badgeAction があれば、状態の札がそのタブへ移るボタンになり、行は開かない', () => {
+describe('SessionRows のステータス（★ の E）', () => {
+  it('badgeAction があれば、ステータスがそのタブへ移るボタンになり、行は開かない', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><SessionRows rows={[row('d1', { state: 'done' }), row('a1', { state: 'archived' }), row('p1', { state: 'paused', returnOn: '2026-10-09' })]} height={400} variant="search" badgeAction={(status) => ({ type: 'search.filter', patch: { status } })} /></ActionRoot>);
     fireEvent.click(screen.getByRole('button', { name: 'Done のセッションだけを表示' }));
@@ -75,12 +75,12 @@ describe('SessionRows の状態の札（★ の E）', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'search.filter', patch: { status: 'paused' } });
     expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'session.open' }));
   });
-  it('badgeAction が無ければ札は押せない', () => {
+  it('badgeAction が無ければステータスは押せない', () => {
     render(<ActionRoot onAction={vi.fn()}><SessionRows rows={[row('d1', { state: 'done' })]} height={400} variant="project" /></ActionRoot>);
     expect(screen.queryByRole('button', { name: /のセッションだけを表示$/ })).toBeNull();
   });
-  // F1：Paused も状態の列に語の札で出すので、その札がタブへ移るボタンになる（戻る日は時刻の列で、ボタンではない）。
-  it('Paused の札も、Paused のタブへ移るボタンになる', () => {
+  // F1：Paused も状態の列に語のステータスで出すので、そのステータスがタブへ移るボタンになる（戻る日は時刻の列で、ボタンではない）。
+  it('Paused のステータスも、Paused のタブへ移るボタンになる', () => {
     const onAction = vi.fn();
     render(<ActionRoot onAction={onAction}><SessionRows rows={[row('p1', { state: 'paused', returnOn: null })]} height={400} variant="search" badgeAction={(status) => ({ type: 'search.filter', patch: { status } })} /></ActionRoot>);
     const b = screen.getByRole('button', { name: 'Paused のセッションだけを表示' });
@@ -92,7 +92,7 @@ describe('SessionRows の状態の札（★ の E）', () => {
 
 // 裁定 2B：フォーカスのあった行が一覧から消えたり、DOM が作り直されたりしても、フォーカスを body に落とさない。
 // 一覧の打鍵は器が受けるので、body に落ちると j・Enter・. が効かなくなる。
-describe('SessionRows のフォーカスの拾い直し（裁定 2B）', () => {
+describe('SessionRows のフォーカスの再取得（裁定 2B）', () => {
   const ui = (rows: SessionRowProps[], onAction = vi.fn()) => <ActionRoot onAction={onAction}><SessionRows rows={rows} height={400} variant="project" /></ActionRoot>;
   const rowOf = (name: string) => screen.getByText(name).closest<HTMLElement>('[role="row"]')!;
   const without = (id: string) => ROWS.filter((r) => r.id !== id);
@@ -124,7 +124,7 @@ describe('SessionRows のフォーカスの拾い直し（裁定 2B）', () => {
     expect(document.activeElement).toBe(rowOf('nd'));
   });
 
-  it('ダイアログを閉じたときに開いた元の行が消えていたら、一覧がフォーカスを拾う', () => {
+  it('ダイアログを閉じたときに開いた元の行が消えていたら、一覧がフォーカスを受け取る', () => {
     const onAction = vi.fn();
     const { rerender } = render(ui(ROWS, onAction));
     act(() => rowOf('nb').focus());

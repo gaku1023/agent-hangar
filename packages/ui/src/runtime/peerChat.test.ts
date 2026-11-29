@@ -30,7 +30,7 @@ function rig(open: (s: string, v: string, after: string) => Promise<PeerChatView
 }
 
 describe('ほかの PC の会話を見る（runtime/peerChat）', () => {
-  it('開くと見張りを始め、答えの項目と状態が入り、WebSocket で見張りを張る', async () => {
+  it('開くと監視を始め、答えの項目と状態が入り、WebSocket で監視する', async () => {
     const t = rig(async () => view());
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
     expect(t.slice().phase).toBe('loading');
@@ -40,7 +40,7 @@ describe('ほかの PC の会話を見る（runtime/peerChat）', () => {
     expect(t.sent).toEqual([{ type: 'peerChat.watch', sessionId: 's1', viewer: 'v1', after: 'c1' }]);
   });
 
-  it('見張りは頭から取る（after は空文字）', async () => {
+  it('監視は頭から取る（after は空文字）', async () => {
     const open = vi.fn(async () => view());
     const t = rig(open);
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
@@ -48,7 +48,7 @@ describe('ほかの PC の会話を見る（runtime/peerChat）', () => {
     expect(open).toHaveBeenCalledWith('s1', 'v1', '');
   });
 
-  it('同じ画面が開き直しても、見張りは 1 本', async () => {
+  it('同じ画面が開き直しても、監視は 1 本', async () => {
     const open = vi.fn(async () => view());
     const t = rig(open);
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
@@ -57,7 +57,7 @@ describe('ほかの PC の会話を見る（runtime/peerChat）', () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it('断られたら fallback にして、見張りは張らない（相手が古い、会話が Claude Code でない、など）', async () => {
+  it('断られたら fallback にして、監視は張らない（相手が古い、会話が Claude Code でない、など）', async () => {
     const t = rig(async () => ({ ok: false, reason: 'device-outdated', device: { deviceId: 'd-mac', deviceName: 'Mac' } }));
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
     await t.tick();
@@ -65,7 +65,7 @@ describe('ほかの PC の会話を見る（runtime/peerChat）', () => {
     expect(t.sent).toEqual([]);
   });
 
-  it('最初の同期の前（worker-outdated）に開いても、読み取り専用に固定せず、間を空けて開き直す。Worker の版が分かれば見張りを始める', async () => {
+  it('最初の同期の前（worker-outdated）に開いても、読み取り専用に固定せず、間を空けて開き直す。Worker の版が分かれば監視を始める', async () => {
     let n = 0;
     const t = rig(async () => (++n === 1 ? { ok: false, reason: 'worker-outdated' } : view()));
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
@@ -79,7 +79,7 @@ describe('ほかの PC の会話を見る（runtime/peerChat）', () => {
     expect(t.waiting()).toBe(0);
   });
 
-  it('見張りの途中で WebSocket の更新が worker-outdated を運んできても、同じように間を空けて開き直す（二重には待たない）', async () => {
+  it('監視の途中で WebSocket の更新が worker-outdated を運んできても、同じように間を空けて開き直す（二重には待たない）', async () => {
     let n = 0;
     const t = rig(async () => { n++; return view(); });
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
@@ -131,14 +131,14 @@ describe('ほかの PC の会話を見る（runtime/peerChat）', () => {
     expect(t.all()).toEqual({});
   });
 
-  it('問い合わせが投げたら、届かなかったとして fallback にする', async () => {
+  it('問い合わせが投げたら、到着しなかったとして fallback にする', async () => {
     const t = rig(async () => { throw new Error('boom'); });
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
     await t.tick();
     expect(t.slice()).toMatchObject({ phase: 'fallback', fallback: 'unreachable' });
   });
 
-  it('答えを待つ間に閉じたら、遅れて届いた答えは捨てる', async () => {
+  it('答えを待つ間に閉じたら、遅れて到着した答えは捨てる', async () => {
     let done!: (v: PeerChatViewDto) => void;
     const t = rig(() => new Promise((r) => { done = r; }));
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
@@ -158,7 +158,7 @@ describe('ほかの PC の会話を見る（runtime/peerChat）', () => {
     expect(t.sent.at(-1)).toEqual({ type: 'peerChat.unwatch', sessionId: 's1', viewer: 'v1' });
   });
 
-  it('つながり直したら、見ている会話の見張りを最後の位置から張り直す', async () => {
+  it('つながり直したら、見ている会話の監視を最後の位置から張り直す', async () => {
     const t = rig(async () => view());
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'v1' });
     await t.tick();
@@ -183,13 +183,13 @@ describe('WebSocket の更新（peerChat.update）', () => {
     expect(t.slice().items.map((i) => [i.uuid, i.text])).toEqual([['u1', '調べて'], ['a1', '見ました'], ['a2', '直します']]);
   });
 
-  it('replace なら、手元の項目を捨てて差し替える', async () => {
+  it('replace なら、この PCの項目を捨てて差し替える', async () => {
     const t = await opened();
     t.push(update({ replace: true, items: [ai('z', '取り直し')] }));
     expect(t.slice().items.map((i) => i.uuid)).toEqual(['z']);
   });
 
-  it('許可の札は askId で重ね、答えが付いたら同じ場所で閉じる', async () => {
+  it('許可の確認は askId で重ね、答えが付いたら同じ場所で閉じる', async () => {
     const t = await opened();
     t.push(update({ status: 'waiting', items: [card('k1', 'ask-1')] }));
     expect(t.slice().items.at(-1)?.ask?.answered).toBeUndefined();
@@ -200,7 +200,7 @@ describe('WebSocket の更新（peerChat.update）', () => {
     expect(t.slice().status).toBe('busy');
   });
 
-  it('状態と預かりは全体の値で置き換える。つながっていない間は link だけが変わる', async () => {
+  it('状態と保留は全体の値で置き換える。つながっていない間は link だけが変わる', async () => {
     const t = await opened();
     t.push(update({ status: 'idle', queued: [queued('q1', '次')] }));
     expect(t.slice()).toMatchObject({ status: 'idle', queued: [{ queueId: 'q1' }] });
@@ -267,7 +267,7 @@ describe('送る・預ける・取り消す', () => {
     expect(t.slice().notice?.reason).toBe('host-error');
   });
 
-  it('預かりの取り消しは、預かりの文を入力欄へ戻す', async () => {
+  it('保留の取り消しは、保留の文を入力欄へ戻す', async () => {
     const t = await opened(async (_s, b) => (b.t === 'send' ? { ok: true, queueId: 'q1' } : { ok: true }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'send', text: 'あとで' } });
     await t.tick();
@@ -296,7 +296,7 @@ describe('送る・預ける・取り消す', () => {
     expect(t.slice().notice?.reason).toBe('cancel-late');
   });
 
-  it('中断して渡すが札で断られた（ask-mismatch）ときは、質問が開いているので止められなかったと出す', async () => {
+  it('中断して渡すが確認で断られた（ask-mismatch）ときは、質問が開いているので止められなかったと出す', async () => {
     const t = await opened(async () => ({ ok: false, reason: 'ask-mismatch' }));
     t.push(update({ queued: [queued('q1', 'あとで')] }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'rush', queueId: 'q1' } });
@@ -305,7 +305,7 @@ describe('送る・預ける・取り消す', () => {
     expect(t.slice().rushing).toEqual([]);
   });
 
-  it('渡せずに消えた自分の預かり（gone）は、文を入力欄へ戻し、同じ queueId は 1 度だけ', async () => {
+  it('渡せずに消えた自分の保留（gone）は、文を入力欄へ戻し、同じ queueId は 1 度だけ', async () => {
     const t = await opened(async () => ({ ok: true, queueId: 'q9' }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'send', text: '預けた文' } });
     await t.tick();
@@ -316,13 +316,13 @@ describe('送る・預ける・取り消す', () => {
     expect(t.slice().restore?.n).toBe(1);
   });
 
-  it('ほかの PC の預かりの gone は、自分の入力欄へは戻さない', async () => {
+  it('ほかの PC の保留の gone は、自分の入力欄へは戻さない', async () => {
     const t = await opened(async () => ({ ok: true }));
     t.push(update({ gone: [{ queueId: 'not-mine', reason: 'session-unknown' }] }));
     expect(t.slice().restore).toBeNull();
   });
 
-  it('札への答えが断られたら理由を出す（もう答えられている）', async () => {
+  it('確認への答えが断られたら理由を出す（もう答えられている）', async () => {
     const t = await opened(async () => ({ ok: false, reason: 'already-answered' }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });
     await t.tick();
@@ -416,7 +416,7 @@ describe('受け付けない設定と、断られた答え', () => {
     expect(t.slice().locked).toBe(true);
   });
 
-  it('答えを送っている間は札が pending で、断られたら外して、また押せる（投げたときも）', async () => {
+  it('答えを送っている間は確認が pending で、断られたら外して、また押せる（投げたときも）', async () => {
     let fail: 'refuse' | 'throw' = 'refuse';
     let release!: () => void;
     const t = await opened(() => new Promise<PeerChatOpResult>((res, rej) => { release = () => (fail === 'refuse' ? res({ ok: false, reason: 'ask-mismatch' }) : rej(new Error('net'))); }));
@@ -438,7 +438,7 @@ describe('受け付けない設定と、断られた答え', () => {
     expect(t.slice().answering).toEqual([]);
   });
 
-  it('答えが通ったら pending のまま（札が閉じるまで 2 度送らせない）', async () => {
+  it('答えが通ったら pending のまま（確認が閉じるまで 2 度送らせない）', async () => {
     const t = await opened(async () => ({ ok: true }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });
     await t.tick();
@@ -446,8 +446,8 @@ describe('受け付けない設定と、断られた答え', () => {
   });
 });
 
-describe('答えた札の手元の見え方（相手の返事を待たない）', () => {
-  /** 札の付いた会話を開いた台。hold は手元の見え方を持っている札の集合で、release はそこから外したかを返す。 */
+describe('答えた確認のこの PCの見え方（接続先の返事を待たない）', () => {
+  /** 確認の付いた会話を開いた台。hold はこの PCの見え方を持っている確認の集合で、release はそこから外したかを返す。 */
   const answerRig = async (op: (s: string, b: PeerChatOpIn) => Promise<PeerChatOpResult>, item: PeerChatItem = card('c1', 'ask-1')) => {
     const holds = new Map<string, 'busy' | 'waiting'>();
     const failed: { sessionId: string; reason: string }[] = [];
@@ -464,7 +464,7 @@ describe('答えた札の手元の見え方（相手の返事を待たない）'
     return { ...t, holds, failed, delivered, afters };
   };
 
-  it('許可を送った時点で手元の見え方を持つ（許可は実行中）', async () => {
+  it('許可を送った時点でこの PCの見え方を持つ（許可は実行中）', async () => {
     const t = await answerRig(() => new Promise<PeerChatOpResult>(() => {}));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });
     expect(t.holds.get('ask-1')).toBe('busy');
@@ -489,7 +489,7 @@ describe('答えた札の手元の見え方（相手の返事を待たない）'
     expect(t.failed).toEqual([{ sessionId: 's1', reason: 'already-answered' }]);
   });
 
-  it('通っても、時間内に相手が動かなければ解いて札を戻し、知らせる', async () => {
+  it('通っても、時間内に接続先が動かなければ解いて確認を戻し、知らせる', async () => {
     const t = await answerRig(async () => ({ ok: true }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });
     await t.tick();
@@ -500,7 +500,7 @@ describe('答えた札の手元の見え方（相手の返事を待たない）'
     expect(t.failed).toEqual([{ sessionId: 's1', reason: 'answer-timeout' }]);
   });
 
-  it('時間内に相手が動いて見え方が捨てられていたら、何も知らせない', async () => {
+  it('時間内に接続先が動いて見え方が捨てられていたら、何も知らせない', async () => {
     const t = await answerRig(async () => ({ ok: true }));
     t.runner.run({ op: 'send', sessionId: 's1', body: { t: 'answer', askId: 'ask-1', keys: ['1'] } });
     await t.tick();
@@ -526,7 +526,7 @@ describe('答えた札の手元の見え方（相手の返事を待たない）'
   });
 });
 
-describe('窓が隠れている間は見張りを外す', () => {
+describe('ウィンドウが隠れている間は監視を外す', () => {
   it('pause で全員ぶん unwatch、resume で最後の位置から張り直す。休止中の open は watch を張らない', async () => {
     const t = rig(async () => view());
     t.runner.run({ op: 'open', sessionId: 's1', viewer: 'A' });

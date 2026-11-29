@@ -12,7 +12,7 @@ import { H, testDeps, type TestWorld } from '../testing.ts';
 import { confirmAll, kindsOf } from '../../../test/configKinds.ts';
 
 // 設定の同期（作り直した実装）の経路の試験。経路は routes/sync.ts にある。
-// 相手の PC は、別の DB と別の ~/.claude を持つもう 1 つのサービスで作り、偽のクラウドで束を渡す。
+// 他の PC は、別の DB と別の ~/.claude を持つもう 1 つのサービスで作り、偽のクラウドで束を渡す。
 
 const SECRET = 'key = sk-ant-api03-AbCdEfGhIjKlMnOpQrSt0123456789';
 let t: TestWorld;
@@ -56,7 +56,7 @@ beforeEach(async () => {
 });
 afterEach(() => { peer.db.close(); t.dispose(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-/** 相手の PC の束を、この PC の inbox まで届ける。 */
+/** 他の PC の束を、この PC の inbox まで送信する。 */
 async function peerSends(): Promise<void> {
   await peer.service.send();
   for (const row of peer.db.prepare('select * from config_snapshots').all() as Record<string, unknown>[]) {
@@ -114,7 +114,7 @@ describe('設定の同期の経路（作り直した実装）', () => {
     expect(missing).toEqual({ status: 404, body: { error: '未送信の項目「nope」が見つかりません' } });
   });
 
-  it('届いた変更の一覧と、競合の差分と、バックアップの世代', async () => {
+  it('受信した変更の一覧と、競合の差分と、バックアップの世代', async () => {
     write(peer.claudeDir, 'CLAUDE.md', 'a\nfrom peer\n');
     write(peer.claudeDir, 'skills/s/SKILL.md', 'skill');
     write(myClaude, 'CLAUDE.md', 'a\nfrom me\n');

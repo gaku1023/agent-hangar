@@ -33,12 +33,12 @@ describe('古い版の DB を作る補助', () => {
     }
   });
 
-  it('起点より先の版は、畳む前の分に製品の一覧の続きを重ねて作る', () => {
+  it('起点より先の版は、統合する前の分に製品の一覧の続きを重ねて作る', () => {
     const file = path.join(tmp, 'hangar.db');
     seedDbAt(file, LATEST_DB_VERSION);
     const db = new Database(file, { readonly: true });
     try {
-      // 版 1 から 1 本ずつ当てた跡が残る。利用者の手元の DB と同じ形である。
+      // 版 1 から 1 本ずつ当てた跡が残る。利用者のローカルの DB と同じ形である。
       const versions = (db.prepare('select version from schema_migrations order by version').all() as { version: number }[]).map((r) => r.version);
       expect(versions).toEqual([...LEGACY_MIGRATIONS.map((m) => m.version), ...MIGRATIONS.filter((m) => m.version > BASELINE_VERSION).map((m) => m.version)]);
     } finally {

@@ -24,8 +24,8 @@ export type { TranscriptFind };
  * 本文の 1 行。
  * 利用者の指示は打ったとおりに右寄せの吹き出しで見せ、Claude の返答は吹き出しをやめて地の文の Markdown にする（M2）。
  * 長いものは入れ子のスクロールにせず、高さで切って下端をぼかす（F1）。
- * ただし終わったセッションでは、結論を読みに開くので Claude の返答は畳まず全文で出す（fullReply、2026-10-16 の利用者の決定）。
- * 利用者の長い貼り付けと思考は、終わった後も畳む。
+ * ただし終わったセッションでは、結論を読みに開くので Claude の返答は折りたたまず全文で出す（fullReply、2026-10-16 の利用者の決定）。
+ * 利用者の長い貼り付けと思考は、終わった後も折りたたむ。
  */
 function UserText(props: { text: string }) {
   const parts = pastedParts(props.text);
@@ -35,7 +35,7 @@ function UserText(props: { text: string }) {
 
 export function renderItem(sessionId: string, it: TranscriptItem, opts?: { fullReply?: boolean }): ReactNode {
   switch (it.kind) {
-    // 貼り付け（Claude Code が <pasted_content> で包んだ部分）はタグを外し、左に線を引いた帯にして本人の文と分ける。
+    // 貼り付け（Claude Code が <pasted_content> で包んだ部分）はタグを外し、左に線を引いたブロックにして本人の文と分ける。
     case 'user': return <div className="msg msg-user"><Clamp seq={it.seq} part="msg" lines={estimateLines(it.text, 60)} shown={MSG_LINES} tone="accent" height>{() => <UserText text={it.text} />}</Clamp></div>;
     // 返答は、英語なら見えたら訳して見せる。思考は開いたときに訳す（translateMsg.tsx）。設定が切なら原文のまま。
     case 'assistant': return <TranslatableMsg className="msg msg-assistant" seq={it.seq} text={it.text} clamp={!opts?.fullReply} />;
@@ -48,14 +48,14 @@ export function renderItem(sessionId: string, it: TranscriptItem, opts?: { fullR
 
 /** 行と行の間隔。.tr の gap ではなく行の器の下余白で持つので、測った高さにそのまま含まれる。 */
 const GAP = 8;
-/** 窓の上下に余分に描く高さ。速く飛ばしても白い帯が見えないだけの厚みを取る。 */
+/** 表示範囲の上下に余分に描く高さ。速く飛ばしても白い余白が見えないだけの厚みを取る。 */
 const OVERSCAN = 600;
 /** まだ器の高さを測れていないときに使う仮の高さ。0 にすると 1 行も描かれない。 */
 const FALLBACK_VIEWPORT = 800;
 /** 本文は 60vh で頭打ちになるので、見積もりもそのあたりで止める。 */
 const ROW_MAX = 420;
 
-/** 測る前の高さの見積もり。ツールは畳んだ 1 行（まとめも畳んだ 1 行）、本文は 60 字（返答の幅を広げたのに合わせた値）で折り返した行数から当てる。 */
+/** 測る前の高さの見積もり。ツールは折りたたんだ 1 行（まとめも折りたたんだ 1 行）、本文は 60 字（返答の幅を広げたのに合わせた値）で折り返した行数から当てる。 */
 function estimateRow(row: TranscriptRow): number {
   const it = row.items[0]!;
   if (row.tools) return GAP + 24 + (row.items.length === 1 && it.kind === 'tool' && it.subagent ? 32 : 0);
@@ -134,8 +134,8 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
   const emit = useEmit();
   const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
-  // 新着を追う寄せ。ブラウザの滑らかなスクロールは使わない（primitives/glide.ts）。
-  // 位置を一気に書き換える所はすべて jumpTo を通し、寄せている途中ならそれを止めてから書き換える。
+  // 新着を追うスクロール。ブラウザの滑らかなスクロールは使わない（primitives/glide.ts）。
+  // 位置を一気に書き換える所はすべて jumpTo を通し、スクロールしている途中ならそれを止めてから書き換える。
   const glide = useRef<Glide | null>(null);
   const jumpTo = (el: HTMLElement, top: number) => { glide.current?.stop(); el.scrollTop = top; };
   useEffect(() => () => glide.current?.stop(), []);
@@ -144,14 +144,14 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
   const rowEls = useRef(new Map<number, HTMLDivElement>());
   const measured = useRef(new Map<number, number>());
   const [, remeasured] = useReducer((n: number) => n + 1, 0);
-  // 器のスクロール位置と高さ。これが変わったときだけ窓を引き直す。
+  // 器のスクロール位置と高さ。これが変わったときだけ表示範囲を引き直す。
   const [box, setBox] = useState({ top: 0, height: 0, rowsTop: 0 });
-  // 行の中で開いたもの（ツールの中身、畳んだ長い本文）。行は窓の外へ出ると DOM から外れるので、ここで覚える。
+  // 行の中で開いたもの（ツールの中身、折りたたんだ長い本文）。行は表示範囲の外へ出ると DOM から外れるので、ここで覚える。
   const opened = useRef(new Map<string, boolean>());
   const revealed = useRef(new Set<number>());
-  // いちばん新しい返答は畳まずに開く。開いてすぐ末尾に見えるのが、その返答の「全文を表示」の行にならないように。
-  // 一度開いた返答は、次の返答が届いても畳み直さない。読んでいる途中の返答が縮んで、見ていた位置が飛ぶからである。
-  // 後ろをまだ読んでいない（hasNewer）ときは、手元の最後の返答は最新ではないので開かない。
+  // いちばん新しい返答は折りたたまずに開く。開いてすぐ末尾に見えるのが、その返答の「全文を表示」の行にならないように。
+  // 一度開いた返答は、次の返答が到着しても折りたたみ直さない。読んでいる途中の返答が縮んで、見ていた位置が飛ぶからである。
+  // 後ろをまだ読んでいない（hasNewer）ときは、この PC の最後の返答は最新ではないので開かない。
   const latest = useRef(new Set<number>());
   if (!props.hasNewer) {
     for (let i = props.items.length - 1; i >= 0; i--) {
@@ -165,7 +165,7 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
     set: (seq, part, open) => { opened.current.set(`${seq}:${part}`, open); reopened(); },
     revealed: (seq) => revealed.current.has(seq) || latest.current.has(seq),
   }), []);
-  // 追従を切っている間に届いた新着の件数だけを、この View の局所状態として持つ。
+  // 追従を切っている間に到着した新着の件数だけを、この View の局所状態として持つ。
   const [unseen, setUnseen] = useState(0);
   // 行は seq の順に並んでいるので、いちばん新しい seq は末尾から取れる。
   const n = props.items.length;
@@ -195,7 +195,7 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
 
   useLayoutEffect(() => {
     measureBox();
-    // 開いた直後は窓が末尾に張り付いているので、上端から滑らかに動かすと窓の外の空白だけが流れて見える。
+    // 開いた直後は表示範囲が末尾に張り付いているので、上端から滑らかに動かすと表示範囲の外の空白だけが流れて見える。
     // 最初の 1 回は跳ばして下端に着ける。
     const el = boxRef.current;
     if (props.follow && el) jumpTo(el, el.scrollHeight);
@@ -203,8 +203,8 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
   useEffect(() => {
     const onResize = () => measureBox();
     window.addEventListener('resize', onResize);
-    // 箱の高さは窓の残りで決まる（session.css）。
-    // 帯の出入りや右欄の開け閉めでも変わるので、箱そのものも見張る。
+    // 箱の高さはウィンドウの残りで決まる（session.css）。
+    // バナーの出入りや右欄の開け閉めでも変わるので、箱そのものも監視する。
     const el = boxRef.current;
     const ro = el && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
     if (el) ro?.observe(el);
@@ -223,8 +223,8 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
     }
     seenMax.current = maxSeq;
     if (props.follow) {
-      // 末尾まで 1 画面より離れているときに滑らかに動かすと、窓の外の空白を延々と流すことになる。
-      // その距離なら跳ばし、すぐ近くのときだけ滑らかに寄せる。
+      // 末尾まで 1 画面より離れているときに滑らかに動かすと、表示範囲の外の空白を延々と流すことになる。
+      // その距離なら跳ばし、すぐ近くのときだけ滑らかにスクロールする。
       const el = boxRef.current;
       if (!el) return;
       if (el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight) jumpTo(el, el.scrollHeight);
@@ -244,10 +244,10 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
     lastScrollTop.current = el.scrollTop;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     // 上へ戻したら追うのをやめる。終了したセッションこそ読み返す対象なので、ここで live は見ない。
-    // 追っている間は窓が末尾に張り付くので、切れないままだと遡っても窓の外の空白しか出ない。
+    // 追っている間は表示範囲が末尾に張り付くので、切れないままだと遡っても表示範囲の外の空白しか出ない。
     if (!atBottom && props.follow && scrolledUp) emit({ type: 'transcript.follow', sessionId: props.sessionId, follow: false });
-    // 末尾に着いたら追うのに戻すのは、新着が届くセッションだけでよい。live を見るのはこちらだけである。
-    // 検索の結果から真ん中の頁だけを読んだときは、その後ろをまだ持っていないので、末尾に着いても追うのに戻さない。
+    // 末尾に着いたら追うのに戻すのは、新着が到着するセッションだけでよい。live を見るのはこちらだけである。
+    // 検索の結果から真ん中のページだけを読んだときは、その後ろをまだ持っていないので、末尾に着いても追うのに戻さない。
     if (atBottom && !props.follow && props.live && !props.hasNewer) emit({ type: 'transcript.follow', sessionId: props.sessionId, follow: true });
     captureAnchor();
   };
@@ -276,11 +276,11 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
   }
   const total = offsets[rn]!;
   const vh = box.height > 0 ? box.height : FALLBACK_VIEWPORT;
-  // 追っている間は、測った高さのずれでスクロール位置が遅れても末尾を外さないよう、窓を下端に張り付ける。
+  // 追っている間は、測った高さのずれでスクロール位置が遅れても末尾を外さないよう、表示範囲を下端に張り付ける。
   const viewTop = props.follow ? Math.max(total - vh, 0) : Math.max(box.top - box.rowsTop, 0);
   const { first, last } = rowWindow(offsets, viewTop - OVERSCAN, viewTop + vh + OVERSCAN);
 
-  // 窓の外の高さは器の上下の余白で持つ。行を足しても前の行の高さは変わらないので、
+  // 表示範囲の外の高さは器の上下の余白で持つ。行を足しても前の行の高さは変わらないので、
   // 続きを読み込んでも上端の余白は動かず、見ている行がその場に留まる。
   const padTop = offsets[first] ?? 0;
   const padBottom = Math.max(total - (offsets[last + 1] ?? 0), 0);
@@ -315,7 +315,7 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
     const el = boxRef.current;
     if (!el) { if (changed) remeasured(); return; }
     // 先頭の 1 枚（head）が後から伸び縮みすると、行の一覧の上端が動く。
-    // 要約やファイルの一覧は開いた後に届くので、追っている間はそのまま末尾に着け直し、窓も新しい上端で引き直す。
+    // 要約やファイルの一覧は開いた後に到着するので、追っている間はそのまま末尾に着け直し、表示範囲も新しい上端で引き直す。
     const rowsTopNow = rowsRef.current ? rowsRef.current.offsetTop - el.offsetTop : box.rowsTop;
     if (rowsTopNow !== box.rowsTop) {
       measureBox();
@@ -323,11 +323,11 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
     }
     let moved = false;
     if (props.follow) {
-      // 測り直しで全体の高さが動くので、追っている間はその場で下端へ寄せ直す。
+      // 測り直しで全体の高さが動くので、追っている間はその場で下端へスクロールし直す。
       if (changed) { jumpTo(el, el.scrollHeight); moved = true; }
     } else if (changed || shifted) {
       // 目印の行の上端を、いま分かっている高さで出し直して、そこへ戻す。
-      // 前に入った行の見積もりの誤差も、窓の中の行の測り直しも、まとめてここで吸収する。
+      // 前に入った行の見積もりの誤差も、表示範囲の中の行の測り直しも、まとめてここで吸収する。
       const a = anchor.current;
       const idx = a ? rowAt.get(a.seq) ?? -1 : -1;
       if (a && idx >= 0) {
@@ -338,7 +338,7 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
         if (Math.abs(el.scrollTop - want) >= 1) { jumpTo(el, want); moved = true; }
       }
     }
-    // scrollTop を書き換えても scroll は同じ間に届かないので、ここで測り直して窓を合わせる。
+    // scrollTop を書き換えても scroll は同じ間に到達しないので、ここで測り直して表示範囲を合わせる。
     if (moved) { lastScrollTop.current = el.scrollTop; measureBox(); }
     if (changed) remeasured();
   });
@@ -375,22 +375,22 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
     measureBox();
   }, [rows, rowAt, props.follow, props.sessionId, emit, measureBox]);
 
-  // 本文の中の検索。今の一致が変わったら、その行の畳んだものを開き、行まで送る。
-  // 欄の状態は View の側の置き場に持ち、一致はここで数える。数えるのは描く行（思考と生の記録の切り替えを通した後）の中である。
+  // 本文の中の検索。今の一致が変わったら、その行の折りたたんだものを開き、行まで送る。
+  // 欄の状態は View の側のストアに持ち、一致はここで数える。数えるのは描く行（思考と生の記録の切り替えを通した後）の中である。
   const finder = useFind(props.sessionId);
   const findState = finder.state;
   const found = useMemo<TranscriptFind | null>(() => (findState ? { ...findState, ...findIn(props.items, findState) } : null), [findState, props.items]);
   const find = found && found.query !== '' ? found : null;
   const findKey = find && find.seq !== null ? `${find.query}|${find.caseSensitive}|${find.from}|${find.step}|${find.n}` : null;
   const lastFindKey = useRef<string | null>(null);
-  // 送った後、行が描かれたら今の一致の印まで細かく寄せる。
+  // 送った後、行が描かれたら今の一致の印まで細かくスクロールする。
   const pendingMark = useRef(false);
   useLayoutEffect(() => {
     if (findKey === lastFindKey.current) return;
     lastFindKey.current = findKey;
     if (!find || find.seq === null) return;
     const seq = find.seq;
-    // その行で利用者が畳んだものも、一致を見せるために開き直す。ツールのまとめの中なら、まとめの開閉（先頭の seq の 'group'）も忘れる。
+    // その行で利用者が折りたたんだものも、一致を見せるために開き直す。ツールのまとめの中なら、まとめの開閉（先頭の seq の 'group'）も忘れる。
     for (const k of [...opened.current.keys()]) if (k.startsWith(`${seq}:`)) opened.current.delete(k);
     const owner = rows[rowAt.get(seq) ?? -1];
     if (owner) opened.current.delete(`${owner.key}:group`);
@@ -416,7 +416,7 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
     m.classList.add('cur');
     if (!pendingMark.current) return;
     pendingMark.current = false;
-    // 行の中の深い所にある一致は、行の頭へ送っただけでは見えないことがある。印そのものを器の 3 分の 1 へ寄せる。
+    // 行の中の深い所にある一致は、行の頭へ送っただけでは見えないことがある。印そのものを器の 3 分の 1 の位置へ合わせる。
     const r = m.getBoundingClientRect();
     if (r.height <= 0) return;
     const b = el.getBoundingClientRect();
@@ -442,8 +442,8 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
     scrollToSeq(jumpTarget);
     setFlashSeq(rows[rowAt.get(jumpTarget) ?? -1]?.key ?? jumpTarget);
   });
-  // 光らせるのは 1 度だけ。消し終えたら外す。外さないと、窓の外へ出て戻るたびに光り直す。
-  // 光る行は窓の出入りで作り直されるので、行ではなく器で animationend を受ける。
+  // 光らせるのは 1 度だけ。消し終えたら外す。外さないと、表示範囲の外へ出て戻るたびに光り直す。
+  // 光る行は表示範囲の出入りで作り直されるので、行ではなく器で animationend を受ける。
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
@@ -468,7 +468,7 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
       {ticks && <div className="tr-ticks" aria-hidden="true">{ticks.map((t) => <i key={t.seq} style={{ top: `${t.top}%` }} data-cur={t.seq === find!.seq ? 'true' : undefined} />)}</div>}
       <div ref={boxRef} className="tr" onScroll={onScroll}>
         {props.head}
-        {/* 押すと過去が前に入るので、ボタンは一覧の上に置く。窓の外にあるので仮想化の対象にしない。 */}
+        {/* 押すと過去が前に入るので、ボタンは一覧の上に置く。表示範囲の外にあるので仮想化の対象にしない。 */}
         {props.hasMore && <button className="btn" style={{ alignSelf: 'center' }} disabled={props.loading} onClick={loadOlder}>{props.loading ? t('common.state.loading') : t('transcript.more.older', { n: props.remaining })}</button>}
         <div ref={rowsRef} className="tr-rows" style={{ paddingTop: padTop, paddingBottom: padBottom }}>
           {drawn.map((r) => {
@@ -480,7 +480,7 @@ export function Transcript(props: { sessionId: string; items: TranscriptItem[]; 
             );
           })}
         </div>
-        {/* 検索の結果から真ん中の頁だけを読んで開いたときは、後ろ（新しい側）を読み足すボタンを一覧の下に置く。 */}
+        {/* 検索の結果から真ん中のページだけを読んで開いたときは、後ろ（新しい側）を読み足すボタンを一覧の下に置く。 */}
         {props.hasNewer && <button className="btn" style={{ alignSelf: 'center' }} disabled={props.loading} onClick={() => emit({ type: 'transcript.loadNewer', sessionId: props.sessionId })}>{props.loading ? t('common.state.loading') : t('transcript.more.newer')}</button>}
         {props.live && !props.follow && unseen > 0 && <button className="btn btn-primary new-banner" onClick={() => emit({ type: 'transcript.follow', sessionId: props.sessionId, follow: true })}>{t('transcript.more.unseen', { n: unseen })}</button>}
       </div>

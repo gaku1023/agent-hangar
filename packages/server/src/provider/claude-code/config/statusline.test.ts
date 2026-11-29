@@ -57,7 +57,7 @@ describe('statuslineSnippet', () => {
   });
 
   it('トークンを curl の引数に載せず、ヘッダのファイルから読ませる', () => {
-    // -H "Authorization: Bearer $(cat ...)" はシェルが展開してから curl を起こすので、
+    // -H "Authorization: Bearer $(cat ...)" はシェルが展開してから curl を起動するので、
     // curl の argv に 64 桁がそのまま載り、statusline が走るたびに ps から読める。
     // --variable と --expand-header でも隠せるが、それは curl 8.3 以降にしか無く、
     // 古い curl では無警告で壊れる。-H @<ファイル> は 7.55 以降にあり、同じだけ隠せる。
@@ -77,7 +77,7 @@ describe('statuslineSnippet', () => {
   });
 });
 
-describe('設定の置き場を送る', () => {
+describe('設定のディレクトリを送る', () => {
   it('bash の形は CLAUDE_CONFIG_DIR を base64 にしてヘッダで送る', () => {
     const s = statuslineSnippet(4177);
     expect(s).toContain('"${CLAUDE_CONFIG_DIR:-}"');
@@ -90,7 +90,7 @@ describe('設定の置き場を送る', () => {
     expect(s).toContain("'X-Hangar-Claude-Config-Dir'");
   });
 
-  it('bash の形を実際に走らせると、置き場が base64 で読める（日本語の置き場も崩れない）', () => {
+  it('bash の形を実際に走らせると、ディレクトリが base64 で読める（日本語のディレクトリも崩れない）', () => {
     const s = statuslineSnippet(4177);
     const line = s.split('\n').map((l) => l.trim()).find((l) => l.startsWith('__hangar_cfg='));
     expect(line).toBeDefined();
@@ -179,7 +179,7 @@ describe('ensureStatuslineHeaderFile', () => {
 posixDescribe('statusline のスニペットを実際に走らせる', () => {
   const TOKEN = 'a1b2c3d4'.repeat(8);
 
-  /** HANGAR_HOME になる置き場を用意し、ヘッダのファイルを置く。 */
+  /** HANGAR_HOME になるディレクトリを用意し、ヘッダのファイルを置く。 */
   function hangarHomeWithHeader(): string {
     const hangarHome = path.join(home, '.agent-hangar');
     fs.mkdirSync(hangarHome, { recursive: true });
@@ -216,7 +216,7 @@ posixDescribe('statusline のスニペットを実際に走らせる', () => {
     expect(args).toContain(`@${statuslineHeaderPath(hangarHome)}`);
   });
 
-  it('本物の curl で、本文と Authorization がそのまま届く', async () => {
+  it('本物の curl で、本文と Authorization がそのまま到着する', async () => {
     const hangarHome = hangarHomeWithHeader();
     const got: { auth?: string; type?: string; cfg?: string; body: string }[] = [];
     const server = createServer((req, res) => {
@@ -241,7 +241,7 @@ posixDescribe('statusline のスニペットを実際に走らせる', () => {
       expect(got[0]!.auth).toBe(`Bearer ${TOKEN}`);
       expect(got[0]!.type).toBe('application/json');
       expect(got[0]!.body).toBe('{"session_id":"x"}');
-      // claude の設定の置き場も届く（アカウントを決める手がかり）。
+      // claude の設定のディレクトリも到着する（アカウントを決める手がかり）。
       expect(decodeConfigDirHeader(got[0]!.cfg)).toBe('/Users/u/.claude-大学');
     } finally {
       await new Promise((r) => server.close(r));
@@ -599,7 +599,7 @@ describe('PowerShell のステータスライン（.ps1）', () => {
   });
 });
 
-// 本物の PowerShell で走らせる。Windows の CI で確かめる（macOS と Linux の手元には PowerShell が無いことが多い）。
+// 本物の PowerShell で走らせる。Windows の CI で確かめる（macOS と Linux のローカルには PowerShell が無いことが多い）。
 describe.skipIf(process.platform !== 'win32')('PowerShell のスニペットを実際に走らせる', () => {
   const TOKEN = 'f0e1d2c3'.repeat(8);
   function runPs(script: string, hangarHome: string, input: string): Promise<string> {

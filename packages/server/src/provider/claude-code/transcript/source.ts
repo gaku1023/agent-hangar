@@ -9,7 +9,7 @@ import type { TranscriptCompat } from '../compat/transcript.ts';
 import { readClaudeBatch } from './batch.ts';
 import { readClaudePage } from './page.ts';
 
-/** fs.watch の形。試験が通知を自分で起こすために差し替える。 */
+/** fs.watch の形。試験が通知を自分で起動するために差し替える。 */
 export type WatchFn = (
   dir: string,
   options: { recursive: boolean },
@@ -32,24 +32,24 @@ function statOrNull(filePath: string): fs.Stats | null {
   }
 }
 
-/** Claude のトランスクリプトの面。中身は本文の置き場（~/.claude/projects と、ほかの PC の写しの置き場）の発見と見張りである。 */
+/** Claude のトランスクリプトの面。中身は本文のディレクトリ（~/.claude/projects と、ほかの PC のコピーのディレクトリ）の発見と監視である。 */
 export type ClaudeTranscriptSource = FileTranscriptSource;
 
 /**
  * Claude のトランスクリプトの面を作る。
  * ~/.claude 配下は fs.watch と読み取りだけで触り、書き込みは一切しない。
- * remoteRoot はほかの PC から降ろした本文の置き場（~/.agent-hangar/remote）で、省けば手元だけを見る。
+ * remoteRoot はほかの PC からダウンロードした本文のディレクトリ（~/.agent-hangar/remote）で、省けばローカルだけを見る。
  * watch は fs.watch の代わりで、試験が差し替える。
- * compat を渡すと、手元の本文の行を Claude Code との互換の契約で見張る（他端末の写しは、その端末の claude の版で書かれているので見ない）。
+ * compat を渡すと、ローカルの本文の行を Claude Code との互換の契約で監視する（他端末のコピーは、その端末の claude の版で書かれているので見ない）。
  *
  * いつ全件を見比べるか、名指しされた本文をいつ索引化するかは、hangar の索引（indexer/service.ts）が決める。
- * ここは、どのファイルが本文か、どれを索引化するか、どこを見張るか、本文をどう読んで束にするか（batch.ts）を受け持つ。
+ * ここは、どのファイルが本文か、どれを索引化するか、どこを監視するか、本文をどう読んで束にするか（batch.ts）を受け持つ。
  */
 export function claudeTranscriptSource(o: { claudeDir: string; remoteRoot?: string; watch?: WatchFn; compat?: TranscriptCompat }): ClaudeTranscriptSource {
   const projectsDir = path.join(o.claudeDir, 'projects');
   const history = new HistoryIndexReader(o.claudeDir);
   const watchers = new Map<WatchKey, { close(): void }>();
-  /** 見張りを付けられなかったと知らせた置き場。同じ失敗を走査のたびにくり返さない。 */
+  /** 監視を付けられなかったと知らせたディレクトリ。同じ失敗を走査のたびにくり返さない。 */
   const watchFailReported = new Set<WatchKey>();
   /** 最後の全件走査で見た、同じ位置（主線かサブエージェント）ごとの候補。名指しされたファイルを全件走査と同じ規則で選ぶのに使う。 */
   let groups = new Map<string, TranscriptFile[]>();
@@ -63,7 +63,7 @@ export function claudeTranscriptSource(o: { claudeDir: string; remoteRoot?: stri
       const w = watchFn(dir, { recursive }, (_event, name) => onName(name === null || name === undefined ? null : String(name)));
       w.on('error', (e) => {
         to.error(dir, `fs.watch error: ${errorMessage(e)}`);
-        // 見張りが壊れた。外して短めの周期の全件走査に切り替え、次の走査で付け直す。
+        // 監視が壊れた。外して短めの周期の全件走査に切り替え、次の走査で付け直す。
         if (watchers.get(key) === w) {
           watchers.delete(key);
           try { w.close(); } catch { /* もう閉じている */ }
@@ -80,7 +80,7 @@ export function claudeTranscriptSource(o: { claudeDir: string; remoteRoot?: stri
     }
   };
 
-  /** 見張りの知らせを索引の側へ渡す。名指しされた本文はそのまま、名前の分からない通知は全件の見比べを頼む。 */
+  /** 監視の知らせを索引の側へ渡す。名指しされた本文はそのまま、名前の分からない通知は全件の見比べを頼む。 */
   const onWatched = (entry: WatchedEntry | null): void => {
     if (!sink) return;
     if (entry === null || entry.kind === 'rescan') {
@@ -101,7 +101,7 @@ export function claudeTranscriptSource(o: { claudeDir: string; remoteRoot?: stri
     }
   };
 
-  /** 付いていない見張りを付ける。置き場がまだ無いものは、現れてから付ける。 */
+  /** 付いていない監視を付ける。ディレクトリがまだ無いものは、現れてから付ける。 */
   const ensureWatchers = (): void => {
     attach('claude', o.claudeDir, false, (name) => onClaudeDirName(name));
     if (fs.existsSync(projectsDir)) {
@@ -142,7 +142,7 @@ export function claudeTranscriptSource(o: { claudeDir: string; remoteRoot?: stri
         return stats.get(p) ?? null;
       };
       const { index, drop } = selectFilesToIndex(all, { statOf, isYielded });
-      // projects そのものが見えないとき（置き場が外れたなど）は、索引の全部を消してしまわないよう、列挙したものを渡さない。
+      // projects そのものが見えないとき（ディレクトリが外れたなど）は、索引の全部を消してしまわないよう、列挙したものを渡さない。
       const seen = fs.existsSync(projectsDir) ? new Set(all.map((f) => f.path)) : null;
       const next = new Map<string, TranscriptFile[]>();
       for (const f of all) {
@@ -179,8 +179,8 @@ export function claudeTranscriptSource(o: { claudeDir: string; remoteRoot?: stri
     },
 
     /**
-     * 実行中のセッションの手元の本文。主線は全件走査で見た場所を使い、まだ見ていなければ cwd から組む。
-     * サブエージェントは、主線の隣の <セッション>/subagents を読んで、途中で増えたものも拾う。
+     * 実行中のセッションのローカルの本文。主線は全件走査で見た場所を使い、まだ見ていなければ cwd から組む。
+     * サブエージェントは、主線の隣の <セッション>/subagents を読んで、途中で増えたものも読み取る。
      */
     liveFiles(sessionId, cwd) {
       const known = (groups.get(`${sessionId}:`) ?? []).find((f) => f.deviceId === null);

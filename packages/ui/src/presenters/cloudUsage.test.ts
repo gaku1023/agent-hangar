@@ -27,7 +27,7 @@ const limitedSync = (): SyncStatusBody => sync({ state: 'paused', limitedUntil: 
 const TOKEN_COMMAND = 'npm run hangar -- setup cloud --usage-token';
 
 describe('presentCloudUsage', () => {
-  it('ふだん：札 3 枚と棒（今日 2、区切り、今月）。目盛りは無い', () => {
+  it('ふだん：カード 3 枚と棒（今日 2、区切り、今月）。目盛りは無い', () => {
     const p = presentCloudUsage(base, sync(), NOW, TZ)!;
     expect(p.tiles).toEqual([
       { key: 'bill', label: '今月の請求', value: '$0.00', sub: '9/30 時点', tone: 'ok' },
@@ -57,7 +57,7 @@ describe('presentCloudUsage', () => {
     expect(presentCloudUsage({ ...base, today: { ...base.today, d1RowsWritten: 79_999 } }, sync(), NOW, TZ)!.tiles[1]!.tone).toBe('ok');
   });
 
-  it('上限で止まっている：止まった色と、自動で再開する帯', () => {
+  it('上限で止まっている：止まった色と、自動で再開するバナー', () => {
     const p = presentCloudUsage({ ...base, today: { ...base.today, d1RowsWritten: 100_000 } }, limitedSync(), NOW, TZ)!;
     expect(p.tiles[1]!.tone).toBe('stop');
     expect(p.bars[0]!.tone).toBe('stop');
@@ -66,8 +66,8 @@ describe('presentCloudUsage', () => {
     expect(p.command).toBeNull();
   });
 
-  it('上限で退いている間の帯の時刻は、同期の戻る時刻（limitedUntil）から出す', () => {
-    // UTC の 0 時の直後に断られると、戻る時刻は 0 時の 5 分後になる。帯をヘッダーとそろえる。
+  it('上限で退いている間のバナーの時刻は、同期の戻る時刻（limitedUntil）から出す', () => {
+    // UTC の 0 時の直後に断られると、戻る時刻は 0 時の 5 分後になる。バナーをヘッダーとそろえる。
     const p = presentCloudUsage(base, sync({ state: 'paused', limitedUntil: RESET + 5 * 60_000 }), NOW, TZ)!;
     expect(p.strip).toEqual({ tone: 'stop', text: 'Cloudflare の無料枠の上限に達したため、同期を停止しています。9:05 に枠がリセットされると、自動で再開します。' });
     // 退いていないときの凡例と出どころの時刻は、今までどおり今日の枠の戻る時刻である。
@@ -75,7 +75,7 @@ describe('presentCloudUsage', () => {
     expect(presentCloudUsage(unknown, sync(), NOW, TZ)!.source).toBe('件数は不明（hangar では集計しません） · 今日の枠は 9:00 にリセット');
   });
 
-  it('手で止めたときは帯を出さない', () => {
+  it('手で止めたときはバナーを出さない', () => {
     expect(presentCloudUsage(base, sync({ state: 'paused' }), NOW, TZ)!.strip).toBeNull();
   });
 
@@ -85,14 +85,14 @@ describe('presentCloudUsage', () => {
     expect(p.bars).toEqual([]);
     expect(p.strip).toEqual({ tone: 'info', text: '同期の一時停止中は Cloudflare に問い合わせません。再開すると、Cloudflare の実測値と今月の請求額が表示されます。' });
     expect(p.command).toBeNull();
-    // 上限で止まっているときは、止まった帯を先に出す。
+    // 上限で止まっているときは、止まったバナーを先に出す。
     const q = presentCloudUsage(unknown, limitedSync(), NOW, TZ)!;
     expect(q.strip?.tone).toBe('stop');
     expect(q.tiles[1]).toMatchObject({ value: '—', tone: 'stop' });
     expect(q.command).toBeNull();
   });
 
-  it('トークンなし：数は不明。札は値の無い印、今日の棒は描かず、案内とコマンドを出す', () => {
+  it('トークンなし：数は不明。カードは値の無い印、今日の棒は描かず、案内とコマンドを出す', () => {
     const p = presentCloudUsage(unknown, sync(), NOW, TZ)!;
     expect(p.tiles).toEqual([
       { key: 'bill', label: '今月の請求', value: '—', sub: 'トークンが必要です', tone: 'muted' },
@@ -109,7 +109,7 @@ describe('presentCloudUsage', () => {
     expect(p.commandWhere).toBe('ターミナルで次を実行してください。');
   });
 
-  it('トークンの失効は案内の帯をその文に替える', () => {
+  it('トークンの失効は案内のバナーをその文に替える', () => {
     const msg = 'トークンが無効です。setup cloud --usage-token で入れ直してください';
     expect(presentCloudUsage({ ...unknown, notice: msg }, sync(), NOW, TZ)!.strip).toEqual({ tone: 'info', text: msg });
   });
@@ -119,7 +119,7 @@ describe('presentCloudUsage', () => {
     expect(p.source).toBe('Cloudflare の実測値 · 14:02 · 取得に失敗');
   });
 
-  it('Workers Paid：今日の札と棒を出さない', () => {
+  it('Workers Paid：今日のカードと棒を出さない', () => {
     const p = presentCloudUsage({ ...base, plan: { workersPaid: true, r2Paid: false } }, sync(), NOW, TZ)!;
     expect(p.tiles.map((t) => t.key)).toEqual(['bill', 'plan']);
     expect(p.bars.every((b) => b.when === 'month')).toBe(true);
@@ -142,7 +142,7 @@ describe('presentCloudUsage', () => {
     expect(presentCloudUsage({ ...base, month: { ...base.month!, periodEnd: 'not-a-date' } }, sync(), NOW, TZ)!.legend[1]).toBe('今月は 9/5〜');
   });
 
-  it('使用量がまだ届いていなければ null', () => {
+  it('使用量がまだ到着していなければ null', () => {
     expect(presentCloudUsage(null, sync(), NOW, TZ)).toBeNull();
   });
 

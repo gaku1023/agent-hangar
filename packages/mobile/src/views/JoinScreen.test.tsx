@@ -26,7 +26,7 @@ let keyboxReady: boolean;
 /** 409 device-exists を返す回数。 */
 let takenTimes: number;
 
-/** 偽の Worker。keybox は、そのとき手元に置いてある鍵ペアの公開鍵に、最後に接続した ID 宛てで封じる。 */
+/** 偽の Worker。keybox は、そのときローカルに置いてある鍵ペアの公開鍵に、最後に接続した ID 宛てで封じる。 */
 async function worker(url: string, init?: RequestInit): Promise<Response> {
   if (url.endsWith('/m/join')) {
     const body = JSON.parse(init!.body as string) as { code: string; deviceId: string; sealed: string };

@@ -20,26 +20,26 @@ export type StatusTabProps = { tab: StatusTab; label: string; count: string; hot
 /**
  * total は条件に合う全件の数である。
  * loading は問い合わせの最中を表す。
- * rows は条件に合う行の平らな並びで、検索の結果はいま持っている分、手元で組む一覧はいまのページの分である。
- * pager は手元で組む一覧のページ送りで、いちばん小さい件数に収まるときと、検索の結果（「さらに読み込む」で足す）は null。
- * statusColumn は行の状態の列を出すか。状態がどれも同じタブ（Done・Paused・Archived）では畳む（F1）。Active のタブは、並ぶ行に提案が無いときに畳む。
+ * rows は条件に合う行の平らな並びで、検索の結果はいま持っている分、この PCで組む一覧はいまのページの分である。
+ * pager はこの PCで組む一覧のページ送りで、いちばん小さい件数に収まるときと、検索の結果（「さらに読み込む」で足す）は null。
+ * statusColumn は行の状態の列を出すか。状態がどれも同じタブ（Done・Paused・Archived）では折りたたむ（F1）。Active のタブは、並ぶ行に提案が無いときに折りたたむ。
  * tabs は件数つきの状態のタブ、tab は選んでいるタブ、tokens は欄の中のチップ、hints は読めなかったトークンの知らせである。
- * allCount は手元の全件（Archived を除く）の数で、見出しの横に出す。
+ * allCount はローカルの全件（Archived を除く）の数で、見出しの横に出す。
  * items（任意）は、検索の結果を「名前に一致」「トランスクリプトに一致」の見出しで分けた並びで、rows と同じ行を持つ。
  * 語で探していて、サーバが当たった場所（matched）を送ってきたときだけ持ち、それ以外は null（rows をそのまま並べる）。
  * 節（今日戻る、確認待ち、Active、Paused、Done）で読む形は無くなった。一覧はいつも平らで、状態のタブで絞る（設計書 2.9 の 2）。
  */
 export type SessionListProps = { text: string; filter: SearchFilter; projects: { id: string; name: string }[]; rows: SessionRowProps[]; total: number; loading: boolean; mode: 'all' | 'search'; conditions: string[]; tabs: StatusTabProps[]; tab: StatusTab; pager: PagerProps | null; statusColumn: boolean; tokens: QueryToken[]; hints: string[]; allCount: number; items?: ListItem[] | null };
 
-/** 一覧の全件の軽い札。絞り込みとタブの件数に要る状態だけを持つ（candidate は提案があれば true）。 */
+/** 一覧の全件の軽い項目。絞り込みとタブの件数に要る状態だけを持つ（candidate は提案があれば true）。 */
 type Facet = { s: SessionDto; id: string; state: SessionRowProps['state']; candidate: true | null };
 
-/** 状態がどれも同じになるタブ。行の状態の列を畳む。 */
+/** 状態がどれも同じになるタブ。行の状態の列を折りたたむ。 */
 const UNIFORM_TABS: StatusTab[] = ['done', 'paused', 'archived'];
-/** 状態の列を出すか。Active の行は札を持たないので、Active のタブでは提案の札があるときだけ出す。 */
+/** 状態の列を出すか。Active の行はステータスを持たないので、Active のタブでは提案のラベルがあるときだけ出す。 */
 const statusColumnOf = (tab: StatusTab, rows: { candidate: unknown }[]): boolean => (tab === 'active' ? rows.some((r) => r.candidate !== null) : !UNIFORM_TABS.includes(tab));
 
-/** タブの並び。ステータスの札（Active、Paused、Done、Archived）は、日本語でも英語のまま出す定数である。 */
+/** タブの並び。ステータスのステータス（Active、Paused、Done、Archived）は、日本語でも英語のまま出す定数である。 */
 const TAB_ORDER: StatusTab[] = ['all', 'proposed', 'active', 'paused', 'done', 'archived'];
 const STATUS_WORD: Record<'active' | 'paused' | 'done' | 'archived', string> = { active: 'Active', paused: 'Paused', done: 'Done', archived: 'Archived' };
 const tabLabel = (t: Translate, tab: StatusTab): string => (tab === 'all' ? t('list.tab.all') : tab === 'proposed' ? t('list.tab.pending') : STATUS_WORD[tab]);
@@ -65,11 +65,11 @@ function conditionsOf(t: Translate, text: string, f: SearchFilter, store: Store)
 export function periodWord(t: Translate, days: number): string {
   return days === 1 ? t('list.period.today') : days === 7 ? t('list.period.week') : days === 30 ? t('list.period.month') : t('list.period.days', { n: days });
 }
-/** 動きの語。is:running と is:waiting で届く。 */
+/** 動きの語。is:running と is:waiting で到着する。 */
 const liveWord = (t: Translate, live: LiveFilter): string => (live === 'waiting' ? t('list.live.waiting') : live === 'running' ? t('list.live.running') : t('list.live.ended'));
 
 /**
- * 状態のタブ。件数は条件に関わらず手元の全件で、行の持ち物で数える（presenters/row.ts の matchesStatus）。
+ * 状態のタブ。件数は条件に関わらずローカルの全件で、行の持ち物で数える（presenters/row.ts の matchesStatus）。
  * 提案のある Active は確認待ちにも Active にも入る。
  * 「すべて」は Archived を除いた数で、条件を入れたときに並ぶ行の数え方と同じにする。
  */
@@ -89,10 +89,10 @@ function hintOf(t: Translate, token: string): string {
 
 /**
  * 一覧（タブ、欄、絞り込み、条件の行、行、ページ送り）に渡すものを組む。ホームと、1 つのプロジェクトの画面が使う。
- * 語か触ったファイルがあるときはサーバの結果を、そうでなければ手元の全件を、同じ平らな並びにする。
- * inProject を渡すと、そのプロジェクトのセッションだけを手元の全件とする（タブの件数も、見出しの件数もその分だけになる）。
+ * 語か触ったファイルがあるときはサーバの結果を、そうでなければローカルの全件を、同じ平らな並びにする。
+ * inProject を渡すと、そのプロジェクトのセッションだけをローカルの全件とする（タブの件数も、見出しの件数もその分だけになる）。
  * サーバの結果は、問い合わせのときにプロジェクトで絞ってある（mediator/screen.ts の searchParams）。
- * プロジェクトは画面が決めているので、絞り込み（State.search.filter）には入れず、条件の行と欄の札にも出さない。
+ * プロジェクトは画面が決めているので、絞り込み（State.search.filter）には入れず、条件の行と欄のチップにも出さない。
  */
 export function presentSessionList(state: State, store: Store, now: number, inProject?: string): SessionListProps {
   const t = translatorOf(store);
@@ -102,12 +102,12 @@ export function presentSessionList(state: State, store: Store, now: number, inPr
   // 並びの元は row.ts の sortForList（生きているものを先に、残りは新しい順）。タブの件数もこの全件から数える。
   // 非対話の会話（claude -p などのバッチ。SessionDto.headless）は、検索で当たったときだけ出す。Store には検索の結果が入れる。
   const mine = Object.values(store.sessions).filter((s) => !s.headless && (inProject === undefined || s.projectId === inProject));
-  // 全件については、絞り込みとタブの件数に要る状態だけを持つ軽い札を作る。行そのもの（メニュー、git の札、時刻の語）は、並べる行だけ組む。
-  // 5,000 セッションの全部の行を配信のたびに組むと、1 回の描画に数十 ms かかる。札の state と candidate は presentSessionRow と同じ読み方である。
+  // 全件については、絞り込みとタブの件数に要る状態だけを持つ軽い項目を作る。行そのもの（メニュー、git のラベル、時刻の語）は、並べる行だけ組む。
+  // 5,000 セッションの全部の行を配信のたびに組むと、1 回の描画に数十 ms かかる。項目の state と candidate は presentSessionRow と同じ読み方である。
   const all: Facet[] = sortForList(mine).map((s) => ({ s, id: s.id, state: s.state?.status ?? null, candidate: s.state?.candidate ? true : null }));
   const built = new Map<string, SessionRowProps>();
   const rowOf = (x: Facet): SessionRowProps => { let r = built.get(x.id); if (!r) { r = presentSessionRow(x.s, store, now); built.set(x.id, r); } return r; };
-  // 見出しの件数は条件に関わらず手元の全件で、「すべて」のタブと同じく Archived を除く。絞った結果の件数は条件の行が言う。
+  // 見出しの件数は条件に関わらずローカルの全件で、「すべて」のタブと同じく Archived を除く。絞った結果の件数は条件の行が言う。
   const allCount = all.filter((x) => x.state !== 'archived').length;
   const tab = f.status ?? 'all';
   const common: Pick<SessionListProps, 'tabs' | 'tab' | 'tokens' | 'hints' | 'allCount' | 'projects' | 'filter' | 'conditions'> = { tabs: presentTabs(all, t), tab, tokens: queryTokens(f, projects), hints: badTokens(state.search.text, projects).map((h) => hintOf(t, h)), allCount, projects, filter: f, conditions };
@@ -145,7 +145,7 @@ export function presentSessionList(state: State, store: Store, now: number, inPr
   // キーワードが無い（触ったファイルだけで絞った）ときは抜粋が無いので、2 段目は要約の 1 文になる。
   for (const h of result?.hits ?? []) {
     const s = store.sessions[h.sessionId];
-    // 結果が届く前の、ほかの画面の検索の名残が混ざらないように、プロジェクトの画面ではそのプロジェクトの行だけを出す。
+    // 結果が到着する前の、ほかの画面の検索の名残が混ざらないように、プロジェクトの画面ではそのプロジェクトの行だけを出す。
     if (!s || (inProject !== undefined && s.projectId !== inProject)) continue;
     const first = h.snippets[0];
     const row = presentSessionRow(s, store, now, text ? (first ? markTerms(first.text, text) : []) : undefined);
@@ -164,9 +164,9 @@ export function presentSessionList(state: State, store: Store, now: number, inPr
     if (matched.includes('name') || matched.includes('summary')) inNameGroup.add(s.id);
     rows.push(row);
   }
-  // 件数は手元に無い行も含めた全件である。続きは「さらに読み込む」で足すので、ページ送りは持たない。
+  // 件数はローカルに無い行も含めた全件である。続きは「さらに読み込む」で足すので、ページ送りは持たない。
   const total = result?.total ?? 0;
-  // 当たった場所が届いた語の検索は、見出しで 2 つの組に分ける。サーバは名前か要約の組を先に並べるので、読んだ行の並びはそのまま組の並びになる。
+  // 当たった場所が到着した語の検索は、見出しで 2 つの組に分ける。サーバは名前か要約の組を先に並べるので、読んだ行の並びはそのまま組の並びになる。
   const grouped = text !== '' && (result?.hits ?? []).some((h) => h.matched !== undefined);
   let items: ListItem[] | null = null;
   if (grouped) {

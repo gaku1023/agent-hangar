@@ -15,19 +15,19 @@ const table = (needs: number[]) => {
 };
 const NEEDS = [1000, 950, 900, 850, 800, 760, 720, 680, 640, 400];
 
-describe('chooseFoldLevel（どこまで畳むか）', () => {
-  it('畳まずに収まるなら畳まない', () => {
+describe('chooseFoldLevel（どこまで折りたたむか）', () => {
+  it('折りたたまずに収まるなら折りたたまない', () => {
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 1200, current: 0, slack: 24 })).toBe(0);
   });
-  it('収まるまで、優先度の低い段から順に畳む', () => {
+  it('収まるまで、優先度の低い段から順に折りたたむ', () => {
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 870, current: 0, slack: 24 })).toBe(3);
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 850, current: 0, slack: 24 })).toBe(3);
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 849, current: 0, slack: 24 })).toBe(4);
   });
-  it('どの段でも収まらなければ、いちばん奥まで畳む', () => {
+  it('どの段でも収まらなければ、いちばん奥まで折りたたむ', () => {
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 100, current: 0, slack: 24 })).toBe(9);
   });
-  it('中身が伸びて今の段で収まらなくなったら、窓の幅が同じでも次の段へ進む', () => {
+  it('中身が伸びて今の段で収まらなくなったら、ウィンドウの幅が同じでも次の段へ進む', () => {
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 830, current: 3, slack: 24 })).toBe(4);
   });
   // 戻すのは、戻した段がゆとりを持って収まるときだけにする。ちょうどの幅で行き来すると、見た目がぴくぴくする。
@@ -39,7 +39,7 @@ describe('chooseFoldLevel（どこまで畳むか）', () => {
   it('ゆとりの分だけ空けば、一度に何段でも戻す', () => {
     expect(chooseFoldLevel({ ...table(NEEDS), levels: 9, available: 930, current: 6, slack: 24 })).toBe(2);
   });
-  // 測るたびにレイアウトを組み直すので、要らない段は測らない。
+  // 測るたびにレイアウトを再構成するので、要らない段は測らない。
   it('答えを決めるのに要る段だけを測る', () => {
     const t = table(NEEDS);
     chooseFoldLevel({ ...t, levels: 9, available: 1200, current: 0, slack: 24 });
@@ -63,8 +63,8 @@ const withAccount = { ...props, account: { shown: accountList[0]!, list: account
 const renderShell = (account = false) => render(<ActionRoot onAction={() => {}}><Shell {...(account ? withAccount : props)} overlays={null}><div /></Shell></ActionRoot>);
 
 /**
- * 部品と、それが畳まれる最初の段。
- * 段 n では、ここで n 以下の段に書いた部品がすべて畳まれ、それより奥の部品は畳まれない。
+ * 部品と、それが折りたたまれる最初の段。
+ * 段 n では、ここで n 以下の段に書いた部品がすべて折りたたまれ、それより奥の部品は折りたたまれない。
  */
 const ORDER: [string, number][] = [
   ['.progress', 1],
@@ -77,18 +77,18 @@ const ORDER: [string, number][] = [
   ['.new-session .btn-label', 6],
   ['.gauges', 7],
 ];
-/** アカウントがあるときだけ現れる部品で、畳むもの。名前は畳まず末尾を縮めるので、無い。 */
+/** アカウントがあるときだけ現れる部品で、折りたたむもの。名前は折りたたまず末尾を縮めるので、無い。 */
 const ACCOUNT_ORDER: [string, number][] = [];
-/** どの段でも畳まない部品。 */
+/** どの段でも折りたたまない部品。 */
 const KEPT = ['.search-pill', '.sync', '.sync-label', '.sync-dot', '.sync-skipped', '.gauge-key', '.gauge-num', '.new-session'];
-/** アカウントがあるとき、どの段でも畳まない部品。エージェントの印と、アカウントの色の名前は、いちばん奥の段でも残る。 */
+/** アカウントがあるとき、どの段でも折りたたまない部品。エージェントの印と、アカウントの色の名前は、いちばん奥の段でも残る。 */
 const ACCOUNT_KEPT = ['.account-switch', '.account-face-agent', '.account-name', '.account-caret'];
 
-describe('applyFold（段ごとに付く畳んだ印）', () => {
-  it('段の数は、畳む部品の組の数である', () => {
+describe('applyFold（段ごとに付く折りたたんだ印）', () => {
+  it('段の数は、折りたたむ部品の組の数である', () => {
     expect(FOLD_LEVELS).toBe(7);
   });
-  // アカウントが 1 件以下のときは、ヘッダに account の部品が無く、段は何も畳まない。ほかの部品の順は変わらない。
+  // アカウントが 1 件以下のときは、ヘッダに account の部品が無く、段は何も折りたたまない。ほかの部品の順は変わらない。
   for (const account of [false, true]) {
     const order = account ? [...ORDER, ...ACCOUNT_ORDER] : ORDER;
     const kept = account ? [...KEPT, ...ACCOUNT_KEPT] : KEPT;
@@ -116,8 +116,8 @@ describe('applyFold（段ごとに付く畳んだ印）', () => {
   });
 });
 
-describe('畳んでも読める', () => {
-  // 件数を畳んでも、同期の文の title から読める。文そのものを畳んでも、点だけのリンクが残り、押せば設定へ行ける。
+describe('折りたたんでも読める', () => {
+  // 件数を折りたたんでも、同期の文の title から読める。文そのものを折りたたんでも、点だけのリンクが残り、押せば設定へ行ける。
   it('同期のリンクは点を含み、title に状態と件数を持つ', () => {
     renderShell();
     const link = screen.getByRole('link', { name: '同期 1 分前' });
@@ -135,7 +135,7 @@ describe('畳んでも読める', () => {
   });
 });
 
-describe('アカウントの名前は畳まない', () => {
+describe('アカウントの名前は折りたたまない', () => {
   it('いちばん奥の段でも、名前はアカウントの色のまま残る', () => {
     const { container } = renderShell(true);
     const row = container.querySelector<HTMLElement>('.header-row')!;
@@ -165,7 +165,7 @@ describe('アカウントの名前は畳まない', () => {
   });
 });
 
-describe('useHeaderFold（測って畳む）', () => {
+describe('useHeaderFold（測って折りたたむ）', () => {
   let roCallbacks: (() => void)[] = [];
   afterEach(() => { vi.unstubAllGlobals(); roCallbacks = []; });
 
@@ -190,7 +190,7 @@ describe('useHeaderFold（測って畳む）', () => {
     fakeLayout(row, () => width);
     width = 820;
     act(() => { for (const cb of roCallbacks) cb(); });
-    // 畳んだ段の数だけ、行が 60px ずつ縮む。1000 − 60 × 段 ≤ 820 になる最初の段は 3 である（段 3 では索引、同期の件数、ゲージの棒を畳む）。
+    // 折りたたんだ段の数だけ、行が 60px ずつ縮む。1000 − 60 × 段 ≤ 820 になる最初の段は 3 である（段 3 では索引、同期の件数、ゲージの棒を折りたたむ）。
     expect(row).toHaveAttribute('data-fold-level', '3');
     expect(row.querySelector('.sync-count')).toHaveAttribute('data-folded');
     expect(row.querySelector('.gauge-bar')).toHaveAttribute('data-folded');

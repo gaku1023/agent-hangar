@@ -226,7 +226,7 @@ describe('createRuntime', () => {
     await flush();
     expect(api.events).toHaveBeenLastCalledWith('s2', { latest: true, agentId: null });
   });
-  it('真ん中の頁から開いた本文は、新しい行を読み足せる', async () => {
+  it('真ん中のページから開いた本文は、新しい行を読み足せる', async () => {
     const events = vi.fn(async (_s: string, q: { fromSeq?: number; latest?: boolean; beforeSeq?: number }) => (q.fromSeq === 800 ? { ...page([800, 801], 2000), nextSeq: 802 } : page([q.fromSeq ?? 0], 2000)));
     const { rt, wsHandlers } = harness({ events });
     rt.start();
@@ -239,7 +239,7 @@ describe('createRuntime', () => {
     await flush();
     expect(events).toHaveBeenLastCalledWith('s1', { fromSeq: 802, agentId: null });
   });
-  it('追記が届いたら、持っている中でいちばん新しい seq の次から前向きに読む', async () => {
+  it('追記が到着したら、持っている中でいちばん新しい seq の次から前向きに読む', async () => {
     const { rt, api, setHash } = harness();
     rt.start();
     setHash('#/session/s1');
@@ -249,7 +249,7 @@ describe('createRuntime', () => {
     expect(api.events).toHaveBeenLastCalledWith('s1', { fromSeq: 3, agentId: null });
     expect([...rt.getStore().events['s1:']!.items.map((e) => e.seq)].sort()).toEqual([2, 3]);
   });
-  it('検索の「さらに読み込む」は、届いた行を持っている行の後ろに足す', async () => {
+  it('検索の「さらに読み込む」は、到着した行を持っている行の後ろに足す', async () => {
     const hit = (id: string) => ({ sessionId: id, matchCount: 1, snippets: [] });
     const search = vi.fn(async (p: { offset?: number }) => (p.offset ? { hits: [hit('s2'), hit('s3')], total: 3 } : { hits: [hit('s1'), hit('s2')], total: 3 }));
     const { rt, setHash } = harness({ search });
@@ -381,14 +381,14 @@ describe('createRuntime', () => {
     const arrived = (id: string) => project(id, { path: null, resolved: false, unresolved: { kind: 'elsewhere', previousPath: `/o/${id}`, deviceName: 'Mac mini' } });
     const upsert = (p: ProjectDto): ServerEvent => ({ type: 'project.upsert', project: p });
 
-    it('起動の読み込みに未解決のプロジェクトがあっても、ダイアログは開かない（帯の件数になるだけ）', async () => {
+    it('起動の読み込みに未解決のプロジェクトがあっても、ダイアログは開かない（バナーの件数になるだけ）', async () => {
       const { rt, wsHandlers } = harness({ bootstrap: vi.fn(async () => ({ ...boot, projects: [lost('p1'), arrived('p2'), project('p3')] })) });
       rt.start();
       wsHandlers[0]!.onOpen();
       await flush();
       expect(rt.getState().overlay).toEqual({ kind: 'none' });
       expect(Object.keys(rt.getStore().projects).sort()).toEqual(['p1', 'p2', 'p3']);
-      // 起動の読み込みで入ったものは、届いた知らせにしない。
+      // 起動の読み込みで入ったものは、到着した知らせにしない。
       expect(rt.getState().arrivedProjects).toEqual([]);
     });
 
@@ -463,7 +463,7 @@ describe('createRuntime', () => {
       expect(rt.getState().toasts).toEqual([expect.objectContaining({ level: 'info', message: 'shop に統合しました' })]);
     });
 
-    it('同期で他の PC のプロジェクトが降りたら、降りた分を覚える。3 件が別々の知らせで届いても、1 つの札にまとまる', async () => {
+    it('同期で他の PC のプロジェクトが降りたら、降りた分を覚える。3 件が別々の知らせで到着しても、1 つの通知カードにまとまる', async () => {
       const { rt, wsHandlers } = harness();
       rt.start();
       wsHandlers[0]!.onOpen();
@@ -473,7 +473,7 @@ describe('createRuntime', () => {
       expect(rt.getState().toasts).toEqual([]);
     });
 
-    it('すでに知っているプロジェクトの更新、この PC に場所のあるもの、この PC で消えたものは、届いた知らせにしない', async () => {
+    it('すでに知っているプロジェクトの更新、この PC に場所のあるもの、この PC で消えたものは、到着した知らせにしない', async () => {
       const { rt, wsHandlers } = harness({ bootstrap: vi.fn(async () => ({ ...boot, projects: [arrived('known')] })) });
       rt.start();
       wsHandlers[0]!.onOpen();
@@ -657,7 +657,7 @@ describe('配信のまとめ', () => {
     return { ...h, batches, renders: () => renders };
   };
 
-  it('続けて届いた配信は溜めて、区切りで当てる。画面へは 1 回だけ知らせる', async () => {
+  it('続けて到着した配信は溜めて、区切りで当てる。画面へは 1 回だけ知らせる', async () => {
     const { rt, wsHandlers, batches, renders } = await setup();
     for (const id of ['a', 'b', 'c']) wsHandlers[0]!.onEvent({ type: 'project.upsert', project: project(id) });
     // 区切りの予約は 1 つだけで、まだ当てていない。
@@ -679,7 +679,7 @@ describe('配信のまとめ', () => {
     expect(rt.getStore().projects.b).toBeDefined();
   });
 
-  it('同期で降りたプロジェクトは、まとめて当てても 1 つの札にまとまる', async () => {
+  it('同期で降りたプロジェクトは、まとめて当てても 1 つの通知カードにまとまる', async () => {
     const { rt, wsHandlers, batches } = await setup();
     const arrived = (id: string): ProjectDto => ({ ...project(id), path: null, resolved: false, unresolved: { kind: 'elsewhere', previousPath: `/o/${id}`, deviceName: 'Mac mini' } });
     for (const id of ['a', 'b']) wsHandlers[0]!.onEvent({ type: 'project.upsert', project: arrived(id) });
@@ -863,7 +863,7 @@ describe('起動とターミナル', () => {
   // 新しいセッションで opencode（ベータ）を選んだときのモードとモデル。ダイアログが Store から読む。
   describe('opencode の選択肢', () => {
     const options = { version: '2.1.4', verified: true, modes: [{ id: 'build', description: null }], models: [{ id: 'opencode/glm', label: 'GLM', group: 'OpenCode', provider: 'opencode', tools: true, context: null, cost: null }], providers: [], defaultModel: null, pricesAt: null, fetchedAt: 1, stale: false };
-    it('refresh を立てると、取り直しを頼む（モデルの小窓の再読み込み）。読み直す間は前の答えを残す', async () => {
+    it('refresh を立てると、取り直しを頼む（モデルのポップアップの再読み込み）。読み直す間は前の答えを残す', async () => {
       const opencodeOptions = vi.fn(async () => options);
       const { rt } = harness({ opencodeOptions });
       rt.start();
@@ -1017,7 +1017,7 @@ describe('起動とターミナル', () => {
     expect(cancelPrep).toHaveBeenCalledWith('key-12345678');
     expect(rt.getState().toasts).toEqual([]);
   });
-  it('コンテキスト不足の札の「再ロードして再開」は整え直しを頼み、済んだら札を済んだ印にする。失敗はトーストで出す', async () => {
+  it('コンテキスト不足の通知カードの「再ロードして再開」は整え直しを頼み、済んだら通知カードを済んだ印にする。失敗はトーストで出す', async () => {
     const prepareModels = vi.fn(async () => undefined);
     const { rt } = harness({ prepareModels });
     rt.start();
@@ -1056,7 +1056,7 @@ describe('起動とターミナル', () => {
     setHash('#/session/s1');
     expect(terminals.focus).not.toHaveBeenCalled();
   });
-  it('tab.open は run を引いて API を呼び、届いたタブに繋ぐ', async () => {
+  it('tab.open は run を引いて API を呼び、到着したタブに繋ぐ', async () => {
     const tab = { id: 't1', runId: 'r1', sessionId: 's1', kind: 'shell' as const, title: 'シェル 1', tmuxName: 'hangar-r1-t1', createdAt: 2, closedAt: null };
     const { rt, api, terminals, setHash } = harness({ openTab: vi.fn(async () => tab) });
     rt.start();
@@ -1095,7 +1095,7 @@ describe('起動とターミナル', () => {
     expect(terminals.disconnected).toEqual(['r-s1', 'r-s2', 'r-s3']);
   });
   it('取り直した bootstrap から消えた run は終わったものとし、そのタブの接続を切る', async () => {
-    // サーバーの再起動中に Claude が終わると、run.ended は届かない。
+    // サーバーの再起動中に Claude が終わると、run.ended は到着しない。
     const shell = { ...launched.tabs[0]!, id: 't1', kind: 'shell' as const, title: 'zsh', tmuxName: 'hangar-r1-t1', createdAt: 2 };
     const other = { ...launched.run, id: 'r2', sessionId: 's2', tmuxName: 'hangar-r2' };
     const { rt, terminals, wsHandlers, setHash } = harness({ bootstrap: vi.fn(async () => ({ ...boot, runs: [other], tabs: [{ ...launched.tabs[0]!, id: 'r2', runId: 'r2', sessionId: 's2' }] })) });
@@ -1208,7 +1208,7 @@ describe('フェーズ 3 の効果', () => {
     rt.emit({ type: 'todo.add', projectId: 'p1', text: '  牛乳を買う  ' });
     await flush();
     expect(addTodo).toHaveBeenCalledWith('p1', '牛乳を買う');
-    // 空白だけの入力は API まで届かない。
+    // 空白だけの入力は API まで到着しない。
     rt.emit({ type: 'todo.add', projectId: 'p1', text: '   ' });
     await flush();
     expect(addTodo).toHaveBeenCalledTimes(1);
@@ -1419,13 +1419,13 @@ describe('フェーズ 3 の効果', () => {
     await flush();
     expect(testSummarizer).toHaveBeenCalledTimes(1);
     expect(rt.getStore().summarizerTest).toMatchObject({ ok: true, id: 'claude-headless', ms: 12 });
-    // もう一度試すと、結果が届くまでの間は前回の結果が消えている。
+    // もう一度試すと、結果が到着するまでの間は前回の結果が消えている。
     rt.emit({ type: 'summarizer.test' });
     expect(rt.getStore().summarizerTest).toBeNull();
     await flush();
     expect(rt.getStore().summarizerTest).toMatchObject({ ok: true });
   });
-  it('事後要約の作り直しは呼ぶだけで、進みはサーバから届く', async () => {
+  it('事後要約の作り直しは呼ぶだけで、進みはサーバから到着する', async () => {
     const regenerateSummary = vi.fn(async () => {});
     const { rt, wsHandlers } = harness({ regenerateSummary });
     rt.start();
@@ -1488,7 +1488,7 @@ describe('履歴', () => {
     expect(rt.getState().screen).toEqual({ name: 'projects' });
     expect(rt.getState().overlay.kind).toBe('confirm');
     expect(go).toHaveBeenCalledWith(1);
-    // 戻し直した変化が届いても、同じ画面なので何も変わらない。
+    // 戻し直した変化が到着しても、同じ画面なので何も変わらない。
     browse('#/projects', 1);
     expect(rt.getState().screen).toEqual({ name: 'projects' });
     expect(rt.getState().overlay.kind).toBe('confirm');
@@ -1514,8 +1514,8 @@ describe('履歴', () => {
     expect(rt.getState().history).toEqual({ back: true, forward: false });
   });
 
-  it('アプリの最初の頁からは戻らない', () => {
-    // デスクトップでは、その手前がサーバーの起動を待つ頁である。そこへ戻ると二度と遷移せず詰む。
+  it('アプリの最初のページからは戻らない', () => {
+    // デスクトップでは、その手前がサーバーの起動を待つページである。そこへ戻ると二度と遷移せず詰む。
     const { rt, go } = harness();
     rt.emit({ type: 'nav.back' });
     expect(go).not.toHaveBeenCalled();
@@ -1603,7 +1603,7 @@ describe('同期とこの PC で再開', () => {
     expect(rt.getStore().devices).toEqual([device]);
   });
   it('websocket の sync.status で、片付いた取り残しと回復した失敗が画面から消える', async () => {
-    // レビュアの再現筋である。焦点が戻ると 202 だけが返り、状態は websocket だけで届く。
+    // レビュアの再現筋である。焦点が戻ると 202 だけが返り、状態は websocket だけで到着する。
     // その通知が付録を運ばないと、画面の件数は一度受け取った値のまま固まる。
     const stuck = { ...syncStatus, sweepPending: 3, skipped: [{ key: 'transcripts/mini/u1.jsonl.gz', attempts: 3, message: '復号できません' }] };
     const { rt, wsHandlers } = harness({ bootstrap: vi.fn(async () => ({ ...boot, sync: stuck })) });
@@ -1616,7 +1616,7 @@ describe('同期とこの PC で再開', () => {
     await flush();
     expect(rt.getStore().sync).toMatchObject({ sweepPending: 0, skipped: [] });
   });
-  it('窓が前面に来たら syncFocus を呼び、失敗してもトーストを出さない', async () => {
+  it('ウィンドウが前面に来たら syncFocus を呼び、失敗してもトーストを出さない', async () => {
     const { rt, api, fireFocus } = harness({ syncFocus: vi.fn(async () => { throw new Error('500 /api/sync/focus'); }) });
     rt.start();
     fireFocus();
@@ -1845,9 +1845,9 @@ describe('入力待ちの知らせ', () => {
     expect(rt.getState().waitingToasts).toEqual([]);
     expect(n.badge).toHaveBeenLastCalledWith(0);
   });
-  // 答えた入力待ちの通知が通知センターに残らないよう、顔ぶれが変わるたびに残してよいものを殻へ渡す。
+  // 答えた入力待ちの通知が通知センターに残らないよう、顔ぶれが変わるたびに残してよいものを Rust 側へ渡す。
   // 起動のときは、前の起動の間に出した通知を外すために、一覧を読み終えたら 1 回渡す。
-  it('一覧を読み終えたら残してよい顔ぶれを殻へ渡し、入力待ちが解けたら渡し直す。顔ぶれが同じなら呼ばない', async () => {
+  it('一覧を読み終えたら残してよい顔ぶれを Rust 側へ渡し、入力待ちが解けたら渡し直す。顔ぶれが同じなら呼ばない', async () => {
     const n = fakeNotifier();
     const { wsHandlers } = await started(n, [waitingSession({ live: 'waiting' })]);
     expect(n.prune).toHaveBeenCalledTimes(1);
@@ -1858,8 +1858,8 @@ describe('入力待ちの知らせ', () => {
     expect(n.prune).toHaveBeenCalledTimes(2);
     expect(n.prune).toHaveBeenLastCalledWith({ waiting: [], returning: [], limited: [] });
   });
-  // 常駐のメニューと印は、入力待ち（バッジを決めるのと同じ waitingSessionIds）の id と題名を殻へ渡して作らせる。
-  it('入力待ちの一覧（id と題名）を、読み終えたら 1 回、変わるたびに殻へ渡す。同じなら呼ばない', async () => {
+  // 常駐のメニューと印は、入力待ち（バッジを決めるのと同じ waitingSessionIds）の id と題名をRust 側へ渡して作らせる。
+  it('入力待ちの一覧（id と題名）を、読み終えたら 1 回、変わるたびにRust 側へ渡す。同じなら呼ばない', async () => {
     const n = fakeNotifier();
     const { wsHandlers } = await started(n, [waitingSession({ live: 'waiting', name: '調べもの' })]);
     expect(n.waiting).toHaveBeenCalledTimes(1);
@@ -1871,7 +1871,7 @@ describe('入力待ちの知らせ', () => {
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'busy')] });
     expect(n.waiting).toHaveBeenLastCalledWith([]);
   });
-  it('通知を受け取らない設定でも、入力待ちの一覧は殻へ渡す', async () => {
+  it('通知を受け取らない設定でも、入力待ちの一覧はRust 側へ渡す', async () => {
     const n = fakeNotifier();
     await started(n, [waitingSession({ live: 'waiting' })], false);
     expect(n.waiting).toHaveBeenLastCalledWith([{ sessionId: 's1', title: expect.any(String) }]);
@@ -1905,7 +1905,7 @@ describe('入力待ちの知らせ', () => {
     expect(after.badge).toHaveBeenLastCalledWith(1);
     expect(h.store.get('waiting.notified')).toEqual(['s1|1']);
   });
-  it('窓が背面にあり、受け取る設定なら、名前を題に問いを本文にして通知する', async () => {
+  it('ウィンドウが背面にあり、受け取る設定なら、名前を題に問いを本文にして通知する', async () => {
     const n = fakeNotifier();
     const { wsHandlers } = await started(n, [waitingSession({ activity: { tool: 'AskUserQuestion', summary: 'AskUserQuestion', question: '用紙の向きをどちらにしますか' } })]);
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'waiting')] });
@@ -1917,8 +1917,8 @@ describe('入力待ちの知らせ', () => {
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'waiting')] });
     expect(n.show).toHaveBeenCalledWith({ sessionId: 's1', title: '（名前なし）', body: '入力待ちです', kind: 'waiting', bare: true });
   });
-  // 頁は 2 回渡すが、1 回目に問いの文が無い印（bare）を付ける。殻はそれを少し預かり、問いの文が届けば 1 回にまとめて出す（notify::hold）。
-  it('問いの文が入力待ちより遅れて届いたら、印の無い問いの文の通知を同じセッションでもう一度渡す（頁は待つ時計を持たない）', async () => {
+  // ページは 2 回渡すが、1 回目に問いの文が無い印（bare）を付ける。Rust 側はそれを少し保留、問いの文が到着すれば 1 回にまとめて出す（notify::hold）。
+  it('問いの文が入力待ちより遅れて到着したら、印の無い問いの文の通知を同じセッションでもう一度渡す（ページは待つ時計を持たない）', async () => {
     const n = fakeNotifier();
     const { wsHandlers } = await started(n);
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'waiting')] });
@@ -1933,21 +1933,21 @@ describe('入力待ちの知らせ', () => {
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [{ ...live('u1', 'waiting'), waitingFor: 'permission', permission: { tool: 'Bash', input: 'rm -rf ./build/cache', description: null } }] });
     expect(n.show).toHaveBeenCalledWith({ sessionId: 's1', title: '請求書の書き出し', body: '許可待ち：Bash rm -rf ./build/cache', kind: 'waiting' });
   });
-  // デスクトップでは入力待ちの通知をサーバーが決めて殻が出す。頁が背面で止まっていても出るようにするためで、頁も呼ぶと 2 回出る。
-  it('サーバから通知が届く環境（デスクトップ）では、頁は入力待ちの通知を呼ばず、受け取るかどうかだけを伝える', async () => {
+  // デスクトップでは入力待ちの通知をサーバーが決めて Rust 側が出す。ページが背面で止まっていても出るようにするためで、ページも呼ぶと 2 回出る。
+  it('サーバから通知が到着する環境（デスクトップ）では、ページは入力待ちの通知を呼ばず、受け取るかどうかだけを伝える', async () => {
     const n = { ...fakeNotifier(), serverFed: true, feed: vi.fn() };
     const { rt, wsHandlers } = await started(n);
     expect(n.feed).toHaveBeenLastCalledWith(true);
     wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'waiting')] });
     expect(n.show).not.toHaveBeenCalled();
-    // カードとバッジは今までどおり頁が出す。
+    // カードとバッジは今までどおりページが出す。
     expect(rt.getState().waitingToasts).toEqual(['s1']);
     expect(n.badge).toHaveBeenLastCalledWith(1);
     rt.dispatch({ kind: 'action', action: { type: 'notify.set', on: false } });
     expect(n.feed).toHaveBeenLastCalledWith(false);
     expect(n.feed).toHaveBeenCalledTimes(2);
   });
-  it('窓が前にあるときと、受け取らない設定のときは通知しない', async () => {
+  it('ウィンドウが前にあるときと、受け取らない設定のときは通知しない', async () => {
     const front = fakeNotifier({ background: false });
     (await started(front)).wsHandlers[0]!.onEvent({ type: 'live.update', live: [live('u1', 'waiting')] });
     expect(front.show).not.toHaveBeenCalled();
@@ -2074,7 +2074,7 @@ describe('入力待ちの知らせ', () => {
     expect(rt.getStore().notify).toEqual({ available: true, on: true, blocked: false });
   });
   describe('戻る時刻を過ぎた知らせ', () => {
-    /** 2026-10-05 の手元の時刻。 */
+    /** 2026-10-05 のこの PC の時刻。 */
     const at = (h: number, min = 0) => new Date(2026, 9, 5, h, min).getTime();
     const timed = (id: string, returnTime: string | null, note = 'timer の初回を表示'): SessionDto => ({ ...waitingSession(), id, providerSessionId: 'u-' + id, name: '会話 ' + id, live: null, state: { status: 'paused', note, returnOn: '2026-10-05', returnTime, setBy: 'conversation', setAt: 1, candidate: null } });
     async function startedAt(clock: { now: number }, sessions: SessionDto[], n = fakeNotifier(), seen?: string[]) {
@@ -2130,7 +2130,7 @@ describe('入力待ちの知らせ', () => {
       const again = await startedAt(clock, [timed('s1', '13:30')], fakeNotifier(), ['s1|2026-10-05 13:30']);
       expect(again.n.show).not.toHaveBeenCalled();
     });
-    it('窓が前にあるときと、通知を受け取らないときは、OS の通知を出さない（ベルの一覧には行が出る）', async () => {
+    it('ウィンドウが前にあるときと、通知を受け取らないときは、OS の通知を出さない（ベルの一覧には行が出る）', async () => {
       const clock = { now: at(14, 0) };
       const front = await startedAt(clock, [timed('s1', '13:30')], fakeNotifier({ background: false }));
       expect(front.rt.getState().returnSeen).toEqual(['s1|2026-10-05 13:30']);
@@ -2156,9 +2156,9 @@ describe('入力待ちの知らせ', () => {
     });
   });
   // OS やブラウザの許可は、hangar の外（システム設定、ブラウザの設定）で変わる。
-  // 窓が前面に戻ったときに読み直し、利用者が受け取ると選んでいれば、許可に合わせて受け取るを戻したり外したりする。
-  describe('窓が前面に戻ったときの許可の読み直し', () => {
-    /** 許可を外から書き換えられる偽の notifier。desktop は OS が許可を持つ殻、web はブラウザである。 */
+  // ウィンドウが前面に戻ったときに読み直し、利用者が受け取ると選んでいれば、許可に合わせて受け取るを戻したり外したりする。
+  describe('ウィンドウが前面に戻ったときの許可の読み直し', () => {
+    /** 許可を外から書き換えられる偽の notifier。desktop は OS が許可を持つ Rust 側、web はブラウザである。 */
     function mutableNotifier(kind: 'desktop' | 'web', initial: NotifyPermission) {
       let perm = initial;
       const base = fakeNotifier({ defaultOn: kind === 'desktop' });
@@ -2244,8 +2244,8 @@ describe('入力待ちの知らせ', () => {
       await flush();
       expect(h.rt.getStore().notify).toEqual({ available: false, on: false, blocked: false });
     });
-    it('読んでいる間にスイッチを切られたら、答えが届いた時点の選んだ値と状態で決める', async () => {
-      // 許可されたと届いても、切った後なので受け取るに戻さない。
+    it('読んでいる間にスイッチを切られたら、答えが到着した時点の選んだ値と状態で決める', async () => {
+      // 許可されたと到着しても、切った後なので受け取るに戻さない。
       const n = mutableNotifier('desktop', 'granted');
       const h = await boot2(n, true);
       let answer!: (p: NotifyPermission) => void;
@@ -2256,7 +2256,7 @@ describe('入力待ちの知らせ', () => {
       answer('granted');
       await flush();
       expect(h.rt.getStore().notify).toEqual({ available: true, on: false, blocked: false });
-      // 切られたと届いても、もう受け取っていないので設定の仕方は知らせない。
+      // 切られたと到着しても、もう受け取っていないので設定の仕方は知らせない。
       const m = mutableNotifier('desktop', 'granted');
       const k = await boot2(m, true);
       m.status.mockImplementationOnce(() => new Promise<NotifyPermission>((r) => { answer = r; }));
@@ -2354,7 +2354,7 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
     await flush();
     expect(readiness).toHaveBeenCalledTimes(2);
   });
-  it('起動のたびに、ホームの帯の確認のために準備の確かめを取る（セッションが 1 つも無いときに限らない）', async () => {
+  it('起動のたびに、ホームのバナーの確認のために準備の確かめを取る（セッションが 1 つも無いときに限らない）', async () => {
     const s1: SessionDto = sessionDto({ cwd: '/w' });
     for (const sessions of [[], [s1]]) {
       const readiness = vi.fn(async () => READY);
@@ -2367,7 +2367,7 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
       expect(rt.getStore().readiness).toEqual(READY);
     }
   });
-  it('起動のたびに、セットアップのすゝめの写しの場所と版を取る。取れなくても知らせず、札を出さない（null のまま）', async () => {
+  it('起動のたびに、セットアップのすゝめのコピーの場所と版を取る。取れなくても知らせず、カードを出さない（null のまま）', async () => {
     const guide = { path: '~/.agent-hangar/setup-guide.md', version: '0.7.0', sha: '3f9a1c2e', prompt: 'p' };
     const setupGuide = vi.fn(async () => guide);
     const { rt, wsHandlers } = harness({ setupGuide });
@@ -2386,7 +2386,7 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
     expect(failing.rt.getStore().setupGuide).toBeNull();
     expect(failing.rt.getState().toasts.filter((n) => n.message.includes('boom'))).toEqual([]);
   });
-  it('API や他の窓から claudePath が直されたら（settings.changed）、準備の確かめを取り直して帯を新しい答えにする', async () => {
+  it('API や他のウィンドウから claudePath が直されたら（settings.changed）、準備の確かめを取り直してバナーを新しい答えにする', async () => {
     const NOT_FOUND = { ...READY, tools: { ...READY.tools, claude: { path: null, ok: false, problem: 'unset' as const, version: null } } };
     const answers = [NOT_FOUND, READY];
     const readiness = vi.fn(async () => answers.shift() as never);
@@ -2424,7 +2424,7 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
       const rt = await run([PENDING, COMPLETE, COMPLETE]);
       expect(rt.getState().toasts.map((t) => t.message)).toEqual(['セットアップは完了しています。設定の「環境」でいつでも確認できます']);
     });
-    it('必須が済んで任意の行だけが残ったときは、帯が消えるので、任意が設定の「連携」に残ることをトーストで言う', async () => {
+    it('必須が済んで任意の行だけが残ったときは、バナーが消えるので、任意が設定の「連携」に残ることをトーストで言う', async () => {
       const rt = await run([PENDING, OPTIONAL_LEFT, OPTIONAL_LEFT]);
       expect(rt.getState().toasts.map((t) => t.message)).toEqual(['必要な準備は完了しました。MCP とステータスラインは設定の「連携」で設定できます']);
     });
@@ -2472,7 +2472,7 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
     expect(rt.getStore().readiness).toEqual(older);
     expect(rt.getStore().compat).toBeNull();
   });
-  it('ずれ有りの答えのずれの中身が遅れて着いても、その後に届いた「ずれ無し」の答えの後では store に入れない', async () => {
+  it('ずれ有りの答えのずれの中身が遅れて着いても、その後に到着した「ずれ無し」の答えの後では store に入れない', async () => {
     const DETAIL = { verifiedVersion: '2.1.292', localVersion: '2.1.300', drifts: [{ contract: 'registry' as const, value: 'status=compacting', version: '2.1.300', count: 1, firstSeenAt: 1, lastSeenAt: 2 }] };
     const withDrifts = { ...READY, compat: { verifiedVersion: '2.1.292', localVersion: '2.1.300', driftCount: 1 } };
     let resolveCompat: (v: typeof DETAIL) => void = () => {};
@@ -2517,11 +2517,11 @@ describe('設定の欄ごとの保存と準備の確かめ（ランタイム）'
   });
 });
 
-/** updater を持たない殻の口（版を答えない）。 */
+/** updater を持たない Rust 側の口（版を答えない）。 */
 const noUpdate = () => ({ status: vi.fn(async () => { throw new Error('not allowed'); }), check: vi.fn(), download: vi.fn(), install: vi.fn() });
 
-describe('殻の操作（ランタイム）', () => {
-  it('殻があれば、ログを開くと再起動を殻に頼む', async () => {
+describe('Rust 側の操作（ランタイム）', () => {
+  it('デスクトップアプリがあれば、ログを開くと再起動を Rust 側に頼む', async () => {
     const desktop = { openLog: vi.fn(async () => {}), restart: vi.fn(async () => {}), pickFolder: vi.fn(async () => null), applyConfigSync: vi.fn(), restoreConfigSync: vi.fn(), setupIntegration: vi.fn(), update: noUpdate() };
     const { rt } = harness({}, { desktop });
     rt.start();
@@ -2532,7 +2532,7 @@ describe('殻の操作（ランタイム）', () => {
     expect(desktop.openLog).toHaveBeenCalled();
     expect(desktop.restart).toHaveBeenCalled();
   });
-  it('殻が updater を持てば、起動したら確認して Store の update に置き、画面の操作を殻に頼む', async () => {
+  it('Rust 側が updater を持てば、起動したら確認して Store の update に置き、画面の操作を Rust 側に頼む', async () => {
     const update = { status: vi.fn(async () => ({ current: '1.4.2', done: 0, total: null })), check: vi.fn(async () => ({ version: '1.5.0', notes: null })), download: vi.fn(async () => {}), install: vi.fn(async () => {}) };
     const desktop = { openLog: vi.fn(async () => {}), restart: vi.fn(async () => {}), pickFolder: vi.fn(async () => null), applyConfigSync: vi.fn(), restoreConfigSync: vi.fn(), setupIntegration: vi.fn(), update };
     const { rt } = harness({}, { desktop });
@@ -2547,7 +2547,7 @@ describe('殻の操作（ランタイム）', () => {
     await flush();
     expect(update.install).toHaveBeenCalledTimes(1);
   });
-  it('殻が断ったらトーストで知らせる', async () => {
+  it('Rust 側が断ったらトーストで知らせる', async () => {
     const desktop = { openLog: vi.fn(async () => { throw new Error('denied'); }), restart: vi.fn(async () => {}), pickFolder: vi.fn(async () => null), applyConfigSync: vi.fn(), restoreConfigSync: vi.fn(), setupIntegration: vi.fn(), update: noUpdate() };
     const { rt } = harness({}, { desktop });
     rt.start();
@@ -2555,7 +2555,7 @@ describe('殻の操作（ランタイム）', () => {
     await flush();
     expect(rt.getState().toasts.map((t) => t.message)).toEqual(['ログを開けませんでした: denied']);
   });
-  it('殻の無いブラウザでは desktop が偽で、コピーはクリップボードに書く', async () => {
+  it('デスクトップアプリの無いブラウザでは desktop が偽で、コピーはクリップボードに書く', async () => {
     const clipboard = vi.fn(async () => {});
     const { rt } = harness({}, { clipboard });
     rt.start();
@@ -2617,7 +2617,7 @@ describe('セッションの状態', () => {
     expect(rejectSessionState).toHaveBeenCalledWith('s1');
     expect(rt.getState().toasts.at(-1)).toMatchObject({ level: 'error', message: 'Paused にはリマインダーの日付が要ります' });
   });
-  // #563：起こす条件は明示で送り、結び付けを作れなかったときだけ、Paused は確定したまま一文で知らせる。
+  // #563：起動する条件は明示で送り、結び付けを作れなかったときだけ、Paused は確定したまま一文で知らせる。
   it('wakeOn を本文に載せて送り、wake の失敗は一文のトーストにする（作れたときは出さない）', async () => {
     const wakeOn = { repo: 'acme/app', pr: 567, when: 'ci_done' as const };
     const answers: ({ wake?: { status: 'created' | 'no_admin' | 'failed'; message?: string } })[] = [{ wake: { status: 'created' } }, { wake: { status: 'failed', message: 'other_pc' } }, { wake: { status: 'no_admin' } }, {}];
@@ -2638,7 +2638,7 @@ describe('セッションの状態', () => {
     expect(rt.getState().toasts.at(-1)).toMatchObject({ level: 'error', message: '他の PC で実行中' });
     rt.emit({ type: 'session.state.confirm', id: 's1', wakeOn });
     await flush();
-    expect(rt.getState().toasts.at(-1)).toMatchObject({ level: 'error', message: '起こす設定を登録できませんでした' });
+    expect(rt.getState().toasts.at(-1)).toMatchObject({ level: 'error', message: '再開の設定を登録できませんでした' });
   });
 });
 
@@ -2885,7 +2885,7 @@ describe('設定の同期（作り直した実装）', () => {
     expect(api.configInbox).toHaveBeenCalledTimes(2);
   });
 
-  it('殻があれば、承認した項目を指示書にしてから殻の確認へ進み、書けたら状態を取り直してダイアログを閉じる', async () => {
+  it('デスクトップアプリがあれば、承認した項目を指示書にしてから Rust 側の確認へ進み、書けたら状態を取り直してダイアログを閉じる', async () => {
     const desktop = desktopOf(async () => shellOutcome('applied', '適用しました。'));
     const { rt, api } = withConfig(cfg(), { configSyncState: vi.fn(async () => cfg({ backups: 1 })), configPutOrder: vi.fn(async () => ({ createdAt: 1, items: [{ id: 'file:CLAUDE.md', kind: 'claude-md' as const, op: 'overwrite' as const, take: 'remote' as const, fromDeviceId: 'd', sha256: 's', target: 'CLAUDE.md' }] })) }, { desktop });
     rt.start();
@@ -2901,7 +2901,7 @@ describe('設定の同期（作り直した実装）', () => {
     expect(rt.getStore().configSync?.backups).toBe(1);
   });
 
-  it('Hangar の設定だけの適用で、指示書に書く項目が残らなければ、殻を呼ばずに適用済みとして閉じる', async () => {
+  it('Hangar の設定だけの適用で、指示書に書く項目が残らなければ、Rust 側を呼ばずに適用済みとして閉じる', async () => {
     const desktop = desktopOf(async () => shellOutcome('none', '適用内容がありません'));
     const { rt, api } = withConfig(cfg(), { configPutOrder: vi.fn(async () => ({ createdAt: 1, items: [] })), configSyncState: vi.fn(async () => cfg()) }, { desktop });
     rt.start();
@@ -2916,7 +2916,7 @@ describe('設定の同期（作り直した実装）', () => {
     expect(api.configSyncState).toHaveBeenCalled();
   });
 
-  it('殻の確認で取り消されたら、書いていないので閉じず、押せる状態に戻す。失敗は赤で知らせる', async () => {
+  it('Rust 側の確認で取り消されたら、書いていないので閉じず、押せる状態に戻す。失敗は赤で知らせる', async () => {
     let next = shellOutcome('cancelled', '適用しませんでした。');
     const desktop = desktopOf(async () => next);
     const { rt, api } = withConfig(cfg(), {}, { desktop });
@@ -2935,7 +2935,7 @@ describe('設定の同期（作り直した実装）', () => {
     expect(rt.getState().overlay).toEqual({ kind: 'configSync', part: 'approve', working: false });
   });
 
-  it('殻が無いブラウザでは、指示書を書いたところで止め、ターミナルで実行するよう知らせて閉じる', async () => {
+  it('デスクトップアプリが無いブラウザでは、指示書を書いたところで止め、ターミナルで実行するよう知らせて閉じる', async () => {
     const { rt, api } = withConfig(cfg());
     rt.start();
     await flush();
@@ -2947,7 +2947,7 @@ describe('設定の同期（作り直した実装）', () => {
     expect(toasts(rt)[0]![1]).toContain('適用内容を保存しました');
   });
 
-  it('指示書を書けなかったら、殻の確認へ進まず、理由を赤で知らせて押せる状態に戻す', async () => {
+  it('指示書を書けなかったら、Rust 側の確認へ進まず、理由を赤で知らせて押せる状態に戻す', async () => {
     const desktop = desktopOf(async () => shellOutcome('applied'));
     const { rt } = withConfig(cfg(), { configPutOrder: vi.fn(async () => { throw new Error('適用する項目が選択されていません'); }) }, { desktop });
     rt.start();
@@ -2960,7 +2960,7 @@ describe('設定の同期（作り直した実装）', () => {
     expect(rt.getState().overlay).toEqual({ kind: 'configSync', part: 'review', working: false });
   });
 
-  it('すでにある指示書のやり直しは指示書を書き直さず、殻の確認だけへ進む。取り消しは指示書を消す', async () => {
+  it('すでにある指示書のやり直しは指示書を書き直さず、Rust 側の確認だけへ進む。取り消しは指示書を消す', async () => {
     const desktop = desktopOf(async () => shellOutcome('applied'));
     const { rt, api } = withConfig(cfg({ applyOrder: { count: 2, createdAt: 1 } }), {}, { desktop });
     rt.start();
@@ -2974,7 +2974,7 @@ describe('設定の同期（作り直した実装）', () => {
     expect(api.configDeleteOrder).toHaveBeenCalledTimes(1);
   });
 
-  it('世代へ戻すのは殻の命令へ名前だけを渡し、戻せたら状態を取り直す', async () => {
+  it('世代へ戻すのは Rust 側の命令へ名前だけを渡し、戻せたら状態を取り直す', async () => {
     const desktop = desktopOf(async () => shellOutcome('applied'), async () => shellOutcome('restored', '復元しました。'));
     const { rt, api } = withConfig(cfg({ backups: 2 }), {}, { desktop });
     rt.start();
@@ -3039,7 +3039,7 @@ describe('ランタイムの文（英語）', () => {
     await flush();
     expect(toasts(rt)).toEqual(['Could not open in iTerm2, so opened in Terminal.app instead']);
   });
-  it('殻の操作の失敗は、英語の頭に原因を添える', async () => {
+  it('Rust 側の操作の失敗は、英語の頭に原因を添える', async () => {
     const desktop = { openLog: vi.fn(async () => { throw new Error('denied'); }), restart: vi.fn(async () => { throw new Error('busy'); }), pickFolder: vi.fn(async () => { throw new Error('gone'); }), applyConfigSync: vi.fn(), restoreConfigSync: vi.fn(), setupIntegration: vi.fn(), update: noUpdate() };
     const { rt } = await startedEnglish({}, { desktop });
     rt.emit({ type: 'shell.openLog' });
@@ -3048,7 +3048,7 @@ describe('ランタイムの文（英語）', () => {
     await flush();
     expect(toasts(rt)).toEqual(['Could not open the log: denied', 'Could not restart: busy', 'Could not select the folder: gone']);
   });
-  it('殻の返事が読めなかったときは、英語の文を知らせる', async () => {
+  it('Rust 側の返事が読めなかったときは、英語の文を知らせる', async () => {
     const desktop = { openLog: vi.fn(), restart: vi.fn(), pickFolder: vi.fn(), applyConfigSync: vi.fn(), restoreConfigSync: vi.fn(async () => ({ status: 'failed' as const, message: null, generation: null })), setupIntegration: vi.fn(), update: noUpdate() };
     const { rt } = await startedEnglish({}, { desktop });
     rt.emit({ type: 'configSync.restore', name: '20261010-120000' });
@@ -3109,7 +3109,7 @@ describe('連携の書き込み（setup.run）', () => {
   const desktopWith = (setup: () => Promise<unknown>) => ({ openLog: vi.fn(), restart: vi.fn(), pickFolder: vi.fn(), applyConfigSync: vi.fn(), restoreConfigSync: vi.fn(), setupIntegration: vi.fn(setup), update: noUpdate() });
   const toasts = (rt: ReturnType<typeof harness>['rt']) => rt.getState().toasts.map((t) => [t.level, t.message]);
 
-  it('殻に対象を頼み、書けたら知らせは出さずに、ステータスライン、シェル連携、準備の確かめを取り直す', async () => {
+  it('Rust 側に対象を頼み、書けたら知らせは出さずに、ステータスライン、シェル連携、準備の確かめを取り直す', async () => {
     const desktop = desktopWith(async () => ({ status: 'written', message: '書き込みました。', code: null }));
     const { rt, api } = harness({}, { desktop: desktop as never });
     rt.start();
@@ -3138,7 +3138,7 @@ describe('連携の書き込み（setup.run）', () => {
     expect(rt.getState().setupRunning).toBeNull();
   });
 
-  it('殻が無ければ（ブラウザ）、何も書かずに押せる状態へ戻す', async () => {
+  it('デスクトップアプリが無ければ（ブラウザ）、何も書かずに押せる状態へ戻す', async () => {
     const { rt } = harness();
     rt.start();
     await flush();
@@ -3182,7 +3182,7 @@ describe('中断の群（ランタイム）', () => {
   });
 });
 
-// 窓が隠れている間は、配信を Store に当てるだけで画面へは出さない（2026-10-14、0.6.1）。
+// ウィンドウが隠れている間は、配信を Store に当てるだけで画面へは出さない（2026-10-14、0.6.1）。
 // 見えたときに 1 回だけ描かせる。入力待ちの知らせ（Mediator）は今までどおり Store の変化で動く。
 describe('隠れている間の配信', () => {
   it('隠れている間の配信は Store に当てるが購読者へは知らせず、見えたときに 1 回だけ知らせる', async () => {
@@ -3206,14 +3206,14 @@ describe('隠れている間の配信', () => {
     // 見えている間は今までどおりその場で知らせる。
     h.wsHandlers[0]!.onEvent({ type: 'session.upsert', session: { ...base, name: 'z' } });
     expect(notified).toBe(2);
-    // 隠れている間に何も届かなければ、見えても知らせない。
+    // 隠れている間に何も到着しなければ、見えても知らせない。
     for (const cb of visible) cb();
     expect(notified).toBe(2);
   });
 });
 
 describe('git の表示（ランタイム）', () => {
-  it('開いたままのプロジェクト画面のブランチと worktree は、周期と、窓が前に戻ったときに読み直す', async () => {
+  it('開いたままのプロジェクト画面のブランチと worktree は、周期と、ウィンドウが前に戻ったときに読み直す', async () => {
     const projectGit = vi.fn(async () => ({ root: null, worktrees: [] }));
     const visible = new Set<() => void>();
     const p1: ProjectDto = { id: 'p1', name: 'p1', status: 'active', isScratch: false, path: '/w/p1', resolved: true, lastActivityAt: null, runningCount: 0, openTodoCount: 0, updatedAt: 0, unresolved: null };
@@ -3242,7 +3242,7 @@ describe('git の表示（ランタイム）', () => {
     await flush();
     expect(projectGit).toHaveBeenCalledTimes(3);
   });
-  /** プロジェクト画面を開いた状態まで進める。読み直しの周期と、窓が前に戻ったときの合図も返す。 */
+  /** プロジェクト画面を開いた状態まで進める。読み直しの周期と、ウィンドウが前に戻ったときの合図も返す。 */
   async function projectOpen(projectGit: ApiClient['projectGit']) {
     const visible = new Set<() => void>();
     const p1: ProjectDto = { id: 'p1', name: 'p1', status: 'active', isScratch: false, path: '/w/p1', resolved: true, lastActivityAt: null, runningCount: 0, openTodoCount: 0, updatedAt: 0, unresolved: null };
@@ -3256,7 +3256,7 @@ describe('git の表示（ランタイム）', () => {
     const front = () => { for (const cb of visible) cb(); };
     return { ...h, poll, front };
   }
-  it('開いたときの読み込みの失敗は札にする。周期と窓が前に戻ったときの読み直しの失敗は札にしない（積もらない）', async () => {
+  it('開いたときの読み込みの失敗は通知カードにする。周期とウィンドウが前に戻ったときの読み直しの失敗は通知カードにしない（積もらない）', async () => {
     const projectGit = vi.fn(async (): Promise<never> => { throw new Error('500 /api/projects/p1/git'); });
     const { rt, poll, front } = await projectOpen(projectGit);
     rt.emit({ type: 'project.git.load', projectId: 'p1' });
@@ -3271,7 +3271,7 @@ describe('git の表示（ランタイム）', () => {
     // 裏の読み直しは失敗してもプロジェクトを外さない（404 でないものは、無いとは限らない）。
     expect(rt.getStore().projects.p1).toBeDefined();
   });
-  it('読み直しでプロジェクトが無い（404）と分かったら、Store から外し、札は出さず、それ以後は読まない', async () => {
+  it('読み直しでプロジェクトが無い（404）と分かったら、Store から外し、通知カードは出さず、それ以後は読まない', async () => {
     let gone = false;
     const projectGit = vi.fn(async () => {
       if (gone) throw new ApiNotFoundError('プロジェクトが未検出');
@@ -3281,7 +3281,7 @@ describe('git の表示（ランタイム）', () => {
     rt.emit({ type: 'project.git.load', projectId: 'p1' });
     await flush();
     expect(rt.getStore().projectGit.p1).toBeDefined();
-    // 画面の外（別の窓、CLI、同期）で一覧から削除された。
+    // 画面の外（別のウィンドウ、CLI、同期）で一覧から削除された。
     gone = true;
     poll();
     await flush();
@@ -3314,8 +3314,8 @@ describe('git の表示（ランタイム）', () => {
   });
 });
 
-describe('スマホの解除の「元に戻す」の間に頁を閉じる', () => {
-  it('pagehide か beforeunload が来たら、待っている解除を殻へすぐ送り、止めたら聞かない', async () => {
+describe('スマホの解除の「元に戻す」の間にページを閉じる', () => {
+  it('pagehide か beforeunload が来たら、待っている解除を Rust 側へすぐ送り、止めたら聞かない', async () => {
     const hide = new Set<() => void>();
     const revoke = vi.fn(async (id: string) => ({ ok: true as const, value: { id, kind: 'mobile' as const, joinedAt: 1, lastSeenAt: 2, revokedAt: 3, expiresAt: null } }));
     const cloud = { joinCheck: vi.fn(), joinRequest: vi.fn(), joinPoll: vi.fn(), revoke, leave: vi.fn() };
@@ -3386,7 +3386,7 @@ describe('既読', () => {
     expect(h.api.markSeen).toHaveBeenCalledTimes(1);
     expect(h.api.markSeen).toHaveBeenCalledWith('s1');
   });
-  it('開いて見ている間に増えた分は、窓が前にあれば送り、裏なら送らず、前に出たときに送る', async () => {
+  it('開いて見ている間に増えた分は、ウィンドウが前にあれば送り、裏なら送らず、前に出たときに送る', async () => {
     let shown = true;
     const visible = new Set<() => void>();
     const h = harness({}, { visible: () => shown, onWindowVisible: (cb) => { visible.add(cb); return () => visible.delete(cb); } });
@@ -3407,7 +3407,7 @@ describe('既読', () => {
   });
 });
 
-describe('閉じている間に溜まったイベントの札の読み込み（#563）', () => {
+describe('閉じている間に溜まったイベントの通知カードの読み込み（#563）', () => {
   const held = [{ bindingId: 'b1', facts: [{ source: 'github' as const, event: 'ci_done', repo: 'o/r', number: 3, receivedAt: 1 }] }];
   const cloud = { ...boot, sync: { ...syncStatus, workerCompat: 12 } } as BootstrapDto;
   it('イベントを使える PC では、起動のたびに溜まった山を読む。使えない PC では読まない', async () => {
@@ -3428,7 +3428,7 @@ describe('閉じている間に溜まったイベントの札の読み込み（#
     expect(offApi).not.toHaveBeenCalled();
     expect(off.rt.getStore().heldEvents).toEqual([]);
   });
-  it('サーバの events.held を受けたら読み直す。起動のあとに積まれた分も札になる', async () => {
+  it('サーバの events.held を受けたら読み直す。起動のあとに積まれた分も通知カードになる', async () => {
     let now: typeof held = [];
     const heldEvents = vi.fn(async () => ({ held: now }));
     const { rt, wsHandlers } = harness({ bootstrap: vi.fn(async () => cloud), heldEvents });

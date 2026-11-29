@@ -3,7 +3,7 @@ import type { Input, State, Step } from './types.ts';
 
 /**
  * cloud 領域：参加コードでの参加と「PC を追加」、PC の解除と、この PC の参加の解除。
- * 段（接続先の確認、承認待ち、解除中など）は殻の命令とサーバーの結果で、Runtime しか知らない事実なので、Store が持つ（store/cloudMember.ts）。
+ * 段（接続先の確認、承認待ち、解除中など）は Rust 側の命令とサーバーの結果で、Runtime しか知らない事実なので、Store が持つ（store/cloudMember.ts）。
  * ここは画面の操作を効果にするだけで、State は変えない（更新の update.ts と同じ作り）。
  * 効果は Runtime が runtime/cloudMember.ts の run に渡す。
  */

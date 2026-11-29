@@ -11,7 +11,7 @@ export type ProjectNowItem = { kind: 'waiting' | 'running' | 'pending' | 'sugges
 
 /**
  * 名前の下に出す場所。
- * outside は親フォルダの外にあるときのパス、missing はこの PC でパスが見つからないとき（赤い札から場所の再指定へ進む）である。
+ * outside は親フォルダの外にあるときのパス、missing はこの PC でパスが見つからないとき（赤いラベルから場所の再指定へ進む）である。
  * 親フォルダの下にあるなら null で、何も出さない。
  */
 export type ProjectPlace = { kind: 'outside'; path: string } | { kind: 'missing' };
@@ -43,7 +43,7 @@ const SHOWN_STATUSES = ['active', 'paused', 'done'] as const;
 
 /**
  * プロジェクトの実行中と入力待ちの数。
- * ホームと同じ数え方にするため、サーバの runningCount（入力待ちを含み、起動中を含まない）は使わず、手元のセッションから数える。
+ * ホームと同じ数え方にするため、サーバの runningCount（入力待ちを含み、起動中を含まない）は使わず、ローカルのセッションから数える。
  */
 export function liveCountsOf(store: Store, projectId: string, alive: Set<string> = aliveAnywhere(store)): { running: number; waiting: number } {
   let running = 0;
@@ -59,8 +59,8 @@ export function liveCountsOf(store: Store, projectId: string, alive: Set<string>
 
 /**
  * 親フォルダの外にあるときのパス。下にあるものは null（直下でも深くても、場所は出さない）。
- * 親フォルダがまだ分からないとき（設定が届く前）は、下にあるかを言えないので、パスをそのまま返す。
- * フォルダ名は NFD で届くことがあるので、比べるときは NFC にそろえる。
+ * 親フォルダがまだ分からないとき（設定が到着する前）は、下にあるかを言えないので、パスをそのまま返す。
+ * フォルダ名は NFD で到着することがあるので、比べるときは NFC にそろえる。
  * Windows のパスは、区切りの違いと大文字小文字を同じとみなす（lib/paths.ts の isUnder）。
  */
 export function placeOutside(path: string | null, workspaceRoot: string): string | null {
@@ -70,7 +70,7 @@ export function placeOutside(path: string | null, workspaceRoot: string): string
 }
 
 /**
- * そのプロジェクトのセッションに付いたリマインダーのうち、いちばん近いものの札の文。無ければ null。
+ * そのプロジェクトのセッションに付いたリマインダーのうち、いちばん近いもののラベルの文。無ければ null。
  * プロジェクト自身はリマインダーを持たない。見るのは、Paused で日付のあるセッションだけである。
  * 「近い」は日付の早いもの（同じ日は時刻の早いもの、時刻なしは「その日のうち」として時刻つきの後）で、過ぎたものも数える。
  * 見落としたものが、先の予定より前に出る。

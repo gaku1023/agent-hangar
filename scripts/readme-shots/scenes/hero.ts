@@ -1,4 +1,4 @@
-// hero：いま何が起きているか。生きた会話を開き、端末と右欄が台本どおりに進むところを撮る。
+// hero：いま何が起きているか。生きた会話を開き、端末と右欄がスクリプトどおりに進むところを撮る。
 import type { Scene } from '../kit.ts';
 
 const NAME = 'EXIF の撮影日時をタグにする';
@@ -43,7 +43,7 @@ const scene: Scene = {
     await (await c.sidebarItem(page, NAME)).click();
     await c.sleep(1400);
     c.gate('hero');
-    await c.until('hero の台本', c.transcriptHas('テストは 3 本とも通っています'), 40_000);
+    await c.until('hero のスクリプト', c.transcriptHas('テストは 3 本とも通っています'), 40_000);
     await c.sleep(1800);
     await rec.save('hero');
     await close();

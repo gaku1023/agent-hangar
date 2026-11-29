@@ -3,7 +3,7 @@ import { MessageError, msg } from '../i18n/message.ts';
 
 /**
  * 結び付けの入力の検査。
- * HTTP の道（routes/events.ts）と MCP の道具（mcp/eventTools.ts）と状態の保存（sessions/states.ts）が共有する。
+ * HTTP の道（routes/events.ts）と MCP のツール（mcp/eventTools.ts）と状態の保存（sessions/states.ts）が共有する。
  * 誤りは MessageError にして、何も書かない。
  */
 
@@ -18,7 +18,7 @@ const isPr = (v: unknown): v is number => typeof v === 'number' && Number.isSafe
 const strList = (v: unknown): string[] | null => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]).map((x) => x.trim()).filter(Boolean) : null);
 
 /**
- * Paused を起こす条件。
+ * Paused を再開する条件。
  * 形が違えば断る。
  */
 export function parseWakeOn(v: unknown): WakeOn {

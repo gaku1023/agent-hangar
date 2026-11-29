@@ -20,10 +20,10 @@ import type { TargetStore } from './targets/types.ts';
  *
  * - 戻し方は項目の指す先で決まる。ファイルの項目（file、codex-file、opencode-file、メモリ）は、そのファイルを世代の中身へ。世代の時点で無かったファイルは消す。
  *   settings.json の鍵の項目（settings:、フック、プラグイン）は、世代の settings.json のその鍵の値だけを今の settings.json へ書く（世代の時点で無かった鍵は消す）。ほかの鍵は触らない。
- *   フックが伴う台本のファイルは戻さない。手で戻すか、世代まるごとの戻しを使う。
+ *   フックが伴うスクリプトのファイルは戻さない。手で戻すか、世代まるごとの戻しを使う。
  * - Codex の config.toml の鍵、opencode の JSON の鍵、MCP のサーバー、hangar の好みは、この仕組みでは戻せない（restorableItem が偽）。
  *   hangar の好みは控えの世代そのものを取らない。
- * - 戻す前の今の状態は、置き場ごとに kind 'restore' の世代として控える。失敗したら、その世代から元へ戻す。
+ * - 戻す前の今の状態は、保存先ごとに kind 'restore' の世代として控える。失敗したら、その世代から元へ戻す。
  * - config_base のその項目は、世代が控えた適用前の値へ戻す。
  * - 履歴から戻したときは、config_history.undone に項目の id を足す。
  */
@@ -169,7 +169,7 @@ function settingsAfter(g: Group, read: (abs: string) => Buffer | null): string {
 }
 
 export type ItemRestorePlan = {
-  /** 戻す世代の名前と対象。置き場が複数なら、1 つ目。 */
+  /** 戻す世代の名前と対象。保存先が複数なら、1 つ目。 */
   name: string;
   target: string;
   /** 書き戻すファイルと、世代の時点で無かったため消すファイル（設定の入れ物からの相対パス）。 */
@@ -212,7 +212,7 @@ export type ItemRestoreResult = {
   items: string[];
   restored: string[];
   removed: string[];
-  /** 戻す前の状態を控えた世代（置き場ごと）。これを戻せば、戻しを取り消せる。 */
+  /** 戻す前の状態を控えた世代（保存先ごと）。これを戻せば、戻しを取り消せる。 */
   safeties: { target: string; name: string }[];
   /** safeties の 1 つ目の名前。 */
   safety: string | null;

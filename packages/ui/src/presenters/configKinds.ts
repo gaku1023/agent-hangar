@@ -43,7 +43,7 @@ const shown = (kind: ConfigKindKey, s: SettingsDto | null): boolean => {
 
 export type KindRowProps = {
   key: ConfigKindKey; name: string;
-  /** 手元の項目の数。送るものの一覧がまだ無ければ null（会話の本文は数えない）。 */
+  /** ローカルの項目の数。送るものの一覧がまだ無ければ null（会話の本文は数えない）。 */
   count: number | null;
   mode: ConfigKindMode;
   /** 切と自動の 2 つだけを取る（会話の本文）。 */
@@ -83,7 +83,7 @@ export function presentKinds(store: Store, t: Translate): KindsProps {
   return { left: bundles.filter((b) => LEFT.includes(b.id)), right: bundles.filter((b) => !LEFT.includes(b.id)) };
 }
 
-/** ヘッダの札の件数。確認の件数（askCount と競合）と、自動で入って未読の回数。0 は null で、札を出さない。 */
+/** ヘッダのバッジの件数。確認の件数（askCount と競合）と、自動で入って未読の回数。0 は null で、バッジを出さない。 */
 export function presentSyncBadges(c: ConfigSyncDto | null): { ask: number | null; quiet: number | null } {
   if (!c) return { ask: null, quiet: null };
   const ask = (c.askCount ?? 0) + c.conflicts;
@@ -97,9 +97,9 @@ export type HistoryBatchProps = { id: number; when: string; from: string | null;
 export type InboxProps = {
   ask: InboxItemProps[]; conflicts: InboxItemProps[]; history: HistoryBatchProps[];
   autoError: string | null;
-  /** 戻す入口を出すか（殻が restoreConfigHistory を持つとき）。 */
+  /** 戻す入口を出すか（Rust 側が restoreConfigHistory を持つとき）。 */
   canRestore: boolean;
-  /** 自動で入って、まだ開いていない回数。履歴の見出しの札と、既読の口を呼ぶかどうかに使う。 */
+  /** 自動で入って、まだ開いていない回数。履歴の見出しのバッジと、既読の口を呼ぶかどうかに使う。 */
   unseen: number;
 };
 

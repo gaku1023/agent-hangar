@@ -39,11 +39,11 @@ describe('裏だけ動いているセッションの見せ方', () => {
     const items = presentPalette({ ...initialState(), overlay: { kind: 'palette' } }, store, 'name-a', NOW)!.sections.flatMap((s) => s.items);
     expect(items.find((i) => i.id === 'session:a')).toMatchObject({ lead: { kind: 'dot', live: 'busy', aside: true }, meta: 'バックグラウンドで作業中 3 分' });
   });
-  it('ホームの札は、いまの手を出さず、指揮役が空いていることを言う', () => {
+  it('ホームのカードは、いまの手を出さず、指揮役が空いていることを言う', () => {
     const card = presentHome(initialState(), storeWith(), NOW).running.find((c) => c.id === 'a');
     expect(card).toMatchObject({ live: 'busy', aside: true, activity: null, intent: null, note: 'バックグラウンドでシェルを実行中。メイン会話は入力可能' });
   });
-  it('セッション画面の帯は「バックグラウンドで作業中」と裏のシェルを言い、灯は裏だけの色', () => {
+  it('セッション画面のバナーは「バックグラウンドで作業中」と裏のシェルを言い、灯は裏だけの色', () => {
     const p = presentSession(initialState(), storeWith(), NOW, 'a');
     expect(p).toMatchObject({ live: 'busy', aside: true });
     expect(p.strip).toMatchObject({ tone: 'aside', state: 'バックグラウンドで作業中', detail: 'シェルが実行中' });

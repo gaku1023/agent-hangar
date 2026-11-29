@@ -5,8 +5,8 @@ import { Pager, pageButtons } from './Pager.tsx';
 
 const props = (over: Partial<PagerProps> = {}): PagerProps => ({ page: 1, pageCount: 25, size: 50, sizes: [25, 50, 100, 200], from: 1, to: 50, total: 1223, ...over });
 
-describe('ページ送りの帯（A4）', () => {
-  it('範囲・番号・ページの入力・件数を 1 本の帯に並べる', () => {
+describe('ページ送りのバー（A4）', () => {
+  it('範囲・番号・ページの入力・件数を 1 本のバーに並べる', () => {
     render(<Pager label="セッション" pager={props({ page: 3, from: 101, to: 150 })} onPage={vi.fn()} onSize={vi.fn()} />);
     const nav = screen.getByRole('navigation', { name: 'セッションのページ' });
     expect(within(nav).getByText('101–150')).toBeInTheDocument();

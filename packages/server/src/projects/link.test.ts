@@ -6,7 +6,7 @@ import { openDb, type Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import { enclosingProject, fillProjectRemotes, linkCandidateFor, placelessProjects, registeredAt } from './link.ts';
 
-// ほかの PC から届いたプロジェクトと、この PC のフォルダを結び付ける候補（2026-10-14）。
+// ほかの PC から到着したプロジェクトと、この PC のフォルダを結び付ける候補（2026-10-14）。
 // 強い一致は git の remote が同じもの、弱い一致は名前が同じで remote が食い違わないもの。
 
 let tmp: string;

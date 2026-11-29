@@ -14,15 +14,15 @@ const header = (usage: Omit<typeof base, 'fiveHour'> & { fiveHour: number | null
   <ActionRoot onAction={() => {}}><Header indexLabel={null} usage={usage} account={null} sync={syncFixture({ visible: false, state: 'off', label: '' })} notices={{ rows: [], unread: 0, keys: [], label: '通知' }} newSession={{}} /></ActionRoot>
 );
 
-describe('ヘッダの使用量の頭の札（U1）', () => {
+describe('ヘッダの使用量の頭のラベル（U1）', () => {
   beforeEach(() => { vi.mocked(fadeIn).mockClear(); });
-  it('Codex の枠が無ければ札を出さず、動かさない', () => {
+  it('Codex の枠が無ければラベルを出さず、動かさない', () => {
     const { container, rerender } = render(header(base));
     expect(container.querySelector('.gauge-agent')).toBeNull();
     rerender(header({ ...base, fiveHour: 20 }));
     expect(fadeIn).not.toHaveBeenCalled();
   });
-  it('枠の先頭に Claude・Codex の札は出さず（どのエージェントかは顔の印で分かる）、エージェントが替わったときだけ fadeIn で入れ替える', () => {
+  it('枠の先頭に Claude・Codex のラベルは出さず（どのエージェントかは顔の印で分かる）、エージェントが替わったときだけ fadeIn で入れ替える', () => {
     const { container, rerender } = render(header(claude));
     expect(container.querySelector('.gauge-agent')).toBeNull();
     expect(container.querySelector('.gauges')).not.toHaveTextContent('Claude');
@@ -36,7 +36,7 @@ describe('ヘッダの使用量の頭の札（U1）', () => {
 });
 
 describe('ヘッダの 5 時間の計器', () => {
-  it('週だけが届いたら 5 時間の計器を出さない。止まっている間は出す', () => {
+  it('週だけが到着したら 5 時間の計器を出さない。止まっている間は出す', () => {
     const { container, rerender } = render(header({ ...base, fiveHour: null }));
     expect(container.querySelector('[aria-label="5 時間の使用率"]')).toBeNull();
     expect(container.querySelector('[aria-label="週の使用率"]')).not.toBeNull();

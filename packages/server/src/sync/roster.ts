@@ -38,9 +38,9 @@ const copy = (r: RosterRead): RosterRead => ({ version: r.version, roster: struc
  * 封じた名簿（`GET /roster`、`PUT /roster`）と、自分宛ての keybox（`GET /keyboxes`）の読み書き。
  *
  * 名簿は今の世代の `/roster` の鍵で封じ、AAD に書いた後の版の番号を入れる。
- * 開くときは手元の世代を新しい順に試す（GET /roster の応答は封じた世代を名乗らない）。
+ * 開くときはローカルの世代を新しい順に試す（GET /roster の応答は封じた世代を名乗らない）。
  * 読んだ名簿はメモリに持ち、invalidate されるまで、版が cloud.json の rosterVersion と同じ間は Worker に読みに行かない。
- * 名簿の印の行を見たら invalidate し、次の read で読み直す。読み直した版が手元と同じなら開き直さない。
+ * 名簿の印の行を見たら invalidate し、次の read で読み直す。読み直した版がローカルと同じなら開き直さない。
  *
  * 書き換え（update）は版の番号つきの条件付き更新で、409 なら読み直して fn を当て直す。
  * 2 台が同時に書き換えても、後から書く方が先の変更の上に当て直すので、どちらの変更も残る。
@@ -75,8 +75,8 @@ export class RosterStore {
   }
 
   /**
-   * 手元に持っている名簿の写しを返す。Worker には読みに行かない。
-   * まだ一度も読んでいなければ null を返す。invalidate された後も、読み直すまでは前の写しを返す。
+   * この PC に持っている名簿のコピーを返す。Worker には読みに行かない。
+   * まだ一度も読んでいなければ null を返す。invalidate された後も、読み直すまでは前のコピーを返す。
    * 何度も呼ぶ道（本文の走査）が、呼ぶたびに GET /roster を増やさないための口である。
    */
   cached(): RosterRead | null {
@@ -85,8 +85,8 @@ export class RosterStore {
 
   /**
    * 名簿を読む。
-   * 手元の写しがあり、invalidate されておらず、その版が cloud.json の rosterVersion と同じなら、Worker に読みに行かない。
-   * 手元のどの世代の鍵でも開けなければ E2eOpenError を投げる。
+   * ローカルのコピーがあり、invalidate されておらず、その版が cloud.json の rosterVersion と同じなら、Worker に読みに行かない。
+   * ローカルのどの世代の鍵でも開けなければ E2eOpenError を投げる。
    */
   async read(): Promise<RosterRead> {
     if (this.cache && !this.stale && this.cache.version === this.cfg.read().rosterVersion) return copy(this.cache);
@@ -112,7 +112,7 @@ export class RosterStore {
 
   /**
    * 名簿を書き換える。
-   * 手元の名簿に fn を当て、今の世代で封じ、読んだ版を条件に置く。
+   * ローカルの名簿に fn を当て、今の世代で封じ、読んだ版を条件に置く。
    * 409 なら読み直して fn を当て直し、ROSTER_MAX_TRIES 回とも断られたら RosterConflictError を投げる。
    * fn は当て直しのたびに呼ばれるので、同じ名簿には同じ結果を返すこと。
    */
@@ -153,7 +153,7 @@ export class RosterStore {
       const { keyPair } = this.cfg.read();
       list = decodeEpochList(await openKeybox(await importPrivate(keyPair.priv), keyPair.pub, { epoch: box.epoch, recipient: this.deviceId }, sealed));
     } catch {
-      // 別の相手宛ての箱か、壊れた箱か、手元の鍵ペアが読めない。読み直しても変わらないので飛ばす。
+      // 別の宛先の箱か、壊れた箱か、ローカルの鍵ペアが読めない。読み直しても変わらないので飛ばす。
       console.warn(`[roster] the newest keybox for this PC (epoch ${box.epoch}) could not be opened`);
       return false;
     }
@@ -168,7 +168,7 @@ export class RosterStore {
    * 名簿の印の行か、知らない世代の行を受けたときの読み直し（SealedCloudClient の onRoster から）。
    * keybox を先に読む（新しい世代で封じた名簿は、その世代の鍵が無いと開けない）。
    * 次に名簿を読み直す。開けない名簿は飛ばす。
-   * 新しい世代の鍵が届いたら true を返す。
+   * 新しい世代の鍵が到着したら true を返す。
    */
   async refresh(): Promise<boolean> {
     const gained = await this.refreshKeyboxes();
@@ -185,7 +185,7 @@ export class RosterStore {
   /**
    * 名簿のスマホ用の鍵（phoneKey）を Keyring と cloud.json に写す。
    * 他の PC が最初のスマホを接続して M[1] を作ったときと、スマホを解除して次の世代にしたときに、この PC も同じ鍵で封じて開けるようにする。
-   * 手元より古い世代には戻さない。名簿に phoneKey が無いときは手元のままにする。
+   * この PC より古い世代には戻さない。名簿に phoneKey が無いときはローカルのままにする。
    * 鍵の形が違う、cloud.json に書けないときも投げない（読んだ名簿は使えるので、pull を倒さない）。
    */
   private async adoptPhoneKey(r: Roster): Promise<void> {
@@ -209,8 +209,8 @@ export class RosterStore {
 
   /**
    * 読んだ名簿をメモリに持ち、版を cloud.json に書く。
-   * 書けなくても（手元のディスクの失敗）投げない。投げると onRoster から pull が倒れ、区切りが進まなくなる。
-   * 書けなかった版は、次の read で写しと食い違うので Worker から読み直す。
+   * 書けなくても（ローカルのディスクの失敗）投げない。投げると onRoster から pull が倒れ、区切りが進まなくなる。
+   * 書けなかった版は、次の read でコピーと食い違うので Worker から読み直す。
    */
   private remember(r: RosterRead): RosterRead {
     this.cache = copy(r);
@@ -228,7 +228,7 @@ export class RosterStore {
 
 /**
  * SealedCloudClient に渡す onRoster。
- * 名簿と keybox を読み直し、新しい世代の鍵が届いたら onGained を呼ぶ。
+ * 名簿と keybox を読み直し、新しい世代の鍵が到着したら onGained を呼ぶ。
  * onGained は飛ばした行と本文の区切りを巻き戻す（SyncEngine.rewindSkippedRows、RemotePuller.rewindSkipped）。
  * 巻き戻しは走っている pull の終わりを待つので、onGained はそれを待たずに返すこと（pull の中から呼ばれる）。
  */

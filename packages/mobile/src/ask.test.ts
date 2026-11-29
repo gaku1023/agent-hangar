@@ -89,7 +89,7 @@ describe('askPc', () => {
     expect(await failureOf(askPc(pairing, at1(key), 'pc-1', { kind: 'commands', projectId: 'p-a', accountId: 'x' }))).toBe('account-missing');
   });
 
-  it('Worker の版が呼び鈴の版に届かなければ unsupported（rc.1 の Worker も JSON の 404 を返すので、本文でなく版の見出しで見分ける）', async () => {
+  it('Worker の版が常時接続の版に達しなければ unsupported（rc.1 の Worker も JSON の 404 を返すので、本文でなく版の見出しで見分ける）', async () => {
     const q = () => askPc(pairing, at1(key), 'pc-1', { kind: 'files', projectId: 'p-a', q: '' });
     serve({ http: 404, body: { error: 'not found' }, compat: MOBILE_BELL_MIN_WORKER_COMPAT - 1 });
     expect(await failureOf(q())).toBe('unsupported');

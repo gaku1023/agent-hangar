@@ -4,7 +4,7 @@ import path from 'node:path';
 import { newId, PRIMARY_ACCOUNT_ID } from '@agent-hangar/shared';
 import { MessageError, msg, type Message } from '../i18n/message.ts';
 
-/** 最初のアカウント（既定の置き場）の id。消せない。定義は shared にある（画面も使う）。 */
+/** 最初のアカウント（既定のディレクトリ）の id。消せない。定義は shared にある（画面も使う）。 */
 export { PRIMARY_ACCOUNT_ID };
 /** 色の候補。追加のたびに、まだ使っていないものを前から選ぶ。 */
 export const ACCOUNT_COLORS = ['#2a57b8', '#7a4a9e', '#2b7048', '#c77a1a', '#a2452f'] as const;
@@ -27,7 +27,7 @@ const isAccount = (v: unknown): v is Account => {
 /**
  * Claude Code のアカウントの一覧と、いまのアカウント。
  * この PC の中だけの設定なので、hangar.db（同期する）ではなく <home>/accounts.json に持つ。
- * 認証の中身は持たない。持つのは名前、置き場、色だけである。
+ * 認証の中身は持たない。持つのは名前、ディレクトリ、色だけである。
  */
 export class AccountStore {
   private state: FileShape;
@@ -35,7 +35,7 @@ export class AccountStore {
   private readonly homeDir: string;
   private readonly prefix: string;
 
-  /** file は <home> の下の保存先、dirPrefix は足す置き場の名前の接頭辞（Claude は .claude-、Codex は .codex-）。 */
+  /** file は <home> の下の保存先、dirPrefix は足すディレクトリの名前の接頭辞（Claude は .claude-、Codex は .codex-）。 */
   constructor(private readonly o: { home: string; primaryDir: string; homeDir?: string; file?: string; dirPrefix?: string }) {
     this.file = path.join(o.home, o.file ?? 'accounts.json');
     this.prefix = o.dirPrefix ?? '.claude-';
@@ -87,7 +87,7 @@ export class AccountStore {
     return n;
   }
 
-  /** まだ無い ~/.claude-N（N は 2 から）を返す。置き場そのものは作らない。作るのはリンクを張る側である。 */
+  /** まだ無い ~/.claude-N（N は 2 から）を返す。ディレクトリそのものは作らない。作るのはリンクを張る側である。 */
   private nextDir(): string {
     for (let n = 2; ; n++) {
       const dir = path.join(this.homeDir, `${this.prefix}${n}`);
@@ -96,7 +96,7 @@ export class AccountStore {
   }
 
   /**
-   * 名前から、足すアカウントの場所の候補を作る。~/.claude-<名前> で、名前は英小文字と数字だけにし、ほかの文字の並びは - に寄せる。
+   * 名前から、足すアカウントの場所の候補を作る。~/.claude-<名前> で、名前は英小文字と数字だけにし、ほかの文字の並びは - に揃える。
    * 英数字が残らない名前（日本語の名前など）は、空いている連番（~/.claude-2 から）にする。
    * 登録済みの場所なら後ろに -2、-3 と付ける。登録していない既存のフォルダはそのまま返す（中身は足す前の確かめで見せる）。
    * 場所そのものは作らない。
@@ -153,7 +153,7 @@ export class AccountStore {
     return this.must(id);
   }
 
-  /** 登録だけを外す。置き場のディレクトリと、その中のログインは残す。 */
+  /** 登録だけを外す。ディレクトリのディレクトリと、その中のログインは残す。 */
   remove(id: string): void {
     if (id === PRIMARY_ACCOUNT_ID) throw new AccountError(400, msg('account.error.primaryNotRemovable'));
     this.must(id);

@@ -91,7 +91,7 @@ describe('buildCatalog', () => {
 });
 
 describe('openEngine', () => {
-  it('macOS では open -a で起こす。シェルを通さない', async () => {
+  it('macOS では open -a で起動する。シェルを通さない', async () => {
     const exec = vi.fn(async (_f: string, _a: string[]) => undefined);
     expect(await openEngine('voicevox', { platform: 'darwin', exec })).toBe('ok');
     expect(await openEngine('aivis', { platform: 'darwin', exec })).toBe('ok');

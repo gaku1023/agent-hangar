@@ -5,8 +5,8 @@ import { configBackupsDir } from './paths.ts';
 
 /**
  * 適用の前に取った控えの世代の一覧（設定の「この世代に戻す」の元）。
- * 世代の名前は `yyyyMMdd-HHmmss`（手元の時刻。sync/copy.ts の timestampLabel）で、中に `<相対パス>` のファイルが入る。
- * 数えるだけで、書き戻す操作は殻の命令の役目である（D9）。
+ * 世代の名前は `yyyyMMdd-HHmmss`（ローカルの時刻。sync/copy.ts の timestampLabel）で、中に `<相対パス>` のファイルが入る。
+ * 数えるだけで、書き戻す操作は Rust 側の命令の役目である（D9）。
  * `removed/` のような時刻の名前でないものは、世代として数えない。
  */
 export const STAMP_RE = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/;
@@ -16,7 +16,7 @@ export const GENERATION_META = '.hangar-apply.json';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
-/** 世代の名前。手元の時刻の `yyyyMMdd-HHmmss`（sync/copy.ts の timestampLabel と同じ形）。 */
+/** 世代の名前。ローカルの時刻の `yyyyMMdd-HHmmss`（sync/copy.ts の timestampLabel と同じ形）。 */
 export function stampLabel(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
@@ -39,7 +39,7 @@ export function listBackups(home: string): ConfigBackupGenerationDto[] {
   return listBackupsIn(configBackupsDir(home));
 }
 
-/** 1 つの置き場の世代。新しい世代が先。 */
+/** 1 つの保存先の世代。新しい世代が先。 */
 export function listBackupsIn(root: string): ConfigBackupGenerationDto[] {
   let entries: fs.Dirent[];
   try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { return []; }

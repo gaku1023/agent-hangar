@@ -4,9 +4,9 @@ import type { Effect, Input, State, Step } from './types.ts';
 
 /**
  * returnDue 領域：時刻つきの Paused が、その時刻を過ぎたことの知らせ。
- * 過ぎたものの一覧は、ストアと時計を持つランタイムが届ける（return.due）。
+ * 過ぎたものの一覧は、ストアと時計を持つランタイムが配信する（return.due）。
  * 新しく過ぎたものに通知の効果（OS の通知）を出す。知らせるのは戻る時点ごとに 1 回だけである。
- * 右下の札は入力待ちだけなので、画面の知らせはここでは持たない。リマインダーの行は、ホームの帯が事実から組む（presenters/home.ts）。
+ * 右下の通知カードは入力待ちだけなので、画面の知らせはここでは持たない。リマインダーの行は、ホームのバナーが事実から組む（presenters/home.ts）。
  * 日付だけの Paused は知らせない（Home の「今日戻る」に朝から出ている）。
  */
 
@@ -43,7 +43,7 @@ export function dueReturnKeys(sessions: Record<string, SessionDto>, now: number)
   return timed(sessions).filter((t) => t.returnOn === today && t.at <= now).map((t) => keyOf(t.id, t.returnOn, t.returnTime)).sort();
 }
 
-/** これから来る、いちばん近い戻る時点。無ければ null。ランタイムが次に見直す時刻に使う。 */
+/** 今後来る、いちばん近い戻る時点。無ければ null。ランタイムが次に見直す時刻に使う。 */
 export function nextReturnAt(sessions: Record<string, SessionDto>, now: number): number | null {
   let next: number | null = null;
   for (const t of timed(sessions)) if (t.at > now && (next === null || t.at < next)) next = t.at;
@@ -58,7 +58,7 @@ export function returnStep(state: State, input: Input): Step | null {
   if (same(keys, state.returnSeen)) return { state, effects: [] };
   const seen = new Set(state.returnSeen);
   const added = keys.filter((k) => !seen.has(k)).map(sessionIdOfReturnKey);
-  // 通知を出すかどうかは、ランタイムが窓の様子と設定を見て決める。
+  // 通知を出すかどうかは、ランタイムがウィンドウの様子と設定を見て決める。
   const effects: Effect[] = added.map((sessionId) => ({ kind: 'notify.return', sessionId }));
   effects.push({ kind: 'storage.save', key: RETURN_SEEN_KEY, value: keys });
   return { state: { ...state, returnSeen: keys }, effects };

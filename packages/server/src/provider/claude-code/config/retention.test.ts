@@ -25,10 +25,10 @@ afterEach(() => {
 const settings = (s: string) => fs.writeFileSync(path.join(claudeDir, 'settings.json'), s);
 
 describe('defaultManagedDir', () => {
-  it('組織の設定の置き場は OS ごとに決まっている', () => {
+  it('組織の設定のディレクトリは OS ごとに決まっている', () => {
     expect(defaultManagedDir('darwin')).toBe('/Library/Application Support/ClaudeCode');
     expect(defaultManagedDir('linux')).toBe('/etc/claude-code');
-    // Claude Code 2.1.296 の本体が持つ Windows の置き場である。
+    // Claude Code 2.1.296 の本体が持つ Windows のディレクトリである。
     expect(defaultManagedDir('win32')).toBe('C:\\Program Files\\ClaudeCode');
     expect(defaultManagedDir('freebsd')).toBeNull();
   });
@@ -67,7 +67,7 @@ describe('readRetention', () => {
       expect(readRetention({ claudeDir, managedDir })).toMatchObject({ writable: false, unwritableReason: '設定ファイルを読み取れないため、変更できません' });
     }
   });
-  it('設定の置き場そのものが無ければ、書けない', () => {
+  it('設定のディレクトリそのものが無ければ、書けない', () => {
     expect(readRetention({ claudeDir: path.join(root, 'nowhere'), managedDir })).toMatchObject({ writable: false, unwritableReason: '設定の保存先のディレクトリが見つからないため、変更できません' });
   });
   it('JSON として読めなければ、書けない', () => {

@@ -13,7 +13,7 @@ function setup() {
 }
 
 describe('askWatch（session.ask を、変わったときだけ流す）', () => {
-  it('札が出たら流し、同じ札なら流さない', () => {
+  it('確認が出たら流し、同じ確認なら流さない', () => {
     const { asks, candidates, events, w } = setup();
     asks.set('s1', ask('A'));
     candidates.push('s1');
@@ -21,7 +21,7 @@ describe('askWatch（session.ask を、変わったときだけ流す）', () =>
     w.checkAll();
     expect(events).toEqual([{ type: 'session.ask', sessionId: 's1', ask: ask('A') }]);
   });
-  it('札が替わったら流す（askId が違う、中身が違う）', () => {
+  it('確認が替わったら流す（askId が違う、中身が違う）', () => {
     const { asks, events, w } = setup();
     asks.set('s1', ask('A'));
     w.check('s1');
@@ -31,7 +31,7 @@ describe('askWatch（session.ask を、変わったときだけ流す）', () =>
     w.check('s1');
     expect(events).toHaveLength(3);
   });
-  it('札が閉じたら null を 1 回だけ流す。もう候補でなくても、覚えている会話は見に行く', () => {
+  it('確認が閉じたら null を 1 回だけ流す。もう候補でなくても、覚えている会話は見に行く', () => {
     const { asks, candidates, events, w } = setup();
     asks.set('s1', ask('A'));
     candidates.push('s1');
@@ -43,13 +43,13 @@ describe('askWatch（session.ask を、変わったときだけ流す）', () =>
     expect(events.at(-1)).toEqual({ type: 'session.ask', sessionId: 's1', ask: null });
     expect(events).toHaveLength(2);
   });
-  it('札の無い会話は何も流さない', () => {
+  it('確認の無い会話は何も流さない', () => {
     const { candidates, events, w } = setup();
     candidates.push('s1');
     w.checkAll();
     expect(events).toEqual([]);
   });
-  it('snapshot は流した札の全部（bootstrap 用）で、閉じたものは入らない', () => {
+  it('snapshot は流した確認の全部（bootstrap 用）で、閉じたものは入らない', () => {
     const { asks, candidates, w } = setup();
     asks.set('s1', ask('A'));
     asks.set('s2', ask('B'));

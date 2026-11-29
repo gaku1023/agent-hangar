@@ -14,8 +14,8 @@ export type LiveFilter = 'running' | 'waiting' | 'ended';
  * Done、Archived、Paused にしたセッションは、問いで待っている最中に区切りを付けても Claude は止まらず（休みではないので）、live が waiting のまま残る。
  * 利用者はもう答えないと決めているので、入力待ちには数えず、休み（idle）として扱う。動いている事実は変わらないので、実行中の側には残る。
  * Paused も静かにする（2026-10-31 の利用者の決定。それまでは戻ってくるものとして入力待ちのままにしていた）。
- * ただし、状態を付けた後に休みから動き出したもの（woke、SessionDto の同じ欄）は、そのまま入力待ちにする。見張り（CI の待ちなど）の終わりで動き出した会話の問いは、利用者が待っていたものである。
- * 入力待ちの件数、要対応、バッジ、「入力待ち」の札や色は、すべてこの値から決める（liveFilterOf に渡す live も、これを通す）。
+ * ただし、状態を付けた後に休みから動き出したもの（woke、SessionDto の同じ欄）は、そのまま入力待ちにする。監視（CI の待ちなど）の終わりで動き出した会話の問いは、利用者が待っていたものである。
+ * 入力待ちの件数、要対応、バッジ、「入力待ち」のラベルや色は、すべてこの値から決める（liveFilterOf に渡す live も、これを通す）。
  */
 export function quietLive(live: LiveStatus | null, status: SessionStatus | null | undefined, woke = false): LiveStatus | null {
   return live === 'waiting' && isQuietStatus(status) && !woke ? 'idle' : live;
@@ -49,7 +49,7 @@ const START_PRECISION_MS = 1000;
  * Done・Archived は裏の作業も要らないと決めた印で、裏を残したいときは Paused にする。それまでは裏が 1 本残るだけで止まらず、サイドバーに残り続けた。
  * 導入時の一括 Done（setBy が import）は偽にする。利用者が区切ると決めたものではないので、動いている会話を巻き込まない。
  * 印より後に起動したプロセスは偽にする。再開して開いたものは、最初の発言で印が外れるまで動いているものとして扱う。
- * 起動時刻は秒に切り捨てて届くので、印の 1 秒以上前に起動したものだけを「前」と言う。
+ * 起動時刻は秒に切り捨てて到着するので、印の 1 秒以上前に起動したものだけを「前」と言う。
  * 起動時刻が取れないときも偽にする。印を外す側（サーバの stateClears）と同じく、分からないときは今のままにする。
  * 使用制限で止まっている間（limited、リセットの猶予の内）も偽にする。
  * 止めると、Claude Code が予約した自動の続きごと消えるからである。休みに見えても、リセットを待っている。
@@ -61,10 +61,10 @@ export function isParked(o: { status: SessionStatus | null; setBy: StateSetBy | 
 }
 
 /**
- * セッションの段階。画面が Paused・Done・準備中を見分けるのと同じ決め方を、MCP の道具にも渡すための共有の関数である。
+ * セッションの段階。画面が Paused・Done・準備中を見分けるのと同じ決め方を、MCP のツールにも渡すための共有の関数である。
  * preparing は、会話の ID がまだ決まっていない起動中の行（pending:…）で、プロセスもまだ無いもの。
  * running は作業中か、状態の無い休み。waiting は入力待ち（quietLive を通すので、Paused や Done を付けた会話の問いは含めない）。
- * paused と done は、状態を付けて休んでいるもの。Archived は done に含める。プロセスが残っていても、休みなら状態の側に寄せる。
+ * paused と done は、状態を付けて休んでいるもの。Archived は done に含める。プロセスが残っていても、休みなら状態の側に揃える。
  * 作業中は、状態が付いていても running のままにする（動いている事実を見失わせない）。
  * ended は、動いておらず状態も無いもの。
  */

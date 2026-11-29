@@ -1,14 +1,14 @@
 import { ARGV_FILE_VAR, SECRET_ENV_VAR } from './secretEnv.ts';
 
-// tmux のセッションの中で起こすコマンドの組み立て。OS で変わるのは、包みの起こし方と、シェルのタブの中身である。
+// tmux のセッションの中で起動するコマンドの組み立て。OS で変わるのは、包みの起動方法と、シェルのタブの中身である。
 
 /**
- * claude を包みで起こすコマンドと、セッションに足す環境変数。
- * macOS と Linux は bash の包み。プロセス置換を使うので sh ではなく bash で起こし、HANGAR_RUN_ID は env コマンドで渡す。
- * Windows は Node の包み。ペインの中の PATH に頼らないよう、サーバを動かしている Node の絶対パスで起こし、HANGAR_RUN_ID はセッションの環境で渡す。
+ * claude を包みで起動するコマンドと、セッションに足す環境変数。
+ * macOS と Linux は bash の包み。プロセス置換を使うので sh ではなく bash で起動し、HANGAR_RUN_ID は env コマンドで渡す。
+ * Windows は Node の包み。ペインの中の PATH に頼らないよう、サーバを動かしている Node の絶対パスで起動し、HANGAR_RUN_ID はセッションの環境で渡す。
  * unset は claude に渡さない変数の名前（Claude Code の印など。launch/env.ts の RUN_DROPPED_ENV）。
- * tmux の新しいセッションは、tmux サーバを起こしたシェルの環境を継ぐので、足さないだけでは外れない。
- * macOS と Linux は env -u で外し、Windows は名前を HANGAR_UNSET_ENV で包みに渡して、包みが起こす前に消す（hangar-run.mjs）。
+ * tmux の新しいセッションは、tmux サーバを起動したシェルの環境を継ぐので、足さないだけでは外れない。
+ * macOS と Linux は env -u で外し、Windows は名前を HANGAR_UNSET_ENV で包みに渡して、包みが起動する前に消す（hangar-run.mjs）。
  * secretEnvFile は秘密の環境を書いた 0600 のファイル（launch/secretEnv.ts）。場所だけを HANGAR_SECRET_ENV で包みに渡し、包みが読んで消す。
  * 値そのものは argv にも tmux のセッションの環境にも載せない。
  */
@@ -41,14 +41,14 @@ export function commandBytes(command: readonly string[]): number {
 }
 
 /**
- * シェルのタブで起こすコマンド。
+ * シェルのタブで起動するコマンド。
  * macOS と Linux は利用者のログインシェル。Windows は PowerShell で、Git Bash が立てる SHELL は見ない。
- * unset はシェルに渡さない変数の名前。タブも tmux サーバの環境を継ぐので、macOS と Linux は env -u で外してからシェルを起こす。
+ * unset はシェルに渡さない変数の名前。タブも tmux サーバの環境を継ぐので、macOS と Linux は env -u で外してからシェルを起動する。
  * Windows は PowerShell の前に置ける env コマンドが無いので外さない（claude の run は包みが外す）。
  */
 export function shellTabCommand(o: { shell?: string; env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; unset?: readonly string[]; then?: readonly string[] } = {}): string[] {
   const env = o.env ?? process.env;
-  // then は、シェルより先に起こすコマンド（任意のエディタの「シェルタブで開く」）。閉じたらそのシェルに戻す。
+  // then は、シェルより先に起動するコマンド（任意のエディタの「シェルタブで開く」）。閉じたらそのシェルに戻す。
   const then = o.then ?? [];
   if ((o.platform ?? process.platform) === 'win32') {
     const ps = o.shell ?? 'powershell.exe';

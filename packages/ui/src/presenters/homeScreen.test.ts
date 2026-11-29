@@ -51,7 +51,7 @@ describe('presentHomeScreen の止まっている理由', () => {
   });
 });
 
-describe('presentHomeScreen の帯', () => {
+describe('presentHomeScreen のバナー', () => {
   it('要対応、実行中、確認待ちの 3 つの群を、件数つきで並べる（4 つ目の錠剤は PR 33 で足す）', () => {
     const p = presentHomeScreen(initialState(), busyMorning(), NOW);
     expect(p.band.groups.map((g) => [g.id, g.label, g.count])).toEqual([['attention', '要対応', 1], ['unread', '未読', 0], ['running', '実行中', 1], ['pending', '確認待ち', 1]]);
@@ -73,7 +73,7 @@ describe('presentHomeScreen の帯', () => {
 });
 
 describe('presentHomeScreen の空の日（idle）', () => {
-  it('要対応も実行中も確認待ちも 0 のときだけ真。帯の代わりに「実行中のセッションはありません」の 1 行を出す', () => {
+  it('要対応も実行中も確認待ちも 0 のときだけ真。バナーの代わりに「実行中のセッションはありません」の 1 行を出す', () => {
     expect(presentHomeScreen(initialState(), busyMorning(), NOW).idle).toBe(false);
     const quiet = storeOf([dto('d1', 20, { state: st({ status: 'done', setBy: 'user', setAt: NOW - 20 * H }) })]);
     expect(presentHomeScreen(initialState(), quiet, NOW).idle).toBe(true);
@@ -131,7 +131,7 @@ describe('presentHomeScreen の一覧', () => {
     const p = presentHomeScreen(initialState(), busyMorning(), NOW);
     expect(p.list.tabs.map((t) => t.label)).toEqual(['すべて', '確認待ち', 'Active', 'Paused', 'Done', 'Archived']);
   });
-  it('見出しの件数は、条件に関わらず手元の全件（Archived を除く）', () => {
+  it('見出しの件数は、条件に関わらずローカルの全件（Archived を除く）', () => {
     expect(presentHomeScreen(initialState(), busyMorning(), NOW).allCount).toBe(5);
     expect(presentHomeScreen(withSearch({ text: '', filter: { status: 'done' } }), busyMorning(), NOW).allCount).toBe(5);
   });
@@ -148,7 +148,7 @@ describe('presentHomeScreen の始める前の確認（2.11.4）', () => {
   const empty = (readiness: ReadinessDto | null) => ({ ...initialStore(), bootstrapped: true, readiness });
   const busy = (readiness: ReadinessDto | null) => ({ ...busyMorning(), readiness });
 
-  it('確かめが届くまでは、確認の群も帯の文も出さない。セッションが無ければ空の日のまま', () => {
+  it('確かめが到着するまでは、確認の群もバナーの文も出さない。セッションが無ければ空の日のまま', () => {
     const p = presentHomeScreen(initialState(), empty(null), NOW);
     expect(p.note).toBeNull();
     expect(p.idle).toBe(true);
@@ -172,7 +172,7 @@ describe('presentHomeScreen の始める前の確認（2.11.4）', () => {
     expect(p.band.morning).toBe('readiness');
     expect(p.idle).toBe(false);
   });
-  it('必須が済んで任意の行だけが残ったら、帯ごと消す。空の日の 1 行が戻る', () => {
+  it('必須が済んで任意の行だけが残ったら、バナーごと消す。空の日の 1 行が戻る', () => {
     const p = presentHomeScreen(initialState(), empty(OPTIONAL_ONLY), NOW);
     expect(p.band.groups.map((g) => g.id)).toEqual(['attention', 'unread', 'running', 'pending']);
     expect(p.note).toBeNull();
@@ -195,13 +195,13 @@ describe('presentHomeScreen の場所の不明なプロジェクト（2.11.5）'
   const arrived = (id: string): ProjectDto => ({ ...project(id), path: null, resolved: false, unresolved: { kind: 'elsewhere', previousPath: `/o/${id}`, deviceName: 'Mac mini' } });
   const withProjects = (store: Store, list: ProjectDto[]): Store => ({ ...store, projects: { ...store.projects, ...Object.fromEntries(list.map((p) => [p.id, p])) } });
 
-  it('場所の消えたものがあれば、確認待ちの後ろに 4 つ目の錠剤を足す。帯の件数に入れるのはこの PC で消えたものだけ', () => {
+  it('場所の消えたものがあれば、確認待ちの後ろに 4 つ目の錠剤を足す。バナーの件数に入れるのはこの PC で消えたものだけ', () => {
     const p = presentHomeScreen(initialState(), withProjects(busyMorning(), [missing('lost'), arrived('x1'), arrived('x2'), arrived('x3')]), NOW);
     expect(p.band.groups.map((g) => [g.id, g.count])).toEqual([['attention', 1], ['unread', 0], ['running', 1], ['pending', 1], ['unresolved', 1]]);
     expect(p.band.morning).toBe('attention');
   });
 
-  it('他の PC から届いただけなら、群を足さない。帯は消え、空の日の 1 行が出る', () => {
+  it('他の PC から到着しただけなら、群を足さない。バナーは消え、空の日の 1 行が出る', () => {
     const p = presentHomeScreen(initialState(), withProjects(storeOf([]), [arrived('x1'), arrived('x2'), arrived('x3')]), NOW);
     expect(p.band.groups.map((g) => g.id)).toEqual(['attention', 'unread', 'running', 'pending']);
     expect(p.idle).toBe(true);
@@ -227,7 +227,7 @@ describe('presentHomeScreen の場所の不明なプロジェクト（2.11.5）'
 });
 
 describe('presentHomeScreen の未読に統括を混ぜる', () => {
-  it('統括の未読も時刻の順に並べ、先頭の印を統括の絵にして、押すと柱を開く', () => {
+  it('統括の未読も時刻の順に並べ、先頭の印を統括の絵にして、押すとパネルを開く', () => {
     const store = storeOf([
       dto('s1', 0.2, { unread: { count: 2, latest: '撮り直しました', at: NOW - 0.2 * H } }),
       dto('o1', 7, { role: 'orchestrator', unread: { count: 1, latest: '許可を求めています', at: NOW - 7 * H } }),
@@ -246,7 +246,7 @@ describe('presentHomeScreen の未読に統括を混ぜる', () => {
     expect(o.opensOrchestrator).toBe(true);
   });
 
-  it('前の統括の会話（切り替わる前に積んだ未読）は柱に出ないので、押すとその会話の画面を開く', () => {
+  it('前の統括の会話（切り替わる前に積んだ未読）はパネルに出ないので、押すとその会話の画面を開く', () => {
     const store = storeOf([dto('old', 7, { role: 'orchestrator', unread: { count: 1, latest: '許可を求めています', at: NOW - 7 * H } })]);
     const p = presentHomeScreen(initialState(), { ...store, settings: { orchestrator: { sessionId: 'new' } } as SettingsDto }, NOW);
     const o = p.band.groups.find((g) => g.id === 'unread')!.rows[0]!;

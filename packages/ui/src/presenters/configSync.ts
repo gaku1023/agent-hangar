@@ -19,14 +19,14 @@ export const KIND_ORDER: readonly ConfigItemKind[] = ['claude-md', 'settings', '
 export const OP_ORDER: readonly ConfigInboxOp[] = ['conflict', 'delete', 'overwrite', 'create'];
 /** そのまま書き込む項目の操作（競合は採る側を選んでから書くので入れない）。 */
 const WRITE_OPS: readonly ConfigInboxOp[] = ['delete', 'overwrite', 'create'];
-/** 項目が多いとき、最初から畳む種類（実行される指示とメモリ）。 */
+/** 項目が多いとき、最初から折りたたむ種類（実行される指示とメモリ）。 */
 const FOLDED_WHEN_BIG: ReadonlySet<ConfigItemKind> = new Set(['skills', 'commands', 'agents', 'memory']);
-/** 「多い」の境目。これを超えたら、畳む種類を最初から畳む。 */
+/** 「多い」の境目。これを超えたら、折りたたむ種類を最初から折りたたむ。 */
 export const BIG = 12;
-/** 畳んだ群の見出しに添える名前の数。 */
+/** 折りたたんだ群の見出しに添える名前の数。 */
 const PEEK = 3;
 
-/** 他の PC から届いた設定を適用するときの、ターミナルの呼び方。hangar の呼び方は、シェル連携の取得で届いた入れ方のコマンドからそろえる。 */
+/** 他の PC から到着した設定を適用するときの、ターミナルの呼び方。hangar の呼び方は、シェル連携の取得で到着した入れ方のコマンドからそろえる。 */
 const hangarCommand = (store: Store, tail: string): string => {
   const base = store.shellHook?.command ?? 'hangar shell install';
   return /\sshell install$/.test(base) ? base.replace(/\sshell install$/, ` ${tail}`) : `hangar ${tail}`;
@@ -48,7 +48,7 @@ function shortName(label: string): string {
   return parts.length >= 2 ? parts[1]! : label;
 }
 
-/** 畳んだ群の見出しに添える、先頭の名前（「a、b、c、ほか 4」）。 */
+/** 折りたたんだ群の見出しに添える、先頭の名前（「a、b、c、ほか 4」）。 */
 function peekOf(t: Translate, labels: string[]): string | null {
   if (labels.length === 0) return null;
   const names = labels.slice(0, PEEK).map(shortName).join(t('configSyncUi.peek.sep'));
@@ -63,20 +63,20 @@ export type ConfigRowProps = {
   /** 右端に出す小さな字（大きさ、送り主、理由）。 */
   side: string;
   marks: string[];
-  /** 行の札（承認が要る、保留）。無ければ null。 */
+  /** 行のラベル（承認が要る、保留）。無ければ null。 */
   tag: { tone: 'warn' | 'off'; text: string } | null;
   /** 行をうすく出す（保留）。 */
   dim: boolean;
   /** 「それでも送る」を出す項目の id。 */
   sendId: string | null;
-  /** 項目の対象のまとまり（claude、codex、opencode、agents-skills、hangar）と、その札の名前。適用内容の確認だけが持つ。 */
+  /** 項目の対象のまとまり（claude、codex、opencode、agents-skills、hangar）と、そのチップの名前。適用内容の確認だけが持つ。 */
   target?: string; targetLabel?: string;
   /** 行の下に添える 1 文（この PC に無い環境変数）。無ければ null。 */
   note?: string | null;
 };
 export type ConfigGroupProps = {
   id: string; title: string; count: number;
-  /** 畳んだときに見出しへ添える先頭の名前。 */
+  /** 折りたたんだときに見出しへ添える先頭の名前。 */
   peek: string | null;
   /** 群が何をするかの 1 文。無ければ null。 */
   note: string | null;
@@ -147,7 +147,7 @@ function heldNote(t: Translate, h: ConfigHeldReason): string {
 }
 
 /**
- * 適用内容の確認で札にする、対象のまとまり。Claude の設定（settings、hooks、plugins、MCP を含む）は claude にまとめる。
+ * 適用内容の確認でチップにする、対象のまとまり。Claude の設定（settings、hooks、plugins、MCP を含む）は claude にまとめる。
  * 世代の対象名（claude-mcp など）とは別で、利用者が「どのエージェントの設定か」で絞り込むためのもの。
  */
 export const REVIEW_TARGETS = ['claude', 'codex', 'opencode', 'agents-skills', 'hangar'] as const;
@@ -179,13 +179,13 @@ function inboxRow(t: Translate, i: ConfigInboxItemDto): ConfigRowProps {
   };
 }
 
-/** 承認の表で選ぶ項目か。競合は、採る側を競合の札で選ぶので、承認の表には入れない。 */
+/** 承認の表で選ぶ項目か。競合は、採る側を競合のカードで選ぶので、承認の表には入れない。 */
 export { needsPick };
 
 /** 適用の指示書へ入れられる項目か。競合は採る側を選ぶので別、保留は書けない、承認の要るものは承認の表で選ぶ。 */
 export const appliesNow = (i: ConfigInboxItemDto): boolean => i.held === null && i.op !== 'conflict' && !i.needsApproval;
 
-/** 札 1 枚ぶんの見え方（4B）。「すべて」と、項目のある対象ごとに 1 つ。 */
+/** チップ 1 枚ぶんの見え方（4B）。「すべて」と、項目のある対象ごとに 1 つ。 */
 export type ConfigReviewViewProps = {
   id: 'all' | ReviewTarget;
   groups: ConfigGroupProps[];
@@ -195,7 +195,7 @@ export type ConfigReviewViewProps = {
   dests: string[];
   /** 下端のバックアップ先。控えを取らない対象（Hangar の設定）だけなら null。 */
   backupNote: string | null;
-  /** 札で絞ったとき、「適用…」が他の対象も書くことの添え書き。絞っていなければ null。 */
+  /** チップで絞ったとき、「適用…」が他の対象も書くことの添え書き。絞っていなければ null。 */
   applyNote: string | null;
 };
 
@@ -210,11 +210,11 @@ export type ConfigReviewDialogProps = {
   awaiting: number; conflicts: number;
   entries: ConfigApplyOrderEntryIn[];
   working: boolean;
-  /** 殻があるか。無ければ、適用の指示書を書いたあと、ターミナルで hangar config apply を実行する。 */
+  /** デスクトップアプリがあるか。無ければ、適用の指示書を書いたあと、ターミナルで hangar config apply を実行する。 */
   native: boolean;
-  /** 絞り込みの札（4B）。項目のある対象だけを、保留を除いた件数つきで並べる。 */
+  /** 絞り込みのチップ（4B）。項目のある対象だけを、保留を除いた件数つきで並べる。 */
   targets: { id: ReviewTarget; label: string; count: number }[];
-  /** 札ごとの見え方。先頭が「すべて」。 */
+  /** チップごとの見え方。先頭が「すべて」。 */
   views: ConfigReviewViewProps[];
 };
 
@@ -247,7 +247,7 @@ function presentReview(state: State, store: Store, t: Translate): ConfigReviewDi
     const r = inboxRow(t, x);
     return { ...r, side: `${t(`configSyncUi.op.${x.op}`)}${sep}${r.side}` };
   };
-  // 札ごとに群を作る。畳むかどうかと抜粋は、その札の項目だけで決める（B3）。
+  // チップごとに群を作る。折りたたむかどうかと抜粋は、そのチップの項目だけで決める（B3）。
   const groupsOf = (xs: ConfigInboxItemDto[]): ConfigGroupProps[] => {
     const live = xs.filter((i) => i.held === null);
     const conflicts = live.filter((i) => i.op === 'conflict');
@@ -360,7 +360,7 @@ export type ConfigConflictCardProps = {
 /** write は片方にしか無く、この PC へ自動で書き足す件数。links はリンクで外した件数。中身の違うものだけが cards に並ぶ。 */
 export type ConfigConflictsDialogProps = { part: 'conflicts'; loading: boolean; cards: ConfigConflictCardProps[]; working: boolean; native: boolean; oneSided: { write: number; links: number } };
 
-/** 片側の「いつ」。時刻だけを言い、名前は札の文が言う。消えていれば「消えています」。 */
+/** 片側の「いつ」。時刻だけを言い、名前はカードの文が言う。消えていれば「消えています」。 */
 function sideWhen(t: Translate, side: ConfigConflictDto['local']): string {
   if (!side) return t('configSyncUi.conflict.gone');
   return side.at === null ? '' : absoluteTime(t, side.at);
@@ -395,17 +395,17 @@ export function presentConfigDialog(state: State, store: Store): ConfigDialogPro
 
 // ---- 設定の節の「設定を同期」 ----
 
-export type ConfigBackupRowProps = { name: string; /** 世代の対象（claude、codex、opencode、agents-skills）。Claude の世代は claude。 */ target: string; /** 対象の名前（同じ時刻の世代が対象ごとにあるので、行に出す）。 */ targetLabel: string; when: string; files: string; /** 殻が無いときに、ターミナルで戻すコマンド。 */ command: string };
+export type ConfigBackupRowProps = { name: string; /** 世代の対象（claude、codex、opencode、agents-skills）。Claude の世代は claude。 */ target: string; /** 対象の名前（同じ時刻の世代が対象ごとにあるので、行に出す）。 */ targetLabel: string; when: string; files: string; /** デスクトップアプリが無いときに、ターミナルで戻すコマンド。 */ command: string };
 export type ConfigHeldRowProps = { id: string; label: string; /** memory をプロジェクトごとにまとめた行の件数。ほかは null。 */ count: number | null; reason: string };
 export type ConfigSyncSectionProps = {
   /** クラウドに参加していない（または、新しい実装を知らない古いサーバ）。スイッチを押せない。 */
   needsCloud: boolean;
   enabled: boolean;
-  /** Worker がまだ束の行を知る版に届いていない。スイッチは入っているが、送っていない。 */
+  /** Worker がまだ束の行を知る版に達していない。スイッチは入っているが、送っていない。 */
   workerPending: boolean;
   lastSent: string | null;
   native: boolean;
-  /** 適用の待ち（指示書がある）。殻が無いときに打つコマンドと、いつ書かれたか。 */
+  /** 適用の待ち（指示書がある）。デスクトップアプリが無いときに打つコマンドと、いつ書かれたか。 */
   order: { count: number; when: string; command: string } | null;
   incoming: { count: number; from: string | null };
   /** 適用外の変更（保留）。count は行の下のリンクの件数、rows は開いたときの一覧（memory はプロジェクトごとに 1 行）。 */

@@ -9,14 +9,14 @@ import { answerOf, askOf, cancelAsk, setAskForce, writeAsk, type TakeoverAnswer,
 /**
  * 「この PC で再開」の頼む側。ほかの PC で動いている会話を止めてもらい、その最後の本文が降りてくるのを待つ。
  *
- * 流れは、頼みの行を書いて送り（asking）、相手の応答を待ち（waiting）、相手が止まったあと台帳に本文の版が降りきるのを待つ（receiving）、である。
+ * 流れは、頼みの行を書いて送り（asking）、他の PC の応答を待ち（waiting）、他の PC が止まったあと台帳に本文の版のダウンロードが終わるのを待つ（receiving）、である。
  * 降りきった版は応答に載った sha256 と大きさで見分ける。古い本文のまま再開しないためである。
  * 頼みの行の書き手は頼む側だけ、応答の書き手は頼まれた側だけなので、取り下げと応答が行き違っても消し合わない。
- * 取り下げた後に届いた応答は、状態を捨ててあるので何も起こさない。
+ * 取り下げた後に到着した応答は、状態を捨ててあるので何も起こさない。
  * 待ちの状態は会話ごとにメモリだけに持つ。サーバを立て直せば消え、画面は取り下げと同じ扱いになる。頼みの行は残る。
  */
 
-/** 待つ間、相手の応答を取りに行く間隔。ふだんの pull の周期（30 秒）は変えない。 */
+/** 待つ間、他の PC の応答を取りに行く間隔。ふだんの pull の周期（30 秒）は変えない。 */
 export const TAKEOVER_POLL_MS = 5_000;
 
 const REAL_TIMERS: Timers = { setTimeout, clearTimeout, setInterval, clearInterval };
@@ -29,7 +29,7 @@ export type TakeoverServiceDeps = {
   canCarry(): boolean;
   /** 書いた行をすぐ送る。 */
   pushNow(): Promise<void>;
-  /** 行と本文の写しを 1 回ずつ取りに行く。 */
+  /** 行と本文のコピーを 1 回ずつ取りに行く。 */
   pull(): Promise<void>;
   broadcast(dto: TakeoverDto): void;
   now?: () => number;
@@ -66,8 +66,8 @@ function liveAsks(db: Db, self: string, sessionId: string, runId?: string): Take
 }
 
 /**
- * 応答の本文の版が、手元の台帳（file_sync）に降りきっているか。
- * 応答の sha256 が null（相手に上げた本文が無い）なら台帳を見ずに真。あれば、台帳の sha256 と大きさが応答と同じになるまで偽。
+ * 応答の本文の版が、ローカルの台帳（file_sync）にダウンロードし終えているか。
+ * 応答の sha256 が null（他の PC に上げた本文が無い）なら台帳を見ずに真。あれば、台帳の sha256 と大きさが応答と同じになるまで偽。
  * 台帳の鍵は会話のエージェントで決める（Claude は transcripts/…jsonl.gz、opencode は opencode/…json.gz。sync/ledgerKey.ts）。
  */
 function landed(db: Db, sessionId: string, target: string, a: TakeoverAnswer): boolean {
@@ -82,7 +82,7 @@ function landed(db: Db, sessionId: string, target: string, a: TakeoverAnswer): b
 
 /**
  * 「この PC で再開」を通してよいか。生きたロックのある会話は、頼まずには引き継げない。
- * 通すのは、ロックが無い、ロックが stale（Worker が相手の PC を 3 分より前から見ていない、sync/peers.ts）、
+ * 通すのは、ロックが無い、ロックが stale（Worker がその PC を 3 分より前から見ていない、sync/peers.ts）、
  * またはこの PC が書いた取り下げていない頼みがロックの run を指し、force であるか、応答があって本文の版が台帳に降りきっているときである。
  */
 export function resumeHereAllowed(db: Db, self: string, sessionId: string, now: number): { ok: true } | { ok: false; deviceName: string } {
@@ -126,7 +126,7 @@ export class TakeoverService {
   }
 
   /**
-   * 引き継ぎを始める。最初の段を返す（以後の段は broadcast で届く）。
+   * 引き継ぎを始める。最初の段を返す（以後の段は broadcast で到着する）。
    * ロックが無ければ行を書かずに ready。stale か force なら force の頼みを書いて ready。
    * 生きたロックでは、運べなければ行を書かずに timeout、運べれば ask を書いて asking。
    */
@@ -187,7 +187,7 @@ export class TakeoverService {
     return this.dto(st);
   }
 
-  /** 取り下げる。頼みに取り下げを書いて送り、状態を捨てて cancelled を 1 度配る。その後に届く応答は何も起こさない。 */
+  /** 取り下げる。頼みに取り下げを書いて送り、状態を捨てて cancelled を 1 度配る。その後に到着する応答は何も起こさない。 */
   cancel(sessionId: string): void {
     const st = this.states.get(sessionId);
     const ids = new Set(liveAsks(this.deps.db, this.deps.deviceId, sessionId).map((a) => a.id));
@@ -203,7 +203,7 @@ export class TakeoverService {
     this.broadcast(st);
   }
 
-  /** 応答や台帳の行が届いたとき。待っている会話だけ確かめ直す。 */
+  /** 応答や台帳の行が到着したとき。待っている会話だけ確かめ直す。 */
   noteApplied(): void {
     if (this.stopped) return;
     for (const st of [...this.states.values()]) {
@@ -279,7 +279,7 @@ export class TakeoverService {
     st.stopAt = null; st.poll = null;
   }
 
-  /** 取りに行く間隔ごと。待っている間だけ、行と本文の写しを取りに行き、取れたら確かめる。 */
+  /** 取りに行く間隔ごと。待っている間だけ、行と本文のコピーを取りに行き、取れたら確かめる。 */
   private async tick(st: State): Promise<void> {
     if (this.stopped || this.states.get(st.sessionId) !== st) return;
     if (st.stage !== 'waiting' && st.stage !== 'receiving') return;

@@ -13,7 +13,7 @@ const list = presentAccounts({ ...initialStore(), accounts: accountsFixture }, n
 const codex = { here: false, usage: { plan: 'Plus', fiveHour: { percent: 23, high: false, resets: null }, sevenDay: null, updatedLabel: null } };
 
 describe('AccountSwitcher の開く動き', () => {
-  it('開くたびに一度だけ、節の見出しと札を上から順に staggerIn で浮かせる', () => {
+  it('開くたびに一度だけ、節の見出しとカードを上から順に staggerIn で浮かせる', () => {
     render(<ActionRoot onAction={() => {}}><AccountSwitcher account={{ shown: list[0]!, list, sessionId: null, working: false, codex }}><span>計器</span></AccountSwitcher></ActionRoot>);
     const face = screen.getByRole('button', { name: /^アカウントを切り替え/ });
     fireEvent.click(face);

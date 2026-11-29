@@ -8,9 +8,9 @@ import { remoteSessionName } from './sshCommand.ts';
 import { closeRemoteTab, getRemoteHost, getRemoteTab, insertRemoteTab, listOpenRemoteTabs, listRemoteHosts, setRemoteHost, type RemoteTabRow } from './store.ts';
 
 /**
- * SSH のシェルタブの持ち主（docs/design.md「ほかの PC の会話のシェルタブ（SSH）」）。
- * タブの行（手元だけの表）を開け閉めし、画面の WS ごとに RemoteShellLink を 1 本ずつ作る。
- * WS が閉じたら link を detach して相手のセッションを残し、タブを閉じたときだけ kill-session を打つ。
+ * SSH のシェルタブの所有者（docs/design.md「ほかの PC の会話のシェルタブ（SSH）」）。
+ * タブの行（ローカルだけの表）を開け閉めし、画面の WS ごとに RemoteShellLink を 1 本ずつ作る。
+ * WS が閉じたら link を detach して接続先のセッションを残し、タブを閉じたときだけ kill-session を打つ。
  */
 
 /** このサービスが配る出来事。行のイベントではないので、hub から直に配る。 */
@@ -66,7 +66,7 @@ export class RemoteShellService {
   tabs(): RemoteTabDto[] { return listOpenRemoteTabs(this.deps.db).map(toDto); }
   hosts(): Record<string, string> { return listRemoteHosts(this.deps.db); }
 
-  /** 会話の持ち主の PC（最後の run の PC）にタブを開く。持ち主が手元か、引けなければ null。sshd の有無はここでは見ない。 */
+  /** 会話の所有者の PC（最後の run の PC）にタブを開く。所有者がローカルか、引けなければ null。sshd の有無はここでは見ない。 */
   open(sessionId: string): RemoteTabDto | null {
     const owner = ownerOf(this.deps.db, this.deps.selfId, sessionId);
     if (!owner) return null;
@@ -78,7 +78,7 @@ export class RemoteShellService {
   }
 
   /**
-   * タブを閉じる。行はすぐ閉じて出来事を配り、相手の kill-session は後ろで打つ（返す約束で待てる）。知らないタブは null。
+   * タブを閉じる。行はすぐ閉じて出来事を配り、接続先の kill-session は後ろで打つ（返す約束で待てる）。知らないタブは null。
    * つないでいる link があれば 1 本で close（kill-session）し、残りは detach する。無ければ一時の link で閉じる。
    */
   close(tabId: string): Promise<void> | null {
@@ -120,7 +120,7 @@ export class RemoteShellService {
     while (this.pending.size > 0) await Promise.all([...this.pending]);
   }
 
-  /** 全部の link を detach する（サーバを閉じるとき）。相手のセッションは残す。 */
+  /** 全部の link を detach する（サーバを閉じるとき）。接続先のセッションは残す。 */
   stop(): void {
     for (const set of this.live.values()) for (const l of set) l.detach();
     this.live.clear();
@@ -130,7 +130,7 @@ export class RemoteShellService {
     const link = this.makeLink(this.optionsFor(row, {
       onStatus: (m) => { io.onStatus(m); },
       onData: (d) => { io.onData(d); },
-      // 利用者が exit した。手元のシェルタブがシェルの終わりで閉じるのと同じく、タブを閉じる。
+      // 利用者が exit した。ローカルのシェルタブがシェルの終わりで閉じるのと同じく、タブを閉じる。
       onEnded: () => { io.onEnded(); this.close(row.id); },
     }), this.deps.linkDeps);
     let set = this.live.get(row.id);

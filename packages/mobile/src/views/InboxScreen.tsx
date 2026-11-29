@@ -13,7 +13,7 @@ import { Fold } from './Fold.tsx';
 import { chatTargetOf } from '../chatTarget.ts';
 import type { ChatTarget } from './ChatScreen.tsx';
 
-/** /rc の URL が拾えなかったとき、または PC から来た値が claude.ai でないときに開く先。 */
+/** /rc の URL が取得できなかったとき、または PC から来た値が claude.ai でないときに開く先。 */
 export const CLAUDE_CODE_URL = 'https://claude.ai/code';
 /** 見えている間の読み直しの間隔。 */
 export const POLL_MS = 30_000;
@@ -24,7 +24,7 @@ const PULL_MAX = 80;
 /** PC から来た値も信じない。https://claude.ai/ の URL だけを開き、ほかは claude.ai/code にする。 */
 export const openUrlOf = (rcUrl: string | null): string => (rcUrl && isRemoteControlUrl(rcUrl) ? rcUrl : CLAUDE_CODE_URL);
 
-/** 待っている内容の本文。空なら null（本文の行を出さない。種別は下の行の札が示す）。 */
+/** 待っている内容の本文。空なら null（本文の行を出さない。種別は下の行のラベルが示す）。 */
 const waitingText = (r: Row): string | null => r.waiting?.text.trim() || null;
 
 /**
@@ -37,11 +37,11 @@ const waitingKind = (r: Row): string | null => (r.waiting?.kind === 'permission'
 
 type Props = {
   pairing: Pairing;
-  /** 手元のスマホ用の鍵（世代つき）。 */
+  /** ローカルのスマホ用の鍵（世代つき）。 */
   keys: Keyring;
-  /** 素の世代が手元より新しいときに keybox を読み直す。無ければ読み直さない。 */
+  /** 素の世代がローカルより新しいときに keybox を読み直す。無ければ読み直さない。 */
   reloadKeys?: () => Promise<Keyring>;
-  /** 読み直して手元の鍵が変わった。 */
+  /** 読み直してローカルの鍵が変わった。 */
   onKeys?: (keys: Keyring) => void;
   /** 接続が外された、期限が切れた（401）か、接続し直すと決めた。参加の画面に戻る。 */
   onUnpaired: (reason?: UnpairedReason) => void;
@@ -50,8 +50,8 @@ type Props = {
   /** 受信箱を読めるたびに、読んだものを渡す（起動のシートが、始まった会話の URL をここから探す）。 */
   onView?: (view: InboxView) => void;
   /**
-   * 入力待ちの札を押したときの会話の頁。caps.chat のある PC の Claude Code の会話の札だけが頁へ入り、ほかは今までどおり Remote Control を開く。
-   * 無ければ、どの札も今までどおり。
+   * 入力待ちの行を押したときの会話のページ。caps.chat のある PC の Claude Code の会話の行だけがページへ入り、ほかは今までどおり Remote Control を開く。
+   * 無ければ、どの行も今までどおり。
    */
   onOpenChat?: (target: ChatTarget) => void;
   /** 見出しの右の歯車。設定の画面を開く。無ければ歯車を出さない。 */
@@ -205,7 +205,7 @@ export function InboxScreen({ pairing, keys, reloadKeys, onKeys, onUnpaired, onN
   const pullHeight = pull.phase === 'pulling' ? pull.dist : pull.phase === 'refreshing' ? 44 : 0;
   const pullLabel = pull.phase === 'refreshing' ? '再読み込み中…' : pull.phase === 'pulling' && pull.dist >= PULL_TRIGGER * 0.9 ? '離すと再読み込み' : '引いて再読み込み';
   const today = new Date(now);
-  // PC と Worker の時刻（statusAt、startedAt、lastSeenAt）との差は、Worker の時刻に寄せたスマホの時刻で測る（スマホの時計のずれを消す）。
+  // PC と Worker の時刻（statusAt、startedAt、lastSeenAt）との差は、Worker の時刻に揃えたスマホの時刻で測る（スマホの時計のずれを消す）。
   const pcNow = now + (view?.skewMs ?? 0);
 
   return (
@@ -327,10 +327,10 @@ function RowIcon({ row, icons }: { row: Row; icons: boolean }): ReactNode {
 
 /**
  * 押して開ける行は Remote Control へのリンク（a）、開けない行（opencode）はただの箱（div）にする。
- * 開けない行の札は押しても何も起きない。
+ * 開けない行は押しても何も起きない。
  */
 function RowBox({ row, className, children, onOpen }: { row: Row; className: string; children: ReactNode; onOpen?: () => void }): ReactNode {
-  // 会話の頁へ入る札は、リンクでなく押せる箱にする（頁は自分の中で読み書きする）。
+  // 会話のページへ入る行は、リンクでなく押せる箱にする（ページは自分の中で読み書きする）。
   if (onOpen) {
     return (
       <div
@@ -431,7 +431,7 @@ function SectionRows({ def, now, today, target, icons }: { def: SectionDef; now:
   );
 }
 
-/** コンテキストの使用率がこれを超えたら、帯を作業中の橙にする（試作 U2）。 */
+/** コンテキストの使用率がこれを超えたら、バーを作業中の橙にする（試作 U2）。 */
 const CTX_HOT = 80;
 
 function ThinRow({ kind, row, now, today, target, icons }: { kind: SectionDef['key']; row: Row; now: number; today: string; target: string | null; icons: boolean }): ReactNode {

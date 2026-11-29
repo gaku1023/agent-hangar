@@ -26,7 +26,7 @@ function FileRow(props: { row: GitFileRow; selected?: boolean; onPick?: (path: s
 
 /**
  * 「変更したファイル」の一覧（試作の 2-3 と 2-5）。このセッションが変えたファイルの下に、
- * 作業ツリーでほかに変わったファイルを畳んだ行で置く（2-6 の N3）。開くと「このセッションとは限りません」を添える。
+ * 作業ツリーでほかに変わったファイルを折りたたんだ行で置く（2-6 の N3）。開くと「このセッションとは限りません」を添える。
  * git でないとき、他の PC、時間切れは、一覧の下の 1 行（note）で言う。
  */
 export function GitFileList(props: { files: GitFilesView; selected?: string | null; onPick?: (path: string) => void; onReload?: () => void }) {
@@ -61,7 +61,7 @@ export function GitFileList(props: { files: GitFilesView; selected?: string | nu
 }
 
 /**
- * 現在の札の git の札（試作の 2-3 の A）。押すと「変更したファイル」の一覧がポップオーバーで開き、行から差分のダイアログへ進む。
+ * 現在のカードの git のバッジ（試作の 2-3 の A）。押すと「変更したファイル」の一覧がポップオーバーで開き、行から差分のダイアログへ進む。
  * 開くたびに一覧を読み直す（ファイルは外で変わる）。
  */
 export function GitFilesPop(props: { sessionId: string; chip: GitChipProps; files: GitFilesView }) {

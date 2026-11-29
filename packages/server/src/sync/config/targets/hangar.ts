@@ -16,7 +16,7 @@ import { anyKindOn, type ConfigTarget } from './types.ts';
  * 運ばないもの（PC ごと）：Codex・opencode の有効と横取り、パス（claudeDir、tmuxPath、nodePath、claudePath、workspaceRoot）、エディタ、
  * 端末アプリ、接続先の準備、使わなくなった旧い入切（configTargets、configApproval）。
  * 種類ごとの状態（configKinds）は運び、全部の PC で共通にする。
- * サーバが settings.json を書くので、殻の承認の窓は通さない。承認が要るかは種類 hangar-pref の状態で決まる。
+ * サーバが settings.json を書くので、Rust 側の承認ダイアログは通さない。承認が要るかは種類 hangar-pref の状態で決まる。
  */
 export const HANGAR_TARGET_NAME = 'hangar';
 
@@ -67,7 +67,7 @@ function collect(settingsPath: string): Collected {
     raw = JSON.parse(fs.readFileSync(settingsPath, 'utf8')) as Record<string, unknown>;
     mtime = Math.floor(fs.statSync(settingsPath).mtimeMs);
   } catch (e) {
-    // 無いのは「運ぶものが無い」。読めない・壊れているときは、相手の項目で手元を上書きしないよう全部塞ぐ。
+    // 無いのは「運ぶものが無い」。読めない・壊れているときは、他の PC の項目でローカル側を上書きしないよう全部塞ぐ。
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') out.blocked.prefixes.push(PREFIX);
     return out;
   }
@@ -99,7 +99,7 @@ function prepare(home: string): Entry[] {
     if (item.target !== targetOf(key)) throw new ApplyError('unsafe', `適用内容の書き込み先が項目と一致しません（${item.id}）。書き込みません。`);
     const stale = (): ApplyError => new ApplyError('stale', `適用内容の項目が、現在の受信内容と一致しません（${item.id}）。他の PC の設定が更新された可能性があります。Hangar の設定で、適用する項目を選び直してください。`);
     const gone = item.sha256 === '';
-    // 好みは「無い」を手元へ運ばない。相手が消した鍵は手元に残し、基準だけ外す（keep 扱い）。
+    // 好みは「無い」をローカルへ運ばない。他の PC が消した鍵はローカルに残し、基準だけ外す（keep 扱い）。
     const act: Entry['act'] = item.take === 'mine' ? 'keep' : gone ? 'remove' : 'write';
     const e: Entry = { id: item.id, key, op: item.op, take: item.take, sha: item.sha256, act };
     if (act === 'write') {
@@ -130,7 +130,7 @@ export const hangarTarget: ConfigTarget = {
     const plan: ApplyPlan = { createdAt: Date.now(), items, counts, byKind: { 'hangar-pref': items.length }, instructions: 0, exec: [] };
     return plan;
   },
-  // 承認の窓には hangar の settings.json の差分として見せる。サーバが常に書き換えるので、書く直前の指紋には入れない（volatile）。
+  // 承認ダイアログには hangar の settings.json の差分として見せる。サーバが常に書き換えるので、書く直前の指紋には入れない（volatile）。
   planOps: (o): PlannedOp[] => {
     const patch: Record<string, unknown> = {};
     for (const e of prepare(o.home)) if (e.act === 'write') patch[e.key] = e.value;

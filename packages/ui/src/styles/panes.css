@@ -8,7 +8,7 @@
 .pane-slot { display: flex; min-width: 0; min-height: 0; flex-basis: 0; transition: flex-grow var(--dur) var(--ease-out); }
 /* 境目や角を掴んでいる間は切る。transition があると、ポインタに遅れて追いつくまで 150ms ほどかかる（右欄の .split-h と同じ）。reduced motion では --dur が 0 になり、動かない。 */
 .pane-node[data-dragging='true'] > .pane-slot { transition: none; }
-/* 境目。掴める帯は 8px で、見える線は乗せたときと掴んだときだけ出す。 */
+/* 境目。掴めるバナーは 8px で、見える線は乗せたときと掴んだときだけ出す。 */
 .pane-divider { flex: none; position: relative; z-index: 2; }
 .pane-divider:focus { outline: none; }
 .pane-divider[data-dir='row'] { width: 8px; cursor: col-resize; }
@@ -83,7 +83,7 @@
 .pane-empty-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pane-empty-hint { font-size: var(--fs-xs); color: var(--ink-3); }
 
-/* ドラッグの予告の枠とドラッグの札（手本は session-split-proto.html の .preview と .ghost）。枠は 1 つだけで、位置と大きさは style で替える。動きは T5。 */
+/* ドラッグの予告の枠とドラッグの表示（手本は session-split-proto.html の .preview と .ghost）。枠は 1 つだけで、位置と大きさは style で替える。動きは T5。 */
 .pane-drop-preview { position: fixed; z-index: 70; pointer-events: none; border-radius: var(--r-lg); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 2px solid var(--accent-hi); display: flex; align-items: center; justify-content: center; opacity: 0; }
 .pane-drop-preview { transform: scale(0.96); transition: left var(--dur-swap) var(--ease-out), top var(--dur-swap) var(--ease-out), width var(--dur-swap) var(--ease-out), height var(--dur-swap) var(--ease-out), opacity var(--dur-fast) var(--ease-out), transform var(--dur) var(--ease-out), background var(--dur-swap), border-color var(--dur-swap); }
 .pane-drop-preview[data-on='true'] { opacity: 1; transform: none; }
@@ -95,11 +95,11 @@
 .pane-drop-ghost { position: fixed; z-index: 71; pointer-events: none; padding: 4px 10px; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.94); box-shadow: var(--glass-drop); font-size: var(--fs-xs); display: flex; gap: 6px; align-items: center; transform: translate(10px, 10px); }
 /* 見出しは掴んで動かす。選択は始めない。 */
 .pane-head { user-select: none; }
-/* サイドバーの行を本体へ引いている間、元の行は薄くして席に残す。 */
+/* サイドバーの行を本体へ引いている間、元の行は薄くして位置に残す。 */
 .side-live-list .side-live-row[data-pane-drag] { opacity: 0.45; }
 
-/* ドラッグの札は、出るとき少し縮みから戻る。 */
+/* ドラッグの表示は、出るとき少し縮みから戻る。 */
 .pane-drop-ghost { animation: pane-ghost-in var(--dur-fast) var(--ease-out); }
 @keyframes pane-ghost-in { from { opacity: 0; transform: translate(10px, 10px) scale(0.9); } to { opacity: 1; transform: translate(10px, 10px); } }
-/* 名前の札が見出しの間を飛ぶ間の複製（splitMotion の flyName）。位置と文字の大きさは JS がこまごとに書く。 */
+/* 名前のラベルが見出しの間を飛ぶ間の複製（splitMotion の flyName）。位置と文字の大きさは JS がこまごとに書く。 */
 .pane-fly { position: fixed; z-index: 90; pointer-events: none; font-weight: 600; color: var(--ink); white-space: nowrap; line-height: 1.25; will-change: left, top, font-size; }

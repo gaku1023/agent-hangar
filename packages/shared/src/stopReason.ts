@@ -28,7 +28,7 @@ export const LIMIT_RESET_AUTO_GRACE_MS = 150_000;
  */
 const PERMISSION_WAITS = new Set(['permission prompt', 'sandbox request', 'worker request']);
 const QUESTION_WAITS = new Set(['input needed']);
-/** 互換の見張り（server の compat/registry.ts）が知っている値。ここに無い値は、ずれとして記録する。 */
+/** 互換の監視（server の compat/registry.ts）が知っている値。ここに無い値は、ずれとして記録する。 */
 export const KNOWN_WAITING_FOR = ['permission prompt', 'sandbox request', 'worker request', 'input needed', 'dialog open', 'goal proposal'] as const;
 
 /** 登録の waitingFor の値を、画面の読み方に替える。文字列でなければ null。 */
@@ -59,7 +59,7 @@ export function limitReset(resetsAt: number, now: number, auto = false): boolean
 /**
  * セッションが止まっている理由。理由が無ければ null。
  * 許可待ちは、登録が許可を待つと書いた入力待ちのうち、AskUserQuestion の問いを待っていないものである。
- * Claude Code が AskUserQuestion にどの waitingFor を書くかは版で変わりうるので、問いを待っているとき（hook か本文の索引から問いの文が届いている）は問いとして扱う。
+ * Claude Code が AskUserQuestion にどの waitingFor を書くかは版で変わりうるので、問いを待っているとき（hook か本文の索引から問いの文が到着している）は問いとして扱う。
  * 使用制限は、休み（か入力待ちでない状態）で使用制限の行が残っているものである。作業中なら続きが始まっているので理由を付けない。
  */
 export function stopReasonOf(s: { live: LiveStatus | null; waitingFor?: WaitKind | null; activity?: SessionActivityDto | null; permission?: PermissionAskDto | null; limit?: SessionLimitDto | null }): StopReason | null {
@@ -86,7 +86,7 @@ export function limitKindText(t: Translate, kind: LimitKind): string {
 }
 
 /**
- * リセットの時刻の文。今日なら HH:MM、ほかの日なら M/D HH:MM（手元の時刻）。
+ * リセットの時刻の文。今日なら HH:MM、ほかの日なら M/D HH:MM（ローカルの時刻）。
  * 5 時間の枠はたいてい今日のうちにリセットされ、週の枠は日をまたぐ。
  */
 export function resetAtText(t: Translate, resetsAt: number, now: number): string {
@@ -101,12 +101,12 @@ export function matchesStopFilter(reason: StopReason | null, f: 'permission' | '
   return f === 'permission' ? reason === 'permission' : reason === 'limit' || reason === 'reset';
 }
 
-/** 許可の道具の名前を利用者に見せる形にする。フォルダの信頼の確認（FolderTrust）は「フォルダの信頼」に言い換え、ほかはそのまま。 */
+/** 許可のツールの名前を利用者に見せる形にする。フォルダの信頼の確認（FolderTrust）は「フォルダの信頼」に言い換え、ほかはそのまま。 */
 export function permissionToolLabel(t: Translate, tool: string): string {
   return tool === FOLDER_TRUST_TOOL ? t('stop.folder.trust') : tool;
 }
 
-/** 許可待ちの通知の本文。道具と命令（無ければ道具だけ）。中身が届いていなければ「許可待ちです」。 */
+/** 許可待ちの通知の本文。ツールと命令（無ければツールだけ）。中身が到着していなければ「許可待ちです」。 */
 export function permissionNoticeText(t: Translate, p: PermissionAskDto | null): string {
   if (!p) return t('stop.notify.permissionBare');
   const tool = permissionToolLabel(t, p.tool);

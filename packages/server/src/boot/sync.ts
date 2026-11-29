@@ -39,7 +39,7 @@ import { touchRow } from '../db/notify.ts';
 import { followRemoteScratch } from '../projects/scratch.ts';
 
 /**
- * 上がっていない本文を拾い直す走査の間隔。
+ * 上がっていない本文を検出し直す走査の間隔。
  * 索引は「変化したファイル」しか知らせないので、これが無いと参加より前に索引が済んでいた本文は
  * ファイルが動くまで永久に上がらない。設定の定期 push と同じ役目なので、間隔も揃えてある。
  */
@@ -50,10 +50,10 @@ export const CONFIG_BUNDLE_TICK_MS = 60_000;
 const TRASH_SWEEP_FIRST_MS = 5 * 60_000;
 /** fs.watch が使えないときだけ、cloud.json が現れたかを読み直す間隔。 */
 export const CLOUD_JSON_POLL_MS = 30_000;
-/** cloud.json の変化を拾ってから読むまでの間。書き込みの連続を 1 回にまとめる。 */
+/** cloud.json の変化を検出してから読むまでの間。書き込みの連続を 1 回にまとめる。 */
 const CLOUD_JSON_SETTLE_MS = 100;
 
-/** cloud.json の見張りの差し替え口。試験が fs.watch を壊したり、読み直しの間隔を縮めたりする。 */
+/** cloud.json の監視の差し替え口。試験が fs.watch を壊したり、読み直しの間隔を縮めたりする。 */
 export type CloudWatchOptions = { watch?: typeof fs.watch; pollMs?: number };
 
 /** 別の PC への頼みの部品が同期から引くもの（peerLink）。 */
@@ -87,7 +87,7 @@ export type SyncParts = {
   publishConfigSync(): void;
   /**
    * 参加コードを発行した PC の承認（sync/joinApprover.ts）。同期を設定していない端末では null。
-   * cloud.json が現れて部品を組み直すと、新しいものに替わる（前のものは止める）。
+   * cloud.json が現れて部品を作り直すと、新しいものに替わる（前のものは止める）。
    */
   joinApprover(): JoinApprover | null;
   /**
@@ -97,55 +97,55 @@ export type SyncParts = {
   cloudRevoke(): ((id: string) => Promise<DeviceOut>) | null;
   /**
    * リカバリーキーの再発行（sync/recoveryReissue.ts）。同期を設定していない端末では null。
-   * cloud.json が現れて部品を組み直すと、新しいものに替わり、前の下書きは使えなくなる。
+   * cloud.json が現れて部品を作り直すと、新しいものに替わり、前の下書きは使えなくなる。
    */
   recoveryKey(): RecoveryKeyReissuer | null;
   /** 設定のクラウド同期の節の PC の一覧（Worker の devices）。読めた一覧は onCloudDevices の受け手にも渡す。 */
   cloudDevices(): Promise<CloudDevicesDto>;
   /**
-   * cloudDevices が一覧を読むたびに呼ぶ受け手を足す。設定の画面の読み込み（QR を出している間の 3 秒ごとを含む）と、受信箱の書き手の見回り（boot/mobile.ts）の両方で届く。
+   * cloudDevices が一覧を読むたびに呼ぶ受け手を足す。設定の画面の読み込み（QR を出している間の 3 秒ごとを含む）と、受信箱の書き手の見回り（boot/mobile.ts）の両方で到着する。
    * 受信箱の書き手は、これでスマホがつながっているかを知る。
    */
   onCloudDevices(cb: (d: CloudDevicesDto) => void): () => void;
   /**
-   * 他の PC から、索引の選び方に関わるものが届いたときの受け手を足す。
-   * sessions の行を当てたときと、本文の写しを置いたときに呼ぶ。索引が全件走査を 1 回予約する（boot/indexing.ts）。
+   * 他の PC から、索引の選び方に関わるものが到着したときの受け手を足す。
+   * sessions の行を当てたときと、本文のコピーを置いたときに呼ぶ。索引が全件走査を 1 回予約する（boot/indexing.ts）。
    */
   onRemoteChange(cb: () => void): () => void;
-  /** 他の PC から session_states の行（削除の印を含む）が届いたときの受け手を足す。削除の受け持ちが次の回を回す（boot/trash.ts）。 */
+  /** 他の PC から session_states の行（削除の印を含む）が到着したときの受け手を足す。削除の受け持ちが次の回を回す（boot/trash.ts）。 */
   onStatesApplied(cb: () => void): () => void;
-  /** 削除したセッションがほかの PC で戻されたとき、消した写しを降ろし直す（sync/puller.ts の refetchSession）。同期していなければ何もしない。 */
+  /** 削除したセッションがほかの PC で戻されたとき、消したコピーをダウンロードし直す（sync/puller.ts の refetchSession）。同期していなければ何もしない。 */
   refetchSession(providerSessionId: string): void;
-  /** 手元の変更を今すぐクラウドへ押し出す。同期していなければ何もしない。 */
+  /** この PC の変更を今すぐクラウドへ押し出す。同期していなければ何もしない。 */
   pushNow(): Promise<void>;
   /** そのセッションの本文を今すぐ上げる（run の終わりと同じ上げ方）。同期していなければ何もしない。 */
   flushSession(uuid: string): Promise<void>;
-  /** 他の PC から引き継ぎの頼みか応答（takeovers、takeover_answers）の行が届いたときの受け手を足す。 */
+  /** 他の PC から引き継ぎの頼みか応答（takeovers、takeover_answers）の行が到着したときの受け手を足す。 */
   onTakeoversApplied(cb: () => void): () => void;
   /**
-   * 引き継ぎの応答を待つ間に取りに行く。行の pull と本文の写しの pull を 1 回ずつ回す。
+   * 引き継ぎの応答を待つ間に取りに行く。行の pull と本文のコピーの pull を 1 回ずつ回す。
    * 同期していない、または止まっているときは何もしない。
    */
   pullForTakeover(): Promise<void>;
   /**
    * 引き継ぎの頼みの行を書いてよいか。同期が設定済みで、一時停止でも、版や解除や上限で止まってもおらず、
-   * Worker が名乗る版が TAKEOVER_MIN_WORKER_COMPAT に届いているとき真。
+   * Worker が名乗る版が TAKEOVER_MIN_WORKER_COMPAT に達しているとき真。
    * 版 5 までの Worker は 2 表の行を含む push を丸ごと断るので、満たさないあいだは行を書かない。まだ話していない（版が分からない）あいだも偽である。
    */
   canCarryTakeover(): boolean;
   /**
-   * スマホ向けの口（/m/）に書いてよいか。canCarryTakeover と同じ形で、Worker が名乗る版が MOBILE_MIN_WORKER_COMPAT に届いているとき真。
+   * スマホ向けの口（/m/）に書いてよいか。canCarryTakeover と同じ形で、Worker が名乗る版が MOBILE_MIN_WORKER_COMPAT に達しているとき真。
    * 版 6 の Worker は /m/ を知らないので、満たさないあいだは受信箱の素を書かず、依頼も扱わない。まだ話していないあいだも偽である。
    */
   canCarryMobile(): boolean;
   /**
    * スマホ向けの部品が使う、今の client、Worker の URL、スマホ用の鍵の引き口、スマホの接続の PC 側。同期を設定していなければ null。
-   * cloud.json が後から現れて組み直すと、別のものを返す。書き手は client か鍵の引き口が変わったら組み直す（boot/mobile.ts）。
+   * cloud.json が後から現れて作り直すと、別のものを返す。書き手は client か鍵の引き口が変わったら作り直す（boot/mobile.ts）。
    * スマホ用の鍵 M は名簿の phoneKey にあり、名簿を読むたびに Keyring と cloud.json へ写る（sync/roster.ts）。
    */
   mobileLink(): MobileLink | null;
   /**
-   * 別の PC への起動の頼みを受けてよいか。canCarryMobile と同じ形で、Worker が名乗る版が PEER_LAUNCH_MIN_WORKER_COMPAT に届いているとき真。
+   * 別の PC への起動の頼みを受けてよいか。canCarryMobile と同じ形で、Worker が名乗る版が PEER_LAUNCH_MIN_WORKER_COMPAT に達しているとき真。
    * 版 9 までの Worker は頼みの口を知らないので、満たさないあいだは頼みを扱わない。
    */
   canCarryPeer(): boolean;
@@ -155,19 +155,19 @@ export type SyncParts = {
   creator(): boolean;
   /**
    * PC どうしの頼みが使う、今の頼みの口、封の鍵の束、keybox の読み直し。同期を設定していなければ（または古い Worker で口が無ければ）null。
-   * cloud.json が後から現れて組み直すと、別のものを返す。
+   * cloud.json が後から現れて作り直すと、別のものを返す。
    */
   peerLink(): PeerLink | null;
   /**
    * ほかの PC の会話を見て続けてよいか。
-   * canCarryPeer と同じ形で、Worker が名乗る版が PEER_CHAT_MIN_WORKER_COMPAT に届いているとき真。
+   * canCarryPeer と同じ形で、Worker が名乗る版が PEER_CHAT_MIN_WORKER_COMPAT に達しているとき真。
    * 版 10 までの Worker は /peer/ask を知らないので、満たさないあいだは問い合わせを出さない。
    */
   canCarryPeerChat(): boolean;
   /**
    * 会話の問い合わせの口と封の鍵の束。
    * 同期を設定していなければ（または古い Worker で口が無ければ）null。
-   * cloud.json が後から現れて組み直すと、別のものを返す。
+   * cloud.json が後から現れて作り直すと、別のものを返す。
    */
   peerChatLink(): { api: PeerChatApi; ring: () => Promise<PeerKeyring> } | null;
   /** 最初の同期、使用量、ファイルの取り込み、保持期間、定期の押し出しと走査を始める。 */
@@ -180,7 +180,7 @@ export type SyncParts = {
 
 /**
  * 名簿の読み書き（RosterStore）が cloud.json を読み書きする口。
- * 読むのは組み上がった Core の写しで、書くときはファイルを読み直して分だけ当て、Core の写しにも同じ分を当てる。
+ * 読むのは組み上がった Core のコピーで、書くときはファイルを読み直して分だけ当て、Core のコピーにも同じ分を当てる。
  * ファイルが別のクラウドか鍵ペアを指していれば（動いている間に setup をやり直した）、世代鍵を混ぜないよう書かない。
  */
 function cloudWriter(home: string, cloud: CloudConfig, built: () => { cloud: CloudConfig | null } | null): ConfigWriter {
@@ -234,22 +234,22 @@ type Core = {
   /** 他の端末の解除。同期を設定していなければ null。 */
   revoke: ((id: string) => Promise<DeviceOut>) | null;
   /**
-   * 回しの途中の記録の続きと、その試し直し（sync/rotate.ts の rotationRetrier）。同期を設定していなければ null。
-   * 起動のときと、動いている間の解除が失敗して記録が残ったときに、5 分おきに試し直す。
+   * 回しの途中の記録の続きと、その再試行（sync/rotate.ts の rotationRetrier）。同期を設定していなければ null。
+   * 起動のときと、動いている間の解除が失敗して記録が残ったときに、5 分おきに再試行する。
    */
   rotationRetry: ReturnType<typeof rotationRetrier> | null;
 };
 
 /**
  * クラウド同期を組む。cloud.json が無ければ client は null で、同期の状態は off になる。
- * 組むのは、同期のエンジン、使用量、本文の上げ手、設定の同期、保持期間、本文の降ろし手、頼まれた 1 巡、状態の配りである。
+ * 組むのは、同期のエンジン、使用量、本文の上げ手、設定の同期、保持期間、本文のダウンロード役、頼まれた 1 周、状態の配りである。
  * 保持期間は同期ではないが、起動と停止の順がこの並びの中にあるので、ここで持つ。
  *
  * cloud.json に依る部品は Core にまとめてあり、返す SyncParts はその時点の Core を引く。
- * 起動のときに cloud.json が無かった端末では、置き場を見張り、設定が現れたら起動と同じ組み立てで Core を組み直して始める。
- * 見張るのは「無い（または壊れている）状態から現れる」ときだけである。
- * 参加し直して端末トークンだけが変わったときは、見張らずに、Worker に 401 の unauthorized で断られた時点で cloud.json を読み直して差し替える（下の reloadCredentials）。
- * 動いている同期の cloud.json のそれ以外の書き換え（別のクラウドへの付け替え、鍵の作り直し、削除）は拾わず、今までどおり開き直しで効く。
+ * 起動のときに cloud.json が無かった端末では、保存先を監視、設定が現れたら起動と同じ組み立てで Core を作り直して始める。
+ * 監視するのは「無い（または壊れている）状態から現れる」ときだけである。
+ * 参加し直して端末トークンだけが変わったときは、監視せずに、Worker に 401 の unauthorized で断られた時点で cloud.json を読み直して差し替える（下の reloadCredentials）。
+ * 動いている同期の cloud.json のそれ以外の書き換え（別のクラウドへの付け替え、鍵の作り直し、削除）は検出せず、今までどおり開き直しで効く。
  */
 export function bootSync(
   home: Pick<HomeParts, 'home' | 'db' | 'device' | 'claudeDir' | 'settings' | 'language'>,
@@ -271,7 +271,7 @@ export function bootSync(
   }
   if (cloudRead.state === 'legacy') {
     // 版 1（参加用の秘密を持つ形）は、E2E の Worker とは話せない。
-    // 同期もスマホの機能も始めず、作り直しを待つ。版 2 の cloud.json が現れたら、下の見張りが拾って始める。
+    // 同期もスマホの機能も始めず、作り直しを待つ。版 2 の cloud.json が現れたら、下の監視が検出して始める。
     console.error('[sync] ~/.agent-hangar/cloud.json is in the old format (before end-to-end encryption). Sync stays off until the cloud is rebuilt.');
   }
   const syncState = new SyncStateStore(db);
@@ -309,26 +309,26 @@ export function bootSync(
     // 本文をどこから上げるかの床が無ければ、ここで刻む。
     // 本筋は CLI の側で、setup cloud と join が cloud.json を書くのと同じ時点で刻んでいる。
     // ここは、cloud.json はあるのに DB に床の行が無い端末のための保険で、古い版のための分岐ではない。
-    // 古い版の CLI で参加した端末のほか、DB を作り直した端末や、cloud.json だけを写した試しの HANGAR_HOME もこれに当たる。
-    // 床の行が無いまま走ると 0（床なし）と読み、手元の本文を全部上げてしまう。
+    // 古い版の CLI で参加した端末のほか、DB を作り直した端末や、cloud.json だけをコピーした試しの HANGAR_HOME もこれに当たる。
+    // 床の行が無いまま走ると 0（床なし）と読み、この PC の本文を全部上げてしまう。
     // 床には cloud.json の joinedAt を使い、読めないときは今の時刻にする（0 を刻むと床なしになる）。
     // joinedAt は参加し直しと秘密の作り直しで今の時刻へ書き換わるが、床が無いときにしか読まないので、書き換わった値が使われるのは床の行が無い端末に限られる。
-    // 以後、本文の取り残しの走査はこの時刻より後に動いた転記だけを拾う（sync/transcriptsFrom.ts）。
+    // 以後、本文の取り残しの走査はこの時刻より後に動いた転記だけを検出する（sync/transcriptsFrom.ts）。
     // メタデータの同期はこの刻みを見ないので、今までどおり全部が揃う。
     if (cloud) markTranscriptsFrom(syncState, cloud.joinedAt > 0 ? cloud.joinedAt : Date.now());
     /**
      * 同期が止まっているか。利用者が押した一時停止も、Cloudflare の上限で退いている間もここに出る。
-     * 止まっていても、利用者が「今すぐ同期」で頼んだ 1 巡の最中だけは止まっていないと答える。
-     * 互換の版が合わずに止まっているときも止まっていると答える（1 巡の最中でも）。
-     * 本文と設定の出し入れはどれもここを見るので、その 1 巡だけ通る。
+     * 止まっていても、利用者が「今すぐ同期」で頼んだ 1 周の最中だけは止まっていないと答える。
+     * 互換の版が合わずに止まっているときも止まっていると答える（1 周の最中でも）。
+     * 本文と設定の出し入れはどれもここを見るので、その 1 周だけ通る。
      */
     const isPaused = (): boolean => syncHalted({ paused: engine.status().state === 'paused', oncePass: once.pass.active(), compatBlocked: engine.compatBlocked() || engine.rebuildBlocked(), limited: engine.limitedUntil() !== null, revoked: engine.revoked() });
     // 参加し直すと（hangar setup cloud をやり直す、hangar join し直す）、Worker は同じ端末 ID の token_hash を入れ替え、新しいトークンは cloud.json にだけ書かれる。
-    // 古いトークンの要求は 401 の unauthorized で断られるので、そのときに cloud.json を読み直し、トークンだけが変わっていれば client が差し替えて試し直す。
-    // 部品（エンジン、本文の上げ手と降ろし手、使用量、設定の同期、PC の一覧）はみな同じ client を持つので、差し替えは全部に一度に効く。
-    // 宛先かクラウドか鍵ペアが変わっていたら差し替えない。宛先は区切り（lastSeq）と状態の表示に、クラウドと鍵ペアは世代鍵と本文の鍵に結び付いているので、組み直しの要る変化であり、今までどおり開き直しで効かせる。
-    // 差し替えるのはトークンだけで、世代鍵の書き換え（keybox の読み直し）はこの道では拾わない。
-    // 書き込みの前には Worker の版を確かめる（checkWorkerBeforeWrite）。版の下限に届かない Worker に、未送信の行や本文を書き込まない。
+    // 古いトークンの要求は 401 の unauthorized で断られるので、そのときに cloud.json を読み直し、トークンだけが変わっていれば client が差し替えて再試行する。
+    // 部品（エンジン、本文の上げ手とダウンロード役、使用量、設定の同期、PC の一覧）はみな同じ client を持つので、差し替えは全部に一度に効く。
+    // 宛先かクラウドか鍵ペアが変わっていたら差し替えない。宛先は区切り（lastSeq）と状態の表示に、クラウドと鍵ペアは世代鍵と本文の鍵に結び付いているので、作り直しの要る変化であり、今までどおり開き直しで効かせる。
+    // 差し替えるのはトークンだけで、世代鍵の書き換え（keybox の読み直し）はこの道では検出しない。
+    // 書き込みの前には Worker の版を確かめる（checkWorkerBeforeWrite）。版の下限に達しない Worker に、未送信の行や本文を書き込まない。
     let warnedReload = false;
     // 組み上がった Core。読み直しは通信の応答を受けてから呼ばれるので、そのときには入っている。
     let built: Core | null = null;
@@ -353,7 +353,7 @@ export function bootSync(
     // 本文も同じ鍵の束を使う。uploader と設定の同期は今の世代の `/index` の鍵で R2 の鍵名を求め、client が同じ世代で封じる。
     const keyring = cloud ? Keyring.fromConfig(cloud) : null;
     // 名簿の印の行と知らない世代の行を受けたら、keybox と名簿を読み直す（sync/roster.ts）。
-    // 新しい世代の鍵が届いたら、飛ばした行と本文の区切りを巻き戻す（どちらも走っている pull の終わりを待つので、ここでは待たない）。
+    // 新しい世代の鍵が到着したら、飛ばした行と本文の区切りを巻き戻す（どちらも走っている pull の終わりを待つので、ここでは待たない）。
     let onKeysGained = (): void => {};
     // 名簿と世代の回しは、同じ cloud.json の口で世代鍵と名簿の版を書く。
     const writer = cloud ? cloudWriter(home.home, cloud, () => built) : null;
@@ -362,7 +362,7 @@ export function bootSync(
     const engine = new SyncEngine({
       db, deviceId, client, url: cloud?.url ?? null, home: home.home, cloudId: cloud?.cloudId ?? null, language: home.language,
       // 起動のときの cloud.json が古い形式なら、同期の状態にその印を載せる（設定の画面が再構築を案内する）。
-      // 版 2 の cloud.json が現れて組み直した Core では cloud があるので立たない。
+      // 版 2 の cloud.json が現れて作り直した Core では cloud があるので立たない。
       legacyConfig: cloud === null && cloudRead.state === 'legacy',
       creator: cloud?.workerName != null,
       ...memoLossHandlers({ memoPath: (projectId) => path.join(home.home, 'projects', projectId, 'memo.md'), toast, pruneMemos: () => pruneBackups('memos'), language: home.language }),
@@ -375,7 +375,7 @@ export function bootSync(
           isPaused,
           isEnabled: () => configKindModeOf(settings.current, 'transcript') !== 'off',
           ...(o.opencodeExport ? { opencode: o.opencodeExport } : {}),
-          // Codex（ベータ）の本文は、設定の codexEnabled が入のときだけ上げる。置き場は索引と同じ $CODEX_HOME（無ければ ~/.codex）。
+          // Codex（ベータ）の本文は、設定の codexEnabled が入のときだけ上げる。保存先は索引と同じ $CODEX_HOME（無ければ ~/.codex）。
           codex: () => (codexEnabledOf(settings.current) ? { home: defaultCodexHome() } : null),
           onError: (p, m) => console.error('[upload]', p, m),
         })
@@ -398,28 +398,28 @@ export function bootSync(
     const puller = client
       ? new RemotePuller({
           db, deviceId, home: home.home, client, state: syncState, language: home.language,
-          // ほかの PC の Codex の本文は、この PC で Codex を有効にしているときだけ降ろす。
+          // ほかの PC の Codex の本文は、この PC で Codex を有効にしているときだけダウンロードする。
           codexEnabled: () => codexEnabledOf(settings.current),
           transcriptEnabled: () => configKindModeOf(settings.current, 'transcript') !== 'off',
           // 画面へは toast を流さない（トーストは操作の結果だけにした）。
           // 諦めた項目は同期の状態（skipped）に残り、画面のベルの一覧が事実からその行を組む。
           onError: (k, m) => { console.error('[pull]', k, m); },
           onDownloaded: () => remoteChanged(),
-          // 空きが足りずに止めたときと解けたときは、同期の状態を配り直す。画面が札を出し、注意の一覧に行を足す（presenters/notices.ts）。
-          // feed は下で組むが、降ろしは起動の後にしか走らないので、呼ばれる時には組み終わっている。
+          // 空きが足りずに止めたときと解けたときは、同期の状態を配り直す。画面が通知カードを出し、注意の一覧に行を足す（presenters/notices.ts）。
+          // feed は下で組むが、ダウンロードは起動の後にしか走らないので、呼ばれる時には組み終わっている。
           onDiskShortChanged: () => feed.broadcastSync(engine.status()),
         })
       : null;
     const feed = createSyncFeed({ hub, puller, uploader, oncePass: () => once.pass.active(), isPaused, cloudUsage, toast });
     const once = createOncePass({ engine, puller, configBundle, uploader, cloudUsage, isPaused, sweepPending: feed.sweep, broadcastSync: feed.broadcastSync, toast, language: home.language });
     engine.on(feed.listener());
-    // 他の PC の sessions の行は、索引がどの本文を採るか（写しの行が届いたか、消されたか）に関わる。
+    // 他の PC の sessions の行は、索引がどの本文を採るか（コピーの行が到着したか、消されたか）に関わる。
     engine.on({ applied: (c) => { if (c.tableName === 'sessions') remoteChanged(); } });
     // 削除の印（session_states.trashed_at）は、受け取った PC が本文をゴミ箱へ移す合図である（sessions/trash.ts）。
     engine.on({ applied: (c) => { if (c.tableName === 'session_states') statesApplied(); } });
-    // 引き継ぎの頼みか応答が届いたら、頼まれた側が止めに行き、頼んだ側が応答を読みに行く（sync/takeoverResponder.ts）。
+    // 引き継ぎの頼みか応答が到着したら、頼まれた側が止めに行き、頼んだ側が応答を読みに行く（sync/takeoverResponder.ts）。
     engine.on({ applied: (c) => { if (c.tableName === 'takeovers' || c.tableName === 'takeover_answers') takeoversApplied(); } });
-    // ほかの PC のクイックセッションのプロジェクトや場所の行が届いたら、次の起動を待たずに 1 つにまとめ直す（projects/scratch.ts）。
+    // ほかの PC のクイックセッションのプロジェクトや場所の行が到着したら、次の起動を待たずに 1 つにまとめ直す（projects/scratch.ts）。
     engine.on({ applied: followRemoteScratch(db, deviceId, home.home, { onError: (e) => console.error('[sync] 届いたクイックセッションの行をまとめ直せませんでした', e instanceof Error ? e.message : e) }) });
     onKeysGained = () => {
       void engine.rewindSkippedRows();
@@ -433,7 +433,7 @@ export function bootSync(
           trashRunning = true;
           try {
             await sweepTrashBlobs({ db, client, keyring, deviceId, now: Date.now() });
-            // 世代を回した後に上げ直した本文の、古い世代の鍵名。上げた直後に断られた（置いてから 1 時間たっていない）ものをここで拾う。
+            // 世代を回した後に上げ直した本文の、古い世代の鍵名。上げた直後に断られた（置いてから 1 時間たっていない）ものをここで検出する。
             await sweepSupersededBlobs({ db, client, keyring, deviceId });
           } catch (e) {
             console.error('[trash-sweep] could not delete old trashed transcripts from the cloud', e instanceof Error ? e.message : e);
@@ -494,7 +494,7 @@ export function bootSync(
 
   let core = assemble(cloudRead.config);
   // 画面へ配る層に、状態の組み方を教える。表の変化（束の行が降りた、基準を書いた）のたびに config.update が出る。
-  // 組み直しても同じ口で足りるよう、そのときの core を引く。
+  // 作り直しても同じ口で足りるよう、そのときの core を引く。
   delivery.publisher?.setConfigSync(() => core.configBundle?.dto() ?? null);
   // 件数の集計の「近く消える数」は、今の保存期間で数える。
   delivery.publisher?.setRetentionDays(() => retention.current().days);
@@ -510,7 +510,7 @@ export function bootSync(
     touchRow(db, 'config_state', 'self');
   };
   /**
-   * 索引が済んでいるのにまだ上がっていない本文を拾い直す。
+   * 索引が済んでいるのにまだ上がっていない本文を検出し直す。
    * 起動で 1 度と、そのあとは一定間隔で回す。
    * 1 回に積む数は uploader が抑えるので、初回の一括でも少しずつ流れる。
    */
@@ -523,7 +523,7 @@ export function bootSync(
     publishConfigSync();
     // 最初の同期の完了を待たない。
     // クラウドが応答しないと push と pull がそれぞれ 30 秒待つので、待つと startServer の解決が 90 秒遅れる。
-    // その間 /health は 200 を返しているので、準備完了だと見た相手からの SIGTERM が受け口の無い時刻に届く。
+    // その間 /health は 200 を返しているので、準備完了だと見た監視側からの SIGTERM が受け口の無い時刻に到着する。
     // 走り出した push と pull は engine.idle() が掴んでいるので、close() は取りこぼさない。
     void c.engine.start().catch((e: unknown) => console.error('[sync]', e instanceof Error ? e.message : e));
     c.cloudUsage.start();
@@ -542,7 +542,7 @@ export function bootSync(
       c.trashTimers.every.unref();
     }
     // 前の起動で世代の回しが途中で止まっていれば、続きから終わらせる（sync/rotate.ts）。
-    // 届かなければ、間を置いて試し直す（解除済みの自分では試し直さない）。記録が無ければ Worker には何も送らない。
+    // 到着しなければ、間を置いて再試行する（解除済みの自分では再試行しない）。記録が無ければ Worker には何も送らない。
     // 接続先の作り直しに失敗して同期が止まっていても（engine の rebuildBlock）、ここは止めない。
     // 記録は書いたときの cloudId を持ち、cloud.json の cloudId と違えば読むときに捨てる（readRotation）ので、前のクラウドへ回しを続けることは無い。
     // 回しが読むのは名簿と keybox と cloud.json の世代鍵で、作り直しが戻す同期の記録（区切りや台帳）には頼らない。
@@ -565,7 +565,7 @@ export function bootSync(
   const adopt = (cloud: CloudConfig): void => {
     const old = core;
     core = assemble(cloud);
-    // 前の core は参加していない形で、通信も周期の仕事も持たない。購読と書き込みの見張りだけを外す。
+    // 前の core は参加していない形で、通信も周期の仕事も持たない。購読と書き込みの監視だけを外す。
     stopCoreTimers(old);
     old.engine.stop();
     unwatch?.();
@@ -603,8 +603,8 @@ export function bootSync(
       poll.unref();
     };
     try {
-      // 置き場のディレクトリを見る。cloud.json は一時ファイルから置き換えで現れるので、ファイルそのものを見ると取り逃がす。
-      // 置き場は DB なども動くので、名前で絞る。名前が分からない通知（null）は念のため読みに行く。
+      // 保存先のディレクトリを見る。cloud.json は一時ファイルから置き換えで現れるので、ファイルそのものを見ると取り逃がす。
+      // 保存先は DB なども動くので、名前で絞る。名前が分からない通知（null）は念のため読みに行く。
       watcher = (o.cloudWatch?.watch ?? fs.watch)(dir, { persistent: false }, (_ev, f) => { if (f == null || String(f) === name) kick(); });
       watcher.on('error', fallbackToPoll);
     } catch {
@@ -612,7 +612,7 @@ export function bootSync(
     }
   };
 
-  /** 同期が設定済みで、一時停止でも、版や解除や上限で止まってもおらず、Worker が名乗る版が min に届いているか。 */
+  /** 同期が設定済みで、一時停止でも、版や解除や上限で止まってもおらず、Worker が名乗る版が min に達しているか。 */
   const canCarry = (min: number): boolean => {
     const { client, engine } = core;
     if (!client) return false;
@@ -685,15 +685,15 @@ export function bootSync(
     },
     async drain(left) {
       const c = core;
-      // 頼まれた 1 巡が走っていれば先に待つ。各段はこの後の stop で空振りになるので、待ち切れなくても害は無い。
+      // 頼まれた 1 周が走っていれば先に待つ。各段はこの後の stop で空振りになるので、待ち切れなくても害は無い。
       await Promise.race([c.once.pass.idle(), new Promise<void>((r) => { setTimeout(r, left()).unref(); })]);
       // 走っている押し出しを待ってから止める。待たずに止めると putFile と pushChanges が途中で切れる。
       await stopAfterIdle(c.configBundle, 'config-bundle', left());
       await stopUploader(c.uploader, left());
       await stopAfterIdle(c.engine, 'sync', left());
-      // 降ろしも同じ作法で、走っているものを待ってから止める。
-      // engine を先に止めてあるので、pulled の合図で新しい降ろしが積まれることはもう無い。
-      // 待ち切れなくても必ず止める。降ろしは一時ファイルに書いてから置き換えるので、切れても半端は残らない。
+      // ダウンロードも同じ作法で、走っているものを待ってから止める。
+      // engine を先に止めてあるので、pulled の合図で新しいダウンロードが積まれることはもう無い。
+      // 待ち切れなくても必ず止める。ダウンロードは一時ファイルに書いてから置き換えるので、切れても半端は残らない。
       await stopAfterIdle(c.puller, 'files', left());
     },
   };

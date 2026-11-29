@@ -13,7 +13,7 @@ const view = (over: Partial<AccountDto> = {}): AccountView => presentAccount(tra
 const withUsage = (over: Partial<AccountDto> = {}) => view({ usage: { fiveHour: { usedPercent: 82, resetsAt: NOW + 2 * HOUR }, sevenDay: { usedPercent: 41, resetsAt: NOW + 30 * HOUR }, updatedAt: NOW - 60_000 }, ...over });
 
 describe('AccountMeters', () => {
-  it('色の点と名前とプランの札とメールを出す', () => {
+  it('色の点と名前とプランのバッジとメールを出す', () => {
     const { container } = render(<AccountMeters account={withUsage()} showResets={false} />);
     expect(screen.getByText('会社')).toBeInTheDocument();
     expect(screen.getByText('Max')).toHaveClass('account-plan');
@@ -21,7 +21,7 @@ describe('AccountMeters', () => {
     const dot = container.querySelector<HTMLElement>('.st-dot')!;
     expect(dot).toHaveStyle({ color: '#2a57b8' });
   });
-  it('プランが無ければ札を出さない', () => {
+  it('プランが無ければバッジを出さない', () => {
     const { container } = render(<AccountMeters account={view({ auth: { ...base.auth!, plan: null } })} showResets={false} />);
     expect(container.querySelector('.account-plan')).toBeNull();
   });
@@ -53,7 +53,7 @@ describe('AccountMeters', () => {
     expect(screen.getByText(`${v.fiveHour!.resets} にリセット`)).toBeInTheDocument();
     expect(screen.getByText(`${v.sevenDay!.resets} にリセット`)).toBeInTheDocument();
   });
-  it('戻る時刻の届いていない枠には、時刻を添えない', () => {
+  it('戻る時刻の到着していない枠には、時刻を添えない', () => {
     render(<AccountMeters account={view({ usage: { fiveHour: { usedPercent: 10, resetsAt: null }, sevenDay: { usedPercent: 20, resetsAt: null }, updatedAt: NOW } })} showResets />);
     expect(screen.queryByText(/に戻る/)).toBeNull();
   });

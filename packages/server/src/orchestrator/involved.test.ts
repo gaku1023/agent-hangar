@@ -7,7 +7,7 @@ let db: Db;
 beforeEach(() => { db = openDb(':memory:'); });
 
 describe('involvedWith', () => {
-  it('統括が起こした会話と、統括が送った会話だけが関わった会話になる', () => {
+  it('統括が起動した会話と、統括が送った会話だけが関わった会話になる', () => {
     expect(involvedWith(db, 'd', 'orch', 's1')).toBe(false);
     recordSpawn(db, 'd', 's1', 'orch', 1);
     expect(involvedWith(db, 'd', 'orch', 's1')).toBe(true);
@@ -25,7 +25,7 @@ describe('involvedWith', () => {
 });
 
 describe('involvedWithAny（統括の系譜）', () => {
-  it('前の統括が起こした会話と送った会話も、今の統括の関わった会話になる', () => {
+  it('前の統括が起動した会話と送った会話も、今の統括の関わった会話になる', () => {
     recordSpawn(db, 'd', 's1', 'old', 1);
     noteSessionSend(db, 'older', 's2', 1);
     expect(involvedWithAny(db, 'd', ['now', 'old', 'older'], 's1')).toBe(true);
@@ -42,7 +42,7 @@ describe('involvedWithAny（統括の系譜）', () => {
 });
 
 describe('lineageInvolvement', () => {
-  it('設定の系譜にある前の統括が起こした会話を、今の統括の関わりとして引く', () => {
+  it('設定の系譜にある前の統括が起動した会話を、今の統括の関わりとして引く', () => {
     recordSpawn(db, 'd', 's1', 'old', 1);
     let setting = { sessionId: 'old' as string | null, history: [] as { sessionId: string; startedAt: number | null; endedAt: number; reason: 'fresh' }[] };
     const l = lineageInvolvement(db, 'd', () => setting);

@@ -150,7 +150,7 @@ describe('フェーズ 4 の同期の経路', () => {
     expect(e).not.toBeInstanceOf(ApiConflictError);
     expect((e as Error).message).toBe('pc-b で実行中です');
   });
-  it('同期の状態と端末の一覧は bootstrap と websocket で届くので、取りに行く口を持たない', () => {
+  it('同期の状態と端末の一覧は bootstrap と websocket で到着するので、取りに行く口を持たない', () => {
     expectTypeOf<ApiClient>().not.toHaveProperty('syncStatus');
     expectTypeOf<ApiClient>().not.toHaveProperty('devices');
   });
@@ -329,7 +329,7 @@ describe('初期プロンプト欄の API', () => {
     expect(init.body).toBe(blob);
     expect((init.headers as Record<string, string>)['content-type']).toBe('application/octet-stream');
   });
-  // 送りきれない間は「送っています」の札が残り、起動もできないままになる。時間切れで失敗に回す（札は外れ、知らせが出る）。
+  // 送りきれない間は「送っています」の通知カードが残り、起動もできないままになる。時間切れで失敗に回す（通知カードは外れ、知らせが出る）。
   it('uploadDrop だけが時間切れの signal を付けて送る', async () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ path: '/h/drops/1-0-a.png', name: 'a.png', size: 1 }), { status: 201 }));
     const api = createApi(fetchFn as unknown as typeof fetch);

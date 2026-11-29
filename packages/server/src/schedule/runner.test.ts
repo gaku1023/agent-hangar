@@ -179,7 +179,7 @@ describe('定期の実行', () => {
     expect(listSchedules(db, 'dev-a')[0]!.nextAt).toBe(next);
   });
 
-  it('起こし直したら、動いたままの回を待ち直す。会話の分からない回は failed にする', async () => {
+  it('再起動したら、動いたままの回を待ち直す。会話の分からない回は failed にする', async () => {
     const s = every30();
     const { deps, waits } = fakeDeps();
     db.prepare("insert into schedule_runs (id, schedule_id, planned_at, started_at, result, session_id) values ('r1', ?, 1, 1, 'running', 's-old')").run(s.id);

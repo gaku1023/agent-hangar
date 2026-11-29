@@ -5,12 +5,12 @@ import { paneDrag } from './paneDrag.ts';
 
 /** 押してからこの距離（px）を越えて動いたらドラッグに入る。サイドバーの行（DRAG_SLOP）と同じ。 */
 const DRAG_SLOP = 4;
-/** 見出しの中で、ドラッグの掴み先にしない部品（ボタン、ステータスの札、⋯、ⓘ、主の操作）。 */
+/** 見出しの中で、ドラッグの掴み先にしない部品（ボタン、ステータス、⋯、ⓘ、主の操作）。 */
 const NO_GRAB = 'button, a, input, select, textarea, [data-slot], [data-pane-toc], [data-pane-unzoom], [data-pane-remove]';
 
 /**
  * ペインの見出しをつかんで動かし、別のペインの上へ落とす（pane.move）。
- * ポインタのイベントを窓で受ける（HTML5 の DnD は使わない）。Esc で何も出さずにやめる。
+ * ポインタのイベントをウィンドウで受ける（HTML5 の DnD は使わない）。Esc で何も出さずにやめる。
  * 自分のペインの上は落とせない（paneDrag の hit が blocked）ので、離しても pane.move を出さない。
  * 返す onPointerDown を、見出しの外枠（data-pane-header の要素）に付ける。
  */
@@ -54,7 +54,7 @@ export function usePaneHeaderDrag(pane: PaneId, name: string): { onPointerDown: 
     const cancel = (ev: PointerEvent) => { if (ev.pointerId === id) end(); };
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape') return;
-      // ダイアログや画面の Esc へは届かせない（取り消したのと同じ打鍵で、別のものを閉じないため）。
+      // ダイアログや画面の Esc へは渡さない（取り消したのと同じ打鍵で、別のものを閉じないため）。
       if (active) { ev.preventDefault(); ev.stopImmediatePropagation(); }
       end();
     };

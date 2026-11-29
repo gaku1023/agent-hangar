@@ -3,7 +3,7 @@ import { OsNoticeFeed } from '../../sessions/stopNotices.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
 
-// デスクトップ通知の並び（routes/notify.ts）。殻が長いポーリングで読む。
+// デスクトップ通知の並び（routes/notify.ts）。Rust 側が長いポーリングで読む。
 
 let t: TestWorld;
 let feed: OsNoticeFeed;
@@ -24,7 +24,7 @@ describe('GET /api/notify/feed', () => {
     expect(next.items).toEqual([{ seq: 1, kind: 'waiting', sessionId: 's1', title: '名前', body: '向きは？', bare: false }]);
   });
 
-  it('続きが無ければ、届くまで待って返す', async () => {
+  it('続きが無ければ、到着するまで待って返す', async () => {
     const pending = app.request(`/api/notify/feed?after=0&boot=${feed.boot}&wait=5`, { headers: H });
     setTimeout(() => feed.push({ kind: 'limit', sessionId: 's1', title: 't', body: 'b', bare: false }), 20);
     expect((await (await pending).json()).items).toHaveLength(1);

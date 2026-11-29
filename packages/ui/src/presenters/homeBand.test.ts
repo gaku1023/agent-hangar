@@ -58,7 +58,7 @@ describe('presentHomeBand の群', () => {
 });
 
 describe('presentHomeBand の止まっている理由（試作 stop-reason-proto の B1）', () => {
-  it('許可待ちは要対応に、道具と命令を添えて出し、「ターミナルで許可」で答える', () => {
+  it('許可待ちは要対応に、ツールと命令を添えて出し、「ターミナルで許可」で答える', () => {
     const band = presentHomeBand({ ...none, attention: [waiting('p', { reason: 'permission', permission: { tool: 'Bash', input: 'rm -rf ./build/cache', description: '古いキャッシュを消す' } }), waiting('q')] }, ja);
     const g = band.groups[0]!;
     expect(g.summary).toBe('入力待ち 1、許可待ち 1、今日のリマインダー 0');
@@ -70,12 +70,12 @@ describe('presentHomeBand の止まっている理由（試作 stop-reason-proto
     expect(row.actions.map((a) => a.label)).toEqual(['ターミナルで許可']);
   });
 
-  it('ディレクトリの信頼の確認は、道具の名前を「ディレクトリの信頼」に言い換える', () => {
+  it('ディレクトリの信頼の確認は、ツールの名前を「ディレクトリの信頼」に言い換える', () => {
     const row = presentHomeBand({ ...none, attention: [waiting('p', { reason: 'permission', permission: { tool: 'FolderTrust', input: '/w/app', description: null } })] }, ja).groups[0]!.rows[0]!;
     expect(row.ask).toEqual({ tool: 'ディレクトリの信頼', input: '/w/app' });
   });
 
-  it('許可の中身が届いていなければ、ターミナルに出ていると言う', () => {
+  it('許可の中身が到着していなければ、ターミナルに出ていると言う', () => {
     const row = presentHomeBand({ ...none, attention: [waiting('p', { reason: 'permission', permission: null })] }, ja).groups[0]!.rows[0]!;
     expect(row.ask ?? null).toBeNull();
     expect(row.text).toBe('許可を待っています（内容はターミナルに表示されています）');
@@ -162,7 +162,7 @@ describe('行（要対応）', () => {
     expect(row.context).toBe('未分類 · 外部ターミナルで実行中');
   });
 
-  it('今日のリマインダーの行：戻る日の札、理由、今すぐ試す・開く・日付を変更・Done', () => {
+  it('今日のリマインダーの行：戻る日のラベル、理由、今すぐ試す・開く・日付を変更・Done', () => {
     const row = presentHomeBand({ ...none, returning: [reminder('r', { returnOn: '2026-09-29', overdueDays: 3 })] }, ja).groups[0]!.rows[0]!;
     expect(row).toMatchObject({ key: 'return:r', lead: { kind: 'tag', text: '3 日過ぎ', tone: 'due' }, name: '戻る r', context: 'alpha', text: '結果を確かめる', tone: null, trail: [] });
     expect(row.actions.map((a) => [a.id, a.label, a.ariaLabel, a.primary, a.ghost])).toEqual([
@@ -180,7 +180,7 @@ describe('行（要対応）', () => {
     ]);
   });
 
-  it('戻る時刻の前の札は「まだ」の調子（soft）で、日付の無いものは日付なし', () => {
+  it('戻る時刻の前のラベルは「まだ」の調子（soft）で、日付の無いものは日付なし', () => {
     const rows = presentHomeBand({ ...none, returning: [reminder('soon', { returnTime: '15:00', due: false }), reminder('x', { returnOn: null, overdueDays: null })] }, ja).groups[0]!.rows;
     expect(rows[0]!.lead).toEqual({ kind: 'tag', text: '今日 15:00', tone: 'soon', title: 'リマインダーの時刻 15:00' });
     expect(rows[1]!.lead).toEqual({ kind: 'tag', text: '日付なし', tone: 'due' });
@@ -228,7 +228,7 @@ describe('行（確認待ち）', () => {
     expect(row.actions.map((a) => a.send)).toEqual([{ type: 'todo.confirm', id: 't1' }, { type: 'todo.reject', id: 't1' }]);
   });
 
-  it('セッションの提案：札に提案の文言。Paused のときだけ日付を変更が入る', () => {
+  it('セッションの提案：ラベルに提案の文言。Paused のときだけ日付を変更が入る', () => {
     const rows = presentHomeBand({ ...none, confirm: [sessionCard('s1', 'paused'), sessionCard('s2', 'done')] }, ja).groups[3]!.rows;
     expect(rows[0]!.lead).toEqual({ kind: 'tag', text: 'Paused · 10/3（土）？', tone: 'cand' });
     expect(rows[0]!.context).toBe('未分類 · 2 時間前');
@@ -243,7 +243,7 @@ describe('行（確認待ち）', () => {
   });
 
   // 出どころと自動で確定するまでの日数（2026-10-13 の決定、知らせの 9d、試作の A）。
-  it('名前の後ろに出どころの小札を添え、Done の提案には右に「あと N 日で確定」を出す', () => {
+  it('名前の後ろに出どころのラベルを添え、Done の提案には右に「あと N 日で確定」を出す', () => {
     const rows = presentHomeBand({ ...none, confirm: [sessionCard('s1', 'done'), sessionCard('s2', 'done', { source: 'post_hoc', daysLeft: 1 }), sessionCard('s3', 'paused', { source: 'post_hoc' })] }, ja).groups[3]!.rows;
     expect(rows.map((r) => [r.badge, r.trail])).toEqual([
       ['会話の中で', [{ text: 'あと 6 日で確定' }]],
@@ -252,7 +252,7 @@ describe('行（確認待ち）', () => {
     ]);
     const enRows = presentHomeBand({ ...none, confirm: [sessionCard('s1', 'done'), sessionCard('s2', 'paused', { source: 'post_hoc' })] }, en).groups[3]!.rows;
     expect(enRows.map((r) => [r.badge, r.trail])).toEqual([['In conversation', [{ text: 'Confirms in 6 days' }]], ['From summary', []]]);
-    // 取りやめた出どころ（exit）には小札を付けない。TODO の提案にも付けない。
+    // 取りやめた出どころ（exit）にはラベルを付けない。TODO の提案にも付けない。
     const old = presentHomeBand({ ...none, confirm: [sessionCard('s4', 'done', { source: 'exit' }), todoCard('t1')] }, ja).groups[3]!.rows;
     expect(old.map((r) => r.badge ?? null)).toEqual([null, null]);
   });
@@ -268,14 +268,14 @@ describe('行（確認待ち）', () => {
   });
 });
 
-describe('presentHomeBand の札つきの入力待ち', () => {
+describe('presentHomeBand の確認つきの入力待ち', () => {
   const card = { askId: 'k1', askKind: 'permission' as const, title: '許可', header: null, input: 'ls', options: [{ key: 'once', label: '1 回だけ許可' }], multi: false, allowText: false, secret: false, textKind: null, min: null, max: null, answered: null, hostOnly: null, pending: false, locked: false };
-  it('札があれば行に札を載せ、「答える」は札を開く印を持つ（送るのは端末を開く形のまま）', () => {
+  it('確認があれば行に確認を載せ、「答える」は確認を開く印を持つ（送るのは端末を開く形のまま）', () => {
     const row = presentHomeBand({ ...none, attention: [waiting('a', { ask: card })] }, ja).groups[0]!.rows[0]!;
     expect(row.answerCard).toEqual({ sessionId: 'a', row: card });
     expect(row.actions[0]).toMatchObject({ id: 'answer', label: '答える', reveal: 'ask', send: { type: 'session.open', id: 'a', focus: 'terminal' } });
   });
-  it('札が無い行には載せず、印も付けない', () => {
+  it('確認が無い行には載せず、印も付けない', () => {
     const row = presentHomeBand({ ...none, attention: [waiting('a')] }, ja).groups[0]!.rows[0]!;
     expect(row.answerCard).toBeUndefined();
     expect(row.actions[0]!.reveal).toBeUndefined();

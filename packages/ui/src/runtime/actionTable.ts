@@ -137,7 +137,7 @@ type Rows = { [K in UiAction['type']]?: (action: Extract<UiAction, { type: K }>,
  * State を読むもの、State を変えるもの、応答を Mediator へ戻すもの、API を 2 回以上呼ぶものは、ここへ置かず Mediator に残す。
  */
 export const actionTable = {
-  // 画面の正は後から届く project.upsert なので、返り値は Store に入れない。
+  // 画面の正は後から到着する project.upsert なので、返り値は Store に入れない。
   'project.setStatus': (i) => call((api) => api.setProjectStatus(i.id, i.status)),
   'project.rename': (i) => call((api) => api.renameProject(i.id, i.name)),
   // 外で開けなかった（この PC にパスが無い、プロジェクトが消えた）知らせは、押した直後に読めば足りるので、長く出してから消す。
@@ -148,19 +148,19 @@ export const actionTable = {
   'session.openEditor': (i) => editorOpen(i, (api) => api.openEditor(i.sessionId, undefined, { once: i.once })),
   // 変更したファイルを押したとき。path は本文に出てきた綴りのまま渡す。line は差分から開くときの行。
   'session.openFile': (i) => editorOpen(i, (api) => api.openEditor(i.sessionId, i.path, { line: i.line, once: i.once })),
-  // 画面の正は後から届く session.upsert なので、返り値は Store に入れない。
+  // 画面の正は後から到着する session.upsert なので、返り値は Store に入れない。
   'session.state.reject': (i) => call((api) => api.rejectSessionState(i.id)),
-  // 別のプロジェクトへ移す。画面の正は後から届く session.upsert なので、返り値は Store に入れない。
+  // 別のプロジェクトへ移す。画面の正は後から到着する session.upsert なので、返り値は Store に入れない。
   'session.move': (i) => call((api) => api.moveSession(i.id, i.projectId)),
-  // 消す。画面の正は後から届く session.removed なので、返り値は Store に入れない。
+  // 消す。画面の正は後から到着する session.removed なので、返り値は Store に入れない。
   'session.delete': (i) => call((api) => api.deleteSession(i.id)),
-  // MCP の削除の依頼への答え。画面の正は後から届く deleteApprovals.update なので、返り値は Store に入れない。
+  // MCP の削除の依頼への答え。画面の正は後から到着する deleteApprovals.update なので、返り値は Store に入れない。
   'session.tryNow': (i) => call((api) => api.tryPausedSession(i.id)),
   'schedule.delete': (i) => call((api) => api.deleteSchedule(i.id)),
   'schedule.run': (i) => call((api) => api.runSchedule(i.id)),
   // イベント（#563）。
   // 読み直しの失敗は、間隔で何度も来るので黙って前の一覧を残す。
-  // 読み直しで一覧が変わっていなければ、Store も rev も動かさない（15 秒ごとの読み直しで repo の札が取り直さないように）。
+  // 読み直しで一覧が変わっていなければ、Store も rev も動かさない（15 秒ごとの読み直しで repo のラベルが取り直さないように）。
   'events.load': () => call(eventSnapshot, {
     apply: (store, snap) => {
       const e = store.eventTrigger;
@@ -179,7 +179,7 @@ export const actionTable = {
       failed: (store, e) => withEventTrigger(store, (cur) => ({ form: { ...cur.form, busy: false, error: { kind: 'text', text: errText(e) } } })),
     },
   ),
-  // 閉じている間に溜まったイベントの札（#563）。
+  // 閉じている間に溜まったイベントの通知カード（#563）。
   // イベントを使えない PC では読まない。
   // 読み直しの失敗は黙って前の山を残す。
   'heldEvents.load': (_i, store) => (eventsAvailable(store.sync) ? call(heldSnapshot, {
@@ -187,9 +187,9 @@ export const actionTable = {
     failed: (cur) => cur,
   }) : null),
   // 選びを送る。
-  // 送れなかったときは、ふつうどおりエラーのトーストにして札は残す（サーバは 409 で選びを断ることがある）。
+  // 送れなかったときは、ふつうどおりエラーのトーストにして通知カードは残す（サーバは 409 で選びを断ることがある）。
   // 送れたら山を読み直す。
-  // 読み直しだけが失敗しても送った分は済んでいるので、選んだ結び付けの分を手元の山から外す。
+  // 読み直しだけが失敗しても送った分は済んでいるので、選んだ結び付けの分をこの PCの山から外す。
   'heldEvents.run': (i) => call(
     (api) => api.runHeldEvents(i.choices).then(() => api.heldEvents().then((r) => r.held, () => null)),
     { apply: (cur, held) => ({ ...cur, heldEvents: held ?? cur.heldEvents.filter((h) => !i.choices.some((c) => c.bindingId === h.bindingId)) }) },
@@ -198,20 +198,20 @@ export const actionTable = {
   'events.remove': (i) => eventOp((api) => api.deleteEventBinding(i.id)),
   'events.claim': (i) => eventOp((api) => api.answerPrClaim(i.op, { sessionId: i.sessionId, repo: i.repo, pr: i.pr })),
   'deleteApproval.answer': (i) => call((api) => api.answerDeleteApproval(i.id, i.answer)),
-  // 預かりの中断して渡す。渡した結果は peerChat.queue と peerChat.delivered で届くので、返り値は Store に入れない。
+  // 保留の中断して渡す。渡した結果は peerChat.queue と peerChat.delivered で到着するので、返り値は Store に入れない。
   'peerQueue.rush': (i) => call((api) => api.rushPeerQueue(i.sessionId)),
-  // 同じファイルの編集の「このファイルでは表示しない」。写しは見張りが書き直し、session.upsert で消える。
+  // 同じファイルの編集の「このファイルでは表示しない」。コピーは監視が書き直し、session.upsert で消える。
   'overlap.dismiss': (i) => call((api) => api.dismissOverlap(i.sessionId, i.with, i.paths)),
   // 起動前の準備をやめる。やめる直前に準備が済んでいた（走っていない）ときの 404 は、利用者に見せることではないので黙る。
   'launchPrep.cancel': (i) => ({ run: (api) => api.cancelPrep(i.key).catch(() => undefined).then(() => ({})) }),
-  // 進みと結果は summary.pending と summary.updated で届くので、ここでは待たない。
+  // 進みと結果は summary.pending と summary.updated で到着するので、ここでは待たない。
   'summary.regenerate': (i) => call((api) => api.regenerateSummary(i.sessionId)),
 
   // TODO の操作は取り消し（⌘Z）のために State を変えるので、表に置かず Mediator（mediator/todos.ts）に置く。
   // 指示とメモリ。ファイルは外で書き換わるので、表示するたびに読み直す。
   'instructions.load': (i) => call((api) => api.instructions(i.projectId), { apply: (store, d) => ({ ...store, instructions: { ...store.instructions, [d.projectId]: d } }) }),
   'instructions.openEditor': (i) => editorOpen(i, (api) => api.openInstruction(i.projectId, i.kind, i.once)),
-  // セットアップのすゝめの中身を見る。写した md を、ほかの「<名前> で開く」と同じ道で開く（見つからなければ同じ面を出す）。
+  // セットアップのすゝめの中身を見る。コピーした md を、ほかの「<名前> で開く」と同じ道で開く（見つからなければ同じ面を出す）。
   'setupGuide.openEditor': (i) => editorOpen(i, (api) => api.openSetupGuide(i.once)),
   'artifact.open': (i) => call((api) => api.openArtifact(i.id)),
 
@@ -244,7 +244,7 @@ export const actionTable = {
 
   // エディタの欄。候補の一覧はファイルの有無と PATH から読むだけなので、開くたびに取り直す。
   'editors.load': () => call((api) => api.editors(), { apply: (store, editors) => ({ ...store, editors, editorTest: null }) }),
-  // テストは、答えが届くまで「起こしています」を出す。答えは開けなかった理由も含めて欄の下に出す（トーストにしない）。
+  // テストは、答えが到着するまで「起動しています」を出す。答えは開けなかった理由も含めて欄の下に出す（トーストにしない）。
   'editor.test': () => call((api) => api.testEditor(), { before: (store) => ({ ...store, editorTest: 'running' }), apply: (store, editorTest) => ({ ...store, editorTest }), failed: (store) => ({ ...store, editorTest: null }) }),
   // 統括の声。一覧は補助が無いと 409 で返るので、読めなかったときは一覧を空に戻し、画面は声の欄を出さない（トーストにしない）。
   'voice.catalog.load': () => call((api) => api.voiceVoices(), { apply: (store, voiceCatalog) => ({ ...store, voiceCatalog }), failed: (store) => ({ ...store, voiceCatalog: null }) }),
@@ -257,14 +257,14 @@ export const actionTable = {
   'sync.now': () => call((api) => api.syncNow(), { apply: withSync }),
   'sync.pause': (i) => call((api) => api.syncPause(i.paused), { apply: withSync }),
 
-  // 設定の同期（作り直した実装）。件数と状態は config.update で届くので、応答は中身の一覧だけを Store に入れる。
+  // 設定の同期（作り直した実装）。件数と状態は config.update で到着するので、応答は中身の一覧だけを Store に入れる。
   'configSync.order.cancel': () => call((api) => api.configDeleteOrder()),
   'configSync.history.seen': () => call((api) => api.configHistorySeen()),
   'configSync.unsent.send': (i) => call((api) => api.configSendUnsent(i.id), { apply: (store, u) => applyConfigDetail(store, 'unsent', u) }),
 
   // Claude Code のアカウント。一覧を返すものは、応答をそのまま Store に入れる（サーバの accounts.update と同じ形）。
   'accounts.load': () => call((api) => api.accounts(), { apply: withAccounts }),
-  // アカウントを足す前の確かめ。打つたびに読み、答えは問いの写しごと Store に置く（画面は今の欄と合う答えだけを使う）。読めない場所（相対パスなど）はトーストにせず答えを消し、理由は登録を押したときにダイアログで言う。
+  // アカウントを足す前の確かめ。打つたびに読み、答えは問いのコピーごと Store に置く（画面は今の欄と合う答えだけを使う）。読めない場所（相対パスなど）はトーストにせず答えを消し、理由は登録を押したときにダイアログで言う。
   // 選んだ 1 つのフォルダの事前の問い合わせ（0.6.1）。後から頼んだ問いがあれば、古い問いの答えは捨てる。
   // 読めなくてもトーストにしない。ダイアログは今までどおり、選んだフォルダを登録して始める。
   'folder.inspect': (i) => {
@@ -276,13 +276,13 @@ export const actionTable = {
     });
   },
   // 新しいセッションで opencode を選んだときのモードとモデル。後から頼んだ場所があれば、古い場所の答えは捨てる。
-  // 同じ場所を読み直す間と失敗したときは、前の答えを残す。読めなくてもトーストにせず、ダイアログが札の下で言う。
+  // 同じ場所を読み直す間と失敗したときは、前の答えを残す。読めなくてもトーストにせず、ダイアログがチップの下で言う。
   'opencode.options': (i) => call((api) => (i.refresh ? api.opencodeOptions(i.dir, true) : api.opencodeOptions(i.dir)), {
     before: (store) => ({ ...store, opencodeOptions: { dir: i.dir, status: 'loading', data: store.opencodeOptions?.dir === i.dir ? store.opencodeOptions.data : null } }),
     apply: (store, data) => (store.opencodeOptions?.dir === i.dir ? { ...store, opencodeOptions: { dir: i.dir, status: 'ready', data } } : store),
     failed: (store) => (store.opencodeOptions?.dir === i.dir ? { ...store, opencodeOptions: { ...store.opencodeOptions, status: 'failed' } } : store),
   }),
-  // 新しいセッションで Codex を選んだときのモデルと推論の段階。読み直しの間と失敗したときは、前の答えを残す。読めなくてもトーストにせず、ダイアログが札の下で言う。
+  // 新しいセッションで Codex を選んだときのモデルと推論の段階。読み直しの間と失敗したときは、前の答えを残す。読めなくてもトーストにせず、ダイアログがチップの下で言う。
   'codex.options': (i) => call((api) => api.codexOptions(i.refresh), {
     before: (store) => ({ ...store, codexOptions: { status: 'loading', data: store.codexOptions?.data ?? null } }),
     apply: (store, data) => ({ ...store, codexOptions: { status: 'ready', data } }),
@@ -305,7 +305,7 @@ export const actionTable = {
     apply: (store, attempt) => withProviders(store, () => ({ busy: null, login: { id: i.id, attempt, status: 'pending', message: null } })),
     failed: (store, e) => withProviders(store, () => ({ busy: null, error: { id: i.id, op: 'login', message: errText(e) } })),
   }),
-  // ログインの進み。画面が数秒おきに頼む。終わったら画面が一覧を読み直す。始め直したあとに届いた古い答えは捨てる。
+  // ログインの進み。画面が数秒おきに頼む。終わったら画面が一覧を読み直す。始め直したあとに到着した古い答えは捨てる。
   'opencode.providers.login.poll': (_i, store) => {
     const login = store.opencodeProviders?.login;
     if (!login || login.status !== 'pending') return null;
@@ -342,7 +342,7 @@ export const actionTable = {
     const patch = { ...(name ? { name } : {}), ...(i.color !== undefined ? { color: i.color } : {}) };
     return Object.keys(patch).length === 0 ? null : call((api) => (i.agent === 'codex' ? api.updateCodexAccount(i.accountId, patch) : api.updateAccount(i.accountId, patch)), { apply: withAccounts });
   },
-  // ログインの進みは accounts.update で届くので、応答は使わない。
+  // ログインの進みは accounts.update で到着するので、応答は使わない。
   'account.login': (i) => call((api) => (i.agent === 'codex' ? api.loginCodexAccount(i.accountId, i.method) : api.loginAccount(i.accountId))),
   'account.login.cancel': (i) => call((api) => (i.agent === 'codex' ? api.cancelCodexAccountLogin(i.accountId) : api.cancelAccountLogin(i.accountId)), { apply: withAccounts }),
   'account.refresh': (i) => call((api) => (i.agent === 'codex' ? api.refreshCodexAccount(i.accountId) : api.refreshAccount(i.accountId)), { apply: withAccounts }),

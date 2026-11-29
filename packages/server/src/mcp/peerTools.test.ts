@@ -73,11 +73,11 @@ beforeEach(async () => {
 afterEach(() => { db.close(); });
 
 describe('list_devices', () => {
-  it('道具の名前に入っている', () => {
+  it('ツールの名前に入っている', () => {
     expect(TOOL_NAMES).toContain('list_devices');
   });
 
-  it('相手のアカウント、ログイン、エージェント、online、経路、版を返し、自分は含めない', async () => {
+  it('他の PC のアカウント、ログイン、エージェント、online、経路、版を返し、自分は含めない', async () => {
     putPeer();
     const r = (await call('list_devices')) as unknown as { devices: Record<string, unknown>[] };
     expect(r.devices).toHaveLength(1);
@@ -109,11 +109,11 @@ describe('list_devices', () => {
 });
 
 describe('create_session の device', () => {
-  it('device を省けば今までどおり手元で起こす', async () => {
+  it('device を省けば今までどおりこの PC で起動する', async () => {
     await expect(call('create_session', { project_id: 'p1' })).rejects.toThrow('local start must not run');
   });
 
-  it('自分の名前を指せば手元で起こす', async () => {
+  it('自分の名前を指せばこの PC で起動する', async () => {
     await expect(call('create_session', { project_id: 'p1', device: 'Win' })).rejects.toThrow('local start must not run');
   });
 
@@ -163,7 +163,7 @@ describe('create_session の device', () => {
     expect(req.account).toBe('Other');
   });
 
-  it('自分が別の PC から起こされた会話からは depth-exceeded で、置かずに断る', async () => {
+  it('自分が別の PC から起動された会話からは depth-exceeded で、置かずに断る', async () => {
     putPeer();
     recordSpawn(db, ME, caller, 'remote-parent', NOW, { parentDeviceId: PEER, childDeviceId: ME });
     const r = await call('create_session', { device: PEER, prompt: 'x' });
@@ -171,7 +171,7 @@ describe('create_session の device', () => {
     expect(a.wire.peerLaunches.size).toBe(0);
   });
 
-  it('同じ PC の中で起こされた会話からは起こせる', async () => {
+  it('同じ PC の中で起動された会話からは起動できる', async () => {
     putPeer();
     recordSpawn(db, ME, caller, 'local-parent', NOW);
     expect((await call('create_session', { device: PEER, prompt: 'x' })).status).toBe('requested');
@@ -188,7 +188,7 @@ describe('create_session の device', () => {
     expect(a.wire.peerLaunches.size).toBe(0);
   });
 
-  it('Worker の版が足りなければ、相手が古いとは言わず worker-outdated（相手も古ければ Worker を先に）', async () => {
+  it('Worker の版が足りなければ、他の PC が古いとは言わず worker-outdated（他の PC も古ければ Worker を先に）', async () => {
     putPeer();
     workerOk = false;
     const r = await call('create_session', { device: 'Mac' });
@@ -266,7 +266,7 @@ describe('create_session の device', () => {
 });
 
 describe('create_session の device（経路はクラウドだけ、受け入れ 17）', () => {
-  // 相手が SSH のホスト鍵と宛先を知らせていても、SSH の予備の経路は無い。
+  // 他の PC が SSH のホスト鍵と宛先を知らせていても、SSH の予備の経路は無い。
   const withHostKey = () => status({ ssh_host_key: 'SHA256:abc' });
 
   it('両方が参加していれば、クラウドで頼み、経路は cloud', async () => {
@@ -276,7 +276,7 @@ describe('create_session の device（経路はクラウドだけ、受け入れ
     expect(getPeerRequest(db, 'req-1')).toMatchObject({ via: 'cloud' });
   });
 
-  it('手元がクラウドに未参加なら、SSH に落とさず device-offline で断り、何も置かない', async () => {
+  it('この PC がクラウドに未参加なら、SSH に落とさず device-offline で断り、何も置かない', async () => {
     putPeer({ status: withHostKey() });
     linkOk = false;
     expect(await call('create_session', { device: 'Mac' })).toMatchObject({ status: 'refused', reason: 'device-offline' });
@@ -284,7 +284,7 @@ describe('create_session の device（経路はクラウドだけ、受け入れ
     expect(a.wire.peerLaunches.size).toBe(0);
   });
 
-  it('両方が参加していて相手が online でなければ、device-offline', async () => {
+  it('両方が参加していて他の PC が online でなければ、device-offline', async () => {
     putPeer({ status: withHostKey(), lastSeen: NOW - PEER_ONLINE_MS - 1 });
     expect(await call('create_session', { device: 'Mac' })).toMatchObject({ status: 'refused', reason: 'device-offline' });
   });
@@ -300,7 +300,7 @@ describe('create_session の device（経路はクラウドだけ、受け入れ
 });
 
 describe('send_to_session と stop_session の別の PC への頼み（D16）', () => {
-  /** 相手の PC で動いている、自分が起こした会話。 */
+  /** 他の PC で動いている、自分が起動した会話。 */
   const spawned = (parent = caller): string => {
     const id = ensureSession(db, 'uc', '/w', PEER);
     recordSpawn(db, ME, id, parent, NOW, { childDeviceId: PEER });
@@ -310,7 +310,7 @@ describe('send_to_session と stop_session の別の PC への頼み（D16）', 
   };
   const open = async () => openPeerLaunch(ring, { requestId: 'req-1', from: ME, to: PEER }, a.wire.peerLaunches.get('req-1')!.sealed);
 
-  it('起こした相手への send は封じて置き、記録して requested を返す', async () => {
+  it('起動した他の PC の会話への send は封じて置き、記録して requested を返す', async () => {
     putPeer();
     const id = spawned();
     const r = await call('send_to_session', { session_id: id, text: '続けて' });
@@ -319,7 +319,7 @@ describe('send_to_session と stop_session の別の PC への頼み（D16）', 
     expect(getPeerRequest(db, 'req-1')).toMatchObject({ to_device: PEER, caller_session_id: caller, op: 'send', child_session_id: id });
   });
 
-  it('起こした相手への stop も同じ口で置く', async () => {
+  it('起動した他の PC の会話への stop も同じ口で置く', async () => {
     putPeer();
     const id = spawned();
     const r = await call('stop_session', { session_id: id });
@@ -327,7 +327,7 @@ describe('send_to_session と stop_session の別の PC への頼み（D16）', 
     expect(await open()).toMatchObject({ op: 'stop', targetSessionId: id, prompt: '' });
   });
 
-  it('sessions の行が同期で届く前でも、結び付きの行だけで send と stop が requested になる', async () => {
+  it('sessions の行が同期で到着する前でも、結び付きの行だけで send と stop が requested になる', async () => {
     putPeer();
     const id = 'child-not-synced';
     recordSpawn(db, ME, id, caller, NOW, { childDeviceId: PEER });
@@ -338,7 +338,7 @@ describe('send_to_session と stop_session の別の PC への頼み（D16）', 
     await expect(call('stop_session', { session_id: 'never-spawned' })).rejects.toThrow();
   });
 
-  it('自分が起こしていない別の PC の会話は、今までどおり断り、何も置かない（受け入れ 14）', async () => {
+  it('自分が起動していない別の PC の会話は、今までどおり断り、何も置かない（受け入れ 14）', async () => {
     putPeer();
     const other = ensureSession(db, 'ux', '/w', PEER);
     db.prepare('insert into runs (id, session_id, device_id, kind, tmux_name, started_at, heartbeat_at, launch_params, updated_at, origin_device) values (?,?,?,?,?,?,?,?,?,?)')
@@ -348,21 +348,21 @@ describe('send_to_session と stop_session の別の PC への頼み（D16）', 
     expect(a.wire.peerLaunches.size).toBe(0);
   });
 
-  it('別の会話が起こした相手にも触れない', async () => {
+  it('別の会話が起動した他の PC の会話にも触れない', async () => {
     putPeer();
     const id = spawned('someone-else');
     await expect(call('send_to_session', { session_id: id, text: 'x' })).rejects.toThrow('Mac');
     expect(a.wire.peerLaunches.size).toBe(0);
   });
 
-  it('wait_for_session と read_session_screen は起こした相手でも断る', async () => {
+  it('wait_for_session と read_session_screen は起動した他の PC の会話でも断る', async () => {
     putPeer();
     const id = spawned();
     await expect(call('wait_for_session', { session_id: id, timeout_seconds: 0 })).rejects.toThrow('Mac');
     await expect(call('read_session_screen', { session_id: id })).rejects.toThrow('Mac');
   });
 
-  it('古い版の相手には送らず device-outdated で断る', async () => {
+  it('古い版の他の PC には送らず device-outdated で断る', async () => {
     putPeer({ status: status({ hangar_version: '0.9.0' }) });
     const id = spawned();
     expect(await call('send_to_session', { session_id: id, text: 'x' })).toMatchObject({ status: 'refused', reason: 'device-outdated' });
@@ -370,7 +370,7 @@ describe('send_to_session と stop_session の別の PC への頼み（D16）', 
     expect(a.wire.peerLaunches.size).toBe(0);
   });
 
-  it('Worker の版が足りなければ send と stop は worker-outdated で断る（相手が古くても Worker を先に）', async () => {
+  it('Worker の版が足りなければ send と stop は worker-outdated で断る（他の PC が古くても Worker を先に）', async () => {
     putPeer({ status: status({ hangar_version: '0.9.0' }) });
     const id = spawned();
     workerOk = false;
@@ -378,7 +378,7 @@ describe('send_to_session と stop_session の別の PC への頼み（D16）', 
     expect(await call('stop_session', { session_id: id })).toMatchObject({ status: 'refused', reason: 'worker-outdated', need: 10, this_pc_is_creator: false });
   });
 
-  it('空白だけと長すぎる本文は断る。相手が落ちていれば device-offline', async () => {
+  it('空白だけと長すぎる本文は断る。他の PC が落ちていれば device-offline', async () => {
     putPeer();
     const id = spawned();
     await expect(call('send_to_session', { session_id: id, text: '  ' })).rejects.toThrow();

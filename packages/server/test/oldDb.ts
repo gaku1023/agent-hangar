@@ -10,8 +10,8 @@ export const BASELINE_DB_VERSION = BASELINE_VERSION;
 
 /**
  * 版 1 から順に当てていく一覧。
- * 起点までは畳む前のマイグレーション（legacyMigrations.ts）、その先は製品の一覧の起点より後ろである。
- * 利用者の手元の DB は起点を当てたのではなく、この順で上がってきた。
+ * 起点までは統合する前のマイグレーション（legacyMigrations.ts）、その先は製品の一覧の起点より後ろである。
+ * 利用者のローカルの DB は起点を当てたのではなく、この順で上がってきた。
  */
 function history(): Migration[] {
   return [...LEGACY_MIGRATIONS, ...MIGRATIONS.filter((m) => m.version > BASELINE_VERSION)];
@@ -61,7 +61,7 @@ export function nextMigration(): Migration {
 /**
  * 仮の次の版を製品の一覧の末尾に足した状態で fn を走らせ、終わったら外す。
  * 「当てていないマイグレーションがある既存の DB」を、openDb に一覧を渡せない呼び手（startServer や CLI の関数）で試すためである。
- * 同じプロセスの中でしか効かない。子プロセスには届かない。
+ * 同じプロセスの中でしか効かない。子プロセスには引き継がれない。
  */
 export async function withPendingMigration<T>(fn: () => T | Promise<T>): Promise<T> {
   const next = nextMigration();

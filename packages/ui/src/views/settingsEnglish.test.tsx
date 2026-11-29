@@ -40,7 +40,7 @@ const DETAIL: CompatDto = {
 };
 
 describe('設定（英語）', () => {
-  it('互換：札、止めた機能、変更点の表、報告のボタン', () => {
+  it('互換：バッジ、止めた機能、変更点の表、報告のボタン', () => {
     const c = presentCompat(en, DRIFT, DETAIL, '0.3.0');
     const { container } = inEnglish(<CompatSection compat={c} />);
     expect(screen.getByRole('heading', { level: 3, name: /^Claude Code compatibility/ })).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe('設定（英語）', () => {
     noJapanese();
   });
 
-  it('クラウドの使用量：見出し、札、棒の期間、出どころ', () => {
+  it('クラウドの使用量：見出し、バッジ、棒の期間、出どころ', () => {
     const RESET = Date.parse('2026-10-03T00:00:00Z');
     const p = presentCloudUsage(en, {
       source: 'cloudflare', fetchedAt: NOW - 120_000, stale: false, notice: null,

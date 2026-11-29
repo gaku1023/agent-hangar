@@ -9,13 +9,13 @@ import { OrchestratorGrip } from './OrchestratorGrip.tsx';
 
 afterEach(cleanup);
 
-describe('統括の柱の幅（orchestrator.width）', () => {
+describe('統括のパネルの幅（orchestrator.width）', () => {
   const resize = (state: ReturnType<typeof initialState>, width: number) => transition(state, initialStore(), { kind: 'action', action: { type: 'orchestrator.width', width } });
-  it('既定は今の柱の幅 340px', () => {
+  it('既定は今のパネルの幅 340px', () => {
     expect(initialState().orchestratorWidth).toBe(ORCH_WIDTH_DEFAULT);
     expect(ORCH_WIDTH_DEFAULT).toBe(340);
   });
-  it('幅を状態に入れて localStorage に残す。範囲の外は端に寄せ、端数は丸める', () => {
+  it('幅を状態に入れて localStorage に残す。範囲の外は端へ補正し、端数は丸める', () => {
     const a = resize(initialState(), 420.4);
     expect(a.state.orchestratorWidth).toBe(420);
     expect(a.effects).toContainEqual({ kind: 'storage.save', key: ORCH_WIDTH_KEY, value: 420 });
@@ -31,12 +31,12 @@ describe('統括の柱の幅（orchestrator.width）', () => {
     expect(cleanOrchWidth(420)).toBe(420);
     expect(cleanOrchWidth(5000)).toBe(ORCH_WIDTH_MAX);
   });
-  it('窓が狭いときは窓の幅の 40% で頭打ちにする。ただし既定より狭くはしない', () => {
+  it('ウィンドウが狭いときはウィンドウの幅の 40% で頭打ちにする。ただし既定より狭くはしない', () => {
     expect(orchWidthCss(560)).toBe('clamp(340px, 40vw, 560px)');
   });
 });
 
-describe('柱の左の縁（OrchestratorGrip）', () => {
+describe('パネルの左端（OrchestratorGrip）', () => {
   const mount = (width = 400, onAction = vi.fn()) => {
     const r = render(<LanguageRoot language="ja"><div className="shell" style={{ ['--orch-w' as string]: orchWidthCss(width) }}><ActionRoot onAction={onAction}><OrchestratorGrip width={width} /></ActionRoot></div></LanguageRoot>);
     return { ...r, onAction, grip: screen.getByRole('separator') };

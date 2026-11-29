@@ -6,7 +6,7 @@ import type { LaunchPrepAsk, LaunchPrepChoice, LaunchPrepDto, LaunchPrepPhase, L
  * 経過時間は時計が要るので、ここでは持たず、画面が startedAt から数える（elapsedLabel）。
  */
 
-/** 1 行の今の段。bar は load と reload の間だけ真で、帯の中身は不定である。 */
+/** 1 行の今の段。bar は load と reload の間だけ真で、バーの中身は不定である。 */
 export type LaunchPrepLine = { text: string; bar: boolean };
 /** 問いの答えのボタン。choice は起動の要求に添えて送り直す答えで、primary は主のボタンである。 */
 export type LaunchPrepChoiceView = { id: string; label: string; choice: LaunchPrepChoice; primary: boolean };
@@ -22,7 +22,7 @@ export type LaunchPrepView = {
   ask: LaunchPrepAskView | null;
   /** 失敗の理由。phase が failed のときだけ持ち、理由が無ければ空の文字列である。 */
   failure: string | null;
-  /** 失敗の札の見出し。接続先の準備のコマンドで落ちたらその接続先の名前、ほかはモデルのロードの失敗。 */
+  /** 失敗のカードの見出し。接続先の準備のコマンドで落ちたらその接続先の名前、ほかはモデルのロードの失敗。 */
   failureTitle: string;
 };
 

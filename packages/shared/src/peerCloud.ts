@@ -3,7 +3,7 @@ import { LAUNCH_TTL_MS } from './mobile.ts';
 /**
  * PC から PC への起動の頼みの、Worker との線の形（互換の版 10）。
  * 封（sealed）の中身と AAD は e2e/peer.ts にあり、Worker は封を開かない。
- * 頼みの置き場（`POST /launches`）、受け取り（pull の peerLaunches と `POST /launches/:id/claim`）、答え（`/answer`）、
+ * 頼みのディレクトリ（`POST /launches`）、受け取り（pull の peerLaunches と `POST /launches/:id/claim`）、答え（`/answer`）、
  * 結果の行（`POST /launches/:id/results`）、呼ぶ側の取得（`GET /launches/mine` と `GET /launches/:id/results`）がある。
  */
 
@@ -45,10 +45,10 @@ export type PeerResultOut = { seq: number; sealed: string; createdAt: number };
 export type PeerResultsResponse = { results: PeerResultOut[]; more: boolean };
 
 /**
- * 呼び鈴で PC に届く知らせ（{ t: 'peer', kind, id }）。launch は頼みが来た、answer は答えが来た、result は結果が来た。id は頼みの ID。
- * event は受け箱に荷物が届いた（互換の版 12）。
+ * 常時接続で PC に到着する知らせ（{ t: 'peer', kind, id }）。launch は頼みが来た、answer は答えが来た、result は結果が来た。id は頼みの ID。
+ * event は受け箱に荷物が到着した（互換の版 12）。
  * id は受け箱の ID である。
- * 会話の問い合わせ（peerChat.ts）はこの知らせではなく、中身を載せた { t: 'chat', id, from, epoch, sealed } の枠で届く（PeerChatBellAsk）。
+ * 会話の問い合わせ（peerChat.ts）はこの知らせではなく、中身を載せた { t: 'chat', id, from, epoch, sealed } の枠で到着する（PeerChatBellAsk）。
  */
 export const PEER_BELL_KINDS = ['launch', 'answer', 'result', 'event'] as const;
 export type PeerBellKind = (typeof PEER_BELL_KINDS)[number];

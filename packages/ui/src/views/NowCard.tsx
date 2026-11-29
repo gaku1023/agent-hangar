@@ -21,19 +21,19 @@ import { useCardHeight } from './useCardHeight.ts';
 const STEP_MARK = { done: '✓', now: '●', wait: '●', fail: '✕' } as const;
 
 /**
- * 現在の札（2026-10-11 の試作の A2）。セッション画面の右の欄の上、目次の上に置く。
+ * 現在のカード（2026-10-11 の試作の A2）。セッション画面の右の欄の上、目次の上に置く。
  * タブの列やターミナルにはくっつけない。中身はタブ（Claude かシェルか）ではなく、セッションのものだからである。
  * 上から、状態の行、入力待ちの問い（裏だけ動いているときはその 1 行）、意図の全文、直近 3 つのツール呼び出し、
- * 「ほか N」、サブエージェント、アーティファクトの数の札を積む。意図は切らずに折り返す。
- * 札の全体は読み上げの領域にせず（追記のたびに読み上げない）、状態の語だけを role="status" にする。
+ * 「ほか N」、サブエージェント、アーティファクトの数のバッジを積む。意図は切らずに折り返す。
+ * カードの全体は読み上げの領域にせず（追記のたびに読み上げない）、状態の語だけを role="status" にする。
  * 動き（D3）：描いた後に増えた呼び出しはフェードで入り一度だけ光る。意図は替わったときにフェードで入れ替わる。灯は静止する。
- * opencode の会話だけは、いちばん下に使用量の欄（コンテキストの帯と、トークン・コスト・モデルの小札。試作の C1）を置く。
+ * opencode の会話だけは、いちばん下に使用量の欄（コンテキストのバーと、トークン・コスト・モデルのラベル。試作の C1）を置く。
  * 背は中身に合わせ、伸びるのはすぐ、縮むのは節目だけにする（useCardHeight と usePhaseKey）。
  * 中身（意図の折り返し、手の数、問い）のたびに縮めると、下の目次が押されて跳ねるためである。
  */
-export function NowCard(props: NowCardProps & { sessionId: string; overlap?: OverlapProps | null; /** git の札（試作の 2-3 の A）。押すと変更したファイルの一覧が開く。 */ git?: SessionGitView | null;
+export function NowCard(props: NowCardProps & { sessionId: string; overlap?: OverlapProps | null; /** git のバッジ（試作の 2-3 の A）。押すと変更したファイルの一覧が開く。 */ git?: SessionGitView | null;
   /** 今の context の量。状態の行の右端に出す（opencode など使用量の欄があるときは、そちらを優先して出さない）。 */ ctx?: ContextGauge | null;
-  /** ほかの PC の会話の札。サブエージェントの行は押せず、アーティファクトは数だけを出す（本文は元の PC のもの）。 */ readOnly?: boolean }) {
+  /** ほかの PC の会話のカード。サブエージェントの行は押せず、アーティファクトは数だけを出す（本文は元の PC のもの）。 */ readOnly?: boolean }) {
   const t = useT();
   const dot = props.tone === 'wait' ? 'wait' : props.tone === 'busy' ? 'busy' : props.tone === 'aside' ? 'aside' : props.tone === 'limit' ? 'limit' : 'idle';
   // 許可待ちと使用制限は、点の代わりに盾と砂時計を置く（試作の N1）。
@@ -80,7 +80,7 @@ export function NowCard(props: NowCardProps & { sessionId: string; overlap?: Ove
             {props.steps.map((s) => <StepItem key={s.key} step={s} fresh={fresh.has(s.key)} />)}
           </ul>
         )}
-        {/* 同じファイルの編集の 1 節。状態の行は止まっている理由の札に譲り、意図とツール呼び出しの下、数の札の上に置く。 */}
+        {/* 同じファイルの編集の 1 節。状態の行は止まっている理由の欄に譲り、意図とツール呼び出しの下、数のバッジの上に置く。 */}
         {props.overlap && <OverlapBlock overlap={props.overlap} />}
         {(hidden > 0 || props.lanes.count > 0 || props.artifacts.count > 0 || props.git?.chip) && (
           <div className="nc-chips">
@@ -97,10 +97,10 @@ export function NowCard(props: NowCardProps & { sessionId: string; overlap?: Ove
 }
 
 /**
- * opencode の使用量の欄（試作の C1）。上に「コンテキスト」と割合、その下に細い帯、いちばん下にトークン・コスト・モデルの小札を並べる。
- * 上限が分からなければ帯の段を出さない。帯の伸びは CSS の幅の補間（--dur）で、数は置き換えるだけにする。
- * 開いたあとに欄が現れたとき（最初の使用量が届いたとき）だけ、薄れから現す（fadeIn）。開いた時点で既にあるものと、セッションを替えたときは動かさない。
- * 読み上げでは 1 つのまとまり（「使用量」）として読み、帯は数と重なるので読ませない。
+ * opencode の使用量の欄（試作の C1）。上に「コンテキスト」と割合、その下に細いバー、いちばん下にトークン・コスト・モデルのラベルを並べる。
+ * 上限が分からなければバーの段を出さない。バーの伸びは CSS の幅の補間（--dur）で、数は置き換えるだけにする。
+ * 開いたあとに欄が現れたとき（最初の使用量が到着したとき）だけ、薄れから現す（fadeIn）。開いた時点で既にあるものと、セッションを替えたときは動かさない。
+ * 読み上げでは 1 つのまとまり（「使用量」）として読み、バーは数と重なるので読ませない。
  */
 function UsageBlock(props: { usage: NowUsage; fresh: boolean }) {
   const t = useT();
@@ -157,7 +157,7 @@ function StopBlock(props: { stop: NowStop }) {
 }
 
 /**
- * 札の背の節目の鍵。状態の色（tone）か、問いや裏のシェルの 1 行（detail）の有無が替わるたびに数を進める。
+ * カードの背の節目の鍵。状態の色（tone）か、問いや裏のシェルの 1 行（detail）の有無が替わるたびに数を進める。
  * 新しいターンの始まり（作業中に入って手がまだ無い）は節目にしない。前のターンの背を保ち、手が埋まるまで縮めない。
  * そのときも見た状態は覚え直すので、手が入ってきても鍵は替わらず、次に縮むのはその次の節目になる。
  */
@@ -201,7 +201,7 @@ function useFreshKeys(sessionId: string, keys: string[]): Set<string> {
   return fresh;
 }
 
-/** ツール呼び出し 1 つ。説明（引数の短い形）を先に、道具の名前を後ろに小さく置く。説明が無ければ道具の名前だけ。 */
+/** ツール呼び出し 1 つ。説明（引数の短い形）を先に、ツールの名前を後ろに小さく置く。説明が無ければツールの名前だけ。 */
 function StepItem(props: { step: CardStep; fresh?: boolean }) {
   const t = useT();
   const s = props.step;
@@ -216,7 +216,7 @@ function StepItem(props: { step: CardStep; fresh?: boolean }) {
   );
 }
 
-/** 「ほか N」の札。押すと直近 30 回までの呼び出しがポップオーバーで開く。 */
+/** 「ほか N」のバッジ。押すと直近 30 回までの呼び出しがポップオーバーで開く。 */
 function AllSteps(props: { steps: CardStep[]; hidden: number }) {
   const t = useT();
   return (
@@ -228,7 +228,7 @@ function AllSteps(props: { steps: CardStep[]; hidden: number }) {
   );
 }
 
-/** サブエージェントの札。灯は、失敗、実行中、完了のうち強い方の色。押すと 1 本ずつの一覧が開き、行を押すとその transcript を見る。 */
+/** サブエージェントのバッジ。灯は、失敗、実行中、完了のうち強い方の色。押すと 1 本ずつの一覧が開き、行を押すとその transcript を見る。 */
 function Lanes(props: { sessionId: string; lanes: NowCardProps['lanes']; readOnly: boolean }) {
   const t = useT();
   const emit = useEmit();
@@ -258,7 +258,7 @@ function Lanes(props: { sessionId: string; lanes: NowCardProps['lanes']; readOnl
   );
 }
 
-/** アーティファクトの札。押すと一覧が開き、題名を押すと既定のブラウザで、鉛筆を押すと VS Code で開く。 */
+/** アーティファクトのバッジ。押すと一覧が開き、題名を押すと既定のブラウザで、鉛筆を押すと VS Code で開く。 */
 function Artifacts(props: { items: ArtifactCardProps[] }) {
   const t = useT();
   const editorLabels = useEditorLabels();

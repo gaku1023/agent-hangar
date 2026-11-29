@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
  * - initial：最初に並べたもの。薄れから現す（styles.css の .m-fade、PC の motionKit の fadeIn）。
  * - enter：あとから増えたもの。高さを伸ばして入る（.m-grow、growIn）。
  * - stay：前からあるもの。動かさない。
- * - leave：消えたもの。畳んで出る（.m-collapse、collapseOut）。畳み終わるまで前の中身のまま残す。
+ * - leave：消えたもの。折りたたんで退場する（.m-collapse、collapseOut）。折りたたみ終わるまで前の中身のまま残す。
  */
 export type Phase = 'initial' | 'enter' | 'stay' | 'leave';
 export type Present<T> = { key: string; item: T; phase: Phase };
@@ -25,7 +25,7 @@ function tokenMs(name: string): number {
   }
 }
 
-/** 畳んで出る長さ。styles.css の .m-collapse と同じ式（--dur-exit と --dur-fast の和）。 */
+/** 折りたたんで退場する長さ。styles.css の .m-collapse と同じ式（--dur-exit と --dur-fast の和）。 */
 export const exitMs = (): number => tokenMs('--dur-exit') + tokenMs('--dur-fast');
 
 function merge<T>(prev: Present<T>[], items: readonly T[], keyOf: (t: T) => string, keepLeaving: boolean): Present<T>[] {
@@ -46,7 +46,7 @@ function merge<T>(prev: Present<T>[], items: readonly T[], keyOf: (t: T) => stri
 }
 
 /**
- * 並びの出入りを持つ。消えたものは畳み終わるまで残し、増えたものと最初からあるものに段階を付ける。
+ * 並びの出入りを持つ。消えたものは折りたたみ終わるまで残し、増えたものと最初からあるものに段階を付ける。
  * 動きの長さが 0 のとき（動きを減らす設定、jsdom）は、消えたものをすぐ外す。
  */
 export function usePresence<T>(items: readonly T[], keyOf: (t: T) => string): Present<T>[] {
@@ -58,7 +58,7 @@ export function usePresence<T>(items: readonly T[], keyOf: (t: T) => string): Pr
     setList((prev) => {
       const same = prev.length === items.length && prev.every((p, i) => p.phase !== 'leave' && p.item === items[i]);
       if (same) return prev;
-      // 揃え直しても key、段階、item が前と同じなら前の並びのまま返す（畳んでいる行があると same が成り立たず、返さないと描き直しが止まらない）。
+      // 揃え直しても key、段階、item が前と同じなら前の並びのまま返す（折りたたんでいる行があると same が成り立たず、返さないと描き直しが止まらない）。
       // item を同じものと見るのは参照が同じときだけである。描くたびに item のオブジェクトを作り直す呼び手は、ここでは守れないので、呼び手が useMemo などで並びを保つこと。
       const next = merge(prev, items, keyOf, keep);
       const unchanged = next.length === prev.length && next.every((n, i) => n.key === prev[i]!.key && n.phase === prev[i]!.phase && n.item === prev[i]!.item);
@@ -81,7 +81,7 @@ export function usePresence<T>(items: readonly T[], keyOf: (t: T) => string): Pr
 
 /**
  * 下から出るシートの出入り。
- * open が true の間は載せ、false になったら畳む動きの間（exitMs）だけ leaving で残してから外す。
+ * open が true の間は載せ、false になったら折りたたむ動きの間（exitMs）だけ leaving で残してから外す。
  * 動きの長さが 0 のとき（動きを減らす設定、jsdom）はすぐ外す。
  */
 export function useSheetPhase(open: boolean): { mounted: boolean; leaving: boolean } {

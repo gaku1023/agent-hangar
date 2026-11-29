@@ -36,7 +36,7 @@ describe('scan（発見）', () => {
     expect(r.seen).toEqual(new Set(r.index.map((f) => f.path)));
   });
 
-  it('切のときは空と seen: null を返し、見張りも付けない', () => {
+  it('切のときは空と seen: null を返し、監視も付けない', () => {
     put(1, '2026-10-24T09-00-00');
     const watched: string[] = [];
     const watch: WatchFn = (dir) => { watched.push(dir); return { close() {}, on: () => undefined }; };
@@ -59,7 +59,7 @@ describe('scan（発見）', () => {
     expect(r.seen!.size).toBe(6);
   });
 
-  it('sessions が無いとき seen は null（索引を消さない）。archived は拾い、同じ会話が両方にあれば sessions を正にして残りを drop に入れる', () => {
+  it('sessions が無いとき seen は null（索引を消さない）。archived は読み取り、同じ会話が両方にあれば sessions を正にして残りを drop に入れる', () => {
     const id = uuid(9);
     putRollout(home, `archived_sessions/rollout-2026-10-20T09-00-00-${id}.jsonl`, fixtureBytes(CODEX_ONE_TURN.file));
     const noSessions = make().scan({});
@@ -79,7 +79,7 @@ describe('scan（発見）', () => {
     expect(make().scan({}).index).toHaveLength(1);
   });
 
-  it('liveFiles は、ID から本文の論理パスを引く（置き場を歩いて見つける）', () => {
+  it('liveFiles は、ID から本文の論理パスを引く（ディレクトリを歩いて見つける）', () => {
     const p = put(4, '2026-10-26T09-00-00', '.zst');
     expect(make().liveFiles(uuid(4), '/work/sample').map((f) => f.path)).toEqual([p.replace(/\.zst$/, '')]);
     expect(make().liveFiles(uuid(5), '/work/sample')).toEqual([]);
@@ -100,7 +100,7 @@ describe('classifyCodexEntry', () => {
   });
 });
 
-describe('見張り', () => {
+describe('監視', () => {
   type Handle = { dir: string; fire(name: string | null): void; closed: boolean };
   const fakeWatch = () => {
     const handles: Handle[] = [];
@@ -117,7 +117,7 @@ describe('見張り', () => {
     return { calls, sink };
   };
 
-  it('sessions に再帰の見張りを付け、新しい rollout の通知を named で渡す。sqlite、auth.json の通知は読み出しに来ない', () => {
+  it('sessions に再帰の監視を付け、新しい rollout の通知を named で渡す。sqlite、auth.json の通知は読み出しに来ない', () => {
     put(1, '2026-10-24T09-00-00');
     const { handles, watch } = fakeWatch();
     const { calls, sink } = sinkOf();
@@ -153,7 +153,7 @@ describe('見張り', () => {
     expect(calls.rescan).toBe(1);
   });
 
-  it('設定の切り替え：入に変えると見張りを付けて rescan を 1 回送り、切に変えると見張りを外す（索引は消さない）', () => {
+  it('設定の切り替え：入に変えると監視を付けて rescan を 1 回送り、切に変えると監視を外す（索引は消さない）', () => {
     put(1, '2026-10-24T09-00-00');
     const { handles, watch } = fakeWatch();
     const { calls, sink } = sinkOf();
@@ -198,7 +198,7 @@ describe('read（枠の知らせ）', () => {
   });
 });
 
-describe('ほかの PC の写し（remoteRoot）', () => {
+describe('ほかの PC のコピー（remoteRoot）', () => {
   let remote: string;
   beforeEach(() => { remote = makeCodexHome(); });
   afterEach(() => { fs.rmSync(remote, { recursive: true, force: true }); });
@@ -212,7 +212,7 @@ describe('ほかの PC の写し（remoteRoot）', () => {
     const a = putRemote('dev-b', 1, '2026-10-24T09-00-00');
     const b = putRemote('dev-c', 2, '2026-10-25T09-00-00', true);
     put(3, '2026-10-26T09-00-00');
-    // projects だけの PC（Claude の写し）は混ざらない。
+    // projects だけの PC（Claude のコピー）は混ざらない。
     fs.mkdirSync(path.join(remote, 'dev-d', 'projects'), { recursive: true });
     const r = makeR(1).scan({});
     expect(r.index.map((f) => [f.path, f.deviceId])).toEqual(expect.arrayContaining([[a, 'dev-b'], [b, 'dev-c']]));
@@ -220,7 +220,7 @@ describe('ほかの PC の写し（remoteRoot）', () => {
     expect(r.seen).toEqual(new Set(r.index.map((f) => f.path)));
   });
 
-  it('同じ会話が手元にあれば手元を採り、写しは drop。譲った会話なら新しい方を採る', () => {
+  it('同じ会話がローカルにあればローカルを採り、コピーは drop。譲った会話なら新しい方を採る', () => {
     const rp = putRemote('dev-b', 1, '2026-10-24T09-00-00');
     const lp = put(1, '2026-10-24T09-00-00');
     fs.utimesSync(rp, new Date(), new Date(Date.now() + 60_000));
@@ -232,7 +232,7 @@ describe('ほかの PC の写し（remoteRoot）', () => {
     expect(y.drop.map((f) => f.path)).toEqual([lp]);
   });
 
-  it('pick：手元の本文が名指しされたら、同じ会話の写しを drop に入れる', () => {
+  it('pick：ローカルの本文が名指しされたら、同じ会話のコピーを drop に入れる', () => {
     const rp = putRemote('dev-b', 1, '2026-10-24T09-00-00');
     const s = makeR();
     s.scan({});

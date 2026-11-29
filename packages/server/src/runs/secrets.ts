@@ -6,15 +6,15 @@ import type { Db } from '../db/open.ts';
  *
  * claude に本体のトークンを渡すと、その claude は自分の `--mcp-config` を読んで（0600 だが、
  * そのファイルを読めるのは他ならぬ自分である）共通の `/mcp` と `/api` に回れる。
- * 閉じ込めは URL ではなく鍵で行う必要があるので、run を起こすたびに専用の秘密を作って配る。
+ * 閉じ込めは URL ではなく鍵で行う必要があるので、run を起動するたびに専用の秘密を作って配る。
  *
- * 置き場は DB である。tmux の上で生きている run はサーバの再起動をまたいで残り
+ * ディレクトリは DB である。tmux の上で生きている run はサーバの再起動をまたいで残り
  * （`RunManager.recoverAtStartup` は tmux セッションが残っている run を閉じない）、
  * その claude は再起動後も同じ秘密で繋ぎに来る。サーバのメモリに持つと、そこで繋がらなくなる。
  * `mcp_secrets` は共有テーブルではないので、`upsertShared` を通さず、同期にも載らない。
  */
 
-/** そのセッション専用の秘密を作り、前の分を置き換える。返した値だけが唯一の写しである。 */
+/** そのセッション専用の秘密を作り、前の分を置き換える。返した値だけが唯一のコピーである。 */
 export function issueMcpSecret(db: Db, sessionId: string, now: number): string {
   const secret = crypto.randomBytes(32).toString('hex');
   db.prepare('insert into mcp_secrets (session_id, secret, created_at) values (?, ?, ?) on conflict(session_id) do update set secret = excluded.secret, created_at = excluded.created_at').run(sessionId, secret, now);
@@ -34,7 +34,7 @@ export function revokeMcpSecret(db: Db, sessionId: string): void {
 
 /**
  * 生きている run のもの以外の秘密を落とす。
- * run の終わりで消し損ねても、次の起動と起動時の回復でここが拾う。
+ * run の終わりで消し損ねても、次の起動と起動時の回復でここが検出する。
  * 消した数を返す。
  */
 export function pruneMcpSecrets(db: Db, aliveSessionIds: Iterable<string>): number {

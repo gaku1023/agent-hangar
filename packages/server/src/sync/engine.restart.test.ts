@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe('立て直しても失敗の理由を忘れない', () => {
-  it('起こし直した直後も error のままで、理由が読める', async () => {
+  it('再起動した直後も error のままで、理由が読める', async () => {
     const a = make();
     await a.start();
     cloud.offline = true;

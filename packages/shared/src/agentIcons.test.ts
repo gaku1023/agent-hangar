@@ -31,7 +31,7 @@ describe('エージェントの絵の組', () => {
     }
   });
 
-  it('Codex の絵は白い地の上の青紫の雲で、明るい地では縁を足し、暗い地では足さない', () => {
+  it('Codex の絵は白い地の上の青紫の雲で、明るい地では枠線を足し、暗い地では足さない', () => {
     const light = AGENT_ICONS.codex.light;
     const dark = AGENT_ICONS.codex.dark;
     expect(light.viewBox).toBe('0 0 64 64');
@@ -53,7 +53,7 @@ describe('エージェントの絵の組', () => {
     }
   });
 
-  it('Clawd は文字絵 ▐▛███▜▌ / ▝▜█████▛▘ / ▘▘ ▝▝ を升に起こし、縦を 2 倍にして描く', () => {
+  it('Clawd は文字絵 ▐▛███▜▌ / ▝▜█████▛▘ / ▘▘ ▝▝ を升に変換し、縦を 2 倍にして描く', () => {
     expect(CLAWD_ROWS).toEqual(decode(CLAWD_GLYPHS, 18));
     const art = AGENT_ICONS['claude-code'].light;
     expect(art.viewBox).toBe('0 0 18 6');

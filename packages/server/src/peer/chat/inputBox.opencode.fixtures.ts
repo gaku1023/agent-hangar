@@ -1,6 +1,6 @@
 /**
  * opencode の TUI（opencode 2.2.0、Mac の tmux 3.x、幅 120）の capture-pane -p -e の実物。末尾の行を切り出し、作業の場所の表示を置き換えた。
- * 統括へ [hangar] を渡す前の、入力欄の空の判定（inputBox.ts の opencodeInputEmptyFromCapture）の見本である。
+ * 統括へ [hangar] を渡す前の、入力欄の空の判定（inputBox.ts の opencodeInputEmptyFromCapture）のサンプルである。
  * 入力欄は ┃ の囲みで、最後の行が agent とモデルの状態の行、その下が ╹▀▀ の底である。上に残る利用者の入力も同じ ┃ の囲みで描かれる。
  */
 

@@ -1,4 +1,4 @@
-/* 選ぶ部品（一覧、切り替えの帯、スイッチ、チップ、カード、増減）。
+/* 選ぶ部品（一覧、切り替えのバー、スイッチ、チップ、カード、増減）。
    形と値は docs/superpowers/specs/2026-09-29-ui-refresh/choice-controls.html の試作に合わせる。 */
 
 /* スイッチ。押している間は玉が少し横に伸びる。 */
@@ -38,7 +38,7 @@
 .listbox-face-placeholder { flex: 1; color: var(--ink-3); }
 .listbox-face > .icon:last-child { flex: none; color: var(--ink-3); transition: transform var(--dur-fast) var(--ease-out); }
 .listbox-face[aria-expanded='true'] > .icon:last-child { transform: rotate(180deg); }
-/* 丸い札の形。一覧の上の絞り込みとサブエージェントで使う。 */
+/* 丸いチップの形。一覧の上の絞り込みとサブエージェントで使う。 */
 .listbox-face.listbox-pill { width: auto; height: var(--row-h); border-radius: var(--r-pill); }
 .listbox-face.listbox-pill .listbox-face-value { flex: none; }
 
@@ -77,7 +77,7 @@
 .listbox-opt[aria-disabled='true'] .listbox-opt-main b { font-weight: 500; }
 /* 移す先のダイアログ（試作の 2A）の、検索の欄と一覧の枠。一覧だけがスクロールする。 */
 .move-pick { display: flex; flex-direction: column; max-height: 300px; padding: var(--u); border-radius: 12px; background: rgba(255, 255, 255, 0.5); box-shadow: inset 0 0 0 1px var(--line); }
-/* 行の右の小さな札（未登録など）。 */
+/* 行の右の小さなラベル（未登録など）。 */
 .listbox-tag { flex: none; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; color: var(--ink-3); background: rgba(30, 40, 90, 0.06); }
 /* 一覧の下端の操作。スクロールしても動かない。行と分けるため上に線を引き、名前はアクセントの色にする。 */
 .listbox-acts { flex: none; margin-top: var(--u); padding-top: var(--u); border-top: 1px solid rgba(30, 40, 90, 0.06); }
@@ -101,13 +101,13 @@
 .pc-quote { margin: 0 calc(var(--u) * 2) calc(var(--u) * 2); padding: calc(var(--u) * 2) calc(var(--u) * 3); max-height: 160px; overflow: auto; border-left: 3px solid color-mix(in srgb, var(--error) 55%, transparent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--error) 5%, transparent); color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 注意とセットアップの状況の引用は、エラーではないので中立の色にする。 */
 .pc-quote[data-tone="info"] { border-left-color: color-mix(in srgb, var(--ink) 22%, transparent); background: var(--surface-2); }
-/* 続きからの元の会話の札。打つ欄の上に置き、伸びて入る。 */
+/* 続きからの元の会話のカード。打つ欄の上に置き、伸びて入る。 */
 .pc-origin { display: flex; align-items: flex-start; gap: calc(var(--u) * 2.5); margin: calc(var(--u) * 2) calc(var(--u) * 2) 0; padding: calc(var(--u) * 2) calc(var(--u) * 3); border-left: 3px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 0 8px 8px 0; background: var(--surface-2); color: var(--ink-2); font-size: var(--fs-sm); }
 .pc-origin > .icon { flex: none; width: 13px; height: 13px; margin-top: 3px; color: var(--ink-3); }
 .pc-origin-text { display: flex; flex-direction: column; min-width: 0; }
 .pc-origin-name { color: var(--ink); font-weight: 600; }
 .pc-origin-name, .pc-origin-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 固定された札。薄くして、矢印を錠に替える。 */
+/* 固定されたチップ。薄くして、矢印を錠に替える。 */
 .set-chip[data-locked='true'] { color: var(--ink-3); background: rgba(255, 255, 255, 0.4); }
 .pc-tools { display: flex; align-items: center; gap: var(--u); padding: var(--u) calc(var(--u) * 1.5); border-top: 1px solid var(--line); }
 .pc-tool { display: inline-flex; align-items: center; gap: var(--u); height: 24px; padding: 0 calc(var(--u) * 2); border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: 600 var(--fs-xs) var(--font-sans); cursor: pointer; }
@@ -125,7 +125,7 @@
 .pc-card-x { position: absolute; top: var(--u); right: var(--u); display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer; }
 .pc-card-x:hover { background: var(--surface-2); color: var(--ink); }
 .pc-card-x .icon { width: 12px; height: 12px; }
-/* PromptComposer.tsx の POP_MAX_HEIGHT と同じ値。測る前の既定で、置いた後は窓の高さに合わせて上書きされる。 */
+/* PromptComposer.tsx の POP_MAX_HEIGHT と同じ値。測る前の既定で、置いた後はウィンドウの高さに合わせて上書きされる。 */
 .pc-pop { max-height: 300px; }
 .pc-cmd { font-family: var(--font-mono); font-weight: 600; font-size: var(--fs-sm); color: var(--ink); }
 .pc-cmd mark, .pc-file mark { background: var(--hit); color: inherit; border-radius: 2px; }
@@ -141,7 +141,7 @@
 .pc-src[data-source='project'] { color: var(--st-active); background: var(--st-active-soft); }
 .pc-src[data-source='plugin'] { color: var(--cand); background: var(--cand-soft); }
 
-/* 切り替えの帯。白い玉は選んだ項目の下を滑る。 */
+/* 切り替えのバー。白い玉は選んだ項目の下を滑る。 */
 .seg { position: relative; display: inline-flex; flex: none; padding: 3px; border-radius: var(--r-pill); background: rgba(30, 40, 90, 0.06); box-shadow: inset 0 1px 2px rgba(30, 40, 90, 0.06); }
 .seg > button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: 22px; max-width: 160px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
 .seg > button[aria-checked='true'] { color: var(--ink); font-weight: 600; }
@@ -207,7 +207,7 @@
 .transcript-toggles-sep { width: 1px; height: 18px; background: var(--line-strong); }
 
 /* 操作のメニュー（views/primitives/MenuButton.tsx）。
-   押すと開くガラスの面で、選ぶ部品の一覧と同じ板にする。
+   押すと開くガラスの面で、選ぶ部品の一覧と同じパネルにする。
    押せない項目は薄くし、下に理由を 1 行添える。
    取り消せない項目は区切りの後ろに危険色で置く。 */
 .menu-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; padding: calc(var(--u) * 1.5); border-radius: var(--r-lg); background: var(--glass-bg-menu); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: var(--glass-edge), var(--glass-drop-lg); transform-origin: top right; animation: listbox-in var(--dur-fast) var(--ease-out); }
@@ -235,28 +235,28 @@
 /* 状態の色の点（セッションのメニューの状態）。語の前に置く。 */
 .menu-item-text .st-dot { margin-right: calc(var(--u) * 2); vertical-align: middle; position: relative; top: -1px; }
 
-/* 読むための面（views/primitives/Popover.tsx）。(i) の詳細、ノートの札、数の札から開く一覧が使う。
+/* 読むための面（views/primitives/Popover.tsx）。(i) の詳細、ノートのチップ、数のチップから開く一覧が使う。
    面は .menu-pop をそのまま使い（ガラスはそこにだけ書く）、ここでは余白と中身の並べ方だけを決める。 */
 .popover { gap: 0; padding: calc(var(--u) * 3) calc(var(--u) * 3.5); outline: none; font-size: var(--fs-sm); color: var(--ink-2); }
 .pop-title { margin: 0 0 calc(var(--u) * 1.5); font-size: var(--fs); font-weight: 600; color: var(--ink); }
 .pop-rows { margin: 0; }
-/* 見出しの横の ⓘ（InfoTip）。押すと隠しておいた説明の札が浮かぶ。
-   札は .menu-pop と .popover の面をそのまま使い、出る動きは liftIn（4px 下から、--dur-fast）が掛けるので、面の listbox-in は外す。 */
+/* 見出しの横の ⓘ（InfoTip）。押すと隠しておいた説明の吹き出しが浮かぶ。
+   吹き出しは .menu-pop と .popover の面をそのまま使い、出る動きは liftIn（4px 下から、--dur-fast）が掛けるので、面の listbox-in は外す。 */
 .info-tip { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: var(--u); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); vertical-align: -3px; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .info-tip:hover, .info-tip[aria-expanded='true'] { background: var(--surface-2); color: var(--ink); }
 .info-tip > .icon { width: 14px; height: 14px; }
-/* 文を読ませる札なので、メニューのガラスをやめて地を塗る（下の行の字が透けると読めない）。 */
+/* 文を読ませる表示なので、メニューのガラスをやめて地を塗る（下の行の字が透けると読めない）。 */
 .info-tip-pop { animation: none; padding: calc(var(--u) * 2.5) calc(var(--u) * 3); background: var(--surface); font-weight: 400; line-height: 1.55; white-space: normal; }
 .pop-row { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 24px; overflow: hidden; white-space: nowrap; }
 .pop-row dt { flex: none; min-width: 104px; font-weight: 600; color: var(--ink); }
 .pop-row dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .pop-row dd[data-mono='true'] { font-family: var(--font-mono); font-size: var(--fs-sm); }
 
-/* 数の札（views/primitives/Chip.tsx の CountChip）。名前と件数を小さな札に畳む。
-   読むだけの札は span、押せる札は button で、開いている間（aria-expanded）は白い地に細い輪を付ける。 */
+/* 数のチップ（views/primitives/Chip.tsx の CountChip）。名前と件数を小さなチップに折りたたむ。
+   読むだけのチップは span、押せるチップは button で、開いている間（aria-expanded）は白い地に細い輪を付ける。 */
 .count-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.75); height: var(--row-h); padding: 0 calc(var(--u) * 3) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .count-chip > .icon { width: 14px; height: 14px; }
-/* 行の高さは数字の枠（.roll の 1.2em）に揃える。帯の錠剤は件数を回すので、本文の 1.5 のままだと数字が下がり、下端も欠ける（workbench.css の .gauge-num と同じ）。 */
+/* 行の高さは数字の枠（.roll の 1.2em）に揃える。バナーの錠剤は件数を回すので、本文の 1.5 のままだと数字が下がり、下端も欠ける（workbench.css の .gauge-num と同じ）。 */
 .count-chip b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.2em; }
 button.count-chip { cursor: pointer; }
 button.count-chip:hover { color: var(--ink); background: rgba(255, 255, 255, 0.7); }
@@ -267,13 +267,13 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 .count-chip[data-tone='unread'] b { color: var(--accent); }
 .count-chip[data-tone='warn'], .count-chip[data-tone='warn'] b { color: var(--st-paused); }
 .count-chip[data-zero='true'], .count-chip[data-zero='true'] b { color: var(--ink-3); font-weight: 500; }
-/* 小さい札。帯の数の札と、終わったセッションの冒頭の 1 枚の札で使う。 */
+/* 小さいチップ。バナーの数のチップと、終わったセッションの冒頭の 1 枚のカードで使う。 */
 .count-chip[data-size='sm'] { gap: var(--u); height: 22px; padding: 0 calc(var(--u) * 2); background: var(--surface); box-shadow: inset 0 0 0 1px rgba(30, 40, 90, 0.08); }
 .count-chip[data-size='sm'] > .icon { width: 13px; height: 13px; }
 .count-chip[data-size='sm'][aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--line-strong), 0 1px 3px rgba(30, 40, 90, 0.1); }
 
-/* 設定の札（views/primitives/Chip.tsx の SettingChip）。値を札に見せ、押すと小さい一覧が開く。
-   開いている間は青い縁、既定のままの札は薄く、危険な値（Bypass permissions）は赤い縁にする。 */
+/* 設定のチップ（views/primitives/Chip.tsx の SettingChip）。値をチップに見せ、押すと小さい一覧が開く。
+   開いている間は青い枠線、既定のままのチップは薄く、危険な値（Bypass permissions）は赤い枠線にする。 */
 .set-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 0 0 1px var(--line-strong); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .set-chip:hover:not(:disabled) { background: var(--surface); }
 .set-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -284,36 +284,36 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 .set-chip[aria-expanded='true'] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .set-chip[data-tone='muted'] { color: var(--ink-3); font-weight: 500; }
 .set-chip[data-tone='danger'] { color: var(--error); box-shadow: inset 0 0 0 1.5px var(--error); }
-/* 札の中の「ベータ」の小札（エージェントの札の opencode）。札の gap で離れるので、小札の左の余白は使わない。 */
+/* チップの中の「ベータ」の小ラベル（エージェントのチップの opencode）。チップの gap で離れるので、小ラベルの左の余白は使わない。 */
 .set-chip > .tag-beta { margin-left: 0; }
-/* エージェントの札の絵。サイドバーの行と同じ枠（shared の AGENT_ICON_FRAME）に置き、Claude Code と opencode で名前の頭をそろえる。 */
+/* エージェントのチップの絵。サイドバーの行と同じ枠（shared の AGENT_ICON_FRAME）に置き、Claude Code と opencode で名前の頭をそろえる。 */
 .set-chip > .agent-icon { width: 20px; height: 14px; }
 .set-chip[data-tone='danger'] > .icon { color: var(--error); }
 .pc-menu .set-chip-value { max-width: 32em; }
 .set-chip-value { min-width: 0; max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
-/* 登録済みのプロジェクトの下のフォルダか、ほかの PC のプロジェクトに結び付けるときの札（0.6.1）。札の値が選んだフォルダと違うことを、淡い青で示す。 */
+/* 登録済みのプロジェクトの下のフォルダか、ほかの PC のプロジェクトに結び付けるときのチップ（0.6.1）。チップの値が選んだフォルダと違うことを、淡い青で示す。 */
 .set-chip[data-tone='linked'] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
 .wt-suffix { font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 500; color: var(--ink-3); margin-left: -4px; }
 .set-chip-sub { min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 500; color: var(--ink-3); }
 /* 選んだフォルダとプロジェクトの関係を言う、その場の 1 行。文と切り替えのリンクを 1 段に並べ、狭ければ折り返す。 */
 .dir-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(var(--u)) calc(var(--u) * 2); }
 
-/* 新しいセッションの札の列（views/LaunchChips.tsx）。幅が足りなければ折り返す。
-   「＋」は、足せる札が残っている間だけ末尾に出る小さい丸い札である。 */
+/* 新しいセッションのチップの列（views/LaunchChips.tsx）。幅が足りなければ折り返す。
+   「＋」は、足せるチップが残っている間だけ末尾に出る小さい丸いチップである。 */
 .launch-chips { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 1.5); }
-/* 出したり引っ込めたりする札の入れ物（LaunchChips の ChipSlot）。畳む間は幅を切り詰める。 */
+/* 出したり引っ込めたりするチップの入れ物（LaunchChips の ChipSlot）。折りたたむ間は幅を切り詰める。 */
 .launch-chips > .chip-slot { display: inline-flex; min-width: 0; }
 .set-add { display: inline-flex; align-items: center; justify-content: center; width: var(--row-h); height: var(--row-h); padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-3); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .set-add:hover { color: var(--accent); background: var(--surface); }
 .set-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .set-add[aria-expanded='true'] { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
-/* 札から開く小さい面。余白は一覧が持つので、面の余白は詰める。 */
+/* チップから開く小さい面。余白は一覧が持つので、面の余白は詰める。 */
 .launch-pop { padding: calc(var(--u) * 1.5); gap: 0; }
 .pick-head { padding: calc(var(--u) * 1) calc(var(--u) * 2.5) calc(var(--u) * 1.5); font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }
 /* 面の高さが空きで抑えられたとき（Popover の bounded）、見出しを残して中身だけを送る。 */
 .pick-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-/* opencode のモデルの小窓（OpencodeModelPicker、試作 model-picker.html の W1・L2・D1）。面は .menu-pop と .launch-pop をそのまま使う。
-   行は札だけの簡潔な形で、右端に値段。費用の型の札は状態の色のトークンを借りる（ローカルは上限の青、無料は Done の緑、従量は Paused の茶、定額は候補の紫）。
+/* opencode のモデルのポップアップ（OpencodeModelPicker、試作 model-picker.html の W1・L2・D1）。面は .menu-pop と .launch-pop をそのまま使う。
+   行はチップだけの簡潔な形で、右端に値段。費用の型のチップは状態の色のトークンを借りる（ローカルは上限の青、無料は Done の緑、従量は Paused の茶、定額は候補の紫）。
    開くと面は listbox-in で現れ、行は staggerIn で浮き上がる。まとまりの開き閉じは FoldBox（growIn、collapseOut）で、矢印は --dur で回る。 */
 .mpk-pop { padding-bottom: 0; }
 .mpk-search { margin: 0 calc(var(--u) * 1) calc(var(--u) * 1.5); }
@@ -365,18 +365,18 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .dialog.dialog-new-session { width: 640px; }
 .dialog-new-session .dialog-body { gap: calc(var(--u) * 3); }
 .dialog-new-session .faint { font-size: var(--fs-sm); }
-/* 札の下の「前回と同じ」の行。右端の「既定に戻す」は文字だけの操作である。 */
+/* チップの下の「前回と同じ」の行。右端の「既定に戻す」は文字だけの操作である。 */
 .prev-line { display: flex; align-items: center; flex-wrap: wrap; gap: calc(var(--u) * 2); min-height: 22px; font-size: var(--fs-sm); }
-/* 前回の opencode のモデルが一覧から消えたことの注記（C7、試作の M1）。札の列の下の ⓘ 付きの 1 行で、右端に ✕ を置く。 */
+/* 前回の opencode のモデルが一覧から消えたことの注記（C7、試作の M1）。チップの列の下の ⓘ 付きの 1 行で、右端に ✕ を置く。 */
 .oc-model-note { display: flex; align-items: flex-start; gap: calc(var(--u) * 1.5); padding: 1px var(--u) 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); }
 .oc-model-note > .icon { flex: none; width: 13px; height: 13px; margin-top: 2px; color: var(--st-paused); }
 .oc-model-note > span { min-width: 0; overflow-wrap: anywhere; }
 .oc-model-note-x { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; }
-/* Codex のフルアクセスの注意。札の下の赤い 1 行。出入りは高さを伸び縮みさせる（growIn、collapseOut）ので、外に余白を持たない。 */
+/* Codex のフルアクセスの注意。チップの下の赤い 1 行。出入りは高さを伸び縮みさせる（growIn、collapseOut）ので、外に余白を持たない。 */
 .codex-full-note { padding: 1px var(--u) 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--error); overflow-wrap: anywhere; }
 .oc-model-note-x:hover { background: var(--surface-2); color: var(--ink); }
 .oc-model-note-x > .icon { width: 12px; height: 12px; }
-/* 起動前の準備（試作 s5-launch-prep の案 1）。進みの箱、問いと失敗の札。出入りは高さを伸び縮みさせる（growIn、collapseOut）ので、箱の外に余白を持たない。 */
+/* 起動前の準備（試作 s5-launch-prep の案 1）。進みの箱、問いと失敗のカード。出入りは高さを伸び縮みさせる（growIn、collapseOut）ので、箱の外に余白を持たない。 */
 .launch-prep { display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 2) calc(var(--u) * 2.5); border-radius: var(--r); background: var(--surface-2); font-size: var(--fs-sm); line-height: 1.5; }
 .launch-prep-line { display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; }
 .launch-prep-text { min-width: 0; overflow-wrap: anywhere; }
@@ -426,7 +426,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .pick-li[aria-disabled='true'] > :not(.pick-end), .pick-li[aria-disabled='true'] .pick-label { opacity: 0.55; }
 .pick-li > .st-dot { justify-self: center; }
 .pick-sep { height: 1px; margin: 5px calc(var(--u) * 1.5); background: var(--line-strong); }
-/* 一覧の下に畳む行の見出し（PickList の more、Codex の過去のモデル）。行と同じ高さで、矢印は開くと下を向く。開き閉じは FoldBox が動かす。 */
+/* 一覧の下に折りたたむ行の見出し（PickList の more、Codex の過去のモデル）。行と同じ高さで、矢印は開くと下を向く。開き閉じは FoldBox が動かす。 */
 .pick-more { display: flex; align-items: center; gap: calc(var(--u) * 1.5); width: 100%; height: 30px; margin-top: 2px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: 8px; background: none; font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-align: left; cursor: pointer; }
 .pick-more > .icon { width: 12px; height: 12px; color: var(--ink-3); transition: transform var(--dur) var(--ease-out); }
 .pick-more[aria-expanded='false'] > .icon { transform: rotate(-90deg); }
@@ -440,31 +440,31 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 
 /* アカウントの切り替えの開いた先（views/AccountSwitcher.tsx）。
    面は .menu-pop をそのまま使い（ガラスはそこにだけ書く）、幅は位置の計算が 380px で決める。
-   アカウントごとに 1 枚の札で、選ぶ札は青い 2px の輪、押せない札は薄くする。 */
+   アカウントごとに 1 枚のカードで、選ぶカードは青い 2px の輪、押せないカードは薄くする。 */
 .account-pop { gap: calc(var(--u) * 2); padding: calc(var(--u) * 2.5); outline: none; }
 .account-cards { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .account-card { position: relative; display: block; width: 100%; padding: 9px 11px; border: 0; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .account-card:hover, .account-card:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
 .account-card[aria-checked='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
-/* 選べない札：押せないことは cursor と薄い枠で示す。薄くするのは名前と計器だけで、理由の文は読めるままにする。 */
+/* 選べないカード：押せないことは cursor と薄い枠で示す。薄くするのは名前と計器だけで、理由の文は読めるままにする。 */
 .account-card[aria-disabled='true'] { cursor: not-allowed; }
 .account-card[aria-disabled='true']:not(:focus-visible, [aria-checked='true']) { box-shadow: inset 0 0 0 1px var(--line); }
 .account-card[aria-disabled='true'] .account-meters-head, .account-card[aria-disabled='true'] .account-row { opacity: 0.6; }
 .account-card[aria-disabled='true'] .account-mail:not([data-auth='out']) { color: var(--ink-2); }
-/* 札の右上の一言（Codex の札の「このセッション」だけ。Claude の札には置かない）。名前の行が重ならないよう、行の右に余地を空ける。 */
+/* カードの右上の一言（Codex のカードの「このセッション」だけ。Claude のカードには置かない）。名前の行が重ならないよう、行の右に余地を空ける。 */
 .account-card-tag { position: absolute; top: 9px; right: 11px; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
 .account-card[data-here='true'] .account-meters-head { padding-right: 96px; }
-/* Codex の枠が届いているときの節（Claude Code と Codex）。見出しはエージェントの絵と名前で、Claude Code の右に「クリックで切り替え」を小さく添える。 */
+/* Codex の枠が到着しているときの節（Claude Code と Codex）。見出しはエージェントの絵と名前で、Claude Code の右に「クリックで切り替え」を小さく添える。 */
 .account-group { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .account-sec { display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: 2px calc(var(--u) * 1) 0; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 700; }
 .account-sec-hint { margin-left: auto; color: var(--ink-3); font-weight: 500; }
 .account-group + .account-group { padding-top: calc(var(--u) * 2); border-top: 1px solid var(--line-strong); }
-/* Codex の札は押せない。押せる札の青い縁を出さず、Codex の会話を開いているときだけ濃い灰の輪で「このセッション」を示す（青い輪は選べる札の「いま」に取っておく）。 */
+/* Codex のカードは押せない。押せるカードの青い枠線を出さず、Codex の会話を開いているときだけ濃い灰の輪で「このセッション」を示す（青い輪は選べるカードの「いま」に取っておく）。 */
 .account-card[data-info='true'] { cursor: default; }
 .account-card[data-info='true']:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
 .account-card[data-here='true'], .account-card[data-here='true']:hover { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
-/* 札の中身（views/primitives/AccountMeters.tsx）。切り替えの開いた先と、新規セッションのダイアログの札で使い回す。
-   5 時間と週の行は、札の中身の 4 列の格子（名前、棒、%、戻る時刻）を subgrid で受け継ぎ、2 本の行の列をそろえる。
+/* カードの中身（views/primitives/AccountMeters.tsx）。切り替えの開いた先と、新規セッションのダイアログのカードで使い回す。
+   5 時間と週の行は、カードの中身の 4 列の格子（名前、棒、%、戻る時刻）を subgrid で受け継ぎ、2 本の行の列をそろえる。
    戻る時刻の文は「04:10 にリセット」から「10/17 04:00 にリセット」まで長さが変わるので、列は中身の幅で取り、縮むのは棒の列だけにする。
    棒は 48px を下限にする。吹き出しは 380px で、いちばん長い文でも下限まで縮めずに収まる。 */
 .account-meters { display: grid; grid-template-columns: 40px minmax(48px, 1fr) 36px auto; column-gap: calc(var(--u) * 2); row-gap: calc(var(--u) * 1.5); min-width: 0; }
@@ -555,7 +555,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .reg-note { font-size: var(--fs-xs); color: var(--ink-3); }
 .reg-sum { font-size: var(--fs-xs); color: var(--ink-2); }
 .reg-sum b { font-weight: 600; color: var(--ink); }
-/* Codex のアカウントが届いているときの面（U1）。節の見出しの右の「＋」、承認待ちの札の操作、設定だけになった下の段。 */
+/* Codex のアカウントが到着しているときの面（U1）。節の見出しの右の「＋」、承認待ちのカードの操作、設定だけになった下の段。 */
 .account-sec-add { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--accent); cursor: pointer; }
 .account-sec-hint + .account-sec-add { margin-left: 0; }
 .account-sec-add .icon { width: 12px; height: 12px; stroke-width: 2.4; }
@@ -566,8 +566,8 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .account-card-act[data-quiet='true'] { color: var(--ink-3); }
 .account-card-act:hover { text-decoration: underline; }
 .account-pop-foot[data-solo='true'] { justify-content: flex-end; }
-/* 起動を止めている札（相手の PC に無いアカウント・置き場・エージェント、頼めない PC）。赤い縁と赤い札の 1 語で、どの札が原因かを位置で示す。
-   押せない起動を押すと、この札が揺れる（motionKit の shakeX）。2026-11-29 の試作で利用者が案 B を選んだ。 */
+/* 起動を止めているチップ（他の PC に無いアカウント・保存先・エージェント、頼めない PC）。赤い枠線と赤いチップの 1 語で、どのチップが原因かを位置で示す。
+   押せない起動を押すと、このチップが揺れる（motionKit の shakeX）。2026-11-29 の試作で利用者が案 B を選んだ。 */
 .set-chip[data-blocking='true'] { color: var(--error); background: color-mix(in srgb, var(--error) 5%, #ffffff); box-shadow: inset 0 0 0 1.5px var(--error); }
 .set-chip[data-blocking='true'] > .icon,
 .set-chip[data-blocking='true'] .set-chip-name { color: color-mix(in srgb, var(--error) 75%, #ffffff); }

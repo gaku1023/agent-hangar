@@ -60,14 +60,14 @@ function world(over: Partial<PlamoDeps> = {}, opts: { readyAfterSleeps?: number;
 }
 
 describe('PlamoTranslator', () => {
-  it('サーバが居なければ起こし、ポートが書かれて応答したら訳す', async () => {
+  it('サーバが居なければ起動し、ポートが書かれて応答したら訳す', async () => {
     const w = world();
     const t = new PlamoTranslator(w.deps);
     await expect(t.translate('Hello world')).resolves.toBe('訳:Hello world');
     expect(w.spawned).toHaveLength(1);
   });
 
-  it('利用者が起こしたサーバがすでに居れば、それを使い、起こさない。見回りでも止めない', async () => {
+  it('利用者が起動したサーバがすでに居れば、それを使い、起動しない。見回りでも止めない', async () => {
     const w = world();
     w.configPort = 30001;
     w.live.add(30001);
@@ -79,7 +79,7 @@ describe('PlamoTranslator', () => {
     expect(w.killed).toEqual([]);
   });
 
-  it('同時に頼まれても起こすのは 1 回だけ', async () => {
+  it('同時に頼まれても起動するのは 1 回だけ', async () => {
     const w = world();
     const t = new PlamoTranslator(w.deps);
     const out = await Promise.all([t.translate('a'), t.translate('b'), t.translate('c')]);
@@ -98,7 +98,7 @@ describe('PlamoTranslator', () => {
     expect(order).toEqual(['a', 'c', 'b']);
   });
 
-  it('使わない時間が長くなったら、hangar が起こしたサーバを止める', async () => {
+  it('使わない時間が長くなったら、hangar が起動したサーバを止める', async () => {
     const w = world();
     const t = new PlamoTranslator(w.deps);
     await t.translate('Hello');
@@ -119,7 +119,7 @@ describe('PlamoTranslator', () => {
     expect(w.killed).toEqual([100]);
   });
 
-  it('止めたあとにまた頼まれたら起こし直す', async () => {
+  it('止めたあとにまた頼まれたら再起動する', async () => {
     const w = world();
     const t = new PlamoTranslator(w.deps);
     await t.translate('a');
@@ -145,7 +145,7 @@ describe('PlamoTranslator', () => {
     await expect(job).rejects.toThrow(/exited while starting/);
   });
 
-  it('訳す途中でサーバが落ちていたら、1 度だけ起こし直してやり直す', async () => {
+  it('訳す途中でサーバが落ちていたら、1 度だけ再起動してやり直す', async () => {
     const w = world();
     const t = new PlamoTranslator(w.deps);
     await t.translate('a');
@@ -161,7 +161,7 @@ describe('PlamoTranslator', () => {
 });
 
 describe('findPlamoTranslate', () => {
-  // Windows では実行できるファイルを拡張子で探すので、拡張子の無い台本は見つからない。plamo-translate は Windows では使わない扱いなので、ここは macOS と Linux だけで確かめる。
+  // Windows では実行できるファイルを拡張子で探すので、拡張子の無いスクリプトは見つからない。plamo-translate は Windows では使わない扱いなので、ここは macOS と Linux だけで確かめる。
   it.skipIf(process.platform === 'win32')('PATH と ~/.local/bin から plamo-translate を探し、無ければ null', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'plamo-find-'));
     try {

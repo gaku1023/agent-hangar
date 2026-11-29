@@ -26,7 +26,7 @@ describe('Popover', () => {
     expect(opener).toHaveAttribute('aria-expanded', 'true');
     expect(opener).toHaveAttribute('aria-controls', pop.id);
     expect(pop).toHaveTextContent('中身');
-    // 閉じているときは aria-controls を付けない（相手が無い）。
+    // 閉じているときは aria-controls を付けない（対象が無い）。
     fireEvent.keyDown(pop, { key: 'Escape' });
     expect(opener).not.toHaveAttribute('aria-controls');
   });
@@ -156,11 +156,11 @@ describe('PopoverRows と InfoPopover', () => {
 
 describe('Popover の bounded', () => {
   const at = (top: number) => vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top, bottom: top + 30, left: 100, right: 200, width: 100, height: 30, x: 100, y: top, toJSON: () => ({}) });
-  it('立てると、開く側の空きを面の高さの上限にする（窓の外へ出さない）', () => {
+  it('立てると、開く側の空きを面の高さの上限にする（ウィンドウの外へ出さない）', () => {
     const spy = at(100);
     render(<Popover label="属性" bounded face={face}><p>中身</p></Popover>);
     fireEvent.click(screen.getByRole('button', { name: '開く' }));
-    // 下に開く。空きは窓の高さ − 顔の下端 − 隙間 6 − 縁 8。
+    // 下に開く。空きはウィンドウの高さ − 顔の下端 − 隙間 6 − 端 8。
     expect(screen.getByRole('dialog').style.maxHeight).toBe(`${window.innerHeight - 130 - 14}px`);
     spy.mockRestore();
   });

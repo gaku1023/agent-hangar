@@ -201,7 +201,7 @@ describe('PhonePairer', () => {
     expect((await w.rosterNow()).roster.entries.some((e) => e.id === 'phone-1')).toBe(false);
   });
 
-  it('名簿の写しを読み直してから扱う。他の PC がスマホを解除して M を回していれば、新しい世代の M を封じる', async () => {
+  it('名簿のコピーを読み直してから扱う。他の PC がスマホを解除して M を回していれば、新しい世代の M を封じる', async () => {
     let fail = true;
     const w = await world({
       wire: (wire) => ({
@@ -216,7 +216,7 @@ describe('PhonePairer', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     await w.timers.fire(w.pairer);
     quiet.mockRestore();
-    // pc-b が M を次の世代にする（スマホの解除）。pc-a の名簿の写しは古いまま。
+    // pc-b が M を次の世代にする（スマホの解除）。pc-a の名簿のコピーは古いまま。
     const next = { epoch: 2, key: toBase64Url(new Uint8Array(32).fill(7)) };
     await w.b.roster.update((r) => ({ ...r, phoneKey: next }));
     await w.timers.fire(w.pairer);

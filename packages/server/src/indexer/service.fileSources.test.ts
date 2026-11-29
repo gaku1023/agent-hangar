@@ -105,7 +105,7 @@ describe('IndexerService（ファイル型を複数）', () => {
     const svc = make([claudeTranscriptSource({ claudeDir: dir }), fake.source]);
     await svc.fullScan();
     fs.rmSync(fake.physical);
-    // 置き場そのものは見える（seen に無い）ものとして、列挙から外れた場合を作る。
+    // ディレクトリそのものは見える（seen に無い）ものとして、列挙から外れた場合を作る。
     const scan = fake.source.scan.bind(fake.source);
     fake.source.scan = (o) => ({ ...scan(o), index: [], seen: new Set<string>() });
     await svc.fullScan();
@@ -169,7 +169,7 @@ describe('IndexerService（ファイル型を複数）', () => {
     const t = new Date(Date.now() + 5000);
     fs.utimesSync(fake.physical, t, t);
     const before = (db.prepare('select size from transcript_files where path = ?').get(fake.logical) as { size: number }).size;
-    // 実行中の会話の見張り（checkLive）を直接 1 回回す。
+    // 実行中の会話の監視（checkLive）を直接 1 回回す。
     (svc as unknown as { checkLive(): void }).checkLive();
     const after = (db.prepare('select size from transcript_files where path = ?').get(fake.logical) as { size: number }).size;
     expect(after).not.toBe(before);

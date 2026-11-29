@@ -19,7 +19,7 @@ describe('readQuestionHook', () => {
     expect(readQuestionHook({ ...pre, tool_input: { questions: [] } })).toMatchObject({ kind: 'asked', question: null });
   });
 
-  it('ほかの道具、ほかの出来事、サブエージェントの呼び出し、欠けた値は読まない', () => {
+  it('ほかのツール、ほかの出来事、サブエージェントの呼び出し、欠けた値は読まない', () => {
     expect(readQuestionHook({ ...pre, tool_name: 'Bash' })).toBeNull();
     expect(readQuestionHook({ ...pre, hook_event_name: 'Notification' })).toBeNull();
     expect(readQuestionHook({ ...pre, agent_id: 'a1' })).toBeNull();

@@ -29,7 +29,7 @@ describe('opencode の許可', () => {
     expect(toPeerChatAsk(a, {}).options.map((o) => o.key)).toEqual(['once', 'session', 'deny']);
   });
 
-  it('会話に札が無ければ null', () => {
+  it('会話に確認が無ければ null', () => {
     expect(setup().port.current('ses_1')).toBeNull();
     expect(setup({ perms: [perm()] }).port.current('ses_other')).toBeNull();
   });
@@ -53,7 +53,7 @@ describe('opencode の許可', () => {
     expect(await port.answer('ses_1', must(port.current('ses_1')), { kind: 'permission', choice: 'once' })).toBe(r);
   });
 
-  it('もう無い札には送らず gone', async () => {
+  it('もう無い確認には送らず gone', async () => {
     const { port, calls } = setup({ perms: [] });
     const a: AgentPendingAsk = { provider: 'opencode', stableId: 'per_9', api: { requestKey: 'per_9', method: 'POST' }, kind: 'permission', choices: OPENCODE_PERMISSION_CHOICES, questions: [] };
     expect(await port.answer('ses_1', a, { kind: 'permission', choice: 'once' })).toBe('gone');
@@ -69,7 +69,7 @@ describe('opencode の許可', () => {
 describe('opencode の form', () => {
   const ask = (fields: OpencodeFormField[], over: Partial<OpencodeForm> = {}) => { const { port, calls } = setup({ forms: [form(fields, over)] }); return { port, calls, a: must(port.current('ses_1')) }; };
 
-  it('question の道具の form（options 付き string）は単一選択。説明が問いの文、title が header', () => {
+  it('question のツールの form（options 付き string）は単一選択。説明が問いの文、title が header', () => {
     const { a } = ask([{ key: 'q0', type: 'string', title: 'Color', description: 'Which?', options: [{ value: 'Red', label: 'Red', description: 'warm' }, { value: 'Blue', label: 'Blue' }] }], { metadata: { kind: 'question' } });
     expect(a).toMatchObject({ kind: 'question', stableId: 'frm_1' });
     const q = a.questions[0]!;
@@ -145,7 +145,7 @@ describe('opencode の form', () => {
     expect(calls[0]?.payload).toEqual({ kind: 'y', notX: 'ok' });
   });
 
-  it('when の値は数と真偽もそのまま写し、型を合わせて比べる', () => {
+  it('when の値は数と真偽もそのままコピー、型を合わせて比べる', () => {
     const { a } = ask([
       { key: 'n', type: 'integer' },
       { key: 'b', type: 'boolean' },

@@ -1,7 +1,7 @@
 /**
- * rollout の置かれ方の見張り（docs/design.md「Codex の互換の見張り」）。
+ * rollout の置かれ方の監視（docs/design.md「Codex の互換の監視」）。
  * hangar の本文の同期は、rollout が追記だけで伸びること（resume で前の行が書き換わらないこと）と、
- * 名前が .jsonl のまま変わらないこと（zst に切り替わらないこと）に頼る。この 2 つを比べる道具。
+ * 名前が .jsonl のまま変わらないこと（zst に切り替わらないこと）に頼る。この 2 つを比べるツール。
  */
 
 export type FeatureRow = { stage: string; enabled: boolean };
@@ -19,7 +19,7 @@ export function parseFeatureList(text: string): Record<string, FeatureRow> {
 /** 圧縮の切り替えが頼る機能の名前。既定が true になる、または段階が変わると、同じ会話が jsonl と zst で名前を変えうる。 */
 export const COMPRESSION_FEATURE = 'local_thread_store_compression';
 
-/** 見本の行と今の行の差。見つからない、段階が違う、既定が違うを文にして返す。 */
+/** サンプルの行と今の行の差。見つからない、段階が違う、既定が違うを文にして返す。 */
 export function compressionDrifts(want: FeatureRow, now: FeatureRow | undefined): string[] {
   if (!now) return [`${COMPRESSION_FEATURE} is gone from features list (fixture: ${want.stage}, default ${want.enabled})`];
   const out: string[] = [];

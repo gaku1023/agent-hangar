@@ -246,7 +246,7 @@ describe('Listbox の変化への追従', () => {
     fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Enter' });
     expect(onChange).toHaveBeenCalledWith('a');
   });
-  it('窓の大きさが変わると、顔に合わせて置き直す', () => {
+  it('ウィンドウの大きさが変わると、顔に合わせて置き直す', () => {
     render(<Harness options={few} />);
     const f = face();
     let top = 100;

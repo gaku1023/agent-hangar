@@ -5,8 +5,8 @@ import { approveEn } from '../../../packages/shared/src/i18n/en/approve.ts';
 import { approveJa } from '../../../packages/shared/src/i18n/ja/approve.ts';
 import { BACKUP_STAMP as CLI_STAMP, SECRET_MASK as CLI_MASK } from '../../../packages/cli/src/setupPlan.ts';
 
-// 承認の窓（loading/approve.js）。殻が自分の窓で開く、殻に同梱した頁で、サーバを通らない。
-// 頁は UI の辞書を持たないので、承認の窓の文の写しを持つ。写しが辞書とずれていないことと、見立てからの出し方をここで見る。
+// 承認のウィンドウ（loading/approve.js）。Rust 側が自分のウィンドウで開く、Rust 側に同梱したページで、サーバを通らない。
+// ページは UI の辞書を持たないので、承認のウィンドウの文のコピーを持つ。コピーが辞書とずれていないことと、見立てからの出し方をここで見る。
 type Line = { k: string; t: string };
 type View = Record<string, unknown>;
 type Model = {
@@ -46,15 +46,15 @@ const applyView = (lang: string): View => ({
   },
 });
 
-describe('承認の窓の文', () => {
-  it('写しの表は、UI の辞書（approve.*）とちょうど同じ', () => {
+describe('承認のウィンドウの文', () => {
+  it('コピーの表は、UI の辞書（approve.*）とちょうど同じ', () => {
     expect(m.WORDS.ja).toEqual(approveJa);
     expect(m.WORDS.en).toEqual(approveEn);
   });
   it('伏せ字の印は CLI と同じ', () => {
     expect(m.SECRET_MASK).toBe(CLI_MASK);
   });
-  it('バックアップの名前の日時の置き場は CLI と同じ', () => {
+  it('バックアップの名前の日時のディレクトリは CLI と同じ', () => {
     expect(m.BACKUP_STAMP).toBe(CLI_STAMP);
   });
 });
@@ -73,8 +73,8 @@ const multiView = (lang: string, extra: View = {}): View => ({
   ...extra,
 });
 
-describe('承認の窓：対象ごと', () => {
-  it('適用：書く先のファイルに対象の名前を付け、対象の一覧と、対象ごとのバックアップの置き場を出す', () => {
+describe('承認のウィンドウ：対象ごと', () => {
+  it('適用：書く先のファイルに対象の名前を付け、対象の一覧と、対象ごとのバックアップのディレクトリを出す', () => {
     const v = m.model(multiView('ja'));
     expect(v.showTargets).toBe(true);
     expect(v.files.map((f) => f.targetLabel)).toEqual(['Claude Code', 'Codex', '共通のスキル']);
@@ -98,7 +98,7 @@ describe('承認の窓：対象ごと', () => {
     expect(only.showTargets).toBe(true);
     expect(only.kv[0]).toEqual(['対象', 'Codex']);
   });
-  it('完了：対象ごとの世代の置き場を出し、古い CLI の generation だけの結果も読む', () => {
+  it('完了：対象ごとの世代のディレクトリを出し、古い CLI の generation だけの結果も読む', () => {
     const done = m.model(multiView('ja', { stage: 'done', result: { generation: '20261012-104002', generations: [{ target: 'claude', name: '20261012-104002' }, { target: 'codex', name: '20261012-104003' }] } }));
     expect(done.done.backups).toEqual(['~/.agent-hangar/backups/claude-config/20261012-104002', '~/.agent-hangar/backups/codex-config/20261012-104003']);
     const old = m.model(applyView('ja'));
@@ -106,7 +106,7 @@ describe('承認の窓：対象ごと', () => {
     const oldDone = m.model({ ...applyView('ja'), stage: 'done', result: { generation: '20261012-104002' } });
     expect(oldDone.done.backups).toEqual(['~/.agent-hangar/backups/claude-config/20261012-104002']);
   });
-  it('戻す：題と置き場と同じコマンドに対象を出す。Windows の区切りも守る', () => {
+  it('戻す：題とディレクトリと同じコマンドに対象を出す。Windows の区切りも守る', () => {
     const base = { ...applyView('ja'), job: 'restore', target: 'restore', name: '20261011-210400', configTarget: 'opencode' };
     const v = m.model(base);
     expect(v.title).toBe('opencode のバックアップから復元（2026-10-11 21:04）');
@@ -122,7 +122,7 @@ describe('承認の窓：対象ごと', () => {
     }
     const done = m.model({ ...base, stage: 'done', result: { safety: '20261011-220000' }, windows: true, home: 'C:\\Users\\u', hangarHome: 'C:\\Users\\u\\.agent-hangar' });
     expect(done.done.backups).toEqual(['~\\.agent-hangar\\backups\\opencode-config\\20261011-220000']);
-    // 対象を持たない見立て（古い殻）は、今までどおり Claude の世代として読む。
+    // 対象を持たない見立て（古い Rust 側）は、今までどおり Claude の世代として読む。
     expect(m.model({ ...applyView('ja'), job: 'restore', target: 'restore', name: '20261011-210400' }).command).toBe('hangar config restore 20261011-210400');
   });
   it('英語では、対象の名前にも日本語が混ざらない', () => {
@@ -132,12 +132,12 @@ describe('承認の窓：対象ごと', () => {
   });
 });
 
-describe('承認の窓の出し方', () => {
+describe('承認のウィンドウの出し方', () => {
   it('何をどこに：ファイル、新規か変更か、何をするかを出し、パスはホームを ~ で書く', () => {
     const v = m.model(setupView('ja'));
     expect(v.title).toBe('MCP サーバーを登録');
     expect(v.files[0]).toMatchObject({ path: '~/.claude.json', opLabel: '変更', what: approveJa['approve.what.mcpAdd'] });
-    // 名前の日時は書き込みを押したときに決まるので、窓では日時の形のまま見せ、何の日時かを添える。
+    // 名前の日時は書き込みを押したときに決まるので、ウィンドウでは日時の形のまま見せ、何の日時かを添える。
     expect(v.kv[0]).toEqual(['バックアップ', '~/.agent-hangar/backups/claude.json-YYYYMMDDhhmmss（YYYYMMDDhhmmss は書き込み日時）']);
     expect(m.model(setupView('en')).kv[0]![1]).toBe('~/.agent-hangar/backups/claude.json-YYYYMMDDhhmmss (YYYYMMDDhhmmss is the date and time of writing)');
     // 日時の形を持たない名前（古い CLI の見立て）は、そのまま出す。
@@ -147,14 +147,14 @@ describe('承認の窓の出し方', () => {
     expect(v.command).toBe('hangar mcp install');
     expect(v.primary).toEqual({ label: '書き込み', danger: false });
   });
-  it('差分：トークンは黒い帯にし、伏せ字そのものも出さない', () => {
+  it('差分：トークンは黒いバーにし、伏せ字そのものも出さない', () => {
     const html = m.diffHtml(m.model(setupView('ja'), 'diff'));
     expect(html).toContain('class="mask"');
     expect(html).not.toContain(CLI_MASK);
     expect(html).toContain('+ ');
     expect(html).toContain('~/.claude.json');
   });
-  it('解除は赤い釦で、完了と失敗の段を出す', () => {
+  it('解除は赤いボタンで、完了と失敗の段を出す', () => {
     const u = m.model(setupView('ja', { target: 'mcp-uninstall', stage: 'confirm' }));
     expect(u.primary).toEqual({ label: '登録を解除', danger: true });
     const done = m.model(setupView('ja', { stage: 'done', result: { changed: true, backups: ['/Users/u/.agent-hangar/backups/claude.json-1'], note: null } }));
@@ -181,7 +181,7 @@ describe('承認の窓の出し方', () => {
     expect(v.command).toBe('hangar config restore 20261011-210400');
     expect(v.primary.label).toBe('復元');
   });
-  it('英語では、題、何をどこに、補足、釦に日本語が混ざらない', () => {
+  it('英語では、題、何をどこに、補足、ボタンに日本語が混ざらない', () => {
     for (const view of [setupView('en'), setupView('en', { target: 'statusline-uninstall' }), applyView('en'), setupView('en', { stage: 'fail', failure: { code: 'changed', message: '日本語' } })]) {
       const v = m.model(view);
       const text = [v.title, ...v.files.map((f) => `${f.opLabel} ${f.what}`), ...v.kv.map(([k, x]) => `${k} ${x}`), v.primary.label, v.fail?.title ?? '', v.fail?.detail ?? ''].join('\n');

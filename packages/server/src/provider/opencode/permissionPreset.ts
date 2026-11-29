@@ -4,14 +4,14 @@ import { parseJsonc } from '../../config/jsonTextEdit.ts';
 import { opencodeConfigPath } from './configFile.ts';
 
 /**
- * hangar が起こす opencode に重ねる、安全寄りの許可のひな形（docs/design.md「opencode の許可のひな形」）。
+ * hangar が起動する opencode に重ねる、安全寄りの許可のひな形（docs/design.md「opencode の許可のひな形」）。
  *
  * opencode 2.1.4 の既定の agent は、`* allow`（.env を読むときだけ ask）で、shell も聞かずに打つ。
- * そこで shell を ask にし、読むだけのよくあるコマンドだけを allow に戻す。ほかの道具（read、glob、grep、edit など）は opencode の既定のままにする。
+ * そこで shell を ask にし、読むだけのよくあるコマンドだけを allow に戻す。ほかのツール（read、glob、grep、edit など）は opencode の既定のままにする。
  * read などの allow をここで書き直すと、規則は後に書いたものが勝つので、既定の「.env は ask」を上書きしてしまうからである。
  *
  * 照らし方（2.1.4 のソースと実物で確かめた）：
- * - shell の道具は、打つ文をシェルの文法で割り、つないだコマンド（`&&`、`;`、`|`、`$(…)` の中）を 1 つずつ照らす。1 つでも ask なら全体が ask になる。
+ * - shell のツールは、打つ文をシェルの文法で割り、つないだコマンド（`&&`、`;`、`|`、`$(…)` の中）を 1 つずつ照らす。1 つでも ask なら全体が ask になる。
  *   `git status && rm -rf x` は `rm -rf x` が ask に当たるので、つなぎで allow をすり抜けない。
  * - 1 つのコマンドの照らす文には、そのコマンドに付いた書き出し（`> file`）が含まれる。`cat a > b` は `cat *` に当たってしまうので、
  *   `>` を含むものは最後に ask へ戻す。
@@ -22,7 +22,7 @@ import { opencodeConfigPath } from './configFile.ts';
 export type OpencodePermissionRule = { action: string; resource: string; effect: 'allow' | 'ask' | 'deny' };
 
 /**
- * 読むだけのよくあるコマンド。どれも、引数だけではファイルを書き換えず、ほかのコマンドを起こさないものに絞った。
+ * 読むだけのよくあるコマンド。どれも、引数だけではファイルを書き換えず、ほかのコマンドを起動しないものに絞った。
  * `find`（-exec、-delete）、`rg`（--pre）、`sort`（-o）、`tree`（-o）、`git branch`（-D）のように、引数で書き換えや実行ができるものは入れない。
  */
 export const READ_ONLY_COMMANDS: readonly string[] = [
@@ -79,7 +79,7 @@ export function userDefinesPermissions(home: string, cwd: string, env: NodeJS.Pr
 }
 
 /**
- * 会話を起こすときに serve へ重ねる規則。設定（opencodePermissionPreset）が切か、利用者が許可を決めていれば null（重ねない）。
+ * 会話を起動するときに serve へ重ねる規則。設定（opencodePermissionPreset）が切か、利用者が許可を決めていれば null（重ねない）。
  * env は hangar の環境で、XDG_CONFIG_HOME を見る（serve にも同じ値を渡す）。
  */
 export function permissionPresetFor(o: { enabled: boolean; home: string; cwd: string; env?: NodeJS.ProcessEnv }): OpencodePermissionRule[] | null {
@@ -89,10 +89,10 @@ export function permissionPresetFor(o: { enabled: boolean; home: string; cwd: st
 
 /**
  * 統括の opencode に重ねる規則（docs/design.md「統括」の手を動かせなくする）。action の名前は opencode 2.2.0 のソースと実物で確かめた。
- * まず全部（`*`）を断り、hangar の MCP の道具（action は `<サーバの名前>_<道具の名前>`、つまり `hangar_list_sessions` など）だけを通す。
+ * まず全部（`*`）を断り、hangar の MCP のツール（action は `<サーバの名前>_<ツールの名前>`、つまり `hangar_list_sessions` など）だけを通す。
  * 断る物には、ファイルの編集と書き込み（`edit`。apply_patch も `edit`）、shell（`shell`）、web の取得（`webfetch`、`websearch`）、
  * 子の agent（`subagent`）、Code Mode（`execute`。中の `fetch` は webfetch の規則を通らずに外へ出られる）が入る。
- * `execute` を断ると Code Mode が切れ、hangar の道具はそのままの名前で並ぶ。
+ * `execute` を断ると Code Mode が切れ、hangar のツールはそのままの名前で並ぶ。
  * 照らすときは最後に当たった規則が勝つので、通す規則を後に置く。
  */
 export const ORCHESTRATOR_OPENCODE_RULES: readonly OpencodePermissionRule[] = Object.freeze([

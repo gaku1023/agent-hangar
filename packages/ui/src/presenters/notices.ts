@@ -12,7 +12,7 @@ import { limitedWord } from './syncLabel.ts';
 /**
  * ヘッダーの「注意」（もとのベル）の一覧の種類。並びは、同期、互換、保持期間、設定の同期で送らなかった項目である。
  * 注意に入れるのは、画面のほかの場所に出ていない事実だけである（2026-10-13 の決定、知らせの 9a）。
- * リマインダーはホームの帯（要対応）に、通知の誘いは始める前の確認の任意の行（presenters/readiness.ts）にあるので、ここには入れない。
+ * リマインダーはホームのバナー（要対応）に、通知の誘いは始める前の確認の任意の行（presenters/readiness.ts）にあるので、ここには入れない。
  * 保持期間は、消えかけのトランスクリプトがあるときだけ入れる。日数そのものは設定の「セッション」の目次の状態に出す。
  * 足すときは、種類をここに足し、BUILDERS に事実から行を組む関数を 1 つ足すだけで済む。
  */
@@ -85,9 +85,9 @@ function syncState(s: SyncStatusBody, base: SyncBase, t: Translate, language: La
 }
 
 /**
- * 本文を降ろせず、諦めた項目（同期の状態の skipped）。
- * 以前はサーバが、降ろせなかった 1 回目と諦めたときに error の toast を流していた。今は事実だけを出し、文は画面が組む（PR 29）。
- * 同期の状態の行とは別の行にする。止まってはいなくても、降ろせない本文が残るからである。
+ * 本文をダウンロードできず、諦めた項目（同期の状態の skipped）。
+ * 以前はサーバが、ダウンロードできなかった 1 回目と諦めたときに error の toast を流していた。今は事実だけを出し、文は画面が組む（PR 29）。
+ * 同期の状態の行とは別の行にする。止まってはいなくても、ダウンロードできない本文が残るからである。
  * 理由は先頭の項目のものを添える。数が変われば鍵が変わり、また未読になる。
  */
 function syncSkipped(s: SyncStatusBody, base: SyncBase, t: Translate): Draft[] {
@@ -100,7 +100,7 @@ function syncSkipped(s: SyncStatusBody, base: SyncBase, t: Translate): Draft[] {
 
 /**
  * 空きが足りずに、本文の取得を止めている（同期の状態の diskShort、sync/puller.ts）。
- * 空ければ続きを取得して消えるので、失敗の赤ではなく黄にする。止めた瞬間は札でも知らせる（mediator/diskShort.ts、題は同じ文）。
+ * 空ければ続きを取得して消えるので、失敗の赤ではなく黄にする。止めた瞬間は通知カードでも知らせる（mediator/diskShort.ts、題は同じ文）。
  * 会話の数が変われば鍵が変わり、また未読になる。大きさは空けている途中で動くので鍵に入れない。
  * 説明の数は「あと空ける量」の 1 つだけにする（取得していない分 + 残す空き − 止めたときの空き、切り上げ）。
  * 取得していない分と残す空きを並べて書くと、2 つの数の関係が読む人に分からなかった（rc.1 の確かめ）。
@@ -117,12 +117,12 @@ function syncDiskShort(s: SyncStatusBody, base: SyncBase, t: Translate): Draft[]
 /** あと空ければ残りを全部取得できる量。止めたときは必ず正になるが、念のため 0 で止める。 */
 export const diskShortfall = (d: SyncDiskShortDto): number => Math.max(0, d.needBytes + d.reserveBytes - d.freeBytes);
 
-/** 空きが足りずに止めたときの題。注意の行と札が同じ文を使う。 */
+/** 空きが足りずに止めたときの題。注意の行と通知カードが同じ文を使う。 */
 export const diskShortTitle = (t: Translate, d: SyncDiskShortDto): string => t('notices.sync.diskShort', { n: d.sessions });
 
 /**
  * Claude Code との互換の変更点。変更点が 1 件以上あるときだけ行にする（未検証の版は止めた機能が無いので行にしない）。
- * 件数は、中身（GET /api/compat）が届いていればその数にそろえる。要約より後に読んだ分だけ新しいからである。
+ * 件数は、中身（GET /api/compat）が到着していればその数にそろえる。要約より後に読んだ分だけ新しいからである。
  * 設定の互換の節へ移りたいが、設定の切り替え先（Route の at）にまだ無いので、いまは設定の頭へ移る。
  */
 function compat({ store, now, t }: Ctx): Draft[] {

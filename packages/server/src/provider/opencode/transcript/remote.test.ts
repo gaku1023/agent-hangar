@@ -13,7 +13,7 @@ import { fixtureMessages } from '../../../../test/fake-opencode-events.ts';
 import { convertMessages } from './convert.ts';
 import { RemoteOpencodeTranscripts } from './remote.ts';
 
-// ほかの PC から降ろした opencode の本文の写し（export の JSON）を、閲覧のために索引へ入れる道。記録した 2.1.4 の本文を使う。
+// ほかの PC からダウンロードした opencode の本文のコピー（export の JSON）を、閲覧のために索引へ入れる道。記録した 2.1.4 の本文を使う。
 const SID = 'ses_e8eb096a3ffekAvQlPtKFewFB4';
 /** 2.1.4 の API は新しい順に返す。export は古い順。 */
 const ALL = [...fixtureMessages('messages.json').data].reverse();
@@ -55,7 +55,7 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** dev の写しを置く。mtime は降ろした写しの更新時刻（puller が相手の mtime に合わせる）。 */
+/** dev のコピーを置く。mtime はダウンロードしたコピーの更新時刻（puller が他の PC の mtime に合わせる）。 */
 const place = (dev: string, text: string, mtime = 1_700_000_000): string => {
   const p = path.join(remoteRoot, dev, 'opencode', `${SID}.json`);
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -63,7 +63,7 @@ const place = (dev: string, text: string, mtime = 1_700_000_000): string => {
   fs.utimesSync(p, mtime, mtime);
   return p;
 };
-/** 同期で届いた会話の行（ほかの PC が作った）。 */
+/** 同期で到着した会話の行（ほかの PC が作った）。 */
 const syncedRow = (): string => {
   upsertShared(db, 'sessions', { id: 'h1', provider: 'opencode', provider_session_id: SID, cwd: '/Users/other/work/repo', home_device: 'dev-b' }, 'dev-b');
   return 'h1';
@@ -71,23 +71,23 @@ const syncedRow = (): string => {
 const events = (messages: unknown[]) => convertMessages(messages).flatMap((r) => r.events);
 
 describe('RemoteOpencodeTranscripts', () => {
-  it('降ろした export を古い順のまま変換して agent_events に入れ、ほかの PC の写しとして知らせる', async () => {
+  it('ダウンロードした export を古い順のまま変換して agent_events に入れ、ほかの PC のコピーとして知らせる', async () => {
     const id = syncedRow();
     place('dev-b', exportOf(ALL));
     await svc.start();
     expect(readEvents(db, id, {}).events).toEqual(events(ALL));
     expect(changed).toEqual([expect.objectContaining({ sessionId: id, providerSessionId: SID, deviceId: 'dev-b', path: null })]);
-    // ほかの PC の写しなので、会話の行（sessions）には書かない。この PC の本文としても数えない（閲覧は「ほかの PC の本文」）。
+    // ほかの PC のコピーなので、会話の行（sessions）には書かない。この PC の本文としても数えない（閲覧は「ほかの PC の本文」）。
     expect(db.prepare('select cwd, home_device from sessions where id = ?').get(id)).toEqual({ cwd: '/Users/other/work/repo', home_device: 'dev-b' });
     expect(getSession(db, [], id, { deviceId: 'dev-a' })).toMatchObject({ hasTranscript: true, remoteOnly: true });
-    // 写しが変わらなければ読み直さない。
+    // コピーが変わらなければ読み直さない。
     expect(source.refresh()).toBe(0);
     expect(changed).toHaveLength(1);
   });
 
-  it('本文の無い写し（まだ何も話していない会話）は、写しが変わらなければ入れ直さない', async () => {
-    // 入れ直しの作り直しは event_fts を全部なめる。2026-11-14 に Windows で、本文の無い写し 7 本が、
-    // 他の PC の会話の行が届くたびに入れ直され、サーバが 9 秒止まった。
+  it('本文の無いコピー（まだ何も話していない会話）は、コピーが変わらなければ入れ直さない', async () => {
+    // 入れ直しの作り直しは event_fts を全部なめる。2026-11-14 に Windows で、本文の無いコピー 7 本が、
+    // 他の PC の会話の行が到着するたびに入れ直され、サーバが 9 秒止まった。
     const id = syncedRow();
     place('dev-b', exportOf([]));
     await svc.start();
@@ -96,13 +96,13 @@ describe('RemoteOpencodeTranscripts', () => {
     expect(source.refresh()).toBe(0);
     expect(source.refresh()).toBe(0);
     expect(changed).toHaveLength(before);
-    // 写しが伸びたら入れる。
+    // コピーが伸びたら入れる。
     place('dev-b', exportOf(ALL, undefined, 200), 1_700_000_100);
     expect(source.refresh()).toBe(1);
     expect(readEvents(db, id, {}).events).toEqual(events(ALL));
   });
 
-  it('写しが伸びたら作り直しで読み直す', async () => {
+  it('コピーが伸びたら作り直しで読み直す', async () => {
     const id = syncedRow();
     place('dev-b', exportOf(ALL.slice(0, FIRST_TURN)));
     await svc.start();
@@ -112,7 +112,7 @@ describe('RemoteOpencodeTranscripts', () => {
     expect(readEvents(db, id, {}).events).toEqual(events(ALL));
   });
 
-  it('会話の行がまだ届いていなければ待ち、届いたら（次の refresh で）入れる', async () => {
+  it('会話の行がまだ到着していなければ待ち、到着したら（次の refresh で）入れる', async () => {
     place('dev-b', exportOf(ALL));
     await svc.start();
     expect(db.prepare("select count(*) c from sessions where provider = 'opencode'").get()).toEqual({ c: 0 });
@@ -122,7 +122,7 @@ describe('RemoteOpencodeTranscripts', () => {
     expect(readEvents(db, id, {}).total).toBe(events(ALL).length);
   });
 
-  it('写しが 2 台にあれば、本文の新しい方を選ぶ', async () => {
+  it('コピーが 2 台にあれば、本文の新しい方を選ぶ', async () => {
     const id = syncedRow();
     place('dev-b', exportOf(ALL.slice(0, FIRST_TURN), '/b', 100), 1_700_000_500);
     place('dev-c', exportOf(ALL, '/c', 300), 1_700_000_000);
@@ -131,7 +131,7 @@ describe('RemoteOpencodeTranscripts', () => {
     expect(changed[0]).toMatchObject({ deviceId: 'dev-c' });
   });
 
-  it('この PC で動いている会話と、この PC の書き出しの方が新しい会話には、写しを入れない', async () => {
+  it('この PC で動いている会話と、この PC の書き出しの方が新しい会話には、コピーを入れない', async () => {
     syncedRow();
     place('dev-b', exportOf(ALL, undefined, 100));
     runningHere.add(SID);
@@ -144,9 +144,9 @@ describe('RemoteOpencodeTranscripts', () => {
     expect(changed).toEqual([]);
   });
 
-  it('手元の束とほかの PC の写しの束は、互いに作り直しで置き換え、日別の使用量を二重に数えない', async () => {
+  it('ローカルの束とほかの PC のコピーの束は、互いに作り直しで置き換え、日別の使用量を二重に数えない', async () => {
     const id = syncedRow();
-    // この PC で前に動かした分（手元の束、出どころは opencode:<会話>）。
+    // この PC で前に動かした分（ローカルの束、出どころは opencode:<会話>）。
     writeBatch(db, { agent: 'opencode', providerSessionId: SID, agentId: null, reset: true, records: convertMessages(ALL.slice(0, FIRST_TURN)) }, { deviceId: 'dev-a' });
     expect(getSession(db, [], id, { deviceId: 'dev-a' })).toMatchObject({ remoteOnly: false });
     const usage = () => db.prepare('select file_path, sum(input_tokens) i from usage_daily where session_id = ? group by file_path order by file_path').all(id);
@@ -155,13 +155,13 @@ describe('RemoteOpencodeTranscripts', () => {
     await svc.start();
     expect(usage()).toEqual([{ file_path: `opencode:${SID}@dev-b`, i: expect.any(Number) }]);
     expect(getSession(db, [], id, { deviceId: 'dev-a' })).toMatchObject({ remoteOnly: true });
-    // この PC で再開して手元の束が作り直すと、写しの分は消える。
+    // この PC で再開してローカルの束が作り直すと、コピーの分は消える。
     writeBatch(db, { agent: 'opencode', providerSessionId: SID, agentId: null, reset: true, records: convertMessages(ALL) }, { deviceId: 'dev-a' });
     expect(usage()).toEqual([{ file_path: `opencode:${SID}`, i: expect.any(Number) }]);
     expect(getSession(db, [], id, { deviceId: 'dev-a' })).toMatchObject({ remoteOnly: false });
   });
 
-  it('消した会話（行が論理削除）の写しは入れない。形の違う名前とリンクは読まない', async () => {
+  it('消した会話（行が論理削除）のコピーは入れない。形の違う名前とリンクは読まない', async () => {
     syncedRow();
     db.prepare("update sessions set deleted_at = 1 where id = 'h1'").run();
     place('dev-b', exportOf(ALL));

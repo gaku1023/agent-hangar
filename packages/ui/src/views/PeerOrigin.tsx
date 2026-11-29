@@ -7,8 +7,8 @@ import { usePresence } from './primitives/usePresence.ts';
 type Flash = NonNullable<PeerOriginProps['flash']>;
 
 /**
- * 渡した知らせの札を、PEER_FLASH_MS だけ出す。
- * 開いた時点で残っている札は出さない（開き直した画面で、ずっと前の札を見せないため）。
+ * 渡した知らせのラベルを、PEER_FLASH_MS だけ出す。
+ * 開いた時点で残っているラベルは出さない（開き直した画面で、ずっと前のラベルを見せないため）。
  * 続けて渡したら、鍵（key）が替わるので、数え直して出し直す。
  * 時計はこの hook が持つ。presenter は時刻を読まない。
  */
@@ -23,14 +23,14 @@ export function usePeerFlash(flash: Flash | null): Flash | null {
     setShown(flash);
     const timer = setTimeout(() => setShown(null), PEER_FLASH_MS);
     return () => clearTimeout(timer);
-    // 札の中身ではなく鍵が替わったときだけ動く。
+    // ラベルの中身ではなく鍵が替わったときだけ動く。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return shown;
 }
 
 /**
- * 端末の右上に出す「{device} から送信しました」の札（試作 5B）。
+ * 端末の右上に出す「{device} から送信しました」のラベル（試作 5B）。
  * 下から 6px とぼかしで入り、消えるときは薄れる。
  * 出す・出さないは呼び手が usePeerFlash で決める。
  */
@@ -55,7 +55,7 @@ export function PeerBadge(props: { flash: Flash | null }) {
 
 /**
  * サイドバーの行の小さな印。
- * 預かりがある間と、渡した直後の札と同じ間だけ出す。説明は title と読み上げに持つ。
+ * 保留がある間と、渡した直後のラベルと同じ間だけ出す。説明は title と読み上げに持つ。
  */
 export function PeerMark(props: { origin: PeerOriginProps | null | undefined }) {
   const flash = usePeerFlash(props.origin?.flash ?? null);

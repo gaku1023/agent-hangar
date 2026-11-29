@@ -56,7 +56,7 @@ describe('command の読み替え', () => {
     expect(analyzeCommand(w, 'C:\\Users\\b', 'win32').files).toEqual(['s.ps1']);
   });
 
-  it('運ぶファイルは、ほかの項目の置き場や設定そのものを含まない', () => {
+  it('運ぶファイルは、ほかの項目の保存先や設定そのものを含まない', () => {
     for (const rel of ['settings.json', 'settings.local.json', '.credentials.json', 'skills/a/x.sh', 'commands/x.md', 'projects/p/x', 'CLAUDE.md', '../x', '/etc/x', 'a//b', 'hooks\\x']) expect([rel, isCarriedHookFile(rel)]).toEqual([rel, false]);
     for (const rel of ['statusline-command.sh', 'hooks/x.sh', 'scripts/n.ps1']) expect(isCarriedHookFile(rel)).toBe(true);
   });

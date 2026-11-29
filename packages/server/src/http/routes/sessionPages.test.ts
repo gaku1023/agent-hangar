@@ -38,7 +38,7 @@ beforeEach(async () => {
     else if (i % 11 === 10) setSessionState(db, 'd', id, { status: 'paused', setBy: 'user', now: NOW - i * MIN });
   }
   proposeSessionState(db, 'd', 'p01', { status: 'done', note: '終わった', returnOn: null, source: 'in_session', now: NOW });
-  // p02 の子 p12 と、その子 p22。子は根の頁に付いてくる。
+  // p02 の子 p12 と、その子 p22。子は根のページに付いてくる。
   recordSpawn(db, 'd', 'p12', 'p02', NOW);
   recordSpawn(db, 'd', 'p22', 'p12', NOW);
 });
@@ -54,14 +54,14 @@ describe('/api/search の一覧の形（語が空）', () => {
     expect(body.rows).toEqual(want.rows);
     expect(body.total).toBe(want.total);
     expect(body.roots).toBe(want.roots);
-    // hits は頁の根だけ。
+    // hits はページの根だけ。
     expect(body.hits.map((h: { sessionId: string }) => h.sessionId)).toEqual(want.rows.filter((r) => r.depth === 0).map((r) => r.id));
     expect(body.sessions.map((s: SessionDto) => s.id).sort()).toEqual(want.rows.map((r) => r.id).sort());
     // 子は根の下に深さつきで並ぶ。
     const at = body.rows.findIndex((r: { id: string }) => r.id === 'p02');
     expect(body.rows.slice(at, at + 3)).toEqual([{ id: 'p02', depth: 0 }, { id: 'p12', depth: 1 }, { id: 'p22', depth: 2 }]);
   });
-  it('頁を送っても、行は抜けも重なりもしない。Archived は status を付けたときだけ出る', async () => {
+  it('ページを送っても、行は抜けも重なりもしない。Archived は status を付けたときだけ出る', async () => {
     const seen: string[] = [];
     for (let offset = 0; ; offset += 7) {
       const { body } = await get(`/api/search?q=&limit=7&offset=${offset}`);
@@ -108,7 +108,7 @@ describe('/api/sessions の ids と spawnedBy', () => {
 });
 
 describe('件数の集計（sessionCounts）', () => {
-  /** 画面が手元の全件から数えていたやり方。 */
+  /** 画面がローカルの全件から数えていたやり方。 */
   function counted(all: SessionDto[]): Omit<SessionCountsDto, 'retention'> {
     const tab = (f: (s: SessionDto) => boolean) => all.filter(f).length;
     const byProject: SessionCountsDto['byProject'] = {};
@@ -125,7 +125,7 @@ describe('件数の集計（sessionCounts）', () => {
       providers: { opencode: all.some((s) => s.provider === 'opencode'), codex: all.some((s) => s.provider === 'codex') },
     };
   }
-  it('画面が手元の全件から数えた値と同じになる', () => {
+  it('画面がローカルの全件から数えた値と同じになる', () => {
     const { retention: _r, ...got } = sessionCounts(db, { retentionDays: null, now: NOW });
     expect(got).toEqual(counted(listSessions(db, [], { deviceId: 'd' })));
   });
@@ -149,7 +149,7 @@ describe('件数の集計（sessionCounts）', () => {
 });
 
 describe('起動時の取得', () => {
-  it('sessionCounts と 1 頁目（最近の 50 件）を載せる。sessions はまだ全件のまま', async () => {
+  it('sessionCounts と 1 ページ目（最近の 50 件）を載せる。sessions はまだ全件のまま', async () => {
     const { body } = await get('/api/bootstrap');
     const all = listSessions(db, [], { deviceId: 'd' });
     expect(body.sessions).toHaveLength(all.length);

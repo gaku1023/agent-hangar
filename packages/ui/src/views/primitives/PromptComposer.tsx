@@ -19,11 +19,11 @@ const MAX_HEIGHT = 240;
 const MAX_BYTES = 20 * 1024 * 1024;
 /** @ の問いを送るまでに待つ時間（ms）。 */
 const FILE_DEBOUNCE_MS = 120;
-/** 置き場へ送っている最中の添付。終わっても先の送信が残っている間は、result を持って待つ。 */
+/** 保存先へ送っている最中の添付。終わっても先の送信が残っている間は、result を持って待つ。 */
 type Pending = { id: number; name: string; result?: Attachment };
 const keyOf = (t: Trigger) => `${t.kind}${t.start}:${t.query}`;
 
-/** 添付 1 件の札。絵が読めなければ（置き場から消えた、など）、拡張子の印に替える。 */
+/** 添付 1 件のチップ。絵が読めなければ（保存先から消えた、など）、拡張子の印に替える。 */
 function AttachmentCard(props: { attachment: Attachment; onRemove: () => void }) {
   const t = useT();
   const a = props.attachment;
@@ -49,11 +49,11 @@ function Marked(props: { text: string; query: string }) {
  * 初期プロンプトの欄。先頭か空白の直後の / でスキルとコマンドの候補を、同じく @ でプロジェクトのファイルの候補を出す。
  * 候補が開いている間だけ、↑↓・Enter・Tab・Esc をここで受けて外へ伝えない。
  * 閉じている間の打鍵は外（起動ダイアログ）へそのまま流す。Enter の改行と ⌘Enter の起動を変えないためである。
- * 貼り付け、ドロップ、添付ボタンで受けたファイルは置き場へ送り、欄の下に札で並べる（パスを文に足すのは起動のとき）。
+ * 貼り付け、ドロップ、添付ボタンで受けたファイルは保存先へ送り、欄の下にチップで並べる（パスを文に足すのは起動のとき）。
  * hero は新しいセッションのダイアログの主役の欄で、高さを 150px から始め、ダイアログを開いたときの焦点を受ける（data-autofocus）。placeholder は空のときの案内である。
  * 候補はダイアログの外（body）に描く。ダイアログは backdrop-filter を持ち、中の fixed はダイアログ基準になるからである（Listbox と同じ）。
  */
-export function PromptComposer(props: { id: string; value: string; onChange: (value: string) => void; projectId: string | null; attachments: Attachment[]; onAttachmentsChange: (next: Attachment[]) => void; onPendingChange?: (count: number) => void; remote?: boolean; hero?: boolean; placeholder?: string; /** 欄の中で、打つ文の下に分けて見せる引用（書き換えない）。送るときに足すのは呼び手。 */ quote?: string; /** info は引用を中立の色にする（注意とセットアップの状況）。無ければエラーの色。 */ quoteTone?: 'info'; /** 欄の箱の先頭（打つ欄の上）に置くもの。続きからの元の会話の札。 */ band?: ReactNode }) {
+export function PromptComposer(props: { id: string; value: string; onChange: (value: string) => void; projectId: string | null; attachments: Attachment[]; onAttachmentsChange: (next: Attachment[]) => void; onPendingChange?: (count: number) => void; remote?: boolean; hero?: boolean; placeholder?: string; /** 欄の中で、打つ文の下に分けて見せる引用（書き換えない）。送るときに足すのは呼び手。 */ quote?: string; /** info は引用を中立の色にする（注意とセットアップの状況）。無ければエラーの色。 */ quoteTone?: 'info'; /** 欄の箱の先頭（打つ欄の上）に置くもの。続きからの元の会話の表示。 */ band?: ReactNode }) {
   /** 別の PC へ頼むときは、この PC のファイルを添付も候補にも出さない。 */
   const fileProject = props.remote ? null : props.projectId;
   const t = useT();
@@ -148,7 +148,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
   };
   const remove = (path: string) => { atts.current = atts.current.filter((a) => a.path !== path); changed.current(atts.current); };
 
-  // 送っている最中の送信。札は渡された順に出したいので、後のものが先に終わっても、先のものが終わるまで確定を待つ（result を持って待つ）。
+  // 送っている最中の送信。チップは渡された順に出したいので、後のものが先に終わっても、先のものが終わるまで確定を待つ（result を持って待つ）。
   const [pending, setPending] = useState<Pending[]>([]);
   const queue = useRef<Pending[]>([]);
   const reported = useRef(0);
@@ -167,7 +167,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
   };
   const nextId = useRef(0);
 
-  /** 貼り付け、ブラウザでのドロップ、添付ボタンのどれも、ここで置き場へ送る。 */
+  /** 貼り付け、ブラウザでのドロップ、添付ボタンのどれも、ここで保存先へ送る。 */
   const send = (files: File[]) => {
     if (props.remote) return;
     for (const f of files) {
@@ -188,9 +188,9 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
     }
   };
 
-  // 殻（Hangar.app）からのドロップ。殻が置き場に写した先のパスを送ってくるので、落とした位置がこの欄なら添付にする。
+  // Rust 側（Hangar.app）からのドロップ。Rust 側が保存先にコピーした先のパスを送ってくるので、落とした位置がこの欄なら添付にする。
   // 端末に落としたときは main.tsx の受け口が貼り付ける。行き先が重ならないよう、ここは欄の中だけを見る。
-  // 殻の窓では Web 側にドラッグのイベントが来ないので、運んでいる間の位置も殻から受けて、欄の上かどうかで色を変える。
+  // Rust 側のウィンドウでは Web 側にドラッグのイベントが来ないので、運んでいる間の位置も Rust 側から受けて、欄の上かどうかで色を変える。
   // 位置は 1 秒に何十回も来る。値が変わらなければ React は描き直さない。
   useEffect(() => {
     const onDrag = (e: Event) => {
@@ -199,7 +199,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
       setDropping(!!hit && !!box.current?.contains(hit));
     };
     const onDrop = (e: Event) => {
-      // 殻は写し終わってから届けるので、色はここで確実に戻す。
+      // Rust 側はコピーし終わってから送ってくるので、色はここで確実に戻す。
       setDropping(false);
       const d = parseDrop((e as CustomEvent).detail);
       if (!d || !box.current) return;
@@ -228,7 +228,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
     return () => { window.removeEventListener('dragover', guard); window.removeEventListener('drop', guard); };
   }, []);
 
-  // 下書きから戻した添付は、置き場の掃除（7 日）で消えていることがある。開いたときに 1 度だけ確かめて外す。
+  // 下書きから戻した添付は、保存先の掃除（7 日）で消えていることがある。開いたときに 1 度だけ確かめて外す。
   // 確かめられなかったときは残す。消えたと決めつけて外すより、起動の文に残るほうが害が小さい。
   useEffect(() => {
     const first = atts.current;
@@ -276,7 +276,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
     const face = { top: b.top, bottom: b.bottom, left: b.left, width: b.width };
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     const next = place(face, el?.offsetHeight ?? 0, viewport);
-    // 窓の外へ出ると、先頭の行（見出しと選ばれた候補）が見えなくなる。行は一覧の中で送れる。
+    // ウィンドウの外へ出ると、先頭の行（見出しと選ばれた候補）が見えなくなる。行は一覧の中で送れる。
     if (el) el.style.maxHeight = `${fitHeight(face, viewport, next.up, POP_MAX_HEIGHT)}px`;
     if (rows && rows.scrollTop !== scrolled) rows.scrollTop = scrolled;
     setPos(next);
@@ -284,7 +284,7 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
   useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
     reposition();
-    // scroll は捕捉の段で受けるので、一覧自身の行のスクロールも届く。それで測り直すと scrollTop を押し戻すので、一覧の中のものは見ない。
+    // scroll は捕捉の段で受けるので、一覧自身の行のスクロールも到達する。それで測り直すと scrollTop を押し戻すので、一覧の中のものは見ない。
     const onScroll = (e: Event) => { if (e.target instanceof Node && pop.current?.contains(e.target)) return; reposition(); };
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', onScroll, true);

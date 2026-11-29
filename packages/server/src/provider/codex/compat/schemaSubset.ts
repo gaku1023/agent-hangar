@@ -1,6 +1,6 @@
 /**
- * app-server の JSON Schema（`codex app-server generate-json-schema` の出力）のうち、hangar が使う分だけの控えを作り、比べる道具。
- * 見張りの仕組みは docs/design.md「Codex の互換の見張り」にある。
+ * app-server の JSON Schema（`codex app-server generate-json-schema` の出力）のうち、hangar が使う分だけの控えを作り、比べるツール。
+ * 監視の仕組みは docs/design.md「Codex の互換の監視」にある。
  * 控えは、使う要求と通知の包み（method と params の参照）と、そこから参照をたどった定義だけで、説明文（description）は入れない。
  * 説明文は版ごとに書き換わるが、hangar の読み方は変わらないので、落とす理由にならない。
  */
@@ -9,11 +9,11 @@ export type SchemaMethod = {
   /** request は ClientRequest、notification は ServerNotification、serverRequest は ServerRequest の中の包み。 */
   kind: 'request' | 'notification' | 'serverRequest';
   method: string;
-  /** 答えの定義の名前（`v2/ThreadStartResponse` のように、定義の置き場の道）。要求の答えを読むものと、サーバからの要求へ hangar が返す応答（serverRequest。provider/codex/answer.ts が書く形）。 */
+  /** 答えの定義の名前（`v2/ThreadStartResponse` のように、定義のディレクトリの道）。要求の答えを読むものと、サーバからの要求へ hangar が返す応答（serverRequest。provider/codex/answer.ts が書く形）。 */
   response?: string;
 };
 
-/** hangar（provider/codex）が送る要求、読む通知、受ける承認の要求。使うものを足したら、ここへ足して見本を採り直す。 */
+/** hangar（provider/codex）が送る要求、読む通知、受ける承認の要求。使うものを足したら、ここへ足してサンプルを採り直す。 */
 export const HANGAR_CODEX_METHODS: readonly SchemaMethod[] = [
   { kind: 'request', method: 'initialize', response: 'InitializeResponse' },
   { kind: 'request', method: 'thread/start', response: 'v2/ThreadStartResponse' },
@@ -43,7 +43,7 @@ export const HANGAR_CODEX_METHODS: readonly SchemaMethod[] = [
 export type SchemaSubset = {
   /** `<kind> <method>` から、包み（union の 1 つの枝）と、答えの定義の名前。 */
   methods: Record<string, { variant: unknown; response?: string }>;
-  /** 定義の置き場の道（`v2/Turn`、`InitializeParams`）から定義。 */
+  /** 定義のディレクトリの道（`v2/Turn`、`InitializeParams`）から定義。 */
   definitions: Record<string, unknown>;
 };
 
@@ -74,7 +74,7 @@ function refsOf(v: Json, into: Set<string>): void {
   }
 }
 
-/** 定義の置き場の道（`v2/Turn`）から定義を引く。 */
+/** 定義のディレクトリの道（`v2/Turn`）から定義を引く。 */
 function definitionAt(bundle: Rec, key: string): Json {
   let cur: Json = bundle.definitions;
   for (const part of key.split('/')) {

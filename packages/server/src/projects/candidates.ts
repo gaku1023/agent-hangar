@@ -12,12 +12,12 @@ import { legacyScratchRoot, quickSessionsRoot } from './scratch.ts';
 
 /**
  * Claude Code と会話したフォルダの候補（初日のプロジェクト。2026-10-13）。
- * homeDir は利用者のホーム、hangarHome は hangar の手元（クイックセッションの置き場を引く）、tmpDirs は一時フォルダの置き場である。
+ * homeDir は利用者のホーム、hangarHome は hangar のホーム（クイックセッションのディレクトリを引く）、tmpDirs は一時ディレクトリである。
  * workspaceRoot は設定の作成場所で、空のときだけ作成場所の候補（suggestedRoot）を出す。
  */
 export type CandidateEnv = { homeDir?: string; hangarHome: string; tmpDirs?: string[]; workspaceRoot: string; now?: number; cloud?: CloudSyncEnv };
 
-/** 一時フォルダの置き場。実体のパス（macOS は /private/var/folders）と、よく使われる別名も入れる。 */
+/** 一時ディレクトリ。実体のパス（macOS は /private/var/folders）と、よく使われる別名も入れる。 */
 export function defaultTmpDirs(platform: NodeJS.Platform = process.platform): string[] {
   const out = new Set<string>([os.tmpdir()]);
   try { out.add(fs.realpathSync(os.tmpdir())); } catch { /* 無ければそのまま */ }

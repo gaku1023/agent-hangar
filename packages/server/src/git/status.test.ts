@@ -51,7 +51,7 @@ describe('unsafeDirOf', () => {
     ].join('\r\n');
     expect(unsafeDirOf(win)).toBe('C:/Users/you/work/alpha');
   });
-  it('safe.directory の行が無ければ、断った場所を読む。持ち主の話でなければ null', () => {
+  it('safe.directory の行が無ければ、断った場所を読む。所有者の話でなければ null', () => {
     expect(unsafeDirOf("fatal: detected dubious ownership in repository at '/w/alpha'\n")).toBe('/w/alpha');
     expect(unsafeDirOf('fatal: not a git repository (or any of the parent directories): .git\n')).toBeNull();
     expect(unsafeDirOf('')).toBeNull();
@@ -78,7 +78,7 @@ describe.skipIf(!hasGit)('実物の git', () => {
     expect(await locateTree(tmp, exec)).toBeNull();
   });
 
-  it('持ち主の違いで git が断ったら、git でないとせず、断った場所を返す', async () => {
+  it('所有者の違いで git が断ったら、git でないとせず、断った場所を返す', async () => {
     const repo = makeRepo(path.join(tmp, 'alpha'));
     const r = await asDifferentOwner(tmp, () => locateTree(repo, exec));
     expect(r).toEqual({ unsafe: expect.any(String) });

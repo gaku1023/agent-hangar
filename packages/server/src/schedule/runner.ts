@@ -12,7 +12,7 @@ export type RunnerDeps = {
   db: Db;
   deviceId: string;
   now(): number;
-  /** 会話を起こす、または既存の会話へ送る。既存の会話が動いていて送れなければ 'busy'。 */
+  /** 会話を生成する、または既存の会話へ送る。既存の会話が動いていて送れなければ 'busy'。 */
   /** plannedAt はこの回の予定の時刻。遅れて走っても、worktree の名前はこの時刻で付ける。 */
   launch(s: { id: string; prompt: string; target: ScheduleTarget; plannedAt: number }): Promise<{ sessionId: string } | 'busy'>;
   /** その会話のターンが終わるか、入力待ちになるまで待つ。 */
@@ -24,7 +24,7 @@ const errText = (e: unknown): string => (e instanceof Error ? e.message : String
 /**
  * 時刻が来た予定を流す（#549）。
  * 閉じていた間や眠っていた間の回は積まず、最新の 1 回だけ流す。前の回が動いていれば飛ばす。
- * 「動いている」の正は schedule_runs の running の行で、起こし直した後は resumeRunning が待ち直す。
+ * 「動いている」の正は schedule_runs の running の行で、再起動した後は resumeRunning が待ち直す。
  */
 export class ScheduleRunner {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -69,7 +69,7 @@ export class ScheduleRunner {
     return 'started';
   }
 
-  /** 起こし直す前から動いていた回を待ち直す。会話が決まる前に落ちた回は、もう待てない。 */
+  /** 再起動する前から動いていた回を待ち直す。会話が決まる前に落ちた回は、もう待てない。 */
   resumeRunning(): void {
     for (const r of runningRuns(this.d.db, this.d.deviceId)) {
       if (r.session_id === null) finishRun(this.d.db, r.id, { now: this.d.now(), result: 'failed' });

@@ -135,7 +135,7 @@ function scanStore(s: ScanInput, needles: string[]): { found: string[]; visits: 
   return { found, visits };
 }
 
-/** 平文の目印を 1 つの出どころの値に混ぜた写しを作る（走査が平文を見つけられることの確かめ）。元の保存値は変えない。 */
+/** 平文の目印を 1 つの出どころの値に混ぜたコピーを作る（走査が平文を見つけられることの確かめ）。元の保存値は変えない。 */
 function withMarker(s: ScanInput, where: 'rowSealed' | 'fileBody' | 'fileMeta' | 'roster' | 'keybox', marker: string): ScanInput {
   const m = text(marker);
   const rows = new Map(s.rows);
@@ -209,7 +209,7 @@ describe('2 台の通し（偽のクラウド）', () => {
     await a.engine.start();
     await b.engine.start();
 
-    // pc-a の行と本文が pc-b に届く。
+    // pc-a の行と本文が pc-b に到着する。
     upsertShared(a.db, 'projects', { id: PROJECT_ID, name: SECRET_PROJECT, status: 'active', is_scratch: 0 }, 'dev-a');
     addSession(a, UUID_A);
     setSessionName(a.db, 'dev-a', `s-${UUID_A}`, SECRET_TITLE);
@@ -221,7 +221,7 @@ describe('2 台の通し（偽のクラウド）', () => {
     expect(getSessionNote(b.db, `s-${UUID_A}`)?.name).toBe(SECRET_TITLE);
     expect(fs.readFileSync(remoteTranscriptPath(b.home, 'dev-a', relA), 'utf8')).toBe(`{"title":"${SECRET_TITLE}"}\n`);
 
-    // pc-b の行と本文が pc-a に届く。
+    // pc-b の行と本文が pc-a に到着する。
     upsertShared(b.db, 'todos', { id: TODO_ID, project_id: PROJECT_ID, text: SECRET_TODO, done: 0, position: 1 }, 'dev-b');
     addSession(b, UUID_B);
     await b.engine.pushNow();
@@ -246,7 +246,7 @@ describe('2 台の通し（偽のクラウド）', () => {
     expect(clean.visits.fileBodies).toBe(2);
     expect(clean.found).toEqual([]);
 
-    // 走査が平文を見つけられることの確かめ。目印を 1 つの出どころに混ぜた写しでは、同じ走査が目印を見つける。
+    // 走査が平文を見つけられることの確かめ。目印を 1 つの出どころに混ぜたコピーでは、同じ走査が目印を見つける。
     const marker = 'plaintext-marker-unique-e2e';
     expect(scanStore(s, [marker]).found).toEqual([]);
     for (const where of ['rowSealed', 'fileBody', 'fileMeta', 'roster', 'keybox'] as const) {
@@ -300,7 +300,7 @@ describe('PC の解除と世代の回し（偽のクラウドで 2 台から 3 �
     const todoRow = wire.rows.get(await rowK(a.keyring.current().index, 'todos', TODO_ID))!;
     expect(todoRow.epoch).toBe(2);
 
-    // 解除した PC は、手元に新しい世代の鍵が無いので新しい行を開けず、Worker からは 401 で断られる。
+    // 解除した PC は、ローカルに新しい世代の鍵が無いので新しい行を開けず、Worker からは 401 で断られる。
     expect(b.keyring.at(2)).toBeNull();
     expect(await openSealedRow(b.keyring, { ...todoRow, sealed: toBase64Url(todoRow.sealed) })).toBeNull();
     await b.engine.pullNow();
@@ -335,7 +335,7 @@ describe('PC の解除と世代の回し（偽のクラウドで 2 台から 3 �
     // 過去の世代（1）の行と、新しい世代（2）の行を開ける。
     expect((c.db.prepare('select name from projects where id = ?').get(PROJECT_ID) as { name: string }).name).toBe(SECRET_PROJECT);
     expect((c.db.prepare('select text from todos where id = ?').get(TODO_ID) as { text: string }).text).toBe(SECRET_TODO);
-    // 過去の世代のファイルも開ける。解除した PC が上げた写しも残っていて読める。
+    // 過去の世代のファイルも開ける。解除した PC が上げたコピーも残っていて読める。
     expect(fs.readFileSync(remoteTranscriptPath(c.home, 'dev-a', relA), 'utf8')).toBe('{"v":1}\n');
     expect(fs.readFileSync(remoteTranscriptPath(c.home, 'dev-b', relB), 'utf8')).toBe('{"from":"b"}\n');
     // 名簿は新しい世代で封じ直してあり、新しい PC が開ける。解除した PC は外れている。

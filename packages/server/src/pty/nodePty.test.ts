@@ -3,8 +3,8 @@ import { disposeAfterExit, nodePtySpawn, releaseConpty, trackConptyExit } from '
 
 // 実物の node-pty。Windows の実物は nodePty.win.test.ts と nodePtyRace.win.test.ts が見る。
 describe.skipIf(process.platform === 'win32')('nodePtySpawn（macOS と Linux の実物）', () => {
-  // 端末の大きさの知らせは、WebSocket のメッセージの受け口から届く。そこで投げると、サーバのプロセスごと落ちる。
-  // 子が終わった後に届くことは普通にある（タブを閉じる途中で、画面の大きさが変わる）。
+  // 端末の大きさの知らせは、WebSocket のメッセージの受け口から到着する。そこで投げると、サーバのプロセスごと落ちる。
+  // 子が終わった後に到着することは普通にある（タブを閉じる途中で、画面の大きさが変わる）。
   it('子が終わった後の resize で投げない', async () => {
     const p = nodePtySpawn('/bin/sh', ['-c', 'exit 0'], { name: 'xterm-256color', cols: 80, rows: 24, cwd: process.cwd(), env: process.env });
     expect(p.pid).toBeGreaterThan(0);
@@ -91,7 +91,7 @@ describe('releaseConpty と disposeAfterExit（node-pty の内側の偽物）', 
   });
 });
 
-// node-pty の 'exit' は出力の socket の閉じから出るので、解放で conout の Worker を放すと、子が生きたままでも届く。
+// node-pty の 'exit' は出力の socket の閉じから出るので、解放で conout の Worker を放すと、子が生きたままでも到着する。
 // 子の終わりとみなすのは、native の終了の知らせ（_$onProcessExit）か、終了コードが付いた 'exit' だけにする。
 describe('trackConptyExit（node-pty の内側の偽物）', () => {
   const fake = () => {

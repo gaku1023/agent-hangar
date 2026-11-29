@@ -37,7 +37,7 @@ describe('routes', () => {
     expect((await json(await get('/api/usage'))).body).toMatchObject({ fiveHour: { usedPercent: 47 } });
     expect((await json(await get(`/api/sessions/${await alphaId()}`))).body.stats.contextPercent).toBe(25);
     expect((await app.request('/api/ingest/statusline', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: 'not json' })).status).toBe(400);
-    // 送り手の claude の設定の置き場をヘッダから読んで渡す。ヘッダの無い古いスニペットでは undefined を渡す。
+    // 送り手の claude の設定のディレクトリをヘッダから読んで渡す。ヘッダの無い古いスニペットでは undefined を渡す。
     const ingest = vi.spyOn(usage, 'ingest');
     await app.request('/api/ingest/statusline', { method: 'POST', headers: { ...H, 'content-type': 'application/json', 'X-Hangar-Claude-Config-Dir': `b64:${Buffer.from('/x/.claude-大学').toString('base64')}` }, body: JSON.stringify(second) });
     expect(ingest).toHaveBeenLastCalledWith(second, '/x/.claude-大学');
@@ -45,7 +45,7 @@ describe('routes', () => {
     expect(ingest).toHaveBeenLastCalledWith(second, undefined);
     // 認証は他の /api と同じ。トークンが無ければ受け付けない。
     expect((await app.request('/api/ingest/statusline', { method: 'POST', body: '{}' })).status).toBe(401);
-    // 集計は今日から遡る窓で数えるので、時計を fixture の日付（2026-09-01）の近くに止めて測る。
+    // 集計は今日から遡る期間で数えるので、時計を fixture の日付（2026-09-01）の近くに止めて測る。
     // 止めないと、fixture から 30 日を過ぎた日にこの試験だけが落ちる。
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-09-10T12:00:00'));
@@ -66,13 +66,13 @@ describe('routes', () => {
 });
 
 // 経路は行を書くだけで、画面へのイベントは配る層（events/publisher.ts）が組む。
-// 書いた行のイベントが、1 回だけ、最新の中身で届くことを経路ごとに押さえる。
-describe('書いた行のイベントは配る層から届く', () => {
+// 書いた行のイベントが、1 回だけ、最新の中身で到着することを経路ごとに押さえる。
+describe('書いた行のイベントは配る層から到着する', () => {
   const send = (p: string, body?: unknown, method = 'POST') => app.request(p, { method, headers: { ...H, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
 
   describe('セッション', () => {
 
-    it('statusline を受けると、そのセッションの session.upsert が 1 回だけ届く。知らないセッションでは届かない', async () => {
+    it('statusline を受けると、そのセッションの session.upsert が 1 回だけ到着する。知らないセッションでは到達しない', async () => {
       const body = { session_id: SESSION_ALPHA, model: { id: 'claude-opus-4-1' }, effort: 'high', context_window: { context_window_size: 200000, current_usage: null } };
       await send('/api/ingest/statusline', body);
       expect(sent).toEqual([{ type: 'session.upsert', session: expect.objectContaining({ providerSessionId: SESSION_ALPHA, stats: expect.objectContaining({ model: 'claude-opus-4-1' }) }) }]);

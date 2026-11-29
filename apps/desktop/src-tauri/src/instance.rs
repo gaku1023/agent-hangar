@@ -1,10 +1,10 @@
-//! 二つ目の起動を、動いている最初の殻へまとめる。
-//! Windows と Linux では、スタートメニューやディープリンクからもう一度起こすと、別の殻が立ち上がって窓が 2 つになった。
+//! 二つ目の起動を、動いている最初のアプリ本体へまとめる。
+//! Windows と Linux では、スタートメニューやディープリンクからもう一度起動すると、別のアプリ本体が立ち上がってウィンドウが 2 つになった。
 //! tauri-plugin-single-instance が二つ目の起動を降ろし、渡された引数を最初の側（lib.rs の `second_launch`）へ渡す。
 //! macOS は OS が .app を 1 つにまとめるので、プラグインを入れない（Cargo.toml）。
 //! ここには、渡された引数をログの 1 行にまとめる純関数だけを置く。
 
-/// Windows のトーストの COM の口が、閉じたアプリを起こすときに付ける印（notify.rs の `server_command`）。
+/// Windows のトーストの COM の口が、閉じたアプリを起動するときに付ける印（notify.rs の `server_command`）。
 pub const TOAST_FLAG: &str = "-ToastActivated";
 
 /// 二つ目の起動に渡された引数を、ログに残す 1 行にする。

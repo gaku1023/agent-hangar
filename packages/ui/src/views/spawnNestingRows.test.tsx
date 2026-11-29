@@ -15,7 +15,7 @@ describe('一覧の入れ子', () => {
     expect(rowsEl('c').style.getPropertyValue('--depth')).toBe('1');
     expect(rowsEl('x').hasAttribute('data-depth')).toBe(false);
   });
-  it('子を持つ行だけに開閉の席がある。押すと sidebar.fold を出し、行は開かない', () => {
+  it('子を持つ行だけに開閉の位置がある。押すと sidebar.fold を出し、行は開かない', () => {
     const { onAction } = mount([row('p', { nest: { depth: 0, toggle: { open: true, dots: [] } } }), row('c', { nest: { depth: 1, toggle: null } })]);
     expect(document.querySelectorAll('.row-fold')).toHaveLength(1);
     const btn = rowsEl('p').querySelector('.row-fold') as HTMLElement;
@@ -24,12 +24,12 @@ describe('一覧の入れ子', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.fold', key: 'spawn:p', open: false });
     expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'session.open' }));
   });
-  it('畳んだ行は名前の右に子孫ごとの丸を並べる', () => {
+  it('折りたたんだ行は名前の右に子孫ごとの丸を並べる', () => {
     mount([row('p', { nest: { depth: 0, toggle: { open: false, dots: [{ live: 'busy', aside: false, reason: null }, { live: null, aside: false, reason: null }] } } })]);
     expect([...rowsEl('p').querySelectorAll('.row-kidot')].map((d) => d.getAttribute('data-status'))).toEqual(['busy', 'ended']);
     expect(rowsEl('p').querySelector('.row-fold')).toHaveAttribute('aria-expanded', 'false');
   });
-  it('← で畳み、→ で開く（カーソルの行）', () => {
+  it('← で折りたたみ、→ で開く（カーソルの行）', () => {
     const { onAction } = mount([row('p', { nest: { depth: 0, toggle: { open: true, dots: [] } } })]);
     const r = rowsEl('p');
     act(() => r.focus());

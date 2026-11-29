@@ -50,12 +50,12 @@ describe('judgeOpencodeVersion', () => {
 });
 
 describe('opencodeProbeEnv', () => {
-  // 呼び手の環境（hangar を Claude Code のセッションから起こしたときの印、hangar 自身の印）を持ち込まない。
+  // 呼び手の環境（hangar を Claude Code のセッションから起動したときの印、hangar 自身の印）を持ち込まない。
   const src: NodeJS.ProcessEnv = {
     HOME: '/Users/me', USER: 'me', LOGNAME: 'me', SHELL: '/bin/zsh', TMPDIR: '/tmp/x/', LANG: 'ja_JP.UTF-8', PATH: '/Users/me/.nvm/bin:/usr/bin',
     CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'abc', HANGAR_TOKEN: 'secret', HANGAR_CLOUD_DIR: '/c', OPENCODE_SERVER_PASSWORD: 'p', NODE_OPTIONS: '--inspect', ANTHROPIC_API_KEY: 'k',
   };
-  posixIt('macOS と Linux は決まった鍵だけを渡し、PATH は opencode の置き場と固定の最小にする', () => {
+  posixIt('macOS と Linux は決まった鍵だけを渡し、PATH は opencode のディレクトリと固定の最小にする', () => {
     const env = opencodeProbeEnv('/Users/me/.opencode/bin/opencode', src, 'darwin');
     expect(env).toEqual({
       HOME: '/Users/me', USER: 'me', LOGNAME: 'me', SHELL: '/bin/zsh', TMPDIR: '/tmp/x/', LANG: 'ja_JP.UTF-8',
@@ -72,13 +72,13 @@ describe('opencodeProbeEnv', () => {
       expect(Object.keys(env).filter((k) => /^(CLAUDE|HANGAR_|OPENCODE_|NODE_OPTIONS|ANTHROPIC_)/.test(k))).toEqual([]);
     }
   });
-  it('利用者の XDG の置き場は、版を読むときも serve と同じく渡す', () => {
+  it('利用者の XDG のディレクトリは、版を読むときも serve と同じく渡す', () => {
     for (const platform of ['darwin', 'linux', 'win32'] as const) {
       const env = opencodeProbeEnv(platform === 'win32' ? 'C:\\tools\\opencode.exe' : '/x/opencode', { ...src, XDG_CONFIG_HOME: '/d/config', XDG_STATE_HOME: '/d/state' }, platform);
       expect(env).toMatchObject({ XDG_CONFIG_HOME: '/d/config', XDG_STATE_HOME: '/d/state' });
     }
   });
-  it('Windows の版を読む環境は、serve を起こす環境と同じ許可リストにする', () => {
+  it('Windows の版を読む環境は、serve を起動する環境と同じ許可リストにする', () => {
     const win = { ...src, SystemRoot: 'C:\\Windows', USERPROFILE: 'C:\\Users\\me', APPDATA: 'C:\\Users\\me\\AppData\\Roaming', Path: 'C:\\Windows\\system32' };
     expect(opencodeProbeEnv('C:\\tools\\opencode.exe', win, 'win32')).toEqual(serveEnv('C:\\tools\\opencode.exe', win, 'win32'));
   });
@@ -112,7 +112,7 @@ process.exit(${code});
     const got = calls();
     expect(got).toHaveLength(1);
     expect(got[0]!.args).toEqual(['--version']);
-    // 偽の bin を起こす包み（sh）と Node が足す鍵（PWD、SHLVL、_ など）のほかは、決まった鍵だけである。
+    // 偽の bin を起動する包み（sh）と Node が足す鍵（PWD、SHLVL、_ など）のほかは、決まった鍵だけである。
     const keys = Object.keys(got[0]!.env).filter((k) => !['PWD', 'OLDPWD', 'SHLVL', '_', '__CF_USER_TEXT_ENCODING'].includes(k));
     expect(keys.every((k) => ['HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'PATH', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME'].includes(k))).toBe(true);
     expect(Object.keys(got[0]!.env).filter((k) => k.startsWith('CLAUDE') || k.startsWith('HANGAR_'))).toEqual([]);
@@ -142,7 +142,7 @@ process.exit(${code});
     expect(calls()).toHaveLength(1);
   });
 
-  it('見つからなければ何も起こさない', async () => {
+  it('見つからなければ何も起動しない', async () => {
     expect(await new LocalOpencode({ bin: () => null }).status()).toEqual({ found: false, version: null, verified: false });
     // 消えたファイルを指していても、見つからないと答える。
     expect(await new LocalOpencode({ bin: () => path.join(dir, 'gone', 'opencode') }).status()).toEqual({ found: false, version: null, verified: false });

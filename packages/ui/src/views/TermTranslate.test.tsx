@@ -28,7 +28,7 @@ function setup(opts: { api: TranslateApi | null }) {
     },
     mark: (line) => ({ line, isDisposed: false, dispose() {} }),
     decorate(_marker, box) {
-      // 訳を待つ段落の光は数えない（アイコンの板だけを見る）。
+      // 訳を待つ段落の光は数えない（アイコンのパネルだけを見る）。
       if (box.glow) return { isDisposed: false, onRender() { return { dispose() {} }; }, dispose() {} };
       const d = { el: document.createElement('div'), disposed: false };
       document.body.appendChild(d.el);
@@ -50,7 +50,7 @@ function deferred() {
 }
 
 describe('TermTranslations', () => {
-  it('訳を待つ間はアイコンを押せず、届いたら返答のマスを訳で上書きする。アイコンでその返答だけ原文に戻す', async () => {
+  it('訳を待つ間はアイコンを押せず、到着したら返答のマスを訳で上書きする。アイコンでその返答だけ原文に戻す', async () => {
     const wait = deferred();
     const api: TranslateApi = { cached: () => null, translate: vi.fn(() => wait.promise) };
     const { decos, lines } = setup({ api });

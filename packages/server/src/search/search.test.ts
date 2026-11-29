@@ -70,7 +70,7 @@ describe('searchSessions', () => {
       expect(r.hits[0]!.snippets.map((x) => [x.agentId, x.seq])).toEqual([[null, 3], [null, 7], ['ag1', 0]]);
     }
   });
-  // snippet() の窓は trigram の 12 トークン（14 文字ほど）で、当たりが列の頭に近いと列の頭から切る。
+  // snippet() の範囲は trigram の 12 トークン（14 文字ほど）で、当たりが列の頭に近いと列の頭から切る。
   // 短い依頼（rc.1 の opencode の会話の「シェルで ls /etc/hosts を実行してください。」）では語が途中で切れ、画面の印が付かなかった。
   it('当たりが本文の頭に近くても、抜粋は検索語を丸ごと含む（画面が印を付けられる）', () => {
     const sid = idOf(SESSION_ALPHA);
@@ -181,7 +181,7 @@ describe('searchSessions', () => {
     expect(searchSessions(db, { q: '', file: 'a.md', live: 'running' }).total).toBe(0);
     expect(searchSessions(db, { q: '', file: 'a.md', live: 'waiting' }, () => 'waiting').total).toBe(1);
     expect(searchSessions(db, { q: '', file: 'a.md', since: Date.parse('2026-09-02T00:00:00Z') }).total).toBe(0);
-    // ファイルも無ければ、これまでどおり空の結果である。一覧は手元で組む。
+    // ファイルも無ければ、これまでどおり空の結果である。一覧はローカルで組む。
     expect(searchSessions(db, { q: '', projectId: 'p1' })).toEqual({ hits: [], total: 0 });
   });
   it('キーワードが空の経路も新しい順に並べる', () => {
@@ -393,11 +393,11 @@ describe('searchSessions の名前と要約', () => {
       pages.push(...ids(p));
     }
     expect(pages).toEqual(ids(all));
-    // 2 件ずつの頁が、名前の組とトランスクリプトの組の境をまたぐ。
+    // 2 件ずつのページが、名前の組とトランスクリプトの組の境をまたぐ。
     expect(ids(searchSessions(db, { q: 'gecko', limit: 2, offset: 1 }))).toEqual([beta(), alpha()]);
     expect(searchSessions(db, { q: 'gecko', offset: 3 })).toEqual({ hits: [], total: 3 });
   });
-  it('同じ時刻の行でも並びが決まり、頁をまたいでも重ならない', () => {
+  it('同じ時刻の行でも並びが決まり、ページをまたいでも重ならない', () => {
     for (const sid of [alpha(), other(), beta()]) { note(sid, 'heron'); setCols(sid, { last_activity_at: 5000 }); }
     const all = ids(searchSessions(db, { q: 'heron' }));
     expect(all).toEqual([...all].sort());

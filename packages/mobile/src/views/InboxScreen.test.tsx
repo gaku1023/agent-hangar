@@ -76,7 +76,7 @@ describe('InboxScreen', () => {
     expect(screen.getByRole('heading', { level: 1, name: /入力待ち\s*0/ })).toBeInTheDocument();
   });
 
-  it('本文が空なら本文の行を出さず、種別は下の行の札 1 つだけ', async () => {
+  it('本文が空なら本文の行を出さず、種別は下の行のラベル 1 つだけ', async () => {
     await serveFeeds([
       feedOf('pc-1', 'Mac', {
         live: [
@@ -259,7 +259,7 @@ describe('InboxScreen', () => {
     expect(rows).toEqual([`会話 2${past.getMonth() + 1}月${past.getDate()}日`, '会話 118:00']);
   });
 
-  it('待った時間はスマホの時計でなく Worker の時刻に寄せて測る', async () => {
+  it('待った時間はスマホの時計でなく Worker の時刻に揃えて測る', async () => {
     const workerNow = now() + 60 * MIN;
     await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'waiting', statusAt: workerNow - 10 * MIN, waiting: { kind: 'question', text: '質問 1' } })] })], { now: workerNow, lastSeen: { 'pc-1': workerNow - 2 * MIN } });
     render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
@@ -317,7 +317,7 @@ describe('InboxScreen', () => {
     expect(await screen.findByText('実行中')).toBeInTheDocument();
   });
 
-  it('入力待ちの行にアカウントの札が付き、開くボタンは「開く ›」だけ', async () => {
+  it('入力待ちの行にアカウントのチップが付き、開くボタンは「開く ›」だけ', async () => {
     await serveFeeds([
       feedOf('pc-1', 'Mac', {
         accounts: [
@@ -335,14 +335,14 @@ describe('InboxScreen', () => {
     expect(within(card).queryByText(/アカウントで開く/)).not.toBeInTheDocument();
   });
 
-  it('実行中の行にもアカウントの札が付く', async () => {
+  it('実行中の行にもアカウントのチップが付く', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'busy', intent: '試験を足す' })] })]);
     render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
     const row = (await screen.findByText('試験を足す')).closest('a')!;
     expect(within(row).getByText('アカウント 1', { selector: '.acct-tag' })).toBeInTheDocument();
   });
 
-  it('アカウントが受信箱の素に無い行は、札を出さず、文言は「開く ›」', async () => {
+  it('アカウントが受信箱の素に無い行は、チップを出さず、文言は「開く ›」', async () => {
     await serveFeeds([
       feedOf('pc-1', 'Mac', {
         live: [
@@ -406,7 +406,7 @@ describe('InboxScreen', () => {
     const OC_CAPS = { asks: true, images: true, effort: true, agents: ['claude-code' as const, 'opencode' as const] };
     const usage = (ctx: number | null, tokens: number, cost: number | null) => ({ ctx, tokens, cost, model: 'opencode/big-pickle' });
 
-    it('Codex の入力待ちの札もリンクにせず、「PC で答えてください」を出す。行には Codex の絵と使用量が付く', async () => {
+    it('Codex の入力待ちの行もリンクにせず、「PC で答えてください」を出す。行には Codex の絵と使用量が付く', async () => {
       await serveFeeds([
         feedOf('pc-1', 'Mac', {
           caps: { asks: true, images: true, effort: true, agents: ['claude-code', 'codex'] },
@@ -425,7 +425,7 @@ describe('InboxScreen', () => {
       expect(screen.getByText('20k')).toBeInTheDocument();
     });
 
-    it('opencode の入力待ちの札はリンクにせず、「開く ›」の代わりに「PC で答えてください」を出す。Claude の札はリンクのまま', async () => {
+    it('opencode の入力待ちの行はリンクにせず、「開く ›」の代わりに「PC で答えてください」を出す。Claude の行はリンクのまま', async () => {
       await serveFeeds([
         feedOf('pc-1', 'Mac', {
           caps: OC_CAPS,
@@ -448,7 +448,7 @@ describe('InboxScreen', () => {
       expect(screen.getAllByText('PC で答えてください')).toHaveLength(1);
     });
 
-    it('実行中の opencode の行はリンクにせず、右端の 2 段目に使用量、下端にコンテキストの帯を出す。80% を超えると帯が橙', async () => {
+    it('実行中の opencode の行はリンクにせず、右端の 2 段目に使用量、下端にコンテキストのバーを出す。80% を超えるとバーが橙', async () => {
       await serveFeeds([
         feedOf('pc-1', 'Mac', {
           caps: OC_CAPS,
@@ -474,13 +474,13 @@ describe('InboxScreen', () => {
       const row3 = screen.getByText('使用量なし').closest('.thin')!;
       expect(row3.tagName).toBe('DIV');
       expect(row3.querySelector('.ctx-band, .thin-usage')).toBeNull();
-      // Claude の行はリンクのままで、使用量も帯も出さない。
+      // Claude の行はリンクのままで、使用量もバーも出さない。
       const claude = screen.getByText('Claude の作業').closest('a')!;
       expect(claude.querySelector('.ctx-band, .thin-usage')).toBeNull();
       expect(container.querySelectorAll('.ctx-band')).toHaveLength(2);
     });
 
-    it('コンテキストの量が分からない（ctx が null）行は、数字だけ出して帯を出さない', async () => {
+    it('コンテキストの量が分からない（ctx が null）行は、数字だけ出してバーを出さない', async () => {
       await serveFeeds([feedOf('pc-1', 'Mac', { caps: OC_CAPS, live: [liveItem({ sessionId: 's-oc', status: 'busy', agent: 'opencode', intent: 'ローカル', usage: usage(null, 9_000, null) })] })]);
       render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
       const row = (await screen.findByText('ローカル')).closest('.thin')!;
@@ -488,7 +488,7 @@ describe('InboxScreen', () => {
       expect(row.querySelector('.ctx-band')).toBeNull();
     });
 
-    it('絵を出す PC では、全部の行の題名の左に絵を置き、入力待ちの札の「·」を絵に置き換える', async () => {
+    it('絵を出す PC では、全部の行の題名の左に絵を置き、入力待ちの行の「·」を絵に置き換える', async () => {
       await serveFeeds([
         feedOf('pc-1', 'Mac', {
           caps: OC_CAPS,
@@ -521,10 +521,10 @@ describe('InboxScreen', () => {
 });
 
 
-describe('InboxScreen の会話の頁への入口', () => {
+describe('InboxScreen の会話のページへの入口', () => {
   const waiting = (id: string, extra = {}) => liveItem({ sessionId: id, status: 'waiting', statusAt: now() - 5 * MIN, rcUrl: 'https://claude.ai/code/session_x', ...extra });
 
-  it('caps.chat のある PC の Claude Code の札は、リンクでなく押せる箱になり、押すと会話の頁の宛先を渡す', async () => {
+  it('caps.chat のある PC の Claude Code の行は、リンクでなく押せる箱になり、押すと会話のページの宛先を渡す', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { caps: { asks: true, images: true, effort: true, chat: { input: true } }, live: [waiting('s-1')] })]);
     const onOpenChat = vi.fn();
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);
@@ -536,7 +536,7 @@ describe('InboxScreen の会話の頁への入口', () => {
     expect(onOpenChat).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 's-1', deviceId: 'pc-1', deviceName: 'Mac', input: true }));
   });
 
-  it('input が偽の PC は、頁は開くが input を偽で渡す', async () => {
+  it('input が偽の PC は、ページは開くが input を偽で渡す', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { caps: { asks: true, images: true, effort: true, chat: { input: false } }, live: [waiting('s-1')] })]);
     const onOpenChat = vi.fn();
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);
@@ -545,7 +545,7 @@ describe('InboxScreen の会話の頁への入口', () => {
     expect(onOpenChat).toHaveBeenCalledWith(expect.objectContaining({ input: false }));
   });
 
-  it('caps.chat の無い PC の札は、今までどおり Remote Control のリンク', async () => {
+  it('caps.chat の無い PC の行は、今までどおり Remote Control のリンク', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { live: [waiting('s-1')] })]);
     const onOpenChat = vi.fn();
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);
@@ -557,7 +557,7 @@ describe('InboxScreen の会話の頁への入口', () => {
     expect(onOpenChat).not.toHaveBeenCalled();
   });
 
-  it('caps.chat が agents を名乗らない古い PC の opencode の札は、頁に入らない', async () => {
+  it('caps.chat が agents を名乗らない古い PC の opencode の行は、ページに入らない', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { caps: { asks: true, images: true, effort: true, chat: { input: true }, agents: ['claude-code', 'opencode'] }, live: [waiting('s-1', { agent: 'opencode' })] })]);
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={vi.fn()} />);
     await screen.findByText('project-a');
@@ -565,7 +565,7 @@ describe('InboxScreen の会話の頁への入口', () => {
     expect(screen.getByText('PC で答えてください')).toBeTruthy();
   });
 
-  it('caps.chat.agents に入っている Codex と opencode の札は、押すと会話の頁の宛先を渡し、「開く」を出す', async () => {
+  it('caps.chat.agents に入っている Codex と opencode の行は、押すと会話のページの宛先を渡し、「開く」を出す', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { caps: { asks: true, images: true, effort: true, chat: { input: true, agents: ['claude-code', 'codex', 'opencode'] }, agents: ['claude-code', 'codex', 'opencode'] }, live: [waiting('s-1', { agent: 'codex' }), waiting('s-2', { agent: 'opencode' })] })]);
     const onOpenChat = vi.fn();
     const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);

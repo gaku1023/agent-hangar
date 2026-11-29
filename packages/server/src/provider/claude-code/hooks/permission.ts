@@ -1,16 +1,16 @@
 import type { PermissionAskDto } from '@agent-hangar/shared';
 
 /**
- * hangar が起こした claude の hook から届く、道具の許可の確認（PermissionRequest）。
+ * hangar が起動した claude の hook から到着する、ツールの許可の確認（PermissionRequest）。
  *
  * 許可待ちになったことは登録（status が waiting、waitingFor が permission prompt）でわかるが、何の許可かは登録に無い。
- * 道具の名前と入力は、この hook の tool_name と tool_input にだけある（2026-10-12 に 2.1.296 で確かめた）。
+ * ツールの名前と入力は、この hook の tool_name と tool_input にだけある（2026-10-12 に 2.1.296 で確かめた）。
  * Notification の hook は約 6 秒遅れて決まった文言しか運ばないので使わない。
  * hook は裏（async）で走らせ、何も出力しない。許可するかどうかには口を出さない。
  */
 export type PermissionHook = { providerSessionId: string; ask: PermissionAskDto };
 
-/** 命令の全文の上限。現在の札は折り返して全文を出すが、極端に長いものは切る。 */
+/** 命令の全文の上限。現在のカードは折り返して全文を出すが、極端に長いものは切る。 */
 const INPUT_MAX = 2000;
 const DESCRIPTION_MAX = 300;
 
@@ -31,7 +31,7 @@ function descriptionOf(input: unknown): string | null {
 /**
  * hook の入力（JSON を読んだもの）から、許可の確認を読む。
  * サブエージェントの確認（agent_id がある）も読む。確認は同じ端末に出て、利用者が答えるのは同じだからである。
- * ほかの出来事と、欠けた値は null にする。入口に届く値は claude が書いたもので、形を信じない。
+ * ほかの出来事と、欠けた値は null にする。入口に到着する値は claude が書いたもので、形を信じない。
  */
 export function readPermissionHook(body: unknown): PermissionHook | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -44,7 +44,7 @@ export function readPermissionHook(body: unknown): PermissionHook | null {
 }
 
 /**
- * 同期の hook（台本が答えを待つ形）に必要な、許可の確認の素の入力。
+ * 同期の hook（スクリプトが答えを待つ形）に必要な、許可の確認の素の入力。
  * 質問の答えを組むための tool_input そのものと、claude が示した permission_suggestions も持つ。
  */
 export type PermissionDecisionInput = { providerSessionId: string; tool: string; input: string; toolInput: unknown; suggestions: unknown[] };

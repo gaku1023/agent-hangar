@@ -239,7 +239,7 @@ describe('JoinApprover（発行した PC の承認）', () => {
     await joinRequest({ home: homeB, url: URL_, code, device: pcB, fetch: w.worker.fetch, now: () => w.clock.now });
     await w.timers.fire(w.approver);
     expect(w.approver.state().kind).toBe('requested');
-    // アプリが落ちて起こし直された。参加コードの平文はメモリにしか無いので、新しい JoinApprover は承認できない。
+    // アプリが落ちて再起動された。参加コードの平文はメモリにしか無いので、新しい JoinApprover は承認できない。
     w.approver.stop();
     expect(w.timers.pending()).toBe(0);
     const fresh = w.newApprover();
@@ -290,7 +290,7 @@ describe('JoinApprover（発行した PC の承認）', () => {
     await w.worker.fetch(`${URL_}/join/requests`, { method: 'POST', body: JSON.stringify({ codeHash: hash, deviceId: 'pc-b', sealed: await sealJoinRequest(await deriveJoinSecrets(code, CLOUD),{ pub: one.pub, name: 'pc-b', os: 'linux' }) }) });
     await w.timers.fire(w.approver);
     const a = w.approver.state();
-    // Worker の行の中身が別の公開鍵のものに入れ替わった（Worker の写しを書き換えられた場合）。
+    // Worker の行の中身が別の公開鍵のものに入れ替わった（Worker のコピーを書き換えられた場合）。
     const two = await generateKeyPair();
     w.worker.codes.get(hash)!.sealed = await sealJoinRequest(await deriveJoinSecrets(code, CLOUD),{ pub: two.pub, name: 'pc-b', os: 'linux' });
     await w.timers.fire(w.approver);
@@ -429,7 +429,7 @@ describe('JoinApprover（発行した PC の承認）', () => {
     await w.timers.fire(w.approver);
     expect(w.approver.state().kind).toBe('requested');
     await w.approver.approve();
-    expect(w.approver.state()).toEqual({ kind: 'failed', message: 'クラウドの setup が終わっていません（リカバリーキーの確認が完了していません）。Worker を作った PC で hangar setup cloud を最後まで実行してから、新しい参加コードを発行してください' });
+    expect(w.approver.state()).toEqual({ kind: 'failed', message: 'クラウドの setup が終わっていません（リカバリーキーの確認が完了していません）。Worker を作成した PC で hangar setup cloud を最後まで実行してから、新しい参加コードを発行してください' });
     expect(w.timers.pending()).toBe(0);
     // 名簿も keybox も書かず、Worker では拒否として閉じる（新しい PC は待ち続けない）。
     expect(w.worker.calls.filter((c) => c.startsWith('PUT'))).toEqual([]);

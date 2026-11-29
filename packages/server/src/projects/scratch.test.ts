@@ -39,7 +39,7 @@ describe('scratch', () => {
     expect(db.prepare('select path, resolved from project_roots where project_id = ? and device_id = ?').get(id, 'd')).toEqual({ path: quickSessionsRoot(home), resolved: 1 });
     expect(quickSessionsRoot(home)).toBe(path.join(home, 'quick-sessions'));
     expect(fs.existsSync(quickSessionsRoot(home))).toBe(true);
-    // 前の置き場は作らない。
+    // 前のディレクトリは作らない。
     expect(fs.existsSync(legacyScratchRoot(home))).toBe(false);
     expect(db.prepare('select count(*) c from projects where is_scratch = 1').get()).toEqual({ c: 1 });
   });
@@ -66,7 +66,7 @@ describe('scratch', () => {
     expect(newScratchDir(home, t)).toBe(path.join(quickSessionsRoot(home), '20260917-090507-3'));
   });
 
-  it('isUnderScratch は 2 つの置き場の下だけを真とし、パスを正規化してから比べる', () => {
+  it('isUnderScratch は 2 つのディレクトリの下だけを真とし、パスを正規化してから比べる', () => {
     const a = newScratchDir(home, new Date(2026, 8, 17, 9, 5, 7));
     const legacy = path.join(legacyScratchRoot(home), '20260901-100000');
     expect(isUnderScratch(home, a)).toBe(true);
@@ -80,10 +80,10 @@ describe('scratch', () => {
     expect(isUnderScratch(home, path.join(a, '.', 'sub', '..'))).toBe(true);
     expect(isUnderScratch(home, path.join(a, '..'))).toBe(false);
     expect(isUnderScratch(home + path.sep, a)).toBe(true);
-    // 名前が置き場で始まるだけの隣のディレクトリは下ではない。
+    // 名前がディレクトリで始まるだけの隣のディレクトリは下ではない。
     expect(isUnderScratch(home, `${quickSessionsRoot(home)}-old`)).toBe(false);
     expect(isUnderScratch(home, `${legacyScratchRoot(home)}pad`)).toBe(false);
-    // 区切りを足しただけの置き場は置き場のままである。
+    // 区切りを足しただけのディレクトリはディレクトリのままである。
     expect(isUnderScratch(home, quickSessionsRoot(home) + path.sep)).toBe(false);
     // 正規化していない綴りでも下は下である。
     expect(isUnderScratch(home, `${legacyScratchRoot(home)}${path.sep}${path.sep}sub`)).toBe(true);
@@ -105,7 +105,7 @@ describe('scratch', () => {
     expect(projectOf('quick')).toBe(id);
   });
 
-  it('scratchPlacesOf は quick-sessions の場所から前の置き場も返す（Windows の区切りでも）。それ以外の場所はそのまま', () => {
+  it('scratchPlacesOf は quick-sessions の場所から前のディレクトリも返す（Windows の区切りでも）。それ以外の場所はそのまま', () => {
     expect(scratchPlacesOf('/Users/me/.agent-hangar/quick-sessions')).toEqual(['/Users/me/.agent-hangar/quick-sessions', '/Users/me/.agent-hangar/scratch']);
     expect(scratchPlacesOf('C:\\Users\\me\\.agent-hangar\\quick-sessions')).toEqual(['C:\\Users\\me\\.agent-hangar\\quick-sessions', 'C:\\Users\\me\\.agent-hangar\\scratch']);
     expect(scratchPlacesOf('/Users/me/.agent-hangar/scratch')).toEqual(['/Users/me/.agent-hangar/scratch']);
@@ -113,7 +113,7 @@ describe('scratch', () => {
 });
 
 describe('既存の利用者（~/.agent-hangar/scratch を使っていた PC）', () => {
-  it('同じプロジェクトのまま場所を quick-sessions に替え、前の置き場の中身は動かさず消さない', () => {
+  it('同じプロジェクトのまま場所を quick-sessions に替え、前のディレクトリの中身は動かさず消さない', () => {
     const legacyDir = path.join(legacyScratchRoot(home), '20260901-100000');
     fs.mkdirSync(legacyDir, { recursive: true });
     fs.writeFileSync(path.join(legacyDir, 'a.txt'), 'A');
@@ -125,7 +125,7 @@ describe('既存の利用者（~/.agent-hangar/scratch を使っていた PC）'
     expect(fs.readFileSync(path.join(legacyDir, 'a.txt'), 'utf8')).toBe('A');
     // 会話の cwd も所属もそのまま。
     expect(db.prepare('select cwd, project_id from sessions where id = ?').get('s-old')).toEqual({ cwd: legacyDir, project_id: 'p-old' });
-    // 前の置き場で新しく見つかった会話（外のターミナルで始めたもの、フォーク）も、クイックセッションに入る。
+    // 前のディレクトリで新しく見つかった会話（外のターミナルで始めたもの、フォーク）も、クイックセッションに入る。
     session('s-new', path.join(legacyScratchRoot(home), '20260902-100000'), null);
     assignSessions(db, 'd');
     expect(projectOf('s-new')).toBe('p-old');
@@ -297,7 +297,7 @@ describe('別々に作った 2 つのクイックセッションのプロジェ�
   });
 });
 
-describe('同期でクイックセッションの行が届いたら、まとめ直す', () => {
+describe('同期でクイックセッションの行が到着したら、まとめ直す', () => {
   const OLD = '0190a000-0000-7000-8000-000000000001';
   const NEW = '0190b000-0000-7000-8000-000000000002';
 
@@ -313,7 +313,7 @@ describe('同期でクイックセッションの行が届いたら、まとめ�
     follow({ tableName: 'sessions', rowId: 'x' });
     await Promise.resolve();
     expect(calls).toEqual([]);
-    // 前の版の PC が作ったクイックセッションのプロジェクトと会話が、同じ取り込みで届いた。
+    // 前の版の PC が作ったクイックセッションのプロジェクトと会話が、同じ取り込みで到着した。
     scratchProject(NEW, 'mac2', '/Users/other/.agent-hangar/scratch');
     session('s-mac2', '/Users/other/.agent-hangar/scratch/20260901-100000', NEW, 'mac2');
     follow({ tableName: 'projects', rowId: NEW });

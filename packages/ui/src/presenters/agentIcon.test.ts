@@ -11,7 +11,7 @@ import { sessionDto } from '../test/sessionDto.ts';
 
 const NOW = Date.parse('2026-10-25T12:00:00Z');
 const session = (id: string, over: Partial<SessionDto> = {}): SessionDto => (sessionDto({ id, providerSessionId: 'u' + id, name: 'name-' + id, cwd: '/w', firstPrompt: 'first', startedAt: NOW - 7_200_000, lastActivityAt: NOW - 180_000, hasTranscript: true, stats: { turns: 2, model: null, effort: null, filesChanged: 0, prUrl: null, inputTokens: 0, outputTokens: 0, contextPercent: null, costUsd: null }, ...over }));
-// 写しの sessionId はエージェントの側の ID（providerSessionId、ここでは 'u' + id）。
+// コピーの sessionId はエージェントの側の ID（providerSessionId、ここでは 'u' + id）。
 const liveOf = (id: string, over: Partial<LiveSessionDto> = {}): LiveSessionDto => ({ sessionId: 'u' + id, status: 'busy', name: null, nameSource: null, cwd: '/w', pid: 1, ...over });
 const run = (id: string, sessionId: string): RunDto => ({ id, sessionId, deviceId: 'd', kind: 'start', tmuxName: `hangar-${id}`, pid: null, startedAt: NOW - 60_000, endedAt: null, endReason: null, heartbeatAt: 1 });
 const tab = (id: string, runId: string, sessionId: string, kind: TabDto['kind']): TabDto => ({ id, runId, sessionId, kind, title: kind === 'agent' ? 'Claude' : `シェル ${id}`, tmuxName: `hangar-${id}`, createdAt: 1, closedAt: null });
@@ -51,7 +51,7 @@ describe('一覧の行のエージェントのアイコン', () => {
     expect(Object.fromEntries(listRows(store).map((r) => [r.id, r.agent]))).toEqual({ old: 'claude-code', x: null });
   });
 
-  it('実行中の写しが opencode なら、セッションの provider が届く前でも opencode にする（写しは providerSessionId で突き合わせる）', () => {
+  it('実行中のコピーが opencode なら、セッションの provider が到着する前でも opencode にする（コピーは providerSessionId で突き合わせる）', () => {
     const store = storeWith([session('o', { live: 'busy' }), session('a', { live: 'busy' })], { live: [liveOf('o', { agent: 'opencode' }), { ...liveOf('x', { agent: 'opencode' }), sessionId: 'a' }] });
     expect(Object.fromEntries(listRows(store).map((r) => [r.id, r.agent]))).toEqual({ o: 'opencode', a: 'claude-code' });
   });
@@ -68,7 +68,7 @@ describe('Codex の会話があるときの絵の出し分け', () => {
     store.settings = { codexEnabled: true } as SettingsDto;
     expect(listRows(store).map((r) => r.agent)).toEqual(['claude-code']);
   });
-  it('実行中の写しが codex なら、会話の行が届く前でも codex にする', () => {
+  it('実行中のコピーが codex なら、会話の行が到着する前でも codex にする', () => {
     const store = storeWith([session('c', { live: 'busy' })], { live: [liveOf('c', { agent: 'codex' })] });
     expect(listRows(store).map((r) => r.agent)).toEqual(['codex']);
   });
@@ -110,7 +110,7 @@ describe('ターミナルの上のタブ', () => {
   });
 });
 
-describe('ホームの上の帯（実行中と要対応）の行のアイコン', () => {
+describe('ホームの上のバナー（実行中と要対応）の行のアイコン', () => {
   const homeRows = (store: Store) => {
     const h = presentHome(initialState(), store, NOW);
     return { running: h.running, attention: h.attention };
@@ -129,7 +129,7 @@ describe('ホームの上の帯（実行中と要対応）の行のアイコン'
     const { running } = homeRows(storeWith([session('a', { live: 'busy' })], { enabled: true }));
     expect(running.map((r) => r.agent)).toEqual(['claude-code']);
   });
-  it('帯の行にもそのまま渡る', () => {
+  it('バナーの行にもそのまま渡る', () => {
     const h = presentHome(initialState(), storeWith([session('o', { provider: 'opencode', live: 'busy' })]), NOW);
     const band = presentHomeBand(h, translator('ja'));
     expect(band.groups.find((g) => g.id === 'running')!.rows.map((r) => r.agent)).toEqual(['opencode']);

@@ -4,10 +4,10 @@ import { overlayReplaceable } from './overlay.ts';
 import type { ResumeStray } from '@agent-hangar/shared';
 import type { Effect, Input, ResumeQueue, State, Step } from './types.ts';
 
-/** まとめて再開で、同時に頼む本数。多く起こすと、使用量とマシンの負荷が一度に跳ねる。 */
+/** まとめて再開で、同時に頼む本数。多く起動すると、使用量とマシンの負荷が一度に跳ねる。 */
 export const RESUME_CONCURRENCY = 2;
 
-/** 順番待ちから、空いた分だけ起こす。 */
+/** 順番待ちから、空いた分だけ起動する。 */
 function pump(q: ResumeQueue): { queue: ResumeQueue; effects: Effect[] } {
   const free = Math.max(0, RESUME_CONCURRENCY - q.active.length);
   const start = q.queued.slice(0, free);
@@ -33,10 +33,10 @@ function withStray(q: ResumeQueue, stray: Record<string, ResumeStray>): ResumeQu
 }
 
 /**
- * interrupted 領域：中断の群（ホームの帯の「前回実行中」）と、同じファイルの編集から worktree で始める操作。
+ * interrupted 領域：中断の群（ホームのバナーの「前回実行中」）と、同じファイルの編集から worktree で始める操作。
  *
  * まとめて再開は、渡したセッションを順番待ちに足し、同時に RESUME_CONCURRENCY 本まで再開を頼む。
- * 1 本ずつの「再開」と「再試行」も同じ順番待ちに入る。どれも画面は移さず、起きたものは帯の「実行中」へ移る。
+ * 1 本ずつの「再開」と「再試行」も同じ順番待ちに入る。どれも画面は移さず、起きたものはバナーの「実行中」へ移る。
  * 断られたものは理由を行に残し、次へ進む。「残りをキャンセル」は順番待ちだけを外す（頼みかけたものは止めない）。
  * tmux（psmux）が無いと分かっているときは、muxGuide 領域が先に止める。
  *

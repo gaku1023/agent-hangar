@@ -9,15 +9,15 @@ import { unresolvedKind } from './unresolved.ts';
  * この PC にプロジェクトのフォルダが無いときは、押すと場所の指定のダイアログを開く（noRoot の projectId）。押せないまま理由だけ出すと行き止まりになる。
  * ほかの PC で実行中（生きたロック）でも押せる。押すと、停止して引き継ぐ確認の 1 枚が出る。
  * noRoot は、この PC にプロジェクトのフォルダが無いときの理由と、場所を指定する先のプロジェクト。セッション画面は見出しの下に常に出す（1a）。
- * プロジェクトに属さない会話とクイックセッションは、場所では止めない（サーバは前の cwd で起こす）。
- * ほかの PC の会話（写しだけか、ほかの PC のロックがあるか、ほかの PC の続きの方が新しい）でなければ null。
+ * プロジェクトに属さない会話とクイックセッションは、場所では止めない（サーバは前の cwd で起動する）。
+ * ほかの PC の会話（コピーだけか、ほかの PC のロックがあるか、ほかの PC の続きの方が新しい）でなければ null。
  */
 export type ResumeHereFacts = { noRoot: { reason: string; projectId: string } | null };
 
 export function resumeHereOf(store: Store, s: SessionDto, t: Translate): ResumeHereFacts | null {
   // 古いサーバの行や試験の行は lock を持たないことがあるので、無いものとして読む。
   const lock = s.lock ?? null;
-  // ほかの PC の続きの方が新しい会話（A → B → A）は、手元にトランスクリプトがあっても「この PC で再開」に回す。
+  // ほかの PC の続きの方が新しい会話（A → B → A）は、この PCにトランスクリプトがあっても「この PC で再開」に回す。
   if (!s.remoteOnly && lock === null && s.newerElsewhere !== true) return null;
   const p = s.projectId ? store.projects[s.projectId] : undefined;
   const lost = p !== undefined && unresolvedKind(p) !== null;
@@ -28,18 +28,18 @@ export function resumeHereOf(store: Store, s: SessionDto, t: Translate): ResumeH
 
 /**
  * 確認の 1 枚の、PC 1 台分のカード。at は前の PC の最後に使った日時の行で、この PC では null。path が null ならこの PC で場所が決まっていない。
- * note はパスの下に添える 1 行で、ほかの PC のクイックセッションをこの PC の置き場に作って再開するときだけ出す（試作の 6A）。
+ * note はパスの下に添える 1 行で、ほかの PC のクイックセッションをこの PC の保存先に作って再開するときだけ出す（試作の 6A）。
  */
 export type ResumeHereCard = { label: string; name: string; os: string | null; path: string | null; at: string | null; note: string | null };
 /**
  * 確認の 1 枚の種類。resume はほかの PC で動いていない会話（今までの再開）、
- * takeover は相手が生きていて、停止を頼んでから引き継ぐ（試作の 1 の A1）、
- * stale は相手が応答していなくて、頼まずにそのまま引き継ぐ（試作の 3 の下の 1 枚）。
+ * takeover は接続先が生きていて、停止を頼んでから引き継ぐ（試作の 1 の A1）、
+ * stale は接続先が応答していなくて、頼まずにそのまま引き継ぐ（試作の 3 の下の 1 枚）。
  */
 export type ResumeHereMode = 'resume' | 'takeover' | 'stale';
 /**
- * 「この PC で再開」の確認（2 枚のカードと黄の帯、試作の 2a の A、2b の Y、2c の P）。
- * takeover は赤みの帯（takeover のときだけ）で、相手が作業中なら作業中の 2 文、そうでなければ実行中の 2 文。
+ * 「この PC で再開」の確認（2 枚のカードと黄のバナー、試作の 2a の A、2b の Y、2c の P）。
+ * takeover は赤みのバナー（takeover のときだけ）で、接続先が作業中なら作業中の 2 文、そうでなければ実行中の 2 文。
  * blocked は、この PC で場所が決まらないときの理由で、そのときは再開のボタンを押せなくする。
  * replace は、この PC のトランスクリプトを置き換えるときの 1 行（バックアップに残すこと）で、そのとき承認は上書きつき（overwrite）で送る。
  */
@@ -52,7 +52,7 @@ export type ResumeHereProps = {
   mode: ResumeHereMode; takeover: { strong: string; text: string } | null;
 };
 
-/** 待っている間の 1 段。done は済み、active は進行中、todo はこれから。 */
+/** 待っている間の 1 段。done は済み、active は進行中、todo は今後。 */
 export type TakeoverStep = { label: string; state: 'done' | 'active' | 'todo' };
 /**
  * 停止を頼んだあとの 1 枚（試作の B1 と C2）。
@@ -69,7 +69,7 @@ export type TakeoverProps = {
 
 /**
  * 頼みを送った 1 枚を組む。dto が null（頼みの応答待ち）は asking と同じに見せる。
- * 相手の名前は dto、無ければ確認に出していたロックの持ち主、それも無ければ前の PC の名前を使う。
+ * 相手の名前は dto、無ければ確認に出していたロックの所有者、それも無ければ前の PC の名前を使う。
  */
 export function presentTakeover(t: Translate, plan: ResumeHerePlanDto, dto: TakeoverDto | null): TakeoverProps {
   const device = dto?.deviceName ?? plan.lock?.deviceName ?? plan.from.deviceName ?? t('confirm.resumeHere.unknownDevice');

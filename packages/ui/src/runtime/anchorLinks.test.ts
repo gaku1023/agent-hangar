@@ -8,8 +8,8 @@ function clickOn(a: { href: string; target: string } | null, over: { button?: nu
   return { e: { target, button: over.button ?? 0, defaultPrevented: over.defaultPrevented ?? false, preventDefault }, preventDefault };
 }
 
-describe('新しいタブへのリンクを殻に開かせる', () => {
-  it('target="_blank" の http と https のリンクは、既定の動きを止めて殻に渡す', () => {
+describe('新しいタブへのリンクを Rust 側に開かせる', () => {
+  it('target="_blank" の http と https のリンクは、既定の動きを止めて Rust 側に渡す', () => {
     const open = vi.fn();
     const { e, preventDefault } = clickOn({ href: 'https://github.com/a/b/pull/1', target: '_blank' });
     expect(openAnchorInShell(e, open)).toBe(true);
@@ -22,7 +22,7 @@ describe('新しいタブへのリンクを殻に開かせる', () => {
     expect(openAnchorInShell(e, open)).toBe(true);
     expect(open).toHaveBeenCalledWith('https://example.com/');
   });
-  it('頁の中の移動（target の無いリンク）、http と https のほか、右ボタン、止められたクリックは触らない', () => {
+  it('ページの中の移動（target の無いリンク）、http と https のほか、右ボタン、止められたクリックは触らない', () => {
     const open = vi.fn();
     const cases = [
       clickOn({ href: 'http://127.0.0.1:4177/#/settings', target: '' }),
@@ -46,7 +46,7 @@ describe('新しいタブへのリンクを殻に開かせる', () => {
 });
 
 describe('hangar 自身のリンクは、アプリの中で開く', () => {
-  it('会話のリンクは、target があってもなくても、既定の動きを止めて hangar に渡す（殻の外へは出さない）', () => {
+  it('会話のリンクは、target があってもなくても、既定の動きを止めて hangar に渡す（デスクトップアプリの外へは出さない）', () => {
     for (const target of ['_blank', '']) {
       const open = vi.fn();
       const hangar = vi.fn();
@@ -62,7 +62,7 @@ describe('hangar 自身のリンクは、アプリの中で開く', () => {
     expect(openAnchorInShell(clickOn({ href: 'hangar://project/p1', target: '_blank' }).e, null, hangar)).toBe(true);
     expect(hangar).toHaveBeenCalledWith({ kind: 'project', id: 'p1' });
   });
-  it('ブラウザで開いた UI（殻の open が無い）でも、hangar のリンクだけ受け、ほかの外へのリンクは触らない', () => {
+  it('ブラウザで開いた UI（Rust 側の open が無い）でも、hangar のリンクだけ受け、ほかの外へのリンクは触らない', () => {
     const hangar = vi.fn();
     const other = clickOn({ href: 'https://example.com/', target: '_blank' });
     expect(openAnchorInShell(other.e, null, hangar)).toBe(false);

@@ -108,7 +108,7 @@ describe.skipIf(!mac)('make-dmg.sh', () => {
 // Release の macOS の資産は dmg が主、zip が従（段 5 の決定）。
 // dmg は tauri の dmg ターゲットでは作らない。
 // tauri の dmg は build の途中で .app を詰めるので、build の後で署名した .app が入らない。
-// tauri bundle --bundles dmg も .app を作り直してから詰めるので、署名が消える（2026-10-10 に手元で確かめた）。
+// tauri bundle --bundles dmg も .app を作り直してから詰めるので、署名が消える（2026-10-10 にローカルで確かめた）。
 describe('release.yml の macOS の資産', () => {
   const yml = fs.readFileSync(releaseYml, 'utf8');
   // macos ジョブの範囲だけを見る（次のジョブの見出しの手前まで）。

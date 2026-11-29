@@ -2,7 +2,7 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-/** 待った時間（例「7時間4分」）。札の右上に詰めて出す。 */
+/** 待った時間（例「7時間4分」）。確認の右上に詰めて出す。 */
 export function waitedFor(ms: number): string {
   const t = Math.max(0, ms);
   if (t < MIN) return '1分未満';

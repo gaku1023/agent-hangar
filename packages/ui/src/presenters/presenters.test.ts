@@ -105,7 +105,7 @@ describe('presentConfirm', () => {
 });
 
 describe('presentShell', () => {
-  // 今いる場所はヘッダのパンくずではなく、各頁の見出しで示す。ヘッダには頁ごとに変わる文字を渡さない。
+  // 今いる場所はヘッダのパンくずではなく、各ページの見出しで示す。ヘッダにはページごとに変わる文字を渡さない。
   it('現在のナビ項目と索引の進行を返し、パンくずは返さない', () => {
     const state = { ...initialState(), screen: { name: 'project' as const, id: 'alpha' } };
     const store = storeWith();
@@ -163,7 +163,7 @@ describe('ローカルコマンドの記録', () => {
     expect(buildItems([skill], { showThinking: false, showRaw: false, subagents: [] }, ja).map((i) => 'text' in i ? i.text : '')).toEqual(['スキル brainstorming を読み込みました']);
     expect(buildItems([skill], { showThinking: false, showRaw: true, subagents: [] }, ja)[0]).toMatchObject({ text: skill.text });
   });
-  it('Windows のスキルの置き場でも、名前だけの 1 行にする', () => {
+  it('Windows のスキルのディレクトリでも、名前だけの 1 行にする', () => {
     const skill = sys(9, 'Base directory for this skill: C:\\Users\\me\\.claude\\skills\\レビュー\n\n# 本文');
     expect(buildItems([skill], { showThinking: false, showRaw: false, subagents: [] }, ja).map((i) => 'text' in i ? i.text : '')).toEqual(['スキル レビュー を読み込みました']);
   });
@@ -250,7 +250,7 @@ describe('presentHome', () => {
     const h = presentHome(initialState(), homeStore(), NOW);
     expect(h.confirm).toEqual([]);
   });
-  it('要対応は入力待ちを長く待っている順に拾い、問いが無ければ決まりの文を出す', () => {
+  it('要対応は入力待ちを長く待っている順に取得し、問いが無ければ決まりの文を出す', () => {
     // w1 は hangar の run で動いている。w2 は別のターミナル（iTerm など）で動いていて、hangar の run が無い。
     const store = homeStore();
     store.runs = { rw1: runDto('rw1', 'w1') };
@@ -270,7 +270,7 @@ describe('presentHome', () => {
     store.runs = { rw1: runDto('rw1', 'w1') };
     expect(presentHome(initialState(), store, NOW).attention.find((c) => c.id === 'w1')!.answer).toBe('terminal');
   });
-  it('この PC の札があれば、要対応の札に載せる。答えられない札は載せず、端末で答える', () => {
+  it('この PC の確認があれば、要対応のカードに載せる。答えられない確認は載せず、端末で答える', () => {
     const store = homeStore();
     store.runs = { rw1: runDto('rw1', 'w1') };
     const ask = { askId: 'k1', kind: 'permission' as const, input: 'ls', options: [{ key: 'once', label: '1 回だけ許可' }], multi: false, allowText: false };
@@ -300,7 +300,7 @@ describe('presentHome', () => {
     store.sessions.s1 = { ...store.sessions.s1!, activity: { tool: 'Read', summary: 'Readme.md', question: null } };
     expect(presentHome(initialState(), store, NOW).running[0]!.activity).toEqual({ tool: 'Read', summary: 'Readme.md' });
   });
-  it('実行中は作業中と休みを拾い、入力待ちは要対応だけに出す', () => {
+  it('実行中は作業中と休みを取得し、入力待ちは要対応だけに出す', () => {
     const p = presentHome(initialState(), homeStore(), NOW);
     expect(p.running.map((r) => r.id)).toEqual(['s1', 'i1']);
     expect(p.running[0]).toEqual({ id: 's1', name: 'name-s1', live: 'busy', aside: false, elapsed: '2 時間', meta: 'alpha', intent: null, activity: { tool: 'Edit', summary: 'packages/ui/src/keys.ts' }, note: null, idleFor: null, contextPercent: 38.4, contextLabel: '38%', limit: null, git: null });
@@ -339,7 +339,7 @@ describe('presentHome', () => {
     store.runs = { r2: runDto('r2', 's2') };
     expect(presentHomeScreen(initialState(), store, NOW).idle).toBe(false);
   });
-  it('終わったセッションは帯の実行中から消える（一覧には残る）', () => {
+  it('終わったセッションはバナーの実行中から消える（一覧には残る）', () => {
     const store = homeStore();
     store.sessions.s1 = { ...store.sessions.s1!, live: null, lastActivityAt: NOW - 30_000 };
     const p = presentHome(initialState(), store, NOW);
@@ -377,10 +377,10 @@ describe('presentSession', () => {
       expect(presentSession(initialState(), two({ accounts: [], sessions: {} }), NOW, 's1').account).toBeNull();
       expect(presentSession(initialState(), storeWith(), NOW, 's1').account).toBeNull();
     });
-    it('store に無いセッションの画面には札を出さない', () => {
+    it('store に無いセッションの画面にはチップを出さない', () => {
       expect(presentSession(initialState(), two(), NOW, 'nope').account).toBeNull();
     });
-    it('opencode の会話には Claude のアカウントが無いので、札を出さない', () => {
+    it('opencode の会話には Claude のアカウントが無いので、チップを出さない', () => {
       const store = two();
       store.sessions = { ...store.sessions, o1: session('o1', { provider: 'opencode' }) };
       expect(presentSession(initialState(), store, NOW, 'o1').account).toBeNull();
@@ -392,7 +392,7 @@ describe('presentSession', () => {
     expect(presentSession(initialState(), store, NOW, 's3').parent).toBeNull();
     expect(presentSession(initialState(), store, NOW, 'nope').parent).toBeNull();
   });
-  it('ツール結果を呼び出しに畳み込み、思考は既定で隠し、サブエージェントを対応づける', () => {
+  it('ツール結果を呼び出しに集約し、思考は既定で隠し、サブエージェントを対応づける', () => {
     let store = storeWith();
     store = applyEventsPage(store, eventsKey('s1', null), { sessionId: 's1', total: 6, nextSeq: null, events: [
       { kind: 'user', seq: 0, ts: NOW, text: 'hi' },
@@ -431,19 +431,19 @@ describe('presentSession', () => {
     expect(open.turnRows[0]!.open).toBe(true);
     expect(open.openTurnItems.map((i) => i.kind)).toEqual(['user', 'tool', 'assistant']);
   });
-  it('本文の窓がまだ無いか、最初の読み込みの途中で 0 件なら、目次は pending', () => {
+  it('本文の取得範囲がまだ無いか、最初の読み込みの途中で 0 件なら、目次は pending', () => {
     const k = eventsKey('s1', null);
-    expect(presentSession(initialState(), storeWith(), NOW, 's1').turnsPending).toBe(true); // 窓が無い
+    expect(presentSession(initialState(), storeWith(), NOW, 's1').turnsPending).toBe(true); // 取得範囲が無い
     expect(presentSession(initialState(), setEventsLoading(storeWith(), k, true), NOW, 's1').turnsPending).toBe(true);
     expect(presentSession(initialState(), setEventsLoading(storeWith(), k, false), NOW, 's1').turnsPending).toBe(false);
   });
-  it('本文が無い会話は、窓が作られないので pending にしない（仮の行が出続けない）', () => {
+  it('本文が無い会話は、取得範囲が作られないので pending にしない（仮の行が出続けない）', () => {
     const store = storeWith();
     store.sessions.s1 = { ...store.sessions.s1!, hasTranscript: false };
     expect(presentSession(initialState(), store, NOW, 's1').turnsPending).toBe(false);
   });
-  it('最初の読み込みが失敗しても、窓は loading が戻って残るので pending にしない', () => {
-    // runtime の api.loadEvents は、読み込みの前に loading の窓を作り、失敗したら loading を戻す。
+  it('最初の読み込みが失敗しても、取得範囲は loading が戻って残るので pending にしない', () => {
+    // runtime の api.loadEvents は、読み込みの前に loading の取得範囲を作り、失敗したら loading を戻す。
     const k = eventsKey('s1', null);
     const failed = setEventsLoading(setEventsLoading(storeWith(), k, true), k, false);
     expect(presentSession(initialState(), failed, NOW, 's1').turnsPending).toBe(false);
@@ -490,7 +490,7 @@ describe('presentSession', () => {
     expect(line).toContain('OpenAI 互換 / gemma');
     expect(line).toContain(absoluteTime(ja, at));
   });
-  it('真ん中の頁から開いた本文は、新しい行がまだあることと跳び先を持ち、遡り終えたら古い行のボタンを出さない', () => {
+  it('真ん中のページから開いた本文は、新しい行がまだあることと跳び先を持ち、遡り終えたら古い行のボタンを出さない', () => {
     let store = storeWith();
     store = applyEventsPage(store, eventsKey('s1', null), { sessionId: 's1', total: 900, nextSeq: 101, events: [{ kind: 'user', seq: 100, text: 'a' }] }, false);
     const state = { ...initialState(), sessionView: { s1: { ...defaultSessionView(), jump: { seq: 100, query: 'a', n: 1 } } } };
@@ -498,7 +498,7 @@ describe('presentSession', () => {
     store = applyEventsPage(store, eventsKey('s1', null), { sessionId: 's1', total: 900, nextSeq: null, events: [] }, true, true);
     expect(presentSession(state, store, NOW, 's1')).toMatchObject({ hasNewer: true, hasMore: false });
   });
-  it('無いセッションは notFound。run だけ先に届いていれば読み込み中', () => {
+  it('無いセッションは notFound。run だけ先に到着していれば読み込み中', () => {
     expect(presentSession(initialState(), storeWith(), NOW, 'zz')).toMatchObject({ notFound: true, loadingSession: false });
     const store = storeWith();
     store.runs = { r9: runDto('r9', 'zz') };
@@ -535,7 +535,7 @@ describe('presentSessionList', () => {
     // 抜粋そのものは出す。一致がどこにあるかは読める。
     expect(onlySub.excerpt).toEqual([{ text: '…', hit: false }, { text: 'hi', hit: true }, { text: '…', hit: false }]);
   });
-  it('検索の結果は、届いた行と全件の数を持ち、ページ送りは組まない（続きは「さらに読み込む」）', () => {
+  it('検索の結果は、到着した行と全件の数を持ち、ページ送りは組まない（続きは「さらに読み込む」）', () => {
     const base = storeWith();
     const state = { ...initialState(), screen: { name: 'home' as const, q: 'hi' }, search: { text: 'hi', filter: {}, page: 3 }, pageSize: 25 };
     const hits = [{ sessionId: 's1', matchCount: 1, snippets: [] }, { sessionId: 's2', matchCount: 1, snippets: [] }];
@@ -549,7 +549,7 @@ describe('presentSessionList', () => {
   it('1 ページに収まるときはページ送りを出さない', () => {
     expect(presentSessionList(initialState(), storeWith(), NOW)).toMatchObject({ total: 3, pager: null });
   });
-  it('手元で組む平らな一覧は、いまのページの行だけを切り出す', () => {
+  it('ローカルで組む平らな一覧は、いまのページの行だけを切り出す', () => {
     const store = initialStore();
     store.bootstrapped = true;
     store.projects = { alpha: project('alpha') };
@@ -566,13 +566,13 @@ describe('presentSessionList', () => {
     const r = presentSessionList({ ...initialState(), search: { text: '', filter: { projectId: 'alpha' }, page: 1 } }, storeWith(), NOW);
     expect(r.pager).toBeNull();
   });
-  // 状態がどれも同じタブ（Done・Paused・Archived）は、行の状態の列を畳む。見出し（タブ）が言っているから。Active のタブは sessionsTabs.test.ts で見る。
-  it('状態がどれも同じタブでは、状態の列を畳む', () => {
+  // 状態がどれも同じタブ（Done・Paused・Archived）は、行の状態の列を折りたたむ。見出し（タブ）が言っているから。Active のタブは sessionsTabs.test.ts で見る。
+  it('状態がどれも同じタブでは、状態の列を折りたたむ', () => {
     const tab = (status: 'done' | 'paused' | 'archived' | 'proposed' | undefined) => presentSessionList({ ...initialState(), search: { text: '', filter: { status }, page: 1 } }, storeWith(), NOW).statusColumn;
     expect([tab('done'), tab('paused'), tab('archived')]).toEqual([false, false, false]);
     expect([tab('proposed'), tab(undefined)]).toEqual([true, true]);
   });
-  it('期間は日数で持ち、手元の一覧は今日の 0 時から数えて絞る', () => {
+  it('期間は日数で持ち、ローカルの一覧は今日の 0 時から数えて絞る', () => {
     const now = new Date(2026, 9, 1, 15, 30).getTime();
     const store = initialStore();
     store.bootstrapped = true;
@@ -645,7 +645,7 @@ describe('セッションの並び順', () => {
 });
 
 describe('presentSession（実行中）', () => {
-  it('手元の Claude Code の会話には上部の札の帯を出さない（ターミナルで答える）。Codex には出す', () => {
+  it('ローカルの Claude Code の会話には上部の確認のバナーを出さない（ターミナルで答える）。Codex には出す', () => {
     const store = storeWith();
     store.runs = { r1: runDto('r1', 's1') };
     const ask = { askId: 'k1', kind: 'permission' as const, tool: 'Bash', input: 'ls', options: [{ key: '1', label: 'Yes' }], multi: false, allowText: false };
@@ -784,7 +784,7 @@ describe('presentSession（見出しの操作、A1）', () => {
 describe('presentSession（冒頭の 1 枚の変更したファイル）', () => {
   const call = (seq: number, name: string, input: Record<string, unknown>): TranscriptEvent => ({ kind: 'tool_call', seq, toolId: `t${seq}`, name, input, summary: name });
   const result = (seq: number, text: string): TranscriptEvent => ({ kind: 'tool_result', seq, toolId: `t${seq - 1}`, text, isError: false });
-  it('サーバーの一覧が届く前は、読み込んだ本文から、最初に触った順に、足した行と消した行の数と、新しいファイルかを添えて並べる', () => {
+  it('サーバーの一覧が到着する前は、読み込んだ本文から、最初に触った順に、足した行と消した行の数と、新しいファイルかを添えて並べる', () => {
     let store = storeWith();
     store.sessions.s2 = { ...store.sessions.s2!, live: null, stats: { ...store.sessions.s2!.stats, filesChanged: 4 } };
     const events: TranscriptEvent[] = [
@@ -815,7 +815,7 @@ describe('presentSession（冒頭の 1 枚の変更したファイル）', () =>
   });
 });
 
-describe('presentSession（transcript を表示中の帯、F1）', () => {
+describe('presentSession（transcript を表示中のバナー、F1）', () => {
   it('目次から生きている run の Claude を transcript に入れたと確かめられた間だけ、そのターンの時刻を出す', () => {
     let store = storeWith();
     store.runs = { r1: runDto('r1', 's1') };
@@ -829,7 +829,7 @@ describe('presentSession（transcript を表示中の帯、F1）', () => {
     expect(at({ seq: 0, status: 'notFound', runId: 'r1' })).not.toBeNull();
     // 答えを待つ間は、まだ transcript に入ったか分からない。
     expect(at({ seq: 0, status: 'pending', runId: 'r1' })).toBeNull();
-    // transcript に入れなかったときと、跳ぶ API が失敗したときは、帯を出さない（目次の側で言う）。
+    // transcript に入れなかったときと、跳ぶ API が失敗したときは、バナーを出さない（目次の側で言う）。
     expect(at({ seq: 0, status: 'mode', runId: 'r1' })).toBeNull();
     expect(at({ seq: 0, status: 'failed', runId: 'r1' })).toBeNull();
     // 前の run を跳ばしたまま、その run が終わったとき。
@@ -887,7 +887,7 @@ describe('newSessionDefaultPeer（開いたときの PC）', () => {
     store.sessions = { ...store.sessions, s1: session('s1', { lock }) };
     expect(newSessionDefaultPeer(opened({ name: 'session', id: 's1' }, 'beta'), store)).toBeNull();
   });
-  it('この PC に無いプロジェクトは、プロジェクトの画面からでも置き場のある PC', () => {
+  it('この PC に無いプロジェクトは、プロジェクトの画面からでもディレクトリのある PC', () => {
     expect(newSessionDefaultPeer(opened({ name: 'project', id: 'far' }, 'far'), withPeers())).toBe('win');
   });
   it('依頼の文やフォルダを埋めて開いたとき、ほかの PC の一覧がまだ無いときは、この PC', () => {
@@ -899,8 +899,8 @@ describe('newSessionDefaultPeer（開いたときの PC）', () => {
   });
 });
 
-describe('presentSession（現在の札の状態）', () => {
-  // 最新の側から読んだ窓（seq 700 から）。今のターンの頭は窓より新しい 705 で、会話全体は 900 件ある。
+describe('presentSession（現在のカードの状態）', () => {
+  // 最新の側から読んだ取得範囲（seq 700 から）。今のターンの頭は取得範囲より新しい 705 で、会話全体は 900 件ある。
   const user = (seq: number): TranscriptEvent => ({ kind: 'user', seq, text: `指示 ${seq}` });
   const callAt = (seq: number): TranscriptEvent => ({ kind: 'tool_call', seq, toolId: `t${seq}`, name: 'Read', input: { file_path: '/w/a.ts' }, summary: 'Read' });
   const window = [user(700), ...[701, 702, 703, 704, 705, 706, 707, 708, 709, 710].map(callAt)];
@@ -915,10 +915,10 @@ describe('presentSession（現在の札の状態）', () => {
   it('全部を読み込んでいなくても、ターンの頭は digest の turnStartSeq から取る', () => {
     const p = presentSession(initialState(), live(900, 7, 705), NOW, 's1');
     expect(p.turnsComplete).toBe(false);
-    // 窓の最初の指示（700）からではなく 705 から数えるので 6 手。行に時刻が無いので経過は添えない。
+    // 取得範囲の最初の指示（700）からではなく 705 から数えるので 6 手。行に時刻が無いので経過は添えない。
     expect(p.strip).toMatchObject({ tone: 'busy', state: '作業中', sub: 'ツール呼び出し 6 回' });
   });
-  it('digest がまだ無ければ、窓の最後のターンの頭から数える', () => {
+  it('digest がまだ無ければ、取得範囲の最後のターンの頭から数える', () => {
     const store = live(900, 7, 705);
     store.liveDigests = {};
     expect(presentSession(initialState(), store, NOW, 's1').strip!.sub).toBe('ツール呼び出し 10 回');
@@ -945,7 +945,7 @@ describe('presentNewSession', () => {
     expect(p).toMatchObject({ projectId: 'beta', submitting: false, error: 'x' });
     expect(presentNewSession({ ...state, launch: { kind: 'submitting' } }, store, NOW)!.submitting).toBe(true);
   });
-  it('設定の既定のモデルを渡す。届く前と未設定は null', () => {
+  it('設定の既定のモデルを渡す。到着する前と未設定は null', () => {
     const state = { ...initialState(), overlay: { kind: 'newSession' as const, projectId: null, scratch: false } };
     expect(presentNewSession(state, storeWith(), NOW)!.defaultModel).toBeNull();
     const store = { ...storeWith(), settings: fullSettings({ defaultModel: 'sonnet' }) };
@@ -981,7 +981,7 @@ describe('presentNewSession', () => {
     expect(p1).toMatchObject({ status: store.projects.p1!.status, lastActivity: '1 分前' });
     expect(p.projects.find((x) => x.id === 'p7')!.lastActivity).toBe('');
   });
-  it('この PC に置き場の無いプロジェクトは away に分け（パスは持たない）、最近は recentAnywhere で両方から数える', () => {
+  it('この PC にディレクトリの無いプロジェクトは away に分け（パスは持たない）、最近は recentAnywhere で両方から数える', () => {
     const store = storeWith();
     store.projects.edge = { ...project('edge'), resolved: false, path: null, lastActivityAt: NOW - 60_000 };
     store.projects.alpha = { ...store.projects.alpha!, lastActivityAt: NOW - 120_000 };
@@ -1022,7 +1022,7 @@ describe('presentNewSession', () => {
     const state = { ...initialState(), overlay: { kind: 'newSession' as const, projectId: null, scratch: false }, launch: { kind: 'failed' as const, message: 'x', createdProjectId: 'p9' } };
     expect(presentNewSession(state, storeWithProjectAt('/w/alpha'), NOW)!.createdProjectId).toBe('p9');
   });
-  describe('アカウントの札', () => {
+  describe('アカウントのチップ', () => {
     const open = { ...initialState(), overlay: { kind: 'newSession' as const, projectId: null, scratch: false } };
     it('アカウントが 0 件でも 1 件でも null にする（段を出さない）', () => {
       expect(presentNewSession(open, storeWith(), NOW)!.accounts).toBeNull();
@@ -1058,7 +1058,7 @@ describe('presentSettings（フェーズ 2）', () => {
     expect(mac.terminalOptions).toEqual([{ value: 'terminal', label: 'Terminal.app' }, { value: 'iterm', label: 'iTerm2' }]);
     expect(mac.terminalApp).toBe('iterm');
     expect(mac.terminalDesc).toMatch(/iTerm2/);
-    // iTerm2 の許可は許可が要る所なので、ⓘ に畳まずに行に常に出す。
+    // iTerm2 の許可は許可が要る所なので、ⓘ に折りたたまずに行に常に出す。
     expect(mac.terminalDescAlways).toBe(true);
     const win = presentSettings(initialState(), store, Date.now(), 'win32');
     expect(win.terminalOptions).toEqual([{ value: 'windowsTerminal', label: 'Windows Terminal' }, { value: 'windowsDefault', label: 'デフォルトのターミナル' }]);
@@ -1072,7 +1072,7 @@ describe('presentSettings（フェーズ 2）', () => {
   it('ツールのパスと MCP のコマンド', () => {
     const store = storeWith();
     store.settings = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: '/opt/homebrew/bin/tmux', terminalApp: 'iterm', editor: { id: 'vscode' as const, path: null, fileCmd: '', dirCmd: '', terminal: 'none' as const }, summaryHourlyCap: 20, nodePath: null, claudePath: null };
-    // コマンドは hangar の呼び方にそろえる。準備の確かめが届く前は hangar と書く。
+    // コマンドは hangar の呼び方にそろえる。準備の確かめが到着する前は hangar と書く。
     expect(presentSettings(initialState(), store)).toMatchObject({ tmuxPath: '/opt/homebrew/bin/tmux', terminalApp: 'iterm', editor: { setting: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, name: 'VS Code' }, commands: { mcp: 'hangar mcp install', statusline: 'hangar statusline install', join: 'hangar cloud join <URL>', setupCloud: 'npm run hangar -- setup cloud' } });
     store.settings = null;
     expect(presentSettings(initialState(), store)).toMatchObject({ tmuxPath: null, terminalApp: 'terminal', editor: { setting: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' } } });
@@ -1086,13 +1086,13 @@ describe('presentSettings の検証と保存の知らせ（設定の B1 と C1�
     commands: { mcp: '/A/hangar mcp install', statusline: '/A/hangar statusline install', shell: '/A/hangar shell install', join: '/A/hangar cloud join <URL>' },
     compat: { verifiedVersion: '2.1.292', localVersion: '2.1.292', driftCount: 0 },
   };
-  it('準備の確かめが届く前は、欄の下を空にしておく', () => {
+  it('準備の確かめが到着する前は、欄の下を空にしておく', () => {
     const p = presentSettings(initialState(), initialStore());
     expect(p.verify).toEqual({ workspace: null, tmux: null, claude: null, node: null, git: null });
     expect(p.mcpRegistered).toBeNull();
     expect(p.todo).toEqual({ must: 0, link: 0 });
   });
-  it('届いたら、欄ごとの検証と、MCP の登録と、コマンドの呼び方を渡す', () => {
+  it('到着したら、欄ごとの検証と、MCP の登録と、コマンドの呼び方を渡す', () => {
     const p = presentSettings(initialState(), { ...initialStore(), readiness: READY });
     expect(p.verify.tmux).toMatchObject({ ok: true, text: '/opt/homebrew/bin/tmux', note: '3.4' });
     expect(p.verify.workspace).toMatchObject({ ok: true, note: 'プロジェクト 12 件' });
@@ -1109,7 +1109,7 @@ describe('presentSettings の検証と保存の知らせ（設定の B1 と C1�
     const p = presentSettings(initialState(), { ...initialStore(), version: '0.3.0', readiness: r, compat: full });
     expect(p.compat).toMatchObject({ state: 'drift', badge: '変更点 1 件', localVersion: '2.1.300', verifiedVersion: '2.1.292', stops: ['アイドルのセッションの自動停止を無効にしています'] });
     expect(p.compat!.report!.split('\n')[0]).toBe('Claude Code との互換性の変更点（hangar 0.3.0）');
-    // 直すもの（目次の点と群の見出しの札）は、ずれの無いときと同じ数のまま。
+    // 直すもの（目次の点と群の見出しのバッジ）は、ずれの無いときと同じ数のまま。
     expect(p.todo).toEqual(presentSettings(initialState(), { ...initialStore(), readiness: READY }).todo);
     expect(p.todo).toEqual({ must: 0, link: 2 });
   });
@@ -1120,7 +1120,7 @@ describe('presentSettings の検証と保存の知らせ（設定の B1 と C1�
     expect(p.todo.must).toBe(0);
     expect(p.toc.find((row) => row.id === 'environment')).toMatchObject({ state: 'すべて検出', tone: 'default' });
   });
-  it('準備の確かめが届く前と、compat の無い古いサーバーの答えでは、互換の節を null にする', () => {
+  it('準備の確かめが到着する前と、compat の無い古いサーバーの答えでは、互換の節を null にする', () => {
     expect(presentSettings(initialState(), initialStore()).compat).toBeNull();
     const { compat: _drop, ...older } = READY;
     expect(presentSettings(initialState(), { ...initialStore(), readiness: older as ReadinessDto }).compat).toBeNull();
@@ -1141,7 +1141,7 @@ describe('presentSettings の検証と保存の知らせ（設定の B1 と C1�
       const p = presentSettings(initialState(), { ...initialStore(), accounts: accountsFixture }, NOW);
       expect(p.accounts.list.map((a) => [a.id, a.current])).toEqual([['primary', true], ['a1', false]]);
     });
-    it('まだ届いていなければ一覧は空', () => {
+    it('まだ到着していなければ一覧は空', () => {
       expect(presentSettings(initialState(), initialStore(), NOW).accounts.list).toEqual([]);
     });
     it('アカウントの位置へ移る印は、設定の画面が at=accounts で開かれたときだけ accounts になる', () => {
@@ -1190,12 +1190,12 @@ describe('presentShell の接続', () => {
     const s = { ...initialState(), connection: 'disconnected' as const, staleSince: NOW - 30_000, nextRetryAt: NOW + 2_000 };
     expect(presentShell(s, initialStore(), NOW).conn.staleLabel).toBe('画面の更新が停止しています');
   });
-  it('再接続が 3 回続けて失敗したら、同じ帯を強い形に切り替える（初回と障害の B1）', () => {
+  it('再接続が 3 回続けて失敗したら、同じバナーを強い形に切り替える（初回と障害の B1）', () => {
     // 最初の切断で 1、再接続の失敗ごとに 1 ずつ増える。3 回の失敗は 4 である。
     const at = (reconnectAttempt: number) => ({ ...initialState(), connection: 'disconnected' as const, staleSince: NOW, nextRetryAt: NOW + 1000, reconnectAttempt });
     expect(presentShell(at(3), initialStore(), NOW).conn.hard).toBe(false);
     expect(presentShell(at(4), initialStore(), NOW).conn.hard).toBe(true);
-    // 殻の中なら、ログを開くと再起動を殻に頼める。
+    // デスクトップアプリの中なら、ログを開くと再起動を Rust 側に頼める。
     expect(presentShell(at(4), { ...initialStore(), desktop: true }, NOW).conn.desktop).toBe(true);
   });
   it('待ち時間が尽きたら、試している最中だと出す', () => {
@@ -1271,20 +1271,20 @@ describe('presentShell のアカウント', () => {
       store.peerChat = { ...store.peerChat, p1: { ...emptySlice('v1'), phase, account } };
       return store;
     };
-    it('元の PC が知らせたアカウントの名前で、同じ名前の手元のアカウントを顔と計器に出す（手元の対応表は見ない）', () => {
+    it('元の PC が知らせたアカウントの名前で、同じ名前のローカルのアカウントを顔と計器に出す（ローカルの対応表は見ない）', () => {
       const p = presentShell(at({ name: 'session', id: 'p1' }), peerStore('大学'), NOW);
       expect(p.account?.shown.id).toBe('a1');
       expect(p.account?.shown.name).toBe('大学');
       expect(p.account?.peer).toBe(true);
       expect(p.usage).toMatchObject({ fiveHour: 12, sevenDay: 9 });
     });
-    it('手元に同じ名前のアカウントが無ければ、名前だけを出して計器は空にする', () => {
+    it('ローカルに同じ名前のアカウントが無ければ、名前だけを出して計器は空にする', () => {
       const p = presentShell(at({ name: 'session', id: 'p1' }), peerStore('研究室'), NOW);
       expect(p.account?.shown.name).toBe('研究室');
       expect(p.account?.list.some((a) => a.id === p.account?.shown.id)).toBe(false);
       expect(p.usage).toMatchObject({ fiveHour: null, sevenDay: null, fiveHourResets: null, sevenDayResets: null, updatedLabel: null });
     });
-    it('手元に無い名前でも、ほかの PC から届いた使用率（peerUsage）があれば計器をその値で作る', () => {
+    it('ローカルに無い名前でも、ほかの PC から到着した使用率（peerUsage）があれば計器をその値で作る', () => {
       const store = peerStore('研究室');
       store.accounts = { ...store.accounts!, peerUsage: { 研究室: { fiveHour: { usedPercent: 2, resetsAt: NOW + 3_600_000 }, sevenDay: { usedPercent: 53, resetsAt: NOW + 86_400_000 }, updatedAt: NOW - 60_000 } } };
       const p = presentShell(at({ name: 'session', id: 'p1' }), store, NOW);
@@ -1293,7 +1293,7 @@ describe('presentShell のアカウント', () => {
       expect(p.usage).toMatchObject({ fiveHour: 2, sevenDay: 53 });
       expect(p.usage.updatedLabel).not.toBeNull();
     });
-    it('名前が届いていない（古い相手、読み込み中）ときと、読み取り専用のときは、いまのアカウントを出す', () => {
+    it('名前が到着していない（古い接続先、読み込み中）ときと、読み取り専用のときは、いまのアカウントを出す', () => {
       const none = presentShell(at({ name: 'session', id: 'p1' }), { ...peerStore(null), accounts: { ...accountsFixture, currentId: 'a1' } }, NOW);
       expect(none.account?.shown.id).toBe('a1');
       const fallback = presentShell(at({ name: 'session', id: 'p1' }), { ...peerStore('会社', 'fallback'), accounts: { ...accountsFixture, currentId: 'a1' } }, NOW);
@@ -1333,7 +1333,7 @@ describe('presentShell のアカウント', () => {
     expect(p.account?.sessionId).toBeNull();
     expect(p.account?.working).toBe(false);
   });
-  it('会話の行がまだ Claude の形でも、実行中の写しが opencode と言っていれば、いまのアカウントを出す', () => {
+  it('会話の行がまだ Claude の形でも、実行中のコピーが opencode と言っていれば、いまのアカウントを出す', () => {
     const store: Store = { ...two(), accounts: { ...accountsFixture, currentId: 'a1' } };
     store.sessions = { ...store.sessions, o2: session('o2', { live: 'busy' }) };
     store.live = [{ sessionId: 'uo2', status: 'busy', name: null, nameSource: null, cwd: '/w/alpha', pid: 1, agent: 'opencode' }];
@@ -1352,26 +1352,26 @@ describe('ヘッダの使用量の切り替え（Codex の枠）', () => {
     store.sessions = { ...store.sessions, c1: session('c1', { provider: 'codex', live: 'busy' }), k1: session('k1', { live: 'busy' }) };
     return store;
   };
-  it('Codex の会話では Codex の枠を出し、頭の札は Codex。アカウントの切り替えは、いまのアカウントのまま', () => {
+  it('Codex の会話では Codex の枠を出し、頭のラベルは Codex。アカウントの切り替えは、いまのアカウントのまま', () => {
     const p = presentShell(at({ name: 'session', id: 'c1' }), withCodex(CODEX), NOW);
     expect(p.usage).toMatchObject({ fiveHour: 12, sevenDay: 31, agent: { key: 'codex' } });
     expect(p.usage.fiveHourLimit).toBeUndefined();
     expect(p.account?.shown.id).toBe('a1');
     expect(p.account?.sessionId).toBeNull();
   });
-  it('Claude の会話とホームでは Claude の枠を出し、Codex の枠があるときだけ頭の札 Claude を添える', () => {
+  it('Claude の会話とホームでは Claude の枠を出し、Codex の枠があるときだけ頭のラベル Claude を添える', () => {
     const store = withCodex(CODEX);
     expect(presentShell(at({ name: 'session', id: 'k1' }), store, NOW).usage).toMatchObject({ fiveHour: 82, sevenDay: 41, agent: { key: 'claude' } });
     expect(presentShell(initialState(), store, NOW).usage).toMatchObject({ agent: { key: 'claude' } });
   });
-  it('Codex の枠が無い（値が未着、切）ときは、Codex の会話でも Claude の枠のまま、札も出さない', () => {
+  it('Codex の枠が無い（値が未着、切）ときは、Codex の会話でも Claude の枠のまま、ラベルも出さない', () => {
     const store = withCodex(null);
     const p = presentShell(at({ name: 'session', id: 'c1' }), store, NOW);
     expect(p.usage.agent).toBeUndefined();
     expect(p.usage).toEqual(presentShell(initialState(), store, NOW).usage);
     expect(presentShell(at({ name: 'session', id: 'k1' }), store, NOW).usage.agent).toBeUndefined();
   });
-  it('切り替えの面に Codex の札を渡す。プランは頭を大文字にし、Codex の会話を開いているときだけ here', () => {
+  it('切り替えの面に Codex の項目を渡す。プランは頭を大文字にし、Codex の会話を開いているときだけ here', () => {
     const store = withCodex({ ...CODEX, fiveHour: { usedPercent: 88, resetsAt: FIVE_RESETS } });
     const home = presentShell(initialState(), store, NOW).account?.codex;
     expect(home).toMatchObject({ here: false, usage: { plan: 'Plus', fiveHour: { percent: 88, high: true }, sevenDay: { percent: 31, high: false } } });
@@ -1384,7 +1384,7 @@ describe('ヘッダの使用量の切り替え（Codex の枠）', () => {
     expect(presentShell(initialState(), store, NOW).account?.agent).toBe('claude');
     expect(presentShell(at({ name: 'session', id: 'c1' }), store, NOW).account?.agent).toBe('claude');
   });
-  it('Codex の枠が無いときは、面に Codex の札を渡さない', () => {
+  it('Codex の枠が無いときは、面に Codex の項目を渡さない', () => {
     expect(presentShell(initialState(), withCodex(null), NOW).account?.codex).toBeNull();
   });
 });
@@ -1514,8 +1514,8 @@ describe('presentSettings のフェーズ 3 の項目', () => {
 });
 
 describe('ヘッダーの使用制限（試作の H2）', () => {
-  // 「停止 N」の錠剤は外した（ホームの帯の実行中の行と重なる。2026-10-13 の決定、9b）。ゲージの時刻は残す。
-  it('使用制限で止まっているセッションがあれば、その枠のゲージに時刻を出す。「停止 N」の札は作らない', () => {
+  // 「停止 N」の錠剤は外した（ホームのバナーの実行中の行と重なる。2026-10-13 の決定、9b）。ゲージの時刻は残す。
+  it('使用制限で止まっているセッションがあれば、その枠のゲージに時刻を出す。「停止 N」のバッジは作らない', () => {
     const store = storeWith();
     const resetsAt = new Date(NOW).setHours(new Date(NOW).getHours() + 1, 50, 0, 0);
     const hm = `${String(new Date(resetsAt).getHours()).padStart(2, '0')}:50`;
@@ -1603,7 +1603,7 @@ describe('presentProject の右レール（端）', () => {
 });
 
 describe('presentSettings の既定値', () => {
-  it('設定がまだ届いていないときの要約器の既定と null の項目', () => {
+  it('設定がまだ到着していないときの要約器の既定と null の項目', () => {
     const p = presentSettings(initialState(), initialStore());
     expect(p).toMatchObject({ summaryEngine: 'off', summaryClaudeModel: 'haiku', summaryHourlyCap: 20 });
     expect(p.injection).toMatchObject({ askStatusAtEnd: true, liveHints: true, defaultModel: null });
@@ -1698,7 +1698,7 @@ describe('同期の Presenter（フェーズ 4）', () => {
   const shellSync = (sync: SyncStatusBody | null) => presentShell(initialState(), { ...initialStore(), sync }, NOW).sync;
   it('ヘッダーの同期状態は種別ごとに文言が変わる', () => {
     expect(shellSync(syncStatus({ pending: 2 }))).toEqual({ visible: true, state: 'idle', label: '同期 1 分前', pending: '未送信の変更 2', sweepPending: null, skipped: null, reason: null, once: false, title: '同期 1 分前、未送信の変更 2（クリックして同期の設定を開く）' });
-    // 同期を使っていないと届いたときは、同期オフと言う。
+    // 同期を使っていないと到着したときは、同期オフと言う。
     expect(shellSync(syncStatus({ state: 'off', url: null }))).toMatchObject({ visible: true, state: 'off', label: '同期オフ' });
     expect(shellSync(syncStatus({ state: 'pushing' }))).toMatchObject({ visible: true, state: 'pushing', label: '送信中' });
     expect(shellSync(syncStatus({ state: 'pulling' }))).toMatchObject({ state: 'pulling', label: '受信中' });
@@ -1707,7 +1707,7 @@ describe('同期の Presenter（フェーズ 4）', () => {
     // まだ一度も往復していない間は、時刻の代わりに準備中と出す。
     expect(shellSync(syncStatus({ lastPullAt: null, lastPushAt: null }))).toMatchObject({ state: 'idle', label: '同期の準備中' });
   });
-  it('同期の状態がまだ届いていない間（Store の sync が null）は、「同期オフ」と言い間違えないよう何も出さない', () => {
+  it('同期の状態がまだ到着していない間（Store の sync が null）は、「同期オフ」と言い間違えないよう何も出さない', () => {
     expect(shellSync(null)).toEqual({ visible: false, state: 'off', label: '', pending: null, sweepPending: null, skipped: null, reason: null, once: false, title: '' });
   });
   it('idle の最終時刻は pull を優先し、pull が無ければ push を採る', () => {
@@ -1724,7 +1724,7 @@ describe('同期の Presenter（フェーズ 4）', () => {
     expect(shellSync(syncStatus())).toMatchObject({ pending: null, sweepPending: null, skipped: null });
     expect(shellSync(null)).toMatchObject({ sweepPending: null, skipped: null });
   });
-  it('件数は title にも並べる。畳んでも読めるようにするため', () => {
+  it('件数は title にも並べる。折りたたんでも読めるようにするため', () => {
     expect(shellSync(syncStatus({ pending: 2, sweepPending: 1500, skipped: [{ key: 'k1', attempts: 3, message: 'x' }] })).title).toBe('同期 1 分前、未送信の変更 2、未送信のトランスクリプト 1500、送信に失敗したトランスクリプト 1（クリックして同期の設定を開く）');
   });
   it('語は設定の言語で言う（English）', () => {
@@ -1796,7 +1796,7 @@ describe('同期の Presenter（フェーズ 4）', () => {
     const p = presentSettings(initialState(), initialStore(), NOW).cloud;
     expect(p).toMatchObject({ configured: false, url: null, state: 'off', paused: false, pending: 0, lastPullAt: '不明' });
     expect(p.devices).toEqual([]);
-    // off が届いているだけの端末も「設定していない」と同じ扱いにする。
+    // off が到着しているだけの端末も「設定していない」と同じ扱いにする。
     expect(presentSettings(initialState(), { ...initialStore(), sync: syncStatus({ state: 'off', url: null }) }, NOW).cloud.configured).toBe(false);
     expect(presentSettings(initialState(), { ...initialStore(), sync: syncStatus({ state: 'off', url: null }) }, NOW).cloud.legacy).toBeNull();
   });
@@ -1805,8 +1805,8 @@ describe('同期の Presenter（フェーズ 4）', () => {
     expect(p.cloud.configured).toBe(false);
     expect(p.cloud.legacy).toEqual({ statusCommand: 'hangar cloud status', docUrl: expect.stringMatching(/^https:\/\/github\.com\/gaku1023\/agent-hangar\/blob\/main\/docs\/cloud-sync\.md#/) });
     // 節の名前は docs/cloud-sync.md の見出し（GitHub の見出しの印）と同じである。
-    expect(decodeURIComponent(p.cloud.legacy!.docUrl.split('#')[1]!)).toBe('090-への作り直し');
-    // 節の見出しの札と目次の行は、同じ短い語を要修正の色で出す。
+    expect(decodeURIComponent(p.cloud.legacy!.docUrl.split('#')[1]!)).toBe('090-への再構築');
+    // 節の見出しのバッジと目次の行は、同じ短い語を要修正の色で出す。
     expect(p.cloud.badge).toEqual({ text: '再構築が必要', tone: 'warn' });
     expect(p.toc.find((r) => r.id === 'cloud')).toMatchObject({ state: '再構築が必要', tone: 'warn' });
   });
@@ -1832,28 +1832,28 @@ describe('セッションのロック（フェーズ 4）', () => {
     const store: Store = { ...initialStore(), sessions: { s1: session('s1', { lock: lockDto({ heartbeatAt: NOW - 600_000, stale: true }) }) } };
     const p = presentSession(initialState(), store, NOW, 's1');
     expect(p.lock).toEqual({ deviceName: 'mini', stale: true, heartbeat: '10 分前', label: 'mini から応答がありません' });
-    // 相手の run を止めには行かないので、同じ run の続きである再開とフォークは閉じたままにする。
+    // 他の PC の run を止めには行かないので、同じ run の続きである再開とフォークは閉じたままにする。
     expect(p.canResume).toBe(false);
     expect(p.canResumeHere).toBe(true);
   });
-  it('stale のロックは、写しだけのセッションでもこの PC で再開ができる', () => {
+  it('stale のロックは、コピーだけのセッションでもこの PC で再開ができる', () => {
     const store: Store = { ...initialStore(), sessions: { s1: session('s1', { lock: lockDto({ stale: true }), remoteOnly: true, transcriptMtime: null }) } };
     expect(presentSession(initialState(), store, NOW, 's1')).toMatchObject({ remoteOnly: true, canResume: false, canResumeHere: true });
   });
-  it('生きているロックでも、写しの有無にかかわらずこの PC で再開を開ける（停止して引き継ぐ）', () => {
+  it('生きているロックでも、コピーの有無にかかわらずこの PC で再開を開ける（停止して引き継ぐ）', () => {
     const local: Store = { ...initialStore(), sessions: { s1: session('s1', { lock: lockDto({ stale: false }) }) } };
     expect(presentSession(initialState(), local, NOW, 's1').canResumeHere).toBe(true);
     const remote: Store = { ...initialStore(), sessions: { s1: session('s1', { lock: lockDto({ stale: false }), remoteOnly: true, transcriptMtime: null }) } };
     expect(presentSession(initialState(), remote, NOW, 's1').canResumeHere).toBe(true);
   });
-  it('写しだけで誰も動かしていなければ、この PC で再開ができる', () => {
+  it('コピーだけで誰も動かしていなければ、この PC で再開ができる', () => {
     const store: Store = { ...initialStore(), sessions: { s1: session('s1', { lock: null, remoteOnly: true, transcriptMtime: null }) } };
     const p = presentSession(initialState(), store, NOW, 's1');
     expect(p.lock).toBeNull();
     expect(p.canResumeHere).toBe(true);
     expect(p.canResume).toBe(false);
   });
-  it('手元に本文があってロックが無ければ普通に再開できる', () => {
+  it('ローカルに本文があってロックが無ければ普通に再開できる', () => {
     const store: Store = { ...initialStore(), sessions: { s1: session('s1') } };
     expect(presentSession(initialState(), store, NOW, 's1')).toMatchObject({ lock: null, remoteOnly: false, canResume: true, canResumeHere: false });
   });
@@ -1897,8 +1897,8 @@ describe('保持期間の言い方と期限', () => {
 });
 
 describe('presentShell のベル', () => {
-  // 保持期間の帯はヘッダーの下から無くなり、ベルの一覧の行になった（PR 29）。行の組み方は notices.test.ts が試す。
-  it('ベルの props を渡し、保持期間の帯の props は持たない', () => {
+  // 保持期間のバナーはヘッダーの下から無くなり、ベルの一覧の行になった（PR 29）。行の組み方は notices.test.ts が試す。
+  it('ベルの props を渡し、保持期間のバナーの props は持たない', () => {
     const p = presentShell(initialState(), { ...initialStore(), bootstrapped: true }, NOW);
     expect(p.notices).toMatchObject({ rows: [], unread: 0, label: '通知' });
     expect('retention' in p).toBe(false);
@@ -1921,7 +1921,7 @@ describe('presentRetentionDialog', () => {
     expect(p).toMatchObject({ title: 'トランスクリプトの保持期間を 1 年にします', lead: 'Claude Code の設定ファイルに、次の 1 行を追加します。', path: P.path, backupDir: P.backupDir + '/', otherPcs: false, shrinkNote: null, showOther: true });
     expect(p.bar).toMatchObject({ nowLabel: '現在 1.5 GB', projLabel: '1 年後に約 18 GB', freeLabel: '空き 400 GB', warn: false });
   });
-  it('控えの置き場は、Windows のパスなら \\ で閉じる', () => {
+  it('控えのディレクトリは、Windows のパスなら \\ で閉じる', () => {
     const backupDir = 'C:\\Users\\me\\.agent-hangar\\backups\\claude-config';
     expect(presentRetentionDialog(open(), st({ retentionPreview: { ...P, backupDir } }), NOW)!.backupDir).toBe(`${backupDir}\\`);
   });
@@ -1952,7 +1952,7 @@ describe('presentRetentionDialog', () => {
     const s = { ...initialState(), overlay: { kind: 'retention' as const, days: 365, from: 'banner' as const, reloaded: false, writing: false, previewError: 'x' } };
     expect(presentRetentionDialog(s, st({ retentionPreview: null }), NOW)!.previewError).toBe('x');
   });
-  it('見込みが空きの半分を超えたら警告にし、下見が届く前は差分を null にする', () => {
+  it('見込みが空きの半分を超えたら警告にし、下見が到着する前は差分を null にする', () => {
     const big = presentRetentionDialog(open(3650), st({ retentionPreview: { ...P, days: 3650, projectedBytes: 300e9 } }), NOW)!;
     expect(big.bar!.warn).toBe(true);
     expect(presentRetentionDialog(open(), st({ retentionPreview: null }), NOW)!.lines).toBeNull();
@@ -1972,14 +1972,14 @@ describe('presentSessionRow の本文の印', () => {
 
 describe('presentSessionRow の要約の見立て（B1）', () => {
   const judged = (state: SessionSummaryDto['state'], source: SessionSummaryDto['source'] = 'in_session') => session('a', { summary: { ...session('a').summary!, state, source } });
-  it('札はブロック中だけに出し、進行中と完了と中止は出さない', () => {
+  it('ラベルはブロック中だけに出し、進行中と完了と中止は出さない', () => {
     const store = initialStore();
     expect(presentSessionRow(judged('blocked'), store, NOW).summaryState).toEqual({ label: 'ブロック中', tone: 'blocked' });
     expect(presentSessionRow(judged('abandoned', 'post_hoc'), store, NOW).summaryState).toBeNull();
     expect(presentSessionRow(judged('in_progress'), store, NOW).summaryState).toBeNull();
     expect(presentSessionRow(judged('done'), store, NOW).summaryState).toBeNull();
   });
-  it('土台の要約の状態は生きているかどうかの写しで見立てではないので出さず、要約が無ければ出さない', () => {
+  it('土台の要約の状態は生きているかどうかのコピーで見立てではないので出さず、要約が無ければ出さない', () => {
     const store = initialStore();
     expect(presentSessionRow(judged('done', 'baseline'), store, NOW).summaryState).toBeNull();
     expect(presentSessionRow(session('a', { summary: null }), store, NOW).summaryState).toBeNull();
@@ -2017,7 +2017,7 @@ describe('presentSettings の会話の保持', () => {
     const p = presentSettings(initialState(), { ...initialStore(), retention: { ...R, days: 14, source: 'managed', writable: false, unwritableReason: '組織の設定で管理されています' } }, NOW).retention!;
     expect(p).toMatchObject({ writable: false, reason: '組織の設定で管理されています', valueLabel: '14 日' });
   });
-  it('まだ届いていなければ null', () => {
+  it('まだ到着していなければ null', () => {
     expect(presentSettings(initialState(), initialStore(), NOW).retention).toBeNull();
   });
 });
@@ -2036,7 +2036,7 @@ describe('presentToasts（入力待ちのカード）', () => {
     store.sessions.w1 = { ...store.sessions.w1!, activity: null };
     expect(presentToasts(state, store, NOW).waiting[0]?.question).toBeNull();
   });
-  it('許可待ちは見出しを替え、問いの場所に道具と命令を出す。リセット済みは続きを指示するよう言う（試作の K1）', () => {
+  it('許可待ちは見出しを替え、問いの場所にツールと命令を出す。リセット済みは続きを指示するよう言う（試作の K1）', () => {
     const store = waitingStore(['p1', 'r1']);
     store.sessions.p1 = { ...store.sessions.p1!, waitingFor: 'permission', permission: { tool: 'Bash', input: 'rm -rf ./build/cache', description: null } };
     store.sessions.r1 = { ...store.sessions.r1!, live: 'idle', limit: { kind: 'five_hour', resetsAt: NOW - 60_000, auto: false, reset: true } };
@@ -2045,7 +2045,7 @@ describe('presentToasts（入力待ちのカード）', () => {
     expect(p).toMatchObject({ reason: 'permission', ask: { tool: 'Bash', input: 'rm -rf ./build/cache' }, question: null });
     expect(r).toMatchObject({ reason: 'reset', question: '使用制限がリセットされました。続きを指示してください', ask: null });
   });
-  it('ホームを見ている間は出さない（要対応の札が言っている）', () => {
+  it('ホームを見ている間は出さない（要対応のカードが言っている）', () => {
     const state = { ...initialState(), screen: { name: 'home' as const }, waitingToasts: ['w1', 'w2'] };
     const p = presentToasts(state, waitingStore(['w1', 'w2']), NOW);
     expect(p.waiting).toEqual([]);
@@ -2079,7 +2079,7 @@ describe('presentToasts（入力待ちのカード）', () => {
     expect(presentToasts({ ...base, overlay: { kind: 'confirm', confirm: { kind: 'adoptSession', sessionId: 's1' } } }, store, NOW).blocked).toBe(true);
     expect(presentToasts({ ...base, overlay: { kind: 'newSession', projectId: null, scratch: true } }, store, NOW).blocked).toBe(true);
   });
-  it('起動後にモデルが見つからなかった札は、会話のモデルを provider/model で、接続先を表示名で出す（小窓の一覧がまだ無くても）', () => {
+  it('起動後にモデルが見つからなかった通知カードは、会話のモデルを provider/model で、接続先を表示名で出す（ポップオーバーの一覧がまだ無くても）', () => {
     const store = storeWith();
     store.sessions.oc = session('oc', { provider: 'opencode', projectId: 'alpha', stats: { ...session('oc').stats, model: 'lmstudio/qwen3.6-35b-a3b' } });
     const p = presentToasts({ ...initialState(), modelMissings: [{ sessionId: 'oc', model: 'qwen3.6-35b-a3b' }] }, store, NOW);
@@ -2092,8 +2092,8 @@ describe('presentToasts（入力待ちのカード）', () => {
     const toasts = [{ id: '1', level: 'error' as const, message: 'oops' }];
     expect(presentToasts({ ...initialState(), toasts }, storeWith(), NOW).toasts).toEqual(toasts);
   });
-  // 右下に積むのは入力待ちと、他の PC から届いたプロジェクトの札（PR 33）だけで、戻る時刻の札と通知の誘いはベルの一覧へ移った（PR 29）。
-  it('入力待ちとトーストと届いたプロジェクトの札と更新の札（更新後の札を含む）と未検証の opencode の版の札と参加リクエストの通知とスマホの「元に戻す」以外は渡さない（戻る時刻の札、通知の誘い）', () => {
+  // 右下に積むのは入力待ちと、他の PC から到着したプロジェクトの通知カード（PR 33）だけで、戻る時刻の通知カードと通知の誘いはベルの一覧へ移った（PR 29）。
+  it('入力待ちとトーストと到着したプロジェクトの通知カードと更新の通知カード（更新後の通知カードを含む）と未検証の opencode の版の通知カードと参加リクエストの通知とスマホの「元に戻す」以外は渡さない（戻る時刻の通知カード、通知の誘い）', () => {
     const store = { ...waitingStore(['w1']), notify: { available: true, on: false, blocked: false } };
     const p = presentToasts({ ...initialState(), waitingToasts: ['w1'] }, store, NOW);
     expect(Object.keys(p).sort()).toEqual(['arrived', 'blocked', 'codexVersion', 'contextShorts', 'heldEvents', 'join', 'modelMissings', 'more', 'openPrompts', 'opencodeVersion', 'phoneLaunchMore', 'phoneLaunches', 'phoneUndo', 'prepProgress', 'toasts', 'update', 'waiting', 'whatsNew']);
@@ -2102,7 +2102,7 @@ describe('presentToasts（入力待ちのカード）', () => {
     expect(p.phoneUndo).toBeNull();
     expect(p.phoneLaunches).toEqual([]);
     expect(p.phoneLaunchMore).toBe(0);
-    // 殻が updater を持たなければ、更新の札も更新後の札も出さない。
+    // Rust 側が updater を持たなければ、更新の通知カードも更新後の通知カードも出さない。
     expect(p.update).toBeNull();
     expect(p.whatsNew).toBeNull();
   });
@@ -2184,7 +2184,7 @@ describe('presentSessionRow のセッションの状態', () => {
     expect(pick(withState({ status: 'done', note: null, returnOn: '2026-10-02', returnTime: null, setBy: 'conversation', setAt: 1, candidate: null }))).toEqual({ state: 'done', returnOn: null, overdueDays: null, candidate: null, setBy: 'conversation' });
     expect(pick(withState({ status: 'archived', note: null, returnOn: null, returnTime: null, setBy: 'import', setAt: 1, candidate: null })).state).toBe('archived');
   });
-  // 同期や古い端末から、戻る日が欠けた・暦に無い・形の違う Paused が届く（Ruling 2A）。undefined や壊れた文字列を行に流さず null にする。
+  // 同期や古い端末から、戻る日が欠けた・暦に無い・形の違う Paused が到着する（Ruling 2A）。undefined や壊れた文字列を行に流さず null にする。
   it('Paused の戻る日が欠けた・暦に無い・形が違うときは、returnOn を null にして Paused のまま読む', () => {
     for (const bad of [null, '2026-02-30', 'いつか', '']) {
       expect(pick(withState({ status: 'paused', note: null, returnOn: bad, returnTime: null, setBy: 'user', setAt: 1, candidate: null })), String(bad)).toEqual({ state: 'paused', returnOn: null, overdueDays: null, candidate: null, setBy: 'user' });
@@ -2197,7 +2197,7 @@ describe('presentSessionRow のセッションの状態', () => {
   });
 });
 
-describe('戻る日と提案の札の文言', () => {
+describe('戻る日と提案のラベルの文言', () => {
   it('今日は「今日」、過ぎたものは「N 日過ぎ」、先のものは月日と曜日', () => {
     expect(returnOnLabel(ja, '2026-10-01', 0)).toBe('今日');
     expect(returnOnLabel(ja, '2026-09-28', 3)).toBe('3 日過ぎ');
@@ -2210,7 +2210,7 @@ describe('戻る日と提案の札の文言', () => {
     expect(returnOnLabel(ja, 'いつか', null)).toBe('日付なし');
     expect(returnOnLabel(ja, '', 0)).toBe('日付なし');
   });
-  it('提案の札は「Done にする？」か「Paused · 日？」', () => {
+  it('提案のラベルは「Done にする？」か「Paused · 日？」', () => {
     expect(candidateLabel(ja, { status: 'done', returnOn: null })).toBe('Done にする？');
     expect(candidateLabel(ja, { status: 'paused', returnOn: '2026-10-05' })).toBe('Paused · 10/5（月）？');
   });
@@ -2301,7 +2301,7 @@ describe('スマホから起動したセッション（試作 F1）', () => {
     expect(presentToasts(state, store, NOW).phoneLaunches!.map((c) => c.sessionId)).toEqual(['a2', 'a3', 'a4']);
   });
 
-  it('一覧の行と見出しの札に、ラベル「スマホから」を付け、Bypass permissions は「スマホから · Bypass permissions」', () => {
+  it('一覧の行と見出しのラベルに、ラベル「スマホから」を付け、Bypass permissions は「スマホから · Bypass permissions」', () => {
     const plain = phoneStore();
     const bypass = phoneStore({ fromPhone: { bypass: true } });
     expect(presentSessionRow(plain.sessions.s1!, plain, NOW).phone).toEqual({ label: 'スマホから', title: 'スマホから起動したセッション', bypass: false });
@@ -2325,7 +2325,7 @@ describe('opencodeModelChoice（前回の opencode のモデル）', () => {
     expect(opencodeModelChoice('', OC_OPTIONS)).toEqual({ model: '', reset: false });
     expect(opencodeModelChoice('opencode/gone-free', null)).toEqual({ model: 'opencode/gone-free', reset: false });
   });
-  // #698：opencode.json の既定がその PC で使えないときは、Zen の無料のモデルに寄せ、札にそのモデルを出す。
+  // #698：opencode.json の既定がその PC で使えないときは、Zen の無料のモデルに切り替え、ラベルにそのモデルを出す。
   const NO_DEFAULT = { ...OC_OPTIONS, models: [OC_OPTIONS.models[0]!, { id: 'opencode/deepseek-free', label: 'DeepSeek', group: 'OpenCode', provider: 'opencode', tools: true, context: null, cost: { input: 0, output: 0 } }], defaultModel: 'lmstudio/qwen3.6' };
   it('既定が一覧に無ければ、デフォルトの代わりに Zen の無料のモデルを選ぶ。戻した知らせは出さない', () => {
     expect(opencodeModelChoice('', NO_DEFAULT)).toEqual({ model: 'opencode/deepseek-free', reset: false });
@@ -2350,7 +2350,7 @@ describe('opencodeAgentNote（エージェントの一覧の opencode の説明�
 describe('要約の頭とエージェントの報告はツールの行にする', () => {
   const compact = 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n<system-reminder>\n<tools-used-before-summary>Bash, Edit, Read</tools-used-before-summary>\n</system-reminder>\nSummary:\n1. Primary Request and Intent:\n   - 直す';
   const opts = { showThinking: false, showRaw: false, subagents: [] };
-  it('要約の頭は札 compact、「ここまでの要約 · ツール 3 種」で、開くと Summary: の後ろと使ったツールが出る', () => {
+  it('要約の頭はラベル compact、「ここまでの要約 · ツール 3 種」で、開くと Summary: の後ろと使ったツールが出る', () => {
     const [it] = buildItems([{ kind: 'system', seq: 1, ts: 1, text: compact, subtype: 'compact_summary' }], opts, ja);
     expect(it).toMatchObject({ kind: 'tool', name: 'compact', view: { head: { main: 'ここまでの要約', dim: 'ツール 3 種' }, body: { kind: 'note', text: '1. Primary Request and Intent:\n   - 直す', tools: ['Bash', 'Edit', 'Read'] } } });
     const [en] = buildItems([{ kind: 'system', seq: 1, ts: 1, text: compact, subtype: 'compact_summary' }], opts, translator('en'));
@@ -2360,7 +2360,7 @@ describe('要約の頭とエージェントの報告はツールの行にする'
     const [it] = buildItems([{ kind: 'system', seq: 1, ts: 1, text: 'This session is being continued.\n\nあらすじ', subtype: 'compact_summary' }], opts, ja);
     expect(it).toMatchObject({ kind: 'tool', view: { head: { main: 'ここまでの要約', dim: null }, body: { kind: 'note', text: 'This session is being continued.\n\nあらすじ', tools: [] } } });
   });
-  it('エージェントの報告は札が送り手の名前で、行は本文の最初の行、開くと本文の全部', () => {
+  it('エージェントの報告はラベルが送り手の名前で、行は本文の最初の行、開くと本文の全部', () => {
     const [it] = buildItems([{ kind: 'system', seq: 2, ts: 1, text: '\nPR #764 になりました。\n\n- 未確認：CI', subtype: 'agent_message', from: 'general-purpose' }], opts, ja);
     expect(it).toMatchObject({ kind: 'tool', name: 'general-purpose', view: { head: { main: 'PR #764 になりました。', dim: null }, body: { kind: 'note', text: '\nPR #764 になりました。\n\n- 未確認：CI', tools: [] } } });
     const [anon] = buildItems([{ kind: 'system', seq: 2, ts: 1, text: '手が空きました', subtype: 'agent_message' }], opts, ja);

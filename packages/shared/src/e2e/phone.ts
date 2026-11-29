@@ -77,7 +77,7 @@ async function p256Bits(priv: CryptoKey, pub: CryptoKey): Promise<Uint8Array<Arr
   return new Uint8Array(await subtle().deriveBits({ name: 'ECDH', public: pub }, priv, 256));
 }
 
-/** 券の SHA-256 の hex。Worker の `mobile_pairings.code_hash` と同じ値で、PC は `GET /m/pairings/mine` の行と手元の券をこれで突き合わせる。 */
+/** 券の SHA-256 の hex。Worker の `mobile_pairings.code_hash` と同じ値で、PC は `GET /m/pairings/mine` の行とローカルの券をこれで突き合わせる。 */
 export async function phoneTicketHash(ticket: string): Promise<string> {
   return toHex(new Uint8Array(await subtle().digest('SHA-256', utf8.encode(ticket))));
 }

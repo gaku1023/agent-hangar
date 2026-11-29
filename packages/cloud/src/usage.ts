@@ -7,7 +7,7 @@ import type { CloudUsageBody, CloudUsagePart } from '@agent-hangar/shared';
  * 設計は docs/superpowers/specs/2026-10-02-cloud-usage-design.md の「1. Worker」。
  *
  * D1 にも R2 にも書かない（書けば、数えている書き込みそのものが増える）。
- * 写しは isolate のメモリに置く。isolate が替われば取り直すだけで、正しさには響かない。
+ * キャッシュは isolate のメモリに置く。isolate が替われば取り直すだけで、正しさには響かない。
  */
 type Configured = Extract<CloudUsageBody, { configured: true }>;
 type Today = NonNullable<Configured['today']>;
@@ -99,7 +99,7 @@ async function fetchMonth(d: Deps): Promise<Month> {
   };
 }
 
-/** 写しが生きていればそれを、無ければ取り直す。失敗は写さない。 */
+/** キャッシュが生きていればそれを、無ければ取り直す。失敗はキャッシュしない。 */
 async function part<T>(name: CloudUsagePart, slot: Memo<T> | undefined, fresh: boolean, load: () => Promise<T>, save: (m: Memo<T>) => void, now: number, errors: Configured['errors']): Promise<{ value: T | null; at: number | null }> {
   if (slot && fresh) return { value: slot.value, at: slot.at };
   try {
@@ -123,12 +123,12 @@ export async function collectUsage(d: Deps): Promise<Configured> {
   // 部分ごとの順に並べる（Promise.all の中で push される順は決まらない）。
   const order: CloudUsagePart[] = ['today', 'plan', 'month'];
   errors.sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));
-  // トークンが失効したら、写しが残っていても三つとも null にする（仕様の「5. setup」）。写しも捨てて、入れ直した後に取り直す。
+  // トークンが失効したら、キャッシュが残っていても三つとも null にする（仕様の「5. setup」）。キャッシュも捨てて、入れ直した後に取り直す。
   if (errors.some((e) => e.message === INVALID_TOKEN_MESSAGE)) {
     resetUsageMemo();
     return { configured: true, fetchedAt: d.now, today: null, plan: null, month: null, errors };
   }
-  // 出どころの時刻は今日の数のもの。プランと請求は 6 時間の写しなので、混ぜると今日の数まで古く見える。
+  // 出どころの時刻は今日の数のもの。プランと請求は 6 時間のキャッシュなので、混ぜると今日の数まで古く見える。
   const ats = [plan.at, month.at].filter((v): v is number => v !== null);
   return { configured: true, fetchedAt: today.at ?? (ats.length ? Math.min(...ats) : d.now), today: today.value, plan: plan.value, month: month.value, errors };
 }

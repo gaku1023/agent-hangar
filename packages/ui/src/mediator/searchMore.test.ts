@@ -43,7 +43,7 @@ describe('検索の「さらに読み込む」（search.more）', () => {
     expect(at(state, storeWith(50, 132), action({ type: 'search.more' })).effects).toEqual([]);
   });
 
-  it('ページ送りと件数の切り替えは、検索を問い合わせ直さない（ページ送りは手元の一覧のもの）', () => {
+  it('ページ送りと件数の切り替えは、検索を問い合わせ直さない（ページ送りはローカルの一覧のもの）', () => {
     expect(at(searching(), storeWith(50, 132), action({ type: 'search.page', page: 2 })).effects).toEqual([]);
     expect(at(searching(), storeWith(50, 132), action({ type: 'list.pageSize', size: 100 })).effects.filter((e) => e.kind === 'api.search')).toEqual([]);
   });

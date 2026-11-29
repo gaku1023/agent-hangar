@@ -27,8 +27,8 @@ beforeEach(() => { port = new FakeVoicePort(); actions = []; vi.clearAllMocks();
 const openMenu = () => fireEvent.click(screen.getByRole('button', { name: '統括のメニュー' }));
 function closeByMenu() { openMenu(); fireEvent.click(screen.getByRole('menuitem', { name: /統括を閉じる/ })); }
 
-describe('統括の柱の開き閉じ', () => {
-  it('畳んでいるときは丸 1 つで、押すと柱が pillarOpen で開く', () => {
+describe('統括のパネルの開き閉じ', () => {
+  it('折りたたんでいるときは丸 1 つで、押すとパネルが pillarOpen で開く', () => {
     mount(base(), false);
     expect(screen.queryByRole('region', { name: '統括' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '統括を開く' }));
@@ -42,7 +42,7 @@ describe('統括の柱の開き閉じ', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: '統括' })).toBeNull());
     expect(screen.getByRole('button', { name: '統括を開く' })).toBeInTheDocument();
   });
-  it('閉じる丸の横に ⌘⇧J の札を置き、閉じた丸のホバーにも出す', () => {
+  it('閉じる丸の横に ⌘⇧J のラベルを置き、閉じた丸のホバーにも出す', () => {
     const { container } = mount(base());
     const kbd = container.querySelector('.orch-top kbd');
     expect(kbd?.textContent).toMatch(/⌘⇧J|Ctrl/);
@@ -51,13 +51,13 @@ describe('統括の柱の開き閉じ', () => {
     mount(base({ statusLabel: '待機中' }), false);
     expect(screen.getByRole('button', { name: '統括を開く' }).getAttribute('title')).toMatch(/^待機中 .*(⌘⇧J|Ctrl)/);
   });
-  it('柱を開いたら、会話の読み込みを頼む', () => {
+  it('パネルを開いたら、会話の読み込みを頼む', () => {
     mount(base());
     expect(actions).toContainEqual({ type: 'orchestrator.open' });
   });
 });
 
-describe('統括の柱の開閉を mediator へ知らせる', () => {
+describe('統括のパネルの開閉を mediator へ知らせる', () => {
   it('開いたまま始めれば open: true を、閉じれば open: false を出す', () => {
     mount(base());
     expect(actions).toContainEqual({ type: 'orchestrator.pillar', open: true });
@@ -66,7 +66,7 @@ describe('統括の柱の開閉を mediator へ知らせる', () => {
   });
 });
 
-describe('統括の柱の中身', () => {
+describe('統括のパネルの中身', () => {
   it('上に方針の 1 行、その下に自動許可の記録を並べ、記録の行を押すとその会話へ移る', () => {
     mount(base({ policy: '読むだけなら通す', approvals: [{ id: 'a1', sessionId: 's9', title: '調べもの', tool: 'Read', head: '/a/b.ts' }] }));
     expect(screen.getByText('読むだけなら通す')).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe('統括の柱の中身', () => {
   });
 });
 
-describe('統括の柱の音声', () => {
+describe('統括のパネルの音声', () => {
   it('マイクの確定の文は印を付けずに、由来 voice-held で送る。途中の文は入力欄に出る', () => {
     vi.useFakeTimers();
     mount(base());
@@ -138,7 +138,7 @@ describe('統括の柱の音声', () => {
     fireEvent.click(screen.getByRole('button', { name: '音声で入力' }));
     expect(port.calls.slice(0, 2)).toEqual(['cancel', 'listen:ja']);
   });
-  it('音声で始まったターンの返答は、待機に戻ってから 1 度だけ読む。柱を開いた時点の返答は読まない', () => {
+  it('音声で始まったターンの返答は、待機に戻ってから 1 度だけ読む。パネルを開いた時点の返答は読まない', () => {
     const reply = { key: '2', text: '順調です' };
     const { update } = mount(base({ speak: { reply, notices: [], voiceOn: true } }));
     expect(port.calls.filter((c) => c.startsWith('speak'))).toEqual([]);
@@ -173,7 +173,7 @@ describe('統括の柱の音声', () => {
   });
 });
 
-describe('統括の柱のマイク（補助）', () => {
+describe('統括のパネルのマイク（補助）', () => {
   const voice = (o: Partial<import('@agent-hangar/shared').VoiceStateDto> = {}): import('@agent-hangar/shared').VoiceStateDto => ({ available: true, models: { state: 'ready', progress: 1 }, mode: 'off', phase: 'ambient', caption: null, speakingId: null, toggled: false, meeting: false, callable: true, ...o });
   it('available が偽なら今の MicButton が出る', () => {
     mount(base({ voice: voice({ available: false }) }));
@@ -191,7 +191,7 @@ describe('統括の柱のマイク（補助）', () => {
   });
 });
 
-describe('柱のメニュー（右上の丸）', () => {
+describe('パネルのメニュー（右上の丸）', () => {
   it('丸を押すとメニューが開き、頭に状態の行、項目は 会話を新しくする・停止・統括を閉じる', () => {
     mount(base({ statusLabel: 'アイドル' }));
     openMenu();
@@ -227,8 +227,8 @@ describe('柱のメニュー（右上の丸）', () => {
   });
 });
 
-describe('柱の上端の文脈の量の棒（案 A2）', () => {
-  it('量が分かれば上の帯の下端に棒を出し、幅は割合、札はトークン数', () => {
+describe('パネルの上端の文脈の量の棒（案 A2）', () => {
+  it('量が分かれば上のバーの下端に棒を出し、幅は割合、ラベルはトークン数', () => {
     const { container } = mount(base({ context: { ratio: 0.4, over: false, label: '文脈: 80k トークン' } }));
     const bar = container.querySelector('.orch-top .orch-context') as HTMLElement;
     expect(bar.getAttribute('aria-label')).toBe('文脈: 80k トークン');
@@ -247,7 +247,7 @@ describe('柱の上端の文脈の量の棒（案 A2）', () => {
 
 describe('新しい会話に切り替わったとき', () => {
   const r = (key: string, text: string) => ({ kind: 'assistant' as const, key, text });
-  it('前の会話の行を collapseOut で畳み、区切りの線を fadeIn で入れ、その下に新しい会話を積む', async () => {
+  it('前の会話の行を collapseOut で折りたたみ、区切りの線を fadeIn で入れ、その下に新しい会話を積む', async () => {
     const { container, update } = mount(base({ sessionId: 'o1', rows: [r('1', '前の話')] }));
     expect(container.querySelector('.orch-divider')).toBeNull();
     update(base({ sessionId: 'o2', rows: [], loading: true }));

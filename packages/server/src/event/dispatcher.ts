@@ -17,21 +17,21 @@ import { addEventRun, deleteBinding, expireBindings, failStaleRuns, finishEventR
  *   hook は外の webhook の結び付けに当たる。
  * - repo：GitHub の事実が repo を持たないときは、どの結び付けにも当てない。
  * - pr：結び付けが pr を持つなら、事実の number と同じものだけ。
- * - labels：結び付けが札を持つなら、事実の札のどれかと重なるものだけ。
+ * - labels：結び付けがラベルを持つなら、事実のラベルのどれかと重なるものだけ。
  * 大文字小文字は区別しない。
  *
  * 動き：
- * - 起こす：会話が Paused のときだけ起こし、起こしたら結び付けを消す。
- *   Paused でなければ起こさずに消す。
- *   atStart の山でも、1 回の山でも、結び付けごとに最新の 1 件だけで起こす。
+ * - 再開する：会話が Paused のときだけ再開し、再開したら結び付けを消す。
+ *   Paused でなければ再開せずに消す。
+ *   atStart の山でも、1 回の山でも、結び付けごとに最新の 1 件だけで再開する。
  *   動いていて渡せなかったときと、渡すのに失敗したときは、履歴に書く。
  *   結び付けは PR がまだ開いているときだけ残し、merged か closed のときは履歴を書いてから消す。
- * - 送る、作る、PR の持ち主へ送る：前の回が動いている間に届いた分は溜め、終わった後に 1 回にまとめて流す。
+ * - 送る、作る、PR の所有者へ送る：前の回が動いている間に到着した分は溜め、終わった後に 1 回にまとめて流す。
  *   1 時間に EVENT_HOURLY_MAX 回を超えて流そうとしたら、結び付けを held にして知らせる（履歴の error は held:hourly）。
- *   回数は手元の覚えで、起こし直すと数え直す。
+ *   回数はこの PC の覚えで、起動し直すと数え直す。
  *   atStart の山（hangar を閉じていた間に溜まった荷物）は、利用者が選ぶまで動かさず heldForUser に置く。
- * - merged か closed が来たら、その PR を見ている起こす結び付けを消す。
- *   merged を待つ結び付けは、先に起こす。
+ * - merged か closed が来たら、その PR を見ている再開する結び付けを消す。
+ *   merged を待つ結び付けは、先に再開する。
  *
  * handle は投げない。
  * 事実ごとの失敗は履歴に残す。
@@ -45,7 +45,7 @@ export type DispatcherDeps = {
   now(): number;
   language(): Language;
   /**
-   * 会話を起こす、または既存の会話へ送る。
+   * 会話を再開する、または既存の会話へ送る。
    * 既存の会話が動いていて送れなければ 'busy'。
    */
   launch(s: { prompt: string; target: ScheduleTarget; plannedAt: number }): Promise<{ sessionId: string } | 'busy'>;
@@ -56,7 +56,7 @@ export type DispatcherDeps = {
    * 分からなければ null（誰も自分とみなさない）。
    */
   me?: () => Promise<string | null>;
-  /** 利用者への知らせ（画面の札）。 */
+  /** 利用者への知らせ（画面の通知カード）。 */
   notify?: (message: string) => void;
   /**
    * 利用者が選ぶのを待つ事実を積んだ。
@@ -64,7 +64,7 @@ export type DispatcherDeps = {
    */
   onHeldForUser?: (count: number) => void;
   /**
-   * Paused の会話を、できごとで起こした。
+   * Paused の会話を、できごとで再開した。
    * 利用者が先に再開していた会話と、渡せなかった会話では呼ばない。
    * 画面が、その行が Active に入るときに 1 度だけ光らせるために使う。
    */
@@ -73,7 +73,7 @@ export type DispatcherDeps = {
   /**
    * 結び付けが消えた、または期限で消えた。
    * 受け箱を使う最後の結び付けが消えていれば、GitHub の webhook と受け箱を外す。
-   * 何が消えたかは store の預かりが持つので、引数は無い。
+   * 何が消えたかは store の保留分が持つので、引数は無い。
    * 投げても、dispatcher は続ける。
    */
   releaseHooks?: () => void;
@@ -118,13 +118,13 @@ type Unit = { pending: EventFacts[] };
 
 export class EventDispatcher {
   /**
-   * 動いている送る、作る（PR の持ち主へ送るは PR ごと）の単位。
+   * 動いている送る、作る（PR の所有者へ送るは PR ごと）の単位。
    * 溜めた事実はここに置く。
    */
   private readonly units = new Map<string, Unit>();
   private readonly waking = new Set<string>();
   /**
-   * 巡の終わりまで待たせている起こす事実。
+   * 周の終わりまで待たせている再開する事実。
    * 結び付けごとに最新の 1 件だけを持つ。
    */
   private readonly deferred = new Map<string, { b: BindingRow; facts: EventFacts }>();
@@ -134,7 +134,7 @@ export class EventDispatcher {
 
   constructor(private readonly d: DispatcherDeps) {}
 
-  /** 起動のときに、期限が過ぎた起こす結び付けを消し、前の回から動いたまま残った履歴を失敗で閉じる。 */
+  /** 起動のときに、期限が過ぎた再開する結び付けを消し、前の回から動いたまま残った履歴を失敗で閉じる。 */
   start(): void {
     try { expireBindings(this.d.db, this.d.now()); } catch (e) { this.d.onError?.(e); }
     try { failStaleRuns(this.d.db, this.d.now()); } catch (e) { this.d.onError?.(e); }
@@ -154,7 +154,7 @@ export class EventDispatcher {
    * 投げない。
    * 動きは裏で進み、すぐ返る。
    * more が真なら、巡がまだ続く。
-   * 起こすのは flushWakes まで待たせ、後のページにある新しい事実で上書きする。
+   * 再開するのは flushWakes まで待たせ、後のページにある新しい事実で上書きする。
    */
   async handle(events: PulledEvent[], opts: { more?: boolean } = {}): Promise<void> {
     const { db } = this.d;
@@ -188,7 +188,7 @@ export class EventDispatcher {
 
   /**
    * 巡の終わり。
-   * 待たせていた起こすを、結び付けごとに最新の 1 件で始める。
+   * 待たせていた再開するを、結び付けごとに最新の 1 件で始める。
    * 巡の途中で失敗しても呼ばれる。
    */
   flushWakes(): void {
@@ -256,9 +256,9 @@ export class EventDispatcher {
   }
 
   /**
-   * merged か closed の PR を見ている起こす結び付けを消す。
-   * 起こしている最中のもの（waking）と、巡の終わりを待たせているもの（deferred）は消さない。
-   * 起こし終えた wake が、結果を履歴に書いてから自分で消す。
+   * merged か closed の PR を見ている再開する結び付けを消す。
+   * 再開している最中のもの（waking）と、周の終わりを待たせているもの（deferred）は消さない。
+   * 再開し終えた wake が、結果を履歴に書いてから自分で消す。
    */
   private dropWakeBindingsOf(repo: string, number: number): void {
     let dropped = 0;
@@ -270,8 +270,8 @@ export class EventDispatcher {
   }
 
   /**
-   * Paused を起こす。
-   * 起こせた、または利用者が先に再開していたときは、結び付けを消す。
+   * Paused を再開する。
+   * 再開できた、または利用者が先に再開していたときは、結び付けを消す。
    * 動いていて渡せなかったとき、渡すのに失敗したときは、履歴に書く。
    * 結び付けは、PR がまだ開いているときだけ残す。
    * final（merged か closed）のときは、もう次の事実が来ないので、履歴を書いてから消す。
@@ -284,7 +284,7 @@ export class EventDispatcher {
       const sessionId = b.action.sessionId;
       const prompt = renderEventPrompt(b, [facts], this.d.language(), await this.me());
       // 準備のあいだや、巡の終わりを待つあいだに、会話が Paused を離れて結び付けが消えていることがある。
-      // 消えた結び付けでは、起こさず、履歴も書かない。
+      // 消えた結び付けでは、再開せず、履歴も書かない。
       if (!getBindingRow(db, b.id)) return;
       const record = (result: 'skipped' | 'failed', error?: string): void => {
         const runId = addEventRun(db, { bindingId: b.id, now: this.d.now(), result: 'running' });
@@ -306,7 +306,7 @@ export class EventDispatcher {
       if (got === 'woken') {
         try { this.d.onWoken?.(sessionId); } catch (e) { this.d.onError?.(e); }
       }
-      // 起こした、または利用者が先に再開していた。
+      // 再開した、または利用者が先に再開していた。
       // どちらも役目は終わり。
       deleteBinding(db, b.id, this.d.now());
       this.released();
@@ -316,7 +316,7 @@ export class EventDispatcher {
   }
 
   /**
-   * 閉じた PR の起こすが失敗した。
+   * 閉じた PR の再開するが失敗した。
    * もう次の事実が来ないので、会話の名前を添えて知らせ、結び付けを消す。
    */
   private giveUpWake(b: BindingRow, sessionId: string): void {
@@ -332,7 +332,7 @@ export class EventDispatcher {
 
   /**
    * 送る、作る系の事実を、動いている回があれば溜め、無ければ新しく流す。
-   * PR の持ち主へ送るは PR ごとに分ける。
+   * PR の所有者へ送るは PR ごとに分ける。
    */
   private enqueue(b: BindingRow, facts: EventFacts[]): void {
     const groups = new Map<string, EventFacts[]>();

@@ -25,7 +25,7 @@ describe('模擬 LLM の筋書き', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  /** 1 回頼み、SSE から道具の名前（無ければ文）を読む。 */
+  /** 1 回頼み、SSE からツールの名前（無ければ文）を読む。 */
   async function next(messages: Msg[], tools = TOOLS): Promise<{ tool: string | null; text: string }> {
     const r = await fetch(`${llm.url}/v1/chat/completions`, {
       method: 'POST',
@@ -47,10 +47,10 @@ describe('模擬 LLM の筋書き', () => {
     { role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name, arguments: '{}' } }] },
     { role: 'tool', tool_call_id: id, content: result },
   ];
-  /** opencode 2.1.4 が、hangar の MCP の道具が後から増えたときにターンの途中へ差し込む知らせ（利用者の発言として届く）。 */
+  /** opencode 2.1.4 が、hangar の MCP のツールが後から増えたときにターンの途中へ差し込む知らせ（利用者の発言として到着する）。 */
   const CATALOG_NOTICE = 'The Code Mode tool catalog has changed.\n\nNew tools are available in addition to those previously listed:\n  - tools.hangar.set_turn_intent({\n  text: string,\n}): Promise<unknown> // Record what this turn is about.';
 
-  it('TURN は shell から始め、道具の結果の数で先へ進む', async () => {
+  it('TURN は shell から始め、ツールの結果の数で先へ進む', async () => {
     expect((await next([{ role: 'system', content: 'sys' }, { role: 'user', content: PROMPT_TURN }])).tool).toBe('shell');
     expect((await next([{ role: 'user', content: PROMPT_TURN }, ...called('a', 'shell', `${LIVE_ECHO}\n`)])).tool).toBe('execute');
     expect((await next([{ role: 'user', content: PROMPT_TURN }, ...called('a', 'shell', 'x')], TOOLS.filter((t) => t !== 'execute'))).tool).toBe('write');

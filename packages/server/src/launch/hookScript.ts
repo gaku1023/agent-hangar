@@ -4,15 +4,15 @@ import path from 'node:path';
 export const HOOK_SCRIPT_NAME = 'hangar-hook.mjs';
 
 /**
- * hangar が起こした claude の hook が起こす台本。
+ * hangar が起動した claude の hook が起動するスクリプト。
  * 標準入力に来た hook の入力を、そのまま hangar のサーバの `/mcp/s/<id>/hook` へ送る（provider/claude-code/launch/hookSettings.ts）。
  * 宛先と鍵は、引数に渡した MCP の設定ファイル（0600）から読む。鍵を argv にも設定にも載せないためである。
  * 許可の確認（PermissionRequest）だけは、送ったあとに /decision で答えを待つ（sessions/hookDecisions.ts）。
- * 答えが来れば標準出力に書く。claude は札を出さずに、その答えを使う。
- * 来なければ（hangar が止まっている、待ちが閉じた、親の claude が消えた）何も書かず、札は画面に残る。
+ * 答えが来れば標準出力に書く。claude は確認を出さずに、その答えを使う。
+ * 来なければ（hangar が止まっている、待ちが閉じた、親の claude が消えた）何も書かず、確認は画面に残る。
  * 何があっても失敗は出さず、0 で抜ける。hangar が止まっている間も、claude の画面に失敗を出さない。
  * 依存を持たない。node 18 からある fetch だけを使う。
- * 台本の中の注記は英語にする。利用者の置き場に置くファイルの中身で、画面の文言ではないためである。
+ * スクリプトの中の注記は英語にする。利用者のディレクトリに置くファイルの中身で、画面の文言ではないためである。
  */
 export function hookScript(): string {
   return [
@@ -59,8 +59,8 @@ export function hookScript(): string {
 }
 
 /**
- * <home>/bin に台本を置き、そのパスを返す。中身が同じなら書かない。
- * node は台本を最初に全部読んでから走るので、その場で書き換えてよい。
+ * <home>/bin にスクリプトを置き、そのパスを返す。中身が同じなら書かない。
+ * node はスクリプトを最初に全部読んでから走るので、その場で書き換えてよい。
  */
 export function ensureHookScript(home: string): string {
   const dir = path.join(home, 'bin');

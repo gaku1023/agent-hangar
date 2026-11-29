@@ -31,14 +31,14 @@ describe('routes', () => {
     expect(body.index.phase).toBe('idle');
     expect(body.version).toBe('0.0.0-test');
   });
-  it('預かりの口があれば、bootstrap が預かりを運ぶ。口が無ければ項目ごと運ばない', async () => {
+  it('保留の口があれば、bootstrap が保留を運ぶ。口が無ければ項目ごと運ばない', async () => {
     expect((await json(await get('/api/bootstrap'))).body).not.toHaveProperty('peerQueued');
     const queued = { s1: [{ queueId: 'q1', from: { deviceId: 'pc-b', deviceName: 'Mac' }, text: 'x', images: 0, at: 1, state: 'waiting' }] };
     const withQueue = createApp({ ...t.deps, peerQueued: () => queued as never });
     const r = await withQueue.request('/api/bootstrap', { headers: H });
     expect((await r.json()).peerQueued).toEqual(queued);
   });
-  it('札の口があれば、bootstrap が待っている札を運ぶ。口が無ければ項目ごと運ばない', async () => {
+  it('確認の口があれば、bootstrap が待っている確認を運ぶ。口が無ければ項目ごと運ばない', async () => {
     expect((await json(await get('/api/bootstrap'))).body).not.toHaveProperty('peerAsks');
     const asks = { s1: { askId: 'A', kind: 'permission', options: [], multi: false, allowText: false } };
     const r = await createApp({ ...t.deps, peerAsks: () => asks as never }).request('/api/bootstrap', { headers: H });

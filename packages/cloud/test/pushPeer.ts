@@ -1,6 +1,6 @@
 /**
  * 試験の中のブラウザ（Web Push の受け手）の役である。
- * 購読の鍵ペア（ECDH P-256）と auth を作り、RFC 8291（aes128gcm）の手順で届いた本文を開く。
+ * 購読の鍵ペア（ECDH P-256）と auth を作り、RFC 8291（aes128gcm）の手順で受信した本文を開く。
  * Worker の実装（src/webpush.ts）を使わずに、RFC の手順をここで別に書く。
  */
 

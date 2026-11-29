@@ -5,7 +5,7 @@ export const projectScreenJa: AreaDictionary<typeof projectScreenKeys> = {
   'projectScreen.page.notFound': 'プロジェクトが見つかりません',
   'projectScreen.status.label': 'プロジェクトのステータス',
   'projectScreen.status.activeHint': '進行中のもの',
-  'projectScreen.status.pausedHint': '一時的に止めているもの',
+  'projectScreen.status.pausedHint': '一時停止中のもの',
   'projectScreen.status.doneHint': '完了したもの',
   'projectScreen.status.archivedHint': '一覧に表示しないもの',
   'projectScreen.quick.start': 'クイックセッションを開始',

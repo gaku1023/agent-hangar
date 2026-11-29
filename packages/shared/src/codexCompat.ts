@@ -25,17 +25,17 @@ export const codexEnabledOf = (s: { codexEnabled?: boolean }): boolean => s.code
 /** 外のターミナルの codex コマンドを hangar 経由で起動するか（シェルの包み、macOS と Linux だけ）。既定は切で、true のときだけ入りとして読む。 */
 export const codexInterceptOf = (s: { codexIntercept?: boolean }): boolean => s.codexIntercept === true;
 
-/** Claude Code の指示（CLAUDE.md）と MCP の登録を、起動のときに渡すか。指示は入、MCP は切が既定（2026-10-28 に利用者が決めた）。真偽値でない値は既定に寄せる。 */
+/** Claude Code の指示（CLAUDE.md）と MCP の登録を、起動のときに渡すか。指示は入、MCP は切が既定（2026-10-28 に利用者が決めた）。真偽値でない値は既定に揃える。 */
 export const codexShareOf = (s: { codexShareInstructions?: boolean; codexShareMcp?: boolean }): { instructions: boolean; mcp: boolean } => ({ instructions: s.codexShareInstructions !== false, mcp: s.codexShareMcp === true });
 
-/** システムプロンプトへの追記。無い項目と知らない値は既定（最小限）に寄せる。 */
+/** システムプロンプトへの追記。無い項目と知らない値は既定（最小限）に揃える。 */
 export const codexInjectionOf = (s: { codexInjection?: CodexInjection }): CodexInjection => (isCodexInjection(s.codexInjection) ? s.codexInjection : DEFAULT_CODEX_INJECTION);
 
 /**
- * 手元の codex の検出の結果（server の provider/codex/compat/version.ts の LocalCodex.status）。
+ * ローカルの codex の検出の結果（server の provider/codex/compat/version.ts の LocalCodex.status）。
  * found は PATH に codex があるか、version は `codex --version` から読めた版（読めなければ null）、
  * verified は版が確かめた範囲の中にあるか（見つからないときと版が読めないときは false）、
- * loggedIn は `codex login status` が 0 で終わったか（0 以外は false、時間切れで分からないときは null、見つからないときと起こせないときは false）。
+ * loggedIn は `codex login status` が 0 で終わったか（0 以外は false、時間切れで分からないときは null、見つからないときと起動できないときは false）。
  */
 export type CodexStatusDto = { found: boolean; version: string | null; verified: boolean; loggedIn: boolean | null };
 

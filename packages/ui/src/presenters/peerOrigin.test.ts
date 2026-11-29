@@ -9,29 +9,29 @@ const win = { deviceId: 'pc-win', deviceName: 'Win' };
 const q = (id: string, from = mac, over: Partial<PeerChatQueued> = {}): PeerChatQueued => ({ queueId: id, from, text: 'x', images: 0, at: 1, state: 'waiting', ...over });
 
 describe('元の PC の側の表示（presentPeerOrigin）', () => {
-  it('預かりが無ければ null', () => {
+  it('保留が無ければ null', () => {
     expect(presentPeerOrigin(initialStore(), 's1', t)).toBeNull();
   });
 
-  it('peerChat.queue で帯の文が出て、空の知らせで畳む', () => {
+  it('peerChat.queue でバナーの文が出て、空の知らせで撤去する', () => {
     let s = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a'), q('b')] });
-    expect(presentPeerOrigin(s, 's1', t)).toEqual({ band: 'Mac から 2 件を預かっています。止まったら渡します', flash: null });
+    expect(presentPeerOrigin(s, 's1', t)).toEqual({ band: 'Mac から 2 件を保留しています。作業が終了したら送信します', flash: null });
     s = applyServerEvent(s, { type: 'peerChat.queue', sessionId: 's1', queued: [] });
     expect(presentPeerOrigin(s, 's1', t)).toBeNull();
     expect(s.peerQueued).toEqual({});
   });
 
-  it('預かりは会話ごとに持ち、ほかの会話には出ない', () => {
+  it('保留は会話ごとに持ち、ほかの会話には出ない', () => {
     const s = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     expect(presentPeerOrigin(s, 's2', t)).toBeNull();
   });
 
   it('送り主が複数なら、名前を並べる（同じ PC は 1 回）', () => {
     const s = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a', mac), q('b', win), q('c', mac)] });
-    expect(presentPeerOrigin(s, 's1', t)!.band).toBe('Mac、Win から 3 件を預かっています。止まったら渡します');
+    expect(presentPeerOrigin(s, 's1', t)!.band).toBe('Mac、Win から 3 件を保留しています。作業が終了したら送信します');
   });
 
-  it('peerChat.delivered で札の文と鍵を持つ。預かりが空でも札は残る', () => {
+  it('peerChat.delivered で通知の文と鍵を持つ。保留が空でも通知は残る', () => {
     let s = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     s = applyServerEvent(s, { type: 'peerChat.queue', sessionId: 's1', queued: [] });
     s = applyServerEvent(s, { type: 'peerChat.delivered', sessionId: 's1', from: mac, at: 1234 });
@@ -44,7 +44,7 @@ describe('元の PC の側の表示（presentPeerOrigin）', () => {
     expect(presentPeerOrigin(s, 's1', en)!.flash!.text).toBe('Sent from Mac');
   });
 
-  it('会話が消えたら、預かりも札も捨てる', () => {
+  it('会話が消えたら、保留も通知も捨てる', () => {
     let s = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     s = applyServerEvent(s, { type: 'peerChat.delivered', sessionId: 's1', from: mac, at: 5 });
     s = applyServerEvent(s, { type: 'session.removed', id: 's1' });
@@ -52,19 +52,19 @@ describe('元の PC の側の表示（presentPeerOrigin）', () => {
     expect(s.peerDelivered).toEqual({});
   });
 
-  it('同じ預かりの配り直しでは Store を作り直さない', () => {
+  it('同じ保留の配り直しでは Store を作り直さない', () => {
     const a = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     const b = applyServerEvent(a, { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     expect(b).toBe(a);
   });
 
-  it('bootstrap が預かりを運べば、帯の元が戻る。運ばなければ（古いサーバ）空になる', () => {
+  it('bootstrap が保留を運べば、バナーの元が戻る。運ばなければ（古いサーバ）空になる', () => {
     const a = applyServerEvent(initialStore(), { type: 'peerChat.queue', sessionId: 's1', queued: [q('a')] });
     const empty = { device: { id: 'd', name: 'm' }, settings: {}, projects: [], sessions: [], live: [], runs: [], tabs: [], todos: [], artifacts: [], summaryPending: [], deleteApprovals: [], schedules: [], index: { phase: 'idle', done: 0, total: 0 }, version: '0', sync: null, devices: [], retention: null, cloudUsage: null, accounts: null, home: '/h', interrupted: null };
-    // 取りこぼした空の知らせで古い帯が残らないよう、bootstrap の値で置き換える。
+    // 取りこぼした空の知らせで古いバナーが残らないよう、bootstrap の値で置き換える。
     expect(applyBootstrap(a, empty as never).peerQueued).toEqual({});
     const b = applyBootstrap(initialStore(), { ...empty, peerQueued: { s1: [q('a'), q('b')] } } as never);
-    expect(presentPeerOrigin(b, 's1', t)).toEqual({ band: 'Mac から 2 件を預かっています。止まったら渡します', flash: null });
+    expect(presentPeerOrigin(b, 's1', t)).toEqual({ band: 'Mac から 2 件を保留しています。作業が終了したら送信します', flash: null });
     expect(presentPeerOrigin(b, 's2', t)).toBeNull();
   });
 });

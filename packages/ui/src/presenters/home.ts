@@ -24,48 +24,48 @@ import { candidateLabel, returnHasCome, returnKey, returnOnLabel, sortSessions }
 import { presentSessionList, type SessionListProps } from './sessions.ts';
 
 /**
- * 要対応の札。入力待ちのセッション 1 件につき 1 枚。
- * answer は札から答える手である。
+ * 要対応のカード。入力待ちのセッション 1 件につき 1 枚。
+ * answer は確認から答える手である。
  * terminal は hangar の生きた run があり、その端末を開いて答えられること。
  * 入力待ちはマシン全体の Claude のレジストリから来るので、hangar の run が無いものも載る。
  * attach は Claude のバックグラウンドのサービスが持つもので、hangar からつないで答えられる。
  * adopt は別のターミナル（VS Code など）で動くもので、引き取れば hangar の端末で答えられる。
  * どれでもなければ null で、端末は開けない。
- * reason は止まっている理由（試作 stop-reason-proto の B1）。permission は許可待ちで、permission にその中身（道具と命令）を持つ。
+ * reason は止まっている理由（試作 stop-reason-proto の B1）。permission は許可待ちで、permission にその中身（ツールと命令）を持つ。
  * reset はリセット済みで、waited はリセットの時刻からの経過になる。どちらでもなければ問いの入力待ちである。
  */
 export type AttentionCard = { id: string; name: string; projectName: string | null; waited: string; question: string; answer: 'terminal' | 'attach' | 'adopt' | null; reason?: StopReason | null; permission?: PermissionAskDto | null;
   /** エージェントの絵の種類（presenters/agentIcon.ts の rowAgent）。絵を出さないときは省く。 */
   agent?: AgentIconKind | null;
-  /** この PC の会話の札（許可と質問）。あれば「答える」は行の下に札を開き、無ければ端末を開く。答えられない札は載せない。 */
+  /** この PC の会話の確認（許可と質問）。あれば「答える」は行の下に確認を開き、無ければ端末を開く。答えられない確認は載せない。 */
   ask?: AskCardModel;
 };
 /**
- * 実行中の札。
+ * 実行中のカード。
  * intent は Claude がこのターンに書いた意図の 1 文で、書かれていなければ null である（右の欄の「いま」と同じもの。presenters/live.ts）。
- * activity があれば墨の帯にツールと対象を、無ければ note の一言を出す。
+ * activity があれば墨のバナーにツールと対象を、無ければ note の一言を出す。
  * aside は裏だけ動いていること。そのときは activity も intent も出さず、note で裏のものと指揮役が空いていることを言う。
  * limit は使用制限でリセットを待っていること。text は枠とリセットの時刻と自動で続くか、left はリセットまでの残り（過ぎていれば空）である。
  * meta は行のプロジェクト名である（モデルと effort は出さない、2026-10-24 の決定）。
  * idleFor はアイドルのとき最後の返答からの時間で、行の右に時刻だけを出す（本文の一言は持たない）。アイドルでなければ null。
  */
 export type RunningCard = { id: string; name: string; live: LiveStatus | null; aside: boolean; elapsed: string; meta: string; intent: string | null; activity: { tool: string; summary: string } | null; note: string | null; idleFor: string | null; contextPercent: number | null; contextLabel: string; limit?: { text: string; left: string } | null;
-  /** git の札（試作の 2-2 の A）。右端の、経過とコンテキストの左に置く。まだ届いていないものと git でないものは null。省けば出さない。 */
+  /** git のラベル（試作の 2-2 の A）。右端の、経過とコンテキストの左に置く。まだ到着していないものと git でないものは null。省けば出さない。 */
   git?: GitChipProps | null;
   /** エージェントの絵の種類（presenters/agentIcon.ts の rowAgent）。絵を出さないときは省く。 */
   agent?: AgentIconKind | null };
 /**
- * 今日戻るの札（C1）。要対応の札の並びに、入力待ちの札の後ろで置く。
+ * 今日戻るのカード（C1）。要対応のカードの並びに、入力待ちのカードの後ろで置く。
  * 戻る時点が来た Paused 1 件につき 1 枚。日付だけのものはその日の朝から、時刻つきのものは時刻を過ぎてから出す（returnHasCome）。
  * 日付なしは出さない（利用者が選んだもの。一覧の Paused で見る）。暦に無い日のものは、利用者が決めるまで出す（returnOn と overdueDays は null）。
- * 動いているセッションは入力待ちか実行中の札に出るので、ここには重ねない。
- * Paused は休みになっても止めない（parked にならない）ので、Claude が残っている間は実行中の札に出て、ここには出ない。
+ * 動いているセッションは入力待ちか実行中のカードに出るので、ここには重ねない。
+ * Paused は休みになっても止めない（parked にならない）ので、Claude が残っている間は実行中のカードに出て、ここには出ない。
  */
 export type ReturnCard = { id: string; name: string; projectName: string | null; reason: string; returnOn: string | null; returnTime: string | null; overdueDays: number | null; due: boolean; pastMin: number | null };
 /** 確かめるの行のうち、TODO の完了の候補。押すとそのプロジェクトへ移る。 */
 export type TodoConfirmCard = { kind: 'todo'; id: string; text: string; projectId: string; projectName: string; sessionName: string; ago: string; note: string };
 /**
- * 確かめるの行のうち、セッションの状態の提案（Q3）。label は行の頭の札の文言（「Done にする？」「Paused · 10/3（土）？」）。
+ * 確かめるの行のうち、セッションの状態の提案（Q3）。label は行の頭のラベルの文言（「Done にする？」「Paused · 10/3（土）？」）。
  * 確定、日を変える（Paused のときだけ）、却下を行から押せる。名前を押すとそのセッションを開く。
  * source は提案の出どころ（会話の中か、事後の要約か）、daysLeft は Done の提案が自動で確定するまでの残りの日数で、Paused の提案では null（2026-10-13 の決定、知らせの 9d）。
  */
@@ -73,17 +73,17 @@ export type SessionConfirmCard = { kind: 'session'; id: string; name: string; pr
 /** 確かめるの行。TODO の候補とセッションの提案を、候補になった時刻の古い順に混ぜる。 */
 export type ConfirmCard = TodoConfirmCard | SessionConfirmCard;
 /**
- * 未読の札（エージェントが notify_user で知らせた会話）。latest は知らせの最後の文、ago はその時刻からの経過、count はたまった数。
+ * 未読のカード（エージェントが notify_user で知らせた会話）。latest は知らせの最後の文、ago はその時刻からの経過、count はたまった数。
  * live は点の状態で、Done や Archived でも未読は残るので、休みとして出す。
  */
 export type UnreadCard = { id: string; name: string; projectName: string | null; live: LiveStatus | null; aside: boolean; latest: string; ago: string; count: number; agent?: AgentIconKind | null;
   /**
-   * 統括の会話。帯の行の先頭を統括の絵にする。current は今の統括の会話で、押すと会話の画面ではなく統括の柱を開く。
-   * 前の統括の会話（作り直しや auto で切り替わる前に積んだ未読）は柱に出ないので、押すと会話の画面を開く（開けば既読になる）。
+   * 統括の会話。バナーの行の先頭を統括の絵にする。current は今の統括の会話で、押すと会話の画面ではなく統括のパネルを開く。
+   * 前の統括の会話（作り直しや auto で切り替わる前に積んだ未読）はパネルに出ないので、押すと会話の画面を開く（開けば既読になる）。
    */
   orchestrator?: 'current' | 'past' };
 /**
- * 帯の引き出しの行になる 5 つの群の中身。要対応（入力待ちと今日戻る）、未読、確認待ち、実行中である。
+ * バナーの引き出しの行になる 5 つの群の中身。要対応（入力待ちと今日戻る）、未読、確認待ち、実行中である。
  * 引き出しの行は presentHomeBand が作る。
  */
 export type HomeCards = { attention: AttentionCard[]; returning: ReturnCard[]; confirm: ConfirmCard[]; running: RunningCard[]; /** 未読の会話。無ければ空として読む。 */ unread?: UnreadCard[] };
@@ -120,7 +120,7 @@ export function returnsNow(store: Store, s: SessionDto, now: number, alive: Set<
 }
 
 /**
- * 今日戻るの札の並び。ホームの帯が読む。ヘッダーの注意（presenters/notices.ts）には入れない（2026-10-13 の決定、9a）。
+ * 今日戻るのカードの並び。ホームのバナーが読む。ヘッダーの注意（presenters/notices.ts）には入れない（2026-10-13 の決定、9a）。
  * alive は hangar の run が生きているセッションで、生きているものは出さない。
  */
 export function returningCards(store: Store, now: number, alive: Set<string> = runningSessionIds(store)): ReturnCard[] {
@@ -128,9 +128,9 @@ export function returningCards(store: Store, now: number, alive: Set<string> = r
   const name = (s: SessionDto) => s.name ?? tr('common.label.noName');
   const projectName = (s: SessionDto) => (s.projectId && store.projects[s.projectId] ? projectDisplayName(store.projects[s.projectId]!, tr) : null);
   // 今日戻る（C1）。戻る日の古い順で、壊れた日を先頭に、同じ日の中は時刻の早い順（時刻なしは最後）、同じ時点は新しい順にする。
-  // 「今日」は手元の暦で、期間の「今日」（mediator/screen.ts の periodStart(1, now)）と同じ境にする。
+  // 「今日」はローカルの暦で、期間の「今日」（mediator/screen.ts の periodStart(1, now)）と同じ境にする。
   const keyOf = (s: SessionDto) => returnKey({ returnOn: s.state?.returnOn ?? null, returnTime: s.state?.returnTime ?? null });
-  // 戻る札は Paused だけなので、集計の並び（hotSessions）から拾う。
+  // 戻るカードは Paused だけなので、集計の並び（hotSessions）から取得する。
   return hotSessions(store.sessions)
     .filter((s) => returnsNow(store, s, now, alive))
     .sort((a, b) => keyOf(a).localeCompare(keyOf(b)) || (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0))
@@ -138,7 +138,7 @@ export function returningCards(store: Store, now: number, alive: Set<string> = r
       const on = s.state?.returnOn ?? null;
       const r = on !== null && isReturnOn(on) ? on : null;
       const t = r !== null && typeof s.state?.returnTime === 'string' && isReturnTime(s.state.returnTime) ? s.state.returnTime : null;
-      // 当日の時刻つきは、時刻を過ぎてから札に出す（2026-10-13。時刻の前は一覧の行に枠だけの札が出る）。
+      // 当日の時刻つきは、時刻を過ぎてからカードに出す（2026-10-13。時刻の前は一覧の行に枠だけのラベルが出る）。
       return { id: s.id, name: name(s), projectName: projectName(s), reason: s.state?.note || tr('home.card.noReason'), returnOn: r, returnTime: t, overdueDays: r ? overdueDays(r, now) : null, due: r === null || returnDue(r, t, now), pastMin: r ? returnPastMinutes(r, t, now) : null };
     });
 }
@@ -152,7 +152,7 @@ export function presentHome(_state: State, store: Store, now: number): HomeCards
   // ほかの PC で動いている会話（ロックのあるもの）も実行中に出す。
   const local = runningSessionIds(store);
   const alive = aliveAnywhere(store);
-  // 入力待ち、提案、実行中だけを拾うので、全件ではなく集計の並び（hotOrAlive）を見る。
+  // 入力待ち、提案、実行中だけを取得するので、全件ではなく集計の並び（hotOrAlive）を見る。
   const sessions = hotOrAlive(store, alive);
 
   // 長く待っているものほど先に答えたいので、最後に動いた時刻の古い順に並べる。
@@ -182,14 +182,14 @@ export function presentHome(_state: State, store: Store, now: number): HomeCards
     ...candidates.map(({ todo, c }): { at: number; card: ConfirmCard } => ({ at: todo.candidate!.at, card: { kind: 'todo', id: todo.id, text: todo.text, projectId: todo.projectId, projectName: store.projects[todo.projectId] ? projectDisplayName(store.projects[todo.projectId]!, t) : t('common.label.uncategorized'), sessionName: c.sessionName, ago: c.ago, note: c.note } })),
     ...proposed.map((s): { at: number; card: ConfirmCard } => {
       const c = s.state!.candidate!;
-      // 札の文言は行の提案の札（第 1 段の candidateLabel）と同じにする。
+      // ラベルの文言は行の提案のラベル（第 1 段の candidateLabel）と同じにする。
       // Done の提案は放っておくと自動で確定するので、残りの日数を添える。見回りの合間に 0 日になっても「あと 1 日」と言う。
       const daysLeft = c.status === 'done' ? Math.max(1, candidateDaysLeft(c.at, now)) : null;
       return { at: c.at, card: { kind: 'session', id: s.id, name: name(s), projectName: projectName(s), status: c.status, label: candidateLabel(t, c), note: c.note ?? '', ago: relativeTime(t, c.at, now), source: c.source, daysLeft } };
     }),
   ].sort((a, b) => (a.at - b.at) || a.card.id.localeCompare(b.card.id)).map((x) => x.card);
 
-  // 今日戻るに寄せたもの（戻る時点が来た、休みのまま生きている Paused）は、実行中に重ねない。
+  // 今日戻るに分類したもの（戻る時点が来た、休みのまま生きている Paused）は、実行中に重ねない。
   const back = new Set(returning.map((r) => r.id));
   const running = sortSessions(sessions.filter((s) => liveFilterOfSession(store, s, alive) === 'running' && !back.has(s.id))).map((s): RunningCard => {
     // 対象が取れない呼び出し（答えた後の AskUserQuestion など）は summary にツール名が入る。同じ語を 2 度並べないよう空にする。
@@ -233,7 +233,7 @@ export function presentHome(_state: State, store: Store, now: number): HomeCards
 }
 
 /**
- * 帯の引き出しの 1 行が持つ押せるもの。send は押したときに View が発行する UiAction である。
+ * バナーの引き出しの 1 行が持つ押せるもの。send は押したときに View が発行する UiAction である。
  * ariaLabel は読み上げの名前で、見える語（label）と相手の名前を含める。
  * primary は青いボタン、ghost は地の無いボタンで、どちらでもなければ枠のボタンである。
  */
@@ -248,10 +248,10 @@ export type BandAction = { id: string; label: string; ariaLabel: string; primary
   title?: string;
   /** send が clipboard.copy のとき、写せたら COPIED_MS のあいだ文字を「コピーしました」に替える（始める前の確認の「仕上げ」の行）。 */
   copyFeedback?: boolean;
-  /** 押すと send を送らず、行の下の札（BandRow.answerCard）を開閉する（要対応の「答える」）。 */
+  /** 押すと send を送らず、行の下のカード（BandRow.answerCard）を開閉する（要対応の「答える」）。 */
   reveal?: 'ask' };
 /**
- * 行頭の印。dot は状態の点、tag は戻る日や提案の札（tone の due は戻る時点を過ぎて塗る、soon は時刻の前で文字だけ、cand は提案）、todo は TODO の完了の提案の印である。
+ * 行頭の印。dot は状態の点、tag は戻る日や提案のラベル（tone の due は戻る時点を過ぎて塗る、soon は時刻の前で文字だけ、cand は提案）、todo は TODO の完了の提案の印である。
  * check は始める前の確認の印で、色だけでなく形（✓、ⓘ、!、✗）でも分ける。label は読み上げの名前に添える状態の語である。
  * place は場所の不明なプロジェクトの印（フォルダの絵）である。
  * guide は始める前の確認の最後の「仕上げ」の行の印（直すものではないので、状態の語を持たない）。
@@ -270,24 +270,24 @@ export type BandLead =
 /** 行の右端に並べる文字。tone の wait は入力待ちの色、busy は作業中の色、limit は使用制限の色である。 */
 export type BandTrail = { text: string; tone?: 'wait' | 'busy' | 'limit' | 'unread' };
 /**
- * 帯の引き出しの 1 行（1 件 1 行）。
+ * バナーの引き出しの 1 行（1 件 1 行）。
  * 名前（name）、薄い添え（context）、本文（text）、等幅の詳細（detail、いまの手など）、右端の文字（trail）、ボタン（actions）を並べる。
  * open があれば名前がボタンになり、押すとその UiAction を発行する。tone の wait は行の地に入力待ちの色を薄く敷く。
- * badge は名前の横に添える小さな札で、始める前の確認の「任意」に使う。
- * ask は許可待ちの道具と命令で、本文の前に道具の札と等幅の命令として出す。
+ * badge は名前の横に添える小さなバッジで、始める前の確認の「任意」に使う。
+ * ask は許可待ちのツールと命令で、本文の前にツールのラベルと等幅の命令として出す。
  * agent はセッションの行のエージェントの絵の種類で、行頭の印と名前の間に同じ幅の枠で置く（null は空の枠）。省けば枠ごと置かない。
  * どの群の行もこの形にするので、群を足すときに View を触らずに済む。
  */
-export type BandRow = { /** 行の下に開く札（要対応の行）。 */ answerCard?: { sessionId: string; row: AskCardModel }; key: string; lead: BandLead; name: string; badge?: string | null; context: string | null; text: string; detail: string | null; tone: 'wait' | null; trail: BandTrail[]; open: UiAction | null; actions: BandAction[]; ask?: { tool: string; input: string } | null; agent?: AgentIconKind | null;
-  /** 名前を押すと統括の柱を開く（統括の未読の行）。柱の開閉は View の状態なので、open（UiAction）ではなく印で渡す。 */
+export type BandRow = { /** 行の下に開く確認（要対応の行）。 */ answerCard?: { sessionId: string; row: AskCardModel }; key: string; lead: BandLead; name: string; badge?: string | null; context: string | null; text: string; detail: string | null; tone: 'wait' | null; trail: BandTrail[]; open: UiAction | null; actions: BandAction[]; ask?: { tool: string; input: string } | null; agent?: AgentIconKind | null;
+  /** 名前を押すと統括のパネルを開く（統括の未読の行）。パネルの開閉は View の状態なので、open（UiAction）ではなく印で渡す。 */
   opensOrchestrator?: true;
   /** 本文の頭に添える色の語（中断の行の「作業中だった」「再開中」「失敗」）。 */
   textHead?: { text: string; tone: 'busy' | 'wait' | 'faint' | 'error' };
   /** 行の上に小見出しを置く区切り。key が前の行と替わったところで見出しを出す（中断の群のアカウントごとの小見出し）。 */
   section?: BandSection;
-  /** 同じファイルの編集の警告。行の右端に琥珀の札を置き、押すと中身が開く（presenters/overlap.ts）。 */
+  /** 同じファイルの編集の警告。行の右端に琥珀のバッジを置き、押すと中身が開く（presenters/overlap.ts）。 */
   overlap?: OverlapProps | null;
-  /** 右端の git の札（実行中の行だけ）。trail の左に置く。 */
+  /** 右端の git のラベル（実行中の行だけ）。trail の左に置く。 */
   git?: { id: string; chip: GitChipProps } | null;
   /** セッションの行の右クリックと . で開くメニュー（1A）。セッションを開く行だけが持つ（withSessionMenus）。 */
   menu?: SessionMenuProps };
@@ -296,12 +296,12 @@ export type BandRow = { /** 行の下に開く札（要対応の行）。 */ ans
  */
 export type BandSection = { key: string; name: string; color: string; meter: { percent: number; label: string; high: boolean } | null; note: { text: string; tone: 'warn' | 'faint' } | null; action: BandAction | null };
 /**
- * 帯の群 1 つ。錠剤 1 つとその引き出しにあたる。
+ * バナーの群 1 つ。錠剤 1 つとその引き出しにあたる。
  * count は錠剤の数で、0 なら薄く出して押せない。summary は引き出しの見出しに添える内訳である。
  * tone は件数の色（wait は入力待ちの赤茶、cand は確認待ちの紫、warn は直すものの黄）、icon は錠剤の絵である。
  * morning は、朝に最初に開く群の候補になること（既定の 3 つだけが真。足す群は真にしてよいかを足す側が決める）。
  * 次の 3 つは、足す群だけが持てる。countText は錠剤の件数の代わりに出す文字（「6 つ中 3 つ」）、progress は錠剤の横に出す進みの棒（0 から 100）、
- * fold は引き出しの末尾に畳む 1 行で、押すと rows を開く（済んだ確認の行）。
+ * fold は引き出しの末尾に折りたたむ 1 行で、押すと rows を開く（済んだ確認の行）。
  */
 export type BandGroup = {
   id: string; label: string; icon: IconName; tone: 'default' | 'wait' | 'cand' | 'warn' | 'unread'; count: number; summary: string; morning: boolean; rows: BandRow[];
@@ -314,7 +314,7 @@ export type BandGroup = {
   mark?: string | null;
 };
 /**
- * 帯が受け取るもの。groups は錠剤の並びで、morning は開いたときに最初から開いている群の id（無ければ null）。
+ * バナーが受け取るもの。groups は錠剤の並びで、morning は開いたときに最初から開いている群の id（無ければ null）。
  * 開閉は View の中の状態で、ここは朝に開く群だけを決める（設計書 4.4）。
  */
 export type HomeBandProps = { groups: BandGroup[]; morning: string | null };
@@ -354,7 +354,7 @@ function attentionRowBody(t: Translate, a: AttentionCard): BandRow {
   const lead: BandLead = { kind: 'dot', live: 'waiting', aside: false, reason: a.reason ?? null };
   if (a.reason === 'permission') {
     const p = a.permission ?? null;
-    // 中身（hook）が届いていなければ、ターミナルに出ていると言う。外部ターミナルの run は中身を受け取れない。
+    // 中身（hook）が到着していなければ、ターミナルに出ていると言う。外部ターミナルの run は中身を受け取れない。
     const text = p ? p.description ?? '' : t('stop.permission.unknown');
     return { key: `wait:${a.id}`, lead, name: a.name, context, text, detail: null, tone: 'wait', trail: [{ text: t('stop.waited.permission', { time: a.waited }), tone: 'wait' }], open, actions: [answer], ask: p ? { tool: permissionToolLabel(t, p.tool), input: p.input } : null };
   }
@@ -401,7 +401,7 @@ function runningRowBody(t: Translate, r: RunningCard): BandRow {
 }
 
 function unreadRow(c: UnreadCard): BandRow {
-  // 統括は時刻の順のまま混ぜ、先頭の印だけ統括の絵にする。会話の画面には出さないので、押すと柱を開く（柱を開けば既読になる）。
+  // 統括は時刻の順のまま混ぜ、先頭の印だけ統括の絵にする。会話の画面には出さないので、押すとパネルを開く（パネルを開けば既読になる）。
   if (c.orchestrator) {
     const row: BandRow = { key: `unread:${c.id}`, lead: { kind: 'orch' }, name: c.name, context: null, text: c.latest, detail: null, tone: null, trail: [{ text: c.ago }, { text: String(c.count), tone: 'unread' }], open: null, actions: [] };
     return c.orchestrator === 'current' ? { ...row, opensOrchestrator: true } : { ...row, open: { type: 'session.open', id: c.id } };
@@ -422,8 +422,8 @@ function confirmRow(t: Translate, c: ConfirmCard): BandRow {
       ],
     };
   }
-  // 名前の後ろに出どころの小札（会話の中で／要約から）を添え、Done の提案には右に自動で確定するまでの日数を出す（試作の 9d の A）。
-  // 取りやめた出どころ（exit）は書き手がいないので、小札を付けない。
+  // 名前の後ろに出どころのラベル（会話の中で／要約から）を添え、Done の提案には右に自動で確定するまでの日数を出す（試作の 9d の A）。
+  // 取りやめた出どころ（exit）は書き手がいないので、ラベルを付けない。
   const badge = c.source === 'in_session' ? t('home.band.source.inSession') : c.source === 'post_hoc' ? t('home.band.source.postHoc') : null;
   return {
     key: `session:${c.id}`, lead: { kind: 'tag', text: c.label, tone: 'cand' }, name: c.name, badge, context: `${c.projectName ?? t('common.label.uncategorized')} · ${c.ago}`, text: c.note, detail: null, tone: null,
@@ -452,10 +452,10 @@ function pendingHeadActions(t: Translate, confirm: ConfirmCard[]): BandAction[] 
 }
 
 /**
- * ホームの帯（上の件数の細い帯と、押した群の引き出し）に渡すものを組む。
+ * ホームのバナー（上の件数の細いバーと、押した群の引き出し）に渡すものを組む。
  * 4 つの群は要対応、未読、実行中、確認待ちの順で、0 件でも群は残す（薄い錠剤として出す）。
  * extra は後ろに足す群で、足したものがそのまま 4 つ目以降の錠剤になる（未解決のプロジェクトなど）。
- * 要対応は入力待ちの札に、今日戻るの札を続ける。実行中の見出しには内訳を添えない（件数は錠剤が言い、動きは行の点が言う）。
+ * 要対応は入力待ちのカードに、今日戻るのカードを続ける。実行中の見出しには内訳を添えない（件数は錠剤が言い、動きは行の点が言う）。
  */
 export function presentHomeBand(home: BandInput, t: Translate, extra: BandGroup[] = []): HomeBandProps {
   const permission = home.attention.filter((a) => a.reason === 'permission').length;
@@ -481,19 +481,19 @@ export type LoadMoreProps = { remaining: number; step: number; loading: boolean 
 
 /**
  * ホームの画面に渡すもの（設計書 2.2、試作 B）。
- * band は上の帯と引き出し、idle は 3 つの群がどれも 0 件のこと（帯の代わりに「実行中のセッションはありません」の 1 行を出す）、
- * searching は語か触ったファイルで探している最中のこと（引き出しを閉じ、帯の件数だけを残す）である。
+ * band は上のバナーと引き出し、idle は 3 つの群がどれも 0 件のこと（バナーの代わりに「実行中のセッションはありません」の 1 行を出す）、
+ * searching は語か触ったファイルで探している最中のこと（引き出しを閉じ、バナーの件数だけを残す）である。
  * list はステータスのタブ、欄、絞り込み、行を持つ平らな一覧で、loadMore は検索の結果の末尾の「さらに読み込む」（検索でないときは null）。
- * note は帯の右端に添える 1 行で、始める前の確認のうち始めるのに要る道具が足りないあいだだけ持つ（2.11.4）。
- * setup は始める前の確認の群が帯にあること（一覧の空の札の文を選ぶ）。
- * 始める前の確認は、直すものがあるあいだ、帯の最後の群（錠剤と引き出し）になる。
- * 要対応と実行中と確認待ちがどれも 0 件のときは、その 3 つの薄い錠剤を出さず、確認の群だけを帯に置き、「実行中のセッションはありません」の 1 行は出さない。
+ * note はバナーの右端に添える 1 行で、始める前の確認のうち始めるのに要るツールが足りないあいだだけ持つ（2.11.4）。
+ * setup は始める前の確認の群がバナーにあること（一覧の空の表示の文を選ぶ）。
+ * 始める前の確認は、直すものがあるあいだ、バナーの最後の群（錠剤と引き出し）になる。
+ * 要対応と実行中と確認待ちがどれも 0 件のときは、その 3 つの薄い錠剤を出さず、確認の群だけをバナーに置き、「実行中のセッションはありません」の 1 行は出さない。
  * 4 つ目の錠剤（場所の不明なプロジェクト）は、この PC で場所が消えたものがあるときだけ、3 つの群と確認の群のあいだに足す（presenters/unresolved.ts、2.11.5）。
  */
 export type HomeScreenProps = { band: HomeBandProps; idle: boolean; searching: boolean; list: SessionListProps; allCount: number; loadMore: LoadMoreProps | null; note: string | null; setup: boolean };
 
 /**
- * 帯の行のうち、セッションを開く行（入力待ち、戻る、実行中、確認待ち、中断）に、セッションのメニューを添える。
+ * バナーの行のうち、セッションを開く行（入力待ち、戻る、実行中、確認待ち、中断）に、セッションのメニューを添える。
  * どの群から来た行でも、開く先（open の session.open）でセッションを見分ける。セッションが Store に無い行には付けない。
  */
 export function withSessionMenus(group: BandGroup, store: Store, t: Translate): BandGroup {
@@ -511,15 +511,15 @@ export function withSessionMenus(group: BandGroup, store: Store, t: Translate): 
 
 export function presentHomeScreen(state: State, store: Store, now: number): HomeScreenProps {
   const t = translatorOf(store);
-  // 準備の確かめは起動のたびに取る。届くまで、また届いても直すものが無ければ、確認の群は出さない。
+  // 準備の確かめは起動のたびに取る。到着するまで、また到着しても直すものが無ければ、確認の群は出さない。
   // プロジェクトの行は、画面が持っているプロジェクトの数で決める（登録した直後に、準備の確かめを取り直す前でも行を消す）。
   const ready = store.readiness ? presentReadiness(liveReadiness(store.readiness, Object.values(store.projects)), t, undefined, state.muxCheck, { desktop: store.desktop, running: state.setupRunning, notifyAsk: store.notify.ask === true, translateAsk: translateAskOf(store.settings, store.readiness, clientPlatform()), guide: store.setupGuide ? setupGuidePrompt(t, store.setupGuide) : null, launch: canLaunchGuide(store) }) : null;
   const band0 = presentHomeBand(presentHome(state, store, now), t);
-  // 実行中の行に、同じファイルの編集の札を重ねる（presenters/overlap.ts）。
+  // 実行中の行に、同じファイルの編集のバッジを重ねる（presenters/overlap.ts）。
   const base = { ...band0, groups: band0.groups.map((g) => withOverlaps(g, store, now)) };
   // 3 つの群の後ろに足す群は、前回実行中（中断の群）、場所の不明なプロジェクト、同じフォルダのプロジェクト、始める前の確認の順に並べる。0 件の群は足さない。
   const extra = [presentInterrupted(state, store, now), presentUnresolved(store, t), presentSameFolder(store, t), ready?.group ?? null].filter((g): g is BandGroup => g !== null);
-  // 静かな日は、3 つの群がどれも 0 件のこと。足す群があれば、薄い 3 つの錠剤は出さず、足す群だけを帯に置く。
+  // 静かな日は、3 つの群がどれも 0 件のこと。足す群があれば、薄い 3 つの錠剤は出さず、足す群だけをバナーに置く。
   const quiet = base.groups.every((g) => g.count === 0);
   const groups = quiet ? extra : [...base.groups, ...extra];
   const band: HomeBandProps = { groups: (groups.length === 0 ? base.groups : groups).map((g) => withSessionMenus(g, store, t)), morning: morningGroup(groups) };

@@ -27,7 +27,7 @@ export function aggregateUsage(db: Db, opts: { days: number; now?: number; /** �
     where u.day >= ? and ${COUNTED}
     group by u.day order by u.day desc`).all(since) as { day: string; i: number; o: number; n: number }[])
     .map((r) => ({ day: r.day, inputTokens: r.i, outputTokens: r.o, sessions: r.n }));
-  // プロジェクト別も日別と同じ窓、同じ供給源（usage_daily）で束ねる。
+  // プロジェクト別も日別と同じ期間、同じ供給源（usage_daily）で束ねる。
   // session_stats の全期間の和を使うと、同じ画面に並ぶ 2 つの合計が突き合わせられない。
   // 先にセッションごとにまとめてから束ねるのは、推定コストをセッション 1 件につき一度だけ足すためである。
   const projects = (db.prepare(`

@@ -14,7 +14,7 @@ export function installLastPressed(doc: Document = document): void {
   }, true);
 }
 
-/** 最後に押したボタンが、まだ頁にあればそれを返す。 */
+/** 最後に押したボタンが、まだページにあればそれを返す。 */
 export function lastPressed(): Element | null {
   return last && last.isConnected ? last : null;
 }

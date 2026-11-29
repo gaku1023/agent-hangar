@@ -54,7 +54,7 @@ export type EventBindingDto = {
 };
 
 /**
- * Paused を起こす条件。
+ * Paused を再開する条件。
  * propose_session_status の wake_on が、利用者の承認で結び付けになる。
  */
 export type WakeOn = { repo: string; pr: number; when: 'ci_done' | 'ci_failed' | 'review' | 'merged' };
@@ -69,7 +69,7 @@ export const GITHUB_REPO_RE = /^(?!\.+\/)[A-Za-z0-9_.-]+\/(?!\.+$)[A-Za-z0-9_.-]
 /**
  * イベントの種類を出せるか。
  * クラウドを設定していて（同期が off でない）、この PC が解除されておらず、
- * Worker の版が EVENT_INBOX_MIN_WORKER_COMPAT に届いているとき真。
+ * Worker の版が EVENT_INBOX_MIN_WORKER_COMPAT に到達しているとき真。
  * 版をまだ知らない（null）ときは偽。
  */
 export function eventsAvailable(sync: Pick<SyncStatusDto, 'state' | 'revoked' | 'workerCompat'> | null | undefined): boolean {
@@ -77,14 +77,14 @@ export function eventsAvailable(sync: Pick<SyncStatusDto, 'state' | 'revoked' | 
 }
 
 /**
- * Paused の確定の応答に載る、起こす結び付けの結果。
+ * Paused の確定の応答に載る、再開する結び付けの結果。
  * message が other_pc のときは、会話がほかの PC で動いている。
  */
 export type WakeResultDto = { status: 'created' | 'no_admin' | 'failed'; message?: string };
 
 /**
  * 画面から作れる動き。
- * 起こす（wake）は Paused の確定からだけ作るので含めない。
+ * 再開する（wake）は Paused の確定からだけ作るので含めない。
  */
 export type EventCreateAction = Exclude<EventAction, { kind: 'wake' }>;
 /** 画面が送る結び付けの入力（POST /events/bindings）。 */
@@ -108,7 +108,7 @@ export type EventSaveResultDto = { binding: EventBindingDto; hook?: { status: 'r
 export type PrClaimDto = { sessionId: string; repo: string; pr: number; claimedAt: number; sessionTitle: string | null };
 
 /**
- * 札が見せる分だけの事実。
+ * カードが見せる分だけの事実。
  * 本文、題名、書き手、URL は含めない。
  */
 export type HeldFactDto = Pick<EventFacts, 'source' | 'event' | 'repo' | 'number' | 'outcome' | 'receivedAt'>;
@@ -144,9 +144,9 @@ export type EventFacts = {
   actor?: string;
   body?: string;
   /**
-   * issue か PR の札の名前。
-   * 結び付けの札の絞り込みに使う。
-   * 札が無ければ持たない。
+   * issue か PR のラベルの名前。
+   * 結び付けのラベルの絞り込みに使う。
+   * ラベルが無ければ持たない。
    */
   labels?: string[];
   receivedAt: number;
@@ -170,7 +170,7 @@ export const PR_CLAIM_DRAFTS_MAX = 5;
  */
 export const EVENT_HOURLY_MAX = 12;
 /**
- * Paused を起こす結び付けの寿命。
+ * Paused を再開する結び付けの寿命。
  * どのできごとも来なくても、これで消す。
  */
 export const WAKE_BINDING_TTL_MS = 30 * 24 * 60 * 60_000;

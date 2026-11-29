@@ -14,19 +14,19 @@ import {
 
 /**
  * 週に 1 度の照合（.github/workflows/codex-compat.yml）だけが HANGAR_LIVE_CODEX=1 を立てる。ふだんの npm test では飛ぶ。
- * 本物の codex を、試しの置き場（HOME と CODEX_HOME を一時ディレクトリへ）と空の環境で動かし、hangar が頼る形が残っているかを見る（docs/design.md「Codex の互換の見張り」）。
+ * 本物の codex を、試験用ディレクトリ（HOME と CODEX_HOME を一時ディレクトリへ）と空の環境で動かし、hangar が頼る形が残っているかを見る（docs/design.md「Codex の互換の見張り」）。
  * - 版：確かめた範囲（CODEX_VERIFIED_RANGE）の中か。CI が入れる版は同じ範囲から決まるので、外れたら入れ方がずれている。
- * - --help：サブコマンドと別名が、最も新しい見本と同じか、横取りの一覧（D1 の compat/cli.ts があれば）と同じか。
- * - app-server：JSON Schema のうち hangar が使う要求と通知の形が、見本と同じか。ログイン無しで話した答えのキーと、ターンの前は rollout が無いことも。
- * - rollout：模擬のモデルで codex exec を走らせてできた記録の形が見本と同じか。hangar の読み手（transcript/）で読めるか。
- * - rollout の置かれ方：resume しても前の行が書き換わらず追記だけで伸びるか（本文の同期が頼る）。rollout を zst に切り替える local_thread_store_compression の既定が見本と同じか、7 日より古い会話が実際に zst にならないか。
- * モデルは使わず、ログインもしない（Responses API の模擬を手元に立てる）。
- * どれかが落ちたら、見本を採り直す合図である（npm run capture-codex-fixtures）。差分は落ちたときの文に出る。
+ * - --help：サブコマンドと別名が、最も新しいサンプルと同じか、横取りの一覧（D1 の compat/cli.ts があれば）と同じか。
+ * - app-server：JSON Schema のうち hangar が使う要求と通知の形が、サンプルと同じか。ログイン無しで話した答えのキーと、ターンの前は rollout が無いことも。
+ * - rollout：模擬のモデルで codex exec を走らせてできた記録の形がサンプルと同じか。hangar の読み手（transcript/）で読めるか。
+ * - rollout の置かれ方：resume しても前の行が書き換わらず追記だけで伸びるか（本文の同期が頼る）。rollout を zst に切り替える local_thread_store_compression の既定がサンプルと同じか、7 日より古い会話が実際に zst にならないか。
+ * モデルは使わず、ログインもしない（Responses API の模擬をローカルに立てる）。
+ * どれかが落ちたら、サンプルを採り直す合図である（npm run capture-codex-fixtures）。差分は落ちたときの文に出る。
  */
 const LIVE = process.env.HANGAR_LIVE_CODEX === '1';
 const STEP_MS = 180_000;
 
-describe.skipIf(!LIVE)('いまの codex と最も新しい見本', () => {
+describe.skipIf(!LIVE)('いまの codex と最も新しいサンプル', () => {
   const f = newestCodexFixture();
   let bin: string;
   let world: CodexWorld;
@@ -35,7 +35,7 @@ describe.skipIf(!LIVE)('いまの codex と最も新しい見本', () => {
   beforeAll(async () => {
     bin = codexBin()!;
     expect(bin, 'codex が見つかりません').toBeTruthy();
-    expect(f, '見本がありません。npm run capture-codex-fixtures で採ってください').not.toBeNull();
+    expect(f, 'サンプルがありません。npm run capture-codex-fixtures で採ってください').not.toBeNull();
     world = makeCodexWorld(bin);
     llm = await startMockLlm();
   });
@@ -46,11 +46,11 @@ describe.skipIf(!LIVE)('いまの codex と最も新しい見本', () => {
 
   it('版が確かめた範囲の中', () => {
     const version = codexVersionOf(codexVersionText(bin, world.env));
-    console.log(`codex ${version ?? '(版を読めない)'}、最も新しい見本 ${f!.version}`);
+    console.log(`codex ${version ?? '(版を読めない)'}、最も新しいサンプル ${f!.version}`);
     expect(judgeCodexVersion(version)).toBe('verified');
   });
 
-  it('サブコマンドと別名が、見本の --help と同じ（横取りの一覧とも）', async () => {
+  it('サブコマンドと別名が、サンプルの --help と同じ（横取りの一覧とも）', async () => {
     const now = parseCodexHelp(codexHelpText(bin, world.env));
     const want = parseCodexHelp(readCodexFixture(f!, 'help.txt'));
     expect(now).not.toBeNull();
@@ -63,19 +63,19 @@ describe.skipIf(!LIVE)('いまの codex と最も新しい見本', () => {
     }
   });
 
-  it('app-server の JSON Schema のうち、hangar が使う分が見本と同じ', () => {
+  it('app-server の JSON Schema のうち、hangar が使う分がサンプルと同じ', () => {
     const now = extractSchemaSubset(generateSchemaBundle(bin, world));
     const want = readCodexFixtureJson<SchemaSubset>(f!, 'app-server-schema.json');
     expect(diffJson(want.methods, now.methods)).toEqual([]);
     expect(diffJson(want.definitions, now.definitions)).toEqual([]);
   }, STEP_MS);
 
-  it('ログイン無しの app-server の答えのキーと、ターンの前は rollout が無いことが見本と同じ', async () => {
+  it('ログイン無しの app-server の答えのキーと、ターンの前は rollout が無いことがサンプルと同じ', async () => {
     const now = await probeAppServer(bin, world);
     expect(diffJson(readCodexFixtureJson(f!, 'app-server-probe.json'), now)).toEqual([]);
   }, STEP_MS);
 
-  it('rollout の形が見本と同じで、hangar の読み手で読める', async () => {
+  it('rollout の形がサンプルと同じで、hangar の読み手で読める', async () => {
     const turn = await runMockExec(bin, world, llm.port, 'say hi');
     const tool = await runMockExec(bin, makeCodexWorld(bin), llm.port, PROMPT_TOOL);
     const now = shapeOfRollout([...turn.lines, ...tool.lines]);
@@ -104,7 +104,7 @@ describe.skipIf(!LIVE)('いまの codex と最も新しい見本', () => {
     }
   }, STEP_MS);
 
-  it('rollout を zst にする local_thread_store_compression の既定が見本と同じ', () => {
+  it('rollout を zst にする local_thread_store_compression の既定がサンプルと同じ', () => {
     const want = readCodexFixtureJson<Record<string, FeatureRow>>(f!, 'features.json')[COMPRESSION_FEATURE]!;
     expect(compressionDrifts(want, parseFeatureList(codexFeaturesText(bin, world))[COMPRESSION_FEATURE])).toEqual([]);
   });

@@ -5,7 +5,7 @@ import { applyQuestionHook } from './questionHook.ts';
 
 /**
  * エージェントが流してきた許可と問い（agent/types.ts の AskSource.subscribe、いまは opencode）を書く。
- * hook の受け口（mcp/app.ts）と同じ書き手を使う。問いは session_activity へ（sessions/questionHook.ts）、許可は預かりへ（sessions/permissionAsks.ts）。
+ * hook の受け口（mcp/app.ts）と同じ書き手を使う。問いは session_activity へ（sessions/questionHook.ts）、許可は保留へ（sessions/permissionAsks.ts）。
  * hook と違って URL に hangar の会話の ID が無いので、エージェントの種類と、そのエージェントの会話の ID から引く。
  * 行が無い会話（消した会話、ほかのエージェントの会話）には書かない。書いたら true。
  */

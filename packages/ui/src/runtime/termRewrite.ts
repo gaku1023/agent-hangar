@@ -29,7 +29,7 @@ export type RewriteTerm = {
   shades(line: number, x0: number, x1: number, from: 'truth' | 'view'): string[];
   /**
    * 影の端末の buffer の行の x 桁目の、文字の飾りと色（sgr は太字・薄さ・文字の色などの SGR の引数。背景と反転は含めない。ふつうの文字なら空）。
-   * 質問の札の文を、元の色のまま訳で書くため。
+   * 質問の質問の文を、元の色のまま訳で書くため。
    */
   style(line: number, x: number): string;
   /** buffer の行の x 桁目から右を、色と飾りごと書き戻せる列にする（原文に戻すため）。 */
@@ -42,13 +42,13 @@ export type RewriteTerm = {
   /** buffer の行に印を付ける。付けられなければ null。 */
   mark(line: number): RewriteMarker | null;
   /**
-   * 印の行の x 桁目から、width 桁、height 行（無ければ 1 行）の板を付ける。
-   * 原文に戻すアイコンを置く板と、glow なら訳を待つ段落に重ねる光（押せない）。
+   * 印の行の x 桁目から、width 桁、height 行（無ければ 1 行）のパネルを付ける。
+   * 原文に戻すアイコンを置くパネルと、glow なら訳を待つ段落に重ねる光（押せない）。
    */
   decorate(marker: RewriteMarker, box: { x: number; width: number; height?: number; glow?: boolean; veil?: number }): RewriteDecoration | null;
   /**
-   * 端末が OSC 52 で写したもの（Claude Code の選択や tmux のコピーモードの写し）を、クリップボードへ書く前に通す口。null で外す。
-   * drag は、写しの直前に端末の上でドラッグした範囲（無ければ null）。
+   * 端末が OSC 52 でコピーしたもの（Claude Code の選択や tmux のコピーモードのコピー）を、クリップボードへ書く前に通す口。null で外す。
+   * drag は、コピーの直前に端末の上でドラッグした範囲（無ければ null）。
    */
   setCopyMap(map: ((text: string, drag: CopyDrag | null) => string) | null): void;
   /**
@@ -63,18 +63,18 @@ export type CopyDrag = { start: { x: number; y: number }; end: { x: number; y: n
 
 /** 返答ごとの様子。wait は訳を待っている、ja は訳を書いた、orig は利用者が原文に戻した。 */
 export type ReplyState = 'wait' | 'ja' | 'orig';
-/** アイコンを置いた返答。el は xterm が板を描くまで null。 */
+/** アイコンを置いた返答。el は xterm がパネルを描くまで null。 */
 export type PlacedReply = { text: string; state: ReplyState; el: HTMLElement | null };
 
 /**
- * 訳が届いたときのにじみ（2026-11-26 の試作で利用者が「にじみ」の「ゆっくり」を選んだ）。
- * 待っていた段落に訳が届いたら、訳はふつうの色で一度だけ書き、その行の上に端末の背景の色の幕（decoration、`.term-tr-veil`）を重ねて、FADE_MS かけて幕を消す。下の行ほど FADE_STAGGER_MS ずつ遅らせる。
- * 文字の色を変えて書き直さないのは、WebGL の描画が色ごとに文字の画像を作って置き場に溜め、置き場が溢れると文字が欠けて描かれたためである（2026-11-26、利用者の画面で起きた）。
+ * 訳が到着したときのにじみ（2026-11-26 の試作で利用者が「にじみ」の「ゆっくり」を選んだ）。
+ * 待っていた段落に訳が到着したら、訳はふつうの色で一度だけ書き、その行の上に端末の背景の色の幕（decoration、`.term-tr-veil`）を重ねて、FADE_MS かけて幕を消す。下の行ほど FADE_STAGGER_MS ずつ遅らせる。
+ * 文字の色を変えて書き直さないのは、WebGL の描画が色ごとに文字の画像を作ってアトラスに溜め、アトラスが溢れると文字が欠けて描かれたためである（2026-11-26、利用者の画面で起きた）。
  */
 export const FADE_MS = 480;
 export const FADE_STAGGER_MS = 60;
 
-/** fade は、訳が届いたときににじませるか（動きを減らす設定なら偽）。 */
+/** fade は、訳が到着したときににじませるか（動きを減らす設定なら偽）。 */
 export type RewriteOptions = { fade?: boolean };
 
 /** 出力が流れ続けるときに、最初の変化から見回りまで待つ上限。 */
@@ -83,7 +83,7 @@ export const REWRITE_DELAY_MS = 120;
 const RETRY_MS = 16;
 /** 書き換える左端。Claude Code は返答の印（⏺）を 1 桁目に置き、本文を 2 桁字下げする。印は残し、本文だけを書き換える。 */
 export const INDENT = 2;
-/** アイコンの板の幅（桁）。 */
+/** アイコンのパネルの幅（桁）。 */
 const BUTTON_COLS = 2;
 
 /** 行を width 桁に収め、はみ出すなら末尾を … にし、足りなければ空白で width 桁まで埋める。 */
@@ -113,7 +113,7 @@ export function shadeRow(row: string, shades: readonly string[], cellWidth: (ch:
   let cur = '';
   const cols: string[] = shades.map(() => '');
   let c = 0;
-  // base は元の文字の飾りと色（質問の札の文）。選択の色と一緒に毎回付け直す（\x1b[0m で外れるため）。
+  // base は元の文字の飾りと色（質問の質問の文）。選択の色と一緒に毎回付け直す（\x1b[0m で外れるため）。
   const codeOf = (sh: string) => [base, sh].filter(Boolean).join(';');
   const put = (ch: string, cw: number) => {
     const sh = shades[c] ?? '';
@@ -247,7 +247,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
     const drop = (w: typeof v) => { clearTimeout(w.timer); for (const d of w.decos) { d.deco.dispose(); d.marker.dispose(); } veils.delete(w); };
     veils.add(v);
   };
-  /** 質問の札で訳す文（問いと選択肢の説明）。 */
+  /** 質問の質問で訳す文（問いと選択肢の説明）。 */
   let fields: string[] = [];
   let replies: string[] = [];
   let units: Unit[] = [];
@@ -391,11 +391,11 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
       const height = end - start + 1;
       const keep = g[g.length - 1]!.range.keep;
       const rows = fitRows(body, height, g[0]!.range.cut === true);
-      // 札（Jump to bottom）の重なった最後の行は、札より左に収まるように切り、空白で札の手前まで埋める。札は残し、札より右は消す。
+      // 表示（Jump to bottom）の重なった最後の行は、表示より左に収まるように切り、空白で表示の手前まで埋める。表示は残し、表示より右は消す。
       if (keep) rows[rows.length - 1] = clipCells(rows[rows.length - 1]!, keep.from - INDENT, cellW);
       const keys = g.map((f) => f.u.key);
       const text = keys.join('\u0000');
-      // 待っていた段落に訳が届いた。にじませる。
+      // 待っていた段落に訳が到着した。にじませる。
       if (fade && !veiled.has(text) && keys.some((k) => wasWaiting.has(k))) { veiled.add(text); arriving.push({ start, rows: rows.length, x: INDENT, width }); }
       // 中のアプリが選択を描いていれば（影の端末の同じ桁の背景と反転）、その色を訳の文字に移す。選んだことが見えるように。
       rows.forEach((r, n) => {
@@ -408,7 +408,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
       put(reply, start, 'ja');
     }
 
-    // 質問の札の文（docs/design.md「英語の返答の翻訳」の質問の札）。文の頭の桁から右を、元の文字の飾りと色のまま訳で書く。アイコンは置かない。
+    // 質問の質問の文（docs/design.md「英語の返答の翻訳」の質問の質問）。文の頭の桁から右を、元の文字の飾りと色のまま訳で書く。アイコンは置かない。
     for (const f of fields) {
       const range = findFieldRange(lines, f);
       if (!range || overlaps(range.start, range.end)) continue;
@@ -435,7 +435,7 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
     // 前に訳を書いた行で、もう訳を書かない行は、英語の本当の中身（影の端末）を行の頭から書き戻す。
     for (const line of touched) if (!desired.has(line) && term.cellsFrom(line, 0) !== (lines[line] ?? '').trimEnd()) writes.push({ x: 0, line, seq: term.snapshot(line, 0) });
     if (writes.length > 0) {
-      // 訳は書く桁ごとに（返答は 2 桁目、札の文はその頭の桁）、英語の書き戻しは行の頭から書く。
+      // 訳は書く桁ごとに（返答は 2 桁目、質問の文はその頭の桁）、英語の書き戻しは行の頭から書く。
       const en = writes.filter((w) => w.x === 0 && !desired.has(w.line));
       const ja = writes.filter((w) => !en.includes(w));
       let ok = true;
@@ -461,9 +461,9 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
   };
 
   /**
-   * ドラッグで写したもの（OSC 52）を、画面に見えている文字に取り直す。
-   * 写しを作るのは中のアプリ（Claude Code の選択、tmux のコピーモード）で、どちらも英語の本文から写す。
-   * ドラッグの範囲が訳を書いた行にかかっていれば、その範囲のマスの文字（訳）を写しにする。かかっていなければ写しのまま。
+   * ドラッグでコピーしたもの（OSC 52）を、画面に見えている文字に取り直す。
+   * コピーを作るのは中のアプリ（Claude Code の選択、tmux のコピーモード）で、どちらも英語の本文から写す。
+   * ドラッグの範囲が訳を書いた行にかかっていれば、その範囲のマスの文字（訳）をコピーにする。かかっていなければコピーのまま。
    * 訳の行は折り返しなので、同じ返答の中の続く行は改行を挟まずにつなぎ、字下げ（印の 2 桁）は落とす。
    */
   const mapCopy = (copied: string, drag: CopyDrag | null): string => {
@@ -498,12 +498,12 @@ export function createReplyRewrites(term: RewriteTerm, api: TranslateFn, onPlace
       if (next.length === replies.length && next.every((x, n) => x === replies[n])) return;
       replies = [...next];
       units = replies.flatMap((reply) => splitBlocks(reply).map((key, n) => ({ key, reply, head: n === 0 })));
-      // 段落の訳を先に頼んでおく。スクロールで初めて見えた段落が、訳の届くまで英語で出るのを避けるため。
+      // 段落の訳を先に頼んでおく。スクロールで初めて見えた段落が、訳の到着するまで英語で出るのを避けるため。
       // 翻訳は後から頼んだものを先に訳す（後入れ先出し）ので、古い順に頼み、新しい返答から訳されるようにする。
       for (const u of units) translated(u.key);
       scan();
     },
-    /** 質問の札で訳す文（問いと選択肢の説明）。同じ中身を渡し直しても見直さない。 */
+    /** 質問の質問で訳す文（問いと選択肢の説明）。同じ中身を渡し直しても見直さない。 */
     setFields(next: readonly string[]) {
       if (next.length === fields.length && next.every((x, n) => x === fields[n])) return;
       fields = [...next];

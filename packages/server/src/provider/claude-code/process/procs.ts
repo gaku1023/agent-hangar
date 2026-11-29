@@ -31,7 +31,7 @@ export function realProcOpsWith(compat: CompatSink): ProcOps {
     startTimeOf: (pid) => startTimeOf(pid),
     terminate: (pid, timeoutMs) => terminate(pid, timeoutMs),
     listJobs(bin) {
-      // 起こせない相手（Windows の .cmd など）で投げても、読めなかったことにして返す。
+      // 起動できないファイル（Windows の .cmd など）で投げても、読めなかったことにして返す。
       // セッションが多いと出力はパイプの容量を越える。claude はパイプへ書き切る前に終わることがあるので、ファイルへ書かせて読む（platform/capture.ts）。
       try {
         const r = captureOutputSync(bin, ['agents', '--json', '--all'], { timeoutMs: 5000 });
@@ -58,7 +58,7 @@ export function realProcOpsWith(compat: CompatSink): ProcOps {
 /** ずれを記録しない本物の口。試験と、compat を渡さない呼び手が使う。 */
 export const realProcOps: ProcOps = realProcOpsWith(NO_COMPAT);
 
-/** `claude agents --json` の出力から、バックグラウンドのセッションだけを拾う。対話のセッションも並ぶので kind で分ける。 */
+/** `claude agents --json` の出力から、バックグラウンドのセッションだけを取得する。対話のセッションも並ぶので kind で分ける。 */
 export function parseJobs(out: string): { id: string; sessionId: string }[] | null {
   let rows: unknown;
   try { rows = JSON.parse(out); } catch { return null; }

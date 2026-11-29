@@ -16,9 +16,9 @@ export const EDITOR_NAMES: Record<KnownEditorId, string> = {
 };
 
 /**
- * 任意のコマンドが、ターミナルの中で動くエディタ（vim、nvim、hx など）のとき、どこで起こすか。
- * none はふつうのアプリとしてそのまま起こす。shell はそのセッションのシェルタブを 1 枚足してその中で起こす（実行中の run が無いときは外部ターミナル）。
- * ext は設定のターミナルアプリの新しい窓で起こす。
+ * 任意のコマンドが、ターミナルの中で動くエディタ（vim、nvim、hx など）のとき、どこで起動するか。
+ * none はふつうのアプリとしてそのまま起動する。shell はそのセッションのシェルタブを 1 枚足してその中で起動する（実行中の run が無いときは外部ターミナル）。
+ * ext は設定のターミナルアプリの新しいウィンドウで起動する。
  */
 export const EDITOR_TERMINALS = ['none', 'shell', 'ext'] as const;
 export type EditorTerminal = (typeof EDITOR_TERMINALS)[number];
@@ -104,7 +104,7 @@ export function customArgv(o: { fileCmd: string; dirCmd: string }, target: { pat
   return argv.length > 0 ? argv : null;
 }
 
-/** 見本の 1 行。語に空白があれば " で包んで並べる（設定の欄の下の見本）。 */
+/** サンプルの 1 行。語に空白があれば " で包んで並べる（設定の欄の下のサンプル）。 */
 export function previewCommand(argv: string[]): string {
   return argv.map(quoteWord).join(' ');
 }
@@ -123,8 +123,8 @@ export type EditorCandidateDto = { id: KnownEditorId; name: string; state: Edito
 export type EditorsDto = { candidates: EditorCandidateDto[]; current: { id: EditorId; state: EditorDetectState; path: string | null } };
 /**
  * 「テスト」（POST /api/editor/test）の答え。
- * via は実際に起こした経路で、cli は CLI、app はアプリの中の CLI か実行ファイル、url は URL、openA は macOS の open -a、command は任意のコマンド、terminal はターミナルの中。
- * file は開いた見本のファイル（3 行目を開く）。失敗したときは ok が偽で、message に理由がある。missing はエディタが見つからなかったこと。
+ * via は実際に起動した経路で、cli は CLI、app はアプリの中の CLI か実行ファイル、url は URL、openA は macOS の open -a、command は任意のコマンド、terminal はターミナルの中。
+ * file は開いたサンプルのファイル（3 行目を開く）。失敗したときは ok が偽で、message に理由がある。missing はエディタが見つからなかったこと。
  */
 export type EditorTestDto = { ok: boolean; via: EditorVia | null; file: string; message: string | null; missing?: boolean };
 export type EditorVia = 'cli' | 'app' | 'url' | 'openA' | 'command' | 'terminal';

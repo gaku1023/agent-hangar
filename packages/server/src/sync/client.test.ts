@@ -259,7 +259,7 @@ describe('HttpCloudClient', () => {
     expect(await c.putFile(wmeta(), Readable.from([Buffer.from('x')]))).toEqual({ seq: 1 });
   });
 
-  it('無事に終わった要求は見張りのタイマーを残さない', async () => {
+  it('無事に終わった要求は監視のタイマーを残さない', async () => {
     // 5 分のタイマーが残ると vitest が終われない。終わった要求の分だけ増えていないことを表示。
     const timers = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
     const before = timers();
@@ -273,7 +273,7 @@ describe('HttpCloudClient', () => {
   });
 
   it('版 8 までの鍵名（日本語と空白を含む）も読むときは通し、URL では断片ごとに符号化する', async () => {
-    // hangar cloud teardown が、作り直しの前の Worker から本文を降ろすのに使う。
+    // hangar cloud teardown が、作り直しの前の Worker から本文をダウンロードするのに使う。
     const key = 'config/skills/日本語 メモ/SKILL.md';
     const { fetch, calls } = fakeFetch(() => new Response('body', { status: 200 }));
     const c = new HttpCloudClient({ url: 'https://h', token: 't', fetch });
@@ -520,7 +520,7 @@ describe('上限の失敗', () => {
     }
   });
 
-  it('JSON でなく 1027 を含む頁は、200 字より後ろにあっても LimitError にする', async () => {
+  it('JSON でなく 1027 を含むページは、200 字より後ろにあっても LimitError にする', async () => {
     const page = `<html>${'x'.repeat(300)}<p>error code: 1027</p></html>`;
     const { fetch } = fakeFetch(() => new Response(page, { status: 429 }));
     const c = new HttpCloudClient({ url: 'https://h', token: 't', fetch });
@@ -768,7 +768,7 @@ describe('PC の一覧と解除', () => {
     expect(await refuse(504).peerChat.ask(body)).toEqual({ ok: false, status: 504, reason: null });
     expect(await refuse(413).peerChat.ask(body)).toEqual({ ok: false, status: 413, reason: null });
     expect(await refuse(502).peerChat.ask(body)).toEqual({ ok: false, status: 502, reason: null });
-    // それ以外の失敗は投げる（呼び手は届かなかったものとして扱う）。
+    // それ以外の失敗は投げる（呼び手は到着しなかったものとして扱う）。
     await expect(refuse(500).peerChat.ask(body)).rejects.toMatchObject({ status: 500 });
   });
 
@@ -866,7 +866,7 @@ describe('端末トークンの読み直し', () => {
   /** 決まったトークンだけを通す Worker の真似。違えば実物の認証と同じ 401 の unauthorized を返す。 */
   const acceptOnly = (token: string, ok: () => Response = () => json({ changes: [], nextSeq: 0, more: false })) => fakeFetch((c) => (bearerIs(c, token) ? ok() : json({ error: 'unauthorized' }, 401)));
 
-  it('401 の unauthorized を受けたら読み直し、トークンが変わっていれば 1 度だけ試し直して、以後もそのトークンで話す', async () => {
+  it('401 の unauthorized を受けたら読み直し、トークンが変わっていれば 1 度だけ再試行して、以後もそのトークンで話す', async () => {
     const f = acceptOnly('new');
     let reads = 0;
     const c = new HttpCloudClient({ url: 'https://w.example', token: 'old', fetch: f.fetch, reloadCredentials: () => { reads++; return { url: 'https://w.example', token: 'new' }; } });
@@ -878,7 +878,7 @@ describe('端末トークンの読み直し', () => {
     expect(reads).toBe(1);
   });
 
-  it('読み直しても同じトークンなら、試し直さずに今までどおりの CloudError にする', async () => {
+  it('読み直しても同じトークンなら、再試行せずに今までどおりの CloudError にする', async () => {
     const f = acceptOnly('new');
     const c = new HttpCloudClient({ url: 'https://w.example', token: 'old', fetch: f.fetch, reloadCredentials: () => ({ url: 'https://w.example', token: 'old' }) });
     const e = await c.pullChanges(0, 10).catch((x: unknown) => x);
@@ -897,7 +897,7 @@ describe('端末トークンの読み直し', () => {
     }
   });
 
-  it('試し直しも断られたら、そこで止める（読み直しのたびに違うトークンが出ても繰り返さない）', async () => {
+  it('再試行も断られたら、そこで止める（読み直しのたびに違うトークンが出ても繰り返さない）', async () => {
     const f = acceptOnly('never');
     let n = 0;
     const c = new HttpCloudClient({ url: 'https://w.example', token: 'old', fetch: f.fetch, reloadCredentials: () => ({ url: 'https://w.example', token: `t${++n}` }) });
@@ -905,7 +905,7 @@ describe('端末トークンの読み直し', () => {
     expect(f.calls).toHaveLength(2);
   });
 
-  it('同時に断られた要求は、先に差し替えた組で試し直す（後から読み直して同じ組だと見ても、失敗にしない）', async () => {
+  it('同時に断られた要求は、先に差し替えた組で再試行する（後から読み直して同じ組だと見ても、失敗にしない）', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     let waiting = 0;
@@ -932,7 +932,7 @@ describe('端末トークンの読み直し', () => {
     expect(f.calls).toHaveLength(1);
   });
 
-  it('putFile の試し直しは本文を最初から送り直す', async () => {
+  it('putFile の再試行は本文を最初から送り直す', async () => {
     const bodies: string[] = [];
     const f = fakeFetch(async (c) => {
       bodies.push(await new Response(c.init.body as BodyInit).text());
@@ -958,7 +958,7 @@ describe('書き込みの前の版の確かめ', () => {
   }, { stamp: false });
   const meta = wmeta({ size: 1 });
 
-  it('版を知る前の push と putFile は、先に GET /health で版を確かめ、下限に届かなければ書かずに CompatError にする', async () => {
+  it('版を知る前の push と putFile は、先に GET /health で版を確かめ、下限に達しなければ書かずに CompatError にする', async () => {
     const f = worker(5);
     const c = new HttpCloudClient({ url: 'https://w.example', token: 't', fetch: f.fetch, checkWorkerBeforeWrite: true });
     await expect(c.pushChanges([])).rejects.toMatchObject({ name: 'CompatError', upgrade: 'worker', have: 5, need: MIN_WORKER_COMPAT });
@@ -966,7 +966,7 @@ describe('書き込みの前の版の確かめ', () => {
     expect(f.calls.map(pathOf)).toEqual(['GET /health', 'GET /health']);
   });
 
-  it('届いていれば書く。版を知った後は確かめ直さず、同時の書き込みは 1 回の確かめを分け合う', async () => {
+  it('到着していれば書く。版を知った後は確かめ直さず、同時の書き込みは 1 回の確かめを分け合う', async () => {
     const f = worker(COMPAT_VERSION);
     const c = new HttpCloudClient({ url: 'https://w.example', token: 't', fetch: f.fetch, checkWorkerBeforeWrite: true });
     await Promise.all([c.pushChanges([]), c.putFile(meta, Readable.from([Buffer.from('a')]))]);
@@ -994,7 +994,7 @@ describe('書き込みの前の版の確かめ', () => {
   });
 });
 
-describe('HttpCloudClient.bellTarget（呼び鈴のつなぎ先）', () => {
+describe('HttpCloudClient.bellTarget（常時接続のつなぎ先）', () => {
   it('https は wss、http は ws にして /m/bell を足し、Bearer と互換の版の見出しを付ける', () => {
     const { fetch } = fakeFetch(() => json({ ok: true }));
     const a = new HttpCloudClient({ url: 'https://h.example.workers.dev/', token: 'tok', fetch }).bellTarget();

@@ -22,10 +22,10 @@ const radio = (name: RegExp) => screen.getByRole('radio', { name });
 const submit = () => screen.getByRole('button', { name: 'Paused にする' });
 
 describe('PauseDialog（B1）', () => {
-  it('札を押すか 1〜5 で戻る日を選び、理由を添えて Paused にする', () => {
+  it('チップを押すか 1〜5 で戻る日を選び、理由を添えて Paused にする', () => {
     const { onAction } = mount();
     expect(radio(/^明日/)).toHaveAttribute('aria-checked', 'true');
-    // 開いたときのフォーカスは選んである札にあるので、数字がそのまま効く。
+    // 開いたときのフォーカスは選んであるチップにあるので、数字がそのまま効く。
     expect(document.activeElement).toBe(radio(/^明日/));
     fireEvent.keyDown(document.activeElement!, { key: '4' });
     expect(radio(/^来週/)).toHaveAttribute('aria-checked', 'true');
@@ -35,7 +35,7 @@ describe('PauseDialog（B1）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-05', note: '本番の数字を見る' });
   });
   // Review Focus 5：欄で打った数字は欄の文字。変換中の Enter は変換の確定。
-  it('理由の欄で打った数字は札を切り替えず、変換中の Enter では送らない', () => {
+  it('理由の欄で打った数字はチップを切り替えず、変換中の Enter では送らない', () => {
     const { onAction } = mount();
     const input = screen.getByLabelText('理由');
     act(() => input.focus());
@@ -58,7 +58,7 @@ describe('PauseDialog（B1）', () => {
     fireEvent.click(submit());
     expect(onAction).toHaveBeenCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-20' });
   });
-  it('札に無い日で開いたら「日付を選択…」にその日を入れておく', () => {
+  it('チップに無い日で開いたら「日付を選択…」にその日を入れておく', () => {
     mount(props({ initialReturnOn: '2026-10-20' }));
     expect(radio(/^日付を選択/)).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('リマインダーの日付')).toHaveValue('2026-10-20');
@@ -86,8 +86,8 @@ describe('PauseDialog（B1）', () => {
     fireEvent.change(screen.getByLabelText('理由'), { target: { value: '😀'.repeat(201) } });
     expect(submit()).toBeDisabled();
   });
-  // 日付なし（2026-10-13）。札の並びの頭の枠だけの札で、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
-  it('「日付なし」は 0 でも選べ、時刻の欄を押せなくして、日と時刻を付けずに送る。ほかの札の打鍵は変わらない', () => {
+  // 日付なし（2026-10-13）。チップの並びの頭の枠だけのチップで、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
+  it('「日付なし」は 0 でも選べ、時刻の欄を押せなくして、日と時刻を付けずに送る。ほかのチップの打鍵は変わらない', () => {
     const { onAction } = mount(props({ initialReturnTime: '10:00' }));
     fireEvent.keyDown(document.activeElement!, { key: '1' });
     expect(radio(/^今日の夕方/)).toHaveAttribute('aria-checked', 'true');
@@ -118,9 +118,9 @@ describe('PauseDialog（B1）', () => {
     expect(onAction).toHaveBeenCalledTimes(2);
   });
 
-  // #563 A4：提案は文のカードに「外す」。
+  // #563 A4：提案は文のカードに「解除」。
   // 自分で選ぶときは点線の「＋」から。
-  describe('起こす条件（A4）', () => {
+  describe('再開する条件（A4）', () => {
     const SUGGESTED = { repo: 'acme/app', pr: 567, when: 'ci_done' } as const;
     const wake = (over: Partial<NonNullable<PauseProps['wake']>> = {}) => ({ suggested: SUGGESTED, repo: 'acme/app', pr: 567, ...over });
     const candidate = (w: PauseProps['wake']) => props({ from: 'candidate', draft: '直したら起こす', candidateNote: '直したら起こす', wake: w });
@@ -128,8 +128,8 @@ describe('PauseDialog（B1）', () => {
     it('shows the suggested wake card with remove', () => {
       mount(candidate(wake()));
       expect(screen.getByText('PR #567 の CI が終わったら')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '外す' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: '＋ イベントで起こす' })).toBeNull();
+      expect(screen.getByRole('button', { name: '解除' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '＋ イベントで再開' })).toBeNull();
     });
     it('shows the repo of a suggested card so the user sees what they approve', () => {
       mount(candidate(wake()));
@@ -143,15 +143,15 @@ describe('PauseDialog（B1）', () => {
     });
     it('remove then confirm sends wakeOn null', () => {
       const { onAction } = mount(candidate(wake()));
-      fireEvent.click(screen.getByRole('button', { name: '外す' }));
+      fireEvent.click(screen.getByRole('button', { name: '解除' }));
       fireEvent.click(submit());
       expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.confirm', id: 's1', returnOn: '2026-10-02', wakeOn: null });
     });
     it('a removed card leaves the dashed add button behind', () => {
       mount(candidate(wake()));
-      fireEvent.click(screen.getByRole('button', { name: '外す' }));
+      fireEvent.click(screen.getByRole('button', { name: '解除' }));
       expect(screen.queryByText('PR #567 の CI が終わったら')).toBeNull();
-      expect(screen.getByRole('button', { name: '＋ イベントで起こす' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '＋ イベントで再開' })).toBeInTheDocument();
     });
     it('the card follows the condition chosen on it (w1 to w4)', () => {
       const { onAction } = mount(candidate(wake()));
@@ -167,7 +167,7 @@ describe('PauseDialog（B1）', () => {
     it('plus opens pr and condition picker when nothing suggested', () => {
       const { onAction } = mount(props({ wake: wake({ suggested: null, repo: 'acme/app', pr: 570 }) }));
       expect(screen.queryByRole('radio', { name: 'CI 失敗' })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: '＋ イベントで起こす' }));
+      fireEvent.click(screen.getByRole('button', { name: '＋ イベントで再開' }));
       expect(screen.getByLabelText('repo')).toHaveValue('acme/app');
       expect(screen.getByLabelText('PR')).toHaveValue('570');
       expect(screen.getByText('PR #570 の CI が終わったら')).toBeInTheDocument();
@@ -178,7 +178,7 @@ describe('PauseDialog（B1）', () => {
     });
     it('a repo made only of dots is not a valid pick', () => {
       mount(props({ wake: wake({ suggested: null, repo: '', pr: null }) }));
-      fireEvent.click(screen.getByRole('button', { name: '＋ イベントで起こす' }));
+      fireEvent.click(screen.getByRole('button', { name: '＋ イベントで再開' }));
       fireEvent.change(screen.getByLabelText('PR'), { target: { value: '12' } });
       for (const bad of ['../x', './x', 'x/..', 'x/.']) {
         fireEvent.change(screen.getByLabelText('repo'), { target: { value: bad } });
@@ -189,30 +189,30 @@ describe('PauseDialog（B1）', () => {
     });
     it('the condition group has its own name', () => {
       mount(candidate(wake()));
-      expect(screen.getByRole('radiogroup', { name: '起こす条件' })).toBeInTheDocument();
+      expect(screen.getByRole('radiogroup', { name: '再開の条件' })).toBeInTheDocument();
     });
     it('a picked card that is not a valid repo and PR blocks sending, and removing it unblocks', () => {
       mount(props({ wake: wake({ suggested: null, repo: '', pr: null }) }));
-      fireEvent.click(screen.getByRole('button', { name: '＋ イベントで起こす' }));
+      fireEvent.click(screen.getByRole('button', { name: '＋ イベントで再開' }));
       expect(submit()).toBeDisabled();
       fireEvent.change(screen.getByLabelText('repo'), { target: { value: 'acme/app' } });
       fireEvent.change(screen.getByLabelText('PR'), { target: { value: '12' } });
       expect(submit()).toBeEnabled();
       fireEvent.change(screen.getByLabelText('PR'), { target: { value: '0' } });
       expect(submit()).toBeDisabled();
-      fireEvent.click(screen.getByRole('button', { name: '外す' }));
+      fireEvent.click(screen.getByRole('button', { name: '解除' }));
       expect(submit()).toBeEnabled();
     });
     it('sends wakeOn null on set when the suggestion was removed', () => {
       const { onAction } = mount(props({ wake: wake() }));
-      fireEvent.click(screen.getByRole('button', { name: '外す' }));
+      fireEvent.click(screen.getByRole('button', { name: '解除' }));
       fireEvent.click(submit());
       expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', wakeOn: null });
     });
     it('hidden without cloud', () => {
       const { onAction } = mount(candidate(null));
-      expect(screen.queryByRole('button', { name: '＋ イベントで起こす' })).toBeNull();
-      expect(screen.queryByRole('button', { name: '外す' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '＋ イベントで再開' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '解除' })).toBeNull();
       fireEvent.click(submit());
       expect(onAction.mock.calls.at(-1)![0]).not.toHaveProperty('wakeOn');
     });

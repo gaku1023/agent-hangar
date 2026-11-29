@@ -165,7 +165,7 @@ describe('EventPuller', () => {
   describe('check suites', () => {
     const suite = (o: { id?: number; status?: string; conclusion?: string | null; runs?: number; at?: string } = {}) => ({ id: o.id ?? 1, status: o.status ?? 'completed', conclusion: o.conclusion === undefined ? 'success' : o.conclusion, latest_check_runs_count: o.runs ?? 3, updated_at: o.at ?? '2026-11-10T09:00:00Z' });
     const listing = (...suites: object[]) => ({ total_count: suites.length, check_suites: suites });
-    /** 台本どおりに答える gh と、呼ばれた API の道。 */
+    /** スクリプトどおりに答える gh と、呼ばれた API の道。 */
     const scripted = (...answers: unknown[]) => {
       const paths: string[] = [];
       const ghApi: GhApi = async (path) => {
@@ -335,7 +335,7 @@ describe('EventPuller', () => {
       { bindingId: inbox.bindingId, rejected: 'unparsable' },
     ]);
     expect(client.parcels).toHaveLength(0);
-    // 3 通は 1 巡のうちに 1 件の履歴にまとめる。
+    // 3 通は 1 周のうちに 1 件の履歴にまとめる。
     expect(runsOf(inbox.bindingId).map((r) => r.error)).toEqual(['rejected:unparsable x3']);
   });
 
@@ -405,7 +405,7 @@ describe('EventPuller', () => {
     const third = p.pull('start');
     open();
     await Promise.all([first, second, third]);
-    // 1 回目と、待たせた分をまとめた 2 回目の、2 巡だけ。
+    // 1 回目と、待たせた分をまとめた 2 回目の、2 周だけ。
     // 巡ごとに空のページを 1 回読む。
     expect(started).toBe(2);
     expect(overlap).toBe(false);
@@ -417,7 +417,7 @@ describe('EventPuller', () => {
     let open!: () => void;
     const gate = new Promise<void>((r) => { open = r; });
     let first = true;
-    // 1 巡目は止めたまま空のページで終わらせ、置いた荷物は 2 巡目に残す。
+    // 1 周目は止めたまま空のページで終わらせ、置いた荷物は 2 周目に残す。
     const api: InboxApi = { ...real, pendingParcels: async () => { if (first) { first = false; await gate; return { items: [], dropped: [] }; } return real.pendingParcels(); } };
     const p = puller(() => api);
     const a = p.pull('bell');
@@ -462,7 +462,7 @@ describe('EventPuller', () => {
     const text = JSON.stringify(log.mock.calls);
     expect(text).not.toContain(inbox.inboxId);
     expect(text).not.toContain(inbox.kp.privateKey);
-    // 次の取得で拾い直しても、同じ配送は再び出さない。
+    // 次の取得で検出し直しても、同じ配送は再び出さない。
     expect(await puller().pull('bell')).toEqual([]);
     expect(client.parcels).toHaveLength(0);
   });

@@ -10,23 +10,23 @@ import { RollingNumber } from './primitives/RollingNumber.tsx';
 
 /** 完了にした行を、もとの場所に済みの形で残す長さ。押せたことを見せ、押し間違いをその場で戻せるようにする。 */
 export const TODO_SETTLE_MS = 1500;
-/** 消した場所の「元に戻す」の帯を出しておく長さ。 */
+/** 消した場所の「元に戻す」のバナーを出しておく長さ。 */
 export const TODO_GONE_MS = 6000;
-/** 並べ替えを送ってから、サーバの並びが追いつくのを待つ上限。追いつかなければ、手元の並びを捨ててサーバの並びに戻す。 */
+/** 並べ替えを送ってから、サーバの並びが追いつくのを待つ上限。追いつかなければ、ローカルの並びを捨ててサーバの並びに戻す。 */
 const ORDER_HOLD_MS = 3000;
 
 type Pos = { left: number; top: number };
-/** 完了にして、もとの場所に残している行。seenDone はサーバの知らせで完了になったのを見届けたか（その後に未完で届いたら、ほかの操作で戻された）。 */
+/** 完了にして、もとの場所に残している行。seenDone はサーバの知らせで完了になったのを見届けたか（その後に未完で到着したら、ほかの操作で戻された）。 */
 type Settling = { item: TodoItemProps; index: number; seenDone: boolean };
 type Gone = { id: string; text: string; list: 'open' | 'done'; index: number; seenGone: boolean };
 
 /**
  * 行の出入りと並びの動き。
  * 描画のたびに行の位置（欄の左上からの相対）を測り、前の位置から今の位置へ滑らせ（FLIP）、新しく入った行はぼかしが晴れながら上がって来る。
- * 欄の外がスクロールしても動かないよう、窓ではなく欄からの位置で比べる。
- * ドラッグを離したときと、畳んで出した行を外すときは、snapshot で今見えている位置（transform を含む）を前の位置にする。
+ * 欄の外がスクロールしても動かないよう、ウィンドウではなく欄からの位置で比べる。
+ * ドラッグを離したときと、折りたたんで出した行を外すときは、snapshot で今見えている位置（transform を含む）を前の位置にする。
  * そうしないと、前の描画の位置へいったん戻ってから滑り直す。
- * paused が真の間（ドラッグの間）と、leave で畳んでいる間は測りも動かしもしない。
+ * paused が真の間（ドラッグの間）と、leave で折りたたんでいる間は測りも動かしもしない。
  * 滑りの途中で描き直したときは、滑りを止めて（haltSlide）、止める前に見えていた位置から滑らせ直す。
  */
 function useRowMotion(root: RefObject<HTMLElement | null>, paused: RefObject<boolean>) {
@@ -46,7 +46,7 @@ function useRowMotion(root: RefObject<HTMLElement | null>, paused: RefObject<boo
   useLayoutEffect(() => {
     // ドラッグの間は測らない。行に付けた transform を「動いた」と読んで滑らせると、その動きがドラッグの transform を上書きする。
     if (paused.current) return;
-    // 畳んでいる間も測らない。畳みで詰まっていく下の行を「動いた」と読んで滑らせると、畳みと滑りが引き合って揺れる。畳み終えたら forced から滑らせる。
+    // 折りたたんでいる間も測らない。折りたたみで詰まっていく下の行を「動いた」と読んで滑らせると、折りたたみと滑りが引き合って揺れる。折りたたみ終えたら forced から滑らせる。
     if (leaving.current > 0) return;
     // 滑りの途中なら、止めてから測る。前の位置は、前に測った位置に止める前のずれを足した、見えていた位置にする。
     const shift = new Map<string, Pos>();
@@ -70,11 +70,11 @@ function useRowMotion(root: RefObject<HTMLElement | null>, paused: RefObject<boo
     nodes,
     ref: (key: string) => (el: HTMLElement | null) => { if (el) nodes.current.set(key, el); else nodes.current.delete(key); },
     snapshot: () => { forced.current = measure(); },
-    /** 畳んで出してから then を呼ぶ。動かないとき（reduced motion、要素が無い）はすぐ呼ぶ。 */
+    /** 折りたたんで出してから then を呼ぶ。動かないとき（reduced motion、要素が無い）はすぐ呼ぶ。 */
     leave: (key: string, then: () => void) => {
       const el = nodes.current.get(key);
       const done = () => { leaving.current--; forced.current = measure(); then(); };
-      // 動かないときは待たずに呼ぶ。待つと、押した操作が 1 拍遅れて届く。
+      // 動かないときは待たずに呼ぶ。待つと、押した操作が 1 拍遅れて到着する。
       if (!el || !motionOn(el)) { then(); return; }
       leaving.current++;
       collapseOut(el).then(done, done);
@@ -86,10 +86,10 @@ const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every
 
 /**
  * プロジェクトの TODO（右の欄）。
- * 未完は position の順に並び、全文を折り返して出す。完了は下の「完了 N」に畳み、Claude の提案は上の「Claude の提案」の節に置く。
+ * 未完は position の順に並び、全文を折り返して出す。完了は下の「完了 N」に折りたたみ、Claude の提案は上の「Claude の提案」の節に置く。
  * 行を押すと選び、キーで動かせる（表は keys.ts の todo の群）。文言はダブルクリックか Enter で、その場で直す。
- * 完了にした行は、少しの間もとの場所に済みの形で残してから畳む。消した行は、その場に「元に戻す」の帯を残す。
- * ここで持つのは見た目の途中の状態（選択、編集中の文、残している行、帯、送ったばかりの並び）だけで、TODO の正は props である。
+ * 完了にした行は、少しの間もとの場所に済みの形で残してから折りたたむ。消した行は、その場に「元に戻す」のバナーを残す。
+ * ここで持つのは見た目の途中の状態（選択、編集中の文、残している行、バナー、送ったばかりの並び）だけで、TODO の正は props である。
  * 取り消しの積みは Mediator が持つ（mediator/todos.ts）。
  */
 export function TodoList(props: { projectId: string; todos: TodoItemProps[]; done: TodoItemProps[]; suggestions: TodoSuggestionProps[] }) {
@@ -118,7 +118,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
   const goneIds = new Set(gone.map((g) => g.id));
   const textOf = <T extends { id: string; text: string }>(x: T): T => (texts[x.id] !== undefined ? { ...x, text: texts[x.id]! } : x);
   const rank = (id: string, position: number) => { const i = order ? order.indexOf(id) : -1; return i < 0 ? Number.MAX_SAFE_INTEGER - 1e6 + position : i; };
-  // 知らせが届く前の完了は、手元で済みの形にしておく（押した瞬間に満ちるように）。
+  // 知らせが到着する前の完了は、ローカルで済みの形にしておく（押した瞬間に満ちるように）。
   const settledLook = (x: TodoItemProps): TodoItemProps => (settling[x.id] && !settling[x.id]!.seenDone ? { ...x, done: true, candidate: null } : x);
   const open: TodoItemProps[] = props.todos.filter((x) => !goneIds.has(x.id)).map(textOf).map(settledLook).sort((a, b) => (order ? rank(a.id, a.position) - rank(b.id, b.position) : a.position - b.position));
   for (const s of Object.values(settling).sort((a, b) => a.index - b.index)) {
@@ -133,19 +133,19 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
   const isSuggestion = (id: string) => suggestions.some((x) => x.id === id);
   const findItem = (id: string) => open.find((x) => x.id === id) ?? done.find((x) => x.id === id);
 
-  // サーバの並びが手元の並びに追いついたら、手元の並びを捨てる。
+  // サーバの並びがローカルの並びに追いついたら、ローカルの並びを捨てる。
   useEffect(() => {
     if (!order) return;
     const server = [...props.todos].sort((a, b) => a.position - b.position).map((x) => x.id);
     if (sameOrder(server, order.filter((id) => server.includes(id)))) setOrder(null);
   }, [props.todos, order]);
-  // 直した文言は、サーバの知らせで同じ文言が届いたら手元から外す。
+  // 直した文言は、サーバの知らせで同じ文言が到着したらローカルから外す。
   useEffect(() => {
     const all = [...props.todos, ...props.done, ...props.suggestions];
     const left = Object.entries(texts).filter(([id, v]) => all.find((x) => x.id === id)?.text !== v);
     if (left.length !== Object.keys(texts).length) setTexts(Object.fromEntries(left));
   }, [props.todos, props.done, props.suggestions, texts]);
-  // 消した帯：サーバの知らせで消えたことを見届け、そのあと ⌘Z などで戻ってきたら帯を外す。
+  // 消したバナー：サーバの知らせで消えたことを見届け、そのあと ⌘Z などで戻ってきたらバナーを外す。
   useEffect(() => {
     const has = (id: string) => props.todos.some((x) => x.id === id) || props.done.some((x) => x.id === id) || props.suggestions.some((x) => x.id === id);
     let changed = false;
@@ -156,7 +156,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
     });
     if (changed) setGone(next);
   }, [props.todos, props.done, props.suggestions, gone]);
-  // 残している行は、完了で届いたら見届けた印を付け、そのあと未完で届いたら（⌘Z やほかの端末で戻された）残すのをやめる。
+  // 残している行は、完了で到着したら見届けた印を付け、そのあと未完で到着したら（⌘Z やほかの端末で戻された）残すのをやめる。
   useEffect(() => {
     let changed = false;
     const next: Record<string, Settling> = {};
@@ -179,7 +179,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
     const el = motion.nodes.current.get(id);
     if (!el) return;
     el.focus({ preventScroll: true });
-    // 右パネルは自分でスクロールする（プロジェクトの頁は窓に収める）。パネルの外に置かれたときは .main を動かす。
+    // 右パネルは自分でスクロールする（プロジェクトのページはウィンドウに収める）。パネルの外に置かれたときは .main を動かす。
     const box = el.closest<HTMLElement>('.rail, .main');
     if (box) revealWithin(box, el);
   });
@@ -194,12 +194,12 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
       setSettling((s) => { const { [x.id]: _, ...rest } = s; return rest; });
       return;
     }
-    // 完了にした（候補の確定も同じ）。済みの形でその場に残し、少ししてから畳んで下へ送る。
+    // 完了にした（候補の確定も同じ）。済みの形でその場に残し、少ししてから折りたたんで下へ送る。
     const index = open.findIndex((o) => o.id === x.id);
     setSettling((s) => ({ ...s, [x.id]: { item: { ...x, done: true, candidate: null }, index, seenDone: false } }));
     setPropOpen((p) => (p === x.id ? null : p));
     const drop = () => setSettling((s) => { const { [x.id]: _, ...rest } = s; return rest; });
-    // その間に未完へ戻されていたら、畳まない（畳むと、残っている未完の行まで隠れる）。
+    // その間に未完へ戻されていたら、折りたたまない（折りたたむと、残っている未完の行まで隠れる）。
     later(() => { if (settlingRef.current[x.id]) motion.leave(x.id, drop); }, TODO_SETTLE_MS);
   };
   const remove = (id: string, text: string) => {
@@ -354,7 +354,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
     tabIndex: (sel && navIds.includes(sel) ? sel === id : navIds[0] === id) ? 0 : -1,
     'aria-current': sel === id ? ('true' as const) : undefined,
     onFocus: (e: FocusEvent<HTMLLIElement>) => { if (e.target === e.currentTarget) setSel(id); },
-    // 行の中のどこを押しても（丸や札でも）その行を選ぶ。WebKit はボタンを押してもボタンにフォーカスを移さないので、focus だけでは拾えない。
+    // 行の中のどこを押しても（丸やバッジでも）その行を選ぶ。WebKit はボタンを押してもボタンにフォーカスを移さないので、focus だけでは検出できない。
     onPointerDown: () => setSel(id),
     onClick: (e: MouseEvent<HTMLLIElement>) => { if (!(e.target as HTMLElement).closest('button, a, textarea, input')) setSel(id); },
   });
@@ -421,7 +421,7 @@ export function TodoList(props: { projectId: string; todos: TodoItemProps[]; don
       <button type="button" className="btn btn-sm" aria-label={t('projectScreen.todo.undoLabel', { text: g.text })} onClick={() => undoGone(g)}>{t('projectScreen.todo.undo')}</button>
     </li>
   );
-  /** 消した帯を、消えた行のあった場所へ差し込む。 */
+  /** 消したバナーを、消えた行のあった場所へ差し込む。 */
   const withGone = (rows: ReactNode[], list: Gone['list']) => {
     const out = rows.slice();
     for (const g of gone.filter((x) => x.list === list).sort((a, b) => a.index - b.index)) out.splice(Math.min(g.index, out.length), 0, goneRow(g));

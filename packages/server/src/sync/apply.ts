@@ -19,26 +19,26 @@ export const SHARED_APPLY_ORDER: readonly SharedTable[] = SHARED_TABLES;
 const ORDER = new Map<string, number>(SHARED_APPLY_ORDER.map((t, i) => [t, i]));
 
 /**
- * 他端末の新しい版に負けた、手元のメモの本文。呼び手がファイルとして隣に残す。
+ * 他端末の新しい版に負けた、ローカルのメモの本文。呼び手がファイルとして隣に残す。
  * `deviceName` は devices の表示名そのままである（トーストに出す用）。
  * **パスに混ぜるときは必ず `writeMemoConflictCopy` を通すこと。**
  * 参加の入口は名前に空白と `.` と日本語を通すので、そのままファイル名にすると扱いにくい名前になる。
  */
 export type MemoConflict = { projectId: string; markdown: string; deviceName: string };
 
-/** 同じ秒に作る写しの上限。ここまで当たるのは異常なので、無限に回さずに投げる。 */
+/** 同じ秒に作るコピーの上限。ここまで当たるのは異常なので、無限に回さずに投げる。 */
 const MAX_CONFLICT_COPIES = 100;
 
 /**
- * 負けたメモの本文を、そのプロジェクトのメモの隣に残す。書けた写しのパスを返す。
+ * 負けたメモの本文を、そのプロジェクトのメモの隣に残す。書けたコピーのパスを返す。
  *
- * 名前は `memo.conflict-<畳んだ端末名>-<yyyyMMdd-HHmmss>.md` である。
- * 端末名は `safeDeviceLabel` で畳む。畳んだ名前は元と 1 対 1 ではない
+ * 名前は `memo.conflict-<正規化した端末名>-<yyyyMMdd-HHmmss>.md` である。
+ * 端末名は `safeDeviceLabel` で正規化する。正規化した名前は元と 1 対 1 ではない
  * （「さとうの Mac」と「たなかの Mac」はどちらも `Mac` になる）ので、同じ名前に当たりうる。
  * そのときは `-2`、`-3` と連番を足す。
  *
  * 書き出しは `wx`（無ければ作る、あれば失敗）で開く。
- * `existsSync` で見てから書くと、その隙に割り込まれて写しが写しを潰す。
+ * `existsSync` で見てから書くと、その隙に割り込まれてコピーがコピーを潰す。
  * 負けた方を残すのがこの仕組みの目的なので、既にあるファイルは決して上書きしない。
  *
  * 書けなければ投げる。呼び手（`onMemoConflict`）がそのまま投げ返せば、その行は適用されない。
@@ -85,7 +85,7 @@ export type SessionMemoBackup = { sessionId: string; markdown: string; deviceNam
 export type ApplyOptions = {
   ownDeviceId: string;
   skipOwn: boolean;
-  /** project_memos を上書きする前に呼ばれる。投げたらその行は適用しない（手元の本文を消さない）。 */
+  /** project_memos を上書きする前に呼ばれる。投げたらその行は適用しない（ローカルの本文を消さない）。 */
   onMemoConflict?: (o: MemoConflict) => void;
   /**
    * session_notes の控えを残した後に呼ばれる。
@@ -101,15 +101,15 @@ export type ApplyOptions = {
   /**
    * 古い形の sessions の payload が名前を持っていたときに呼ばれる。
    * 渡すと、その場では session_notes の行を作らず、呼び手へ任せる。
-   * 同期エンジンは、1 巡を読み切ってから `adoptNoteFromOldSession` を呼ぶ。
-   * 写しでは session_notes の行が sessions より後に当たるので、その場で作ると、すぐ後に届く本物の行がそれを上書きして、要らない控えが残る。
+   * 同期エンジンは、1 周を読み切ってから `adoptNoteFromOldSession` を呼ぶ。
+   * コピーでは session_notes の行が sessions より後に当たるので、その場で作ると、すぐ後に到着する本物の行がそれを上書きして、要らない控えが残る。
    * 省くと、その場で作る。
    */
   onOldSessionNote?: (c: ChangeOut) => void;
   /**
-   * 控えの置き場の親（hangar の home に当たるもの）。
+   * 控えの保存先の親（hangar の home に当たるもの）。
    * 省くと `hangarHome()` に落ちるが、**呼び手は必ず明に渡すこと。**
-   * 環境変数に頼ると、一時置き場で起こしたサーバやテストが実物の home に書いてしまう。
+   * 環境変数に頼ると、一時ディレクトリで起動したサーバやテストが実物の home に書いてしまう。
    */
   home?: string;
 };
@@ -126,14 +126,14 @@ function tableColumns(db: Db, table: SharedTable): Set<string> {
 /** SQLite に渡せる値に揃える。真偽は 0 と 1、オブジェクトは JSON、undefined は null。 */
 const bindable = (v: unknown): unknown => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
 
-/** 端末 ID から表示名を引く。まだ devices の行が届いていなければ ID をそのまま使う。 */
+/** 端末 ID から表示名を引く。まだ devices の行が到着していなければ ID をそのまま使う。 */
 function deviceName(db: Db, id: string): string {
   const r = db.prepare('select name from devices where id = ?').get(id) as { name?: unknown } | undefined;
   return r && typeof r.name === 'string' && r.name.length > 0 ? r.name : id;
 }
 
 /**
- * project_memos を上書きする前に、負ける手元の本文を呼び手へ渡す。
+ * project_memos を上書きする前に、負けるローカルの本文を呼び手へ渡す。
  * 渡せたら true、渡す途中で失敗したら false（呼び手は上書きを見送る）。
  *
  * メモは利用者が手で書いた文章なので、控えを残せないまま消してはいけない。
@@ -161,13 +161,13 @@ const filled = (v: unknown): v is string => typeof v === 'string' && v.trim() !=
  * セッションの名前（session_notes）が他端末の新しい版に負けるとき、負けた名前を控えの入れ物に残す。
  * 残せたら true、残せなかったら false（呼び手は上書きを見送る）。
  *
- * 控えを取るのは、手元の名前に中身があり、降りてきた行でそれが別の中身になる（または消える）ときだけである。
- * 中身が同じ、手元が空、手元の行が無い（または消してある）ときは取らない。
+ * 控えを取るのは、ローカルの名前に中身があり、降りてきた行でそれが別の中身になる（または消える）ときだけである。
+ * 中身が同じ、ローカル側が空、ローカルの行が無い（または消してある）ときは取らない。
  * 降りてきた行が古い版の PC のもので memo を持っていても、見るのは名前だけである（ノートは 0.4.0 で外した）。
  * 名前を sessions から分けたので、索引の書き直しが原因の上書きはもう無い。
- * ここへ来るのは、2 台が本当に別々に書いたときである（2 台が同期の収束する前に版 17 へ上がり、写しの中身が違ったときを含む）。
+ * ここへ来るのは、2 台が本当に別々に書いたときである（2 台が同期の収束する前に版 17 へ上がり、コピーの中身が違ったときを含む）。
  *
- * 置き場と形は、名前とノートが sessions の列だった頃と同じである。
+ * 保存先と形は、名前とノートが sessions の列だった頃と同じである。
  * `<home>/backups/memos/session-<セッション ID>-<時刻>.md` に残し、他端末の会話の断片が入るので、入れ物は 0700、控えは 0600 にする。
  * 本文は「名前：<名前>」の 1 行である。
  */
@@ -200,15 +200,15 @@ function backupSessionNote(db: Db, c: ChangeOut, row: Record<string, unknown>, o
 }
 
 /**
- * 写し同士がぶつかったか。手元の行も降りてきた行も、版 17 が sessions から写した名前（時刻が MIGRATED_NOTE_AT）で、中身が違うとき。
- * 古い版の PC の写しが持つ memo は見ない（ノートは 0.4.0 で外した）。
+ * コピー同士がぶつかったか。ローカルの行も降りてきた行も、版 17 が sessions から写した名前（時刻が MIGRATED_NOTE_AT）で、中身が違うとき。
+ * 古い版の PC のコピーが持つ memo は見ない（ノートは 0.4.0 で外した）。
  *
- * このときだけは、同じ時刻でも降りてきた側を採る。「同じ時刻なら手元を残す」だと、2 台が別々の中身を持ったまま食い違う。
+ * このときだけは、同じ時刻でも降りてきた側を採る。「同じ時刻ならローカル側を残す」だと、2 台が別々の中身を持ったまま食い違う。
  * 降りてきた側を採れば、どの PC も同じ結果に収束する。
- * クラウド（Worker）は同じ時刻の行を先に着いた方で残すので、クラウドにあるのは、先に上がった PC の写し 1 つである。
- * 後から上がったどの PC も、それを受けて自分の写しを置き換える。先に上がった PC には、ほかの PC の写しは降りてこない。
- * `origin_device` の辞書順のように手元で比べる決め方にしないのは、手元が勝った PC の写しをクラウドが採らず、相手に届かないからである。
- * 負けた手元の中身は、控えに残る（backupSessionNote）。
+ * クラウド（Worker）は同じ時刻の行を先に着いた方で残すので、クラウドにあるのは、先に上がった PC のコピー 1 つである。
+ * 後から上がったどの PC も、それを受けて自分のコピーを置き換える。先に上がった PC には、ほかの PC のコピーは降りてこない。
+ * `origin_device` の辞書順のようにローカルで比べる決め方にしないのは、ローカル側が勝った PC のコピーをクラウドが採らず、他の PC に到着しないからである。
+ * 負けたローカルの中身は、控えに残る（backupSessionNote）。
  */
 function copiesCollide(db: Db, c: ChangeOut, localUpdatedAt: number): boolean {
   if (c.tableName !== 'session_notes' || c.updatedAt !== MIGRATED_NOTE_AT || localUpdatedAt !== MIGRATED_NOTE_AT) return false;
@@ -218,22 +218,22 @@ function copiesCollide(db: Db, c: ChangeOut, localUpdatedAt: number): boolean {
 }
 
 /**
- * クラウドに残る古い形の sessions の payload（版 16 までの端末が上げたもの）から、名前を拾う。
+ * クラウドに残る古い形の sessions の payload（版 16 までの端末が上げたもの）から、名前を取得する。
  *
- * 古い形の payload は `name` と `memo` を列として持つ。手元の sessions にその列はもう無いので、行としては捨てる。
+ * 古い形の payload は `name` と `memo` を列として持つ。ローカルの sessions にその列はもう無いので、行としては捨てる。
  * ただ、書いた PC がまだ上がっていなければ、その名前はクラウドのどこにも session_notes の行として無い。
  * 捨てるだけだと、新しく参加した PC には、書いた PC が上がるまで名前が見えない。
- * そこで、手元にそのセッションの session_notes の行が無いときに限り、その名前で行を作る。
- * `memo`（ノート）は拾わない。ノートは 0.4.0 で外した。
+ * そこで、ローカルにそのセッションの session_notes の行が無いときに限り、その名前で行を作る。
+ * `memo`（ノート）は取得しない。ノートは 0.4.0 で外した。
  *
- * - 時刻は写しの定数（MIGRATED_NOTE_AT）、書き手は payload の書き手にする。本物の書き込みが届けば、必ずそちらが勝つ。
- * - 手元に行があれば（消した行も含めて）何もしない。手元の方が、古い形の payload より確かである。
- *   同じ 1 巡で本物の session_notes の行が届くこともあるので、同期エンジンは 1 巡を読み切ってからここを呼ぶ（ApplyOptions.onOldSessionNote）。
+ * - 時刻はコピーの定数（MIGRATED_NOTE_AT）、書き手は payload の書き手にする。本物の書き込みが届けば、必ずそちらが勝つ。
+ * - ローカルに行があれば（消した行も含めて）何もしない。ローカル側が、古い形の payload より確かである。
+ *   同じ 1 周で本物の session_notes の行が到着することもあるので、同期エンジンは 1 周を読み切ってからここを呼ぶ（ApplyOptions.onOldSessionNote）。
  * 作ったら true を返す。
  * - changes には積まない（こちらからは上げ直さない）。
- *   上げると、書いた PC より先にクラウドへ着き、写し同士の決着（先に上がった側が勝つ）で、書いた PC の写しに勝ってしまう。
+ *   上げると、書いた PC より先にクラウドへ着き、コピー同士の決着（先に上がった側が勝つ）で、書いた PC のコピーに勝ってしまう。
  *   書いた PC は、クラウドへまだ上げていなかった新しい名前を持っていることがある。それを、クラウドに残っていた古い中身で負かさない。
- *   書いた PC が上がれば、その写しが届いて、ここで作った行を置き換える。
+ *   書いた PC が上がれば、そのコピーが到着して、ここで作った行を置き換える。
  */
 export function adoptNoteFromOldSession(db: Db, c: ChangeOut): boolean {
   if (!carriesOldNote(c)) return false;
@@ -252,12 +252,12 @@ function carriesOldNote(c: ChangeOut): boolean {
 }
 
 /**
- * pull で受けた 1 行を適用する。updated_at の新しい方を採り、changes には追記しない。同じ時刻なら手元を残す。
- * ただし session_notes の写し同士（copiesCollide）だけは、同じ時刻でも降りてきた側を採る。
- * payload はローカルの列だけに絞るので、相手の版が新しくて列が多くても壊れない。
+ * pull で受けた 1 行を適用する。updated_at の新しい方を採り、changes には追記しない。同じ時刻ならローカル側を残す。
+ * ただし session_notes のコピー同士（copiesCollide）だけは、同じ時刻でも降りてきた側を採る。
+ * payload はローカルの列だけに絞るので、他の PC の版が新しくて列が多くても壊れない。
  * クラウドに残る古い形の sessions の payload（name と memo を含む）も、列としてはここで捨てる。
  * 名前は session_notes の行として別に運ばれるので、sessions の行が降りても上書きされない。
- * 古い形の payload の名前は、手元に session_notes の行が無いときだけ拾う（adoptNoteFromOldSession）。memo は拾わない。
+ * 古い形の payload の名前は、ローカルに session_notes の行が無いときだけ取得する（adoptNoteFromOldSession）。memo は取得しない。
  */
 export function applyRemoteChange(db: Db, c: ChangeOut, o: ApplyOptions): 'applied' | 'skipped' {
   // artifacts は URL をずらしてから当てるので、当てるのに失敗したらずらしたのも戻す（入れ子の transaction は savepoint になる）。
@@ -267,7 +267,7 @@ export function applyRemoteChange(db: Db, c: ChangeOut, o: ApplyOptions): 'appli
 function applyOne(db: Db, c: ChangeOut, o: ApplyOptions): 'applied' | 'skipped' {
   if (!ORDER.has(c.tableName)) return 'skipped';
   if (o.skipOwn && c.deviceId === o.ownDeviceId) return 'skipped';
-  // 同じ URL の Artifact が別の ID で届いたら、どちらか 1 つに寄せる（settleArtifactUrl）。
+  // 同じ URL の Artifact が別の ID で到着したら、どちらか 1 つに集約する（settleArtifactUrl）。
   let displaced: string | null = null;
   if (c.tableName === 'artifacts') {
     const s = settleArtifactUrl(db, c);
@@ -289,7 +289,7 @@ function applyOne(db: Db, c: ChangeOut, o: ApplyOptions): 'applied' | 'skipped' 
   const row: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(c.payload)) if (cols.has(k)) row[k] = v;
   row[pk] = c.rowId;
-  // session_states は事実ごとに新しい方を採る（mergeFacts）。届いた行が古くても、手元より新しい事実があれば当てる。
+  // session_states は事実ごとに新しい方を採る（mergeFacts）。受信した行が古くても、ローカルより新しい事実があれば当てる。
   const facts = c.tableName === 'session_states' && c.op === 'upsert' ? mergeFacts(db, c, row, cols, cur?.updated_at ?? null) : null;
   const older = cur !== undefined && cur.updated_at >= c.updatedAt;
   if (older && !(facts?.incomingWon) && !copiesCollide(db, c, cur.updated_at)) return 'skipped';
@@ -299,7 +299,7 @@ function applyOne(db: Db, c: ChangeOut, o: ApplyOptions): 'applied' | 'skipped' 
   if (c.op === 'delete' && (row.deleted_at === undefined || row.deleted_at === null)) row.deleted_at = c.updatedAt;
   if (typeof row.origin_device !== 'string') row.origin_device = c.deviceId;
   // project_roots は (project_id, device_id) が一意で deleted_at を除いていない。
-  // 別の id で同じ組が届いたら、updated_at の新しい方を残して古い行を物理削除する。
+  // 別の id で同じ組が到着したら、updated_at の新しい方を残して古い行を物理削除する。
   if (c.tableName === 'project_roots' && typeof row.project_id === 'string' && typeof row.device_id === 'string') {
     const dup = db.prepare('select id, updated_at from project_roots where project_id = ? and device_id = ? and id <> ?').get(row.project_id, row.device_id, c.rowId) as { id: string; updated_at: number } | undefined;
     if (dup) {
@@ -317,16 +317,16 @@ function applyOne(db: Db, c: ChangeOut, o: ApplyOptions): 'applied' | 'skipped' 
   const sets = keys.filter((k) => k !== pk).map((k) => `${k} = excluded.${k}`).join(', ');
   db.prepare(`insert into ${c.tableName} (${keys.join(', ')}) values (${keys.map(() => '?').join(', ')}) on conflict(${pk}) do update set ${sets}`).run(...keys.map((k) => bindable(row[k])));
   if (displaced) replaceArtifact(db, displaced, c.rowId);
-  // 利用者が移したセッションは、届いた行が古い所属を持っていても、移した先に合わせ直す（sessions/move.ts）。
-  // 移した印（session_states）が後から届いたときも、その時点で合わせる。どちらも手元の表だけを直し、押し返さない。
+  // 利用者が移したセッションは、受信した行が古い所属を持っていても、移した先に合わせ直す（sessions/move.ts）。
+  // 移した印（session_states）が後から到着したときも、その時点で合わせる。どちらもローカルの表だけを直し、押し返さない。
   // 版 25 より古い DB（試験）には当てない。session_states に移した先の列が無いからである。
   if (c.op === 'upsert' && (c.tableName === 'sessions' || c.tableName === 'session_states') && tableColumns(db, 'session_states').has('project_id')) alignSessionProject(db, c.rowId);
-  // 削除したセッション（sessions/trash.ts）は、古い sessions の upsert が届いても論理削除のまま保つ。印が外れたら論理削除を外す。
-  // 手元の表だけを直し、押し返さない。印はどの PC にも届くので、それぞれが自分で合わせる。
+  // 削除したセッション（sessions/trash.ts）は、古い sessions の upsert が到着しても論理削除のまま保つ。印が外れたら論理削除を外す。
+  // ローカルの表だけを直し、押し返さない。印はどの PC にも到着するので、それぞれが自分で合わせる。
   if (trashCols) alignSessionTrash(db, c.rowId, prevTrash);
-  // 保った印と外した印は、届いた行より新しい時刻で上げ直し、クラウドとほかの PC もそろえる。
+  // 保った印と外した印は、受信した行より新しい時刻で上げ直し、クラウドとほかの PC もそろえる。
   // 上げ直した行を受け取った PC は、同じ合わせ方で同じ印になるので、そのまま取り込み、上げ返さない。往復はここで止まる。
-  // 事実ごとに合わせた行が届いた行と違うとき（手元の事実が勝った、または古い行から新しい事実を採った）も同じく上げ直す。
+  // 事実ごとに合わせた行が受信した行と違うとき（ローカルの事実が勝った、または古い行から新しい事実を採った）も同じく上げ直す。
   if (reraiseTrash || facts?.localWon || (older && facts?.incomingWon)) {
     const merged = db.prepare('select * from session_states where session_id = ?').get(c.rowId) as Record<string, unknown>;
     upsertShared(db, 'session_states', merged, o.ownDeviceId, 'session_id', Math.max(Date.now(), c.updatedAt + 1, (cur?.updated_at ?? 0) + 1));
@@ -341,7 +341,7 @@ function applyOne(db: Db, c: ChangeOut, o: ApplyOptions): 'applied' | 'skipped' 
 /**
  * 持ち越した行が、いま当て直しても落ちると分かるかを見る関数を作る（呼び手の 1 回の当て直しの間だけ使う）。
  * 当てて失敗させると、prepare と例外の生成だけで 1 行あたり 0.2ms ほどかかり、数千行でサーバが止まる。ここは引くだけなので軽い。
- * 外部キーの親が手元に無い行が当たる。寄せた Artifact と読み替えた会話は、寄せた先があれば親があるとみなす。
+ * 外部キーの親がローカルに無い行が当たる。集約した Artifact と読み替えた会話は、集約先があれば親があるとみなす。
  * 値を持たない列は見ない（当ててみて落ちるなら、これまでどおり持ち越す）。
  */
 export function carriedRowBlocked(db: Db): (c: ChangeOut) => boolean {
@@ -372,7 +372,7 @@ export function carriedRowBlocked(db: Db): (c: ChangeOut) => boolean {
 type SessionAlias = { session_id: string; merged_at: number };
 const aliasTable = new WeakMap<Db, boolean>();
 
-/** 届いた会話の ID の読み替え。手元の行が無くなっていれば読み替えない。 */
+/** 受信した会話の ID の読み替え。ローカルの行が無くなっていれば読み替えない。 */
 function sessionAlias(db: Db, id: string): SessionAlias | undefined {
   // 版 42 より古い DB（試験）には表が無い。
   let has = aliasTable.get(db);
@@ -382,17 +382,17 @@ function sessionAlias(db: Db, id: string): SessionAlias | undefined {
 }
 
 /**
- * 届いた sessions の行が、手元の別の ID の行と同じ会話を指すときの決着（版 42、#532）。読み替えたら true を返す。
+ * 受信した sessions の行が、ローカルの別の ID の行と同じ会話を指すときの決着（版 42、#532）。読み替えたら true を返す。
  *
- * 同じ会話の本文が 2 台にあると、相手の行が届く前に索引した PC は新しい ID を作る（indexer/write.ts の ensureSession）。
- * (provider, provider_session_id) は一意なので、届いた行はそのままでは当たらない。
+ * 同じ会話の本文が 2 台にあると、他の PC の行が到着する前に索引した PC は新しい ID を作る（indexer/write.ts の ensureSession）。
+ * (provider, provider_session_id) は一意なので、受信した行はそのままでは当たらない。
  *
- * settleArtifactUrl と違って、ID の小さい方に寄せない。手元の ID を残し、届いた ID を手元の ID へ読み替える。
- * 手元の ID は索引、検索、動いている会話の MCP の URL が指していて、付け替えると本文の索引ごと書き直すことになる。
+ * settleArtifactUrl と違って、ID の小さい方に集約しない。ローカルの ID を残し、受信した ID をローカルの ID へ読み替える。
+ * ローカルの ID は索引、検索、動いている会話の MCP の URL が指していて、付け替えると本文の索引ごと書き直すことになる。
  * ほかの PC も、この PC の行を受け取った時点で同じように読み替えるので、ID がそろわなくても中身は行ごとの後勝ちでそろう。
  *
- * cwd と置き場の PC は手元の値を保つ。本文はこの PC にあるからである。論理削除も当てない（削除は印で運ぶ）。
- * 手元の表だけを直し、updated_at も changes も動かさない。
+ * cwd と保存先の PC はローカルの値を保つ。本文はこの PC にあるからである。論理削除も当てない（削除は印で運ぶ）。
+ * ローカルの表だけを直し、updated_at も changes も動かさない。
  */
 function settleSessionId(db: Db, c: ChangeOut): boolean {
   const known = sessionAlias(db, c.rowId);
@@ -418,17 +418,17 @@ const SESSION_REFS: Partial<Record<SharedTable, readonly string[]>> = {
 };
 
 /**
- * 届いた行が指す会話の ID を、手元の ID へ読み替える。読み替えるものが無ければ、渡された行をそのまま返す。
+ * 受信した行が指す会話の ID を、ローカルの ID へ読み替える。読み替えるものが無ければ、渡された行をそのまま返す。
  *
  * 読み替えを覚える前の時刻の session_states からは、削除の印を除く。
- * 別の ID の間は、ほかの PC で消した印がこの PC の会話に届いていなかった。
- * 寄せただけで、手元の本文が OS のゴミ箱へ移る会話を何千件も作らないためである。
+ * 別の ID の間は、ほかの PC で消した印がこの PC の会話に到着していなかった。
+ * 集約しただけで、ローカルの本文が OS のゴミ箱へ移る会話を何千件も作らないためである。
  * 覚えた後の時刻の印は、利用者がいま消したものとして当てる。
  *
  * 読み替えを覚える前の時刻の、終わっていない run の行は当てず、null を返す（#552）。
  * 当てると、ずっと前に終わり損ねた run が、本文のあるこの PC の会話のロックになる。
  * 心拍は行に載らないので、本当に動いている run とは見分けられない。別の ID の間もこの PC にはロックが無かったので、それと同じ扱いにする。
- * その run の終わりや生き返りは新しい時刻で届くので、そのとき当たる。
+ * その run の終わりや生き返りは新しい時刻で到着するので、そのとき当たる。
  */
 function aliasSessionRefs(db: Db, c: ChangeOut): ChangeOut | null {
   const cols = SESSION_REFS[c.tableName];
@@ -453,7 +453,7 @@ function aliasSessionRefs(db: Db, c: ChangeOut): ChangeOut | null {
   return { ...c, rowId, payload };
 }
 
-/** 寄せた先の ID。寄せていなければ null。 */
+/** 集約先の ID。集約していなければ null。 */
 function artifactAlias(db: Db, id: string): string | null {
   const r = db.prepare('select artifact_id from artifact_aliases where alias_id = ?').get(id) as { artifact_id: string } | undefined;
   return r?.artifact_id ?? null;
@@ -462,15 +462,15 @@ function artifactAlias(db: Db, id: string): string | null {
 type ArtifactRange = { id: string; first_published_at: number; last_published_at: number };
 
 /**
- * 届いた artifacts の行が、手元の別の ID の行と同じ URL を持つときの決着（版 34）。
+ * 受信した artifacts の行が、ローカルの別の ID の行と同じ URL を持つときの決着（版 34）。
  *
- * 同じ会話の本文を 2 台が別々に索引すると、どちらも手元に無い URL として新しい ID で記録することがある（本文の同期と行の同期は別々に届く）。
+ * 同じ会話の本文を 2 台が別々に索引すると、どちらもローカルに無い URL として新しい ID で記録することがある（本文の同期と行の同期は別々に到着する）。
  * artifacts.url は unique なので、そのまま当てると外部キーでなく一意の制約で落ち、子の版と一緒に「親の行が無い」として持ち越され続けていた。
  *
  * ID の小さい方を残す。ID は時刻順なので、先に記録した方である。どの PC が比べても同じ方が残る。
- * - 手元が残るとき、または届いた行が削除のときは、届いた ID を手元へ寄せて（artifact_aliases）、行は当てない。'merged' を返す。
- *   公開の範囲（最初と最後の公開時刻）だけ手元の行へ広げる。手元の表だけを直し、上げ直さない。
- * - 届いた方が残るときは、手元の行の URL を空けて、残す側の ID を返す。呼び手は届いた行を当ててから replaceArtifact で版を移す。
+ * - ローカル側が残るとき、または受信した行が削除のときは、受信した ID をローカルへ集約して（artifact_aliases）、行は当てない。'merged' を返す。
+ *   公開の範囲（最初と最後の公開時刻）だけローカルの行へ広げる。ローカルの表だけを直し、上げ直さない。
+ * - 受信した方が残るときは、ローカルの行の URL を空けて、残す側の ID を返す。呼び手は受信した行を当ててから replaceArtifact で版を移す。
  * - ぶつからなければ null を返す。
  */
 function settleArtifactUrl(db: Db, c: ChangeOut): 'merged' | string | null {
@@ -481,7 +481,7 @@ function settleArtifactUrl(db: Db, c: ChangeOut): 'merged' | string | null {
   if (!local) return null;
   const deleted = c.op === 'delete' || c.payload.deleted_at != null;
   if (!to && !deleted && c.rowId < local.id) {
-    // 一意の制約を外すため、寄せられる側の URL をいったんずらす。版を移したら行ごと消す。
+    // 一意の制約を外すため、集約される側の URL をいったんずらす。版を移したら行ごと消す。
     db.prepare("update artifacts set url = url || '#' || id where id = ?").run(local.id);
     return local.id;
   }
@@ -493,7 +493,7 @@ function settleArtifactUrl(db: Db, c: ChangeOut): 'merged' | string | null {
   return 'merged';
 }
 
-/** 手元の Artifact（from）を、届いた行（to）へ寄せる。版を移し、同じ会話・同じ時刻の版は 1 つに畳み、from の行を消す。 */
+/** ローカルの Artifact（from）を、受信した行（to）へ集約する。版を移し、同じ会話・同じ時刻の版は 1 つにまとめ、from の行を消す。 */
 function replaceArtifact(db: Db, from: string, to: string): void {
   const old = db.prepare('select first_published_at, last_published_at from artifacts where id = ?').get(from) as Omit<ArtifactRange, 'id'>;
   db.prepare('update artifact_versions set artifact_id = ? where artifact_id = ?').run(to, from);
@@ -507,7 +507,7 @@ function replaceArtifact(db: Db, from: string, to: string): void {
 }
 
 /**
- * 届いた artifact_versions の行を、寄せた先の Artifact へ付け替える。
+ * 受信した artifact_versions の行を、集約先の Artifact へ付け替える。
  * 同じ Artifact に、同じ会話・同じ公開時刻の版が別の ID で既にあれば、重ねずに null を返す（2 台が同じ公開を別々に記録したもの）。
  */
 function aliasVersion(db: Db, c: ChangeOut): ChangeOut | null {
@@ -521,12 +521,12 @@ function aliasVersion(db: Db, c: ChangeOut): ChangeOut | null {
 }
 
 /**
- * 届いた session_states の行の削除の印を、手元の行と合わせる（docs/design.md の「セッションの削除」の「生き返らない」）。
- * row を書き換え、印が届いた行のものと変わったら true を返す。呼び手はそのとき合わせた行を上げ直す。
+ * 受信した session_states の行の削除の印を、ローカルの行と合わせる（docs/design.md の「セッションの削除」の「生き返らない」）。
+ * row を書き換え、印が受信した行のものと変わったら true を返す。呼び手はそのとき合わせた行を上げ直す。
  *
  * 印は明示の復元でしか外れず、外れた印は古い行で付き直らない。
- * - restored_at は、手元と届いた行の大きい方にする。復元の事実を、後から届く古い行で消さない。
- * - 届いた行に印が無ければ、手元の印を保つ。印を受け取る前のほかの PC が同じ行を書く（自動の Done、状態の変更）と、印の無い行が後勝ちで届くからである。
+ * - restored_at は、ローカルと受信した行の大きい方にする。復元の事実を、後から到着する古い行で消さない。
+ * - 受信した行に印が無ければ、ローカルの印を保つ。印を受け取る前のほかの PC が同じ行を書く（自動の Done、状態の変更）と、印の無い行が後勝ちで到着するからである。
  *   版 24 以下の PC の行は印の列を持たないので、これも印の無い行として扱う。
  * - 印が restored_at 以下なら外す。戻したことをまだ受け取っていない PC が、戻す前の印を持つ行を新しい時刻で上げる（印の上げ直し、状態の変更）からである。
  */
@@ -538,33 +538,33 @@ function mergeTrash(db: Db, sessionId: string, row: Record<string, unknown>, pre
   const restored = restoredValues.length > 0 ? Math.max(...restoredValues) : null;
   let trash = incomingTrash ?? prevTrash;
   if (trash !== null && restored !== null && trash <= restored) trash = null;
-  // 届いた行に列が無く、手元にも値が無ければ、列を足さない（手元の列をそのまま残す）。
+  // 受信した行に列が無く、ローカルにも値が無ければ、列を足さない（ローカルの列をそのまま残す）。
   if (trash !== null || 'trashed_at' in row) row.trashed_at = trash;
   if (hasRestored && (restored !== null || 'restored_at' in row)) row.restored_at = restored;
   return trash !== incomingTrash;
 }
 
 /**
- * 届いた session_states の行を、事実ごとに手元の行と合わせる（版 62、sessions/stateFacts.ts）。row を書き換える。
+ * 受信した session_states の行を、事実ごとにローカルの行と合わせる（版 62、sessions/stateFacts.ts）。row を書き換える。
  *
  * 1 行には独立した事実（状態、提案、移した先、ピン、削除の印）が入っている。
- * 行ごとの後勝ちでは、同期が届く前に 2 台が別の事実を書くと、後から書いた行が、先の行の事実を知らない古い値で消す。
+ * 行ごとの後勝ちでは、同期が到着する前に 2 台が別の事実を書くと、後から書いた行が、先の行の事実を知らない古い値で消す。
  * そこで事実ごとに、書いた時刻（`*_changed_at`）の新しい方の列を採る。
- * - 時刻の無い事実は 0 として比べる。同じ時刻なら行の時刻の新しい方を採り、それも同じなら手元を残す（行ごとの後勝ちと同じ決め方）。
+ * - 時刻の無い事実は 0 として比べる。同じ時刻なら行の時刻の新しい方を採り、それも同じならローカル側を残す（行ごとの後勝ちと同じ決め方）。
  * - 削除の印はここでは扱わない（mergeTrash）。
  * - 事実の時刻の列を持たない行（版 60 以下の PC が書いた行）は、事実ごとには合わせず、これまでどおり行ごとの後勝ちで当てる。
  *   その PC は事実ごとの時刻を残さないので、どの事実が新しいかを知るすべがない。
- *   当てるときは、どの事実の時刻も届いた行の時刻にする。当てた値より古い時刻を残すと、次に合わせるときに古い値として負けるからである。
+ *   当てるときは、どの事実の時刻も受信した行の時刻にする。当てた値より古い時刻を残すと、次に合わせるときに古い値として負けるからである。
  *
- * localWon は手元の事実が勝って行が届いたものと変わったこと、incomingWon は届いた行の事実が手元に勝ったことである。
- * 呼び手は、届いた行が手元より古くても incomingWon なら当て、合わせた行が届いた行と違えば上げ直す。
+ * localWon はローカルの事実が勝って行が受信したものと変わったこと、incomingWon は受信した行の事実がローカルに勝ったことである。
+ * 呼び手は、受信した行がローカルより古くても incomingWon なら当て、合わせた行が受信した行と違えば上げ直す。
  * 上げ直した行を受け取った PC は、どの事実も同じか古いので、そのまま取り込んで上げ返さない。往復はそこで止まる。
  */
 function mergeFacts(db: Db, c: ChangeOut, row: Record<string, unknown>, cols: Set<string>, localUpdatedAt: number | null): { localWon: boolean; incomingWon: boolean } | null {
   const facts = STATE_FACTS.filter((f) => cols.has(f.at));
   if (facts.length === 0) return null;
   if (!facts.every((f) => f.at in c.payload)) {
-    // 届いた行が値を運んだ事実だけ時刻を付ける。運ばなかった事実（その PC が知らない列、例えば版 67 の未読）は手元の値も時刻も残す。
+    // 受信した行が値を運んだ事実だけ時刻を付ける。運ばなかった事実（その PC が知らない列、例えば版 67 の未読）はローカルの値も時刻も残す。
     for (const f of facts) if (f.cols.some((k) => k in c.payload)) row[f.at] = c.updatedAt;
     return null;
   }
@@ -599,7 +599,7 @@ function mergeFacts(db: Db, c: ChangeOut, row: Record<string, unknown>, cols: Se
  * 遅延させると違反が commit のときに出るので、1 行の親不明でそのページ全体が巻き戻ってしまう。
  * 即時に検査すれば、親がどこにも無い行だけを飛ばして残りは残せる。
  * SHARED_APPLY_ORDER は親を先に並べてあるので、同じバッチの中の親子は順番で解ける。
- * 親が別の束（写しの後の頁、差分の後の頁）にある行は、ここでは当てられない。`onFailed` で呼び手へ渡す。
+ * 親が別の束（コピーの後のページ、差分の後のページ）にある行は、ここでは当てられない。`onFailed` で呼び手へ渡す。
  */
 export function applyRemoteBatch(db: Db, changes: ChangeOut[], o: ApplyOptions): ChangeOut[] {
   const sorted = [...changes].sort((a, b) => (ORDER.get(a.tableName) ?? 99) - (ORDER.get(b.tableName) ?? 99) || a.seq - b.seq);
@@ -622,9 +622,9 @@ export function applyRemoteBatch(db: Db, changes: ChangeOut[], o: ApplyOptions):
     else console.error('[sync] apply failed', c.tableName, c.rowId, e instanceof Error ? e.message : e);
   }
   // 当てた行を、行の変化の口（db/notify.ts）へ知らせる。画面へ配るのは events/publisher.ts である。
-  // 出どころは apply なので、同期の push のデバウンスはこれを拾わない（降りた行を push し返さない）。
+  // 出どころは apply なので、同期の push のデバウンスはこれを検知しない（降りた行を push し返さない）。
   // 確定の後に知らせる。確定に失敗すれば run() が投げるので、ここには来ない。
-  // 読み替えた会話は、画面が知っている手元の ID で知らせる。呼び手へは持ち越しの鍵になる届いた行のまま返す。
+  // 読み替えた会話は、画面が知っているローカルの ID で知らせる。呼び手へは持ち越しの鍵になる受信した行のまま返す。
   for (const c of applied) {
     const local = c.tableName === 'sessions' || TABLE_PK[c.tableName] === 'session_id' ? sessionAlias(db, c.rowId)?.session_id : undefined;
     noteApplied(db, c.tableName, local ?? c.rowId, c.op);
@@ -635,7 +635,7 @@ export function applyRemoteBatch(db: Db, changes: ChangeOut[], o: ApplyOptions):
 
 /**
  * 束の中の session_states の会話について、当てる前の未読の数を控える（版 67）。束に session_states が無いか、列の無い古い DB なら null。
- * 読み替えた会話（session_aliases）は手元の ID で控える。
+ * 読み替えた会話（session_aliases）はローカルの ID で控える。
  */
 function unreadCounts(db: Db, changes: ChangeOut[]): Map<string, number> | null {
   const ids = [...new Set(changes.filter((c) => c.tableName === 'session_states').map((c) => sessionAlias(db, c.rowId)?.session_id ?? c.rowId))];
@@ -645,7 +645,7 @@ function unreadCounts(db: Db, changes: ChangeOut[]): Map<string, number> | null 
 }
 
 /**
- * ほかの PC が積んだ未読が届いたら知らせる（live/unread.ts の onUnreadArrived、OS の通知は live/unreadArrive.ts）。
+ * ほかの PC が積んだ未読が到着したら知らせる（live/unread.ts の onUnreadArrived、OS の通知は live/unreadArrive.ts）。
  * 数が増え、場面があり（未読に戻しただけではない）、数えたのがこの PC でない行だけである。確定の後に呼ぶ。
  */
 function noteArrivedUnread(db: Db, before: Map<string, number>, ownDeviceId: string): void {

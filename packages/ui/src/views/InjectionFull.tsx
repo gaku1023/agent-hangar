@@ -3,7 +3,7 @@ import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
 
 /**
- * 足す指示の全文の畳み（「追加する指示の全文を表示」）。
+ * 足す指示の全文の折りたたみ（「追加する指示の全文を表示」）。
  * Claude の「システムプロンプトの追記」の行（InjectionSettings）と、opencode の「システムプロンプトへの追記」の行（OpencodeSection）で同じ形と動きにする。
  * 段ごとに名前を添え、差し込む値の印は破線の枠で描き、切った段は打ち消し線で残す。
  */

@@ -18,7 +18,7 @@ describe('全体の決まり', () => {
   it('禁じた効果を使わない', () => {
     for (const bad of ['text-shadow', '@keyframes pulse', '@keyframes shimmer', '@keyframes skeleton', 'backdrop-filter:']) expect(css).not.toContain(bad);
   });
-  it('端末の縁と作業中の丸は動かさない。縁は状態の色の輪だけで、輪の外の光も持たない', () => {
+  it('端末の枠線と作業中の丸は動かさない。枠線は状態の色の輪だけで、輪の外の光も持たない', () => {
     const sheet = strip(base);
     for (const gone of ['rim-breathe', 'live-pulse']) expect(sheet).not.toContain(gone);
     const rims = [...sheet.matchAll(/\.term-pane\[data-live='[a-z]+'\] \{([^}]*)\}/g)].map((m) => m[1]!);
@@ -34,10 +34,10 @@ describe('全体の決まり', () => {
       for (const old of ['--dur-slow', '--dur-pop', 'var(--ease)', '--ease:']) expect(sheet, `${f}: ${old}`).not.toContain(old);
     }
   });
-  it('ヘッダの右の列を、決め打ちの幅のコンテナクエリで畳まない（畳むのは測る仕組みだけ）', () => {
+  it('ヘッダの右の列を、決め打ちの幅のコンテナクエリで折りたたまない（折りたたむのは測る仕組みだけ）', () => {
     expect(strip(base)).not.toMatch(/@container header \(max-width/);
   });
-  it('窓の高さから決め打ちで引いた高さ（100vh）を、セッション画面の箱に使わない', () => {
+  it('ウィンドウの高さから決め打ちで引いた高さ（100vh）を、セッション画面の箱に使わない', () => {
     for (const f of sheets) {
       for (const m of strip(read(f)).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
         if (/\.split\b|\.tr\b|\.tr-sheet|\.session-/.test(m[1]!)) expect(m[2], `${f}: ${m[1]!.trim()}`).not.toMatch(/100vh/);

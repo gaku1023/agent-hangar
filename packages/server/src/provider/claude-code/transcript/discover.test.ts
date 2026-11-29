@@ -92,17 +92,17 @@ describe('selectFilesToIndex', () => {
   const f = (p: string, deviceId: string | null, agentId: string | null = null): DiscoveredFile => ({ path: p, sessionId: 'u1', agentId, deviceId });
   const stat = (m: Record<string, number>) => (p: string) => (m[p] === undefined ? null : { mtimeMs: m[p]! });
 
-  it('手元があれば手元を選び、他は落とす', () => {
+  it('ローカルがあればローカルを選び、他は落とす', () => {
     const r = selectFilesToIndex([f('/remote/b/u1.jsonl', 'b'), f('/home/u1.jsonl', null), f('/remote/c/u1.jsonl', 'c')], { statOf: stat({ '/remote/b/u1.jsonl': 300, '/home/u1.jsonl': 100, '/remote/c/u1.jsonl': 200 }) });
     expect(r.index.map((x) => x.path)).toEqual(['/home/u1.jsonl']);
     expect(r.drop.map((x) => x.path)).toEqual(['/remote/b/u1.jsonl', '/remote/c/u1.jsonl']);
   });
-  it('手元が無ければ更新時刻が最新の写しを 1 つだけ選ぶ', () => {
+  it('ローカルが無ければ更新時刻が最新のコピーを 1 つだけ選ぶ', () => {
     const r = selectFilesToIndex([f('/remote/b/u1.jsonl', 'b'), f('/remote/c/u1.jsonl', 'c')], { statOf: stat({ '/remote/b/u1.jsonl': 100, '/remote/c/u1.jsonl': 200 }) });
     expect(r.index.map((x) => x.path)).toEqual(['/remote/c/u1.jsonl']);
     expect(r.drop.map((x) => x.path)).toEqual(['/remote/b/u1.jsonl']);
   });
-  it('譲ったセッションは手元を優先しない', () => {
+  it('譲ったセッションはローカルを優先しない', () => {
     const files = [f('/home/u1.jsonl', null), f('/remote/b/u1.jsonl', 'b')];
     const statOf = stat({ '/home/u1.jsonl': 100, '/remote/b/u1.jsonl': 300 });
     expect(selectFilesToIndex(files, { statOf }).index.map((x) => x.path)).toEqual(['/home/u1.jsonl']);
@@ -126,7 +126,7 @@ describe('監視の名前の振り分け', () => {
     expect(classifyProjectsEntry(root, `-w-alpha\\${u}.jsonl`, null)).toEqual({ kind: 'file', file: { path: path.join(root, '-w-alpha', `${u}.jsonl`), sessionId: u, agentId: null, deviceId: null } });
   });
 
-  it('本文の入れ物になるディレクトリと置き場の外は、全件走査に回す', () => {
+  it('本文の入れ物になるディレクトリとディレクトリの外は、全件走査に回す', () => {
     for (const rel of ['', '-w-alpha', `-w-alpha/${u}`, `-w-alpha/${u}/subagents`, `../${u}.jsonl`, path.resolve('/abs', `${u}.jsonl`)]) {
       expect(classifyProjectsEntry(root, rel, null), rel).toEqual({ kind: 'rescan' });
     }
@@ -138,7 +138,7 @@ describe('監視の名前の振り分け', () => {
     }
   });
 
-  it('他端末の置き場は、端末の名前を deviceId にして同じ規則で振り分ける', () => {
+  it('他端末のディレクトリは、端末の名前を deviceId にして同じ規則で振り分ける', () => {
     const rr = path.join(os.tmpdir(), 'hangar-remote');
     expect(classifyRemoteEntry(rr, `dev-b/projects/-w-alpha/${u}.jsonl`)).toEqual({ kind: 'file', file: { path: path.join(rr, 'dev-b', 'projects', '-w-alpha', `${u}.jsonl`), sessionId: u, agentId: null, deviceId: 'dev-b' } });
     expect(classifyRemoteEntry(rr, 'dev-b')).toEqual({ kind: 'rescan' });

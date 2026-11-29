@@ -33,23 +33,23 @@ describe('引き継がれた会話の見出しの下の 1 行', () => {
   });
 });
 
-describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出しの札、詳細）', () => {
-  describe('帯と冒頭の 1 枚の出し分け', () => {
-    it('生きた run があれば帯を出し、冒頭の 1 枚は出さない', () => {
+describe('セッション画面の C の構成（バナー、冒頭の 1 枚、見出しのラベル、詳細）', () => {
+  describe('バナーと冒頭の 1 枚の出し分け', () => {
+    it('生きた run があればバナーを出し、冒頭の 1 枚は出さない', () => {
       const p = present(store(session({ live: 'busy' }), run()));
       expect(p.strip).toMatchObject({ tone: 'busy', state: '作業中' });
       expect(p.lead).toBeNull();
     });
-    it('run が無ければ冒頭の 1 枚を出し、帯は出さない', () => {
+    it('run が無ければ冒頭の 1 枚を出し、バナーは出さない', () => {
       const p = present(store());
       expect(p.strip).toBeNull();
       expect(p.lead).toMatchObject({ status: { value: 'active' }, turns: '11 ターン' });
     });
-    it('run が終わっていれば帯は出さない（ターミナルは残るが、いまの値は無い）', () => {
+    it('run が終わっていればバナーは出さない（ターミナルは残るが、いまの値は無い）', () => {
       const p = present(store(session(), run({ endedAt: NOW - 1000, endReason: 'exited' })));
       expect(p.strip).toBeNull();
     });
-    it('帯にも冒頭の 1 枚にもノートは無い（ノートは 0.4.0 で外した）', () => {
+    it('バナーにも冒頭の 1 枚にもノートは無い（ノートは 0.4.0 で外した）', () => {
       expect(present(store(session({ live: 'idle' }), run())).strip).not.toHaveProperty('note');
       expect(present(store(session())).lead).not.toHaveProperty('note');
     });
@@ -64,7 +64,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
       const old = session({ hasTranscript: false, lastActivityAt: NOW - 40 * 86_400_000 });
       expect(present(store(old)).lead?.flags).toEqual(['要約のみ']);
     });
-    it('英語では帯も冒頭の 1 枚も英語になる', () => {
+    it('英語ではバナーも冒頭の 1 枚も英語になる', () => {
       const en = store(session({ live: 'busy' }), run());
       en.settings = { language: 'en' } as SettingsDto;
       expect(present(en).strip?.state).toBe('Working');
@@ -77,14 +77,14 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
   describe('ターンの少ない終わった会話の右の欄', () => {
     const peek = (open: boolean) => ({ ...initialState(), sessionView: { s1: { ...defaultSessionView(), tocPeek: open } } });
     const few = (over: Partial<SessionDto> = {}) => session({ stats: { ...stats, turns: 2 }, ...over });
-    it('ターンが 2 つ以下で要約の札が無ければ、はじめは畳み、その画面で開いた間だけ開く', () => {
+    it('ターンが 2 つ以下で要約のカードが無ければ、はじめは折りたたみ、その画面で開いた間だけ開く', () => {
       expect(present(store(few())).transcriptOpen).toBe(false);
       expect(presentSession(peek(true), store(few()), NOW, 's1').transcriptOpen).toBe(true);
-      // 土台の要約は札にならないので、畳む。
+      // 土台の要約はカードにならないので、折りたたむ。
       const baseline = { title: 't', oneLiner: 'o', body: '最初の依頼', state: 'done' as const, nextSteps: [], source: 'baseline' as const, sourceId: null, sourceModel: null, basedOnTurns: 2, updatedAt: NOW };
       expect(present(store(few({ summary: baseline }))).transcriptOpen).toBe(false);
     });
-    it('要約の札があるか、ターンが 3 つ以上なら、保存した開閉に従う', () => {
+    it('要約のカードがあるか、ターンが 3 つ以上なら、保存した開閉に従う', () => {
       expect(present(store(session({ stats: { ...stats, turns: 3 } }))).transcriptOpen).toBe(true);
       const written = { title: 't', oneLiner: 'o', body: 'b', state: 'done' as const, nextSteps: [], source: 'in_session' as const, sourceId: null, sourceModel: null, basedOnTurns: 2, updatedAt: NOW };
       expect(present(store(few({ summary: written }))).transcriptOpen).toBe(true);
@@ -92,19 +92,19 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
       pending.summaryPending = { s1: true };
       expect(present(pending).transcriptOpen).toBe(true);
     });
-    it('統括の柱が開いている間は、実行中でもターンが多くても畳み、その画面で開いた間だけ開く', () => {
+    it('統括のパネルが開いている間は、実行中でもターンが多くても折りたたみ、その画面で開いた間だけ開く', () => {
       const pillar = (tocPeek = false) => ({ ...initialState(), orchestratorOpen: true, sessionView: { s1: { ...defaultSessionView(), tocPeek } } });
       expect(presentSession(pillar(), store(session({ stats: { ...stats, turns: 9 } })), NOW, 's1').transcriptOpen).toBe(false);
       expect(presentSession(pillar(), store(few({ live: 'busy' }), run()), NOW, 's1').transcriptOpen).toBe(false);
       expect(presentSession(pillar(true), store(session({ stats: { ...stats, turns: 9 } })), NOW, 's1').transcriptOpen).toBe(true);
     });
-    it('実行中の画面は畳まない', () => {
+    it('実行中の画面は折りたたまない', () => {
       expect(present(store(few({ live: 'busy' }), run())).transcriptOpen).toBe(true);
     });
   });
 
-  describe('見出しの名前の横の札', () => {
-    it('他の PC で実行中なら札を出す。無ければ空', () => {
+  describe('見出しの名前の横のラベル', () => {
+    it('他の PC で実行中ならラベルを出す。無ければ空', () => {
       const lock = { deviceId: 'd2', deviceName: 'MacBook', runId: 'r9', heartbeatAt: NOW - 30_000, stale: false };
       expect(present(store(session({ lock }))).badges).toMatchObject([{ kind: 'lock', label: 'MacBook で実行中' }]);
       expect(present(store()).badges).toEqual([]);
@@ -127,7 +127,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
       expect(row('変更したファイル').value).toBe('3 件');
       expect(row('PR').value).toBe('PR #88');
     });
-    it('コンテキスト使用量とコストは、届いていればターンとトークンの後に並べる（実行中の札には置かない）', () => {
+    it('コンテキスト使用量とコストは、到着していればターンとトークンの後に並べる（実行中のカードには置かない）', () => {
       const p = present(store(session({ live: 'busy', stats: { ...session().stats, contextPercent: 41.6, costUsd: 0.86 } }), run()));
       const at = names(p).indexOf('ターンとトークン');
       expect(names(p).slice(at, at + 3)).toEqual(['ターンとトークン', 'コンテキスト使用量', 'コスト']);
@@ -164,7 +164,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
   });
 
   describe('目次', () => {
-    it('目次の行数を、タブの列の札に出す数として持つ', () => {
+    it('目次の行数を、タブの列のバッジに出す数として持つ', () => {
       const st = store(session({ live: 'idle' }), run());
       const key = eventsKey('s1', null);
       const filled = applyEventsPage(st, key, { sessionId: 's1', events: [user(1, 'a'), user(2, 'b')], total: 2, nextSeq: null }, false, false);
@@ -173,12 +173,12 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
     describe('見出しの数と読み込みの印', () => {
       const key = eventsKey('s1', null);
       const live = () => store(session({ live: 'idle' }), run());
-      it('最初の events が届くまでは数を出さない（仮の 0 を出さない）', () => {
+      it('最初の events が到着するまでは数を出さない（仮の 0 を出さない）', () => {
         expect(present(live()).turnCount).toBeNull();
         const loading = { ...live(), events: { [key]: { items: [], total: 0, nextSeq: null, loading: true } } };
         expect(present(loading).turnCount).toBeNull();
       });
-      it('届いたら、(i) の「ターンとトークン」と同じ統計の数を出す。窓に入っている行の数ではない', () => {
+      it('到着したら、(i) の「ターンとトークン」と同じ統計の数を出す。取得範囲に入っている行の数ではない', () => {
         const filled = applyEventsPage(live(), key, { sessionId: 's1', events: [user(1, 'a'), user(2, 'b')], total: 90, nextSeq: null }, false, false);
         const p = present(filled);
         expect(p.turnRows).toHaveLength(2);
@@ -204,7 +204,7 @@ describe('セッション画面の C の構成（帯、冒頭の 1 枚、見出�
         const older = { ...filled, events: { [key]: { ...filled.events[key]!, loading: true, loadingOlder: true } } };
         expect(present(older).loadingOlder).toBe(true);
       });
-      it('サブエージェントを見ている間は、メインの統計ではなく、その窓の行の数を出す', () => {
+      it('サブエージェントを見ている間は、メインの統計ではなく、その取得範囲の行の数を出す', () => {
         const st = live();
         const sub = eventsKey('s1', 'ag1');
         const filled = applyEventsPage(st, sub, { sessionId: 's1', events: [user(1, 'a')], total: 1, nextSeq: null }, false, false);
@@ -248,7 +248,7 @@ describe('宛先のコピー（別の Claude に渡す 1 行）', () => {
   });
 });
 
-describe('見出しの状態の札（4A）', () => {
+describe('見出しの状態のステータス（4A）', () => {
   it('状態の無い会話は Active、付いていればその状態を、実行中でも終わった後でも渡す', () => {
     expect(present(store()).statusPick).toMatchObject({ value: 'active', auto: false });
     expect(present(store(session({ live: 'busy' }), run())).statusPick).toMatchObject({ value: 'active' });
@@ -264,9 +264,9 @@ describe('見出しの状態の札（4A）', () => {
   });
 });
 
-describe('opencode の会話の「いま」の札（計画の C5）', () => {
+describe('opencode の会話の「いま」のカード（計画の C5）', () => {
   const ocStats = { ...stats, model: 'lmstudio/qwen3.8-27b', contextPercent: 34, contextTokens: 13_600, costUsd: 0, turns: 1 };
-  it('使用量（コンテキストの割合、トークン、コスト、モデル）を札に渡す', () => {
+  it('使用量（コンテキストの割合、トークン、コスト、モデル）をカードに渡す', () => {
     const p = present(store(session({ provider: 'opencode', live: 'busy', stats: ocStats }), run()));
     expect(p.strip?.usage).toEqual({ percent: 34, percentLabel: '34%', chips: ['13.6k トークン', '$0.00', 'lmstudio/qwen3.8-27b'] });
   });
@@ -289,7 +289,7 @@ describe('opencode の会話の「いま」の札（計画の C5）', () => {
   });
 });
 
-describe('起動元と起こしたセッション（spawnedBy）', () => {
+describe('起動元と起動したセッション（spawnedBy）', () => {
   const many = (...ss: SessionDto[]): Store => { const st = store(ss[0]!); st.sessions = Object.fromEntries(ss.map((s) => [s.id, s])); return st; };
   it('子の画面は起動元の id と名前を持ち、起動元が無ければ null（古いサーバの undefined も null）', () => {
     const parent = session({ id: 'p', name: '親の会話' });
@@ -299,7 +299,7 @@ describe('起動元と起こしたセッション（spawnedBy）', () => {
     expect(present(many(session({ spawnedBy: null, spawnPeer: null }))).spawnedFrom).toBeNull();
     expect(present(many(session())).spawnedFrom).toBeNull();
   });
-  it('起動元の画面は、起こしたセッションを起動の古い順に並べ、状態を添える。無ければ空', () => {
+  it('起動元の画面は、起動したセッションを起動の古い順に並べ、状態を添える。無ければ空', () => {
     const me = session({ id: 's1' });
     const b = session({ id: 'b', name: 'B', spawnedBy: 's1', startedAt: NOW - 100, live: 'busy' });
     const a = session({ id: 'a', name: 'A', spawnedBy: 's1', startedAt: NOW - 200 });

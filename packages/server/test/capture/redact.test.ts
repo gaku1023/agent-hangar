@@ -19,7 +19,7 @@ const S: Secrets = {
 const P = replacements(S);
 
 describe('replacements と redactDeep', () => {
-  it('一時ディレクトリ、その置き場の名前、ホームを決まった値に置き換える。鍵も置き換える', () => {
+  it('一時ディレクトリ、そのディレクトリ名、ホームを決まった値に置き換える。鍵も置き換える', () => {
     const v = {
       cwd: '/private/var/folders/zz/abc/T/hangar-fixture-Q1/work',
       transcript_path: '/Users/someone/.claude-alt/projects/-private-var-folders-zz-abc-T-hangar-fixture-Q1-work/x.jsonl',
@@ -33,26 +33,26 @@ describe('replacements と redactDeep', () => {
       n: 3,
     });
   });
-  it('設定の置き場は、ホームの下にあっても、ホームより先に /Users/me/.claude へ置き換える', () => {
+  it('設定のディレクトリは、ホームの下にあっても、ホームより先に /Users/me/.claude へ置き換える', () => {
     expect(redactDeep({ p: '/Users/someone/.claude-alt/sessions/1.json', q: '/Users/someone/work' }, P)).toEqual({ p: '/Users/me/.claude/sessions/1.json', q: '/Users/me/work' });
   });
-  it('一時ディレクトリの置き場そのもの（実体も、その名前の形も）を /tmp にする', () => {
+  it('一時ディレクトリのディレクトリそのもの（実体も、その名前の形も）を /tmp にする', () => {
     expect(redactDeep({ p: '/private/var/folders/zz/abc/T/other', q: '/var/folders/zz/abc/T/other', m: '-private-var-folders-zz-abc-T-other' }, P)).toEqual({ p: '/tmp/other', q: '/tmp/other', m: '-tmp-other' });
   });
-  it('一時ディレクトリの置き場の、実体でない側の名前の形（-var-folders-…）も -tmp にする', () => {
+  it('一時ディレクトリのディレクトリの、実体でない側の名前の形（-var-folders-…）も -tmp にする', () => {
     expect(redactDeep({ m: '-var-folders-zz-abc-T-other' }, P)).toEqual({ m: '-tmp-other' });
   });
-  it('設定の置き場の、置き場の名前の形（英数字以外を - にしたもの）も -Users-me--claude にする', () => {
+  it('設定のディレクトリの、ディレクトリ名の形（英数字以外を - にしたもの）も -Users-me--claude にする', () => {
     expect(redactDeep({ m: '-Users-someone--claude-alt/projects/x' }, P)).toEqual({ m: '-Users-me--claude/projects/x' });
   });
 });
 
-describe('Claude Code の一時の置き場', () => {
-  it('uid ごとの置き場（実体も、その名前の形も）を /tmp/claude-fixture にする', () => {
+describe('Claude Code の一時ディレクトリ', () => {
+  it('uid ごとのディレクトリ（実体も、その名前の形も）を /tmp/claude-fixture にする', () => {
     const v = { a: '/private/tmp/claude-4242/-tmp-x/tasks/1.output', b: '/tmp/claude-4242/y', m: '-private-tmp-claude-4242-x', n: '-tmp-claude-4242-x' };
     expect(redactDeep(v, P)).toEqual({ a: '/tmp/claude-fixture/-tmp-x/tasks/1.output', b: '/tmp/claude-fixture/y', m: '-tmp-claude-fixture-x', n: '-tmp-claude-fixture-x' });
   });
-  it('置き場が無いとき（uid が分からない機械）は何も当てない。claudeTmpDirs は uid から 2 つの置き場を作る', () => {
+  it('ディレクトリが無いとき（uid が分からない機械）は何も当てない。claudeTmpDirs は uid から 2 つのディレクトリを作る', () => {
     expect(redactDeep({ a: '/tmp/claude-4242/y' }, replacements({ ...S, claudeTmp: [] }))).toEqual({ a: '/tmp/claude-4242/y' });
     expect(claudeTmpDirs(4242)).toEqual(['/private/tmp/claude-4242', '/tmp/claude-4242']);
     expect(claudeTmpDirs(undefined)).toEqual([]);
@@ -63,7 +63,7 @@ describe('メールアドレスらしい文字列', () => {
   it('置き換えの組のほかのアドレスも、値も鍵も user@example.com にする。user@example.com はそのまま', () => {
     expect(redactDeep({ a: 'x other@corp.example y noreply@vendor.example', 'k@mail.example': 'user@example.com' }, P)).toEqual({ a: 'x user@example.com y user@example.com', 'user@example.com': 'user@example.com' });
   });
-  it('ふつうのアドレスと <noreply@vendor.example> の形はいまどおり拾う', () => {
+  it('ふつうのアドレスと <noreply@vendor.example> の形はいまどおり検出する', () => {
     expect(redactText('mail other@corp.example now', [])).toBe('mail user@example.com now');
     expect(redactText('Co-Authored-By: X <noreply@vendor.example>', [])).toBe('Co-Authored-By: X <user@example.com>');
     expect(leaks('Co-Authored-By: X <noreply@vendor.example>', S)).toEqual(['メールアドレスらしい文字列']);
@@ -77,7 +77,7 @@ describe('メールアドレスらしい文字列', () => {
       expect(performance.now() - t0).toBeLessThan(200);
     }
   });
-  it('拾う範囲は、もとの正規表現（左から順に、重ならずに拾う）と同じ', () => {
+  it('検出する範囲は、もとの正規表現（左から順に、重ならずに検出する）と同じ', () => {
     const OLD = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
     const old = (t: string): [number, string][] => [...t.matchAll(OLD)].map((m) => [m.index, m[0]]);
     const now = (t: string): [number, string][] => emailSpans(t).map(({ start, end }) => [start, t.slice(start, end)]);
@@ -111,14 +111,14 @@ describe('redactTranscriptLine', () => {
     const queued = { type: 'attachment', attachment: { type: 'queued_command', prompt: 'next', commandMode: 'prompt' } };
     expect(redactTranscriptLine(queued, P)).toEqual(queued);
   });
-  it('会話の持ち主の行（session-owner、2.1.319 から）は、アカウントの識別子を決まった値にする', () => {
+  it('会話の所有者の行（session-owner、2.1.319 から）は、アカウントの識別子を決まった値にする', () => {
     expect(redactTranscriptLine({ type: 'session-owner', accountUuid: 'e0e0e0e0-1111-4222-8333-444444444444', organizationUuid: S.orgId, sessionId: 's' }, P))
       .toEqual({ type: 'session-owner', accountUuid: '00000000-0000-4000-8000-000000000001', organizationUuid: '00000000-0000-4000-8000-000000000000', sessionId: 's' });
   });
   it('利用者の発言でない user の行（isMeta）は、本文を伏せる', () => {
     expect(redactTranscriptLine({ type: 'user', isMeta: true, message: { role: 'user', content: 'Contents of /Users/someone/CLAUDE.md' } }, P)).toEqual({ type: 'user', isMeta: true, message: { role: 'user', content: '(redacted)' } });
   });
-  it('API の要求の記録（api-request 系）は、種類、会話、版、時刻だけを残す。システムプロンプトと環境と道具の定義が入るためである', () => {
+  it('API の要求の記録（api-request 系）は、種類、会話、版、時刻だけを残す。システムプロンプトと環境とツールの定義が入るためである', () => {
     const ts = '2026-10-15T05:09:11.691Z';
     expect(redactTranscriptLine({ type: 'api-request-shape', sessionId: 's', shapeHash: 'h', timestamp: ts, version: '2.1.300', shape: { system: 'OS Version: Darwin' } }, P))
       .toEqual({ type: 'api-request-shape', sessionId: 's', timestamp: ts, version: '2.1.300' });
@@ -166,10 +166,10 @@ describe('redactRegistry、redactAuth、redactAgents', () => {
   it('登録の pidDomain とパスを伏せる', () => {
     expect(redactRegistry({ pid: 1, sessionId: 's', cwd: `${S.tmpReal}/work`, pidDomain: 'abc', tmux: `${S.tmpReal}/tmux.sock,1,0` }, P)).toEqual({ pid: 1, sessionId: 's', cwd: '/tmp/hangar-fixture/work', pidDomain: 'fixture', tmux: '/tmp/hangar-fixture/tmux.sock,1,0' });
   });
-  it('auth status のメールアドレス、組織、プラン、置き場を伏せる', () => {
+  it('auth status のメールアドレス、組織、プラン、ディレクトリを伏せる', () => {
     expect(redactAuth({ loggedIn: true, email: S.email, orgName: S.orgName, orgId: S.orgId, subscriptionType: 'enterprise', configDirectory: '/Users/someone/.claude-alt' }, P)).toEqual({ loggedIn: true, email: 'user@example.com', orgName: 'Example Org', orgId: '00000000-0000-4000-8000-000000000000', subscriptionType: 'max', configDirectory: '/Users/me/.claude' });
   });
-  it('auth status の置き場は、チルダの形で出ても決まった値にする', () => {
+  it('auth status のディレクトリは、チルダの形で出ても決まった値にする', () => {
     expect(redactAuth({ loggedIn: true, configDirectory: '~/.claude-alt', projectsDirectory: '~/.claude-alt/projects' }, P)).toEqual({ loggedIn: true, configDirectory: '/Users/me/.claude', projectsDirectory: '/Users/me/.claude/projects' });
   });
   it('agents はその会話の行だけを残す', () => {
@@ -179,7 +179,7 @@ describe('redactRegistry、redactAuth、redactAgents', () => {
 });
 
 describe('leaks', () => {
-  it('Claude Code の一時の置き場（実体も、名前の形も）が残っていれば見つける。置き換えの値は見ない', () => {
+  it('Claude Code の一時ディレクトリ（実体も、名前の形も）が残っていれば見つける。置き換えの値は見ない', () => {
     expect(leaks('x /private/tmp/claude-4242/y', S)).toEqual(['Claude Code の一時の置き場']);
     expect(leaks('x /tmp/claude-4242/y', S)).toEqual(['Claude Code の一時の置き場']);
     expect(leaks('-private-tmp-claude-4242-x', S)).toEqual(['Claude Code の一時の置き場']);
@@ -199,7 +199,7 @@ describe('leaks', () => {
     expect(leaks('at /Users/someone/x and someone@corp.example', S)).toEqual(['ホーム', 'メールアドレス', 'ユーザー名', 'メールアドレスらしい文字列']);
     expect(leaks('other@mail.example', S)).toEqual(['メールアドレスらしい文字列']);
   });
-  it('設定の置き場の名前（.claude でないとき）が残っていれば見つける。.claude のときは見ない', () => {
+  it('設定のディレクトリ名（.claude でないとき）が残っていれば見つける。.claude のときは見ない', () => {
     expect(leaks('x/.claude-alt/y', S)).toEqual(['設定の置き場の名前']);
     expect(leaks('x/.claude/y', { ...S, claudeDir: '/Users/someone/.claude' })).toEqual([]);
   });

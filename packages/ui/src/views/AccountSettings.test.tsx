@@ -49,12 +49,12 @@ describe('AccountSettings の一覧', () => {
     expect(dot).toHaveAttribute('aria-hidden', 'true');
     expect(document.querySelector('.ac-sq')).toBeNull();
   });
-  it('置き場は等幅で、ホームの下なら ~ で始まる形に縮め、下でなければそのまま出す', () => {
+  it('保存先は等幅で、ホームの下なら ~ で始まる形に縮め、下でなければそのまま出す', () => {
     mount(props({ primary: { dir: '/Users/taro/.claude' }, a1: { dir: '/srv/claude-univ' } }));
     expect(within(row('会社')).getByText('~/.claude')).toHaveClass('mono');
     expect(within(row('大学')).getByText('/srv/claude-univ')).toHaveClass('mono');
   });
-  it('縮めるのはサーバが返したホームの下だけで、ホームに似た別の置き場（/Users/Shared）は縮めない', () => {
+  it('縮めるのはサーバが返したホームの下だけで、ホームに似た別の保存先（/Users/Shared）は縮めない', () => {
     mount(props({ primary: { dir: '/Users/Shared/.claude' } }));
     expect(within(row('会社')).getByText('/Users/Shared/.claude')).toHaveClass('mono');
   });
@@ -63,7 +63,7 @@ describe('AccountSettings の一覧', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'アカウントを追加…' })).toBeInTheDocument();
   });
-  it('説明は見出しの横の ⓘ に畳み、押すと浮かぶ', () => {
+  it('説明は見出しの横の ⓘ に折りたたみ、押すと浮かぶ', () => {
     mount();
     expect(screen.queryByText(/hangar はログイン情報を読み取りません/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Claude Code のアカウントの説明' }));
@@ -256,7 +256,7 @@ describe('AccountSettings の名前を変える', () => {
 });
 
 describe('AccountSettings の色を変える', () => {
-  it('メニューから、5 色の点が並ぶ帯がその行に出て、押すと account.update { color } を出す', () => {
+  it('メニューから、5 色の点が並ぶバナーがその行に出て、押すと account.update { color } を出す', () => {
     const onAction = mount();
     expect(within(row('大学')).queryByRole('radiogroup')).toBeNull();
     choose('大学', '色を変更');
@@ -269,17 +269,17 @@ describe('AccountSettings の色を変える', () => {
     expect(within(band).getByRole('radio', { name: '紫' })).toHaveFocus();
     fireEvent.click(within(band).getByRole('radio', { name: '緑' }));
     expect(onAction.mock.calls).toEqual([[{ type: 'account.update', accountId: 'a1', color: '#2b7048' }]]);
-    // 選んだら帯は閉じる。
+    // 選んだらバナーは閉じる。
     expect(within(row('大学')).queryByRole('radiogroup')).toBeNull();
   });
-  it('選んでいる色を押しても何も出さず、帯を閉じる', () => {
+  it('選んでいる色を押しても何も出さず、バナーを閉じる', () => {
     const onAction = mount();
     choose('大学', '色を変更');
     fireEvent.click(within(row('大学')).getByRole('radio', { name: '紫' }));
     expect(onAction).not.toHaveBeenCalled();
     expect(within(row('大学')).queryByRole('radiogroup')).toBeNull();
   });
-  it('Esc で、何も出さずに帯を閉じる', () => {
+  it('Esc で、何も出さずにバナーを閉じる', () => {
     const onAction = mount();
     choose('大学', '色を変更');
     fireEvent.keyDown(within(row('大学')).getByRole('radiogroup'), { key: 'Escape' });

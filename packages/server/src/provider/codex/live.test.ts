@@ -56,9 +56,9 @@ const asRpc = (s: StubRpc): CodexRpc => s as unknown as CodexRpc;
 const T = 'thread-1';
 const status = (type: string, activeFlags?: string[]) => ({ threadId: T, status: { type, ...(activeFlags ? { activeFlags } : {}) } });
 
-describe('承認の要求の写し', () => {
+describe('承認の要求のコピー', () => {
   const req = (method: string, params: object): CodexServerRequest => ({ id: 7, method, params: { threadId: T, turnId: 'u', itemId: 'i1', ...params } });
-  it('命令は Bash、ファイルの変更は Edit、権限は Permissions の許可の札にする', () => {
+  it('命令は Bash、ファイルの変更は Edit、権限は Permissions の許可の確認にする', () => {
     expect(codexPendingOf(req('item/commandExecution/requestApproval', { command: 'rm x', reason: 'why' }))).toMatchObject({ key: '7', kind: 'permission', ask: { tool: 'Bash', input: 'rm x', description: 'why' } });
     expect(codexPendingOf(req('item/fileChange/requestApproval', { grantRoot: '/w', reason: null }))).toMatchObject({ kind: 'permission', ask: { tool: 'Edit', input: '/w', description: null } });
     expect(codexPendingOf(req('item/fileChange/requestApproval', { reason: null }), () => ['/w/a.ts', '/w/b.ts'])).toMatchObject({ ask: { tool: 'Edit', input: '/w/a.ts\n/w/b.ts' } });
@@ -78,7 +78,7 @@ describe('承認の要求の写し', () => {
   });
 });
 
-describe('状態の写し（接続のふり）', () => {
+describe('状態のコピー（接続のふり）', () => {
   let rpc: StubRpc;
   let alivePids: Set<number>;
   const mk = (o: { subscribed?: boolean; subscribeDelaysMs?: number[] } = {}) => {
@@ -138,14 +138,14 @@ describe('状態の写し（接続のふり）', () => {
     expect(asked).toEqual([{ kind: 'permission', providerSessionId: T, ask: { tool: 'Bash', input: 'rm -rf x', description: 'r' } }]);
     expect(rpc.requests.filter((r) => r.method !== 'thread/read')).toEqual([]);
   });
-  it('要求が先に届いて旗が後から付いても、消えない', () => {
+  it('要求が先に到着して旗が後から付いても、消えない', () => {
     const { live } = mk();
     rpc.emit('thread/status/changed', status('active', []));
     rpc.ask({ id: 3, method: 'item/fileChange/requestApproval', params: { threadId: T, grantRoot: '/w' } });
     rpc.emit('thread/status/changed', status('active', ['waitingOnApproval']));
     expect(row(live)).toMatchObject({ status: 'waiting', permission: { tool: 'Edit' } });
   });
-  it('TUI で解かれたら（serverRequest/resolved）写しから消える', () => {
+  it('TUI で解かれたら（serverRequest/resolved）コピーから消える', () => {
     const { live } = mk();
     rpc.emit('thread/status/changed', status('active', ['waitingOnApproval']));
     rpc.ask({ id: 3, method: 'item/commandExecution/requestApproval', params: { threadId: T, command: 'x' } });
@@ -341,7 +341,7 @@ describe('偽の codex の app-server に対して', () => {
     expect(seen).toEqual(['busy', 'idle']);
   });
 
-  it('承認の要求は TUI の応答で解かれ、hangar の接続は答えないまま写しから消える', async () => {
+  it('承認の要求は TUI の応答で解かれ、hangar の接続は答えないままコピーから消える', async () => {
     const { s, rpc } = await boot();
     const { live, asks } = createCodexLive();
     const asked: AgentAsk[] = [];

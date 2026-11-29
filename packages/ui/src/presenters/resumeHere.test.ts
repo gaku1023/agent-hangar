@@ -22,7 +22,7 @@ describe('この PC で再開を押せるか（resumeHereOf）', () => {
   it('この PC にプロジェクトの場所があれば押せる', () => {
     expect(resumeHereOf(storeWith(session()), session(), ja)).toEqual({ noRoot: null });
   });
-  it('この PC にプロジェクトの場所が無い（他の PC から届いただけ、見つからない）なら、理由と場所の指定の先を返す', () => {
+  it('この PC にプロジェクトの場所が無い（他の PC から到着しただけ、見つからない）なら、理由と場所の指定の先を返す', () => {
     for (const unresolved of [{ kind: 'elsewhere' as const, previousPath: 'D:\\src\\notes-app', deviceName: 'work-pc' }, { kind: 'missing' as const, previousPath: '/gone', deviceName: null }]) {
       const s = session();
       expect(resumeHereOf(storeWith(s, project({ resolved: false, path: null, unresolved })), s, ja)).toEqual({ noRoot: { reason: NO_ROOT, projectId: 'p1' } });
@@ -43,7 +43,7 @@ describe('この PC で再開を押せるか（resumeHereOf）', () => {
 
 describe('他の PC の続きの方が新しい会話（A → B → A）', () => {
   const back = session({ remoteOnly: false, newerElsewhere: true });
-  it('手元にトランスクリプトがあっても「この PC で再開」を出す', () => {
+  it('この PCにトランスクリプトがあっても「この PC で再開」を出す', () => {
     expect(resumeHereOf(storeWith(back), back, ja)).toEqual({ noRoot: null });
   });
   it('見出しの主の操作を「この PC で再開」にし、素の再開は「…」に名前を替えて残す', () => {
@@ -111,7 +111,7 @@ describe('この PC で再開の確認（presentResumeHere）', () => {
       takeover: null,
     });
   });
-  it('手元のトランスクリプトを置き換えるときは、バックアップに残すことを 1 行で言い、承認は上書きつきにする（A → B → A）', () => {
+  it('この PCのトランスクリプトを置き換えるときは、バックアップに残すことを 1 行で言い、承認は上書きつきにする（A → B → A）', () => {
     const ahead = presentResumeHere(ja, { ...plan, replace: { kind: 'ahead', localSize: 10, remoteSize: 99 } }, '/Users/me', NOW);
     expect(ahead).toMatchObject({ replace: 'この PC の古いトランスクリプトはバックアップに保存し、他の PC で進めた続きから再開します。', overwrite: true, action: 'この PC で再開' });
     const diverged = presentResumeHere(ja, { ...plan, replace: { kind: 'diverged', localSize: 10, remoteSize: 99 } }, '/Users/me', NOW);
@@ -150,22 +150,22 @@ describe('他の PC で動いている会話を引き継ぐ確認（presentResum
     replace: null,
     lock: lockOver === null ? null : { deviceName: 'pc-b', stale: false, heartbeatAt: NOW - 10_000, ...lockOver },
   });
-  it('ロックが無ければ今のまま（mode: resume、赤みの帯なし）', () => {
+  it('ロックが無ければ今のまま（mode: resume、赤みのバナーなし）', () => {
     expect(presentResumeHere(ja, plan(null), null, NOW)).toMatchObject({ mode: 'resume', title: '他の PC で進めた会話を、この PC で再開しますか', action: 'この PC で再開', takeover: null });
   });
-  it('生きた相手には実行中の帯 1 本と「停止して引き継ぐ」（作業中かどうかは共有しないので出し分けない）', () => {
+  it('生きた接続先には実行中のバナー 1 本と「停止して引き継ぐ」（作業中かどうかは共有しないので出し分けない）', () => {
     const p = presentResumeHere(ja, plan({ stale: false }), null, NOW);
     expect(p).toMatchObject({ mode: 'takeover', title: '他の PC で実行中の会話を、この PC で引き継ぎますか', action: '停止して引き継ぐ' });
     expect(p.takeover).toEqual({ strong: 'pc-b で実行中です', text: '停止すると、作業中のターンは中断されます。そのあと、この PC で再開します。' });
-    // カードと黄の帯は今のまま。
+    // カードと黄のバナーは今のまま。
     expect(p.band.strong).toBe('プロジェクトのファイル、未コミットの変更、開発環境（ツール、環境変数、シークレット）は同期されません。');
   });
-  it('英語の帯は take over と言わない', () => {
+  it('英語のバナーは take over と言わない', () => {
     const p = presentResumeHere(translator('en'), plan({ stale: false }), null, NOW);
     expect(p.takeover).toEqual({ strong: 'Running on pc-b', text: 'Stopping cuts any turn in progress short. Then the conversation resumes on this computer.' });
     expect(`${p.takeover!.strong} ${p.takeover!.text}`).not.toMatch(/take over/i);
   });
-  it('stale の相手は題を替え、前の PC のカードに最後の応答を出す', () => {
+  it('stale の接続先は題を替え、前の PC のカードに最後の応答を出す', () => {
     const p = presentResumeHere(ja, plan({ stale: true, heartbeatAt: NOW - 5 * 60_000 }), null, NOW);
     expect(p).toMatchObject({ mode: 'stale', title: 'pc-b が応答していません。この PC で引き継ぎますか', action: 'このまま引き継ぐ', takeover: null });
     expect(p.from.at).toBe('最後の応答：5 分前');
@@ -195,7 +195,7 @@ describe('引き継ぎの待ちと返事がないとき（presentTakeover）', (
     expect(states(presentTakeover(ja, plan, { ...dto, stage: 'asking' }))).toEqual(['active', 'todo', 'todo', 'todo']);
     const waitingReply = presentTakeover(ja, plan, null);
     expect(states(waitingReply)).toEqual(['active', 'todo', 'todo', 'todo']);
-    // 名前はロックの持ち主から読む。
+    // 名前はロックの所有者から読む。
     expect(waitingReply.title).toBe('pc-b から引き継いでいます');
   });
   it('receiving は 3 段目、ready は 4 段目が進行中', () => {

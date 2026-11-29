@@ -32,11 +32,11 @@ export { isMacClient };
 export function createKeyHandler(input: (data: string) => void, mac: boolean = isMacClient()): (e: KeyEventLike) => boolean {
   return (e) => {
     // macOS の外では、ターミナルの中の Ctrl+Shift+<キー>（と Ctrl+Alt+N）が Hangar のショートカットである（keys.ts）。
-    // xterm に処理させると ^K などを中へ送ってしまうので、渡さずに画面（Root）へ届ける。既定は Root が止める。
+    // xterm に処理させると ^K などを中へ送ってしまうので、渡さずに画面（Root）へ送る。既定は Root が止める。
     if (!mac && e.type === 'keydown' && matchKey(e, { mac: false, terminal: true }) !== null) return false;
     // xterm は Ctrl+V を ^V（0x16）として中のアプリへ送り、ブラウザの貼り付けを止める。
     // macOS の貼り付けは ⌘V なので困らないが、Windows と Linux では Ctrl+V で貼り付けられなくなる。
-    // xterm に渡さなければブラウザが paste のイベントを起こし、xterm がそれを貼り付けとして受ける。既定の動きは止めない。
+    // xterm に渡さなければブラウザが paste のイベントを発生させ、xterm がそれを貼り付けとして受ける。既定の動きは止めない。
     if (!mac && e.type === 'keydown' && (e.key === 'v' || e.key === 'V') && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) return false;
     // xterm は ⌘⌫ を素の Backspace（DEL）として送り、1 文字しか消えない。
     // Terminal.app と iTerm2 は ⌘⌫ を Ctrl+U（行の頭まで消す）として送るので、それにそろえる。
@@ -68,7 +68,7 @@ export function terminalOptions(theme: { background: string; foreground: string 
     fontFamily: "'JetBrains Mono Variable', Menlo, monospace",
     fontSize: FONT_SIZE.default,
     lineHeight: 1.2,
-    // 点滅させない。点滅の間、xterm は窓が前にあるだけで 600 ミリ秒ごとに端末を描き直す（WebGL の描画と合成が走り続ける）。
+    // 点滅させない。点滅の間、xterm はウィンドウが前にあるだけで 600 ミリ秒ごとに端末を描き直す（WebGL の描画と合成が走り続ける）。
     // tmux は attach のたびに点滅を切る（ESC [ ? 12 l）ので、macOS と Linux の見た目は変わらない。
     cursorBlink: false,
     scrollback: 5000,
@@ -91,7 +91,7 @@ export function terminalOptions(theme: { background: string; foreground: string 
  * ターミナルの中の、写すものが無い ⌘C を黙って捨てる。返す関数で外す。
  * Claude Code（fullscreen）や tmux はドラッグを離した時点で自分で写すので、xterm の選択は空のまま残る。
  * そこで ⌘C を押すと、WebKit は xterm の隠れた入力欄に対して写す命令を走らせ、写すものが無いので NSBeep を鳴らす。
- * xterm は自分の選択があれば copy で写して preventDefault するので、それより後に付け、止められていないものだけ止める。
+ * xterm は自分の選択があれば copy でコピーして preventDefault するので、それより後に付け、止められていないものだけ止める。
  */
 export function guardEmptyCopy(el: EventTarget): () => void {
   const onCopy = (e: Event) => { if (!e.defaultPrevented) e.preventDefault(); };
@@ -109,13 +109,13 @@ export function clipboardProvider(write: (text: string) => Promise<void>): IClip
     // 読み出しには応じない。応じると、端末の中で動くどのプログラムでも利用者のクリップボードを読めてしまう。
     readText: () => '',
     writeText(_selection: string, text: string) {
-      // 空の中身は消去の要求か、壊れた base64 を addon が空にしたものである。利用者が写したものを消さない。
+      // 空の中身は消去の要求か、壊れた base64 を addon が空にしたものである。利用者がコピーしたものを消さない。
       if (!text) return;
       // 書き込みは待たずに投げる。
       // xterm は OSC の処理が Promise を返すと、それが片付くまで後ろの出力の解析を止めるので、書き込みが保留になると端末の出力まで止まる。
-      // WebKit は、直前 5 秒の間に頁の中で打鍵かクリックが無いと書き込みを断る（transient activation）。断られても端末の処理は止めない。
+      // WebKit は、直前 5 秒の間にページの中で打鍵かクリックが無いと書き込みを断る（transient activation）。断られても端末の処理は止めない。
       // 書く口が同期で投げる（navigator.clipboard が無いなど）ときも同じく捨てる。
-      try { void write(text).catch(() => { /* 書けなかった写しは捨てる */ }); } catch { /* 同上 */ }
+      try { void write(text).catch(() => { /* 書けなかったコピーは捨てる */ }); } catch { /* 同上 */ }
     },
   };
 }

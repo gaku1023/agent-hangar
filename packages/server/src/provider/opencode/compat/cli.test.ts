@@ -148,7 +148,7 @@ describe('isOpencodeCliDrift', () => {
   });
 });
 
-// 見本は packages/server/test/fixtures/opencode/<版>/help.txt。採り方は同じ置き場の README.md にある。
+// サンプルは packages/server/test/fixtures/opencode/<版>/help.txt。採り方は同じディレクトリの README.md にある。
 const FIXTURE_OPENCODE_DIR = fileURLToPath(new URL('../../../../test/fixtures/opencode', import.meta.url));
 const fixtureVersions = fs.readdirSync(FIXTURE_OPENCODE_DIR, { withFileTypes: true })
   .filter((e) => e.isDirectory() && /^\d+\.\d+\.\d+$/.test(e.name))
@@ -156,8 +156,8 @@ const fixtureVersions = fs.readdirSync(FIXTURE_OPENCODE_DIR, { withFileTypes: tr
   .sort(compareClaudeVersions);
 const readHelp = (v: string) => fs.readFileSync(path.join(FIXTURE_OPENCODE_DIR, v, 'help.txt'), 'utf8');
 
-describe('見本の help.txt', () => {
-  it('見本が 1 つ以上ある', () => {
+describe('サンプルの help.txt', () => {
+  it('サンプルが 1 つ以上ある', () => {
     expect(fixtureVersions.length).toBeGreaterThan(0);
   });
   for (const v of fixtureVersions) {
@@ -171,8 +171,8 @@ describe('見本の help.txt', () => {
       expect(h!.subcommands).not.toContain('directory');
     });
   }
-  // 組み込みの一覧は最も新しい版に合わせる。古い見本とは違ってよいので、最も新しい見本でだけ確かめる。
-  it('最も新しい見本のサブコマンドとフラグは、組み込みの一覧と同じで、ずれは無い', () => {
+  // 組み込みの一覧は最も新しい版に合わせる。古いサンプルとは違ってよいので、最も新しいサンプルでだけ確かめる。
+  it('最も新しいサンプルのサブコマンドとフラグは、組み込みの一覧と同じで、ずれは無い', () => {
     const text = readHelp(fixtureVersions.at(-1)!);
     expect(opencodeSubcommandsFromHelp(text)).toEqual({ subcommands: [...BUILTIN_OPENCODE_SUBCOMMANDS], drifts: [] });
     const h = parseOpencodeHelp(text)!;

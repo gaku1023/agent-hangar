@@ -23,7 +23,7 @@ export const LEFT_OLD_TEXT = '接続を解除しました。PC の設定から�
 /**
  * 参加の画面に戻ってきた理由。
  * - expired：受信箱が 401 expired で戻ってきた。
- * - left-old：設定で接続を外したが、Worker が古く手元だけを消した。
+ * - left-old：設定で接続を外したが、Worker が古くローカルだけを消した。
  */
 export type JoinNotice = 'expired' | 'left-old';
 

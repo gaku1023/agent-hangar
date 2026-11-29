@@ -33,7 +33,7 @@ const AUTO_CANCELLED = /^Automatic continue (cancelled|was turned off)/i;
 const tsOf = (rec: unknown): number => (isRec(rec) && typeof rec.timestamp === 'string' ? Date.parse(rec.timestamp) : NaN);
 
 /**
- * 本文の 1 行を畳んで、使用制限の状態を進める。
+ * 本文の 1 行を集約して、使用制限の状態を進める。
  * 当たった行で入り、自動の続きの知らせで auto を立て、取り消しの知らせで下ろし、次の指示（自動の続きの指示も含む）、返答、ツールの呼び出しで抜ける。
  * ターンの終わりや、裏のタスクの知らせ（正規化では system）では抜けない。止まっている間にも書かれるからである。
  * 当たった行より時刻の前の行でも抜けない。初めの発言ですぐ 429 が返ると、Claude Code は使用制限の行を先に書き、時刻の早い発言の行を後から書くことがある。

@@ -7,19 +7,19 @@ import type { CodexServerRequest } from './appServer.ts';
 /**
  * Codex の許可と質問の面（docs/design.md「Codex の状態と許可」）。
  * 承認と質問は、app-server が購読した接続へ送ってくるサーバからの要求（`item/commandExecution/requestApproval` など）である。
- * ふだん hangar の接続は答えない（答えは TUI で行う）。答えるのは、peer chat と手元の札で利用者が選んだときだけで、応答は answer.ts が書く。
- * ここは要求の中身を、画面の札と agent/waiting.ts の語彙の形に直すだけにする。
- * 許可の道具の名前は Claude に合わせる（命令は `Bash`、ファイルの変更は `Edit`、権限の追加は `Permissions`）。質問は AskUserQuestion の hook と同じ形で流す。
+ * ふだん hangar の接続は答えない（答えは TUI で行う）。答えるのは、peer chat とローカルの確認で利用者が選んだときだけで、応答は answer.ts が書く。
+ * ここは要求の中身を、画面の確認と agent/waiting.ts の語彙の形に直すだけにする。
+ * 許可のツールの名前は Claude に合わせる（命令は `Bash`、ファイルの変更は `Edit`、権限の追加は `Permissions`）。質問は AskUserQuestion の hook と同じ形で流す。
  */
 
-/** 要求の生の中身。id は hangar の接続での JSON-RPC の id（答えを書くときに要る。接続し直すと変わるので札の名前には使わない）。 */
+/** 要求の生の中身。id は hangar の接続での JSON-RPC の id（答えを書くときに要る。接続し直すと変わるので確認の名前には使わない）。 */
 export type CodexRawRequest = { id: string | number; method: string; params: Record<string, unknown> };
 
 type CodexPendingBase = {
   /** JSON-RPC の要求の ID を文字列にしたもの。serverRequest/resolved の requestId と合わせる。 */
   key: string;
   threadId: string;
-  /** 接続に依らない札の名前（approvalId か itemId）。 */
+  /** 接続に依らない確認の名前（approvalId か itemId）。 */
   stableId: string;
   raw: CodexRawRequest;
 };
@@ -123,7 +123,7 @@ export function permissionsText(params: Record<string, unknown>): string {
   return lines.length ? lines.join('\n') : (str(params.cwd) ?? '');
 }
 
-/** ファイルの変更の許可の札の input。変更するファイルのパス（行ごと。item/started の changes から）、無ければ grantRoot、それも無ければ空。 */
+/** ファイルの変更の許可の確認の input。変更するファイルのパス（行ごと。item/started の changes から）、無ければ grantRoot、それも無ければ空。 */
 function fileChangeInput(p: Record<string, unknown>, changedPaths?: (itemId: string) => string[]): string {
   const itemId = str(p.itemId);
   const paths = itemId !== null && changedPaths ? changedPaths(itemId) : [];

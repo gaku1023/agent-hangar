@@ -13,7 +13,7 @@ const PREVIOUS_DB_VERSION = MIGRATIONS[MIGRATIONS.length - 2]!.version;
 import { expectMode } from '../../test/platform.ts';
 import { bootHome } from './home.ts';
 
-describe('置き場の用意', () => {
+describe('ディレクトリの用意', () => {
   let home: string;
   let claudeDir: string;
   beforeEach(() => {
@@ -26,7 +26,7 @@ describe('置き場の用意', () => {
   });
   const tokenOf = () => fs.readFileSync(path.join(home, 'token'), 'utf8').trim();
 
-  it('起点より古い DB は、置き場の物を書く前に断る（トークンも設定も包みも作らない）', () => {
+  it('起点より古い DB は、ディレクトリの物を書く前に断る（トークンも設定も包みも作らない）', () => {
     seedDbAt(path.join(home, 'hangar.db'), BASELINE_DB_VERSION - 1);
     fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify({ syncClaudeConfig: true }));
     expect(() => bootHome({ home, claudeDir })).toThrow(DbTooOldError);
@@ -35,7 +35,7 @@ describe('置き場の用意', () => {
   });
 
   it('DB の控えが取れなければ、マイグレーションを当てずに起動を止める', () => {
-    // 1 つ前の版までの DB を置き、控えの置き場（backups/db）を通常のファイルにして作れなくする。
+    // 1 つ前の版までの DB を置き、控えのディレクトリ（backups/db）を通常のファイルにして作れなくする。
     const file = path.join(home, 'hangar.db');
     seedDbAt(file, PREVIOUS_DB_VERSION);
     fs.mkdirSync(path.join(home, 'backups'), { recursive: true });
@@ -46,7 +46,7 @@ describe('置き場の用意', () => {
 
   it('起動でヘッダのファイルを用意する。~/.agent-hangar を消しても使用量が静かに止まらない', () => {
     // statusline はヘッダのファイルが読めなければ何も送らない。
-    // 置き場ごと消した利用者のために、トークンと同じところで起動のたびに用意する。
+    // ディレクトリごと消した利用者のために、トークンと同じところで起動のたびに用意する。
     const header = path.join(home, 'statusline-header');
     expect(fs.existsSync(header)).toBe(false);
     const h = bootHome({ home, claudeDir });
@@ -59,7 +59,7 @@ describe('置き場の用意', () => {
     }
   });
 
-  it('起動のたびに、同梱のセットアップのすゝめを置き場へ写す。利用者が書き換えたものは次の起動で戻る', () => {
+  it('起動のたびに、同梱のセットアップのすゝめをディレクトリへコピーする。利用者が書き換えたものは次の起動で戻る', () => {
     bootHome({ home, claudeDir }).stop();
     const file = path.join(home, 'setup-guide.md');
     expect(fs.readFileSync(file, 'utf8')).toMatch(/^<!-- hangar-setup-guide v\S+ sha256:[0-9a-f]{8} -->\n/);
@@ -111,7 +111,7 @@ describe('置き場の用意', () => {
     expect(saved.language()).toBe('en');
   });
 
-  it('起こし直しても、同じ端末として立ち上がる', () => {
+  it('起動し直しても、同じ端末として立ち上がる', () => {
     const first = bootHome({ home, claudeDir });
     first.stop();
     const second = bootHome({ home, claudeDir });
@@ -120,7 +120,7 @@ describe('置き場の用意', () => {
     expect(second.token).toBe(first.token);
   });
 
-  it('設定は探した道具のパスを、起動が通ってから（persistSettings）書き戻し、寿命の印は倒したまま返す', () => {
+  it('設定は探したツールのパスを、起動が通ってから（persistSettings）書き戻し、寿命の印は倒したまま返す', () => {
     const h = bootHome({ home, claudeDir });
     try {
       expect(h.life).toEqual({ started: false, closed: false });

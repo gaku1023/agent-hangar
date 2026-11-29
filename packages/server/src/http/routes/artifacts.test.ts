@@ -81,12 +81,12 @@ describe('すでにある URL を足す', () => {
 });
 
 // 経路は行を書くだけで、画面へのイベントは配る層（events/publisher.ts）が組む。
-// 書いた行のイベントが、1 回だけ、最新の中身で届くことを経路ごとに押さえる。
-describe('書いた行のイベントは配る層から届く', () => {
+// 書いた行のイベントが、1 回だけ、最新の中身で到着することを経路ごとに押さえる。
+describe('書いた行のイベントは配る層から到着する', () => {
   const send = (p: string, body?: unknown, method = 'POST') => app.request(p, { method, headers: { ...H, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
 
   describe('TODO、メモ、アーティファクト', () => {
-    it('URL を足すと artifact.upsert が 1 回だけ届く。同じ URL をもう一度足しても、行が変わらないので届かない', async () => {
+    it('URL を足すと artifact.upsert が 1 回だけ到着する。同じ URL をもう一度足しても、行が変わらないので到達しない', async () => {
       const pid = list0ProjectId();
       const url = 'https://claude.ai/code/artifact/abc123';
       const a = await (await send(`/api/projects/${pid}/artifacts`, { url })).json();

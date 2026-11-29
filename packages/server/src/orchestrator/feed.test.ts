@@ -7,7 +7,7 @@ import { AUTO_FRESH_IDLE_MS, AUTO_FRESH_TOKENS, FEED_SETTLE_MS, feedText, NOTICE
 import { lineageInvolvement } from './involved.ts';
 
 /**
- * 統括への出来事の送り込みと、許可待ちの通知の猶予（docs/design.md「統括」の出来事の届け方）。
+ * 統括への出来事の送り込みと、許可待ちの通知の猶予（docs/design.md「統括」の出来事の配信方法）。
  * 時計は vitest の偽の時計にし、実行中の一覧と統括の入力欄は手で動かす。
  */
 
@@ -21,7 +21,7 @@ type World = {
   involved: Set<string>;
   tokens: number | null;
   graceEnded: string[];
-  /** 会話ごとの、いま画面に出ている札の id（問いが複数ある質問はタブごとに変わる）。 */
+  /** 会話ごとの、いま画面に出ている確認の id（問いが複数ある質問はタブごとに変わる）。 */
   askIds: Map<string, string>;
   askReads: number;
   fed: number;
@@ -96,30 +96,30 @@ describe('出来事の送り込み', () => {
     await tick(299);
     expect(w.delivered).toEqual([]);
     await tick(1);
-    expect(w.delivered).toEqual(['[hangar] 出来事 1 件\n- ask.permission s1 「ログイン修正」 Bash']);
+    expect(w.delivered).toEqual(['[hangar] イベント 1 件\n- ask.permission s1 「ログイン修正」 Bash']);
     expect(w.delivered[0]).not.toContain('rm -rf');
     expect(w.delivered[0]).not.toContain('SECRET');
     expect(w.fed).toBe(1);
   });
 
-  it('質問の待ちのまま問い（札の id）が変わると、ask.question をもう 1 件出す。同じ問いのままなら出さない', async () => {
+  it('質問の待ちのまま問い（確認の id）が変わると、ask.question をもう 1 件出す。同じ問いのままなら出さない', async () => {
     w.askIds.set('s1', 'tab1');
     set('s1', { status: 'waiting', waitingFor: 'question' });
     await tick(300);
-    expect(w.delivered).toEqual(['[hangar] 出来事 1 件\n- ask.question s1 「ログイン修正」']);
+    expect(w.delivered).toEqual(['[hangar] イベント 1 件\n- ask.question s1 「ログイン修正」']);
     // 統括のターンが動いて終わる。
     set('orch', { status: 'busy' });
     orchIdle();
     // 一覧は変わらず、同じ問いのまま。
     await tick(5_000);
     expect(w.delivered).toHaveLength(1);
-    // 1 問目に答えて 2 問目のタブへ進んだ。一覧の状態は waiting/question のまま変わらないので、見張りの周期で拾う。
+    // 1 問目に答えて 2 問目のタブへ進んだ。一覧の状態は waiting/question のまま変わらないので、監視の周期で検出する。
     w.askIds.set('s1', 'tab2');
     await tick(2_000);
-    expect(w.delivered).toEqual(['[hangar] 出来事 1 件\n- ask.question s1 「ログイン修正」', '[hangar] 出来事 1 件\n- ask.question s1 「ログイン修正」']);
+    expect(w.delivered).toEqual(['[hangar] イベント 1 件\n- ask.question s1 「ログイン修正」', '[hangar] イベント 1 件\n- ask.question s1 「ログイン修正」']);
   });
 
-  it('問いが変わったとき、渡す前の前の問いの出来事は 1 件にまとめる（同じ会話の札は今の 1 つだけ）', async () => {
+  it('問いが変わったとき、渡す前の前の問いの出来事は 1 件にまとめる（同じ会話の確認は今の 1 つだけ）', async () => {
     set('orch', { status: 'busy' });
     w.askIds.set('s1', 'tab1');
     set('s1', { status: 'waiting', waitingFor: 'question' });
@@ -128,7 +128,7 @@ describe('出来事の送り込み', () => {
     expect(feed.pending()).toEqual([{ kind: 'ask.question', sessionId: 's1', title: 'ログイン修正', tool: null }]);
   });
 
-  it('質問を待つ会話が無ければ、札の id を読まない（画面を取り込まない）', async () => {
+  it('質問を待つ会話が無ければ、確認の id を読まない（画面を取り込まない）', async () => {
     waitPerm('s1');
     await tick(10_000);
     expect(w.askReads).toBe(0);
@@ -139,7 +139,7 @@ describe('出来事の送り込み', () => {
     await tick(100);
     set('s2', { status: 'waiting', waitingFor: 'question' });
     await tick(300);
-    expect(w.delivered).toEqual(['[hangar] 出来事 2 件\n- ask.permission s1 「ログイン修正」 Bash\n- ask.question s2 「請求の集計」']);
+    expect(w.delivered).toEqual(['[hangar] イベント 2 件\n- ask.permission s1 「ログイン修正」 Bash\n- ask.question s2 「請求の集計」']);
   });
 
   it('統括が busy なら渡さず、idle になったら渡す', async () => {
@@ -171,7 +171,7 @@ describe('出来事の送り込み', () => {
     set('s1', { status: 'busy' });
     orchIdle();
     await tick(0);
-    expect(w.delivered).toEqual(['[hangar] 出来事 1 件\n- ask.question s2 「請求の集計」']);
+    expect(w.delivered).toEqual(['[hangar] イベント 1 件\n- ask.question s2 「請求の集計」']);
   });
 
   it('全部が解けていれば何も渡さない', async () => {
@@ -206,7 +206,7 @@ describe('出来事の送り込み', () => {
     await tick(1_999);
     expect(w.delivered).toEqual([]);
     await tick(1);
-    expect(w.delivered).toEqual(['[hangar] 出来事 2 件\n- turn.done s1 「ログイン修正」\n- session.ended s3 「文書」']);
+    expect(w.delivered).toEqual(['[hangar] イベント 2 件\n- turn.done s1 「ログイン修正」\n- session.ended s3 「文書」']);
   });
 
   it('turn.done は、関わった会話の作業中から idle への変わり目ごとに出す。notify_user を呼んだかどうかに依らない', async () => {
@@ -215,7 +215,7 @@ describe('出来事の送り込み', () => {
     for (const id of ['s1', 's2']) set(id, { status: 'busy' });
     for (const id of ['s1', 's2']) set(id, { status: 'idle' });
     await tick(2_000);
-    expect(w.delivered).toEqual(['[hangar] 出来事 2 件\n- turn.done s1 「ログイン修正」\n- turn.done s2 「請求の集計」']);
+    expect(w.delivered).toEqual(['[hangar] イベント 2 件\n- turn.done s1 「ログイン修正」\n- turn.done s2 「請求の集計」']);
   });
 
 
@@ -223,7 +223,7 @@ describe('出来事の送り込み', () => {
     waitPerm('s1');
     await tick(300);
     expect(w.delivered).toHaveLength(1);
-    // 統括は渡された文を読んでいる（busy）。その間の待ちは預かる。
+    // 統括は渡された文を読んでいる（busy）。その間の待ちは保留する。
     set('s2', { status: 'waiting', waitingFor: 'question' });
     await tick(3_000);
     expect(w.delivered).toHaveLength(1);
@@ -239,7 +239,7 @@ describe('出来事の送り込み', () => {
     expect(w.delivered).toEqual([]);
   });
 
-  it('預かりが 20 件を超えたら古い終わりの出来事から捨て、許可と質問は捨てない', async () => {
+  it('保留が 20 件を超えたら古い終わりの出来事から捨て、許可と質問は捨てない', async () => {
     set('orch', { status: 'busy' });
     for (let i = 0; i < 22; i++) {
       const id = `d${i}`;
@@ -256,7 +256,7 @@ describe('出来事の送り込み', () => {
 });
 
 describe('許可待ちの通知の猶予', () => {
-  it('統括が有効で idle なら 15 秒預かり、その間に待ちが消えたら出さない', async () => {
+  it('統括が有効で idle なら 15 秒保留し、その間に待ちが消えたら出さない', async () => {
     waitPerm('s1');
     expect(feed.held('s1')).toBe(true);
     await tick(5_000);
@@ -285,7 +285,7 @@ describe('許可待ちの通知の猶予', () => {
     expect(feed.held('s1')).toBe(true);
   });
 
-  it('統括が無効、止まっている、busy のときは預からない', async () => {
+  it('統括が無効、止まっている、busy のときは保留しない', async () => {
     set('orch', { status: 'busy' });
     waitPerm('s1');
     expect(feed.held('s1')).toBe(false);
@@ -301,7 +301,7 @@ describe('許可待ちの通知の猶予', () => {
     expect(feed.held('s3')).toBe(false);
   });
 
-  it('質問の待ちは預からない', () => {
+  it('質問の待ちは保留しない', () => {
     set('s1', { status: 'waiting', waitingFor: 'question' });
     expect(feed.held('s1')).toBe(false);
   });
@@ -316,7 +316,7 @@ describe('文脈の太り', () => {
     feed.bindFresh(() => { fresh++; return freshOk; });
   });
 
-  it('閾値は柱の文脈の量の線と同じ値', () => {
+  it('閾値はパネルの文脈の量の線と同じ値', () => {
     expect(AUTO_FRESH_TOKENS).toBe(ORCHESTRATOR_CONTEXT_LIMIT);
   });
 
@@ -335,7 +335,7 @@ describe('文脈の太り', () => {
     expect(w.delivered).toEqual([]);
   });
 
-  it('閾値の内では頼まず、預かりがある間も頼まない', async () => {
+  it('閾値の内では頼まず、保留がある間も頼まない', async () => {
     feed.onLiveChange();
     await tick(AUTO_FRESH_IDLE_MS * 2);
     expect(fresh).toBe(0);
@@ -374,7 +374,7 @@ describe('文脈の太り', () => {
 });
 
 describe('統括の切り替えと系譜', () => {
-  it('前の統括が起こした会話の turn.done が、新しい統括に届く', async () => {
+  it('前の統括が起動した会話の turn.done が、新しい統括に到着する', async () => {
     const db = openDb(':memory:');
     recordSpawn(db, 'd', 'c1', 'old', 1);
     let setting: { sessionId: string | null; history: { sessionId: string; startedAt: number | null; endedAt: number; reason: 'fresh' }[] } = { sessionId: 'old', history: [] };
@@ -402,7 +402,7 @@ describe('統括の切り替えと系譜', () => {
       live.set('c1', row('c1', { status: 'idle' }));
       f.onLiveChange();
       await tick(3_000);
-      expect(got).toEqual([{ self: 'new', text: '[hangar] 出来事 1 件\n- turn.done c1 「c1」' }]);
+      expect(got).toEqual([{ self: 'new', text: '[hangar] イベント 1 件\n- turn.done c1 「c1」' }]);
     } finally {
       f.stop();
     }

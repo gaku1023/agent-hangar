@@ -3,7 +3,7 @@ import type { Db } from '../../db/open.ts';
 import { readEvents } from '../../transcript/read.ts';
 
 /**
- * 現在の札の材料に載せる、今のターンの主線の行を索引から読む（PeerChatHostDeps.turnEvents）。
+ * 現在のカードの材料に載せる、今のターンの主線の行を索引から読む（PeerChatHostDeps.turnEvents）。
  * 頭の発言と、直近 PEER_CHAT_CARD_CALLS_MAX 回の呼び出しから後ろだけを読み、それより前の手の数は dropped に数える。
  * 長いポーリングが 1 秒ごとに呼ぶので、主線の最後の seq が変わらない間は前の結果を使い回す。
  */

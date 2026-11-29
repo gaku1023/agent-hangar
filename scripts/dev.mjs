@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// サーバと UI の開発用サーバを並べて起こす。片方が終わったら、もう片方も止めて同じ終了コードで終わる。
+// サーバと UI の開発用サーバを並べて起動する。片方が終わったら、もう片方も止めて同じ終了コードで終わる。
 import { spawn } from 'node:child_process';
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';

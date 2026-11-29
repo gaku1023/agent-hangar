@@ -92,7 +92,7 @@ type Props = {
 
 /**
  * 「始める」のあとのシート（D2）。受信箱の上に下から出て、送信、PC での受信、開始の進みを見せる。
- * 始まったら会話の札を出し、受信箱の素に会話の URL が来たら開くリンクにする。
+ * 始まったら会話のカードを出し、受信箱の素に会話の URL が来たら開くリンクにする。
  * 閉じても依頼は続く（呼び手が持つ）。
  */
 export function LaunchSheet({ spec, state, view, open, onClose, onRetry, onReconnect, onWantRefresh }: Props): ReactNode {

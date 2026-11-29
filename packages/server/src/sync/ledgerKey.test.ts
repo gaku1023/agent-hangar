@@ -22,7 +22,7 @@ describe('台帳の鍵', () => {
     expect(() => transcriptLedgerKey('d', 'u/subagents/agent-x', null)).toThrow(/id/);
   });
 
-  it('写しのパスから求めた鍵は、上げる側の鍵と同じ', () => {
+  it('コピーのパスから求めた鍵は、上げる側の鍵と同じ', () => {
     expect(ledgerKeyOfPath('dev1', 'projects/-w-p/u1.jsonl')).toBe(transcriptLedgerKey('dev1', 'u1', null));
     expect(ledgerKeyOfPath('dev1', 'projects/-w-p/u1/subagents/agent-abc.jsonl')).toBe(transcriptLedgerKey('dev1', 'u1', 'abc'));
     for (const bad of ['skills/x.md', 'projects/x.jsonl', 'projects/-w/../../x.jsonl', '/projects/-w/u.jsonl']) expect(ledgerKeyOfPath('dev1', bad), bad).toBeNull();
@@ -39,7 +39,7 @@ describe('台帳の鍵', () => {
     const ses = 'ses_f55764078ffeDvMj180Fvan87g';
     expect(ledgerKeyFor('opencode', 'dev1', ses, null)).toBe(`opencode/dev1/${ses}.json.gz`);
     expect(ledgerKeyFor('opencode', 'dev1', ses, null).startsWith('transcripts/')).toBe(false);
-    // 降ろす側が写しのパスから求める鍵も、上げる側と同じ鍵になる。
+    // ダウンロード側がコピーのパスから求める鍵も、上げる側と同じ鍵になる。
     expect(ledgerKeyOfPath('dev1', opencodeSyncPath(ses))).toBe(ledgerKeyFor('opencode', 'dev1', ses, null));
     // opencode/ の下でも、形の違うものは鍵にしない（子のフォルダ、拡張子違い、怪しい ID）。
     for (const bad of [`opencode/x/${ses}.json`, `opencode/${ses}.jsonl`, 'opencode/..json', 'opencode/-a.json', 'opencode/.json']) expect(ledgerKeyOfPath('dev1', bad)).toBeNull();
@@ -51,7 +51,7 @@ describe('台帳の鍵', () => {
     expect(() => ledgerKeyFor('opencode', 'dev1', ses, 'abc')).toThrow(/subagent/);
   });
 
-  it('opencode の写しの path は projects/ の外の opencode/<会話>.json', () => {
+  it('opencode のコピーの path は projects/ の外の opencode/<会話>.json', () => {
     expect(opencodeSyncPath('ses_abc')).toBe('opencode/ses_abc.json');
     expect(() => opencodeSyncPath('../x')).toThrow(/id/);
   });

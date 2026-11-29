@@ -1,6 +1,6 @@
 import type { RemoteShellStatusMsg } from '@agent-hangar/shared';
 import type { RewriteTerm } from './termRewrite.ts';
-/** SSH のシェルタブの、手元のサーバと相手のあいだの様子（WS の {t:'remote'} の札から t を除いたもの）。 */
+/** SSH のシェルタブの、この PCのサーバと相手のあいだの様子（WS の {t:'remote'} のメッセージから t を除いたもの）。 */
 export type RemoteLink = Omit<RemoteShellStatusMsg, 't'>;
 export type TerminalStatus = 'connecting' | 'connected' | 'closed' | 'error';
 export type TerminalLike = { cols: number; rows: number; element: HTMLElement | null; open(el: HTMLElement): void; write(d: string, done?: () => void): void; onData(cb: (d: string) => void): { dispose(): void }; onResize(cb: (s: { cols: number; rows: number }) => void): { dispose(): void }; fit(): void; focus(): void; dispose(): void;
@@ -43,13 +43,13 @@ export type TerminalHost = { connect(tabId: string): void; paste(tabId: string, 
    */
   reconnect(tabId: string): void;
   /**
-   * SSH のシェルタブの様子（最後に届いた {t:'remote'} の札）。札がまだ無いタブと、知らないタブは null。
+   * SSH のシェルタブの様子（最後に到着した {t:'remote'} のメッセージ）。メッセージがまだ無いタブと、知らないタブは null。
    * failed の間は自動でつなぎ直さない。つなぎ直すのは retry。
    */
   remote(tabId: string): RemoteLink | null;
-  /** failed の SSH のシェルタブを、手元のサーバにつなぎ直させる（WS の {t:'retry'}）。WS が閉じていれば新しくつなぐ。 */
+  /** failed の SSH のシェルタブを、この PCのサーバにつなぎ直させる（WS の {t:'retry'}）。WS が閉じていれば新しくつなぐ。 */
   retry(tabId: string): void;
-  /** 最初のデータが届いたか。知らないタブは true（隠さない）。 */
+  /** 最初のデータが到着したか。知らないタブは true（隠さない）。 */
   painted(tabId: string): boolean;
   /** 全部の端末の文字を 1px ずつ大きく、小さく、または既定に戻す。 */
   zoom(step: 'in' | 'out' | 'reset'): void;
@@ -87,14 +87,14 @@ export const RETRY = { first: 1000, max: 30_000, attempts: 5 } as const;
 export const GPU_MAX = 8;
 
 /**
- * 届いた出力を貯めておく上限の時間（ミリ秒）。
- * 通常は次の描画の前に書くが、隠れた頁では描画が止まるので、この時間でも書く。
+ * 到着した出力を貯めておく上限の時間（ミリ秒）。
+ * 通常は次の描画の前に書くが、隠れたページでは描画が止まるので、この時間でも書く。
  * 通数が多いと term.write の回数が増えて描画の負荷が上がるので、1 フレームに 1 回にまとめる。
  */
 export const WRITE_MAX_WAIT_MS = 50;
 /** 描き終えた量を、これだけ溜まるごとにサーバへ返す（ack）。サーバの下限（FLOW_LOW_CHARS）より十分小さい。 */
 export const ACK_CHARS = 4096;
-/** 前に書いてからこの時間（ミリ秒）より空いて届いた出力は、貯めずにその場で書く。打鍵の返りを 1 フレーム遅らせないため。 */
+/** 前に書いてからこの時間（ミリ秒）より空いて到着した出力は、貯めずにその場で書く。打鍵の返りを 1 フレーム遅らせないため。 */
 export const WRITE_IDLE_MS = 16;
 
 /** 前にあるダイアログが閉じるのを待つ描画の枚数。View Transitions で描き替えが 1 から 2 枚遅れても間に合う数にしてある（focusSoon と同じ）。 */
@@ -104,7 +104,7 @@ const FOCUS_FRAMES = 10;
  * want は利用者の側がつないでおきたいタブか（connect の後、disconnect の前）。
  * 思いがけず切れたときだけつなぎ直すために持つ。
  * fails は続けて失敗した回数で、次の間隔を決める。
- * painted は最初のデータが届いたか（それまで画面は透明にしておく）。
+ * painted は最初のデータが到着したか（それまで画面は透明にしておく）。
  * timer と retryAt は待っている自動の試し。
  */
 type Entry = { term: TerminalLike; ws: WebSocket | null; status: TerminalStatus; opened: boolean; subs: { dispose(): void }[]; want: boolean; fails: number; dropped: boolean; gaveUp: boolean; detached: boolean; painted: boolean; remote: RemoteLink | null; timer: ReturnType<typeof setTimeout> | null; retryAt: number | null; pending: string; cancelWrite: (() => void) | null; lastWrite: number; unacked: number };
@@ -206,7 +206,7 @@ export function createTerminalHost(deps: { wsUrl: (tabId: string) => string; cre
       e.timer = null; e.retryAt = null;
       if (!e.want) return;
       // 待つ間に run が終わったりタブが閉じたりしていたら、つなぎ直さない。
-      // サーバの再起動中に終わった run には run.ended が届かないので、bootstrap の後のストアで確かめる。
+      // サーバの再起動中に終わった run には run.ended が到着しないので、bootstrap の後のストアで確かめる。
       if (deps.alive && !deps.alive(tabId)) { e.want = false; e.fails = 0; e.dropped = false; notify(); return; }
       open(tabId, e);
     }, wait);
@@ -238,7 +238,7 @@ export function createTerminalHost(deps: { wsUrl: (tabId: string) => string; cre
     // 切れたのではないので、つなぎ直さない。
     // ただし tmux から抜けた（C-b d）ときも同じ閉じ方になる。
     // そのとき run とタブはまだ生きているので、自動ではつながずに、つなぎ直す手を出す（detached）。
-    // 本当に終わったときは、続いて届く run.ended か tab.upsert が disconnect で消す。
+    // 本当に終わったときは、続いて到着する run.ended か tab.upsert が disconnect で消す。
     ws.onclose = (ev?: { code?: number; reason?: string }) => {
       if (e.ws !== ws) return;
       e.ws = null;
@@ -288,7 +288,7 @@ export function createTerminalHost(deps: { wsUrl: (tabId: string) => string; cre
       e.fails = 0; e.gaveUp = false; e.detached = false;
       if (e.status === 'error') e.status = 'closed';
       if (e.ws && e.ws.readyState === 1) { e.remote = { phase: 'connecting' }; send(e, { t: 'retry' }); notify(); return; }
-      // 閉じた WS には札を送れない。新しくつなぐと、サーバが最初から試す。
+      // 閉じた WS にはメッセージを送れない。新しくつなぐと、サーバが最初から試す。
       e.remote = null;
       open(tabId, e);
     },

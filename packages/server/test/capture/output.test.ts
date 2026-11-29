@@ -70,7 +70,7 @@ describe('buildFiles', () => {
   it('書き出すファイルの名前をそろえる', () => {
     expect(Object.keys(buildFiles(raw(), S)).sort()).toEqual(['agents.json', 'auth-status.json', 'help.txt', 'meta.json', 'registry.jsonl', 'statusline.jsonl', 'subagents/agent-abc123.jsonl', 'transcript.jsonl', 'version.txt']);
   });
-  it('文脈の塊、別のメールアドレス、考え、CLAUDE.md の行を、どの形の置き場でも残さない。伏せ残しは 0 件', () => {
+  it('文脈の塊、別のメールアドレス、考え、CLAUDE.md の行を、どの形のディレクトリでも残さない。伏せ残しは 0 件', () => {
     const files = buildFiles(raw(), S);
     expect(findLeaks(files, S)).toEqual([]);
     const all = Object.values(files).join('\n');

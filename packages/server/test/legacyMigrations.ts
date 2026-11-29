@@ -1,5 +1,5 @@
 /**
- * 起点（src/db/migrations.ts の BASELINE_VERSION）に畳む前の、版 1 から版 16 までのマイグレーション。
+ * 起点（src/db/migrations.ts の BASELINE_VERSION）に統合する前の、版 1 から版 16 までのマイグレーション。
  * 製品のコードはもう使わない。
  * 起点が同じスキーマを作ることを突き合わせる試験（src/db/baseline.test.ts）と、古い版の DB を作る補助（oldDb.ts）のためだけに残す。
  * ここは書き換えない。スキーマを変えるときは、src/db/migrations.ts に次の版を足す。
@@ -200,10 +200,10 @@ alter table session_summaries add column source_id text;
   },
   {
     // version 4 より前の日別の行は「どのファイル由来か」を持たない。
-    // どのファイルに寄せても、作り直しの消し方が正しくならない。
-    // 主線に寄せれば、そのセッションを作り直したときにサブエージェントぶんまで消える。
+    // どのファイルに集約しても、作り直しの消し方が正しくならない。
+    // 主線に集約すれば、そのセッションを作り直したときにサブエージェントぶんまで消える。
     // どのファイルでもない印にすれば、作り直しの delete に当たらず同じ日を二重に数える。
-    // なので寄せるのをやめて空にし、索引済みの印を 0 に戻して全ファイルを作り直しに回す。
+    // なので集約するのをやめて空にし、索引済みの印を 0 に戻して全ファイルを作り直しに回す。
     // 日別は次の全走査で積み直され、そこから先はファイル別に正しく消せる。
     // 代償は、積み直しが終わるまで日別が欠けることと、全走査が一度だけ重くなることである。
     version: 6,
@@ -213,7 +213,7 @@ update transcript_files set indexer_version = 0;
 `,
   },
   {
-    // run ごとの MCP の秘密。本体のトークンとは別の鍵を claude に配るための置き場である。
+    // run ごとの MCP の秘密。本体のトークンとは別の鍵を claude に配るための保存先である。
     // 端末ローカルの表にする（共有テーブルの列を持たないので、同期の changes にも載らない）。
     // サーバの再起動をまたいで生きる run があるので、メモリではなくここに置く。
     version: 7,
@@ -227,7 +227,7 @@ create table mcp_secrets (
   },
   {
     // クラウド同期のための列と表。
-    // transcript_files.device_id は、その本文がどの端末のものかを持つ（他端末から降ろした本文と自分の本文を分けるため）。
+    // transcript_files.device_id は、その本文がどの端末のものかを持つ（他端末からダウンロードした本文と自分の本文を分けるため）。
     // 既存の行は自分の端末のものだが、ここで焼き付けずに null のままにする。
     // 端末の id は DB ではなく device.json にあり、マイグレーションからは読めないからである。
     // file_sync は R2 との同期の台帳で、同じ内容を二度上げないための指紋と、上げたときの seq を持つ。
@@ -244,7 +244,7 @@ create index file_sync_path on file_sync(kind, path);
 `,
   },
   {
-    // 実行中のセッションが最後に呼んだツールと、答えを待っている AskUserQuestion の問い。Home の札に出す。
+    // 実行中のセッションが最後に呼んだツールと、答えを待っている AskUserQuestion の問い。Home のカードに出す。
     // 端末ローカルの表にする（共有テーブルの列を持たないので、同期の changes にも載らない）。
     // 主線のトランスクリプトの追記を読むたびに書き直し、索引の作り直しでは先頭から積み直す。
     // 既存の索引は作り直さないので、上げた直後は次の追記が来るまで空である。
@@ -329,7 +329,7 @@ insert into session_states (session_id, status, set_by, set_at, updated_at, orig
 `,
   },
   {
-    // Paused の戻る時刻（HH:MM、手元の時刻）。日付は return_on のまま持ち、時刻は別の列にする。
+    // Paused の戻る時刻（HH:MM、ローカルの時刻）。日付は return_on のまま持ち、時刻は別の列にする。
     // 同じ列に日時を入れると、上げていない PC が同期で受け取ったときに日付として読めなくなる。別の列なら、知らない列として捨てるだけで済む。
     // 既存の行は null のままで、「その日のうち」として今までどおり読む。
     version: 14,
@@ -339,10 +339,10 @@ alter table session_states add column candidate_return_time text;
 `,
   },
   {
-    // 使用量のスナップショットに、どのアカウントのセッションから届いたかを持つ。
-    // この表は同期しない（手元だけ）ので、列を足してもほかの PC には影響しない。
+    // 使用量のスナップショットに、どのアカウントのセッションから受信したかを持つ。
+    // この表は同期しない（ローカルだけ）ので、列を足してもほかの PC には影響しない。
     // 既存の行は null のままで、最初のアカウントとして読む。
-    // runs の索引は手元の DB の作りで、同期の対象ではない。accountOfSession の全表走査をなくす。
+    // runs の索引はローカルの DB の作りで、同期の対象ではない。accountOfSession の全表走査をなくす。
     version: 15,
     sql: `
 alter table usage_snapshots add column account text;
@@ -351,11 +351,11 @@ create index if not exists runs_session_started on runs (session_id, started_at)
 `,
   },
   {
-    // 段 1 で消した端末の無料枠の見張り（D4）が端末に残したものを、1 回だけ消す。
-    // quota: で始まる鍵は、日ごとの数え（quota:<yyyy-MM-dd>）と、見張りが止めた日（quota:pausedDay）である。
-    // pausedReason は止めた理由で、見張りが止めたとき quota、利用者が止めたとき user だった。
-    // 見張りが止めた一時停止は解く。
-    // 見張りはもう無く、上限に当たれば Cloudflare が断り、端末は次の UTC の 0 時まで退く（sync/engine.ts）。
+    // 段 1 で消した端末の無料枠の監視（D4）が端末に残したものを、1 回だけ消す。
+    // quota: で始まる鍵は、日ごとの数え（quota:<yyyy-MM-dd>）と、監視が止めた日（quota:pausedDay）である。
+    // pausedReason は止めた理由で、監視が止めたとき quota、利用者が止めたとき user だった。
+    // 監視が止めた一時停止は解く。
+    // 監視はもう無く、上限に当たれば Cloudflare が断り、端末は次の UTC の 0 時まで退く（sync/engine.ts）。
     // 残すと入れ替えた後も止まったままになり、画面は利用者が止めたものとして見せる。
     // 利用者が止めた一時停止（user と、理由の無い古いもの）はそのまま残す。
     // Worker の meta の d1_rows:* は、Worker の側で消す。配備の後の最初の cold start に、cleanupStage1（packages/cloud/src/cleanup.ts）が 1 回だけ消す。

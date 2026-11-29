@@ -19,7 +19,7 @@ beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-')); fs.mkdir
 afterEach(() => { db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 describe('枠だけの対象', () => {
-  it('v0.12.0 の統合のあとは、枠だけの対象は無い（全部本物）。settings:hooks の持ち主は claude のまま（hooks は claude-hooks:hooks）', () => {
+  it('v0.12.0 の統合のあとは、枠だけの対象は無い（全部本物）。settings:hooks の所有者は claude のまま（hooks は claude-hooks:hooks）', () => {
     expect(allTargets().filter((t) => t.placeholder).map((t) => t.name)).toEqual([]);
     expect(targetNameOfId('settings:hooks')).toBe('claude');
   });

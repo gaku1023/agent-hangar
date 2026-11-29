@@ -1,11 +1,11 @@
-/* 同期の一行（ヘッダー）と、セッション画面のロックの札（フェーズ 4） */
+/* 同期の一行（ヘッダー）と、セッション画面のロックのラベル（フェーズ 4） */
 
 /* ヘッダーの真ん中に置く同期の一行。
    ヘッダーは 1 行の flex なので、幅が足りなくなると子はどれも縮み、
    日本語は 1 文字ごとに折り返せてしまう（「接続/中」「新規セッショ/ン」のように崩れる）。
    そこで、どの子も折り返さず、縮んだ分は省略記号か切り詰めにする。縮む役はこの一行が先に引き受ける。
    ヘッダーの同期は状態を示すだけで、ボタンは持たない（操作は設定の同期の群にある）。
-   狭いときは、件数、文の順に畳む（headerFold.ts）。畳むまでの一瞬や、測れない環境でも、隣のゲージに重ならないよう、一行ごと 0 まで縮み、はみ出しは切る。 */
+   狭いときは、件数、文の順に折りたたむ（headerFold.ts）。折りたたむまでの一瞬や、測れない環境でも、隣のゲージに重ならないよう、一行ごと 0 まで縮み、はみ出しは切る。 */
 /* ヘッダーは grid の minmax(0, 1fr) の列に載っている。
    列は 0 まで縮めるが、grid の子の min-width は既定で中身の min-content である。
    min-width を外さないと、同期の一行が増えたぶんだけヘッダーが列から横に溢れる。 */
@@ -19,7 +19,7 @@
 /* 語は押せる（設定の同期の群へ行く）。ホバーで下線を出して、押せることを見せる。 */
 .sync > .sync-label:hover .sync-label-text { text-decoration: underline; text-underline-offset: 3px; }
 .sync-error { color: var(--error); }
-/* 状態の点。狭いヘッダで文と操作を畳んでも、同期の具合はこれで分かる。 */
+/* 状態の点。狭いヘッダで文と操作を折りたたんでも、同期の具合はこれで分かる。 */
 .sync-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
 .sync[data-state='pushing'] .sync-dot, .sync[data-state='pulling'] .sync-dot { background: var(--busy); }
 .sync[data-state='paused'] .sync-dot { background: var(--ended); }
@@ -34,11 +34,11 @@
 /* ヘッダーの高さに収める小さいボタン。.btn を上書きするので .btn と一緒に付ける。 */
 .btn-sm { height: calc(var(--row-h) - 6px); padding: 0 calc(var(--u) * 2); font-size: var(--fs-sm); }
 
-/* 他端末が握っている間の札。応答が途絶えたら警告の色にする。 */
+/* 他端末が握っている間のラベル。応答が途絶えたら警告の色にする。 */
 .lock { color: var(--accent); }
 .warn { color: var(--waiting); }
 
-/* 「この PC で再開」の確認（試作の 2a の A）。前の PC とこの PC の 2 枚のカードを矢印でつなぎ、下に同期されないものの黄の帯を置く。 */
+/* 「この PC で再開」の確認（試作の 2a の A）。前の PC とこの PC の 2 枚のカードを矢印でつなぎ、下に同期されないものの黄のバナーを置く。 */
 .rh-dialog { width: 560px; }
 .rh-cards { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: calc(var(--u) * 2.5); align-items: stretch; }
 .rh-card { min-width: 0; padding: calc(var(--u) * 2.5) calc(var(--u) * 3); border-radius: 12px; background: var(--surface); box-shadow: var(--surface-shadow), inset 0 0 0 1px var(--line); }
@@ -80,7 +80,7 @@
   .rh-arrow { transform: rotate(90deg); justify-self: center; }
 }
 
-/* 設定の同期の札（P1）。確認の件数は waiting の色、自動で入った件数は静かな色。出入りは growIn と collapseOut、数の差し替えは RollingText。 */
+/* 設定の同期のカード（P1）。確認の件数は waiting の色、自動で入った件数は静かな色。出入りは growIn と collapseOut、数の差し替えは RollingText。 */
 .sync > .sync-badge { display: inline-flex; align-items: center; gap: calc(var(--u) * 0.75); flex: none; height: 20px; padding: 0 calc(var(--u) * 1.75); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; cursor: pointer; }
 .sync-badge .icon { width: 12px; height: 12px; stroke-width: 2; }
 .sync-badge[data-kind='ask'] { background: var(--waiting); color: #fff; }

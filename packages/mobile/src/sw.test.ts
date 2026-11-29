@@ -74,7 +74,7 @@ describe('sw.js と store.ts の IndexedDB', () => {
 });
 
 describe('sw.js の push', () => {
-  it('shared の sealPhoneNotice で封じた通知を、手元の M[世代] で開いて出す', async () => {
+  it('shared の sealPhoneNotice で封じた通知を、ローカルの M[世代] で開いて出す', async () => {
     const key = await makeKey();
     await savePhoneKey(2, key);
     const h = boot();

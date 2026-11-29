@@ -1,16 +1,16 @@
-//! 自動更新が `%TEMP%` に残すインストーラの置き場を、次の起動で片付ける（Windows）。
-//! Tauri の updater は、落としたインストーラを `<アプリ名>-<版>-updater-<英数字 6 字>` の置き場に書き、
-//! インストーラを起こしてすぐ終わるので、置き場は消されないまま更新のたびに 1 つずつ増える。
-//! 消すのは名前の形が完全に合い、版が今の版より新しくなく、中身がふつうのファイルだけの置き場に限る。
-//! 今の版の置き場は、今の版を入れたインストーラのものである（更新の目録は今より新しい版しか出さない）。
+//! 自動更新が `%TEMP%` に残すインストーラのディレクトリを、次の起動で片付ける（Windows）。
+//! Tauri の updater は、落としたインストーラを `<アプリ名>-<版>-updater-<英数字 6 字>` のディレクトリに書き、
+//! インストーラを起動してすぐ終わるので、ディレクトリは消されないまま更新のたびに 1 つずつ増える。
+//! 消すのは名前の形が完全に合い、版が今の版より新しくなく、中身がふつうのファイルだけのディレクトリに限る。
+//! 今の版のディレクトリは、今の版を入れたインストーラのものである（更新のマニフェストは今より新しい版しか出さない）。
 
 use semver::Version;
 use std::path::{Path, PathBuf};
 
-/// updater が置き場の名前の後ろに付ける乱数の長さ（tempfile の既定、英数字）。
+/// updater がディレクトリ名の後ろに付ける乱数の長さ（tempfile の既定、英数字）。
 const RAND_LEN: usize = 6;
 
-/// 置き場の名前の形 `<app_name>-<版>-updater-<英数字 6 字>` に完全に合えば、その版を返す。
+/// ディレクトリ名の形 `<app_name>-<版>-updater-<英数字 6 字>` に完全に合えば、その版を返す。
 pub fn updater_dir_version(name: &str, app_name: &str) -> Option<Version> {
     let rest = name.strip_prefix(app_name)?.strip_prefix('-')?;
     let (version, rand) = rest.rsplit_once("-updater-")?;
@@ -22,7 +22,7 @@ pub fn updater_dir_version(name: &str, app_name: &str) -> Option<Version> {
     (parsed.to_string() == version).then_some(parsed)
 }
 
-/// 中身がふつうのファイルだけか。置き場の中に入れ子の置き場やリンクがあれば、updater のものとみなさない。
+/// 中身がふつうのファイルだけか。ディレクトリの中に入れ子のディレクトリやリンクがあれば、updater のものとみなさない。
 fn holds_only_files(dir: &Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
@@ -32,7 +32,7 @@ fn holds_only_files(dir: &Path) -> bool {
         .all(|t| t.is_ok_and(|t| t.is_file()))
 }
 
-/// `temp` の直下で、消してよい置き場（今の版より新しくないもの）を並べる。
+/// `temp` の直下で、消してよいディレクトリ（今の版より新しくないもの）を並べる。
 pub fn stale_updater_dirs(temp: &Path, app_name: &str, current: &Version) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(temp) else {
         return Vec::new();
@@ -51,9 +51,9 @@ pub fn stale_updater_dirs(temp: &Path, app_name: &str, current: &Version) -> Vec
         .collect()
 }
 
-/// 消してよい置き場を消し、消せたものを返す。
-/// ファイルを 1 つずつ消してから空の置き場を消すので、リンクの先をたどって消すことは無い。
-/// まだ動いているインストーラのように消せないものがあれば、その置き場は残し、次の起動に任せる。
+/// 消してよいディレクトリを消し、消せたものを返す。
+/// ファイルを 1 つずつ消してから空のディレクトリを消すので、リンクの先をたどって消すことは無い。
+/// まだ動いているインストーラのように消せないものがあれば、そのディレクトリは残し、次の起動に任せる。
 pub fn sweep(temp: &Path, app_name: &str, current: &Version) -> Vec<PathBuf> {
     stale_updater_dirs(temp, app_name, current)
         .into_iter()
@@ -68,7 +68,7 @@ pub fn sweep(temp: &Path, app_name: &str, current: &Version) -> Vec<PathBuf> {
         .collect()
 }
 
-/// 殻の起動で呼ぶ。Windows でだけ、`%TEMP%` の片付けを別の糸で行い、消したものを 1 行ずつ記録する。
+/// Rust 側の起動で呼ぶ。Windows でだけ、`%TEMP%` の片付けを別のスレッドで行い、消したものを 1 行ずつ記録する。
 pub fn sweep_in_background(info: &tauri::PackageInfo, log: fn(&str)) {
     if !cfg!(windows) {
         return;
@@ -127,7 +127,7 @@ mod tests {
         }
     }
 
-    /// updater と同じ形の置き場を作り、中にインストーラを置く。
+    /// updater と同じ形のディレクトリを作り、中にインストーラを置く。
     fn updater_dir(temp: &Path, name: &str) -> PathBuf {
         let dir = temp.join(name);
         fs::create_dir(&dir).unwrap();

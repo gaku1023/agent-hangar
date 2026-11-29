@@ -35,7 +35,7 @@ const labelsOk = (s: string): boolean => s.trim() === '' || s.split(/[,、]/).ev
  * サーバは受け箱を作ってから webhook を付けるので、送って少ししたら 2 つ目に進んだことにする。
  */
 const WEBHOOK_STEP_MS = 1200;
-/** 済んだあと、登録済みの札を見せてからフォームを閉じるまでの時間。 */
+/** 済んだあと、登録済みの表示を見せてからフォームを閉じるまでの時間。 */
 const SETTLE_MS = 900;
 
 /** コンマ（全角の読点も）で分けて、前後の空白と空を捨てる。 */
@@ -69,7 +69,7 @@ function inputOf(kind: 'github' | 'hook', d: Draft, built: LaunchBuilt | null, b
 
 /**
  * GitHub と外の webhook の結び付けを作るフォーム（#563）。
- * 新しい会話の起動の札は、予定のフォームと同じ部品（useLaunchChoice）で、前回値と下書きは持ち込まない。
+ * 新しい会話の起動のチップは、予定のフォームと同じ部品（useLaunchChoice）で、前回値と下書きは持ち込まない。
  * webhook を付けられなかった理由は、送ったあとにフォームの下の一文に出す。
  * 作れたら events.form.done が増えて閉じる。
  */
@@ -89,7 +89,7 @@ export function EventBindingForm(props: SchedulesProps & { kind: 'github' | 'hoo
   // 開いたときの値と比べるので、前に作った分では閉じない。
   const done0 = useRef(form.done);
   // その repo の最初の結び付けを送ったとき（D4）。
-  // 送っている間は手順を出し、済んだら札を見せてから閉じる。
+  // 送っている間は手順を出し、済んだら登録済みの表示を見せてから閉じる。
   const [firstRepo, setFirstRepo] = useState(false);
   const [settled, setSettled] = useState(false);
   const [stage, setStage] = useState<'setup' | 'webhook'>('setup');

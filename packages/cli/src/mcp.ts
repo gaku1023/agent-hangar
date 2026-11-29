@@ -3,19 +3,19 @@ import path from 'node:path';
 import { ensureHome, readOrCreateToken, removeUserMcpServer, upsertUserMcpServer } from '@agent-hangar/server/src/cliEntry.ts';
 import { probeAuthorized, type AuthProbe } from './probe.ts';
 
-/** notFound は、コマンド自体を起こせなかったこと。終了コードでは区別できない。 */
+/** notFound は、コマンド自体を起動できなかったこと。終了コードでは区別できない。 */
 export type CliResult = { status: number; stdout: string; stderr: string; notFound?: boolean };
 export type CliExec = (cmd: string, args: string[]) => CliResult;
 /** 書いたトークンが、そのポートのサーバに通るかを確かめる関数。テストは偽物を渡せる。 */
 export type PortProbe = AuthProbe;
 
-/** claude が PATH に無いときの案内。spawnSync の ENOENT をそのまま出しても次の一手が分からない。 */
+/** claude が PATH に無いときの案内。spawnSync の ENOENT をそのまま出しても次の手順が分からない。 */
 const CLAUDE_MISSING = 'Claude Code が見つかりません。claude コマンドをインストールするか、PATH を通してから実行してください。';
 
 /**
- * 外部コマンドを同期で呼ぶ。起こせなかったときは notFound を立てる。
+ * 外部コマンドを同期で呼ぶ。起動できなかったときは notFound を立てる。
  * 出力はパイプで読む。claude はパイプへ書き切る前に終わることがあるが、ここで呼ぶ `--version` と `mcp remove` は、
- * 起こせたかと失敗の知らせに短い出力を使うだけである。
+ * 起動できたかと失敗の知らせに短い出力を使うだけである。
  */
 export const execCli: CliExec = (cmd, args) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8' });
@@ -80,7 +80,7 @@ export async function runMcpInstall(o: { home: string; port: number; claudeJson:
 
 /**
  * user スコープの hangar を消す。claude mcp remove に任せず、登録と同じ守り（ロック、リンクの実体、権限、控え）で自分で書く。
- * 承認の窓で見せた差分と、書く中身を同じにするためである（トークンを渡さないので、argv の心配はもともと無い）。
+ * 承認ダイアログで見せた差分と、書く中身を同じにするためである（トークンを渡さないので、argv の心配はもともと無い）。
  * check は、ロックを取って読んだ中身が見せたときと同じかを確かめる穴で、投げたら書かない。
  */
 export async function runMcpUninstall(o: { home: string; claudeJson: string; lockWaitMs?: number; check?: (cur: Record<string, unknown>) => void; now?: Date }): Promise<{ ok: boolean; message: string; backup?: string | null }> {

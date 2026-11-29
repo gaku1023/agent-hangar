@@ -28,7 +28,7 @@ const ON = ['info'];
 const OFF: string[] = [];
 
 /**
- * ⓘ で開く説明。見出しのすぐ下に置くと、その場で伸びて開き（m-grow）、もう一度押すと畳む（m-collapse）。
+ * ⓘ で開く説明。見出しのすぐ下に置くと、その場で伸びて開き（m-grow）、もう一度押すと折りたたむ（m-collapse）。
  * 長さと曲線は styles.css のトークンに従い、動きを減らす設定では動かさない。
  */
 export function InfoPanel({ info, children, className = '' }: { info: InfoState; children: ReactNode; className?: string }): ReactNode {

@@ -6,7 +6,7 @@ import { opencodeScreenKeys } from './opencodeDialog.ts';
 import type { ScreenKey } from './dialogScreen.ts';
 
 /**
- * Codex と opencode の札へ、画面の道（capture-pane -p -e で読み、キーを打つ）で答える口（boot が screenAnswer に差す）。
+ * Codex と opencode の確認へ、画面の道（capture-pane -p -e で読み、キーを打つ）で答える口（boot が screenAnswer に差す）。
  * 読み手（codexDialog.ts、opencodeDialog.ts）が照合してキー列を返す。null なら何も打たない。
  * 名前のあるキーは sendKey、1 文字は sendText で打つ（tmux と psmux で同じ口）。
  */

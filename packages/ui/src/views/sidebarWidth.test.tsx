@@ -14,7 +14,7 @@ describe('サイドバーの幅（sidebar.width）', () => {
     expect(initialState().sidebarWidth).toBe(SIDEBAR_WIDTH_DEFAULT);
     expect(SIDEBAR_WIDTH_DEFAULT).toBe(208);
   });
-  it('幅を状態に入れて localStorage に残す。範囲の外は端に寄せ、端数は丸める', () => {
+  it('幅を状態に入れて localStorage に残す。範囲の外は端に揃え、端数は丸める', () => {
     const a = resize(initialState(), 300.4);
     expect(a.state.sidebarWidth).toBe(300);
     expect(a.effects).toContainEqual({ kind: 'storage.save', key: SIDEBAR_WIDTH_KEY, value: 300 });
@@ -31,12 +31,12 @@ describe('サイドバーの幅（sidebar.width）', () => {
     expect(cleanSidebarWidth(320)).toBe(320);
     expect(cleanSidebarWidth(5000)).toBe(SIDEBAR_WIDTH_MAX);
   });
-  it('窓が狭いときは窓の幅の 35% で頭打ちにする。ただし既定より狭くはしない', () => {
+  it('ウィンドウが狭いときはウィンドウの幅の 35% で頭打ちにする。ただし既定より狭くはしない', () => {
     expect(sidebarWidthCss(320)).toBe('clamp(208px, 35vw, 320px)');
   });
 });
 
-describe('サイドバーの縁（SidebarGrip）', () => {
+describe('サイドバーの境界（SidebarGrip）', () => {
   const mount = (width = 260, onAction = vi.fn()) => {
     const r = render(<div className="shell" style={{ ['--sidebar-w' as string]: sidebarWidthCss(width) }}><ActionRoot onAction={onAction}><SidebarGrip width={width} /></ActionRoot></div>);
     return { ...r, onAction, grip: screen.getByRole('separator') };
