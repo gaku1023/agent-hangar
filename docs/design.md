@@ -8070,6 +8070,39 @@ tar は展開すると `hangar/` の下に、同梱の Node（`node/bin/node`）
 
 Claude Code の初回の問い（テーマ、フォルダの信頼）は、越えないと会話が待ちで止まる（実測）。hangar は Claude Code の内部の設定（`~/.claude.json`）を書かない。最初に 1 度、SSH で `claude` を対話で開いて済ませる。
 
+## アプリの常駐（Windows と macOS）
+
+窓を閉じても、サーバを動かし続ける。ログオンしていれば、窓を開かなくても、別の PC やスマホからこの PC に会話を起こせる。予定と通知も、窓を閉じた後に動く。設計の経緯と不採用の案は `docs/superpowers/specs/2026-11-29-resident-app-design.md` にある。
+
+方式は、アプリ自体を常駐させる。サーバは今までどおり殻の子で、更新、版ずれ、Node 探し、ジョブの道は変えない。殻を終了するか、殻が落ちると止まる。Linux は `hangar service` がある。
+
+設定は殻が持つ（`<HANGAR_HOME>/shell.json`、`apps/desktop/src-tauri/src/resident.rs`）。サーバが止まっていても読め、ログイン項目の登録は殻にしかできないためで、サーバの設定と同期には載せない。
+- `keepRunning`（既定は切）：窓を閉じても動かし続ける。
+- `openAtLogin`（既定は切）：ログイン時に起動する。`keepRunning` が切なら、いつも切になる（書くときも読むときも切に直す）。
+- ファイルが無い、壊れている、型が違うときは、両方切として読む。知らない鍵は書き直しても残す。
+
+頁（設定の「全般」、デスクトップのアプリでだけ出す）は、Tauri の命令 3 つで殻に頼む。権限は `capabilities/remote-resident.json` で、4177 の main の窓にだけ与える。JSON の鍵は camelCase である。
+- `resident_get() -> { keepRunning, openAtLogin }`。古い殻には命令が無いので、頁は失敗したら節を出さない。
+- `resident_set({ keepRunning, openAtLogin }) -> 同じ形`。ログイン項目の登録に失敗したら、設定は書かずに文字列のエラーを返す。
+- `resident_waiting({ items: [{ sessionId, title }] })`。頁が入力待ちの一覧を渡す。殻は id と題を確かめ（`notify::waiting` と同じ整え方）、10 件までに絞って、トレイのメニューと印を作り直す。
+
+`keepRunning` が入のときの動き：
+- main の窓の閉じるは、窓を壊さずに隠す（`hides_on_close`）。承認の窓などほかの窓は今までどおり閉じる。
+- トレイ（macOS はメニューバー）にアイコンを出す。メニューは、入力待ちの会話の題（押すと窓を出してその会話を開く）、区切り、「Hangar を開く」、「終了」。入力待ちがあれば、アイコンの右下に赤い印を足し、macOS は件数も添える。切のときはトレイを作らない。
+- 「終了」、macOS の ⌘Q とアプリメニューの終了は、今と同じでサーバも止める。
+- macOS は Dock のアイコンを残し、押すと窓が戻る（`RunEvent::Reopen`）。Windows は、トレイのアイコンの左クリックか、2 回目の起動（single-instance）で窓が戻る。
+- サーバが自分で落ちたら起こし直す。10 分の間に 3 回まで（`RestartLimiter`）で、起こし直しが起動に失敗したときも 1 回に数える。超えたら諦め、窓が見えたとき（その場で見えていればすぐ、隠れていれば次に窓を出したとき）に、確認の窓で 1 度だけ知らせる。終了の手続きに入った後と、`keepRunning` が切のときは、起こし直さない。
+
+ログイン項目は `tauri-plugin-autostart` で、引数 `--hidden` を付けて登録する。macOS は LaunchAgent、Windows は HKCU の `...\CurrentVersion\Run`（値の名前は `Hangar`）である。登録するのは `resident_set` と、`openAtLogin` が入のときの起動だけで、頁にはプラグインの JS の命令を与えない。`--hidden` で起きたときは、`keepRunning` が入なら窓を隠す。切なら（設定が戻っていた、ファイルが消えたなど）窓を出す。起動に失敗したときは、失敗の札が見えるよう窓を出す（`fail`）。
+
+Windows のアンインストールは、Run の値と StartupApproved の値を消す（`windows/hooks.nsh`）。Run の鍵そのものは、ほかのアプリの項目があるので消さない。
+
+`keepRunning` が切のときは、窓の閉じる、終了、サーバの落ち方とも、この変更の前と同じに動く。更新しただけでは、既存の利用者の動きは変わらない。
+
+殻の文言は、設定の language（ja か en、ほかは ja）に合わせる。
+- トレイ：「Hangar を開く」「終了」（en は "Open Hangar"、"Quit"）。説明は「Hangar（入力待ち N 件）」（en は "Hangar (N waiting)"）。
+- 起こし直しを諦めた知らせ：「サーバが短い間に何度も止まったため、自動での起こし直しをやめました。Hangar を終了して、もう一度起動してください。」
+
 ## クラウド同期
 
 フェーズ 4 で実装した。

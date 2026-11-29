@@ -21,6 +21,7 @@ pub mod notify;
 pub mod paths;
 pub mod placement;
 pub mod recoveryfile;
+pub mod resident;
 pub mod server;
 pub mod tempclean;
 pub mod updater;
@@ -55,6 +56,16 @@ struct AppState {
     /// 試験のための書き出しの先（`HANGAR_BOOT_PROBE`、`bootprobe`）。起動のときに一度だけ読む。ふだんは無い。
     /// 試験用の feature（`boot-probe`）を立てていない build では、変数があっても無い。
     boot_probe: Option<std::path::PathBuf>,
+    /// 殻の設定（`<HANGAR_HOME>/shell.json`、`resident`）。起動のときに読み、頁の `resident_set` で書き換わる。
+    resident: Mutex<resident::Settings>,
+    /// 頁が渡した入力待ちの一覧。トレイのメニューと印の元になる。
+    waiting: Mutex<Vec<resident::Waiting>>,
+    /// サーバが自分で落ちたときの起こし直しの上限（10 分に 3 回）。
+    restarts: Mutex<resident::RestartLimiter>,
+    /// 起こし直しを諦めたか。窓を出したときに失敗の札を 1 度だけ出す。
+    gave_up: AtomicBool,
+    /// 終了の手続きに入ったか。入った後は、サーバを起こし直さない。
+    exiting: AtomicBool,
 }
 
 /// ウィンドウが今どの段にいるか。
@@ -366,6 +377,12 @@ fn watch_server(app: AppHandle) {
             log(&format!("server exited on its own ({status})"));
             *slot = None;
             state.watching.store(false, Ordering::SeqCst);
+            drop(slot);
+            // 常駐が入のときだけ起こし直す。切のときは今までどおり、落ちたままにする。
+            if current_resident(&app).keep_running {
+                let app = app.clone();
+                std::thread::spawn(move || respawn_server(app));
+            }
             return;
         }
     });
@@ -530,6 +547,8 @@ fn fail(app: &AppHandle, failure: bootfail::BootFailure) {
     app.state::<AppState>().ui.lock().unwrap().failure =
         Some(bootfail::payload_value(&failure, &env));
     eval_main(app, &bootfail::fail_js(&failure, &env));
+    // 窓を隠して起動したときも、失敗の札は見えるようにする。出ている窓には何もしない。
+    show_main_if_hidden(app);
 }
 
 /// ディープリンクをハッシュとして適用する。
@@ -2300,11 +2319,302 @@ fn file_dropped(
 #[cfg(not(target_os = "macos"))]
 fn second_launch(app: &AppHandle, args: &[String]) {
     log(&instance::describe(args));
+    reveal_main(app);
+}
+
+/// 今の殻の設定。
+fn current_resident(app: &AppHandle) -> resident::Settings {
+    *app.state::<AppState>().resident.lock().unwrap()
+}
+
+/// 殻の文言の言語。設定の language（ja か en）で、決まらなければ OS から決める。
+fn resident_language() -> &'static str {
+    bootfail::page_language(&paths::hangar_home())
+}
+
+/// 隠れている main の窓だけを出す。出ている窓（最小化を含む）には何もしない。
+fn show_main_if_hidden(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        if !w.is_visible().unwrap_or(true) {
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+    }
+}
+
+/// main の窓を前に出す。隠れていれば出し、最小化していれば戻す。
+/// 起こし直しを諦めていたら、窓が出たところで失敗の札を 1 度だけ出す。
+fn reveal_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+    announce_gave_up(app);
+}
+
+/// 起こし直しを諦めた知らせが残っていれば、確認の窓で 1 度だけ出す。
+/// 確認の窓は閉じるまで待つので、イベントを回す側（メニュー、Dock）を止めないよう別のスレッドで出す。
+fn announce_gave_up(app: &AppHandle) {
+    if !app.state::<AppState>().gave_up.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let w = resident::words(resident_language());
+        show_failure(&app, w.gave_up_title, w.gave_up_body);
+    });
+}
+
+/// 諦める。窓が出ていればすぐ、隠れていれば次に窓を出したときに知らせる。
+fn give_up_restarting(app: &AppHandle) {
+    log("the server exited too many times; giving up restarting it");
+    app.state::<AppState>().gave_up.store(true, Ordering::SeqCst);
+    let visible = app
+        .get_webview_window("main")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false);
+    if visible {
+        announce_gave_up(app);
+    }
+}
+
+/// 子のサーバが自分で落ちたとき、常駐が入なら起こし直す。10 分に 3 回までで、超えたら諦める。
+/// 起こし直しが起動に失敗したときも 1 回に数え、上限まで続ける。
+fn respawn_server(app: AppHandle) {
+    let home = paths::hangar_home();
+    let addr: SocketAddr = ([127, 0, 0, 1], server::PORT).into();
+    loop {
+        let state = app.state::<AppState>();
+        if state.exiting.load(Ordering::SeqCst) || !current_resident(&app).keep_running {
+            return;
+        }
+        if !state.restarts.lock().unwrap().allow(Instant::now()) {
+            return give_up_restarting(&app);
+        }
+        log("restarting the server that exited on its own");
+        match start_server(&app, &home, addr) {
+            Ok(()) => {
+                watch_server(app.clone());
+                return;
+            }
+            Err(f) => {
+                log(&failure_log_line(&f));
+                std::thread::sleep(Duration::from_secs(2));
+            }
+        }
+    }
+}
+
+/// ログイン項目を入れる、または外す。外すのは、登録されているときだけ（何も無いのに外して失敗しない）。
+fn set_login_item(app: &AppHandle, on: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let login = app.autolaunch();
+    if on {
+        login.enable().map_err(|e| e.to_string())
+    } else if login.is_enabled().unwrap_or(false) {
+        login.disable().map_err(|e| e.to_string())
+    } else {
+        Ok(())
+    }
+}
+
+/// トレイのアイコン。入力待ちがあれば印を足す。
+fn tray_image(app: &AppHandle, badge: bool) -> Option<tauri::image::Image<'static>> {
+    let base = app.default_window_icon()?;
+    let (w, h) = (base.width(), base.height());
+    let rgba = if badge {
+        resident::with_badge(base.rgba(), w, h)
+    } else {
+        base.rgba().to_vec()
+    };
+    Some(tauri::image::Image::new_owned(rgba, w, h))
+}
+
+/// トレイのメニュー。入力待ちの会話の題、区切り、「Hangar を開く」、「終了」の順で、入力待ちが無ければ区切りも出さない。
+fn tray_menu(
+    app: &AppHandle,
+    items: &[resident::Waiting],
+    lang: &str,
+) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{MenuBuilder, MenuItem};
+    let words = resident::words(lang);
+    let mut menu = MenuBuilder::new(app);
+    for it in items {
+        let item = MenuItem::with_id(
+            app,
+            resident::session_menu_id(&it.session_id),
+            resident::menu_title(&it.title, cfg!(windows)),
+            true,
+            None::<&str>,
+        )?;
+        menu = menu.item(&item);
+    }
+    if !items.is_empty() {
+        menu = menu.separator();
+    }
+    let open = MenuItem::with_id(app, resident::MENU_OPEN, words.open, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, resident::MENU_QUIT, words.quit, true, None::<&str>)?;
+    menu.item(&open).item(&quit).build()
+}
+
+/// トレイのメニューの選択。
+fn tray_menu_chosen(app: &AppHandle, id: &str) {
+    match resident::parse_menu_id(id) {
+        Some(resident::MenuAction::Open) => reveal_main(app),
+        Some(resident::MenuAction::Quit) => {
+            log("quit from the tray menu");
+            app.exit(0);
+        }
+        Some(resident::MenuAction::Session(sid)) => {
+            reveal_main(app);
+            open_waiting(app, &sid);
+        }
+        None => {}
+    }
+}
+
+/// トレイのメニューとアイコンと説明を、今の入力待ちで作り直す。トレイが無ければ何もしない。
+fn refresh_tray(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id(resident::TRAY_ID) else {
+        return;
+    };
+    let items = app.state::<AppState>().waiting.lock().unwrap().clone();
+    let lang = resident_language();
+    match tray_menu(app, &items, lang) {
+        Ok(menu) => {
+            let _ = tray.set_menu(Some(menu));
+        }
+        Err(e) => log(&format!("tray menu failed: {e}")),
+    }
+    if let Some(img) = tray_image(app, !items.is_empty()) {
+        let _ = tray.set_icon(Some(img));
+    }
+    let _ = tray.set_tooltip(Some(resident::tooltip(lang, items.len())));
+    // macOS のメニューバーには、アイコンの横に件数を出す。
+    #[cfg(target_os = "macos")]
+    let _ = tray.set_title(if items.is_empty() {
+        None
+    } else {
+        Some(items.len().to_string())
+    });
+}
+
+/// トレイ（macOS はメニューバー）のアイコンを出す。出ていれば何もしない。
+fn build_tray(app: &AppHandle) -> Result<(), String> {
+    use tauri::tray::TrayIconBuilder;
+    if app.tray_by_id(resident::TRAY_ID).is_some() {
+        return Ok(());
+    }
+    let items = app.state::<AppState>().waiting.lock().unwrap().clone();
+    let lang = resident_language();
+    let menu = tray_menu(app, &items, lang).map_err(|e| e.to_string())?;
+    let mut builder = TrayIconBuilder::with_id(resident::TRAY_ID)
+        .menu(&menu)
+        .tooltip(resident::tooltip(lang, items.len()))
+        // macOS は押すとメニューが開く。Windows は左で窓を戻し、右でメニューを開く。
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
+        .on_menu_event(|app, event| tray_menu_chosen(app, event.id().as_ref()));
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder = builder.on_tray_icon_event(|tray, event| {
+            if let tauri::tray::TrayIconEvent::Click {
+                button: tauri::tray::MouseButton::Left,
+                button_state: tauri::tray::MouseButtonState::Up,
+                ..
+            } = event
+            {
+                reveal_main(tray.app_handle());
+            }
+        });
+    }
+    if let Some(img) = tray_image(app, !items.is_empty()) {
+        builder = builder.icon(img);
+    }
+    builder.build(app).map_err(|e| e.to_string())?;
+    refresh_tray(app);
+    Ok(())
+}
+
+/// 設定を画面（トレイ）へ反映する。入ならトレイを出し、切なら外す。
+/// 切にしたとき窓が隠れたままだと戻す手段が無くなるので、窓を出す。
+fn apply_resident_view(app: &AppHandle, s: &resident::Settings) {
+    if s.keep_running {
+        if let Err(e) = build_tray(app) {
+            log(&format!("tray failed: {e}"));
+        }
+    } else {
+        let _ = app.remove_tray_by_id(resident::TRAY_ID);
+        show_main_if_hidden(app);
+    }
+}
+
+/// 起動のときの常駐の支度。切なら何もしない（今までと同じ）。
+/// 入ならトレイを出す。ログイン項目が入なら、アプリの場所が変わっていても合うよう登録し直す。
+/// ログイン時の起動（`--hidden`）なら、窓を出さない。起動に失敗したときは `fail` が窓を出す。
+fn setup_resident(app: &AppHandle) {
+    let s = current_resident(app);
+    if !s.keep_running {
+        return;
+    }
+    if s.open_at_login {
+        if let Err(e) = set_login_item(app, true) {
+            log(&format!("login item refresh failed: {e}"));
+        }
+    }
+    apply_resident_view(app, &s);
+    if resident::starts_hidden(std::env::args(), &s) {
+        log("launched hidden");
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.hide();
+        }
+    }
+}
+
+/// 常駐の設定を返す。古い殻にはこの命令が無く、頁は失敗を見て節を出さない。
+#[tauri::command]
+fn resident_get(app: AppHandle) -> resident::Settings {
+    current_resident(&app)
+}
+
+/// 常駐の設定を書く。`keepRunning` が切なら `openAtLogin` も切にして返す。
+/// ログイン項目の登録に失敗したら、設定は書かずにエラーの文を返す。
+#[tauri::command]
+fn resident_set(
+    app: AppHandle,
+    keep_running: bool,
+    open_at_login: bool,
+) -> Result<resident::Settings, String> {
+    let next = resident::Settings {
+        keep_running,
+        open_at_login,
+    }
+    .normalized();
+    let prev = current_resident(&app);
+    if next.open_at_login || prev.open_at_login {
+        set_login_item(&app, next.open_at_login)?;
+    }
+    if let Err(e) = resident::save(&paths::hangar_home(), &next) {
+        // 書けなかったので、ログイン項目も前に戻す。
+        let _ = set_login_item(&app, prev.open_at_login);
+        return Err(e);
+    }
+    *app.state::<AppState>().resident.lock().unwrap() = next;
+    log(&format!(
+        "resident settings: keepRunning={} openAtLogin={}",
+        next.keep_running, next.open_at_login
+    ));
+    apply_resident_view(&app, &next);
+    Ok(next)
+}
+
+/// 頁が入力待ちの一覧を渡す。殻はトレイのメニューと印を作り直す。常駐が切なら、覚えるだけでトレイは無い。
+/// 一覧は頁から来るので、id と題を確かめ、件数を絞ってから使う（`resident::clean_waiting`）。
+#[tauri::command]
+fn resident_waiting(app: AppHandle, items: Vec<resident::Waiting>) {
+    let items = resident::clean_waiting(items, resident_language());
+    *app.state::<AppState>().waiting.lock().unwrap() = items;
+    refresh_tray(&app);
 }
 
 /// 最初の窓を、いるモニタの作業域（タスクバーを除いた範囲）に収める。
@@ -2396,6 +2706,15 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        // ログイン時の起動。macOS は LaunchAgent、Windows は HKCU の Run に、`--hidden` を付けて登録する。
+        // 登録は resident_set だけが行い、頁にはプラグインの JS の命令を与えない。
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .app_name(resident::LOGIN_ITEM_NAME)
+                .args([resident::HIDDEN_ARG])
+                .macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent)
+                .build(),
+        )
         // 自動更新。目録の URL と公開鍵は tauri.conf.json の plugins.updater にあり、頁からは変えられない。
         // プラグインの JS の命令は capabilities で与えず、頁は上の update_* の 4 つだけを呼ぶ。
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -2409,6 +2728,11 @@ pub fn run() {
             config_busy: AtomicBool::new(false),
             approve: Mutex::new(None),
             boot_probe: bootprobe::target(std::env::var_os(bootprobe::ENV)),
+            resident: Mutex::new(resident::load(&paths::hangar_home())),
+            waiting: Mutex::new(Vec::new()),
+            restarts: Mutex::new(resident::RestartLimiter::standard()),
+            gave_up: AtomicBool::new(false),
+            exiting: AtomicBool::new(false),
         })
         // 頁から呼べる殻の命令は、この 1 か所でまとめて登録する。
         // invoke_handler を 2 度呼ぶと後のものだけが残り、先に並べた命令が呼べなくなる。
@@ -2443,7 +2767,10 @@ pub fn run() {
             update_status,
             update_check,
             update_download,
-            update_install
+            update_install,
+            resident_get,
+            resident_set,
+            resident_waiting
         ])
         // 頁の読み込みが終わる前の評価は捨てられることがある。
         // 出しそこねた文言と、navigate の最中に届いたリンクをここで流す。
@@ -2473,6 +2800,7 @@ pub fn run() {
             if let Ok(Some(urls)) = app.deep_link().get_current() {
                 handle_urls(app.handle(), &urls);
             }
+            setup_resident(app.handle());
             spawn_boot(app.handle().clone());
             tempclean::sweep_in_background(app.package_info(), log);
             Ok(())
@@ -2484,9 +2812,29 @@ pub fn run() {
         .run(|app, event| match event {
             RunEvent::WindowEvent {
                 label,
-                event: tauri::WindowEvent::CloseRequested { .. },
+                event: tauri::WindowEvent::CloseRequested { api, .. },
                 ..
-            } => log(&format!("window {label} close requested")),
+            } => {
+                log(&format!("window {label} close requested"));
+                // 常駐が入のときだけ、main の窓を壊さずに隠す。サーバは動き続ける。切のときは何もせず、今までどおり閉じる。
+                if resident::hides_on_close(&label, &current_resident(app)) {
+                    api.prevent_close();
+                    if let Some(w) = app.get_webview_window(&label) {
+                        let _ = w.hide();
+                    }
+                    log("window hidden; the server keeps running");
+                }
+            }
+            // macOS の Dock のアイコンを押したとき。窓が隠れていれば戻す。
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen {
+                has_visible_windows,
+                ..
+            } => {
+                if !has_visible_windows && current_resident(app).keep_running {
+                    reveal_main(app);
+                }
+            }
             // ファイルを落とせるのは main の窓だけである。承認の窓に落とされたものは捨てる。
             RunEvent::WindowEvent {
                 label,
@@ -2512,11 +2860,15 @@ pub fn run() {
                 file_dragged(app, None);
                 file_dropped(app, paths, position)
             }
-            RunEvent::ExitRequested { code, .. } => log(&match code {
-                None => "exit requested by the user".to_string(),
-                Some(c) => format!("exit requested with code {c}"),
-            }),
+            RunEvent::ExitRequested { code, .. } => {
+                app.state::<AppState>().exiting.store(true, Ordering::SeqCst);
+                log(&match code {
+                    None => "exit requested by the user".to_string(),
+                    Some(c) => format!("exit requested with code {c}"),
+                })
+            }
             RunEvent::Exit => {
+                app.state::<AppState>().exiting.store(true, Ordering::SeqCst);
                 stop_server(app);
             }
             _ => {}
