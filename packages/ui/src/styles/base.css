@@ -243,7 +243,8 @@ a:hover { text-decoration: underline; }
 .side-live-peer { flex: none; display: inline-flex; color: var(--accent); }
 .side-live-peer .icon { width: 13px; height: 13px; }
 .side-live-unread { flex: none; display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--waiting); color: #ffffff; font-size: 10px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.side-live-wait { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--waiting); }
+.side-live-wait { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--waiting); animation: wait-in var(--dur-press) var(--ease-enter) both; }
+@keyframes wait-in { from { opacity: 0; } }
 .side-live-wait[data-reason='limit'] { color: var(--limit); }
 /* 並べ替え（5A）。掴んだ行は白い面と影と 102% で浮き、ポインタに付いて縦だけ動く（translate は Sidebar.tsx が持つ）。
    ほかの行は入る場所に合わせて行の高さ分ずつ滑ってよける。離すと空いた位置へ収まり、影と拡大が消える。

@@ -20,6 +20,7 @@
   --aside: color-mix(in srgb, var(--busy) 42%, #ffffff);
   --idle: #3a8f5c;
   --waiting: #a2452f;
+  --wait-glow: color-mix(in srgb, var(--waiting) 14%, transparent);
   /* 使用制限（時間が来れば戻る止まり方）。利用者にできることが無いので、急かさない青みの灰にする（試作 stop-reason-proto の C1）。
      白地で 6.2 : 1、淡い地（--limit-soft）の上でも 5.3 : 1。 */
   --limit: #4f6185;
@@ -148,12 +149,14 @@
   --skel-period: 24s;
   /* 検索の結果から開いたとき、跳んだ行の地を淡い黄から薄れさせる長さ。 */
   --dur-flash: 1800ms;
+  /* サイドバーの行が入力待ちに変わった瞬間の、行の地の光（淡い色から透明へ 1 度だけ）。 */
+  --dur-wait-flash: 900ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms; --dur: 0ms; --dur-exit: 0ms; --dur-swap: 0ms; --dur-state: 0ms; --dur-reveal: 0ms; --dur-veil: 0ms; --stagger: 0ms; --rise: 0px;
     --dur-press: 0ms; --dur-hover-out: 0ms; --dur-fold-in: 0ms; --dur-fold-out: 0ms; --dur-dialog-in: 0ms; --dur-dialog-out: 0ms;
-    --dur-palette-in: 0ms; --dur-palette-out: 0ms; --dur-notice-in: 0ms; --dur-notice-out: 0ms; --dur-notice-away: 0ms; --dur-slide: 0ms;
+    --dur-palette-in: 0ms; --dur-palette-out: 0ms; --dur-notice-in: 0ms; --dur-notice-out: 0ms; --dur-notice-away: 0ms; --dur-slide: 0ms; --dur-wait-flash: 0ms;
   }
 }

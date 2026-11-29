@@ -408,7 +408,7 @@ function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: 
           {/* 子を持つ行は、乗せたとき（と焦点のあるとき）だけ、丸の位置が開閉の印に替わる。押すと子の列を開閉し、行の他の所は今まで通りセッションへ移る。 */}
           <span className="side-live-seat" data-fold={nest ? 'true' : undefined}>
             {r.ctx && <ContextRing gauge={r.ctx} />}
-            <StatusDot status={r.live} aside={r.aside} reason={r.reason} />
+            <StatusDot status={r.live} aside={r.aside} reason={r.reason} flashRow />
             {nest && (
               <button type="button" className="side-live-fold" aria-expanded={nest.open} aria-controls={body} aria-label={t('sidebar.live.nest', { name: r.name })}
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); emit({ type: 'sidebar.fold', key: spawnFoldKey(r.id), open: !nest.open }); }}>
