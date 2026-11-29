@@ -2,6 +2,7 @@ import { orchestratorLineage, orchestratorOf } from '@agent-hangar/shared';
 import type { LiveHub } from '../agent/liveHub.ts';
 import { getSession } from '../db/queries.ts';
 import { translatorOf } from '../i18n/message.ts';
+import { isSessionMuted } from '../sessions/states.ts';
 import { sanitizeInput } from '../mcp/screenTools.ts';
 import { sessionTitleOf } from '../mobile/feed.ts';
 import { feedText, OrchestratorFeed } from '../orchestrator/feed.ts';
@@ -66,6 +67,7 @@ export function bootOrchestratorFeed(p: {
       return r ? { id: r.id, title: sessionTitleOf(db, r.id) ?? '' } : null;
     },
     // 前の統括（系譜）が起動した会話と送った会話も、今の統括に配信する。
+    muted: (id) => isSessionMuted(db, id),
     involved: lineage.involved,
     reported: lineage.reported,
     inputEmpty: async (id) => (await paneOf(id)?.empty()) === true,

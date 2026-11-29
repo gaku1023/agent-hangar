@@ -11649,6 +11649,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 - **出来事の送り込み：** `OrchestratorFeed`（`orchestrator/feed.ts`、組み立ては `boot/orchestratorFeed.ts`）。
   hangar が統括の入力欄へ `[hangar]` で始まる文を送り込む。長く待つツールは使わないので、何も起きなければ統括は動かない。
   実行中の一覧が変わるたびに前と比べ、次の出来事を作る。統括自身の会話は除き、最初の観測と統括が替わった直後は覚えるだけにする。
+  ミュートの会話（`silent: true` で起動した補助の会話など）は、どの出来事も作らず、渡していない分も捨てる（`deps.muted`、`boot/orchestratorFeed.ts` が `isSessionMuted` を渡す）。状態は追い続けるので、ミュートを解いても過去の出来事は出ない。スヌーズの会話は今までどおり渡す。
   `ask.permission` と `ask.question` は、許可か質問の待ちに入ったとき（急ぎ、0.3 秒でまとめる）。
   質問の待ちのまま確認の id（peer chat の askId）が変わったとき（問いが複数ある質問の次のタブ）にも、`ask.question` をもう一度作る。
   確認の id は質問を待つ会話の分だけ、統括が有効な間、一覧の変化と 1.5 秒の見直しで読む（画面を取り込む）。通知の監視から呼ぶ `held` では読まない。
