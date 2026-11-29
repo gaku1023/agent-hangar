@@ -4,7 +4,7 @@ import { initialStore, type Store } from '../store/store.ts';
 import { askAnswered, askAnswerStarted, askUpdated } from '../store/localAsk.ts';
 import { translatorOf } from './i18n.ts';
 import { answeredText } from './peerChat.ts';
-import { localAnsweredLine, presentLocalAsk, presentLocalAskBand } from './localAsk.ts';
+import { localAnsweredLine, presentLocalAsk } from './localAsk.ts';
 
 const ask = (over: Partial<PeerChatAsk> = {}): PeerChatAsk => ({ askId: 'a1', kind: 'permission', tool: 'Bash', input: 'ls', options: [{ key: 'once', label: '1 回だけ許可', description: 'この実行だけを許可します。' }], multi: false, allowText: false, ...over });
 const base = (): Store => ({ ...initialStore(), device: { id: 'd1', name: 'Mac' } });
@@ -14,7 +14,6 @@ describe('presentLocalAsk', () => {
   it('確認が無い会話は null', () => {
     const s = base();
     expect(presentLocalAsk(s, 's1', t(s))).toBeNull();
-    expect(presentLocalAskBand(s, 's1', t(s))).toBeNull();
   });
 
   it('許可の確認は、選択肢と説明と命令を持ち、答えられる', () => {
@@ -49,11 +48,6 @@ describe('presentLocalAsk', () => {
     const s = askUpdated(base(), 's1', trust);
     expect(presentLocalAsk(s, 's1', t(s))).toMatchObject({ title: 'ディレクトリの信頼', input: '/w/app', options: [{ key: '1' }, { key: '2' }] });
     expect(localAnsweredLine(t(s), trust, 'Yes, I trust this folder', 'Mac')).toBe('Mac で「Yes, I trust this folder」');
-  });
-
-  it('バナーは会話の id と確認を持つ', () => {
-    const s = askUpdated(base(), 's1', ask());
-    expect(presentLocalAskBand(s, 's1', t(s))).toMatchObject({ sessionId: 's1', row: { askId: 'a1' } });
   });
 });
 
