@@ -155,7 +155,6 @@ export const actionTable = {
   // 消す。画面の正は後から到着する session.removed なので、返り値は Store に入れない。
   'session.delete': (i) => call((api) => api.deleteSession(i.id)),
   // MCP の削除の依頼への答え。画面の正は後から到着する deleteApprovals.update なので、返り値は Store に入れない。
-  'session.tryNow': (i) => call((api) => api.tryPausedSession(i.id)),
   'schedule.delete': (i) => call((api) => api.deleteSchedule(i.id)),
   'schedule.run': (i) => call((api) => api.runSchedule(i.id)),
   // イベント（#563）。

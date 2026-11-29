@@ -2096,7 +2096,7 @@ describe('presentToasts（入力待ちのカード）', () => {
   it('入力待ちとトーストと到着したプロジェクトの通知カードと更新の通知カード（更新後の通知カードを含む）と未検証の opencode の版の通知カードと参加リクエストの通知とスマホの「元に戻す」以外は渡さない（戻る時刻の通知カード、通知の誘い）', () => {
     const store = { ...waitingStore(['w1']), notify: { available: true, on: false, blocked: false } };
     const p = presentToasts({ ...initialState(), waitingToasts: ['w1'] }, store, NOW);
-    expect(Object.keys(p).sort()).toEqual(['arrived', 'blocked', 'codexVersion', 'contextShorts', 'heldEvents', 'join', 'modelMissings', 'more', 'openPrompts', 'opencodeVersion', 'phoneLaunchMore', 'phoneLaunches', 'phoneUndo', 'prepProgress', 'toasts', 'update', 'waiting', 'whatsNew']);
+    expect(Object.keys(p).sort()).toEqual(['arrived', 'blocked', 'codexVersion', 'contextShorts', 'heldEvents', 'join', 'modelMissings', 'more', 'openPrompts', 'opencodeVersion', 'phoneLaunchMore', 'phoneLaunches', 'phoneUndo', 'prepProgress', 'toasts', 'tryNows', 'update', 'waiting', 'whatsNew']);
     expect(p.opencodeVersion).toBeNull();
     expect(p.heldEvents).toBeNull();
     expect(p.phoneUndo).toBeNull();

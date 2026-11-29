@@ -367,6 +367,11 @@ a:where(.btn) { color: inherit; }
 .btn-ghost { background: none; box-shadow: none; color: var(--ink-2); }
 .btn-ghost:hover { background: var(--surface-2); box-shadow: none; color: var(--ink); }
 .btn:disabled { opacity: 0.5; cursor: default; }
+/* ボタンと通知カードの見出しの中の、回る印。 */
+.btn-spin { flex: none; display: inline-block; width: 10px; height: 10px; margin-right: calc(var(--u) * 1.5); vertical-align: -1px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: btn-spin calc(var(--dur) * 4) linear infinite; }
+.notice-head > .btn-spin { margin-right: 0; }
+@keyframes btn-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .btn-spin { animation: none; } }
 .input { height: var(--row-h); padding: 0 calc(var(--u) * 2.5); border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); outline: none; }
 /* WebView2（Windows）が password の欄に足す「表示」の目と、消去の × を出さない。参加トークンを画面に出さないためである。 */
@@ -557,6 +562,11 @@ a:where(.btn) { color: inherit; }
 .op-from { font-size: var(--fs-xs); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ダイアログを閉じた後に走り続ける起動前の準備の進みと、起動後にコンテキストが足りなかった通知カード。中の 1 行は新しいセッションのダイアログの進みの箱と同じ（controls.css の .launch-prep-line）。 */
 .notice[data-kind='prep-progress'] { --k: var(--accent); cursor: default; }
+/* 今すぐ試すのカード。送信中は青、送信できたら緑、失敗は赤。理由は全部読めるように切らない。 */
+.notice[data-kind='try-now'] { --k: var(--accent); cursor: default; }
+.notice[data-kind='try-now'][data-tone='ok'] { --k: var(--st-done); }
+.notice[data-kind='try-now'][data-tone='err'] { --k: var(--error); }
+.notice-reason { margin-top: calc(var(--u) * 2); font-size: var(--fs); line-height: 1.5; overflow-wrap: anywhere; }
 .notice[data-kind='context-short'] { --k: var(--st-paused); cursor: default; }
 .notice[data-kind='context-short'][data-tone='ok'] { --k: var(--st-done); }
 .notice-sas { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 1.5) calc(var(--u) * 3); margin-top: calc(var(--u) * 2); padding: calc(var(--u) * 1.5) calc(var(--u) * 2.5); border-radius: var(--r); background: var(--accent-soft); font-size: var(--fs-sm); line-height: 1.45; color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }

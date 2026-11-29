@@ -37,6 +37,25 @@ function mount(input: Parameters<typeof presentHomeBand>[0], opts: { searching?:
 }
 const pill = (name: string | RegExp) => screen.getByRole('button', { name });
 
+describe('今すぐ試すの行', () => {
+  const one = (send?: 'sending' | 'failed') => mount({ ...none, returning: [{ ...reminder('r'), ...(send ? { send } : {}) }] });
+  it('押すと送信だけを頼み、会話は開かない', () => {
+    const { onAction } = one();
+    fireEvent.click(screen.getByRole('button', { name: '今すぐ試す、戻る r' }));
+    expect(onAction.mock.calls.map((c) => c[0])).toEqual([{ type: 'session.tryNow', id: 'r' }]);
+  });
+  it('送信中は回る印を添えて押せない', () => {
+    one('sending');
+    const b = screen.getByRole('button', { name: '送信中、戻る r' });
+    expect(b).toBeDisabled();
+    expect(b.querySelector('.btn-spin')).not.toBeNull();
+  });
+  it('失敗した行は印を持つ', () => {
+    const { container } = one('failed');
+    expect(container.querySelector('.crow[data-fail]')).not.toBeNull();
+  });
+});
+
 describe('HomeBand の錠剤', () => {
   it('3 つの錠剤を、名前と件数で並べる。要対応は入力待ちとリマインダーの合計', () => {
     mount(busy);

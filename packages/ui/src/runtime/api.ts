@@ -232,7 +232,8 @@ export type ApiClient = {
   dismissInterrupted(runIds: string[], dismissed: boolean): Promise<{ interrupted: InterruptedDto | null }>;
   /** 同じファイルの編集の「このファイルでは表示しない」。 */
   dismissOverlap(sessionId: string, other: string, paths: string[]): Promise<void>;
-  tryPausedSession(id: string): Promise<unknown>;
+  /** device は、別の PC で再開したときの PC の名前。 */
+  tryPausedSession(id: string): Promise<{ device?: string }>;
   createSchedule(input: ScheduleInput): Promise<unknown>;
   updateSchedule(id: string, patch: SchedulePatch): Promise<unknown>;
   deleteSchedule(id: string): Promise<unknown>;

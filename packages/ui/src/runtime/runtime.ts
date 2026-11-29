@@ -755,6 +755,12 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           .then(() => dispatch({ kind: 'runtime', event: { type: 'contextShort.done', sessionId: e.sessionId } }))
           .catch((err: unknown) => dispatch({ kind: 'runtime', event: { type: 'contextShort.failed', sessionId: e.sessionId, message: errMsg(err) } }));
         return;
+      case 'api.tryNow':
+        // 失敗はエラーのトーストにせず、今すぐ試すのカードと行で知らせる（mediator/tryNow.ts）。
+        deps.api.tryPausedSession(e.sessionId)
+          .then((r) => dispatch({ kind: 'runtime', event: { type: 'tryNow.done', sessionId: e.sessionId, ...(r.device ? { device: r.device } : {}) } }))
+          .catch((err: unknown) => dispatch({ kind: 'runtime', event: { type: 'tryNow.failed', sessionId: e.sessionId, message: errMsg(err) } }));
+        return;
       case 'api.createProjectThenLaunch':
         // 作ってから起動する。作れたら store に入れて Mediator に知らせ（起動だけが失敗しても二重に作らないため）、そのプロジェクトで起動する。
         deps.api.createProject(e.place)
