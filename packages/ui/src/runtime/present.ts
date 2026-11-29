@@ -7,7 +7,13 @@ import type { Screen, State } from '../mediator/types.ts';
  * 名前と状態の点は、行の中の場所から上段の場所へそれぞれ動く。
  * 戻ると、上段が元の行へ縮んで帰る。
  * 出る画面と入る画面の重ね合わせは base.css の ::view-transition の規則が、入る画面の動きは .screen の enter が受け持つ。
- * View Transitions が無い環境（macOS 13 と 14 の WKWebView）と reduced motion では、包まずにその場で描く。
+ * 会話から会話への切り替えは包まない。中身をすぐ替え、動きはサイドバーの選択の背景の滑りが受け持つ（views/sidebarCurrentSlide.ts）。
+ * 遷移の update が走る前に来た次の present は何もしない。
+ * 1 回の切り替えで、クリックの dispatch と hash.changed の dispatch が数 ms 差で続けて来る。
+ * 描いた状態（shown）は update が走るまで古いままなので、2 回目も画面が替わって見え、1 回目を捨てて中身の空の画面を古い側に撮ってしまう。
+ * update が呼ぶ commit は、その時点の最後の状態に追いつくので、2 回目の中身も漏れない。
+ * 遷移の間は root に data-vt を付け、.screen の enter を止める（base.css）。root の重ねと同じ長さの enter が重なると、中ほどで全体がくすむため。
+ * View Transitions が無い環境（macOS 13 と 14 の WKWebView）と reduced motion では、包まずにその場で描く（enter が唯一の動きになる）。
  * 遷移の間はコピーが画面を覆い、クリックが下の部品に到着しない。skip で遷移を終わらせ、clickThrough.ts がクリックを通す。
  */
 
@@ -81,8 +87,21 @@ export function createPresent(env: PresentEnv): Present {
   };
   // いま動いている遷移。終わるか、終わらせるか、次の遷移に替わると外す。
   let active: { skipTransition(): void } | null = null;
+  // update がまだ走っていない遷移があるか。ある間に来た present は、その update の commit が最後の状態まで描くので何もしない。
+  let pending = false;
+  // 動いている遷移の数。0 でなくなったら root に data-vt を付け、0 に戻ったら外す。
+  let running = 0;
+  const mark = (on: boolean) => {
+    running += on ? 1 : -1;
+    const el = 'documentElement' in env.root ? (env.root as Document).documentElement : null;
+    if (!el) return;
+    if (running > 0) el.setAttribute('data-vt', '');
+    else el.removeAttribute('data-vt');
+  };
   const present = (commit: () => void, prev: State, next: State): void => {
-    const screenChanged = prev.screen.name !== 'booting' && screenKey(prev.screen) !== screenKey(next.screen);
+    if (pending) return;
+    const bothSessions = prev.screen.name === 'session' && next.screen.name === 'session';
+    const screenChanged = !bothSessions && prev.screen.name !== 'booting' && screenKey(prev.screen) !== screenKey(next.screen);
     // 錠剤へ戻るのは、パレットが閉じて何も上に残らないときだけにする。
     // 別のダイアログへ移るとき（パレットから新規セッションを開くときなど）は、そのダイアログが自分で現れる。
     const paletteClosed = prev.overlay.kind === 'palette' && next.overlay.kind === 'none';
@@ -110,7 +129,10 @@ export function createPresent(env: PresentEnv): Present {
     const froms = pairs.map((p) => p.from);
     froms.forEach((el, i) => { if (el) el.style.viewTransitionName = pairs[i]!.name; });
     const named: HTMLElement[] = [];
+    pending = true;
+    mark(true);
     const t = start(() => {
+      pending = false;
       // 同じ名前が 2 つあると遷移ごと捨てられるので、入る側に付ける前に出る側から外す。
       for (const el of froms) if (el) el.style.viewTransitionName = '';
       env.flushSync(commit);
@@ -127,12 +149,15 @@ export function createPresent(env: PresentEnv): Present {
     t.finished.catch(() => {}).then(() => {
       for (const el of named) el.style.viewTransitionName = '';
       if (active === t) active = null;
+      mark(false);
     });
   };
   const skip = (): boolean => {
     if (!active) return false;
     active.skipTransition();
     active = null;
+    // 終わらせた遷移の update は、いずれ呼ばれて最後の状態まで描く。次の遷移を止めるほどの理由にはならない。
+    pending = false;
     return true;
   };
   return Object.assign(present, { skip });

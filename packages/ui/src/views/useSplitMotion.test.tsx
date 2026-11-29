@@ -29,7 +29,8 @@ describe('frameOf と classify', () => {
     const three = frameOf(true, 's1', panes(row(leaf('p1', 's1'), row(leaf('p2', 's2'), leaf('p3', 's3')))));
     expect(classify(one('s1'), two)).toBe('split');
     expect(classify(two, one('s1'))).toBe('unsplit');
-    expect(classify(one('s1'), one('s2'))).toBe('retitle');
+    // 1 つのまま会話が替わるときは動かさない。替わりはサイドバーの選択の背景の滑りが受け持つ。
+    expect(classify(one('s1'), one('s2'))).toBeNull();
     expect(classify(one('s1'), one('s1'))).toBeNull();
     expect(classify(two, three)).toBe('tree');
     const away = frameOf(false, null, panes(null));

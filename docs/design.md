@@ -8048,6 +8048,9 @@ reduced motion では長さと移動のトークンが 0 になり、端末の�
 使う動きは次のとおりである。
 
 - 画面遷移。入る画面は、`--rise` だけ上がりながら薄れから現れる。View Transitions がある環境では、出る画面と入る画面を同じ長さと曲線で重ねて替える。長さを揃えるのは、変わらないヘッダとサイドバーが途中で明滅しないためである。
+  - 重ねている間（`runtime/present.ts` が root に `data-vt` を付ける）は、`.screen` の enter を止める。root の重ねと同じ長さの enter が重なると、中ほどで全体がくすむためである。重ねる側に一本化し、View Transitions が無い環境と reduced motion では `data-vt` が付かず、enter が唯一の動きになる。
+  - 遷移の update が走る前に来た次の `present` は、遷移を始めず何もしない。1 回の切り替えで、クリックの dispatch と `hash.changed` の dispatch が数 ms 差で続けて来る。描いた状態（`shown`）は update が走るまで古いままなので、2 回目も画面が替わって見え、1 回目を捨てて中身の空の画面（題名なし、空の端末）を古い側に撮ってしまうからである。update が呼ぶ `commit` は、その時点の最後の状態に追いつくので、2 回目の中身も漏れない。
+- 会話から会話への切り替え。全画面の重ねは使わず、中身をすぐ替える（上段の部品を `--stagger` ずつ出す動きもしない）。動きはサイドバーの選択の背景（`.side-live-row[aria-current='page']::before`）が、前の行から次の行へ `--dur-swap`（150ms）と `--ease-enter` で滑るだけである（`views/currentSlide.ts`）。サイドバーの行を押した直後で、前の行も次の行も見えているときに限る。⌘K やホームなど別の場所から開いたとき、前の行が畳まれているか一覧の外にあるとき、reduced motion では、即時に替える。
 - 行を開いてセッション画面へ（決めの動き）。一覧の行を押すか Enter で開くと、その行がセッション画面の上段へ広がり、戻ると上段が縮んで元の行へ帰る。`runtime/present.ts` が画面の替わり目を View Transitions で包み、React の描画を `flushSync` で同期させる。パレットやキーボードの近道から開いたときは広げない。
 - 一覧への差し込み。Projects のカードは、新しいカードが薄れから現れ、ほかのカードは FLIP で滑って場所を空ける。
 - ⌘K パレットは、ヘッダーの「探す・移動」の錠剤からガラスが広がって開き（`--dur-palette-in`）、閉じると錠剤へ戻る（`--dur-palette-out`、View Transitions の `palette-morph` の組だけ短くする）。開く動きは描画を遅らせない Web Animations で作り、入力欄はその描画でフォーカスを持つ。

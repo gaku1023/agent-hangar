@@ -163,6 +163,7 @@ describe('createPresent', () => {
     const f = fake();
     const present = createPresent(f.env);
     present(() => {}, at({ name: 'home' }), at({ name: 'projects' }));
+    f.run();
     present(() => {}, at({ name: 'projects' }), at({ name: 'home' }));
     f.skip(0);
     await flush();
@@ -274,24 +275,70 @@ describe('createPresent', () => {
     f.run();
     expect(name('#global-search')).toBe('');
   });
-  it('最初の update が走る前に 2 回続けて出しても、最後の状態に追いつき、名前は 1 つも残らない', async () => {
-    document.body.innerHTML = row('row');
-    const f = fake({ pressed: () => $('#row') });
+  it('最初の update が走る前に来た 2 回目は、遷移を始めず何もしない。1 回の切り替えで遷移が 2 回走らない', () => {
+    // 切り替え 1 回で、クリックの dispatch と hash.changed の dispatch が数 ms 差で present を呼ぶ。
+    // 2 回目は、shown がまだ古い画面なので画面が替わって見え、1 回目を捨てて中身の空の画面を古い側に撮っていた。
+    const f = fake();
     const present = createPresent(f.env);
-    const shown: string[] = [];
-    // 1 回目は一覧から開き、2 回目はその update が走る前に戻る（Enter の直後の ⌘[）。
-    present(() => { shown.push('session'); document.body.innerHTML = hero(); }, at({ name: 'home' }), at({ name: 'session', id: 's1' }));
-    present(() => { shown.push('sessions'); document.body.innerHTML = row('row'); }, at({ name: 'session', id: 's1' }), at({ name: 'home' }));
+    const commits: string[] = [];
+    present(() => { commits.push('first'); }, at({ name: 'home' }), at({ name: 'projects' }));
+    present(() => { commits.push('second'); }, at({ name: 'home' }), at({ name: 'projects' }));
+    expect(f.start).toHaveBeenCalledTimes(1);
+    expect(commits).toEqual([]);
+    f.run();
+    // update が描くのは commit 1 本。本物の commit は呼ぶ時点の最後の状態へ追いつく。
+    expect(commits).toEqual(['first']);
+  });
+  it('update が走ったあとに来た次の切り替えは、ふつうに遷移を始める', () => {
+    const f = fake();
+    const present = createPresent(f.env);
+    present(() => {}, at({ name: 'home' }), at({ name: 'projects' }));
+    f.run();
+    present(() => {}, at({ name: 'projects' }), at({ name: 'settings' }));
     expect(f.start).toHaveBeenCalledTimes(2);
+  });
+  it('最初の update が走る前に、同じ画面のまま中身だけ変わっても、update で描くので commit は 1 回で済む', () => {
+    const f = fake();
+    const present = createPresent(f.env);
+    const commit = vi.fn();
+    present(commit, at({ name: 'home' }), at({ name: 'projects' }));
+    present(commit, at({ name: 'projects' }), { ...at({ name: 'projects' }), connection: 'connected' });
+    expect(commit).not.toHaveBeenCalled();
     f.run();
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+  it('会話から会話への切り替えは、包まずにその場で描く', () => {
+    const f = fake();
+    const commit = vi.fn();
+    createPresent(f.env)(commit, at({ name: 'session', id: 's1' }), at({ name: 'session', id: 's2' }));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(f.start).not.toHaveBeenCalled();
+  });
+  it('遷移の間だけ root に印を付け、終わるか捨てられたら外す。会話同士の切り替えでは付けない', async () => {
+    const f = fake();
+    const present = createPresent(f.env);
+    const on = () => document.documentElement.hasAttribute('data-vt');
+    present(() => {}, at({ name: 'home' }), at({ name: 'projects' }));
+    expect(on()).toBe(true);
     f.run();
-    expect(shown).toEqual(['session', 'sessions']);
-    // 本物では、2 回目が 1 回目を割り込んで捨てる。
+    f.finish();
+    await flush();
+    expect(on()).toBe(false);
+    present(() => {}, at({ name: 'session', id: 's1' }), at({ name: 'session', id: 's2' }));
+    expect(on()).toBe(false);
+  });
+  it('割り込まれて 2 つ目の遷移が始まっても、1 つ目が終わった時点では印を外さない', async () => {
+    const f = fake();
+    const present = createPresent(f.env);
+    present(() => {}, at({ name: 'home' }), at({ name: 'projects' }));
+    f.run();
+    present(() => {}, at({ name: 'projects' }), at({ name: 'settings' }));
     f.skip(0);
+    await flush();
+    expect(document.documentElement.hasAttribute('data-vt')).toBe(true);
+    f.run();
     f.finish(1);
     await flush();
-    expect($('#row')).not.toBeNull();
-    expect(document.querySelector('#hero')).toBeNull();
-    for (const el of document.querySelectorAll<HTMLElement>('*')) expect(el.style.viewTransitionName || '').toBe('');
+    expect(document.documentElement.hasAttribute('data-vt')).toBe(false);
   });
 });

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { paneLeaves, type PaneNode, type PanesState } from '../mediator/panes.ts';
 import { growIn, motionOn } from './primitives/motionKit.ts';
 import { motionMs } from './primitives/motion.ts';
-import { afterHeavyFrames, collapseHead, flipFrom, flyName, growFrom, holdLayout, leavePane, nameSnap, paneEnter, retitle, riseParts, settleEntrance, settleTop, type NameSnap, type Rect } from './primitives/splitMotion.ts';
+import { afterHeavyFrames, collapseHead, flipFrom, flyName, growFrom, holdLayout, leavePane, nameSnap, paneEnter, riseParts, settleEntrance, settleTop, type NameSnap, type Rect } from './primitives/splitMotion.ts';
 
 /**
  * 画面の分割の、構造が替わるときの動き（1 つ ⇄ 分割、並びと最大化の入れ替え）。
@@ -33,12 +33,12 @@ export function frameOf(onSession: boolean, sessionId: string | null, panes: Pan
   return { count: leaves.length, key: `${panes.root ? shapeOf(panes.root) : ''}|${zoom ?? ''}`, single: null, leafIds: leaves.map((l) => l.id), zoom };
 }
 
-export type Transition = 'split' | 'unsplit' | 'retitle' | 'tree';
+export type Transition = 'split' | 'unsplit' | 'tree';
 
 /** 前の形と今の形から、どの動きか。画面の行き来（セッション画面でない側）と、形が同じときは null。 */
 export function classify(prev: Frame, next: Frame): Transition | null {
   if (prev.count === 0 || next.count === 0 || prev.key === next.key) return null;
-  if (prev.count === 1 && next.count === 1) return prev.single !== next.single ? 'retitle' : null;
+  if (prev.count === 1 && next.count === 1) return null;
   if (prev.count === 1) return 'split';
   if (next.count === 1) return 'unsplit';
   return 'tree';
@@ -124,14 +124,6 @@ function unsplit(pre: Snap, next: Frame, root: ParentNode): void {
   holdLayout(screen, anims);
 }
 
-/** 1 つのまま中身が替わった。名前と操作を下から出し直す。 */
-function swapContent(root: ParentNode): void {
-  const h1 = root.querySelector<HTMLElement>('.session-screen:not([data-variant]) .page-head .page-title');
-  if (!h1) return;
-  retitle(h1);
-  riseParts([...(h1.parentElement?.children ?? [])].filter((c) => c !== h1 && c.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_PRECEDING), { first: 1 });
-}
-
 /** 分割のまま、並びが替わった（入れ替え、最大化と解除、空のペインへ入れる、閉じる、新しい分割）。 */
 function tree(pre: Snap, next: Frame, root: ParentNode): void {
   const zoomChanged = pre.frame.zoom !== next.zoom;
@@ -154,11 +146,10 @@ function tree(pre: Snap, next: Frame, root: ParentNode): void {
 /** 前の姿と今の DOM から動かす。 */
 export function play(kind: Transition, pre: Snap, next: Frame, root: ParentNode = document): void {
   // 分割の形が替わると、ペインと 1 つの画面の中身は描き直されて入場をやり直す。出入りはここで動かすので、入場は終わらせておく。
-  if (kind !== 'retitle') for (const el of root.querySelectorAll('[data-pane-workspace], .session-screen:not([data-variant])')) settleEntrance(el);
+  for (const el of root.querySelectorAll('[data-pane-workspace], .session-screen:not([data-variant])')) settleEntrance(el);
   switch (kind) {
     case 'split': return split(pre, next, root);
     case 'unsplit': return unsplit(pre, next, root);
-    case 'retitle': return swapContent(root);
     case 'tree': return tree(pre, next, root);
   }
 }
