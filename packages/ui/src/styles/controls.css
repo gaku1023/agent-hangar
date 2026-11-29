@@ -22,14 +22,16 @@
 .step-slider[data-drag] .step-slider-knob, .step-slider[data-drag] .step-slider-fill { transition: none; }
 .step-slider[data-drag] .step-slider-knob { transform: scale(1.12); }
 .step-slider-ticks { position: relative; height: 18px; margin-top: 2px; font-size: var(--fs-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.step-slider-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
+.step-slider-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; transition: color var(--dur-hover-out) var(--ease-leave); }
+.step-slider-ticks span:hover { transition-duration: var(--dur-instant); }
 .step-slider-ticks span[data-edge='start'] { transform: translateX(-9px); }
 .step-slider-ticks span[data-edge='end'] { transform: translateX(calc(-100% + 9px)); }
 .step-slider-ticks span[data-on] { color: var(--accent); font-weight: 600; }
 .step-slider[data-disabled] { opacity: 0.5; pointer-events: none; }
 
 /* 一覧の顔。選んだ項目の点、名前、補足、下向きの矢印を描く。 */
-.listbox-face { display: flex; align-items: center; gap: calc(var(--u) * 2); width: 100%; min-width: 0; height: 34px; padding: 0 calc(var(--u) * 2.5) 0 calc(var(--u) * 3); border: 0; border-radius: 10px; text-align: left; cursor: pointer; color: var(--ink); background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 1px var(--line-strong), 0 1px 2px rgba(30, 40, 90, 0.05); transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.listbox-face { display: flex; align-items: center; gap: calc(var(--u) * 2); width: 100%; min-width: 0; height: 34px; padding: 0 calc(var(--u) * 2.5) 0 calc(var(--u) * 3); border: 0; border-radius: 10px; text-align: left; cursor: pointer; color: var(--ink); background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 1px var(--line-strong), 0 1px 2px rgba(30, 40, 90, 0.05); transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.listbox-face:hover { transition-duration: var(--dur-instant); }
 .listbox-face:hover { background: var(--surface); box-shadow: inset 0 0 0 1px #c9cbe0, 0 3px 10px -4px rgba(30, 40, 90, 0.18); }
 .listbox-face[aria-expanded='true'] { background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .listbox-face-value { display: flex; align-items: center; gap: calc(var(--u) * 2); flex: 1; min-width: 0; }
@@ -43,11 +45,12 @@
 .listbox-face.listbox-pill .listbox-face-value { flex: none; }
 
 /* 開いたときのガラスの面。上から検索欄、行、キーの案内。検索欄と案内は固定し、行だけがスクロールする。 */
-.listbox-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; max-height: 320px; padding: calc(var(--u) * 1.5); border-radius: var(--r-lg); background: var(--glass-bg-menu); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: var(--glass-edge), var(--glass-drop-lg); transform-origin: top left; animation: listbox-in var(--dur-fast) var(--ease-out); }
+.listbox-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; max-height: 320px; padding: calc(var(--u) * 1.5); border-radius: var(--r-lg); background: var(--glass-bg-menu); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: var(--glass-edge), var(--glass-drop-lg); transform-origin: top left; animation: listbox-in var(--dur-menu-in) var(--ease-enter); }
 .listbox-pop[data-up='true'] { transform-origin: bottom left; animation-name: listbox-in-up; }
 @keyframes listbox-in { from { opacity: 0; transform: translateY(calc(var(--rise) * -1)) scale(0.98); } }
 @keyframes listbox-in-up { from { opacity: 0; transform: translateY(var(--rise)) scale(0.98); } }
-.listbox-search { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * 2); height: 34px; padding: 0 calc(var(--u) * 2.5); margin-bottom: var(--u); border-radius: 10px; color: var(--ink-3); background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--dur-fast) var(--ease-out); }
+.listbox-search { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * 2); height: 34px; padding: 0 calc(var(--u) * 2.5); margin-bottom: var(--u); border-radius: 10px; color: var(--ink-3); background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--dur-hover-out) var(--ease-leave); }
+.listbox-search:hover { transition-duration: var(--dur-instant); }
 /* 行が下をくぐり始めたら、検索欄の下に薄い影を落とす。 */
 .listbox-pop[data-scrolled='true'] .listbox-search { box-shadow: inset 0 0 0 1px var(--line), 0 6px 12px -8px rgba(30, 40, 90, 0.35); }
 .listbox-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); }
@@ -91,7 +94,8 @@
 
 /* 初期プロンプトの欄（PromptComposer）。枠は箱が持ち、中の textarea は枠なしにする。 */
 .pc { display: flex; flex-direction: column; gap: calc(var(--u) * 2); min-width: 0; }
-.pc-box { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.pc-box { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); transition: border-color var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.pc-box:hover { transition-duration: var(--dur-instant); }
 .pc-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 /* ファイルを運んでいる間、落とせる欄として色を変える。文字は欄を覆って伝える（textarea の中身を動かさない）。 */
 .pc-box[data-drop='true'] { border-color: var(--accent); background: var(--accent-soft); }
@@ -187,7 +191,8 @@
 .stepper { display: inline-flex; flex: none; align-items: center; height: 30px; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
 /* 入力欄の枠は消しているので、フォーカスは外側の輪で示す。 */
 .stepper:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-.stepper > button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.stepper > button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); }
+.stepper > button:hover { transition-duration: var(--dur-instant); }
 .stepper > button:hover:not(:disabled) { color: var(--ink); background: var(--surface-2); }
 .stepper > button:disabled { opacity: 0.4; cursor: default; }
 .stepper-input { width: 44px; border: 0; outline: 0; background: none; text-align: center; font-family: var(--font-mono); font-size: var(--fs); font-weight: 600; color: var(--ink); -moz-appearance: textfield; }
@@ -210,7 +215,7 @@
    押すと開くガラスの面で、選ぶ部品の一覧と同じパネルにする。
    押せない項目は薄くし、下に理由を 1 行添える。
    取り消せない項目は区切りの後ろに危険色で置く。 */
-.menu-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; padding: calc(var(--u) * 1.5); border-radius: var(--r-lg); background: var(--glass-bg-menu); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: var(--glass-edge), var(--glass-drop-lg); transform-origin: top right; animation: listbox-in var(--dur-fast) var(--ease-out); }
+.menu-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; padding: calc(var(--u) * 1.5); border-radius: var(--r-lg); background: var(--glass-bg-menu); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: var(--glass-edge), var(--glass-drop-lg); transform-origin: top right; animation: listbox-in var(--dur-menu-in) var(--ease-enter); }
 .menu-pop[data-up='true'] { transform-origin: bottom right; animation-name: listbox-in-up; }
 .menu-item { display: flex; align-items: flex-start; gap: calc(var(--u) * 2.5); width: 100%; padding: calc(var(--u) * 1.5) calc(var(--u) * 2.5); border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .menu-item > .icon { margin-top: 1px; color: var(--ink-2); }
@@ -242,7 +247,8 @@
 .pop-rows { margin: 0; }
 /* 見出しの横の ⓘ（InfoTip）。押すと隠しておいた説明の吹き出しが浮かぶ。
    吹き出しは .menu-pop と .popover の面をそのまま使い、出る動きは liftIn（4px 下から、--dur-fast）が掛けるので、面の listbox-in は外す。 */
-.info-tip { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: var(--u); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); vertical-align: -3px; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.info-tip { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: var(--u); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-3); vertical-align: -3px; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.info-tip:hover { transition-duration: var(--dur-instant); }
 .info-tip:hover, .info-tip[aria-expanded='true'] { background: var(--surface-2); color: var(--ink); }
 .info-tip > .icon { width: 14px; height: 14px; }
 /* 文を読ませる表示なので、メニューのガラスをやめて地を塗る（下の行の字が透けると読めない）。 */
@@ -254,7 +260,8 @@
 
 /* 数のチップ（views/primitives/Chip.tsx の CountChip）。名前と件数を小さなチップに折りたたむ。
    読むだけのチップは span、押せるチップは button で、開いている間（aria-expanded）は白い地に細い輪を付ける。 */
-.count-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.75); height: var(--row-h); padding: 0 calc(var(--u) * 3) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.count-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.75); height: var(--row-h); padding: 0 calc(var(--u) * 3) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.count-chip:hover { transition-duration: var(--dur-instant); }
 .count-chip > .icon { width: 14px; height: 14px; }
 /* 行の高さは数字の枠（.roll の 1.2em）に揃える。バナーの錠剤は件数を回すので、本文の 1.5 のままだと数字が下がり、下端も欠ける（workbench.css の .gauge-num と同じ）。 */
 .count-chip b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.2em; }
@@ -274,7 +281,8 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 
 /* 設定のチップ（views/primitives/Chip.tsx の SettingChip）。値をチップに見せ、押すと小さい一覧が開く。
    開いている間は青い枠線、既定のままのチップは薄く、危険な値（Bypass permissions）は赤い枠線にする。 */
-.set-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 0 0 1px var(--line-strong); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.set-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 0 0 1px var(--line-strong); white-space: nowrap; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.set-chip:hover { transition-duration: var(--dur-instant); }
 .set-chip:hover:not(:disabled) { background: var(--surface); }
 .set-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .set-chip:disabled { opacity: 0.5; cursor: default; }
@@ -303,7 +311,8 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 .launch-chips { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 1.5); }
 /* 出したり引っ込めたりするチップの入れ物（LaunchChips の ChipSlot）。折りたたむ間は幅を切り詰める。 */
 .launch-chips > .chip-slot { display: inline-flex; min-width: 0; }
-.set-add { display: inline-flex; align-items: center; justify-content: center; width: var(--row-h); height: var(--row-h); padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-3); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.set-add { display: inline-flex; align-items: center; justify-content: center; width: var(--row-h); height: var(--row-h); padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-3); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.set-add:hover { transition-duration: var(--dur-instant); }
 .set-add:hover { color: var(--accent); background: var(--surface); }
 .set-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .set-add[aria-expanded='true'] { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -322,7 +331,7 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 .mpk-grp-h { display: flex; align-items: center; gap: calc(var(--u) * 2); padding: calc(var(--u) * 2) calc(var(--u) * 2) calc(var(--u) * 1); font-size: var(--fs-xs); color: var(--ink-3); }
 .mpk-grp-toggle { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink-2); cursor: pointer; }
 .mpk-grp-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.mpk-grp-toggle > .icon { width: 12px; height: 12px; color: var(--ink-3); transition: transform var(--dur) var(--ease-out); }
+.mpk-grp-toggle > .icon { width: 12px; height: 12px; color: var(--ink-3); transition: transform var(--dur-press) var(--ease-enter); }
 .mpk-grp-toggle[aria-expanded='false'] > .icon { transform: rotate(-90deg); }
 .mpk-grp-st { margin-left: auto; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mpk-grp-body { display: flex; flex-direction: column; gap: 1px; }
@@ -352,7 +361,8 @@ button.count-chip:focus-visible { outline: 2px solid var(--accent); outline-offs
 .mpk-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
 .mpk-link:disabled { color: var(--ink-3); cursor: default; }
 .mpk-empty { padding: calc(var(--u) * 3) calc(var(--u) * 2.5); font-size: var(--fs-sm); color: var(--ink-3); }
-.mpk-manage { display: block; width: calc(100% - var(--u) * 2); height: 32px; margin: calc(var(--u) * 1) auto calc(var(--u) * 1.5); border: 1px dashed var(--line-strong); border-radius: 8px; background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--accent); cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.mpk-manage { display: block; width: calc(100% - var(--u) * 2); height: 32px; margin: calc(var(--u) * 1) auto calc(var(--u) * 1.5); border: 1px dashed var(--line-strong); border-radius: 8px; background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--accent); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); }
+.mpk-manage:hover { transition-duration: var(--dur-instant); }
 .mpk-manage:hover { background: rgba(255, 255, 255, 0.92); }
 .mpk-manage:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mpk-foot { margin: 0 calc(var(--u) * -1.5); padding: calc(var(--u) * 1.5) calc(var(--u) * 3); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--ink-3); }
@@ -443,7 +453,8 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
    アカウントごとに 1 枚のカードで、選ぶカードは青い 2px の輪、押せないカードは薄くする。 */
 .account-pop { gap: calc(var(--u) * 2); padding: calc(var(--u) * 2.5); outline: none; }
 .account-cards { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
-.account-card { position: relative; display: block; width: 100%; padding: 9px 11px; border: 0; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.account-card { position: relative; display: block; width: 100%; padding: 9px 11px; border: 0; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.account-card:hover { transition-duration: var(--dur-instant); }
 .account-card:hover, .account-card:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
 .account-card[aria-checked='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 /* 選べないカード：押せないことは cursor と薄い枠で示す。薄くするのは名前と計器だけで、理由の文は読めるままにする。 */

@@ -12,7 +12,8 @@
 /* 枠は外側の光（端末の枠線の灯）を切らないように overflow を見せたままにする。はみ出す中身は、中の .term-pane が自分で切る。 */
 .split-pane { min-width: 0; min-height: 0; overflow: visible; display: flex; flex-direction: column; }
 .split-pane > .term-pane { flex: 1; min-height: 0; }
-.split-divider { cursor: col-resize; background: var(--line); transition: background var(--dur) var(--ease-out); }
+.split-divider { cursor: col-resize; background: var(--line); transition: background var(--dur-hover-out) var(--ease-leave); }
+.split-divider:hover { transition-duration: var(--dur-instant); }
 .split-divider:hover { background: var(--line-strong); }
 /* base.css の :focus-visible（--accent の 2px の輪郭、offset 1px）を消さない。
    バーそのものも --accent で塗り、輪郭との間の 1px を --surface で抜く。

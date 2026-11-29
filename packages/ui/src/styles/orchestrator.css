@@ -66,7 +66,8 @@
    状態は丸の見え方で見せる（切、周りの声、聞いている、ウィンドウ、会議）。聞き取った文は右端を支点に左へ伸びる丸薬になる。
    伸び縮みは motionKit の growIn と collapseOut が持ち、ここは色と枠線だけ。暗い配色は作らない。 */
 .vp { position: relative; flex: none; display: inline-flex; }
-.vp-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; touch-action: none; user-select: none; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+.vp-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; touch-action: none; user-select: none; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.vp-btn:hover { transition-duration: var(--dur-instant); }
 .vp-btn:hover { background: var(--surface-2); color: var(--ink); }
 .vp-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
 .vp-btn[data-phase='off'] { color: var(--ink-3); }

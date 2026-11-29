@@ -5,7 +5,8 @@
 .voice-row { border-top: 1px solid var(--line); }
 .voice-row:first-child { border-top: 0; }
 .voice-row-h { display: flex; align-items: center; gap: calc(var(--u) * 3); min-height: 44px; }
-.voice-radio { flex: none; position: relative; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); cursor: pointer; transition: box-shadow var(--dur-fast) var(--ease-out); }
+.voice-radio { flex: none; position: relative; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); cursor: pointer; transition: box-shadow var(--dur-hover-out) var(--ease-leave); }
+.voice-radio:hover { transition-duration: var(--dur-instant); }
 .voice-radio::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--accent); transform: scale(0); transition: transform var(--dur) var(--ease-out); }
 .voice-row[data-sel='true'] .voice-radio { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .voice-row[data-sel='true'] .voice-radio::after { transform: scale(1); }

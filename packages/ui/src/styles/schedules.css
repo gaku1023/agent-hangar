@@ -4,7 +4,8 @@
 .sch-row:last-child { border-bottom: 0; }
 .sch-row[data-gone='true'] { pointer-events: none; }
 .sch-grow { overflow: hidden; }
-.sch-head { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 120px) minmax(0, 112px) 76px; align-items: center; gap: calc(var(--u) * 3); min-height: 52px; padding: calc(var(--u) * 1.5) calc(var(--u) * 3.5); cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.sch-head { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 120px) minmax(0, 112px) 76px; align-items: center; gap: calc(var(--u) * 3); min-height: 52px; padding: calc(var(--u) * 1.5) calc(var(--u) * 3.5); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); }
+.sch-head:hover { transition-duration: var(--dur-instant); }
 .sch-head:hover { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 .sch-row[data-open='true'] .sch-head { background: var(--accent-soft); }
 .sch-title { min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--ink); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -83,11 +84,13 @@ a.sch-run-name:hover { text-decoration: underline; }
 .sch-create { border-bottom: 1px solid var(--line); }
 .sch-create > .sch-form { border-bottom: 0; padding-top: calc(var(--u) * 2.5); }
 .sch-kinds { display: flex; gap: calc(var(--u) * 2.5); padding: calc(var(--u) * 3.5) calc(var(--u) * 3.5) 0; }
-.sch-kind { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); flex: 1; justify-content: center; height: 40px; border: 0; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.sch-kind { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); flex: 1; justify-content: center; height: 40px; border: 0; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.sch-kind:hover { transition-duration: var(--dur-instant); }
 .sch-kind .icon { color: var(--accent); }
 .sch-kind[aria-checked='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .sch-whens { flex-wrap: wrap; gap: calc(var(--u) * 1.5); }
-.sch-opt { height: 26px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.sch-opt { height: 26px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.sch-opt:hover { transition-duration: var(--dur-instant); }
 .sch-opt[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .sch-repo { width: 320px; max-width: 100%; }
 .sch-repo[aria-invalid='true'] { box-shadow: inset 0 0 0 1.5px var(--error); }
@@ -124,7 +127,8 @@ a.sch-run-name:hover { text-decoration: underline; }
  */
 .sch-steps-row { display: flex; align-items: center; flex-wrap: wrap; gap: calc(var(--u) * 3); }
 .sch-steps { display: flex; align-items: center; gap: calc(var(--u) * 3.5); list-style: none; margin: 0; padding: 0; }
-.sch-step { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); color: var(--ink-3); transition: color var(--dur-fast) var(--ease-out); }
+.sch-step { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); color: var(--ink-3); transition: color var(--dur-hover-out) var(--ease-leave); }
+.sch-step:hover { transition-duration: var(--dur-instant); }
 .sch-step + .sch-step::before { content: '→'; margin-right: calc(var(--u) * 2); color: var(--ink-3); }
 .sch-step[data-state='active'] { color: var(--ink); font-weight: 600; }
 .sch-step[data-state='done'] { color: var(--st-done); }
@@ -155,7 +159,8 @@ a.sch-run-name:hover { text-decoration: underline; }
 .held-modes { display: inline-flex; gap: calc(var(--u) * 1); margin-left: auto; }
 .held-chip { height: 24px; padding: 0 calc(var(--u) * 2.25); font-size: var(--fs-xs); }
 .held-items { margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); color: var(--ink-2); }
-.held-item { display: flex; justify-content: space-between; gap: calc(var(--u) * 3); transition: opacity var(--dur-fast) var(--ease-out); }
+.held-item { display: flex; justify-content: space-between; gap: calc(var(--u) * 3); transition: opacity var(--dur-hover-out) var(--ease-leave); }
+.held-item:hover { transition-duration: var(--dur-instant); }
 .held-at { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /**
  * 流れない行は薄くして線を引く。

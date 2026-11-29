@@ -114,6 +114,17 @@
   /* ⌘K のパレット（錠剤から広がり、錠剤へ戻る）。 */
   --dur-palette-in: 150ms;
   --dur-palette-out: 120ms;
+  /* 画面を替える（ホームと一覧、設定の移動、⌘K を閉じる操作）。出る画面と入る画面を 1 回で重ねて替える。 */
+  --dur-screen-in: 180ms;
+  --dur-screen-out: 180ms;
+  /* 統括の柱の開閉。丸の現れ方も柱と同時に走らせる。 */
+  --dur-pillar-in: 200ms;
+  --dur-pillar-out: 180ms;
+  /* 会話を開いたあとに届いて入るもの（目次、件数、今の欄、最新の呼び出し行）。開いた時点であるものは動かさない。 */
+  --dur-late: 120ms;
+  /* メニューとリスト（開く元の下に出る面）。 */
+  --dur-menu-in: 130ms;
+  --dur-menu-out: 90ms;
   /* 右下の知らせ。出るときは右へ抜けて薄れる長さ（away）と、高さの折りたたみ（out）を同時に走らせる。 */
   --dur-notice-in: 220ms;
   --dur-notice-out: 200ms;
@@ -123,7 +134,7 @@
   /* 入りも出も出だしが速く、終わりへ静かに収まる。 */
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-leave: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* 次のものは、役割へ移していない用途の長さ（画面の替わり目などは別の変更で役割にする）。 */
+  /* 次のものは、役割へ移していない用途の長さ。 */
   --dur-fast: 200ms;
   /* 待ちの輪が 1 周する長さ。 */
   --dur-spin: 900ms;
@@ -156,6 +167,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms; --dur: 0ms; --dur-exit: 0ms; --dur-swap: 0ms; --dur-state: 0ms; --dur-reveal: 0ms; --dur-veil: 0ms; --stagger: 0ms; --rise: 0px;
+    --dur-screen-in: 0ms; --dur-screen-out: 0ms; --dur-pillar-in: 0ms; --dur-pillar-out: 0ms; --dur-late: 0ms; --dur-menu-in: 0ms; --dur-menu-out: 0ms;
     --dur-press: 0ms; --dur-hover-out: 0ms; --dur-fold-in: 0ms; --dur-fold-out: 0ms; --dur-dialog-in: 0ms; --dur-dialog-out: 0ms;
     --dur-palette-in: 0ms; --dur-palette-out: 0ms; --dur-notice-in: 0ms; --dur-notice-out: 0ms; --dur-notice-away: 0ms; --dur-slide: 0ms; --dur-wait-flash: 0ms;
   }
