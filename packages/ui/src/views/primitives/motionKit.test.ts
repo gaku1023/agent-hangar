@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { collapseOut, fadeIn, fadeOut, staggerIn, growIn, haltSlide, hangIn, hangOut, liftIn, markHit, motionOn, popOut, resizeFrom, riseIn, risenKeys, shapeNow, slideAway, slideFrom } from './motionKit.ts';
+import { collapseOut, fadeIn, fadeOut, staggerIn, growIn, haltSlide, liftIn, markHit, motionOn, popOut, resizeFrom, riseIn, risenKeys, shapeNow, slideAway, slideFrom } from './motionKit.ts';
 import { beginLayoutMotion, endLayoutMotion, LAYOUT_MOVING_ATTR, LAYOUT_SETTLED } from './layoutMotion.ts';
 
 /**
@@ -8,7 +8,7 @@ import { beginLayoutMotion, endLayoutMotion, LAYOUT_MOVING_ATTR, LAYOUT_SETTLED 
  */
 let values: Record<string, string> = {};
 const tokens = (dur: string) => {
-  values = { '--dur': dur, '--dur-fast': dur, '--dur-exit': dur, '--dur-swap': '150ms', '--stagger': '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--blur-in': '6px' };
+  values = { '--dur': dur, '--dur-fast': dur, '--dur-exit': dur, '--dur-swap': '150ms', '--stagger': '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--ease-enter': 'ease-enter', '--ease-leave': 'ease-leave', '--dur-fold-in': dur, '--dur-fold-out': dur, '--dur-dialog-in': dur, '--dur-dialog-out': dur, '--dur-notice-away': dur, '--dur-notice-out': dur };
 };
 const fakeAnimate = () => {
   const calls: { frames: Keyframe[]; opts: KeyframeAnimationOptions }[] = [];
@@ -36,50 +36,6 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate; });
 
 describe('motionKit', () => {
-  it('垂れて入る形は、箱の高さを伸ばし、面を上辺を軸に倒して --dur で正面へ向ける', () => {
-    tokens('420ms');
-    const calls = fakeAnimate();
-    const box = document.createElement('li');
-    const face = document.createElement('a');
-    hangIn(box, face);
-    expect(calls).toHaveLength(2);
-    expect(calls[0]!.frames[0]).toMatchObject({ height: '0px' });
-    expect(calls[1]!.frames[0]).toMatchObject({ opacity: 0, transformOrigin: '50% 0' });
-    expect(String(calls[1]!.frames[0]!.transform)).toContain('rotateX(-82deg)');
-    expect(calls[1]!.frames[1]).toMatchObject({ opacity: 1, transform: 'none' });
-    expect(calls.every((c) => c.opts.duration === 420 && c.opts.easing === 'ease-out')).toBe(true);
-  });
-  it('垂れて出る形は、面を奥へ倒し切ってから高さを折りたたむ。倒す途中で取り消されたら折りたたまずに解決する', async () => {
-    tokens('200ms');
-    let made = controlledAnimate();
-    const box = document.createElement('li');
-    const face = document.createElement('a');
-    let done = false;
-    void hangOut(box, face).then(() => { done = true; });
-    expect(made).toHaveLength(1);
-    expect(String(made[0]!.frames[1]!.transform)).toContain('rotateX(-82deg)');
-    await settle(() => made[0]!.resolve());
-    expect(made).toHaveLength(2);
-    expect(made[1]!.frames[1]).toMatchObject({ height: '0px' });
-    expect(done).toBe(false);
-    await settle(() => made[1]!.resolve());
-    expect(done).toBe(true);
-
-    made = controlledAnimate();
-    done = false;
-    void hangOut(box, face).then(() => { done = true; });
-    await settle(() => made[0]!.reject());
-    expect(made).toHaveLength(1);
-    expect(done).toBe(true);
-  });
-  it('動かない環境では、垂れる形は何もせず、出る形はすぐ解決する', async () => {
-    tokens('0ms');
-    const calls = fakeAnimate();
-    const box = document.createElement('li');
-    hangIn(box);
-    await hangOut(box);
-    expect(calls).toHaveLength(0);
-  });
   it('並べて入る形は、riseIn を --stagger ずつ遅らせる。チップの入れ替えの薄れは --dur-swap で、最後の形を残す', async () => {
     tokens('420ms');
     const calls = fakeAnimate();
@@ -101,12 +57,11 @@ describe('motionKit', () => {
     expect(motionOn(el)).toBe(false);
     expect(growIn(el)).toBeNull();
   });
-  it('入る形は、ぼかしを 0.2 で晴らし、--rise だけ浮かぶ', () => {
+  it('入る形は、ぼかしを掛けず、--rise だけ浮かぶ', () => {
     tokens('420ms');
     const calls = fakeAnimate();
     riseIn(document.createElement('div'));
-    expect(calls[0]!.frames[0]).toMatchObject({ opacity: 0, transform: 'translateY(6px)', filter: 'blur(6px)' });
-    expect(calls[0]!.frames[1]).toEqual({ offset: 0.2, filter: 'none' });
+    expect(calls[0]!.frames).toEqual([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }]);
     expect(calls[0]!.opts).toMatchObject({ duration: 420, easing: 'ease-out' });
   });
   it('持ち上がる形は、4px 下から薄れを晴らし、--dur-fast と --ease-out で動く。長さ 0 では動かさない', () => {
@@ -119,14 +74,15 @@ describe('motionKit', () => {
     expect(liftIn(document.createElement('div'))).toBeNull();
     expect(calls).toHaveLength(1);
   });
-  it('折りたたんで出る形は --dur-exit と --dur-fast の和で、--ease-in で、最後の形を残す', async () => {
+  it('折りたたんで出る形は --dur-fold-out と --ease-leave で、不透明度を遅らせずに落とし、最後の形を残す', async () => {
     tokens('100ms');
     const calls = fakeAnimate();
     await collapseOut(document.createElement('div'));
-    expect(calls[0]!.opts).toMatchObject({ duration: 200, easing: 'ease-in', fill: 'forwards' });
+    expect(calls[0]!.opts).toMatchObject({ duration: 100, easing: 'ease-leave', fill: 'forwards' });
+    expect(calls[0]!.frames).toHaveLength(2);
     expect(calls[0]!.frames.at(-1)).toMatchObject({ height: '0px', opacity: 0 });
   });
-  it('ダイアログを引っ込める形は、背景を薄れさせ、パネルを少し縮める。--dur-exit と --ease-in で、最後の形を残す', async () => {
+  it('ダイアログを引っ込める形は、背景を薄れさせ、パネルを 0.98 へ縮める。--dur-dialog-out と --ease-leave で、最後の形を残す', async () => {
     tokens('100ms');
     const calls = fakeAnimate();
     const overlay = document.createElement('div');
@@ -134,8 +90,8 @@ describe('motionKit', () => {
     await popOut(overlay);
     expect(calls).toHaveLength(2);
     expect(calls[0]!.frames).toEqual([{ opacity: 1 }, { opacity: 0 }]);
-    expect(calls[1]!.frames.at(-1)).toMatchObject({ transform: 'translateY(4px) scale(0.96)' });
-    for (const c of calls) expect(c.opts).toMatchObject({ duration: 100, easing: 'ease-in', fill: 'forwards' });
+    expect(calls[1]!.frames.at(-1)).toMatchObject({ opacity: 0, transform: 'scale(0.98)' });
+    for (const c of calls) expect(c.opts).toMatchObject({ duration: 100, easing: 'ease-leave', fill: 'forwards' });
   });
   it('ダイアログを引っ込める形は、動かない環境ではすぐ解決し、取り消されても解決する', async () => {
     tokens('100ms');
@@ -329,13 +285,13 @@ describe('motionKit', () => {
     for (const f of calls[0]!.frames) expect(f).not.toHaveProperty('opacity');
     expect(calls[0]!.frames.at(-1)).toMatchObject({ height: '0px' });
   });
-  it('横へ抜ける形は、--dur-exit と --ease-in で、薄れながら dx だけ動き、最後の形を残す', async () => {
+  it('横へ抜ける形は、--dur-notice-away と --ease-leave で、薄れながら dx だけ動き、最後の形を残す', async () => {
     tokens('100ms');
-    values = { ...values, '--dur-exit': '250ms' };
+    values = { ...values, '--dur-notice-away': '140ms' };
     const calls = fakeAnimate();
     await slideAway(document.createElement('div'), 28);
     expect(calls[0]!.frames).toEqual([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(28px)' }]);
-    expect(calls[0]!.opts).toMatchObject({ duration: 250, easing: 'ease-in', fill: 'forwards' });
+    expect(calls[0]!.opts).toMatchObject({ duration: 140, easing: 'ease-leave', fill: 'forwards' });
     tokens('0ms');
     await expect(slideAway(document.createElement('div'), 28)).resolves.toBe(true);
     expect(calls).toHaveLength(1);

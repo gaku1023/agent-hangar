@@ -487,7 +487,7 @@ describe('ProjectScreen の右パネルの動き', () => {
   let finish: (() => void)[] = [];
   const motion = (dur: string) => {
     restore?.();
-    restore = fakeMotionTokens({ '--dur-fast': dur === '0ms' ? '0ms' : '200ms', '--dur': dur, '--dur-exit': dur === '0ms' ? '0ms' : '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--blur-in': '6px' }, { everywhere: true });
+    restore = fakeMotionTokens({ '--dur-fast': dur === '0ms' ? '0ms' : '200ms', '--dur': dur, '--dur-exit': dur === '0ms' ? '0ms' : '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' }, { everywhere: true });
   };
   beforeEach(() => {
     motion('420ms');

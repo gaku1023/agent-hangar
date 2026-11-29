@@ -153,11 +153,7 @@ a:hover { text-decoration: underline; }
 .del-approval-spin { display: inline-block; width: 11px; height: 11px; margin-right: var(--u); border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--ink-2); vertical-align: -2px; animation: del-approval-spin var(--dur-spin) linear infinite; }
 @keyframes del-approval-spin { to { transform: rotate(360deg); } }
 .main-inner { max-width: var(--main-w); margin: 0 auto; padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 4) var(--gutter-l); }
-/* 現れるものは、ぼかしが晴れながら --rise だけ上がって来る。
-   ぼかしは 20% の時点で none にして晴らし切り、残りは薄れと移動だけで入る。
-   WebKit は 0 より大きいぼかしを 0.2px でも 1px と同じに描くので、ゆっくり晴らすと、もやが動きの終わりまで残るためである。
-   ダイアログ、通知、切断のバナーの keyframes も同じ形にする。
-   View Transitions がある環境では、出る画面との重ね合わせは runtime/present.ts が受け持ち、入る画面の動きはここが受け持つ。 */
+/* 現れるものは、薄れから --rise だけ上がって来る。ぼかしは掛けない（入りの間に見えず、描画の層だけを作るため）。 */
 .screen { animation: enter var(--dur) var(--ease-out); }
 /* 一覧の画面（セッション一覧、プロジェクトのページ）はウィンドウの下端まで伸ばし、一覧が残りの高さを受け取る（.screen-fill）。
    上のバー（見出し、検索欄、絞り込み）の高さは折り返しで変わるので、100vh から決め打ちで引くと、バーが高いぶん一覧の下端がウィンドウの外へ出る。
@@ -169,12 +165,14 @@ a:hover { text-decoration: underline; }
 .project-screen.screen-fill { display: grid; }
 .project-screen.screen-fill > .project-main { display: flex; flex-direction: column; }
 
-@keyframes enter { from { opacity: 0; transform: translateY(var(--rise)); filter: blur(var(--blur-in)); } 20% { filter: none; } }
+@keyframes enter { from { opacity: 0; transform: translateY(var(--rise)); } }
 
 /* 画面の移り変わり（View Transitions、runtime/present.ts）。
    root は出る画面と入る画面を重ねて替える。old と new の長さと曲線を揃えるのは、変わらないヘッダとサイドバーが途中で明滅しないためである。
    行が上段へ広がる組と、パレットが錠剤へ戻る組は、位置と大きさを同じ長さで移す。 */
 ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur); animation-timing-function: var(--ease-out); }
+/* ⌘K のパレットが錠剤へ戻る組は、閉じる長さと出だしの速い曲線で動かす。 */
+::view-transition-group(palette-morph), ::view-transition-old(palette-morph), ::view-transition-new(palette-morph) { animation-duration: var(--dur-palette-out); animation-timing-function: var(--ease-leave); }
 /* 行の器は上段の大きさへ広がるが、コピーは引き伸ばさない。
    既定のままだとコピーが器の幅いっぱいに伸び、Home のカードは 3 倍ほどの高さの影になる。
    コピーは元の大きさのまま左の中ほどに置き、はみ出す分は器で切る。
@@ -351,7 +349,7 @@ a:hover { text-decoration: underline; }
 
 /* ボタンと入力。ボタンは錠剤の形で、主ボタンだけ上から下へ淡いグラデーションを持つ。 */
 /* 高さの決まった錠剤なので、文字は折り返さない。折り返すと 2 行目が箱の外へ出る。長い名前は .btn-label に入れて省略する。 */
-.btn { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); max-width: 100%; height: var(--row-h); padding: 0 calc(var(--u) * 3); white-space: nowrap; border: 0; border-radius: var(--r-pill); font-weight: 600; background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(30, 40, 90, 0.14); cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.btn { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); max-width: 100%; height: var(--row-h); padding: 0 calc(var(--u) * 3); white-space: nowrap; border: 0; border-radius: var(--r-pill); font-weight: 600; background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(30, 40, 90, 0.14); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave), transform var(--dur-press) var(--ease-enter); }
 /* 外へのページへのリンクをボタンの見た目で置くとき（更新の通知カードのリリースページ）。リンクの色と下線を持ち込まない。
    色は a の既定（var(--accent)）と同じ強さ（:where で .btn を数えない）にして後に置き、.btn-primary、.btn-ghost などの種類の色が勝つようにする。 */
 a.btn, a.btn:hover { text-decoration: none; }
@@ -359,7 +357,7 @@ a:where(.btn) { color: inherit; }
 .btn > .btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .btn > svg { flex: none; }
 .btn:hover { background: var(--surface); box-shadow: inset 0 1px 0 #ffffff, 0 3px 10px -2px rgba(30, 40, 90, 0.2); }
-.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:hover { transition: background var(--dur-instant), box-shadow var(--dur-instant), transform var(--dur-press) var(--ease-enter); }
 .btn:active:not(:disabled) { transform: scale(0.97); }
 .btn-primary { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 12px -4px rgba(70, 90, 230, 0.6); }
 .btn-primary:hover { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); filter: brightness(1.04); }
@@ -456,8 +454,8 @@ a:where(.btn) { color: inherit; }
 /* ヘッダーの要素 */
 /* 「移動・操作」の錠剤（A1）。打つ欄ではなく押すボタンなので、ボタンと同じ浮いた錠剤にし、幅は中身の分だけにする。
    虫眼鏡、文字、⌘K のキー帽の順に並べる。押すとパレットが開く。 */
-.search-pill { display: inline-flex; flex: none; align-items: center; gap: calc(var(--u) * 2); height: var(--row-h); padding: 0 5px 0 11px; border: 0; border-radius: var(--r-pill); color: var(--ink-2); font-weight: 600; white-space: nowrap; background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(30, 40, 90, 0.14); cursor: pointer; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-.search-pill:hover { background: #fff; color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 3px 10px -2px rgba(30, 40, 90, 0.2); transform: translateY(-1px); }
+.search-pill { display: inline-flex; flex: none; align-items: center; gap: calc(var(--u) * 2); height: var(--row-h); padding: 0 5px 0 11px; border: 0; border-radius: var(--r-pill); color: var(--ink-2); font-weight: 600; white-space: nowrap; background: rgba(255, 255, 255, 0.78); box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(30, 40, 90, 0.14); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave), transform var(--dur-press) var(--ease-enter); }
+.search-pill:hover { background: #fff; color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 3px 10px -2px rgba(30, 40, 90, 0.2); transition: background var(--dur-instant), box-shadow var(--dur-instant), transform var(--dur-press) var(--ease-enter); }
 .search-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .search-kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border-radius: 5px; font: 600 10.5px/18px var(--font-mono); color: var(--ink-2); background: rgba(30, 40, 90, 0.07); box-shadow: inset 0 -1px 0 rgba(30, 40, 90, 0.08); }
 .spacer { flex: 1; }
@@ -485,21 +483,24 @@ a:where(.btn) { color: inherit; }
 .conn-banner[data-hard] .btn { color: var(--error); }
 .conn-banner[data-hard] .copy-btn { margin-left: auto; color: #ffffff; }
 .conn-banner[data-hard] .copy-btn:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
-@keyframes drop-in { from { opacity: 0; transform: translateY(calc(var(--rise) * -1)); filter: blur(var(--blur-in)); } 20% { filter: none; } }
-/* 横から入る形（要約の一行）。左から --rise だけ寄りながら、ぼかしが晴れる。 */
-@keyframes enter-x { from { opacity: 0; transform: translateX(calc(var(--rise) * -1)); filter: blur(var(--blur-in)); } 20% { filter: none; } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(calc(var(--rise) * -1)); } }
+/* 横から入る形（要約の一行）。左から --rise だけ寄りながら薄れから現れる。 */
+@keyframes enter-x { from { opacity: 0; transform: translateX(calc(var(--rise) * -1)); } }
 /* 新しく入った行の地を、淡い黄から薄れさせる（motionKit の markHit）。検索から跳んだ行の .tr-flash と同じ長さと遅れ。 */
 [data-hit] { animation: hit var(--dur-flash) var(--ease-out) var(--dur-exit) both; }
 @keyframes hit { from { background-color: var(--hit); } }
 @media (prefers-reduced-motion: reduce) { [data-hit] { animation: none; } }
 
 /* オーバーレイ */
-.overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 18%, transparent); display: grid; place-items: center; z-index: 10; }
+.overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 18%, transparent); display: grid; place-items: center; z-index: 10; animation: overlay-in var(--dur-dialog-in) var(--ease-enter); }
+@keyframes overlay-in { from { opacity: 0; } }
+/* 閉じる間の写し（Dialog.tsx）。開く動きを繰り返さず、操作も受けない。 */
+.overlay[data-ghost], .overlay[data-ghost] .dialog { animation: none; pointer-events: none; }
 /* ダイアログの枠（views/primitives/Dialog.tsx）。見出し、中身、下端のボタンの 3 段で組む（A1）。
    器はウィンドウの高さから上下 32px ずつを引いた分までにし、器そのものはスクロールしない。
    溢れた中身だけが .dialog-body の中でスクロールし、見出しと下端のボタンはいつも見える。
    パレットも同じ器を使い、余白と中身の並びは palette.css が決める。 */
-.dialog { --dialog-pad: calc(var(--u) * 5); --dialog-gap: calc(var(--u) * 3); border-radius: 18px; background: var(--glass-bg-dialog); -webkit-backdrop-filter: var(--glass-blur-dialog); backdrop-filter: var(--glass-blur-dialog); box-shadow: var(--glass-edge), var(--glass-drop-lg); padding: 0; width: 480px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: hidden; outline: none; animation: pop var(--dur) var(--ease-out); display: flex; flex-direction: column; }
+.dialog { --dialog-pad: calc(var(--u) * 5); --dialog-gap: calc(var(--u) * 3); border-radius: 18px; background: var(--glass-bg-dialog); -webkit-backdrop-filter: var(--glass-blur-dialog); backdrop-filter: var(--glass-blur-dialog); box-shadow: var(--glass-edge), var(--glass-drop-lg); padding: 0; width: 480px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: hidden; outline: none; animation: pop var(--dur-dialog-in) var(--ease-enter); display: flex; flex-direction: column; }
 .dialog-head { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; padding: calc(var(--u) * 4.5) var(--dialog-pad) var(--dialog-gap); transition: box-shadow var(--dur-fast) var(--ease-out); }
 .dialog-title { display: flex; align-items: center; gap: calc(var(--u) * 1.5); min-width: 0; font-size: 14px; font-weight: 700; }
 /* 見出しの右の ×。地を持たない丸いボタンにし、見出しの行の高さを変えないよう上下の余白を食う。 */
@@ -527,7 +528,7 @@ a:where(.btn) { color: inherit; }
 .merge-roots { display: grid; gap: calc(var(--u) * 1.5); margin: 0; padding: 0; list-style: none; }
 .merge-roots > li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: calc(var(--u) * 2); align-items: baseline; }
 .merge-roots .mono { overflow-wrap: anywhere; }
-@keyframes pop { from { opacity: 0; transform: scale(0.96); filter: blur(var(--blur-in)); } 20% { filter: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.96); } }
 /* 右下に積む知らせ。
    上から error と info のトースト、並べきれない入力待ちの数、入力待ちのカードの順に、右端をそろえて積む。 */
 /* 通知カードの間は gap ではなく、通知カードごとの上の余白で空ける。出る通知カードは自分の余白ごと折りたたむので、外れた瞬間に間が跳ばない（ToastStack.tsx）。
@@ -536,7 +537,7 @@ a:where(.btn) { color: inherit; }
 :root:has(.orch[data-open]) .toasts { right: calc(var(--float-gap) + min(var(--orch-w), 44vw) + var(--u) * 4); }
 :root:has(.shell[data-orch-drag]) .toasts { transition: none; }
 .toasts > .toast, .toast-waiting-list > .toast { margin-top: calc(var(--u) * 2); }
-.toast { max-width: 420px; background: var(--glass-bg-toast); color: var(--ink); padding: calc(var(--u) * 2.5) calc(var(--u) * 3.5); border-radius: var(--r-lg); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); animation: slide var(--dur) var(--ease-out); cursor: pointer; text-align: left; }
+.toast { max-width: 420px; background: var(--glass-bg-toast); color: var(--ink); padding: calc(var(--u) * 2.5) calc(var(--u) * 3.5); border-radius: var(--r-lg); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); animation: slide var(--dur-notice-in) var(--ease-enter); cursor: pointer; text-align: left; }
 /* 知らせの通知カード。種類の色（--k）を薄く敷いた見出しと、その下の本文の 2 段でできている。
    入力待ちは茶、error は赤、info は青で、色が近い入力待ちと error は見出しのラベルと印でも見分ける。 */
 .toast.notice { --k: var(--waiting); display: block; width: 360px; max-width: 100%; padding: 0; border: 0; overflow: hidden; font: inherit; box-shadow: var(--glass-edge), 0 0 0 1px color-mix(in srgb, var(--k) 24%, transparent), 0 14px 28px -10px rgba(30, 40, 90, 0.35); transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
@@ -596,7 +597,7 @@ a:where(.btn) { color: inherit; }
 @keyframes update-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .update-bar > i { transition: none; } .update-bar[data-indeterminate] > i { width: 100%; opacity: 0.4; animation: none; } }
 .notice-acts { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 2.5); }
-.toast.notice[data-kind='waiting']:hover:not(:disabled), .toast.notice[data-kind='info']:hover { background: rgba(255, 255, 255, 0.95); transform: translateY(-1px); }
+.toast.notice[data-kind='waiting']:hover:not(:disabled), .toast.notice[data-kind='info']:hover { background: rgba(255, 255, 255, 0.95); }
 /* 確認や入力のあるダイアログが開いている間は押せない。押してもダイアログの裏で画面は移らないので、薄くして押せるように見せない。 */
 .toast.notice:disabled { opacity: 0.55; cursor: default; }
 .toast.toast-more:disabled { cursor: default; opacity: 0.6; }
@@ -632,7 +633,7 @@ a:where(.btn) { color: inherit; }
 /* 小さな錠剤。4 件目からの数（ホームの要対応へ案内する）に使う。 */
 .toast.toast-pill { display: flex; align-items: center; gap: calc(var(--u) * 2); padding: 3px calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-xs); color: var(--ink-2); }
 .toast.toast-more:hover:not(:disabled) { color: var(--ink); }
-@keyframes slide { from { opacity: 0; transform: translateX(16px); filter: blur(var(--blur-in)); } 20% { filter: none; } }
+@keyframes slide { from { opacity: 0; transform: translateX(16px); } }
 .progress { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--ink-3); }
 
 /* 保持期間の確認の差分。足す行は緑、消す行は赤の淡い地にする。 */
@@ -747,7 +748,7 @@ a:where(.btn) { color: inherit; }
 /* タブは端末のパネルから生えたフォルダのタブ。選んだタブはパネルと同じ墨色になり、パネルとつながる。
    バーとパネルの間には線も隙間も置かない。 */
 .tabs { display: flex; align-items: flex-end; gap: 3px; height: var(--row-h); }
-.tab { display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: 0 calc(var(--u) * 3); height: var(--row-h); border-radius: var(--r) var(--r) 0 0; background: rgba(255, 255, 255, 0.55); cursor: pointer; color: var(--ink-2); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.tab { display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: 0 calc(var(--u) * 3); height: var(--row-h); border-radius: var(--r) var(--r) 0 0; background: rgba(255, 255, 255, 0.55); cursor: pointer; color: var(--ink-2); transition: background var(--dur-press) var(--ease-enter), color var(--dur-press) var(--ease-enter); }
 .tab:hover { background: rgba(255, 255, 255, 0.85); }
 /* エージェントの絵（shared の agentIcons.ts）。絵は自分の色を持つので、文字の色を継がない。 */
 .agent-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 0; }

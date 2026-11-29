@@ -393,7 +393,7 @@ describe('知らせの出る動き（⑨ の b）', () => {
   const info: Toast = { id: 't1', level: 'info', message: '要約を作り直しました' };
   const step = async (i: number) => { await act(async () => { animations[i]!.resolve(); await Promise.resolve(); await Promise.resolve(); }); };
 
-  it('出る通知カードは右へ 28px 抜けて薄れ、そのあと高さだけを折りたたみ、終わったら外れる。最後の 1 枚でも同じ', async () => {
+  it('出る通知カードは右へ 28px 抜けて薄れるのと、高さだけの折りたたみを同時に走らせ、両方終わったら外れる。最後の 1 枚でも同じ', async () => {
     const m = mount(props({ toasts: [info] }));
     // 入りは今のまま（CSS の slide）で、JS では動かさない。
     expect(animations).toHaveLength(0);
@@ -403,12 +403,12 @@ describe('知らせの出る動き（⑨ の b）', () => {
     // 出ている間は、役も焦点も持たない見た目だけにする。
     expect(el).toHaveAttribute('aria-hidden', 'true');
     expect(el).toHaveAttribute('inert');
-    expect(animations.map((a) => [a.el, a.frames.at(-1), a.opts.duration])).toEqual([[el, { opacity: 0, transform: 'translateX(28px)' }, 250]]);
-    await step(0);
-    expect(animations).toHaveLength(2);
-    expect(animations[1]!.el).toBe(el);
+    expect(animations.map((a) => [a.el, a.opts.duration])).toEqual([[el, 140], [el, 200]]);
+    expect(animations[0]!.frames.at(-1)).toEqual({ opacity: 0, transform: 'translateX(28px)' });
     for (const f of animations[1]!.frames) expect(f).not.toHaveProperty('opacity');
     expect(animations[1]!.frames.at(-1)).toMatchObject({ height: '0px' });
+    await step(0);
+    expect(document.querySelector('.notice[data-kind="info"]')).not.toBeNull();
     await step(1);
     expect(document.querySelector('.notice[data-kind="info"]')).toBeNull();
   });
@@ -417,7 +417,7 @@ describe('知らせの出る動き（⑨ の b）', () => {
     const m = mount(props({ waiting: [card('s1'), card('s2')] }));
     m.rerender(props({ waiting: [card('s2')] }));
     const gone = screen.getByText('問い s1').closest('.notice')!;
-    expect(animations.map((a) => a.el)).toEqual([gone]);
+    expect(animations.map((a) => a.el)).toEqual([gone, gone]);
     await step(0);
     await step(1);
     expect(screen.queryByText('問い s1')).toBeNull();

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enterAgent, leaveAgent } from './agentSwap.ts';
 
 // jsdom は tokens.css を読まないので、getComputedStyle がトークンの値を返すようにする（motionKit.test.ts と同じ作り）。
-const values: Record<string, string> = { '--dur': '420ms', '--dur-fast': '200ms', '--dur-exit': '250ms', '--dur-swap': '150ms', '--stagger': '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--blur-in': '6px' };
+const values: Record<string, string> = { '--dur': '420ms', '--dur-fast': '200ms', '--dur-exit': '250ms', '--dur-swap': '150ms', '--stagger': '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' };
 type Call = { el: Element; frames: Keyframe[]; opts: KeyframeAnimationOptions };
 let calls: Call[];
 beforeEach(() => {

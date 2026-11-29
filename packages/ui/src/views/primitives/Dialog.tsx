@@ -2,6 +2,7 @@ import { useCallback, useId, useLayoutEffect, useRef, type KeyboardEvent, type R
 import { isComposing } from '../ime.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { useT } from './language.tsx';
+import { motionOn, popOut } from './motionKit.ts';
 
 const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]';
 
@@ -74,6 +75,7 @@ export type DialogProps = {
  */
 export function Dialog(props: DialogProps) {
   const t = useT();
+  const overlay = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -91,6 +93,24 @@ export function Dialog(props: DialogProps) {
       const active = document.activeElement;
       const inside = !active || active === document.body || el.contains(active);
       if (inside && opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
+  // 閉じる動き。Esc、×、背景、下端のボタンのどれで外れても同じに、器が外れる描画の直前の姿を写し、その場で薄れさせる（popOut、--dur-dialog-out）。
+  // 呼び手は閉じるとすぐ器を外すので、器そのものは動かせない。写しは操作も焦点も受けず、終わったら外す。
+  // 引っ込める動きを自分で持つ呼び手（InstructionsPanel の data-leaving）は、その動きに任せて写さない。
+  useLayoutEffect(() => {
+    const el = overlay.current;
+    return () => {
+      if (!el || !el.isConnected || !motionOn(el) || el.closest('[data-leaving="true"]')) return;
+      const ghost = el.cloneNode(true) as HTMLElement;
+      ghost.setAttribute('data-ghost', '');
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.setAttribute('inert', '');
+      ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+      ghost.querySelectorAll('[autofocus]').forEach((n) => n.removeAttribute('autofocus'));
+      el.parentNode?.insertBefore(ghost, el.nextSibling);
+      void popOut(ghost).then(() => ghost.remove());
     };
   }, []);
 
@@ -148,6 +168,7 @@ export function Dialog(props: DialogProps) {
 
   return (
     <div
+      ref={overlay}
       className="overlay"
       // 背景を押してもフォーカスを器の外（body）へ落とさない。落ちると次の Tab が裏の画面へ出ていく。
       onMouseDown={(e) => { if (e.target === e.currentTarget) e.preventDefault(); }}

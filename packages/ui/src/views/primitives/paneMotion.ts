@@ -53,9 +53,8 @@ export function playPaneMotion(box: HTMLElement, from: PaneShape, inner: HTMLEle
   // 左の列まで px に固めると、動きの間に箱の幅が変わるとき（統括のパネルの開閉と同時に走るとき）に右の欄が置き去りになり、終わりに右へ跳ぶ。
   const cols = box.animate([{ gridTemplateColumns: fluid(before.cols), columnGap: before.gap }, { gridTemplateColumns: fluid(to.cols), columnGap: to.gap }], { duration: dur, easing, id: ID });
   if (inner) {
-    const blur = `blur(${motionValue('--blur-in', box)})`;
-    if (opening) inner.animate([{ opacity: 0, filter: blur }, { offset: 0.35, filter: 'none' }, { opacity: 1, filter: 'none' }], { duration: dur, easing, id: ID });
-    else inner.animate([{ opacity: 1 }, { opacity: 0, filter: blur }], { duration: motionMs('--dur-exit', box), easing: motionEase('--ease-in', box), fill: 'forwards', id: ID });
+    if (opening) inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur, easing, id: ID });
+    else inner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionMs('--dur-exit', box), easing: motionEase('--ease-in', box), fill: 'forwards', id: ID });
   }
   // 幅の固定を外すのは、いちばん新しい動きの後始末だけにする。捨てた動きの後始末（非同期に来る）が、新しい動きの幅を外さないようにする。
   // 動きの数は、取り消された分も含めて必ず 1 つずつ返す（layoutMotion が数えている）。

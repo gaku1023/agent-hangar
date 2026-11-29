@@ -482,7 +482,7 @@ describe('スマホの接続の動き', () => {
   let finish: (() => void)[] = [];
   const motion = (dur: string) => {
     restore?.();
-    restore = fakeMotionTokens({ '--dur-fast': dur === '0ms' ? '0ms' : '200ms', '--dur': dur, '--dur-exit': dur === '0ms' ? '0ms' : '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--blur-in': '6px' }, { everywhere: true });
+    restore = fakeMotionTokens({ '--dur-fast': dur === '0ms' ? '0ms' : '200ms', '--dur': dur, '--dur-exit': dur === '0ms' ? '0ms' : '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' }, { everywhere: true });
   };
   beforeEach(() => {
     motion('420ms');
@@ -640,7 +640,7 @@ describe('参加の動き（A1、B2）', () => {
   let animations: { el: Element; frames: Keyframe[] }[] = [];
   let finish: (() => void)[] = [];
   beforeEach(() => {
-    restore = fakeMotionTokens({ '--dur-fast': '200ms', '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--blur-in': '6px' }, { everywhere: true });
+    restore = fakeMotionTokens({ '--dur-fast': '200ms', '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' }, { everywhere: true });
     animations = []; finish = [];
     (HTMLElement.prototype as unknown as { getAnimations: unknown }).getAnimations = () => [];
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = function (this: Element, frames: Keyframe[]) {

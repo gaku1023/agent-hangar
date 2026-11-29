@@ -10,7 +10,7 @@ function List(props: { items: string[]; opts?: Partial<MotionListOpts> }) {
 const texts = (c: HTMLElement) => [...c.querySelectorAll('li')].map((li) => `${li.textContent}${li.dataset.leaving ? '*' : ''}`);
 
 // jsdom は子要素へカスタムプロパティを継がせないので、どの要素でもトークンを返す。
-const tokens = { '--dur': '420ms', '--dur-fast': '200ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--blur-in': '6px' };
+const tokens = { '--dur': '420ms', '--dur-fast': '200ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' };
 let animations: { el: Element; frames: Keyframe[] }[] = [];
 let finish: (() => void)[] = [];
 let fakes: { el: Element; cancel: () => void }[] = [];

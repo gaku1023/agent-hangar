@@ -625,7 +625,7 @@ describe('スマホから起動した新しい行の動き（試作 F1）', () =
   let restore: (() => void) | null = null;
   let animations: { el: Element; frames: Keyframe[] }[] = [];
   beforeEach(() => {
-    restore = fakeMotionTokens({ '--dur-fast': '200ms', '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--blur-in': '6px' }, { everywhere: true });
+    restore = fakeMotionTokens({ '--dur-fast': '200ms', '--dur': '420ms', '--dur-exit': '250ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' }, { everywhere: true });
     animations = [];
     (HTMLElement.prototype as unknown as { getAnimations: unknown }).getAnimations = () => [];
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = function (this: Element, frames: Keyframe[]) {

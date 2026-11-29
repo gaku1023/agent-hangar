@@ -16,7 +16,6 @@ export type NameSnap = { text: string; rect: Rect; font: number };
 const easeOutExpo = (t: number): number => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 const lerp = (a: number, b: number, e: number): number => a + (b - a) * e;
 
-const enterBlur = (el: Element) => `blur(${motionValue('--blur-in', el)})`;
 
 /** afterHeavyFrames が動きを止めている間の印。名前のラベルは、これが解けてから飛び始める。 */
 let held: Promise<void> | null = null;
@@ -137,8 +136,7 @@ export function riseParts(els: readonly Element[], opts: { dy?: number; first?: 
   const dy = opts.dy ?? 4;
   const step = motionMs('--stagger', root);
   const base = (opts.first ?? 0) * step;
-  const blur = `blur(${motionValue('--blur-in', root)})`;
-  return els.map((el, i) => el.animate([{ opacity: 0, transform: `translateY(${dy}px)`, filter: blur }, { offset: 0.2, filter: 'none' }, { opacity: 1, transform: 'none', filter: 'none' }],
+  return els.map((el, i) => el.animate([{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }],
     { duration: motionMs('--dur', el), delay: base + i * step, easing: motionEase('--ease-out', el), fill: 'backwards' }));
 }
 
@@ -188,7 +186,7 @@ export function growFrom(el: HTMLElement, from: Rect, to: Rect): Animation | nul
 /** 新しいペイン（や中身が替わったペイン）が、ぼかしと縮小から出る。delay は ms。light なら縮みを浅くする（最大化を戻したとき、あとから出るペイン）。 */
 export function paneEnter(el: HTMLElement, opts: { delay?: number; light?: boolean } = {}): Animation | null {
   if (!motionOn(el)) return null;
-  return el.animate([{ opacity: 0, filter: enterBlur(el), transform: `scale(${opts.light ? 0.99 : 0.985})` }, { offset: 0.2, filter: 'none' }, { opacity: 1, filter: 'none', transform: 'none' }],
+  return el.animate([{ opacity: 0, transform: `scale(${opts.light ? 0.99 : 0.985})` }, { opacity: 1, transform: 'none' }],
     { duration: motionMs('--dur', el), delay: opts.delay ?? 0, easing: motionEase('--ease-out', el), fill: 'backwards' });
 }
 

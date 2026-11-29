@@ -15,7 +15,7 @@ import { StatusDot } from './primitives/StatusDot.tsx';
 import { FoldBox } from './primitives/FoldBox.tsx';
 import { CountBubble } from './primitives/CountBubble.tsx';
 import { motionMs } from './primitives/motion.ts';
-import { hangIn, hangOut, markHit, motionOn } from './primitives/motionKit.ts';
+import { collapseOut, growIn, markHit, motionOn } from './primitives/motionKit.ts';
 import { useMotionList } from './primitives/useMotionList.ts';
 import { paneDrag } from './paneDrag.ts';
 import { measureRows, pinFlight, slideRows } from './pinSlide.ts';
@@ -166,11 +166,9 @@ function shiftOf(a: SortAt, j: number): number {
  * 行を右クリックするか、行に焦点があるときに . を押すと、その行のセッションのメニュー（1A）を出す。中身は一覧の行の「⋯」と同じである（views/sessionMenu.tsx）。
  * メニューそのものは節（LiveSection）が 1 つだけ持ち、開いている行には印（data-menu）を付けて、どの行のものかを見せる。
  */
-/** 行の箱（li）の高さを伸ばし、中の行を倒す。 */
-const faceOf = (li: HTMLElement) => (li.firstElementChild as HTMLElement | null) ?? li;
 /** ピン留めで行が移る描画では、出入りの動きを止めて最後の形にする（pinSlide.ts が全体を滑らせる）。 */
 const leaveNow = (el: HTMLElement) => { el.style.display = 'none'; return Promise.resolve(); };
-const ROW_MOTION = { enter: (li: HTMLElement) => { if (!pinFlight.instant) hangIn(li, faceOf(li)); }, exit: (li: HTMLElement) => (pinFlight.instant ? leaveNow(li) : hangOut(li, faceOf(li))), flip: false } as const;
+const ROW_MOTION = { enter: (li: HTMLElement) => { if (!pinFlight.instant) growIn(li); }, exit: (li: HTMLElement) => (pinFlight.instant ? leaveNow(li) : collapseOut(li)), flip: false } as const;
 /** 行の出入りの 1 つ分。leaving の行は元の位置に残り、折りたたんで出てから落ちる。 */
 type MotionSlot = { key: string; ref: (el: HTMLElement | null) => void; leaving: boolean };
 /**
@@ -181,9 +179,9 @@ function MotionNodes(props: { nodes: RowNode[]; render: (node: RowNode, m: Motio
   const motion = useMotionList(props.nodes, (n) => n.row.id, ROW_MOTION);
   return <>{motion.list.map(({ item, key, leaving }) => props.render(item, { key, ref: motion.ref(key), leaving }))}</>;
 }
-const GROUP_MOTION = { enter: (g: HTMLElement) => { if (!pinFlight.instant) hangIn(g); }, exit: (g: HTMLElement) => (pinFlight.instant ? leaveNow(g) : hangOut(g)), flip: false, enterFromEmpty: true, exitWhenEmpty: true } as const;
+const GROUP_MOTION = { enter: (g: HTMLElement) => { if (!pinFlight.instant) growIn(g); }, exit: (g: HTMLElement) => (pinFlight.instant ? leaveNow(g) : collapseOut(g)), flip: false, enterFromEmpty: true, exitWhenEmpty: true } as const;
 
-const PIN_BLOCK_MOTION = { enter: (b: HTMLElement) => { if (!pinFlight.instant) hangIn(b); }, exit: (b: HTMLElement) => (pinFlight.instant ? leaveNow(b) : hangOut(b)), flip: false, enterFromEmpty: true, exitWhenEmpty: true } as const;
+const PIN_BLOCK_MOTION = { enter: (b: HTMLElement) => { if (!pinFlight.instant) growIn(b); }, exit: (b: HTMLElement) => (pinFlight.instant ? leaveNow(b) : collapseOut(b)), flip: false, enterFromEmpty: true, exitWhenEmpty: true } as const;
 
 /** static はピンの段の行で、掴んで並べ替えない（並びは留めた順）。 */
 function RowList(props: { rows: SideLiveRow[]; menuId: string | null; openMenu: (id: string, at: MenuAnchor) => void; blocked: boolean; static?: boolean }) {

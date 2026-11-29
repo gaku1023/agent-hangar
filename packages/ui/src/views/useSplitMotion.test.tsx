@@ -42,7 +42,7 @@ describe('useSplitMotion', () => {
   const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel: vi.fn() }));
   let values: Record<string, string> = {};
   beforeEach(() => {
-    values = { '--dur': '420ms', '--dur-fast': '200ms', '--dur-exit': '250ms', '--stagger': '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--blur-in': '6px', '--rise': '6px' };
+    values = { '--dur': '420ms', '--dur-fast': '200ms', '--dur-exit': '250ms', '--stagger': '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' };
     vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ getPropertyValue: (n: string) => values[n] ?? '', fontSize: '15px', fontFamily: '' }) as unknown as CSSStyleDeclaration);
     (HTMLElement.prototype as unknown as { animate: unknown }).animate = animate;
     animate.mockClear();
@@ -64,11 +64,11 @@ describe('useSplitMotion', () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it('1 つ → 分割で、新しいペインがぼかしと縮小から出て、元のペインの見出しが伸びる', () => {
+  it('1 つ → 分割で、新しいペインが薄れと縮小から出て、元のペインの見出しが伸びる', () => {
     const { rerender } = render(<Probe frame={one} split={false} />);
     rerender(<Probe frame={two} split={true} />);
     const named = animate.mock.calls.map((c) => c as unknown as [Keyframe[], KeyframeAnimationOptions]);
-    // 新しいペイン（p2）のぼかしと縮小。
+    // 新しいペイン（p2）の薄れと縮小。
     expect(named.some(([f]) => f[0]?.transform === 'scale(0.985)')).toBe(true);
     // 元のペインの見出し（growIn の高さ 0 からの伸び）。
     expect(named.some(([f]) => f[0]?.height === '0px')).toBe(true);

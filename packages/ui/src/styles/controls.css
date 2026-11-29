@@ -2,8 +2,8 @@
    形と値は docs/superpowers/specs/2026-09-29-ui-refresh/choice-controls.html の試作に合わせる。 */
 
 /* スイッチ。押している間は玉が少し横に伸びる。 */
-.switch { position: relative; flex: none; width: 36px; height: 22px; padding: 0; border: 0; border-radius: var(--r-pill); background: #d5d7e3; box-shadow: inset 0 1px 2px rgba(30, 40, 90, 0.12); cursor: pointer; transition: background var(--dur) var(--ease-out); }
-.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(30, 40, 90, 0.3); transition: transform var(--dur) var(--ease-out), width var(--dur-fast) var(--ease-out); }
+.switch { position: relative; flex: none; width: 36px; height: 22px; padding: 0; border: 0; border-radius: var(--r-pill); background: #d5d7e3; box-shadow: inset 0 1px 2px rgba(30, 40, 90, 0.12); cursor: pointer; transition: background var(--dur-press) var(--ease-enter); }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(30, 40, 90, 0.3); transition: transform var(--dur-press) var(--ease-enter), width var(--dur-press) var(--ease-enter); }
 .switch:active:not(:disabled)::after { width: 22px; }
 .switch[aria-checked='true'] { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); }
 .switch[aria-checked='true']::after { transform: translateX(14px); }
@@ -45,8 +45,8 @@
 /* 開いたときのガラスの面。上から検索欄、行、キーの案内。検索欄と案内は固定し、行だけがスクロールする。 */
 .listbox-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; max-height: 320px; padding: calc(var(--u) * 1.5); border-radius: var(--r-lg); background: var(--glass-bg-menu); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: var(--glass-edge), var(--glass-drop-lg); transform-origin: top left; animation: listbox-in var(--dur-fast) var(--ease-out); }
 .listbox-pop[data-up='true'] { transform-origin: bottom left; animation-name: listbox-in-up; }
-@keyframes listbox-in { from { opacity: 0; transform: translateY(calc(var(--rise) * -1)) scale(0.98); filter: blur(var(--blur-in)); } }
-@keyframes listbox-in-up { from { opacity: 0; transform: translateY(var(--rise)) scale(0.98); filter: blur(var(--blur-in)); } }
+@keyframes listbox-in { from { opacity: 0; transform: translateY(calc(var(--rise) * -1)) scale(0.98); } }
+@keyframes listbox-in-up { from { opacity: 0; transform: translateY(var(--rise)) scale(0.98); } }
 .listbox-search { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: calc(var(--u) * 2); height: 34px; padding: 0 calc(var(--u) * 2.5); margin-bottom: var(--u); border-radius: 10px; color: var(--ink-3); background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--dur-fast) var(--ease-out); }
 /* 行が下をくぐり始めたら、検索欄の下に薄い影を落とす。 */
 .listbox-pop[data-scrolled='true'] .listbox-search { box-shadow: inset 0 0 0 1px var(--line), 0 6px 12px -8px rgba(30, 40, 90, 0.35); }
@@ -143,7 +143,7 @@
 
 /* 切り替えのバー。白い玉は選んだ項目の下を滑る。 */
 .seg { position: relative; display: inline-flex; flex: none; padding: 3px; border-radius: var(--r-pill); background: rgba(30, 40, 90, 0.06); box-shadow: inset 0 1px 2px rgba(30, 40, 90, 0.06); }
-.seg > button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: 22px; max-width: 160px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
+.seg > button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: 22px; max-width: 160px; padding: 0 calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; transition: color var(--dur-press) var(--ease-enter); }
 .seg > button[aria-checked='true'] { color: var(--ink); font-weight: 600; }
 .seg > button[data-dim='true']:not([aria-checked='true']) { opacity: 0.55; }
 .seg-label { overflow: hidden; text-overflow: ellipsis; }
@@ -151,20 +151,20 @@
 .seg-thumb { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 40, 90, 0.14); }
 .seg[aria-disabled='true'] { opacity: 0.45; }
 .seg[aria-disabled='true'] > button { cursor: default; }
-.seg[data-ready='true'] .seg-thumb { transition: left var(--dur) var(--ease-out), width var(--dur) var(--ease-out); }
+.seg[data-ready='true'] .seg-thumb { transition: left var(--dur-press) var(--ease-enter), width var(--dur-press) var(--ease-enter); }
 /* 詰めた形。項目が 6 個ある effort に使う。 */
 .seg-xs > button { padding: 0 calc(var(--u) * 1.75); font-size: 11.5px; gap: var(--u); }
 
 /* チップ。押すと灯るもの（aria-pressed）と、択一のもの（aria-checked）がある。 */
 .chips { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.5); }
-.chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2.75); border: 0; border-radius: var(--r-pill); font-weight: 600; white-space: nowrap; cursor: pointer; color: var(--ink-2); background: rgba(255, 255, 255, 0.75); box-shadow: inset 0 0 0 1px var(--line-strong); transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 2.75); border: 0; border-radius: var(--r-pill); font-weight: 600; white-space: nowrap; cursor: pointer; color: var(--ink-2); background: rgba(255, 255, 255, 0.75); box-shadow: inset 0 0 0 1px var(--line-strong); transition: background var(--dur-press) var(--ease-enter), box-shadow var(--dur-press) var(--ease-enter), color var(--dur-press) var(--ease-enter); }
 .chip:hover { color: var(--ink); background: var(--surface); }
 .chip[aria-pressed='true'], .chip[aria-checked='true'], .chip[data-on='true'] { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
 .chip-input input { width: 140px; border: 0; outline: 0; background: none; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--ink); }
 
 /* 意味を添えたカード。択一は 2 列に並べ、複数選択は右端に四角い印を置く。 */
 .option-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 1.5); }
-.option-card { display: flex; align-items: flex-start; gap: calc(var(--u) * 2.5); width: 100%; padding: calc(var(--u) * 2.25) calc(var(--u) * 2.75); border: 0; border-radius: 12px; text-align: left; cursor: pointer; color: var(--ink); background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px var(--line-strong); transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.option-card { display: flex; align-items: flex-start; gap: calc(var(--u) * 2.5); width: 100%; padding: calc(var(--u) * 2.25) calc(var(--u) * 2.75); border: 0; border-radius: 12px; text-align: left; cursor: pointer; color: var(--ink); background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px var(--line-strong); transition: background var(--dur-press) var(--ease-enter), box-shadow var(--dur-press) var(--ease-enter); }
 .option-card:hover:not(:disabled) { background: var(--surface); }
 .option-card > .icon { margin-top: 2px; color: var(--ink-3); }
 .option-card-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.4; }
@@ -178,8 +178,8 @@
 .option-card[data-danger='true'][aria-checked='true'] > .icon { color: var(--error); }
 .option-card:disabled { opacity: 0.5; cursor: default; }
 .check-card { align-items: center; }
-.check-box { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 6px; color: #ffffff; box-shadow: inset 0 0 0 1.5px var(--line-strong); transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
-.check-box .icon { width: 14px; height: 14px; stroke-width: 3; opacity: 0; transform: scale(0.5); transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur) var(--ease-out); }
+.check-box { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 6px; color: #ffffff; box-shadow: inset 0 0 0 1.5px var(--line-strong); transition: background var(--dur-press) var(--ease-enter), box-shadow var(--dur-press) var(--ease-enter); }
+.check-box .icon { width: 14px; height: 14px; stroke-width: 3; opacity: 0; transform: scale(0.5); transition: opacity var(--dur-press) var(--ease-enter), transform var(--dur-press) var(--ease-enter); }
 .check-card[aria-checked='true'] .check-box { background: var(--accent); box-shadow: none; }
 .check-card[aria-checked='true'] .check-box .icon { opacity: 1; transform: none; }
 
