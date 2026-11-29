@@ -29,7 +29,8 @@ import { getSession, setParkingSwitch } from '../db/queries.ts';
 import { paceNotices, StopNoticeWatch } from '../sessions/stopNotices.ts';
 import { UnreadHold } from '../live/unreadHold.ts';
 import { guardMutedUnread } from '../live/unread.ts';
-import { isSessionMuted } from '../sessions/states.ts';
+import { SnoozeWake } from '../live/snoozeWake.ts';
+import { isSessionSilenced, isSessionSnoozed, setSessionSnoozed } from '../sessions/states.ts';
 import { NotifyFallback } from '../live/notifyFallback.ts';
 import { lastReply } from '../mcp/waitTool.ts';
 import { paneOpsFor, type PaneOps } from '../tmux/pane.ts';
@@ -300,13 +301,23 @@ export function bootRuns(
   // notify_user の OS とスマホの通知は、done と ask ならターンを抜けるまで保留する。返答を書き終えてから到着するようにするためである。
   // 入力待ちの監視より先に出し、merge（返答と入力待ちを 1 通に）が同じ変わり目で重なりを見られるようにする。
   // ミュートした会話（静かな会話）の知らせは、どの購読にも渡さない（live/unread.ts の入口の守り）。
-  guardMutedUnread((id) => isSessionMuted(db, id));
+  guardMutedUnread((id) => isSessionSilenced(db, id));
+  // 完了までスヌーズの戻る判定は、保留と返答の終わりの数えより先に見る。印を先に消さないと、その 2 つの +1 が入口の守りで 0 になる（live/snoozeWake.ts）。
+  let notifyFallbackRef: NotifyFallback | null = null;
+  const snoozeWake = new SnoozeWake({
+    db, live: () => live.current(),
+    unsnooze: (id) => setSessionSnoozed(db, device.id, id, false),
+    isSnoozed: (id) => isSessionSnoozed(db, id),
+    give: (id, question) => notifyFallbackRef?.giveNow(id, question),
+  });
+  live.onChange(() => { try { snoozeWake.check(); } catch (e) { console.error('[unread] could not check the snooze wake', e instanceof Error ? e.message : e); } });
   const unreadHold = new UnreadHold({ db, live: () => live.current() });
   unreadHold.start();
   live.onChange(() => { try { unreadHold.check(); } catch (e) { console.error('[unread] could not release held notices', e instanceof Error ? e.message : e); } notices.onLiveChange(); });
   // notify_user の出し忘れの受け皿。そのターンに呼ばれないまま抜けた会話に、最後の返答の頭の 1 文で未読を 1 つ積む（OS とスマホへは出さない）。
-  const notifyFallback = new NotifyFallback({ db, live: () => live.current(), settings: () => settings.current, lastReply: (id) => lastReply(db, id) });
+  const notifyFallback = new NotifyFallback({ db, live: () => live.current(), settings: () => settings.current, lastReply: (id) => lastReply(db, id), silenced: (id) => isSessionSilenced(db, id) });
   notifyFallback.start();
+  notifyFallbackRef = notifyFallback;
   // いま開いて見ている会話を devices の行で 2 台に配り、ほかの PC で見ている会話も知らせを止める（live/viewingShare.ts）。
   new ViewingShare({ db, device }).start();
   live.onChange(() => { try { notifyFallback.check(); } catch (e) { console.error('[unread] could not check the notify fallback', e instanceof Error ? e.message : e); } });

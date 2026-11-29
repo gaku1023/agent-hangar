@@ -18,7 +18,7 @@ import { agentEnabledLabel, type LaunchHooks, type LaunchResult } from '../runs/
 import { searchSessions } from '../search/search.ts';
 import { requestDeleteApproval } from '../sessions/deleteApprovals.ts';
 import { recordSpawn } from '../sessions/spawns.ts';
-import { getSessionState, proposeSessionState, setSessionMuted, setSessionState, StateInputError, validateStateInput, type ProposeStateOutcome } from '../sessions/states.ts';
+import { getSessionState, proposeSessionState, setSessionMuted, setSessionSnoozed, setSessionState, StateInputError, validateStateInput, type ProposeStateOutcome } from '../sessions/states.ts';
 import { readEvents } from '../transcript/read.ts';
 import { deviceOfSession } from '../runs/handover.ts';
 import type { ReportService } from '../report/service.ts';
@@ -124,7 +124,7 @@ export class ToolError extends MessageError {
 export const TOOL_NAMES = [
   'list_projects', 'get_project', 'update_project', 'list_sessions', 'search_sessions', 'get_transcript',
   'list_devices', 'create_session', 'set_session_summary', 'set_turn_intent', 'get_usage', 'open_in_hangar',
-  'propose_session_status', 'draft_issue_report', 'submit_issue_report',
+  'propose_session_status', 'snooze_until_done', 'draft_issue_report', 'submit_issue_report',
   'stop_session', 'resume_session', 'delete_session',
   'send_to_session', 'read_session_screen', 'wait_for_session', 'notify_user', 'set_notify_preference',
   'list_schedules', 'create_schedule', 'update_schedule',
@@ -747,7 +747,7 @@ export function notifyUserTool(deps: ToolDeps, ctx: ToolContext, args: Record<st
   // どちらかの PC で開いて見ている会話には、未読も OS もスマホも出さない（live/viewing.ts）。
   if (isViewing(id, now)) sent = [];
   // ミュートした会話（静かな会話）は、どの先へも出さない。
-  if ((session.mutedAt ?? null) !== null) sent = [];
+  if ((session.mutedAt ?? null) !== null || (session.snoozedAt ?? null) !== null) sent = [];
   // 出し先が空でも、呼んだことと場面は知らせる。統括の出来事（orchestrator/feed.ts の turn.done）と、
   // 返答の終わりの数え（live/notifyFallback.ts）が聞く。後者は done と ask の呼ばれたターンに、終わりの 1 つを二重に積まない。
   noteNotifyKind(id, kind, o.immediate === true);
@@ -862,6 +862,20 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
   }
 }
 
+/**
+ * 完了までスヌーズする（2026-11-30）。propose_session_status と同じく、セッション別 URL からもほかの会話を指せる。
+ * 印は同期の事実なので、別の PC で動く会話にも付けられる。戻す判定は、その会話を動かしている PC だけが行う（live/snoozeWake.ts）。
+ * 押し直しでは何も書かない。snoozed を省くと true、false ですぐ解除する。
+ */
+export function snoozeUntilDoneTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
+  const id = str(args.session_id) ?? sessionIdOf(ctx, args);
+  requireSession(deps, id);
+  if (args.snoozed !== undefined && typeof args.snoozed !== 'boolean') throw new ToolError(msg('common.field.mustBeBoolean', { field: 'snoozed' }));
+  const snoozed = args.snoozed !== false;
+  setSessionSnoozed(deps.db, deps.deviceId, id, snoozed, now);
+  return { session_id: id, snoozed };
+}
+
 /** UsageDto を MCP の応答の形にする。まだ到着していない期間は null になる。 */
 function usageBody(u: UsageDto) {
   const w = (x: { usedPercent: number; resetsAt: number | null } | null) => (x ? { used_percentage: x.usedPercent, resets_at: x.resetsAt } : null);
@@ -943,6 +957,7 @@ export function callTool(deps: ToolDeps, ctx: ToolContext, name: string, args: R
     case 'get_usage': return getUsageTool(deps);
     case 'open_in_hangar': return openInHangarTool(deps, ctx, args);
     case 'propose_session_status': return proposeSessionStatusTool(deps, ctx, args);
+    case 'snooze_until_done': return snoozeUntilDoneTool(deps, ctx, args);
     case 'stop_session': return stopSessionTool(deps, ctx, args);
     case 'resume_session': return resumeSessionTool(deps, ctx, args);
     case 'delete_session': return deleteSessionTool(deps, ctx, args);
