@@ -282,7 +282,11 @@ export type LiveDigestDto = { sessionId: string; turnStartSeq: number | null; in
  * status はセッションの状態で絞る（session_states を見る）。hideArchived は「すべて」のタブで条件を入れたときに Archived を除く印である。
  * どちらも Home の一覧だけが送り、MCP の search_sessions は送らない。
  */
-export type SearchParamsDto = { q: string; projectId?: string; since?: number; until?: number; live?: LiveFilter; stop?: import('./action.ts').StopFilter; file?: string; limit?: number; offset?: number; status?: SessionStatus | 'active' | 'proposed'; hideArchived?: boolean };
+/**
+ * 検索の結果の並び。match は一致順（名前か要約に当たった組が先で、トランスクリプトだけの組は一致件数の多い順）、recent は最後の活動の新しい順。省くと match。
+ */
+export type SearchSort = 'match' | 'recent';
+export type SearchParamsDto = { q: string; projectId?: string; since?: number; until?: number; live?: LiveFilter; stop?: import('./action.ts').StopFilter; file?: string; limit?: number; offset?: number; status?: SessionStatus | 'active' | 'proposed'; hideArchived?: boolean; sort?: SearchSort };
 /**
  * 検索の 1 件。
  * 抜粋の seq は主線とサブエージェントで別々に振るので、agentId でどの線の行かを表す（主線は null）。
@@ -301,7 +305,7 @@ export type HeadlessPageDto = { sessions: SessionDto[]; total: number };
  * 語も触ったファイルも無いときは一覧の形になる。hits はページの根の会話で、rows は根の下に子を深さ優先で並べたページの行（shared の ListPageDto）、
  * total は条件に合う行の数（子も 1 件）、roots は根の数（ページ送りはこの数で数える）である。一覧の形でないときは rows と roots を持たない。
  */
-export type SearchResultDto = { hits: SearchHitDto[]; total: number; sessions?: SessionDto[]; rows?: import('./sessionList.ts').ListRowDto[]; roots?: number };
+export type SearchResultDto = { hits: SearchHitDto[]; total: number; /** 新しい順で並べたときだけ 'recent'。画面は、持っている結果の並びをこれで知る。 */ sort?: 'recent'; sessions?: SessionDto[]; rows?: import('./sessionList.ts').ListRowDto[]; roots?: number };
 /**
  * 場所の無いプロジェクトの扱い。
  * repoint の merge は、選んだフォルダがこの PC で別のプロジェクトの保存先になっているときに、そのプロジェクトへまとめること。

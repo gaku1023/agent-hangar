@@ -56,3 +56,26 @@ describe('状態のタブと欄の条件（★）', () => {
     ]);
   });
 });
+
+describe('検索の結果の並び（search.sort）', () => {
+  const searching = () => run([runtime({ type: 'hash.changed', route: { name: 'home', q: '動画' } })]).state;
+  it('選ぶと覚えて、同じ条件を先頭から問い合わせ直す', () => {
+    const a = run([action({ type: 'search.sort', sort: 'recent' })], searching());
+    expect(a.state.searchSort).toBe('recent');
+    expect(a.effects).toEqual([
+      { kind: 'storage.save', key: 'sessions.searchSort', value: 'recent' },
+      { kind: 'api.search', params: { q: '動画', sort: 'recent', hideArchived: true, limit: 50 } },
+    ]);
+  });
+  it('選んだ並びは、次の検索にも効き、条件をクリアしても残る', () => {
+    const a = run([action({ type: 'search.sort', sort: 'recent' }), action({ type: 'search.clear' }), runtime({ type: 'hash.changed', route: { name: 'home', q: '音声' } })], searching());
+    expect(a.state.searchSort).toBe('recent');
+    expect(a.effects.at(-1)).toEqual({ kind: 'api.search', params: { q: '音声', sort: 'recent', hideArchived: true, limit: 50 } });
+  });
+  it('一致順に戻すと sort を送らない。同じ並びを選び直しても何もしない', () => {
+    const a = run([action({ type: 'search.sort', sort: 'recent' })], searching()).state;
+    const b = run([action({ type: 'search.sort', sort: 'match' })], a);
+    expect(b.effects.at(-1)).toEqual({ kind: 'api.search', params: { q: '動画', hideArchived: true, limit: 50 } });
+    expect(run([action({ type: 'search.sort', sort: 'match' })], b.state).effects).toEqual([]);
+  });
+});

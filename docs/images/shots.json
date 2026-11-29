@@ -54,10 +54,10 @@
     "bytes": 571436
   },
   "search": {
-    "commit": "8963b1e1ac3a64a0b95f5ce0ff4894b91a90eaf2",
-    "shotAt": "2026-11-29T12:27:22.428Z",
+    "commit": "accbe0330910be29850c614147b665368591dea9",
+    "shotAt": "2026-11-29T14:05:38.280Z",
     "file": "docs/images/search.webp",
-    "bytes": 1378204
+    "bytes": 1454604
   },
   "split": {
     "commit": "8963b1e1ac3a64a0b95f5ce0ff4894b91a90eaf2",

@@ -118,6 +118,7 @@ export const mcpKeys = {
   'mcp.tool.getProject': [],
   'mcp.tool.updateProject': [],
   'mcp.tool.listSessions': [],
+  'mcp.searchSessions.sortParam': [],
   'mcp.tool.searchSessions': [],
   'mcp.tool.getTranscript': [],
   'mcp.tool.createSession': [],

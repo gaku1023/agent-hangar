@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Input } from './types.ts';
 import { initialState, transition, type State } from './transition.ts';
 import { initialStore } from '../store/store.ts';
-import { PAGE_SIZE_KEY, PAGE_SIZES, readPageSize } from './paging.ts';
+import { PAGE_SIZE_KEY, PAGE_SIZES, readPageSize, readSearchSort } from './paging.ts';
 
 function run(inputs: Input[], start: State = initialState()) {
   const effects: unknown[] = [];
@@ -80,5 +80,12 @@ describe('一覧のページ送り（A4）', () => {
     expect(readPageSize(70)).toBe(50);
     expect(readPageSize('100')).toBe(50);
     expect(readPageSize(undefined)).toBe(50);
+  });
+});
+
+describe('検索の並びの読み戻し', () => {
+  it('保存が recent のときだけ新しい順で、ほかは一致順', () => {
+    expect(readSearchSort('recent')).toBe('recent');
+    for (const v of ['match', 'x', null, undefined, 1]) expect(readSearchSort(v)).toBe('match');
   });
 });

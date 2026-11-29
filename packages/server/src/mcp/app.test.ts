@@ -180,7 +180,7 @@ describe('createMcpApp', () => {
   it('search_sessions は provider を引数に持たず、古い呼び手が渡しても断らない', async () => {
     const list = await rpc('/', 'tools/list', {}, 8);
     const tools = list.body.result!.tools as { name: string; inputSchema: { properties: Record<string, unknown> } }[];
-    expect(Object.keys(tools.find((t) => t.name === 'search_sessions')!.inputSchema.properties).sort()).toEqual(['file', 'limit', 'project_id', 'query', 'since', 'until']);
+    expect(Object.keys(tools.find((t) => t.name === 'search_sessions')!.inputSchema.properties).sort()).toEqual(['file', 'limit', 'project_id', 'query', 'since', 'sort', 'until']);
     const r = await rpc('/', 'tools/call', { name: 'search_sessions', arguments: { query: 'チャンネル', provider: 'claude-code' } }, 9);
     expect(r.body.result!.isError).toBeUndefined();
     const content = r.body.result!.content as { text: string }[];
