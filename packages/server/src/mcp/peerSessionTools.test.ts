@@ -50,7 +50,7 @@ beforeEach(() => {
 describe('send_to_session', () => {
   it('統括は、別の PC で動いている会話へ peer chat の send で送る', async () => {
     const r = await callTool(deps, ORCH, 'send_to_session', { session_id: 'remote', text: '続けて' });
-    expect(r).toEqual({ session_id: 'remote', device: 'Win', sent_chars: 3, submitted: true, queued: true });
+    expect(r).toEqual({ session_id: 'remote', device: 'Win', sent_chars: 3, submitted: true });
     expect(ops).toEqual([{ sessionId: 'remote', op: { t: 'send', text: '続けて' } }]);
   });
 
@@ -68,10 +68,11 @@ describe('send_to_session', () => {
     await expect(callTool(deps, ORCH, 'send_to_session', { session_id: 'remote', text: 'x' })).rejects.toThrow(/Win/);
   });
 
-  it('許可待ちの会話には送らない', async () => {
+  it('同期したロックが許可待ちでも、元の PC の保留に任せて送る（ロックは遅れるので、答えた直後の送信を断らない）', async () => {
     db.prepare("update runs set live_status = 'waiting', live_reason = 'permission' where id = 'r-remote'").run();
-    await expect(callTool(deps, ORCH, 'send_to_session', { session_id: 'remote', text: 'x' })).rejects.toThrow(/answer_ask/);
-    expect(ops).toEqual([]);
+    const r = await callTool(deps, ORCH, 'send_to_session', { session_id: 'remote', text: 'x' });
+    expect(r).toMatchObject({ session_id: 'remote', submitted: true });
+    expect(ops).toEqual([{ sessionId: 'remote', op: { t: 'send', text: 'x' } }]);
   });
 });
 

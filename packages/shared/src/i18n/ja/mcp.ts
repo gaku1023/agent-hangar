@@ -28,7 +28,7 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.addTodos.noteTooLong': 'add_todos の note は {max} 字までです',
   'mcp.resumeHint.remote': 'この PC にはトランスクリプトが無いため、claude -r では再開できません。open_in_hangar でこのセッションを Hangar で開き、「この PC で再開」をクリックするようユーザーに案内してください。Hangar がトランスクリプトをこの PC にダウンロードしてから再開します。',
   'mcp.resumeHint.running': '{device} で実行中のため、この PC の claude -r では再開できません。open_in_hangar でこのセッションを Hangar で開き、「この PC で再開」をクリックするようユーザーに案内してください。確認のあと、Hangar が {device} のセッションを停止して、この PC で再開します。',
-  'mcp.tool.sendToSession': 'この PC の hangar で実行中の別のセッションの画面へ、text を入力として送る。複数行でも 1 つの入力として渡す。submit が true（デフォルト）なら最後に Enter で確定する。自分自身には送れない。実行中でない会話には送れないので、resume_session で再開してから呼ぶ。送信後の状態は read_session_screen で読む。統括に限り、同期している別の PC で実行中の会話にも送れる（その PC が起動中で、他の PC からの操作を受け付ける設定のときだけ。submit は true のみ。作業中なら保留され、ターンの終わりに渡される）。',
+  'mcp.tool.sendToSession': 'この PC の hangar で実行中の別のセッションの画面へ、text を入力として送る。複数行でも 1 つの入力として渡す。submit が true（デフォルト）なら最後に Enter で確定する。自分自身には送れない。実行中でない会話には送れないので、resume_session で再開してから呼ぶ。送信後の状態は read_session_screen で読む。統括に限り、同期している別の PC で実行中の会話にも送れる（その PC が起動中で、他の PC からの操作を受け付ける設定のときだけ。submit は true のみ。作業中と確認の待ちの間はその PC が保留し、止まったら渡す）。',
   'mcp.tool.readSessionScreen': 'この PC の hangar で実行中のセッションの画面の末尾をテキストで返す（入力を送るのは send_to_session）。live の状態（status と waiting_for）を添える。自分自身も読める。実行中でない会話は読めない。',
   'mcp.tool.waitForSession': 'send_to_session や create_session の後に、その会話のターンが終わるか、入力待ちになるまで待ち、結果を返す。state は finished（ターンが終わった）、waiting（入力待ち）、timeout（上限まで実行中のまま。もう一度呼べば続きを待てる）、failed（プロセスが存在しない、使用制限で停止した）のどれか。最後の返答を last_message に添える。phase は list_sessions と同じ段階。自分自身は待てない。',
   'mcp.wait.timeoutParam': '待つ上限の秒数。省くと {default}、{max} まで。0 なら現在の状態を返す',
