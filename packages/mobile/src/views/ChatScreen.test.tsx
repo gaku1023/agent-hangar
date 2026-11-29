@@ -233,18 +233,18 @@ describe('ChatScreen', () => {
 
   describe('ログインのコード（loginUrl）', () => {
     const URL_ = 'https://claude.ai/oauth/authorize?z-EXAMPLEexampleEXAMPLE0123456789';
-    // 下の入力欄にも「送る」があるので、確認のカードの中で探す。
+    // 下の入力欄にも「送信」があるので、確認のカードの中で探す。
     const card = (): HTMLElement => document.querySelector('.card.ask') as HTMLElement;
     const login = (): PeerChatItem => ({ uuid: 'a@ask:l1', at: 2, kind: 'question', text: 'Log in to Claude Code', ask: { askId: 'l1', kind: 'question', tool: 'AskUserQuestion', options: [], multi: false, allowText: true, loginUrl: URL_ } });
 
-    it('題は「ログイン」。ブラウザで開くリンクと URL のコピー、コード欄と「送る」を出す（URL の文字も英語の題も出さない）', async () => {
+    it('題は「ログイン」。ブラウザで開くリンクと URL のコピー、コード欄と「送信」を出す（URL の文字も英語の題も出さない）', async () => {
       await show(fake(state([login()])));
       const open = await screen.findByRole('link', { name: 'ブラウザで開く' });
       expect(open.getAttribute('href')).toBe(URL_);
       expect(open.getAttribute('target')).toBe('_blank');
       expect(screen.getByText('ログイン')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'URL をコピー' })).toBeTruthy();
-      expect((within(card()).getByRole('button', { name: '送る' }) as HTMLButtonElement).disabled).toBe(true);
+      expect((within(card()).getByRole('button', { name: '送信' }) as HTMLButtonElement).disabled).toBe(true);
       expect(document.body.textContent).not.toContain('https://');
       expect(screen.queryByText('Log in to Claude Code')).toBeNull();
     });
@@ -252,8 +252,8 @@ describe('ChatScreen', () => {
     it('コードを送ると text で答え、済むと「ログインしました」だけを出す（コードは出さない）', async () => {
       const f = fake(state([login()]));
       await show(f);
-      fireEvent.change(await screen.findByPlaceholderText('コード'), { target: { value: ' abc#state ' } });
-      await act(async () => fireEvent.click(within(card()).getByRole('button', { name: '送る' })));
+      fireEvent.change(await screen.findByPlaceholderText('認証コード'), { target: { value: ' abc#state ' } });
+      await act(async () => fireEvent.click(within(card()).getByRole('button', { name: '送信' })));
       expect(f.ops.find((o) => o.t === 'answer')).toEqual({ t: 'answer', askId: 'l1', keys: [], text: 'abc#state' });
       await waitFor(() => expect(screen.getByText('ログインしました')).toBeTruthy());
       expect(screen.queryByText('abc#state')).toBeNull();
@@ -262,13 +262,13 @@ describe('ChatScreen', () => {
     it('コードが断られたら（code-rejected）、欄を aria-invalid にして知らせ、書き直すと外れる', async () => {
       const f = fake(state([login()]), (op) => (op.t === 'answer' ? { ok: false, reason: 'code-rejected' } : { ok: true }));
       await show(f);
-      const input = (await screen.findByPlaceholderText('コード')) as HTMLInputElement;
+      const input = (await screen.findByPlaceholderText('認証コード')) as HTMLInputElement;
       fireEvent.change(input, { target: { value: 'bad' } });
-      await act(async () => fireEvent.click(within(card()).getByRole('button', { name: '送る' })));
-      await waitFor(() => expect((screen.getByPlaceholderText('コード')).getAttribute('aria-invalid')).toBe('true'));
-      expect(screen.getByText('コードが受け付けられませんでした')).toBeTruthy();
-      fireEvent.change(screen.getByPlaceholderText('コード'), { target: { value: 'bad2' } });
-      expect(screen.getByPlaceholderText('コード').getAttribute('aria-invalid')).toBeNull();
+      await act(async () => fireEvent.click(within(card()).getByRole('button', { name: '送信' })));
+      await waitFor(() => expect((screen.getByPlaceholderText('認証コード')).getAttribute('aria-invalid')).toBe('true'));
+      expect(screen.getByText('無効なコードです')).toBeTruthy();
+      fireEvent.change(screen.getByPlaceholderText('認証コード'), { target: { value: 'bad2' } });
+      expect(screen.getByPlaceholderText('認証コード').getAttribute('aria-invalid')).toBeNull();
     });
   });
 });

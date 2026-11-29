@@ -65,3 +65,34 @@ describe('loginCodeRejected', () => {
     expect(loginCodeRejected('● OAuth error という語を本文で話している\n❯ ')).toBe(false);
   });
 });
+
+// 会話の中で /login を打ったときの画面（2.1.332 の実物。URL は架空の値）。URL と入力欄の間に、コピーの案内の行が入る。
+const IN_SESSION = [
+  '  Login',
+  "  Browser didn't open? Use the URL below to sign in (c to copy)",
+  URL_,
+  "  Hold Shift (Option in iTerm2, Fn in Terminal.app) while selecting to use your terminal's native copy",
+  '  Paste code here if prompted',
+  '  ╭────────────────────────────────────────────────────────────────────────────────────────────────────────╮',
+  '  │                                                                                                        │',
+  '  ╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯',
+  '  Esc to cancel',
+].join('\n');
+
+const IN_SESSION_REJECTED = [
+  '  Login',
+  "  ✘ OAuth error: That code wasn't accepted. It may be incomplete, expired, already used, or from an earlier",
+  '    sign-in attempt. Sign in again to get a new code.',
+  '  Press Enter to retry',
+  '  Esc to cancel',
+].join('\n');
+
+describe('会話の中の /login', () => {
+  it('URL と入力欄の間に案内の行があっても URL を読む', () => {
+    expect(parseLoginCode(IN_SESSION)).toEqual({ url: URL_ });
+  });
+  it('誤りの画面（括弧の付かない Press Enter to retry）を見分け、コード入力の画面とは読まない', () => {
+    expect(loginCodeRejected(IN_SESSION_REJECTED)).toBe(true);
+    expect(parseLoginCode(IN_SESSION_REJECTED)).toBeNull();
+  });
+});

@@ -378,7 +378,7 @@ describe('ログインのコードの確認（loginUrl）', () => {
   it('コードが断られた知らせ（code-rejected）の回数を rejected に通す。ほかの断りは数えない', () => {
     expect(row(store({ status: 'waiting', items: [login()], notice: { n: 3, reason: 'code-rejected' } })).rejected).toBe(3);
     expect(row(store({ status: 'waiting', items: [login()], notice: { n: 4, reason: 'ask-mismatch' } })).rejected).toBe(0);
-    expect(view(store({ status: 'waiting', items: [login()], notice: { n: 3, reason: 'code-rejected' } }))!.notice).toMatchObject({ text: 'コードが受け付けられませんでした' });
+    expect(view(store({ status: 'waiting', items: [login()], notice: { n: 3, reason: 'code-rejected' } }))!.notice).toMatchObject({ text: '無効なコードです' });
   });
   it('loginUrl の無い確認は loginUrl を null にする', () => {
     expect(row(store({ status: 'waiting', items: [ask()] })).loginUrl).toBeNull();
