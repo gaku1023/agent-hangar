@@ -21,6 +21,13 @@ describe('hookSettingsJson', () => {
     expect(JSON.parse(hookSettingsJson(o))).toEqual({ hooks: { PreToolUse: entry, PostToolUse: entry, PostToolUseFailure: entry, PermissionRequest: [{ matcher: '*', hooks: [waiting] }] } });
   });
 
+  it('additionalDirectories を渡すと permissions に書き、permissions の allow と deny とも並べる。空なら書かない', () => {
+    expect(JSON.parse(hookSettingsJson({ ...o, additionalDirectories: ['/h/drops'] })).permissions).toEqual({ additionalDirectories: ['/h/drops'] });
+    const permissions = { allow: ['mcp__hangar'], deny: ['Bash'] };
+    expect(JSON.parse(hookSettingsJson({ ...o, permissions, additionalDirectories: ['/h/drops'] })).permissions).toEqual({ ...permissions, additionalDirectories: ['/h/drops'] });
+    expect(JSON.parse(hookSettingsJson({ ...o, additionalDirectories: [] }))).not.toHaveProperty('permissions');
+  });
+
   it('permissions を渡さなければ、鍵ごと足さない（統括でない会話の設定は変わらない）', () => {
     expect(hookSettingsJson(o)).toBe(hookSettingsJson({ ...o, permissions: undefined }));
     expect(JSON.parse(hookSettingsJson(o))).not.toHaveProperty('permissions');

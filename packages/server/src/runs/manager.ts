@@ -476,6 +476,15 @@ export class RunManager {
   }
 
   /**
+   * 添付のある初期プロンプトなら、添付の置き場（hangar の home の drops）を readDirs として返す。
+   * 利用者が addDirs で同じディレクトリを渡していれば、重ねない（--add-dir のまま渡る）。
+   */
+  private dropsReadDirs(prompt: string | undefined, addDirs: string[] | undefined): { readDirs?: string[] } {
+    const dropsDir = path.join(this.deps.home, 'drops');
+    return promptMentionsDrops(prompt, dropsDir) && !addDirs?.includes(dropsDir) ? { readDirs: [dropsDir] } : {};
+  }
+
+  /**
    * 起動するものの指定（agent/types.ts の LaunchSpec）のうち、環境を除いた部分。環境はアカウントを決めた後に launch が足す。
    * エージェントに渡すのは本体のトークンではなく、この run 専用の秘密である。
    * 本体のトークンを渡すと、claude は自分の設定ファイルを読んで共通の /mcp と /api に回れる。
@@ -1040,11 +1049,11 @@ export class RunManager {
     const base = this.baseInput(sessionId, p.id, cwd, params, undefined, { account });
     // 添付つきの初期プロンプトは、ディレクトリ（hangar の home の drops）の中のファイルを指す。
     // ディレクトリは作業ディレクトリの外なので、足さないと claude が読む前に許可を尋ねて止まる。
-    // 足すのは claude に渡す引数だけで、run に残す起動の指定（params）は変えない。画面が覚える addDirs に混ざらないためである。
-    const dropsDir = path.join(this.deps.home, 'drops');
-    const addDirs = promptMentionsDrops(params.prompt, dropsDir) && !base.addDirs?.includes(dropsDir) ? [...(base.addDirs ?? []), dropsDir] : base.addDirs;
+    // 足すのは readDirs（Claude は --settings の additionalDirectories に書く）で、--add-dir ではない。--add-dir だと起動のたびにディレクトリを信頼するかを尋ねる。
+    // run に残す起動の指定（params）は変えない。画面が覚える addDirs に混ざらないためである。
+    const readDirs = this.dropsReadDirs(params.prompt, base.addDirs);
     const bin = this.claudeBin();
-    return this.launch({ sessionId, cwd, kind: 'start', plan: (env) => driver.launch.plan(bin, { kind: 'start', id: sessionUuid }, { ...base, addDirs, env }), params, account });
+    return this.launch({ sessionId, cwd, kind: 'start', plan: (env) => driver.launch.plan(bin, { kind: 'start', id: sessionUuid }, { ...base, ...readDirs, env }), params, account });
   }
 
   /**
@@ -1346,11 +1355,10 @@ export class RunManager {
     const { name, prompt, model, effort, permissionMode, addDirs } = params;
     const given = { ...(name ? { name } : {}), ...(prompt ? { prompt } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(permissionMode ? { permissionMode } : {}), ...(addDirs ? { addDirs } : {}) };
     const base = this.baseInput(newSessionId, s.project_id, cwd, given, s.id, { account });
-    const dropsDir = path.join(this.deps.home, 'drops');
-    const dirs = promptMentionsDrops(prompt, dropsDir) && !base.addDirs?.includes(dropsDir) ? [...(base.addDirs ?? []), dropsDir] : base.addDirs;
+    const readDirs = this.dropsReadDirs(prompt, base.addDirs);
     if (name?.trim()) setSessionName(this.db, this.deps.deviceId, newSessionId, name.trim());
     const bin = this.claudeBin();
-    return this.launch({ sessionId: newSessionId, cwd, kind: 'fork', plan: (env) => driver.launch.plan(bin, { kind: 'fork', id: s.provider_session_id, newId: newUuid }, { ...base, addDirs: dirs, env }), params: { projectId: s.project_id ?? undefined, ...given }, account });
+    return this.launch({ sessionId: newSessionId, cwd, kind: 'fork', plan: (env) => driver.launch.plan(bin, { kind: 'fork', id: s.provider_session_id, newId: newUuid }, { ...base, ...readDirs, env }), params: { projectId: s.project_id ?? undefined, ...given }, account });
   }
 
   /** fork が materialize（ID を後から受ける）の道を通る会話か。http の入口が fork と forkMaterialized を呼び分ける。 */

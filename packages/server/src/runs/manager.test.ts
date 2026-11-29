@@ -405,32 +405,45 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
     expect(tmux!.hasSession(r.run.tmuxName)).toBe(true);
   });
 
-  describe('添付のある初期プロンプトは、ディレクトリを --add-dir で渡す', () => {
+  describe('添付のある初期プロンプトは、ディレクトリを --settings の additionalDirectories で渡す', () => {
     const addDirsOf = (args: string[]) => args.flatMap((a, i) => (a === '--add-dir' ? [args[i + 1]!] : []));
+    // --add-dir で渡すと、Claude Code（2.1.332）は起動のたびにディレクトリを信頼するかを尋ねて止まる。settings の additionalDirectories なら尋ねない。
+    const settingsDirsOf = (args: string[]) => {
+      const json = JSON.parse(fs.readFileSync(args[args.indexOf('--settings') + 1]!, 'utf8')) as { permissions?: { additionalDirectories?: string[] } };
+      return json.permissions?.additionalDirectories ?? [];
+    };
     const attach = () => path.join(home, 'drops', '1000-0-a.png');
 
-    it('プロンプトにディレクトリの直下のパスの行があれば、ディレクトリを 1 つ渡す', async () => {
+    it('プロンプトにディレクトリの直下のパスの行があれば、ディレクトリを settings に 1 つ書き、--add-dir には足さない', async () => {
       const r = await make().start({ projectId: 'p1', prompt: `見て\n\n${attach()}` });
       const args = await launchedArgs(r.run.id);
-      expect(addDirsOf(args)).toEqual([path.join(home, 'drops')]);
-      // 可変長のオプションが位置引数（プロンプト）を飲まない。
+      expect(settingsDirsOf(args)).toEqual([path.join(home, 'drops')]);
+      expect(addDirsOf(args)).toEqual([]);
       expect(args.at(-2)).toBe(`見て\n\n${attach()}`);
     });
-    it('利用者の addDirs が先で、ディレクトリは後ろに 1 度だけ足す', async () => {
+    it('利用者の addDirs は --add-dir のまま渡し、ディレクトリは settings に書く', async () => {
       const r = await make().start({ projectId: 'p1', prompt: `見て\n\n'${attach()}'`, addDirs: [cwd] });
-      expect(addDirsOf(await launchedArgs(r.run.id))).toEqual([cwd, path.join(home, 'drops')]);
+      const args = await launchedArgs(r.run.id);
+      expect(addDirsOf(args)).toEqual([cwd]);
+      expect(settingsDirsOf(args)).toEqual([path.join(home, 'drops')]);
     });
-    it('すでにディレクトリを渡していれば重ねない', async () => {
+    it('利用者がディレクトリを addDirs で渡していれば、settings には重ねない', async () => {
       const r = await make().start({ projectId: 'p1', prompt: attach(), addDirs: [path.join(home, 'drops')] });
-      expect(addDirsOf(await launchedArgs(r.run.id))).toEqual([path.join(home, 'drops')]);
+      const args = await launchedArgs(r.run.id);
+      expect(addDirsOf(args)).toEqual([path.join(home, 'drops')]);
+      expect(settingsDirsOf(args)).toEqual([]);
     });
     it('添付の無いプロンプトには足さない', async () => {
       const r = await make().start({ projectId: 'p1', prompt: `${attach()} を見て`, addDirs: [cwd] });
-      expect(addDirsOf(await launchedArgs(r.run.id))).toEqual([cwd]);
+      const args = await launchedArgs(r.run.id);
+      expect(addDirsOf(args)).toEqual([cwd]);
+      expect(settingsDirsOf(args)).toEqual([]);
     });
-    it('プロンプトが無ければ --add-dir は付かない', async () => {
+    it('プロンプトが無ければどちらにも足さない', async () => {
       const r = await make().start({ projectId: 'p1' });
-      expect(addDirsOf(await launchedArgs(r.run.id))).toEqual([]);
+      const args = await launchedArgs(r.run.id);
+      expect(addDirsOf(args)).toEqual([]);
+      expect(settingsDirsOf(args)).toEqual([]);
     });
     it('run に残る起動の指定は、送られたままで、足したディレクトリを含まない', async () => {
       const params = { projectId: 'p1', prompt: attach(), addDirs: [cwd] };

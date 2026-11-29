@@ -53,6 +53,11 @@ export type LaunchSpec = {
   effort?: string;
   worktree?: string;
   addDirs?: string[];
+  /**
+   * hangar が置くファイルのディレクトリ（添付の置き場）。Claude だけが読み、run の --settings の permissions.additionalDirectories に書く。
+   * --add-dir と違い、起動のときにディレクトリを信頼するかを尋ねない。settings を書けなければ --add-dir で渡す。ほかのエージェントは捨てる。
+   */
+  readDirs?: string[];
   /** システムプロンプトに足す段。driver が順につなぐ。 */
   instructions: InjectionEntry[];
   /** hangar の MCP の URL と、この run だけの秘密。ファイルに書くか設定の headers にするかは driver が決める。 */

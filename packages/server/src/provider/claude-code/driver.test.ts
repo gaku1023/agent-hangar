@@ -107,6 +107,18 @@ describe('Claude の driver が AgentDriver の起動の型を満たす', () => 
     d.launch.plan(BIN, { kind: 'start', id: 'u1' }, base);
     expect(Object.keys(hookSettings.mock.lastCall![2]).sort()).toEqual(['mcpConfigPath', 'node', 'script']);
   });
+  it('LaunchSpec の readDirs は hook の設定の additionalDirectories に渡し、--add-dir には足さない', () => {
+    const hookSettings = vi.fn((_home: string, _id: string, _input: HookSettingsInput) => '/home/.agent-hangar/hooks/s1.json');
+    const d = driverWith({ files: { mcpConfig: () => mcpConfigPath, hookSettings } });
+    const argv = d.launch.plan(BIN, { kind: 'start', id: 'u1' }, { ...base, addDirs: ['/a'], readDirs: ['/home/.agent-hangar/drops'] }).argv;
+    expect(hookSettings).toHaveBeenLastCalledWith('/home/.agent-hangar', 's1', expect.objectContaining({ additionalDirectories: ['/home/.agent-hangar/drops'] }));
+    expect(argv.flatMap((a, i) => (a === '--add-dir' ? [argv[i + 1]] : []))).toEqual(['/a']);
+  });
+  it('hook の設定を書けなければ、readDirs は --add-dir で渡す（添付を読めなくしない）', () => {
+    const d = driverWith({ report: vi.fn(), files: { mcpConfig: () => mcpConfigPath, hookSettings: () => { throw new Error('disk'); } } });
+    const argv = d.launch.plan(BIN, { kind: 'start', id: 'u1' }, { ...base, addDirs: ['/a'], readDirs: ['/d'] }).argv;
+    expect(argv.flatMap((a, i) => (a === '--add-dir' ? [argv[i + 1]] : []))).toEqual(['/a', '/d']);
+  });
   it('hook の設定を書けなくても起動する。--settings を省き、失敗を知らせる', () => {
     const report = vi.fn();
     const d = driverWith({ report, files: { mcpConfig: () => mcpConfigPath, hookSettings: () => { throw new Error('disk'); } } });

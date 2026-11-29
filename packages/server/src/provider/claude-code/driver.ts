@@ -102,9 +102,9 @@ export function createClaudeDriver(deps: ClaudeDriverDeps): ClaudeDriver {
    * AskUserQuestion の問いの文を本文より先に受け取る hook の設定を書く（launch/hookSettings.ts）。
    * 書けなくても起動は止めない。問いの文は今までどおり本文から取る。
    */
-  const hookSettings = (sessionId: string, mcpConfigPath: string, permissions?: { allow: string[]; deny: string[] }): string | undefined => {
+  const hookSettings = (sessionId: string, mcpConfigPath: string, permissions?: { allow: string[]; deny: string[] }, readDirs?: string[]): string | undefined => {
     try {
-      return files.hookSettings(deps.home, sessionId, { node: deps.nodeBin(), script: deps.hookScript(), mcpConfigPath, ...(permissions ? { permissions } : {}) });
+      return files.hookSettings(deps.home, sessionId, { node: deps.nodeBin(), script: deps.hookScript(), mcpConfigPath, ...(permissions ? { permissions } : {}), ...(readDirs?.length ? { additionalDirectories: readDirs } : {}) });
     } catch (e) {
       deps.report('hook-settings', e);
       return undefined;
@@ -123,19 +123,22 @@ export function createClaudeDriver(deps: ClaudeDriverDeps): ClaudeDriver {
       plan(bin: string, mode: SessionMode, spec: LaunchSpec): LaunchPlan {
         const launchMode = launchModeOf(mode);
         const mcpConfigPath = files.mcpConfig(deps.home, spec.hangarSessionId, spec.mcp.url, spec.mcp.secret);
+        const settingsPath = hookSettings(spec.hangarSessionId, mcpConfigPath, spec.permissions, spec.readDirs);
+        // settings を書けなかったときは、hangar の置き場も --add-dir で渡す。起動のときに尋ねられても、添付は読める。
+        const addDirs = settingsPath === undefined && spec.readDirs?.length ? [...(spec.addDirs ?? []), ...spec.readDirs] : spec.addDirs;
         const argv = [bin, ...buildClaudeArgs({
           mode: launchMode,
           // 段の文は末尾の改行まで含むので、区切りを足さずにつなぐ（launch/injection.ts の renderInjection と同じ文になる）。
           systemPrompt: spec.instructions.map((e) => e.text).join(''),
           mcpConfigPath,
-          settingsPath: hookSettings(spec.hangarSessionId, mcpConfigPath, spec.permissions),
+          settingsPath,
           name: spec.name,
           prompt: spec.prompt,
           model: spec.model,
           effort: spec.effort,
           permissionMode: spec.mode,
           worktree: spec.worktree,
-          addDirs: spec.addDirs,
+          addDirs,
           remoteControl: spec.remoteControl,
         })];
         return { argv, env: {}, unset: unsetFor(deps.droppedEnv, spec.env), watchRemoteUrl: spec.remoteControl != null };
