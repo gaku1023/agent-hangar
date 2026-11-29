@@ -11,3 +11,19 @@ describe('サイドバーの丸の位置の CSS', () => {
     for (const m of rules) for (const sel of m[1]!.split(',')) expect(sel.trim()).toMatch(/\.side-live-seat\[data-fold='true'\] > \.dot$/);
   });
 });
+
+describe('サイドバーの中断した行の CSS', () => {
+  const base = read('./base.css');
+  it('点の白抜きと名前の薄さは、状態の変化の長さと曲線（トークン）で移る', () => {
+    expect(base).toMatch(/\.side-live-seat > \.dot \{[^}]*background var\(--dur-state\) var\(--ease-state\)/);
+    expect(base).toMatch(/\.side-live-row \.side-live-name \{[^}]*color var\(--dur-state\) var\(--ease-state\)/);
+    expect(base).toMatch(/\.side-live-row\[data-interrupted='true'\] \.dot \{[^}]*background: transparent[^}]*box-shadow: inset 0 0 0 1\.5px var\(--ended\)/);
+    expect(base).toMatch(/\.side-live-row\[data-interrupted='true'\] \.side-live-name \{[^}]*color: var\(--ink-3\)/);
+  });
+  it('トークンは 240ms と cubic-bezier(0.2, 0.8, 0.2, 1)、reduced motion では 0', () => {
+    const tokens = read('./tokens.css');
+    expect(tokens).toContain('--dur-state: 240ms;');
+    expect(tokens).toContain('--ease-state: cubic-bezier(0.2, 0.8, 0.2, 1);');
+    expect(tokens).toMatch(/prefers-reduced-motion: reduce\) \{[^}]*--dur-state: 0ms/);
+  });
+});
