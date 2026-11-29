@@ -2,12 +2,14 @@ import { contextGaugeOf, type ContextGauge } from './contextGauge.ts';
 import { asideOf } from '../lib/aside.ts';
 import { agentIconsOn, agentOfSession } from './agentIcon.ts';
 import { presentSessionMenu, type SessionMenuProps } from './sessionMenu.ts';
-import { type AgentIconKind, type AgentUsageDto, type IndexProgressDto, type LiveStatus, type Route, type SessionDto, type SessionLockDto, type StopReason, type SyncStateKind, type SyncStatusDto, type Translate, type UsageDto, liveWithLimit, quietLive, resetAtText, stopReasonOf, usageAt } from '@agent-hangar/shared';
+import { isReturnOn, isReturnTime, overdueDays, type AgentIconKind, type AgentUsageDto, type IndexProgressDto, type LiveStatus, type Route, type SessionDto, type SessionLockDto, type StopReason, type SyncStateKind, type SyncStatusDto, type Translate, type UsageDto, liveWithLimit, quietLive, resetAtText, stopReasonOf, usageAt } from '@agent-hangar/shared';
 import type { State } from '../mediator/types.ts';
 import { accountList, accountOfSession, currentAccount, hotSessions, isOrchestratorSession, interruptedSessionIds, liveSessionIds, remoteLockOf, runningSessionIds, sidebarOtherPcsOn, remoteAsideOf, remoteLiveOf, remoteReasonOf, shownReason, unreadOf, unreadSessionIds, waitingAnywhereIds, type Store } from '../store/store.ts';
 import { codexAccountIdOfSession, presentAccounts, presentAgentUsage, presentCodexAccounts, type AccountGauge, type AccountView, type AgentUsageView } from './accounts.ts';
 import { durationLabel, indexProgressLabel, relativeTime, resetsLabel } from './format.ts';
 import { interruptMark } from './interrupted.ts';
+import { returnsNow } from './home.ts';
+import { returnKey, returnOnLabel } from './row.ts';
 import { translatorOf, storeLanguage } from './i18n.ts';
 import { presentOverlap } from './overlap.ts';
 import { descendantsEnd, nestOrder, spawnFoldKey, spawnParentOf, type NestDot } from './spawnTree.ts';
@@ -112,6 +114,8 @@ export type SideLiveRow = {
   rep?: string;
   /** この行が、別の PC で動く子（呼び出し元の下に入れ子になる）のとき、その PC の名前のラベル（案 3A）。ended は結び付きが終わったこと（線を破線にして灰色にする）。同じ PC の子と、他の PC から見た子は持たない。 */
   peer?: { name: string; ended: boolean };
+  /** 戻る時点が来た Paused の行。点は止まった点（Paused の色）、右端に戻る日の語（「今日 10:00」）を出す。実行中の行は持たない。 */
+  returning?: { label: string };
   /** 中断した会話（PC の再起動や tmux の停止で落ちたもの）の行。点は白抜き、名前は薄く、右に「中断」を出す。実行中の行は持たない。 */
   interrupted?: { label: string; title: string };
   /** 今の context の量。状態の点のまわりの輪になる。量の無い行は持たない。 */
@@ -261,6 +265,11 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   // 中断した会話は、動いていなくてもグループの元の席に残す（覚えた席が無ければ、そのグループの末尾）。
   const cutIds = new Set(interruptedSessionIds(store).filter((id) => !pinnedSet.has(id)));
   live.push(...cutIds);
+  // 戻る時点が来た Paused（ホームの今日戻ると同じ集合、home.ts の returnsNow）は、動いている行に無ければ、グループの末尾に足す。
+  const liveNow = new Set(live);
+  const returning = hotSessions(store.sessions).filter((s) => !pinnedSet.has(s.id) && !liveNow.has(s.id) && !isOrchestratorSession(s) && returnsNow(store, s, now)).sort((a, b) => returnKey({ returnOn: a.state?.returnOn ?? null, returnTime: a.state?.returnTime ?? null }).localeCompare(returnKey({ returnOn: b.state?.returnOn ?? null, returnTime: b.state?.returnTime ?? null })) || a.id.localeCompare(b.id)).map((s) => s.id);
+  const returningSet = new Set(returning);
+  live.push(...returning);
   const here = new Set([...live, ...pinned]);
   // 別の PC で動かしている子は、この PC の run も live も持たない。親がここで動いている間だけ、親の下に出す。
   // 子の動きは分からないので動きの印は持たせず、PC のラベルで示す。結び付きが終わった子も、切り離していなければ出す。
@@ -274,7 +283,8 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   const parentOf = (id: string): string | null => { const p = spawnParentOf(store.sessions, id); return p !== null && pinnedSet.has(p) ? null : p; };
   const on = new Set(live);
   const known = new Set(state.sidebarOrder);
-  const order = [...state.sidebarOrder.filter((id) => on.has(id)), ...live.filter((id) => !known.has(id))];
+  // 戻る行は覚えた席があっても末尾に置く（上の行を動かさない）。
+  const order = [...state.sidebarOrder.filter((id) => on.has(id) && !returningSet.has(id)), ...live.filter((id) => !known.has(id) && !returningSet.has(id)), ...returning];
   const current = state.screen.name === 'session' ? state.screen.id : null;
   const icons = agentIconsOn(store);
   const local = runningSessionIds(store);
@@ -288,6 +298,13 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
       const shown = quietLive(remoteLiveOf(lock), s.state?.status, s.woke);
       const reason = remoteReasonOf(lock, shown);
       return { id, name: s.name ?? t('common.label.noName'), live: shown, aside: asideOf(shown, remoteAsideOf(lock)) !== null, reason, ...waitedOf(remoteWaited(t, lock, shown, reason, now)), current: id === current, menu: presentSessionMenu(store, s, t), unread: unreadOf(store, id)?.count ?? 0, lockTitle: t(lock.stale ? 'session.lock.stale' : 'session.lock.running', { device: lock.deviceName }), ...(lock.stale ? { stale: true as const } : {}), ...(icons ? { agent: agentOfSession(store, s) } : {}), ...peerInOf(store, id, t), peer: { name: lock.deviceName, ended: lock.stale }, ...ctxOf(store, s) };
+    }
+    if (returningSet.has(id)) {
+      const on = s.state?.returnOn ?? null;
+      const r = on !== null && isReturnOn(on) ? on : null;
+      const time = r !== null && typeof s.state?.returnTime === 'string' && isReturnTime(s.state.returnTime) ? s.state.returnTime : null;
+      // 語はホームの今日戻ると同じ（returnOnLabel）。分で変わる「N 分過ぎ」は使わず、戻る時刻のままにする。
+      return { id, name: s.name ?? t('common.label.noName'), live: null, aside: false, reason: null, waited: null, current: id === current, menu: presentSessionMenu(store, s, t), unread: unreadOf(store, id)?.count ?? 0, returning: { label: returnOnLabel(t, r, r ? overdueDays(r, now) : null, time) }, ...(icons ? { agent: agentOfSession(store, s) } : {}), ...ctxOf(store, s) };
     }
     const aside = asideOf(s.live, s.liveAside);
     // 点と「待ち N 分」は、入力待ちの数え方と同じ規則（shownLive）で決める。Done と Archived にした入力待ちは、行は残すが休みとして出す。
@@ -348,7 +365,7 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   }).map((g, i) => ({ g, i, at: firstSeat(g.key) })).sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.g);
   const rows = groups.flatMap((g) => g.rows);
   const alive = rows.filter((r) => !r.dim);
-  return { count: alive.filter((r) => !r.interrupted).length, ids: alive.map((r) => r.id), rows, groups, pins: pinned.map(rowOf) };
+  return { count: alive.filter((r) => !r.interrupted && !r.returning).length, ids: alive.map((r) => r.id), rows, groups, pins: pinned.map(rowOf) };
 }
 
 /** サイドバーの行の右端の語。入力待ちと許可待ちは待った時間、使用制限はリセットの時刻、リセット済みはその語。 */

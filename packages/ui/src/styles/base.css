@@ -231,6 +231,9 @@ a:hover { text-decoration: underline; }
 .side-live-row .side-live-name { transition: color var(--dur-state) var(--ease-state); }
 .side-live-row[data-interrupted='true'] .dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ended); }
 .side-live-row[data-interrupted='true'] .side-live-name { color: var(--ink-3); }
+.side-live-row[data-returning='true'] .dot { background: var(--st-paused); box-shadow: none; }
+.side-live-row[data-returning='true'] .side-live-name { color: var(--ink-2); }
+.side-live-return { flex: none; font-size: var(--fs-xs); font-weight: 600; color: color-mix(in srgb, var(--st-paused) 70%, var(--ink)); white-space: nowrap; }
 .side-live-cut { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 .side-live-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 名前の右端のエージェントのアイコン。一覧の行と同じ幅の枠に置く。 */
