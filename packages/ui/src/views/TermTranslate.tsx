@@ -34,7 +34,7 @@ export function TermTranslations(props: { host: TerminalHost; tabId: string; rep
       if (dead || ctl.current) return;
       const term = host.rewrite?.(tabId);
       if (!term) return;
-      ctl.current = createReplyRewrites(term, api, (list) => { if (!dead) setPlaced(list); }, { fade: motionOn() });
+      ctl.current = createReplyRewrites(term, { cached: (text) => api.cached(text), translate: (text) => api.translate(text).then((r) => (typeof r === 'string' ? r : null)) }, (list) => { if (!dead) setPlaced(list); }, { fade: motionOn() });
       ctl.current.setOriginal(origRef.current);
       ctl.current.setReplies(replies.current);
       ctl.current.setFields(fields.current);

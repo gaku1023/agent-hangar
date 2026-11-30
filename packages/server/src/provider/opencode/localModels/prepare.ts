@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { LaunchPrepChoice } from '@agent-hangar/shared';
+import type { LaunchPrepChoice, RamItem, RamLimitRefusal } from '@agent-hangar/shared';
 import type { LaunchPrep } from '../../../runs/launchPrep.ts';
+import { pickEvictions } from '../../../ram/evictions.ts';
+import type { RamPort } from '../../../ram/link.ts';
+import { RamLimitError } from '../../../ram/refusal.ts';
 import { deviceOrigin } from './available.ts';
 import { LmStudio, type LmModel } from './lmstudio.ts';
-import { planLocalModels, type OwnedInstance, type PlanAction, type WantedModel } from './plan.ts';
+import { planLocalModels, type OwnedInstance, type Plan, type PlanAction, type WantedModel } from './plan.ts';
 
 /**
  * 起動前に、会話が使うローカルのモデルを LM Studio に足りる長さで載せる（docs/design.md「起動前の準備」）。
@@ -23,6 +26,10 @@ export type LocalModelsDeps = {
   isRunning: (hangarSessionId: string) => boolean;
   totalmem?: () => number;
   fetch?: typeof fetch;
+  /** RAM の使用量と上限を見る口（ram/link.ts）。上限が入っているとき（snapshot の limitBytes）は、物理メモリの 8 割の代わりに上限で決める。渡さないか上限なしなら、今までどおり。 */
+  ram?: () => RamPort | null;
+  /** 記録のモデルを最後に使った時刻（IdleUnloadWatch.lastUsedAt）。外す順（古い順）に使う。 */
+  lastUsedAt?: (e: Pick<LedgerEntry, 'origin' | 'instanceId'>) => number | null;
 };
 
 /**
@@ -129,14 +136,21 @@ async function prepareAt(deps: LocalModelsDeps, input: PrepareInput, origin: str
   input.prep.throwIfCancelled();
   if (!models) return [];
   const ledger = pruneLedger(readLedger(deps.home), origin, models);
-  const owned = new Map<string, OwnedInstance>(ledger.filter((e) => e.origin === origin).map((e) => [e.instanceId, { protected: e.sessions.some((s) => s !== input.hangarSessionId && deps.isRunning(s)) }]));
+  const owned = new Map<string, OwnedInstance>(ledger.filter((e) => e.origin === origin).map((e) => [e.instanceId, { protected: e.sessions.some((s) => s !== input.hangarSessionId && deps.isRunning(s)), lastUsedAt: deps.lastUsedAt?.(e) ?? null }]));
+  // RAM の上限があれば、LM Studio 以外（翻訳、音声、エンジン）の分を引いた残りを LM Studio の枠にする。無ければ今までどおり物理メモリの 8 割。
+  const port = deps.ram?.() ?? null;
+  const snap = port ? await port.snapshot().catch(() => null) : null;
+  const limit = snap?.limitBytes ?? null;
+  const othersBytes = limit !== null && snap ? snap.items.filter((i) => i.kind !== 'lmstudio').reduce((n, i) => n + i.bytes, 0) : 0;
   const plan = planLocalModels({
     wanted, models, owned, choice: input.choice, reloadShort: input.reloadShort,
     context: deps.context(),
-    memLimitBytes: (deps.totalmem ?? os.totalmem)() * MEMORY_SHARE,
+    memLimitBytes: limit !== null ? Math.max(0, limit - othersBytes) : (deps.totalmem ?? os.totalmem)() * MEMORY_SHARE,
   });
   // 計画は LM Studio の名前で考える。勧めるモデルは、答えにそのまま入れられるよう opencode の指定に直す。
   if (plan.ask) input.prep.ask(plan.ask.kind === 'memory' ? { ...plan.ask, suggestRef: refs.get(plan.ask.suggest) ?? plan.ask.suggest } : plan.ask);
+  // 上限があるときは、LM Studio だけで決めた外し方を捨て、全項目を古い順に 1 回で選び直す。
+  const actions = port && snap && limit !== null && !plan.ask ? await fitWithinLimit(port, snap.items, limit, plan.actions, models, input.choice) : plan.actions;
   let entries = ledger;
   const save = () => { writeLedger(deps.home, entries); };
   // 足りていたもののうち hangar が載せたものは、この会話も使うと記録する（ほかの会話の起動で外されないため）。
@@ -146,13 +160,45 @@ async function prepareAt(deps: LocalModelsDeps, input: PrepareInput, origin: str
     }
   }
   // 外すのは今やる（場所を空ける）。載せるのは、会話の始まりに要るものだけ今やり、残りは返す。
-  const deferred = plan.actions.filter((a) => a.kind !== 'unload' && !isNow(a.model));
+  const deferred = actions.filter((a) => a.kind !== 'unload' && !isNow(a.model));
   try {
-    for (const a of plan.actions) if (!deferred.includes(a)) entries = await run(lm, input, origin, a, entries);
+    for (const a of actions) if (!deferred.includes(a)) entries = await run(lm, input, origin, a, entries);
   } finally {
     save();
   }
   return deferred;
+}
+
+/**
+ * 上限があるとき、載せる分（needBytes）を足して上限に収まるよう、snapshot の全項目（LM Studio、翻訳、音声）から、
+ * hangar のもので使用中でないものを、最後に使ったのが古い順に 1 回で選ぶ（ram/evictions.ts の pickEvictions）。
+ * 選ばれた LM Studio のインスタンスは unload の計画として返し、それ以外は RamPort.stop で止める。
+ * 計画が LM Studio だけで決めた unload は、利用者が外してよいと答えたもの以外は捨てる（二重に外さないため）。
+ * 足りなければ何も外さず何も止めず、RamLimitError（断り）を投げる。
+ */
+async function fitWithinLimit(port: RamPort, items: RamItem[], limit: number, planned: PlanAction[], models: LmModel[], choice: LaunchPrepChoice): Promise<PlanAction[]> {
+  const loads = planned.filter((a): a is Extract<PlanAction, { kind: 'load' | 'reload' }> => a.kind !== 'unload');
+  if (!loads.length) return planned;
+  const answered = new Set(choice.unload ?? []);
+  const kept = planned.filter((a) => a.kind !== 'unload' || answered.has(a.instanceId));
+  // 外す（載せ直す）instance は、すでに空く分として項目から引き、載せ直す分は必要量に入れる。
+  const leaving = new Set(kept.flatMap((a) => (a.kind === 'load' ? [] : [`lmstudio:${a.instanceId}`])));
+  const rest = items.filter((i) => !leaving.has(i.id));
+  const needBytes = loads.reduce((n, a) => n + (models.find((m) => m.key === a.model)?.sizeBytes ?? 0), 0);
+  const refusal = (): RamLimitRefusal => ({
+    code: 'ram-limit', limitBytes: limit, totalBytes: items.reduce((n, i) => n + i.bytes, 0), needBytes,
+    ...(loads[0] ? { model: loads[0].model } : {}),
+  });
+  const pick = pickEvictions(rest, { limitBytes: limit, needBytes });
+  if ('refuse' in pick) throw new RamLimitError(refusal());
+  const here = new Set(models.flatMap((m) => m.instances.map((x) => x.id)));
+  const unloads: PlanAction[] = [];
+  for (const it of pick.evict) {
+    const id = it.kind === 'lmstudio' ? it.id.slice('lmstudio:'.length) : null;
+    if (id !== null && here.has(id)) { unloads.push({ kind: 'unload', model: it.name, instanceId: id }); continue; }
+    if (!(await port.stop(it.id)).ok) throw new RamLimitError(refusal());
+  }
+  return [...unloads, ...kept];
 }
 
 /** 記録のうち、その宛先で今は載っていないもの（利用者が外した、LM Studio を再起動た）を捨てる。 */

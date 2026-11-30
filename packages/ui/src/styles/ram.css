@@ -1,0 +1,32 @@
+/* 設定の「RAM」の節（試作 A）。色はトークン、長さと曲線は tokens.css から引く。 */
+.ram-total { display: flex; align-items: baseline; gap: calc(var(--u) * 1.5); font-variant-numeric: tabular-nums; }
+.ram-big { font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; transition: color var(--dur-state) var(--ease-state); }
+.ram-of { color: var(--ink-3); font-size: var(--fs-sm); }
+.settings-group > section[data-over] .ram-big { color: var(--ctx-alert); }
+
+.ram-bar { position: relative; height: 14px; margin: calc(var(--u) * 2.5) 0 var(--u); border-radius: 7px; background: var(--surface-2); }
+.ram-bar-in { display: flex; height: 100%; border-radius: 7px; overflow: hidden; }
+.ram-seg { height: 100%; flex: none; border-right: 1px solid var(--surface); transition: width var(--dur) var(--ease-out); }
+.ram-seg[data-ext] { background: repeating-linear-gradient(135deg, var(--seg-ext) 0 3px, var(--seg-ext-2) 3px 6px); }
+.ram-limit { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; cursor: ew-resize; touch-action: none; transition: left var(--dur) var(--ease-out), opacity var(--dur-state) var(--ease-state); }
+.ram-limit::after { content: ''; position: absolute; top: -4px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+.ram-limit[data-drag] { transition: opacity var(--dur-state) var(--ease-state); }
+.ram-limit[data-off] { opacity: 0; pointer-events: none; }
+.ram-scale { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+.ram-rows { margin-top: calc(var(--u) * 2); }
+.ram-rows + .ram-rows { margin-top: calc(var(--u) * 3.5); }
+.ram-row { display: flex; align-items: center; gap: calc(var(--u) * 2.5); min-height: 40px; padding: var(--u) 0; border-top: 1px solid var(--line); }
+.ram-rows > .ram-row-wrap:first-child > .ram-row { border-top: 0; }
+.ram-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.ram-dot[data-ext] { background: repeating-linear-gradient(135deg, var(--seg-ext) 0 2px, var(--seg-ext-2) 2px 4px); }
+.ram-name { flex: 1 1 auto; min-width: 0; }
+.ram-name b { font-weight: 600; }
+.ram-sub { display: flex; gap: var(--u); font-size: var(--fs-xs); color: var(--ink-3); }
+.ram-busy { color: var(--st-paused); font-weight: 600; }
+.ram-size { flex: none; width: 64px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ram-rows[data-ext] .ram-size, .ram-rows[data-ext] .ram-name b { color: var(--ink-2); }
+.ram-act { flex: none; min-width: 52px; }
+.ram-act-gap { flex: none; width: 52px; }
+.ram-slider { padding-top: var(--u); }
+.ram-slider input[type='range'] { width: 100%; accent-color: var(--accent); }

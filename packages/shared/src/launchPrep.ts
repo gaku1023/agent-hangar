@@ -3,6 +3,8 @@
  * 段は 2 種類。local-model は LM Studio のモデルを足りる長さで載せる段、command は接続先の準備のコマンドを走らせる段。
  * 画面は起動のたびに作る鍵（key）で進みを受け取る。鍵は起動の要求（LaunchParams.prepKey）に添えて送る。
  */
+import type { RamLimitRefusal } from './ram.ts';
+
 export type LaunchPrepPhase = 'running' | 'ready' | 'failed' | 'asking' | 'cancelled';
 export type LaunchPrepStepKind = 'local-model' | 'local-server' | 'command';
 export type LaunchPrepStepState = 'running' | 'done' | 'skipped' | 'failed';
@@ -54,6 +56,8 @@ export type LaunchPrepDto = {
   ask: LaunchPrepAsk | null;
   /** 失敗の理由（phase が failed のとき）。 */
   reason: string | null;
+  /** RAM の上限を超えるため断ったとき（phase が failed）の断りの型。画面は reason でなくこれから文を作る。 */
+  refusal?: RamLimitRefusal;
   /** 準備している会話の ID。画面が自分で起動していない準備（MCP の起動）を会話に結び付ける。分からなければ無い。 */
   sessionId?: string;
 };

@@ -24,6 +24,7 @@ import { opencodeShareFor } from '../share/opencode.ts';
 import { permissionPresetFor } from '../provider/opencode/permissionPreset.ts';
 import { LocalModelListing } from '../provider/opencode/localModels/available.ts';
 import { LmServerStarter } from '../provider/opencode/localModels/serverStart.ts';
+import { ramLink } from '../ram/link.ts';
 import { ProviderPreps } from '../provider/opencode/providerPrep.ts';
 import { msg, render } from '../i18n/message.ts';
 import { safeErrorText } from '../runs/manager.ts';
@@ -105,7 +106,8 @@ export function bootAgents(
       return opencodeShareFor({ cwd: spec.cwd, home: home.home, homeDir: os.homedir(), claudeDir: configDir ?? home.claudeDir, claudeJsonPath: claudeJsonFor(configDir, os.homedir()), env: process.env, share: opencodeShareOf(home.settings.current) });
     },
     // 起動前に LM Studio のモデルを整える。長さは設定から、呼ばれた時点の値を読む。
-    localModels: { home: home.home, context: () => localContextOf(home.settings.current) },
+    // RAM の上限と最後に使った時刻は、後で作る部品の口（ram/link.ts）から、呼ばれた時点で読む。
+    localModels: { home: home.home, context: () => localContextOf(home.settings.current), ram: () => ramLink.port, lastUsedAt: (e) => ramLink.lastUsedAt?.(e) ?? null },
     // 起動前に、会話のモデルがこの PC の LM Studio などにあるかを聞く。無いモデルでは起動しない。
     localListing: new LocalModelListing(),
     // 起動前に断る文に入れる、この PC の名前（#698）。

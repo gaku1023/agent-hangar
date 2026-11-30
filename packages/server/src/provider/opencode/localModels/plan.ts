@@ -16,7 +16,11 @@ import type { LmModel } from './lmstudio.ts';
  */
 export type WantedModel = { model: string; uses: string[]; limit: number | null; later?: boolean };
 /** hangar が載せた instance。protected は、ほかの動いている会話が使っていること。 */
-export type OwnedInstance = { protected: boolean };
+export type OwnedInstance = {
+  protected: boolean;
+  /** 最後に使った時刻。外す順（古い順）に使う。分からなければ null か無しで、最も古い扱いにする。 */
+  lastUsedAt?: number | null;
+};
 
 export type PlanInput = {
   wanted: WantedModel[];
@@ -84,8 +88,9 @@ export function planLocalModels(p: PlanInput): Plan {
       const suggest = (wanted.find((w) => w.uses.includes('$session')) ?? wanted[0]!).model;
       return { actions: [], ask: { kind: 'memory', models: wanted.map((w) => ({ model: w.model, uses: w.uses, sizeBytes: size(w.model) })), totalBytes: wantedTotal, limitBytes: p.memLimitBytes, suggest, suggestRef: suggest } };
     }
-    // hangar が載せて今は使っていないもの、答えで外してよいと言われたものを、大きい順に外す。
-    for (const o of [...others].sort((a, b) => size(b.m.key) - size(a.m.key))) {
+    // hangar が載せて今は使っていないもの、答えで外してよいと言われたものを、最後に使ったのが古い順（同じなら大きい順）に外す。
+    const usedAt = (id: string): number => p.owned.get(id)?.lastUsedAt ?? -Infinity;
+    for (const o of [...others].sort((a, b) => (usedAt(a.id) === usedAt(b.id) ? size(b.m.key) - size(a.m.key) : usedAt(a.id) < usedAt(b.id) ? -1 : 1))) {
       if (total <= p.memLimitBytes) break;
       if (mayUnload(o.id)) {
         unloads.push({ kind: 'unload', model: o.m.key, instanceId: o.id });

@@ -50,6 +50,9 @@ export class VoiceHelper extends EventEmitter {
 
   get status(): VoiceHelperStatus { return this.state; }
 
+  /** 動いている補助の pid。動いていなければ null（RAM の測りに使う）。 */
+  get pid(): number | null { return this.child?.pid ?? null; }
+
   start(): void {
     if (this.bin === null || this.child) return;
     this.stopping = false;

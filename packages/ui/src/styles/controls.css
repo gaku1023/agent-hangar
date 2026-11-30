@@ -400,6 +400,7 @@ textarea.launch-input { height: auto; padding: calc(var(--u) * 2) calc(var(--u) 
 .launch-card[data-tone='bad'] { --k: var(--error); }
 .launch-card-h { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .launch-card-b { color: var(--ink-2); overflow-wrap: anywhere; }
+.launch-card-figures { font-variant-numeric: tabular-nums; }
 .launch-card-acts { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 0.5); }
 /* 下端の一言（そのまま ⌘↵ で）。キャンセルと起動の間の余白に右寄せで置く。 */
 .dialog-hint { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--ink-3); text-align: right; }

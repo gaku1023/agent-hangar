@@ -1043,6 +1043,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           if (!(agent === 'codex' ? codexEnabledOf(store.settings ?? {}) : opencodeEnabledOf(store.settings ?? {}))) continue;
           deps.api.sharePreview(agent).then((d) => setStore({ ...store, sharePreview: { ...store.sharePreview, [agent]: d } })).catch(() => undefined);
         }
+        deps.api.ram().then((r) => setStore({ ...store, ram: r })).catch(() => undefined);
         deps.api.usageAggregate(30).then((a) => setStore({ ...store, usageAggregate: a })).catch(fail);
         deps.api.retention().then((r) => setStore({ ...store, retention: r })).catch(fail);
         // アカウントの認証は、この呼び出しで読まれる（節に出るメールとプラン）。
@@ -1052,6 +1053,11 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         // Worker の PC の一覧。同期していなければサーバが off を返す。
         cloudMember.run({ op: 'load' });
         loadReadiness();
+        return;
+      // RAM の節。数秒ごとの取り直しなので、取れなくても知らせは出さない（サーバが古い、止まっているなど）。止める操作は、返った snapshot で置き換える。断られた（409、404）ときは取り直す。
+      case 'api.loadRam': deps.api.ram().then((r) => setStore({ ...store, ram: r })).catch(() => undefined); return;
+      case 'api.stopRam':
+        deps.api.stopRam(e.id).then((r) => setStore({ ...store, ram: r })).catch(() => { deps.api.ram().then((r) => setStore({ ...store, ram: r })).catch(() => undefined); });
         return;
       case 'storage.save':
         deps.storage.set(e.key, e.value);

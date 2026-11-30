@@ -167,6 +167,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
     return {
       cached: (text) => translations.get(text) ?? null,
       translate: (text) => api.translate(text).then((r) => {
+        if (r.status === 'error' && r.refusal) return { refusal: r.refusal };
         if (r.status !== 'ok') return null;
         translations.set(text, r.text);
         return r.text;

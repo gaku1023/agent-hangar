@@ -219,7 +219,7 @@ export function NewSessionDialog(props: NewSessionProps) {
       )}
       <WorkerOutdatedBand open={peer?.state === 'worker-outdated'} compat={props.workerCompat ?? null} />
       <LaunchPrepAsk ask={asking} onChoose={submit} />
-      <LaunchPrepFailed reason={failure} title={failure !== null ? prep?.failureTitle ?? null : null} />
+      <LaunchPrepFailed reason={failure} title={failure !== null ? prep?.failureTitle ?? null : null} detail={failure !== null ? prep?.failureDetail : null} action={failure !== null ? prep?.failureAction : null} />
       <LaunchPrepBox open={preparing} view={prep} />
     </Dialog>
   );

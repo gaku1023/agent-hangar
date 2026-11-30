@@ -48,6 +48,7 @@ export * from './promptPaths.ts';
 export * from './agents.ts';
 export * from './agentIcons.ts';
 export * from './launchPrep.ts';
+export * from './ram.ts';
 export * from './launchPrepAskView.ts';
 export * from './contextGauge.ts';
 export * from './providerPrep.ts';

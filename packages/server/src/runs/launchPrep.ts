@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isLaunchPrepKey, type LaunchPrepAction, type LaunchPrepAsk, type LaunchPrepDto, type LaunchPrepStepDto, type LaunchPrepStepKind } from '@agent-hangar/shared';
+import { isLaunchPrepKey, type RamLimitRefusal, type LaunchPrepAction, type LaunchPrepAsk, type LaunchPrepDto, type LaunchPrepStepDto, type LaunchPrepStepKind } from '@agent-hangar/shared';
 
 /**
  * 起動前の準備の進み（docs/design.md「起動前の準備」）。
@@ -87,8 +87,8 @@ export class LaunchPrep {
     this.end('ready');
   }
 
-  fail(reason: string): void {
-    this.end('failed', { reason: clip(reason) });
+  fail(reason: string, refusal?: RamLimitRefusal): void {
+    this.end('failed', { reason: clip(reason), ...(refusal ? { refusal } : {}) });
   }
 
   /** 利用者がやめた。 */

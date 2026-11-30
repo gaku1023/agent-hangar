@@ -31,10 +31,10 @@ describe('設定の目次の「スマホ」', () => {
 });
 
 describe('設定の目次（S1）', () => {
-  it('節は 11 で、一般、スマホ、セッション、要約、クラウド同期、環境、使用量、エージェントの 3 節（Claude Code、Codex、opencode）、Hangar についての順。クラウド同期と Codex と opencode にベータの印', () => {
+  it('節は 12 で、一般、スマホ、セッション、要約、クラウド同期、環境、使用量、RAM、エージェントの 3 節（Claude Code、Codex、opencode）、Hangar についての順。クラウド同期と Codex と opencode にベータの印', () => {
     const p = present(store());
-    expect(p.toc.map((r) => r.id)).toEqual(['general', 'phone', 'sessions', 'summary', 'cloud', 'environment', 'usage', 'agentClaude', 'agentCodex', 'agentOpencode', 'about']);
-    expect(p.toc.map((r) => r.title)).toEqual(['一般', 'スマホ', 'セッション', '要約', 'クラウド同期', '環境', '使用量', 'Claude Code', 'Codex', 'opencode', 'Hangar について']);
+    expect(p.toc.map((r) => r.id)).toEqual(['general', 'phone', 'sessions', 'summary', 'cloud', 'environment', 'usage', 'ram', 'agentClaude', 'agentCodex', 'agentOpencode', 'about']);
+    expect(p.toc.map((r) => r.title)).toEqual(['一般', 'スマホ', 'セッション', '要約', 'クラウド同期', '環境', '使用量', 'RAM', 'Claude Code', 'Codex', 'opencode', 'Hangar について']);
     expect(p.toc.filter((r) => r.beta).map((r) => r.id)).toEqual(['cloud', 'agentCodex', 'agentOpencode']);
     // エージェントの 3 節は「エージェント」の群に入り、行の絵はエージェントの絵になる。
     expect(p.toc.filter((r) => r.group === 'agents').map((r) => [r.id, r.agent])).toEqual([['agentClaude', 'claude-code'], ['agentCodex', 'codex'], ['agentOpencode', 'opencode']]);
@@ -78,7 +78,7 @@ describe('設定の目次（S1）', () => {
   it('デスクトップアプリの中では、「Hangar について」が更新の状態を言う。節の並びはブラウザと同じ', () => {
     const update = { ...initialUpdate(), supported: true, current: '1.4.2', phase: { kind: 'latest' as const }, checkedAt: NOW };
     const p = present(store({ desktop: true, update }));
-    expect(p.toc.map((r) => r.id)).toEqual(['general', 'phone', 'sessions', 'summary', 'cloud', 'environment', 'usage', 'agentClaude', 'agentCodex', 'agentOpencode', 'about']);
+    expect(p.toc.map((r) => r.id)).toEqual(['general', 'phone', 'sessions', 'summary', 'cloud', 'environment', 'usage', 'ram', 'agentClaude', 'agentCodex', 'agentOpencode', 'about']);
     expect(row(p.toc, 'about')).toMatchObject({ title: 'Hangar について', state: '最新', tone: 'default', label: 'Hangar について、最新' });
     expect(row(present(store({ desktop: true, update: { ...update, phase: { kind: 'ready', version: '1.5.0' } } })).toc, 'about')).toMatchObject({ state: '再起動待ち', tone: 'warn' });
     expect(row(present(store({ desktop: true, update: { ...update, phase: { kind: 'failed', step: 'download', version: '1.5.0', reason: 'network' } } })).toc, 'about')).toMatchObject({ state: '失敗', tone: 'warn' });
@@ -160,7 +160,7 @@ describe('設定の目次（S1）', () => {
   });
   it('言語が English なら、節の名前と状態も English で言う', () => {
     const p = present(store({ settings: { ...SETTINGS, language: 'en' } }));
-    expect(p.toc.map((r) => r.title)).toEqual(['General', 'Phones', 'Sessions', 'Summary', 'Cloud sync', 'Environment', 'Usage', 'Claude Code', 'Codex', 'opencode', 'About Hangar']);
+    expect(p.toc.map((r) => r.title)).toEqual(['General', 'Phones', 'Sessions', 'Summary', 'Cloud sync', 'Environment', 'Usage', 'RAM', 'Claude Code', 'Codex', 'opencode', 'About Hangar']);
     expect(row(p.toc, 'cloud').label).toBe('Cloud sync Beta: Sync off');
     expect(row(p.toc, 'agentClaude').state).toBe('Checking');
     expect(row(p.toc, 'agentCodex').state).toBe('Off');
@@ -171,7 +171,7 @@ describe('設定の節の選び方', () => {
   const at = (a: Extract<State['screen'], { name: 'settings' }>['at']) => present(store(), a ? { name: 'settings', at: a } : { name: 'settings' });
   it('URL に節が無ければ「一般」、節の名前ならその節', () => {
     expect(at(undefined).section).toBe('general');
-    for (const s of ['general', 'sessions', 'summary', 'cloud', 'environment', 'usage', 'agentClaude', 'agentCodex', 'agentOpencode', 'about'] as const) expect(at(s).section).toBe(s);
+    for (const s of ['general', 'sessions', 'summary', 'cloud', 'environment', 'usage', 'ram', 'agentClaude', 'agentCodex', 'agentOpencode', 'about'] as const) expect(at(s).section).toBe(s);
     // 連携の節（integrations）は Claude Code の節の別名として読む。
     expect(at('integrations').section).toBe('agentClaude');
   });

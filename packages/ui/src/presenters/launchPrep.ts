@@ -1,4 +1,5 @@
 import { launchPrepAskItems, type LaunchPrepAsk, type LaunchPrepChoice, type LaunchPrepDto, type LaunchPrepPhase, type LaunchPrepStepDto, type Translate } from '@agent-hangar/shared';
+import { ramRefusalLaunch, type RefusalAction } from './ramRefusal.ts';
 
 /**
  * 起動前の準備（docs/design.md「起動前の準備」）を画面の形にする。
@@ -22,6 +23,9 @@ export type LaunchPrepView = {
   ask: LaunchPrepAskView | null;
   /** 失敗の理由。phase が failed のときだけ持ち、理由が無ければ空の文字列である。 */
   failure: string | null;
+  /** RAM の上限による断りのときの数字の行（「合計 + 必要 > 上限」）と、設定を開く操作。断りでなければ null。 */
+  failureDetail: string | null;
+  failureAction: RefusalAction | null;
   /** 失敗のカードの見出し。接続先の準備のコマンドで落ちたらその接続先の名前、ほかはモデルのロードの失敗。 */
   failureTitle: string;
 };
@@ -76,6 +80,7 @@ export function presentLaunchPrep(prep: LaunchPrepDto, t: Translate, model: stri
   const running = prep.steps.find((s) => s.state === 'running');
   const failedRun = prep.steps.find((s) => s.state === 'failed' && s.kind === 'command');
   const failedServer = prep.steps.some((s) => s.state === 'failed' && s.kind === 'local-server');
+  const refusal = prep.refusal ? ramRefusalLaunch(prep.refusal, t) : null;
   return {
     key: prep.key,
     phase: prep.phase,
@@ -87,7 +92,9 @@ export function presentLaunchPrep(prep: LaunchPrepDto, t: Translate, model: stri
       return text === null ? [] : [{ id: s.id, text }];
     }),
     ask: prep.phase === 'asking' && prep.ask ? askOf(prep.ask, t, model) : null,
-    failure: prep.phase === 'failed' ? prep.reason ?? '' : null,
-    failureTitle: failedServer ? t('launchPrep.server.failedTitle') : failedRun ? t('launchPrep.failed.run', { name: failedRun.target }) : t('launchPrep.failed.title'),
+    failure: prep.phase === 'failed' ? refusal?.text ?? prep.reason ?? '' : null,
+    failureDetail: prep.phase === 'failed' ? refusal?.figures ?? null : null,
+    failureAction: prep.phase === 'failed' ? refusal?.action ?? null : null,
+    failureTitle: refusal ? t('launchPrep.failed.title') : failedServer ? t('launchPrep.server.failedTitle') : failedRun ? t('launchPrep.failed.run', { name: failedRun.target }) : t('launchPrep.failed.title'),
   };
 }
