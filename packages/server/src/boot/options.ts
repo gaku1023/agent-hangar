@@ -24,4 +24,9 @@ export type StartOptions = {
   registryIsGone?: IsGone;
   /** Windows の Rust 側の実行ファイル。外のアプリをジョブの外で起動する起動役に使う（external/breakaway.ts）。 */
   launcher?: string;
+  /**
+   * 起動から ready の後しばらくまで CPU の標本を取り、長く止まった回のプロファイルを logs/ に残す（boot/stallWatch.ts）。
+   * 本番の入口（main.ts）だけが立てる。試験は 1 つのプロセスで何度も起動するので取らない。
+   */
+  profileBoot?: boolean;
 };

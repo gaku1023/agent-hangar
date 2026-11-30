@@ -5981,6 +5981,7 @@ UI の出どころには、設定の同期の適用の `apply_config_sync` と�
 `open_log` は決まったファイル `~/.agent-hangar/desktop.log`（無ければ空で作る）を `open`（Windows は `rundll32.exe url.dll,FileProtocolHandler`、サーバが URL を開く形と同じ）に渡すだけで、呼び手からパスは受け取らない。
 `desktop.log` にはRust 側の行（`<ミリ秒> [desktop] …`）とサーバの標準出力と標準エラーが入る。
 起動の段は、Rust 側の `setup`、`boot screen loaded`、`node … server …`、`server answered /health`、`server ready`、`navigating to the server`、`server page loaded` の時刻と、サーバの `agent-hangar ready in …s (index … files) [import …, db …, listen …, wire …, index …, start …]` の区切りごとの経過（`packages/server/src/boot/timeline.ts`）で追える。起動が遅いときに、どの段で止まったかをログだけで切り分けるためである（2026-11-30）。
+サーバは ready の後も 30 秒、イベントループの止まりを見張り、0.5 秒以上止まるたびに `[boot] event loop stalled …s at +…s after ready` を書く（`packages/server/src/boot/stallWatch.ts`）。起動から見張りの終わりまではプロセスの中で CPU の標本を取り（`node:inspector` の Session。外へポートを開かない）、1 秒以上止まったか起動に 3 秒以上かかった回だけ、`~/.agent-hangar/logs/boot-<UTC の時刻>.cpuprofile`（新しい 3 つを残す）を保存し、時間を使った関数の上位を `[boot] busiest functions …` に書く。ready を出した後も /health が 4 秒ほど応えない起動が見つかり、何が止めているかは、その場で標本を取らないと分からなかったためである。本番の入口（`main.ts`）から起動したときだけ取る。
 Windows では、待ち受けの無い 127.0.0.1 のポートへの接続が断られるまでに約 2 秒かかる。Rust 側の `/health` の問い合わせは、接続の前に TCP の待ち受けの表（`GetExtendedTcpTable`）を読み、居ないと分かれば接続を試さない（`src/listeners.rs`）。それまでは起動のたびに既存のサーバの確かめで 1 秒待っていた。
 サーバは子の起動のときに追記で開いたファイルへ書く。
 Rust 側は 1 行を本文と改行の 1 つの塊にして、追記で開いたファイルへ 1 回の write で書き、Tauri アプリの中のスレッドどうしは錠でも並べる（`src/logfile.rs` の `append_line`）。

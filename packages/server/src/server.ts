@@ -1,6 +1,7 @@
 import type { ToolDeps } from './mcp/tools.ts';
 import { startPathRefFill } from './db/pathRef.ts';
 import { BootTimeline } from './boot/timeline.ts';
+import { startBootProfiler, watchBootStalls } from './boot/stallWatch.ts';
 import { launchScheduled, waitScheduled } from './schedule/launch.ts';
 import { wakePaused } from './sessions/wakePaused.ts';
 import { ScheduleRunner } from './schedule/runner.ts';
@@ -104,6 +105,8 @@ export function installShutdown(
  */
 export async function startServer(opts: StartOptions = {}): Promise<{ close(): Promise<void>; port: number }> {
   const boot = new BootTimeline(performance.now());
+  // 起動の CPU の標本。ready の後の見張り（watchBootStalls）が止める。
+  const profiler = opts.profileBoot ? startBootProfiler() : null;
   // 同梱の hangar と UI の保存場所の既定は、この入口のファイルの場所から決める。
   const serverDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -286,10 +289,13 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   // 起動の手続き（最初の索引づけと紐づけ）が済んだ。.app はここまで起動画面に残る。
   boot.mark('start');
   console.log(`agent-hangar ready in ${(boot.sinceStart() / 1000).toFixed(1)}s (index ${indexing.indexer.progress().total} files) [${boot.format()}]`);
+  // ready の後もイベントループが止まると、/health が応えず画面が出ない。その長さと、時間を使った関数をログに残す。
+  const stopStallWatch = profiler ? watchBootStalls({ home: home.home, profiler, bootMs: boot.sinceStart() }) : () => {};
   return {
     port: listening.port,
     close: async () => {
       home.life.closed = true;
+      stopStallWatch();
       // 待ちの上限は 1 本の締め切りで持つ。
       // 段ごとに数えると和が番犬の上限を超え、db.close() まで到着しない（レビューの指摘 2）。
       const deadline = Date.now() + CLOSE_DEADLINE_MS;
