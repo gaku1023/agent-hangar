@@ -76,12 +76,12 @@ describe('loginOnPeer', () => {
     expect(await run({ op: 'code', code: 'x' })).toMatchObject({ ok: false, reason: 'code-rejected' });
     db.prepare('delete from peer_outbox').run();
     onSync = answer('refused', 'launch-failed');
-    expect(await run()).toMatchObject({ ok: false, reason: 'launch-failed', message: 'Mac でログインの操作に失敗しました' });
+    expect(await run()).toMatchObject({ ok: false, reason: 'launch-failed', message: 'Mac でのログイン処理に失敗しました' });
   });
 
   it('期限切れ（expired）は expired と文で返す', async () => {
     onSync = answer('expired');
-    expect(await run()).toEqual({ ok: false, reason: 'expired', message: 'Mac が受け付ける前に、リクエストの期限が切れました' });
+    expect(await run()).toEqual({ ok: false, reason: 'expired', message: 'Mac が受信する前に、リクエストの有効期限が切れました' });
   });
 
   it('答えが無ければ、開始と中止は 25 秒、コードは 50 秒で timeout にし、途中で何度も同期を回す', async () => {
