@@ -9,7 +9,7 @@ import { writeBaselineIfNeeded } from './baseline.ts';
 import { reparentCodexChildren } from './codexChildren.ts';
 import { backfillHeadless } from './headless.ts';
 import { forgetTranscriptFile, indexFile, isUnchanged, markTruncatedForReindex, type FileStat } from './indexFile.ts';
-import { ensureSession, storedOrigin, writeBatch, type ProcessStartOf } from './write.ts';
+import { ensureIndexedSession, storedOrigin, writeBatch, type ProcessStartOf } from './write.ts';
 import { stmt } from './statements.ts';
 
 export type IndexerListener = {
@@ -432,7 +432,7 @@ export class IndexerService {
     const upsertStats = stmt(db, 'insert into session_stats (session_id, turns, last_prompt) values (?, ?, ?) on conflict(session_id) do update set turns = excluded.turns');
     let n = 0;
     const one = (providerSessionId: string, h: HistoryEntry): void => {
-      const sessionId = ensureSession(db, providerSessionId, h.cwd, this.opts.deviceId, owner);
+      const sessionId = ensureIndexedSession(db, providerSessionId, h.cwd, this.opts.deviceId, owner);
       if (hasMain.get(sessionId)) return;
       const cur = getSession.get(sessionId) as Record<string, unknown>;
       // 論理削除したセッション（削除したもの、本文の無いまま片付けたもの）は書き直さない。history.jsonl には消した後も残っている。

@@ -6,6 +6,7 @@ import { upsertShared } from '../db/shared.ts';
 import type { Activity, AgentKind, IndexBatch, Limit } from '../agent/types.ts';
 import { artifactCallOf, isArtifactPublish, parsePublishedUrl, recordArtifactPublish } from '../artifacts/extract.ts';
 import { indexTexts } from '../provider/claude-code/transcript/normalize.ts';
+import { silenceDirectLaunch } from '../sessions/directLaunch.ts';
 import { pinnedProjectOf } from '../sessions/move.ts';
 import { clearOnNewPrompt } from '../sessions/states.ts';
 import { localDay } from '../usage/aggregate.ts';
@@ -103,6 +104,18 @@ export function ensureSession(db: Db, providerSessionId: string, cwd: string, de
 }
 
 /**
+ * 索引が会話を見つけたときの ensureSession。行を初めて作るときだけ、一時の作業フォルダの会話を自動でミュートにする（sessions/directLaunch.ts）。
+ * hangar が起動した会話は run の開始で行が先に作られるので、ここでは当たらない。判定は 1 度だけで、行が既にあれば何もしない。
+ */
+export function ensureIndexedSession(db: Db, providerSessionId: string, cwd: string, deviceId: string, provider: AgentKind = 'claude-code'): string {
+  const known = sessionRow(db, providerSessionId, provider);
+  if (known) return known.id;
+  const id = ensureSession(db, providerSessionId, cwd, deviceId, provider);
+  silenceDirectLaunch(db, deviceId, id, cwd);
+  return id;
+}
+
+/**
  * provider と provider_session_id の組で sessions を引く。無ければ null。
  * 論理削除された行は「無い」として扱う。他端末から降りてきたコピーを、消したはずの会話に積み直さないためである。
  */
@@ -171,7 +184,7 @@ export function writeBatch(db: Db, b: IndexBatch, opts: WriteOptions): WriteResu
   let out: WriteResult = { sessionId: '', appended: 0, artifactIds: [], skipped: false };
   const run = db.transaction(() => {
     const cwd = b.cwd ?? b.records.find((r) => r.facts.cwd)?.facts.cwd ?? opts.cwdFallback ?? '';
-    const sessionId = opts.sessionId ?? (remote ? findSession(db, b.providerSessionId, b.agent)! : ensureSession(db, b.providerSessionId, cwd, opts.deviceId, b.agent));
+    const sessionId = opts.sessionId ?? (remote ? findSession(db, b.providerSessionId, b.agent)! : ensureIndexedSession(db, b.providerSessionId, cwd, opts.deviceId, b.agent));
     if (reset) {
       deleteIndexed(db, sessionId, agentKey);
       stmt(db, 'delete from agent_events where session_id = ? and agent_key = ?').run(sessionId, agentKey);

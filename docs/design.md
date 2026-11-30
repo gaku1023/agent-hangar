@@ -6537,6 +6537,15 @@ Done、Paused、Archived でも、開くまで残る。会話を削除すると�
 **ミュート**（静かな会話、2026-11-21）は、ミュートした時刻を `session_states.muted_at`（版 68、事実の時刻は `muted_changed_at`）に置き、ピン留めと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionMuted`、`POST /api/sessions/:id/mute`）。
 メニューには「ミュートする」を出さない（2026-11-30。画面からミュートするのは、次の完了までスヌーズに置き換えた）。ミュート中の会話にだけ、これまでどおり「ミュートを解除する」を出す。ミュート中は「未読に戻す」を出さない。
 ミュートは MCP から付ける（試験や監視用の補助の会話のため）。起動のときは `create_session` の `silent: true`、起動した後は `mute_session`（`session_id` を省くと呼んだ会話、`muted` を省くと true で、false なら解除。別の PC の会話にも付けられる）である。
+自動のミュート（2026-11-30）は、hangar が起動していない会話を索引が初めて見つけたとき、作業フォルダが OS の一時フォルダの下にある会話に付ける（`sessions/directLaunch.ts` の `silenceDirectLaunch`、呼ぶのは `indexer/write.ts` の `ensureIndexedSession`）。
+補助の会話を `claude` で直接起動すると、通常の会話としてサイドバー、未読、統括に載るためである。
+一時フォルダは `os.tmpdir()` とその実体で、macOS と Linux では `/tmp` と `/private/tmp` も含める。Windows では `%TEMP%` で、大文字小文字は区別しない。クイックセッションの置き場は一時フォルダの外なので当たらない。
+判定は会話の行を作るときの 1 度だけで、利用者が後で解いたミュートは次の索引でも戻さない。hangar が起動した会話は、実行の開始で行が先にできているので当たらない。
+作業フォルダが Claude Code の一時の作業フォルダ（`<一時フォルダ>/claude-<uid>/<プロジェクトを符号にした名前>/<会話 ID>/...`。Windows では `claude`）なら、パスの会話 ID を親の候補にする。
+その会話が hangar の知っている会話なら、親として `session_spawns` に書き（`recordSpawn`）、子のプロジェクトを親のプロジェクトに移す（`moveSession`。親が未分類なら移さない）。
+`spawnParentOf` は親子のプロジェクトが同じときだけ入れ子にするので、そろえるのは入れ子にするために要る。
+relay は `on` のまま書く。結果を返す側（`peer/relay.ts`）は `relayTarget` が別の PC の親にしか返さず、同じ PC の親子では何も書かないので、副作用は無い。
+親が分からなければ、ミュートだけにしてプロジェクトは今の振り分けのままにする。
 ミュートした会話は、未読の数、OS の通知、スマホの通知を一切出さない。止めるのは `live/unread.ts` の入口の 1 か所である。`addUnread` は積まずに 0 を返し、`noteUnread` と `noteUnreadReady` は、起動（`boot/runs.ts`）が渡した判定（`guardMutedUnread`。ミュートかスヌーズなら真、`isSessionSilenced`）で真になった会話を購読へ渡さない。どの道（notify_user、ターンの終わり、保留、別の PC の問い）から来ても、ここで止まる。
 入力待ちと許可待ちの OS の通知（`sessions/stopNotices.ts`）も出さず、スマホの受信箱の素（`mobile/feed.ts`）では入力待ちを idle として載せる。スマホの通知は要対応に新しく入った会話から出るためである。画面の入力待ち（`awaitsAnswer`）にも数えない。
 ミュートしたときは、残っていた未読を消す。
