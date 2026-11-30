@@ -360,6 +360,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     if (!r.ok) return r;
     if (asked) view.recordAnswer(sessionId, asked, from, r.label);
     view.poke(sessionId);
+    deps.onAnswered?.();
     return r;
   }
 

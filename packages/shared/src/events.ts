@@ -59,6 +59,8 @@ export type ServerEvent =
    * 設定が保存された。変えた欄の名前（keys）と、保存後の設定を運ぶ。
    * API やほかのウィンドウから直されても、開いている画面が準備の確かめ（ツールのパスと作業フォルダ）を読み直せるようにする。
    */
+  /** 「任せる」（利用者が離れている）の状態が変わった。点いた、消えた、時計が動き出した・止まった。 */
+  | { type: 'away.changed'; away: import('./deferAsk.ts').AwayDto }
   | { type: 'settings.changed'; settings: SettingsDto; keys: (keyof SettingsDto)[] }
   /** 統括の keeperの状態が変わった（動いている、止まった理由、切り替え中）。パネルのメニューと上端の棒が読む。 */
   | { type: 'orchestrator.state'; state: import('./orchestratorState.ts').OrchestratorStateDto }

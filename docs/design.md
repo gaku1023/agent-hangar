@@ -2769,7 +2769,20 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   - `PreToolUse`：選択肢が 4 未満の問いの最後に、選択肢「あとで決める」（label と description は `mcp.deferAsk.*`、サーバの言語で引く）を足した `updatedInput` を、`permissionDecision: "ask"` で返す。選択肢の上限は 4 つなので、4 つある問いには足さない。足せる問いが 1 つも無ければ 204 を返す。
   - `PostToolUse`：答えに「あとで決める」（ja と en のどちらの label も）がある問いについて、推奨の案（label に「推奨」か「Recommended」を含む選択肢、無ければ 1 番目）で仮に進め、取り返しのつかない操作と外への操作は実行せずに最後に列挙し、最後にどの案で進めたかと変え方を述べるよう、`additionalContext` で伝える（英語の固定文）。足しただけだと、選んだ会話が「どちらも選ばれなかった」と受け取って止まるためである。
   - 質問の文を書く処理、待ちを閉じる処理、許可の待ちは、この返答の前と後で今までどおり動く。
-  - `minutes`（放置された質問を推奨の案へ進める時間切れ）は、まだ使わない。
+  - `minutes`（放置された質問を推奨の案へ進める時間切れ）は、次の「任せる」が使う。0 は時間切れなし。
+- **時間切れと「任せる」（`asks/away.ts`、`AwayState`）。**
+  答え待ちの質問（AskUserQuestion の hook の待ち）が 1 件でもあり、だれもその会話を見ていない（`live/viewing.ts` の `isViewing`）状態が `minutes` 続くと、「任せる」（away、`by: 'timeout'`）が点く。
+  時間は質問ごとに数えず、最初の 1 件から 1 本の時計で数える。見ている間は止め、離れたら残りから数える。許可の待ちだけでは数えない。待ちが全部閉じたら数え直す。
+  点いた時点で、開いている待ちを全部決める（`HookDecisions.decideId`）。質問は `{ kind: 'defer' }`、許可は `{ kind: 'hold' }` である。どちらも `deny` に message を付け、`interrupt` は付けない（付けると会話が止まる）。
+  - `defer`：message は英語の固定文で、問いごとに推奨の案（`recommendedLabel`。「あとで決める」と共通）を名指しして仮に進めさせる。戻せない操作と外への操作は実行せず最後に列挙すること、同じ問いを出し直さないこと、最後にどの案で進めたかと変え方を述べることを伝える。
+  - `hold`：message は、今は実行しない、別の形で出し直さない、依存しない作業を続け、最後に承認待ちを挙げて止まる、である。PermissionRequest の hook が複数並ぶと Claude Code は全部の終了を待つので、deny は hangar 自身の待ちが返す。
+  - 利用者が拒否を押したときの `deny`＋`interrupt: true` は変えない。
+  点いている間に開いた待ちは、すぐ同じに決める。
+  消えるのは、この PC の画面かほかの PC からの確認への答え（`peer/chat/host.ts` の `answerCurrent`、`onAnswered`）、画面からの会話への送信（`POST /api/sessions/:id/peer-chat/ops` の `send`・`resume-send`）、API での切りである。
+  ウィンドウが前に来ただけでは消さない。消えたあとは、次の待ちからまた数える。端末への打鍵は、まだ「戻ってきた」に含めない。
+  `deferAsk.enabled` が false のときは、時間でも手でも点かない。点いていて設定が切られたら消える。`minutes` が 0 なら時間では点かず、手でだけ点く。
+  - API：`GET /api/away`（`{ on, since, by, deferAt }`。`deferAt` は時計が満ちる予定の時刻で、数えていないときは null）、`POST /api/away` `{ on: boolean }`（手で点け消す）。状態の変化は WebSocket の `away.changed` で配る。
+  - この PC だけの一時の事実で、同期しない。2 台での共有は別の変更で入れる。
 
 - 答え方（`peer/chat/hookAnswer.ts`）：
   許可の Yes は `allow`。許可の No（「No, and tell Claude…」も）は `deny` に `interrupt: true` を付ける（画面で No を押したのと同じ中断になる）。

@@ -106,6 +106,8 @@ export type AppDeps = {
   permissionAsks?: Pick<PermissionAsks, 'put'>;
   /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、スクリプトはすぐ抜ける。 */
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
+  /** 「任せる」（利用者が離れている）の状態（asks/away.ts）。無ければ /api/away を出さない。 */
+  away?: Pick<import('../asks/away.ts').AwayState, 'current' | 'set' | 'back'>;
   /** hook の受け口（/mcp/s/<id>/hook）が本文を読む口。sessions.provider の値から driver の許可と質問の面を返す。無ければ hook の本文は読まない。 */
   asksOf?: AsksOf;
   /** 統括の keeper（orchestrator/keeper.ts）。パネルの始め直す、止める、再開するが使う。無ければ統括は切とみなす。 */

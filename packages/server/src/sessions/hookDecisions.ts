@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { LiveSessionDto } from '@agent-hangar/shared';
+import { guide, recommendedLabel, type Question } from '../provider/claude-code/hooks/deferAsk.ts';
 
 /**
  * PermissionRequest の hook（スクリプト launch/hookScript.ts）が、答えを待っている間の待ち合わせの表。
@@ -15,7 +16,13 @@ import type { LiveSessionDto } from '@agent-hangar/shared';
  */
 
 /** 決められた答えの形。hook で言えるものだけを持つ。 */
-export type HookChoice = { kind: 'permission'; behavior: 'allow' | 'deny' } | { kind: 'question'; value: string };
+export type HookChoice =
+  | { kind: 'permission'; behavior: 'allow' | 'deny' }
+  | { kind: 'question'; value: string }
+  /** 利用者が離れていて答えられない質問を、推奨の案で仮に進める（AskUserQuestion の待ちにだけ当たる。interrupt なし）。 */
+  | { kind: 'defer' }
+  /** 利用者が離れていて承認できない許可を、今は実行しないで返す（許可の待ちにだけ当たる。interrupt なし）。 */
+  | { kind: 'hold' };
 
 /** 確認の照合に使う、画面の確認の側の見え方（PeerChatAsk の一部）。 */
 /**
@@ -44,6 +51,26 @@ const MAX_AGE_MS = 3_700_000;
 const DELIVERED_KEEP = 64;
 /** 断りの message。claude がモデルに見せる。 */
 const DENY_MESSAGE = 'The user declined this request from Hangar.';
+const HOLD_MESSAGE = 'The user is away and cannot approve this right now. Do not run this command now, and do not retry it in another form. Continue all other work that does not depend on it, as far as you can. At the end, list the commands still waiting for approval, and stop.';
+
+/** 離れているときに質問へ返す message。問いごとに推奨の label を名指しする。 */
+function deferMessage(toolInput: unknown): string {
+  const qs = (toolInput as { questions?: unknown } | null)?.questions;
+  const picks: string[] = [];
+  for (const q of Array.isArray(qs) ? qs : []) {
+    const question = (q as Question | null)?.question;
+    if (typeof question !== 'string') continue;
+    const rec = recommendedLabel(q as Question);
+    if (rec !== null) picks.push(guide(question, rec));
+  }
+  return [
+    'The user is away and cannot answer right now.',
+    picks.length > 0 ? `Proceed with the recommended option provisionally: ${picks.join('; ')}.` : 'Proceed with the most reasonable option provisionally.',
+    'If the choice leads to an irreversible or external action, do not run that action; do everything else and list it at the end.',
+    'Do not ask the same question again.',
+    'At the end, state which option you chose provisionally and what would need to change if the user picks another option.',
+  ].join(' ');
+}
 
 type Entry = {
   id: string;
@@ -73,6 +100,7 @@ export class HookDecisions {
   private delivered = new Set<string>();
   private readonly now: () => number;
   private readonly onOpen: () => void;
+  private readonly changeListeners = new Set<() => void>();
 
   /** onOpen は待ちを開けたときに呼ぶ。登録の読み直しを繰り上げさせる（PermissionAsks の onPut と同じ）。 */
   constructor(o: { now?: () => number; onOpen?: () => void } = {}) {
@@ -85,6 +113,7 @@ export class HookDecisions {
     const id = randomUUID();
     this.entries.set(id, { id, sessionId, d, at: this.now(), seen: false, output: null, closed: false, wake: null });
     this.onOpen();
+    this.changed();
     return id;
   }
 
@@ -120,6 +149,37 @@ export class HookDecisions {
     e.closed = true;
     this.entries.delete(e.id);
     e.wake?.();
+    this.changed();
+  }
+
+  /** 待ちが開いた、閉じたことの購読（asks/away.ts）。戻り値を呼ぶと外す。 */
+  onChange(cb: () => void): () => void {
+    this.changeListeners.add(cb);
+    return () => { this.changeListeners.delete(cb); };
+  }
+
+  private changed(): void {
+    for (const cb of this.changeListeners) {
+      try { cb(); } catch (e) { console.error('[hookDecisions] a listener failed', e instanceof Error ? e.constructor.name : typeof e); }
+    }
+  }
+
+  /** セッションを問わず、開いていて、まだ答えが決まっていない待ち（開いた順）。 */
+  openAsks(): { id: string; sessionId: string; tool: string; toolInput: unknown; at: number }[] {
+    return [...this.entries.values()].filter((e) => !e.closed && e.output === null).map((e) => ({ id: e.id, sessionId: e.sessionId, tool: e.d.tool, toolInput: e.d.toolInput, at: e.at }));
+  }
+
+  /** 待ちの id を名指しして、離れているときの答え（defer・hold）を決める。当たらない（待ちが無い、決め済み、種類違い）なら false。 */
+  decideId(id: string, choice: Extract<HookChoice, { kind: 'defer' | 'hold' }>): boolean {
+    const e = this.entries.get(id);
+    if (!e || e.closed || e.output !== null) return false;
+    const output = choice.kind === 'defer'
+      ? (e.d.tool === 'AskUserQuestion' ? outOf({ behavior: 'deny', message: deferMessage(e.d.toolInput) }) : null)
+      : (e.d.tool !== 'AskUserQuestion' ? outOf({ behavior: 'deny', message: HOLD_MESSAGE }) : null);
+    if (!output) return false;
+    e.output = output;
+    e.wake?.();
+    return true;
   }
 
   /**
@@ -139,6 +199,7 @@ export class HookDecisions {
   }
 
   private outputFor(e: Entry, ask: HookAsk, choice: HookChoice): Record<string, unknown> | null {
+    if (choice.kind === 'defer' || choice.kind === 'hold') return null;
     if (ask.tool !== undefined && ask.tool !== e.d.tool) return null;
     if (choice.kind === 'permission') {
       if (ask.kind !== 'permission' || e.d.tool === 'AskUserQuestion') return null;

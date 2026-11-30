@@ -139,3 +139,66 @@ describe('HookDecisions', () => {
     expect(n).toBe(1);
   });
 });
+
+describe('HookDecisions: defer と hold（利用者が離れているとき）', () => {
+  const askTwo = { ...askUq, toolInput: { questions: [
+    { question: 'Which color?', multiSelect: false, options: [{ label: 'Red' }, { label: 'Blue (推奨)' }, { label: 'あとで決める' }] },
+    { question: 'Which size?', multiSelect: false, options: [{ label: 'S' }, { label: 'L' }] },
+  ] } };
+  const decisionOf = (r: unknown) => ((r as { output: { hookSpecificOutput: { decision: Record<string, unknown> } } }).output.hookSpecificOutput.decision);
+
+  it('defer は質問に deny＋message を返し、interrupt を含まず、問いごとに推奨の label を名指しする', async () => {
+    const d = new HookDecisions();
+    const id = d.open('s1', askTwo);
+    expect(d.decideId(id, { kind: 'defer' })).toBe(true);
+    const dec = decisionOf(await d.wait('s1', id, 1000));
+    expect(dec.behavior).toBe('deny');
+    expect('interrupt' in dec).toBe(false);
+    const m = dec.message as string;
+    expect(m).toContain('The user is away and cannot answer right now.');
+    expect(m).toContain('"Which color?" -> "Blue (推奨)"');
+    expect(m).toContain('"Which size?" -> "S"');
+    expect(m).toContain('Do not ask the same question again.');
+  });
+
+  it('defer は許可の待ちには当たらず、hold は質問の待ちには当たらない', () => {
+    const d = new HookDecisions();
+    const perm = d.open('s1', bash);
+    const q = d.open('s1', askUq);
+    expect(d.decideId(perm, { kind: 'defer' })).toBe(false);
+    expect(d.decideId(q, { kind: 'hold' })).toBe(false);
+    expect(d.decideId('nope', { kind: 'hold' })).toBe(false);
+  });
+
+  it('hold は許可に deny＋message（interrupt なし）を返す', async () => {
+    const d = new HookDecisions();
+    const id = d.open('s1', bash);
+    expect(d.decideId(id, { kind: 'hold' })).toBe(true);
+    const dec = decisionOf(await d.wait('s1', id, 1000));
+    expect(dec.behavior).toBe('deny');
+    expect('interrupt' in dec).toBe(false);
+    expect(dec.message).toContain('The user is away and cannot approve this right now.');
+    expect(dec.message).toContain('list the commands still waiting for approval, and stop.');
+  });
+
+  it('利用者が拒否を押したときの出力は今のまま（interrupt: true）', async () => {
+    const d = new HookDecisions();
+    const id = d.open('s1', bash);
+    d.decide('s1', permAsk, { kind: 'permission', behavior: 'deny' });
+    expect(decisionOf(await d.wait('s1', id, 1000))).toEqual({ behavior: 'deny', message: 'The user declined this request from Hangar.', interrupt: true });
+  });
+
+  it('openAsks は決まっていない待ちを列挙し、開閉を onChange で知らせる', () => {
+    const d = new HookDecisions();
+    let n = 0;
+    d.onChange(() => { n++; });
+    const a = d.open('s1', bash);
+    const b = d.open('s2', askUq);
+    expect(n).toBe(2);
+    expect(d.openAsks().map((e) => [e.id, e.sessionId, e.tool])).toEqual([[a, 's1', 'Bash'], [b, 's2', 'AskUserQuestion']]);
+    d.decideId(a, { kind: 'hold' });
+    expect(d.openAsks().map((e) => e.id)).toEqual([b]);
+    d.closeSession('s2');
+    expect(n).toBe(3);
+  });
+});

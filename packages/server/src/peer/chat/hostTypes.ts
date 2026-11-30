@@ -186,6 +186,8 @@ export type PeerChatHostDeps = {
    * あれば、確認への答えは、待ちがあり hook で言えるとき（hookAnswer.ts）に、画面にキーを打たずにここへ決める。
    */
   hookDecisions?: Pick<HookDecisions, 'decide' | 'isDelivered' | 'withdraw' | 'peek'>;
+  /** 確認への答えが通ったときに呼ぶ（「戻ってきた」の印。asks/away.ts）。この PC の画面とほかの PC のどちらの答えでも。 */
+  onAnswered?(): void;
   newId?(): string;
   /** キューの時計（試験で縮める）。 */
   queue?: { pollMs?: number; expireMs?: number; settleMs?: number };

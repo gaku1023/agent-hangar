@@ -28,3 +28,10 @@ export function isDeferAskPatch(v: unknown): v is Partial<DeferAskSetting> {
   if ('minutes' in o && !isDeferAskMinutes(o.minutes)) return false;
   return true;
 }
+
+/**
+ * 利用者が離れていて答えがないときの状態（「任せる」）。この PC だけの一時の事実で、同期しない。
+ * on の間は、答え待ちの質問は推奨の案で仮に進め、許可の確認は「今は実行しない」で返す。
+ * by は点けた理由（時間切れか手か）、deferAt は時計が満ちる予定の時刻（数えていないときは null）。
+ */
+export type AwayDto = { on: boolean; since: number | null; by: 'timeout' | 'manual' | null; deferAt: number | null };
