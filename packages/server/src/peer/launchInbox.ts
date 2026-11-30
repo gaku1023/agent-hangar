@@ -36,6 +36,14 @@ export const PEER_ANSWER_RESEND_WINDOW_MS = 10 * 60_000;
 export const PEER_LAUNCH_KEEP_MS = 7 * 24 * 60 * 60_000;
 /** wake の頼みを受ける鮮度（頼みの createdAt から）。呼ぶ側は 20 秒でローカルに切り替えるので、これより古い頼みを受けると二重に起きる。 */
 export const PEER_WAKE_FRESH_MS = 15_000;
+/** ログインの開始の頼みを受ける鮮度（頼みの createdAt から）。呼ぶ側は 25 秒で待ちをやめる。 */
+export const PEER_LOGIN_FRESH_MS = 20_000;
+/** ログインのコードの頼みを受ける鮮度。古いコードを後から打たないためである（呼ぶ側は 50 秒で待ちをやめる）。 */
+export const PEER_LOGIN_CODE_FRESH_MS = 30_000;
+/** ログインのコードの長さの上限。 */
+const LOGIN_CODE_MAX = 200;
+/** ログインの URL の長さの上限。 */
+const LOGIN_URL_MAX = 2_000;
 /** 知らない世代の鍵を探して keybox を読み直す間隔。 */
 export const PEER_EPOCH_REREAD_MS = 60_000;
 
@@ -79,7 +87,18 @@ export type PeerLaunchInboxDeps = {
     /** Paused の会話を再開する（画面の「今すぐ試す」）。Paused でなければ投げる。起動するのは待たずに裏で走らせてよい。省けば wake は断る。 */
     wake?(sessionId: string): Promise<void> | void;
   };
+  /**
+   * 別の PC のアカウントのログインの頼み（設定の「ログイン」）の実行。id はこの PC のアカウントの id。省けば login 系の頼みは断る。
+   * submit の結果は AccountAuth.submitCode と同じ（ok、rejected、mismatch、not-running）。
+   */
+  login?: {
+    start(accountId: string): 'started' | 'running' | 'no-claude';
+    submit(accountId: string, code: string, url?: string): Promise<'ok' | 'rejected' | 'mismatch' | 'not-running'>;
+    cancel(accountId: string): boolean;
+  };
 };
+
+const isLoginOp = (op: PeerLaunchRequest['op']): op is 'login' | 'login-code' | 'login-cancel' => op === 'login' || op === 'login-code' || op === 'login-cancel';
 
 /** 頼みで起動した会話。from は頼んだ PC の ID、parentSessionId は頼んだ PC の会話。 */
 export type PeerLaunchStarted = { requestId: string; from: string; parentSessionId: string; sessionId: string; title: string; hasPrompt: boolean };
@@ -98,6 +117,13 @@ const kindOf = (e: unknown): string => {
  * Codex の権限は mode か permissionMode のどちらかに入っていればよい。opencode にはアカウントと権限モードと effort が無く、Claude には mode と autoApprove が無い。
  */
 function isMeaningful(r: PeerLaunchRequest): boolean {
+  if (isLoginOp(r.op)) {
+    // ログインの頼みは、親の会話が空（画面の頼み）、claude-code、アカウントの名前つき。コードは prompt に入れ、ほかの欄は使わない。
+    if (r.parentSessionId !== '' || r.agent !== 'claude-code' || r.account.length === 0 || r.account.length > MOBILE_LAUNCH_ID_MAX) return false;
+    if (r.op !== 'login-code') return r.prompt === '' && r.loginUrl === undefined;
+    // URL は必須にする。無いと、やり直した後の別の画面にコードを打ちうる（submitCode は URL が無ければ突き合わせない）。
+    return r.prompt.trim().length > 0 && r.prompt.length <= LOGIN_CODE_MAX && r.loginUrl !== undefined && r.loginUrl.length > 0 && r.loginUrl.length <= LOGIN_URL_MAX;
+  }
   if (r.op === 'send' || r.op === 'stop' || r.op === 'wake') {
     // 起動の欄は使わない。対象と、send の本文だけを見る。
     // 親の会話が空なのは、人が画面から頼んだ停止（ほかの PC のサイドバーの「停止」）と、今すぐ試すで、stop と wake だけに許す。
@@ -270,6 +296,8 @@ export class PeerLaunchInbox {
     const accept = this.deps.accept?.() ?? { launch: true, send: true };
     if (r.op === 'send') return accept.send ? this.control(r, l.from, fail) : fail('refused-by-setting');
     if (r.op === 'stop') return this.control(r, l.from, fail);
+    // ログインの開始とコードは設定で断り、中止は常に受ける（人が始めたログインを止められなくならないように）。
+    if (isLoginOp(r.op)) return r.op === 'login-cancel' || accept.launch ? this.loginOp(r, fail) : fail('refused-by-setting');
     if (!accept.launch) return fail('refused-by-setting');
     if (r.op === 'wake') return this.control(r, l.from, fail);
     // 深さは 1 まで（D11）。頼んだ会話が、さらに別の PC から起動されたものなら断る。頼みの申告と、同期で到着した結び付きのどちらでも見る。
@@ -316,6 +344,27 @@ export class PeerLaunchInbox {
     let title: string;
     try { title = this.titleOf(res.sessionId, r.prompt); } catch { title = firstLine(r.prompt); }
     return { ok: true, sessionId: res.sessionId, title };
+  }
+
+  /** 別の PC のアカウントのログインの開始、コード、中止。画面の頼みだけで、古い頼みは受けない（呼ぶ側が先にやめている）。 */
+  private async loginOp(r: PeerLaunchRequest, fail: (reason: PeerLaunchRefusal, detail?: string) => PeerLaunchAnswer): Promise<PeerLaunchAnswer> {
+    // 中止も鮮度を見る。止まっている間に置かれた古い中止が、後で始めた別のログインを止めないため。
+    const fresh = r.op === 'login' ? PEER_LOGIN_FRESH_MS : PEER_LOGIN_CODE_FRESH_MS;
+    if (r.createdAt < this.deps.now() - fresh) return fail('expired');
+    const c = this.deps.login;
+    if (!c) return fail('launch-failed', 'unsupported');
+    if (!this.deps.hasAgent('claude-code')) return fail('agent-missing');
+    const a = this.deps.accountByName('claude-code', r.account);
+    if (!a) return fail('account-missing', r.account);
+    const ok: PeerLaunchAnswer = { ok: true, sessionId: '', title: '' };
+    try {
+      if (r.op === 'login') return c.start(a.id) === 'no-claude' ? fail('agent-missing') : ok;
+      if (r.op === 'login-cancel') { c.cancel(a.id); return ok; }
+      const res = await c.submit(a.id, r.prompt, r.loginUrl);
+      return res === 'ok' ? ok : res === 'rejected' ? fail('code-rejected') : res === 'mismatch' ? fail('code-mismatch') : fail('login-not-running');
+    } catch (e) {
+      return fail('launch-failed', clampText(e instanceof Error ? e.message : String(e)) ?? undefined);
+    }
   }
 
   /**

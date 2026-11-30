@@ -288,6 +288,8 @@ export type AppDeps = {
   shareHome?: string;
   /** 別の PC へ起動する口（peer/caller.ts）。MCP の create_session の device と list_devices が使う。渡さなければ、別の PC は引けない。 */
   peerCall?: PeerCallDeps;
+  /** 別の PC の答えを取りに行く（PeerOutbox.sync）。ログインの頼み（POST /api/peer/account-login）が、待つ間に数秒ごとに回す。渡さなければ回さない。 */
+  peerSync?: () => Promise<void>;
   /**
    * 「今すぐ試す」を、その会話が最後に動いた PC で起動する口（peer/screenWake.ts）。渡さなければ、いつも押した PC で起動する。
    * ownerOf は最後の run の PC がこの PC でなければその名前、wake は頼んで答えを待ち、起きたら woken-remote、到達しなければ fallback（この PC で起動する）。

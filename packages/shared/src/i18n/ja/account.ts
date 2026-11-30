@@ -22,6 +22,7 @@ export const accountJa: AreaDictionary<typeof accountKeys> = {
   'account.links.unlinked': 'Windows の開発者モードが無効なため、{names} はこのアカウントだけのファイルになります。共有するには、［設定］>［システム］>［開発者向け］で開発者モードを有効にしてください。',
   'account.state.loggedOut': '未ログイン',
   'account.state.approve': 'ブラウザで承認してください…',
+  'account.state.loggingIn': 'ログイン中…',
   'account.login.deviceCode': '{url} を開き、コード {code} を入力してください',
   'account.login.deviceCodeButton': '確認コードでログイン',
   'account.login.cancelled': '別のアカウントのログインを開始したため、取り消しました',

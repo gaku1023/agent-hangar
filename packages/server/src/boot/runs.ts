@@ -166,7 +166,9 @@ export function bootRuns(
   // 読み直した認証は、PC ごとのログインの状態として 2 台に共有する（表 account_logins）。書くのは状態が変わったときだけ。
   const loginShare = new LoginShare(db, device.id);
   const accountAuth = new AccountAuth({ claudeBin, compat: compatLog, panes: () => panesOf(mux), home: home.home,
-    onAuth: (account, auth) => { loginShare.publish('claude', account.name, auth); } });
+    onAuth: (account, auth) => { loginShare.publish('claude', account.name, auth, accountAuth.loginOf(account.id)); } });
+  // ログインの途中の状態（開始、URL、断られてやり直し、終わり、中止）が変わるたびに、全アカウントの行を合わせる。状態が同じ行は書かないので安い。起動直後に 1 回呼ぶと、前回の running の行が 0 に戻る。
+  const publishLogins = (): void => { for (const a of accountStore.list()) loginShare.publish('claude', a.name, accountAuth.get(a.id), accountAuth.loginOf(a.id)); };
   // 認証は、画面がアカウントを読むとき（GET /api/accounts）にも読むが、組んだときにも裏で 1 回読んでおく。
   // 画面を開かずに起動した会話（スマホからの起動など）でも、--remote-control を付けてよいかを判定できるようにするためである。
   for (const a of accountStore.list()) accountAuth.ensureChecked(a);
@@ -256,16 +258,18 @@ export function bootRuns(
   // 起動した Codex の会話の接続から、枠と文脈を読ませる（driver が track と untrack を呼ぶ）。
   delivery.bindCodexUsage(codexUsage);
   const accounts: AccountsDeps = {
-    db, store: accountStore, auth: accountAuth, usage, agentUsage, runs, primaryDir: claudeDir, deviceId: device.id,
+    db, store: accountStore, auth: accountAuth, usage, agentUsage, runs, primaryDir: claudeDir, deviceId: device.id, loginShare,
     codex: { store: codexAccountStore, primaryDir: codexPrimaryDir, auth: codexAuth, service: codexAccounts, enabled: codexOn },
     broadcast: (dto) => hub.broadcast({ type: 'accounts.update', accounts: dto }),
   };
   // 予定のカードに出すアカウントの表示名を、配る層が引けるようにする。
   delivery.publisher?.setAccountNamer(accountNamerOf(accounts));
   // 別の PC の使用率が同期で降りてきたら、計器を配り直す。
-  onRowChange((c) => { if (c.db === db && c.table === 'account_usage' && c.origin === 'apply') accounts.broadcast(buildAccountsDto(accounts)); });
+  // 別の PC のログインの状態（表 account_logins）が降りてきたときも、別の PC の行（peerLogins）を配り直す。
+  onRowChange((c) => { if (c.db === db && (c.table === 'account_usage' || c.table === 'account_logins') && c.origin === 'apply') accounts.broadcast(buildAccountsDto(accounts)); });
   // 認証を読み終えたとき、ログインが始まって終わったときに、画面へ配る。
-  accountAuth.setOnChange(() => accounts.broadcast(buildAccountsDto(accounts)));
+  accountAuth.setOnChange(() => { publishLogins(); accounts.broadcast(buildAccountsDto(accounts)); });
+  publishLogins();
   // Codex の認証を読み終えたとき、ログインの状態が変わったとき（成功したら読み直す）も同じ道で配る。
   codexAuth.setOnChange(() => accounts.broadcast(buildAccountsDto(accounts)));
   codexAccounts.onLoginChange((e) => {

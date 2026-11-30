@@ -1,9 +1,12 @@
 import type { Context, Hono } from 'hono';
-import type { AccountDirPreviewDto, AccountsDto, UsageDto } from '@agent-hangar/shared';
+import type { AccountDirPreviewDto, AccountsDto, PeerLoginDto, UsageDto } from '@agent-hangar/shared';
 import type { AccountAuth } from '../provider/claude-code/config/accountAuth.ts';
 import { ensureAccountLinks, inspectAccountLinks, LINKED_ENTRIES, linkProblemMessage } from '../provider/claude-code/config/accountLinks.ts';
 import { AccountError, PRIMARY_ACCOUNT_ID, type Account, type AccountStore } from '../config/accounts.ts';
 import type { Db } from '../db/open.ts';
+import { peerLoginsOf, type LoginShare } from '../config/loginShare.ts';
+import { readPeerStatuses } from '../config/deviceStatus.ts';
+import { isOnline } from '../peer/caller.ts';
 import { defaultLanguage, type GetLanguage } from '../i18n/language.ts';
 import { causeOf, errorText, msg, render, translatorOf, type Message } from '../i18n/message.ts';
 import { sessionAccounts } from '../db/queries.ts';
@@ -22,6 +25,8 @@ export type AccountsDeps = { db: Db; store: AccountStore; auth: AccountAuth; usa
   codex?: CodexAccountsDeps; runs: Pick<RunManager, 'switchAccount'>; primaryDir: string; broadcast: (accounts: AccountsDto) => void;
   /** この PC。渡せば、セッションのアカウントをこの PC の run だけから引く（db/queries.ts の sessionAccounts）。 */
   deviceId?: string;
+  /** 共有表 account_logins の書き手。渡せば、アカウントを外したときにこの PC の行を消す。 */
+  loginShare?: Pick<LoginShare, 'remove'>;
   /** 起動の前に待つこと（他端末の変更の取り込み）。resume と同じ扱いにするため、app.ts が渡す。 */
   beforeLaunch?: () => Promise<unknown>;
   /** 応答の文の言語。app.ts が渡す。渡さなければ日本語で出す。 */
@@ -71,6 +76,7 @@ export function buildAccountsDto(deps: AccountsDeps, opts: { checkLinks?: boolea
   const codex = buildCodexAccountsDto(deps, opts);
   const agents = deps.agentUsage?.all(codex?.currentId);
   const peerUsage = peerUsageOf(deps.db, new Set(list.map((a) => a.name)));
+  const peerLogins = deps.deviceId ? peerLoginsDtoOf(deps.db, deps.deviceId) : [];
   return {
     currentId: deps.store.current().id,
     accounts: list.map((a) => {
@@ -84,6 +90,7 @@ export function buildAccountsDto(deps: AccountsDeps, opts: { checkLinks?: boolea
     ...(codex ? { codex } : {}),
     ...(agents ? { agents } : {}),
     ...(peerUsage ? { peerUsage } : {}),
+    ...(peerLogins.length > 0 ? { peerLogins } : {}),
   };
 }
 
@@ -92,6 +99,26 @@ function peerUsageOf(db: Db, localNames: Set<string>): Record<string, UsageDto> 
   const out: Record<string, UsageDto> = {};
   for (const [name, u] of sharedUsagesOf(db, 'claude')) if (!localNames.has(name)) out[name] = { fiveHour: u.fiveHour, sevenDay: u.sevenDay, updatedAt: u.observedAt };
   return Object.keys(out).length === 0 ? null : out;
+}
+
+/**
+ * ほかの PC の Claude のアカウントのうち、未ログインかログインの途中の行（共有表 account_logins）。
+ * 手元に無い名前の行も出す（別の PC にだけあるアカウントにも、この画面からログインを頼めるように）。
+ * devices に無い PC の行は、名前を出せないので出さない。reachable は、相手が online で、起動を受け（accepts_launch が false でない）、版が足りる（様子の欄がある）とき。
+ */
+function peerLoginsDtoOf(db: Db, selfId: string): PeerLoginDto[] {
+  const rows = peerLoginsOf(db, selfId, 'claude').filter((r) => !r.loggedIn || r.running);
+  if (rows.length === 0) return [];
+  const now = Date.now();
+  const peers = new Map(readPeerStatuses(db, selfId).map((p) => [p.device_id, p]));
+  const out: PeerLoginDto[] = [];
+  for (const r of rows) {
+    const p = peers.get(r.deviceId);
+    if (!p) continue;
+    out.push({ deviceId: r.deviceId, deviceName: p.name, accountName: r.accountName, loggedIn: r.loggedIn, email: r.email, plan: r.plan, running: r.running, url: r.url, rejected: r.rejected,
+      reachable: isOnline(p, now) && !p.outdated && p.status?.accepts_launch !== false });
+  }
+  return out;
 }
 
 /** セッションが起動したとき（新規・再開・フォーク・ターミナルから）に accounts.update を配る。新しい run のアカウントが sessions に載るため。リンクは点検しない。 */
@@ -184,7 +211,9 @@ export function accountsRoutes(api: Hono, deps: AccountsDeps): void {
     const id = c.req.param('id');
     // ログインの途中なら、外す前に子プロセスを止める（外したあとも claude が待ち続けないように）。最初のアカウントは外せないので触らない。
     if (id !== PRIMARY_ACCOUNT_ID) deps.auth.cancelLogin(id);
+    const name = deps.store.get(id)?.name;
     deps.store.remove(id);
+    if (name !== undefined) deps.loginShare?.remove('claude', name);
     deps.auth.forget(id);
     return c.json(changed());
   }));

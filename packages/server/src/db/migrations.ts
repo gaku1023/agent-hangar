@@ -1298,6 +1298,13 @@ create table account_logins (
 );
 `;
 
+/** 別の PC の画面からログインを頼むために、ログインの途中の状態（走っているか、URL、断られた数）を account_logins に足す。同期する表なので check は付けない。 */
+const V77_ACCOUNT_LOGIN_RUNNING_SQL = `
+alter table account_logins add column login_running integer not null default 0;
+alter table account_logins add column login_url text;
+alter table account_logins add column login_rejected integer not null default 0;
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: BASELINE_VERSION, sql: BASELINE_SQL },
   { version: 17, sql: V17_SESSION_NOTES_SQL },
@@ -1359,4 +1366,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 74, sql: V74_ACCOUNT_USAGE_SQL },
   { version: 75, sql: V75_SESSION_SNOOZED_SQL },
   { version: 76, sql: V76_ACCOUNT_LOGINS_SQL },
+  { version: 77, sql: V77_ACCOUNT_LOGIN_RUNNING_SQL },
 ];

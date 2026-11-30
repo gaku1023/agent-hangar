@@ -72,13 +72,18 @@ export type PeerLaunchRequest = {
   op?: PeerLaunchOp;
   /** send、stop、wake の対象。頼まれた PC にある、頼んだ側が起動した会話の ID。 */
   targetSessionId?: string;
+  /**
+   * login、login-code、login-cancel は、設定の別の PC のアカウントのログインの開始、コードの送信、中止（親の会話は空、account は名前、コードは prompt）。
+   * login-code の loginUrl は、画面に出ていたログインの URL。頼まれた PC は、いまの URL と違えばコードを打たずに断る。
+   */
+  loginUrl?: string;
 };
 
-export const PEER_LAUNCH_OPS = ['launch', 'send', 'stop', 'wake'] as const;
+export const PEER_LAUNCH_OPS = ['launch', 'send', 'stop', 'wake', 'login', 'login-code', 'login-cancel'] as const;
 export type PeerLaunchOp = (typeof PEER_LAUNCH_OPS)[number];
 
 /** 頼まれた PC が起動を断る理由（計画の断る理由のうち、頼まれた PC が決めるもの）。 */
-export const PEER_LAUNCH_REFUSALS = ['project-missing', 'account-missing', 'account-logged-out', 'agent-missing', 'depth-exceeded', 'bad-payload', 'expired', 'launch-failed', 'not-spawned-by-caller', 'refused-by-setting'] as const;
+export const PEER_LAUNCH_REFUSALS = ['project-missing', 'account-missing', 'account-logged-out', 'agent-missing', 'depth-exceeded', 'bad-payload', 'expired', 'launch-failed', 'not-spawned-by-caller', 'refused-by-setting', 'code-rejected', 'code-mismatch', 'login-not-running'] as const;
 export type PeerLaunchRefusal = (typeof PEER_LAUNCH_REFUSALS)[number];
 
 /** 頼みへの答え（封の中身）。 */
@@ -136,7 +141,7 @@ function isRequest(v: unknown): v is PeerLaunchRequest {
   if (!isObj(v) || v.v !== 1 || !isTime(v.createdAt) || !isStr(v.parentSessionId) || typeof v.scratch !== 'boolean') return false;
   if (!(v.projectId === null || isStr(v.projectId)) || !isAgentKind(v.agent)) return false;
   if (!isStr(v.account) || !isStr(v.permissionMode) || !isStr(v.model) || !isStr(v.prompt)) return false;
-  return optStr(v.effort) && optStr(v.mode) && optStr(v.name) && optStr(v.callerAccount) && (v.spawnedRemotely === undefined || typeof v.spawnedRemotely === 'boolean') && (v.autoApprove === undefined || typeof v.autoApprove === 'boolean') && (v.silent === undefined || typeof v.silent === 'boolean') && (v.op === undefined || (isStr(v.op) && (PEER_LAUNCH_OPS as readonly string[]).includes(v.op))) && optStr(v.targetSessionId);
+  return optStr(v.effort) && optStr(v.mode) && optStr(v.name) && optStr(v.callerAccount) && (v.spawnedRemotely === undefined || typeof v.spawnedRemotely === 'boolean') && (v.autoApprove === undefined || typeof v.autoApprove === 'boolean') && (v.silent === undefined || typeof v.silent === 'boolean') && (v.op === undefined || (isStr(v.op) && (PEER_LAUNCH_OPS as readonly string[]).includes(v.op))) && optStr(v.targetSessionId) && optStr(v.loginUrl);
 }
 
 function pickRequest(v: PeerLaunchRequest): PeerLaunchRequest {
@@ -161,6 +166,7 @@ function pickRequest(v: PeerLaunchRequest): PeerLaunchRequest {
   if (v.spawnedRemotely !== undefined) out.spawnedRemotely = v.spawnedRemotely;
   if (v.op !== undefined) out.op = v.op;
   if (v.targetSessionId !== undefined) out.targetSessionId = v.targetSessionId;
+  if (v.loginUrl !== undefined) out.loginUrl = v.loginUrl;
   return out;
 }
 

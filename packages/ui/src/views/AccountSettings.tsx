@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { PeerLoginDto } from '@agent-hangar/shared';
 import { useEmit } from '../action/chain.tsx';
 import type { Translate } from '@agent-hangar/shared';
 import { approvalText, cancelledText, loggedOutText, type AccountView } from '../presenters/accounts.ts';
 import type { AccountSettingsProps } from '../presenters/settings.ts';
+import type { PeerLoginResult } from '../store/store.ts';
 import { isComposing } from './ime.ts';
 import { InvestigateButton } from './InvestigateButton.tsx';
 import { LoginCodeFields } from './LoginCodeFields.tsx';
@@ -61,14 +63,12 @@ function ProblemNote(props: { text: string | null }) {
 }
 
 /**
- * claude auth login の画面から URL が読めている間、行の下に出すコード入力（会話のカードと同じ LoginCodeFields）。
+ * URL が読めている間、行の下に出すコード入力（会話のカードと同じ LoginCodeFields）。
  * 入るときは growIn で伸ばし、ログインが終わって消えるときは collapseOut で折りたたむ。折りたたむ間は、消える前の URL を出し続ける。
  * 設定を開いたときに最初からあるものは動かさない（ProblemNote と同じ）。
  */
-function LoginCodeBand(props: { account: AccountView }) {
-  const emit = useEmit();
-  const a = props.account;
-  const url = a.auth === 'running' && a.login?.method === 'code' ? a.login.verificationUrl ?? null : null;
+function CodeBand(props: { url: string | null; rejected: number; sending?: boolean; onSend: (code: string, url: string) => void }) {
+  const url = props.url;
   const last = useRef(url);
   if (url !== null) last.current = url;
   const band = usePresence<HTMLDivElement>(url !== null, (el) => (motionOn(el) ? collapseOut(el) : null));
@@ -83,7 +83,85 @@ function LoginCodeBand(props: { account: AccountView }) {
   const shown = last.current;
   return (
     <div ref={band.ref} className="account-set-login" aria-hidden={band.leaving ? true : undefined}>
-      <LoginCodeFields url={shown} rejected={a.login?.rejected ?? 0} disabled={band.leaving} onSend={(code) => emit({ type: 'account.login.code', accountId: a.id, code, url: shown })} />
+      <LoginCodeFields url={shown} rejected={props.rejected} disabled={band.leaving || props.sending === true} onSend={(code) => props.onSend(code, shown)} />
+    </div>
+  );
+}
+
+/** claude auth login の画面から URL が読めている間のコード入力。 */
+function LoginCodeBand(props: { account: AccountView }) {
+  const emit = useEmit();
+  const a = props.account;
+  const url = a.auth === 'running' && a.login?.method === 'code' ? a.login.verificationUrl ?? null : null;
+  return <CodeBand url={url} rejected={a.login?.rejected ?? 0} onSend={(code, shown) => emit({ type: 'account.login.code', accountId: a.id, code, url: shown })} />;
+}
+
+/** 断りの 1 行を出しておく長さ。押した直後に読めば足りるので数秒で折りたたむ。 */
+const PEER_NOTE_MS = 6000;
+/** 押してから、相手の行が running になるのを待つ長さ。過ぎたら回る印をやめる。 */
+const PEER_START_MS = 30_000;
+
+/**
+ * 別の PC の行（その PC で未ログインか、ログインの途中のもの）。
+ * 「ログイン」を押すと、ボタンの中が回る印になり、同期で相手の行が running と url を持つまで回り続ける。
+ * 断りは行の下に赤い 1 行で出して数秒で折りたたみ、コードが違うときは欄の赤い枠線と揺れ（LoginCodeFields）にする。
+ * 頼みの答えは Store の 1 件で、この行の頼みへの答えだけを、届いた順に 1 回ずつ読む。
+ */
+function PeerLoginRow(props: { peer: PeerLoginDto; color: string; result: PeerLoginResult | null }) {
+  const emit = useEmit();
+  const t = useT();
+  const p = props.peer;
+  const [starting, setStarting] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [mismatch, setMismatch] = useState(0);
+  const handled = useRef(props.result?.n ?? 0);
+  const ready = p.running && p.url !== null;
+  const ask = (op: 'start' | 'code' | 'cancel', extra: { code?: string; url?: string } = {}) => emit({ type: 'account.peerLogin', deviceId: p.deviceId, account: p.accountName, op, ...extra });
+  // 届いた答えを 1 回ずつ読む。start の ok は回る印のまま待つ（running と url が同期で届くまで）。
+  useEffect(() => {
+    const r = props.result;
+    if (r === null || r.n <= handled.current) return;
+    handled.current = r.n;
+    if (r.deviceId !== p.deviceId || r.account !== p.accountName) return;
+    if (r.op === 'code') setSending(false);
+    if (r.outcome.ok) return;
+    if (r.op === 'start') setStarting(false);
+    if (r.op === 'code' && (r.outcome.reason === 'code-rejected' || r.outcome.reason === 'code-mismatch')) { setMismatch((n) => n + 1); return; }
+    setNote(r.outcome.message);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.result?.n]);
+  useEffect(() => {
+    if (note === null) return undefined;
+    const id = setTimeout(() => setNote(null), PEER_NOTE_MS);
+    return () => clearTimeout(id);
+  }, [note]);
+  useEffect(() => { if (ready) setStarting(false); }, [ready]);
+  useEffect(() => {
+    if (!starting) return undefined;
+    const id = setTimeout(() => setStarting(false), PEER_START_MS);
+    return () => clearTimeout(id);
+  }, [starting]);
+  // 押した直後は、url が届くまで「ログイン」の回る印のまま。画面を開いたときにすでに途中なら、すぐ「キャンセル」。
+  const going = p.running && (p.url !== null || !starting);
+  const login = t('account.settings.login');
+  return (
+    <div className="account-set-peer">
+      <div className="account-set-row" data-off={p.reachable ? undefined : 'true'}>
+        <span className="st-dot account-set-dot" style={{ color: props.color }} aria-hidden="true" />
+        <span className="account-set-who" />
+        <span className="account-set-dir mono" title={p.deviceName}>{p.deviceName}</span>
+        <span className="account-set-state" data-auth={going ? 'running' : 'out'}>
+          <span className="account-set-ident">{going ? t('account.state.loggingIn') : t('account.state.loggedOut')}</span>
+        </span>
+        <span className="account-set-acts">
+          {going
+            ? <button type="button" className="btn btn-sm" disabled={!p.reachable} onClick={() => ask('cancel')}>{t('account.settings.cancel')}</button>
+            : <button type="button" className="btn btn-sm" aria-label={login} aria-busy={starting ? 'true' : undefined} disabled={!p.reachable || starting} onClick={() => { setNote(null); setStarting(true); ask('start'); }}>{starting ? <span className="btn-spin account-set-spin" aria-hidden="true" /> : login}</button>}
+        </span>
+      </div>
+      <CodeBand url={p.running ? p.url : null} rejected={p.rejected + mismatch} sending={sending} onSend={(code, url) => { setNote(null); setSending(true); ask('code', { code, url }); }} />
+      <ProblemNote text={note} />
     </div>
   );
 }
@@ -143,7 +221,7 @@ function ColorBand(props: { account: AccountView; agent: Agent; colors: string[]
 type Agent = { agent?: 'codex' };
 
 /** アカウント 1 行。色の点、名前（とラベル）、保存先、状態、右端の操作。 */
-function AccountRow(props: { account: AccountView; agent: Agent; colors: string[] }) {
+function AccountRow(props: { account: AccountView; agent: Agent; colors: string[]; peers?: PeerLoginDto[]; peerResult?: PeerLoginResult | null }) {
   const emit = useEmit();
   const t = useT();
   const a = props.account;
@@ -202,6 +280,7 @@ function AccountRow(props: { account: AccountView; agent: Agent; colors: string[
       {coloring && <ColorBand account={a} agent={ag} colors={props.colors} onDone={() => setColoring(false)} />}
       {ag.agent !== 'codex' && <LoginCodeBand account={a} />}
       <ProblemNote text={a.linkProblem} />
+      {props.peers?.map((p) => <PeerLoginRow key={p.deviceId} peer={p} color={a.color} result={props.peerResult ?? null} />)}
     </li>
   );
 }
@@ -222,11 +301,29 @@ export function AccountSettings(props: AccountSettingsProps & { agent?: 'codex' 
   const codex = props.agent === 'codex';
   const heading = t(codex ? 'account.settings.codexHeading' : 'account.settings.heading');
   const id = codex ? 'settings-codex-accounts' : 'settings-accounts';
+  // ほかの PC の行は Claude Code のときだけ。手元に無い名前の行は、手元のアカウントの後に置く。
+  const peers = codex ? [] : props.peers ?? [];
+  const local = new Set(props.list.map((a) => a.name));
+  const orphans: [string, PeerLoginDto[]][] = [];
+  for (const p of peers) {
+    if (local.has(p.accountName)) continue;
+    const g = orphans.find(([n]) => n === p.accountName);
+    if (g) g[1].push(p); else orphans.push([p.accountName, [p]]);
+  }
   return (
     <section id={id} className="account-set-section" aria-labelledby={`${id}-h`}>
       <h3 className="h2"><span id={`${id}-h`}>{heading}</span><InfoTip label={heading}>{t(codex ? 'account.settings.codexLead' : 'account.settings.lead')}</InfoTip></h3>
       <ul className="list account-set-list" aria-label={t('account.settings.listAria')}>
-        {props.list.map((a) => <AccountRow key={a.id} account={a} agent={ag} colors={props.colors} />)}
+        {props.list.map((a) => <AccountRow key={a.id} account={a} agent={ag} colors={props.colors} peers={peers.filter((p) => p.accountName === a.name)} peerResult={props.peerResult ?? null} />)}
+        {orphans.map(([name, rows]) => (
+          <li key={`peer:${name}`} className="account-set">
+            <div className="account-set-row">
+              <span className="st-dot account-set-dot" style={{ color: 'var(--ink-3)', opacity: 0.45 }} aria-hidden="true" />
+              <span className="account-set-who"><b className="account-set-name" title={name}>{name}</b></span>
+            </div>
+            {rows.map((p) => <PeerLoginRow key={p.deviceId} peer={p} color="var(--ink-3)" result={props.peerResult ?? null} />)}
+          </li>
+        ))}
       </ul>
       <div className="account-set-add">
         <button type="button" className="btn" onClick={() => emit({ type: 'account.add.open', ...ag })}><Icon name="add" />{t('account.settings.addButton')}</button>

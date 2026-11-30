@@ -334,6 +334,7 @@ export function bootHttp(p: {
     codexOptions: (o) => codexOptions.get(o),
     // 「今すぐ試す」を、その会話が最後に動いた PC で起動する（peer/screenWake.ts）。
     ...(p.peer ? { wakeOwner: { ownerOf: (id: string) => ownerOf(home.db, home.device.id, id), wake: (id: string) => wakeOnOwner({ db: home.db, deviceId: home.device.id, peer: peerCallOf(), language: home.language, sync: () => p.peer!.syncNow() }, id) } } : {}),
+    ...(p.peer ? { peerSync: () => p.peer!.syncNow() } : {}),
     peerCall: {
       link: () => (sync.canCarryPeer() ? sync.peerLink() : null),
       workerOk: () => sync.canCarryPeer(),
