@@ -47,7 +47,7 @@ describe('browserOpenCommand', () => {
     expect(browserOpenCommand({ id: '/Applications/Google Chrome.app', name: 'Google Chrome' }, '/a b/c.pdf', 'darwin')).toEqual({ file: 'open', args: ['-a', '/Applications/Google Chrome.app', '/a b/c.pdf'] });
     const exe = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
     expect(browserOpenCommand({ id: exe, name: 'Google Chrome' }, 'C:\\a b\\c.pdf', 'win32')).toEqual({ file: exe, args: [pathToFileURL('C:\\a b\\c.pdf', { windows: true }).href] });
-    expect(browserOpenCommand({ id: 'firefox.desktop', name: 'firefox' }, '/a b/c.pdf', 'linux')).toEqual({ file: 'gtk-launch', args: ['firefox.desktop', pathToFileURL('/a b/c.pdf').href] });
+    expect(browserOpenCommand({ id: 'firefox.desktop', name: 'firefox' }, '/a b/c.pdf', 'linux')).toEqual({ file: 'gtk-launch', args: ['firefox.desktop', pathToFileURL('/a b/c.pdf', { windows: false }).href] });
   });
 });
 
@@ -85,7 +85,7 @@ describe('createDefaultApps', () => {
     const a = createDefaultApps({ exec, platform: 'darwin' });
     expect(await a.osDefault('/a b/c.pdf')).toEqual({ name: 'Preview' });
     const args = exec.mock.calls[0]![1];
-    expect(args[args.length - 1]).toBe(pathToFileURL('/a b/c.pdf').href);
+    expect(args[args.length - 1]).toBe(pathToFileURL('/a b/c.pdf', { windows: false }).href);
     expect(args.slice(0, 2)).toEqual(['-l', 'JavaScript']);
   });
   it('Windows：UserChoiceLatest の ProgId から実行ファイルを得る。無ければ UserChoice', async () => {

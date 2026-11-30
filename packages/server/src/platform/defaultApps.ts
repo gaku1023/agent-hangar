@@ -111,7 +111,7 @@ export function createDefaultApps(o: { exec: Exec; platform?: NodeJS.Platform; n
     },
     osDefault: async (target) => {
       if (platform !== 'darwin') return null;
-      const r = await run('osascript', ['-l', 'JavaScript', '-e', MAC_FILE_JXA, pathToFileURL(target).href]);
+      const r = await run('osascript', ['-l', 'JavaScript', '-e', MAC_FILE_JXA, pathToFileURL(target, { windows: false }).href]);
       const p = r.code === 0 ? parseMacAppPath(r.stdout) : null;
       return p ? { name: appNameOf(path.basename(p)) } : null;
     },
