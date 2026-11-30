@@ -38,6 +38,7 @@ import { LocalCodex } from './provider/codex/compat/version.ts';
 import { CodexOptionsService } from './provider/codex/options.ts';
 import { translatorOf } from './i18n/message.ts';
 import { IdleUnloadWatch } from './provider/opencode/localModels/idleUnload.ts';
+import { ramLink } from './ram/link.ts';
 import { eventTriggerOf, idleUnloadOf } from '@agent-hangar/shared';
 import { uploadOnOpencodeTurnEnd } from './sync/opencodeTurnEnd.ts';
 import type { OpencodeExportSource } from './sync/uploader.ts';
@@ -248,6 +249,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
       delivery.hub.broadcast({ type: 'toast', level: 'info', message: tr('launchPrep.idleUnload.done', { model, time }) });
     },
   });
+  ramLink.lastUsedAt = (e) => idleUnload.lastUsedAt(e);
   const web = bootHttp({ idleUnload, home, delivery, sync, indexing, listening, runs, summary, trash, takeover, opencode, mobile, codex, peerChat, orchestratorFeed, peer, events: { bindings: eventBindings, dispatcher: eventDispatcher }, schedules: { runNow: (id) => schedules.runNow(id), deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }) }, opts, serverDir });
 
   // 起動の手続き。実行中の一覧、索引とプロジェクト、run の順に動かし始める。
@@ -267,6 +269,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   contextFill.start();
   summary.startAutoDone();
   idleUnload.start();
+  web.ramWatch.start();
   // ここまでで既存のセッションの紐づけは済んでいる。以後に現れた未分類だけを知らせる。
   home.life.started = true;
   runs.startPresence({ opencodeOptions: opencode.options });
@@ -307,6 +310,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
       ftsTail.stop();
       contextFill.stop();
       idleUnload.stop();
+      web.ramWatch.stop();
       runs.stopPresence();
       sync.stopTimers();
       takeover.stop();

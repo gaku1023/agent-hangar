@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LaunchPrepAsked, LaunchPreps } from '../../../runs/launchPrep.ts';
+import type { RamItem } from '@agent-hangar/shared';
+import { RamLimitError } from '../../../ram/refusal.ts';
 import { ledgerPath, prepareLocalModels, type LocalModelsDeps, type PrepareInput } from './prepare.ts';
 
 const GB = 1024 ** 3;
@@ -108,5 +110,47 @@ describe('prepareLocalModels', () => {
     const lm = fakeLm([{ key: 'qwen', size: 16, instances: [] }]);
     await prepareLocalModels(deps(lm.f), input({ choice: { skip: true } }));
     expect(lm.calls).toEqual([]);
+  });
+
+  describe('RAM の上限', () => {
+    const ramItem = (id: string, gb: number, o: Partial<RamItem> = {}): RamItem => ({ id, kind: 'voice', name: id, source: 's', bytes: gb * GB, owned: true, busy: false, lastUsedAt: 1, ...o });
+    const fakeRam = (limitGb: number | null, items: RamItem[]) => {
+      const stopped: string[] = [];
+      return { stopped, ram: () => ({ snapshot: async () => ({ physicalBytes: 32 * GB, limitBytes: limitGb === null ? null : limitGb * GB, items, at: 0 }), stop: async (id: string) => { stopped.push(id); return { ok: true as const }; } }) };
+    };
+
+    it('LM Studio 以外の分を引いた残りで計画し、足りなければ使用中でない hangar の翻訳・音声を古い順に止めて載せる', async () => {
+      const lm = fakeLm([{ key: 'qwen', size: 16, instances: [] }]);
+      const r = fakeRam(20, [ramItem('voice', 3), ramItem('engine:x', 2, { owned: false })]);
+      await prepareLocalModels(deps(lm.f, { ram: r.ram }), input());
+      expect(r.stopped).toEqual(['voice']);
+      expect(lm.calls.at(-1)).toContain('/models/load');
+    });
+
+    it('止めても収まらなければ、何も外さず載せず、RamLimitRefusal で断る', async () => {
+      const lm = fakeLm([{ key: 'qwen', size: 16, instances: [] }]);
+      const r = fakeRam(12, [ramItem('voice', 3), ramItem('engine:x', 2, { owned: false })]);
+      const e = await prepareLocalModels(deps(lm.f, { ram: r.ram }), input()).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(RamLimitError);
+      expect((e as RamLimitError).refusal).toEqual({ code: 'ram-limit', limitBytes: 12 * GB, totalBytes: 5 * GB, needBytes: 16 * GB, model: 'qwen' });
+      expect(r.stopped).toEqual([]);
+      expect(lm.calls.some((c) => c.includes('/load') || c.includes('/unload'))).toBe(false);
+    });
+
+    it('上限なし（snapshot の limitBytes が null）なら、今の 8 割の判断のまま断らない', async () => {
+      const lm = fakeLm([{ key: 'qwen', size: 16, instances: [] }]);
+      const r = fakeRam(null, [ramItem('voice', 3)]);
+      await prepareLocalModels(deps(lm.f, { ram: r.ram, totalmem: () => 10 * GB }), input());
+      expect(r.stopped).toEqual([]);
+      expect(lm.calls.at(-1)).toContain('/models/load');
+    });
+
+    it('LM Studio の外す順は、最後に使ったのが古い順', async () => {
+      const lm = fakeLm([{ key: 'qwen', size: 16, instances: [] }, { key: 'big', size: 10, instances: [{ id: 'big', context: 65_536 }] }, { key: 'small', size: 4, instances: [{ id: 'small', context: 65_536 }] }]);
+      fs.mkdirSync(path.join(home, 'opencode'));
+      fs.writeFileSync(ledgerPath(home), JSON.stringify({ entries: ['big', 'small'].map((k) => ({ origin: 'http://127.0.0.1:1234', instanceId: k, model: k, sessions: ['old'] })) }));
+      await prepareLocalModels(deps(lm.f, { totalmem: () => 32 * GB, lastUsedAt: (e) => (e.instanceId === 'big' ? 500 : 100) }), input());
+      expect(lm.calls.filter((c) => c.includes('/unload')).map((c) => c.split(' ').at(-1))).toEqual(['{"instance_id":"small"}', '{"instance_id":"big"}']);
+    });
   });
 });

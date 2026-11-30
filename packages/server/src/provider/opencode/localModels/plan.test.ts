@@ -108,4 +108,15 @@ describe('planLocalModels', () => {
   it('LM Studio が持っていないモデルは飛ばす', () => {
     expect(planLocalModels(input({ wanted: [{ model: 'nope', uses: ['$session'], limit: null }] }))).toEqual({ actions: [], ask: null });
   });
+
+  it('外す順は、最後に使ったのが古い順（大きい順ではない）', () => {
+    const models = [model('qwen', 16), model('big', 10, [{ id: 'big', context: 65_536 }]), model('small', 4, [{ id: 'small', context: 65_536 }])];
+    const owned = new Map([['big', { protected: false, lastUsedAt: 500 }], ['small', { protected: false, lastUsedAt: 100 }]]);
+    expect(planLocalModels(input({ models, owned })).actions).toEqual([{ kind: 'unload', model: 'small', instanceId: 'small' }, { kind: 'unload', model: 'big', instanceId: 'big' }, { kind: 'load', model: 'qwen', to: 65_536 }]);
+  });
+
+  it('上限ありのとき、外しても収まらなければ超えた分（over）を返す。上限なしでは返さない', () => {
+    expect(planLocalModels(input({ memLimitBytes: 8 * GB, strict: true }))).toEqual({ actions: [{ kind: 'load', model: 'qwen', to: 65_536 }], ask: null, over: 8 * GB });
+    expect(planLocalModels(input({ memLimitBytes: 20 * GB, strict: true })).over).toBeUndefined();
+  });
 });

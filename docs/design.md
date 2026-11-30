@@ -11960,15 +11960,24 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 
 ## RAM
 
-ローカル AI の使用量を測り、上限を決められるようにする（決定は `docs/superpowers/specs/2026-11-30-local-model-memory/spec.md`）。この節は土台（測る、選ぶ、止める、設定、API）を書く。起動前の準備と翻訳の起動への上限の適用、30 秒ごとの監視、画面は別に足す。
+ローカル AI の使用量を測り、上限を決められるようにする（決定は `docs/superpowers/specs/2026-11-30-local-model-memory/spec.md`）。この節は土台（測る、選ぶ、止める、設定、API）と、上限の適用（起動前の準備、翻訳の起動、動作中の監視）を書く。画面は別に足す。
 
 - 項目（`shared/src/ram.ts` の `RamItem`）：種類は translate、lmstudio、voice、engine。hangar が起動したもの（owned）と、外のもの（手でロードしたモデル、VOICEVOX・AivisSpeech のエンジン）を同じ形で並べる。各項目は量（bytes）、使用中（busy）、最後に使った時刻（lastUsedAt）を持つ。`RamSnapshot` は物理メモリ、上限（バイト、なしは null）、項目、測った時刻。
 - 測り方（`server/src/ram/measure.ts`）：macOS は `footprint -p <pid> --format bytes` の phys_footprint、Windows はプロセスの作業セット（PowerShell の `Get-Process`）、Linux は `/proc/<pid>/status` の VmRSS。LM Studio は `lms ps --json` のモデルごとの大きさで、推論の子プロセスの量は使わない。外のエンジンは待ち受けのポート（VOICEVOX は 50021、AivisSpeech は 10101）から pid を引く（macOS と Linux は `lsof`、Windows は `Get-NetTCPConnection`、失敗したら `netstat -ano`）。測れないものは項目に入れない。物理メモリは `os.totalmem()`。
 - 項目の集め方（`ram/collector.ts`）：翻訳は `PlamoTranslator.ramInfo()`（hangar が起動したサーバの pid、最後に訳した時刻、起動中・訳している・待ちがあるなら使用中）。hangar-voice は `VoiceService.ramInfo()`（補助の pid、最後に使った時刻、聞いている・話している間は使用中）。LM Studio は、記録（`opencode/local-models.json`）にある instance だけを owned とし、使用中はその記録の会話が動いているか、最後に使った時刻は `IdleUnloadWatch.lastUsedAt()`（使う会話が動いていると見た最後の時刻。初めて見たときはその時刻から数える）。
 - 外す順（`ram/evictions.ts` の `pickEvictions`）：owned で使用中でないものを、最後に使った時刻の古い順（null は最古）に選び、合計に必要な量を足して上限以下になった所で止める。全部選んでも足りなければ何も外さず断る（`refuse`）。すでに収まっていれば空。
 - 設定 `ramLimitGb`（GB、null は上限なし、既定は null）：この PC だけの設定で、同期しない（`HANGAR_PREF_KEYS` に入れない）。1 から物理メモリの GB までの整数に丸める。MCP の `update_settings` では確認つきの項目。
-- 断りの型（`RamLimitRefusal`）：`{ code: 'ram-limit', limitBytes, totalBytes, needBytes, model? }`。
+- 断りの型（`RamLimitRefusal`）：`{ code: 'ram-limit', limitBytes, totalBytes, needBytes, model? }`。サーバでは `RamLimitError`（`ram/refusal.ts`）として投げ、呼び手が型を応答へ載せる。
 - API：`GET /api/ram` は `RamSnapshot`。`POST /api/ram/stop { id }` は、owned で使用中でない項目を止め（翻訳は `stopForRam`、hangar-voice は `VoiceService.stopForRam`、LM Studio は既存のアンロードの口と記録の削除）、止めた後の `RamSnapshot` を返す。owned でないか使用中なら 409、知らない id は 404。本文は `{ code: 'conflict' | 'missing' }`。
+
+### 上限の適用
+
+上限（`ramLimitGb`）が入っているときだけ働く。上限なしの間は、これまでの起動前の準備（物理メモリの 80%、LM Studio のモデルだけ）の判断をそのまま使い、新しい断りは出さない。外す順だけは、上限の有無によらず最後に使ったのが古い順にそろえる。
+
+- 起動前の準備（`provider/opencode/localModels/plan.ts`、`prepare.ts`）：LM Studio の枠を「上限から、LM Studio 以外の項目（翻訳、音声、エンジン）の合計を引いた量」にして計画する。外す順は、最後に使った時刻（`IdleUnloadWatch.lastUsedAt`）が古い順で、同じなら大きい順。外しても収まらないとき（`Plan.over`）は、使用中でない hangar の翻訳・音声を古い順に止めれば収まるかを `pickEvictions` で調べ、収まるなら `RamService.stop` で止めてから載せる。収まらなければ何も外さず、何も止めず、`RamLimitError`（`model` は載せようとしたモデルの key）を投げる。手でロードしたモデルの確認（`unload-manual`）と、会話と agent が別のモデルのときの確認（`memory`）は、これまでどおり先に出る。
+- 翻訳（`translate/plamo.ts`）：hangar がサーバを起動する前に、関門（`ram/guard.ts`）を通す。起動直後の大きさの見積もり（`TRANSLATE_START_ESTIMATE_BYTES`、2.6GB）を必要量として `pickEvictions` で選び、使用中でない hangar のものを古い順に止めてから起動する。足りなければ起動せず断る。居るサーバを使うときは関門を通さない。
+- 動作中の監視（`ram/watch.ts` の `RamWatch`）：30 秒ごとに測り、合計が上限を超えていれば、使用中でない hangar のものを古い順に、収まるか尽きるまで止める（全部止めても収まらないときも、止められる分は止める）。起動は `server.ts`、止めるのは終了時。
+- 断りが画面へ届く経路：会話の起動は、起動の応答が 400 で、本文に `{ code: 'ram-limit', limitBytes, totalBytes, needBytes, model? }` を平らに載せる。同時に WebSocket の `launch.prep` の進み（phase が failed）の `refusal` に型そのものを載せる。翻訳は `POST /api/translate` の応答 `{ status: 'error', message, refusal }`（`refusal` は上限による断りのときだけ付く）。`message` は画面に出さない固定の英文で、画面は `refusal` から文を作る。
 
 ## 決めた前提と未決事項
 

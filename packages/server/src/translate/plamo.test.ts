@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { RamLimitError } from '../ram/refusal.ts';
 import { findPlamoTranslate, IDLE_STOP_MS, PlamoTranslator, PlamoUnavailableError, type PlamoDeps, type PlamoProc } from './plamo.ts';
 
 type World = {
@@ -185,6 +186,26 @@ describe('RAM の口（ramInfo と stopForRam）', () => {
     expect(tr.stopForRam()).toBe(true);
     expect(w.killed).toEqual([100]);
     expect(tr.ramInfo()).toBeNull();
+  });
+
+  it('RAM の上限の関門：起動する前に guard を通し、断られたら起動せず RamLimitError を投げる', async () => {
+    const w = world();
+    const refusal = { code: 'ram-limit' as const, limitBytes: 8, totalBytes: 7, needBytes: 3 };
+    const tr = new PlamoTranslator(w.deps, () => true, async () => refusal);
+    const e = await tr.translate('Hello world').catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(RamLimitError);
+    expect((e as RamLimitError).refusal).toEqual(refusal);
+    expect(w.spawned).toHaveLength(0);
+  });
+
+  it('RAM の上限の関門：guard が null なら起動して訳す。居るサーバを使うときは guard を呼ばない', async () => {
+    const w = world();
+    const guard = vi.fn(async () => null);
+    const tr = new PlamoTranslator(w.deps, () => true, guard);
+    await expect(tr.translate('Hello world')).resolves.toBe('訳:Hello world');
+    expect(guard).toHaveBeenCalledTimes(1);
+    await tr.translate('Again');
+    expect(guard).toHaveBeenCalledTimes(1);
   });
 
   it('訳している間は busy で、止めない', async () => {

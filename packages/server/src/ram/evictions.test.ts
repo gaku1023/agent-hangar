@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RamItem } from '@agent-hangar/shared';
-import { pickEvictions } from './evictions.ts';
+import { pickEvictions, pickEvictionsBestEffort } from './evictions.ts';
 
 const GB = 1024 ** 3;
 const item = (id: string, gb: number, o: Partial<RamItem> = {}): RamItem => ({ id, kind: 'lmstudio', name: id, source: 's', bytes: gb * GB, owned: true, busy: false, lastUsedAt: 1000, ...o });
@@ -36,5 +36,23 @@ describe('pickEvictions', () => {
     const a = item('a', 4);
     const ext = item('ext', 8, { owned: false });
     expect(pickEvictions([a, ext], { limitBytes: 10 * GB, needBytes: 4 * GB })).toEqual({ refuse: { totalBytes: 12 * GB } });
+  });
+});
+
+describe('pickEvictionsBestEffort', () => {
+  it('収まっていれば空。超えていれば、使用中と外のものを除き、古い順に収まるまで選ぶ', () => {
+    const a = item('a', 4, { lastUsedAt: 300 });
+    const b = item('b', 4, { lastUsedAt: 100 });
+    const c = item('c', 4, { lastUsedAt: 200, busy: true });
+    const d = item('d', 4, { lastUsedAt: 1, owned: false });
+    expect(pickEvictionsBestEffort([a, b], 10 * GB)).toEqual([]);
+    expect(pickEvictionsBestEffort([a, b, c, d], 14 * GB)).toEqual([b]);
+  });
+
+  it('全部止めても収まらなければ、止められる分だけ全部選ぶ', () => {
+    const a = item('a', 4, { lastUsedAt: 300 });
+    const b = item('b', 4, { lastUsedAt: 100 });
+    const d = item('d', 8, { lastUsedAt: 1, owned: false });
+    expect(pickEvictionsBestEffort([a, b, d], 6 * GB)).toEqual([b, a]);
   });
 });

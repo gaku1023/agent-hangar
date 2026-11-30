@@ -2,6 +2,7 @@
  * AI の英語の返答と思考を、表示する側でローカルの翻訳（PLaMo 翻訳）にかけて日本語で見せる。
  * エージェントには何も送らないので、会話の文脈は増えない。
  */
+import type { RamLimitRefusal } from './ram.ts';
 
 /** 設定 translateEnglish。この PC だけの設定で、項目が無ければ切として読む。 */
 export const translateEnglishOf = (s: { translateEnglish?: boolean }): boolean => s.translateEnglish === true;
@@ -38,4 +39,5 @@ export type TranslateResultDto =
   | { status: 'ok'; text: string }
   | { status: 'off' }
   | { status: 'unavailable' }
-  | { status: 'error'; message: string };
+  /** RAM の上限で起動を断ったときは refusal（code 'ram-limit'）を添える。画面は refusal から文を作る。 */
+  | { status: 'error'; message: string; refusal?: RamLimitRefusal };

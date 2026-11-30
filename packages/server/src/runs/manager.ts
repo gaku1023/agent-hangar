@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { isAgentKind, isLaunchedBy, isTurnWorking, turnPhaseOf, type CodexPermission, prepChoiceOf, type OrchestratorSetting, LAUNCH_PREP_ASK_CODE, LAUNCH_PREP_CANCELLED_CODE, newId, runTmuxId, type EndReason, type ResumeStray, type InterruptCause, type InterruptedDto, type Language, type LaunchParams, type LaunchResultDto, type LiveSessionDto, type RunDto, type RunKind, type TabDto, type Translate } from '@agent-hangar/shared';
+import { isAgentKind, isLaunchedBy, isTurnWorking, turnPhaseOf, type CodexPermission, prepChoiceOf, type OrchestratorSetting, LAUNCH_PREP_ASK_CODE, LAUNCH_PREP_CANCELLED_CODE, newId, runTmuxId, type EndReason, type ResumeStray, type InterruptCause, type InterruptedDto, type Language, type LaunchParams, type LaunchResultDto, type LiveSessionDto, type RunDto, type RunKind, type TabDto, type Translate, type RamLimitRefusal } from '@agent-hangar/shared';
 import type { Account } from '../config/accounts.ts';
 import type { Db } from '../db/open.ts';
 import { softDeleteShared, upsertShared } from '../db/shared.ts';
@@ -35,6 +35,7 @@ import type { PaneOps } from '../tmux/pane.ts';
 import { ORCHESTRATOR_NAME, ORCHESTRATOR_PERMISSIONS, orchestratorCwd, orchestratorInstructions } from '../orchestrator/role.ts';
 import { RunAccounts, switchAccount } from './accounts.ts';
 import { RunError } from './errors.ts';
+import { RamLimitError } from '../ram/refusal.ts';
 import { LaunchPrepAsked, LaunchPrepCancelled, type LaunchPreps } from './launchPrep.ts';
 import { aliveRunForSession, getRun, getTab, latestRunForSession, listActiveRuns, listAliveRuns, listTabs } from './queries.ts';
 import { parseProcStart, realProcOpsWith, sameStartTime, type ProcOps } from '../provider/claude-code/process/procs.ts';
@@ -1014,9 +1015,15 @@ export class RunManager {
    * 問いは 409（code: prep-ask）で、画面は到着している進み（launch.prep の ask）を読んで問いを出す。やめたときは 400（code: prep-cancelled）。
    * ほかの失敗は、準備の進みにも理由を載せてから 400 にする。
    */
-  private prepError(prep: { fail(reason: string): void } | null, e: unknown, agent: AgentKind = 'opencode'): RunError {
+  private prepError(prep: { fail(reason: string, refusal?: RamLimitRefusal): void } | null, e: unknown, agent: AgentKind = 'opencode'): RunError {
     if (e instanceof LaunchPrepAsked) return new RunError(409, msg('launchPrep.error.asked'), { code: LAUNCH_PREP_ASK_CODE });
     if (e instanceof LaunchPrepCancelled) return new RunError(400, msg('launchPrep.error.cancelled'), { code: LAUNCH_PREP_CANCELLED_CODE });
+    if (e instanceof RamLimitError) {
+      // RAM の上限を超えるため断った。進みにも応答にも断りの型を載せ、画面はそれから文を作る。
+      const r = e.refusal;
+      prep?.fail(e.message, r);
+      return new RunError(400, agentMsg.launchFailed(agent, e.message), { code: r.code, limitBytes: r.limitBytes, totalBytes: r.totalBytes, needBytes: r.needBytes, ...(r.model ? { model: r.model } : {}) });
+    }
     const reason = this.safeError(e);
     prep?.fail(reason);
     if (e instanceof RunError) return e;
