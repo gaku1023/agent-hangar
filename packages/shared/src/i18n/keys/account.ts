@@ -21,6 +21,7 @@ export const accountKeys = {
   'account.links.unlinked': ['names'],
   'account.state.loggedOut': [],
   'account.state.approve': [],
+  'account.state.loggingIn': [],
   'account.login.deviceCode': ['url', 'code'],
   'account.login.deviceCodeButton': [],
   'account.login.cancelled': [],

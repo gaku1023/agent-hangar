@@ -1,6 +1,6 @@
 import { eventsAvailable, type AccountsDto, type EventHookFailureDto, type InvestigateContext, type UiAction, type SyncStatusBody, type TerminalApp } from '@agent-hangar/shared';
 import { applyConfigDetail, applyHeadlessPage, HEADLESS_PAGE, CUSTOM_PROVIDER_ROW, type EventNotice, type EventTriggerState, gitFileKey, type EditorOpenAction, type OpencodeProviderOp, type OpencodeProvidersState, type Store } from '../store/store.ts';
-import type { OpencodeProvidersDto } from '@agent-hangar/shared';
+import type { OpencodeProvidersDto, PeerLoginOutcomeDto } from '@agent-hangar/shared';
 import { EditorMissingApiError, type ApiClient } from './api.ts';
 import { sameInspect } from '../store/folderInspect.ts';
 
@@ -346,6 +346,15 @@ export const actionTable = {
   'account.login': (i) => call((api) => (i.agent === 'codex' ? api.loginCodexAccount(i.accountId, i.method) : api.loginAccount(i.accountId))),
   'account.login.cancel': (i) => call((api) => (i.agent === 'codex' ? api.cancelCodexAccountLogin(i.accountId) : api.cancelAccountLogin(i.accountId)), { apply: withAccounts }),
   'account.login.code': (i) => call((api) => api.submitAccountLoginCode(i.accountId, i.code, i.url), { apply: withAccounts }),
+  'account.peerLogin': (i) => {
+    const { deviceId, account, op } = i;
+    const put = (store: Store, outcome: PeerLoginOutcomeDto): Store => ({ ...store, peerLogin: { deviceId, account, op, n: (store.peerLogin?.n ?? 0) + 1, outcome } });
+    return call((api) => api.peerAccountLogin({ deviceId, account, op, ...(i.code !== undefined ? { code: i.code } : {}), ...(i.url !== undefined ? { url: i.url } : {}) }), {
+      apply: put,
+      // 通信の失敗も行の下に出す（押した行の回る印を止めるため、トーストにはしない）。
+      failed: (store, e) => put(store, { ok: false, reason: 'error', message: errText(e) }),
+    });
+  },
   'account.refresh': (i) => call((api) => (i.agent === 'codex' ? api.refreshCodexAccount(i.accountId) : api.refreshAccount(i.accountId)), { apply: withAccounts }),
 } satisfies Rows;
 

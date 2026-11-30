@@ -22,6 +22,7 @@ export const accountEn: AreaDictionary<typeof accountKeys> = {
   'account.links.unlinked': 'Developer Mode is off in Windows, so these files stay separate for this account: {names}. To share them, turn on Developer Mode in Settings > System > For developers.',
   'account.state.loggedOut': 'Not logged in',
   'account.state.approve': 'Approve in your browser…',
+  'account.state.loggingIn': 'Logging in…',
   'account.login.deviceCode': 'Open {url} and enter the code {code}',
   'account.login.deviceCodeButton': 'Log in with a code',
   'account.login.cancelled': 'Cancelled because another account started logging in',
