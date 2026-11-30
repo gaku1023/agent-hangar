@@ -6,6 +6,8 @@ import { defaultLanguage } from '../i18n/language.ts';
 import { msg } from '../i18n/message.ts';
 import { aliveRunForSession } from '../runs/queries.ts';
 import { readEvents } from '../transcript/read.ts';
+import { peerWaitTool } from './peerScreenTools.ts';
+import { peerTargetOf } from './peerSessionTools.ts';
 import { sessionUrl, ToolError, type ToolContext, type ToolDeps } from './tools.ts';
 
 /**
@@ -60,6 +62,11 @@ export function noteTurnStart(db: Db, sessionId: string, mark: TurnMark): void {
   m.set(sessionId, { expectsReply: true, ...mark });
 }
 
+/** その会話の最後の印。無ければ undefined。別の PC の会話を待つ道（peerScreenTools.ts）も読む。 */
+export function turnMarkOf(db: Db, sessionId: string): TurnMark | undefined {
+  return marks.get(db)?.get(sessionId);
+}
+
 /** pollMs は見に行く間隔。省くと 1 秒。長い上限を偽の時計で通す試験が、見に行く回数を減らすために使う。 */
 export type WaitClock = { now(): number; sleep(ms: number): Promise<void>; pollMs?: number };
 const REAL_CLOCK: WaitClock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
@@ -67,8 +74,10 @@ const REAL_CLOCK: WaitClock = { now: () => Date.now(), sleep: (ms) => new Promis
 export type WaitResult = {
   session_id: string;
   state: SessionWaitState;
-  /** failed の理由。not_running はプロセスが居ない、limit は使用制限で止まった。 */
-  reason?: 'not_running' | 'limit';
+  /** failed の理由。not_running はプロセスが居ない、limit は使用制限で止まった、peer_unreachable は会話が動いている別の PC につながらない。 */
+  reason?: 'not_running' | 'limit' | 'peer_unreachable';
+  /** 別の PC の会話を待ったとき、その PC の名前。 */
+  device?: string;
   /** live の状態。動いていなければ null。 */
   status: LiveSessionDto['status'] | null;
   /** 画面と同じ見分けの段階（shared の sessionPhaseOf）。 */
@@ -120,14 +129,16 @@ export async function waitForSessionTool(deps: ToolDeps, ctx: ToolContext, args:
   if (!read()) throw new ToolError(msg('mcp.error.sessionNotFound', { id }));
   // 自分のターンは、自分がこの呼び出しから戻るまで終わらない。
   if (ctx.sessionId === id) throw new ToolError(msg('mcp.wait.self'));
+  const asked = typeof args.timeout_seconds === 'number' && Number.isFinite(args.timeout_seconds) ? args.timeout_seconds : DEFAULT_WAIT_SECONDS;
+  const seconds = Math.min(Math.max(asked, 0), MAX_WAIT_SECONDS);
+  // 統括は、別の PC で動いている会話も、同期したロックで待てる（mcp/peerScreenTools.ts）。
+  if (peerTargetOf(deps, ctx, id)) return peerWaitTool(deps, id, seconds, clock);
   const run = aliveRunForSession(deps.db, id, deps.deviceId);
   // ほかの PC の様子はこの PC の live に載らないので、待っても終わりが見えない。
   if (run && run.deviceId !== deps.deviceId) {
     const d = deps.db.prepare('select name from devices where id = ?').get(run.deviceId) as { name: string | null } | undefined;
     throw new ToolError(msg('mcp.screen.otherDevice', { device: d?.name ?? run.deviceId }));
   }
-  const asked = typeof args.timeout_seconds === 'number' && Number.isFinite(args.timeout_seconds) ? args.timeout_seconds : DEFAULT_WAIT_SECONDS;
-  const seconds = Math.min(Math.max(asked, 0), MAX_WAIT_SECONDS);
   const begun = clock.now();
   const deadline = begun + seconds * 1000;
   let seenBusy = false;

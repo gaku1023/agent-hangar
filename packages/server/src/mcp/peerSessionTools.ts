@@ -4,6 +4,7 @@ import { msg } from '../i18n/message.ts';
 import { stopFromScreen } from '../peer/screenStop.ts';
 import { isOrchestratorCtx } from './orchestratorTools.ts';
 import { ToolError, type ToolContext, type ToolDeps } from './tools.ts';
+import { noteTurnStart } from './waitTool.ts';
 
 /**
  * 統括が、同期している別の PC で動いている会話に send_to_session と stop_session を効かせる道（docs/design.md「統括」の別の PC の会話）。
@@ -39,6 +40,8 @@ export async function peerSendTool(deps: ToolDeps, sessionId: string, lock: Sess
     if (r.reason === 'offline' || r.reason === 'unreachable' || r.reason === 'no-link') throw new ToolError(msg('mcp.device.offline', { device: lock.deviceName }));
     throw new ToolError(msg('mcp.peerSession.sendFailed', { device: lock.deviceName, reason: r.reason }));
   }
+  // 送った時刻を残す。続く wait_for_session が、送る前のターンの idle を終わりと読まないためである（peerScreenTools.ts）。
+  noteTurnStart(deps.db, sessionId, { at: Date.now() });
   // 元の PC は文をいつも保留に入れ、ターンが止まって入力欄が空になったら渡す。返り値で「保留した」とは言わない（作業中と誤読される）。
   return { session_id: sessionId, device: lock.deviceName, sent_chars: text.length, submitted: true };
 }

@@ -2,6 +2,7 @@ import { getSession } from '../db/queries.ts';
 import { msg } from '../i18n/message.ts';
 import { noteSessionSend } from '../orchestrator/involved.ts';
 import { aliveRunForSession } from '../runs/queries.ts';
+import { peerReadScreenTool } from './peerScreenTools.ts';
 import { peerSendTool, peerTargetOf } from './peerSessionTools.ts';
 import { remoteControlTool, remoteSpawnOf } from './peerTools.ts';
 import { ToolError, type ToolContext, type ToolDeps } from './tools.ts';
@@ -101,12 +102,15 @@ export function readSessionScreenTool(deps: ToolDeps, ctx: ToolContext, args: Re
   const id = str(args.session_id) ?? ctx.sessionId;
   if (!id) throw new ToolError(msg('mcp.args.sessionIdRequired'));
   requireTarget(deps, id);
+  const asked = typeof args.lines === 'number' && Number.isFinite(args.lines) ? Math.floor(args.lines) : DEFAULT_SCREEN_LINES;
+  const n = Math.min(Math.max(asked, 1), MAX_SCREEN_LINES);
+  // 統括は、別の PC で動いている会話の最近の項目を、peer chat の見る側で読める（mcp/peerScreenTools.ts）。
+  const peerLock = peerTargetOf(deps, ctx, id);
+  if (peerLock) return peerReadScreenTool(deps, id, peerLock, n);
   const name = paneOf(deps, id);
   if (!deps.runs.readScreen) throw new ToolError(msg('mcp.screen.noPanes'));
   const raw = deps.runs.readScreen(name);
   if (raw === null) throw new ToolError(msg('mcp.screen.notRunning'));
-  const asked = typeof args.lines === 'number' && Number.isFinite(args.lines) ? Math.floor(args.lines) : DEFAULT_SCREEN_LINES;
-  const n = Math.min(Math.max(asked, 1), MAX_SCREEN_LINES);
   // 画面の下の空行は、画面の高さの余りなので落とす。
   const lines = raw.replace(/\s+$/, '').split('\n');
   const s = getSession(deps.db, deps.live(), id, { deviceId: deps.deviceId });
