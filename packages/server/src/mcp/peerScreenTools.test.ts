@@ -108,6 +108,7 @@ describe('wait_for_session（別の PC）', () => {
   });
 
   it('送る前のターンの idle は終わりと読まず、猶予の間は待つ。busy を見逃しても、送った後の idle なら finished', async () => {
+    view = ok([item({ kind: 'assistant', text: '前の返答', at: 500 })]);
     noteTurnStart(db, 'remote', { at: 1000 });
     setLive('idle', 500);
     const clock = clockAt(1000, (t) => { if (t === 5000) setLive('idle', 4000); });
@@ -129,6 +130,24 @@ describe('wait_for_session（別の PC）', () => {
     const r = await waitForSessionTool(deps, ORCH, { session_id: 'remote', timeout_seconds: 60 }, clock);
     expect(r).toMatchObject({ state: 'finished', turn_started: true, waited_seconds: 2 });
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('ロックにもコピーにも出ない短いターンは、猶予の間に見る側で数回だけ覗き、送った後の返答があれば finished', async () => {
+    view = ok([item({ kind: 'user', text: '足して', at: 1100 }), item({ kind: 'assistant', text: '84', at: 1500 })]);
+    noteTurnStart(db, 'remote', { at: 1000 });
+    setLive('idle', 500);
+    const r = await waitForSessionTool(deps, ORCH, { session_id: 'remote', timeout_seconds: 60 }, clockAt(1000));
+    expect(r).toMatchObject({ state: 'finished', turn_started: true, last_message: '84', waited_seconds: 3 });
+    expect(opens).toEqual(['remote']);
+  });
+
+  it('覗くのは猶予の間に 3 回まで。返答が無ければ猶予の後に turn_started: false', async () => {
+    view = ok([item({ kind: 'assistant', text: '前の返答', at: 500 })]);
+    noteTurnStart(db, 'remote', { at: 1000 });
+    setLive('idle', 500);
+    const r = await waitForSessionTool(deps, ORCH, { session_id: 'remote', timeout_seconds: 60 }, clockAt(1000));
+    expect(r).toMatchObject({ state: 'finished', turn_started: false });
+    expect(opens.length).toBe(4);
   });
 
   it('入力待ちになったら waiting で、確認の中身を見る側から添える', async () => {
