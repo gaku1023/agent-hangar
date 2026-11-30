@@ -133,7 +133,7 @@ export class ToolError extends MessageError {
 export const TOOL_NAMES = [
   'list_projects', 'get_project', 'update_project', 'list_sessions', 'search_sessions', 'get_transcript',
   'list_devices', 'create_session', 'set_session_summary', 'set_turn_intent', 'get_usage', 'open_in_hangar',
-  'propose_session_status', 'snooze_until_done', 'draft_issue_report', 'submit_issue_report',
+  'propose_session_status', 'snooze_until_done', 'mute_session', 'draft_issue_report', 'submit_issue_report',
   'stop_session', 'resume_session', 'delete_session',
   'send_to_session', 'read_session_screen', 'wait_for_session', 'notify_user', 'set_notify_preference',
   'list_schedules', 'create_schedule', 'update_schedule',
@@ -903,6 +903,20 @@ export function snoozeUntilDoneTool(deps: ToolDeps, ctx: ToolContext, args: Reco
   return { session_id: id, snoozed };
 }
 
+/**
+ * 会話をミュートにする、または解除する（2026-11-30）。画面の POST /api/sessions/:id/mute と同じ setSessionMuted を通す（ミュートにしたら残っていた未読を消す）。
+ * snooze_until_done と同じく、セッション別 URL からもほかの会話を指せ、印は同期の事実なので別の PC の会話にも付けられる。
+ * 押し直しでは何も書かない。muted を省くと true。
+ */
+export function muteSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
+  const id = str(args.session_id) ?? sessionIdOf(ctx, args);
+  requireSession(deps, id);
+  if (args.muted !== undefined && typeof args.muted !== 'boolean') throw new ToolError(msg('common.field.mustBeBoolean', { field: 'muted' }));
+  const muted = args.muted !== false;
+  setSessionMuted(deps.db, deps.deviceId, id, muted, now);
+  return { session_id: id, muted };
+}
+
 /** UsageDto を MCP の応答の形にする。まだ到着していない期間は null になる。 */
 function usageBody(u: UsageDto) {
   const w = (x: { usedPercent: number; resetsAt: number | null } | null) => (x ? { used_percentage: x.usedPercent, resets_at: x.resetsAt } : null);
@@ -985,6 +999,7 @@ export function callTool(deps: ToolDeps, ctx: ToolContext, name: string, args: R
     case 'open_in_hangar': return openInHangarTool(deps, ctx, args);
     case 'propose_session_status': return proposeSessionStatusTool(deps, ctx, args);
     case 'snooze_until_done': return snoozeUntilDoneTool(deps, ctx, args);
+    case 'mute_session': return muteSessionTool(deps, ctx, args);
     case 'stop_session': return stopSessionTool(deps, ctx, args);
     case 'resume_session': return resumeSessionTool(deps, ctx, args);
     case 'delete_session': return deleteSessionTool(deps, ctx, args);

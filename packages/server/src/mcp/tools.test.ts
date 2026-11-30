@@ -774,7 +774,7 @@ describe('MCP tools', () => {
     expect(call('open_in_hangar', { project_id: 'p1' })).toEqual({ url: 'http://127.0.0.1:4177/#/project/p1', deep_link: 'hangar://project/p1' });
     expect(call('open_in_hangar', {}, { sessionId: alphaId }).url).toContain(alphaId);
     expect(() => call('nope')).toThrow(ToolError);
-    expect(TOOL_NAMES).toHaveLength(33);
+    expect(TOOL_NAMES).toHaveLength(34);
   });
   it('set_turn_intent は意図を積み、最新を返せるようにする', () => {
     const r = call('set_turn_intent', { text: '  抜けたあと、答え終えた会話だけ止める  ' }, { sessionId: alphaId });
@@ -1172,6 +1172,29 @@ describe('snooze_until_done（受け入れ 6）', () => {
     expect(() => call('snooze_until_done', { session_id: alphaId, snoozed: 'yes' })).toThrow(ToolError);
     expect(call('snooze_until_done', { session_id: alphaId })).toEqual({ session_id: alphaId, snoozed: true });
     expect(snoozedAt(alphaId)).not.toBeNull();
+  });
+});
+
+describe('mute_session', () => {
+  const scoped = () => ({ sessionId: alphaId });
+  const mutedAt = (id: string) => (db.prepare('select muted_at from session_states where session_id = ?').get(id) as { muted_at: number | null } | undefined)?.muted_at ?? null;
+  it('session_id を省くと呼んだ会話をミュートにし、muted: false で解除する', () => {
+    expect(call('mute_session', {}, scoped())).toEqual({ session_id: alphaId, muted: true });
+    expect(mutedAt(alphaId)).not.toBeNull();
+    expect(call('mute_session', { muted: false }, scoped())).toEqual({ session_id: alphaId, muted: false });
+    expect(mutedAt(alphaId)).toBeNull();
+  });
+  it('同じ向きの呼び直しでは書かない', () => {
+    call('mute_session', { session_id: alphaId });
+    const at = mutedAt(alphaId);
+    call('mute_session', { session_id: alphaId });
+    expect(mutedAt(alphaId)).toBe(at);
+  });
+  it('共通の URL では session_id が要る。真偽でない muted と知らない会話は断る', () => {
+    expect(() => call('mute_session', {})).toThrow(ToolError);
+    expect(() => call('mute_session', { session_id: 'nope' })).toThrow(ToolError);
+    expect(() => call('mute_session', { session_id: alphaId, muted: 'yes' })).toThrow(ToolError);
+    expect(mutedAt(alphaId)).toBeNull();
   });
 });
 
