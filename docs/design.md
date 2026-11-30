@@ -11960,7 +11960,7 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 
 ## RAM
 
-ローカル AI の使用量を測り、上限を決められるようにする（決定は `docs/superpowers/specs/2026-11-30-local-model-memory/spec.md`）。この節は土台（測る、選ぶ、止める、設定、API）と、上限の適用（起動前の準備、翻訳の起動、動作中の監視）を書く。画面は別に足す。
+ローカル AI の使用量を測り、上限を決められるようにする（決定は `docs/superpowers/specs/2026-11-30-local-model-memory/spec.md`）。この節は土台（測る、選ぶ、止める、設定、API）と、上限の適用（起動前の準備、翻訳の起動、動作中の監視）と、画面を書く。
 
 - 項目（`shared/src/ram.ts` の `RamItem`）：種類は translate、lmstudio、voice、engine。hangar が起動したもの（owned）と、外のもの（手でロードしたモデル、VOICEVOX・AivisSpeech のエンジン）を同じ形で並べる。各項目は量（bytes）、使用中（busy）、最後に使った時刻（lastUsedAt）を持つ。`RamSnapshot` は物理メモリ、上限（バイト、なしは null）、項目、測った時刻。
 - 測り方（`server/src/ram/measure.ts`）：macOS は `footprint -p <pid> --format bytes` の phys_footprint、Windows はプロセスの作業セット（PowerShell の `Get-Process`）、Linux は `/proc/<pid>/status` の VmRSS。LM Studio は REST（`/api/v1/models`）の `loaded_instances` のインスタンスごとに、モデルの `size_bytes` を大きさとし、推論の子プロセスの量は使わない（`lms` の CLI は使わない）。外のエンジンは待ち受けのポート（VOICEVOX は 50021、AivisSpeech は 10101）から pid を引く（macOS と Linux は `lsof`、Windows は `Get-NetTCPConnection`、失敗したら `netstat -ano`）。測れないものは項目に入れない。物理メモリは `os.totalmem()`。
@@ -11978,6 +11978,14 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - 翻訳（`translate/plamo.ts`）：hangar がサーバを起動する前に、関門（`ram/guard.ts`）を通す。起動直後の大きさの見積もり（`TRANSLATE_START_ESTIMATE_BYTES`、2.6GB）を必要量として `pickEvictions` で選び、使用中でない hangar のものを古い順に止めてから起動する。足りなければ起動せず断る。居るサーバを使うときは関門を通さない。
 - 動作中の監視（`ram/watch.ts` の `RamWatch`）：30 秒ごとに測り、合計が上限を超えていれば、使用中でない hangar のものを古い順に、収まるか尽きるまで止める（全部止めても収まらないときも、止められる分は止める）。起動は `server.ts`、止めるのは終了時。
 - 断りが画面へ届く経路：会話の起動は、起動の応答が 400 で、本文に `{ code: 'ram-limit', limitBytes, totalBytes, needBytes, model? }` を平らに載せる。同時に WebSocket の `launch.prep` の進み（phase が failed）の `refusal` に型そのものを載せる。翻訳は `POST /api/translate` の応答 `{ status: 'error', message, refusal }`（`refusal` は上限による断りのときだけ付く）。`message` は画面に出さない固定の英文で、画面は `refusal` から文を作る。
+
+### 画面
+
+- 設定の節「RAM」（`ui/src/views/RamSection.tsx`、整形は `presenters/ram.ts`）を、目次の「使用量」の次に置く。目次の 2 行目は数字だけ（上限なしは合計、ありは「合計 / 上限」）で、超えていれば警告の色にする。「メモリ」は用語集で Claude の memory を指すので、RAM の意味では使わない。
+- 節は、合計の数字、積み上げの帯（hangar のものは青の濃淡、外のものは灰の斜線、目盛りは 0 と物理メモリ）、上限の線（ドラッグで変える）、項目の行を置く。行は hangar のものと外のものの 2 段に分け、段の見出しは付けない。hangar の行の操作は LM Studio が「アンロード」、ほかが「停止」で、使用中は押せない。外の行に操作は無い。2 枚目の面に「上限」のスイッチと、オンのときだけ出るスライダー（2 GB 刻み）。
+- 節を開いている間は 5 秒ごとに `GET /api/ram` を取り直す。上限はスライダーと線を止めて 300 ms 後に 1 回だけ保存する。
+- 動き：行の出入りは growIn と collapseOut、帯の区分の幅と上限の線の位置は transition、合計は数え上げ、スライダーの開閉は growIn と collapseOut。
+- 断り（`presenters/ramRefusal.ts`）：会話の起動は、起動の失敗の欄に「RAM の上限（{limit}）を超えるため、{model} をロードしませんでした。」と数字の行（合計 + 必要量 > 上限）と「設定を開く」（RAM の節へ移る）を出す。翻訳は訳の欄に「RAM の上限（{limit}）を超えるため、翻訳のサーバーを起動しませんでした。」と「設定を開く」を出す。上限は整数の GB なので小数を付けない。端末の中の翻訳は、もともと失敗を出さずに原文へ戻すので、断りも出さない。
 
 ## 決めた前提と未決事項
 

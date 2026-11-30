@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ローカルのモデルのメモリ</title>
+<style>
+:root {
+  --bg: #eef1f7; --aura-1: #cfe0ff; --surface: #fff; --surface-2: #f3f4f9; --line: #eceef5; --line-strong: #d9dbe6;
+  --ink: #1c1b2e; --ink-2: #5f5e78; --ink-3: #6e6d88; --accent: #4a63e8; --accent-hi: #6b8cff; --accent-soft: #eef2ff;
+  --idle: #3a8f5c; --busy: #c77a1a; --ctx-warn: #c98a00; --ctx-alert: #d0453a; --error: #b3261e; --ended: #9a968e;
+  --font-sans: 'Inter', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+  --fs-xs: 11px; --fs-sm: 12px; --fs: 13px; --fs-md: 15px; --fs-lg: 20px; --u: 4px; --r: 8px; --r-lg: 12px;
+  --dur-fast: 200ms; --dur: 420ms; --dur-state: 240ms; --dur-exit: 250ms; --dur-fold-in: 180ms; --dur-fold-out: 180ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); --ease-state: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --surface-shadow: 0 1px 2px rgba(30, 40, 90, 0.06);
+  /* 試作の色：hangar のものは青の濃淡、外のものは灰の斜線 */
+  --seg-1: #4a63e8; --seg-2: #7d92f0; --seg-3: #b3c0f7; --seg-ext: #b9b7c6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(900px 600px at 0 0, var(--aura-1), transparent 70%), var(--bg); color: var(--ink); font: 400 var(--fs) / 1.5 var(--font-sans); }
+.demo { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; background: #1c1b2e; color: #e8e6f0; font-size: var(--fs-sm); }
+.demo b { margin-right: 6px; }
+.demo button { border: 1px solid #4a4966; background: #2a2944; color: #e8e6f0; border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer; }
+.demo button:hover { background: #3a3960; }
+.tabs { display: flex; gap: 6px; margin-left: auto; }
+.tabs button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
+.page { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+.layout { display: grid; grid-template-columns: 208px minmax(0, 720px); gap: 20px; align-items: start; }
+.toc { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
+.toc-i { display: flex; flex-direction: column; justify-content: center; min-height: 46px; padding: 0 10px; border-radius: var(--r); color: var(--ink-2); }
+.toc-i b { font-weight: 600; }
+.toc-i span { font-size: var(--fs-xs); color: var(--ink-3); transition: color var(--dur-state) var(--ease-state); }
+.toc-i[aria-current] { color: var(--ink); background: rgba(255, 255, 255, 0.8); box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(30, 40, 90, 0.1); }
+.toc-i span[data-over] { color: var(--ctx-alert); font-weight: 600; }
+.group-h { margin: 0 0 10px 4px; font-size: var(--fs-md); font-weight: 700; }
+section.card { padding: 12px 16px 16px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--surface-shadow); }
+section.card + section.card { margin-top: 12px; }
+.h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: var(--fs); font-weight: 700; }
+.ghost { color: var(--ink-3); }
+.ghost .set-row { opacity: 0.55; }
+
+.set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 40px; padding: 5px 0; border-top: 1px solid var(--line); }
+.set-row:first-child { border-top: 0; }
+.set-row-l { flex: 1 1 240px; min-width: 0; }
+.set-row-t { font-weight: 600; }
+.set-row-d { font-size: var(--fs-xs); color: var(--ink-3); }
+.set-row-r { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.set-row-below { flex: 1 0 100%; }
+.num { font-variant-numeric: tabular-nums; }
+.val { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* 合計 */
+.total { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.total .big { font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; transition: color var(--dur-state) var(--ease-state); }
+.total .of { color: var(--ink-3); font-size: var(--fs-sm); }
+[data-over] .big, .big[data-over] { color: var(--ctx-alert); }
+
+/* 積み上げの帯（案 A） */
+.bar { position: relative; height: 14px; margin: 10px 0 4px; border-radius: 7px; background: var(--surface-2); }
+.bar-in { display: flex; height: 100%; border-radius: 7px; overflow: hidden; }
+.seg { height: 100%; flex: none; transition: width var(--dur) var(--ease-out); border-right: 1px solid #fff; }
+.seg.ext { background: repeating-linear-gradient(135deg, var(--seg-ext) 0 3px, #d8d6e2 3px 6px); }
+.limit { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; transition: left var(--dur) var(--ease-out), opacity var(--dur-fast); cursor: ew-resize; }
+.limit::after { content: ''; position: absolute; top: -4px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
+.limit[hidden] { display: block; opacity: 0; pointer-events: none; }
+.scale { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* 行 */
+.rows { margin-top: 8px; }
+.rows + .rows { margin-top: 14px; }
+.row-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-fold-in) var(--ease-out), opacity var(--dur-fold-in) var(--ease-out); }
+.row-wrap > div { overflow: hidden; min-height: 0; }
+.row-wrap.enter { grid-template-rows: 0fr; opacity: 0; }
+.row-wrap.leave { grid-template-rows: 0fr; opacity: 0; transition-duration: var(--dur-fold-out); transition-timing-function: var(--ease-in); }
+.m-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--line); }
+.rows .row-wrap:first-child .m-row { border-top: 0; }
+.dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.dot.ext { background: repeating-linear-gradient(135deg, var(--seg-ext) 0 2px, #d8d6e2 2px 4px); }
+.m-name { flex: 1 1 auto; min-width: 0; }
+.m-name b { font-weight: 600; }
+.m-sub { font-size: var(--fs-xs); color: var(--ink-3); }
+.m-sub .busy { color: var(--busy); font-weight: 600; }
+.m-size { flex: none; width: 64px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ext-rows .m-size, .ext-rows b { color: var(--ink-2); }
+.stop { flex: none; min-width: 52px; padding: 0 8px; height: 26px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; color: var(--ink-2); font: 500 var(--fs-sm) var(--font-sans); cursor: pointer; }
+.stop:hover { border-color: var(--ink-3); color: var(--ink); }
+.stop:disabled { opacity: 0.35; cursor: default; }
+.stop-gap { flex: none; width: 76px; }
+
+/* 行ごとの棒（案 B） */
+.m-bar { flex: none; width: 160px; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.m-bar i { display: block; height: 100%; border-radius: 3px; background: var(--seg-1); transition: width var(--dur) var(--ease-out); }
+.ext-rows .m-bar i { background: var(--seg-ext); }
+.sum-bar { position: relative; height: 8px; margin: 8px 0 2px; border-radius: 4px; background: var(--surface-2); }
+.sum-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--ink-2); transition: width var(--dur) var(--ease-out), background var(--dur-state); }
+.sum-bar[data-over] i { background: var(--ctx-alert); }
+.sum-bar .limit { top: -4px; bottom: -4px; }
+
+/* 入力（案 B） */
+.gb-input { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; background: #fff; }
+.gb-input input { width: 56px; height: 100%; border: 0; text-align: right; font: 600 var(--fs) var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); outline: none; }
+.gb-input span { padding: 0 8px 0 4px; color: var(--ink-3); font-size: var(--fs-sm); }
+.gb-input input::placeholder { color: var(--ink-3); font-weight: 400; }
+
+/* スイッチとステップ（案 A・C） */
+.sw { position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--line-strong); border: 0; cursor: pointer; transition: background var(--dur-state); }
+.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform var(--dur-state) var(--ease-state); }
+.sw[aria-checked='true'] { background: var(--accent); }
+.sw[aria-checked='true']::after { transform: translateX(14px); }
+.steps { display: flex; gap: 0; margin-top: 2px; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.steps button { flex: 1; height: 30px; border: 0; border-left: 1px solid var(--line); background: #fff; color: var(--ink-2); font: 500 var(--fs-sm) var(--font-sans); font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--dur-state), color var(--dur-state); }
+.steps button:first-child { border-left: 0; }
+.steps button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.steps button .mark { display: block; height: 3px; margin: 2px auto 0; width: 70%; border-radius: 2px; background: transparent; }
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-fold-in) var(--ease-out), opacity var(--dur-fold-in) var(--ease-out); }
+.fold > div { overflow: hidden; min-height: 0; }
+.fold[data-closed] { grid-template-rows: 0fr; opacity: 0; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+
+/* 表（案 C） */
+table.t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.t td { padding: 6px 0; border-top: 1px solid var(--line); vertical-align: middle; }
+table.t tr:first-child td { border-top: 0; }
+table.t td.n { text-align: right; width: 72px; font-weight: 600; }
+table.t td.s { width: 60px; text-align: right; }
+table.t tr.ext td { color: var(--ink-2); }
+table.t tr.sum td { border-top: 2px solid var(--ink); font-weight: 700; padding-top: 8px; }
+table.t tr.sum td.n { font-size: var(--fs-md); transition: color var(--dur-state); }
+table.t tr.sum[data-over] td.n { color: var(--ctx-alert); }
+table.t tr.gap td { border-top: 0; height: 10px; padding: 0; }
+table.t tr.cell-anim td > div { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-fold-in) var(--ease-out), opacity var(--dur-fold-in); }
+table.t tr.cell-anim td > div > div { overflow: hidden; min-height: 0; }
+table.t tr.cell-anim.enter td > div, table.t tr.cell-anim.leave td > div { grid-template-rows: 0fr; opacity: 0; }
+table.t tr.cell-anim.enter td, table.t tr.cell-anim.leave td { padding-top: 0; padding-bottom: 0; border-top-color: transparent; transition: padding var(--dur-fold-in), border-color var(--dur-fold-in); }
+table.t tr.cell-anim td { transition: padding var(--dur-fold-in) var(--ease-out); }
+
+/* 断り（その場の失敗） */
+.fail-wrap { max-width: 1000px; margin: 0 auto; padding: 0 16px; }
+.fail { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dur-fold-in) var(--ease-out), opacity var(--dur-fold-in); }
+.fail > div { overflow: hidden; min-height: 0; }
+.fail[data-open] { grid-template-rows: 1fr; opacity: 1; margin-top: 12px; }
+.fail-card { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: var(--r-lg); background: #fff; border: 1px solid color-mix(in srgb, var(--error) 30%, #fff); color: var(--error); box-shadow: var(--surface-shadow); }
+.fail-card a { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: none; cursor: pointer; }
+.fail-card .ctx { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.where { font-size: var(--fs-xs); color: var(--ink-3); margin: 0 0 4px 2px; }
+
+.flash { animation: flash 900ms var(--ease-out); }
+@keyframes flash { 0% { background: #fff3c4; } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur: 0ms; --dur-state: 0ms; --dur-exit: 0ms; --dur-fold-in: 0ms; --dur-fold-out: 0ms; } }
+@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .toc { display: none; } .m-bar { width: 80px; } }
+</style>
+</head>
+<body>
+<div class="demo">
+  <b>試作の操作</b>
+  <button data-act="grow">翻訳が長い入力で 16 GB に増える</button>
+  <button data-act="load">opencode が qwen3-coder-30b（18 GB）を読み込む</button>
+  <button data-act="manual">手で LM Studio にモデルを読み込む（8 GB）</button>
+  <button data-act="busy">会話のモデルを使用中／待機に</button>
+  <button data-act="reset">最初に戻す</button>
+  <div class="tabs">
+    <button data-v="A" aria-pressed="true">A 帯と 2 段</button>
+    <button data-v="B">B 行ごとの棒</button>
+    <button data-v="C">C 表と段</button>
+  </div>
+</div>
+
+<div class="fail-wrap"><div class="fail" id="fail"><div>
+  <p class="where" id="fail-where"></p>
+  <div class="fail-card"><span>RAM の上限を超えるため、qwen3-coder-30b をロードしませんでした。</span><span class="ctx num" id="fail-ctx"></span><a id="fail-go">設定を開く</a></div>
+</div></div></div>
+
+<div class="page"><div class="layout">
+  <nav class="toc" id="toc"></nav>
+  <div id="main"></div>
+</div></div>
+
+<script>
+const PHYS = 64;
+const MIN = 60_000;
+const now = () => Date.now();
+let variant = 'A';
+let limit = null;          // GB、null は制限なし
+let lastLimit = 32;
+let items;
+function reset() {
+  items = [
+    { id: 'plamo', name: '翻訳（plamo-translate）', src: 'MLX', gb: 2.6, own: true, busy: false, used: now() - 3 * MIN },
+    { id: 'qwen27', name: 'qwen3.8-27b', src: 'LM Studio', gb: 16.0, own: true, busy: true, used: now() - 1 * MIN },
+    { id: 'voice', name: '音声（hangar-voice）', src: 'Apple の音声認識', gb: 0.1, own: true, busy: false, used: now() - 40 * MIN },
+    { id: 'gemma', name: 'gemma-4-12b', src: 'LM Studio', gb: 8.2, own: false },
+    { id: 'vv', name: 'VOICEVOX', src: 'エンジン', gb: 1.4, own: false },
+  ];
+  limit = null;
+  closeFail();
+}
+reset();
+
+const total = () => items.reduce((s, i) => s + i.gb, 0);
+const fmt = (g) => g.toFixed(1);
+const ago = (t) => { const m = Math.round((now() - t) / MIN); return m < 1 ? 'たった今' : `${m} 分前`; };
+const ownColors = ['--seg-1', '--seg-2', '--seg-3'];
+const colorOf = (it) => {
+  if (!it.own) return null;
+  const own = items.filter((i) => i.own);
+  return `var(${ownColors[own.indexOf(it) % ownColors.length]})`;
+};
+const over = () => limit != null && total() > limit;
+const sub = (it) => it.own
+  ? `${it.src} · ${it.busy ? '<span class="busy">使用中</span>' : ago(it.used)}`
+  : it.src;
+
+/* ---------- 目次 ---------- */
+function renderToc() {
+  const place = { A: 'local', B: 'usage', C: 'env' }[variant];
+  const t = `${fmt(total())} GB${limit != null ? ` / ${limit} GB` : ''}`;
+  const rows = [
+    ['general', '全般', '日本語'], ['sessions', 'セッション', '保持期間 30 日'],
+    ['env', '環境', place === 'env' ? t : 'すべて検出'],
+    ['usage', '使用量', place === 'usage' ? t : '直近 30 日'],
+    ...(place === 'local' ? [['local', 'RAM', t]] : []),
+    ['agents', 'エージェント', 'Claude · Codex · opencode'], ['about', 'このアプリ', 'バージョン 0.23.1'],
+  ];
+  document.getElementById('toc').innerHTML = rows.map(([id, n, s]) =>
+    `<div class="toc-i" ${id === place ? 'aria-current="page"' : ''}><b>${n}</b><span ${id === place && over() ? 'data-over' : ''}>${s}</span></div>`).join('');
+}
+
+/* ---------- 行の差分（出入りの動き） ---------- */
+function syncRows(host, list, rowHtml) {
+  const have = new Map([...host.children].filter((c) => !c.classList.contains('leave')).map((c) => [c.dataset.id, c]));
+  const want = new Set(list.map((i) => i.id));
+  for (const [id, el] of have) if (!want.has(id)) {
+    el.classList.add('leave');
+    el.addEventListener('transitionend', () => el.remove(), { once: true });
+    setTimeout(() => el.remove(), 400);
+  }
+  let prev = null;
+  for (const it of list) {
+    let el = have.get(it.id);
+    if (!el) {
+      el = document.createElement(host.tagName === 'TBODY' ? 'tr' : 'div');
+      el.className = host.tagName === 'TBODY' ? 'cell-anim enter' : 'row-wrap enter';
+      el.dataset.id = it.id;
+      el.innerHTML = rowHtml(it);
+      host.insertBefore(el, prev ? prev.nextSibling : host.firstChild);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('enter')));
+    } else {
+      patch(el, rowHtml(it));
+    }
+    prev = el;
+  }
+}
+/* 幅の動きを保つため、棒は style だけ書き換え、他は中身を差し替える */
+function patch(el, html) {
+  const tmp = document.createElement(el.tagName === 'TR' ? 'tbody' : 'div');
+  tmp.innerHTML = el.tagName === 'TR' ? `<tr>${html}</tr>` : html;
+  const fresh = el.tagName === 'TR' ? tmp.firstChild : tmp;
+  const oldBars = el.querySelectorAll('.m-bar i'); const newBars = fresh.querySelectorAll('.m-bar i');
+  const keep = [...oldBars].map((b, k) => [b, newBars[k]?.style.width]);
+  const sizeOld = el.querySelector('.m-size, td.n')?.textContent; const sizeNew = fresh.querySelector('.m-size, td.n')?.textContent;
+  if (oldBars.length && oldBars.length === newBars.length) {
+    for (const [b, w] of keep) { const ph = b.parentElement; }
+    const bars = [...oldBars];
+    el.innerHTML = fresh.innerHTML;
+    const nb = el.querySelectorAll('.m-bar i');
+    bars.forEach((b, k) => { const w = nb[k].style.width; nb[k].replaceWith(b); requestAnimationFrame(() => { b.style.width = w; }); });
+  } else el.innerHTML = fresh.innerHTML;
+  if (sizeOld && sizeOld !== sizeNew) { const s = el.querySelector('.m-size, td.n'); s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash'); }
+}
+
+/* 数字を数え上げる */
+const shown = new WeakMap();
+function tween(el, to) {
+  const from = shown.get(el) ?? to; shown.set(el, to);
+  const t0 = performance.now(); const d = 420;
+  const step = (t) => { const k = Math.min(1, (t - t0) / d); const e = 1 - Math.pow(1 - k, 4); el.textContent = fmt(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+/* ---------- 案 A：独立の節。帯に上限の線、行は 2 段 ---------- */
+function buildA(main) {
+  main.innerHTML = `
+  <h2 class="group-h">RAM</h2>
+  <section class="card" id="a-card">
+    <div class="total" id="a-total"><span class="big num" id="a-big"></span><span class="of">GB</span><span class="of" id="a-of"></span></div>
+    <div class="bar"><div class="bar-in" id="a-bar"></div><div class="limit" id="a-limit" title="ドラッグで上限を変える"></div></div>
+    <div class="scale"><span>0</span><span>${PHYS} GB</span></div>
+    <div class="rows" id="a-own"></div>
+    <div class="rows ext-rows" id="a-ext"></div>
+  </section>
+  <section class="card">
+    <div class="set-row"><div class="set-row-l"><div class="set-row-t">上限</div></div>
+      <div class="set-row-r"><span class="val" id="a-lv"></span><button class="sw" id="a-sw" role="switch"></button></div>
+      <div class="set-row-below fold" id="a-fold"><div><input type="range" min="4" max="${PHYS}" step="2" id="a-range"></div></div>
+    </div>
+  </section>`;
+  const sw = main.querySelector('#a-sw');
+  sw.onclick = () => { setLimit(limit == null ? lastLimit : null); };
+  main.querySelector('#a-range').oninput = (e) => setLimit(Number(e.target.value), true);
+  // 帯の上の線をドラッグ
+  const lim = main.querySelector('#a-limit'); const bar = lim.parentElement;
+  lim.onpointerdown = (e) => {
+    lim.setPointerCapture(e.pointerId); lim.style.transition = 'none';
+    const move = (ev) => { const r = bar.getBoundingClientRect(); const g = Math.round(Math.max(4, Math.min(PHYS, (ev.clientX - r.left) / r.width * PHYS)) / 2) * 2; setLimit(g, true); };
+    lim.onpointermove = move;
+    lim.onpointerup = () => { lim.onpointermove = null; lim.style.transition = ''; };
+  };
+}
+function renderA() {
+  const segs = document.getElementById('a-bar');
+  const order = [...items.filter((i) => i.own), ...items.filter((i) => !i.own)];
+  const have = new Map([...segs.children].map((c) => [c.dataset.id, c]));
+  for (const [id, el] of have) if (!order.find((i) => i.id === id)) { el.style.width = '0%'; el.style.borderRightWidth = '0'; setTimeout(() => el.remove(), 420); }
+  let prev = null;
+  for (const it of order) {
+    let el = have.get(it.id);
+    if (!el) { el = document.createElement('div'); el.className = 'seg' + (it.own ? '' : ' ext'); el.dataset.id = it.id; el.style.width = '0%'; segs.insertBefore(el, prev ? prev.nextSibling : segs.firstChild); }
+    if (it.own) el.style.background = colorOf(it);
+    requestAnimationFrame(() => { el.style.width = `${it.gb / PHYS * 100}%`; });
+    prev = el;
+  }
+  tween(document.getElementById('a-big'), total());
+  document.getElementById('a-total').toggleAttribute('data-over', over());
+  document.getElementById('a-of').textContent = limit != null ? `/ ${limit} GB` : `/ ${PHYS} GB 中`;
+  const lim = document.getElementById('a-limit');
+  lim.hidden = limit == null; if (limit != null) lim.style.left = `${limit / PHYS * 100}%`;
+  const sw = document.getElementById('a-sw'); sw.setAttribute('aria-checked', String(limit != null));
+  document.getElementById('a-lv').textContent = limit != null ? `${limit} GB` : 'なし';
+  document.getElementById('a-fold').toggleAttribute('data-closed', limit == null);
+  document.getElementById('a-range').value = limit ?? lastLimit;
+  const row = (it) => `<div class="m-row"><span class="dot${it.own ? '' : ' ext'}" style="${it.own ? `background:${colorOf(it)}` : ''}"></span>
+    <div class="m-name"><b>${it.name}</b><div class="m-sub">${sub(it)}</div></div>
+    <span class="m-size">${fmt(it.gb)} GB</span>
+    ${it.own ? `<button class="stop" data-stop="${it.id}" ${it.busy ? 'disabled' : ''}>${it.src === 'LM Studio' ? 'アンロード' : '停止'}</button>` : '<span class="stop-gap"></span>'}</div>`;
+  syncRows(document.getElementById('a-own'), items.filter((i) => i.own), row);
+  syncRows(document.getElementById('a-ext'), items.filter((i) => !i.own), row);
+}
+
+/* ---------- 案 B：使用量の節の 1 枚。行ごとに棒、上限は GB の入力 ---------- */
+function buildB(main) {
+  main.innerHTML = `
+  <h2 class="group-h">使用量</h2>
+  <section class="card ghost"><div class="h2">Claude の使用量</div><div class="set-row"><div class="set-row-l">直近 30 日 · 128 セッション</div></div></section>
+  <section class="card" id="b-card">
+    <div class="h2">ローカルのモデル</div>
+    <div class="set-row" style="border:0">
+      <div class="set-row-l"><div class="total" id="b-total"><span class="big num" id="b-big"></span><span class="of">GB</span></div></div>
+      <div class="set-row-r"><span class="of ghost">上限</span><label class="gb-input"><input id="b-in" inputmode="decimal" placeholder="なし"><span>GB</span></label></div>
+      <div class="set-row-below"><div class="sum-bar" id="b-sum"><i></i><div class="limit" id="b-limit"></div></div><div class="scale"><span>0</span><span>${PHYS} GB</span></div></div>
+    </div>
+    <div class="rows" id="b-own"></div>
+    <div class="rows ext-rows" id="b-ext"></div>
+  </section>`;
+  const inp = main.querySelector('#b-in');
+  inp.onchange = () => { const v = inp.value.trim(); setLimit(v === '' ? null : Math.max(1, Math.min(PHYS, Number(v) || 0))); };
+}
+function renderB() {
+  tween(document.getElementById('b-big'), total());
+  document.getElementById('b-total').toggleAttribute('data-over', over());
+  const sum = document.getElementById('b-sum'); sum.toggleAttribute('data-over', over());
+  requestAnimationFrame(() => { sum.querySelector('i').style.width = `${Math.min(100, total() / PHYS * 100)}%`; });
+  const lim = document.getElementById('b-limit'); lim.hidden = limit == null; if (limit != null) lim.style.left = `${limit / PHYS * 100}%`;
+  const inp = document.getElementById('b-in'); if (document.activeElement !== inp) inp.value = limit ?? '';
+  const max = Math.max(...items.map((i) => i.gb), 1);
+  const row = (it) => `<div class="m-row">
+    <div class="m-name"><b>${it.name}</b><div class="m-sub">${sub(it)}</div></div>
+    <span class="m-bar"><i style="width:${it.gb / PHYS * 100}%"></i></span>
+    <span class="m-size">${fmt(it.gb)} GB</span>
+    ${it.own ? `<button class="stop" data-stop="${it.id}" ${it.busy ? 'disabled' : ''}>${it.src === 'LM Studio' ? 'アンロード' : '停止'}</button>` : '<span class="stop-gap"></span>'}</div>`;
+  syncRows(document.getElementById('b-own'), items.filter((i) => i.own), row);
+  syncRows(document.getElementById('b-ext'), items.filter((i) => !i.own), row);
+}
+
+/* ---------- 案 C：環境の節。表の最下行に合計、上限は段で選ぶ ---------- */
+const STOPS = [null, 8, 16, 24, 32, 48];
+function buildC(main) {
+  main.innerHTML = `
+  <h2 class="group-h">環境</h2>
+  <section class="card ghost"><div class="h2">エージェントと道具</div><div class="set-row"><div class="set-row-l">tmux 3.5 · git 2.50 · node 22</div></div></section>
+  <section class="card">
+    <div class="h2">ローカルのモデル</div>
+    <table class="t"><tbody id="c-own"></tbody><tbody><tr class="gap"><td colspan="3"></td></tr></tbody><tbody id="c-ext"></tbody>
+      <tbody><tr class="sum" id="c-sum"><td>合計</td><td class="n"><span class="num" id="c-big"></span> GB</td><td class="s"></td></tr></tbody></table>
+    <div class="set-row" style="margin-top:8px"><div class="set-row-l"><div class="set-row-t">上限</div></div><div class="set-row-r"><span class="val" id="c-lv"></span></div>
+      <div class="set-row-below"><div class="steps" id="c-steps">${STOPS.map((s) => `<button data-s="${s ?? ''}">${s == null ? 'なし' : `${s} GB`}<span class="mark"></span></button>`).join('')}</div></div></div>
+  </section>`;
+  main.querySelector('#c-steps').onclick = (e) => { const b = e.target.closest('button'); if (b) setLimit(b.dataset.s === '' ? null : Number(b.dataset.s)); };
+}
+function renderC() {
+  tween(document.getElementById('c-big'), total());
+  document.getElementById('c-sum').toggleAttribute('data-over', over());
+  document.getElementById('c-lv').textContent = limit != null ? `${limit} GB` : 'なし';
+  const t = total();
+  document.querySelectorAll('#c-steps button').forEach((b) => {
+    const s = b.dataset.s === '' ? null : Number(b.dataset.s);
+    b.setAttribute('aria-pressed', String(s === limit));
+    // 今の合計が収まらない段に赤い下線
+    b.querySelector('.mark').style.background = s != null && t > s ? 'var(--ctx-alert)' : 'transparent';
+  });
+  const row = (it) => `<td><div><div><b>${it.name}</b><div class="m-sub">${sub(it)}</div></div></div></td>
+    <td class="n"><div><div>${fmt(it.gb)} GB</div></div></td>
+    <td class="s"><div><div>${it.own ? `<button class="stop" data-stop="${it.id}" ${it.busy ? 'disabled' : ''}>${it.src === 'LM Studio' ? 'アンロード' : '停止'}</button>` : ''}</div></div></td>`;
+  syncRows(document.getElementById('c-own'), items.filter((i) => i.own), row);
+  syncRows(document.getElementById('c-ext'), items.filter((i) => !i.own).map((i) => ({ ...i })), row);
+  document.querySelectorAll('#c-ext tr').forEach((r) => r.classList.add('ext'));
+}
+
+/* ---------- 振る舞い ---------- */
+function render() { renderToc(); ({ A: renderA, B: renderB, C: renderC })[variant](); }
+function build() { const m = document.getElementById('main'); ({ A: buildA, B: buildB, C: buildC })[variant](m); render(); }
+function setLimit(v, quiet) { if (v != null) lastLimit = v; limit = v; render(); if (!quiet) settleLater(); else { clearTimeout(settleT); settleT = setTimeout(settle, 900); } }
+
+/* 動いている途中の超過：処理中でない hangar のものを古い順に止める（実物は数十秒ごと、試作は 1.2 秒） */
+let settleT;
+function settleLater() { clearTimeout(settleT); settleT = setTimeout(settle, 1200); }
+function settle() {
+  if (!over()) return;
+  const cands = items.filter((i) => i.own && !i.busy).sort((a, b) => a.used - b.used);
+  for (const c of cands) { if (!over()) break; items = items.filter((i) => i !== c); }
+  render();
+}
+
+/* 読み込む前：見積もって、古い順に外し、足りなければ断る */
+function tryLoad(it) {
+  if (limit != null) {
+    const cands = items.filter((i) => i.own && !i.busy).sort((a, b) => a.used - b.used);
+    let free = limit - total(); const drop = [];
+    for (const c of cands) { if (free >= it.gb) break; drop.push(c); free += c.gb; }
+    if (free < it.gb) { openFail('新しい会話の起動（opencode）', `${fmt(total())} GB + ${fmt(it.gb)} GB > ${limit} GB`); return; }
+    items = items.filter((i) => !drop.includes(i)); render();
+    if (drop.length) { setTimeout(() => { items.push(it); render(); }, 380); return; }
+  }
+  items.push(it); render();
+}
+function openFail(where, ctx) { document.getElementById('fail-where').textContent = where; document.getElementById('fail-ctx').textContent = ctx; document.getElementById('fail').setAttribute('data-open', ''); }
+function closeFail() { document.getElementById('fail').removeAttribute('data-open'); }
+document.getElementById('fail-go').onclick = closeFail;
+
+document.querySelector('.demo').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.v) { variant = b.dataset.v; document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); build(); return; }
+  const a = b.dataset.act; closeFail();
+  if (a === 'reset') { reset(); build(); }
+  if (a === 'grow') { const p = items.find((i) => i.id === 'plamo'); if (!p) { items.unshift({ id: 'plamo', name: '翻訳（plamo-translate）', src: 'MLX', gb: 2.6, own: true, busy: true, used: now() }); render(); setTimeout(() => { const q = items.find((i) => i.id === 'plamo'); if (q) { q.gb = 16.0; q.busy = false; q.used = now(); render(); settleLater(); } }, 700); return; }
+    p.busy = true; p.used = now(); render(); setTimeout(() => { p.gb = 16.0; p.busy = false; render(); settleLater(); }, 500); }
+  if (a === 'load') { if (!items.find((i) => i.id === 'coder')) tryLoad({ id: 'coder', name: 'qwen3-coder-30b', src: 'LM Studio', gb: 18.0, own: true, busy: true, used: now() }); }
+  if (a === 'manual') { if (!items.find((i) => i.id === 'manual')) { items.push({ id: 'manual', name: 'llama-4-8b', src: 'LM Studio', gb: 8.0, own: false }); render(); settleLater(); } }
+  if (a === 'busy') { const q = items.find((i) => i.id === 'qwen27'); if (q) { q.busy = !q.busy; q.used = now() - (q.busy ? 0 : 50 * MIN); render(); settleLater(); } }
+});
+document.getElementById('main').addEventListener('click', (e) => {
+  const s = e.target.closest('[data-stop]'); if (!s || s.disabled) return;
+  items = items.filter((i) => i.id !== s.dataset.stop); render();
+});
+build();
+</script>
+</body>
+</html>

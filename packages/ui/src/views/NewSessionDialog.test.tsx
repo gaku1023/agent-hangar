@@ -1452,11 +1452,11 @@ describe('NewSessionDialog の起動前の準備（opencode のローカルの�
   });
   it('RAM の上限による断りは、本文の下に数字の行を出し、「設定を開く」で RAM の節へ移る', () => {
     const send: UiAction = { type: 'nav.go', to: { name: 'settings', at: 'ram' } };
-    const body = 'RAM の上限（32.0 GB）を超えるため、qwen3.8-27b をロードしませんでした。';
-    const { actions } = mount({ error: 'RAM limit exceeded', prep: prepView({ phase: 'failed', failure: body, failureDetail: '21.5 GB + 16.0 GB > 32.0 GB', failureAction: { label: '設定を開く', send } }) });
+    const body = 'RAM の上限（32 GB）を超えるため、qwen3.8-27b をロードしませんでした。';
+    const { actions } = mount({ error: 'RAM limit exceeded', prep: prepView({ phase: 'failed', failure: body, failureDetail: '21.5 GB + 16.0 GB > 32 GB', failureAction: { label: '設定を開く', send } }) });
     const card = screen.getByRole('alert');
     expect(within(card).getByText(body)).toBeInTheDocument();
-    expect(within(card).getByText('21.5 GB + 16.0 GB > 32.0 GB')).toBeInTheDocument();
+    expect(within(card).getByText('21.5 GB + 16.0 GB > 32 GB')).toBeInTheDocument();
     fireEvent.click(within(card).getByRole('button', { name: '設定を開く' }));
     expect(actions).toContainEqual(send);
   });

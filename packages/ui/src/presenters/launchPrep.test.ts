@@ -27,17 +27,17 @@ describe('起動前の準備の見せ方', () => {
     const failed = (r: Omit<typeof refusal, 'model'> & { model?: string }) => prep({ phase: 'failed', reason: 'RAM limit exceeded', refusal: r, steps: [step({ state: 'failed', endedAt: 2_000 })] });
     it('断りがあれば、本文を上限とモデルの文にし、数字の行と設定を開く操作を添える', () => {
       const v = presentLaunchPrep(failed(refusal), t, null);
-      expect(v.failure).toBe('RAM の上限（32.0 GB）を超えるため、qwen3.8-27b をロードしませんでした。');
-      expect(v.failureDetail).toBe('21.5 GB + 16.0 GB > 32.0 GB');
+      expect(v.failure).toBe('RAM の上限（32 GB）を超えるため、qwen3.8-27b をロードしませんでした。');
+      expect(v.failureDetail).toBe('21.5 GB + 16.0 GB > 32 GB');
       expect(v.failureAction).toEqual({ label: '設定を開く', send: { type: 'nav.go', to: { name: 'settings', at: 'ram' } } });
     });
     it('モデルが無ければ「モデルを」の文にする', () => {
       const { model: _m, ...bare } = refusal;
-      expect(presentLaunchPrep(failed(bare), t, null).failure).toBe('RAM の上限（32.0 GB）を超えるため、モデルをロードしませんでした。');
+      expect(presentLaunchPrep(failed(bare), t, null).failure).toBe('RAM の上限（32 GB）を超えるため、モデルをロードしませんでした。');
     });
     it('英語でも同じ形で出し、reason の英文は使わない', () => {
       const v = presentLaunchPrep(failed(refusal), en, null);
-      expect(v.failure).toBe('Not loading qwen3.8-27b: it would exceed the RAM limit (32.0 GB).');
+      expect(v.failure).toBe('Not loading qwen3.8-27b: it would exceed the RAM limit (32 GB).');
       expect(v.failureAction?.label).toBe('Open Settings');
     });
     it('断りが無い失敗は今のまま（理由の文、数字と操作は無し）', () => {

@@ -168,7 +168,7 @@ describe('TranslatableMsg の RAM の上限による断り', () => {
     const { container } = render(
       <ActionRoot onAction={onAction}><TranslateContext.Provider value={fakeApi({ translate: vi.fn(async () => refused) })}>{renderItem('s1', { kind: 'assistant', seq: 1, text: EN, when: '10:00' })}</TranslateContext.Provider></ActionRoot>,
     );
-    await waitFor(() => expect(container.textContent).toContain('RAM の上限（16.0 GB）を超えるため、翻訳のサーバーを起動しませんでした。'));
+    await waitFor(() => expect(container.textContent).toContain('RAM の上限（16 GB）を超えるため、翻訳のサーバーを起動しませんでした。'));
     expect(container.textContent).toContain(EN);
     fireEvent.click(screen.getByRole('button', { name: '設定を開く' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'nav.go', to: { name: 'settings', at: 'ram' } });
