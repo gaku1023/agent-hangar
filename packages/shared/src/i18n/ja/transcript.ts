@@ -32,7 +32,7 @@ export const transcriptJa: AreaDictionary<typeof transcriptKeys> = {
   'transcript.localPath.run': '実行',
   'transcript.localPath.osDefault': 'デフォルトのアプリ',
   'transcript.localPath.browser': 'ブラウザ',
-  'transcript.localPath.remember': '次回から {ext} も',
+  'transcript.localPath.remember': '次回以降 {ext} も',
   'transcript.more.unseen': '新着 {n} 件',
   'transcript.translate.showOriginal': '原文を表示',
   'transcript.translate.showTranslation': '訳文を表示',

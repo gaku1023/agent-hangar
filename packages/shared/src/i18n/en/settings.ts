@@ -346,7 +346,7 @@ export const settingsEn: AreaDictionary<typeof settingsKeys> = {
   'settings.label.contextWarnTokens': 'Context yellow threshold',
   'settings.label.contextAlertTokens': 'Context red threshold',
   'settings.label.opencodeProviderPrep': 'Server preparation',
-  'settings.label.openWith': 'Where to open paths',
+  'settings.label.openWith': 'Open paths with',
   'settings.openWith.ext': 'Extension',
   'settings.openWith.add': 'Add',
   'settings.openWith.remove': 'Remove {ext}',

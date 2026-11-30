@@ -11,7 +11,7 @@ const rows = () => screen.queryAllByRole('listitem');
 describe('パスの開き先の欄', () => {
   it('表の行を、拡張子（等幅）と選択と外すボタンで並べる。空なら行は無く、見出しと追加の行だけ', () => {
     const { rerender } = ui({});
-    expect(screen.getByText('パスの開き先')).toBeInTheDocument();
+    expect(screen.getByText('パスを開くアプリ')).toBeInTheDocument();
     expect(rows()).toHaveLength(0);
     rerender(<ActionRoot onAction={() => {}}><OpenWithSettings table={{ '.pdf': 'browser', '.html': 'browser' }} /></ActionRoot>);
     expect(rows().map((r) => r.querySelector('.openwith-ext')!.textContent)).toEqual(['.pdf', '.html']);
@@ -19,7 +19,7 @@ describe('パスの開き先の欄', () => {
     const sel = within(rows()[0]!).getByRole('combobox') as HTMLSelectElement;
     expect(sel.value).toBe('browser');
     expect([...sel.options].map((o) => o.textContent)).toEqual(['デフォルトのアプリ', 'ブラウザ']);
-    expect(within(rows()[0]!).getByRole('button', { name: '.pdf を解除する' })).toBeInTheDocument();
+    expect(within(rows()[0]!).getByRole('button', { name: '.pdf を解除' })).toBeInTheDocument();
   });
   it('行の選択を既定のアプリへ変えると、その拡張子を null で外す', () => {
     const onAction = vi.fn();
@@ -30,7 +30,7 @@ describe('パスの開き先の欄', () => {
   it('× で外すのも null。畳む動きのあとに送る', async () => {
     const onAction = vi.fn();
     ui({ '.pdf': 'browser' }, onAction);
-    fireEvent.click(screen.getByRole('button', { name: '.pdf を解除する' }));
+    fireEvent.click(screen.getByRole('button', { name: '.pdf を解除' }));
     await vi.waitFor(() => expect(onAction).toHaveBeenCalledWith({ type: 'settings.update', patch: { openWith: { '.pdf': null } } }));
   });
   it('追加の行：拡張子を打って選び、追加で変えた鍵だけを送る。点なし・大文字でも .xxx の小文字にそろえ、送ったら欄を空にする', () => {

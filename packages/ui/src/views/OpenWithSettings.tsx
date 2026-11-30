@@ -72,7 +72,10 @@ export function OpenWithSettings(props: { table: OpenWithTable }) {
           <div className="openwith-add">
             <input className="input mono" aria-label={t('settings.openWith.ext')} value={draft} spellCheck={false} autoComplete="off" onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !isComposing(e)) { e.preventDefault(); add(); } }} />
-            <select className="input" aria-label={t('settings.label.openWith')} value={to} onChange={(e) => setTo(e.target.value as Choice)}>{options}</select>
+            {/* 追加は表に行を足すことなので、既定のアプリ（＝行が無いこと）は並べない。 */}
+            <select className="input" aria-label={t('settings.label.openWith')} value={to} onChange={(e) => setTo(e.target.value as Choice)}>
+              <option value="browser">{t('transcript.localPath.browser')}</option>
+            </select>
             <button type="button" className="btn btn-sm" disabled={ext === null} onClick={add}>{t('settings.openWith.add')}</button>
           </div>
         </div>

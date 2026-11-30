@@ -32,7 +32,7 @@ export const transcriptEn: AreaDictionary<typeof transcriptKeys> = {
   'transcript.localPath.run': 'Run',
   'transcript.localPath.osDefault': 'Default app',
   'transcript.localPath.browser': 'Browser',
-  'transcript.localPath.remember': 'Next time for {ext} too',
+  'transcript.localPath.remember': 'Always open {ext} with',
   'transcript.more.unseen': '{n} new {n|line|lines}',
   'transcript.translate.showOriginal': 'Show original',
   'transcript.translate.showTranslation': 'Show translation',

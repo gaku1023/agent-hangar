@@ -407,3 +407,4 @@
 .openwith-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; }
 .openwith-x:hover { background: var(--surface-2); color: var(--ink); }
 .openwith-x > .icon { width: 12px; height: 12px; }
+.openwith-add > .btn { justify-self: start; }
