@@ -1338,6 +1338,17 @@ alter table devices add column away_on integer;
 alter table devices add column away_at integer;
 `;
 
+/**
+ * 版 80。使用制限のリセットの後に、hangar が続きの指示を自動で送った印を session_limits に足す（sessions/limitResume.ts）。端末ローカルで、同期しない。
+ * - auto_sent_at は送った時刻（ミリ秒）。同じ行には二度送らない。
+ * - auto_failed_at は、送れなかった、または送ったのに動かなかった時刻。真の行は今までどおりリセット済みとして見せ、もう送らない。
+ * 新しく当たった行（hit_at が変わった行）では、索引が両方を空に戻す（indexer/write.ts）。
+ */
+const V80_LIMIT_AUTO_RESUME_SQL = `
+alter table session_limits add column auto_sent_at integer;
+alter table session_limits add column auto_failed_at integer;
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: BASELINE_VERSION, sql: BASELINE_SQL },
   { version: 17, sql: V17_SESSION_NOTES_SQL },
@@ -1402,4 +1413,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 77, sql: V77_ACCOUNT_LOGIN_RUNNING_SQL },
   { version: 78, sql: V78_HELD_ASKS_SQL },
   { version: 79, sql: V79_DEVICE_AWAY_SQL },
+  { version: 80, sql: V80_LIMIT_AUTO_RESUME_SQL },
 ];

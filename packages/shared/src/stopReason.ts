@@ -68,8 +68,19 @@ export function stopReasonOf(s: { live: LiveStatus | null; waitingFor?: WaitKind
     const asking = (s.activity?.tool === 'AskUserQuestion' && !!s.activity.question) || s.permission?.tool === 'AskUserQuestion';
     return asking ? null : 'permission';
   }
-  if (s.live === 'idle' && s.limit) return s.limit.reset ? 'reset' : 'limit';
+  if (s.live === 'idle' && s.limit) {
+    if (limitAutoSent(s.limit)) return null;
+    return s.limit.reset ? 'reset' : 'limit';
+  }
   return null;
+}
+
+/**
+ * hangar が自動で続きの指示を送り、その送信が失敗していない（動き出さなかった、また制限に当たった、も失敗）。
+ * この間はリセット済みとして見せない（右下の「自動で続行」の知らせが言う）。失敗したら、今までどおりリセット済みに戻る。
+ */
+export function limitAutoSent(limit: SessionLimitDto): boolean {
+  return limit.reset && limit.autoSentAt != null && !limit.autoFailed;
 }
 
 /**
@@ -77,7 +88,7 @@ export function stopReasonOf(s: { live: LiveStatus | null; waitingFor?: WaitKind
  * Done と Archived の扱いは、この後に quietLive を通して決める。
  */
 export function liveWithLimit(live: LiveStatus | null, limit: SessionLimitDto | null | undefined): LiveStatus | null {
-  return live === 'idle' && limit?.reset ? 'waiting' : live;
+  return live === 'idle' && limit?.reset && !limitAutoSent(limit) ? 'waiting' : live;
 }
 
 /** 使用制限の枠の名前（5 時間、週）。どちらでもない枠は「使用制限」とだけ言う。 */

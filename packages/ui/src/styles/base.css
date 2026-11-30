@@ -568,6 +568,17 @@ a:where(.btn) { color: inherit; }
 .notice[data-kind='info'] { --k: var(--accent); }
 /* 他の PC から到着したプロジェクトの通知カード（2.11.5）。info と同じ青で、本文の下にボタンを 2 つ並べる。 */
 .notice[data-kind='arrived'] { --k: var(--accent); cursor: default; }
+/* 自動で続行の束（試作 A）。見出しの色は実行中（--busy）。名前の行は --stagger ずつずらして現れる。 */
+.notice[data-kind='limit-resume'] { --k: var(--busy); cursor: default; }
+.notice[data-kind='limit-resume'] .notice-close { margin-left: calc(var(--u) * 1); }
+.resume-rows { display: flex; flex-direction: column; margin: 0; padding: 0; }
+.resume-row { display: flex; align-items: center; gap: calc(var(--u) * 2); width: calc(100% + var(--u) * 3); height: 28px; margin: 0 calc(var(--u) * -1.5); padding: 0 calc(var(--u) * 1.5); border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; font-size: var(--fs); text-align: left; cursor: pointer; animation: resume-row-in var(--dur) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+.resume-row:hover { background: var(--surface-2); }
+.resume-row > .notice-dot { width: 6px; height: 6px; background: var(--ink-3); }
+.resume-row[data-busy='true'] > .notice-dot { background: var(--busy); }
+.resume-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes resume-row-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .resume-row { animation: none; } }
 /* アプリの更新の通知カード（段 5-4）。見出しの色は段階で変わり、案内と取得中は青、準備完了は緑、失敗は赤である。 */
 .notice[data-kind='update'] { --k: var(--accent); cursor: default; }
 .notice[data-kind='update'][data-tone='ok'] { --k: var(--st-done); }

@@ -44,6 +44,7 @@ export function bootOrchestratorFeed(p: {
   const deviceId = p.home.device.id;
   const idOf = db.prepare('select id from sessions where provider = ? and provider_session_id = ? and deleted_at is null');
   const providerOf = db.prepare('select provider from sessions where id = ?');
+  const limitedOf = db.prepare('select 1 from session_limits where session_id = ?');
   const tr = translatorOf(p.home.language);
   /**
    * 統括の画面。この PC で生きている run が無ければ null。
@@ -68,6 +69,8 @@ export function bootOrchestratorFeed(p: {
     },
     // 前の統括（系譜）が起動した会話と送った会話も、今の統括に配信する。
     muted: (id) => isSessionMuted(db, id),
+    // 統括が使用制限で止まっている間（リセットの前も後も）は渡さず保留する。自動の続きを送り、索引が行を消したら渡す。
+    limited: (id) => limitedOf.get(id) !== undefined,
     involved: lineage.involved,
     reported: lineage.reported,
     inputEmpty: async (id) => (await paneOf(id)?.empty()) === true,
