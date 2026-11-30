@@ -96,7 +96,7 @@ export type PeerAnswererDeps = {
    * 無い、または言えない答えは、今までどおり画面のキーで打つ。
    */
   hook?: {
-    decide(runId: string, ask: PeerChatAsk, choice: HookChoice): { id: string } | null;
+    decide(runId: string, ask: PeerChatAsk & { screenChecked?: boolean }, choice: HookChoice): { id: string } | null;
     delivered(id: string): boolean;
     withdraw(id: string): void;
   };
@@ -205,6 +205,10 @@ export type Dialog = {
    */
   file: DialogFile | null;
   /**
+   * MCP のツールの許可の確認のとき、その中身（mcpDialogOf）。ほかの確認は null。
+   */
+  mcp: DialogMcp | null;
+  /**
    * 1 回の呼び出しに質問が複数ある確認か（step が null でないこと）。
    * */
   manyQuestions: boolean;
@@ -232,6 +236,13 @@ export type Dialog = {
    */
   cursor: number | null;
 };
+
+/**
+ * MCP のツールの許可の確認の中身。
+ * server は画面のサーバーの名前、name はツールの表示名（set_turn_intent なら Set Turn Intent）。
+ * args は 2 本の罫線に挟まれた引数の行（引数の無いツールは罫線が出ず、空）。
+ */
+export type DialogMcp = { server: string; name: string; args: string };
 
 const OPTION_RE = /^\s*([❯>›]\s*)?(\d{1,2})\.\s+(?:\[([ ✔✓xX]?)\]\s*)?(\S.*?)\s*$/;
 /**
@@ -310,6 +321,54 @@ const FILE_TITLES: Record<string, { tools: string[]; lead: string | null }> = {
   'read file': { tools: ['Read'], lead: null },
 };
 const CALL_RE = /^([A-Za-z_]\w*)\(([\s\S]*)\)$/;
+
+/** MCP のツールの確認の題（2.1.332 の実機、mcpDialogs.fixtures.ts）。 */
+const MCP_TITLE_RE = /^\s*tool use\s*$/i;
+/** 題の下の「サーバー — ツールの表示名 Tool: (MCP)」の行。 */
+const MCP_HEAD_RE = /^\s*(\S+) — (\S.*?) Tool: \(MCP\)\s*$/;
+/** 罫線の下の、サーバーが書いたツールの説明。「About the … Tool:」の行と、頭に縦線の付いた本文の行が続く。 */
+const MCP_ABOUT_RE = /^\s*About the \S+ — .+ Tool:\s*$/;
+const MCP_ABOUT_BODY_RE = /^\s+│/;
+
+/**
+ * 問い（qTop 行から）の上にある、MCP のツールの許可の確認を読む。
+ * 実線、題（Tool use）、サーバーとツールの行、（破線、引数、破線）、（ツールの説明）、問いの順でなければ null。
+ * 罫線は左端から始まり、破線は 2 本とも実線と同じ幅でなければならない。
+ * 説明の本文の行は頭に縦線が付くので、サーバーが説明に見出しや罫線を書いても、確認の行の偽物にならない。
+ */
+function mcpDialogOf(lines: string[], qTop: number): DialogMcp | null {
+  let k = qTop - 1;
+  const skipBlank = (): void => { while (k >= 0 && lines[k]!.trim() === '') k--; };
+  skipBlank();
+  // ツールの説明（無いこともある）。
+  let body = k;
+  while (body >= 0 && MCP_ABOUT_BODY_RE.test(lines[body]!)) body--;
+  if (body >= 0 && MCP_ABOUT_RE.test(lines[body]!)) { k = body - 1; skipBlank(); }
+  else if (body !== k) return null;
+  // 引数（引数の無いツールは罫線ごと出ない）。
+  let args = '';
+  let dashed = -1;
+  if (k >= 0 && DASHED_RE.test(lines[k]!)) {
+    const bottom = k;
+    let top = bottom - 1;
+    while (top >= 0 && !RULE_RE.test(lines[top]!)) top--;
+    if (top < 0 || !DASHED_RE.test(lines[top]!) || ruleWidth(lines[top]!) !== ruleWidth(lines[bottom]!)) return null;
+    args = lines.slice(top + 1, bottom).map((l) => l.trim()).filter((l) => l !== '').join('\n');
+    dashed = top;
+    k = top - 1;
+    skipBlank();
+  }
+  const head = k >= 0 ? MCP_HEAD_RE.exec(lines[k]!) : null;
+  if (!head) return null;
+  k--;
+  skipBlank();
+  if (k < 0 || !MCP_TITLE_RE.test(lines[k]!)) return null;
+  k--;
+  skipBlank();
+  if (k < 0 || !SOLID_RE.test(lines[k]!)) return null;
+  if (dashed >= 0 && ruleWidth(lines[k]!) !== ruleWidth(lines[dashed]!)) return null;
+  return { server: head[1]!, name: head[2]!, args };
+}
 
 /**
  * 問い（qTop 行から）の上にある、実線、見出し、破線、中身、破線の確認を、ファイルの確認として読む。
@@ -419,6 +478,7 @@ export function parseDialog(screen: string): Dialog | null {
     for (let k = qTop; k <= q; k++) lines[k] = lines[k]!.replace(QUOTE_BAR_RE, '');
   }
   let file = barred ? null : fileDialogOf(lines, q);
+  const mcp = barred || file ? null : mcpDialogOf(lines, qTop);
   if (!barred && q >= 0 && !DO_YOU_WANT_RE.test(lines[q]!)) {
     for (let k = q - 1; k >= 0 && q - k <= WRAP_LINES; k--) {
       const l = lines[k]!;
@@ -463,6 +523,7 @@ export function parseDialog(screen: string): Dialog | null {
     above: strip(body.join('\n')),
     ruled,
     file,
+    mcp,
     header: headerLines.join(' ').toLowerCase(),
     title,
     manyQuestions: step !== null,
@@ -648,10 +709,26 @@ export function dialogMatches(ask: PeerChatAsk, d: Dialog, cwd: string | null = 
   if (d.kind !== ask.kind || d.multi !== ask.multi) return false;
   if (d.step) return stepMatches(ask, d, d.step);
   if (d.file) return ask.kind === 'permission' && fileMatches(ask, d.file, d, cwd);
+  if (d.mcp) return ask.kind === 'permission' && mcpMatches(ask, d.mcp);
   // hook の許可が無い ask（ツールが無い）は、命令の確認にだけ当てる。
   // 知らない題の確認は、画面の本体を input にしても答えさせない。
   if (ask.kind === 'permission' && !ask.tool && !(d.title !== null && isCommandTitle(d.title))) return false;
   return toolMatches(ask, d) && inputMatches(ask, d);
+}
+
+/** 名前の比較用の形。小文字にし、英数字のほかを除く（set_turn_intent と Set Turn Intent が同じになる）。 */
+const nameKey = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * MCP のツールの確認は、hook の許可のツール（mcp__サーバー__ツール）が画面のサーバーと表示名に合い、ask の input が画面の引数と空白を除いて等しいときだけ通す。
+ * 画面の表示名からツールの名前は戻せないので、hook の許可の無い ask（ツールが無い）は通さない。
+ * 引数の無いツールは、input も画面の引数も空で等しい（ツールの名前の一致だけで当てる）。
+ */
+function mcpMatches(ask: PeerChatAsk, d: DialogMcp): boolean {
+  const m = ask.tool ? /^mcp__(.+?)__(.+)$/.exec(ask.tool) : null;
+  if (!m) return false;
+  if (nameKey(m[1]!) !== nameKey(d.server) || nameKey(m[2]!) !== nameKey(d.name)) return false;
+  return strip(ask.input ?? '') === strip(d.args);
 }
 
 /**
@@ -817,7 +894,8 @@ export function createPeerAnswerer(deps: PeerAnswererDeps): PeerAnswerer {
     if (hasText && !other) return refuse('ask-mismatch');
     // hook の待ちがあり、答えが hook で言えるなら、キーを打たずに hook で答える。
     const choice = deps.hook && !dialog.step ? hookChoiceOf(ask, labels, hasText ? text : undefined) : null;
-    const hooked = choice ? deps.hook!.decide(runId, ask, choice) : null;
+    // ここでは画面の確認と照合済みなので、MCP のツールは hook の待ちにツールの名前で当ててよい（sessions/hookDecisions.ts の screenChecked）。
+    const hooked = choice ? deps.hook!.decide(runId, { ...ask, screenChecked: true }, choice) : null;
     if (hooked) {
       const settled = await waitHookDelivered(pane, ask, cwd, hooked.id);
       if (settled) {

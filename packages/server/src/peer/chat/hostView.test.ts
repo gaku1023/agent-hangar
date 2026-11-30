@@ -5,6 +5,7 @@ import { EDIT_NARROW_SPACES, EDIT_OUTSIDE, EDIT_RELATIVE, EDIT_SUBDIR, NOTEBOOK_
 import { readPermissionHook } from '../../provider/claude-code/hooks/permission.ts';
 import { ChatView, pendingAskFrom, UNANSWERABLE_RECHECK_MS } from './hostView.ts';
 import { REAL_MANY_MULTI_TAB1 } from './questionDialogs.real.fixtures.ts';
+import { MCP_WITH_ARGS } from './mcpDialogs.fixtures.ts';
 import type { HostSession } from './hostTypes.ts';
 import { currentPendingAsk, peerAskId } from './tail.ts';
 import { createHash } from 'node:crypto';
@@ -337,12 +338,17 @@ describe('pendingAskFrom: 元の PC で答えられない確認の印（answerab
   const hookBash = { tool: 'Bash', input: 'ls -la', description: null };
   const hookMcp = { tool: 'mcp__hangar__notify_user', input: '{"title":"done"}', description: null };
 
-  it('MCP のツールの確認は、hook の許可があっても false（画面の本体が input と合わない）', () => {
+  it('実機の形でない MCP の確認は、hook の許可があっても false（画面の本体が input と合わない）', () => {
     expect(pendingAskFrom(session({ permission: hookMcp }), mcp)!.answerable).toBe(false);
   });
 
-  it('MCP のツールの確認は、hook の許可が無くても false（題が Bash command でない）', () => {
+  it('MCP のツールの確認は、hook の許可が無ければ false（実機の画面の照合は mcpDialogs.test.ts）', () => {
     expect(pendingAskFrom(session(), mcp)!.answerable).toBe(false);
+    expect(pendingAskFrom(session(), MCP_WITH_ARGS)!.answerable).toBe(false);
+  });
+
+  it('MCP のツールの確認は、hook の許可のツールが画面と合えば印を付けない', () => {
+    expect(pendingAskFrom(session({ permission: { tool: 'mcp__probe__set_turn_intent', input: '', description: null } }), MCP_WITH_ARGS)!.answerable).toBeUndefined();
   });
 
   it('Bash command の確認は、hook の有無によらず印を付けない', () => {
