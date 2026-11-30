@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { PeerChatItem, PeerChatViewDto } from '@agent-hangar/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../db/open.ts';
@@ -14,6 +17,7 @@ import { noteTurnStart, waitForSessionTool, type WaitClock } from './waitTool.ts
 let db: Db;
 let deps: ToolDeps;
 let opens: string[];
+let afters: (string | null | undefined)[];
 let view: PeerChatViewDto;
 
 const ORCH = { sessionId: 'orch', sessionSecret: true };
@@ -33,13 +37,14 @@ beforeEach(() => {
   db.prepare("insert into runs (id, session_id, device_id, kind, tmux_name, started_at, heartbeat_at, launch_params, updated_at, origin_device, live_status, live_at) values ('r-remote', 'remote', 'win', 'start', 'hangar-remote', 1, 1, '{}', 1, 'win', 'idle', 1)").run();
   issueMcpSecret(db, 'orch', 1);
   opens = [];
+  afters = [];
   view = ok([item({ kind: 'user', text: '調べて' }), item({ kind: 'tool', text: '', tool: { name: 'Bash', summary: 'ls', ok: true } }), item({ kind: 'assistant', text: '終わりました\n2 行目', at: 3000 })]);
   deps = {
     db, deviceId: 'd', port: 4177, live: () => [], usage: () => ({ fiveHour: null, sevenDay: null, updatedAt: null }),
     runs: { start: () => { throw new Error('not in this test'); }, readScreen: () => { throw new Error('must not read locally'); }, aliveRun: () => ({ id: 'r-remote', deviceId: 'win' } as never), kill: () => { throw new Error('no'); } },
     settings: () => ({ orchestrator: { enabled: true, sessionId: 'orch', model: 'sonnet', effort: 'medium' } }),
     peerViewer: {
-      open: async (sessionId) => { opens.push(sessionId); return view; },
+      open: async (sessionId, o) => { opens.push(sessionId); afters.push(o.after); return view; },
       unwatch: () => {},
       op: async () => ({ ok: true, queueId: 'q' }),
     },
@@ -58,6 +63,11 @@ describe('read_session_screen（別の PC）', () => {
   it('統括は、見る側で読んだ最近の項目を screen に入れて返す（source は transcript）', async () => {
     const r = await callTool(deps, ORCH, 'read_session_screen', { session_id: 'remote' });
     expect(r).toEqual({ session_id: 'remote', device: 'Win', source: 'transcript', status: 'idle', waiting_for: null, screen: '❯ 調べて\n⏺ Bash(ls)\n⏺ 終わりました\n2 行目' });
+  });
+
+  it('手元の同期のコピーの続きではなく、頭から（元の PC の末尾から）読む。コピーが追いついた会話でも空にしない', async () => {
+    await callTool(deps, ORCH, 'read_session_screen', { session_id: 'remote' });
+    expect(afters).toEqual([null]);
   });
 
   it('lines は末尾の行数で切る', async () => {
@@ -103,6 +113,22 @@ describe('wait_for_session（別の PC）', () => {
     const clock = clockAt(1000, (t) => { if (t === 5000) setLive('idle', 4000); });
     const r = await waitForSessionTool(deps, ORCH, { session_id: 'remote', timeout_seconds: 60 }, clock);
     expect(r).toMatchObject({ state: 'finished', turn_started: true, waited_seconds: 4 });
+  });
+
+  it('3 秒より短いターンはロックに書かれない。同期したトランスクリプトに送った後の返答が来たら、猶予を待たずに finished', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'peerwait-'));
+    const p = path.join(dir, 'copy.jsonl');
+    const line = (o: Record<string, unknown>) => JSON.stringify({ uuid: `u-${Math.random()}`, isSidechain: false, ...o });
+    fs.writeFileSync(p, `${line({ type: 'assistant', timestamp: new Date(500).toISOString(), message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: '前' }] } })}\n`);
+    db.prepare("insert into transcript_files (path, session_id, agent_id, size, mtime, indexed_bytes, indexer_version, device_id, agent) values (?, 'remote', null, 1, 1, 1, 1, 'win', 'claude-code')").run(p);
+    noteTurnStart(db, 'remote', { at: 1000 });
+    setLive('idle', 500);
+    const clock = clockAt(1000, (t) => {
+      if (t === 3000) fs.appendFileSync(p, `${line({ type: 'user', timestamp: new Date(1100).toISOString(), message: { role: 'user', content: '足して' } })}\n${line({ type: 'assistant', timestamp: new Date(1500).toISOString(), message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: '84' }] } })}\n`);
+    });
+    const r = await waitForSessionTool(deps, ORCH, { session_id: 'remote', timeout_seconds: 60 }, clock);
+    expect(r).toMatchObject({ state: 'finished', turn_started: true, waited_seconds: 2 });
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   it('入力待ちになったら waiting で、確認の中身を見る側から添える', async () => {

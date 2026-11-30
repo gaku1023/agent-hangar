@@ -2,6 +2,7 @@ import { remoteLiveOf, type LiveStatus, type MobileWaiting, type PeerChatItem, t
 import { sessionLock } from '../db/queries.ts';
 import { msg } from '../i18n/message.ts';
 import { ORCHESTRATOR_PEER_VIEWER } from '../orchestrator/peerAsks.ts';
+import { dbTranscriptReader, transcriptTail } from '../peer/chat/tail.ts';
 import { sessionUrl, ToolError, type ToolDeps } from './tools.ts';
 import { TURN_START_GRACE_MS, turnMarkOf, type WaitClock, type WaitResult } from './waitTool.ts';
 
@@ -11,6 +12,8 @@ import { TURN_START_GRACE_MS, turnMarkOf, type WaitClock, type WaitResult } from
  * 別の PC の端末の文字はこの PC に無い。read_session_screen は、peer chat の見る側（peer/chat/viewer.ts）で元の PC から最近の項目を読み、端末に似せた行にして screen に入れる（source: 'transcript'）。
  * wait_for_session は、同期したロック（live と liveAt）をこの PC の DB で見て待ち、終わりに 1 回だけ見る側で最後の返答と確認の中身を読む。
  * 待つ間に元の PC へ往復しないのは、Worker の無料枠を待ちの長さに比例して使わないためである。
+ * 3 秒より短いターンはロックに書かれない（runs/liveShare.ts）ので、同期したトランスクリプトのコピーに送った後の返答が来たことも終わりの印にする。
+ * 見る側は、手元のコピーの続きではなく頭から読む（元の PC が末尾の項目を返す）。コピーが追いついた会話で、続きが空になるのを避ける。
  * 元の PC が閉じている・眠っているとき（ロックが stale）は、読むのは断り、待つのは failed（peer_unreachable）で返す。
  */
 
@@ -39,7 +42,7 @@ export function itemLines(it: PeerChatItem): string[] {
 /** 見る側で 1 回だけ元の PC から読む。読めなければ null。見終えたらすぐ見る人を外す。 */
 async function readOnce(viewer: Viewer, sessionId: string): Promise<ViewOk | null> {
   try {
-    const got = await viewer.open(sessionId, { viewer: ORCHESTRATOR_PEER_VIEWER });
+    const got = await viewer.open(sessionId, { viewer: ORCHESTRATOR_PEER_VIEWER, after: null });
     return got.ok ? got : null;
   } catch {
     return null;
@@ -89,6 +92,15 @@ export async function peerReadScreenTool(deps: ToolDeps, sessionId: string, lock
 
 const PEER_POLL_MS = 1000;
 
+/** 同期したトランスクリプトのコピーの末尾に、at より後の返答があるか。DB とファイルだけを読み、元の PC へは往復しない。 */
+function repliedInCopy(readTranscript: ReturnType<typeof dbTranscriptReader>, sessionId: string, at: number): boolean {
+  try {
+    return transcriptTail(sessionId, null, 5, { readTranscript, pendingAsk: () => null }).items.some((it) => it.kind === 'assistant' && it.at > at);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 別の PC の会話のターンの終わりか入力待ちまで、同期したロックを見て待つ。
  * 返り値は手元の wait_for_session と同じ形に device を足したもの。phase は status から読む（別の PC の置き場の状態は見ない）。
@@ -104,6 +116,7 @@ export async function peerWaitTool(deps: ToolDeps, sessionId: string, seconds: n
   const device = lock?.deviceName ?? '';
   let seenBusy = false;
   const mark = turnMarkOf(deps.db, sessionId);
+  const copies = dbTranscriptReader(deps.db, { copies: true });
 
   const done = async (state: WaitResult['state'], live: LiveStatus | null, o: { reason?: WaitResult['reason']; started?: boolean } = {}): Promise<WaitResult & { device: string }> => {
     // 様子の中身（最後の返答、確認）は、終わったときに 1 回だけ元の PC から読む。
@@ -131,7 +144,8 @@ export async function peerWaitTool(deps: ToolDeps, sessionId: string, seconds: n
     if (live === 'busy') seenBusy = true;
     else {
       // 送った時刻より古い状態は、送る前のターンのもの。元の PC の時計で書いた liveAt と比べる（ずれは数秒の内とみなす）。
-      const fresh = seenBusy || mark === undefined || (lock.liveAt ?? 0) > mark.at;
+      // 短いターンは liveAt が動かないので、コピーの返答の時刻（これも元の PC の時計）でも見る。
+      const fresh = seenBusy || mark === undefined || (lock.liveAt ?? 0) > mark.at || repliedInCopy(copies, sessionId, mark.at);
       if (fresh || !inGrace) {
         if (live === 'waiting') return done('waiting', live, { started: fresh && (seenBusy || mark !== undefined) });
         if (lock.reason === 'limit') return done('failed', live, { reason: 'limit' });
