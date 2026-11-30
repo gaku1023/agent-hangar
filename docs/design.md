@@ -2768,14 +2768,14 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   設定 `deferAsk`（`{ enabled, minutes }`、この PC だけで同期しない、既定は入で 10 分）が入のとき、Claude の `/hook` の受け口は、AskUserQuestion の `PreToolUse` と `PostToolUse` に、応答の本文 `{ output }` を 200 で返す（`provider/claude-code/hooks/deferAsk.ts`）。
   スクリプトは、この 2 つの出来事で 200 と `output` を受けたら、それをそのまま標準出力に書いて抜ける。204 や失敗では何も書かない。
   - `PreToolUse`：選択肢が 4 未満の問いの最後に、選択肢「あとで決める」（label と description は `mcp.deferAsk.*`、サーバの言語で引く）を足した `updatedInput` を、`permissionDecision: "ask"` で返す。選択肢の上限は 4 つなので、4 つある問いには足さない。足せる問いが 1 つも無ければ 204 を返す。
-  - `PostToolUse`：答えに「あとで決める」（ja と en のどちらの label も）がある問いについて、推奨の案（label に「推奨」か「Recommended」を含む選択肢、無ければ 1 番目）で仮に進め、取り返しのつかない操作と外への操作は実行せずに最後に列挙し、最後にどの案で進めたかと変え方を述べるよう、`additionalContext` で伝える（英語の固定文）。足しただけだと、選んだ会話が「どちらも選ばれなかった」と受け取って止まるためである。
+  - `PostToolUse`：答えに「あとで決める」（ja と en のどちらの label も）がある問いについて、推奨の案（label に「推奨」か「Recommended」を含む選択肢）で仮に進め、推奨が無い問いは 1 つを選ばず、依存しない作業を先に進め、手間が小さければ各案を互いを壊さない形（別のファイルや枝）で並べて用意し、最後に示して選んでもらうよう伝え、取り返しのつかない操作と外への操作は実行せずに最後に列挙し、最後にどの案で進めたかと変え方を述べるよう、`additionalContext` で伝える（英語の固定文）。足しただけだと、選んだ会話が「どちらも選ばれなかった」と受け取って止まるためである。
   - 質問の文を書く処理、待ちを閉じる処理、許可の待ちは、この返答の前と後で今までどおり動く。
   - `minutes`（放置された質問を推奨の案へ進める時間切れ）は、次の「任せる」が使う。0 は時間切れなし。
 - **時間切れと「任せる」（`asks/away.ts`、`AwayState`）。**
   答え待ちの質問（AskUserQuestion の hook の待ち）が 1 件でもあり、だれもその会話を見ていない（`live/viewing.ts` の `isViewing`）状態が `minutes` 続くと、「任せる」（away、`by: 'timeout'`）が点く。
   時間は質問ごとに数えず、最初の 1 件から 1 本の時計で数える。見ている間は止め、離れたら残りから数える。許可の待ちだけでは数えない。待ちが全部閉じたら数え直す。
   点いた時点で、開いている待ちを全部決める（`HookDecisions.decideId`）。質問は `{ kind: 'defer' }`、許可は `{ kind: 'hold' }` である。どちらも `deny` に message を付け、`interrupt` は付けない（付けると会話が止まる）。
-  - `defer`：message は英語の固定文で、問いごとに推奨の案（`recommendedLabel`。「あとで決める」と共通）を名指しして仮に進めさせる。戻せない操作と外への操作は実行せず最後に列挙すること、同じ問いを出し直さないこと、最後にどの案で進めたかと変え方を述べることを伝える。
+  - `defer`：message は英語の固定文で、問いごとに推奨の案（`recommendedLabel`。「あとで決める」と共通）を名指しして仮に進めさせる。推奨が無い問いは選ばせず、同じ指示（`noRecommendationNote`）を出す。戻せない操作と外への操作は実行せず最後に列挙すること、同じ問いを出し直さないこと、最後にどの案で進めたかと変え方を述べることを伝える。
   - `hold`：message は、今は実行しない、別の形で出し直さない、依存しない作業を続け、最後に承認待ちを挙げて止まる、である。PermissionRequest の hook が複数並ぶと Claude Code は全部の終了を待つので、deny は hangar 自身の待ちが返す。
   - 利用者が拒否を押したときの `deny`＋`interrupt: true` は変えない。
   点いている間に開いた待ちは、すぐ同じに決める。
@@ -2786,7 +2786,7 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   - 点灯と消灯は 2 台で共有する（`live/awayShare.ts`、`AwayShare`、マイグレーション version 79）。devices のこの PC の行の `away_on`（0 か 1）と `away_at`（変わった時刻）に、変わったときだけ急ぎで書く（`db/shared.ts` の `isUrgentWrite`、`AwayState` の `onToggle`）。ほかの PC の行の `away_at` が、この PC の最後の変化（`AwayState.changedAt`）より新しければ、その点灯・消灯を `AwayState.applyRemote` で当てる（新しい変化が勝つ。`by` は `manual` で、書き戻さない）。起動時と、devices の行が同期で降りてくるたびに引く。12 時間より古い点灯の行（終了した PC の取り残し）は当てない。輪の時間（`deferAt`）は PC ごとに数え、共有しない。
 - **仮に進めた質問（`asks/held.ts`、`HeldAsks`）。**
   推奨の案で仮に進めた AskUserQuestion の 1 回の呼び出しを 1 行で残し、利用者が見直すまで画面に出す。型は `HeldAskDto`（`packages/shared/src/deferAsk.ts`）。
-  - 記録する契機は 2 つ。「任せる」が質問を `defer` で進めたとき（`by: 'away'`、`AwayState` の `onHeld`）と、選択肢「あとで決める」が選ばれたとき（`by: 'later'`、`/hook` の `PostToolUse`。答えに「あとで決める」がある呼び出しだけ）。`chosen` は問いごとの推奨の案（`recommendedLabel`）で、「あとで決める」以外で答えた問いはその答え。選択肢からは足した「あとで決める」を除く（`provider/claude-code/hooks/deferAsk.ts` の `heldQuestions`、`deferredQuestions`）。
+  - 記録する契機は 2 つ。「任せる」が質問を `defer` で進めたとき（`by: 'away'`、`AwayState` の `onHeld`）と、選択肢「あとで決める」が選ばれたとき（`by: 'later'`、`/hook` の `PostToolUse`。答えに「あとで決める」がある呼び出しだけ）。`chosen` は問いごとの推奨の案（`recommendedLabel`。推奨が無ければ null で、見直しで選ぶまで確定できず、`change` では必ず変更とみなす）で、「あとで決める」以外で答えた問いはその答え。選択肢からは足した「あとで決める」を除く（`provider/claude-code/hooks/deferAsk.ts` の `heldQuestions`、`deferredQuestions`）。
   - `context` は、記録の時点で、質問の呼び出しの直前の assistant の文（索引から読む。`asks/heldContext.ts`。呼び出しが索引に無ければ最後の assistant の文、取れなければ null）。2000 字で切る。
   - 共有表 `held_asks`（マイグレーション version 78）に、会話が動いている PC が書く。主キーは `id`、列は `session_id`・`device_id`・`questions`（JSON）・`context`・`reason`（`later` か `away`）・`at`。封じた行で運ぶので Worker の更新は要らない（`SHARED_TABLES` への追加が要る。`packages/shared/src/cloud.ts`）。
   - 一覧は、Done・archived・ごみ箱・削除済みの会話の分を除く。会話を Done にするか削除したら、行の変化を聞いて（`onRowChange`）、会話が動いている PC がその行を消す。

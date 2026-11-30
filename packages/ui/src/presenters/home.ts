@@ -81,9 +81,9 @@ export type UnreadCard = { id: string; name: string; projectName: string | null;
  * 引き出しの行は presentHomeBand が作る。
  */
 /**
- * 見直しのカードが描く値（views/HeldReview.tsx）。仮に進んだ質問 1 回分で、context は質問の直前の説明、chosen は仮に選んだ選択肢の label。
+ * 見直しのカードが描く値（views/HeldReview.tsx）。仮に進んだ質問 1 回分で、context は質問の直前の説明、chosen は仮に選んだ選択肢の label（推奨が無ければ null）。
  */
-export type HeldReview = { id: string; sessionId: string; context: string | null; questions: { header: string | null; question: string; options: { label: string; description: string | null }[]; chosen: string }[] };
+export type HeldReview = { id: string; sessionId: string; context: string | null; questions: { header: string | null; question: string; options: { label: string; description: string | null }[]; chosen: string | null }[] };
 /** ホームの要対応の、仮に進んだ質問の 1 件。age は仮に進んでからの経過。 */
 export type HeldCard = { id: string; sessionId: string; name: string; projectName: string | null; age: string; review: HeldReview };
 export type HomeCards = { /** 仮に進んだ質問（古い順）。無ければ空として読む。 */ held?: HeldCard[]; attention: AttentionCard[]; returning: ReturnCard[]; confirm: ConfirmCard[]; running: RunningCard[]; /** 未読の会話。無ければ空として読む。 */ unread?: UnreadCard[] };

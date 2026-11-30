@@ -3,7 +3,7 @@ import { t, type HeldQuestion, type Language } from '@agent-hangar/shared';
 /**
  * Claude Code の質問（AskUserQuestion）に、選択肢「あとで決める」を足す hook の出力（設定 deferAsk）。
  * PreToolUse では、選択肢が 4 未満の問いに足した入力を返す（選択肢の上限は 4 つ）。
- * PostToolUse では、答えが「あとで決める」の問いについて、推奨の案で仮に進めるよう additionalContext で伝える。
+ * PostToolUse では、答えが「あとで決める」の問いについて、推奨の案で仮に進める（推奨が無い問いは選ばず、依存しない作業と各案の用意を先に進める）よう additionalContext で伝える。
  * 足すだけでは、選んだ会話が「どちらも選ばれなかった」と受け取って止まるためである。
  * 返すのは hook の出力（hookSpecificOutput）で、スクリプト（launch/hookScript.ts）がそのまま標準出力に書く。
  */
@@ -46,12 +46,12 @@ function chosen(answer: unknown): string[] {
   return [answer, ...answer.split(/[,、]/).map((s) => s.trim())];
 }
 
-/** 推奨の案：label に「推奨」か「Recommended」を含む選択肢。無ければ 1 番目（足した選択肢は除く）。 */
+/** 推奨の案：label に「推奨」か「Recommended」を含む選択肢（足した選択肢は除く）。無ければ null で、1 つを勝手に選ばない。 */
 export function recommendedLabel(q: Question): string | null {
   const labels = deferLabels();
   const opts = (Array.isArray(q.options) ? q.options : []).filter((o): o is Option & { label: string } => isRecord(o) && typeof o.label === 'string' && !labels.includes(o.label));
   const hit = opts.find((o) => /推奨|recommended/i.test(o.label));
-  return (hit ?? opts[0])?.label ?? null;
+  return hit?.label ?? null;
 }
 
 /**
@@ -70,8 +70,8 @@ export function heldQuestions(toolInput: unknown, answers?: Record<string, unkno
     const given = answers ? chosen(answers[q.question]).find((a) => options.some((o) => o.label === a)) : undefined;
     const rec = recommendedLabel(q as Question);
     const pick = given ?? rec;
-    if (options.length === 0 || pick === null || pick === undefined) continue;
-    out.push({ question: q.question, header: typeof q.header === 'string' && q.header !== '' ? q.header : null, options, chosen: pick });
+    if (options.length === 0) continue;
+    out.push({ question: q.question, header: typeof q.header === 'string' && q.header !== '' ? q.header : null, options, chosen: pick ?? null });
   }
   return out;
 }
@@ -85,6 +85,16 @@ export function deferredQuestions(body: unknown): { toolInput: unknown; answers:
   return { toolInput, answers: b.tool_response.answers };
 }
 
+/** 推奨の無い問いについて、選ばずに進める指示（英語の固定文）。questions は問いの本文。 */
+export function noRecommendationNote(questions: string[]): string {
+  return [
+    `No option is marked recommended for ${questions.map((q) => `"${q}"`).join('; ')}, so do not choose one yourself.`,
+    'First do the work that does not depend on the answer.',
+    'If it is cheap, prepare each option side by side in a form that cannot break the others (separate files or branches).',
+    'At the end, show what you prepared and let the user choose.',
+  ].join(' ');
+}
+
 export const guide =(q: string, label: string): string => `"${q}" -> "${label}"`;
 
 /** PostToolUse：答えが「あとで決める」の問いがあれば、推奨の案で仮に進める指示を返す。無ければ null。 */
@@ -95,18 +105,21 @@ export function deferAskPostOutput(body: unknown): Record<string, unknown> | nul
   const qs = isRecord(b.tool_input) && Array.isArray(b.tool_input.questions) ? b.tool_input.questions : Array.isArray(b.tool_response.questions) ? b.tool_response.questions : [];
   const labels = deferLabels();
   const picks: string[] = [];
+  const open: string[] = [];
   for (const q of qs) {
     if (!isRecord(q) || typeof q.question !== 'string') continue;
     if (!chosen(answers[q.question]).some((a) => labels.includes(a))) continue;
     const rec = recommendedLabel(q);
     if (rec !== null) picks.push(guide(q.question, rec));
+    else open.push(q.question);
   }
-  if (picks.length === 0) return null;
+  if (picks.length === 0 && open.length === 0) return null;
   const context = [
     "The user chose 'decide later'. Do not stop or wait.",
-    `Proceed now with the recommended option provisionally: ${picks.join('; ')}.`,
+    ...(picks.length > 0 ? [`Proceed now with the recommended option provisionally: ${picks.join('; ')}.`] : []),
+    ...(open.length > 0 ? [noRecommendationNote(open)] : []),
     'If the choice leads to an irreversible or external action, do not run that action; do everything else and list it at the end.',
-    'At the end, state which option you chose provisionally and what would need to change if the user picks another option.',
-  ].join(' ');
+    picks.length > 0 ? 'At the end, state which option you chose provisionally and what would need to change if the user picks another option.' : '',
+  ].filter((s) => s !== '').join(' ');
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: context } };
 }

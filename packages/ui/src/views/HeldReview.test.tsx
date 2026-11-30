@@ -13,6 +13,8 @@ const two: HeldReviewModel = {
   ...one,
   questions: [...one.questions, { header: null, question: '画像の幅は？', options: [{ label: '720px', description: null }, { label: '960px', description: null }], chosen: '720px' }],
 };
+const unset: HeldReviewModel = { ...one, questions: [{ ...one.questions[0]!, chosen: null }] };
+const mixed: HeldReviewModel = { ...two, questions: [two.questions[0]!, { ...two.questions[1]!, chosen: null }] };
 const mount = (m: HeldReviewModel) => {
   const onAction = vi.fn();
   render(<LanguageRoot language="ja"><ActionRoot onAction={onAction}><HeldReview card={m} /></ActionRoot></LanguageRoot>);
@@ -62,5 +64,20 @@ describe('HeldReview（仮に進んだ質問の見直し）', () => {
     const onAction = mount(one);
     fireEvent.click(screen.getByRole('button', { name: '会話を開く' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 's1' });
+  });
+  it('chosen が null の問いは紫の枠を出さず、1 問なら選択肢を押すと change を送る', () => {
+    const onAction = mount(unset);
+    expect(document.querySelector('[data-pick="held"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: '確定' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /一致順/ }));
+    expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'change', answers: ['一致順'] } });
+  });
+  it('複数の問いで 1 つでも null なら、選ぶまで「確定」を出さない', () => {
+    const onAction = mount(mixed);
+    expect(screen.queryByRole('button', { name: '確定' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '変更を送信' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /960px/ }));
+    fireEvent.click(screen.getByRole('button', { name: '変更を送信' }));
+    expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'change', answers: ['一致順', '960px'] } });
   });
 });

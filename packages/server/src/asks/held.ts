@@ -113,7 +113,7 @@ export class HeldAsks {
     const language = this.d.language();
     const lines: string[] = [];
     dto.questions.forEach((q, i) => {
-      if (answers[i] !== q.chosen) lines.push(t(language, 'mcp.held.changeOne', { question: q.question, label: answers[i]! }));
+      if (q.chosen === null || answers[i] !== q.chosen) lines.push(t(language, 'mcp.held.changeOne', { question: q.question, label: answers[i]! }));
     });
     if (lines.length === 0) { this.keep(id); return { ok: true }; }
     const text = [...lines, t(language, 'mcp.held.changeTail')].join(language === 'ja' ? '' : ' ');

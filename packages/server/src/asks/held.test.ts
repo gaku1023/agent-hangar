@@ -40,7 +40,7 @@ describe('HeldAsks（仮に進めた質問）', () => {
     const off = held.start();
     const dto = held.record({ sessionId: 's1', toolInput: input, by: 'away' });
     expect(dto).toMatchObject({ sessionId: 's1', deviceId: ME, by: 'away', at: 5000, context: '先ほどの調査では 2 案ありました。' });
-    expect(dto!.questions.map((q) => q.chosen)).toEqual(['案 A（推奨）', '赤']);
+    expect(dto!.questions.map((q) => q.chosen)).toEqual(['案 A（推奨）', null]);
     expect(dto!.questions[0]!.options.map((o) => o.label)).toEqual(['案 A（推奨）', '案 B']);
     expect(held.list()).toEqual([dto]);
     expect(sent.at(-1)).toEqual([dto]);
@@ -86,7 +86,7 @@ describe('HeldAsks（仮に進めた質問）', () => {
     const dto = held.record({ sessionId: 's1', toolInput: input, by: 'away' })!;
     const r = await held.change(dto.id, ['案 B', '赤']);
     expect(r).toEqual({ ok: true });
-    expect(local).toEqual([{ id: 's1', text: '質問「どれで？」の回答を「案 B」に変更します。仮に進めた内容を再確認してください。' }]);
+    expect(local).toEqual([{ id: 's1', text: '質問「どれで？」の回答を「案 B」に変更します。質問「色は？」の回答を「赤」に変更します。仮に進めた内容を再確認してください。' }]);
     expect(remote).toEqual([]);
     expect(held.list()).toEqual([]);
   });
@@ -123,9 +123,19 @@ describe('HeldAsks（仮に進めた質問）', () => {
     expect(await held.change(dto.id, ['案 B', '緑'])).toEqual({ ok: false, reason: 'bad-answers' });
     expect(local).toEqual([]);
     expect(held.list()).toHaveLength(1);
-    expect(await held.change(dto.id, ['案 A（推奨）', '赤'])).toEqual({ ok: true });
+    const rec = held.record({ sessionId: 's1', toolInput: { questions: [input.questions[0], { ...input.questions[1], options: [opt('赤（推奨）'), opt('青')] }] }, by: 'away' })!;
+    expect(await held.change(rec.id, ['案 A（推奨）', '赤（推奨）'])).toEqual({ ok: true });
     expect(local).toEqual([]);
-    expect(held.list()).toEqual([]);
+    expect(held.list().map((h) => h.id)).toEqual([dto.id]);
+  });
+
+  it('chosen が null の問いは、どの答えも変更とみなして送る', async () => {
+    session('s1');
+    const dto = held.record({ sessionId: 's1', toolInput: input, by: 'away' })!;
+    expect(await held.change(dto.id, ['案 A（推奨）', '赤'])).toEqual({ ok: true });
+    expect(local).toHaveLength(1);
+    expect(local[0]!.text).toContain('赤');
+    expect(local[0]!.text).not.toContain('案 A');
   });
 
   it('会話を Done にする、削除する（行の変化）と、この PC の行を消して配り直す', () => {

@@ -36,8 +36,8 @@ export function isDeferAskPatch(v: unknown): v is Partial<DeferAskSetting> {
  */
 export type AwayDto = { on: boolean; since: number | null; by: 'timeout' | 'manual' | null; deferAt: number | null };
 
-/** 仮に進めた質問の 1 問。chosen は仮に選んだ（推奨の）選択肢の label。 */
-export type HeldQuestion = { question: string; header: string | null; options: { label: string; description: string | null }[]; chosen: string };
+/** 仮に進めた質問の 1 問。chosen は仮に選んだ（推奨の）選択肢の label。推奨が無く、まだどれも選んでいなければ null。 */
+export type HeldQuestion = { question: string; header: string | null; options: { label: string; description: string | null }[]; chosen: string | null };
 
 /**
  * 推奨の案で仮に進めた質問（AskUserQuestion の 1 回の呼び出し）。利用者が「このままにする」か「変える」を押すまで残し、会話を Done にするか削除したら消す。

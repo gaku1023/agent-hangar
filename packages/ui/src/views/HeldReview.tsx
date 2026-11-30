@@ -14,14 +14,15 @@ export function HeldReview(props: { card: HeldReviewModel }) {
   const emit = useEmit();
   const t = useT();
   const { card } = props;
-  const [picks, setPicks] = useState(() => card.questions.map((q) => q.chosen));
+  const [picks, setPicks] = useState<(string | null)[]>(() => card.questions.map((q) => q.chosen));
   const [sent, setSent] = useState(false);
   const changed = picks.some((p, i) => p !== card.questions[i]!.chosen);
+  const undecided = picks.some((p) => p === null);
   const single = card.questions.length === 1;
-  const send = (answers: string[]) => {
-    if (sent) return;
+  const send = (answers: (string | null)[]) => {
+    if (sent || answers.some((a) => a === null)) return;
     setSent(true);
-    emit({ type: 'heldAsk.resolve', id: card.id, body: { action: 'change', answers } });
+    emit({ type: 'heldAsk.resolve', id: card.id, body: { action: 'change', answers: answers as string[] } });
   };
   const pick = (qi: number, label: string) => {
     if (sent || picks[qi] === label) return;
@@ -56,8 +57,8 @@ export function HeldReview(props: { card: HeldReviewModel }) {
       ))}
       <div className="held-foot">
         {changed
-          ? <button type="button" className="btn btn-sm btn-primary" disabled={sent} onClick={() => send(picks)}>{t('home.held.change')}</button>
-          : <button type="button" className="btn btn-sm held-keep" disabled={sent} onClick={keep}><Icon name="check" />{t('home.held.keep')}</button>}
+          ? <button type="button" className="btn btn-sm btn-primary" disabled={sent || undecided} onClick={() => send(picks)}>{t('home.held.change')}</button>
+          : undecided ? null : <button type="button" className="btn btn-sm held-keep" disabled={sent} onClick={keep}><Icon name="check" />{t('home.held.keep')}</button>}
         <span className="spacer" />
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => emit({ type: 'session.open', id: card.sessionId })}>{t('home.held.openSession')}</button>
       </div>
