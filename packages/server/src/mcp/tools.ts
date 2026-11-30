@@ -66,6 +66,14 @@ export type ToolDeps = {
    * 無ければ文は送らない（利用者への知らせだけになる）。
    */
   callerText?: (callerSessionId: string, key: string, text: string, notice: { held: string; gone: string }) => void;
+  /**
+   * 別の PC を指定した起動の承認待ち（peer_request_id のある行）の扱い（boot/peer.ts）。#882。
+   * answer は起動先の行なら起動し直し、送った側の写しなら起動先へ答えを送る。expired は期限で消した行の後始末。無ければ答えを断る。
+   */
+  peerApproval?: {
+    answer(row: import('../sessions/launchApprovals.ts').LaunchApprovalRow, answer: import('@agent-hangar/shared').LaunchApprovalAnswer): Promise<import('../sessions/launchApprovals.ts').LaunchAnswerOutcome>;
+    expired(row: import('../sessions/launchApprovals.ts').LaunchApprovalRow): void;
+  };
   /** 削除（DELETE /api/sessions/:id）の口。無ければ delete_session は知らないツールとして断る。ツールは承認待ちを保留するだけで、これを直に呼ばない。 */
   trash?: { deleteSession(sessionId: string): Promise<void> };
   usage: () => UsageDto;

@@ -7,6 +7,7 @@ import { openDb, type Db } from '../db/open.ts';
 import { softDeleteShared, upsertShared } from '../db/shared.ts';
 import { ensureSession } from '../indexer/write.ts';
 import { acceptsResultFrom, forgetSpawn, getSpawn } from '../sessions/spawns.ts';
+import { listLaunchApprovals, requestLaunchApproval } from '../sessions/launchApprovals.ts';
 import { FakeCloudClient } from '../../test/fake-cloud.ts';
 import { getPeerRequest, PEER_DELIVERY_MAX_PER_CALLER, PEER_OUTBOX_KEEP_MS, PEER_REQUEST_ANSWER_MS, PEER_DELIVERY_NOTICE_MS, PeerOutbox, recordPeerRequest, SCREEN_CALLER } from './outbox.ts';
 
@@ -190,6 +191,23 @@ describe('PeerOutbox の答え', () => {
     expect(injected[0]!.text).toContain('ディレクトリがありません');
     await ob.sync();
     expect(injected).toHaveLength(1);
+  });
+
+  it('準備の問いの写し（#882）は、元の頼みに答えが付くか終わったら消す', async () => {
+    const mirror = (id: string) => requestLaunchApproval(db, { fromSessionId: caller, launchedBy: 'session', args: { agent: 'opencode', peerRequestId: id }, ask: { kind: 'unload-manual', model: 'm', want: 1, blocking: [] }, now: clock.t, deviceId: PEER, peerRequestId: id });
+    await place('r-ok');
+    await place('r-ng');
+    await place('r-late');
+    for (const id of ['r-ok', 'r-ng', 'r-late']) mirror(id);
+    expect(listLaunchApprovals(db)).toHaveLength(3);
+    await started('child-1', 'r-ok');
+    await refused('project-missing', 'r-ng');
+    await ob.sync();
+    expect(listLaunchApprovals(db).map((r) => r.id)).toHaveLength(1);
+    await b.peerLaunch.claim('r-late');
+    clock.t += PEER_REQUEST_ANSWER_MS + 1;
+    await ob.tick();
+    expect(listLaunchApprovals(db)).toHaveLength(0);
   });
 
   it('常時接続が無くても、30 秒ごとの取得（tick）で到着する。受け取られないまま期限を過ぎたら expired が入る（受け入れ 15）', async () => {

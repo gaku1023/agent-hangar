@@ -25,6 +25,8 @@ export type LaunchApprovalRow = {
   id: string; fromSessionId: string | null; launchedBy: LaunchedBy | null; args: Record<string, unknown>; agent: AgentKind; model: string | null;
   ask: LaunchPrepAsk; state: 'pending' | 'launching'; requestedAt: number; deviceId: string | null; peerRequestId: string | null;
 };
+/** 答えの結果。launched は起動した（別の PC の写しでは、起動先へ答えを送った）、asked は別の問いが出た、missing は答え待ちの行が無い。 */
+export type LaunchAnswerOutcome = 'launched' | 'asked' | 'failed' | 'cancelled' | 'missing';
 export type LaunchRequestOutcome = { outcome: 'pending'; id: string; created: boolean } | { outcome: 'too_many' };
 
 type Raw = { id: string; from_session_id: string | null; launched_by: string | null; args: string; args_key: string; agent: string; model: string | null; ask: string; state: 'pending' | 'launching'; requested_at: number; device_id: string | null; peer_request_id: string | null };
@@ -109,4 +111,19 @@ export function expireLaunchApprovals(db: Db, now: number): LaunchApprovalRow[] 
   const rows = (db.prepare('select * from launch_approvals where requested_at <= ?').all(now - LAUNCH_APPROVAL_TTL_MS) as Raw[]).map(rowOf);
   for (const r of rows) removeLaunchApproval(db, r.id);
   return rows;
+}
+
+/**
+ * 別の PC を指定した起動の承認待ち（#882）を、元の起動の頼みの ID で引く。
+ * deviceId が null なら、頼まれた側（起動先）の行。PC の ID なら、頼んだ側の写しで、その PC が起動先である。
+ */
+export function findPeerLaunchApproval(db: Db, peerRequestId: string, deviceId: string | null): LaunchApprovalRow | undefined {
+  const r = db.prepare('select * from launch_approvals where peer_request_id = ? and device_id is ?').get(peerRequestId, deviceId) as Raw | undefined;
+  return r ? rowOf(r) : undefined;
+}
+
+/** 元の起動の頼みが答えを得たか終わったので、頼んだ側の写しを消す。 */
+export function removePeerLaunchApprovals(db: Db, peerRequestId: string, deviceId: string): void {
+  const ids = db.prepare('select id from launch_approvals where peer_request_id = ? and device_id = ?').all(peerRequestId, deviceId) as { id: string }[];
+  for (const { id } of ids) removeLaunchApproval(db, id);
 }

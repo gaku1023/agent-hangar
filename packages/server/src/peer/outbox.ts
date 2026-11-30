@@ -5,6 +5,7 @@ import {
 import type { Db } from '../db/open.ts';
 import { defaultLanguage, type GetLanguage } from '../i18n/language.ts';
 import { acceptsResultFrom, closeSpawn, recordSpawn } from '../sessions/spawns.ts';
+import { removePeerLaunchApprovals } from '../sessions/launchApprovals.ts';
 import type { Timers } from '../sync/engine.ts';
 import { PEER_QUEUE_EXPIRE_MS, PEER_QUEUE_POLL_MS } from './chat/queue.ts';
 import { expiredText, goneNotice, heldNotice, PEER_TEXT_MAX, refusalText, resultText, screenExpiredText, screenRefusalText, screenStartedText, stopReasonText } from './text.ts';
@@ -297,6 +298,7 @@ export class PeerOutbox {
       this.refuse(row, ans.reason, ans.detail);
       return true;
     }
+    this.clearPrepAsk(row);
     // send と stop の答えは、受け取られたというだけで、結び付きも保留も作らない。
     if (row.op !== 'launch') {
       db.prepare("update peer_outbox set state = 'done', title = ?, updated_at = ? where request_id = ?").run(ans.title, this.now(), row.request_id);
@@ -316,7 +318,14 @@ export class PeerOutbox {
     return true;
   }
 
+  /** 起動先の準備の問いの写し（#882、peer/launchInbox.ts の prepAsk）を消す。元の頼みに答えが付いたか、終わったためである。 */
+  private clearPrepAsk(row: PeerRequestRow): void {
+    if (row.op !== 'launch') return;
+    try { removePeerLaunchApprovals(this.deps.db, row.request_id, row.to_device); } catch (e) { console.error('[peer] could not clear a launch question', e instanceof Error ? e.constructor.name : typeof e); }
+  }
+
   private refuse(row: PeerRequestRow, reason: PeerLaunchRefusal, detail?: string, expired = false): void {
+    this.clearPrepAsk(row);
     const lang = this.language();
     const device = this.nameOf(row.to_device);
     // 画面から人が頼んだ起動の断りは、入力にせず画面の通知カードで知らせる。

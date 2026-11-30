@@ -6,7 +6,7 @@ import { getSession } from '../db/queries.ts';
 import { onAppNotice } from '../live/appNotice.ts';
 import { RunError } from '../runs/errors.ts';
 import type { LaunchResult } from '../runs/manager.ts';
-import { getLaunchApproval, LAUNCH_APPROVAL_TTL_MS, listLaunchApprovals } from '../sessions/launchApprovals.ts';
+import { getLaunchApproval, LAUNCH_APPROVAL_TTL_MS, listLaunchApprovals, requestLaunchApproval } from '../sessions/launchApprovals.ts';
 import { isSessionMuted } from '../sessions/states.ts';
 import { answerLaunchApproval, sweepLaunchApprovals } from './launchApprovalTools.ts';
 import { createSessionTool, type ToolDeps } from './tools.ts';
@@ -175,5 +175,33 @@ describe('期限', () => {
     expect(getLaunchApproval(db, r.approval_id as string)).toBeUndefined();
     expect(texts).toHaveLength(1);
     expect(texts[0]!.text).toMatch(/24 時間/);
+  });
+});
+
+describe('別の PC を指定した起動の承認待ち（#882）', () => {
+  const peerRow = (deviceId: string | null) => {
+    const r = requestLaunchApproval(db, { fromSessionId: deviceId ? 'from' : null, launchedBy: 'session', args: { agent: 'opencode', peerRequestId: 'o1' }, ask: ASK, now: Date.now(), deviceId, peerRequestId: 'o1' });
+    if (r.outcome !== 'pending') throw new Error('not pending');
+    return r.id;
+  };
+  it('別の PC の行（起動先の行と送った側の写し）への答えは peerApproval に渡し、ここでは起動しない', async () => {
+    const seen: { id: string; answer: unknown }[] = [];
+    deps.peerApproval = { answer: async (row, answer) => { seen.push({ id: row.id, answer }); return 'launched'; }, expired: () => {} };
+    const id = peerRow('pc-b');
+    expect(await answerLaunchApproval(deps, id, { choice: { skip: true } })).toBe('launched');
+    expect(seen).toEqual([{ id, answer: { choice: { skip: true } } }]);
+    expect(started).toHaveLength(0);
+    expect(texts).toHaveLength(0);
+  });
+  it('peerApproval が無ければ missing', async () => {
+    expect(await answerLaunchApproval(deps, peerRow(null), { cancel: true })).toBe('missing');
+  });
+  it('期限切れの別の PC の行は peerApproval.expired に渡し、呼び出し元に文を積まない', async () => {
+    const gone: string[] = [];
+    deps.peerApproval = { answer: async () => 'missing', expired: (row) => { gone.push(row.id); } };
+    const id = peerRow('pc-b');
+    expect(sweepLaunchApprovals(deps, Date.now() + LAUNCH_APPROVAL_TTL_MS + 1)).toBe(1);
+    expect(gone).toEqual([id]);
+    expect(texts).toHaveLength(0);
   });
 });

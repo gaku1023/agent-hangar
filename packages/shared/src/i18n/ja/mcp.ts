@@ -199,6 +199,7 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.peer.refusal.codeRejected': 'コードが認証されませんでした。',
   'mcp.peer.refusal.codeMismatch': 'コード入力画面の URL が一致しません。',
   'mcp.peer.refusal.loginNotRunning': 'ログインが開始されていません。',
+  'mcp.peer.refusal.prepCancelled': 'ユーザーが開始を中止しました。同じ依頼を繰り返さず、ユーザーの指示を待ってください。',
   'mcp.peer.login.refusedBySetting': '{device} が他の PC からの起動を受けない設定です',
   'mcp.peer.login.accountMissing': '{device} に同じ名前のアカウントがありません',
   'mcp.peer.login.agentMissing': '{device} に Claude Code がインストールされていません',

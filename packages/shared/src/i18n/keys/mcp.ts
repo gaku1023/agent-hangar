@@ -198,6 +198,7 @@ export const mcpKeys = {
   'mcp.peer.refusal.codeRejected': [],
   'mcp.peer.refusal.codeMismatch': [],
   'mcp.peer.refusal.loginNotRunning': [],
+  'mcp.peer.refusal.prepCancelled': [],
   'mcp.peer.login.refusedBySetting': ['device'],
   'mcp.peer.login.accountMissing': ['device'],
   'mcp.peer.login.agentMissing': ['device'],

@@ -1,7 +1,7 @@
 import { LAUNCH_PREP_ASK_CODE, prepChoiceOf, type LaunchApprovalAnswer, type LaunchPrepAsk, type LaunchedBy } from '@agent-hangar/shared';
 import { errorText, msg, render } from '../i18n/message.ts';
 import { RunError } from '../runs/errors.ts';
-import { expireLaunchApprovals, getLaunchApproval, markLaunching, removeLaunchApproval, replaceLaunchApprovalAsk, requestLaunchApproval } from '../sessions/launchApprovals.ts';
+import { type LaunchAnswerOutcome, expireLaunchApprovals, getLaunchApproval, markLaunching, removeLaunchApproval, replaceLaunchApprovalAsk, requestLaunchApproval } from '../sessions/launchApprovals.ts';
 import { createSessionTool, languageOf, noticeLaunchApproval, ToolError, type ToolContext, type ToolDeps } from './tools.ts';
 
 /**
@@ -19,7 +19,7 @@ export class LaunchPendingApproval extends Error {
   }
 }
 
-export type LaunchAnswerOutcome = 'launched' | 'asked' | 'failed' | 'cancelled' | 'missing';
+export type { LaunchAnswerOutcome } from '../sessions/launchApprovals.ts';
 
 /** 起動の失敗が準備の問い（409 の prep-ask）か。 */
 const askOf = (e: unknown): LaunchPrepAsk | null => (e instanceof RunError && e.status === 409 && e.body?.code === LAUNCH_PREP_ASK_CODE && e.ask ? e.ask : null);
@@ -78,6 +78,8 @@ export async function answerLaunchApproval(deps: ToolDeps, id: string, answer: L
   sweepLaunchApprovals(deps);
   const row = getLaunchApproval(deps.db, id);
   if (!row || row.state !== 'pending') return 'missing';
+  // 別の PC を指定した起動の行は、起動も結果の文も別の PC の頼みの経路で扱う（peer/launchInbox.ts、peer/launchPrep.ts）。
+  if (row.peerRequestId) return deps.peerApproval ? deps.peerApproval.answer(row, answer) : 'missing';
   const lang = languageOf(deps);
   const name = nameOf(row.args);
   if ('cancel' in answer) {
@@ -105,6 +107,13 @@ export async function answerLaunchApproval(deps: ToolDeps, id: string, answer: L
 /** 期限（24 時間）を過ぎた承認待ちを消し、呼び出し元に期限切れを文で送る。 */
 export function sweepLaunchApprovals(deps: ToolDeps, now = Date.now()): number {
   const gone = expireLaunchApprovals(deps.db, now);
-  for (const row of gone) sendToCaller(deps, row, render(languageOf(deps), msg('mcp.launchApproval.expired', { name: nameOf(row.args) })));
+  for (const row of gone) {
+    // 別の PC を指定した起動の行は、起動先が元の頼みに expired と答え、送った側には頼みの経路で到着する。ここでは文を送らない。
+    if (row.peerRequestId) {
+      try { deps.peerApproval?.expired(row); } catch (e) { console.error('[launch-approvals] could not expire a peer launch', e instanceof Error ? e.constructor.name : typeof e); }
+      continue;
+    }
+    sendToCaller(deps, row, render(languageOf(deps), msg('mcp.launchApproval.expired', { name: nameOf(row.args) })));
+  }
   return gone.length;
 }

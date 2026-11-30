@@ -214,7 +214,9 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
     // 予定のアカウントを id で引くための組。Claude Code と Codex は別の組を持つ。
     accounts: { store: runs.accounts.store, usage: runs.accounts.usage }, ...(runs.accounts.codex ? { codexAccounts: runs.accounts.codex.store } : {}),
     // 起動の承認待ちの期限切れを、呼び出し元の会話へ文で送る（mcp/launchApprovalTools.ts の sweepLaunchApprovals）。
-    callerText: peer.callerText };
+    callerText: peer.callerText,
+    // 別の PC を指定した起動の承認待ちの答えと期限切れ（#882）。
+    peerApproval: peer.peerApproval };
   const sweepLaunchApprovalsNow = (): void => {
     try { sweepLaunchApprovals(scheduleTools); } catch (e) { console.error('[launch-approvals] could not sweep', e instanceof Error ? e.constructor.name : typeof e); }
   };

@@ -199,6 +199,7 @@ export const mcpEn: AreaDictionary<typeof mcpKeys> = {
   'mcp.peer.refusal.codeRejected': 'The code was not accepted.',
   'mcp.peer.refusal.codeMismatch': 'The code entry screen does not match the URL shown.',
   'mcp.peer.refusal.loginNotRunning': 'No login is running.',
+  'mcp.peer.refusal.prepCancelled': 'The user cancelled the start. Do not repeat the same request; wait for the user to tell you what to do.',
   'mcp.peer.login.refusedBySetting': '{device} is set not to accept launches from other PCs',
   'mcp.peer.login.accountMissing': '{device} has no account with the same name',
   'mcp.peer.login.agentMissing': '{device} does not have Claude Code',

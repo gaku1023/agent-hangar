@@ -2307,7 +2307,8 @@ opencode の会話を作る前に、hangar が段を走らせる（`runs/launchP
 利用者に聞くことができたら、進みを asking で配り、起動を 409（code `prep-ask`）で止める。画面は受信した `ask` で問いを出し、答え（`LaunchParams.prepChoice`）を添えて送り直す。
 
 MCP の `create_session` が 409（code `prep-ask`）を受けたときは、起動を失敗にせず承認待ちとして保存する（#882）。
-予定、統括、別の PC を指定した起動も同じ経路を通る。
+予定と統括の起動も同じ経路を通る。
+別の PC を指定した起動は、起動先の PC が承認待ちを作り、送った側の PC に写しを作る（下の段落）。
 `prepError` は 409 の `RunError` に問い（`RunError.ask`）を載せる。
 `createSessionTool` はそれを読み、MCP の引数と呼び出し元（会話の ID、人のいない起動元）をローカルの表 `launch_approvals`（版 80、同期しない）に保存して、`{ status: 'pending_approval', approval_id, question, note }` を返す。
 会話の行は準備の失敗と同じく消してあり、`session_id` は返さない。
@@ -2325,6 +2326,26 @@ MCP の `create_session` が 409（code `prep-ask`）を受けたときは、起
 呼び出し元の無い起動（予定など）は文を送らない。
 承認待ちができたとき（問いが新しくなったときも）は、削除の承認待ちと同じ決まりで ask の出し先に知らせる。呼び出し元の会話があればその未読にし、無ければ未読の無いアプリの知らせ（OS とスマホ）にする。
 予定の回が承認待ちになったときは、その回を失敗として理由を残す。会話は答えの後に承認待ちの側が起動する。
+
+別の PC を指定した起動（`create_session` の `device`）で、起動先の準備が問いを出したときは、両方の PC に同じ問いを出す。
+Worker は変えず、起動の頼みと同じ口（`POST /launches`）と同じ封に、op `prep-ask` と `prep-answer` を足して使う（`peer/launchPrep.ts`）。
+1. 起動先の `PeerLaunchInbox` は、会話からの頼み（親の会話がある）が 409（`prep-ask`）で止まったら、`launch-failed` で答えずに保留する。
+   `peer_launches` の記録を `held` にし、`launch_approvals` に行を作る（`peer_request_id` に元の頼みの ID、`device_id` は空、引数には元の頼みの中身）。
+   Worker の頼みは `claimed` のまま残り、送った側は答えを待ち続ける（送った側の期限は 24 時間）。
+2. 起動先は、送った PC へ `prep-ask`（`prepFor` に元の頼みの ID、`prepAsk` に問い、表示用の agent、model、name）を置く。
+   送った PC の hangar が自分より古い版なら置かず、起動先の PC で利用者に知らせる（OS とスマホ）。
+3. 送った側の `PeerLaunchInbox` は、`prepFor` が自分の置いた起動の頼みで、宛先が問いを送った PC であり、まだ答えを待っているときだけ受ける。
+   `launch_approvals` に写しを作り（`device_id` に起動先の PC、`from_session_id` に呼び出し元の会話）、呼び出し元の未読と通知にして、答えを待つことを呼び出し元へ文で送る。
+   2 回目の `prep-ask` は、同じ写しの問いを替える。
+4. 起動先で答えたら、起動先が `prepChoice` を添えて起動し直し、元の頼みに答える。
+   送った側で答えたら、写しを起動中にして、起動先へ `prep-answer`（`prepChoice` か `prepCancel`）を置く。置けなければ写しを答え待ちに戻す。
+   起動先は、保留した頼みを送った PC からの `prep-answer` だけを受け、先に答えが付いていれば `expired` で断る。答えの行は起動中にしてから起動するので、先に答えた方だけが効く。
+5. 起動し直して別の問いが出たら、起動先の行の問いを替え、`prep-ask` を送り直す。
+   起動したか失敗したら、元の頼みに `started` か理由を答える。中止は `prep-cancelled`、24 時間の期限切れは `expired` で答える。
+6. 送った側の `PeerOutbox` は、元の頼みに答えが付くか期限を過ぎたら写しを消す。結果の文は、別の PC への起動の答えと同じ経路で呼び出し元に入る。
+画面から人が頼んだ起動（親の会話が空）は、今までどおり `launch-failed` で答える。
+この機能を読まない古い版の PC は、知らない op を `bad-payload` で断る。古い版の送った側は `prep-cancelled` を `launch-failed` として読む。
+起動先が古い版なら、今までどおり `launch-failed` で答える。
 
 LM Studio の段（`provider/opencode/localModels/`）は、serve を起動した後、会話を作る前に走る。
 

@@ -17,6 +17,7 @@
  */
 
 import { isAgentKind, type AgentKind } from '../agents.ts';
+import { launchPrepAskOf, prepChoiceOf, type LaunchPrepAsk, type LaunchPrepChoice } from '../launchPrep.ts';
 import { fromBase64Url, toBase64Url } from './bytes.ts';
 import type { EpochKeys } from './keys.ts';
 import { E2eOpenError, openJson, sealJson } from './seal.ts';
@@ -77,13 +78,23 @@ export type PeerLaunchRequest = {
    * login-code の loginUrl は、画面に出ていたログインの URL。頼まれた PC は、いまの URL と違えばコードを打たずに断る。
    */
   loginUrl?: string;
+  /**
+   * prep-ask と prep-answer は、起動前の準備の問い（#882）。prepFor は元の起動の頼みの ID（頼んだ PC が振ったもの）。
+   * prep-ask は頼まれた PC から頼んだ PC へ、準備が出した問い（prepAsk）を送る。agent、model、name は元の頼みの値で、画面の表示に使う。
+   * prep-answer は頼んだ PC から頼まれた PC へ、利用者の答え（prepChoice）か中止（prepCancel）を送る。
+   * 起動の欄は send と同じく、形の検査を通る値（scratch を真、projectId を null）にして送る。
+   */
+  prepFor?: string;
+  prepAsk?: LaunchPrepAsk;
+  prepChoice?: LaunchPrepChoice;
+  prepCancel?: boolean;
 };
 
-export const PEER_LAUNCH_OPS = ['launch', 'send', 'stop', 'wake', 'login', 'login-code', 'login-cancel'] as const;
+export const PEER_LAUNCH_OPS = ['launch', 'send', 'stop', 'wake', 'login', 'login-code', 'login-cancel', 'prep-ask', 'prep-answer'] as const;
 export type PeerLaunchOp = (typeof PEER_LAUNCH_OPS)[number];
 
 /** 頼まれた PC が起動を断る理由（計画の断る理由のうち、頼まれた PC が決めるもの）。 */
-export const PEER_LAUNCH_REFUSALS = ['project-missing', 'account-missing', 'account-logged-out', 'agent-missing', 'depth-exceeded', 'bad-payload', 'expired', 'launch-failed', 'not-spawned-by-caller', 'refused-by-setting', 'code-rejected', 'code-mismatch', 'login-not-running'] as const;
+export const PEER_LAUNCH_REFUSALS = ['project-missing', 'account-missing', 'account-logged-out', 'agent-missing', 'depth-exceeded', 'bad-payload', 'expired', 'launch-failed', 'not-spawned-by-caller', 'refused-by-setting', 'code-rejected', 'code-mismatch', 'login-not-running', 'prep-cancelled'] as const;
 export type PeerLaunchRefusal = (typeof PEER_LAUNCH_REFUSALS)[number];
 
 /** 頼みへの答え（封の中身）。 */
@@ -141,7 +152,8 @@ function isRequest(v: unknown): v is PeerLaunchRequest {
   if (!isObj(v) || v.v !== 1 || !isTime(v.createdAt) || !isStr(v.parentSessionId) || typeof v.scratch !== 'boolean') return false;
   if (!(v.projectId === null || isStr(v.projectId)) || !isAgentKind(v.agent)) return false;
   if (!isStr(v.account) || !isStr(v.permissionMode) || !isStr(v.model) || !isStr(v.prompt)) return false;
-  return optStr(v.effort) && optStr(v.mode) && optStr(v.name) && optStr(v.callerAccount) && (v.spawnedRemotely === undefined || typeof v.spawnedRemotely === 'boolean') && (v.autoApprove === undefined || typeof v.autoApprove === 'boolean') && (v.silent === undefined || typeof v.silent === 'boolean') && (v.op === undefined || (isStr(v.op) && (PEER_LAUNCH_OPS as readonly string[]).includes(v.op))) && optStr(v.targetSessionId) && optStr(v.loginUrl);
+  return optStr(v.effort) && optStr(v.mode) && optStr(v.name) && optStr(v.callerAccount) && (v.spawnedRemotely === undefined || typeof v.spawnedRemotely === 'boolean') && (v.autoApprove === undefined || typeof v.autoApprove === 'boolean') && (v.silent === undefined || typeof v.silent === 'boolean') && (v.op === undefined || (isStr(v.op) && (PEER_LAUNCH_OPS as readonly string[]).includes(v.op))) && optStr(v.targetSessionId) && optStr(v.loginUrl)
+    && optStr(v.prepFor) && (v.prepAsk === undefined || launchPrepAskOf(v.prepAsk) !== null) && (v.prepChoice === undefined || isObj(v.prepChoice)) && (v.prepCancel === undefined || typeof v.prepCancel === 'boolean');
 }
 
 function pickRequest(v: PeerLaunchRequest): PeerLaunchRequest {
@@ -167,6 +179,10 @@ function pickRequest(v: PeerLaunchRequest): PeerLaunchRequest {
   if (v.op !== undefined) out.op = v.op;
   if (v.targetSessionId !== undefined) out.targetSessionId = v.targetSessionId;
   if (v.loginUrl !== undefined) out.loginUrl = v.loginUrl;
+  if (v.prepFor !== undefined) out.prepFor = v.prepFor;
+  if (v.prepAsk !== undefined) out.prepAsk = launchPrepAskOf(v.prepAsk)!;
+  if (v.prepChoice !== undefined) out.prepChoice = prepChoiceOf(v.prepChoice);
+  if (v.prepCancel !== undefined) out.prepCancel = v.prepCancel;
   return out;
 }
 

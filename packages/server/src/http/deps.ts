@@ -292,6 +292,8 @@ export type AppDeps = {
   peerCall?: PeerCallDeps;
   /** 呼び出し元の会話へ任意の文を入力として送る口（peer/outbox.ts の enqueueText）。MCP の起動の承認待ちの結果に使う。渡さなければ文は送らない。 */
   callerText?: import('../mcp/tools.ts').ToolDeps['callerText'];
+  /** 別の PC を指定した起動の承認待ちに答える口と期限切れの後始末（boot/peer.ts）。渡さなければ、その行への答えを断る。 */
+  peerApproval?: import('../mcp/tools.ts').ToolDeps['peerApproval'];
   /** 別の PC の答えを取りに行く（PeerOutbox.sync）。ログインの頼み（POST /api/peer/account-login）が、待つ間に数秒ごとに回す。渡さなければ回さない。 */
   peerSync?: () => Promise<void>;
   /**
