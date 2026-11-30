@@ -35,9 +35,9 @@ export function SyncStatus(props: SyncProps) {
       {/* 送信に失敗したトランスクリプトは放っておけば 30 分ごとに送り直すが、そのあいだ気付く手立てがここしか無い。
           誤りなので、狭いヘッダでも折りたたまない。 */}
       {props.skipped !== null && <span className="sync-error sync-skipped">{props.skipped}</span>}
-      {/* 設定の同期のバッジ（P1）。確認の件数は waiting の色、自動で入った件数は静かな色。押すと設定の同期の節を開く。 */}
+      {/* 設定の同期のバッジ（P1）。確認の件数だけを waiting の色で出し、押すと設定の同期の節を開く。
+          自動で入った件数は、利用者が何もしなくてよいので出さない。常に数が見えて意味の薄い表示になっていた（2026-11-30）。件数は設定の同期の節の履歴に残る。 */}
       <CountBadge n={props.badge?.ask?.n ?? 0} label={props.badge?.ask?.label ?? ''} kind="ask" icon="alert" />
-      <CountBadge n={props.badge?.quiet?.n ?? 0} label={props.badge?.quiet?.label ?? ''} kind="quiet" icon="download" />
     </span>
   );
 }

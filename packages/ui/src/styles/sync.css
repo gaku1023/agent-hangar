@@ -84,4 +84,3 @@
 .sync > .sync-badge { display: inline-flex; align-items: center; gap: calc(var(--u) * 0.75); flex: none; height: 20px; padding: 0 calc(var(--u) * 1.75); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; cursor: pointer; }
 .sync-badge .icon { width: 12px; height: 12px; stroke-width: 2; }
 .sync-badge[data-kind='ask'] { background: var(--waiting); color: #fff; }
-.sync-badge[data-kind='quiet'] { background: var(--accent-soft); color: var(--accent); }
