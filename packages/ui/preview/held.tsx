@@ -71,7 +71,7 @@ function Page() {
           </div>
           {kind === 'wake' && <div><button type="button" className="btn" data-preview="wake" onClick={wake}>起動する</button></div>}
         </div>
-        <ToastStack {...toasts} heldEvents={card} />
+        <ToastStack {...toasts} attention={card ? [{ kind: 'heldEvents', card }] : []} />
       </ActionRoot>
     </LanguageRoot>
   );

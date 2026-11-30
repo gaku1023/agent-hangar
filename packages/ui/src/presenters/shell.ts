@@ -16,7 +16,6 @@ import { descendantsEnd, nestOrder, spawnFoldKey, spawnParentOf, type NestDot } 
 import { projectDisplayName } from './projectName.ts';
 import { presentAway, type AwayProps } from './away.ts';
 import { newSessionTarget, type NewSessionTarget } from './newSession.ts';
-import { presentDeleteApprovals, type DeleteApprovalBundle } from './deleteApprovals.ts';
 import { presentOrchestrator, presentOrchestratorNav, type OrchestratorNavProps, type OrchestratorPillarProps } from './orchestrator.ts';
 import { isPeerChatCandidate } from './peerChat.ts';
 import { presentPeerOrigin, type PeerOriginProps } from './peerOrigin.ts';
@@ -146,7 +145,7 @@ export type SideLiveProps = { count: number; ids: string[]; rows: SideLiveRow[];
   pins: SideLiveRow[];
   /** 完了までスヌーズ中の会話の id。サイドバーは前の描画と比べ、戻った行を 1 度だけ光らせる（presenters/snoozeReturn.ts）。持たなければ空と同じ。 */
   snoozed?: string[] };
-export type ShellProps = { /** 削除の依頼の束。依頼が無ければ null。 */ approvals: DeleteApprovalBundle | null; /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget; /** ヘッダーの「任せる」。状態が読めていないか、設定が切なら null か無し。 */ away?: AwayProps | null };
+export type ShellProps = { /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget; /** ヘッダーの「任せる」。状態が読めていないか、設定が切なら null か無し。 */ away?: AwayProps | null };
 
 /**
  * 切れているあいだのバナー。
@@ -511,7 +510,7 @@ export function presentShell(state: State, store: Store, now: number, tz?: strin
     const home = n.route.name === 'home';
     return { route: n.route, label: n.label, current: n.matches.includes(s.name), count: home ? waiting + unread : 0, waiting: home ? waiting : 0, unread: home ? unread : 0 };
   };
-  return { approvals: presentDeleteApprovals(store, t), orchestrator: presentOrchestrator(store, t), orchNav: presentOrchestratorNav(store, t), history: state.history, sidebarCollapsed: state.sidebarCollapsed, sidebarWidth: state.sidebarWidth, orchestratorWidth: state.orchestratorWidth, wide: s.name === 'session', nav: navDefs(t).map(item), foot: footDefs(t).map(item), conn: connProps(state, store, now), index: idx, indexLabel, usage, account, sync: syncProps(store, now, tz), notices: presentNotices(state, store, now, tz), newSession: newSessionTarget(state, store), away: presentAway(store, now), live: sideLive(state, store, now) };
+  return { orchestrator: presentOrchestrator(store, t), orchNav: presentOrchestratorNav(store, t), history: state.history, sidebarCollapsed: state.sidebarCollapsed, sidebarWidth: state.sidebarWidth, orchestratorWidth: state.orchestratorWidth, wide: s.name === 'session', nav: navDefs(t).map(item), foot: footDefs(t).map(item), conn: connProps(state, store, now), index: idx, indexLabel, usage, account, sync: syncProps(store, now, tz), notices: presentNotices(state, store, now, tz), newSession: newSessionTarget(state, store), away: presentAway(store, now), live: sideLive(state, store, now) };
 }
 
 /** 行の ctx。量があるときだけ持たせる。 */

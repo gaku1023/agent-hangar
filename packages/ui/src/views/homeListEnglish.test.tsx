@@ -107,13 +107,12 @@ describe('ホーム、一覧、ヘッダー、サイドバー（英語）', () =
     noJapanese();
   });
 
-  it('入力待ちのカードと、ほか N 件', () => {
+  it('入力待ちのカード', () => {
     const store = storeIn([session('w', { live: 'waiting', name: 'fix login' })]);
     const toasts = presentToasts({ ...initialState(), screen: { name: 'projects' }, waitingToasts: ['w'] } as never, store, NOW);
-    expect(toasts.waiting[0]).toMatchObject({ name: 'fix login', waited: '5 min' });
-    inEnglish(<ToastStack {...toasts} more={3} />);
+    expect(toasts.attention[0]).toMatchObject({ kind: 'waiting', card: { name: 'fix login', waited: '5 min' } });
+    inEnglish(<ToastStack {...toasts} />);
     expect(screen.getByRole('button', { name: 'fix login needs input' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View 3 more in Home' })).toBeInTheDocument();
     noJapanese();
   });
 

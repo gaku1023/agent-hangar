@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { CardAttrs } from './HeldEventsCard.tsx';
 import { useEmit } from '../action/chain.tsx';
 import type { DeleteApprovalBundle, DeleteApprovalItem } from '../presenters/deleteApprovals.ts';
 import { Icon } from './primitives/Icon.tsx';
@@ -14,31 +15,21 @@ type Answer = 'approve' | 'reject' | 'dismiss';
 type Entry = { key: string; head: string | null; item: DeleteApprovalItem | null };
 
 /**
- * MCP の削除の依頼（#547）。何件来ても、どの画面でも本文の真上の 1 行に束ねる。依頼が無ければ何も描かない。
- * 行は件数、依頼元、先頭の名前と、残す・ゴミ箱へ移動。行を押すと一覧が下に伸び、全部に印が付いた状態から外せる。
- * ゴミ箱へ移動を押すと、印のあるものを承認し、印を外したものを断る（残す）。消せなかったものがあれば一覧を開き、理由と閉じるを出す。
- * 入力の焦点は奪わない。動きは束の出入りと一覧の開閉（growIn と collapseOut）、一覧の行の出入りだけである。
+ * MCP の削除の依頼（#547）。右下の承認と入力待ちの群の 1 枚で、何件来ても 1 枚に束ねる（2026-11-30 の決定）。
+ * 見出しは削除の依頼・依頼元・件数（2 件以上のとき）、本文は 1 件なら名前と中身、2 件以上なら先頭の名前（「ほか N」）。
+ * 2 件以上は題を押すとカードの中で一覧が伸び、全部に印が付いた状態から外せる。
+ * ゴミ箱へを押すと、印のあるものを承認し、印を外したものを断る（残す）。消せなかったものがあれば一覧を開き、理由と閉じるを出す。
+ * 色は入力待ちと同じで、ゴミ箱へのボタンだけ赤くする。入力の焦点は奪わない（入力中の Enter で誤って承認しないため）。
+ * カードの出入りは群（ToastStack）が動かし、ここで動かすのは一覧の開閉（growIn と collapseOut）と一覧の行の出入りだけである。
  */
-export function DeleteApprovalStrip({ bundle }: { bundle: DeleteApprovalBundle | null }) {
-  const last = useRef(bundle);
-  if (bundle !== null) last.current = bundle;
-  const box = usePresence<HTMLDivElement>(bundle !== null, (el) => (motionOn(el) ? collapseOut(el) : null));
-  const born = useRef(bundle !== null);
-  useLayoutEffect(() => {
-    if (bundle !== null && !born.current && box.ref.current && motionOn(box.ref.current)) growIn(box.ref.current);
-    born.current = bundle !== null;
-  }, [bundle !== null]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!box.mounted || last.current === null) return null;
-  return <div ref={box.ref} className="del-approvals"><div className="del-approval"><Bundle bundle={last.current} /></div></div>;
-}
-
-function Bundle({ bundle }: { bundle: DeleteApprovalBundle }) {
+export function DeleteApprovalCard({ bundle, attrs }: { bundle: DeleteApprovalBundle; attrs: CardAttrs }) {
   const t = useT();
   const emit = useEmit();
   const [userOpen, setUserOpen] = useState(false);
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const items = bundle.groups.flatMap((g) => g.items);
+  const single = bundle.count === 1;
   const failedKey = items.filter((i) => i.failure !== null).map((i) => i.id).join(' ');
   // 消せなかったものは移動中から外す。
   useEffect(() => {
@@ -54,7 +45,7 @@ function Bundle({ bundle }: { bundle: DeleteApprovalBundle }) {
   const answer = (id: string, a: Answer) => emit({ type: 'deleteApproval.answer', id, answer: a });
   const pending = items.filter((i) => i.failure === null && !busy.has(i.id));
   const chosen = pending.filter((i) => !unchecked.has(i.id));
-  const open = userOpen || failedKey !== '';
+  const open = !single && (userOpen || failedKey !== '');
   const trash = () => {
     for (const i of pending) answer(i.id, unchecked.has(i.id) ? 'reject' : 'approve');
     setBusy((b) => new Set([...b, ...chosen.map((i) => i.id)]));
@@ -65,27 +56,42 @@ function Bundle({ bundle }: { bundle: DeleteApprovalBundle }) {
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
+  const head = t('confirm.deleteApproval.head');
+  const only = single ? items[0] : undefined;
   return (
-    <>
-      <div className="del-approval-bar">
-        <button type="button" className="del-approval-toggle" aria-expanded={open} onClick={() => setUserOpen((o) => !o)}>
-          <span className="del-approval-n"><Icon name="trash" /><b>{bundle.count}</b></span>
-          {bundle.from !== null && <span className="del-approval-from">{bundle.from}</span>}
-          {!open && <span className="del-approval-preview">{bundle.preview}</span>}
-        </button>
-        {pending.length > 0
-          ? (
-            <>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={keepAll}>{t('confirm.deleteApproval.keep')}</button>
-              <button type="button" className="btn btn-sm btn-danger btn-danger-fill" disabled={chosen.length === 0} onClick={trash}>
-                {chosen.length === pending.length ? t('confirm.deleteSession.action') : t('confirm.deleteApproval.trashN', { n: chosen.length })}
-              </button>
-            </>
-          )
-          : busy.size > 0 && <span className="del-approval-note" role="status"><span className="del-approval-spin" aria-hidden="true" />{t('confirm.deleteApproval.deleting')}</span>}
+    <div className="toast notice" data-kind="delete-approval" role="group" aria-label={head} {...attrs}>
+      <div className="notice-head">
+        <Icon name="trash" />
+        <span className="notice-label">{head}</span>
+        {bundle.from !== null && <><span className="notice-sep" aria-hidden="true">·</span><span className="notice-who">{bundle.from}</span></>}
+        {!single && <span className="notice-end">{t('confirm.deleteApproval.count', { n: bundle.count })}</span>}
       </div>
-      <List open={open} bundle={bundle} busy={busy} unchecked={unchecked} onToggle={toggle} onDismiss={(id) => answer(id, 'dismiss')} />
-    </>
+      <div className="notice-body">
+        {only
+          ? <><div className="notice-title">{only.name}</div><div className="notice-sub">{only.failure ?? only.facts}</div></>
+          : (
+            <button type="button" className="del-approval-toggle" aria-expanded={open} onClick={() => setUserOpen((o) => !o)}>
+              <span className="notice-title">{bundle.preview}</span>
+              <Icon name="chevronDown" />
+            </button>
+          )}
+        {!single && <List open={open} bundle={bundle} busy={busy} unchecked={unchecked} onToggle={toggle} onDismiss={(id) => answer(id, 'dismiss')} />}
+        <div className="notice-acts">
+          {only && only.failure !== null
+            ? <button type="button" className="btn btn-sm" onClick={() => answer(only.id, 'dismiss')}>{t('confirm.deleteApproval.close')}</button>
+            : pending.length > 0
+              ? (
+                <>
+                  <button type="button" className="btn btn-sm btn-danger btn-danger-fill" disabled={chosen.length === 0} onClick={trash}>
+                    {single ? t('confirm.deleteSession.action') : t('confirm.deleteApproval.trashN', { n: chosen.length })}
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={keepAll}>{t('confirm.deleteApproval.keep')}</button>
+                </>
+              )
+              : busy.size > 0 && <span className="del-approval-note" role="status"><span className="del-approval-spin" aria-hidden="true" />{t('confirm.deleteApproval.deleting')}</span>}
+        </div>
+      </div>
+    </div>
   );
 }
 

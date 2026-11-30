@@ -55,11 +55,11 @@ describe('英語の 1 分未満の表示は <1 min', () => {
 
   it('トーストの入力待ちの通知カード', () => {
     const p = presentToasts({ ...initialState(), waitingToasts: ['w1'] }, store('en'), NOW);
-    expect(p.waiting[0]?.waited).toBe('<1 min');
+    expect(p.attention[0]).toMatchObject({ kind: 'waiting', card: { waited: '<1 min' } });
   });
 
   it('日本語は変えない', () => {
     expect(durationLabel(translator('ja'), 30_000)).toBe('1 分未満');
-    expect(presentToasts({ ...initialState(), waitingToasts: ['w1'] }, store('ja'), NOW).waiting[0]?.waited).toBe('1 分未満');
+    expect(presentToasts({ ...initialState(), waitingToasts: ['w1'] }, store('ja'), NOW).attention[0]).toMatchObject({ kind: 'waiting', card: { waited: '1 分未満' } });
   });
 });

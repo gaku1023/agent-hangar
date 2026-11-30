@@ -11,6 +11,8 @@ export const confirmEn: AreaDictionary<typeof confirmKeys> = {
   'confirm.deleteSession.facts': '{project} · {n} {n|turn|turns}',
   'confirm.deleteSession.lead': 'The transcript moves to the Trash and the session is removed from hangar. It is also removed from your other synced computers. Restore it from the Trash to bring it back to hangar.',
   'confirm.deleteSession.action': 'Move to Trash',
+  'confirm.deleteApproval.head': 'Delete request',
+  'confirm.deleteApproval.count': '{n} items',
   'confirm.deleteApproval.keep': 'Keep',
   'confirm.deleteApproval.close': 'Close',
   'confirm.deleteApproval.more': '{name} and {n} more',
