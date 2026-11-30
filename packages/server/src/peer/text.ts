@@ -50,6 +50,7 @@ const REFUSAL_KEY = {
   'code-rejected': 'mcp.peer.refusal.codeRejected',
   'code-mismatch': 'mcp.peer.refusal.codeMismatch',
   'login-not-running': 'mcp.peer.refusal.loginNotRunning',
+  'prep-cancelled': 'mcp.peer.refusal.prepCancelled',
 } as const satisfies Record<PeerLaunchRefusal, string>;
 
 /** 断られた答えの文。detail は他の PC が添えた短い説明で、あれば末尾に足す。 */

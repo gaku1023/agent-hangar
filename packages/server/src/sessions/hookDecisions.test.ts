@@ -157,7 +157,9 @@ describe('HookDecisions: defer と hold（利用者が離れているとき）',
     const m = dec.message as string;
     expect(m).toContain('The user is away and cannot answer right now.');
     expect(m).toContain('"Which color?" -> "Blue (推奨)"');
-    expect(m).toContain('"Which size?" -> "S"');
+    expect(m).not.toContain('"Which size?" -> "S"');
+    expect(m).toContain('do not choose one yourself');
+    expect(m).toContain('"Which size?"');
     expect(m).toContain('Do not ask the same question again.');
   });
 

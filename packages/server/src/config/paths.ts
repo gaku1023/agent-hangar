@@ -106,6 +106,11 @@ export type Settings = {
    */
   autoPark?: boolean;
   /**
+   * 使用制限のリセットの後、Claude Code が自動で続けなかった会話に、hangar が続きの指示を自動で送るか（sessions/limitResume.ts）。既定は入り。
+   * この PC の run の会話だけが対象で、この PC だけの設定（同期しない）。次の巡回から効く。
+   */
+  limitAutoResume?: boolean;
+  /**
    * hangar が起動する claude に `--remote-control <名前>` を足し、スマホの Claude アプリや claude.ai/code から開けるようにするか。既定は入り。
    * 足すのは claude.ai のログインのアカウントだけで、API キーなどでは入りでも足さない（launch/remoteControl.ts）。次に起動する claude から効く。
    * 読み方は askStatusAtEnd と同じで、false のときだけ切りとして読む。
@@ -281,6 +286,7 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   if (typeof s.autoDone !== 'boolean') s.autoDone = true;
   if (!isAutoDoneIdleDays(s.autoDoneIdleDays)) s.autoDoneIdleDays = DEFAULT_AUTO_DONE_IDLE_DAYS;
   if (typeof s.autoPark !== 'boolean') s.autoPark = true;
+  if (s.limitAutoResume !== undefined && typeof s.limitAutoResume !== 'boolean') delete s.limitAutoResume;
   if (typeof s.remoteControl !== 'boolean') s.remoteControl = true;
   // opencode の項目は既定の設定に無いので、手で書き換えた値は捨てて、無い項目（既定）として読ませる。
   if (s.codexEnabled !== undefined && typeof s.codexEnabled !== 'boolean') delete s.codexEnabled;

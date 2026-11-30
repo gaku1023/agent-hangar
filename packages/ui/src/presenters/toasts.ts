@@ -8,11 +8,13 @@ import { osLabel, sasText } from './cloudMember.ts';
 import type { Store } from '../store/store.ts';
 import { durationLabel } from './format.ts';
 import { translatorOf } from './i18n.ts';
-import { presentLaunchPrep } from './launchPrep.ts';
+import { askOf, presentLaunchPrep, type LaunchPrepAskView } from './launchPrep.ts';
 import { arrivedCount } from './unresolved.ts';
 import { presentUpdateCard, presentWhatsNew, type UpdateCardProps, type WhatsNewCardProps } from './update.ts';
 import { presentCodexVersionCard, type CodexVersionCardProps } from './codexNotice.ts';
 import { presentHeldEvents, type HeldEventsCardProps } from './heldEvents.ts';
+import { presentDeleteApprovals, type DeleteApprovalBundle } from './deleteApprovals.ts';
+import { presentLimitResumes, type LimitResumeCardProps } from './limitResume.ts';
 import { sessionDotOf, type SessionDot } from './sessionLink.ts';
 import { presentOpencodeVersionCard, type OpencodeVersionCardProps } from './opencodeNotice.ts';
 
@@ -25,10 +27,21 @@ import { presentOpencodeVersionCard, type OpencodeVersionCardProps } from './ope
  */
 export type WaitingCardProps = { sessionId: string; name: string; waited: string; question: string | null; reason: 'permission' | 'reset' | null; ask: { tool: string; input: string } | null };
 /**
+ * 右下の承認と入力待ちの群の 1 枚（2026-11-30 の決定、試作 approvals-bottom-right-proto）。
+ * 外から来た承認（MCP の削除の依頼、参加リクエスト、閉じている間に溜まったイベント）と入力待ちを、届いた順に並べる。
+ * 削除の依頼は何件来ても 1 枚に束ねる（bundle）。#882 の起動の承認待ち（MCP の起動が準備の問いで止まったもの）は、1 件ずつ 1 枚にする。
+ */
+export type AttentionCard =
+  | { kind: 'waiting'; card: WaitingCardProps }
+  | { kind: 'delete'; bundle: DeleteApprovalBundle }
+  | { kind: 'join'; card: JoinCardProps }
+  | { kind: 'heldEvents'; card: HeldEventsCardProps }
+  | { kind: 'launchApproval'; card: LaunchApprovalCardProps };
+/**
  * 右下に積む知らせ。
- * waiting は入力待ちのカードで、古いものが上、新しいものが下（ウィンドウの角に近い側）に来る。
- * ホームと、そのセッション自身の画面では、その件のカードは出さない（shownOnScreen）。
- * more は並べきれなかった入力待ちの数で、ホームへの案内に使う。
+ * attention は承認と入力待ちの群で、合わせて ATTENTION_MAX 枚まで、届いた順に古いものから出す。古いものが上、新しいものが下（ウィンドウの角に近い側）に来る。
+ * 並べきれない件は数も案内も出さない。1 枚に答えると次に古いものが入る。
+ * 承認はどの画面でも出す。入力待ちは、ホームと、そのセッション自身の画面では出さず、枠も使わない（shownOnScreen）。
  * toasts は操作の結果（保存しました、コピーしました）と、操作の失敗である。
  * 戻る時刻の通知カード、通知の誘い、保持期間のバナー、互換の知らせは右下に積まない。戻る時刻はホームのバナーに、通知の誘いは始める前の確認に、残りはヘッダーの注意の行にある（presenters/notices.ts）。
  * blocked は、確認や入力のあるダイアログが開いていてカードを押せないことを表す。
@@ -36,12 +49,11 @@ export type WaitingCardProps = { sessionId: string; name: string; waited: string
  * arrived は、同期で他の PC から到着したプロジェクトの通知カード（設計書 2.11.5）で、count は、いまも到着したままのものの数である。0 なら null で、通知カードは出さない。
  * update は、アプリの更新の通知カード（presenters/update.ts）。どの画面でも出す（画面を移さないので、ダイアログが開いていても押せる）。
  * opencodeVersion は、未検証の opencode の版の通知カード（C7、presenters/opencodeNotice.ts）。同じ版では一度だけ出す。
- * join は、発行した参加コードへの参加リクエストの通知（試作 C1）。承認か拒否か期限切れで消える。設定のクラウド同期を開いている間は、そこの欄が同じことを言うので出さない。
  * phoneUndo は、スマホの解除の「元に戻す」（試作 E2）。Runtime が 5 秒を数え、解除を送るか元に戻すと消える。どの画面でも出す。
  * phoneLaunches は、スマホからの依頼でこの PC が起動した会話の通知（試作 F1）。受信した順で、その会話の画面を開いている間は出さない。
- * 入力待ちと同じく新しい SHOWN 枚までを並べ、並べきれない数を phoneLaunchMore に置く。
+ * 新しい SHOWN 枚までを並べ、並べきれない数を phoneLaunchMore に置く。
  */
-export type ToastsProps = { toasts: Toast[]; waiting: WaitingCardProps[]; more: number; blocked: boolean; arrived: { count: number } | null; update: UpdateCardProps | null; whatsNew: WhatsNewCardProps | null; opencodeVersion?: OpencodeVersionCardProps | null; codexVersion?: CodexVersionCardProps | null; join: JoinCardProps | null; phoneUndo?: { name: string } | null; phoneLaunches?: PhoneLaunchCardProps[]; phoneLaunchMore?: number; prepProgress?: PrepProgressCardProps | null; contextShorts?: ContextShortCardProps[]; modelMissings?: ModelMissingCardProps[]; heldEvents?: HeldEventsCardProps | null; openPrompts?: Record<string, OpenPromptCardProps>; tryNows?: TryNowCardProps[] };
+export type ToastsProps = { toasts: Toast[]; attention: AttentionCard[]; blocked: boolean; arrived: { count: number } | null; update: UpdateCardProps | null; whatsNew: WhatsNewCardProps | null; opencodeVersion?: OpencodeVersionCardProps | null; codexVersion?: CodexVersionCardProps | null; phoneUndo?: { name: string } | null; phoneLaunches?: PhoneLaunchCardProps[]; phoneLaunchMore?: number; prepProgress?: PrepProgressCardProps | null; contextShorts?: ContextShortCardProps[]; modelMissings?: ModelMissingCardProps[]; limitResumes?: LimitResumeCardProps[]; openPrompts?: Record<string, OpenPromptCardProps>; tryNows?: TryNowCardProps[] };
 
 /** 今すぐ試すのカード。where は送り先のプロジェクトの名前で、別の PC で再開したときは PC の名前を続ける。message は失敗の理由。 */
 export type TryNowCardProps = { sessionId: string; phase: 'sending' | 'sent' | 'failed'; name: string; where: string; message: string | null };
@@ -60,7 +72,10 @@ function presentTryNows(state: State, store: Store, t: Translate): TryNowCardPro
  * ダイアログを閉じた後に走り続けている起動前の準備の進みの通知カード（試作の「途中で閉じる」）。line は今の段の 1 行、startedAt から経過時間を数える。
  * 準備が走っている間だけ出し、済んだら「開始しました」の知らせ（mediator/launch.ts）に替わる。key は「準備を中止」に添える。
  */
-export type PrepProgressCardProps = { key: string; line: string; startedAt: number };
+/** MCP の起動が準備の問いで止まった承認待ち 1 件のカード（#882）。launching があれば問いの代わりに起動中の 1 行を出す。 */
+export type LaunchApprovalCardProps = { id: string; from: string | null; device: string | null; ask: LaunchPrepAskView; cancel: string; launching: string | null };
+
+export type PrepProgressCardProps ={ key: string; line: string; startedAt: number };
 /**
  * 起動した後にコンテキストが足りなかった会話の通知カード（試作の §3）。fix は整え直しの最中の 1 行（鍵の進みがまだ到着しなければ確認中の文、startedAt は null）、done は済んだこと。
  */
@@ -144,7 +159,10 @@ function presentPhoneLaunches(state: State, store: Store, t: Translate): PhoneLa
   });
 }
 
-/** 参加リクエストの通知の中身。os は表示名、sas は区切りつきの確認コード（123 456）。 */
+/**
+ * 参加リクエストの通知の中身。os は表示名、sas は区切りつきの確認コード（123 456）。
+ * 承認か拒否か期限切れで消える。設定のクラウド同期を開いている間は、そこの欄が同じことを言うので出さない。
+ */
 export type JoinCardProps = { name: string; os: string; sas: string };
 
 function presentJoinCard(state: State, store: Store): JoinCardProps | null {
@@ -154,12 +172,11 @@ function presentJoinCard(state: State, store: Store): JoinCardProps | null {
   return { name: a.request.name, os: osLabel(a.request.os), sas: sasText(a.request.sas) };
 }
 
-/**
- * 並べるカードの上限。
- * 入力待ちは 4 件目からは数だけにして、ホームの要対応へ案内する。
- * スマホから起動した会話の通知も 4 件目からは数だけにする（前の通知を下げると、隠れていた古いものが順に出る）。
- */
+/** スマホから起動した会話の通知を並べる上限。4 件目からは数だけにする（前の通知を下げると、隠れていた古いものが順に出る）。 */
 const SHOWN = 3;
+
+/** 承認と入力待ちを合わせて並べる上限。 */
+export const ATTENTION_MAX = 3;
 
 /**
  * いま見ている画面が、その入力待ちを既に知らせているか。
@@ -170,20 +187,46 @@ function shownOnScreen(state: State, sessionId: string): boolean {
   return state.screen.name === 'home' || (state.screen.name === 'session' && state.screen.id === sessionId);
 }
 
+/** 入力待ち 1 件のカード。ホームとその会話の画面では出さない。 */
+function waitingCard(state: State, store: Store, t: Translate, now: number, id: string): { at: number; card: WaitingCardProps } | null {
+  const s = store.sessions[id];
+  if (!s || shownOnScreen(state, id)) return null;
+  const reason = stopReasonOf(s);
+  const name = s.name ?? t('common.label.noName');
+  const at = s.lastActivityAt ?? now;
+  if (reason === 'permission') return { at, card: { sessionId: s.id, name, waited: durationLabel(t, now - at), question: null, reason, ask: s.permission ? { tool: permissionToolLabel(t, s.permission.tool), input: s.permission.input } : null } };
+  if (reason === 'reset') {
+    const resetAt = s.limit?.resetsAt ?? now;
+    return { at: resetAt, card: { sessionId: s.id, name, waited: durationLabel(t, Math.max(0, now - resetAt)), question: t('stop.notify.reset'), reason, ask: null } };
+  }
+  return { at, card: { sessionId: s.id, name, waited: durationLabel(t, now - at), question: s.activity?.question ?? null, reason: null, ask: null } };
+}
+
+/**
+ * 承認と入力待ちの群。届いた時刻で古い順に並べ、古い ATTENTION_MAX 枚を残す。
+ * 時刻は、削除の依頼といちばん古い依頼、溜まったイベントはいちばん古い到着、起動の承認待ちは依頼の時刻（requestedAt）、参加リクエストは届いた時刻（持たない古いサーバーは 0）、入力待ちは止まった時刻。
+ * 同じ時刻なら、承認、入力待ちの順（入力待ちどうしは waitingToasts の順）を保つ。
+ */
+function presentAttention(state: State, store: Store, t: Translate, now: number): AttentionCard[] {
+  const all: { at: number; card: AttentionCard }[] = [];
+  const bundle = presentDeleteApprovals(store, t);
+  if (bundle) all.push({ at: Math.min(...store.deleteApprovals.map((a) => a.requestedAt)), card: { kind: 'delete', bundle } });
+  const join = presentJoinCard(state, store);
+  if (join) all.push({ at: store.cloudMember.add.kind === 'requested' ? store.cloudMember.add.requestedAt ?? 0 : 0, card: { kind: 'join', card: join } });
+  const held = presentHeldEvents(store, t);
+  if (held) all.push({ at: Math.min(...store.heldEvents.flatMap((h) => h.facts.map((f) => f.receivedAt))), card: { kind: 'heldEvents', card: held } });
+  for (const a of store.launchApprovals) all.push({ at: a.requestedAt, card: { kind: 'launchApproval', card: { id: a.id, from: a.from, device: a.device, ask: askOf(a.ask, t, a.model), cancel: t('launchPrep.approval.cancel'), launching: a.state === 'launching' ? t('launchPrep.approval.launching') : null } } });
+  for (const id of state.waitingToasts) {
+    const w = waitingCard(state, store, t, now, id);
+    if (w) all.push({ at: w.at, card: { kind: 'waiting', card: w.card } });
+  }
+  return all.sort((a, b) => a.at - b.at).slice(0, ATTENTION_MAX).map((x) => x.card);
+}
+
 export function presentToasts(state: State, store: Store, now: number): ToastsProps {
   const t = translatorOf(store);
-  const cards = state.waitingToasts.flatMap((id): WaitingCardProps[] => {
-    const s = store.sessions[id];
-    if (!s || shownOnScreen(state, id)) return [];
-    const reason = stopReasonOf(s);
-    const name = s.name ?? t('common.label.noName');
-    if (reason === 'permission') return [{ sessionId: s.id, name, waited: durationLabel(t, now - (s.lastActivityAt ?? now)), question: null, reason, ask: s.permission ? { tool: permissionToolLabel(t, s.permission.tool), input: s.permission.input } : null }];
-    if (reason === 'reset') return [{ sessionId: s.id, name, waited: durationLabel(t, Math.max(0, now - (s.limit?.resetsAt ?? now))), question: t('stop.notify.reset'), reason, ask: null }];
-    return [{ sessionId: s.id, name, waited: durationLabel(t, now - (s.lastActivityAt ?? now)), question: s.activity?.question ?? null, reason: null, ask: null }];
-  });
-  const waiting = cards.slice(-SHOWN);
   const arrived = arrivedCount(store, state.arrivedProjects);
   const launches = presentPhoneLaunches(state, store, t);
   const phoneLaunches = launches.slice(-SHOWN);
-  return { toasts: state.toasts, waiting, more: cards.length - waiting.length, blocked: !overlayReplaceable(state.overlay), arrived: arrived > 0 ? { count: arrived } : null, update: presentUpdateCard(store), whatsNew: presentWhatsNew(store), opencodeVersion: presentOpencodeVersionCard(state, store), codexVersion: presentCodexVersionCard(state, store), join: presentJoinCard(state, store), phoneUndo: store.cloudMember.phoneUndo ? { name: store.cloudMember.phoneUndo.name } : null, phoneLaunches, phoneLaunchMore: launches.length - phoneLaunches.length, prepProgress: presentPrepProgress(state, store, t), contextShorts: presentContextShorts(state, store, t), modelMissings: presentModelMissings(state, store), heldEvents: presentHeldEvents(store, t), openPrompts: presentOpenPrompts(state, store, t), tryNows: presentTryNows(state, store, t) };
+  return { toasts: state.toasts, attention: presentAttention(state, store, t, now), blocked: !overlayReplaceable(state.overlay), arrived: arrived > 0 ? { count: arrived } : null, update: presentUpdateCard(store), whatsNew: presentWhatsNew(store), opencodeVersion: presentOpencodeVersionCard(state, store), codexVersion: presentCodexVersionCard(state, store), phoneUndo: store.cloudMember.phoneUndo ? { name: store.cloudMember.phoneUndo.name } : null, phoneLaunches, phoneLaunchMore: launches.length - phoneLaunches.length, prepProgress: presentPrepProgress(state, store, t), contextShorts: presentContextShorts(state, store, t), modelMissings: presentModelMissings(state, store), limitResumes: presentLimitResumes(store, t), openPrompts: presentOpenPrompts(state, store, t), tryNows: presentTryNows(state, store, t) };
 }

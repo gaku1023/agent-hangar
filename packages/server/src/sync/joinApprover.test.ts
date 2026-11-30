@@ -156,7 +156,8 @@ describe('JoinApprover（発行した PC の承認）', () => {
 
     await w.timers.fire(w.approver);
     const st = w.approver.state();
-    expect(st).toEqual({ kind: 'requested', code, expiresAt, request: { name: 'pc-b', os: 'linux', sas: req.sas } });
+    // 届いた時刻を添える（右下の承認を届いた順に並べるため）。
+    expect(st).toEqual({ kind: 'requested', code, expiresAt, request: { name: 'pc-b', os: 'linux', sas: req.sas }, requestedAt: w.clock.now });
     // 確認コードは新しい PC の join-request の値と一致する。
     // 問い合わせを重ねても、通知は 1 回だけ。
     await w.timers.fire(w.approver);

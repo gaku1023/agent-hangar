@@ -10,8 +10,11 @@ import type { LmModel } from './lmstudio.ts';
  * - 1 つで収まらないモデルは聞かずに載せてみる。LM Studio が断れば失敗として出る。
  */
 
-/** 会話が使うモデル 1 つ。model は LM Studio のモデルの key、uses はそれを使う agent（会話の既定は '$session'、small_model は '$small'）。limit は opencode の limit.context。 */
-export type WantedModel = { model: string; uses: string[]; limit: number | null };
+/**
+ * 会話が使うモデル 1 つ。model は LM Studio のモデルの key、uses はそれを使う agent（会話の既定は '$session'、small_model は '$small'）。limit は opencode の limit.context。
+ * later は、起動後に呼ばれる agent だけが使うモデル。手で載せたものに妨げられても、起動を止めて聞かずに、載せないでおく（#882）。
+ */
+export type WantedModel = { model: string; uses: string[]; limit: number | null; later?: boolean };
 /** hangar が載せた instance。protected は、ほかの動いている会話が使っていること。 */
 export type OwnedInstance = { protected: boolean };
 
@@ -61,6 +64,8 @@ export function planLocalModels(p: PlanInput): Plan {
     if (p.reloadShort || mayUnload(short.id)) {
       leaving.add(short.id);
       loads.push({ kind: 'reload', model: m.key, instanceId: short.id, from: short.context, to });
+    } else if (w.later) {
+      // 起動後に回すモデルは、手で載せた短いものをそのまま使わせる。会話の始まりには要らないので、起動を止めて聞かない。
     } else {
       blocking.push(instanceOf(m, short.id));
       askModel ??= { model: m.key, want: to };
@@ -87,7 +92,16 @@ export function planLocalModels(p: PlanInput): Plan {
         total -= size(o.m.key);
       }
     }
-    if (total > p.memLimitBytes && wantedTotal <= p.memLimitBytes) {
+    // まだ収まらなければ、起動後に回すモデルの載せ込みをやめる。手で載せたものを外すかを、会話の始まりに要らないモデルのために聞かない。
+    const laterKeys = new Set(wanted.filter((w) => w.later).map((w) => w.model));
+    for (let i = loads.length - 1; i >= 0 && total > p.memLimitBytes; i--) {
+      const a = loads[i]!;
+      if (a.kind === 'unload' || !laterKeys.has(a.model)) continue;
+      loads.splice(i, 1);
+      if (a.kind === 'load') total -= size(a.model);
+      else leaving.delete(a.instanceId);
+    }
+    if (total > p.memLimitBytes && wantedTotal <= p.memLimitBytes && loads.length) {
       const manual = others.filter((o) => !p.owned.has(o.id) && !unloads.some((u) => u.kind === 'unload' && u.instanceId === o.id));
       if (manual.length) {
         blocking.push(...manual.map((o) => instanceOf(o.m, o.id)));

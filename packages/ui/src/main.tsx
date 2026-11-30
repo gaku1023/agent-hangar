@@ -9,6 +9,7 @@ import './styles/split.css';
 import './styles/panes.css';
 import './styles/rows.css';
 import './styles/home.css';
+import './styles/away.css';
 import './styles/session.css';
 import './styles/strip.css';
 import './styles/transcript.css';

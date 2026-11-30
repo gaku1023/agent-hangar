@@ -1,5 +1,5 @@
 import type { RemoteTabDto, AutoApprovalDto, OrchestratorOrigin, OrchestratorStateDto, PeerChatOpIn, PeerChatOpResult, PeerChatViewDto, ScheduleInput, SchedulePatch, PeerDeviceDto, PeerLaunchBody, PeerLaunchOutcomeDto } from '@agent-hangar/shared';
-import type { TranslateResultDto } from '@agent-hangar/shared';
+import type { TranslateResultDto, AwayDto, HeldAskDto, HeldResolveBody } from '@agent-hangar/shared';
 import { LAUNCH_PREP_ASK_CODE, LAUNCH_PREP_CANCELLED_CODE } from '@agent-hangar/shared';
 import type { AccountLinkConflictDto, LinkConflictsDto, EditorMissingDto, EditorsDto, EditorTestDto, JoinApproverState, KnownEditorId, RecoveryKeyDraftDto, SetupGuideDto } from '@agent-hangar/shared';
 import type { GitDiffDto, GitDto, HeadlessPageDto, ProjectGitDto, SessionChangesDto, LocalPathDto, LocalPathOpenMode, LocalPathOpenWith, OpenPathResultDto, OpenTargetsDto, SessionEditsDto, SessionLaunchSettingsDto } from '@agent-hangar/shared';
@@ -260,6 +260,13 @@ export type ApiClient = {
   answerPrClaim(op: 'approve' | 'reject', claim: { sessionId: string; repo: string; pr: number }): Promise<unknown>;
   /** 閉じている間に溜まって、選びを待つイベント（結び付けごと、古い順）。 */
   heldEvents(): Promise<{ held: HeldEventDto[] }>;
+  /** 任せる（離席）の状態、切り替え、戻った印。 */
+  away(): Promise<AwayDto>;
+  setAway(on: boolean): Promise<AwayDto>;
+  awayBack(): Promise<AwayDto>;
+  /** 仮に進んだ質問（全件）と、見直しの答え。 */
+  heldAsks(): Promise<HeldAskDto[]>;
+  resolveHeldAsk(id: string, body: HeldResolveBody): Promise<unknown>;
   /**
    * 溜まったイベントの選びを送る。
    * 流すのは裏で進み、始めたところで返る。
@@ -279,6 +286,9 @@ export type ApiClient = {
   /** repo の webhook の状態。 */
   eventRepoHook(repo: string): Promise<{ hook: EventRepoHookDto }>;
   answerDeleteApproval(id: string, answer: 'approve' | 'reject' | 'dismiss'): Promise<unknown>;
+  answerLaunchApproval(id: string, answer: import('@agent-hangar/shared').LaunchApprovalAnswer): Promise<unknown>;
+  /** 自動で続行の束を閉じる。 */
+  dismissLimitResume(id: string): Promise<unknown>;
   /** ほかの PC から保留した文の先頭を、ターンを中断して渡す。断り（保留が無い、確認が出ている）は ok: false で返る。 */
   rushPeerQueue(sessionId: string): Promise<unknown>;
   /** この PC の会話の質問に答える（POST /api/sessions/:id/ask/answer）。断りは ok: false で返る。 */
@@ -549,11 +559,18 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     deleteEventBinding: (id) => call(`/api/events/bindings/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     answerPrClaim: (op, claim) => post(`/api/events/pr-claims/${op}`, claim),
     heldEvents: () => call('/api/events/held'),
+    away: () => call('/api/away'),
+    setAway: (on) => post('/api/away', { on }),
+    awayBack: () => post('/api/away/back'),
+    heldAsks: () => call('/api/held'),
+    resolveHeldAsk: (id, body) => post(`/api/held/${encodeURIComponent(id)}`, body),
     runHeldEvents: (choices) => post('/api/events/held/run', { choices }),
     eventHookUrl: (id) => call(`/api/events/bindings/${encodeURIComponent(id)}/hook-url`),
     rotateEventUrl: (id) => post(`/api/events/bindings/${encodeURIComponent(id)}/rotate-url`),
     eventRepoHook: (repo) => call(`/api/events/repo-hook/${repo.split('/').map(encodeURIComponent).join('/')}`),
+    dismissLimitResume: (id) => post(`/api/limit-resumes/${encodeURIComponent(id)}/dismiss`),
     answerDeleteApproval: (id, answer) => post(`/api/delete-approvals/${encodeURIComponent(id)}/${answer}`),
+    answerLaunchApproval: (id, answer) => post(`/api/launch-approvals/${encodeURIComponent(id)}/answer`, answer),
     answerLocalAsk: (sessionId, body) => post(`/api/sessions/${encodeURIComponent(sessionId)}/ask/answer`, body),
     rushPeerQueue: (sessionId) => post(`/api/sessions/${encodeURIComponent(sessionId)}/peer-queue/rush`),
     dismissOverlap: (sessionId, other, paths) => post(`/api/sessions/${sessionId}/overlap/dismiss`, { with: other, paths }),

@@ -571,3 +571,32 @@ describe('hotSessions（集計が見る会話だけの並び）', () => {
     expect(unreadSessionIds(store)).toEqual(['c']);
   });
 });
+
+describe('自動で続行の束', () => {
+  const b = { id: 'b1', kind: 'five_hour' as const, resetsAt: 1, at: 2, sessions: [{ id: 's1', name: 'a' }] };
+  it('bootstrap の limitResumes を入れ、無ければ空として読む', () => {
+    expect(applyBootstrap(initialStore(), { ...boot, limitResumes: [b] }).limitResumes).toEqual([b]);
+    expect(applyBootstrap(initialStore(), boot).limitResumes).toEqual([]);
+  });
+  it('limitResume.update は束の一覧を置き換え、同じ中身なら同じ Store を返す', () => {
+    const s1 = applyServerEvent(initialStore(), { type: 'limitResume.update', batches: [b] });
+    expect(s1.limitResumes).toEqual([b]);
+    expect(applyServerEvent(s1, { type: 'limitResume.update', batches: [{ ...b }] })).toBe(s1);
+    expect(applyServerEvent(s1, { type: 'limitResume.update', batches: [] }).limitResumes).toEqual([]);
+  });
+});
+
+describe('任せる・仮に進んだ質問の事象', () => {
+  it('away.changed は away を置き、同じ値なら Store を動かさない', () => {
+    const a = { on: true, since: 1, by: 'timeout' as const, deferAt: null };
+    const s1 = applyServerEvent(initialStore(), { type: 'away.changed', away: a });
+    expect(s1.away).toEqual(a);
+    expect(applyServerEvent(s1, { type: 'away.changed', away: { ...a } })).toBe(s1);
+  });
+  it('held.changed は全件で置き換える', () => {
+    const h = [{ id: 'h1', sessionId: 's', deviceId: 'd', questions: [], context: null, by: 'later' as const, at: 1 }];
+    const s1 = applyServerEvent(initialStore(), { type: 'held.changed', held: h });
+    expect(s1.heldAsks).toEqual(h);
+    expect(applyServerEvent(s1, { type: 'held.changed', held: [] }).heldAsks).toEqual([]);
+  });
+});

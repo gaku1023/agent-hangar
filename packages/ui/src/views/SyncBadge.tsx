@@ -8,11 +8,11 @@ import { usePresence } from './primitives/usePresence.ts';
 const SYNC_SETTINGS = { name: 'settings', at: 'sync' } as const;
 
 /**
- * ヘッダの同期の横のバッジ（P1）。確認の件数（kind=ask）は waiting の色、自動で入った件数（kind=quiet）は静かな色。
+ * ヘッダの同期の横のバッジ（P1）。確認の件数（kind=ask）を waiting の色で出す。自動で入った件数は出さない（2026-11-30）。
  * 0 から増えたら横に伸びて出て（growIn）、数が替わるときは数字だけ下から差し替わり（RollingText）、0 に戻ったら折りたたんで消える（collapseOut）。
  * 押すと設定の同期の節を開く。見えるのは数字だけなので、label を読み上げに添える。消える間は最後の数と文のまま置く。
  */
-export function CountBadge(props: { n: number; label: string; kind: 'ask' | 'quiet'; icon: IconName }) {
+export function CountBadge(props: { n: number; label: string; kind: 'ask'; icon: IconName }) {
   const emit = useEmit();
   const open = props.n > 0;
   const last = useRef({ n: props.n, label: props.label });

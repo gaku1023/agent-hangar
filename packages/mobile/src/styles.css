@@ -164,6 +164,9 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 .approval { margin-bottom: 8px; }
 .approval-q { margin: 0; font-weight: 700; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .approval-f { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+/* MCP の起動の承認待ち（#882）。削除の依頼と同じ並びに置く。 */
+.approval-from { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; font-size: 12.5px; color: var(--ink-2); }
+.approval-pc { padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); font-weight: 700; }
 .approval-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); }
 .approval-note.fail { color: var(--error); }
 .approval-spin { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--ink-2); vertical-align: -2px; animation: approval-spin var(--spin-period) linear infinite; }

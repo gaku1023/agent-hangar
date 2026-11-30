@@ -1,4 +1,4 @@
-import type { LaunchPrepAsk, LaunchPrepChoice, LaunchPrepDto, LaunchPrepPhase, LaunchPrepStepDto, Translate } from '@agent-hangar/shared';
+import { launchPrepAskItems, type LaunchPrepAsk, type LaunchPrepChoice, type LaunchPrepDto, type LaunchPrepPhase, type LaunchPrepStepDto, type Translate } from '@agent-hangar/shared';
 
 /**
  * 起動前の準備（docs/design.md「起動前の準備」）を画面の形にする。
@@ -26,8 +26,6 @@ export type LaunchPrepView = {
   failureTitle: string;
 };
 
-const GB = 1024 ** 3;
-const gb = (bytes: number): string => `${(bytes / GB).toFixed(1)} GB`;
 
 /** コンテキスト長。65536 は 64K。分からなければ ?。 */
 export const contextLabel = (n: number | null): string => (n === null ? '?' : `${Math.round(n / 1024)}K`);
@@ -66,42 +64,12 @@ function doneOf(s: LaunchPrepStepDto, t: Translate): string | null {
   }
 }
 
-const skipChoice = (t: Translate): LaunchPrepChoiceView => ({ id: 'skip', label: t('launchPrep.ask.skip'), choice: { skip: true }, primary: false });
-
 /**
- * 問いを画面の形にする。model は起動の要求のモデル（provider/model）で、1 つに寄せる答えの provider を取る。無ければそのボタンは出さない。
- * 手で載せたモデルが求めたモデルと同じものだけなら再ロード、別のモデルがあればアンロードしてロードを聞く。外してよい instance は全部送る。
+ * 問いを画面の形にする。組み立ての規則はスマホと共有する（shared の launchPrepAskItems）。
+ * model は起動の要求のモデルで、今は使わない（1 つに寄せる答えは問いの suggestRef から作る）。
  */
-function askOf(a: LaunchPrepAsk, t: Translate, model: string | null): LaunchPrepAskView {
-  if (a.kind === 'unload-manual') {
-    const reload = a.blocking.length > 0 && a.blocking.every((b) => b.model === a.model);
-    const unload = a.blocking.map((b) => b.instanceId);
-    const want = contextLabel(a.want);
-    if (reload) {
-      return {
-        title: t('launchPrep.ask.reload.title', { model: a.model, want }),
-        body: t('launchPrep.ask.reload.body', { context: contextLabel(a.blocking[0]!.context), want }),
-        hint: null,
-        choices: [{ id: 'unload', label: t('launchPrep.ask.reload.ok'), choice: { unload }, primary: true }, skipChoice(t)],
-      };
-    }
-    const models = [...new Set(a.blocking.map((b) => b.model))].join(t('common.list.separator'));
-    return {
-      title: t('launchPrep.ask.unload.title', { models }),
-      body: t('launchPrep.ask.unload.body', { models, model: a.model }),
-      hint: null,
-      choices: [{ id: 'unload', label: t('launchPrep.ask.unload.ok'), choice: { unload }, primary: true }, skipChoice(t)],
-    };
-  }
-  const name = (u: string) => (u === '$session' ? t('launchPrep.ask.memory.session') : u === '$small' ? 'small_model' : u);
-  const list = a.models.map((m) => t('launchPrep.ask.memory.item', { uses: m.uses.map(name).join(t('common.list.separator')), model: m.model, size: gb(m.sizeBytes) })).join(t('common.list.separator'));
-  const single: LaunchPrepChoiceView[] = a.suggestRef.indexOf('/') > 0 ? [{ id: 'single', label: t('launchPrep.ask.memory.ok', { model: a.suggest }), choice: { singleModel: a.suggestRef }, primary: true }] : [];
-  return {
-    title: t('launchPrep.ask.memory.title'),
-    body: t('launchPrep.ask.memory.body', { list, total: gb(a.totalBytes), limit: gb(a.limitBytes) }),
-    hint: t('launchPrep.ask.memory.hint'),
-    choices: [...single, skipChoice(t)],
-  };
+export function askOf(a: LaunchPrepAsk, t: Translate, _model: string | null): LaunchPrepAskView {
+  return launchPrepAskItems(a, t);
 }
 
 export function presentLaunchPrep(prep: LaunchPrepDto, t: Translate, model: string | null): LaunchPrepView {

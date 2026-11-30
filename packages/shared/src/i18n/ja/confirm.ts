@@ -11,6 +11,8 @@ export const confirmJa: AreaDictionary<typeof confirmKeys> = {
   'confirm.deleteSession.facts': '{project}・{n} ターン',
   'confirm.deleteSession.lead': 'トランスクリプトをゴミ箱へ移動し、hangar から削除します。同期している他の PC からも削除されます。ゴミ箱から戻すと、hangar にも戻ります。',
   'confirm.deleteSession.action': 'ゴミ箱へ移動',
+  'confirm.deleteApproval.head': '削除の依頼',
+  'confirm.deleteApproval.count': '{n} 件',
   'confirm.deleteApproval.keep': '残す',
   'confirm.deleteApproval.close': '閉じる',
   'confirm.deleteApproval.more': '{name} ほか {n}',

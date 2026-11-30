@@ -185,10 +185,16 @@ export type UiAction =
   // 閉じている間に溜まったイベントの通知カード（#563）。
   // 山の読み直しと、結び付けごとの選び（最新だけ、全部、動かさない）を送る。
   | { type: 'heldEvents.load' } | { type: 'heldEvents.run'; choices: HeldChoiceDto[] }
+  // 任せる（離席の状態）と、仮に進んだ質問。away.toggle はヘッダーのボタン、away.back は画面を触った印（点灯中に 1 回）。
+  // heldAsk.resolve は見直しの答え（このままにする、または別の選択肢へ変える）を送る。
+  | { type: 'away.load' } | { type: 'away.toggle' } | { type: 'away.back' }
+  | { type: 'heldAsk.load' } | { type: 'heldAsk.resolve'; id: string; body: import('./deferAsk.ts').HeldResolveBody }
   // Paused を再開した行を光らせ終えた（#563）。
   // 印を 1 度だけ使って下げる。
   | { type: 'wakeGlow.seen'; id: string }
   | { type: 'deleteApproval.answer'; id: string; answer: 'approve' | 'reject' | 'dismiss' }
+  | { type: 'launchApproval.answer'; id: string; answer: import('./api.ts').LaunchApprovalAnswer }
+  | { type: 'limitResume.dismiss'; id: string }
   /** ほかの PC から保留した文を、走っているターンを中断して渡す（端末の下のバナー）。 */
   | { type: 'peerQueue.rush'; sessionId: string }
   /** フォルダの信頼の確認（会話の前に出る）への答え。key は選択肢の key（Yes が 1、No が 2）。確認の askId は押したときに取り直す。 */

@@ -12,11 +12,14 @@ import {
   MOBILE_REPLY_MAX_BYTES,
   modelCostKind,
   modelDataUse,
+  prepChoiceOf,
   open,
   seal,
   type CodexOptionsDto,
   type MobileAgentOptions,
   type MobileApprovalAnswer,
+  type MobileLaunchApprovalAnswer,
+  type MobileLaunchResult,
   type MobileCodexOptions,
   type MobileModelOption,
   type MobileReply,
@@ -68,6 +71,8 @@ export type AskDeps = {
   };
   /** 削除の依頼への答えの口（#547）。省けば断る。 */
   deleteApprovals?: { approve(id: string): Promise<'deleted' | 'failed' | 'missing'>; reject(id: string): boolean; dismiss(id: string): boolean };
+  /** MCP の起動の承認待ち（#882）への答えの口。起動し直す間は待つので、結果が出るまでに時間がかかる。省けば断る。 */
+  launchApprovals?: { answer(id: string, answer: MobileLaunchApprovalAnswer): Promise<Exclude<MobileLaunchResult, 'accepted'>> };
   /** 別の PC への起動の承認待ちへの答えの口（D8）。省けば断る。 */
   /**
    * Codex の口（0.12.0 で足した）。省けば Codex を使えない PC として答える。
@@ -238,9 +243,25 @@ async function approvalReply(d: AskDeps, id: string, answer: MobileApprovalAnswe
   return { approval: r === 'deleted' ? 'done' : r };
 }
 
+/**
+ * 起動の承認待ちへの答え（#882）。起動し直す間は待つが、常時接続の待ち（MOBILE_ASK_TIMEOUT_MS）のうちに返す。間に合わなければ accepted と答え、結果は受信箱の素が運ぶ。
+ * 答えの形は PC で締める。choice は prepChoiceOf を通した欄だけを渡す。
+ */
+async function launchApprovalReply(d: AskDeps, id: string, answer: unknown): Promise<MobileReply> {
+  const a = d.launchApprovals;
+  if (!a || !isRecord(answer)) return { error: 'bad-request' };
+  const parsed: MobileLaunchApprovalAnswer | null = answer.cancel === true ? { cancel: true } : isRecord(answer.choice) ? { choice: prepChoiceOf(answer.choice) } : null;
+  if (!parsed) return { error: 'bad-request' };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<'accepted'>((resolve) => { timer = setTimeout(() => resolve('accepted'), APPROVAL_WAIT_MS); });
+  const r = await Promise.race([a.answer(id, parsed), slow]).finally(() => clearTimeout(timer));
+  return { launchApproval: r };
+}
+
 export async function replyTo(d: AskDeps, ask: unknown): Promise<MobileReply> {
   if (!isRecord(ask) || ask.v !== 1) return { error: 'bad-request' };
   if (ask.kind === 'delete-approval' && typeof ask.id === 'string' && (ask.answer === 'approve' || ask.answer === 'reject' || ask.answer === 'dismiss')) return approvalReply(d, ask.id, ask.answer);
+  if (ask.kind === 'launch-approval' && typeof ask.id === 'string') return launchApprovalReply(d, ask.id, ask.answer);
   if (ask.kind === 'files' && typeof ask.projectId === 'string' && typeof ask.q === 'string') return filesReply(d, ask.projectId, ask.q);
   const projectOk = ask.projectId === null || typeof ask.projectId === 'string';
   if (ask.kind === 'commands' && projectOk && typeof ask.accountId === 'string') {

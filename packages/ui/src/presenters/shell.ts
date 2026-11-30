@@ -14,8 +14,8 @@ import { translatorOf, storeLanguage } from './i18n.ts';
 import { presentOverlap } from './overlap.ts';
 import { descendantsEnd, nestOrder, spawnFoldKey, spawnParentOf, type NestDot } from './spawnTree.ts';
 import { projectDisplayName } from './projectName.ts';
+import { presentAway, type AwayProps } from './away.ts';
 import { newSessionTarget, type NewSessionTarget } from './newSession.ts';
-import { presentDeleteApprovals, type DeleteApprovalBundle } from './deleteApprovals.ts';
 import { presentOrchestrator, presentOrchestratorNav, type OrchestratorNavProps, type OrchestratorPillarProps } from './orchestrator.ts';
 import { isPeerChatCandidate } from './peerChat.ts';
 import { presentPeerOrigin, type PeerOriginProps } from './peerOrigin.ts';
@@ -59,7 +59,7 @@ export type HeaderAccountProps = { shown: AccountView; /** 顔に出すアカウ
  * pending は未送信の変更、sweepPending はまだ上げていないトランスクリプト、skipped は送信に失敗したトランスクリプトである。
  * visible が偽なのは、状態がまだ到着していない間だけである。同期を使っていない端末は、state が off で「同期オフ」と言う。
  */
-export type SyncProps = { visible: boolean; state: SyncStateKind; label: string; title: string; pending: string | null; sweepPending: string | null; skipped: string | null; /** quota は Cloudflare の上限で退いている、user は利用者が止めた。 */ reason: 'quota' | 'user' | null; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; /** 設定の同期のバッジ（確認の件数と、自動で入った件数）。0 件のバッジは null。 */ badge?: SyncBadgeProps };
+export type SyncProps = { visible: boolean; state: SyncStateKind; label: string; title: string; pending: string | null; sweepPending: string | null; skipped: string | null; /** quota は Cloudflare の上限で退いている、user は利用者が止めた。 */ reason: 'quota' | 'user' | null; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; /** 設定の同期のバッジ（確認の件数）。0 件のバッジは null。 */ badge?: SyncBadgeProps };
 /** 切れているあいだだけ出すバナー。つながっている間は visible が false で、文言も空である。 */
 /**
  * 切断のバナー。
@@ -145,7 +145,7 @@ export type SideLiveProps = { count: number; ids: string[]; rows: SideLiveRow[];
   pins: SideLiveRow[];
   /** 完了までスヌーズ中の会話の id。サイドバーは前の描画と比べ、戻った行を 1 度だけ光らせる（presenters/snoozeReturn.ts）。持たなければ空と同じ。 */
   snoozed?: string[] };
-export type ShellProps = { /** 削除の依頼の束。依頼が無ければ null。 */ approvals: DeleteApprovalBundle | null; /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget };
+export type ShellProps = { /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget; /** ヘッダーの「任せる」。状態が読めていないか、設定が切なら null か無し。 */ away?: AwayProps | null };
 
 /**
  * 切れているあいだのバナー。
@@ -194,13 +194,13 @@ function toSyncView(s: SyncStatusDto | null): SyncView {
   }
 }
 
-export type SyncBadgeProps = { ask: { n: number; label: string } | null; quiet: { n: number; label: string } | null };
+export type SyncBadgeProps = { ask: { n: number; label: string } | null };
 /** ヘッダのバッジ。設定の同期が入っているときだけ出す。確認の件数は askCount と競合の和、自動で入った件数は autoUnseen（P1）。 */
 export function syncBadgeOf(store: Store, t: Translate): SyncBadgeProps {
   const c = store.configSync;
-  if (!c || !c.enabled) return { ask: null, quiet: null };
+  if (!c || !c.enabled) return { ask: null };
   const b = presentSyncBadges(c);
-  return { ask: b.ask === null ? null : { n: b.ask, label: t('configKindsUi.badge.ask', { n: b.ask }) }, quiet: b.quiet === null ? null : { n: b.quiet, label: t('configKindsUi.badge.quiet', { n: b.quiet }) } };
+  return { ask: b.ask === null ? null : { n: b.ask, label: t('configKindsUi.badge.ask', { n: b.ask }) } };
 }
 
 function syncProps(store: Store, now: number, tz?: string): SyncProps {
@@ -229,7 +229,7 @@ function syncProps(store: Store, now: number, tz?: string): SyncProps {
   const sweepPending = count(store.sync?.sweepPending ?? undefined, 'header.sync.sweepPending');
   const skipped = count(store.sync?.skipped.length, 'header.sync.skipped');
   const text = [label, pending, sweepPending, skipped].filter((x): x is string => x !== null && x !== '').join(t('header.sync.separator'));
-  return { visible: store.sync !== null, state: s.kind, label, title: store.sync === null ? '' : t('header.sync.title', { text }), pending, sweepPending, skipped, reason, once, ...(badge.ask || badge.quiet ? { badge } : {}) };
+  return { visible: store.sync !== null, state: s.kind, label, title: store.sync === null ? '' : t('header.sync.title', { text }), pending, sweepPending, skipped, reason, once, ...(badge.ask ? { badge } : {}) };
 }
 
 type NavDef = { route: Route; label: string; matches: string[] };
@@ -510,7 +510,7 @@ export function presentShell(state: State, store: Store, now: number, tz?: strin
     const home = n.route.name === 'home';
     return { route: n.route, label: n.label, current: n.matches.includes(s.name), count: home ? waiting + unread : 0, waiting: home ? waiting : 0, unread: home ? unread : 0 };
   };
-  return { approvals: presentDeleteApprovals(store, t), orchestrator: presentOrchestrator(store, t), orchNav: presentOrchestratorNav(store, t), history: state.history, sidebarCollapsed: state.sidebarCollapsed, sidebarWidth: state.sidebarWidth, orchestratorWidth: state.orchestratorWidth, wide: s.name === 'session', nav: navDefs(t).map(item), foot: footDefs(t).map(item), conn: connProps(state, store, now), index: idx, indexLabel, usage, account, sync: syncProps(store, now, tz), notices: presentNotices(state, store, now, tz), newSession: newSessionTarget(state, store), live: sideLive(state, store, now) };
+  return { orchestrator: presentOrchestrator(store, t), orchNav: presentOrchestratorNav(store, t), history: state.history, sidebarCollapsed: state.sidebarCollapsed, sidebarWidth: state.sidebarWidth, orchestratorWidth: state.orchestratorWidth, wide: s.name === 'session', nav: navDefs(t).map(item), foot: footDefs(t).map(item), conn: connProps(state, store, now), index: idx, indexLabel, usage, account, sync: syncProps(store, now, tz), notices: presentNotices(state, store, now, tz), newSession: newSessionTarget(state, store), away: presentAway(store, now), live: sideLive(state, store, now) };
 }
 
 /** 行の ctx。量があるときだけ持たせる。 */

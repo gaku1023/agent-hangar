@@ -86,6 +86,25 @@ describe('planLocalModels', () => {
     expect(planLocalModels(input({ memLimitBytes: 8 * GB }))).toEqual({ actions: [{ kind: 'load', model: 'qwen', to: 65_536 }], ask: null });
   });
 
+  it('起動後に回すモデル（later）が手で短く載っていても、聞かずにそのままにする（#882）', () => {
+    const wanted = [{ model: 'qwen', uses: ['$session'], limit: null }, { model: 'gemma', uses: ['scout'], limit: null, later: true }];
+    const models = [model('qwen', 16), model('gemma', 4, [{ id: 'gemma', context: 8192 }])];
+    expect(planLocalModels(input({ wanted, models, memLimitBytes: 64 * GB }))).toEqual({ actions: [{ kind: 'load', model: 'qwen', to: 65_536 }], ask: null });
+  });
+
+  it('手で載せたものが場所をふさいでも、起動後に回すモデルの分だけなら聞かずに載せない（#882）', () => {
+    const wanted = [{ model: 'qwen', uses: ['$session'], limit: null }, { model: 'gemma', uses: ['scout'], limit: null, later: true }];
+    const models = [model('qwen', 16, [{ id: 'qwen', context: 65_536 }]), model('gemma', 4), model('big', 8, [{ id: 'big', context: 4096 }])];
+    expect(planLocalModels(input({ wanted, models }))).toEqual({ actions: [], ask: null });
+  });
+
+  it('会話の始まりに要るモデルが手で載せたものにふさがれたら、これまでどおり聞く', () => {
+    const wanted = [{ model: 'qwen', uses: ['$session'], limit: null }, { model: 'gemma', uses: ['scout'], limit: null, later: true }];
+    const models = [model('qwen', 16), model('gemma', 2), model('big', 12, [{ id: 'big', context: 4096 }])];
+    const p = planLocalModels(input({ wanted, models }));
+    expect(p.ask).toMatchObject({ kind: 'unload-manual', model: 'qwen', blocking: [{ instanceId: 'big' }] });
+  });
+
   it('LM Studio が持っていないモデルは飛ばす', () => {
     expect(planLocalModels(input({ wanted: [{ model: 'nope', uses: ['$session'], limit: null }] }))).toEqual({ actions: [], ask: null });
   });

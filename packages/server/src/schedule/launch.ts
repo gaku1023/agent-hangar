@@ -48,7 +48,9 @@ export async function launchScheduled(deps: ToolDeps, s: { prompt: string; targe
       ...(t.effort ? { effort: t.effort } : {}), ...(t.permissionMode ? { permission_mode: t.permissionMode } : {}),
       ...(t.worktree ? { worktree: worktreeForRun(t.worktree, s.plannedAt) } : {}), ...(t.addDirs?.length ? { add_dirs: t.addDirs } : {}),
       ...(t.mode ? { mode: t.mode } : {}), ...(t.autoApprove ? { auto_approve: true } : {}), ...(t.cwd ? { cwd: t.cwd } : {}),
-    }) as { session_id: string };
+    }) as { session_id?: string; status?: string };
+    // 準備の途中で利用者の確認が要る起動は、答えを待つ承認待ちになり、会話はまだ無い。この回は失敗として残し、答えたあとの起動は承認待ちの側が行う（#882）。
+    if (r.status === 'pending_approval' || !r.session_id) throw new MessageError(msg('schedules.error.launchPending'));
     return { sessionId: r.session_id };
   }
   const id = s.target.sessionId;

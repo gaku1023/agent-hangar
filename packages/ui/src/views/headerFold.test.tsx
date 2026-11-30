@@ -56,7 +56,7 @@ describe('chooseFoldLevel（どこまで折りたたむか）', () => {
 
 const usage = { fiveHour: 48, sevenDay: 12, fiveHourResets: null, sevenDayResets: null, updatedLabel: '3 分前' };
 const sync = syncFixture({ pending: '未送信の変更 6', sweepPending: '未送信のトランスクリプト 44', skipped: '送信に失敗したトランスクリプト 2' });
-const props = { approvals: null, live: { count: 0, ids: [], rows: [], groups: [], pins: [] }, history: { back: false, forward: false }, sidebarCollapsed: false, sidebarWidth: 208, wide: false, nav: [], foot: [], conn: { visible: false, staleLabel: '', retryLabel: '', hard: false, desktop: false }, index: { phase: 'idle' as const, done: 0, total: 0 }, indexLabel: '索引 10 / 200 件', usage, sync, notices: { rows: [], unread: 0, keys: [], label: '通知' }, account: null, newSession: {} };
+const props = { away: { on: false, ring: null }, live: { count: 0, ids: [], rows: [], groups: [], pins: [] }, history: { back: false, forward: false }, sidebarCollapsed: false, sidebarWidth: 208, wide: false, nav: [], foot: [], conn: { visible: false, staleLabel: '', retryLabel: '', hard: false, desktop: false }, index: { phase: 'idle' as const, done: 0, total: 0 }, indexLabel: '索引 10 / 200 件', usage, sync, notices: { rows: [], unread: 0, keys: [], label: '通知' }, account: null, newSession: {} };
 /** アカウントが 2 件あるときのヘッダ。計器は shown（会社）の値で作る。 */
 const accountList = presentAccounts({ ...initialStore(), accounts: accountsFixture }, 0);
 const withAccount = { ...props, account: { shown: accountList[0]!, list: accountList, sessionId: null, working: false } };
@@ -69,30 +69,32 @@ const renderShell = (account = false) => render(<ActionRoot onAction={() => {}}>
 const ORDER: [string, number][] = [
   ['.progress', 1],
   ['.sync-count', 2],
-  ['.gauge-bar', 3],
+  ['.away-label', 3],
   ['.search-pill-label', 4],
   ['.search-kbd', 4],
   ['.search-pill-hint', 4],
   ['.sync-label-text', 5],
   ['.new-session .btn-label', 6],
-  ['.gauges', 7],
+  // 使用量の棒は、文字の部品を全部折りたたんでから折りたたむ（2026-11-30）。
+  ['.gauge-bar', 7],
+  ['.gauges', 8],
 ];
 /** アカウントがあるときだけ現れる部品で、折りたたむもの。名前は折りたたまず末尾を縮めるので、無い。 */
 const ACCOUNT_ORDER: [string, number][] = [];
 /** どの段でも折りたたまない部品。 */
-const KEPT = ['.search-pill', '.sync', '.sync-label', '.sync-dot', '.sync-skipped', '.gauge-key', '.gauge-num', '.new-session'];
+const KEPT = ['.search-pill', '.sync', '.sync-label', '.sync-dot', '.sync-skipped', '.gauge-key', '.gauge-num', '.new-session', '.away'];
 /** アカウントがあるとき、どの段でも折りたたまない部品。エージェントの印と、アカウントの色の名前は、いちばん奥の段でも残る。 */
 const ACCOUNT_KEPT = ['.account-switch', '.account-face-agent', '.account-name', '.account-caret'];
 
 describe('applyFold（段ごとに付く折りたたんだ印）', () => {
   it('段の数は、折りたたむ部品の組の数である', () => {
-    expect(FOLD_LEVELS).toBe(7);
+    expect(FOLD_LEVELS).toBe(8);
   });
   // アカウントが 1 件以下のときは、ヘッダに account の部品が無く、段は何も折りたたまない。ほかの部品の順は変わらない。
   for (const account of [false, true]) {
     const order = account ? [...ORDER, ...ACCOUNT_ORDER] : ORDER;
     const kept = account ? [...KEPT, ...ACCOUNT_KEPT] : KEPT;
-    for (let level = 0; level <= 7; level++) {
+    for (let level = 0; level <= 8; level++) {
       it(`${account ? 'アカウントあり' : 'アカウントなし'}・段 ${level} では、その段までの部品にだけ印が付く`, () => {
         const { container } = renderShell(account);
         const row = container.querySelector<HTMLElement>('.header-row')!;
@@ -110,7 +112,7 @@ describe('applyFold（段ごとに付く折りたたんだ印）', () => {
   it('段を戻すと印を外す', () => {
     const { container } = renderShell(true);
     const row = container.querySelector<HTMLElement>('.header-row')!;
-    applyFold(row, 7);
+    applyFold(row, 8);
     applyFold(row, 0);
     expect(row.querySelectorAll('[data-folded]')).toHaveLength(0);
   });
@@ -190,10 +192,11 @@ describe('useHeaderFold（測って折りたたむ）', () => {
     fakeLayout(row, () => width);
     width = 820;
     act(() => { for (const cb of roCallbacks) cb(); });
-    // 折りたたんだ段の数だけ、行が 60px ずつ縮む。1000 − 60 × 段 ≤ 820 になる最初の段は 3 である（段 3 では索引、同期の件数、ゲージの棒を折りたたむ）。
+    // 折りたたんだ段の数だけ、行が 60px ずつ縮む。1000 − 60 × 段 ≤ 820 になる最初の段は 3 である（段 3 では索引、同期の件数、「任せる」の文字を折りたたむ）。
     expect(row).toHaveAttribute('data-fold-level', '3');
     expect(row.querySelector('.sync-count')).toHaveAttribute('data-folded');
-    expect(row.querySelector('.gauge-bar')).toHaveAttribute('data-folded');
+    expect(row.querySelector('.away-label')).toHaveAttribute('data-folded');
+    expect(row.querySelector('.gauge-bar')).not.toHaveAttribute('data-folded');
     expect(row.querySelector('.search-pill-label')).not.toHaveAttribute('data-folded');
     expect(row).not.toHaveAttribute('data-fold-measuring');
     width = 1100;

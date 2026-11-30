@@ -66,9 +66,9 @@ describe('ヘッダのバッジの件数', () => {
   });
   it('ヘッダの SyncProps に載る。同期が切のときは出さない', () => {
     const t = translatorOf(initialStore());
-    expect(syncBadgeOf(storeOf(dto({ askCount: 1, autoUnseen: 2 }), settings()), t)).toMatchObject({ ask: { n: 1 }, quiet: { n: 2 } });
-    expect(syncBadgeOf(storeOf(dto({ enabled: false, askCount: 1, autoUnseen: 2 }), settings()), t)).toEqual({ ask: null, quiet: null });
-    expect(syncBadgeOf(storeOf(null, settings()), t)).toEqual({ ask: null, quiet: null });
+    expect(syncBadgeOf(storeOf(dto({ askCount: 1, autoUnseen: 2 }), settings()), t)).toEqual({ ask: { n: 1, label: expect.any(String) } });
+    expect(syncBadgeOf(storeOf(dto({ enabled: false, askCount: 1, autoUnseen: 2 }), settings()), t)).toEqual({ ask: null });
+    expect(syncBadgeOf(storeOf(null, settings()), t)).toEqual({ ask: null });
   });
 });
 

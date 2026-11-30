@@ -27,7 +27,6 @@ export const configKindsUiKeys = {
   'configKindsUi.history.undoBatch': [],
   'configKindsUi.history.undoItem': ['name'],
   'configKindsUi.badge.ask': ['n'],
-  'configKindsUi.badge.quiet': ['n'],
   'configKindsUi.first.write': [],
   'configKindsUi.first.links': [],
   'configKindsUi.first.allMine': [],

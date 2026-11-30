@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>右下の承認 試作</title>
+<style>
+:root{
+  --bg:#eef1f7; --surface:#fff; --line:#eceef5; --line-strong:#d9dbe6; --ink:#1c1b2e; --muted:#6b6d85;
+  --accent:#4a63e8; --waiting:#a2452f; --error:#b3261e; --paused:#a87a12; --done:#2f8a57;
+  --u:4px; --fs-xs:11px; --fs-sm:12px; --fs:13px; --r:8px; --r-lg:12px;
+  --glass-edge: inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(255,255,255,.5);
+  --ease-out:cubic-bezier(.16,1,.3,1); --dur-in:220ms; --dur-out:200ms; --dur-away:140ms;
+  font-family:'Inter','Hiragino Sans','Hiragino Kaku Gothic ProN',sans-serif; color:var(--ink);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe3ec;font-size:var(--fs)}
+.chrome{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:12px 20px;background:#1c1b2e;color:#fff;font-size:13px}
+.chrome b{font-weight:700;margin-right:4px}
+.seg{display:inline-flex;border:1px solid #4a4a66;border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;color:#cfd0e6;padding:6px 12px;font:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:#4a63e8;color:#fff}
+.chrome .act{border:1px solid #4a4a66;background:none;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+.stage{padding:20px;display:flex;justify-content:center}
+.win{position:relative;width:1280px;height:820px;background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(30,40,90,.4);display:grid;grid-template-columns:240px 1fr;grid-template-rows:44px 1fr}
+.hdr{grid-column:1/3;background:rgba(255,255,255,.6);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 16px;gap:10px;font-weight:600}
+.hdr i{width:22px;height:22px;border-radius:6px;background:var(--accent);display:inline-block}
+.side{border-right:1px solid var(--line);padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.side .row{height:28px;border-radius:6px;background:rgba(255,255,255,.55);display:flex;align-items:center;gap:8px;padding:0 8px;font-size:12px;color:var(--muted)}
+.side .row .d{width:7px;height:7px;border-radius:50%;background:#bbb}
+.side .row .d.w{background:var(--waiting)}
+.main{padding:24px 48px;overflow:hidden}
+.main h2{margin:0 0 18px;font-size:18px}
+.bubble{background:var(--surface);border-radius:12px;padding:14px 16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(30,40,90,.06);max-width:760px}
+.bar{height:9px;border-radius:5px;background:#e6e8f0;margin:7px 0}
+
+/* 右下 */
+.toasts{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;align-items:flex-end;z-index:5;max-height:calc(100% - 70px)}
+.card{--k:var(--waiting);position:relative;width:360px;margin-top:8px;border-radius:var(--r-lg);background:rgba(255,255,255,.95);backdrop-filter:blur(14px);box-shadow:var(--glass-edge),0 0 0 1px color-mix(in srgb,var(--k) 24%,transparent),0 14px 28px -10px rgba(30,40,90,.35);text-align:left}
+.card.enter{animation:slideIn var(--dur-in) var(--ease-out)}
+@keyframes slideIn{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
+.clip{overflow:hidden;border-radius:var(--r-lg)}
+.head{display:flex;align-items:center;gap:6px;padding:6px 14px;font-size:var(--fs-xs);font-weight:700;letter-spacing:.02em;color:var(--k);background:color-mix(in srgb,var(--k) 10%,transparent)}
+.head .dot{width:7px;height:7px;border-radius:50%;background:var(--k);flex:none}
+.head .who{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.head .end{margin-left:auto;font-weight:600;color:var(--muted);flex:none}
+.head svg{width:13px;height:13px;flex:none}
+.body{padding:9px 14px 11px}
+.title{font-size:13px;line-height:1.45}
+.sub{font-size:12px;color:var(--muted);margin-top:2px}
+code{font-family:'JetBrains Mono',Menlo,monospace;font-size:12px;background:#f3f4f8;border-radius:4px;padding:1px 5px}
+.acts{display:flex;gap:8px;margin-top:10px;align-items:center}
+.btn{border:1px solid var(--line-strong);background:#fff;border-radius:7px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{background:var(--error);border-color:var(--error);color:#fff}
+.btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+.sas{display:flex;gap:10px;align-items:baseline;margin-top:6px;font-size:12px;color:var(--muted)}
+.sas b{font-family:'JetBrains Mono',Menlo,monospace;font-size:18px;color:var(--ink);letter-spacing:.06em}
+.pill{border:0;border-radius:999px;padding:5px 12px;margin-top:8px;background:rgba(255,255,255,.9);box-shadow:var(--glass-edge),0 6px 14px -8px rgba(30,40,90,.3);font:inherit;font-size:12px;color:var(--waiting);cursor:pointer}
+button.card{border:0;padding:0;font:inherit;color:inherit;display:block}
+.waiting{cursor:pointer}
+.waiting:hover{background:#fff}
+
+/* 削除の束 */
+.toggle{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;font:inherit;cursor:pointer;color:inherit;text-align:left;width:100%}
+.toggle .chev{margin-left:auto;transition:transform var(--dur-out) var(--ease-out);color:var(--muted)}
+.toggle[aria-expanded=true] .chev{transform:rotate(180deg)}
+.list{overflow:hidden}
+.list ul,.side-panel ul{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--line)}
+.list li,.side-panel li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px}
+.list li .n,.side-panel li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list li .f,.side-panel li .f{color:var(--muted);flex:none}
+.list li.off .n,.side-panel li.off .n{color:var(--muted);text-decoration:line-through}
+.list .grp,.side-panel .grp{font-size:11px;font-weight:700;color:var(--muted);padding:8px 0 2px}
+/* 開き方 ②：左の面 */
+.side-panel{position:absolute;right:calc(100% + 8px);bottom:0;width:320px;border-radius:var(--r-lg);background:rgba(255,255,255,.97);box-shadow:var(--glass-edge),0 0 0 1px color-mix(in srgb,var(--k) 24%,transparent),0 14px 28px -10px rgba(30,40,90,.35);padding:4px 14px 10px;transform-origin:right bottom}
+.side-panel ul{border-top:0;margin-top:0}
+.side-panel li:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+<div class="chrome">
+  <span><b>上限</b><span class="seg" id="l"><button data-l="none">上限なし</button><button data-l="here">3 枚</button></span></span>
+  <span><b>件数</b><span class="seg" id="s"><button data-s="few">少ない</button><button data-s="many">多い</button></span></span>
+  <button class="act" id="add">削除の依頼が届く</button>
+  <button class="act" id="reset">初めから</button>
+</div>
+<div class="stage">
+  <div class="win">
+    <div class="hdr"><i></i>Hangar</div>
+    <div class="side">
+      <div class="row"><span class="d w"></span>決済の上限のテスト</div>
+      <div class="row"><span class="d w"></span>README の撮り直し</div>
+      <div class="row"><span class="d"></span>同期の調査</div>
+      <div class="row"><span class="d"></span>統括</div>
+      <div class="row"><span class="d"></span>リリースノートの下書き</div>
+    </div>
+    <div class="main">
+      <h2>同期の調査</h2>
+      <div class="bubble"><div class="bar" style="width:62%"></div><div class="bar" style="width:88%"></div><div class="bar" style="width:40%"></div></div>
+      <div class="bubble"><div class="bar" style="width:90%"></div><div class="bar" style="width:76%"></div><div class="bar" style="width:84%"></div><div class="bar" style="width:52%"></div></div>
+      <div class="bubble"><div class="bar" style="width:70%"></div><div class="bar" style="width:35%"></div></div>
+      <div class="bubble"><div class="bar" style="width:82%"></div><div class="bar" style="width:91%"></div><div class="bar" style="width:66%"></div></div>
+    </div>
+    <div class="toasts" id="toasts"></div>
+  </div>
+</div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const TRASH = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
+const CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10l4-4 4 4"/></svg>';
+
+const POOL = [
+  { id: 'd1', name: '古い試作の会話', facts: 'agent-hangar・12 ターン', from: '統括' },
+  { id: 'd2', name: 'スクリーンショットの撮影', facts: 'agent-hangar・4 ターン', from: '統括' },
+  { id: 'd3', name: '依存の更新を試す', facts: 'tools・31 ターン', from: '統括' },
+  { id: 'd4', name: '一時的な検証', facts: '7 ターン', from: '整理の会話' },
+  { id: 'd5', name: 'ログの読み取り', facts: 'agent-hangar・2 ターン', from: '整理の会話' },
+];
+let st;
+function reset() {
+  const many = mode.s === 'many';
+  st = {
+    dels: POOL.slice(0, many ? 3 : 1).map(x => ({ ...x, on: true, t: many ? 5 : 2 })),
+    open: false, busy: false,
+    waits: many
+      ? [{ id: 'w1', kind: 'perm', name: '決済の上限のテスト', waited: '6 分', tool: 'Bash', cmd: 'npm run migrate', t: 1 },
+         { id: 'w2', name: 'README の撮り直し', waited: '4 分', q: 'mobile の画面も撮り直しますか', t: 3 },
+         { id: 'w3', name: '依存の調査', waited: '2 分', q: 'メジャー版の更新も含めますか', t: 7 },
+         { id: 'w4', name: 'リリースノートの下書き', waited: '1 分', q: '0.24.0 の見出しはこれでよいですか', t: 8 }]
+      : [{ id: 'w2', name: 'README の撮り直し', waited: '4 分', q: 'mobile の画面も撮り直しますか', t: 1 }],
+    more: 0, wide: false,
+    join: many ? { t: 4 } : null,
+    held: many ? { t: 0 } : null,
+    prep: many ? { t: 6 } : null,
+    info: false,
+    prog: false,
+  };
+  seen = new Set();
+  render();
+}
+let mode = { v: 'A', o: '1', s: 'many', l: 'here' };
+let seen = new Set();
+
+function kColor(kind) {
+  if (mode.v === 'A') return 'var(--waiting)';
+  if (kind === 'del') return 'var(--error)';
+  if (mode.v === 'B') return 'var(--waiting)';
+  return { join: 'var(--accent)', held: 'var(--paused)', prep: 'var(--waiting)' }[kind] || 'var(--waiting)';
+}
+
+function cardHTML(item) {
+  const k = `style="--k:${item.kind === 'wait' || item.kind === 'more' ? 'var(--waiting)' : kColor(item.kind)}"`;
+  switch (item.kind) {
+    case 'info': return `<div class="card" style="--k:var(--accent)"><div class="clip"><div class="head"><span class="dot"></span>保存しました</div></div></div>`;
+    case 'prog': return `<div class="card" style="--k:var(--accent)"><div class="clip"><div class="head"><span class="dot"></span>準備中<span>·</span><span class="who">リリースノートの下書き</span><span class="end">0:12</span></div><div class="body"><div class="title">ログインを確認しています</div></div></div></div>`;
+    case 'more': return st.wide ? `<button class="pill" data-pill>閉じる</button>` : mode.l === 'home' ? `<button class="pill" data-pill>ほか ${st.more} 件をホームで見る</button>` : `<button class="pill" data-pill>ほか ${st.more} 件</button>`;
+    case 'wait': {
+      const w = item.w;
+      return `<button class="card waiting" ${k}><div class="clip"><div class="head"><span class="dot"></span>${w.kind === 'perm' ? '許可待ち' : '入力待ち'}<span>·</span><span class="who">${w.name}</span><span class="end">${w.waited}</span></div><div class="body"><div class="title">${w.kind === 'perm' ? `${w.tool} <code>${w.cmd}</code>` : w.q}</div></div></div></button>`;
+    }
+    case 'join': return `<div class="card" ${k}><div class="clip"><div class="head"><span class="dot"></span>参加リクエスト</div><div class="body"><div class="title">MacBook-Air から参加リクエストを受信しました</div><div class="sub">macOS</div><div class="sas">確認コード<b>482 913</b></div><div class="acts"><button class="btn primary">確認する</button><button class="btn ghost">拒否</button></div></div></div></div>`;
+    case 'held': return `<div class="card" ${k}><div class="clip"><div class="head"><span class="dot"></span>溜まったイベント<span class="end">3 件</span></div><div class="body"><div class="title">PR のレビュー · CI の失敗</div><div class="acts"><button class="btn primary">すべて実行</button><button class="btn">選ぶ</button></div></div></div></div>`;
+    case 'prep': return `<div class="card" ${k}><div class="clip"><div class="head"><span class="dot"></span>起動前の確認<span>·</span><span class="who">ログの集計</span></div><div class="body"><div class="title">このフォルダを信頼して起動しますか</div><div class="sub"><code>~/workspace/tools</code></div><div class="acts"><button class="btn primary">信頼して起動</button><button class="btn ghost">やめる</button></div></div></div></div>`;
+    case 'del': return delHTML(k);
+  }
+}
+
+function delHTML(k) {
+  const d = st.dels, on = d.filter(x => x.on).length;
+  const froms = [...new Set(d.map(x => x.from))];
+  const from = froms.length > 1 ? `${froms.length} 件の会話` : froms[0];
+  const preview = d.length === 1 ? d[0].name : `${d[0].name} ほか ${d.length - 1}`;
+  const rows = froms.map(f => (froms.length > 1 ? `<li class="grp">${f}</li>` : '') + d.filter(x => x.from === f).map(x => `<li class="${x.on ? '' : 'off'}" data-row="${x.id}"><input type="checkbox" ${x.on ? 'checked' : ''} data-chk="${x.id}"><span class="n">${x.name}</span><span class="f">${x.facts}</span></li>`).join('')).join('');
+  const list = `<ul>${rows}</ul>`;
+  const single = d.length === 1;
+  const titleRow = single
+    ? `<div class="title">${d[0].name}</div><div class="sub">${d[0].facts}</div>`
+    : `<button class="toggle" data-toggle aria-expanded="${st.open}"><span class="title">${preview}</span>${CHEV}</button>`;
+  const inner = mode.o === '1' && !single ? `<div class="list" data-list ${st.open ? '' : 'hidden'}>${list}</div>` : '';
+  const panel = mode.o === '2' && !single && st.open ? `<div class="side-panel" data-panel>${list}</div>` : '';
+  const go = st.busy ? 'ゴミ箱へ移動中…' : single ? 'ゴミ箱へ移動' : `${on} 件をゴミ箱へ`;
+  return `<div class="card" data-del ${k}>${panel}<div class="clip"><div class="head">${TRASH}削除の依頼<span>·</span><span class="who">${from}</span>${single ? '' : `<span class="end">${d.length} 件</span>`}</div><div class="body">${titleRow}${inner}<div class="acts"><button class="btn danger" data-go ${on === 0 || st.busy ? 'disabled' : ''}>${go}</button><button class="btn" data-keep>残す</button></div></div></div></div>`;
+}
+
+function items() {
+  const top = [];
+  if (st.info) top.push({ key: 'info', kind: 'info' });
+  if (st.prog) top.push({ key: 'prog', kind: 'prog' });
+  const approvals = [];
+  if (st.held) approvals.push({ key: 'held', kind: 'held', t: st.held.t });
+  if (st.join) approvals.push({ key: 'join', kind: 'join', t: st.join.t });
+  if (st.prep) approvals.push({ key: 'prep', kind: 'prep', t: st.prep.t });
+  if (st.dels.length) approvals.push({ key: 'del', kind: 'del', t: Math.min(...st.dels.map(x => x.t)) });
+  const waits = st.waits.map(w => ({ key: 'w:' + w.id, kind: 'wait', w, t: w.t }));
+  let shown = [...approvals, ...waits];
+  let hidden = 0;
+  if (mode.l !== 'none' && !st.wide) {
+    const q = [...shown].sort((a, b) => a.t - b.t);
+    const keep = new Set(q.slice(0, 3).map(i => i.key));
+    hidden = q.length - keep.size;
+    shown = shown.filter(i => keep.has(i.key));
+  }
+  st.more = hidden;
+  const pill = [];
+  return [...top, ...pill, ...shown];
+}
+
+function render() {
+  const box = $('#toasts');
+  const prev = new Map([...box.children].map(el => [el.dataset.key, el.getBoundingClientRect().top]));
+  const list = items();
+  box.innerHTML = list.map(i => cardHTML(i).replace(/^<(\w+)/, `<$1 data-key="${i.key}"`)).join('');
+  for (const el of box.children) {
+    const key = el.dataset.key;
+    if (!seen.has(key)) { el.classList.add('enter'); }
+    else if (prev.has(key)) {
+      const dy = prev.get(key) - el.getBoundingClientRect().top;
+      if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' });
+    }
+  }
+  seen = new Set(list.map(i => i.key));
+  wire(); wireExtra();
+}
+
+function grow(el, axis = 'height') {
+  const h = el.scrollHeight;
+  el.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' });
+}
+async function collapse(el) {
+  const h = el.offsetHeight;
+  await el.animate([{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' }).finished;
+}
+async function exitCard(el) {
+  el.style.overflow = 'hidden';
+  const h = el.offsetHeight;
+  await Promise.all([
+    el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(28px)', opacity: 0 }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished,
+    el.animate([{ height: h + 'px', marginTop: '8px' }, { height: '0px', marginTop: '0px' }], { duration: 200, delay: 60, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' }).finished,
+  ]);
+}
+
+function wire() {
+  const del = $('[data-del]');
+  if (del) {
+    const tg = $('[data-toggle]', del);
+    if (tg) tg.onclick = async () => {
+      if (mode.o === '1') {
+        const l = $('[data-list]', del);
+        if (st.open) { await collapse(l); st.open = false; l.hidden = true; tg.setAttribute('aria-expanded', 'false'); }
+        else { st.open = true; l.hidden = false; tg.setAttribute('aria-expanded', 'true'); grow(l); }
+      } else {
+        const p = $('[data-panel]', del);
+        if (st.open && p) { await p.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(12px) scale(.98)' }], { duration: 140, fill: 'forwards' }).finished; st.open = false; render(); }
+        else { st.open = true; render(); const np = $('[data-panel]'); np && np.animate([{ opacity: 0, transform: 'translateX(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.16,1,.3,1)' }); }
+      }
+    };
+    for (const c of del.querySelectorAll('[data-chk]')) c.onchange = () => {
+      const x = st.dels.find(d => d.id === c.dataset.chk); x.on = c.checked;
+      c.closest('li').classList.toggle('off', !c.checked);
+      const on = st.dels.filter(d => d.on).length;
+      const go = $('[data-go]', del); go.textContent = `${on} 件をゴミ箱へ`; go.disabled = on === 0;
+    };
+    $('[data-go]', del).onclick = async () => {
+      st.busy = true; const go = $('[data-go]', del); go.textContent = 'ゴミ箱へ移動中…'; go.disabled = true;
+      await new Promise(r => setTimeout(r, 700));
+      await exitCard(del); st.dels = []; st.open = false; st.busy = false; render();
+    };
+    $('[data-keep]', del).onclick = async () => { await exitCard(del); st.dels = []; st.open = false; render(); };
+  }
+  for (const b of document.querySelectorAll('#toasts .btn:not([data-go]):not([data-keep])')) b.onclick = async () => {
+    const card = b.closest('.card'); const key = card.dataset.key;
+    await exitCard(card); st[key] = null; render();
+  };
+}
+
+function wireExtra() {
+  const pill = $('[data-pill]');
+  if (pill) pill.onclick = () => { if (mode.l === 'home') return; st.wide = !st.wide; render(); };
+  for (const w of document.querySelectorAll('#toasts .waiting')) w.onclick = async () => {
+    const id = w.dataset.key.slice(2); await exitCard(w); st.waits = st.waits.filter(x => x.id !== id); render();
+  };
+}
+function setSeg(id, attr, val) {
+  for (const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(b.dataset[attr] === val));
+}
+for (const [id, attr] of [['l', 'l'], ['s', 's']]) {
+  for (const b of document.querySelectorAll(`#${id} button`)) b.onclick = () => {
+    mode[attr] = b.dataset[attr]; setSeg(id, attr, mode[attr]);
+    if (attr === 's') reset(); else { st.open = false; st.wide = false; render(); }
+  };
+  setSeg(id, attr, mode[attr]);
+}
+$('#add').onclick = () => {
+  const next = POOL.find(p => !st.dels.some(d => d.id === p.id));
+  if (!next) return;
+  st.dels.push({ ...next, on: true, t: 9 });
+  render();
+  const del = $('[data-del]');
+  if (st.dels.length > 1 && del) del.animate([{ transform: 'translateX(-6px)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.16,1,.3,1)' });
+};
+$('#reset').onclick = reset;
+reset();
+</script>
+</body>
+</html>

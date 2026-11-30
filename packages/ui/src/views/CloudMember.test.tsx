@@ -170,9 +170,9 @@ describe('PC を追加（試作 A1）', () => {
 
   it('参加リクエストの通知の中身は、確認コードを区切って出す（右下の通知）', () => {
     const p = presentToasts(initialState(), { ...initialStore(), cloudMember: { ...initialCloudMember(), add: requested } }, NOW);
-    expect(p.join).toEqual({ name: 'pc-b', os: 'Windows', sas: '418 207' });
+    expect(p.attention).toEqual([{ kind: 'join', card: { name: 'pc-b', os: 'Windows', sas: '418 207' } }]);
     const onSettings = presentToasts({ ...initialState(), screen: { name: 'settings', at: 'cloud' } }, { ...initialStore(), cloudMember: { ...initialCloudMember(), add: requested } }, NOW);
-    expect(onSettings.join).toBeNull();
+    expect(onSettings.attention).toEqual([]);
   });
 });
 

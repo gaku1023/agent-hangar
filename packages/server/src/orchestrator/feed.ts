@@ -63,6 +63,12 @@ export type OrchestratorFeedDeps = {
   involved(orchestratorId: string, sessionId: string): boolean;
   /** ミュートの会話か。ミュートの会話は出来事にしない（スヌーズは出す）。 */
   muted?(sessionId: string): boolean;
+  /**
+   * 統括が使用制限で止まっているか（session_limits の行がある。リセットの前も後も）。
+   * 真の間は出来事を渡さず保留する。止まっている統括に渡すと、続きの指示より先に出来事が入り、また使用制限に当たるためである。
+   * 自動の続き（sessions/limitResume.ts）を送ると、索引がその指示を読んで行を消すので、その後に渡す。
+   */
+  limited?(orchestratorId: string): boolean;
   /** その会話の終わりを統括へ伝えた（送った印を使い切る）。 */
   reported?(orchestratorId: string, sessionId: string): void;
   /** 統括の入力欄が空か。読めなければ投げるか false（渡さない側）。 */
@@ -250,6 +256,11 @@ export class OrchestratorFeed {
     }
   }
 
+  /** 統括が使用制限で止まっているか。読めなければ止まっていない（渡す側）に倒す。 */
+  private isLimited(id: string): boolean {
+    try { return this.deps.limited?.(id) === true; } catch { return false; }
+  }
+
   private isMuted(id: string): boolean {
     try { return this.deps.muted?.(id) === true; } catch { return false; }
   }
@@ -353,6 +364,7 @@ export class OrchestratorFeed {
     if (self === null) { this.items = []; return; }
     if (this.settle && (this.settle.sawNonIdle || this.now() - this.settle.at >= (this.deps.settleMs ?? FEED_SETTLE_MS))) this.settle = null;
     if (this.selfStatus !== 'idle' || this.settle) return;
+    if (this.isLimited(self)) return;
     this.delivering = true;
     try {
       let empty = false;

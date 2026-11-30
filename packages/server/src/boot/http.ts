@@ -128,7 +128,7 @@ export function bootHttp(p: {
   events: AppDeps['events'];
   opts: Pick<StartOptions, 'uiDist'>; serverDir: string;
   /** 別の PC への起動の承認待ち（boot/peer.ts）。渡せば、承認の口と、MCP からの承認待ちの預け口を持つ。 */
-  peer?: Pick<PeerParts, 'syncNow'>;
+  peer?: Pick<PeerParts, 'syncNow' | 'callerText' | 'peerApproval'>;
   /** ほかの PC の会話の頼みを受ける部品（boot/peerChat.ts）。渡せば、bootstrap が保留を運ぶ。 */
   peerChat?: { host: Pick<PeerChatHost, 'queued' | 'local' | 'rush'>; asks: Pick<AskWatch, 'snapshot' | 'check'> };
   /** 統括への出来事の送り込み（boot/orchestratorFeed.ts）。渡せば、統括を新しい会話へ切り替えられる（申し送りと引き継ぎを渡す口）。 */
@@ -252,6 +252,22 @@ export function bootHttp(p: {
     publish: (ev) => { delivery.hub.broadcast(ev); },
   });
   attachPeerChatSocket(delivery.sockets, peerChat);
+  // 仮に進めた質問の「変える」を会話へ送る口。この PC の会話はホストの local.send、別の PC の会話は peer chat の send（相手のキューが空くまで預かる）。
+  delivery.held.setPorts({
+    sendLocal: async (sessionId, text) => {
+      if (!p.peerChat) return { ok: false, reason: 'no-host' };
+      const r = await p.peerChat.host.local.send(sessionId, text);
+      return r.ok ? { ok: true } : { ok: false, reason: r.reason };
+    },
+    sendRemote: async (sessionId, text) => {
+      try {
+        const r = await peerChat.op(sessionId, { t: 'send', text });
+        return r.ok ? { ok: true } : { ok: false, reason: r.reason };
+      } catch (e) {
+        return { ok: false, reason: e instanceof Error ? e.constructor.name : 'error' };
+      }
+    },
+  });
   const peerCallOf = (): PeerCallDeps => ({ link: () => (sync.canCarryPeer() ? sync.peerLink() : null), workerOk: () => sync.canCarryPeer(), workerCompat: () => sync.workerCompat(), creator: () => sync.creator(), version: VERSION });
   const app = createApp({
     voice,
@@ -270,7 +286,7 @@ export function bootHttp(p: {
     // 経路と MCP のツールも、起動の管理や要約と同じ言語の関数で文を出す。
     language: home.language,
     updateSettings,
-    live: () => delivery.live.current(), indexer: indexing.indexer, git: indexing.git, hub: delivery.hub, runs: runs.runs, schedules: p.schedules, external: runs.external, usage: runs.usage, digester: delivery.digester, permissionAsks: delivery.permissionAsks, hookDecisions: delivery.hookDecisions, away: delivery.away, asksOf: (provider) => delivery.agents.of(provider).asks, osNotices: delivery.osNotices,
+    live: () => delivery.live.current(), indexer: indexing.indexer, git: indexing.git, hub: delivery.hub, runs: runs.runs, schedules: p.schedules, external: runs.external, usage: runs.usage, digester: delivery.digester, permissionAsks: delivery.permissionAsks, hookDecisions: delivery.hookDecisions, away: delivery.away, held: delivery.held, asksOf: (provider) => delivery.agents.of(provider).asks, osNotices: delivery.osNotices,
     // 保留（UnreadHold）は boot/runs.ts が必ず起動するので、未読の数も保留する。
     holdUnread: true,
     summary: summary.api,
@@ -334,7 +350,7 @@ export function bootHttp(p: {
     codexOptions: (o) => codexOptions.get(o),
     // 「今すぐ試す」を、その会話が最後に動いた PC で起動する（peer/screenWake.ts）。
     ...(p.peer ? { wakeOwner: { ownerOf: (id: string) => ownerOf(home.db, home.device.id, id), wake: (id: string) => wakeOnOwner({ db: home.db, deviceId: home.device.id, peer: peerCallOf(), language: home.language, sync: () => p.peer!.syncNow() }, id) } } : {}),
-    ...(p.peer ? { peerSync: () => p.peer!.syncNow() } : {}),
+    ...(p.peer ? { peerSync: () => p.peer!.syncNow(), callerText: p.peer.callerText, peerApproval: p.peer.peerApproval } : {}),
     peerCall: {
       link: () => (sync.canCarryPeer() ? sync.peerLink() : null),
       workerOk: () => sync.canCarryPeer(),
@@ -343,6 +359,7 @@ export function bootHttp(p: {
       version: VERSION,
     },
     ...(p.peerChat ? { peerQueued: () => p.peerChat!.host.queued(), peerRush: (id: string) => p.peerChat!.host.rush(id) } : {}),
+    limitResumes: runs.limitResume,
     // 統括がこの PC の会話の質問に答える口。ほかの PC の答えと同じ答え手と記録を通す（同じ確認に 2 度打たない）。
     ...(p.peerChat ? { askLocal: p.peerChat.host.local, peerAsks: () => p.peerChat!.asks.snapshot(), askChanged: (id: string) => { p.peerChat!.asks.check(id); } } : {}),
     codexStatus: () => codex.status(),

@@ -114,6 +114,8 @@ export type AppDeps = {
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
   /** 「任せる」（利用者が離れている）の状態（asks/away.ts）。無ければ /api/away を出さない。 */
   away?: Pick<import('../asks/away.ts').AwayState, 'current' | 'set' | 'back'>;
+  /** 仮に進めた質問（asks/held.ts）。無ければ /api/held を出さない。 */
+  held?: Pick<import('../asks/held.ts').HeldAsks, 'list' | 'keep' | 'change' | 'record'>;
   /** hook の受け口（/mcp/s/<id>/hook）が本文を読む口。sessions.provider の値から driver の許可と質問の面を返す。無ければ hook の本文は読まない。 */
   asksOf?: AsksOf;
   /** 統括の keeper（orchestrator/keeper.ts）。パネルの始め直す、止める、再開するが使う。無ければ統括は切とみなす。 */
@@ -151,6 +153,8 @@ export type AppDeps = {
   peerAsks?: () => Record<string, import('@agent-hangar/shared').PeerChatAsk>;
   /** 画面が質問に答えたあと、その会話の確認を読み直して session.ask を流す（boot/askWatch.ts の check）。 */
   askChanged?: (sessionId: string) => void;
+  /** 使用制限のリセットの後に自動で続きを送った会話の束（sessions/limitResume.ts）。bootstrap が最初の状態として運び、画面が閉じる。無ければ運ばず、経路も持たない。 */
+  limitResumes?: { batches(): import('@agent-hangar/shared').LimitResumeBatchDto[]; dismiss(id: string): boolean };
   /** SSH のシェルタブ（remote/service.ts）。無ければ経路を持たず、bootstrap にも載せない。 */
   remoteShell?: Pick<import('../remote/service.ts').RemoteShellService, 'open' | 'close' | 'setHost' | 'tabs' | 'hosts'>;
   /** 保留の先頭を、走っているターンを中断して渡す（peer/chat/host.ts の rush）。端末の下のバナーのボタンが使う。無ければ経路を出さない。 */
@@ -294,6 +298,10 @@ export type AppDeps = {
   shareHome?: string;
   /** 別の PC へ起動する口（peer/caller.ts）。MCP の create_session の device と list_devices が使う。渡さなければ、別の PC は引けない。 */
   peerCall?: PeerCallDeps;
+  /** 呼び出し元の会話へ任意の文を入力として送る口（peer/outbox.ts の enqueueText）。MCP の起動の承認待ちの結果に使う。渡さなければ文は送らない。 */
+  callerText?: import('../mcp/tools.ts').ToolDeps['callerText'];
+  /** 別の PC を指定した起動の承認待ちに答える口と期限切れの後始末（boot/peer.ts）。渡さなければ、その行への答えを断る。 */
+  peerApproval?: import('../mcp/tools.ts').ToolDeps['peerApproval'];
   /** 別の PC の答えを取りに行く（PeerOutbox.sync）。ログインの頼み（POST /api/peer/account-login）が、待つ間に数秒ごとに回す。渡さなければ回さない。 */
   peerSync?: () => Promise<void>;
   /**

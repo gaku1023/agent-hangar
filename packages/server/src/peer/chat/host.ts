@@ -151,6 +151,12 @@ export type PeerChatLocal = {
   currentAsk(sessionId: string): PeerChatAsk | null;
   /** 確認が askId と同じと確かめてから keys と text で答える。答えた PC はこの PC として記録する。 */
   answer(sessionId: string, askId: string, keys: string[], text?: string): Promise<AnswerResult>;
+  /**
+   * この PC の会話へ、この PC から文を送る（仮に進めた質問の「変える」、asks/held.ts）。
+   * ほかの PC の send と同じキューを通るので、作業中ならターンが止まって入力欄が空になるまで預かる。
+   * 動いていない会話、この PC が所有者でない会話には送らない（session-unknown）。ほかの PC からの頼みの入り切りには縛られない。
+   */
+  send(sessionId: string, text: string): Promise<PeerChatReply>;
 };
 
 const refuse = (reason: Extract<PeerChatReply, { ok: false }>['reason']): PeerChatReply => ({ ok: false, reason });
@@ -384,6 +390,10 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     answer(sessionId, askId, keys, text) {
       if (!ownedHere(sessionId)) return Promise.resolve({ ok: false, reason: 'session-unknown' });
       return answerCurrent(sessionId, { deviceId: deps.deviceId, deviceName: deps.deviceName(deps.deviceId) }, askId, keys, text);
+    },
+    send(sessionId, text) {
+      if (!ownedHere(sessionId)) return Promise.resolve(refuse('session-unknown'));
+      return sendOp(sendDeps, null, sessionId, randomUUID(), { deviceId: deps.deviceId, deviceName: deps.deviceName(deps.deviceId) }, text, []);
     },
   };
 

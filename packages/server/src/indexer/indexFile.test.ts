@@ -536,6 +536,20 @@ describe('使用制限（session_limits）', () => {
     indexFile(db, alphaSub(), { deviceId: DEV });
     expect(limit(r.sessionId)).toBeUndefined();
   });
+
+  it('自動の続きの印（auto_sent_at、auto_failed_at）は、同じ行の auto の上げ下げでは残し、新しく当たった行では空に戻す', () => {
+    const r = indexFile(db, alphaMain(), { deviceId: DEV });
+    appendJson(alphaMain().path, limitHit());
+    indexFile(db, alphaMain(), { deviceId: DEV });
+    db.prepare('update session_limits set auto_sent_at = 5, auto_failed_at = 6 where session_id = ?').run(r.sessionId);
+    appendJson(alphaMain().path, info('Usage limit reached · continuing automatically at 1:00pm · esc to cancel'));
+    indexFile(db, alphaMain(), { deviceId: DEV });
+    const marks = () => db.prepare('select auto_sent_at, auto_failed_at from session_limits where session_id = ?').get(r.sessionId);
+    expect(marks()).toEqual({ auto_sent_at: 5, auto_failed_at: 6 });
+    appendJson(alphaMain().path, limitHit('2026-09-01T12:30:00.000Z'));
+    indexFile(db, alphaMain(), { deviceId: DEV });
+    expect(marks()).toEqual({ auto_sent_at: null, auto_failed_at: null });
+  });
 });
 
 describe('他端末のコピーの索引化', () => {

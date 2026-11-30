@@ -13,7 +13,7 @@ const row = (over: Partial<NoticeRow> = {}): NoticeRow => ({
 const rows: NoticeRow[] = [
   row({ key: 'config|unsent|2', kind: 'config', tone: 'warn', icon: 'settings', kindLabel: '設定の同期', title: '送らなかった項目 2 件', detail: '秘密らしい文字列があった項目', when: '昨日', action: { label: '送らなかった項目を開く', send: { type: 'nav.go', to: { name: 'settings', at: 'unsent' } } } }),
   row(),
-  row({ key: 'compat|2.4.2|1 change', kind: 'compat', tone: 'warn', icon: 'link', kindLabel: '互換性', title: '変更点あり', detail: 'Claude Code 2.4.2：変更点 1 件', when: '12 分前', unread: false, action: { label: '詳細を開く', send: { type: 'nav.go', to: { name: 'settings' } } } }),
+  row({ key: 'retention|30|soon', kind: 'retention', tone: 'warn', icon: 'retention', kindLabel: '保持期間', title: '消えかけのトランスクリプト 1 件', detail: null, when: '12 分前', unread: false, action: { label: '保持期間を延ばす…', send: { type: 'nav.go', to: { name: 'settings' } } } }),
 ];
 const props = (over: Partial<NoticesProps> = {}): NoticesProps => ({ rows, unread: 2, keys: rows.map((r) => r.key), label: '通知、未読 2 件', ...over });
 const mount = (p: NoticesProps = props(), onAction = vi.fn()) => {
@@ -62,7 +62,7 @@ describe('Bell：ヘッダーの注意', () => {
     const { bell, onAction } = mount();
     fireEvent.click(bell);
     fireEvent.click(screen.getByRole('button', { name: 'すべて既読にする' }));
-    expect(onAction).toHaveBeenCalledWith({ type: 'notices.read', keys: ['config|unsent|2', 'sync|error|503', 'compat|2.4.2|1 change'] });
+    expect(onAction).toHaveBeenCalledWith({ type: 'notices.read', keys: ['config|unsent|2', 'sync|error|503', 'retention|30|soon'] });
   });
   it('未読が無ければ「すべて既読にする」は押せない', () => {
     const { bell } = mount(props({ unread: 0, label: '通知', rows: rows.map((r) => ({ ...r, unread: false })) }));
@@ -82,7 +82,7 @@ describe('Bell：ヘッダーの注意', () => {
   it('既読の行を開いても、もう一度既読にはしない', () => {
     const { bell, onAction } = mount();
     fireEvent.click(bell);
-    fireEvent.click(screen.getByRole('button', { name: '詳細を開く' }));
+    fireEvent.click(screen.getByRole('button', { name: '保持期間を延ばす…' }));
     expect(onAction.mock.calls.map((c) => c[0])).toEqual([{ type: 'nav.go', to: { name: 'settings' } }]);
   });
   it('中身が 1 件も無いときは、注意そのものを描かない', () => {

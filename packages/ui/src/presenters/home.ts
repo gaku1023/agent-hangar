@@ -80,7 +80,13 @@ export type UnreadCard = { id: string; name: string; projectName: string | null;
  * バナーの引き出しの行になる 5 つの群の中身。要対応（入力待ちと今日戻る）、未読、確認待ち、実行中である。
  * 引き出しの行は presentHomeBand が作る。
  */
-export type HomeCards = { attention: AttentionCard[]; returning: ReturnCard[]; confirm: ConfirmCard[]; running: RunningCard[]; /** 未読の会話。無ければ空として読む。 */ unread?: UnreadCard[] };
+/**
+ * 見直しのカードが描く値（views/HeldReview.tsx）。仮に進んだ質問 1 回分で、context は質問の直前の説明、chosen は仮に選んだ選択肢の label（推奨が無ければ null）。
+ */
+export type HeldReview = { id: string; sessionId: string; context: string | null; questions: { header: string | null; question: string; options: { label: string; description: string | null }[]; chosen: string | null }[] };
+/** ホームの要対応の、仮に進んだ質問の 1 件。age は仮に進んでからの経過。 */
+export type HeldCard = { id: string; sessionId: string; name: string; projectName: string | null; age: string; review: HeldReview };
+export type HomeCards = { /** 仮に進んだ質問（古い順）。無ければ空として読む。 */ held?: HeldCard[]; attention: AttentionCard[]; returning: ReturnCard[]; confirm: ConfirmCard[]; running: RunningCard[]; /** 未読の会話。無ければ空として読む。 */ unread?: UnreadCard[] };
 
 /** 使用制限の 1 行（枠、リセットの時刻、自動で続くか）と、リセットまでの残り。 */
 export function limitCardOf(t: Translate, limit: NonNullable<SessionDto['limit']>, now: number): { text: string; left: string } {
@@ -219,7 +225,12 @@ export function presentHome(state: State, store: Store, now: number): HomeCards 
     return { id, name: name(s), projectName: projectName(s), live, aside: asideOf(live, s.liveAside) !== null, latest: u.latest ?? '', ago: relativeTime(t, u.at, now), count: u.count, ...(agent !== undefined ? { agent } : {}) };
   });
 
-  return { attention, returning, confirm, running, unread };
+  // 仮に進んだ質問。待たせた順（仮に進んだ時刻の古い順）に並べる。会話が Store に無くても（別の PC の分など）名前なしで出す。
+  const held = [...store.heldAsks].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)).map((h): HeldCard => {
+    const s = store.sessions[h.sessionId];
+    return { id: h.id, sessionId: h.sessionId, name: s ? name(s) : t('common.label.noName'), projectName: s ? projectName(s) : null, age: durationLabel(t, Math.max(0, now - h.at)), review: { id: h.id, sessionId: h.sessionId, context: h.context, questions: h.questions.map((q) => ({ header: q.header, question: q.question, options: q.options, chosen: q.chosen })) } };
+  });
+  return { attention, returning, confirm, running, unread, held };
 }
 
 /**
@@ -239,7 +250,7 @@ export type BandAction = { id: string; label: string; ariaLabel: string; primary
   /** send が clipboard.copy のとき、写せたら COPIED_MS のあいだ文字を「コピーしました」に替える（始める前の確認の「仕上げ」の行）。 */
   copyFeedback?: boolean;
   /** 押すと send を送らず、行の下のカード（BandRow.answerCard）を開閉する（要対応の「答える」）。 */
-  reveal?: 'ask' };
+  reveal?: 'ask' | 'held' };
 /**
  * 行頭の印。dot は状態の点、tag は戻る日や提案のラベル（tone の due は戻る時点を過ぎて塗る、soon は時刻の前で文字だけ、cand は提案）、todo は TODO の完了の提案の印である。
  * check は始める前の確認の印で、色だけでなく形（✓、ⓘ、!、✗）でも分ける。label は読み上げの名前に添える状態の語である。
@@ -248,6 +259,8 @@ export type BandAction = { id: string; label: string; ariaLabel: string; primary
  */
 export type BandLead =
   | { kind: 'dot'; live: LiveStatus | null; aside: boolean; reason?: StopReason | null }
+  // 仮に進んだ質問の印（紫の点）。
+  | { kind: 'held' }
   | { kind: 'tag'; text: string; tone: 'due' | 'soon' | 'cand'; title?: string }
   | { kind: 'todo' }
   | { kind: 'place' }
@@ -268,7 +281,9 @@ export type BandTrail = { text: string; tone?: 'wait' | 'busy' | 'limit' | 'unre
  * agent はセッションの行のエージェントの絵の種類で、行頭の印と名前の間に同じ幅の枠で置く（null は空の枠）。省けば枠ごと置かない。
  * どの群の行もこの形にするので、群を足すときに View を触らずに済む。
  */
-export type BandRow = { /** 行の下に開く確認（要対応の行）。 */ answerCard?: { sessionId: string; row: AskCardModel }; key: string; lead: BandLead; name: string; badge?: string | null; context: string | null; text: string; detail: string | null; tone: 'wait' | null; trail: BandTrail[]; open: UiAction | null; actions: BandAction[]; ask?: { tool: string; input: string } | null; agent?: AgentIconKind | null;
+export type BandRow = { /** 行の下に開く確認（要対応の行）。 */ answerCard?: { sessionId: string; row: AskCardModel };
+  /** 行の下に開く見直し（仮に進んだ質問の行）。 */ heldCard?: HeldReview;
+  /** 答え待ちの行の下に、仮に進んだ行が続くときの区切り（先頭の仮の行だけが持つ）。 */ divider?: true; key: string; lead: BandLead; name: string; badge?: string | null; context: string | null; text: string; detail: string | null; tone: 'wait' | null; trail: BandTrail[]; open: UiAction | null; actions: BandAction[]; ask?: { tool: string; input: string } | null; agent?: AgentIconKind | null;
   /** 名前を押すと統括のパネルを開く（統括の未読の行）。パネルの開閉は View の状態なので、open（UiAction）ではなく印で渡す。 */
   opensOrchestrator?: true;
   /** 今すぐ試すが失敗した行。地とボタンを赤くする。 */
@@ -352,6 +367,11 @@ function attentionRowBody(t: Translate, a: AttentionCard): BandRow {
   }
   if (a.reason === 'reset') return { key: `wait:${a.id}`, lead, name: a.name, context, text: t('stop.notify.reset'), detail: null, tone: 'wait', trail: [{ text: t('stop.waited.reset', { time: a.waited }), tone: 'wait' }], open, actions: [answer] };
   return { key: `wait:${a.id}`, lead: { kind: 'dot', live: 'waiting', aside: false }, name: a.name, context, text: a.question, detail: null, tone: 'wait', trail: [{ text: t('home.band.waited', { time: a.waited }), tone: 'wait' }], open, actions: [answer] };
+}
+
+function heldRow(t: Translate, h: HeldCard, divider: boolean): BandRow {
+  const review = action(t, 'review', t('home.held.review'), h.name, { type: 'session.open', id: h.sessionId }, 'primary');
+  return { key: `held:${h.id}`, lead: { kind: 'held' }, name: h.name, context: h.projectName, text: h.review.questions[0]?.question ?? '', detail: null, tone: null, trail: [{ text: h.age }], open: { type: 'session.open', id: h.sessionId }, actions: [{ ...review, primary: false, reveal: 'held' }], heldCard: h.review, ...(divider ? { divider: true as const } : {}) };
 }
 
 function returnRow(t: Translate, r: ReturnCard): BandRow {
@@ -446,8 +466,9 @@ export function presentHomeBand(home: BandInput, t: Translate, extra: BandGroup[
     : permission > 0 ? t('stop.band.attentionSummary', { waiting: asking, permission, reminders })
       : t('home.band.attentionSummary', { waiting: asking, reminders });
   const unread = home.unread ?? [];
+  const held = home.held ?? [];
   const groups: BandGroup[] = [
-    { id: 'attention', label: t('home.band.attention'), icon: 'alert', tone: 'wait', count: home.attention.length + home.returning.length, summary: attentionSummary, morning: true, rows: [...home.attention.map((a) => attentionRow(t, a)), ...home.returning.map((r) => returnRow(t, r))] },
+    { id: 'attention', label: t('home.band.attention'), icon: 'alert', tone: 'wait', count: home.attention.length + home.returning.length + held.length, summary: attentionSummary, morning: true, rows: [...home.attention.map((a) => attentionRow(t, a)), ...home.returning.map((r) => returnRow(t, r)), ...held.map((h, i) => heldRow(t, h, i === 0 && home.attention.length + home.returning.length > 0))] },
     { id: 'unread', label: t('home.band.unread'), icon: 'unread', tone: 'unread', count: unread.reduce((n, c) => n + c.count, 0), summary: '', morning: false, rows: unread.map(unreadRow) },
     { id: 'running', label: t('home.band.running'), icon: 'tool', tone: 'default', count: home.running.length, summary: '', morning: true, rows: home.running.map((r) => runningRow(t, r)) },
     { id: 'pending', label: t('home.band.pending'), icon: 'check', tone: 'cand', count: home.confirm.length, summary: t('home.band.pendingSummary', { n: home.confirm.length }), morning: true, rows: home.confirm.map((c) => confirmRow(t, c)), headActions: pendingHeadActions(t, home.confirm) },

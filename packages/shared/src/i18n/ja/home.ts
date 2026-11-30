@@ -119,4 +119,9 @@ export const homeJa: AreaDictionary<typeof homeKeys> = {
   'home.ready.projects.choose': '選択…',
   'home.ready.projects.create': '新しいプロジェクト…',
   'home.ready.projects.ok': 'プロジェクト {n} 件',
+  'home.held.review': '見直す',
+  'home.held.keep': '確定',
+  'home.held.change': '変更を送信',
+  'home.held.openSession': '会話を開く',
+  'home.held.region': '仮に進んだ質問',
 };

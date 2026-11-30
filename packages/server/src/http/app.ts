@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { COMPAT_VERSION, t, type Language, type SettingsDto, type SyncSkippedDto, type SyncStatusBody } from '@agent-hangar/shared';
 import { createMcpApp } from '../mcp/app.ts';
+import { answerLaunchApproval } from '../mcp/launchApprovalTools.ts';
 import { permissionPolicySaver } from '../mcp/orchestratorTools.ts';
 import type { ToolDeps } from '../mcp/tools.ts';
 import { accountsRoutes, type AccountsDeps } from './accounts.ts';
@@ -12,10 +13,12 @@ import type { AppDeps } from './deps.ts';
 import { artifactRoutes } from './routes/artifacts.ts';
 import { notifyRoutes } from './routes/notify.ts';
 import { awayRoutes } from './routes/away.ts';
+import { heldRoutes } from './routes/held.ts';
 import { peerChatRoutes } from './routes/peerChat.ts';
 import { sessionAskRoutes } from './routes/sessionAsk.ts';
 import { peerLaunchRoutes } from './routes/peerLaunch.ts';
 import { bootstrapRoutes } from './routes/bootstrap.ts';
+import { limitResumeRoutes } from './routes/limitResumes.ts';
 import { beforeLaunchOf } from './routes/common.ts';
 import { instructionRoutes } from './routes/instructions.ts';
 import { setupGuideRoutes } from './routes/setupGuide.ts';
@@ -138,9 +141,11 @@ export function createApp(deps: AppDeps): Hono {
   const accountsDeps: AccountsDeps = { beforeLaunch: beforeLaunchOf(deps), language, ...deps.accounts };
   accountsRoutes(api, accountsDeps);
   bootstrapRoutes(api, deps);
+  limitResumeRoutes(api, deps);
   projectRoutes(api, deps);
   promptRoutes(api, deps);
-  sessionRoutes(api, deps);
+  // 起動の承認待ちへの答えは、MCP と同じ組み立て（下の mcpDeps）で起動し直す。経路は要求のたびに呼ぶので、mcpDeps はその時にはできている。
+  sessionRoutes(api, { ...deps, launchAnswer: (id, answer) => answerLaunchApproval(mcpDeps, id, answer) });
   settingsRoutes(api, deps);
   retentionRoutes(api, deps);
   systemRoutes(api, deps);
@@ -163,12 +168,14 @@ export function createApp(deps: AppDeps): Hono {
   peerChatRoutes(api, deps);
   sessionAskRoutes(api, deps);
   awayRoutes(api, { ...deps, language });
+  heldRoutes(api, { ...deps, language });
   remoteShellRoutes(api, deps);
   gitRoutes(api, { ...deps, git: deps.git ?? new GitService({ db, deviceId, live: deps.live, broadcast: (git) => deps.hub.broadcast({ type: 'git.upsert', git }), exec: () => { const f = gitPath(); return f ? spawnGit(f) : null; } }) });
 
   app.route('/api', api);
   // MCP は自前の認証と Origin の検査を持つので、/api の認証を通さずに直接 mount する。
-  app.route('/mcp', createMcpApp({ db, deviceId, port: deps.port, token: deps.token, live: deps.live, runs: deps.runs, trash: deps.trash, usage: () => deps.usage.current(), accounts: deps.accounts, ...(deps.peerCall ? { peer: deps.peerCall } : {}), ...(deps.accounts.codex ? { codexAccounts: deps.accounts.codex.store } : {}), language, settings: deps.settings, openPrompt: (ev) => { deps.hub.broadcast(ev); }, saveNotifyPreference: (p) => { const s = deps.updateSettings({ notifyPreference: p }); deps.hub.broadcast({ type: 'settings.changed', settings: toSettingsDto(s), keys: ['notifyPreference'] }); }, settingsAccess: settingsAccessOf(deps), projectAccess: projectAccessOf(deps), savePermissionPolicy: permissionPolicySaver({ updateSettings: deps.updateSettings, broadcast: (ev) => { deps.hub.broadcast(ev); }, toDto: toSettingsDto }), ...(deps.askLocal ? { askLocal: deps.askLocal } : {}), ...(deps.peerChat ? { peerViewer: deps.peerChat } : {}), openUrl: (u) => deps.external.openUrl(u), ...(deps.permissionAsks ? { permissionAsks: deps.permissionAsks } : {}), ...(deps.hookDecisions ? { hookDecisions: deps.hookDecisions } : {}), ...(deps.asksOf ? { asksOf: deps.asksOf } : {}), ...(deps.holdUnread ? { holdUnread: true } : {}), ...(deps.orchestratorKeeper ? { orchestratorHandoff: (id: string, text: string) => deps.orchestratorKeeper!.receiveHandoff(id, text) } : {}) }));
+  const mcpDeps: Parameters<typeof createMcpApp>[0] = { db, deviceId, port: deps.port, token: deps.token, live: deps.live, runs: deps.runs, trash: deps.trash, usage: () => deps.usage.current(), accounts: deps.accounts, ...(deps.peerCall ? { peer: deps.peerCall } : {}), ...(deps.accounts.codex ? { codexAccounts: deps.accounts.codex.store } : {}), language, settings: deps.settings, openPrompt: (ev) => { deps.hub.broadcast(ev); }, saveNotifyPreference: (p) => { const s = deps.updateSettings({ notifyPreference: p }); deps.hub.broadcast({ type: 'settings.changed', settings: toSettingsDto(s), keys: ['notifyPreference'] }); }, settingsAccess: settingsAccessOf(deps), projectAccess: projectAccessOf(deps), savePermissionPolicy: permissionPolicySaver({ updateSettings: deps.updateSettings, broadcast: (ev) => { deps.hub.broadcast(ev); }, toDto: toSettingsDto }), ...(deps.askLocal ? { askLocal: deps.askLocal } : {}), ...(deps.peerChat ? { peerViewer: deps.peerChat } : {}), openUrl: (u) => deps.external.openUrl(u), ...(deps.permissionAsks ? { permissionAsks: deps.permissionAsks } : {}), ...(deps.hookDecisions ? { hookDecisions: deps.hookDecisions } : {}), ...(deps.held ? { held: deps.held } : {}), ...(deps.asksOf ? { asksOf: deps.asksOf } : {}), ...(deps.holdUnread ? { holdUnread: true } : {}), ...(deps.orchestratorKeeper ? { orchestratorHandoff: (id: string, text: string) => deps.orchestratorKeeper!.receiveHandoff(id, text) } : {}), ...(deps.callerText ? { callerText: deps.callerText } : {}), ...(deps.peerApproval ? { peerApproval: deps.peerApproval } : {}) };
+  app.route('/mcp', createMcpApp(mcpDeps));
 
   if (deps.uiDist) {
     const dist = path.resolve(deps.uiDist);

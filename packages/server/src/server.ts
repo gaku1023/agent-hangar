@@ -3,6 +3,8 @@ import { startPathRefFill } from './db/pathRef.ts';
 import { BootTimeline } from './boot/timeline.ts';
 import { startBootProfiler, watchBootStalls } from './boot/stallWatch.ts';
 import { launchScheduled, waitScheduled } from './schedule/launch.ts';
+import { answerLaunchApproval, recoverLaunchApprovals, sweepLaunchApprovals } from './mcp/launchApprovalTools.ts';
+import { LAUNCH_APPROVAL_SWEEP_MS } from './sessions/launchApprovals.ts';
 import { wakePaused } from './sessions/wakePaused.ts';
 import { ScheduleRunner } from './schedule/runner.ts';
 import path from 'node:path';
@@ -204,13 +206,26 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   let mobileForGrace: { publisher(): { nudge(): void } | null } | null = null;
   // 問いが複数ある質問は、タブが進むと確認の id が変わる。それを見て次の問いを出来事にする。
   const orchestratorFeed = bootOrchestratorFeed({ home, delivery, runs, onGraceEnd: () => { mobileForGrace?.publisher()?.nudge(); }, askId: (id) => peerChat.host.local.currentAsk(id)?.askId ?? null });
-  const mobile = bootMobile({ home, delivery, runs, sync, opencode, codex: { options: codex.options }, chat: peerChat, trash: trash.trash, event: eventPuller, onPeer: (kind, id) => { peer.onBell(kind, id); }, noticeHold: (id) => orchestratorFeed.feed.held(id) });
+  // 使用制限のリセットの後の自動の続きは、統括そのものへは出来事の経路で送る（入力欄の確かめと送り込みの印もその経路が行う）。
+  runs.limitResume.bindOrchestrator((id, text) => orchestratorFeed.sendEvent(id, text));
+  const mobile = bootMobile({ home, delivery, runs, sync, opencode, codex: { options: codex.options }, chat: peerChat, trash: trash.trash, event: eventPuller, onPeer: (kind, id) => { peer.onBell(kind, id); }, noticeHold: (id) => orchestratorFeed.feed.held(id), launchAnswer: (id, answer) => answerLaunchApproval(scheduleTools, id, answer) });
   mobileForGrace = mobile;
   peerRelayEnded = (id) => peer.relay.onEnded(id);
   // 定期の実行（#549）。予定はこの PC のものだけを流す。起動方法と待ち方は MCP のツールと同じ本体を通す。
   const scheduleTools: ToolDeps = { db: home.db, deviceId: home.device.id, port: listening.port, live: () => delivery.live.current(), runs: runs.runs, language: home.language, usage: () => runs.usage.current(),
     // 予定のアカウントを id で引くための組。Claude Code と Codex は別の組を持つ。
-    accounts: { store: runs.accounts.store, usage: runs.accounts.usage }, ...(runs.accounts.codex ? { codexAccounts: runs.accounts.codex.store } : {}) };
+    accounts: { store: runs.accounts.store, usage: runs.accounts.usage }, ...(runs.accounts.codex ? { codexAccounts: runs.accounts.codex.store } : {}),
+    // 起動の承認待ちの期限切れを、呼び出し元の会話へ文で送る（mcp/launchApprovalTools.ts の sweepLaunchApprovals）。
+    callerText: peer.callerText,
+    // 別の PC を指定した起動の承認待ちの答えと期限切れ（#882）。
+    peerApproval: peer.peerApproval };
+  const sweepLaunchApprovalsNow = (): void => {
+    try { sweepLaunchApprovals(scheduleTools); } catch (e) { console.error('[launch-approvals] could not sweep', e instanceof Error ? e.constructor.name : typeof e); }
+  };
+  try { recoverLaunchApprovals(scheduleTools); } catch (e) { console.error('[launch-approvals] could not recover', e instanceof Error ? e.constructor.name : typeof e); }
+  sweepLaunchApprovalsNow();
+  const launchApprovalSweep = setInterval(sweepLaunchApprovalsNow, LAUNCH_APPROVAL_SWEEP_MS);
+  launchApprovalSweep.unref?.();
   const schedules = new ScheduleRunner({
     db: home.db, deviceId: home.device.id, now: () => Date.now(),
     launch: (s) => launchScheduled(scheduleTools, s),
@@ -314,6 +329,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
       peerChat.stop();
       peer.stop();
       schedules.stop();
+      clearInterval(launchApprovalSweep);
       web.orchestrator.stop();
       await web.voice.stop();
       web.translator.stop();

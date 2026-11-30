@@ -1,4 +1,4 @@
-import { AGENT_KINDS, addDays, PEER_CHAT_AGENT_PROVIDERS, clampText, isRemoteControlUrl, localDate, PRIMARY_ACCOUNT_ID, type Language, type LiveSessionDto, type MobileAccount, type MobileApproval, type MobileAgent, type MobileCaps, type MobileDoneItem, type MobileFeed, type MobileLiveItem, type MobileProject, type MobileReturnItem, type MobileUsage, type UsageDto } from '@agent-hangar/shared';
+import { AGENT_KINDS, addDays, PEER_CHAT_AGENT_PROVIDERS, clampText, isRemoteControlUrl, localDate, PRIMARY_ACCOUNT_ID, type Language, type LiveSessionDto, type MobileAccount, type MobileApproval, type MobileLaunchApproval, type MobileAgent, type MobileCaps, type MobileDoneItem, type MobileFeed, type MobileLiveItem, type MobileProject, type MobileReturnItem, type MobileUsage, type UsageDto } from '@agent-hangar/shared';
 import type { AgentKind } from '../agent/types.ts';
 import { waitingOf } from '../agent/waiting.ts';
 import type { Account } from '../config/accounts.ts';
@@ -35,6 +35,8 @@ export type FeedSources = {
   acceptsLaunch?: boolean;
   /** 利用者の答えを待っている削除の依頼（sessions/deleteApprovals.ts）。無ければ載せない。 */
   approvals?: MobileApproval[];
+  /** 利用者の答えを待っている MCP の起動（sessions/launchApprovals.ts、mobile/launchApprovals.ts で作る）。無ければ載せない。 */
+  launchApprovals?: MobileLaunchApproval[];
 };
 
 type SessionRow = {
@@ -219,5 +221,5 @@ export function buildMobileFeed(src: FeedSources): MobileFeed {
     return { id: a.id, name: a.name, color: a.color, fiveHour: u?.fiveHour?.usedPercent ?? null, sevenDay: u?.sevenDay?.usedPercent ?? null };
   });
 
-  return { v: 1, deviceId, deviceName: src.deviceName, caps: { ...feedCaps(src.opencodeEnabled === true, src.codexEnabled === true, src.chat ?? null), ...(src.acceptsLaunch === false ? { launch: false as const } : {}) }, accounts, projects, live: liveItems, returns, done, ...(src.approvals && src.approvals.length > 0 ? { approvals: src.approvals } : {}) };
+  return { v: 1, deviceId, deviceName: src.deviceName, caps: { ...feedCaps(src.opencodeEnabled === true, src.codexEnabled === true, src.chat ?? null), ...(src.acceptsLaunch === false ? { launch: false as const } : {}) }, accounts, projects, live: liveItems, returns, done, ...(src.approvals && src.approvals.length > 0 ? { approvals: src.approvals } : {}), ...(src.launchApprovals && src.launchApprovals.length > 0 ? { launchApprovals: src.launchApprovals } : {}) };
 }
