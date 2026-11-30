@@ -24,7 +24,7 @@ beforeEach(() => {
   child = ensureSession(db, 'uc', '/w', ME);
   recordSpawn(db, ME, child, parent, 1);
   setSessionMuted(db, ME, child, true);
-  live = [entry('up', 'running'), entry('uc', 'running')];
+  live = [entry('up', 'busy'), entry('uc', 'busy')];
   sent = [];
   w = make();
   w.check();
@@ -53,7 +53,7 @@ describe('ミュートの子が止まったときの、親への知らせ', () =
     setChild(waiting('permission'));
     setChild(waiting('permission', { statusAt: 5 }));
     expect(sent).toHaveLength(1);
-    setChild(entry('uc', 'running'));
+    setChild(entry('uc', 'busy'));
     setChild(waiting('permission'));
     expect(sent).toHaveLength(2);
   });
@@ -71,7 +71,7 @@ describe('ミュートの子が止まったときの、親への知らせ', () =
   });
 
   it('親が実行中でなければ渡さない', () => {
-    live = [entry('uc', 'running')];
+    live = [entry('uc', 'busy')];
     w.check();
     setChild(waiting('permission'));
     expect(sent).toEqual([]);
@@ -90,7 +90,7 @@ describe('ミュートの子が止まったときの、親への知らせ', () =
   });
 
   it('最初の観測で既に待っている確認は、覚えるだけで渡さない（再起動で繰り返さない）', () => {
-    live = [entry('up', 'running'), waiting('permission')];
+    live = [entry('up', 'busy'), waiting('permission')];
     const w2 = make('x');
     w2.check();
     w2.check();

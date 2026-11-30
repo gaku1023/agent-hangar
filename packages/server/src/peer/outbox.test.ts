@@ -735,7 +735,7 @@ describe('PeerOutbox のミュートの子の知らせ（enqueueSilent）', () =
   });
 
   it('親が忙しい間は待ち、親が止まれば溜めずに捨てる。利用者には知らせない', async () => {
-    live = [entry('u1', 'running')];
+    live = [entry('u1', 'busy')];
     ob.enqueueSilent(caller, 'child-x', 'a');
     await ob.flush();
     expect(injected).toEqual([]);
