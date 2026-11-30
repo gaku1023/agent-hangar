@@ -344,6 +344,7 @@ export const settingsKeys = {
   'settings.label.contextWarnTokens': [],
   'settings.label.contextAlertTokens': [],
   'settings.label.opencodeProviderPrep': [],
+  'settings.label.openWith': [],
   'settings.label.peerLaunchAccept': [],
   'settings.label.phoneLaunchAccept': [],
   'settings.label.peerChatAcceptFromPeers': [],

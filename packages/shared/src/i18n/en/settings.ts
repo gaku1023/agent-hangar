@@ -346,6 +346,7 @@ export const settingsEn: AreaDictionary<typeof settingsKeys> = {
   'settings.label.contextWarnTokens': 'Context yellow threshold',
   'settings.label.contextAlertTokens': 'Context red threshold',
   'settings.label.opencodeProviderPrep': 'Server preparation',
+  'settings.label.openWith': 'Where to open paths',
   'settings.label.peerLaunchAccept': 'Accept launches from other PCs',
   'settings.label.phoneLaunchAccept': 'Accept launches from phones',
   'settings.label.peerChatAcceptFromPeers': 'Accept messages from other PCs',

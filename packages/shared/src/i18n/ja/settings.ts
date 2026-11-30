@@ -346,6 +346,7 @@ export const settingsJa: AreaDictionary<typeof settingsKeys> = {
   'settings.label.contextWarnTokens': 'コンテキストの黄の閾値',
   'settings.label.contextAlertTokens': 'コンテキストの赤の閾値',
   'settings.label.opencodeProviderPrep': '接続先の準備',
+  'settings.label.openWith': 'パスの開き先',
   'settings.label.peerLaunchAccept': '他の PC からの起動を受ける',
   'settings.label.phoneLaunchAccept': 'スマホからの起動を受ける',
   'settings.label.peerChatAcceptFromPeers': '他の PC からの送信を受ける',

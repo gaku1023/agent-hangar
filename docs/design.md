@@ -3334,6 +3334,16 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   リンクにするのは、この PC に記録のある会話の画面だけである（`SessionScreen` が `remoteOnly` でないときに `LocalPathSessionContext` を渡す）。別の PC の会話、ほかの PC とのチャット、リリースノートなどでは文字のまま描く。
   先頭に種類のアイコン（フォルダ、ファイル、ページ、実行）を付ける。押すと `POST /api/sessions/:id/open-path` で、フォルダは Finder、ほかは既定のアプリで開く（Windows は explorer、Linux は xdg-open）。⌥（Alt）を押しながらなら Finder で表示する。
   プログラムを実行するファイル（`.app`、`.sh`、`.command`、`.exe` など、拡張子の無い実行権限付きのファイル）は、その場の吹き出しで「Finder で表示」か「実行」を選ばせる。サーバも、mode が run でなければ 409 で断る。
+  開き先は拡張子ごとの表（`settings.json` の `openWith`、`shared/openWith.ts`）で決める。鍵は小文字の拡張子（`.pdf`）、値は `browser`（この PC の既定のブラウザ）だけで、OS の既定は表に書かない。表に無い拡張子は OS の既定で開く。
+  表を効かせるのは、mode が open で、種類がふつうのファイル（file、page）のときだけである。フォルダ、reveal、実行ファイルには効かせない。拡張子はサーバが確かめ直したパスから取り、画面の言う拡張子は信じない。
+  `open-path` の本文の任意の `with`（`os` か `browser`）は、表より先に効く。応答は `{ ok, opened, fellBack? }` で、ブラウザを特定できず OS の既定で開いたときは `fellBack: true` を返す。画面から受け取るのは `os` と `browser` の名前だけで、コマンドとアプリの場所は受けない。
+  右クリックのメニュー用に `POST /api/sessions/:id/open-targets`（本文は `{ path }`）が、拡張子、いまの開き先、OS の既定のアプリの表示名、既定のブラウザの表示名を返す。フォルダと実行ファイルには、開き先を選ばせない。
+  既定のブラウザの特定は `platform/defaultApps.ts` で、すべて execFile（シェルなし）で行い、結果は 5 分（見つからなかったときは 30 秒）覚える。
+  macOS は `osascript -l JavaScript` の `NSWorkspace.URLForApplicationToOpenURL` で https の既定のアプリを引き、`open -a <.app> <パス>` で開く。
+  Windows は `reg query` で `UrlAssociations\https\UserChoiceLatest`（無ければ `UserChoice`）の ProgId を読み、`HKCR\<ProgId>\shell\open\command` の exe を取り出して、`pathToFileURL` の URL を 1 つの引数で渡す。
+  Linux は `xdg-settings get default-web-browser` の `.desktop` を `gtk-launch <desktop> <ファイルの URL>` に渡す。ファイルの URL はどの OS でも文字列の連結でなく `pathToFileURL` で作る。
+  OS の既定のアプリの表示名は macOS だけ引く（ファイルの URL を argv で渡す JXA）。Windows と Linux は null である。
+  表は 2 台で同期する（hangar の好み `hangar:openWith`、表ごと運ぶ）。ブラウザの場所は PC ごとに特定するので同期しない。MCP の `update_settings` では確認の段である。
 - ターミナル（xterm）の中のローカルのパスも、同じ口で在るものだけリンクにする（`runtime/terminalLinks.ts` の `createPathLinkProvider`）。
   開くのは URL と同じく ⌘（ほかは Ctrl）＋クリックだけで、下線とポインタも押している間だけ出る（`createLinkGate` が包む）。⌥ も押せば Finder で表示、実行ファイルは押した所の下に同じ吹き出しを出す（`runtime/pathAsk.ts`）。
   行は端末の幅で折り返した行（`isWrapped`）をつないで読み、全角の文字の 2 マス目を飛ばして文字とマスを対応させる（`readTermLine`）。Claude Code が自分で改行した長いパスは、つながらないのでリンクにならない。

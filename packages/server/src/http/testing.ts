@@ -115,7 +115,8 @@ export function fakeExternal(): ExternalApi {
     editors: vi.fn(async () => ({ candidates: [], current: { id: 'vscode' as const, state: 'found' as const, path: '/usr/local/bin/code' } })),
     testEditor: vi.fn(async () => ({ ok: true, via: 'cli' as const, file: '/h/hangar-editor-test.md', message: null })),
     openUrl: vi.fn(async () => {}),
-    openPath: vi.fn(async () => {}),
+    openPath: vi.fn(async () => ({ opened: 'os' as const })),
+    openTargets: vi.fn(async () => ({ osDefault: null, browser: null })),
   };
 }
 
