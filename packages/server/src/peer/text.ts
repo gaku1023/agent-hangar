@@ -95,6 +95,11 @@ export function screenExpiredText(lang: Language, o: { device: string }): string
   return render(lang, msg('mcp.peer.screenExpired', { device: oneLine(o.device, 80) }));
 }
 
+/** ミュートの子が許可か質問で止まったときに、同じ PC の親の会話へ入力として送る 1 通の文。 */
+export function silentChildText(lang: Language, o: { title: string; sessionId: string; kind: 'permission' | 'question' }): string {
+  return render(lang, msg('mcp.peer.silent', { title: oneLine(o.title, 80), sessionId: oneLine(o.sessionId, 80), kind: render(lang, msg(`mcp.peer.silentKind.${o.kind}`)) }));
+}
+
 /** 呼び出し元が消えているときに、利用者への通知へ出す短い文。reason はその報告の止まった理由の文。 */
 export function goneNotice(lang: Language, o: { device: string; title: string | null; reason: string }): string {
   return render(lang, msg('mcp.peer.notice.gone', { device: oneLine(o.device, 80), title: o.title === null ? '' : oneLine(o.title, 80), reason: o.reason }));

@@ -6548,6 +6548,12 @@ Done、Paused、Archived でも、開くまで残る。会話を削除すると�
 プロジェクトの会話の一覧、検索、get_transcript には残り、一覧の行の右端にベルの斜線（`MutedMark`、試作の L1）を置く。
 MCP の `create_session` の `silent: true` で、ミュートした会話として起動する。呼んだ会話がミュートでも引き継がず、毎回指定したときだけにする。別の PC への起動では、頼み（`PeerLaunchRequest.silent`）に載せ、受けた PC が起動した会話をミュートする。知らない古い PC は読み捨てる。
 
+**ミュートの子が止まったときの、親への知らせ**（2026-11-30）。ミュートの会話は未読、通知、統括への出来事、答え待ちのどれにも出ないので、問いも許可も止めない代わりに、止まったことを起動した親の会話にだけ入力として知らせる（`peer/silentChild.ts` の `SilentChildWatch`。`boot/peer.ts` が実行中の一覧の変化で呼ぶ）。利用者と統括には出さず、フラグも足さない。
+- 対象：`session_spawns` に生きた行があり、親も子もこの PC にあり、子がミュートで、子が許可か質問（`waitingFor` が `permission` か `question`）の待ちに入った組。親がこの PC で実行中でなければ渡さず、溜めない。
+- 繰り返し：同じ確認（種類と許可のツール）では 1 回だけ。子が待ちを抜けて次に止まったら、また知らせる。起動後の最初の観測で既に待っている子は覚えるだけにする。
+- 渡し方：別の PC の子の結果を親へ返す仕組み（`peer/outbox.ts` の `peer_deliveries`）に `enqueueSilent` で積む。request_id は `silent:<子の会話 ID>`。親が入力を待ち、画面に確認も打ちかけも無いときに渡し、忙しい間は待つ。この行だけは、親が止まっていても、画面の都合で長引いても、利用者への知らせを出さず、親が止まれば捨てる。
+- 文は `mcp.peer.silent`（`peer/text.ts` の `silentChildText`）。read_session_screen で読み、send_to_session で答えるか、ユーザーに伝えるよう促す。
+
 **完了までスヌーズ**（2026-11-30）は、会話をサイドバーから一旦外し、作業が全部終わったところで自動で戻す。会話は動き続ける。
 印は `session_states.snoozed_at`（版 75、事実の時刻は `snoozed_changed_at`）に置き、ミュートと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionSnoozed`、`POST /api/sessions/:id/snooze`、MCP の `snooze_until_done`）。
 メニューではピン留めの下に置き、押すたびに「完了までスヌーズ」と「スヌーズを解除する」が入れ替わる（試作の M1）。ミュートした会話にだけ「ミュートを解除する」を出す。スヌーズ中は「未読に戻す」を出さない。

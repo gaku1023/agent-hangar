@@ -10,6 +10,8 @@ import { MAX_SEND_CHARS, sanitizeInput } from '../mcp/screenTools.ts';
 import { lastReply, noteTurnStart } from '../mcp/waitTool.ts';
 import { PeerLaunchInbox, type PeerAccount } from '../peer/launchInbox.ts';
 import { PeerOutbox } from '../peer/outbox.ts';
+import { SilentChildWatch } from '../peer/silentChild.ts';
+import { sessionTitleOf } from '../mobile/feed.ts';
 import type { Db } from '../db/open.ts';
 import { inputReadyFromCapture } from '../peer/chat/inputBox.ts';
 import type { PaneOps } from '../tmux/pane.ts';
@@ -196,6 +198,12 @@ export function bootPeer(p: {
   });
   let stopOutbox: (() => void) | null = null;
   let offLive: (() => void) | null = null;
+  // ミュートの子が許可か質問で止まったら、起動した親の会話にだけ入力として知らせる。
+  const silentChildren = new SilentChildWatch({
+    db, deviceId, live: () => p.delivery.live.current(), language: p.home.language,
+    title: (id) => sessionTitleOf(db, id),
+    notify: (parentId, childId, text) => { outbox.enqueueSilent(parentId, childId, text); },
+  });
 
   const byName = (agent: 'claude-code' | 'codex', name: string): PeerAccount | null => {
     const store = agent === 'claude-code' ? accounts.store : accounts.codex?.store;
@@ -265,7 +273,8 @@ export function bootPeer(p: {
       tick();
       stopOutbox = outbox.start();
       // 実行中の一覧が変わったら、保留している入力を渡し直す（止められていた呼び出し元が再開したときなど）。
-      offLive = p.delivery.live.onChange(() => { void outbox.flush(); });
+      offLive = p.delivery.live.onChange(() => { silentChildren.check(); void outbox.flush(); });
+      silentChildren.check();
       void refreshRing().then(() => outbox.tick()).catch(() => {});
       timer = (p.setInterval ?? setInterval)(tick, PEER_RESEND_MS);
       timer.unref?.();

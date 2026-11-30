@@ -717,3 +717,33 @@ describe('PeerOutbox の期限と掃除', () => {
     expect(db.prepare('select count(*) c from peer_deliveries where delivered_at is null').get()).toEqual({ c: 0 });
   });
 });
+
+describe('PeerOutbox のミュートの子の知らせ（enqueueSilent）', () => {
+  it('親が入力を待つとき渡す。画面の都合で打てない間は待ち、利用者には知らせない', async () => {
+    ob.enqueueSilent(caller, 'child-x', '子が止まりました');
+    await ob.flush();
+    expect(injected).toEqual([{ id: caller, text: '子が止まりました' }]);
+    ob.enqueueSilent(caller, 'child-x', '2 件目');
+    screen = false;
+    clock.t += PEER_DELIVERY_NOTICE_MS + 1;
+    await ob.flush();
+    expect(injected).toHaveLength(1);
+    expect(notices).toEqual([]);
+    screen = true;
+    await ob.flush();
+    expect(injected.map((i) => i.text)).toEqual(['子が止まりました', '2 件目']);
+  });
+
+  it('親が忙しい間は待ち、親が止まれば溜めずに捨てる。利用者には知らせない', async () => {
+    live = [entry('u1', 'busy')];
+    ob.enqueueSilent(caller, 'child-x', 'a');
+    await ob.flush();
+    expect(injected).toEqual([]);
+    live = [];
+    await ob.flush();
+    expect(notices).toEqual([]);
+    live = [entry('u1', 'idle')];
+    await ob.flush();
+    expect(injected).toEqual([]);
+  });
+});
