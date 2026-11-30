@@ -27,6 +27,10 @@ import { OVERLAP_TICK_MS, OverlapWatch } from '../sessions/overlap.ts';
 import { carryAside, hasMarkedIdle, ParkWatch, parkedSessionIds } from '../sessions/park.ts';
 import { getSession, setParkingSwitch } from '../db/queries.ts';
 import { paceNotices, StopNoticeWatch } from '../sessions/stopNotices.ts';
+import { LimitAutoResume } from '../sessions/limitResume.ts';
+import { sanitizeInput } from '../mcp/screenTools.ts';
+import { inputEmptyFor } from '../peer/chat/inputBox.ts';
+import { aliveRunForSession } from '../runs/queries.ts';
 import { UnreadHold } from '../live/unreadHold.ts';
 import { guardMutedUnread } from '../live/unread.ts';
 import { SnoozeWake } from '../live/snoozeWake.ts';
@@ -70,6 +74,9 @@ export function tmuxOf(s: Pick<Settings, 'tmuxPath'>): MuxServers | null {
   return s.tmuxPath ? hangarMux(s.tmuxPath) : null;
 }
 /** RunManager が画面に触る口。裏は macOS と Linux では tmux、Windows では psmux である。 */
+/** 使用制限のリセットの後の自動の続きを見る間隔。リセットの時刻を過ぎたことは数秒の遅れで足りる。 */
+const LIMIT_RESUME_TICK_MS = 5_000;
+
 export function panesOf(t: MuxServers | null): PaneOps | null {
   return t ? paneOpsFor(t) : null;
 }
@@ -118,6 +125,11 @@ export type RunsParts = {
   overlaps: OverlapWatch;
   /** 休みの監視、デスクトップ通知の監視、同じファイルの編集の監視の周期を止める。 */
   stopParkTimer(): void;
+  /**
+   * 使用制限のリセットの後の自動の続き（sessions/limitResume.ts）。
+   * 統括へは出来事の経路で送るので、統括の送り込みを組んだところで bindOrchestrator を結ぶ。束の一覧と閉じる口は画面の経路が使う。
+   */
+  limitResume: Pick<LimitAutoResume, 'bindOrchestrator' | 'batches' | 'dismiss'>;
   /** 自分の様子を今すぐ調べ直し、変わっていれば devices に書く。統括の設定が変わったとき（系譜を載せ直す）に呼ぶ。startPresence の前は何もしない。 */
   refreshStatus(): void;
   /** 生存の刻みの周期を止める。 */
@@ -291,10 +303,38 @@ export function bootRuns(
   const stopNotices = new StopNoticeWatch({
     db, deviceId: device.id, live: () => live.current(), language: home.language, feed: delivery.osNotices, settings: () => home.settings.current,
     held: (id) => noticeHold(id),
+    // 自動の続きが入りなら、リセット済みは自動の続きの側が送れなかったときだけ知らせる。
+    autoResume: () => settings.current.limitAutoResume !== false,
     accountOf: (providerSessionId) => accountOfProviderSession({ db, hasAccount: (id) => !!accountStore.get(id), deviceId: device.id }, providerSessionId),
   });
   // 待っているもの（問いの文、許可の中身）がある間だけ短い周期で見る。登録が変わったときはその場で見る（paceNotices）。
   const notices = paceNotices(stopNotices);
+  // 使用制限のリセットの後の自動の続き。判定は DB の状態で行うので、周期で見て、登録が変わったときにも見る。
+  const runPaneOf = (sessionId: string) => {
+    const run = aliveRunForSession(db, sessionId, device.id, Date.now());
+    return run && run.deviceId === device.id ? run : null;
+  };
+  const limitResume = new LimitAutoResume({
+    db, deviceId: device.id, live: () => live.current(), language: home.language, feed: delivery.osNotices,
+    enabled: () => settings.current.limitAutoResume !== false,
+    orchestrator: () => orchestratorOf(settings.current.orchestrator),
+    // 入力欄の確かめは、ほかの PC の文と統括の出来事を渡すときと同じ（peer/chat/inputBox.ts）。人が打ちかけなら送らない。
+    inputEmpty: async (id) => {
+      const run = runPaneOf(id);
+      const panes = panesOf(mux);
+      if (!run || !panes?.captureStyled) return false;
+      const cap = await panes.captureStyled(run.tmuxName);
+      return cap != null && inputEmptyFor('claude-code', cap);
+    },
+    send: async (id, text) => {
+      const run = runPaneOf(id);
+      if (!run) throw new Error(`no running run for ${id}`);
+      await runs.sendInput(run.tmuxName, sanitizeInput(text), true);
+    },
+    onBatches: (batches) => { hub.broadcast({ type: 'limitResume.update', batches }); },
+  });
+  const tickLimitResume = (): void => { void limitResume.tick().catch((e: unknown) => { console.error('[limit-resume]', e instanceof Error ? e.message : e); }); };
+  live.onChange(() => { tickLimitResume(); });
   // notify_user の知らせのうち、出し先に OS の通知を含むものを同じ並びへ積む。
   stopNotices.subscribeUnread();
   // ほかの PC から同期で到着した未読も、この PC の知らせ方の決まり（os の列）どおりに同じ並びへ積む（live/unreadArrive.ts）。スマホへは出さない。
@@ -334,6 +374,7 @@ export function bootRuns(
   live.onChange(() => { try { notifyFallback.check(); } catch (e) { console.error('[unread] could not check the notify fallback', e instanceof Error ? e.message : e); } });
   const touch = (): void => touchDevice({ db, device, shellHook: shell.hook });
   let parkTimer: ReturnType<typeof setInterval> | null = null;
+  let limitResumeTimer: ReturnType<typeof setInterval> | null = null;
   let overlapTimer: ReturnType<typeof setInterval> | null = null;
   let deviceTimer: ReturnType<typeof setInterval> | null = null;
   let statusTimer: ReturnType<typeof setInterval> | null = null;
@@ -382,6 +423,7 @@ export function bootRuns(
     }),
     compat: localClaude.compat,
     setNoticeHold: (held) => { noticeHold = held; },
+    limitResume,
     primeLive: () => {
       liveChange.prime(live.current());
       // 最初の読み取りは onChange を通らないので、生きた run の最後の状態と、状態の移り変わりもここで覚える。
@@ -412,6 +454,9 @@ export function bootRuns(
       }, OVERLAP_TICK_MS);
       overlapTimer.unref();
       notices.start();
+      limitResumeTimer = setInterval(tickLimitResume, LIMIT_RESUME_TICK_MS);
+      limitResumeTimer.unref();
+      tickLimitResume();
     },
     startPresence(po) {
       touch();
@@ -443,6 +488,7 @@ export function bootRuns(
     stopParkTimer() {
       if (parkTimer) clearInterval(parkTimer);
       if (overlapTimer) clearInterval(overlapTimer);
+      if (limitResumeTimer) clearInterval(limitResumeTimer);
       notices.stop();
     },
     refreshStatus() { refreshStatus(); },

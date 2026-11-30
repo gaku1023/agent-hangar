@@ -345,7 +345,9 @@ function writeLimit(db: Db, sessionId: string, reset: boolean, fold: (prev: Limi
   if (!reset && next === start) return;
   if (next === null) stmt(db, 'delete from session_limits where session_id = ?').run(sessionId);
   else stmt(db, `insert into session_limits (session_id, kind, resets_at, auto, hit_at) values (?,?,?,?,?)
-    on conflict(session_id) do update set kind = excluded.kind, resets_at = excluded.resets_at, auto = excluded.auto, hit_at = excluded.hit_at`)
+    on conflict(session_id) do update set kind = excluded.kind, resets_at = excluded.resets_at, auto = excluded.auto, hit_at = excluded.hit_at,
+      auto_sent_at = case when session_limits.hit_at = excluded.hit_at then session_limits.auto_sent_at end,
+      auto_failed_at = case when session_limits.hit_at = excluded.hit_at then session_limits.auto_failed_at end`)
     .run(sessionId, next.kind, next.resetsAt, next.auto ? 1 : 0, next.hitAt);
   // 行はこの PC だけの表なので、SessionDto（limit）を配り直してもらう。
   touchRow(db, 'sessions', sessionId);

@@ -310,6 +310,7 @@ export const settingsEn: AreaDictionary<typeof settingsKeys> = {
   'settings.label.autoDone': 'Mark stopped conversations as Done',
   'settings.label.autoDoneIdleDays': 'Also mark long-idle conversations as Done',
   'settings.label.autoPark': 'Stop conversations marked Done or Archived',
+  'settings.label.limitAutoResume': 'Tell sessions to continue after a limit resets',
   'settings.label.remoteControl': 'Start with Remote Control',
   'settings.label.codexEnabled': 'Enable Codex',
   'settings.label.codexInjection': 'System prompt additions',

@@ -220,6 +220,10 @@ describe('isTypedPrompt', () => {
     expect(isTypedPrompt(user('<command-name>/clear</command-name>'))).toBe(false);
     expect(isTypedPrompt({ ...base, type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'はい' }] } })).toBe(false);
   });
+  it('hangar が送った文（[hangar] で始まる。使用制限の後の自動の続き、統括への出来事）は false', () => {
+    expect(isTypedPrompt(user('[hangar] 5 時間の使用制限（14:00 にリセット）で停止していました。'))).toBe(false);
+    expect(isTypedPrompt(user([{ type: 'text', text: '  [hangar] 出来事 1 件' }]))).toBe(false);
+  });
   it('すでに読んだ facts を渡せる。渡した facts を信じる', () => {
     const raw = user('直して');
     expect(isTypedPrompt(raw, recordFacts(raw))).toBe(true);

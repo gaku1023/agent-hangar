@@ -25,7 +25,7 @@ export const SETTING_TIERS: Record<keyof SettingsDto | WriteOnlyKey, SettingTier
   // 見た目と知らせ方
   language: 'direct', unreadBadge: 'direct', unreadOs: 'direct', unreadPhone: 'direct', sidebarOtherPcs: 'direct', notifyPreference: 'direct',
   // 聞いてから
-  terminalApp: 'confirm', defaultModel: 'confirm', autoDone: 'confirm', autoDoneIdleDays: 'confirm', autoPark: 'confirm',
+  terminalApp: 'confirm', defaultModel: 'confirm', autoDone: 'confirm', autoDoneIdleDays: 'confirm', autoPark: 'confirm', limitAutoResume: 'confirm',
   askStatusAtEnd: 'confirm', liveHints: 'confirm', notifyUser: 'confirm',
   summaryEngine: 'confirm', summaryClaudeModel: 'confirm', summaryHourlyCap: 'confirm',
   opencodeLocalContext: 'confirm', opencodeIdleUnload: 'confirm', contextWarnTokens: 'confirm', contextAlertTokens: 'confirm', codexEnabled: 'confirm', opencodeEnabled: 'confirm', voice: 'confirm',

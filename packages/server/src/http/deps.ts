@@ -145,6 +145,8 @@ export type AppDeps = {
   peerAsks?: () => Record<string, import('@agent-hangar/shared').PeerChatAsk>;
   /** 画面が質問に答えたあと、その会話の確認を読み直して session.ask を流す（boot/askWatch.ts の check）。 */
   askChanged?: (sessionId: string) => void;
+  /** 使用制限のリセットの後に自動で続きを送った会話の束（sessions/limitResume.ts）。bootstrap が最初の状態として運び、画面が閉じる。無ければ運ばず、経路も持たない。 */
+  limitResumes?: { batches(): import('@agent-hangar/shared').LimitResumeBatchDto[]; dismiss(id: string): boolean };
   /** SSH のシェルタブ（remote/service.ts）。無ければ経路を持たず、bootstrap にも載せない。 */
   remoteShell?: Pick<import('../remote/service.ts').RemoteShellService, 'open' | 'close' | 'setHost' | 'tabs' | 'hosts'>;
   /** 保留の先頭を、走っているターンを中断して渡す（peer/chat/host.ts の rush）。端末の下のバナーのボタンが使う。無ければ経路を出さない。 */

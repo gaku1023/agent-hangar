@@ -16,6 +16,7 @@ import { peerChatRoutes } from './routes/peerChat.ts';
 import { sessionAskRoutes } from './routes/sessionAsk.ts';
 import { peerLaunchRoutes } from './routes/peerLaunch.ts';
 import { bootstrapRoutes } from './routes/bootstrap.ts';
+import { limitResumeRoutes } from './routes/limitResumes.ts';
 import { beforeLaunchOf } from './routes/common.ts';
 import { instructionRoutes } from './routes/instructions.ts';
 import { setupGuideRoutes } from './routes/setupGuide.ts';
@@ -138,6 +139,7 @@ export function createApp(deps: AppDeps): Hono {
   const accountsDeps: AccountsDeps = { beforeLaunch: beforeLaunchOf(deps), language, ...deps.accounts };
   accountsRoutes(api, accountsDeps);
   bootstrapRoutes(api, deps);
+  limitResumeRoutes(api, deps);
   projectRoutes(api, deps);
   promptRoutes(api, deps);
   sessionRoutes(api, deps);

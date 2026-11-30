@@ -20,7 +20,8 @@ let touched: string[];
 let off: () => void;
 const entry = (sessionId: string, status: LiveSessionDto['status'], over: Partial<LiveSessionDto> = {}): LiveSessionDto => ({ sessionId, status, name: null, nameSource: null, cwd: '/w', pid: 1, ...over });
 let settings: Parameters<typeof notifyRulesOf>[0];
-const watch = (o: { account?: (id: string) => string } = {}) => new StopNoticeWatch({
+const watch = (o: { account?: (id: string) => string; autoResume?: boolean } = {}) => new StopNoticeWatch({
+  ...(o.autoResume !== undefined ? { autoResume: () => o.autoResume === true } : {}),
   settings: () => settings,
   db, deviceId: 'd', live: () => live, language: () => 'ja', feed: { push: (n) => { pushed.push(n); } },
   accountOf: o.account ?? (() => 'primary'), now: () => now, permissionWaitMs: 800,
@@ -330,6 +331,22 @@ describe('StopNoticeWatch：使用制限', () => {
     w.tick();
     expect(pushed).toEqual([{ kind: 'waiting', sessionId: s1, title: '請求書の書き出し', body: '使用制限がリセットされました。続きを指示してください', bare: false }]);
     expect(touched.sort()).toEqual([s1, s2].sort());
+  });
+
+  it('自動の続き（limitAutoResume）が入りなら、Active の Claude Code の会話のリセット済みは知らせない（送れなかったときは自動の続きの側が知らせる）', () => {
+    live = [entry('u1', 'idle')];
+    const w = watch({ autoResume: true });
+    w.tick();
+    const resetsAt = now + 60_000;
+    limitRow(s1, resetsAt);
+    w.tick();
+    pushed = [];
+    touched = [];
+    now = resetsAt + LIMIT_RESET_GRACE_MS;
+    w.tick();
+    expect(pushed).toEqual([]);
+    // 行は配り直す（limit.reset が変わる）。
+    expect(touched).toEqual([s1]);
   });
 
   it('自動で続く予約のあるものは、自動の続きの遅れを見込んで長めに待ってから、リセット済みとして知らせる', () => {

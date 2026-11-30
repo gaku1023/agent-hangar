@@ -308,6 +308,7 @@ export const settingsKeys = {
   'settings.label.autoDone': [],
   'settings.label.autoDoneIdleDays': [],
   'settings.label.autoPark': [],
+  'settings.label.limitAutoResume': [],
   'settings.label.remoteControl': [],
   'settings.label.codexEnabled': [],
   'settings.label.codexInjection': [],

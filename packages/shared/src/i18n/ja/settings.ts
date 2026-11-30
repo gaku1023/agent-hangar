@@ -310,6 +310,7 @@ export const settingsJa: AreaDictionary<typeof settingsKeys> = {
   'settings.label.autoDone': '停止したセッションを自動で Done にする',
   'settings.label.autoDoneIdleDays': '長期間アクティビティの無いセッションも Done にする',
   'settings.label.autoPark': 'Done と Archived にしたセッションを停止する',
+  'settings.label.limitAutoResume': 'リセット後に自動で続きを指示',
   'settings.label.remoteControl': 'Remote Control を付けて起動する',
   'settings.label.codexEnabled': 'Codex を有効にする',
   'settings.label.codexInjection': 'システムプロンプトへの追記',
