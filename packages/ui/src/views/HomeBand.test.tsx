@@ -563,3 +563,25 @@ describe('HomeBand の要対応の行で答える', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 'a', focus: 'terminal' });
   });
 });
+
+describe('HomeBand の仮に進んだ質問の行', () => {
+  const held = { id: 'h1', sessionId: 's1', name: '仮の会話', projectName: 'alpha', age: '12 分', review: { id: 'h1', sessionId: 's1', context: '背景', questions: [{ header: null, question: '既定は？', options: [{ label: '一致順', description: null }, { label: '新しい順', description: null }], chosen: '一致順' }] } };
+  const input = { ...none, attention: [waiting('a')], held: [held] };
+
+  it('「見直す」で行の下に見直しを開閉し、別の選択肢で heldAsk.resolve を送る', async () => {
+    const { onAction, container } = mount(input);
+    expect(container.querySelector('.crow-held')).toBeNull();
+    const btn = screen.getByRole('button', { name: /^見直す/ });
+    fireEvent.click(btn);
+    expect(container.querySelector('.crow-held')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /新しい順/ }));
+    expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'change', answers: ['新しい順'] } });
+    fireEvent.click(btn);
+    await waitFor(() => expect(container.querySelector('.crow-held')).toBeNull());
+  });
+  it('仮の先頭の行は区切りの印を持ち、紫の印を出す', () => {
+    const { container } = mount(input);
+    expect(container.querySelector('.crow[data-divider="true"] .held-mark')).not.toBeNull();
+    expect(container.querySelectorAll('.crow[data-divider]')).toHaveLength(1);
+  });
+});

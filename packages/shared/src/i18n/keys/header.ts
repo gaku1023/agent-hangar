@@ -33,4 +33,5 @@ export const headerKeys = {
   'header.search.hint': [],
   'header.search.title': ['keys'],
   'header.new.session': [],
+  'header.away.label': [],
 } as const satisfies MessageSpec;

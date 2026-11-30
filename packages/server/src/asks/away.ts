@@ -27,6 +27,10 @@ export type AwayDeps = {
   broadcast?: (away: AwayDto) => void;
   /** false なら 1 秒ごとの見張りを持たない（試験は evaluate を直接呼ぶ）。既定は true。 */
   timers?: boolean;
+  /** この PC で点灯・消灯が変わったときに呼ぶ（at は変わった時刻）。2 台共有の書き込み（live/awayShare.ts）が使う。applyRemote では呼ばない。 */
+  onToggle?: (on: boolean, at: number) => void;
+  /** 「任せる」で質問を推奨の案で仮に進めた（defer を決めた）ときに呼ぶ。仮に進めた質問の記録（asks/held.ts）が使う。 */
+  onHeld?: (h: { id: string; sessionId: string; toolInput: unknown; at: number }) => void;
 };
 
 const TICK_MS = 1000;
@@ -41,6 +45,8 @@ export class AwayState {
   private lastAt: number;
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastSent = '';
+  private changed = 0;
+  private silent = false;
   private unsub: (() => void) | null = null;
   private readonly now: () => number;
   private readonly isViewing: (sessionId: string, now: number) => boolean;
@@ -76,6 +82,29 @@ export class AwayState {
     return { on: this.on, since: this.since, by: this.by, deferAt: this.counting && !this.on && ms > 0 ? now + Math.max(0, ms - this.elapsed) : null };
   }
 
+  /** この PC の点灯・消灯が最後に変わった時刻（ほかの PC の変化を当てるかの比べに使う）。 */
+  changedAt(): number {
+    return this.changed;
+  }
+
+  /** ほかの PC の点灯・消灯を当てる。この PC の最後の変化より新しいときだけ。点灯は enabled のときだけで、onToggle は呼ばない（書き戻さない）。 */
+  applyRemote(on: boolean, at: number): void {
+    if (at <= this.changed) return;
+    this.silent = true;
+    try {
+      if (on) {
+        if (this.d.setting().enabled && !this.on) this.turnOn('manual');
+      } else if (this.on) {
+        this.turnOff();
+        this.elapsed = 0;
+        this.counting = false;
+        this.lastAt = this.now();
+      }
+    } finally { this.silent = false; }
+    this.changed = at;
+    this.evaluate();
+  }
+
   /** 手で点け消す。enabled が false のときは点けない。 */
   set(on: boolean): AwayDto {
     if (on) {
@@ -100,17 +129,32 @@ export class AwayState {
     this.since = this.now();
     this.counting = false;
     this.elapsed = 0;
+    this.toggled(true);
   }
 
   private turnOff(): void {
+    const was = this.on;
     this.on = false;
     this.by = null;
     this.since = null;
+    if (was) this.toggled(false);
+  }
+
+  private toggled(on: boolean): void {
+    const at = this.now();
+    this.changed = at;
+    if (this.silent) return;
+    try { this.d.onToggle?.(on, at); } catch (e) { console.error('[away] onToggle failed', e instanceof Error ? e.constructor.name : typeof e); }
   }
 
   /** 開いている待ちを全部決める。質問は defer、許可は hold。 */
   private decideAll(): void {
-    for (const e of this.d.decisions.openAsks()) this.d.decisions.decideId(e.id, { kind: e.tool === QUESTION ? 'defer' : 'hold' });
+    for (const e of this.d.decisions.openAsks()) {
+      const ok = this.d.decisions.decideId(e.id, { kind: e.tool === QUESTION ? 'defer' : 'hold' });
+      if (ok && e.tool === QUESTION) {
+        try { this.d.onHeld?.({ id: e.id, sessionId: e.sessionId, toolInput: e.toolInput, at: this.now() }); } catch (err) { console.error('[away] onHeld failed', err instanceof Error ? err.constructor.name : typeof err); }
+      }
+    }
   }
 
   /** 時計を進め、条件が揃えば点け、点いていれば開いている待ちを決める。待ちの開閉、見え方の変化、1 秒ごとに呼ばれる。 */

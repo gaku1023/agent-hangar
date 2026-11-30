@@ -12,6 +12,9 @@ import { CompatLog, compatPath } from '../provider/claude-code/compat/log.ts';
 import { routeAgentAsk } from '../sessions/agentAsks.ts';
 import { HookDecisions } from '../sessions/hookDecisions.ts';
 import { AwayState } from '../asks/away.ts';
+import { HeldAsks } from '../asks/held.ts';
+import { heldContextOf } from '../asks/heldContext.ts';
+import { AwayShare } from '../live/awayShare.ts';
 import { PermissionAsks } from '../sessions/permissionAsks.ts';
 import { OsNoticeFeed } from '../sessions/stopNotices.ts';
 import { toastVia, type Toast } from '../sync/notices.ts';
@@ -49,6 +52,8 @@ export type DeliveryParts = AgentParts & {
   hookDecisions: HookDecisions;
   /** 利用者が離れていて答えがないときの「任せる」と時計（asks/away.ts）。 */
   away: AwayState;
+  /** 推奨の案で仮に進めた質問の記録と見直し（asks/held.ts）。会話へ送る口は、ホストを組んだあとに setPorts で渡す。 */
+  held: HeldAsks;
   /** デスクトップ通知の並び（sessions/stopNotices.ts）。書くのは知らせの監視（boot/runs.ts）、読むのは Rust 側（GET /api/notify/feed）。 */
   osNotices: OsNoticeFeed;
   /** 溜まっている知らせを出し切ってから配る層を止め、WebSocket を終了する。止めた後は DB を読みに行かない。 */
@@ -78,8 +83,19 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
   const permissionAsks = new PermissionAsks(() => live.kick(0));
   // 同期の hook が答えを待つ表。登録が許可の待ちを抜けたり、会話が一覧から消えたりしたら、待ちを閉じる。
   const hookDecisions = new HookDecisions({ onOpen: () => live.kick(0) });
-  const away = new AwayState({ decisions: hookDecisions, setting: () => deferAskOf(home.settings.current.deferAsk), broadcast: (a) => { publisher.broadcast({ type: 'away.changed', away: a }); } });
+  const held = new HeldAsks({ db, deviceId: home.device.id, language: home.language, contextOf: heldContextOf(db), broadcast: (h) => { publisher.broadcast({ type: 'held.changed', held: h }); } });
+  // 点灯・消灯は 2 台で共有する（live/awayShare.ts）。AwayState が先にできるので、書き手は後から差す。
+  let awayShare: AwayShare | null = null;
+  const away = new AwayState({
+    decisions: hookDecisions, setting: () => deferAskOf(home.settings.current.deferAsk), broadcast: (a) => { publisher.broadcast({ type: 'away.changed', away: a }); },
+    onToggle: (on, at) => { awayShare?.publish(on, at); },
+    // 「任せる」で仮に進めた質問を残す（見直しの画面に出る）。
+    onHeld: (h) => { held.record({ sessionId: h.sessionId, toolInput: h.toolInput, by: 'away', id: h.id }); },
+  });
+  awayShare = new AwayShare({ db, device: home.device, away });
   away.start();
+  const stopHeld = held.start();
+  const stopAwayShare = awayShare.start();
   const osNotices = new OsNoticeFeed();
   // 実行中の一覧。足し付けの鎖（裏だけの印、許可の中身の順）は束ねる側が持ち、各 driver のソースが読み直しのたびに通す。
   // 統括の会話には role を足す（live/orchestratorRole.ts）。role は設定の orchestrator.sessionId から導き、一覧の DTO（db/queries.ts）も同じ設定を見る。
@@ -107,9 +123,11 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
   agents.opencode.asks.subscribe?.((a) => { routeAgentAsk(db, agents.opencode.kind, a, permissionAsks, Date.now()); });
   return {
     ...agents,
-    sockets, publisher, hub: publisher, toast: toastVia(publisher), compatLog, claudeVersion, live, folderTrust, digester, permissionAsks, hookDecisions, away, osNotices,
+    sockets, publisher, hub: publisher, toast: toastVia(publisher), compatLog, claudeVersion, live, folderTrust, digester, permissionAsks, hookDecisions, away, held, osNotices,
     stopPublishing: async () => {
       away.stop();
+      stopHeld();
+      stopAwayShare();
       // Rust 側の長いポーリングを先に返す。開いたままの要求が、待ち受けを閉じるのを遅らせないためである。
       osNotices.close();
       publisher.flush();

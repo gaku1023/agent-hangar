@@ -18,6 +18,8 @@ export const FOLD_STEPS = [
   'sync-counts',
   // 棒を折りたたんでも、見出しと数字で割合は読める。
   'gauge-bars',
+  // 「任せる」は手の絵だけになる。名前は aria-label に残す。
+  'away-label',
   // 錠剤は虫眼鏡だけになる。名前は読み上げに残す。
   'search-label',
   // 同期の文は状態の点だけになる。点はリンクの中にあり、押せば設定の同期の群へ行ける。

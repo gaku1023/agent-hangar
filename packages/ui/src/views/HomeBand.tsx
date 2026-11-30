@@ -1,5 +1,6 @@
 import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { AskCard } from './AskCard.tsx';
+import { HeldReview } from './HeldReview.tsx';
 import { GitChip } from './GitChip.tsx';
 import { useEmit } from '../action/chain.tsx';
 import type { BandAction, BandGroup, BandLead, BandRow, BandSection, HomeBandProps } from '../presenters/home.ts';
@@ -166,6 +167,7 @@ const CHECK_ICON: Record<'ok' | 'info' | 'soft' | 'ng', IconName> = { ok: 'ok', 
 /** 行頭の印。 */
 function Lead(props: { lead: BandLead }) {
   const l = props.lead;
+  const t = useT();
   switch (l.kind) {
     case 'dot': return <StatusDot status={l.live} aside={l.aside} reason={l.reason ?? null} />;
     case 'tag': return l.tone === 'cand'
@@ -176,6 +178,7 @@ function Lead(props: { lead: BandLead }) {
     case 'guide': return <span className="guide-mark" aria-hidden="true"><Icon name="agent" /></span>;
     case 'check': return <span className="ck-mark" data-tone={l.tone} role="img" aria-label={l.label}><Icon name={CHECK_ICON[l.tone]} /></span>;
     case 'ring': return <span className="int-ring" data-spin={l.spin ? 'true' : undefined} role="img" aria-label={l.label} />;
+    case 'held': return <span className="held-mark" role="img" aria-label={t('home.held.region')} />;
     case 'orch': return <span className="orch-mark" aria-hidden="true"><Icon name="orchestrator" /></span>;
   }
 }
@@ -271,6 +274,7 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
     <>
     <li ref={setLi} className="crow" data-k={r.tone ?? (r.lead.kind === 'check' ? 'check' : r.lead.kind === 'place' ? 'place' : r.lead.kind === 'guide' ? 'guide' : undefined)} aria-hidden={props.leaving ? true : undefined} inert={props.leaving || undefined}
       data-menu={menuAt ? 'true' : undefined}
+      data-divider={r.divider ? 'true' : undefined}
       data-fail={r.failed ? 'true' : undefined}
       onContextMenu={r.menu && !props.leaving ? onContextMenu : undefined}
       onKeyDown={r.menu ? onKeyDown : undefined}>
@@ -301,6 +305,7 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
       {menuAt && r.menu && !props.leaving && <SessionMenuPop menu={r.menu} at={menuAt} onClose={closeMenu} />}
     </li>
     {r.answerCard && !props.leaving && <RowAsk card={r.answerCard} open={askOpen} />}
+    {r.heldCard && !props.leaving && <RowHeld card={r.heldCard} open={askOpen} />}
     </>
   );
 }
@@ -309,6 +314,22 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
 function RevealButton(props: { action: BandAction; open: boolean; onToggle: () => void }) {
   const a = props.action;
   return <button type="button" className={bandButtonClass(a)} aria-label={a.ariaLabel} aria-expanded={props.open} disabled={a.disabled} onClick={props.onToggle}>{a.label}</button>;
+}
+
+/** 行の下に開く、仮に進んだ質問の見直し。開閉の動きは RowAsk と同じ（growIn と collapseOut）。 */
+function RowHeld(props: { card: NonNullable<BandRow['heldCard']>; open: boolean }) {
+  const box = usePresence<HTMLLIElement>(props.open, (el) => collapseOut(el));
+  const born = useRef(props.open);
+  useLayoutEffect(() => {
+    if (props.open && !born.current && box.ref.current) growIn(box.ref.current);
+    born.current = props.open;
+  }, [props.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!box.mounted) return null;
+  return (
+    <li ref={box.ref} className="crow-ask crow-held">
+      <HeldReview card={props.card} />
+    </li>
+  );
 }
 
 /** 行の下に開く確認。開くと growIn、閉じると collapseOut。選択肢は横並びの丸ボタン（styles/home.css）。 */

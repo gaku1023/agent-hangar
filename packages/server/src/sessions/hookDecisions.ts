@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { LiveSessionDto } from '@agent-hangar/shared';
-import { guide, recommendedLabel, type Question } from '../provider/claude-code/hooks/deferAsk.ts';
+import { guide, noRecommendationNote, recommendedLabel, type Question } from '../provider/claude-code/hooks/deferAsk.ts';
 
 /**
  * PermissionRequest の hook（スクリプト launch/hookScript.ts）が、答えを待っている間の待ち合わせの表。
@@ -57,18 +57,21 @@ const HOLD_MESSAGE = 'The user is away and cannot approve this right now. Do not
 function deferMessage(toolInput: unknown): string {
   const qs = (toolInput as { questions?: unknown } | null)?.questions;
   const picks: string[] = [];
+  const open: string[] = [];
   for (const q of Array.isArray(qs) ? qs : []) {
     const question = (q as Question | null)?.question;
     if (typeof question !== 'string') continue;
     const rec = recommendedLabel(q as Question);
     if (rec !== null) picks.push(guide(question, rec));
+    else open.push(question);
   }
   return [
     'The user is away and cannot answer right now.',
-    picks.length > 0 ? `Proceed with the recommended option provisionally: ${picks.join('; ')}.` : 'Proceed with the most reasonable option provisionally.',
+    ...(picks.length > 0 ? [`Proceed with the recommended option provisionally: ${picks.join('; ')}.`] : []),
+    ...(open.length > 0 || picks.length === 0 ? [noRecommendationNote(open)] : []),
     'If the choice leads to an irreversible or external action, do not run that action; do everything else and list it at the end.',
     'Do not ask the same question again.',
-    'At the end, state which option you chose provisionally and what would need to change if the user picks another option.',
+    ...(picks.length > 0 ? ['At the end, state which option you chose provisionally and what would need to change if the user picks another option.'] : []),
   ].join(' ');
 }
 

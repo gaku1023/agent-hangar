@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef } from 'react';
 import markUrl from '../brand/logo-mark.svg';
 import { useEmit } from '../action/chain.tsx';
 import type { HeaderAccountProps, ShellProps, SyncProps, UsageProps } from '../presenters/shell.ts';
+import { AwayButton } from './AwayButton.tsx';
+import type { AwayProps } from '../presenters/away.ts';
 import { AccountSwitcher } from './AccountSwitcher.tsx';
 import { Bell } from './Bell.tsx';
 import { Icon } from './primitives/Icon.tsx';
@@ -24,7 +26,7 @@ const SETTINGS = { name: 'settings' } as const;
  * ヘッダ。左の列（サイドバーの列）にロゴ、右の列（本文の列）に「移動・操作」の錠剤と右の塊を置く（base.css の .header）。
  * 今いる場所はヘッダではなく、各ページの見出し（PageHeading）で示す。ページごとに幅の変わる文字をここに置くと、錠剤がページごとに横へずれるからである。
  */
-export function Header(props: { indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: ShellProps['notices']; newSession: ShellProps['newSession'] }) {
+export function Header(props: { indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: ShellProps['notices']; newSession: ShellProps['newSession']; away?: AwayProps | null }) {
   const emit = useEmit();
   const t = useT();
   // 右の列は、収まるまで優先度の低い部品から折りたたむ（headerFold.ts）。部品の data-fold-at が、何段目で折りたたむかを示す。
@@ -83,6 +85,8 @@ export function Header(props: { indexLabel: string | null; usage: UsageProps; ac
               注意（もとのベル）は使用率の後ろに置く。折りたたまない（未読の数が読めなくなるため）。区切りの線は .header-bell が持つ。
               中身が無いときは、区切りの線ごと描かない。 */}
           {props.notices.rows.length > 0 && <span className="header-bell"><Bell {...props.notices} /></span>}
+          {/* 「任せる」は新しいセッションの前に置く（どの画面からも見えて押せる）。 */}
+          {props.away && <AwayButton {...props.away} />}
           {/* 狭いときは「＋」だけになる。名前は aria-label に残す。 */}
           <button className="btn btn-primary new-session" aria-label={t('header.new.session')} onClick={() => emit({ type: 'session.new.open', ...props.newSession })}><Icon name="add" /><span className="btn-label" data-fold-at={foldAt('new-session-label')}>{t('header.new.session')}</span></button>
           {props.indexLabel && <span className="progress" data-fold-at={foldAt('progress')}>{props.indexLabel}</span>}

@@ -2,7 +2,7 @@
 import type { MobileLaunchOut } from './mobile.ts';
 import type { PeerLaunchIncoming } from './peerCloud.ts';
 
-export type SharedTable = 'devices' | 'projects' | 'project_roots' | 'sessions' | 'runs' | 'run_tabs' | 'session_summaries' | 'session_states' | 'session_notes' | 'todos' | 'project_memos' | 'artifacts' | 'artifact_versions' | 'config_snapshots' | 'takeovers' | 'takeover_answers' | 'session_spawns' | 'account_usage' | 'account_logins';
+export type SharedTable = 'devices' | 'projects' | 'project_roots' | 'sessions' | 'runs' | 'run_tabs' | 'session_summaries' | 'session_states' | 'session_notes' | 'todos' | 'project_memos' | 'artifacts' | 'artifact_versions' | 'config_snapshots' | 'takeovers' | 'takeover_answers' | 'session_spawns' | 'account_usage' | 'account_logins' | 'held_asks';
 
 /**
  * 親から子の順。pull の適用はこの順に並べ替えて外部キーの順序違反を避ける。
@@ -13,11 +13,11 @@ export type SharedTable = 'devices' | 'projects' | 'project_roots' | 'sessions' 
  * account_usage（アカウントの名前ごとの使用率）と account_logins（PC ごとのアカウントのログインの状態）も封じた行で運ぶので、Worker の更新は要らない。
  * takeover_requests は v1 のマイグレーションに表が残るが、誰も書かないので一覧に入れない。
  */
-export const SHARED_TABLES: readonly SharedTable[] = ['devices', 'projects', 'project_roots', 'sessions', 'runs', 'run_tabs', 'session_summaries', 'session_states', 'session_notes', 'todos', 'project_memos', 'artifacts', 'artifact_versions', 'config_snapshots', 'takeovers', 'takeover_answers', 'session_spawns', 'account_usage', 'account_logins'];
+export const SHARED_TABLES: readonly SharedTable[] = ['devices', 'projects', 'project_roots', 'sessions', 'runs', 'run_tabs', 'session_summaries', 'session_states', 'session_notes', 'todos', 'project_memos', 'artifacts', 'artifact_versions', 'config_snapshots', 'takeovers', 'takeover_answers', 'session_spawns', 'account_usage', 'account_logins', 'held_asks'];
 
 export const TABLE_PK: Record<SharedTable, string> = {
   devices: 'id', projects: 'id', project_roots: 'id', sessions: 'id', runs: 'id', run_tabs: 'id',
-  session_summaries: 'session_id', session_states: 'session_id', session_notes: 'session_id', todos: 'id', project_memos: 'project_id', artifacts: 'id', artifact_versions: 'id', config_snapshots: 'device_id', takeovers: 'id', takeover_answers: 'ask_id', session_spawns: 'session_id', account_usage: 'id', account_logins: 'id',
+  session_summaries: 'session_id', session_states: 'session_id', session_notes: 'session_id', todos: 'id', project_memos: 'project_id', artifacts: 'id', artifact_versions: 'id', config_snapshots: 'device_id', takeovers: 'id', takeover_answers: 'ask_id', session_spawns: 'session_id', account_usage: 'id', account_logins: 'id', held_asks: 'id',
 };
 
 export type ChangeOp = 'upsert' | 'delete';

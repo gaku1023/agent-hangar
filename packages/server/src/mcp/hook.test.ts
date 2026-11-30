@@ -60,6 +60,19 @@ describe('hook の受け口：質問の「あとで決める」', () => {
     const r3 = await post(secret, { ...pre, hook_event_name: 'PostToolUse', tool_input: o.updatedInput, tool_response: { answers: { '色は？': '青' } } });
     expect(r3.status).toBe(204);
   });
+  it('答えが「あとで決める」なら、仮に進めた質問として記録する（ほかの答えのときは記録しない）', async () => {
+    const recorded: { sessionId: string; by: string; toolInput: unknown; answers: unknown }[] = [];
+    const a = createMcpApp({ db, deviceId: 'd', port: 4177, token: TOKEN, live: () => [], runs: { start: () => { throw new Error('not in this test'); } },
+      usage: () => ({ fiveHour: null, sevenDay: null, updatedAt: null }), permissionAsks: asks, hookDecisions: decisions, asksOf: () => claudeAsks,
+      held: { record: (i: { sessionId: string; by: 'later' | 'away'; toolInput: unknown; answers?: Record<string, unknown> }) => { recorded.push({ sessionId: i.sessionId, by: i.by, toolInput: i.toolInput, answers: i.answers }); return null; } } });
+    const secret = issueMcpSecret(db, sid, 1);
+    const input = { questions: [...two, { question: '大きさは？', options: [{ label: '大', description: '' }, { label: '小', description: '' }] }] };
+    await send(a, secret, { ...pre, hook_event_name: 'PostToolUse', tool_input: input, tool_response: { answers: { '色は？': '青', '大きさは？': '大' } } });
+    expect(recorded).toEqual([]);
+    const r = await send(a, secret, { ...pre, hook_event_name: 'PostToolUse', tool_input: input, tool_response: { answers: { '色は？': 'あとで決める', '大きさは？': '大' } } });
+    expect(r.status).toBe(200);
+    expect(recorded).toEqual([{ sessionId: sid, by: 'later', toolInput: input, answers: { '色は？': 'あとで決める', '大きさは？': '大' } }]);
+  });
   it('選択肢が 4 つの問いは 204、設定が切なら足さず 204', async () => {
     const secret = issueMcpSecret(db, sid, 1);
     const four = [{ question: 'q', options: ['1', '2', '3', '4'].map((label) => ({ label, description: '' })) }];
