@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEmit } from '../action/chain.tsx';
 import type { Toast } from '../mediator/types.ts';
-import type { TryNowCardProps, ContextShortCardProps, JoinCardProps, OpenPromptCardProps, ModelMissingCardProps, PhoneLaunchCardProps, PrepProgressCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
+import type { LaunchApprovalAnswer } from '@agent-hangar/shared';
+import type { TryNowCardProps, ContextShortCardProps, JoinCardProps, OpenPromptCardProps, ModelMissingCardProps, PhoneLaunchCardProps, PrepProgressCardProps, LaunchApprovalCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
 import { newPrepKey } from '../lib/prepKey.ts';
 import { PrepLine } from './LaunchPrepBox.tsx';
+import { pillName } from '../lib/pcName.ts';
 import type { UpdateAct, UpdateCardProps, WhatsNewCardProps } from '../presenters/update.ts';
 import type { CodexVersionCardProps } from '../presenters/codexNotice.ts';
 import type { OpencodeVersionCardProps } from '../presenters/opencodeNotice.ts';
@@ -33,9 +35,9 @@ const CARD_MOTION = { enter: 'none', flip: false, exit: exitCard, exitWhenEmpty:
 type CardMotion = { ref: (el: HTMLElement | null) => void; leaving: boolean };
 const motionAttrs = (m: CardMotion) => ({ ref: m.ref, 'aria-hidden': m.leaving ? true : undefined, inert: m.leaving || undefined });
 
-type TopCard = { kind: 'toast'; toast: Toast } | { kind: 'update'; card: UpdateCardProps } | { kind: 'whatsNew'; card: WhatsNewCardProps } | { kind: 'opencodeVersion'; card: OpencodeVersionCardProps } | { kind: 'codexVersion'; card: CodexVersionCardProps } | { kind: 'arrived'; count: number } | { kind: 'join'; card: JoinCardProps } | { kind: 'phoneUndo'; name: string } | { kind: 'phoneLaunchMore'; n: number } | { kind: 'phoneLaunch'; card: PhoneLaunchCardProps } | { kind: 'prepProgress'; card: PrepProgressCardProps } | { kind: 'contextShort'; card: ContextShortCardProps } | { kind: 'modelMissing'; card: ModelMissingCardProps } | { kind: 'heldEvents'; card: HeldEventsCardProps } | { kind: 'tryNow'; card: TryNowCardProps };
+type TopCard = { kind: 'toast'; toast: Toast } | { kind: 'update'; card: UpdateCardProps } | { kind: 'whatsNew'; card: WhatsNewCardProps } | { kind: 'opencodeVersion'; card: OpencodeVersionCardProps } | { kind: 'codexVersion'; card: CodexVersionCardProps } | { kind: 'arrived'; count: number } | { kind: 'join'; card: JoinCardProps } | { kind: 'phoneUndo'; name: string } | { kind: 'phoneLaunchMore'; n: number } | { kind: 'phoneLaunch'; card: PhoneLaunchCardProps } | { kind: 'prepProgress'; card: PrepProgressCardProps } | { kind: 'launchApproval'; card: LaunchApprovalCardProps } | { kind: 'contextShort'; card: ContextShortCardProps } | { kind: 'modelMissing'; card: ModelMissingCardProps } | { kind: 'heldEvents'; card: HeldEventsCardProps } | { kind: 'tryNow'; card: TryNowCardProps };
 type WaitingItem = { kind: 'more'; n: number } | { kind: 'waiting'; card: WaitingCardProps };
-const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.kind === 'phoneLaunch' ? `phoneLaunch:${c.card.sessionId}` : c.kind === 'contextShort' ? `contextShort:${c.card.sessionId}` : c.kind === 'modelMissing' ? `modelMissing:${c.card.sessionId}` : c.kind === 'tryNow' ? `tryNow:${c.card.sessionId}` : c.kind);
+const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.kind === 'phoneLaunch' ? `phoneLaunch:${c.card.sessionId}` : c.kind === 'contextShort' ? `contextShort:${c.card.sessionId}` : c.kind === 'modelMissing' ? `modelMissing:${c.card.sessionId}` : c.kind === 'tryNow' ? `tryNow:${c.card.sessionId}` : c.kind === 'launchApproval' ? `launchApproval:${c.card.id}` : c.kind);
 
 /** スマホから起動した会話の通常の通知が出ている時間（Bypass permissions の通知は時間では消さない）。読む文が info より長いので、その 2 倍にする。 */
 export const PHONE_LAUNCH_TOAST_MS = INFO_TOAST_MS * 2;
@@ -67,6 +69,7 @@ export function ToastStack(props: ToastsProps) {
     ...((props.phoneLaunchMore ?? 0) > 0 ? [{ kind: 'phoneLaunchMore' as const, n: props.phoneLaunchMore! }] : []),
     ...(props.phoneLaunches ?? []).map((card) => ({ kind: 'phoneLaunch' as const, card })),
     ...(props.prepProgress ? [{ kind: 'prepProgress' as const, card: props.prepProgress }] : []),
+    ...(props.launchApprovals ?? []).map((card) => ({ kind: 'launchApproval' as const, card })),
     ...(props.contextShorts ?? []).map((card) => ({ kind: 'contextShort' as const, card })),
     ...(props.modelMissings ?? []).map((card) => ({ kind: 'modelMissing' as const, card })),
     ...(props.heldEvents ? [{ kind: 'heldEvents' as const, card: props.heldEvents }] : []),
@@ -93,6 +96,7 @@ export function ToastStack(props: ToastsProps) {
         if (item.kind === 'phoneUndo') return <PhoneUndoCard key={key} name={item.name} motion={m} />;
         if (item.kind === 'phoneLaunch') return <PhoneLaunchCard key={key} card={item.card} blocked={props.blocked} motion={m} />;
         if (item.kind === 'prepProgress') return <PrepProgressCard key={key} card={item.card} motion={m} />;
+        if (item.kind === 'launchApproval') return <LaunchApprovalCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'contextShort') return <ContextShortCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'modelMissing') return <ModelMissingCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'heldEvents') return <HeldEventsCard key={key} card={item.card} attrs={motionAttrs(m)} />;
@@ -251,6 +255,43 @@ function PhoneLaunchCard(props: { card: PhoneLaunchCardProps; blocked: boolean; 
           {c.bypass && c.stop && <button type="button" className="btn btn-sm btn-danger" disabled={props.blocked} title={blockedTitle} onClick={() => emit({ type: 'phoneLaunch.stop', sessionId: c.sessionId, stop: c.stop! })}>{t('phoneLaunch.button.stop')}</button>}
           <button type="button" className={c.bypass ? 'btn btn-sm btn-primary' : 'btn btn-sm'} disabled={props.blocked} title={blockedTitle} onClick={() => emit({ type: 'phoneLaunch.open', sessionId: c.sessionId })}>{t('phoneLaunch.button.open')}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * MCP の起動が準備の問いで止まった承認待ちのカード（#882、試作の案 B）。同じ問いの黄色い見出し、本文、答え、「中止」を、依頼元と PC のピルを頭に置いて出す。
+ * 答えたら、または起動中なら、問いを外して 1 行の進みにする。起動し直して別の問いが出たら、また答えを待つ。一覧から消えれば出ていく（useMotionList の exit）。
+ */
+function LaunchApprovalCard(props: { card: LaunchApprovalCardProps; motion: CardMotion }) {
+  const emit = useEmit();
+  const t = useT();
+  const c = props.card;
+  const askKey = `${c.ask.title}\n${c.ask.body}`;
+  const [sentFor, setSentFor] = useState<string | null>(null);
+  const answer = (a: LaunchApprovalAnswer) => { setSentFor(askKey); emit({ type: 'launchApproval.answer', id: c.id, answer: a }); };
+  const line = c.launching ?? (sentFor === askKey ? t('launchPrep.approval.launching') : null);
+  return (
+    <div className="toast notice" data-kind="launch-approval" role={line ? 'status' : 'group'} aria-label={c.ask.title} {...motionAttrs(props.motion)}>
+      <div className="notice-head">
+        {c.from !== null && <span className="notice-label">{c.from}</span>}
+        {c.device !== null && <span className="pc-pill" title={c.device}><Icon name="otherPc" /><span>{pillName(c.device)}</span></span>}
+      </div>
+      <div className="notice-body">
+        {line !== null ? <PrepLine text={line} startedAt={null} active /> : (
+          <>
+            <div className="notice-title">{c.ask.title}</div>
+            <div className="notice-message">{c.ask.body}</div>
+            {c.ask.hint && <div className="notice-message">{c.ask.hint}</div>}
+            <div className="notice-acts">
+              {c.ask.choices.map((k) => (
+                <button key={k.id} type="button" className={k.primary ? 'btn btn-sm btn-primary' : 'btn btn-sm'} onClick={() => answer({ choice: k.choice })}>{k.label}</button>
+              ))}
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => answer({ cancel: true })}>{c.cancel}</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

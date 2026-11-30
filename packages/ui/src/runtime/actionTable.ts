@@ -208,6 +208,7 @@ export const actionTable = {
   'events.remove': (i) => eventOp((api) => api.deleteEventBinding(i.id)),
   'events.claim': (i) => eventOp((api) => api.answerPrClaim(i.op, { sessionId: i.sessionId, repo: i.repo, pr: i.pr })),
   'deleteApproval.answer': (i) => call((api) => api.answerDeleteApproval(i.id, i.answer)),
+  'launchApproval.answer': (i) => call((api) => api.answerLaunchApproval(i.id, i.answer)),
   // 保留の中断して渡す。渡した結果は peerChat.queue と peerChat.delivered で到着するので、返り値は Store に入れない。
   'peerQueue.rush': (i) => call((api) => api.rushPeerQueue(i.sessionId)),
   // 同じファイルの編集の「このファイルでは表示しない」。コピーは監視が書き直し、session.upsert で消える。

@@ -604,6 +604,10 @@ a:where(.btn) { color: inherit; }
 /* 今すぐ試すのカード。送信中は青、送信できたら緑、失敗は赤。理由は全部読めるように切らない。 */
 .notice[data-kind='try-now'] { --k: var(--accent); cursor: default; }
 .notice[data-kind='try-now'][data-tone='ok'] { --k: var(--st-done); }
+.notice[data-kind='launch-approval'] { --k: var(--st-paused); }
+.notice[data-kind='launch-approval'] .notice-head { font-weight: 600; }
+.notice[data-kind='launch-approval'] .notice-message { display: block; margin-top: calc(var(--u) * 1); color: var(--ink-2); }
+.notice[data-kind='launch-approval'] .notice-head .pc-pill { margin-left: auto; }
 .notice[data-kind='try-now'][data-tone='err'] { --k: var(--error); }
 .notice-reason { margin-top: calc(var(--u) * 2); font-size: var(--fs); line-height: 1.5; overflow-wrap: anywhere; }
 .notice[data-kind='context-short'] { --k: var(--st-paused); cursor: default; }

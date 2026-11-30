@@ -8,7 +8,7 @@ import { osLabel, sasText } from './cloudMember.ts';
 import type { Store } from '../store/store.ts';
 import { durationLabel } from './format.ts';
 import { translatorOf } from './i18n.ts';
-import { presentLaunchPrep } from './launchPrep.ts';
+import { askOf, presentLaunchPrep, type LaunchPrepAskView } from './launchPrep.ts';
 import { arrivedCount } from './unresolved.ts';
 import { presentUpdateCard, presentWhatsNew, type UpdateCardProps, type WhatsNewCardProps } from './update.ts';
 import { presentCodexVersionCard, type CodexVersionCardProps } from './codexNotice.ts';
@@ -41,7 +41,7 @@ export type WaitingCardProps = { sessionId: string; name: string; waited: string
  * phoneLaunches は、スマホからの依頼でこの PC が起動した会話の通知（試作 F1）。受信した順で、その会話の画面を開いている間は出さない。
  * 入力待ちと同じく新しい SHOWN 枚までを並べ、並べきれない数を phoneLaunchMore に置く。
  */
-export type ToastsProps = { toasts: Toast[]; waiting: WaitingCardProps[]; more: number; blocked: boolean; arrived: { count: number } | null; update: UpdateCardProps | null; whatsNew: WhatsNewCardProps | null; opencodeVersion?: OpencodeVersionCardProps | null; codexVersion?: CodexVersionCardProps | null; join: JoinCardProps | null; phoneUndo?: { name: string } | null; phoneLaunches?: PhoneLaunchCardProps[]; phoneLaunchMore?: number; prepProgress?: PrepProgressCardProps | null; contextShorts?: ContextShortCardProps[]; modelMissings?: ModelMissingCardProps[]; heldEvents?: HeldEventsCardProps | null; openPrompts?: Record<string, OpenPromptCardProps>; tryNows?: TryNowCardProps[] };
+export type ToastsProps = { toasts: Toast[]; waiting: WaitingCardProps[]; more: number; blocked: boolean; arrived: { count: number } | null; update: UpdateCardProps | null; whatsNew: WhatsNewCardProps | null; opencodeVersion?: OpencodeVersionCardProps | null; codexVersion?: CodexVersionCardProps | null; join: JoinCardProps | null; phoneUndo?: { name: string } | null; phoneLaunches?: PhoneLaunchCardProps[]; phoneLaunchMore?: number; prepProgress?: PrepProgressCardProps | null; launchApprovals?: LaunchApprovalCardProps[]; contextShorts?: ContextShortCardProps[]; modelMissings?: ModelMissingCardProps[]; heldEvents?: HeldEventsCardProps | null; openPrompts?: Record<string, OpenPromptCardProps>; tryNows?: TryNowCardProps[] };
 
 /** 今すぐ試すのカード。where は送り先のプロジェクトの名前で、別の PC で再開したときは PC の名前を続ける。message は失敗の理由。 */
 export type TryNowCardProps = { sessionId: string; phase: 'sending' | 'sent' | 'failed'; name: string; where: string; message: string | null };
@@ -60,7 +60,10 @@ function presentTryNows(state: State, store: Store, t: Translate): TryNowCardPro
  * ダイアログを閉じた後に走り続けている起動前の準備の進みの通知カード（試作の「途中で閉じる」）。line は今の段の 1 行、startedAt から経過時間を数える。
  * 準備が走っている間だけ出し、済んだら「開始しました」の知らせ（mediator/launch.ts）に替わる。key は「準備を中止」に添える。
  */
-export type PrepProgressCardProps = { key: string; line: string; startedAt: number };
+/** MCP の起動が準備の問いで止まった承認待ち 1 件のカード（#882）。launching があれば問いの代わりに起動中の 1 行を出す。 */
+export type LaunchApprovalCardProps = { id: string; from: string | null; device: string | null; ask: LaunchPrepAskView; cancel: string; launching: string | null };
+
+export type PrepProgressCardProps ={ key: string; line: string; startedAt: number };
 /**
  * 起動した後にコンテキストが足りなかった会話の通知カード（試作の §3）。fix は整え直しの最中の 1 行（鍵の進みがまだ到着しなければ確認中の文、startedAt は null）、done は済んだこと。
  */
@@ -185,5 +188,5 @@ export function presentToasts(state: State, store: Store, now: number): ToastsPr
   const arrived = arrivedCount(store, state.arrivedProjects);
   const launches = presentPhoneLaunches(state, store, t);
   const phoneLaunches = launches.slice(-SHOWN);
-  return { toasts: state.toasts, waiting, more: cards.length - waiting.length, blocked: !overlayReplaceable(state.overlay), arrived: arrived > 0 ? { count: arrived } : null, update: presentUpdateCard(store), whatsNew: presentWhatsNew(store), opencodeVersion: presentOpencodeVersionCard(state, store), codexVersion: presentCodexVersionCard(state, store), join: presentJoinCard(state, store), phoneUndo: store.cloudMember.phoneUndo ? { name: store.cloudMember.phoneUndo.name } : null, phoneLaunches, phoneLaunchMore: launches.length - phoneLaunches.length, prepProgress: presentPrepProgress(state, store, t), contextShorts: presentContextShorts(state, store, t), modelMissings: presentModelMissings(state, store), heldEvents: presentHeldEvents(store, t), openPrompts: presentOpenPrompts(state, store, t), tryNows: presentTryNows(state, store, t) };
+  return { toasts: state.toasts, waiting, more: cards.length - waiting.length, blocked: !overlayReplaceable(state.overlay), arrived: arrived > 0 ? { count: arrived } : null, update: presentUpdateCard(store), whatsNew: presentWhatsNew(store), opencodeVersion: presentOpencodeVersionCard(state, store), codexVersion: presentCodexVersionCard(state, store), join: presentJoinCard(state, store), phoneUndo: store.cloudMember.phoneUndo ? { name: store.cloudMember.phoneUndo.name } : null, phoneLaunches, phoneLaunchMore: launches.length - phoneLaunches.length, prepProgress: presentPrepProgress(state, store, t), launchApprovals: store.launchApprovals.map((a) => ({ id: a.id, from: a.from, device: a.device, ask: askOf(a.ask, t, a.model), cancel: t('launchPrep.approval.cancel'), launching: a.state === 'launching' ? t('launchPrep.approval.launching') : null })), contextShorts: presentContextShorts(state, store, t), modelMissings: presentModelMissings(state, store), heldEvents: presentHeldEvents(store, t), openPrompts: presentOpenPrompts(state, store, t), tryNows: presentTryNows(state, store, t) };
 }

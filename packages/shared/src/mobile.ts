@@ -71,6 +71,17 @@ export type MobileApprovalAnswer = 'approve' | 'reject' | 'dismiss';
 /** 答えの結果。done は答えのとおりになった、failed は消せなかった、accepted は受けたが問い合わせの時間内に終わらなかった、missing はもう無い。 */
 export type MobileApprovalResult = 'done' | 'failed' | 'accepted' | 'missing';
 
+/**
+ * MCP の起動が準備の問いで止まった承認待ち 1 件（#882）。見出しと答えは PC が言語に合わせて作る（launchPrepAskItems）。
+ * from は依頼元の会話の題名、device は起動先が別の PC のときのその PC の名前。state が launching の行は答えを受けて起動中で、ボタンは出さない。
+ * 答えは宛先の PC への問い合わせ（kind が launch-approval）で返す。
+ */
+export type MobileLaunchApproval = { id: string; from: string | null; device: string | null; title: string; body: string; hint: string | null; choices: { id: string; label: string; choice: import('./launchPrep.ts').LaunchPrepChoice; primary: boolean }[]; state: 'pending' | 'launching' };
+/** 起動の承認待ちへの答え。choice は問いへの答え、cancel は中止。 */
+export type MobileLaunchApprovalAnswer = { choice: import('./launchPrep.ts').LaunchPrepChoice } | { cancel: true };
+/** 答えの結果。accepted は受けたが問い合わせの時間内に終わらなかった。launched は起動した、asked は別の問いが出た、failed は起動に失敗した、cancelled は中止した、missing はもう無い。 */
+export type MobileLaunchResult = 'launched' | 'asked' | 'failed' | 'cancelled' | 'missing' | 'accepted';
+
 export type MobileReturnItem = { sessionId: string; projectName: string; title: string; accountId: string; returnOn: string; returnTime: string | null; agent?: MobileAgent };
 export type MobileDoneItem = { sessionId: string; projectName: string; title: string; oneLiner: string | null; doneAt: number; agent?: MobileAgent };
 export type MobileAccount = { id: string; name: string; color: string; fiveHour: number | null; sevenDay: number | null };
@@ -106,6 +117,8 @@ export type MobileFeed = {
   done: MobileDoneItem[];
   /** MCP の削除の依頼のうち答えを待っているもの（#547）。無ければ載せない。古いスマホは読み捨てる。 */
   approvals?: MobileApproval[];
+  /** MCP の起動の承認待ち（#882）。無ければ載せない。古いスマホは読み捨てる。 */
+  launchApprovals?: MobileLaunchApproval[];
 };
 
 /** 起動の依頼に付ける画像 1 枚の控え。本体は R2 に封をして置き、番号（0 から 3）で引く。 */
@@ -172,7 +185,8 @@ export type MobileAsk =
   | { v: 1; kind: 'files'; projectId: string; q: string }
   | { v: 1; kind: 'commands'; projectId: string | null; accountId: string; agent?: MobileAgent }
   | { v: 1; kind: 'agent-options'; agent: MobileAgent; projectId: string | null }
-  | { v: 1; kind: 'delete-approval'; id: string; answer: MobileApprovalAnswer };
+  | { v: 1; kind: 'delete-approval'; id: string; answer: MobileApprovalAnswer }
+  | { v: 1; kind: 'launch-approval'; id: string; answer: MobileLaunchApprovalAnswer };
 
 /** 答えの opencode のモデルの件数の上限と、名前の字数の上限。 */
 export const MOBILE_AGENT_MODELS_MAX = 100;
@@ -222,6 +236,7 @@ export type MobileReply =
   | { agentOptions: MobileAgentOptions | null }
   | { codexOptions: MobileCodexOptions | null }
   | { approval: MobileApprovalResult }
+  | { launchApproval: MobileLaunchResult }
   | { error: 'project-missing' | 'account-missing' | 'agent-missing' | 'bad-request' };
 
 /**

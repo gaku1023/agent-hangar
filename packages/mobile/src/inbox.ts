@@ -1,6 +1,6 @@
 import type { LiveStatus } from '@agent-hangar/shared/src/api.ts';
 import { agentIconsShown } from '@agent-hangar/shared/src/agentIcons.ts';
-import { PEER_STALE_MS, type MobileApproval, type MobileFeed, type MobileInboxResponse, type MobileUsage, type MobileWaiting } from '@agent-hangar/shared/src/mobile.ts';
+import { PEER_STALE_MS, type MobileApproval, type MobileLaunchApproval, type MobileFeed, type MobileInboxResponse, type MobileUsage, type MobileWaiting } from '@agent-hangar/shared/src/mobile.ts';
 import { aadFeed, open } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { fetchInbox, type InboxFetched } from './api.ts';
 import { newestEpoch, type Keyring, type Pairing } from './store.ts';
@@ -55,6 +55,32 @@ export function approvalRowsOf(v: unknown, deviceId: string, alive: boolean): Ap
   return out;
 }
 
+export type LaunchApprovalRow = MobileLaunchApproval & { deviceId: string; alive: boolean };
+
+/** PC から来た値も信じない。形の合う行だけを読み、形の合わない答えは落とす。 */
+export function launchApprovalRowsOf(v: unknown, deviceId: string, alive: boolean): LaunchApprovalRow[] {
+  if (!Array.isArray(v)) return [];
+  const out: LaunchApprovalRow[] = [];
+  for (const a of v as Record<string, unknown>[]) {
+    if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !a.id || typeof a.title !== 'string') continue;
+    const choices: LaunchApprovalRow['choices'] = [];
+    if (Array.isArray(a.choices)) {
+      for (const c of a.choices as Record<string, unknown>[]) {
+        if (c && typeof c === 'object' && typeof c.id === 'string' && typeof c.label === 'string' && c.choice && typeof c.choice === 'object' && !Array.isArray(c.choice)) choices.push({ id: c.id, label: c.label, choice: c.choice as LaunchApprovalRow['choices'][number]['choice'], primary: c.primary === true });
+      }
+    }
+    out.push({
+      id: a.id, title: a.title, deviceId, alive, choices,
+      from: typeof a.from === 'string' ? a.from : null,
+      device: typeof a.device === 'string' ? a.device : null,
+      body: typeof a.body === 'string' ? a.body : '',
+      hint: typeof a.hint === 'string' ? a.hint : null,
+      state: a.state === 'launching' ? 'launching' : 'pending',
+    });
+  }
+  return out;
+}
+
 export type DeviceAlive = { id: string; name: string; lastSeenAt: number | null; alive: boolean };
 
 export type InboxView = {
@@ -69,6 +95,7 @@ export type InboxView = {
   feeds: MobileFeed[];
   /** 利用者の答えを待っている削除の依頼（#547）。deviceId は依頼を受けた PC で、alive はその PC が見えているか。 */
   approvals: ApprovalRow[];
+  launchApprovals: LaunchApprovalRow[];
   /** 別の PC への起動の承認待ち（D8）。 */
   /** Worker の時刻からスマホの時刻を引いた差（ms）。待った時間や何分前は、スマホの時刻にこれを足して測る。 */
   skewMs: number;
@@ -163,6 +190,7 @@ export async function openInbox(res: MobileInboxResponse & { workerCompat?: numb
   const unreadable: string[] = [];
   const feeds: MobileFeed[] = [];
   const approvals: ApprovalRow[] = [];
+  const launchApprovals: LaunchApprovalRow[] = [];
   const feedNames = new Map<string, string>();
   const candidates = new Map<string, Candidate>();
   const offer = (c: Candidate): void => {
@@ -190,6 +218,7 @@ export async function openInbox(res: MobileInboxResponse & { workerCompat?: numb
     feedNames.set(f.deviceId, deviceName);
     const alive = device?.alive ?? false;
     approvals.push(...approvalRowsOf(feed.approvals, f.deviceId, alive));
+    launchApprovals.push(...launchApprovalRowsOf(feed.launchApprovals, f.deviceId, alive));
     const accounts = new Map(arr(feed.accounts).map((a) => [a.id, a]));
     const base = (s: { sessionId: string; projectName: string; title: string; agent?: unknown }, accountId: string | null): Omit<Row, 'status' | 'at' | 'startedAt' | 'waiting' | 'intent' | 'oneLiner' | 'returnOn' | 'returnTime' | 'rcUrl' | 'usage'> => {
       const acc = accountId ? accounts.get(accountId) : undefined;
@@ -261,7 +290,7 @@ export async function openInbox(res: MobileInboxResponse & { workerCompat?: numb
     codexEnabled: feeds.some((f) => Array.isArray(f.caps?.agents) && f.caps.agents.includes('codex')),
     hasCodex: rows.some((r) => r.agent === 'codex'),
   });
-  return { waiting, running, returning, doneToday, devices, unreadable, feeds, approvals, skewMs, workerCompat: res.workerCompat ?? null, agentIcons };
+  return { waiting, running, returning, doneToday, devices, unreadable, feeds, approvals, launchApprovals, skewMs, workerCompat: res.workerCompat ?? null, agentIcons };
 }
 
 /** 受信箱の素のうち、いちばん新しい世代。素が無ければ 0。 */

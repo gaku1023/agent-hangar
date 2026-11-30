@@ -3,7 +3,7 @@ import { startPathRefFill } from './db/pathRef.ts';
 import { BootTimeline } from './boot/timeline.ts';
 import { startBootProfiler, watchBootStalls } from './boot/stallWatch.ts';
 import { launchScheduled, waitScheduled } from './schedule/launch.ts';
-import { sweepLaunchApprovals } from './mcp/launchApprovalTools.ts';
+import { answerLaunchApproval, sweepLaunchApprovals } from './mcp/launchApprovalTools.ts';
 import { LAUNCH_APPROVAL_SWEEP_MS } from './sessions/launchApprovals.ts';
 import { wakePaused } from './sessions/wakePaused.ts';
 import { ScheduleRunner } from './schedule/runner.ts';
@@ -206,7 +206,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   let mobileForGrace: { publisher(): { nudge(): void } | null } | null = null;
   // 問いが複数ある質問は、タブが進むと確認の id が変わる。それを見て次の問いを出来事にする。
   const orchestratorFeed = bootOrchestratorFeed({ home, delivery, runs, onGraceEnd: () => { mobileForGrace?.publisher()?.nudge(); }, askId: (id) => peerChat.host.local.currentAsk(id)?.askId ?? null });
-  const mobile = bootMobile({ home, delivery, runs, sync, opencode, codex: { options: codex.options }, chat: peerChat, trash: trash.trash, event: eventPuller, onPeer: (kind, id) => { peer.onBell(kind, id); }, noticeHold: (id) => orchestratorFeed.feed.held(id) });
+  const mobile = bootMobile({ home, delivery, runs, sync, opencode, codex: { options: codex.options }, chat: peerChat, trash: trash.trash, event: eventPuller, onPeer: (kind, id) => { peer.onBell(kind, id); }, noticeHold: (id) => orchestratorFeed.feed.held(id), launchAnswer: (id, answer) => answerLaunchApproval(scheduleTools, id, answer) });
   mobileForGrace = mobile;
   peerRelayEnded = (id) => peer.relay.onEnded(id);
   // 定期の実行（#549）。予定はこの PC のものだけを流す。起動方法と待ち方は MCP のツールと同じ本体を通す。
