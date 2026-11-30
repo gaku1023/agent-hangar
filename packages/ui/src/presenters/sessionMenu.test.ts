@@ -37,7 +37,7 @@ describe('セッションのメニューの中身（presentSessionMenu）', () =
     const s = session({ state: { status: 'done', setBy: 'user', setAt: NOW, note: null, returnOn: null, candidate: null } as SessionDto['state'] });
     const m = presentSessionMenu(storeWith(s), s, ja);
     expect(m).toMatchObject({ id: 's1', name: 'ログイン画面の直し', status: 'done', stop: null, moveBlocked: null, resumeHere: null });
-    expect(keys(m)).toEqual(['active', 'paused', 'done', 'archived', 'markUnread', 'pin', 'duplicate', 'splitRight', 'splitDown', 'move', 'copyId', 'delete']);
+    expect(keys(m)).toEqual(['active', 'paused', 'done', 'archived', 'markUnread', 'pin', 'snooze', 'duplicate', 'splitRight', 'splitDown', 'move', 'copyId', 'delete']);
   });
   it('スヌーズの項目はピン留めの隣に置き、押すたびに語と向きが入れ替わる。「ミュートする」は出さない。スヌーズ中は「未読に戻す」を出さない', () => {
     const s = session({ live: 'busy' });
@@ -50,8 +50,12 @@ describe('セッションのメニューの中身（presentSessionMenu）', () =
     expect(keys(mz)).not.toContain('markUnread');
     expect(keys(mz)).not.toContain('mute');
   });
-  describe('スヌーズの項目は、作業中（running）か裏だけ（aside）のときだけ出す', () => {
-    const has = (s: SessionDto) => keys(presentSessionMenu(storeWith(s), s, ja)).includes('snooze');
+  describe('スヌーズの項目は、作業中（running）か裏だけ（aside）のときだけ押せる。それ以外は灰色にし、理由はホバーで出す', () => {
+    const has = (s: SessionDto) => { const e = entry(presentSessionMenu(storeWith(s), s, ja), 'snooze'); return e !== undefined && e.disabled === null; };
+    it('押せないときも項目は残し、理由をホバーだけで出す（quietReason）', () => {
+      const s = session({ live: 'idle' });
+      expect(entry(presentSessionMenu(storeWith(s), s, ja), 'snooze')).toMatchObject({ label: '完了までスヌーズ', icon: 'moon', disabled: '作業中の会話のみスヌーズできます', quietReason: true });
+    });
     const lock = (over: Record<string, unknown>) => ({ deviceId: 'd2', deviceName: 'B', startedAt: NOW, stale: false, live: 'busy', aside: null, reason: null, ...over }) as unknown as SessionDto['lock'];
     it('busy（running）と、busy で裏の作業が残る（aside）では出す', () => {
       expect(has(session({ live: 'busy' }))).toBe(true);
