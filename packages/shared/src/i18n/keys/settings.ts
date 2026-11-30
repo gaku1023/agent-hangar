@@ -351,6 +351,7 @@ export const settingsKeys = {
   'settings.label.eventTrigger': [],
   'settings.label.translateEnglish': [],
   'settings.label.voice': [],
+  'settings.label.deferAsk': [],
   'settings.label.orchestrator': [],
   'settings.opencode.title': [],
   'settings.codex.title': [],

@@ -208,6 +208,8 @@ export const mcpKeys = {
   'mcp.orchestrator.userOnly': [],
   'mcp.orchestrator.weakTurn': [],
   'mcp.orchestrator.rateLimited': ['max'],
+  'mcp.deferAsk.label': [],
+  'mcp.deferAsk.description': [],
   'mcp.orchestrator.feedHead': ['n'],
   'mcp.orchestrator.feedLine': ['kind', 'id', 'title', 'tool'],
   'mcp.tool.writeHandoff': [],

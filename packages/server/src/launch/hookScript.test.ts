@@ -70,6 +70,30 @@ describe('hangar-hook.mjs', () => {
     }
   });
 
+  it('PreToolUse と PostToolUse で 200 と output が返れば、標準出力にそのまま書く。204 なら何も書かない', async () => {
+    let status = 200;
+    const server = http.createServer((req, res) => {
+      req.resume();
+      req.on('end', () => { if (status === 204) res.writeHead(204).end(); else res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ output: { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' } } })); });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const cfg = config(`http://127.0.0.1:${port}/mcp/s/abc`);
+      const script = ensureHookScript(home);
+      for (const event of ['PreToolUse', 'PostToolUse']) {
+        status = 200;
+        const r = await runScript(script, [cfg], JSON.stringify({ hook_event_name: event, tool_name: 'AskUserQuestion' }));
+        expect(r.code).toBe(0);
+        expect(JSON.parse(r.out)).toEqual({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' } });
+        status = 204;
+        expect(await runScript(script, [cfg], JSON.stringify({ hook_event_name: event }))).toEqual({ code: 0, out: '', err: '' });
+      }
+    } finally {
+      server.close();
+    }
+  });
+
   it('サーバが止まっていても、設定が無くても、何も言わずに 0 で抜ける', async () => {
     const script = ensureHookScript(home);
     // 一度開いて閉じたポートなら、誰も待ち受けていない。

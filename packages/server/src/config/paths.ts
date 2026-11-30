@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isContextTokens, isCodexInjection, orchestratorOf, voiceOf, type VoiceSetting, permissionPolicyOf, type PermissionPolicy, type OrchestratorSetting, type CodexInjection, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_EDITOR, DEFAULT_SUMMARY_CLAUDE_MODEL, defaultTerminalApp, editorSettingOf, isAutoDoneIdleDays, isIdleUnload, isLanguage, isLocalContext, isModelName, isOpencodeInjection, isSummaryEngine, newId, notifyPreferenceOf, type NotifyPreference, providerPrepsOf, terminalAppFor, type AutoDoneIdleDays, type ConfigApproval, isConfigKindsPatch, type ConfigKinds, type EditorSetting, type Language, type OpencodeInjection, type ProviderPrep, type SummaryEngine, type TerminalApp } from '@agent-hangar/shared';
+import { deferAskOf, type DeferAskSetting, isContextTokens, isCodexInjection, orchestratorOf, voiceOf, type VoiceSetting, permissionPolicyOf, type PermissionPolicy, type OrchestratorSetting, type CodexInjection, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_EDITOR, DEFAULT_SUMMARY_CLAUDE_MODEL, defaultTerminalApp, editorSettingOf, isAutoDoneIdleDays, isIdleUnload, isLanguage, isLocalContext, isModelName, isOpencodeInjection, isSummaryEngine, newId, notifyPreferenceOf, type NotifyPreference, providerPrepsOf, terminalAppFor, type AutoDoneIdleDays, type ConfigApproval, isConfigKindsPatch, type ConfigKinds, type EditorSetting, type Language, type OpencodeInjection, type ProviderPrep, type SummaryEngine, type TerminalApp } from '@agent-hangar/shared';
 import { isLoose } from '../platform/secure.ts';
 import { decideLanguage, osDisplayLanguage } from '../i18n/osLanguage.ts';
 import { migrateConfigKinds } from '../sync/config/kindMigration.ts';
@@ -175,6 +175,8 @@ export type Settings = {
   eventTrigger?: boolean;
   /** AI の英語の返答と思考を、ローカルの PLaMo 翻訳で日本語にして見せるか。この PC だけの設定で、同期しない。項目が無いうちは切として読む（translateEnglishOf）。 */
   translateEnglish?: boolean;
+  /** 質問の「あとで決める」の設定。この PC だけで、同期しない。項目が無いうちは既定（deferAskOf）。 */
+  deferAsk?: DeferAskSetting;
   /** ホームの始める前の確認の翻訳の行で「使わない」を選んだか。この PC だけの設定で、同期しない。項目が無いうちは偽として読む。 */
   translateHintDeclined?: boolean;
   /** 統括（全セッションを統括する常駐の会話）の設定。この PC だけで、同期しない。項目が無いうちは切（orchestratorOf）。 */
@@ -302,6 +304,10 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   if (s.orchestrator !== undefined) {
     if (s.orchestrator !== null && typeof s.orchestrator === 'object' && !Array.isArray(s.orchestrator)) s.orchestrator = orchestratorOf(s.orchestrator);
     else delete s.orchestrator;
+  }
+  if (s.deferAsk !== undefined) {
+    if (s.deferAsk !== null && typeof s.deferAsk === 'object' && !Array.isArray(s.deferAsk)) s.deferAsk = deferAskOf(s.deferAsk);
+    else delete s.deferAsk;
   }
   // 机の音声の設定も形を検査する。取れない値は既定に揃える。
   if (s.voice !== undefined) {

@@ -353,6 +353,7 @@ export const settingsJa: AreaDictionary<typeof settingsKeys> = {
   'settings.label.eventTrigger': '外部のイベントで会話を起動・再開する',
   'settings.label.translateEnglish': 'AI の英語を日本語で表示する',
   'settings.label.voice': '声',
+  'settings.label.deferAsk': '質問の「あとで決める」',
   'settings.label.orchestrator': '統括',
   'settings.opencode.title': 'opencode',
   'settings.codex.title': 'Codex',

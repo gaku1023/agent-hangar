@@ -353,6 +353,7 @@ export const settingsEn: AreaDictionary<typeof settingsKeys> = {
   'settings.label.eventTrigger': 'Start sessions from external events',
   'settings.label.translateEnglish': 'Show English AI text in Japanese',
   'settings.label.voice': 'Voice',
+  'settings.label.deferAsk': 'Decide-later option on questions',
   'settings.label.orchestrator': 'Orchestrator',
   'settings.opencode.title': 'opencode',
   'settings.codex.title': 'Codex',
