@@ -3,6 +3,8 @@ import { startPathRefFill } from './db/pathRef.ts';
 import { BootTimeline } from './boot/timeline.ts';
 import { startBootProfiler, watchBootStalls } from './boot/stallWatch.ts';
 import { launchScheduled, waitScheduled } from './schedule/launch.ts';
+import { sweepLaunchApprovals } from './mcp/launchApprovalTools.ts';
+import { LAUNCH_APPROVAL_SWEEP_MS } from './sessions/launchApprovals.ts';
 import { wakePaused } from './sessions/wakePaused.ts';
 import { ScheduleRunner } from './schedule/runner.ts';
 import path from 'node:path';
@@ -210,7 +212,15 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   // 定期の実行（#549）。予定はこの PC のものだけを流す。起動方法と待ち方は MCP のツールと同じ本体を通す。
   const scheduleTools: ToolDeps = { db: home.db, deviceId: home.device.id, port: listening.port, live: () => delivery.live.current(), runs: runs.runs, language: home.language, usage: () => runs.usage.current(),
     // 予定のアカウントを id で引くための組。Claude Code と Codex は別の組を持つ。
-    accounts: { store: runs.accounts.store, usage: runs.accounts.usage }, ...(runs.accounts.codex ? { codexAccounts: runs.accounts.codex.store } : {}) };
+    accounts: { store: runs.accounts.store, usage: runs.accounts.usage }, ...(runs.accounts.codex ? { codexAccounts: runs.accounts.codex.store } : {}),
+    // 起動の承認待ちの期限切れを、呼び出し元の会話へ文で送る（mcp/launchApprovalTools.ts の sweepLaunchApprovals）。
+    callerText: peer.callerText };
+  const sweepLaunchApprovalsNow = (): void => {
+    try { sweepLaunchApprovals(scheduleTools); } catch (e) { console.error('[launch-approvals] could not sweep', e instanceof Error ? e.constructor.name : typeof e); }
+  };
+  sweepLaunchApprovalsNow();
+  const launchApprovalSweep = setInterval(sweepLaunchApprovalsNow, LAUNCH_APPROVAL_SWEEP_MS);
+  launchApprovalSweep.unref?.();
   const schedules = new ScheduleRunner({
     db: home.db, deviceId: home.device.id, now: () => Date.now(),
     launch: (s) => launchScheduled(scheduleTools, s),
@@ -314,6 +324,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
       peerChat.stop();
       peer.stop();
       schedules.stop();
+      clearInterval(launchApprovalSweep);
       web.orchestrator.stop();
       await web.voice.stop();
       web.translator.stop();

@@ -15,6 +15,7 @@ export const schedulesKeys = {
   'schedules.error.optionNotForClaude': ['option'],
   'schedules.error.notReady': [],
   'schedules.error.accountGone': [],
+  'schedules.error.launchPending': [],
   'schedules.heading.title': [],
   'schedules.list.empty': [],
   'schedules.action.new': [],

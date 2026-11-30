@@ -2306,6 +2306,26 @@ opencode の会話を作る前に、hangar が段を走らせる（`runs/launchP
 利用者がやめたら（`DELETE /api/runs/prep/:key`）signal を切り、起動は 400（code `prep-cancelled`）で終わる。
 利用者に聞くことができたら、進みを asking で配り、起動を 409（code `prep-ask`）で止める。画面は受信した `ask` で問いを出し、答え（`LaunchParams.prepChoice`）を添えて送り直す。
 
+MCP の `create_session` が 409（code `prep-ask`）を受けたときは、起動を失敗にせず承認待ちとして保存する（#882）。
+予定、統括、別の PC を指定した起動も同じ経路を通る。
+`prepError` は 409 の `RunError` に問い（`RunError.ask`）を載せる。
+`createSessionTool` はそれを読み、MCP の引数と呼び出し元（会話の ID、人のいない起動元）をローカルの表 `launch_approvals`（版 80、同期しない）に保存して、`{ status: 'pending_approval', approval_id, question, note }` を返す。
+会話の行は準備の失敗と同じく消してあり、`session_id` は返さない。
+同じ呼び出し元の同じ引数は、答えを待つ間も起動中も 1 行にまとめ、同じ `approval_id` を返す。
+上限は削除の承認待ちと同じ 20 件で、期限は 24 時間である（`sessions/launchApprovals.ts`）。
+準備が長引いて `preparing` を返した後で問いが出たときも、同じ承認待ちにする（呼び出し元には、答えを待つことを文で送る）。
+
+承認待ちは `launchApprovals.update`（一覧ごと）と `BootstrapDto.launchApprovals` で画面に配る（古いサーバは項目を返さないので、読む側は空とする）。
+答えは `POST /api/launch-approvals/:id/answer`（`{ choice }` か `{ cancel: true }`）で、答えられるのは画面とスマホだけである。MCP の秘密では認証が通らず、ツールにも出さない。
+答え（`answerLaunchApproval`）は、行を起動中にして、保存した引数に `prepChoice` を添え、`createSessionTool` と同じ経路で起動し直す。ミュートの指定、起動元の記録、announce は最初の起動と同じである。
+結果で行の扱いが分かれる。起動できたら行を消し、`session_id` と `url` を呼び出し元に文で送る。別の問いが出たら、同じ行の問いを新しくして答え待ちに戻す。失敗したら行を消し、理由を文で送る。「中止」は起動せずに行を消し、中止を文で送る（同じ引数の依頼は、新しい承認待ちとして出る）。
+24 時間を過ぎた行は、10 分ごとの掃除（`server.ts`）と答えの口で消し、期限切れを文で送る。
+
+呼び出し元への文は `PeerOutbox.enqueueText`（`peer_deliveries` の保留）で送る。呼び出し元が入力待ちになったときに 1 通で打ち、作業中と確認の間は待つ。止まっていれば 1 度だけ利用者に知らせて保留し、消えていれば入力にせず利用者に知らせる。
+呼び出し元の無い起動（予定など）は文を送らない。
+承認待ちができたとき（問いが新しくなったときも）は、削除の承認待ちと同じ決まりで ask の出し先に知らせる。呼び出し元の会話があればその未読にし、無ければ未読の無いアプリの知らせ（OS とスマホ）にする。
+予定の回が承認待ちになったときは、その回を失敗として理由を残す。会話は答えの後に承認待ちの側が起動する。
+
 LM Studio の段（`provider/opencode/localModels/`）は、serve を起動した後、会話を作る前に走る。
 
 1. 使うモデルを serve の設定の層（`GET /api/config`）から集める。会話のモデル（指定が無ければ設定の `model`）、`small_model`、agent ごとの `model` である。

@@ -747,3 +747,34 @@ describe('PeerOutbox のミュートの子の知らせ（enqueueSilent）', () =
     expect(injected).toEqual([]);
   });
 });
+
+describe('PeerOutbox の任意の文（enqueueText）', () => {
+  const held = '起動の結果を保留しています';
+  const gone = '起動の結果の送信先が消えました';
+  it('呼び出し元が入力を待つとき、文を渡す。同じ鍵の続けての文は 1 通にまとめる', async () => {
+    ob.enqueueText(caller, 'launch-approval:a1', '起動しました', { held, gone });
+    ob.enqueueText(caller, 'launch-approval:a1', '2 件目', { held, gone });
+    await ob.flush();
+    expect(injected).toEqual([{ id: caller, text: '起動しました\n\n2 件目' }]);
+  });
+  it('呼び出し元が作業中なら待ち、止まっていれば 1 度だけ利用者に知らせて保留する', async () => {
+    live = [entry('u1', 'busy')];
+    ob.enqueueText(caller, 'launch-approval:a2', '失敗しました', { held, gone });
+    await ob.flush();
+    expect(injected).toEqual([]);
+    live = [];
+    await ob.flush();
+    await ob.flush();
+    expect(notices).toEqual([{ id: caller, text: held, anchor: null }]);
+    live = [entry('u1', 'idle')];
+    await ob.flush();
+    expect(injected).toEqual([{ id: caller, text: '失敗しました' }]);
+  });
+  it('呼び出し元が消えていれば、入力にせず gone の文を利用者に知らせる', async () => {
+    db.prepare('update sessions set deleted_at = 1 where id = ?').run(caller);
+    ob.enqueueText(caller, 'launch-approval:a3', '起動しました', { held, gone });
+    await ob.flush();
+    expect(injected).toEqual([]);
+    expect(notices).toEqual([{ id: null, text: gone, anchor: null }]);
+  });
+});

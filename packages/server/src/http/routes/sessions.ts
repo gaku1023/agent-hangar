@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Context, Hono } from 'hono';
-import { liveFilterOf, liveWithLimit, quietLive, splitFtsTokens, type PromoteResultDto, type SearchParamsDto, type SessionStateDto, type SessionStatus, type WakeOn, type LocalPathDto } from '@agent-hangar/shared';
+import { liveFilterOf, liveWithLimit, prepChoiceOf, quietLive, splitFtsTokens, type LaunchApprovalAnswer, type PromoteResultDto, type SearchParamsDto, type SessionStateDto, type SessionStatus, type WakeOn, type LocalPathDto } from '@agent-hangar/shared';
 import { touchRow } from '../../db/notify.ts';
 import { countHeadless, getProject, isHeadlessSql, listSessions } from '../../db/queries.ts';
 import { EDIT_TOOLS } from '../../indexer/write.ts';
@@ -27,13 +27,17 @@ import { confirmSessionState, getSessionState, rejectSessionState, setSessionMut
 import { parseWakeOn } from '../../event/validate.ts';
 import { readEvents, subagentIds } from '../../transcript/read.ts';
 import { errorText, MessageError, render, translatorOf } from '../../i18n/message.ts';
+import type { LaunchAnswerOutcome } from '../../mcp/launchApprovalTools.ts';
 import type { AppDeps, LanguageDeps } from '../deps.ts';
 import { BODY_LIMITS, editorOptsOf, externalOf, isEnoent, numberOr, readJson, sessionOf, tooLargeResult } from './common.ts';
 import { wokeSince } from '../../sessions/wake.ts';
 import { wakePaused } from '../../sessions/wakePaused.ts';
 
 /** セッションの経路が使う依存。 */
-export type SessionRouteDeps = Pick<AppDeps, 'db' | 'deviceId' | 'live' | 'runs' | 'summary' | 'promote' | 'external' | 'token' | 'digester' | 'overlapRefresh' | 'trash' | 'schedules' | 'events' | 'retention' | 'wakeOwner' | 'askLocal'> & LanguageDeps;
+export type SessionRouteDeps = Pick<AppDeps, 'db' | 'deviceId' | 'live' | 'runs' | 'summary' | 'promote' | 'external' | 'token' | 'digester' | 'overlapRefresh' | 'trash' | 'schedules' | 'events' | 'retention' | 'wakeOwner' | 'askLocal'> & LanguageDeps & {
+  /** 起動の承認待ちに答える（mcp/launchApprovalTools.ts の answerLaunchApproval）。MCP と同じ組み立て（http/app.ts）が渡す。無ければ答えを断る。 */
+  launchAnswer?: (id: string, answer: LaunchApprovalAnswer) => Promise<LaunchAnswerOutcome>;
+};
 
 /** セッションの状態として受け付ける値。Active は null で表す。 */
 const SESSION_STATUSES = new Set(['paused', 'done', 'archived']);
@@ -380,6 +384,15 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
   api.post('/delete-approvals/:id/approve', async (c) => c.json({ outcome: await approveDeleteApproval(db, deps.trash, c.req.param('id')) }));
   api.post('/delete-approvals/:id/reject', (c) => c.json({ ok: rejectDeleteApproval(db, c.req.param('id'), Date.now()) }));
   api.post('/delete-approvals/:id/dismiss', (c) => c.json({ ok: dismissDeleteApproval(db, c.req.param('id')) }));
+  // MCP の起動の承認待ち（#882）への答え。body は { choice } か { cancel: true }。答えられるのは画面とスマホだけで、MCP のツールには出さない。
+  api.post('/launch-approvals/:id/answer', async (c) => {
+    const b = await readJson(c, BODY_LIMITS.default);
+    if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
+    const v = b.value as { choice?: unknown; cancel?: unknown } | null;
+    const answer: LaunchApprovalAnswer | null = v?.cancel === true ? { cancel: true } : v && typeof v.choice === 'object' && v.choice !== null && !Array.isArray(v.choice) ? { choice: prepChoiceOf(v.choice) } : null;
+    if (!answer || !deps.launchAnswer) return c.json({ error: tr('http.request.badShape') }, 400);
+    return c.json({ outcome: await deps.launchAnswer(c.req.param('id'), answer) });
+  });
   // 開いたら既読。未読の行を消して画面へ配る。行が無ければ何もしない。
   api.post('/sessions/:id/seen', (c) => {
     markSeen(db, c.req.param('id'));

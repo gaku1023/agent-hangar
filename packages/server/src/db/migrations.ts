@@ -1338,6 +1338,30 @@ alter table devices add column away_on integer;
 alter table devices add column away_at integer;
 `;
 
+/**
+ * 版 80。MCP の create_session が準備の問いで止まったときの、利用者の答えを待つ起動（#882）。ローカルだけの表で、同期しない。
+ * args は MCP の引数（JSON）、args_key は同じ呼び出し元の同じ引数をまとめるための鍵、ask は準備の問い（JSON）。
+ * from_session_id は呼び出し元の会話、launched_by は人のいない起動元（予定など）。
+ * device_id は起動先が他の PC のときのその PC、peer_request_id は他の PC から受けた頼みの ID。
+ */
+const V80_LAUNCH_APPROVALS_SQL = `
+create table launch_approvals (
+  id text primary key,
+  from_session_id text,
+  launched_by text,
+  args text not null,
+  args_key text not null,
+  agent text not null,
+  model text,
+  ask text not null,
+  state text not null,
+  requested_at integer not null,
+  device_id text,
+  peer_request_id text
+);
+create index idx_launch_approvals_key on launch_approvals (args_key);
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: BASELINE_VERSION, sql: BASELINE_SQL },
   { version: 17, sql: V17_SESSION_NOTES_SQL },
@@ -1402,4 +1426,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 77, sql: V77_ACCOUNT_LOGIN_RUNNING_SQL },
   { version: 78, sql: V78_HELD_ASKS_SQL },
   { version: 79, sql: V79_DEVICE_AWAY_SQL },
+  { version: 80, sql: V80_LAUNCH_APPROVALS_SQL },
 ];

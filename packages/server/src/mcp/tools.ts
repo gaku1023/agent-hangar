@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isAgentKind, isNotifyKind, isQuietStatus, remoteAsideOf, remoteLiveOf, turnPhaseOf, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
+import { isAgentKind, isNotifyKind, isQuietStatus, remoteAsideOf, remoteLiveOf, turnPhaseOf, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchPrepChoice, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
 import { listArtifacts } from '../artifacts/queries.ts';
 import { PRIMARY_ACCOUNT_ID, type Account, type AccountStore } from '../config/accounts.ts';
 import type { Db } from '../db/open.ts';
@@ -17,6 +17,8 @@ import { errorText, MessageError, msg, render, type Message } from '../i18n/mess
 import { agentEnabledLabel, type LaunchHooks, type LaunchResult } from '../runs/manager.ts';
 import { searchSessions } from '../search/search.ts';
 import { requestDeleteApproval } from '../sessions/deleteApprovals.ts';
+import { holdLaunchApproval, LaunchPendingApproval, questionTextOf, sendLatePending } from './launchApprovalTools.ts';
+import { notifyApp } from '../live/appNotice.ts';
 import { recordSpawn } from '../sessions/spawns.ts';
 import { getSessionState, proposeSessionState, setSessionMuted, setSessionSnoozed, setSessionState, StateInputError, validateStateInput, type ProposeStateOutcome } from '../sessions/states.ts';
 import { readEvents } from '../transcript/read.ts';
@@ -59,6 +61,11 @@ export type ToolDeps = {
     /** tmux の名前の画面へ、text を 1 つの入力として貼り、submit なら Enter で確定する。送信できなければ投げる。無ければ send_to_session は断る。 */
     sendInput?(tmuxName: string, text: string, submit: boolean): Promise<void>;
   };
+  /**
+   * 呼び出し元の会話へ任意の文を、入力として送る口（peer/outbox.ts の enqueueText）。起動の承認待ちの結果を呼び出し元に返すのに使う。
+   * 無ければ文は送らない（利用者への知らせだけになる）。
+   */
+  callerText?: (callerSessionId: string, key: string, text: string, notice: { held: string; gone: string }) => void;
   /** 削除（DELETE /api/sessions/:id）の口。無ければ delete_session は知らないツールとして断る。ツールは承認待ちを保留するだけで、これを直に呼ばない。 */
   trash?: { deleteSession(sessionId: string): Promise<void> };
   usage: () => UsageDto;
@@ -455,7 +462,7 @@ export const LAUNCH_WAIT_MS = 15_000;
  * 準備の進みは画面が鍵（prepKey）で取得し、返した後の失敗は reportLateFailure が起動元の会話の知らせにする。
  * 準備が走っていなければ（Claude Code、Codex、準備の前後の段）、1 秒ごとに見直しながら起動を待つ。
  */
-function awaitLaunch(deps: ToolDeps, ctx: ToolContext, launch: Promise<LaunchResult>, o: { key: string | undefined; sessionId: () => string | null; name: string; announce?: (sessionId: string) => string; done: (r: LaunchResult) => Record<string, unknown>; detached: (sessionId: string) => void }): Promise<Record<string, unknown>> {
+function awaitLaunch(deps: ToolDeps, ctx: ToolContext, launch: Promise<LaunchResult>, o: { key: string | undefined; sessionId: () => string | null; name: string; announce?: (sessionId: string) => string; done: (r: LaunchResult) => Record<string, unknown>; detached: (sessionId: string) => void; onLatePending?: (p: LaunchPendingApproval) => void }): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let settled = false;
     let detached = false;
@@ -480,6 +487,8 @@ function awaitLaunch(deps: ToolDeps, ctx: ToolContext, launch: Promise<LaunchRes
       settled = true;
       if (timer) clearTimeout(timer);
       if (!detached) reject(e);
+      // 準備の途中で問いが出た。承認待ちはもうできているので、失敗としては知らせず、答えを待つことだけを呼び出し元の会話に文で送る。
+      else if (e instanceof LaunchPendingApproval) o.onLatePending?.(e);
       else reportLateFailure(deps, ctx, o.name, e);
     });
   });
@@ -508,7 +517,7 @@ const clipChars = (s: string, max: number): string => {
 };
 
 /** 準備の鍵。画面の鍵（ui/src/lib/prepKey.ts）と同じく、shared の isLaunchPrepKey が受ける形にする。 */
-const languageOf = (deps: ToolDeps) => (deps.language ?? defaultLanguage)();
+export const languageOf = (deps: ToolDeps) => (deps.language ?? defaultLanguage)();
 
 const newPrepKey = (): string => `mcp-${randomUUID().replaceAll('-', '')}`;
 
@@ -522,7 +531,7 @@ const newPrepKey = (): string => `mcp-${randomUUID().replaceAll('-', '')}`;
  * scratch: true で project_id が無ければクイックセッションを起動する。project_id を省けば、呼んだ会話のプロジェクトで起動する。
  * cwd は MCP のスキーマに出さない内部の引数で、予定が登録済みのプロジェクトの下のフォルダを渡すのに使う。
  */
-export function createSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
+export function createSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, again?: { prepChoice: LaunchPrepChoice; approvalId: string }): Promise<Record<string, unknown>> {
   const device = str(args.device);
   if (device && !isThisDevice(deps, device)) return createRemoteSessionTool(deps, ctx, args, device);
   const quick = bool(args.scratch) === true && !str(args.project_id);
@@ -550,17 +559,28 @@ export function createSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record
     agent, mode: str(args.mode), ...(account ? { account: account.id } : {}),
     worktree: str(args.worktree), addDirs: strs(args.add_dirs), ...(key ? { prepKey: key } : {}),
     ...(bool(args.auto_approve) === true ? { autoApprove: true } : {}), ...(str(args.cwd) ? { cwd: str(args.cwd) } : {}),
-  }, { onPending: (id) => { pending = id; } }));
-  return awaitLaunch(deps, ctx, launch, {
+    ...(again ? { prepChoice: again.prepChoice } : {}),
+  }, { onPending: (id) => { pending = id; } })).catch((e: unknown) => {
+    // 準備が利用者への問いで止まった起動は、失敗にせず承認待ちにする（mcp/launchApprovalTools.ts）。
+    throw holdLaunchApproval(deps, ctx, launchedBy, args, e, again?.approvalId);
+  });
+  const result = awaitLaunch(deps, ctx, launch, {
     key, name: str(args.name) ?? agent ?? '', sessionId: () => pending, announce: (id) => announceOf(deps, id, args),
     // 準備の間も、起動した会話を起動元の下に並べる。
     detached: (id) => { silenced(id); spawned(id); marked(id); },
+    onLatePending: (p) => { sendLatePending(deps, ctx, args, p); },
     done: (r) => {
       silenced(r.sessionId);
       spawned(r.sessionId);
       marked(r.sessionId);
       return { run_id: r.run.id, session_id: r.sessionId, tmux_name: r.run.tmuxName, url: sessionUrl(deps, r.sessionId), announce: announceOf(deps, r.sessionId, args), ...(account ? { account: account.name } : {}) };
     },
+  });
+  // 答えを受けた起動し直し（answerLaunchApproval）は、承認待ちの扱いを自分で決めるので、投げ物のまま返す。
+  if (again) return result;
+  return result.catch((e: unknown) => {
+    if (!(e instanceof LaunchPendingApproval)) throw e;
+    return { status: 'pending_approval', approval_id: e.id, question: questionTextOf(deps, e.ask), note: render(languageOf(deps), msg('mcp.launchApproval.pending')) };
   });
 }
 
@@ -696,6 +716,29 @@ function noticeDeleteApproval(deps: ToolDeps, ctx: ToolContext, s: SessionDto, n
   }
   // 依頼元のターンの終わりを待たずに出す。依頼元は承認を待って止まっていることがあるからである。
   noteUnread(from?.id ?? s.id, text, unread, sent, { kind: 'ask', immediate: true });
+}
+
+/**
+ * 起動の承認待ちができた（問いが新しくなった）ことを、利用者の決まりの ask の出し先へ知らせる。形は noticeDeleteApproval と同じである。
+ * 呼び出し元の会話が分かれば、その会話の未読にする。呼び出し元が無い起動（予定など）は会話が無いので、未読の無いアプリの知らせ（OS とスマホ）にする。
+ */
+export function noticeLaunchApproval(deps: ToolDeps, fromSessionId: string | null, now: number): void {
+  const from = fromSessionId ? getSession(deps.db, deps.live(), fromSessionId, { deviceId: deps.deviceId }) : null;
+  const text = clipChars(render(languageOf(deps), from ? msg('mcp.launchApproval.notice', { from: sessionTitle(from) }) : msg('mcp.launchApproval.noticeNoFrom')), INTENT_MAX);
+  if (!from) {
+    notifyApp({ text, kind: 'ask' }, deps.settings?.() ?? {});
+    return;
+  }
+  const rules = notifyRulesOf(deps.settings?.() ?? {});
+  const sent = NOTIFY_TARGETS.filter((x) => rules[x].includes('ask'));
+  if (sent.length === 0) return;
+  let unread = from.unread?.count ?? 0;
+  if (sent.includes('unread')) {
+    unread = addUnread(deps.db, from.id, text, now, { kind: 'ask' });
+    touchRow(deps.db, 'sessions', from.id);
+  }
+  // 呼び出し元のターンの終わりを待たずに出す。答えがないと進まないためである。
+  noteUnread(from.id, text, unread, sent, { kind: 'ask', immediate: true });
 }
 
 /** 依頼の文に入れる題名。名前、AI の題、最初の発言の順に引く。 */

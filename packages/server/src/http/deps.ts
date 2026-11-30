@@ -290,6 +290,8 @@ export type AppDeps = {
   shareHome?: string;
   /** 別の PC へ起動する口（peer/caller.ts）。MCP の create_session の device と list_devices が使う。渡さなければ、別の PC は引けない。 */
   peerCall?: PeerCallDeps;
+  /** 呼び出し元の会話へ任意の文を入力として送る口（peer/outbox.ts の enqueueText）。MCP の起動の承認待ちの結果に使う。渡さなければ文は送らない。 */
+  callerText?: import('../mcp/tools.ts').ToolDeps['callerText'];
   /** 別の PC の答えを取りに行く（PeerOutbox.sync）。ログインの頼み（POST /api/peer/account-login）が、待つ間に数秒ごとに回す。渡さなければ回さない。 */
   peerSync?: () => Promise<void>;
   /**

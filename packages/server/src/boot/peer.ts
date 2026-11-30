@@ -34,6 +34,8 @@ export type PeerParts = {
   onBell(kind: PeerBellKind, id: string): void;
   /** 取得を今すぐ回す。画面の「今すぐ試す」が、別の PC の答えを待つ間に呼ぶ。 */
   syncNow(): Promise<void>;
+  /** 呼び出し元の会話へ任意の文を入力として送る（PeerOutbox.enqueueText）。MCP の起動の承認待ちの結果に使う。 */
+  callerText(callerSessionId: string, key: string, text: string, notice: { held: string; gone: string }): void;
 };
 
 /**
@@ -301,6 +303,7 @@ export function bootPeer(p: {
       timer.unref?.();
     },
     syncNow: () => refreshRing().then(() => outbox.sync()),
+    callerText: (callerSessionId, key, text, notice) => { outbox.enqueueText(callerSessionId, key, text, notice); },
     stop() {
       stopped = true;
       if (timer) clearInterval(timer);
