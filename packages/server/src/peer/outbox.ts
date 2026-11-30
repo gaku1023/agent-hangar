@@ -68,6 +68,10 @@ const DROP_LOG_CHARS = 300;
 /** 画面から人が頼んだ起動の呼び出し元。会話が無いので空で、答えは画面の通知カードで知らせ、結び付きも結果の保留も作らない。 */
 export const SCREEN_CALLER = '';
 
+/** ミュートの子が止まったときの、親への知らせ（enqueueSilent）の request_id の頭。この行は利用者へ知らせず、親が実行中でなければ捨てる。 */
+const SILENT_PREFIX = 'silent:';
+const isSilent = (d: { request_id: string }): boolean => d.request_id.startsWith(SILENT_PREFIX);
+
 export type PeerRequestState = 'requested' | 'started' | 'refused' | 'expired' | 'done';
 
 /** 頼みの種類。launch は起動、send と stop は起動した会話への入力と停止（D16）。 */
@@ -392,6 +396,24 @@ export class PeerOutbox {
     return r?.name ?? deviceId;
   }
 
+  /**
+   * ミュートの子が許可か質問で止まったことを、同じ PC の親の会話へ入力として知らせる（保留に積み、親が入力を待つときに渡す）。
+   * 他の PC の子の結果と同じ渡し方（画面の確認が出ている間は打たない、親が忙しければ待つ）に乗せるが、利用者への知らせは出さず、親が止まれば捨てる。
+   * 呼び手が、親が実行中であることを確かめてから呼ぶ。投げない。
+   */
+  enqueueSilent(callerSessionId: string, childSessionId: string, text: string): void {
+    const requestId = SILENT_PREFIX + childSessionId;
+    try {
+      const cur = this.deps.db.prepare('select coalesce(max(seq), 0) + 1 as seq from peer_deliveries where request_id = ?').get(requestId) as { seq: number };
+      this.deps.db.prepare("insert into peer_deliveries (request_id, seq, caller_session_id, text, notice_held, notice_gone, created_at) values (?, ?, ?, ?, '', '', ?)")
+        .run(requestId, cur.seq, callerSessionId, text, this.now());
+    } catch (e) {
+      console.error('[peer] could not queue the silent child notice', e instanceof Error ? e.constructor.name : typeof e);
+      return;
+    }
+    void this.flush().catch(() => {});
+  }
+
   private enqueue(row: PeerRequestRow, seq: number, text: string, held: string, gone: string): void {
     this.deps.db.prepare('insert into peer_deliveries (request_id, seq, caller_session_id, text, notice_held, notice_gone, created_at) values (?, ?, ?, ?, ?, ?, ?) on conflict(request_id, seq) do nothing')
       .run(row.request_id, seq, row.caller_session_id, text, held, gone, this.now());
@@ -428,7 +450,7 @@ export class PeerOutbox {
    * stopped は積んだときの文（再開で渡す）、blocked は確認か打ちかけで止めて長引いたときの文にする。
    */
   private noteHeld(caller: string, d: Delivery, scene: 'stopped' | 'blocked'): void {
-    if (d.notified) return;
+    if (d.notified || isSilent(d)) return;
     this.deps.db.prepare('update peer_deliveries set notified = 1 where id = ?').run(d.id);
     d.notified = 1;
     this.safeNotify(caller, scene === 'stopped' ? d.notice_held : this.sceneNotice(d, scene));
@@ -449,7 +471,7 @@ export class PeerOutbox {
   private overflow(caller: string, rows: Delivery[]): void {
     const done = this.deps.db.prepare('update peer_deliveries set delivered_at = ? where id = ?');
     for (const d of rows) {
-      this.safeNotify(caller, this.sceneNotice(d, 'dropped'));
+      if (!isSilent(d)) this.safeNotify(caller, this.sceneNotice(d, 'dropped'));
       done.run(this.now(), d.id);
       const head = [...d.text.replace(/\s+/g, ' ')].slice(0, DROP_LOG_CHARS).join('');
       console.warn(`[peer] held notices over the limit; notified the user instead of injecting, session ${d.caller_session_id}, request ${d.request_id} seq ${d.seq}: ${head}`);
@@ -481,6 +503,11 @@ export class PeerOutbox {
       if (state !== 'gone' && rows.length > PEER_DELIVERY_MAX_PER_CALLER) {
         this.overflow(caller, rows.slice(0, rows.length - PEER_DELIVERY_MAX_PER_CALLER));
         rows = rows.slice(rows.length - PEER_DELIVERY_MAX_PER_CALLER);
+      }
+      if (state === 'gone' || state === 'stopped') {
+        // ミュートの子の知らせは、親が実行中でなければ溜めずに捨てる（利用者へも出さない）。
+        for (const d of rows.filter(isSilent)) done.run(this.now(), d.id);
+        rows = rows.filter((d) => !isSilent(d));
       }
       if (state === 'gone') {
         for (const d of rows) {
