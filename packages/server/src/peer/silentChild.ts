@@ -3,7 +3,7 @@ import type { Db } from '../db/open.ts';
 import { defaultLanguage, type GetLanguage } from '../i18n/language.ts';
 import { isSessionMuted } from '../sessions/states.ts';
 import { getSpawn } from '../sessions/spawns.ts';
-import { silentChildText } from './text.ts';
+import { silentChildText, silentLoginText } from './text.ts';
 
 export type SilentChildWatchDeps = {
   db: Db;
@@ -15,13 +15,15 @@ export type SilentChildWatchDeps = {
   title: (sessionId: string) => string | null;
   /** 親の会話へ入力として知らせる口（PeerOutbox.enqueueSilent）。 */
   notify: (parentId: string, childId: string, text: string) => void;
+  /** 子の会話の画面がログインを求めているか（入力待ち other のときだけ呼ぶ）。画面を読めなければ偽。 */
+  needsLogin?: (childId: string) => boolean;
   language?: GetLanguage;
 };
 
 type SessionRow = { id: string; provider: string; provider_session_id: string };
 
 /**
- * ミュートした子の会話が許可か質問の待ちで止まったとき、起動した親の会話にだけ、入力として 1 回知らせる。
+ * ミュートした子の会話が許可か質問の待ち、またはログインを求める画面で止まったとき、起動した親の会話にだけ、入力として 1 回知らせる。
  * ミュートの会話は未読、通知、統括への出来事、答え待ちのどれにも出ないので、親が wait_for_session か read_session_screen を呼ばない限り止まりに気づけない。
  * 問いも許可も止めず、利用者と統括には出さない。知らせは親だけに送る。
  *
@@ -54,10 +56,13 @@ export class SilentChildWatch {
     this.first = false;
     const next = new Map<string, string>();
     for (const l of live) {
-      const kind = l.status === 'waiting' ? (l.waitingFor === 'permission' ? 'permission' : l.waitingFor === 'question' ? 'question' : null) : null;
-      if (!kind) continue;
+      const base = l.status === 'waiting' ? (l.waitingFor === 'permission' ? 'permission' : l.waitingFor === 'question' ? 'question' : l.waitingFor === 'other' ? 'other' : null) : null;
+      if (!base) continue;
       const child = this.sessionOf(l);
       if (!child) continue;
+      // 待ちの種類が other のうち、画面がログインを求めているものだけを login として知らせる。
+      const kind = base === 'other' ? (this.deps.needsLogin?.(child.id) ? 'login' : null) : base;
+      if (!kind) continue;
       const link = getSpawn(db, deviceId, child.id);
       if (!link || link.parentDeviceId !== deviceId || link.childDeviceId !== deviceId) continue;
       if (!isSessionMuted(db, child.id)) continue;
@@ -66,7 +71,8 @@ export class SilentChildWatch {
       if (first || this.seen.get(child.id) === key) continue;
       // 親が実行中でなければ渡さない。印は付けたままにして、親が戻っても同じ確認は繰り返さない。
       if (!this.parentRunning(link.parentId, live)) continue;
-      this.deps.notify(link.parentId, child.id, silentChildText(this.language(), { title: this.deps.title(child.id) ?? '', sessionId: child.id, kind }));
+      const info = { title: this.deps.title(child.id) ?? '', sessionId: child.id };
+      this.deps.notify(link.parentId, child.id, kind === 'login' ? silentLoginText(this.language(), info) : silentChildText(this.language(), { ...info, kind }));
     }
     this.seen = next;
   }

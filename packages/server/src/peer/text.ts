@@ -104,6 +104,14 @@ export function silentChildText(lang: Language, o: { title: string; sessionId: s
   return render(lang, msg('mcp.peer.silent', { title: oneLine(o.title, 80), sessionId: oneLine(o.sessionId, 80), kind: render(lang, msg(`mcp.peer.silentKind.${o.kind}`)) }));
 }
 
+/** ミュートの子がログインを求めて止まったときの、親への知らせの文。 */
+export function silentLoginText(lang: Language, o: { title: string; sessionId: string }): string {
+  return render(lang, msg('mcp.peer.silentLogin', { title: oneLine(o.title, 80), sessionId: oneLine(o.sessionId, 80) }));
+}
+
+/** 別の PC の子がログインを求めて止まったときの、結果の本文（lastReply）。 */
+export const loginNeededText = (lang: Language): string => render(lang, msg('mcp.peer.loginNeeded'));
+
 /** 呼び出し元が消えているときに、利用者への通知へ出す短い文。reason はその報告の止まった理由の文。 */
 export function goneNotice(lang: Language, o: { device: string; title: string | null; reason: string }): string {
   return render(lang, msg('mcp.peer.notice.gone', { device: oneLine(o.device, 80), title: o.title === null ? '' : oneLine(o.title, 80), reason: o.reason }));

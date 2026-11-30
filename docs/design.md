@@ -5963,6 +5963,7 @@ MCP の `create_session` で起動した会話（`SessionDto.spawnedBy` が起�
 別の PC への起動の結び付きは、両方の PC にローカルだけの記録を持つ。
 頼まれた側は会話ごとの返却の行（`peer_relay`）と結果の控え（`peer_relay_out`）、頼んだ側は頼みの記録（`peer_outbox`）と呼び出し元への保留（`peer_deliveries`）である。
 どれも状態の列を一方向にだけ進め、書き換えは今の状態を条件にし、期限と掃除を持つ。
+- 頼まれた側のログイン待ち（`peer/relay.ts`）：待ちが `other` で、画面がログインを求めている（`needsLogin`。`boot/peer.ts` の `screenNeedsLogin`）会話は、一度も busy を経ていなくても（argv の prompt が処理されていなくても）始まったものとして親に返す。結果の `reason` は既存の `question` にして、`PEER_STOP_REASONS` は増やさず（古い版の PC が知らない値を読まない）、本文（`lastReply`）に `mcp.peer.loginNeeded`（`loginNeededText`）の文を入れる。返答の本文への反映を待たずに書く。
 - 頼まれた側（`peer/relay.ts`）：会話が Done になったか消えたら、`ended` を 1 度だけ書いて結び付きを閉じる。結び付きが先に消えていれば（起動元の PC が子を消した、切り離した）、書かずに終わった印だけを付ける。終わった行は終わった時刻（`ended_at`）から 7 日で消すが、受信していない控えが残る間は消さない。控えは書いてから 7 日で外す（Worker の行もそのころ消える）。
 - 頼んだ側（`peer/outbox.ts` の `sweep`）：受け取られたまま答えが来ない頼みは、置いてから 24 時間で期限切れとして呼び出し元に返す。Worker は受け取られない頼みしか期限切れにしないからである。結び付きが消えた起動の頼みは終える。ただし呼び出し元が消えたときは、最初の報告を通知で知らせるために待ち、7 日で終える。終わった頼みの記録と渡し終えた保留は 7 日で消し、渡せないまま 7 日たった保留はログに残して外す。
 - 版 63 のマイグレーションは、終わった行に時刻を埋め、行が先に消えて送れなくなった控えを、受けた頼みの記録から頼んだ PC が分かれば終わった行として作り直し、分からなければ外す。
@@ -6258,6 +6259,12 @@ Claude をいったん止めて再開するので、確認は止める旨を言�
 ペインは 1 秒ごとに読み、`parseLoginCode` で URL が読めたら `AccountDto.login`（`method: 'code'`、`verificationUrl`）に載せて配る。
 画面は行の下に、会話のカードと同じ形（「ブラウザで開く」と URL のコピー、認証コードの欄と「送信」。`views/LoginCodeFields.tsx`）を growIn で出し、終わると collapseOut で折りたたむ。
 同じ PC のブラウザで承認すれば、コードを貼らなくても claude が終わる。
+
+**ログイン成功の画面の Enter**（2026-11-30）。対話の /login は、成功しても `✔ Login successful. Press Enter to continue` で Enter を待ち、その間は入力待ち（`waitingFor` が `other`）で止まる。
+起動の prompt（claude の argv）は処理されず、予約の「作業終了後に送信」（`PeerQueue`）も waiting では渡さないので、Enter を押すまで先へ進まない。
+hangar が動かす Claude Code の会話では、カードからのログインでも端末で直接ログインしても、この画面を読んだら Enter を 1 回送る。
+- 読み取り：`parseLoginSuccess`（`provider/claude-code/screen/loginCode.ts`）。画面の末尾 6 行（空行を除く）に `Login successful` と `Press Enter to continue` がそろったときだけ一致する。上に会話の本文が残っていても、末尾だけを見るので誤って一致しない。
+- 監視：`watchLoginSuccess`（`runs/loginSuccess.ts`）。フォルダの信頼の監視と同じく約 1.5 秒ごとに読むが、`RunManager.watchLoginEnter` が、その会話が waiting かつ `other` の間だけ画面を読ませる。一致したら Enter を送り、同じ画面には重ねて送らない（画面が変わるか、waiting から出たら、また送れる）。run が終わるか止めたら外す。再起動のときは、`recoverAtStartup` が生きた Claude Code の run すべてに付け直す。tmux が無い構成では何もしない。
 別の PC のブラウザで承認したときは、貼ったコードを `POST /api/accounts/:id/login/code {code, url}` で送る。
 サーバは打つ前に画面が同じ URL のコード入力の画面かを確かめ、制御文字を除いて打ち、Enter を送る（`typeLoginCode`。会話の /login の答えと共用する）。違えば何も打たずに 409 を返す。コードはログに残さない。
 誤りの画面が出たとき（または打ったあとペインが閉じて未ログインのとき）は、`auth login` の誤りのあとの画面に頼らず、そのペインを閉じて新しいログインを始め、断りの数（`login.rejected`）を 1 つ増やす。画面は欄を赤くして揺らす。新しい URL が読めるまでは前の URL を出す。
@@ -6626,10 +6633,11 @@ relay は `on` のまま書く。結果を返す側（`peer/relay.ts`）は `rel
 MCP の `create_session` の `silent: true` で、ミュートした会話として起動する。呼んだ会話がミュートでも引き継がず、毎回指定したときだけにする。別の PC への起動では、頼み（`PeerLaunchRequest.silent`）に載せ、受けた PC が起動した会話をミュートする。知らない古い PC は読み捨てる。
 
 **ミュートの子が止まったときの、親への知らせ**（2026-11-30）。ミュートの会話は未読、通知、統括への出来事、答え待ちのどれにも出ないので、問いも許可も止めない代わりに、止まったことを起動した親の会話にだけ入力として知らせる（`peer/silentChild.ts` の `SilentChildWatch`。`boot/peer.ts` が実行中の一覧の変化で呼ぶ）。利用者と統括には出さず、フラグも足さない。
-- 対象：`session_spawns` に生きた行があり、親も子もこの PC にあり、子がミュートで、子が許可か質問（`waitingFor` が `permission` か `question`）の待ちに入った組。親がこの PC で実行中でなければ渡さず、溜めない。
+- 対象：`session_spawns` に生きた行があり、親も子もこの PC にあり、子がミュートで、子が許可か質問（`waitingFor` が `permission` か `question`）の待ちに入った組、または `waitingFor` が `other` で画面がログインを求めている組（`parseLoginRequired`。「Please run /login」の行、/login の方法の選択、`parseLoginCode` が一致するコード入力の画面。成功の Enter 待ちは含めない）。画面は `boot/peer.ts` の `screenNeedsLogin` が、この PC で動く会話の画面を読んで判定する。親がこの PC で実行中でなければ渡さず、溜めない。
 - 繰り返し：同じ確認（種類と許可のツール）では 1 回だけ。子が待ちを抜けて次に止まったら、また知らせる。起動後の最初の観測で既に待っている子は覚えるだけにする。
 - 渡し方：別の PC の子の結果を親へ返す仕組み（`peer/outbox.ts` の `peer_deliveries`）に `enqueueSilent` で積む。request_id は `silent:<子の会話 ID>`。親が入力を待ち、画面に確認も打ちかけも無いときに渡し、忙しい間は待つ。この行だけは、親が止まっていても、画面の都合で長引いても、利用者への知らせを出さず、親が止まれば捨てる。
 - 文は `mcp.peer.silent`（`peer/text.ts` の `silentChildText`）。read_session_screen で読み、send_to_session で答えるか、ユーザーに伝えるよう促す。
+- ログインを求めて止まったときの文は `mcp.peer.silentLogin`（`silentLoginText`）。種類は新しい理由（`login`）で、同じ確認の印は `login:`。read_session_screen で読み、ユーザーにログインを依頼するよう促す。
 
 **完了までスヌーズ**（2026-11-30）は、会話をサイドバーから一旦外し、作業が全部終わったところで自動で戻す。会話は動き続ける。
 印は `session_states.snoozed_at`（版 75、事実の時刻は `snoozed_changed_at`）に置き、ミュートと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionSnoozed`、`POST /api/sessions/:id/snooze`、MCP の `snooze_until_done`）。

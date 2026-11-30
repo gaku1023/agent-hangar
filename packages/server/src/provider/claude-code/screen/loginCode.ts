@@ -48,6 +48,38 @@ export function loginCodeRejected(screen: string): boolean {
   return (tail.some((l) => ERROR.test(l)) && tail.some((l) => RETRY.test(l))) || tail.some((l) => AUTH_LOGIN_FAILED.test(l));
 }
 
+const SUCCESS = /Login successful/i;
+const CONTINUE = /Press Enter to continue/i;
+/** 末尾の何行（空行を除く）を、ログイン成功の画面の判定に使うか。 */
+const SUCCESS_TAIL = 6;
+
+const tailOf = (screen: string, n: number): string[] => screen.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter((l) => l !== '').slice(-n);
+
+/**
+ * ログインが済んだ後の「Login successful. Press Enter to continue」の画面か。
+ * 画面の末尾だけを見る。上に会話の本文が残っていても、末尾が違えば一致しない。
+ * 対話の /login は、成功しても Enter を待ち、その間は入力待ち（waitingFor が other）のまま止まる。
+ */
+export function parseLoginSuccess(screen: string): boolean {
+  const tail = tailOf(screen, SUCCESS_TAIL);
+  return tail.some((l) => SUCCESS.test(l)) && tail.some((l) => CONTINUE.test(l));
+}
+
+const RUN_LOGIN = /Please run \/login/i;
+const METHOD = /Select login method/i;
+/** ログインを求める画面の判定に使う末尾の行数（空行を除く）。 */
+const REQUIRED_TAIL = 12;
+
+/**
+ * 画面がログインを求めているか。末尾だけを見る。
+ * 「Please run /login」の行、/login の方法の選択、コード入力の画面のどれか。成功の画面（Enter 待ち）は含めない。
+ */
+export function parseLoginRequired(screen: string): boolean {
+  if (parseLoginSuccess(screen)) return false;
+  const tail = tailOf(screen, REQUIRED_TAIL);
+  return tail.some((l) => RUN_LOGIN.test(l) || METHOD.test(l)) || parseLoginCode(tail.join('\n')) !== null;
+}
+
 /** コードを打つ画面。gone は画面が閉じたか（分からなければ持たない）。 */
 export type LoginCodePane = { capture(): string; sendText(text: string): void; sendKey(key: 'enter'): void; gone?(): boolean };
 /**

@@ -1,4 +1,5 @@
 import { notifyRulesOf, type AgentKind, type PeerBellKind, type PeerKeyring, type PeerLaunchApi, type PeerLaunchIncoming, type ServerEvent, peerChatAcceptOf, peerLaunchAcceptOf } from '@agent-hangar/shared';
+import { parseLoginRequired } from '../provider/claude-code/screen/loginCode.ts';
 import { AGENT_ENTRY } from '../agent/entry.ts';
 import type { LiveHub } from '../agent/liveHub.ts';
 import { getSession } from '../db/queries.ts';
@@ -68,7 +69,7 @@ export function callerScreenReady(o: { db: Db; deviceId: string; now: () => numb
 export function bootPeer(p: {
   home: Pick<HomeParts, 'db' | 'device' | 'settings' | 'language'>;
   runs: {
-    runs: Pick<RunManager, 'start' | 'sendInput' | 'kill' | 'on'>; accounts: RunsParts['accounts']; claudeBin: RunsParts['claudeBin'];
+    runs: Pick<RunManager, 'start' | 'sendInput' | 'kill' | 'on' | 'readScreen'>; accounts: RunsParts['accounts']; claudeBin: RunsParts['claudeBin'];
     /** 画面の裏（tmux、psmux）。渡せば、知らせを打つ前に呼び出し元の画面を読む（確認と打ちかけの間は打たない）。 */
     mux?: RunsParts['mux'];
   };
@@ -101,7 +102,20 @@ export function bootPeer(p: {
       return s ? { title: s.name ?? s.summary?.title ?? s.aiTitle ?? s.firstPrompt ?? null, summary: s.summary?.oneLiner ?? null, status: s.summary?.state ?? null } : null;
     },
     schedule: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); },
+    needsLogin: (id) => screenNeedsLogin(id),
+    language: p.home.language,
   });
+  // 会話の画面がログインを求めているか。この PC で動く会話の画面を読み、読めなければ偽。
+  const screenNeedsLogin = (sessionId: string): boolean => {
+    try {
+      const run = aliveRunForSession(db, sessionId, deviceId, now());
+      if (!run || run.deviceId !== deviceId) return false;
+      const screen = p.runs.runs.readScreen(run.tmuxName);
+      return screen !== null && parseLoginRequired(screen);
+    } catch {
+      return false;
+    }
+  };
   const ownRun = (sessionId: string) => {
     const run = aliveRunForSession(db, sessionId, deviceId, now());
     if (!run || run.deviceId !== deviceId) throw new Error('the session is not running on this device');
@@ -201,6 +215,7 @@ export function bootPeer(p: {
   // ミュートの子が許可か質問で止まったら、起動した親の会話にだけ入力として知らせる。
   const silentChildren = new SilentChildWatch({
     db, deviceId, live: () => p.delivery.live.current(), language: p.home.language,
+    needsLogin: screenNeedsLogin,
     title: (id) => sessionTitleOf(db, id),
     notify: (parentId, childId, text) => { outbox.enqueueSilent(parentId, childId, text); },
   });

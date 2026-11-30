@@ -16,7 +16,8 @@ let w: SilentChildWatch;
 
 const entry = (sessionId: string, status: LiveSessionDto['status'], over: Partial<LiveSessionDto> = {}): LiveSessionDto => ({ sessionId, status, name: null, nameSource: null, cwd: '/w', pid: 1, ...over });
 const waiting = (kind: 'permission' | 'question' | 'other', over: Partial<LiveSessionDto> = {}): LiveSessionDto => entry('uc', 'waiting', { waitingFor: kind, ...(kind === 'permission' ? { permission: { tool: 'Bash', input: 'ls', description: null } } : {}), ...over });
-const make = (title = '補助'): SilentChildWatch => new SilentChildWatch({ db, deviceId: ME, live: () => live, title: () => title, notify: (p, c, text) => { sent.push({ parent: p, child: c, text }); } });
+let loginScreen = false;
+const make = (title = '補助'): SilentChildWatch => new SilentChildWatch({ db, deviceId: ME, live: () => live, needsLogin: () => loginScreen, title: () => title, notify: (p, c, text) => { sent.push({ parent: p, child: c, text }); } });
 
 beforeEach(() => {
   db = openDb(':memory:');
@@ -26,6 +27,7 @@ beforeEach(() => {
   setSessionMuted(db, ME, child, true);
   live = [entry('up', 'busy'), entry('uc', 'busy')];
   sent = [];
+  loginScreen = false;
   w = make();
   w.check();
 });
@@ -41,6 +43,20 @@ describe('ミュートの子が止まったときの、親への知らせ', () =
     expect(sent[0]!.text).toContain('補助');
     expect(sent[0]!.text).toContain(child);
     expect(sent[0]!.text).toContain('許可');
+  });
+
+  it('待ちが other でも、画面がログインを求めていれば、ログインが必要と親に 1 回渡す', () => {
+    loginScreen = true;
+    setChild(waiting('other'));
+    setChild(waiting('other', { statusAt: 9 }));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain('ログイン');
+    expect(sent[0]!.text).toContain(child);
+  });
+
+  it('待ちが other で、画面がログインを求めていなければ渡さない', () => {
+    setChild(waiting('other'));
+    expect(sent).toEqual([]);
   });
 
   it('質問の待ちでも渡し、種類は質問になる', () => {
