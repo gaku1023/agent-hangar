@@ -9,6 +9,7 @@ import { isComposing } from './ime.ts';
 import { MuxSection } from './MuxSection.tsx';
 import { ResidentSettings } from './ResidentSettings.tsx';
 import { EditorSettings } from './EditorSettings.tsx';
+import { OpenWithSettings } from './OpenWithSettings.tsx';
 import { OrchestratorSettings } from './OrchestratorSettings.tsx';
 import { InjectionSettings } from './InjectionSettings.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
@@ -335,6 +336,8 @@ export function SettingsScreen(props: SettingsProps) {
         control={<Segmented label={t('settings.general.terminal.title')} value={props.terminalApp} options={props.terminalOptions.map((o) => ({ ...o, lead: <Icon name={TERMINAL_ICON[o.value]} /> }))} onChange={(v) => setNow({ terminalApp: v as TerminalApp })} />} />
       {/* エディタ。ターミナルアプリと同じく好みで選ぶものなので、その下に置く（試作の 1-1 の A）。 */}
       <EditorSettings editor={props.editor} mark={props.save.editor} open={props.focus === 'editor'} />
+      {/* エディタの下に、パスの開き先。 */}
+      <OpenWithSettings table={props.openWith ?? {}} />
     </section>
   );
   // 新しいセッションを起動するときの既定（2026-10-25 の並び替えで、連携とツールの節から集めた）。どれも選んだ時点で保存する。

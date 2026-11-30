@@ -39,6 +39,7 @@ import { FONT_SIZE_KEY, createTerminalHost } from './runtime/terminals.ts';
 import { createWs } from './runtime/ws.ts';
 import { createXterm, type TermPathLinks } from './runtime/xterm.ts';
 import { revealKey } from './runtime/localPaths.ts';
+import { createOpenMenu } from './runtime/openMenu.ts';
 import { translatorOf } from './presenters/i18n.ts';
 import { FOCUS_IDS, focusSoon } from './runtime/focusSoon.ts';
 import { clickThrough } from './runtime/clickThrough.ts';
@@ -83,6 +84,7 @@ const termPathLinks = (tabId: string): TermPathLinks => {
     resolve: async (paths) => { const id = sessionOf(); return id ? (await api.resolveLocalPaths(id, paths)).paths : []; },
     open: (path, mode) => { const id = sessionOf(); if (id) runtime.emit({ type: 'localPath.open', sessionId: id, path, mode }); },
     labels: () => { const t = translatorOf(runtime.getStore()); return { reveal: t(revealKey()), run: t('transcript.localPath.run') }; },
+    menu: (x, y, path) => { const id = sessionOf(); if (id) void createOpenMenu({ api, emit: runtime.emit, t: translatorOf(runtime.getStore()) })({ x, y, sessionId: id, path }); },
   };
 };
 const terminals = createTerminalHost({

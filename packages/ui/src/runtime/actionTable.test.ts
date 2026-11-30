@@ -5,7 +5,7 @@ import { applyHeadlessPage, initialStore, type Store } from '../store/store.ts';
 import { accountsFixture } from '../test/accounts.ts';
 import { fakeApiExtras } from '../test/fakeApi.ts';
 import { EditorMissingApiError, type ApiClient } from './api.ts';
-import { FELL_BACK, FELL_BACK_WINDOWS, LONG_TOAST_MS, actionCall, actionTable, isTableAction, type TableAction } from './actionTable.ts';
+import { FELL_BACK, FELL_BACK_WINDOWS, LONG_TOAST_MS, OPEN_FELL_BACK, actionCall, actionTable, isTableAction, type TableAction } from './actionTable.ts';
 
 /** 表が使う API だけの偽物。表に無い API を呼べば、型が合わなくなるか、無い関数を呼んで落ちる。 */
 function fakeApi(over: Partial<ApiClient> = {}): ApiClient {
@@ -103,6 +103,15 @@ describe('セッション', () => {
     expect([a.toast, b.toast]).toEqual([null, null]);
     const c = await runRow({ type: 'session.openTerminalApp', runId: 'r1' }, fakeApi({ openTerminalApp: vi.fn(async () => ({ app: 'terminal' as const, fellBack: true })) }));
     expect(c.toast).toBe(FELL_BACK);
+  });
+  it('パスを開く。メニューで選んだ開き先を渡し、既定のブラウザが無く既定のアプリで開いたときだけ、長く出す知らせを出す', async () => {
+    const api = fakeApi();
+    const a = await runRow({ type: 'localPath.open', sessionId: 's1', path: '/d/a.pdf', mode: 'open', withApp: 'browser' }, api);
+    expect(vi.mocked(api.openLocalPath).mock.calls).toEqual([['s1', '/d/a.pdf', 'open', 'browser']]);
+    expect(a.toast).toBeNull();
+    const b = await runRow({ type: 'localPath.open', sessionId: 's1', path: '/d/a.pdf', mode: 'open' }, fakeApi({ openLocalPath: vi.fn(async () => ({ ok: true as const, opened: 'os' as const, fellBack: true as const })) }));
+    expect(b.toast).toBe(OPEN_FELL_BACK);
+    expect(b.toastHoldMs).toBe(LONG_TOAST_MS);
   });
   it('Windows Terminal が無く既定のターミナルに落ちたときは、Windows の文で知らせる', async () => {
     const c = await runRow({ type: 'session.openTerminalApp', runId: 'r1' }, fakeApi({ openTerminalApp: vi.fn(async () => ({ app: 'windowsDefault' as const, fellBack: true })) }));

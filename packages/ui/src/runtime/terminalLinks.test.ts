@@ -36,6 +36,17 @@ describe('端末の中のローカルのパス', () => {
     expect(resolve).toHaveBeenCalledTimes(1);
   });
 
+  it('置いているパスのリンクを控え、離れたら外す（右クリックのメニューが読む）', async () => {
+    const resolve = vi.fn(async (paths: string[]) => paths.map((p) => ({ path: p, length: p.length, kind: 'file' as const })));
+    const hovered: { current: { dto: unknown; target: string } | null } = { current: null };
+    const p = createPathLinkProvider({ buffer: () => fakeBuffer([{ s: 'out /d/a.pdf' }]), cache: createPathCache(resolve), onActivate: () => {}, hovered: hovered as never });
+    const links = await new Promise<ILink[] | undefined>((r) => p.provideLinks(1, r));
+    links![0]!.hover?.(click({}), '');
+    expect(hovered.current?.target).toBe('/d/a.pdf');
+    links![0]!.leave?.(click({}), '');
+    expect(hovered.current).toBeNull();
+  });
+
   it('パスの区間は行ごとに分かれ、全角は 2 マスに数える（0 始まり）', () => {
     const line = readTermLine(fakeBuffer([{ s: '⏺ 素材は /Users/a/本番' }, { s: '_v1/ にあります', wrapped: true }]), 1);
     const start = line.text.indexOf('/Users');

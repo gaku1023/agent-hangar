@@ -398,3 +398,12 @@
 .agent-lead { margin: 0 0 calc(var(--u) * 3) var(--u); }
 @media (max-width: 1000px) { .settings-toc-group { grid-column: 1 / -1; } }
 .editor-result .err-acts { flex-basis: 100%; margin-top: 0; padding-left: calc(14px + var(--u) * 1.5); }
+/* パスの開き先（views/OpenWithSettings.tsx）。行は拡張子・選択・外すボタンの 3 列で、追加の行も同じ幅にそろえる。 */
+.openwith { display: grid; gap: calc(var(--u) * 2); }
+.openwith-list { margin: 0; padding: 0; list-style: none; }
+.openwith-row, .openwith-add { display: grid; grid-template-columns: 88px minmax(0, 160px) auto; align-items: center; gap: calc(var(--u) * 2); }
+.openwith-row { padding: calc(var(--u) * 1.5) 0; border-top: 1px solid var(--line); }
+.openwith-ext { font-size: var(--fs-sm); }
+.openwith-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); cursor: pointer; }
+.openwith-x:hover { background: var(--surface-2); color: var(--ink); }
+.openwith-x > .icon { width: 12px; height: 12px; }

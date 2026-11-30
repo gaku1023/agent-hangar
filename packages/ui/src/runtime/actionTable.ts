@@ -9,7 +9,9 @@ export const FELL_BACK = 'runtime.openTerminal.fellBack' as const;
 /** Windows Terminal が無く、既定のターミナルに落ちたときの知らせ。 */
 export const FELL_BACK_WINDOWS = 'runtime.openTerminal.fellBackWindows' as const;
 /** 応答のあとに知らせられる文の鍵（引数の無いもの）。 */
-export type CallToast = typeof FELL_BACK | typeof FELL_BACK_WINDOWS;
+/** 既定のブラウザが見つからず、既定のアプリで開いたときの知らせ。 */
+export const OPEN_FELL_BACK = 'runtime.openPath.fellBack' as const;
+export type CallToast = typeof FELL_BACK | typeof FELL_BACK_WINDOWS | typeof OPEN_FELL_BACK;
 
 /**
  * 読み切るのに時間がかかる知らせを出しておく長さ（ミリ秒）。
@@ -22,7 +24,7 @@ export const LONG_TOAST_MS = 8000;
 const fellBackToast = (r: { app: TerminalApp; fellBack: boolean }): CallToast | null => (r.fellBack ? (r.app === 'windowsDefault' ? FELL_BACK_WINDOWS : FELL_BACK) : null);
 
 /** 長く出す知らせ。外部ターミナルが開けず別のもので開いたという文は長く、何が起きたかを読む間が要る（Windows Terminal が無いとき、iTerm2 で開けなかったとき）。 */
-const holdOf = (toast: CallToast): number | undefined => (toast === FELL_BACK_WINDOWS || toast === FELL_BACK ? LONG_TOAST_MS : undefined);
+const holdOf = (toast: CallToast): number | undefined => (toast === FELL_BACK_WINDOWS || toast === FELL_BACK || toast === OPEN_FELL_BACK ? LONG_TOAST_MS : undefined);
 
 /** 応答を受けた後にすること。apply は応答が着いた時点の Store に当てる。toast は情報の知らせで、toastHoldMs は出しておく長さ（省くと既定）である。 */
 export type CallDone = { apply?: (store: Store) => Store; toast?: CallToast; toastHoldMs?: number };
@@ -148,7 +150,7 @@ export const actionTable = {
   'session.openEditor': (i) => editorOpen(i, (api) => api.openEditor(i.sessionId, undefined, { once: i.once })),
   // 変更したファイルを押したとき。path は本文に出てきた綴りのまま渡す。line は差分から開くときの行。
   'session.openFile': (i) => editorOpen(i, (api) => api.openEditor(i.sessionId, i.path, { line: i.line, once: i.once })),
-  'localPath.open': (i) => call((api) => api.openLocalPath(i.sessionId, i.path, i.mode)),
+  'localPath.open': (i) => call((api) => api.openLocalPath(i.sessionId, i.path, i.mode, i.withApp), { toast: (r) => (r.fellBack ? OPEN_FELL_BACK : null) }),
   // 画面の正は後から到着する session.upsert なので、返り値は Store に入れない。
   'session.state.reject': (i) => call((api) => api.rejectSessionState(i.id)),
   // 別のプロジェクトへ移す。画面の正は後から到着する session.upsert なので、返り値は Store に入れない。
