@@ -228,6 +228,12 @@ export function bootPeer(p: {
     accept: () => ({ launch: peerLaunchAcceptOf(p.home.settings.current), send: peerChatAcceptOf(p.home.settings.current) }),
     onStarted: (e) => relay.onStarted(e),
     control,
+    // 別の PC からの設定のログイン（開始、コード、中止）。この PC の Claude Code のアカウントを id で引き、AccountAuth（設定のログインと同じ）を使う。
+    login: {
+      start: (id) => { const a = accounts.store?.get(id); return a ? accounts.auth.login(a) : 'no-claude'; },
+      submit: (id, code, url) => accounts.auth.submitCode(id, code, url),
+      cancel: (id) => accounts.auth.cancelLogin(id),
+    },
   });
 
   /** 今の同期の口に合う受け口を返す。口が変わっていたら作り直す。 */

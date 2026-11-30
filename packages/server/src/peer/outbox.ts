@@ -75,7 +75,7 @@ const isSilent = (d: { request_id: string }): boolean => d.request_id.startsWith
 export type PeerRequestState = 'requested' | 'started' | 'refused' | 'expired' | 'done';
 
 /** 頼みの種類。launch は起動、send と stop は起動した会話への入力と停止（D16）。 */
-export type PeerRequestOp = 'launch' | 'send' | 'stop' | 'wake';
+export type PeerRequestOp = 'launch' | 'send' | 'stop' | 'wake' | 'login' | 'login-code' | 'login-cancel';
 
 export type PeerRequestRow = {
   op: PeerRequestOp;
@@ -321,6 +321,8 @@ export class PeerOutbox {
       if (!this.settle(row, expired ? 'expired' : 'refused', expired ? 'expired' : reason)) return;
       // wake（今すぐ試す）の断りは通知カードにしない。呼ぶ側（peer/screenWake.ts）が、断りを見てローカルで再開する。
       if (row.op === 'wake') return;
+      // 別の PC のアカウントのログインの断りも通知カードにしない。呼ぶ側（peer/screenLogin.ts）が、設定の行の下に出す。
+      if (row.op === 'login' || row.op === 'login-code' || row.op === 'login-cancel') return;
       this.safeToast('error', expired ? screenExpiredText(lang, { device }) : screenRefusalText(lang, { device, reason, op: row.op, ...(detail ? { detail } : {}) }));
       return;
     }

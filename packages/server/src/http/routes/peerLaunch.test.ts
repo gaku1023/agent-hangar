@@ -64,3 +64,28 @@ describe('/api/peers と /api/peer-launch', () => {
     expect((await app.request('/api/peers', { headers: h })).status).toBe(401);
   });
 });
+
+describe('/api/peer/account-login', () => {
+  const login = (b: unknown) => app.request('/api/peer/account-login', { method: 'POST', headers: json, body: JSON.stringify(b) });
+
+  it('送る前に決まる断りは、ok: false と理由と文で返し、頼みを置かない', async () => {
+    upsertShared(t.db, 'devices', { id: PEER, name: 'Mac', platform: 'darwin', last_seen_at: 1, status: JSON.stringify(status) }, PEER);
+    const r = await login({ deviceId: 'Mac', account: 'Work', op: 'start' });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: false, reason: 'device-offline', message: 'Mac に接続できません' });
+    expect(getPeerRequest(t.db, 'req-1')).toBeNull();
+  });
+
+  it('形の合わない本体は 400', async () => {
+    expect((await login({ deviceId: 'Mac', account: 'Work', op: 'nope' })).status).toBe(400);
+    expect((await login({ deviceId: 'Mac', account: '', op: 'start' })).status).toBe(400);
+    expect((await login({ deviceId: 'Mac', account: 'Work', op: 'code' })).status).toBe(400);
+    expect((await login({ account: 'Work', op: 'start' })).status).toBe(400);
+  });
+
+  it('頼む口を持たない組み立てでは出さない', async () => {
+    delete t.deps.peerCall;
+    app = createApp(t.deps);
+    expect((await login({ deviceId: 'Mac', account: 'Work', op: 'start' })).status).toBe(404);
+  });
+});

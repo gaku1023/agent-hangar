@@ -78,6 +78,16 @@ describe('PC どうしの封', () => {
     expect(await openPeerResult(ring, route, 4, await sealPeerResult(ring, route, 4, long))).toEqual(long);
   });
 
+  it('ログインの頼み（login-code と loginUrl）と、足した断りの理由が往復する', async () => {
+    const ring = await ringOf({ 1: randomEpochKey() }, 1);
+    const req: PeerLaunchRequest = { ...request, parentSessionId: '', projectId: null, scratch: true, account: 'work', prompt: 'abc', op: 'login-code', loginUrl: 'https://x.test/a' };
+    expect(await openPeerLaunch(ring, route, await sealPeerLaunch(ring, route, req))).toEqual(req);
+    await expect(sealPeerLaunch(ring, route, { ...req, loginUrl: 1 as never })).rejects.toThrow(TypeError);
+    for (const reason of ['code-rejected', 'code-mismatch', 'login-not-running'] as const) {
+      expect(await openPeerAnswer(ring, route, await sealPeerAnswer(ring, route, { ok: false, reason }))).toEqual({ ok: false, reason });
+    }
+  });
+
   it('封は <世代>.<base64url> の形で、頭の世代を読める', async () => {
     const ring = await ringOf({ 1: randomEpochKey(), 7: randomEpochKey() }, 7);
     const s = await sealPeerLaunch(ring, route, request);

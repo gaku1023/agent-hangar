@@ -35,7 +35,7 @@ const started = (sessionId: string): LaunchResult => ({ run: { id: 'run-1', sess
 
 const ACCOUNTS: Record<string, PeerAccount> = { 'claude-code:work': { id: 'acc-work', loggedIn: true }, 'claude-code:out': { id: 'acc-out', loggedIn: false }, 'codex:cx': { id: 'acc-cx', loggedIn: true } };
 
-async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; ownRing?: PeerKeyring; canProcess?: () => boolean; db?: ReturnType<typeof openDb>; hasAgent?: PeerLaunchInboxDeps['hasAgent']; control?: PeerLaunchInboxDeps['control']; onStarted?: PeerLaunchInboxDeps['onStarted']; accept?: PeerLaunchInboxDeps['accept'] } = {}) {
+async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; ownRing?: PeerKeyring; canProcess?: () => boolean; db?: ReturnType<typeof openDb>; hasAgent?: PeerLaunchInboxDeps['hasAgent']; control?: PeerLaunchInboxDeps['control']; onStarted?: PeerLaunchInboxDeps['onStarted']; accept?: PeerLaunchInboxDeps['accept']; login?: PeerLaunchInboxDeps['login'] } = {}) {
   const db = o.db ?? openDb(':memory:');
   const key = randomEpochKey();
   const callerRing = await ringOf({ 1: key }, 1);
@@ -55,6 +55,7 @@ async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<La
     now: () => now,
     ...(o.control ? { control: o.control } : {}),
     ...(o.accept ? { accept: o.accept } : {}),
+    ...(o.login ? { login: o.login } : {}),
     ...(o.onStarted ? { onStarted: o.onStarted } : {}),
   });
   /** pc-a が頼みを置き、pc-b の pull で到着する形を返す。 */
@@ -425,5 +426,116 @@ describe('PeerLaunchInbox: 受ける側の設定', () => {
     launch = true;
     await inbox.receive(await post('l2', request()));
     expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('別の PC のアカウントのログインの頼み', () => {
+  const loginReq = (over: Partial<PeerLaunchRequest> = {}): PeerLaunchRequest => request({ op: 'login', parentSessionId: '', projectId: null, scratch: true, account: 'work', permissionMode: '', model: '', prompt: '', ...over });
+  const codeReq = (over: Partial<PeerLaunchRequest> = {}): PeerLaunchRequest => loginReq({ op: 'login-code', prompt: 'abc-123', loginUrl: 'https://claude.ai/login?x=1', ...over });
+  const cancelReq = (over: Partial<PeerLaunchRequest> = {}): PeerLaunchRequest => loginReq({ op: 'login-cancel', ...over });
+  const mk = (over: { start?: ReturnType<typeof vi.fn<(id: string) => 'started' | 'running' | 'no-claude'>>; cancel?: ReturnType<typeof vi.fn<(id: string) => boolean>> } = {}) => ({
+    start: vi.fn<(id: string) => 'started' | 'running' | 'no-claude'>(() => 'started'),
+    submit: vi.fn<(id: string, code: string, url?: string) => Promise<'ok' | 'rejected' | 'mismatch' | 'not-running'>>(async () => 'ok'),
+    cancel: vi.fn<(id: string) => boolean>(() => true),
+    ...over,
+  });
+
+  it('login は名前のアカウントでログインを始め、started でも running でも ok と答える。起動も結び付きも作らない', async () => {
+    const login = mk();
+    const { db, inbox, post, start, answerOf } = await setup({ login });
+    await inbox.receive(await post('g1', loginReq()));
+    expect(login.start).toHaveBeenCalledWith('acc-work');
+    expect(await answerOf('g1')).toMatchObject({ ok: true });
+    login.start.mockReturnValue('running');
+    await inbox.receive(await post('g2', loginReq()));
+    expect(await answerOf('g2')).toMatchObject({ ok: true });
+    expect(start).not.toHaveBeenCalled();
+    expect(db.prepare('select result from peer_launches where id = ?').get('g1')).toEqual({ result: 'login' });
+  });
+
+  it('名前のアカウントが無ければ account-missing、claude が無ければ agent-missing', async () => {
+    const login = mk({ start: vi.fn<(id: string) => 'started' | 'running' | 'no-claude'>(() => 'no-claude') });
+    const { inbox, post, answerOf } = await setup({ login });
+    await inbox.receive(await post('g1', loginReq({ account: 'nobody' })));
+    expect(await answerOf('g1')).toEqual({ ok: false, reason: 'account-missing', detail: 'nobody' });
+    await inbox.receive(await post('g2', loginReq()));
+    expect(await answerOf('g2')).toEqual({ ok: false, reason: 'agent-missing' });
+    const none = await setup({ login: mk(), hasAgent: () => false });
+    await none.inbox.receive(await none.post('g3', loginReq()));
+    expect(await none.answerOf('g3')).toEqual({ ok: false, reason: 'agent-missing' });
+  });
+
+  it('起動を受けない設定なら login と login-code を断り、login-cancel は受ける', async () => {
+    const login = mk();
+    const { inbox, post, answerOf } = await setup({ login, accept: () => ({ launch: false, send: true }) });
+    await inbox.receive(await post('g1', loginReq()));
+    await inbox.receive(await post('g2', codeReq()));
+    await inbox.receive(await post('g3', cancelReq()));
+    expect(await answerOf('g1')).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(await answerOf('g2')).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(await answerOf('g3')).toMatchObject({ ok: true });
+    expect(login.start).not.toHaveBeenCalled();
+    expect(login.submit).not.toHaveBeenCalled();
+    expect(login.cancel).toHaveBeenCalledWith('acc-work');
+  });
+
+  it('作られてから開始は 20 秒、コードは 30 秒を超えた頼みは expired で断る。中止は古くても受ける', async () => {
+    const login = mk();
+    const { inbox, post, answerOf, setNow } = await setup({ login });
+    setNow(T0 + 21_000);
+    await inbox.receive(await post('g1', loginReq()));
+    await inbox.receive(await post('g2', codeReq({ createdAt: T0 + 21_000 - 29_000 })));
+    await inbox.receive(await post('g3', codeReq({ createdAt: T0 + 21_000 - 31_000 })));
+    await inbox.receive(await post('g4', cancelReq()));
+    expect(await answerOf('g1')).toEqual({ ok: false, reason: 'expired' });
+    expect(await answerOf('g2')).toMatchObject({ ok: true });
+    expect(await answerOf('g3')).toEqual({ ok: false, reason: 'expired' });
+    expect(await answerOf('g4')).toMatchObject({ ok: true });
+    expect(login.start).not.toHaveBeenCalled();
+  });
+
+  it('login-code は URL とコードを渡し、結果を ok と断りの理由に写す', async () => {
+    const results = ['ok', 'rejected', 'mismatch', 'not-running'] as const;
+    const reasons = [null, 'code-rejected', 'code-mismatch', 'login-not-running'] as const;
+    const login = mk();
+    const { inbox, post, answerOf } = await setup({ login });
+    for (let i = 0; i < results.length; i++) {
+      login.submit.mockResolvedValueOnce(results[i]!);
+      await inbox.receive(await post(`c${i}`, codeReq()));
+      const ans = await answerOf(`c${i}`);
+      if (reasons[i] === null) expect(ans).toMatchObject({ ok: true });
+      else expect(ans).toEqual({ ok: false, reason: reasons[i] });
+    }
+    expect(login.submit).toHaveBeenCalledWith('acc-work', 'abc-123', 'https://claude.ai/login?x=1');
+  });
+
+  it('login-cancel は止めたかどうかによらず ok と答える', async () => {
+    const login = mk({ cancel: vi.fn<(id: string) => boolean>(() => false) });
+    const { inbox, post, answerOf } = await setup({ login });
+    await inbox.receive(await post('x1', cancelReq()));
+    expect(await answerOf('x1')).toMatchObject({ ok: true });
+  });
+
+  it('形が違えば bad-payload：親が空でない、claude-code でない、コードが空か長すぎる、login の本文が空でない', async () => {
+    const login = mk();
+    const { inbox, post, answerOf } = await setup({ login });
+    const bad: [string, PeerLaunchRequest][] = [
+      ['b1', loginReq({ parentSessionId: 'p' })],
+      ['b2', loginReq({ agent: 'codex' })],
+      ['b3', codeReq({ prompt: '   ' })],
+      ['b4', codeReq({ prompt: 'x'.repeat(201) })],
+      ['b5', loginReq({ prompt: 'x' })],
+      ['b6', cancelReq({ prompt: 'x' })],
+      ['b7', loginReq({ account: '' })],
+    ];
+    for (const [id, r] of bad) await inbox.receive(await post(id, r));
+    for (const [id] of bad) expect(await answerOf(id)).toEqual({ ok: false, reason: 'bad-payload' });
+    expect(login.start).not.toHaveBeenCalled();
+  });
+
+  it('login の口が無ければ launch-failed', async () => {
+    const { inbox, post, answerOf } = await setup();
+    await inbox.receive(await post('g1', loginReq()));
+    expect(await answerOf('g1')).toEqual({ ok: false, reason: 'launch-failed', detail: 'unsupported' });
   });
 });

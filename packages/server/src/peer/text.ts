@@ -1,5 +1,6 @@
 import type { Language, PeerLaunchRefusal, PeerLaunchResult } from '@agent-hangar/shared';
 import { msg, render } from '../i18n/message.ts';
+import type { PeerRequestOp } from './outbox.ts';
 
 /**
  * 呼び出し元の会話へ送り込む 1 通の文面（D14）。文は i18n（mcp.peer.*）に置く。
@@ -46,10 +47,13 @@ const REFUSAL_KEY = {
   'launch-failed': 'mcp.peer.refusal.launchFailed',
   'not-spawned-by-caller': 'mcp.peer.refusal.notSpawnedByCaller',
   'refused-by-setting': 'mcp.peer.refusal.refusedBySetting',
+  'code-rejected': 'mcp.peer.refusal.codeRejected',
+  'code-mismatch': 'mcp.peer.refusal.codeMismatch',
+  'login-not-running': 'mcp.peer.refusal.loginNotRunning',
 } as const satisfies Record<PeerLaunchRefusal, string>;
 
 /** 断られた答えの文。detail は他の PC が添えた短い説明で、あれば末尾に足す。 */
-export function refusalText(lang: Language, o: { device: string; reason: PeerLaunchRefusal; detail?: string; op?: 'launch' | 'send' | 'stop' | 'wake' }): string {
+export function refusalText(lang: Language, o: { device: string; reason: PeerLaunchRefusal; detail?: string; op?: PeerRequestOp }): string {
   const why = render(lang, msg(REFUSAL_KEY[o.reason]));
   const detail = o.detail ? ` (${oneLine(o.detail, 200)})` : '';
   const key = o.op === 'send' ? 'mcp.peer.refusedSend' : o.op === 'stop' ? 'mcp.peer.refusedStop' : 'mcp.peer.refused';
@@ -84,7 +88,7 @@ export function screenStartedText(lang: Language, o: { device: string; title: st
 }
 
 /** 画面から人が頼んだ起動か停止（op が stop）が断られた（接続先の答え、置く前の検査）ときの通知カードの文。 */
-export function screenRefusalText(lang: Language, o: { device: string; reason: PeerLaunchRefusal; detail?: string; op?: 'launch' | 'send' | 'stop' | 'wake' }): string {
+export function screenRefusalText(lang: Language, o: { device: string; reason: PeerLaunchRefusal; detail?: string; op?: PeerRequestOp }): string {
   const why = render(lang, msg(REFUSAL_KEY[o.reason]));
   const detail = o.detail ? ` (${oneLine(o.detail, 200)})` : '';
   return render(lang, msg(o.op === 'stop' ? 'mcp.peer.screenStopRefused' : 'mcp.peer.screenRefused', { device: oneLine(o.device, 80), reason: why + detail }));
