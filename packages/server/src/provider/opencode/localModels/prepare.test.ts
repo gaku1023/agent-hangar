@@ -116,7 +116,7 @@ describe('prepareLocalModels', () => {
     const ramItem = (id: string, gb: number, o: Partial<RamItem> = {}): RamItem => ({ id, kind: 'voice', name: id, source: 's', bytes: gb * GB, owned: true, busy: false, lastUsedAt: 1, ...o });
     const fakeRam = (limitGb: number | null, items: RamItem[]) => {
       const stopped: string[] = [];
-      return { stopped, ram: () => ({ snapshot: async () => ({ physicalBytes: 32 * GB, limitBytes: limitGb === null ? null : limitGb * GB, items, at: 0 }), stop: async (id: string) => { stopped.push(id); return { ok: true as const }; } }) };
+      return { stopped, items, ram: () => ({ snapshot: async () => ({ physicalBytes: 32 * GB, limitBytes: limitGb === null ? null : limitGb * GB, items, at: 0 }), stop: async (id: string) => { stopped.push(id); return { ok: true as const }; } }) };
     };
 
     it('LM Studio 以外の分を引いた残りで計画し、足りなければ使用中でない hangar の翻訳・音声を古い順に止めて載せる', async () => {
@@ -143,6 +143,42 @@ describe('prepareLocalModels', () => {
       await prepareLocalModels(deps(lm.f, { ram: r.ram, totalmem: () => 10 * GB }), input());
       expect(r.stopped).toEqual([]);
       expect(lm.calls.at(-1)).toContain('/models/load');
+    });
+
+    describe('種類を問わず古い順', () => {
+      const setup = (modelUsed: number, translateUsed: number) => {
+        const lm = fakeLm([{ key: 'qwen', size: 16, instances: [] }, { key: 'big', size: 10, instances: [{ id: 'big', context: 65_536 }] }]);
+        fs.mkdirSync(path.join(home, 'opencode'));
+        fs.writeFileSync(ledgerPath(home), JSON.stringify({ entries: [{ origin: 'http://127.0.0.1:1234', instanceId: 'big', model: 'big', sessions: ['old'] }] }));
+        const r = fakeRam(28, [ramItem('translate', 3, { kind: 'translate', lastUsedAt: translateUsed }), ramItem('lmstudio:big', 10, { kind: 'lmstudio', name: 'big', lastUsedAt: modelUsed })]);
+        return { lm, r, d: () => deps(lm.f, { ram: r.ram, lastUsedAt: () => modelUsed }) };
+      };
+      const unloads = (calls: string[]) => calls.filter((c) => c.includes('/unload')).map((c) => c.split(' ').at(-1));
+
+      it('古い翻訳と新しいモデルなら、翻訳だけを止めてモデルは外さない', async () => {
+        const s = setup(60_000, 0);
+        await prepareLocalModels(s.d(), input());
+        expect(s.r.stopped).toEqual(['translate']);
+        expect(unloads(s.lm.calls)).toEqual([]);
+        expect(s.lm.calls.at(-1)).toContain('/models/load');
+      });
+
+      it('モデルが古ければ、モデルだけ外して翻訳は止めない', async () => {
+        const s = setup(0, 60_000);
+        await prepareLocalModels(s.d(), input());
+        expect(s.r.stopped).toEqual([]);
+        expect(unloads(s.lm.calls)).toEqual(['{"instance_id":"big"}']);
+      });
+
+      it('足りなければ、何も外さず何も止めず断る', async () => {
+        const s = setup(0, 60_000);
+        s.r.items.push(ramItem('engine:x', 14, { owned: false }));
+        const e = await prepareLocalModels(s.d(), input()).catch((x: unknown) => x);
+        expect(e).toBeInstanceOf(RamLimitError);
+        expect(s.r.stopped).toEqual([]);
+        expect(unloads(s.lm.calls)).toEqual([]);
+        expect(s.lm.calls.some((c) => c.includes('/load'))).toBe(false);
+      });
     });
 
     it('LM Studio の外す順は、最後に使ったのが古い順', async () => {

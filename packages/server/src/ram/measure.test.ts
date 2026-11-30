@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFootprint, parseLmsPs, parseLsofPid, parseNetstatPid, parsePidLine, parseVmRss, pidListeningOn, processBytes } from './measure.ts';
+import { parseFootprint, parseLsofPid, parseNetstatPid, parsePidLine, parseVmRss, pidListeningOn, processBytes } from './measure.ts';
 
 // 出力の書式は macOS 27 の `footprint -p <pid> --format bytes` と `footprint -p <pid>` の実物から写した。
 const FOOTPRINT_BYTES = `======================================================================
@@ -46,15 +46,6 @@ describe('待ち受けの pid', () => {
   it('1 行の整数を読む', () => {
     expect(parsePidLine('  321 \r\n')).toBe(321);
     expect(parsePidLine('abc')).toBeNull();
-  });
-});
-
-describe('parseLmsPs', () => {
-  it('lms ps --json の各モデルを読む。形の違う行は捨てる', () => {
-    const j = JSON.stringify([{ identifier: 'qwen-a', modelKey: 'qwen/a', sizeBytes: 5000 }, { identifier: 'b', sizeBytes: 'x' }, { modelKey: 'no-id', sizeBytes: 1 }, 3]);
-    expect(parseLmsPs(j)).toEqual([{ identifier: 'qwen-a', modelKey: 'qwen/a', sizeBytes: 5000 }]);
-    expect(parseLmsPs('[]')).toEqual([]);
-    expect(parseLmsPs('not json')).toEqual([]);
   });
 });
 

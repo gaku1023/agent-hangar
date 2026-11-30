@@ -1,6 +1,7 @@
 import type { RamItem } from '@agent-hangar/shared';
 import type { LedgerEntry } from '../provider/opencode/localModels/prepare.ts';
-import { parseLmsPs, pidListeningOn, processBytes, type MeasureDeps } from './measure.ts';
+import type { LmModel } from '../provider/opencode/localModels/lmstudio.ts';
+import { pidListeningOn, processBytes, type MeasureDeps } from './measure.ts';
 
 /** 外のエンジン（hangar が起動しない）。待ち受けのポートから pid を引く。 */
 export const RAM_ENGINES = [
@@ -12,8 +13,10 @@ export const RAM_ENGINES = [
 export type RamProc = { pid: number; lastUsedAt: number | null; busy: boolean };
 
 export type RamCollectorDeps = MeasureDeps & {
-  /** `lms` の場所。無ければ null（LM Studio の行は出さない）。 */
-  lmsBin: () => string | null;
+  /** 見に行く LM Studio の宛先（origin）。記録の宛先と、既定の宛先。 */
+  lmOrigins: () => string[];
+  /** その宛先の LM Studio の REST（`/api/v1/models`）が返すモデルの一覧。LM Studio でなければ null。 */
+  lmModels: (origin: string) => Promise<LmModel[] | null>;
   translate: () => RamProc | null;
   voice: () => RamProc | null;
   /** hangar が LM Studio に載せた記録（opencode/local-models.json）。 */
@@ -49,30 +52,30 @@ export async function collectRamItems(d: RamCollectorDeps): Promise<RamItem[]> {
   return (await Promise.all(tasks)).flat();
 }
 
-/** LM Studio の載っているモデル。大きさは lms の値で、推論の子プロセスの量ではない。 */
+/** LM Studio にロード中のインスタンス。大きさはモデルの size_bytes で、推論の子プロセスの量ではない。 */
 async function lmStudioItems(d: RamCollectorDeps): Promise<RamItem[]> {
-  const bin = d.lmsBin();
-  if (!bin) return [];
-  let rows;
-  try {
-    const r = await d.run(bin, ['ps', '--json']);
-    if (r.status !== 0) return [];
-    rows = parseLmsPs(r.stdout);
-  } catch {
-    return [];
-  }
   const ledger = d.ledger();
-  return rows.map((row): RamItem => {
-    const mine = ledger.find((e) => e.instanceId === row.identifier);
-    return {
-      id: `lmstudio:${row.identifier}`,
-      kind: 'lmstudio',
-      name: row.modelKey,
-      source: 'LM Studio',
-      bytes: row.sizeBytes,
-      owned: mine !== undefined,
-      busy: mine !== undefined && mine.sessions.some((s) => d.isSessionRunning(s)),
-      lastUsedAt: mine ? d.lmLastUsed(mine) : null,
-    };
-  });
+  const out = new Map<string, RamItem>();
+  const lists = await Promise.all(d.lmOrigins().map((o) => d.lmModels(o).catch(() => null)));
+  for (const models of lists) {
+    for (const m of models ?? []) {
+      if (m.sizeBytes === null) continue;
+      for (const x of m.instances) {
+        const id = `lmstudio:${x.id}`;
+        if (out.has(id)) continue;
+        const mine = ledger.find((e) => e.instanceId === x.id);
+        out.set(id, {
+          id,
+          kind: 'lmstudio',
+          name: m.key,
+          source: 'LM Studio',
+          bytes: m.sizeBytes,
+          owned: mine !== undefined,
+          busy: mine !== undefined && mine.sessions.some((s) => d.isSessionRunning(s)),
+          lastUsedAt: mine ? d.lmLastUsed(mine) : null,
+        });
+      }
+    }
+  }
+  return [...out.values()];
 }

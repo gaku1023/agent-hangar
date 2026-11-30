@@ -1,8 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
 import { ramLimitBytesOf } from '@agent-hangar/shared';
-import { findInDirs, knownDirs, splitPathEnv } from '../platform/exec.ts';
 import { spawnRunAsync } from '../platform/proc.ts';
 import { LmStudio } from '../provider/opencode/localModels/lmstudio.ts';
 import { readLedger, writeLedger } from '../provider/opencode/localModels/prepare.ts';
@@ -12,10 +10,8 @@ import type { VoiceService } from '../voice/service.ts';
 import { collectRamItems } from '../ram/collector.ts';
 import { RamService } from '../ram/service.ts';
 
-/** `lms` の場所。LM Studio が入れる `~/.lmstudio/bin` を先に見る。無ければ null。 */
-export function findLms(env: NodeJS.ProcessEnv = process.env, homeDir: string = os.homedir()): string | null {
-  return findInDirs('lms', [path.join(homeDir, '.lmstudio', 'bin'), ...splitPathEnv(env.PATH), ...knownDirs()]);
-}
+/** LM Studio の既定の宛先。記録に宛先が無くても、手でロードしたものを測るため、これも見る。 */
+const DEFAULT_LM_ORIGIN = 'http://127.0.0.1:1234';
 
 const readFileOrNull = (p: string): string | null => {
   try { return fs.readFileSync(p, 'utf8'); } catch { return null; }
@@ -40,7 +36,8 @@ export function bootRam(p: {
       platform: process.platform,
       run,
       readFile: readFileOrNull,
-      lmsBin: () => findLms(),
+      lmOrigins: () => [...new Set([...readLedger(p.home).map((e) => e.origin), DEFAULT_LM_ORIGIN])],
+      lmModels: (origin) => new LmStudio(origin).list(),
       translate: () => p.translator.ramInfo(),
       voice: () => p.voice.ramInfo(),
       ledger: () => readLedger(p.home),

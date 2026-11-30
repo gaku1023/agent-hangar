@@ -51,22 +51,6 @@ export function parseNetstatPid(out: string, port: number): number | null {
   return null;
 }
 
-export type LmsPsRow = { identifier: string; modelKey: string; sizeBytes: number };
-
-/** `lms ps --json` の各モデル。識別子と大きさ（正の数）が無い行は捨てる。 */
-export function parseLmsPs(out: string): LmsPsRow[] {
-  let j: unknown;
-  try { j = JSON.parse(out); } catch { return []; }
-  if (!Array.isArray(j)) return [];
-  return j.flatMap((r): LmsPsRow[] => {
-    if (typeof r !== 'object' || r === null) return [];
-    const o = r as Record<string, unknown>;
-    if (typeof o.identifier !== 'string' || o.identifier === '') return [];
-    if (typeof o.sizeBytes !== 'number' || !Number.isFinite(o.sizeBytes) || o.sizeBytes <= 0) return [];
-    return [{ identifier: o.identifier, modelKey: typeof o.modelKey === 'string' && o.modelKey !== '' ? o.modelKey : o.identifier, sizeBytes: o.sizeBytes }];
-  });
-}
-
 const PS = ['-NoProfile', '-NonInteractive', '-Command'];
 
 /** プロセスの量（バイト）。測れなければ null。 */

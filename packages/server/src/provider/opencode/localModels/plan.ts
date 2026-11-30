@@ -32,8 +32,6 @@ export type PlanInput = {
   choice: LaunchPrepChoice;
   /** 載せてよいメモリの上限（物理メモリの 8 割）。 */
   memLimitBytes: number;
-  /** RAM の上限があるとき。外しても収まらずに載せる分が残れば、超えた分を over で返す（断るかどうかは呼び手が決める）。 */
-  strict?: boolean;
   /** 使うモデルが短く載っていれば、手で載せたものでも載せ直してよい（起動後に長さが足りずに落ちた通知カードの「整えて再開」で、利用者が頼んだとき）。 */
   reloadShort?: boolean;
 };
@@ -43,8 +41,7 @@ export type PlanAction =
   | { kind: 'reload'; model: string; instanceId: string; from: number | null; to: number }
   | { kind: 'unload'; model: string; instanceId: string };
 
-/** over は strict のとき、外しても収まらずに残る超えた分（バイト）。 */
-export type Plan = { actions: PlanAction[]; ask: LaunchPrepAsk | null; over?: number };
+export type Plan = { actions: PlanAction[]; ask: LaunchPrepAsk | null };
 
 const NONE: Plan = { actions: [], ask: null };
 
@@ -118,6 +115,5 @@ export function planLocalModels(p: PlanInput): Plan {
     }
   }
   if (blocking.length && askModel) return { actions: [], ask: { kind: 'unload-manual', model: askModel.model, want: askModel.want, blocking } };
-  const over = p.strict && loads.length && total > p.memLimitBytes ? total - p.memLimitBytes : 0;
-  return { actions: [...unloads, ...loads], ask: null, ...(over > 0 ? { over } : {}) };
+  return { actions: [...unloads, ...loads], ask: null };
 }
