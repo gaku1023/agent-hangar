@@ -25,6 +25,8 @@ export const stopKeys = {
   'stop.notify.autoResumeMany': ['n'],
   'stop.autoResume.limit': ['kind'],
   'stop.autoResume.limitOther': [],
+  'stop.autoResume.head': [],
+  'stop.autoResume.count': ['n'],
   'stop.autoResume.prompt': ['limit', 'time'],
   'stop.autoResume.promptParent': ['limit', 'time', 'names'],
   'stop.waited.permission': ['time'],

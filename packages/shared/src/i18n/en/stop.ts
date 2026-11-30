@@ -22,6 +22,8 @@ export const stopEn: AreaDictionary<typeof stopKeys> = {
   'stop.notify.autoResumeMany': 'Told {n} sessions to continue automatically',
   'stop.autoResume.limit': '{kind} usage limit',
   'stop.autoResume.limitOther': 'usage limit',
+  'stop.autoResume.head': 'Continued automatically',
+  'stop.autoResume.count': '{n} sessions',
   'stop.autoResume.prompt': '[hangar] This session stopped at the {limit} (reset at {time}). hangar sent this instruction automatically. Continue the work you were doing before it stopped. If any background work finished while it was stopped, check its results too.',
   'stop.autoResume.promptParent': '[hangar] This session stopped at the {limit} (reset at {time}). hangar sent this instruction automatically. Continue the work you were doing before it stopped. If any background work finished while it was stopped, check its results too. The same instruction was sent automatically to the child sessions ({names}). Do not send it again; wait for them to finish with wait_for_session.',
   'stop.waited.permission': 'Permission {time}',

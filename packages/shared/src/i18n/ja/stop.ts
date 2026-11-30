@@ -22,6 +22,8 @@ export const stopJa: AreaDictionary<typeof stopKeys> = {
   'stop.notify.autoResumeMany': '{n} 件のセッションへ自動で続きを指示しました',
   'stop.autoResume.limit': '{kind}の使用制限',
   'stop.autoResume.limitOther': '使用制限',
+  'stop.autoResume.head': '自動で続行',
+  'stop.autoResume.count': '{n} 件',
   'stop.autoResume.prompt': '[hangar] {limit}（{time} にリセット）で停止していました。この指示は自動送信です。停止前の作業を続行してください。停止中に終わったバックグラウンドの処理があれば、その結果も確認してください。',
   'stop.autoResume.promptParent': '[hangar] {limit}（{time} にリセット）で停止していました。この指示は自動送信です。停止前の作業を続行してください。停止中に終わったバックグラウンドの処理があれば、その結果も確認してください。子のセッション（{names}）にも同じ指示を自動送信しました。再送信せず、wait_for_session で完了を待ってください。',
   'stop.waited.permission': '許可待ち {time}',

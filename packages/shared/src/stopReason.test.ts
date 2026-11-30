@@ -78,6 +78,12 @@ describe('stopReasonOf', () => {
     expect(stopReasonOf({ live: 'idle', limit })).toBe('limit');
     expect(stopReasonOf({ live: 'idle', limit: { ...limit, reset: true } })).toBe('reset');
   });
+  it('hangar が自動で続きを送り、失敗していないものは、リセット済みにしない', () => {
+    const sent = { ...limit, reset: true, autoSentAt: 5 };
+    expect(stopReasonOf({ live: 'idle', limit: sent })).toBeNull();
+    expect(stopReasonOf({ live: 'idle', limit: { ...sent, autoFailed: true } })).toBe('reset');
+    expect(stopReasonOf({ live: 'idle', limit: { ...sent, autoSentAt: null } })).toBe('reset');
+  });
   it('作業中や終わったものに使用制限の理由は付けない', () => {
     expect(stopReasonOf({ live: 'busy', limit })).toBeNull();
     expect(stopReasonOf({ live: null, limit })).toBeNull();
@@ -89,6 +95,11 @@ describe('liveWithLimit', () => {
     const reset = { kind: 'five_hour' as const, resetsAt: 1, auto: false, reset: true };
     expect(liveWithLimit('idle', reset)).toBe('waiting');
     expect(liveFilterOf(liveWithLimit('idle', reset), false)).toBe('waiting');
+  });
+  it('自動で続きを送り、失敗していないものは入力待ちに数えない。失敗したら数える', () => {
+    const sent = { kind: 'five_hour' as const, resetsAt: 1, auto: false, reset: true, autoSentAt: 5 };
+    expect(liveWithLimit('idle', sent)).toBe('idle');
+    expect(liveWithLimit('idle', { ...sent, autoFailed: true })).toBe('waiting');
   });
   it('リセット前は休みのまま（実行中に数える）', () => {
     expect(liveWithLimit('idle', { kind: 'five_hour', resetsAt: 1, auto: true, reset: false })).toBe('idle');

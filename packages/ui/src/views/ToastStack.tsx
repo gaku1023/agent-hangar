@@ -14,6 +14,7 @@ import { collapseOut, fadeIn, resizeFrom, slideAway } from './primitives/motionK
 import { useMotionList } from './primitives/useMotionList.ts';
 import { HeldEventsCard } from './HeldEventsCard.tsx';
 import type { HeldEventsCardProps } from '../presenters/heldEvents.ts';
+import type { LimitResumeCardProps } from '../presenters/limitResume.ts';
 
 /** info のトーストが出ている時間。 */
 export const INFO_TOAST_MS = 4000;
@@ -33,9 +34,9 @@ const CARD_MOTION = { enter: 'none', flip: false, exit: exitCard, exitWhenEmpty:
 type CardMotion = { ref: (el: HTMLElement | null) => void; leaving: boolean };
 const motionAttrs = (m: CardMotion) => ({ ref: m.ref, 'aria-hidden': m.leaving ? true : undefined, inert: m.leaving || undefined });
 
-type TopCard = { kind: 'toast'; toast: Toast } | { kind: 'update'; card: UpdateCardProps } | { kind: 'whatsNew'; card: WhatsNewCardProps } | { kind: 'opencodeVersion'; card: OpencodeVersionCardProps } | { kind: 'codexVersion'; card: CodexVersionCardProps } | { kind: 'arrived'; count: number } | { kind: 'join'; card: JoinCardProps } | { kind: 'phoneUndo'; name: string } | { kind: 'phoneLaunchMore'; n: number } | { kind: 'phoneLaunch'; card: PhoneLaunchCardProps } | { kind: 'prepProgress'; card: PrepProgressCardProps } | { kind: 'contextShort'; card: ContextShortCardProps } | { kind: 'modelMissing'; card: ModelMissingCardProps } | { kind: 'heldEvents'; card: HeldEventsCardProps } | { kind: 'tryNow'; card: TryNowCardProps };
+type TopCard = { kind: 'toast'; toast: Toast } | { kind: 'update'; card: UpdateCardProps } | { kind: 'whatsNew'; card: WhatsNewCardProps } | { kind: 'opencodeVersion'; card: OpencodeVersionCardProps } | { kind: 'codexVersion'; card: CodexVersionCardProps } | { kind: 'arrived'; count: number } | { kind: 'join'; card: JoinCardProps } | { kind: 'phoneUndo'; name: string } | { kind: 'phoneLaunchMore'; n: number } | { kind: 'phoneLaunch'; card: PhoneLaunchCardProps } | { kind: 'prepProgress'; card: PrepProgressCardProps } | { kind: 'contextShort'; card: ContextShortCardProps } | { kind: 'modelMissing'; card: ModelMissingCardProps } | { kind: 'heldEvents'; card: HeldEventsCardProps } | { kind: 'tryNow'; card: TryNowCardProps } | { kind: 'limitResume'; card: LimitResumeCardProps };
 type WaitingItem = { kind: 'more'; n: number } | { kind: 'waiting'; card: WaitingCardProps };
-const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.kind === 'phoneLaunch' ? `phoneLaunch:${c.card.sessionId}` : c.kind === 'contextShort' ? `contextShort:${c.card.sessionId}` : c.kind === 'modelMissing' ? `modelMissing:${c.card.sessionId}` : c.kind === 'tryNow' ? `tryNow:${c.card.sessionId}` : c.kind);
+const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.kind === 'phoneLaunch' ? `phoneLaunch:${c.card.sessionId}` : c.kind === 'contextShort' ? `contextShort:${c.card.sessionId}` : c.kind === 'modelMissing' ? `modelMissing:${c.card.sessionId}` : c.kind === 'tryNow' ? `tryNow:${c.card.sessionId}` : c.kind === 'limitResume' ? `limitResume:${c.card.id}` : c.kind);
 
 /** スマホから起動した会話の通常の通知が出ている時間（Bypass permissions の通知は時間では消さない）。読む文が info より長いので、その 2 倍にする。 */
 export const PHONE_LAUNCH_TOAST_MS = INFO_TOAST_MS * 2;
@@ -70,6 +71,7 @@ export function ToastStack(props: ToastsProps) {
     ...(props.contextShorts ?? []).map((card) => ({ kind: 'contextShort' as const, card })),
     ...(props.modelMissings ?? []).map((card) => ({ kind: 'modelMissing' as const, card })),
     ...(props.heldEvents ? [{ kind: 'heldEvents' as const, card: props.heldEvents }] : []),
+    ...(props.limitResumes ?? []).map((card) => ({ kind: 'limitResume' as const, card })),
     // 押したばかりの操作の結果なので、角に近い側に置く。
     ...(props.tryNows ?? []).map((card) => ({ kind: 'tryNow' as const, card })),
   ];
@@ -96,6 +98,7 @@ export function ToastStack(props: ToastsProps) {
         if (item.kind === 'contextShort') return <ContextShortCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'modelMissing') return <ModelMissingCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'heldEvents') return <HeldEventsCard key={key} card={item.card} attrs={motionAttrs(m)} />;
+        if (item.kind === 'limitResume') return <LimitResumeCard key={key} card={item.card} motion={m} />;
         if (item.kind === 'tryNow') return <TryNowCard key={key} card={item.card} blocked={props.blocked} motion={m} />;
         // 並べきれないスマホからの通知の数。押す先は無いので、ボタンにせず文だけの 1 行にする。
         if (item.kind === 'phoneLaunchMore') return <div key={key} className="toast toast-pill" data-kind="phone-launch-more" {...motionAttrs(m)}>{t('phoneLaunch.notice.more', { n: item.n })}</div>;
@@ -152,6 +155,38 @@ function WaitingCard(props: { card: WaitingCardProps; blocked: boolean; motion: 
 }
 
 /**
+ * 自動で続行の通知カード（試作 A）。使用制限のリセットの後に、hangar が続きの指示を自動で送った会話を、枠ごとの束で 1 枚にまとめる。
+ * 見出しに枠の名前と件数と閉じる ×、本文に会話の名前を 1 行ずつ出す。名前の行を押すとその会話を開く。
+ * × で閉じるまで残る。行は --stagger ずつずらして現れる（CSS の resume-row-in）。
+ */
+function LimitResumeCard(props: { card: LimitResumeCardProps; motion: CardMotion }) {
+  const emit = useEmit();
+  const t = useT();
+  const c = props.card;
+  return (
+    <div className="toast notice" data-kind="limit-resume" role="status" {...motionAttrs(props.motion)}>
+      <div className="notice-head">
+        <span className="notice-dot" aria-hidden="true" />
+        <span className="notice-label">{t('stop.autoResume.head')}</span>
+        <span className="notice-sep" aria-hidden="true">·</span>
+        <span className="notice-who">{c.head}</span>
+        <span className="notice-end">{c.count}</span>
+        <button type="button" className="notice-close" aria-label={t('common.button.close')} onClick={() => emit({ type: 'limitResume.dismiss', id: c.id })}><Icon name="close" /></button>
+      </div>
+      <div className="notice-body">
+        <div className="resume-rows">
+          {c.rows.map((r, i) => (
+            <button key={r.id} type="button" className="resume-row" data-busy={r.busy} style={{ '--i': i } as React.CSSProperties} onClick={() => emit({ type: 'session.open', id: r.id, focus: 'terminal' })}>
+              <span className="notice-dot" aria-hidden="true" />
+              <span className="resume-name">{r.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * 他の PC から到着したプロジェクトの通知カード（設計書 2.11.5）。
  * 同期で降りた分を 1 枚にまとめ、件数を出す。時間では消えず、「あとで決める」で下げる。ダイアログは開かない。

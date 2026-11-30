@@ -87,6 +87,7 @@ export const settingsEn: AreaDictionary<typeof settingsKeys> = {
   'settings.agents.codex.lead': 'Settings that apply to Codex only. Each account keeps its own login. Settings and conversation history are shared through ~/.codex.',
   'settings.agents.opencode.lead': 'Settings that apply to opencode only.',
   'settings.agents.claude.new.title': 'Defaults for new sessions',
+  'settings.agents.claude.limit.title': 'Usage limits',
   'settings.common.saved': 'Saved',
   'settings.common.checking': 'Checking',
   'settings.common.loading': 'Loading',

@@ -87,6 +87,7 @@ export const settingsJa: AreaDictionary<typeof settingsKeys> = {
   'settings.agents.codex.lead': 'Codex にだけ適用される設定です。アカウントごとにログインを分けます。設定と会話の履歴は ~/.codex を共有します。',
   'settings.agents.opencode.lead': 'opencode にだけ適用される設定です。',
   'settings.agents.claude.new.title': '新しいセッションのデフォルト',
+  'settings.agents.claude.limit.title': '使用制限',
   'settings.common.saved': '保存しました',
   'settings.common.checking': '確認中…',
   'settings.common.loading': '読み込み中…',

@@ -85,6 +85,7 @@ export const settingsKeys = {
   'settings.agents.codex.lead': [],
   'settings.agents.opencode.lead': [],
   'settings.agents.claude.new.title': [],
+  'settings.agents.claude.limit.title': [],
   'settings.common.saved': [],
   'settings.common.checking': [],
   'settings.common.loading': [],
