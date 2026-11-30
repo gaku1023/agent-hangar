@@ -97,6 +97,8 @@ export type ToolDeps = {
   permissionAsks?: { put(providerSessionId: string, ask: PermissionAskDto, now: number): void };
   /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。無ければ待ちを開けず、スクリプトはすぐ抜ける。 */
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
+  /** 仮に進めた質問の記録（asks/held.ts）。「あとで決める」が選ばれたとき（PostToolUse の hook）に書く。無ければ記録しない。 */
+  held?: Pick<import('../asks/held.ts').HeldAsks, 'record'>;
   /** 作者への問い合わせの口（report/service.ts）。無ければ draft_issue_report と submit_issue_report は断る。 */
   report?: Pick<ReportService, 'draft' | 'submit'>;
   /** URL を既定のブラウザで開く口。問い合わせの送信で gh が使えないときに使う。 */

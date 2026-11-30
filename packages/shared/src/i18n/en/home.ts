@@ -119,4 +119,9 @@ export const homeEn: AreaDictionary<typeof homeKeys> = {
   'home.ready.projects.choose': 'Choose…',
   'home.ready.projects.create': 'New project…',
   'home.ready.projects.ok': '{n} {n|project|projects}',
+  'home.held.review': 'Review',
+  'home.held.keep': 'Keep as is',
+  'home.held.change': 'Change',
+  'home.held.openSession': 'Open conversation',
+  'home.held.region': 'Provisionally answered question',
 };

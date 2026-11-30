@@ -585,3 +585,18 @@ describe('自動で続行の束', () => {
     expect(applyServerEvent(s1, { type: 'limitResume.update', batches: [] }).limitResumes).toEqual([]);
   });
 });
+
+describe('任せる・仮に進んだ質問の事象', () => {
+  it('away.changed は away を置き、同じ値なら Store を動かさない', () => {
+    const a = { on: true, since: 1, by: 'timeout' as const, deferAt: null };
+    const s1 = applyServerEvent(initialStore(), { type: 'away.changed', away: a });
+    expect(s1.away).toEqual(a);
+    expect(applyServerEvent(s1, { type: 'away.changed', away: { ...a } })).toBe(s1);
+  });
+  it('held.changed は全件で置き換える', () => {
+    const h = [{ id: 'h1', sessionId: 's', deviceId: 'd', questions: [], context: null, by: 'later' as const, at: 1 }];
+    const s1 = applyServerEvent(initialStore(), { type: 'held.changed', held: h });
+    expect(s1.heldAsks).toEqual(h);
+    expect(applyServerEvent(s1, { type: 'held.changed', held: [] }).heldAsks).toEqual([]);
+  });
+});

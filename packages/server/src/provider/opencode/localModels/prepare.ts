@@ -89,7 +89,7 @@ export async function prepareLocalModels(deps: LocalModelsDeps, input: PrepareIn
     const origin = r ? deviceOrigin(input.providers.find((p) => p.id === r.provider)?.baseURL ?? null) : null;
     if (!r || !origin) continue;
     const list = byOrigin.get(origin) ?? [];
-    list.push({ model: r.model, uses: u.uses, limit: input.limits.get(u.ref) ?? null });
+    list.push({ model: r.model, uses: u.uses, limit: input.limits.get(u.ref) ?? null, ...(u.later ? { later: true } : {}) });
     refs.set(r.model, u.ref);
     if (!u.later) now.add(`${origin} ${r.model}`);
     byOrigin.set(origin, list);

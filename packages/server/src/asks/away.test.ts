@@ -7,7 +7,8 @@ const MIN = 60_000;
 const bash = { providerSessionId: 'u1', tool: 'Bash', input: 'git push', toolInput: { command: 'git push' }, suggestions: [] as unknown[] };
 const uq = (q = 'Which?') => ({ providerSessionId: 'u1', tool: 'AskUserQuestion', input: '', toolInput: { questions: [{ question: q, multiSelect: false, options: [{ label: 'A (Recommended)' }, { label: 'B' }] }] }, suggestions: [] as unknown[] });
 
-function world(setting: DeferAskSetting = DEFAULT_DEFER_ASK) {
+/** 試験は 5 分で数える（既定は 10 分。下の「既定は 10 分」の試験で確かめる）。 */
+function world(setting: DeferAskSetting = { enabled: true, minutes: 5 }) {
   let now = 1_000_000;
   const viewing = new Set<string>();
   const events: AwayDto[] = [];
@@ -24,6 +25,15 @@ const output = async (d: HookDecisions, sessionId: string, id: string) => {
 };
 
 describe('AwayState（答えがないとき任せる）', () => {
+  it('既定は 10 分で点く', () => {
+    const w = world(DEFAULT_DEFER_ASK);
+    w.decisions.open('s1', uq());
+    w.advance(10 * MIN - 1);
+    expect(w.away.current().on).toBe(false);
+    w.advance(1);
+    expect(w.away.current().on).toBe(true);
+  });
+
   it('質問の待ちが開いて minutes 経つと点き、開いている待ちが全部 defer・hold で決まる', async () => {
     const w = world();
     const q1 = w.decisions.open('s1', uq('one'));
@@ -132,5 +142,54 @@ describe('AwayState（答えがないとき任せる）', () => {
     w.cfg.s = { enabled: false, minutes: 5 };
     w.away.evaluate();
     expect(w.away.current().on).toBe(false);
+  });
+
+  it('点灯・消灯の変化を onToggle で知らせる（変わらないときは知らせない）', () => {
+    const calls: [boolean, number][] = [];
+    let now = 1_000_000;
+    const decisions = new HookDecisions({ now: () => now });
+    const away = new AwayState({ decisions, isViewing: () => false, setting: () => ({ enabled: true, minutes: 5 }), now: () => now, timers: false, onToggle: (on, at) => { calls.push([on, at]); } });
+    away.set(true);
+    away.set(true);
+    now += 5;
+    away.back();
+    away.back();
+    expect(calls).toEqual([[true, 1_000_000], [false, 1_000_005]]);
+    expect(away.changedAt()).toBe(1_000_005);
+  });
+
+  it('applyRemote は新しい変化だけ当て、onToggle は呼ばない', () => {
+    const calls: boolean[] = [];
+    const decisions = new HookDecisions({ now: () => 1000 });
+    const away = new AwayState({ decisions, isViewing: () => false, setting: () => ({ enabled: true, minutes: 5 }), now: () => 1000, timers: false, onToggle: (on) => { calls.push(on); } });
+    away.applyRemote(true, 500);
+    expect(away.current()).toMatchObject({ on: true, by: 'manual' });
+    away.applyRemote(false, 400);
+    expect(away.current().on).toBe(true);
+    away.applyRemote(false, 600);
+    expect(away.current().on).toBe(false);
+    expect(away.changedAt()).toBe(600);
+    expect(calls).toEqual([]);
+  });
+
+  it('applyRemote の点灯でも、開いている質問は defer で決まる', async () => {
+    const w = world();
+    const q = w.decisions.open('s1', uq());
+    w.away.applyRemote(true, 10);
+    expect(((await output(w.decisions, 's1', q)) as { message: string }).message).toContain('provisionally');
+  });
+
+  it('質問を defer で進めたとき onHeld に質問の中身を渡す（許可は渡さない）', () => {
+    const held: { id: string; sessionId: string; toolInput: unknown }[] = [];
+    let now = 1_000_000;
+    const decisions = new HookDecisions({ now: () => now });
+    const away = new AwayState({ decisions, isViewing: () => false, setting: () => ({ enabled: true, minutes: 5 }), now: () => now, timers: false, onHeld: (h) => { held.push(h); } });
+    const q = decisions.open('s1', uq('one'));
+    decisions.open('s1', bash);
+    away.set(true);
+    expect(held).toHaveLength(1);
+    expect(held[0]).toMatchObject({ id: q, sessionId: 's1' });
+    away.evaluate();
+    expect(held).toHaveLength(1);
   });
 });

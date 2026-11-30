@@ -108,6 +108,8 @@ export type AppDeps = {
   hookDecisions?: Pick<HookDecisions, 'open' | 'wait' | 'closeTool'>;
   /** 「任せる」（利用者が離れている）の状態（asks/away.ts）。無ければ /api/away を出さない。 */
   away?: Pick<import('../asks/away.ts').AwayState, 'current' | 'set' | 'back'>;
+  /** 仮に進めた質問（asks/held.ts）。無ければ /api/held を出さない。 */
+  held?: Pick<import('../asks/held.ts').HeldAsks, 'list' | 'keep' | 'change' | 'record'>;
   /** hook の受け口（/mcp/s/<id>/hook）が本文を読む口。sessions.provider の値から driver の許可と質問の面を返す。無ければ hook の本文は読まない。 */
   asksOf?: AsksOf;
   /** 統括の keeper（orchestrator/keeper.ts）。パネルの始め直す、止める、再開するが使う。無ければ統括は切とみなす。 */

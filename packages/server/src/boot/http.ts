@@ -252,6 +252,22 @@ export function bootHttp(p: {
     publish: (ev) => { delivery.hub.broadcast(ev); },
   });
   attachPeerChatSocket(delivery.sockets, peerChat);
+  // 仮に進めた質問の「変える」を会話へ送る口。この PC の会話はホストの local.send、別の PC の会話は peer chat の send（相手のキューが空くまで預かる）。
+  delivery.held.setPorts({
+    sendLocal: async (sessionId, text) => {
+      if (!p.peerChat) return { ok: false, reason: 'no-host' };
+      const r = await p.peerChat.host.local.send(sessionId, text);
+      return r.ok ? { ok: true } : { ok: false, reason: r.reason };
+    },
+    sendRemote: async (sessionId, text) => {
+      try {
+        const r = await peerChat.op(sessionId, { t: 'send', text });
+        return r.ok ? { ok: true } : { ok: false, reason: r.reason };
+      } catch (e) {
+        return { ok: false, reason: e instanceof Error ? e.constructor.name : 'error' };
+      }
+    },
+  });
   const peerCallOf = (): PeerCallDeps => ({ link: () => (sync.canCarryPeer() ? sync.peerLink() : null), workerOk: () => sync.canCarryPeer(), workerCompat: () => sync.workerCompat(), creator: () => sync.creator(), version: VERSION });
   const app = createApp({
     voice,
@@ -270,7 +286,7 @@ export function bootHttp(p: {
     // 経路と MCP のツールも、起動の管理や要約と同じ言語の関数で文を出す。
     language: home.language,
     updateSettings,
-    live: () => delivery.live.current(), indexer: indexing.indexer, git: indexing.git, hub: delivery.hub, runs: runs.runs, schedules: p.schedules, external: runs.external, usage: runs.usage, digester: delivery.digester, permissionAsks: delivery.permissionAsks, hookDecisions: delivery.hookDecisions, away: delivery.away, asksOf: (provider) => delivery.agents.of(provider).asks, osNotices: delivery.osNotices,
+    live: () => delivery.live.current(), indexer: indexing.indexer, git: indexing.git, hub: delivery.hub, runs: runs.runs, schedules: p.schedules, external: runs.external, usage: runs.usage, digester: delivery.digester, permissionAsks: delivery.permissionAsks, hookDecisions: delivery.hookDecisions, away: delivery.away, held: delivery.held, asksOf: (provider) => delivery.agents.of(provider).asks, osNotices: delivery.osNotices,
     // 保留（UnreadHold）は boot/runs.ts が必ず起動するので、未読の数も保留する。
     holdUnread: true,
     summary: summary.api,

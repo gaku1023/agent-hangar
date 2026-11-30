@@ -34,4 +34,5 @@ export const headerJa: AreaDictionary<typeof headerKeys> = {
   'header.search.hint': 'セッションと操作を検索',
   'header.search.title': '移動・操作（{keys} または /）',
   'header.new.session': '新しいセッション',
+  'header.away.label': '任せる',
 };

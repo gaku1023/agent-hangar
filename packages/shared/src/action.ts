@@ -185,6 +185,10 @@ export type UiAction =
   // 閉じている間に溜まったイベントの通知カード（#563）。
   // 山の読み直しと、結び付けごとの選び（最新だけ、全部、動かさない）を送る。
   | { type: 'heldEvents.load' } | { type: 'heldEvents.run'; choices: HeldChoiceDto[] }
+  // 任せる（離席の状態）と、仮に進んだ質問。away.toggle はヘッダーのボタン、away.back は画面を触った印（点灯中に 1 回）。
+  // heldAsk.resolve は見直しの答え（このままにする、または別の選択肢へ変える）を送る。
+  | { type: 'away.load' } | { type: 'away.toggle' } | { type: 'away.back' }
+  | { type: 'heldAsk.load' } | { type: 'heldAsk.resolve'; id: string; body: import('./deferAsk.ts').HeldResolveBody }
   // Paused を再開した行を光らせ終えた（#563）。
   // 印を 1 度だけ使って下げる。
   | { type: 'wakeGlow.seen'; id: string }

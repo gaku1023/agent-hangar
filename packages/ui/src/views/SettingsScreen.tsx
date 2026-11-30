@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { AUTO_DONE_IDLE_DAYS, type AutoDoneIdleDays, type Language, type OrchestratorSetting, type SettingsDto, type SettingsField, type SettingsSection, type SummaryEngine, type TerminalApp } from '@agent-hangar/shared';
+import { DEFER_ASK_MINUTES, type DeferAskMinutes, AUTO_DONE_IDLE_DAYS, type AutoDoneIdleDays, type Language, type OrchestratorSetting, type SettingsDto, type SettingsField, type SettingsSection, type SummaryEngine, type TerminalApp } from '@agent-hangar/shared';
 import { useEmit } from '../action/chain.tsx';
 import type { SaveMark } from '../mediator/types.ts';
 import { costLabel, tokensLabel } from '../presenters/format.ts';
@@ -376,6 +376,13 @@ export function SettingsScreen(props: SettingsProps) {
         control={<Segmented label={t('settings.general.autoDoneIdle.title')} value={String(props.self.autoDoneIdleDays)} disabled={!props.self.autoDone}
           options={AUTO_DONE_IDLE_DAYS.map((d) => ({ value: String(d), label: d === 0 ? t('settings.general.autoDoneIdle.never') : t('settings.general.autoDoneIdle.days', { days: d }) }))}
           onChange={(v) => setNow({ autoDoneIdleDays: Number(v) as AutoDoneIdleDays })} />} />
+      {/* 質問の「あとで決める」（入切と、答えがないとき推奨の案へ仮に進むまでの時間）。切の間は時間を選べない。 */}
+      <SetRow title={t('settings.label.deferAsk')}
+        control={<Switch label={t('settings.label.deferAsk')} checked={props.deferAsk.enabled} onChange={(next) => setNow({ deferAsk: { ...props.deferAsk, enabled: next } })} />} />
+      <SetRow title={t('settings.general.deferAsk.minutes.title')}
+        control={<Segmented label={t('settings.general.deferAsk.minutes.title')} value={String(props.deferAsk.minutes)} disabled={!props.deferAsk.enabled}
+          options={DEFER_ASK_MINUTES.map((m) => ({ value: String(m), label: m === 0 ? t('settings.general.deferAsk.never') : t('settings.general.deferAsk.min', { n: m }) }))}
+          onChange={(v) => setNow({ deferAsk: { ...props.deferAsk, minutes: Number(v) as DeferAskMinutes } })} />} />
       <SetRow title={t('settings.general.autoPark.title')} info={t('settings.general.autoPark.desc')}
         control={<Switch label={t('settings.general.autoPark.title')} checked={props.self.autoPark} onChange={(next) => setNow({ autoPark: next })} />} />
     </section>

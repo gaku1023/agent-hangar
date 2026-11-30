@@ -223,6 +223,15 @@ describe('言語の行', () => {
   });
 });
 
+describe('設定の一般：質問の「あとで決める」', () => {
+  it('値が無ければ入りの 10 分。設定の値はそのまま出し、取れない値は項目ごとに既定へ戻す', () => {
+    expect(present(store()).deferAsk).toEqual({ enabled: true, minutes: 10 });
+    expect(present(store({ settings: { ...SETTINGS, deferAsk: { enabled: false, minutes: 5 } } })).deferAsk).toEqual({ enabled: false, minutes: 5 });
+    expect(present(store({ settings: { ...SETTINGS, deferAsk: { enabled: true, minutes: 0 } } })).deferAsk).toEqual({ enabled: true, minutes: 0 });
+    expect(present(store({ settings: { ...SETTINGS, deferAsk: { enabled: true, minutes: 7 as never } } })).deferAsk).toEqual({ enabled: true, minutes: 10 });
+  });
+});
+
 describe('設定の一般：hangar が自分で行うこと', () => {
   it('自動の Done と自動の停止は、設定の値をそのまま出し、値が無ければ入り', () => {
     expect(present(store()).self).toEqual({ autoDone: true, autoDoneIdleDays: 7, autoPark: true });

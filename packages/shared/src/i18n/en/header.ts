@@ -34,4 +34,5 @@ export const headerEn: AreaDictionary<typeof headerKeys> = {
   'header.search.hint': 'Search sessions and actions',
   'header.search.title': 'Go to / Actions ({keys} or /)',
   'header.new.session': 'New session',
+  'header.away.label': 'Away',
 };

@@ -63,6 +63,7 @@ export type ServerEvent =
    */
   /** 「任せる」（利用者が離れている）の状態が変わった。点いた、消えた、時計が動き出した・止まった。 */
   | { type: 'away.changed'; away: import('./deferAsk.ts').AwayDto }
+  | { type: 'held.changed'; held: import('./deferAsk.ts').HeldAskDto[] }
   | { type: 'settings.changed'; settings: SettingsDto; keys: (keyof SettingsDto)[] }
   /** 統括の keeperの状態が変わった（動いている、止まった理由、切り替え中）。パネルのメニューと上端の棒が読む。 */
   | { type: 'orchestrator.state'; state: import('./orchestratorState.ts').OrchestratorStateDto }

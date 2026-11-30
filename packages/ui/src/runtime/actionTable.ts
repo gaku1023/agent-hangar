@@ -1,4 +1,5 @@
-import { eventsAvailable, type AccountsDto, type EventHookFailureDto, type InvestigateContext, type UiAction, type SyncStatusBody, type TerminalApp } from '@agent-hangar/shared';
+import { sameValue } from '../lib/same.ts';
+import { eventsAvailable, type AwayDto, type AccountsDto, type EventHookFailureDto, type InvestigateContext, type UiAction, type SyncStatusBody, type TerminalApp } from '@agent-hangar/shared';
 import { applyConfigDetail, applyHeadlessPage, HEADLESS_PAGE, CUSTOM_PROVIDER_ROW, type EventNotice, type EventTriggerState, gitFileKey, type EditorOpenAction, type OpencodeProviderOp, type OpencodeProvidersState, type Store } from '../store/store.ts';
 import type { OpencodeProvidersDto, PeerLoginOutcomeDto } from '@agent-hangar/shared';
 import { EditorMissingApiError, type ApiClient } from './api.ts';
@@ -54,6 +55,8 @@ function call<T>(run: (api: ApiClient) => Promise<T>, after: After<T> = {}): Api
     }),
   };
 }
+
+const awayApply = (cur: Store, away: AwayDto): Store => (sameValue(cur.away, away) ? cur : { ...cur, away });
 
 const withSync = (store: Store, sync: SyncStatusBody): Store => ({ ...store, sync });
 
@@ -194,6 +197,13 @@ export const actionTable = {
     (api) => api.runHeldEvents(i.choices).then(() => api.heldEvents().then((r) => r.held, () => null)),
     { apply: (cur, held) => ({ ...cur, heldEvents: held ?? cur.heldEvents.filter((h) => !i.choices.some((c) => c.bindingId === h.bindingId)) }) },
   ),
+  // 任せる（離席）。返った状態をそのまま入れる（同じ値は Store を動かさない）。away.changed も同じ値を運ぶ。
+  'away.load': () => call((api) => api.away(), { apply: awayApply, failed: (cur) => cur }),
+  'away.toggle': (_i, store) => call((api) => api.setAway(!(store.away?.on === true)), { apply: awayApply }),
+  'away.back': () => call((api) => api.awayBack(), { apply: awayApply, failed: (cur) => cur }),
+  // 仮に進んだ質問。読み直しの失敗は黙って前の一覧を残す。送れたら、その行をこの PC の Store から外す（held.changed が全件で正す）。
+  'heldAsk.load': () => call((api) => api.heldAsks(), { apply: (cur, held) => (sameValue(cur.heldAsks, held) ? cur : { ...cur, heldAsks: held }), failed: (cur) => cur }),
+  'heldAsk.resolve': (i) => call((api) => api.resolveHeldAsk(i.id, i.body), { apply: (cur) => ({ ...cur, heldAsks: cur.heldAsks.filter((h) => h.id !== i.id) }) }),
   'events.approve': (i) => eventOp((api) => api.approveEventBinding(i.id)),
   'events.remove': (i) => eventOp((api) => api.deleteEventBinding(i.id)),
   'events.claim': (i) => eventOp((api) => api.answerPrClaim(i.op, { sessionId: i.sessionId, repo: i.repo, pr: i.pr })),

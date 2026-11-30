@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deferAskPostOutput, deferAskPreOutput } from './deferAsk.ts';
+import { deferAskPostOutput, deferAskPreOutput, deferredQuestions, heldQuestions } from './deferAsk.ts';
 
 const opt = (label: string) => ({ label, description: `${label}の説明` });
 const q = (question: string, labels: string[]) => ({ question, header: 'h', multiSelect: false, options: labels.map(opt) });
@@ -47,9 +47,18 @@ describe('deferAskPostOutput', () => {
     expect(c).toContain('irreversible or external action');
     expect(c).toContain('what would need to change if the user picks another option');
   });
-  it('推奨の印が無ければ 1 番目', () => {
+  it('推奨の印が無ければ選ばず、並べて用意して最後に示す指示を出す', () => {
     const c = ctx(deferAskPostOutput(post([q('p', ['x', 'y', 'あとで決める'])], { p: 'あとで決める' })));
-    expect(c).toContain('"p" -> "x"');
+    expect(c).not.toContain('"p" -> "x"');
+    expect(c).toContain('"p"');
+    expect(c).toContain('do not choose one yourself');
+    expect(c).toContain('does not depend on');
+    expect(c).toContain('side by side');
+  });
+  it('推奨のある問いと無い問いが混ざれば、両方の文を出す', () => {
+    const c = ctx(deferAskPostOutput(post([q('a', ['1', '2（推奨）', 'あとで決める']), q('b', ['3', '4', 'あとで決める'])], { a: 'あとで決める', b: 'あとで決める' })));
+    expect(c).toContain('"a" -> "2（推奨）"');
+    expect(c).toContain('do not choose one yourself');
   });
   it('Recommended を含む label も推奨とみなす', () => {
     const c = ctx(deferAskPostOutput(post([q('p', ['x', 'y (Recommended)', 'Decide later'])], { p: 'Decide later' })));
@@ -62,14 +71,46 @@ describe('deferAskPostOutput', () => {
     expect(deferAskPostOutput(post(qs, { 'どれで？': '案 A' }))).toBeNull();
   });
   it('複数の問いは、あとで決めた問いごとに並べる', () => {
-    const two = [q('a', ['1', '2', 'あとで決める']), q('b', ['3', '4', 'あとで決める']), q('c', ['5', '6', 'あとで決める'])];
+    const two = [q('a', ['1（推奨）', '2', 'あとで決める']), q('b', ['3', '4', 'あとで決める']), q('c', ['5（推奨）', '6', 'あとで決める'])];
     const c = ctx(deferAskPostOutput(post(two, { a: 'あとで決める', b: '4', c: ['あとで決める'] })));
-    expect(c).toContain('"a" -> "1"');
+    expect(c).toContain('"a" -> "1（推奨）"');
     expect(c).not.toContain('"b" ->');
-    expect(c).toContain('"c" -> "5"');
+    expect(c).toContain('"c" -> "5（推奨）"');
   });
   it('答えが読めない形なら null', () => {
     expect(deferAskPostOutput({ ...post(qs, {}), tool_response: 'text' })).toBeNull();
     expect(deferAskPostOutput({ ...post(qs, {}), hook_event_name: 'PostToolUseFailure' })).toBeNull();
+  });
+});
+
+describe('heldQuestions（仮に進めた質問の記録）', () => {
+  const qs = [q('どれで？', ['案 A', '案 B（推奨）', 'あとで決める']), q('色は？', ['赤', '青'])];
+  it('選択肢から「あとで決める」を除き、答えが無い問いは推奨の案（無ければ null）を chosen にする', () => {
+    expect(heldQuestions({ questions: qs })).toEqual([
+      { question: 'どれで？', header: 'h', options: [{ label: '案 A', description: '案 Aの説明' }, { label: '案 B（推奨）', description: '案 B（推奨）の説明' }], chosen: '案 B（推奨）' },
+      { question: '色は？', header: 'h', options: [{ label: '赤', description: '赤の説明' }, { label: '青', description: '青の説明' }], chosen: null },
+    ]);
+  });
+  it('「あとで決める」以外で答えた問いは、その答えを chosen にする', () => {
+    const r = heldQuestions({ questions: qs }, { 'どれで？': 'あとで決める', '色は？': '青' });
+    expect(r.map((x) => x.chosen)).toEqual(['案 B（推奨）', '青']);
+  });
+  it('推奨が無く答えも無い問いは、chosen を null で残す', () => {
+    expect(heldQuestions({ questions: qs })[1]!.chosen).toBeNull();
+  });
+  it('形が合わない入力は空', () => {
+    expect(heldQuestions(null)).toEqual([]);
+    expect(heldQuestions({ questions: 'x' })).toEqual([]);
+    expect(heldQuestions({ questions: [{ question: 1 }] })).toEqual([]);
+  });
+});
+
+describe('deferredQuestions', () => {
+  it('答えが「あとで決める」の PostToolUse だけを数え、記録に使う本文を返す', () => {
+    const qs = [q('どれで？', ['案 A', '案 B（推奨）', 'あとで決める'])];
+    const b = post(qs, { 'どれで？': 'あとで決める' });
+    expect(deferredQuestions(b)).toEqual({ toolInput: { questions: qs }, answers: { 'どれで？': 'あとで決める' } });
+    expect(deferredQuestions(post(qs, { 'どれで？': '案 A' }))).toBeNull();
+    expect(deferredQuestions(pre(qs))).toBeNull();
   });
 });

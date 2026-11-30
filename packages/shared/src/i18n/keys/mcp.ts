@@ -228,6 +228,8 @@ export const mcpKeys = {
   'mcp.orchestrator.rateLimited': ['max'],
   'mcp.deferAsk.label': [],
   'mcp.deferAsk.description': [],
+  'mcp.held.changeOne': ['question', 'label'],
+  'mcp.held.changeTail': [],
   'mcp.orchestrator.feedHead': ['n'],
   'mcp.orchestrator.feedLine': ['kind', 'id', 'title', 'tool'],
   'mcp.tool.writeHandoff': [],

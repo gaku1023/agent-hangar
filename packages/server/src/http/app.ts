@@ -12,6 +12,7 @@ import type { AppDeps } from './deps.ts';
 import { artifactRoutes } from './routes/artifacts.ts';
 import { notifyRoutes } from './routes/notify.ts';
 import { awayRoutes } from './routes/away.ts';
+import { heldRoutes } from './routes/held.ts';
 import { peerChatRoutes } from './routes/peerChat.ts';
 import { sessionAskRoutes } from './routes/sessionAsk.ts';
 import { peerLaunchRoutes } from './routes/peerLaunch.ts';
@@ -165,12 +166,13 @@ export function createApp(deps: AppDeps): Hono {
   peerChatRoutes(api, deps);
   sessionAskRoutes(api, deps);
   awayRoutes(api, { ...deps, language });
+  heldRoutes(api, { ...deps, language });
   remoteShellRoutes(api, deps);
   gitRoutes(api, { ...deps, git: deps.git ?? new GitService({ db, deviceId, live: deps.live, broadcast: (git) => deps.hub.broadcast({ type: 'git.upsert', git }), exec: () => { const f = gitPath(); return f ? spawnGit(f) : null; } }) });
 
   app.route('/api', api);
   // MCP は自前の認証と Origin の検査を持つので、/api の認証を通さずに直接 mount する。
-  app.route('/mcp', createMcpApp({ db, deviceId, port: deps.port, token: deps.token, live: deps.live, runs: deps.runs, trash: deps.trash, usage: () => deps.usage.current(), accounts: deps.accounts, ...(deps.peerCall ? { peer: deps.peerCall } : {}), ...(deps.accounts.codex ? { codexAccounts: deps.accounts.codex.store } : {}), language, settings: deps.settings, openPrompt: (ev) => { deps.hub.broadcast(ev); }, saveNotifyPreference: (p) => { const s = deps.updateSettings({ notifyPreference: p }); deps.hub.broadcast({ type: 'settings.changed', settings: toSettingsDto(s), keys: ['notifyPreference'] }); }, settingsAccess: settingsAccessOf(deps), projectAccess: projectAccessOf(deps), savePermissionPolicy: permissionPolicySaver({ updateSettings: deps.updateSettings, broadcast: (ev) => { deps.hub.broadcast(ev); }, toDto: toSettingsDto }), ...(deps.askLocal ? { askLocal: deps.askLocal } : {}), ...(deps.peerChat ? { peerViewer: deps.peerChat } : {}), openUrl: (u) => deps.external.openUrl(u), ...(deps.permissionAsks ? { permissionAsks: deps.permissionAsks } : {}), ...(deps.hookDecisions ? { hookDecisions: deps.hookDecisions } : {}), ...(deps.asksOf ? { asksOf: deps.asksOf } : {}), ...(deps.holdUnread ? { holdUnread: true } : {}), ...(deps.orchestratorKeeper ? { orchestratorHandoff: (id: string, text: string) => deps.orchestratorKeeper!.receiveHandoff(id, text) } : {}) }));
+  app.route('/mcp', createMcpApp({ db, deviceId, port: deps.port, token: deps.token, live: deps.live, runs: deps.runs, trash: deps.trash, usage: () => deps.usage.current(), accounts: deps.accounts, ...(deps.peerCall ? { peer: deps.peerCall } : {}), ...(deps.accounts.codex ? { codexAccounts: deps.accounts.codex.store } : {}), language, settings: deps.settings, openPrompt: (ev) => { deps.hub.broadcast(ev); }, saveNotifyPreference: (p) => { const s = deps.updateSettings({ notifyPreference: p }); deps.hub.broadcast({ type: 'settings.changed', settings: toSettingsDto(s), keys: ['notifyPreference'] }); }, settingsAccess: settingsAccessOf(deps), projectAccess: projectAccessOf(deps), savePermissionPolicy: permissionPolicySaver({ updateSettings: deps.updateSettings, broadcast: (ev) => { deps.hub.broadcast(ev); }, toDto: toSettingsDto }), ...(deps.askLocal ? { askLocal: deps.askLocal } : {}), ...(deps.peerChat ? { peerViewer: deps.peerChat } : {}), openUrl: (u) => deps.external.openUrl(u), ...(deps.permissionAsks ? { permissionAsks: deps.permissionAsks } : {}), ...(deps.hookDecisions ? { hookDecisions: deps.hookDecisions } : {}), ...(deps.held ? { held: deps.held } : {}), ...(deps.asksOf ? { asksOf: deps.asksOf } : {}), ...(deps.holdUnread ? { holdUnread: true } : {}), ...(deps.orchestratorKeeper ? { orchestratorHandoff: (id: string, text: string) => deps.orchestratorKeeper!.receiveHandoff(id, text) } : {}) }));
 
   if (deps.uiDist) {
     const dist = path.resolve(deps.uiDist);

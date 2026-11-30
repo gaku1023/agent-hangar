@@ -1306,12 +1306,45 @@ alter table account_logins add column login_rejected integer not null default 0;
 `;
 
 /**
- * 版 78。使用制限のリセットの後に、hangar が続きの指示を自動で送った印を session_limits に足す（sessions/limitResume.ts）。端末ローカルで、同期しない。
+ * 版 78。仮に進めた質問（asks/held.ts）を 2 台に共有する表（2026-11-30）。
+ * 推奨の案で仮に進めた AskUserQuestion の 1 回の呼び出しが 1 行で、「このままにする」を押すか、会話を Done にするか削除するまで残す。
+ * questions は問いごとの { question, header, options, chosen } の JSON、reason は仮に進んだ理由（later か away）、at は仮に進めた時刻。
+ * 書くのは会話が動いている PC（device_id）で、どちらの PC の画面からも消せる。
+ * 同期する表には check を付けない。封じた行で運ぶので Worker の更新は要らず、古い版の PC は知らない表の行を捨てる（sync/apply.ts）。
+ */
+const V78_HELD_ASKS_SQL = `
+create table held_asks (
+  id text primary key,
+  session_id text not null,
+  device_id text not null,
+  questions text not null,
+  context text,
+  reason text not null,
+  at integer not null,
+  updated_at integer not null,
+  deleted_at integer,
+  origin_device text not null
+);
+create index held_asks_session on held_asks (session_id);
+`;
+
+/**
+ * 版 79。devices の行に「任せる」の点灯（away_on）と、その変化の時刻（away_at）を足す（2026-11-30）。
+ * 点灯と消灯を 2 台で共有するためである（live/awayShare.ts）。新しい変化が勝つ。輪の時間（deferAt）は共有しない。
+ * 列を足すだけなので、列を知らない古い版の PC は取り込みで捨てる。
+ */
+const V79_DEVICE_AWAY_SQL = `
+alter table devices add column away_on integer;
+alter table devices add column away_at integer;
+`;
+
+/**
+ * 版 80。使用制限のリセットの後に、hangar が続きの指示を自動で送った印を session_limits に足す（sessions/limitResume.ts）。端末ローカルで、同期しない。
  * - auto_sent_at は送った時刻（ミリ秒）。同じ行には二度送らない。
  * - auto_failed_at は、送れなかった、または送ったのに動かなかった時刻。真の行は今までどおりリセット済みとして見せ、もう送らない。
  * 新しく当たった行（hit_at が変わった行）では、索引が両方を空に戻す（indexer/write.ts）。
  */
-const V78_LIMIT_AUTO_RESUME_SQL = `
+const V80_LIMIT_AUTO_RESUME_SQL = `
 alter table session_limits add column auto_sent_at integer;
 alter table session_limits add column auto_failed_at integer;
 `;
@@ -1378,5 +1411,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 75, sql: V75_SESSION_SNOOZED_SQL },
   { version: 76, sql: V76_ACCOUNT_LOGINS_SQL },
   { version: 77, sql: V77_ACCOUNT_LOGIN_RUNNING_SQL },
-  { version: 78, sql: V78_LIMIT_AUTO_RESUME_SQL },
+  { version: 78, sql: V78_HELD_ASKS_SQL },
+  { version: 79, sql: V79_DEVICE_AWAY_SQL },
+  { version: 80, sql: V80_LIMIT_AUTO_RESUME_SQL },
 ];

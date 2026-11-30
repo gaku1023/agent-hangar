@@ -45,7 +45,7 @@ describe('表の鍵', () => {
   it('表に載っているのは、API を 1 回呼ぶだけの UiAction である', () => {
     expect(Object.keys(actionTable).sort()).toEqual([
       'account.add.preview', 'account.choose', 'account.login', 'account.login.cancel', 'account.login.code', 'account.peerLogin', 'account.refresh', 'account.update', 'accounts.load',
-      'artifact.add', 'artifact.open', 'artifact.openEditor', 'codex.options', 'configSync.history.seen', 'configSync.order.cancel', 'configSync.unsent.send', 'deleteApproval.answer', 'editor.test', 'editors.load', 'events.approve', 'events.claim', 'events.create', 'events.load', 'events.remove', 'folder.inspect', 'git.changes.load', 'git.diff.load', 'git.edits.load', 'heldEvents.load', 'heldEvents.run', 'instructions.load', 'instructions.openEditor', 'launchPrep.cancel', 'limitResume.dismiss', 'localPath.open',
+      'artifact.add', 'artifact.open', 'artifact.openEditor', 'away.back', 'away.load', 'away.toggle', 'codex.options', 'configSync.history.seen', 'configSync.order.cancel', 'configSync.unsent.send', 'deleteApproval.answer', 'editor.test', 'editors.load', 'events.approve', 'events.claim', 'events.create', 'events.load', 'events.remove', 'folder.inspect', 'git.changes.load', 'git.diff.load', 'git.edits.load', 'heldAsk.load', 'heldAsk.resolve', 'heldEvents.load', 'heldEvents.run', 'instructions.load', 'instructions.openEditor', 'launchPrep.cancel', 'limitResume.dismiss', 'localPath.open',
       'opencode.options', 'opencode.providers.custom', 'opencode.providers.disconnect', 'opencode.providers.key', 'opencode.providers.load', 'opencode.providers.login', 'opencode.providers.login.cancel', 'opencode.providers.login.code', 'opencode.providers.login.poll', 'opencode.providers.model',
       'overlap.dismiss', 'peerQueue.rush', 'project.git.load', 'project.headless.load', 'project.openEditor', 'project.openTerminalApp', 'project.rename', 'project.setStatus',
       'schedule.delete', 'schedule.run', 'session.delete', 'session.move', 'session.openEditor', 'session.openFile', 'session.openTerminalApp', 'session.state.reject', 'setupGuide.openEditor', 'share.preview', 'summarizer.test', 'summary.regenerate',
@@ -540,5 +540,37 @@ describe('予定の画面のイベント', () => {
   it('webhook を付けられず理由の文が無いときは、決めた一文の印にする', async () => {
     const r = await runRow({ type: 'events.create', input }, apiWith({ createEventBinding: vi.fn(async () => ({ hook: { status: 'failed' as const } })) }));
     expect(r.store.eventTrigger.form.error).toEqual({ kind: 'hook_failed' });
+  });
+});
+
+describe('任せる（away）と仮に進んだ質問（heldAsk）', () => {
+  const away = { on: true, since: 5, by: 'manual' as const, deferAt: null };
+  const held = [{ id: 'h1', sessionId: 's1', deviceId: 'd1', questions: [{ question: 'Q', header: null, options: [{ label: 'A', description: null }, { label: 'B', description: null }], chosen: 'A' }], context: null, by: 'away' as const, at: 1 }];
+  it('away.load は状態を Store に入れる', async () => {
+    const r = await runRow({ type: 'away.load' }, fakeApi({ away: vi.fn(async () => away) }));
+    expect(r.store.away).toEqual(away);
+  });
+  it('away.toggle は今の反対を送り、返った状態を入れる。点灯中なら消灯を送る', async () => {
+    const setAway = vi.fn(async (on: boolean) => ({ ...away, on }));
+    const r = await runRow({ type: 'away.toggle' }, fakeApi({ setAway }), { ...initialStore(), away });
+    expect(setAway).toHaveBeenCalledWith(false);
+    expect(r.store.away?.on).toBe(false);
+    const r2 = await runRow({ type: 'away.toggle' }, fakeApi({ setAway }), initialStore());
+    expect(setAway).toHaveBeenLastCalledWith(true);
+    expect(r2.store.away?.on).toBe(true);
+  });
+  it('away.back は戻った印を送り、返った状態を入れる', async () => {
+    const awayBack = vi.fn(async () => ({ on: false, since: null, by: null, deferAt: null }));
+    const r = await runRow({ type: 'away.back' }, fakeApi({ awayBack }), { ...initialStore(), away });
+    expect(awayBack).toHaveBeenCalledTimes(1);
+    expect(r.store.away?.on).toBe(false);
+  });
+  it('heldAsk.load は全件を入れる。heldAsk.resolve は送って、その行を外す', async () => {
+    const l = await runRow({ type: 'heldAsk.load' }, fakeApi({ heldAsks: vi.fn(async () => held) }));
+    expect(l.store.heldAsks).toEqual(held);
+    const resolveHeldAsk = vi.fn(async () => ({ ok: true }));
+    const r = await runRow({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'keep' } }, fakeApi({ resolveHeldAsk }), l.store);
+    expect(resolveHeldAsk).toHaveBeenCalledWith('h1', { action: 'keep' });
+    expect(r.store.heldAsks).toEqual([]);
   });
 });
