@@ -10,6 +10,10 @@ import { peerRunAlive } from '../runs/queries.ts';
  * - 要約が完了（summary）：会話の中か事後の要約の進捗が「完了」か「中止」。土台の要約は止まっていれば「完了」と書くので数えない。
  * - 長く動いていない（idle）：最後に動いてから設定の日数（autoDoneIdleDays）たったもの。ターン数や要約に関係しない（2026-10-15 の利用者の決定）。
  *   外で起動した長い会話は要約が回らないと上の 2 つに当たらず、hangar を入れる前の履歴も Active のまま残るためである。
+ * - 止めた（stopped）：最後の run が killed（hangar・統括・MCP の停止）か exited（ターミナルでの終了）で終わったもの。ターン数や要約に関係しない（2026-11-30 の利用者の決定）。
+ *   戻るつもりなら Paused を付けるので、付けずに止めた会話は戻らないとみなす。直近 30 日の実測で、止めてから 3 日以内に戻ったのは killed で 8%、exited で 4% だった。
+ *   要約を切っている PC では、hangar で起動した会話が要約の条件に当たらず、日数がたつまで Active に残っていたためである。
+ *   アカウントの切り替えで止めた run（held）は除く。止めてすぐ再開するもので、利用者が止めたものではないためである。
  * 除くのは、Paused の提案があるもの（利用者に聞いている最中）、却下したもの、「Active に戻す」の後に動きが無いもの。
  * 最後の run が lost（PC の再起動や異常で切れた）か taken_over（ほかの PC へ移った）の会話は、使い捨てと要約では Done にしない（2026-11-30 の利用者の決定）。
  * 止まり方が中断なので、要約が完了でも続きがあるかもしれないためである。長く動いていないものは、中断でも日数で Done にする。中断の会話が Active に残り続けないためである。
@@ -26,17 +30,21 @@ export const AUTO_DONE_SETTLE_MS = 60_000;
 /** 見回りの間隔。 */
 export const AUTO_DONE_POLL_MS = 15_000;
 
-export type AutoDoneReason = 'disposable' | 'summary' | 'idle' | 'settle';
+export type AutoDoneReason = 'disposable' | 'summary' | 'stopped' | 'idle' | 'settle';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export type AutoDoneCandidate = { id: string; reason: AutoDoneReason };
 
-type Row = { id: string; p: string; last: number | null; had_run: number; alive_run: number; turns: number; sum_source: string | null; sum_state: string | null; last_end: string | null };
+type Row = { id: string; p: string; last: number | null; had_run: number; alive_run: number; turns: number; sum_source: string | null; sum_state: string | null; last_end: string | null; last_run: string | null };
 
 /** 最後の run（どの PC のものも含む）の終わり方。動いている間と run が無いときは null。 */
 const LAST_END_SQL = `(select r.end_reason from runs r where r.session_id = s.id and r.deleted_at is null order by r.started_at desc, r.id desc limit 1)`;
+/** 最後の run の id。アカウントの切り替えで止めた run（held）かどうかを見る。 */
+const LAST_RUN_SQL = `(select r.id from runs r where r.session_id = s.id and r.deleted_at is null order by r.started_at desc, r.id desc limit 1)`;
 /** 中断の終わり方。この終わり方の会話は、使い捨てと要約では Done にせず、精算もしない。 */
 const INTERRUPTED: ReadonlySet<string> = new Set(['lost', 'taken_over']);
+/** 利用者（か統括・MCP）が止めた終わり方。この終わり方の会話は、Paused の提案が無ければ Done にする。 */
+const STOPPED: ReadonlySet<string> = new Set(['killed', 'exited']);
 
 /**
  * 状態の無い、この端末のセッションを、止まっているかどうかの材料と一緒に引く。
@@ -47,7 +55,7 @@ function activeRows(db: Db, deviceId: string): Row[] {
     select s.id, s.provider_session_id p, s.last_activity_at last,
       exists(select 1 from runs r where r.session_id = s.id and r.deleted_at is null) had_run,
       exists(select 1 from runs r where r.session_id = s.id and r.deleted_at is null and r.ended_at is null and r.device_id = ?) alive_run,
-      ifnull(ss.turns, 0) turns, sm.source sum_source, sm.state sum_state, ${LAST_END_SQL} last_end
+      ifnull(ss.turns, 0) turns, sm.source sum_source, sm.state sum_state, ${LAST_END_SQL} last_end, ${LAST_RUN_SQL} last_run
     from sessions s
     left join session_states st on st.session_id = s.id and st.deleted_at is null
     left join session_stats ss on ss.session_id = s.id
@@ -66,11 +74,13 @@ const realSummary = (r: Row): boolean => r.sum_source === 'in_session' || r.sum_
 /**
  * いま自動で Done にしてよいセッション。要約を待っているもの（pending）は、要約が書かれてから見る。
  * idleDays は長く動いていないとみなす日数で、0 なら長さでは Done にしない。最後に動いた時刻が分からないものは長さでは数えない。
+ * held はアカウントの切り替えで止めた run の id で、最後の run がそれに当たる会話は、どの理由でも Done にしない。
+ * 切り替えの再開に失敗しても、利用者は続けるつもりだったためである。その後に別の run が始まれば、最後の run が変わるので外れる。
  */
-export function autoDoneCandidates(db: Db, deviceId: string, o: { liveProviderIds: ReadonlySet<string>; pending: ReadonlySet<string>; now: number; idleDays: number }): AutoDoneCandidate[] {
+export function autoDoneCandidates(db: Db, deviceId: string, o: { liveProviderIds: ReadonlySet<string>; pending: ReadonlySet<string>; now: number; idleDays: number; held?: ReadonlySet<string> }): AutoDoneCandidate[] {
   const out: AutoDoneCandidate[] = [];
   for (const r of activeRows(db, deviceId)) {
-    if (!stopped(db, deviceId, o.now, r, o.liveProviderIds) || o.pending.has(r.id)) continue;
+    if ((r.last_run !== null && o.held?.has(r.last_run)) || !stopped(db, deviceId, o.now, r, o.liveProviderIds) || o.pending.has(r.id)) continue;
     const interrupted = r.last_end !== null && INTERRUPTED.has(r.last_end);
     if (interrupted) {
       if (o.idleDays > 0 && r.last !== null && o.now - r.last >= o.idleDays * DAY_MS) out.push({ id: r.id, reason: 'idle' });
@@ -78,6 +88,7 @@ export function autoDoneCandidates(db: Db, deviceId: string, o: { liveProviderId
     }
     if (r.had_run === 0 && r.turns <= DISPOSABLE_MAX_TURNS) out.push({ id: r.id, reason: 'disposable' });
     else if (realSummary(r) && (r.sum_state === 'done' || r.sum_state === 'abandoned')) out.push({ id: r.id, reason: 'summary' });
+    else if (r.last_end !== null && STOPPED.has(r.last_end)) out.push({ id: r.id, reason: 'stopped' });
     else if (o.idleDays > 0 && r.last !== null && o.now - r.last >= o.idleDays * DAY_MS) out.push({ id: r.id, reason: 'idle' });
   }
   return out;

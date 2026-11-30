@@ -1522,11 +1522,14 @@ describe('アカウントのディレクトリと tmux サーバの環境（tmux
       const next = await rm.switchAccount(id, a.id);
       expect(next.sessionId).toBe(id);
       expect(next.run.id).not.toBe(first.run.id);
+      // 切り替えで止めた run は、自動の Done が除けるように覚える。利用者の停止（kill）は覚えない。
+      expect([...rm.heldRuns()]).toEqual([first.run.id]);
       const last = () => c.calls.filter((x) => x[0] === 'new-session').at(-1)!;
       expect(last()).toContain(`CLAUDE_CONFIG_DIR=${a.dir}`);
       expect(last()).toContain(target());
       // 止まっていて、この PC のフォルダがまだ無い会話も、確かめでは断らず、起動する直前に作る。
       rm.kill(next.run.id);
+      expect(rm.heldRuns().has(next.run.id)).toBe(false);
       fs.rmSync(target(), { recursive: true, force: true });
       const b = accounts.add({ name: '会社 2' });
       const third = await rm.switchAccount(id, b.id);

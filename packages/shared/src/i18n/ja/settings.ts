@@ -111,7 +111,7 @@ export const settingsJa: AreaDictionary<typeof settingsKeys> = {
   'settings.general.retention.period': '保持期間',
   'settings.general.self.title': 'ステータスの自動処理',
   'settings.general.autoDone.title': '停止したセッションを自動で Done にする',
-  'settings.general.autoDone.desc': '停止から 1 分が経過し、3 ターン以下か、要約が「完了」「中止」の会話が対象です。再開して発言すると戻ります。',
+  'settings.general.autoDone.desc': '停止から 1 分が経過した会話を Done にします（Paused の提案がある会話と、PC の再起動などで中断した会話を除く）。再開して発言すると Done は解除されます。',
   'settings.general.autoDoneIdle.title': '長期間アクティビティの無いセッションも Done にする',
   'settings.general.autoDoneIdle.desc': 'ターン数や要約は問いません。',
   'settings.general.autoDoneIdle.never': 'しない',

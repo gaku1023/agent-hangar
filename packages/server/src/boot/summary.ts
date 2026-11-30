@@ -65,7 +65,7 @@ export function bootSummary(
   const bootedAt = Date.now();
   const liveProviderIds = () => new Set(delivery.live.current().map((l) => l.sessionId));
   const autoDone = new AutoDoneWatch({
-    candidates: () => autoDoneCandidates(db, home.device.id, { liveProviderIds: liveProviderIds(), pending: new Set(summary.pending()), now: Date.now(), idleDays: home.settings.current.autoDoneIdleDays ?? DEFAULT_AUTO_DONE_IDLE_DAYS }),
+    candidates: () => autoDoneCandidates(db, home.device.id, { liveProviderIds: liveProviderIds(), pending: new Set(summary.pending()), now: Date.now(), idleDays: home.settings.current.autoDoneIdleDays ?? DEFAULT_AUTO_DONE_IDLE_DAYS, held: runs.runs.heldRuns() }),
     mark: (id) => markAutoDone(db, home.device.id, id),
     toSummarize: () => summaryCandidates(db, home.device.id, { liveProviderIds: liveProviderIds(), since: bootedAt }),
     enqueue: (id) => { summary.enqueue(id); },

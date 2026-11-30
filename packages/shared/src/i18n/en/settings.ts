@@ -111,7 +111,7 @@ export const settingsEn: AreaDictionary<typeof settingsKeys> = {
   'settings.general.retention.period': 'Retention period',
   'settings.general.self.title': 'Automatic status changes',
   'settings.general.autoDone.title': 'Mark stopped conversations as Done',
-  'settings.general.autoDone.desc': 'Stopped for a minute, with 3 turns or fewer or a summary that says done or abandoned. Speaking again after resuming undoes it.',
+  'settings.general.autoDone.desc': 'Marks a conversation as Done a minute after it stops, except ones with a Paused suggestion or cut off by a restart. Speaking again after resuming removes Done.',
   'settings.general.autoDoneIdle.title': 'Also mark long-idle conversations as Done',
   'settings.general.autoDoneIdle.desc': 'Regardless of turns or summary.',
   'settings.general.autoDoneIdle.never': 'Never',

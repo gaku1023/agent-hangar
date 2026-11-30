@@ -17,9 +17,11 @@ function session(db: Db, id: string, o: { device?: string; lastActivityAt?: numb
   upsertShared(db, 'sessions', { id, provider: 'claude-code', provider_session_id: `u-${id}`, cwd: '/w', home_device: o.device ?? 'd', last_activity_at: o.lastActivityAt === undefined ? NOW - 10 * MIN : o.lastActivityAt }, 'd');
   if (o.turns !== null) db.prepare('insert into session_stats (session_id, turns) values (?, ?)').run(id, o.turns ?? 1);
 }
-function run(db: Db, sessionId: string, o: { endedAt?: number | null; endReason?: 'exited' | 'killed' | 'lost' | 'parked' | 'taken_over'; startedAt?: number } = {}) {
+function run(db: Db, sessionId: string, o: { endedAt?: number | null; endReason?: 'exited' | 'killed' | 'lost' | 'parked' | 'taken_over'; startedAt?: number } = {}): string {
   const endedAt = o.endedAt === undefined ? NOW - 5 * MIN : o.endedAt;
-  upsertShared(db, 'runs', { id: `r-${sessionId}-${Math.random()}`, session_id: sessionId, device_id: 'd', kind: 'start', tmux_name: 't', pid: null, launch_params: '{}', started_at: o.startedAt ?? NOW - 60 * MIN, ended_at: endedAt, end_reason: endedAt === null ? null : o.endReason ?? 'exited', heartbeat_at: NOW }, 'd');
+  const id = `r-${sessionId}-${Math.random()}`;
+  upsertShared(db, 'runs', { id, session_id: sessionId, device_id: 'd', kind: 'start', tmux_name: 't', pid: null, launch_params: '{}', started_at: o.startedAt ?? NOW - 60 * MIN, ended_at: endedAt, end_reason: endedAt === null ? null : o.endReason ?? 'exited', heartbeat_at: NOW }, 'd');
+  return id;
 }
 /** 主線の利用者の発言を 1 件、索引に積む。 */
 function userEvent(db: Db, sessionId: string, ts: number, seq = 0) {
@@ -28,15 +30,15 @@ function userEvent(db: Db, sessionId: string, ts: number, seq = 0) {
 function summary(db: Db, sessionId: string, state: 'in_progress' | 'done' | 'blocked' | 'abandoned', source: 'baseline' | 'in_session' | 'post_hoc' = 'in_session') {
   upsertShared(db, 'session_summaries', { session_id: sessionId, title: 't', one_liner: 'o', body: 'b', state, next_steps: '[]', source, based_on_turns: 1 }, 'd', 'session_id');
 }
-const cands = (db: Db, o: { live?: string[]; pending?: string[]; idleDays?: number } = {}) =>
-  autoDoneCandidates(db, 'd', { liveProviderIds: new Set(o.live ?? []), pending: new Set(o.pending ?? []), now: NOW, idleDays: o.idleDays ?? 0 });
+const cands = (db: Db, o: { live?: string[]; pending?: string[]; idleDays?: number; held?: string[] } = {}) =>
+  autoDoneCandidates(db, 'd', { liveProviderIds: new Set(o.live ?? []), pending: new Set(o.pending ?? []), now: NOW, idleDays: o.idleDays ?? 0, held: new Set(o.held ?? []) });
 const DAY = 24 * 60 * MIN;
 
 describe('autoDoneCandidates：長く動いていない', () => {
   it('止まって選んだ日数たったものは、ターン数や要約や run に関係なく対象', () => {
     const db = seed();
     session(db, 'old', { turns: 40, lastActivityAt: NOW - 7 * DAY });
-    run(db, 'old');
+    run(db, 'old', { endReason: 'lost' });
     summary(db, 'old', 'in_progress');
     session(db, 'fresh', { turns: 40, lastActivityAt: NOW - 7 * DAY + MIN });
     expect(cands(db, { idleDays: 7 })).toEqual([{ id: 'old', reason: 'idle' }]);
@@ -81,14 +83,16 @@ describe('autoDoneCandidates：使い捨て', () => {
     session(db, 'long', { turns: 4 });
     session(db, 'hangar', { turns: 1 });
     run(db, 'hangar');
-    expect(cands(db)).toEqual([]);
+    // run が exited で止まったので、使い捨てではなく止めた会話として対象になる。
+    expect(cands(db)).toEqual([{ id: 'hangar', reason: 'stopped' }]);
   });
 });
 
 describe('autoDoneCandidates：要約が完了', () => {
   it('会話の中か事後の要約が「完了」か「中止」なら対象。土台の要約や、進行中・ブロック中は対象にしない', () => {
     const db = seed();
-    for (const id of ['in', 'post', 'ab', 'base', 'prog', 'blk']) { session(db, id, { turns: 20 }); run(db, id); }
+    // run の無い（外で起動した）会話で見る。run が killed・exited で止まったものは、要約に関係なく止めた会話として対象になる。
+    for (const id of ['in', 'post', 'ab', 'base', 'prog', 'blk']) session(db, id, { turns: 20 });
     summary(db, 'in', 'done', 'in_session');
     summary(db, 'post', 'done', 'post_hoc');
     summary(db, 'ab', 'abandoned');
@@ -290,6 +294,53 @@ describe('autoDoneCandidates：中断した会話', () => {
     run(db, 'lost', { endReason: 'lost', startedAt: NOW - 9 * DAY, endedAt: NOW - 8 * DAY });
     summary(db, 'lost', 'done');
     expect(cands(db, { idleDays: 7 })).toEqual([{ id: 'lost', reason: 'idle' }]);
+  });
+});
+
+// 止めた会話（2026-11-30 の決定）。戻るつもりなら Paused を付けるので、付けずに止めた会話は Done にする。
+describe('autoDoneCandidates：止めた会話', () => {
+  it('最後の run が killed か exited なら、ターン数や要約に関係なく対象', () => {
+    const db = seed();
+    for (const [id, endReason] of [['kill', 'killed'], ['exit', 'exited']] as const) {
+      session(db, id, { turns: 20 });
+      run(db, id, { endReason });
+      summary(db, id, 'in_progress');
+    }
+    session(db, 'one', { turns: 1 });
+    run(db, 'one', { endReason: 'killed' });
+    expect(cands(db).sort((a, b) => a.id.localeCompare(b.id))).toEqual([{ id: 'exit', reason: 'stopped' }, { id: 'kill', reason: 'stopped' }, { id: 'one', reason: 'stopped' }]);
+  });
+  it('parked、lost、taken_over で止まったものは止めた会話にしない', () => {
+    const db = seed();
+    for (const [id, endReason] of [['park', 'parked'], ['lost', 'lost'], ['took', 'taken_over']] as const) {
+      session(db, id, { turns: 20 });
+      run(db, id, { endReason });
+    }
+    expect(cands(db)).toEqual([]);
+  });
+  it('要約が完了の理由が先に立つ', () => {
+    const db = seed();
+    session(db, 'sum', { turns: 20 });
+    run(db, 'sum', { endReason: 'killed' });
+    summary(db, 'sum', 'done');
+    expect(cands(db)).toEqual([{ id: 'sum', reason: 'summary' }]);
+  });
+  it('Paused の提案があるもの、状態が付いているもの、動いているものは除く', () => {
+    const db = seed();
+    for (const id of ['prop', 'set', 'alive']) { session(db, id, { turns: 20 }); run(db, id, { endReason: 'killed' }); }
+    proposeSessionState(db, 'd', 'prop', { status: 'paused', note: '見る', returnOn: '2026-10-12', source: 'in_session', now: NOW - 30 * MIN });
+    setSessionState(db, 'd', 'set', { status: 'paused', note: '見る', returnOn: '2026-10-12', setBy: 'user', now: NOW - 30 * MIN });
+    run(db, 'alive', { startedAt: NOW - MIN, endedAt: null });
+    expect(cands(db)).toEqual([]);
+  });
+  it('アカウントの切り替えで止めた run（held）が最後なら除く。その後に別の run が止まれば対象に戻る', () => {
+    const db = seed();
+    session(db, 'sw', { turns: 20, lastActivityAt: NOW - 30 * DAY });
+    const switched = run(db, 'sw', { endReason: 'killed', startedAt: NOW - 120 * MIN, endedAt: NOW - 100 * MIN });
+    expect(cands(db, { held: [switched], idleDays: 7 })).toEqual([]);
+    expect(cands(db)).toEqual([{ id: 'sw', reason: 'stopped' }]);
+    run(db, 'sw', { endReason: 'exited' });
+    expect(cands(db, { held: [switched] })).toEqual([{ id: 'sw', reason: 'stopped' }]);
   });
 });
 
