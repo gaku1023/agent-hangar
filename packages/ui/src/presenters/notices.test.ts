@@ -79,24 +79,9 @@ describe('presentNotices：事実から行を組む', () => {
     expect(presentNotices(initialState(), store, NOW).rows).toEqual([]);
   });
 
-  it('互換は、変更点があるときだけ行にする。未検証の版と変更点なしは行にしない', () => {
-    expect(presentNotices(initialState(), storeOf({ readiness: compatSummary(0) }), NOW).rows).toEqual([]);
-    expect(presentNotices(initialState(), storeOf({ readiness: compatSummary(0, '2.5.0') }), NOW).rows).toEqual([]);
-    const [row] = presentNotices(initialState(), storeOf({ readiness: compatSummary(1) }), NOW).rows;
-    expect(row).toMatchObject({ key: 'compat|2.4.2|1 change', kind: 'compat', tone: 'warn', kindLabel: '互換性', title: '変更点あり', detail: 'Claude Code 2.4.2：変更点 1 件', when: null, unread: true });
-    expect(row!.investigate).toEqual({ op: 'compat', message: '変更点あり\nClaude Code 2.4.2：変更点 1 件', agent: 'claude-code' });
-    // 設定の互換の節は、足す切り替え先がまだ無いので、設定の頭へ移る（at は設定の目次の作り直しで足す）。
-    expect(row!.action).toEqual({ label: '詳細を開く', send: { type: 'nav.go', to: { name: 'settings' } } });
-  });
-
-  it('互換の中身（GET /api/compat）が到着したら、件数は中身にそろえ、最後に見た時刻を添える', () => {
-    const [row] = presentNotices(initialState(), storeOf({ readiness: compatSummary(1), compat: drift(3) }), NOW).rows;
-    expect(row).toMatchObject({ key: 'compat|2.4.2|3 change', detail: 'Claude Code 2.4.2：変更点 3 件', when: '12 分前' });
-  });
-
-  it('ローカルの版が読めないときは「版は不明」と言う', () => {
-    const [row] = presentNotices(initialState(), storeOf({ readiness: compatSummary(2, null) }), NOW).rows;
-    expect(row).toMatchObject({ key: 'compat|unknown|2 change', detail: 'Claude Code：変更点 2 件（インストール済みのバージョンは不明）' });
+  it('互換の変更点は注意に入れない。設定の互換の節だけで見せる（2026-11-30、意味の薄い表示を外す）', () => {
+    expect(presentNotices(initialState(), storeOf({ readiness: compatSummary(1) }), NOW).rows).toEqual([]);
+    expect(presentNotices(initialState(), storeOf({ readiness: compatSummary(2, null), compat: drift(3) }), NOW).rows).toEqual([]);
   });
 
   it('古いサーバ（readiness に compat が無い）でも落ちず、行を作らない', () => {
@@ -186,29 +171,29 @@ describe('presentNotices：事実から行を組む', () => {
     expect(presentNotices(read(['config|unsent|1']), storeOf({ configSync: cfgSync({ unsent: 2 }) }), NOW).unread).toBe(1);
   });
 
-  it('種類の並びは、同期、互換、保持期間、設定の同期', () => {
+  it('種類の並びは、同期、保持期間、設定の同期', () => {
     const old = dto('old', { hasTranscript: true, transcriptMtime: NOW - 27 * 86_400_000 });
     const store = storeOf({ ...withSessions([paused('p', '2026-10-02'), old]), sync: sync({ state: 'error', error: 'x' }), readiness: compatSummary(1), retention: retention(), configSync: cfgSync({ unsent: 1 }), notify: { available: true, on: false, blocked: false } });
-    expect(presentNotices(initialState(), store, NOW).rows.map((r) => r.kind)).toEqual(['sync', 'compat', 'retention', 'config']);
+    expect(presentNotices(initialState(), store, NOW).rows.map((r) => r.kind)).toEqual(['sync', 'retention', 'config']);
   });
 
   it('既読の鍵の行は未読でなくなり、未読の数と鍵の一覧に反映する', () => {
     const store = storeOf({ sync: sync({ state: 'error', error: 'x' }), readiness: compatSummary(1), configSync: cfgSync({ unsent: 1 }) });
     const all = presentNotices(initialState(), store, NOW);
-    expect(all.keys).toEqual(['sync|error|x', 'compat|2.4.2|1 change', 'config|unsent|1']);
-    expect(all.unread).toBe(3);
+    expect(all.keys).toEqual(['sync|error|x', 'config|unsent|1']);
+    expect(all.unread).toBe(2);
     const some = presentNotices(read(['sync|error|x']), store, NOW);
-    expect(some.rows.map((r) => r.unread)).toEqual([false, true, true]);
-    expect(some.unread).toBe(2);
+    expect(some.rows.map((r) => r.unread)).toEqual([false, true]);
+    expect(some.unread).toBe(1);
     // 行は残る（閉じても残る）。
-    expect(some.rows).toHaveLength(3);
+    expect(some.rows).toHaveLength(2);
   });
 
   it('事実の版が変わると鍵が変わり、既読にしていても未読に戻る', () => {
-    const state = read(['compat|2.4.2|1 change']);
-    expect(presentNotices(state, storeOf({ readiness: compatSummary(1) }), NOW).unread).toBe(0);
-    expect(presentNotices(state, storeOf({ readiness: compatSummary(2) }), NOW).unread).toBe(1);
-    expect(presentNotices(state, storeOf({ readiness: compatSummary(1, '2.4.3') }), NOW).unread).toBe(1);
+    const state = read(['sync|skipped|1']);
+    const skipped = (n: number) => sync({ skipped: Array.from({ length: n }, (_, i) => ({ key: `k${i}`, attempts: 3, message: 'm' })) });
+    expect(presentNotices(state, storeOf({ sync: skipped(1) }), NOW).unread).toBe(0);
+    expect(presentNotices(state, storeOf({ sync: skipped(2) }), NOW).unread).toBe(1);
   });
 
   it('事実が無くなれば行も消える。既読の鍵が残っていても、行は出ない', () => {
@@ -231,9 +216,8 @@ describe('presentNotices：事実から行を組む', () => {
     const old = dto('old', { hasTranscript: true, transcriptMtime: NOW - 27 * 86_400_000 });
     const store = storeOf({ settings: en, ...withSessions([paused('p', '2026-10-02', '08:35'), old]), sync: sync({ state: 'error', error: 'HTTP 503' }), readiness: compatSummary(1), retention: retention(), configSync: cfgSync({ unsent: 2 }) });
     const p = presentNotices(initialState(), store, NOW);
-    expect(p.label).toBe('Notifications, 4 unread');
-    expect(p.rows.map((r) => [r.kindLabel, r.title])).toEqual([['Sync', 'Sync error'], ['Compatibility', 'Changes detected'], ['Retention', '1 session transcript will be deleted soon'], ['Config sync', '2 items not sent']]);
-    expect(p.rows[1]!.detail).toBe('Claude Code 2.4.2: 1 change');
-    expect(p.rows.map((r) => r.action.label)).toEqual(['Open sync settings', 'Open details', 'Extend retention…', 'Show unsent items']);
+    expect(p.label).toBe('Notifications, 3 unread');
+    expect(p.rows.map((r) => [r.kindLabel, r.title])).toEqual([['Sync', 'Sync error'], ['Retention', '1 session transcript will be deleted soon'], ['Config sync', '2 items not sent']]);
+    expect(p.rows.map((r) => r.action.label)).toEqual(['Open sync settings', 'Extend retention…', 'Show unsent items']);
   });
 });

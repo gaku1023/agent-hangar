@@ -59,7 +59,7 @@ export type HeaderAccountProps = { shown: AccountView; /** 顔に出すアカウ
  * pending は未送信の変更、sweepPending はまだ上げていないトランスクリプト、skipped は送信に失敗したトランスクリプトである。
  * visible が偽なのは、状態がまだ到着していない間だけである。同期を使っていない端末は、state が off で「同期オフ」と言う。
  */
-export type SyncProps = { visible: boolean; state: SyncStateKind; label: string; title: string; pending: string | null; sweepPending: string | null; skipped: string | null; /** quota は Cloudflare の上限で退いている、user は利用者が止めた。 */ reason: 'quota' | 'user' | null; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; /** 設定の同期のバッジ（確認の件数と、自動で入った件数）。0 件のバッジは null。 */ badge?: SyncBadgeProps };
+export type SyncProps = { visible: boolean; state: SyncStateKind; label: string; title: string; pending: string | null; sweepPending: string | null; skipped: string | null; /** quota は Cloudflare の上限で退いている、user は利用者が止めた。 */ reason: 'quota' | 'user' | null; /** 一時停止のまま、押した 1 回の同期が進んでいる最中。 */ once?: boolean; /** 設定の同期のバッジ（確認の件数）。0 件のバッジは null。 */ badge?: SyncBadgeProps };
 /** 切れているあいだだけ出すバナー。つながっている間は visible が false で、文言も空である。 */
 /**
  * 切断のバナー。
@@ -194,13 +194,13 @@ function toSyncView(s: SyncStatusDto | null): SyncView {
   }
 }
 
-export type SyncBadgeProps = { ask: { n: number; label: string } | null; quiet: { n: number; label: string } | null };
+export type SyncBadgeProps = { ask: { n: number; label: string } | null };
 /** ヘッダのバッジ。設定の同期が入っているときだけ出す。確認の件数は askCount と競合の和、自動で入った件数は autoUnseen（P1）。 */
 export function syncBadgeOf(store: Store, t: Translate): SyncBadgeProps {
   const c = store.configSync;
-  if (!c || !c.enabled) return { ask: null, quiet: null };
+  if (!c || !c.enabled) return { ask: null };
   const b = presentSyncBadges(c);
-  return { ask: b.ask === null ? null : { n: b.ask, label: t('configKindsUi.badge.ask', { n: b.ask }) }, quiet: b.quiet === null ? null : { n: b.quiet, label: t('configKindsUi.badge.quiet', { n: b.quiet }) } };
+  return { ask: b.ask === null ? null : { n: b.ask, label: t('configKindsUi.badge.ask', { n: b.ask }) } };
 }
 
 function syncProps(store: Store, now: number, tz?: string): SyncProps {
@@ -229,7 +229,7 @@ function syncProps(store: Store, now: number, tz?: string): SyncProps {
   const sweepPending = count(store.sync?.sweepPending ?? undefined, 'header.sync.sweepPending');
   const skipped = count(store.sync?.skipped.length, 'header.sync.skipped');
   const text = [label, pending, sweepPending, skipped].filter((x): x is string => x !== null && x !== '').join(t('header.sync.separator'));
-  return { visible: store.sync !== null, state: s.kind, label, title: store.sync === null ? '' : t('header.sync.title', { text }), pending, sweepPending, skipped, reason, once, ...(badge.ask || badge.quiet ? { badge } : {}) };
+  return { visible: store.sync !== null, state: s.kind, label, title: store.sync === null ? '' : t('header.sync.title', { text }), pending, sweepPending, skipped, reason, once, ...(badge.ask ? { badge } : {}) };
 }
 
 type NavDef = { route: Route; label: string; matches: string[] };

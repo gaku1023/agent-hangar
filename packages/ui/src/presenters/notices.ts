@@ -1,22 +1,22 @@
-import { compatState, type InvestigateContext, type UiAction, type Language, type SyncDiskShortDto, type SyncStatusBody, type Translate } from '@agent-hangar/shared';
+import { type InvestigateContext, type UiAction, type Language, type SyncDiskShortDto, type SyncStatusBody, type Translate } from '@agent-hangar/shared';
 import { sendableUnsentOf } from './configSync.ts';
 import type { State } from '../mediator/types.ts';
 import type { Store } from '../store/store.ts';
 import type { IconName } from '../views/primitives/Icon.tsx';
-import { readinessCompat } from './compat.ts';
 import { storeLanguage, translatorOf } from './i18n.ts';
 import { bytesLabel } from './bytes.ts';
 import { countExpiring } from './retention.ts';
 import { limitedWord } from './syncLabel.ts';
 
 /**
- * ヘッダーの「注意」（もとのベル）の一覧の種類。並びは、同期、互換、保持期間、設定の同期で送らなかった項目である。
+ * ヘッダーの「注意」（もとのベル）の一覧の種類。並びは、同期、保持期間、設定の同期で送らなかった項目である。
  * 注意に入れるのは、画面のほかの場所に出ていない事実だけである（2026-10-13 の決定、知らせの 9a）。
+ * Claude Code との互換の変更点は入れない。見ても利用者が直す口が無く、ほぼ常に出て注意そのものを意味の薄い表示にしていた。設定の互換の節だけで見せる（2026-11-30）。
  * リマインダーはホームのバナー（要対応）に、通知の誘いは始める前の確認の任意の行（presenters/readiness.ts）にあるので、ここには入れない。
  * 保持期間は、消えかけのトランスクリプトがあるときだけ入れる。日数そのものは設定の「セッション」の目次の状態に出す。
  * 足すときは、種類をここに足し、BUILDERS に事実から行を組む関数を 1 つ足すだけで済む。
  */
-export type NoticeKind = 'sync' | 'compat' | 'retention' | 'config';
+export type NoticeKind = 'sync' | 'retention' | 'config';
 /** 行の色の意味。err は赤（失敗）、warn は黄（気づいてほしい）、info は青（案内）。 */
 export type NoticeTone = 'err' | 'warn' | 'info';
 
@@ -25,7 +25,7 @@ export type NoticeTone = 'err' | 'warn' | 'info';
  * key は既読の印で、`種類|対象|事実の版` の形である。事実の版が変われば鍵が変わり、また未読になる。
  * when は時の欄（無ければ null）、detail は題の下の 1 行（無ければ null）。
  * action は行の操作 1 つで、押すと行を既読にして send を送る（views/Bell.tsx）。
- * investigate は、行の操作の後に「エージェントで調査…」を出すときの事情（同期の失敗と、その場で直す口の無い注意：空き不足と互換のずれ）。
+ * investigate は、行の操作の後に「エージェントで調査…」を出すときの事情（同期の失敗と、その場で直す口の無い注意：空き不足）。
  */
 export type NoticeRow = {
   key: string; kind: NoticeKind; tone: NoticeTone; icon: IconName; kindLabel: string;
@@ -43,20 +43,6 @@ export type NoticesProps = { rows: NoticeRow[]; unread: number; keys: string[]; 
 /** covers は、既読の鍵 1 つが、この行を既読にしているかを決める関数。無ければ、鍵が同じときだけ既読である（件数のように、減っても既読のままにしたい行が足す）。 */
 type Draft = Omit<NoticeRow, 'unread'> & { covers?: (readKey: string) => boolean };
 type Ctx = { state: State; store: Store; now: number; tz: string | undefined; t: Translate; language: Language };
-
-const MIN = 60_000;
-const HOUR = 60 * MIN;
-
-/** 「N 分前」の言い方。ヘッダーの relativeTime と同じ境（1 時間、1 日、2 日）で区切る。 */
-function agoWord(t: Translate, ts: number, now: number): string {
-  const min = Math.floor((now - ts) / MIN);
-  if (min < 1) return t('notices.ago.now');
-  if (min < 60) return t('notices.ago.min', { n: min });
-  const hours = Math.floor(min / 60);
-  if (hours < 24) return t('notices.ago.hour', { n: hours });
-  const days = Math.floor(hours / 24);
-  return days < 2 ? t('notices.ago.yesterday') : t('notices.ago.day', { n: days });
-}
 
 /**
  * 同期の失敗と一時停止。ヘッダーの同期の一行と同じ事実（Store の sync）から読む。
@@ -121,29 +107,6 @@ export const diskShortfall = (d: SyncDiskShortDto): number => Math.max(0, d.need
 export const diskShortTitle = (t: Translate, d: SyncDiskShortDto): string => t('notices.sync.diskShort', { n: d.sessions });
 
 /**
- * Claude Code との互換の変更点。変更点が 1 件以上あるときだけ行にする（未検証の版は止めた機能が無いので行にしない）。
- * 件数は、中身（GET /api/compat）が到着していればその数にそろえる。要約より後に読んだ分だけ新しいからである。
- * 設定の互換の節へ移りたいが、設定の切り替え先（Route の at）にまだ無いので、いまは設定の頭へ移る。
- */
-function compat({ store, now, t }: Ctx): Draft[] {
-  const summary = store.readiness ? readinessCompat(store.readiness) : undefined;
-  if (!summary) return [];
-  const count = store.compat ? store.compat.drifts.length : summary.driftCount;
-  if (compatState({ ...summary, driftCount: count }) !== 'drift') return [];
-  const version = summary.localVersion;
-  const detail = version === null ? t('notices.compat.detailUnknown', { n: count }) : count === 1 ? t('notices.compat.detailOne', { version }) : t('notices.compat.detailMany', { version, n: count });
-  const seen = store.compat && store.compat.drifts.length > 0 ? Math.max(...store.compat.drifts.map((d) => d.lastSeenAt)) : null;
-  return [{
-    key: `compat|${version ?? 'unknown'}|${count} change`,
-    kind: 'compat', tone: 'warn', icon: 'link', kindLabel: t('notices.kind.compat'),
-    title: t('notices.compat.title'), detail, when: seen === null ? null : agoWord(t, seen, now),
-    action: { label: t('notices.compat.open'), send: { type: 'nav.go', to: { name: 'settings' } } },
-    // 直すには hangar の更新か Claude Code の版の戻しが要る。その場で直す口は無いので、調べる口を添える。
-    investigate: { op: 'compat', message: `${t('notices.compat.title')}\n${detail}`, agent: 'claude-code' },
-  }];
-}
-
-/**
  * 保持期間。値を自分で入れた人と、組織の設定で決まっている人、書き換えられない人には出さない。
  * 消えかけのトランスクリプトがあるときだけ、その件数を言う。「消える」という決まりそのものは行にしない（日数は設定の「セッション」の目次にある）。
  * 鍵に件数は入れない。件数は日ごとに動くので、入れると毎日未読に戻る。消えかけが無くなって、また現れたときに未読に戻る。
@@ -180,7 +143,7 @@ function configUnsent({ store, t }: Ctx): Draft[] {
 }
 
 /** 種類の並び。この順に行を並べる。 */
-const BUILDERS: readonly ((c: Ctx) => Draft[])[] = [syncFacts, compat, retention, configUnsent];
+const BUILDERS: readonly ((c: Ctx) => Draft[])[] = [syncFacts, retention, configUnsent];
 
 /**
  * 注意の一覧。行は事実から毎回組み、一覧そのものは保存しない。事実が無くなれば行も消える（閉じても残るのは、事実が残る間のことである）。

@@ -27,7 +27,6 @@ export const configKindsUiEn: AreaDictionary<typeof configKindsUiKeys> = {
   'configKindsUi.history.undoBatch': 'Undo all',
   'configKindsUi.history.undoItem': 'Undo {name}',
   'configKindsUi.badge.ask': '{n} settings need review',
-  'configKindsUi.badge.quiet': '{n} settings auto-applied',
   'configKindsUi.first.write': 'Add to this PC',
   'configKindsUi.first.links': 'Left out as links',
   'configKindsUi.first.allMine': 'All this PC',
