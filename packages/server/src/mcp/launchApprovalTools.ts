@@ -1,7 +1,7 @@
 import { LAUNCH_PREP_ASK_CODE, prepChoiceOf, type LaunchApprovalAnswer, type LaunchPrepAsk, type LaunchedBy } from '@agent-hangar/shared';
 import { errorText, msg, render } from '../i18n/message.ts';
 import { RunError } from '../runs/errors.ts';
-import { type LaunchAnswerOutcome, expireLaunchApprovals, getLaunchApproval, markLaunching, removeLaunchApproval, replaceLaunchApprovalAsk, requestLaunchApproval } from '../sessions/launchApprovals.ts';
+import { type LaunchAnswerOutcome, expireLaunchApprovals, getLaunchApproval, markLaunching, recoverLaunchingApprovals, removeLaunchApproval, replaceLaunchApprovalAsk, requestLaunchApproval, revertStaleMirrorLaunching } from '../sessions/launchApprovals.ts';
 import { createSessionTool, languageOf, noticeLaunchApproval, ToolError, type ToolContext, type ToolDeps } from './tools.ts';
 
 /**
@@ -90,11 +90,17 @@ export async function answerLaunchApproval(deps: ToolDeps, id: string, answer: L
   if (!markLaunching(deps.db, id)) return 'missing';
   const ctx: ToolContext = { sessionId: row.fromSessionId, ...(row.launchedBy ? { launchedBy: row.launchedBy } : {}) };
   try {
+    // 起動の成否を決める区間。ここで投げたら失敗である。
     const r = await createSessionTool(deps, ctx, row.args, { prepChoice: prepChoiceOf(answer.choice), approvalId: id });
     removeLaunchApproval(deps.db, id);
-    const sessionId = String(r.session_id ?? '');
-    const url = String(r.url ?? '');
-    sendToCaller(deps, row, render(lang, msg(r.preparing === true ? 'mcp.launchApproval.launchedPreparing' : 'mcp.launchApproval.launched', { name, sessionId, url })));
+    // 起動はもう済んだ。呼び出し元への知らせが投げても、成否は変えずに log に留める。
+    try {
+      const sessionId = String(r.session_id ?? '');
+      const url = String(r.url ?? '');
+      sendToCaller(deps, row, render(lang, msg(r.preparing === true ? 'mcp.launchApproval.launchedPreparing' : 'mcp.launchApproval.launched', { name, sessionId, url })));
+    } catch (e) {
+      console.error('[launch-approvals] could not tell the caller about a launched session', e instanceof Error ? e.constructor.name : typeof e);
+    }
     return 'launched';
   } catch (e) {
     if (e instanceof LaunchPendingApproval) return 'asked';
@@ -106,6 +112,8 @@ export async function answerLaunchApproval(deps: ToolDeps, id: string, answer: L
 
 /** 期限（24 時間）を過ぎた承認待ちを消し、呼び出し元に期限切れを文で送る。 */
 export function sweepLaunchApprovals(deps: ToolDeps, now = Date.now()): number {
+  // 起動中のまま固まった送った側の写しは、期限の掃除と同じ周期で答え待ちに戻す。
+  revertStaleMirrorLaunching(deps.db, now);
   const gone = expireLaunchApprovals(deps.db, now);
   for (const row of gone) {
     // 別の PC を指定した起動の行は、起動先が元の頼みに expired と答え、送った側には頼みの経路で到着する。ここでは文を送らない。
@@ -116,4 +124,17 @@ export function sweepLaunchApprovals(deps: ToolDeps, now = Date.now()): number {
     sendToCaller(deps, row, render(languageOf(deps), msg('mcp.launchApproval.expired', { name: nameOf(row.args) })));
   }
   return gone.length;
+}
+
+/**
+ * サーバの起動時の回復（#882）。答えを受けて起動中にした後にアプリが止まった行を、答え待ちに戻す。
+ * 起動先として保留した行は、頼んだ PC の写しが起動中のまま残っていることがあるので、問いを送り直す（peerApproval.resend）。
+ */
+export function recoverLaunchApprovals(deps: ToolDeps): number {
+  const rows = recoverLaunchingApprovals(deps.db);
+  for (const row of rows) {
+    if (!row.peerRequestId || row.deviceId !== null) continue;
+    try { deps.peerApproval?.resend?.(row); } catch (e) { console.error('[launch-approvals] could not resend a launch question', e instanceof Error ? e.constructor.name : typeof e); }
+  }
+  return rows.length;
 }

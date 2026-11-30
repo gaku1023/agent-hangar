@@ -3,7 +3,7 @@ import { startPathRefFill } from './db/pathRef.ts';
 import { BootTimeline } from './boot/timeline.ts';
 import { startBootProfiler, watchBootStalls } from './boot/stallWatch.ts';
 import { launchScheduled, waitScheduled } from './schedule/launch.ts';
-import { answerLaunchApproval, sweepLaunchApprovals } from './mcp/launchApprovalTools.ts';
+import { answerLaunchApproval, recoverLaunchApprovals, sweepLaunchApprovals } from './mcp/launchApprovalTools.ts';
 import { LAUNCH_APPROVAL_SWEEP_MS } from './sessions/launchApprovals.ts';
 import { wakePaused } from './sessions/wakePaused.ts';
 import { ScheduleRunner } from './schedule/runner.ts';
@@ -220,6 +220,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   const sweepLaunchApprovalsNow = (): void => {
     try { sweepLaunchApprovals(scheduleTools); } catch (e) { console.error('[launch-approvals] could not sweep', e instanceof Error ? e.constructor.name : typeof e); }
   };
+  try { recoverLaunchApprovals(scheduleTools); } catch (e) { console.error('[launch-approvals] could not recover', e instanceof Error ? e.constructor.name : typeof e); }
   sweepLaunchApprovalsNow();
   const launchApprovalSweep = setInterval(sweepLaunchApprovalsNow, LAUNCH_APPROVAL_SWEEP_MS);
   launchApprovalSweep.unref?.();

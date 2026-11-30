@@ -1343,6 +1343,7 @@ alter table devices add column away_at integer;
  * args は MCP の引数（JSON）、args_key は同じ呼び出し元の同じ引数をまとめるための鍵、ask は準備の問い（JSON）。
  * from_session_id は呼び出し元の会話、launched_by は人のいない起動元（予定など）。
  * device_id は起動先が他の PC のときのその PC、peer_request_id は他の PC から受けた頼みの ID。
+ * launching_at は起動中にした時刻で、送った側の写しが起動中のまま固まったかを見るのに使う。
  */
 const V80_LAUNCH_APPROVALS_SQL = `
 create table launch_approvals (
@@ -1357,7 +1358,8 @@ create table launch_approvals (
   state text not null,
   requested_at integer not null,
   device_id text,
-  peer_request_id text
+  peer_request_id text,
+  launching_at integer
 );
 create index idx_launch_approvals_key on launch_approvals (args_key);
 `;

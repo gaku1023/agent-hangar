@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { LaunchPrepAsk } from '@agent-hangar/shared';
 import { openDb, type Db } from '../db/open.ts';
 import { onRowChange } from '../db/notify.ts';
-import { expireLaunchApprovals, getLaunchApproval, LAUNCH_APPROVAL_TTL_MS, LAUNCH_PENDING_MAX, listLaunchApprovals, markLaunching, removeLaunchApproval, replaceLaunchApprovalAsk, requestLaunchApproval } from './launchApprovals.ts';
+import { expireLaunchApprovals, getLaunchApproval, LAUNCH_APPROVAL_TTL_MS, LAUNCH_MIRROR_LAUNCHING_MS, LAUNCH_PENDING_MAX, listLaunchApprovals, markLaunching, recoverLaunchingApprovals, revertStaleMirrorLaunching, removeLaunchApproval, replaceLaunchApprovalAsk, requestLaunchApproval } from './launchApprovals.ts';
 
 const ASK: LaunchPrepAsk = { kind: 'memory', models: [{ model: 'qwen', uses: ['$session'], sizeBytes: 10 }], totalBytes: 20, limitBytes: 15, suggest: 'qwen', suggestRef: 'lmstudio/qwen' };
 const ASK2: LaunchPrepAsk = { kind: 'unload-manual', model: 'qwen', want: 65_536, blocking: [] };
@@ -83,5 +83,35 @@ describe('起動の承認待ち', () => {
     off();
     expect(seen.length).toBeGreaterThanOrEqual(3);
     expect(new Set(seen)).toEqual(new Set([r.id]));
+  });
+});
+
+describe('起動中のまま残った行の回復（#882）', () => {
+  it('起動時の回復は、起動中の行を全部答え待ちに戻し、行の変更を配る', () => {
+    const a = req();
+    const b = req({ args: { project_id: 'p1', n: 2 }, deviceId: null, peerRequestId: 'o1' });
+    const c = req({ args: { project_id: 'p1', n: 3 }, deviceId: 'win', peerRequestId: 'o2' });
+    const d = req({ args: { project_id: 'p1', n: 4 } });
+    for (const x of [a, b, c]) markLaunching(db, x.id);
+    const touched: string[] = [];
+    const off = onRowChange((ev) => { if (ev.table === 'launch_approvals') touched.push(ev.rowId); });
+    const rows = recoverLaunchingApprovals(db);
+    off();
+    expect(rows.map((r) => r.id).sort()).toEqual([a.id, b.id, c.id].sort());
+    expect(touched.sort()).toEqual([a.id, b.id, c.id].sort());
+    for (const x of [a, b, c, d]) expect(getLaunchApproval(db, x.id)!.state).toBe('pending');
+  });
+  it('送った側の写しは、起動中になって一定時間を過ぎたら答え待ちに戻す。手元の行と新しい写しは戻さない', () => {
+    const mirror = req({ deviceId: 'win', peerRequestId: 'o1' });
+    const fresh = req({ args: { project_id: 'p1', n: 2 }, deviceId: 'win', peerRequestId: 'o2' });
+    const local = req({ args: { project_id: 'p1', n: 3 } });
+    markLaunching(db, mirror.id, 1_000);
+    markLaunching(db, fresh.id, 1_000 + LAUNCH_MIRROR_LAUNCHING_MS - 1);
+    markLaunching(db, local.id, 1_000);
+    const rows = revertStaleMirrorLaunching(db, 1_000 + LAUNCH_MIRROR_LAUNCHING_MS);
+    expect(rows.map((r) => r.id)).toEqual([mirror.id]);
+    expect(getLaunchApproval(db, mirror.id)!.state).toBe('pending');
+    expect(getLaunchApproval(db, fresh.id)!.state).toBe('launching');
+    expect(getLaunchApproval(db, local.id)!.state).toBe('launching');
   });
 });

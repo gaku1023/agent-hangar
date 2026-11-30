@@ -325,6 +325,7 @@ export class PeerLaunchInbox {
   /**
    * 準備が問いを出した起動の頼みを保留する（#882）。答えは送らず、記録を held にして、承認待ちの行を作る。
    * Worker の頼みは claimed のまま残り、頼んだ側は答えを待ち続ける（頼んだ側の期限は 24 時間）。
+   * 行の作成時刻は元の頼みの作成時刻にする。頼んだ側の期限（24 時間、peer/outbox.ts）と同じ起点にして、頼んだ側が先に expired にした後に起動しないようにする。
    * 行の上限を超えたら、保留せずに launch-failed で答える。
    */
   private hold(l: PeerLaunchIncoming, r: PeerLaunchRequest, ask: LaunchPrepAsk): void {
@@ -333,12 +334,19 @@ export class PeerLaunchInbox {
     const args: Record<string, unknown> = { agent: r.agent, peerFrom: l.from, peerRequest: r };
     if (r.model) args.model = r.model;
     if (r.name) args.name = r.name;
-    const out = requestLaunchApproval(db, { fromSessionId: null, launchedBy: 'session', args, ask, now: now(), deviceId: null, peerRequestId: l.id });
+    const out = requestLaunchApproval(db, { fromSessionId: null, launchedBy: 'session', args, ask, now: r.createdAt, deviceId: null, peerRequestId: l.id });
     if (out.outcome === 'too_many') {
       void this.finish(l, r, { ok: false, reason: 'launch-failed', detail: 'too many launches are waiting for an answer' }).catch((e) => console.error('[peer] could not answer a held launch', kindOf(e)));
       return;
     }
     this.prepHeld({ approvalId: out.id, requestId: l.id, from: l.from, request: r, ask });
+  }
+
+  /** 起動時の回復で答え待ちに戻した起動先の行の問いを、頼んだ PC へ送り直す。元の頼みがもう保留でなければ送らない。 */
+  resendHeldAsk(row: LaunchApprovalRow): void {
+    const held = this.heldOf(row);
+    if (!held) return;
+    this.prepHeld({ approvalId: row.id, requestId: held.l.id, from: held.l.from, request: held.r, ask: row.ask });
   }
 
   private prepHeld(e: PeerPrepHeld): void {

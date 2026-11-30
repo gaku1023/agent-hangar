@@ -10,7 +10,7 @@ import { addUnread, noteUnread, NOTIFY_TARGETS } from '../live/unread.ts';
 import { MAX_SEND_CHARS, sanitizeInput } from '../mcp/screenTools.ts';
 import { lastReply, noteTurnStart } from '../mcp/waitTool.ts';
 import { PeerLaunchInbox, type PeerAccount, type PeerPrepHeld, type PeerPrepMirrored } from '../peer/launchInbox.ts';
-import { forwardPrepAnswer, sendPrep, type PrepSendDeps } from '../peer/launchPrep.ts';
+import { forwardPrepAnswer, peerKnowsPrep, sendPrep, type PrepSendDeps } from '../peer/launchPrep.ts';
 import { notifyApp } from '../live/appNotice.ts';
 import { msg, render } from '../i18n/message.ts';
 import type { ToolDeps } from '../mcp/tools.ts';
@@ -241,10 +241,11 @@ export function bootPeer(p: {
   // 別の PC を指定した起動の、準備の問いと答えを置く口（peer/launchPrep.ts）。
   const prepDeps: PrepSendDeps = { db, deviceId, link: () => (p.sync.canCarryPeer() ? p.sync.peerLink() : null), version: VERSION, now };
   const lang = () => p.home.language();
-  // 起動先として保留した問いを、頼んだ PC へ置く。置けなければ（相手が古い版、口が無い）、この PC で利用者に知らせる。
+  // 起動先として保留した問いを、頼んだ PC へ置く。相手が新しい版と分からないとき、または置けなかったときは、この PC で利用者に知らせる。
   const onPrepHeld = (e: PeerPrepHeld): void => {
+    const sure = peerKnowsPrep(prepDeps, e.from);
     void sendPrep(prepDeps, e.from, { op: 'prep-ask', prepFor: e.requestId, agent: e.request.agent, model: e.request.model, ...(e.request.name ? { name: e.request.name } : {}), prepAsk: e.ask })
-      .then((sent) => { if (!sent) notifyApp({ text: render(lang(), msg('mcp.launchApproval.noticeNoFrom')), kind: 'ask' }, p.home.settings.current); })
+      .then((sent) => { if (!sent || !sure) notifyApp({ text: render(lang(), msg('mcp.launchApproval.noticeNoFrom')), kind: 'ask' }, p.home.settings.current); })
       .catch((err: unknown) => console.error('[peer] could not pass on a launch question', err instanceof Error ? err.constructor.name : typeof err));
   };
   // 頼んだ側の写しができた。呼び出し元の会話の未読と通知にし、答えを待つことを呼び出し元へ文で送る（手元の承認待ちの sendLatePending と同じ文）。
@@ -265,6 +266,7 @@ export function bootPeer(p: {
       return inbox ? inbox.answerHeld(row.id, answer) : 'missing';
     },
     // 起動先の行は、元の頼みに expired と答える。写しは、頼んだ側の頼みの期限（peer/outbox.ts）で終わるので何もしない。
+    resend: (row) => { ensure()?.resendHeldAsk(row); },
     expired: (row) => {
       if (row.deviceId !== null) return;
       void ensure()?.expireHeld(row).catch((err: unknown) => console.error('[peer] could not expire a held launch', err instanceof Error ? err.constructor.name : typeof err));

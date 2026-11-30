@@ -73,6 +73,8 @@ export type ToolDeps = {
   peerApproval?: {
     answer(row: import('../sessions/launchApprovals.ts').LaunchApprovalRow, answer: import('@agent-hangar/shared').LaunchApprovalAnswer): Promise<import('../sessions/launchApprovals.ts').LaunchAnswerOutcome>;
     expired(row: import('../sessions/launchApprovals.ts').LaunchApprovalRow): void;
+    /** 起動時の回復で答え待ちに戻した起動先の行の問いを、頼んだ PC へ送り直す。 */
+    resend?(row: import('../sessions/launchApprovals.ts').LaunchApprovalRow): void;
   };
   /** 削除（DELETE /api/sessions/:id）の口。無ければ delete_session は知らないツールとして断る。ツールは承認待ちを保留するだけで、これを直に呼ばない。 */
   trash?: { deleteSession(sessionId: string): Promise<void> };

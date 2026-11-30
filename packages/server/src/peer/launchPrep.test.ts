@@ -4,7 +4,7 @@ import { openDb, type Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import { getLaunchApproval, requestLaunchApproval } from '../sessions/launchApprovals.ts';
 import { FakeCloudClient } from '../../test/fake-cloud.ts';
-import { forwardPrepAnswer, sendPrep, type PrepSendDeps } from './launchPrep.ts';
+import { forwardPrepAnswer, peerKnowsPrep, sendPrep, type PrepSendDeps } from './launchPrep.ts';
 
 const ME = 'pc-a';
 const PEER = 'pc-b';
@@ -53,14 +53,22 @@ describe('準備の問いと答えを別の PC へ置く（#882）', () => {
     });
   });
 
-  it('相手の版が古い、様子の欄が無い、口が無いときは置かずに false', async () => {
+  it('問い（prep-ask）は相手の版にかかわらず置く。様子の欄が無い、口が無いときは置かずに false', async () => {
     putPeer(status({ hangar_version: '0.1.0' }));
-    expect(await sendPrep(deps, PEER, { op: 'prep-ask', prepFor: 'o1', agent: 'opencode', model: '', prepAsk: ASK })).toBe(false);
+    expect(await sendPrep(deps, PEER, { op: 'prep-ask', prepFor: 'o1', agent: 'opencode', model: '', prepAsk: ASK })).toBe(true);
     putPeer(null);
     expect(await sendPrep(deps, PEER, { op: 'prep-ask', prepFor: 'o1', agent: 'opencode', model: '', prepAsk: ASK })).toBe(false);
     putPeer();
     expect(await sendPrep({ ...deps, link: () => null }, PEER, { op: 'prep-ask', prepFor: 'o1', agent: 'opencode', model: '', prepAsk: ASK })).toBe(false);
     expect(await sendPrep(deps, 'pc-unknown', { op: 'prep-ask', prepFor: 'o1', agent: 'opencode', model: '', prepAsk: ASK })).toBe(false);
+  });
+
+  it('peerKnowsPrep：相手の版がこの版以上のときだけ、確実にこの機能を持つとみなす', () => {
+    expect(peerKnowsPrep(deps, PEER)).toBe(true);
+    putPeer(status({ hangar_version: '0.1.0' }));
+    expect(peerKnowsPrep(deps, PEER)).toBe(false);
+    putPeer(null);
+    expect(peerKnowsPrep(deps, PEER)).toBe(false);
   });
 
   it('写しへの答えは起動中にして、起動先へ prep-answer を置く。中止も同じ', async () => {

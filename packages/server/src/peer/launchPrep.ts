@@ -19,7 +19,7 @@ export type PrepSendDeps = {
   deviceId: string;
   /** 頼みの口と封の鍵。同期が無い、または Worker の版が足りなければ null。 */
   link(): { api: PeerLaunchApi; ring: () => Promise<PeerKeyring> } | null;
-  /** この hangar の版。相手の hangar_version がこれ以上のときだけ置く（読まない版は bad-payload で断るだけだが、置く前に止める）。 */
+  /** この hangar の版。答え（prep-answer）は相手がこれ以上のときだけ置く。問い（prep-ask）は版にかかわらず置く（読まない版は bad-payload で断るだけで、それは無視される）。peerKnowsPrep も使う。 */
   version?: string;
   now?: () => number;
   newId?: () => string;
@@ -29,14 +29,21 @@ export type PrepBody =
   | { op: 'prep-ask'; prepFor: string; agent: AgentKind; model: string; name?: string; prepAsk: LaunchPrepAsk }
   | { op: 'prep-answer'; prepFor: string; agent: AgentKind; model: string; prepChoice?: LaunchPrepChoice; prepCancel?: true };
 
+/** 相手がこの機能を持つと確実に分かるか（相手の版がこの版以上）。偽のときは、問いを置いても読まれたと分からないので、利用者に別の口で知らせる。 */
+export function peerKnowsPrep(deps: Pick<PrepSendDeps, 'db' | 'deviceId' | 'version'>, to: string): boolean {
+  const peer = resolvePeer(deps.db, deps.deviceId, to);
+  if (!peer || peer.device_id !== to || peer.outdated || !peer.status) return false;
+  return deps.version === undefined || versionAtLeast(peer.status.hangar_version, deps.version);
+}
+
 /**
  * 準備の問いか答えを、別の PC へ置く。置けたら true。
- * 相手が知らない PC、この機能を読む版でない、頼みの口が無い、置くのに失敗した、のどれでも置かずに false を返す（投げない）。
+ * 相手が知らない PC、頼みの口が無い、置くのに失敗した、のどれでも置かずに false を返す（投げない）。答えは、相手がこの機能を読む版でないときも置かない。
  */
 export async function sendPrep(deps: PrepSendDeps, to: string, body: PrepBody): Promise<boolean> {
   const peer = resolvePeer(deps.db, deps.deviceId, to);
   if (!peer || peer.device_id !== to || peer.outdated || !peer.status) return false;
-  if (deps.version !== undefined && !versionAtLeast(peer.status.hangar_version, deps.version)) return false;
+  if (body.op === 'prep-answer' && deps.version !== undefined && !versionAtLeast(peer.status.hangar_version, deps.version)) return false;
   const link = deps.link();
   if (!link) return false;
   const now = deps.now?.() ?? Date.now();

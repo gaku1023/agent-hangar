@@ -559,6 +559,26 @@ describe('起動前の準備の問い（#882、別の PC を指定した起動�
   const oc = () => request({ agent: 'opencode', account: '', permissionMode: '', model: 'lmstudio/qwen', name: '調べ物' });
   const outboxOf = async (a: { peerLaunch: { outbox(since: number): Promise<{ launches: { id: string; status: string }[] }> } }, id: string) => (await a.peerLaunch.outbox(0)).launches.find((l) => l.id === id);
 
+  it('起動先：承認待ちの作成時刻は、元の頼みの作成時刻にそろえる（24 時間の期限の起点）', async () => {
+    const { db, inbox, post } = await setup({ start: () => { throw asked(ASK); } });
+    await inbox.receive(await post('l1', oc()));
+    expect(findPeerLaunchApproval(db, 'l1', null)!.requestedAt).toBe(T0);
+  });
+
+  it('起動先：回復した行は、元の頼みがまだ保留中なら送った側へ問いを送り直し、保留が無ければ送らない', async () => {
+    const onPrepHeld = vi.fn();
+    const { db, inbox, post } = await setup({ start: () => { throw asked(ASK); }, onPrepHeld });
+    await inbox.receive(await post('l1', oc()));
+    onPrepHeld.mockClear();
+    const row = findPeerLaunchApproval(db, 'l1', null)!;
+    inbox.resendHeldAsk(row);
+    expect(onPrepHeld).toHaveBeenCalledWith(expect.objectContaining({ approvalId: row.id, requestId: 'l1', from: 'pc-a', ask: ASK }));
+    onPrepHeld.mockClear();
+    db.prepare("update peer_launches set result = 'expired' where id = 'l1'").run();
+    inbox.resendHeldAsk(row);
+    expect(onPrepHeld).not.toHaveBeenCalled();
+  });
+
   it('起動先：準備が問いを出したら、答えを保留して承認待ちを作り、送った側へ知らせる口を呼ぶ', async () => {
     const onPrepHeld = vi.fn();
     const { db, a, inbox, post } = await setup({ start: () => { throw asked(ASK); }, onPrepHeld });

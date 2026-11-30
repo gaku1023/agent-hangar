@@ -18,6 +18,8 @@ import { sessionTitleOf } from '../mobile/feed.ts';
 export const LAUNCH_APPROVAL_TTL_MS = 24 * 3_600_000;
 /** 期限切れを掃除する間隔。 */
 export const LAUNCH_APPROVAL_SWEEP_MS = 10 * 60_000;
+/** 送った側の写しが起動中のまま待てる長さ。起動先が答えを取りに来ないと、答えは捨てられて写しは戻らないので、過ぎたら答え待ちに戻す。 */
+export const LAUNCH_MIRROR_LAUNCHING_MS = 3 * 60_000;
 /** 答えを待つ依頼の上限。超える依頼は積まない（通知カードが埋まらないように）。 */
 export const LAUNCH_PENDING_MAX = 20;
 
@@ -86,8 +88,8 @@ export function listLaunchApprovals(db: Db): LaunchApprovalDto[] {
 }
 
 /** 答えを受けて起動中にする。答え待ちの行だけを受ける（同時に 2 回答えても 1 回だけ起動する）。 */
-export function markLaunching(db: Db, id: string): boolean {
-  const r = db.prepare("update launch_approvals set state = 'launching' where id = ? and state = 'pending'").run(id);
+export function markLaunching(db: Db, id: string, now = Date.now()): boolean {
+  const r = db.prepare("update launch_approvals set state = 'launching', launching_at = ? where id = ? and state = 'pending'").run(now, id);
   if (r.changes === 0) return false;
   touchRow(db, 'launch_approvals', id);
   return true;
@@ -95,10 +97,35 @@ export function markLaunching(db: Db, id: string): boolean {
 
 /** 起動し直して別の問いが出たので、問いを新しくして答え待ちに戻す。 */
 export function replaceLaunchApprovalAsk(db: Db, id: string, ask: LaunchPrepAsk): boolean {
-  const r = db.prepare("update launch_approvals set ask = ?, state = 'pending' where id = ?").run(JSON.stringify(ask), id);
+  const r = db.prepare("update launch_approvals set ask = ?, state = 'pending', launching_at = null where id = ?").run(JSON.stringify(ask), id);
   if (r.changes === 0) return false;
   touchRow(db, 'launch_approvals', id);
   return true;
+}
+
+/** 起動中の行を答え待ちに戻して返す（touch 付き）。 */
+function revertToPending(db: Db, rows: Raw[]): LaunchApprovalRow[] {
+  for (const r of rows) {
+    db.prepare("update launch_approvals set state = 'pending', launching_at = null where id = ?").run(r.id);
+    touchRow(db, 'launch_approvals', r.id);
+  }
+  return rows.map((r) => ({ ...rowOf(r), state: 'pending' as const }));
+}
+
+/**
+ * サーバの起動時の回復。起動中のまま残った行（答えを受けた後にアプリが止まった）を全部答え待ちに戻して返す。
+ * 起動先の行の問いの送り直しは、呼ぶ側の仕事（mcp/launchApprovalTools.ts の recoverLaunchApprovals）。
+ */
+export function recoverLaunchingApprovals(db: Db): LaunchApprovalRow[] {
+  return revertToPending(db, db.prepare("select * from launch_approvals where state = 'launching'").all() as Raw[]);
+}
+
+/**
+ * 送った側の写しが、起動中になって LAUNCH_MIRROR_LAUNCHING_MS を過ぎても元の頼みに答えが付かず、問いの差し替えも無いときは、答え待ちに戻して再び答えられるようにする。
+ * 答えが付いた写しは peer/outbox.ts が消し、問いが替われば replaceLaunchApprovalAsk が戻すので、残るのは答えが捨てられた写しだけである。
+ */
+export function revertStaleMirrorLaunching(db: Db, now: number): LaunchApprovalRow[] {
+  return revertToPending(db, db.prepare("select * from launch_approvals where state = 'launching' and device_id is not null and peer_request_id is not null and coalesce(launching_at, requested_at) <= ?").all(now - LAUNCH_MIRROR_LAUNCHING_MS) as Raw[]);
 }
 
 export function removeLaunchApproval(db: Db, id: string): void {

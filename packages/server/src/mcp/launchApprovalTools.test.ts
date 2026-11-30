@@ -6,9 +6,9 @@ import { getSession } from '../db/queries.ts';
 import { onAppNotice } from '../live/appNotice.ts';
 import { RunError } from '../runs/errors.ts';
 import type { LaunchResult } from '../runs/manager.ts';
-import { getLaunchApproval, LAUNCH_APPROVAL_TTL_MS, listLaunchApprovals, requestLaunchApproval } from '../sessions/launchApprovals.ts';
+import { getLaunchApproval, LAUNCH_APPROVAL_TTL_MS, LAUNCH_MIRROR_LAUNCHING_MS, listLaunchApprovals, markLaunching, requestLaunchApproval } from '../sessions/launchApprovals.ts';
 import { isSessionMuted } from '../sessions/states.ts';
-import { answerLaunchApproval, sweepLaunchApprovals } from './launchApprovalTools.ts';
+import { answerLaunchApproval, recoverLaunchApprovals, sweepLaunchApprovals } from './launchApprovalTools.ts';
 import { createSessionTool, type ToolDeps } from './tools.ts';
 
 const ASK: LaunchPrepAsk = { kind: 'memory', models: [{ model: 'qwen', uses: ['$session'], sizeBytes: 10 }], totalBytes: 20, limitBytes: 15, suggest: 'lmstudio/qwen', suggestRef: 'lmstudio/qwen' };
@@ -203,5 +203,38 @@ describe('別の PC を指定した起動の承認待ち（#882）', () => {
     expect(sweepLaunchApprovals(deps, Date.now() + LAUNCH_APPROVAL_TTL_MS + 1)).toBe(1);
     expect(gone).toEqual([id]);
     expect(texts).toHaveLength(0);
+  });
+});
+
+describe('回復と後始末（#882）', () => {
+  const peerRowOf = (deviceId: string | null, now = Date.now()) => {
+    const r = requestLaunchApproval(db, { fromSessionId: deviceId ? 'from' : null, launchedBy: 'session', args: { agent: 'opencode', peerRequestId: 'o1' }, ask: ASK, now, deviceId, peerRequestId: 'o1' });
+    if (r.outcome !== 'pending') throw new Error('not pending');
+    return r.id;
+  };
+  it('起動時の回復：起動中の行を答え待ちに戻し、起動先の行だけ peerApproval.resend に渡す', () => {
+    const resent: string[] = [];
+    deps.peerApproval = { answer: async () => 'missing', expired: () => {}, resend: (row) => { resent.push(row.id); } };
+    const target = peerRowOf(null);
+    const mirror = requestLaunchApproval(db, { fromSessionId: 'from', launchedBy: 'session', args: { agent: 'opencode', k: 2 }, ask: ASK, now: Date.now(), deviceId: 'pc-b', peerRequestId: 'o2' });
+    const local = requestLaunchApproval(db, { fromSessionId: 'from', launchedBy: 'session', args: ARGS, ask: ASK, now: Date.now() });
+    const ids = [target, (mirror as { id: string }).id, (local as { id: string }).id];
+    for (const id of ids) markLaunching(db, id);
+    expect(recoverLaunchApprovals(deps)).toBe(3);
+    for (const id of ids) expect(getLaunchApproval(db, id)!.state).toBe('pending');
+    expect(resent).toEqual([target]);
+  });
+  it('掃除は、起動中のまま固まった送った側の写しを答え待ちに戻す', () => {
+    const id = peerRowOf('pc-b');
+    markLaunching(db, id, 1_000);
+    sweepLaunchApprovals(deps, 1_000 + LAUNCH_MIRROR_LAUNCHING_MS);
+    expect(getLaunchApproval(db, id)!.state).toBe('pending');
+  });
+  it('起動が成功したあとの知らせが投げても、launched を返し、行は消えている', async () => {
+    const id = (await create() as { approval_id: string }).approval_id;
+    next = async () => okRun('sNew');
+    deps.callerText = () => { throw new Error('boom'); };
+    expect(await answerLaunchApproval(deps, id, { choice: { skip: true } })).toBe('launched');
+    expect(listLaunchApprovals(db)).toEqual([]);
   });
 });
