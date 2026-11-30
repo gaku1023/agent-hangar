@@ -325,10 +325,12 @@ const MCP_HEAD_RE = /^\s*(\S+) — (\S.*?) Tool: \(MCP\)\s*$/;
 /** 罫線の下の、サーバーが書いたツールの説明。「About the … Tool:」の行と、頭に縦線の付いた本文の行が続く。 */
 const MCP_ABOUT_RE = /^\s*About the \S+ — .+ Tool:\s*$/;
 const MCP_ABOUT_BODY_RE = /^\s+│/;
+/** 説明が長くて切ったときに、説明の下に出る決まった案内の行（2.1.332 の実機）。 */
+const MCP_EXPAND_RE = /^\s*\(ctrl\+o to expand description\)\s*$/i;
 
 /**
  * 問い（qTop 行から）の上にある、MCP のツールの許可の確認を読む。
- * 実線、題（Tool use）、サーバーとツールの行、（破線、引数、破線）、（ツールの説明）、問いの順でなければ null。
+ * 実線、題（Tool use）、サーバーとツールの行、（破線、引数、破線）、（ツールの説明、（切ったときの案内の行））、問いの順でなければ null。
  * 罫線は左端から始まり、破線は 2 本とも実線と同じ幅でなければならない。
  * 説明の本文の行は頭に縦線が付くので、サーバーが説明に見出しや罫線を書いても、確認の行の偽物にならない。
  */
@@ -336,7 +338,8 @@ function mcpDialogOf(lines: string[], qTop: number): DialogMcp | null {
   let k = qTop - 1;
   const skipBlank = (): void => { while (k >= 0 && lines[k]!.trim() === '') k--; };
   skipBlank();
-  // ツールの説明（無いこともある）。
+  // ツールの説明（無いこともある）。長い説明は切られ、下に決まった案内の行が出る。
+  if (k >= 0 && MCP_EXPAND_RE.test(lines[k]!)) k--;
   let body = k;
   while (body >= 0 && MCP_ABOUT_BODY_RE.test(lines[body]!)) body--;
   if (body >= 0 && MCP_ABOUT_RE.test(lines[body]!)) { k = body - 1; skipBlank(); }

@@ -4,7 +4,7 @@ import { createPeerAnswerer, parseDialog, type AnswerPane } from './answer.ts';
 import { pendingAskFrom } from './hostView.ts';
 import type { HostSession } from './hostTypes.ts';
 import { readPermissionHook } from '../../provider/claude-code/hooks/permission.ts';
-import { MCP_NO_ARGS, MCP_WITH_ARGS } from './mcpDialogs.fixtures.ts';
+import { MCP_ARG_BLOCK, MCP_LONG_DESCRIPTION, MCP_NO_ARGS, MCP_WITH_ARGS } from './mcpDialogs.fixtures.ts';
 
 // MCP のツールの許可の確認（2.1.332 の実機の画面）に、元の PC の hangar が答えられるか。
 // 2026-11-30 の実物：Windows の会話の mcp__hangar__set_turn_intent の確認が answerable: false になり、統括も画面も答えられなかった。
@@ -89,5 +89,27 @@ describe('pendingAskFrom: MCP のツールの確認', () => {
     expect(r).toEqual({ ok: true, label: 'Yes' });
     expect(decided).toMatchObject([{ tool: 'mcp__probe__set_turn_intent', screenChecked: true }]);
     expect(keys).toEqual([]);
+  });
+});
+
+describe('MCP のツールの確認：hangar の会話の実機の形（2026-11-30）', () => {
+  it('説明が長く「(ctrl+o to expand description)」の行が出ても読み、答えられる', async () => {
+    expect(parseDialog(MCP_LONG_DESCRIPTION)!.mcp).toEqual({ server: 'hangar', name: 'Get Usage', args: '' });
+    const p = pendingAskFrom(session({ permission: hook('mcp__hangar__get_usage', {}) }), MCP_LONG_DESCRIPTION)!;
+    expect(p.answerable).toBeUndefined();
+    const sent: string[] = [];
+    const pane: AnswerPane = { capture: () => (sent.length ? '● done\n' : MCP_LONG_DESCRIPTION), sendKey: (k) => { sent.push(k); }, sendText: (t) => { sent.push(t); } };
+    expect(await createPeerAnswerer({ pane: () => pane, sleep: async () => {} }).answerAsk('r', { askId: 'x', ...p } as PeerChatAsk, ['1'])).toEqual({ ok: true, label: 'Yes' });
+  });
+
+  it('縦線つきの引数の塊も、画面の引数として読み、答えられる', () => {
+    expect(parseDialog(MCP_ARG_BLOCK)!.mcp).toMatchObject({ server: 'hangar', name: 'Set Turn Intent' });
+    expect(parseDialog(MCP_ARG_BLOCK)!.mcp!.args).toContain('確かめ用に');
+    expect(pendingAskFrom(session({ permission: hook('mcp__hangar__set_turn_intent', { text: 'x' }) }), MCP_ARG_BLOCK)!.answerable).toBeUndefined();
+  });
+
+  it('説明の下の行が決まった案内でなければ読まない（説明の後に知らない行が挟まる）', () => {
+    const odd = MCP_LONG_DESCRIPTION.replace(' (ctrl+o to expand description)', ' something else');
+    expect(parseDialog(odd)!.mcp).toBeNull();
   });
 });
