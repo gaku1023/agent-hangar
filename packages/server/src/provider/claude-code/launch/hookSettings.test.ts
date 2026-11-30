@@ -13,12 +13,14 @@ afterEach(() => { fs.rmSync(home, { recursive: true, force: true }); });
 const o = { node: '/opt/node/bin/node', script: '/h/bin/hangar-hook.mjs', mcpConfigPath: '/h/mcp/s1.json' };
 
 describe('hookSettingsJson', () => {
-  it('AskUserQuestion の前と後は裏で、許可の確認（PermissionRequest）は同期で答えを待つ形で、スクリプトを shell を通さずに起動する', () => {
-    const hook = { type: 'command', command: o.node, args: [o.script, o.mcpConfigPath], async: true, timeout: 10 };
-    const entry = [{ matcher: 'AskUserQuestion', hooks: [hook] }];
+  it('AskUserQuestion の前と後は同期で（出力を claude が使う）、失敗は裏で、許可の確認（PermissionRequest）は同期で答えを待つ形で、スクリプトを shell を通さずに起動する', () => {
+    // 前と後は同期。「あとで決める」の選択肢と、選ばれたときの添え書きを、スクリプトの出力で返すため（async だと出力が捨てられる）。
+    const sync = { type: 'command', command: o.node, args: [o.script, o.mcpConfigPath], timeout: 10 };
+    const bg = { ...sync, async: true };
+    const entry = [{ matcher: 'AskUserQuestion', hooks: [sync] }];
     // 同期（async なし）。上限は 3600 秒で、切れても確認は画面に残る。
     const waiting = { type: 'command', command: o.node, args: [o.script, o.mcpConfigPath], timeout: 3600 };
-    expect(JSON.parse(hookSettingsJson(o))).toEqual({ hooks: { PreToolUse: entry, PostToolUse: entry, PostToolUseFailure: entry, PermissionRequest: [{ matcher: '*', hooks: [waiting] }] } });
+    expect(JSON.parse(hookSettingsJson(o))).toEqual({ hooks: { PreToolUse: entry, PostToolUse: entry, PostToolUseFailure: [{ matcher: 'AskUserQuestion', hooks: [bg] }], PermissionRequest: [{ matcher: '*', hooks: [waiting] }] } });
   });
 
   it('additionalDirectories を渡すと permissions に書き、permissions の allow と deny とも並べる。空なら書かない', () => {

@@ -33,7 +33,7 @@ export type HookSettingsInput = {
   additionalDirectories?: string[];
 };
 
-/** hook を待つ秒数。裏で走るので claude は待たないが、残り続けないよう区切る。 */
+/** hook を待つ秒数。質問の前と後は同期なので claude はこの間待つが、スクリプトは /hook を 3 秒で区切るので、ふつうは一瞬で抜ける。 */
 const HOOK_TIMEOUT_SECONDS = 10;
 /**
  * 許可の確認の hook が、答えを待つ上限の秒数。
@@ -49,10 +49,13 @@ const PERMISSION_WAIT_SECONDS = 3600;
  * PostToolUse を全部のツールに広げると、呼び出しのたびにスクリプトが走るので広げない。許可待ちを抜けたことは登録でわかる。
  */
 export function hookSettingsJson(o: HookSettingsInput): string {
-  const hook = { type: 'command', command: o.node, args: [o.script, o.mcpConfigPath], async: true, timeout: HOOK_TIMEOUT_SECONDS };
-  const entry = [{ matcher: 'AskUserQuestion', hooks: [hook] }];
+  // 質問の前と後は同期で走らせる。スクリプトの出力（「あとで決める」の選択肢と、選ばれたときの添え書き、mcp/app.ts の /hook）を claude が使うためである。
+  // async だと claude は出力を捨てる（2026-11-30 に入れた版で見つけた）。スクリプトは /hook を 3 秒で区切り、hangar が止まっていればすぐ抜ける。
+  const sync = { type: 'command', command: o.node, args: [o.script, o.mcpConfigPath], timeout: HOOK_TIMEOUT_SECONDS };
+  const entry = [{ matcher: 'AskUserQuestion', hooks: [sync] }];
+  const background = [{ matcher: 'AskUserQuestion', hooks: [{ ...sync, async: true }] }];
   const waiting = { type: 'command', command: o.node, args: [o.script, o.mcpConfigPath], timeout: PERMISSION_WAIT_SECONDS };
-  const hooks = { PreToolUse: entry, PostToolUse: entry, PostToolUseFailure: entry, PermissionRequest: [{ matcher: '*', hooks: [waiting] }] };
+  const hooks = { PreToolUse: entry, PostToolUse: entry, PostToolUseFailure: background, PermissionRequest: [{ matcher: '*', hooks: [waiting] }] };
   const dirs = o.additionalDirectories?.length ? { additionalDirectories: o.additionalDirectories } : {};
   const permissions = { ...(o.permissions ? { allow: o.permissions.allow, deny: o.permissions.deny } : {}), ...dirs };
   return JSON.stringify(Object.keys(permissions).length > 0 ? { hooks, permissions } : { hooks });

@@ -2745,7 +2745,7 @@ JSON には Bearer トークンが入るので、文字列で渡すと claude �
 許可の確認の hook は、許可待ちの確認と通知に、何の許可か（ツールと命令）を出すために受け取る（「止まっている理由」の節）。
 それに加えて、別の PC と統括が確認に答える道にもなる（下の「hook で答える」）。
 shell を通さない exec の形（`command` に node、`args` にスクリプトと MCP の設定ファイル）にして、Windows の PowerShell と Git Bash の引用の違いに左右されないようにする。
-問いの出入り（`PreToolUse`、`PostToolUse`、`PostToolUseFailure`）の hook は裏で走らせ（`async`）、問いの表示を待たせない。
+問いの出入りのうち `PreToolUse` と `PostToolUse` は同期で走らせ、`PostToolUseFailure` は裏で走らせる（`async`）。前と後を同期にするのは、スクリプトの出力（質問の「あとで決める」の選択肢と、選ばれたときの添え書き）を claude に使わせるためである（async だと出力は捨てられる）。スクリプトは /hook を 3 秒で区切るので、問いの表示はほとんど待たせない。
 許可の確認（`PermissionRequest`）の hook だけは同期で走らせ、待つ上限（`timeout`）は 3600 秒にする。
 スクリプトは失敗しても何も書かずに 0 で抜けるので、hangar が止まっている間も claude の画面に失敗が出ない（http の hook は失敗を画面に出すので使わない）。
 鍵は設定に書かない。スクリプトは MCP の設定ファイルから宛先と鍵を読み、標準入力をそのまま `/mcp/s/<sessionId>/hook` へ送る。
