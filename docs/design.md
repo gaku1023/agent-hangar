@@ -11737,6 +11737,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   `wait_for_session` は、同期したロック（`live` と `liveAt`）をこの PC の DB で 1 秒ごとに見て待ち、終わったときに 1 回だけ見る側で最後の返答と確認の中身を読む。待つ間に元の PC へ往復しないのは、Worker の無料枠を待ちの長さに比例して使わないためである。
   ターンの始まりの見分けは手元と同じ印（`noteTurnStart`）で、統括の `send_to_session` が別の PC へ送ったときにも残す。`liveAt` は元の PC の時計で書かれるので、送った時刻との比較は時計のずれが数秒の内であることを前提にする。
   3 秒より短いターンはロックに書かれない（`runs/liveShare.ts` の保留）ので、同期したトランスクリプトのコピーの末尾に送った後の返答が来たことも、終わりの印にする（DB とファイルだけを読み、元の PC へは往復しない）。
+  ただ、コピーの同期は push の間隔（最短 10 秒）と pull の間隔（30 秒）で 10〜40 秒遅れるので、送った後の 30 秒の猶予の間だけ、送ってから 3 秒、13 秒、23 秒の 3 回に限って見る側で覗き、送った後の返答があれば終わりとする（`PEER_WAIT_PEEK_AT_MS`）。往復は 1 回の待ちで最大 4 回（覗く 3 回と終わりの読み 1 回）で、覗いて読めたときは終わりの読みに使い回す。
   ロックが消えたら `failed`（`not_running`）、ロックが stale になったら `failed`（`peer_unreachable`）、使用制限で止まったら `failed`（`limit`）を返す。返り値は手元と同じ形に `device` を足し、`phase` は `status` から読む（別の PC の置き場の状態は見ない）。
 - **方針：** 設定の `permissionPolicy`（`{ text, autoTools, updatedAt }`、この PC だけで同期しない）。
   `null` のときは、ファイルの読み取りと検索（`Read`、`Glob`、`Grep`、`LS`）だけを許すものとして読む（`permissionAutoToolsOf`）。

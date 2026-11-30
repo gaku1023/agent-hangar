@@ -13,6 +13,7 @@ import { TURN_START_GRACE_MS, turnMarkOf, type WaitClock, type WaitResult } from
  * wait_for_session は、同期したロック（live と liveAt）をこの PC の DB で見て待ち、終わりに 1 回だけ見る側で最後の返答と確認の中身を読む。
  * 待つ間に元の PC へ往復しないのは、Worker の無料枠を待ちの長さに比例して使わないためである。
  * 3 秒より短いターンはロックに書かれない（runs/liveShare.ts）ので、同期したトランスクリプトのコピーに送った後の返答が来たことも終わりの印にする。
+ * コピーの同期は 10〜40 秒遅れるため、送った後の 30 秒の猶予の間だけ、決まった時刻（PEER_WAIT_PEEK_AT_MS、3 回まで）に見る側で覗く。
  * 見る側は、手元のコピーの続きではなく頭から読む（元の PC が末尾の項目を返す）。コピーが追いついた会話で、続きが空になるのを避ける。
  * 元の PC が閉じている・眠っているとき（ロックが stale）は、読むのは断り、待つのは failed（peer_unreachable）で返す。
  */
@@ -92,6 +93,13 @@ export async function peerReadScreenTool(deps: ToolDeps, sessionId: string, lock
 
 const PEER_POLL_MS = 1000;
 
+/**
+ * 猶予の間に見る側で覗く時刻（送った時刻からの ms）。
+ * 3 秒より短いターンはロックに書かれず、コピーの同期は 10〜40 秒遅れるので、送った後の返答はこの PC の DB だけでは猶予の間に見えないことがある。
+ * 覗く回数をここで抑え、Worker への往復を待ちの長さに比例させない。
+ */
+export const PEER_WAIT_PEEK_AT_MS = [3_000, 13_000, 23_000] as const;
+
 /** 同期したトランスクリプトのコピーの末尾に、at より後の返答があるか。DB とファイルだけを読み、元の PC へは往復しない。 */
 function repliedInCopy(readTranscript: ReturnType<typeof dbTranscriptReader>, sessionId: string, at: number): boolean {
   try {
@@ -118,9 +126,9 @@ export async function peerWaitTool(deps: ToolDeps, sessionId: string, seconds: n
   const mark = turnMarkOf(deps.db, sessionId);
   const copies = dbTranscriptReader(deps.db, { copies: true });
 
-  const done = async (state: WaitResult['state'], live: LiveStatus | null, o: { reason?: WaitResult['reason']; started?: boolean } = {}): Promise<WaitResult & { device: string }> => {
-    // 様子の中身（最後の返答、確認）は、終わったときに 1 回だけ元の PC から読む。
-    const got = live !== null && deps.peerViewer && !lock?.stale ? await readOnce(deps.peerViewer, sessionId) : null;
+  const done = async (state: WaitResult['state'], live: LiveStatus | null, o: { reason?: WaitResult['reason']; started?: boolean; got?: ViewOk } = {}): Promise<WaitResult & { device: string }> => {
+    // 様子の中身（最後の返答、確認）は、終わったときに 1 回だけ元の PC から読む（猶予の間に覗いて読めたなら、それを使う）。
+    const got = o.got ?? (live !== null && deps.peerViewer && !lock?.stale ? await readOnce(deps.peerViewer, sessionId) : null);
     const items = got?.update.items ?? [];
     const waiting = state === 'waiting' ? waitingOfItems(items) ?? { kind: lock?.reason === 'permission' ? 'permission' as const : 'other' as const, text: '' } : null;
     return {
@@ -134,6 +142,7 @@ export async function peerWaitTool(deps: ToolDeps, sessionId: string, seconds: n
     };
   };
 
+  let peeks = 0;
   for (;;) {
     const now = clock.now();
     lock = read();
@@ -150,6 +159,13 @@ export async function peerWaitTool(deps: ToolDeps, sessionId: string, seconds: n
         if (live === 'waiting') return done('waiting', live, { started: fresh && (seenBusy || mark !== undefined) });
         if (lock.reason === 'limit') return done('failed', live, { reason: 'limit' });
         return done('finished', live, { started: seenBusy || (mark !== undefined && fresh) });
+      }
+      // 猶予の間で、終わりの印がまだ無い。決まった時刻にだけ見る側で覗き、送った後の返答があれば終わりとする。
+      const peekAt = PEER_WAIT_PEEK_AT_MS[peeks];
+      if (mark && deps.peerViewer && peekAt !== undefined && now - mark.at >= peekAt) {
+        peeks++;
+        const got = await readOnce(deps.peerViewer, sessionId);
+        if (got && lastAssistant(got.update.items, mark.at) !== null) return done('finished', live, { started: true, got });
       }
     }
     if (now >= deadline) return done('timeout', live);
