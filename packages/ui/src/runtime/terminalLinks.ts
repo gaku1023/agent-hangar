@@ -125,21 +125,74 @@ export type BufferCellLike = { getChars(): string; getWidth(): number };
 export type BufferLineLike = { readonly isWrapped: boolean; readonly length: number; getCell(x: number): BufferCellLike | undefined };
 export type BufferLike = { getLine(y: number): BufferLineLike | undefined };
 
-/** 端末の 1 行を文字にしたもの。at[i] は text の i 文字目があるマス（xterm のリンクの範囲と同じ 1 始まり）と、そのマスの幅（全角は 2）。 */
-export type TermLine = { text: string; at: { x: number; y: number; w: number }[] };
+/**
+ * 端末の 1 行を文字にしたもの。at[i] は text の i 文字目があるマス（xterm のリンクの範囲と同じ 1 始まり）と、そのマスの幅（全角は 2）。
+ * joins は、Claude Code が自分で改行した所をつないだ位置（text の中の添字。つないだ後ろの行の最初の文字）。
+ */
+export type TermLine = { text: string; at: { x: number; y: number; w: number }[]; joins: number[] };
+
+/** 右端から何マスの内で終わる行を、右端まで続いた行と見るか。全角の文字が入らないと、右端に 1 マスの空きが残る。 */
+const EDGE_SLACK = 1;
 
 /**
- * row（1 始まり）を含む論理行を読む。端末の幅で折り返された行（isWrapped）は前後をつなぐ。
+ * row（1 始まり）を含む行を読む。端末の幅で折り返された行（isWrapped）は前後をつなぐ。
  * 全角の文字は 2 マスを使い、後ろのマスは幅 0 の空のセルなので飛ばす。
+ *
+ * Claude Code は長い行を端末の幅で自分で改行し、次の行を字下げして続ける。この改行は isWrapped にならないので、
+ * 右端まで文字が続いた行と、字下げしてすぐ文字が始まる次の行は、字下げを除いてつなぐ（joins に位置を残す）。
+ * つないだ所をまたぐパスは、改行で切れたファイル名を取り戻すためのもので、扱いは acceptedLength が決める。
  */
 export function readTermLine(buf: BufferLike, row: number): TermLine {
-  let first = row - 1;
+  let first = logicalStart(buf, row - 1);
+  while (first > 0) {
+    const prev = logicalStart(buf, first - 1);
+    if (!hardWrapsInto(buf, readLogical(buf, prev), readLogical(buf, first))) break;
+    first = prev;
+  }
+  let cur = readLogical(buf, first);
+  const out: TermLine = { text: cur.text, at: cur.at, joins: [] };
+  for (;;) {
+    const next = buf.getLine(cur.last + 1) ? readLogical(buf, cur.last + 1) : null;
+    if (!next || !hardWrapsInto(buf, cur, next)) break;
+    const keep = out.text.trimEnd().length;
+    const indent = next.text.length - next.text.trimStart().length;
+    out.text = out.text.slice(0, keep) + next.text.slice(indent);
+    out.at = [...out.at.slice(0, keep), ...next.at.slice(indent)];
+    out.joins.push(keep);
+    cur = next;
+  }
+  return out;
+}
+
+/** y（0 始まり）を含む論理行（isWrapped でつながる行）の最初の行。 */
+function logicalStart(buf: BufferLike, y: number): number {
+  let first = y;
   while (first > 0 && buf.getLine(first)?.isWrapped) first--;
+  return first;
+}
+
+/** prev の後ろに、Claude Code が自分で改行した続きとして next が来ているか。 */
+function hardWrapsInto(buf: BufferLike, prev: Logical, next: Logical): boolean {
+  const keep = prev.text.trimEnd().length;
+  const end = prev.at[keep - 1];
+  const cols = end ? buf.getLine(end.y - 1)?.length : undefined;
+  if (!end || cols === undefined || end.x + end.w - 1 < cols - EDGE_SLACK) return false;
+  // 右端の語がパスらしい（/ か \ を含む）ときだけつなぐ。地の文の語の後ろにパスが来る行をつなぐと、語に付いたパスは候補にならない。
+  const word = prev.text.slice(0, keep).split(/\s/).pop() ?? '';
+  return /[/\\]/.test(word) && /^ +\S/.test(next.text);
+}
+
+type Logical = { text: string; at: TermLine['at']; last: number };
+
+/** first（0 始まり）から始まる論理行を読む。last はその論理行の最後の行（0 始まり）。 */
+function readLogical(buf: BufferLike, first: number): Logical {
   let text = '';
   const at: TermLine['at'] = [];
+  let last = first;
   for (let y = first; ; y++) {
     const line = buf.getLine(y);
     if (!line || (y > first && !line.isWrapped)) break;
+    last = y;
     for (let x = 0; x < line.length; x++) {
       const cell = line.getCell(x);
       if (!cell || cell.getWidth() === 0) continue;
@@ -148,7 +201,18 @@ export function readTermLine(buf: BufferLike, row: number): TermLine {
       for (let k = 0; k < ch.length; k++) { text += ch[k]; at.push({ x: x + 1, y: y + 1, w }); }
     }
   }
-  return { text, at };
+  return { text, at, last };
+}
+
+/**
+ * 在ると分かったパスのうち、リンクにする長さ。リンクにしないなら null。
+ * Claude Code の改行（joins）をまたぐ候補で、在るのが改行の手前で止まるなら、ファイル名の途中で切れたものなので、
+ * 手前のフォルダへのリンクにはしない（開きたいのはファイルで、フォルダを開くと意図と違う）。
+ */
+export function acceptedLength(line: TermLine, start: number, pathLength: number, dto: LocalPathDto): number | null {
+  const cut = line.joins.find((j) => j > start && j < start + pathLength);
+  if (cut !== undefined && dto.length < cut - start) return null;
+  return dto.length;
 }
 
 /** 論理行の中のパスの候補と、その text の中の位置。 */
@@ -231,9 +295,11 @@ export function createPathLinkProvider(deps: {
         for (const c of cands) {
           const dto = cache.get(c.path);
           if (!dto) continue;
-          const range = pathRange(line, c.start, dto.length, row);
+          const length = acceptedLength(line, c.start, c.path.length, dto);
+          if (length === null) continue;
+          const range = pathRange(line, c.start, length, row);
           if (!range) continue;
-          const target = c.path.slice(0, dto.length);
+          const target = c.path.slice(0, length);
           links.push({ range, text: target, decorations: { underline: true, pointerCursor: true }, activate: (e) => { deps.onActivate(e, dto, target); } });
         }
         cb(links.length > 0 ? links : undefined);

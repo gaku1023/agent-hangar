@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { activateLink, createLinkGate, createPathCache, createPathLinkProvider, pathSegments, isLinkClick, linkOpener, openableUrl, pathClickMode, readTermLine, type BufferLike, type BufferLineLike } from './terminalLinks.ts';
 
 /** 偽の端末のバッファ。全角の文字は 2 マス（後ろは幅 0 の空のセル）。wrapped の行は前の行の折り返し。 */
-function fakeBuffer(rows: { s: string; wrapped?: boolean }[]): BufferLike {
+function fakeBuffer(rows: { s: string; wrapped?: boolean }[], cols?: number): BufferLike {
   const lines: BufferLineLike[] = rows.map(({ s, wrapped }) => {
     const cells: { c: string; w: number }[] = [];
     for (const ch of s) { const wide = /[　-鿿＀-￯]/.test(ch); cells.push({ c: ch, w: wide ? 2 : 1 }); if (wide) cells.push({ c: '', w: 0 }); }
+    while (cols !== undefined && cells.length < cols) cells.push({ c: '', w: 1 });
     return { isWrapped: !!wrapped, length: cells.length, getCell: (x) => (cells[x] ? { getChars: () => cells[x]!.c, getWidth: () => cells[x]!.w } : undefined) };
   });
   return { getLine: (y) => lines[y] };
@@ -59,6 +60,48 @@ describe('端末の中のローカルのパス', () => {
     const p = createPathLinkProvider({ buffer: () => fakeBuffer([{ s: 'hello and/or 1/2' }]), cache: createPathCache(resolve), onActivate: () => {} });
     expect(await new Promise((r) => p.provideLinks(1, r))).toBeUndefined();
     expect(resolve).not.toHaveBeenCalled();
+  });
+
+  describe('Claude Code が自分で改行したパス（isWrapped でない）', () => {
+    // Claude Code は長い行を自分で改行し、次の行を字下げして続ける。パスは 1 行目の 27 マス目で終わり、端末の幅は 28 マス。
+    const rows = [{ s: '  - p：/Users/a/本番/Note.h' }, { s: '  tml を見る' }];
+    const exists = (have: string[]) => vi.fn(async (paths: string[]) => paths.flatMap((p) => {
+      const hit = have.filter((h) => p.startsWith(h)).sort((a, b) => b.length - a.length)[0];
+      return hit ? [{ path: p, length: hit.length, kind: hit.endsWith('/') ? 'dir' as const : 'file' as const }] : [];
+    }));
+    const linksAt = async (have: string[], row: number) => {
+      const resolve = exists(have);
+      const p = createPathLinkProvider({ buffer: () => fakeBuffer(rows, 28), cache: createPathCache(resolve), onActivate: () => {} });
+      return { links: await new Promise<ILink[] | undefined>((r) => p.provideLinks(row, r)), resolve };
+    };
+
+    it('右端まで続いたパスに、字下げした次の行の続きをつなぎ、どちらの行からもファイルのリンクにする', async () => {
+      const have = ['/Users/a/本番/', '/Users/a/本番/Note.html'];
+      for (const row of [1, 2]) {
+        const { links, resolve } = await linksAt(have, row);
+        expect(resolve).toHaveBeenCalledWith(['/Users/a/本番/Note.html']);
+        expect(links?.map((l) => [l.text, l.range])).toEqual([['/Users/a/本番/Note.html', { start: { x: 8, y: 1 }, end: { x: 5, y: 2 } }]]);
+      }
+    });
+
+    it('つないでも在るのが改行の手前のフォルダまでなら、フォルダのリンクにしない', async () => {
+      const { links } = await linksAt(['/Users/a/本番/'], 1);
+      expect(links).toBeUndefined();
+    });
+
+    it('改行の手前でちょうど在るパスが終わるなら、そこまでをリンクにする', async () => {
+      const buf = fakeBuffer([{ s: '  - p：/Users/a/本番/' }, { s: '  に置いた' }], 22);
+      const p = createPathLinkProvider({ buffer: () => buf, cache: createPathCache(exists(['/Users/a/本番/'])), onActivate: () => {} });
+      const links = await new Promise<ILink[] | undefined>((r) => p.provideLinks(1, r));
+      expect(links?.map((l) => l.text)).toEqual(['/Users/a/本番/']);
+    });
+
+    it('右端に届いていない行や、字下げの無い次の行はつながない', () => {
+      expect(readTermLine(fakeBuffer([{ s: '  /Users/a/x' }, { s: '  y' }], 30), 1).text.trimEnd()).toBe('  /Users/a/x');
+      expect(readTermLine(fakeBuffer([{ s: '  /Users/a/x' }, { s: 'y' }], 12), 1).text.trimEnd()).toBe('  /Users/a/x');
+      // 右端の語がパスでなければつながない（つなぐと、次の行の頭のパスが語に付いて候補から外れる）。
+      expect(readTermLine(fakeBuffer([{ s: '  see the file' }, { s: '  /Users/a/x' }], 14), 2).text.trimEnd()).toBe('  /Users/a/x');
+    });
   });
 
   it('押し方：修飾キーなしは何もしない、⌥ は表示、実行ファイルは確かめる', () => {

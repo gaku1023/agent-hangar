@@ -1,5 +1,5 @@
 import type { IDecoration, IDecorationOptions, IDisposable, IMarker } from '@xterm/xterm';
-import { pathCandidates, pathSegments, readTermLine, type BufferLike, type PathCache } from './terminalLinks.ts';
+import { acceptedLength, pathCandidates,pathSegments, readTermLine, type BufferLike, type PathCache } from './terminalLinks.ts';
 
 /**
  * 端末の中の、在ると分かったローカルのパスを、常に青い文字で描く（試作 term-path-card で選んだ形）。
@@ -41,8 +41,10 @@ export function wantedMarks(term: PathMarksTerm, cache: PathCache): { wanted: Ma
       const dto = cache.get(c.path);
       if (dto === undefined) { unknown.push(c.path); continue; }
       if (!dto) continue;
-      const text = c.path.slice(0, dto.length);
-      for (const s of pathSegments(line, c.start, dto.length)) wanted.set(`${s.y}:${s.x}:${s.width}:${text}`, s);
+      const length = acceptedLength(line, c.start, c.path.length, dto);
+      if (length === null) continue;
+      const text = c.path.slice(0, length);
+      for (const s of pathSegments(line, c.start, length)) wanted.set(`${s.y}:${s.x}:${s.width}:${text}`, s);
     }
   }
   return { wanted, unknown };

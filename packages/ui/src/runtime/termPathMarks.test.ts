@@ -41,6 +41,17 @@ describe('createPathMarks', () => {
     expect(live().map((d) => ({ line: d.line, x: d.o.x, width: d.o.width, fg: d.o.foregroundColor }))).toEqual([{ line: 0, x: 4, width: 13, fg: PATH_COLOR }]);
   });
 
+  it('Claude Code が改行したパスは、つないで両方の行を塗る。改行の手前で止まるフォルダは塗らない', async () => {
+    const lookup = async (paths: string[]) => paths.flatMap((p) =>
+      p.startsWith('/Users/a/Note.md') ? [{ path: p, length: '/Users/a/Note.md'.length, kind: 'file' as const }]
+        : p.startsWith('/Users/b/') ? [{ path: p, length: '/Users/b/'.length, kind: 'dir' as const }] : []);
+    const { term, live } = fakeTerm(['  /Users/a/No', '  te.md 見る', '  /Users/b/Gone.h', '  tml']);
+    const jobs: (() => void)[] = [];
+    createPathMarks(term, createPathCache(lookup), { schedule: (fn) => jobs.push(fn) });
+    await run(jobs);
+    expect(live().map((d) => ({ line: d.line, x: d.o.x, width: d.o.width }))).toEqual([{ line: 0, x: 2, width: 11 }, { line: 1, x: 2, width: 5 }]);
+  });
+
   it('描き直しで文字が変わった所の飾りは外し、同じ所は付け直さない', async () => {
     const { term, decs, live } = fakeTerm(['see /Users/a/x.md', 'x']);
     const jobs: (() => void)[] = [];
