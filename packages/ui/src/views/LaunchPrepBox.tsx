@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import type { LaunchPrepChoice } from '@agent-hangar/shared';
+import { useEmit } from '../action/chain.tsx';
 import { elapsedLabel, type LaunchPrepAskView, type LaunchPrepView } from '../presenters/launchPrep.ts';
+import type { RefusalAction } from '../presenters/ramRefusal.ts';
 import { Icon } from './primitives/Icon.tsx';
 import { useT } from './primitives/language.tsx';
 import { collapseOut, fadeIn, growIn, motionOn } from './primitives/motionKit.ts';
@@ -100,15 +102,20 @@ export function LaunchPrepAsk(props: { ask: LaunchPrepAskView | null; onChoose: 
 }
 
 /** 準備が失敗したときのカード。見出しは「モデルのロードに失敗しました」か「（接続先）の準備に失敗しました」、本文は理由。 */
-export function LaunchPrepFailed(props: { reason: string | null; title: string | null }) {
+export function LaunchPrepFailed(props: { reason: string | null; title: string | null; detail?: string | null; action?: RefusalAction | null }) {
+  const emit = useEmit();
   const card = useGrow<HTMLDivElement>(props.reason !== null);
   const reason = useLast(props.reason);
   const title = useLast(props.title);
+  const detail = useLast(props.detail ?? null);
+  const action = useLast(props.action ?? null);
   if (!card.mounted || reason === null) return null;
   return (
     <div ref={card.ref} className="launch-card" data-tone="bad" role={card.leaving ? undefined : 'alert'} aria-hidden={card.leaving ? 'true' : undefined}>
       <div className="launch-card-h">{title}</div>
       <div className="launch-card-b">{reason}</div>
+      {detail && <div className="launch-card-b launch-card-figures">{detail}</div>}
+      {action && <div className="launch-card-acts"><button type="button" className="btn btn-sm" onClick={() => emit(action.send)}>{action.label}</button></div>}
     </div>
   );
 }
