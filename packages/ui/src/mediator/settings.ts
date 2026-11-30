@@ -42,6 +42,8 @@ export function settingsStep(state: State, store: Store, input: Input): Step | n
       const next = i.field && state.settingsSave[i.field]?.kind === 'error' ? mark(state, i.field, undefined) : state;
       return { state: next, effects };
     }
+    case 'ram.load': return { state, effects: [{ kind: 'api.loadRam' }] };
+    case 'ram.stop': return { state, effects: [{ kind: 'api.stopRam', id: i.id }] };
     case 'readiness.check': return { state, effects: [{ kind: 'api.readiness' }] };
     case 'shell.openLog': return { state, effects: [{ kind: 'shell.openLog' }] };
     case 'shell.restart': return { state, effects: [{ kind: 'shell.restart' }] };

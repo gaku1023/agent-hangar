@@ -18,6 +18,7 @@ import { daysLabel, RETENTION_CHOICES } from './retention.ts';
 import { presentCompat, readinessCompat, type CompatProps } from './compat.ts';
 import { clientPlatform, presentMux, toolLine, workspaceLine, type MuxStatus, type VerifyLine } from './readiness.ts';
 import { usageBar, type UsageBarProps } from './retentionDialog.ts';
+import { presentRam, ramTocState, type RamSectionProps } from './ram.ts';
 import { presentUpdateSection, type UpdateSectionProps } from './update.ts';
 import { presentInjection, presentOpencodeInjection, type InjectionPart } from './injection.ts';
 import { presentShare, type ShareSettingsProps } from './share.ts';
@@ -322,6 +323,8 @@ export type SettingsProps = {
   injection: InjectionSettingsProps;
   summarizerTest: SummarizerTestDto | null;
   statusline: StatuslineStatusDto | null; usageAggregate: UsageAggregateDto | null;
+  /** RAM の節。まだ取れていなければ null。 */
+  ram: RamSectionProps | null;
   cloud: CloudSettingsProps;
   /** クラウド同期の節の中の、Claude Code の設定の同期（作り直した実装）。 */
   configSync: ConfigSyncSectionProps;
@@ -501,6 +504,7 @@ function presentToc(a: {
   t: Translate; language: Language; todo: { must: number; link: number }; cloud: CloudSettingsProps; cloudWord: string; cloudTone: string;
   sync: Store['sync']; notify: Store['notify']; readiness: boolean; summaryEngine: SummaryEngine; summarizerTest: SummarizerTestDto | null; sessionCount: number; retentionDays: number | null; now: number;
   update: UpdateSectionProps; desktop: boolean; usageAggregate: UsageAggregateDto | null; version: string;
+  ramState: { state: string; tone: 'default' | 'warn' };
   codex: CodexSettingsProps; opencode: OpencodeSettingsProps;
   /** 統括の設定。古いサーバは返さないので null で、目次に節を出さない。 */
   orchestrator: { on: boolean } | null;
@@ -530,6 +534,7 @@ function presentToc(a: {
     sessions: { state: a.retentionDays === null ? t('settings.toc.sessions', { n: a.sessionCount.toLocaleString('en-US') }) : t('settings.toc.sessionsRetention', { n: a.sessionCount.toLocaleString('en-US'), days: daysLabel(t, a.retentionDays) }), tone: 'default' },
     // セッションの数は、プロジェクト別の件数を足す（日ごとの件数は日をまたぐ会話を重ねて数える）。
     usage: a.usageAggregate === null ? checking : { state: t('settings.toc.usage', { n: a.usageAggregate.projects.reduce((n, p) => n + p.sessions, 0).toLocaleString('en-US') }), tone: 'default' },
+    ram: a.ramState,
     // デスクトップアプリの中では更新の状態、ブラウザではバージョンだけを言う。失敗と再起動待ちは注意の色にする（見出しのバッジの stop と warn）。
     about: a.desktop
       ? { state: a.update.tocState, tone: a.update.badge?.tone === 'stop' || a.update.badge?.tone === 'warn' ? 'warn' : 'default' }
@@ -664,6 +669,7 @@ export function presentSettings(state: State, store: Store, now: number = Date.n
     summaryEngine, summaryClaudeModel: s?.summaryClaudeModel ?? DEFAULT_SUMMARY_CLAUDE_MODEL,
     injection: { askStatusAtEnd: s?.askStatusAtEnd !== false, liveHints: s?.liveHints !== false, notifyUser: s?.notifyUser !== false, remoteControl: s?.remoteControl !== false, defaultModel: s?.defaultModel ?? null, full: presentInjection(t, { askStatusAtEnd: s?.askStatusAtEnd !== false, liveHints: s?.liveHints !== false, notifyUser: s?.notifyUser !== false }) },
     summaryHourlyCap: s?.summaryHourlyCap ?? 20,
+    ram: presentRam(store.ram, s?.ramLimitGb ?? null, t, now),
     contextBounds: { warnK: contextWarnTokensOf(s ?? {}) / 1000, alertK: contextAlertTokensOf(s ?? {}) / 1000 },
     summarizerTest: store.summarizerTest,
     statusline: store.statusline, usageAggregate: store.usageAggregate && { ...store.usageAggregate, projects: store.usageAggregate.projects.map((u) => { const p = u.projectId ? store.projects[u.projectId] : undefined; return p ? { ...u, name: projectDisplayName(p, t) } : u; }) },
@@ -676,7 +682,7 @@ export function presentSettings(state: State, store: Store, now: number = Date.n
     accounts: { list: accountList, colors: ACCOUNT_COLORS, peers: store.accounts?.peerLogins ?? [], peerResult: store.peerLogin },
     codexAccounts: { list: presentCodexAccounts(store, now), colors: ACCOUNT_COLORS },
     section: settingsSectionOf(at),
-    toc: presentToc({ t, language: storeLanguage(store), todo, cloud, cloudWord, cloudTone, sync, notify: store.notify, readiness: r !== null, summaryEngine, summarizerTest: store.summarizerTest, sessionCount: Object.keys(store.sessions).length, retentionDays: store.retention?.days ?? null, now, update, desktop: store.desktop, codex, opencode, usageAggregate: store.usageAggregate, version: store.version, orchestrator: s?.orchestrator !== undefined ? { on: s.orchestrator.enabled } : null }),
+    toc: presentToc({ t, language: storeLanguage(store), todo, cloud, cloudWord, cloudTone, sync, notify: store.notify, readiness: r !== null, summaryEngine, summarizerTest: store.summarizerTest, sessionCount: Object.keys(store.sessions).length, retentionDays: store.retention?.days ?? null, now, update, desktop: store.desktop, codex, opencode, usageAggregate: store.usageAggregate, version: store.version, ramState: ramTocState(store.ram, s?.ramLimitGb ?? null, t), orchestrator: s?.orchestrator !== undefined ? { on: s.orchestrator.enabled } : null }),
     update,
     language: { value: storeLanguage(store) },
     focus: at === 'accounts' || at === 'unsent' || isSettingsField(at) ? at : null,

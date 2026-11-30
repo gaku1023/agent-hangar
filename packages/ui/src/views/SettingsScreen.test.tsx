@@ -13,10 +13,11 @@ import { accountsFixture, codexAccountsFixture } from '../test/accounts.ts';
 import { pick } from '../test/pick.ts';
 import { shareOff } from '../test/share.ts';
 import { SettingsScreen } from './SettingsScreen.tsx';
+import { presentRam } from '../presenters/ram.ts';
 import { CopiedContext } from './primitives/CommandLine.tsx';
 import { setClientUserAgent, WINDOWS_UA } from '../test/client.ts';
 
-const TITLES: Record<SettingsSection, string> = { general: '一般', phone: 'スマホ', sessions: 'セッション', orchestrator: '統括', summary: '要約', cloud: 'クラウド同期', environment: '環境', usage: '使用量', agentClaude: 'Claude Code', agentCodex: 'Codex', agentOpencode: 'opencode', about: 'Hangar について' };
+const TITLES: Record<SettingsSection, string> = { general: '一般', phone: 'スマホ', sessions: 'セッション', orchestrator: '統括', summary: '要約', cloud: 'クラウド同期', environment: '環境', usage: '使用量', ram: 'RAM', agentClaude: 'Claude Code', agentCodex: 'Codex', agentOpencode: 'opencode', about: 'Hangar について' };
 const IDS = (Object.keys(TITLES) as SettingsSection[]).filter((id) => id !== 'orchestrator');
 
 /** 目次の 8 行。状態の文は presenter の試験（settingsToc.test.ts）が見るので、ここでは決まった文を置く。 */
@@ -67,7 +68,7 @@ const settingsProps = (over: Partial<SettingsProps> = {}): SettingsProps => ({
   injection: { askStatusAtEnd: true, liveHints: true, remoteControl: true, defaultModel: null, full: presentInjection(translator('ja'), { askStatusAtEnd: true, liveHints: true, notifyUser: true }) },
   summarizerTest: null,
   statusline: { command: 'bash ~/.claude/statusline.sh', scriptPath: '/h/.claude/statusline.sh', installed: false },
-  usageAggregate: { days: [{ day: '2026-09-18', inputTokens: 1200, outputTokens: 340, sessions: 2 }], projects: [{ projectId: 'p1', name: 'alpha', inputTokens: 1200, outputTokens: 340, costUsd: 1.5, sessions: 2 }] },
+  ram: null, usageAggregate: { days: [{ day: '2026-09-18', inputTokens: 1200, outputTokens: 340, sessions: 2 }], projects: [{ projectId: 'p1', name: 'alpha', inputTokens: 1200, outputTokens: 340, costUsd: 1.5, sessions: 2 }] },
   notifyRules: { quote: null, defaultText: '既定', rows: [], seed: { request: '', quote: '' } },
   cloud: { configured: false, url: null, state: 'off', stateLabel: '同期オフ', badge: { text: '同期オフ', tone: 'off' }, paused: false, limited: false, lastPullAt: '不明', pending: 0, sweepPending: null, skipped: [], devices: [], usage: null },
   configSync: configSyncProps(),
@@ -125,12 +126,12 @@ const typeAndLeave = (label: string, value: string) => {
 };
 
 describe('設定の目次（S1）', () => {
-  it('左の目次に 11 の節を並べ、各行に今の状態を 1 行添える', () => {
+  it('左の目次に 12 の節を並べ、各行に今の状態を 1 行添える', () => {
     render(ui(settingsProps()));
-    expect(toc().getAllByRole('button').map((b) => b.querySelector('.settings-toc-t')!.textContent)).toEqual(['一般', 'スマホ', 'セッション', '要約', 'クラウド同期ベータ', '環境', '使用量', 'Claude Code', 'Codexベータ', 'opencodeベータ', 'Hangar について']);
-    expect(toc().getAllByRole('button').map((b) => b.querySelector('.settings-toc-s')!.textContent)).toEqual(['確認中', '確認中', '確認中', '確認中', '同期オフ', '確認中', '確認中', '要修正 2', '確認中', '確認中', '確認中']);
+    expect(toc().getAllByRole('button').map((b) => b.querySelector('.settings-toc-t')!.textContent)).toEqual(['一般', 'スマホ', 'セッション', '要約', 'クラウド同期ベータ', '環境', '使用量', 'RAM', 'Claude Code', 'Codexベータ', 'opencodeベータ', 'Hangar について']);
+    expect(toc().getAllByRole('button').map((b) => b.querySelector('.settings-toc-s')!.textContent)).toEqual(['確認中', '確認中', '確認中', '確認中', '同期オフ', '確認中', '確認中', '確認中', '要修正 2', '確認中', '確認中', '確認中']);
     // ベータのバッジはクラウド同期の名前の横だけで、状態の段は潰さない。
-    expect(toc().getAllByRole('button').map((b) => b.querySelector('.tag-beta')?.textContent ?? null)).toEqual([null, null, null, null, 'ベータ', null, null, null, 'ベータ', 'ベータ', null]);
+    expect(toc().getAllByRole('button').map((b) => b.querySelector('.tag-beta')?.textContent ?? null)).toEqual([null, null, null, null, 'ベータ', null, null, null, null, 'ベータ', 'ベータ', null]);
     // 要修正は注意の色で言う。
     expect(toc().getByRole('button', { name: 'Claude Code、要修正 2' }).querySelector('.settings-toc-s')).toHaveAttribute('data-tone', 'warn');
   });
@@ -180,7 +181,7 @@ describe('設定の目次（S1）', () => {
   it('目次は上下の矢印で行を移り、開いている行だけが Tab の道に入る', () => {
     render(ui(at('sessions')));
     const rows = toc().getAllByRole('button');
-    expect(rows.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '-1', '0', '-1', '-1', '-1', '-1', '-1', '-1', '-1', '-1']);
+    expect(rows.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '-1', '0', '-1', '-1', '-1', '-1', '-1', '-1', '-1', '-1', '-1']);
     rows[2]!.focus();
     fireEvent.keyDown(rows[2]!, { key: 'ArrowDown' });
     expect(rows[3]).toHaveFocus();
@@ -192,7 +193,7 @@ describe('設定の目次（S1）', () => {
     fireEvent.keyDown(rows[0]!, { key: 'ArrowUp' });
     expect(rows[0]).toHaveFocus();
     fireEvent.keyDown(rows[0]!, { key: 'End' });
-    expect(rows[10]).toHaveFocus();
+    expect(rows[11]).toHaveFocus();
   });
   it('節を切り替えたら、ページをスクロールする枠の先頭へ戻す', () => {
     const scrollTo = vi.fn();
@@ -1478,7 +1479,7 @@ describe('設定の読む面', () => {
   // settings.css の .settings-group > section が白い面を敷く。節が直下から外れると、面が消える。
   it('どの節の中身も、右の節の直下に並ぶ', () => {
     for (const id of IDS) {
-      const { container, unmount } = render(ui(at(id, { cloud: cloudProps() })));
+      const { container, unmount } = render(ui(at(id, { cloud: cloudProps(), ram: presentRam({ physicalBytes: 64 * 1024 ** 3, limitBytes: null, items: [], at: 0 }, null, translator('ja'), 0) })));
       const root = container.querySelector('.settings-screen')!;
       expect(root.querySelectorAll('.settings-group > section').length, id).toBe(root.querySelectorAll('section').length);
       expect(root.querySelectorAll('.settings-group > section').length, id).toBeGreaterThan(0);

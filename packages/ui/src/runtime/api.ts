@@ -1,5 +1,5 @@
 import type { RemoteTabDto, AutoApprovalDto, OrchestratorOrigin, OrchestratorStateDto, PeerChatOpIn, PeerChatOpResult, PeerChatViewDto, ScheduleInput, SchedulePatch, PeerDeviceDto, PeerLaunchBody, PeerLaunchOutcomeDto } from '@agent-hangar/shared';
-import type { TranslateResultDto, AwayDto, HeldAskDto, HeldResolveBody } from '@agent-hangar/shared';
+import type { RamSnapshot, TranslateResultDto, AwayDto, HeldAskDto, HeldResolveBody } from '@agent-hangar/shared';
 import { LAUNCH_PREP_ASK_CODE, LAUNCH_PREP_CANCELLED_CODE } from '@agent-hangar/shared';
 import type { AccountLinkConflictDto, LinkConflictsDto, EditorMissingDto, EditorsDto, EditorTestDto, JoinApproverState, KnownEditorId, RecoveryKeyDraftDto, SetupGuideDto } from '@agent-hangar/shared';
 import type { GitDiffDto, GitDto, HeadlessPageDto, ProjectGitDto, SessionChangesDto, LocalPathDto, LocalPathOpenMode, SessionEditsDto, SessionLaunchSettingsDto } from '@agent-hangar/shared';
@@ -364,6 +364,9 @@ export type ApiClient = {
   /** 自動で入った適用の履歴を、見たことにする（POST /api/config-sync/history/seen）。 */
   configHistorySeen(): Promise<void>;
   // 会話の保持期間。書き込みは下見の指紋を添え、ほかで変わっていたら 409 で断られる。
+  /** RAM の使用量（GET /api/ram）と、hangar が起動したものを止める口（POST /api/ram/stop）。止めたあとの snapshot を返す。 */
+  ram(): Promise<RamSnapshot>;
+  stopRam(id: string): Promise<RamSnapshot>;
   retention(): Promise<RetentionDto>;
   retentionPreview(days: number): Promise<RetentionPreviewDto>;
   writeRetention(days: number, baseSha256: string): Promise<RetentionDto>;
@@ -612,6 +615,8 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     configPutOrder: (items) => call('/api/config-sync/apply-order', { method: 'PUT', body: JSON.stringify({ items }) }),
     configDeleteOrder: () => call('/api/config-sync/apply-order', { method: 'DELETE' }),
     configHistorySeen: () => call('/api/config-sync/history/seen', { method: 'POST' }),
+    ram: () => call('/api/ram'),
+    stopRam: (id) => post('/api/ram/stop', { id }),
     retention: () => call('/api/retention'),
     retentionPreview: (days) => post('/api/retention/preview', { days }),
     writeRetention: (days, baseSha256) => call('/api/retention', { method: 'PUT', body: JSON.stringify({ days, baseSha256 }) }),

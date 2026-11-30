@@ -355,6 +355,9 @@ export type UiAction =
   | { type: 'turn.open'; sessionId: SessionId; seq: number; runId: RunId | null; jump: { heads: string[]; index: number; from: 'top' | 'bottom' } | null }
   | { type: 'turn.latest'; sessionId: SessionId; runId: RunId | null }
   | { type: 'index.rebuild' }
+  // RAM の節。使用量を取り直す（画面が開いている間、数秒ごと）。stop は hangar が起動したものを止める（LM Studio はアンロード）。
+  | { type: 'ram.load' }
+  | { type: 'ram.stop'; id: string }
   | { type: 'overlay.close' }
   | { type: 'toast.dismiss'; id: string }
   // ウィンドウが背面にあるとき、入力待ちを OS やブラウザの通知で知らせるか。
