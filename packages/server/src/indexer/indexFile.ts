@@ -37,6 +37,20 @@ export function markTruncatedForReindex(db: Db): number {
 }
 
 /**
+ * markTruncatedForReindex を 1 度だけ回したことの印（settings_local）。
+ * 直すのは前の版の forgetTranscriptFile の壊れ方で、今の版は作らない。起動のたびに回すと、1 万ファイル分の相関した問い合わせで 1.2 秒かかった（2026-11-30 の実測）。
+ */
+export const TRUNCATED_REPAIR_DONE_KEY = 'truncated_reindex_repaired';
+
+/** 印が無ければ markTruncatedForReindex を回して印を置き、直した件数を返す。印があれば何もせず 0 を返す。 */
+export function repairTruncatedOnce(db: Db): number {
+  if (stmt(db, 'select 1 from settings_local where key = ?').get(TRUNCATED_REPAIR_DONE_KEY)) return 0;
+  const n = markTruncatedForReindex(db);
+  stmt(db, "insert into settings_local (key, value) values (?, '1') on conflict(key) do update set value = excluded.value").run(TRUNCATED_REPAIR_DONE_KEY);
+  return n;
+}
+
+/**
  * 索引化をやめたファイルの索引と行を消す。同じ位置のファイルは常に 1 つだけ索引化する前提に立つ。
  * keepUsage を立てると、日別の使用量（usage_daily）は残す。セッションの削除（sessions/trash.ts）が使う。
  * 実際に使った量なので、会話を消しても集計からは消さない。ゴミ箱から戻して索引し直すときは、先頭からの作り直しで同じファイル由来のぶんを消してから積むので、二重に数えない。

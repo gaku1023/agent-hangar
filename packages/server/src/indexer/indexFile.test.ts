@@ -6,7 +6,7 @@ import { openDb, type Db } from '../db/open.ts';
 import { listTranscriptFiles } from '../provider/claude-code/transcript/discover.ts';
 import { copyFixtureClaudeDir, SESSION_ALPHA } from '../../test/fixtures.ts';
 import { softDeleteShared, upsertShared } from '../db/shared.ts';
-import { forgetTranscriptFile, INDEXER_VERSION, markTruncatedForReindex } from './indexFile.ts';
+import { forgetTranscriptFile, INDEXER_VERSION, markTruncatedForReindex, repairTruncatedOnce } from './indexFile.ts';
 import { ensureSession, findSession } from './write.ts';
 import { indexFile } from '../../test/claudeIndex.ts';
 import type { Drift } from '../provider/claude-code/compat/types.ts';
@@ -441,6 +441,17 @@ describe('最後のツール呼び出し（session_activity）', () => {
     indexFile(db, alphaMain(), { deviceId: DEV });
     expect(count('select count(*) c from event_index where session_id = ? and parent_agent is null', sessionId)).toBe(17);
     expect(markTruncatedForReindex(db)).toBe(0);
+  });
+
+  // 前の版の壊れ方を直す一度きりの修理なので、起動のたびに 1 万ファイル分の問い合わせを回さない（1.2 秒かかった。2026-11-30 の実測）。
+  it('先頭の索引の修理は 1 度だけ回し、印のある DB では次から回さない', () => {
+    const { sessionId } = indexFile(db, alphaMain(), { deviceId: DEV });
+    db.prepare("delete from event_index where session_id = ? and parent_agent is null and seq < 5").run(sessionId);
+    expect(repairTruncatedOnce(db)).toBe(1);
+    indexFile(db, alphaMain(), { deviceId: DEV });
+    db.prepare("delete from event_index where session_id = ? and parent_agent is null and seq < 5").run(sessionId);
+    expect(repairTruncatedOnce(db)).toBe(0);
+    expect(db.prepare("select indexer_version v from transcript_files where agent_id is null").get()).toEqual({ v: INDEXER_VERSION });
   });
 
   it('サブエージェントのファイルを忘れても、主線の activity は残る', () => {
