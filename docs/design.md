@@ -11690,7 +11690,11 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   `answer_ask` は、`device` の付いた確認を peer chat の `answer` の op で元の PC へ運ぶ。`by: 'policy'` は断る（方針で押すのは確認が出た PC の統括だけ）。`by: 'user'` は手元と同じく利用者のターンだけである。元の PC の断りは `refused-by-setting`（その PC の `peerChatAcceptFromPeers` が切）と `peer-unreachable`（つながらない。答えが返らなかったときは `sent: true`）に読み替える。
   `send_to_session` は、統括のセッション別 URL からに限り、ほかの PC で動いている会話（ロックがある）へ peer chat の `send` の op で送る（`mcp/peerSessionTools.ts`）。起動元は問わない。`submit: false` は断る。元の PC は文をいつも保留に入れ、作業中と確認の待ちの間は渡さずに待つので、許可待ちでも断らない（同期したロックは遅れるので、答えた直後の送信を断ってしまったため。2026-11-30 の実物）。
   `stop_session` は、統括に限り、サイドバーのメニューの停止と同じ道（`peer/screenStop.ts`）でその PC へ停止を頼む。
-  `read_session_screen` と `wait_for_session` は、別の PC の会話を今までどおり断る。
+  `read_session_screen` と `wait_for_session` も、統括に限り、ほかの PC で動いている会話へ広げる（2026-11-30、`mcp/peerScreenTools.ts`）。統括でない会話からは今までどおり断る。
+  `read_session_screen` は、別の PC のターミナルの文字がこの PC に無いので、peer chat の見る側（見る人の ID は `orchestrator`、読み終えたらすぐ外す）で元の PC から最近の項目を読み、ターミナルに似せた行（`❯` 発言、`⏺` 返答とツール、`?` 確認と選択肢、思考は載せない）にして `screen` に入れる。返り値は `source: 'transcript'` と `device` を足し、`status` は peer chat の状態、`waiting_for` は答えていない確認の種類である。つながらなければ断る。
+  `wait_for_session` は、同期したロック（`live` と `liveAt`）をこの PC の DB で 1 秒ごとに見て待ち、終わったときに 1 回だけ見る側で最後の返答と確認の中身を読む。待つ間に元の PC へ往復しないのは、Worker の無料枠を待ちの長さに比例して使わないためである。
+  ターンの始まりの見分けは手元と同じ印（`noteTurnStart`）で、統括の `send_to_session` が別の PC へ送ったときにも残す。`liveAt` は元の PC の時計で書かれるので、送った時刻との比較は時計のずれが数秒の内であることを前提にする。
+  ロックが消えたら `failed`（`not_running`）、ロックが stale になったら `failed`（`peer_unreachable`）、使用制限で止まったら `failed`（`limit`）を返す。返り値は手元と同じ形に `device` を足し、`phase` は `status` から読む（別の PC の置き場の状態は見ない）。
 - **方針：** 設定の `permissionPolicy`（`{ text, autoTools, updatedAt }`、この PC だけで同期しない）。
   `null` のときは、ファイルの読み取りと検索（`Read`、`Glob`、`Grep`、`LS`）だけを許すものとして読む（`permissionAutoToolsOf`）。
   空の `autoTools` は何も許さない（既定には戻さない）。
