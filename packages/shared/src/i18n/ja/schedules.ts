@@ -16,6 +16,7 @@ export const schedulesJa: AreaDictionary<typeof schedulesKeys> = {
   'schedules.error.optionNotForClaude': '{option} は Claude Code の予定では指定できません',
   'schedules.error.notReady': '会話を再開しましたが、入力可能な状態になりませんでした',
   'schedules.error.accountGone': '予定に設定したアカウントが見つかりません。削除された可能性があります。予定のアカウントを選び直してください',
+  'schedules.error.launchPending': '準備の途中でユーザーの確認が必要になりました。確認待ちとして保存してあり、答えると会話が開始されます',
   'schedules.heading.title': '予定',
   'schedules.list.empty': '予定はありません',
   'schedules.action.new': '新しい予定',

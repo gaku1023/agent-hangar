@@ -1,4 +1,5 @@
 import type { NodeCheck } from '../config/node.ts';
+import type { LocalPathOpenWith } from '@agent-hangar/shared';
 import type { CodexStatusDto, CodexOptionsDto, CloudDevicesDto, CloudUsageDto, CompatDto, DeviceDto, DeviceOut, EditorsDto, EditorTestDto, KnownEditorId, IndexProgressDto, LaunchResultDto, LiveSessionDto, OpencodeOptionsDto, OpencodeStatusDto, ReadinessDto, ResumeHereConflictDto, ResumeHereReplaceDto, RetentionDto, RetentionPreviewDto, SettingsDto, ShellHookDto, SummarizerTestDto, SyncDiskShortDto, SyncSkippedDto, TerminalApp, UsageDto } from '@agent-hangar/shared';
 import type { Settings } from '../config/paths.ts';
 import type { Db } from '../db/open.ts';
@@ -57,8 +58,13 @@ export type ExternalApi = {
   testEditor(): Promise<EditorTestDto>;
   /** 既定のブラウザで URL を開く。アーティファクトの「開く」で使う。 */
   openUrl(url: string): Promise<void>;
-  /** 本文のローカルのパスを開く。open は既定のアプリ（フォルダは Finder）、reveal は Finder で選んで見せる。 */
-  openPath(o: { target: string; reveal: boolean }): Promise<void>;
+  /**
+   * 本文のローカルのパスを開く。open は既定のアプリ（フォルダは Finder）、reveal は Finder で選んで見せる。
+   * with が browser のときは既定のブラウザで開く。特定できなければ OS の既定で開き、fellBack を付ける。
+   */
+  openPath(o: { target: string; reveal: boolean; with?: LocalPathOpenWith }): Promise<{ opened: LocalPathOpenWith; fellBack?: true }>;
+  /** そのファイルを開けるアプリの表示名（右クリックのメニュー用）。特定できなければ null。 */
+  openTargets(target: string): Promise<{ osDefault: { name: string } | null; browser: { name: string } | null }>;
 };
 /**
  * 要約の受け付け方。
@@ -150,6 +156,8 @@ export type AppDeps = {
   peerAsks?: () => Record<string, import('@agent-hangar/shared').PeerChatAsk>;
   /** 画面が質問に答えたあと、その会話の確認を読み直して session.ask を流す（boot/askWatch.ts の check）。 */
   askChanged?: (sessionId: string) => void;
+  /** 使用制限のリセットの後に自動で続きを送った会話の束（sessions/limitResume.ts）。bootstrap が最初の状態として運び、画面が閉じる。無ければ運ばず、経路も持たない。 */
+  limitResumes?: { batches(): import('@agent-hangar/shared').LimitResumeBatchDto[]; dismiss(id: string): boolean };
   /** SSH のシェルタブ（remote/service.ts）。無ければ経路を持たず、bootstrap にも載せない。 */
   remoteShell?: Pick<import('../remote/service.ts').RemoteShellService, 'open' | 'close' | 'setHost' | 'tabs' | 'hosts'>;
   /** 保留の先頭を、走っているターンを中断して渡す（peer/chat/host.ts の rush）。端末の下のバナーのボタンが使う。無ければ経路を出さない。 */
@@ -293,6 +301,10 @@ export type AppDeps = {
   shareHome?: string;
   /** 別の PC へ起動する口（peer/caller.ts）。MCP の create_session の device と list_devices が使う。渡さなければ、別の PC は引けない。 */
   peerCall?: PeerCallDeps;
+  /** 呼び出し元の会話へ任意の文を入力として送る口（peer/outbox.ts の enqueueText）。MCP の起動の承認待ちの結果に使う。渡さなければ文は送らない。 */
+  callerText?: import('../mcp/tools.ts').ToolDeps['callerText'];
+  /** 別の PC を指定した起動の承認待ちに答える口と期限切れの後始末（boot/peer.ts）。渡さなければ、その行への答えを断る。 */
+  peerApproval?: import('../mcp/tools.ts').ToolDeps['peerApproval'];
   /** 別の PC の答えを取りに行く（PeerOutbox.sync）。ログインの頼み（POST /api/peer/account-login）が、待つ間に数秒ごとに回す。渡さなければ回さない。 */
   peerSync?: () => Promise<void>;
   /**

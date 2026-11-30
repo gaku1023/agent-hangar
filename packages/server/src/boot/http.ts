@@ -137,7 +137,7 @@ export function bootHttp(p: {
   /** 使っていない LM Studio のモデルの監視（server.ts で作る）。RAM の外す順に、最後に使った時刻を読む。 */
   idleUnload?: Pick<IdleUnloadWatch, 'lastUsedAt'>;
   /** 別の PC への起動の承認待ち（boot/peer.ts）。渡せば、承認の口と、MCP からの承認待ちの預け口を持つ。 */
-  peer?: Pick<PeerParts, 'syncNow'>;
+  peer?: Pick<PeerParts, 'syncNow' | 'callerText' | 'peerApproval'>;
   /** ほかの PC の会話の頼みを受ける部品（boot/peerChat.ts）。渡せば、bootstrap が保留を運ぶ。 */
   peerChat?: { host: Pick<PeerChatHost, 'queued' | 'local' | 'rush'>; asks: Pick<AskWatch, 'snapshot' | 'check'> };
   /** 統括への出来事の送り込み（boot/orchestratorFeed.ts）。渡せば、統括を新しい会話へ切り替えられる（申し送りと引き継ぎを渡す口）。 */
@@ -364,7 +364,7 @@ export function bootHttp(p: {
     codexOptions: (o) => codexOptions.get(o),
     // 「今すぐ試す」を、その会話が最後に動いた PC で起動する（peer/screenWake.ts）。
     ...(p.peer ? { wakeOwner: { ownerOf: (id: string) => ownerOf(home.db, home.device.id, id), wake: (id: string) => wakeOnOwner({ db: home.db, deviceId: home.device.id, peer: peerCallOf(), language: home.language, sync: () => p.peer!.syncNow() }, id) } } : {}),
-    ...(p.peer ? { peerSync: () => p.peer!.syncNow() } : {}),
+    ...(p.peer ? { peerSync: () => p.peer!.syncNow(), callerText: p.peer.callerText, peerApproval: p.peer.peerApproval } : {}),
     peerCall: {
       link: () => (sync.canCarryPeer() ? sync.peerLink() : null),
       workerOk: () => sync.canCarryPeer(),
@@ -373,6 +373,7 @@ export function bootHttp(p: {
       version: VERSION,
     },
     ...(p.peerChat ? { peerQueued: () => p.peerChat!.host.queued(), peerRush: (id: string) => p.peerChat!.host.rush(id) } : {}),
+    limitResumes: runs.limitResume,
     // 統括がこの PC の会話の質問に答える口。ほかの PC の答えと同じ答え手と記録を通す（同じ確認に 2 度打たない）。
     ...(p.peerChat ? { askLocal: p.peerChat.host.local, peerAsks: () => p.peerChat!.asks.snapshot(), askChanged: (id: string) => { p.peerChat!.asks.check(id); } } : {}),
     codexStatus: () => codex.status(),

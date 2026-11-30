@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Context, Hono } from 'hono';
-import { liveFilterOf, liveWithLimit, quietLive, splitFtsTokens, type PromoteResultDto, type SearchParamsDto, type SessionStateDto, type SessionStatus, type WakeOn, type LocalPathDto } from '@agent-hangar/shared';
+import { liveFilterOf, liveWithLimit, prepChoiceOf, quietLive, splitFtsTokens, type LaunchApprovalAnswer, type PromoteResultDto, type SearchParamsDto, type SessionStateDto, type SessionStatus, type WakeOn, type LocalPathDto, type OpenPathResultDto, type OpenTargetsDto, extOfPath, openWithFor, openWithOf } from '@agent-hangar/shared';
 import { touchRow } from '../../db/notify.ts';
 import { countHeadless, getProject, isHeadlessSql, listSessions } from '../../db/queries.ts';
 import { EDIT_TOOLS } from '../../indexer/write.ts';
@@ -27,13 +27,17 @@ import { confirmSessionState, getSessionState, rejectSessionState, setSessionMut
 import { parseWakeOn } from '../../event/validate.ts';
 import { readEvents, subagentIds } from '../../transcript/read.ts';
 import { errorText, MessageError, render, translatorOf } from '../../i18n/message.ts';
+import type { LaunchAnswerOutcome } from '../../mcp/launchApprovalTools.ts';
 import type { AppDeps, LanguageDeps } from '../deps.ts';
 import { BODY_LIMITS, editorOptsOf, externalOf, isEnoent, numberOr, readJson, sessionOf, tooLargeResult } from './common.ts';
 import { wokeSince } from '../../sessions/wake.ts';
 import { wakePaused } from '../../sessions/wakePaused.ts';
 
 /** セッションの経路が使う依存。 */
-export type SessionRouteDeps = Pick<AppDeps, 'db' | 'deviceId' | 'live' | 'runs' | 'summary' | 'promote' | 'external' | 'token' | 'digester' | 'overlapRefresh' | 'trash' | 'schedules' | 'events' | 'retention' | 'wakeOwner' | 'askLocal'> & LanguageDeps;
+export type SessionRouteDeps = Pick<AppDeps, 'db' | 'deviceId' | 'live' | 'runs' | 'summary' | 'promote' | 'external' | 'token' | 'digester' | 'overlapRefresh' | 'trash' | 'schedules' | 'events' | 'retention' | 'wakeOwner' | 'askLocal' | 'settings'> & LanguageDeps & {
+  /** 起動の承認待ちに答える（mcp/launchApprovalTools.ts の answerLaunchApproval）。MCP と同じ組み立て（http/app.ts）が渡す。無ければ答えを断る。 */
+  launchAnswer?: (id: string, answer: LaunchApprovalAnswer) => Promise<LaunchAnswerOutcome>;
+};
 
 /** セッションの状態として受け付ける値。Active は null で表す。 */
 const SESSION_STATUSES = new Set(['paused', 'done', 'archived']);
@@ -220,14 +224,38 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     if (!s) return c.json({ error: tr('session.error.notFound') }, 404);
     const b = await readJson(c, BODY_LIMITS.default);
     if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
-    const v = (b.value ?? {}) as { path?: unknown; mode?: unknown };
+    const v = (b.value ?? {}) as { path?: unknown; mode?: unknown; with?: unknown };
     const mode = v.mode === 'reveal' || v.mode === 'run' ? v.mode : v.mode === 'open' ? 'open' : null;
     if (typeof v.path !== 'string' || mode === null) return c.json({ error: tr('common.field.required', { field: 'path' }) }, 400);
+    if (v.with !== undefined && v.with !== 'os' && v.with !== 'browser') return c.json({ error: tr('common.field.required', { field: 'with' }) }, 400);
     const r = s.remoteOnly ? null : resolveLocalPath(v.path, { home: os.homedir() });
     const target = r && r.length === v.path.length ? expandLocalPath(v.path, os.homedir()) : null;
     if (!r || target === null) return c.json({ error: tr('session.localPath.missing') }, 404);
     if (r.kind === 'exec' && mode === 'open') return c.json({ error: tr('session.localPath.needsRun') }, 409);
-    return external(c, () => deps.external.openPath({ target, reveal: mode === 'reveal' }), true);
+    // 開き先を選べるのは、ふつうのファイルを open で開くときだけ。拡張子は確かめ直したパスから取る（画面の言う拡張子は信じない）。
+    const choosable = mode === 'open' && (r.kind === 'file' || r.kind === 'page');
+    const to: 'os' | 'browser' = choosable ? (v.with ?? openWithFor(openWithOf(deps.settings().openWith), target) ?? 'os') : 'os';
+    return external(c, async (): Promise<OpenPathResultDto> => {
+      const o = await deps.external.openPath({ target, reveal: mode === 'reveal', with: to });
+      return { ok: true, opened: o.opened, ...(o.fellBack ? { fellBack: true as const } : {}) };
+    });
+  });
+  // 右クリックのメニュー用。そのファイルの今の開き先と、選べるアプリの表示名を返す。フォルダと実行ファイルには選ばせない。
+  api.post('/sessions/:id/open-targets', async (c) => {
+    const s = session(c.req.param('id'));
+    if (!s) return c.json({ error: tr('session.error.notFound') }, 404);
+    const b = await readJson(c, BODY_LIMITS.default);
+    if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
+    const v = (b.value ?? {}) as { path?: unknown };
+    if (typeof v.path !== 'string') return c.json({ error: tr('common.field.required', { field: 'path' }) }, 400);
+    const r = s.remoteOnly ? null : resolveLocalPath(v.path, { home: os.homedir() });
+    const target = r && r.length === v.path.length ? expandLocalPath(v.path, os.homedir()) : null;
+    if (!r || target === null) return c.json({ error: tr('session.localPath.missing') }, 404);
+    if (r.kind !== 'file' && r.kind !== 'page') return c.json({ ext: null, current: 'os', osDefault: null, browser: null } satisfies OpenTargetsDto);
+    return external(c, async (): Promise<OpenTargetsDto> => {
+      const t = await deps.external.openTargets(target);
+      return { ext: extOfPath(target), current: openWithFor(openWithOf(deps.settings().openWith), target) ?? 'os', osDefault: t.osDefault, browser: t.browser };
+    });
   });
 
   // セッションのノート（PATCH /sessions/:id の memo）は 0.4.0 で外した。書く口は無い。
@@ -380,6 +408,15 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
   api.post('/delete-approvals/:id/approve', async (c) => c.json({ outcome: await approveDeleteApproval(db, deps.trash, c.req.param('id')) }));
   api.post('/delete-approvals/:id/reject', (c) => c.json({ ok: rejectDeleteApproval(db, c.req.param('id'), Date.now()) }));
   api.post('/delete-approvals/:id/dismiss', (c) => c.json({ ok: dismissDeleteApproval(db, c.req.param('id')) }));
+  // MCP の起動の承認待ち（#882）への答え。body は { choice } か { cancel: true }。答えられるのは画面とスマホだけで、MCP のツールには出さない。
+  api.post('/launch-approvals/:id/answer', async (c) => {
+    const b = await readJson(c, BODY_LIMITS.default);
+    if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
+    const v = b.value as { choice?: unknown; cancel?: unknown } | null;
+    const answer: LaunchApprovalAnswer | null = v?.cancel === true ? { cancel: true } : v && typeof v.choice === 'object' && v.choice !== null && !Array.isArray(v.choice) ? { choice: prepChoiceOf(v.choice) } : null;
+    if (!answer || !deps.launchAnswer) return c.json({ error: tr('http.request.badShape') }, 400);
+    return c.json({ outcome: await deps.launchAnswer(c.req.param('id'), answer) });
+  });
   // 開いたら既読。未読の行を消して画面へ配る。行が無ければ何もしない。
   api.post('/sessions/:id/seen', (c) => {
     markSeen(db, c.req.param('id'));

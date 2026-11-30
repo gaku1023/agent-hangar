@@ -5,6 +5,7 @@ import type { Settings } from '../config/paths.ts';
 import { ToolVersions } from '../config/readiness.ts';
 import type { ExternalApi } from '../http/deps.ts';
 import { openTargetCommand } from '../platform/browser.ts';
+import { browserOpenCommand, createDefaultApps } from '../platform/defaultApps.ts';
 import { openPathCommand } from '../sessions/localPaths.ts';
 import { breakawayExec } from './breakaway.ts';
 import { currentEditor, defaultEditorHost, detectEditors, planEditorLaunch, type EditorHost, type EditorTarget } from './editors.ts';
@@ -54,6 +55,7 @@ export function createExternalApi(o: {
   const exec = platform === 'win32' && o.launcher
     ? breakawayExec(direct, o.launcher, { onLauncherFailed: (reason) => { console.warn(`[external] could not start the launcher (${reason}); opening apps directly from now on`); } })
     : direct;
+  const apps = createDefaultApps({ exec: direct, platform });
   const host = () => o.host ?? defaultEditorHost();
   const versions = new ToolVersions(3000);
   const version = o.version ?? ((file: string) => versions.get(file, ['--version']));
@@ -121,11 +123,24 @@ export function createExternalApi(o: {
       const r = await exec(c.file, c.args, platform === 'win32' ? { untilExit: true } : undefined);
       if (r.code !== 0) throw new Error(r.stderr.trim() || `${c.file} exit ${r.code}`);
     },
-    openPath: async ({ target, reveal }) => {
-      const c = openPathCommand(target, reveal ? 'reveal' : 'open', platform);
-      const r = await exec(c.file, c.args, platform === 'win32' ? { untilExit: true } : undefined);
-      // explorer.exe は開けたときも 1 で終わる。Windows は終わりの番号を見ない。
-      if (r.code !== 0 && platform !== 'win32') throw new Error(r.stderr.trim() || `${c.file} exit ${r.code}`);
+    openPath: async ({ target, reveal, with: to }) => {
+      const run = async (c: { file: string; args: string[] }) => {
+        const r = await exec(c.file, c.args, platform === 'win32' ? { untilExit: true } : undefined);
+        // explorer.exe は開けたときも 1 で終わる。Windows は終わりの番号を見ない。
+        if (r.code !== 0 && platform !== 'win32') throw new Error(r.stderr.trim() || `${c.file} exit ${r.code}`);
+      };
+      let fellBack = false;
+      if (!reveal && to === 'browser') {
+        const b = await apps.browser();
+        if (b) {
+          await run(browserOpenCommand(b, target, platform));
+          return { opened: 'browser' as const };
+        }
+        fellBack = true;
+      }
+      await run(openPathCommand(target, reveal ? 'reveal' : 'open', platform));
+      return fellBack ? { opened: 'os' as const, fellBack: true as const } : { opened: 'os' as const };
     },
+    openTargets: async (target) => ({ osDefault: await apps.osDefault(target).catch(() => null), browser: await apps.browser().then((b) => (b ? { name: b.name } : null)).catch(() => null) }),
   };
 }

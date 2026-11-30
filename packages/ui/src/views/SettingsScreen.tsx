@@ -9,6 +9,7 @@ import { isComposing } from './ime.ts';
 import { MuxSection } from './MuxSection.tsx';
 import { ResidentSettings } from './ResidentSettings.tsx';
 import { EditorSettings } from './EditorSettings.tsx';
+import { OpenWithSettings } from './OpenWithSettings.tsx';
 import { OrchestratorSettings } from './OrchestratorSettings.tsx';
 import { InjectionSettings } from './InjectionSettings.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
@@ -336,6 +337,8 @@ export function SettingsScreen(props: SettingsProps) {
         control={<Segmented label={t('settings.general.terminal.title')} value={props.terminalApp} options={props.terminalOptions.map((o) => ({ ...o, lead: <Icon name={TERMINAL_ICON[o.value]} /> }))} onChange={(v) => setNow({ terminalApp: v as TerminalApp })} />} />
       {/* エディタ。ターミナルアプリと同じく好みで選ぶものなので、その下に置く（試作の 1-1 の A）。 */}
       <EditorSettings editor={props.editor} mark={props.save.editor} open={props.focus === 'editor'} />
+      {/* エディタの下に、パスの開き先。 */}
+      <OpenWithSettings table={props.openWith ?? {}} />
     </section>
   );
   // 新しいセッションを起動するときの既定（2026-10-25 の並び替えで、連携とツールの節から集めた）。どれも選んだ時点で保存する。
@@ -356,6 +359,14 @@ export function SettingsScreen(props: SettingsProps) {
       {/* 起動のときに claude へ付ける --remote-control（試作 B1）。 */}
       <SetRow title={t('settings.label.remoteControl')} info={t('settings.integrations.inject.remoteControl.desc')}
         control={<Switch label={t('settings.label.remoteControl')} checked={props.injection.remoteControl} onChange={(next) => setNow({ remoteControl: next })} />} />
+    </section>
+  );
+  // 使用制限のリセットの後に、hangar が続きの指示を自動で送るか。押した時点で保存する。補助の説明文は足さない。
+  const claudeLimit = (
+    <section aria-label={t('settings.agents.claude.limit.title')}>
+      <h3 className="h2">{t('settings.agents.claude.limit.title')}</h3>
+      <SetRow title={t('settings.label.limitAutoResume')}
+        control={<Switch label={t('settings.label.limitAutoResume')} checked={props.injection.limitAutoResume !== false} onChange={(next) => setNow({ limitAutoResume: next })} />} />
     </section>
   );
   // hangar が claude への指示ではなく自分で行うこと（試作の 5 節の案 A）。押した時点で保存する。次の見回りから効く。
@@ -517,6 +528,7 @@ export function SettingsScreen(props: SettingsProps) {
       {lead('settings.agents.claude.lead')}
       {showAccounts && <AccountSettings {...props.accounts} />}
       {claudeDefaults}
+      {claudeLimit}
       <InjectionSettings injection={props.injection} />
       {retention}
       {/* 互換のずれは利用者が直せるものではないので、todo には数えない（目次の状態も要修正にしない）。 */}

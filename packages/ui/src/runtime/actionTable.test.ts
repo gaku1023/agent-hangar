@@ -5,7 +5,7 @@ import { applyHeadlessPage, initialStore, type Store } from '../store/store.ts';
 import { accountsFixture } from '../test/accounts.ts';
 import { fakeApiExtras } from '../test/fakeApi.ts';
 import { EditorMissingApiError, type ApiClient } from './api.ts';
-import { FELL_BACK, FELL_BACK_WINDOWS, LONG_TOAST_MS, actionCall, actionTable, isTableAction, type TableAction } from './actionTable.ts';
+import { FELL_BACK, FELL_BACK_WINDOWS, LONG_TOAST_MS, OPEN_FELL_BACK, actionCall, actionTable, isTableAction, type TableAction } from './actionTable.ts';
 
 /** 表が使う API だけの偽物。表に無い API を呼べば、型が合わなくなるか、無い関数を呼んで落ちる。 */
 function fakeApi(over: Partial<ApiClient> = {}): ApiClient {
@@ -45,7 +45,7 @@ describe('表の鍵', () => {
   it('表に載っているのは、API を 1 回呼ぶだけの UiAction である', () => {
     expect(Object.keys(actionTable).sort()).toEqual([
       'account.add.preview', 'account.choose', 'account.login', 'account.login.cancel', 'account.login.code', 'account.peerLogin', 'account.refresh', 'account.update', 'accounts.load',
-      'artifact.add', 'artifact.open', 'artifact.openEditor', 'away.back', 'away.load', 'away.toggle', 'codex.options', 'configSync.history.seen', 'configSync.order.cancel', 'configSync.unsent.send', 'deleteApproval.answer', 'editor.test', 'editors.load', 'events.approve', 'events.claim', 'events.create', 'events.load', 'events.remove', 'folder.inspect', 'git.changes.load', 'git.diff.load', 'git.edits.load', 'heldAsk.load', 'heldAsk.resolve', 'heldEvents.load', 'heldEvents.run', 'instructions.load', 'instructions.openEditor', 'launchPrep.cancel', 'localPath.open',
+      'artifact.add', 'artifact.open', 'artifact.openEditor', 'away.back', 'away.load', 'away.toggle', 'codex.options', 'configSync.history.seen', 'configSync.order.cancel', 'configSync.unsent.send', 'deleteApproval.answer', 'editor.test', 'editors.load', 'events.approve', 'events.claim', 'events.create', 'events.load', 'events.remove', 'folder.inspect', 'git.changes.load', 'git.diff.load', 'git.edits.load', 'heldAsk.load', 'heldAsk.resolve', 'heldEvents.load', 'heldEvents.run', 'instructions.load', 'instructions.openEditor', 'launchApproval.answer', 'launchPrep.cancel', 'limitResume.dismiss', 'localPath.open',
       'opencode.options', 'opencode.providers.custom', 'opencode.providers.disconnect', 'opencode.providers.key', 'opencode.providers.load', 'opencode.providers.login', 'opencode.providers.login.cancel', 'opencode.providers.login.code', 'opencode.providers.login.poll', 'opencode.providers.model',
       'overlap.dismiss', 'peerQueue.rush', 'project.git.load', 'project.headless.load', 'project.openEditor', 'project.openTerminalApp', 'project.rename', 'project.setStatus',
       'schedule.delete', 'schedule.run', 'session.delete', 'session.move', 'session.openEditor', 'session.openFile', 'session.openTerminalApp', 'session.state.reject', 'setupGuide.openEditor', 'share.preview', 'summarizer.test', 'summary.regenerate',
@@ -103,6 +103,15 @@ describe('セッション', () => {
     expect([a.toast, b.toast]).toEqual([null, null]);
     const c = await runRow({ type: 'session.openTerminalApp', runId: 'r1' }, fakeApi({ openTerminalApp: vi.fn(async () => ({ app: 'terminal' as const, fellBack: true })) }));
     expect(c.toast).toBe(FELL_BACK);
+  });
+  it('パスを開く。メニューで選んだ開き先を渡し、既定のブラウザが無く既定のアプリで開いたときだけ、長く出す知らせを出す', async () => {
+    const api = fakeApi();
+    const a = await runRow({ type: 'localPath.open', sessionId: 's1', path: '/d/a.pdf', mode: 'open', withApp: 'browser' }, api);
+    expect(vi.mocked(api.openLocalPath).mock.calls).toEqual([['s1', '/d/a.pdf', 'open', 'browser']]);
+    expect(a.toast).toBeNull();
+    const b = await runRow({ type: 'localPath.open', sessionId: 's1', path: '/d/a.pdf', mode: 'open' }, fakeApi({ openLocalPath: vi.fn(async () => ({ ok: true as const, opened: 'os' as const, fellBack: true as const })) }));
+    expect(b.toast).toBe(OPEN_FELL_BACK);
+    expect(b.toastHoldMs).toBe(LONG_TOAST_MS);
   });
   it('Windows Terminal が無く既定のターミナルに落ちたときは、Windows の文で知らせる', async () => {
     const c = await runRow({ type: 'session.openTerminalApp', runId: 'r1' }, fakeApi({ openTerminalApp: vi.fn(async () => ({ app: 'windowsDefault' as const, fellBack: true })) }));
@@ -453,6 +462,16 @@ describe('閉じている間に溜まったイベントの通知カード', () =
   it('選びを送ったあとの読み直しだけが失敗しても、送った分は済んでいるので通知カードは下げる', async () => {
     const r = await runRow({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'skip' }] }, fakeApi({ runHeldEvents: vi.fn(async () => ({ ok: true })), heldEvents: vi.fn(async () => { throw new Error('down'); }) }), { ...ready(), heldEvents: held });
     expect(r.store.heldEvents).toEqual([]);
+  });
+});
+
+describe('自動で続行の束を閉じる', () => {
+  it('束の id で API を呼び、その束を Store から外す', async () => {
+    const dismissLimitResume = vi.fn(async () => ({ ok: true }));
+    const b = (id: string) => ({ id, kind: 'weekly' as const, resetsAt: 1, at: 2, sessions: [] });
+    const r = await runRow({ type: 'limitResume.dismiss', id: 'b1' }, fakeApi({ dismissLimitResume }), { ...initialStore(), limitResumes: [b('b1'), b('b2')] });
+    expect(dismissLimitResume.mock.calls).toEqual([['b1']]);
+    expect(r.store.limitResumes.map((x) => x.id)).toEqual(['b2']);
   });
 });
 

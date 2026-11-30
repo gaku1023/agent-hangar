@@ -572,6 +572,20 @@ describe('hotSessions（集計が見る会話だけの並び）', () => {
   });
 });
 
+describe('自動で続行の束', () => {
+  const b = { id: 'b1', kind: 'five_hour' as const, resetsAt: 1, at: 2, sessions: [{ id: 's1', name: 'a' }] };
+  it('bootstrap の limitResumes を入れ、無ければ空として読む', () => {
+    expect(applyBootstrap(initialStore(), { ...boot, limitResumes: [b] }).limitResumes).toEqual([b]);
+    expect(applyBootstrap(initialStore(), boot).limitResumes).toEqual([]);
+  });
+  it('limitResume.update は束の一覧を置き換え、同じ中身なら同じ Store を返す', () => {
+    const s1 = applyServerEvent(initialStore(), { type: 'limitResume.update', batches: [b] });
+    expect(s1.limitResumes).toEqual([b]);
+    expect(applyServerEvent(s1, { type: 'limitResume.update', batches: [{ ...b }] })).toBe(s1);
+    expect(applyServerEvent(s1, { type: 'limitResume.update', batches: [] }).limitResumes).toEqual([]);
+  });
+});
+
 describe('任せる・仮に進んだ質問の事象', () => {
   it('away.changed は away を置き、同じ値なら Store を動かさない', () => {
     const a = { on: true, since: 1, by: 'timeout' as const, deferAt: null };

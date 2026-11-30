@@ -58,6 +58,8 @@ function MdLink(props: { href: string; children: ReactNode }) {
 export const LocalPathResolverContext = createContext<LocalPathResolver | null>(null);
 /** パスをリンクにしてよい会話。この PC で動いている会話の画面だけが渡す。無ければパスは文字のまま描く。 */
 export const LocalPathSessionContext = createContext<string | null>(null);
+/** パスの右クリックのメニューを出す口（runtime/openMenu.ts の createOpenMenu）。Root が渡す。 */
+export const OpenMenuContext = createContext<((o: { x: number; y: number; sessionId: string; path: string }) => void) | null>(null);
 
 const PATH_ICON: Record<LocalPathKind, IconName> = { dir: 'folder', file: 'log', page: 'appWindow', exec: 'shell' };
 
@@ -79,6 +81,7 @@ function MdPathLink(props: { resolver: LocalPathResolver; sessionId: string; tex
   const { resolver, sessionId, text } = props;
   const emit = useEmit();
   const t = useT();
+  const openMenu = useContext(OpenMenuContext);
   const dto = useSyncExternalStore(resolver.subscribe, () => resolver.get(sessionId, text));
   useEffect(() => { resolver.request(sessionId, text); }, [resolver, sessionId, text]);
   const [asking, setAsking] = useState(false);
@@ -104,8 +107,15 @@ function MdPathLink(props: { resolver: LocalPathResolver; sessionId: string; tex
     send('open');
   };
   const choose = (mode: 'reveal' | 'run') => { setAsking(false); send(mode); };
+  // 右クリックで開き先のメニュー。拡張子の無いもの（フォルダ、実行するファイル）には何も足さない。
+  const context = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!openMenu || (dto.kind !== 'file' && dto.kind !== 'page')) return;
+    e.preventDefault();
+    setAsking(false);
+    openMenu({ x: e.clientX, y: e.clientY, sessionId, path: target });
+  };
   const link = (
-    <a className="md-path" href="#" title={target} data-kind={dto.kind} onClick={click}>
+    <a className="md-path" href="#" title={target} data-kind={dto.kind} onClick={click} onContextMenu={context}>
       <Icon name={PATH_ICON[dto.kind]} />
       <HlRange text={text} from={0} to={dto.length} />
     </a>

@@ -73,5 +73,7 @@ export const launchPrepKeys = {
   'launchPrep.error.modelNotOnDeviceNone': ['model', 'device'],
   'launchPrep.error.listMore': ['list', 'n'],
   'launchPrep.device.thisPc': [],
+  'launchPrep.approval.cancel': [],
+  'launchPrep.approval.launching': [],
   'launchPrep.error.serverDown': ['name', 'url'],
 } as const satisfies MessageSpec;

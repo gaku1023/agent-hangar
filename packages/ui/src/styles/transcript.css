@@ -224,3 +224,14 @@
 .tr-flash > * { border-radius: var(--r-lg); animation: tr-flash var(--dur-flash) var(--ease-out) var(--dur-exit) both; }
 @keyframes tr-flash { 0% { box-shadow: 0 0 0 3px #ffd35c; background-color: #fff3c4; } 100% { box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { .tr-flash > * { animation: none; box-shadow: 0 0 0 2px #ffd35c; } }
+/* パスの右クリックのメニュー（runtime/openMenu.ts）。端末は React の外なので、押した所に画面へ固定して出す。 */
+.open-menu { position: fixed; z-index: 1000; min-width: 220px; padding: calc(var(--u) * 1.25); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(30, 40, 90, 0.14); transform-origin: top left; }
+.open-menu-row { display: flex; align-items: center; gap: calc(var(--u) * 2); width: 100%; padding: calc(var(--u) * 1.5) calc(var(--u) * 2); border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.open-menu-row:hover, .open-menu-row:focus-visible { background: var(--surface-2); }
+.open-menu-chk { width: 14px; text-align: center; color: var(--accent); font-weight: 700; }
+.open-menu-ic { display: grid; place-items: center; width: 18px; height: 18px; flex: none; border-radius: 5px; background: var(--line-strong); color: var(--ink-2); font-size: var(--fs-xs); }
+.open-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-menu-sep { height: 1px; margin: calc(var(--u) * 1) calc(var(--u) * 0.5); background: var(--line); }
+.open-menu-remember { overflow: hidden; }
+.open-menu-remember-row { display: flex; align-items: center; gap: calc(var(--u) * 2); padding: calc(var(--u) * 1.5) calc(var(--u) * 2); color: var(--ink-2); }
+.open-menu-remember-label { flex: 1; }

@@ -193,6 +193,8 @@ export type UiAction =
   // 印を 1 度だけ使って下げる。
   | { type: 'wakeGlow.seen'; id: string }
   | { type: 'deleteApproval.answer'; id: string; answer: 'approve' | 'reject' | 'dismiss' }
+  | { type: 'launchApproval.answer'; id: string; answer: import('./api.ts').LaunchApprovalAnswer }
+  | { type: 'limitResume.dismiss'; id: string }
   /** ほかの PC から保留した文を、走っているターンを中断して渡す（端末の下のバナー）。 */
   | { type: 'peerQueue.rush'; sessionId: string }
   /** フォルダの信頼の確認（会話の前に出る）への答え。key は選択肢の key（Yes が 1、No が 2）。確認の askId は押したときに取り直す。 */
@@ -241,7 +243,7 @@ export type UiAction =
   // line は差分から開くときの行。
   | { type: 'session.openFile'; sessionId: SessionId; path: string; line?: number; once?: KnownEditorId }
   /** 返答の本文のローカルのパスを開く。mode は LocalPathOpenMode と同じ。 */
-  | { type: 'localPath.open'; sessionId: SessionId; path: string; mode: 'open' | 'reveal' | 'run' }
+  | { type: 'localPath.open'; sessionId: SessionId; path: string; mode: 'open' | 'reveal' | 'run'; /** 右クリックのメニューで選んだ開き先（1 回だけ。表は変えない）。 */ withApp?: 'os' | 'browser' }
   // git の表示（0.5.0）。watch は、見えている行のセッションの git を取ってほしいという知らせで、key は出した場所（一覧、セッション画面）。空の並びで取り下げる。
   // load は差分の一覧、1 つのファイルの差、そのファイルへの編集、プロジェクトのブランチと worktree を読む。
   | { type: 'git.watch'; key: string; sessionIds: SessionId[] }

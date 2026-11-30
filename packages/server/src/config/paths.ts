@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { deferAskOf, type DeferAskSetting, isContextTokens, isCodexInjection, orchestratorOf, voiceOf, type VoiceSetting, permissionPolicyOf, type PermissionPolicy, type OrchestratorSetting, type CodexInjection, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_EDITOR, DEFAULT_SUMMARY_CLAUDE_MODEL, defaultTerminalApp, editorSettingOf, isAutoDoneIdleDays, isIdleUnload, isRamLimitGb, isLanguage, isLocalContext, isModelName, isOpencodeInjection, isSummaryEngine, newId, notifyPreferenceOf, type NotifyPreference, providerPrepsOf, terminalAppFor, type AutoDoneIdleDays, type ConfigApproval, isConfigKindsPatch, type ConfigKinds, type EditorSetting, type Language, type OpencodeInjection, type ProviderPrep, type SummaryEngine, type TerminalApp } from '@agent-hangar/shared';
+import { deferAskOf, type DeferAskSetting, isContextTokens, isCodexInjection, orchestratorOf, voiceOf, type VoiceSetting, permissionPolicyOf, type PermissionPolicy, type OrchestratorSetting, type CodexInjection, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_EDITOR, DEFAULT_SUMMARY_CLAUDE_MODEL, defaultTerminalApp, editorSettingOf, isAutoDoneIdleDays, isIdleUnload, isRamLimitGb, isLanguage, isLocalContext, isModelName, isOpencodeInjection, isSummaryEngine, newId, notifyPreferenceOf, type NotifyPreference, providerPrepsOf, openWithOf, type OpenWithTable, terminalAppFor, type AutoDoneIdleDays, type ConfigApproval, isConfigKindsPatch, type ConfigKinds, type EditorSetting, type Language, type OpencodeInjection, type ProviderPrep, type SummaryEngine, type TerminalApp } from '@agent-hangar/shared';
 import { isLoose } from '../platform/secure.ts';
 import { decideLanguage, osDisplayLanguage } from '../i18n/osLanguage.ts';
 import { migrateConfigKinds } from '../sync/config/kindMigration.ts';
@@ -106,6 +106,11 @@ export type Settings = {
    */
   autoPark?: boolean;
   /**
+   * 使用制限のリセットの後、Claude Code が自動で続けなかった会話に、hangar が続きの指示を自動で送るか（sessions/limitResume.ts）。既定は入り。
+   * この PC の run の会話だけが対象で、この PC だけの設定（同期しない）。次の巡回から効く。
+   */
+  limitAutoResume?: boolean;
+  /**
    * hangar が起動する claude に `--remote-control <名前>` を足し、スマホの Claude アプリや claude.ai/code から開けるようにするか。既定は入り。
    * 足すのは claude.ai のログインのアカウントだけで、API キーなどでは入りでも足さない（launch/remoteControl.ts）。次に起動する claude から効く。
    * 読み方は askStatusAtEnd と同じで、false のときだけ切りとして読む。
@@ -165,6 +170,8 @@ export type Settings = {
   contextAlertTokens?: number;
   /** opencode の接続先ごとの準備のコマンド（起動前の準備）。この PC だけの設定で、同期しない。項目が無いうちは準備なしとして読む。読む側は providerPrepsOf を通す（null の項目は捨てる）。 */
   opencodeProviderPrep?: Record<string, ProviderPrep | null>;
+  /** パスの開き先（拡張子ごと、openWith.ts）。2 台で同期する。項目が無いうちは表なし（OS の既定）として読む。読む側は openWithOf を通す。 */
+  openWith?: OpenWithTable;
   /** ほかの PC の画面からの送信（peer chat）を受けるか。この PC だけの設定で、同期しない。項目が無いうちは入りとして読む（peerChatAcceptOf）。 */
   peerChatAcceptFromPeers?: boolean;
   /** スマホの会話のページからの送信を受けるか。この PC だけの設定で、同期しない。項目が無いうちは入りとして読む（phoneChatAcceptOf）。 */
@@ -281,6 +288,7 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   if (typeof s.autoDone !== 'boolean') s.autoDone = true;
   if (!isAutoDoneIdleDays(s.autoDoneIdleDays)) s.autoDoneIdleDays = DEFAULT_AUTO_DONE_IDLE_DAYS;
   if (typeof s.autoPark !== 'boolean') s.autoPark = true;
+  if (s.limitAutoResume !== undefined && typeof s.limitAutoResume !== 'boolean') delete s.limitAutoResume;
   if (typeof s.remoteControl !== 'boolean') s.remoteControl = true;
   // opencode の項目は既定の設定に無いので、手で書き換えた値は捨てて、無い項目（既定）として読ませる。
   if (s.codexEnabled !== undefined && typeof s.codexEnabled !== 'boolean') delete s.codexEnabled;
@@ -296,6 +304,7 @@ export function loadSettings(home: string, platform: NodeJS.Platform = process.p
   if (s.ramLimitGb !== undefined && !isRamLimitGb(s.ramLimitGb)) delete s.ramLimitGb;
   for (const k of ['contextWarnTokens', 'contextAlertTokens'] as const) if (s[k] !== undefined && !isContextTokens(s[k])) delete s[k];
   if (s.opencodeProviderPrep !== undefined) s.opencodeProviderPrep = providerPrepsOf(s.opencodeProviderPrep);
+  if (s.openWith !== undefined) s.openWith = openWithOf(s.openWith);
   if (s.peerChatAcceptFromPeers !== undefined && typeof s.peerChatAcceptFromPeers !== 'boolean') delete s.peerChatAcceptFromPeers;
   if (s.phoneChatAccept !== undefined && typeof s.phoneChatAccept !== 'boolean') delete s.phoneChatAccept;
   if (s.peerLaunchAccept !== undefined && typeof s.peerLaunchAccept !== 'boolean') delete s.peerLaunchAccept;

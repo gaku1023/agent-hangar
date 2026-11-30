@@ -79,6 +79,43 @@ export function prepChoiceOf(v: unknown): LaunchPrepChoice {
   };
 }
 
+/**
+ * 受信した問いを読む（別の PC から到着した LaunchPrepAsk）。形が違えば null。
+ * 欄は型にある分だけを拾い、知らない欄は捨てる。
+ */
+export function launchPrepAskOf(v: unknown): LaunchPrepAsk | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  const str = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 300;
+  const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0;
+  const list = <T>(x: unknown, f: (y: unknown) => T | null): T[] | null => {
+    if (!Array.isArray(x) || x.length > 50) return null;
+    const out = x.map(f);
+    return out.every((y) => y !== null) ? (out as T[]) : null;
+  };
+  if (r.kind === 'unload-manual') {
+    const blocking = list(r.blocking, (b): LaunchPrepInstance | null => {
+      if (!b || typeof b !== 'object') return null;
+      const o = b as Record<string, unknown>;
+      if (!str(o.instanceId) || !str(o.model) || !(o.sizeBytes === null || num(o.sizeBytes)) || !(o.context === null || num(o.context))) return null;
+      return { instanceId: o.instanceId, model: o.model, sizeBytes: o.sizeBytes, context: o.context };
+    });
+    return str(r.model) && num(r.want) && blocking ? { kind: 'unload-manual', model: r.model, want: r.want, blocking } : null;
+  }
+  if (r.kind === 'memory') {
+    const models = list(r.models, (m): { model: string; uses: string[]; sizeBytes: number } | null => {
+      if (!m || typeof m !== 'object') return null;
+      const o = m as Record<string, unknown>;
+      const uses = list(o.uses, (u) => (str(u) ? u : null));
+      return str(o.model) && uses && num(o.sizeBytes) ? { model: o.model, uses, sizeBytes: o.sizeBytes } : null;
+    });
+    return models && num(r.totalBytes) && num(r.limitBytes) && str(r.suggest) && str(r.suggestRef)
+      ? { kind: 'memory', models, totalBytes: r.totalBytes, limitBytes: r.limitBytes, suggest: r.suggest, suggestRef: r.suggestRef }
+      : null;
+  }
+  return null;
+}
+
 /** 起動の鍵の形。画面が作る。長すぎるものと、使えない字を含むものは受けない。 */
 export const isLaunchPrepKey = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(v);
 

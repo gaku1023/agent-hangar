@@ -1,6 +1,6 @@
 import type { PeerChatAsk, PeerChatDevice, PeerChatQueued, PeerChatReadEvent, PeerChatUpdate } from './peerChat.ts';
 import type { ScheduleDto } from './schedule.ts';
-import type { TakeoverDto, DeleteApprovalDto, AccountsDto, ArtifactDto, CloudUsageDto, ConfigSyncDto, DeviceDto, IndexProgressDto, InterruptedDto, JoinApproverState, JoinRequestView, LiveSessionDto, PhoneLaunchDto, ProjectDto, RetentionDto, RunDto, SessionDto, SettingsDto, SyncStatusBody, TabDto, TodoDto } from './api.ts';
+import type { TakeoverDto, DeleteApprovalDto, LaunchApprovalDto, AccountsDto, ArtifactDto, CloudUsageDto, ConfigSyncDto, DeviceDto, IndexProgressDto, InterruptedDto, JoinApproverState, JoinRequestView, LiveSessionDto, PhoneLaunchDto, ProjectDto, RetentionDto, RunDto, SessionDto, SettingsDto, SyncStatusBody, TabDto, TodoDto } from './api.ts';
 
 export type ServerEvent =
   | { type: 'ready'; version: string }
@@ -21,6 +21,8 @@ export type ServerEvent =
   | { type: 'run.ended'; run: RunDto }
   | { type: 'tab.upsert'; tab: TabDto }
   | { type: 'accounts.update'; accounts: AccountsDto }
+  /** 使用制限のリセットの後に自動で続きを送った会話の束（閉じていないものの全部、古い順）。束が増えたときと閉じたときに配る。 */
+  | { type: 'limitResume.update'; batches: import('./api.ts').LimitResumeBatchDto[] }
   | { type: 'todos.update'; projectId: string; todos: TodoDto[] }
   | { type: 'artifact.upsert'; artifact: ArtifactDto }
   | { type: 'summary.pending'; sessionId: string }
@@ -36,6 +38,7 @@ export type ServerEvent =
   | { type: 'sync.usage'; usage: CloudUsageDto }
   | { type: 'devices.update'; devices: DeviceDto[] }
   | { type: 'deleteApprovals.update'; approvals: DeleteApprovalDto[] }
+  | { type: 'launchApprovals.update'; approvals: LaunchApprovalDto[] }
   | { type: 'schedules.update'; schedules: ScheduleDto[] }
   /**
    * ほかの PC の会話の更新（見る側の PC が長いポーリングで取った差分。peer/chat/viewer.ts）。

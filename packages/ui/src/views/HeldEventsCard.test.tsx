@@ -13,7 +13,7 @@ const card = (over: Partial<HeldEventsCardProps> = {}): HeldEventsCardProps => (
   ],
   ...over,
 });
-const props = (over: Partial<ToastsProps> = {}): ToastsProps => ({ toasts: [], waiting: [], more: 0, blocked: false, arrived: null, update: null, whatsNew: null, join: null, phoneUndo: null, phoneLaunches: [], ...over });
+const props = (over: Partial<ToastsProps> = {}): ToastsProps => ({ toasts: [], attention: [], blocked: false, arrived: null, update: null, whatsNew: null, phoneUndo: null, phoneLaunches: [], ...over });
 function mount(p: ToastsProps) {
   const onAction = vi.fn();
   const r = render(<ActionRoot onAction={onAction}><ToastStack {...p} /></ActionRoot>);
@@ -25,7 +25,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe('溜まったイベントの通知カード', () => {
   it('does not send twice while the first send is in flight, and works again after a failed send', () => {
     vi.useFakeTimers();
-    const { onAction } = mount(props({ heldEvents: card() }));
+    const { onAction } = mount(props({ attention: [{ kind: 'heldEvents' as const, card: card() }] }));
     const runAll = screen.getByRole('button', { name: 'すべて実行' });
     fireEvent.click(runAll);
     fireEvent.click(runAll);
@@ -37,9 +37,9 @@ describe('溜まったイベントの通知カード', () => {
     expect(screen.getByRole('button', { name: 'すべて実行' })).toBeEnabled();
   });
   it('card appears only when held events exist', () => {
-    const { rerender } = mount(props({ heldEvents: null }));
+    const { rerender } = mount(props({ attention: [] }));
     expect(screen.queryByText(/件のイベントが届きました/)).toBeNull();
-    rerender(props({ heldEvents: card() }));
+    rerender(props({ attention: [{ kind: 'heldEvents' as const, card: card() }] }));
     expect(screen.getByText('閉じている間に 4 件のイベントが届きました')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'すべて実行' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '選ぶ' })).toBeInTheDocument();
@@ -47,13 +47,13 @@ describe('溜まったイベントの通知カード', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
   it('run all sends latest for every binding', () => {
-    const { onAction } = mount(props({ heldEvents: card() }));
+    const { onAction } = mount(props({ attention: [{ kind: 'heldEvents' as const, card: card() }] }));
     fireEvent.click(screen.getByRole('button', { name: 'すべて実行' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'latest' }, { bindingId: 'b2', mode: 'latest' }] });
     expect(onAction).toHaveBeenCalledTimes(1);
   });
   it('choose expands grouped list and sends chosen modes', () => {
-    const { onAction } = mount(props({ heldEvents: card() }));
+    const { onAction } = mount(props({ attention: [{ kind: 'heldEvents' as const, card: card() }] }));
     expect(screen.queryByText('octo/demo #7')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '選ぶ' }));
     // 結び付けごとに折りたたんだ群。
@@ -71,16 +71,16 @@ describe('溜まったイベントの通知カード', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'all' }, { bindingId: 'b2', mode: 'skip' }] });
   });
   it('選びは、山が読み直されても残る。新しく増えた結び付けは最新のみから始める', () => {
-    const { onAction, rerender } = mount(props({ heldEvents: card() }));
+    const { onAction, rerender } = mount(props({ attention: [{ kind: 'heldEvents' as const, card: card() }] }));
     fireEvent.click(screen.getByRole('button', { name: '選ぶ' }));
     fireEvent.click(within(screen.getByRole('group', { name: 'octo/demo #7' })).getByRole('button', { name: 'すべて' }));
     const more = card();
-    rerender(props({ heldEvents: card({ groups: [...more.groups, { bindingId: 'b3', label: 'octo/other #2', count: 1, items: [{ text: 'レビュー', at: '2026-11-10 09:20' }] }] }) }));
+    rerender(props({ attention: [{ kind: 'heldEvents', card: card({ groups: [...more.groups, { bindingId: 'b3', label: 'octo/other #2', count: 1, items: [{ text: 'レビュー', at: '2026-11-10 09:20' }] }] }) }] }));
     fireEvent.click(screen.getByRole('button', { name: '今すぐ実行' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'all' }, { bindingId: 'b2', mode: 'latest' }, { bindingId: 'b3', mode: 'latest' }] });
   });
   it('見出しを押すと、広げた群を折りたためる', () => {
-    mount(props({ heldEvents: card() }));
+    mount(props({ attention: [{ kind: 'heldEvents' as const, card: card() }] }));
     const choose = screen.getByRole('button', { name: '選ぶ' });
     fireEvent.click(choose);
     expect(screen.getByRole('group', { name: 'webhook' })).toBeInTheDocument();

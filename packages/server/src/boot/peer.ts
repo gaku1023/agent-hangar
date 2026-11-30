@@ -9,7 +9,12 @@ import { INTENT_MAX } from '../live/intents.ts';
 import { addUnread, noteUnread, NOTIFY_TARGETS } from '../live/unread.ts';
 import { MAX_SEND_CHARS, sanitizeInput } from '../mcp/screenTools.ts';
 import { lastReply, noteTurnStart } from '../mcp/waitTool.ts';
-import { PeerLaunchInbox, type PeerAccount } from '../peer/launchInbox.ts';
+import { PeerLaunchInbox, type PeerAccount, type PeerPrepHeld, type PeerPrepMirrored } from '../peer/launchInbox.ts';
+import { forwardPrepAnswer, peerKnowsPrep, sendPrep, type PrepSendDeps } from '../peer/launchPrep.ts';
+import { notifyApp } from '../live/appNotice.ts';
+import { msg, render } from '../i18n/message.ts';
+import type { ToolDeps } from '../mcp/tools.ts';
+import { VERSION } from './options.ts';
 import { PeerOutbox } from '../peer/outbox.ts';
 import { SilentChildWatch } from '../peer/silentChild.ts';
 import { sessionTitleOf } from '../mobile/feed.ts';
@@ -34,6 +39,10 @@ export type PeerParts = {
   onBell(kind: PeerBellKind, id: string): void;
   /** 取得を今すぐ回す。画面の「今すぐ試す」が、別の PC の答えを待つ間に呼ぶ。 */
   syncNow(): Promise<void>;
+  /** 呼び出し元の会話へ任意の文を入力として送る（PeerOutbox.enqueueText）。MCP の起動の承認待ちの結果に使う。 */
+  callerText(callerSessionId: string, key: string, text: string, notice: { held: string; gone: string }): void;
+  /** 別の PC を指定した起動の承認待ちに答える口と、期限で消した行の後始末（#882）。MCP の組み立て（ToolDeps.peerApproval）へ渡す。 */
+  peerApproval: NonNullable<ToolDeps['peerApproval']>;
 };
 
 /**
@@ -229,6 +238,41 @@ export function bootPeer(p: {
     if (auth.get(a.id) === null) auth.ensureChecked(a as never);
     return { id: a.id, loggedIn: auth.get(a.id)?.loggedIn ?? null };
   };
+  // 別の PC を指定した起動の、準備の問いと答えを置く口（peer/launchPrep.ts）。
+  const prepDeps: PrepSendDeps = { db, deviceId, link: () => (p.sync.canCarryPeer() ? p.sync.peerLink() : null), version: VERSION, now };
+  const lang = () => p.home.language();
+  // 起動先として保留した問いを、頼んだ PC へ置く。相手が新しい版と分からないとき、または置けなかったときは、この PC で利用者に知らせる。
+  const onPrepHeld = (e: PeerPrepHeld): void => {
+    const sure = peerKnowsPrep(prepDeps, e.from);
+    void sendPrep(prepDeps, e.from, { op: 'prep-ask', prepFor: e.requestId, agent: e.request.agent, model: e.request.model, ...(e.request.name ? { name: e.request.name } : {}), prepAsk: e.ask })
+      .then((sent) => { if (!sent || !sure) notifyApp({ text: render(lang(), msg('mcp.launchApproval.noticeNoFrom')), kind: 'ask' }, p.home.settings.current); })
+      .catch((err: unknown) => console.error('[peer] could not pass on a launch question', err instanceof Error ? err.constructor.name : typeof err));
+  };
+  // 頼んだ側の写しができた。呼び出し元の会話の未読と通知にし、答えを待つことを呼び出し元へ文で送る（手元の承認待ちの sendLatePending と同じ文）。
+  const onPrepMirrored = (e: PeerPrepMirrored): void => {
+    const title = sessionTitleOf(db, e.callerSessionId);
+    notify(title !== null ? e.callerSessionId : null, render(lang(), title !== null ? msg('mcp.launchApproval.notice', { from: title }) : msg('mcp.launchApproval.noticeNoFrom')));
+    if (!e.created) return;
+    outbox.enqueueText(e.callerSessionId, `launch-approval:${e.approvalId}`, render(lang(), msg('mcp.launchApproval.pendingLate', { name: e.name })), {
+      held: render(lang(), msg('mcp.launchApproval.noticeHeld', { name: e.name })),
+      gone: render(lang(), msg('mcp.launchApproval.noticeGone', { name: e.name })),
+    });
+  };
+  const peerApproval: PeerParts['peerApproval'] = {
+    // 起動先の行はこの PC で起動し直し、写しは起動先へ答えを置く。
+    answer: async (row, answer) => {
+      if (row.deviceId !== null) return forwardPrepAnswer(prepDeps, row, answer);
+      const inbox = ensure();
+      return inbox ? inbox.answerHeld(row.id, answer) : 'missing';
+    },
+    // 起動先の行は、元の頼みに expired と答える。写しは、頼んだ側の頼みの期限（peer/outbox.ts）で終わるので何もしない。
+    resend: (row) => { ensure()?.resendHeldAsk(row); },
+    expired: (row) => {
+      if (row.deviceId !== null) return;
+      void ensure()?.expireHeld(row).catch((err: unknown) => console.error('[peer] could not expire a held launch', err instanceof Error ? err.constructor.name : typeof err));
+    },
+  };
+
   const agentUsable = (k: AgentKind): boolean => (k === 'claude-code' ? p.runs.claudeBin() !== null : AGENT_ENTRY[k].enabled(p.home.settings.current) && AGENT_ENTRY[k].bin() !== null);
 
   /** 受け口を組む。 */
@@ -242,6 +286,8 @@ export function bootPeer(p: {
     now,
     accept: () => ({ launch: peerLaunchAcceptOf(p.home.settings.current), send: peerChatAcceptOf(p.home.settings.current) }),
     onStarted: (e) => relay.onStarted(e),
+    onPrepHeld,
+    onPrepMirrored,
     control,
     // 別の PC からの設定のログイン（開始、コード、中止）。この PC の Claude Code のアカウントを id で引き、AccountAuth（設定のログインと同じ）を使う。
     login: {
@@ -301,6 +347,8 @@ export function bootPeer(p: {
       timer.unref?.();
     },
     syncNow: () => refreshRing().then(() => outbox.sync()),
+    callerText: (callerSessionId, key, text, notice) => { outbox.enqueueText(callerSessionId, key, text, notice); },
+    peerApproval,
     stop() {
       stopped = true;
       if (timer) clearInterval(timer);

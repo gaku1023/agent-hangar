@@ -233,9 +233,9 @@ describe('設定の一般', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'English' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { language: 'en' } });
   });
-  it('一般には、言語、通知、ターミナルアプリ、エディタだけを置く（保持とステータスの自動処理はセッションの節にある）', () => {
+  it('一般には、言語、通知、ターミナルアプリ、エディタ、パスを開くアプリだけを置く（保持とステータスの自動処理はセッションの節にある）', () => {
     render(ui(at('general', { retention: { days: 365, options: [{ value: '365', label: '1 年' }], writable: true, reason: null, valueLabel: '1 年', bar: null, syncNote: false } })));
-    expect([...document.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['言語', '通知を有効にする', '知らせ方', '他の PC の会話もサイドバーに出す', 'AI の英語を日本語で表示する', 'ターミナルアプリ', 'エディタ']);
+    expect([...document.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['言語', '通知を有効にする', '知らせ方', '他の PC の会話もサイドバーに出す', 'AI の英語を日本語で表示する', 'ターミナルアプリ', 'エディタ', 'パスを開くアプリ']);
     expect(screen.queryByRole('heading', { level: 3, name: 'ステータスの自動処理' })).toBeNull();
   });
   it('バナーのエディタの行から来たとき（focus が editor）は、エディタの欄を目立たせ、他のエディタを開いて始める', () => {
@@ -1033,6 +1033,21 @@ describe('設定のセッションの「起動時に Claude Code へ適用する
     fireEvent.click(screen.getByRole('button', { name: 'Remote Control を付けて起動するの説明' }));
     fireEvent.click(sw);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { remoteControl: false } });
+  });
+  it('Claude Code の節の「使用制限」の小見出しの下に、リセット後の自動の続きの切り替えがあり、PATCH { limitAutoResume } を送る', () => {
+    const onAction = vi.fn();
+    render(ui(at('agentClaude'), onAction));
+    const sw = screen.getByRole('switch', { name: 'リセット後に自動で続きを指示' });
+    expect(sw.closest('section')!.querySelector('h3')).toHaveTextContent('使用制限');
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(sw);
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { limitAutoResume: false } });
+  });
+  it('設定から limitAutoResume を読み、無ければ入りとして出す', () => {
+    const base: SettingsDto = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryHourlyCap: 20, nodePath: null, claudePath: null };
+    const page = (settings: Partial<SettingsDto>) => presentSettings({ ...initialState(), screen: { name: 'settings', at: 'sessions' } }, { ...initialStore(), settings: { ...base, ...settings } }, 0, 'darwin');
+    expect(page({}).injection.limitAutoResume).toBe(true);
+    expect(page({ limitAutoResume: false }).injection.limitAutoResume).toBe(false);
   });
   it('設定から remoteControl を読み、無ければ入りとして出す', () => {
     const base: SettingsDto = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryHourlyCap: 20, nodePath: null, claudePath: null };

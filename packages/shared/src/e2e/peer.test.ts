@@ -88,6 +88,22 @@ describe('PC どうしの封', () => {
     }
   });
 
+  it('起動前の準備の問い（prep-ask）と答え（prep-answer）、中止の断りが往復する（#882）', async () => {
+    const ring = await ringOf({ 1: randomEpochKey() }, 1);
+    const base: PeerLaunchRequest = { ...request, parentSessionId: '', projectId: null, scratch: true, agent: 'opencode', account: '', permissionMode: '', model: 'lmstudio/qwen', prompt: '' };
+    const ask: PeerLaunchRequest = { ...base, op: 'prep-ask', prepFor: 'req-0', name: '名前', prepAsk: { kind: 'unload-manual', model: 'qwen', want: 65536, blocking: [{ instanceId: 'i1', model: 'llama', sizeBytes: 10, context: null }] } };
+    expect(await openPeerLaunch(ring, route, await sealPeerLaunch(ring, route, ask))).toEqual(ask);
+    const mem: PeerLaunchRequest = { ...base, op: 'prep-ask', prepFor: 'req-0', prepAsk: { kind: 'memory', models: [{ model: 'a', uses: ['$session'], sizeBytes: 1 }], totalBytes: 2, limitBytes: 1, suggest: 'a', suggestRef: 'lmstudio/a' } };
+    expect(await openPeerLaunch(ring, route, await sealPeerLaunch(ring, route, mem))).toEqual(mem);
+    const answer: PeerLaunchRequest = { ...base, op: 'prep-answer', prepFor: 'req-0', prepChoice: { unload: ['i1'] } };
+    expect(await openPeerLaunch(ring, route, await sealPeerLaunch(ring, route, answer))).toEqual(answer);
+    const cancel: PeerLaunchRequest = { ...base, op: 'prep-answer', prepFor: 'req-0', prepCancel: true };
+    expect(await openPeerLaunch(ring, route, await sealPeerLaunch(ring, route, cancel))).toEqual(cancel);
+    await expect(sealPeerLaunch(ring, route, { ...ask, prepAsk: { kind: 'other' } as never })).rejects.toThrow(TypeError);
+    await expect(sealPeerLaunch(ring, route, { ...answer, prepChoice: 'x' as never })).rejects.toThrow(TypeError);
+    expect(await openPeerAnswer(ring, route, await sealPeerAnswer(ring, route, { ok: false, reason: 'prep-cancelled' }))).toEqual({ ok: false, reason: 'prep-cancelled' });
+  });
+
   it('封は <世代>.<base64url> の形で、頭の世代を読める', async () => {
     const ring = await ringOf({ 1: randomEpochKey(), 7: randomEpochKey() }, 7);
     const s = await sealPeerLaunch(ring, route, request);
