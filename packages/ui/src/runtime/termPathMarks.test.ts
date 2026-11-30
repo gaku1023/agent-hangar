@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IDecorationOptions } from '@xterm/xterm';
+import type { LocalPathDto } from '@agent-hangar/shared';
 import { createPathCache, type BufferLineLike } from './terminalLinks.ts';
 import { createPathMarks, PATH_COLOR, type PathMarksTerm } from './termPathMarks.ts';
 
@@ -42,7 +43,7 @@ describe('createPathMarks', () => {
   });
 
   it('Claude Code が改行したパスは、つないで両方の行を塗る。改行の手前で止まるフォルダは塗らない', async () => {
-    const lookup = async (paths: string[]) => paths.flatMap((p) =>
+    const lookup = async (paths: string[]) => paths.flatMap((p): LocalPathDto[] =>
       p.startsWith('/Users/a/Note.md') ? [{ path: p, length: '/Users/a/Note.md'.length, kind: 'file' as const }]
         : p.startsWith('/Users/b/') ? [{ path: p, length: '/Users/b/'.length, kind: 'dir' as const }] : []);
     const { term, live } = fakeTerm(['  /Users/a/No', '  te.md 見る', '  /Users/b/Gone.h', '  tml']);
