@@ -7,6 +7,8 @@ export const sessionKeys = {
   'session.file.mustBeAbsolute': [],
   'session.file.notChanged': [],
   'session.file.badOptions': [],
+  'session.localPath.missing': [],
+  'session.localPath.needsRun': [],
   'session.move.projectNotFound': [],
   'session.delete.running': [],
   'session.delete.trashFailed': ['reason'],

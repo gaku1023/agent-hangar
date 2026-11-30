@@ -37,7 +37,9 @@ import { createDesktopBridge } from './runtime/desktop.ts';
 import { createResidentBridge } from './runtime/resident.ts';
 import { FONT_SIZE_KEY, createTerminalHost } from './runtime/terminals.ts';
 import { createWs } from './runtime/ws.ts';
-import { createXterm } from './runtime/xterm.ts';
+import { createXterm, type TermPathLinks } from './runtime/xterm.ts';
+import { revealKey } from './runtime/localPaths.ts';
+import { translatorOf } from './presenters/i18n.ts';
 import { FOCUS_IDS, focusSoon } from './runtime/focusSoon.ts';
 import { clickThrough } from './runtime/clickThrough.ts';
 import { suppressNativeMenu } from './runtime/nativeMenu.ts';
@@ -73,9 +75,19 @@ const api = createApi();
 // ターミナルの接続は React の外で持つ。
 // 画面を行き来してもバッファとスクロール位置が残る。
 // 文字の大きさは端末ごとの一時の好みなので、この端末の localStorage に置き、同期しない。読み書きの失敗は TerminalHost が吸う。
+// 端末の中のローカルのパス。タブの会話はストアから引く（runtime は下で作るが、呼ばれるのは描いた後）。
+// SSH のシェルタブ（remoteTabs）は別の PC の中なので、聞かずに空を返す。
+const termPathLinks = (tabId: string): TermPathLinks => {
+  const sessionOf = () => { const s = runtime.getStore(); return tabId in s.remoteTabs ? null : s.tabs[tabId]?.sessionId ?? null; };
+  return {
+    resolve: async (paths) => { const id = sessionOf(); return id ? (await api.resolveLocalPaths(id, paths)).paths : []; },
+    open: (path, mode) => { const id = sessionOf(); if (id) runtime.emit({ type: 'localPath.open', sessionId: id, path, mode }); },
+    labels: () => { const t = translatorOf(runtime.getStore()); return { reveal: t(revealKey()), run: t('transcript.localPath.run') }; },
+  };
+};
 const terminals = createTerminalHost({
   wsUrl: (tab) => `${wsProto}://${location.host}/ws/pty?tab=${encodeURIComponent(tab)}`,
-  createTerminal: () => createXterm(openHangar),
+  createTerminal: (tab) => createXterm(openHangar, termPathLinks(tab)),
   fontSize: { load: () => JSON.parse(localStorage.getItem(FONT_SIZE_KEY) ?? 'null'), save: (px) => localStorage.setItem(FONT_SIZE_KEY, JSON.stringify(px)) },
   // 自動でつなぎ直す前に、そのタブがストアの上でまだ生きているかを確かめる。
   // runtime は下で作るが、呼ばれるのは切れた後なので、そのときには出来ている。

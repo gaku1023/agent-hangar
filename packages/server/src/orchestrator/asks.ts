@@ -44,8 +44,9 @@ const ONE_TIME_ALLOW = /^yes$/i;
  * - outside-hangar：hangar が起動していない端末で動いている（この PC の hangar の画面が無い）。その端末で答えてもらう。
  * - not-on-screen：hangar の画面はあるが、確認がまだ読めない（出た直後の描き途中など）。数秒おいて一覧を引き直すと答えられることがある。
  * - screen：画面の確認は読めたが、中身が合わないか、統括が押せない形（タブの中の複数選択など）。
+ * - peer-unreachable：別の PC の会話で、その PC に接続できない（閉じている、眠っている、同期が止まっている）。その PC を開いてもらう。
  */
-export type UnanswerableReason = 'agent' | 'outside-hangar' | 'not-on-screen' | 'screen';
+export type UnanswerableReason = 'agent' | 'outside-hangar' | 'not-on-screen' | 'screen' | 'peer-unreachable';
 
 export type PendingAsk = {
   ask_id: string;
@@ -58,8 +59,10 @@ export type PendingAsk = {
   description: string | null;
   options: { key: string; label: string }[];
   answerable: boolean;
-  /** 答えられない確認だけに付く。device はその会話が動いている PC（この PC）の名前。 */
+  /** 答えられない確認だけに付く。device はその会話が動いている PC の名前。 */
   unanswerable?: { reason: UnanswerableReason; device: string | null };
+  /** 別の PC の会話の確認だけに付く、その PC の名前（orchestrator/peerAsks.ts）。 */
+  device?: string;
   since: number | null;
   /**
    * 1 回の呼び出しに問いが複数ある質問の、今のタブ（index は 1 始まり）。
@@ -80,8 +83,12 @@ export type AnswerAskArgs = {
   text?: string;
 };
 
-export type AnswerAskRefusal = 'ask-mismatch' | 'already-answered' | 'not-allowed' | 'not-answerable' | 'rate-limited';
-export type AnswerAskResult = { ok: true; label: string } | { ok: false; reason: AnswerAskRefusal; sent?: true };
+/**
+ * peer-unreachable と refused-by-setting は、別の PC の会話の確認だけ（orchestrator/peerAsks.ts）。device はその PC の名前。
+ * refused-by-setting は、その PC の設定でほかの PC からの操作を受けない。
+ */
+export type AnswerAskRefusal = 'ask-mismatch' | 'already-answered' | 'not-allowed' | 'not-answerable' | 'rate-limited' | 'peer-unreachable' | 'refused-by-setting';
+export type AnswerAskResult = { ok: true; label: string } | { ok: false; reason: AnswerAskRefusal; sent?: true; device?: string };
 
 export type OrchestratorAsksDeps = {
   db: Db;

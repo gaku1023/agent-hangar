@@ -66,8 +66,9 @@ windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Noti
 windows-core = "0.62"
 # Windows では、子をジョブオブジェクトに入れて孫ごと止め（src/winjob.rs）、外のアプリはジョブの外で起動する（src/breakaway.rs）。
 # 失敗のカードの言語と OS の版も、ここから読む（src/bootfail.rs）。
+# 接続の前に待ち受けの表を読み、居ないポートへの 2 秒の接続待ちを省く（src/listeners.rs）。
 # 版は Tauri が既に引いているものに合わせ、新しい版を持ち込まない。
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_NetworkManagement_IpHelper", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }
 
 # 二つ目の起動を、動いている最初のアプリ本体へまとめる（lib.rs の run）。
 # macOS は OS が .app を 1 つにまとめ、ディープリンクも動いている側へ到達するので、入れない。

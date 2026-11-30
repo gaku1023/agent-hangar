@@ -1,4 +1,4 @@
-import { beginLayoutMotion, endLayoutMotion } from './layoutMotion.ts';
+import { LAYOUT_REFLOW, beginLayoutMotion, endLayoutMotion } from './layoutMotion.ts';
 import { motionEase, motionMs, motionValue } from './motion.ts';
 
 /**
@@ -6,7 +6,8 @@ import { motionEase, motionMs, motionValue } from './motion.ts';
  * 列の幅は minmax と px の間では補間されないので、前の形と今の形の計算値（px の並び）を測り、Web Animations で埋める。
  * 前の形は、インラインの値を一瞬だけ当てて測り、元に戻す。同じ描画の中なので、戻した形は画面に出ない。
  * 欄の中身（inner）は、動きの間だけ開いたときの幅に留め、列が狭まっても折り返さずに列の端に切られる。
- * 動いている間は data-layout-moving を付け、端末は止まってから 1 度だけ寸法を合わせる。
+ * 端末は、動かす前に最終の幅で 1 度組み直し（LAYOUT_REFLOW）、動いている間は data-layout-moving で寸法を合わせず、止まったとき最終の幅を確かめる。
+ * 長さは fold の入りと出（--dur-fold-in、--dur-fold-out）、曲線は --ease-enter と --ease-leave。
  */
 export type PaneShape = { cols: string; gap: string };
 
@@ -31,10 +32,12 @@ function measure(box: HTMLElement, inner: HTMLElement | null) {
 }
 
 export function playPaneMotion(box: HTMLElement, from: PaneShape, inner: HTMLElement | null, opening: boolean): Promise<void> | null {
-  const dur = motionMs('--dur', box);
+  const dur = motionMs(opening ? '--dur-fold-in' : '--dur-fold-out', box);
   if (!dur || typeof box.animate !== 'function') return null;
   // 開閉し直したら、前の動きを捨ててから測る。残すと、途中の形を前の形として測ってしまう。
   for (const a of box.getAnimations?.({ subtree: true }) ?? []) if (a.id === ID) a.cancel();
+  // 案 A2。呼ばれた時点で DOM は最終の形なので、動かす前に端末へ組み直させる（動きの間は組み直さない）。
+  window.dispatchEvent(new CustomEvent(LAYOUT_REFLOW, { detail: box }));
   const to = measure(box, inner);
   const saved = { cols: box.style.gridTemplateColumns, gap: box.style.columnGap };
   box.style.gridTemplateColumns = from.cols;
@@ -48,13 +51,13 @@ export function playPaneMotion(box: HTMLElement, from: PaneShape, inner: HTMLEle
   const width = opening ? to.innerW : before.innerW;
   // 縦の伸び（flex）には触れない。縦に伸びる中身の高さを奪うと、目次のスクロールが先頭へ戻る。幅は min-width も留め、横に並ぶ箱（終わった画面の欄）でも縮まないようにする。
   if (inner && width > 0) { inner.style.width = `${width}px`; inner.style.minWidth = `${width}px`; }
-  const easing = motionEase('--ease-out', box);
+  const easing = motionEase(opening ? '--ease-enter' : '--ease-leave', box);
   // 動かすのは右の列の幅（と隙間）だけで、左の列は minmax(0, 1fr) のままにする。
   // 左の列まで px に固めると、動きの間に箱の幅が変わるとき（統括のパネルの開閉と同時に走るとき）に右の欄が置き去りになり、終わりに右へ跳ぶ。
   const cols = box.animate([{ gridTemplateColumns: fluid(before.cols), columnGap: before.gap }, { gridTemplateColumns: fluid(to.cols), columnGap: to.gap }], { duration: dur, easing, id: ID });
   if (inner) {
     if (opening) inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur, easing, id: ID });
-    else inner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: motionMs('--dur-exit', box), easing: motionEase('--ease-in', box), fill: 'forwards', id: ID });
+    else inner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur, easing, fill: 'forwards', id: ID });
   }
   // 幅の固定を外すのは、いちばん新しい動きの後始末だけにする。捨てた動きの後始末（非同期に来る）が、新しい動きの幅を外さないようにする。
   // 動きの数は、取り消された分も含めて必ず 1 つずつ返す（layoutMotion が数えている）。

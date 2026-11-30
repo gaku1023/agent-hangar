@@ -1,4 +1,4 @@
-import type { PaneId, SessionDto, SessionStatus, Translate, UiAction } from '@agent-hangar/shared';
+import { turnPhaseOf, type PaneId, type SessionDto, type SessionStatus, type Translate, type UiAction } from '@agent-hangar/shared';
 import { asideOf } from '../lib/aside.ts';
 import { aliveRunOf, remoteAsideOf, remoteLiveOf, tabsOf, unreadBadgeOn, type Store } from '../store/store.ts';
 import type { IconName } from '../views/primitives/Icon.tsx';
@@ -30,6 +30,8 @@ export type SessionMenuProps = { id: string; name: string; status: SessionStatus
   muted?: boolean;
   /** 完了までスヌーズしているか。真なら「スヌーズを解除する」を出し、「未読に戻す」は出さない。 */
   snoozed?: boolean;
+  /** 「完了までスヌーズ」を出すか。ターンの段階が running か aside のときだけ真（休み、入力待ち、登録に居ない、終了では移り変わりが起きず戻らない）。スヌーズ中の解除は、これによらず出す。 */
+  snoozable?: boolean;
   /** 「未読に戻す」を出さない。すでに未読か、未読の数を出さない設定のとき（戻しても何も見えない）。 */
   hideMarkUnread?: boolean };
 
@@ -43,6 +45,8 @@ export type SessionMenuDot = 'active' | 'paused' | 'done' | 'archived';
  * separatorBefore は、この項目の前に区切りを置くこと。
  */
 export type SessionMenuEntry = { key: string; label: string; send: UiAction | null; disabled: string | null; kbd?: string; icon?: IconName; dot?: SessionMenuDot; checked?: boolean; separatorBefore?: boolean; danger?: boolean; note?: string;
+  /** 押せない理由（disabled）を項目の下に出さず、ホバーの title だけに出す。 */
+  quietReason?: boolean;
   /** 押すと開くサブメニュー（ペインの右クリックのステータス）。持つ項目は send を持たない。 */
   sub?: SessionMenuEntry[] };
 
@@ -53,6 +57,17 @@ export type SessionMenuEntry = { key: string; label: string; send: UiAction | nu
  */
 export function moveTargetIds(store: Store, current: string | null): string[] {
   return Object.values(store.projects).filter((p) => p.id !== current && p.status !== 'archived').map((p) => p.id);
+}
+
+/**
+ * ターンの段階が running か aside か。この PC の live があればそれ、無ければほかの PC のロック（remoteLiveOf と remoteAsideOf、サイドバーの点と同じ読み方）で決める。
+ * 黙った PC と未知は idle に読むので、出さない。
+ */
+function snoozablePhase(s: SessionDto): boolean {
+  const p = s.live !== null ? turnPhaseOf({ status: s.live, aside: s.liveAside })
+    : s.lock ? turnPhaseOf({ status: remoteLiveOf(s.lock), aside: remoteAsideOf(s.lock) })
+    : 'none';
+  return p === 'running' || p === 'aside';
 }
 
 /**
@@ -83,6 +98,7 @@ export function presentSessionMenu(store: Store, s: SessionDto, t: Translate): S
     pinned: (s.pinnedAt ?? null) !== null,
     muted: (s.mutedAt ?? null) !== null,
     snoozed: (s.snoozedAt ?? null) !== null,
+    snoozable: snoozablePhase(s),
     // ミュートした会話は未読を積まないので、戻しても丸が出ない。
     hideMarkUnread: !unreadBadgeOn(store) || (s.unread?.count ?? 0) > 0 || (s.mutedAt ?? null) !== null || (s.snoozedAt ?? null) !== null,
   };
@@ -118,9 +134,10 @@ export function sessionMenuEntries(t: Translate, m: SessionMenuProps): SessionMe
       ? { key: 'pin', label: t('row.menu.unpin'), icon: 'unpin', disabled: null, send: { type: 'session.pin', id: m.id, pinned: false } }
       : { key: 'pin', label: t('row.menu.pin'), icon: 'pin', disabled: null, send: { type: 'session.pin', id: m.id, pinned: true } },
     // 完了までスヌーズ。ピン留めと同じく、押すたびに語と向きが入れ替わる。
+    // 押せるのは作業中か裏だけのときだけ。それ以外は作業の完了が発生せず戻らないので、灰色にして理由をホバーで出す（2026-11-30 の利用者の決定）。解除はいつでも押せる。
     m.snoozed
       ? { key: 'snooze', label: t('row.menu.unsnooze'), icon: 'moon', disabled: null, send: { type: 'session.snooze', id: m.id, snoozed: false } }
-      : { key: 'snooze', label: t('row.menu.snooze'), icon: 'moon', disabled: null, send: { type: 'session.snooze', id: m.id, snoozed: true } },
+      : { key: 'snooze', label: t('row.menu.snooze'), icon: 'moon', disabled: m.snoozable ? null : t('row.menu.snoozeNotWorking'), ...(m.snoozable ? {} : { quietReason: true }), send: { type: 'session.snooze', id: m.id, snoozed: true } },
     // ミュートは新しくは付けない。すでにミュートしている会話にだけ、解除を残す。
     ...(m.muted ? [{ key: 'mute', label: t('row.menu.unmute'), icon: 'bell', disabled: null, send: { type: 'session.mute', id: m.id, muted: false } }] satisfies SessionMenuEntry[] : []),
     { key: 'duplicate', label: t('row.menu.duplicate'), icon: 'duplicate', disabled: null, send: { type: 'session.duplicate', id: m.id } },

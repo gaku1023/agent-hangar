@@ -2,6 +2,7 @@ import { getSession } from '../db/queries.ts';
 import { msg } from '../i18n/message.ts';
 import { noteSessionSend } from '../orchestrator/involved.ts';
 import { aliveRunForSession } from '../runs/queries.ts';
+import { peerSendTool, peerTargetOf } from './peerSessionTools.ts';
 import { remoteControlTool, remoteSpawnOf } from './peerTools.ts';
 import { ToolError, type ToolContext, type ToolDeps } from './tools.ts';
 import { noteTurnStart } from './waitTool.ts';
@@ -64,6 +65,8 @@ export async function sendToSessionTool(deps: ToolDeps, ctx: ToolContext, args: 
   if (!id) throw new ToolError(msg('mcp.args.sessionIdRequired'));
   // 自分が起動した別の PC の会話は、sessions の行が同期で到着する前でも、結び付きの行で引く。
   const spawn = remoteSpawnOf(deps, ctx, id);
+  // 統括は、同期している別の PC で動いている会話にも送れる（mcp/peerSessionTools.ts）。
+  const peerLock = spawn ? null : peerTargetOf(deps, ctx, id);
   if (!spawn) requireTarget(deps, id);
   // 送るのはどのセッションにも許すが、自分自身には送らない。自分に送った入力は、自分の次の入力として返ってくる。
   if (ctx.sessionId === id) throw new ToolError(msg('mcp.screen.self'));
@@ -74,6 +77,7 @@ export async function sendToSessionTool(deps: ToolDeps, ctx: ToolContext, args: 
   const submit = typeof args.submit === 'boolean' ? args.submit : true;
   // 自分が起動した別の PC の会話には、頼みを置いて渡す（D16）。そうでない別の PC の会話は、paneOf が断る。
   if (spawn) return remoteControlTool(deps, ctx, 'send', spawn, text);
+  if (peerLock) return peerSendTool(deps, id, peerLock, text, submit);
   const name = paneOf(deps, id);
   if (!deps.runs.sendInput) throw new ToolError(msg('mcp.screen.noPanes'));
   // 許可の確認か質問が出ている会話に貼ると、文が確認の自由入力の欄に入って確定し、確認の問いに答えてしまう。

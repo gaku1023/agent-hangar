@@ -23,6 +23,7 @@ import { GitUnsafeNote } from './GitUnsafeNote.tsx';
 import { Segmented } from './primitives/Segmented.tsx';
 import { StatusSelect } from './primitives/StatusSelect.tsx';
 import { usePresence } from './primitives/usePresence.ts';
+import { useLate } from './useLate.ts';
 import { SpawnedFrom, SpawnedPills } from './SpawnedLinks.tsx';
 import { SplitPane } from './SplitPane.tsx';
 import { TabStrip } from './TabStrip.tsx';
@@ -33,6 +34,7 @@ import { Transcript } from './Transcript.tsx';
 import { TurnIndex } from './TurnIndex.tsx';
 import { useNarrow } from './useNarrow.ts';
 import { newPrepKey } from '../lib/prepKey.ts';
+import { LocalPathSessionContext } from './primitives/Markdown.tsx';
 
 const ACTION_ICON: Record<SessionActionId, IconName> = {
   openEditor: 'openEditor', resume: 'resume', resumeHere: 'resumeHere', openTerminal: 'openTerminal',
@@ -99,6 +101,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
   const boxRef = useRef<HTMLDivElement>(null);
   const paneSession = useRef(props.id);
   const pane = usePresence<HTMLElement>(tocOpen, (inner) => (!narrow && paneSession.current === props.id && boxRef.current ? playPaneMotion(boxRef.current, PANE_SHAPE.toc.open, inner, false) : null));
+  const oneLinerLate = useLate(props.id, props.oneLiner ?? '');
   const paneFirst = useRef(true);
   useLayoutEffect(() => {
     if (paneFirst.current) { paneFirst.current = false; return; }
@@ -219,7 +222,7 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
     // 操作は状態に合う 1 つだけを主にし、残りは「…」に入れる（A1）。
     <PageHeading title={props.name} parent={props.parent} lead={<StatusDot status={props.live} aside={props.aside} reason={props.reason ?? null} />} titleClassName="session-name" rowClassName="session-hero" hero={id} below={belowLines} origin={<SpawnedFrom from={props.spawnedFrom} />}>
       <SessionBadges badges={props.badges} />
-      {props.oneLiner ? <span key={props.oneLiner} className="session-oneliner" title={props.oneLiner}>{props.oneLiner}</span> : <span className="spacer" />}
+      {props.oneLiner ? <span key={props.oneLiner} className="session-oneliner" data-late={oneLinerLate ? 'true' : undefined} title={props.oneLiner}>{props.oneLiner}</span> : <span className="spacer" />}
       {/* ステータス（4A）。操作の並びの先頭、主の操作の左に置く。見た目と一言はプロジェクト画面のステータスと同じ。 */}
       {statusNode}
       {primaryButton}
@@ -325,7 +328,12 @@ export function SessionScreen(props: SessionProps & { variant?: 'pane'; pane?: P
     </div>
   );
   // 続けて呼んだツールは 1 行にまとめる（T1）。詳細表示の間は、今までどおり 1 件ずつにする。
-  const transcript = <Transcript sessionId={id} items={props.items} hasMore={props.hasMore} loading={props.loading} follow={props.follow} live={props.live !== null} remaining={Math.max(props.total - props.loaded, 0)} jump={props.jump} hasNewer={props.hasNewer} groupTools={!props.showRaw} />;
+  // 本文のローカルのパスは、この PC に記録のある会話だけリンクにする（別の PC の会話のパスは、その PC のもの）。
+  const transcript = (
+    <LocalPathSessionContext.Provider value={props.remoteOnly ? null : id}>
+      <Transcript sessionId={id} items={props.items} hasMore={props.hasMore} loading={props.loading} follow={props.follow} live={props.live !== null} remaining={Math.max(props.total - props.loaded, 0)} jump={props.jump} hasNewer={props.hasNewer} groupTools={!props.showRaw} />
+    </LocalPathSessionContext.Provider>
+  );
 
   // ほかの PC の Claude Code の会話は、読み取り専用のトランスクリプトの代わりにチャットを出す。
   // 元の PC が現在のカードの材料を送ってきたときは、この PC の会話と同じ右の欄（折りたためる器）にカードを置く。

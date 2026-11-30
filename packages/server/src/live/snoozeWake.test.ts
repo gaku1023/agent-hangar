@@ -48,7 +48,7 @@ beforeEach(() => {
   fallback = new NotifyFallback({ db, live: () => live, settings: () => settings, lastReply: (id) => replies.get(id) ?? null, silenced: (id) => isSessionSilenced(db, id), now: () => clock, setTimer: () => {}, pollMs: 1000, maxWaitMs: 10_000 });
   hold = new UnreadHold({ db, live: () => live, now: () => clock });
   wake = new SnoozeWake({
-    db, live: () => live,
+    db, deviceId: 'd', live: () => live,
     unsnooze: (id) => setSessionSnoozed(db, 'd', id, false, clock),
     isSnoozed: (id) => isSessionSnoozed(db, id),
     give: (id, question) => fallback.giveNow(id, question),
@@ -169,10 +169,56 @@ describe('戻る判定（受け入れ 2〜4）', () => {
     expect(unreadCount()).toBe(1);
   });
 
-  it('run が居なくなった会話は戻さない', () => {
+  it('スヌーズ中に run が居なくなったら、印を消す。未読は付けず、通知も出さない', () => {
     snooze();
     tick([entry('busy')]);
     tick([]);
+    expect(isSessionSnoozed(db, s1)).toBe(false);
+    expect(unreadCount()).toBe(0);
+    expect(fired).toEqual([]);
+  });
+
+  it('スヌーズしていない会話が居なくなっても何も起きない。この PC の登録に居なかった会話の印は、居なくなる判定では消さない', () => {
+    tick([entry('busy')]);
+    tick([]);
+    expect(unreadCount()).toBe(0);
+    snooze();
+    tick([]);
+    tick([]);
+    expect(isSessionSnoozed(db, s1)).toBe(true);
+  });
+});
+
+describe('起動直後の掃除（最初の live の後に 1 回だけ）', () => {
+  const addRun = (sessionId: string, device: string, startedAt: number, endedAt: number | null = null) => db.prepare("insert into runs (id, session_id, device_id, kind, tmux_name, launch_params, pid, started_at, ended_at, end_reason, heartbeat_at, updated_at, origin_device) values (?, ?, ?, 'start', 'h', '{}', null, ?, ?, null, 1, 1, ?)").run(`r${sessionId}${startedAt}${device}`, sessionId, device, startedAt, endedAt, device);
+
+  it('この PC が最後に動かし、live に居ない、スヌーズ中の会話の印を消す。未読は付けない', () => {
+    addRun(s1, 'd', 1, 2);
+    snooze();
+    tick([]);
+    expect(isSessionSnoozed(db, s1)).toBe(false);
+    expect(unreadCount()).toBe(0);
+    expect(fired).toEqual([]);
+  });
+
+  it('live に居る会話と、最後に動いたのがほかの PC の会話と、run が一度も無い会話は消さない', () => {
+    const s2 = ensureSession(db, 'u2', '/w', 'd');
+    const s3 = ensureSession(db, 'u3', '/w', 'd');
+    addRun(s1, 'd', 1);
+    addRun(s2, 'd', 1, 2);
+    addRun(s2, 'other', 5);
+    for (const id of [s1, s2, s3]) setSessionSnoozed(db, 'd', id, true, clock);
+    tick([entry('idle')]);
+    expect(isSessionSnoozed(db, s1)).toBe(true);
+    expect(isSessionSnoozed(db, s2)).toBe(true);
+    expect(isSessionSnoozed(db, s3)).toBe(true);
+  });
+
+  it('1 回だけ行う。その後にスヌーズした会話は、掃除では消さない', () => {
+    addRun(s1, 'd', 1, 2);
+    tick([entry('busy', { sessionId: 'other-uuid' })]);
+    snooze();
+    tick([entry('busy', { sessionId: 'other-uuid' })]);
     expect(isSessionSnoozed(db, s1)).toBe(true);
   });
 });

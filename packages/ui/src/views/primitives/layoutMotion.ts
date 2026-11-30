@@ -7,6 +7,12 @@
 export const LAYOUT_MOVING_ATTR = 'data-layout-moving';
 /** 動きが止まったことを知らせる window の出来事。 */
 export const LAYOUT_SETTLED = 'hangar:layout-settled';
+/**
+ * 動きを始める直前、最終の形が DOM に置かれた時点の知らせ。端末はこのとき 1 度、最終の幅で組み直す（案 A2）。
+ * 動きの間は組み直さないので、止まったときの LAYOUT_SETTLED は同じ幅の確かめになる。
+ * detail は動かす箱。その箱の印は、前の動きの後始末が遅れて残っていても数えない（素早く開閉し直したとき）。
+ */
+export const LAYOUT_REFLOW = 'hangar:layout-reflow';
 
 /**
  * 動きは重なる（バナーが戻りながら伸び直す、案内とバナーが一緒に動く、取り消した動きの後始末が遅れて到着する）。

@@ -1420,6 +1420,18 @@ export class RunManager {
     }
   }
 
+  /**
+   * アカウントの切り替えで止めた run の id。自動の Done（sessions/autoDone.ts）は、最後の run がこれに当たる会話を Done にしない。
+   * 止めてすぐ再開するもので、利用者が止めたものではないためである。再開に失敗したときも残す（利用者は続けるつもりだった）。
+   * サーバの再起動で消える。
+   */
+  private switchedRuns = new Set<string>();
+
+  /** アカウントの切り替えで止めた run の id（自動の Done が除く）。 */
+  heldRuns(): ReadonlySet<string> {
+    return this.switchedRuns;
+  }
+
   /** 開いているセッションを、別のアカウントで再開し直す。手順と断る理由は runs/accounts.ts にある。ここは run の寿命の側の手を渡すだけである。 */
   switchAccount(sessionId: string, accountId: string): Promise<LaunchResult> {
     try {
@@ -1436,7 +1448,7 @@ export class RunManager {
       isBackground: (providerSessionId) => !!this.liveOf(providerSessionId)?.background,
       isLive: (providerSessionId) => !!this.deps.live?.isLive(providerSessionId),
       aliveRun: (id) => aliveRunForSession(this.db, id, this.deps.deviceId, this.now()),
-      kill: (runId) => { this.kill(runId); },
+      kill: (runId) => { this.switchedRuns.add(runId); this.kill(runId); },
       // Codex など下ごしらえの要る会話は非同期の再開（app-server を再起動する）、Claude は同期の再開。
       resume: (id, extra) => (this.agentOf(this.session(id)).launch.materialize ? this.resumeMaterialized(this.session(id), extra) : this.resume(id, extra)),
       sleep: this.deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),

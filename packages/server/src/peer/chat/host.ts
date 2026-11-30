@@ -249,7 +249,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     // ファイルのツールの確認は cwd からの相対のパスを出すので、cwd で絶対にして突き合わせる。
     cwd: (sessionId) => deps.session(sessionId)?.cwd || null,
     now: deps.now,
-    ...(deps.hookDecisions ? { hook: { decide: (runId: string, ask: PeerChatAsk, choice: HookChoice) => deps.hookDecisions!.decide(runId, ask, choice), delivered: (id: string) => deps.hookDecisions!.isDelivered(id), withdraw: (id: string) => { deps.hookDecisions!.withdraw(id); } } } : {}),
+    ...(deps.hookDecisions ? { hook: { decide: (runId: string, ask: PeerChatAsk & { screenChecked?: boolean }, choice: HookChoice) => deps.hookDecisions!.decide(runId, ask, choice), delivered: (id: string) => deps.hookDecisions!.isDelivered(id), withdraw: (id: string) => { deps.hookDecisions!.withdraw(id); } } } : {}),
   });
 
   /**

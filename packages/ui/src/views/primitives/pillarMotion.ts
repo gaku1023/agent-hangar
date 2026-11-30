@@ -5,7 +5,8 @@ import { motionEase, motionMs } from './motion.ts';
  * 統括のパネルの開閉の動き（試作の案 A）。
  * 外側の箱（panel）だけ幅を伸び縮みさせて切り抜き、中身（inner）は動きの間だけ開いたときの幅に留める。
  * 中の文は折り返し直されず、会話の列の高さも変わらないので、スクロール位置は動かない。
- * 長さと曲線は右の欄（paneMotion.ts）と同じ --dur と --ease-out で、閉じるときも同じ曲線にする（右の欄と同時に始まり、同時に終わる）。
+ * 長さは役割のトークン（開く --dur-pillar-in、閉じる --dur-pillar-out）、曲線は出だしの速い --ease-enter と --ease-leave。
+ * 閉じるとき、丸はパネルと同時に現れる（OrchestratorPillar）。
  * 動いている間は panel に data-layout-moving を付け、端末は止まってから 1 度だけ寸法を合わせる。
  */
 const ID = 'pillar-motion';
@@ -14,7 +15,7 @@ const ID = 'pillar-motion';
 const generation = new WeakMap<HTMLElement, number>();
 
 function play(panel: HTMLElement, inner: HTMLElement | null, from: { width: number; opacity: number }, to: { width: number; opacity: number }, pinned: number, release: boolean): Promise<void> | null {
-  const dur = motionMs('--dur', panel);
+  const dur = motionMs(release ? '--dur-pillar-in' : '--dur-pillar-out', panel);
   if (!dur || typeof panel.animate !== 'function') return null;
   const gen = (generation.get(panel) ?? 0) + 1;
   generation.set(panel, gen);
@@ -22,7 +23,7 @@ function play(panel: HTMLElement, inner: HTMLElement | null, from: { width: numb
   beginLayoutMotion(panel);
   const a = panel.animate(
     [{ width: `${from.width}px`, opacity: from.opacity }, { width: `${to.width}px`, opacity: to.opacity }],
-    { duration: dur, easing: motionEase('--ease-out', panel), fill: 'forwards', id: ID },
+    { duration: dur, easing: motionEase(release ? '--ease-enter' : '--ease-leave', panel), fill: 'forwards', id: ID },
   );
   const done = () => {
     if (generation.get(panel) === gen) {

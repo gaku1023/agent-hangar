@@ -2,7 +2,7 @@ import type { RemoteTabDto, AutoApprovalDto, OrchestratorOrigin, OrchestratorSta
 import type { TranslateResultDto } from '@agent-hangar/shared';
 import { LAUNCH_PREP_ASK_CODE, LAUNCH_PREP_CANCELLED_CODE } from '@agent-hangar/shared';
 import type { AccountLinkConflictDto, LinkConflictsDto, EditorMissingDto, EditorsDto, EditorTestDto, JoinApproverState, KnownEditorId, RecoveryKeyDraftDto, SetupGuideDto } from '@agent-hangar/shared';
-import type { GitDiffDto, GitDto, HeadlessPageDto, ProjectGitDto, SessionChangesDto, SessionEditsDto, SessionLaunchSettingsDto } from '@agent-hangar/shared';
+import type { GitDiffDto, GitDto, HeadlessPageDto, ProjectGitDto, SessionChangesDto, LocalPathDto, LocalPathOpenMode, SessionEditsDto, SessionLaunchSettingsDto } from '@agent-hangar/shared';
 import type { EventBindingDto, EventCreateInput, EventRepoHookDto, HeldChoiceDto, HeldEventDto, EventSaveResultDto, PrClaimDto, WakeOn, WakeResultDto, SharePreviewAgent, SharePreviewDto, AccountDirPreviewDto, AccountsDto, AgentAccountsDto, ArtifactDto, CodexOptionsDto, BootstrapDto, CloudDevicesDto, CloudUsageDto, CompatDto, ConfigApplyOrderDto, ConfigApplyOrderEntryIn, ConfigBackupsDto, ConfigConflictDto, ConfigInboxDto, ConfigOutgoingDto, InstructionFileKind, InstructionsDto, InterruptedDto, ConfigSyncDto, ConfigUnsentDto, DropDto, EventsPageDto, FolderCandidatesDto, FolderInspectDto, FolderRegisterItem, FolderRegisterResultDto, LaunchParams, LaunchResultDto, LiveDigestDto, MobilePairedDto, MobilePairingDto, MuxRecheckDto, OpencodeOptionsDto, OpencodeStatusDto, CodexStatusDto, OpencodeProvidersDto, OpencodeLoginDto, OpencodeLoginStatusDto, OpencodeCustomProviderBody, ProjectDto, ProjectNestedDto, ProjectPlace, ProjectStatus, PromoteResultDto, PromptCommandDto, ReadinessDto, ResolveAction, ResumeHereConflictDto, ResumeHerePlanDto, ResumeStray, StrayProcessDto, TakeoverDto, RetentionDto, RetentionPreviewDto, RunDto, SearchParamsDto, SearchResultDto, SessionDto, SessionFilesDto, SessionStateDto, SessionStatus, SettingsDto, ShellHookDto, StatuslineStatusDto, SummarizerTestDto, SyncStatusBody, TabDto, TerminalApp, TodoDto, UsageAggregateDto, WorkspaceChildrenDto, WorkspaceDirDto, ProjectSameFolderDto } from '@agent-hangar/shared';
 
 /** 「この PC で再開」でこの PCの本文の方が小さいときの 409。UI は確認ダイアログにする。 */
@@ -88,6 +88,10 @@ export type ApiClient = {
   gitSessions(ids: string[]): Promise<GitDto>;
   /** 「変更したファイル」の差分の一覧（git の状態つき）。 */
   sessionChanges(sessionId: string): Promise<SessionChangesDto>;
+  /** 本文に出たローカルのパスの候補を、会話の PC で確かめる。在ったものだけが返る。 */
+  resolveLocalPaths(sessionId: string, paths: string[]): Promise<{ paths: LocalPathDto[] }>;
+  /** 本文のローカルのパスを開く（open は既定のアプリ、reveal は Finder で表示、run は実行するファイルを確かめた後）。 */
+  openLocalPath(sessionId: string, path: string, mode: LocalPathOpenMode): Promise<void>;
   /** 1 つのファイルの作業ツリーとの差。 */
   sessionDiff(sessionId: string, file: string): Promise<GitDiffDto>;
   /** そのファイルへのセッションの編集（トランスクリプトから）。 */
@@ -430,6 +434,8 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     sessionFiles: (sessionId) => call(`/api/sessions/${sessionId}/files`),
     gitSessions: (ids) => post('/api/git/sessions', { ids }),
     sessionChanges: (sessionId) => call(`/api/sessions/${sessionId}/changes`),
+    resolveLocalPaths: (sessionId, paths) => post(`/api/sessions/${sessionId}/local-paths`, { paths }),
+    openLocalPath: (sessionId, path, mode) => post(`/api/sessions/${sessionId}/open-path`, { path, mode }),
     sessionDiff: (sessionId, file) => call(`/api/sessions/${sessionId}/diff${qs({ file })}`),
     sessionEdits: (sessionId, file) => call(`/api/sessions/${sessionId}/edits${qs({ file })}`),
     projectGit: (projectId) => call(`/api/projects/${projectId}/git`),

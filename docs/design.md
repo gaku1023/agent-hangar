@@ -2771,6 +2771,9 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   言い換えた確認には、前の askId を `ask.replaces` として添える。見る側（`viewer.ts` の `merge`）は、位置の一致で同じ確認と分からないとき（位置がずれた言い換え）も、これを見て答えの無い前の確認を外し、全体の差し替えで流す。外さないと、同じ問いの確認が「確認は終わりました」と今の確認の 2 枚並ぶ。
   この PC からの答えが断られた知らせ（画面の下の「{name} への答えが届きませんでした」）は、同じ会話への答えがあとで通ったら外す（`peerAnswer.delivered`）。エラーの知らせは閉じるまで残るので、外さないと、通った後も届かなかったと読める。
   hook の待ちはツールの名前と主な引数（質問は問いの文）で確認と突き合わせる。同じ確認に hook とキーの両方は打たない。
+  MCP のツールの許可（2026-11-30）：画面は、題「Tool use」、「サーバー — ツールの表示名 Tool: (MCP)」の行、罫線に挟まれた引数（`text: "…"` の形。引数の無いツールは罫線ごと出ない）、ツールの説明（「About the … Tool:」と縦線の行）、問いの順に出る（2.1.332 の実機、`peer/chat/mcpDialogs.fixtures.ts`）。
+  hook の主な引数（`inputOf`）は命令やパスしか拾わず、`set_turn_intent` の `text` などは空になるので、この確認では画面の引数を `input` にし、ツールは hook の許可から取る（`answer.ts` の `mcpDialogOf`・`mcpMatches`）。照合は、ツールの名前（`mcp__サーバー__ツール`）とサーバー・表示名を英数字だけの小文字で比べ、引数は空白を除いて等しいことを求める。hook の許可が無い確認は、表示名からツールの名前を戻せないので答えない。
+  画面と照合した後は、hook の待ちにツールの名前だけで当てる（`HookAsk.screenChecked`）。それまでは引数の空の確認がどの確認とも照合できず、Windows の会話の `mcp__hangar__set_turn_intent` の確認が、統括からも画面からも答えられなかった（`answerable: false`）。
   決めた答えをスクリプトが 1.5 秒のうちに受け取らなければ、取り下げて画面のキーで打つ。受け取った後に確認が閉じなければ、`sent: true` の断りにする（キーの道と同じ）。
 - 画面から確認が読めない（ファイルのツールの確認、読めない形の確認、照合できない確認）ときは、hook の入力から確認を作る（`peer/chat/hookCard.ts`）。
   許可はツールと主な引数と、Yes と No の 2 行、質問は問いが 1 問のときの選択肢と自由な文である。
@@ -3300,6 +3303,19 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   状態はストアから読む（`Root` が `SessionLinkContext` で渡す。チップだけが読むので、ストアが変わっても Markdown 全体は描き直さない）。変われば丸も変わる。
   この PC で分からない会話は、ふつうのリンクのまま（押せば同じく開く）。ターミナル（xterm）はチップにしない。
   本文の中の検索は葉ごとに一致を数えるので、チップは題だけを葉として描く（リンクの元の文字は描かない）。
+- 本文の Markdown のローカルのパス（`/Users/…`、`~/…`、`C:\…`）は、会話の PC に在るものだけリンクにする。
+  候補は `presenters/markdown.ts` が形だけで拾う（`splitLocalPaths`。直前が語の文字でない所から、空白・引用符・日本語の句読点と括弧の手前まで。`/` で始まるものは 2 段以上）。中身がまるごとパスのインラインのコードも候補にする。
+  在るかどうかは `POST /api/sessions/:id/local-paths` で聞く（`runtime/localPaths.ts` が同じ会話の候補を 30ms 待ってまとめる。無かった答えは 15 秒で聞き直せる）。サーバは stat で確かめ、候補の後ろに日本語が続いて切れ目が分からないときは、最後の区切りから後ろを 1 文字ずつ削って、在る中でいちばん長い先頭を返す（`sessions/localPaths.ts`）。
+  リンクにするのは、この PC に記録のある会話の画面だけである（`SessionScreen` が `remoteOnly` でないときに `LocalPathSessionContext` を渡す）。別の PC の会話、ほかの PC とのチャット、リリースノートなどでは文字のまま描く。
+  先頭に種類のアイコン（フォルダ、ファイル、ページ、実行）を付ける。押すと `POST /api/sessions/:id/open-path` で、フォルダは Finder、ほかは既定のアプリで開く（Windows は explorer、Linux は xdg-open）。⌥（Alt）を押しながらなら Finder で表示する。
+  プログラムを実行するファイル（`.app`、`.sh`、`.command`、`.exe` など、拡張子の無い実行権限付きのファイル）は、その場の吹き出しで「Finder で表示」か「実行」を選ばせる。サーバも、mode が run でなければ 409 で断る。
+- ターミナル（xterm）の中のローカルのパスも、同じ口で在るものだけリンクにする（`runtime/terminalLinks.ts` の `createPathLinkProvider`）。
+  開くのは URL と同じく ⌘（ほかは Ctrl）＋クリックだけで、下線とポインタも押している間だけ出る（`createLinkGate` が包む）。⌥ も押せば Finder で表示、実行ファイルは押した所の下に同じ吹き出しを出す（`runtime/pathAsk.ts`）。
+  行は端末の幅で折り返した行（`isWrapped`）をつないで読み、全角の文字の 2 マス目を飛ばして文字とマスを対応させる（`readTermLine`）。Claude Code が自分で改行した長いパスは、つながらないのでリンクにならない。
+  タブの会話はストアから引く（`main.tsx` の `termPathLinks`）。SSH のシェルタブ（`remoteTabs`）は別の PC の中なので聞かない。
+  在ると分かったパスは、押していないときも青い文字（`#8fb3ff`）で描き、開けることを見せる（`runtime/termPathMarks.ts`、試作 term-path-card で選んだ形。種類のアイコンのカードは出さない）。
+  色は xterm の飾り（行の印に付く decoration の foregroundColor）で塗る。描いた後 120ms で見えている行を読み直し、文字が変わった所（Claude Code が下の行を描き直した所）の飾りは外す。印は通常の画面にしか付かないので、代替の画面（vim など）では塗らない。
+  リンクと青い文字は、端末ごとに同じ控え（`createPathCache`）を使う。聞いている途中のパスは重ねて聞かない。
 - ⌘+ と ⌘− と ⌘0 はターミナルの文字の大きさを 1px ずつ変える（既定 13、8 から 32）。
   全部のタブに効かせて寸法を合わせ直し、大きさは localStorage に覚える。
   ターミナルが画面に無いときは受けず、ブラウザの拡大に渡す。
@@ -3308,7 +3324,7 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
 
 ### 止まっている理由（許可待ちと使用制限）
 
-0.5.0 で入れた（試作は scratchpad の stop-reason-proto で、利用者が「推す組み合わせ」を 2026-10-12 に了承した）。
+0.5.0 で入れた（試作は Claude Code の一時の作業フォルダの stop-reason-proto で、利用者が「推す組み合わせ」を 2026-10-12 に了承した）。
 並列で回していると、ツールの許可を求めたまま止まった会話と、使用制限で止まった会話を見落とす。
 そこで、止まっている理由を状態の語に足し、どの画面でも見分けられるようにする（shared の `stopReason.ts` の `stopReasonOf`）。
 
@@ -3684,7 +3700,7 @@ hangar が起動するセッションには、`--append-system-prompt` で短い
 
 指示は 3 つの段に分け、辞書の 3 つの鍵に置く（`launch/injection.ts`、2026-10-13 の決定）。
 起動のときは、段ごとに分けたまま driver に渡す（`renderInjectionEntries`、「Claude Code に固有の部分」の節）。
-常に足す段（`launch.injection.body`）、区切りの問いの段（`launch.injection.status`）、ターンの意図と短い手の説明の段（`launch.injection.live`）である。
+常に足す段（`launch.injection.body`。MCP の道具の案内に続けて、claude などのエージェントをシェルや tmux から直接起動すると hangar の一覧に通常の会話として表示され、未読と通知の対象になること、補助の会話は `create_session` の `silent: true` で起動し、サブエージェントに起動を頼むときも同じ指示を渡すことを 1 文で書く。Codex と opencode の最小限（`launch.injection.codex.minimal`、`launch.injection.opencode.minimal`）にも同じ文を入れる。2026-11-30）、区切りの問いの段（`launch.injection.status`）、ターンの意図と短い手の説明の段（`launch.injection.live`）である。
 後の 2 つは設定の `askStatusAtEnd` と `liveHints` で入り切りし、どちらも既定は入りである（鍵の無い古い設定も入りとして読む）。
 
 4 つめの段として、`notify_user` で利用者に知らせる段（`launch.injection.notify`）を足す（Codex と opencode の最小限には、それぞれ `launch.injection.codex.notify` と `launch.injection.opencode.notify`）。
@@ -3811,20 +3827,20 @@ Paused は自動で止めない（#206）ので、戻る時点が来たときに
 「まだ続ける」を選ばれたら、利用者がもう一度終わりを告げるか、外の出来事を待つと言うまで聞き直させない。迷ったら聞かない。
 聞かないときは要約の進捗を正直に書かせ、外の出来事を待つことが明らかなときだけ、日付つきの Paused の確定なしの提案を出させる。
 
-予定や出来事による自動の実行と、別の会話から起動した会話には、答える人がいない。
+予定や出来事による自動の実行には、答える人がいない。
 区切りの問いで止まると、その会話はそこから進まない。
-そこで、起動元を指示の組み立てに渡し（`LaunchParams` の `launchedBy`、`schedule` か `session`）、区切りの問いの段と知らせ方を聞く段の代わりに、無人の段（`launch.injection.unattended`、Codex と opencode の最小限は AskUserQuestion の語を持たない `launch.injection.unattendedText`）を足す（2026-11-18）。
+そこで、起動元を指示の組み立てに渡し（`LaunchParams` の `launchedBy`、`schedule` か `session`。無人の段を持つのは `schedule` だけ）、区切りの問いの段と知らせ方を聞く段の代わりに、無人の段（`launch.injection.unattended`、Codex と opencode の最小限は AskUserQuestion の語を持たない `launch.injection.unattendedText`）を足す（2026-11-18）。
 無人の段は、問いでターンを終えず、決めかねることは妥当な方を選んで理由を書き、区切りでは要約と確定なしの提案で終えるよう頼む。Paused で提案するときはリマインダーの日付を付けさせる。
 `askStatusAtEnd` を切っていても足す。止まらないための段だからである。
 `schedule` は予定の起動（`schedule/launch.ts`、出来事の起動も同じ道）が付ける。
-`session` は、MCP の `create_session` を会話から呼んだとき（引き継ぎの `handoff` を除く）と、ほかの PC の会話から頼まれた起動（`peer/launchInbox.ts`、画面からの頼みは除く）で付ける。
+`session` は、記録と親子の表示、別の PC への頼みのために残す印で、指示は人が起動した会話と同じに組む。MCP の `create_session` を会話から呼んだとき（引き継ぎの `handoff` を除く）と、ほかの PC の会話から頼まれた起動（`peer/launchInbox.ts`、画面からの頼みは除く）で付ける。
 画面、スマホ、共通の URL からの起動には付けない。
 再開（予定が止まった会話を起動してから送るときを含む）には付けない。もとは人が始めた会話で、そのあと人が続けることが多いからである。
 予定から起動した会話には、あとから人が話しかけてくることがある（2026-11-21、前夜の準備の会話に、終わったあとで利用者が「このセッションは？」と聞いた）。
 無人の段のままだと、人がいても区切りの問いが出ない。
 そこで `schedule` の起動では、無人の段の後ろに「最初の依頼は予定が送ったもので、ユーザーが自分で話しかけてきたら、それ以降は区切りの問いの決まりに従う」の 1 文（`launch.injection.unattendedHumanJoins`）を足し、続けて区切りの問いの段（`status`）も足す。`askStatusAtEnd` を切っていれば、どちらも足さない。
-`session` の起動には足さない。親の会話が `send_to_session` で動かすので、人の発言と見分けられないからである。
-無人の起動の run（`runs.launch_params` の `launchedBy`）の中で出した確定なしの提案は、新しい発言では外さない（`sessions/states.ts` の `clearOnNewPrompt`）。
+`session` の起動には無人の段を足さず、区切りの問いの段と知らせ方を聞く段を、画面から起動した会話と同じに足す（2026-11-30 の決定）。2026-11-18 から 2026-11-30 までは、別の会話から起動した会話にも無人の段を足していたが、別の会話から人に聞くために起動した会話が区切りの問いを出せなかった。親の会話が `send_to_session` で動かす会話でも、人が話しかけることがあるため、人が起動した会話と同じ決まりにする。
+予定の起動の run（`runs.launch_params` の `launchedBy` が `schedule`）の中で出した確定なしの提案は、新しい発言では外さない（`sessions/states.ts` の `clearOnNewPrompt`）。
 人が見る前に出た提案なので、来た人の一言で消すと、人は一度も見られないからである。見るのは提案の時刻までに始まった最後の run で、そのあと人が再開した run の提案は今までどおり外す。
 残した提案は、次の提案か、人の判断（選ぶ・却下）で置き換わる。
 この指示は hangar が `--append-system-prompt` で起動する会話に渡る。ターミナルで claude.zsh から起動した claude も hangar の run になるので、同じ指示を受け取る。
@@ -3837,6 +3853,10 @@ Active を「続きがあるもの」に保つためで、誰も片付けない�
 - 要約が完了：会話の中か事後の要約の進捗が「完了」か「中止」。土台の要約は止まっていれば「完了」と書くので数えない。
 - 長く動いていない：最後に動いてから設定の日数（`autoDoneIdleDays`、3・7・14・30 日か 0＝しない、既定 7）たったもの。ターン数や要約、run には関係しない。
   外で起動した長い会話は要約が回らないと上の 2 つに当たらず、hangar を入れる前の履歴も全部 Active のまま残るためである（新しく入れた PC で、過去の会話が Active に何十件も溜まった）。最後に動いた時刻が分からないものは数えない。
+- 止めた会話：最後の run が `killed`（hangar の停止、統括・MCP の `stop_session`）か `exited`（ターミナルでの終了）で終わったもの。ターン数や要約に関係しない（2026-11-30 の利用者の決定）。
+  戻るつもりなら Paused を付けるので、付けずに止めた会話は戻らないとみなす。直近 30 日の実測で、止めてから 3 日以内に戻った run は `killed` で 8%、`exited` で 4% だった（`lost` は 26%）。
+  要約を切っている PC では、hangar で起動した会話が要約の条件に当たらず、日数がたつまで Active とサイドバーに残っていたためである（統括が試しに起動して止めた子の会話など）。
+  アカウントの切り替えで止めた run は除く（`RunManager.heldRuns`。最後の run がそれに当たる会話は、どの理由でも Done にしない）。止めてすぐ再開するもので、再開に失敗しても利用者は続けるつもりだったためである。この印はサーバの再起動で消える。
 
 対象は、この端末で動いたもの（`home_device`）で、Claude の登録に無く、どの端末の run も生きていないものである。
 Paused の提案があるもの、却下したもの、「Active に戻す」の後に動きが無いもの、要約を待っているものは除く。
@@ -4414,7 +4434,8 @@ Done・Paused は画面で戻せ、何も失われないので、承認のバナ
   worktree（claude の `--worktree` に渡す名前）と add_dirs（`--add-dir`）は Claude Code だけのもので、Codex と opencode に付けると `start` が `optionUnsupported` で断る（UI の新規ダイアログは確認を出さないので、断られるのは API と MCP だけである）。知らない agent と、設定で有効でない agent は、黙って Claude Code にせず、start の前に断る。opencode の model は provider/model の形で渡す。
   - account（Claude Code のときだけ）：省くと、呼んだセッション（セッション別 URL）がこの PC で最後に使ったアカウントを引き継ぐ。「別セッションを起動して」と頼んだ会話と同じ枠で続けるためで、ヘッダで選んでいるアカウントは最後に画面で選んだものにすぎない。ほかの PC の run は見ない（`RunAccounts.accountFor` と同じ）。共通の URL から呼ばれたとき、この PC で動かしたことが無いとき、そのアカウントが消えたときは、いま選んでいるアカウントにする。明示されたら名前か id で引き、知らないものは使える名前を添えて断る。opencode と Codex に渡されたら断る。結果には使ったアカウントの名前を添える。
 - `set_session_summary({ session_id?, title, one_liner, body, state, next_steps })`。
-- `snooze_until_done({ session_id?, snoozed? })`：会話を完了までスヌーズする（2026-11-30）。`session_id` を省くと呼んだ会話で、`propose_session_status` と同じくセッション別 URL からもほかの会話を指せる。`snoozed` を省くと true で、false ならすぐ解除する。印は同期の事実なので別の PC の会話にも付けられ、戻す判定はその会話を動かしている PC が行う（「未読に戻す、ピン留め、完了までスヌーズ、ミュート」の節）。同じ向きの呼び直しでは何も書かない。返り値は `{ session_id, snoozed }`。
+- `mute_session({ session_id?, muted? })`：会話をミュートにする（2026-11-30）。`session_id` を省くと呼んだ会話で、セッション別 URL からもほかの会話を指せる。`muted` を省くと true で、false なら解除する。画面の `POST /api/sessions/:id/mute` と同じ `setSessionMuted` を通すので、ミュートにしたら残っていた未読を消す。印は同期の事実なので別の PC の会話にも付けられる。同じ向きの呼び直しでは何も書かない。返り値は `{ session_id, muted }`。
+- `snooze_until_done({ session_id?, snoozed? })`：会話を完了までスヌーズする（2026-11-30）。`session_id` を省くと呼んだ会話で、`propose_session_status` と同じくセッション別 URL からもほかの会話を指せる。`snoozed` を省くと true で、false ならすぐ解除する。印は同期の事実なので別の PC の会話にも付けられ、戻す判定はその会話を動かしている PC が行う（「未読に戻す、ピン留め、完了までスヌーズ、ミュート」の節）。同じ向きの呼び直しでは何も書かない。`snoozed` が true のときは、会話が `running` か `aside` でなければ断る（休み、入力待ち、終了は戻らないため。手元は live、別の PC は同期で届いたロックの live と aside で読み、読めなければ断る）。false はいつでも通す。返り値は `{ session_id, snoozed }`。
 - `stop_session({ session_id })`：この PC で動いているそのセッションの run を、UI の停止（`DELETE /api/runs/:id`）と同じ `RunManager.kill` で止める。session_id から run を引く口は `ToolDeps.runs.aliveRun` である。
   動いていない会話と、ほかの PC で動く会話（その PC の名前を添える）、呼んだセッション自身（呼び出しの途中で自分が落ちるため）は、分かる文で断る。聞かずに使ってよい。
 - `resume_session({ session_id, account? })`：止まっている会話を、UI の再開（`POST /api/sessions/:id/resume`）と同じ `RunManager.resumeWith` で再開する。Claude Code、Codex、opencode のどれも通る（道筋は resumeWith の中で分かれる）。
@@ -4586,7 +4607,9 @@ MCP のツールは hangar の外のエージェントにも、プロンプト�
 - 画面：`POST /api/delete-approvals/:id/approve`（`reject`、`dismiss`）。一覧は bootstrap と `deleteApprovals.update` で到達する。
 - スマホ：受信箱の素の `approvals` で届き、常時接続の問い合わせ（`kind: 'delete-approval'`）で答える。中身は封をしてあるので Worker は読めず、Worker の変更は要らない。PC が見えないときは押せない。消すのが 4 秒を超えたら `accepted` と答え、結果は素が運ぶ。
 
-画面では、どの画面でも本文の真上にバナー（`DeleteApprovalStrip`）を出す。スマホでは受信箱の一番上に、入力待ちと分けて置く。どちらも入力の焦点を奪わず、動きは行の出入り（`growIn` と `collapseOut`）だけである。
+画面では、どの画面でも本文の真上にバナー（`DeleteApprovalStrip`）を出す。何件来ても 1 行に束ね、件数、依頼元（複数なら会話の数）、先頭の名前と、「残す」「ゴミ箱へ移動」だけを並べる。依頼が 1 件ずつ縦に積み重なると、本文が押し下げられて読めなくなったためである。
+行を押すと一覧が下に伸び、全部に印が付いた状態から外せる。「ゴミ箱へ移動」は、印のあるものを `approve`、印を外したものを `reject` で一度に答える。消せなかったものがあれば一覧を開き、理由と「閉じる」（`dismiss`）を出す。
+スマホでは受信箱の一番上に、入力待ちと分けて置く。どちらも入力の焦点を奪わず、動きは束と一覧の出入り（`growIn` と `collapseOut`）と、一覧の行の出入りだけである。
 ダイアログにしなかったのは、入力中の Enter で誤って承認するおそれがあるためである。
 
 ## 作者への問い合わせ
@@ -4671,7 +4694,7 @@ GitHub の検索、`gh`、ブラウザは差し替えの口から偽物を渡す
 
 ## エディタの選択
 
-「<名前> で開く」と、変更したファイルの行から開くときに使うエディタを、利用者が選ぶ（0.5.0。試作は scratchpad の editor-git-proto の推す組み合わせ、利用者が了承）。
+「<名前> で開く」と、変更したファイルの行から開くときに使うエディタを、利用者が選ぶ（0.5.0。試作は Claude Code の一時の作業フォルダの editor-git-proto の推す組み合わせ、利用者が了承）。
 選べるのは表のエディタ（VS Code、Cursor、Windsurf、Zed、IntelliJ IDEA、WebStorm）と任意のコマンドである。
 
 ### 知らせ方の決まり（案 S）
@@ -4751,7 +4774,7 @@ run が居なくなったターン、休みの会話、統括の会話には出�
 - 保存の段：ユーザーが知らせ方を言ったら、場面と出し先に直して `set_notify_preference` で保存し、保存した決まりを読み返して伝える。触れていない出し先は、今の決まりのまま渡す。今の決まりは、起動のときに指示文へ差し込む。
 - 聞く段：決まりが未設定のときだけ入れる。最初の返答の終わりに、依頼が済んだかどうかに関係なく必ず 1 度、AskUserQuestion で「どんなときに知らせてほしいか」を聞く。
   「このセッションをどうしますか」の段（終わりを告げたとき、外の出来事を待つと言ったとき、このセッションでやることが残っていないと判断したときに聞く）は当てはまらないと書き添える。
-  人のいない起動（`launchedBy`）では、この段を入れない。
+  予定や出来事の起動（`launchedBy` が `schedule`）では、この段を入れない。
   auto mode の会話では、この断りが無いと区切りでない最初のターンで聞かないことがあった（Sonnet で 4/6、断りを足すと 6/6）。答えは保存の段に従って保存する。決まりがあれば、この段は入れない。
 
 Codex と opencode の最小限の指示にも、同じ趣旨の段を足す（`launch.injection.codex.notify`、`launch.injection.opencode.notify`）。
@@ -5975,6 +5998,8 @@ Rust 側は命令を `invoke_handler` の 1 か所でまとめて登録する。
 UI の出どころには、設定の同期の適用の `apply_config_sync` と世代へ戻す `restore_config_sync` と履歴から戻す `restore_config_history` だけを別に与え（`capabilities/remote-config-apply.json`。どちらもRust 側が承認ウィンドウで見せてから CLI を走らせる。「設定の同期の作り直し」の節）、連携の書き込みの `setup_integration` だけを別に与え（`capabilities/remote-setup.json`）、フォルダ選択の `pick_folder` だけを別に与え（`allow-pick-folder`、`capabilities/remote-pick-folder.json`）、ログを開く `open_log` とアプリを再起動する `restart_app` だけを与え（`capabilities/remote-shell.json`）、起動画面（Tauri アプリの中のページ）には、起動の様子を引き取る `boot_state`、カードを描いた知らせの `boot_card_shown`（Rust 側はこれを受けてから 1 度だけ更新を確かめる）、試験のための書き出しの `boot_probe`（Rust 側が `HANGAR_BOOT_PROBE` を持って起きたときだけ書く）、起動をやり直す `retry_boot`、`open_log`、カードの中の更新の `update_status`、`update_check`、`update_download`、`update_install` だけを与える（`capabilities/boot-screen.json`）。
 `open_log` は決まったファイル `~/.agent-hangar/desktop.log`（無ければ空で作る）を `open`（Windows は `rundll32.exe url.dll,FileProtocolHandler`、サーバが URL を開く形と同じ）に渡すだけで、呼び手からパスは受け取らない。
 `desktop.log` にはRust 側の行（`<ミリ秒> [desktop] …`）とサーバの標準出力と標準エラーが入る。
+起動の段は、Rust 側の `setup`、`boot screen loaded`、`node … server …`、`server answered /health`、`server ready`、`navigating to the server`、`server page loaded` の時刻と、サーバの `agent-hangar ready in …s (index … files) [import …, db …, listen …, wire …, index …, start …]` の区切りごとの経過（`packages/server/src/boot/timeline.ts`）で追える。起動が遅いときに、どの段で止まったかをログだけで切り分けるためである（2026-11-30）。
+Windows では、待ち受けの無い 127.0.0.1 のポートへの接続が断られるまでに約 2 秒かかる。Rust 側の `/health` の問い合わせは、接続の前に TCP の待ち受けの表（`GetExtendedTcpTable`）を読み、居ないと分かれば接続を試さない（`src/listeners.rs`）。それまでは起動のたびに既存のサーバの確かめで 1 秒待っていた。
 サーバは子の起動のときに追記で開いたファイルへ書く。
 Rust 側は 1 行を本文と改行の 1 つの塊にして、追記で開いたファイルへ 1 回の write で書き、Tauri アプリの中のスレッドどうしは錠でも並べる（`src/logfile.rs` の `append_line`）。
 以前は `writeln!` で書式の部品ごとに write が出て、スレッドが同時に書くと行が別の行の途中に割り込んでいた（2026-10-11、CI の通し稽古で見つけた）。
@@ -6547,7 +6572,7 @@ Done、Paused、Archived でも、開くまで残る。会話を削除すると�
 
 **ミュート**（静かな会話、2026-11-21）は、ミュートした時刻を `session_states.muted_at`（版 68、事実の時刻は `muted_changed_at`）に置き、ピン留めと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionMuted`、`POST /api/sessions/:id/mute`）。
 メニューには「ミュートする」を出さない（2026-11-30。画面からミュートするのは、次の完了までスヌーズに置き換えた）。ミュート中の会話にだけ、これまでどおり「ミュートを解除する」を出す。ミュート中は「未読に戻す」を出さない。
-ミュートは MCP の `create_session` の `silent: true` で起動した会話にだけ付く（試験や監視用の補助の会話のため）。
+ミュートは MCP から付ける（試験や監視用の補助の会話のため）。起動のときは `create_session` の `silent: true`、起動した後は `mute_session`（`session_id` を省くと呼んだ会話、`muted` を省くと true で、false なら解除。別の PC の会話にも付けられる）である。
 ミュートした会話は、未読の数、OS の通知、スマホの通知を一切出さない。止めるのは `live/unread.ts` の入口の 1 か所である。`addUnread` は積まずに 0 を返し、`noteUnread` と `noteUnreadReady` は、起動（`boot/runs.ts`）が渡した判定（`guardMutedUnread`。ミュートかスヌーズなら真、`isSessionSilenced`）で真になった会話を購読へ渡さない。どの道（notify_user、ターンの終わり、保留、別の PC の問い）から来ても、ここで止まる。
 入力待ちと許可待ちの OS の通知（`sessions/stopNotices.ts`）も出さず、スマホの受信箱の素（`mobile/feed.ts`）では入力待ちを idle として載せる。スマホの通知は要対応に新しく入った会話から出るためである。画面の入力待ち（`awaitsAnswer`）にも数えない。
 ミュートしたときは、残っていた未読を消す。
@@ -6558,6 +6583,7 @@ MCP の `create_session` の `silent: true` で、ミュートした会話とし
 **完了までスヌーズ**（2026-11-30）は、会話をサイドバーから一旦外し、作業が全部終わったところで自動で戻す。会話は動き続ける。
 印は `session_states.snoozed_at`（版 75、事実の時刻は `snoozed_changed_at`）に置き、ミュートと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionSnoozed`、`POST /api/sessions/:id/snooze`、MCP の `snooze_until_done`）。
 メニューではピン留めの下に置き、押すたびに「完了までスヌーズ」と「スヌーズを解除する」が入れ替わる（試作の M1）。ミュートした会話にだけ「ミュートを解除する」を出す。スヌーズ中は「未読に戻す」を出さない。
+「完了までスヌーズ」を押せるのは、ターンの段階が `running` か `aside` のときだけである（`presenters/sessionMenu.ts` の `snoozable`）。休み、入力待ち、登録に居ない、終了の会話は、作業の完了が発生せず戻らないので、項目を灰色にして押せなくし、理由（`row.menu.snoozeNotWorking`、「作業中の会話のみスヌーズできます」）をホバーの title だけに出す（`quietReason`。2026-11-30 の利用者の決定。項目ごと消すと、機能があることに気づけないため）。段階は、この PC の live があればその `status` と `aside`、無ければほかの PC のロック（`remoteLiveOf` と `remoteAsideOf`、サイドバーの点と同じ読み方）で決める。黙った PC と未知は休みに読むので押せない。すでにスヌーズ中の会話には、段階によらず「スヌーズを解除する」を出す。
 スヌーズ中の会話の扱いはミュートと同じである。未読の数、OS の通知、スマホの通知を出さない（`live/unread.ts` の入口の守りは、ミュートかスヌーズかを 1 か所で見る）。notify_user の出し先は空にし、入力待ちと許可待ちの OS の通知（`sessions/stopNotices.ts`）も出さず、スマホの受信箱の素（`mobile/feed.ts`）では入力待ちを idle として載せる。スヌーズしたとき、残っていた未読は消す。
 サイドバーの「実行中」には載せない（`store.ts` の `tucked`）。外れるときは `collapseOut`、戻るときは `growIn` と、入力待ちになったときの 1 回の点滅（`--dur-wait-flash`）で、新しい動きは足さない。プロジェクトの会話の一覧、検索、get_transcript には残り、一覧の行の右端に三日月の印（試作の I1）を置く。読み上げと title は「スヌーズ中」。
 **戻る判定**は `live/snoozeWake.ts` の `SnoozeWake` が、登録が変わるたびに行う。ターンの段階（shared の `turnPhaseOf`）が `running` か `aside` から `idle` か `waiting` に移ったときに戻す。
@@ -6568,7 +6594,9 @@ MCP の `create_session` の `silent: true` で、ミュートした会話とし
   - `running` から移ったときは、印を消すだけにする。ターンの終わりの普段の +1（`live/notifyFallback.ts`）が、印の消えた後に積む。許可待ちへ移ったときは、普段も未読を積まないので積まない。
   - `aside` から移ったときは、普段の +1 は `aside` へ移った時点で済んでいて、印に止められて 0 だった。戻る判定が `NotifyFallback.giveNow` で 1 つ積む（未読の文と OS・スマホの出し分けは普段と同じ）。
   - 印を消すのが先でなければ、後ろの +1 が入口の守りで 0 になる。そのため `boot/runs.ts` は、戻る判定を保留（`UnreadHold`）と返答の終わりの数え（`NotifyFallback`）より前に呼ぶ。スヌーズ中に呼ばれた notify_user は保留へ渡らないので、返答の終わりの数えは「呼ばれた印」として数えない（`NotifyFallbackDeps.silenced`）。
-- 判定するのは、その会話を動かしている PC（ローカルに run があり、登録に居る会話）だけである。もう 1 台の PC は判定せず、消した印が同期で届く。run が居なくなった会話は戻さない。
+- 判定するのは、その会話を動かしている PC（ローカルに run があり、登録に居る会話）だけである。もう 1 台の PC は判定せず、消した印が同期で届く。
+- スヌーズ中に run が居なくなった会話（停止、異常終了）は、戻さずに印だけを消す（`setSessionSnoozed(false)`、同期の事実として）。未読は付けない。居なくなったと見るのは、この PC の登録で見ていた会話だけである。
+- 起動直後の掃除（`SnoozeWake.sweepStale`）：サーバが落ちている間に終わった会話のために、最初の登録の読み込みの後に 1 回だけ、この PC が最後に動かした会話（runs の最後の 1 件がこの PC のもの）のうち、登録に居ないスヌーズ中のものの印を消す。ほかの PC の会話は消さない。登録の一覧が埋まる前に誤って消さないよう、最初の `check` からだけ行う（`boot/runs.ts` は、一覧が変わらないまま来ない場合に備えて 15 秒後にも 1 回 `check` を呼ぶ。掃除済みなら何もしない）。
 - スヌーズは MCP の `snooze_until_done`（`session_id` を省くと呼んだ会話、`snoozed` を省くと true）でも付けられる。別の PC の会話にも、同期の事実として印を付けられる。
 
 **同じ設定で新しいセッション…**は、`GET /api/sessions/:id/launch-settings`（`runs/launchSettings.ts`）で元の設定を読み、種（`NewSessionSeed.settings`）を入れた新規ダイアログを開く。押しただけでは起動せず、会話の中身も引き継がない（見出しの「この会話の続きから」を選んだときだけ、元の会話から分岐する。「再開とフォーク」の節）。
@@ -7126,12 +7154,12 @@ DOM に載る行の数は件数によらず一定で、「追う」と「もっ�
 - サイドバーの「動いている」の行は、高さと不透明度だけの開閉（`growIn` と `collapseOut`、`--dur-fold-in` と `--dur-fold-out`）で出入りする。奥から倒れる 3D の動きはやめた（2026-11-30、利用者の選択）。新しいプロジェクトのグループは丸ごと同じ形で出入りし、中の行は重ねて動かさない。起動と停止を区別するための動きなので、画面を閉じる・開くでは動かさず、並べ替えでも動かさない。ピン留めの滑り（`pinSlide.ts`）は変えない。
 - `usePresence.ts`：単独の部品の出入り。開き直したときは、出る動きを取り消して戻す。取り消すのは Web Animations だけで、CSS の animation と transition（灯の脈など）は止めない。
 - `layoutMotion.ts`：動いている箱に `data-layout-moving` を付け、`TerminalPane` はその間 fit を見送る。印は要素ごとに数え、`begin` で増やし `end` で減らし、0 になったときだけ印を外して `hangar:layout-settled` を出す。端末はそこで 1 回だけ fit する。重なった動きの片方が先に終わっても印は残る。
-- `sidebarMotion.ts`：サイドバーの開閉（2026-11-30、利用者が試作の「案」を選んだ）。大きさは最初の 1 回で決める。列の幅（`--col1`）は今の形へ一度に替え、幅の補間はしない。端末の寸法合わせ（fit）も、その最初の 1 回だけで、開閉の間は `data-layout-moving` を付けない。そのあと、本文（`.main`）、バナー（`.banners`）、ヘッダの右の行（`.header-row`）の面を、前の左端から今の左端まで `transform: translateX` だけで滑らせる（`--dur-slide` 200ms、`--ease-enter`）。サイドバーの箱は前の幅から今の幅へ、項目の箱、アイコン、項目名、開閉のボタンも同じ長さと曲線で動かす。以前は列の幅と `--col1` を `--dur`（420ms）で補間したので、動いている間に端末の入れ物が約 25 回リサイズされ、文字の格子の再計算は動きの終わりの 30〜45ms 後に 1 回だけ起き、止まった後に中身が跳んでいた。開くときは本文が狭まった分だけ右が空き、閉じるときは広がった分がシェルの外へ出て切られる。ロゴの揺れ（約 1.77 秒）は従来のまま残す。reduced motion では `--dur-slide` が 0 になり、動かさない。矢印とダブルクリックによる幅の変わり目（`playSidebarWidth`）は、従来の列の補間のままである。右の欄の開閉（`paneMotion.ts`）も列の補間のままで、同じ方式への移行は別の変更で行う。
-- `paneMotion.ts`：右パネル（セッション画面の目次の列は `PANE_SHAPE.toc`、プロジェクト画面の右パネルは `PANE_SHAPE.rail`）の開閉。列の計算値（px）を前後で測って `gridTemplateColumns` と `columnGap` を滑らせる。動いている間、欄の中身は開いたときの幅に留めて、折り返さずに端で切る（「下へ潜る」）。閉じるときは中身を `--dur-exit`、`--ease-in` で薄れさせる。開くときは薄れから現れる。ぼかしは掛けない。
+- `sidebarMotion.ts`：サイドバーの開閉（2026-11-30、利用者が試作の「案」を選んだ）。大きさは最初の 1 回で決める。列の幅（`--col1`）は今の形へ一度に替え、幅の補間はしない。端末の寸法合わせ（fit）も、その最初の 1 回だけで、開閉の間は `data-layout-moving` を付けない。そのあと、本文（`.main`）、バナー（`.banners`）、ヘッダの右の行（`.header-row`）の面を、前の左端から今の左端まで `transform: translateX` だけで滑らせる（`--dur-slide` 200ms、`--ease-enter`）。サイドバーの箱は前の幅から今の幅へ、項目の箱、アイコン、項目名、開閉のボタンも同じ長さと曲線で動かす。以前は列の幅と `--col1` を `--dur`（420ms）で補間したので、動いている間に端末の入れ物が約 25 回リサイズされ、文字の格子の再計算は動きの終わりの 30〜45ms 後に 1 回だけ起き、止まった後に中身が跳んでいた。開くときは本文が狭まった分だけ右が空き、閉じるときは広がった分がシェルの外へ出て切られる。ロゴの揺れ（約 1.77 秒）は従来のまま残す。reduced motion では `--dur-slide` が 0 になり、動かさない。矢印とダブルクリックによる幅の変わり目（`playSidebarWidth`）は、従来の列の補間のままである。右の欄の開閉（`paneMotion.ts`）は列の補間のままだが、長さと曲線は fold のトークンで、端末は動かす前に組み直す。
+- `paneMotion.ts`：右パネル（セッション画面の目次の列は `PANE_SHAPE.toc`、プロジェクト画面の右パネルは `PANE_SHAPE.rail`）の開閉。列の計算値（px）を前後で測って `gridTemplateColumns` と `columnGap` を滑らせる。動いている間、欄の中身は開いたときの幅に留めて、折り返さずに端で切る（「下へ潜る」）。長さは `--dur-fold-in`、`--dur-fold-out`（180ms）、曲線は `--ease-enter`、`--ease-leave` である。閉じるときも開くときも中身は同じ長さで薄れ、ぼかしは掛けない。端末は、動かす前に最終の幅で 1 度だけ組み直し（`LAYOUT_REFLOW`。`TerminalPane` が受けて `fit` する。detail は動かす箱で、その箱の動きの印は数えない）、動いている間は `data-layout-moving` で寸法を合わせず、止まったとき（`LAYOUT_SETTLED`）に最終の幅を確かめる（2026-11-30、利用者が試作の案 A2 を選んだ）。
 
 各箇所の振る舞いは次のとおりである。
 
-- 右の欄の開閉：閉じる動きが終わるまで中身を描き続け、終わったら外す（`usePresence`）。タブバーの開くボタンは、開き始めにその場で外し、出る動きは付けない。実行中の画面（現在のカードと目次）も終わった画面（目次だけ）も、同じ本体（`.c-body`）の列を同じ `paneMotion` で動かす。狭いウィンドウの重なりの目次は、列ではないので動かさない。開閉の間、端末は折り返さない（tmux の描き直しは動きが終わってから 1 回）。開閉はセッションごとに覚えているので、別のセッションへ替えて開閉が替わったときは、動かさずにすぐその形にする。
+- 右の欄の開閉：閉じる動きが終わるまで中身を描き続け、終わったら外す（`usePresence`）。タブバーの開くボタンは、開き始めにその場で外し、出る動きは付けない。実行中の画面（現在のカードと目次）も終わった画面（目次だけ）も、同じ本体（`.c-body`）の列を同じ `paneMotion` で動かす。狭いウィンドウの重なりの目次は、列ではないので動かさない。開閉の間、端末は折り返さない（最終の幅への組み直しは動きの前に 1 回、動きの間は寸法を合わせない）。開閉はセッションごとに覚えているので、別のセッションへ替えて開閉が替わったときは、動かさずにすぐその形にする。
 - ターンの目次：新しい行は入る形で末尾に入り、何も開いていない間は末尾へ滑らかに追従する（reduced motion、最初の描画、セッションやサブエージェントを替えた描画、空や仮の行から埋まった描画は即座）。ターンを開くと中身が伸びて入り、閉じると折りたたんで出る。開いたターンのスクロール（`revealWithin`）は、伸び切ったあとに一気に行う（滑らかには動かさない）。見出しの数（ターン N）は、受信したときに薄れから現し（`fadeIn`）、以後は `RollingText` で数字だけを回す。セッションやサブエージェントを替えたときは回さない。読み込みの印は、利用者が押した古い側の読み込み（`loadingOlder`）と、追記の読み込みに分け、追記の読み込みでは目次のボタンも数も動かさない（追記のたびに「読み込んでいます」へ替わって揺れていた）。ボタンの文字は、利用者が押したときだけ `--dur-fast`（200ms）で薄く入れ替える。古いターンを先頭へ読み込んだときは動かさず、スクロールの位置も保つ。目次の行の並びは FLIP で滑らせない（新しい指示は末尾に足すだけで、残りは動かない）。
 - 見出し周りとタブ：要約の一行は、初めて受信したときと文が変わったときに、左から `--rise` 浮かんで入る。タブは、足されたら幅を伸ばして入り、閉じたら幅を折りたたんで出る。折りたたんで出るタブは役もフォーカスも持たない見た目だけの複製にする。
 - 案内のバナー：信頼の案内、終了の案内、transcript のバナーは、伸びて入り、折りたたんで出る。バナーの高さが変わる間は、端末のパネルに `data-layout-moving` を付ける。
@@ -8126,10 +8154,14 @@ JS からは `views/primitives/motion.ts` で読む。
 | ダイアログ `--dur-dialog-in`、`--dur-dialog-out` | 180ms | 120ms |
 | ⌘K のパレット `--dur-palette-in`、`--dur-palette-out` | 150ms | 120ms |
 | 右下の知らせ `--dur-notice-in`、`--dur-notice-out` | 220ms | 200ms |
+| 画面の替わり `--dur-screen-in`、`--dur-screen-out` | 180ms | 180ms |
+| 統括のパネル（幅の開閉）`--dur-pillar-in`、`--dur-pillar-out` | 200ms | 180ms |
+| 遅れて届くもの（一言、意図、問い、使用量、目次の件数）`--dur-late` | 120ms | 120ms |
+| メニューとリスト `--dur-menu-in`、`--dur-menu-out` | 130ms | 90ms |
 
 曲線は入りの `--ease-enter`、出の `--ease-leave` とも `cubic-bezier(0.2, 0.8, 0.2, 1)`（出だしが速く、終わりへ静かに収まる）である。
 ホバーは色だけが変わり、点くのは即時（`--dur-instant`）、消えるのは `--dur-hover-out`（120ms）である。
-役割へまだ移していない用途（画面の替わり目、分割、端末の幕など）は、従来の `--dur-fast` 200ms、`--dur` 420ms、`--dur-exit` 250ms、`--ease-out`、`--ease-in`、`--rise` 6px、`--breathe-period` 3.2 秒を残す。訳の `--dur-reveal` 840ms は変えない。
+役割へまだ移していない用途（端末の幕、状態点やゲージなど）は、従来の `--dur-fast` 200ms、`--dur` 420ms、`--dur-exit` 250ms、`--ease-out`、`--ease-in`、`--rise` 6px、`--breathe-period` 3.2 秒を残す。訳の `--dur-reveal` 840ms は変えない。
 入りのぼかし（`--blur-in`）は廃止した。keyframes と `motionKit` に blur を書かない。
 reduced motion では長さと移動のトークンが 0 になり、端末の枠線の往復が止まり、View Transitions も使わない。
 使う動きは次のとおりである。
@@ -8144,6 +8176,10 @@ reduced motion では長さと移動のトークンが 0 になり、端末の�
 - ⌘K パレットは、ヘッダーの「探す・移動」の錠剤からガラスが広がって開き（`--dur-palette-in`）、閉じると錠剤へ戻る（`--dur-palette-out`、View Transitions の `palette-morph` の組だけ短くする）。開く動きは描画を遅らせない Web Animations で作り、入力欄はその描画でフォーカスを持つ。
 - ダイアログは 96% から 100% へ、ぼかしなしで `--dur-dialog-in` で開く。閉じる動きは `Dialog` の枠が持ち、Esc、×、背景、下端のボタンのどれで閉じても、外れた器の写しを `--dur-dialog-out` で 98% へ縮めながら薄れさせる（`popOut`）。写しは操作と焦点を受けない。焦点の戻し方は変えない。通知は右下から `--dur-notice-in` で、切断のバナーは上から、薄れから現れる。
 - 右下の通知カードが出るときは、右へ抜けて薄れる動き（`--dur-notice-away` 140ms）と高さの折りたたみ（`--dur-notice-out`）を同時に走らせる。
+- 遅れて届くものは、`useLate(scope, key)`（`views/useLate.ts`）が、同じ scope（セッション）のまま key が替わった間だけ `data-late` を立て、`--dur-late` で横から薄れて入る。対象は現在のカードの意図と問い（`.nc-intent`、`.nc-question`）、見出しの一言（`.session-oneliner`）、使用量の欄、目次の件数と「読み込む」の文字である。開いた直後と、セッションを替えた直後は動かさない。ツール呼び出しの新しい行は `--dur-late` で入り、光らせない。
+- 統括のパネルは、開閉で幅の動きを役割の長さ（開 200ms、閉 180ms）と `--ease-enter`、`--ease-leave` で動かす（`pillarMotion.ts`）。閉じるとき、丸はパネルと同時に現れる（`--dur-late` の薄れ、その半分だけ遅らせる）。
+- 分割の動き（`splitMotion.ts`、`useSplitMotion.ts`）は、開く側が `--dur-fold-in`、閉じる側が `--dur-fold-out` と、`--ease-enter`、`--ease-leave` で動く。見出しの部品は、ずらさずに同時に出す（`--stagger` は使わない）。閉じるペインの退場は `--dur-fold-out`（以前は直列の 250ms）。
+- メニューとリストの面は、開くとき `--dur-menu-in`、閉じるとき `leaveGhost`（`motionKit.ts`）が外れた面の複製を元の座標に置き、`--dur-menu-out` で薄れさせて消す。`MenuButton`、`Popover`、`Listbox` が、効果の後始末から呼ぶ。複製は操作と読み上げを受けない。
 - 状態点、ゲージ、TODO の線は `--dur` で色と長さを移す。状態点は変わる瞬間に 1 度だけ小さく膨らむ。
 - 端末の枠線は、状態の色の 1.5px の輪だけを置いて動かさない。ぼかしも足さない。状態が変わると色が `--dur` で移る。
 - ボタンはホバーで浮かない。ホバーは色だけが変わり、押すと 97% に縮む（`--dur-press`）。
@@ -11631,6 +11667,13 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
   一覧の状態はタブが進んでも waiting/question のまま変わらないので、出来事の送り込みは、質問を待つ会話がある間だけ 1.5 秒ごとに確認の id を読み直す（下の項）。
 - **確認への貼り付けの断り：** `send_to_session` は、会話が許可か質問で待っている（live の `waiting` で `waitingFor` が `permission` か `question`）とき、貼らずに断り、`answer_ask` を使うよう返す（`mcp.sendToSession.askOpen`）。
   貼った文が確認の自由入力の欄に入って確定し、別の問いの答えになるのを防ぐ。
+- **別の PC の会話（2026-11-30）：** 統括は PC ごとに 1 つである（2026-11-14 の「全体で 1 つ」を改めた）。2 台とも開いておけば、どちらの統括からでも両方の PC の会話を操作できる。閉じている PC の会話は操作できない。
+  出来事（`[hangar]`）は、その PC の会話の分だけを送り込む。2 台とも統括が動いているとき、同じ待ちに 2 つの統括が反応しないためである。別の PC の会話は、利用者に頼まれて統括がツールを呼んだときだけ扱う。
+  `list_pending_asks` は、ほかの PC で入力待ちの会話（ロックの `live` が waiting で黙っていない PC。使用制限のリセット待ちは除く）を、待ちに入った新しい順に 6 件まで、peer chat の見る側（`PeerChatViewer.open`、見る人の ID は `orchestrator`）で元の PC から読み、答えていない確認を `device`（その PC の名前）付きで足す（`orchestrator/peerAsks.ts`）。読み終えたらすぐ見る人を外す。つながらない PC の許可待ちは `unanswerable.reason` が `peer-unreachable` の行で載せ、許可待ちでない入力待ちは載せない。
+  `answer_ask` は、`device` の付いた確認を peer chat の `answer` の op で元の PC へ運ぶ。`by: 'policy'` は断る（方針で押すのは確認が出た PC の統括だけ）。`by: 'user'` は手元と同じく利用者のターンだけである。元の PC の断りは `refused-by-setting`（その PC の `peerChatAcceptFromPeers` が切）と `peer-unreachable`（つながらない。答えが返らなかったときは `sent: true`）に読み替える。
+  `send_to_session` は、統括のセッション別 URL からに限り、ほかの PC で動いている会話（ロックがある）へ peer chat の `send` の op で送る（`mcp/peerSessionTools.ts`）。起動元は問わない。`submit: false` は断る。元の PC は文をいつも保留に入れ、作業中と確認の待ちの間は渡さずに待つので、許可待ちでも断らない（同期したロックは遅れるので、答えた直後の送信を断ってしまったため。2026-11-30 の実物）。
+  `stop_session` は、統括に限り、サイドバーのメニューの停止と同じ道（`peer/screenStop.ts`）でその PC へ停止を頼む。
+  `read_session_screen` と `wait_for_session` は、別の PC の会話を今までどおり断る。
 - **方針：** 設定の `permissionPolicy`（`{ text, autoTools, updatedAt }`、この PC だけで同期しない）。
   `null` のときは、ファイルの読み取りと検索（`Read`、`Glob`、`Grep`、`LS`）だけを許すものとして読む（`permissionAutoToolsOf`）。
   空の `autoTools` は何も許さない（既定には戻さない）。
@@ -11652,6 +11695,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 - **出来事の送り込み：** `OrchestratorFeed`（`orchestrator/feed.ts`、組み立ては `boot/orchestratorFeed.ts`）。
   hangar が統括の入力欄へ `[hangar]` で始まる文を送り込む。長く待つツールは使わないので、何も起きなければ統括は動かない。
   実行中の一覧が変わるたびに前と比べ、次の出来事を作る。統括自身の会話は除き、最初の観測と統括が替わった直後は覚えるだけにする。
+  ミュートの会話（`silent: true` で起動した補助の会話など）は、どの出来事も作らず、渡していない分も捨てる（`deps.muted`、`boot/orchestratorFeed.ts` が `isSessionMuted` を渡す）。状態は追い続けるので、ミュートを解いても過去の出来事は出ない。スヌーズの会話は今までどおり渡す。
   `ask.permission` と `ask.question` は、許可か質問の待ちに入ったとき（急ぎ、0.3 秒でまとめる）。
   質問の待ちのまま確認の id（peer chat の askId）が変わったとき（問いが複数ある質問の次のタブ）にも、`ask.question` をもう一度作る。
   確認の id は質問を待つ会話の分だけ、統括が有効な間、一覧の変化と 1.5 秒の見直しで読む（画面を取り込む）。通知の監視から呼ぶ `held` では読まない。
@@ -11711,7 +11755,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 - **文脈の量：** 上のバナーの下端の細い線（試作の A2）。幅は統括の会話の文脈の量（閾値 15 万が 3/4 の位置）、15 万を超えると作業中の色（`--busy`）。ラベル（`title` と読み上げの名前）は「文脈: 77.3k トークン」。量が分からなければ出さない。幅と色は `--dur` の transition で動く。
 - **状態の受け方：** keeper の状態は `Store.orchestrator.keeper`。パネルが会話を読むたび（`load`、本文が伸びるたび）に `GET /api/orchestrator/state` を読み、止まった・切り替え中の変化は WebSocket の `orchestrator.state` で到着する。
 - **切り替わったとき（S1）：** 切り替えの間は前の会話を残して読めるままにする。設定の `orchestrator.sessionId` が変わると、Store は前の本文を捨て、Runtime が新しい会話を読み直す。パネルは前の会話の行を `collapseOut` で折りたたみ（末尾を見せたまま）、区切りの線を `fadeIn` で入れ、その下に新しい会話を積む。区切りはパネルを開いている間だけで、前の行は残さない（F1。前の話は検索とその会話を開く操作で読む）。
-- **動き：** パネルの開閉は外側の箱だけの幅の伸び縮み（`primitives/pillarMotion.ts`。中身は開いたときの幅のまま切り抜き、折り返し直さない）で、長さと曲線は右の欄の開閉（`paneMotion.ts`）と同じ `--dur` と `--ease-out`。右の欄はパネルと同時に折りたたまれ、開くときも右端に寄ったまま開く（右の欄の動きは右の列の幅だけを動かし、左の列は `minmax(0, 1fr)` のまま）。丸とパネルの入れ替えは `usePresence`。記録の行の出入りは `useMotionList`（`growIn` と `collapseOut`）。読み上げている発言の左の印は `enter`。新しい動きは足さない。
+- **動き：** パネルの開閉は外側の箱だけの幅の伸び縮み（`primitives/pillarMotion.ts`。中身は開いたときの幅のまま切り抜き、折り返し直さない）で、長さは `--dur-pillar-in`、`--dur-pillar-out`、曲線は `--ease-enter`、`--ease-leave`。右の欄はパネルと同時に折りたたまれ、開くときも右端に寄ったまま開く（右の欄の動きは右の列の幅だけを動かし、左の列は `minmax(0, 1fr)` のまま）。丸とパネルの入れ替えは `usePresence`。記録の行の出入りは `useMotionList`（`growIn` と `collapseOut`）。読み上げている発言の左の印は `enter`。新しい動きは足さない。
 - **会話の取り方：** 統括の会話の本文の末尾のページ（`GET /api/sessions/:id/events?latest`）を、`transcript.appended` のたびに読み直して `Store.orchestrator` に置く（`runtime/orchestrator.ts`）。記録は `GET /api/orchestrator/approvals`（新しい順、`limit` と `since`）。送信は `POST /api/orchestrator/send`（`{ text, origin? }`、打鍵は `origin` を省き、マイクは `voice-held`）で、宛先は設定の `orchestrator.sessionId` の run だけ。統括が動いていなければ 409。パネルは送れない入力欄を閉じる。
 - **描き分け：** 会話は `PeerChatLog` と同じ行にして、ほかの PC の会話の表示の部品をそのまま使う。`[hangar]` で始まる入力は発言として描かず、そのターンの返答も描かない（`notify_user` の文だけは統括の発言として描く。成功の結果が付いた呼び出しだけで、検証や宛先の誤りで失敗した再試行は描かず、読み上げにも入れない）。`[voice]` と `[voice:window]` の印は描かない。ほかのツールの呼び出しは描かない。
 - **読み上げ：** 読むのは、最後のターンが音声（`[voice]` か `[voice:window]`）で始まったときの最後の返答と、出来事で始まったターンの `notify_user` の文だけ。返答は作業中でなくなってから 1 度だけ読む。`notify_user` の文は、利用者の最後の入力が音声だったか、この画面でマイクを使ったあとだけ読む。パネルを出した時点で既にある分は読まない。新しい文を送る、Esc、マイクを押す、のどれでも止まる。
@@ -12089,15 +12133,15 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   いま取った控えが最も新しいので、「控えを取れなければ書かない」という決まりには触らない。
   この保存先の外に残る控え（プロジェクトのメモの隣の `memo.md.bak-<日時>` と、設定の同期の `*.conflict-*`）は消さない。
 - `~/.agent-hangar/backups/db/` は DB の控えで、新しい方から 5 世代を残す。
-  DB を開く側（サーバと、DB を開く CLI）は、すでに 1 本以上のマイグレーションを当てた DB に当てていないものがあるとき、当てる前に `VACUUM INTO` で `hangar-v<当てた最後の版>-<UTC の時刻>.db` を作る（`packages/server/src/db/backup.ts`）。
+  DB を開く側（サーバと、DB を開く CLI）は、すでに 1 本以上のマイグレーションを当てた DB に当てていないものがあるとき、当てる前に `hangar-v<当てた最後の版>-<UTC の時刻>.db` を作る（`packages/server/src/db/backup.ts`）。
   新しい DB と `:memory:` では作らない。
   起点より古い版の DB は、当てるものが無く断るだけなので、控えも作らない。
-  コピーからは、元の jsonl から作り直せる本文の索引（`event_index` の `transcript_files` に載るファイルの行と、その検索の `event_fts`）を抜く。
+  控えには、元の jsonl から作り直せる本文の索引（`event_index` の `transcript_files` に載るファイルの行と、その検索の `event_fts`）を入れない。
   索引は DB の大半を占め、1 世代が 1GB を超えていたのが数十 MB になる。
-  `event_fts` は行を消しても縮まないので、残す行（本文を DB に持つ opencode の会話）を控えて表を作り直す。
+  控えは、新しいファイルに元の DB を attach し、表、索引、トリガー、ビューの定義をそのまま作り、残す行だけを写して作る（`copyKeeping`）。索引は行を入れた後に作り、トリガーは写し終えてから作る。`sqlite_sequence` と `user_version` も写す。
+  以前は `VACUUM INTO` で全体を書き出してから索引を抜き、もう一度 `VACUUM` していた。2GB の DB で起動が Mac で 10 秒、Windows で 40 秒止まり、実データの複製で測ると、写す形にして Mac で 5.0 秒が 0.7 秒、Windows で 12.1 秒が 1.6 秒になった（2026-11-30）。
   `transcript_files` の `indexer_version` を 0 にしてあるので、控えを DB の場所に戻して起動すると、インデクサが先頭から読み直して索引と検索が戻る（`IndexerService.rebuild` と同じ印）。
   表の形は残るので、戻した DB はそのまま開ける。抜くのは、控えを取る時点で元の jsonl がディスクにある会話だけである。jsonl が消えた会話（Claude Code の掃除など）は読み直せないので、索引も `indexer_version` も残し、戻したあとも検索で引ける。
-  コピーは `VACUUM INTO` で全体を取ってから抜くので、取っている間だけ DB と同じ大きさの空きが要る。
   コピーは控えの形でない一時の名前に書き、`fsync` してから改名する。
   失敗や中断で、控えに見える壊れたファイルが残らない。
   `backups/db` がシンボリックリンクなら、ほかの控えの保存先と同じく取らずに止める。

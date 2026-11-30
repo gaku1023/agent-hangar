@@ -774,7 +774,7 @@ describe('MCP tools', () => {
     expect(call('open_in_hangar', { project_id: 'p1' })).toEqual({ url: 'http://127.0.0.1:4177/#/project/p1', deep_link: 'hangar://project/p1' });
     expect(call('open_in_hangar', {}, { sessionId: alphaId }).url).toContain(alphaId);
     expect(() => call('nope')).toThrow(ToolError);
-    expect(TOOL_NAMES).toHaveLength(33);
+    expect(TOOL_NAMES).toHaveLength(34);
   });
   it('set_turn_intent は意図を積み、最新を返せるようにする', () => {
     const r = call('set_turn_intent', { text: '  抜けたあと、答え終えた会話だけ止める  ' }, { sessionId: alphaId });
@@ -1172,6 +1172,70 @@ describe('snooze_until_done（受け入れ 6）', () => {
     expect(() => call('snooze_until_done', { session_id: alphaId, snoozed: 'yes' })).toThrow(ToolError);
     expect(call('snooze_until_done', { session_id: alphaId })).toEqual({ session_id: alphaId, snoozed: true });
     expect(snoozedAt(alphaId)).not.toBeNull();
+  });
+});
+
+describe('mute_session', () => {
+  const scoped = () => ({ sessionId: alphaId });
+  const mutedAt = (id: string) => (db.prepare('select muted_at from session_states where session_id = ?').get(id) as { muted_at: number | null } | undefined)?.muted_at ?? null;
+  it('session_id を省くと呼んだ会話をミュートにし、muted: false で解除する', () => {
+    expect(call('mute_session', {}, scoped())).toEqual({ session_id: alphaId, muted: true });
+    expect(mutedAt(alphaId)).not.toBeNull();
+    expect(call('mute_session', { muted: false }, scoped())).toEqual({ session_id: alphaId, muted: false });
+    expect(mutedAt(alphaId)).toBeNull();
+  });
+  it('同じ向きの呼び直しでは書かない', () => {
+    call('mute_session', { session_id: alphaId });
+    const at = mutedAt(alphaId);
+    call('mute_session', { session_id: alphaId });
+    expect(mutedAt(alphaId)).toBe(at);
+  });
+  it('共通の URL では session_id が要る。真偽でない muted と知らない会話は断る', () => {
+    expect(() => call('mute_session', {})).toThrow(ToolError);
+    expect(() => call('mute_session', { session_id: 'nope' })).toThrow(ToolError);
+    expect(() => call('mute_session', { session_id: alphaId, muted: 'yes' })).toThrow(ToolError);
+    expect(mutedAt(alphaId)).toBeNull();
+  });
+});
+
+describe('snooze_until_done は作業中か裏だけの会話にだけ付ける', () => {
+  const snoozedAt = (id: string) => (db.prepare('select snoozed_at from session_states where session_id = ?').get(id) as { snoozed_at: number | null } | undefined)?.snoozed_at ?? null;
+  const withLive = (entry: Partial<LiveSessionDto> | null, fn: () => void) => {
+    const saved = live.splice(0, live.length);
+    if (entry) live.push({ ...saved[0]!, ...entry });
+    try { fn(); } finally { live.splice(0, live.length, ...saved); }
+  };
+  const peerRun = (liveStatus: string | null, aside: string | null = null) => db.prepare("insert into runs (id, session_id, device_id, kind, tmux_name, launch_params, pid, started_at, ended_at, end_reason, heartbeat_at, updated_at, origin_device, live_status, live_aside) values ('rP', ?, 'other', 'start', 'hangar-rP', '{}', null, 1, null, null, ?, 1, 'other', ?, ?)").run(alphaId, Date.now(), liveStatus, aside);
+  it('busy（running）と裏だけ（aside）は付けられる', () => {
+    expect(call('snooze_until_done', { session_id: alphaId }).snoozed).toBe(true);
+    call('snooze_until_done', { session_id: alphaId, snoozed: false });
+    withLive({ aside: { shell: true, agents: 0 } }, () => expect(call('snooze_until_done', { session_id: alphaId }).snoozed).toBe(true));
+  });
+  it('idle、waiting、登録に居ない会話は断り、印を付けない', () => {
+    for (const e of [{ status: 'idle' as const }, { status: 'waiting' as const }, null]) {
+      withLive(e, () => expect(() => call('snooze_until_done', { session_id: alphaId })).toThrow(/作業中/));
+    }
+    expect(snoozedAt(alphaId)).toBeNull();
+  });
+  it('snoozed: false は段階によらず通り、印を消す', () => {
+    call('snooze_until_done', { session_id: alphaId });
+    withLive({ status: 'idle' }, () => expect(call('snooze_until_done', { session_id: alphaId, snoozed: false })).toEqual({ session_id: alphaId, snoozed: false }));
+    expect(snoozedAt(alphaId)).toBeNull();
+  });
+  it('別の PC の会話は、同期で届いたロックの live と aside で決める。読めなければ断る', () => {
+    withLive(null, () => {
+      peerRun('busy');
+      expect(call('snooze_until_done', { session_id: alphaId }).snoozed).toBe(true);
+      call('snooze_until_done', { session_id: alphaId, snoozed: false });
+      db.prepare("update runs set live_aside = ? where id = 'rP'").run(JSON.stringify({ shell: false, agents: 2 }));
+      expect(call('snooze_until_done', { session_id: alphaId }).snoozed).toBe(true);
+      call('snooze_until_done', { session_id: alphaId, snoozed: false });
+      for (const st of ['idle', 'waiting', null]) {
+        db.prepare("update runs set live_status = ?, live_aside = null where id = 'rP'").run(st);
+        expect(() => call('snooze_until_done', { session_id: alphaId })).toThrow(ToolError);
+      }
+      expect(snoozedAt(alphaId)).toBeNull();
+    });
   });
 });
 

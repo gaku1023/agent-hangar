@@ -148,6 +148,7 @@ export const actionTable = {
   'session.openEditor': (i) => editorOpen(i, (api) => api.openEditor(i.sessionId, undefined, { once: i.once })),
   // 変更したファイルを押したとき。path は本文に出てきた綴りのまま渡す。line は差分から開くときの行。
   'session.openFile': (i) => editorOpen(i, (api) => api.openEditor(i.sessionId, i.path, { line: i.line, once: i.once })),
+  'localPath.open': (i) => call((api) => api.openLocalPath(i.sessionId, i.path, i.mode)),
   // 画面の正は後から到着する session.upsert なので、返り値は Store に入れない。
   'session.state.reject': (i) => call((api) => api.rejectSessionState(i.id)),
   // 別のプロジェクトへ移す。画面の正は後から到着する session.upsert なので、返り値は Store に入れない。

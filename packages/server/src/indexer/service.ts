@@ -197,8 +197,10 @@ export class IndexerService {
   /**
    * 索引化するファイルを選び、外れたものと消えたものを索引から落とす。
    * 選ぶときに取った stat を返し、呼び手はそれを索引化に回して同じファイルを二度 stat しない。
+   * 索引に記録済みの値（known）も返し、呼び手は DB をもう一度引かない（1 万件で 100ms 前後かかる）。
+   * known は外したファイルと消えたファイルの行を落とす前に引いたものだが、それらは files に入らないので、見比べには影響しない。
    */
-  private targets(): { files: Item[]; stats: Map<string, FileStat | null> } {
+  private targets(): { files: Item[]; stats: Map<string, FileStat | null>; known: Map<string, KnownRow> } {
     const files: Item[] = [];
     const stats = new Map<string, FileStat | null>();
     let known: Map<string, KnownRow> | null = null;
@@ -216,7 +218,7 @@ export class IndexerService {
         this.emitError(source.where.scan, errorMessage(e));
       }
     }
-    return { files, stats };
+    return { files, stats, known: known ?? this.knownFiles() };
   }
 
   private forgetDropped(drop: DiscoveredFile[]): void {
@@ -325,9 +327,8 @@ export class IndexerService {
     this.scanEpoch++;
     try {
       this.setProgress({ phase: 'scanning', done: 0, total: 0 });
-      const { files, stats } = this.targets();
+      const { files, stats, known } = this.targets();
       const histories = this.histories();
-      const known = this.knownFiles();
       let changed = 0;
       this.setProgress({ phase, done: 0, total: files.length });
       for (let i = 0; i < files.length; i++) {
@@ -356,9 +357,8 @@ export class IndexerService {
    * history.jsonl が変わっていたときだけ、本文なしのセッションの登録を回す。
    */
   private *sweepSteps(): Generator<void, number> {
-    const { files, stats } = this.targets();
+    const { files, stats, known } = this.targets();
     const histories = this.histories();
-    const known = this.knownFiles();
     let changed = 0;
     for (let i = 0; i < files.length; i++) {
       if (this.indexOne(files[i]!, histories.get(files[i]!.source)!.index, stats.get(files[i]!.file.path), known)) changed++;
@@ -431,12 +431,12 @@ export class IndexerService {
     const getSession = stmt(db, 'select * from sessions where id = ?');
     const upsertStats = stmt(db, 'insert into session_stats (session_id, turns, last_prompt) values (?, ?, ?) on conflict(session_id) do update set turns = excluded.turns');
     let n = 0;
-    for (const [providerSessionId, h] of history) {
+    const one = (providerSessionId: string, h: HistoryEntry): void => {
       const sessionId = ensureSession(db, providerSessionId, h.cwd, this.opts.deviceId, owner);
-      if (hasMain.get(sessionId)) continue;
+      if (hasMain.get(sessionId)) return;
       const cur = getSession.get(sessionId) as Record<string, unknown>;
       // 論理削除したセッション（削除したもの、本文の無いまま片付けたもの）は書き直さない。history.jsonl には消した後も残っている。
-      if (cur.deleted_at != null) continue;
+      if (cur.deleted_at != null) return;
       const next = { ...cur, first_prompt: cur.first_prompt ?? h.firstDisplay, started_at: cur.started_at ?? h.firstTs, last_activity_at: h.lastTs };
       let touched = false;
       if (JSON.stringify(next) !== JSON.stringify(cur)) {
@@ -448,7 +448,9 @@ export class IndexerService {
       if (touched || !hasSummary.get(sessionId)) {
         writeBaselineIfNeeded(db, sessionId, this.opts.deviceId, this.opts.isRunning(providerSessionId, owner));
       }
-    }
+    };
+    // 1 つのトランザクションで回す。会話ごとに確定すると、全走査のたびに history の会話の数だけ確定が走る。
+    db.transaction(() => { for (const [providerSessionId, h] of history) one(providerSessionId, h); })();
     return n;
   }
 

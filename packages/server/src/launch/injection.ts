@@ -6,7 +6,7 @@ import type { HandoverFacts } from '../runs/handover.ts';
  * 指示に埋める事実。
  * handover はほかの PC で進めた会話をこの PC で起動するときの事実（runs/handover.ts の handoverFacts）で、あれば引き継ぎの段を足す。
  * deviceCount はプロジェクトを使っている PC の数で、2 以上なら弱い 1 文を足す。どちらも同期を使わない人には出ない。
- * launchedBy は人のいない起動元（LaunchParams の launchedBy）。あれば区切りの問いと知らせ方の問いを外し、問いで止まらずに提案と要約で終える段（unattended）を足す。
+ * launchedBy は起動元（LaunchParams の launchedBy）。'schedule' のときだけ、区切りの問いと知らせ方の問いを外し、問いで止まらずに提案と要約で終える段（unattended）を足す。
  */
 export type InjectionInput = { projectName: string; projectPath: string; todos: { id: string; text: string }[]; handover?: HandoverFacts | null; deviceCount?: number; launchedBy?: LaunchedBy };
 
@@ -51,8 +51,16 @@ function notifyFollowEntries(language: Language, parts: InjectionParts, agent: A
  * 人のいない起動の段。Claude は AskUserQuestion を名指しで禁じ、Codex と opencode は文の問いだけを禁じる（AskUserQuestion を持たない）。
  * 区切りの問いの段（status）の場所に置き、区切りの問いの入り切りに関係なく足す。止まらないための段だからである。
  */
-function unattendedEntry(language: Language, by: LaunchedBy, key: 'launch.injection.unattended' | 'launch.injection.unattendedText'): InjectionEntry {
-  return { key: 'unattended', text: t(language, key, { origin: t(language, by === 'schedule' ? 'launch.injection.origin.schedule' : 'launch.injection.origin.session') }) };
+function unattendedEntry(language: Language, key: 'launch.injection.unattended' | 'launch.injection.unattendedText'): InjectionEntry {
+  return { key: 'unattended', text: t(language, key, { origin: t(language, 'launch.injection.origin.schedule') }) };
+}
+
+/**
+ * 無人の段を持つ起動元。予定や出来事（'schedule'）だけである。
+ * 別の会話から起動した会話（'session'）は、画面から起動した会話と同じに扱う（2026-11-30）。別の会話から人に聞くために起動した会話が、区切りの問いを出せなかったためである。
+ */
+function unattendedBy(i: InjectionInput): LaunchedBy | undefined {
+  return i.launchedBy === 'schedule' ? 'schedule' : undefined;
 }
 
 /**
@@ -63,7 +71,7 @@ function unattendedEntry(language: Language, by: LaunchedBy, key: 'launch.inject
  * 状態をフォームで聞かせるのは、利用者が終わりを告げたとき、外の出来事を待つと言ったとき、このセッションでやることが残っていないと自分で判断したときである。
  * 利用者が選んだものは confirmed: true でそのまま状態になる。答えずに次の指示へ進んだものは「まだ続ける」と同じに扱い、提案を出させない（2026-11-30）。
  * 確定なしの提案を出させるのは、外の出来事を待つときのリマインダーの日付つきの Paused と、人のいない起動の区切りだけである。提案は会話が止まったときにサーバが精算する（sessions/autoDone.ts）。
- * 予定や出来事、別の会話から起動した会話（launchedBy）には、区切りの問いと知らせ方の問いの代わりに、問いで止まらない段（unattended）を足す。
+ * 予定や出来事から起動した会話（launchedBy が 'schedule'）には、区切りの問いと知らせ方の問いの代わりに、問いで止まらない段（unattended）を足す。
  * attach で開く会話にはこの指示が渡らないので、そちらは事後の要約で検出する。
  *
  * 段は辞書の鍵に分けてある。常に足す段（body、launch.injection.body）、notify_user で知らせる段（notify、launch.injection.notify）、区切りの問いの段（status、launch.injection.status）、ターンの意図と手の説明の段（live、launch.injection.live）である。
@@ -81,14 +89,13 @@ export function renderInjectionEntries(i: InjectionInput, language: Language = D
   const todos = i.todos.slice(0, 10);
   const todoText = todos.length ? '\n' + todos.map((todo) => `- [${todo.id}] ${todo.text}`).join('\n') : none;
   const entries: InjectionEntry[] = [{ key: 'body', text: t(language, 'launch.injection.body', { projectName: i.projectName, projectPath: i.projectPath, todos: todoText }) }];
-  if (parts.notifyUser !== false) entries.push({ key: 'notify', text: t(language, 'launch.injection.notify') }, ...notifyFollowEntries(language, parts, '', !!i.launchedBy));
+  if (parts.notifyUser !== false) entries.push({ key: 'notify', text: t(language, 'launch.injection.notify') }, ...notifyFollowEntries(language, parts, '', !!unattendedBy(i)));
   if (i.handover) entries.push({ key: 'handover', text: renderHandover(i.handover, language) });
   if ((i.deviceCount ?? 0) >= 2) entries.push({ key: 'multiDevice', text: t(language, 'launch.injection.multiDevice', { deviceCount: String(i.deviceCount) }) });
-  if (i.launchedBy) {
+  if (unattendedBy(i)) {
     // 予定から起動した会話には、あとから人が話しかけてくることがある。そのときは区切りの問いの決まりへ移らせる。
-    // 別の会話から起動した子は、親が send_to_session で動かすので、人の発言と見分けられず、無人の決まりのままにする。
-    const joins = i.launchedBy === 'schedule' && parts.askStatusAtEnd;
-    const u = unattendedEntry(language, i.launchedBy, 'launch.injection.unattended');
+    const joins = parts.askStatusAtEnd;
+    const u = unattendedEntry(language, 'launch.injection.unattended');
     entries.push(joins ? { ...u, text: u.text + t(language, 'launch.injection.unattendedHumanJoins') } : u);
     if (joins) entries.push({ key: 'status', text: t(language, 'launch.injection.status') });
   } else if (parts.askStatusAtEnd) entries.push({ key: 'status', text: t(language, 'launch.injection.status') });
@@ -111,12 +118,12 @@ export function renderOpencodeInjectionEntries(i: InjectionInput, language: Lang
   if (choice === 'none') return [];
   if (choice === 'minimal') {
     const entries: InjectionEntry[] = [{ key: 'body', text: t(language, 'launch.injection.opencode.minimal') }, toolsEntry(language)];
-    if (parts.notifyUser !== false) entries.push({ key: 'notify', text: t(language, 'launch.injection.opencode.notify') }, ...notifyFollowEntries(language, parts, 'opencode.', !!i.launchedBy));
-    if (i.launchedBy) entries.push(unattendedEntry(language, i.launchedBy, 'launch.injection.unattendedText'));
+    if (parts.notifyUser !== false) entries.push({ key: 'notify', text: t(language, 'launch.injection.opencode.notify') }, ...notifyFollowEntries(language, parts, 'opencode.', !!unattendedBy(i)));
+    if (unattendedBy(i)) entries.push(unattendedEntry(language, 'launch.injection.unattendedText'));
     else if (parts.askStatusAtEnd) entries.push({ key: 'status', text: t(language, 'launch.injection.opencode.status') });
     return entries;
   }
-  const follow = notifyFollowEntries(language, parts, 'opencode.', !!i.launchedBy);
+  const follow = notifyFollowEntries(language, parts, 'opencode.', !!unattendedBy(i));
   return renderInjectionEntries(i, language, parts).flatMap((e) => (e.key === 'body' ? [e, toolsEntry(language)] : e.key === 'live' ? [{ key: 'live', text: t(language, 'launch.injection.opencode.live') }] : e.key === 'notify' ? [{ key: 'notify', text: t(language, 'launch.injection.opencode.notify') }, ...follow] : e.key === 'notifySave' || e.key === 'notifyAsk' ? [] : [e]));
 }
 
@@ -140,8 +147,8 @@ export function renderCodexInjectionEntries(i: InjectionInput, language: Languag
   if (choice === 'none') return [];
   if (choice === 'claude') return renderInjectionEntries(i, language, parts);
   const entries: InjectionEntry[] = [{ key: 'body', text: t(language, 'launch.injection.codex.minimal') }];
-  if (parts.notifyUser !== false) entries.push({ key: 'notify', text: t(language, 'launch.injection.codex.notify') }, ...notifyFollowEntries(language, parts, 'codex.', !!i.launchedBy));
-  if (i.launchedBy) entries.push(unattendedEntry(language, i.launchedBy, 'launch.injection.unattendedText'));
+  if (parts.notifyUser !== false) entries.push({ key: 'notify', text: t(language, 'launch.injection.codex.notify') }, ...notifyFollowEntries(language, parts, 'codex.', !!unattendedBy(i)));
+  if (unattendedBy(i)) entries.push(unattendedEntry(language, 'launch.injection.unattendedText'));
   else if (parts.askStatusAtEnd) entries.push({ key: 'status', text: t(language, 'launch.injection.codex.status') });
   return entries;
 }

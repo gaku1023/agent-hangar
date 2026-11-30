@@ -130,6 +130,9 @@ export const mcpKeys = {
   'mcp.tool.proposeSessionStatus': [],
   'mcp.tool.snoozeUntilDone': [],
   'mcp.snooze.snoozedParam': [],
+  'mcp.tool.muteSession': [],
+  'mcp.mute.mutedParam': [],
+  'mcp.snooze.notWorking': [],
   'mcp.tool.getUsage': [],
   'mcp.tool.openInHangar': [],
   'mcp.tool.stopSession': [],
@@ -236,4 +239,7 @@ export const mcpKeys = {
   'mcp.project.confirmedParam': [],
   'mcp.project.needsConfirmation': [],
   'mcp.project.promoteExists': ['error'],
+  'mcp.peerSession.submitRequired': [],
+  'mcp.peerSession.refusedBySetting': ['device'],
+  'mcp.peerSession.sendFailed': ['device', 'reason'],
 } as const satisfies MessageSpec;

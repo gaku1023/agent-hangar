@@ -1,5 +1,6 @@
 import { SCHEDULE_MIN_EVERY_MINUTES } from '@agent-hangar/shared';
 import { AGENT_KINDS, orchestratorOf, permissionPolicyOf } from '@agent-hangar/shared';
+import { createPeerAsks } from '../orchestrator/peerAsks.ts';
 import { createOrchestratorAsks, ORCHESTRATOR_POLICY_RATE, type OrchestratorAsks } from '../orchestrator/asks.ts';
 import { userTurnOf } from '../orchestrator/turnMark.ts';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -83,6 +84,7 @@ export function buildMcpServer(deps: ToolDeps, ctx: ToolContext): McpServer {
   // 必須の欠けは SDK の型の失敗でなく、tools.ts の断りの文で返すため、いずれも任意にして検査はツールに任せる。
   reg('set_notify_preference', D(tr('mcp.tool.setNotifyPreference')), { session_id: z.string().optional(), text: z.string().optional().describe(tr('mcp.notifyPref.textParam')), unread: z.array(z.string()).optional().describe(tr('mcp.notifyPref.unreadParam')), os: z.array(z.string()).optional().describe(tr('mcp.notifyPref.osParam')), phone: z.array(z.string()).optional().describe(tr('mcp.notifyPref.phoneParam')), whileFocused: z.boolean().optional().describe(tr('mcp.notifyPref.whileFocusedParam')), merge: z.boolean().optional().describe(tr('mcp.notifyPref.mergeParam')) });
   reg('snooze_until_done', D(tr('mcp.tool.snoozeUntilDone')), { session_id: z.string().optional(), snoozed: z.boolean().optional().describe(tr('mcp.snooze.snoozedParam')) });
+  reg('mute_session', D(tr('mcp.tool.muteSession')), { session_id: z.string().optional(), muted: z.boolean().optional().describe(tr('mcp.mute.mutedParam')) });
   reg('propose_session_status', D(tr('mcp.tool.proposeSessionStatus')), { session_id: z.string().optional(), status: z.enum(['done', 'paused']), note: z.string().describe(tr('mcp.sessionStatus.noteParam')), return_on: z.string().optional().describe(tr('mcp.sessionStatus.returnOnParam')), return_time: z.string().optional().describe(tr('mcp.sessionStatus.returnTimeParam')), confirmed: z.boolean().optional().describe(tr('mcp.sessionStatus.confirmedParam')), wake_on: z.object({ repo: z.string(), pr: z.number().int(), when: z.enum(['ci_done', 'ci_failed', 'review', 'merged']) }).optional().describe(tr('mcp.sessionStatus.wakeOnParam')) });
   reg('stop_session', D(tr('mcp.tool.stopSession')), { session_id: z.string() });
   reg('resume_session', D(tr('mcp.tool.resumeSession')), { session_id: z.string(), account: z.string().optional().describe(tr('mcp.resumeSession.accountParam')) });
@@ -227,7 +229,10 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
     report: new ReportService(realReportDeps({ db: given.db, deviceId: given.deviceId, language: given.language ?? defaultLanguage, openUrl: given.openUrl ?? openWithOs })),
   };
   // 統括の許可の芯も、答えた確認と回数の上限を要求をまたいで覚えるので、アプリに 1 つだけ作る。
-  const deps: typeof withReport = withReport.orchestratorAsks ? withReport : { ...withReport, orchestratorAsks: orchestratorAsksFor(withReport) };
+  const withAsks: typeof withReport = withReport.orchestratorAsks ? withReport : { ...withReport, orchestratorAsks: orchestratorAsksFor(withReport) };
+  // 別の PC の会話の確認も、答えた確認を要求をまたいで覚えるので、アプリに 1 つだけ作る。
+  const deps: typeof withAsks = withAsks.orchestratorPeerAsks || !withAsks.peerViewer ? withAsks
+    : { ...withAsks, orchestratorPeerAsks: createPeerAsks({ db: withAsks.db, deviceId: withAsks.deviceId, viewer: withAsks.peerViewer }) };
   const app = new Hono();
   const handle = async (req: Request, sessionId: string | null, sessionSecret = false) => {
     if (req.method === 'GET') return new Response(null, { status: 405, headers: { allow: 'POST, DELETE' } });

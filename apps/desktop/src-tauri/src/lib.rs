@@ -15,6 +15,7 @@ pub mod filedrop;
 pub mod health;
 pub mod instance;
 pub mod links;
+pub mod listeners;
 pub mod logfile;
 pub mod node;
 pub mod notify;
@@ -207,6 +208,9 @@ const BOOT_FINISH_JS: &str = "window.__hangarBootFinish && window.__hangarBootFi
 /// 合図を打ち始めてから光が満ち切るまで（ミリ秒）。loading/boot-frames.js の FINISH_MS と揃える（config.test.ts が突き合わせる）。
 /// これより早く移ると、光が満ちる途中の絵のまま画面が替わる。
 const BOOT_FINISH_MS: u64 = 900;
+
+/// サーバの画面の最初の読み込みをログに書いたか（`page_loaded`）。
+static UI_LOADED_LOGGED: AtomicBool = AtomicBool::new(false);
 // 合図と光を待つ分、起動は遅くなる。待ちは 1 秒に収める。
 const _: () = assert!(BOOT_FINISH_MS <= 1000);
 
@@ -324,6 +328,7 @@ fn wait_for_ready(
     deadline: Duration,
 ) -> Result<(), bootfail::BootFailure> {
     let t0 = Instant::now();
+    let mut answered = false;
     let outcome = wait_ready_with(
         ReadyLimits {
             deadline,
@@ -333,6 +338,14 @@ fn wait_for_ready(
         || health::probe_boot(addr),
         || take_dead_server(app),
         |b| {
+            // 起動が遅いときに、待ち受けまでとその後のどちらで止まったかをログで分ける。
+            if !answered {
+                answered = true;
+                log("server answered /health");
+            }
+            if b.ready {
+                log("server ready");
+            }
             app.state::<AppState>().ui.lock().unwrap().last_progress = Some(*b);
             eval_main(app, &progress_js(b));
         },
@@ -592,9 +605,14 @@ fn page_loaded(app: &AppHandle, server_page: bool) {
         // 読み込み画面の最初の load だけを時計の起点にする。
         if !server_page && ui.loading_since.is_none() {
             ui.loading_since = Some(Instant::now());
+            log("boot screen loaded");
         }
         ui.page_loaded(server_page)
     };
+    // 起動の段の時刻（起動画面、/health、ready、navigate）の続き。読み直しのたびには書かない。
+    if server_page && !UI_LOADED_LOGGED.swap(true, Ordering::SeqCst) {
+        log("server page loaded");
+    }
     // 信号の 3 点がウィンドウの中に重なるアプリ本体であることの印。画面はこれを見て、信号の 3 点の分だけヘッダの左を空ける。
     // macOS でだけ付ける。Windows のウィンドウは標準の枠で、信号はウィンドウの中に無い。
     // 読み込み画面にも付ける（失敗のカードのロゴの位置）。カードを出す合図より先に付くよう、流す文言より前に置く。

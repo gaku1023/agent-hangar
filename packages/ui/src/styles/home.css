@@ -30,7 +30,8 @@
 .drawer-h { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 26px; padding: 0 calc(var(--u) * 2); font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }
 .drawer-h b { font-weight: 600; }
 .drawer-h .faint { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.drawer-close { margin-left: auto; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 22px; height: 22px; border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-weight: 500; color: var(--ink-3); cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.drawer-close { margin-left: auto; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 22px; height: 22px; border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-weight: 500; color: var(--ink-3); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.drawer-close:hover { transition-duration: var(--dur-instant); }
 .drawer-close:hover { background: var(--surface-2); color: var(--ink); }
 .drawer-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .drawer-close .icon { width: 12px; height: 12px; }

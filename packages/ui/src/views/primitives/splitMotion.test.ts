@@ -5,7 +5,7 @@ import { afterHeavyFrames, collapseHead, flashPane, flipFrom, flyName, growFrom,
 /** jsdom は tokens.css を読まないので、どの要素から読んでもこの値が返るようにする（motionKit.test.ts と同じ）。 */
 let values: Record<string, string> = {};
 const tokens = (dur: string) => {
-  values = { '--dur': dur, '--dur-fast': dur, '--dur-exit': dur, '--dur-swap': '150ms', '--stagger': dur === '0ms' ? '0ms' : '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px' };
+  values = { '--dur': dur, '--dur-fast': dur, '--dur-exit': dur, '--dur-swap': '150ms', '--stagger': dur === '0ms' ? '0ms' : '30ms', '--ease-out': 'ease-out', '--ease-in': 'ease-in', '--rise': '6px', '--dur-fold-in': dur === '0ms' ? '0ms' : '180ms', '--dur-fold-out': dur === '0ms' ? '0ms' : '160ms', '--ease-enter': 'ease-enter', '--ease-leave': 'ease-leave' };
 };
 const animate = vi.fn();
 const fakeAnimate = () => {
@@ -66,10 +66,11 @@ describe('splitMotion（動きを減らす設定）', () => {
 describe('splitMotion（動くとき）', () => {
   beforeEach(() => { tokens('420ms'); fakeAnimate(); });
 
-  it('見出しの部品は --stagger ずつずれ、下からは正、上からは負の移動で出る', () => {
+  it('見出しの部品はずらさずに同時に、fold の長さで出る。下からは正、上からは負の移動', () => {
     const els = [div(), div(), div()];
-    riseParts(els, { first: 2 });
-    expect(animate.mock.calls.map((c) => (c[1] as KeyframeAnimationOptions).delay)).toEqual([60, 90, 120]);
+    riseParts(els);
+    expect(animate.mock.calls.map((c) => (c[1] as KeyframeAnimationOptions).delay)).toEqual([undefined, undefined, undefined]);
+    expect(animate.mock.calls[0]![1]).toMatchObject({ duration: 180, easing: 'ease-enter' });
     expect(((animate.mock.calls[0]![0] as Keyframe[])[0]!.transform)).toBe('translateY(4px)');
     animate.mockClear();
     riseParts(els, { dy: -4 });
@@ -84,7 +85,7 @@ describe('splitMotion（動くとき）', () => {
     const frames = animate.mock.calls[0]![0] as Keyframe[];
     expect(frames[0]!.transform).toBe('translate(100px, 0px) scale(1, 1)');
     expect(frames[1]!.transform).toBe('none');
-    expect(animate.mock.calls[0]![1]).toMatchObject({ duration: 420, easing: 'ease-out' });
+    expect(animate.mock.calls[0]![1]).toMatchObject({ duration: 180, easing: 'ease-enter' });
   });
 
   it('広がるときは、中身を伸ばさず、元の左上へ位置だけ戻し、元の大きさに切り抜いてから今の形へ', () => {
@@ -97,7 +98,7 @@ describe('splitMotion（動くとき）', () => {
     expect(frames[0]).toEqual({ transform: 'translate(150px, 0px)', clipPath: 'inset(0px 150px 40px 0px)' });
     expect(frames[1]).toEqual({ transform: 'none', clipPath: 'inset(0px 0px 0px 0px)' });
     expect(frames.some((f) => String(f.transform).includes('scale'))).toBe(false);
-    expect(animate.mock.calls[0]![1]).toMatchObject({ duration: 420, easing: 'ease-out' });
+    expect(animate.mock.calls[0]![1]).toMatchObject({ duration: 180, easing: 'ease-enter' });
   });
 
   it('新しいペインは薄れと縮小から出る。最大化を戻したときは遅れて浅く出る', () => {
@@ -115,11 +116,11 @@ describe('splitMotion（動くとき）', () => {
     await landGhost(g, { left: 0, top: 0, width: 200, height: 100 }, true);
     const [frames, opts] = animate.mock.calls[0] as [Keyframe[], KeyframeAnimationOptions];
     expect(frames[1]).toMatchObject({ left: '80px', top: '40px', opacity: 0, transform: 'scale(0.8)' });
-    expect(opts).toMatchObject({ duration: 420, easing: 'ease-in', fill: 'forwards' });
+    expect(opts).toMatchObject({ duration: 160, easing: 'ease-leave', fill: 'forwards' });
     await landGhost(g, { left: 5, top: 6, width: 100, height: 30 }, false);
     const [back, backOpts] = animate.mock.calls[1] as [Keyframe[], KeyframeAnimationOptions];
     expect(back[1]).toMatchObject({ left: '5px', top: '6px', transform: 'scale(1)' });
-    expect(backOpts.easing).toBe('ease-out');
+    expect(backOpts.easing).toBe('ease-enter');
   });
 
   it('動きの間だけ、端末の寸法合わせを止める', async () => {
@@ -137,9 +138,9 @@ describe('splitMotion（動くとき）', () => {
     await leavePane(pane, rect);
     expect(pane.isConnected).toBe(false);
     expect(animate.mock.calls[0]![0]).toEqual([expect.objectContaining({ opacity: 1 }), expect.objectContaining({ opacity: 0 })]);
-    // 薄れるだけ。ぼかしと縮みは、大きな面を毎こま描き直すので使わない。長さは --dur-exit、出だしの速い曲線。
+    // 薄れるだけ。ぼかしと縮みは、大きな面を毎こま描き直すので使わない。長さは閉じる fold（--dur-fold-out）、曲線は --ease-leave。
     expect(animate.mock.calls[0]![0]).toEqual([{ opacity: 1 }, { opacity: 0 }]);
-    expect(animate.mock.calls[0]![1]).toMatchObject({ duration: 420, easing: 'ease-out' });
+    expect(animate.mock.calls[0]![1]).toMatchObject({ duration: 160, easing: 'ease-leave' });
     const head = document.createElement('div');
     await collapseHead(head, rect);
     expect(head.isConnected).toBe(false);

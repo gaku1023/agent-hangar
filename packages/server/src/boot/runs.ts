@@ -310,11 +310,13 @@ export function bootRuns(
   // 完了までスヌーズの戻る判定は、保留と返答の終わりの数えより先に見る。印を先に消さないと、その 2 つの +1 が入口の守りで 0 になる（live/snoozeWake.ts）。
   let notifyFallbackRef: NotifyFallback | null = null;
   const snoozeWake = new SnoozeWake({
-    db, live: () => live.current(),
+    db, deviceId: device.id, live: () => live.current(),
     unsnooze: (id) => setSessionSnoozed(db, device.id, id, false),
     isSnoozed: (id) => isSessionSnoozed(db, id),
     give: (id, question) => notifyFallbackRef?.giveNow(id, question),
   });
+  // 起動直後の掃除は最初の check で行う。登録の読み込みが変わらないまま来ないときのために、少し待って 1 度だけ check する（掃除済みなら何もしない）。
+  setTimeout(() => { try { snoozeWake.check(); } catch (e) { console.error('[unread] could not sweep stale snoozes', e instanceof Error ? e.message : e); } }, 15_000).unref();
   live.onChange(() => { try { snoozeWake.check(); } catch (e) { console.error('[unread] could not check the snooze wake', e instanceof Error ? e.message : e); } });
   const unreadHold = new UnreadHold({ db, live: () => live.current() });
   unreadHold.start();

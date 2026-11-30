@@ -66,8 +66,13 @@ export function callOrchestratorTool(deps: ToolDeps, ctx: ToolContext, name: Orc
   if (!deps.orchestratorAsks) throw unknown(name);
   const asks = deps.orchestratorAsks;
   switch (name) {
-    case 'list_pending_asks':
-      return asks.list(self);
+    case 'list_pending_asks': {
+      const local = asks.list(self);
+      const peer = deps.orchestratorPeerAsks;
+      if (!peer) return local;
+      // 別の PC の会話の確認は、呼ばれたときだけ元の PC から読む（orchestrator/peerAsks.ts）。
+      return peer.list().then((remote) => ({ ...local, asks: [...local.asks, ...remote] }));
+    }
     case 'answer_ask': {
       const askId = typeof args.ask_id === 'string' ? args.ask_id.trim() : '';
       if (askId === '') throw bad('ask_id');
@@ -76,6 +81,10 @@ export function callOrchestratorTool(deps: ToolDeps, ctx: ToolContext, name: Orc
       if (!okOption) throw bad('option');
       if (args.by !== 'policy' && args.by !== 'user') throw bad('by');
       if (args.text !== undefined && typeof args.text !== 'string') throw bad('text');
+      const peer = deps.orchestratorPeerAsks;
+      if (peer?.owns(askId)) {
+        return peer.answer({ askId, option: option as string | string[], by: args.by, ...(args.text !== undefined ? { text: args.text as string } : {}) }, asks.userTurn(self));
+      }
       if (args.by === 'policy') {
         const reason = typeof args.reason === 'string' ? args.reason.replace(/\s+/g, ' ').trim().slice(0, REASON_MAX) : '';
         if (reason === '') throw bad('reason');

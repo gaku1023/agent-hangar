@@ -131,8 +131,9 @@
 .sessions-tabs { position: relative; display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1.5); margin-bottom: calc(var(--u) * 3); }
 /* 選んだタブの塗りは 1 つだけ敷き、タブを替えると滑る（useThumb。設定の切替の .seg-thumb と同じ作り）。バーは折り返すので、縦の位置と高さも JS が合わせる。 */
 .sessions-tab-thumb { position: absolute; z-index: 0; top: 0; left: 0; width: 0; height: 0; border-radius: var(--r-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.sessions-tabs[data-ready='true'] .sessions-tab-thumb { transition: left var(--dur) var(--ease-out), top var(--dur) var(--ease-out), width var(--dur) var(--ease-out), height var(--dur) var(--ease-out); }
-.sessions-tab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 3); border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.sessions-tabs[data-ready='true'] .sessions-tab-thumb { transition: left var(--dur-press) var(--ease-enter), top var(--dur-press) var(--ease-enter), width var(--dur-press) var(--ease-enter), height var(--dur-press) var(--ease-enter); }
+.sessions-tab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0 calc(var(--u) * 3); border: 0; border-radius: var(--r-pill); background: none; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); white-space: nowrap; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); }
+.sessions-tab:hover { transition-duration: var(--dur-instant); }
 .sessions-tab:hover { background: var(--surface-2); }
 /* 0 件のタブは淡くする。押せるままにし、選んでいる間は淡くしない。 */
 .sessions-tab[data-empty='true']:not([aria-pressed='true']) { font-weight: 500; color: var(--ink-3); }
@@ -143,7 +144,8 @@
 .sessions-tab-n[data-hot='true'] { padding: 0.15em 6px; border-radius: var(--r-pill); color: var(--cand); background: var(--cand-soft); font-weight: 600; }
 /* 上の欄は検索の本体（D1）。探す絵と、探す先のチップ（名前、要約、トランスクリプト）を添え、打った語は × で消せる。
    欄の枠は箱の側に持たせ、中の入力欄は素の文字にする。 */
-.sessions-keyword { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 34px; padding: 0 calc(var(--u) * 1.5) 0 calc(var(--u) * 3); flex: 1; min-width: 0; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-3); transition: box-shadow var(--dur-fast) var(--ease-out); }
+.sessions-keyword { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 34px; padding: 0 calc(var(--u) * 1.5) 0 calc(var(--u) * 3); flex: 1; min-width: 0; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-3); transition: box-shadow var(--dur-hover-out) var(--ease-leave); }
+.sessions-keyword:hover { transition-duration: var(--dur-instant); }
 .sessions-keyword:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .sessions-keyword input { flex: 1; min-width: 60px; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); }
 .sessions-keyword-tag { flex: none; height: 18px; padding: 0 calc(var(--u) * 1.5); border-radius: 5px; font-size: var(--fs-xs); font-weight: 600; line-height: 18px; color: var(--ink-3); background: var(--surface-2); }
@@ -193,7 +195,7 @@
 .pager-btn[aria-current='page'] { color: var(--accent); font-weight: 600; }
 .pager-btn[aria-current='page']:hover:not(:disabled) { background: none; }
 .pager-thumb { position: absolute; z-index: 0; top: 0; left: 0; width: 0; height: 0; border-radius: 6px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); }
-.pager-nums[data-ready='true'] .pager-thumb { transition: left var(--dur) var(--ease-out), top var(--dur) var(--ease-out), width var(--dur) var(--ease-out), height var(--dur) var(--ease-out); }
+.pager-nums[data-ready='true'] .pager-thumb { transition: left var(--dur-press) var(--ease-enter), top var(--dur-press) var(--ease-enter), width var(--dur-press) var(--ease-enter), height var(--dur-press) var(--ease-enter); }
 .pager-btn:disabled { color: var(--line-strong); cursor: default; }
 .pager-gap { padding: 0 var(--u); color: var(--ink-3); }
 .pager-jump { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); margin-right: auto; white-space: nowrap; font-size: var(--fs-xs); color: var(--ink-3); }
@@ -242,7 +244,8 @@
 .prow-title { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); }
 .prow-head .row-head-more { display: inline-flex; align-items: center; gap: 2px; }
 .prow-head .row-head-more .icon { width: 12px; height: 12px; }
-.prow { display: grid; grid-template-columns: var(--pcols); align-items: center; gap: calc(var(--u) * 3.5); height: calc(var(--u) * 10); padding: 0 calc(var(--u) * 4) 0 calc(var(--u) * 5); border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.prow { display: grid; grid-template-columns: var(--pcols); align-items: center; gap: calc(var(--u) * 3.5); height: calc(var(--u) * 10); padding: 0 calc(var(--u) * 4) 0 calc(var(--u) * 5); border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); }
+.prow:hover { transition-duration: var(--dur-instant); }
 .prow:hover, .prow:focus-within, .prow[data-menu='true'] { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 .prow-status { display: flex; align-items: center; }
 .pname { display: flex; align-items: center; gap: calc(var(--u) * 2.5); min-width: 0; }
@@ -290,8 +293,9 @@
 .row-2[data-depth] { padding-left: calc(var(--u) * 5 + 14px * var(--depth)); }
 .row-2[data-depth]::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--u) * 5 + var(--nest-dot)); width: calc(14px * var(--depth)); background: repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px 14px); pointer-events: none; }
 /* 開閉の位置。行の左の余白に置き、乗せたとき（と焦点のあるとき、カーソルの行）だけ出す（F2）。開いていれば 90 度回す。 */
-.row-fold { position: absolute; top: 50%; left: calc(var(--u) * 5 + 14px * var(--depth, 0) - 12px); translate: -50% -50%; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.row-fold > svg { width: 12px; height: 12px; transition: rotate var(--dur-fast) var(--ease-out); }
+.row-fold { position: absolute; top: 50%; left: calc(var(--u) * 5 + 14px * var(--depth, 0) - 12px); translate: -50% -50%; display: inline-grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: pointer; opacity: 0; transition: opacity var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.row-fold:hover { transition-duration: var(--dur-instant); }
+.row-fold > svg { width: 12px; height: 12px; transition: rotate var(--dur-press) var(--ease-enter); }
 .row-fold[aria-expanded='true'] > svg { rotate: 90deg; }
 .row-fold:hover { color: var(--ink); }
 .row:hover > .row-fold, .row:focus-within > .row-fold, .row[data-cursor='true'] > .row-fold, .row-fold:focus-visible { opacity: 1; }
@@ -300,15 +304,16 @@
 .row-kidot { width: 6px; height: 6px; }
 
 /* 一覧の末尾に折りたたんだ非対話の会話（claude -p など）。折りたたんだ 1 行と、開いたときの低い行。行は等幅の字で、淡い地に左の罫を付け、端末の記号で見分ける。 */
-.headless-toggle, .headless-more { display: flex; align-items: center; gap: calc(var(--u) * 2); width: 100%; border: 0; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.headless-toggle, .headless-more { display: flex; align-items: center; gap: calc(var(--u) * 2); width: 100%; border: 0; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; transition: background var(--dur-press) var(--ease-enter); }
 .headless-toggle { height: 36px; padding: 0 calc(var(--u) * 5); }
 .headless-toggle:hover, .headless-more:hover { background: var(--surface-2); }
 .headless-toggle > .icon, .headless-more > .icon, .headless-row > .icon { width: 14px; height: 14px; flex: none; }
-.headless-toggle > .icon:last-child, .headless-more > .icon:last-child { margin-left: auto; transition: transform var(--dur) var(--ease-out); }
+.headless-toggle > .icon:last-child, .headless-more > .icon:last-child { margin-left: auto; transition: transform var(--dur-press) var(--ease-enter); }
 .headless-toggle[aria-expanded='true'] > .icon:last-child { transform: rotate(180deg); }
 .headless-toggle .num, .headless-more .num { font-weight: 500; font-size: var(--fs-xs); color: var(--ink-3); }
 .headless-grp { background: var(--surface-2); }
-.headless-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: calc(var(--u) * 4); height: 36px; padding: 0 calc(var(--u) * 5); box-shadow: inset 2px 0 0 var(--line-strong); border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; color: var(--ink-3); transition: background var(--dur-fast) var(--ease-out); }
+.headless-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: calc(var(--u) * 4); height: 36px; padding: 0 calc(var(--u) * 5); box-shadow: inset 2px 0 0 var(--line-strong); border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; color: var(--ink-3); transition: background var(--dur-hover-out) var(--ease-leave); }
+.headless-row:hover { transition-duration: var(--dur-instant); }
 .headless-row:hover { background: color-mix(in srgb, var(--accent) 4%, var(--surface-2)); }
 .headless-name { overflow: hidden; text-overflow: ellipsis; font: 500 var(--fs-sm) var(--font-mono); color: var(--ink-2); }
 .headless-when { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }

@@ -309,7 +309,7 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
     expect(opened[0]!.at(-1)).toBe('やって');
   });
 
-  it('人のいない起動元（予定、別の会話）なら、区切りの問いの代わりに問いで止まらない段を指示に入れる。知らない値は人の起動として読む', async () => {
+  it('人のいない起動元（予定）なら、別の会話からの起動は人の起動と同じに、、区切りの問いの代わりに問いで止まらない段を指示に入れる。知らない値は人の起動として読む', async () => {
     const rm = make();
     const sysOf = async (params: Parameters<typeof rm.start>[0]) => {
       const r = await rm.start(params);
@@ -324,8 +324,8 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
     expect(scheduled).toContain('最初の依頼は予定が送ったものです。');
     expect(scheduled).toContain('このセッションをどうしますか');
     const spawned = await sysOf({ projectId: 'p1', launchedBy: 'session' });
-    expect(spawned).toContain('このセッションは別の会話から起動されました。');
-    expect(spawned).not.toContain('このセッションをどうしますか');
+    expect(spawned).not.toContain('から起動されました');
+    expect(spawned).toContain('このセッションをどうしますか');
     const odd = await sysOf({ projectId: 'p1', launchedBy: 'robot' as never });
     expect(odd).toContain('このセッションをどうしますか');
   });
@@ -1522,11 +1522,14 @@ describe('アカウントのディレクトリと tmux サーバの環境（tmux
       const next = await rm.switchAccount(id, a.id);
       expect(next.sessionId).toBe(id);
       expect(next.run.id).not.toBe(first.run.id);
+      // 切り替えで止めた run は、自動の Done が除けるように覚える。利用者の停止（kill）は覚えない。
+      expect([...rm.heldRuns()]).toEqual([first.run.id]);
       const last = () => c.calls.filter((x) => x[0] === 'new-session').at(-1)!;
       expect(last()).toContain(`CLAUDE_CONFIG_DIR=${a.dir}`);
       expect(last()).toContain(target());
       // 止まっていて、この PC のフォルダがまだ無い会話も、確かめでは断らず、起動する直前に作る。
       rm.kill(next.run.id);
+      expect(rm.heldRuns().has(next.run.id)).toBe(false);
       fs.rmSync(target(), { recursive: true, force: true });
       const b = accounts.add({ name: '会社 2' });
       const third = await rm.switchAccount(id, b.id);

@@ -11,6 +11,7 @@ import { ORCHESTRATOR_CONTEXT_LIMIT, isTurnWorking, turnPhaseOf, type LiveSessio
  * - turn.done：busy から idle になった。統括が関わった会話（統括が起動した、または統括が送った）だけ。
  *   ターンの終わりは hangar が見て決め、notify_user を呼んだかどうかには依らない（2026-11-21。締めの notify_user をやめ、未読と同じく hangar が終わりを数える）。
  * - session.ended：run が消えた。同じく統括が関わった会話だけ。
+ * ミュートの会話（silent で起動した補助の会話など）は、どの出来事にもしない。スヌーズの会話は出す。
  * 統括自身の会話の変化は出来事にしない。最初の観測は覚えるだけで、出来事にしない。
  *
  * 渡し方は、他の PC の文のキュー（peer/chat/queue.ts）と同じ規則にそろえる。
@@ -60,6 +61,8 @@ export type OrchestratorFeedDeps = {
   resolve(l: LiveSessionDto): { id: string; title: string } | null;
   /** その会話に統括が関わっているか（統括が起動した、または統括が直近に送った）。 */
   involved(orchestratorId: string, sessionId: string): boolean;
+  /** ミュートの会話か。ミュートの会話は出来事にしない（スヌーズは出す）。 */
+  muted?(sessionId: string): boolean;
   /** その会話の終わりを統括へ伝えた（送った印を使い切る）。 */
   reported?(orchestratorId: string, sessionId: string): void;
   /** 統括の入力欄が空か。読めなければ投げるか false（渡さない側）。 */
@@ -219,11 +222,14 @@ export class OrchestratorFeed {
     const prevSelf = this.prevSelf;
     this.prev = seen;
     this.prevSelf = self;
+    // ミュートの会話の、まだ渡していない出来事は渡さない。状態は追い続けるので、ミュートを解いても過去の分は出ない。
+    this.items = this.items.filter((x) => !this.isMuted(x.sessionId));
     // 最初の観測と、統括が替わった（有効になった、別の会話になった）直後は、覚えるだけにする。
     if (self === null) { this.items = []; return; }
     if (prev === null || prevSelf !== self) return;
 
     for (const [id, cur] of seen) {
+      if (this.isMuted(id)) continue;
       const p = prev.get(id);
       const kind = askKind(cur.waitingFor);
       // 待ちに入ったときと、質問の待ちのまま確認が替わったとき（問いが複数ある質問の次のタブ）に出す。
@@ -239,9 +245,13 @@ export class OrchestratorFeed {
       }
     }
     for (const [id, p] of prev) {
-      if (seen.has(id) || !this.involved(self, id)) continue;
+      if (seen.has(id) || this.isMuted(id) || !this.involved(self, id)) continue;
       this.add({ key: `ended:${id}`, kind: 'session.ended', sessionId: id, title: p.title, tool: null, at: now });
     }
+  }
+
+  private isMuted(id: string): boolean {
+    try { return this.deps.muted?.(id) === true; } catch { return false; }
   }
 
   /**

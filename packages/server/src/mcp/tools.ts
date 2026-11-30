@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isAgentKind, isNotifyKind, isQuietStatus, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
+import { isAgentKind, isNotifyKind, isQuietStatus, remoteAsideOf, remoteLiveOf, turnPhaseOf, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
 import { listArtifacts } from '../artifacts/queries.ts';
 import { PRIMARY_ACCOUNT_ID, type Account, type AccountStore } from '../config/accounts.ts';
 import type { Db } from '../db/open.ts';
@@ -28,6 +28,8 @@ import { parseWakeOn } from '../event/validate.ts';
 import { claimPrTool, draftEventBindingTool } from './eventTools.ts';
 import { callOrchestratorTool, guardWeakTurn, isOrchestratorToolName } from './orchestratorTools.ts';
 import type { OrchestratorAsks } from '../orchestrator/asks.ts';
+import type { PeerAsks, PeerAsksDeps } from '../orchestrator/peerAsks.ts';
+import { peerStopTool, peerTargetOf } from './peerSessionTools.ts';
 import type { PeerChatLocal } from '../peer/chat/host.ts';
 import type { HookDecisions } from '../sessions/hookDecisions.ts';
 import { createScheduleTool, listSchedulesTool, updateScheduleTool } from './scheduleTools.ts';
@@ -76,6 +78,13 @@ export type ToolDeps = {
   projectAccess?: Omit<ProjectToolDeps, 'language'>;
   /** 統括の許可のツールの芯（orchestrator/asks.ts）。無ければ createMcpApp が askLocal から作る。統括の URL 以外からは使わない。 */
   orchestratorAsks?: OrchestratorAsks;
+  /** 統括が別の PC の会話の確認を引いて答える芯（orchestrator/peerAsks.ts）。無ければ createMcpApp が peerViewer から作る。 */
+  orchestratorPeerAsks?: PeerAsks;
+  /**
+   * ほかの PC の会話を見て操作する口（peer/chat/viewer.ts の PeerChatViewer）。
+   * 統括の list_pending_asks・answer_ask・send_to_session が、別の PC の会話に効くのに使う。無ければ別の PC の会話は今までどおり断る。
+   */
+  peerViewer?: PeerAsksDeps['viewer'];
   /** この PC の Claude Code の会話の質問に答える口（peer/chat/host.ts の local）。無ければ統括はどの確認にも答えられない（answerable: false）。 */
   askLocal?: Pick<PeerChatLocal, 'currentAsk' | 'answer'>;
   /** 許可の方針の保存（orchestratorTools.ts の permissionPolicySaver）。無ければ set_permission_policy は知らないツールとして断る。 */
@@ -124,7 +133,7 @@ export class ToolError extends MessageError {
 export const TOOL_NAMES = [
   'list_projects', 'get_project', 'update_project', 'list_sessions', 'search_sessions', 'get_transcript',
   'list_devices', 'create_session', 'set_session_summary', 'set_turn_intent', 'get_usage', 'open_in_hangar',
-  'propose_session_status', 'snooze_until_done', 'draft_issue_report', 'submit_issue_report',
+  'propose_session_status', 'snooze_until_done', 'mute_session', 'draft_issue_report', 'submit_issue_report',
   'stop_session', 'resume_session', 'delete_session',
   'send_to_session', 'read_session_screen', 'wait_for_session', 'notify_user', 'set_notify_preference',
   'list_schedules', 'create_schedule', 'update_schedule',
@@ -610,6 +619,11 @@ export function stopSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<s
   const s = targetSession(deps, ctx, args, msg('mcp.stopSession.self'));
   const run = deps.runs.aliveRun(s.id);
   if (!run) throw new ToolError(msg('mcp.stopSession.notRunning'));
+  if (run.deviceId !== deps.deviceId) {
+    // 統括は、同期している別の PC で動いている会話も、その PC へ頼んで止められる（mcp/peerSessionTools.ts）。
+    const lock = peerTargetOf(deps, ctx, s.id);
+    if (lock) return peerStopTool(deps, s.id, lock);
+  }
   if (run.deviceId !== deps.deviceId) throw new ToolError(msg('mcp.stopSession.otherDevice', { device: deviceBrief(deps, s.id)?.name ?? run.deviceId }));
   deps.runs.kill(run.id);
   return { ok: true, session_id: s.id, run_id: run.id };
@@ -869,14 +883,38 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
  * 完了までスヌーズする（2026-11-30）。propose_session_status と同じく、セッション別 URL からもほかの会話を指せる。
  * 印は同期の事実なので、別の PC で動く会話にも付けられる。戻す判定は、その会話を動かしている PC だけが行う（live/snoozeWake.ts）。
  * 押し直しでは何も書かない。snoozed を省くと true、false ですぐ解除する。
+ * 付けるのは、ターンの段階が running か aside の会話だけ（休み、入力待ち、終了は戻らないので断る）。手元は live、別の PC は同期で届いたロックの live と aside で読む。
  */
 export function snoozeUntilDoneTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
   const id = str(args.session_id) ?? sessionIdOf(ctx, args);
   requireSession(deps, id);
   if (args.snoozed !== undefined && typeof args.snoozed !== 'boolean') throw new ToolError(msg('common.field.mustBeBoolean', { field: 'snoozed' }));
   const snoozed = args.snoozed !== false;
+  // 休み、入力待ち、終了した会話は、作業中（running か aside）からの移り変わりが起きず戻らない。付けるときだけ断る。解除はいつでも通す。
+  if (snoozed) {
+    const s = getSession(deps.db, deps.live(), id, { deviceId: deps.deviceId });
+    const phase = !s ? 'none'
+      : s.live !== null ? turnPhaseOf({ status: s.live, aside: s.liveAside })
+      : s.lock ? turnPhaseOf({ status: remoteLiveOf(s.lock), aside: remoteAsideOf(s.lock) })
+      : 'none';
+    if (phase !== 'running' && phase !== 'aside') throw new ToolError(msg('mcp.snooze.notWorking'));
+  }
   setSessionSnoozed(deps.db, deps.deviceId, id, snoozed, now);
   return { session_id: id, snoozed };
+}
+
+/**
+ * 会話をミュートにする、または解除する（2026-11-30）。画面の POST /api/sessions/:id/mute と同じ setSessionMuted を通す（ミュートにしたら残っていた未読を消す）。
+ * snooze_until_done と同じく、セッション別 URL からもほかの会話を指せ、印は同期の事実なので別の PC の会話にも付けられる。
+ * 押し直しでは何も書かない。muted を省くと true。
+ */
+export function muteSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, now = Date.now()) {
+  const id = str(args.session_id) ?? sessionIdOf(ctx, args);
+  requireSession(deps, id);
+  if (args.muted !== undefined && typeof args.muted !== 'boolean') throw new ToolError(msg('common.field.mustBeBoolean', { field: 'muted' }));
+  const muted = args.muted !== false;
+  setSessionMuted(deps.db, deps.deviceId, id, muted, now);
+  return { session_id: id, muted };
 }
 
 /** UsageDto を MCP の応答の形にする。まだ到着していない期間は null になる。 */
@@ -961,6 +999,7 @@ export function callTool(deps: ToolDeps, ctx: ToolContext, name: string, args: R
     case 'open_in_hangar': return openInHangarTool(deps, ctx, args);
     case 'propose_session_status': return proposeSessionStatusTool(deps, ctx, args);
     case 'snooze_until_done': return snoozeUntilDoneTool(deps, ctx, args);
+    case 'mute_session': return muteSessionTool(deps, ctx, args);
     case 'stop_session': return stopSessionTool(deps, ctx, args);
     case 'resume_session': return resumeSessionTool(deps, ctx, args);
     case 'delete_session': return deleteSessionTool(deps, ctx, args);

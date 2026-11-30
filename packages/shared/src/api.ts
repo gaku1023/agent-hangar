@@ -503,6 +503,14 @@ export type InstructionFileDto = { kind: InstructionFileKind; name: string; size
 /** プロジェクトの指示とメモリ。available はこの PC にプロジェクトのフォルダがあるか。無ければ files は空である。 */
 export type InstructionsDto = { projectId: string; available: boolean; files: InstructionFileDto[] };
 /** icon は Artifact ツールに渡されたアイコンの語（chart、map など）。昔のものは絵文字のことがある。 */
+/**
+ * 返答の本文に出たローカルのパスを、会話の PC で確かめた結果（POST /api/sessions/:id/local-paths）。
+ * length は候補の先頭から存在した長さ。kind の exec は、押すとプログラムが走るもので、画面が確かめてから開く。
+ */
+export type LocalPathKind = 'dir' | 'file' | 'page' | 'exec';
+export type LocalPathDto = { path: string; length: number; kind: LocalPathKind };
+/** open は既定のアプリ（フォルダは Finder）、reveal は Finder で表示、run は exec を確かめた後に開く。 */
+export type LocalPathOpenMode = 'open' | 'reveal' | 'run';
 export type ArtifactDto = { id: string; projectId: string | null; url: string; title: string | null; description: string | null; icon: string | null; filePath: string | null; fileExists: boolean; firstPublishedAt: number; lastPublishedAt: number; versionCount: number; sessionIds: string[] };
 export type PromoteResultDto = { project: ProjectDto; session: SessionDto; moved: boolean; reason: string | null };
 /**

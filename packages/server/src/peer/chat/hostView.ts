@@ -143,7 +143,9 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
   // ファイルのツールの確認は、罫線の間が差分なので、画面からは組まない。
   // 画面から input を組むのは、命令の確認（Bash command）だけにする。
   const fromScreen = !d.file && d.title !== null && isCommandTitle(d.title) ? d.ruled?.trim() : undefined;
-  const input = p?.input || fromScreen || undefined;
+  // MCP のツールの確認は、画面の引数を input にする。hook の入力（inputOf）は命令やパスの引数しか拾わず、MCP の引数とは形が合わないためである。
+  // ツールは hook の許可にだけあり（画面の表示名からは戻せない）、無ければ答えられない（answer.ts の mcpMatches）。
+  const input = d.mcp ? d.mcp.args || undefined : p?.input || fromScreen || undefined;
   const out: PeerPendingAsk = { kind: 'permission', description: p?.description ?? null, options, multi: false, allowText: false };
   if (p?.tool) out.tool = p.tool;
   if (input) out.input = input;

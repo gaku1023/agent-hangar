@@ -40,18 +40,50 @@ describe('セッションのメニューの中身（presentSessionMenu）', () =
     expect(keys(m)).toEqual(['active', 'paused', 'done', 'archived', 'markUnread', 'pin', 'snooze', 'duplicate', 'splitRight', 'splitDown', 'move', 'copyId', 'delete']);
   });
   it('スヌーズの項目はピン留めの隣に置き、押すたびに語と向きが入れ替わる。「ミュートする」は出さない。スヌーズ中は「未読に戻す」を出さない', () => {
-    const s = session({});
+    const s = session({ live: 'busy' });
     const m = presentSessionMenu(storeWith(s), s, ja);
     expect(entry(m, 'snooze')).toMatchObject({ label: '完了までスヌーズ', icon: 'moon', disabled: null, send: { type: 'session.snooze', id: 's1', snoozed: true } });
     expect(keys(m)).not.toContain('mute');
-    const z = session({ snoozedAt: NOW });
+    const z = session({ live: 'busy', snoozedAt: NOW });
     const mz = presentSessionMenu(storeWith(z), z, ja);
     expect(entry(mz, 'snooze')).toMatchObject({ label: 'スヌーズを解除する', icon: 'moon', send: { type: 'session.snooze', id: 's1', snoozed: false } });
     expect(keys(mz)).not.toContain('markUnread');
     expect(keys(mz)).not.toContain('mute');
   });
+  describe('スヌーズの項目は、作業中（running）か裏だけ（aside）のときだけ押せる。それ以外は灰色にし、理由はホバーで出す', () => {
+    const has = (s: SessionDto) => { const e = entry(presentSessionMenu(storeWith(s), s, ja), 'snooze'); return e !== undefined && e.disabled === null; };
+    it('押せないときも項目は残し、理由をホバーだけで出す（quietReason）', () => {
+      const s = session({ live: 'idle' });
+      expect(entry(presentSessionMenu(storeWith(s), s, ja), 'snooze')).toMatchObject({ label: '完了までスヌーズ', icon: 'moon', disabled: '作業中の会話のみスヌーズできます', quietReason: true });
+    });
+    const lock = (over: Record<string, unknown>) => ({ deviceId: 'd2', deviceName: 'B', startedAt: NOW, stale: false, live: 'busy', aside: null, reason: null, ...over }) as unknown as SessionDto['lock'];
+    it('busy（running）と、busy で裏の作業が残る（aside）では出す', () => {
+      expect(has(session({ live: 'busy' }))).toBe(true);
+      expect(has(session({ live: 'busy', liveAside: { shell: true, agents: 0 } }))).toBe(true);
+    });
+    it('idle、waiting、登録に居ない（none）、終了では出ない', () => {
+      expect(has(session({ live: 'idle' }))).toBe(false);
+      expect(has(session({ live: 'waiting' }))).toBe(false);
+      expect(has(session({ live: null }))).toBe(false);
+      expect(has(session({ live: null, state: { status: 'done', setBy: 'user', setAt: NOW, note: null, returnOn: null, candidate: null } as SessionDto['state'] }))).toBe(false);
+    });
+    it('スヌーズ中は、段階によらず「スヌーズを解除する」を出す', () => {
+      for (const live of ['busy', 'idle', 'waiting', null] as const) {
+        const z = session({ live, snoozedAt: NOW });
+        expect(entry(presentSessionMenu(storeWith(z), z, ja), 'snooze')).toMatchObject({ label: 'スヌーズを解除する', send: { type: 'session.snooze', id: 's1', snoozed: false } });
+      }
+    });
+    it('別の PC の会話は、ロックの状態（サイドバーの点と同じ読み方）で決める。busy と裏だけは出し、idle、waiting、黙った PC、未知は出ない', () => {
+      expect(has(session({ lock: lock({ live: 'busy' }) }))).toBe(true);
+      expect(has(session({ lock: lock({ live: 'busy', aside: { shell: false, agents: 1 } }) }))).toBe(true);
+      expect(has(session({ lock: lock({ live: 'idle' }) }))).toBe(false);
+      expect(has(session({ lock: lock({ live: 'waiting' }) }))).toBe(false);
+      expect(has(session({ lock: lock({ live: 'busy', stale: true }) }))).toBe(false);
+      expect(has(session({ lock: lock({ live: null }) }))).toBe(false);
+    });
+  });
   it('ミュート中の会話にだけ「ミュートを解除する」を、スヌーズの項目の隣に残す。ミュート中は「未読に戻す」を出さない', () => {
-    const q = session({ mutedAt: NOW });
+    const q = session({ mutedAt: NOW, live: 'busy' });
     const mq = presentSessionMenu(storeWith(q), q, ja);
     const k = keys(mq);
     expect(k.slice(k.indexOf('pin'), k.indexOf('pin') + 3)).toEqual(['pin', 'snooze', 'mute']);
@@ -120,7 +152,7 @@ describe('移せる先（moveTargetIds）', () => {
 });
 
 describe('セッションのメニューの項目（sessionMenuEntries）', () => {
-  const base = (over: Partial<SessionMenuProps> = {}): SessionMenuProps => ({ id: 's1', name: 'n', status: null, resumeHere: null, stop: null, moveBlocked: null, ...over });
+  const base = (over: Partial<SessionMenuProps> = {}): SessionMenuProps => ({ id: 's1', name: 'n', status: null, resumeHere: null, stop: null, moveBlocked: null, snoozable: true, ...over });
   it('状態の 4 つは、いまの状態に ✓ を付け、色の点と打鍵の印 u・p・d・a を持つ', () => {
     for (const status of [null, 'paused', 'done', 'archived'] as const) {
       const states = sessionMenuEntries(ja, base({ status })).filter((e) => e.dot);
@@ -161,7 +193,7 @@ describe('セッションのメニューの項目（sessionMenuEntries）', () =
 });
 
 describe('画面の分割の項目（sessionMenuEntries）', () => {
-  const base = (over: Partial<SessionMenuProps> = {}): SessionMenuProps => ({ id: 's1', name: 'n', status: null, resumeHere: null, stop: null, moveBlocked: null, ...over });
+  const base = (over: Partial<SessionMenuProps> = {}): SessionMenuProps => ({ id: 's1', name: 'n', status: null, resumeHere: null, stop: null, moveBlocked: null, snoozable: true, ...over });
   it('「右に分割して開く」「下に分割して開く」が、操作中のペイン（target は null）へ向けた pane.open を出す', () => {
     const e = sessionMenuEntries(ja, base());
     expect(e.slice(8, 10)).toMatchObject([

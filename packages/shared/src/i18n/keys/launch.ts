@@ -20,7 +20,6 @@ export const launchKeys = {
   'launch.injection.unattendedHumanJoins': [],
   'launch.injection.unattendedText': ['origin'],
   'launch.injection.origin.schedule': [],
-  'launch.injection.origin.session': [],
   'launch.injection.opencode.minimal': [],
   'launch.injection.opencode.tools': [],
   'launch.injection.opencode.status': [],

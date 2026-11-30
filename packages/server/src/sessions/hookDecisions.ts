@@ -18,7 +18,12 @@ import type { LiveSessionDto } from '@agent-hangar/shared';
 export type HookChoice = { kind: 'permission'; behavior: 'allow' | 'deny' } | { kind: 'question'; value: string };
 
 /** 確認の照合に使う、画面の確認の側の見え方（PeerChatAsk の一部）。 */
-export type HookAsk = { kind: 'permission' | 'question'; tool?: string; input?: string };
+/**
+ * 答えを決める確認。
+ * screenChecked は、呼び手が画面の確認とツール・引数を照合済みであること（answer.ts の dialogMatches）。
+ * MCP のツールの引数は、画面の形（text: "…"）と hook の主な引数（inputOf）が合わないので、照合済みのときだけツールの名前で当てる。
+ */
+export type HookAsk = { kind: 'permission' | 'question'; tool?: string; input?: string; screenChecked?: boolean };
 
 export type HookDecisionInput = {
   providerSessionId: string;
@@ -136,7 +141,9 @@ export class HookDecisions {
   private outputFor(e: Entry, ask: HookAsk, choice: HookChoice): Record<string, unknown> | null {
     if (ask.tool !== undefined && ask.tool !== e.d.tool) return null;
     if (choice.kind === 'permission') {
-      if (ask.kind !== 'permission' || e.d.tool === 'AskUserQuestion' || (ask.input ?? '') !== e.d.input) return null;
+      if (ask.kind !== 'permission' || e.d.tool === 'AskUserQuestion') return null;
+      const mcpChecked = ask.screenChecked === true && ask.tool !== undefined && ask.tool.startsWith('mcp__');
+      if (!mcpChecked && (ask.input ?? '') !== e.d.input) return null;
       return outOf(choice.behavior === 'allow' ? { behavior: 'allow' } : { behavior: 'deny', message: DENY_MESSAGE, interrupt: true });
     }
     if (ask.kind !== 'question' || e.d.tool !== 'AskUserQuestion') return null;

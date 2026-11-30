@@ -31,22 +31,25 @@
    選んだ行は淡い青の地と左の線。掴みと × は、行にポインタを載せたときと選んだときだけ出す。 */
 .todos { display: flex; flex-direction: column; }
 .todo-list { list-style: none; margin: 0; padding: 0; }
-.todo-row { position: relative; display: grid; grid-template-columns: 12px 18px minmax(0, 1fr) auto; column-gap: calc(var(--u) * 1.5); align-items: start; min-height: var(--row-h); margin: 0 calc(var(--u) * -1); padding: var(--u) var(--u) var(--u) 0; border-radius: calc(var(--r) - 2px); outline: none; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.todo-row { position: relative; display: grid; grid-template-columns: 12px 18px minmax(0, 1fr) auto; column-gap: calc(var(--u) * 1.5); align-items: start; min-height: var(--row-h); margin: 0 calc(var(--u) * -1); padding: var(--u) var(--u) var(--u) 0; border-radius: calc(var(--r) - 2px); outline: none; transition: background var(--dur-hover-out) var(--ease-leave), box-shadow var(--dur-hover-out) var(--ease-leave); }
+.todo-row:hover { transition-duration: var(--dur-instant); }
 .todo-row:hover { background: var(--surface-2); }
 .todo-row[aria-current='true'] { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-.todo-grip { display: grid; place-items: center; height: 18px; color: var(--ink-3); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.todo-grip { display: grid; place-items: center; height: 18px; color: var(--ink-3); opacity: 0; transition: opacity var(--dur-hover-out) var(--ease-leave); }
+.todo-grip:hover { transition-duration: var(--dur-instant); }
 .todo-grip[data-handle] { cursor: grab; touch-action: none; }
 .todo-row:hover .todo-grip[data-handle], .todo-row[aria-current='true'] .todo-grip[data-handle] { opacity: 0.7; }
 /* 掴んでいる行は浮かせて影を落とす。ほかの行は transform で道を空ける（TodoList の onDragMove）。 */
 .todo-row[data-dragging='true'] { z-index: 2; background: var(--surface); box-shadow: var(--glass-drop), 0 0 0 1px var(--line-strong); cursor: grabbing; }
 .todo-row[data-dragging='true'] .todo-grip { opacity: 1; cursor: grabbing; }
-.todo-text { min-width: 0; overflow-wrap: anywhere; line-height: 18px; cursor: default; transition: color var(--dur) var(--ease-out); }
+.todo-text { min-width: 0; overflow-wrap: anywhere; line-height: 18px; cursor: default; transition: color var(--dur-hover-out) var(--ease-leave); }
+.todo-text:hover { transition-duration: var(--dur-instant); }
 /* 済んだ行は、文字に線が左から引かれて薄くなる。折り返した行でも各行に引くよう、線は背景で描く。 */
 .todo-strike { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0% 1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size var(--dur) var(--ease-out); }
 .todo-row[data-done='true'] .todo-text { color: var(--ink-3); }
 .todo-row[data-done='true'] .todo-strike { background-size: 100% 1px; }
-.todo-check { display: grid; flex: none; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #ffffff; background: none; box-shadow: inset 0 0 0 1.5px #c3c5d6; transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-.todo-check svg { width: 12px; height: 12px; stroke-width: 3; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset var(--dur) var(--ease-out); }
+.todo-check { display: grid; flex: none; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #ffffff; background: none; box-shadow: inset 0 0 0 1.5px #c3c5d6; transition: background var(--dur-press) var(--ease-enter), box-shadow var(--dur-press) var(--ease-enter), transform var(--dur-press) var(--ease-enter); }
+.todo-check svg { width: 12px; height: 12px; stroke-width: 3; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset var(--dur-press) var(--ease-enter); }
 .todo-check:hover { box-shadow: inset 0 0 0 1.5px var(--st-done); }
 .todo-check:active { transform: scale(0.88); }
 .todo-check[aria-checked='true'] { background: var(--st-done); box-shadow: none; }
@@ -54,7 +57,8 @@
 /* 完了の候補。丸は半分塗り。 */
 .todo-check[data-candidate='true'] { box-shadow: inset 0 0 0 1.5px var(--cand); background: linear-gradient(135deg, var(--cand) 50%, var(--surface) 50%); }
 .todo-check[data-candidate='true']:focus-visible { outline: 2px solid var(--cand); outline-offset: 2px; }
-.todo-del, .todo-ok { display: grid; place-items: center; width: 22px; height: 22px; margin: -2px 0; padding: 0; border: 0; border-radius: calc(var(--r) - 2px); background: none; color: var(--ink-3); cursor: pointer; transition: opacity var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.todo-del, .todo-ok { display: grid; place-items: center; width: 22px; height: 22px; margin: -2px 0; padding: 0; border: 0; border-radius: calc(var(--r) - 2px); background: none; color: var(--ink-3); cursor: pointer; transition: opacity var(--dur-hover-out) var(--ease-leave), background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.todo-del:hover, .todo-ok:hover { transition-duration: var(--dur-instant); }
 .todo-del .icon, .todo-ok .icon { width: 14px; height: 14px; }
 .todo-del:hover { background: var(--line); color: var(--ink); }
 .todo-row .todo-del { opacity: 0; }
@@ -62,7 +66,8 @@
 /* 提案の行の見送りは、受け入れと並べて常に見せる（どちらにするかを決める行なので）。 */
 .todo-row-sugg .todo-del { opacity: 1; }
 /* 「完了？」のラベル。押すと根拠と確定・却下が行の下に開く。 */
-.todo-chip { height: 18px; padding: 0 calc(var(--u) * 2); border: 0; border-radius: 999px; background: var(--cand-soft); color: var(--cand); font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.todo-chip { height: 18px; padding: 0 calc(var(--u) * 2); border: 0; border-radius: 999px; background: var(--cand-soft); color: var(--cand); font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.todo-chip:hover { transition-duration: var(--dur-instant); }
 .todo-chip:hover, .todo-chip[aria-expanded='true'] { background: var(--cand); color: #ffffff; }
 .todo-prop { grid-column: 3 / 5; display: flex; flex-direction: column; gap: var(--u); padding-top: var(--u); }
 .todo-why { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
@@ -92,14 +97,16 @@
 .todo-gone { display: flex; align-items: center; gap: calc(var(--u) * 1.5); min-height: var(--row-h); margin: 0 calc(var(--u) * -1); padding: 2px calc(var(--u) * 2); border-radius: calc(var(--r) - 2px); background: var(--surface-2); font-size: var(--fs-sm); color: var(--ink-2); }
 .todo-gone-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 一覧の最後の「＋ TODO を足す」。押すとその場が入力欄になる。 */
-.todo-add { display: flex; align-items: center; gap: calc(var(--u) * 1.5); width: calc(100% + var(--u) * 2); height: var(--row-h); margin: 2px calc(var(--u) * -1) 0; padding: 0 var(--u) 0 calc(var(--u) * 4.5); border: 0; border-radius: calc(var(--r) - 2px); background: none; color: var(--ink-3); font: inherit; text-align: left; cursor: text; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.todo-add { display: flex; align-items: center; gap: calc(var(--u) * 1.5); width: calc(100% + var(--u) * 2); height: var(--row-h); margin: 2px calc(var(--u) * -1) 0; padding: 0 var(--u) 0 calc(var(--u) * 4.5); border: 0; border-radius: calc(var(--r) - 2px); background: none; color: var(--ink-3); font: inherit; text-align: left; cursor: text; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.todo-add:hover { transition-duration: var(--dur-instant); }
 .todo-add .icon { flex: none; width: 14px; height: 14px; }
 .todo-add:hover { background: var(--surface-2); color: var(--accent); }
 .todo-add[data-active='true'] { background: var(--surface-2); color: var(--accent); }
 .todo-add-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--ink); font: inherit; }
 .todo-add-input::placeholder { color: var(--ink-3); }
 /* 完了の節の見出し。押すと折りたたんだ一覧が開き、矢印が下を向く。 */
-.todo-done-h { display: inline-flex; align-items: center; gap: var(--u); align-self: flex-start; height: 24px; margin-top: calc(var(--u) * 1.5); padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
+.todo-done-h { display: inline-flex; align-items: center; gap: var(--u); align-self: flex-start; height: 24px; margin-top: calc(var(--u) * 1.5); padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; transition: color var(--dur-hover-out) var(--ease-leave); }
+.todo-done-h:hover { transition-duration: var(--dur-instant); }
 .todo-done-h:hover { color: var(--ink); }
 .todo-done-h .icon { width: 12px; height: 12px; transition: transform var(--dur) var(--ease-out); }
 .todo-done-h[aria-expanded='true'] .icon { transform: rotate(90deg); }
@@ -117,7 +124,8 @@
 .artifacts-more { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .artifacts-more[hidden] { display: none; }
 /* 並びの末尾の「すべて表示（N 件）」と「少なく表示」。印は広げると上向きに回る。 */
-.artifacts-all { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0; border: 0; border-radius: var(--r); background: none; color: var(--accent); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.artifacts-all { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5); height: var(--row-h); padding: 0; border: 0; border-radius: var(--r); background: none; color: var(--accent); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); }
+.artifacts-all:hover { transition-duration: var(--dur-instant); }
 .artifacts-all:hover { background: var(--surface-2); }
 .artifacts-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .artifacts-all > .icon { width: 12px; height: 12px; transform: rotate(90deg); transition: transform var(--dur) var(--ease-out); }
@@ -171,10 +179,11 @@
 .rail-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; margin: 0; padding-top: calc(var(--u) * 3); border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--surface); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
 /* シェブロンは TODO の「完了 N」と同じ形で、開いて下向き（90 度）、折りたたんで右向き。--dur で回る。 */
 .rail-h[data-info='true'] .rail-toggle { flex: 0 1 auto; }
-.rail-toggle { display: flex; align-items: center; gap: calc(var(--u) * 2); flex: 1; min-width: 0; height: 24px; margin: 0 calc(var(--u) * -1.5); padding: 0 calc(var(--u) * 1.5); border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.rail-toggle { display: flex; align-items: center; gap: calc(var(--u) * 2); flex: 1; min-width: 0; height: 24px; margin: 0 calc(var(--u) * -1.5); padding: 0 calc(var(--u) * 1.5); border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.rail-toggle:hover { transition-duration: var(--dur-instant); }
 .rail-toggle:hover { color: var(--ink); background: var(--surface-2); }
 .rail-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
-.rail-toggle > .icon { flex: none; width: 12px; height: 12px; color: var(--ink-3); transition: transform var(--dur) var(--ease-out); }
+.rail-toggle > .icon { flex: none; width: 12px; height: 12px; color: var(--ink-3); transition: transform var(--dur-press) var(--ease-enter); }
 .rail-toggle[aria-expanded='true'] > .icon { transform: rotate(90deg); }
 .rail-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-n { font-weight: 500; color: var(--ink-3); }
@@ -187,7 +196,8 @@
  * 読まれない行（CLAUDE.md がある AGENTS.md など）は、名前に線を引いて退かせる。
  */
 .instr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--u); }
-.instr-row { display: flex; align-items: center; gap: var(--u); min-width: 0; border-radius: var(--r); background: var(--surface-2); transition: background-color var(--dur-fast) var(--ease-out); animation: enter var(--dur) var(--ease-out) both; }
+.instr-row { display: flex; align-items: center; gap: var(--u); min-width: 0; border-radius: var(--r); background: var(--surface-2); transition: background-color var(--dur-hover-out) var(--ease-leave); animation: enter var(--dur) var(--ease-out) both; }
+.instr-row:hover { transition-duration: var(--dur-instant); }
 .instr-row:hover { background: color-mix(in srgb, var(--accent) 5%, var(--surface-2)); }
 .instr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: calc(var(--u) * 1.5) 0 calc(var(--u) * 1.5) calc(var(--u) * 2); border: 0; border-radius: var(--r); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .instr-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

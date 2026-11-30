@@ -35,6 +35,7 @@ export const rowKeys = {
   'row.mark.muted': [],
   'row.menu.snooze': [],
   'row.menu.unsnooze': [],
+  'row.menu.snoozeNotWorking': [],
   'row.mark.snoozed': [],
   'row.menu.duplicate': [],
   'row.menu.splitRight': [],
