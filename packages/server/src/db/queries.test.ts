@@ -618,7 +618,7 @@ describe('止まっている理由（waitingFor、permission、limit）', () => 
   });
   it('使用制限の行は実行中のときだけ載せ、猶予を過ぎたら reset にする', () => {
     putLimit();
-    expect(getSession(db, one({}), alphaId(), { now: () => RESETS - 1000 })!.limit).toEqual({ kind: 'five_hour', resetsAt: RESETS, auto: true, reset: false });
+    expect(getSession(db, one({}), alphaId(), { now: () => RESETS - 1000 })!.limit).toEqual({ kind: 'five_hour', resetsAt: RESETS, auto: true, reset: false, autoSentAt: null, autoFailed: false });
     // 自動で続く予約のあるものは、自動の続きの遅れ（実測で 70 秒から 90 秒）を見込んで長めに待つ。
     expect(getSession(db, one({}), alphaId(), { now: () => RESETS + 90_000 })!.limit).toMatchObject({ reset: false });
     expect(getSession(db, one({}), alphaId(), { now: () => RESETS + 150_000 })!.limit).toMatchObject({ reset: true });
@@ -626,6 +626,11 @@ describe('止まっている理由（waitingFor、permission、limit）', () => 
     expect(getSession(db, one({}), alphaId(), { now: () => RESETS + 90_000 })!.limit).toMatchObject({ auto: false, reset: true });
     expect(getSession(db, [], alphaId())!.limit).toBeNull();
     expect(listSessions(db, one({}), { now: () => RESETS - 1000 }).find((s) => s.id === alphaId())!.limit).toMatchObject({ kind: 'five_hour' });
+  });
+  it('使用制限の行の自動の続きの印（送った時刻と、送れなかったこと）を載せる', () => {
+    putLimit(0);
+    db.prepare('update session_limits set auto_sent_at = 7, auto_failed_at = 9').run();
+    expect(getSession(db, one({}), alphaId(), { now: () => RESETS + 90_000 })!.limit).toMatchObject({ reset: true, autoSentAt: 7, autoFailed: true });
   });
   it('使用制限で止まっている間は、区切りを付けていても parked にしない。猶予を過ぎたら parked に戻る', () => {
     setSessionState(db, 'd', alphaId(), { status: 'done', setBy: 'user', now: 5000 });

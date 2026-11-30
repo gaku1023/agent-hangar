@@ -1,6 +1,6 @@
 import type { RemoteTabDto, SessionLockDto } from '@agent-hangar/shared';
 import type { AwayDto, HeldAskDto } from '@agent-hangar/shared';
-import type { EventBindingDto, HeldEventDto, PrClaimDto, ScheduleDto } from '@agent-hangar/shared';
+import type { EventBindingDto, HeldEventDto, LimitResumeBatchDto, PrClaimDto, ScheduleDto } from '@agent-hangar/shared';
 import type { DeleteApprovalDto, LaunchApprovalDto, PeerChatDevice, PeerChatQueued, PeerDeviceDto } from '@agent-hangar/shared';
 import { liveFilterOf, liveWithLimit, quietLive, remoteAsideOf, remoteLiveOf, sessionLiveFilter, shownLive, shownReason, type LiveFilter, type PermissionAskDto, type StopReason } from '@agent-hangar/shared';
 import { asideOf } from '../lib/aside.ts';
@@ -132,6 +132,8 @@ export type Store = {
    * 起動のあとと、サーバの events.held を受けたときに読む。
    */
   heldEvents: HeldEventDto[];
+  /** 使用制限のリセットの後に、hangar が自動で続きを送った会話の束（閉じていないもの、古い順）。bootstrap と limitResume.update で入る。 */
+  limitResumes: LimitResumeBatchDto[];
   /** 任せる（離席）の状態。GET /api/away と away.changed で入る。まだ読めていなければ null（ボタンを出さない）。 */
   away: AwayDto | null;
   /** 推奨の案で仮に進んだ質問（全 PC の分）。GET /api/held と held.changed（全件）で入る。 */
@@ -267,7 +269,7 @@ export function initialStore(): Store {
     search: { params: null, result: null, loading: false }, index: { phase: 'idle', done: 0, total: 0 },
     todos: {}, instructions: {}, artifacts: {}, artifactAddError: null, summaryPending: {}, summaryFailed: {},
     usageAggregate: null, statusline: null, shellHook: null, summarizerTest: null,
-    cloudUsage: null, sync: null, deleteApprovals: [], launchApprovals: [], peerQueued: {}, peerDelivered: {}, remoteTabs: {}, remoteHosts: {}, peerChat: {}, peerAnswered: {}, localAsks: {}, orchestrator: emptyOrchestrator(), voice: null, voiceCatalog: null, schedules: [], eventTrigger: EMPTY_EVENT_TRIGGER, heldEvents: [], away: null, heldAsks: [], devices: [], configSync: null, configDetail: EMPTY_CONFIG_DETAIL,
+    cloudUsage: null, sync: null, deleteApprovals: [], launchApprovals: [], peerQueued: {}, peerDelivered: {}, remoteTabs: {}, remoteHosts: {}, peerChat: {}, peerAnswered: {}, localAsks: {}, orchestrator: emptyOrchestrator(), voice: null, voiceCatalog: null, schedules: [], eventTrigger: EMPTY_EVENT_TRIGGER, heldEvents: [], limitResumes: [], away: null, heldAsks: [], devices: [], configSync: null, configDetail: EMPTY_CONFIG_DETAIL,
     retention: null, retentionPreview: null,
     readiness: null, setupGuide: null, compat: null, opencodeStatus: null, codexStatus: null, opencodeOptions: null, codexOptions: null, peers: null, launchPreps: {}, opencodeProviders: null, desktop: false, canRestoreHistory: false, accounts: null, notify: { available: false, on: false, blocked: false }, workspaceDirs: null, folderCandidates: null, workspaceChildren: null, pickedFolder: null, folderInspect: null, accountPreview: null, peerLogin: null, sharePreview: {},
     update: initialUpdate(),
@@ -286,7 +288,7 @@ const byId = <T extends { id: string }>(items: T[]): Record<string, T> => Object
  * 差し替えると、終了した run のスクロールバックを見ている最中に画面が変わってしまう。
  */
 export function applyBootstrap(store: Store, b: BootstrapDto): Store {
-  return { ...store, bootstrapped: true, peerAnswered: {}, localAsks: asksOf(b.peerAsks), peerQueued: b.peerQueued ?? {}, remoteTabs: byId(b.remoteTabs ?? []), remoteHosts: b.remoteHosts ?? {}, deleteApprovals: b.deleteApprovals, launchApprovals: b.launchApprovals ?? [], schedules: b.schedules ?? [], version: b.version, device: b.device, settings: b.settings, projects: byId(b.projects), sessions: byId(b.sessions), live: b.live, runs: { ...store.runs, ...byId(b.runs) }, tabs: { ...store.tabs, ...byId(b.tabs) }, index: b.index, todos: byId(b.todos), artifacts: byId(b.artifacts), summaryPending: Object.fromEntries(b.summaryPending.map((id) => [id, true as const])), sync: b.sync, devices: b.devices, retention: b.retention, cloudUsage: b.cloudUsage, accounts: b.accounts, configSync: b.configSync ?? null, home: b.home, interrupted: b.interrupted };
+  return { ...store, bootstrapped: true, peerAnswered: {}, localAsks: asksOf(b.peerAsks), peerQueued: b.peerQueued ?? {}, remoteTabs: byId(b.remoteTabs ?? []), remoteHosts: b.remoteHosts ?? {}, deleteApprovals: b.deleteApprovals, launchApprovals: b.launchApprovals ?? [], schedules: b.schedules ?? [], version: b.version, device: b.device, settings: b.settings, projects: byId(b.projects), sessions: byId(b.sessions), live: b.live, runs: { ...store.runs, ...byId(b.runs) }, tabs: { ...store.tabs, ...byId(b.tabs) }, index: b.index, todos: byId(b.todos), artifacts: byId(b.artifacts), summaryPending: Object.fromEntries(b.summaryPending.map((id) => [id, true as const])), sync: b.sync, devices: b.devices, retention: b.retention, cloudUsage: b.cloudUsage, accounts: b.accounts, configSync: b.configSync ?? null, home: b.home, interrupted: b.interrupted, limitResumes: b.limitResumes ?? [] };
 }
 
 /** 鍵を 1 つ外す。無ければ同じ物を返す。 */
@@ -419,6 +421,7 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
     case 'deleteApprovals.update': return sameValue(store.deleteApprovals, ev.approvals) ? store : { ...store, deleteApprovals: ev.approvals };
     case 'devices.update': return sameValue(store.devices, ev.devices) ? store : { ...store, devices: ev.devices };
     case 'retention.changed': return sameValue(store.retention, ev.retention) ? store : { ...store, retention: ev.retention };
+    case 'limitResume.update': return sameValue(store.limitResumes, ev.batches) ? store : { ...store, limitResumes: ev.batches };
     case 'interrupted.update': return sameValue(store.interrupted, ev.interrupted) ? store : { ...store, interrupted: ev.interrupted };
     case 'git.upsert': return applyGit(store, ev.git);
     case 'settings.changed': {

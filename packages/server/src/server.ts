@@ -206,6 +206,8 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   let mobileForGrace: { publisher(): { nudge(): void } | null } | null = null;
   // 問いが複数ある質問は、タブが進むと確認の id が変わる。それを見て次の問いを出来事にする。
   const orchestratorFeed = bootOrchestratorFeed({ home, delivery, runs, onGraceEnd: () => { mobileForGrace?.publisher()?.nudge(); }, askId: (id) => peerChat.host.local.currentAsk(id)?.askId ?? null });
+  // 使用制限のリセットの後の自動の続きは、統括そのものへは出来事の経路で送る（入力欄の確かめと送り込みの印もその経路が行う）。
+  runs.limitResume.bindOrchestrator((id, text) => orchestratorFeed.sendEvent(id, text));
   const mobile = bootMobile({ home, delivery, runs, sync, opencode, codex: { options: codex.options }, chat: peerChat, trash: trash.trash, event: eventPuller, onPeer: (kind, id) => { peer.onBell(kind, id); }, noticeHold: (id) => orchestratorFeed.feed.held(id), launchAnswer: (id, answer) => answerLaunchApproval(scheduleTools, id, answer) });
   mobileForGrace = mobile;
   peerRelayEnded = (id) => peer.relay.onEnded(id);

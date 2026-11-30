@@ -10,6 +10,8 @@ export const confirmKeys = {
   'confirm.deleteSession.facts': ['project', 'n'],
   'confirm.deleteSession.lead': [],
   'confirm.deleteSession.action': [],
+  'confirm.deleteApproval.head': [],
+  'confirm.deleteApproval.count': ['n'],
   'confirm.deleteApproval.keep': [],
   'confirm.deleteApproval.close': [],
   'confirm.deleteApproval.more': ['name', 'n'],

@@ -211,6 +211,7 @@ const INTERRUPT_MARK = '[Request interrupted by user';
  * isUserTurn より狭く、次の 2 つを外す。どちらも Claude Code が本文付きの user として書くが、利用者が打ったものではない。
  * - 要約で続けた会話の頭（isCompactSummary）。自動の要約は作業の途中でも起きる。
  * - 中断の印（[Request interrupted by user …]）。
+ * - hangar が送った文（`[hangar]` で始まる）。統括への出来事と、使用制限のリセットの後の自動の続き（sessions/limitResume.ts）である。
  * ツールの結果（AskUserQuestion の答えを含む）は text を持たないので、isUserTurn の時点で外れている。
  * これを数え違えると、会話で Done を選んだ直後に状態が外れてしまう。
  */
@@ -218,10 +219,17 @@ export function isTypedPrompt(raw: unknown, facts: RecordFacts = recordFacts(raw
   if (!facts.isUserTurn || !isRec(raw)) return false;
   if (raw.isCompactSummary === true) return false;
   // 作業中に打って積まれた指示（queued_command）は本文を attachment に持つ。中断の印はそこには来ない。
-  if (raw.type !== 'user') return true;
+  if (raw.type !== 'user') {
+    const a = isRec(raw.attachment) ? raw.attachment : null;
+    return !contentText(a?.prompt).trimStart().startsWith(HANGAR_MARK);
+  }
   const msg = isRec(raw.message) ? raw.message : null;
-  return !contentText(msg?.content).trimStart().startsWith(INTERRUPT_MARK);
+  const head = contentText(msg?.content).trimStart();
+  return !head.startsWith(INTERRUPT_MARK) && !head.startsWith(HANGAR_MARK);
 }
+
+/** hangar が送った文の頭（orchestrator/turnMark.ts の FEED_MARK と同じ。言語によらない）。 */
+const HANGAR_MARK = '[hangar]';
 
 export type IndexText = { seq: number; role: 'user' | 'assistant' | 'tool'; text: string };
 

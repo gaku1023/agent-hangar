@@ -1339,13 +1339,24 @@ alter table devices add column away_at integer;
 `;
 
 /**
- * 版 80。MCP の create_session が準備の問いで止まったときの、利用者の答えを待つ起動（#882）。ローカルだけの表で、同期しない。
+ * 版 80。使用制限のリセットの後に、hangar が続きの指示を自動で送った印を session_limits に足す（sessions/limitResume.ts）。端末ローカルで、同期しない。
+ * - auto_sent_at は送った時刻（ミリ秒）。同じ行には二度送らない。
+ * - auto_failed_at は、送れなかった、または送ったのに動かなかった時刻。真の行は今までどおりリセット済みとして見せ、もう送らない。
+ * 新しく当たった行（hit_at が変わった行）では、索引が両方を空に戻す（indexer/write.ts）。
+ */
+const V80_LIMIT_AUTO_RESUME_SQL = `
+alter table session_limits add column auto_sent_at integer;
+alter table session_limits add column auto_failed_at integer;
+`;
+
+/**
+ * 版 81。MCP の create_session が準備の問いで止まったときの、利用者の答えを待つ起動（#882）。ローカルだけの表で、同期しない。
  * args は MCP の引数（JSON）、args_key は同じ呼び出し元の同じ引数をまとめるための鍵、ask は準備の問い（JSON）。
  * from_session_id は呼び出し元の会話、launched_by は人のいない起動元（予定など）。
  * device_id は起動先が他の PC のときのその PC、peer_request_id は他の PC から受けた頼みの ID。
  * launching_at は起動中にした時刻で、送った側の写しが起動中のまま固まったかを見るのに使う。
  */
-const V80_LAUNCH_APPROVALS_SQL = `
+const V81_LAUNCH_APPROVALS_SQL = `
 create table launch_approvals (
   id text primary key,
   from_session_id text,
@@ -1428,5 +1439,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 77, sql: V77_ACCOUNT_LOGIN_RUNNING_SQL },
   { version: 78, sql: V78_HELD_ASKS_SQL },
   { version: 79, sql: V79_DEVICE_AWAY_SQL },
-  { version: 80, sql: V80_LAUNCH_APPROVALS_SQL },
+  { version: 80, sql: V80_LIMIT_AUTO_RESUME_SQL },
+  { version: 81, sql: V81_LAUNCH_APPROVALS_SQL },
 ];

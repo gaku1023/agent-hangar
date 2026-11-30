@@ -18,6 +18,7 @@ import { peerChatRoutes } from './routes/peerChat.ts';
 import { sessionAskRoutes } from './routes/sessionAsk.ts';
 import { peerLaunchRoutes } from './routes/peerLaunch.ts';
 import { bootstrapRoutes } from './routes/bootstrap.ts';
+import { limitResumeRoutes } from './routes/limitResumes.ts';
 import { beforeLaunchOf } from './routes/common.ts';
 import { instructionRoutes } from './routes/instructions.ts';
 import { setupGuideRoutes } from './routes/setupGuide.ts';
@@ -140,6 +141,7 @@ export function createApp(deps: AppDeps): Hono {
   const accountsDeps: AccountsDeps = { beforeLaunch: beforeLaunchOf(deps), language, ...deps.accounts };
   accountsRoutes(api, accountsDeps);
   bootstrapRoutes(api, deps);
+  limitResumeRoutes(api, deps);
   projectRoutes(api, deps);
   promptRoutes(api, deps);
   // 起動の承認待ちへの答えは、MCP と同じ組み立て（下の mcpDeps）で起動し直す。経路は要求のたびに呼ぶので、mcpDeps はその時にはできている。

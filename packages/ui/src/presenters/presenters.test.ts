@@ -2012,6 +2012,7 @@ describe('presentSettings の会話の保持', () => {
 });
 
 describe('presentToasts（入力待ちのカード）', () => {
+  const waits = (p: ReturnType<typeof presentToasts>) => p.attention.flatMap((c) => (c.kind === 'waiting' ? [c.card] : []));
   const waitingStore = (ids: string[]) => {
     const s = storeWith();
     for (const id of ids) s.sessions[id] = session(id, { live: 'waiting', lastActivityAt: NOW - 120_000 });
@@ -2021,43 +2022,40 @@ describe('presentToasts（入力待ちのカード）', () => {
     const store = waitingStore(['w1']);
     store.sessions.w1 = { ...store.sessions.w1!, activity: { tool: 'AskUserQuestion', summary: 'AskUserQuestion', question: '向きはどちらにしますか' } };
     const state = { ...initialState(), waitingToasts: ['w1'] };
-    expect(presentToasts(state, store, NOW).waiting).toEqual([{ sessionId: 'w1', name: 'name-w1', waited: '2 分', question: '向きはどちらにしますか', reason: null, ask: null }]);
+    expect(waits(presentToasts(state, store, NOW))).toEqual([{ sessionId: 'w1', name: 'name-w1', waited: '2 分', question: '向きはどちらにしますか', reason: null, ask: null }]);
     store.sessions.w1 = { ...store.sessions.w1!, activity: null };
-    expect(presentToasts(state, store, NOW).waiting[0]?.question).toBeNull();
+    expect(waits(presentToasts(state, store, NOW))[0]?.question).toBeNull();
   });
   it('許可待ちは見出しを替え、問いの場所にツールと命令を出す。リセット済みは続きを指示するよう言う（試作の K1）', () => {
     const store = waitingStore(['p1', 'r1']);
     store.sessions.p1 = { ...store.sessions.p1!, waitingFor: 'permission', permission: { tool: 'Bash', input: 'rm -rf ./build/cache', description: null } };
     store.sessions.r1 = { ...store.sessions.r1!, live: 'idle', limit: { kind: 'five_hour', resetsAt: NOW - 60_000, auto: false, reset: true } };
     const state = { ...initialState(), waitingToasts: ['p1', 'r1'] };
-    const [p, r] = presentToasts(state, store, NOW).waiting;
+    const [p, r] = waits(presentToasts(state, store, NOW));
     expect(p).toMatchObject({ reason: 'permission', ask: { tool: 'Bash', input: 'rm -rf ./build/cache' }, question: null });
     expect(r).toMatchObject({ reason: 'reset', question: '使用制限がリセットされました。続きを指示してください', ask: null });
   });
   it('ホームを見ている間は出さない（要対応のカードが言っている）', () => {
     const state = { ...initialState(), screen: { name: 'home' as const }, waitingToasts: ['w1', 'w2'] };
     const p = presentToasts(state, waitingStore(['w1', 'w2']), NOW);
-    expect(p.waiting).toEqual([]);
-    expect(p.more).toBe(0);
+    expect(waits(p)).toEqual([]);
   });
   it('そのセッション自身の画面を見ている間は、その件だけ出さない', () => {
     const state = { ...initialState(), screen: { name: 'session' as const, id: 'w1' }, waitingToasts: ['w1', 'w2'] };
-    expect(presentToasts(state, waitingStore(['w1', 'w2']), NOW).waiting.map((c) => c.sessionId)).toEqual(['w2']);
+    expect(waits(presentToasts(state, waitingStore(['w1', 'w2']), NOW)).map((c) => c.sessionId)).toEqual(['w2']);
   });
   it('他の画面では今までどおり出す', () => {
     const state = { ...initialState(), screen: { name: 'projects' as const }, waitingToasts: ['w1'] };
-    expect(presentToasts(state, waitingStore(['w1']), NOW).waiting.map((c) => c.sessionId)).toEqual(['w1']);
+    expect(waits(presentToasts(state, waitingStore(['w1']), NOW)).map((c) => c.sessionId)).toEqual(['w1']);
   });
-  it('3 件までを新しいものが下に来る順で並べ、残りは数だけ返す', () => {
+  it('同じ時刻に止まった入力待ちは、届いた順の古い 3 件までを出す', () => {
     const ids = ['w1', 'w2', 'w3', 'w4', 'w5'];
     const p = presentToasts({ ...initialState(), waitingToasts: ids }, waitingStore(ids), NOW);
-    expect(p.waiting.map((c) => c.sessionId)).toEqual(['w3', 'w4', 'w5']);
-    expect(p.more).toBe(2);
+    expect(waits(p).map((c) => c.sessionId)).toEqual(['w1', 'w2', 'w3']);
   });
   it('ストアに無いセッションのカードは出さない', () => {
     const p = presentToasts({ ...initialState(), waitingToasts: ['gone'] }, storeWith(), NOW);
-    expect(p.waiting).toEqual([]);
-    expect(p.more).toBe(0);
+    expect(p.attention).toEqual([]);
   });
   // 確認や入力のあるダイアログが開いている間は、カードを押しても画面を移さない（Mediator も止める）。押せないように見せる。
   it('確認や入力のあるダイアログが開いている間は、カードを押せないものとして渡す', () => {
@@ -2085,9 +2083,9 @@ describe('presentToasts（入力待ちのカード）', () => {
   it('入力待ちとトーストと到着したプロジェクトの通知カードと更新の通知カード（更新後の通知カードを含む）と未検証の opencode の版の通知カードと参加リクエストの通知とスマホの「元に戻す」以外は渡さない（戻る時刻の通知カード、通知の誘い）', () => {
     const store = { ...waitingStore(['w1']), notify: { available: true, on: false, blocked: false } };
     const p = presentToasts({ ...initialState(), waitingToasts: ['w1'] }, store, NOW);
-    expect(Object.keys(p).sort()).toEqual(['arrived', 'blocked', 'codexVersion', 'contextShorts', 'heldEvents', 'join', 'launchApprovals', 'modelMissings', 'more', 'openPrompts', 'opencodeVersion', 'phoneLaunchMore', 'phoneLaunches', 'phoneUndo', 'prepProgress', 'toasts', 'tryNows', 'update', 'waiting', 'whatsNew']);
+    expect(Object.keys(p).sort()).toEqual(['arrived', 'attention', 'blocked', 'codexVersion', 'contextShorts', 'limitResumes', 'modelMissings', 'openPrompts', 'opencodeVersion', 'phoneLaunchMore', 'phoneLaunches', 'phoneUndo', 'prepProgress', 'toasts', 'tryNows', 'update', 'whatsNew']);
     expect(p.opencodeVersion).toBeNull();
-    expect(p.heldEvents).toBeNull();
+    expect(p.attention.map((c) => c.kind)).toEqual(['waiting']);
     expect(p.phoneUndo).toBeNull();
     expect(p.phoneLaunches).toEqual([]);
     expect(p.phoneLaunchMore).toBe(0);

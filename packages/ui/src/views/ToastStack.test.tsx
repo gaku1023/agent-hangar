@@ -8,7 +8,7 @@ import type { UpdateCardProps } from '../presenters/update.ts';
 import { INFO_TOAST_MS, PHONE_LAUNCH_TOAST_MS, ToastStack } from './ToastStack.tsx';
 
 const card = (id: string, over: Partial<WaitingCardProps> = {}): WaitingCardProps => ({ sessionId: id, name: `名前 ${id}`, waited: '2 分', question: `問い ${id}`, reason: null, ask: null, ...over });
-const props = (over: Partial<ToastsProps> = {}): ToastsProps => ({ toasts: [], waiting: [], more: 0, blocked: false, arrived: null, update: null, whatsNew: null, join: null, phoneUndo: null, phoneLaunches: [], ...over });
+const props = (over: Partial<ToastsProps> = {}): ToastsProps => ({ toasts: [], attention: [], blocked: false, arrived: null, update: null, whatsNew: null, phoneUndo: null, phoneLaunches: [], ...over });
 function mount(p: ToastsProps) {
   const onAction = vi.fn();
   const r = render(<ActionRoot onAction={onAction}><ToastStack {...p} /></ActionRoot>);
@@ -17,7 +17,7 @@ function mount(p: ToastsProps) {
 
 describe('入力待ちのカード', () => {
   it('見出しにラベル、名前、待っている時間を、その下に問いを出し、押すとそのセッションを開く', () => {
-    const { onAction } = mount(props({ waiting: [card('s1')] }));
+    const { onAction } = mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
     const c = screen.getByRole('button', { name: '名前 s1 が入力待ちです：問い s1' });
     const head = within(c.querySelector<HTMLElement>('.notice-head')!);
     expect(head.getByText('入力待ち')).toBeInTheDocument();
@@ -28,20 +28,20 @@ describe('入力待ちのカード', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 's1', focus: 'terminal' });
   });
   it('カードのどこを押しても開く', () => {
-    const { onAction } = mount(props({ waiting: [card('s1')] }));
+    const { onAction } = mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
     fireEvent.click(screen.getByText('問い s1'));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 's1', focus: 'terminal' });
   });
   // 問いが取れない入力待ち（許可待ちなど）は、決まり文句で段を埋めず、名前を主役の段へ上げる。
   it('問いがなければ、見出しはラベルと時間だけにして、名前を問いの段に出す', () => {
-    mount(props({ waiting: [card('s1', { question: null })] }));
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1', { question: null }) }] }));
     const c = screen.getByRole('button', { name: '名前 s1 が入力待ちです' });
     expect(within(c).getAllByText('名前 s1')).toHaveLength(1);
     expect(c.querySelector('.notice-title')).toHaveTextContent('名前 s1');
     expect(within(c.querySelector<HTMLElement>('.notice-head')!).getByText('2 分')).toBeInTheDocument();
   });
   it('許可待ちは見出しを「許可待ち」と盾にし、問いの場所にツールと命令を出す（試作の K1）', () => {
-    mount(props({ waiting: [card('s1', { question: null, reason: 'permission', ask: { tool: 'Bash', input: 'rm -rf ./build/cache' } })] }));
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1', { question: null, reason: 'permission', ask: { tool: 'Bash', input: 'rm -rf ./build/cache' } }) }] }));
     const c = screen.getByRole('button', { name: '名前 s1 が許可待ちです：Bash rm -rf ./build/cache' });
     const head = within(c.querySelector<HTMLElement>('.notice-head')!);
     expect(head.getByText('許可待ち')).toBeInTheDocument();
@@ -51,58 +51,59 @@ describe('入力待ちのカード', () => {
     expect(c.querySelector('.notice-cmd')).toHaveTextContent('rm -rf ./build/cache');
   });
   it('許可の中身が無ければ、名前を問いの段に出す', () => {
-    mount(props({ waiting: [card('s1', { question: null, reason: 'permission' })] }));
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1', { question: null, reason: 'permission' }) }] }));
     const c = screen.getByRole('button', { name: '名前 s1 が許可待ちです' });
     expect(c.querySelector('.notice-title')).toHaveTextContent('名前 s1');
   });
   it('リセット済みは見出しを替え、続きを指示するよう言う', () => {
-    mount(props({ waiting: [card('s1', { question: '使用制限がリセットされました。続きを指示してください', reason: 'reset' })] }));
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1', { question: '使用制限がリセットされました。続きを指示してください', reason: 'reset' }) }] }));
     const c = screen.getByRole('button', { name: '名前 s1：使用制限がリセットされました。続きを指示してください' });
     expect(within(c.querySelector<HTMLElement>('.notice-head')!).getByText('リセット済み')).toBeInTheDocument();
   });
   it('ボタンの段と「答えるまで残ります」の注記は持たない', () => {
-    mount(props({ waiting: [card('s1')] }));
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
     expect(screen.queryByRole('button', { name: 'ターミナルで答える' })).toBeNull();
     expect(screen.queryByText('答えるまで残ります')).toBeNull();
   });
   it('時間では消えない', () => {
     vi.useFakeTimers();
     try {
-      const { onAction } = mount(props({ waiting: [card('s1')] }));
+      const { onAction } = mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
       act(() => { vi.advanceTimersByTime(60_000); });
       expect(onAction).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
   });
-  it('並べきれない分は「ほか N 件をホームで見る」にまとめ、押すとホームへ移る', () => {
-    const { onAction } = mount(props({ waiting: [card('s3'), card('s4'), card('s5')], more: 2 }));
-    fireEvent.click(screen.getByRole('button', { name: 'ほか 2 件をホームで見る' }));
-    expect(onAction).toHaveBeenCalledWith({ type: 'nav.go', to: { name: 'home' } });
+  it('承認と入力待ちは渡された順（古いものが上）に 1 つの群へ並べ、並べきれない件の案内は出さない', () => {
+    const bundle = { count: 2, from: '片付け役', preview: '試し ほか 1', groups: [{ from: '片付け役', items: [{ id: 'a1', name: '試し', facts: '3 ターン', failure: null }, { id: 'a2', name: '別', facts: '1 ターン', failure: null }] }] };
+    mount(props({ attention: [{ kind: 'delete', bundle }, { kind: 'waiting', card: card('s1') }, { kind: 'join', card: { name: 'pc-b', os: 'Windows', sas: '418 207' } }] }));
+    const group = document.querySelector('.toast-waiting-list')!;
+    expect([...group.children].map((el) => el.getAttribute('data-kind'))).toEqual(['delete-approval', 'waiting', 'join']);
+    expect(screen.queryByText(/ホームで見る/)).toBeNull();
   });
   // 通知の誘いはベルの一覧の行になった（PR 29）。右下には積まない。
   it('通知の誘いも戻る時刻のラベルも積まない', () => {
-    mount(props({ waiting: [card('s1'), card('s2')] }));
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }, { kind: 'waiting' as const, card: card('s2') }] }));
     expect(screen.queryByRole('button', { name: '通知を受け取る' })).toBeNull();
     expect(document.querySelector('.notice[data-kind="return"]')).toBeNull();
   });
-  it('ダイアログが開いている間は、カードも「ほか N 件」も押せず、理由は乗せたときの説明に出す', () => {
-    const { onAction } = mount(props({ waiting: [card('s1')], more: 2, blocked: true }));
+  it('ダイアログが開いている間は、カードを押せず、理由は乗せたときの説明に出す', () => {
+    const { onAction } = mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }], blocked: true }));
     const c = screen.getByRole('button', { name: '名前 s1 が入力待ちです：問い s1' });
     expect(c).toBeDisabled();
     expect(c).toHaveAttribute('title', 'ダイアログを閉じてから操作してください');
     expect(screen.queryByText('ダイアログを閉じてから操作してください')).toBeNull();
-    expect(screen.getByRole('button', { name: 'ほか 2 件をホームで見る' })).toBeDisabled();
     fireEvent.click(screen.getByText('問い s1'));
     expect(onAction).not.toHaveBeenCalled();
   });
   it('押せる間は、乗せたときの説明を付けない', () => {
-    mount(props({ waiting: [card('s1')] }));
+    mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
     expect(screen.getByRole('button', { name: '名前 s1 が入力待ちです：問い s1' })).not.toHaveAttribute('title');
   });
 });
 
 describe('参加リクエストの通知（試作 C1）', () => {
   it('右下の通知に名前、OS、確認コードと「確認して承認」があり、押すと設定のクラウド同期（A1）に移る', () => {
-    const { onAction } = mount(props({ join: { name: 'pc-b', os: 'Windows', sas: '418 207' } }));
+    const { onAction } = mount(props({ attention: [{ kind: 'join' as const, card: { name: 'pc-b', os: 'Windows', sas: '418 207' } }] }));
     const c = screen.getByRole('status', { name: '参加リクエスト' });
     expect(c).toHaveTextContent('pc-b から参加リクエストを受信しました');
     expect(c).toHaveTextContent('Windows');
@@ -113,7 +114,7 @@ describe('参加リクエストの通知（試作 C1）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'nav.go', to: { name: 'settings', at: 'cloud' } });
   });
   it('確認や入力のあるダイアログが開いている間は、画面を移せないので押せない', () => {
-    mount(props({ join: { name: 'pc-b', os: 'Windows', sas: '418 207' }, blocked: true }));
+    mount(props({ attention: [{ kind: 'join' as const, card: { name: 'pc-b', os: 'Windows', sas: '418 207' } }], blocked: true }));
     expect(screen.getByRole('button', { name: '確認して承認' })).toBeDisabled();
   });
 });
@@ -365,7 +366,7 @@ describe('更新の通知カード', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'update.notesRead' });
   });
   it('入力待ちのカードより上（ウィンドウの角から遠い側）に積む', () => {
-    mount(props({ update: upd(), waiting: [card('s1')] }));
+    mount(props({ update: upd(), attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
     const kinds = [...document.querySelectorAll<HTMLElement>('.toasts .notice')].map((n) => n.dataset.kind);
     expect(kinds).toEqual(['update', 'waiting']);
   });
@@ -414,8 +415,8 @@ describe('知らせの出る動き（⑨ の b）', () => {
   });
 
   it('入力待ちのカードも、解けたら同じ形で出る。残りのカードは押されて詰まる（並びの滑りは付けない）', async () => {
-    const m = mount(props({ waiting: [card('s1'), card('s2')] }));
-    m.rerender(props({ waiting: [card('s2')] }));
+    const m = mount(props({ attention: [{ kind: 'waiting' as const, card: card('s1') }, { kind: 'waiting' as const, card: card('s2') }] }));
+    m.rerender(props({ attention: [{ kind: 'waiting' as const, card: card('s2') }] }));
     const gone = screen.getByText('問い s1').closest('.notice')!;
     expect(animations.map((a) => a.el)).toEqual([gone, gone]);
     await step(0);
@@ -427,8 +428,8 @@ describe('知らせの出る動き（⑨ の b）', () => {
   it('動きが無いとき（reduced motion）は、すぐ外す', () => {
     restore?.();
     restore = fakeMotionTokens({ '--dur': '0ms', '--dur-fast': '0ms', '--dur-exit': '0ms' }, { everywhere: true });
-    const m = mount(props({ toasts: [info], waiting: [card('s1')] }));
-    m.rerender(props({ toasts: [], waiting: [] }));
+    const m = mount(props({ toasts: [info], attention: [{ kind: 'waiting' as const, card: card('s1') }] }));
+    m.rerender(props({ toasts: [], attention: [] }));
     expect(document.querySelector('.toasts .notice')).toBeNull();
     expect(animations).toHaveLength(0);
   });
@@ -479,7 +480,7 @@ describe('未検証の opencode の版の通知カード（C7、試作の N1）'
     expect(within(c).getByRole('button', { name: 'このまま続行' })).not.toBeDisabled();
   });
   it('更新の通知カードの下、入力待ちのカードより上に積む', () => {
-    mount(props({ opencodeVersion: oc, waiting: [card('s1')], update: { kind: 'available', tone: 'info', head: '更新あり', title: 'Hangar 1.5.0', detail: null, progress: null, beforeLabel: '更新の前に', before: null, points: [], actions: [] } }));
+    mount(props({ opencodeVersion: oc, attention: [{ kind: 'waiting' as const, card: card('s1') }], update: { kind: 'available', tone: 'info', head: '更新あり', title: 'Hangar 1.5.0', detail: null, progress: null, beforeLabel: '更新の前に', before: null, points: [], actions: [] } }));
     const kinds = [...document.querySelectorAll<HTMLElement>('.toasts .notice')].map((n) => n.dataset.kind);
     expect(kinds).toEqual(['update', 'opencode-version', 'waiting']);
   });

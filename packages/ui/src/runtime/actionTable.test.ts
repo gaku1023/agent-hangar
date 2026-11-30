@@ -45,7 +45,7 @@ describe('表の鍵', () => {
   it('表に載っているのは、API を 1 回呼ぶだけの UiAction である', () => {
     expect(Object.keys(actionTable).sort()).toEqual([
       'account.add.preview', 'account.choose', 'account.login', 'account.login.cancel', 'account.login.code', 'account.peerLogin', 'account.refresh', 'account.update', 'accounts.load',
-      'artifact.add', 'artifact.open', 'artifact.openEditor', 'away.back', 'away.load', 'away.toggle', 'codex.options', 'configSync.history.seen', 'configSync.order.cancel', 'configSync.unsent.send', 'deleteApproval.answer', 'editor.test', 'editors.load', 'events.approve', 'events.claim', 'events.create', 'events.load', 'events.remove', 'folder.inspect', 'git.changes.load', 'git.diff.load', 'git.edits.load', 'heldAsk.load', 'heldAsk.resolve', 'heldEvents.load', 'heldEvents.run', 'instructions.load', 'instructions.openEditor', 'launchApproval.answer', 'launchPrep.cancel', 'localPath.open',
+      'artifact.add', 'artifact.open', 'artifact.openEditor', 'away.back', 'away.load', 'away.toggle', 'codex.options', 'configSync.history.seen', 'configSync.order.cancel', 'configSync.unsent.send', 'deleteApproval.answer', 'editor.test', 'editors.load', 'events.approve', 'events.claim', 'events.create', 'events.load', 'events.remove', 'folder.inspect', 'git.changes.load', 'git.diff.load', 'git.edits.load', 'heldAsk.load', 'heldAsk.resolve', 'heldEvents.load', 'heldEvents.run', 'instructions.load', 'instructions.openEditor', 'launchApproval.answer', 'launchPrep.cancel', 'limitResume.dismiss', 'localPath.open',
       'opencode.options', 'opencode.providers.custom', 'opencode.providers.disconnect', 'opencode.providers.key', 'opencode.providers.load', 'opencode.providers.login', 'opencode.providers.login.cancel', 'opencode.providers.login.code', 'opencode.providers.login.poll', 'opencode.providers.model',
       'overlap.dismiss', 'peerQueue.rush', 'project.git.load', 'project.headless.load', 'project.openEditor', 'project.openTerminalApp', 'project.rename', 'project.setStatus',
       'schedule.delete', 'schedule.run', 'session.delete', 'session.move', 'session.openEditor', 'session.openFile', 'session.openTerminalApp', 'session.state.reject', 'setupGuide.openEditor', 'share.preview', 'summarizer.test', 'summary.regenerate',
@@ -453,6 +453,16 @@ describe('閉じている間に溜まったイベントの通知カード', () =
   it('選びを送ったあとの読み直しだけが失敗しても、送った分は済んでいるので通知カードは下げる', async () => {
     const r = await runRow({ type: 'heldEvents.run', choices: [{ bindingId: 'b1', mode: 'skip' }] }, fakeApi({ runHeldEvents: vi.fn(async () => ({ ok: true })), heldEvents: vi.fn(async () => { throw new Error('down'); }) }), { ...ready(), heldEvents: held });
     expect(r.store.heldEvents).toEqual([]);
+  });
+});
+
+describe('自動で続行の束を閉じる', () => {
+  it('束の id で API を呼び、その束を Store から外す', async () => {
+    const dismissLimitResume = vi.fn(async () => ({ ok: true }));
+    const b = (id: string) => ({ id, kind: 'weekly' as const, resetsAt: 1, at: 2, sessions: [] });
+    const r = await runRow({ type: 'limitResume.dismiss', id: 'b1' }, fakeApi({ dismissLimitResume }), { ...initialStore(), limitResumes: [b('b1'), b('b2')] });
+    expect(dismissLimitResume.mock.calls).toEqual([['b1']]);
+    expect(r.store.limitResumes.map((x) => x.id)).toEqual(['b2']);
   });
 });
 

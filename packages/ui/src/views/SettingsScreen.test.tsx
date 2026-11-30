@@ -1033,6 +1033,21 @@ describe('設定のセッションの「起動時に Claude Code へ適用する
     fireEvent.click(sw);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { remoteControl: false } });
   });
+  it('Claude Code の節の「使用制限」の小見出しの下に、リセット後の自動の続きの切り替えがあり、PATCH { limitAutoResume } を送る', () => {
+    const onAction = vi.fn();
+    render(ui(at('agentClaude'), onAction));
+    const sw = screen.getByRole('switch', { name: 'リセット後に自動で続きを指示' });
+    expect(sw.closest('section')!.querySelector('h3')).toHaveTextContent('使用制限');
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(sw);
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { limitAutoResume: false } });
+  });
+  it('設定から limitAutoResume を読み、無ければ入りとして出す', () => {
+    const base: SettingsDto = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryHourlyCap: 20, nodePath: null, claudePath: null };
+    const page = (settings: Partial<SettingsDto>) => presentSettings({ ...initialState(), screen: { name: 'settings', at: 'sessions' } }, { ...initialStore(), settings: { ...base, ...settings } }, 0, 'darwin');
+    expect(page({}).injection.limitAutoResume).toBe(true);
+    expect(page({ limitAutoResume: false }).injection.limitAutoResume).toBe(false);
+  });
   it('設定から remoteControl を読み、無ければ入りとして出す', () => {
     const base: SettingsDto = { workspaceRoot: '/w', claudeDir: '/c', tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryHourlyCap: 20, nodePath: null, claudePath: null };
     const page = (settings: Partial<SettingsDto>) => presentSettings({ ...initialState(), screen: { name: 'settings', at: 'sessions' } }, { ...initialStore(), settings: { ...base, ...settings } }, 0, 'darwin');

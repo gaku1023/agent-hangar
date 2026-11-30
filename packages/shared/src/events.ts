@@ -21,6 +21,8 @@ export type ServerEvent =
   | { type: 'run.ended'; run: RunDto }
   | { type: 'tab.upsert'; tab: TabDto }
   | { type: 'accounts.update'; accounts: AccountsDto }
+  /** 使用制限のリセットの後に自動で続きを送った会話の束（閉じていないものの全部、古い順）。束が増えたときと閉じたときに配る。 */
+  | { type: 'limitResume.update'; batches: import('./api.ts').LimitResumeBatchDto[] }
   | { type: 'todos.update'; projectId: string; todos: TodoDto[] }
   | { type: 'artifact.upsert'; artifact: ArtifactDto }
   | { type: 'summary.pending'; sessionId: string }

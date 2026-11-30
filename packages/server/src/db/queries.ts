@@ -65,6 +65,8 @@ type SessionRow = {
   lim_kind: LimitKind | null;
   lim_resets_at: number | null;
   lim_auto: number | null;
+  lim_auto_sent_at: number | null;
+  lim_auto_failed_at: number | null;
   local_mtime: number | null;
   // session_states の左結合。ss_id が null なら行が無い（Active）。
   ss_id: string | null;
@@ -130,7 +132,7 @@ select s.*, (exists(select 1 from transcript_files t where t.session_id = s.id a
   m.title sum_title, m.one_liner sum_one, m.body sum_body, m.state sum_state, m.next_steps sum_next, m.source sum_source, m.source_id sum_source_id, m.source_model sum_model, m.based_on_turns sum_turns, m.updated_at sum_updated,
   st.turns st_turns, st.last_turn_ts st_last_turn, st.model st_model, st.effort st_effort, st.files_changed st_files, st.pr_url st_pr, st.input_tokens st_in, st.output_tokens st_out, st.context_tokens st_ctx, st.context_model st_ctx_model,
   ls.model ls_model, ls.effort ls_effort, ls.context_used ls_used, ls.context_size ls_size, ls.cost_usd ls_cost, a.tool a_tool, a.summary a_summary, a.question a_question,
-  lim.kind lim_kind, lim.resets_at lim_resets_at, lim.auto lim_auto,
+  lim.kind lim_kind, lim.resets_at lim_resets_at, lim.auto lim_auto, lim.auto_sent_at lim_auto_sent_at, lim.auto_failed_at lim_auto_failed_at,
   sn.name sn_name,
   ss.session_id ss_id, ss.status ss_status, ss.note ss_note, ss.return_on ss_return_on, ss.return_time ss_return_time, ss.set_by ss_set_by, ss.set_at ss_set_at,
   ss.candidate_status ss_c_status, ss.candidate_note ss_c_note, ss.candidate_return_on ss_c_return_on, ss.candidate_return_time ss_c_return_time, ss.candidate_source ss_c_source, ss.candidate_at ss_c_at, ss.candidate_wake_on ss_c_wake_on,
@@ -376,7 +378,7 @@ function aliveRunStarts(db: Db, deviceId: string | undefined): Map<string, numbe
  */
 function limitOf(r: SessionRow, live: LiveSessionDto | undefined, now: number): SessionLimitDto | null {
   if (!live || r.lim_kind === null || r.lim_resets_at === null) return null;
-  return { kind: r.lim_kind, resetsAt: r.lim_resets_at, auto: r.lim_auto === 1, reset: limitReset(r.lim_resets_at, now, r.lim_auto === 1) };
+  return { kind: r.lim_kind, resetsAt: r.lim_resets_at, auto: r.lim_auto === 1, reset: limitReset(r.lim_resets_at, now, r.lim_auto === 1), autoSentAt: r.lim_auto_sent_at, autoFailed: r.lim_auto_failed_at !== null };
 }
 
 function toSessionDto(db: Db, r: SessionRow, liveMap: Map<string, LiveSessionDto>, locks: Map<string, LockEntry>, runStarts: Map<string, number>, now: number, parking: boolean, newer: Set<string>, taken: Map<string, { deviceName: string; at: number }>, self?: string, contextSizeOf?: (model: string) => number | null): SessionDto {
