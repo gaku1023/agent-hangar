@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { openDb, type Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import type { IndexBatch } from '../agent/types.ts';
@@ -80,7 +82,8 @@ describe('silenceDirectLaunch', () => {
 describe('索引が初めて会話を見つけたとき（ensureIndexedSession、writeBatch）', () => {
   let db: Db;
   const D = 'dev-1';
-  const tmpCwd = `/tmp/claude-501/-Users-me-app/${PARENT}/scratchpad/t`;
+  // 本物の一時フォルダの下に置く（Windows では /tmp が一時フォルダの根にならない）。
+  const tmpCwd = path.join(tmpdir(), 'claude-501', '-Users-me-app', PARENT, 'scratchpad', 't');
   beforeEach(() => { db = openDb(':memory:'); });
   const b = (cwd: string): IndexBatch => ({
     agent: 'claude-code', providerSessionId: CHILD, agentId: null, reset: true,
