@@ -5,6 +5,11 @@ import {
   isMobileMode,
   isPeerLaunchPermission,
   isModelName,
+  LAUNCH_PREP_ASK_CODE,
+  prepChoiceOf,
+  type LaunchApprovalAnswer,
+  type LaunchPrepAsk,
+  type LaunchPrepChoice,
   MOBILE_LAUNCH_ID_MAX,
   MOBILE_PROMPT_MAX,
   openPeerLaunch,
@@ -25,6 +30,9 @@ import type { Db } from '../db/open.ts';
 import { displayName } from '../db/queries.ts';
 import type { LaunchResult } from '../runs/manager.ts';
 import { getSpawn, isSpawnedFromOtherDevice, recordSpawn } from '../sessions/spawns.ts';
+import { RunError } from '../runs/errors.ts';
+import { findPeerLaunchApproval, getLaunchApproval, markLaunching, removeLaunchApproval, replaceLaunchApprovalAsk, requestLaunchApproval, type LaunchAnswerOutcome, type LaunchApprovalRow } from '../sessions/launchApprovals.ts';
+import { getPeerRequest } from './outbox.ts';
 import { setSessionMuted } from '../sessions/states.ts';
 import { CloudError } from '../sync/client.ts';
 
@@ -75,6 +83,13 @@ export type PeerLaunchInboxDeps = {
    * 省けば両方受ける。
    */
   accept?: () => { launch: boolean; send: boolean };
+  /**
+   * 起動先として、準備が問いを出したので答えを保留し、承認待ちを作った（問いを替えたときも呼ぶ）。#882。
+   * 受け手は、頼んだ PC へ問い（prep-ask）を送る。送れなければ、この PC で利用者に知らせる。投げても保留は残る。
+   */
+  onPrepHeld?: (e: PeerPrepHeld) => void;
+  /** 頼んだ側として、別の PC から問い（prep-ask）が到着し、写しの承認待ちを作った（created が偽なら問いを替えた）。受け手は利用者と呼び出し元の会話に知らせる。 */
+  onPrepMirrored?: (e: PeerPrepMirrored) => void;
   /** 頼みで会話を起動できたときの受け手。記録の後、答えの前に 1 回だけ呼ぶ。投げても答えは送る。 */
   onStarted?: (e: PeerLaunchStarted) => void;
   /**
@@ -98,6 +113,18 @@ export type PeerLaunchInboxDeps = {
   };
 };
 
+/** 起動先で保留した問い。request は元の起動の頼み。 */
+export type PeerPrepHeld = { approvalId: string; requestId: string; from: string; request: PeerLaunchRequest; ask: LaunchPrepAsk };
+/** 頼んだ側の写し。callerSessionId は元の頼みの呼び出し元の会話、name は会話の名前（無ければエージェントの名前）。 */
+export type PeerPrepMirrored = { approvalId: string; created: boolean; callerSessionId: string; name: string };
+
+/** 準備の問いで保留した、という decide の結果。 */
+type Held = { held: LaunchPrepAsk };
+const isHeld = (v: PeerLaunchAnswer | Held): v is Held => 'held' in v;
+/** 起動の失敗が準備の問い（409 の prep-ask）なら、その問い。 */
+const prepAskOf = (e: unknown): LaunchPrepAsk | null => (e instanceof RunError && e.status === 409 && e.body?.code === LAUNCH_PREP_ASK_CODE && e.ask ? e.ask : null);
+const isPrepOp = (op: PeerLaunchRequest['op']): op is 'prep-ask' | 'prep-answer' => op === 'prep-ask' || op === 'prep-answer';
+
 const isLoginOp = (op: PeerLaunchRequest['op']): op is 'login' | 'login-code' | 'login-cancel' => op === 'login' || op === 'login-code' || op === 'login-cancel';
 
 /** 頼みで起動した会話。from は頼んだ PC の ID、parentSessionId は頼んだ PC の会話。 */
@@ -117,6 +144,12 @@ const kindOf = (e: unknown): string => {
  * Codex の権限は mode か permissionMode のどちらかに入っていればよい。opencode にはアカウントと権限モードと effort が無く、Claude には mode と autoApprove が無い。
  */
 function isMeaningful(r: PeerLaunchRequest): boolean {
+  if (isPrepOp(r.op)) {
+    // 準備の問いと答えは、親の会話が空で、元の頼みの ID つき。問いは prepAsk、答えは prepChoice か prepCancel のどちらか 1 つを持つ。
+    if (r.parentSessionId !== '' || !r.prepFor || r.prepFor.length > MOBILE_LAUNCH_ID_MAX || r.prompt !== '' || (r.model !== '' && !isModelName(r.model)) || (r.name?.length ?? 0) > 200) return false;
+    if (r.op === 'prep-ask') return r.prepAsk !== undefined && r.prepChoice === undefined && r.prepCancel === undefined;
+    return r.prepAsk === undefined && (r.prepCancel === true ? r.prepChoice === undefined : r.prepChoice !== undefined && r.prepCancel === undefined);
+  }
   if (isLoginOp(r.op)) {
     // ログインの頼みは、親の会話が空（画面の頼み）、claude-code、アカウントの名前つき。コードは prompt に入れ、ほかの欄は使わない。
     if (r.parentSessionId !== '' || r.agent !== 'claude-code' || r.account.length === 0 || r.account.length > MOBILE_LAUNCH_ID_MAX) return false;
@@ -253,14 +286,31 @@ export class PeerLaunchInbox {
     // 受け取った後は、どの結果でも記録して答える。確かめの途中の思わぬ失敗でも、答えずに残さない。
     const route: PeerRoute = { requestId: l.id, from: l.from, to: deviceId };
     const opened: { r: PeerLaunchRequest | null } = { r: null };
-    const answer = await this.decide(ring, route, l, opened).catch((): PeerLaunchAnswer => ({ ok: false, reason: 'launch-failed' }));
+    const decided = await this.decide(ring, route, l, opened).catch((): PeerLaunchAnswer => ({ ok: false, reason: 'launch-failed' }));
+    if (isHeld(decided)) {
+      this.hold(l, opened.r!, decided.held);
+      return;
+    }
+    await this.finish(l, opened.r, decided);
+  }
+
+  /**
+   * 答えを決めた頼みを記録して答える。起動したなら結び付きを書き、onStarted を呼ぶ。
+   * 保留していた頼み（result が held の記録）にも使い、記録を答えで書き換える。
+   */
+  private async finish(l: { id: string; from: string }, r: PeerLaunchRequest | null, answer: PeerLaunchAnswer): Promise<void> {
+    const { db, deviceId, now } = this.deps;
+    const ring = await this.deps.ring();
+    const route: PeerRoute = { requestId: l.id, from: l.from, to: deviceId };
+    const opened = { r };
     const sealed = await sealPeerAnswer(ring, route, answer).catch(() => null);
     const launched = opened.r && (opened.r.op ?? 'launch') === 'launch';
     const started = answer.ok && opened.r && launched ? { ...answer, r: opened.r } : null;
     const reported = started !== null && started.r.parentSessionId !== '';
     if (started && reported) this.link(l, started.r, started.sessionId);
     db
-      .prepare('insert or ignore into peer_launches (id, from_device, handled_at, result, sealed_answer, ok, answered, session_id, parent_session_id) values (?, ?, ?, ?, ?, ?, 0, ?, ?)')
+      .prepare(`insert into peer_launches (id, from_device, handled_at, result, sealed_answer, ok, answered, session_id, parent_session_id) values (?, ?, ?, ?, ?, ?, 0, ?, ?)
+        on conflict(id) do update set handled_at = excluded.handled_at, result = excluded.result, sealed_answer = excluded.sealed_answer, ok = excluded.ok, session_id = excluded.session_id where peer_launches.result = 'held'`)
       .run(l.id, l.from, now(), answer.ok ? (launched ? 'started' : opened.r!.op!) : answer.reason, sealed, answer.ok ? 1 : 0, answer.ok ? answer.sessionId : null, opened.r?.parentSessionId ?? null);
     if (started && reported) {
       try {
@@ -272,8 +322,92 @@ export class PeerLaunchInbox {
     if (sealed !== null) await this.sendAnswer(l.id, answer.ok, sealed);
   }
 
+  /**
+   * 準備が問いを出した起動の頼みを保留する（#882）。答えは送らず、記録を held にして、承認待ちの行を作る。
+   * Worker の頼みは claimed のまま残り、頼んだ側は答えを待ち続ける（頼んだ側の期限は 24 時間）。
+   * 行の作成時刻は元の頼みの作成時刻にする。頼んだ側の期限（24 時間、peer/outbox.ts）と同じ起点にして、頼んだ側が先に expired にした後に起動しないようにする。
+   * 行の上限を超えたら、保留せずに launch-failed で答える。
+   */
+  private hold(l: PeerLaunchIncoming, r: PeerLaunchRequest, ask: LaunchPrepAsk): void {
+    const { db, now } = this.deps;
+    db.prepare("insert or ignore into peer_launches (id, from_device, handled_at, result, sealed_answer, ok, answered, session_id, parent_session_id) values (?, ?, ?, 'held', null, 0, 0, null, ?)").run(l.id, l.from, now(), r.parentSessionId);
+    const args: Record<string, unknown> = { agent: r.agent, peerFrom: l.from, peerRequest: r };
+    if (r.model) args.model = r.model;
+    if (r.name) args.name = r.name;
+    const out = requestLaunchApproval(db, { fromSessionId: null, launchedBy: 'session', args, ask, now: r.createdAt, deviceId: null, peerRequestId: l.id });
+    if (out.outcome === 'too_many') {
+      void this.finish(l, r, { ok: false, reason: 'launch-failed', detail: 'too many launches are waiting for an answer' }).catch((e) => console.error('[peer] could not answer a held launch', kindOf(e)));
+      return;
+    }
+    this.prepHeld({ approvalId: out.id, requestId: l.id, from: l.from, request: r, ask });
+  }
+
+  /** 起動時の回復で答え待ちに戻した起動先の行の問いを、頼んだ PC へ送り直す。元の頼みがもう保留でなければ送らない。 */
+  resendHeldAsk(row: LaunchApprovalRow): void {
+    const held = this.heldOf(row);
+    if (!held) return;
+    this.prepHeld({ approvalId: row.id, requestId: held.l.id, from: held.l.from, request: held.r, ask: row.ask });
+  }
+
+  private prepHeld(e: PeerPrepHeld): void {
+    try { this.deps.onPrepHeld?.(e); } catch (err) { console.error('[peer] could not pass on a launch question', kindOf(err)); }
+  }
+
+  /**
+   * 起動先で保留した承認待ちに答える（この PC の画面とスマホ、または頼んだ PC からの prep-answer）。答え待ちの行だけを受ける。
+   * choice なら答えを添えて起動し直し、元の頼みに答える。別の問いが出たら、同じ行の問いを替えて、頼んだ PC へ問いを送り直す。
+   * cancel なら起動せずに prep-cancelled で答える。receive と同じ列で順に走る。
+   */
+  answerHeld(approvalId: string, answer: LaunchApprovalAnswer): Promise<LaunchAnswerOutcome> {
+    let out: LaunchAnswerOutcome = 'missing';
+    return this.queue(async () => { out = await this.answerHeldOnce(approvalId, answer); }).then(() => out);
+  }
+
+  private async answerHeldOnce(approvalId: string, answer: LaunchApprovalAnswer): Promise<LaunchAnswerOutcome> {
+    const { db } = this.deps;
+    const row = getLaunchApproval(db, approvalId);
+    if (!row || row.state !== 'pending' || !row.peerRequestId || row.deviceId !== null) return 'missing';
+    const held = this.heldOf(row);
+    if (!held) {
+      removeLaunchApproval(db, approvalId);
+      return 'missing';
+    }
+    if ('cancel' in answer) {
+      removeLaunchApproval(db, approvalId);
+      await this.finish(held.l, held.r, { ok: false, reason: 'prep-cancelled' });
+      return 'cancelled';
+    }
+    if (!markLaunching(db, approvalId)) return 'missing';
+    const res = await this.launch(held.r, held.l.from, prepChoiceOf(answer.choice)).catch((): PeerLaunchAnswer => ({ ok: false, reason: 'launch-failed' }));
+    if (isHeld(res)) {
+      replaceLaunchApprovalAsk(db, approvalId, res.held);
+      this.prepHeld({ approvalId, requestId: held.l.id, from: held.l.from, request: held.r, ask: res.held });
+      return 'asked';
+    }
+    removeLaunchApproval(db, approvalId);
+    await this.finish(held.l, held.r, res);
+    return res.ok ? 'launched' : 'failed';
+  }
+
+  /** 期限を過ぎて消した承認待ち（起動先の行）の元の頼みに、expired で答える。 */
+  expireHeld(row: LaunchApprovalRow): Promise<void> {
+    return this.queue(async () => {
+      const held = this.heldOf(row);
+      if (held) await this.finish(held.l, held.r, { ok: false, reason: 'expired' });
+    });
+  }
+
+  /** 承認待ちの行から、保留している元の頼みを引く。記録が held でなければ null。 */
+  private heldOf(row: LaunchApprovalRow): { l: { id: string; from: string }; r: PeerLaunchRequest } | null {
+    if (!row.peerRequestId || row.deviceId !== null) return null;
+    const rec = this.deps.db.prepare("select from_device from peer_launches where id = ? and result = 'held'").get(row.peerRequestId) as { from_device: string } | undefined;
+    const r = row.args.peerRequest as PeerLaunchRequest | undefined;
+    if (!rec || !r || typeof r !== 'object' || typeof r.parentSessionId !== 'string') return null;
+    return { l: { id: row.peerRequestId, from: rec.from_device }, r };
+  }
+
   /** 起動した会話の親を、頼んだ PC の会話として残す（D17）。書けなくても起動は成功のまま。 */
-  private link(l: PeerLaunchIncoming, r: PeerLaunchRequest, sessionId: string): void {
+  private link(l: { from: string }, r: PeerLaunchRequest, sessionId: string): void {
     try {
       recordSpawn(this.deps.db, this.deps.deviceId, sessionId, r.parentSessionId, this.deps.now(), { parentDeviceId: l.from });
     } catch (e) {
@@ -281,7 +415,7 @@ export class PeerLaunchInbox {
     }
   }
 
-  private async decide(ring: PeerKeyring, route: PeerRoute, l: PeerLaunchIncoming, opened: { r: PeerLaunchRequest | null }): Promise<PeerLaunchAnswer> {
+  private async decide(ring: PeerKeyring, route: PeerRoute, l: PeerLaunchIncoming, opened: { r: PeerLaunchRequest | null }): Promise<PeerLaunchAnswer | Held> {
     const fail = (reason: PeerLaunchRefusal, detail?: string): PeerLaunchAnswer => (detail ? { ok: false, reason, detail } : { ok: false, reason });
     let r: PeerLaunchRequest;
     try {
@@ -293,6 +427,9 @@ export class PeerLaunchInbox {
     opened.r = r;
     if (!isMeaningful(r)) return fail('bad-payload');
     if (r.createdAt < this.deps.now() - PEER_LAUNCH_TTL_MS - PEER_CLOCK_SLACK_MS) return fail('expired');
+    // 準備の問いと答えは、どちらも自分の起動の頼みの続きなので、受ける設定によらず受ける。
+    if (r.op === 'prep-ask') return this.prepAsk(r, l.from, fail);
+    if (r.op === 'prep-answer') return this.prepAnswer(r, l.from, fail);
     const accept = this.deps.accept?.() ?? { launch: true, send: true };
     if (r.op === 'send') return accept.send ? this.control(r, l.from, fail) : fail('refused-by-setting');
     if (r.op === 'stop') return this.control(r, l.from, fail);
@@ -300,6 +437,16 @@ export class PeerLaunchInbox {
     if (isLoginOp(r.op)) return r.op === 'login-cancel' || accept.launch ? this.loginOp(r, fail) : fail('refused-by-setting');
     if (!accept.launch) return fail('refused-by-setting');
     if (r.op === 'wake') return this.control(r, l.from, fail);
+    return this.launch(r, l.from);
+  }
+
+  /**
+   * 起動の頼みを確かめて起動する。prepChoice は、保留した承認待ちに答えて起動し直すときの答え。
+   * 会話の頼み（親の会話がある）で準備が問いを出したら、断らずに保留を返す（#882）。画面の頼みは今までどおり launch-failed で答える。
+   */
+  private async launch(r: PeerLaunchRequest, from: string, prepChoice?: LaunchPrepChoice): Promise<PeerLaunchAnswer | Held> {
+    const fail = (reason: PeerLaunchRefusal, detail?: string): PeerLaunchAnswer => (detail ? { ok: false, reason, detail } : { ok: false, reason });
+    const l = { from };
     // 深さは 1 まで（D11）。頼んだ会話が、さらに別の PC から起動されたものなら断る。頼みの申告と、同期で到着した結び付きのどちらでも見る。
     if (r.spawnedRemotely === true || isSpawnedFromOtherDevice(this.deps.db, l.from, r.parentSessionId)) return fail('depth-exceeded');
     if (!r.scratch && !this.deps.hasProjectHere(r.projectId!)) return fail('project-missing');
@@ -330,10 +477,13 @@ export class PeerLaunchInbox {
     if (r.effort) params.effort = r.effort;
     if (r.name) params.name = r.name;
     if (r.prompt) params.prompt = r.prompt;
+    if (prepChoice) params.prepChoice = prepChoice;
     let res: LaunchResult;
     try {
       res = await this.deps.start(params);
     } catch (e) {
+      const ask = r.parentSessionId !== '' ? prepAskOf(e) : null;
+      if (ask) return { held: ask };
       return fail('launch-failed', clampText(e instanceof Error ? e.message : String(e)) ?? undefined);
     }
     // 静かな会話として頼まれたら、起動した会話をミュートする。書けなくても起動は済んでいるので、started と答える。
@@ -344,6 +494,47 @@ export class PeerLaunchInbox {
     let title: string;
     try { title = this.titleOf(res.sessionId, r.prompt); } catch { title = firstLine(r.prompt); }
     return { ok: true, sessionId: res.sessionId, title };
+  }
+
+  /**
+   * 頼んだ側として、起動先の PC から準備の問いを受ける（#882）。
+   * 自分が置いた起動の頼みで、宛先が問いを送った PC であり、まだ答えを待っているものに限る。写しの承認待ちを作るか、あれば問いを替える。
+   */
+  private prepAsk(r: PeerLaunchRequest, from: string, fail: (reason: PeerLaunchRefusal, detail?: string) => PeerLaunchAnswer): PeerLaunchAnswer {
+    const { db, now } = this.deps;
+    const req = getPeerRequest(db, r.prepFor!);
+    if (!req || req.to_device !== from || req.op !== 'launch' || req.state !== 'requested' || req.caller_session_id === '') return fail('not-spawned-by-caller');
+    const ask = r.prepAsk!;
+    const name = [...(r.name?.trim() || r.agent)].slice(0, 60).join('');
+    const cur = findPeerLaunchApproval(db, r.prepFor!, from);
+    let mirrored: PeerPrepMirrored;
+    if (cur) {
+      replaceLaunchApprovalAsk(db, cur.id, ask);
+      mirrored = { approvalId: cur.id, created: false, callerSessionId: req.caller_session_id, name };
+    } else {
+      const args: Record<string, unknown> = { agent: r.agent, peerRequestId: r.prepFor };
+      if (r.model) args.model = r.model;
+      if (r.name) args.name = r.name;
+      const out = requestLaunchApproval(db, { fromSessionId: req.caller_session_id, launchedBy: 'session', args, ask, now: now(), deviceId: from, peerRequestId: r.prepFor! });
+      if (out.outcome === 'too_many') return fail('launch-failed', 'too many launches are waiting for an answer');
+      mirrored = { approvalId: out.id, created: out.created, callerSessionId: req.caller_session_id, name };
+    }
+    try { this.deps.onPrepMirrored?.(mirrored); } catch (e) { console.error('[peer] could not announce a launch question', kindOf(e)); }
+    return { ok: true, sessionId: '', title: '' };
+  }
+
+  /**
+   * 起動先として、頼んだ PC から準備の答えを受ける（#882）。保留した頼みを送った PC からのものに限る。
+   * 起動し直しは、この受け取りの後に同じ列で走らせる（answerHeld）。先にこの PC で答えていれば何もしない。
+   */
+  private prepAnswer(r: PeerLaunchRequest, from: string, fail: (reason: PeerLaunchRefusal, detail?: string) => PeerLaunchAnswer): PeerLaunchAnswer {
+    const rec = this.deps.db.prepare("select 1 from peer_launches where id = ? and from_device = ? and result = 'held'").get(r.prepFor!, from);
+    if (!rec) return fail('not-spawned-by-caller');
+    const row = findPeerLaunchApproval(this.deps.db, r.prepFor!, null);
+    if (!row || row.state !== 'pending') return fail('expired');
+    const answer: LaunchApprovalAnswer = r.prepCancel === true ? { cancel: true } : { choice: r.prepChoice ?? {} };
+    void this.answerHeld(row.id, answer).catch((e) => console.error('[peer] could not answer a held launch', kindOf(e)));
+    return { ok: true, sessionId: '', title: '' };
   }
 
   /** 別の PC のアカウントのログインの開始、コード、中止。画面の頼みだけで、古い頼みは受けない（呼ぶ側が先にやめている）。 */

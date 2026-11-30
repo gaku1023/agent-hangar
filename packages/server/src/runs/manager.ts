@@ -1015,7 +1015,7 @@ export class RunManager {
    * ほかの失敗は、準備の進みにも理由を載せてから 400 にする。
    */
   private prepError(prep: { fail(reason: string): void } | null, e: unknown, agent: AgentKind = 'opencode'): RunError {
-    if (e instanceof LaunchPrepAsked) return new RunError(409, msg('launchPrep.error.asked'), { code: LAUNCH_PREP_ASK_CODE });
+    if (e instanceof LaunchPrepAsked) return new RunError(409, msg('launchPrep.error.asked'), { code: LAUNCH_PREP_ASK_CODE }, e.ask);
     if (e instanceof LaunchPrepCancelled) return new RunError(400, msg('launchPrep.error.cancelled'), { code: LAUNCH_PREP_CANCELLED_CODE });
     const reason = this.safeError(e);
     prep?.fail(reason);

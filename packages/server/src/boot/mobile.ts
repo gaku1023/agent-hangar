@@ -1,12 +1,14 @@
 import path from 'node:path';
 import type WebSocket from 'ws';
-import { codexEnabledOf, languageOf, EVENT_INBOX_MIN_WORKER_COMPAT, MOBILE_BELL_MIN_WORKER_COMPAT, opencodeEnabledOf, PHONE_CHAT_MIN_WORKER_COMPAT, phoneChatAcceptOf, phoneLaunchAcceptOf, type PhoneChatBellAsk, type PeerBellKind, type PeerChatBellAsk, type PeerChatBellReply, type AccountsDto, type CloudDevicesDto, type MobileLaunchOut, type ServerEvent } from '@agent-hangar/shared';
+import { codexEnabledOf, languageOf, EVENT_INBOX_MIN_WORKER_COMPAT, MOBILE_BELL_MIN_WORKER_COMPAT, opencodeEnabledOf, PHONE_CHAT_MIN_WORKER_COMPAT, phoneChatAcceptOf, phoneLaunchAcceptOf, translator, type MobileLaunchApprovalAnswer, type MobileLaunchResult, type PhoneChatBellAsk, type PeerBellKind, type PeerChatBellAsk, type PeerChatBellReply, type AccountsDto, type CloudDevicesDto, type MobileLaunchOut, type ServerEvent } from '@agent-hangar/shared';
 import type { AccountStore } from '../config/accounts.ts';
 import type { Settings } from '../config/paths.ts';
 import type { Db } from '../db/open.ts';
 import { onRowChange } from '../db/notify.ts';
 import type { EventPuller } from '../event/puller.ts';
 import { onIntent } from '../live/intents.ts';
+import { listLaunchApprovals } from '../sessions/launchApprovals.ts';
+import { mobileLaunchApprovals } from '../mobile/launchApprovals.ts';
 import { approveDeleteApproval, dismissDeleteApproval, listDeleteApprovals, rejectDeleteApproval } from '../sessions/deleteApprovals.ts';
 import type { SessionTrash } from '../sessions/trash.ts';
 import { answerAsk } from '../mobile/asks.ts';
@@ -33,7 +35,7 @@ import { createPhoneChatEntry, type PhoneChatHost } from '../mobile/chatHost.ts'
  * 素が読むのは、会話（sessions、session_notes）、状態（session_states）、要約の 1 行（session_summaries）、run（runs）、プロジェクトとこの PC の場所（projects、project_roots）である。
  * 中身が変わらなければ書かない（ハッシュで比べる）ので、多めに検出しても書き込みは増えない。
  */
-export const FEED_TABLES: ReadonlySet<string> = new Set(['sessions', 'session_states', 'session_summaries', 'runs', 'project_roots', 'projects', 'session_notes', 'delete_approvals']);
+export const FEED_TABLES: ReadonlySet<string> = new Set(['sessions', 'session_states', 'session_summaries', 'runs', 'project_roots', 'projects', 'session_notes', 'delete_approvals', 'launch_approvals']);
 
 /**
  * 答えを送れなかった起動の依頼を送り直す見回りの間隔（mobile/launchInbox.ts の resendAnswers）。
@@ -147,6 +149,8 @@ export function bootMobile(p: {
   chat?: { handle(frame: PeerChatBellAsk): Promise<PeerChatBellReply | null>; host?: PhoneChatHost };
   /** セッションの削除の口。スマホの削除の承認（#547）に使う。省けば承認の問い合わせを断る。 */
   trash?: Pick<SessionTrash, 'deleteSession'>;
+  /** MCP の起動の承認待ち（#882）に答える口。http/app.ts と同じ answerLaunchApproval を、MCP と同じ組み立てで呼ぶ。省けば承認待ちの問い合わせを断る。 */
+  launchAnswer?: (id: string, answer: MobileLaunchApprovalAnswer) => Promise<Exclude<MobileLaunchResult, 'accepted'>>;
 }): MobileParts {
   const { db } = p.home;
   const deviceId = p.home.device.id;
@@ -211,6 +215,7 @@ export function bootMobile(p: {
     db, deviceId, deviceName: p.home.device.name,
     live: p.delivery.live.current(),
     approvals: listDeleteApprovals(db).map(({ requestedAt: _at, ...a }) => a),
+    launchApprovals: mobileLaunchApprovals(listLaunchApprovals(db), translator(languageOf(p.home.settings?.current.language))),
     accounts: accounts.store.list(),
     usageOf: (id) => accounts.usage.of(id),
     now: Date.now(),
@@ -294,6 +299,7 @@ export function bootMobile(p: {
         accountDir: (accountId) => accounts.store.list().find((a) => a.id === accountId)?.dir ?? null,
         ...(opencodeAsk ? { opencode: opencodeAsk } : {}),
         ...(p.trash ? { deleteApprovals: { approve: (aid: string) => approveDeleteApproval(db, p.trash!, aid), reject: (aid: string) => rejectDeleteApproval(db, aid, Date.now()), dismiss: (aid: string) => dismissDeleteApproval(db, aid) } } : {}),
+        ...(p.launchAnswer ? { launchApprovals: { answer: p.launchAnswer } } : {}),
         ...(p.codex ? { codex: { ready: codexOn, options: () => p.codex!.options.last() } } : {}),
       }, id, sealed, epoch),
       ...(p.chat ? { onChat: (frame: PeerChatBellAsk) => p.chat!.handle(frame) } : {}),

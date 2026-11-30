@@ -193,6 +193,7 @@ export type UiAction =
   // 印を 1 度だけ使って下げる。
   | { type: 'wakeGlow.seen'; id: string }
   | { type: 'deleteApproval.answer'; id: string; answer: 'approve' | 'reject' | 'dismiss' }
+  | { type: 'launchApproval.answer'; id: string; answer: import('./api.ts').LaunchApprovalAnswer }
   | { type: 'limitResume.dismiss'; id: string }
   /** ほかの PC から保留した文を、走っているターンを中断して渡す（端末の下のバナー）。 */
   | { type: 'peerQueue.rush'; sessionId: string }

@@ -284,6 +284,7 @@ export type ApiClient = {
   /** repo の webhook の状態。 */
   eventRepoHook(repo: string): Promise<{ hook: EventRepoHookDto }>;
   answerDeleteApproval(id: string, answer: 'approve' | 'reject' | 'dismiss'): Promise<unknown>;
+  answerLaunchApproval(id: string, answer: import('@agent-hangar/shared').LaunchApprovalAnswer): Promise<unknown>;
   /** 自動で続行の束を閉じる。 */
   dismissLimitResume(id: string): Promise<unknown>;
   /** ほかの PC から保留した文の先頭を、ターンを中断して渡す。断り（保留が無い、確認が出ている）は ok: false で返る。 */
@@ -566,6 +567,7 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     eventRepoHook: (repo) => call(`/api/events/repo-hook/${repo.split('/').map(encodeURIComponent).join('/')}`),
     dismissLimitResume: (id) => post(`/api/limit-resumes/${encodeURIComponent(id)}/dismiss`),
     answerDeleteApproval: (id, answer) => post(`/api/delete-approvals/${encodeURIComponent(id)}/${answer}`),
+    answerLaunchApproval: (id, answer) => post(`/api/launch-approvals/${encodeURIComponent(id)}/answer`, answer),
     answerLocalAsk: (sessionId, body) => post(`/api/sessions/${encodeURIComponent(sessionId)}/ask/answer`, body),
     rushPeerQueue: (sessionId) => post(`/api/sessions/${encodeURIComponent(sessionId)}/peer-queue/rush`),
     dismissOverlap: (sessionId, other, paths) => post(`/api/sessions/${sessionId}/overlap/dismiss`, { with: other, paths }),

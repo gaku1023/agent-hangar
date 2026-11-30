@@ -5,6 +5,7 @@ import {
 import type { Db } from '../db/open.ts';
 import { defaultLanguage, type GetLanguage } from '../i18n/language.ts';
 import { acceptsResultFrom, closeSpawn, recordSpawn } from '../sessions/spawns.ts';
+import { removePeerLaunchApprovals } from '../sessions/launchApprovals.ts';
 import type { Timers } from '../sync/engine.ts';
 import { PEER_QUEUE_EXPIRE_MS, PEER_QUEUE_POLL_MS } from './chat/queue.ts';
 import { expiredText, goneNotice, heldNotice, PEER_TEXT_MAX, refusalText, resultText, screenExpiredText, screenRefusalText, screenStartedText, stopReasonText } from './text.ts';
@@ -71,6 +72,9 @@ export const SCREEN_CALLER = '';
 /** ミュートの子が止まったときの、親への知らせ（enqueueSilent）の request_id の頭。この行は利用者へ知らせず、親が実行中でなければ捨てる。 */
 const SILENT_PREFIX = 'silent:';
 const isSilent = (d: { request_id: string }): boolean => d.request_id.startsWith(SILENT_PREFIX);
+/** 任意の文（enqueueText）の request_id の頭。頼みの記録（peer_outbox）は無く、場面ごとの知らせの文は積むときに決めてある。 */
+const TEXT_PREFIX = 'text:';
+const isText = (d: { request_id: string }): boolean => d.request_id.startsWith(TEXT_PREFIX);
 
 export type PeerRequestState = 'requested' | 'started' | 'refused' | 'expired' | 'done';
 
@@ -294,6 +298,7 @@ export class PeerOutbox {
       this.refuse(row, ans.reason, ans.detail);
       return true;
     }
+    this.clearPrepAsk(row);
     // send と stop の答えは、受け取られたというだけで、結び付きも保留も作らない。
     if (row.op !== 'launch') {
       db.prepare("update peer_outbox set state = 'done', title = ?, updated_at = ? where request_id = ?").run(ans.title, this.now(), row.request_id);
@@ -313,7 +318,14 @@ export class PeerOutbox {
     return true;
   }
 
+  /** 起動先の準備の問いの写し（#882、peer/launchInbox.ts の prepAsk）を消す。元の頼みに答えが付いたか、終わったためである。 */
+  private clearPrepAsk(row: PeerRequestRow): void {
+    if (row.op !== 'launch') return;
+    try { removePeerLaunchApprovals(this.deps.db, row.request_id, row.to_device); } catch (e) { console.error('[peer] could not clear a launch question', e instanceof Error ? e.constructor.name : typeof e); }
+  }
+
   private refuse(row: PeerRequestRow, reason: PeerLaunchRefusal, detail?: string, expired = false): void {
+    this.clearPrepAsk(row);
     const lang = this.language();
     const device = this.nameOf(row.to_device);
     // 画面から人が頼んだ起動の断りは、入力にせず画面の通知カードで知らせる。
@@ -416,6 +428,24 @@ export class PeerOutbox {
     void this.flush().catch(() => {});
   }
 
+  /**
+   * 任意の文を、同じ PC の呼び出し元の会話へ入力として送る（起動の承認待ちの結果、sessions/launchApprovals.ts）。
+   * 渡し方は他の PC の結果と同じである（作業中と確認の間は待つ、止まっていれば保留する）。
+   * 止まっているときは notice.held を、消えているときは notice.gone を、1 度だけ利用者に知らせる。key は文のまとまりの名前で、同じ key の文は順に渡す。投げない。
+   */
+  enqueueText(callerSessionId: string, key: string, text: string, notice: { held: string; gone: string }): void {
+    const requestId = TEXT_PREFIX + key;
+    try {
+      const cur = this.deps.db.prepare('select coalesce(max(seq), 0) + 1 as seq from peer_deliveries where request_id = ?').get(requestId) as { seq: number };
+      this.deps.db.prepare('insert into peer_deliveries (request_id, seq, caller_session_id, text, notice_held, notice_gone, created_at) values (?, ?, ?, ?, ?, ?, ?)')
+        .run(requestId, cur.seq, callerSessionId, text.slice(0, PEER_TEXT_MAX), notice.held, notice.gone, this.now());
+    } catch (e) {
+      console.error('[peer] could not queue the text', e instanceof Error ? e.constructor.name : typeof e);
+      return;
+    }
+    void this.flush().catch(() => {});
+  }
+
   private enqueue(row: PeerRequestRow, seq: number, text: string, held: string, gone: string): void {
     this.deps.db.prepare('insert into peer_deliveries (request_id, seq, caller_session_id, text, notice_held, notice_gone, created_at) values (?, ?, ?, ?, ?, ?, ?) on conflict(request_id, seq) do nothing')
       .run(row.request_id, seq, row.caller_session_id, text, held, gone, this.now());
@@ -463,6 +493,7 @@ export class PeerOutbox {
    * 名前は答えのときのもので、報告の時点の名前とは違うことがある。
    */
   private sceneNotice(d: Delivery, scene: 'blocked' | 'dropped'): string {
+    if (isText(d)) return d.notice_held;
     const r = this.deps.db.prepare('select to_device, title, child_session_id from peer_outbox where request_id = ?').get(d.request_id) as { to_device: string; title: string | null; child_session_id: string | null } | undefined;
     const device = r ? this.nameOf(r.to_device) : '?';
     const title = d.seq > 0 ? (r?.title ?? r?.child_session_id ?? null) : null;

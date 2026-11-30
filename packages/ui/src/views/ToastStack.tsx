@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEmit } from '../action/chain.tsx';
 import type { Toast } from '../mediator/types.ts';
-import type { AttentionCard, TryNowCardProps, ContextShortCardProps, JoinCardProps, OpenPromptCardProps, ModelMissingCardProps, PhoneLaunchCardProps, PrepProgressCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
+import type { LaunchApprovalAnswer } from '@agent-hangar/shared';
+import type { AttentionCard, TryNowCardProps, ContextShortCardProps, JoinCardProps, OpenPromptCardProps, ModelMissingCardProps, PhoneLaunchCardProps, PrepProgressCardProps, LaunchApprovalCardProps, ToastsProps, WaitingCardProps } from '../presenters/toasts.ts';
 import { newPrepKey } from '../lib/prepKey.ts';
 import { PrepLine } from './LaunchPrepBox.tsx';
+import { pillName } from '../lib/pcName.ts';
 import type { UpdateAct, UpdateCardProps, WhatsNewCardProps } from '../presenters/update.ts';
 import type { CodexVersionCardProps } from '../presenters/codexNotice.ts';
 import type { OpencodeVersionCardProps } from '../presenters/opencodeNotice.ts';
@@ -39,14 +41,14 @@ const topKey = (c: TopCard) => (c.kind === 'toast' ? `toast:${c.toast.id}` : c.k
 
 /** スマホから起動した会話の通常の通知が出ている時間（Bypass permissions の通知は時間では消さない）。読む文が info より長いので、その 2 倍にする。 */
 export const PHONE_LAUNCH_TOAST_MS = INFO_TOAST_MS * 2;
-const attentionKey = (c: AttentionCard) => (c.kind === 'waiting' ? `waiting:${c.card.sessionId}` : c.kind);
+const attentionKey = (c: AttentionCard) => (c.kind === 'waiting' ? `waiting:${c.card.sessionId}` : c.kind === 'launchApproval' ? `launchApproval:${c.card.id}` : c.kind);
 
 /**
  * 画面右下に積む知らせ。
  * 上から error と info のトースト、更新の通知カード、更新したあとの通知カード、未検証の opencode の版の通知カード、他の PC から到着したプロジェクトの通知カード、スマホの解除の「元に戻す」、並べきれないスマホからの通知の数、スマホから起動した会話の通知、
  * 閉じた後に走り続ける起動前の準備の進み、起動後にコンテキストが足りなかった通知カード、起動後にモデルが見つからなかった通知カード、今すぐ試すのカードを積み、いちばん下に承認と入力待ちの群を置く。
  * トーストは操作の結果だけである。戻る時刻のラベルはホームのバーに、通知の誘いは始める前の確認に、保持期間と互換の知らせはヘッダーの注意にある。
- * 承認と入力待ちの群は、外から来た承認（削除の依頼、参加リクエスト、溜まったイベント）と入力待ちを合わせた 3 枚までで、届いた順に古いものが上、新しいものが下（ウィンドウの角に近い側）に来る（presenters/toasts.ts の attention）。
+ * 承認と入力待ちの群は、外から来た承認（削除の依頼、参加リクエスト、溜まったイベント、起動の承認待ち）と入力待ちを合わせた 3 枚までで、届いた順に古いものが上、新しいものが下（ウィンドウの角に近い側）に来る（presenters/toasts.ts の attention）。
  * 1 枚に答えると、次に古いものが右から入る。並べきれない件の数は出さない。
  * どの通知カードも、種類の色を敷いた見出しと、その下の本文の 2 段でできている。
  * 時間で消すのは info だけで、時間切れはトーストごとに持つ。
@@ -103,6 +105,7 @@ export function ToastStack(props: ToastsProps) {
           if (item.kind === 'delete') return <DeleteApprovalCard key={key} bundle={item.bundle} attrs={motionAttrs(m)} />;
           if (item.kind === 'join') return <JoinCard key={key} card={item.card} blocked={props.blocked} motion={m} />;
           if (item.kind === 'heldEvents') return <HeldEventsCard key={key} card={item.card} attrs={motionAttrs(m)} />;
+          if (item.kind === 'launchApproval') return <LaunchApprovalCard key={key} card={item.card} motion={m} />;
           return <WaitingCard key={key} card={item.card} blocked={props.blocked} motion={m} />;
         })}
       </div>
@@ -279,6 +282,43 @@ function PhoneLaunchCard(props: { card: PhoneLaunchCardProps; blocked: boolean; 
           {c.bypass && c.stop && <button type="button" className="btn btn-sm btn-danger" disabled={props.blocked} title={blockedTitle} onClick={() => emit({ type: 'phoneLaunch.stop', sessionId: c.sessionId, stop: c.stop! })}>{t('phoneLaunch.button.stop')}</button>}
           <button type="button" className={c.bypass ? 'btn btn-sm btn-primary' : 'btn btn-sm'} disabled={props.blocked} title={blockedTitle} onClick={() => emit({ type: 'phoneLaunch.open', sessionId: c.sessionId })}>{t('phoneLaunch.button.open')}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * MCP の起動が準備の問いで止まった承認待ちのカード（#882、試作の案 B）。同じ問いの黄色い見出し、本文、答え、「中止」を、依頼元と PC のピルを頭に置いて出す。
+ * 答えたら、または起動中なら、問いを外して 1 行の進みにする。起動し直して別の問いが出たら、また答えを待つ。一覧から消えれば出ていく（useMotionList の exit）。
+ */
+function LaunchApprovalCard(props: { card: LaunchApprovalCardProps; motion: CardMotion }) {
+  const emit = useEmit();
+  const t = useT();
+  const c = props.card;
+  const askKey = `${c.ask.title}\n${c.ask.body}`;
+  const [sentFor, setSentFor] = useState<string | null>(null);
+  const answer = (a: LaunchApprovalAnswer) => { setSentFor(askKey); emit({ type: 'launchApproval.answer', id: c.id, answer: a }); };
+  const line = c.launching ?? (sentFor === askKey ? t('launchPrep.approval.launching') : null);
+  return (
+    <div className="toast notice" data-kind="launch-approval" role={line ? 'status' : 'group'} aria-label={c.ask.title} {...motionAttrs(props.motion)}>
+      <div className="notice-head">
+        {c.from !== null && <span className="notice-label">{c.from}</span>}
+        {c.device !== null && <span className="pc-pill" title={c.device}><Icon name="otherPc" /><span>{pillName(c.device)}</span></span>}
+      </div>
+      <div className="notice-body">
+        {line !== null ? <PrepLine text={line} startedAt={null} active /> : (
+          <>
+            <div className="notice-title">{c.ask.title}</div>
+            <div className="notice-message">{c.ask.body}</div>
+            {c.ask.hint && <div className="notice-message">{c.ask.hint}</div>}
+            <div className="notice-acts">
+              {c.ask.choices.map((k) => (
+                <button key={k.id} type="button" className={k.primary ? 'btn btn-sm btn-primary' : 'btn btn-sm'} onClick={() => answer({ choice: k.choice })}>{k.label}</button>
+              ))}
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => answer({ cancel: true })}>{c.cancel}</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

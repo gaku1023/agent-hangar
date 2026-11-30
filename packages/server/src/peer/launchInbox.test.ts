@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  LAUNCH_PREP_ASK_CODE,
   deriveEpochKeys,
+  type LaunchPrepAsk,
   openPeerAnswer,
   PEER_LAUNCH_TTL_MS,
   randomEpochKey,
@@ -16,6 +18,9 @@ import { upsertShared } from '../db/shared.ts';
 import type { LaunchResult } from '../runs/manager.ts';
 import { getSpawn, recordSpawn } from '../sessions/spawns.ts';
 import { CloudError } from '../sync/client.ts';
+import { RunError } from '../runs/errors.ts';
+import { recordPeerRequest } from './outbox.ts';
+import { findPeerLaunchApproval, getLaunchApproval, listLaunchApprovals } from '../sessions/launchApprovals.ts';
 import { FakeCloudClient } from '../../test/fake-cloud.ts';
 import { PEER_ANSWER_RESEND_WINDOW_MS, PeerLaunchInbox, type PeerAccount, type PeerLaunchInboxDeps } from './launchInbox.ts';
 
@@ -35,7 +40,7 @@ const started = (sessionId: string): LaunchResult => ({ run: { id: 'run-1', sess
 
 const ACCOUNTS: Record<string, PeerAccount> = { 'claude-code:work': { id: 'acc-work', loggedIn: true }, 'claude-code:out': { id: 'acc-out', loggedIn: false }, 'codex:cx': { id: 'acc-cx', loggedIn: true } };
 
-async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; ownRing?: PeerKeyring; canProcess?: () => boolean; db?: ReturnType<typeof openDb>; hasAgent?: PeerLaunchInboxDeps['hasAgent']; control?: PeerLaunchInboxDeps['control']; onStarted?: PeerLaunchInboxDeps['onStarted']; accept?: PeerLaunchInboxDeps['accept']; login?: PeerLaunchInboxDeps['login'] } = {}) {
+async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; ownRing?: PeerKeyring; canProcess?: () => boolean; db?: ReturnType<typeof openDb>; hasAgent?: PeerLaunchInboxDeps['hasAgent']; control?: PeerLaunchInboxDeps['control']; onStarted?: PeerLaunchInboxDeps['onStarted']; onPrepHeld?: PeerLaunchInboxDeps['onPrepHeld']; onPrepMirrored?: PeerLaunchInboxDeps['onPrepMirrored']; accept?: PeerLaunchInboxDeps['accept']; login?: PeerLaunchInboxDeps['login'] } = {}) {
   const db = o.db ?? openDb(':memory:');
   const key = randomEpochKey();
   const callerRing = await ringOf({ 1: key }, 1);
@@ -57,6 +62,8 @@ async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<La
     ...(o.accept ? { accept: o.accept } : {}),
     ...(o.login ? { login: o.login } : {}),
     ...(o.onStarted ? { onStarted: o.onStarted } : {}),
+    ...(o.onPrepHeld ? { onPrepHeld: o.onPrepHeld } : {}),
+    ...(o.onPrepMirrored ? { onPrepMirrored: o.onPrepMirrored } : {}),
   });
   /** pc-a が頼みを置き、pc-b の pull で到着する形を返す。 */
   const post = async (id: string, req: PeerLaunchRequest, sealWith: PeerKeyring = callerRing) => {
@@ -542,5 +549,135 @@ describe('別の PC のアカウントのログインの頼み', () => {
     const { inbox, post, answerOf } = await setup();
     await inbox.receive(await post('g1', loginReq()));
     expect(await answerOf('g1')).toEqual({ ok: false, reason: 'launch-failed', detail: 'unsupported' });
+  });
+});
+
+describe('起動前の準備の問い（#882、別の PC を指定した起動）', () => {
+  const ASK: LaunchPrepAsk = { kind: 'unload-manual', model: 'qwen', want: 65536, blocking: [{ instanceId: 'i1', model: 'llama', sizeBytes: 10, context: null }] };
+  const ASK2: LaunchPrepAsk = { ...ASK, model: 'qwen-2' };
+  const asked = (ask: LaunchPrepAsk) => new RunError(409, 'asked', { code: LAUNCH_PREP_ASK_CODE }, ask);
+  const oc = () => request({ agent: 'opencode', account: '', permissionMode: '', model: 'lmstudio/qwen', name: '調べ物' });
+  const outboxOf = async (a: { peerLaunch: { outbox(since: number): Promise<{ launches: { id: string; status: string }[] }> } }, id: string) => (await a.peerLaunch.outbox(0)).launches.find((l) => l.id === id);
+
+  it('起動先：承認待ちの作成時刻は、元の頼みの作成時刻にそろえる（24 時間の期限の起点）', async () => {
+    const { db, inbox, post } = await setup({ start: () => { throw asked(ASK); } });
+    await inbox.receive(await post('l1', oc()));
+    expect(findPeerLaunchApproval(db, 'l1', null)!.requestedAt).toBe(T0);
+  });
+
+  it('起動先：回復した行は、元の頼みがまだ保留中なら送った側へ問いを送り直し、保留が無ければ送らない', async () => {
+    const onPrepHeld = vi.fn();
+    const { db, inbox, post } = await setup({ start: () => { throw asked(ASK); }, onPrepHeld });
+    await inbox.receive(await post('l1', oc()));
+    onPrepHeld.mockClear();
+    const row = findPeerLaunchApproval(db, 'l1', null)!;
+    inbox.resendHeldAsk(row);
+    expect(onPrepHeld).toHaveBeenCalledWith(expect.objectContaining({ approvalId: row.id, requestId: 'l1', from: 'pc-a', ask: ASK }));
+    onPrepHeld.mockClear();
+    db.prepare("update peer_launches set result = 'expired' where id = 'l1'").run();
+    inbox.resendHeldAsk(row);
+    expect(onPrepHeld).not.toHaveBeenCalled();
+  });
+
+  it('起動先：準備が問いを出したら、答えを保留して承認待ちを作り、送った側へ知らせる口を呼ぶ', async () => {
+    const onPrepHeld = vi.fn();
+    const { db, a, inbox, post } = await setup({ start: () => { throw asked(ASK); }, onPrepHeld });
+    await inbox.receive(await post('l1', oc()));
+    expect((await outboxOf(a, 'l1'))?.status).toBe('claimed');
+    expect(db.prepare('select result, answered, sealed_answer from peer_launches where id = ?').get('l1')).toEqual({ result: 'held', answered: 0, sealed_answer: null });
+    const row = findPeerLaunchApproval(db, 'l1', null)!;
+    expect(row).toMatchObject({ state: 'pending', deviceId: null, fromSessionId: null, agent: 'opencode', model: 'lmstudio/qwen', ask: ASK });
+    expect(onPrepHeld).toHaveBeenCalledWith(expect.objectContaining({ approvalId: row.id, requestId: 'l1', from: 'pc-a', ask: ASK }));
+    // 同じ頼みを読み直しても、行は増えない。
+    await inbox.receive(await post('l1', oc()));
+    expect(listLaunchApprovals(db)).toHaveLength(1);
+  });
+
+  it('画面から頼んだ起動（親の会話が空）は、今までどおり launch-failed で答える', async () => {
+    const { db, inbox, post, answerOf } = await setup({ start: () => { throw asked(ASK); } });
+    await inbox.receive(await post('l1', { ...oc(), parentSessionId: '' }));
+    expect(await answerOf('l1')).toMatchObject({ ok: false, reason: 'launch-failed' });
+    expect(listLaunchApprovals(db)).toHaveLength(0);
+  });
+
+  it('起動先で答えると、答えを添えて起動し、元の頼みに started を答え、承認待ちを消す', async () => {
+    const onStarted = vi.fn();
+    let n = 0;
+    const { db, inbox, post, start, answerOf } = await setup({ start: () => { if (n++ === 0) throw asked(ASK); return started('s-new'); }, onStarted });
+    await inbox.receive(await post('l1', oc()));
+    const row = findPeerLaunchApproval(db, 'l1', null)!;
+    expect(await inbox.answerHeld(row.id, { choice: { unload: ['i1'] } })).toBe('launched');
+    expect(start.mock.calls[1]![0]).toMatchObject({ projectId: 'project-a', agent: 'opencode', prepChoice: { unload: ['i1'] } });
+    expect(await answerOf('l1')).toEqual({ ok: true, sessionId: 's-new', title: 'TODO の先頭をやって' });
+    expect(getLaunchApproval(db, row.id)).toBeUndefined();
+    expect(getSpawn(db, 'pc-b', 's-new')).toMatchObject({ parentId: 'parent-1', parentDeviceId: 'pc-a' });
+    expect(onStarted).toHaveBeenCalledTimes(1);
+    expect(db.prepare('select result, answered from peer_launches where id = ?').get('l1')).toEqual({ result: 'started', answered: 1 });
+    // 2 回目の答えは受けない。
+    expect(await inbox.answerHeld(row.id, { cancel: true })).toBe('missing');
+  });
+
+  it('起動し直して別の問いが出たら、同じ行の問いを替えて送った側へ知らせ直す。失敗なら理由を答える', async () => {
+    const onPrepHeld = vi.fn();
+    let n = 0;
+    const { db, inbox, post, answerOf } = await setup({ start: () => { n++; if (n === 1) throw asked(ASK); if (n === 2) throw asked(ASK2); throw new Error('no memory'); }, onPrepHeld });
+    await inbox.receive(await post('l1', oc()));
+    const id = findPeerLaunchApproval(db, 'l1', null)!.id;
+    expect(await inbox.answerHeld(id, { choice: {} })).toBe('asked');
+    expect(getLaunchApproval(db, id)).toMatchObject({ state: 'pending', ask: ASK2 });
+    expect(onPrepHeld).toHaveBeenCalledTimes(2);
+    expect(await inbox.answerHeld(id, { choice: { skip: true } })).toBe('failed');
+    expect(await answerOf('l1')).toEqual({ ok: false, reason: 'launch-failed', detail: 'no memory' });
+    expect(getLaunchApproval(db, id)).toBeUndefined();
+  });
+
+  it('中止は prep-cancelled、期限切れは expired で元の頼みに答える', async () => {
+    const { db, inbox, post, answerOf } = await setup({ start: () => { throw asked(ASK); } });
+    await inbox.receive(await post('l1', oc()));
+    await inbox.receive(await post('l2', { ...oc(), name: '別' }));
+    expect(await inbox.answerHeld(findPeerLaunchApproval(db, 'l1', null)!.id, { cancel: true })).toBe('cancelled');
+    expect(await answerOf('l1')).toEqual({ ok: false, reason: 'prep-cancelled' });
+    const row = findPeerLaunchApproval(db, 'l2', null)!;
+    await inbox.expireHeld(row);
+    expect(await answerOf('l2')).toEqual({ ok: false, reason: 'expired' });
+  });
+
+  it('送った側からの答え（prep-answer）で起動する。送った PC でなければ断り、承認待ちは残す', async () => {
+    let n = 0;
+    const { db, a, b, inbox, post, start, answerOf, callerRing } = await setup({ start: () => { if (n++ === 0) throw asked(ASK); return started('s-new'); } });
+    await inbox.receive(await post('l1', oc()));
+    const id = findPeerLaunchApproval(db, 'l1', null)!.id;
+    const reply = (over: Partial<PeerLaunchRequest> = {}): PeerLaunchRequest => ({ ...request({ parentSessionId: '', projectId: null, scratch: true, agent: 'opencode', account: '', permissionMode: '', model: '', prompt: '' }), op: 'prep-answer', prepFor: 'l1', prepChoice: { skip: true }, ...over });
+    // 第三の PC（pc-c）が名乗っても受けない。
+    const c = a.asDevice('pc-c');
+    await c.peerLaunch.put({ id: 'x1', to: 'pc-b', sealed: await sealPeerLaunch(callerRing, { requestId: 'x1', from: 'pc-c', to: 'pc-b' }, reply()) });
+    await inbox.receive((await b.pullChanges(0, 10)).peerLaunches ?? []);
+    expect(getLaunchApproval(db, id)).toMatchObject({ state: 'pending' });
+    expect(start).toHaveBeenCalledTimes(1);
+    await inbox.receive(await post('r1', reply()));
+    expect(await answerOf('r1')).toEqual({ ok: true, sessionId: '', title: '' });
+    // 答えの起動は受け取りの後に順に走る。
+    await inbox.resendAnswers();
+    expect(start.mock.calls[1]![0]).toMatchObject({ prepChoice: { skip: true } });
+    expect(await answerOf('l1')).toMatchObject({ ok: true, sessionId: 's-new' });
+    expect(getLaunchApproval(db, id)).toBeUndefined();
+  });
+
+  it('送った側：自分が置いた起動の頼みへの問い（prep-ask）なら写しを作り、問いが替われば同じ行を替える', async () => {
+    const onPrepMirrored = vi.fn();
+    const { db, inbox, post } = await setup({ onPrepMirrored });
+    // pc-b が pc-a に頼んだ起動 o1 の問いが、pc-a から到着する。
+    recordPeerRequest(db, { requestId: 'o1', to: 'pc-a', callerSessionId: 'caller-1', now: T0 });
+    const ask = (over: Partial<PeerLaunchRequest> = {}): PeerLaunchRequest => ({ ...request({ parentSessionId: '', projectId: null, scratch: true, agent: 'opencode', account: '', permissionMode: '', model: 'lmstudio/qwen', prompt: '', name: '調べ物' }), op: 'prep-ask', prepFor: 'o1', prepAsk: ASK, ...over });
+    await inbox.receive(await post('q1', ask()));
+    const row = findPeerLaunchApproval(db, 'o1', 'pc-a')!;
+    expect(row).toMatchObject({ state: 'pending', deviceId: 'pc-a', fromSessionId: 'caller-1', agent: 'opencode', model: 'lmstudio/qwen', ask: ASK });
+    expect(onPrepMirrored).toHaveBeenCalledWith(expect.objectContaining({ approvalId: row.id, created: true, callerSessionId: 'caller-1', name: '調べ物' }));
+    await inbox.receive(await post('q2', ask({ prepAsk: ASK2 })));
+    expect(listLaunchApprovals(db)).toHaveLength(1);
+    expect(getLaunchApproval(db, row.id)).toMatchObject({ ask: ASK2 });
+    // 自分の頼みでないもの（記録の無い頼み）には写しを作らない。
+    await inbox.receive(await post('q3', ask({ prepFor: 'other' })));
+    expect(listLaunchApprovals(db)).toHaveLength(1);
   });
 });

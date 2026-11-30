@@ -16,6 +16,7 @@ export const schedulesEn: AreaDictionary<typeof schedulesKeys> = {
   'schedules.error.optionNotForClaude': '{option} cannot be set for Claude Code schedules',
   'schedules.error.notReady': 'The session resumed but did not become ready for input',
   'schedules.error.accountGone': 'The account set for this schedule was not found. It may have been removed. Choose the account again in the schedule',
+  'schedules.error.launchPending': 'Setup reached a choice only the user can make. The launch is waiting for an answer and starts once the user answers',
   'schedules.heading.title': 'Schedules',
   'schedules.list.empty': 'No schedules',
   'schedules.action.new': 'New schedule',

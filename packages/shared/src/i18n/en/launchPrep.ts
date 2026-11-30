@@ -68,5 +68,7 @@ export const launchPrepEn: AreaDictionary<typeof launchPrepKeys> = {
   'launchPrep.error.modelNotOnDeviceNone': '{model} is not available in opencode on {device}. No models available.',
   'launchPrep.error.listMore': '{list} and {n} more',
   'launchPrep.device.thisPc': 'this PC',
+  'launchPrep.approval.cancel': 'Cancel',
+  'launchPrep.approval.launching': 'Starting',
   'launchPrep.error.serverDown': 'Can\'t connect to the {name} API server ({url}). Start the server and try again.',
 };

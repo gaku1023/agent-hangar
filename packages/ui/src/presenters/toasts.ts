@@ -8,7 +8,7 @@ import { osLabel, sasText } from './cloudMember.ts';
 import type { Store } from '../store/store.ts';
 import { durationLabel } from './format.ts';
 import { translatorOf } from './i18n.ts';
-import { presentLaunchPrep } from './launchPrep.ts';
+import { askOf, presentLaunchPrep, type LaunchPrepAskView } from './launchPrep.ts';
 import { arrivedCount } from './unresolved.ts';
 import { presentUpdateCard, presentWhatsNew, type UpdateCardProps, type WhatsNewCardProps } from './update.ts';
 import { presentCodexVersionCard, type CodexVersionCardProps } from './codexNotice.ts';
@@ -29,13 +29,14 @@ export type WaitingCardProps = { sessionId: string; name: string; waited: string
 /**
  * 右下の承認と入力待ちの群の 1 枚（2026-11-30 の決定、試作 approvals-bottom-right-proto）。
  * 外から来た承認（MCP の削除の依頼、参加リクエスト、閉じている間に溜まったイベント）と入力待ちを、届いた順に並べる。
- * 削除の依頼は何件来ても 1 枚に束ねる（bundle）。#882 の起動前の準備の問いも、ここに種類を足して同じ群に入れる。
+ * 削除の依頼は何件来ても 1 枚に束ねる（bundle）。#882 の起動の承認待ち（MCP の起動が準備の問いで止まったもの）は、1 件ずつ 1 枚にする。
  */
 export type AttentionCard =
   | { kind: 'waiting'; card: WaitingCardProps }
   | { kind: 'delete'; bundle: DeleteApprovalBundle }
   | { kind: 'join'; card: JoinCardProps }
-  | { kind: 'heldEvents'; card: HeldEventsCardProps };
+  | { kind: 'heldEvents'; card: HeldEventsCardProps }
+  | { kind: 'launchApproval'; card: LaunchApprovalCardProps };
 /**
  * 右下に積む知らせ。
  * attention は承認と入力待ちの群で、合わせて ATTENTION_MAX 枚まで、届いた順に古いものから出す。古いものが上、新しいものが下（ウィンドウの角に近い側）に来る。
@@ -71,7 +72,10 @@ function presentTryNows(state: State, store: Store, t: Translate): TryNowCardPro
  * ダイアログを閉じた後に走り続けている起動前の準備の進みの通知カード（試作の「途中で閉じる」）。line は今の段の 1 行、startedAt から経過時間を数える。
  * 準備が走っている間だけ出し、済んだら「開始しました」の知らせ（mediator/launch.ts）に替わる。key は「準備を中止」に添える。
  */
-export type PrepProgressCardProps = { key: string; line: string; startedAt: number };
+/** MCP の起動が準備の問いで止まった承認待ち 1 件のカード（#882）。launching があれば問いの代わりに起動中の 1 行を出す。 */
+export type LaunchApprovalCardProps = { id: string; from: string | null; device: string | null; ask: LaunchPrepAskView; cancel: string; launching: string | null };
+
+export type PrepProgressCardProps ={ key: string; line: string; startedAt: number };
 /**
  * 起動した後にコンテキストが足りなかった会話の通知カード（試作の §3）。fix は整え直しの最中の 1 行（鍵の進みがまだ到着しなければ確認中の文、startedAt は null）、done は済んだこと。
  */
@@ -200,7 +204,7 @@ function waitingCard(state: State, store: Store, t: Translate, now: number, id: 
 
 /**
  * 承認と入力待ちの群。届いた時刻で古い順に並べ、古い ATTENTION_MAX 枚を残す。
- * 時刻は、削除の依頼といちばん古い依頼、溜まったイベントはいちばん古い到着、参加リクエストは届いた時刻（持たない古いサーバーは 0）、入力待ちは止まった時刻。
+ * 時刻は、削除の依頼といちばん古い依頼、溜まったイベントはいちばん古い到着、起動の承認待ちは依頼の時刻（requestedAt）、参加リクエストは届いた時刻（持たない古いサーバーは 0）、入力待ちは止まった時刻。
  * 同じ時刻なら、承認、入力待ちの順（入力待ちどうしは waitingToasts の順）を保つ。
  */
 function presentAttention(state: State, store: Store, t: Translate, now: number): AttentionCard[] {
@@ -211,6 +215,7 @@ function presentAttention(state: State, store: Store, t: Translate, now: number)
   if (join) all.push({ at: store.cloudMember.add.kind === 'requested' ? store.cloudMember.add.requestedAt ?? 0 : 0, card: { kind: 'join', card: join } });
   const held = presentHeldEvents(store, t);
   if (held) all.push({ at: Math.min(...store.heldEvents.flatMap((h) => h.facts.map((f) => f.receivedAt))), card: { kind: 'heldEvents', card: held } });
+  for (const a of store.launchApprovals) all.push({ at: a.requestedAt, card: { kind: 'launchApproval', card: { id: a.id, from: a.from, device: a.device, ask: askOf(a.ask, t, a.model), cancel: t('launchPrep.approval.cancel'), launching: a.state === 'launching' ? t('launchPrep.approval.launching') : null } } });
   for (const id of state.waitingToasts) {
     const w = waitingCard(state, store, t, now, id);
     if (w) all.push({ at: w.at, card: { kind: 'waiting', card: w.card } });

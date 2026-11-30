@@ -68,5 +68,7 @@ export const launchPrepJa: AreaDictionary<typeof launchPrepKeys> = {
   'launchPrep.error.modelNotOnDeviceNone': '{model} は {device} の opencode にありません。使えるモデルがありません。',
   'launchPrep.error.listMore': '{list} ほか {n} 件',
   'launchPrep.device.thisPc': 'この PC',
+  'launchPrep.approval.cancel': '中止',
+  'launchPrep.approval.launching': '起動しています',
   'launchPrep.error.serverDown': '{name} の API サーバー（{url}）に接続できません。サーバーを起動して再試行してください。',
 };

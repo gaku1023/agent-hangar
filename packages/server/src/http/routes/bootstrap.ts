@@ -6,6 +6,7 @@ import { listProjects, listSessions } from '../../db/queries.ts';
 import { listTodos } from '../../projects/todos.ts';
 import { interruptedGroup } from '../../runs/interrupted.ts';
 import { listDeleteApprovals } from '../../sessions/deleteApprovals.ts';
+import { listLaunchApprovals } from '../../sessions/launchApprovals.ts';
 import { sessionCounts } from '../../sessions/counts.ts';
 import { aliveIdsOf, FIRST_PAGE_SIZE } from '../../sessions/listPage.ts';
 import { accountNamerOf, listSchedules } from '../../schedule/store.ts';
@@ -45,6 +46,7 @@ export function bootstrapRoutes(api: Hono, deps: BootstrapRouteDeps): void {
       artifacts: listArtifacts(db),
       summaryPending: deps.summary.pending(),
       deleteApprovals: listDeleteApprovals(db),
+      launchApprovals: listLaunchApprovals(db),
       schedules: listSchedules(db, deviceId, undefined, accountNamerOf(accountsDeps)),
       index: deps.indexer.progress(),
       version: deps.version,

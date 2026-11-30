@@ -210,6 +210,7 @@ export const actionTable = {
   // 自動で続行の束を閉じる。サーバが limitResume.update を配るが、待たずに外す。
   'limitResume.dismiss': (i) => call((api) => api.dismissLimitResume(i.id), { apply: (cur) => ({ ...cur, limitResumes: cur.limitResumes.filter((b) => b.id !== i.id) }) }),
   'deleteApproval.answer': (i) => call((api) => api.answerDeleteApproval(i.id, i.answer)),
+  'launchApproval.answer': (i) => call((api) => api.answerLaunchApproval(i.id, i.answer)),
   // 保留の中断して渡す。渡した結果は peerChat.queue と peerChat.delivered で到着するので、返り値は Store に入れない。
   'peerQueue.rush': (i) => call((api) => api.rushPeerQueue(i.sessionId)),
   // 同じファイルの編集の「このファイルでは表示しない」。コピーは監視が書き直し、session.upsert で消える。

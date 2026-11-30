@@ -32,6 +32,11 @@ describe('予定を流す', () => {
     expect(vi.mocked(tools.createSessionTool).mock.calls.at(-1)![1]).toMatchObject({ sessionId: null, launchedBy: 'schedule' });
   });
 
+  it('準備の問いで承認待ちになった起動は、その回を失敗にして理由を残す（会話はまだ無い）', async () => {
+    vi.mocked(tools.createSessionTool).mockResolvedValueOnce({ status: 'pending_approval', approval_id: 'a1' });
+    await expect(launchScheduled(deps(false), { prompt: 'x', target: { kind: 'new', projectId: 'p' }, plannedAt: PLANNED }, clock())).rejects.toThrow(/確認/);
+  });
+
   it.each(['busy', 'waiting', null])('既存の会話が %s なら送らず busy を返す', async (live) => {
     session_.mockReturnValue(session(live));
     vi.mocked(screen.sendToSessionTool).mockClear();
