@@ -51,6 +51,7 @@ import { handoverFacts, projectDeviceCount, resumeTarget, type ResumeTarget } fr
 import { Pacer } from '../platform/pacer.ts';
 import { saveRemoteUrl, watchRemoteUrl } from '../mobile/remoteUrl.ts';
 import { isFolderTrustRow, watchTrustDialog, type FolderTrustLive } from './folderTrust.ts';
+import { watchLoginSuccess } from './loginSuccess.ts';
 import type { Timers } from '../sync/engine.ts';
 
 /** 生きた run の heartbeat をこの間隔で更新する。ローカルだけの書き込みで、共有の changes には積まない（同期の版 6）。 */
@@ -222,6 +223,8 @@ export class RunManager {
   private remoteWatches = new Map<string, () => void>();
   /** 信頼の確認を監視する run と、その会話の確認の行（providerSessionId）。 */
   private trustWatches = new Map<string, { stop: () => void; providerSessionId: string }>();
+  /** ログイン成功の画面（Press Enter to continue）に Enter を送る監視。 */
+  private loginWatches = new Map<string, () => void>();
   /** Claude の driver。attach のような Claude にしか無い起動方法に、直に使う。 */
   private readonly claude: ClaudeDriver;
   /** sessions.provider の値から driver を引く（agent/agents.ts）。 */
@@ -708,7 +711,10 @@ export class RunManager {
     this.pruneSecretEnvs(alive.map((r) => r.id));
     const result: LaunchResult = { run: getRun(this.db, runId)!, sessionId: o.sessionId, tabs: listTabs(this.db, runId) };
     if (plan.watchRemoteUrl) this.watchRemoteUrl(runId, o.sessionId, tmuxName, panes);
-    if (agent === DEFAULT_AGENT) this.watchTrust(runId, o.sessionId, o.cwd, tmuxName, panes);
+    if (agent === DEFAULT_AGENT) {
+      this.watchTrust(runId, o.sessionId, o.cwd, tmuxName, panes);
+      this.watchLoginEnter(runId, o.sessionId, tmuxName, panes);
+    }
     this.emit('runStarted', result);
     return result;
   }
@@ -762,6 +768,26 @@ export class RunManager {
     this.trustWatches.set(runId, { stop, providerSessionId: psid });
   }
 
+  /**
+   * 対話の /login は、成功しても「Press Enter to continue」で Enter を待ち、その間は入力待ち（other）で止まる。
+   * 起動の prompt も予約の送信（waiting では渡さない）も流れないので、入力待ち（other）の間だけ画面を読み、この画面なら Enter を 1 回送る。
+   * カードからのログインでも、端末で直接ログインしても同じ。tmux が無い構成では何もしない。
+   */
+  private watchLoginEnter(runId: string, sessionId: string, tmuxName: string, panes: PaneOps): void {
+    if (this.loginWatches.has(runId)) return;
+    const s = this.db.prepare('select provider_session_id from sessions where id = ?').get(sessionId) as { provider_session_id: string } | undefined;
+    if (!s) return;
+    const psid = s.provider_session_id;
+    const timers = this.deps.timers ?? { setInterval, clearInterval };
+    const stop = watchLoginSuccess({
+      capture: () => panes.capture(tmuxName),
+      active: () => this.deps.claude.live.current().some((l) => l.sessionId === psid && l.status === 'waiting' && l.waitingFor === 'other'),
+      onSuccess: () => { try { panes.sendKey(tmuxName, 'enter'); } catch (e) { console.error('[runs] could not confirm the login screen', e instanceof Error ? e.message : e); } },
+      timers,
+    });
+    this.loginWatches.set(runId, stop);
+  }
+
   /** run を終了として閉じる。すでに閉じていれば何もしない。 */
   private end(runId: string, reason: EndReason): RunDto | null {
     const row = this.db.prepare('select * from runs where id = ? and deleted_at is null').get(runId) as Record<string, unknown> | undefined;
@@ -778,6 +804,8 @@ export class RunManager {
     this.remoteWatches.delete(runId);
     const trust = this.trustWatches.get(runId);
     if (trust) { trust.stop(); this.deps.trustLive?.clear(trust.providerSessionId); this.trustWatches.delete(runId); }
+    this.loginWatches.get(runId)?.();
+    this.loginWatches.delete(runId);
     const run = getRun(this.db, runId)!;
     // claude はもう居ない。秘密の入った設定ファイルを残さず、秘密そのものも無効にする。
     removeMcpConfig(this.deps.home, run.sessionId);
@@ -1772,6 +1800,10 @@ export class RunManager {
     // 登録がまだ無い Claude Code の run だけが対象で、監視は登録が現れたら自分で止まる。
     const panes = this.deps.panes;
     if (panes) {
+      // ログイン成功の画面の監視は、登録の有無によらず、生きた Claude Code の run すべてに付け直す。
+      for (const run of alive) {
+        if (names.has(run.tmuxName) && this.providerOf(run.sessionId) === DEFAULT_AGENT) this.watchLoginEnter(run.id, run.sessionId, run.tmuxName, panes);
+      }
       const registered = new Set(this.deps.claude.live.current().map((l) => l.sessionId));
       for (const run of alive) {
         if (this.trustWatches.has(run.id) || !names.has(run.tmuxName) || this.providerOf(run.sessionId) !== DEFAULT_AGENT) continue;
@@ -1982,6 +2014,8 @@ export class RunManager {
     this.remoteWatches.clear();
     for (const w of this.trustWatches.values()) { w.stop(); this.deps.trustLive?.clear(w.providerSessionId); }
     this.trustWatches.clear();
+    for (const stop of this.loginWatches.values()) stop();
+    this.loginWatches.clear();
   }
 
   /** 開いているシェルタブ。Claude が終了した run のタブも含める。 */

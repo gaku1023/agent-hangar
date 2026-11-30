@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loginCodeRejected, parseLoginCode, typeLoginCode, type LoginCodePane } from './loginCode.ts';
+import { loginCodeRejected, parseLoginCode, parseLoginRequired, parseLoginSuccess, typeLoginCode, type LoginCodePane } from './loginCode.ts';
 
 // Claude Code 2.1.332 の /login のコード入力の画面（URL は架空の値）。
 const LOGIN_URL = 'https://claude.ai/oauth/authorize?z-EXAMPLEexampleEXAMPLEexample0123456789abcdefgh';
@@ -153,5 +153,40 @@ describe('typeLoginCode', () => {
     pane.sendKey = () => { closed = true; };
     expect(await typeLoginCode(pane, URL_, 'c', o)).toBe('gone');
     expect(await typeLoginCode(fakePane([AUTH_LOGIN]), URL_, 'c', o)).toBe('timeout');
+  });
+});
+
+const SUCCESS_SCREEN = [
+  '● Login reached its time limit · Please run /login',
+  '  Login',
+  '  Logged in as someone@example.com',
+  '  ✔ Login successful. Press Enter to continue',
+  '',
+].join('\n');
+
+describe('parseLoginSuccess', () => {
+  it('末尾の「Login successful」と「Press Enter to continue」で一致する', () => {
+    expect(parseLoginSuccess(SUCCESS_SCREEN)).toBe(true);
+    expect(parseLoginSuccess(`${'本文\n'.repeat(40)}${SUCCESS_SCREEN}`)).toBe(true);
+  });
+  it('上に残った本文には一致せず、末尾が違えば一致しない', () => {
+    const after = `${SUCCESS_SCREEN}${'❯ \n'.repeat(1)}${'本文の行\n'.repeat(8)}`;
+    expect(parseLoginSuccess(after)).toBe(false);
+    expect(parseLoginSuccess('Login successful\n')).toBe(false);
+    expect(parseLoginSuccess('Press Enter to continue\n')).toBe(false);
+    expect(parseLoginSuccess('')).toBe(false);
+  });
+});
+
+describe('parseLoginRequired', () => {
+  it('「Please run /login」の行、方法の選択、コード入力の画面は、ログインを求める画面', () => {
+    expect(parseLoginRequired('● Login reached its time limit · Please run /login\n❯ \n')).toBe(true);
+    expect(parseLoginRequired(' Select login method:\n ❯ 1. Claude account\n')).toBe(true);
+    expect(parseLoginRequired(INTERACTIVE)).toBe(true);
+  });
+  it('成功の画面、会話の本文、末尾から遠い行は、ログインを求める画面ではない', () => {
+    expect(parseLoginRequired(SUCCESS_SCREEN)).toBe(false);
+    expect(parseLoginRequired('普通の会話\n❯ \n')).toBe(false);
+    expect(parseLoginRequired(`Please run /login\n${'本文の行\n'.repeat(20)}`)).toBe(false);
   });
 });

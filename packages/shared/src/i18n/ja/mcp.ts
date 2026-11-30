@@ -143,6 +143,8 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.peer.silent': '[hangar] 起動した会話「{title}」（{sessionId}）が{kind}の待ちで止まっています。read_session_screen で画面を読み、send_to_session で答えるか、ユーザーに伝えてください。',
   'mcp.peer.silentKind.permission': '許可',
   'mcp.peer.silentKind.question': '質問',
+  'mcp.peer.silentLogin': '[hangar] 起動した会話「{title}」（{sessionId}）がログインを要求して停止しています。read_session_screen で画面を取得し、ユーザーにログインを依頼してください。',
+  'mcp.peer.loginNeeded': 'ログインが必要です。この会話はログインの要求で停止しています。ユーザーにログインを依頼してください。',
   'mcp.peer.reason.idle':'ターンが終わり、入力を待っています。',
   'mcp.peer.reason.question': '質問をして、答えを待っています。',
   'mcp.peer.reason.permission': '許可を待っています。',

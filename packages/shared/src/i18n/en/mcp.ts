@@ -143,6 +143,8 @@ export const mcpEn: AreaDictionary<typeof mcpKeys> = {
   'mcp.peer.silent': '[hangar] The conversation "{title}" ({sessionId}) that you started is stopped, waiting for a {kind}. Read its screen with read_session_screen and answer with send_to_session, or tell the user.',
   'mcp.peer.silentKind.permission': 'permission',
   'mcp.peer.silentKind.question': 'question',
+  'mcp.peer.silentLogin': '[hangar] The conversation "{title}" ({sessionId}) that you started is stopped because it needs a login. Read its screen with read_session_screen and ask the user to log in.',
+  'mcp.peer.loginNeeded': 'Login required. This conversation is stopped at a screen that asks for a login. Ask the user to log in.',
   'mcp.peer.reason.idle':'Its turn has finished and it is waiting for input.',
   'mcp.peer.reason.question': 'It asked a question and is waiting for the answer.',
   'mcp.peer.reason.permission': 'It is waiting for permission.',

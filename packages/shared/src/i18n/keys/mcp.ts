@@ -142,6 +142,8 @@ export const mcpKeys = {
   'mcp.peer.silent': ['title', 'sessionId', 'kind'],
   'mcp.peer.silentKind.permission': [],
   'mcp.peer.silentKind.question': [],
+  'mcp.peer.silentLogin': ['title', 'sessionId'],
+  'mcp.peer.loginNeeded': [],
   'mcp.peer.reason.idle': [],
   'mcp.peer.reason.question': [],
   'mcp.peer.reason.permission': [],

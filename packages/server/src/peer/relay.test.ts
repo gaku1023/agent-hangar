@@ -31,6 +31,7 @@ async function setup(o: { db?: Db } = {}) {
   const ring = await ringOf();
   let now = T0;
   let live: LiveSessionDto[] = [];
+  let loginScreen = false;
   let reply: { text: string; ts: number | null } | null = null;
   let summary: { summary: string | null; status: string | null } = { summary: '要約', status: 'working' };
   const id = ensureSession(db, 'u-child', '/w', 'pc-b');
@@ -45,7 +46,7 @@ async function setup(o: { db?: Db } = {}) {
   };
   const make = (d: Db = db) => new PeerRelay({
     db: d, deviceId: 'pc-b', now: () => now, live: () => live, ring: async () => ring, api: () => api, canProcess: () => true,
-    lastReply: () => reply, describe: () => ({ title: '子の会話', ...summary }),
+    lastReply: () => reply, describe: () => ({ title: '子の会話', ...summary }), needsLogin: () => loginScreen,
   });
   const relay = make();
   const start = (hasPrompt = true) => {
@@ -58,6 +59,7 @@ async function setup(o: { db?: Db } = {}) {
   return {
     db, id, relay, make, start, results, failing, posted, ring,
     setLive: (l: LiveSessionDto[]) => { live = l; },
+    setLoginScreen: (b: boolean) => { loginScreen = b; },
     setReply: (r: typeof reply) => { reply = r; },
     setSummary: (s: typeof summary) => { summary = s; },
     setNow: (t: number) => { now = t; },
@@ -84,6 +86,28 @@ describe('PeerRelay', () => {
     t.relay.check();
     await t.flush();
     expect(await t.results()).toHaveLength(1);
+  });
+
+  it('ログインを求める画面で止まった子は、一度も busy を経ていなくても question で返し、本文でログインが必要と伝える', async () => {
+    const t = await setup();
+    t.start();
+    t.setLoginScreen(true);
+    t.setLive([entry('u-child', 'waiting', { waitingFor: 'other', statusAt: T0 - 1 })]);
+    t.relay.check();
+    t.relay.check();
+    await t.flush();
+    const rs = await t.results();
+    expect(rs.map((r) => r.reason)).toEqual(['question']);
+    expect(rs[0]!.lastReply).toContain('ログイン');
+  });
+
+  it('待ちが other でも画面がログインを求めていなければ、始まっていない子は返さない', async () => {
+    const t = await setup();
+    t.start();
+    t.setLive([entry('u-child', 'waiting', { waitingFor: 'other', statusAt: T0 - 1 })]);
+    t.relay.check();
+    await t.flush();
+    expect(await t.results()).toEqual([]);
   });
 
   it('返答が本文に載るのを少し待ち、待っても載らなければ空の返答で書く', async () => {

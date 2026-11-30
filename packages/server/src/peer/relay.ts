@@ -13,7 +13,9 @@ import {
 import type { Db } from '../db/open.ts';
 import { closeSpawn, relayTarget } from '../sessions/spawns.ts';
 import { CloudError } from '../sync/client.ts';
+import { defaultLanguage, type GetLanguage } from '../i18n/language.ts';
 import type { PeerLaunchStarted } from './launchInbox.ts';
+import { loginNeededText } from './text.ts';
 
 /** 最後の返答の上限（文字数）。呼び出し元へ送り込む 1 通（7800 字）に、要約と見出しと一緒に収めるための長さである。 */
 export const PEER_REPLY_MAX = 6000;
@@ -44,6 +46,9 @@ export type PeerRelayDeps = {
   describe: (sessionId: string) => { title: string | null; summary: string | null; status: string | null } | null;
   /** 返答が本文に載るのを待つ間の読み直しを頼む。省けば呼び出し元の check が来るまで待つ。 */
   schedule?: (fn: () => void, ms: number) => void;
+  /** 会話の画面がログインを求めているか（入力待ち other のときだけ呼ぶ）。画面を読めなければ偽。 */
+  needsLogin?: (sessionId: string) => boolean;
+  language?: GetLanguage;
 };
 
 type RelayRow = { session_id: string; request_id: string; from_device: string; seq: number; armed_at: number | null; ended: number; ended_at: number | null; title: string; created_at: number };
@@ -161,12 +166,15 @@ export class PeerRelay {
     const fresh = reply !== null && (reply.ts === null || reply.ts >= armedAt);
     // 始まりが見えたか。登録の起動直後の idle を終わりと読まないために、statusAt だけの根拠では新しい返答も要る。
     const started = w.seenBusy || (l.status === 'waiting' && l.statusAt !== undefined && l.statusAt > armedAt) || (l.statusAt !== undefined && l.statusAt > armedAt && fresh);
-    if (!started) return expire();
+    // ログインを求める画面は、argv の prompt が処理されず一度も busy を経ていなくても、始まりとして親へ返す。
+    // 結果の理由は既存の question にし、本文（lastReply）でログインが必要と伝える。古い版の PC にも知らない理由を渡さない。
+    const login = l.status === 'waiting' && l.waitingFor === 'other' && this.deps.needsLogin?.(row.session_id) === true;
+    if (!started && !login) return expire();
     const reason: PeerStopReason = l.status === 'waiting' ? (l.waitingFor === 'permission' ? 'permission' : 'question') : 'idle';
     if (reason !== 'idle' && w.emitted === reason) return false;
     if (!w.stop || w.stop.key !== reason) w.stop = { key: reason, since: now };
-    if (!fresh && now - w.stop.since < PEER_REPLY_SETTLE_MS) return true;
-    this.emit(row, reason, fresh ? reply : null);
+    if (!login && !fresh && now - w.stop.since < PEER_REPLY_SETTLE_MS) return true;
+    this.emit(row, reason, login ? { text: loginNeededText((this.deps.language ?? defaultLanguage)()), ts: null } : fresh ? reply : null);
     if (reason === 'idle') this.disarm(row.session_id);
     else { w.emitted = reason; w.stop = null; }
     return false;

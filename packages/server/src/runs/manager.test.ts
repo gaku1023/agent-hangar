@@ -3128,7 +3128,7 @@ describe('Remote Control の URL を画面から読み取る（tmux 不要）', 
     expect(heard).toEqual([{ sessionId: r.sessionId, url: URL_A }]);
     await timers.advance(60_000);
     expect(p.reads).toHaveLength(2);
-    expect(timers.pendingCount()).toBe(0);
+    expect(timers.pendingCount()).toBe(1); // 残るのはログイン成功の監視（run が生きている間）だけ。
   });
 
   it('--remote-control を付けなかった run の画面は読まない', async () => {
@@ -3138,7 +3138,7 @@ describe('Remote Control の URL を画面から読み取る（tmux 不要）', 
     await make({ panes: p.panes, timers }).start({ projectId: 'p1' });
     await timers.advance(10_000);
     expect(p.reads).toEqual([]);
-    expect(timers.pendingCount()).toBe(0);
+    expect(timers.pendingCount()).toBe(2); // ログイン成功の監視が run ごとに 1 つ。
   });
 
   it('run が終わったら監視を止める', async () => {
@@ -3219,7 +3219,7 @@ describe('フォルダの信頼の確認を監視する（tmux 不要）', () =>
     registered = true;
     await timers.advance(1_500);
     expect(trustLive.current()).toEqual([]);
-    expect(timers.pendingCount()).toBe(0);
+    expect(timers.pendingCount()).toBe(1); // 信頼の監視は止まり、ログイン成功の監視だけが残る。
     const reads = state.reads;
     await timers.advance(10_000);
     expect(state.reads).toBe(reads);
@@ -3300,5 +3300,45 @@ describe('起動の残りと kill の確認（tmux 不要）', () => {
     expect(rm.getRun(runId)!.endedAt).toBeNull();
     listing = '';
     expect(rm.tick().ended.map((r) => [r.id, r.endReason])).toEqual([[runId, 'killed']]);
+  });
+});
+
+describe('ログイン成功の画面に Enter を送る（tmux 不要）', () => {
+  const LOGIN_OK = '● Login reached its time limit · Please run /login\n  Login\n  Logged in as someone@example.com\n  ✔ Login successful. Press Enter to continue\n';
+  const setup = (state: { screen: string; keys: string[] }) => {
+    const panes: PaneOps = {
+      open: () => {}, close: () => {}, list: () => [], sendText: () => {}, prepareForOutsideTerminals: () => {},
+      sendKey: (_n, k) => { state.keys.push(k); },
+      capture: () => state.screen,
+    };
+    return panes;
+  };
+  const psidOf = () => (db.prepare('select provider_session_id p from sessions order by rowid desc limit 1').get() as { p: string }).p;
+
+  it('入力待ち（other）の間にこの画面が出たら Enter を 1 回送り、画面が変わるまで重ねて送らない', async () => {
+    const timers = new FakeTimers();
+    const state = { screen: '❯ ', keys: [] as string[] };
+    let waitingFor: 'other' | null = 'other';
+    const rm = make({ panes: setup(state), timers, live: () => [waitingFor ? { sessionId: psidOf(), status: 'waiting', waitingFor, name: null, nameSource: null, cwd, pid: 9 } : { sessionId: psidOf(), status: 'busy', name: null, nameSource: null, cwd, pid: 9 }] });
+    await rm.start({ projectId: 'p1' });
+    await timers.advance(3_000);
+    expect(state.keys).toEqual([]);
+    state.screen = LOGIN_OK;
+    await timers.advance(1_500);
+    await timers.advance(3_000);
+    expect(state.keys).toEqual(['enter']);
+    // waiting から出ている間は、同じ画面が残っていても送らない。
+    waitingFor = null;
+    await timers.advance(3_000);
+    expect(state.keys).toEqual(['enter']);
+  });
+
+  it('待ちが other でなければ（質問など）、画面が似ていても送らない', async () => {
+    const timers = new FakeTimers();
+    const state = { screen: LOGIN_OK, keys: [] as string[] };
+    const rm = make({ panes: setup(state), timers, live: () => [{ sessionId: psidOf(), status: 'waiting', waitingFor: 'question', name: null, nameSource: null, cwd, pid: 9 }] });
+    await rm.start({ projectId: 'p1' });
+    await timers.advance(5_000);
+    expect(state.keys).toEqual([]);
   });
 });
