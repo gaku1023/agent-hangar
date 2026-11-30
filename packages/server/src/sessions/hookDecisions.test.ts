@@ -65,6 +65,22 @@ describe('HookDecisions', () => {
     expect(d.decide('s2', permAsk, { kind: 'permission', behavior: 'allow' })).toBeNull();
   });
 
+  it('MCP のツールは、画面と照合した確認（screenChecked）ならツールの名前だけで当てる。照合していなければ引数の一致を求める', () => {
+    const mcp = { providerSessionId: 'u1', tool: 'mcp__hangar__set_turn_intent', input: '', toolInput: { text: 'hi' }, suggestions: [] as unknown[] };
+    const d = new HookDecisions();
+    d.open('s1', mcp);
+    const screenAsk = { kind: 'permission' as const, tool: 'mcp__hangar__set_turn_intent', input: 'text: "hi"' };
+    expect(d.decide('s1', screenAsk, { kind: 'permission', behavior: 'allow' })).toBeNull();
+    expect(d.decide('s1', { ...screenAsk, tool: 'mcp__hangar__notify_user', screenChecked: true }, { kind: 'permission', behavior: 'allow' })).toBeNull();
+    expect(d.decide('s1', { ...screenAsk, screenChecked: true }, { kind: 'permission', behavior: 'allow' })).not.toBeNull();
+  });
+
+  it('MCP でないツールは、screenChecked でも引数の一致を求める', () => {
+    const d = new HookDecisions();
+    d.open('s1', bash);
+    expect(d.decide('s1', { ...permAsk, input: 'npm run x', screenChecked: true }, { kind: 'permission', behavior: 'allow' })).toBeNull();
+  });
+
   it('決めた待ちに 2 度は決めない。取り下げれば、スクリプトには渡らず pending に戻る', async () => {
     const d = new HookDecisions();
     const id = d.open('s1', bash);
