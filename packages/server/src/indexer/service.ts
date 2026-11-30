@@ -56,6 +56,14 @@ export type IndexerServiceOptions = {
   debounceMs?: number;
   /** 名前の分からない通知から全件走査までの間。既定は 1 秒。 */
   rescanDelayMs?: number;
+  /**
+   * 起動の全走査が済んでから、全件走査の予約（requestSweep と定期の周期）を先送りする間。既定は 20 秒。
+   * 起動の全走査で全ファイルを見たばかりなのに、同期の到着の知らせですぐ全件を見直すと、起動直後の画面の最初の API と競合するため。
+   * 先送りした予約は 1 回に重なり、間が終わると走る（取りこぼさない）。
+   */
+  startupSettleMs?: number;
+  /** 現在時刻（ミリ秒）。落ち着く間の判定に使う。既定は Date.now。 */
+  nowMs?: () => number;
   isYielded?: (sessionUuid: string) => boolean;
   /** 打った発言を出したプロセスの起動時刻を引く口。渡さなければ、発言で状態を外さない（提案は外す）。 */
   processStartOf?: ProcessStartOf;
@@ -88,6 +96,7 @@ const SWEEP_MS = 5 * 60_000;
 const POLL_FALLBACK_MS = 10_000;
 const DEBOUNCE_MS = 300;
 const RESCAN_DELAY_MS = 1000;
+const STARTUP_SETTLE_MS = 20_000;
 const LIVE_MS = 2000;
 /** 非対話の印の埋め戻しで、1 回に読む会話の数。読み終えるたびにイベントループへ返す。 */
 const HEADLESS_BACKFILL_CHUNK = 50;
@@ -134,6 +143,8 @@ export class IndexerService {
   /** fullScan を始めるたびに増える。小分けの走査は、途中で fullScan が割り込んだら手を引く。 */
   private scanEpoch = 0;
   private running = false;
+  /** 起動の全走査の後、全件走査の予約を先送りする時刻（nowMs の値）。0 なら先送りしない。 */
+  private settleUntil = 0;
   /** 監視が名指しした、まだ索引化していない本文。 */
   private pending = new Map<string, Item>();
   /** 本文なしのセッションの登録を最後に回したときの history の版。 */
@@ -592,7 +603,7 @@ export class IndexerService {
     if (this.sweepSoon) return;
     this.clearSweepTimer();
     this.sweepSoon = true;
-    this.sweepTimer = this.timers.setTimeout(() => this.fireSweep(), this.opts.rescanDelayMs ?? RESCAN_DELAY_MS);
+    this.sweepTimer = this.timers.setTimeout(() => this.fireSweep(), this.settledDelay(this.opts.rescanDelayMs ?? RESCAN_DELAY_MS));
   }
 
   /** 次の定期の全件走査を予約する。監視が欠けていれば短めの周期にする。 */
@@ -600,7 +611,13 @@ export class IndexerService {
     if (!this.running) return;
     this.clearSweepTimer();
     const ms = this.healthy() ? (this.opts.sweepMs ?? SWEEP_MS) : (this.opts.pollFallbackMs ?? POLL_FALLBACK_MS);
-    this.sweepTimer = this.timers.setTimeout(() => this.fireSweep(), ms);
+    this.sweepTimer = this.timers.setTimeout(() => this.fireSweep(), this.settledDelay(ms));
+  }
+
+  /** 起動の全走査の直後は、落ち着く間の終わりまで予約を先送りする。 */
+  private settledDelay(ms: number): number {
+    if (this.settleUntil === 0) return ms;
+    return Math.max(ms, this.settleUntil - (this.opts.nowMs ?? Date.now)());
   }
 
   private fireSweep(): void {
@@ -690,6 +707,7 @@ export class IndexerService {
     // 前の版が独立した会話として索引した Codex の子（サブエージェント）は、この全走査より前に親の下へ付け替える。
     if (this.sources.some((s) => s.agent === 'codex' && s.enabled?.() !== false)) reparentCodexChildren(this.opts.db, this.opts.deviceId);
     await this.fullScan();
+    this.settleUntil = (this.opts.nowMs ?? Date.now)() + (this.opts.startupSettleMs ?? STARTUP_SETTLE_MS);
     this.armSweep();
     this.noteLiveChanged();
     // 版 64 より前に索引した会話の、非対話の印を埋める。本文を読むので、全走査の後に少しずつ回し、ほかの処理を止めない。
