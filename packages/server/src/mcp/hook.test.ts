@@ -39,6 +39,38 @@ beforeEach(() => {
 });
 afterEach(() => { db.close(); fs.rmSync(home, { recursive: true, force: true }); });
 
+describe('hook の受け口：質問の「あとで決める」', () => {
+  const two = [{ question: '色は？', options: [{ label: '赤（推奨）', description: '' }, { label: '青', description: '' }] }];
+  const mk = (settings?: () => { deferAsk?: unknown }) => createMcpApp({ db, deviceId: 'd', port: 4177, token: TOKEN, live: () => [], runs: { start: () => { throw new Error('not in this test'); } },
+    usage: () => ({ fiveHour: null, sevenDay: null, updatedAt: null }), permissionAsks: asks, hookDecisions: decisions, asksOf: () => claudeAsks, ...(settings ? { settings } : {}) });
+  const send = (a: ReturnType<typeof createMcpApp>, secret: string, body: unknown) => a.request(`/s/${sid}/hook`, { method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  it('PreToolUse に選択肢を足して output で返し、PostToolUse の答えが「あとで決める」なら推奨を名指しする', async () => {
+    const secret = issueMcpSecret(db, sid, 1);
+    const r = await post(secret, { ...pre, tool_input: { questions: two } });
+    expect(r.status).toBe(200);
+    const o = (await r.json()).output.hookSpecificOutput;
+    expect(o.permissionDecision).toBe('ask');
+    expect(o.updatedInput.questions[0].options.map((x: { label: string }) => x.label)).toEqual(['赤（推奨）', '青', 'あとで決める']);
+    // 質問の文は従来どおり書く。
+    expect(question()).toBe('色は？');
+    const r2 = await post(secret, { ...pre, hook_event_name: 'PostToolUse', tool_input: o.updatedInput, tool_response: { answers: { '色は？': 'あとで決める' } } });
+    expect(r2.status).toBe(200);
+    expect((await r2.json()).output.hookSpecificOutput.additionalContext).toContain('"色は？" -> "赤（推奨）"');
+    expect(question()).toBeNull();
+    const r3 = await post(secret, { ...pre, hook_event_name: 'PostToolUse', tool_input: o.updatedInput, tool_response: { answers: { '色は？': '青' } } });
+    expect(r3.status).toBe(204);
+  });
+  it('選択肢が 4 つの問いは 204、設定が切なら足さず 204', async () => {
+    const secret = issueMcpSecret(db, sid, 1);
+    const four = [{ question: 'q', options: ['1', '2', '3', '4'].map((label) => ({ label, description: '' })) }];
+    expect((await post(secret, { ...pre, tool_input: { questions: four } })).status).toBe(204);
+    const off = mk(() => ({ deferAsk: { enabled: false, minutes: 5 } }));
+    expect((await send(off, secret, { ...pre, tool_input: { questions: two } })).status).toBe(204);
+    const on = mk(() => ({ deferAsk: { enabled: true, minutes: 5 } }));
+    expect((await send(on, secret, { ...pre, tool_input: { questions: two } })).status).toBe(200);
+  });
+});
+
 describe('hook の受け口', () => {
   it('run の秘密で開き、問いの文を書いて 204 を返す', async () => {
     const secret = issueMcpSecret(db, sid, 1);

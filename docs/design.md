@@ -2763,6 +2763,14 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   ローカルの画面や別の PC が先に答えたとき、claude は hook のプロセスを止めない（Claude Code 2.1.326 で確かめた）ので、サーバ側で待ちを閉じる。
   契機は、AskUserQuestion の `PostToolUse`（取り消しの `PostToolUseFailure`）、登録が許可の待ちを抜けたこと、会話が実行中の一覧から消えて 30 秒たったこと（run の終わり）である。
   閉じた待ちには、スクリプトへ gone を返す。
+- **質問の「あとで決める」。**
+  設定 `deferAsk`（`{ enabled, minutes }`、この PC だけで同期しない、既定は入で 5 分）が入のとき、Claude の `/hook` の受け口は、AskUserQuestion の `PreToolUse` と `PostToolUse` に、応答の本文 `{ output }` を 200 で返す（`provider/claude-code/hooks/deferAsk.ts`）。
+  スクリプトは、この 2 つの出来事で 200 と `output` を受けたら、それをそのまま標準出力に書いて抜ける。204 や失敗では何も書かない。
+  - `PreToolUse`：選択肢が 4 未満の問いの最後に、選択肢「あとで決める」（label と description は `mcp.deferAsk.*`、サーバの言語で引く）を足した `updatedInput` を、`permissionDecision: "ask"` で返す。選択肢の上限は 4 つなので、4 つある問いには足さない。足せる問いが 1 つも無ければ 204 を返す。
+  - `PostToolUse`：答えに「あとで決める」（ja と en のどちらの label も）がある問いについて、推奨の案（label に「推奨」か「Recommended」を含む選択肢、無ければ 1 番目）で仮に進め、取り返しのつかない操作と外への操作は実行せずに最後に列挙し、最後にどの案で進めたかと変え方を述べるよう、`additionalContext` で伝える（英語の固定文）。足しただけだと、選んだ会話が「どちらも選ばれなかった」と受け取って止まるためである。
+  - 質問の文を書く処理、待ちを閉じる処理、許可の待ちは、この返答の前と後で今までどおり動く。
+  - `minutes`（放置された質問を推奨の案へ進める時間切れ）は、まだ使わない。
+
 - 答え方（`peer/chat/hookAnswer.ts`）：
   許可の Yes は `allow`。許可の No（「No, and tell Claude…」も）は `deny` に `interrupt: true` を付ける（画面で No を押したのと同じ中断になる）。
   質問は、`updatedInput.answers[問いの文]` に、選んだラベル、自由な文、複数選択ならラベルを `", "` でつないだ文を入れる。

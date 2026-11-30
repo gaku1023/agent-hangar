@@ -69,7 +69,7 @@ export type ToolDeps = {
   /** ツールの説明と結果の文の言語。渡さなければ日本語で出す。 */
   language?: GetLanguage;
   /** notify_user の出し先の設定（notifyPreference と、古いスイッチの unreadBadge、unreadOs、unreadPhone）。無ければ既定（全部入り）として読む。 */
-  settings?: () => { notifyPreference?: NotifyPreference | null; unreadBadge?: boolean; unreadOs?: boolean; unreadPhone?: boolean; orchestrator?: unknown; eventTrigger?: boolean; permissionPolicy?: unknown };
+  settings?: () => { notifyPreference?: NotifyPreference | null; unreadBadge?: boolean; unreadOs?: boolean; unreadPhone?: boolean; orchestrator?: unknown; eventTrigger?: boolean; permissionPolicy?: unknown; deferAsk?: unknown };
   /** 設定の保存（PATCH /api/settings と同じ道）。保存して、変えた欄を全部の画面へ配る。無ければ set_notify_preference は知らないツールとして断る。 */
   saveNotifyPreference?: (p: NotifyPreference) => void;
   /** 設定のツール（settingsTools.ts）の口。画面と同じ形で読み、画面と同じ PATCH /api/settings の処理で書く。無ければ get_settings と update_settings は知らないツールとして断る。 */
