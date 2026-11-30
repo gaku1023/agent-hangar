@@ -270,7 +270,7 @@ export function bootHttp(p: {
     // 経路と MCP のツールも、起動の管理や要約と同じ言語の関数で文を出す。
     language: home.language,
     updateSettings,
-    live: () => delivery.live.current(), indexer: indexing.indexer, git: indexing.git, hub: delivery.hub, runs: runs.runs, schedules: p.schedules, external: runs.external, usage: runs.usage, digester: delivery.digester, permissionAsks: delivery.permissionAsks, hookDecisions: delivery.hookDecisions, asksOf: (provider) => delivery.agents.of(provider).asks, osNotices: delivery.osNotices,
+    live: () => delivery.live.current(), indexer: indexing.indexer, git: indexing.git, hub: delivery.hub, runs: runs.runs, schedules: p.schedules, external: runs.external, usage: runs.usage, digester: delivery.digester, permissionAsks: delivery.permissionAsks, hookDecisions: delivery.hookDecisions, away: delivery.away, asksOf: (provider) => delivery.agents.of(provider).asks, osNotices: delivery.osNotices,
     // 保留（UnreadHold）は boot/runs.ts が必ず起動するので、未読の数も保留する。
     holdUnread: true,
     summary: summary.api,

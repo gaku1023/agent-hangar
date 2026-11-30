@@ -1,4 +1,4 @@
-import { orchestratorLineage, orchestratorOf } from '@agent-hangar/shared';
+import { deferAskOf, orchestratorLineage, orchestratorOf } from '@agent-hangar/shared';
 import type { NoticeEvent } from '../events/publisher.ts';
 import { Publisher } from '../events/publisher.ts';
 import { AsideReader } from '../live/aside.ts';
@@ -11,6 +11,7 @@ import { FolderTrustLive } from '../runs/folderTrust.ts';
 import { CompatLog, compatPath } from '../provider/claude-code/compat/log.ts';
 import { routeAgentAsk } from '../sessions/agentAsks.ts';
 import { HookDecisions } from '../sessions/hookDecisions.ts';
+import { AwayState } from '../asks/away.ts';
 import { PermissionAsks } from '../sessions/permissionAsks.ts';
 import { OsNoticeFeed } from '../sessions/stopNotices.ts';
 import { toastVia, type Toast } from '../sync/notices.ts';
@@ -46,6 +47,8 @@ export type DeliveryParts = AgentParts & {
   permissionAsks: PermissionAsks;
   /** 許可の確認の同期の hook が答えを待つ表（sessions/hookDecisions.ts）。質問に答える手（peer/chat）が決め、スクリプトが受け取る。 */
   hookDecisions: HookDecisions;
+  /** 利用者が離れていて答えがないときの「任せる」と時計（asks/away.ts）。 */
+  away: AwayState;
   /** デスクトップ通知の並び（sessions/stopNotices.ts）。書くのは知らせの監視（boot/runs.ts）、読むのは Rust 側（GET /api/notify/feed）。 */
   osNotices: OsNoticeFeed;
   /** 溜まっている知らせを出し切ってから配る層を止め、WebSocket を終了する。止めた後は DB を読みに行かない。 */
@@ -75,6 +78,8 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
   const permissionAsks = new PermissionAsks(() => live.kick(0));
   // 同期の hook が答えを待つ表。登録が許可の待ちを抜けたり、会話が一覧から消えたりしたら、待ちを閉じる。
   const hookDecisions = new HookDecisions({ onOpen: () => live.kick(0) });
+  const away = new AwayState({ decisions: hookDecisions, setting: () => deferAskOf(home.settings.current.deferAsk), broadcast: (a) => { publisher.broadcast({ type: 'away.changed', away: a }); } });
+  away.start();
   const osNotices = new OsNoticeFeed();
   // 実行中の一覧。足し付けの鎖（裏だけの印、許可の中身の順）は束ねる側が持ち、各 driver のソースが読み直しのたびに通す。
   // 統括の会話には role を足す（live/orchestratorRole.ts）。role は設定の orchestrator.sessionId から導き、一覧の DTO（db/queries.ts）も同じ設定を見る。
@@ -102,8 +107,9 @@ export function bootDelivery(home: Pick<HomeParts, 'home' | 'db' | 'device' | 'c
   agents.opencode.asks.subscribe?.((a) => { routeAgentAsk(db, agents.opencode.kind, a, permissionAsks, Date.now()); });
   return {
     ...agents,
-    sockets, publisher, hub: publisher, toast: toastVia(publisher), compatLog, claudeVersion, live, folderTrust, digester, permissionAsks, hookDecisions, osNotices,
+    sockets, publisher, hub: publisher, toast: toastVia(publisher), compatLog, claudeVersion, live, folderTrust, digester, permissionAsks, hookDecisions, away, osNotices,
     stopPublishing: async () => {
+      away.stop();
       // Rust 側の長いポーリングを先に返す。開いたままの要求が、待ち受けを閉じるのを遅らせないためである。
       osNotices.close();
       publisher.flush();

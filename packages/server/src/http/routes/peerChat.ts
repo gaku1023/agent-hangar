@@ -16,7 +16,7 @@ import { readJson } from './common.ts';
  * /api の認証の下にあるので、MCP の秘密では呼べない。
  * 見る側の部品を持たない組み立て（同期を持たない試験など）では、どちらも出さない。
  */
-export type PeerChatRouteDeps = Pick<AppDeps, 'peerChat' | 'peerRush'>;
+export type PeerChatRouteDeps = Pick<AppDeps, 'peerChat' | 'peerRush' | 'away'>;
 
 /**
  * ops の本文の上限。
@@ -86,6 +86,8 @@ export function peerChatRoutes(api: Hono, deps: PeerChatRouteDeps): void {
     if (got.tooLarge) return c.json({ error: 'too large' }, 413);
     const op = parseOpIn(got.value);
     if (!op) return c.json({ error: 'invalid op' }, 400);
+    // 画面からの送信は「戻ってきた」の印（asks/away.ts）。
+    if (op.t === 'send' || op.t === 'resume-send') deps.away?.back();
     return c.json(await chat.op(c.req.param('id'), op));
   });
 }

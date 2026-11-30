@@ -11,6 +11,7 @@ import { authMiddleware, tokenEquals, tokenFromRequest } from './auth.ts';
 import type { AppDeps } from './deps.ts';
 import { artifactRoutes } from './routes/artifacts.ts';
 import { notifyRoutes } from './routes/notify.ts';
+import { awayRoutes } from './routes/away.ts';
 import { peerChatRoutes } from './routes/peerChat.ts';
 import { sessionAskRoutes } from './routes/sessionAsk.ts';
 import { peerLaunchRoutes } from './routes/peerLaunch.ts';
@@ -161,6 +162,7 @@ export function createApp(deps: AppDeps): Hono {
   peerLaunchRoutes(api, { ...deps, language });
   peerChatRoutes(api, deps);
   sessionAskRoutes(api, deps);
+  awayRoutes(api, { ...deps, language });
   remoteShellRoutes(api, deps);
   gitRoutes(api, { ...deps, git: deps.git ?? new GitService({ db, deviceId, live: deps.live, broadcast: (git) => deps.hub.broadcast({ type: 'git.upsert', git }), exec: () => { const f = gitPath(); return f ? spawnGit(f) : null; } }) });
 

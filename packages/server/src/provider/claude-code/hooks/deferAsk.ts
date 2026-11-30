@@ -10,7 +10,7 @@ import { t, type Language } from '@agent-hangar/shared';
 const TOOL = 'AskUserQuestion';
 
 type Option = { label?: unknown; description?: unknown };
-type Question = { question?: unknown; options?: unknown; [k: string]: unknown };
+export type Question = { question?: unknown; options?: unknown; [k: string]: unknown };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const LANGUAGES: Language[] = ['ja', 'en'];
@@ -47,14 +47,14 @@ function chosen(answer: unknown): string[] {
 }
 
 /** 推奨の案：label に「推奨」か「Recommended」を含む選択肢。無ければ 1 番目（足した選択肢は除く）。 */
-function recommendedLabel(q: Question): string | null {
+export function recommendedLabel(q: Question): string | null {
   const labels = deferLabels();
   const opts = (Array.isArray(q.options) ? q.options : []).filter((o): o is Option & { label: string } => isRecord(o) && typeof o.label === 'string' && !labels.includes(o.label));
   const hit = opts.find((o) => /推奨|recommended/i.test(o.label));
   return (hit ?? opts[0])?.label ?? null;
 }
 
-const guide = (q: string, label: string): string => `"${q}" -> "${label}"`;
+export const guide = (q: string, label: string): string => `"${q}" -> "${label}"`;
 
 /** PostToolUse：答えが「あとで決める」の問いがあれば、推奨の案で仮に進める指示を返す。無ければ null。 */
 export function deferAskPostOutput(body: unknown): Record<string, unknown> | null {
