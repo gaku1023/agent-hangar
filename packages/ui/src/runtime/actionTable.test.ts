@@ -44,7 +44,7 @@ describe('表の鍵', () => {
   });
   it('表に載っているのは、API を 1 回呼ぶだけの UiAction である', () => {
     expect(Object.keys(actionTable).sort()).toEqual([
-      'account.add.preview', 'account.choose', 'account.login', 'account.login.cancel', 'account.refresh', 'account.update', 'accounts.load',
+      'account.add.preview', 'account.choose', 'account.login', 'account.login.cancel', 'account.login.code', 'account.refresh', 'account.update', 'accounts.load',
       'artifact.add', 'artifact.open', 'artifact.openEditor', 'codex.options', 'configSync.history.seen', 'configSync.order.cancel', 'configSync.unsent.send', 'deleteApproval.answer', 'editor.test', 'editors.load', 'events.approve', 'events.claim', 'events.create', 'events.load', 'events.remove', 'folder.inspect', 'git.changes.load', 'git.diff.load', 'git.edits.load', 'heldEvents.load', 'heldEvents.run', 'instructions.load', 'instructions.openEditor', 'launchPrep.cancel', 'localPath.open',
       'opencode.options', 'opencode.providers.custom', 'opencode.providers.disconnect', 'opencode.providers.key', 'opencode.providers.load', 'opencode.providers.login', 'opencode.providers.login.cancel', 'opencode.providers.login.code', 'opencode.providers.login.poll', 'opencode.providers.model',
       'overlap.dismiss', 'peerQueue.rush', 'project.git.load', 'project.headless.load', 'project.openEditor', 'project.openTerminalApp', 'project.rename', 'project.setStatus',
@@ -262,6 +262,12 @@ describe('アカウント', () => {
     expect(vi.mocked(api.cancelAccountLogin).mock.calls).toEqual([['a2']]);
     expect(vi.mocked(api.refreshAccount).mock.calls).toEqual([['a3']]);
     expect(stores).toEqual([next, next, next, next]);
+  });
+  it('認証コードは submitAccountLoginCode に URL と一緒に渡し、応答の一覧を Store に入れる', async () => {
+    const submitAccountLoginCode = vi.fn(async () => next);
+    const r = await runRow({ type: 'account.login.code', accountId: 'a1', code: 'abc#def', url: 'https://claude.ai/oauth/authorize?x' }, fakeApi({ submitAccountLoginCode }));
+    expect(submitAccountLoginCode.mock.calls).toEqual([['a1', 'abc#def', 'https://claude.ai/oauth/authorize?x']]);
+    expect(r.store.accounts).toEqual(next);
   });
   it('ログインは loginAccount を呼ぶだけで、進みは後から到着する', async () => {
     const loginAccount = vi.fn(async () => {});

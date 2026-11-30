@@ -280,6 +280,7 @@ describe('createApi（アカウント）', () => {
     await api.removeAccount('a1');
     await api.loginAccount('a1');
     await api.cancelAccountLogin('a1');
+    await api.submitAccountLoginCode('a1', 'c#d', 'https://claude.ai/oauth/authorize?x');
     await api.refreshAccount('a1');
     expect(calls.map((c) => `${c.method} ${c.url} ${c.body ?? ''}`.trimEnd())).toEqual([
       'GET /api/accounts',
@@ -292,6 +293,7 @@ describe('createApi（アカウント）', () => {
       'DELETE /api/accounts/a1',
       'POST /api/accounts/a1/login',
       'POST /api/accounts/a1/login/cancel',
+      'POST /api/accounts/a1/login/code {"code":"c#d","url":"https://claude.ai/oauth/authorize?x"}',
       'POST /api/accounts/a1/refresh',
     ]);
   });

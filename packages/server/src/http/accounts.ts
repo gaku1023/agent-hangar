@@ -73,9 +73,13 @@ export function buildAccountsDto(deps: AccountsDeps, opts: { checkLinks?: boolea
   const peerUsage = peerUsageOf(deps.db, new Set(list.map((a) => a.name)));
   return {
     currentId: deps.store.current().id,
-    accounts: list.map((a) => ({
+    accounts: list.map((a) => {
+      const login = deps.auth.loginOf(a.id);
+      return {
       ...a, primary: a.id === PRIMARY_ACCOUNT_ID, auth: deps.auth.get(a.id), usage: deps.usage.of(a.id), loginRunning: deps.auth.loginRunning(a.id), linkProblem: problemText((memo.get(a.id) ?? NO_PROBLEM).problem), linkConflicts: (memo.get(a.id) ?? NO_PROBLEM).fixable,
-    })),
+      ...(login ? { login } : {}),
+      };
+    }),
     sessions,
     ...(codex ? { codex } : {}),
     ...(agents ? { agents } : {}),
@@ -196,6 +200,18 @@ export function accountsRoutes(api: Hono, deps: AccountsDeps): void {
 
   api.post('/accounts/:id/login/cancel', (c) => guard(c, () => {
     deps.auth.cancelLogin(must(c.req.param('id')).id);
+    return c.json(changed());
+  }));
+
+  // ログインの画面に、利用者が貼った認証コードを打つ。コードはログに残さない。
+  // 打った（ok）か、断られて新しいログインを始めた（rejected。断りの数が login.rejected に載る）なら AccountsDto を返す。
+  // 画面が送った URL のコード入力の画面でない、ログインが走っていないときは、何も打たずに 409。
+  api.post('/accounts/:id/login/code', (c) => guard(c, async () => {
+    const a = must(c.req.param('id'));
+    const b = await bodyOf(c);
+    if (typeof b.code !== 'string' || (b.url !== undefined && typeof b.url !== 'string')) throw new AccountError(400, msg('common.field.sendString', { field: 'code' }));
+    const r = await deps.auth.submitCode(a.id, b.code, typeof b.url === 'string' ? b.url : undefined);
+    if (r === 'mismatch' || r === 'not-running') return c.json({ error: tr('peerChat.refusal.askMismatch') }, 409);
     return c.json(changed());
   }));
 

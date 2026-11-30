@@ -1275,6 +1275,29 @@ create table account_usage (
 );
 `;
 
+/**
+ * 版 76。PC ごとの、アカウントのログインの状態を 2 台に共有する表（2026-11-30）。
+ * 別の PC の設定から「この PC のどのアカウントがログイン済みか」を知るための土台である。
+ * 主キーは `<device_id>:<agent>:<アカウントの名前>`（config/loginShare.ts の loginShareId）。アカウントの一覧は PC ごとの設定なので、名前で結ぶ。
+ * 入れるのは `claude auth status --json` の範囲（ログインの有無、表示用のメール、プラン、読んだ時刻）だけで、トークンも URL もコードも入れない。
+ * 同期する表には check を付けない。古い版の PC は知らない表の行を捨てる（sync/apply.ts）。封じた行で運ぶので、Worker の更新は要らない。
+ */
+const V76_ACCOUNT_LOGINS_SQL = `
+create table account_logins (
+  id text primary key,
+  device_id text not null,
+  agent text not null,
+  account_name text not null,
+  logged_in integer not null,
+  email text,
+  plan text,
+  checked_at integer not null,
+  updated_at integer not null,
+  deleted_at integer,
+  origin_device text not null
+);
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: BASELINE_VERSION, sql: BASELINE_SQL },
   { version: 17, sql: V17_SESSION_NOTES_SQL },
@@ -1335,4 +1358,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 73, sql: V73_REMOTE_SHELL_SQL },
   { version: 74, sql: V74_ACCOUNT_USAGE_SQL },
   { version: 75, sql: V75_SESSION_SNOOZED_SQL },
+  { version: 76, sql: V76_ACCOUNT_LOGINS_SQL },
 ];

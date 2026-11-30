@@ -345,6 +345,7 @@ export const actionTable = {
   // ログインの進みは accounts.update で到着するので、応答は使わない。
   'account.login': (i) => call((api) => (i.agent === 'codex' ? api.loginCodexAccount(i.accountId, i.method) : api.loginAccount(i.accountId))),
   'account.login.cancel': (i) => call((api) => (i.agent === 'codex' ? api.cancelCodexAccountLogin(i.accountId) : api.cancelAccountLogin(i.accountId)), { apply: withAccounts }),
+  'account.login.code': (i) => call((api) => api.submitAccountLoginCode(i.accountId, i.code, i.url), { apply: withAccounts }),
   'account.refresh': (i) => call((api) => (i.agent === 'codex' ? api.refreshCodexAccount(i.accountId) : api.refreshAccount(i.accountId)), { apply: withAccounts }),
 } satisfies Rows;
 

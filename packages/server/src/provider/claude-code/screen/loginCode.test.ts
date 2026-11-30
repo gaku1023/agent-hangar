@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loginCodeRejected, parseLoginCode } from './loginCode.ts';
+import { loginCodeRejected, parseLoginCode, typeLoginCode, type LoginCodePane } from './loginCode.ts';
 
 // Claude Code 2.1.332 の /login のコード入力の画面（URL は架空の値）。
 const LOGIN_URL = 'https://claude.ai/oauth/authorize?z-EXAMPLEexampleEXAMPLEexample0123456789abcdefgh';
@@ -59,6 +59,16 @@ describe('parseLoginCode', () => {
 });
 
 describe('loginCodeRejected', () => {
+  it('claude auth login が違うコードで終わる直前の画面（Couldn\'t log in）も見分ける（2.1.332 の実物、終了コード 1 で終わる）', () => {
+    const authLoginRejected = [
+      AUTH_LOGIN.replace('Paste code here if prompted >', 'Paste code here if prompted > abc#bogus'),
+      'Signing in…',
+      "Couldn't log in: That code wasn't accepted. It may be incomplete, expired, already used, or from an earlier sign-in atte",
+      'mpt. Sign in again to get a new code.',
+    ].join('\n');
+    expect(loginCodeRejected(authLoginRejected)).toBe(true);
+    expect(loginCodeRejected("● Couldn't log in という語を本文で話している\n❯ ")).toBe(false);
+  });
   it('違うコードの後の画面を見分ける', () => {
     expect(loginCodeRejected(REJECTED)).toBe(true);
     expect(loginCodeRejected(INTERACTIVE)).toBe(false);
@@ -94,5 +104,54 @@ describe('会話の中の /login', () => {
   it('誤りの画面（括弧の付かない Press Enter to retry）を見分け、コード入力の画面とは読まない', () => {
     expect(loginCodeRejected(IN_SESSION_REJECTED)).toBe(true);
     expect(parseLoginCode(IN_SESSION_REJECTED)).toBeNull();
+  });
+});
+
+describe('typeLoginCode', () => {
+  /** 画面を順に返す偽のペイン。打ったものを記録する。 */
+  function fakePane(screens: string[], gone?: () => boolean): LoginCodePane & { sent: string[] } {
+    const sent: string[] = [];
+    let i = 0;
+    return {
+      sent,
+      capture: () => screens[Math.min(i++, screens.length - 1)]!,
+      sendText: (t) => { sent.push(`text:${t}`); },
+      sendKey: (k) => { sent.push(`key:${k}`); },
+      ...(gone ? { gone } : {}),
+    };
+  }
+  const o = { waitMs: 300, stepMs: 100, sleep: async () => {} };
+
+  it('同じ URL の画面のときだけ打ち、画面がログインでなくなれば accepted', async () => {
+    const pane = fakePane([AUTH_LOGIN, AUTH_LOGIN, 'Login successful']);
+    expect(await typeLoginCode(pane, URL_, 'abc#def', o)).toBe('accepted');
+    expect(pane.sent).toEqual(['text:abc#def', 'key:enter']);
+  });
+  it('URL が違う、またはログインの画面でなければ何も打たずに mismatch', async () => {
+    const other = fakePane([AUTH_LOGIN.replace(URL_, `${URL_}x`)]);
+    expect(await typeLoginCode(other, URL_, 'abc', o)).toBe('mismatch');
+    expect(other.sent).toEqual([]);
+    const none = fakePane(['$ ']);
+    expect(await typeLoginCode(none, URL_, 'abc', o)).toBe('mismatch');
+    expect(none.sent).toEqual([]);
+  });
+  it('誤りの画面が出れば rejected。Enter は呼び手が決める', async () => {
+    const pane = fakePane([INTERACTIVE, REJECTED]);
+    expect(await typeLoginCode(pane, URL_, 'bad', o)).toBe('rejected');
+    expect(pane.sent).toEqual(['text:bad', 'key:enter']);
+  });
+  it('打つ前に beforeType を呼ぶ', async () => {
+    const order: string[] = [];
+    const pane = fakePane([AUTH_LOGIN, 'done']);
+    pane.sendText = () => { order.push('text'); };
+    await typeLoginCode(pane, URL_, 'c', { ...o, beforeType: () => { order.push('before'); } });
+    expect(order).toEqual(['before', 'text']);
+  });
+  it('画面が閉じれば gone、変わらないまま待ちを過ぎれば timeout', async () => {
+    let closed = false;
+    const pane = fakePane([AUTH_LOGIN], () => closed);
+    pane.sendKey = () => { closed = true; };
+    expect(await typeLoginCode(pane, URL_, 'c', o)).toBe('gone');
+    expect(await typeLoginCode(fakePane([AUTH_LOGIN]), URL_, 'c', o)).toBe('timeout');
   });
 });
