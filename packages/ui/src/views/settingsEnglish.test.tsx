@@ -164,7 +164,7 @@ describe('設定（英語）', () => {
       noJapanese();
       r.unmount();
     }
-    inEnglish(<ToastStack toasts={[]} waiting={[]} more={0} blocked={false} arrived={null} update={null} whatsNew={null} join={{ name: 'pc-b', os: 'Windows', sas: '418 207' }} />);
+    inEnglish(<ToastStack toasts={[]} attention={[{ kind: 'join', card: { name: 'pc-b', os: 'Windows', sas: '418 207' } }]} blocked={false} arrived={null} update={null} whatsNew={null} />);
     expect(screen.getByRole('button', { name: 'Review and approve' })).toBeInTheDocument();
     noJapanese();
   });

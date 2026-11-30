@@ -107,7 +107,7 @@ export type JoinRequestView = { name: string; os: string; sas: string };
 export type JoinApproverState =
   | { kind: 'idle' }
   | { kind: 'open'; code: string; expiresAt: number }
-  | { kind: 'requested'; code: string; expiresAt: number; request: JoinRequestView }
+  | { kind: 'requested'; code: string; expiresAt: number; request: JoinRequestView; /** リクエストが届いた時刻。右下の承認の並びに使う。この項目を知らない古いサーバーは返さない。 */ requestedAt?: number }
   | { kind: 'approving' }
   | { kind: 'done'; name: string }
   | { kind: 'expired' }

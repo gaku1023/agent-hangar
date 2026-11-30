@@ -109,25 +109,15 @@ a:hover { text-decoration: underline; }
    今の値では 44 + 6 + 28 + 8 = 86px になる。
    scroll-padding-top も同じ値にし、キーボードで到着した先がバナーとヘッダの下に隠れないようにする。 */
 .shell:has(.banners > :nth-child(1)) .main { padding-top: calc(var(--header-h) + var(--float-gap) * 1.75 + var(--row-h)); scroll-padding-top: calc(var(--header-h) + var(--float-gap) * 1.75 + var(--row-h)); }
-/* MCP の削除の依頼（#547）。本文の真上に置き、本文をスクロールしても見える所に留まる（top の 0 は .main の padding-top の下端から数える）。
-   セッション画面（.main が縦の flex）では、この高さの分だけ端末が縮み、入力の行はウィンドウの中に残る。
-   依頼が多いときはバナーの中でスクロールする（端末を押し潰さない）。 */
-.approval-stack { flex: none; position: sticky; top: 0; z-index: 1; }
-/* 削除の依頼の束。何件来ても本文の上は 1 行で、開くと一覧が下に伸びる。一覧の高さは 40vh まで。 */
-.del-approvals { flex: none; box-sizing: border-box; width: 100%; max-width: var(--main-w); margin: 0 auto; padding: calc(var(--u) * 2) calc(var(--u) * 4) 0 var(--gutter-l); overflow: hidden; }
-.shell[data-wide] .del-approvals { max-width: none; }
-.del-approval { padding: calc(var(--u) * 1.5) calc(var(--u) * 2); border-radius: var(--r-lg); background: var(--glass-bg-toast); -webkit-backdrop-filter: var(--glass-blur-toast); backdrop-filter: var(--glass-blur-toast); box-shadow: var(--glass-edge), var(--glass-drop); }
-.del-approval-bar { display: flex; align-items: center; gap: calc(var(--u) * 2); }
-.del-approval-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 2.5); padding: var(--u); margin: calc(var(--u) * -1) 0; border: 0; border-radius: var(--r); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-/* 件数はホームの件数のチップ（.count-chip）と同じ形にする：アイコンと太字の数字を同じ色で並べ、丸で囲まない。色は削除のボタンと同じ赤。 */
-.del-approval-n { flex: none; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.25); color: var(--error); font-size: var(--fs-sm); }
-.del-approval-n > .icon { width: 14px; height: 14px; }
-.del-approval-n b { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2em; }
-.del-approval-from { flex: none; max-width: 40%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.del-approval-preview { flex: 1; min-width: 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.del-approval-list { max-height: 40vh; overflow-y: auto; padding: var(--u) 0 0 calc(var(--u) * 8.5); }
+/* MCP の削除の依頼（#547）のカード。右下の承認と入力待ちの群の 1 枚で、色は入力待ちと同じ。題を押すとカードの中で一覧が伸びる。一覧の高さは 40vh まで。 */
+.notice[data-kind='delete-approval'] { cursor: default; }
+.del-approval-toggle { display: flex; align-items: center; gap: calc(var(--u) * 1.5); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.del-approval-toggle > .notice-title { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.del-approval-toggle > .icon { flex: none; width: 12px; height: 12px; color: var(--ink-3); transition: transform var(--dur-fast) var(--ease-out); }
+.del-approval-toggle[aria-expanded='true'] > .icon { transform: rotate(180deg); }
+.del-approval-list { max-height: 40vh; overflow-y: auto; margin-top: calc(var(--u) * 2); }
 .del-approval-head { padding: calc(var(--u) * 2) 0 calc(var(--u) * 0.5); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.del-approval-item { display: flex; align-items: center; gap: calc(var(--u) * 2); min-height: 30px; overflow: hidden; }
+.del-approval-item { display: flex; align-items: center; gap: calc(var(--u) * 2); min-height: 30px; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); overflow: hidden; }
 .del-approval-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 2.5); cursor: pointer; }
 .del-approval-pick input { flex: none; margin: 0; accent-color: var(--error); }
 .del-approval-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -596,8 +586,8 @@ a:where(.btn) { color: inherit; }
 .notice[data-kind='whats-new'] { --k: var(--st-done); cursor: default; }
 /* 未検証の opencode の版の通知カード（C7、試作の N1）。Paused と同じ黄の見出しで、更新の通知カードと同じ形にする。 */
 .notice[data-kind='opencode-version'] { --k: var(--st-paused); cursor: default; }
-/* 参加リクエストの通知（試作 C1）。確認コードを大きな等幅で出す。 */
-.notice[data-kind='join'] { --k: var(--accent); cursor: default; }
+/* 参加リクエストの通知（試作 C1）。承認と入力待ちの群の 1 枚なので、色は入力待ちと同じ。確認コードを大きな等幅で出す。 */
+.notice[data-kind='join'] { cursor: default; }
 /* スマホの解除の「元に戻す」（試作 E2）。info と同じ青で、本文の下に「元に戻す」を置く。 */
 .notice[data-kind='phone-undo'] { --k: var(--accent); cursor: default; }
 /* スマホから起動した会話の通知（試作 F1）。通常は info と同じ青で、Bypass permissions は赤にして「停止」を置く。 */
@@ -644,7 +634,6 @@ a:where(.btn) { color: inherit; }
 .toast.notice[data-kind='waiting']:hover:not(:disabled), .toast.notice[data-kind='info']:hover { background: rgba(255, 255, 255, 0.95); }
 /* 確認や入力のあるダイアログが開いている間は押せない。押してもダイアログの裏で画面は移らないので、薄くして押せるように見せない。 */
 .toast.notice:disabled { opacity: 0.55; cursor: default; }
-.toast.toast-more:disabled { cursor: default; opacity: 0.6; }
 .notice-head { display: flex; align-items: center; gap: calc(var(--u) * 1.5); min-width: 0; padding: calc(var(--u) * 1.5) calc(var(--u) * 3.5); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.02em; color: var(--k); background: color-mix(in srgb, var(--k) 10%, transparent); }
 .notice-head > .icon { flex: none; width: 13px; height: 13px; }
 .notice-label { flex: none; }
@@ -674,9 +663,8 @@ a:where(.btn) { color: inherit; }
 .btn-link.notice-more { margin-top: calc(var(--u) * 1); font-size: var(--fs-sm); font-weight: 600; color: var(--error); }
 .toast-waiting-list { display: flex; flex-direction: column; align-items: flex-end; }
 .toast-waiting-list:empty { display: none; }
-/* 小さな錠剤。4 件目からの数（ホームの要対応へ案内する）に使う。 */
+/* 小さな錠剤。並べきれないスマホからの通知の数に使う。 */
 .toast.toast-pill { display: flex; align-items: center; gap: calc(var(--u) * 2); padding: 3px calc(var(--u) * 2.5); border: 0; border-radius: var(--r-pill); font: inherit; font-size: var(--fs-xs); color: var(--ink-2); }
-.toast.toast-more:hover:not(:disabled) { color: var(--ink); }
 @keyframes slide { from { opacity: 0; transform: translateX(16px); } }
 .progress { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--ink-3); }
 

@@ -194,7 +194,7 @@ export class JoinApprover {
     if (gen !== this.gen) return;
     this.pending = { deviceId, sealed, pub: body.pub, name: body.name, os: body.os, sas };
     const request: JoinRequestView = { name: body.name, os: body.os, sas };
-    this.set({ kind: 'requested', code: cur.code, expiresAt: cur.expiresAt, request });
+    this.set({ kind: 'requested', code: cur.code, expiresAt: cur.expiresAt, request, requestedAt: this.now() });
     this.deps.onRequest?.(structuredClone(request), cur.expiresAt);
   }
 

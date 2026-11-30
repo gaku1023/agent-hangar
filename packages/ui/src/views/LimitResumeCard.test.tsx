@@ -4,7 +4,7 @@ import { ActionRoot } from '../action/chain.tsx';
 import { ToastStack } from './ToastStack.tsx';
 import type { ToastsProps } from '../presenters/toasts.ts';
 
-const props = (over: Partial<ToastsProps> = {}): ToastsProps => ({ toasts: [], waiting: [], more: 0, blocked: false, arrived: null, update: null, whatsNew: null, join: null, phoneUndo: null, phoneLaunches: [], ...over });
+const props = (over: Partial<ToastsProps> = {}): ToastsProps => ({ toasts: [], attention: [], blocked: false, arrived: null, update: null, whatsNew: null, phoneUndo: null, phoneLaunches: [], ...over });
 const batch = { id: 'b1', head: '5 時間の使用制限', count: '2 件', rows: [{ id: 's1', name: '調査', busy: true }, { id: 's2', name: '（名前なし）', busy: false }] };
 
 function mount(p: ToastsProps) {
