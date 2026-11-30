@@ -3303,7 +3303,7 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
 
 ### 止まっている理由（許可待ちと使用制限）
 
-0.5.0 で入れた（試作は scratchpad の stop-reason-proto で、利用者が「推す組み合わせ」を 2026-10-12 に了承した）。
+0.5.0 で入れた（試作は Claude Code の一時の作業フォルダの stop-reason-proto で、利用者が「推す組み合わせ」を 2026-10-12 に了承した）。
 並列で回していると、ツールの許可を求めたまま止まった会話と、使用制限で止まった会話を見落とす。
 そこで、止まっている理由を状態の語に足し、どの画面でも見分けられるようにする（shared の `stopReason.ts` の `stopReasonOf`）。
 
@@ -3679,7 +3679,7 @@ hangar が起動するセッションには、`--append-system-prompt` で短い
 
 指示は 3 つの段に分け、辞書の 3 つの鍵に置く（`launch/injection.ts`、2026-10-13 の決定）。
 起動のときは、段ごとに分けたまま driver に渡す（`renderInjectionEntries`、「Claude Code に固有の部分」の節）。
-常に足す段（`launch.injection.body`）、区切りの問いの段（`launch.injection.status`）、ターンの意図と短い手の説明の段（`launch.injection.live`）である。
+常に足す段（`launch.injection.body`。MCP の道具の案内に続けて、claude などのエージェントをシェルや tmux から直接起動すると hangar の一覧に通常の会話として表示され、未読と通知の対象になること、補助の会話は `create_session` の `silent: true` で起動し、サブエージェントに起動を頼むときも同じ指示を渡すことを 1 文で書く。Codex と opencode の最小限（`launch.injection.codex.minimal`、`launch.injection.opencode.minimal`）にも同じ文を入れる。2026-11-30）、区切りの問いの段（`launch.injection.status`）、ターンの意図と短い手の説明の段（`launch.injection.live`）である。
 後の 2 つは設定の `askStatusAtEnd` と `liveHints` で入り切りし、どちらも既定は入りである（鍵の無い古い設定も入りとして読む）。
 
 4 つめの段として、`notify_user` で利用者に知らせる段（`launch.injection.notify`）を足す（Codex と opencode の最小限には、それぞれ `launch.injection.codex.notify` と `launch.injection.opencode.notify`）。
@@ -3806,20 +3806,20 @@ Paused は自動で止めない（#206）ので、戻る時点が来たときに
 「まだ続ける」を選ばれたら、利用者がもう一度終わりを告げるか、外の出来事を待つと言うまで聞き直させない。迷ったら聞かない。
 聞かないときは要約の進捗を正直に書かせ、外の出来事を待つことが明らかなときだけ、日付つきの Paused の確定なしの提案を出させる。
 
-予定や出来事による自動の実行と、別の会話から起動した会話には、答える人がいない。
+予定や出来事による自動の実行には、答える人がいない。
 区切りの問いで止まると、その会話はそこから進まない。
-そこで、起動元を指示の組み立てに渡し（`LaunchParams` の `launchedBy`、`schedule` か `session`）、区切りの問いの段と知らせ方を聞く段の代わりに、無人の段（`launch.injection.unattended`、Codex と opencode の最小限は AskUserQuestion の語を持たない `launch.injection.unattendedText`）を足す（2026-11-18）。
+そこで、起動元を指示の組み立てに渡し（`LaunchParams` の `launchedBy`、`schedule` か `session`。無人の段を持つのは `schedule` だけ）、区切りの問いの段と知らせ方を聞く段の代わりに、無人の段（`launch.injection.unattended`、Codex と opencode の最小限は AskUserQuestion の語を持たない `launch.injection.unattendedText`）を足す（2026-11-18）。
 無人の段は、問いでターンを終えず、決めかねることは妥当な方を選んで理由を書き、区切りでは要約と確定なしの提案で終えるよう頼む。Paused で提案するときはリマインダーの日付を付けさせる。
 `askStatusAtEnd` を切っていても足す。止まらないための段だからである。
 `schedule` は予定の起動（`schedule/launch.ts`、出来事の起動も同じ道）が付ける。
-`session` は、MCP の `create_session` を会話から呼んだとき（引き継ぎの `handoff` を除く）と、ほかの PC の会話から頼まれた起動（`peer/launchInbox.ts`、画面からの頼みは除く）で付ける。
+`session` は、記録と親子の表示、別の PC への頼みのために残す印で、指示は人が起動した会話と同じに組む。MCP の `create_session` を会話から呼んだとき（引き継ぎの `handoff` を除く）と、ほかの PC の会話から頼まれた起動（`peer/launchInbox.ts`、画面からの頼みは除く）で付ける。
 画面、スマホ、共通の URL からの起動には付けない。
 再開（予定が止まった会話を起動してから送るときを含む）には付けない。もとは人が始めた会話で、そのあと人が続けることが多いからである。
 予定から起動した会話には、あとから人が話しかけてくることがある（2026-11-21、前夜の準備の会話に、終わったあとで利用者が「このセッションは？」と聞いた）。
 無人の段のままだと、人がいても区切りの問いが出ない。
 そこで `schedule` の起動では、無人の段の後ろに「最初の依頼は予定が送ったもので、ユーザーが自分で話しかけてきたら、それ以降は区切りの問いの決まりに従う」の 1 文（`launch.injection.unattendedHumanJoins`）を足し、続けて区切りの問いの段（`status`）も足す。`askStatusAtEnd` を切っていれば、どちらも足さない。
-`session` の起動には足さない。親の会話が `send_to_session` で動かすので、人の発言と見分けられないからである。
-無人の起動の run（`runs.launch_params` の `launchedBy`）の中で出した確定なしの提案は、新しい発言では外さない（`sessions/states.ts` の `clearOnNewPrompt`）。
+`session` の起動には無人の段を足さず、区切りの問いの段と知らせ方を聞く段を、画面から起動した会話と同じに足す（2026-11-30 の決定）。2026-11-18 から 2026-11-30 までは、別の会話から起動した会話にも無人の段を足していたが、別の会話から人に聞くために起動した会話が区切りの問いを出せなかった。親の会話が `send_to_session` で動かす会話でも、人が話しかけることがあるため、人が起動した会話と同じ決まりにする。
+予定の起動の run（`runs.launch_params` の `launchedBy` が `schedule`）の中で出した確定なしの提案は、新しい発言では外さない（`sessions/states.ts` の `clearOnNewPrompt`）。
 人が見る前に出た提案なので、来た人の一言で消すと、人は一度も見られないからである。見るのは提案の時刻までに始まった最後の run で、そのあと人が再開した run の提案は今までどおり外す。
 残した提案は、次の提案か、人の判断（選ぶ・却下）で置き換わる。
 この指示は hangar が `--append-system-prompt` で起動する会話に渡る。ターミナルで claude.zsh から起動した claude も hangar の run になるので、同じ指示を受け取る。
@@ -4668,7 +4668,7 @@ GitHub の検索、`gh`、ブラウザは差し替えの口から偽物を渡す
 
 ## エディタの選択
 
-「<名前> で開く」と、変更したファイルの行から開くときに使うエディタを、利用者が選ぶ（0.5.0。試作は scratchpad の editor-git-proto の推す組み合わせ、利用者が了承）。
+「<名前> で開く」と、変更したファイルの行から開くときに使うエディタを、利用者が選ぶ（0.5.0。試作は Claude Code の一時の作業フォルダの editor-git-proto の推す組み合わせ、利用者が了承）。
 選べるのは表のエディタ（VS Code、Cursor、Windsurf、Zed、IntelliJ IDEA、WebStorm）と任意のコマンドである。
 
 ### 知らせ方の決まり（案 S）
@@ -4748,7 +4748,7 @@ run が居なくなったターン、休みの会話、統括の会話には出�
 - 保存の段：ユーザーが知らせ方を言ったら、場面と出し先に直して `set_notify_preference` で保存し、保存した決まりを読み返して伝える。触れていない出し先は、今の決まりのまま渡す。今の決まりは、起動のときに指示文へ差し込む。
 - 聞く段：決まりが未設定のときだけ入れる。最初の返答の終わりに、依頼が済んだかどうかに関係なく必ず 1 度、AskUserQuestion で「どんなときに知らせてほしいか」を聞く。
   「このセッションをどうしますか」の段（終わりを告げたとき、外の出来事を待つと言ったとき、このセッションでやることが残っていないと判断したときに聞く）は当てはまらないと書き添える。
-  人のいない起動（`launchedBy`）では、この段を入れない。
+  予定や出来事の起動（`launchedBy` が `schedule`）では、この段を入れない。
   auto mode の会話では、この断りが無いと区切りでない最初のターンで聞かないことがあった（Sonnet で 4/6、断りを足すと 6/6）。答えは保存の段に従って保存する。決まりがあれば、この段は入れない。
 
 Codex と opencode の最小限の指示にも、同じ趣旨の段を足す（`launch.injection.codex.notify`、`launch.injection.opencode.notify`）。
