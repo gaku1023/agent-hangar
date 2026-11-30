@@ -11,6 +11,8 @@ import { VoiceHelper, resolveVoiceBin } from '../voice/helper.ts';
 import { VoiceService } from '../voice/service.ts';
 import { PlamoTranslator, realPlamoDeps } from '../translate/plamo.ts';
 import { TranslateService } from '../translate/service.ts';
+import { bootRam } from './ram.ts';
+import type { IdleUnloadWatch } from '../provider/opencode/localModels/idleUnload.ts';
 import { toSettingsDto } from '../http/routes/settings.ts';
 import { attachPeerChatSocket } from '../peer/chat/wire.ts';
 import { readDropImage } from '../peer/chat/viewImage.ts';
@@ -127,6 +129,8 @@ export function bootHttp(p: {
   /** 外のできごとで動く結び付けの流れと、閉じている間に溜まったできごとを流す部品（#563）。 */
   events: AppDeps['events'];
   opts: Pick<StartOptions, 'uiDist'>; serverDir: string;
+  /** 使っていない LM Studio のモデルの監視（server.ts で作る）。RAM の外す順に、最後に使った時刻を読む。 */
+  idleUnload?: Pick<IdleUnloadWatch, 'lastUsedAt'>;
   /** 別の PC への起動の承認待ち（boot/peer.ts）。渡せば、承認の口と、MCP からの承認待ちの預け口を持つ。 */
   peer?: Pick<PeerParts, 'syncNow'>;
   /** ほかの PC の会話の頼みを受ける部品（boot/peerChat.ts）。渡せば、bootstrap が保留を運ぶ。 */
@@ -269,9 +273,11 @@ export function bootHttp(p: {
     },
   });
   const peerCallOf = (): PeerCallDeps => ({ link: () => (sync.canCarryPeer() ? sync.peerLink() : null), workerOk: () => sync.canCarryPeer(), workerCompat: () => sync.workerCompat(), creator: () => sync.creator(), version: VERSION });
+  const ram = bootRam({ home: home.home, settings: () => settings.current, translator: plamo, voice, isSessionRunning: (id) => p.opencode.serves.get(id) !== null, idleUnload: p.idleUnload });
   const app = createApp({
     voice,
     translate,
+    ram,
     orchestratorKeeper: orchestrator,
     peerChat,
     remoteShell,

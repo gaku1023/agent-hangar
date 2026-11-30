@@ -167,6 +167,20 @@ export class PlamoTranslator {
     this.timer.unref?.();
   }
 
+  /** RAM の項目の元。hangar が起動したサーバが居れば、その pid と最後に使った時刻、使用中（起動中、訳している、待ちがある）かを返す。 */
+  ramInfo(): { pid: number; lastUsedAt: number | null; busy: boolean } | null {
+    if (!this.owned) return null;
+    return { pid: this.owned.pid, lastUsedAt: this.lastUsed > 0 ? this.lastUsed : null, busy: this.starting !== null || this.working || this.waiting.length > 0 };
+  }
+
+  /** RAM の手動の停止。使用中なら止めず false。 */
+  stopForRam(): boolean {
+    if (!this.owned || this.starting || this.working || this.waiting.length > 0) return false;
+    this.deps.log?.('translate: stopping plamo-translate server for RAM');
+    this.stopOwned();
+    return true;
+  }
+
   /** hangar の終わり。見回りを止め、hangar が起動したサーバを止める。 */
   stop(): void {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }

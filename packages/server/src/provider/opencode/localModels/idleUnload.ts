@@ -29,6 +29,8 @@ const keyOf = (e: Pick<LedgerEntry, 'origin' | 'instanceId'>): string => `${e.or
 export class IdleUnloadWatch {
   /** instance ごとに、どの会話も動いていないと見始めた時刻。 */
   private readonly idleSince = new Map<string, number>();
+  /** instance ごとに、最後に使っていると見た時刻（RAM の外す順に使う）。使う会話が動いているあいだは見るたびに進み、初めて見たときは、その時刻から数える。 */
+  private readonly lastUsed = new Map<string, number>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy = false;
 
@@ -40,6 +42,11 @@ export class IdleUnloadWatch {
       this.tick().catch((e: unknown) => { (this.deps.log ?? console.warn)(`[idle-unload] ${e instanceof Error ? e.message : String(e)}`); });
     }, IDLE_UNLOAD_POLL_MS);
     this.timer.unref();
+  }
+
+  /** 記録のモデルを最後に使った時刻。まだ見ていなければ null。 */
+  lastUsedAt(e: Pick<LedgerEntry, 'origin' | 'instanceId'>): number | null {
+    return this.lastUsed.get(keyOf(e)) ?? null;
   }
 
   stop(): void {
@@ -62,6 +69,9 @@ export class IdleUnloadWatch {
     const entries = readLedger(this.deps.home);
     const live = new Set(entries.map(keyOf));
     for (const k of this.idleSince.keys()) if (!live.has(k)) this.idleSince.delete(k);
+    for (const k of this.lastUsed.keys()) if (!live.has(k)) this.lastUsed.delete(k);
+    const seenAt = (this.deps.now ?? Date.now)();
+    for (const e of entries) if (e.sessions.some((s) => this.deps.isRunning(s)) || !this.lastUsed.has(keyOf(e))) this.lastUsed.set(keyOf(e), seenAt);
     if (minutes <= 0) { this.idleSince.clear(); return; }
     const now = (this.deps.now ?? Date.now)();
     for (const e of entries) {

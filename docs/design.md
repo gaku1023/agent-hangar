@@ -11958,6 +11958,18 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
 - コピー：訳は端末の本物の文字なので、xterm の選択（Option を押したドラッグ）ではそのまま写る。普通のドラッグは中のアプリ（Claude Code の選択、tmux のコピーモード）に渡り、アプリは英語の本文を OSC 52 でコピーしてくる。そこで、ドラッグの範囲（マス）を画面の側で覚えておき（`runtime/dragCells.ts`）、放してから 3 秒以内に到着したコピーで、その範囲が訳を書いた行にかかっていれば、範囲のマスの文字（訳）に取り直してクリップボードに書く。同じ返答の中の続く行は改行を挟まずにつなぎ、字下げは落とす。訳の行にかからないドラッグのコピーは、そのまま書く。
 - 外すとき（設定を切った、タブを閉じた）は、書いた訳を英語に戻しておく。
 
+## RAM
+
+ローカル AI の使用量を測り、上限を決められるようにする（決定は `docs/superpowers/specs/2026-11-30-local-model-memory/spec.md`）。この節は土台（測る、選ぶ、止める、設定、API）を書く。起動前の準備と翻訳の起動への上限の適用、30 秒ごとの監視、画面は別に足す。
+
+- 項目（`shared/src/ram.ts` の `RamItem`）：種類は translate、lmstudio、voice、engine。hangar が起動したもの（owned）と、外のもの（手でロードしたモデル、VOICEVOX・AivisSpeech のエンジン）を同じ形で並べる。各項目は量（bytes）、使用中（busy）、最後に使った時刻（lastUsedAt）を持つ。`RamSnapshot` は物理メモリ、上限（バイト、なしは null）、項目、測った時刻。
+- 測り方（`server/src/ram/measure.ts`）：macOS は `footprint -p <pid> --format bytes` の phys_footprint、Windows はプロセスの作業セット（PowerShell の `Get-Process`）、Linux は `/proc/<pid>/status` の VmRSS。LM Studio は `lms ps --json` のモデルごとの大きさで、推論の子プロセスの量は使わない。外のエンジンは待ち受けのポート（VOICEVOX は 50021、AivisSpeech は 10101）から pid を引く（macOS と Linux は `lsof`、Windows は `Get-NetTCPConnection`、失敗したら `netstat -ano`）。測れないものは項目に入れない。物理メモリは `os.totalmem()`。
+- 項目の集め方（`ram/collector.ts`）：翻訳は `PlamoTranslator.ramInfo()`（hangar が起動したサーバの pid、最後に訳した時刻、起動中・訳している・待ちがあるなら使用中）。hangar-voice は `VoiceService.ramInfo()`（補助の pid、最後に使った時刻、聞いている・話している間は使用中）。LM Studio は、記録（`opencode/local-models.json`）にある instance だけを owned とし、使用中はその記録の会話が動いているか、最後に使った時刻は `IdleUnloadWatch.lastUsedAt()`（使う会話が動いていると見た最後の時刻。初めて見たときはその時刻から数える）。
+- 外す順（`ram/evictions.ts` の `pickEvictions`）：owned で使用中でないものを、最後に使った時刻の古い順（null は最古）に選び、合計に必要な量を足して上限以下になった所で止める。全部選んでも足りなければ何も外さず断る（`refuse`）。すでに収まっていれば空。
+- 設定 `ramLimitGb`（GB、null は上限なし、既定は null）：この PC だけの設定で、同期しない（`HANGAR_PREF_KEYS` に入れない）。1 から物理メモリの GB までの整数に丸める。MCP の `update_settings` では確認つきの項目。
+- 断りの型（`RamLimitRefusal`）：`{ code: 'ram-limit', limitBytes, totalBytes, needBytes, model? }`。
+- API：`GET /api/ram` は `RamSnapshot`。`POST /api/ram/stop { id }` は、owned で使用中でない項目を止め（翻訳は `stopForRam`、hangar-voice は `VoiceService.stopForRam`、LM Studio は既存のアンロードの口と記録の削除）、止めた後の `RamSnapshot` を返す。owned でないか使用中なら 409、知らない id は 404。本文は `{ code: 'conflict' | 'missing' }`。
+
 ## 決めた前提と未決事項
 
 インタビューで問わず、筆者が埋めた前提を列挙する。

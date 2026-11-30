@@ -19,7 +19,7 @@ const REPLY_SPEAK_MAX_MS = 60_000;
 const HINTS_EVERY_MS = 10_000;
 
 export type VoiceServiceDeps = {
-  helper: Pick<VoiceHelper, 'start' | 'send' | 'stop' | 'status' | 'on' | 'off'>;
+  helper: Pick<VoiceHelper, 'start' | 'send' | 'stop' | 'status' | 'on' | 'off'> & { pid?: number | null };
   /** 補助の実行ファイルがあるか（resolveVoiceBin が null でないか）。無ければ available は偽のまま。 */
   hasHelper: boolean;
   settings: () => { voice: VoiceSetting; orchestratorSessionId: string | null };
@@ -49,6 +49,8 @@ export class VoiceService {
   private models: { state: VoiceModelState; progress: number } = { state: 'missing', progress: 0 };
   private started = false;
   private helperStarted = false;
+  /** 補助を最後に使った時刻（RAM の外す順に使う）。 */
+  private lastUsedAt: number | null = null;
   private listening = false;
   private hints: string[] = [];
   private hintsAt = 0;
@@ -103,6 +105,22 @@ export class VoiceService {
     this.started = false;
     this.deps.helper.off('event', this.onHelperEvent);
     await this.deps.helper.stop();
+  }
+
+  /** RAM の項目の元。補助が動いていれば pid と最後に使った時刻、使用中（聞いている、話している）かを返す。 */
+  ramInfo(): { pid: number; lastUsedAt: number | null; busy: boolean } | null {
+    const pid = this.deps.helper.pid ?? null;
+    if (!this.helperStarted || pid === null) return null;
+    return { pid, lastUsedAt: this.lastUsedAt, busy: this.phase !== 'off' || this.speakingId !== null };
+  }
+
+  /** RAM の手動の停止。使用中なら止めず false。次に使うときは起動し直す。 */
+  async stopForRam(): Promise<boolean> {
+    if (!this.helperStarted || this.phase !== 'off' || this.speakingId !== null) return false;
+    await this.deps.helper.stop();
+    this.helperStarted = false;
+    this.listening = false;
+    return true;
   }
 
   /** 設定の voice が変わった。常に聞くなら補助を起動し、聞く状態と語彙のヒントを合わせる。 */
@@ -226,6 +244,7 @@ export class VoiceService {
 
   private ensureHelper(): boolean {
     if (!this.deps.hasHelper) return false;
+    this.lastUsedAt = this.now();
     if (!this.helperStarted) {
       this.helperStarted = true;
       this.deps.helper.start();

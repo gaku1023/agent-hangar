@@ -237,7 +237,18 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   try { if (dropStaleWakes(home.db) > 0) void eventHooks.sweep(); } catch (e) { console.error('[event] could not sweep stale wakes', e instanceof Error ? e.constructor.name : typeof e); }
   watchWakeScope(home.db, () => { void eventHooks.sweep(); }, (e) => { console.error('[event] could not drop wakes', e instanceof Error ? e.constructor.name : typeof e); });
   const eventBindings = new EventBindingService({ db: home.db, deviceId: home.device.id, hooks: eventHooks, enabled: () => eventTriggerOf(home.settings.current), changed: () => { mobile.settingsChanged(); }, language: () => home.language() });
-  const web = bootHttp({ home, delivery, sync, indexing, listening, runs, summary, trash, takeover, opencode, mobile, codex, peerChat, orchestratorFeed, peer, events: { bindings: eventBindings, dispatcher: eventDispatcher }, schedules: { runNow: (id) => schedules.runNow(id), deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }) }, opts, serverDir });
+  // 使っていない LM Studio のモデルを外す監視（provider/opencode/localModels/idleUnload.ts）。RAM の項目が最後に使った時刻を読むので、HTTP より先に作る。動かすのは起動の手続きの終わり。
+  const idleUnload = new IdleUnloadWatch({
+    home: home.home,
+    minutes: () => idleUnloadOf(home.settings.current),
+    isRunning: (id) => opencode.serves.get(id) !== null,
+    announce: (model, minutes) => {
+      const tr = translatorOf(home.language);
+      const time = minutes % 60 === 0 ? tr('launchPrep.idleUnload.spanHours', { n: minutes / 60 }) : tr('launchPrep.idleUnload.spanMinutes', { n: minutes });
+      delivery.hub.broadcast({ type: 'toast', level: 'info', message: tr('launchPrep.idleUnload.done', { model, time }) });
+    },
+  });
+  const web = bootHttp({ idleUnload, home, delivery, sync, indexing, listening, runs, summary, trash, takeover, opencode, mobile, codex, peerChat, orchestratorFeed, peer, events: { bindings: eventBindings, dispatcher: eventDispatcher }, schedules: { runNow: (id) => schedules.runNow(id), deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }) }, opts, serverDir });
 
   // 起動の手続き。実行中の一覧、索引とプロジェクト、run の順に動かし始める。
   boot.mark('wire');
@@ -255,17 +266,6 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   const contextFill = createContextBackfill(home.db, { onError: (e) => { console.error('[index] context backfill failed', e instanceof Error ? e.constructor.name : typeof e); } });
   contextFill.start();
   summary.startAutoDone();
-  // 使っていない LM Studio のモデルを外す監視（provider/opencode/localModels/idleUnload.ts）。
-  const idleUnload = new IdleUnloadWatch({
-    home: home.home,
-    minutes: () => idleUnloadOf(home.settings.current),
-    isRunning: (id) => opencode.serves.get(id) !== null,
-    announce: (model, minutes) => {
-      const tr = translatorOf(home.language);
-      const time = minutes % 60 === 0 ? tr('launchPrep.idleUnload.spanHours', { n: minutes / 60 }) : tr('launchPrep.idleUnload.spanMinutes', { n: minutes });
-      delivery.hub.broadcast({ type: 'toast', level: 'info', message: tr('launchPrep.idleUnload.done', { model, time }) });
-    },
-  });
   idleUnload.start();
   // ここまでで既存のセッションの紐づけは済んでいる。以後に現れた未分類だけを知らせる。
   home.life.started = true;

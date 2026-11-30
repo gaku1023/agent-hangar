@@ -173,3 +173,31 @@ describe('findPlamoTranslate', () => {
     } finally { fs.rmSync(home, { recursive: true, force: true }); }
   });
 });
+
+describe('RAM の口（ramInfo と stopForRam）', () => {
+  it('起動した後は pid と最後に使った時刻を返し、使用中でなければ止められる', async () => {
+    const w = world();
+    const tr = new PlamoTranslator(w.deps);
+    expect(tr.ramInfo()).toBeNull();
+    expect(tr.stopForRam()).toBe(false);
+    await tr.translate('Hello world');
+    expect(tr.ramInfo()).toEqual({ pid: 100, lastUsedAt: w.clock.t, busy: false });
+    expect(tr.stopForRam()).toBe(true);
+    expect(w.killed).toEqual([100]);
+    expect(tr.ramInfo()).toBeNull();
+  });
+
+  it('訳している間は busy で、止めない', async () => {
+    const w = world();
+    const tr = new PlamoTranslator(w.deps);
+    await tr.translate('Hello world');
+    let release: (() => void) | undefined;
+    w.deps.call = () => new Promise<string>((r) => { release = () => { r('x'); }; });
+    const p = tr.translate('Another sentence');
+    await vi.waitFor(() => expect(tr.ramInfo()?.busy).toBe(true));
+    expect(tr.stopForRam()).toBe(false);
+    await vi.waitFor(() => { expect(release).toBeTypeOf('function'); });
+    release?.();
+    await p;
+  });
+});
