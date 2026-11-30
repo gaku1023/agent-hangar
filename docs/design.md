@@ -4409,6 +4409,7 @@ Done・Paused は画面で戻せ、何も失われないので、承認のバナ
   worktree（claude の `--worktree` に渡す名前）と add_dirs（`--add-dir`）は Claude Code だけのもので、Codex と opencode に付けると `start` が `optionUnsupported` で断る（UI の新規ダイアログは確認を出さないので、断られるのは API と MCP だけである）。知らない agent と、設定で有効でない agent は、黙って Claude Code にせず、start の前に断る。opencode の model は provider/model の形で渡す。
   - account（Claude Code のときだけ）：省くと、呼んだセッション（セッション別 URL）がこの PC で最後に使ったアカウントを引き継ぐ。「別セッションを起動して」と頼んだ会話と同じ枠で続けるためで、ヘッダで選んでいるアカウントは最後に画面で選んだものにすぎない。ほかの PC の run は見ない（`RunAccounts.accountFor` と同じ）。共通の URL から呼ばれたとき、この PC で動かしたことが無いとき、そのアカウントが消えたときは、いま選んでいるアカウントにする。明示されたら名前か id で引き、知らないものは使える名前を添えて断る。opencode と Codex に渡されたら断る。結果には使ったアカウントの名前を添える。
 - `set_session_summary({ session_id?, title, one_liner, body, state, next_steps })`。
+- `mute_session({ session_id?, muted? })`：会話をミュートにする（2026-11-30）。`session_id` を省くと呼んだ会話で、セッション別 URL からもほかの会話を指せる。`muted` を省くと true で、false なら解除する。画面の `POST /api/sessions/:id/mute` と同じ `setSessionMuted` を通すので、ミュートにしたら残っていた未読を消す。印は同期の事実なので別の PC の会話にも付けられる。同じ向きの呼び直しでは何も書かない。返り値は `{ session_id, muted }`。
 - `snooze_until_done({ session_id?, snoozed? })`：会話を完了までスヌーズする（2026-11-30）。`session_id` を省くと呼んだ会話で、`propose_session_status` と同じくセッション別 URL からもほかの会話を指せる。`snoozed` を省くと true で、false ならすぐ解除する。印は同期の事実なので別の PC の会話にも付けられ、戻す判定はその会話を動かしている PC が行う（「未読に戻す、ピン留め、完了までスヌーズ、ミュート」の節）。同じ向きの呼び直しでは何も書かない。`snoozed` が true のときは、会話が `running` か `aside` でなければ断る（休み、入力待ち、終了は戻らないため。手元は live、別の PC は同期で届いたロックの live と aside で読み、読めなければ断る）。false はいつでも通す。返り値は `{ session_id, snoozed }`。
 - `stop_session({ session_id })`：この PC で動いているそのセッションの run を、UI の停止（`DELETE /api/runs/:id`）と同じ `RunManager.kill` で止める。session_id から run を引く口は `ToolDeps.runs.aliveRun` である。
   動いていない会話と、ほかの PC で動く会話（その PC の名前を添える）、呼んだセッション自身（呼び出しの途中で自分が落ちるため）は、分かる文で断る。聞かずに使ってよい。
@@ -6526,7 +6527,7 @@ Done、Paused、Archived でも、開くまで残る。会話を削除すると�
 
 **ミュート**（静かな会話、2026-11-21）は、ミュートした時刻を `session_states.muted_at`（版 68、事実の時刻は `muted_changed_at`）に置き、ピン留めと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionMuted`、`POST /api/sessions/:id/mute`）。
 メニューには「ミュートする」を出さない（2026-11-30。画面からミュートするのは、次の完了までスヌーズに置き換えた）。ミュート中の会話にだけ、これまでどおり「ミュートを解除する」を出す。ミュート中は「未読に戻す」を出さない。
-ミュートは MCP の `create_session` の `silent: true` で起動した会話にだけ付く（試験や監視用の補助の会話のため）。
+ミュートは MCP から付ける（試験や監視用の補助の会話のため）。起動のときは `create_session` の `silent: true`、起動した後は `mute_session`（`session_id` を省くと呼んだ会話、`muted` を省くと true で、false なら解除。別の PC の会話にも付けられる）である。
 ミュートした会話は、未読の数、OS の通知、スマホの通知を一切出さない。止めるのは `live/unread.ts` の入口の 1 か所である。`addUnread` は積まずに 0 を返し、`noteUnread` と `noteUnreadReady` は、起動（`boot/runs.ts`）が渡した判定（`guardMutedUnread`。ミュートかスヌーズなら真、`isSessionSilenced`）で真になった会話を購読へ渡さない。どの道（notify_user、ターンの終わり、保留、別の PC の問い）から来ても、ここで止まる。
 入力待ちと許可待ちの OS の通知（`sessions/stopNotices.ts`）も出さず、スマホの受信箱の素（`mobile/feed.ts`）では入力待ちを idle として載せる。スマホの通知は要対応に新しく入った会話から出るためである。画面の入力待ち（`awaitsAnswer`）にも数えない。
 ミュートしたときは、残っていた未読を消す。
