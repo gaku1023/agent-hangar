@@ -1,4 +1,5 @@
 import type { RemoteTabDto, SessionLockDto } from '@agent-hangar/shared';
+import type { AwayDto, HeldAskDto } from '@agent-hangar/shared';
 import type { EventBindingDto, HeldEventDto, PrClaimDto, ScheduleDto } from '@agent-hangar/shared';
 import type { DeleteApprovalDto, PeerChatDevice, PeerChatQueued, PeerDeviceDto } from '@agent-hangar/shared';
 import { liveFilterOf, liveWithLimit, quietLive, remoteAsideOf, remoteLiveOf, sessionLiveFilter, shownLive, shownReason, type LiveFilter, type PermissionAskDto, type StopReason } from '@agent-hangar/shared';
@@ -129,6 +130,10 @@ export type Store = {
    * 起動のあとと、サーバの events.held を受けたときに読む。
    */
   heldEvents: HeldEventDto[];
+  /** 任せる（離席）の状態。GET /api/away と away.changed で入る。まだ読めていなければ null（ボタンを出さない）。 */
+  away: AwayDto | null;
+  /** 推奨の案で仮に進んだ質問（全 PC の分）。GET /api/held と held.changed（全件）で入る。 */
+  heldAsks: HeldAskDto[];
   /** 事後要約に失敗したセッションと、その理由。次に作り始めるか、作れたら消える。bootstrap は運ばないので、取り直しても残す。 */
   summaryFailed: Record<string, string>;
   // 設定画面に入ったときだけ読む値。
@@ -260,7 +265,7 @@ export function initialStore(): Store {
     search: { params: null, result: null, loading: false }, index: { phase: 'idle', done: 0, total: 0 },
     todos: {}, instructions: {}, artifacts: {}, artifactAddError: null, summaryPending: {}, summaryFailed: {},
     usageAggregate: null, statusline: null, shellHook: null, summarizerTest: null,
-    cloudUsage: null, sync: null, deleteApprovals: [], peerQueued: {}, peerDelivered: {}, remoteTabs: {}, remoteHosts: {}, peerChat: {}, peerAnswered: {}, localAsks: {}, orchestrator: emptyOrchestrator(), voice: null, voiceCatalog: null, schedules: [], eventTrigger: EMPTY_EVENT_TRIGGER, heldEvents: [], devices: [], configSync: null, configDetail: EMPTY_CONFIG_DETAIL,
+    cloudUsage: null, sync: null, deleteApprovals: [], peerQueued: {}, peerDelivered: {}, remoteTabs: {}, remoteHosts: {}, peerChat: {}, peerAnswered: {}, localAsks: {}, orchestrator: emptyOrchestrator(), voice: null, voiceCatalog: null, schedules: [], eventTrigger: EMPTY_EVENT_TRIGGER, heldEvents: [], away: null, heldAsks: [], devices: [], configSync: null, configDetail: EMPTY_CONFIG_DETAIL,
     retention: null, retentionPreview: null,
     readiness: null, setupGuide: null, compat: null, opencodeStatus: null, codexStatus: null, opencodeOptions: null, codexOptions: null, peers: null, launchPreps: {}, opencodeProviders: null, desktop: false, canRestoreHistory: false, accounts: null, notify: { available: false, on: false, blocked: false }, workspaceDirs: null, folderCandidates: null, workspaceChildren: null, pickedFolder: null, folderInspect: null, accountPreview: null, peerLogin: null, sharePreview: {},
     update: initialUpdate(),
@@ -382,6 +387,8 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
       return { ...store, todos };
     }
     case 'artifact.upsert': return sameValue(store.artifacts[ev.artifact.id], ev.artifact) ? store : { ...store, artifacts: { ...store.artifacts, [ev.artifact.id]: ev.artifact } };
+    case 'away.changed': return sameValue(store.away, ev.away) ? store : { ...store, away: ev.away };
+    case 'held.changed': return sameValue(store.heldAsks, ev.held) ? store : { ...store, heldAsks: ev.held };
     case 'sync.status': return sameValue(store.sync, ev.status) ? store : { ...store, sync: ev.status };
     case 'config.update': return sameValue(store.configSync, ev.configSync) ? store : { ...store, configSync: ev.configSync };
     case 'accounts.update': return sameValue(store.accounts, ev.accounts) ? store : { ...store, accounts: ev.accounts };

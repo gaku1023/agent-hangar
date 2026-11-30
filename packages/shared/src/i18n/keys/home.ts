@@ -118,4 +118,9 @@ export const homeKeys = {
   'home.ready.projects.choose': [],
   'home.ready.projects.create': [],
   'home.ready.projects.ok': ['n'],
+  'home.held.review': [],
+  'home.held.keep': [],
+  'home.held.change': [],
+  'home.held.openSession': [],
+  'home.held.region': [],
 } as const satisfies MessageSpec;

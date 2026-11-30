@@ -617,6 +617,9 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
           // 閉じている間に溜まったイベントの山は bootstrap が運ばない。
           // 使える PC では、起動のたびに読む。
           emit({ type: 'heldEvents.load' });
+          // 任せる（離席）の状態と、仮に進んだ質問。bootstrap は運ばないので、起動のたびに読む。
+          emit({ type: 'away.load' });
+          emit({ type: 'heldAsk.load' });
         }).catch(fail);
         return;
       case 'api.loadEvents': {
