@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { needsShell } from '../../../platform/exec.ts';
-import { spawnRun, type ProcRun } from '../../../platform/proc.ts';
+import { spawnRun, spawnRunAsync, type ProcRun, type ProcRunAsync } from '../../../platform/proc.ts';
 
 /**
  * `opencode serve` を 1 本起動し、認証つきの GET が 200 を返すまで待つ。
@@ -71,6 +71,7 @@ export function pickFreePort(): Promise<number> {
 }
 
 const treeKillRun = spawnRun(10_000);
+const treeKillRunAsync = spawnRunAsync(10_000);
 
 /**
  * serve をプロセスの木ごと止める。送れたら真。もう居なければ偽。
@@ -98,6 +99,18 @@ export function killGroup(pid: number, signal: NodeJS.Signals, platform: NodeJS.
   } catch {
     return false;
   }
+}
+
+/**
+ * killGroup の非同期版。Windows の taskkill を待つ間もイベントループを止めない（同期の taskkill は数百 ms 止める）。
+ * 戻り値の意味は killGroup と同じ。macOS と Linux は信号を送るだけで速いので、killGroup にそのまま任せる。
+ * 呼び手が await できる経路で使う。プロセスの終了処理のように同期でなければならない経路は killGroup を使う。
+ */
+export async function killGroupAsync(pid: number, signal: NodeJS.Signals, platform: NodeJS.Platform = process.platform, run: ProcRunAsync = treeKillRunAsync): Promise<boolean> {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  if (platform !== 'win32') return killGroup(pid, signal, platform);
+  if ((await run('taskkill.exe', ['/PID', String(pid), '/T', '/F'])).status === 0) return true;
+  return isProcessAlive(pid);
 }
 
 /**

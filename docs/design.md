@@ -1773,7 +1773,7 @@ cwd を渡すと、スレッドの cwd（`environments[0].cwd`、無ければ `c
 止め方は `stopAppServer` で、呼び手が TUI を先に閉じる前提である。
 app-server のプロセスのまとまりへ SIGTERM を送り、猶予（既定 5 秒）のあと SIGKILL する。
 孫（シェルの子、code mode の host）は SIGTERM で全部消える。interrupt だけでは孫が残るので、「止める」は app-server ごとにする。
-Windows は `killGroup` が `taskkill /T /F` で木ごと止める。token のファイルも消す。
+Windows は `killGroupAsync` が `taskkill /T /F` で木ごと止める（非同期で待ち、イベントループを止めない）。token のファイルも消す。
 
 起動は `provider/codex/launch.ts` の `launchCodexAppServer` が、opencode の serve と同じ待ち行列（`LaunchQueue`）で 1 本ずつ並べる。
 1 つの仕事は「起動して、/healthz が 200 を返し、initialize が通る」までで、つなげなければ起動したものを止めて投げる。
@@ -2063,6 +2063,7 @@ opencode 2.1.4 の serve は、同時に起動すると起動の途中で `SQLit
 止めるときは、serve の上で走っている会話（`GET /api/session/active` の鍵）を `POST /api/session/{id}/interrupt` で止め、SIGTERM を送り、3 秒で降りなければ SIGKILL を送る。
 TUI を閉じてもサーバ側の処理は続くので、信号の前に interrupt を送る。
 Windows には SIGTERM もまとまりへの信号も無いので、interrupt の後は `taskkill /PID <pid> /T /F` でプロセスの木ごと強制で止める（`spawn.ts` の `killGroup`）。
+同期の taskkill は待つ間イベントループを止めるので（実測で 1 回 100〜400 ms）、await できる経路（opencode の `terminate`、Codex の `stopAppServer`）は非同期版の `killGroupAsync` を使う。同期でなければならない経路（起動の失敗の後始末、残った serve の掃除など）は `killGroup` のままにする。
 穏やかに止める段は interrupt が受け持つ。
 `killGroup` は 0 以下の pid には何もしない。`process.kill` に 0 や負の数を渡すと、hangar 自身のまとまりに信号が到達するからである。
 hangar の終わりの後片付けでは、動いている run の会話の serve を残し、ほかの serve（選択肢とプロバイダーの問い合わせ、取り込み、起動の途中）をこの順で止める（「hangar を閉じたとき」）。

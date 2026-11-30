@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
 import { needsShell } from '../../platform/exec.ts';
-import { killGroup, pickFreePort, ServeStartError, SERVE_HOST } from '../opencode/serve/spawn.ts';
+import { killGroup, killGroupAsync, pickFreePort, ServeStartError, SERVE_HOST } from '../opencode/serve/spawn.ts';
 
 /**
  * `codex app-server` を 1 本起動し、JSON-RPC（WebSocket）でつなぐ（計画の B2、B2-PROBE.md）。
@@ -438,22 +438,22 @@ async function launchOnce(o: StartAppServerOptions, port: number, token: string,
 export type StopAppServerOptions = {
   /** SIGTERM のあと SIGKILL までの猶予。B2-PROBE では 5 秒以内に孫まで消えた。 */
   graceMs?: number;
-  kill?: (pid: number, signal: NodeJS.Signals) => boolean;
+  kill?: (pid: number, signal: NodeJS.Signals) => boolean | Promise<boolean>;
 };
 
 /**
  * app-server を止める。呼び手は先に TUI を閉じておく（app-server だけ先に止めると TUI が「Reconnecting to server…」で居残る）。
- * SIGTERM を（孫ごとプロセスのまとまりへ）送り、猶予のうちに終わらなければ SIGKILL。Windows は killGroup が木ごと強制で止める。
+ * SIGTERM を（孫ごとプロセスのまとまりへ）送り、猶予のうちに終わらなければ SIGKILL。Windows は killGroupAsync が木ごと強制で止める（待つ間もイベントループを止めない）。
  */
 export async function stopAppServer(p: AppServerProcess, o: StopAppServerOptions = {}): Promise<void> {
-  const kill = o.kill ?? ((pid, sig) => killGroup(pid, sig));
-  kill(p.pid, 'SIGTERM');
+  const kill = o.kill ?? ((pid, sig) => killGroupAsync(pid, sig));
+  await kill(p.pid, 'SIGTERM');
   const done = await Promise.race([p.exited.then(() => true), new Promise<boolean>((r) => { const t = setTimeout(() => r(false), o.graceMs ?? 5000); t.unref?.(); })]);
   if (!done) {
-    kill(p.pid, 'SIGKILL');
+    await kill(p.pid, 'SIGKILL');
     await p.exited;
   }
   // 頭が終わっても、まとまりの中に孫が残っていることがある。残りがあれば SIGKILL を重ねる（居なければ何も起きない）。
-  kill(p.pid, 'SIGKILL');
+  await kill(p.pid, 'SIGKILL');
   removeTokenFile(p.tokenFile);
 }

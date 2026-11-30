@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFakeOpencodeLog, readFakeOpencodeRequests, writeFakeOpencode } from '../../../../test/fake-opencode.ts';
 import { until } from '../../../../test/fake-opencode-events.ts';
 import { isWindows } from '../../../../test/platform.ts';
-import type { ProcRun } from '../../../platform/proc.ts';
+import type { ProcRun, ProcRunAsync } from '../../../platform/proc.ts';
 import { isAlive } from './registry.ts';
 import { serveEnv } from './env.ts';
-import { authHeader, killGroup, newServePassword, pickFreePort, startServe, type ServeProcess } from './spawn.ts';
+import { authHeader, killGroup, killGroupAsync, newServePassword, pickFreePort, startServe, type ServeProcess } from './spawn.ts';
 
 // 偽の opencode は、macOS と Linux は sh のスクリプトから exec で node に替わり、Windows は .cmd の包みを cmd.exe が読んで node を子に起動する。
 // Windows では serve の pid が cmd.exe のものになり、偽の opencode（node）はその子である。
@@ -124,6 +124,35 @@ describe('killGroup（Windows、偽の実行）', () => {
   it('整数でない pid には何も起動しない', () => {
     expect(killGroup(0, 'SIGTERM', 'win32', answering(0))).toBe(false);
     expect(killGroup(1.5, 'SIGTERM', 'win32', answering(0))).toBe(false);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('killGroupAsync（Windows、偽の実行）', () => {
+  const calls: { file: string; args: string[] }[] = [];
+  const answering = (status: number | null): ProcRunAsync => async (file, args) => { calls.push({ file, args }); return { status, stdout: '' }; };
+  beforeEach(() => { calls.splice(0); });
+
+  it('同期の版と同じく、taskkill で木ごと強制で止め、イベントループを止めない', async () => {
+    let settled = false;
+    const slow: ProcRunAsync = (file, args) => new Promise((r) => { calls.push({ file, args }); setTimeout(() => { settled = true; r({ status: 0, stdout: '' }); }, 20); });
+    const p = killGroupAsync(4242, 'SIGTERM', 'win32', slow);
+    expect(settled).toBe(false);
+    expect(await p).toBe(true);
+    expect(calls).toEqual([{ file: 'taskkill.exe', args: ['/PID', '4242', '/T', '/F'] }]);
+  });
+
+  it('taskkill が失敗したら、もう居ないなら偽', async () => {
+    expect(await killGroupAsync(999_999, 'SIGTERM', 'win32', answering(128))).toBe(false);
+  });
+
+  it('整数でない pid には何も起動しない', async () => {
+    expect(await killGroupAsync(0, 'SIGTERM', 'win32', answering(0))).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it.skipIf(isWindows)('macOS と Linux では信号を送る（居なければ偽）', async () => {
+    expect(await killGroupAsync(999_999, 'SIGTERM', process.platform, answering(0))).toBe(false);
     expect(calls).toEqual([]);
   });
 });
