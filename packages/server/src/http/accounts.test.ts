@@ -366,6 +366,59 @@ describe('peerUsage（この PC に無い名前のアカウントの、ほかの
   });
 });
 
+describe('peerLogins（ほかの PC の未ログインかログインの途中のアカウント）', () => {
+  const status = (extra: Record<string, unknown> = {}) => JSON.stringify({ accounts: [], agents: ['claude'], lan_ips: [], ssh_host_key: null, hangar_version: '0.24.0', ...extra });
+  const device = (id: string, name: string, o: { seen?: number; status?: string | null } = {}) => {
+    db.prepare('insert or replace into devices (id, name, platform, last_seen_at, updated_at, origin_device, status) values (?,?,?,?,?,?,?)')
+      .run(id, name, 'darwin', o.seen ?? Date.now(), 1, id, o.status === undefined ? status() : o.status);
+  };
+  const row = (dev: string, name: string, o: { loggedIn?: boolean; running?: boolean; url?: string | null; rejected?: number } = {}) => {
+    db.prepare('insert or replace into account_logins (id, device_id, agent, account_name, logged_in, email, plan, checked_at, updated_at, origin_device, login_running, login_url, login_rejected) values (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(`${dev}:claude:${name}`, dev, 'claude', name, o.loggedIn ? 1 : 0, o.loggedIn ? 'a@example.com' : null, o.loggedIn ? 'pro' : null, 1, 1, dev, o.running ? 1 : 0, o.url ?? null, o.rejected ?? 0);
+  };
+  const withDevice = (): AccountsDeps => ({ ...deps, deviceId: 'me' });
+
+  it('行が無ければ peerLogins を付けない', () => {
+    expect('peerLogins' in buildAccountsDto(withDevice())).toBe(false);
+  });
+  it('ログイン済みで途中でもない行は出さない。この PC の行も出さない', () => {
+    device('b', '別機');
+    row('b', '会社', { loggedIn: true });
+    row('me', '会社');
+    expect('peerLogins' in buildAccountsDto(withDevice())).toBe(false);
+  });
+  it('手元に無い名前でも、未ログインか途中の行を出す。途中ならログイン済みでも出す', () => {
+    device('b', '別機');
+    row('b', '研究室', { url: null });
+    row('b', '会社', { loggedIn: true, running: true, url: 'https://example.com/a', rejected: 1 });
+    expect(buildAccountsDto(withDevice()).peerLogins).toEqual([
+      { deviceId: 'b', deviceName: '別機', accountName: '会社', loggedIn: true, email: 'a@example.com', plan: 'pro', running: true, url: 'https://example.com/a', rejected: 1, reachable: true },
+      { deviceId: 'b', deviceName: '別機', accountName: '研究室', loggedIn: false, email: null, plan: null, running: false, url: null, rejected: 0, reachable: true },
+    ]);
+  });
+  it('reachable は、相手が online で、起動を受け、版が足りるときだけ真', () => {
+    row('b', 'a'); row('c', 'a'); row('d', 'a'); row('e', 'a');
+    device('b', 'ok');
+    device('c', 'offline', { seen: Date.now() - 60 * 60_000 });
+    device('d', 'refusing', { status: status({ accepts_launch: false }) });
+    device('e', 'outdated', { status: null });
+    const by = Object.fromEntries((buildAccountsDto(withDevice()).peerLogins ?? []).map((p) => [p.deviceName, p.reachable]));
+    expect(by).toEqual({ ok: true, offline: false, refusing: false, outdated: false });
+  });
+  it('devices に無い PC の行は、名前を出せないので出さない', () => {
+    row('ghost', 'a');
+    expect('peerLogins' in buildAccountsDto(withDevice())).toBe(false);
+  });
+  it('アカウントを外すと、この PC の共有の行を消す', async () => {
+    const loginShare = { remove: vi.fn(() => true) };
+    const local = new Hono();
+    accountsRoutes(local, { ...deps, loginShare });
+    const id = (await (await local.request('/accounts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '大学' }) })).json() as AccountsDto).accounts[1]!.id;
+    await local.request(`/accounts/${id}`, { method: 'DELETE' });
+    expect(loginShare.remove).toHaveBeenCalledWith('claude', '大学');
+  });
+});
+
 describe('リンクの修復（Claude）', () => {
   type Conflicts = { accountId: string; agent: string; entries: { name: string; kind: string; mine: { text: string | null }; shared: { text: string | null } }[]; error?: string };
   const raw = async (method: string, url: string, body?: unknown) => {

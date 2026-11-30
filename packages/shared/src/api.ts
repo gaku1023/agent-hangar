@@ -385,6 +385,8 @@ export type AccountLinkConflictDto = { code: 'account_link_conflict'; error: str
 /** sessions は、最初のアカウント以外で最後に動かしたセッションだけを載せる（セッションの id → アカウントの id）。載っていないものは最初のアカウントである。 */
 /** エージェントごとのアカウントの組。Claude は AccountsDto の直下、Codex は AccountsDto.codex に持つ。 */
 export type AgentAccountsDto = { currentId: string; accounts: AccountDto[]; sessions: Record<string, string> };
+/** ほかの PC のアカウントのうち、未ログインかログインの途中のもの（AccountsDto.peerLogins）。reachable は相手が online で、起動を受け、版が足りるとき。 */
+export type PeerLoginDto = { deviceId: string; deviceName: string; accountName: string; loggedIn: boolean; email: string | null; plan: string | null; running: boolean; url: string | null; rejected: number; reachable: boolean };
 export type AccountsDto = { currentId: string; accounts: AccountDto[]; sessions: Record<string, string>;
   /** Codex のアカウント。codexEnabled が切なら付けない。 */
   codex?: AgentAccountsDto;
@@ -394,7 +396,9 @@ export type AccountsDto = { currentId: string; accounts: AccountDto[]; sessions:
    * ローカルに無い名前の Claude のアカウントの使用率。キーはアカウントの名前で、ほかの PC が観測して共有表（account_usage）に書いた値である。
    * ほかの PC の会話の顔がローカルに無い名前のとき、計器をこの値で作る。行が無ければ項目ごと付けない。
    */
-  peerUsage?: Record<string, UsageDto> };
+  peerUsage?: Record<string, UsageDto>;
+  /** ほかの PC の Claude のアカウントのうち、未ログインかログインの途中の行（共有表 account_logins）。行が無ければ項目ごと付けない。この項目を知らない古いサーバは送らない。 */
+  peerLogins?: PeerLoginDto[] };
 /** 最初のアカウント（既定のディレクトリ）の id。 */
 export const PRIMARY_ACCOUNT_ID = 'primary';
 /**
@@ -1005,3 +1009,8 @@ export type SharePreviewDto = {
   files: { path: string; scope: 'user' | 'project' | 'local'; status: ShareFileStatus }[];
   mcp: { name: string; source: 'user' | 'local' | 'project'; transport: 'stdio' | 'http' | 'sse'; skipped?: ShareSkipReasonDto; envName?: string }[];
 };
+
+/** 設定の別の PC のアカウントのログインを頼む本体（POST /api/peer/account-login）。start は開始、code は承認ページのコードの送信（url は画面に出ていた URL）、cancel は中止。 */
+export type PeerLoginBody = { deviceId: string; account: string; op: 'start' | 'code' | 'cancel'; code?: string; url?: string };
+/** 別の PC のログインの頼みの答え。message は画面にそのまま出す文で、reason は断りの理由の印（code-rejected、code-mismatch など）である。 */
+export type PeerLoginOutcomeDto = { ok: true } | { ok: false; reason: string; message: string };
