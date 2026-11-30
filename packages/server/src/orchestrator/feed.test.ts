@@ -25,6 +25,7 @@ type World = {
   askIds: Map<string, string>;
   askReads: number;
   fed: number;
+  muted: Set<string>;
 };
 
 let w: World;
@@ -51,7 +52,7 @@ async function tick(ms: number): Promise<void> {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
-  w = { live: new Map(), enabled: true, inputEmpty: true, delivered: [], involved: new Set(), tokens: 10_000, graceEnded: [], fed: 0, askIds: new Map(), askReads: 0 };
+  w = { live: new Map(), enabled: true, inputEmpty: true, delivered: [], involved: new Set(), tokens: 10_000, graceEnded: [], fed: 0, askIds: new Map(), askReads: 0, muted: new Set() };
   feed = new OrchestratorFeed({
     orchestrator: () => ({ enabled: w.enabled, sessionId: 'orch' }),
     live: () => [...w.live.values()],
@@ -59,6 +60,7 @@ beforeEach(() => {
       const id = l.sessionId.replace(/^u-/, '');
       return { id, title: TITLES[id] ?? id };
     },
+    muted: (id) => w.muted.has(id),
     involved: (_self, id) => w.involved.has(id),
     reported: (_self, id) => { w.involved.delete(id); },
     inputEmpty: async () => w.inputEmpty,
@@ -91,6 +93,38 @@ afterEach(() => {
 const orchIdle = () => set('orch', { status: 'idle' });
 
 describe('出来事の送り込み', () => {
+  it('ミュートの会話の ask.permission・ask.question・turn.done・session.ended は出来事にならない', async () => {
+    w.muted.add('s1'); w.muted.add('s2'); w.muted.add('s3');
+    w.involved.add('s1'); w.involved.add('s3');
+    w.live.set('s3', row('s3'));
+    feed.onLiveChange();
+    waitPerm('s1');
+    set('s2', { status: 'waiting', waitingFor: 'question' });
+    set('s1', { status: 'idle' });
+    gone('s3');
+    await tick(5_000);
+    expect(feed.pending()).toEqual([]);
+    expect(w.delivered).toEqual([]);
+  });
+
+  it('スヌーズの会話は（ミュートではないので）今までどおり出る', async () => {
+    waitPerm('s1');
+    await tick(300);
+    expect(w.delivered).toEqual(['[hangar] イベント 1 件\n- ask.permission s1 「ログイン修正」 Bash']);
+  });
+
+  it('途中でミュートになった会話の渡していない出来事は渡さず、ミュートを解いても過去の分は出ない', async () => {
+    waitPerm('s1');
+    expect(feed.pending()).toHaveLength(1);
+    w.muted.add('s1');
+    feed.onLiveChange();
+    expect(feed.pending()).toEqual([]);
+    w.muted.delete('s1');
+    feed.onLiveChange();
+    await tick(5_000);
+    expect(w.delivered).toEqual([]);
+  });
+
   it('許可待ちになると 0.3 秒後に 1 通が統括へ渡る。文の形は見出しと 1 件 1 行で、命令の全文を含まない', async () => {
     waitPerm('s1');
     await tick(299);
