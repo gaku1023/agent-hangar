@@ -3,7 +3,8 @@ import type { UiAction, StatusFilter, Translate } from '@agent-hangar/shared';
 import { useBackgroundEmit, useEmit, type Emit } from '../action/chain.tsx';
 import { ACTIVE_LABEL, prNumberOf, returnOnLabel, returnOnRowLabel, STATUS_LABEL, type SessionRowProps } from '../presenters/row.ts';
 import type { ListItem } from '../presenters/listItem.ts';
-import { spawnFoldKey } from '../presenters/spawnTree.ts';
+import { mutedFoldAction, spawnFoldKey, type NestDot } from '../presenters/spawnTree.ts';
+import { fadeIn } from './primitives/motionKit.ts';
 import { GitChip } from './GitChip.tsx';
 import { AgentIcon } from './primitives/AgentIcon.tsx';
 import { pillName } from '../lib/pcName.ts';
@@ -81,6 +82,35 @@ function holdsFocus(el: Element | null, host: HTMLElement | null): boolean {
 /** 完了までスヌーズした会話の印。ミュートの印と同じ置き方で、三日月を置く。語は添えない。 */
 export function SnoozedMark(props: { label: string }) {
   return <span className="row-snoozed" title={props.label}><Icon name="moon" label={props.label} /></span>;
+}
+
+/** ミュートの子のまとめのチップに並べる丸の上限。 */
+const MUTED_DOTS_MAX = 6;
+
+/**
+ * 親の行の右に置く、ミュートの子のまとめ（2026-11-30、試作 proto2 の案 A）。
+ * ミュートの印、重ねた丸（子の状態の色）、子の数、開閉の印を 1 つのボタンにする。押すと親の下に子の行が開き、もう一度押すと閉じる。
+ * 子が増えたときは、増えた分の丸を fadeIn で出す。
+ */
+export function MutedKidsChip(props: { open: boolean; count: number; dots: NestDot[]; label: string; onToggle: () => void }) {
+  const dotsRef = useRef<HTMLSpanElement>(null);
+  const prev = useRef(props.count);
+  useLayoutEffect(() => {
+    const was = prev.current;
+    prev.current = props.count;
+    if (props.count <= was || !dotsRef.current) return;
+    const els = [...dotsRef.current.children].slice(was, MUTED_DOTS_MAX) as HTMLElement[];
+    for (const el of els) fadeIn(el);
+  }, [props.count]);
+  return (
+    <button type="button" className="row-mutekids" aria-expanded={props.open} aria-label={props.label} title={props.label} tabIndex={-1}
+      onClick={(e) => { e.stopPropagation(); props.onToggle(); }}>
+      <Icon name="bellOff" />
+      <span className="row-mutekids-dots" ref={dotsRef} aria-hidden="true">{props.dots.slice(0, MUTED_DOTS_MAX).map((d, k) => <i key={k} className="dot" data-status={d.live ?? 'ended'} data-aside={d.aside && d.live === 'busy' ? 'true' : undefined} />)}</span>
+      <span className="row-mutekids-n" aria-hidden="true">{props.count}</span>
+      <Icon name="chevron" />
+    </button>
+  );
 }
 
 /** ミュートした会話の印（試作の L1）。未読の丸が出ない代わりに、右端にベルの斜線を置く。語は添えない。 */
@@ -265,6 +295,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
       <span className="row-when">
         {r.transcript === 'expiring' && <span className="row-soon">{t('row.soon.delete')}</span>}
         {r.transcript === 'gone' && <span className="row-gone" title={goneLabel}><Icon name="transcriptGone" label={goneLabel} /></span>}
+        {r.nest?.muted && <MutedKidsChip open={r.nest.muted.open} count={r.nest.muted.count} dots={r.nest.muted.dots} label={t('row.muted.kids', { n: r.nest.muted.count })} onToggle={() => emit(mutedFoldAction(r.id, !r.nest!.muted!.open))} />}
         {r.muted && <MutedMark label={r.muted} />}
         {r.snoozed && <SnoozedMark label={r.snoozed} />}
         {r.interrupted && <span className="row-interrupted" title={r.interrupted.title}>{r.interrupted.label}<span className="sr-only">{` ${r.interrupted.title}`}</span></span>}
