@@ -125,8 +125,8 @@ export type BufferCellLike = { getChars(): string; getWidth(): number };
 export type BufferLineLike = { readonly isWrapped: boolean; readonly length: number; getCell(x: number): BufferCellLike | undefined };
 export type BufferLike = { getLine(y: number): BufferLineLike | undefined };
 
-/** 端末の 1 行を文字にしたもの。at[i] は text の i 文字目があるマス（xterm のリンクの範囲と同じ 1 始まり）。 */
-export type TermLine = { text: string; at: { x: number; y: number }[] };
+/** 端末の 1 行を文字にしたもの。at[i] は text の i 文字目があるマス（xterm のリンクの範囲と同じ 1 始まり）と、そのマスの幅（全角は 2）。 */
+export type TermLine = { text: string; at: { x: number; y: number; w: number }[] };
 
 /**
  * row（1 始まり）を含む論理行を読む。端末の幅で折り返された行（isWrapped）は前後をつなぐ。
@@ -144,7 +144,8 @@ export function readTermLine(buf: BufferLike, row: number): TermLine {
       const cell = line.getCell(x);
       if (!cell || cell.getWidth() === 0) continue;
       const ch = cell.getChars() || ' ';
-      for (let k = 0; k < ch.length; k++) { text += ch[k]; at.push({ x: x + 1, y: y + 1 }); }
+      const w = cell.getWidth();
+      for (let k = 0; k < ch.length; k++) { text += ch[k]; at.push({ x: x + 1, y: y + 1, w }); }
     }
   }
   return { text, at };
@@ -167,10 +168,48 @@ export function pathRange(line: TermLine, start: number, length: number, row: nu
   const a = line.at[start];
   const b = line.at[start + length - 1];
   if (!a || !b || b.y < row || a.y > row) return null;
-  return { start: a, end: b };
+  return { start: { x: a.x, y: a.y }, end: { x: b.x + b.w - 1, y: b.y } };
 }
 
 const PATH_TTL_MS = 15_000;
+
+/**
+ * 端末 1 枚の、パスが在るかの控え。リンク（createPathLinkProvider）と青い文字（termPathMarks.ts）が同じ答えを使う。
+ * 聞いている途中のパスは重ねて聞かない。無かったパスは PATH_TTL_MS の後にもう一度聞ける。
+ */
+export type PathCache = {
+  /** 控えの答え。聞いていない・聞いている途中なら undefined、無ければ null。 */
+  get(path: string): LocalPathDto | null | undefined;
+  /** 控えに無いものだけを聞く。答えが入ったら解決する。 */
+  fetch(paths: string[]): Promise<void>;
+};
+
+export function createPathCache(resolve: (paths: string[]) => Promise<LocalPathDto[]>, now: () => number = Date.now): PathCache {
+  const cache = new Map<string, { dto: LocalPathDto | null; at: number }>();
+  const pending = new Map<string, Promise<void>>();
+  return {
+    get: (p) => cache.get(p)?.dto,
+    fetch(paths) {
+      const wait: Promise<void>[] = [];
+      const ask: string[] = [];
+      for (const p of new Set(paths)) {
+        const inflight = pending.get(p);
+        if (inflight) { wait.push(inflight); continue; }
+        const e = cache.get(p);
+        if (!e || (e.dto === null && now() - e.at >= PATH_TTL_MS)) ask.push(p);
+      }
+      if (ask.length > 0) {
+        const job = resolve(ask).then((found) => {
+          const byPath = new Map(found.map((d) => [d.path, d]));
+          for (const p of ask) cache.set(p, { dto: byPath.get(p) ?? null, at: now() });
+        }, () => { for (const p of ask) cache.set(p, { dto: null, at: now() }); }).finally(() => { for (const p of ask) pending.delete(p); });
+        for (const p of ask) pending.set(p, job);
+        wait.push(job);
+      }
+      return Promise.all(wait).then(() => undefined);
+    },
+  };
+}
 
 /**
  * 端末の中のローカルのパスのリンク。在るかどうかは会話の PC に聞き（本文と同じ口）、在るものだけをリンクにする。
@@ -178,22 +217,19 @@ const PATH_TTL_MS = 15_000;
  */
 export function createPathLinkProvider(deps: {
   buffer: () => BufferLike;
-  resolve: (paths: string[]) => Promise<LocalPathDto[]>;
+  cache: PathCache;
   onActivate: (e: MouseEvent, dto: LocalPathDto, target: string) => void;
-  now?: () => number;
 }): ILinkProvider {
-  const now = deps.now ?? Date.now;
-  const cache = new Map<string, { dto: LocalPathDto | null; at: number }>();
+  const { cache } = deps;
   return {
     provideLinks(row, cb) {
       const line = readTermLine(deps.buffer(), row);
       const cands = pathCandidates(line.text).filter((c) => pathRange(line, c.start, c.path.length, row));
       if (cands.length === 0) { cb(undefined); return; }
-      const ask = [...new Set(cands.map((c) => c.path))].filter((p) => { const e = cache.get(p); return !e || (e.dto === null && now() - e.at >= PATH_TTL_MS); });
-      const done = () => {
+      void cache.fetch(cands.map((c) => c.path)).then(() => {
         const links: ILink[] = [];
         for (const c of cands) {
-          const dto = cache.get(c.path)?.dto;
+          const dto = cache.get(c.path);
           if (!dto) continue;
           const range = pathRange(line, c.start, dto.length, row);
           if (!range) continue;
@@ -201,14 +237,26 @@ export function createPathLinkProvider(deps: {
           links.push({ range, text: target, decorations: { underline: true, pointerCursor: true }, activate: (e) => { deps.onActivate(e, dto, target); } });
         }
         cb(links.length > 0 ? links : undefined);
-      };
-      if (ask.length === 0) { done(); return; }
-      deps.resolve(ask).then((found) => {
-        const byPath = new Map(found.map((d) => [d.path, d]));
-        for (const p of ask) cache.set(p, { dto: byPath.get(p) ?? null, at: now() });
-      }, () => { for (const p of ask) cache.set(p, { dto: null, at: now() }); }).finally(done);
+      });
     },
   };
+}
+
+/**
+ * 在ると分かったパスが占めるマスを、行ごとの区間にする（折り返したパスは 2 行以上に分かれる）。
+ * y と x は 0 始まり（xterm の印と飾りの数え方）。全角の文字は 2 マスに数える。
+ */
+export function pathSegments(line: TermLine, start: number, length: number): { y: number; x: number; width: number }[] {
+  const out: { y: number; x: number; width: number }[] = [];
+  for (let i = start; i < start + length; i++) {
+    const c = line.at[i];
+    if (!c) break;
+    const last = out[out.length - 1];
+    const end = c.x - 1 + c.w;
+    if (last && last.y === c.y - 1) last.width = end - last.x;
+    else out.push({ y: c.y - 1, x: c.x - 1, width: c.w });
+  }
+  return out;
 }
 
 /** 端末のパスを押したときに何をするか。修飾キーが無ければ何もしない。⌥（Alt）なら表示、実行ファイルは確かめる。 */

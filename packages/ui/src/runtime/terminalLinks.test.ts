@@ -1,6 +1,6 @@
 import type { ILink, ILinkProvider } from '@xterm/xterm';
 import { describe, expect, it, vi } from 'vitest';
-import { activateLink, createLinkGate, createPathLinkProvider, isLinkClick, linkOpener, openableUrl, pathClickMode, readTermLine, type BufferLike, type BufferLineLike } from './terminalLinks.ts';
+import { activateLink, createLinkGate, createPathCache, createPathLinkProvider, pathSegments, isLinkClick, linkOpener, openableUrl, pathClickMode, readTermLine, type BufferLike, type BufferLineLike } from './terminalLinks.ts';
 
 /** 偽の端末のバッファ。全角の文字は 2 マス（後ろは幅 0 の空のセル）。wrapped の行は前の行の折り返し。 */
 function fakeBuffer(rows: { s: string; wrapped?: boolean }[]): BufferLike {
@@ -16,14 +16,14 @@ describe('端末の中のローカルのパス', () => {
   it('全角の文字の後ろのパスを、正しいマスの範囲で読む', () => {
     const line = readTermLine(fakeBuffer([{ s: '置き場所：/Users/a/x' }]), 1);
     expect(line.text).toBe('置き場所：/Users/a/x');
-    expect(line.at[5]).toEqual({ x: 11, y: 1 });
+    expect(line.at[5]).toEqual({ x: 11, y: 1, w: 1 });
   });
 
   it('折り返した行をつなぎ、在ると分かったパスだけを、押した行に掛かる範囲でリンクにする', async () => {
     const buf = fakeBuffer([{ s: '⏺ 素材は /Users/a/本番' }, { s: '_v1/ にあります /no/such', wrapped: true }]);
     const resolve = vi.fn(async (paths: string[]) => paths.filter((p) => p.startsWith('/Users')).map((p) => ({ path: p, length: p.length, kind: 'dir' as const })));
     const onActivate = vi.fn();
-    const p = createPathLinkProvider({ buffer: () => buf, resolve, onActivate });
+    const p = createPathLinkProvider({ buffer: () => buf, cache: createPathCache(resolve), onActivate });
     const links = await new Promise<ILink[] | undefined>((r) => p.provideLinks(2, r));
     expect(resolve).toHaveBeenCalledWith(['/Users/a/本番_v1/', '/no/such']);
     expect(links).toHaveLength(1);
@@ -36,9 +36,27 @@ describe('端末の中のローカルのパス', () => {
     expect(resolve).toHaveBeenCalledTimes(1);
   });
 
+  it('パスの区間は行ごとに分かれ、全角は 2 マスに数える（0 始まり）', () => {
+    const line = readTermLine(fakeBuffer([{ s: '⏺ 素材は /Users/a/本番' }, { s: '_v1/ にあります', wrapped: true }]), 1);
+    const start = line.text.indexOf('/Users');
+    expect(pathSegments(line, start, '/Users/a/本番_v1/'.length)).toEqual([{ y: 0, x: 9, width: 13 }, { y: 1, x: 0, width: 4 }]);
+  });
+
+  it('控えは、聞いている途中のパスを重ねて聞かない', async () => {
+    let done!: (v: never[]) => void;
+    const resolve = vi.fn(() => new Promise<never[]>((r) => { done = r; }));
+    const c = createPathCache(resolve);
+    const a = c.fetch(['/a/b']);
+    const b = c.fetch(['/a/b']);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    done([]);
+    await Promise.all([a, b]);
+    expect(c.get('/a/b')).toBeNull();
+  });
+
   it('候補の無い行は聞かない', async () => {
     const resolve = vi.fn(async () => []);
-    const p = createPathLinkProvider({ buffer: () => fakeBuffer([{ s: 'hello and/or 1/2' }]), resolve, onActivate: () => {} });
+    const p = createPathLinkProvider({ buffer: () => fakeBuffer([{ s: 'hello and/or 1/2' }]), cache: createPathCache(resolve), onActivate: () => {} });
     expect(await new Promise((r) => p.provideLinks(1, r))).toBeUndefined();
     expect(resolve).not.toHaveBeenCalled();
   });
