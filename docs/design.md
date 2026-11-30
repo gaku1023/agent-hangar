@@ -6536,7 +6536,7 @@ Done、Paused、Archived でも、開くまで残る。会話を削除すると�
 
 **ミュート**（静かな会話、2026-11-21）は、ミュートした時刻を `session_states.muted_at`（版 68、事実の時刻は `muted_changed_at`）に置き、ピン留めと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionMuted`、`POST /api/sessions/:id/mute`）。
 メニューには「ミュートする」を出さない（2026-11-30。画面からミュートするのは、次の完了までスヌーズに置き換えた）。ミュート中の会話にだけ、これまでどおり「ミュートを解除する」を出す。ミュート中は「未読に戻す」を出さない。
-ミュートは MCP から付ける（試験や監視用の補助の会話のため）。起動のときは `create_session` の `silent: true`、起動した後は `mute_session`（`session_id` を省くと呼んだ会話、`muted` を省くと true で、false なら解除。別の PC の会話にも付けられる）である。
+ミュートは MCP から付けるほか、下の自動の場合にも付く（試験や監視用の補助の会話のため）。起動のときは `create_session` の `silent: true`、起動した後は `mute_session`（`session_id` を省くと呼んだ会話、`muted` を省くと true で、false なら解除。別の PC の会話にも付けられる）である。
 自動のミュート（2026-11-30）は、hangar が起動していない会話を索引が初めて見つけたとき、作業フォルダが OS の一時フォルダの下にある会話に付ける（`sessions/directLaunch.ts` の `silenceDirectLaunch`、呼ぶのは `indexer/write.ts` の `ensureIndexedSession`）。
 補助の会話を `claude` で直接起動すると、通常の会話としてサイドバー、未読、統括に載るためである。
 一時フォルダは `os.tmpdir()` とその実体で、macOS と Linux では `/tmp` と `/private/tmp` も含める。Windows では `%TEMP%` で、大文字小文字は区別しない。クイックセッションの置き場は一時フォルダの外なので当たらない。
