@@ -86,7 +86,7 @@ describe('HeldAsks（仮に進めた質問）', () => {
     const dto = held.record({ sessionId: 's1', toolInput: input, by: 'away' })!;
     const r = await held.change(dto.id, ['案 B', '赤']);
     expect(r).toEqual({ ok: true });
-    expect(local).toEqual([{ id: 's1', text: '先ほどの質問「どれで？」の答えを「案 B」に変えます。仮に進めた分を見直してください。' }]);
+    expect(local).toEqual([{ id: 's1', text: '質問「どれで？」の回答を「案 B」に変更します。仮に進めた内容を再確認してください。' }]);
     expect(remote).toEqual([]);
     expect(held.list()).toEqual([]);
   });
@@ -95,7 +95,7 @@ describe('HeldAsks（仮に進めた質問）', () => {
     session('s1');
     const dto = held.record({ sessionId: 's1', toolInput: input, by: 'away' })!;
     await held.change(dto.id, ['案 B', '青']);
-    expect(local[0]!.text).toBe('先ほどの質問「どれで？」の答えを「案 B」に変えます。先ほどの質問「色は？」の答えを「青」に変えます。仮に進めた分を見直してください。');
+    expect(local[0]!.text).toBe('質問「どれで？」の回答を「案 B」に変更します。質問「色は？」の回答を「青」に変更します。仮に進めた内容を再確認してください。');
   });
 
   it('別の PC の会話は sendRemote で送る', async () => {

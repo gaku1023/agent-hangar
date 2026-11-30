@@ -313,7 +313,7 @@ describe('設定のセッション', () => {
     const group = screen.getByRole('group', { name: /^セッション/ });
     expect(within(group).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['新しいセッション', 'ステータスの自動処理']);
     const rows = [...group.querySelectorAll('.set-row-t')].map((e) => e.textContent);
-    expect(rows).toEqual(['新しいディレクトリの作成先', '停止したセッションを自動で Done にする', '長期間アクティビティの無いセッションも Done にする', '質問の「あとで決める」', '待つ時間', 'Done と Archived にしたセッションを停止する']);
+    expect(rows).toEqual(['新しいディレクトリの作成先', '停止したセッションを自動で Done にする', '長期間アクティビティの無いセッションも Done にする', '答えのない質問を推奨で仮に進める', '仮に進めるまでの時間', 'Done と Archived にしたセッションを停止する']);
     // 作成先の欄は、行の下に名前を隠して置く（見出しは行の名前が兼ねる）。
     expect(screen.getByLabelText('新しいディレクトリの作成先').closest('.set-row')).not.toBeNull();
     for (const name of ['デフォルトのモデル', 'Remote Control を付けて起動する', '会話を残す期間']) expect(screen.queryByText(name)).toBeNull();
@@ -343,7 +343,7 @@ describe('設定のセッション', () => {
     const onAction = vi.fn();
     render(ui(at('sessions', { self: { autoDone: true, autoDoneIdleDays: 7, autoPark: false } }), onAction));
     const card = screen.getByRole('heading', { level: 3, name: 'ステータスの自動処理' }).closest('section')!;
-    expect([...card.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['停止したセッションを自動で Done にする', '長期間アクティビティの無いセッションも Done にする', '質問の「あとで決める」', '待つ時間', 'Done と Archived にしたセッションを停止する']);
+    expect([...card.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['停止したセッションを自動で Done にする', '長期間アクティビティの無いセッションも Done にする', '答えのない質問を推奨で仮に進める', '仮に進めるまでの時間', 'Done と Archived にしたセッションを停止する']);
     // 説明は見出しの横の ⓘ に折りたたむ。
     fireEvent.click(screen.getByRole('button', { name: '停止したセッションを自動で Done にするの説明' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('停止から 1 分が経過した会話を Done にします（Paused の提案がある会話と、PC の再起動などで中断した会話を除く）。再開して発言すると Done は解除されます。');
@@ -362,11 +362,11 @@ describe('設定のセッション', () => {
   it('質問の「あとで決める」は入切のスイッチと待つ時間（しない・3・5・10・15 分）で、切の間は時間を選べない', () => {
     const onAction = vi.fn();
     const { unmount } = render(ui(at('sessions', { deferAsk: { enabled: true, minutes: 10 } }), onAction));
-    const sw = screen.getByRole('switch', { name: '質問の「あとで決める」' });
+    const sw = screen.getByRole('switch', { name: '答えのない質問を推奨で仮に進める' });
     expect(sw).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(sw);
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { deferAsk: { enabled: false, minutes: 10 } } });
-    const group = screen.getByRole('radiogroup', { name: '待つ時間' });
+    const group = screen.getByRole('radiogroup', { name: '仮に進めるまでの時間' });
     expect(within(group).getAllByRole('radio').map((e) => e.textContent)).toEqual(['しない', '3 分', '5 分', '10 分', '15 分']);
     expect(within(group).getByRole('radio', { name: '10 分' })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(within(group).getByRole('radio', { name: '5 分' }));
@@ -375,7 +375,7 @@ describe('設定のセッション', () => {
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { deferAsk: { enabled: true, minutes: 0 } } });
     unmount();
     render(ui(at('sessions', { deferAsk: { enabled: false, minutes: 10 } }), onAction));
-    for (const r of within(screen.getByRole('radiogroup', { name: '待つ時間' })).getAllByRole('radio')) expect(r).toBeDisabled();
+    for (const r of within(screen.getByRole('radiogroup', { name: '仮に進めるまでの時間' })).getAllByRole('radio')) expect(r).toBeDisabled();
   });
   it('長く動いていない会話の日数を 3・7・14・30 日としないから選び、自動の Done を切っている間は選べない', () => {
     const onAction = vi.fn();

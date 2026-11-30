@@ -35,7 +35,7 @@ describe('HeldReview（仮に進んだ質問の見直し）', () => {
   });
   it('「このままにする」は keep を送る', () => {
     const onAction = mount(one);
-    fireEvent.click(screen.getByRole('button', { name: 'このままにする' }));
+    fireEvent.click(screen.getByRole('button', { name: '確定' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'keep' } });
   });
   it('別の選択肢を押すと、1 問なら change をすぐ送る。仮の選択肢を押しても送らない', () => {
@@ -51,11 +51,11 @@ describe('HeldReview（仮に進んだ質問の見直し）', () => {
   });
   it('複数の問いは、選び直した分をためて「変える」で送る（変えない問いは今の選択）', () => {
     const onAction = mount(two);
-    expect(screen.queryByRole('button', { name: '変える' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '変更を送信' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /960px/ }));
     expect(onAction).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'このままにする' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '変える' }));
+    expect(screen.queryByRole('button', { name: '確定' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '変更を送信' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'heldAsk.resolve', id: 'h1', body: { action: 'change', answers: ['一致順', '960px'] } });
   });
   it('「会話を開く」は会話の画面を開く', () => {
