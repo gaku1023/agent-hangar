@@ -79,7 +79,7 @@ afterEach(() => {
 async function boot(extra: Partial<IndexerServiceOptions> & { remoteRoot?: string } = {}, n = N_SMALL) {
   build(n);
   const { remoteRoot, ...rest } = extra;
-  const s = new IndexerService({ db, deviceId: 'd', transcript: claudeTranscriptSource({ claudeDir: dir, remoteRoot, watch: fw.watch }), isRunning: () => false, timers, ...rest });
+  const s = new IndexerService({ db, deviceId: 'd', transcript: claudeTranscriptSource({ claudeDir: dir, remoteRoot, watch: fw.watch }), isRunning: () => false, timers, startupSettleMs: 0, ...rest });
   svc = s;
   const errors: string[] = [];
   const changed: string[] = [];
@@ -331,6 +331,34 @@ describe('待機中の索引', { timeout: 120_000 }, () => {
     expect(b.indexedPaths()).toEqual([fileOf(11)]);
     // 1 回分の全件走査だけが走った（1 ファイル 1 回の stat）。
     expect(b.counts().statSync).toBeLessThanOrEqual(N_SMALL + 5);
+  });
+
+  it('起動の全走査の直後の requestSweep は、落ち着く間の終わりまで先送りし、重ねて 1 回にする', async () => {
+    let clock = 0;
+    const b = await boot({ startupSettleMs: 20_000, nowMs: () => clock });
+    fs.appendFileSync(fileOf(11), line(11, 'more', '2026-09-01T11:00:00.000Z'));
+    clock = 2_000;
+    svc!.requestSweep();
+    svc!.requestSweep();
+    await advance(1_000);
+    // 既定の 1 秒では走らない。
+    expect(b.indexedPaths()).toEqual([]);
+    expect(b.counts().statSync).toBe(0);
+    clock = 20_000;
+    await advance(19_000);
+    // 落ち着く間が終わると 1 回だけ走り、変わったファイルは取りこぼさない。
+    expect(b.indexedPaths()).toEqual([fileOf(11)]);
+    expect(b.counts().statSync).toBeLessThanOrEqual(N_SMALL + 5);
+  });
+
+  it('落ち着く間が過ぎたあとの requestSweep は、これまでどおり 1 秒後に走る', async () => {
+    let clock = 0;
+    const b = await boot({ startupSettleMs: 20_000, nowMs: () => clock });
+    clock = 25_000;
+    fs.appendFileSync(fileOf(12), line(12, 'more', '2026-09-01T11:00:00.000Z'));
+    svc!.requestSweep();
+    await advance(1_000);
+    expect(b.indexedPaths()).toEqual([fileOf(12)]);
   });
 
   it('stop の後はタイマーを残さない', async () => {
