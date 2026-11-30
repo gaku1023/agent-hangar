@@ -229,6 +229,8 @@ export const mcpEn: AreaDictionary<typeof mcpKeys> = {
   'mcp.orchestrator.rateLimited': "The orchestrator stopped allowing prompts by itself because it passed {max} in a minute. It now waits for your decision",
   'mcp.deferAsk.label': 'Decide later',
   'mcp.deferAsk.description': 'Proceed with the recommended option for now; you can change it later',
+  'mcp.held.changeOne': 'For the earlier question "{question}", change the answer to "{label}".',
+  'mcp.held.changeTail': 'Please review the work you proceeded with provisionally.',
   'mcp.orchestrator.feedHead': "[hangar] {n} events",
   'mcp.orchestrator.feedLine': "- {kind} {id} \"{title}\" {tool}",
   'mcp.tool.writeHandoff': "Writes a handoff note for the next orchestrator when hangar switches the orchestrator to a new conversation. Use it only when hangar asks. Put the work in progress, what you promised the user, and what to watch out for in text.",

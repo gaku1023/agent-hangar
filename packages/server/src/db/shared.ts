@@ -22,12 +22,12 @@ export function onSharedWrite(cb: (table: string, rowId: string, db: Db) => void
 
 /**
  * ほかの PC に早く見せたい書き込みか。
- * run の新規と、ended_at が空から入った書き込み、run の live_status が waiting に変わった書き込み、会話（sessions）の新規、未読の数が変わった session_states、開いて見ている会話の組が変わった devices だけである。
+ * run の新規と、ended_at が空から入った書き込み、run の live_status が waiting に変わった書き込み、会話（sessions）の新規、未読の数が変わった session_states、開いて見ている会話の組か「任せる」の点灯が変わった devices だけである。
  * 会話の更新（本文の伸びで sessions は何度も書かれる）や run の pid と heartbeat の更新は含めない。
  * 書く前の行を読んで決める。
  */
 function isUrgentWrite(db: Db, table: string, row: Record<string, unknown>, pk: string): boolean {
-  if (table === 'devices') return 'viewing' in row && viewingMoved(db, row, pk);
+  if (table === 'devices') return ('viewing' in row && viewingMoved(db, row, pk)) || ('away_on' in row && awayMoved(db, row, pk));
   if (table === 'session_states') return 'unread_changed_at' in row && unreadMoved(db, row, pk);
   if (table !== 'runs' && table !== 'sessions') return false;
   const before = db.prepare(`select * from ${table} where ${pk} = ?`).get(row[pk]) as Record<string, unknown> | undefined;
@@ -45,6 +45,12 @@ function isUrgentWrite(db: Db, table: string, row: Record<string, unknown>, pk: 
 function viewingMoved(db: Db, row: Record<string, unknown>, pk: string): boolean {
   const before = db.prepare(`select viewing from devices where ${pk} = ?`).get(row[pk]) as { viewing: string | null } | undefined;
   return (before?.viewing ?? '[]') !== (row.viewing ?? '[]');
+}
+
+/** 「任せる」の点灯が変わる書き込みか（live/awayShare.ts）。もう 1 台にも 2 秒以内に見せる。 */
+function awayMoved(db: Db, row: Record<string, unknown>, pk: string): boolean {
+  const before = db.prepare(`select away_on from devices where ${pk} = ?`).get(row[pk]) as { away_on: number | null } | undefined;
+  return (before?.away_on ?? 0) !== (row.away_on ?? 0);
 }
 
 /**

@@ -1305,6 +1305,39 @@ alter table account_logins add column login_url text;
 alter table account_logins add column login_rejected integer not null default 0;
 `;
 
+/**
+ * 版 78。仮に進めた質問（asks/held.ts）を 2 台に共有する表（2026-11-30）。
+ * 推奨の案で仮に進めた AskUserQuestion の 1 回の呼び出しが 1 行で、「このままにする」を押すか、会話を Done にするか削除するまで残す。
+ * questions は問いごとの { question, header, options, chosen } の JSON、reason は仮に進んだ理由（later か away）、at は仮に進めた時刻。
+ * 書くのは会話が動いている PC（device_id）で、どちらの PC の画面からも消せる。
+ * 同期する表には check を付けない。封じた行で運ぶので Worker の更新は要らず、古い版の PC は知らない表の行を捨てる（sync/apply.ts）。
+ */
+const V78_HELD_ASKS_SQL = `
+create table held_asks (
+  id text primary key,
+  session_id text not null,
+  device_id text not null,
+  questions text not null,
+  context text,
+  reason text not null,
+  at integer not null,
+  updated_at integer not null,
+  deleted_at integer,
+  origin_device text not null
+);
+create index held_asks_session on held_asks (session_id);
+`;
+
+/**
+ * 版 79。devices の行に「任せる」の点灯（away_on）と、その変化の時刻（away_at）を足す（2026-11-30）。
+ * 点灯と消灯を 2 台で共有するためである（live/awayShare.ts）。新しい変化が勝つ。輪の時間（deferAt）は共有しない。
+ * 列を足すだけなので、列を知らない古い版の PC は取り込みで捨てる。
+ */
+const V79_DEVICE_AWAY_SQL = `
+alter table devices add column away_on integer;
+alter table devices add column away_at integer;
+`;
+
 export const MIGRATIONS: Migration[] = [
   { version: BASELINE_VERSION, sql: BASELINE_SQL },
   { version: 17, sql: V17_SESSION_NOTES_SQL },
@@ -1367,4 +1400,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 75, sql: V75_SESSION_SNOOZED_SQL },
   { version: 76, sql: V76_ACCOUNT_LOGINS_SQL },
   { version: 77, sql: V77_ACCOUNT_LOGIN_RUNNING_SQL },
+  { version: 78, sql: V78_HELD_ASKS_SQL },
+  { version: 79, sql: V79_DEVICE_AWAY_SQL },
 ];

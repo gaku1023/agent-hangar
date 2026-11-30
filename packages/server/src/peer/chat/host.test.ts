@@ -1105,6 +1105,28 @@ describe('PeerChatHost: この PC の中からの答え（統括の answer_ask �
   });
 });
 
+describe('PeerChatHost: この PC の中からの送信（local.send、仮に進めた質問の見直し）', () => {
+  it('止まっている会話にはすぐ渡し、作業中ならキューに入れてターンが止まってから渡す。送り主はこの PC', async () => {
+    const s = await setup({ session: idleSession({ live: 'busy' }) });
+    s.w.pane.plain = RUNNING_SCREEN;
+    expect(await s.host.local.send('s1', '答えを変えます')).toMatchObject({ ok: true });
+    await new Promise((x) => setTimeout(x, 60));
+    expect(s.w.sent).toEqual([]);
+    s.w.session!.live = 'idle';
+    s.w.pane.plain = IDLE_PLAIN;
+    s.w.pane.styled = WIN_EMPTY_AFTER_TURN;
+    s.host.turnChanged();
+    await settle(() => s.w.sent.length === 1);
+    expect(s.w.sent).toEqual(['答えを変えます']);
+  });
+  it('この PC の会話でない、止まっている会話には送らない', async () => {
+    const s1 = await setup({ session: idleSession({ lock: true }) });
+    expect(await s1.host.local.send('s1', 'x')).toEqual({ ok: false, reason: 'session-unknown' });
+    const s2 = await setup({ run: null });
+    expect(await s2.host.local.send('s1', 'x')).toEqual({ ok: false, reason: 'session-unknown' });
+  });
+});
+
 describe('PeerChatHost: 送り主ごとの入り切り（スマホと PC）', () => {
   const sending: PeerChatOp[] = [send('x'), { t: 'answer', askId: 'a', keys: ['1'] }, { t: 'interrupt' }, { t: 'resume-send', text: 'x', images: [] }, { t: 'rush', queueId: 'q' }];
 

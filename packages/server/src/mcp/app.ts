@@ -14,7 +14,7 @@ import { defaultLanguage } from '../i18n/language.ts';
 import { errorText, translatorOf } from '../i18n/message.ts';
 import { mcpSecretMatches } from '../runs/secrets.ts';
 import { applyPermissionHook } from '../sessions/permissionAsks.ts';
-import { deferAskPostOutput, deferAskPreOutput } from '../provider/claude-code/hooks/deferAsk.ts';
+import { deferAskPostOutput, deferAskPreOutput, deferredQuestions } from '../provider/claude-code/hooks/deferAsk.ts';
 import { readPermissionDecisionInput } from '../provider/claude-code/hooks/permission.ts';
 import { applyQuestionHook } from '../sessions/questionHook.ts';
 import { openTargetCommand } from '../platform/browser.ts';
@@ -289,7 +289,12 @@ export function createMcpApp(given: ToolDeps & { token: string; asksOf?: AsksOf 
     // 質問の「あとで決める」（設定 deferAsk）。claude の質問の出入りに、選択肢の追加と、選ばれたときの仮の進め方を返す。スクリプトがそのまま標準出力に書く。
     if (row?.provider === 'claude-code' && deferAskOf(deps.settings?.().deferAsk).enabled) {
       const output = deferAskPreOutput(body, (deps.language ?? defaultLanguage)()) ?? deferAskPostOutput(body);
-      if (output) return c.json({ output });
+      if (output) {
+        // 「あとで決める」が選ばれた呼び出しは、仮に進めた質問として残す（見直しの画面に出る）。
+        const picked = deps.held ? deferredQuestions(body) : null;
+        if (picked) { try { deps.held!.record({ sessionId: id, toolInput: picked.toolInput, answers: picked.answers, by: 'later' }); } catch (e) { console.error('[held] could not record', e instanceof Error ? e.constructor.name : typeof e); } }
+        return c.json({ output });
+      }
     }
     return c.body(null, 204);
   });

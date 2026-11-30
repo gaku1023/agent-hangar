@@ -229,6 +229,8 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.orchestrator.rateLimited': "統括が自分で許す答えが 1 分に {max} 回を超えたので停止しました。続きはユーザーの判断を待ちます",
   'mcp.deferAsk.label': 'あとで決める',
   'mcp.deferAsk.description': '推奨で仮に進め、あとで変えられる',
+  'mcp.held.changeOne': '先ほどの質問「{question}」の答えを「{label}」に変えます。',
+  'mcp.held.changeTail': '仮に進めた分を見直してください。',
   'mcp.orchestrator.feedHead': "[hangar] イベント {n} 件",
   'mcp.orchestrator.feedLine': "- {kind} {id} 「{title}」 {tool}",
   'mcp.tool.writeHandoff': "統括を新しい会話に切り替えるとき、次の統括への申し送りを書く。hangar が依頼したときだけ使える。進行中の案件、ユーザーに約束した事項、注意点を text に書く。",

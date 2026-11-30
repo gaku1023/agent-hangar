@@ -1,4 +1,4 @@
-import { t, type Language } from '@agent-hangar/shared';
+import { t, type HeldQuestion, type Language } from '@agent-hangar/shared';
 
 /**
  * Claude Code の質問（AskUserQuestion）に、選択肢「あとで決める」を足す hook の出力（設定 deferAsk）。
@@ -54,7 +54,38 @@ export function recommendedLabel(q: Question): string | null {
   return (hit ?? opts[0])?.label ?? null;
 }
 
-export const guide = (q: string, label: string): string => `"${q}" -> "${label}"`;
+/**
+ * 仮に進めた質問の記録（asks/held.ts）に使う、問いごとの中身。toolInput は AskUserQuestion の入力（questions を持つ）。
+ * 選択肢からは足した「あとで決める」を除く。chosen は、answers に「あとで決める」以外の答えがあればそれ、無ければ推奨の案。
+ * 形が合わない問いは落とし、どれも取れなければ空を返す。
+ */
+export function heldQuestions(toolInput: unknown, answers?: Record<string, unknown>): HeldQuestion[] {
+  if (!isRecord(toolInput) || !Array.isArray(toolInput.questions)) return [];
+  const labels = deferLabels();
+  const out: HeldQuestion[] = [];
+  for (const q of toolInput.questions as unknown[]) {
+    if (!isRecord(q) || typeof q.question !== 'string' || !Array.isArray(q.options)) continue;
+    const options = (q.options as unknown[]).filter((o): o is Option & { label: string } => isRecord(o) && typeof o.label === 'string' && !labels.includes(o.label))
+      .map((o) => ({ label: o.label, description: typeof o.description === 'string' && o.description !== '' ? o.description : null }));
+    const given = answers ? chosen(answers[q.question]).find((a) => options.some((o) => o.label === a)) : undefined;
+    const rec = recommendedLabel(q as Question);
+    const pick = given ?? rec;
+    if (options.length === 0 || pick === null || pick === undefined) continue;
+    out.push({ question: q.question, header: typeof q.header === 'string' && q.header !== '' ? q.header : null, options, chosen: pick });
+  }
+  return out;
+}
+
+/** PostToolUse：答えが「あとで決める」の問いがあれば、記録に使う入力と答えを返す。無ければ null（deferAskPostOutput と同じ条件）。 */
+export function deferredQuestions(body: unknown): { toolInput: unknown; answers: Record<string, unknown> } | null {
+  const b = readBody(body, 'PostToolUse');
+  if (!b || !isRecord(b.tool_response) || !isRecord(b.tool_response.answers)) return null;
+  if (deferAskPostOutput(body) === null) return null;
+  const toolInput = isRecord(b.tool_input) ? b.tool_input : { questions: b.tool_response.questions };
+  return { toolInput, answers: b.tool_response.answers };
+}
+
+export const guide =(q: string, label: string): string => `"${q}" -> "${label}"`;
 
 /** PostToolUse：答えが「あとで決める」の問いがあれば、推奨の案で仮に進める指示を返す。無ければ null。 */
 export function deferAskPostOutput(body: unknown): Record<string, unknown> | null {

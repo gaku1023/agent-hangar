@@ -2765,7 +2765,7 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   契機は、AskUserQuestion の `PostToolUse`（取り消しの `PostToolUseFailure`）、登録が許可の待ちを抜けたこと、会話が実行中の一覧から消えて 30 秒たったこと（run の終わり）である。
   閉じた待ちには、スクリプトへ gone を返す。
 - **質問の「あとで決める」。**
-  設定 `deferAsk`（`{ enabled, minutes }`、この PC だけで同期しない、既定は入で 5 分）が入のとき、Claude の `/hook` の受け口は、AskUserQuestion の `PreToolUse` と `PostToolUse` に、応答の本文 `{ output }` を 200 で返す（`provider/claude-code/hooks/deferAsk.ts`）。
+  設定 `deferAsk`（`{ enabled, minutes }`、この PC だけで同期しない、既定は入で 10 分）が入のとき、Claude の `/hook` の受け口は、AskUserQuestion の `PreToolUse` と `PostToolUse` に、応答の本文 `{ output }` を 200 で返す（`provider/claude-code/hooks/deferAsk.ts`）。
   スクリプトは、この 2 つの出来事で 200 と `output` を受けたら、それをそのまま標準出力に書いて抜ける。204 や失敗では何も書かない。
   - `PreToolUse`：選択肢が 4 未満の問いの最後に、選択肢「あとで決める」（label と description は `mcp.deferAsk.*`、サーバの言語で引く）を足した `updatedInput` を、`permissionDecision: "ask"` で返す。選択肢の上限は 4 つなので、4 つある問いには足さない。足せる問いが 1 つも無ければ 204 を返す。
   - `PostToolUse`：答えに「あとで決める」（ja と en のどちらの label も）がある問いについて、推奨の案（label に「推奨」か「Recommended」を含む選択肢、無ければ 1 番目）で仮に進め、取り返しのつかない操作と外への操作は実行せずに最後に列挙し、最後にどの案で進めたかと変え方を述べるよう、`additionalContext` で伝える（英語の固定文）。足しただけだと、選んだ会話が「どちらも選ばれなかった」と受け取って止まるためである。
@@ -2779,11 +2779,20 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   - `hold`：message は、今は実行しない、別の形で出し直さない、依存しない作業を続け、最後に承認待ちを挙げて止まる、である。PermissionRequest の hook が複数並ぶと Claude Code は全部の終了を待つので、deny は hangar 自身の待ちが返す。
   - 利用者が拒否を押したときの `deny`＋`interrupt: true` は変えない。
   点いている間に開いた待ちは、すぐ同じに決める。
-  消えるのは、この PC の画面かほかの PC からの確認への答え（`peer/chat/host.ts` の `answerCurrent`、`onAnswered`）、画面からの会話への送信（`POST /api/sessions/:id/peer-chat/ops` の `send`・`resume-send`）、API での切りである。
-  ウィンドウが前に来ただけでは消さない。消えたあとは、次の待ちからまた数える。端末への打鍵は、まだ「戻ってきた」に含めない。
+  消えるのは、この PC の画面かほかの PC からの確認への答え（`peer/chat/host.ts` の `answerCurrent`、`onAnswered`）、画面からの会話への送信（`POST /api/sessions/:id/peer-chat/ops` の `send`・`resume-send`）、画面の入力全般（`POST /api/away/back`。画面が keydown と pointerdown で 1 回呼ぶ。端末の打鍵もこれで拾う）、API での切りである。
+  ウィンドウが前に来ただけでは消さない。消えたあとは、次の待ちからまた数える。
   `deferAsk.enabled` が false のときは、時間でも手でも点かない。点いていて設定が切られたら消える。`minutes` が 0 なら時間では点かず、手でだけ点く。
-  - API：`GET /api/away`（`{ on, since, by, deferAt }`。`deferAt` は時計が満ちる予定の時刻で、数えていないときは null）、`POST /api/away` `{ on: boolean }`（手で点け消す）。状態の変化は WebSocket の `away.changed` で配る。
-  - この PC だけの一時の事実で、同期しない。2 台での共有は別の変更で入れる。
+  - API：`GET /api/away`（`{ on, since, by, deferAt }`。`deferAt` は時計が満ちる予定の時刻で、数えていないときは null）、`POST /api/away` `{ on: boolean }`（手で点け消す）、`POST /api/away/back`（本文なし。「戻ってきた」。点いていなくても 200 で、いまの状態を返す）。状態の変化は WebSocket の `away.changed` で配る。
+  - 点灯と消灯は 2 台で共有する（`live/awayShare.ts`、`AwayShare`、マイグレーション version 79）。devices のこの PC の行の `away_on`（0 か 1）と `away_at`（変わった時刻）に、変わったときだけ急ぎで書く（`db/shared.ts` の `isUrgentWrite`、`AwayState` の `onToggle`）。ほかの PC の行の `away_at` が、この PC の最後の変化（`AwayState.changedAt`）より新しければ、その点灯・消灯を `AwayState.applyRemote` で当てる（新しい変化が勝つ。`by` は `manual` で、書き戻さない）。起動時と、devices の行が同期で降りてくるたびに引く。12 時間より古い点灯の行（終了した PC の取り残し）は当てない。輪の時間（`deferAt`）は PC ごとに数え、共有しない。
+- **仮に進めた質問（`asks/held.ts`、`HeldAsks`）。**
+  推奨の案で仮に進めた AskUserQuestion の 1 回の呼び出しを 1 行で残し、利用者が見直すまで画面に出す。型は `HeldAskDto`（`packages/shared/src/deferAsk.ts`）。
+  - 記録する契機は 2 つ。「任せる」が質問を `defer` で進めたとき（`by: 'away'`、`AwayState` の `onHeld`）と、選択肢「あとで決める」が選ばれたとき（`by: 'later'`、`/hook` の `PostToolUse`。答えに「あとで決める」がある呼び出しだけ）。`chosen` は問いごとの推奨の案（`recommendedLabel`）で、「あとで決める」以外で答えた問いはその答え。選択肢からは足した「あとで決める」を除く（`provider/claude-code/hooks/deferAsk.ts` の `heldQuestions`、`deferredQuestions`）。
+  - `context` は、記録の時点で、質問の呼び出しの直前の assistant の文（索引から読む。`asks/heldContext.ts`。呼び出しが索引に無ければ最後の assistant の文、取れなければ null）。2000 字で切る。
+  - 共有表 `held_asks`（マイグレーション version 78）に、会話が動いている PC が書く。主キーは `id`、列は `session_id`・`device_id`・`questions`（JSON）・`context`・`reason`（`later` か `away`）・`at`。封じた行で運ぶので Worker の更新は要らない（`SHARED_TABLES` への追加が要る。`packages/shared/src/cloud.ts`）。
+  - 一覧は、Done・archived・ごみ箱・削除済みの会話の分を除く。会話を Done にするか削除したら、行の変化を聞いて（`onRowChange`）、会話が動いている PC がその行を消す。
+  - `held.changed`（`{ held: HeldAskDto[] }`）は全件を配る。この PC の書き込みでも、同期で降りてきた行の変化でも配り、前に配った内容と同じなら配らない。
+  - API：`GET /api/held`（全件）、`POST /api/held/:id`（`HeldResolveBody`）。`keep` は行を消す（共有表からも消える）。`change` は、変えた問い（`chosen` と違う答え）だけを、「先ほどの質問「…」の答えを「…」に変えます。…仮に進めた分を見直してください。」の文（`mcp.held.*`、サーバの言語）にして会話へ送り、送れたら行を消す。変えた問いが無ければ送らずに消す。応答は `{ ok: true }`、無い id は 404、`answers` の数か label が合わなければ 400、会話へ送れなければ 502（`{ error: 'send-failed', detail }`、行は残す）。
+  - 会話への送信：この PC の会話は `peer/chat/host.ts` の `local.send`（ほかの PC の `send` と同じキューを通るので、作業中ならターンが止まって入力欄が空になるまで預かる）。別の PC の会話は、その PC へ peer chat の `send` で送る（`peer/chat/viewer.ts`）。止まっている会話には送らない（`session-unknown`）。
 
 - 答え方（`peer/chat/hookAnswer.ts`）：
   許可の Yes は `allow`。許可の No（「No, and tell Claude…」も）は `deny` に `interrupt: true` を付ける（画面で No を押したのと同じ中断になる）。
