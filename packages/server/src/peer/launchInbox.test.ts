@@ -479,7 +479,7 @@ describe('別の PC のアカウントのログインの頼み', () => {
     expect(login.cancel).toHaveBeenCalledWith('acc-work');
   });
 
-  it('作られてから開始は 20 秒、コードは 30 秒を超えた頼みは expired で断る。中止は古くても受ける', async () => {
+  it('作られてから開始は 20 秒、コードと中止は 30 秒を超えた頼みは expired で断る', async () => {
     const login = mk();
     const { inbox, post, answerOf, setNow } = await setup({ login });
     setNow(T0 + 21_000);
@@ -487,11 +487,15 @@ describe('別の PC のアカウントのログインの頼み', () => {
     await inbox.receive(await post('g2', codeReq({ createdAt: T0 + 21_000 - 29_000 })));
     await inbox.receive(await post('g3', codeReq({ createdAt: T0 + 21_000 - 31_000 })));
     await inbox.receive(await post('g4', cancelReq()));
+    // 相手が止まっている間に置かれた古い中止が、後で始めた別のログインを止めないようにする。
+    await inbox.receive(await post('g5', cancelReq({ createdAt: T0 + 21_000 - 31_000 })));
     expect(await answerOf('g1')).toEqual({ ok: false, reason: 'expired' });
     expect(await answerOf('g2')).toMatchObject({ ok: true });
     expect(await answerOf('g3')).toEqual({ ok: false, reason: 'expired' });
     expect(await answerOf('g4')).toMatchObject({ ok: true });
+    expect(await answerOf('g5')).toEqual({ ok: false, reason: 'expired' });
     expect(login.start).not.toHaveBeenCalled();
+    expect(login.cancel).toHaveBeenCalledTimes(1);
   });
 
   it('login-code は URL とコードを渡し、結果を ok と断りの理由に写す', async () => {
@@ -527,6 +531,7 @@ describe('別の PC のアカウントのログインの頼み', () => {
       ['b5', loginReq({ prompt: 'x' })],
       ['b6', cancelReq({ prompt: 'x' })],
       ['b7', loginReq({ account: '' })],
+      ['b8', codeReq({ loginUrl: undefined })],
     ];
     for (const [id, r] of bad) await inbox.receive(await post(id, r));
     for (const [id] of bad) expect(await answerOf(id)).toEqual({ ok: false, reason: 'bad-payload' });

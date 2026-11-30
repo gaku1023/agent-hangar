@@ -43,6 +43,7 @@ export async function loginOnPeer(deps: ScreenWakeDeps, body: PeerLoginBody): Pr
   if (!Object.hasOwn(OP, body.op)) throw new TypeError('op is not known');
   if (body.op === 'code' && (typeof body.code !== 'string' || !body.code.trim())) throw new TypeError('code is required');
   if (body.url !== undefined && typeof body.url !== 'string') throw new TypeError('url is not a string');
+  if (body.op === 'code' && (typeof body.url !== 'string' || !body.url)) throw new TypeError('url is required');
   const lang = deps.language ?? defaultLanguage;
   const clock = deps.peer.now ?? Date.now;
   const refuse = (reason: string, key: LoginKey, device: string): PeerLoginOutcomeDto => ({ ok: false, reason, message: render(lang(), msg(key, { device: device.slice(0, 80) })) });

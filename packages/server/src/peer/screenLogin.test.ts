@@ -73,7 +73,7 @@ describe('loginOnPeer', () => {
     expect(await run()).toEqual({ ok: false, reason: 'refused-by-setting', message: 'Mac が他の PC からの起動を受けない設定です' });
     db.prepare('delete from peer_outbox').run();
     onSync = answer('refused', 'code-rejected');
-    expect(await run({ op: 'code', code: 'x' })).toMatchObject({ ok: false, reason: 'code-rejected' });
+    expect(await run({ op: 'code', code: 'x', url: 'https://x.test/a' })).toMatchObject({ ok: false, reason: 'code-rejected' });
     db.prepare('delete from peer_outbox').run();
     onSync = answer('refused', 'launch-failed');
     expect(await run()).toMatchObject({ ok: false, reason: 'launch-failed', message: 'Mac でのログイン処理に失敗しました' });
@@ -91,7 +91,7 @@ describe('loginOnPeer', () => {
     expect(syncs).toBeGreaterThanOrEqual(3);
     db.prepare('delete from peer_outbox').run();
     t = T0;
-    expect(await run({ op: 'code', code: 'x' })).toMatchObject({ ok: false, reason: 'timeout' });
+    expect(await run({ op: 'code', code: 'x', url: 'https://x.test/a' })).toMatchObject({ ok: false, reason: 'timeout' });
     expect(t - T0).toBeGreaterThanOrEqual(LOGIN_WAIT_MS.code);
     expect(LOGIN_WAIT_MS).toEqual({ start: 25_000, code: 50_000, cancel: 25_000 });
   });
@@ -116,5 +116,7 @@ describe('loginOnPeer', () => {
     await expect(run({ op: 'nope' as never })).rejects.toThrow(TypeError);
     await expect(run({ op: 'code', code: '' })).rejects.toThrow(TypeError);
     await expect(run({ op: 'code' })).rejects.toThrow(TypeError);
+    // URL が無いと、相手でやり直した後の別の画面にコードを打ちうるので、コードには URL を必須にする。
+    await expect(run({ op: 'code', code: 'abc-1' })).rejects.toThrow(TypeError);
   });
 });

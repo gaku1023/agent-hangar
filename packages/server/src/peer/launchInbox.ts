@@ -121,7 +121,8 @@ function isMeaningful(r: PeerLaunchRequest): boolean {
     // ログインの頼みは、親の会話が空（画面の頼み）、claude-code、アカウントの名前つき。コードは prompt に入れ、ほかの欄は使わない。
     if (r.parentSessionId !== '' || r.agent !== 'claude-code' || r.account.length === 0 || r.account.length > MOBILE_LAUNCH_ID_MAX) return false;
     if (r.op !== 'login-code') return r.prompt === '' && r.loginUrl === undefined;
-    return r.prompt.trim().length > 0 && r.prompt.length <= LOGIN_CODE_MAX && (r.loginUrl?.length ?? 0) <= LOGIN_URL_MAX;
+    // URL は必須にする。無いと、やり直した後の別の画面にコードを打ちうる（submitCode は URL が無ければ突き合わせない）。
+    return r.prompt.trim().length > 0 && r.prompt.length <= LOGIN_CODE_MAX && r.loginUrl !== undefined && r.loginUrl.length > 0 && r.loginUrl.length <= LOGIN_URL_MAX;
   }
   if (r.op === 'send' || r.op === 'stop' || r.op === 'wake') {
     // 起動の欄は使わない。対象と、send の本文だけを見る。
@@ -347,8 +348,9 @@ export class PeerLaunchInbox {
 
   /** 別の PC のアカウントのログインの開始、コード、中止。画面の頼みだけで、古い頼みは受けない（呼ぶ側が先にやめている）。 */
   private async loginOp(r: PeerLaunchRequest, fail: (reason: PeerLaunchRefusal, detail?: string) => PeerLaunchAnswer): Promise<PeerLaunchAnswer> {
-    const fresh = r.op === 'login' ? PEER_LOGIN_FRESH_MS : r.op === 'login-code' ? PEER_LOGIN_CODE_FRESH_MS : null;
-    if (fresh !== null && r.createdAt < this.deps.now() - fresh) return fail('expired');
+    // 中止も鮮度を見る。止まっている間に置かれた古い中止が、後で始めた別のログインを止めないため。
+    const fresh = r.op === 'login' ? PEER_LOGIN_FRESH_MS : PEER_LOGIN_CODE_FRESH_MS;
+    if (r.createdAt < this.deps.now() - fresh) return fail('expired');
     const c = this.deps.login;
     if (!c) return fail('launch-failed', 'unsupported');
     if (!this.deps.hasAgent('claude-code')) return fail('agent-missing');
