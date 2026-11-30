@@ -12,7 +12,8 @@ import { createEscState, groundCut } from './escState.ts';
 import { rewriteOf, type RewriteDeps } from './xtermRewrite.ts';
 import { trackDrag } from './dragCells.ts';
 import type { HangarLink } from './hangarLink.ts';
-import { activateLink, createLinkGate, createPathLinkProvider, linkOpener, linkProvidersOf, pathClickMode, type LinkGate } from './terminalLinks.ts';
+import { activateLink, createLinkGate, createPathCache, createPathLinkProvider, linkOpener, linkProvidersOf, pathClickMode, type LinkGate } from './terminalLinks.ts';
+import { createPathMarks } from './termPathMarks.ts';
 import { showPathAsk } from './pathAsk.ts';
 import type { LocalPathDto, LocalPathOpenMode } from '@agent-hangar/shared';
 
@@ -87,10 +88,14 @@ export function createXterm(hangar?: (link: HangarLink) => void, paths?: TermPat
   term.loadAddon(new WebLinksAddon((e, uri) => { activateLink(e, uri, open, undefined, hangar); }));
   // ローカルのパス。URL と同じく ⌘（Ctrl）＋クリックで開き、⌥ も押せば Finder で表示、実行ファイルは押した所の下の吹き出しで確かめる。
   // 包む（linkGate）前に足すので、下線とポインタも修飾キーを押している間だけ出る。
+  // 在ると分かったパスは、押していないときも青い文字で描く（termPathMarks.ts）。リンクと同じ控えを使う。
+  let pathMarks: { dispose(): void } | null = null;
   if (paths) {
+    const cache = createPathCache((list) => paths.resolve(list));
+    pathMarks = createPathMarks(term, cache);
     term.registerLinkProvider(createPathLinkProvider({
       buffer: () => term.buffer.active,
-      resolve: (list) => paths.resolve(list),
+      cache,
       onActivate: (e, dto, target) => {
         const mode = pathClickMode(e, dto.kind);
         if (mode === null) return;
@@ -168,7 +173,7 @@ export function createXterm(hangar?: (link: HangarLink) => void, paths?: TermPat
         gl = a;
       } catch { /* WebGL2 が使えない環境では DOM の描画のまま */ }
     },
-    dispose: () => { gl = null; stopWrap(); drag?.dispose(); drag = null; afterWrite.clear(); truth.dispose(); term.dispose(); },
+    dispose: () => { gl = null; pathMarks?.dispose(); stopWrap(); drag?.dispose(); drag = null; afterWrite.clear(); truth.dispose(); term.dispose(); },
     rewrite: () => (term.element ? rewriteOf(term, { ground: () => esc.ground(), pending: () => pending, setCopyMap: (m) => { copyMap = m; }, truth, afterWrite: (f) => { afterWrite.add(f); return { dispose: () => { afterWrite.delete(f); } }; } }) : null),
   };
 }

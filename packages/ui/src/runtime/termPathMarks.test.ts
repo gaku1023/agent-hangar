@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { IDecorationOptions } from '@xterm/xterm';
+import { createPathCache, type BufferLineLike } from './terminalLinks.ts';
+import { createPathMarks, PATH_COLOR, type PathMarksTerm } from './termPathMarks.ts';
+
+/** 行を差し替えられる偽の端末。飾りと印の出入りを記録する。 */
+function fakeTerm(rows: string[], type: 'normal' | 'alternate' = 'normal') {
+  let lines = rows;
+  const toLine = (s: string): BufferLineLike => {
+    const cells = [...s].map((c) => ({ getChars: () => c, getWidth: () => 1 }));
+    return { isWrapped: false, length: cells.length, getCell: (x) => cells[x] };
+  };
+  const decs: { o: IDecorationOptions; line: number; disposed: boolean }[] = [];
+  const render: (() => void)[] = [];
+  const buf = { type, baseY: 0, cursorY: rows.length - 1, viewportY: 0, getLine: (y: number) => (lines[y] === undefined ? undefined : toLine(lines[y]!)) };
+  const term: PathMarksTerm & { setLines(l: string[]): void; render(): void } = {
+    rows: rows.length,
+    buffer: { active: buf },
+    registerMarker: (off = 0) => ({ id: 0, line: buf.baseY + buf.cursorY + off, isDisposed: false, dispose: () => {}, onDispose: () => ({ dispose: () => {} }) }),
+    registerDecoration: (o) => {
+      const d = { o, line: o.marker.line, disposed: false };
+      decs.push(d);
+      return { marker: o.marker, element: undefined, options: {}, isDisposed: false, dispose: () => { d.disposed = true; }, onDispose: () => ({ dispose: () => {} }), onRender: () => ({ dispose: () => {} }) } as never;
+    },
+    onRender: (cb) => { render.push(cb); return { dispose: () => {} }; },
+    setLines: (l) => { lines = l; },
+    render: () => { for (const cb of render) cb(); },
+  };
+  return { term, decs, live: () => decs.filter((d) => !d.disposed) };
+}
+
+describe('createPathMarks', () => {
+  const resolve = async (paths: string[]) => paths.filter((p) => p !== '/no/such').map((p) => ({ path: p, length: p.length, kind: 'file' as const }));
+  const run = async (jobs: (() => void)[]) => { while (jobs.length) { jobs.shift()!(); await new Promise((r) => setTimeout(r, 0)); } };
+
+  it('在るパスだけを青い文字で塗る', async () => {
+    const { term, live } = fakeTerm(['see /Users/a/x.md and /no/such', 'plain']);
+    const jobs: (() => void)[] = [];
+    createPathMarks(term, createPathCache(resolve), { schedule: (fn) => jobs.push(fn) });
+    await run(jobs);
+    expect(live().map((d) => ({ line: d.line, x: d.o.x, width: d.o.width, fg: d.o.foregroundColor }))).toEqual([{ line: 0, x: 4, width: 13, fg: PATH_COLOR }]);
+  });
+
+  it('描き直しで文字が変わった所の飾りは外し、同じ所は付け直さない', async () => {
+    const { term, decs, live } = fakeTerm(['see /Users/a/x.md', 'x']);
+    const jobs: (() => void)[] = [];
+    createPathMarks(term, createPathCache(resolve), { schedule: (fn) => jobs.push(fn) });
+    await run(jobs);
+    term.render();
+    await run(jobs);
+    expect(decs).toHaveLength(1);
+    term.setLines(['now something else', 'x']);
+    term.render();
+    await run(jobs);
+    expect(live()).toHaveLength(0);
+  });
+
+  it('代替の画面では塗らない', async () => {
+    const { term, decs } = fakeTerm(['see /Users/a/x.md'], 'alternate');
+    const jobs: (() => void)[] = [];
+    const fetch = vi.fn(resolve);
+    createPathMarks(term, createPathCache(fetch), { schedule: (fn) => jobs.push(fn) });
+    await run(jobs);
+    expect(decs).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
