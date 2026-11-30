@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isConfigKindsPatch, isAutoDoneIdleDays, isCodexInjection, isLanguage, isLocalContext, isModelName, isNotifyPreference, isOpencodeInjection, isSummaryEngine, type ConfigExecMark } from '@agent-hangar/shared';
+import { isConfigKindsPatch, isAutoDoneIdleDays, isCodexInjection, isLanguage, isLocalContext, isModelName, isNotifyPreference, isOpencodeInjection, isOpenWithTable, isSummaryEngine, type ConfigExecMark } from '@agent-hangar/shared';
 import { loadSettings } from '../../../config/paths.ts';
 import { applyHangarPrefs } from './hangarApplier.ts';
 import { ApplyError, type ApplyPlan, type ApplyPlanItem, type ApplyResult, type PlannedOp } from '../apply.ts';
@@ -44,6 +44,8 @@ const FITS: Record<string, (v: unknown) => boolean> = {
   opencodePermissionPreset: bool,
   opencodeLocalContext: isLocalContext,
   codexInjection: isCodexInjection,
+  // パスの開き先（拡張子ごと）。表ごと運ぶ。
+  openWith: isOpenWithTable,
 };
 export const HANGAR_PREF_KEYS: readonly string[] = Object.keys(FITS);
 

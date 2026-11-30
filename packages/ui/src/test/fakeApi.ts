@@ -12,7 +12,7 @@ type Extras = Pick<
   | 'syncUsage' | 'syncNow' | 'syncPause' | 'syncFocus' | 'resumeHere' | 'resumeHerePlan' | 'takeoverStart' | 'takeoverExtend' | 'takeoverCancel' | 'joinCodeCurrent' | 'joinCodeIssue' | 'joinCodeApprove' | 'joinCodeReject' | 'joinCodeClose' | 'recoveryKeyReissue' | 'recoveryKeyConfirm' | 'cloudDevices' | 'mobilePairing' | 'mobilePaired'
   | 'configSyncState' | 'configOutgoing' | 'configInbox' | 'configConflicts' | 'configUnsent' | 'configBackups' | 'configSendUnsent' | 'configPutOrder' | 'configDeleteOrder' | 'configHistorySeen'
   | 'retention' | 'retentionPreview' | 'writeRetention'
-  | 'renameProject' | 'live' | 'sessionFiles' | 'gitSessions' | 'sessionChanges' | 'resolveLocalPaths' | 'openLocalPath' | 'sessionDiff' | 'sessionEdits' | 'projectGit' | 'headless' | 'promptCommands' | 'promptFiles' | 'uploadDrop' | 'existingDrops'
+  | 'renameProject' | 'live' | 'sessionFiles' | 'gitSessions' | 'sessionChanges' | 'resolveLocalPaths' | 'openLocalPath' | 'openTargets' | 'sessionDiff' | 'sessionEdits' | 'projectGit' | 'headless' | 'promptCommands' | 'promptFiles' | 'uploadDrop' | 'existingDrops'
   | 'accounts' | 'setCurrentAccount' | 'switchAccount' | 'addAccount' | 'previewAccountDir' | 'sharePreview' | 'updateAccount' | 'removeAccount' | 'loginAccount' | 'cancelAccountLogin' | 'submitAccountLoginCode' | 'peerAccountLogin' | 'refreshAccount'
   | 'codexAccounts' | 'setCurrentCodexAccount' | 'addCodexAccount' | 'previewCodexAccountDir' | 'updateCodexAccount' | 'removeCodexAccount' | 'loginCodexAccount' | 'cancelCodexAccountLogin' | 'refreshCodexAccount' | 'linkConflicts' | 'repairLinkConflicts'
   | 'openRemoteTab' | 'closeRemoteTab' | 'putSshHost' | 'dismissInterrupted' | 'dismissOverlap' | 'markSeen' | 'markUnread' | 'setPinned' | 'setMuted' | 'setSnoozed' | 'launchSettings' | 'rushPeerQueue' | 'answerLocalAsk' | 'eventBindings' | 'prClaims' | 'createEventBinding' | 'approveEventBinding' | 'deleteEventBinding' | 'answerPrClaim' | 'dismissLimitResume' | 'heldEvents' | 'runHeldEvents' | 'away' | 'setAway' | 'awayBack' | 'heldAsks' | 'resolveHeldAsk' | 'eventHookUrl' | 'rotateEventUrl' | 'eventRepoHook' | 'peers' | 'peerLaunch' | 'peerStop' | 'peerChatOpen' | 'peerChatOp' | 'orchestratorApprovals' | 'orchestratorSend' | 'orchestratorState' | 'orchestratorControl' | 'voice' | 'voiceHold' | 'voiceToggle' | 'voiceSpeak' | 'translate' | 'voiceStop' | 'voiceVoices' | 'voicePreview' | 'voiceEngine'
@@ -70,7 +70,8 @@ export function fakeApiExtras(): Extras {
     gitSessions: vi.fn(async () => ({ sessions: {}, trees: {} })),
     sessionChanges: vi.fn(async () => ({ state: 'nogit' as const, root: null, tree: null, files: [], others: [], othersCapped: false })),
     resolveLocalPaths: vi.fn(async () => ({ paths: [] })),
-    openLocalPath: vi.fn(async () => {}),
+    openLocalPath: vi.fn(async () => ({ ok: true as const, opened: 'os' as const })),
+    openTargets: vi.fn(async () => ({ ext: null, current: 'os' as const, osDefault: null, browser: null })),
     sessionDiff: vi.fn(async () => unused()),
     sessionEdits: vi.fn(async () => unused()),
     projectGit: vi.fn(async () => ({ root: null, worktrees: [] })),

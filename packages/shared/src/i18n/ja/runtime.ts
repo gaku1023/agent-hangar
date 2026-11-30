@@ -19,6 +19,7 @@ export const runtimeJa: AreaDictionary<typeof runtimeKeys> = {
   'runtime.retention.set': '保持期間を {days} に設定しました',
   'runtime.openTerminal.fellBack': 'iTerm2 で開けなかったため、Terminal.app で開きました',
   'runtime.openTerminal.fellBackWindows': 'Windows Terminal が見つからなかったため、デフォルトのターミナルで開きました',
+  'runtime.openPath.fellBack': 'デフォルトのブラウザが見つからないため、デフォルトのアプリで開きました',
   'runtime.setup.busy': '書き込みの確認ダイアログがすでに開いています。そのダイアログで、書き込むかキャンセルを選択してください。',
   'runtime.setup.failed': '連携の設定を書き込めませんでした',
   'runtime.setup.reason.already': 'すでに設定されています。',

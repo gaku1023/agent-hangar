@@ -32,7 +32,7 @@ export const SETTING_TIERS: Record<keyof SettingsDto | WriteOnlyKey, SettingTier
   remoteControl: 'confirm', peerChatAcceptFromPeers: 'confirm', phoneChatAccept: 'confirm', peerLaunchAccept: 'confirm', phoneLaunchAccept: 'confirm', eventTrigger: 'confirm', translateEnglish: 'confirm',configBundleSync: 'confirm', configKinds: 'confirm',
   codexShareInstructions: 'confirm', codexShareMcp: 'confirm', opencodeShareInstructions: 'confirm', opencodeShareMcp: 'confirm',
   codexInjection: 'confirm', opencodeInjection: 'confirm', codexIntercept: 'confirm', opencodeIntercept: 'confirm', opencodePermissionPreset: 'confirm',
-  workspaceRoot: 'confirm', orchestrator: 'confirm', deferAsk: 'confirm',
+  workspaceRoot: 'confirm', orchestrator: 'confirm', deferAsk: 'confirm', openWith: 'confirm',
   // 受けない
   claudeDir: 'refused', tmuxPath: 'refused', nodePath: 'refused', claudePath: 'refused', codexPath: 'refused', opencodePath: 'refused',
   editor: 'refused', opencodeProviderPrep: 'refused',

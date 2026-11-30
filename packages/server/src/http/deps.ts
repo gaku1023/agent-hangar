@@ -1,4 +1,5 @@
 import type { NodeCheck } from '../config/node.ts';
+import type { LocalPathOpenWith } from '@agent-hangar/shared';
 import type { CodexStatusDto, CodexOptionsDto, CloudDevicesDto, CloudUsageDto, CompatDto, DeviceDto, DeviceOut, EditorsDto, EditorTestDto, KnownEditorId, IndexProgressDto, LaunchResultDto, LiveSessionDto, OpencodeOptionsDto, OpencodeStatusDto, ReadinessDto, ResumeHereConflictDto, ResumeHereReplaceDto, RetentionDto, RetentionPreviewDto, SettingsDto, ShellHookDto, SummarizerTestDto, SyncDiskShortDto, SyncSkippedDto, TerminalApp, UsageDto } from '@agent-hangar/shared';
 import type { Settings } from '../config/paths.ts';
 import type { Db } from '../db/open.ts';
@@ -56,8 +57,13 @@ export type ExternalApi = {
   testEditor(): Promise<EditorTestDto>;
   /** 既定のブラウザで URL を開く。アーティファクトの「開く」で使う。 */
   openUrl(url: string): Promise<void>;
-  /** 本文のローカルのパスを開く。open は既定のアプリ（フォルダは Finder）、reveal は Finder で選んで見せる。 */
-  openPath(o: { target: string; reveal: boolean }): Promise<void>;
+  /**
+   * 本文のローカルのパスを開く。open は既定のアプリ（フォルダは Finder）、reveal は Finder で選んで見せる。
+   * with が browser のときは既定のブラウザで開く。特定できなければ OS の既定で開き、fellBack を付ける。
+   */
+  openPath(o: { target: string; reveal: boolean; with?: LocalPathOpenWith }): Promise<{ opened: LocalPathOpenWith; fellBack?: true }>;
+  /** そのファイルを開けるアプリの表示名（右クリックのメニュー用）。特定できなければ null。 */
+  openTargets(target: string): Promise<{ osDefault: { name: string } | null; browser: { name: string } | null }>;
 };
 /**
  * 要約の受け付け方。

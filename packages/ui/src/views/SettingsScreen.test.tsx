@@ -232,9 +232,9 @@ describe('設定の一般', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'English' }));
     expect(onAction).toHaveBeenLastCalledWith({ type: 'settings.update', patch: { language: 'en' } });
   });
-  it('一般には、言語、通知、ターミナルアプリ、エディタだけを置く（保持とステータスの自動処理はセッションの節にある）', () => {
+  it('一般には、言語、通知、ターミナルアプリ、エディタ、パスを開くアプリだけを置く（保持とステータスの自動処理はセッションの節にある）', () => {
     render(ui(at('general', { retention: { days: 365, options: [{ value: '365', label: '1 年' }], writable: true, reason: null, valueLabel: '1 年', bar: null, syncNote: false } })));
-    expect([...document.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['言語', '通知を有効にする', '知らせ方', '他の PC の会話もサイドバーに出す', 'AI の英語を日本語で表示する', 'ターミナルアプリ', 'エディタ']);
+    expect([...document.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['言語', '通知を有効にする', '知らせ方', '他の PC の会話もサイドバーに出す', 'AI の英語を日本語で表示する', 'ターミナルアプリ', 'エディタ', 'パスを開くアプリ']);
     expect(screen.queryByRole('heading', { level: 3, name: 'ステータスの自動処理' })).toBeNull();
   });
   it('バナーのエディタの行から来たとき（focus が editor）は、エディタの欄を目立たせ、他のエディタを開いて始める', () => {

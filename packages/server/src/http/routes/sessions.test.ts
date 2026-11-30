@@ -243,16 +243,69 @@ describe('routes', () => {
     expect((await post(`/api/sessions/${id}/local-paths`, {})).status).toBe(400);
     expect((await post('/api/sessions/nope/local-paths', { paths: [] })).status).toBe(404);
     const open = external.openPath as ReturnType<typeof vi.fn>;
-    expect((await post(`/api/sessions/${id}/open-path`, { path: sub, mode: 'open' })).status).toBe(204);
-    expect(open).toHaveBeenLastCalledWith({ target: sub, reveal: false });
+    const opened = async (body: unknown) => json(await post(`/api/sessions/${id}/open-path`, body));
+    expect(await opened({ path: sub, mode: 'open' })).toEqual({ status: 200, body: { ok: true, opened: 'os' } });
+    expect(open).toHaveBeenLastCalledWith({ target: sub, reveal: false, with: 'os' });
     expect((await post(`/api/sessions/${id}/open-path`, { path: `${sub}にあります`, mode: 'open' })).status).toBe(404);
     const sh = path.join(sub, 'run.sh');
     expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'open' })).status).toBe(409);
-    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'reveal' })).status).toBe(204);
-    expect(open).toHaveBeenLastCalledWith({ target: sh, reveal: true });
-    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'run' })).status).toBe(204);
-    expect(open).toHaveBeenLastCalledWith({ target: sh, reveal: false });
+    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'reveal' })).status).toBe(200);
+    expect(open).toHaveBeenLastCalledWith({ target: sh, reveal: true, with: 'os' });
+    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'run' })).status).toBe(200);
+    expect(open).toHaveBeenLastCalledWith({ target: sh, reveal: false, with: 'os' });
     expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'x' })).status).toBe(400);
+    expect((await post(`/api/sessions/${id}/open-path`, { path: sh, mode: 'open', with: 'firefox' })).status).toBe(400);
+  });
+  it('パスの開き先：表と with を、ふつうのファイルの open にだけ効かせる', async () => {
+    const id = await alphaId();
+    const sub = path.join(ws, 'ow-素材');
+    fs.mkdirSync(path.join(sub, 'dir.pdf'), { recursive: true });
+    fs.writeFileSync(path.join(sub, 'a.PDF'), '');
+    fs.writeFileSync(path.join(sub, 'b.txt'), '');
+    fs.writeFileSync(path.join(sub, 'run.sh'), '');
+    const pdf = path.join(sub, 'a.PDF');
+    const txt = path.join(sub, 'b.txt');
+    const open = external.openPath as ReturnType<typeof vi.fn>;
+    open.mockImplementation(async (o: { with: 'os' | 'browser' }) => ({ opened: o.with }));
+    const opened = async (body: unknown) => json(await post(`/api/sessions/${id}/open-path`, body));
+    app = createApp({ ...deps, settings: () => ({ ...deps.settings(), openWith: { '.pdf': 'browser' } }) });
+    {
+      // 表を引く（拡張子はサーバが小文字にして引く）。
+      expect((await opened({ path: pdf, mode: 'open' })).body).toEqual({ ok: true, opened: 'browser' });
+      expect(open).toHaveBeenLastCalledWith({ target: pdf, reveal: false, with: 'browser' });
+      expect((await opened({ path: txt, mode: 'open' })).body).toEqual({ ok: true, opened: 'os' });
+      expect(open).toHaveBeenLastCalledWith({ target: txt, reveal: false, with: 'os' });
+      // with は表より先に効く。
+      await opened({ path: pdf, mode: 'open', with: 'os' });
+      expect(open).toHaveBeenLastCalledWith({ target: pdf, reveal: false, with: 'os' });
+      await opened({ path: txt, mode: 'open', with: 'browser' });
+      expect(open).toHaveBeenLastCalledWith({ target: txt, reveal: false, with: 'browser' });
+      // フォルダ、reveal、実行ファイルの run には効かせない。
+      await opened({ path: path.join(sub, 'dir.pdf'), mode: 'open', with: 'browser' });
+      expect(open).toHaveBeenLastCalledWith({ target: path.join(sub, 'dir.pdf'), reveal: false, with: 'os' });
+      await opened({ path: pdf, mode: 'reveal', with: 'browser' });
+      expect(open).toHaveBeenLastCalledWith({ target: pdf, reveal: true, with: 'os' });
+      await opened({ path: path.join(sub, 'run.sh'), mode: 'run', with: 'browser' });
+      expect(open).toHaveBeenLastCalledWith({ target: path.join(sub, 'run.sh'), reveal: false, with: 'os' });
+      // ブラウザを特定できなかったときは、外部の層が fellBack を返す。
+      open.mockResolvedValueOnce({ opened: 'os', fellBack: true });
+      expect((await opened({ path: pdf, mode: 'open' })).body).toEqual({ ok: true, opened: 'os', fellBack: true });
+      // 右クリックのメニュー用。
+      const targets = external.openTargets as ReturnType<typeof vi.fn>;
+      targets.mockResolvedValueOnce({ osDefault: { name: 'Preview' }, browser: { name: 'Dia' } });
+      expect(await json(await post(`/api/sessions/${id}/open-targets`, { path: pdf }))).toEqual({ status: 200, body: { ext: '.pdf', current: 'browser', osDefault: { name: 'Preview' }, browser: { name: 'Dia' } } });
+      expect(targets).toHaveBeenLastCalledWith(pdf);
+      targets.mockResolvedValueOnce({ osDefault: null, browser: null });
+      expect((await json(await post(`/api/sessions/${id}/open-targets`, { path: txt }))).body).toEqual({ ext: '.txt', current: 'os', osDefault: null, browser: null });
+      // フォルダと実行ファイルには開き先を選ばせない。
+      targets.mockClear();
+      expect((await json(await post(`/api/sessions/${id}/open-targets`, { path: path.join(sub, 'dir.pdf') }))).body).toEqual({ ext: null, current: 'os', osDefault: null, browser: null });
+      expect((await json(await post(`/api/sessions/${id}/open-targets`, { path: path.join(sub, 'run.sh') }))).body).toEqual({ ext: null, current: 'os', osDefault: null, browser: null });
+      expect(targets).not.toHaveBeenCalled();
+      expect((await post(`/api/sessions/${id}/open-targets`, { path: '/no/such/place.pdf' })).status).toBe(404);
+      expect((await post(`/api/sessions/${id}/open-targets`, {})).status).toBe(400);
+      expect((await post('/api/sessions/nope/open-targets', { path: pdf })).status).toBe(404);
+    }
   });
   it('外部連携の失敗は、トークンを伏せて 1 行に切り詰めて返す', async () => {
     const { body: sessions } = await json(await get('/api/sessions'));

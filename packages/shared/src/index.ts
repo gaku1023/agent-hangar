@@ -58,6 +58,7 @@ export * from './remoteShell.ts';
 export * from './orchestratorState.ts';
 export * from './permissionPolicy.ts';
 export * from './voice.ts';
+export * from './openWith.ts';
 export * from './speechText.ts';
 export * from './sessionList.ts';
 export * from './pasted.ts';

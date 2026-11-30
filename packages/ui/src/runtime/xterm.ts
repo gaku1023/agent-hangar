@@ -25,6 +25,8 @@ export type TermPathLinks = {
   resolve(paths: string[]): Promise<LocalPathDto[]>;
   open(path: string, mode: LocalPathOpenMode): void;
   labels(): { reveal: string; run: string };
+  /** 右クリックで開き先のメニューを出す（拡張子のあるファイルのパスだけ）。 */
+  menu?(x: number, y: number, path: string): void;
 };
 import { clipboardProvider, createKeyHandler, guardEmptyCopy, terminalOptions } from './xtermSetup.ts';
 
@@ -90,12 +92,14 @@ export function createXterm(hangar?: (link: HangarLink) => void, paths?: TermPat
   // 包む（linkGate）前に足すので、下線とポインタも修飾キーを押している間だけ出る。
   // 在ると分かったパスは、押していないときも青い文字で描く（termPathMarks.ts）。リンクと同じ控えを使う。
   let pathMarks: { dispose(): void } | null = null;
+  const hoveredPath: { current: { dto: LocalPathDto; target: string } | null } = { current: null };
   if (paths) {
     const cache = createPathCache((list) => paths.resolve(list));
     pathMarks = createPathMarks(term, cache);
     term.registerLinkProvider(createPathLinkProvider({
       buffer: () => term.buffer.active,
       cache,
+      hovered: hoveredPath,
       onActivate: (e, dto, target) => {
         const mode = pathClickMode(e, dto.kind);
         if (mode === null) return;
@@ -121,6 +125,16 @@ export function createXterm(hangar?: (link: HangarLink) => void, paths?: TermPat
       term.open(el);
       // xterm が copy の処理を付けるのは open の中なので、その後ろに付ける。要素ごと捨てられるので外さない。
       if (term.element) guardEmptyCopy(term.element);
+      // パスの上の右クリックで、開き先のメニュー。置いているリンクが在るファイルのパスのときだけ、端末の既定の動きを止めて出す。
+      if (term.element && paths?.menu) {
+        const menu = paths.menu.bind(paths);
+        term.element.addEventListener('contextmenu', (e) => {
+          const h = hoveredPath.current;
+          if (!h || (h.dto.kind !== 'file' && h.dto.kind !== 'page')) return;
+          e.preventDefault();
+          menu(e.clientX, e.clientY, h.target);
+        }, true);
+      }
       // 変換中の文字をターミナルの右端で折り返し、下端を超える分は上へずらす（compositionWrap.ts）。捨てるときに止める。
       if (term.element) { stopWrap(); stopWrap = wrapComposition(term.element); }
       // ドラッグの範囲を覚える。コピーを画面に見えている訳に取り直すため（termRewrite.ts の mapCopy）。

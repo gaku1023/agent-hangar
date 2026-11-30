@@ -18,6 +18,7 @@ export const runtimeKeys = {
   'runtime.retention.set': ['days'],
   'runtime.openTerminal.fellBack': [],
   'runtime.openTerminal.fellBackWindows': [],
+  'runtime.openPath.fellBack': [],
   'runtime.setup.busy': [],
   'runtime.setup.failed': [],
   'runtime.setup.reason.already': [],

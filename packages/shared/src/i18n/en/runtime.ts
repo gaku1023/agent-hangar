@@ -19,6 +19,7 @@ export const runtimeEn: AreaDictionary<typeof runtimeKeys> = {
   'runtime.retention.set': 'Retention period set to {days}',
   'runtime.openTerminal.fellBack': 'Could not open in iTerm2, so opened in Terminal.app instead',
   'runtime.openTerminal.fellBackWindows': 'Windows Terminal was not found, so opened in the default terminal instead',
+  'runtime.openPath.fellBack': 'Default browser not found. Opened in the default app instead.',
   'runtime.setup.busy': 'A confirmation is already open. Choose Write or Cancel in that window.',
   'runtime.setup.failed': 'Could not write the integration',
   'runtime.setup.reason.already': 'It is already set up.',
