@@ -48,8 +48,15 @@ export function fillPathRefsAfter(db: Db, after: number, limit = 5000): { filled
 export type PathRefFillOptions = { limit?: number; delayMs?: number; onDone?: () => void };
 
 /**
+ * 埋め終えたことの印（settings_local）。今の書き手（indexer/write.ts）は file_path_ref を空にして path_id を書くので、一度埋め終えた DB に振る行は増えない。
+ * 印が無いと、起動のたびに event_index を全部なめて「残りが無い」ことを確かめる。path_id には索引が無く、181 万行で 3 秒、イベントループが止まった（2026-11-30 の実測）。
+ */
+export const PATH_REF_FILL_DONE_KEY = 'path_ref_fill_done';
+
+/**
  * 起動の後ろで、埋め終えるまで fillPathRefs を 1 回ずつ間を置いて呼ぶ。返す関数で止める。
  * 1 回ごとに待ちを挟み、その間にほかの処理（イベントループ、DB の書き込み）が入れるようにする。失敗しても落とさず、次の起動で続きから振る。
+ * 埋め終えたら印（PATH_REF_FILL_DONE_KEY）を置き、印のある DB では何もしない。
  */
 export function startPathRefFill(db: Db, opts: PathRefFillOptions = {}): () => void {
   const delay = opts.delayMs ?? 50;
@@ -59,9 +66,14 @@ export function startPathRefFill(db: Db, opts: PathRefFillOptions = {}): () => v
   const step = (): void => {
     if (stopped) return;
     try {
+      if (db.prepare('select 1 from settings_local where key = ?').get(PATH_REF_FILL_DONE_KEY)) { opts.onDone?.(); return; }
       const r = fillPathRefsAfter(db, last, opts.limit);
       last = r.last;
-      if (r.filled === 0) { opts.onDone?.(); return; }
+      if (r.filled === 0) {
+        db.prepare("insert into settings_local (key, value) values (?, '1') on conflict(key) do update set value = excluded.value").run(PATH_REF_FILL_DONE_KEY);
+        opts.onDone?.();
+        return;
+      }
     } catch (e) {
       console.error('[db] path number fill stopped', e instanceof Error ? e.message : e);
       return;

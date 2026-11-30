@@ -5,7 +5,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dbVersionOf, seedDbAt } from '../../test/oldDb.ts';
 import { openDb } from './open.ts';
-import { EVENT_PATH_SQL, fillPathRefs, fillPathRefsAfter, startPathRefFill } from './pathRef.ts';
+import { EVENT_PATH_SQL, fillPathRefs, fillPathRefsAfter, PATH_REF_FILL_DONE_KEY, startPathRefFill } from './pathRef.ts';
 
 /**
  * 版 65 は、event_index が行ごとに持っていたファイルのパス（file_path_ref）を、別の表 event_paths の番号（path_id）で指すようにする。
@@ -85,6 +85,20 @@ describe('版 65：パスを番号で指す', () => {
     const db = openDb(file, { backupDir: path.join(tmp, 'backups') });
     await new Promise<void>((resolve) => { startPathRefFill(db, { limit: 4, delayMs: 0, onDone: resolve }); });
     expect(db.prepare('select count(*) c from event_index where path_id is null').get()).toEqual({ c: 0 });
+    db.close();
+  });
+
+  // 埋め終えた後も起動のたびに「残りが無い」ことを確かめると、181 万行の event_index を全部なめて 3 秒止まった（2026-11-30 の実測）。
+  it('埋め終えたら印を置き、印のある DB では次の起動で表を見ない', async () => {
+    const file = path.join(tmp, 'hangar.db');
+    seed(file, 3);
+    const db = openDb(file, { backupDir: path.join(tmp, 'backups') });
+    await new Promise<void>((resolve) => { startPathRefFill(db, { limit: 4, delayMs: 0, onDone: resolve }); });
+    expect(db.prepare('select value from settings_local where key = ?').get(PATH_REF_FILL_DONE_KEY)).toEqual({ value: '1' });
+    // 印の後に振られていない行があっても（今の書き手は作らない）、印があれば見ない。
+    db.prepare("update event_index set path_id = null, file_path_ref = '/w/late.jsonl' where seq = 0").run();
+    await new Promise<void>((resolve) => { startPathRefFill(db, { limit: 4, delayMs: 0, onDone: resolve }); });
+    expect(db.prepare('select count(*) c from event_index where path_id is null').get()).toEqual({ c: 1 });
     db.close();
   });
 });
