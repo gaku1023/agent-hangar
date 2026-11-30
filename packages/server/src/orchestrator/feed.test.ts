@@ -26,6 +26,8 @@ type World = {
   askReads: number;
   fed: number;
   muted: Set<string>;
+  /** 統括が使用制限で止まっているか（session_limits の行がある）。 */
+  limited: boolean;
 };
 
 let w: World;
@@ -52,7 +54,7 @@ async function tick(ms: number): Promise<void> {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
-  w = { live: new Map(), enabled: true, inputEmpty: true, delivered: [], involved: new Set(), tokens: 10_000, graceEnded: [], fed: 0, askIds: new Map(), askReads: 0, muted: new Set() };
+  w = { live: new Map(), enabled: true, inputEmpty: true, delivered: [], involved: new Set(), tokens: 10_000, graceEnded: [], fed: 0, askIds: new Map(), askReads: 0, muted: new Set(), limited: false };
   feed = new OrchestratorFeed({
     orchestrator: () => ({ enabled: w.enabled, sessionId: 'orch' }),
     live: () => [...w.live.values()],
@@ -61,6 +63,7 @@ beforeEach(() => {
       return { id, title: TITLES[id] ?? id };
     },
     muted: (id) => w.muted.has(id),
+    limited: () => w.limited,
     involved: (_self, id) => w.involved.has(id),
     reported: (_self, id) => { w.involved.delete(id); },
     inputEmpty: async () => w.inputEmpty,
@@ -91,6 +94,19 @@ afterEach(() => {
 
 /** 統括が渡された文を読み終えて idle に戻った。 */
 const orchIdle = () => set('orch', { status: 'idle' });
+
+describe('統括が使用制限で止まっている間', () => {
+  it('出来事を渡さず保留し、使用制限が解けたら（続きを送って行が消えたら）まとめて渡す', async () => {
+    w.limited = true;
+    waitPerm('s1');
+    await tick(5_000);
+    expect(w.delivered).toEqual([]);
+    expect(feed.pending()).toHaveLength(1);
+    w.limited = false;
+    await tick(2_000);
+    expect(w.delivered).toEqual(['[hangar] イベント 1 件\n- ask.permission s1 「ログイン修正」 Bash']);
+  });
+});
 
 describe('出来事の送り込み', () => {
   it('ミュートの会話の ask.permission・ask.question・turn.done・session.ended は出来事にならない', async () => {

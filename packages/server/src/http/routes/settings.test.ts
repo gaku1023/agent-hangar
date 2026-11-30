@@ -149,7 +149,7 @@ describe('routes', () => {
     expect((await patch({ claudeDir: '  ' })).status).toBe(400);
     expect((await patch({})).status).toBe(400);
     expect((await patch({ token: 'stolen' })).status).toBe(400);
-    expect((await json(await get('/api/settings'))).body).toEqual({ workspaceRoot: ws, trustedWorkspaceRoot: null, claudeDir: dir, tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryEngine: 'off', summaryClaudeModel: 'haiku', summaryHourlyCap: 20, configApproval: 'each', configBundleSync: false, configTargets: {}, configKinds: configKindsOf({}), askStatusAtEnd: true, liveHints: true, notifyUser: true, unreadBadge: true, sidebarOtherPcs: true, unreadOs: true, unreadPhone: true, notifyPreference: null, autoDone: true, autoDoneIdleDays: 7, autoPark: true, remoteControl: true, defaultModel: null, nodePath: null, claudePath: null, codexPath: null, opencodePath: null, language: 'ja', codexEnabled: false, codexInjection: 'minimal', codexIntercept: false, opencodeEnabled: false, opencodeInjection: 'minimal', opencodeIntercept: false, opencodePermissionPreset: true, opencodeLocalContext: 65536, opencodeIdleUnload: 5, contextWarnTokens: 300000, contextAlertTokens: 400000, opencodeProviderPrep: {}, codexShareInstructions: true, codexShareMcp: false, opencodeShareInstructions: true, opencodeShareMcp: false, peerChatAcceptFromPeers: true, phoneChatAccept: true, peerLaunchAccept: true, phoneLaunchAccept: true, eventTrigger: false, translateEnglish: false, translateHintDeclined: false, deferAsk: { enabled: true, minutes: 10 }, orchestrator: { enabled: false, sessionId: null, agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null, history: [] }, voice: { mode: 'off', personaId: 'default', personas: [{ id: 'default', name: 'ハンガー', reading: 'はんがー', tone: '', voice: 'kokoro:jf_alpha', voiceLabel: 'jf_alpha', speed: 1.2 }] }, permissionPolicy: null });
+    expect((await json(await get('/api/settings'))).body).toEqual({ workspaceRoot: ws, trustedWorkspaceRoot: null, claudeDir: dir, tmuxPath: null, terminalApp: 'terminal', editor: { id: 'vscode', path: null, fileCmd: '', dirCmd: '', terminal: 'none' }, summaryEngine: 'off', summaryClaudeModel: 'haiku', summaryHourlyCap: 20, configApproval: 'each', configBundleSync: false, configTargets: {}, configKinds: configKindsOf({}), askStatusAtEnd: true, liveHints: true, notifyUser: true, unreadBadge: true, sidebarOtherPcs: true, unreadOs: true, unreadPhone: true, notifyPreference: null, autoDone: true, autoDoneIdleDays: 7, autoPark: true, limitAutoResume: true, remoteControl: true, defaultModel: null, nodePath: null, claudePath: null, codexPath: null, opencodePath: null, language: 'ja', codexEnabled: false, codexInjection: 'minimal', codexIntercept: false, opencodeEnabled: false, opencodeInjection: 'minimal', opencodeIntercept: false, opencodePermissionPreset: true, opencodeLocalContext: 65536, opencodeIdleUnload: 5, contextWarnTokens: 300000, contextAlertTokens: 400000, opencodeProviderPrep: {}, codexShareInstructions: true, codexShareMcp: false, opencodeShareInstructions: true, opencodeShareMcp: false, peerChatAcceptFromPeers: true, phoneChatAccept: true, peerLaunchAccept: true, phoneLaunchAccept: true, eventTrigger: false, translateEnglish: false, translateHintDeclined: false, deferAsk: { enabled: true, minutes: 10 }, orchestrator: { enabled: false, sessionId: null, agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null, history: [] }, voice: { mode: 'off', personaId: 'default', personas: [{ id: 'default', name: 'ハンガー', reading: 'はんがー', tone: '', voice: 'kokoro:jf_alpha', voiceLabel: 'jf_alpha', speed: 1.2 }] }, permissionPolicy: null });
   });
   // 作成場所は任意（2026-10-13）。空（と null と空白だけ）は「決めていない」として保存し、プロジェクトは消さない。
   it('作成場所は空にでき、空のときは直下の自動の登録をしない', async () => {
@@ -403,6 +403,7 @@ describe('設定の往復', () => {
         ['autoDone', false],
         ['autoDoneIdleDays', 14],
         ['autoPark', false],
+        ['limitAutoResume', false],
         ['remoteControl', false],
         ['codexEnabled', true],
         ['codexInjection', 'none'],
@@ -732,7 +733,7 @@ describe('設定の往復', () => {
     expect((await (await patch({ summaryClaudeModel: ' sonnet ' })).json()).summaryClaudeModel).toBe('sonnet');
   });
   it('hangar が自分で行うこと（自動の Done と自動の停止）のスイッチは、既定が入りで、切りを保存でき、真偽値でない値は断る', async () => {
-    for (const key of ['autoDone', 'autoPark'] as const) {
+    for (const key of ['autoDone', 'autoPark', 'limitAutoResume'] as const) {
       expect((await json(await get('/api/settings'))).body[key]).toBe(true);
       expect((await json(await get('/api/bootstrap'))).body.settings[key]).toBe(true);
       expect((await (await patch({ [key]: false })).json())[key]).toBe(false);
@@ -742,6 +743,7 @@ describe('設定の往復', () => {
     }
     expect((await (await patch({ autoDone: 'no' })).json()).error).toBe('「停止したセッションを自動で Done にする」の値の形式が正しくありません');
     expect((await (await patch({ autoPark: 'no' })).json()).error).toBe('「Done と Archived にしたセッションを停止する」の値の形式が正しくありません');
+    expect((await (await patch({ limitAutoResume: 'no' })).json()).error).toBe('「リセット後に自動で続きを指示」の値の形式が正しくありません');
   });
   it('PATCH で remoteControl を false にできる（既定は true）。真偽以外は 400', async () => {
     expect((await json(await get('/api/settings'))).body.remoteControl).toBe(true);

@@ -89,6 +89,11 @@ export type StopNoticeDeps = {
    * 真の間は知らせず、知らせる前のまま残す。猶予の間に待ちが消えれば知らせない。省けば保留しない。
    */
   held?: (sessionId: string) => boolean;
+  /**
+   * 使用制限のリセットの後の自動の続き（sessions/limitResume.ts、設定の limitAutoResume）が入りか。
+   * 真の間は、Active の Claude Code の会話のリセット済みを知らせない。自動の続きが送り、送れなかったときはそちらが知らせる。省けば切。
+   */
+  autoResume?: () => boolean;
 };
 
 /**
@@ -276,7 +281,7 @@ export class StopNoticeWatch {
       if (l.status !== 'idle' || now - (r.resets_at + limitResetGrace(r.auto === 1)) > LIMIT_FRESH_MS) continue;
       const s = this.session(live, r.session_id, now);
       // 区切りを付けたものは、この後に自動の停止が止める。知らせるのは Active のものだけである。
-      if (s && s.state?.status == null) this.deps.feed.push({ kind: 'waiting', sessionId: s.id, title: this.titleOf(s), body: this.tr('stop.notify.reset'), bare: false });
+      if (s && s.state?.status == null && !(this.deps.autoResume?.() === true && s.provider === 'claude-code')) this.deps.feed.push({ kind: 'waiting', sessionId: s.id, title: this.titleOf(s), body: this.tr('stop.notify.reset'), bare: false });
     }
     for (const [key, rs] of hits) {
       this.limitKeys.set(key, rs[0]!.resets_at);
