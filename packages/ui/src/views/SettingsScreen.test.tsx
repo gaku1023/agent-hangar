@@ -345,7 +345,7 @@ describe('設定のセッション', () => {
     expect([...card.querySelectorAll('.set-row-t')].map((e) => e.textContent)).toEqual(['停止したセッションを自動で Done にする', '長期間アクティビティの無いセッションも Done にする', 'Done と Archived にしたセッションを停止する']);
     // 説明は見出しの横の ⓘ に折りたたむ。
     fireEvent.click(screen.getByRole('button', { name: '停止したセッションを自動で Done にするの説明' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('停止から 1 分が経過し、3 ターン以下か、要約が「完了」「中止」の会話が対象です。再開して発言すると戻ります。');
+    expect(screen.getByRole('dialog')).toHaveTextContent('停止から 1 分が経過した会話を Done にします（Paused の提案がある会話と、PC の再起動などで中断した会話を除く）。再開して発言すると Done は解除されます。');
     fireEvent.click(screen.getByRole('button', { name: '停止したセッションを自動で Done にするの説明' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done と Archived にしたセッションを停止するの説明' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('アイドルになって 10 秒後に停止します。Paused は停止しません。');
