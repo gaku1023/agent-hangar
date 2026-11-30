@@ -77,6 +77,13 @@ describe('prepareLocalModels', () => {
     expect(lm.calls).toEqual(['GET 127.0.0.1:1234/api/v1/models']);
   });
 
+  it('サブエージェントだけが使うモデルが手で短く載っていても、聞かずに起動へ進む（#882 の再現手順）', async () => {
+    const lm = fakeLm([{ key: 'qwen', size: 16, instances: [] }, { key: 'gemma', size: 4, instances: [{ id: 'gemma', context: 8192 }] }]);
+    const later = await prepareLocalModels(deps(lm.f), input({ uses: [{ ref: 'lmstudio/qwen', uses: ['$session'] }, { ref: 'lmstudio/gemma', uses: ['scout'], later: true }] }));
+    expect(later).toEqual([]);
+    expect(lm.calls).toEqual(['GET 127.0.0.1:1234/api/v1/models', 'POST 127.0.0.1:1234/api/v1/models/load {"model":"qwen","context_length":65536}']);
+  });
+
   it('ほかの動いている会話が使う hangar のモデルは外さない', async () => {
     const lm = fakeLm([{ key: 'qwen', size: 16, instances: [] }, { key: 'gemma', size: 15, instances: [{ id: 'gemma', context: 65_536 }] }]);
     fs.mkdirSync(path.join(home, 'opencode'));
