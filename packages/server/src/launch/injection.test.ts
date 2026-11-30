@@ -17,6 +17,8 @@ const BODY_JA = [
   'set_session_summary で題名、2〜3 文の要約、進捗、次のステップを更新してください。',
   'TODO を完了したと判断したら、update_project の propose_done に TODO の ID と根拠の一文を渡してください。',
   '完了にするのはユーザーです。確認できていないものは提案しないでください。',
+  'claude などのエージェントをシェルや tmux から直接起動すると、hangar の一覧に通常の会話として表示され、未読と通知の対象になります。',
+  '補助の会話は create_session の silent: true で起動し、サブエージェントに起動を頼むときも同じ指示を渡してください。',
 ];
 /** 区切りの問いの段（launch.injection.status）。フォームで聞くのは、利用者が終わりを告げたとき、外の待ちを言ったとき、このセッションでやることが残っていないと自分で判断したとき。 */
 const STATUS_JA = [
@@ -299,7 +301,9 @@ describe('renderOpencodeInjectionEntries（opencode に足す段）', () => {
       'あなたは agent-hangar から起動されたセッションです。\n'
       + '各ターンの最初に、他のツールより先に、execute で `await tools.hangar.set_turn_intent({ text: "<このターンで何のために何をするか、1〜2 文>" })` を呼んでください。方針を変えたときも呼びます。\n'
       + '依頼を完了したとき、方針が大きく変わったとき、作業を中断するときは、execute で `await tools.hangar.set_session_summary({ title, one_liner, body, state, next_steps })` を呼び、題名、2〜3 文の要約、進捗（state）、次のステップを更新してください。\n'
-      + 'ユーザーがこのセッションを Done か Paused にしてと言ったら、execute で `await tools.hangar.propose_session_status({ status, note, confirmed: true })` を呼んでください。status は "done" か "paused"、note は根拠の一文です。Paused でリマインダーの日付があれば return_on（YYYY-MM-DD）に渡します。set_session_summary の state を変えても、セッションの状態は変わりません。\n');
+      + 'ユーザーがこのセッションを Done か Paused にしてと言ったら、execute で `await tools.hangar.propose_session_status({ status, note, confirmed: true })` を呼んでください。status は "done" か "paused"、note は根拠の一文です。Paused でリマインダーの日付があれば return_on（YYYY-MM-DD）に渡します。set_session_summary の state を変えても、セッションの状態は変わりません。\n'
+      + 'claude などのエージェントをシェルや tmux から直接起動すると、hangar の一覧に通常の会話として表示され、未読と通知の対象になります。\n'
+      + '補助の会話は create_session の silent: true で起動し、サブエージェントに起動を頼むときも同じ指示を渡してください。\n');
     expect(entries.find((e) => e.key === 'status')!.text).toBe(
       '頼まれたことが全部済んで次のステップが残っていないとき、ユーザーが終わりを告げたとき（「ありがとう」「ここまで」など）は、ターンの終わりに execute で `await tools.hangar.propose_session_status({ status: "done", note })` を confirmed なしで呼び、提案だけ出してください。ユーザーが外部の出来事（CI、レビュー、明日の確認など）を待つと言ったときは status: "paused" とリマインダーの日付（return_on、YYYY-MM-DD）を付けて同じようにします。\n'
       + 'ユーザーが Done か Paused にしてと言っていないのに、confirmed: true を渡さないでください。\n');
@@ -475,10 +479,12 @@ describe('無人の起動（予定や出来事、別の会話から起動した�
     expect(es.find((e) => e.key === 'unattended')!.text).toBe(joined(UNATTENDED_JA('予定や出来事による自動の実行')));
   });
 
-  it('別の会話から起動した会話も同じで、起動元の語だけが変わる', () => {
-    const entries = renderInjectionEntries({ ...input, launchedBy: 'session' }, 'ja', MAC);
-    expect(entries.map((e) => e.key)).toEqual(['body', 'notify', 'notifySave', 'unattended', 'live']);
-    expect(entries.find((e) => e.key === 'unattended')!.text).toBe(joined(UNATTENDED_JA('別の会話')));
+  it('別の会話から起動した会話は無人の段を持たず、人が起動した会話と同じ段を組む', () => {
+    for (const parts of [MAC, { ...MAC, askStatusAtEnd: false }]) {
+      expect(renderInjectionEntries({ ...input, launchedBy: 'session' }, 'ja', parts)).toEqual(renderInjectionEntries(input, 'ja', parts));
+    }
+    const keys = renderInjectionEntries({ ...input, launchedBy: 'session' }, 'ja', MAC).map((e) => e.key);
+    expect(keys).toEqual(['body', 'notify', 'notifySave', 'notifyAsk', 'status', 'live']);
   });
 
   it('区切りの問いを切っていても、無人の段は足す。止まらないための段だからである', () => {
@@ -492,12 +498,11 @@ describe('無人の起動（予定や出来事、別の会話から起動した�
       const en = renderInjection({ ...input, launchedBy }, 'en', MAC);
       expect(en.split('\n').length, launchedBy).toBe(ja.split('\n').length);
       expect(en).not.toMatch(/[぀-ヿ一-鿿＀-￯]/);
-      if (launchedBy === 'session') expect(en).not.toContain('What do you want to do with this session?');
-      else expect(en).toContain('What do you want to do with this session?');
+      expect(en).toContain('What do you want to do with this session?');
       for (const name of ['AskUserQuestion', 'set_session_summary', 'propose_session_status', 'without confirmed']) expect(en, name).toContain(name);
     }
     expect(renderInjection({ ...input, launchedBy: 'schedule' }, 'en', MAC)).toContain('This session was started by an automatic run (a schedule or an event).');
-    expect(renderInjection({ ...input, launchedBy: 'session' }, 'en', MAC)).toContain('This session was started by another conversation.');
+    expect(renderInjection({ ...input, launchedBy: 'session' }, 'en', MAC)).not.toContain('This session was started by');
   });
 
   it('opencode と Codex の最小限も、状態の段と知らせ方の問いを外して、無人の段を置く。AskUserQuestion の語は使わない', () => {
@@ -512,17 +517,15 @@ describe('無人の起動（予定や出来事、別の会話から起動した�
       expect(u).toContain('propose_session_status');
       expect(u).not.toContain('AskUserQuestion');
     }
-    for (const es of [
-      renderOpencodeInjectionEntries({ ...input, launchedBy: 'session' }, 'en', MAC, 'minimal'),
-      renderCodexInjectionEntries({ ...input, launchedBy: 'session' }, 'en', MAC, 'minimal'),
-    ]) {
-      expect(es.map((e) => e.key).filter((k) => k !== 'tools')).toEqual(['body', 'notify', 'notifySave', 'unattended']);
-      expect(es.find((e) => e.key === 'unattended')!.text).not.toContain('AskUserQuestion');
+    for (const agent of [renderOpencodeInjectionEntries, renderCodexInjectionEntries]) {
+      const keys = (launchedBy?: 'session') => agent({ ...input, ...(launchedBy ? { launchedBy } : {}) }, 'en', MAC, 'minimal').map((e) => e.key);
+      expect(keys('session')).toEqual(keys());
+      expect(keys('session')).not.toContain('unattended');
     }
   });
 
   it('Codex を Claude と同じ段にしたときは、Claude の無人の段をそのまま使う', () => {
-    expect(renderCodexInjectionEntries({ ...input, launchedBy: 'session' }, 'ja', MAC, 'claude')).toEqual(renderInjectionEntries({ ...input, launchedBy: 'session' }, 'ja', MAC));
+    expect(renderCodexInjectionEntries({ ...input, launchedBy: 'schedule' }, 'ja', MAC, 'claude')).toEqual(renderInjectionEntries({ ...input, launchedBy: 'schedule' }, 'ja', MAC));
   });
 });
 
@@ -534,4 +537,17 @@ describe('notify_user の時機は、指示文とツールの説明で同じ言�
     expect(tt('en', 'mcp.tool.notifyUser')).toContain('right before you write your final reply, with kind ask');
   });
 
+});
+
+describe('エージェントの直接起動の案内', () => {
+  const input: InjectionInput = { projectName: 'alpha', projectPath: '/w/alpha', todos: [] };
+  it('Claude、Codex、opencode の最小限のどれにも、直接起動は通常の会話になり、補助は silent: true で起動する 1 文が入る', () => {
+    for (const language of ['ja', 'en'] as const) {
+      for (const text of [renderInjection(input, language, MAC), renderCodexInjectionEntries(input, language, MAC, 'minimal').map((e) => e.text).join(''), renderOpencodeInjectionEntries(input, language, MAC, 'minimal').map((e) => e.text).join('')]) {
+        expect(text, language).toContain('create_session');
+        expect(text, language).toContain('silent: true');
+        expect(text, language).toContain('tmux');
+      }
+    }
+  });
 });

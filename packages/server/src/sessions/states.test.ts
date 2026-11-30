@@ -65,11 +65,11 @@ describe('無人で起動した run の提案', () => {
     expect(clearOnNewPrompt(db, 'd', 's1', 200, () => null)).toBe(false);
     expect(getSessionState(db, 's1')?.candidate).toMatchObject({ status: 'done', at: 100 });
   });
-  it('別の会話から起動した run の提案も同じく残す', () => {
+  it('別の会話から起動した run の提案は、普通の起動と同じく人の発言で消す', () => {
     const db = seed();
     runAt(db, 'r1', 50, { projectId: 'p', launchedBy: 'session' });
     proposeSessionState(db, 'd', 's1', { ...done, now: 100 });
-    expect(clearOnNewPrompt(db, 'd', 's1', 200, () => null)).toBe(false);
+    expect(clearOnNewPrompt(db, 'd', 's1', 200, () => null)).toBe(true);
   });
   it('人が起動した run の提案は、今までどおり人の発言で消す', () => {
     const db = seed();

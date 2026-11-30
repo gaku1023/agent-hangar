@@ -309,7 +309,7 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
     expect(opened[0]!.at(-1)).toBe('やって');
   });
 
-  it('人のいない起動元（予定、別の会話）なら、区切りの問いの代わりに問いで止まらない段を指示に入れる。知らない値は人の起動として読む', async () => {
+  it('人のいない起動元（予定）なら、別の会話からの起動は人の起動と同じに、、区切りの問いの代わりに問いで止まらない段を指示に入れる。知らない値は人の起動として読む', async () => {
     const rm = make();
     const sysOf = async (params: Parameters<typeof rm.start>[0]) => {
       const r = await rm.start(params);
@@ -324,8 +324,8 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
     expect(scheduled).toContain('最初の依頼は予定が送ったものです。');
     expect(scheduled).toContain('このセッションをどうしますか');
     const spawned = await sysOf({ projectId: 'p1', launchedBy: 'session' });
-    expect(spawned).toContain('このセッションは別の会話から起動されました。');
-    expect(spawned).not.toContain('このセッションをどうしますか');
+    expect(spawned).not.toContain('から起動されました');
+    expect(spawned).toContain('このセッションをどうしますか');
     const odd = await sysOf({ projectId: 'p1', launchedBy: 'robot' as never });
     expect(odd).toContain('このセッションをどうしますか');
   });

@@ -1,4 +1,4 @@
-import { isLaunchedBy, isQuietStatus, isReturnOn, isReturnTime, localDate, STATE_NOTE_MAX, type CandidateSource, type SessionCandidateDto, type SessionStateDto, type SessionStatus, type StateSetBy, type WakeOn } from '@agent-hangar/shared';
+import { isQuietStatus, isReturnOn, isReturnTime, localDate, STATE_NOTE_MAX, type CandidateSource, type SessionCandidateDto, type SessionStateDto, type SessionStatus, type StateSetBy, type WakeOn } from '@agent-hangar/shared';
 import type { Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import { stampFacts } from './stateFacts.ts';
@@ -358,14 +358,14 @@ function stateClears(cur: StateRow, promptTs: number, processStartOf: () => numb
 }
 
 /**
- * 提案を出した時に動いていた run が、人のいない起動（予定や出来事、別の会話。launch_params の launchedBy）だったか。
+ * 提案を出した時に動いていた run が、人のいない起動（予定や出来事。launch_params の launchedBy が 'schedule'）だったか。
  * そうした run の区切りの提案は、人が見る前に出たものなので、あとから来た人の一言で消すと、人は一度も見られない（2026-11-21、予定から起動した会話で Done の提案が消えた）。
  * 見るのは提案の時刻までに始まった最後の run で、そのあと人が再開した run の提案は今までどおり消す。読めない指定は人の起動とみなす。
  */
 function candidateFromUnattendedRun(db: Db, sessionId: string, candidateAt: number): boolean {
   const r = db.prepare('select launch_params from runs where session_id = ? and deleted_at is null and started_at <= ? order by started_at desc, id desc limit 1').get(sessionId, candidateAt) as { launch_params: string | null } | undefined;
   try {
-    return isLaunchedBy((JSON.parse(r?.launch_params ?? 'null') as { launchedBy?: unknown } | null)?.launchedBy);
+    return (JSON.parse(r?.launch_params ?? 'null') as { launchedBy?: unknown } | null)?.launchedBy === 'schedule';
   } catch {
     return false;
   }
