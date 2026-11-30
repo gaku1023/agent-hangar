@@ -9,7 +9,7 @@ const handoff = takeServerEnv();
 // 止める受け口、親の監視、起動が転んだときの終わり方は entry.ts の runMain にある。
 // Windows の Rust 側は標準入力の管を閉じて止める合図を送る。そのときだけ、標準入力の終わりを監視する。
 void runMain({
-  start: () => startServer({ port: handoff.port, uiDist: handoff.uiDist, launcher: handoff.launcher }),
+  start: () => startServer({ port: handoff.port, uiDist: handoff.uiDist, launcher: handoff.launcher, profileBoot: true }),
   parentPid: handoff.parentPid,
   home: hangarHome(),
   stdin: handoff.stopOnStdinEnd ? process.stdin : undefined,
