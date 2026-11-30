@@ -55,13 +55,17 @@ describe('createPathMarks', () => {
     expect(live()).toHaveLength(0);
   });
 
-  it('代替の画面では塗らない', async () => {
-    const { term, decs } = fakeTerm(['see /Users/a/x.md'], 'alternate');
+  it('代替の画面（hangar のペインの Claude Code）でも塗り、画面が切り替わったら前の画面の飾りを外す', async () => {
+    const { term, live } = fakeTerm(['see /Users/a/x.md'], 'alternate');
     const jobs: (() => void)[] = [];
     const fetch = vi.fn(resolve);
     createPathMarks(term, createPathCache(fetch), { schedule: (fn) => jobs.push(fn) });
     await run(jobs);
-    expect(decs).toHaveLength(0);
-    expect(fetch).not.toHaveBeenCalled();
+    expect(live()).toHaveLength(1);
+    (term.buffer.active as { type: string }).type = 'normal';
+    term.setLines(['plain']);
+    term.render();
+    await run(jobs);
+    expect(live()).toHaveLength(0);
   });
 });

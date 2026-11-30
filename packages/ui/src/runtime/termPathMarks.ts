@@ -5,8 +5,10 @@ import { pathCandidates, pathSegments, readTermLine, type BufferLike, type PathC
  * 端末の中の、在ると分かったローカルのパスを、常に青い文字で描く（試作 term-path-card で選んだ形）。
  * 下線は付けない。⌘ を押して重ねたときだけ、リンク（terminalLinks.ts）の下線が出る。
  *
- * 色は xterm の飾り（decoration）で塗る。飾りは行の印（marker）に付くので、通常の画面だけで塗り、代替の画面（vim など）では塗らない。
- * Claude Code は下の方の行をその場で描き直すので、描くたびに見えている行を読み直し、文字が変わった所の飾りは外す。
+ * 色は xterm の飾り（decoration）で塗る。飾りは、いま使っている画面（通常か代替）の行の印（marker）に付く。
+ * hangar の tmux のペインは、Claude Code を含めて代替の画面で動く（2026-11-30 に実物の alternate_on で確かめた）ので、代替の画面でも塗る。
+ * Claude Code は画面をその場で描き直すので、描くたびに見えている行を読み直し、文字が変わった所の飾りは外す。
+ * 画面が通常と代替で切り替わったら、前の画面の飾りは全部外す。
  */
 export type PathMarksTerm = {
   readonly rows: number;
@@ -21,7 +23,7 @@ export const PATH_COLOR = '#8fb3ff';
 /** 描いた後に読み直すまでの間。流れている間は描くたびに来るので、まとめて 1 回にする。 */
 const SCAN_MS = 120;
 
-type Mark = { key: string; y: number; dec: IDecoration; marker: IMarker };
+type Mark = { key: string; y: number; dec: IDecoration; marker: IMarker; screen: 'normal' | 'alternate' };
 
 /** 見えている行で、青くしたい区間の一覧。key は行・位置・幅・文字で、文字が変われば key も変わる。 */
 export function wantedMarks(term: PathMarksTerm, cache: PathCache): { wanted: Map<string, { y: number; x: number; width: number }>; unknown: string[] } {
@@ -57,7 +59,7 @@ export function createPathMarks(term: PathMarksTerm, cache: PathCache, o: { colo
     queued = false;
     if (disposed) return;
     const buf = term.buffer.active;
-    if (buf.type !== 'normal') { for (const m of [...marks.values()]) drop(m); return; }
+    for (const m of [...marks.values()]) if (m.screen !== buf.type) drop(m);
     const { wanted, unknown } = wantedMarks(term, cache);
     const top = buf.viewportY;
     const bottom = top + term.rows - 1;
@@ -69,7 +71,7 @@ export function createPathMarks(term: PathMarksTerm, cache: PathCache, o: { colo
       if (!marker) continue;
       const dec = term.registerDecoration({ marker, x: s.x, width: s.width, foregroundColor: color, layer: 'top' });
       if (!dec) { marker.dispose(); continue; }
-      const m: Mark = { key, y: s.y, dec, marker };
+      const m: Mark = { key, y: s.y, dec, marker, screen: buf.type };
       marks.set(key, m);
       // 行が履歴から押し出されると印が消える。そのときは控えからも外す。
       marker.onDispose(() => { if (marks.get(key) === m) marks.delete(key); });
