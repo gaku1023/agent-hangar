@@ -33,6 +33,7 @@ export const rowKeys = {
   'row.menu.mute': [],
   'row.menu.unmute': [],
   'row.mark.muted': [],
+  'row.muted.kids': ['n'],
   'row.menu.snooze': [],
   'row.menu.unsnooze': [],
   'row.menu.snoozeNotWorking': [],

@@ -39,3 +39,38 @@ describe('一覧の入れ子', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'sidebar.fold', key: 'spawn:p', open: false });
   });
 });
+
+describe('ミュートの子のまとめのチップ', () => {
+  const dot = (live: 'busy' | 'waiting' | null) => ({ live, aside: false, reason: null });
+  const parent = (open: boolean, n = 3) => row('p', { nest: { depth: 0, toggle: null, muted: { open, count: n, dots: Array.from({ length: n }, (_, i) => dot(i === 0 ? 'busy' : null)) } } });
+  it('親の行に 1 つだけ置き、丸（子の状態）と数と開閉の状態を持つ。ラベルは件数つき', () => {
+    mount([parent(false), row('x')]);
+    const chips = document.querySelectorAll('.row-mutekids');
+    expect(chips).toHaveLength(1);
+    const chip = rowsEl('p').querySelector('.row-mutekids') as HTMLElement;
+    expect(chip).toHaveAttribute('aria-expanded', 'false');
+    expect(chip.getAttribute('aria-label')).toContain('3');
+    expect([...chip.querySelectorAll('.dot')].map((d) => d.getAttribute('data-status'))).toEqual(['busy', 'ended', 'ended']);
+    expect(chip.querySelector('.row-mutekids-n')).toHaveTextContent('3');
+  });
+  it('丸は 6 つまでで、数は全部を数える', () => {
+    mount([parent(false, 19)]);
+    const chip = rowsEl('p').querySelector('.row-mutekids') as HTMLElement;
+    expect(chip.querySelectorAll('.dot')).toHaveLength(6);
+    expect(chip.querySelector('.row-mutekids-n')).toHaveTextContent('19');
+  });
+  it('押すと、閉じていれば開く操作を、開いていれば閉じる操作を出す。行は開かない', () => {
+    const closed = mount([parent(false)]);
+    fireEvent.click(rowsEl('p').querySelector('.row-mutekids') as HTMLElement);
+    expect(closed.onAction).toHaveBeenCalledWith({ type: 'sidebar.fold', key: 'spawn-muted:p', open: false });
+    expect(closed.onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'session.open' }));
+    closed.unmount();
+    const opened = mount([parent(true)]);
+    fireEvent.click(rowsEl('p').querySelector('.row-mutekids') as HTMLElement);
+    expect(opened.onAction).toHaveBeenCalledWith({ type: 'sidebar.fold', key: 'spawn-muted:p', open: true });
+  });
+  it('ミュートの子が無い行にはチップを置かない', () => {
+    mount([row('p', { nest: { depth: 0, toggle: { open: true, dots: [] } } })]);
+    expect(document.querySelector('.row-mutekids')).toBeNull();
+  });
+});

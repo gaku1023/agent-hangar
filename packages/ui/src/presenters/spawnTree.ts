@@ -8,6 +8,15 @@ import { spawnParentOf, type LiveStatus, type StopReason } from '@agent-hangar/s
 /** 起動元ごとの開閉を覚える鍵。サイドバーのグループの折りたたみ（state.sidebarFolded）に同居させるので、プロジェクトの id とぶつからない前置きを付ける。 */
 export const spawnFoldKey = (id: string): string => `spawn:${id}`;
 
+/**
+ * ミュートの子の開閉を覚える鍵。既定は閉じているので、ふつうの入れ子（spawnFoldKey）とは逆に、開いた起動元だけをこの鍵で state.sidebarFolded に残す。
+ * 開く操作は sidebar.fold の open: false（鍵を足す）、閉じる操作は open: true（鍵を外す）になる（mutedFoldAction）。
+ */
+export const spawnMutedKey = (id: string): string => `spawn-muted:${id}`;
+
+/** ミュートの子を開く（show が真）・閉じる操作。鍵の持ち方が spawnFoldKey と逆なので、open を反転させて渡す。 */
+export const mutedFoldAction = (id: string, show: boolean) => ({ type: 'sidebar.fold' as const, key: spawnMutedKey(id), open: !show });
+
 /** 折りたたんだ起動元の行に並べる、子孫ごとの小さな状態の丸。 */
 export type NestDot = { live: LiveStatus | null; aside: boolean; reason: StopReason | null };
 

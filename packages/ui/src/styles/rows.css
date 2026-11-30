@@ -299,6 +299,15 @@
 .row-fold[aria-expanded='true'] > svg { rotate: 90deg; }
 .row-fold:hover { color: var(--ink); }
 .row:hover > .row-fold, .row:focus-within > .row-fold, .row[data-cursor='true'] > .row-fold, .row-fold:focus-visible { opacity: 1; }
+/* 親の行の右に置く、ミュートの子のまとめ（案 A）。丸は 1 つずつ少し重ね、開くとシェブロンが 90 度回る。 */
+.row-mutekids { flex: none; display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: 22px; padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 1.5); border: 0; border-radius: 99px; background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave); }
+.row-mutekids:hover { background: var(--line-strong); transition-duration: var(--dur-instant); }
+.row-mutekids .icon { width: 13px; height: 13px; }
+.row-mutekids > .icon:last-child { width: 10px; height: 10px; transition: rotate var(--dur-fast) var(--ease-out); }
+.row-mutekids[aria-expanded='true'] > .icon:last-child { rotate: 90deg; }
+.row-mutekids-dots { display: inline-flex; align-items: center; }
+.row-mutekids-dots > .dot { width: 9px; height: 9px; margin-left: -3px; box-shadow: 0 0 0 1.5px var(--surface-2); }
+.row-mutekids-dots > .dot:first-child { margin-left: 0; }
 /* 折りたたんだ起動元の名前の右に並べる、子孫ごとの小さな状態の丸（A1）。 */
 .row-kidots { display: inline-flex; align-items: center; gap: 3px; margin-left: calc(var(--u) * 2); vertical-align: middle; }
 .row-kidot { width: 6px; height: 6px; }
