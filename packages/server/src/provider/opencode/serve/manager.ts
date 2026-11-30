@@ -6,7 +6,7 @@ import { judgeOpencodeVersion, type OpencodeVersionVerdict } from '../compat/ver
 import { serveEnv, type ServeConfig } from './env.ts';
 import { LaunchQueue, retryOnLock } from './queue.ts';
 import type { ServeRecord, ServeRegistry } from './registry.ts';
-import { killGroup, serveHeaders, startServe, watchExit, type ServeProcess, type StartServeOptions } from './spawn.ts';
+import { killGroupAsync, serveHeaders, startServe, watchExit, type ServeProcess, type StartServeOptions } from './spawn.ts';
 
 /**
  * 会話ごとの `opencode serve` を起動し、止める（docs/design.md「opencode の serve の管理」）。
@@ -254,10 +254,10 @@ export class ServeManager {
   private async terminate(s: ServeProcess): Promise<void> {
     await this.interruptAll(s).catch(() => undefined);
     const graceMs = this.deps.killGraceMs ?? 3000;
-    if (killGroup(s.pid, 'SIGTERM')) {
+    if (await killGroupAsync(s.pid, 'SIGTERM')) {
       const timer = new Promise<'timeout'>((r) => { setTimeout(() => r('timeout'), graceMs).unref?.(); });
       if ((await Promise.race([s.exited.then(() => 'gone' as const), timer])) === 'timeout') {
-        killGroup(s.pid, 'SIGKILL');
+        await killGroupAsync(s.pid, 'SIGKILL');
         await s.exited;
       }
     }

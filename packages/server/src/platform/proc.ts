@@ -13,6 +13,17 @@ import os from 'node:os';
 export type ProcRunResult = { status: number | null; stdout: string; stderr?: string; timedOut?: boolean };
 export type ProcRun = (file: string, args: string[], env?: NodeJS.ProcessEnv) => ProcRunResult;
 
+/** timeoutMs を過ぎたら止める非同期の本物の実行。status は終了コード、起動できなかったときと締め切りのときは null。 */
+export function spawnRunAsync(timeoutMs: number): ProcRunAsync {
+  return (file, args, env) => new Promise((resolve) => {
+    execFile(file, args, { encoding: 'utf8', env: env ?? process.env, windowsHide: true, timeout: timeoutMs }, (err, stdout, stderr) => {
+      const e = err as (NodeJS.ErrnoException & { killed?: boolean }) | null;
+      const status = e === null ? 0 : typeof e.code === 'number' ? e.code : null;
+      resolve({ status, stdout: stdout ?? '', stderr: stderr ?? '', timedOut: e?.killed === true });
+    });
+  });
+}
+
 /** timeoutMs を過ぎたら止める本物の実行。締め切りで止めたかは、spawnSync の ETIMEDOUT で見分ける。 */
 export function spawnRun(timeoutMs: number): ProcRun {
   return (file, args, env) => {
@@ -104,7 +115,8 @@ export function bootedAt(now: number = Date.now()): number {
 }
 
 /** 外のコマンドを非同期で 1 回打つ。startTimesWin の試験で差し替える。 */
-export type ProcRunAsync = (file: string, args: string[]) => Promise<{ status: number | null; stdout: string }>;
+/** ProcRun の非同期版。イベントループを止めずに待つ。 */
+export type ProcRunAsync = (file: string, args: string[], env?: NodeJS.ProcessEnv) => Promise<ProcRunResult>;
 
 const realRunAsync: ProcRunAsync = (file, args) => new Promise((resolve) => {
   execFile(file, args, { encoding: 'utf8', windowsHide: true, timeout: 15_000 }, (err, stdout) => {
