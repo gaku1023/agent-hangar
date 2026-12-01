@@ -66,7 +66,7 @@ describe('TocPane（目次だけの右パネル）', () => {
     render(<LanguageRoot language="ja"><ActionRoot onAction={() => {}}><TocToggle open /></ActionRoot></LanguageRoot>);
     const btn = screen.getByRole('button', { name: '右パネルを閉じる' });
     expect(btn).toHaveAttribute('title', '右パネルの開閉');
-    expect(btn).toHaveAttribute('aria-keyshortcuts', 'Control+J Control+Shift+J');
+    expect(btn).toHaveAttribute('aria-keyshortcuts', 'Control+J Control+Alt+J');
   });
 
   it('開閉のボタンは、開いていれば「閉じる」、閉じていれば「開く」の名前で、押すと transcript.toggle を出す', () => {

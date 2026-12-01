@@ -38,12 +38,17 @@ describe('キーマップ', () => {
     expect(matchKey({ key: 'J', metaKey: true, shiftKey: true }, { mac: true, terminal: false })).toBe('orchestrator.toggle');
     expect(matchKey({ key: 'J', code: 'KeyJ', metaKey: true, shiftKey: true }, MAC_TERM)).toBe('orchestrator.toggle');
     expect(matchKey({ key: 'j', metaKey: true })).toBe('transcript.toggle');
-    expect(KEYMAP.find((b) => b.id === 'orchestrator.toggle')).toMatchObject({ group: 'global', keys: '⌘⇧J', keysOther: '⌃⌥J' });
+    expect(KEYMAP.find((b) => b.id === 'orchestrator.toggle')).toMatchObject({ group: 'global', keys: '⌘⇧J', keysOther: '⌃⇧J' });
     expect(labelOf('orchestrator.toggle')).toBe('統括を開く・閉じる');
     expect(bindingLabel(en, KEYMAP.find((b) => b.id === 'orchestrator.toggle')!)).toBe('Toggle orchestrator');
-    // ⌃⇧J（端末の中の右パネル）とは重ならない。
-    expect(matchKey({ key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true }, WIN_TERM)).toBe('transcript.toggle');
-    expect(matchKey({ key: 'j', code: 'KeyJ', ctrlKey: true, altKey: true }, WIN_TERM)).toBe('orchestrator.toggle');
+    // macOS の外も ⌘⇧J と同じ Ctrl+Shift+J で、ターミナルの中でも外でも統括。端末の中の右パネルは Ctrl+Alt+J に移した。
+    expect(matchKey({ key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true }, WIN_TERM)).toBe('orchestrator.toggle');
+    expect(matchKey({ key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true }, { mac: false, terminal: false })).toBe('orchestrator.toggle');
+    expect(matchKey({ key: 'j', code: 'KeyJ', ctrlKey: true, altKey: true }, WIN_TERM)).toBe('transcript.toggle');
+    expect(matchKey({ key: 'j', code: 'KeyJ', ctrlKey: true }, { mac: false, terminal: false })).toBe('transcript.toggle');
+    expect(displayKeys(KEYMAP.find((b) => b.id === 'orchestrator.toggle')!, false)).toBe('Ctrl+Shift+J');
+    expect(terminalKeysLabel(KEYMAP.find((b) => b.id === 'transcript.toggle')!, false)).toBe('Ctrl+Alt+J');
+    expect(ariaKeyShortcuts('transcript.toggle', false)).toBe('Control+J Control+Alt+J');
   });
 
   it('⌘W の説明は、閉じるのがフォーカスのあるペインのシェルタブだけだと書く', () => {
@@ -254,7 +259,8 @@ describe('macOS の外のターミナルの中（Ctrl+Shift）', () => {
     expect(matchKey(cs('(', 'Digit9'), WIN_TERM)).toBe('tab.select');
     expect(matchKey(cs('W', 'KeyW'), WIN_TERM)).toBe('tab.close');
     expect(matchKey(cs('|', 'Backslash'), WIN_TERM)).toBe('split.toggle');
-    expect(matchKey(cs('J', 'KeyJ'), WIN_TERM)).toBe('transcript.toggle');
+    // J だけは例外で、⌘⇧J にそろえて統括に当てる（右パネルは Ctrl+Alt+J）。
+    expect(matchKey(cs('J', 'KeyJ'), WIN_TERM)).toBe('orchestrator.toggle');
   });
 
   it('ターミナルで使う Ctrl+Shift の打鍵と、Ctrl だけの打鍵はターミナルへ渡す', () => {
