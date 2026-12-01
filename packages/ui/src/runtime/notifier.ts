@@ -1,3 +1,4 @@
+import { clientPlatform } from '../keys.ts';
 /**
  * 通知の許可の状態。
  * granted は出せる、denied は OS（デスクトップならシステム設定）かブラウザで切られている、undetermined はまだ尋ねていない、unsupported は尋ねられない環境である。
@@ -116,6 +117,8 @@ export type DesktopEnv = {
   __hangarOpenWaiting?: (sessionId: string) => void;
   __hangarOpenJoin?: () => void;
   document: Doc;
+  /** 試験用。無ければ UserAgent から決める。 */
+  platform?: 'darwin' | 'win32' | 'linux';
 };
 
 /**
@@ -147,7 +150,11 @@ export function createDesktopNotifier(env: DesktopEnv): Notifier {
     prune: (keep) => { invoke('notify_prune', { waiting: keep.waiting, returning: keep.returning, limited: keep.limited ?? [] }).catch(() => {}); },
     // 命令を知らない古いアプリ本体の失敗は握る。
     waiting: (items) => { invoke('resident_waiting', { items }).catch(() => {}); },
-    badge: (count) => { invoke('plugin:window|set_badge_count', { value: count > 0 ? count : null }).catch(() => {}); },
+    badge: (count) => {
+      invoke('plugin:window|set_badge_count', { value: count > 0 ? count : null }).catch(() => {});
+      // tao は Windows の set_badge_count で何も出さない。タスクバーには Rust 側がオーバーレイのアイコンで出す。
+      if ((env.platform ?? clientPlatform()) === 'win32') invoke('set_taskbar_badge', { count }).catch(() => {});
+    },
     onOpen: (cb) => {
       env.__hangarOpenWaiting = cb;
       return () => { delete env.__hangarOpenWaiting; };
