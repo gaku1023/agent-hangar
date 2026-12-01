@@ -2786,6 +2786,10 @@ tmux -L hangar new-session -d -s hangar-<runShort> -c <cwd> -- \
 JSON には Bearer トークンが入るので、文字列で渡すと claude の argv に載り、同じ利用者の権限で動く任意のプロセスが `ps` から 64 桁を読めてしまう。
 ファイルは `~/.agent-hangar/mcp/<sessionId>.json` に置き、run が終わったときに消す。
 消し損ねたものは、次の起動と起動時の回復のときに、生きている run のぶんを残して落とす。
+ただし、会話が Claude Code のバックグラウンドのジョブ（`/bg`）として動き続けているときは、run が終わっても設定と秘密を消さない。
+ジョブの記録 `<CLAUDE_CONFIG_DIR>/jobs/<jobId>/state.json` の `state` が `stopped`、`failed`、`done` 以外で、`sessionId` がその会話の Claude の ID と一致するものを、動いているジョブと見る（`provider/claude-code/process/jobState.ts`）。
+掃除も、動いているジョブの `respawnFlags` が指す設定ファイルと、そのジョブの会話の秘密を残す。
+記録は、どのアカウントのディレクトリ（最初のアカウントは `~/.claude`）の `jobs` も読む。`claude agents --json` はプロセスの起動が要り、`respawnFlags` も持たないので使わない。
 `--settings` には hook の設定（`provider/claude-code/launch/hookSettings.ts`）を書いた 0600 のファイルを渡し、`--mcp-config` の直後に置く。
 中身は AskUserQuestion の前（`PreToolUse`）と後（`PostToolUse`、取り消しは `PostToolUseFailure`）の hook と、全部のツールの許可の確認（`PermissionRequest`、matcher は `*`）の hook で、hangar のスクリプト `~/.agent-hangar/bin/hangar-hook.mjs`（`launch/hookScript.ts`）をサーバ自身の node で起動する。
 許可の確認の hook は、許可待ちの確認と通知に、何の許可か（ツールと命令）を出すために受け取る（「止まっている理由」の節）。
@@ -4492,6 +4496,7 @@ MCP クライアントには、`hangar mcp install` と `--mcp-config` がヘッ
 引数は `ps -ww -o command=` で同じ機械の誰にでも読めるためである。
 run を起動するときの `--mcp-config` には、JSON の文字列ではなく `~/.agent-hangar/mcp/<sessionId>.json`（権限 0600）のパスを渡し、run の終了でそのファイルを消す。
 消し損ねた分は、次の起動と起動時の回復で、生きている run のもの以外をまとめて消す。
+会話がバックグラウンドのジョブとして動き続けている間は、そのファイルと秘密を残す（「tmux による起動」の `--mcp-config` の段落）。
 statusline のスニペットは、`~/.agent-hangar/statusline-header`（権限 0600）に置いた `Authorization: Bearer <トークン>` の 1 行を `curl -H @<ファイル>` で読む。
 `-H @<ファイル>` は中身をヘッダの行として読むので、curl の argv にはファイルの名前しか出ない。
 この書き方は curl 7.55 以降にある。
@@ -7938,6 +7943,10 @@ hangar の tmux の中の claude は、上限を模した中継で、予約が�
   attach の run の種類は resume のままにする。種類を増やすと、同期で行を受け取る古い版の端末が DB の制約で取り込めなくなる。
   attach の run の停止は、tmux を落とすのに加えて `claude stop <id>` でバックグラウンドの本体も止める。
   止まったバックグラウンドのセッション（1 時間つながれずに止まったものを含む）の再開は、`claude -r` ではなく `claude attach` で起動する。`claude agents --json --all` に載っていれば、そちらを使う。
+  バックグラウンドのサービスは、`/bg` の時の起動の引数（ジョブの記録の `respawnFlags`）のまま claude を起動し直す。hangar が起動した会話なら、そこには移した時の会話の `--mcp-config` と `--settings` のパスが入る。
+  会話が別の hangar の ID に付け替えられた後は、そのファイルが消えているか鍵が無効で、claude は `Settings file not found` で終わるか、MCP が 401 になる。
+  そこで attach の前に `respawnFlags` を読み、`~/.agent-hangar/mcp/` の直下を指すパスに、今の会話の MCP の設定（宛先と新しく発行した秘密）と hook の settings を 0600 で書く。置き場の外を指すパスとリンクには書かない。
+  記録が読めない、形が違うときは今までどおり attach し、compat の `cli` のずれ（`job-state…`）として記録する。
 
 hangar は、run とシェルタブの tmux のセッションに `LC_CTYPE=UTF-8` を渡す（呼び手が `LC_ALL` か `LC_CTYPE` を決めていればそちら）。
 tmux の新しいセッションはサーバの環境を継ぎ、.app から起動した hangar が立てたサーバには `LANG` が無い。ロケールが無いと、claude が選んだ範囲をコピーするときに日本語を読めず、Mac のクリップボードを空にする。

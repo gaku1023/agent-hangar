@@ -68,6 +68,11 @@ export class RunAccounts {
     return this.storeOf(agent) ? this.resolve(this.accountFor(sessionId, agent), agent) : null;
   }
 
+  /** Claude のアカウントのディレクトリ（CLAUDE_CONFIG_DIR）の全部。最初のアカウントのディレクトリを先頭に置く。 */
+  claudeConfigDirs(): string[] {
+    return [...new Set([this.deps.claudeDir, ...(this.deps.store?.list().map((a) => a.dir) ?? [])])];
+  }
+
   /** そのディレクトリを持つ登録済みのアカウント。未登録なら null。 */
   byDir(dir: string): Account | null {
     return this.deps.store?.byDir(dir) ?? null;
