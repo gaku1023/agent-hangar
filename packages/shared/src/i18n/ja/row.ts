@@ -35,6 +35,8 @@ export const rowJa: AreaDictionary<typeof rowKeys> = {
   'row.menu.unmute': 'ミュートを解除する',
   'row.mark.muted': 'ミュート中',
   'row.muted.kids': 'ミュートの会話 {n} 件を表示',
+  'row.menu.hide': 'サイドバーで非表示にする',
+  'row.menu.unhide': 'サイドバーの非表示を解除する',
   'row.menu.snooze': '完了までスヌーズ',
   'row.menu.unsnooze': 'スヌーズを解除する',
   'row.menu.snoozeNotWorking': '作業中の会話のみスヌーズできます',

@@ -15,6 +15,7 @@ export const STATE_FACTS: readonly StateFact[] = [
   { at: 'unread_changed_at', cols: ['unread_count', 'unread_text', 'unread_at', 'unread_kind', 'unread_device'] },
   { at: 'muted_changed_at', cols: ['muted_at'] },
   { at: 'snoozed_changed_at', cols: ['snoozed_at'] },
+  { at: 'hidden_changed_at', cols: ['hidden_at'] },
 ];
 
 /** 差分が触れた事実の時刻の列を、at にした差分を返す。 */
