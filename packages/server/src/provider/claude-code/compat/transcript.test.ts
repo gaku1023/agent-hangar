@@ -19,6 +19,11 @@ describe('transcriptDrifts', () => {
     expect(isTranscriptDrift('rate_limit.rateLimitType=five_hour')).toBe(false);
     expect(isTranscriptDrift('rate_limit.resetsAt=(missing)')).toBe(true);
   });
+  it('continued-in は移った先の ID（continuedInSessionId）を見る。無ければ欠けとしてずれにする', () => {
+    expect(transcriptDrifts({ type: 'continued-in', sessionId: 'a', continuedInSessionId: 'b' })).toEqual([]);
+    expect(transcriptDrifts({ type: 'continued-in', sessionId: 'a' })).toEqual([t('continued-in.continuedInSessionId=(missing)')]);
+    expect(isTranscriptDrift('continued-in.continuedInSessionId=(missing)')).toBe(true);
+  });
   it('知っている行はずれを出さない', () => {
     for (const r of [
       { type: 'user', message: { role: 'user', content: 'こんにちは' } },

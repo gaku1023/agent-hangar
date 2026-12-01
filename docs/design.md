@@ -1503,6 +1503,12 @@ Claude Code の保存先と、その読み方を定める。
 - 実行中の状態は `~/.claude/sessions/<pid>.json` にあり、`sessionId`、`cwd`、`name`、`nameSource`、`status`（busy、idle、waiting、shell）を持つ。ファイルの出現と消失が起動と終了に対応する。
   - `RegistryWatcher` は登録のディレクトリを `fs.watch` で監視、知らせから 50 ミリ秒待って読み直す（`WATCH_SETTLE_MS`。改名で続けて来る知らせを 1 回にまとめる）。周期の読み直しは、作業中が 1 つでもあるか監視できない間は 500 ミリ秒ごと（裏だけの印が本文の索引で変わるため）、監視できていて作業中が無い間は 2 秒ごとである（`boot/agents.ts` の `REGISTRY_POLL_MS` と `REGISTRY_IDLE_MS`、2026-10-14、0.6.1）。2 秒の周期が読み取るのは、Windows で止められた claude の pid が消えたこと（登録が残る）と、監視の取りこぼしである。hook から許可の中身が到着したときは、周期を待たずに読み直す（`PermissionAsks` の `onPut` から `LiveHub.kick`、その先で `RegistryWatcher.kick`）。
   - Claude Code は、一時のファイルからの改名に失敗すると、登録をその場で書き直す（切り詰めてから書く）。Windows では、ほかのプロセスがファイルを開いているだけで改名が失敗しうる。その間に読むと中身が空か途中までになる。`RegistryWatcher` は、読めなかった登録を、前に読めた中身のまま 2 秒まで続ける（`registry.ts` の `RegistryCarry` と `UNREADABLE_CARRY_MS`）。0.6.0 までは読み直しの回数（500 ミリ秒ごとの 4 回）で数えていたが、読み直しの間隔が状態で変わるようになったので時間で数える。読めないまま捨てると、そのセッションが一瞬だけ終わったように見え、待っている問いまで消える（「Home のバナーと引き出し」の節）。ファイルが無くなった登録と、はじめから読めない登録は、今までどおり読まない。
+- 会話が裏のプロセスへ移ることがある（2.1.333、入力欄が空のときの ←。「Your session moved to the background」）。Claude Code は `--fork-session --resume <元の本文> --session-id <新しい ID>` で元の本文の全文を新しい ID の本文へ写し（各行の `sessionId` が新しい ID になり、`"sessionKind":"bg"` が付く）、元の本文の末尾に `continued-in` の行（`continuedInSessionId` に新しい ID）を書く。以後の会話は新しい ID の本文で続き、登録（`~/.claude/sessions/<pid>.json`）も裏のプロセスが `kind: "bg"`、`jobId`、新しい `sessionId` で書く。hangar の端末で動いていた元の claude は、それを映すだけになる。
+  - 索引は `continued-in` を読み、元の会話の行の `provider_session_id` を新しい ID へつなぎ替える（`indexer/continuedIn.ts` の `continueSession`）。別の行は作らない。`sessions` は同期する表なので `upsertShared` で書き、ほかの PC には行の ID が変わったことが伝わる。つなぎ替えるのは本文の持ち主の PC だけで、ほかの PC のコピーからは書かない。
+  - 元の ID は端末ローカルの別名（`provider_session_aliases`、版 84）に覚え、`indexer/write.ts` の `sessionRow` が行の無い ID をそこから引く。元の本文や `history.jsonl` の行を後で読んでも、同じ行に当たる。
+  - 主線は、行の今の ID の本文だけから読む。新しい本文は元の全文の写しなので、元の本文の分を積むと、本文、検索、日別の使用量が二重になる。つなぎ替えたときと、その後に元の本文を見たときは、元の本文から積んだ主線の索引と使用量を外し（`dropSupersededMain`）、読み進めた位置だけを進める。ほかの PC のコピーでは、別名の表が無いので、索引した先の行の ID が本文の ID と違うこと（持ち主の PC のつなぎ替えが同期で到着した後）で見る。サブエージェントの本文は写されないので、元の ID の下のものもそのまま同じ行に積む。
+  - 索引の順は逆にもなる。新しい本文を先に読んで別の行ができていたら、その行に利用者が残したもの（run、名前、状態、ピン、移した先、削除の印）が無いときだけ、行を論理削除して元の行へ寄せる。一意の制約を空けるため、寄せる行の ID は `continued:<行の id>` に替えてから消し、その変更をつなぎ替えより先に送る（逆の順で当てた PC では、一意の制約に当たって別の会話への読み替えになる）。寄せた行の索引とこの PC だけの集計は消し、本文は元の行で先頭から読み直させる。ほかの PC のコピーの索引が寄せた行を指したままなら、`indexFile` が外して読み直す。利用者が残したものがある行は、消すと情報が失われるので寄せず、2 行のまま残す。
+  - つなぎ替えた後の行は、新しい ID で動く。状態は登録の `sessionId`（裏のプロセス）で引き、再開は `claude -r <新しい ID>` になる。未読、要約、名前は hangar の行の ID に付いているので、そのまま続く。つなぎ替えた索引は全件走査を 1 回頼み、新しい本文の読み直しを定期の走査まで待たせない。
 - 起動フラグは `--session-id`、`-n`、`--append-system-prompt`、`--mcp-config`、`--settings`、`--model`、`--effort`、`--permission-mode`、`-w`、`--add-dir`、`-r`、`--fork-session` を使う。
 - Windows の実機（2.1.296）で、AskUserQuestion だけを呼んだ回に、入力待ちの間は本文から問いの文が取れなかった。macOS の 2.1.296 で 2 回試した回は、答える前に本文に書かれて取れた。本文に頼り切らないよう、問いの文は hook からも受け取る（「Home のバナーと引き出し」の節）。
 
@@ -1561,6 +1567,7 @@ Claude の本文を読むとき（`provider/claude-code/transcript/page.ts`）�
   片付け（`forgetTranscriptFile`）は索引を位置（セッションと主線かサブエージェントか）ごとに消すので、同じ位置を別のパスで読んでいた行は版を 0 にして先頭から読み直させる。
   EnterWorktree は本文を worktree 用の projects の下へ移すので、移った先を読み終えた後に元のパスを片付ける順がありうる。読み直さないと続きしか積まれず、最初の依頼が目次から抜ける（2026-10-16 に見つけた）。
   前の版でこう壊れたもの（索引はあるのに先頭の行の索引が無いファイル）は、起動の全走査の前に `markTruncatedForReindex` が版を 0 にして読み直させる。今の版は作らない壊れ方なので、1 度回したら `settings_local` に印（`truncated_reindex_repaired`）を置き、次からは回さない（`repairTruncatedOnce`。起動のたびに回すと 1 万ファイル分の問い合わせで 1.2 秒かかった）。
+- 会話が別の ID の本文へ移った後（`continued-in`、「保存先と読み方」）は、移る前の本文の主線を読まない。`indexFile` は大きさだけを記録して返し、前に積んだ分があれば外す。
 - 索引の文は DB ごとに 1 度だけ準備して使い回す（`indexer/statements.ts`）。
 - `history.jsonl` は `HistoryIndexReader` が前に読んだ所から読み足す。大きさも更新時刻も同じなら読まない。
   同じファイルが大きくなっていて、読み終えた位置の直前の 64 バイトが変わっていなければ、増えた分だけ読む。

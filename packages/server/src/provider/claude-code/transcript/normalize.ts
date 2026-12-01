@@ -199,6 +199,8 @@ export function recordFacts(raw: unknown): RecordFacts {
     case 'custom-title': { const v = str(raw.customTitle); if (v) facts.customTitle = v; break; }
     case 'agent-name': { const v = str(raw.agentName); if (v) facts.agentName = v; break; }
     case 'pr-link': { const v = str(raw.prUrl); if (v) facts.prUrl = v; break; }
+    // 会話が裏のプロセスへ移った印（2.1.333 の ←）。元の本文の末尾に書かれ、以後の会話は移った先の ID の本文で続く。
+    case 'continued-in': { const v = str(raw.continuedInSessionId); if (v && v !== str(raw.sessionId)) facts.continuedIn = v; break; }
   }
   return facts;
 }

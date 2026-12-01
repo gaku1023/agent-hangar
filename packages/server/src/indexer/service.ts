@@ -300,6 +300,8 @@ export class IndexerService {
     try {
       const r = indexFile(this.opts.db, file, { deviceId: this.opts.deviceId, reader: source, cwdFallback: history.get(file.sessionId)?.cwd, remote: file.deviceId !== null, processStartOf: this.opts.processStartOf, stat: st ?? undefined });
       this.reportedErrors.delete(file.path);
+      // 会話を新しい ID へつなぎ替えた（indexer/continuedIn.ts）。新しい本文の読み直しを、次の定期の走査まで待たせない。
+      if (r.rekeyed) this.requestSweep();
       if (r.skipped && r.sessionId !== '' && file.deviceId === null && file.agentId === null) {
         for (const l of this.listeners) l.deletedSeen?.({ sessionId: r.sessionId, path: file.path });
       }

@@ -3,6 +3,7 @@ import type { Db } from '../db/open.ts';
 import type { TranscriptFile, TranscriptFiles } from '../agent/types.ts';
 import { stmt } from './statements.ts';
 import { deleteIndexed, sessionRow, skipWrite, writeBatch, type ProcessStartOf, type SessionRow } from './write.ts';
+import { continueSession, dropSupersededMain, isSupersededMain } from './continuedIn.ts';
 
 // 本文をファイルに持つエージェント（Claude）の索引。どこまで読んだか（transcript_files）を持ち、続きを driver に読ませて indexer/write.ts で書く。
 // ファイルを読んで束にするのは driver の側（TranscriptFiles.read、Claude は provider/claude-code/transcript/batch.ts）である。
@@ -20,7 +21,8 @@ export type IndexFileOptions = {
 };
 /** ファイルの大きさと更新時刻。fs.Stats をそのまま渡してよい。 */
 export type FileStat = { size: number; mtimeMs: number };
-export type IndexFileResult = { sessionId: string; providerSessionId: string; appended: number; changed: boolean; badLines: number; artifactIds: string[]; skipped: boolean };
+/** rekeyed は、本文の continued-in を読んで会話の行を新しい ID へつなぎ替えたこと。新しい本文を早く読ませるため、呼び手は全件走査を頼む。 */
+export type IndexFileResult = { sessionId: string; providerSessionId: string; appended: number; changed: boolean; badLines: number; artifactIds: string[]; skipped: boolean; rekeyed?: boolean };
 
 type TfRow = { path: string; session_id: string; agent_id: string | null; size: number; mtime: number; indexed_bytes: number; indexer_version: number };
 
@@ -107,25 +109,52 @@ export function indexFile(db: Db, file: TranscriptFile, opts: IndexFileOptions):
     tf = undefined;
   }
   const remote = opts.remote === true;
+  const byId = (id: string) => stmt(db, 'select id, deleted_at from sessions where id = ?').get(id) as SessionRow | undefined;
+  // 索引した先の行が論理削除され、本文の ID がいまは別の生きた行を指すなら、外して読み直す。
+  // 写しでできた行を元の行へ寄せたとき（indexer/continuedIn.ts）、ほかの PC のコピーの索引がまだ寄せた行を指している。
+  if (tf) {
+    const was = byId(tf.session_id);
+    const now = was?.deleted_at != null ? sessionRow(db, file.sessionId, opts.reader.agent) : undefined;
+    if (now && now.id !== tf.session_id && now.deleted_at === null) {
+      forgetTranscriptFile(db, file.path);
+      tf = undefined;
+    }
+  }
   // 論理削除したセッションと、行のまだ到着していない他端末のコピーは、読まずに見送る（write.ts の skipWrite）。
-  const known = tf
-    ? (stmt(db, 'select id, deleted_at from sessions where id = ?').get(tf.session_id) as SessionRow | undefined)
-    : sessionRow(db, file.sessionId, opts.reader.agent);
+  const known = tf ? byId(tf.session_id) : sessionRow(db, file.sessionId, opts.reader.agent);
   const skip = skipWrite(known, remote && !tf);
   if (skip) return { ...skip, providerSessionId: file.sessionId, changed: false, badLines: 0 };
   const sameVersion = tf?.indexer_version === version;
   if (tf && isUnchanged(tf, stat, version)) {
     return { sessionId: tf.session_id, providerSessionId: file.sessionId, appended: 0, changed: false, badLines: 0, artifactIds: [], skipped: false };
   }
+  const record = (sessionId: string, nextByte: number) => stmt(db, `insert into transcript_files (path, session_id, agent_id, device_id, size, mtime, indexed_bytes, indexer_version, last_error, agent) values (?,?,?,?,?,?,?,?,null,?)
+      on conflict(path) do update set session_id = excluded.session_id, agent_id = excluded.agent_id, agent = excluded.agent, device_id = excluded.device_id, size = excluded.size, mtime = excluded.mtime, indexed_bytes = excluded.indexed_bytes, indexer_version = excluded.indexer_version, last_error = null`)
+    .run(file.path, sessionId, file.agentId, file.deviceId, stat.size, Math.floor(stat.mtimeMs), nextByte, version, opts.reader.agent);
+  // 会話が別の ID の本文へ移った後の、移る前の本文の主線は読まない。新しい本文が全文の写しを持つ（indexer/continuedIn.ts）。
+  // 前に積んだ分があれば外し、読み進めた位置だけを今の大きさに進める。
+  if (known && file.agentId === null && isSupersededMain(db, { sessionId: known.id, providerSessionId: file.sessionId, provider: opts.reader.agent, remote })) {
+    let dropped = false;
+    db.transaction(() => {
+      dropped = dropSupersededMain(db, known.id, file.path);
+      record(known.id, stat.size);
+    })();
+    return { sessionId: known.id, providerSessionId: file.sessionId, appended: 0, changed: dropped, badLines: 0, artifactIds: [], skipped: false };
+  }
   const from = tf && sameVersion ? tf.indexed_bytes : 0;
   const batch = opts.reader.read(file, from);
   let written = { sessionId: '', appended: 0, artifactIds: [] as string[] };
+  let rekeyed = false;
   const run = db.transaction(() => {
     written = writeBatch(db, batch, { deviceId: opts.deviceId, remote, cwdFallback: opts.cwdFallback, processStartOf: opts.processStartOf, origin: file.path, sessionId: tf?.session_id ?? known?.id });
-    stmt(db, `insert into transcript_files (path, session_id, agent_id, device_id, size, mtime, indexed_bytes, indexer_version, last_error, agent) values (?,?,?,?,?,?,?,?,null,?)
-      on conflict(path) do update set session_id = excluded.session_id, agent_id = excluded.agent_id, agent = excluded.agent, device_id = excluded.device_id, size = excluded.size, mtime = excluded.mtime, indexed_bytes = excluded.indexed_bytes, indexer_version = excluded.indexer_version, last_error = null`)
-      .run(file.path, written.sessionId, file.agentId, file.deviceId, stat.size, Math.floor(stat.mtimeMs), batch.nextByte, version, opts.reader.agent);
+    // continued-in を読んだら、行を移った先の ID へつなぎ替え、この本文から積んだ主線を外す。行を書くのは本文の持ち主の PC だけである。
+    const to = file.agentId === null && !remote ? [...batch.records].reverse().find((r) => r.facts.continuedIn)?.facts.continuedIn : undefined;
+    if (to && continueSession(db, { sessionId: written.sessionId, provider: opts.reader.agent, from: file.sessionId, to, deviceId: opts.deviceId })) {
+      rekeyed = true;
+      dropSupersededMain(db, written.sessionId, file.path);
+    }
+    record(written.sessionId, batch.nextByte);
   });
   run();
-  return { sessionId: written.sessionId, providerSessionId: file.sessionId, appended: written.appended, changed: true, badLines: batch.badLines, artifactIds: written.artifactIds, skipped: false };
+  return { sessionId: written.sessionId, providerSessionId: file.sessionId, appended: written.appended, changed: true, badLines: batch.badLines, artifactIds: written.artifactIds, skipped: false, ...(rekeyed ? { rekeyed } : {}) };
 }
