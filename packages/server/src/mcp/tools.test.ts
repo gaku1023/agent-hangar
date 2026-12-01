@@ -882,7 +882,7 @@ describe('MCP tools', () => {
   it('propose_session_status で Done か Paused に確定すると、残っていた未読を消す', () => {
     call('notify_user', { text: '前の知らせ' }, { sessionId: alphaId });
     expect(getSession(db, live, alphaId)!.unread).toMatchObject({ count: 1 });
-    call('propose_session_status', { status: 'paused', note: 'CI を待つ', confirmed: true }, { sessionId: alphaId });
+    call('propose_session_status', { status: 'paused', note: 'CI を待つ', return_on: '2099-01-01', return_time: '09:00', confirmed: true }, { sessionId: alphaId });
     expect(getSession(db, live, alphaId)!.unread).toBeNull();
   });
   it('notify_user は積んだ後に onUnread の購読へ会話の ID と本文と数を知らせ、断ったときは知らせない', () => {
@@ -1246,8 +1246,8 @@ describe('propose_session_status', () => {
   afterEach(() => { vi.useRealTimers(); });
   const NONE = { status: null, note: null, returnOn: null, returnTime: null, returnAt: null, setBy: null, setAt: null };
   it('confirmed なしは提案にし、session.upsert を配る', () => {
-    const r = call('propose_session_status', { status: 'paused', note: ' 明日の朝 CPU の数字を確かめる ', return_on: '2026-10-02' }, scoped());
-    expect(r).toEqual({ outcome: 'proposed', state: { ...NONE, candidate: { status: 'paused', note: '明日の朝 CPU の数字を確かめる', returnOn: '2026-10-02', returnTime: null, returnAt: null, source: 'in_session', at: expect.any(Number), onReminder: 'notify' } } });
+    const r = call('propose_session_status', { status: 'paused', note: ' 明日の朝 CPU の数字を確かめる ', return_on: '2026-10-02', return_time: '15:00' }, scoped());
+    expect(r).toEqual({ outcome: 'proposed', state: { ...NONE, candidate: { status: 'paused', note: '明日の朝 CPU の数字を確かめる', returnOn: '2026-10-02', returnTime: '15:00', returnAt: expect.stringMatching(/^2026-10-02T15:00/), source: 'in_session', at: expect.any(Number), onReminder: 'resume' } } });
     expect(sent.map((e) => e.type)).toEqual(['session.upsert']);
     // 配る状態は DTO のままで、returnAt は MCP の返事にだけ添える。
     expect(r.state).toMatchObject((sent[0] as Extract<ServerEvent, { type: 'session.upsert' }>).session.state!);
@@ -1258,17 +1258,17 @@ describe('propose_session_status', () => {
     expect(sent.map((e) => e.type)).toEqual(['session.upsert']);
   });
   it('同じ状態がすでにあれば already_set で何も書かず、何も配らない', () => {
-    call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', confirmed: true }, scoped());
+    call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', return_time: '15:00', confirmed: true }, scoped());
     sent.length = 0;
     // 書いたかどうかは連番で見る。未送信の差分は同じ行ごとに 1 つへまとまるので、件数では見えない。
     const lastSeq = () => (db.prepare("select max(seq) s from changes where table_name = 'session_states'").get() as { s: number | null }).s;
     const before = lastSeq();
-    expect(call('propose_session_status', { status: 'paused', note: '別の根拠', return_on: '2026-10-02', confirmed: true }, scoped()).outcome).toBe('already_set');
+    expect(call('propose_session_status', { status: 'paused', note: '別の根拠', return_on: '2026-10-02', return_time: '15:00', confirmed: true }, scoped()).outcome).toBe('already_set');
     expect(call('propose_session_status', { status: 'done', note: 'n' }, scoped()).outcome).toBe('already_set');
     expect(sent).toEqual([]);
     expect(lastSeq()).toBe(before);
     // 戻る日が違えば会話で選び直したことになる。
-    expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-05', confirmed: true }, scoped()).outcome).toBe('set');
+    expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-05', return_time: '15:00', confirmed: true }, scoped()).outcome).toBe('set');
   });
   it('却下された後の提案は rejected_before。会話で選んだものは通る', () => {
     call('propose_session_status', { status: 'done', note: 'n' }, scoped());
@@ -1305,10 +1305,16 @@ describe('propose_session_status', () => {
     // 形の正しい戻る日は、Done では捨てられて同じ状態と見なされる。
     expect(call('propose_session_status', { status: 'done', note: 'n', return_on: '2026-10-02', confirmed: true }, scoped()).outcome).toBe('already_set');
   });
-  it('日付だけの呼び出しは今までどおり通り、時刻は null で返る。今日の日付も通る', () => {
-    const r = call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', confirmed: true }, scoped());
-    expect(r).toEqual({ outcome: 'set', state: { status: 'paused', note: 'n', returnOn: '2026-10-02', returnTime: null, returnAt: null, setBy: 'conversation', setAt: expect.any(Number), candidate: null, onReminder: 'notify' } });
-    expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', confirmed: true }, scoped()).outcome).toBe('set');
+  it('on_reminder は省くと resume で、notify も渡せる。値が違えば選び直しになり、同じなら already_set。今日の日付も通る', () => {
+    const r = call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', return_time: '15:00', confirmed: true }, scoped());
+    expect(r).toMatchObject({ outcome: 'set', state: { status: 'paused', returnOn: '2026-10-02', returnTime: '15:00', setBy: 'conversation', onReminder: 'resume' } });
+    expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', return_time: '15:00', on_reminder: 'resume', confirmed: true }, scoped()).outcome).toBe('already_set');
+    const n = call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', return_time: '15:00', on_reminder: 'notify', confirmed: true }, scoped());
+    expect(n).toMatchObject({ outcome: 'set', state: { onReminder: 'notify' } });
+    const c = call('propose_session_status', { status: 'done', note: 'n', confirmed: true }, scoped());
+    expect(c.state).not.toHaveProperty('onReminder');
+    expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', return_time: '15:00', on_reminder: 'later' }, scoped())).toThrow(new ToolError('on_reminder は resume か notify です'));
+    expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', return_time: '15:00', confirmed: true }, scoped()).outcome).toBe('set');
   });
   it('日付と時刻を渡すと、時刻と、オフセット付きの時点が返る', () => {
     const r = call('propose_session_status', { status: 'paused', note: 'timer の初回を表示', return_on: '2026-10-01', return_time: '13:30', confirmed: true }, scoped());
@@ -1321,21 +1327,23 @@ describe('propose_session_status', () => {
     // 同じ日でも時刻が違えば選び直しになり、同じなら already_set。
     expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', return_time: '13:30', confirmed: true }, scoped()).outcome).toBe('already_set');
     expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', return_time: '21:50', confirmed: true }, scoped()).outcome).toBe('set');
-    expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', confirmed: true }, scoped()).outcome).toBe('set');
+    expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', return_time: '15:00', confirmed: true }, scoped()).outcome).toBe('set');
   });
   it('提案（confirmed なし）にも時刻が載る', () => {
     const r = call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', return_time: '09:00' }, scoped());
     expect((r.state as { candidate: unknown }).candidate).toMatchObject({ returnOn: '2026-10-02', returnTime: '09:00' });
     expect((r.state as { candidate: { returnAt: string } }).candidate.returnAt).toMatch(/^2026-10-02T09:00[+-]\d{2}:\d{2}$/);
   });
-  // 日付の無い Paused の提案は断る（2026-11-30）。ユーザーが選んだ Paused（confirmed: true）は日付なしも受ける。
-  it('return_on を省いた paused の提案は断り、何も書かない。confirmed: true なら日付なしの Paused になる', () => {
-    expect(() => call('propose_session_status', { status: 'paused', note: 'レビューの返事を待つ' }, scoped())).toThrow(new ToolError('confirmed なしの Paused の提案には、リマインダーの日付（return_on）が必要です。日付を指定するか、Done で提案してください'));
+  // Paused は日付と時刻が必須（2026-12-01）。confirmed の有無によらない。
+  it('日付か時刻を省いた paused は、confirmed の有無によらず断り、何も書かない', () => {
+    const msg = 'Paused には、リマインダーの日付（return_on）と時刻（return_time）が必要です。日時を指定するか、Done を選んでください';
+    for (const confirmed of [false, true]) {
+      const c = confirmed ? { confirmed } : {};
+      expect(() => call('propose_session_status', { status: 'paused', note: 'レビューの返事を待つ', ...c }, scoped())).toThrow(new ToolError(msg));
+      expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', ...c }, scoped())).toThrow(new ToolError(msg));
+    }
     expect(sent).toEqual([]);
     expect(db.prepare('select count(*) c from session_states').get()).toEqual({ c: 0 });
-    const r = call('propose_session_status', { status: 'paused', note: 'レビューの返事を待つ', confirmed: true }, scoped());
-    expect(r.outcome).toBe('set');
-    expect(r.state).toMatchObject({ status: 'paused', returnOn: null, returnTime: null, returnAt: null });
   });
   it('不正な時刻は、何が悪いかを言って何も書かない', () => {
     expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', return_time: '25:00', confirmed: true }, scoped())).toThrow(new ToolError('リマインダーの時刻は HH:MM 形式の 00:00〜23:59 で指定してください（25:00）'));
@@ -1351,7 +1359,7 @@ describe('propose_session_status', () => {
     for (const confirmed of [true, undefined]) {
       expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', return_time: '11:59', confirmed }, scoped())).toThrow(new RegExp(`^リマインダーが過去です（2026-10-01 11:59。現在は 2026-10-01 12:00 ${offset}）$`));
       expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', return_time: '12:00', confirmed }, scoped())).toThrow(/^リマインダーが過去です/);
-      expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-09-30', confirmed }, scoped())).toThrow(new RegExp(`^リマインダーの日付が過去です（2026-09-30。現在は 2026-10-01 12:00 ${offset}）$`));
+      expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-09-30', return_time: '15:00', confirmed }, scoped())).toThrow(/^リマインダーが過去です/);
       expect(() => call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-09-30', return_time: '23:59', confirmed }, scoped())).toThrow(/^リマインダーが過去です（2026-09-30 23:59。/);
     }
     expect(sent).toEqual([]);

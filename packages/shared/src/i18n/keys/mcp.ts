@@ -65,6 +65,8 @@ export const mcpKeys = {
   'mcp.sessionStatus.pastReturnAt': ['now', 'returnOn', 'returnTime'],
   'mcp.sessionStatus.pastReturnOn': ['now', 'returnOn'],
   'mcp.sessionStatus.pausedNeedsDate': [],
+  'mcp.sessionStatus.onReminderInvalid': [],
+  'mcp.sessionStatus.onReminderParam': [],
   'mcp.sessionStatus.statusInvalid': [],
   'mcp.sessionStatus.returnOnMustBeString': [],
   'mcp.sessionStatus.returnTimeMustBeString': [],

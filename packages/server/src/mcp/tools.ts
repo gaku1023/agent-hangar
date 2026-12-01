@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isAgentKind, isNotifyKind, isQuietStatus, remoteAsideOf, remoteLiveOf, turnPhaseOf, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchPrepChoice, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
+import { isAgentKind, isOnReminder, isNotifyKind, isQuietStatus, remoteAsideOf, remoteLiveOf, turnPhaseOf, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchPrepChoice, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type OnReminder, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
 import { listArtifacts } from '../artifacts/queries.ts';
 import { PRIMARY_ACCOUNT_ID, type Account, type AccountStore } from '../config/accounts.ts';
 import type { Db } from '../db/open.ts';
@@ -902,6 +902,9 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
   if (args.return_on !== undefined && typeof args.return_on !== 'string') throw new ToolError(msg('mcp.sessionStatus.returnOnMustBeString'));
   if (args.return_time !== undefined && typeof args.return_time !== 'string') throw new ToolError(msg('mcp.sessionStatus.returnTimeMustBeString'));
   if (args.confirmed !== undefined && typeof args.confirmed !== 'boolean') throw new ToolError(msg('common.field.mustBeBoolean', { field: 'confirmed' }));
+  // 時刻が来たときの動き。省けば resume（2026-12-01）。Done では使わないので、渡されても捨てる。
+  if (args.on_reminder !== undefined && !isOnReminder(args.on_reminder)) throw new ToolError(msg('mcp.sessionStatus.onReminderInvalid'));
+  const onReminder: OnReminder = args.on_reminder ?? 'resume';
   // 復帰条件は提案に添えるだけで、結び付けは作らない（利用者が Paused を確定したときに、画面が作る）。
   // 会話で確定する道には居場所が無いので断る。
   let wakeOn: WakeOn | undefined;
@@ -915,17 +918,16 @@ export function proposeSessionStatusTool(deps: ToolDeps, ctx: ToolContext, args:
     const given = args.note ?? '';
     const { returnOn, returnTime } = validateStateInput(status, { note: given, returnOn: args.return_on, returnTime: args.return_time, requireNote: true });
     rejectPastReturn(returnOn, returnTime, now);
-    // 日付の無い Paused の提案は受け付けない（2026-11-30）。止まったときの精算で、Paused にもできず消えるだけになるためである。
-    // ユーザーが選んだ Paused（confirmed: true）は、日付なしも受ける。
-    if (status === 'paused' && returnOn === null && args.confirmed !== true) throw new ToolError(msg('mcp.sessionStatus.pausedNeedsDate'));
+    // Paused は日付と時刻が必須（2026-12-01）。confirmed の有無によらない。時刻の無い Paused は、時刻が来たときの自動の再開も通知も働かないためである。
+    if (status === 'paused' && (returnOn === null || returnTime === null)) throw new ToolError(msg('mcp.sessionStatus.pausedNeedsDate'));
     let r: { outcome: ProposeStateOutcome; state: SessionStateDto };
     if (args.confirmed === true) {
       const cur = getSessionState(deps.db, id);
-      r = cur && cur.status === status && cur.returnOn === returnOn && cur.returnTime === returnTime
+      r = cur && cur.status === status && cur.returnOn === returnOn && cur.returnTime === returnTime && (status !== 'paused' || cur.onReminder === onReminder)
         ? { outcome: 'already_set', state: cur }
-        : { outcome: 'set', state: setSessionState(deps.db, deps.deviceId, id, { status, note: given, returnOn, returnTime, setBy: 'conversation', requireNote: true, now }) };
+        : { outcome: 'set', state: setSessionState(deps.db, deps.deviceId, id, { status, note: given, returnOn, returnTime, onReminder, setBy: 'conversation', requireNote: true, now }) };
     } else {
-      r = proposeSessionState(deps.db, deps.deviceId, id, { status, note: given, returnOn, returnTime, source: 'in_session', ...(wakeOn ? { wakeOn } : {}), now });
+      r = proposeSessionState(deps.db, deps.deviceId, id, { status, note: given, returnOn, returnTime, onReminder, source: 'in_session', ...(wakeOn ? { wakeOn } : {}), now });
     }
     return { outcome: r.outcome, state: withReturnAt(r.state) };
   } catch (e) {

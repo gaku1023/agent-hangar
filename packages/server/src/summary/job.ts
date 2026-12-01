@@ -164,6 +164,8 @@ export class SummaryJob {
         status: p.status,
         note: p.note,
         returnOn: p.status === 'paused' && p.returnInDays !== null ? addDays(localDate(now), p.returnInDays) : null,
+        // Paused は時刻が必須（2026-12-01）。事後の要約は日数しか持たないので、その日の朝 9 時を置く。動きは既定の resume で、利用者が確定の画面で選び直せる。
+        returnTime: p.status === 'paused' ? '09:00' : null,
         source: 'post_hoc',
         now,
       });
