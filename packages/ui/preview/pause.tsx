@@ -22,7 +22,7 @@ const lang = kind === 'en' ? 'en' : 'ja';
 const NOW = new Date(2026, 10, 10, 9, 0).getTime();
 const props: PauseProps = {
   sessionId: 's1', sessionName: 'Windows の移植', from: 'menu', draft: 'CI が終わったら結果を見る',
-  initialReturnOn: '2026-11-11', initialOnReminder: 'resume', initialReturnTime: '', today: '2026-11-10', choices: pauseChoices(NOW, translator(lang)),
+  initialReturnOn: '2026-11-11', initialOnReminder: 'resume', initialReturnTime: '', today: '2026-11-10', now: NOW, choices: pauseChoices(NOW, translator(lang)),
   wake: kind === 'none' ? null : { repo: 'acme/app', pr: 571 },
 };
 

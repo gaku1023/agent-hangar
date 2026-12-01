@@ -393,6 +393,9 @@ describe('同期の経路', () => {
 });
 
 describe('セッションの状態', () => {
+  // 今を 2026-10-01 09:00（ローカル）に置く。過去の時点を断る検査が、試験の日付を実際の今と比べないため。
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 1, 9, 0)); });
+  afterEach(() => { vi.useRealTimers(); });
   const send = (p: string, body?: unknown, method = 'POST', headers: Record<string, string> = H) =>
     app.request(p, { method, headers: { ...headers, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const alphaId = () => (db.prepare('select id from sessions where provider_session_id = ?').get(SESSION_ALPHA) as { id: string }).id;
@@ -456,6 +459,25 @@ describe('セッションの状態', () => {
     const timeOnly = await send(`/api/sessions/${id}/state`, { status: 'paused', returnTime: '10:00' }, 'PUT');
     expect(timeOnly.status).toBe(400);
     expect(await err(timeOnly)).toBe('リマインダーの時刻は日付と一緒に指定してください');
+  });
+  it('PUT の Paused は過去の時点なら 400 で、何も書かない。今より後なら通る', async () => {
+    const id = alphaId();
+    for (const body of [{ returnOn: '2026-09-30', returnTime: '10:00' }, { returnOn: '2026-10-01', returnTime: '08:59' }, { returnOn: '2026-10-01', returnTime: '09:00' }]) {
+      const r = await send(`/api/sessions/${id}/state`, { status: 'paused', ...body }, 'PUT');
+      expect([JSON.stringify(body), r.status]).toEqual([JSON.stringify(body), 400]);
+      expect(await err(r)).toContain('過去');
+    }
+    expect(getSessionState(db, id)).toBeNull();
+    expect((await send(`/api/sessions/${id}/state`, { status: 'paused', returnOn: '2026-10-01', returnTime: '09:01' }, 'PUT')).status).toBe(200);
+  });
+  it('confirm は、確定する Paused の時点が過去なら 400 で、提案を残す', async () => {
+    const id = alphaId();
+    proposeSessionState(db, 'd', id, { status: 'paused', note: '見る', returnOn: '2026-10-01', returnTime: '08:00', source: 'in_session', now: Date.now() - 3_600_000 });
+    const r = await send(`/api/sessions/${id}/state/confirm`);
+    expect(r.status).toBe(400);
+    expect(await err(r)).toContain('過去');
+    expect(getSessionState(db, id)?.candidate?.status).toBe('paused');
+    expect((await send(`/api/sessions/${id}/state/confirm`, { returnOn: '2026-10-02', returnTime: '08:00' })).status).toBe(200);
   });
   it('confirm は提案を状態にし、日を変えればその日にする。提案が無ければ 409', async () => {
     const id = alphaId();

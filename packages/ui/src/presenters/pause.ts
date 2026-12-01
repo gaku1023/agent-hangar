@@ -1,4 +1,4 @@
-import { addDays, eventsAvailable, localDate, type OnReminder, type SessionDto, type Translate, type WakeOn } from '@agent-hangar/shared';
+import { addDays, eventsAvailable, isReturnTime, localDate, returnAtMs, type OnReminder, type SessionDto, type Translate, type WakeOn } from '@agent-hangar/shared';
 import type { State } from '../mediator/types.ts';
 import type { Store } from '../store/store.ts';
 import { translatorOf } from './i18n.ts';
@@ -18,7 +18,7 @@ export type PauseChoice = { key: 'today' | 'tomorrow' | 'monday' | 'nextWeek' | 
  * initialReturnTime は時刻の欄に入れておく時刻（HH:MM）で、無ければ空（その日のうち）。
  */
 export type PauseWake = { repo: string; pr: number | null };
-export type PauseProps = { wake: PauseWake | null; sessionId: string; sessionName: string; from: 'menu'; draft: string; initialReturnOn: string; initialOnReminder: OnReminder; initialReturnTime: string; today: string; choices: PauseChoice[] };
+export type PauseProps = { wake: PauseWake | null; sessionId: string; sessionName: string; from: 'menu'; draft: string; initialReturnOn: string; initialOnReminder: OnReminder; initialReturnTime: string; today: string; now: number; choices: PauseChoice[] };
 
 /**
  * 戻る日のチップを今のローカルの暦から作る。
@@ -61,14 +61,19 @@ export function presentPause(state: State, store: Store, now: number): PauseProp
   const choices = pauseChoices(now, t);
   // クラウドを設定していない、解除された、Worker の版が足りない PC には、起動する条件を出さない（eventsAvailable）。
   const cloud = eventsAvailable(store.sync);
+  const tomorrow = choices.find((c) => c.key === 'tomorrow')!.returnOn!;
+  // 今の Paused の時点がもう過去なら、開き直したときの日付は明日にする（過去の時点では送れない）。時刻があれば時点で、無ければ日で比べる。
+  const ownOn = own?.returnOn ?? null;
+  const ownPast = ownOn !== null && (own?.returnTime && isReturnTime(own.returnTime) ? returnAtMs(ownOn, own.returnTime) <= now : ownOn < localDate(now));
   return {
     wake: cloud ? prefillOf(s) : null,
     sessionId, sessionName: s.name ?? t('pause.session.unnamed'), from,
     draft: own?.note ?? '',
-    initialReturnOn: own?.returnOn ?? choices.find((c) => c.key === 'tomorrow')!.returnOn!,
+    initialReturnOn: ownOn === null || ownPast ? tomorrow : ownOn,
     initialOnReminder: own?.onReminder ?? 'resume',
     initialReturnTime: own?.returnTime ?? '',
     today: choices.find((c) => c.key === 'today')!.returnOn!,
+    now,
     choices,
   };
 }

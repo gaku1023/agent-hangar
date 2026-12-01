@@ -49,7 +49,7 @@ describe('ホームのバナーの今日戻るの行の時刻', () => {
 
 describe('PauseDialog の時刻', () => {
   const props = (over: Partial<PauseProps> = {}): PauseProps => ({
-    wake: null, sessionId: 's1', sessionName: 'timer の確認', from: 'menu', draft: '', initialReturnOn: '2026-10-02', initialOnReminder: 'resume', initialReturnTime: '', today: '2026-10-01',
+    wake: null, sessionId: 's1', sessionName: 'timer の確認', from: 'menu', draft: '', initialReturnOn: '2026-10-02', initialOnReminder: 'resume', initialReturnTime: '', today: '2026-10-01', now: new Date(2026, 9, 1, 8, 0).getTime(),
     choices: [
       { key: 'today', label: '今日の夕方', returnOn: '2026-10-01' }, { key: 'tomorrow', label: '明日', returnOn: '2026-10-02' },
       { key: 'monday', label: '月曜', returnOn: '2026-10-05' }, { key: 'nextWeek', label: '来週', returnOn: '2026-10-08' },

@@ -61,7 +61,10 @@ export class ReminderWake {
     this.timer = null;
   }
 
-  /** 動かす PC がこの PC か。最後の run の PC、無ければ会話の持ち主の PC。どちらも分からなければ動かさない。 */
+  /**
+   * 動かす PC がこの PC か。最後の run の PC、無ければ会話の持ち主の PC。どちらも分からなければ動かさない。
+   * 別の PC で「今すぐ試す」を押した直後は、run の PC が同期で変わるまでの短い間、2 台が同じ会話を動かすことがある。この時間帯の二重は許容する（2026-12-01）。
+   */
   private isMine(sessionId: string): boolean {
     const run = this.deps.db.prepare('select device_id from runs where session_id = ? and deleted_at is null order by started_at desc, id desc limit 1').get(sessionId) as { device_id: string } | undefined;
     if (run) return run.device_id === this.deps.deviceId;

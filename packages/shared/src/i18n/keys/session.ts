@@ -30,6 +30,7 @@ export const sessionKeys = {
   'session.status.returnOnInvalid': [],
   'session.status.returnTimeNeedsDate': [],
   'session.status.returnTimeRequired': [],
+  'session.status.returnInPast': ['at'],
   'session.status.onReminderInvalid': [],
   'session.status.returnTimeInvalid': ['value'],
   'session.stats.turns': ['n'],

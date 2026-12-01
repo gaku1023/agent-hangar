@@ -134,6 +134,27 @@ describe('session_states は事実ごとに新しい方を採る', () => {
     }
   });
 
+  it('古い PC が別の事実（ピン）だけを書いた行でも、Paused の自動再開（on_reminder）は保たれ、上げ直しは往復しない', () => {
+    vi.useFakeTimers();
+    const a = seed(), b = seed();
+    const cloud = new Cloud();
+    vi.setSystemTime(1_000);
+    setSessionState(a, 'a', 's1', { status: 'paused', returnOn: '2026-12-09', returnTime: '09:00', onReminder: 'resume', setBy: 'user', now: 1_000 });
+    cloud.up(push(a));
+    applyRemoteBatch(b, [cloud.row!], { ownDeviceId: 'b', skipOwn: true });
+    expect(getSessionState(b, 's1')?.onReminder).toBe('resume');
+    vi.setSystemTime(2_000);
+    setSessionPinned(b, 'b', 's1', true, 2_000);
+    // b は on_reminder の列を知らない古い PC として、荷から列を落として上げる。
+    const out = push(b).map((c) => { const p = { ...c.payload }; delete p.on_reminder; delete p.candidate_on_reminder; return { ...c, payload: p }; });
+    cloud.up(out);
+    applyRemoteBatch(a, [cloud.row!], { ownDeviceId: 'a', skipOwn: true });
+    expect(getSessionState(a, 's1')?.onReminder).toBe('resume');
+    expect(pinnedAt(a)).toBe(2_000);
+    vi.setSystemTime(3_000);
+    settle(cloud, [{ db: a, id: 'a' }]);
+    expect(getSessionState(a, 's1')?.onReminder).toBe('resume');
+  });
   it('事実の時刻を持たない古い版の PC の行は、これまでどおり行ごとの後勝ちで当てる', () => {
     const b = seed();
     setSessionPinned(b, 'b', 's1', true, 1_000);

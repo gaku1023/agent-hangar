@@ -1,4 +1,4 @@
-import { isOnReminder, isQuietStatus, isReturnOn, isReturnTime, localDate, STATE_NOTE_MAX, type CandidateSource, type OnReminder, type SessionCandidateDto, type SessionStateDto, type SessionStatus, type StateSetBy, type WakeOn } from '@agent-hangar/shared';
+import { isOnReminder, isQuietStatus, isReturnOn, isReturnTime, localDate, returnDue, STATE_NOTE_MAX, type CandidateSource, type OnReminder, type SessionCandidateDto, type SessionStateDto, type SessionStatus, type StateSetBy, type WakeOn } from '@agent-hangar/shared';
 import type { Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import { stampFacts } from './stateFacts.ts';
@@ -274,9 +274,9 @@ export function markAutoDone(db: Db, deviceId: string, sessionId: string, now = 
 
 /**
  * 止まった会話の提案を 1 回だけ精算する（2026-11-30 の利用者の決定）。対象を選ぶのは sessions/autoDone.ts の settleCandidates である。
- * Done の提案は、提案の理由のまま Done にする。Paused の提案は、リマインダーの日付が今日以降なら、日付と時刻のまま Paused にする。
+ * Done の提案は、提案の理由のまま Done にする。Paused の提案は、リマインダーの時点が今以降なら、日付と時刻のまま Paused にする（事後の要約からの提案は通知のみ）。
  * どちらも set_by は import にする。利用者が決めたものではないためで、conversation や user にすると、開き直した run を ParkWatch が止める（shared の isParked）。
- * 日付が過ぎた Paused の提案と、日付の無い Paused の提案は、提案を消すだけにする。却下ではないので rejected_at は付けない（自動の Done を止めないため）。
+ * 時点が過ぎた（過去の日、または今日で時刻を過ぎた）Paused の提案と、日付の無い Paused の提案は、提案を消すだけにする。却下ではないので rejected_at は付けない（自動の Done を止めないため）。
  * 提案の wake_on は状態に写さない。GitHub の webhook の結び付けは、画面で利用者が確定したときだけ作る（http/routes/sessions.ts）。
  * 書く直前に読み直し、状態が付いた、提案が消えたものは書かずに null を返す。
  */
@@ -288,12 +288,15 @@ export function settleCandidate(db: Db, deviceId: string, sessionId: string, now
     write(db, deviceId, sessionId, { status: 'done', note: cand.note, return_on: null, return_time: null, on_reminder: null, set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
     return 'done';
   }
-  // 日付は YYYY-MM-DD なので、文字列の比べがこの PC の暦の前後になる。今日の日付は過ぎていない（今日のリマインダーに出る）。
-  if (cand.returnOn === null || cand.returnOn < localDate(now)) {
+  // 日付は YYYY-MM-DD なので、文字列の比べがこの PC の暦の前後になる。時刻の無い今日の日付は過ぎていない（今日のリマインダーに出る）。
+  // 時刻があれば、今日でもその時刻を過ぎたものは過去の日と同じに消す（自動再開が精算の直後に動かないため）。
+  if (cand.returnOn === null || cand.returnOn < localDate(now) || (cand.returnTime !== null && returnDue(cand.returnOn, cand.returnTime, now))) {
     write(db, deviceId, sessionId, { ...NO_CANDIDATE }, now);
     return 'dropped';
   }
-  write(db, deviceId, sessionId, { status: 'paused', note: cand.note, return_on: cand.returnOn, return_time: cand.returnTime, on_reminder: onReminderFor('paused', cand.onReminder, cand.returnOn, cand.returnTime), set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
+  // 事後の要約からの提案は、利用者も会話も確かめていない推測なので、自動再開にせず通知のみにする。
+  const onReminder = cand.source === 'post_hoc' ? 'notify' : cand.onReminder;
+  write(db, deviceId, sessionId, { status: 'paused', note: cand.note, return_on: cand.returnOn, return_time: cand.returnTime, on_reminder: onReminderFor('paused', onReminder, cand.returnOn, cand.returnTime), set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
   return 'paused';
 }
 

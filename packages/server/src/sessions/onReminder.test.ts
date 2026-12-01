@@ -1,3 +1,4 @@
+import { localDate } from '@agent-hangar/shared';
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
@@ -48,6 +49,34 @@ describe('on_reminder（Paused のリマインダーの動き）', () => {
     proposeSessionState(db3, 'd', 's1', { status: 'paused', note: '待つ', returnOn: '2999-01-01', returnTime: '09:00', source: 'in_session', now: 10 });
     expect(settleCandidate(db3, 'd', 's1', 30)).toBe('paused');
     expect(getSessionState(db3, 's1')?.onReminder).toBe('resume');
+  });
+});
+
+describe('精算の Paused の提案（時刻と出どころ）', () => {
+  const NOW = new Date(2026, 11, 5, 12, 0).getTime();
+  const propose = (db: Db, o: { returnTime: string; source: 'in_session' | 'post_hoc' }) =>
+    proposeSessionState(db, 'd', 's1', { status: 'paused', note: '待つ', returnOn: localDate(NOW), returnTime: o.returnTime, source: o.source, now: NOW - 60_000 });
+  it('今日でも時刻が過ぎた提案は、Paused にせず提案を消すだけ（却下の印も付けない）', () => {
+    const db = seed();
+    propose(db, { returnTime: '09:00', source: 'in_session' });
+    expect(settleCandidate(db, 'd', 's1', NOW)).toBe('dropped');
+    const row = db.prepare('select status, candidate_status cs, rejected_at r from session_states where session_id = ?').get('s1') as { status: string | null; cs: string | null; r: number | null };
+    expect(row).toEqual({ status: null, cs: null, r: null });
+  });
+  it('今日でも時刻がこれからの提案は Paused にする', () => {
+    const db = seed();
+    propose(db, { returnTime: '23:00', source: 'in_session' });
+    expect(settleCandidate(db, 'd', 's1', NOW)).toBe('paused');
+  });
+  it('事後の要約からの提案は通知のみにし、会話内の提案は自動再開のまま', () => {
+    const a = seed();
+    propose(a, { returnTime: '23:00', source: 'post_hoc' });
+    expect(settleCandidate(a, 'd', 's1', NOW)).toBe('paused');
+    expect(getSessionState(a, 's1')?.onReminder).toBe('notify');
+    const b = seed();
+    propose(b, { returnTime: '23:00', source: 'in_session' });
+    expect(settleCandidate(b, 'd', 's1', NOW)).toBe('paused');
+    expect(getSessionState(b, 's1')?.onReminder).toBe('resume');
   });
 });
 

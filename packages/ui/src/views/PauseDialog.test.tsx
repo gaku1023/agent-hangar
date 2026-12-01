@@ -5,7 +5,7 @@ import type { PauseProps } from '../presenters/pause.ts';
 import { PauseDialog } from './PauseDialog.tsx';
 
 const props = (over: Partial<PauseProps> = {}): PauseProps => ({
-  sessionId: 's1', sessionName: 'Worker の CPU 超過', from: 'menu', draft: '', initialReturnOn: '2026-10-02', initialOnReminder: 'resume', initialReturnTime: '', today: '2026-10-01', wake: null,
+  sessionId: 's1', sessionName: 'Worker の CPU 超過', from: 'menu', draft: '', initialReturnOn: '2026-10-02', initialOnReminder: 'resume', initialReturnTime: '', today: '2026-10-01', now: new Date(2026, 9, 1, 8, 0).getTime(), wake: null,
   choices: [
     { key: 'today', label: '今日の夕方', returnOn: '2026-10-01' }, { key: 'tomorrow', label: '明日', returnOn: '2026-10-02' },
     { key: 'monday', label: '月曜', returnOn: '2026-10-05' }, { key: 'nextWeek', label: '来週', returnOn: '2026-10-08' },
@@ -87,6 +87,37 @@ describe('PauseDialog（B1）', () => {
     fireEvent.change(time, { target: { value: '06:15' } });
     fireEvent.click(radio(/^今日の夕方/));
     expect(time).toHaveValue('06:15');
+  });
+  it('選んだ日付と時刻が今より過去なら送れない。今より後なら送れる', () => {
+    const { onAction } = mount(props({ now: new Date(2026, 9, 1, 10, 0).getTime() }));
+    fireEvent.click(radio(/^今日の夕方/));
+    const time = screen.getByLabelText('リマインダーの時刻');
+    fireEvent.change(time, { target: { value: '10:00' } });
+    expect(submit()).toBeDisabled();
+    expect(time).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(time, { target: { value: '10:01' } });
+    expect(submit()).toBeEnabled();
+    expect(time).not.toHaveAttribute('aria-invalid');
+    fireEvent.click(radio(/^明日/));
+    fireEvent.change(time, { target: { value: '08:00' } });
+    expect(submit()).toBeEnabled();
+    fireEvent.click(submit());
+    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ returnOn: '2026-10-02', returnTime: '08:00' }));
+    fireEvent.click(radio(/^日付を選択/));
+    fireEvent.change(screen.getByLabelText('リマインダーの日付'), { target: { value: '2026-09-30' } });
+    expect(submit()).toBeDisabled();
+  });
+  it('今日の夕方の既定の時刻 18:00 が過ぎていれば、次の正時にする。正時が翌日になる時間帯は 18:00 のままで送れない', () => {
+    mount(props({ now: new Date(2026, 9, 1, 19, 30).getTime() }));
+    fireEvent.click(radio(/^今日の夕方/));
+    expect(screen.getByLabelText('リマインダーの時刻')).toHaveValue('20:00');
+    expect(submit()).toBeEnabled();
+  });
+  it('23 時台に今日の夕方を選ぶと、既定の時刻は過去のままで送れない', () => {
+    mount(props({ now: new Date(2026, 9, 1, 23, 30).getTime() }));
+    fireEvent.click(radio(/^今日の夕方/));
+    expect(screen.getByLabelText('リマインダーの時刻')).toHaveValue('18:00');
+    expect(submit()).toBeDisabled();
   });
   it('props の時刻があればそれを初期値にする', () => {
     mount(props({ initialReturnTime: '21:05' }));

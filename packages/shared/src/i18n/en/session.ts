@@ -31,6 +31,7 @@ export const sessionEn: AreaDictionary<typeof sessionKeys> = {
   'session.status.returnOnInvalid': 'Reminder date must be a real calendar date in YYYY-MM-DD format',
   'session.status.returnTimeNeedsDate': 'Give the reminder time together with a date',
   'session.status.returnTimeRequired': 'A paused session needs both a reminder date and a reminder time',
+  'session.status.returnInPast': 'The reminder is in the past ({at}). Give a date and time later than now',
   'session.status.onReminderInvalid': 'The reminder action must be resume or notify',
   'session.status.returnTimeInvalid': 'Reminder time must be in HH:MM format, from 00:00 to 23:59 ({value})',
   'session.stats.turns': '{n} {n|turn|turns}',
