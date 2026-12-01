@@ -306,7 +306,7 @@ export type BandSection = { key: string; name: string; color: string; meter: { p
  * バナーの群 1 つ。錠剤 1 つとその引き出しにあたる。
  * count は錠剤の数で、0 なら薄く出して押せない。summary は引き出しの見出しに添える内訳である。
  * tone は件数の色（wait は入力待ちの赤茶、cand は確認待ちの紫、warn は直すものの黄）、icon は錠剤の絵である。
- * morning は、朝に最初に開く群の候補になること（既定の 3 つだけが真。足す群は真にしてよいかを足す側が決める）。
+ * morning は、朝に最初に開く群の候補になること（既定の群では要対応と確認待ちだけが真。未読と実行中はサイドバーと下の一覧にも並ぶので偽。足す群は真にしてよいかを足す側が決める）。
  * 次の 3 つは、足す群だけが持てる。countText は錠剤の件数の代わりに出す文字（「6 つ中 3 つ」）、progress は錠剤の横に出す進みの棒（0 から 100）、
  * fold は引き出しの末尾に折りたたむ 1 行で、押すと rows を開く（済んだ確認の行）。
  */
@@ -470,7 +470,7 @@ export function presentHomeBand(home: BandInput, t: Translate, extra: BandGroup[
   const groups: BandGroup[] = [
     { id: 'attention', label: t('home.band.attention'), icon: 'alert', tone: 'wait', count: home.attention.length + home.returning.length + held.length, summary: attentionSummary, morning: true, rows: [...home.attention.map((a) => attentionRow(t, a)), ...home.returning.map((r) => returnRow(t, r)), ...held.map((h, i) => heldRow(t, h, i === 0 && home.attention.length + home.returning.length > 0))] },
     { id: 'unread', label: t('home.band.unread'), icon: 'unread', tone: 'unread', count: unread.reduce((n, c) => n + c.count, 0), summary: '', morning: false, rows: unread.map(unreadRow) },
-    { id: 'running', label: t('home.band.running'), icon: 'tool', tone: 'default', count: home.running.length, summary: '', morning: true, rows: home.running.map((r) => runningRow(t, r)) },
+    { id: 'running', label: t('home.band.running'), icon: 'tool', tone: 'default', count: home.running.length, summary: '', morning: false, rows: home.running.map((r) => runningRow(t, r)) },
     { id: 'pending', label: t('home.band.pending'), icon: 'check', tone: 'cand', count: home.confirm.length, summary: t('home.band.pendingSummary', { n: home.confirm.length }), morning: true, rows: home.confirm.map((c) => confirmRow(t, c)), headActions: pendingHeadActions(t, home.confirm) },
     ...extra,
   ];
