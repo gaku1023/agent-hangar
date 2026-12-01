@@ -51,3 +51,21 @@ describe('今すぐ試す', () => {
     expect(s.tryNows.map((t) => [t.sessionId, t.phase])).toEqual([['a', 'sending'], ['b', 'failed']]);
   });
 });
+
+describe('自動再開の知らせ（reminder.resumed）', () => {
+  const server = (state: State, ev: { ok: boolean; error?: string }, sessionId = 'a') => run(state, { kind: 'server', event: { type: 'reminder.resumed', sessionId, ...ev } });
+  it('成功は右下のカードとして送信済みで持つ。今すぐ試すの結果と見分けるため source を付ける', () => {
+    const s = server(initialState(), { ok: true }).state;
+    expect(s.tryNows).toEqual([{ sessionId: 'a', pausedAt: 100, phase: 'sent', device: null, message: null, cardClosed: false, source: 'reminder' }]);
+  });
+  it('失敗は理由を持ち、閉じるまで残る', () => {
+    const s = server(initialState(), { ok: false, error: '起動できません' }).state;
+    expect(s.tryNows[0]).toMatchObject({ phase: 'failed', message: '起動できません', source: 'reminder', cardClosed: false });
+    expect(dismiss(s).state.tryNows[0]!.cardClosed).toBe(true);
+  });
+  it('同じ会話の前の結果は置き換える', () => {
+    const s = server(failed(press(initialState()).state).state, { ok: true }).state;
+    expect(s.tryNows).toHaveLength(1);
+    expect(s.tryNows[0]).toMatchObject({ phase: 'sent', source: 'reminder' });
+  });
+});

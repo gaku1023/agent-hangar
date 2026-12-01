@@ -1,4 +1,4 @@
-import type { RemoteTabDto, WakeOn, InvestigateContext, NewSessionSeed, PeerLaunchBody, LinkConflictsDto, ConfigApplyOrderEntryIn, ConfigSyncPart, FolderRegisterItem, UiAction, LaunchParams, NonDefaultAgentKind, ProjectPlace, ProjectRailSection, ResolveAction, PhoneLaunchDto, ResumeHerePlanDto, ResumeStray, RetentionFrom, Route, SearchFilter, SearchParamsDto, ServerEvent, SessionStatus, SettingsDto, SetupTarget, TakeoverDto, TodoDto, ProjectSameFolderDto, ScheduleInput, SchedulePatch } from '@agent-hangar/shared';
+import type { RemoteTabDto, WakeOn, OnReminder, InvestigateContext, NewSessionSeed, PeerLaunchBody, LinkConflictsDto, ConfigApplyOrderEntryIn, ConfigSyncPart, FolderRegisterItem, UiAction, LaunchParams, NonDefaultAgentKind, ProjectPlace, ProjectRailSection, ResolveAction, PhoneLaunchDto, ResumeHerePlanDto, ResumeStray, RetentionFrom, Route, SearchFilter, SearchParamsDto, ServerEvent, SessionStatus, SettingsDto, SetupTarget, TakeoverDto, TodoDto, ProjectSameFolderDto, ScheduleInput, SchedulePatch } from '@agent-hangar/shared';
 import type { TableAction } from '../runtime/actionTable.ts';
 import type { PanesState } from './panes.ts';
 import type { CloudMemberCommand } from '../runtime/cloudMember.ts';
@@ -168,8 +168,8 @@ export type Effect =
   | { kind: 'api.markUnread'; id: string }
   // 元の会話の設定を読み、埋めた新規ダイアログを開く（mediator/launch.ts の duplicateOpenAction）。
   | { kind: 'api.loadDuplicate'; id: string }
-  | { kind: 'api.setSessionState'; id: string; body: { status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null } }
-  | { kind: 'api.confirmSessionState'; id: string; body: { returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null } }
+  | { kind: 'api.setSessionState'; id: string; body: { status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; onReminder?: OnReminder; wakeOn?: WakeOn | null } }
+  | { kind: 'api.confirmSessionState'; id: string; body: { returnOn?: string; returnTime?: string; onReminder?: OnReminder; wakeOn?: WakeOn | null } }
   | { kind: 'api.rejectSessionState'; id: string }
   | { kind: 'api.loadInstructions'; projectId: string }
   | { kind: 'api.promote'; sessionId: string; name: string; gitInit: boolean; moveFiles: boolean; parent?: string }
@@ -535,4 +535,4 @@ export type State = {
 };
 export type Step = { state: State; effects: Effect[] };
 /** 今すぐ試すの 1 件。pausedAt は押した時点の Paused の時刻、device は別の PC で再開したときの名前、message は失敗の理由、cardClosed は右下のカードを下げたこと。 */
-export type TryNow = { sessionId: string; pausedAt: number | null; phase: 'sending' | 'sent' | 'failed'; device: string | null; message: string | null; cardClosed: boolean };
+export type TryNow = { sessionId: string; pausedAt: number | null; phase: 'sending' | 'sent' | 'failed'; device: string | null; message: string | null; cardClosed: boolean; /** reminder は、時刻が来て hangar が自動で再開した結果（reminder.resumed）。見出しの語を替える。 */ source?: 'reminder' };

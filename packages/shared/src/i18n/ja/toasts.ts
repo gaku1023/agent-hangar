@@ -4,6 +4,8 @@ import type { AreaDictionary } from '../messageSpec.ts';
 export const toastsJa: AreaDictionary<typeof toastsKeys> = {
   'toasts.waiting.label': '{name} が入力待ちです',
   'toasts.waiting.labelQuestion': '{name} が入力待ちです：{question}',
+  'toasts.reminderResumed.sent': '再開しました',
+  'toasts.reminderResumed.failed': '再開できませんでした',
   'toasts.blocked.title': 'ダイアログを閉じてから操作してください',
   'toasts.waiting.head': '入力待ち',
   'toasts.info.head': 'お知らせ',

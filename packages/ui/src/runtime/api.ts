@@ -228,7 +228,7 @@ export type ApiClient = {
   detachSpawn(id: string): Promise<unknown>;
   setSessionState(id: string, body: { status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; onReminder?: import('@agent-hangar/shared').OnReminder; wakeOn?: WakeOn | null }): Promise<{ state: SessionStateDto; wake?: WakeResultDto }>;
   /** 提案を確定する。日を変えたときだけ returnOn を渡す。提案が無ければ 409 の一文で投げる。 */
-  confirmSessionState(id: string, body: { returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null }): Promise<{ state: SessionStateDto; wake?: WakeResultDto }>;
+  confirmSessionState(id: string, body: { returnOn?: string; returnTime?: string; onReminder?: import('@agent-hangar/shared').OnReminder; wakeOn?: WakeOn | null }): Promise<{ state: SessionStateDto; wake?: WakeResultDto }>;
   rejectSessionState(id: string): Promise<{ state: SessionStateDto }>;
   /** セッションを別のプロジェクトへ移す。移した後のセッションを返す。返り値は使わない（画面の正は session.upsert）。 */
   moveSession(id: string, projectId: string): Promise<SessionDto>;

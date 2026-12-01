@@ -90,11 +90,15 @@
 .row-sq[data-auto] { gap: 3px; box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--st-done) 55%, transparent); outline-offset: -1px; }
 .row-sq[data-auto] .icon { flex: none; width: 10px; height: 10px; }
 /* 時刻の列（F1）。幅を決めて右に寄せ、「4 時間前」と「15 時間前」で左の部品がずれないようにする。 */
-.row-time { flex: none; display: inline-flex; justify-content: flex-end; width: 72px; }
+.row-time { flex: none; display: inline-flex; justify-content: flex-end; min-width: 72px; }
 /* 戻る日。先の日は黄土の文字だけ、当日と過ぎたもの（と日付なし）は塗る（地が --st-paused、文字が白。tokens.test.ts が 4.5 : 1 を監視する）。 */
 .row-return { flex: none; display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; color: var(--st-paused); white-space: nowrap; }
 .row-return[data-due='true'] { color: #ffffff; background: var(--st-paused); padding: 1px 7px; border-radius: var(--r-pill); }
 /* 日付なしの Paused（2026-10-13）。来る日を持たないので、Paused の色にせず淡く出す。 */
+.row-return-ico { width: 11px; height: 11px; flex: none; margin-right: 3px; }
+/* 自動再開の Paused（2026-12-01）。時刻の前に ↻ を付け、色を active にする。 */
+.row-return[data-auto='true'] { color: var(--st-active); }
+.row-return[data-auto='true'][data-due='true'] { color: #ffffff; background: var(--st-active); }
 .row-return[data-none='true'] { color: var(--ink-3); font-weight: 500; }
 /* 提案のラベル（Q3）。枠だけの紫の丸いラベルで、押すと根拠のポップ（Q1）が開く。状態の列では短い語（Done？・Paused？）で置く。 */
 .row-cand { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 18px; padding: 0 7px; border: 0; border-radius: var(--r-pill); background: none; box-shadow: inset 0 0 0 1px var(--cand); color: var(--cand); font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -210,10 +214,13 @@
 .pause-chip[aria-checked='true'] { color: var(--st-paused); background: var(--st-paused-soft); box-shadow: inset 0 0 0 1px var(--st-paused); font-weight: 600; }
 .pause-chip kbd { font: inherit; font-size: var(--fs-xs); color: var(--ink-2); }
 .pause-chip[aria-checked='true'] kbd { color: var(--st-paused); }
-/* 日付なし（2026-10-13）。日を持たないチップなので、枠だけで描き、選んでも Paused の色に塗らない。 */
-.pause-chip[data-none] { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.pause-chip[data-none][aria-checked='true'] { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink-3); }
-.pause-chip[data-none][aria-checked='true'] kbd { color: var(--ink-2); }
+/* 時刻が来たときの動きの二択（2026-12-01）。白い下地が横に滑る。 */
+.pause-seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-self: flex-start; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
+.pause-seg button { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5); height: 26px; padding: 0 calc(var(--u) * 3.5); border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: color var(--dur-state) var(--ease-state); }
+.pause-seg button[aria-checked='true'] { color: var(--ink); font-weight: 600; }
+.pause-seg-thumb { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 1px 3px rgba(30, 40, 90, 0.18); transition: transform var(--dur-state) var(--ease-state); }
+.pause-seg[data-v='notify'] .pause-seg-thumb { transform: translateX(100%); }
+.pause-seg-ico { width: 12px; height: 12px; flex: none; }
 /**
  * 起動する条件（#563 A4）。
  * 文のチップは候補の色で囲み、点線の「＋」は枠だけにしてチップと見分ける。

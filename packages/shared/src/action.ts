@@ -212,7 +212,7 @@ export type UiAction =
   | { type: 'session.mute'; id: SessionId; muted: boolean }
   | { type: 'session.snooze'; id: SessionId; snoozed: boolean }
   | { type: 'session.duplicate'; id: SessionId }
-  | { type: 'session.state.confirm'; id: SessionId; returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null } | { type: 'session.state.reject'; id: SessionId }
+  | { type: 'session.state.confirm'; id: SessionId; returnOn?: string; returnTime?: string; onReminder?: OnReminder; wakeOn?: WakeOn | null } | { type: 'session.state.reject'; id: SessionId }
   // 確認待ちの群の見出しの「すべて確定」「すべて却下」（2026-10-13 の決定、知らせの 9d）。いまある提案を、セッションの提案と TODO の完了の提案に分けて渡す。
   | { type: 'pending.resolve'; accept: boolean; sessionIds: SessionId[]; todoIds: TodoId[] }
   // Paused の入力（B1）。from は開いた入口で、提案の「日を変える」から開いたときは根拠を下書きに入れる。

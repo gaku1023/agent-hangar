@@ -4,6 +4,8 @@ import type { AreaDictionary } from '../messageSpec.ts';
 export const toastsEn: AreaDictionary<typeof toastsKeys> = {
   'toasts.waiting.label': '{name} needs input',
   'toasts.waiting.labelQuestion': '{name} needs input: {question}',
+  'toasts.reminderResumed.sent': 'Resumed',
+  'toasts.reminderResumed.failed': 'Could not resume',
   'toasts.blocked.title': 'Close the dialog to open this',
   'toasts.waiting.head': 'Needs input',
   'toasts.info.head': 'Notice',

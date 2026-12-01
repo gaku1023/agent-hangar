@@ -319,7 +319,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
   const time = (r: SessionRowProps) => (
     <span className="row-time">
       {r.state === 'paused'
-        ? <span className="row-return" data-due={r.returnDue ? 'true' : undefined} data-none={r.returnOn === null && !r.returnDue ? 'true' : undefined} title={t('row.return.titleLast', { title: r.returnTime ? t('row.return.titleTime', { date: returnOnLabel(t, r.returnOn, r.overdueDays, r.returnTime) }) : t('row.return.titleDate'), when: r.when })}>{returnOnRowLabel(t, r.returnOn, r.overdueDays, r.returnTime, r.returnPastMin)}</span>
+        ? <span className="row-return" data-due={r.returnDue ? 'true' : undefined} data-none={r.returnOn === null && !r.returnDue ? 'true' : undefined} data-auto={r.autoResume ? 'true' : undefined} title={t('row.return.titleLast', { title: r.returnTime ? t('row.return.titleTime', { date: returnOnLabel(t, r.returnOn, r.overdueDays, r.returnTime) }) : t('row.return.titleDate'), when: r.when })}>{r.autoResume && <svg className="row-return-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 6a4 4 0 1 1-1.2-2.85M10 1.5v2.5H7.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>}{returnOnRowLabel(t, r.returnOn, r.overdueDays, r.returnTime, r.returnPastMin)}</span>
         : <RelativeTime label={r.when} abs={r.whenAbs} />}
     </span>
   );

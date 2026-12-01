@@ -105,9 +105,9 @@ describe('presentPause の時刻', () => {
     expect(presentPause(open('menu'), storeOf([paused('s', '2026-10-06', '13:30')]), NOW)).toMatchObject({ initialReturnOn: '2026-10-06', initialReturnTime: '13:30' });
     expect(presentPause(open('menu'), storeOf([paused('s', '2026-10-06', null)]), NOW)).toMatchObject({ initialReturnTime: '' });
   });
-  // 日付なし（2026-10-13）。開き直すと「日付なし」を選んでおく。
-  it('日付なしの Paused から開くと、日付なしを選んでおく。ほかは明日', () => {
-    expect(presentPause(open('menu'), storeOf([paused('s', null, null)]), NOW)).toMatchObject({ initialReturnOn: null, initialReturnTime: '' });
+  // 日付なしは選べなくなった（2026-12-01）。日の無い Paused から開くと明日を入れる。
+  it('日付なしの Paused から開くと、明日を入れておく', () => {
+    expect(presentPause(open('menu'), storeOf([paused('s', null, null)]), NOW)).toMatchObject({ initialReturnOn: '2026-10-06', initialReturnTime: '' });
     expect(presentPause(open('menu'), storeOf([dto('s', 1, st({}))]), NOW)).toMatchObject({ initialReturnOn: '2026-10-06' });
   });
 });
