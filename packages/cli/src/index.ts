@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
-import { claudeJsonPath, defaultClaudeDir, defaultCodexHome, hangarHome, loadSettings, readOrCreateDevice, readOrCreateToken, zshrcPath } from '@agent-hangar/server/src/cliEntry.ts';
+import { cachedShellProfiles, claudeJsonPath, defaultClaudeDir, defaultCodexHome, hangarHome, loadSettings, readOrCreateDevice, readOrCreateToken, zshrcPath } from '@agent-hangar/server/src/cliEntry.ts';
 import { runConfigApply, runConfigRestore } from './config.ts';
 import { askLine, cloudBackfill, cloudStatus, installUsageToken, OVERWRITE_WORD, promptWord, readJoinCodeInput, readUsageToken, runSetupCloud, runTeardown, USAGE_TOKEN_HELP } from './cloud.ts';
 import { devicesCommand, JOIN_TOKEN_RETIRED, joinCheckCommand, joinInteractive, joinPollCommand, joinRequestCommand, leaveCommand, revokeCommand } from './membership.ts';
@@ -401,7 +401,7 @@ function tmuxPathFor(home: string): string | null {
 /** 連携の書き込みの、--dry-run と --json と --expect の道（setupPlan.ts）。Rust 側の承認ダイアログが使う。 */
 function setupCommand(target: SetupTarget, port: number, flags: SetupCommandFlags): Promise<number> {
   const home = hangarHome();
-  const env = setupEnvFor({ home, claudeDir: loadSettings(home).claudeDir || defaultClaudeDir(), claudeJson: claudeJsonPath(), zshrc: zshrcPath(), port, tmuxPath: tmuxPathFor(home) });
+  const env = setupEnvFor({ home, claudeDir: loadSettings(home).claudeDir || defaultClaudeDir(), claudeJson: claudeJsonPath(), zshrc: zshrcPath(), shellProfiles: process.platform === 'win32' ? cachedShellProfiles() : undefined, port, tmuxPath: tmuxPathFor(home) });
   return runSetupCommand(target, env, flags, { ask: promptYesNo });
 }
 
@@ -417,7 +417,7 @@ const shell = program.command('shell').description('外部ターミナル（VS C
 
 setupFlags(shell
   .command('install')
-  .description('~/.zshrc に 1 行を追加し、claude を hangar の tmux の中で起動して接続するようにラップする（確認を求め、バックアップを作成する）')
+  .description('~/.zshrc（Windows は PowerShell の profile）に 1 行を追加し、claude を hangar の tmux の中で起動して接続するようにラップする（確認を求め、バックアップを作成する）')
   .option('--yes', '確認せずに追加する'))
   .action(async (o: SetupCommandFlags) => {
     if (o.dryRun || o.json || o.expect) { process.exitCode = await setupCommand('shell-install', 4177, o); return; }
@@ -427,7 +427,7 @@ setupFlags(shell
 
 setupFlags(shell
   .command('uninstall')
-  .description('~/.zshrc から hangar が追加した行を削除する（バックアップを作成する）')
+  .description('~/.zshrc（Windows は PowerShell の profile）から hangar が追加した行を削除する（バックアップを作成する）')
   .option('--yes', '確認せずに削除する（--json のとき）'))
   .action(async (o: SetupCommandFlags) => {
     if (o.dryRun || o.json || o.expect) { process.exitCode = await setupCommand('shell-uninstall', 4177, o); return; }

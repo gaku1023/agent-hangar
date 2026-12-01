@@ -85,14 +85,22 @@ describe('包みの本体と、この PC の状態', () => {
     expect(t.w.hook().state).toBe('unsupported');
   });
 
-  it('Windows では本体を置かず、この OS では使えないと返す', () => {
-    const zshrc = path.join(home, '.zshrc');
+  it('Windows では hangar.ps1 を BOM 付きで置き、profile の行で on と off を返す', () => {
     const exe = path.join(home, 'psmux.exe');
     fs.writeFileSync(exe, '', { mode: 0o755 });
-    const t = wrap({ tmuxPath: exe, zshrc, platform: 'win32' });
-    t.w.write();
+    const profile = path.join(home, 'Documents', 'profile.ps1');
+    let profiles = [{ shell: 'powershell' as const, file: profile, policy: 'RemoteSigned' }];
+    const w = createShellWrap({ home, host: '127.0.0.1', port: 4321, tmuxPath: () => exe, subcommands: () => [], bundledHangar: null, profiles: () => profiles, errorLog: () => {}, platform: 'win32' });
+    w.write();
+    const ps = shellScriptPath(home, 'powershell');
+    expect([...fs.readFileSync(ps).subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(fs.existsSync(shellScriptPath(home))).toBe(false);
-    expect(t.w.hook()).toMatchObject({ state: 'unsupported', osSupported: false });
+    expect(w.hook()).toMatchObject({ state: 'off', osSupported: true, zshrc: profile });
+    fs.mkdirSync(path.dirname(profile), { recursive: true });
+    fs.writeFileSync(profile, `${shellHookLine(home, undefined, 'powershell')}\r\n`);
+    expect(w.hook().state).toBe('on');
+    profiles = [];
+    expect(w.hook().state).toBe('unsupported');
   });
 
   it('macOS では、この OS で使えると返す', () => {

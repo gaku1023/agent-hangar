@@ -44,10 +44,10 @@ describe('設定の Codex の面', () => {
     const p = present(store({ codexEnabled: true }, { ...FOUND, loggedIn: null }));
     expect(p.version?.login).toBeNull();
   });
-  it('答えが到着する前は版もバッジも無い。コマンドの横取りは Windows では出さない', () => {
+  it('答えが到着する前は版もバッジも無い。コマンドの横取りは Windows でも出す', () => {
     const p = present(store({ codexEnabled: true }, null));
     expect([p.version, p.badge]).toEqual([null, null]);
-    expect(present(store(), 'win32').intercept.available).toBe(false);
+    expect(present(store(), 'win32').intercept.available).toBe(true);
     expect(present(store(), 'darwin').intercept.available).toBe(true);
   });
 });

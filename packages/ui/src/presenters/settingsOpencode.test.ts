@@ -73,11 +73,11 @@ describe('設定の opencode の面', () => {
     expect(present(store({ opencodeEnabled: true }), 'linux').available).toBe(true);
   });
 
-  it('コマンドの横取りは、古いサーバの答えでは切。macOS と Linux だけで出し、Windows では出さない', () => {
+  it('コマンドの横取りは、古いサーバの答えでは切。macOS、Linux、Windows のどれでも出す', () => {
     expect(present(store({ opencodeEnabled: true })).intercept).toEqual({ available: true, on: false, note: null });
     expect(present(store({ opencodeEnabled: true, opencodeIntercept: true })).intercept.on).toBe(true);
     expect(present(store({ opencodeEnabled: true }), 'linux').intercept.available).toBe(true);
-    expect(present(store({ opencodeEnabled: true }), 'win32').intercept.available).toBe(false);
+    expect(present(store({ opencodeEnabled: true }), 'win32').intercept.available).toBe(true);
   });
 
   it('コマンドの実行前の確認（許可のひな形）は、古いサーバの答えでは入り。利用者の opencode.json が許可を決めていれば、切に見せて無効にし、注記を添える', () => {

@@ -127,7 +127,7 @@ function presentCodex(t: Translate, settings: { codexEnabled?: boolean; codexInj
     enabled: codexEnabledOf(settings),
     injection: codexInjectionOf(settings),
     injectionOptions: CODEX_INJECTIONS.map((value) => ({ value, label: t(CODEX_INJECTION_KEY[value]) })),
-    intercept: { available: platform !== 'win32', on: codexInterceptOf(settings), note: shell !== null && shell !== 'on' ? t('settings.codex.intercept.needsShell') : null },
+    intercept: { available: true, on: codexInterceptOf(settings), note: shell !== null && shell !== 'on' ? t('settings.codex.intercept.needsShell') : null },
     version: status && kind && text ? { kind, installed: status.version, verified: CODEX_VERIFIED_RANGE, note: text.note ? t(text.note) : null, login: status.found && status.loggedIn === false ? t('settings.codex.version.loggedOut') : null } : null,
     badge: text ? { text: t(text.badge), tone: text.tone } : null,
     share: presentShare(t, 'codex', settings, preview, home),
@@ -149,7 +149,7 @@ function presentOpencode(t: Translate, settings: { opencodeEnabled?: boolean; op
     badge: text ? { text: t(text.badge), tone: text.tone } : null,
     claudeNote: injection === 'claude' ? t('settings.opencode.injection.claudeNote') : null,
     share: presentShare(t, 'opencode', settings, preview, home),
-    intercept: { available: platform !== 'win32', on: opencodeInterceptOf(settings), note: shell !== null && shell !== 'on' ? t('settings.opencode.intercept.needsShell') : null },
+    intercept: { available: true, on: opencodeInterceptOf(settings), note: shell !== null && shell !== 'on' ? t('settings.opencode.intercept.needsShell') : null },
     permissionPreset: status?.configPermissions === true
       ? { on: false, byConfig: true, note: t('settings.opencode.permissionPreset.byConfig') }
       : { on: opencodePermissionPresetOf(settings), byConfig: false, note: null },
@@ -616,8 +616,7 @@ export function presentSettings(state: State, store: Store, now: number = Date.n
     // osSupported を返さない古いサーバは、今までどおり出す。
     available: h?.osSupported !== false,
     // 自端末の行は 10 分おきにしか書き直されないので、Settings を開いたときに測った値で上書きする。
-    // Windows の端末は包みを作らないので、tmux の有無ではなく OS で使えないと書く。
-    devices: store.devices.map((d) => { const state = d.self && h ? h.state : d.shell; return { id: d.id, name: d.name, self: d.self, state, label: d.platform === 'win32' ? t('settings.integrations.shell.unsupportedOs') : shellLabel(t, state) }; }),
+    devices: store.devices.map((d) => { const state = d.self && h ? h.state : d.shell; return { id: d.id, name: d.name, self: d.self, state, label: shellLabel(t, state) }; }),
   };
   const r = store.readiness;
   // 鍵を知らない古いサーバの設定は「使わない」として読む。

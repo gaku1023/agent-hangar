@@ -76,17 +76,52 @@ posixDescribe('hangar shell uninstall と status', () => {
   });
 });
 
-// Windows では包みを作らない（2026-10-10 の決定）。どの OS の上でも、Windows として確かめる。
-describe('hangar shell（Windows）', () => {
-  it('install は何も書かずに、Windows では使えないと言う', async () => {
-    const r = await runShellInstall({ ...base(), loginShell: '', tmuxPath: ok, platform: 'win32', yes: true });
-    expect(r.installed).toBe(false);
-    expect(logs.join('\n')).toMatch(/Windows/);
-    expect(fs.readFileSync(zshrc, 'utf8')).toBe('export A=1\n');
+// PowerShell の包み。どの OS の上でも、Windows として確かめる。
+describe('hangar shell（Windows の PowerShell）', () => {
+  let profile: string;
+  let profile7: string;
+  beforeEach(() => {
+    profile = path.join(dir, 'Documents', 'WindowsPowerShell', 'Microsoft.PowerShell_profile.ps1');
+    profile7 = path.join(dir, 'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1');
+  });
+  const ps = (policy5 = 'RemoteSigned', policy7 = 'RemoteSigned') => [
+    { shell: 'powershell' as const, file: profile, policy: policy5 },
+    { shell: 'pwsh' as const, file: profile7, policy: policy7 },
+  ];
+  const win = () => ({ home, loginShell: '', log: (s: string) => logs.push(s), tmuxPath: ok, platform: 'win32' as const, yes: true });
+
+  it('install は hangar.ps1 を置き、5.1 と 7 の両方の profile に ASCII の 1 行を足す', async () => {
+    const r = await runShellInstall({ ...win(), profiles: ps() });
+    expect(r.installed).toBe(true);
+    expect(fs.existsSync(shellScriptPath(home, 'powershell'))).toBe(true);
+    for (const f of [profile, profile7]) {
+      const t = fs.readFileSync(f, 'utf8');
+      expect(t).toContain(SHELL_MARKER);
+      expect(/^[\x20-\x7e\r\n]+$/.test(t)).toBe(true);
+    }
     expect(fs.existsSync(shellScriptPath(home))).toBe(false);
+    expect(shellStatusLine({ profiles: ps(), tmuxPath: ok, platform: 'win32' })).toMatch(/インストール済み/);
+    expect(runShellUninstall({ profiles: ps(), platform: 'win32', log: () => {} }).removed).toBe(true);
+    expect(fs.readFileSync(profile, 'utf8')).not.toContain(SHELL_MARKER);
   });
 
-  it('status は Windows では使えないと言う', () => {
-    expect(shellStatusLine({ zshrc, tmuxPath: ok, platform: 'win32' })).toMatch(/Windows では使えません/);
+  it('実行ポリシーが Restricted か AllSigned だけなら、何も書かずに Set-ExecutionPolicy を案内する', async () => {
+    const r = await runShellInstall({ ...win(), profiles: ps('Restricted', 'AllSigned') });
+    expect(r.installed).toBe(false);
+    expect(logs.join('\n')).toContain('Set-ExecutionPolicy -Scope CurrentUser RemoteSigned');
+    expect(fs.existsSync(profile)).toBe(false);
+    expect(fs.existsSync(shellScriptPath(home, 'powershell'))).toBe(false);
+  });
+
+  it('片方だけ読めないときは、読める方にだけ足す', async () => {
+    await runShellInstall({ ...win(), profiles: ps('Restricted', 'RemoteSigned') });
+    expect(fs.existsSync(profile)).toBe(false);
+    expect(fs.readFileSync(profile7, 'utf8')).toContain(SHELL_MARKER);
+  });
+
+  it('PowerShell が無い、psmux が無いときは入れない', async () => {
+    expect((await runShellInstall({ ...win(), profiles: [] })).installed).toBe(false);
+    expect((await runShellInstall({ ...win(), profiles: ps(), tmuxPath: null })).installed).toBe(false);
+    expect(fs.existsSync(profile)).toBe(false);
   });
 });
