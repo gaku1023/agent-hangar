@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import type { Exec } from '../external/open.ts';
 
 // この PC の既定のブラウザと、ファイルの既定のアプリを特定する。
+// ファイルの既定のアプリは macOS（JXA）と Windows（reg と PowerShell）で引く。
 // どれも execFile で、シェルを通さない。画面から受け取る値はコマンドにもアプリの場所にも使わない。
 
 /** 特定したアプリ。id は macOS が .app の場所、Windows が実行ファイル、Linux が .desktop の名前。 */
@@ -52,6 +53,21 @@ export function exeOfCommand(cmd: string, env: NodeJS.ProcessEnv = process.env):
   return p && /\.exe$/i.test(p) ? p : null;
 }
 
+/** Windows のパスから、レジストリの鍵に渡してよい拡張子（小文字、ドット付き）を取る。 */
+export function extOfTarget(target: string): string | null {
+  const e = path.win32.extname(target).toLowerCase();
+  return /^\.[a-z0-9_+-]{1,32}$/.test(e) ? e : null;
+}
+
+/** PowerShell の出力（FileDescription）を表示名にする。空と、長すぎる値は null。 */
+export function safeFileDescription(stdout: string): string | null {
+  const v = stdout.trim().split(/\r?\n/)[0]?.trim() ?? '';
+  return v && v.length <= 100 && !/[\u0000-\u001f]/.test(v) ? v : null;
+}
+
+/** PowerShell の単一引用符の文字列に埋めてよい場所か（引用符と制御文字を含まない）。 */
+const PS_SAFE_PATH = /^[^'"`\u2018-\u201b\u0000-\u001f$]+$/;
+
 /** ブラウザでファイルを開くコマンド。 */
 export function browserOpenCommand(app: DefaultApp, target: string, platform: NodeJS.Platform = process.platform): { file: string; args: string[] } {
   if (platform === 'darwin') return { file: 'open', args: ['-a', app.id, target] };
@@ -64,12 +80,13 @@ const MAC_BROWSER_JXA = "ObjC.import('AppKit'); var u = $.NSWorkspace.sharedWork
 /** 対象の URL は argv で受ける（スクリプトに埋め込まない）。 */
 const MAC_FILE_JXA = "ObjC.import('AppKit'); function run(argv) { var u = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString(argv[0])); return u.isNil() ? '' : ObjC.unwrap(u.path); }";
 
+const WIN_EXT_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts';
 const WIN_URL_KEY = 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https';
 
 export type DefaultApps = {
   /** 既定のブラウザ。特定できなければ null。 */
   browser(): Promise<DefaultApp | null>;
-  /** そのファイルの、OS の既定のアプリの表示名。macOS だけ。ほかは null。 */
+  /** そのファイルの、OS の既定のアプリの表示名。macOS と Windows だけ。ほかと、特定できないとき（UWP を含む）は null。 */
   osDefault(target: string): Promise<{ name: string } | null>;
 };
 
@@ -103,6 +120,28 @@ export function createDefaultApps(o: { exec: Exec; platform?: NodeJS.Platform; n
     return /^[A-Za-z0-9._-]+\.desktop$/.test(d) ? { id: d, name: appNameOf(d) } : null;
   }
 
+  const extCache = new Map<string, { at: number; value: { name: string } | null }>();
+
+  /** 拡張子の ProgId → shell\\open\\command の exe → FileDescription。UWP（AppX）と exe が取れないときは null。 */
+  async function winFileApp(ext: string): Promise<{ name: string } | null> {
+    const u = await run('reg', ['query', `${WIN_EXT_KEY}\\${ext}\\UserChoice`, '/v', 'ProgId']);
+    let progId = u.code === 0 ? safeProgId(parseRegValue(u.stdout, 'ProgId')) : null;
+    if (!progId) {
+      const h = await run('reg', ['query', `HKCR\\${ext}`, '/ve']);
+      progId = h.code === 0 ? safeProgId(parseRegValue(h.stdout, null)) : null;
+    }
+    if (!progId || /^AppX/i.test(progId)) return null;
+    const c = await run('reg', ['query', `HKCR\\${progId}\\shell\\open\\command`, '/ve']);
+    const exe = c.code === 0 ? exeOfCommand(parseRegValue(c.stdout, null) ?? '', o.env) : null;
+    if (!exe) return null;
+    if (PS_SAFE_PATH.test(exe)) {
+      const d = await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Item -LiteralPath '${exe}').VersionInfo.FileDescription`]);
+      const desc = d.code === 0 ? safeFileDescription(d.stdout) : null;
+      if (desc) return { name: desc };
+    }
+    return { name: appNameOf(exe) };
+  }
+
   return {
     browser: async () => {
       if (cache && now() - cache.at < (cache.value ? FOUND_TTL_MS : MISSING_TTL_MS)) return cache.value;
@@ -110,6 +149,15 @@ export function createDefaultApps(o: { exec: Exec; platform?: NodeJS.Platform; n
       return inflight;
     },
     osDefault: async (target) => {
+      if (platform === 'win32') {
+        const ext = extOfTarget(target);
+        if (!ext) return null;
+        const hit = extCache.get(ext);
+        if (hit && now() - hit.at < (hit.value ? FOUND_TTL_MS : MISSING_TTL_MS)) return hit.value;
+        const value = await winFileApp(ext).catch(() => null);
+        extCache.set(ext, { at: now(), value });
+        return value;
+      }
       if (platform !== 'darwin') return null;
       const r = await run('osascript', ['-l', 'JavaScript', '-e', MAC_FILE_JXA, pathToFileURL(target, { windows: false }).href]);
       const p = r.code === 0 ? parseMacAppPath(r.stdout) : null;

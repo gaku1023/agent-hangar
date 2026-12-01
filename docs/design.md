@@ -3396,7 +3396,11 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   macOS は `osascript -l JavaScript` の `NSWorkspace.URLForApplicationToOpenURL` で https の既定のアプリを引き、`open -a <.app> <パス>` で開く。
   Windows は `reg query` で `UrlAssociations\https\UserChoiceLatest`（無ければ `UserChoice`）の ProgId を読み、`HKCR\<ProgId>\shell\open\command` の exe を取り出して、`pathToFileURL` の URL を 1 つの引数で渡す。
   Linux は `xdg-settings get default-web-browser` の `.desktop` を `gtk-launch <desktop> <ファイルの URL>` に渡す。ファイルの URL はどの OS でも文字列の連結でなく `pathToFileURL` で作る。
-  OS の既定のアプリの表示名は macOS だけ引く（ファイルの URL を argv で渡す JXA）。Windows と Linux は null である。
+  OS の既定のアプリの表示名は macOS と Windows で引く。Linux は null である。
+  macOS はファイルの URL を argv で渡す JXA で引く。
+  Windows は拡張子の ProgId（`HKCU\...\Explorer\FileExts\.<拡張子>\UserChoice`、無ければ `HKCR\.<拡張子>` の既定値）から `HKCR\<ProgId>\shell\open\command` の exe を取り、PowerShell で FileDescription を読んで表示名にする（空なら exe のファイル名）。
+  ProgId が AppX で始まる UWP と、exe が取れないときは null で、画面は「デフォルトのアプリ」と出す。
+  exe の場所に引用符や制御文字があれば PowerShell には渡さず、ファイル名で答える。結果は拡張子ごとに、ブラウザと同じ長さ（5 分、見つからなければ 30 秒）覚える。
   表は 2 台で同期する（hangar の好み `hangar:openWith`、表ごと運ぶ）。ブラウザの場所は PC ごとに特定するので同期しない。MCP の `update_settings` では確認の段である。
 - ターミナル（xterm）の中のローカルのパスも、同じ口で在るものだけリンクにする（`runtime/terminalLinks.ts` の `createPathLinkProvider`）。
   開くのは URL と同じく ⌘（ほかは Ctrl）＋クリックだけで、下線とポインタも押している間だけ出る（`createLinkGate` が包む）。⌥ も押せば Finder で表示、実行ファイルは押した所の下に同じ吹き出しを出す（`runtime/pathAsk.ts`）。
