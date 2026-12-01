@@ -58,6 +58,12 @@ function collect(scenes: Scene[]): { projects: Project[]; past: PastSession[]; l
   return { projects, past, live, mocks };
 }
 
+function pausedReturn(): { returnOn: string; returnTime: string } {
+  const d = new Date(Date.now() + 3 * 86_400_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { returnOn: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, returnTime: '10:00' };
+}
+
 async function populate(e: Env, data: ReturnType<typeof collect>): Promise<Ids> {
   const projectIds: Record<string, string> = {};
   for (const p of data.projects) {
@@ -84,7 +90,8 @@ async function populate(e: Env, data: ReturnType<typeof collect>): Promise<Ids> 
       await api(e, 'POST', '/ingest/statusline', { session_id: e.pastIds[i], model: { id: 'claude-sonnet-5-5[1m]' }, context_window: { context_window_size: CONTEXT_SIZE, current_usage: { input_tokens: ctx } } });
     }
     if (!s.state) continue;
-    await api(e, 'PUT', `/sessions/${id}/state`, { status: s.state, ...(s.note ? { note: s.note } : {}) });
+    // Paused は日付と時刻の両方が要る（2026-12-01）。撮る日から 3 日後の朝 10 時にする。
+    await api(e, 'PUT', `/sessions/${id}/state`, { status: s.state, ...(s.note ? { note: s.note } : {}), ...(s.state === 'paused' ? pausedReturn() : {}) });
   }
   const live: Record<string, string> = {};
   for (const [key, sc] of Object.entries(data.live)) {

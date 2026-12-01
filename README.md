@@ -98,11 +98,11 @@ hangar を MCP サーバとして登録すると、Claude Code 自身が会話�
 
 <table>
   <tr>
-    <td width="60%"><img src="docs/images/wrap-up.webp" alt="Claude が要約を書いて Done を提案し、確定すると Done の段に移る"></td>
+    <td width="60%"><img src="docs/images/wrap-up.webp" alt="Claude が要約を書いて Done を提案し、会話が止まると Done の段に移る"></td>
     <td>
       <b>終わった会話を Done にする</b><br><br>
       作業を完了した Claude Code が、要約を書いて Done を提案します。
-      確定すると、その会話はプロジェクトの Done の段に移ります。
+      会話が止まると、提案どおりプロジェクトの Done の段に移ります。
     </td>
   </tr>
   <tr>

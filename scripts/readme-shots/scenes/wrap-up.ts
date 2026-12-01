@@ -1,4 +1,5 @@
-// wrap-up：終わったら片付く。Claude が仕事を終え、題と要約を書き、Done を提案する → 利用者が受ける → 一覧で Done の段に入る。
+// wrap-up：終わったら片付く。Claude が仕事を終え、題と要約を書き、Done を提案する → 会話が止まる → 一覧で Done の段に入る。
+import { api } from '../env.ts';
 import type { Scene } from '../kit.ts';
 
 const NAME = '週間予報に降水量の列を足す';
@@ -60,9 +61,13 @@ const scene: Scene = {
     await c.sleep(3500);
     await page.locator('main').getByText('weather-cli').first().click();
     await c.sleep(1500);
-    await page.getByText(/Done\s*[?？]/).first().click();
-    await c.sleep(1800);
-    await page.getByText('確定', { exact: true }).first().click();
+    // 会話を止めると、サーバが提案を 1 回だけ精算して Done にする（2026-11-30）。
+    // 実物は止めてから 1 分後の見回りで精算するので、撮影では止めた直後に精算の結果（Done）を書いて待ちを省く。
+    const sessionId = c.live['wrap-up']!;
+    const { runs } = await api<{ runs: Array<{ id: string; sessionId: string }> }>(c.e, 'GET', '/runs');
+    const run = runs.find((r) => r.sessionId === sessionId);
+    if (run) await api(c.e, 'DELETE', `/runs/${run.id}`);
+    await api(c.e, 'PUT', `/sessions/${sessionId}/state`, { status: 'done' });
     await c.sleep(2200);
     await page.getByRole('button', { name: /^Done 3/ }).or(page.getByText(/^Done\s*3$/)).first().click().catch(() => {});
     await c.sleep(1800);
