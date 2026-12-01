@@ -137,7 +137,7 @@ describe('配信されるイベントの数と中身', () => {
   it('HTTP の書き込み：状態、プロジェクトのメモ、プロジェクトのステータスは、それぞれのイベントが 1 つずつ', async () => {
     const t = await boot();
     try {
-      const put = await t.api(`/api/sessions/${t.first.id}/state`, { method: 'PUT', body: JSON.stringify({ status: 'paused', note: '明日見る', returnOn: '2099-01-01' }) });
+      const put = await t.api(`/api/sessions/${t.first.id}/state`, { method: 'PUT', body: JSON.stringify({ status: 'paused', note: '明日見る', returnOn: '2099-01-01', returnTime: '09:00' }) });
       expect(put.status).toBe(200);
       await t.c.waitFor((e): e is Upsert => e.type === 'session.upsert' && e.session.id === t.first.id && e.session.state?.status === 'paused');
       await settle();

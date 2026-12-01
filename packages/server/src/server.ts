@@ -5,6 +5,7 @@ import { startBootProfiler, watchBootStalls } from './boot/stallWatch.ts';
 import { launchScheduled, waitScheduled } from './schedule/launch.ts';
 import { answerLaunchApproval, recoverLaunchApprovals, sweepLaunchApprovals } from './mcp/launchApprovalTools.ts';
 import { LAUNCH_APPROVAL_SWEEP_MS } from './sessions/launchApprovals.ts';
+import { ReminderWake } from './sessions/reminderWake.ts';
 import { wakePaused } from './sessions/wakePaused.ts';
 import { ScheduleRunner } from './schedule/runner.ts';
 import path from 'node:path';
@@ -265,6 +266,11 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
     },
   });
   ramLink.lastUsedAt = (e) => idleUnload.lastUsedAt(e);
+  const reminderWake = new ReminderWake({
+    db: home.db, deviceId: home.device.id, language: home.language,
+    deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }),
+    broadcast: (ev) => { delivery.hub.broadcast(ev); },
+  });
   const web = bootHttp({ idleUnload, home, delivery, sync, indexing, listening, runs, summary, trash, takeover, opencode, mobile, codex, peerChat, orchestratorFeed, peer, events: { bindings: eventBindings, dispatcher: eventDispatcher }, schedules: { runNow: (id) => schedules.runNow(id), deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }) }, opts, serverDir });
 
   // 起動の手続き。実行中の一覧、索引とプロジェクト、run の順に動かし始める。
@@ -300,6 +306,8 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   trash.start();
   // 閉じていた間の回は、ここで最新の 1 回だけ流す。索引と紐づけが済んでから回す。
   schedules.start();
+  // Paused のリマインダーの時刻が来たら、自動で再開する見回り（sessions/reminderWake.ts）。同期と実行中の一覧が立ってから回す。
+  reminderWake.start();
   // 統括の会話。有効な PC では、前の回の会話を再開する（無ければ新しく起動する）。run の回復（runs.start）が済んでから回す。
   web.orchestrator.start();
   orchestratorFeed.start();
@@ -333,6 +341,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
       peerChat.stop();
       peer.stop();
       schedules.stop();
+      reminderWake.stop();
       clearInterval(launchApprovalSweep);
       web.orchestrator.stop();
       await web.voice.stop();

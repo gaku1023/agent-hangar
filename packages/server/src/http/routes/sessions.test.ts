@@ -7,7 +7,7 @@ import type { Db } from '../../db/open.ts';
 import { softDeleteShared, upsertShared } from '../../db/shared.ts';
 import { TOOL_NAMES } from '../../mcp/tools.ts';
 import { issueMcpSecret } from '../../runs/secrets.ts';
-import { proposeSessionState, setSessionState } from '../../sessions/states.ts';
+import { getSessionState, proposeSessionState, setSessionState } from '../../sessions/states.ts';
 import { recordPeers } from '../../sync/peers.ts';
 import { SESSION_ALPHA } from '../../../test/fixtures.ts';
 import { createApp, type AppDeps, type ExternalApi, type RunsApi, type SummaryApi, type SummaryEnqueueOpts } from '../app.ts';
@@ -415,9 +415,14 @@ describe('セッションの状態', () => {
   });
   it('PUT は手で状態を変え、session.upsert を配る', async () => {
     const id = alphaId();
-    const r = await send(`/api/sessions/${id}/state`, { status: 'paused', note: '明日の朝見る', returnOn: '2026-10-02' }, 'PUT');
+    const r = await send(`/api/sessions/${id}/state`, { status: 'paused', note: '明日の朝見る', returnOn: '2026-10-02', returnTime: '09:00' }, 'PUT');
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ state: { status: 'paused', note: '明日の朝見る', returnOn: '2026-10-02', returnTime: null, setBy: 'user', setAt: expect.any(Number), candidate: null } });
+    // onReminder を省いた Paused は resume（自動再開）になる。
+    expect(await r.json()).toEqual({ state: { status: 'paused', note: '明日の朝見る', returnOn: '2026-10-02', returnTime: '09:00', setBy: 'user', setAt: expect.any(Number), candidate: null, onReminder: 'resume' } });
+    const notify = await send(`/api/sessions/${id}/state`, { status: 'paused', returnOn: '2026-10-03', returnTime: '10:00', onReminder: 'notify' }, 'PUT');
+    expect((await notify.json()).state).toMatchObject({ onReminder: 'notify' });
+    const bad = await send(`/api/sessions/${id}/state`, { status: 'paused', returnOn: '2026-10-03', returnTime: '10:00', onReminder: 'now' }, 'PUT');
+    expect(bad.status).toBe(400);
     expect(sent.at(-1)).toMatchObject({ type: 'session.upsert', session: { id, state: { status: 'paused' } } });
     // Done は戻る日を持たない。
     expect((await (await send(`/api/sessions/${id}/state`, { status: 'done', returnOn: '2026-10-02' }, 'PUT')).json()).state).toMatchObject({ status: 'done', returnOn: null });
@@ -440,13 +445,14 @@ describe('セッションの状態', () => {
     expect((await send(`/api/sessions/${id}/state`, { status: 'done' }, 'PUT')).status).toBe(404);
   });
   // Paused の戻る日は任意（2026-10-13）。空の日付は日付なしとして受ける。時刻だけは断る。
-  it('PUT で Paused に戻る日を付けなければ、日付なしの Paused にする。時刻だけなら 400', async () => {
+  it('PUT の Paused は日付と時刻の両方が要る。足りなければ 400 で、何も書かない（2026-12-01）', async () => {
     const id = alphaId();
-    for (const body of [{ status: 'paused' }, { status: 'paused', returnOn: '' }, { status: 'paused', note: '明日見る' }]) {
+    for (const body of [{ status: 'paused' }, { status: 'paused', returnOn: '' }, { status: 'paused', note: '明日見る' }, { status: 'paused', returnOn: '2026-10-02' }]) {
       const r = await send(`/api/sessions/${id}/state`, body, 'PUT');
-      expect([JSON.stringify(body), r.status]).toEqual([JSON.stringify(body), 200]);
-      expect((await r.json()).state).toMatchObject({ status: 'paused', returnOn: null, returnTime: null });
+      expect([JSON.stringify(body), r.status]).toEqual([JSON.stringify(body), 400]);
+      expect(await err(r)).toBe('Paused のリマインダーは、日付と時刻の両方を指定してください');
     }
+    expect(getSessionState(db, id)).toBeNull();
     const timeOnly = await send(`/api/sessions/${id}/state`, { status: 'paused', returnTime: '10:00' }, 'PUT');
     expect(timeOnly.status).toBe(400);
     expect(await err(timeOnly)).toBe('リマインダーの時刻は日付と一緒に指定してください');
@@ -461,7 +467,7 @@ describe('セッションの状態', () => {
     sent.length = 0;
     const ok = await send(`/api/sessions/${id}/state/confirm`, { returnOn: '2026-10-05' });
     expect(ok.status).toBe(200);
-    expect((await ok.json()).state).toEqual({ status: 'paused', note: '明日見る', returnOn: '2026-10-05', returnTime: null, setBy: 'user', setAt: expect.any(Number), candidate: null });
+    expect((await ok.json()).state).toEqual({ status: 'paused', note: '明日見る', returnOn: '2026-10-05', returnTime: null, setBy: 'user', setAt: expect.any(Number), candidate: null, onReminder: 'notify' });
     expect(sent.map((e) => e.type)).toEqual(['session.upsert']);
     expect((await send(`/api/sessions/${id}/state/confirm`)).status).toBe(409);
     expect((await send('/api/sessions/nope/state/confirm')).status).toBe(404);

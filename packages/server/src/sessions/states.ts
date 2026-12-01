@@ -1,4 +1,4 @@
-import { isQuietStatus, isReturnOn, isReturnTime, localDate, STATE_NOTE_MAX, type CandidateSource, type SessionCandidateDto, type SessionStateDto, type SessionStatus, type StateSetBy, type WakeOn } from '@agent-hangar/shared';
+import { isOnReminder, isQuietStatus, isReturnOn, isReturnTime, localDate, STATE_NOTE_MAX, type CandidateSource, type OnReminder, type SessionCandidateDto, type SessionStateDto, type SessionStatus, type StateSetBy, type WakeOn } from '@agent-hangar/shared';
 import type { Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import { stampFacts } from './stateFacts.ts';
@@ -23,8 +23,14 @@ export class StateInputError extends MessageError {
 
 type StateRow = {
   session_id: string;
-  status: SessionStatus | null; note: string | null; return_on: string | null; return_time: string | null; set_by: StateSetBy | null; set_at: number | null;
-  candidate_status: 'paused' | 'done' | null; candidate_note: string | null; candidate_return_on: string | null; candidate_return_time: string | null; candidate_source: CandidateSource | null; candidate_at: number | null;
+  status: SessionStatus | null; note: string | null; return_on: string | null; return_time: string | null;
+  /** リマインダーの時刻が来たときの動き（版 82、resume か notify）。Paused だけが持つ。null は notify として読む。 */
+  on_reminder: OnReminder | null;
+  set_by: StateSetBy | null; set_at: number | null;
+  candidate_status: 'paused' | 'done' | null; candidate_note: string | null; candidate_return_on: string | null; candidate_return_time: string | null;
+  /** 提案の on_reminder（版 82）。Paused の提案だけが持つ。 */
+  candidate_on_reminder: OnReminder | null;
+  candidate_source: CandidateSource | null; candidate_at: number | null;
   /**
    * Paused の提案に添えた起動する条件（版 55、WakeOn の JSON）。
    * 提案と一緒に消える。
@@ -46,10 +52,10 @@ type StateRow = {
   updated_at: number; deleted_at: number | null; origin_device: string;
 };
 /** DTO に写すのに要る列。db/queries.ts の左結合の行も、この形に詰め直して渡す。 */
-export type StateCols = Pick<StateRow, 'status' | 'note' | 'return_on' | 'return_time' | 'set_by' | 'set_at' | 'candidate_status' | 'candidate_note' | 'candidate_return_on' | 'candidate_return_time' | 'candidate_source' | 'candidate_at'> & { candidate_wake_on?: string | null };
+export type StateCols = Pick<StateRow, 'status' | 'note' | 'return_on' | 'return_time' | 'set_by' | 'set_at' | 'candidate_status' | 'candidate_note' | 'candidate_return_on' | 'candidate_return_time' | 'candidate_source' | 'candidate_at'> & { candidate_wake_on?: string | null; on_reminder?: string | null; candidate_on_reminder?: string | null };
 
-const NO_CANDIDATE = { candidate_status: null, candidate_note: null, candidate_return_on: null, candidate_return_time: null, candidate_source: null, candidate_at: null, candidate_wake_on: null } as const;
-const NO_STATUS = { status: null, note: null, return_on: null, return_time: null, set_by: null, set_at: null } as const;
+const NO_CANDIDATE = { candidate_status: null, candidate_note: null, candidate_return_on: null, candidate_return_time: null, candidate_on_reminder: null, candidate_source: null, candidate_at: null, candidate_wake_on: null } as const;
+const NO_STATUS = { status: null, note: null, return_on: null, return_time: null, on_reminder: null, set_by: null, set_at: null } as const;
 const CLEARED = { ...NO_STATUS, ...NO_CANDIDATE, rejected_at: null } as const;
 
 /** 行の無いセッションの状態（Active）。 */
@@ -62,12 +68,17 @@ export const NO_STATE: SessionStateDto = { status: null, note: null, returnOn: n
 function visibleCandidate(r: StateCols): SessionCandidateDto | null {
   if (r.status !== null || r.candidate_at === null || r.candidate_status === null || r.candidate_source === null) return null;
   const wakeOn = readWakeOn(r.candidate_wake_on ?? null, r.candidate_at);
-  return { status: r.candidate_status, note: r.candidate_note, returnOn: r.candidate_return_on, returnTime: r.candidate_return_time ?? null, source: r.candidate_source, at: r.candidate_at, ...(wakeOn && r.candidate_status === 'paused' ? { wakeOn } : {}) };
+  return { status: r.candidate_status, note: r.candidate_note, returnOn: r.candidate_return_on, returnTime: r.candidate_return_time ?? null, source: r.candidate_source, at: r.candidate_at, ...(wakeOn && r.candidate_status === 'paused' ? { wakeOn } : {}), ...(r.candidate_status === 'paused' ? { onReminder: onReminderOf(r.candidate_on_reminder) } : {}) };
+}
+
+/** 保存した値を動きに読む。DTO は Paused のときだけこの項目を持つ（ほかの状態では項目ごと無い）。値が無い（古い PC の行、版 82 より前の行）か読めなければ notify にする。古い会話を、断りなく自動で動かさないためである。 */
+function onReminderOf(v: string | null | undefined): OnReminder {
+  return v === 'resume' ? 'resume' : 'notify';
 }
 
 /** 行の列を DTO に写す。rejected_at は載せない（判定はサーバの中だけで行う）。 */
 export function toStateDto(r: StateCols): SessionStateDto {
-  return { status: r.status, note: r.note, returnOn: r.return_on, returnTime: r.return_time ?? null, setBy: r.set_by, setAt: r.set_at, candidate: visibleCandidate(r) };
+  return { status: r.status, note: r.note, returnOn: r.return_on, returnTime: r.return_time ?? null, setBy: r.set_by, setAt: r.set_at, candidate: visibleCandidate(r), ...(r.status === 'paused' ? { onReminder: onReminderOf(r.on_reminder) } : {}) };
 }
 
 const liveRow = (db: Db, id: string) => db.prepare('select * from session_states where session_id = ? and deleted_at is null').get(id) as StateRow | undefined;
@@ -133,6 +144,17 @@ export function validateStateInput(status: SessionStatus, o: { note?: string | n
   return { note, returnOn, returnTime };
 }
 
+/**
+ * 書く on_reminder。Paused だけが持つ（ほかの状態では渡されても捨てる）。
+ * 省けば resume（2026-12-01 の決定）。ただし日付と時刻が揃っていないものは、時刻が来る点が無いので notify にする。
+ * 入口で時刻を必須にするのは HTTP の状態の設定である（http/routes/sessions.ts）。ここは MCP や同期など、時刻の無い Paused も通るので、断らずに notify へ落とす。
+ */
+function onReminderFor(status: SessionStatus, given: OnReminder | null | undefined, returnOn: string | null, returnTime: string | null): OnReminder | null {
+  if (status !== 'paused') return null;
+  const v = given !== undefined && given !== null && isOnReminder(given) ? given : 'resume';
+  return returnOn !== null && returnTime !== null ? v : 'notify';
+}
+
 /** 今の状態。行が無いか論理削除されていれば null（Active）。 */
 export function getSessionState(db: Db, sessionId: string): SessionStateDto | null {
   const r = liveRow(db, sessionId);
@@ -144,11 +166,11 @@ export function getSessionState(db: Db, sessionId: string): SessionStateDto | nu
  * Active に戻しても rejected_at は残す。却下は、そのセッションに新しい発言があるまで効く。
  * 検査はすべて書く前に済ませ、誤りは StateInputError にして何も書かない。
  */
-export function setSessionState(db: Db, deviceId: string, sessionId: string, o: { status: SessionStatus | null; note?: string | null; returnOn?: string | null; returnTime?: string | null; setBy: 'user' | 'conversation'; requireNote?: boolean; now?: number }): SessionStateDto {
+export function setSessionState(db: Db, deviceId: string, sessionId: string, o: { status: SessionStatus | null; note?: string | null; returnOn?: string | null; returnTime?: string | null; onReminder?: OnReminder | null; setBy: 'user' | 'conversation'; requireNote?: boolean; now?: number }): SessionStateDto {
   const now = o.now ?? Date.now();
   if (o.status === null) return write(db, deviceId, sessionId, { ...NO_STATUS, set_by: o.setBy, set_at: now, ...NO_CANDIDATE });
   const { note, returnOn, returnTime } = validateStateInput(o.status, { note: o.note, returnOn: o.returnOn, returnTime: o.returnTime, requireNote: o.requireNote ?? false });
-  const state = write(db, deviceId, sessionId, { status: o.status, note, return_on: returnOn, return_time: returnTime, set_by: o.setBy, set_at: now, ...NO_CANDIDATE });
+  const state = write(db, deviceId, sessionId, { status: o.status, note, return_on: returnOn, return_time: returnTime, on_reminder: onReminderFor(o.status, o.onReminder, returnOn, returnTime), set_by: o.setBy, set_at: now, ...NO_CANDIDATE });
   settleUnread(db, sessionId, o.status);
   return state;
 }
@@ -246,7 +268,7 @@ export function setSessionTrashed(db: Db, deviceId: string, sessionId: string, a
 export function markAutoDone(db: Db, deviceId: string, sessionId: string, now = Date.now()): boolean {
   const cur = liveRow(db, sessionId);
   if (cur && (cur.status !== null || cur.rejected_at !== null || visibleCandidate(cur)?.status === 'paused')) return false;
-  write(db, deviceId, sessionId, { status: 'done', note: null, return_on: null, return_time: null, set_by: 'import', set_at: now, ...NO_CANDIDATE });
+  write(db, deviceId, sessionId, { status: 'done', note: null, return_on: null, return_time: null, on_reminder: null, set_by: 'import', set_at: now, ...NO_CANDIDATE });
   return true;
 }
 
@@ -263,7 +285,7 @@ export function settleCandidate(db: Db, deviceId: string, sessionId: string, now
   const cand = cur ? visibleCandidate(cur) : null;
   if (!cur || !cand) return null;
   if (cand.status === 'done') {
-    write(db, deviceId, sessionId, { status: 'done', note: cand.note, return_on: null, return_time: null, set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
+    write(db, deviceId, sessionId, { status: 'done', note: cand.note, return_on: null, return_time: null, on_reminder: null, set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
     return 'done';
   }
   // 日付は YYYY-MM-DD なので、文字列の比べがこの PC の暦の前後になる。今日の日付は過ぎていない（今日のリマインダーに出る）。
@@ -271,7 +293,7 @@ export function settleCandidate(db: Db, deviceId: string, sessionId: string, now
     write(db, deviceId, sessionId, { ...NO_CANDIDATE }, now);
     return 'dropped';
   }
-  write(db, deviceId, sessionId, { status: 'paused', note: cand.note, return_on: cand.returnOn, return_time: cand.returnTime, set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
+  write(db, deviceId, sessionId, { status: 'paused', note: cand.note, return_on: cand.returnOn, return_time: cand.returnTime, on_reminder: onReminderFor('paused', cand.onReminder, cand.returnOn, cand.returnTime), set_by: 'import', set_at: now, ...NO_CANDIDATE }, now);
   return 'paused';
 }
 
@@ -308,13 +330,13 @@ export type ProposeStateOutcome = 'proposed' | 'set' | 'rejected_before' | 'alre
  * 状態が付いていれば、同じでも違っても書かずに already_set を返す。読むときに状態を正とするので、書いても見えない提案になる。
  * 却下されていれば rejected_before を返す。提案があるところへの提案は上書きする（新しい発言の時点で前の提案は消えているので、残るのは同じターンの出し直しだけである）。
  */
-export function proposeSessionState(db: Db, deviceId: string, sessionId: string, o: { status: 'paused' | 'done'; note: string; returnOn: string | null; returnTime?: string | null; source: CandidateSource; wakeOn?: WakeOn | null; now?: number }): { state: SessionStateDto; outcome: Exclude<ProposeStateOutcome, 'set'> } {
+export function proposeSessionState(db: Db, deviceId: string, sessionId: string, o: { status: 'paused' | 'done'; note: string; returnOn: string | null; returnTime?: string | null; onReminder?: OnReminder | null; source: CandidateSource; wakeOn?: WakeOn | null; now?: number }): { state: SessionStateDto; outcome: Exclude<ProposeStateOutcome, 'set'> } {
   const { note, returnOn, returnTime } = validateStateInput(o.status, { note: o.note, returnOn: o.returnOn, returnTime: o.returnTime, requireNote: true });
   const cur = liveRow(db, sessionId);
   if (cur && cur.status !== null) return { state: toStateDto(cur), outcome: 'already_set' };
   if (cur && cur.rejected_at !== null) return { state: toStateDto(cur), outcome: 'rejected_before' };
   const at = o.now ?? Date.now();
-  const state = write(db, deviceId, sessionId, { candidate_status: o.status, candidate_note: note, candidate_return_on: returnOn, candidate_return_time: returnTime, candidate_source: o.source, candidate_at: at, candidate_wake_on: o.status === 'paused' && o.wakeOn ? wakeOnJson(o.wakeOn, at) : null });
+  const state = write(db, deviceId, sessionId, { candidate_status: o.status, candidate_note: note, candidate_return_on: returnOn, candidate_return_time: returnTime, candidate_on_reminder: onReminderFor(o.status, o.onReminder, returnOn, returnTime), candidate_source: o.source, candidate_at: at, candidate_wake_on: o.status === 'paused' && o.wakeOn ? wakeOnJson(o.wakeOn, at) : null });
   return { state, outcome: 'proposed' };
 }
 
@@ -323,14 +345,14 @@ export function proposeSessionState(db: Db, deviceId: string, sessionId: string,
  * 日を変えたときだけ returnOn を渡す。Done の提案では戻る日を持たないので捨てる。
  * 日を変えたら、時刻は一緒に渡されたものにする（渡されなければ時刻なし）。前の日の時刻を新しい日へ持ち越さない。
  */
-export function confirmSessionState(db: Db, deviceId: string, sessionId: string, o: { returnOn?: string; returnTime?: string; now?: number } = {}): { state: SessionStateDto; result: 'confirmed' | 'not_candidate' } {
+export function confirmSessionState(db: Db, deviceId: string, sessionId: string, o: { returnOn?: string; returnTime?: string; onReminder?: OnReminder | null; now?: number } = {}): { state: SessionStateDto; result: 'confirmed' | 'not_candidate' } {
   const cur = liveRow(db, sessionId);
   const cand = cur ? visibleCandidate(cur) : null;
   if (!cur || !cand) return { state: cur ? toStateDto(cur) : NO_STATE, result: 'not_candidate' };
   const status = cand.status;
   const returnTime = returnTimeOf(status, o.returnOn !== undefined ? o.returnTime : cand.returnTime);
   const returnOn = returnOnOf(status, o.returnOn ?? cand.returnOn);
-  const state = write(db, deviceId, sessionId, { status, note: cand.note, return_on: returnOn, return_time: returnTime, set_by: 'user', set_at: o.now ?? Date.now(), ...NO_CANDIDATE });
+  const state = write(db, deviceId, sessionId, { status, note: cand.note, return_on: returnOn, return_time: returnTime, on_reminder: onReminderFor(status, o.onReminder ?? cand.onReminder, returnOn, returnTime), set_by: 'user', set_at: o.now ?? Date.now(), ...NO_CANDIDATE });
   settleUnread(db, sessionId, status);
   return { state, result: 'confirmed' };
 }

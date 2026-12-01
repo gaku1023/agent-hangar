@@ -7,8 +7,8 @@
 export type StateFact = { readonly at: string; readonly cols: readonly string[] };
 
 export const STATE_FACTS: readonly StateFact[] = [
-  { at: 'status_changed_at', cols: ['status', 'note', 'return_on', 'return_time', 'set_by', 'set_at'] },
-  { at: 'candidate_changed_at', cols: ['candidate_status', 'candidate_note', 'candidate_return_on', 'candidate_return_time', 'candidate_source', 'candidate_at', 'candidate_wake_on', 'rejected_at'] },
+  { at: 'status_changed_at', cols: ['status', 'note', 'return_on', 'return_time', 'on_reminder', 'set_by', 'set_at'] },
+  { at: 'candidate_changed_at', cols: ['candidate_status', 'candidate_note', 'candidate_return_on', 'candidate_return_time', 'candidate_on_reminder', 'candidate_source', 'candidate_at', 'candidate_wake_on', 'rejected_at'] },
   { at: 'project_changed_at', cols: ['project_id'] },
   { at: 'pinned_changed_at', cols: ['pinned_at'] },
   // 未読（版 67、live/unread.ts）。積むのは動かしている PC、既読はどちらの PC でもよく、新しい方を採る。

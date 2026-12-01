@@ -14,8 +14,17 @@ export type CandidateSource = 'in_session' | 'exit' | 'post_hoc';
  * wakeOn は、Paused の提案に添えた起動する条件（#563）。
  * 無ければ持たない。
  */
-export type SessionCandidateDto = { status: 'paused' | 'done'; note: string | null; returnOn: string | null; returnTime: string | null; source: CandidateSource; at: number; wakeOn?: WakeOn };
-export type SessionStateDto = { status: SessionStatus | null; note: string | null; returnOn: string | null; returnTime: string | null; setBy: StateSetBy | null; setAt: number | null; candidate: SessionCandidateDto | null };
+/**
+ * リマインダーの時刻が来たときの動き（2026-12-01 の利用者の決定）。
+ * resume は、時刻が来たら hangar が「今すぐ試す」と同じ再開を自動で行う。notify は、行を出すだけで会話は止めたままにする（これまでの動き）。
+ * Paused の状態と提案だけが持つ。ほかの状態では項目ごと無く、この項目を知らない古いサーバも返さない（undefined）ので、読む側は notify として読む。
+ */
+export type OnReminder = 'resume' | 'notify';
+export function isOnReminder(v: unknown): v is OnReminder {
+  return v === 'resume' || v === 'notify';
+}
+export type SessionCandidateDto = { status: 'paused' | 'done'; note: string | null; returnOn: string | null; returnTime: string | null; source: CandidateSource; at: number; wakeOn?: WakeOn; /** Paused の提案だけが持つ。 */ onReminder?: OnReminder | null };
+export type SessionStateDto = { status: SessionStatus | null; note: string | null; returnOn: string | null; returnTime: string | null; setBy: StateSetBy | null; setAt: number | null; candidate: SessionCandidateDto | null; /** Paused のときだけ持つ。それ以外は項目ごと無い。 */ onReminder?: OnReminder | null };
 /** 理由と根拠の上限。字数は文字単位（Array.from）で数える。 */
 export const STATE_NOTE_MAX = 200;
 /**

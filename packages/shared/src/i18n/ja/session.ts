@@ -30,6 +30,8 @@ export const sessionJa: AreaDictionary<typeof sessionKeys> = {
   'session.status.noteTooLong': '理由は {max} 字までです',
   'session.status.returnOnInvalid': 'リマインダーの日付は YYYY-MM-DD 形式の、実在する日付で指定してください',
   'session.status.returnTimeNeedsDate': 'リマインダーの時刻は日付と一緒に指定してください',
+  'session.status.returnTimeRequired': 'Paused のリマインダーは、日付と時刻の両方を指定してください',
+  'session.status.onReminderInvalid': 'リマインダーの動きは resume か notify を指定してください',
   'session.status.returnTimeInvalid': 'リマインダーの時刻は HH:MM 形式の 00:00〜23:59 で指定してください（{value}）',
   'session.stats.turns': '{n} ターン',
   'session.stats.tokens': '{n} トークン',

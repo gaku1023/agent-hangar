@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Context, Hono } from 'hono';
-import { liveFilterOf, liveWithLimit, prepChoiceOf, quietLive, splitFtsTokens, type LaunchApprovalAnswer, type PromoteResultDto, type SearchParamsDto, type SessionStateDto, type SessionStatus, type WakeOn, type LocalPathDto, type OpenPathResultDto, type OpenTargetsDto, extOfPath, openWithFor, openWithOf } from '@agent-hangar/shared';
+import { isOnReminder, liveFilterOf, liveWithLimit, prepChoiceOf, quietLive, splitFtsTokens, type LaunchApprovalAnswer, type OnReminder, type PromoteResultDto, type SearchParamsDto, type SessionStateDto, type SessionStatus, type WakeOn, type LocalPathDto, type OpenPathResultDto, type OpenTargetsDto, extOfPath, openWithFor, openWithOf } from '@agent-hangar/shared';
 import { touchRow } from '../../db/notify.ts';
 import { countHeadless, getProject, isHeadlessSql, listSessions } from '../../db/queries.ts';
 import { EDIT_TOOLS } from '../../indexer/write.ts';
@@ -305,18 +305,21 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     if (!liveSessionRow(id)) return c.json({ error: tr('session.error.notFound') }, 404);
     const b = await readJson(c, BODY_LIMITS.todo);
     if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.todo, tr);
-    const body = (b.value ?? {}) as { status?: unknown; note?: unknown; returnOn?: unknown; returnTime?: unknown; wakeOn?: unknown };
+    const body = (b.value ?? {}) as { status?: unknown; note?: unknown; returnOn?: unknown; returnTime?: unknown; onReminder?: unknown; wakeOn?: unknown };
     if (body.status !== null && !(typeof body.status === 'string' && SESSION_STATUSES.has(body.status))) return c.json({ error: tr('session.status.invalid') }, 400);
     if (body.note !== undefined && typeof body.note !== 'string') return c.json({ error: tr('session.status.reasonMustBeString') }, 400);
     if (body.returnOn !== undefined && typeof body.returnOn !== 'string') return c.json({ error: tr('session.status.returnOnMustBeString') }, 400);
     if (body.returnTime !== undefined && typeof body.returnTime !== 'string') return c.json({ error: tr('session.status.returnTimeMustBeString') }, 400);
+    if (body.onReminder !== undefined && !isOnReminder(body.onReminder)) return c.json({ error: tr('session.status.onReminderInvalid') }, 400);
     const status = body.status as SessionStatus | null;
+    // Paused は、リマインダーの日付と時刻を両方持つ（2026-12-01）。日付だけ、日付なしの Paused は、画面とスマホからはもう作れない。
+    if (status === 'paused' && !(body.returnTime && !body.returnOn) && (!body.returnOn || !body.returnTime)) return c.json({ error: tr('session.status.returnTimeRequired') }, 400);
     let wakeOn: WakeOn | null | undefined;
     try { wakeOn = wakeOnOf(body.wakeOn); } catch (e) { if (e instanceof MessageError) return c.json({ error: errorText(language(), e) }, 400); throw e; }
     // 手で Paused にするときに、利用者が自分で選んだ条件。
     // Paused のときだけ結び付けにする。
     // Paused のまま書き直したときの前の結び付けは、wakeOn が object でなければそのまま残る（Paused を離れたときに消えるのは event/wakeScope.ts）。
-    return settled(c, () => ({ state: setSessionState(db, deviceId, id, { status, note: body.note as string | undefined, returnOn: body.returnOn as string | undefined, returnTime: body.returnTime as string | undefined, setBy: 'user' }) }), status === 'paused' ? wakeOn ?? null : null, id);
+    return settled(c, () => ({ state: setSessionState(db, deviceId, id, { status, note: body.note as string | undefined, returnOn: body.returnOn as string | undefined, returnTime: body.returnTime as string | undefined, onReminder: body.onReminder as OnReminder | undefined, setBy: 'user' }) }), status === 'paused' ? wakeOn ?? null : null, id);
   };
   api.put('/sessions/:id/state', (c) => putSessionState(c, c.req.param('id')));
   api.post('/sessions/:id/state/confirm', async (c) => {
@@ -324,7 +327,8 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     if (!liveSessionRow(id)) return c.json({ error: tr('session.error.notFound') }, 404);
     const b = await readJson(c, BODY_LIMITS.default);
     if (b.tooLarge) return tooLargeResult(c, BODY_LIMITS.default, tr);
-    const body = (b.value ?? {}) as { returnOn?: unknown; returnTime?: unknown; wakeOn?: unknown };
+    const body = (b.value ?? {}) as { returnOn?: unknown; returnTime?: unknown; onReminder?: unknown; wakeOn?: unknown };
+    if (body.onReminder !== undefined && !isOnReminder(body.onReminder)) return c.json({ error: tr('session.status.onReminderInvalid') }, 400);
     if (body.returnOn !== undefined && typeof body.returnOn !== 'string') return c.json({ error: tr('session.status.returnOnMustBeString') }, 400);
     if (body.returnTime !== undefined && typeof body.returnTime !== 'string') return c.json({ error: tr('session.status.returnTimeMustBeString') }, 400);
     let given: WakeOn | null | undefined;
@@ -334,7 +338,8 @@ export function sessionRoutes(api: Hono, deps: SessionRouteDeps): void {
     // 利用者が見ていない webhook を、確定のたびに付けないためである。
     // 提案の wake_on は、画面が見せて、利用者が外さなければこの本文で送り返す。
     const wakeOn = getSessionState(db, id)?.candidate?.status === 'paused' ? given ?? null : null;
-    return settled(c, () => confirmSessionState(db, deviceId, id, body.returnOn === undefined ? {} : { returnOn: body.returnOn as string, ...(body.returnTime !== undefined ? { returnTime: body.returnTime as string } : {}) }), wakeOn, id);
+    const reminder = body.onReminder as OnReminder | undefined;
+    return settled(c, () => confirmSessionState(db, deviceId, id, { ...(body.returnOn === undefined ? {} : { returnOn: body.returnOn as string, ...(body.returnTime !== undefined ? { returnTime: body.returnTime as string } : {}) }), ...(reminder ? { onReminder: reminder } : {}) }), wakeOn, id);
   });
   api.delete('/sessions/:id/spawn', (c) => {
     const id = c.req.param('id');

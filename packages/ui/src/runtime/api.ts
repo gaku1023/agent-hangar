@@ -226,7 +226,7 @@ export type ApiClient = {
   restoreTodos(rows: TodoDto[]): Promise<TodoDto[]>;
   /** セッションの状態を手で変える。status の null は Active に戻す。返り値は使わない（画面の正は session.upsert）。 */
   detachSpawn(id: string): Promise<unknown>;
-  setSessionState(id: string, body: { status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null }): Promise<{ state: SessionStateDto; wake?: WakeResultDto }>;
+  setSessionState(id: string, body: { status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; onReminder?: import('@agent-hangar/shared').OnReminder; wakeOn?: WakeOn | null }): Promise<{ state: SessionStateDto; wake?: WakeResultDto }>;
   /** 提案を確定する。日を変えたときだけ returnOn を渡す。提案が無ければ 409 の一文で投げる。 */
   confirmSessionState(id: string, body: { returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null }): Promise<{ state: SessionStateDto; wake?: WakeResultDto }>;
   rejectSessionState(id: string): Promise<{ state: SessionStateDto }>;

@@ -586,6 +586,9 @@ function mergeFacts(db: Db, c: ChangeOut, row: Record<string, unknown>, cols: Se
       localWon = true;
     } else {
       incomingWon = true;
+      // この事実を新しい方として採るとき、受信した行が運ばなかった列（その PC が知らない列、例えば版 82 の on_reminder）は、ローカルの古い値を残さず null にする。
+      // 古い PC が付けた Paused に、前の Paused の自動再開が残ると、断りなく会話が動くためである。null は notify として読まれる。
+      for (const k of f.cols) if (cols.has(k) && !(k in row)) row[k] = null;
     }
   }
   return { localWon, incomingWon };

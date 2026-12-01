@@ -23,6 +23,8 @@ export type ServerEvent =
   | { type: 'accounts.update'; accounts: AccountsDto }
   /** 使用制限のリセットの後に自動で続きを送った会話の束（閉じていないものの全部、古い順）。束が増えたときと閉じたときに配る。 */
   | { type: 'limitResume.update'; batches: import('./api.ts').LimitResumeBatchDto[] }
+  /** リマインダーの時刻が来て、hangar が Paused の会話を自動で再開した結果。ok が偽のときは会話は Paused のままで、error に理由を載せる。画面は失敗のとき、今日のリマインダーの行で見せる。 */
+  | { type: 'reminder.resumed'; sessionId: string; ok: boolean; error?: string }
   | { type: 'todos.update'; projectId: string; todos: TodoDto[] }
   | { type: 'artifact.upsert'; artifact: ArtifactDto }
   | { type: 'summary.pending'; sessionId: string }

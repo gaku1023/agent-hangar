@@ -70,7 +70,7 @@ describe('/api/schedules', () => {
 });
 
 describe('POST /api/sessions/:id/try-now', () => {
-  const pause = (note = '結果を見る') => t.db.prepare('select 1').get() && send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note });
+  const pause = (note = '結果を見る') => t.db.prepare('select 1').get() && send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note });
   const state = () => t.db.prepare('select status from session_states where session_id = ?').get(sessionId) as { status: string | null } | undefined;
   const useDeliver = (deliver: (id: string, text: string) => Promise<{ sessionId: string } | 'busy'>) => { const f = vi.fn(deliver); t.deps.schedules = { runNow: () => 'missing', deliver: f }; app = createApp(t.deps); return f; };
 
@@ -104,7 +104,7 @@ describe('POST /api/sessions/:id/try-now', () => {
 });
 
 describe('POST /api/sessions/:id/try-now の最後に動いた PC', () => {
-  const pause = () => send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: '結果を見る' });
+  const pause = () => send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: '結果を見る' });
   const state = () => t.db.prepare('select status from session_states where session_id = ?').get(sessionId) as { status: string | null } | undefined;
   const setup = (result: 'woken-remote' | 'fallback', owner: { name: string } | null) => {
     const deliver = vi.fn(async (id: string) => ({ sessionId: id }));

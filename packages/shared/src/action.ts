@@ -4,7 +4,7 @@ import type { AgentKind } from './agents.ts';
 import type { ConfigApplyOrderEntryIn, FolderRegisterItem, InstructionFileKind, PeerLaunchBody, ProjectPlace, ProjectStatus, ResolveAction, ResumeStray, RetentionFrom, SettingsDto, SharePreviewAgent } from './api.ts';
 import type { LiveFilter } from './liveFilter.ts';
 import type { Route } from './route.ts';
-import type { SessionStatus } from './sessionState.ts';
+import type { OnReminder, SessionStatus } from './sessionState.ts';
 import type { SetupTarget } from './setup.ts';
 import type { KnownEditorId } from './editor.ts';
 
@@ -163,7 +163,7 @@ export type UiAction =
   // seq と q は検索の結果から開くときの跳び先（抜粋の seq と検索語）。
   | { type: 'session.open'; id: SessionId; focus?: 'terminal'; seq?: number; q?: string }
   // セッションの状態（Paused・Done・Archived）。status の null は Active に戻す。画面の正は後から到着する session.upsert である。
-  | { type: 'session.state.set'; id: SessionId; status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null }
+  | { type: 'session.state.set'; id: SessionId; status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; /** Paused のときの、時刻が来たときの動き。省けば resume。 */ onReminder?: OnReminder; wakeOn?: WakeOn | null }
   // セッションを別のプロジェクトへ移す。動くのは hangar 上の所属だけで、本文と再開するフォルダは元のまま。画面の正は後から到着する session.upsert である。
   | { type: 'session.move'; id: SessionId; projectId: ProjectId }
   // セッションを消す。本文を OS のゴミ箱へ移し、同期しているほかの PC からも消す。実行中は断られる。画面の正は後から到着する session.removed である。

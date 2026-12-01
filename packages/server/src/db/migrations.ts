@@ -1188,6 +1188,22 @@ alter table session_states add column muted_changed_at integer;
 `;
 
 /**
+ * 版 82。session_states に、リマインダーの時刻が来たときの動き（on_reminder と candidate_on_reminder）を足す（2026-12-01、Paused の自動再開）。
+ * 値は resume（時刻が来たら hangar が自動で再開する）か notify（行を出すだけ）で、Paused の状態と提案だけが持つ。同期する列で、事実の単位は状態と提案のそれぞれに含める（sessions/stateFacts.ts）。
+ * 既存の Paused と提案は notify にする。古い会話が、更新の後にいきなり動き出さないようにするためである。
+ * 日付はあるが時刻の無い Paused と提案には、時刻 09:00 を補う（時刻を必須にしたため）。日付の無い Paused はそのままにする。
+ * 列を足すだけなので、クラウド（Worker）にマイグレーションは要らない。
+ */
+const V82_ON_REMINDER_SQL = `
+alter table session_states add column on_reminder text;
+alter table session_states add column candidate_on_reminder text;
+update session_states set on_reminder = 'notify' where status = 'paused';
+update session_states set candidate_on_reminder = 'notify' where candidate_status = 'paused' and candidate_at is not null;
+update session_states set return_time = '09:00' where status = 'paused' and return_on is not null and return_time is null;
+update session_states set candidate_return_time = '09:00' where candidate_status = 'paused' and candidate_return_on is not null and candidate_return_time is null;
+`;
+
+/**
  * 版 75。session_states にスヌーズの時刻（snoozed_at）と、その事実の時刻（snoozed_changed_at）を足す（2026-11-30、完了までスヌーズ）。
  * スヌーズは利用者が決める会話の属性で、ミュートと同じく 2 台の PC で同期するので、同じ行に置く。null はスヌーズしていないこと。
  * 列を足すだけなので、クラウド（Worker）にマイグレーションは要らない。
@@ -1441,4 +1457,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 79, sql: V79_DEVICE_AWAY_SQL },
   { version: 80, sql: V80_LIMIT_AUTO_RESUME_SQL },
   { version: 81, sql: V81_LAUNCH_APPROVALS_SQL },
+  { version: 82, sql: V82_ON_REMINDER_SQL },
 ];

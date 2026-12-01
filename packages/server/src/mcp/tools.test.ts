@@ -1247,7 +1247,7 @@ describe('propose_session_status', () => {
   const NONE = { status: null, note: null, returnOn: null, returnTime: null, returnAt: null, setBy: null, setAt: null };
   it('confirmed なしは提案にし、session.upsert を配る', () => {
     const r = call('propose_session_status', { status: 'paused', note: ' 明日の朝 CPU の数字を確かめる ', return_on: '2026-10-02' }, scoped());
-    expect(r).toEqual({ outcome: 'proposed', state: { ...NONE, candidate: { status: 'paused', note: '明日の朝 CPU の数字を確かめる', returnOn: '2026-10-02', returnTime: null, returnAt: null, source: 'in_session', at: expect.any(Number) } } });
+    expect(r).toEqual({ outcome: 'proposed', state: { ...NONE, candidate: { status: 'paused', note: '明日の朝 CPU の数字を確かめる', returnOn: '2026-10-02', returnTime: null, returnAt: null, source: 'in_session', at: expect.any(Number), onReminder: 'notify' } } });
     expect(sent.map((e) => e.type)).toEqual(['session.upsert']);
     // 配る状態は DTO のままで、returnAt は MCP の返事にだけ添える。
     expect(r.state).toMatchObject((sent[0] as Extract<ServerEvent, { type: 'session.upsert' }>).session.state!);
@@ -1307,7 +1307,7 @@ describe('propose_session_status', () => {
   });
   it('日付だけの呼び出しは今までどおり通り、時刻は null で返る。今日の日付も通る', () => {
     const r = call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-02', confirmed: true }, scoped());
-    expect(r).toEqual({ outcome: 'set', state: { status: 'paused', note: 'n', returnOn: '2026-10-02', returnTime: null, returnAt: null, setBy: 'conversation', setAt: expect.any(Number), candidate: null } });
+    expect(r).toEqual({ outcome: 'set', state: { status: 'paused', note: 'n', returnOn: '2026-10-02', returnTime: null, returnAt: null, setBy: 'conversation', setAt: expect.any(Number), candidate: null, onReminder: 'notify' } });
     expect(call('propose_session_status', { status: 'paused', note: 'n', return_on: '2026-10-01', confirmed: true }, scoped()).outcome).toBe('set');
   });
   it('日付と時刻を渡すと、時刻と、オフセット付きの時点が返る', () => {
