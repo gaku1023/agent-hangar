@@ -7,11 +7,13 @@ import { isRec, splitDriftValue, versionOfRecord, type CompatSink, type Drift } 
 // isolation-latch は 2.1.295 で現れた。atis-latch と同じ仲間で、side と sessionId だけを持つ行なので、meta として残す。
 // tools-used は 2.1.311 で現れた、その会話で使ったツールの名前（tools）と sessionId だけを持つ行で、meta として残す。
 // session-owner は 2.1.319 で現れた、会話の所有者（accountUuid、organizationUuid）と sessionId だけを持つ行で、meta として残す。
+// continued-in は、会話が裏のプロセスへ移ったとき（2.1.333 の ←）に元の本文の末尾に書かれる行で、meta として残したうえで、移った先の ID（continuedInSessionId）を読む。
+// 索引はそれを見て、元の行を移った先の ID へつなぎ替える（indexer/continuedIn.ts）。ID が無ければ欠けとしてずれにする。
 // api-request、api-request-blob、api-request-shape は 2.1.300 で現れた API の要求の記録で、正規化で捨てる（DROPPED_LINE_TYPES）。
 
 /** 正規化が中身を読む行の種類。 */
 export const KNOWN_LINE_TYPES: ReadonlySet<string> = new Set(['user', 'assistant', 'system', 'attachment']);
-/** 中身を読まずに meta として残すと決めた行の種類（「Claude Code Provider」の節）。summary は古い版の要約の行である。 */
+/** meta として残すと決めた行の種類（「Claude Code Provider」の節）。summary は古い版の要約の行である。continued-in だけは、meta として残したうえで移った先の ID を読む。 */
 export const KNOWN_META_TYPES: ReadonlySet<string> = new Set([
   'last-prompt', 'atis-latch', 'mode', 'permission-mode', 'ai-title', 'custom-title', 'agent-name', 'pr-link',
   'queue-operation', 'file-history-snapshot', 'file-history-delta', 'relocated', 'worktree-state', 'bridge-session',
@@ -64,6 +66,7 @@ export function transcriptDrifts(raw: unknown): Drift[] {
   if (!isRec(raw)) return [];
   const type = typeof raw.type === 'string' ? raw.type : null;
   if (type === null) return [d('type=(missing)')];
+  if (type === 'continued-in') return typeof raw.continuedInSessionId === 'string' && raw.continuedInSessionId !== '' ? [] : [d('continued-in.continuedInSessionId=(missing)')];
   if (!KNOWN_LINE_TYPES.has(type)) return KNOWN_META_TYPES.has(type) || DROPPED_LINE_TYPES.has(type) ? [] : [d(`type=${type}`)];
   if (type === 'system') {
     const s = typeof raw.subtype === 'string' ? raw.subtype : null;

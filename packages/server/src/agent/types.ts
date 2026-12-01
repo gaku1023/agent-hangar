@@ -185,6 +185,11 @@ export type RecordFacts = {
    * 非対話の会話（claude -p などのバッチ）を見分けるのに使う（indexer/headless.ts）。持たない記録とエージェントでは undefined。
    */
   entrypoint?: string;
+  /**
+   * 会話が別の ID の本文へ移ったこと（Claude の continued-in の行の continuedInSessionId）。移った先の ID を持つ。
+   * 書く側（indexer/continuedIn.ts）が、元の行をその ID へつなぎ替える。
+   */
+  continuedIn?: string;
   isUserTurn: boolean;
 };
 

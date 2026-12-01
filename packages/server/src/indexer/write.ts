@@ -83,9 +83,14 @@ type Acc = {
 
 export type SessionRow = { id: string; deleted_at: number | null };
 
-/** provider と provider_session_id の組で sessions の行を引く。論理削除された行も返す。 */
+/**
+ * provider と provider_session_id の組で sessions の行を引く。論理削除された行も返す。
+ * 行が無ければ、別名（会話が別の ID の本文へ移る前の ID。indexer/continuedIn.ts）から引く。
+ * 移る前の本文や history.jsonl の行を読んでも、別の行を作らずに同じ会話へ当てるためである。
+ */
 export function sessionRow(db: Db, providerSessionId: string, provider: AgentKind): SessionRow | undefined {
-  return stmt(db, 'select id, deleted_at from sessions where provider = ? and provider_session_id = ?').get(provider, providerSessionId) as SessionRow | undefined;
+  return (stmt(db, 'select id, deleted_at from sessions where provider = ? and provider_session_id = ?').get(provider, providerSessionId)
+    ?? stmt(db, 'select s.id, s.deleted_at from provider_session_aliases a join sessions s on s.id = a.session_id where a.provider = ? and a.alias_id = ?').get(provider, providerSessionId)) as SessionRow | undefined;
 }
 
 /**

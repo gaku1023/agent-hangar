@@ -1188,6 +1188,16 @@ alter table session_states add column muted_changed_at integer;
 `;
 
 /**
+ * 版 83。会話が裏のプロセスへ移ったとき（Claude の continued-in）の、元の ID の別名（indexer/continuedIn.ts）。
+ * alias_id は元の会話の ID（provider_session_id）、session_id はつなぎ替えた hangar の会話の ID である。
+ * 元の本文や history.jsonl の行を後で読んでも、別の行を作らずに同じ会話へ当てるために引く（indexer/write.ts の sessionRow）。
+ * 端末ローカルの表で、同期しない。つなぎ替えた行そのもの（provider_session_id）は sessions の同期でほかの PC へ伝わる。
+ */
+const V83_PROVIDER_SESSION_ALIASES_SQL = `
+create table provider_session_aliases (provider text not null, alias_id text not null, session_id text not null, created_at integer not null, primary key (provider, alias_id));
+`;
+
+/**
  * 版 82。session_states に、リマインダーの時刻が来たときの動き（on_reminder と candidate_on_reminder）を足す（2026-12-01、Paused の自動再開）。
  * 値は resume（時刻が来たら hangar が自動で再開する）か notify（行を出すだけ）で、Paused の状態と提案だけが持つ。同期する列で、事実の単位は状態と提案のそれぞれに含める（sessions/stateFacts.ts）。
  * 既存の Paused と提案は notify にする。古い会話が、更新の後にいきなり動き出さないようにするためである。
@@ -1458,4 +1468,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 80, sql: V80_LIMIT_AUTO_RESUME_SQL },
   { version: 81, sql: V81_LAUNCH_APPROVALS_SQL },
   { version: 82, sql: V82_ON_REMINDER_SQL },
+  { version: 83, sql: V83_PROVIDER_SESSION_ALIASES_SQL },
 ];
