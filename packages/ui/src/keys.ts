@@ -67,8 +67,9 @@ export const KEYMAP: KeyBinding[] = [
   // macOS の外では Ctrl+Shift+N がターミナルの中の新しいセッション（Ctrl+N と同じ）になるので、クイックセッションは Ctrl+Alt+N にする。
   // Ctrl+Alt+N は xterm が ESC と ^N を送るだけで、Claude Code も readline も使っていないので、ターミナルの中でも受ける。
   { id: 'session.newScratch', group: 'global', keys: '⌘⇧N', keysOther: '⌃⌥N', terminal: '⌃⌥N', labelKey: 'shortcuts.key.sessionNewQuick', chords: [{ key: 'n', mod: true, shift: true, os: 'mac' }, { key: 'n', ctrlAlt: true, os: 'other', inTerminal: true }] },
-  // 統括のパネルの開閉。⌘J（右パネル）に ⇧ を足した形で、macOS の外では Ctrl+Shift+J が端末の中の右パネルなので、Ctrl+Alt+J にする（ターミナルの中でも受ける）。
-  { id: 'orchestrator.toggle', group: 'global', keys: '⌘⇧J', keysOther: '⌃⌥J', terminal: '⌃⌥J', labelKey: 'shortcuts.key.orchestratorToggle', chords: [{ key: 'j', mod: true, shift: true, os: 'mac' }, { key: 'j', ctrlAlt: true, os: 'other', inTerminal: true }] },
+  // 統括のパネルの開閉。⌘J（右パネル）に ⇧ を足した形で、macOS の外も同じ Ctrl+Shift+J にする（ターミナルの中でも受ける）。
+  // そのため macOS の外では、ターミナルの中の右パネルの開閉を Ctrl+Shift の層から外し、Ctrl+Alt+J にしている（transcript.toggle）。
+  { id: 'orchestrator.toggle', group: 'global', keys: '⌘⇧J', keysOther: '⌃⇧J', terminal: '⌃⇧J', labelKey: 'shortcuts.key.orchestratorToggle', chords: [{ key: 'j', mod: true, shift: true, inTerminal: true }] },
   // ⌘I は、macOS の既定、Chrome（⌥⌘I や ⇧⌘I とは別）、Tauri の既定のメニュー、xterm、Claude Code のどれも使っていない。
   // ⌘ 付きなので、ターミナルにフォーカスがあっても Root に到達する。I は「入力（input）待ち」の頭文字である。
   { id: 'session.nextWaiting', group: 'global', keys: '⌘I', terminal: '⌃⇧I', labelKey: 'shortcuts.key.sessionNextWaiting', chords: [{ key: 'i', mod: true, shift: false }] },
@@ -88,7 +89,8 @@ export const KEYMAP: KeyBinding[] = [
   { id: 'tab.select', group: 'session', keys: '⌘1–⌘9', terminal: '⌃⇧1–9', labelKey: 'shortcuts.key.tabSelect', also: '⌃⌥1–⌃⌥9', chords: [...digits.map((d) => ({ key: d, mod: true, shift: false })), ...digits.map((d) => ({ key: d, ctrlAlt: true }))] },
   { id: 'tab.close', group: 'session', keys: '⌘W', terminal: '⌃⇧W', labelKey: 'shortcuts.key.tabClose', chords: [{ key: 'w', mod: true, shift: false }] },
   { id: 'split.toggle', group: 'session', keys: '⌘\\', terminal: '⌃⇧\\', labelKey: 'shortcuts.key.splitToggle', chords: [{ key: '\\', mod: true, shift: false }] },
-  { id: 'transcript.toggle', group: 'session', keys: '⌘J', terminal: '⌃⇧J', labelKey: 'shortcuts.key.transcriptToggle', chords: [{ key: 'j', mod: true, shift: false }] },
+  // ターミナルの中は Ctrl+Alt+J。Ctrl+Shift+J は macOS の ⌘⇧J にそろえて統括に使う。
+  { id: 'transcript.toggle', group: 'session', keys: '⌘J', terminal: '⌃⌥J', labelKey: 'shortcuts.key.transcriptToggle', chords: [{ key: 'j', mod: true, shift: false }, { key: 'j', ctrlAlt: true, shift: false, os: 'other', inTerminal: true }] },
   // セッションの宛先（別の Claude に渡す 1 行）をコピーする。macOS の ⌘⇧C は、xterm も Claude Code も使っていない。
   // ほかの OS の Ctrl+Shift+C はターミナルのコピーなので取らず、Ctrl+Alt+C にする（ターミナルの外だけで受ける）。
   { id: 'session.copyAddress', group: 'session', keys: '⌘⇧C', keysOther: '⌃⌥C', labelKey: 'shortcuts.key.sessionCopyAddress', chords: [{ key: 'c', mod: true, shift: true, os: 'mac' }, { key: 'c', ctrlAlt: true, shift: false, os: 'other' }] },
@@ -146,13 +148,14 @@ function baseKey(e: KeyEventLike): string {
 
 /**
  * macOS の外の Ctrl+Shift の層。ターミナルの中で Hangar に送る打鍵で、ターミナルの外でも同じ操作になる。
- * 当たるのは表に terminal を書いた行の、⌘（Ctrl）の打鍵だけで、矢印は入れない（ターミナルと入力欄の単語の選択である）。
+ * 当たるのは表に Ctrl+Shift（⌃⇧）の terminal を書いた行の、⌘（Ctrl）の打鍵だけで、矢印は入れない（ターミナルと入力欄の単語の選択である）。
+ * terminal が Ctrl+Alt の行（右パネルの開閉）は、この層ではなく inTerminal の打鍵で当てる。
  */
 function shiftLayer(e: KeyEventLike): KeyId | null {
   if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey) return null;
   const k = baseKey(e);
   for (const b of KEYMAP) {
-    if (b.terminal === undefined) continue;
+    if (b.terminal === undefined || !b.terminal.startsWith('⌃⇧')) continue;
     if (b.chords.some((c) => c.mod && c.shift !== true && c.os === undefined && !c.key.startsWith('Arrow') && c.key === k)) return b.id;
   }
   return null;
@@ -251,7 +254,7 @@ export function terminalKeysLabel(b: KeyBinding, mac: boolean = isMacClient()): 
 const ariaKey = (k: string): string => (k.length === 1 ? k.toUpperCase() : k);
 
 /**
- * ボタンの aria-keyshortcuts。macOS は Meta+<キー>、ほかは Control+<キー> と、ターミナルの中の Control+Shift+<キー> を空白で並べる。
+ * ボタンの aria-keyshortcuts。macOS は Meta+<キー>、ほかは Control+<キー> と、ターミナルの中の Control+Shift+<キー>（右パネルの開閉だけは Control+Alt+<キー>）を空白で並べる。
  */
 export function ariaKeyShortcuts(id: KeyId, mac: boolean = isMacClient()): string {
   const b = KEYMAP.find((k) => k.id === id)!;
@@ -260,7 +263,8 @@ export function ariaKeyShortcuts(id: KeyId, mac: boolean = isMacClient()): strin
   if (mac) return `Meta+${k}`;
   // 会話の画面で Ctrl の打鍵がターミナルへ渡る行は、どこでも効く Control+Shift だけを書く（吹き出しの anywhereKeys と同じ）。
   if (b.ctrlToTerminal && b.terminal !== undefined) return `Control+Shift+${k}`;
-  return b.terminal === undefined ? `Control+${k}` : `Control+${k} Control+Shift+${k}`;
+  if (b.terminal === undefined) return `Control+${k}`;
+  return b.terminal.startsWith('⌃⌥') ? `Control+${k} Control+Alt+${k}` : `Control+${k} Control+Shift+${k}`;
 }
 
 /**

@@ -8020,7 +8020,7 @@ hangar に回すのは K（パレット）、N（新しいセッション）、I
 ターミナルへ渡すのは、C と V（コピーと貼り付け）、← と →（単語の選択）、-（Ctrl+Shift+- は Claude Code の取り消しの Ctrl+_）、= と 0（文字の大きさはターミナルの外で）、F（本文の検索はターミナルが出ていないときだけ）と、ほかのすべての文字である。
 ⌘⇧N（クイックセッション）は Ctrl+Shift+N（新しいセッション）と重なるので、macOS の外では Ctrl+Alt+N にする。Ctrl+Alt+N は xterm が ESC と ^N を送るだけで使い道が無いので、ターミナルの中でも受ける。
 xterm には、hangar に回す打鍵を処理させない（`runtime/xtermSetup.ts` が attachCustomKeyEventHandler で false を返す）。処理させると ^K などを中へ送ってしまう。
-キーの一覧は、macOS の外では「キー」「ターミナルの中」「操作」の 3 列にする。title は「Ctrl+J、ターミナルの中では Ctrl+Shift+J」と両方を書き、ボタンの aria-keyshortcuts は macOS が Meta、ほかは Control と Control+Shift の両方を並べる。
+キーの一覧は、macOS の外では「キー」「ターミナルの中」「操作」の 3 列にする。title は「Ctrl+J、ターミナルの中では Ctrl+Shift+J」と両方を書き、ボタンの aria-keyshortcuts は macOS が Meta、ほかは Control と Control+Shift の両方を並べる。例外は右パネルの開閉で、Ctrl+Shift+J を統括の開閉（macOS の ⌘⇧J）にそろえたため、ターミナルの中では Ctrl+Alt+J とし、aria-keyshortcuts も Control+J と Control+Alt+J を並べる。
 試験は `src/test/setup.ts` が名乗りを macOS にそろえ、Windows の振る舞いは試験の中で名乗りを替えて確かめる。
 
 画面に出すパスの分け方とつなぎ方は、`packages/ui/src/lib/paths.ts` の 1 か所に置く（`baseName`、`dirName`、`splitLast`、`joinPath`、`relPath`、`isUnder`、`homePath`、`withTrailingSep`）。
@@ -11929,7 +11929,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 - **既読：** パネルを開いたら、統括の会話の未読を既読にする（`mediator/orchestrator.ts` の `orchestratorSeenStep`。開いた瞬間と、開いている間に増えた分に `api.markSeen`。同じ未読へは 1 度だけ）。サイドバーの「統括」の行の丸から未読の数が消える。入力待ち（waiting）は未読ではないので、答えるまで残る。
 - **幅：** 左端（`views/OrchestratorGrip.tsx`、サイドバーの端 `SidebarGrip` と同じ作りと見た目）を掴んで広げる。既定は 340px（これより狭くしない）、上限は 640px とウィンドウの幅の 40%。左へ動かすと広がり、ダブルクリックで既定、左右の矢印で 16px ずつ。ドラッグの間は `.shell` に `data-orch-drag` と `data-layout-moving` を付け、端末の寸法合わせを止めて離したら 1 度だけ合わせる。幅は `orchestrator.width` で状態に入れ、`localStorage`（鍵 `orchestrator.width`）に残す。開く動きの「開いたときの幅」はこの幅である。
 - **右下の通知カード：** パネルが開いている間、右下の通知カード（`.toasts`）はパネルの左（パネルの左端の外、端末の右下）に出し、入力欄に重ねない。パネルの幅は `Shell` が根の `--orch-w` にもコピー（ラベルは `.shell` の外にある）、ドラッグの間は `OrchestratorGrip` が根にも書く。`right` はパネルの開閉と同じ `--dur` と `--ease-out` で動き、ドラッグの間は動きを切って付いて動く。丸だけのときは今の位置。
-- **ショートカット：** ⌘⇧J（macOS の外は Ctrl+Alt+J、ターミナルの中でも効く）で開閉する（`keys.ts` の `orchestrator.toggle`、`Root.tsx`）。統括が無効なら何もしない。ラベルは右上の丸の左に ⌘J のラベルと同じ `kbd` で置き、閉じた丸の `title` にも出す。ショートカットの一覧にも載る。
+- **ショートカット：** ⌘⇧J（macOS の外は Ctrl+Shift+J、ターミナルの中でも効く。そのため macOS の外のターミナルの中の右パネルの開閉は、Ctrl+Shift+J ではなく Ctrl+Alt+J にした）で開閉する（`keys.ts` の `orchestrator.toggle`、`Root.tsx`）。統括が無効なら何もしない。ラベルは右上の丸の左に ⌘J のラベルと同じ `kbd` で置き、閉じた丸の `title` にも出す。ショートカットの一覧にも載る。
 - **右上の丸とメニュー：** 開いたパネルの右上の丸を押すと、`MenuButton` のメニューが開く（試作 A、`docs/superpowers/specs/2026-11-17-orchestrator-lifecycle-design.md` の 6）。頭は状態の 1 行（丸と同じ色の点と、作業中・アイドル・入力待ち・停止中・切り替え中・エラーで停止中（10 分に 3 回失敗））。項目は「会話を新しくする」（`POST /api/orchestrator/fresh`）、止まっていなければ「停止」（`/stop`）、止まっていれば「再開」（`/wake`）、区切って「統括を閉じる」。切り替え中は前の 2 つを押せず、丸が `--breathe-period` で脈打つ。断られたとき（409）はサーバの文を右下の通知カードに出し、状態を読み直す。止まっている間と切り替え中は入力欄を閉じる。
 - **文脈の量：** 上のバナーの下端の細い線（試作の A2）。幅は統括の会話の文脈の量（閾値 15 万が 3/4 の位置）、15 万を超えると作業中の色（`--busy`）。ラベル（`title` と読み上げの名前）は「文脈: 77.3k トークン」。量が分からなければ出さない。幅と色は `--dur` の transition で動く。
 - **状態の受け方：** keeper の状態は `Store.orchestrator.keeper`。パネルが会話を読むたび（`load`、本文が伸びるたび）に `GET /api/orchestrator/state` を読み、止まった・切り替え中の変化は WebSocket の `orchestrator.state` で到着する。
