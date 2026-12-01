@@ -121,10 +121,10 @@ describe('presentHomeBand の追加の群（4 つ目の錠剤）', () => {
 describe('朝に開く群', () => {
   const g = (id: string, count: number, morning = true): BandGroup => ({ id, label: id, icon: 'check', tone: 'default', count, summary: '', morning, rows: [] });
 
-  it('要対応があれば要対応、無ければ実行中、それも無ければ確認待ち', () => {
-    expect(morningGroup([g('attention', 2), g('running', 3), g('pending', 1)])).toBe('attention');
-    expect(morningGroup([g('attention', 0), g('running', 3), g('pending', 1)])).toBe('running');
-    expect(morningGroup([g('attention', 0), g('running', 0), g('pending', 1)])).toBe('pending');
+  it('件数があって morning の立っている群のうち、並びの先頭を開く', () => {
+    expect(morningGroup([g('attention', 2), g('running', 3, false), g('pending', 1)])).toBe('attention');
+    expect(morningGroup([g('attention', 0), g('running', 3, false), g('pending', 1)])).toBe('pending');
+    expect(morningGroup([g('attention', 0), g('running', 3, false), g('pending', 0)])).toBeNull();
   });
 
   it('どれも 0 件なら、開く群は無い', () => {
@@ -135,7 +135,9 @@ describe('朝に開く群', () => {
   it('presentHomeBand が、件数から朝の群を決める', () => {
     expect(presentHomeBand({ ...none, attention: [waiting('a')], running: [running('r')] }, ja).morning).toBe('attention');
     expect(presentHomeBand({ ...none, returning: [reminder('r')] }, ja).morning).toBe('attention');
-    expect(presentHomeBand({ ...none, running: [running('r')], confirm: [todoCard('t')] }, ja).morning).toBe('running');
+    // 実行中はサイドバーと下の一覧にも並ぶので、朝に開く群にしない。
+    expect(presentHomeBand({ ...none, running: [running('r')], confirm: [todoCard('t')] }, ja).morning).toBe('pending');
+    expect(presentHomeBand({ ...none, running: [running('r')] }, ja).morning).toBeNull();
     expect(presentHomeBand({ ...none, confirm: [todoCard('t')] }, ja).morning).toBe('pending');
   });
 });

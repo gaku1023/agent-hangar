@@ -105,10 +105,16 @@ describe('HomeBand の引き出し', () => {
     expect(within(drawer).getByText('入力待ち 2、今日のリマインダー 1')).toBeInTheDocument();
   });
 
-  it('要対応が無ければ実行中、それも無ければ確認待ちが開いている', () => {
+  it('要対応が無ければ確認待ちが開き、実行中は開かない（サイドバーと一覧にも並ぶため）', () => {
     mount({ ...none, running: [running('x')], confirm: [todo('t')] });
-    expect(screen.getByRole('region', { name: '実行中' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: '確認待ち' })).toBeNull();
+    expect(screen.getByRole('region', { name: '確認待ち' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '実行中' })).toBeNull();
+  });
+
+  it('実行中だけのときは、どの引き出しも開かない', () => {
+    mount({ ...none, running: [running('x')] });
+    expect(screen.getByRole('button', { name: '実行中 1' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: '実行中' })).toBeNull();
   });
 
   it('確認待ちだけのときは確認待ちが開く', () => {
@@ -197,6 +203,7 @@ describe('HomeBand の行', () => {
 
   it('作業中の行は、意図、いまの手、経過とコンテキストを 1 行に出す', () => {
     mount({ ...none, running: [running('x')] });
+    fireEvent.click(screen.getByRole('button', { name: '実行中 1' }));
     const drawer = screen.getByRole('region', { name: '実行中' });
     expect(drawer).toHaveTextContent('動く x');
     expect(drawer).toHaveTextContent('上限を足す');
@@ -460,6 +467,8 @@ describe('HomeBand の動き', () => {
 
   it('引き出しの行の並びが替わっても滑らせず、上がった行だけに淡い黄の印を付ける', () => {
     const m = mount({ ...none, running: [running('x'), running('y'), running('z')] });
+    fireEvent.click(screen.getByRole('button', { name: '実行中 3' }));
+    animations.length = 0;
     act(() => m.rerender({ ...none, running: [running('z'), running('x'), running('y')] }));
     const li = (n: string) => screen.getByText(`動く ${n}`).closest('li')!;
     expect(animations.filter((a) => a.el.tagName === 'LI')).toHaveLength(0);

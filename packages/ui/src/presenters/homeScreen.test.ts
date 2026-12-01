@@ -60,12 +60,12 @@ describe('presentHomeScreen のバナー', () => {
     expect(p.band.groups.map((g) => [g.id, g.label, g.count])).toEqual([['attention', '要対応', 1], ['unread', '未読', 0], ['running', '実行中', 1], ['pending', '確認待ち', 1]]);
   });
 
-  it('朝は要対応の引き出しが開いている。要対応が無ければ実行中、それも無ければ確認待ち', () => {
+  it('朝は要対応の引き出しが開いている。要対応が無ければ確認待ち。実行中は開かない', () => {
     expect(presentHomeScreen(initialState(), busyMorning(), NOW).band.morning).toBe('attention');
     // ストアは替えるもので、その場では書き換えない（集計の並びは会話の表ごとに覚える。store.ts の hotSessions）。
     const without = (store: Store, ...ids: string[]): Store => ({ ...store, todos: ids.includes('c1') ? {} : store.todos, sessions: Object.fromEntries(Object.entries(store.sessions).filter(([id]) => !ids.includes(id))) });
-    expect(presentHomeScreen(initialState(), without(busyMorning(), 'w1'), NOW).band.morning).toBe('running');
-    expect(presentHomeScreen(initialState(), without(busyMorning(), 'w1', 'r1'), NOW).band.morning).toBe('pending');
+    expect(presentHomeScreen(initialState(), without(busyMorning(), 'w1'), NOW).band.morning).toBe('pending');
+    expect(presentHomeScreen(initialState(), without(busyMorning(), 'w1', 'c1'), NOW).band.morning).toBeNull();
     expect(presentHomeScreen(initialState(), without(busyMorning(), 'w1', 'r1', 'c1'), NOW).band.morning).toBeNull();
   });
 
