@@ -7550,7 +7550,7 @@ MCP の登録の有無は `~/.claude.json` の `mcpServers.hangar` を読んで�
    ページから受け取るのは、決まった対象の名前（`packages/shared/src/setup.ts` の `SETUP_TARGETS`）と世代の名前、戻す先の対象の名前（`claude`、`codex`、`opencode`、`agents-skills`。省くと `claude`）だけで、Rust 側が形を確かめる（`approve.rs` の `RESTORE_TARGETS`）。
    戻す先の対象は CLI の `--target` にそのまま渡り、`hangar config restore <世代> --target <対象> --plan --json` と `--yes --json --expect <指紋> --target <対象>` を走らせる。
 2. Rust 側が CLI に見立てを出させる（連携は `--dry-run --json`、設定の同期は `--plan --json`）。何も書かない。
-   見立てが「済んでいる」（`noop`。登録済み、入っていない）か「書けない」（`blocked`。Windows のシェル連携、zsh でない、tmux が無い、スクリプトが無い、壊れた JSON など）なら、ウィンドウを開かずに理由の鍵（`code`）つきで返し、画面が知らせる。
+   見立てが「済んでいる」（`noop`。登録済み、入っていない）か「書けない」（`blocked`。zsh でない、PowerShell が無い、実行ポリシーで profile を読めない、tmux が無い、スクリプトが無い、壊れた JSON など）なら、ウィンドウを開かずに理由の鍵（`code`）つきで返し、画面が知らせる。
 3. Rust 側が自分のウィンドウ（ラベル `approve`）を開き、Rust 側に同梱したページ `loading/approve.html` に見立てを見せる。このページはサーバを通らない。
 4. 利用者がそのウィンドウで書き込みのボタンを押したときだけ、Rust 側が CLI の `--yes --json --expect <指紋>`（適用は `--order` も）を走らせる。
    CLI は書く直前に見立てを作り直し、指紋が見せたときと違えば、何も書かずに `changed` で断る。
@@ -7595,7 +7595,7 @@ CLI の見立ての形は `packages/cli/src/setupPlan.ts`（連携）と `sync/c
 
 ブラウザで開いた画面は書き込まない。Rust 側が無いので、ボタンの代わりに、その旨とターミナルで打つコマンドを出す。
 アプリから起動する CLI には `SHELL` が無いことがあるので、シェル連携のログインシェルは `SHELL` が無ければ利用者の記録（`os.userInfo().shell`）から読む。
-Windows では、シェル連携は使えない（W1、2026-10-10 の決定のまま）。MCP の書く先は `%USERPROFILE%\.claude.json` になる。ステータスラインは、スクリプトが `.ps1` のとき PowerShell の行を入れる（「使用量」の節）。
+Windows のシェル連携は PowerShell の profile に足す（「外のターミナルのセッション」の節。2026-12-02 に W1 の決定を改めた）。MCP の書く先は `%USERPROFILE%\.claude.json` になる。ステータスラインは、スクリプトが `.ps1` のとき PowerShell の行を入れる（「使用量」の節）。
 
 ### 入力待ちの知らせ
 
@@ -7906,7 +7906,7 @@ Claude Code は、利用上限に当たったセッションを上限が戻っ�
 2026-10-01 の夜、以前の包み方でバックグラウンドになった 3 本が上限で朝まで止まり、素の claude だった 1 本だけが自動で続いた。
 hangar の tmux の中の claude は、上限を模した中継で、予約が入り、戻った後に自分で続くことを確かめた。
 
-- **包み方（`hangar shell install`）**：`~/.zshrc` から `~/.agent-hangar/shell/claude.zsh` を読む。
+- **包み方（`hangar shell install`）**：`~/.zshrc` から `~/.agent-hangar/shell/claude.zsh` を読む（Windows は PowerShell の profile から `hangar.ps1` を読む）。
   対話で起動した `claude` は、hangar に起動を頼み（`POST /api/runs/terminal`）、返ってきた tmux のセッションにこのターミナルからつなぐ（`tmux -L hangar attach`）。
   頼むときに、作業ディレクトリ、引数、環境変数を渡す。tmux の新しいセッションはシェルの環境変数を継がないので、hangar が `tmux new-session -e` で渡す。
   渡す前に、端末に固有の変数、`HANGAR_` で始まる変数、Claude Code が子に立てる印（run の起動方法と同じ一覧）を落とす。端末が Claude Code のセッションの中から起きていると、そのセッションの印を持っているためである。
@@ -7951,11 +7951,13 @@ hangar は、専用の tmux サーバ（`-L hangar`）に端末のための設�
 - `S-Enter` を、hangar の run のセッション（`hangar-<id>`）でだけ ESC CR に変える。tmux は CSI u の Shift+Enter を素の CR に潰すので、Claude Code が改行と読む ESC CR を送る。シェルタブとほかのセッションには Shift+Enter のまま送る。
 2026-10-01 に、この設定の tmux へ iTerm2 からつなぎ、Shift+Enter の改行、スクロール、ドラッグでのコピーが動くことを確かめた。通知は確かめていない。
 
-各 PC の包み方の状態は `devices.shell_hook` に書いて同期する。使えない（`unsupported`）は、zsh でないか tmux が見つからないことを指す。
-Windows では包みを作らない（2026-10-10 の決定）。包みは zsh のもので、PowerShell の同じ形は壊れやすいからである。
-Windows のサーバは本体（`claude.zsh`）を置かず、`GET /api/shell-hook` は `unsupported` と `osSupported: false` を返し、設定画面はシェル連携の節ごと出さない。
-`hangar shell install` も Windows では何も書かずに断る。ほかの PC の一覧では、Windows の端末を「Windows では使えません」と書く。
-Windows で外のターミナルの claude を hangar で開くのは、引き取り（「hangar に移動」）だけである。
+各 PC の包み方の状態は `devices.shell_hook` に書いて同期する。使えない（`unsupported`）は、zsh でないか tmux（Windows は psmux）が見つからないことを指す。
+Windows では PowerShell の包みを作る（2026-12-02。以前の 2026-10-10 の決定「Windows では作らない」を改めた）。対象は Windows PowerShell 5.1 と PowerShell 7 で、cmd と Git Bash は対象外である。
+- **本体**：`<home>\shell\hangar.ps1`。サーバが起動のたびに BOM 付きの UTF-8 で書き直す（5.1 は BOM の無い UTF-8 を ANSI として読むため）。zsh の本体と同じ振る舞いで、claude、codex、opencode の関数を書く（codex と opencode は設定で入りのときだけ）。素の起動は `Get-Command <名前> -CommandType Application, ExternalScript` で実体を引いて呼ぶ（zsh の `command claude` の代わり）。引数と環境変数は base64（UTF-8）にして `POST /api/runs/terminal` へ送り、返った `tmuxName` に `psmux -L hangar attach -t =<name>` でつなぐ（5.1 は外部コマンドへの引数の内側の `"` を落とすため）。包まない条件、素通しのサブコマンドとフラグは zsh 版と同じで、フラグの一覧は `config/shellPassthrough.ts` の 1 か所から両方の本体を作る。
+- **profile**：`$PROFILE.CurrentUserCurrentHost` を powershell.exe と pwsh（あれば）に聞いて決める（OneDrive の下にありうるため固定のパスを書かない。`config/powershellProfile.ts`）。足す 1 行は ASCII だけで、`$HOME` からの相対で本体を読む。既存の profile の文字コードと改行（CRLF か LF）は変えずに追記し、UTF-16 など UTF-8 でない profile は断る。フォルダが無ければ作る。5.1 と 7 の両方の profile に足し、状態はすべてに行があるときだけ `on` にする。
+- **実行ポリシー**：`Get-ExecutionPolicy` が Restricted か AllSigned の PowerShell は profile を読まないので、足さない。すべてがそうなら `policy` の理由で断り、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を案内する。hangar は実行ポリシーを変えない。
+- `GET /api/shell-hook` の `zshrc` は、Windows では最初の profile のパスを返す。PowerShell が 1 つも見つからなければ `unsupported`。設定画面の codex と opencode の横取りの行も Windows で出す。
+外のターミナルの claude を hangar で開くには、シェル連携のほかに引き取り（「hangar に移動」）もある。
 同じ tmux に 2 つのターミナルがつないでいるとき、画面の大きさは最後につないだか大きさを変えた側に合う（tmux の `window-size latest`）。
 使用量の節には、直近 30 日の日別（日、入力トークン、出力トークン、セッション数）と、プロジェクト別（名前、トークン、推定コスト、セッション数）の 2 つの小さな表を置く。
 推定コストの列には、そのセッションの走り全体の累計であることを添える。

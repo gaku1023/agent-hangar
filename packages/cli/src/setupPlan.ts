@@ -5,8 +5,8 @@ import path from 'node:path';
 import {
   diffLines, ensureHome, ensureShellScript, installShellHook, planShellHook, planShellUnhook, planStatuslineRemoval, planStatuslineSnippet,
   readOrCreateToken, readUserMcpServers, readUtf8Text, removeStatuslineSnippet, appendStatuslineSnippet, resolveStatuslineScript, SHELL_MARKER,
-  shellHookLine, shellScriptPath, shellWrapOsSupported, shellWrapSupported, statuslineHeaderPath, statuslineSnippetFor, uninstallShellHook,
-  writeStatuslineHeaderFile,
+  profileBlocked, shellHookLine, shellKindFor, shellScriptPath, shellWrapSupported, statuslineHeaderPath, statuslineSnippetFor, uninstallShellHook,
+  writeStatuslineHeaderFile, type ShellProfile,
 } from '@agent-hangar/server/src/cliEntry.ts';
 import { execCli, runMcpInstall, runMcpUninstall, type CliExec, type PortProbe } from './mcp.ts';
 
@@ -65,6 +65,8 @@ export type SetupEnv = {
   claudeDir: string;
   claudeJson: string;
   zshrc: string;
+  /** Windows の PowerShell の profile（5.1 と 7）と実行ポリシー。Windows だけが使い、zshrc は使わない。 */
+  shellProfiles?: ShellProfile[];
   port: number;
   tmuxPath: string | null;
   loginShell: string;
@@ -180,10 +182,23 @@ function planMcp(target: 'mcp-install' | 'mcp-uninstall', env: SetupEnv): SetupP
 
 // ---- シェル連携 ----
 
+const isWindows = (env: SetupEnv): boolean => env.platform === 'win32';
+
+/** 見るシェルの設定ファイル。zsh は ~/.zshrc、Windows は PowerShell の profile すべて。 */
+const shellFiles = (env: SetupEnv): string[] => (isWindows(env) ? (env.shellProfiles ?? []).map((p) => p.file) : [env.zshrc]);
+
+/** 足す先。Windows は、実行ポリシーで profile を読める PowerShell の分だけ。 */
+const shellInstallFiles = (env: SetupEnv): string[] => (isWindows(env) ? (env.shellProfiles ?? []).filter((p) => !profileBlocked(p)).map((p) => p.file) : [env.zshrc]);
+
+const eolOf = (env: SetupEnv): '\n' | '\r\n' => (isWindows(env) ? '\r\n' : '\n');
+
 function shellBlock(env: SetupEnv): { code: string; message: string } | null {
-  if (!shellWrapOsSupported(env.platform)) return { code: 'windows', message: 'Windows ではシェル連携を使えません。claude は Hangar から起動してください。' };
-  if (!/(^|\/)zsh$/.test(env.loginShell)) return { code: 'not-zsh', message: `ログインシェルが zsh ではありません（${env.loginShell || '不明'}）。現在は zsh だけに対応しています。` };
-  if (!shellWrapSupported(env.tmuxPath, env.platform)) return { code: 'no-tmux', message: 'この PC では tmux が見つかりません。シェル連携は hangar の tmux の中で claude を起動するため、tmux が必要です。' };
+  if (isWindows(env)) {
+    const ps = env.shellProfiles ?? [];
+    if (ps.length === 0) return { code: 'no-powershell', message: 'PowerShell が見つかりません。シェル連携は PowerShell の profile に 1 行を追加します。' };
+    if (ps.every(profileBlocked)) return { code: 'policy', message: 'PowerShell の実行ポリシーが Restricted か AllSigned のため、profile を読めません。PowerShell で Set-ExecutionPolicy -Scope CurrentUser RemoteSigned を実行してから、もう一度試してください。' };
+  } else if (!/(^|\/)zsh$/.test(env.loginShell)) return { code: 'not-zsh', message: `ログインシェルが zsh ではありません（${env.loginShell || '不明'}）。現在は zsh だけに対応しています。` };
+  if (!shellWrapSupported(env.tmuxPath, env.platform)) return { code: 'no-tmux', message: isWindows(env) ? 'この PC では psmux が見つかりません。シェル連携は hangar の tmux（psmux）の中で claude を起動するため、psmux が必要です。' : 'この PC では tmux が見つかりません。シェル連携は hangar の tmux の中で claude を起動するため、tmux が必要です。' };
   return null;
 }
 
@@ -191,28 +206,35 @@ function shellBlock(env: SetupEnv): { code: string; message: string } | null {
 const NOT_UTF8 = (file: string) => `${file} が UTF-8 で保存されていない（UTF-16 など）ため、変更しません。UTF-8 で保存し直すか、手動で追記してください。`;
 
 function planShell(target: 'shell-install' | 'shell-uninstall', env: SetupEnv): SetupPlan {
-  const read = readUtf8Text(env.zshrc);
-  // UTF-8 で書き戻すと壊れるので、入れるのも外すのも断る（server の config/textEncoding.ts）。
-  if (read !== null && 'problem' in read) return stop(target, 'blocked', 'not-utf8', NOT_UTF8(env.zshrc));
-  const cur = read === null ? null : read.text;
-  const backupOf = () => (cur === null ? null : `${env.zshrc}.bak-${BACKUP_STAMP}`);
-  if (target === 'shell-uninstall') {
-    const next = planShellUnhook(cur);
-    if (next === null || cur === null) return stop(target, 'noop', 'absent', 'シェル連携はインストールされていません。');
-    return plan(target, { state: 'ready', reason: null, backup: backupOf(), files: [{ path: env.zshrc, op: 'remove', what: 'shell.remove', where: 'tail', lines: textDiff(cur, next), watch: sha(cur) }] });
+  const install = target === 'shell-install';
+  if (install) {
+    const block = shellBlock(env);
+    if (block) return stop(target, 'blocked', block.code, block.message);
   }
-  const block = shellBlock(env);
-  if (block) return stop(target, 'blocked', block.code, block.message);
-  const next = planShellHook(cur, shellHookLine(env.home, env.homeDir));
-  if (next === null) return stop(target, 'noop', 'already', 'シェル連携はインストール済みです。');
-  const replacing = (cur ?? '').split('\n').some((l) => l.includes(SHELL_MARKER));
-  return plan(target, {
-    state: 'ready', reason: null, backup: backupOf(),
-    files: [
-      { path: env.zshrc, op: cur === null ? 'create' : 'modify', what: replacing ? 'shell.replace' : 'shell.add', where: 'tail', lines: textDiff(cur ?? '', next), watch: cur === null ? null : sha(cur) },
-      { path: shellScriptPath(env.home), op: 'own', what: 'shell.script', where: null, lines: [], watch: null },
-    ],
-  });
+  const line = shellHookLine(env.home, env.homeDir, shellKindFor(env.platform));
+  const files: PlanFile[] = [];
+  let backup: string | null = null;
+  for (const file of install ? shellInstallFiles(env) : shellFiles(env)) {
+    const read = readUtf8Text(file);
+    // UTF-8 で書き戻すと壊れるので、入れるのも外すのも断る（server の config/textEncoding.ts）。
+    if (read !== null && 'problem' in read) return stop(target, 'blocked', 'not-utf8', NOT_UTF8(file));
+    const cur = read === null ? null : read.text;
+    if (!install) {
+      const next = planShellUnhook(cur);
+      if (next === null || cur === null) continue;
+      backup ??= `${file}.bak-${BACKUP_STAMP}`;
+      files.push({ path: file, op: 'remove', what: 'shell.remove', where: 'tail', lines: textDiff(cur, next), watch: sha(cur) });
+      continue;
+    }
+    const next = planShellHook(cur, line, eolOf(env));
+    if (next === null) continue;
+    if (cur !== null) backup ??= `${file}.bak-${BACKUP_STAMP}`;
+    const replacing = (cur ?? '').split('\n').some((l) => l.includes(SHELL_MARKER));
+    files.push({ path: file, op: cur === null ? 'create' : 'modify', what: replacing ? 'shell.replace' : 'shell.add', where: 'tail', lines: textDiff(cur ?? '', next), watch: cur === null ? null : sha(cur) });
+  }
+  if (files.length === 0) return install ? stop(target, 'noop', 'already', 'シェル連携はインストール済みです。') : stop(target, 'noop', 'absent', 'シェル連携はインストールされていません。');
+  if (install) files.push({ path: shellScriptPath(env.home, shellKindFor(env.platform)), op: 'own', what: 'shell.script', where: null, lines: [], watch: null });
+  return plan(target, { state: 'ready', reason: null, backup, files });
 }
 
 // ---- ステータスライン ----
@@ -308,13 +330,13 @@ export async function runSetupWrite(target: SetupTarget, env: SetupEnv, expect: 
       }
       case 'shell-install': {
         ensureHome(env.home);
-        ensureShellScript(env.home, { url: `http://127.0.0.1:${env.port}`, tokenFile: path.join(env.home, 'token'), tmuxPath: env.tmuxPath });
-        const r = installShellHook(env.zshrc, shellHookLine(env.home, env.homeDir), now);
-        return { ok: true, result: { changed: r.changed, backups: backups(r.backup), note: null } };
+        ensureShellScript(env.home, { url: `http://127.0.0.1:${env.port}`, tokenFile: path.join(env.home, 'token'), tmuxPath: env.tmuxPath, kind: shellKindFor(env.platform) });
+        const rs = shellInstallFiles(env).map((f) => installShellHook(f, shellHookLine(env.home, env.homeDir, shellKindFor(env.platform)), now, eolOf(env)));
+        return { ok: true, result: { changed: rs.some((r) => r.changed), backups: rs.flatMap((r) => backups(r.backup)), note: null } };
       }
       case 'shell-uninstall': {
-        const r = uninstallShellHook(env.zshrc, now);
-        return { ok: true, result: { changed: r.changed, backups: backups(r.backup), note: null } };
+        const rs = shellFiles(env).map((f) => uninstallShellHook(f, now));
+        return { ok: true, result: { changed: rs.some((r) => r.changed), backups: rs.flatMap((r) => backups(r.backup)), note: null } };
       }
       case 'statusline-install': {
         ensureHome(env.home);
@@ -351,7 +373,7 @@ export function formatSetupPlan(p: SetupPlan): string[] {
 }
 
 /** CLI の既定の値で、この PC の環境を作る。 */
-export function setupEnvFor(o: { home: string; claudeDir: string; claudeJson: string; zshrc: string; port: number; tmuxPath: string | null }): SetupEnv {
+export function setupEnvFor(o: { home: string; claudeDir: string; claudeJson: string; zshrc: string; shellProfiles?: ShellProfile[]; port: number; tmuxPath: string | null }): SetupEnv {
   return {
     ...o,
     // アプリから起動された CLI には SHELL が無いことがある。そのときは利用者の記録から読む。

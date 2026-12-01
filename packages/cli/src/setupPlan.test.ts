@@ -109,7 +109,16 @@ describe('planSetup（書かずに、書く先と差分を返す）', () => {
     expect(p.backup).toBe(`${env.zshrc}.bak-YYYYMMDDhhmmss`);
     expect(p.secret).toBe(false);
     expect(fs.readFileSync(env.zshrc, 'utf8')).toBe('export A=1\nexport B=2\n');
-    expect(planSetup('shell-install', { ...env, platform: 'win32' }).reason?.code).toBe('windows');
+    // Windows は PowerShell の profile に足す。profile が無い、ポリシーで読めない、psmux が無い PC は blocked。
+    const prof = path.join(dir, 'ps', 'profile.ps1');
+    const win = { ...env, platform: 'win32' as const, loginShell: '', homeDir: dir, shellProfiles: [{ shell: 'powershell' as const, file: prof, policy: 'RemoteSigned' }] };
+    const w = planSetup('shell-install', win);
+    expect(w.state).toBe('ready');
+    expect(w.files.map((f) => [f.path === prof ? 'profile' : 'own', f.op, f.what])).toEqual([['profile', 'create', 'shell.add'], ['own', 'own', 'shell.script']]);
+    expect(w.files[1]!.path).toMatch(/hangar\.ps1$/);
+    expect(planSetup('shell-install', { ...win, shellProfiles: [] }).reason?.code).toBe('no-powershell');
+    expect(planSetup('shell-install', { ...win, shellProfiles: [{ shell: 'powershell', file: prof, policy: 'AllSigned' }] }).reason?.code).toBe('policy');
+    expect(planSetup('shell-install', { ...win, tmuxPath: null }).reason?.code).toBe('no-tmux');
     expect(planSetup('shell-install', { ...env, loginShell: '/bin/bash' }).reason?.code).toBe('not-zsh');
     expect(planSetup('shell-install', { ...env, tmuxPath: null }).reason?.code).toBe('no-tmux');
     expect(planSetup('shell-uninstall', env)).toMatchObject({ state: 'noop', reason: { code: 'absent' } });

@@ -3,7 +3,7 @@ import type { SetupShellOutcome } from '../runtime/desktop.ts';
 
 /** Rust 側と CLI が返す理由の鍵（setupPlan.ts の reason.code と、書く直前の changed）から、辞書の鍵の末尾へ。 */
 const REASONS = {
-  already: 'runtime.setup.reason.already', absent: 'runtime.setup.reason.absent', windows: 'runtime.setup.reason.windows',
+  already: 'runtime.setup.reason.already', absent: 'runtime.setup.reason.absent', policy: 'runtime.setup.reason.policy', 'no-powershell': 'runtime.setup.reason.noPowershell',
   'not-zsh': 'runtime.setup.reason.notZsh', 'no-tmux': 'runtime.setup.reason.noTmux', 'no-script': 'runtime.setup.reason.noScript',
   'no-claude': 'runtime.setup.reason.noClaude', 'broken-json': 'runtime.setup.reason.brokenJson', unreadable: 'runtime.setup.reason.unreadable',
   'ps-param': 'runtime.setup.reason.psParam', 'ps-input': 'runtime.setup.reason.psInput', changed: 'runtime.setup.reason.changed',

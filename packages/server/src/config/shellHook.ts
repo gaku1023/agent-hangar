@@ -5,14 +5,23 @@ import { BUILTIN_SUBCOMMANDS, SUBCOMMAND_NAME } from '../provider/claude-code/co
 import { BUILTIN_CODEX_SUBCOMMANDS, CODEX_INTERCEPT_FLAGS } from '../provider/codex/compat/cli.ts';
 import { BUILTIN_OPENCODE_SUBCOMMANDS, BUILTIN_OPENCODE_VALUE_FLAGS, OPENCODE_INTERCEPT_FLAGS } from '../provider/opencode/compat/cli.ts';
 import { HANGAR_SOCKET } from '../tmux/servers.ts';
+import { powershellScript } from './shellHookPs.ts';
+import { CLAUDE_PASSTHROUGH_FLAGS, UUID_PATTERN } from './shellPassthrough.ts';
 import { readUtf8Text } from './textEncoding.ts';
 
-/** ~/.zshrc に足す行の目印。外すときはこの目印の付いた行だけを消す。 */
+/** 包みを書くシェル。macOS と Linux は zsh、Windows は PowerShell（5.1 と 7）。 */
+export type ShellKind = 'zsh' | 'powershell';
+
+export function shellKindFor(platform: NodeJS.Platform = process.platform): ShellKind {
+  return platform === 'win32' ? 'powershell' : 'zsh';
+}
+
+/** シェルの設定ファイル（~/.zshrc、PowerShell の profile）に足す行の目印。外すときはこの目印の付いた行だけを消す。 */
 export const SHELL_MARKER = '# agent-hangar';
 
 /** 包み方の本体のディレクトリ。hangar が起動のたびに書き直す。 */
-export function shellScriptPath(home: string): string {
-  return path.join(home, 'shell', 'claude.zsh');
+export function shellScriptPath(home: string, kind: ShellKind = 'zsh'): string {
+  return path.join(home, 'shell', kind === 'powershell' ? 'hangar.ps1' : 'claude.zsh');
 }
 
 /** 利用者の ~/.zshrc。ZDOTDIR を立てている人はそちらを読む。 */
@@ -25,7 +34,15 @@ export function zshrcPath(env: NodeJS.ProcessEnv = process.env, homedir: string 
  * 本体のファイルが無ければ何もしない形にする。hangar を消した後でも、新しいターミナルがエラーを出さないようにするため。
  * ホームの下なら $HOME からの相対で書く。同期で設定をコピーした先の PC でも、同じ行がそのまま通る。
  */
-export function shellHookLine(home: string, homedir: string = os.homedir()): string {
+export function shellHookLine(home: string, homedir: string = os.homedir(), kind: ShellKind = 'zsh'): string {
+  if (kind === 'powershell') {
+    // profile に足す行は ASCII だけにする（BOM の無い profile を 5.1 は ANSI で読むため）。パスは Windows の形で扱う。
+    const w = path.win32;
+    const abs = w.join(home, 'shell', 'hangar.ps1');
+    const rel = w.relative(homedir, abs);
+    const p = rel !== '' && !rel.startsWith('..') && !w.isAbsolute(rel) ? `(Join-Path $HOME '${rel.replace(/'/g, "''")}')` : `'${abs.replace(/'/g, "''")}'`;
+    return `if (Test-Path -LiteralPath ${p}) { . ${p} }  ${SHELL_MARKER}`;
+  }
   const file = shellScriptPath(home);
   const rel = path.relative(homedir, file);
   const p = !rel.startsWith('..') && !path.isAbsolute(rel) ? `"$HOME/${rel}"` : JSON.stringify(file);
@@ -34,6 +51,8 @@ export function shellHookLine(home: string, homedir: string = os.homedir()): str
 
 /** 包み方の本体に埋め込む値。hangar が起動のたびと、tmux のパスが変わったときに書き直す。 */
 export type ShellScriptOptions = {
+  /** 書くシェル。渡さなければ zsh。 */
+  kind?: ShellKind;
   /** hangar の API の根。例：http://127.0.0.1:4177 */
   url: string;
   /** API のトークンを置いたファイル。トークンそのものは本体に書かず、呼ぶたびに読む。 */
@@ -196,6 +215,7 @@ function codex {
  * hangar がつながらないか断ったとき、tmux が無いとき、包むと意味が変わる起動は、素の claude を起動する。
  */
 export function shellScript(o: ShellScriptOptions): string {
+  if (o.kind === 'powershell') return powershellScript(o);
   return `# agent-hangar が置くファイルです。hangar が起動のたびに書き直すので、手で直しても戻ります。
 # ターミナルで起動した claude を、hangar の tmux の中で起動し、すぐこのターミナルからつなぎます。
 # そうしておくと、hangar からも同じセッションを開けます。利用上限に当たっても、上限が戻れば Claude Code が自分で続けます。
@@ -266,24 +286,31 @@ claude() {
       # ここから後ろは本文なので見ない。
       --) break ;;
       # 対話でない起動、自分でバックグラウンドを選んだ起動、包むと意味が変わる起動、hangar が組み立てる引数と重なる起動はそのまま渡す。
-      -p|--print|-h|--help|-v|--version|--bg|--background|-c|--continue|--cloud|--cloud=*|--fork-session|--teleport|--teleport=*|--from-pr|--from-pr=*|--remote-control|--rc|--session-id|--session-id=*|--append-system-prompt|--append-system-prompt=*|--append-system-prompt-file|--append-system-prompt-file=*) command claude "$@"; return ;;
+      ${CLAUDE_PASSTHROUGH_FLAGS.join('|')}) command claude "$@"; return ;;
       -r|--resume) want=1; resume="-" ;;
       --resume=*) resume="\${a#--resume=}" ;;
     esac
   done
   # id を付けない -r と、検索の語を付けた -r は選ぶ画面を出すので、そのまま渡す。
-  if [[ -n "$resume" && ! "$resume" =~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' ]]; then command claude "$@"; return; fi
+  if [[ -n "$resume" && ! "$resume" =~ '${UUID_PATTERN}' ]]; then command claude "$@"; return; fi
   __agent_hangar_run claude "$@"
 }
 ${o.opencode ? opencodeScript(o.opencode) : ''}${o.codex ? codexScript(o.codex) : ''}`;
 }
 
-/** <home>/shell/claude.zsh を置く。中身が同じなら書かない。 */
+/**
+ * <home>/shell/claude.zsh（PowerShell は hangar.ps1）を置く。中身が同じなら書かない。
+ * PowerShell の本体は BOM 付きの UTF-8 で書く（5.1 は BOM の無い UTF-8 を ANSI として読むため）。
+ */
 export function ensureShellScript(home: string, o: ShellScriptOptions): string {
-  const file = shellScriptPath(home);
-  const body = shellScript(o);
+  const kind = o.kind ?? 'zsh';
+  const file = shellScriptPath(home, kind);
+  const text = shellScript(o);
+  const body = kind === 'powershell' ? Buffer.from(`\uFEFF${text}`, 'utf8') : Buffer.from(text, 'utf8');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== body) fs.writeFileSync(file, body, { mode: 0o644 });
+  let same = false;
+  try { same = fs.readFileSync(file).equals(body); } catch { same = false; }
+  if (!same) fs.writeFileSync(file, body, { mode: 0o644 });
   return file;
 }
 
@@ -305,7 +332,7 @@ export type ShellHookState = 'on' | 'off' | 'unsupported';
 /**
  * この PC で包めるか。包み方は hangar の tmux の中で claude を起動するので、tmux を実行できることが要る。
  * Claude のバックグラウンドのサービスは使わない。
- * Windows では包みを作らない（2026-10-10 の決定）。包みは zsh のもので、PowerShell の同じ形は壊れやすい。
+ * Windows は PowerShell の包みを作る（tmux の役は psmux）。
  */
 export function shellWrapSupported(tmuxPath: string | null, platform: NodeJS.Platform = process.platform): boolean {
   if (!shellWrapOsSupported(platform) || !tmuxPath) return false;
@@ -317,14 +344,16 @@ export function shellWrapSupported(tmuxPath: string | null, platform: NodeJS.Pla
   }
 }
 
-/** この OS で包みを作るか。Windows では作らない。 */
-export function shellWrapOsSupported(platform: NodeJS.Platform = process.platform): boolean {
-  return platform !== 'win32';
+/** この OS で包みを作るか。macOS、Linux は zsh、Windows は PowerShell で作る。 */
+export function shellWrapOsSupported(_platform: NodeJS.Platform = process.platform): boolean {
+  return true;
 }
 
-export function shellHookState(zshrc: string, supported: boolean): ShellHookState {
+/** rc は設定ファイル 1 つか、複数（PowerShell 5.1 と 7 の profile）。on はすべてに行があるとき。 */
+export function shellHookState(rc: string | readonly string[], supported: boolean): ShellHookState {
   if (!supported) return 'unsupported';
-  return shellHookInstalled(zshrc) ? 'on' : 'off';
+  const files = typeof rc === 'string' ? [rc] : rc;
+  return files.length > 0 && files.every((f) => shellHookInstalled(f)) ? 'on' : 'off';
 }
 
 /**
@@ -355,7 +384,7 @@ export function shellHookInstalled(zshrc: string): boolean {
 /** ~/.zshrc に、目印の行が今の形でちょうど 1 行あるか。 */
 export function shellHookUpToDate(zshrc: string, line: string): boolean {
   const marked = (readText(zshrc) ?? '').split('\n').filter((l) => l.includes(SHELL_MARKER));
-  return marked.length === 1 && marked[0] === line;
+  return marked.length === 1 && marked[0]!.replace(/\r$/, '') === line;
 }
 
 const stamp = (d: Date) =>
@@ -365,12 +394,14 @@ const stamp = (d: Date) =>
  * 足した後の中身を決める。書かない。今の形の行がちょうど 1 行あれば null。
  * もう目印の行があれば、その行を外してから末尾に今の形を足す（ディレクトリを変えたときに古い行を残さない）。
  */
-export function planShellHook(cur: string | null, line: string): string | null {
+export function planShellHook(cur: string | null, line: string, eol: '\n' | '\r\n' = '\n'): string | null {
   const lines = cur === null ? [] : cur.split('\n');
   const marked = lines.filter((l) => l.includes(SHELL_MARKER));
-  if (marked.length === 1 && marked[0] === line) return null;
-  const body = lines.filter((l) => !l.includes(SHELL_MARKER)).join('\n').replace(/\n*$/, '');
-  return `${body === '' ? '' : `${body}\n`}${line}\n`;
+  if (marked.length === 1 && marked[0]!.replace(/\r$/, '') === line) return null;
+  // 今ある改行の形（CRLF か LF）に合わせる。無ければ引数の形。
+  const nl = cur !== null && cur.includes('\r\n') ? '\r\n' : cur !== null && cur.includes('\n') ? '\n' : eol;
+  const body = lines.filter((l) => !l.includes(SHELL_MARKER)).join('\n').replace(/(\r?\n)*$/, '');
+  return `${body === '' ? '' : `${body}${nl}`}${line}${nl}`;
 }
 
 /** 目印の行を外した後の中身を決める。書かない。目印の行が無ければ null。 */
@@ -385,13 +416,14 @@ export function planShellUnhook(cur: string | null): string | null {
  * ~/.zshrc の末尾に 1 行を足す。書き換える前に同じディレクトリへ控えを取る。
  * 書く中身は planShellHook が決める（承認ダイアログで見せる差分と同じもの）。
  */
-export function installShellHook(zshrc: string, line: string, now: Date = new Date()): { changed: boolean; backup: string | null } {
+export function installShellHook(zshrc: string, line: string, now: Date = new Date(), eol: '\n' | '\r\n' = '\n'): { changed: boolean; backup: string | null } {
   const read = readUtf8Text(zshrc);
   // UTF-8 でない ~/.zshrc（UTF-16 など）は、UTF-8 で書き戻すと壊れるので触らない（config/textEncoding.ts）。
   if (read !== null && 'problem' in read) return { changed: false, backup: null };
   const cur = read === null ? null : read.text;
-  const next = planShellHook(cur, line);
+  const next = planShellHook(cur, line, eol);
   if (next === null) return { changed: false, backup: null };
+  fs.mkdirSync(path.dirname(zshrc), { recursive: true });
   const backup = cur === null ? null : `${zshrc}.bak-${stamp(now)}`;
   if (backup) fs.copyFileSync(zshrc, backup);
   fs.writeFileSync(zshrc, next);

@@ -10,7 +10,7 @@ let dir: string;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-shell-')); });
 afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-// zsh の包み。Windows の包みは次の区切りで作る。
+// zsh の包み。PowerShell の包みは shellHookPs.test.ts。
 posixDescribe('~/.zshrc の 1 行', () => {
   it('ホームの下なら $HOME からの相対で、本体が無ければ何もしない形にする', () => {
     expect(shellHookLine('/Users/me/.agent-hangar', '/Users/me')).toBe(`[ -f "$HOME/.agent-hangar/shell/claude.zsh" ] && source "$HOME/.agent-hangar/shell/claude.zsh"  ${SHELL_MARKER}`);
@@ -48,16 +48,7 @@ posixDescribe('~/.zshrc の 1 行', () => {
   });
 });
 
-describe('Windows の包み', () => {
-  // Windows では包みを作らない（2026-10-10 の決定）。tmux の役の psmux が実行できても、包めないとする。
-  it('Windows では、実行できる tmux の役があっても包めない', () => {
-    const exe = path.join(dir, 'psmux.exe'); fs.writeFileSync(exe, '', { mode: 0o755 });
-    expect(shellWrapSupported(exe, 'win32')).toBe(false);
-    expect(shellWrapSupported(null, 'win32')).toBe(false);
-  });
-});
-
-// zsh の包み。Windows の包みは次の区切りで作る。
+// zsh の包み。PowerShell の包みは shellHookPs.test.ts。
 posixDescribe('この PC の状態', () => {
   it('包めなければ unsupported、包めれば行の有無で on と off', () => {
     const rc = path.join(dir, '.zshrc');

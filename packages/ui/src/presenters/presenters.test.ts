@@ -1768,7 +1768,7 @@ describe('同期の Presenter（フェーズ 4）', () => {
     });
     expect(presentSettings(initialState(), { ...store, shellHook: null }, NOW).shell.state).toBeNull();
   });
-  it('Settings のシェル連携の節。Windows のサーバでは節ごと出さず、Windows の端末は OS で使えないと書く', () => {
+  it('Settings のシェル連携の節。osSupported が偽のサーバだけ節ごと出さず、Windows の端末も状態の文を出す', () => {
     const devices = [
       { id: 'w', name: 'win', platform: 'win32', lastSeenAt: NOW, self: true, shell: 'unsupported' as const },
       { id: 'm', name: 'mac', platform: 'darwin', lastSeenAt: NOW, self: false, shell: 'unsupported' as const },
@@ -1776,7 +1776,7 @@ describe('同期の Presenter（フェーズ 4）', () => {
     const store: Store = { ...initialStore(), devices, shellHook: { state: 'unsupported', zshrc: '', line: '', command: 'hangar shell install', osSupported: false } };
     const shell = presentSettings(initialState(), store, NOW).shell;
     expect(shell.available).toBe(false);
-    expect(shell.devices.map((d) => d.label)).toEqual(['Windows では使えません', 'tmux が無いため使えません']);
+    expect(shell.devices.map((d) => d.label)).toEqual(['tmux が無いため使えません', 'tmux が無いため使えません']);
     // osSupported を返さない古いサーバは、今までどおり節を出す。
     const { osSupported: _, ...old } = store.shellHook!;
     expect(presentSettings(initialState(), { ...store, shellHook: old }, NOW).shell.available).toBe(true);
