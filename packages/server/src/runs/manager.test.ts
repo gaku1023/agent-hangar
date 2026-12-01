@@ -3343,3 +3343,89 @@ describe('ログイン成功の画面に Enter を送る（tmux 不要）', () =
     expect(state.keys).toEqual([]);
   });
 });
+
+/** claudeDir の jobs に、バックグラウンドのサービスのジョブの記録（state.json）を置く。 */
+function writeJobState(jobId: string, body: { state: string; sessionId: string; respawnFlags: string[] }, dir = claudeDir): void {
+  fs.mkdirSync(path.join(dir, 'jobs', jobId), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'jobs', jobId, 'state.json'), JSON.stringify({ ...body, daemonShort: jobId }));
+}
+/** hangar の MCP の置き場にある、その会話の設定ファイルの組。 */
+const mcpFiles = (id: string) => [path.join(home, 'mcp', `${id}.json`), path.join(home, 'mcp', `${id}.settings.json`)];
+const respawnFlagsFor = (id: string) => ['--settings', mcpFiles(id)[1]!, '--mcp-config', mcpFiles(id)[0]!, '--permission-mode', 'auto', '--model', 'opus'];
+const seedMcpFiles = (id: string) => { for (const f of mcpFiles(id)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, '{}'); } };
+
+describe('バックグラウンドのジョブが使う MCP の設定と鍵（tmux 不要）', () => {
+  it('run が終わっても、その会話に終わっていないジョブがあれば、設定ファイルと鍵を消さない', () => {
+    const { sessionId } = seedRun();
+    seedMcpFiles(sessionId);
+    issueMcpSecret(db, sessionId, 1);
+    writeJobState('j1', { state: 'working', sessionId: `u-${sessionId}`, respawnFlags: respawnFlagsFor(sessionId) });
+    make({ tmux: null }).recoverAtStartup();
+    expect(db.prepare('select ended_at from runs where id = ?').get('r1')).not.toEqual({ ended_at: null });
+    for (const f of mcpFiles(sessionId)) expect(fs.existsSync(f)).toBe(true);
+    expect(mcpSecretFor(db, sessionId)).not.toBeNull();
+  });
+
+  it('ジョブが終わっていれば（stopped、failed、done）、今までどおり消す', () => {
+    const { sessionId } = seedRun();
+    seedMcpFiles(sessionId);
+    issueMcpSecret(db, sessionId, 1);
+    writeJobState('j1', { state: 'stopped', sessionId: `u-${sessionId}`, respawnFlags: respawnFlagsFor(sessionId) });
+    make({ tmux: null }).recoverAtStartup();
+    for (const f of mcpFiles(sessionId)) expect(fs.existsSync(f)).toBe(false);
+    expect(mcpSecretFor(db, sessionId)).toBeNull();
+  });
+
+  it('掃除は、終わっていないジョブの respawnFlags が指すファイルと、その会話の鍵を残す。ほかは消す', () => {
+    upsertShared(db, 'sessions', { id: 's2', provider: 'claude-code', provider_session_id: 'u-bg', cwd, home_device: 'd', last_activity_at: 1 }, 'd');
+    seedMcpFiles('old-a');
+    seedMcpFiles('stale');
+    issueMcpSecret(db, 's2', 1);
+    issueMcpSecret(db, 'stale', 1);
+    writeJobState('j1', { state: 'idle', sessionId: 'u-bg', respawnFlags: respawnFlagsFor('old-a') });
+    make({ tmux: null }).recoverAtStartup();
+    for (const f of mcpFiles('old-a')) expect(fs.existsSync(f)).toBe(true);
+    for (const f of mcpFiles('stale')) expect(fs.existsSync(f)).toBe(false);
+    expect(mcpSecretFor(db, 's2')).not.toBeNull();
+    expect(mcpSecretFor(db, 'stale')).toBeNull();
+  });
+});
+
+describe.skipIf(!TMUX)('バックグラウンドのジョブへの attach と起動し直しの設定（tmux 上）', () => {
+  it('再開の attach は、respawnFlags の指すファイルに今の会話の宛先と鍵、hook の settings を書く', async () => {
+    const id = seedOldSession();
+    writeJobState('abcd1234', { state: 'idle', sessionId: 'u-old', respawnFlags: respawnFlagsFor('old-a') });
+    const f = fakeProcs([], { jobs: [{ id: 'abcd1234', sessionId: 'u-old' }] });
+    const r = make({ live: () => [], procs: f.procs }).resume(id);
+    expect((await launchedArgs(r.run.id)).slice(0, -1)).toEqual(['attach', 'abcd1234']);
+    const [mcpFile, settingsFile] = mcpFiles('old-a');
+    const cfg = JSON.parse(fs.readFileSync(mcpFile!, 'utf8'));
+    expect(cfg.mcpServers.hangar.url).toBe(`http://127.0.0.1:4177/mcp/s/${id}`);
+    expect(cfg.mcpServers.hangar.headers.Authorization).toBe(`Bearer ${mcpSecretFor(db, id)}`);
+    const st = JSON.parse(fs.readFileSync(settingsFile!, 'utf8'));
+    expect(st.hooks.PreToolUse[0].hooks[0].args.at(-1)).toBe(mcpFile);
+    expectMode(mcpFile!, 0o600);
+    expectMode(settingsFile!, 0o600);
+  });
+
+  it('attach も同じく書く。置き場の外を指すパスには書かない', async () => {
+    const id = seedOldSession();
+    const outside = path.join(cwd, 'user-settings.json');
+    writeJobState('abcd1234', { state: 'idle', sessionId: 'u-old', respawnFlags: ['--settings', outside, '--mcp-config', mcpFiles('old-a')[0]!] });
+    const live = [liveEntry({ status: 'idle', background: { jobId: 'abcd1234' } })];
+    const r = make({ live: () => live }).attach(id);
+    expect((await launchedArgs(r.run.id)).slice(0, -1)).toEqual(['attach', 'abcd1234']);
+    expect(fs.readFileSync(mcpFiles('old-a')[0]!, 'utf8')).toContain(`Bearer ${mcpSecretFor(db, id)}`);
+    expect(fs.existsSync(outside)).toBe(false);
+  });
+
+  it('state.json が読めなければ、今までどおり attach し、ずれを記録する', async () => {
+    const id = seedOldSession();
+    const drifts: Drift[] = [];
+    const f = fakeProcs([], { jobs: [{ id: 'abcd1234', sessionId: 'u-old' }] });
+    const r = make({ live: () => [], procs: f.procs, compat: { note: (d) => drifts.push(d) } }).resume(id);
+    expect((await launchedArgs(r.run.id)).slice(0, -1)).toEqual(['attach', 'abcd1234']);
+    expect(drifts).toContainEqual({ contract: 'cli', value: 'job-state=(unreadable)', version: null });
+    expect(fs.existsSync(path.join(home, 'mcp', `${id}.json`))).toBe(false);
+  });
+});

@@ -1188,12 +1188,12 @@ alter table session_states add column muted_changed_at integer;
 `;
 
 /**
- * 版 83。会話が裏のプロセスへ移ったとき（Claude の continued-in）の、元の ID の別名（indexer/continuedIn.ts）。
+ * 版 84。会話が裏のプロセスへ移ったとき（Claude の continued-in）の、元の ID の別名（indexer/continuedIn.ts）。
  * alias_id は元の会話の ID（provider_session_id）、session_id はつなぎ替えた hangar の会話の ID である。
  * 元の本文や history.jsonl の行を後で読んでも、別の行を作らずに同じ会話へ当てるために引く（indexer/write.ts の sessionRow）。
  * 端末ローカルの表で、同期しない。つなぎ替えた行そのもの（provider_session_id）は sessions の同期でほかの PC へ伝わる。
  */
-const V83_PROVIDER_SESSION_ALIASES_SQL = `
+const V84_PROVIDER_SESSION_ALIASES_SQL = `
 create table provider_session_aliases (provider text not null, alias_id text not null, session_id text not null, created_at integer not null, primary key (provider, alias_id));
 `;
 
@@ -1211,6 +1211,17 @@ update session_states set on_reminder = 'notify' where status = 'paused';
 update session_states set candidate_on_reminder = 'notify' where candidate_status = 'paused' and candidate_at is not null;
 update session_states set return_time = '09:00' where status = 'paused' and return_on is not null and return_time is null;
 update session_states set candidate_return_time = '09:00' where candidate_status = 'paused' and candidate_return_on is not null and candidate_return_time is null;
+`;
+
+/**
+ * 版 83。session_states にサイドバーの非表示の時刻（hidden_at）と、その事実の時刻（hidden_changed_at）を足す（2026-12-02、会話ごとの非表示）。
+ * 非表示は利用者が決める会話の属性で、ピン留めと同じく 2 台の PC で同期するので、同じ行に置く。null は非表示にしていないこと。
+ * ミュートとは別の印で、通知と未読には影響しない。
+ * 列を足すだけなので、クラウド（Worker）にマイグレーションは要らない。
+ */
+const V83_SESSION_HIDDEN_SQL = `
+alter table session_states add column hidden_at integer;
+alter table session_states add column hidden_changed_at integer;
 `;
 
 /**
@@ -1468,5 +1479,6 @@ export const MIGRATIONS: Migration[] = [
   { version: 80, sql: V80_LIMIT_AUTO_RESUME_SQL },
   { version: 81, sql: V81_LAUNCH_APPROVALS_SQL },
   { version: 82, sql: V82_ON_REMINDER_SQL },
-  { version: 83, sql: V83_PROVIDER_SESSION_ALIASES_SQL },
+  { version: 83, sql: V83_SESSION_HIDDEN_SQL },
+  { version: 84, sql: V84_PROVIDER_SESSION_ALIASES_SQL },
 ];

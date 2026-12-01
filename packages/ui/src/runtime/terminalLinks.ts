@@ -1,4 +1,4 @@
-import type { ILink, ILinkProvider } from '@xterm/xterm';
+import type { IBufferRange, ILink, ILinkProvider } from '@xterm/xterm';
 import type { LocalPathDto } from '@agent-hangar/shared';
 import { isMacClient } from '../keys.ts';
 import { splitLocalPaths } from '../presenters/markdown.ts';
@@ -89,6 +89,11 @@ export function createLinkGate(mac: boolean = isMacClient()) {
       leave: (e, text) => {
         if (hovered === link) hovered = null;
         orig.leave?.(e, text);
+      },
+      // xterm はボタンを見ずに mouseup で開くので、⌘ を押したままの右クリックでも開いてしまう。左のボタンだけ通し、右クリックはメニューに任せる。
+      activate: (e, text) => {
+        if ((e.button ?? 0) !== 0) return;
+        orig.activate(e, text);
       },
     };
     return link;
@@ -284,7 +289,7 @@ export function createPathLinkProvider(deps: {
   cache: PathCache;
   onActivate: (e: MouseEvent, dto: LocalPathDto, target: string) => void;
   /** いま置いているパスのリンク（右クリックのメニューが読む）。xterm はリンクの上でないと右クリックの位置を教えないので、置いた・離れたで控える。 */
-  hovered?: { current: { dto: LocalPathDto; target: string } | null };
+  hovered?: { current: { dto: LocalPathDto; target: string; range: IBufferRange } | null };
 }): ILinkProvider {
   const { cache } = deps;
   return {
@@ -303,7 +308,7 @@ export function createPathLinkProvider(deps: {
           if (!range) continue;
           const target = c.path.slice(0, length);
           links.push({ range, text: target, decorations: { underline: true, pointerCursor: true }, activate: (e) => { deps.onActivate(e, dto, target); },
-            hover: () => { if (deps.hovered) deps.hovered.current = { dto, target }; },
+            hover: () => { if (deps.hovered) deps.hovered.current = { dto, target, range }; },
             leave: () => { if (deps.hovered?.current?.target === target) deps.hovered.current = null; } });
         }
         cb(links.length > 0 ? links : undefined);

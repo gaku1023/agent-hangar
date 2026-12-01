@@ -28,7 +28,7 @@ macOS の `.app` か Windows のインストーラでインストールすると
    ターミナルでは `hangar mcp install` です。
    書き込む前に差分を表示し、バックアップを作成します（「[アプリのボタンで書くとき](#アプリのボタンで書くとき)」）。
 3. 使用量のゲージを表示したいときは、同じ「連携」の節で、ステータスラインを登録します（`hangar statusline install`）。
-4. ターミナルで実行した `claude` も hangar の画面に表示したいときは、同じ「連携」の節でシェル連携を導入します（macOS だけ。`hangar shell install`）。
+4. ターミナルで実行した `claude` も hangar の画面に表示したいときは、同じ「連携」の節でシェル連携を導入します（`hangar shell install`）。macOS は zsh の `~/.zshrc`、Windows は PowerShell（5.1 と 7）の profile に 1 行を追加します。Windows で PowerShell の実行ポリシーが Restricted か AllSigned のときは、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を実行してから導入します。hangar は実行ポリシーを変えません。cmd と Git Bash は対象外です。
 5. セッションを始めます。
    ⌘N で新規セッションのダイアログが開きます。
    プロジェクトの代わりに「クイックセッション」を選ぶか、⌘⇧N ですぐに始められます。
@@ -257,3 +257,16 @@ macOS では Dock のアイコンを押してもウィンドウが戻ります�
 オンにすると、ログインしたときにウィンドウを出さずに起動します（macOS は LaunchAgent、Windows は Run に登録します）。
 Windows でアンインストールすると、この登録も消えます。
 サーバが異常終了したときは自動で再起動します（10 分に 3 回まで）。それでも異常終了が続くときは、再起動をやめ、ウィンドウを開いたときに通知します。
+
+### Windows と macOS の違い
+
+Windows のアプリは、次の点が macOS と違います。
+
+| 機能 | Windows |
+|---|---|
+| ショートカット | ⌘ の代わりに Ctrl を使います。ターミナルの中では Ctrl+Shift+K のように Shift を足します。⌘⇧ の付くもののうち、統括の開閉は Ctrl+Shift+J、ほかは Ctrl+Alt を使います（クイックセッションは Ctrl+Alt+N、宛先のコピーは Ctrl+Alt+C）。ターミナルの中で右パネルを開閉するのは Ctrl+Alt+J です。 |
+| 入力待ちと未読の数 | macOS は Dock のアイコン、Windows はタスクバーのアイコンに数を表示します（10 以上は 9+）。ウィンドウを閉じてバックグラウンドで実行している間は、トレイのアイコンの赤い印で知らせます。 |
+| シェル連携 | PowerShell（5.1 と 7）だけが対象です。cmd と Git Bash では使えません。 |
+| 拡張子のデフォルトのアプリ名 | ストアのアプリ（フォトなど）がデフォルトのときは、名前の代わりに「デフォルトのアプリ」と表示します。 |
+| 統括の音声入力と読み上げ | macOS 14 以上が使う端末の中の補助が無いので、声の一覧と試し聞きは使えません。音声入力と読み上げは、WebView の Web Speech API が使える範囲でだけ動きます。 |
+| 返答の翻訳 | 使えません。翻訳に使う `plamo-translate` が Windows で動かないためです（WSL の中では動きます）。 |

@@ -95,6 +95,37 @@ describe('統括のパネルの中身', () => {
   });
 });
 
+describe('統括の入力欄の高さ', () => {
+  // jsdom は配置を計算しないので、scrollHeight を行の数（1 行 22px＋上下 6px）から作る。
+  const stubScroll = () => vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLTextAreaElement) {
+    return this.value.split('\n').length * 22 + 6;
+  });
+  it('改行すると文の行数まで伸び、2 行目から操作を下の段へ移す。空に戻すと 1 行へ', () => {
+    const spy = stubScroll();
+    const { container } = mount(base());
+    const ta = screen.getByRole('textbox', { name: '統括へのメッセージ' });
+    const box = container.querySelector('.orch-comp .pchat-box')!;
+    fireEvent.change(ta, { target: { value: 'ひとつ' } });
+    expect(ta.style.height).toBe('28px');
+    expect(box.getAttribute('data-multi')).toBeNull();
+    fireEvent.change(ta, { target: { value: 'ひとつ\nふたつ\nみっつ' } });
+    expect(ta.style.height).toBe('72px');
+    expect(box.getAttribute('data-multi')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: '送る' }));
+    expect(ta.style.height).toBe('28px');
+    expect(box.getAttribute('data-multi')).toBeNull();
+    spy.mockRestore();
+  });
+  it('伸びるのは 8 行まで。超えた分は欄の中でスクロールする', () => {
+    const spy = stubScroll();
+    mount(base());
+    const ta = screen.getByRole('textbox', { name: '統括へのメッセージ' });
+    fireEvent.change(ta, { target: { value: Array.from({ length: 20 }, (_, i) => `${i}`).join('\n') } });
+    expect(ta.style.height).toBe(`${8 * 22 + 6}px`);
+    spy.mockRestore();
+  });
+});
+
 describe('統括のパネルの音声', () => {
   it('マイクの確定の文は印を付けずに、由来 voice-held で送る。途中の文は入力欄に出る', () => {
     vi.useFakeTimers();

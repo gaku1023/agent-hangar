@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { IDecorationOptions } from '@xterm/xterm';
 import type { LocalPathDto } from '@agent-hangar/shared';
 import { createPathCache, type BufferLineLike } from './terminalLinks.ts';
-import { createPathMarks, PATH_COLOR, type PathMarksTerm } from './termPathMarks.ts';
+import { createPathMarks, HELD_BG, holdRange, PATH_COLOR, type PathMarksTerm } from './termPathMarks.ts';
 
 /** 行を差し替えられる偽の端末。飾りと印の出入りを記録する。 */
 function fakeTerm(rows: string[], type: 'normal' | 'alternate' = 'normal') {
@@ -96,5 +96,18 @@ describe('createPathMarks', () => {
     await Promise.resolve();
     expect(jobs).toHaveLength(0);
     expect(live().map((d) => d.line)).toEqual([1]);
+  });
+});
+
+describe('holdRange', () => {
+  it('メニューを出している間、右クリックしたパスのマスに地の色を敷く。折り返したパスは行ごとに敷き、外すと消える', () => {
+    const { term, live } = fakeTerm(['a', 'b', 'c']);
+    const off = holdRange(term, { start: { x: 5, y: 1 }, end: { x: 3, y: 2 } }, 10);
+    expect(live().map((d) => ({ line: d.line, x: d.o.x, width: d.o.width, bg: d.o.backgroundColor }))).toEqual([
+      { line: 0, x: 4, width: 6, bg: HELD_BG },
+      { line: 1, x: 0, width: 3, bg: HELD_BG },
+    ]);
+    off();
+    expect(live()).toEqual([]);
   });
 });

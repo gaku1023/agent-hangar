@@ -59,7 +59,11 @@
 .orch .pchat-ai { position: relative; }
 .orch .pchat-ai[data-speaking='true']::before { content: ''; position: absolute; left: calc(var(--u) * -2.5); top: 0.55em; width: 4px; height: calc(100% - 1.1em); min-height: 8px; border-radius: 2px; background: var(--accent); animation: enter var(--dur) var(--ease-out) both; }
 .orch .pchat-log { padding: calc(var(--u) * 3) calc(var(--u) * 4); }
-.orch-comp .pchat-box textarea { min-width: 0; }
+.orch-comp .pchat-box textarea { min-width: 0; height: 28px; max-height: none; padding: 3px 0; line-height: 22px; }
+/* 文が 2 行目に入ったら（OrchestratorPillar.tsx の Composer が data-multi を付ける）、文を 1 段目の全幅に、マイクと送るボタンを下の段の右に移す。 */
+.orch-comp .pchat-box[data-multi='true'] { flex-wrap: wrap; }
+.orch-comp .pchat-box[data-multi='true'] textarea { flex-basis: 100%; }
+.orch-comp .pchat-box[data-multi='true'] > textarea + * { margin-left: auto; }
 .orch-comp .pchat-send { padding: 0 calc(var(--u) * 2); }
 
 /* 統括の声の丸（views/primitives/VoicePill.tsx、試作 A）。補助が使えるときに入力欄の右端のマイクの代わりに出る。

@@ -16,7 +16,7 @@ import { Icon } from './primitives/Icon.tsx';
 import { MicButton } from './primitives/MicButton.tsx';
 import { VoicePill } from './primitives/VoicePill.tsx';
 import { useLanguage, useT } from './primitives/language.tsx';
-import { collapseOut, fadeIn } from './primitives/motionKit.ts';
+import { collapseOut, fadeIn, resizeFrom } from './primitives/motionKit.ts';
 import { motionMs } from './primitives/motion.ts';
 import { MenuButton, type MenuItem } from './primitives/MenuButton.tsx';
 import type { PeerChatRow } from '../presenters/peerChat.ts';
@@ -202,11 +202,35 @@ function Approvals({ rows }: { rows: ApprovalRowView[] }) {
   );
 }
 
-/** 入力欄。右端にマイクと送るボタン。聞いている間は途中の文が欄に流れ、確定すると由来 voice-held で送る（印はサーバが由来から付ける）。 */
+/** 入力欄の 1 行の高さ（px）。orchestrator.css の .orch-comp の textarea（行 22px＋上下 3px）と同じ値なので、変えるなら両方を変える。 */
+const COMPOSER_ONE_LINE = 28;
+/** 入力欄が伸びる上限。8 行。超えた分は欄の中でスクロールする。 */
+const COMPOSER_MAX = 8 * 22 + 6;
+
+/** 入力欄。右端にマイクと送るボタン。文が 2 行目に入ったら操作を下の段へ移し、幅をすべて文に使う（data-multi）。聞いている間は途中の文が欄に流れ、確定すると由来 voice-held で送る（印はサーバが由来から付ける）。 */
 function Composer(props: { canSend: boolean; sending: boolean; port: VoicePort; voice: VoiceStateDto | null; voiceApi: VoiceApi; onSend: (text: string, origin?: OrchestratorOrigin) => void; onMic: () => void }) {
   const t = useT();
   const [text, setText] = useState('');
   const ta = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // 文に合わせて高さを決める。まず 1 段（操作が右）で測り、2 行目に入るなら 2 段にして測り直す。箱の高さの変化は resizeFrom で動かす。
+  useLayoutEffect(() => {
+    const el = ta.current;
+    const b = box.current;
+    if (!el || !b) return;
+    const from = b.offsetHeight;
+    const fit = () => {
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(COMPOSER_MAX, el.scrollHeight)}px`;
+    };
+    delete b.dataset.multi;
+    fit();
+    if (el.scrollHeight > COMPOSER_ONE_LINE) {
+      b.dataset.multi = 'true';
+      fit();
+    }
+    resizeFrom(b, from);
+  }, [text]);
   const textRef = useRef(text);
   textRef.current = text;
   // マイクを押した時点の打ちかけ。聞いている間だけ持ち、聞き終えたら欄をこれに戻す。
@@ -232,7 +256,7 @@ function Composer(props: { canSend: boolean; sending: boolean; port: VoicePort; 
   };
   return (
     <div className="pchat-comp orch-comp">
-      <div className="pchat-box" data-blocked={props.canSend ? undefined : 'true'}>
+      <div ref={box} className="pchat-box" data-blocked={props.canSend ? undefined : 'true'}>
         <textarea ref={ta} rows={1} value={text} aria-label={t('orchestratorPane.composer.label')} placeholder={t('orchestratorPane.composer.placeholder')} disabled={!props.canSend}
           onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
         {props.canSend && props.voice && <VoicePill state={props.voice} api={props.voiceApi} />}

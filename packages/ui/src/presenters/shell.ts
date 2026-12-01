@@ -4,6 +4,7 @@ import { agentIconsOn, agentOfSession } from './agentIcon.ts';
 import { presentSessionMenu, type SessionMenuProps } from './sessionMenu.ts';
 import { isReturnOn, isReturnTime, overdueDays, type AgentIconKind, type AgentUsageDto, type IndexProgressDto, type LiveStatus, type Route, type SessionDto, type SessionLockDto, type StopReason, type SyncStateKind, type SyncStatusDto, type Translate, type UsageDto, liveWithLimit, quietLive, resetAtText, stopReasonOf, usageAt } from '@agent-hangar/shared';
 import type { State } from '../mediator/types.ts';
+import { heldUnseen } from '../mediator/heldSeen.ts';
 import { accountList, accountOfSession, currentAccount, hotSessions, isOrchestratorSession, interruptedSessionIds, liveSessionIds, remoteLockOf, runningSessionIds, sidebarOtherPcsOn, remoteAsideOf, remoteLiveOf, remoteReasonOf, shownReason, unreadOf, unreadSessionIds, waitingAnywhereIds, type Store } from '../store/store.ts';
 import { codexAccountIdOfSession, presentAccounts, presentAgentUsage, presentCodexAccounts, type AccountGauge, type AccountView, type AgentUsageView } from './accounts.ts';
 import { durationLabel, indexProgressLabel, relativeTime, resetsLabel } from './format.ts';
@@ -22,6 +23,7 @@ import { presentPeerOrigin, type PeerOriginProps } from './peerOrigin.ts';
 import { presentNotices, type NoticesProps } from './notices.ts';
 import { presentSyncBadges } from './configKinds.ts';
 import { limitedWord, syncStateWord } from './syncLabel.ts';
+import { HIDDEN_OPEN_KEY, hiddenOwnerOf, isPinnedMark } from './sidebarHidden.ts';
 
 /**
  * count は項目に添える数で、今はホームの入力待ちの数に未読の合計（unreadBadge が入りのとき）を足したものだけに使う。
@@ -121,7 +123,9 @@ export type SideLiveRow = {
   /** 今の context の量。状態の点のまわりの輪になる。量の無い行は持たない。 */
   ctx?: ContextGauge;
   /** 子を持つ行だけが持つ。open は子の列を開いているか、dots は子孫ごとの状態の丸（折りたたんだときに名前の右へ並べる）。 */
-  nest?: { open: boolean; dots: NestDot[] } };
+  nest?: { open: boolean; dots: NestDot[] };
+  /** 見ていない仮に進んだ質問（held）。self はこの会話が持つ（名前を紫にする）、kid は畳んだ子孫が持つ（名前を淡い紫にする）。無ければ持たない。 */
+  held?: 'self' | 'kid' };
 /** 「実行中」のグループ。key はプロジェクトの id で、未分類は空の文字列。waiting は入力待ちの行の数（折りたたんだ見出しに出す）。 */
 /**
  * seats は、覚えた並びにあるこのプロジェクトの会話の id を並びの順にしたもの（止まった会話も含む）。
@@ -144,7 +148,15 @@ export type SideLiveProps = { count: number; ids: string[]; rows: SideLiveRow[];
   /** ピン留めした会話（留めた順）。止まっていても並べ、グループと count と ids には入れない。一覧の上の固定の段に置く。 */
   pins: SideLiveRow[];
   /** 完了までスヌーズ中の会話の id。サイドバーは前の描画と比べ、戻った行を 1 度だけ光らせる（presenters/snoozeReturn.ts）。持たなければ空と同じ。 */
-  snoozed?: string[] };
+  snoozed?: string[];
+  /**
+   * サイドバーで非表示にした会話の欄。一覧の下端、スクロールの外に固定する。count が 0 なら欄ごと出さない。
+   * count は非表示の会話の数（見出しの件数）、open は開いているか（既定は畳む）。
+   * rows は欄に出す行で、開いていれば全部（hiddenAt の古い順の平らな列。起動元の下は depth で入れ子）、畳んでいれば入力待ちと今開いている会話だけ。
+   * 持たなければ空と同じ。
+   */
+  hidden?: SideHiddenProps };
+export type SideHiddenProps = { count: number; open: boolean; rows: SideLiveRow[] };
 export type ShellProps = { /** 統括のパネル。統括が無効か、会話がまだ無ければ null か無し。 */ orchestrator?: OrchestratorPillarProps | null; /** サイドバーの上の「統括」の行。無効か会話がまだ無ければ null。 */ orchNav?: OrchestratorNavProps | null; live: SideLiveProps; /** サイドバーの戻る・進む。行けないほうを薄くする。 */ history: { back: boolean; forward: boolean }; sidebarCollapsed: boolean; sidebarWidth: number; /** 開いた統括のパネルの幅（px）。 */ orchestratorWidth?: number; wide: boolean; nav: NavItem[]; foot: NavItem[]; conn: ConnProps; index: IndexProgressDto; indexLabel: string | null; usage: UsageProps; account: HeaderAccountProps; sync: SyncProps; notices: NoticesProps; newSession: NewSessionTarget; /** ヘッダーの「任せる」。状態が読めていないか、設定が切なら null か無し。 */ away?: AwayProps | null };
 
 /**
@@ -258,7 +270,7 @@ const footDefs = (t: Translate): NavDef[] => [
  */
 function sideLive(state: State, store: Store, now: number): SideLiveProps {
   const t = translatorOf(store);
-  const pinned = hotSessions(store.sessions).filter((s) => (s.pinnedAt ?? null) !== null && !isOrchestratorSession(s)).sort((a, b) => a.pinnedAt! - b.pinnedAt! || a.id.localeCompare(b.id)).map((s) => s.id);
+  const pinned = hotSessions(store.sessions).filter((s) => isPinnedMark(s) && !isOrchestratorSession(s)).sort((a, b) => a.pinnedAt! - b.pinnedAt! || a.id.localeCompare(b.id)).map((s) => s.id);
   const pinnedSet = new Set(pinned);
   // 設定が切なら、ロックで足したほかの PC の行を出さない（この PC の親の下の別 PC の子は、下の remoteKids が今のまま出す）。
   const otherPcs = sidebarOtherPcsOn(store);
@@ -281,8 +293,15 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
     return s.spawnPeer?.child && parent !== null && here.has(parent) && !here.has(s.id) && s.state?.status !== 'done' && s.state?.status !== 'archived' && s.state?.status !== 'paused';
   }).sort((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity) || a.id.localeCompare(b.id)).map((s) => s.id);
   live.push(...remoteKids);
-  // 留めた起動元は段にあるので、子はグループの根の行にする（起動元を薄い行で二重に出さない）。
-  const parentOf = (id: string): string | null => { const p = spawnParentOf(store.sessions, id); return p !== null && pinnedSet.has(p) ? null : p; };
+  // 非表示の会話（親に印があれば子孫も）は、主の一覧に置かず別の欄へ回す。
+  // 席の記録（liveSessionIds）からは外さない。外すと、解除したときに元の席へ戻れない。
+  const hiddenOwner = new Map<string, string>();
+  for (const id of live) { const o = hiddenOwnerOf(store.sessions, id); if (o !== null) hiddenOwner.set(id, o); }
+  const hiddenLive = live.filter((id) => hiddenOwner.has(id));
+  live.splice(0, live.length, ...live.filter((id) => !hiddenOwner.has(id)));
+  // 留めた起動元は段に、非表示の起動元は欄にあるので、子はグループの根の行にする（起動元を薄い行で二重に出さない）。
+  const hiddenHere = (id: string): boolean => hiddenOwnerOf(store.sessions, id) !== null;
+  const parentOf = (id: string): string | null => { const p = spawnParentOf(store.sessions, id); return p !== null && (pinnedSet.has(p) || hiddenHere(p)) ? null : p; };
   const on = new Set(live);
   const known = new Set(state.sidebarOrder);
   // 戻る行は覚えた席があっても末尾に置く（上の行を動かさない）。
@@ -290,7 +309,12 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   const current = state.screen.name === 'session' ? state.screen.id : null;
   const icons = agentIconsOn(store);
   const local = runningSessionIds(store);
+  const heldIds = heldUnseen(state, store);
   const rowOf = (id: string): SideLiveRow => {
+    const r = baseRowOf(id);
+    return heldIds.has(id) ? { ...r, held: 'self' } : r;
+  };
+  const baseRowOf = (id: string): SideLiveRow => {
     const s = store.sessions[id]!;
     // ほかの PC で動いている会話。点と待ちの時間は、その PC が共有の行に載せた状態（lock.live）で決める。
     // 未知（null）と黙った PC（stale）は、状態が分からない灰の点（idle）にして、待ちの時間も出さない。
@@ -316,40 +340,49 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
     return { id, name: s.name ?? t('common.label.noName'), live: shown, aside: aside !== null, reason, ...waitedOf(sideWaited(t, s, shown, reason, now)), current: id === current, menu: presentSessionMenu(store, s, t), unread: unreadOf(store, id)?.count ?? 0, ...(s.interrupted && cutIds.has(id) ? { interrupted: interruptMark(t, s.interrupted, now) } : {}), ...(wokenFresh(state, id, now) ? { wake: true as const } : {}), overlap: presentOverlap(store, id, now)?.sidebarTitle ?? null, ...(icons ? { agent: agentOfSession(store, s) } : {}), ...peerInOf(store, id, t), ...(s.spawnPeer?.child ? { peer: { name: s.spawnPeer.child, ended: s.spawnPeer.closed } } : {}), ...ctxOf(store, s) };
   };
   const folded = new Set(state.sidebarFolded);
-  // 子が動いている起動元は、止まっていても薄い行として出す（子の列の根に要る）。起動元の連なりを上までたどる。
-  const rank = new Map<string, number>();
-  order.forEach((id, i) => {
-    rank.set(id, i);
-    const seen = new Set<string>([id]);
-    for (let p = parentOf(id); p !== null && !seen.has(p); p = parentOf(p)) {
-      seen.add(p);
-      if (!on.has(p)) rank.set(p, Math.min(rank.get(p) ?? i, i));
-    }
-  });
-  const shown = [...rank.keys()].sort((a, b) => rank.get(a)! - rank.get(b)!);
-  const nested = nestOrder(shown, parentOf);
-  const made = new Map<string, SideLiveRow>();
-  const liveRow = (id: string): SideLiveRow => { let r = made.get(id); if (!r) { r = rowOf(id); made.set(id, r); } return r; };
-  const dotOf = (id: string): NestDot => {
-    if (!on.has(id)) return { live: null, aside: false, reason: null };
-    const r = liveRow(id);
-    return { live: r.live, aside: r.aside, reason: r.reason };
-  };
-  const dimRow = (id: string): SideLiveRow => {
-    const s = store.sessions[id]!;
-    return { id, name: s.name ?? t('common.label.noName'), live: null, aside: false, reason: null, waited: null, current: id === current, menu: presentSessionMenu(store, s, t), dim: true, ...(icons ? { agent: agentOfSession(store, s) } : {}) };
+  /**
+   * members を起動元の下に入れ子で並べた行にする。order は並びの順（子の列の兄弟もこの順）、parentOf は列の根を決める起動元。
+   * key は行が属するプロジェクトの id（根の行が決める）で、グループ分けに使う。
+   * 子が動いている起動元は、止まっていても薄い行として出す（子の列の根に要る）。起動元の連なりを上までたどる。
+   */
+  const layout = (members: string[], order: string[], parentOf: (id: string) => string | null): { row: SideLiveRow; key: string }[] => {
+    const on = new Set(members);
+    const rank = new Map<string, number>();
+    order.forEach((id, i) => {
+      rank.set(id, i);
+      const seen = new Set<string>([id]);
+      for (let p = parentOf(id); p !== null && !seen.has(p); p = parentOf(p)) {
+        seen.add(p);
+        if (!on.has(p)) rank.set(p, Math.min(rank.get(p) ?? i, i));
+      }
+    });
+    const shown = [...rank.keys()].sort((a, b) => rank.get(a)! - rank.get(b)!);
+    const nested = nestOrder(shown, parentOf);
+    const made = new Map<string, SideLiveRow>();
+    const liveRow = (id: string): SideLiveRow => { let r = made.get(id); if (!r) { r = rowOf(id); made.set(id, r); } return r; };
+    const dotOf = (id: string): NestDot => {
+      if (!on.has(id)) return { live: null, aside: false, reason: null };
+      const r = liveRow(id);
+      return { live: r.live, aside: r.aside, reason: r.reason };
+    };
+    const dimRow = (id: string): SideLiveRow => {
+      const s = store.sessions[id]!;
+      return { id, name: s.name ?? t('common.label.noName'), live: null, aside: false, reason: null, waited: null, current: id === current, menu: presentSessionMenu(store, s, t), dim: true, ...(icons ? { agent: agentOfSession(store, s) } : {}) };
+    };
+    let key = '';
+    return nested.map((n, i) => {
+      const kids = nested.slice(i + 1, descendantsEnd(nested, i));
+      if (n.depth === 0) key = store.sessions[n.id]!.projectId ?? '';
+      const row = on.has(n.id) ? liveRow(n.id) : dimRow(n.id);
+      if (n.depth > 0) row.depth = n.depth;
+      if (row.dim) { const first = kids.find((k) => on.has(k.id)); if (first) row.rep = first.id; }
+      if (kids.length > 0) row.nest = { open: !folded.has(spawnFoldKey(n.id)), dots: kids.map((k) => dotOf(k.id)) };
+      if (row.nest && !row.nest.open && !row.held && kids.some((k) => heldIds.has(k.id))) row.held = 'kid';
+      return { row, key };
+    });
   };
   const byKey = new Map<string, SideLiveRow[]>();
-  let key = '';
-  nested.forEach((n, i) => {
-    const kids = nested.slice(i + 1, descendantsEnd(nested, i));
-    if (n.depth === 0) key = store.sessions[n.id]!.projectId ?? '';
-    const row = on.has(n.id) ? liveRow(n.id) : dimRow(n.id);
-    if (n.depth > 0) row.depth = n.depth;
-    if (row.dim) { const first = kids.find((k) => on.has(k.id)); if (first) row.rep = first.id; }
-    if (kids.length > 0) row.nest = { open: !folded.has(spawnFoldKey(n.id)), dots: kids.map((k) => dotOf(k.id)) };
-    byKey.set(key, [...byKey.get(key) ?? [], row]);
-  });
+  for (const { row, key } of layout(live, order, parentOf)) byKey.set(key, [...byKey.get(key) ?? [], row]);
   // 覚えた並びを、会話のプロジェクトごとに分ける（消えた会話は数えない）。
   const seatsOf = new Map<string, string[]>();
   for (const id of state.sidebarOrder) {
@@ -367,7 +400,16 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   }).map((g, i) => ({ g, i, at: firstSeat(g.key) })).sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.g);
   const rows = groups.flatMap((g) => g.rows);
   const alive = rows.filter((r) => !r.dim);
-  return { count: alive.filter((r) => !r.interrupted && !r.returning).length, ids: alive.map((r) => r.id), rows, groups, pins: pinned.map(rowOf), snoozed: Object.values(store.sessions).filter((s) => (s.snoozedAt ?? null) !== null).map((s) => s.id).sort() };
+  // 非表示の欄。並びは、印を持つ祖先の hiddenAt の古い順（同時刻は id の順）。起動元の下は入れ子のまま。
+  const markAt = (id: string): number => store.sessions[hiddenOwner.get(id)!]!.hiddenAt!;
+  const hiddenOrder = [...hiddenLive].sort((a, b) => markAt(a) - markAt(b) || a.localeCompare(b));
+  const hiddenParentOf = (id: string): string | null => { const p = spawnParentOf(store.sessions, id); return p !== null && hiddenHere(p) ? p : null; };
+  const hiddenAll = layout(hiddenLive, hiddenOrder, hiddenParentOf).map((x) => x.row);
+  const hiddenOpen = folded.has(HIDDEN_OPEN_KEY);
+  // 畳んでいる間は、入力待ちと今開いている会話の行だけを欄に残す。起動元の行を伴わないので、入れ子は外して平らにする。
+  // 折りたたんだ細いサイドバーでも同じ規則で出す（見出しが無く、開閉できないため）。
+  const hiddenRows = hiddenOpen && !state.sidebarCollapsed ? hiddenAll : hiddenAll.filter((r) => r.live === 'waiting' || r.current).map(({ depth: _d, nest: _n, ...r }) => r);
+  return { count: alive.filter((r) => !r.interrupted && !r.returning).length, ids: alive.map((r) => r.id), rows, groups, pins: pinned.map(rowOf), hidden: { count: hiddenLive.length, open: hiddenOpen, rows: hiddenRows }, snoozed: Object.values(store.sessions).filter((s) => (s.snoozedAt ?? null) !== null).map((s) => s.id).sort() };
 }
 
 /** サイドバーの行の右端の語。入力待ちと許可待ちは待った時間、使用制限はリセットの時刻、リセット済みはその語。 */

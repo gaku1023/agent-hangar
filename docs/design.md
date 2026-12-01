@@ -1505,7 +1505,7 @@ Claude Code の保存先と、その読み方を定める。
   - Claude Code は、一時のファイルからの改名に失敗すると、登録をその場で書き直す（切り詰めてから書く）。Windows では、ほかのプロセスがファイルを開いているだけで改名が失敗しうる。その間に読むと中身が空か途中までになる。`RegistryWatcher` は、読めなかった登録を、前に読めた中身のまま 2 秒まで続ける（`registry.ts` の `RegistryCarry` と `UNREADABLE_CARRY_MS`）。0.6.0 までは読み直しの回数（500 ミリ秒ごとの 4 回）で数えていたが、読み直しの間隔が状態で変わるようになったので時間で数える。読めないまま捨てると、そのセッションが一瞬だけ終わったように見え、待っている問いまで消える（「Home のバナーと引き出し」の節）。ファイルが無くなった登録と、はじめから読めない登録は、今までどおり読まない。
 - 会話が裏のプロセスへ移ることがある（2.1.333、入力欄が空のときの ←。「Your session moved to the background」）。Claude Code は `--fork-session --resume <元の本文> --session-id <新しい ID>` で元の本文の全文を新しい ID の本文へ写し（各行の `sessionId` が新しい ID になり、`"sessionKind":"bg"` が付く）、元の本文の末尾に `continued-in` の行（`continuedInSessionId` に新しい ID）を書く。以後の会話は新しい ID の本文で続き、登録（`~/.claude/sessions/<pid>.json`）も裏のプロセスが `kind: "bg"`、`jobId`、新しい `sessionId` で書く。hangar の端末で動いていた元の claude は、それを映すだけになる。
   - 索引は `continued-in` を読み、元の会話の行の `provider_session_id` を新しい ID へつなぎ替える（`indexer/continuedIn.ts` の `continueSession`）。別の行は作らない。`sessions` は同期する表なので `upsertShared` で書き、ほかの PC には行の ID が変わったことが伝わる。つなぎ替えるのは本文の持ち主の PC だけで、ほかの PC のコピーからは書かない。
-  - 元の ID は端末ローカルの別名（`provider_session_aliases`、版 83）に覚え、`indexer/write.ts` の `sessionRow` が行の無い ID をそこから引く。元の本文や `history.jsonl` の行を後で読んでも、同じ行に当たる。
+  - 元の ID は端末ローカルの別名（`provider_session_aliases`、版 84）に覚え、`indexer/write.ts` の `sessionRow` が行の無い ID をそこから引く。元の本文や `history.jsonl` の行を後で読んでも、同じ行に当たる。
   - 主線は、行の今の ID の本文だけから読む。新しい本文は元の全文の写しなので、元の本文の分を積むと、本文、検索、日別の使用量が二重になる。つなぎ替えたときと、その後に元の本文を見たときは、元の本文から積んだ主線の索引と使用量を外し（`dropSupersededMain`）、読み進めた位置だけを進める。ほかの PC のコピーでは、別名の表が無いので、索引した先の行の ID が本文の ID と違うこと（持ち主の PC のつなぎ替えが同期で到着した後）で見る。サブエージェントの本文は写されないので、元の ID の下のものもそのまま同じ行に積む。
   - 索引の順は逆にもなる。新しい本文を先に読んで別の行ができていたら、その行に利用者が残したもの（run、名前、状態、ピン、移した先、削除の印）が無いときだけ、行を論理削除して元の行へ寄せる。一意の制約を空けるため、寄せる行の ID は `continued:<行の id>` に替えてから消し、その変更をつなぎ替えより先に送る（逆の順で当てた PC では、一意の制約に当たって別の会話への読み替えになる）。寄せた行の索引とこの PC だけの集計は消し、本文は元の行で先頭から読み直させる。ほかの PC のコピーの索引が寄せた行を指したままなら、`indexFile` が外して読み直す。利用者が残したものがある行は、消すと情報が失われるので寄せず、2 行のまま残す。
   - つなぎ替えた後の行は、新しい ID で動く。状態は登録の `sessionId`（裏のプロセス）で引き、再開は `claude -r <新しい ID>` になる。未読、要約、名前は hangar の行の ID に付いているので、そのまま続く。つなぎ替えた索引は全件走査を 1 回頼み、新しい本文の読み直しを定期の走査まで待たせない。
@@ -2793,6 +2793,10 @@ tmux -L hangar new-session -d -s hangar-<runShort> -c <cwd> -- \
 JSON には Bearer トークンが入るので、文字列で渡すと claude の argv に載り、同じ利用者の権限で動く任意のプロセスが `ps` から 64 桁を読めてしまう。
 ファイルは `~/.agent-hangar/mcp/<sessionId>.json` に置き、run が終わったときに消す。
 消し損ねたものは、次の起動と起動時の回復のときに、生きている run のぶんを残して落とす。
+ただし、会話が Claude Code のバックグラウンドのジョブ（`/bg`）として動き続けているときは、run が終わっても設定と秘密を消さない。
+ジョブの記録 `<CLAUDE_CONFIG_DIR>/jobs/<jobId>/state.json` の `state` が `stopped`、`failed`、`done` 以外で、`sessionId` がその会話の Claude の ID と一致するものを、動いているジョブと見る（`provider/claude-code/process/jobState.ts`）。
+掃除も、動いているジョブの `respawnFlags` が指す設定ファイルと、そのジョブの会話の秘密を残す。
+記録は、どのアカウントのディレクトリ（最初のアカウントは `~/.claude`）の `jobs` も読む。`claude agents --json` はプロセスの起動が要り、`respawnFlags` も持たないので使わない。
 `--settings` には hook の設定（`provider/claude-code/launch/hookSettings.ts`）を書いた 0600 のファイルを渡し、`--mcp-config` の直後に置く。
 中身は AskUserQuestion の前（`PreToolUse`）と後（`PostToolUse`、取り消しは `PostToolUseFailure`）の hook と、全部のツールの許可の確認（`PermissionRequest`、matcher は `*`）の hook で、hangar のスクリプト `~/.agent-hangar/bin/hangar-hook.mjs`（`launch/hookScript.ts`）をサーバ自身の node で起動する。
 許可の確認の hook は、許可待ちの確認と通知に、何の許可か（ツールと命令）を出すために受け取る（「止まっている理由」の節）。
@@ -2842,6 +2846,7 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   - `context` は、記録の時点で、質問の呼び出しの直前の assistant の文（索引から読む。`asks/heldContext.ts`。呼び出しが索引に無ければ最後の assistant の文、取れなければ null）。2000 字で切る。
   - 共有表 `held_asks`（マイグレーション version 78）に、会話が動いている PC が書く。主キーは `id`、列は `session_id`・`device_id`・`questions`（JSON）・`context`・`reason`（`later` か `away`）・`at`。封じた行で運ぶので Worker の更新は要らない（`SHARED_TABLES` への追加が要る。`packages/shared/src/cloud.ts`）。
   - 一覧は、Done・archived・ごみ箱・削除済みの会話の分を除く。会話を Done にするか削除したら、行の変化を聞いて（`onRowChange`）、会話が動いている PC がその行を消す。
+  - 画面の紫（`--held` は `#8b3fd9`。試作 held-forms の 2、2026-12-02）：見ていない行を持つ会話は、サイドバーと一覧の名前を紫にする（`SideLiveRow.held` が `self`、`SessionRowProps.held`）。畳んだ起動元は、子孫が持つと名前を淡い紫にする（`held: 'kid'`）。その会話を開いたら、持っている行の id を見たことにして紫を消す（`mediator/heldSeen.ts`。localStorage の `held.seen` に残し、ほかの PC とは共有しない）。開いている会話は数えない。見直し（確定・変更）はホームの紫の行に残る。行の面、状態の点、context の輪、状態のピル、ヘッダーの「任せる」には触れない（#965 で塗りにしたが、強すぎ、戻っても消えないので、名前の色に改めた）。
   - `held.changed`（`{ held: HeldAskDto[] }`）は全件を配る。この PC の書き込みでも、同期で降りてきた行の変化でも配り、前に配った内容と同じなら配らない。
   - API：`GET /api/held`（全件）、`POST /api/held/:id`（`HeldResolveBody`）。`keep` は行を消す（共有表からも消える）。`change` は、変えた問い（`chosen` と違う答え）だけを、「先ほどの質問「…」の答えを「…」に変えます。…仮に進めた分を見直してください。」の文（`mcp.held.*`、サーバの言語）にして会話へ送り、送れたら行を消す。変えた問いが無ければ送らずに消す。応答は `{ ok: true }`、無い id は 404、`answers` の数か label が合わなければ 400、会話へ送れなければ 502（`{ error: 'send-failed', detail }`、行は残す）。
   - 会話への送信：この PC の会話は `peer/chat/host.ts` の `local.send`（ほかの PC の `send` と同じキューを通るので、作業中ならターンが止まって入力欄が空になるまで預かる）。別の PC の会話は、その PC へ peer chat の `send` で送る（`peer/chat/viewer.ts`）。止まっている会話には送らない（`session-unknown`）。
@@ -3360,6 +3365,8 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   xterm は隠れた入力欄も箱の幅に合わせて伸ばすので、`.term-host` を `overflow: clip` にし、はみ出しで外の箱が横に送られないようにする。
 - 端末に出たリンクは、修飾キー付きのクリック（macOS は ⌘、ほかは Ctrl）で既定のブラウザに開く（`runtime/terminalLinks.ts`）。
   素のクリックは今までどおり文字の選択とフォーカスに使う。macOS の Ctrl+クリックは右クリックなので使わない。
+  開くのは左のボタンだけである。xterm はボタンを区別せずに mouseup でリンクを開くので、`createLinkGate` が左以外のボタンを止める。⌘ を押したままの右クリックは、パスなら素の右クリックと同じメニューを出し、URL では何もしない。
+  パスのメニューを出している間は、そのパスに地の色を敷き（端末は `holdRange` の飾り、本文は `data-held`）、閉じたら外す（試作 cmd-rightclick の案 B、2026-12-02）。
   地の文の URL は `@xterm/addon-web-links` で検出し、折り返しをまたぐ長い URL も 1 本として検出する（tmux を通しても、tmux が折り返しの印を付けて描き直すので切れない。2026-10-15 に tmux 3.6a で確かめた）。
   Claude Code が出す OSC 8 のハイパーリンクは xterm の `linkHandler` で受ける。
   開くのは http と https だけで、`file:` などは開かない。ページでもRust 側でも同じ線を引く。
@@ -3403,7 +3410,11 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   macOS は `osascript -l JavaScript` の `NSWorkspace.URLForApplicationToOpenURL` で https の既定のアプリを引き、`open -a <.app> <パス>` で開く。
   Windows は `reg query` で `UrlAssociations\https\UserChoiceLatest`（無ければ `UserChoice`）の ProgId を読み、`HKCR\<ProgId>\shell\open\command` の exe を取り出して、`pathToFileURL` の URL を 1 つの引数で渡す。
   Linux は `xdg-settings get default-web-browser` の `.desktop` を `gtk-launch <desktop> <ファイルの URL>` に渡す。ファイルの URL はどの OS でも文字列の連結でなく `pathToFileURL` で作る。
-  OS の既定のアプリの表示名は macOS だけ引く（ファイルの URL を argv で渡す JXA）。Windows と Linux は null である。
+  OS の既定のアプリの表示名は macOS と Windows で引く。Linux は null である。
+  macOS はファイルの URL を argv で渡す JXA で引く。
+  Windows は拡張子の ProgId（`HKCU\...\Explorer\FileExts\.<拡張子>\UserChoice`、無ければ `HKCR\.<拡張子>` の既定値）から `HKCR\<ProgId>\shell\open\command` の exe を取り、PowerShell で FileDescription を読んで表示名にする（空なら exe のファイル名）。
+  ProgId が AppX で始まる UWP と、exe が取れないときは null で、画面は「デフォルトのアプリ」と出す。
+  exe の場所に引用符や制御文字があれば PowerShell には渡さず、ファイル名で答える。結果は拡張子ごとに、ブラウザと同じ長さ（5 分、見つからなければ 30 秒）覚える。
   表は 2 台で同期する（hangar の好み `hangar:openWith`、表ごと運ぶ）。ブラウザの場所は PC ごとに特定するので同期しない。MCP の `update_settings` では確認の段である。
 - ターミナル（xterm）の中のローカルのパスも、同じ口で在るものだけリンクにする（`runtime/terminalLinks.ts` の `createPathLinkProvider`）。
   開くのは URL と同じく ⌘（ほかは Ctrl）＋クリックだけで、下線とポインタも押している間だけ出る（`createLinkGate` が包む）。⌥ も押せば Finder で表示、実行ファイルは押した所の下に同じ吹き出しを出す（`runtime/pathAsk.ts`）。
@@ -4154,7 +4165,7 @@ Claude Code 2.1 の `claude -r <uuid>` は、cwd が前と違っても、どの�
 見た目は、状態の点を白抜き、名前を薄く、行の右に「中断」（一覧の印と同じ語と title）にする。押すと会話の画面を開く。数（`count`）には入れない。
 実行中から中断に変わる瞬間は、行を動かさず、点と名前の色だけが `--dur-state`（240ms、`--ease-state`）で移る。
 再開すれば、同じ席で普通の実行中の行に戻る。
-サイドバーから外れるのは、ステータス（Done、Paused、Archived）を付けたとき、削除したとき、再開して普通に終えたとき、静かな会話にしたときで、既存の放置の日数による自動 Done もそのまま効く。外す操作は足さない。
+サイドバーから外れるのは、ステータス（Done、Paused、Archived）を付けたとき、削除したとき、再開して普通に終えたとき、静かな会話にしたときで、既存の放置の日数による自動 Done もそのまま効く。外す操作は足さない。サイドバーで非表示にした会話は、中断の見た目のまま下端の「非表示」の欄へ移る（「未読に戻す、ピン留め…」の節）。
 中断した会話は、要約が完了でも要約による自動 Done にはせず、提案の精算もしない（2026-11-30、「止まったときの精算」の節と、その前の自動の Done の段落）。
 ホームの群で「再開しない」にしても、サイドバーの行は残る（`SessionDto.interrupted` はそれを持たないため）。
 
@@ -4493,6 +4504,7 @@ MCP クライアントには、`hangar mcp install` と `--mcp-config` がヘッ
 引数は `ps -ww -o command=` で同じ機械の誰にでも読めるためである。
 run を起動するときの `--mcp-config` には、JSON の文字列ではなく `~/.agent-hangar/mcp/<sessionId>.json`（権限 0600）のパスを渡し、run の終了でそのファイルを消す。
 消し損ねた分は、次の起動と起動時の回復で、生きている run のもの以外をまとめて消す。
+会話がバックグラウンドのジョブとして動き続けている間は、そのファイルと秘密を残す（「tmux による起動」の `--mcp-config` の段落）。
 statusline のスニペットは、`~/.agent-hangar/statusline-header`（権限 0600）に置いた `Authorization: Bearer <トークン>` の 1 行を `curl -H @<ファイル>` で読む。
 `-H @<ファイル>` は中身をヘッダの行として読むので、curl の argv にはファイルの名前しか出ない。
 この書き方は curl 7.55 以降にある。
@@ -6132,8 +6144,8 @@ Home でも同じ行を同じ並びで出す。バナーの「要対応」「実
 Windows のウィンドウは標準の枠（タイトルバーと最小化、最大化、閉じるのボタン）にする。
 `titleBarStyle`、`hiddenTitle`、`trafficLightPosition` は macOS の装飾なので、`tauri.windows.conf.json` がウィンドウの定義を、それらを外して `decorations: true` にしたもので置き換える（配列は丸ごと置き換わるので、ウィンドウの名前と大きさは `tauri.conf.json` のコピーで、一致は試験で縛る）。
 Rust 側は Windows では `data-shell` の印を付けないので、ヘッダーのロゴと失敗のカードのロゴは既定の余白（16px）から始まる。
-入力待ちをウィンドウの外へ知らせるために、同じ出どころには通知を出す権限（`allow-notify-waiting`）、もう待っていない通知を外す権限（`allow-notify-prune`）、通知の許可を求める権限（`allow-notify-request`）、通知の許可の状態を読む権限（`allow-notify-status`）、Dock のバッジに数を出す権限（`core:window:allow-set-badge-count`）の 5 つだけを別に与える（`capabilities/remote-notify.json`）。
-前の 4 つはRust 側が自分で持つコマンドで、`build.rs` の AppManifest に並べたものだけが権限になる。
+入力待ちをウィンドウの外へ知らせるために、同じ出どころには通知を出す権限（`allow-notify-waiting`）、もう待っていない通知を外す権限（`allow-notify-prune`）、通知の許可を求める権限（`allow-notify-request`）、通知の許可の状態を読む権限（`allow-notify-status`）、Dock のバッジに数を出す権限（`core:window:allow-set-badge-count`）、Windows のタスクバーに数を出す権限（`allow-set-taskbar-badge`）の 6 つだけを別に与える（`capabilities/remote-notify.json`）。
+通知の 4 つと `allow-set-taskbar-badge` はRust 側が自分で持つコマンドで、`build.rs` の AppManifest に並べたものだけが権限になる。
 Rust 側の命令は 7 つだけ持つ（`src-tauri/build.rs` の一覧と `lib.rs` の `#[tauri::command]`）。
 入力待ちの知らせの 5 つ（`notify_waiting`、`notify_prune`、`notify_feed`、`notify_request`、`notify_status`）は上に書いたとおりで、フォルダ選択の `pick_folder` は新しいプロジェクトのためにページへ許し、残りの 3 つは障害のときの操作である。
 Rust 側は命令を `invoke_handler` の 1 か所でまとめて登録する。
@@ -6539,7 +6551,7 @@ Claude Code の保持期間がユーザー設定に無い（既定の 30 日）�
 この群は朝に開く群にしない。引き出しの行は、フォルダの印、名前、セッションの数、前のパス、「場所を再指定」「Archived にする」「一覧から削除」である。
 始める前の確認の群があるときは、場所の不明なプロジェクトが先、確認が最後に並ぶ。
 中断の群（「前回実行中」、`presenters/interrupted.ts`）があるときは、確認待ちの後ろ、場所の不明なプロジェクトの前に置く。
-再起動の直後は要対応も実行中も 0 件なので、記録から 24 時間までは、この群が朝に開く群になる。
+再起動の直後は要対応が 0 件なので、確認待ちも無ければ、記録から 24 時間までは、この群が朝に開く群になる。
 引き出しの見出しには原因と時刻（「PC の再起動で中断（03:12）」、tmux のサーバが止まったときは「tmux の停止で中断」）と、「すべて再開」「閉じる」を置く。順番待ちが残る間は「すべて再開」の代わりに「残りをキャンセル」を置く。
 行は中断の輪（再開を頼んでいる間は回る）、名前、プロジェクト、止まる前の状態の語（作業中だった、入力待ちだった、アイドルだった）と要約の 1 文、最後に動いた時刻、「再開」と「再開しない」（×）である。
 順番待ちの行は「順番待ち」、頼んでいる行は「再開中」、断られた行は「失敗」と理由と「再試行」になる。
@@ -6558,8 +6570,10 @@ Done と Archived にしたセッションは、live が `waiting` のままで�
 0 件の群は薄いチップにして押せない。
 錠剤は Enter と Space で開閉できる本物のボタンで、読み上げの名前は「要対応 3」の形で件数を含み、開いているかを `aria-expanded` に出す。
 押した群だけがバナーの下に引き出しで開き、1 件を 1 行（40px）で読む。引き出しは 1 つずつしか開かない。
-朝に開いたときは要対応が開いている。要対応が無ければ実行中、それも無ければ確認待ちを開く（`morningGroup`）。
+朝に開いたときは要対応が開いている。要対応が無ければ確認待ちを開く（`morningGroup`）。
+実行中と未読は朝に開かない。どちらの会話もサイドバーと下の一覧に並ぶので、開くと同じ会話が 1 画面に重複し、高さの上限の無い引き出しが一覧の高さを減らすからである（2026-12-02）。
 どの引き出しが開いているかは View の中に持ち、Presenter と Mediator は朝に開く群だけを決める。
+起動の直後は件数が数百 ms ずつ遅れて届くので、最初の描画では朝に開く群が決まっていないことがある。ホームを開いて 3 秒の間は、錠剤に触れていなければ、遅れて届いた朝に開く群を開く。開いている群があれば、並びでそれより前の群のときだけ替える（セットアップの確認の後に要対応が届けば要対応を開き、開いている群が 0 件になっても後ろの群へは移らない）。3 秒を過ぎて届いた群は開かない。読んでいる一覧を下へずらさないためである（2026-12-02）。
 検索の最中（語か触ったファイルで探しているとき。`usesServerSearch` と同じ）は引き出しを閉じ、錠剤を件数だけのバッジにして、バナーの右に「検索中は引き出しを閉じています」と添える。
 検索が終われば元の開き方へ戻る。タブ、期間、プロジェクトだけの絞り込みは検索ではないので、引き出しは開いたままである。
 要対応と実行中と確認待ちがどれも 0 件のときは、バナーの代わりに高さ 44px の 1 行を置き、「実行中のセッションはありません」と「新しいセッション」「クイックセッションを開始」を出す。
@@ -6707,18 +6721,18 @@ Done、Paused、Archived でも、開くまで残る。会話を削除すると�
 確定したら閉じてから `session.delete` を送る。サーバの 409（実行中）と 500（ゴミ箱へ移せない）の文はトーストに出る。
 消えたこと（`session.removed`）が受信したら、そのセッションの画面を開いていればホームへ戻り、そのセッションのダイアログ（移す先、削除の確認、Paused の入力）が開いていれば閉じる（`mediator/overlay.ts`）。
 
-#### 未読に戻す、ピン留め、完了までスヌーズ、ミュート、同じ設定で新しいセッション
+#### 未読に戻す、ピン留め、完了までスヌーズ、サイドバーで非表示、ミュート、同じ設定で新しいセッション
 
-メニューの状態の後ろに、区切って置く（issue #550、2026-11-02。ミュートは 2026-11-21、完了までスヌーズは 2026-11-30 に足した）。
+メニューの状態の後ろに、区切って置く（issue #550、2026-11-02。ミュートは 2026-11-21、完了までスヌーズは 2026-11-30、サイドバーで非表示は 2026-12-02 に足した）。
 
 **未読に戻す**は、未読の列（`session_states`）を数 1、本文と場面なしにする（`live/unread.ts` の `markUnread`）。すでに未読の行では出さず、未読の数を出さない設定でも出さない。OS とスマホへは知らせない。未読と同じく同期し、受信した PC でも場面が無いので鳴らさない。
 開いている会話を戻したときは、戻した未読をすぐ既読にしないよう、離れるまで `State.unreadKept` を持つ（`mediator/screen.ts` の `seenStep`、ウィンドウが前に出たときの `resendSeen`）。
 
 **`session_states` は事実ごとに後勝ちにする（版 62）。**
-1 行には互いに独立した事実が 8 つ入っている。
-状態（`status` から `set_at`）、提案（`candidate_*` と `rejected_at`）、移した先（`project_id`）、ピン（`pinned_at`）、ミュート（`muted_at`）、完了までスヌーズ（`snoozed_at`）、未読（`unread_*`）、削除の印（`trashed_at` と `restored_at`）である。
+1 行には互いに独立した事実が 9 つ入っている。
+状態（`status` から `set_at`）、提案（`candidate_*` と `rejected_at`）、移した先（`project_id`）、ピン（`pinned_at`）、ミュート（`muted_at`）、完了までスヌーズ（`snoozed_at`）、サイドバーで非表示（`hidden_at`）、未読（`unread_*`）、削除の印（`trashed_at` と `restored_at`）である。
 行ごとの後勝ちでは、片方の PC がスリープして同期が止まっている間に 2 台が別の事実を書くと、後から書いた行が、先の行の事実を知らない古い値で消す（ピンが外れる、Done が戻る）。
-- 書き手（`sessions/states.ts` の `write`）は、差分が触れた事実の時刻の列（`status_changed_at`、`candidate_changed_at`、`project_changed_at`、`pinned_changed_at`、`muted_changed_at`、`snoozed_changed_at`）を、行の `updated_at` と同じ時刻にする。事実と列の対応は `sessions/stateFacts.ts` の 1 か所に置く。
+- 書き手（`sessions/states.ts` の `write`）は、差分が触れた事実の時刻の列（`status_changed_at`、`candidate_changed_at`、`project_changed_at`、`pinned_changed_at`、`muted_changed_at`、`snoozed_changed_at`、`hidden_changed_at`）を、行の `updated_at` と同じ時刻にする。事実と列の対応は `sessions/stateFacts.ts` の 1 か所に置く。
 - 同期の取り込み（`sync/apply.ts` の `mergeFacts`）は、事実ごとに時刻の新しい方の列を採る。時刻の無い事実は 0 として比べ、同じ時刻なら行の `updated_at` の新しい方を採る。移る前の行は時刻がどれも無いので、これまでどおり行ごとの後勝ちになる。
 - 受信した行がローカルより古くても、ローカルより新しい事実を持っていれば当てる。合わせた行が受信した行と違えば（ローカルの事実が勝った、または古い行から新しい事実を採った）、印の上げ直しと同じく、受信した行とローカルの行より新しい時刻で上げ直す。上げ直した行を受け取った PC は、どの事実も同じか古いので、そのまま取り込み、上げ返さない。
 - 削除の印は、明示の復元でしか外れない決まりがあるので、これまでどおり `mergeTrash` で合わせる（「セッションの削除」の「生き返らない」）。
@@ -6773,6 +6787,18 @@ MCP の `create_session` の `silent: true` で、ミュートした会話とし
 - スヌーズ中に run が居なくなった会話（停止、異常終了）は、戻さずに印だけを消す（`setSessionSnoozed(false)`、同期の事実として）。未読は付けない。居なくなったと見るのは、この PC の登録で見ていた会話だけである。
 - 起動直後の掃除（`SnoozeWake.sweepStale`）：サーバが落ちている間に終わった会話のために、最初の登録の読み込みの後に 1 回だけ、この PC が最後に動かした会話（runs の最後の 1 件がこの PC のもの）のうち、登録に居ないスヌーズ中のものの印を消す。ほかの PC の会話は消さない。登録の一覧が埋まる前に誤って消さないよう、最初の `check` からだけ行う（`boot/runs.ts` は、一覧が変わらないまま来ない場合に備えて 15 秒後にも 1 回 `check` を呼ぶ。掃除済みなら何もしない）。
 - スヌーズは MCP の `snooze_until_done`（`session_id` を省くと呼んだ会話、`snoozed` を省くと true）でも付けられる。別の PC の会話にも、同期の事実として印を付けられる。
+
+**サイドバーで非表示**（issue #948、2026-12-02）は、会話の状態を変えずに、サイドバーの「実行中」の一覧から下端の欄へ移す。会話は動き続け、未読、OS とスマホの通知、統括への出来事はミュートと違って普段どおり出る。
+印は `session_states.hidden_at`（事実の時刻は `hidden_changed_at`）に置き、ピン留めと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionHidden`、`POST /api/sessions/:id/hide`）。
+- メニューではピン留めの隣に置き、押すたびに「サイドバーで非表示にする」と「サイドバーの非表示を解除する」が入れ替わる。ホームとプロジェクトの一覧でも同じメニューが出るので、語に「サイドバー」を入れる。
+- ピン留めとは排他で、後の操作が勝つ。非表示にするとピンを外し、留めると非表示を外す。同期の競合で両方の印が立った行は、時刻の新しい方を採る。
+- ステータス（Done、Paused、Archived）を付けると印を外す。人の操作、確認、自動の Done のどれでも外す。印を残すと、後日再開した会話が畳んだ欄に入り、再開したのにサイドバーに出ない会話になるためである。
+- 印は根の会話だけに付く。子の会話は、最も近い非表示の祖先があれば欄に入り、欄の中でも入れ子にする。非表示の親が後から起動した子も、そのまま欄に入る。子の行のメニューは「サイドバーの非表示を解除する」になり、押すと印を持つ祖先の印を外す（`presenters/sidebarHidden.ts` の `hiddenOwnerOf`）。ピン留めした会話で導出を止める。
+- `store.ts` の `tucked` には足さず、presenter（`presenters/shell.ts`）で分ける。`liveSessionIds` は席の記録（`sidebar.order`）の元なので、そこに残す。解除すると元の席へ戻る。数（`count`）、Alt+↑↓ とドラッグの対象（`ids`）からは除く。子が動いている非表示の親を、薄い行で主の一覧に引き出さない。
+**欄**は、「実行中」の下端に、スクロールの外で固定する（ピンの段を上下に反転した形、上に線）。0 件なら出さない。見出しはグループの見出しと同じ形で、「非表示」と件数だけを置き、押すと開閉する。既定は畳む（試作の A、2026-12-02 の利用者の決定）。開閉は再起動しても覚える。
+- 畳んでいても、入力待ち（許可待ちを含む）の行と、開いている会話の行は欄の中に出す。答えて作業に戻れば欄の中へ消える。主の一覧の行は動かさない（入力待ちになっても行を動かさない決まり）。開くとすべて出す。畳んでいる間に出す行は、起動元の行を伴わないので入れ子を外して平らに並べる。細いサイドバーでは見出しを消し、開いていても入力待ちと開いている会話の行だけを出す。開閉は `sidebar.fold` の鍵 `hidden:open` で、既定が畳むのでグループと逆に開いたときだけ鍵を残す。
+- 行の見た目は実行中の行と同じで、薄くも小さくもしない。並びはグループ分けのない平らな列で、非表示にした時刻の古い順にし、並べ替えの対象にしない。
+- 行の出入りは `growIn`・`collapseOut`、欄の出入りはピンの段と同じ動き、開閉は折りたたみと同じ動きで、新しい動きは足さない。
 
 **同じ設定で新しいセッション…**は、`GET /api/sessions/:id/launch-settings`（`runs/launchSettings.ts`）で元の設定を読み、種（`NewSessionSeed.settings`）を入れた新規ダイアログを開く。押しただけでは起動せず、会話の中身も引き継がない（見出しの「この会話の続きから」を選んだときだけ、元の会話から分岐する。「再開とフォーク」の節）。
 入れるのはプロジェクト、エージェント、モデル、effort、権限モード、追加ディレクトリ、opencode のモード、この PC で使ったアカウントである。再開の run には指定が無いので、最後に指定のあった run の値を読む。
@@ -7551,7 +7577,7 @@ MCP の登録の有無は `~/.claude.json` の `mcpServers.hangar` を読んで�
    ページから受け取るのは、決まった対象の名前（`packages/shared/src/setup.ts` の `SETUP_TARGETS`）と世代の名前、戻す先の対象の名前（`claude`、`codex`、`opencode`、`agents-skills`。省くと `claude`）だけで、Rust 側が形を確かめる（`approve.rs` の `RESTORE_TARGETS`）。
    戻す先の対象は CLI の `--target` にそのまま渡り、`hangar config restore <世代> --target <対象> --plan --json` と `--yes --json --expect <指紋> --target <対象>` を走らせる。
 2. Rust 側が CLI に見立てを出させる（連携は `--dry-run --json`、設定の同期は `--plan --json`）。何も書かない。
-   見立てが「済んでいる」（`noop`。登録済み、入っていない）か「書けない」（`blocked`。Windows のシェル連携、zsh でない、tmux が無い、スクリプトが無い、壊れた JSON など）なら、ウィンドウを開かずに理由の鍵（`code`）つきで返し、画面が知らせる。
+   見立てが「済んでいる」（`noop`。登録済み、入っていない）か「書けない」（`blocked`。zsh でない、PowerShell が無い、実行ポリシーで profile を読めない、tmux が無い、スクリプトが無い、壊れた JSON など）なら、ウィンドウを開かずに理由の鍵（`code`）つきで返し、画面が知らせる。
 3. Rust 側が自分のウィンドウ（ラベル `approve`）を開き、Rust 側に同梱したページ `loading/approve.html` に見立てを見せる。このページはサーバを通らない。
 4. 利用者がそのウィンドウで書き込みのボタンを押したときだけ、Rust 側が CLI の `--yes --json --expect <指紋>`（適用は `--order` も）を走らせる。
    CLI は書く直前に見立てを作り直し、指紋が見せたときと違えば、何も書かずに `changed` で断る。
@@ -7596,7 +7622,7 @@ CLI の見立ての形は `packages/cli/src/setupPlan.ts`（連携）と `sync/c
 
 ブラウザで開いた画面は書き込まない。Rust 側が無いので、ボタンの代わりに、その旨とターミナルで打つコマンドを出す。
 アプリから起動する CLI には `SHELL` が無いことがあるので、シェル連携のログインシェルは `SHELL` が無ければ利用者の記録（`os.userInfo().shell`）から読む。
-Windows では、シェル連携は使えない（W1、2026-10-10 の決定のまま）。MCP の書く先は `%USERPROFILE%\.claude.json` になる。ステータスラインは、スクリプトが `.ps1` のとき PowerShell の行を入れる（「使用量」の節）。
+Windows のシェル連携は PowerShell の profile に足す（「外のターミナルのセッション」の節。2026-12-02 に W1 の決定を改めた）。MCP の書く先は `%USERPROFILE%\.claude.json` になる。ステータスラインは、スクリプトが `.ps1` のとき PowerShell の行を入れる（「使用量」の節）。
 
 ### 入力待ちの知らせ
 
@@ -7907,7 +7933,7 @@ Claude Code は、利用上限に当たったセッションを上限が戻っ�
 2026-10-01 の夜、以前の包み方でバックグラウンドになった 3 本が上限で朝まで止まり、素の claude だった 1 本だけが自動で続いた。
 hangar の tmux の中の claude は、上限を模した中継で、予約が入り、戻った後に自分で続くことを確かめた。
 
-- **包み方（`hangar shell install`）**：`~/.zshrc` から `~/.agent-hangar/shell/claude.zsh` を読む。
+- **包み方（`hangar shell install`）**：`~/.zshrc` から `~/.agent-hangar/shell/claude.zsh` を読む（Windows は PowerShell の profile から `hangar.ps1` を読む）。
   対話で起動した `claude` は、hangar に起動を頼み（`POST /api/runs/terminal`）、返ってきた tmux のセッションにこのターミナルからつなぐ（`tmux -L hangar attach`）。
   頼むときに、作業ディレクトリ、引数、環境変数を渡す。tmux の新しいセッションはシェルの環境変数を継がないので、hangar が `tmux new-session -e` で渡す。
   渡す前に、端末に固有の変数、`HANGAR_` で始まる変数、Claude Code が子に立てる印（run の起動方法と同じ一覧）を落とす。端末が Claude Code のセッションの中から起きていると、そのセッションの印を持っているためである。
@@ -7938,6 +7964,10 @@ hangar の tmux の中の claude は、上限を模した中継で、予約が�
   attach の run の種類は resume のままにする。種類を増やすと、同期で行を受け取る古い版の端末が DB の制約で取り込めなくなる。
   attach の run の停止は、tmux を落とすのに加えて `claude stop <id>` でバックグラウンドの本体も止める。
   止まったバックグラウンドのセッション（1 時間つながれずに止まったものを含む）の再開は、`claude -r` ではなく `claude attach` で起動する。`claude agents --json --all` に載っていれば、そちらを使う。
+  バックグラウンドのサービスは、`/bg` の時の起動の引数（ジョブの記録の `respawnFlags`）のまま claude を起動し直す。hangar が起動した会話なら、そこには移した時の会話の `--mcp-config` と `--settings` のパスが入る。
+  会話が別の hangar の ID に付け替えられた後は、そのファイルが消えているか鍵が無効で、claude は `Settings file not found` で終わるか、MCP が 401 になる。
+  そこで attach の前に `respawnFlags` を読み、`~/.agent-hangar/mcp/` の直下を指すパスに、今の会話の MCP の設定（宛先と新しく発行した秘密）と hook の settings を 0600 で書く。置き場の外を指すパスとリンクには書かない。
+  記録が読めない、形が違うときは今までどおり attach し、compat の `cli` のずれ（`job-state…`）として記録する。
 
 hangar は、run とシェルタブの tmux のセッションに `LC_CTYPE=UTF-8` を渡す（呼び手が `LC_ALL` か `LC_CTYPE` を決めていればそちら）。
 tmux の新しいセッションはサーバの環境を継ぎ、.app から起動した hangar が立てたサーバには `LANG` が無い。ロケールが無いと、claude が選んだ範囲をコピーするときに日本語を読めず、Mac のクリップボードを空にする。
@@ -7952,11 +7982,13 @@ hangar は、専用の tmux サーバ（`-L hangar`）に端末のための設�
 - `S-Enter` を、hangar の run のセッション（`hangar-<id>`）でだけ ESC CR に変える。tmux は CSI u の Shift+Enter を素の CR に潰すので、Claude Code が改行と読む ESC CR を送る。シェルタブとほかのセッションには Shift+Enter のまま送る。
 2026-10-01 に、この設定の tmux へ iTerm2 からつなぎ、Shift+Enter の改行、スクロール、ドラッグでのコピーが動くことを確かめた。通知は確かめていない。
 
-各 PC の包み方の状態は `devices.shell_hook` に書いて同期する。使えない（`unsupported`）は、zsh でないか tmux が見つからないことを指す。
-Windows では包みを作らない（2026-10-10 の決定）。包みは zsh のもので、PowerShell の同じ形は壊れやすいからである。
-Windows のサーバは本体（`claude.zsh`）を置かず、`GET /api/shell-hook` は `unsupported` と `osSupported: false` を返し、設定画面はシェル連携の節ごと出さない。
-`hangar shell install` も Windows では何も書かずに断る。ほかの PC の一覧では、Windows の端末を「Windows では使えません」と書く。
-Windows で外のターミナルの claude を hangar で開くのは、引き取り（「hangar に移動」）だけである。
+各 PC の包み方の状態は `devices.shell_hook` に書いて同期する。使えない（`unsupported`）は、zsh でないか tmux（Windows は psmux）が見つからないことを指す。
+Windows では PowerShell の包みを作る（2026-12-02。以前の 2026-10-10 の決定「Windows では作らない」を改めた）。対象は Windows PowerShell 5.1 と PowerShell 7 で、cmd と Git Bash は対象外である。
+- **本体**：`<home>\shell\hangar.ps1`。サーバが起動のたびに BOM 付きの UTF-8 で書き直す（5.1 は BOM の無い UTF-8 を ANSI として読むため）。zsh の本体と同じ振る舞いで、claude、codex、opencode の関数を書く（codex と opencode は設定で入りのときだけ）。素の起動は `Get-Command <名前> -CommandType Application, ExternalScript` で実体を引いて呼ぶ（zsh の `command claude` の代わり）。引数と環境変数は base64（UTF-8）にして `POST /api/runs/terminal` へ送り、返った `tmuxName` に `psmux -L hangar attach -t =<name>` でつなぐ（5.1 は外部コマンドへの引数の内側の `"` を落とすため）。包まない条件、素通しのサブコマンドとフラグは zsh 版と同じで、フラグの一覧は `config/shellPassthrough.ts` の 1 か所から両方の本体を作る。
+- **profile**：`$PROFILE.CurrentUserCurrentHost` を powershell.exe と pwsh（あれば）に聞いて決める（OneDrive の下にありうるため固定のパスを書かない。`config/powershellProfile.ts`）。足す 1 行は ASCII だけで、`$HOME` からの相対で本体を読む。既存の profile の文字コードと改行（CRLF か LF）は変えずに追記し、UTF-16 など UTF-8 でない profile は断る。フォルダが無ければ作る。5.1 と 7 の両方の profile に足し、状態はすべてに行があるときだけ `on` にする。
+- **実行ポリシー**：`Get-ExecutionPolicy` が Restricted か AllSigned の PowerShell は profile を読まないので、足さない。すべてがそうなら `policy` の理由で断り、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を案内する。hangar は実行ポリシーを変えない。
+- `GET /api/shell-hook` の `zshrc` は、Windows では最初の profile のパスを返す。PowerShell が 1 つも見つからなければ `unsupported`。設定画面の codex と opencode の横取りの行も Windows で出す。
+外のターミナルの claude を hangar で開くには、シェル連携のほかに引き取り（「hangar に移動」）もある。
 同じ tmux に 2 つのターミナルがつないでいるとき、画面の大きさは最後につないだか大きさを変えた側に合う（tmux の `window-size latest`）。
 使用量の節には、直近 30 日の日別（日、入力トークン、出力トークン、セッション数）と、プロジェクト別（名前、トークン、推定コスト、セッション数）の 2 つの小さな表を置く。
 推定コストの列には、そのセッションの走り全体の累計であることを添える。
@@ -8027,7 +8059,7 @@ hangar に回すのは K（パレット）、N（新しいセッション）、I
 ターミナルへ渡すのは、C と V（コピーと貼り付け）、← と →（単語の選択）、-（Ctrl+Shift+- は Claude Code の取り消しの Ctrl+_）、= と 0（文字の大きさはターミナルの外で）、F（本文の検索はターミナルが出ていないときだけ）と、ほかのすべての文字である。
 ⌘⇧N（クイックセッション）は Ctrl+Shift+N（新しいセッション）と重なるので、macOS の外では Ctrl+Alt+N にする。Ctrl+Alt+N は xterm が ESC と ^N を送るだけで使い道が無いので、ターミナルの中でも受ける。
 xterm には、hangar に回す打鍵を処理させない（`runtime/xtermSetup.ts` が attachCustomKeyEventHandler で false を返す）。処理させると ^K などを中へ送ってしまう。
-キーの一覧は、macOS の外では「キー」「ターミナルの中」「操作」の 3 列にする。title は「Ctrl+J、ターミナルの中では Ctrl+Shift+J」と両方を書き、ボタンの aria-keyshortcuts は macOS が Meta、ほかは Control と Control+Shift の両方を並べる。
+キーの一覧は、macOS の外では「キー」「ターミナルの中」「操作」の 3 列にする。title は「Ctrl+J、ターミナルの中では Ctrl+Shift+J」と両方を書き、ボタンの aria-keyshortcuts は macOS が Meta、ほかは Control と Control+Shift の両方を並べる。例外は右パネルの開閉で、Ctrl+Shift+J を統括の開閉（macOS の ⌘⇧J）にそろえたため、ターミナルの中では Ctrl+Alt+J とし、aria-keyshortcuts も Control+J と Control+Alt+J を並べる。
 試験は `src/test/setup.ts` が名乗りを macOS にそろえ、Windows の振る舞いは試験の中で名乗りを替えて確かめる。
 
 画面に出すパスの分け方とつなぎ方は、`packages/ui/src/lib/paths.ts` の 1 か所に置く（`baseName`、`dirName`、`splitLast`、`joinPath`、`relPath`、`isUnder`、`homePath`、`withTrailingSep`）。
@@ -8436,6 +8468,13 @@ Claude Code の初回の問い（テーマ、フォルダの信頼）は、越�
 - 「終了」、macOS の ⌘Q とアプリメニューの終了は、今と同じでサーバーも止める。
 - macOS は Dock のアイコンを残し、押すとウィンドウが戻る（`RunEvent::Reopen`）。Windows は、トレイのアイコンの左クリックか、2 回目の起動（single-instance）でウィンドウが戻る。
 - サーバーが自分で落ちたら起こし直す。10 分の間に 3 回まで（`RestartLimiter`）で、起こし直しが起動に失敗したときも 1 回に数える。超えたら諦め、ウィンドウが見えたとき（その場で見えていればすぐ、隠れていれば次にウィンドウを出したとき）に、確認のウィンドウで 1 度だけ知らせる。終了の手続きに入った後と、`keepRunning` がオフのときは、起こし直さない。
+
+Windows のタスクバーのバッジ：macOS の Dock のバッジに相当する数（入力待ちと未読の合計。ページの `badge` の効果が出す、Dock と同じ数）を、タスクバーのアイコンに重ねて出す。
+tao の `set_badge_count` は Windows では何も出さない（Tauri の文書も未対応とし、`set_overlay_icon` を使うよう書く）ので、ページは Windows（`clientPlatform` が `win32`）のときだけ、従来の `set_badge_count` に加えて Rust 側の命令 `set_taskbar_badge({ count })` を呼ぶ。
+Rust 側（`src-tauri/src/taskbar_badge.rs`）は数を覚え、main のウィンドウの `set_overlay_icon` で、赤い丸（トレイの印と同じ色）に白い輪郭と白い数の絵を重ねる。1〜9 はその数字、10 以上は「9+」、0 で外す。
+絵は `icons/taskbar-badge-{1..9,9plus}.png` の 10 枚（32x32、表示は 16x16）で、`include_image!` で埋め込み、フォントは同梱しない。作り直すときは `node apps/desktop/scripts/taskbar-badges.mjs` を打つ。
+ウィンドウを隠している間はタスクバーに載らないので、数は覚えておくだけにして、main のウィンドウがフォーカスを得たとき（`WindowEvent::Focused(true)`）に最新の数で出し直す。
+macOS の Dock と Linux の挙動は変えない（この命令は Windows 以外では何もしない）。設定は足さない。
 
 ログイン項目は `tauri-plugin-autostart` で、引数 `--hidden` を付けて登録する。macOS は LaunchAgent、Windows は HKCU の `...\CurrentVersion\Run`（値の名前は `Hangar`）である。登録するのは `resident_set` と、`openAtLogin` が入のときの起動だけで、ページにはプラグインの JS の命令を与えない。`--hidden` で起きたときは、`keepRunning` がオンならウィンドウを隠す。オフなら（設定が戻っていた、ファイルが消えたなど）ウィンドウを出す。起動に失敗したときは、失敗の通知が見えるようウィンドウを出す（`fail`）。
 
@@ -11929,6 +11968,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 設定の「Claude Code」の節に入り切りのスイッチがあり、押すと `PATCH /api/settings` の `orchestrator.enabled` だけを送る。
 
 - **保存場所：** `Shell` の右の列（`.shell[data-orch]` が 3 列目を足す）。折りたたんだ姿は丸 1 つで、色は統括の状態（作業中、待機、入力待ち、止まっている）。開閉は `localStorage` に残し、既定は折りたたむ。
+- **入力欄：** 文の行数に合わせて 8 行まで伸び、超えた分は欄の中でスクロールする。1 行のうちはマイクと送るボタンが右に並び、改行や折り返しで 2 行目に入ったら、操作を下の段の右へ移して文に全幅を使わせる（`Composer` が箱に `data-multi` を付ける）。測り方は、まず 1 段で測り、2 行目に入るなら 2 段にして測り直す。箱の高さの変化は `resizeFrom` で動かす。
 - **サイドバーの行：** サイドバーの上のナビ（ホーム、プロジェクト、予定）の予定の下に「統括」の行を 1 つ固定で置く（`views/Sidebar.tsx` の `OrchestratorNavRow`、中身は `presentOrchestratorNav`）。アイコンは Headset、右に状態の丸（パネルの丸と同じ色）と、判断待ち（入力待ちなら 1）に統括の会話の未読を足した数のバッジ（ホームの行の数と同じ組み方と見た目）。押すとパネルを開閉し、右下の丸と同じ値（`views/orchestratorOpen.ts`）を読み書きする。右下の丸も残る。統括が無効か会話が無ければ行を出さない。折りたたんだサイドバーではアイコンだけで、丸は右下、数のバッジは右上に付く。動きは、丸の色の切り替えが既存の `--dur` の transition、バッジの出入りは既存の `CountBubble`。新しい動きは足さない。
 - **一覧から外す：** 統括の会話（`role: 'orchestrator'`）は、サイドバーの「動いている」のまとまり（「未分類」を含む）とピンの段、ホームの一覧（入力待ち、実行中）に出さない（`store.ts` の `hotOrAlive` と `isOrchestratorSession`）。検索と、会話の画面への直接の移動は今までどおり。
 - **ホームの未読：** Dock のバッジは統括の未読も数えるので、ホームのバナーの未読には統括の行も出す（`presenters/home.ts` の `unreadRow`）。並びはほかの未読と同じ時刻の順で、先頭の印だけ統括の絵（`BandLead` の `orch`）にする。名前を押すと会話の画面ではなく統括のパネルを開き（`opensOrchestrator`）、パネルが開けば既読になって行が消える。前の統括の会話（作り直しや auto で切り替わる前に積んだ未読）はパネルに出ず、パネルを開いても既読にならないので、名前を押すとその会話の画面を開く（開けば既読になる）。
@@ -11936,7 +11976,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 - **既読：** パネルを開いたら、統括の会話の未読を既読にする（`mediator/orchestrator.ts` の `orchestratorSeenStep`。開いた瞬間と、開いている間に増えた分に `api.markSeen`。同じ未読へは 1 度だけ）。サイドバーの「統括」の行の丸から未読の数が消える。入力待ち（waiting）は未読ではないので、答えるまで残る。
 - **幅：** 左端（`views/OrchestratorGrip.tsx`、サイドバーの端 `SidebarGrip` と同じ作りと見た目）を掴んで広げる。既定は 340px（これより狭くしない）、上限は 640px とウィンドウの幅の 40%。左へ動かすと広がり、ダブルクリックで既定、左右の矢印で 16px ずつ。ドラッグの間は `.shell` に `data-orch-drag` と `data-layout-moving` を付け、端末の寸法合わせを止めて離したら 1 度だけ合わせる。幅は `orchestrator.width` で状態に入れ、`localStorage`（鍵 `orchestrator.width`）に残す。開く動きの「開いたときの幅」はこの幅である。
 - **右下の通知カード：** パネルが開いている間、右下の通知カード（`.toasts`）はパネルの左（パネルの左端の外、端末の右下）に出し、入力欄に重ねない。パネルの幅は `Shell` が根の `--orch-w` にもコピー（ラベルは `.shell` の外にある）、ドラッグの間は `OrchestratorGrip` が根にも書く。`right` はパネルの開閉と同じ `--dur` と `--ease-out` で動き、ドラッグの間は動きを切って付いて動く。丸だけのときは今の位置。
-- **ショートカット：** ⌘⇧J（macOS の外は Ctrl+Alt+J、ターミナルの中でも効く）で開閉する（`keys.ts` の `orchestrator.toggle`、`Root.tsx`）。統括が無効なら何もしない。ラベルは右上の丸の左に ⌘J のラベルと同じ `kbd` で置き、閉じた丸の `title` にも出す。ショートカットの一覧にも載る。
+- **ショートカット：** ⌘⇧J（macOS の外は Ctrl+Shift+J、ターミナルの中でも効く。そのため macOS の外のターミナルの中の右パネルの開閉は、Ctrl+Shift+J ではなく Ctrl+Alt+J にした）で開閉する（`keys.ts` の `orchestrator.toggle`、`Root.tsx`）。統括が無効なら何もしない。ラベルは右上の丸の左に ⌘J のラベルと同じ `kbd` で置き、閉じた丸の `title` にも出す。ショートカットの一覧にも載る。
 - **右上の丸とメニュー：** 開いたパネルの右上の丸を押すと、`MenuButton` のメニューが開く（試作 A、`docs/superpowers/specs/2026-11-17-orchestrator-lifecycle-design.md` の 6）。頭は状態の 1 行（丸と同じ色の点と、作業中・アイドル・入力待ち・停止中・切り替え中・エラーで停止中（10 分に 3 回失敗））。項目は「会話を新しくする」（`POST /api/orchestrator/fresh`）、止まっていなければ「停止」（`/stop`）、止まっていれば「再開」（`/wake`）、区切って「統括を閉じる」。切り替え中は前の 2 つを押せず、丸が `--breathe-period` で脈打つ。断られたとき（409）はサーバの文を右下の通知カードに出し、状態を読み直す。止まっている間と切り替え中は入力欄を閉じる。
 - **文脈の量：** 上のバナーの下端の細い線（試作の A2）。幅は統括の会話の文脈の量（閾値 15 万が 3/4 の位置）、15 万を超えると作業中の色（`--busy`）。ラベル（`title` と読み上げの名前）は「文脈: 77.3k トークン」。量が分からなければ出さない。幅と色は `--dur` の transition で動く。
 - **状態の受け方：** keeper の状態は `Store.orchestrator.keeper`。パネルが会話を読むたび（`load`、本文が伸びるたび）に `GET /api/orchestrator/state` を読み、止まった・切り替え中の変化は WebSocket の `orchestrator.state` で到着する。

@@ -24,6 +24,7 @@ pub mod placement;
 pub mod recoveryfile;
 pub mod resident;
 pub mod server;
+pub mod taskbar_badge;
 pub mod tempclean;
 pub mod updater;
 #[cfg(windows)]
@@ -2411,6 +2412,8 @@ fn reveal_main(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+    // 隠している間に変わった数を、フォーカスの有無に依らず出し直す（Windows のタスクバーのバッジ）。
+    taskbar_badge::apply(app);
     announce_gave_up(app);
 }
 
@@ -2717,6 +2720,13 @@ fn resident_waiting(app: AppHandle, items: Vec<resident::Waiting>) {
     refresh_tray(&app);
 }
 
+/// ページが「入力待ち＋未読」の数を渡す。Windows のタスクバーのアイコンに重ねて出す（0 で外す）。
+/// tao の `set_badge_count` は Windows では何も出さないため、macOS の Dock のバッジとは別に持つ。Windows 以外では何もしない。
+#[tauri::command]
+fn set_taskbar_badge(app: AppHandle, count: u32) {
+    taskbar_badge::set(&app, count);
+}
+
 /// 最初のウィンドウを、いるモニタの作業域（タスクバーを除いた範囲）に収める。
 /// 収まっていれば動かさない。
 /// macOS では呼ばない（ウィンドウの位置は OS に任せたままにする）。
@@ -2874,7 +2884,8 @@ pub fn run() {
             update_install,
             resident_get,
             resident_set,
-            resident_waiting
+            resident_waiting,
+            set_taskbar_badge
         ])
         // ページの読み込みが終わる前の評価は捨てられることがある。
         // 出しそこねた文言と、navigate の最中に受信したリンクをここで流す。
@@ -2932,6 +2943,12 @@ pub fn run() {
                     log("window hidden; the server keeps running");
                 }
             }
+            // 隠していたウィンドウが戻ったら、隠している間に変わった数で、タスクバーのバッジを出し直す。
+            RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::Focused(true),
+                ..
+            } if label == "main" => taskbar_badge::apply(app),
             // macOS の Dock のアイコンを押したとき。ウィンドウが隠れていれば戻す。
             #[cfg(target_os = "macos")]
             RunEvent::Reopen {

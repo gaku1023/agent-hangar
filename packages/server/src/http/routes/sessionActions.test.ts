@@ -59,6 +59,20 @@ describe('POST /api/sessions/:id/snooze', () => {
   });
 });
 
+describe('POST /api/sessions/:id/hide', () => {
+  it('非表示にすると hiddenAt が付き、解除すると null に戻る', async () => {
+    expect((await dto(alphaId())).hiddenAt ?? null).toBeNull();
+    expect((await post(`/api/sessions/${alphaId()}/hide`, { hidden: true })).status).toBe(204);
+    expect(typeof (await dto(alphaId())).hiddenAt).toBe('number');
+    expect((await post(`/api/sessions/${alphaId()}/hide`, { hidden: false })).status).toBe(204);
+    expect((await dto(alphaId())).hiddenAt).toBeNull();
+  });
+  it('真偽でない本文は 400、知らない id は 404', async () => {
+    expect((await post(`/api/sessions/${alphaId()}/hide`, { hidden: 'yes' })).status).toBe(400);
+    expect((await post('/api/sessions/nope/hide', { hidden: true })).status).toBe(404);
+  });
+});
+
 describe('POST /api/sessions/:id/mute', () => {
   it('ミュートすると mutedAt が付き、解除すると null に戻る', async () => {
     expect((await dto(alphaId())).mutedAt ?? null).toBeNull();

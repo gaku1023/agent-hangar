@@ -29,6 +29,10 @@ describe('ミュート', () => {
 });
 
 describe('スヌーズ', () => {
+  it('session.hide は api.setHidden を出す', () => {
+    const r = transition(initialState(), storeOf([sess('a')]), act({ type: 'session.hide', id: 'a', hidden: true }));
+    expect(r.effects).toContainEqual({ kind: 'api.setHidden', id: 'a', hidden: true });
+  });
   it('session.snooze は api.setSnoozed を出す', () => {
     const r = transition(initialState(), storeOf([sess('a')]), act({ type: 'session.snooze', id: 'a', snoozed: true }));
     expect(r.effects).toContainEqual({ kind: 'api.setSnoozed', id: 'a', snoozed: true });

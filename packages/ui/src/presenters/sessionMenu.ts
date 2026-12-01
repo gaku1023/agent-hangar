@@ -4,6 +4,7 @@ import { aliveRunOf, remoteAsideOf, remoteLiveOf, tabsOf, unreadBadgeOn, type St
 import type { IconName } from '../views/primitives/Icon.tsx';
 import { resumeHereOf } from './resumeHere.ts';
 import { ACTIVE_LABEL, STATUS_LABEL } from './row.ts';
+import { hiddenOwnerOf, isPinnedMark } from './sidebarHidden.ts';
 
 /** 停止に要るもの。止めるときの確認（作業中、裏の作業、シェルタブ）はセッション画面の「停止」と同じに数える。 */
 export type SessionMenuStop = { runId: string; working: boolean; aside: boolean; shellTabs: number };
@@ -26,6 +27,9 @@ export type SessionMenuProps = { id: string; name: string; status: SessionStatus
   pane?: PaneId | null;
   /** ピン留めしているか。真なら「ピン留めを外す」を出す。 */
   pinned?: boolean;
+  /** サイドバーで非表示にしているか。真なら「サイドバーの非表示を解除する」を出す。 */
+  /** 非表示の印を持つ会話の id（自分か、印を持つ最も近い祖先）。非表示でなければ null。子の行の解除は祖先の印を外す。 */
+  hidden?: string | null;
   /** ミュートしているか（静かな会話）。真なら「ミュートを解除する」を出し、「未読に戻す」は出さない。ミュートする項目は出さない（スヌーズに替えた）。 */
   muted?: boolean;
   /** 完了までスヌーズしているか。真なら「スヌーズを解除する」を出し、「未読に戻す」は出さない。 */
@@ -95,7 +99,9 @@ export function presentSessionMenu(store: Store, s: SessionDto, t: Translate): S
     stop,
     moveBlocked: moveTargetIds(store, s.projectId).length === 0 ? t('row.menu.moveNone') : null,
     spawned: s.spawnedBy != null && store.sessions[s.spawnedBy] !== undefined,
-    pinned: (s.pinnedAt ?? null) !== null,
+    // ピン留めと非表示は排他で、両方の印があるときは新しい方だけが効く。
+    pinned: isPinnedMark(s),
+    hidden: hiddenOwnerOf(store.sessions, s.id),
     muted: (s.mutedAt ?? null) !== null,
     snoozed: (s.snoozedAt ?? null) !== null,
     snoozable: snoozablePhase(s),
@@ -133,6 +139,10 @@ export function sessionMenuEntries(t: Translate, m: SessionMenuProps): SessionMe
     m.pinned
       ? { key: 'pin', label: t('row.menu.unpin'), icon: 'unpin', disabled: null, send: { type: 'session.pin', id: m.id, pinned: false } }
       : { key: 'pin', label: t('row.menu.pin'), icon: 'pin', disabled: null, send: { type: 'session.pin', id: m.id, pinned: true } },
+    // サイドバーで非表示。ピン留めの隣に置き、押すたびに語と向きが入れ替わる。
+    m.hidden
+      ? { key: 'hide', label: t('row.menu.unhide'), icon: 'hide', disabled: null, send: { type: 'session.hide', id: m.hidden, hidden: false } }
+      : { key: 'hide', label: t('row.menu.hide'), icon: 'hide', disabled: null, send: { type: 'session.hide', id: m.id, hidden: true } },
     // 完了までスヌーズ。ピン留めと同じく、押すたびに語と向きが入れ替わる。
     // 押せるのは作業中か裏だけのときだけ。それ以外は作業の完了が発生せず戻らないので、灰色にして理由をホバーで出す（2026-11-30 の利用者の決定）。解除はいつでも押せる。
     m.snoozed

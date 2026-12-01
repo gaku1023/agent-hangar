@@ -33,6 +33,7 @@ const COMMANDS: &[&str] = &[
     "restore_config_sync",
     "retry_boot",
     "save_recovery_key",
+    "set_taskbar_badge",
     "setup_integration",
     "update_check",
     "update_download",

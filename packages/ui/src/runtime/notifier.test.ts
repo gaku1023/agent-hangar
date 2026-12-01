@@ -19,6 +19,34 @@ describe('デスクトップの常駐の入力待ち', () => {
   });
 });
 
+describe('Windows のタスクバーのバッジ', () => {
+  const win = (platform: 'darwin' | 'win32' | 'linux') => {
+    const invoke = vi.fn(async () => null);
+    const n = createDesktopNotifier({ __TAURI_INTERNALS__: { invoke }, document: doc(true, true), platform });
+    return { n, invoke };
+  };
+  it('Windows では数を set_taskbar_badge へ渡し、0 でも渡す（外すのは Rust 側）', () => {
+    const { n, invoke } = win('win32');
+    n.badge(3);
+    expect(invoke).toHaveBeenCalledWith('set_taskbar_badge', { count: 3 });
+    n.badge(0);
+    expect(invoke).toHaveBeenLastCalledWith('set_taskbar_badge', { count: 0 });
+  });
+  it('Windows でない PC では呼ばない', () => {
+    for (const p of ['darwin', 'linux'] as const) {
+      const { n, invoke } = win(p);
+      n.badge(3);
+      expect(invoke).not.toHaveBeenCalledWith('set_taskbar_badge', expect.anything());
+    }
+  });
+  it('命令の失敗は握る', async () => {
+    const invoke = vi.fn(async () => { throw new Error('unknown command'); });
+    const n = createDesktopNotifier({ __TAURI_INTERNALS__: { invoke }, document: doc(true, true), platform: 'win32' });
+    expect(() => n.badge(1)).not.toThrow();
+    await Promise.resolve();
+  });
+});
+
 describe('デスクトップの通知', () => {
   function env(over: Partial<DesktopEnv> = {}) {
     const invoke = vi.fn(async (cmd: string) => (cmd === 'notify_request' ? true : cmd === 'notify_status' ? 'denied' : null));

@@ -35,6 +35,8 @@ export const rowEn: AreaDictionary<typeof rowKeys> = {
   'row.menu.unmute': 'Unmute',
   'row.mark.muted': 'Muted',
   'row.muted.kids': 'Show {n} muted sessions',
+  'row.menu.hide': 'Hide from sidebar',
+  'row.menu.unhide': 'Show in sidebar',
   'row.menu.snooze': 'Snooze until done',
   'row.menu.unsnooze': 'Unsnooze',
   'row.menu.snoozeNotWorking': 'Available only while the session is working',

@@ -159,6 +159,7 @@ export function claudeDriverFor(o: { home: string; token: string; language: GetL
     procs: o.procs,
     report: (what, e) => {
       if (what === 'hook-settings') console.error('[runs] hook の設定を書けませんでした', e instanceof Error ? e.message : e);
+      else if (what === 'respawn-config') console.error('[runs] could not write the respawn settings of a background job', e instanceof Error ? e.message : e);
       else console.error('[runs] バックグラウンドのセッションを止められませんでした', safeErrorText(o.language(), o.token, e));
     },
   });

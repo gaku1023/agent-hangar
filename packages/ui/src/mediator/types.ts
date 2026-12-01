@@ -165,6 +165,7 @@ export type Effect =
   | { kind: 'api.setPinned'; id: string; pinned: boolean }
   | { kind: 'api.setMuted'; id: string; muted: boolean }
   | { kind: 'api.setSnoozed'; id: string; snoozed: boolean }
+  | { kind: 'api.setHidden'; id: string; hidden: boolean }
   | { kind: 'api.markUnread'; id: string }
   // 元の会話の設定を読み、埋めた新規ダイアログを開く（mediator/launch.ts の duplicateOpenAction）。
   | { kind: 'api.loadDuplicate'; id: string }
@@ -451,6 +452,8 @@ export type State = {
   phoneLaunches: PhoneLaunchDto[];
   /** 戻る時刻を過ぎたと OS の通知で知らせ終えた鍵（id|日 時刻）。同じ時点を 2 度知らせないために覚え、localStorage にも残す。 */
   returnSeen: string[];
+  /** 見た仮に進んだ質問の id（mediator/heldSeen.ts）。見ていない質問を持つ会話だけ名前を紫にする。localStorage にも残す。 */
+  heldSeen: string[];
   /**
    * 昇格ダイアログの進み。
    * 起動と同じ形の状態を使う。

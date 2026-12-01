@@ -70,9 +70,10 @@ describe('HomeScreen のバーと引き出し', () => {
     expect(screen.getByRole('region', { name: '要対応' })).toBeInTheDocument();
     expect(screen.getByText('問い a')).toBeInTheDocument();
   });
-  it('要対応が無ければ、実行中の引き出しが開く', () => {
+  it('要対応が無ければ確認待ちの引き出しが開き、実行中は開かない', () => {
     mount({}, { ...none, running: [running('x')], confirm: [todo('t1')] });
-    expect(screen.getByRole('button', { name: '実行中 1' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: '実行中 1' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /^確認待ち 1/ })).toHaveAttribute('aria-expanded', 'true');
   });
   it('検索の最中は引き出しを閉じ、錠剤を件数だけのバッジにする。注記は添えない', () => {
     const { container } = mount({ searching: true });

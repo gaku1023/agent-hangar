@@ -44,6 +44,7 @@ describe('端末の中のローカルのパス', () => {
     const links = await new Promise<ILink[] | undefined>((r) => p.provideLinks(1, r));
     links![0]!.hover?.(click({}), '');
     expect(hovered.current?.target).toBe('/d/a.pdf');
+    expect(hovered.current).toMatchObject({ range: { start: { x: 5, y: 1 }, end: { x: 12, y: 1 } } });
     links![0]!.leave?.(click({}), '');
     expect(hovered.current).toBeNull();
   });
@@ -215,6 +216,17 @@ describe('ターミナルのリンク', () => {
       expect(orig.hover).toHaveBeenCalled();
       expect(orig.leave).toHaveBeenCalled();
       expect(orig.activate).toHaveBeenCalled();
+    });
+    it('左以外のボタン（⌘ を押したままの右クリック）では開かない。右クリックはメニューに任せる', () => {
+      const gate = createLinkGate(true);
+      const orig = base();
+      const [p] = gate.wrapAll([provider([orig])]);
+      const link = provided(p!)[0]!;
+      link.activate(click({ metaKey: true, button: 2 }), 'x');
+      link.activate(click({ metaKey: true, button: 1 }), 'x');
+      expect(orig.activate).not.toHaveBeenCalled();
+      link.activate(click({ metaKey: true, button: 0 }), 'x');
+      expect(orig.activate).toHaveBeenCalledTimes(1);
     });
     it('2 度包まない', () => {
       const gate = createLinkGate(true);
