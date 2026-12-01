@@ -3,7 +3,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
-import { Terminal } from '@xterm/xterm';
+import { Terminal, type IBufferRange } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { wrapComposition } from './compositionWrap.ts';
 import { createDesktopBridge } from './desktop.ts';
@@ -92,7 +92,7 @@ export function createXterm(hangar?: (link: HangarLink) => void, paths?: TermPat
   // 包む（linkGate）前に足すので、下線とポインタも修飾キーを押している間だけ出る。
   // 在ると分かったパスは、押していないときも青い文字で描く（termPathMarks.ts）。リンクと同じ控えを使う。
   let pathMarks: { dispose(): void } | null = null;
-  const hoveredPath: { current: { dto: LocalPathDto; target: string } | null } = { current: null };
+  const hoveredPath: { current: { dto: LocalPathDto; target: string; range: IBufferRange } | null } = { current: null };
   if (paths) {
     const cache = createPathCache((list) => paths.resolve(list));
     pathMarks = createPathMarks(term, cache);
