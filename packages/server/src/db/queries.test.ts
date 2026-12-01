@@ -590,7 +590,7 @@ describe('セッションの状態', () => {
   it('行が無ければ null、あれば状態と提案を載せ、rejected_at は載せない', () => {
     expect(getSession(db, [], alphaId())!.state).toBeNull();
     proposeSessionState(db, 'd', alphaId(), { status: 'paused', note: '明日 CPU を見る', returnOn: '2026-10-02', source: 'exit', now: 500 });
-    expect(getSession(db, [], alphaId())!.state).toEqual({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', note: '明日 CPU を見る', returnOn: '2026-10-02', returnTime: null, source: 'exit', at: 500 } });
+    expect(getSession(db, [], alphaId())!.state).toEqual({ status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', note: '明日 CPU を見る', returnOn: '2026-10-02', returnTime: null, source: 'exit', at: 500, onReminder: 'notify' } });
     rejectSessionState(db, 'd', alphaId(), 600);
     const rejected = getSession(db, [], alphaId())!.state!;
     expect(rejected.candidate).toBeNull();

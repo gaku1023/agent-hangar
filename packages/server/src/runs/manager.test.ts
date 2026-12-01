@@ -303,7 +303,8 @@ describe.skipIf(!TMUX)('RunManager.start（tmux 上）', () => {
   it('短い起動では、今までどおり引数を tmux のコマンドに並べる', async () => {
     const opened: string[][] = [];
     const base = tmuxPaneOps(tmux!);
-    const rm = make({ panes: { ...base, open: (o) => { opened.push(o.command); base.open(o); } } });
+    // 指示の注入は、区切りの問いの段だけで 8KB に近い。短い起動の確かめには、段を全部切る。
+    const rm = make({ injection: () => ({ askStatusAtEnd: false, liveHints: false, notifyUser: false }), panes: { ...base, open: (o) => { opened.push(o.command); base.open(o); } } });
     await rm.start({ projectId: 'p1', prompt: 'やって' });
     expect(opened[0]!.join(' ')).not.toContain('HANGAR_ARGV_FILE');
     expect(opened[0]!.at(-1)).toBe('やって');
@@ -1858,7 +1859,7 @@ describe('画面の口を偽物に差し替える（tmux 不要）', () => {
 
   it('起動、シェルタブ、監視、停止が、口だけを通って動く', async () => {
     const f = fakePanes();
-    const rm = make({ panes: f.panes });
+    const rm = make({ injection: () => ({ askStatusAtEnd: false, liveHints: false, notifyUser: false }), panes: f.panes });
     const r = await rm.start({ projectId: 'p1' });
     const pane = f.open.get(r.run.tmuxName)!;
     expect(pane.cwd).toBe(cwd);

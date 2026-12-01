@@ -448,6 +448,16 @@ describe('セッションのステータスと「⋯」', () => {
     expect(rowOf('名前 a').querySelector('.row-time')).toHaveTextContent('日付なし');
     expect(screen.getByText('日付なし')).toHaveAttribute('data-due', 'true');
   });
+  it('自動再開の Paused の行は、時刻の前に ↻ を付け、色を active にする。通知のみは付けない', () => {
+    mount([sr('a', { state: 'paused', returnOn: '2026-10-02', returnTime: '09:00', overdueDays: null, autoResume: true }), sr('b', { state: 'paused', returnOn: '2026-10-02', returnTime: '09:00', overdueDays: null })]);
+    const auto = rowOf('名前 a').querySelector('.row-return')!;
+    expect(auto).toHaveAttribute('data-auto', 'true');
+    expect(auto.querySelector('svg.row-return-ico')).not.toBeNull();
+    const notify = rowOf('名前 b').querySelector('.row-return')!;
+    expect(notify).not.toHaveAttribute('data-auto');
+    expect(notify.querySelector('svg')).toBeNull();
+    expect(rowsCss).toMatch(/\.row-return\[data-auto='true'\] \{[^}]*color: var\(--st-active\)/);
+  });
   it('Active のステータスはプロジェクトの Active と同じ青で、地を塗る', () => {
     expect(rowsCss).toMatch(/\.row-sq\[data-s='active'\] \{[^}]*color: var\(--st-active\);[^}]*background: var\(--st-active-soft\);/);
   });

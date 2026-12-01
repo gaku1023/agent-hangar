@@ -270,7 +270,7 @@ describe('GET /api/events/repo-hook/:owner/:repo', () => {
 describe('wake_on on the pause flow', () => {
   const wakeOn = { repo: 'octo/repo', pr: 9, when: 'ci_done' };
   const wakeBindings = () => listBindings(t.db).filter((b) => b.action.kind === 'wake');
-  const propose = (over: Record<string, unknown> = {}) => callTool(tools(), { sessionId }, 'propose_session_status', { status: 'paused', note: 'CI を待つ', return_on: '2099-01-01', wake_on: wakeOn, ...over });
+  const propose = (over: Record<string, unknown> = {}) => callTool(tools(), { sessionId }, 'propose_session_status', { status: 'paused', note: 'CI を待つ', return_on: '2099-01-01', return_time: '09:00', wake_on: wakeOn, ...over });
 
   it('confirming pause with wake_on creates a wake binding', async () => {
     propose();
@@ -308,13 +308,13 @@ describe('wake_on on the pause flow', () => {
   });
 
   it('a menu Paused without a wakeOn field creates none', async () => {
-    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'x' });
+    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'x' });
     expect(wakeBindings()).toEqual([]);
   });
 
   it('creates no wake for a session that last ran on another PC and keeps Paused', async () => {
     t.db.prepare('update sessions set home_device = ? where id = ?').run('other-pc', sessionId);
-    const body = await json<{ state: SessionStateDto; wake: unknown }>(await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'x', wakeOn }));
+    const body = await json<{ state: SessionStateDto; wake: unknown }>(await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'x', wakeOn }));
     expect(body.state.status).toBe('paused');
     expect(body.wake).toEqual({ status: 'failed', message: 'other_pc' });
     expect(wakeBindings()).toEqual([]);
@@ -322,13 +322,13 @@ describe('wake_on on the pause flow', () => {
   });
 
   it('a new wake replaces the earlier wake bindings of the same session, and only after it was created', async () => {
-    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'a', wakeOn });
+    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'a', wakeOn });
     const [first] = wakeBindings();
     // 付けられなかったときは、前のものを残す。
     hooks.ensureRepoHook.mockResolvedValueOnce({ status: 'no_admin' });
-    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'b', wakeOn: { ...wakeOn, pr: 10 } });
+    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'b', wakeOn: { ...wakeOn, pr: 10 } });
     expect(wakeBindings().map((b) => b.id)).toEqual([first!.id]);
-    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'c', wakeOn: { ...wakeOn, pr: 11, when: 'review' } });
+    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'c', wakeOn: { ...wakeOn, pr: 11, when: 'review' } });
     expect(wakeBindings().map((b) => b.source)).toEqual([expect.objectContaining({ pr: 11, when: ['review'] })]);
     expect(hooks.sweep).toHaveBeenCalled();
   });
@@ -345,7 +345,7 @@ describe('wake_on on the pause flow', () => {
   });
 
   it('a user-picked wakeOn from the menu creates the binding when pausing', async () => {
-    const r = await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'レビュー待ち', wakeOn: { ...wakeOn, when: 'review' } });
+    const r = await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'レビュー待ち', wakeOn: { ...wakeOn, when: 'review' } });
     expect(await json(r)).toMatchObject({ state: { status: 'paused' }, wake: { status: 'created' } });
     expect(wakeBindings()[0]!.source).toMatchObject({ when: ['review'] });
     // Done には付けない。
@@ -364,8 +364,8 @@ describe('wake_on on the pause flow', () => {
   });
 
   it('does not add the same wake binding twice', async () => {
-    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'a', wakeOn });
-    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'b', wakeOn });
+    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'a', wakeOn });
+    await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'b', wakeOn });
     expect(wakeBindings()).toHaveLength(1);
   });
 
@@ -375,10 +375,10 @@ describe('wake_on on the pause flow', () => {
     afterEach(() => { off(); });
 
     it('survives a dialog-style rewrite of the same Paused, whether wakeOn is null or absent', async () => {
-      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'a', wakeOn });
+      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'a', wakeOn });
       const [b] = wakeBindings();
-      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'b, edited', returnOn: '2026-11-12', wakeOn: null });
-      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'c, edited again' });
+      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'b, edited', returnOn: '2026-11-12', returnTime: '09:00', wakeOn: null });
+      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'c, edited again' });
       expect(wakeBindings().map((x) => x.id)).toEqual([b!.id]);
     });
 
@@ -387,7 +387,7 @@ describe('wake_on on the pause flow', () => {
         await send('PUT', `/api/sessions/${sessionId}/state`, { status: null });
         return { status: 'registered', hookId: 7, share: { inboxId: `inbox-${repo}`, inboxPublicKey: 'pub', inboxPrivateKey: 'priv', webhookId: 7, hookSecret: 'secret' } };
       });
-      const r = await json<{ state: SessionStateDto; wake: { status: string } }>(await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'a', wakeOn }));
+      const r = await json<{ state: SessionStateDto; wake: { status: string } }>(await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'a', wakeOn }));
       expect(r.wake).toEqual({ status: 'created' });
       expect((getSessionState(t.db, sessionId) as SessionStateDto).status).toBeNull();
       expect(wakeBindings()).toEqual([]);
@@ -395,10 +395,10 @@ describe('wake_on on the pause flow', () => {
     });
 
     it('is gone once the session is resumed, so a later Paused without a wake is not woken by it', async () => {
-      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'a', wakeOn });
+      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'a', wakeOn });
       await send('PUT', `/api/sessions/${sessionId}/state`, { status: null });
       expect(wakeBindings()).toEqual([]);
-      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', note: 'unrelated' });
+      await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', note: 'unrelated' });
       expect(wakeBindings()).toEqual([]);
     });
   });
@@ -408,7 +408,7 @@ describe('wake_on on the pause flow', () => {
     const r = await send('POST', `/api/sessions/${sessionId}/state/confirm`, { wakeOn: { repo: 'x', pr: 1, when: 'comment' } });
     expect(r.status).toBe(400);
     expect((getSessionState(t.db, sessionId) as SessionStateDto).status).toBeNull();
-    expect((await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', wakeOn: 'x' })).status).toBe(400);
+    expect((await send('PUT', `/api/sessions/${sessionId}/state`, { status: 'paused', returnOn: '2099-01-01', returnTime: '09:00', wakeOn: 'x' })).status).toBe(400);
   });
 
   it('a rejected suggestion drops its wake_on', async () => {

@@ -577,7 +577,9 @@ function mergeFacts(db: Db, c: ChangeOut, row: Record<string, unknown>, cols: Se
     const inAt = time(row[f.at]), loAt = time(local[f.at]);
     const keys = [f.at, ...f.cols.filter((k) => cols.has(k))];
     // 値が同じなら、どちらを採っても変わらない。時刻だけ新しい方にそろえ、上げ直しの理由にはしない。
-    if (f.cols.every((k) => !cols.has(k) || (row[k] ?? null) === (local[k] ?? null))) {
+    // 受信した行にその列が無いとき（その PC が知らない列、例えば on_reminder）は、比べる値が無いので同値判定から外す。
+    // 外さないと、古い PC が別の事実だけを書いた行で、ローカルの値と食い違って見えて自動再開が消える。
+    if (f.cols.every((k) => !cols.has(k) || !(k in row) || (row[k] ?? null) === (local[k] ?? null))) {
       row[f.at] = Math.max(inAt, loAt) || (row[f.at] ?? null);
       continue;
     }
@@ -586,6 +588,9 @@ function mergeFacts(db: Db, c: ChangeOut, row: Record<string, unknown>, cols: Se
       localWon = true;
     } else {
       incomingWon = true;
+      // この事実を新しい方として採るとき、受信した行が運ばなかった列（その PC が知らない列、例えば版 82 の on_reminder）は、ローカルの古い値を残さず null にする。
+      // 古い PC が付けた Paused に、前の Paused の自動再開が残ると、断りなく会話が動くためである。null は notify として読まれる。
+      for (const k of f.cols) if (cols.has(k) && !(k in row)) row[k] = null;
     }
   }
   return { localWon, incomingWon };

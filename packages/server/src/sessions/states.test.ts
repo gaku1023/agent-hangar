@@ -23,7 +23,7 @@ describe('提案する', () => {
     const db = seed();
     expect(getSessionState(db, 's1')).toBeNull();
     const r = proposeSessionState(db, 'd', 's1', { ...paused, now: 100 });
-    expect(r).toEqual({ outcome: 'proposed', state: { status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', note: '明日の朝 CPU の数字を見る', returnOn: '2026-10-02', returnTime: null, source: 'in_session', at: 100 } } });
+    expect(r).toEqual({ outcome: 'proposed', state: { status: null, note: null, returnOn: null, returnTime: null, setBy: null, setAt: null, candidate: { status: 'paused', note: '明日の朝 CPU の数字を見る', returnOn: '2026-10-02', returnTime: null, source: 'in_session', at: 100, onReminder: 'notify' } } });
     expect(row(db)).toEqual({ status: null, note: null, return_on: null, set_by: null, set_at: null, candidate_status: 'paused', candidate_note: '明日の朝 CPU の数字を見る', candidate_return_on: '2026-10-02', candidate_source: 'in_session', candidate_at: 100, rejected_at: null });
     expect(lastSeq(db)).not.toBeNull();
   });
@@ -105,8 +105,8 @@ describe('会話で選ぶ・手で選ぶ', () => {
     const db = seed();
     expect(setSessionState(db, 'd', 's1', { status: 'done', returnOn: '2026-10-02', setBy: 'user', now: 1 })).toMatchObject({ status: 'done', returnOn: null, setBy: 'user' });
     expect(setSessionState(db, 'd', 's1', { status: 'archived', setBy: 'user', now: 2 })).toMatchObject({ status: 'archived', returnOn: null });
-    expect(setSessionState(db, 'd', 's1', { status: 'paused', note: '', returnOn: '2026-10-02', setBy: 'user', now: 3 })).toEqual({ status: 'paused', note: null, returnOn: '2026-10-02', returnTime: null, setBy: 'user', setAt: 3, candidate: null });
-    expect(setSessionState(db, 'd', 's1', { status: 'paused', setBy: 'user', now: 4 })).toEqual({ status: 'paused', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: 4, candidate: null });
+    expect(setSessionState(db, 'd', 's1', { status: 'paused', note: '', returnOn: '2026-10-02', setBy: 'user', now: 3 })).toEqual({ status: 'paused', note: null, returnOn: '2026-10-02', returnTime: null, setBy: 'user', setAt: 3, candidate: null, onReminder: 'notify' });
+    expect(setSessionState(db, 'd', 's1', { status: 'paused', setBy: 'user', now: 4 })).toEqual({ status: 'paused', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: 4, candidate: null, onReminder: 'notify' });
     // 時刻だけでは戻る時点にならない。
     expect(() => setSessionState(db, 'd', 's1', { status: 'paused', returnTime: '13:30', setBy: 'user' })).toThrow(new StateInputError('リマインダーの時刻は日付と一緒に指定してください'));
   });
@@ -125,7 +125,7 @@ describe('確定と却下', () => {
     const db = seed();
     proposeSessionState(db, 'd', 's1', { ...paused, now: 100 });
     const r = confirmSessionState(db, 'd', 's1', { returnOn: '2026-10-05', now: 200 });
-    expect(r).toEqual({ result: 'confirmed', state: { status: 'paused', note: '明日の朝 CPU の数字を見る', returnOn: '2026-10-05', returnTime: null, setBy: 'user', setAt: 200, candidate: null } });
+    expect(r).toEqual({ result: 'confirmed', state: { status: 'paused', note: '明日の朝 CPU の数字を見る', returnOn: '2026-10-05', returnTime: null, setBy: 'user', setAt: 200, candidate: null, onReminder: 'notify' } });
   });
   it('Done の提案の確定は戻る日を持たない', () => {
     const db = seed();
@@ -356,7 +356,7 @@ describe('止まったときの精算', () => {
     const db = seed();
     proposeSessionState(db, 'd', 's1', { ...paused, returnTime: '09:30', now: T0 });
     expect(settleCandidate(db, 'd', 's1', T0 + 90_000)).toBe('paused');
-    expect(getSessionState(db, 's1')).toEqual({ status: 'paused', note: paused.note, returnOn: '2026-10-02', returnTime: '09:30', setBy: 'import', setAt: T0 + 90_000, candidate: null });
+    expect(getSessionState(db, 's1')).toEqual({ status: 'paused', note: paused.note, returnOn: '2026-10-02', returnTime: '09:30', setBy: 'import', setAt: T0 + 90_000, candidate: null, onReminder: 'resume' });
     const db2 = seed();
     proposeSessionState(db2, 'd', 's1', { ...paused, returnOn: '2026-10-01', now: T0 });
     expect(settleCandidate(db2, 'd', 's1', T0 + 90_000)).toBe('paused');

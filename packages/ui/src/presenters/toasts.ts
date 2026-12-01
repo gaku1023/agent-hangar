@@ -56,7 +56,7 @@ export type AttentionCard =
 export type ToastsProps = { toasts: Toast[]; attention: AttentionCard[]; blocked: boolean; arrived: { count: number } | null; update: UpdateCardProps | null; whatsNew: WhatsNewCardProps | null; opencodeVersion?: OpencodeVersionCardProps | null; codexVersion?: CodexVersionCardProps | null; phoneUndo?: { name: string } | null; phoneLaunches?: PhoneLaunchCardProps[]; phoneLaunchMore?: number; prepProgress?: PrepProgressCardProps | null; contextShorts?: ContextShortCardProps[]; modelMissings?: ModelMissingCardProps[]; limitResumes?: LimitResumeCardProps[]; openPrompts?: Record<string, OpenPromptCardProps>; tryNows?: TryNowCardProps[] };
 
 /** 今すぐ試すのカード。where は送り先のプロジェクトの名前で、別の PC で再開したときは PC の名前を続ける。message は失敗の理由。 */
-export type TryNowCardProps = { sessionId: string; phase: 'sending' | 'sent' | 'failed'; name: string; where: string; message: string | null };
+export type TryNowCardProps = { sessionId: string; phase: 'sending' | 'sent' | 'failed'; /** reminder は自動再開の結果。見出しの語が替わる。 */ source?: 'reminder'; name: string; where: string; message: string | null };
 
 function presentTryNows(state: State, store: Store, t: Translate): TryNowCardProps[] {
   return state.tryNows.flatMap((x): TryNowCardProps[] => {
@@ -64,7 +64,7 @@ function presentTryNows(state: State, store: Store, t: Translate): TryNowCardPro
     if (!s || x.cardClosed) return [];
     const p = s.projectId ? store.projects[s.projectId] : undefined;
     const project = p ? projectDisplayName(p, t) : t('common.label.uncategorized');
-    return [{ sessionId: x.sessionId, phase: x.phase, name: s.name ?? t('common.label.noName'), where: x.device ? `${project} · ${x.device}` : project, message: x.message }];
+    return [{ sessionId: x.sessionId, phase: x.phase, ...(x.source ? { source: x.source } : {}), name: s.name ?? t('common.label.noName'), where: x.device ? `${project} · ${x.device}` : project, message: x.message }];
   });
 }
 

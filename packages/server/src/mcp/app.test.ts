@@ -173,8 +173,8 @@ describe('createMcpApp', () => {
     const tools = list.body.result!.tools as { name: string; inputSchema: { properties: Record<string, { description?: string }> } }[];
     const props = tools.find((t) => t.name === 'propose_session_status')!.inputSchema.properties;
     expect(props.note!.description).toBe('根拠の一文。必須（1〜200 字）');
-    expect(props.return_on!.description).toBe('リマインダーの日付。YYYY-MM-DD（この PC の暦。過去の日は不可）。confirmed なしの paused では必須。confirmed: true の paused では任意で、省くと日付なし（ホームの「今日」には表示しない）');
-    expect(props.return_time!.description).toBe('リマインダーの時刻。HH:MM（24 時間、00:00〜23:59、この PC の時刻）。確認する時刻に意味があるときだけ渡す。省くと「その日のうち」になる。return_on と合わせて過去になる時点は不可');
+    expect(props.return_on!.description).toBe('リマインダーの日付。YYYY-MM-DD（この PC の暦。過去の日は不可）。paused では必須');
+    expect(props.return_time!.description).toBe('リマインダーの時刻。HH:MM（24 時間、00:00〜23:59、この PC の時刻）。paused では必須。return_on と合わせて過去になる時点は不可');
     expect(props.confirmed!.description).toBe('ユーザーが会話の中で選んだときだけ true');
   });
   it('search_sessions は provider を引数に持たず、古い呼び手が渡しても断らない', async () => {
@@ -220,7 +220,7 @@ describe('言語', () => {
     }
     const propose = tools.find((t) => t.name === 'propose_session_status')!;
     expect(propose.description).toBe('agent-hangar: Suggests a status for this session, or for another session when session_id is given (Done or Paused). Set confirmed to true only when the user chose it in the conversation. Never set it to true without asking the user. hangar confirms a suggestion made without confirmed when the session exits (a Paused suggestion whose reminder date has passed is discarded). It is not confirmed when the session was interrupted, for example by a PC restart.');
-    expect(propose.inputSchema.properties.return_on!.description).toBe('Reminder date. YYYY-MM-DD (local calendar; past dates are not allowed). Required for paused without confirmed. Optional for paused with confirmed: true; leave it out for no date (it then does not show under Today on Home)');
+    expect(propose.inputSchema.properties.return_on!.description).toBe('Reminder date. YYYY-MM-DD (local calendar; past dates are not allowed). Required for paused');
   });
 
   it('英語では、ツールの失敗が英語で返り、下の層の検査の文も同じ言語で出る', async () => {

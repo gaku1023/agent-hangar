@@ -49,7 +49,7 @@ describe('ホームのバナーの今日戻るの行の時刻', () => {
 
 describe('PauseDialog の時刻', () => {
   const props = (over: Partial<PauseProps> = {}): PauseProps => ({
-    wake: null, sessionId: 's1', sessionName: 'timer の確認', from: 'menu', draft: '', initialReturnOn: '2026-10-02', initialReturnTime: '', today: '2026-10-01',
+    wake: null, sessionId: 's1', sessionName: 'timer の確認', from: 'menu', draft: '', initialReturnOn: '2026-10-02', initialOnReminder: 'resume', initialReturnTime: '', today: '2026-10-01', now: new Date(2026, 9, 1, 8, 0).getTime(),
     choices: [
       { key: 'today', label: '今日の夕方', returnOn: '2026-10-01' }, { key: 'tomorrow', label: '明日', returnOn: '2026-10-02' },
       { key: 'monday', label: '月曜', returnOn: '2026-10-05' }, { key: 'nextWeek', label: '来週', returnOn: '2026-10-08' },
@@ -63,28 +63,29 @@ describe('PauseDialog の時刻', () => {
     return { onAction, unmount: r.unmount };
   };
   const submit = () => screen.getByRole('button', { name: 'Paused にする' });
-  const time = () => screen.getByLabelText('リマインダーの時刻（任意）');
+  const time = () => screen.getByLabelText('リマインダーの時刻');
 
-  it('時刻の欄は空で始まり、入れると戻る時刻として送る。空のままなら送らない', () => {
+  it('時刻の欄は既定の時刻で始まり、時刻つきで送る。空にすると送れない', () => {
     const { onAction } = mount(props());
-    expect(time()).toHaveValue('');
+    expect(time()).toHaveValue('09:00');
     expect(time()).toHaveAttribute('type', 'time');
     fireEvent.click(submit());
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02' });
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', returnTime: '09:00', onReminder: 'resume' });
+    fireEvent.change(time(), { target: { value: '' } });
+    expect(submit()).toBeDisabled();
     fireEvent.change(time(), { target: { value: '13:30' } });
     fireEvent.click(submit());
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', returnTime: '13:30' });
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', returnTime: '13:30', onReminder: 'resume' });
   });
   it('時刻の欄で打った数字はラベルを切り替えない', () => {
     mount(props());
     fireEvent.keyDown(time(), { key: '4' });
     expect(screen.getByRole('radio', { name: /^明日/ })).toHaveAttribute('aria-checked', 'true');
   });
-  it('今の時刻を入れて開き、消せば時刻なしに戻せる', () => {
+  it('今の時刻を入れて開き、そのまま送る', () => {
     const { onAction } = mount(props({ initialReturnTime: '21:50' }));
     expect(time()).toHaveValue('21:50');
-    fireEvent.change(time(), { target: { value: '' } });
     fireEvent.click(submit());
-    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02' });
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.state.set', id: 's1', status: 'paused', returnOn: '2026-10-02', returnTime: '21:50', onReminder: 'resume' });
   });
 });

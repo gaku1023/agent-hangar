@@ -37,6 +37,8 @@ export type SessionRowProps = { id: string; name: string; oneLiner: string; proj
   returnOn: string | null;
   /** Paused の戻る時刻（HH:MM、この PCの時刻）。時刻の無い Paused（その日のうち）と、Paused 以外は null。 */
   returnTime: string | null;
+  /** 時刻が来たら hangar が自動で再開する Paused（onReminder が resume）。時刻の前に ↻ を付ける。 */
+  autoResume?: boolean;
   /** 戻る日が今日か過ぎていれば過ぎた日数（今日は 0）、先なら null。 */
   overdueDays: number | null;
   /** 戻る時点を過ぎたか（ラベルを塗る）。時刻つきは当日でもその時刻から、時刻なしは当日の朝から。戻る日の欠けた Paused も true。 */
@@ -138,6 +140,7 @@ export function presentSessionRow(s: SessionDto, store: Store, now: number, exce
     // 区切りを付けて休みのまま残っているもの（parked）は、終わった行と同じに作る。灯も run も持たせず、状態の節に入れる。
     cost: costLabel(s.stats.costUsd), runId: s.parked ? null : aliveRunOf(store, s.id)?.id ?? null,
     state: status, returnOn, returnTime, overdueDays: returnOn ? overdueDays(returnOn, now) : null,
+    ...(status === 'paused' && st!.onReminder === 'resume' ? { autoResume: true } : {}),
     returnDue: status === 'paused' && returnHasCome(st!.returnOn, returnTime, now),
     returnPastMin: returnOn !== null ? returnPastMinutes(returnOn, returnTime, now) : null,
     setBy: status ? st!.setBy : null,

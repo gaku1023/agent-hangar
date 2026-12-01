@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { GITHUB_REPO_RE, isReturnOn, isReturnTime, STATE_NOTE_MAX, type Translate, type WakeOn } from '@agent-hangar/shared';
+import { GITHUB_REPO_RE, isReturnOn, isReturnTime, returnAtMs, STATE_NOTE_MAX, type OnReminder, type Translate, type WakeOn } from '@agent-hangar/shared';
 import { useEmit } from '../action/chain.tsx';
 import type { PauseChoice, PauseProps } from '../presenters/pause.ts';
 import { isComposing } from './ime.ts';
@@ -93,9 +93,25 @@ function WakeAdd(props: { label: string; animate: boolean; onAdd: () => void }) 
   return <button ref={ref} type="button" className="pause-wake-add" onClick={props.onAdd}>{props.label}</button>;
 }
 
-/** 日のあるチップの打鍵。日付なしのチップは 0 で、日のあるチップは今までどおり 1 から数える。 */
+/** チップの打鍵は 1 から数える。 */
 const DIGITS = ['1', '2', '3', '4', '5'];
-const NONE_DIGIT = '0';
+/**
+ * 時刻の初期値。今日の夕方は 18:00、ほかは 09:00。
+ * 今日の夕方で 18:00 がもう過ぎていれば、次の正時にする。正時が翌日になる 23 時台は 18:00 のままで、過去なので送れない。
+ */
+const defaultTime = (key: PauseChoice['key'], today: string, now: number) => {
+  if (key !== 'today') return '09:00';
+  if (returnAtMs(today, '18:00') > now) return '18:00';
+  const next = new Date(now).getHours() + 1;
+  return next < 24 ? `${String(next).padStart(2, '0')}:00` : '18:00';
+};
+const AUTO_ICON = (
+  <svg className="pause-seg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 6a4 4 0 1 1-1.2-2.85M10 1.5v2.5H7.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
+);
+const BELL_ICON = (
+  <svg className="pause-seg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.5V5.5a3 3 0 0 1 6 0v3l1 1H2zM5 10.5h2" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+);
+
 /** 改行は 1 つの空白にたたみ、前後の空白を落とす。サーバ（sessions/states.ts）の整え方と同じにする。 */
 const tidy = (s: string) => s.replace(/\s*[\r\n]+\s*/g, ' ').trim();
 
@@ -103,20 +119,24 @@ const tidy = (s: string) => s.replace(/\s*[\r\n]+\s*/g, ' ').trim();
  * Paused の入力（B1）。戻る日のチップを 5 つ並べ、下に理由の 1 行を置く。
  * チップは打鍵 1〜5 でも選べる。理由の欄と日付の欄で打った数字はその欄の文字なので、横取りしない。
  * 入力は送るまで外へ出ないので、Mediator ではなくここに持つ（PromoteDialog と同じ）。
- * 時刻の欄は任意で、空なら「その日のうち」になる。入れたときだけ戻る時刻として送る。
- * 「日付なし」（2026-10-13）はチップの並びの頭の枠だけのチップで、打鍵は 0。選ぶと時刻の欄は押せなくなり、日も時刻も送らない。
+ * 時刻は必須で、形になっていなければ送れない（2026-12-01）。チップを選ぶと、打ち直していなければ時刻を合わせる。
+ * 会話名の下の二択「自動再開｜通知のみ」は、時刻が来たときの動き（onReminder）を決める。白い下地が横に滑る。
  */
 export function PauseDialog(props: PauseProps) {
   const emit = useEmit();
   const t = useT();
-  const initial: PauseChoice['key'] = props.initialReturnOn === null ? 'none' : props.choices.find((c) => c.key !== 'none' && c.returnOn === props.initialReturnOn)?.key ?? 'pick';
+  const initial: PauseChoice['key'] = props.choices.find((c) => c.key !== 'pick' && c.returnOn === props.initialReturnOn)?.key ?? 'pick';
   const [choice, setChoice] = useState<PauseChoice['key']>(initial);
   const [picked, setPicked] = useState(initial === 'pick' ? props.initialReturnOn ?? '' : '');
-  const none = choice === 'none';
-  // 日のあるチップだけに 1 から打鍵を割り当てる（日付なしは 0）。
-  const dated = props.choices.filter((c) => c.key !== 'none');
   const [note, setNote] = useState(props.draft);
-  const [time, setTime] = useState(props.initialReturnTime);
+  const [time, setTime] = useState(props.initialReturnTime || defaultTime(initial, props.today, props.now));
+  // 利用者が時刻を打ったら、チップを替えても上書きしない。
+  const [timeTouched, setTimeTouched] = useState(props.initialReturnTime !== '');
+  const [onReminder, setOnReminder] = useState<OnReminder>(props.initialOnReminder);
+  const pickChoice = (key: PauseChoice['key']) => {
+    setChoice(key);
+    if (!timeTouched) setTime(defaultTime(key, props.today, props.now));
+  };
   // 再開する条件（#563）。
   // 点線の「＋」から選ぶ。
   // props.wake が null（クラウド無し）なら出さない。
@@ -126,35 +146,30 @@ export function PauseDialog(props: PauseProps) {
   // 送るのは、画面が見せた結果である。
   // 外したなら null、無ければ null（サーバは object のときだけ結び付けを作る）。
   const wakeExtra = props.wake ? { wakeOn } : {};
-  // 空と、打ちかけで形になっていない時刻は、時刻なしとして送る。
-  const returnTime = !none && isReturnTime(time) ? { returnTime: time } : {};
   const returnOn = choice === 'pick' ? (isReturnOn(picked) ? picked : null) : props.choices.find((c) => c.key === choice)?.returnOn ?? null;
   // 字数は文字単位で数える。サーバと同じ数え方にしないと、通るはずの理由が 400 で返る。
   const text = tidy(note);
   const length = Array.from(text).length;
   // チップがあるのに repo と PR の形が違うときは送れない。
   // 外せば送れる。
-  const canSubmit = (none || returnOn !== null) && length <= STATE_NOTE_MAX && (wake === null || wakeOn !== null);
+  // 選んだ日付と時刻が今より過去なら送れない（サーバも断る）。
+  const past = returnOn !== null && isReturnTime(time) && returnAtMs(returnOn, time) <= props.now;
+  const canSubmit = returnOn !== null && isReturnTime(time) && !past && length <= STATE_NOTE_MAX && (wake === null || wakeOn !== null);
 
   const close = () => emit({ type: 'session.pause.close' });
   const submit = () => {
-    if (!canSubmit) return;
-    if (none) {
-      emit({ type: 'session.state.set', id: props.sessionId, status: 'paused', ...(text ? { note: text } : {}), ...wakeExtra });
-      return;
-    }
-    if (returnOn === null) return;
-    emit({ type: 'session.state.set', id: props.sessionId, status: 'paused', returnOn, ...returnTime, ...(text ? { note: text } : {}), ...wakeExtra });
+    if (!canSubmit || returnOn === null) return;
+    emit({ type: 'session.state.set', id: props.sessionId, status: 'paused', returnOn, returnTime: time, onReminder, ...(text ? { note: text } : {}), ...wakeExtra });
   };
 
   // チップの打鍵。欄の中の打鍵と、修飾の付いた打鍵は扱わない。
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
-    const c = e.key === NONE_DIGIT ? props.choices.find((x) => x.key === 'none') : dated[DIGITS.indexOf(e.key)];
+    const c = props.choices[DIGITS.indexOf(e.key)];
     if (!c) return;
     e.preventDefault();
-    setChoice(c.key);
+    pickChoice(c.key);
   };
   // Enter で送る。変換中の Enter は確定のための打鍵なので、送信に使わない。
   const onFieldKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -174,10 +189,15 @@ export function PauseDialog(props: PauseProps) {
       footer={<><button type="button" className="btn" onClick={close}>{t('common.button.cancel')}</button><span className="spacer" /><button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={submit}>{t('pause.dialog.action')}</button></>}
     >
       <div className="faint">{props.sessionName}</div>
+      <div className="pause-seg" role="radiogroup" aria-label={t('pause.reminder.aria')} data-v={onReminder}>
+        <span className="pause-seg-thumb" aria-hidden="true" />
+        <button type="button" role="radio" aria-checked={onReminder === 'resume'} onClick={() => setOnReminder('resume')}>{AUTO_ICON}{t('pause.reminder.resume')}</button>
+        <button type="button" role="radio" aria-checked={onReminder === 'notify'} onClick={() => setOnReminder('notify')}>{BELL_ICON}{t('pause.reminder.notify')}</button>
+      </div>
       <div className="pause-chips" role="radiogroup" aria-label={t('pause.choices.aria')}>
-        {props.choices.map((c) => (
-          <button key={c.key} type="button" role="radio" aria-checked={choice === c.key} className="pause-chip" data-none={c.key === 'none' ? 'true' : undefined} data-autofocus={c.key === initial ? 'true' : undefined} onClick={() => setChoice(c.key)}>
-            {c.label}<kbd>{c.key === 'none' ? NONE_DIGIT : dated.indexOf(c) + 1}</kbd>
+        {props.choices.map((c, i) => (
+          <button key={c.key} type="button" role="radio" aria-checked={choice === c.key} className="pause-chip" data-autofocus={c.key === initial ? 'true' : undefined} onClick={() => pickChoice(c.key)}>
+            {c.label}<kbd>{i + 1}</kbd>
           </button>
         ))}
       </div>
@@ -193,8 +213,7 @@ export function PauseDialog(props: PauseProps) {
         </>
       )}
       <label className="field pause-time">{t('pause.field.time')}
-        <input type="time" className="input" aria-label={t('pause.field.time')} value={time} disabled={none} onChange={(e) => setTime(e.target.value)} onKeyDown={onFieldKey} />
-        <span className="faint">{t(none ? 'pause.field.timeHintNone' : 'pause.field.timeHint')}</span>
+        <input type="time" className="input" aria-label={t('pause.field.time')} aria-invalid={past ? true : undefined} value={time} required onChange={(e) => { setTime(e.target.value); setTimeTouched(true); }} onKeyDown={onFieldKey} />
       </label>
       <label className="field">{t('pause.field.reason')}
         <input className="input" aria-label={t('pause.field.reason')} value={note} placeholder={t('pause.field.reasonPlaceholder')} onChange={(e) => setNote(e.target.value)} onKeyDown={onFieldKey} />

@@ -10,6 +10,12 @@ import type { Input, State, Step, TryNow } from './types.ts';
 export function tryNowStep(state: State, store: Store, input: Input): Step | null {
   const set = (tryNows: TryNow[]): Step => ({ state: { ...state, tryNows }, effects: [] });
   const patch = (sessionId: string, p: Partial<TryNow>): Step => set(state.tryNows.map((t) => (t.sessionId === sessionId ? { ...t, ...p } : t)));
+  // 時刻が来て hangar が自動で再開した結果。今すぐ試すと同じ右下のカードで知らせ、見出しだけ替える（source）。
+  if (input.kind === 'server' && input.event.type === 'reminder.resumed') {
+    const ev = input.event;
+    const next: TryNow = { sessionId: ev.sessionId, pausedAt: store.sessions[ev.sessionId]?.state?.setAt ?? null, phase: ev.ok ? 'sent' : 'failed', device: null, message: ev.ok ? null : ev.error ?? null, cardClosed: false, source: 'reminder' };
+    return set([...state.tryNows.filter((t) => t.sessionId !== ev.sessionId), next]);
+  }
   if (input.kind === 'runtime') {
     const ev = input.event;
     if (ev.type === 'tryNow.done') return patch(ev.sessionId, { phase: 'sent', device: ev.device ?? null });

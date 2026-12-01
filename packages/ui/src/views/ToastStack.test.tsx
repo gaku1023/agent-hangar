@@ -592,6 +592,37 @@ describe('今すぐ試すのカード', () => {
   });
 });
 
+describe('自動再開のカード', () => {
+  type TryCard = NonNullable<ToastsProps['tryNows']>[number];
+  const tc = (over: Partial<TryCard> = {}): TryCard => ({ sessionId: 's1', phase: 'sent', source: 'reminder', name: '名前 s1', where: 'alpha', message: null, ...over });
+  const el = () => document.querySelector<HTMLElement>('[data-kind="try-now"]')!;
+  it('成功は「再開しました」を出し、「開く」を持ち、8 秒で下がる', () => {
+    vi.useFakeTimers();
+    try {
+      const { onAction } = mount(props({ tryNows: [tc()] }));
+      expect(within(el()).getByText('再開しました')).toBeInTheDocument();
+      expect(within(el()).getByText('名前 s1')).toBeInTheDocument();
+      expect(within(el()).getByText('alpha')).toBeInTheDocument();
+      expect(within(el()).queryByText('送信しました')).toBeNull();
+      fireEvent.click(within(el()).getByRole('button', { name: '開く' }));
+      expect(onAction).toHaveBeenLastCalledWith({ type: 'tryNow.dismiss', sessionId: 's1' });
+      act(() => { vi.advanceTimersByTime(PHONE_LAUNCH_TOAST_MS); });
+      expect(onAction).toHaveBeenLastCalledWith({ type: 'tryNow.dismiss', sessionId: 's1' });
+    } finally { vi.useRealTimers(); }
+  });
+  it('失敗は「再開できませんでした」と理由を出し、時間では消えない', () => {
+    vi.useFakeTimers();
+    try {
+      const { onAction } = mount(props({ tryNows: [tc({ phase: 'failed', message: '起動できません' })] }));
+      expect(el()).toHaveAttribute('role', 'alert');
+      expect(within(el()).getByText('再開できませんでした')).toBeInTheDocument();
+      expect(within(el()).getByText('起動できません')).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(600_000); });
+      expect(onAction).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe('起動後にモデルが見つからなかった通知カード', () => {
   const card = (over: Partial<NonNullable<ToastsProps['modelMissings']>[number]> = {}) => ({ sessionId: 's1', model: 'lmstudio/qwen3.6-35b-a3b', name: 'LM Studio', projectId: 'p1', ...over });
   it('見出しと本文と、「別のモデルでやり直す」「閉じる」を出す', () => {

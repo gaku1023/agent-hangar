@@ -430,7 +430,7 @@ function TryNowCard(props: { card: TryNowCardProps; blocked: boolean; motion: Ca
     }
     shown.current = { phase: c.phase, height: box.offsetHeight };
   });
-  const head = t(c.phase === 'sending' ? 'home.tryNow.sending' : c.phase === 'sent' ? 'home.tryNow.sent' : 'home.tryNow.failed');
+  const head = c.source === 'reminder' ? t(c.phase === 'failed' ? 'toasts.reminderResumed.failed' : 'toasts.reminderResumed.sent') : t(c.phase === 'sending' ? 'home.tryNow.sending' : c.phase === 'sent' ? 'home.tryNow.sent' : 'home.tryNow.failed');
   const open = (primary: boolean) => (
     <button type="button" className={primary ? 'btn btn-sm btn-primary' : 'btn btn-sm'} disabled={props.blocked} title={props.blocked ? t('toasts.blocked.title') : undefined} onClick={() => { emit({ type: 'session.open', id: c.sessionId }); dismiss(); }}>{t('home.band.open')}</button>
   );

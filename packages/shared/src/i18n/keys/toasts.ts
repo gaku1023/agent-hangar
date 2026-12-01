@@ -3,6 +3,8 @@ import type { MessageSpec } from '../messageSpec.ts';
 export const toastsKeys = {
   'toasts.waiting.label': ['name'],
   'toasts.waiting.labelQuestion': ['name', 'question'],
+  'toasts.reminderResumed.sent': [],
+  'toasts.reminderResumed.failed': [],
   'toasts.blocked.title': [],
   'toasts.waiting.head': [],
   'toasts.info.head': [],

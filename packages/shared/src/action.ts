@@ -4,7 +4,7 @@ import type { AgentKind } from './agents.ts';
 import type { ConfigApplyOrderEntryIn, FolderRegisterItem, InstructionFileKind, PeerLaunchBody, ProjectPlace, ProjectStatus, ResolveAction, ResumeStray, RetentionFrom, SettingsDto, SharePreviewAgent } from './api.ts';
 import type { LiveFilter } from './liveFilter.ts';
 import type { Route } from './route.ts';
-import type { SessionStatus } from './sessionState.ts';
+import type { OnReminder, SessionStatus } from './sessionState.ts';
 import type { SetupTarget } from './setup.ts';
 import type { KnownEditorId } from './editor.ts';
 
@@ -163,7 +163,7 @@ export type UiAction =
   // seq と q は検索の結果から開くときの跳び先（抜粋の seq と検索語）。
   | { type: 'session.open'; id: SessionId; focus?: 'terminal'; seq?: number; q?: string }
   // セッションの状態（Paused・Done・Archived）。status の null は Active に戻す。画面の正は後から到着する session.upsert である。
-  | { type: 'session.state.set'; id: SessionId; status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null }
+  | { type: 'session.state.set'; id: SessionId; status: SessionStatus | null; note?: string; returnOn?: string; returnTime?: string; /** Paused のときの、時刻が来たときの動き。省けば resume。 */ onReminder?: OnReminder; wakeOn?: WakeOn | null }
   // セッションを別のプロジェクトへ移す。動くのは hangar 上の所属だけで、本文と再開するフォルダは元のまま。画面の正は後から到着する session.upsert である。
   | { type: 'session.move'; id: SessionId; projectId: ProjectId }
   // セッションを消す。本文を OS のゴミ箱へ移し、同期しているほかの PC からも消す。実行中は断られる。画面の正は後から到着する session.removed である。
@@ -212,7 +212,7 @@ export type UiAction =
   | { type: 'session.mute'; id: SessionId; muted: boolean }
   | { type: 'session.snooze'; id: SessionId; snoozed: boolean }
   | { type: 'session.duplicate'; id: SessionId }
-  | { type: 'session.state.confirm'; id: SessionId; returnOn?: string; returnTime?: string; wakeOn?: WakeOn | null } | { type: 'session.state.reject'; id: SessionId }
+  | { type: 'session.state.confirm'; id: SessionId; returnOn?: string; returnTime?: string; onReminder?: OnReminder; wakeOn?: WakeOn | null } | { type: 'session.state.reject'; id: SessionId }
   // 確認待ちの群の見出しの「すべて確定」「すべて却下」（2026-10-13 の決定、知らせの 9d）。いまある提案を、セッションの提案と TODO の完了の提案に分けて渡す。
   | { type: 'pending.resolve'; accept: boolean; sessionIds: SessionId[]; todoIds: TodoId[] }
   // Paused の入力（B1）。from は開いた入口で、提案の「日を変える」から開いたときは根拠を下書きに入れる。

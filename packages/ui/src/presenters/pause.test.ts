@@ -14,9 +14,8 @@ const open = (from: 'menu'): State => ({ ...initialState(), overlay: { kind: 'pa
 const storeOf = (s: SessionDto): Store => ({ ...initialStore(), sessions: { [s.id]: s } });
 
 describe('pauseChoices', () => {
-  it('日付なし（2026-10-13）を頭に、今日の夕方・明日・月曜・来週・日付を選択… の 6 つ', () => {
+  it('今日の夕方・明日・月曜・来週・日付を選択… の 5 つ。日付なしは無い', () => {
     expect(pauseChoices(THU, translator('ja'))).toEqual([
-      { key: 'none', label: '日付なし', returnOn: null },
       { key: 'today', label: '今日の夕方', returnOn: '2026-10-01' },
       { key: 'tomorrow', label: '明日', returnOn: '2026-10-02' },
       { key: 'monday', label: '月曜', returnOn: '2026-10-05' },
@@ -26,7 +25,7 @@ describe('pauseChoices', () => {
   });
   it('ラベルの言葉は言語で引き、日付は言語によらない', () => {
     const en = pauseChoices(THU, translator('en'));
-    expect(en.map((c) => c.label)).toEqual(['No date', 'This evening', 'Tomorrow', 'Monday', 'Next week', 'Pick a date…']);
+    expect(en.map((c) => c.label)).toEqual(['This evening', 'Tomorrow', 'Monday', 'Next week', 'Pick a date…']);
     expect(en.map((c) => c.returnOn)).toEqual(pauseChoices(THU, translator('ja')).map((c) => c.returnOn));
   });
   it('月曜は次の月曜で、今日が月曜なら 7 日後。日曜なら翌日', () => {
@@ -45,6 +44,25 @@ describe('presentPause', () => {
   it('Paused のセッションを開き直すと、今の理由と戻る日を入れておく', () => {
     const s = session({ status: 'paused', note: '数字を見る', returnOn: '2026-10-05', returnTime: null, setBy: 'user', setAt: 1, candidate: null });
     expect(presentPause(open('menu'), storeOf(s), THU)).toMatchObject({ draft: '数字を見る', initialReturnOn: '2026-10-05' });
+  });
+  it('時刻が来たときの動きは、今の Paused のものを入れ、無ければ自動再開', () => {
+    expect(presentPause(open('menu'), storeOf(session(null)), THU)).toMatchObject({ initialOnReminder: 'resume' });
+    const s = session({ status: 'paused', note: null, returnOn: '2026-10-05', returnTime: '07:00', setBy: 'user', setAt: 1, candidate: null, onReminder: 'notify' });
+    expect(presentPause(open('menu'), storeOf(s), THU)).toMatchObject({ initialOnReminder: 'notify', initialReturnTime: '07:00' });
+  });
+  it('今の Paused に日が無ければ、明日を入れる', () => {
+    const s = session({ status: 'paused', note: null, returnOn: null, returnTime: null, setBy: 'user', setAt: 1, candidate: null });
+    expect(presentPause(open('menu'), storeOf(s), THU)).toMatchObject({ initialReturnOn: '2026-10-02' });
+  });
+  it('今の Paused の時点が過去なら、日付は明日に置き換える。時刻はそのまま', () => {
+    const past = session({ status: 'paused', note: null, returnOn: '2026-09-30', returnTime: '07:00', setBy: 'user', setAt: 1, candidate: null });
+    expect(presentPause(open('menu'), storeOf(past), THU)).toMatchObject({ initialReturnOn: '2026-10-02', initialReturnTime: '07:00' });
+    const earlierToday = session({ status: 'paused', note: null, returnOn: '2026-10-01', returnTime: '08:00', setBy: 'user', setAt: 1, candidate: null });
+    expect(presentPause(open('menu'), storeOf(earlierToday), THU)).toMatchObject({ initialReturnOn: '2026-10-02' });
+    const laterToday = session({ status: 'paused', note: null, returnOn: '2026-10-01', returnTime: '10:00', setBy: 'user', setAt: 1, candidate: null });
+    expect(presentPause(open('menu'), storeOf(laterToday), THU)).toMatchObject({ initialReturnOn: '2026-10-01' });
+    const dayOnly = session({ status: 'paused', note: null, returnOn: '2026-10-01', returnTime: null, setBy: 'user', setAt: 1, candidate: null });
+    expect(presentPause(open('menu'), storeOf(dayOnly), THU)).toMatchObject({ initialReturnOn: '2026-10-01' });
   });
   it('開いていないか、セッションが無ければ null', () => {
     expect(presentPause(initialState(), storeOf(session(null)), THU)).toBeNull();

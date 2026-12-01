@@ -75,13 +75,13 @@ describe('ダイアログ類（英語）', () => {
 
   it('Paused の入力：ステータス、欄、字数', () => {
     const choices = pauseChoices(NOW, en);
-    expect(choices.map((c) => c.label)).toEqual(['No date', 'This evening', 'Tomorrow', 'Monday', 'Next week', 'Pick a date…']);
-    inEnglish(<PauseDialog sessionId="s1" sessionName="Demo" from="menu" draft="" initialReturnOn="2026-10-07" initialReturnTime="" wake={{ repo: "acme/app", pr: 567 }} today="2026-10-06" choices={choices} />);
+    expect(choices.map((c) => c.label)).toEqual(['This evening', 'Tomorrow', 'Monday', 'Next week', 'Pick a date…']);
+    inEnglish(<PauseDialog sessionId="s1" sessionName="Demo" from="menu" draft="" initialReturnOn="2026-10-07" initialOnReminder="resume" initialReturnTime="" wake={{ repo: "acme/app", pr: 567 }} today="2026-10-06" now={NOW} choices={choices} />);
     expect(screen.getByRole('dialog', { name: 'Mark as Paused' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '+ Wake on an event' }));
     expect(screen.getByText('When CI finishes on PR #567')).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Wake condition' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Reminder time (optional)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reminder time')).toBeInTheDocument();
     expect(screen.getByLabelText('Reason')).toBeInTheDocument();
     expect(screen.getByText(/^0 \/ \d+ characters$/)).toBeInTheDocument();
     noJapanese();
