@@ -228,6 +228,14 @@ a:hover { text-decoration: underline; }
 /* 止まった会話は丸を白抜きにする。動いている丸と見分けるためである。 */
 .side-pins .side-live-row:not([data-live]) .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--ended); }
 .side-pins .side-live-row:not([data-live]) .side-live-name { color: var(--ink-2); }
+/* 非表示の欄。ピンの段を上下に反転した形で、一覧の下端に固定する（上に境界線）。見出しはグループの見出しと同じ形で、押すと開閉する。
+   畳んでいる間も、入力待ちと今開いている会話の行はここに出る。行の見た目は一覧の行と同じ。 */
+.side-hidden { flex: none; max-height: 40%; overflow-y: auto; scrollbar-width: thin; margin: 0 calc(var(--u) * -1); padding: calc(var(--u) * 1) calc(var(--u) * 1) 0; border-top: 1px solid rgba(30, 40, 90, 0.1); }
+.side-hidden .side-live-row { cursor: pointer; padding-left: calc(var(--u) * 4); }
+.side-hidden .side-live-row:active { cursor: pointer; }
+.side-hidden-h { cursor: pointer; }
+.side-hidden-count { flex: none; font-weight: 600; color: var(--ink-3); }
+.side-hidden .side-live-row:not([data-live]):not([data-dim]) .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--ended); }
 .side-live-row { display: flex; align-items: center; gap: calc(var(--u) * 2); height: 30px; padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 3); border-radius: var(--r); color: var(--ink); cursor: grab; min-width: 0; position: relative; isolation: isolate; transition: background var(--dur-hover-out) var(--ease-leave); -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .side-live-row:hover { transition-duration: var(--dur-instant); }
 .side-live-row:hover, .side-live-row[data-menu='true'] { background: rgba(255, 255, 255, 0.5); text-decoration: none; }
@@ -351,6 +359,8 @@ a:hover { text-decoration: underline; }
 .shell[data-sidebar='collapsed'] .side-live-name, .shell[data-sidebar='collapsed'] .side-live-agent, .shell[data-sidebar='collapsed'] .side-live-wait, .shell[data-sidebar='collapsed'] .side-live-unread, .shell[data-sidebar='collapsed'] .side-live-peer { display: none; }
 /* 折りたたんだサイドバーではグループの見出しを出さず、折りたたんだグループの点も並べる。グループの境は少しの間だけで見せる。 */
 .shell[data-sidebar='collapsed'] .side-live-grp-h { display: none; }
+.shell[data-sidebar='collapsed'] .side-hidden { margin: 0; padding: calc(var(--u) * 1) 0 0; }
+.shell[data-sidebar='collapsed'] .side-hidden .side-live-row { padding: 0; }
 .shell[data-sidebar='collapsed'] .side-live-grp-body[hidden] { display: block; }
 .shell[data-sidebar='collapsed'] .side-live-kids[hidden] { display: block; }
 .shell[data-sidebar='collapsed'] .side-live-kids { margin-left: 0; border-left: 0; }

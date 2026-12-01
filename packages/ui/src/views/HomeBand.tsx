@@ -1,4 +1,4 @@
-import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { AskCard } from './AskCard.tsx';
 import { HeldReview } from './HeldReview.tsx';
 import { GitChip } from './GitChip.tsx';
@@ -18,10 +18,14 @@ import { boxAnchor, pointAnchor, SessionMenuPop } from './sessionMenu.tsx';
 import { usePresence } from './primitives/usePresence.ts';
 import { setOrchestratorOpen } from './orchestratorOpen.ts';
 
+/** 開いてから、遅れて届いた朝の群を受け付ける長さ（ms）。 */
+const MORNING_SETTLE_MS = 3_000;
+
 /**
  * ホームのバー（試作 B）。上の細いバーに件数の錠剤を並べ、押した群だけがバーの下に引き出しで開く。
  * 錠剤は groups の並びのまま出す。群を足す（確認の要約、未解決のプロジェクト）には、presentHomeBand の extra に群を渡すだけでよい。
  * 開いている群は View の中に持つ（設計書 4.4）。はじめは Presenter の morning（朝に開く群）で、あとは利用者が決める。
+ * 開いて 3 秒の間は、錠剤に触れていなければ、遅れて届いた朝の群を開く（開いている群より並びで前の群のときだけ替える）。
  * 押した群が開き、開いている群をもう一度押すと閉じる。引き出しは 1 つずつしか開かない。
  * 0 件の群は薄いラベルにして押せない。件数が 0 になった群の引き出しは残さない。
  * searching の間は引き出しを閉じ、錠剤を件数だけのバッジにする（注記は添えない。押せない錠剤がそれを言う）。検索が終われば、元の開き方へ戻る。
@@ -36,6 +40,19 @@ export function HomeBand(props: HomeBandProps & { searching?: boolean; note?: st
   const uid = useId();
   const pills = useRef(new Map<string, HTMLButtonElement | null>());
   const [open, setOpen] = useState<string | null>(props.morning);
+  // 起動の直後は件数が数百 ms ずつ遅れて届き、最初の描画では朝の群が決まっていないことがある。
+  // 開いてから MORNING_SETTLE_MS の間は、錠剤に触れていなければ、届いた朝の群を開く。開いている群があれば、並びでそれより前の群のときだけ替える
+  // （後から届いた要対応が、先に届いたセットアップの確認より前に立つ。開いている群が 0 件になっても、後ろの群へは移らない）。
+  // それより後に届いた群は開かない（読んでいる一覧を下へずらさない）。
+  const mountedAt = useRef(Date.now());
+  const touched = useRef(false);
+  useEffect(() => {
+    if (touched.current || props.morning === null) return;
+    if (Date.now() - mountedAt.current > MORNING_SETTLE_MS) return;
+    const at = (id: string | null) => props.groups.findIndex((g) => g.id === id);
+    if (open !== null && at(open) !== -1 && at(props.morning) > at(open)) return;
+    setOpen(props.morning);
+  }, [props.morning]); // eslint-disable-line react-hooks/exhaustive-deps -- 朝の群が替わったときだけ見る
   const [foldOpen, setFoldOpen] = useState(false);
   const empty = props.groups.every((g) => g.count === 0);
   const searching = props.searching === true;
@@ -66,6 +83,7 @@ export function HomeBand(props: HomeBandProps & { searching?: boolean; note?: st
   const d = shown ?? (drawer.mounted ? lastShown.current : null);
   const leaving = drawer.leaving;
   const pick = (g: BandGroup, expanded: boolean) => {
+    touched.current = true;
     if (!expanded && shown && drawer.ref.current) switchFrom.current = drawer.ref.current.offsetHeight;
     setOpen(expanded ? null : g.id);
   };
@@ -102,7 +120,7 @@ export function HomeBand(props: HomeBandProps & { searching?: boolean; note?: st
                 </span>
               )}
               {/* 閉じるのは記号だけにする。名前は読み上げとツールチップに残す。 */}
-              <button type="button" className="drawer-close" aria-label={t('home.band.collapse')} title={t('home.band.collapse')} onClick={() => { setOpen(null); pills.current.get(d.id)?.focus(); }}>
+              <button type="button" className="drawer-close" aria-label={t('home.band.collapse')} title={t('home.band.collapse')} onClick={() => { touched.current = true; setOpen(null); pills.current.get(d.id)?.focus(); }}>
                 <Icon name="chevronUp" />
               </button>
             </div>

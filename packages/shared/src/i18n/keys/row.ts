@@ -34,6 +34,8 @@ export const rowKeys = {
   'row.menu.unmute': [],
   'row.mark.muted': [],
   'row.muted.kids': ['n'],
+  'row.menu.hide': [],
+  'row.menu.unhide': [],
   'row.menu.snooze': [],
   'row.menu.unsnooze': [],
   'row.menu.snoozeNotWorking': [],

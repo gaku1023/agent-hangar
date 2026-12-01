@@ -49,6 +49,8 @@ type StateRow = {
   muted_at: number | null;
   /** 完了までスヌーズした時刻（版 75）。null ならスヌーズしていない。状態の書き込みでは触らない（setSessionSnoozed）。 */
   snoozed_at: number | null;
+  /** サイドバーで非表示にした時刻（版 83）。null なら非表示にしていない。ステータスを付けると外れる（write）。ピン留めとは排他。 */
+  hidden_at: number | null;
   updated_at: number; deleted_at: number | null; origin_device: string;
 };
 /** DTO に写すのに要る列。db/queries.ts の左結合の行も、この形に詰め直して渡す。 */
@@ -91,6 +93,9 @@ const liveRow = (db: Db, id: string) => db.prepare('select * from session_states
 function write(db: Db, deviceId: string, sessionId: string, patch: Partial<StateRow>, at = Date.now()): SessionStateDto {
   const cur = db.prepare('select * from session_states where session_id = ?').get(sessionId) as StateRow | undefined;
   const base = cur ?? { session_id: sessionId, ...CLEARED };
+  // ステータス（Done・Paused・Archived）を付けたら、非表示を外す。人の操作、確認、自動 Done のどの経路でも、再開した会話が非表示の欄に隠れないようにするためである。
+  // Active に戻す書き込み（status が null）では外さない。非表示のときだけ書く（事実の時刻を無駄に進めない）。
+  if (patch.status && cur?.hidden_at != null && !('hidden_at' in patch)) patch = { ...patch, hidden_at: null };
   // 触れた事実の時刻も書く。同期の取り込みは事実ごとに新しい方を採る（sessions/stateFacts.ts）。
   upsertShared(db, 'session_states', { ...base, ...patch, ...stampFacts(patch, at), session_id: sessionId, deleted_at: null }, deviceId, 'session_id', at);
   return toStateDto(liveRow(db, sessionId)!);
@@ -201,10 +206,23 @@ export function setSessionPlacement(db: Db, deviceId: string, sessionId: string,
  * ローカルの行は時計の進んだほかの PC が書いたことがある。クラウドは行ごとの後勝ち（packages/cloud/src/changes.ts）なので、今の時刻で書くと印や復元がその行に負ける。
  */
 export function setSessionPinned(db: Db, deviceId: string, sessionId: string, pinned: boolean, now = Date.now()): void {
-  const cur = db.prepare('select pinned_at, updated_at from session_states where session_id = ?').get(sessionId) as Pick<StateRow, 'updated_at'> & { pinned_at: number | null } | undefined;
+  const cur = db.prepare('select pinned_at, hidden_at, updated_at from session_states where session_id = ?').get(sessionId) as Pick<StateRow, 'updated_at' | 'hidden_at'> & { pinned_at: number | null } | undefined;
   // 押し直しでは書かない。留めた時刻は並びの順なので、変えると行が動く。
   if ((cur?.pinned_at ?? null) !== null === pinned) return;
-  write(db, deviceId, sessionId, { pinned_at: pinned ? now : null }, Math.max(now, (cur?.updated_at ?? 0) + 1));
+  // ピン留めは非表示と排他で、後の操作が勝つ。留めるときに、非表示だったら外す。
+  write(db, deviceId, sessionId, { pinned_at: pinned ? now : null, ...(pinned && cur?.hidden_at != null ? { hidden_at: null } : {}) }, Math.max(now, (cur?.updated_at ?? 0) + 1));
+}
+
+/**
+ * サイドバーの非表示（2026-12-02）を書く。ミュートとは別の印で、通知と未読には影響しない。
+ * ピン留めと排他で、後の操作が勝つ。非表示にするときに、ピン留めだったら外す。
+ * 押し直しでは書かない。行の updated_at の決め方はピン留めと同じ（setSessionPinned）。
+ * ステータスを付けたときに外れるのは write の中で行う。
+ */
+export function setSessionHidden(db: Db, deviceId: string, sessionId: string, hidden: boolean, now = Date.now()): void {
+  const cur = db.prepare('select pinned_at, hidden_at, updated_at from session_states where session_id = ?').get(sessionId) as Pick<StateRow, 'updated_at' | 'hidden_at'> & { pinned_at: number | null } | undefined;
+  if ((cur?.hidden_at ?? null) !== null === hidden) return;
+  write(db, deviceId, sessionId, { hidden_at: hidden ? now : null, ...(hidden && cur?.pinned_at != null ? { pinned_at: null } : {}) }, Math.max(now, (cur?.updated_at ?? 0) + 1));
 }
 
 /**

@@ -1204,6 +1204,17 @@ update session_states set candidate_return_time = '09:00' where candidate_status
 `;
 
 /**
+ * 版 83。session_states にサイドバーの非表示の時刻（hidden_at）と、その事実の時刻（hidden_changed_at）を足す（2026-12-02、会話ごとの非表示）。
+ * 非表示は利用者が決める会話の属性で、ピン留めと同じく 2 台の PC で同期するので、同じ行に置く。null は非表示にしていないこと。
+ * ミュートとは別の印で、通知と未読には影響しない。
+ * 列を足すだけなので、クラウド（Worker）にマイグレーションは要らない。
+ */
+const V83_SESSION_HIDDEN_SQL = `
+alter table session_states add column hidden_at integer;
+alter table session_states add column hidden_changed_at integer;
+`;
+
+/**
  * 版 75。session_states にスヌーズの時刻（snoozed_at）と、その事実の時刻（snoozed_changed_at）を足す（2026-11-30、完了までスヌーズ）。
  * スヌーズは利用者が決める会話の属性で、ミュートと同じく 2 台の PC で同期するので、同じ行に置く。null はスヌーズしていないこと。
  * 列を足すだけなので、クラウド（Worker）にマイグレーションは要らない。
@@ -1458,4 +1469,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 80, sql: V80_LIMIT_AUTO_RESUME_SQL },
   { version: 81, sql: V81_LAUNCH_APPROVALS_SQL },
   { version: 82, sql: V82_ON_REMINDER_SQL },
+  { version: 83, sql: V83_SESSION_HIDDEN_SQL },
 ];

@@ -4,6 +4,8 @@ import type { AreaDictionary } from '../messageSpec.ts';
 export const sidebarEn: AreaDictionary<typeof sidebarKeys> = {
   'sidebar.live.label': 'Running sessions',
   'sidebar.pins.label': 'Pinned sessions',
+  'sidebar.hidden.label': 'Hidden sessions',
+  'sidebar.hidden.head': 'Hidden',
   'sidebar.count.waiting': ', needs input {n}',
   'sidebar.count.unread': ', {n} unread',
   'sidebar.live.nest': 'Sessions started by {name}',

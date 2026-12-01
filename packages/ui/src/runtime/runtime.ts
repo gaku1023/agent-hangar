@@ -1014,6 +1014,7 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
       case 'api.detachSpawn': deps.api.detachSpawn(e.id).catch(fail); return;
       case 'api.setPinned': deps.api.setPinned(e.id, e.pinned).catch(fail); return;
       case 'api.setMuted': deps.api.setMuted(e.id, e.muted).catch(fail); return;
+      case 'api.setHidden': deps.api.setHidden(e.id, e.hidden).catch(fail); return;
       case 'api.setSnoozed': deps.api.setSnoozed(e.id, e.snoozed).catch(fail); return;
       case 'api.markUnread': deps.api.markUnread(e.id).catch(fail); return;
       case 'api.loadDuplicate':

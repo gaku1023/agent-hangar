@@ -95,6 +95,38 @@ describe('HomeBand の錠剤', () => {
 });
 
 describe('HomeBand の引き出し', () => {
+  it('開いて間もなく朝の群が届いたら、その群を開く（起動の直後は件数が遅れて届く）', () => {
+    const m = mount({ ...none, running: [running('x')] });
+    expect(screen.queryByRole('region', { name: '要対応' })).toBeNull();
+    act(() => m.rerender({ ...none, running: [running('x')], attention: [waiting('a')] }));
+    expect(screen.getByRole('region', { name: '要対応' })).toBeInTheDocument();
+  });
+
+  it('開いて間もない間は、先に届いた群より前に立つ朝の群が届けば、そちらに替える', () => {
+    const m = mount({ ...none, running: [running('x')], confirm: [todo('t')] });
+    expect(screen.getByRole('region', { name: '確認待ち' })).toBeInTheDocument();
+    act(() => m.rerender({ ...none, running: [running('x')], confirm: [todo('t')], attention: [waiting('a')] }));
+    expect(screen.getByRole('region', { name: '要対応' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '確認待ち' })).toBeNull();
+  });
+
+  it('開いて 3 秒を過ぎてから届いた朝の群は開かない（読んでいる一覧をずらさない）', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const m = mount({ ...none, running: [running('x')] });
+    now.mockReturnValue(1_000_000 + 3_001);
+    act(() => m.rerender({ ...none, running: [running('x')], attention: [waiting('a')] }));
+    expect(screen.queryByRole('region', { name: '要対応' })).toBeNull();
+    now.mockRestore();
+  });
+
+  it('錠剤を押して閉じたあとは、朝の群が届いても開かない', () => {
+    const m = mount({ ...none, running: [running('x')] });
+    fireEvent.click(pill('実行中 1'));
+    fireEvent.click(pill('実行中 1'));
+    act(() => m.rerender({ ...none, running: [running('x')], attention: [waiting('a')] }));
+    expect(screen.queryByRole('region', { name: '要対応' })).toBeNull();
+  });
+
   it('朝は、要対応の引き出しだけが開いている', () => {
     mount(busy);
     const drawer = screen.getByRole('region', { name: '要対応' });
