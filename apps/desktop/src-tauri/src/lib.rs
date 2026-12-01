@@ -2412,6 +2412,8 @@ fn reveal_main(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+    // 隠している間に変わった数を、フォーカスの有無に依らず出し直す（Windows のタスクバーのバッジ）。
+    taskbar_badge::apply(app);
     announce_gave_up(app);
 }
 
