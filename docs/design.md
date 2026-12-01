@@ -6131,8 +6131,8 @@ Home でも同じ行を同じ並びで出す。バナーの「要対応」「実
 Windows のウィンドウは標準の枠（タイトルバーと最小化、最大化、閉じるのボタン）にする。
 `titleBarStyle`、`hiddenTitle`、`trafficLightPosition` は macOS の装飾なので、`tauri.windows.conf.json` がウィンドウの定義を、それらを外して `decorations: true` にしたもので置き換える（配列は丸ごと置き換わるので、ウィンドウの名前と大きさは `tauri.conf.json` のコピーで、一致は試験で縛る）。
 Rust 側は Windows では `data-shell` の印を付けないので、ヘッダーのロゴと失敗のカードのロゴは既定の余白（16px）から始まる。
-入力待ちをウィンドウの外へ知らせるために、同じ出どころには通知を出す権限（`allow-notify-waiting`）、もう待っていない通知を外す権限（`allow-notify-prune`）、通知の許可を求める権限（`allow-notify-request`）、通知の許可の状態を読む権限（`allow-notify-status`）、Dock のバッジに数を出す権限（`core:window:allow-set-badge-count`）の 5 つだけを別に与える（`capabilities/remote-notify.json`）。
-前の 4 つはRust 側が自分で持つコマンドで、`build.rs` の AppManifest に並べたものだけが権限になる。
+入力待ちをウィンドウの外へ知らせるために、同じ出どころには通知を出す権限（`allow-notify-waiting`）、もう待っていない通知を外す権限（`allow-notify-prune`）、通知の許可を求める権限（`allow-notify-request`）、通知の許可の状態を読む権限（`allow-notify-status`）、Dock のバッジに数を出す権限（`core:window:allow-set-badge-count`）、Windows のタスクバーに数を出す権限（`allow-set-taskbar-badge`）の 6 つだけを別に与える（`capabilities/remote-notify.json`）。
+通知の 4 つと `allow-set-taskbar-badge` はRust 側が自分で持つコマンドで、`build.rs` の AppManifest に並べたものだけが権限になる。
 Rust 側の命令は 7 つだけ持つ（`src-tauri/build.rs` の一覧と `lib.rs` の `#[tauri::command]`）。
 入力待ちの知らせの 5 つ（`notify_waiting`、`notify_prune`、`notify_feed`、`notify_request`、`notify_status`）は上に書いたとおりで、フォルダ選択の `pick_folder` は新しいプロジェクトのためにページへ許し、残りの 3 つは障害のときの操作である。
 Rust 側は命令を `invoke_handler` の 1 か所でまとめて登録する。
@@ -8435,6 +8435,13 @@ Claude Code の初回の問い（テーマ、フォルダの信頼）は、越�
 - 「終了」、macOS の ⌘Q とアプリメニューの終了は、今と同じでサーバーも止める。
 - macOS は Dock のアイコンを残し、押すとウィンドウが戻る（`RunEvent::Reopen`）。Windows は、トレイのアイコンの左クリックか、2 回目の起動（single-instance）でウィンドウが戻る。
 - サーバーが自分で落ちたら起こし直す。10 分の間に 3 回まで（`RestartLimiter`）で、起こし直しが起動に失敗したときも 1 回に数える。超えたら諦め、ウィンドウが見えたとき（その場で見えていればすぐ、隠れていれば次にウィンドウを出したとき）に、確認のウィンドウで 1 度だけ知らせる。終了の手続きに入った後と、`keepRunning` がオフのときは、起こし直さない。
+
+Windows のタスクバーのバッジ：macOS の Dock のバッジに相当する数（入力待ちと未読の合計。ページの `badge` の効果が出す、Dock と同じ数）を、タスクバーのアイコンに重ねて出す。
+tao の `set_badge_count` は Windows では何も出さない（Tauri の文書も未対応とし、`set_overlay_icon` を使うよう書く）ので、ページは Windows（`clientPlatform` が `win32`）のときだけ、従来の `set_badge_count` に加えて Rust 側の命令 `set_taskbar_badge({ count })` を呼ぶ。
+Rust 側（`src-tauri/src/taskbar_badge.rs`）は数を覚え、main のウィンドウの `set_overlay_icon` で、赤い丸（トレイの印と同じ色）に白い輪郭と白い数の絵を重ねる。1〜9 はその数字、10 以上は「9+」、0 で外す。
+絵は `icons/taskbar-badge-{1..9,9plus}.png` の 10 枚（32x32、表示は 16x16）で、`include_image!` で埋め込み、フォントは同梱しない。作り直すときは `node apps/desktop/scripts/taskbar-badges.mjs` を打つ。
+ウィンドウを隠している間はタスクバーに載らないので、数は覚えておくだけにして、main のウィンドウがフォーカスを得たとき（`WindowEvent::Focused(true)`）に最新の数で出し直す。
+macOS の Dock と Linux の挙動は変えない（この命令は Windows 以外では何もしない）。設定は足さない。
 
 ログイン項目は `tauri-plugin-autostart` で、引数 `--hidden` を付けて登録する。macOS は LaunchAgent、Windows は HKCU の `...\CurrentVersion\Run`（値の名前は `Hangar`）である。登録するのは `resident_set` と、`openAtLogin` が入のときの起動だけで、ページにはプラグインの JS の命令を与えない。`--hidden` で起きたときは、`keepRunning` がオンならウィンドウを隠す。オフなら（設定が戻っていた、ファイルが消えたなど）ウィンドウを出す。起動に失敗したときは、失敗の通知が見えるようウィンドウを出す（`fail`）。
 

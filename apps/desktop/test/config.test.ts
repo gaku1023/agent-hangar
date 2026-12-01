@@ -475,12 +475,12 @@ describe('capabilities', () => {
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
     expect(c.permissions).toEqual(['core:window:allow-start-dragging', 'core:window:allow-internal-toggle-maximize']);
   });
-  // 入力待ちの知らせのために、通知を出す、もう待っていない通知を外す、通知の許可を求める、通知の許可の状態を読む、Dock のバッジに数を出すの 5 つだけを足す。
-  it('UI の出どころには、入力待ちの通知と Dock のバッジの 6 つだけ与える', () => {
+  // 入力待ちの知らせのために、通知を出す、もう待っていない通知を外す、通知の許可を求める、通知の許可の状態を読む、Dock のバッジに数を出す、Windows のタスクバーに数を出すの 6 つだけを足す。
+  it('UI の出どころには、入力待ちの通知と Dock・タスクバーのバッジの 7 つだけ与える', () => {
     const c = cap('remote-notify.json');
     expect(c.windows).toEqual(['main']);
     expect(c.remote).toEqual({ urls: ['http://127.0.0.1:4177/*'] });
-    expect(c.permissions).toEqual(['allow-notify-waiting', 'allow-notify-prune', 'allow-notify-feed', 'allow-notify-request', 'allow-notify-status', 'core:window:allow-set-badge-count']);
+    expect(c.permissions).toEqual(['allow-notify-waiting', 'allow-notify-prune', 'allow-notify-feed', 'allow-notify-request', 'allow-notify-status', 'core:window:allow-set-badge-count', 'allow-set-taskbar-badge']);
   });
   // 常駐の設定は、ページ（設定の「全般」）が読み書きし、入力待ちの一覧をトレイへ渡す。ウィンドウを隠す、トレイ、ログイン項目の登録はRust 側の中だけで行い、ページには権限を与えない。
   it('UI の出どころには、常駐の設定と入力待ちの一覧の 3 つだけを別に与える', () => {
@@ -648,7 +648,7 @@ describe('capabilities', () => {
   // 入力待ちの知らせの 4 つは、上の notifier.ts との突き合わせでも確かめる。
   it('Rust 側の命令の名前は、build.rs と lib.rs と UI と起動画面でそろっている', () => {
     const listed = [...(read('src-tauri/build.rs').match(/const COMMANDS: &\[&str\] = &\[([^\]]*)\]/)?.[1] ?? '').matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).sort();
-    expect(listed).toEqual(['apply_config_sync', 'approve_answer', 'approve_view', 'boot_card_shown', 'boot_probe', 'boot_state', 'cloud_join_check', 'cloud_join_poll', 'cloud_join_request', 'cloud_leave', 'cloud_revoke', 'notify_feed', 'notify_prune', 'notify_request', 'notify_status', 'notify_waiting', 'open_link', 'open_log', 'pick_folder', 'pick_node', 'resident_get', 'resident_set', 'resident_waiting', 'restart_app', 'restore_config_history', 'restore_config_sync', 'retry_boot', 'save_recovery_key', 'setup_integration', 'update_check', 'update_download', 'update_install', 'update_status']);
+    expect(listed).toEqual(['apply_config_sync', 'approve_answer', 'approve_view', 'boot_card_shown', 'boot_probe', 'boot_state', 'cloud_join_check', 'cloud_join_poll', 'cloud_join_request', 'cloud_leave', 'cloud_revoke', 'notify_feed', 'notify_prune', 'notify_request', 'notify_status', 'notify_waiting', 'open_link', 'open_log', 'pick_folder', 'pick_node', 'resident_get', 'resident_set', 'resident_waiting', 'restart_app', 'restore_config_history', 'restore_config_sync', 'retry_boot', 'save_recovery_key', 'set_taskbar_badge', 'setup_integration', 'update_check', 'update_download', 'update_install', 'update_status']);
     const defined = [...read('src-tauri/src/lib.rs').matchAll(/#\[tauri::command\]\s*(?:pub )?(?:async )?fn ([a-z_]+)/g)].map((m) => m[1]).sort();
     expect(defined).toEqual(listed);
     const ui = fs.readFileSync(path.resolve(app, '../../packages/ui/src/runtime/desktop.ts'), 'utf8');
