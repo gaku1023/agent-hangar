@@ -1,4 +1,5 @@
 import { matchesStopFilter, type SessionDto, type LiveFilter, type SearchFilter, type SearchSort, type StatusFilter, type Translate } from '@agent-hangar/shared';
+import { heldUnseen } from '../mediator/heldSeen.ts';
 import { badTokens, queryTokens, type QueryToken } from '../lib/searchTokens.ts';
 import { periodStart, usesServerSearch } from '../mediator/screen.ts';
 import type { State } from '../mediator/types.ts';
@@ -105,7 +106,8 @@ export function presentSessionList(state: State, store: Store, now: number, inPr
   // 5,000 セッションの全部の行を配信のたびに組むと、1 回の描画に数十 ms かかる。項目の state は presentSessionRow と同じ読み方である。
   const all: Facet[] = sortForList(mine).map((s) => ({ s, id: s.id, state: s.state?.status ?? null }));
   const built = new Map<string, SessionRowProps>();
-  const rowOf = (x: Facet): SessionRowProps => { let r = built.get(x.id); if (!r) { r = presentSessionRow(x.s, store, now); built.set(x.id, r); } return r; };
+  const unseen = heldUnseen(state, store);
+  const rowOf = (x: Facet): SessionRowProps => { let r = built.get(x.id); if (!r) { r = presentSessionRow(x.s, store, now, undefined, unseen); built.set(x.id, r); } return r; };
   // 見出しの件数は条件に関わらずローカルの全件で、「すべて」のタブと同じく Archived を除く。絞った結果の件数は条件の行が言う。
   const allCount = all.filter((x) => x.state !== 'archived').length;
   // 確認待ちのタブは無くなった。古い条件に proposed が残っていても、タブは「すべて」にして、行は絞らない。
@@ -148,7 +150,7 @@ export function presentSessionList(state: State, store: Store, now: number, inPr
     // 結果が到着する前の、ほかの画面の検索の名残が混ざらないように、プロジェクトの画面ではそのプロジェクトの行だけを出す。
     if (!s || (inProject !== undefined && s.projectId !== inProject)) continue;
     const first = h.snippets[0];
-    const row = presentSessionRow(s, store, now, text ? (first ? markTerms(first.text, text) : []) : undefined);
+    const row = presentSessionRow(s, store, now, text ? (first ? markTerms(first.text, text) : []) : undefined, heldUnseen(state, store));
     // 開いたら、抜粋の一致へ跳ぶ（J1）。
     // 跳び先は主線の抜粋だけから取る。seq は主線とサブエージェントで別々に振るので、サブエージェントの seq では主線の違う行に着く。
     // 主線の抜粋が無ければ跳ばずに開く。

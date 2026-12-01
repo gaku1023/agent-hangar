@@ -4,6 +4,7 @@ import { agentIconsOn, agentOfSession } from './agentIcon.ts';
 import { presentSessionMenu, type SessionMenuProps } from './sessionMenu.ts';
 import { isReturnOn, isReturnTime, overdueDays, type AgentIconKind, type AgentUsageDto, type IndexProgressDto, type LiveStatus, type Route, type SessionDto, type SessionLockDto, type StopReason, type SyncStateKind, type SyncStatusDto, type Translate, type UsageDto, liveWithLimit, quietLive, resetAtText, stopReasonOf, usageAt } from '@agent-hangar/shared';
 import type { State } from '../mediator/types.ts';
+import { heldUnseen } from '../mediator/heldSeen.ts';
 import { accountList, accountOfSession, currentAccount, hotSessions, isOrchestratorSession, interruptedSessionIds, liveSessionIds, remoteLockOf, runningSessionIds, sidebarOtherPcsOn, remoteAsideOf, remoteLiveOf, remoteReasonOf, shownReason, unreadOf, unreadSessionIds, waitingAnywhereIds, type Store } from '../store/store.ts';
 import { codexAccountIdOfSession, presentAccounts, presentAgentUsage, presentCodexAccounts, type AccountGauge, type AccountView, type AgentUsageView } from './accounts.ts';
 import { durationLabel, indexProgressLabel, relativeTime, resetsLabel } from './format.ts';
@@ -123,7 +124,7 @@ export type SideLiveRow = {
   ctx?: ContextGauge;
   /** 子を持つ行だけが持つ。open は子の列を開いているか、dots は子孫ごとの状態の丸（折りたたんだときに名前の右へ並べる）。 */
   nest?: { open: boolean; dots: NestDot[] };
-  /** 仮に進んだ質問（held）。self はこの会話が持つ（行を紫で塗る）、kid は畳んだ子孫が持つ（半分の濃さで塗る）。無ければ持たない。 */
+  /** 見ていない仮に進んだ質問（held）。self はこの会話が持つ（名前を紫にする）、kid は畳んだ子孫が持つ（名前を淡い紫にする）。無ければ持たない。 */
   held?: 'self' | 'kid' };
 /** 「実行中」のグループ。key はプロジェクトの id で、未分類は空の文字列。waiting は入力待ちの行の数（折りたたんだ見出しに出す）。 */
 /**
@@ -308,7 +309,7 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   const current = state.screen.name === 'session' ? state.screen.id : null;
   const icons = agentIconsOn(store);
   const local = runningSessionIds(store);
-  const heldIds = new Set(store.heldAsks.map((h) => h.sessionId));
+  const heldIds = heldUnseen(state, store);
   const rowOf = (id: string): SideLiveRow => {
     const r = baseRowOf(id);
     return heldIds.has(id) ? { ...r, held: 'self' } : r;

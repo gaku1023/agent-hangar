@@ -14,6 +14,7 @@ import { linkRepairStep } from './linkRepair.ts';
 import { setupStep } from './setup.ts';
 import { liveStep, settleWaiting } from './live.ts';
 import { returnStep } from './returnDue.ts';
+import { heldSeenStep } from './heldSeen.ts';
 import { noticesStep } from './notices.ts';
 import { notifyStep } from './notify.ts';
 import { updateStep } from './update.ts';
@@ -45,7 +46,7 @@ import type { Store } from '../store/store.ts';
 export type { State, Input, Effect, Step } from './types.ts';
 
 export function initialState(): State {
-  return { screen: { name: 'booting' }, overlay: { kind: 'none' }, connection: 'connecting', reconnectAttempt: 0, staleSince: null, nextRetryAt: null, sessionView: {}, search: { text: '', filter: {}, page: 1 }, pageSize: PAGE_SIZE_DEFAULT, searchSort: 'match', launch: { kind: 'idle' }, launchPrep: null, contextShorts: [], tryNows: [], modelMissings: [], wakeGlow: [], waitingSeen: [], waitingBare: [], waitingKeys: [], waitingCarried: [], unreadSeen: 0, seenAsked: null, unreadKept: null, returnSeen: [], promote: { kind: 'idle' }, projectCreate: { kind: 'idle' }, accountAdd: { kind: 'idle' }, linkRepair: { detail: null, working: false, error: null }, toasts: [], arrivedProjects: [], phoneLaunches: [], history: { back: false, forward: false }, sidebarCollapsed: false, sidebarWidth: SIDEBAR_WIDTH_DEFAULT, sidebarOrder: [], panes: emptyPanes(), orchestratorOpen: false, orchestratorWidth: ORCH_WIDTH_DEFAULT, orchSeenAsked: null, sidebarFolded: [], projectRailFolded: {}, noticesRead: [], diskShortToasted: false, opencodeVersionSeen: null, codexVersionSeen: null, newSessionDraft: null, newSessionSent: false, launchSent: null, launchPrefs: {}, waitingToasts: [], nextToastId: 1, settingsSave: {}, copied: null, muxCheck: 'idle', setupRunning: null, todoUndo: [], resumeQueue: { queued: [], active: [], failed: {} } };
+  return { screen: { name: 'booting' }, overlay: { kind: 'none' }, connection: 'connecting', reconnectAttempt: 0, staleSince: null, nextRetryAt: null, sessionView: {}, search: { text: '', filter: {}, page: 1 }, pageSize: PAGE_SIZE_DEFAULT, searchSort: 'match', launch: { kind: 'idle' }, launchPrep: null, contextShorts: [], tryNows: [], modelMissings: [], wakeGlow: [], waitingSeen: [], waitingBare: [], waitingKeys: [], waitingCarried: [], unreadSeen: 0, seenAsked: null, unreadKept: null, returnSeen: [], heldSeen: [], promote: { kind: 'idle' }, projectCreate: { kind: 'idle' }, accountAdd: { kind: 'idle' }, linkRepair: { detail: null, working: false, error: null }, toasts: [], arrivedProjects: [], phoneLaunches: [], history: { back: false, forward: false }, sidebarCollapsed: false, sidebarWidth: SIDEBAR_WIDTH_DEFAULT, sidebarOrder: [], panes: emptyPanes(), orchestratorOpen: false, orchestratorWidth: ORCH_WIDTH_DEFAULT, orchSeenAsked: null, sidebarFolded: [], projectRailFolded: {}, noticesRead: [], diskShortToasted: false, opencodeVersionSeen: null, codexVersionSeen: null, newSessionDraft: null, newSessionSent: false, launchSent: null, launchPrefs: {}, waitingToasts: [], nextToastId: 1, settingsSave: {}, copied: null, muxCheck: 'idle', setupRunning: null, todoUndo: [], resumeQueue: { queued: [], active: [], failed: {} } };
 }
 
 function pushToast(state: State, level: 'info' | 'error', message: string, holdMs?: number): State {
@@ -138,12 +139,14 @@ function storeChanged(prev: State, store: Store): Step {
   const seen = seenStep(live.state, store, true);
   // 統括のパネルを開いている間は、統括の会話の未読も同じく既読にする。
   const orchSeen = orchestratorSeenStep(seen.state, store, true);
+  // 開いて見ているセッションに仮に進んだ質問が届いたら、すぐ見たことにする。
+  const held = heldSeenStep(orchSeen.state, store);
   // Store から消えたセッションのペインは外す。
-  const pruned = prunePanes(orchSeen.state, store);
+  const pruned = prunePanes(held.state, store);
   // どちらも動かなかったら、整え（settled）を通さずそのまま返す。
   // ストアは本文が伸びるたびに変わるので、そのたびにカードを触ると、無関係な更新でカードが動いてしまう。
-  if (pruned === state && waiting.effects.length === 0 && live.effects.length === 0 && seen.effects.length === 0 && orchSeen.effects.length === 0) return { state, effects: [] };
-  return settled(state, { state: pruned, effects: [...waiting.effects, ...live.effects, ...seen.effects, ...orchSeen.effects] }, store);
+  if (pruned === state && waiting.effects.length === 0 && live.effects.length === 0 && seen.effects.length === 0 && orchSeen.effects.length === 0 && held.effects.length === 0) return { state, effects: [] };
+  return settled(state, { state: pruned, effects: [...waiting.effects, ...live.effects, ...seen.effects, ...orchSeen.effects, ...held.effects] }, store);
 }
 
 /**
@@ -155,8 +158,12 @@ function settled(prev: State, r: Step, store: Store): Step {
   const state = followScreen(prev.screen, settlePhoneLaunches(settleWaiting(r.state), store, r.effects));
   // 分割の木か操作中が変わったら、1 回だけ保存する（mediator/panes.ts）。
   // 並べたペインの端末の接続も、木と画面に合わせる（同じ所）。
-  const effects = savePanes(prev, state, paneTerminals(prev, state, r.effects));
-  return fetchDirsOnOpen(prev, state === r.state && effects === r.effects ? r : { state, effects });
+  const panes = savePanes(prev, state, paneTerminals(prev, state, r.effects));
+  // 会話を開いたら、その会話の仮に進んだ質問を見たことにする（mediator/heldSeen.ts）。
+  const held = prev.screen === state.screen ? null : heldSeenStep(state, store);
+  const next = held && held.state !== state ? held.state : state;
+  const effects = held && held.effects.length > 0 ? [...panes, ...held.effects] : panes;
+  return fetchDirsOnOpen(prev, next === r.state && effects === r.effects ? r : { state: next, effects });
 }
 
 /**

@@ -1,7 +1,6 @@
 /* ヘッダーの「任せる」（views/AwayButton.tsx）。点灯中は紫。色の切り替えは --dur。 */
 .header .btn.away { flex: 0 0 auto; position: relative; color: var(--ink-2); transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
 .header .btn.away[aria-pressed='true'] { background: var(--held); color: #ffffff; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--held) 60%, transparent); }
-.header .btn.away[data-held='true']:not([aria-pressed='true']) { background: var(--held-soft); color: var(--held); }
 .header .btn.away[aria-pressed='true']:hover { background: var(--held); filter: brightness(1.05); }
 .header .btn.away:has(> [data-folded]) { justify-content: center; width: var(--row-h); padding: 0; }
 /* 輪は、答え待ちで時計が進んでいる間だけ置く。総量を duration、経過を負の delay にして線形に満たす（インラインの style）。 */

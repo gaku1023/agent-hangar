@@ -14,6 +14,7 @@ import { cleanSidebarFolded, cleanSidebarOrder, cleanSidebarWidth, SIDEBAR_FOLDE
 import { PROJECT_RAIL_KEY, readProjectRailFolded } from '../mediator/projectRail.ts';
 import { NOTIFY_KEY, notifyKeep } from '../mediator/notify.ts';
 import { dueReturnKeys, nextReturnAt, readReturnSeen, RETURN_SEEN_KEY } from '../mediator/returnDue.ts';
+import { HELD_SEEN_KEY, readHeldSeen } from '../mediator/heldSeen.ts';
 import { readWaitingNotified, WAITING_NOTIFIED_KEY } from '../mediator/live.ts';
 import { noQuestionText } from '../presenters/home.ts';
 import { daysLabel } from '../presenters/retention.ts';
@@ -1331,6 +1332,8 @@ export function createRuntime(deps: RuntimeDeps): Runtime {
         projectRailFolded: readProjectRailFolded(deps.storage.get(PROJECT_RAIL_KEY)),
         // 知らせ終えた戻る時点。開き直しても同じ時点を 2 度知らせない。
         returnSeen: readReturnSeen(deps.storage.get(RETURN_SEEN_KEY)),
+        // 見た仮に進んだ質問。開き直しても、見た会話の名前を紫に戻さない。
+        heldSeen: readHeldSeen(deps.storage.get(HELD_SEEN_KEY)),
         // 開き直す前に残した入力待ちの鍵。同じ入力待ちを、開き直しで知らせ直さない（mediator/live.ts）。
         waitingCarried: readWaitingNotified(deps.storage.get(WAITING_NOTIFIED_KEY)),
         // ベルの既読の鍵。事実が変われば鍵も変わるので、残っていても古い版の鍵が行を隠すことはない。
