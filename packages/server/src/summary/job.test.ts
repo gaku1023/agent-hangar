@@ -221,7 +221,7 @@ describe('事後の要約からの状態の提案', () => {
   });
   it('paused の戻る日は、書いたときのローカルの暦から数える', async () => {
     await runWith(proposing({ status: 'paused', note: '本番で確かめる', returnInDays: 3 }));
-    expect(getSessionState(db, alphaId)?.candidate).toMatchObject({ status: 'paused', note: '本番で確かめる', returnOn: '2026-10-04', source: 'post_hoc' });
+    expect(getSessionState(db, alphaId)?.candidate).toMatchObject({ status: 'paused', note: '本番で確かめる', returnOn: '2026-10-04', returnTime: '09:00', onReminder: 'resume', source: 'post_hoc' });
   });
   it('日数の無い paused の提案は書かない（2026-11-30）', async () => {
     await runWith(proposing({ status: 'paused', note: '本番で確かめる', returnInDays: null }));
