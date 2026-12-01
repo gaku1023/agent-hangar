@@ -302,6 +302,7 @@ export type ApiClient = {
   setPinned(sessionId: string, pinned: boolean): Promise<void>;
   setMuted(sessionId: string, muted: boolean): Promise<void>;
   setSnoozed(sessionId: string, snoozed: boolean): Promise<void>;
+  setHidden(sessionId: string, hidden: boolean): Promise<void>;
   launchSettings(sessionId: string): Promise<SessionLaunchSettingsDto>;
   /** プロジェクトの指示とメモリ。あるファイルだけが来る。 */
   instructions(projectId: string): Promise<InstructionsDto>;
@@ -583,6 +584,7 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     setPinned: (sessionId, pinned) => post(`/api/sessions/${sessionId}/pin`, { pinned }),
     setMuted: (sessionId, muted) => post(`/api/sessions/${sessionId}/mute`, { muted }),
     setSnoozed: (sessionId, snoozed) => post(`/api/sessions/${sessionId}/snooze`, { snoozed }),
+    setHidden: (sessionId, hidden) => post(`/api/sessions/${sessionId}/hide`, { hidden }),
     launchSettings: (sessionId) => call(`/api/sessions/${sessionId}/launch-settings`),
     instructions: (projectId) => call(`/api/projects/${projectId}/instructions`),
     openInstruction: (projectId, kind, once) => post(`/api/projects/${projectId}/instructions/open`, { kind, ...(once ? { once } : {}) }),

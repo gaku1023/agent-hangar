@@ -2,7 +2,7 @@ import { formatRoute } from '@agent-hangar/shared';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useEmit } from '../action/chain.tsx';
-import type { NavItem, SideLiveGroup, SideLiveProps, SideLiveRow } from '../presenters/shell.ts';
+import type { NavItem, SideHiddenProps, SideLiveGroup, SideLiveProps, SideLiveRow } from '../presenters/shell.ts';
 import { AgentIcon } from './primitives/AgentIcon.tsx';
 import { pillName } from '../lib/pcName.ts';
 import { Icon, type IconName } from './primitives/Icon.tsx';
@@ -22,6 +22,7 @@ import { paneDrag } from './paneDrag.ts';
 import { measureRows, pinFlight, slideRows } from './pinSlide.ts';
 import { useCurrentSlide } from './currentSlide.ts';
 import { spawnFoldKey } from '../presenters/spawnTree.ts';
+import { hiddenOpenAction } from '../presenters/sidebarHidden.ts';
 import { PeerMark } from './PeerOrigin.tsx';
 import { setOrchestratorOpen, useOrchestratorOpen } from './orchestratorOpen.ts';
 import type { OrchestratorNavProps } from '../presenters/orchestrator.ts';
@@ -519,13 +520,19 @@ function LiveSection(props: { live: SideLiveProps }) {
   const measureEnd = () => { const el = scroll.current; if (el) setAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 1); };
   useLayoutEffect(measureEnd);
   // 開いている間に行が消えたら（ほかの場所で止めた、Claude が自分で終わった）、開いていたことも忘れる。同じ行がまた現れたときに、勝手に開き直さないためである。
-  const gone = menu !== null && !props.live.rows.some((r) => r.id === menu.id) && !props.live.pins.some((r) => r.id === menu.id);
+  const gone = menu !== null && !props.live.rows.some((r) => r.id === menu.id) && !props.live.pins.some((r) => r.id === menu.id) && !(props.live.hidden?.rows ?? []).some((r) => r.id === menu.id);
   useEffect(() => { if (gone) setMenu(null); }, [gone]);
   const { live } = props;
   // 最後の行が消えたあとも、グループが折りたたみ終わるまでは描く。
   const groupMotion = useMotionList(live.groups, (g) => g.key, GROUP_MOTION);
   // ピンの段。入れ物ごと出入りさせ、最後の行が外れたら折りたたむ。
   const pinBlock = useMotionList(live.pins.length > 0 ? ['pins'] : [], (k) => k, PIN_BLOCK_MOTION);
+  // 非表示の欄。ピンの段と同じく入れ物ごと出入りさせる。最後の 1 件を外したあとも、折りたたみ終わるまでは直前の中身で描く。
+  const hidden = live.hidden && live.hidden.count > 0 ? live.hidden : null;
+  const hiddenBlock = useMotionList(hidden ? ['hidden'] : [], (k) => k, PIN_BLOCK_MOTION);
+  const lastHidden = useRef<SideHiddenProps | null>(null);
+  if (hidden) lastHidden.current = hidden;
+  const hiddenShown = hidden ?? lastHidden.current;
   const section = useRef<HTMLElement>(null);
   // スヌーズから戻った行は、入力待ちになったときと同じ光を 1 度だけ出す。行は戻った描画で出てくる（growIn）ので、描いた後に探して光らせる。
   const snoozedKey = (live.snoozed ?? []).join('\n');
@@ -558,9 +565,9 @@ function LiveSection(props: { live: SideLiveProps }) {
     if (section.current) slideRows(section.current, f.before, f.moved);
   });
   // 選択の行が替わったら、背景を前の行から滑らせる（押した直後で、両方の行が見えているときだけ）。
-  useCurrentSlide(section, [...live.pins, ...live.rows].find((r) => r.current)?.id ?? null);
-  if (live.count === 0 && groupMotion.list.length === 0 && pinBlock.list.length === 0) return null;
-  const menuRow = menu ? live.rows.find((r) => r.id === menu.id) ?? live.pins.find((r) => r.id === menu.id) ?? null : null;
+  useCurrentSlide(section, [...live.pins, ...live.rows, ...(live.hidden?.rows ?? [])].find((r) => r.current)?.id ?? null);
+  if (live.count === 0 && groupMotion.list.length === 0 && pinBlock.list.length === 0 && hiddenBlock.list.length === 0) return null;
+  const menuRow = menu ? live.rows.find((r) => r.id === menu.id) ?? live.pins.find((r) => r.id === menu.id) ?? (live.hidden?.rows ?? []).find((r) => r.id === menu.id) ?? null : null;
   const closeMenu = (how: MenuCloseHow) => {
     const id = menu?.id;
     setMenu(null);
@@ -678,6 +685,16 @@ function LiveSection(props: { live: SideLiveProps }) {
           );
         })}
       </div>
+      {hiddenBlock.list.map(({ key, leaving }) => hiddenShown && (
+        <div key={key} ref={hiddenBlock.ref(key)} className="side-hidden" role="group" aria-label={t('sidebar.hidden.label')} data-leaving={leaving ? 'true' : undefined} inert={leaving || undefined}>
+          <button type="button" className="side-live-grp-h side-hidden-h" aria-expanded={hiddenShown.open} onClick={() => emit(hiddenOpenAction(!hiddenShown.open))}>
+            <span className="side-live-grp-chev" aria-hidden="true"><Icon name="chevron" /></span>
+            <span className="side-live-grp-name">{t('sidebar.hidden.head')}</span>
+            <span className="side-hidden-count num">{hiddenShown.count}</span>
+          </button>
+          <RowList rows={hiddenShown.rows} menuId={menu?.id ?? null} openMenu={(id, at) => setMenu({ id, at })} blocked={false} static />
+        </div>
+      ))}
       {menuRow && menu && <SessionMenuPop key={menuRow.id} menu={menuRow.menu} at={menu.at} onClose={closeMenu} />}
     </section>
   );
