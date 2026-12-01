@@ -2786,6 +2786,10 @@ tmux -L hangar new-session -d -s hangar-<runShort> -c <cwd> -- \
 JSON には Bearer トークンが入るので、文字列で渡すと claude の argv に載り、同じ利用者の権限で動く任意のプロセスが `ps` から 64 桁を読めてしまう。
 ファイルは `~/.agent-hangar/mcp/<sessionId>.json` に置き、run が終わったときに消す。
 消し損ねたものは、次の起動と起動時の回復のときに、生きている run のぶんを残して落とす。
+ただし、会話が Claude Code のバックグラウンドのジョブ（`/bg`）として動き続けているときは、run が終わっても設定と秘密を消さない。
+ジョブの記録 `<CLAUDE_CONFIG_DIR>/jobs/<jobId>/state.json` の `state` が `stopped`、`failed`、`done` 以外で、`sessionId` がその会話の Claude の ID と一致するものを、動いているジョブと見る（`provider/claude-code/process/jobState.ts`）。
+掃除も、動いているジョブの `respawnFlags` が指す設定ファイルと、そのジョブの会話の秘密を残す。
+記録は、どのアカウントのディレクトリ（最初のアカウントは `~/.claude`）の `jobs` も読む。`claude agents --json` はプロセスの起動が要り、`respawnFlags` も持たないので使わない。
 `--settings` には hook の設定（`provider/claude-code/launch/hookSettings.ts`）を書いた 0600 のファイルを渡し、`--mcp-config` の直後に置く。
 中身は AskUserQuestion の前（`PreToolUse`）と後（`PostToolUse`、取り消しは `PostToolUseFailure`）の hook と、全部のツールの許可の確認（`PermissionRequest`、matcher は `*`）の hook で、hangar のスクリプト `~/.agent-hangar/bin/hangar-hook.mjs`（`launch/hookScript.ts`）をサーバ自身の node で起動する。
 許可の確認の hook は、許可待ちの確認と通知に、何の許可か（ツールと命令）を出すために受け取る（「止まっている理由」の節）。
@@ -4492,6 +4496,7 @@ MCP クライアントには、`hangar mcp install` と `--mcp-config` がヘッ
 引数は `ps -ww -o command=` で同じ機械の誰にでも読めるためである。
 run を起動するときの `--mcp-config` には、JSON の文字列ではなく `~/.agent-hangar/mcp/<sessionId>.json`（権限 0600）のパスを渡し、run の終了でそのファイルを消す。
 消し損ねた分は、次の起動と起動時の回復で、生きている run のもの以外をまとめて消す。
+会話がバックグラウンドのジョブとして動き続けている間は、そのファイルと秘密を残す（「tmux による起動」の `--mcp-config` の段落）。
 statusline のスニペットは、`~/.agent-hangar/statusline-header`（権限 0600）に置いた `Authorization: Bearer <トークン>` の 1 行を `curl -H @<ファイル>` で読む。
 `-H @<ファイル>` は中身をヘッダの行として読むので、curl の argv にはファイルの名前しか出ない。
 この書き方は curl 7.55 以降にある。
@@ -7551,7 +7556,7 @@ MCP の登録の有無は `~/.claude.json` の `mcpServers.hangar` を読んで�
    ページから受け取るのは、決まった対象の名前（`packages/shared/src/setup.ts` の `SETUP_TARGETS`）と世代の名前、戻す先の対象の名前（`claude`、`codex`、`opencode`、`agents-skills`。省くと `claude`）だけで、Rust 側が形を確かめる（`approve.rs` の `RESTORE_TARGETS`）。
    戻す先の対象は CLI の `--target` にそのまま渡り、`hangar config restore <世代> --target <対象> --plan --json` と `--yes --json --expect <指紋> --target <対象>` を走らせる。
 2. Rust 側が CLI に見立てを出させる（連携は `--dry-run --json`、設定の同期は `--plan --json`）。何も書かない。
-   見立てが「済んでいる」（`noop`。登録済み、入っていない）か「書けない」（`blocked`。Windows のシェル連携、zsh でない、tmux が無い、スクリプトが無い、壊れた JSON など）なら、ウィンドウを開かずに理由の鍵（`code`）つきで返し、画面が知らせる。
+   見立てが「済んでいる」（`noop`。登録済み、入っていない）か「書けない」（`blocked`。zsh でない、PowerShell が無い、実行ポリシーで profile を読めない、tmux が無い、スクリプトが無い、壊れた JSON など）なら、ウィンドウを開かずに理由の鍵（`code`）つきで返し、画面が知らせる。
 3. Rust 側が自分のウィンドウ（ラベル `approve`）を開き、Rust 側に同梱したページ `loading/approve.html` に見立てを見せる。このページはサーバを通らない。
 4. 利用者がそのウィンドウで書き込みのボタンを押したときだけ、Rust 側が CLI の `--yes --json --expect <指紋>`（適用は `--order` も）を走らせる。
    CLI は書く直前に見立てを作り直し、指紋が見せたときと違えば、何も書かずに `changed` で断る。
@@ -7596,7 +7601,7 @@ CLI の見立ての形は `packages/cli/src/setupPlan.ts`（連携）と `sync/c
 
 ブラウザで開いた画面は書き込まない。Rust 側が無いので、ボタンの代わりに、その旨とターミナルで打つコマンドを出す。
 アプリから起動する CLI には `SHELL` が無いことがあるので、シェル連携のログインシェルは `SHELL` が無ければ利用者の記録（`os.userInfo().shell`）から読む。
-Windows では、シェル連携は使えない（W1、2026-10-10 の決定のまま）。MCP の書く先は `%USERPROFILE%\.claude.json` になる。ステータスラインは、スクリプトが `.ps1` のとき PowerShell の行を入れる（「使用量」の節）。
+Windows のシェル連携は PowerShell の profile に足す（「外のターミナルのセッション」の節。2026-12-02 に W1 の決定を改めた）。MCP の書く先は `%USERPROFILE%\.claude.json` になる。ステータスラインは、スクリプトが `.ps1` のとき PowerShell の行を入れる（「使用量」の節）。
 
 ### 入力待ちの知らせ
 
@@ -7907,7 +7912,7 @@ Claude Code は、利用上限に当たったセッションを上限が戻っ�
 2026-10-01 の夜、以前の包み方でバックグラウンドになった 3 本が上限で朝まで止まり、素の claude だった 1 本だけが自動で続いた。
 hangar の tmux の中の claude は、上限を模した中継で、予約が入り、戻った後に自分で続くことを確かめた。
 
-- **包み方（`hangar shell install`）**：`~/.zshrc` から `~/.agent-hangar/shell/claude.zsh` を読む。
+- **包み方（`hangar shell install`）**：`~/.zshrc` から `~/.agent-hangar/shell/claude.zsh` を読む（Windows は PowerShell の profile から `hangar.ps1` を読む）。
   対話で起動した `claude` は、hangar に起動を頼み（`POST /api/runs/terminal`）、返ってきた tmux のセッションにこのターミナルからつなぐ（`tmux -L hangar attach`）。
   頼むときに、作業ディレクトリ、引数、環境変数を渡す。tmux の新しいセッションはシェルの環境変数を継がないので、hangar が `tmux new-session -e` で渡す。
   渡す前に、端末に固有の変数、`HANGAR_` で始まる変数、Claude Code が子に立てる印（run の起動方法と同じ一覧）を落とす。端末が Claude Code のセッションの中から起きていると、そのセッションの印を持っているためである。
@@ -7938,6 +7943,10 @@ hangar の tmux の中の claude は、上限を模した中継で、予約が�
   attach の run の種類は resume のままにする。種類を増やすと、同期で行を受け取る古い版の端末が DB の制約で取り込めなくなる。
   attach の run の停止は、tmux を落とすのに加えて `claude stop <id>` でバックグラウンドの本体も止める。
   止まったバックグラウンドのセッション（1 時間つながれずに止まったものを含む）の再開は、`claude -r` ではなく `claude attach` で起動する。`claude agents --json --all` に載っていれば、そちらを使う。
+  バックグラウンドのサービスは、`/bg` の時の起動の引数（ジョブの記録の `respawnFlags`）のまま claude を起動し直す。hangar が起動した会話なら、そこには移した時の会話の `--mcp-config` と `--settings` のパスが入る。
+  会話が別の hangar の ID に付け替えられた後は、そのファイルが消えているか鍵が無効で、claude は `Settings file not found` で終わるか、MCP が 401 になる。
+  そこで attach の前に `respawnFlags` を読み、`~/.agent-hangar/mcp/` の直下を指すパスに、今の会話の MCP の設定（宛先と新しく発行した秘密）と hook の settings を 0600 で書く。置き場の外を指すパスとリンクには書かない。
+  記録が読めない、形が違うときは今までどおり attach し、compat の `cli` のずれ（`job-state…`）として記録する。
 
 hangar は、run とシェルタブの tmux のセッションに `LC_CTYPE=UTF-8` を渡す（呼び手が `LC_ALL` か `LC_CTYPE` を決めていればそちら）。
 tmux の新しいセッションはサーバの環境を継ぎ、.app から起動した hangar が立てたサーバには `LANG` が無い。ロケールが無いと、claude が選んだ範囲をコピーするときに日本語を読めず、Mac のクリップボードを空にする。
@@ -7952,11 +7961,13 @@ hangar は、専用の tmux サーバ（`-L hangar`）に端末のための設�
 - `S-Enter` を、hangar の run のセッション（`hangar-<id>`）でだけ ESC CR に変える。tmux は CSI u の Shift+Enter を素の CR に潰すので、Claude Code が改行と読む ESC CR を送る。シェルタブとほかのセッションには Shift+Enter のまま送る。
 2026-10-01 に、この設定の tmux へ iTerm2 からつなぎ、Shift+Enter の改行、スクロール、ドラッグでのコピーが動くことを確かめた。通知は確かめていない。
 
-各 PC の包み方の状態は `devices.shell_hook` に書いて同期する。使えない（`unsupported`）は、zsh でないか tmux が見つからないことを指す。
-Windows では包みを作らない（2026-10-10 の決定）。包みは zsh のもので、PowerShell の同じ形は壊れやすいからである。
-Windows のサーバは本体（`claude.zsh`）を置かず、`GET /api/shell-hook` は `unsupported` と `osSupported: false` を返し、設定画面はシェル連携の節ごと出さない。
-`hangar shell install` も Windows では何も書かずに断る。ほかの PC の一覧では、Windows の端末を「Windows では使えません」と書く。
-Windows で外のターミナルの claude を hangar で開くのは、引き取り（「hangar に移動」）だけである。
+各 PC の包み方の状態は `devices.shell_hook` に書いて同期する。使えない（`unsupported`）は、zsh でないか tmux（Windows は psmux）が見つからないことを指す。
+Windows では PowerShell の包みを作る（2026-12-02。以前の 2026-10-10 の決定「Windows では作らない」を改めた）。対象は Windows PowerShell 5.1 と PowerShell 7 で、cmd と Git Bash は対象外である。
+- **本体**：`<home>\shell\hangar.ps1`。サーバが起動のたびに BOM 付きの UTF-8 で書き直す（5.1 は BOM の無い UTF-8 を ANSI として読むため）。zsh の本体と同じ振る舞いで、claude、codex、opencode の関数を書く（codex と opencode は設定で入りのときだけ）。素の起動は `Get-Command <名前> -CommandType Application, ExternalScript` で実体を引いて呼ぶ（zsh の `command claude` の代わり）。引数と環境変数は base64（UTF-8）にして `POST /api/runs/terminal` へ送り、返った `tmuxName` に `psmux -L hangar attach -t =<name>` でつなぐ（5.1 は外部コマンドへの引数の内側の `"` を落とすため）。包まない条件、素通しのサブコマンドとフラグは zsh 版と同じで、フラグの一覧は `config/shellPassthrough.ts` の 1 か所から両方の本体を作る。
+- **profile**：`$PROFILE.CurrentUserCurrentHost` を powershell.exe と pwsh（あれば）に聞いて決める（OneDrive の下にありうるため固定のパスを書かない。`config/powershellProfile.ts`）。足す 1 行は ASCII だけで、`$HOME` からの相対で本体を読む。既存の profile の文字コードと改行（CRLF か LF）は変えずに追記し、UTF-16 など UTF-8 でない profile は断る。フォルダが無ければ作る。5.1 と 7 の両方の profile に足し、状態はすべてに行があるときだけ `on` にする。
+- **実行ポリシー**：`Get-ExecutionPolicy` が Restricted か AllSigned の PowerShell は profile を読まないので、足さない。すべてがそうなら `policy` の理由で断り、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を案内する。hangar は実行ポリシーを変えない。
+- `GET /api/shell-hook` の `zshrc` は、Windows では最初の profile のパスを返す。PowerShell が 1 つも見つからなければ `unsupported`。設定画面の codex と opencode の横取りの行も Windows で出す。
+外のターミナルの claude を hangar で開くには、シェル連携のほかに引き取り（「hangar に移動」）もある。
 同じ tmux に 2 つのターミナルがつないでいるとき、画面の大きさは最後につないだか大きさを変えた側に合う（tmux の `window-size latest`）。
 使用量の節には、直近 30 日の日別（日、入力トークン、出力トークン、セッション数）と、プロジェクト別（名前、トークン、推定コスト、セッション数）の 2 つの小さな表を置く。
 推定コストの列には、そのセッションの走り全体の累計であることを添える。
@@ -11936,6 +11947,7 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 設定の「Claude Code」の節に入り切りのスイッチがあり、押すと `PATCH /api/settings` の `orchestrator.enabled` だけを送る。
 
 - **保存場所：** `Shell` の右の列（`.shell[data-orch]` が 3 列目を足す）。折りたたんだ姿は丸 1 つで、色は統括の状態（作業中、待機、入力待ち、止まっている）。開閉は `localStorage` に残し、既定は折りたたむ。
+- **入力欄：** 文の行数に合わせて 8 行まで伸び、超えた分は欄の中でスクロールする。1 行のうちはマイクと送るボタンが右に並び、改行や折り返しで 2 行目に入ったら、操作を下の段の右へ移して文に全幅を使わせる（`Composer` が箱に `data-multi` を付ける）。測り方は、まず 1 段で測り、2 行目に入るなら 2 段にして測り直す。箱の高さの変化は `resizeFrom` で動かす。
 - **サイドバーの行：** サイドバーの上のナビ（ホーム、プロジェクト、予定）の予定の下に「統括」の行を 1 つ固定で置く（`views/Sidebar.tsx` の `OrchestratorNavRow`、中身は `presentOrchestratorNav`）。アイコンは Headset、右に状態の丸（パネルの丸と同じ色）と、判断待ち（入力待ちなら 1）に統括の会話の未読を足した数のバッジ（ホームの行の数と同じ組み方と見た目）。押すとパネルを開閉し、右下の丸と同じ値（`views/orchestratorOpen.ts`）を読み書きする。右下の丸も残る。統括が無効か会話が無ければ行を出さない。折りたたんだサイドバーではアイコンだけで、丸は右下、数のバッジは右上に付く。動きは、丸の色の切り替えが既存の `--dur` の transition、バッジの出入りは既存の `CountBubble`。新しい動きは足さない。
 - **一覧から外す：** 統括の会話（`role: 'orchestrator'`）は、サイドバーの「動いている」のまとまり（「未分類」を含む）とピンの段、ホームの一覧（入力待ち、実行中）に出さない（`store.ts` の `hotOrAlive` と `isOrchestratorSession`）。検索と、会話の画面への直接の移動は今までどおり。
 - **ホームの未読：** Dock のバッジは統括の未読も数えるので、ホームのバナーの未読には統括の行も出す（`presenters/home.ts` の `unreadRow`）。並びはほかの未読と同じ時刻の順で、先頭の印だけ統括の絵（`BandLead` の `orch`）にする。名前を押すと会話の画面ではなく統括のパネルを開き（`opensOrchestrator`）、パネルが開けば既読になって行が消える。前の統括の会話（作り直しや auto で切り替わる前に積んだ未読）はパネルに出ず、パネルを開いても既読にならないので、名前を押すとその会話の画面を開く（開けば既読になる）。

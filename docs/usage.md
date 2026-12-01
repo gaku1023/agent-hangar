@@ -28,7 +28,7 @@ macOS の `.app` か Windows のインストーラでインストールすると
    ターミナルでは `hangar mcp install` です。
    書き込む前に差分を表示し、バックアップを作成します（「[アプリのボタンで書くとき](#アプリのボタンで書くとき)」）。
 3. 使用量のゲージを表示したいときは、同じ「連携」の節で、ステータスラインを登録します（`hangar statusline install`）。
-4. ターミナルで実行した `claude` も hangar の画面に表示したいときは、同じ「連携」の節でシェル連携を導入します（macOS だけ。`hangar shell install`）。
+4. ターミナルで実行した `claude` も hangar の画面に表示したいときは、同じ「連携」の節でシェル連携を導入します（`hangar shell install`）。macOS は zsh の `~/.zshrc`、Windows は PowerShell（5.1 と 7）の profile に 1 行を追加します。Windows で PowerShell の実行ポリシーが Restricted か AllSigned のときは、`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` を実行してから導入します。hangar は実行ポリシーを変えません。cmd と Git Bash は対象外です。
 5. セッションを始めます。
    ⌘N で新規セッションのダイアログが開きます。
    プロジェクトの代わりに「クイックセッション」を選ぶか、⌘⇧N ですぐに始められます。

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ShellHookDto } from '@agent-hangar/shared';
-import { ensureShellScript, type ShellCodexOptions, type ShellOpencodeOptions, shellHookLine, shellHookState, shellInstallCommand, shellWrapOsSupported, shellWrapSupported, zshrcPath } from './shellHook.ts';
+import { cachedShellProfiles, type ShellProfile } from './powershellProfile.ts';
+import { ensureShellScript, type ShellCodexOptions, type ShellOpencodeOptions, shellHookLine, shellHookState, shellInstallCommand, shellKindFor, shellWrapOsSupported, shellWrapSupported, zshrcPath } from './shellHook.ts';
 import { which } from './tools.ts';
 
 /**
@@ -28,7 +29,9 @@ export type ShellWrapDeps = {
   bundledHangar: string | null;
   /** 試験が ~/.zshrc の場所を差し替える口。 */
   zshrc?: () => string;
-  /** 動いている OS。試験が差し替える。Windows では包みを作らない。 */
+  /** 試験が PowerShell の profile を差し替える口。Windows だけが使う。 */
+  profiles?: () => ShellProfile[];
+  /** 動いている OS。試験が差し替える。Windows は PowerShell の包みを作る。 */
   platform?: NodeJS.Platform;
   errorLog?: (...a: unknown[]) => void;
 };
@@ -37,30 +40,35 @@ export type ShellWrapDeps = {
  * 外のターミナルで起動した claude を hangar で開けるようにする包みの、サーバの側の持ち場。
  * 包み方の本体は hangar の版と揃える。~/.zshrc の 1 行はこのファイルを読むだけなので、更新はここで行き渡る。
  * 本体には実際に待ち受けているポートと tmux のパスを埋め込むので、listen の後に書き、tmux のパスが変われば書き直す。
- * ~/.zshrc は読むだけで、書き換えない。
+ * ~/.zshrc（Windows は PowerShell の profile）は読むだけで、書き換えない。
  */
 export function createShellWrap(deps: ShellWrapDeps): { write(): void; installCommand(): string; hook(): ShellHookDto } {
   const platform = deps.platform ?? process.platform;
   const installCommand = (): string => shellInstallCommand({ hangarOnPath: which('hangar'), bundledHangar: deps.bundledHangar, platform });
   const osSupported = shellWrapOsSupported(platform);
+  const kind = shellKindFor(platform);
+  const profiles = (): ShellProfile[] => (deps.profiles ?? (() => cachedShellProfiles()))();
   return {
     write() {
-      // Windows では包みを作らないので、zsh の本体も置かない。
       if (!osSupported) return;
       try {
         const host = deps.host === '0.0.0.0' || deps.host === '::' ? '127.0.0.1' : deps.host;
-        ensureShellScript(deps.home, { url: `http://${host}:${deps.port}`, tokenFile: path.join(deps.home, 'token'), tmuxPath: deps.tmuxPath(), subcommands: deps.subcommands(), opencode: deps.opencode?.() ?? null, codex: deps.codex?.() ?? null });
+        ensureShellScript(deps.home, { url: `http://${host}:${deps.port}`, tokenFile: path.join(deps.home, 'token'), tmuxPath: deps.tmuxPath(), kind, subcommands: deps.subcommands(), opencode: deps.opencode?.() ?? null, codex: deps.codex?.() ?? null });
       } catch (e) {
         (deps.errorLog ?? console.error)('[shell] 包み方の本体を書けませんでした', e instanceof Error ? e.message : e);
       }
     },
     installCommand,
     // 包めるかは tmux を実行できるかで見る。ファイルを見るだけなので、毎回測る。
-    // osSupported が偽（Windows）なら、画面はシェル連携の節ごと出さない。
+    // Windows は、PowerShell が 1 つも見つからなければ使えない。profile は 5.1 と 7 の両方で、すべてに行があるときだけ on。
     hook() {
-      const shellSupported = shellWrapSupported(deps.tmuxPath(), platform);
-      const zshrc = (deps.zshrc ?? zshrcPath)();
-      return { state: shellHookState(zshrc, shellSupported), zshrc, line: shellHookLine(deps.home), command: installCommand(), osSupported };
+      let shellSupported = shellWrapSupported(deps.tmuxPath(), platform);
+      let files: string[];
+      if (kind === 'powershell') {
+        files = profiles().map((p) => p.file);
+        if (files.length === 0) shellSupported = false;
+      } else files = [(deps.zshrc ?? zshrcPath)()];
+      return { state: shellHookState(files, shellSupported), zshrc: files[0] ?? '', line: shellHookLine(deps.home, undefined, kind), command: installCommand(), osSupported };
     },
   };
 }

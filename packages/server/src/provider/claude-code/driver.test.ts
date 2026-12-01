@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { LiveSessionDto } from '@agent-hangar/shared';
 import { agentsOf } from '../../agent/agents.ts';
@@ -164,5 +167,56 @@ describe('Claude の driver の許可と質問、追記の面', () => {
   it('追記の段は区切りを足さずに順につないで --append-system-prompt に渡す', () => {
     const argv = plan({ kind: 'start', id: 'u1' }, { ...base, instructions: [{ key: 'body', text: 'A\n' }, { key: 'status', text: 'B\n' }, { key: 'live', text: 'C\n' }] });
     expect(valueOf(argv, '--append-system-prompt')).toBe('A\nB\nC\n');
+  });
+});
+
+describe('Claude の driver の attach（バックグラウンドのジョブ）', () => {
+  it('起動し直しの先が無ければ、claude attach <jobId> だけを返し、何も書かない', () => {
+    const hookSettings = vi.fn(() => undefined);
+    const p = driverWith({ files: { mcpConfig: vi.fn(() => mcpConfigPath), hookSettings } }).attachPlan(BIN, 'abcd1234', {});
+    expect(p.argv).toEqual([BIN, 'attach', 'abcd1234']);
+    expect(hookSettings).not.toHaveBeenCalled();
+  });
+  it('respawnFlags の指す MCP の設定と settings に、今の会話の宛先と鍵、hook を 0600 で書く', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-drv-attach-'));
+    try {
+      const mcpFile = path.join(home, 'mcp', 'old-a.json');
+      const settingsFile = path.join(home, 'mcp', 'old-a.settings.json');
+      const d = driverWith({ home, files: undefined });
+      const p = d.attachPlan(BIN, 'abcd1234', {}, {
+        targets: { mcpConfig: mcpFile, settings: settingsFile },
+        spec: { hangarSessionId: 'new-b', mcp: { url: 'http://127.0.0.1:4177/mcp/s/new-b', secret: 'sec-b' }, permissions: { allow: ['a'], deny: ['b'] } },
+      });
+      expect(p.argv).toEqual([BIN, 'attach', 'abcd1234']);
+      const cfg = JSON.parse(fs.readFileSync(mcpFile, 'utf8'));
+      expect(cfg.mcpServers.hangar).toEqual({ type: 'http', url: 'http://127.0.0.1:4177/mcp/s/new-b', headers: { Authorization: 'Bearer sec-b' } });
+      const st = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+      expect(st.hooks.PreToolUse[0].hooks[0].args).toEqual(['/home/.agent-hangar/hooks/hook.mjs', mcpFile]);
+      expect(st.permissions).toEqual({ allow: ['a'], deny: ['b'] });
+      if (process.platform !== 'win32') {
+        expect(fs.statSync(mcpFile).mode & 0o777).toBe(0o600);
+        expect(fs.statSync(settingsFile).mode & 0o777).toBe(0o600);
+      }
+      // 今の会話の名前のファイルは作らない。起動し直しの先だけを書く。
+      expect(fs.existsSync(path.join(home, 'mcp', 'new-b.json'))).toBe(false);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+  it('書けなければ report に渡し、attach は止めない', () => {
+    const report = vi.fn();
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hangar-drv-attach-'));
+    try {
+      // mcp をファイルにしておくと、その下には書けない。
+      fs.writeFileSync(path.join(home, 'mcp'), '');
+      const p = driverWith({ home, files: undefined, report }).attachPlan(BIN, 'abcd1234', {}, {
+        targets: { mcpConfig: path.join(home, 'mcp', 'a.json') },
+        spec: { hangarSessionId: 'b', mcp: { url: 'u', secret: 's' } },
+      });
+      expect(p.argv).toEqual([BIN, 'attach', 'abcd1234']);
+      expect(report).toHaveBeenCalledWith('respawn-config', expect.any(Error));
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 });

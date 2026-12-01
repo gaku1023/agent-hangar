@@ -14,6 +14,8 @@ import { ensureSession, findSession } from '../indexer/write.ts';
 import { DEFAULT_INJECTION_PARTS, renderCodexInjectionEntries, renderInjectionEntries, renderOpencodeInjectionEntries, type InjectionParts } from '../launch/injection.ts';
 import { remoteControlName } from '../provider/claude-code/launch/remoteControl.ts';
 import { pruneMcpConfigs, removeMcpConfig } from '../provider/claude-code/launch/mcpConfig.ts';
+import { listUnfinishedJobs, mcpRespawnTargets, readJobState, type JobState } from '../provider/claude-code/process/jobState.ts';
+import type { AttachRespawn } from '../provider/claude-code/driver.ts';
 import { ARGV_INLINE_MAX, commandBytes, runCommand, shellTabCommand } from '../launch/command.ts';
 import { RUN_DROPPED_ENV } from '../launch/env.ts';
 import { needsShell } from '../platform/exec.ts';
@@ -809,8 +811,11 @@ export class RunManager {
     this.loginWatches.delete(runId);
     const run = getRun(this.db, runId)!;
     // claude はもう居ない。秘密の入った設定ファイルを残さず、秘密そのものも無効にする。
-    removeMcpConfig(this.deps.home, run.sessionId);
-    revokeMcpSecret(this.db, run.sessionId);
+    // ただし、その会話がバックグラウンドのジョブとして動き続けているなら残す（/bg で移った claude は、この run が閉じても同じ設定と鍵で動く）。
+    if (!this.hasUnfinishedJob(run.sessionId)) {
+      removeMcpConfig(this.deps.home, run.sessionId);
+      revokeMcpSecret(this.db, run.sessionId);
+    }
     // 包みが読む前に終わった run の秘密の環境も残さない。
     removeSecretEnv(this.deps.home, runId);
     // 画面が閉じた（exited、lost）なら、エージェントの側の後始末を driver に頼む（opencode は作業を interrupt し serve を止める。Claude は何もしない）。
@@ -1249,7 +1254,7 @@ export class RunManager {
     const account = extra.account !== undefined ? this.accounts.resolve(extra.account) : this.accounts.lastUsed(s.id);
     const bin = this.claudeBin();
     const job = this.procs().listJobs(bin)?.find((j) => j.sessionId === s.provider_session_id) ?? null;
-    if (job) return this.launch({ sessionId: s.id, cwd, kind: 'resume', plan: (env) => this.claude.attachPlan(bin, job.id, env), params: { projectId: s.project_id ?? undefined }, env: extra.env, account, createFolder });
+    if (job) return this.launch({ sessionId: s.id, cwd, kind: 'resume', plan: (env) => this.claude.attachPlan(bin, job.id, env, this.attachRespawn(s, cwd, job.id, env)), params: { projectId: s.project_id ?? undefined }, env: extra.env, account, createFolder });
     // claude -r <uuid> は、cwd が前と違っても、どのプロジェクトのディレクトリにある本文でも見つけて、その本文に書き足す（Claude Code 2.1 で確かめた）。
     const base = this.baseInput(s.id, s.project_id, cwd, {}, s.id, { account, env: extra.env, userArgs: extra.args });
     const driver = this.agentOf(s);
@@ -1505,6 +1510,7 @@ export class RunManager {
    * 同じセッションに他のターミナルが同時につないでいてもよい。
    * run の種類は resume にする。種類を増やすと、同期で行を受け取る古い版の端末が DB の制約で取り込めなくなる。
    * 注入する指示と MCP の設定は付けない。`claude attach` はそれを受け取らないからである。
+   * 代わりに、ジョブの起動し直しの引数が指す設定ファイルへ今の会話の設定を書く（attachRespawn）。
    */
   attach(sessionId: string): LaunchResult {
     const s = this.session(sessionId);
@@ -1514,7 +1520,7 @@ export class RunManager {
     if (!l?.background) throw new RunError(409, msg('run.attach.notBackground'));
     const bin = this.claudeBin();
     const jobId = l.background.jobId;
-    return this.launch({ sessionId: s.id, cwd: s.cwd, kind: 'resume', plan: (env) => this.claude.attachPlan(bin, jobId, env), params: { projectId: s.project_id ?? undefined }, account: this.accounts.lastUsed(s.id) });
+    return this.launch({ sessionId: s.id, cwd: s.cwd, kind: 'resume', plan: (env) => this.claude.attachPlan(bin, jobId, env, this.attachRespawn(s, s.cwd, jobId, env)), params: { projectId: s.project_id ?? undefined }, account: this.accounts.lastUsed(s.id) });
   }
 
   /**
@@ -1833,15 +1839,59 @@ export class RunManager {
     }
   }
 
-  /** 生きている run のもの以外の MCP 設定と秘密を落とす。掃除の失敗で起動を止めない。 */
-  private pruneMcpConfigs(aliveSessionIds: string[]): void {
+  /**
+   * attach の前に書く起動し直しの設定（driver の AttachRespawn）。書く先が無ければ undefined で、今までどおり attach する。
+   * Claude Code のバックグラウンドのサービスは、/bg の時の起動の引数（respawnFlags）のまま claude を起動し直す。
+   * そこには前の会話（付け替える前の hangar の ID）の設定のパスが入っていて、そのファイルは消えているか、鍵が無効になっている。
+   * そこで、そのパスのうち hangar の MCP の置き場の中を指すものに、今の会話の宛先と新しい鍵を書く。
+   * ジョブの記録はアカウントのディレクトリ（env の CLAUDE_CONFIG_DIR、最初のアカウントは claudeDir）の jobs にある。
+   * 読めない、形が違うときは、compat の cli のずれとして記録する。
+   */
+  private attachRespawn(s: { id: string; project_id: string | null }, cwd: string, jobId: string, env: Record<string, string>): AttachRespawn | undefined {
+    const r = readJobState(env.CLAUDE_CONFIG_DIR || this.deps.claudeDir, jobId);
+    if ('drift' in r) {
+      this.deps.compat?.note({ contract: 'cli', value: r.drift, version: null });
+      return undefined;
+    }
+    const targets = mcpRespawnTargets(r.job.respawnFlags, this.deps.home);
+    if (!targets.mcpConfig && !targets.settings) return undefined;
+    // 宛先、鍵、統括の permissions は、通常の起動と同じ組み立て（baseInput）から取る。鍵はここで新しく発行する。
+    const spec = this.baseInput(s.id, s.project_id, cwd, {});
+    return { targets, spec: { hangarSessionId: spec.hangarSessionId, mcp: spec.mcp, ...(spec.permissions ? { permissions: spec.permissions } : {}) } };
+  }
+
+  /** どのアカウントのディレクトリでも、終わっていないバックグラウンドのジョブ。読めなければ空にする。 */
+  private unfinishedJobs(): JobState[] {
     try {
-      pruneMcpConfigs(this.deps.home, aliveSessionIds);
+      return listUnfinishedJobs(this.accounts.claudeConfigDirs());
+    } catch (e) {
+      console.error('[runs] could not read background job records', e instanceof Error ? e.message : e);
+      return [];
+    }
+  }
+
+  /** その Claude Code の会話が、終わっていないバックグラウンドのジョブとして動いているか。 */
+  private hasUnfinishedJob(sessionId: string): boolean {
+    if (this.providerOf(sessionId) !== DEFAULT_AGENT) return false;
+    const psid = (this.db.prepare('select provider_session_id from sessions where id = ?').get(sessionId) as { provider_session_id: string } | undefined)?.provider_session_id;
+    return !!psid && this.unfinishedJobs().some((j) => j.sessionId === psid);
+  }
+
+  /**
+   * 生きている run のもの以外の MCP 設定と秘密を落とす。掃除の失敗で起動を止めない。
+   * 終わっていないバックグラウンドのジョブが起動し直しに使う設定ファイル（respawnFlags の指す名前）と、そのジョブの会話の秘密は残す。
+   */
+  private pruneMcpConfigs(aliveSessionIds: string[]): void {
+    const jobs = this.unfinishedJobs();
+    const jobFileIds = jobs.flatMap((j) => Object.values(mcpRespawnTargets(j.respawnFlags, this.deps.home)).map((p) => path.basename(p).split('.')[0]!));
+    const jobSessionIds = jobs.flatMap((j) => (j.sessionId ? (this.db.prepare('select id from sessions where provider_session_id = ?').all(j.sessionId) as { id: string }[]).map((r) => r.id) : []));
+    try {
+      pruneMcpConfigs(this.deps.home, [...aliveSessionIds, ...jobFileIds]);
     } catch (e) {
       console.error('[runs] MCP 設定の掃除に失敗しました', e instanceof Error ? e.message : e);
     }
     try {
-      pruneMcpSecrets(this.db, aliveSessionIds);
+      pruneMcpSecrets(this.db, [...aliveSessionIds, ...jobSessionIds]);
     } catch (e) {
       console.error('[runs] MCP の秘密の掃除に失敗しました', e instanceof Error ? e.message : e);
     }
