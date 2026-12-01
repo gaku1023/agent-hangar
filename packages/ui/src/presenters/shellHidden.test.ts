@@ -85,6 +85,12 @@ describe('メニューの非表示の項目', () => {
   it('非表示中は解除の項目になる', () => {
     expect(entries(session('s', { hiddenAt: 3 })).find((e) => e.key === 'hide')).toMatchObject({ label: 'サイドバーの非表示を解除する', send: { type: 'session.hide', id: 's', hidden: false } });
   });
+  it('非表示の親の子では、親の印を外す解除の項目になる', () => {
+    const p = session('p', { hiddenAt: 3 });
+    const k = session('k', { spawnedBy: 'p' });
+    const list = sessionMenuEntries(t, presentSessionMenu(storeWith([p, k]), k, t));
+    expect(list.find((e) => e.key === 'hide')).toMatchObject({ label: 'サイドバーの非表示を解除する', send: { type: 'session.hide', id: 'p', hidden: false } });
+  });
   it('両方の印が立っていれば、新しい方の項目だけが効く', () => {
     const pin = entries(session('s', { pinnedAt: 9, hiddenAt: 3 }));
     expect(pin.find((e) => e.key === 'pin')).toMatchObject({ label: 'ピン留めを解除する' });

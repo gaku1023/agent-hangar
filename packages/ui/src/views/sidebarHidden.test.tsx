@@ -12,7 +12,7 @@ afterEach(cleanup);
 const menuOf = (id: string, over: Partial<SessionMenuProps> = {}): SessionMenuProps => ({ id, name: `name-${id}`, status: null, resumeHere: null, stop: null, moveBlocked: null, ...over });
 const row = (id: string, over: Partial<SideLiveRow> = {}): SideLiveRow => ({ id, name: `name-${id}`, live: 'busy', aside: false, reason: null, waited: null, current: false, menu: menuOf(id), ...over });
 const live = (hidden: SideHiddenProps | undefined, rows: SideLiveRow[] = [row('a')]): SideLiveProps => ({ count: rows.length, ids: rows.map((r) => r.id), rows, groups: rows.length ? [{ key: '', name: 'g', open: true, waiting: 0, rows }] : [], pins: [], hidden });
-const hid = (over: Partial<SideHiddenProps> = {}): SideHiddenProps => ({ count: 2, open: false, rows: [row('w', { live: 'waiting', menu: menuOf('w', { hidden: true }) })], ...over });
+const hid = (over: Partial<SideHiddenProps> = {}): SideHiddenProps => ({ count: 2, open: false, rows: [row('w', { live: 'waiting', menu: menuOf('w', { hidden: 'w' }) })], ...over });
 const mount = (props: SideLiveProps) => {
   const onAction = vi.fn<(i: UiAction) => void>();
   render(<ActionRoot onAction={onAction}><Sidebar nav={[]} foot={[]} collapsed={false} live={props} /></ActionRoot>);
@@ -67,7 +67,7 @@ describe('非表示の欄（Sidebar）', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'session.hide', id: 'w', hidden: false });
   });
   it('起動元の下の行は入れ子（depth）のまま並ぶ', () => {
-    mount(live(hid({ open: true, rows: [row('p', { menu: menuOf('p', { hidden: true }), nest: { open: true, dots: [{ live: 'busy', aside: false, reason: null }] } }), row('k', { depth: 1 })] })));
+    mount(live(hid({ open: true, rows: [row('p', { menu: menuOf('p', { hidden: 'p' }), nest: { open: true, dots: [{ live: 'busy', aside: false, reason: null }] } }), row('k', { depth: 1 })] })));
     const items = box()!.querySelectorAll('.side-live-row');
     expect([...items].map((e) => e.getAttribute('data-id'))).toEqual(['p', 'k']);
     expect(box()!.querySelector('.side-live-nest .side-live-row[data-id="k"]')).not.toBeNull();
