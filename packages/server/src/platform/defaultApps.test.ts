@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { pathToFileURL } from 'node:url';
 import type { Exec, ExecResult } from '../external/open.ts';
-import { appNameOf, browserOpenCommand, createDefaultApps, exeOfCommand, parseRegValue, parseMacAppPath, safeProgId } from './defaultApps.ts';
+import { appNameOf, extOfTarget, safeFileDescription, browserOpenCommand, createDefaultApps, exeOfCommand, parseRegValue, parseMacAppPath, safeProgId } from './defaultApps.ts';
 
 const ok = (stdout: string): ExecResult => ({ code: 0, stdout, stderr: '' });
 const ng: ExecResult = { code: 1, stdout: '', stderr: 'x' };
@@ -101,7 +101,6 @@ describe('createDefaultApps', () => {
     const a = createDefaultApps({ exec, platform: 'win32' });
     expect(await a.browser()).toEqual({ id: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', name: 'Microsoft Edge' });
     expect(calls[0]).toEqual(['reg', 'query', 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoiceLatest', '/s', '/v', 'ProgId']);
-    expect(await a.osDefault('C:\\a.pdf')).toBeNull();
   });
   it('Windows：ProgId の形が悪ければ null', async () => {
     const exec = vi.fn<Exec>(async () => ok('    ProgId    REG_SZ    A\\B\r\n'));
@@ -113,5 +112,76 @@ describe('createDefaultApps', () => {
     expect(exec.mock.calls[0]!.slice(0, 2)).toEqual(['xdg-settings', ['get', 'default-web-browser']]);
     const bad = vi.fn<Exec>(async () => ok('../../x\n'));
     expect(await createDefaultApps({ exec: bad, platform: 'linux' }).browser()).toBeNull();
+  });
+});
+
+describe('Windows：拡張子の既定のアプリ名', () => {
+  const EXE = 'C:\\Program Files\\Adobe\\Reader\\AcroRd32.exe';
+  const cmdOut = (exe: string) => ok(`\r\nHKEY_CLASSES_ROOT\\X\\shell\\open\\command\r\n    (Default)    REG_SZ    "${exe}" "%1"\r\n`);
+  const progOut = (id: string) => ok(`HKEY_CURRENT_USER\\X\\UserChoice\r\n    ProgId    REG_SZ    ${id}\r\n`);
+  const fake = (o: { choice?: ExecResult; hkcr?: ExecResult; command?: ExecResult; desc?: ExecResult }) => {
+    const calls: string[][] = [];
+    const exec = vi.fn<Exec>(async (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (cmd === 'powershell') return o.desc ?? ok('Adobe Acrobat\r\n');
+      const key = args[1] ?? '';
+      if (key.includes('FileExts')) return o.choice ?? ng;
+      if (/^HKCR\\\.[a-z0-9]+$/.test(key)) return o.hkcr ?? ng;
+      return o.command ?? cmdOut(EXE);
+    });
+    return { exec, calls };
+  };
+  it('extOfTarget / safeFileDescription は形の悪い値を落とす', () => {
+    expect(extOfTarget('C:\\a\\B.PDF')).toBe('.pdf');
+    expect(extOfTarget('C:\\a\\noext')).toBeNull();
+    expect(extOfTarget('C:\\a\\x.p d')).toBeNull();
+    expect(safeFileDescription(' Adobe Acrobat\r\n')).toBe('Adobe Acrobat');
+    expect(safeFileDescription('')).toBeNull();
+  });
+  it('UserChoice の ProgId → command の exe → FileDescription を表示名にする', async () => {
+    const { exec, calls } = fake({ choice: progOut('Acrobat.Document.DC') });
+    const a = createDefaultApps({ exec, platform: 'win32' });
+    expect(await a.osDefault('C:\\a\\b.pdf')).toEqual({ name: 'Adobe Acrobat' });
+    expect(calls[0]).toEqual(['reg', 'query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.pdf\\UserChoice', '/v', 'ProgId']);
+    expect(calls[1]![1]).toBe('query');
+    expect(calls[1]![2]).toBe('HKCR\\Acrobat.Document.DC\\shell\\open\\command');
+    expect(calls[2]![0]).toBe('powershell');
+    expect(calls[2]!.join(' ')).toContain(EXE);
+  });
+  it('UserChoice が無ければ HKCR\\.ext の既定値を使う', async () => {
+    const { exec, calls } = fake({ hkcr: ok('HKEY_CLASSES_ROOT\\.txt\r\n    (Default)    REG_SZ    txtfile\r\n') });
+    expect(await createDefaultApps({ exec, platform: 'win32' }).osDefault('C:\\a.txt')).toEqual({ name: 'Adobe Acrobat' });
+    expect(calls[1]).toEqual(['reg', 'query', 'HKCR\\.txt', '/ve']);
+  });
+  it('FileDescription が空なら exe のファイル名（拡張子なし）', async () => {
+    const { exec } = fake({ choice: progOut('P'), desc: ok('\r\n') });
+    expect(await createDefaultApps({ exec, platform: 'win32' }).osDefault('C:\\a.pdf')).toEqual({ name: 'AcroRd32' });
+  });
+  it('AppX、exe が取れない、ProgId が無いときは null で、PowerShell を呼ばない', async () => {
+    const appx = fake({ choice: progOut('AppXabc123') });
+    expect(await createDefaultApps({ exec: appx.exec, platform: 'win32' }).osDefault('C:\\a.pdf')).toBeNull();
+    expect(appx.calls.some((c) => c[0] === 'powershell')).toBe(false);
+    const noexe = fake({ choice: progOut('P'), command: ok('    (Default)    REG_SZ    "C:\\x\\run.bat" %1\r\n') });
+    expect(await createDefaultApps({ exec: noexe.exec, platform: 'win32' }).osDefault('C:\\a.pdf')).toBeNull();
+    const none = fake({});
+    expect(await createDefaultApps({ exec: none.exec, platform: 'win32' }).osDefault('C:\\a.pdf')).toBeNull();
+    expect(await createDefaultApps({ exec: none.exec, platform: 'win32' }).osDefault('C:\\noext')).toBeNull();
+  });
+  it('同じ拡張子は覚え、期限が切れたら引き直す', async () => {
+    const { exec } = fake({ choice: progOut('P') });
+    let now = 0;
+    const a = createDefaultApps({ exec, platform: 'win32', now: () => now });
+    await a.osDefault('C:\\a.pdf');
+    const n = exec.mock.calls.length;
+    await a.osDefault('D:\\other\\b.PDF');
+    expect(exec.mock.calls.length).toBe(n);
+    now += 10 * 60_000;
+    await a.osDefault('C:\\a.pdf');
+    expect(exec.mock.calls.length).toBe(n * 2);
+  });
+  it('exe の場所に引用符などがあれば PowerShell に渡さず、ファイル名で答える', async () => {
+    const { exec, calls } = fake({ choice: progOut('P'), command: cmdOut("C:\\it's\\Foo.exe") });
+    expect(await createDefaultApps({ exec, platform: 'win32' }).osDefault('C:\\a.pdf')).toEqual({ name: 'Foo' });
+    expect(calls.some((c) => c[0] === 'powershell')).toBe(false);
   });
 });
