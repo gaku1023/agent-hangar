@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import type { AgentDriver, LaunchPlan, LaunchSpec, LiveSource, SessionMode } from '../../agent/types.ts';
 import { claudeAsks } from './hooks/asks.ts';
 import { buildClaudeArgs } from './launch/args.ts';
-import { writeHookSettings, type HookSettingsInput } from './launch/hookSettings.ts';
-import { writeMcpConfig } from './launch/mcpConfig.ts';
+import { hookSettingsJson, writeHookSettings, type HookSettingsInput } from './launch/hookSettings.ts';
+import { mcpConfigJson, writeMcpConfig, writePrivateFile } from './launch/mcpConfig.ts';
 import type { ProcOps } from './process/procs.ts';
 import { RegistryWatcher, watchDir, type IsGone } from './registry.ts';
 import type { CompatSink } from './compat/types.ts';
@@ -16,7 +16,7 @@ import type { LaunchMode, LiveSession } from './types.ts';
  * このディレクトリから hangar の層（launch/、runs/）を読まないよう、hook のスクリプトの場所と外す変数の一覧は呼び手が渡す。
  * live は状態の面（claudeLiveSource で作る）。driver の live としてそのまま出し、止めるときにバックグラウンドの id を引くのにも使う。
  * transcript はトランスクリプトの面（transcript/source.ts の claudeTranscriptSource で作る）。driver の transcript としてそのまま出す。
- * report は、hook の設定を書けなかったときと、バックグラウンドのセッションを止められなかったときに呼ぶ（起動も停止も止めない）。
+ * report は、hook の設定を書けなかったとき、バックグラウンドのセッションを止められなかったとき、attach の前に起動し直しの設定を書けなかったときに呼ぶ（起動も停止も止めない）。
  * files は、設定のファイルを書く口。試験で差し替える。
  */
 export type ClaudeDriverDeps = {
@@ -31,7 +31,7 @@ export type ClaudeDriverDeps = {
   live: ClaudeLiveSource;
   transcript: ClaudeTranscriptSource;
   procs: () => Pick<ProcOps, 'runClaude'>;
-  report: (what: 'hook-settings' | 'stop', e: unknown) => void;
+  report: (what: 'hook-settings' | 'stop' | 'respawn-config', e: unknown) => void;
   files?: { mcpConfig?: typeof writeMcpConfig; hookSettings?: (home: string, sessionId: string, o: HookSettingsInput) => string | undefined };
 };
 
@@ -90,8 +90,21 @@ export function claudeLiveSource(o: { claudeDir: string; pollMs: number; idleMs:
 export type ClaudeDriver = AgentDriver & {
   readonly live: ClaudeLiveSource;
   readonly transcript: ClaudeTranscriptSource;
-  /** バックグラウンドのサービスが持つセッションに `claude attach` でつなぐ。Claude にしか無い起動し方なので、境界の型には無い。 */
-  attachPlan(bin: string, jobId: string, env: Record<string, string>): LaunchPlan;
+  /**
+   * バックグラウンドのサービスが持つセッションに `claude attach` でつなぐ。Claude にしか無い起動し方なので、境界の型には無い。
+   * respawn を渡せば、attach の前に、ジョブの起動し直しの引数（respawnFlags）が指すファイルへ今の会話の MCP の設定と hook の settings を書く。
+   */
+  attachPlan(bin: string, jobId: string, env: Record<string, string>, respawn?: AttachRespawn): LaunchPlan;
+};
+
+/**
+ * attach の前に書く起動し直しの設定。
+ * targets は respawnFlags のうち hangar の MCP の置き場の中を指すパス（process/jobState.ts の mcpRespawnTargets）。
+ * spec は今の会話の宛先と鍵、統括の permissions で、通常の起動（launch.plan）と同じ中身を書く。
+ */
+export type AttachRespawn = {
+  targets: { mcpConfig?: string; settings?: string };
+  spec: Pick<LaunchSpec, 'hangarSessionId' | 'mcp' | 'permissions' | 'readDirs'>;
 };
 
 /** Claude Code の driver。起動、状態、トランスクリプト、許可と質問、追記の 5 つの面を持つ。 */
@@ -108,6 +121,26 @@ export function createClaudeDriver(deps: ClaudeDriverDeps): ClaudeDriver {
     } catch (e) {
       deps.report('hook-settings', e);
       return undefined;
+    }
+  };
+
+  /**
+   * daemon は respawnFlags をそのまま渡して claude を起動し直すので、そのパスに今の会話の設定を置く。
+   * 前の会話の設定が消えていると claude は `Settings file not found` で終わり、残っていても前の鍵は無効で MCP が 401 になるからである。
+   * MCP の設定の先が無いときは、hook の参照先に今の会話の名前の設定を書く。
+   * 書けなくても attach は止めない。今までと同じ attach になるだけである。
+   */
+  const writeRespawn = ({ targets, spec }: AttachRespawn): void => {
+    try {
+      let mcpPath: string | undefined;
+      if (targets.mcpConfig) mcpPath = writePrivateFile(targets.mcpConfig, mcpConfigJson(spec.mcp.url, spec.mcp.secret));
+      if (targets.settings) {
+        mcpPath ??= files.mcpConfig(deps.home, spec.hangarSessionId, spec.mcp.url, spec.mcp.secret);
+        const input: HookSettingsInput = { node: deps.nodeBin(), script: deps.hookScript(), mcpConfigPath: mcpPath, ...(spec.permissions ? { permissions: spec.permissions } : {}), ...(spec.readDirs?.length ? { additionalDirectories: spec.readDirs } : {}) };
+        writePrivateFile(targets.settings, hookSettingsJson(input));
+      }
+    } catch (e) {
+      deps.report('respawn-config', e);
     }
   };
 
@@ -164,7 +197,8 @@ export function createClaudeDriver(deps: ClaudeDriverDeps): ClaudeDriver {
     asks: claudeAsks,
     // 追記は起動の引数（--append-system-prompt）でだけ渡せる。動いている会話の指示は差し替えられない。
     instructions: { when: 'launch' },
-    attachPlan(bin, jobId, env) {
+    attachPlan(bin, jobId, env, respawn) {
+      if (respawn) writeRespawn(respawn);
       return { argv: [bin, 'attach', jobId], env: {}, unset: unsetFor(deps.droppedEnv, env) };
     },
   };
