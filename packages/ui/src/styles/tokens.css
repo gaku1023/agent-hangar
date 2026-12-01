@@ -27,8 +27,8 @@
   --limit-soft: #e9edf5;
   --ended: #9a968e;
   /* 仮に進んでいる（推奨の案で進め、利用者の見直しを待つ）。「任せる」の点灯と、ホームの仮に進んだ質問の色。 */
-  --held: #9333ea;
-  --held-soft: #f3e8ff;
+  --held: #8b3fd9;
+  --held-soft: #f1e6fd;
   /* 今の context の量の輪と label（サイドバーの行、状態の行）。段階は黄と赤で、灰はまだ余裕のあること。 */
   --ctx-ring: #a3abc2;
   --ctx-track: #e1e5ef;

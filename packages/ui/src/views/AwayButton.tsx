@@ -37,7 +37,7 @@ export function AwayButton(props: AwayProps) {
   }, [props.on]);
   const ring = props.ring;
   return (
-    <button type="button" className="btn away" data-away-toggle="" aria-pressed={props.on} data-held={props.held ? 'true' : undefined} aria-label={t('header.away.label')} onClick={() => emit({ type: 'away.toggle' })}>
+    <button type="button" className="btn away" data-away-toggle="" aria-pressed={props.on} aria-label={t('header.away.label')} onClick={() => emit({ type: 'away.toggle' })}>
       <Icon name="away" />
       <span className="away-label" aria-hidden="true" data-fold-at={foldAt('away-label')}>{t('header.away.label')}</span>
       {ring && (

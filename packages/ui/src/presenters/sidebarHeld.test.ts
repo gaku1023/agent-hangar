@@ -26,6 +26,12 @@ describe('サイドバーの仮に進んだ会話', () => {
     expect(rows.find((r) => r.id === 'a')!.held).toBe('self');
     expect(rows.find((r) => r.id === 'b')!.held).toBeUndefined();
   });
+  it('見た質問だけの会話と、開いている会話は持たない', () => {
+    const store = storeOf([session('a', { live: 'busy' }), session('b', { live: 'idle' })], [held('a'), held('b')]);
+    const rows = presentShell({ ...initialState(), sidebarOrder: ['a', 'b'], heldSeen: ['h-a'], screen: { name: 'session', id: 'b' } as never }, store, NOW).live.rows;
+    expect(rows.find((r) => r.id === 'a')!.held).toBeUndefined();
+    expect(rows.find((r) => r.id === 'b')!.held).toBeUndefined();
+  });
   it('held が消えたら印も消える', () => {
     const store = storeOf([session('a', { live: 'busy' })], []);
     expect(presentShell(initialState(), store, NOW).live.rows[0]!.held).toBeUndefined();
@@ -50,5 +56,11 @@ describe('一覧の仮に進んだ会話', () => {
     const store = storeOf([a, b], [held('a')]);
     expect(presentSessionRow(a, store, NOW).held).toBe(true);
     expect(presentSessionRow(b, store, NOW).held).toBeUndefined();
+  });
+  it('見ていない会話の集合を渡すと、それに従う', () => {
+    const a = session('a');
+    const store = storeOf([a], [held('a')]);
+    expect(presentSessionRow(a, store, NOW, undefined, new Set()).held).toBeUndefined();
+    expect(presentSessionRow(a, store, NOW, undefined, new Set(['a'])).held).toBe(true);
   });
 });

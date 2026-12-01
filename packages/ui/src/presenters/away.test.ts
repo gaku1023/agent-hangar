@@ -36,9 +36,4 @@ describe('presentAway（ヘッダーの「任せる」）', () => {
     const away = { on: false, since: null, by: null, deferAt: 5000 };
     expect(presentAway(store({ away, settings: settings({ enabled: true, minutes: 0 }) }), 1000)!.ring).toBeNull();
   });
-  it('仮に進んだ質問が残っていれば held を持つ（消灯でも淡い紫にする）', () => {
-    const away = { on: false, since: null, by: null, deferAt: null };
-    const h = { id: 'h1', sessionId: 's1', deviceId: 'd1', questions: [], context: null, by: 'away', at: 1 };
-    expect(presentAway(store({ away, settings: settings(), heldAsks: [h] }), 1000)).toEqual({ on: false, ring: null, held: true });
-  });
 });

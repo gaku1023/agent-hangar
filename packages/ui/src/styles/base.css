@@ -249,17 +249,9 @@ a:hover { text-decoration: underline; }
 .side-live-row[data-interrupted='true'] .dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ended); }
 .side-live-row[data-interrupted='true'] .side-live-name { color: var(--ink-3); }
 .side-live-row[data-returning='true'] .dot { background: var(--st-paused); box-shadow: none; }
-/* 仮に進んだ質問を持つ会話（held）。行を紫で塗り、文字を白にする。点の席は白く抜き、顔は白い線で囲んで紫の上でも読めるようにする。畳んだ起動元（kid）は淡い紫。 */
-.side-live-row[data-held] { transition: background var(--dur-state) var(--ease-state), color var(--dur-state) var(--ease-state); }
-.side-live-row[data-held='self'], .side-live-row[data-held='self']:hover, .side-live-row[data-held='self'][data-menu='true'] { background: var(--held); color: #ffffff; }
-.side-live-row[data-held='self']:hover { filter: brightness(1.06); }
-.side-live-row[data-held='self'][aria-current='page']::before { background: var(--held); box-shadow: inset 0 0 0 2px #ffffff, 0 3px 10px -3px color-mix(in srgb, var(--held) 70%, transparent); }
-.side-live-row[data-held='self'] .side-live-name, .side-live-row[data-held='self'] .side-live-wait, .side-live-row[data-held='self'] .side-live-return, .side-live-row[data-held='self'] .side-live-cut { color: #ffffff; }
-.side-live-row[data-held='self'] .side-live-seat::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: #ffffff; z-index: -1; }
-.side-live-row[data-held='self'] .side-live-unread { box-shadow: 0 0 0 1.5px #ffffff; }
-.side-live-row[data-held='self'] .side-live-agent svg { filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff) drop-shadow(0 -1px 0 #ffffff); }
-.side-live-row[data-held='kid'], .side-live-row[data-held='kid']:hover { background: color-mix(in srgb, var(--held) 22%, #ffffff); }
-.side-live-row[data-held='kid'][aria-current='page']::before { background: color-mix(in srgb, var(--held) 22%, #ffffff); }
+/* 見ていない仮に進んだ質問を持つ会話（held）。名前を紫にする（試作 held-forms の 2）。畳んだ起動元（kid）は子孫が持つときで、淡い紫。行の面と点には触れない。 */
+.side-live-row[data-held='self'] .side-live-name { color: var(--held); font-weight: 700; }
+.side-live-row[data-held='kid'] .side-live-name { color: color-mix(in srgb, var(--held) 60%, var(--ink-2)); }
 .side-live-row[data-returning='true'] .side-live-name { color: var(--ink-2); }
 .side-live-return { flex: none; font-size: var(--fs-xs); font-weight: 600; color: color-mix(in srgb, var(--st-paused) 70%, var(--ink)); white-space: nowrap; }
 .side-live-cut { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); white-space: nowrap; }
@@ -434,9 +426,8 @@ a:where(.btn) { color: inherit; }
 .row:hover { transition-duration: var(--dur-instant); }
 .row:hover { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 .row[aria-selected='true'] { background: var(--accent-soft); }
-/* 仮に進んだ質問を持つ会話。一覧は白い読む面なので、塗らずに淡い紫の面にする（サイドバーと同じ色相）。 */
-.row[data-held='true'] { background: var(--held-soft); }
-.row[data-held='true']:hover { background: color-mix(in srgb, var(--held) 14%, var(--surface)); }
+/* 見ていない仮に進んだ質問を持つ会話。一覧も名前を紫にする（サイドバーと同じ）。 */
+.row[data-held='true'] .row-name { color: var(--held); }
 .cell { overflow: hidden; text-overflow: ellipsis; }
 .cell-right { text-align: right; }
 
