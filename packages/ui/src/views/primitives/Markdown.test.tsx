@@ -34,7 +34,17 @@ describe('Markdown のパスの右クリック', () => {
     const file = container.querySelector('a.md-path[data-kind="file"]')!;
     const notPrevented = fireEvent.contextMenu(file, { clientX: 30, clientY: 50 });
     expect(notPrevented).toBe(false);
-    expect(menu).toHaveBeenCalledWith({ x: 30, y: 50, sessionId: 's1', path: PDF });
+    expect(menu).toHaveBeenCalledWith(expect.objectContaining({ x: 30, y: 50, sessionId: 's1', path: PDF }));
+  });
+  it('メニューを出している間はそのパスに地の色を残し、閉じたら外す', async () => {
+    const menu = vi.fn();
+    const { container } = setup(menu);
+    await vi.waitFor(() => expect(container.querySelectorAll('a.md-path')).toHaveLength(3));
+    const file = container.querySelector('a.md-path[data-kind="file"]')!;
+    fireEvent.contextMenu(file, { clientX: 30, clientY: 50, metaKey: true });
+    expect(file.hasAttribute('data-held')).toBe(true);
+    act(() => { (menu.mock.calls[0]![0] as { onClose: () => void }).onClose(); });
+    expect(file.hasAttribute('data-held')).toBe(false);
   });
   it('フォルダと実行するファイルでは、何も足さない（ブラウザ既定のメニューも止めない）', async () => {
     const menu = vi.fn();

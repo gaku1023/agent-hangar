@@ -24,6 +24,8 @@ export type OpenMenuInput = {
   remember(ext: string, to: LocalPathOpenWith): void;
   doc?: Document;
   rememberMs?: number;
+  /** 閉じたとき（押した、外を押した、Esc、時間切れ、次のメニューに替わった）に 1 度呼ぶ。 */
+  onClose?: () => void;
 };
 
 export function showOpenMenu(o: OpenMenuInput): () => void {
@@ -88,6 +90,7 @@ export function showOpenMenu(o: OpenMenuInput): () => void {
     doc.removeEventListener('pointerdown', away, true);
     doc.removeEventListener('keydown', esc, true);
     void fadeOut(menu).then(() => menu.remove());
+    o.onClose?.();
   }
   doc.body.append(menu);
   growIn(menu);
@@ -105,14 +108,14 @@ export type OpenMenuDeps = {
 
 /**
  * 右クリックの口。そのファイルの今の開き先とアプリの名前をサーバに聞いて、メニューを出す。
- * 拡張子が無いパス（サーバが ext を返さない）と、聞くのに失敗したときは、何も出さない。
+ * 拡張子が無いパス（サーバが ext を返さない）と、聞くのに失敗したときは、何も出さない（onClose はすぐ呼ぶ）。
  * 開くのは localPath.open（withApp 付き）、覚えさせるのは settings.update の openWith（os は null で外す）。
  */
-export function createOpenMenu(deps: OpenMenuDeps): (o: { x: number; y: number; sessionId: string; path: string }) => Promise<void> {
-  return async ({ x, y, sessionId, path }) => {
+export function createOpenMenu(deps: OpenMenuDeps): (o: { x: number; y: number; sessionId: string; path: string; onClose?: () => void }) => Promise<void> {
+  return async ({ x, y, sessionId, path, onClose }) => {
     let targets: OpenTargetsDto;
-    try { targets = await deps.api.openTargets(sessionId, path); } catch { return; }
-    if (targets.ext === null) return;
+    try { targets = await deps.api.openTargets(sessionId, path); } catch { onClose?.(); return; }
+    if (targets.ext === null) { onClose?.(); return; }
     const t = deps.t;
     showOpenMenu({
       x, y, ext: targets.ext, targets,
@@ -120,6 +123,7 @@ export function createOpenMenu(deps: OpenMenuDeps): (o: { x: number; y: number; 
       open: (withApp) => deps.emit({ type: 'localPath.open', sessionId, path, mode: 'open', withApp }),
       reveal: () => deps.emit({ type: 'localPath.open', sessionId, path, mode: 'reveal' }),
       remember: (ext, to) => deps.emit({ type: 'settings.update', patch: { openWith: { [ext]: to === 'os' ? null : to } } as never }),
+      ...(onClose ? { onClose } : {}),
     });
   };
 }

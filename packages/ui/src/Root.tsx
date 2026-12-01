@@ -609,7 +609,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
   // 本文のパスを右クリックしたときの開き先のメニュー。言語は開くたびに引く。
   const openMenu = useMemo(() => {
     const api = props.api ?? apiFromRuntime(rt);
-    return (o: { x: number; y: number; sessionId: string; path: string }) => { void createOpenMenu({ api, emit: rt.emit, t: translatorOf(rt.getStore()) })(o); };
+    return (o: { x: number; y: number; sessionId: string; path: string; onClose?: () => void }) => { void createOpenMenu({ api, emit: rt.emit, t: translatorOf(rt.getStore()) })(o); };
   }, [props.api, rt]);
 
   return (
