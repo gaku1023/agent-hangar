@@ -31,6 +31,8 @@ export type SessionRowProps = { id: string; name: string; oneLiner: string; proj
   nameMarks?: Segment[];
   /** 検索で要約に当たった行。2 段目のラベル「要約に一致」を出す。 */
   summaryMatch?: boolean;
+  /** 仮に進んだ質問（held）を持つ会話。行を紫の淡い面にする。持たない行は持たない。 */
+  held?: true;
   /** セッションの状態。Active は null。 */
   state: SessionStatus | null;
   /** Paused の戻る日（YYYY-MM-DD）。Paused 以外は null。 */
@@ -153,6 +155,7 @@ export function presentSessionRow(s: SessionDto, store: Store, now: number, exce
   if (here) row.resumeHere = { setLocation: here.noRoot?.projectId ?? null };
   row.menu = presentSessionMenu(store, s, t);
   if (s.interrupted && row.live === null && row.runId === null && !status) row.interrupted = interruptMark(t, s.interrupted, now);
+  if (store.heldAsks.some((h) => h.sessionId === s.id)) row.held = true;
   if ((s.mutedAt ?? null) !== null) row.muted = t('row.mark.muted');
   if ((s.snoozedAt ?? null) !== null) row.snoozed = t('row.mark.snoozed');
   const phone = phoneLabelOf(s, t);

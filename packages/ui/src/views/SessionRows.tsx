@@ -358,7 +358,7 @@ export function SessionRows(props: RowsSource & { /** 一覧の高さ。省く�
     const depth = r.nest?.depth ?? 0;
     const toggle = r.nest?.toggle ?? null;
     return (
-    <div className="row row-2" role="row" tabIndex={r.id === tabStopId ? 0 : -1} data-cursor={r.id === cursorRowId ? 'true' : undefined} data-archived={r.state === 'archived' ? 'true' : undefined} data-morph-id={r.id}
+    <div className="row row-2" role="row" tabIndex={r.id === tabStopId ? 0 : -1} data-cursor={r.id === cursorRowId ? 'true' : undefined} data-archived={r.state === 'archived' ? 'true' : undefined} data-held={r.held ? 'true' : undefined} data-morph-id={r.id}
       data-depth={depth > 0 ? depth : undefined} data-nest={toggle ? 'true' : undefined} style={depth > 0 ? ({ '--depth': depth } as CSSProperties) : undefined}
       onClick={(e) => emit(e.altKey ? splitRightAction(r) : openAction(r))} onFocus={() => setCursorId(r.id)}
       onContextMenu={r.menu ? (e) => { e.preventDefault(); setCursorId(r.id); setCtx({ id: r.id, at: pointAnchor(e.clientX, e.clientY) }); } : undefined}>

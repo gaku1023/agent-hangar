@@ -122,7 +122,9 @@ export type SideLiveRow = {
   /** 今の context の量。状態の点のまわりの輪になる。量の無い行は持たない。 */
   ctx?: ContextGauge;
   /** 子を持つ行だけが持つ。open は子の列を開いているか、dots は子孫ごとの状態の丸（折りたたんだときに名前の右へ並べる）。 */
-  nest?: { open: boolean; dots: NestDot[] } };
+  nest?: { open: boolean; dots: NestDot[] };
+  /** 仮に進んだ質問（held）。self はこの会話が持つ（行を紫で塗る）、kid は畳んだ子孫が持つ（半分の濃さで塗る）。無ければ持たない。 */
+  held?: 'self' | 'kid' };
 /** 「実行中」のグループ。key はプロジェクトの id で、未分類は空の文字列。waiting は入力待ちの行の数（折りたたんだ見出しに出す）。 */
 /**
  * seats は、覚えた並びにあるこのプロジェクトの会話の id を並びの順にしたもの（止まった会話も含む）。
@@ -306,7 +308,12 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
   const current = state.screen.name === 'session' ? state.screen.id : null;
   const icons = agentIconsOn(store);
   const local = runningSessionIds(store);
+  const heldIds = new Set(store.heldAsks.map((h) => h.sessionId));
   const rowOf = (id: string): SideLiveRow => {
+    const r = baseRowOf(id);
+    return heldIds.has(id) ? { ...r, held: 'self' } : r;
+  };
+  const baseRowOf = (id: string): SideLiveRow => {
     const s = store.sessions[id]!;
     // ほかの PC で動いている会話。点と待ちの時間は、その PC が共有の行に載せた状態（lock.live）で決める。
     // 未知（null）と黙った PC（stale）は、状態が分からない灰の点（idle）にして、待ちの時間も出さない。
@@ -369,6 +376,7 @@ function sideLive(state: State, store: Store, now: number): SideLiveProps {
       if (n.depth > 0) row.depth = n.depth;
       if (row.dim) { const first = kids.find((k) => on.has(k.id)); if (first) row.rep = first.id; }
       if (kids.length > 0) row.nest = { open: !folded.has(spawnFoldKey(n.id)), dots: kids.map((k) => dotOf(k.id)) };
+      if (row.nest && !row.nest.open && !row.held && kids.some((k) => heldIds.has(k.id))) row.held = 'kid';
       return { row, key };
     });
   };

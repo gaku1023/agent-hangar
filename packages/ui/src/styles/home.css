@@ -120,7 +120,7 @@
 /* 仮に進んだ質問（要対応の下の段）。紫は「仮に進んでいる」の色（--held）。 */
 .held-mark { display: inline-block; width: 8px; height: 8px; margin: 0 2px; border-radius: 50%; background: var(--held); flex: none; }
 .crow[data-divider='true'] { margin-top: calc(var(--u) * 1.5); border-top: 1px solid var(--line-strong); border-radius: 0; }
-.crow-held { background: color-mix(in srgb, var(--held) 5%, var(--surface)); }
+.crow-held { background: var(--held-soft); }
 .held-review { display: flex; flex-direction: column; gap: calc(var(--u) * 2); }
 .held-ctx { margin: 0; padding: calc(var(--u) * 1.5) calc(var(--u) * 2.5); border-left: 3px solid var(--line-strong); color: var(--ink-2); font-size: var(--fs-sm); }
 .held-q { display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); }
