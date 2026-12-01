@@ -7,9 +7,48 @@ import type { ProjectDto, SessionDto } from '@agent-hangar/shared';
 import { ActionRoot } from '../../action/chain.tsx';
 import { initialStore, type Store } from '../../store/store.ts';
 import { sessionDto } from '../../test/sessionDto.ts';
-import { LocalPathResolverContext, LocalPathSessionContext, Markdown, SessionLinkContext } from './Markdown.tsx';
+import { LocalPathResolverContext, LocalPathSessionContext, Markdown, OpenMenuContext, SessionLinkContext } from './Markdown.tsx';
 import { createLocalPathResolver } from '../../runtime/localPaths.ts';
 import type { LocalPathDto } from '@agent-hangar/shared';
+
+describe('Markdown のパスの右クリック', () => {
+  const PDF = '/Users/a/r.pdf';
+  const known: Record<string, LocalPathDto> = {
+    [PDF]: { path: PDF, length: PDF.length, kind: 'file' },
+    '/Users/a/d/': { path: '/Users/a/d/', length: 11, kind: 'dir' },
+    '/Users/a/x.sh': { path: '/Users/a/x.sh', length: 13, kind: 'exec' },
+  };
+  const setup = (menu: ReturnType<typeof vi.fn> | null) => {
+    const resolver = createLocalPathResolver(async (_s, paths) => ({ paths: paths.flatMap((p) => (known[p] ? [known[p]!] : [])) }), { schedule: (fn) => queueMicrotask(fn) });
+    const r = render(
+      <ActionRoot onAction={() => {}}><LocalPathResolverContext.Provider value={resolver}><LocalPathSessionContext.Provider value="s1"><OpenMenuContext.Provider value={menu as never}>
+        <Markdown text={`報告は ${PDF} と /Users/a/d/ と /Users/a/x.sh です`} />
+      </OpenMenuContext.Provider></LocalPathSessionContext.Provider></LocalPathResolverContext.Provider></ActionRoot>,
+    );
+    return r;
+  };
+  it('ファイルのパスを右クリックすると、そのパスの位置でメニューを頼み、ブラウザ既定のメニューは出さない', async () => {
+    const menu = vi.fn();
+    const { container } = setup(menu);
+    await vi.waitFor(() => expect(container.querySelectorAll('a.md-path')).toHaveLength(3));
+    const file = container.querySelector('a.md-path[data-kind="file"]')!;
+    const notPrevented = fireEvent.contextMenu(file, { clientX: 30, clientY: 50 });
+    expect(notPrevented).toBe(false);
+    expect(menu).toHaveBeenCalledWith({ x: 30, y: 50, sessionId: 's1', path: PDF });
+  });
+  it('フォルダと実行するファイルでは、何も足さない（ブラウザ既定のメニューも止めない）', async () => {
+    const menu = vi.fn();
+    const { container } = setup(menu);
+    await vi.waitFor(() => expect(container.querySelectorAll('a.md-path')).toHaveLength(3));
+    for (const kind of ['dir', 'exec']) expect(fireEvent.contextMenu(container.querySelector(`a.md-path[data-kind="${kind}"]`)!)).toBe(true);
+    expect(menu).not.toHaveBeenCalled();
+  });
+  it('メニューの口が無いときは何もしない', async () => {
+    const { container } = setup(null);
+    await vi.waitFor(() => expect(container.querySelectorAll('a.md-path')).toHaveLength(3));
+    expect(fireEvent.contextMenu(container.querySelector('a.md-path[data-kind="file"]')!)).toBe(true);
+  });
+});
 
 describe('Markdown のローカルのパス', () => {
   const DIR = '/Users/a/本番_v1/';

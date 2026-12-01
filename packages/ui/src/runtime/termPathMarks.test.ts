@@ -13,8 +13,9 @@ function fakeTerm(rows: string[], type: 'normal' | 'alternate' = 'normal') {
   };
   const decs: { o: IDecorationOptions; line: number; disposed: boolean }[] = [];
   const render: (() => void)[] = [];
+  const parsed: (() => void)[] = [];
   const buf = { type, baseY: 0, cursorY: rows.length - 1, viewportY: 0, getLine: (y: number) => (lines[y] === undefined ? undefined : toLine(lines[y]!)) };
-  const term: PathMarksTerm & { setLines(l: string[]): void; render(): void } = {
+  const term: PathMarksTerm & { setLines(l: string[]): void; render(): void; parsed(): void } = {
     rows: rows.length,
     buffer: { active: buf },
     registerMarker: (off = 0) => ({ id: 0, line: buf.baseY + buf.cursorY + off, isDisposed: false, dispose: () => {}, onDispose: () => ({ dispose: () => {} }) }),
@@ -24,8 +25,10 @@ function fakeTerm(rows: string[], type: 'normal' | 'alternate' = 'normal') {
       return { marker: o.marker, element: undefined, options: {}, isDisposed: false, dispose: () => { d.disposed = true; }, onDispose: () => ({ dispose: () => {} }), onRender: () => ({ dispose: () => {} }) } as never;
     },
     onRender: (cb) => { render.push(cb); return { dispose: () => {} }; },
+    onWriteParsed: (cb) => { parsed.push(cb); return { dispose: () => {} }; },
     setLines: (l) => { lines = l; },
     render: () => { for (const cb of render) cb(); },
+    parsed: () => { for (const cb of parsed) cb(); },
   };
   return { term, decs, live: () => decs.filter((d) => !d.disposed) };
 }
@@ -79,5 +82,19 @@ describe('createPathMarks', () => {
     term.render();
     await run(jobs);
     expect(live()).toHaveLength(0);
+  });
+
+  it('書き込みで文字が上下にずれたら、描く前（同じ書き込みのすぐ後）に飾りを付け替える。間をおいた読み直しを待たない', async () => {
+    const { term, live } = fakeTerm(['see /Users/a/x.md', 'plain text here']);
+    const jobs: (() => void)[] = [];
+    createPathMarks(term, createPathCache(resolve), { schedule: (fn) => jobs.push(fn) });
+    await run(jobs);
+    expect(live().map((d) => d.line)).toEqual([0]);
+    // tmux のスクロールのように、同じ画面の中で文字だけが 1 行上へずれる。
+    term.setLines(['plain text here', 'see /Users/a/x.md']);
+    term.parsed();
+    await Promise.resolve();
+    expect(jobs).toHaveLength(0);
+    expect(live().map((d) => d.line)).toEqual([1]);
   });
 });

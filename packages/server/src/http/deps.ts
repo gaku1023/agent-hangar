@@ -1,4 +1,5 @@
 import type { NodeCheck } from '../config/node.ts';
+import type { LocalPathOpenWith } from '@agent-hangar/shared';
 import type { CodexStatusDto, CodexOptionsDto, CloudDevicesDto, CloudUsageDto, CompatDto, DeviceDto, DeviceOut, EditorsDto, EditorTestDto, KnownEditorId, IndexProgressDto, LaunchResultDto, LiveSessionDto, OpencodeOptionsDto, OpencodeStatusDto, ReadinessDto, ResumeHereConflictDto, ResumeHereReplaceDto, RetentionDto, RetentionPreviewDto, SettingsDto, ShellHookDto, SummarizerTestDto, SyncDiskShortDto, SyncSkippedDto, TerminalApp, UsageDto } from '@agent-hangar/shared';
 import type { Settings } from '../config/paths.ts';
 import type { Db } from '../db/open.ts';
@@ -16,6 +17,7 @@ import type { SessionTrash } from '../sessions/trash.ts';
 import type { RunManager } from '../runs/manager.ts';
 import type { VoiceService } from '../voice/service.ts';
 import type { TranslateService } from '../translate/service.ts';
+import type { RamService } from '../ram/service.ts';
 import type { MobileLink } from '../mobile/pairer.ts';
 import type { ConfigSyncService } from '../sync/config/service.ts';
 import type { SyncEngine } from '../sync/engine.ts';
@@ -56,8 +58,13 @@ export type ExternalApi = {
   testEditor(): Promise<EditorTestDto>;
   /** 既定のブラウザで URL を開く。アーティファクトの「開く」で使う。 */
   openUrl(url: string): Promise<void>;
-  /** 本文のローカルのパスを開く。open は既定のアプリ（フォルダは Finder）、reveal は Finder で選んで見せる。 */
-  openPath(o: { target: string; reveal: boolean }): Promise<void>;
+  /**
+   * 本文のローカルのパスを開く。open は既定のアプリ（フォルダは Finder）、reveal は Finder で選んで見せる。
+   * with が browser のときは既定のブラウザで開く。特定できなければ OS の既定で開き、fellBack を付ける。
+   */
+  openPath(o: { target: string; reveal: boolean; with?: LocalPathOpenWith }): Promise<{ opened: LocalPathOpenWith; fellBack?: true }>;
+  /** そのファイルを開けるアプリの表示名（右クリックのメニュー用）。特定できなければ null。 */
+  openTargets(target: string): Promise<{ osDefault: { name: string } | null; browser: { name: string } | null }>;
 };
 /**
  * 要約の受け付け方。
@@ -125,6 +132,8 @@ export type AppDeps = {
   voice?: Pick<VoiceService, 'state' | 'hold' | 'toggle' | 'speak' | 'stopSpeaking' | 'prepare' | 'osVoices' | 'preview' | 'personaName'>;
   /** AI の英語の返答と思考の翻訳（translate/service.ts）。無ければ POST /api/translate は unavailable を返す。 */
   translate?: Pick<TranslateService, 'translate'>;
+  /** RAM の使用量と、hangar のものを手で止める口（ram/service.ts）。無ければ GET /api/ram は空の一覧を返し、止める口は 404。 */
+  ram?: Pick<RamService, 'snapshot' | 'stop'>;
   /** 声の一覧と「エンジンを開く」の外とのやりとり（voice/catalog.ts）。試験で差し替える。無ければ実物（fetch、process.env、open -a）。 */
   voiceEngine?: { fetch?: typeof fetch; env?: NodeJS.ProcessEnv; timeoutMs?: number; platform?: NodeJS.Platform; exec?: (file: string, args: string[]) => Promise<unknown> };
   /** 定期の実行（schedule/runner.ts）。画面の「今すぐ実行」が呼ぶ。 */

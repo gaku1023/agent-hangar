@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderItem } from './Transcript.tsx';
 import { TranslateContext, type TranslateApi } from './translateMsg.tsx';
 import { OpenContext } from './transcriptOpen.tsx';
+import { ActionRoot } from '../action/chain.tsx';
 
 const EN = 'I delayed the removal until the next sync, so the row no longer jumps.';
 const JA = '削除を次の同期まで遅らせたので、行がジャンプしなくなりました。';
@@ -156,5 +157,25 @@ describe('TranslatableMsg', () => {
       expect(api.translate.mock.calls.map((c) => c[0])).toEqual([P2]);
       await waitFor(() => expect(container.textContent).toContain(J2));
     });
+  });
+});
+
+describe('TranslatableMsg の RAM の上限による断り', () => {
+  const GB = 1024 ** 3;
+  const refused = { refusal: { code: 'ram-limit' as const, limitBytes: 16 * GB, totalBytes: 14 * GB, needBytes: 4 * GB } };
+  it('断られたら原文のまま、断りの文と設定を開く操作を出す', async () => {
+    const onAction = vi.fn();
+    const { container } = render(
+      <ActionRoot onAction={onAction}><TranslateContext.Provider value={fakeApi({ translate: vi.fn(async () => refused) })}>{renderItem('s1', { kind: 'assistant', seq: 1, text: EN, when: '10:00' })}</TranslateContext.Provider></ActionRoot>,
+    );
+    await waitFor(() => expect(container.textContent).toContain('RAM の上限（16 GB）を超えるため、翻訳のサーバーを起動しませんでした。'));
+    expect(container.textContent).toContain(EN);
+    fireEvent.click(screen.getByRole('button', { name: '設定を開く' }));
+    expect(onAction).toHaveBeenCalledWith({ type: 'nav.go', to: { name: 'settings', at: 'ram' } });
+  });
+  it('断りでない失敗（null）は何も足さない', async () => {
+    const { container } = show(fakeApi({ translate: vi.fn(async () => null) }));
+    await waitFor(() => expect(container.querySelector('.msg-assistant')!.getAttribute('data-translating')).toBeNull());
+    expect(screen.queryByRole('button', { name: '設定を開く' })).toBeNull();
   });
 });

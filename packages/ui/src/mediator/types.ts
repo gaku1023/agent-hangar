@@ -191,6 +191,8 @@ export type Effect =
   // 連携の書き込みを Rust 側に頼む（setup_integration）。Rust 側が承認のダイアログを出す。ブラウザではデスクトップアプリが無いので、すぐ setup.done を返す。
   | { kind: 'desktop.setup'; target: SetupTarget }
   | { kind: 'api.loadSettingsExtras' }
+  | { kind: 'api.loadRam' }
+  | { kind: 'api.stopRam'; id: string }
   | { kind: 'api.syncFocus' }
   | { kind: 'api.resumeHere'; sessionId: string; overwrite: boolean }
   | { kind: 'api.resumeHerePlan'; sessionId: string }

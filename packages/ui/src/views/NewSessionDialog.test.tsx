@@ -1350,7 +1350,7 @@ describe('NewSessionDialog の起動前の準備（opencode のローカルの�
     defaultModel: 'lmstudio/qwen3.8-27b', pricesAt: null, fetchedAt: 1, stale: false,
   };
   const ocProps: Partial<NewSessionProps> = { projectId: 'p1', opencode: { options: { dir: '/w/alpha', status: 'ready' as const, data: OPTIONS } }, prefs: { p1: { agent: 'opencode', opencodeModel: 'lmstudio/qwen3.8-27b' } } };
-  const prepView = (over: Partial<LaunchPrepView> = {}): LaunchPrepView => ({ key: 'key-12345678', phase: 'running', startedAt: Date.now() - 9_000, line: { text: 'qwen3.8-27b をロード中…（64K）', bar: true }, done: [{ id: '1', text: 'old をアンロードしました' }], ask: null, failure: null, failureTitle: 'モデルのロードに失敗しました', ...over });
+  const prepView = (over: Partial<LaunchPrepView> = {}): LaunchPrepView => ({ key: 'key-12345678', phase: 'running', startedAt: Date.now() - 9_000, line: { text: 'qwen3.8-27b をロード中…（64K）', bar: true }, done: [{ id: '1', text: 'old をアンロードしました' }], ask: null, failure: null, failureDetail: null, failureAction: null, failureTitle: 'モデルのロードに失敗しました', ...over });
   const mount = (over: Partial<NewSessionProps> = {}) => {
     const actions: UiAction[] = [];
     const ui = (p: Partial<NewSessionProps>) => <ActionRoot onAction={(i) => { actions.push(i); }}><NewSessionDialog {...base} {...ocProps} {...p} /></ActionRoot>;
@@ -1449,6 +1449,16 @@ describe('NewSessionDialog の起動前の準備（opencode のローカルの�
     expect(within(card).getByText('LM Studio が「メモリが足りません」と返しました。')).toBeInTheDocument();
     expect(screen.getAllByText('LM Studio が「メモリが足りません」と返しました。')).toHaveLength(1);
     expect(box()).toBeNull();
+  });
+  it('RAM の上限による断りは、本文の下に数字の行を出し、「設定を開く」で RAM の節へ移る', () => {
+    const send: UiAction = { type: 'nav.go', to: { name: 'settings', at: 'ram' } };
+    const body = 'RAM の上限（32 GB）を超えるため、qwen3.8-27b をロードしませんでした。';
+    const { actions } = mount({ error: 'RAM limit exceeded', prep: prepView({ phase: 'failed', failure: body, failureDetail: '21.5 GB + 16.0 GB > 32 GB', failureAction: { label: '設定を開く', send } }) });
+    const card = screen.getByRole('alert');
+    expect(within(card).getByText(body)).toBeInTheDocument();
+    expect(within(card).getByText('21.5 GB + 16.0 GB > 32 GB')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: '設定を開く' }));
+    expect(actions).toContainEqual(send);
   });
   it('理由が空なら、起動の失敗の文を理由にする。準備の失敗でない失敗は今までの赤い 1 行', () => {
     const { rerender } = mount({ error: 'tmux が未検出', prep: prepView({ phase: 'failed', failure: '' }) });

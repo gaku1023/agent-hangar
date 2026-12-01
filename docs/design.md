@@ -3388,6 +3388,16 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   リンクにするのは、この PC に記録のある会話の画面だけである（`SessionScreen` が `remoteOnly` でないときに `LocalPathSessionContext` を渡す）。別の PC の会話、ほかの PC とのチャット、リリースノートなどでは文字のまま描く。
   先頭に種類のアイコン（フォルダ、ファイル、ページ、実行）を付ける。押すと `POST /api/sessions/:id/open-path` で、フォルダは Finder、ほかは既定のアプリで開く（Windows は explorer、Linux は xdg-open）。⌥（Alt）を押しながらなら Finder で表示する。
   プログラムを実行するファイル（`.app`、`.sh`、`.command`、`.exe` など、拡張子の無い実行権限付きのファイル）は、その場の吹き出しで「Finder で表示」か「実行」を選ばせる。サーバも、mode が run でなければ 409 で断る。
+  開き先は拡張子ごとの表（`settings.json` の `openWith`、`shared/openWith.ts`）で決める。鍵は小文字の拡張子（`.pdf`）、値は `browser`（この PC の既定のブラウザ）だけで、OS の既定は表に書かない。表に無い拡張子は OS の既定で開く。
+  表を効かせるのは、mode が open で、種類がふつうのファイル（file、page）のときだけである。フォルダ、reveal、実行ファイルには効かせない。拡張子はサーバが確かめ直したパスから取り、画面の言う拡張子は信じない。
+  `open-path` の本文の任意の `with`（`os` か `browser`）は、表より先に効く。応答は `{ ok, opened, fellBack? }` で、ブラウザを特定できず OS の既定で開いたときは `fellBack: true` を返す。画面から受け取るのは `os` と `browser` の名前だけで、コマンドとアプリの場所は受けない。
+  右クリックのメニュー用に `POST /api/sessions/:id/open-targets`（本文は `{ path }`）が、拡張子、いまの開き先、OS の既定のアプリの表示名、既定のブラウザの表示名を返す。フォルダと実行ファイルには、開き先を選ばせない。
+  既定のブラウザの特定は `platform/defaultApps.ts` で、すべて execFile（シェルなし）で行い、結果は 5 分（見つからなかったときは 30 秒）覚える。
+  macOS は `osascript -l JavaScript` の `NSWorkspace.URLForApplicationToOpenURL` で https の既定のアプリを引き、`open -a <.app> <パス>` で開く。
+  Windows は `reg query` で `UrlAssociations\https\UserChoiceLatest`（無ければ `UserChoice`）の ProgId を読み、`HKCR\<ProgId>\shell\open\command` の exe を取り出して、`pathToFileURL` の URL を 1 つの引数で渡す。
+  Linux は `xdg-settings get default-web-browser` の `.desktop` を `gtk-launch <desktop> <ファイルの URL>` に渡す。ファイルの URL はどの OS でも文字列の連結でなく `pathToFileURL` で作る。
+  OS の既定のアプリの表示名は macOS だけ引く（ファイルの URL を argv で渡す JXA）。Windows と Linux は null である。
+  表は 2 台で同期する（hangar の好み `hangar:openWith`、表ごと運ぶ）。ブラウザの場所は PC ごとに特定するので同期しない。MCP の `update_settings` では確認の段である。
 - ターミナル（xterm）の中のローカルのパスも、同じ口で在るものだけリンクにする（`runtime/terminalLinks.ts` の `createPathLinkProvider`）。
   開くのは URL と同じく ⌘（ほかは Ctrl）＋クリックだけで、下線とポインタも押している間だけ出る（`createLinkGate` が包む）。⌥ も押せば Finder で表示、実行ファイルは押した所の下に同じ吹き出しを出す（`runtime/pathAsk.ts`）。
   行は端末の幅で折り返した行（`isWrapped`）をつないで読み、全角の文字の 2 マス目を飛ばして文字とマスを対応させる（`readTermLine`）。
@@ -3395,7 +3405,7 @@ hangar では、解放と子のプロセスを止めた後の猶予のうちに�
   つないだ所をまたぐ候補で、在るのが改行の手前で止まるなら、ファイル名の途中で切れたものなので、手前のフォルダへのリンクにも青い文字にもしない（`acceptedLength`）。以前は、改行で切れたファイル名の手前のフォルダがリンクになり、⌘ クリックで Finder が開いた（2026-11-30）。
   タブの会話はストアから引く（`main.tsx` の `termPathLinks`）。SSH のシェルタブ（`remoteTabs`）は別の PC の中なので聞かない。
   在ると分かったパスは、押していないときも青い文字（`#8fb3ff`）で描き、開けることを見せる（`runtime/termPathMarks.ts`、試作 term-path-card で選んだ形。種類のアイコンのカードは出さない）。
-  色は xterm の飾り（行の印に付く decoration の foregroundColor）で塗る。描いた後 120ms で見えている行を読み直し、文字が変わった所（Claude Code が画面を描き直した所）の飾りは外す。
+  色は xterm の飾り（行の印に付く decoration の foregroundColor）で塗る。描いた後 120ms で見えている行を読み直し、文字が変わった所（Claude Code が画面を描き直した所）の飾りは外す。加えて、書き込みの解析が終わるたびに、次のフレームを描く前（マイクロタスク）に読み直す。飾りは行の位置に付くので、tmux のスクロールで文字だけが上下にずれると、読み直すまで隣の行の文字を青く塗るため。
   印はいま使っている画面に付く。hangar の tmux のペインは Claude Code を含めて代替の画面で動く（`alternate_on` が 1）ので、代替の画面でも塗る。画面が切り替わったら、前の画面の飾りは外す。
   リンクと青い文字は、端末ごとに同じ控え（`createPathCache`）を使う。聞いている途中のパスは重ねて聞かない。
 - ⌘+ と ⌘− と ⌘0 はターミナルの文字の大きさを 1px ずつ変える（既定 13、8 から 32）。
@@ -12032,6 +12042,35 @@ AI に「日本語で書き直して」と頼むと、その指摘と書き直�
   - hangar の Claude のタブは tmux に attach しているので、xterm は代わりの画面（alt buffer）を使う。xterm は代わりの画面では decoration を隠し、位置も合わせ直さない。そこで、描かれるたびに、画面の中にあるものは出して、位置と寸法をセルの大きさから当て直す。付けた直後は、その行だけ描き直させる（端末が黙っていると描画が来ないため）。decoration は xterm の proposed API で、`allowProposedApi` は前から入れてある。
 - コピー：訳は端末の本物の文字なので、xterm の選択（Option を押したドラッグ）ではそのまま写る。普通のドラッグは中のアプリ（Claude Code の選択、tmux のコピーモード）に渡り、アプリは英語の本文を OSC 52 でコピーしてくる。そこで、ドラッグの範囲（マス）を画面の側で覚えておき（`runtime/dragCells.ts`）、放してから 3 秒以内に到着したコピーで、その範囲が訳を書いた行にかかっていれば、範囲のマスの文字（訳）に取り直してクリップボードに書く。同じ返答の中の続く行は改行を挟まずにつなぎ、字下げは落とす。訳の行にかからないドラッグのコピーは、そのまま書く。
 - 外すとき（設定を切った、タブを閉じた）は、書いた訳を英語に戻しておく。
+
+## RAM
+
+ローカル AI の使用量を測り、上限を決められるようにする（決定は `docs/superpowers/specs/2026-11-30-local-model-memory/spec.md`）。この節は土台（測る、選ぶ、止める、設定、API）と、上限の適用（起動前の準備、翻訳の起動、動作中の監視）と、画面を書く。
+
+- 項目（`shared/src/ram.ts` の `RamItem`）：種類は translate、lmstudio、voice、engine。hangar が起動したもの（owned）と、外のもの（手でロードしたモデル、VOICEVOX・AivisSpeech のエンジン）を同じ形で並べる。各項目は量（bytes）、使用中（busy）、最後に使った時刻（lastUsedAt）を持つ。`RamSnapshot` は物理メモリ、上限（バイト、なしは null）、項目、測った時刻。
+- 測り方（`server/src/ram/measure.ts`）：macOS は `footprint -p <pid> --format bytes` の phys_footprint、Windows はプロセスの作業セット（PowerShell の `Get-Process`）、Linux は `/proc/<pid>/status` の VmRSS。LM Studio は REST（`/api/v1/models`）の `loaded_instances` のインスタンスごとに、モデルの `size_bytes` を大きさとし、推論の子プロセスの量は使わない（`lms` の CLI は使わない）。外のエンジンは待ち受けのポート（VOICEVOX は 50021、AivisSpeech は 10101）から pid を引く（macOS と Linux は `lsof`、Windows は `Get-NetTCPConnection`、失敗したら `netstat -ano`）。測れないものは項目に入れない。物理メモリは `os.totalmem()`。
+- 項目の集め方（`ram/collector.ts`）：翻訳は `PlamoTranslator.ramInfo()`（hangar が起動したサーバの pid、最後に訳した時刻、起動中・訳している・待ちがあるなら使用中）。hangar-voice は `VoiceService.ramInfo()`（補助の pid、最後に使った時刻、聞いている・話している間は使用中）。LM Studio は、記録（`opencode/local-models.json`）の宛先と既定の宛先（`http://127.0.0.1:1234`）の REST を読み、記録にある instance だけを owned とし、使用中はその記録の会話が動いているか、最後に使った時刻は `IdleUnloadWatch.lastUsedAt()`（使う会話が動いていると見た最後の時刻。初めて見たときはその時刻から数える）。
+- 外す順（`ram/evictions.ts` の `pickEvictions`）：owned で使用中でないものを、最後に使った時刻の古い順（null は最古）に選び、合計に必要な量を足して上限以下になった所で止める。全部選んでも足りなければ何も外さず断る（`refuse`）。すでに収まっていれば空。
+- 設定 `ramLimitGb`（GB、null は上限なし、既定は null）：この PC だけの設定で、同期しない（`HANGAR_PREF_KEYS` に入れない）。1 から物理メモリの GB までの整数に丸める。MCP の `update_settings` では確認つきの項目。
+- 断りの型（`RamLimitRefusal`）：`{ code: 'ram-limit', limitBytes, totalBytes, needBytes, model? }`。サーバでは `RamLimitError`（`ram/refusal.ts`）として投げ、呼び手が型を応答へ載せる。
+- API：`GET /api/ram` は `RamSnapshot`。`POST /api/ram/stop { id }` は、owned で使用中でない項目を止め（翻訳は `stopForRam`、hangar-voice は `VoiceService.stopForRam`、LM Studio は既存のアンロードの口と記録の削除）、止めた後の `RamSnapshot` を返す。owned でないか使用中なら 409、知らない id は 404。本文は `{ code: 'conflict' | 'missing' }`。
+
+### 上限の適用
+
+上限（`ramLimitGb`）が入っているときだけ働く。上限なしの間は、これまでの起動前の準備（物理メモリの 80%、LM Studio のモデルだけ）の判断をそのまま使い、新しい断りは出さない。外す順だけは、上限の有無によらず最後に使ったのが古い順にそろえる。
+
+- 起動前の準備（`provider/opencode/localModels/plan.ts`、`prepare.ts`）：計画（`plan.ts`）は LM Studio の枠を「上限から、LM Studio 以外の項目の合計を引いた量」として立てる。上限があるときは、計画が LM Studio だけで決めた unload を、利用者が外してよいと答えたもの以外は捨て、`prepare.ts` が snapshot の全項目（LM Studio、翻訳、音声）に、これから載せる大きさを必要量として `pickEvictions` を 1 回かける。使用中でない hangar のものが、種類を問わず最後に使った時刻の古い順に選ばれる。選ばれた LM Studio のインスタンスは unload として、それ以外は `RamService.stop` で止めてから載せる。足りなければ何も外さず、何も止めず、`RamLimitError`（`model` は載せようとしたモデルの key）を投げる。手でロードしたモデルの確認（`unload-manual`）と、会話と agent が別のモデルのときの確認（`memory`）は、これまでどおり先に出る。
+- 翻訳（`translate/plamo.ts`）：hangar がサーバを起動する前に、関門（`ram/guard.ts`）を通す。起動直後の大きさの見積もり（`TRANSLATE_START_ESTIMATE_BYTES`、2.6GB）を必要量として `pickEvictions` で選び、使用中でない hangar のものを古い順に止めてから起動する。足りなければ起動せず断る。居るサーバを使うときは関門を通さない。
+- 動作中の監視（`ram/watch.ts` の `RamWatch`）：30 秒ごとに測り、合計が上限を超えていれば、使用中でない hangar のものを古い順に、収まるか尽きるまで止める（全部止めても収まらないときも、止められる分は止める）。起動は `server.ts`、止めるのは終了時。
+- 断りが画面へ届く経路：会話の起動は、起動の応答が 400 で、本文に `{ code: 'ram-limit', limitBytes, totalBytes, needBytes, model? }` を平らに載せる。同時に WebSocket の `launch.prep` の進み（phase が failed）の `refusal` に型そのものを載せる。翻訳は `POST /api/translate` の応答 `{ status: 'error', message, refusal }`（`refusal` は上限による断りのときだけ付く）。`message` は画面に出さない固定の英文で、画面は `refusal` から文を作る。
+
+### 画面
+
+- 設定の節「RAM」（`ui/src/views/RamSection.tsx`、整形は `presenters/ram.ts`）を、目次の「使用量」の次に置く。目次の 2 行目は数字だけ（上限なしは合計、ありは「合計 / 上限」）で、超えていれば警告の色にする。「メモリ」は用語集で Claude の memory を指すので、RAM の意味では使わない。
+- 節は、合計の数字、積み上げの棒グラフ（hangar のものは青の濃淡、外のものは灰の斜線、目盛りは 0 と物理メモリ）、上限の線（ドラッグで変える）、項目の行を置く。行は hangar のものと外のものの 2 段に分け、段の見出しは付けない。hangar の行の操作は LM Studio が「アンロード」、ほかが「停止」で、使用中は押せない。外の行に操作は無い。2 枚目の面に「上限」のスイッチと、オンのときだけ出るスライダー（2 GB 刻み）。
+- 節を開いている間は 5 秒ごとに `GET /api/ram` を取り直す。上限はスライダーと線を止めて 300 ms 後に 1 回だけ保存する。
+- 動き：行の出入りは growIn と collapseOut、棒グラフの区分の幅と上限の線の位置は transition、合計は数え上げ、スライダーの開閉は growIn と collapseOut。
+- 断り（`presenters/ramRefusal.ts`）：会話の起動は、起動の失敗の欄に「RAM の上限（{limit}）を超えるため、{model} をロードしませんでした。」と数字の行（合計 + 必要量 > 上限）と「設定を開く」（RAM の節へ移る）を出す。翻訳は訳の欄に「RAM の上限（{limit}）を超えるため、翻訳のサーバーを起動しませんでした。」と「設定を開く」を出す。上限は整数の GB なので小数を付けない。端末の中の翻訳は、もともと失敗を出さずに原文へ戻すので、断りも出さない。
 
 ## 決めた前提と未決事項
 

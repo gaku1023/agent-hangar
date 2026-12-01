@@ -35,6 +35,12 @@
   --ctx-warn: #c98a00;
   --ctx-alert: #d0453a;
   --error: #b3261e;
+  /* RAM のバーと行の点。hangar の分は青の濃淡、外の分は灰の斜線（--seg-ext と --seg-ext-2 の縞）。 */
+  --seg-1: #4a63e8;
+  --seg-2: #7d92f0;
+  --seg-3: #b3c0f7;
+  --seg-ext: #b9b7c6;
+  --seg-ext-2: #d8d6e2;
   --st-active: #2a57b8;
   --st-active-soft: #e8eefc;
   --st-paused: #8a5a0b;

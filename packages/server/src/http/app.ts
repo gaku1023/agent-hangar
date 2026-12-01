@@ -26,6 +26,7 @@ import { shareRoutes } from './routes/share.ts';
 import { orchestratorRoutes } from './routes/orchestrator.ts';
 import { voiceRoutes } from './routes/voice.ts';
 import { translateRoutes } from './routes/translate.ts';
+import { ramRoutes } from './routes/ram.ts';
 import { eventRoutes } from './routes/events.ts';
 import { scheduleRoutes } from './routes/schedules.ts';
 import { projectRoutes } from './routes/projects.ts';
@@ -157,6 +158,7 @@ export function createApp(deps: AppDeps): Hono {
   orchestratorRoutes(api, deps);
   voiceRoutes(api, deps);
   translateRoutes(api, deps);
+  ramRoutes(api, deps);
   scheduleRoutes(api, deps);
   eventRoutes(api, deps);
   instructionRoutes(api, deps);

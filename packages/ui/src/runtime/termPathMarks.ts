@@ -16,6 +16,7 @@ export type PathMarksTerm = {
   registerMarker(cursorYOffset?: number): IMarker | undefined;
   registerDecoration(o: IDecorationOptions): IDecoration | undefined;
   onRender(cb: () => void): IDisposable;
+  onWriteParsed(cb: () => void): IDisposable;
 };
 
 /** 端末の地（--term-bg）の上で読める青。飾りは #RRGGBB だけを受ける。 */
@@ -85,7 +86,16 @@ export function createPathMarks(term: PathMarksTerm, cache: PathCache, o: { colo
     queued = true;
     schedule(scan, SCAN_MS);
   }
+  // 書き込みで文字が変わったら、描く前に読み直す。飾りは行の位置に付くので、tmux のスクロールや Claude Code の描き直しで
+  // 文字だけが上下にずれると、読み直すまで隣の行の文字を青く塗ってしまう（2026-11-30、1 コマずつ撮って確かめた）。
+  // 書き込みの解析が終わった後のマイクロタスクで読むと、同じ処理の中の書き込みはまとまり、xterm が次のフレームで描く前に済む。
+  let parsedQueued = false;
+  const parsed = term.onWriteParsed(() => {
+    if (parsedQueued || disposed) return;
+    parsedQueued = true;
+    queueMicrotask(() => { parsedQueued = false; scan(); });
+  });
   const sub = term.onRender(queue);
   queue();
-  return { dispose() { disposed = true; sub.dispose(); for (const m of [...marks.values()]) drop(m); } };
+  return { dispose() { disposed = true; sub.dispose(); parsed.dispose(); for (const m of [...marks.values()]) drop(m); } };
 }

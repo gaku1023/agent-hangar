@@ -1,5 +1,5 @@
 import { presentOpencodeProviders, type OpencodeProvidersProps } from './opencodeProviders.ts';
-import { type PeerLoginDto, type DeferAskSetting, deferAskOf, contextAlertTokensOf, contextWarnTokensOf, eventTriggerOf, orchestratorOf, translateEnglishOf, type AgentKind, type CodexEffortOption, type CodexModelOption, type OpencodeModelOption, type OpencodeProviderOption, type OrchestratorSetting, peerChatAcceptOf, peerLaunchAcceptOf, phoneChatAcceptOf, phoneLaunchAcceptOf, CODEX_INJECTIONS, CODEX_VERIFIED_RANGE, codexEnabledOf, codexInjectionOf, codexInterceptOf, type CodexInjection, type CodexStatusDto, type AutoDoneIdleDays, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_SUMMARY_CLAUDE_MODEL, EDITOR_NAMES, isAutoDoneIdleDays, KNOWN_EDITORS, type SharePreviewDto, type SummaryEngine, isSettingsField, SETTINGS_SECTIONS, type EditorDetectState, type EditorId, type EditorSetting, type EditorTestDto, type KnownEditorId, settingsSectionOf, terminalAppFor, terminalAppsFor, type IndexProgressDto, type Language, type SetupTarget, type SettingsField, type SettingsSection, type ShellHookStateDto, type StatuslineStatusDto, type SummarizerTestDto, type SyncSkippedDto, type SyncStateKind, type TerminalApp, type Translate, type UsageAggregateDto, setupGuidePrompt, OPENCODE_INJECTIONS, OPENCODE_VERIFIED_RANGE, opencodeEnabledOf, opencodeInjectionOf, opencodeInterceptOf, opencodePermissionPresetOf, type OpencodeInjection, type OpencodeStatusDto, DEFAULT_LOCAL_CONTEXT, LOCAL_CONTEXT_CHOICES, localContextOf, DEFAULT_IDLE_UNLOAD, IDLE_UNLOAD_CHOICES, idleUnloadOf } from '@agent-hangar/shared';
+import { type OpenWithTable, type PeerLoginDto, type DeferAskSetting, deferAskOf, contextAlertTokensOf, contextWarnTokensOf, eventTriggerOf, orchestratorOf, translateEnglishOf, type AgentKind, type CodexEffortOption, type CodexModelOption, type OpencodeModelOption, type OpencodeProviderOption, type OrchestratorSetting, peerChatAcceptOf, peerLaunchAcceptOf, phoneChatAcceptOf, phoneLaunchAcceptOf, CODEX_INJECTIONS, CODEX_VERIFIED_RANGE, codexEnabledOf, codexInjectionOf, codexInterceptOf, type CodexInjection, type CodexStatusDto, type AutoDoneIdleDays, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_SUMMARY_CLAUDE_MODEL, EDITOR_NAMES, isAutoDoneIdleDays, KNOWN_EDITORS, type SharePreviewDto, type SummaryEngine, isSettingsField, SETTINGS_SECTIONS, type EditorDetectState, type EditorId, type EditorSetting, type EditorTestDto, type KnownEditorId, settingsSectionOf, terminalAppFor, terminalAppsFor, type IndexProgressDto, type Language, type SetupTarget, type SettingsField, type SettingsSection, type ShellHookStateDto, type StatuslineStatusDto, type SummarizerTestDto, type SyncSkippedDto, type SyncStateKind, type TerminalApp, type Translate, type UsageAggregateDto, setupGuidePrompt, OPENCODE_INJECTIONS, OPENCODE_VERIFIED_RANGE, opencodeEnabledOf, opencodeInjectionOf, opencodeInterceptOf, opencodePermissionPresetOf, type OpencodeInjection, type OpencodeStatusDto, DEFAULT_LOCAL_CONTEXT, LOCAL_CONTEXT_CHOICES, localContextOf, DEFAULT_IDLE_UNLOAD, IDLE_UNLOAD_CHOICES, idleUnloadOf } from '@agent-hangar/shared';
 import { canLaunchGuide } from './investigate.ts';
 import { presentNotifyRules, type NotifyRulesProps } from './notifyRules.ts';
 import type { SaveMark, State } from '../mediator/types.ts';
@@ -18,6 +18,7 @@ import { daysLabel, RETENTION_CHOICES } from './retention.ts';
 import { presentCompat, readinessCompat, type CompatProps } from './compat.ts';
 import { clientPlatform, presentMux, toolLine, workspaceLine, type MuxStatus, type VerifyLine } from './readiness.ts';
 import { usageBar, type UsageBarProps } from './retentionDialog.ts';
+import { presentRam, ramTocState, type RamSectionProps } from './ram.ts';
 import { presentUpdateSection, type UpdateSectionProps } from './update.ts';
 import { presentInjection, presentOpencodeInjection, type InjectionPart } from './injection.ts';
 import { presentShare, type ShareSettingsProps } from './share.ts';
@@ -303,6 +304,8 @@ export type SettingsProps = {
   tmuxPath: string | null; terminalApp: TerminalApp;
   /** エディタの欄（一般の節）。 */
   editor: EditorSettingsProps;
+  /** パスの開き先（拡張子ごと）。サーバが設定の openWith を返さない古い版では空。 */
+  openWith?: OpenWithTable;
   /**
    * 外部ターミナルの選択肢と説明。画面を開いている OS のものだけを出す（macOS は Terminal.app と iTerm2、Windows は Windows Terminal と既定のターミナル）。
    * terminalDescAlways は説明を行に常に出すか（macOS の iTerm2 の許可）で、偽なら見出しの横の ⓘ に折りたたむ。
@@ -322,6 +325,8 @@ export type SettingsProps = {
   injection: InjectionSettingsProps;
   summarizerTest: SummarizerTestDto | null;
   statusline: StatuslineStatusDto | null; usageAggregate: UsageAggregateDto | null;
+  /** RAM の節。まだ取れていなければ null。 */
+  ram: RamSectionProps | null;
   cloud: CloudSettingsProps;
   /** クラウド同期の節の中の、Claude Code の設定の同期（作り直した実装）。 */
   configSync: ConfigSyncSectionProps;
@@ -501,6 +506,7 @@ function presentToc(a: {
   t: Translate; language: Language; todo: { must: number; link: number }; cloud: CloudSettingsProps; cloudWord: string; cloudTone: string;
   sync: Store['sync']; notify: Store['notify']; readiness: boolean; summaryEngine: SummaryEngine; summarizerTest: SummarizerTestDto | null; sessionCount: number; retentionDays: number | null; now: number;
   update: UpdateSectionProps; desktop: boolean; usageAggregate: UsageAggregateDto | null; version: string;
+  ramState: { state: string; tone: 'default' | 'warn' };
   codex: CodexSettingsProps; opencode: OpencodeSettingsProps;
   /** 統括の設定。古いサーバは返さないので null で、目次に節を出さない。 */
   orchestrator: { on: boolean } | null;
@@ -530,6 +536,7 @@ function presentToc(a: {
     sessions: { state: a.retentionDays === null ? t('settings.toc.sessions', { n: a.sessionCount.toLocaleString('en-US') }) : t('settings.toc.sessionsRetention', { n: a.sessionCount.toLocaleString('en-US'), days: daysLabel(t, a.retentionDays) }), tone: 'default' },
     // セッションの数は、プロジェクト別の件数を足す（日ごとの件数は日をまたぐ会話を重ねて数える）。
     usage: a.usageAggregate === null ? checking : { state: t('settings.toc.usage', { n: a.usageAggregate.projects.reduce((n, p) => n + p.sessions, 0).toLocaleString('en-US') }), tone: 'default' },
+    ram: a.ramState,
     // デスクトップアプリの中では更新の状態、ブラウザではバージョンだけを言う。失敗と再起動待ちは注意の色にする（見出しのバッジの stop と warn）。
     about: a.desktop
       ? { state: a.update.tocState, tone: a.update.badge?.tone === 'stop' || a.update.badge?.tone === 'warn' ? 'warn' : 'default' }
@@ -658,12 +665,13 @@ export function presentSettings(state: State, store: Store, now: number = Date.n
     indexLabel: indexProgressLabel(t, store.index) ?? t('settings.info.index.counts', { sessions: Object.keys(store.sessions).length, projects: Object.keys(store.projects).length }),
     sessionCount: Object.keys(store.sessions).length, projectCount: Object.keys(store.projects).length,
     // 別の OS で保存した値（macOS の iTerm2 を Windows で読んだときなど）は、この OS の既定として見せる。
-    tmuxPath: s?.tmuxPath ?? null, terminalApp: terminalAppFor(s?.terminalApp, platform), editor: presentEditor(t, store),
+    tmuxPath: s?.tmuxPath ?? null, terminalApp: terminalAppFor(s?.terminalApp, platform), editor: presentEditor(t, store), openWith: s?.openWith ?? {},
     terminalOptions: terminalAppsFor(platform).map((value) => ({ value, label: terminalLabel(t, value) })),
     terminalDesc: t(platform === 'win32' ? 'settings.general.terminal.descWindows' : 'settings.general.terminal.desc'), terminalDescAlways: platform !== 'win32',
     summaryEngine, summaryClaudeModel: s?.summaryClaudeModel ?? DEFAULT_SUMMARY_CLAUDE_MODEL,
     injection: { askStatusAtEnd: s?.askStatusAtEnd !== false, liveHints: s?.liveHints !== false, notifyUser: s?.notifyUser !== false, remoteControl: s?.remoteControl !== false, limitAutoResume: s?.limitAutoResume !== false, defaultModel: s?.defaultModel ?? null, full: presentInjection(t, { askStatusAtEnd: s?.askStatusAtEnd !== false, liveHints: s?.liveHints !== false, notifyUser: s?.notifyUser !== false }) },
     summaryHourlyCap: s?.summaryHourlyCap ?? 20,
+    ram: presentRam(store.ram, s?.ramLimitGb ?? null, t, now),
     contextBounds: { warnK: contextWarnTokensOf(s ?? {}) / 1000, alertK: contextAlertTokensOf(s ?? {}) / 1000 },
     summarizerTest: store.summarizerTest,
     statusline: store.statusline, usageAggregate: store.usageAggregate && { ...store.usageAggregate, projects: store.usageAggregate.projects.map((u) => { const p = u.projectId ? store.projects[u.projectId] : undefined; return p ? { ...u, name: projectDisplayName(p, t) } : u; }) },
@@ -676,7 +684,7 @@ export function presentSettings(state: State, store: Store, now: number = Date.n
     accounts: { list: accountList, colors: ACCOUNT_COLORS, peers: store.accounts?.peerLogins ?? [], peerResult: store.peerLogin },
     codexAccounts: { list: presentCodexAccounts(store, now), colors: ACCOUNT_COLORS },
     section: settingsSectionOf(at),
-    toc: presentToc({ t, language: storeLanguage(store), todo, cloud, cloudWord, cloudTone, sync, notify: store.notify, readiness: r !== null, summaryEngine, summarizerTest: store.summarizerTest, sessionCount: Object.keys(store.sessions).length, retentionDays: store.retention?.days ?? null, now, update, desktop: store.desktop, codex, opencode, usageAggregate: store.usageAggregate, version: store.version, orchestrator: s?.orchestrator !== undefined ? { on: s.orchestrator.enabled } : null }),
+    toc: presentToc({ t, language: storeLanguage(store), todo, cloud, cloudWord, cloudTone, sync, notify: store.notify, readiness: r !== null, summaryEngine, summarizerTest: store.summarizerTest, sessionCount: Object.keys(store.sessions).length, retentionDays: store.retention?.days ?? null, now, update, desktop: store.desktop, codex, opencode, usageAggregate: store.usageAggregate, version: store.version, ramState: ramTocState(store.ram, s?.ramLimitGb ?? null, t), orchestrator: s?.orchestrator !== undefined ? { on: s.orchestrator.enabled } : null }),
     update,
     language: { value: storeLanguage(store) },
     focus: at === 'accounts' || at === 'unsent' || isSettingsField(at) ? at : null,

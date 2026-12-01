@@ -9,6 +9,7 @@ import { isComposing } from './ime.ts';
 import { MuxSection } from './MuxSection.tsx';
 import { ResidentSettings } from './ResidentSettings.tsx';
 import { EditorSettings } from './EditorSettings.tsx';
+import { OpenWithSettings } from './OpenWithSettings.tsx';
 import { OrchestratorSettings } from './OrchestratorSettings.tsx';
 import { InjectionSettings } from './InjectionSettings.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
@@ -21,6 +22,7 @@ import { fadeIn, markHit } from './primitives/motionKit.ts';
 import { revealWithin } from './primitives/revealWithin.ts';
 import { Segmented } from './primitives/Segmented.tsx';
 import { UsageBar } from './UsageBar.tsx';
+import { RamSection } from './RamSection.tsx';
 import { AccountSettings } from './AccountSettings.tsx';
 import { CloudUsage } from './CloudUsage.tsx';
 import { CloudAddButton, CloudAddPc, CloudJoinSteps, CloudLeaveBand, CloudPcTable, CloudPhones, CloudRevokedBand, Strip } from './CloudMember.tsx';
@@ -44,7 +46,7 @@ import type { NotifyRulesProps } from '../presenters/notifyRules.ts';
 export const SAVED_TICK_MS = 2000;
 
 /** 目次の各行のアイコン。 */
-const SECTION_ICON: Record<SettingsSection, IconName> = { general: 'general', phone: 'phone', sessions: 'sessions', orchestrator: 'orchestrator', summary: 'permissionAuto', environment: 'tool', cloud: 'cloud', usage: 'usage', agentClaude: 'agent', agentCodex: 'agent', agentOpencode: 'agent', about: 'info' };
+const SECTION_ICON: Record<SettingsSection, IconName> = { general: 'general', phone: 'phone', sessions: 'sessions', orchestrator: 'orchestrator', summary: 'permissionAuto', environment: 'tool', cloud: 'cloud', usage: 'usage', ram: 'memory', agentClaude: 'agent', agentCodex: 'agent', agentOpencode: 'agent', about: 'info' };
 
 /** 欄の横に「✓ 保存しました」を 2 秒出す。n が進むたびに出し直す（設定の C1）。 */
 /** 外部ターミナルの選択肢の印。製品のアプリはウィンドウの印、OS の素のターミナルはターミナルの印にする。 */
@@ -335,6 +337,8 @@ export function SettingsScreen(props: SettingsProps) {
         control={<Segmented label={t('settings.general.terminal.title')} value={props.terminalApp} options={props.terminalOptions.map((o) => ({ ...o, lead: <Icon name={TERMINAL_ICON[o.value]} /> }))} onChange={(v) => setNow({ terminalApp: v as TerminalApp })} />} />
       {/* エディタ。ターミナルアプリと同じく好みで選ぶものなので、その下に置く（試作の 1-1 の A）。 */}
       <EditorSettings editor={props.editor} mark={props.save.editor} open={props.focus === 'editor'} />
+      {/* エディタの下に、パスの開き先。 */}
+      <OpenWithSettings table={props.openWith ?? {}} />
     </section>
   );
   // 新しいセッションを起動するときの既定（2026-10-25 の並び替えで、連携とツールの節から集めた）。どれも選んだ時点で保存する。
@@ -785,7 +789,7 @@ export function SettingsScreen(props: SettingsProps) {
     general, phone,
     sessions: <>{newSession}{self}</>,
     orchestrator: props.orchestrator !== undefined ? <OrchestratorSettings orchestrator={props.orchestrator} voice={props.voice} voiceMark={props.save.voice} /> : null,
-    summary, environment, cloud, usage, agentClaude, agentCodex, agentOpencode, about,
+    summary, environment, cloud, usage, ram: <RamSection ram={props.ram} />, agentClaude, agentCodex, agentOpencode, about,
   };
 
   return (

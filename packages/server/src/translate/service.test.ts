@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RamLimitError } from '../ram/refusal.ts';
 import { PlamoUnavailableError } from './plamo.ts';
 import { TranslateService, type Translator } from './service.ts';
 
@@ -11,6 +12,12 @@ function fake(over: Partial<Translator> = {}): Translator & { translate: ReturnT
 }
 
 describe('TranslateService', () => {
+  it('RAM の上限で断られたら、error に断りの型を添えて返す', async () => {
+    const refusal = { code: 'ram-limit' as const, limitBytes: 8, totalBytes: 7, needBytes: 3 };
+    const tr = fake({ translate: vi.fn(async () => { throw new RamLimitError(refusal); }) });
+    await expect(new TranslateService(tr, () => true).translate(EN)).resolves.toEqual({ status: 'error', message: expect.any(String), refusal });
+  });
+
   it('設定が切なら off を返し、訳さない', async () => {
     const tr = fake();
     await expect(new TranslateService(tr, () => false).translate(EN)).resolves.toEqual({ status: 'off' });

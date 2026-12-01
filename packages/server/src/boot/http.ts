@@ -9,8 +9,13 @@ import { orchestratorResumable } from '../orchestrator/resumable.ts';
 import { sendToOrchestrator } from '../http/routes/orchestrator.ts';
 import { VoiceHelper, resolveVoiceBin } from '../voice/helper.ts';
 import { VoiceService } from '../voice/service.ts';
-import { PlamoTranslator, realPlamoDeps } from '../translate/plamo.ts';
+import { PlamoTranslator, realPlamoDeps, TRANSLATE_START_ESTIMATE_BYTES } from '../translate/plamo.ts';
+import { ramGuard } from '../ram/guard.ts';
+import { ramLink } from '../ram/link.ts';
+import { RamWatch } from '../ram/watch.ts';
 import { TranslateService } from '../translate/service.ts';
+import { bootRam } from './ram.ts';
+import type { IdleUnloadWatch } from '../provider/opencode/localModels/idleUnload.ts';
 import { toSettingsDto } from '../http/routes/settings.ts';
 import { attachPeerChatSocket } from '../peer/chat/wire.ts';
 import { readDropImage } from '../peer/chat/viewImage.ts';
@@ -110,6 +115,8 @@ export type HttpParts = {
   voice: VoiceService;
   /** 翻訳のサーバの監視。閉じるときに stop() を呼び、hangar が起動した plamo-translate を止める。 */
   translator: PlamoTranslator;
+  /** RAM の動作中の見回り（30 秒ごと）。動かすのと止めるのは server.ts。 */
+  ramWatch: RamWatch;
 };
 
 /**
@@ -127,6 +134,8 @@ export function bootHttp(p: {
   /** 外のできごとで動く結び付けの流れと、閉じている間に溜まったできごとを流す部品（#563）。 */
   events: AppDeps['events'];
   opts: Pick<StartOptions, 'uiDist'>; serverDir: string;
+  /** 使っていない LM Studio のモデルの監視（server.ts で作る）。RAM の外す順に、最後に使った時刻を読む。 */
+  idleUnload?: Pick<IdleUnloadWatch, 'lastUsedAt'>;
   /** 別の PC への起動の承認待ち（boot/peer.ts）。渡せば、承認の口と、MCP からの承認待ちの預け口を持つ。 */
   peer?: Pick<PeerParts, 'syncNow' | 'callerText' | 'peerApproval'>;
   /** ほかの PC の会話の頼みを受ける部品（boot/peerChat.ts）。渡せば、bootstrap が保留を運ぶ。 */
@@ -215,7 +224,7 @@ export function bootHttp(p: {
   // 統括の文脈が太ったら、送り込みの側が idle を見て、新しい会話への切り替え（reason auto）を頼む（docs/design.md「統括」の太ったとき）。
   p.orchestratorFeed?.feed.bindFresh(() => orchestrator.fresh('auto').ok);
   // AI の英語の返答と思考の翻訳（translate/）。plamo-translate のサーバは訳すときに起動し、使わなければ止める。
-  const plamo = new PlamoTranslator(realPlamoDeps((m) => { console.log(`[translate] ${m}`); }), () => translateEnglishOf(home.settings.current));
+  const plamo = new PlamoTranslator(realPlamoDeps((m) => { console.log(`[translate] ${m}`); }), () => translateEnglishOf(home.settings.current), ramGuard(() => ramLink.port, TRANSLATE_START_ESTIMATE_BYTES));
   plamo.startWatch();
   const translate = new TranslateService(plamo, () => translateEnglishOf(home.settings.current));
   // 机の音声（voice/service.ts）。補助は常に聞くのときと、押す・切り替え・読み上げ・準備が来たときだけ起動する。
@@ -269,9 +278,14 @@ export function bootHttp(p: {
     },
   });
   const peerCallOf = (): PeerCallDeps => ({ link: () => (sync.canCarryPeer() ? sync.peerLink() : null), workerOk: () => sync.canCarryPeer(), workerCompat: () => sync.workerCompat(), creator: () => sync.creator(), version: VERSION });
+  const ram = bootRam({ home: home.home, settings: () => settings.current, translator: plamo, voice, isSessionRunning: (id) => p.opencode.serves.get(id) !== null, idleUnload: p.idleUnload });
+  // 起動前の準備と翻訳の関門が RAM の上限を見る口。動作中の見回りは server.ts が動かす。
+  ramLink.port = ram;
+  const ramWatch = new RamWatch({ service: ram, log: (m) => { console.log(m); } });
   const app = createApp({
     voice,
     translate,
+    ram,
     orchestratorKeeper: orchestrator,
     peerChat,
     remoteShell,
@@ -374,5 +388,5 @@ export function bootHttp(p: {
   relay.attach(server, '/ws/pty');
   // 経路を握る側は path が違えば黙って返すので、最後に未知の経路を切る番人を置く。
   guardUpgrades(server);
-  return { stopRelay: () => { remoteShell.stop(); relay.close(); }, stopPeerChat: () => peerChat.stop(), orchestrator, voice, translator: plamo };
+  return { stopRelay: () => { remoteShell.stop(); relay.close(); }, stopPeerChat: () => peerChat.stop(), orchestrator, voice, translator: plamo, ramWatch };
 }

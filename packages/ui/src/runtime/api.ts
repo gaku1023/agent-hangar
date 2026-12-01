@@ -1,8 +1,8 @@
 import type { RemoteTabDto, AutoApprovalDto, OrchestratorOrigin, OrchestratorStateDto, PeerChatOpIn, PeerChatOpResult, PeerChatViewDto, ScheduleInput, SchedulePatch, PeerDeviceDto, PeerLaunchBody, PeerLaunchOutcomeDto } from '@agent-hangar/shared';
-import type { TranslateResultDto, AwayDto, HeldAskDto, HeldResolveBody } from '@agent-hangar/shared';
+import type { RamSnapshot, TranslateResultDto, AwayDto, HeldAskDto, HeldResolveBody } from '@agent-hangar/shared';
 import { LAUNCH_PREP_ASK_CODE, LAUNCH_PREP_CANCELLED_CODE } from '@agent-hangar/shared';
 import type { AccountLinkConflictDto, LinkConflictsDto, EditorMissingDto, EditorsDto, EditorTestDto, JoinApproverState, KnownEditorId, RecoveryKeyDraftDto, SetupGuideDto } from '@agent-hangar/shared';
-import type { GitDiffDto, GitDto, HeadlessPageDto, ProjectGitDto, SessionChangesDto, LocalPathDto, LocalPathOpenMode, SessionEditsDto, SessionLaunchSettingsDto } from '@agent-hangar/shared';
+import type { GitDiffDto, GitDto, HeadlessPageDto, ProjectGitDto, SessionChangesDto, LocalPathDto, LocalPathOpenMode, LocalPathOpenWith, OpenPathResultDto, OpenTargetsDto, SessionEditsDto, SessionLaunchSettingsDto } from '@agent-hangar/shared';
 import type { PeerLoginBody, PeerLoginOutcomeDto, EventBindingDto, EventCreateInput, EventRepoHookDto, HeldChoiceDto, HeldEventDto, EventSaveResultDto, PrClaimDto, WakeOn, WakeResultDto, SharePreviewAgent, SharePreviewDto, AccountDirPreviewDto, AccountsDto, AgentAccountsDto, ArtifactDto, CodexOptionsDto, BootstrapDto, CloudDevicesDto, CloudUsageDto, CompatDto, ConfigApplyOrderDto, ConfigApplyOrderEntryIn, ConfigBackupsDto, ConfigConflictDto, ConfigInboxDto, ConfigOutgoingDto, InstructionFileKind, InstructionsDto, InterruptedDto, ConfigSyncDto, ConfigUnsentDto, DropDto, EventsPageDto, FolderCandidatesDto, FolderInspectDto, FolderRegisterItem, FolderRegisterResultDto, LaunchParams, LaunchResultDto, LiveDigestDto, MobilePairedDto, MobilePairingDto, MuxRecheckDto, OpencodeOptionsDto, OpencodeStatusDto, CodexStatusDto, OpencodeProvidersDto, OpencodeLoginDto, OpencodeLoginStatusDto, OpencodeCustomProviderBody, ProjectDto, ProjectNestedDto, ProjectPlace, ProjectStatus, PromoteResultDto, PromptCommandDto, ReadinessDto, ResolveAction, ResumeHereConflictDto, ResumeHerePlanDto, ResumeStray, StrayProcessDto, TakeoverDto, RetentionDto, RetentionPreviewDto, RunDto, SearchParamsDto, SearchResultDto, SessionDto, SessionFilesDto, SessionStateDto, SessionStatus, SettingsDto, ShellHookDto, StatuslineStatusDto, SummarizerTestDto, SyncStatusBody, TabDto, TerminalApp, TodoDto, UsageAggregateDto, WorkspaceChildrenDto, WorkspaceDirDto, ProjectSameFolderDto } from '@agent-hangar/shared';
 
 /** 「この PC で再開」でこの PCの本文の方が小さいときの 409。UI は確認ダイアログにする。 */
@@ -91,7 +91,9 @@ export type ApiClient = {
   /** 本文に出たローカルのパスの候補を、会話の PC で確かめる。在ったものだけが返る。 */
   resolveLocalPaths(sessionId: string, paths: string[]): Promise<{ paths: LocalPathDto[] }>;
   /** 本文のローカルのパスを開く（open は既定のアプリ、reveal は Finder で表示、run は実行するファイルを確かめた後）。 */
-  openLocalPath(sessionId: string, path: string, mode: LocalPathOpenMode): Promise<void>;
+  openLocalPath(sessionId: string, path: string, mode: LocalPathOpenMode, withApp?: LocalPathOpenWith): Promise<OpenPathResultDto>;
+  /** 右クリックのメニュー用。そのファイルの今の開き先と、選べるアプリの表示名。 */
+  openTargets(sessionId: string, path: string): Promise<OpenTargetsDto>;
   /** 1 つのファイルの作業ツリーとの差。 */
   sessionDiff(sessionId: string, file: string): Promise<GitDiffDto>;
   /** そのファイルへのセッションの編集（トランスクリプトから）。 */
@@ -367,6 +369,9 @@ export type ApiClient = {
   /** 自動で入った適用の履歴を、見たことにする（POST /api/config-sync/history/seen）。 */
   configHistorySeen(): Promise<void>;
   // 会話の保持期間。書き込みは下見の指紋を添え、ほかで変わっていたら 409 で断られる。
+  /** RAM の使用量（GET /api/ram）と、hangar が起動したものを止める口（POST /api/ram/stop）。止めたあとの snapshot を返す。 */
+  ram(): Promise<RamSnapshot>;
+  stopRam(id: string): Promise<RamSnapshot>;
   retention(): Promise<RetentionDto>;
   retentionPreview(days: number): Promise<RetentionPreviewDto>;
   writeRetention(days: number, baseSha256: string): Promise<RetentionDto>;
@@ -447,7 +452,8 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     gitSessions: (ids) => post('/api/git/sessions', { ids }),
     sessionChanges: (sessionId) => call(`/api/sessions/${sessionId}/changes`),
     resolveLocalPaths: (sessionId, paths) => post(`/api/sessions/${sessionId}/local-paths`, { paths }),
-    openLocalPath: (sessionId, path, mode) => post(`/api/sessions/${sessionId}/open-path`, { path, mode }),
+    openLocalPath: (sessionId, path, mode, withApp) => post(`/api/sessions/${sessionId}/open-path`, { path, mode, ...(withApp ? { with: withApp } : {}) }),
+    openTargets: (sessionId, path) => post(`/api/sessions/${sessionId}/open-targets`, { path }),
     sessionDiff: (sessionId, file) => call(`/api/sessions/${sessionId}/diff${qs({ file })}`),
     sessionEdits: (sessionId, file) => call(`/api/sessions/${sessionId}/edits${qs({ file })}`),
     projectGit: (projectId) => call(`/api/projects/${projectId}/git`),
@@ -617,6 +623,8 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): ApiCli
     configPutOrder: (items) => call('/api/config-sync/apply-order', { method: 'PUT', body: JSON.stringify({ items }) }),
     configDeleteOrder: () => call('/api/config-sync/apply-order', { method: 'DELETE' }),
     configHistorySeen: () => call('/api/config-sync/history/seen', { method: 'POST' }),
+    ram: () => call('/api/ram'),
+    stopRam: (id) => post('/api/ram/stop', { id }),
     retention: () => call('/api/retention'),
     retentionPreview: (days) => post('/api/retention/preview', { days }),
     writeRetention: (days, baseSha256) => call('/api/retention', { method: 'PUT', body: JSON.stringify({ days, baseSha256 }) }),

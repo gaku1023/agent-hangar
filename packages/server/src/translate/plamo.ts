@@ -4,7 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import type { RamLimitRefusal } from '@agent-hangar/shared';
 import { findInDirs, knownDirs, splitPathEnv } from '../platform/exec.ts';
+import { RamLimitError } from '../ram/refusal.ts';
+
+/** サーバを起動した直後の大きさの見積もり（2B の 4bit で 2.6GB 前後）。上限があるとき、起動の前に空ける量に使う。 */
+export const TRANSLATE_START_ESTIMATE_BYTES = Math.round(2.6 * 1024 ** 3);
 
 /**
  * AI の英語の返答と思考を、表示する側で日本語にする翻訳の口。PFN の `plamo-translate`（PLaMo 翻訳の CLI）を使う。
@@ -157,7 +162,11 @@ export class PlamoTranslator {
   /** hangar の終わり（stop）を過ぎた。以後はサーバを起動しない。 */
   private closed = false;
 
-  constructor(private readonly deps: PlamoDeps, private readonly enabled: () => boolean = () => true) {}
+  /**
+   * guard は、サーバを起動する前に RAM の上限を確かめる関門（boot/ram.ts の ramGuard）。
+   * 収まるよう使用中でない hangar のものを止めて null を返すか、収まらなければ断りの型を返す（断られたら起動せず RamLimitError を投げる）。
+   */
+  constructor(private readonly deps: PlamoDeps, private readonly enabled: () => boolean = () => true, private readonly guard?: () => Promise<RamLimitRefusal | null>) {}
 
   available(): boolean {
     return this.deps.platform !== 'win32' && this.deps.find() !== null;
@@ -235,6 +244,8 @@ export class PlamoTranslator {
     if (!bin) throw new PlamoUnavailableError();
     // 前に起動したものが残っていれば止めてから起動する（応答しなくなったサーバ）。
     this.stopOwned();
+    const refusal = this.guard ? await this.guard() : null;
+    if (refusal) throw new RamLimitError(refusal);
     const proc = this.deps.spawn(bin);
     this.owned = proc;
     this.deps.writeOwner(proc.pid);
@@ -316,6 +327,20 @@ export class PlamoTranslator {
     if (this.timer) return;
     this.timer = setInterval(() => this.tick(), everyMs);
     this.timer.unref?.();
+  }
+
+  /** RAM の項目の元。hangar が起動したサーバが居れば、その pid と最後に使った時刻、使用中（起動中、訳している、待ちがある）かを返す。 */
+  ramInfo(): { pid: number; lastUsedAt: number | null; busy: boolean } | null {
+    if (!this.owned) return null;
+    return { pid: this.owned.pid, lastUsedAt: this.lastUsed > 0 ? this.lastUsed : null, busy: this.starting !== null || this.working || this.waiting.length > 0 };
+  }
+
+  /** RAM の手動の停止。使用中なら止めず false。 */
+  stopForRam(): boolean {
+    if (!this.owned || this.starting || this.working || this.waiting.length > 0) return false;
+    this.deps.log?.('translate: stopping plamo-translate server for RAM');
+    this.stopOwned();
+    return true;
   }
 
   /** hangar の終わり。見回りを止め、hangar が起動したサーバを止める。 */

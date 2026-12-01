@@ -2,7 +2,8 @@ import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from
 import { useRuntime } from './hooks/useRuntime.ts';
 import { translateEnglishOf } from '@agent-hangar/shared';
 import { ActionRoot } from './action/chain.tsx';
-import { LocalPathResolverContext, SessionLinkContext } from './views/primitives/Markdown.tsx';
+import { LocalPathResolverContext, OpenMenuContext, SessionLinkContext } from './views/primitives/Markdown.tsx';
+import { createOpenMenu } from './runtime/openMenu.ts';
 import { createLocalPathResolver } from './runtime/localPaths.ts';
 import { canMoveBehind } from './mediator/screen.ts';
 import { defaultSessionView } from './mediator/sessionView.ts';
@@ -166,6 +167,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
     return {
       cached: (text) => translations.get(text) ?? null,
       translate: (text) => api.translate(text).then((r) => {
+        if (r.status === 'error' && r.refusal) return { refusal: r.refusal };
         if (r.status !== 'ok') return null;
         translations.set(text, r.text);
         return r.text;
@@ -604,10 +606,17 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
   // 本文のローカルのパスを確かめる控え。画面は fetch を呼ばないので、ここで api をつなぐ。
   const localPaths = useMemo(() => { const api = props.api ?? apiFromRuntime(rt); return createLocalPathResolver((sid, paths) => api.resolveLocalPaths(sid, paths)); }, [props.api, rt]);
 
+  // 本文のパスを右クリックしたときの開き先のメニュー。言語は開くたびに引く。
+  const openMenu = useMemo(() => {
+    const api = props.api ?? apiFromRuntime(rt);
+    return (o: { x: number; y: number; sessionId: string; path: string }) => { void createOpenMenu({ api, emit: rt.emit, t: translatorOf(rt.getStore()) })(o); };
+  }, [props.api, rt]);
+
   return (
     <ActionRoot onAction={rt.emit} background={rt.emit}>
       <SessionLinkContext.Provider value={sessionLinks}>
       <LocalPathResolverContext.Provider value={localPaths}>
+      <OpenMenuContext.Provider value={openMenu}>
       <TerminalHostContext.Provider value={props.terminals}>
         <CopiedContext.Provider value={state.copied}>
           <PaneOfContext.Provider value={paneOf}>
@@ -627,6 +636,7 @@ export function Root(props: { runtime: Runtime; api?: ApiClient; terminals: Term
           </PaneOfContext.Provider>
         </CopiedContext.Provider>
       </TerminalHostContext.Provider>
+      </OpenMenuContext.Provider>
       </LocalPathResolverContext.Provider>
       </SessionLinkContext.Provider>
     </ActionRoot>

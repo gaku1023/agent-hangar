@@ -1,4 +1,5 @@
 import { isEnglishText, type TranslateResultDto } from '@agent-hangar/shared';
+import { RamLimitError } from '../ram/refusal.ts';
 import { PlamoUnavailableError } from './plamo.ts';
 
 /** 訳を覚えておく件数。会話をいくつか行き来しても訳し直さずに済む程度にする。hangar を再起動すると忘れる。 */
@@ -35,7 +36,7 @@ export class TranslateService {
         this.remember(text, out);
         return { status: 'ok', text: out };
       },
-      (e: unknown): TranslateResultDto => (e instanceof PlamoUnavailableError ? { status: 'unavailable' } : { status: 'error', message: e instanceof Error ? e.message : String(e) }),
+      (e: unknown): TranslateResultDto => (e instanceof PlamoUnavailableError ? { status: 'unavailable' } : e instanceof RamLimitError ? { status: 'error', message: e.message, refusal: e.refusal } : { status: 'error', message: e instanceof Error ? e.message : String(e) }),
     ).finally(() => { this.inflight.delete(text); });
     this.inflight.set(text, job);
     return job;

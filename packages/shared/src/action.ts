@@ -243,7 +243,7 @@ export type UiAction =
   // line は差分から開くときの行。
   | { type: 'session.openFile'; sessionId: SessionId; path: string; line?: number; once?: KnownEditorId }
   /** 返答の本文のローカルのパスを開く。mode は LocalPathOpenMode と同じ。 */
-  | { type: 'localPath.open'; sessionId: SessionId; path: string; mode: 'open' | 'reveal' | 'run' }
+  | { type: 'localPath.open'; sessionId: SessionId; path: string; mode: 'open' | 'reveal' | 'run'; /** 右クリックのメニューで選んだ開き先（1 回だけ。表は変えない）。 */ withApp?: 'os' | 'browser' }
   // git の表示（0.5.0）。watch は、見えている行のセッションの git を取ってほしいという知らせで、key は出した場所（一覧、セッション画面）。空の並びで取り下げる。
   // load は差分の一覧、1 つのファイルの差、そのファイルへの編集、プロジェクトのブランチと worktree を読む。
   | { type: 'git.watch'; key: string; sessionIds: SessionId[] }
@@ -357,6 +357,9 @@ export type UiAction =
   | { type: 'turn.open'; sessionId: SessionId; seq: number; runId: RunId | null; jump: { heads: string[]; index: number; from: 'top' | 'bottom' } | null }
   | { type: 'turn.latest'; sessionId: SessionId; runId: RunId | null }
   | { type: 'index.rebuild' }
+  // RAM の節。使用量を取り直す（画面が開いている間、数秒ごと）。stop は hangar が起動したものを止める（LM Studio はアンロード）。
+  | { type: 'ram.load' }
+  | { type: 'ram.stop'; id: string }
   | { type: 'overlay.close' }
   | { type: 'toast.dismiss'; id: string }
   // ウィンドウが背面にあるとき、入力待ちを OS やブラウザの通知で知らせるか。

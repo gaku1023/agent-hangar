@@ -135,3 +135,22 @@ describe('IdleUnloadWatch', () => {
     expect(x.lm.calls).toEqual([]);
   });
 });
+
+describe('lastUsedAt（RAM の外す順）', () => {
+  it('初めて見た時刻から数え、使う会話が動いているあいだは進む', async () => {
+    seed([{ instanceId: 'qwen', sessions: ['h1'] }]);
+    const x = watch({ running: new Set(['h1']) });
+    const e = { origin: ORIGIN, instanceId: 'qwen' };
+    expect(x.w.lastUsedAt(e)).toBeNull();
+    x.at(1);
+    await x.w.tick();
+    expect(x.w.lastUsedAt(e)).toBe(60_000);
+    x.at(3);
+    await x.w.tick();
+    expect(x.w.lastUsedAt(e)).toBe(180_000);
+    x.running.clear();
+    x.at(4);
+    await x.w.tick();
+    expect(x.w.lastUsedAt(e)).toBe(180_000);
+  });
+});

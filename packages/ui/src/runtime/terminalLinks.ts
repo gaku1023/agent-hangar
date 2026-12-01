@@ -283,6 +283,8 @@ export function createPathLinkProvider(deps: {
   buffer: () => BufferLike;
   cache: PathCache;
   onActivate: (e: MouseEvent, dto: LocalPathDto, target: string) => void;
+  /** いま置いているパスのリンク（右クリックのメニューが読む）。xterm はリンクの上でないと右クリックの位置を教えないので、置いた・離れたで控える。 */
+  hovered?: { current: { dto: LocalPathDto; target: string } | null };
 }): ILinkProvider {
   const { cache } = deps;
   return {
@@ -300,7 +302,9 @@ export function createPathLinkProvider(deps: {
           const range = pathRange(line, c.start, length, row);
           if (!range) continue;
           const target = c.path.slice(0, length);
-          links.push({ range, text: target, decorations: { underline: true, pointerCursor: true }, activate: (e) => { deps.onActivate(e, dto, target); } });
+          links.push({ range, text: target, decorations: { underline: true, pointerCursor: true }, activate: (e) => { deps.onActivate(e, dto, target); },
+            hover: () => { if (deps.hovered) deps.hovered.current = { dto, target }; },
+            leave: () => { if (deps.hovered?.current?.target === target) deps.hovered.current = null; } });
         }
         cb(links.length > 0 ? links : undefined);
       });

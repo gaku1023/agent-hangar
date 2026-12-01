@@ -1,7 +1,8 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { Hono } from 'hono';
-import { deferAskOf, isDeferAskPatch, contextAlertTokensOf, contextWarnTokensOf, isContextTokens, eventTriggerOf, translateEnglishOf, configKindsOf, isConfigKindsPatch, peerChatAcceptOf, peerLaunchAcceptOf, phoneChatAcceptOf, phoneLaunchAcceptOf, codexEnabledOf, codexInjectionOf, codexInterceptOf, codexShareOf, opencodeShareOf, isCodexInjection, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_SUMMARY_CLAUDE_MODEL, EDITOR_TERMINALS, isAutoDoneIdleDays, isEditorId, isLanguage, isModelName, isNotifyPreference, notifyPreferenceOf, isOrchestratorPatch, isOrchestratorEffort, orchestratorOf, isVoicePatch, voiceOf, isIdleUnload, isLocalContext, isOpencodeInjection, isProviderPrepId, isSummaryEngine, idleUnloadOf, localContextOf, providerPrepOf, providerPrepsOf, languageOf, LANGUAGES, opencodeEnabledOf, opencodeInjectionOf, opencodeInterceptOf, opencodePermissionPresetOf, terminalAppsFor, type EditorSetting, type EditorTerminal, type MessageKey, type SettingsDto, type TerminalApp, type WorkspaceRootPreviewDto } from '@agent-hangar/shared';
+import { clampRamLimitGb, isRamLimitGb, deferAskOf, isDeferAskPatch, contextAlertTokensOf, contextWarnTokensOf, isContextTokens, eventTriggerOf, translateEnglishOf, configKindsOf, isConfigKindsPatch, peerChatAcceptOf, peerLaunchAcceptOf, phoneChatAcceptOf, phoneLaunchAcceptOf, codexEnabledOf, codexInjectionOf, codexInterceptOf, codexShareOf, opencodeShareOf, isCodexInjection, DEFAULT_AUTO_DONE_IDLE_DAYS, DEFAULT_SUMMARY_CLAUDE_MODEL, EDITOR_TERMINALS, isAutoDoneIdleDays, isEditorId, isLanguage, isModelName, isNotifyPreference, notifyPreferenceOf, isOrchestratorPatch, isOrchestratorEffort, orchestratorOf, isVoicePatch, voiceOf, isIdleUnload, isLocalContext, isOpencodeInjection, isProviderPrepId, isSummaryEngine, idleUnloadOf, localContextOf, providerPrepOf, providerPrepsOf, openWithOf, isOpenWithExt, isOpenWithTarget, languageOf, LANGUAGES, opencodeEnabledOf, opencodeInjectionOf, opencodeInterceptOf, opencodePermissionPresetOf, terminalAppsFor, type EditorSetting, type EditorTerminal, type MessageKey, type SettingsDto, type TerminalApp, type WorkspaceRootPreviewDto } from '@agent-hangar/shared';
 import { type Settings } from '../../config/paths.ts';
 import { createNodeCheck, isFullPath, nodeBuildIssue } from '../../config/node.ts';
 import { checkToolPath, expandHome, isCommandName, toolPathIssue } from '../../config/readiness.ts';
@@ -54,7 +55,7 @@ export const configTargetsOf = (v: unknown): Record<string, boolean> => {
   return out;
 };
 
-export const toSettingsDto = (s: Settings): SettingsDto => ({ workspaceRoot: s.workspaceRoot, trustedWorkspaceRoot: s.trustedWorkspaceRoot ?? null, claudeDir: s.claudeDir, tmuxPath: s.tmuxPath, terminalApp: s.terminalApp, editor: s.editor, summaryEngine: s.summaryEngine ?? 'off', summaryClaudeModel: s.summaryClaudeModel ?? DEFAULT_SUMMARY_CLAUDE_MODEL, summaryHourlyCap: s.summaryHourlyCap, configApproval: s.configApproval === 'auto' ? 'auto' : 'each', configBundleSync: s.configBundleSync === true, configTargets: configTargetsOf(s.configTargets), configKinds: configKindsOf(s), askStatusAtEnd: s.askStatusAtEnd !== false, liveHints: s.liveHints !== false, notifyUser: s.notifyUser !== false, unreadBadge: s.unreadBadge !== false, sidebarOtherPcs: s.sidebarOtherPcs !== false, unreadOs: s.unreadOs !== false, unreadPhone: s.unreadPhone !== false, notifyPreference: s.notifyPreference ?? null, autoDone: s.autoDone !== false, autoDoneIdleDays: isAutoDoneIdleDays(s.autoDoneIdleDays) ? s.autoDoneIdleDays : DEFAULT_AUTO_DONE_IDLE_DAYS, autoPark: s.autoPark !== false, limitAutoResume: s.limitAutoResume !== false, remoteControl: s.remoteControl !== false, defaultModel: s.defaultModel ?? null, nodePath: s.nodePath ?? null, claudePath: s.claudePath ?? null, codexPath: s.codexPath ?? null, opencodePath: s.opencodePath ?? null, language: languageOf(s.language), ...codexSettingsDto(s), codexShareInstructions: codexShareOf(s).instructions, codexShareMcp: codexShareOf(s).mcp, opencodeShareInstructions: opencodeShareOf(s).instructions, opencodeShareMcp: opencodeShareOf(s).mcp, opencodeEnabled: opencodeEnabledOf(s), opencodeInjection: opencodeInjectionOf(s), opencodeIntercept: opencodeInterceptOf(s), opencodePermissionPreset: opencodePermissionPresetOf(s), opencodeLocalContext: localContextOf(s), opencodeIdleUnload: idleUnloadOf(s), contextWarnTokens: contextWarnTokensOf(s), contextAlertTokens: contextAlertTokensOf(s), opencodeProviderPrep: providerPrepsOf(s.opencodeProviderPrep), peerChatAcceptFromPeers: peerChatAcceptOf(s), phoneChatAccept: phoneChatAcceptOf(s), peerLaunchAccept: peerLaunchAcceptOf(s), phoneLaunchAccept: phoneLaunchAcceptOf(s), eventTrigger: eventTriggerOf(s), translateEnglish: translateEnglishOf(s), translateHintDeclined: s.translateHintDeclined === true, deferAsk: deferAskOf(s.deferAsk), orchestrator: orchestratorOf(s.orchestrator), voice: voiceOf(s.voice), permissionPolicy: s.permissionPolicy ?? null });
+export const toSettingsDto = (s: Settings): SettingsDto => ({ workspaceRoot: s.workspaceRoot, trustedWorkspaceRoot: s.trustedWorkspaceRoot ?? null, claudeDir: s.claudeDir, tmuxPath: s.tmuxPath, terminalApp: s.terminalApp, editor: s.editor, summaryEngine: s.summaryEngine ?? 'off', summaryClaudeModel: s.summaryClaudeModel ?? DEFAULT_SUMMARY_CLAUDE_MODEL, summaryHourlyCap: s.summaryHourlyCap, configApproval: s.configApproval === 'auto' ? 'auto' : 'each', configBundleSync: s.configBundleSync === true, configTargets: configTargetsOf(s.configTargets), configKinds: configKindsOf(s), askStatusAtEnd: s.askStatusAtEnd !== false, liveHints: s.liveHints !== false, notifyUser: s.notifyUser !== false, unreadBadge: s.unreadBadge !== false, sidebarOtherPcs: s.sidebarOtherPcs !== false, unreadOs: s.unreadOs !== false, unreadPhone: s.unreadPhone !== false, notifyPreference: s.notifyPreference ?? null, autoDone: s.autoDone !== false, autoDoneIdleDays: isAutoDoneIdleDays(s.autoDoneIdleDays) ? s.autoDoneIdleDays : DEFAULT_AUTO_DONE_IDLE_DAYS, autoPark: s.autoPark !== false, limitAutoResume: s.limitAutoResume !== false, remoteControl: s.remoteControl !== false, defaultModel: s.defaultModel ?? null, nodePath: s.nodePath ?? null, claudePath: s.claudePath ?? null, codexPath: s.codexPath ?? null, opencodePath: s.opencodePath ?? null, language: languageOf(s.language), ...codexSettingsDto(s), codexShareInstructions: codexShareOf(s).instructions, codexShareMcp: codexShareOf(s).mcp, opencodeShareInstructions: opencodeShareOf(s).instructions, opencodeShareMcp: opencodeShareOf(s).mcp, opencodeEnabled: opencodeEnabledOf(s), opencodeInjection: opencodeInjectionOf(s), opencodeIntercept: opencodeInterceptOf(s), opencodePermissionPreset: opencodePermissionPresetOf(s), opencodeLocalContext: localContextOf(s), opencodeIdleUnload: idleUnloadOf(s), ramLimitGb: clampRamLimitGb(s.ramLimitGb, os.totalmem()), contextWarnTokens: contextWarnTokensOf(s), contextAlertTokens: contextAlertTokensOf(s), opencodeProviderPrep: providerPrepsOf(s.opencodeProviderPrep), openWith: openWithOf(s.openWith), peerChatAcceptFromPeers: peerChatAcceptOf(s), phoneChatAccept: phoneChatAcceptOf(s), peerLaunchAccept: peerLaunchAcceptOf(s), phoneLaunchAccept: phoneLaunchAcceptOf(s), eventTrigger: eventTriggerOf(s), translateEnglish: translateEnglishOf(s), translateHintDeclined: s.translateHintDeclined === true, deferAsk: deferAskOf(s.deferAsk), orchestrator: orchestratorOf(s.orchestrator), voice: voiceOf(s.voice), permissionPolicy: s.permissionPolicy ?? null });
 
 /** 設定の経路。読むと、項目ごとに検査してから書くを持つ。 */
 export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
@@ -315,6 +316,12 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
       if (!isIdleUnload(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.opencodeIdleUnload') }) }, 400);
       patch.opencodeIdleUnload = v;
     }
+    // RAM の上限（GB）。null は上限なし。この PC だけの設定で、同期しない。1 から物理メモリの GB までの整数に丸める。
+    if ('ramLimitGb' in body) {
+      const v = body.ramLimitGb;
+      if (!isRamLimitGb(v)) return c.json({ error: tr('settings.error.badValue', { label: 'ramLimitGb' }) }, 400);
+      patch.ramLimitGb = clampRamLimitGb(v, os.totalmem());
+    }
     // 文脈の量の色の境目（トークン）。黄と赤。1000 から 1000 万までの整数だけを受ける。
     for (const k of ['contextWarnTokens', 'contextAlertTokens'] as const) {
       if (!(k in body)) continue;
@@ -400,6 +407,18 @@ export function settingsRoutes(api: Hono, deps: SettingsRouteDeps): void {
         else delete next[id];
       }
       patch.opencodeProviderPrep = next;
+    }
+    // パスの開き先。受信した拡張子だけを替える（null で外す）。値は browser だけで、取れない鍵と値は断る。
+    if ('openWith' in body) {
+      const v = body.openWith;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.openWith') }) }, 400);
+      const next = { ...openWithOf(deps.settings().openWith) };
+      for (const [ext, to] of Object.entries(v as Record<string, unknown>)) {
+        if (!isOpenWithExt(ext) || (to !== null && !isOpenWithTarget(to))) return c.json({ error: tr('settings.error.badValue', { label: tr('settings.label.openWith') }) }, 400);
+        if (to === null) delete next[ext];
+        else next[ext] = to;
+      }
+      patch.openWith = next;
     }
     // 言語はこの PC の設定で、画面の文とサーバの文の両方が読む。辞書にある言語だけを受ける。
     if ('language' in body) {
