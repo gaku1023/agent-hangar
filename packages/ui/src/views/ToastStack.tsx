@@ -268,7 +268,7 @@ function PhoneLaunchCard(props: { card: PhoneLaunchCardProps; blocked: boolean; 
   const head = t(c.bypass ? 'phoneLaunch.notice.headBypass' : 'phoneLaunch.notice.head');
   const blockedTitle = props.blocked ? t('toasts.blocked.title') : undefined;
   return (
-    <div className="toast notice" data-kind="phone-launch" data-tone={c.bypass ? 'err' : undefined} role={c.bypass ? 'alert' : 'status'} aria-label={head} {...motionAttrs(props.motion)} {...pause}>
+    <div className="toast notice" data-kind="phone-launch" data-tone={c.bypass ? 'err' : undefined} role={c.bypass ? 'alert' : 'status'} aria-label={head} {...motionAttrs(props.motion)} {...pause.handlers}>
       <div className="notice-head">
         {c.bypass ? <Icon name="alert" /> : <span className="notice-dot" aria-hidden="true" />}
         <span className="notice-label">{head}</span>
@@ -283,6 +283,7 @@ function PhoneLaunchCard(props: { card: PhoneLaunchCardProps; blocked: boolean; 
           <button type="button" className={c.bypass ? 'btn btn-sm btn-primary' : 'btn btn-sm'} disabled={props.blocked} title={blockedTitle} onClick={() => emit({ type: 'phoneLaunch.open', sessionId: c.sessionId })}>{t('phoneLaunch.button.open')}</button>
         </div>
       </div>
+      {pause.timer}
     </div>
   );
 }
@@ -357,12 +358,13 @@ function ContextShortCard(props: { card: ContextShortCardProps; motion: CardMoti
   const pause = useAutoDismiss(c.done ? PHONE_LAUNCH_TOAST_MS : null, dismiss);
   if (c.done) {
     return (
-      <div className="toast notice" data-kind="context-short" data-tone="ok" role="status" {...motionAttrs(props.motion)} {...pause}>
+      <div className="toast notice" data-kind="context-short" data-tone="ok" role="status" {...motionAttrs(props.motion)} {...pause.handlers}>
         <div className="notice-head">
           <Icon name="check" />
           <button type="button" className="notice-close" aria-label={t('common.button.close')} onClick={dismiss}><Icon name="close" /></button>
         </div>
         <div className="notice-body"><div className="notice-title">{t('launchPrep.short.done')}</div></div>
+        {pause.timer}
       </div>
     );
   }
@@ -433,7 +435,7 @@ function TryNowCard(props: { card: TryNowCardProps; blocked: boolean; motion: Ca
     <button type="button" className={primary ? 'btn btn-sm btn-primary' : 'btn btn-sm'} disabled={props.blocked} title={props.blocked ? t('toasts.blocked.title') : undefined} onClick={() => { emit({ type: 'session.open', id: c.sessionId }); dismiss(); }}>{t('home.band.open')}</button>
   );
   return (
-    <div className="toast notice" data-kind="try-now" data-tone={c.phase === 'sent' ? 'ok' : c.phase === 'failed' ? 'err' : undefined} role={c.phase === 'failed' ? 'alert' : 'status'} aria-label={head} {...motionAttrs(props.motion)} ref={(node) => { el.current = node; listRef(node); }} {...pause}>
+    <div className="toast notice" data-kind="try-now" data-tone={c.phase === 'sent' ? 'ok' : c.phase === 'failed' ? 'err' : undefined} role={c.phase === 'failed' ? 'alert' : 'status'} aria-label={head} {...motionAttrs(props.motion)} ref={(node) => { el.current = node; listRef(node); }} {...pause.handlers}>
       <div className="notice-head">
         {c.phase === 'sending' ? <span className="btn-spin" aria-hidden="true" /> : <Icon name={c.phase === 'sent' ? 'check' : 'alert'} />}
         <span className="notice-label">{head}</span>
@@ -451,6 +453,7 @@ function TryNowCard(props: { card: TryNowCardProps; blocked: boolean; motion: Ca
           </div>
         )}
       </div>
+      {pause.timer}
     </div>
   );
 }
@@ -572,6 +575,7 @@ function NoticeActs(props: { actions: UpdateAct[] }) {
 /**
  * ms が経ったら onDone を呼ぶ。ms が null なら時間では呼ばない。
  * マウスを乗せている間とフォーカスが中にある間は止め、離れたら残りの時間から数え直す。
+ * timer はカードの下端に置く残り時間の線で、ms の長さで減り、止めている間は線も止まる（試作 toast-timer-proto の B）。時間で消えないときは null。
  */
 function useAutoDismiss(ms: number | null, onDone: () => void) {
   const [paused, setPaused] = useState(false);
@@ -589,7 +593,11 @@ function useAutoDismiss(ms: number | null, onDone: () => void) {
   }, [paused, ms]);
   const hold = () => setPaused(true);
   const release = () => setPaused(false);
-  return { onMouseEnter: hold, onMouseLeave: release, onFocus: hold, onBlur: release };
+  // 時間が替わったら線も最初から減らし直す（key で作り直す）。
+  const timer = ms === null ? null : (
+    <span key={ms} className="notice-timer" aria-hidden="true" data-paused={paused ? 'true' : undefined}><i style={{ animationDuration: `${ms}ms` }} /></span>
+  );
+  return { handlers: { onMouseEnter: hold, onMouseLeave: release, onFocus: hold, onBlur: release }, timer };
 }
 
 /**
@@ -602,7 +610,7 @@ function InfoToast(props: { toast: Toast; motion: CardMotion }) {
   const dismiss = () => emit({ type: 'toast.dismiss', id: props.toast.id });
   const pause = useAutoDismiss(props.toast.holdMs ?? INFO_TOAST_MS, dismiss);
   return (
-    <div className="toast notice" data-kind="info" role="status" {...motionAttrs(props.motion)} onClick={dismiss} {...pause}>
+    <div className="toast notice" data-kind="info" role="status" {...motionAttrs(props.motion)} onClick={dismiss} {...pause.handlers}>
       <div className="notice-head"><span className="notice-dot" aria-hidden="true" /><span className="notice-label">{t('toasts.info.head')}</span></div>
       <div className="notice-body">
         <div className="notice-message">{props.toast.message}</div>
@@ -610,6 +618,7 @@ function InfoToast(props: { toast: Toast; motion: CardMotion }) {
           <button type="button" className="btn btn-sm notice-action" title={props.toast.action.title} onClick={(e) => { e.stopPropagation(); emit(props.toast.action!.send); dismiss(); }}>{props.toast.action.label}</button>
         )}
       </div>
+      {pause.timer}
     </div>
   );
 }
@@ -627,7 +636,7 @@ function OpenPromptToast(props: { toast: Toast; card: OpenPromptCardProps; motio
   const dismiss = () => emit({ type: 'toast.dismiss', id: props.toast.id });
   const pause = useAutoDismiss(props.toast.holdMs ?? INFO_TOAST_MS, dismiss);
   return (
-    <div className="toast notice" data-kind="open-prompt" role="status" {...motionAttrs(props.motion)} {...pause}>
+    <div className="toast notice" data-kind="open-prompt" role="status" {...motionAttrs(props.motion)} {...pause.handlers}>
       <StatusDot status={c.live} aside={c.aside} reason={c.reason} />
       <span className="op-text">
         <span className="op-name">{c.name}</span>
@@ -635,6 +644,7 @@ function OpenPromptToast(props: { toast: Toast; card: OpenPromptCardProps; motio
       </span>
       <button type="button" className="btn btn-sm btn-primary" onClick={() => { emit({ type: 'session.open', id: c.sessionId }); dismiss(); }}>{t('launchPrep.notice.open')}</button>
       <button type="button" className="notice-close" aria-label={t('common.button.close')} onClick={dismiss}><Icon name="close" /></button>
+      {pause.timer}
     </div>
   );
 }
@@ -658,7 +668,7 @@ function ErrorToast(props: { toast: Toast; motion: CardMotion }) {
     if (el) setLong(el.scrollHeight > el.clientHeight + 1);
   }, [props.toast.message]);
   return (
-    <div className="toast notice" data-kind="error" role="alert" data-open={open ? 'true' : undefined} {...motionAttrs(props.motion)} {...pause}>
+    <div className="toast notice" data-kind="error" role="alert" data-open={open ? 'true' : undefined} {...motionAttrs(props.motion)} {...pause.handlers}>
       <div className="notice-head">
         <Icon name="alert" />
         <span className="notice-label">{t('toasts.error.head')}</span>
@@ -671,6 +681,7 @@ function ErrorToast(props: { toast: Toast; motion: CardMotion }) {
           <button type="button" className="btn btn-sm notice-action" title={props.toast.action.title} onClick={() => { emit(props.toast.action!.send); emit({ type: 'toast.dismiss', id: props.toast.id }); }}>{props.toast.action.label}</button>
         )}
       </div>
+      {pause.timer}
     </div>
   );
 }
