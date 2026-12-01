@@ -48,7 +48,7 @@
 /* 本文のローカルのパス。先頭に種類のアイコン、下線なし、hover で薄い地。実行するファイルは、すぐ下に吹き出し。 */
 .md-path-wrap { position: relative; }
 .md a.md-path { text-decoration: none; word-break: break-all; border-radius: 3px; transition: background var(--dur-hover-out) var(--ease-leave); }
-.md a.md-path:hover { background: var(--accent-soft); transition-duration: var(--dur-instant); }
+.md a.md-path:hover, .md a.md-path[data-held] { background: var(--accent-soft); transition-duration: var(--dur-instant); }
 .md a.md-path .icon { width: 13px; height: 13px; vertical-align: -2px; margin: 0 3px 0 0; }
 .md code a.md-path { color: var(--accent); }
 .md-path-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 20; display: inline-flex; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 1.5); white-space: nowrap; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(30, 40, 90, 0.14); }

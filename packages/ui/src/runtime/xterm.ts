@@ -13,7 +13,7 @@ import { rewriteOf, type RewriteDeps } from './xtermRewrite.ts';
 import { trackDrag } from './dragCells.ts';
 import type { HangarLink } from './hangarLink.ts';
 import { activateLink, createLinkGate, createPathCache, createPathLinkProvider, linkOpener, linkProvidersOf, pathClickMode, type LinkGate } from './terminalLinks.ts';
-import { createPathMarks } from './termPathMarks.ts';
+import { createPathMarks, holdRange } from './termPathMarks.ts';
 import { showPathAsk } from './pathAsk.ts';
 import type { LocalPathDto, LocalPathOpenMode } from '@agent-hangar/shared';
 
@@ -25,8 +25,8 @@ export type TermPathLinks = {
   resolve(paths: string[]): Promise<LocalPathDto[]>;
   open(path: string, mode: LocalPathOpenMode): void;
   labels(): { reveal: string; run: string };
-  /** 右クリックで開き先のメニューを出す（拡張子のあるファイルのパスだけ）。 */
-  menu?(x: number, y: number, path: string): void;
+  /** 右クリックで開き先のメニューを出す（拡張子のあるファイルのパスだけ）。閉じたら（出さなかったときも）onClose を呼ぶ。 */
+  menu?(x: number, y: number, path: string, onClose: () => void): void;
 };
 import { clipboardProvider, createKeyHandler, guardEmptyCopy, terminalOptions } from './xtermSetup.ts';
 
@@ -117,6 +117,7 @@ export function createXterm(hangar?: (link: HangarLink) => void, paths?: TermPat
   const dropGpu = () => { const a = gl; gl = null; a?.dispose(); };
   // 変換中の文字の監視（compositionWrap.ts）を、ターミナルと同じ寿命で止める。
   let stopWrap = () => {};
+  let heldOff: (() => void) | null = null;
   return {
     get cols() { return term.cols; },
     get rows() { return term.rows; },
@@ -126,13 +127,17 @@ export function createXterm(hangar?: (link: HangarLink) => void, paths?: TermPat
       // xterm が copy の処理を付けるのは open の中なので、その後ろに付ける。要素ごと捨てられるので外さない。
       if (term.element) guardEmptyCopy(term.element);
       // パスの上の右クリックで、開き先のメニュー。置いているリンクが在るファイルのパスのときだけ、端末の既定の動きを止めて出す。
+      // ⌘ を押したままの右クリックも同じメニューにする（開くのは左のクリックだけ。createLinkGate）。出している間は、そのパスに地の色を敷く。
       if (term.element && paths?.menu) {
         const menu = paths.menu.bind(paths);
         term.element.addEventListener('contextmenu', (e) => {
           const h = hoveredPath.current;
           if (!h || (h.dto.kind !== 'file' && h.dto.kind !== 'page')) return;
           e.preventDefault();
-          menu(e.clientX, e.clientY, h.target);
+          heldOff?.();
+          const off = holdRange(term, h.range, term.cols);
+          heldOff = off;
+          menu(e.clientX, e.clientY, h.target, () => { off(); if (heldOff === off) heldOff = null; });
         }, true);
       }
       // 変換中の文字をターミナルの右端で折り返し、下端を超える分は上へずらす（compositionWrap.ts）。捨てるときに止める。

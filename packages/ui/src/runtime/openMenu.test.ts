@@ -118,4 +118,17 @@ describe('createOpenMenu', () => {
     await createOpenMenu({ api: { openTargets: vi.fn(async () => { throw new Error('x'); }) }, emit, t })({ x: 1, y: 2, sessionId: 's1', path: '/d/a.pdf' });
     expect(menu()).toBeNull();
   });
+  it('閉じたら onClose を 1 度呼ぶ。メニューを出さなかったときも呼ぶ（右クリックしたパスの印を外すため）', async () => {
+    const onClose = vi.fn();
+    await createOpenMenu({ api: api(), emit: vi.fn(), t })({ x: 1, y: 2, sessionId: 's1', path: '/d/a.pdf', onClose });
+    expect(onClose).not.toHaveBeenCalled();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    const none = vi.fn();
+    await createOpenMenu({ api: api({ ext: null }), emit: vi.fn(), t })({ x: 1, y: 2, sessionId: 's1', path: '/d/a.pdf', onClose: none });
+    expect(none).toHaveBeenCalledTimes(1);
+    const fail = vi.fn();
+    await createOpenMenu({ api: { openTargets: vi.fn(async () => { throw new Error('x'); }) }, emit: vi.fn(), t })({ x: 1, y: 2, sessionId: 's1', path: '/d/a.pdf', onClose: fail });
+    expect(fail).toHaveBeenCalledTimes(1);
+  });
 });

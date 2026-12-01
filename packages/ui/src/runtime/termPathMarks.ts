@@ -1,4 +1,4 @@
-import type { IDecoration, IDecorationOptions, IDisposable, IMarker } from '@xterm/xterm';
+import type { IBufferRange, IDecoration, IDecorationOptions, IDisposable, IMarker } from '@xterm/xterm';
 import { acceptedLength, pathCandidates,pathSegments, readTermLine, type BufferLike, type PathCache } from './terminalLinks.ts';
 
 /**
@@ -21,6 +21,29 @@ export type PathMarksTerm = {
 
 /** 端末の地（--term-bg）の上で読める青。飾りは #RRGGBB だけを受ける。 */
 export const PATH_COLOR = '#8fb3ff';
+/** 右クリックのメニューを出している間、そのパスに敷く地の色（試作 cmd-rightclick の案 B）。 */
+export const HELD_BG = '#33406e';
+
+/**
+ * 右クリックしたパスのマス（リンクの範囲。1 始まり、終わりを含む）に、メニューを出している間だけ地の色を敷く。
+ * どのパスのメニューかを分からせるため。折り返したパスは行ごとに敷く。返す関数で外す。
+ */
+export function holdRange(term: Pick<PathMarksTerm, 'buffer' | 'registerMarker' | 'registerDecoration'>, range: IBufferRange, cols: number): () => void {
+  const buf = term.buffer.active;
+  const out: { dec: IDecoration; marker: IMarker }[] = [];
+  for (let y = range.start.y; y <= range.end.y; y++) {
+    const x0 = (y === range.start.y ? range.start.x : 1) - 1;
+    const x1 = y === range.end.y ? range.end.x : cols;
+    if (x1 <= x0) continue;
+    const marker = term.registerMarker(y - 1 - (buf.baseY + buf.cursorY));
+    if (!marker) continue;
+    const dec = term.registerDecoration({ marker, x: x0, width: x1 - x0, backgroundColor: HELD_BG, layer: 'bottom' });
+    if (!dec) { marker.dispose(); continue; }
+    out.push({ dec, marker });
+  }
+  return () => { for (const m of out.splice(0)) { m.dec.dispose(); m.marker.dispose(); } };
+}
+
 /** 描いた後に読み直すまでの間。流れている間は描くたびに来るので、まとめて 1 回にする。 */
 const SCAN_MS = 120;
 
