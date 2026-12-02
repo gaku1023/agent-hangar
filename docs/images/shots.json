@@ -42,11 +42,10 @@
     "bytes": 1238724
   },
   "orchestrator": {
-    "commit": "f690327911bd40ceb55d611e40cbba9f2974b0d4",
-    "shotAt": "2026-12-02T13:00:23.091Z",
+    "commit": "486be67867ac411e0b64465bec24dda98d8af67d",
+    "shotAt": "2026-12-02T13:00:23.057Z",
     "file": "docs/images/orchestrator.webp",
-    "bytes": 749878,
-    "dirty": true
+    "bytes": 749878
   },
   "projects": {
     "commit": "9f67773e031681886022694ed61648f994df1290",
