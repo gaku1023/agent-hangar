@@ -11,6 +11,13 @@
     "file": "docs/images/attention.webp",
     "bytes": 1782440
   },
+  "away": {
+    "commit": "a34060433a30f357b4fc6bad295731ff0cf37de3",
+    "shotAt": "2026-12-02T12:57:20.469Z",
+    "file": "docs/images/away.webp",
+    "bytes": 871284,
+    "dirty": true
+  },
   "drop": {
     "commit": "9f67773e031681886022694ed61648f994df1290",
     "shotAt": "2026-12-02T12:27:14.319Z",

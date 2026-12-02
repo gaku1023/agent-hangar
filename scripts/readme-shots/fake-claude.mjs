@@ -188,6 +188,43 @@ async function askPermission(a) {
   return choice;
 }
 
+// 質問（step の { question: { questions } }）。AskUserQuestion の PermissionRequest の hook を送り、登録を waiting にして、
+// hangar が /decision で答え（「任せる」の仮の進め方）を返すまで待つ。答えが来たら、その message を端末に出して続ける。
+async function askQuestion(q) {
+  let id = null;
+  if (mcp) {
+    try {
+      const r = await fetch(`${mcp.url}/hook`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: mcp.headers.Authorization },
+        body: JSON.stringify({ hook_event_name: 'PermissionRequest', session_id: sessionId, tool_name: 'AskUserQuestion', tool_input: { questions: q.questions } }),
+      });
+      id = (await r.json()).id ?? null;
+    } catch { /* 送れなくてもスクリプトは進める */ }
+  }
+  out(`${c.dim('╭' + '─'.repeat(70))}\r\n`);
+  for (const one of q.questions) {
+    out(`${c.dim('│')} ${c.bold(one.question)}\r\n`);
+    one.options.forEach((o, i) => out(`${c.dim('│')}   ${i === 0 ? c.orange('❯') : ' '} ${i + 1}. ${o.label}\r\n`));
+  }
+  out(`${c.dim('╰' + '─'.repeat(70))}\r\n`);
+  register('waiting', 'permission prompt');
+  for (;;) {
+    if (!id || !mcp) { await sleep(60_000); continue; }
+    try {
+      const r = await fetch(`${mcp.url}/decision`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: mcp.headers.Authorization },
+        body: JSON.stringify({ id, waitMs: 5000 }),
+      });
+      const d = await r.json();
+      if (d.t === 'answer' || d.t === 'gone') break;
+    } catch { await sleep(1000); }
+  }
+  register('busy');
+  out('\r\n');
+}
+
 const prompt = () => out(`\r\n${c.dim('─'.repeat(Math.min(process.stdout.columns || 80, 100)))}\r\n> `);
 
 register('idle');
@@ -209,6 +246,7 @@ if (!scenario) {
     if (step.ms) await sleep(step.ms);
     if (step.intent) void intent(step.intent);
     if (step.ask) { await askPermission(step.ask); continue; }
+    if (step.question) { await askQuestion(step.question); continue; }
     if (step.mcp) await callTool(step.mcp.tool, await resolveTodoRefs(step.mcp.args ?? {}));
     if (step.user !== undefined) {
       register('busy');
