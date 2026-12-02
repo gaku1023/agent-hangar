@@ -28,8 +28,8 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
   <tr>
     <td>
       <b>3 つのエージェントを並べる</b><br><br>
-      Claude Code、Codex、opencode の会話を、同じ画面で並べて実行できます。
-      サイドバーの会話を ⌥ を押しながら開くと、画面を分割して並べられます。
+      Claude Code、Codex、opencode の会話を同時に実行できます。
+      ⌥ を押しながらサイドバーの会話を開くと、画面を分割して並べて表示します。
       Codex と opencode はベータで、設定の「Codex」「opencode」の節で有効にすると使えます。
     </td>
     <td width="60%"><img src="docs/images/agents.webp" alt="Claude Code、Codex、opencode の 3 つのターミナルが並んで動作する"></td>
@@ -57,11 +57,12 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
     <td width="60%"><img src="docs/images/attention.webp" alt="3 本のうち 1 本が許可待ちで停止し、要対応に表示される。開いて許可すると再開する"></td>
   </tr>
   <tr>
-    <td width="60%"><img src="docs/images/orchestrator.webp" alt="統括に文を送ると起動して答え、返答の会話の ID をクリックするとその会話へ移動する"></td>
+    <td width="60%"><img src="docs/images/orchestrator.webp" alt="統括に文を送ると起動して答え、返答にある会話のリンクをクリックするとその会話へ移動する"></td>
     <td>
       <b>統括に質問する</b><br><br>
-      設定で統括を有効にすると、すべての会話の状況を文や声で質問でき、会話への送信や停止も依頼できます。
-      統括は文を送信したときだけ起動し、15 分使わないと休止します。
+      統括は、すべての会話の状況を把握する専用の会話です。
+      設定で有効にすると会話の状況を文や声で質問でき、会話への送信や会話の停止も依頼できます。
+      統括は文を送信したときだけ起動し、15 分間使わないと休止します。
     </td>
   </tr>
   <tr>
@@ -69,7 +70,7 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
       <b>使用量を見る</b><br><br>
       Claude Code と Codex の、5 時間と週の期間ごとの使用量をヘッダーで見られます。
       Claude Code も Codex も、アカウントを複数登録して切り替えられます。
-      使用制限で停止した会話には、リセット後に続きの指示を自動で送信します。
+      使用制限で停止した会話には、リセット後に続行の指示を自動で送信します。
     </td>
     <td width="60%"><img src="docs/images/usage.webp" alt="ヘッダーの使用量を開くと、Claude Code と Codex の期間ごとの残量が表示される"></td>
   </tr>
@@ -79,20 +80,21 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
 
 <table>
   <tr>
-    <td width="60%"><img src="docs/images/away.webp" alt="任せるを入にすると、質問に推奨の選択肢で仮に回答して会話が進み、ホームの紫の行から見直す"></td>
+    <td width="60%"><img src="docs/images/away.webp" alt="「任せる」を入にすると hangar が質問に仮に回答して会話が進み、ホームの紫の行から見直す"></td>
     <td>
-      <b>離席中も会話を進める</b><br><br>
-      ヘッダーの「任せる」を入にするか、質問に 10 分間回答がないと、hangar が推奨の選択肢で仮に回答します。
-      元に戻せない操作と外部への操作は実行しません。
-      仮に回答した質問はホームに紫の行で表示され、「見直す」で確定または変更できます。
+      <b>離席中も会話を継続する</b><br><br>
+      ヘッダーの「任せる」を入にすると、hangar がエージェントの推奨する選択肢で質問に仮に回答します。
+      「任せる」が切のときも、質問に 10 分間回答がなければ同じように回答します。
+      仮に進んだエージェントは、元に戻せない操作と外部への操作を実行しません。
+      仮に回答した質問はホームに紫の行で表示され、「見直す」で回答を確定または変更できます。
     </td>
   </tr>
   <tr>
     <td>
       <b>決まった時刻に実行する</b><br><br>
       1 回だけ、曜日、N 分おきの予定で、新しい会話か既存の会話へ指示を送信します。
-      Paused の会話はリマインダーの時刻に自動で再開できます。
-      設定の「一般」でバックグラウンド実行を有効にすると、ウィンドウを閉じた後も予定と通知が動作します。
+      会話を Paused にするときリマインダーの時刻を指定すると、その時刻に自動で再開できます。
+      設定の「一般」でバックグラウンド実行を有効にすると、ウィンドウを閉じた後も予定の実行と通知を継続します。
     </td>
     <td width="60%"><img src="docs/images/schedules.webp" alt="予定に指示と曜日を入力して作成し、一覧の行を開いて一時停止する"></td>
   </tr>
@@ -100,23 +102,25 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
 
 ## 外から続ける
 
-自分の Cloudflare アカウントで PC 間の同期を設定すると使えます。
-同期は上級者向けのベータです。
-手順は <a href="docs/cloud-sync.md">docs/cloud-sync.md</a> に記載しています。
+この節の機能は、自分の Cloudflare アカウントでクラウド同期を設定すると使えます。
+クラウド同期は上級者向けのベータです。
+手順は [docs/cloud-sync.md](docs/cloud-sync.md) にあります。
 
 <table>
   <tr>
     <td width="60%"><img src="docs/images/mobile.webp" alt="スマホから新しい会話を依頼すると、PC で会話が始まる"></td>
     <td>
       <b>スマホで会話を続ける</b><br><br>
-      スマホのブラウザで入力待ちの会話を開き、送信、許可の確認や質問への回答、中断ができます。
-      PC に新しい会話の起動も依頼できます。
+      スマホのブラウザで会話を開くと、指示の送信、許可や質問への回答、中断ができます。
+      PC で新しい会話を起動することもできます。
     </td>
   </tr>
 </table>
 
-**他の PC の会話を操作する**：他の PC で実行中の会話がサイドバーに表示され、この PC から閲覧、送信、回答ができます。
-ログインが切れたときの認証コードも、他の PC やスマホから入力できます。
+**他の PC の会話を操作する**
+
+他の PC で実行中の会話もサイドバーに表示され、この PC から閲覧、送信、回答ができます。
+Claude Code のログインが失効したときも、他の PC やスマホから認証コードを入力できます。
 
 ## 片付ける
 
@@ -134,10 +138,10 @@ hangar を MCP サーバーとして登録すると、Claude Code 自身が会�
   <tr>
     <td>
       <b>TODO を消し込む</b><br><br>
-      プロジェクトの TODO を Claude Code が完了と提案し、根拠を添えます。
+      Claude Code がプロジェクトの TODO の完了を、根拠とともに提案します。
       チェックを入れるのはユーザーです。
     </td>
-    <td width="60%"><img src="docs/images/todo.webp" alt="Claude が TODO の 1 件を完了と提案し、チェックを入れる"></td>
+    <td width="60%"><img src="docs/images/todo.webp" alt="Claude が TODO の 1 件の完了を提案し、ユーザーがチェックを入れる"></td>
   </tr>
 </table>
 
@@ -187,7 +191,7 @@ Smart App Control がオンの PC では、オフにしないとインストー�
 
 ## 詳しい文書
 
-使う人向け：
+ユーザー向け：
 
 - [docs/install.md](docs/install.md)：インストール方法の詳細、v0.1.0 からの移行、zip からインストールする手順、psmux。
 - [docs/linux.md](docs/linux.md)：Linux にサーバーだけ常駐させる手順（画面なし。Mac やスマホから操作する）。
@@ -196,7 +200,7 @@ Smart App Control がオンの PC では、オフにしないとインストー�
 - [docs/files-and-network.md](docs/files-and-network.md)：hangar が書くファイルと、hangar の通信先。
 - [docs/troubleshooting.md](docs/troubleshooting.md)：トラブルシューティング。
 
-開発する人向け：
+hangar の開発に参加する人向け：
 
 - [docs/development.md](docs/development.md)：clone して実行する手順、テスト、インストーラを作成する手順。README の画像の撮影方法は [scripts/readme-shots/README.md](scripts/readme-shots/README.md)。
 - [docs/verification.md](docs/verification.md)：実物で確認した範囲の記録。
