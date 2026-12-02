@@ -16,6 +16,9 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
 
 ## 始める
 
+キーと画面の名前は macOS の表記です。
+Windows では ⌘ を Ctrl、⌥ を Alt、Finder をエクスプローラーと読み替えてください。
+
 <table>
   <tr>
     <td width="60%"><img src="docs/images/new-session.webp" alt="新しいセッションのダイアログで、/ と @ を使ってプロンプトを書き、起動する"></td>
@@ -72,7 +75,7 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
       Claude Code も Codex も、アカウントを複数登録して切り替えられます。
       使用制限で停止した会話には、リセット後に続行の指示を自動で送信します。
     </td>
-    <td width="60%"><img src="docs/images/usage.webp" alt="ヘッダーの使用量を開くと、Claude Code と Codex の期間ごとの残量が表示される"></td>
+    <td width="60%"><img src="docs/images/usage.webp" alt="ヘッダーの使用量を開くと、Claude Code と Codex の期間ごとの使用量と残りが表示される"></td>
   </tr>
 </table>
 
@@ -128,16 +131,16 @@ hangar を MCP サーバーとして登録すると、Claude Code 自身が会�
 
 <table>
   <tr>
-    <td width="60%"><img src="docs/images/wrap-up.webp" alt="Claude が要約を書いて Done を提案し、会話が止まると Done の段に移る"></td>
+    <td width="60%"><img src="docs/images/wrap-up.webp" alt="Claude が要約を書いて Done を提案し、会話が終了すると Done の段に移る"></td>
     <td>
       <b>終わった会話を Done にする</b><br><br>
       作業を完了した Claude Code が、要約を書いて Done を提案します。
-      会話が止まると、提案どおりプロジェクトの Done の段に移ります。
+      会話が終了すると、提案のとおりプロジェクトの Done の段に移ります。
     </td>
   </tr>
   <tr>
     <td>
-      <b>TODO を消し込む</b><br><br>
+      <b>TODO の完了を提案する</b><br><br>
       Claude Code がプロジェクトの TODO の完了を、根拠とともに提案します。
       チェックを入れるのはユーザーです。
     </td>
