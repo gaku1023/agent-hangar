@@ -248,8 +248,6 @@ export const mcpJa: AreaDictionary<typeof mcpKeys> = {
   'mcp.deferAsk.description': '推奨で仮に進め、あとで変えられる',
   'mcp.held.changeOne': '質問「{question}」の回答を「{label}」に変更します。',
   'mcp.held.changeTail': '仮に進めた内容を再確認してください。',
-  'mcp.orchestrator.feedHead': "[hangar] イベント {n} 件",
-  'mcp.orchestrator.feedLine': "- {kind} {id} 「{title}」 {tool}",
   'mcp.tool.writeHandoff': "統括を新しい会話に切り替えるとき、次の統括への申し送りを書く。hangar が依頼したときだけ使える。進行中の案件、ユーザーに約束した事項、注意点を text に書く。",
   'mcp.orchestrator.handoffTextParam': "申し送りの文。4000 字まで",
   'mcp.orchestrator.handoffNotAsked': "申し送りを依頼されていない。hangar が切り替え時に依頼したときだけ書ける",

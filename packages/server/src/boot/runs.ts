@@ -107,11 +107,6 @@ export type RunsParts = {
   external: ExternalApi;
   readiness(): Promise<ReadinessDto>;
   compat(): Promise<CompatDto>;
-  /**
-   * 許可待ちの通知を統括が保留しているかを答える口を差し込む（orchestrator/feed.ts の held、15 秒の猶予）。
-   * 統括の出来事の監視は後で組むので、組んだところで差し込む。差し込むまでは保持しない。
-   */
-  setNoticeHold(held: (sessionId: string) => boolean): void;
   /** 実行中の一覧の最初の読み取りを覚える。最初の読み取りは onChange を通らない。通知の監視も、このときの入力待ちと使用制限を知らせ終えたものとして覚える。 */
   primeLive(): void;
   /** 前回の終了時に生きていた run の回復と、run の終了の監視、休みの監視を始める。 */
@@ -299,10 +294,8 @@ export function bootRuns(
   const overlaps = new OverlapWatch({ db, live: () => live.current() });
   live.onChange((l) => overlaps.noteLive(l));
   // デスクトップ通知のきっかけ（入力待ち、許可待ち、使用制限、リセット済み）。Rust 側が GET /api/notify/feed で読む。
-  let noticeHold: (sessionId: string) => boolean = () => false;
   const stopNotices = new StopNoticeWatch({
     db, deviceId: device.id, live: () => live.current(), language: home.language, feed: delivery.osNotices, settings: () => home.settings.current,
-    held: (id) => noticeHold(id),
     // 自動の続きが入りなら、リセット済みは自動の続きの側が送れなかったときだけ知らせる。
     autoResume: () => settings.current.limitAutoResume !== false,
     accountOf: (providerSessionId) => accountOfProviderSession({ db, hasAccount: (id) => !!accountStore.get(id), deviceId: device.id }, providerSessionId),
@@ -422,7 +415,6 @@ export function bootRuns(
       candidateCount: () => folderCandidates(db, device.id, { hangarHome: home.home, workspaceRoot: settings.current.workspaceRoot }).candidates.length,
     }),
     compat: localClaude.compat,
-    setNoticeHold: (held) => { noticeHold = held; },
     limitResume,
     primeLive: () => {
       liveChange.prime(live.current());

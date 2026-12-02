@@ -29,7 +29,7 @@ import { bootIndexing } from './boot/indexing.ts';
 import { bootMobile } from './boot/mobile.ts';
 import { bootPeer } from './boot/peer.ts';
 import { bootPeerChat } from './boot/peerChat.ts';
-import { bootOrchestratorFeed } from './boot/orchestratorFeed.ts';
+import { bootOrchestratorInput } from './boot/orchestratorInput.ts';
 import { bootOpencode } from './boot/opencode.ts';
 import type { StartOptions } from './boot/options.ts';
 import { bootRuns, panesOf } from './boot/runs.ts';
@@ -204,14 +204,11 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
     // puller の me は同期で読む。
     // 引き手が答えを持つまでは空で、聞いた答えは次の荷物から使う。
     me: () => { void ghLogin().then((v) => { eventMe = v ?? ''; }, () => undefined); return eventMe; } });
-  // 統括への出来事の送り込みと、許可待ちの通知の猶予（orchestrator/feed.ts）。猶予が明けたら、スマホの書き手を急がせる。
-  let mobileForGrace: { publisher(): { nudge(): void } | null } | null = null;
-  // 問いが複数ある質問は、タブが進むと確認の id が変わる。それを見て次の問いを出来事にする。
-  const orchestratorFeed = bootOrchestratorFeed({ home, delivery, runs, onGraceEnd: () => { mobileForGrace?.publisher()?.nudge(); }, askId: (id) => peerChat.host.local.currentAsk(id)?.askId ?? null });
-  // 使用制限のリセットの後の自動の続きは、統括そのものへは出来事の経路で送る（入力欄の確かめと送り込みの印もその経路が行う）。
-  runs.limitResume.bindOrchestrator((id, text) => orchestratorFeed.sendEvent(id, text));
-  const mobile = bootMobile({ home, delivery, runs, sync, opencode, codex: { options: codex.options }, chat: peerChat, trash: trash.trash, event: eventPuller, onPeer: (kind, id) => { peer.onBell(kind, id); }, noticeHold: (id) => orchestratorFeed.feed.held(id), launchAnswer: (id, answer) => answerLaunchApproval(scheduleTools, id, answer) });
-  mobileForGrace = mobile;
+  // 統括の入力欄への口（切り替えの申し送りと引き継ぎ、使用制限の続き）。会話の質問や終わりは統括へ送らない。
+  const orchestratorInput = bootOrchestratorInput({ home, delivery, runs });
+  // 使用制限のリセットの後の自動の続きは、統括そのものへは hangar の文の経路で送る（入力欄の確かめと送り込みの印もその経路が行う）。
+  runs.limitResume.bindOrchestrator((id, text) => orchestratorInput.sendEvent(id, text));
+  const mobile = bootMobile({ home, delivery, runs, sync, opencode, codex: { options: codex.options }, chat: peerChat, trash: trash.trash, event: eventPuller, onPeer: (kind, id) => { peer.onBell(kind, id); }, launchAnswer: (id, answer) => answerLaunchApproval(scheduleTools, id, answer) });
   peerRelayEnded = (id) => peer.relay.onEnded(id);
   // 定期の実行（#549）。予定はこの PC のものだけを流す。起動方法と待ち方は MCP のツールと同じ本体を通す。
   const scheduleTools: ToolDeps = { db: home.db, deviceId: home.device.id, port: listening.port, live: () => delivery.live.current(), runs: runs.runs, language: home.language, usage: () => runs.usage.current(),
@@ -271,7 +268,7 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
     deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }),
     broadcast: (ev) => { delivery.hub.broadcast(ev); },
   });
-  const web = bootHttp({ idleUnload, home, delivery, sync, indexing, listening, runs, summary, trash, takeover, opencode, mobile, codex, peerChat, orchestratorFeed, peer, events: { bindings: eventBindings, dispatcher: eventDispatcher }, schedules: { runNow: (id) => schedules.runNow(id), deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }) }, opts, serverDir });
+  const web = bootHttp({ idleUnload, home, delivery, sync, indexing, listening, runs, summary, trash, takeover, opencode, mobile, codex, peerChat, orchestratorInput, peer, events: { bindings: eventBindings, dispatcher: eventDispatcher }, schedules: { runNow: (id) => schedules.runNow(id), deliver: (id, text) => launchScheduled(scheduleTools, { prompt: text, target: { kind: 'session', sessionId: id }, plannedAt: Date.now() }) }, opts, serverDir });
 
   // 起動の手続き。実行中の一覧、索引とプロジェクト、run の順に動かし始める。
   boot.mark('wire');
@@ -308,9 +305,8 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
   schedules.start();
   // Paused のリマインダーの時刻が来たら、自動で再開する見回り（sessions/reminderWake.ts）。同期と実行中の一覧が立ってから回す。
   reminderWake.start();
-  // 統括の会話。有効な PC では、前の回の会話を再開する（無ければ新しく起動する）。run の回復（runs.start）が済んでから回す。
+  // 統括の会話の監視。統括は常駐せず、文が届いたときに起こす（会話がまだ無ければ 1 回起動する）。run の回復（runs.start）が済んでから回す。
   web.orchestrator.start();
-  orchestratorFeed.start();
 
   // 起動の手続き（最初の索引づけと紐づけ）が済んだ。.app はここまで起動画面に残る。
   boot.mark('start');
@@ -346,7 +342,6 @@ export async function startServer(opts: StartOptions = {}): Promise<{ close(): P
       web.orchestrator.stop();
       await web.voice.stop();
       web.translator.stop();
-      orchestratorFeed.stop();
       // 本文をゴミ箱へ移している最中の回は、DB を閉じる前に待ち切る。
       await trash.stop();
       // 起動した opencode の serve を止める（interrupt、SIGTERM、間をおいて SIGKILL）。

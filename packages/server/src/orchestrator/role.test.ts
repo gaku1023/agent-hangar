@@ -50,12 +50,13 @@ describe('役の文', () => {
     expect(enExtra).toContain('only a preference for your name and tone');
     expect(enExtra).toContain('does not change any permission or safety rule');
   });
-  it('自分で片付けた許可と、前のターンで伝えた待ちは黙る。伝えることが無ければ何も書かずに終える', () => {
+  it('他の会話の質問や終わりは送られず、返事はそのまま返答に書き、会話は ID でなく題名とリンクで書く', () => {
     const [ja, en] = [orchestratorInstructions('ja')[0]!.text, orchestratorInstructions('en')[0]!.text];
-    expect(ja).toContain('返答は書かず');
-    expect(ja).toContain('前のターンで伝えた');
-    expect(en).toContain('write no reply');
-    expect(en).toContain('already told the user');
+    expect(ja).toContain('他の会話の質問や終わりは、あなたには送られません');
+    expect(ja).toContain('会話の ID は書かないでください');
+    expect(en).toContain('are not sent to you');
+    expect(en).toContain('do not write conversation IDs');
+    for (const t of [ja, en]) expect(t).not.toContain('notify_user');
   });
   it('今の会話に無いことを指されたら、答える前に search_sessions で調べ、見つからなければそう言う', () => {
     const [ja, en] = [orchestratorInstructions('ja')[0]!.text, orchestratorInstructions('en')[0]!.text];

@@ -13,8 +13,8 @@ const changed = (s: Store, sessionId: string) => applyServerEvent(s, { type: 'se
 
 describe('統括のパネルの Store', () => {
   it('orchestrator.state で keeper の状態を置き換える', () => {
-    const s = applyServerEvent(withOrch('o1'), { type: 'orchestrator.state', state: { status: 'stopped', reason: 'user' } });
-    expect(s.orchestrator.keeper).toEqual({ status: 'stopped', reason: 'user' });
+    const s = applyServerEvent(withOrch('o1'), { type: 'orchestrator.state', state: { status: 'asleep' } });
+    expect(s.orchestrator.keeper).toEqual({ status: 'asleep' });
   });
   it('統括の会話の id が変わったら、前の会話の本文を捨てて読み直しを待つ', () => {
     const s = changed(withOrch('o1'), 'o2');

@@ -1,11 +1,12 @@
-import { pushOrchestratorHistory, type AgentKind, type LiveStatus, type OrchestratorSetting, type OrchestratorSwitchReason, type RunDto } from '@agent-hangar/shared';
+import { ORCHESTRATOR_CONTEXT_LIMIT, pushOrchestratorHistory, type AgentKind, type LiveStatus, type OrchestratorSetting, type OrchestratorSwitchReason, type RunDto } from '@agent-hangar/shared';
 
 /**
  * 統括の keeper の状態。画面の統括のパネルが読む。
- * stopped は keeper が自動では起動しない状態で、failures は失敗が続いたため、user は利用者が止めた（か、休みの印で止まった）ため。
+ * asleep は有効だが動いていない状態で、文が届いたら起動する（統括は常駐しない、docs/design.md「統括」の起動の時機）。
+ * stopped は起動の失敗が続いて止まった状態で、利用者が文を送るか wake で起動し直す。
  * switching は新しい会話へ切り替えている間だけ真で付き、contextTokens は統括の会話の文脈の量が分かるときだけ付く。
  */
-export type KeeperStatus = { status: 'off' } | { status: 'running' } | { status: 'stopped'; reason: 'failures' | 'user' };
+export type KeeperStatus = { status: 'off' } | { status: 'running' } | { status: 'asleep' } | { status: 'stopped'; reason: 'failures' };
 export type KeeperState = KeeperStatus & { switching?: true; contextTokens?: number };
 
 /** 利用者や keeper が新しい会話へ切り替える理由（gone は keeper が自分で書くので、ここでは受けない）。 */
@@ -17,6 +18,8 @@ export const SWITCH_MEMO_MS = 90_000;
 /** 新しい統括が入力を受けられるようになるまで待つ上限。越えたら引き継ぎを諦める。 */
 export const SWITCH_READY_MS = 120_000;
 const SWITCH_POLL_MS = 1_000;
+/** 手すき（idle で入力欄が空）がこれだけ続いたら、統括を止めて眠らせる。 */
+export const ORCHESTRATOR_IDLE_SLEEP_MS = 15 * 60_000;
 
 /** keeper が RunManager に頼む口。 */
 export type KeeperRuns = {
@@ -61,8 +64,8 @@ export type KeeperDeps = {
   startedAt?: (sessionId: string) => number | null;
   /** 統括の会話の文脈の量。分からなければ null。 */
   contextTokens?: (sessionId: string) => number | null;
-  /** 切り替えの待ちの上限（試験で差し替える）。 */
-  waits?: { quietMs?: number; memoMs?: number; readyMs?: number; pollMs?: number };
+  /** 切り替えの待ちの上限と、眠らせるまでの手すきの長さ（試験で差し替える）。 */
+  waits?: { quietMs?: number; memoMs?: number; readyMs?: number; pollMs?: number; idleSleepMs?: number };
   sleep?: (ms: number) => Promise<void>;
 };
 
@@ -83,12 +86,14 @@ export const KEEPER_MAX_FAILURES = 3;
 export const RESPEC_GONE_MS = 15_000;
 
 /**
- * 統括の会話を生かし続ける（docs/design.md「統括」）。
- * enabled の PC で、起動時と run が消えたときに、設定の sessionId の会話を再開する。sessionId が無い、または会話が消えているときは、新しく起動して設定に書く。
- * 10 分に 3 回失敗したら止まり、自動では再試行しない（設定を入れ直すと、また始める）。
- * 指定（アカウント、モデル、effort）が変わったときは、統括が動いていれば、入力待ち（idle）になったときに止めて同じ会話を再開する（作業中は待つ）。この止め方は利用者の停止でも失敗でもない。
- * 役の文が変わったとき（アプリの入れ替え、口調の変更）も、手すきになったときに止めて同じ会話を再開する。
- * 利用者が止めたとき（killed）は起動し直さず、enabled を false にする。設定で切にしたときは、動いている run を止める（sessionId は残し、入れ直せば再開する）。
+ * 統括の会話を、使うときだけ起こす（docs/design.md「統括」）。
+ * 統括は常駐しない。hangar の起動時と run が終わったときは起動せず、眠った状態（asleep）で待つ。
+ * 利用者が文を送ると（deliver）、眠っていれば設定の sessionId の会話を再開してから渡す。sessionId が無い、または会話が消えているときは、新しく起動して設定に書く。
+ * 有効にしたときに sessionId がまだ無ければ、パネルが会話を持てるように 1 回だけ起動する。
+ * 手すき（idle で入力欄が空）が 15 分続いたら止めて眠らせる。文脈が閾値を超えた会話は、起こすときに新しい会話へ切り替えてから渡す。
+ * 起動が 10 分に 3 回失敗したら止まる（stopped）。文を送るか wake で、また試す。
+ * 指定（アカウント、モデル、effort）や役の文が変わったときは、統括が動いていれば手すきのときに止めて眠らせ、次に起こすときに新しい指定と役の文で同じ会話を再開する。
+ * 利用者が止めたとき（画面の停止、killed）も眠らせ、enabled は変えない。設定で切にしたときは、動いている run を止める（sessionId は残し、入れ直せば再開する）。
  */
 export class OrchestratorKeeper {
   private off: (() => void) | null = null;
@@ -113,13 +118,21 @@ export class OrchestratorKeeper {
   private readonly roleTried = new Set<string>();
   /** 役の文の版のための手すきの確かめの最中。 */
   private roleChecking = false;
+  /** 起こしてから渡す文（deliver）。起動の後、手すきになった順に渡す。 */
+  private queue: ((sessionId: string) => Promise<void>)[] = [];
+  /** 手すきで止めて眠らせた run。その終わりは利用者の停止でも失敗でもない。 */
+  private readonly sleeps = new Set<string>();
+  /** 統括の会話が idle になった時刻と、眠らせるかを見直すタイマー。 */
+  private idleSince: number | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleChecking = false;
 
   constructor(private readonly deps: KeeperDeps) {}
 
   /** run の終わりを監視し始め、有効なら起動する。 */
   start(): void {
     this.off ??= this.deps.runs.on({ runEnded: (run) => { this.onRunEnded(run); } });
-    this.offLive ??= this.deps.onLiveChange(() => { this.respec(); });
+    this.offLive ??= this.deps.onLiveChange(() => { this.respec(); this.watchIdle(); });
     this.apply(false);
   }
 
@@ -128,6 +141,21 @@ export class OrchestratorKeeper {
     this.off = null;
     this.offLive?.();
     this.offLive = null;
+    this.clearIdle();
+  }
+
+  /**
+   * 文を統括へ渡す。動いていればすぐ、眠っていれば起こしてから渡す（send は、そのときの統括の会話の id で呼ぶ）。
+   * 呼び手は待たない。起動と手すきの待ちは裏で進み、渡せなければログに残す。
+   * 止まっている（stopped）ときも、失敗の数を捨ててまた起動を試す。切のときは断る。
+   */
+  deliver(send: (sessionId: string) => Promise<void>): ActionResult {
+    if (!this.deps.settings().enabled) return { ok: false, error: 'off' };
+    this.queue.push(send);
+    this.halted = false;
+    if (this.current.status === 'stopped') this.failures = [];
+    this.wakeUp();
+    return { ok: true };
   }
 
   state(): KeeperState {
@@ -166,32 +194,121 @@ export class OrchestratorKeeper {
     return true;
   }
 
-  /** 利用者が止める（画面の停止と同じ止め方）。enabled は切らず、keeper は stopped: user にして起動し直さない。 */
+  /** 利用者が止める（画面の停止と同じ止め方）。enabled は切らず、眠らせる。次に文を送れば起きる。 */
   stopByUser(): ActionResult {
     if (!this.deps.settings().enabled) return { ok: false, error: 'off' };
     if (this.switching) return { ok: false, error: 'switching' };
-    this.halted = true;
-    this.set({ status: 'stopped', reason: 'user' });
+    this.queue = [];
     const id = this.deps.settings().sessionId;
     const run = id === null ? null : this.deps.runs.aliveRun(id);
-    if (run) {
-      this.ownKills.add(run.id);
-      try { this.deps.runs.kill(run.id); } catch (e) {
-        this.ownKills.delete(run.id);
-        console.error('[orchestrator] could not stop', e instanceof Error ? e.message : e);
-      }
-    }
+    if (run) this.putToSleep(run.id);
+    else if (!this.halted) this.set({ status: 'asleep' });
     return { ok: true };
   }
 
-  /** 止まった状態（利用者の停止、失敗が続いた）を捨てて、統括を起動する。 */
+  /** 止まった状態（失敗が続いた）や眠りを捨てて、統括を起動する。 */
   wake(): ActionResult {
     if (!this.deps.settings().enabled) return { ok: false, error: 'off' };
     if (this.switching) return { ok: false, error: 'switching' };
     this.halted = false;
     this.failures = [];
-    this.schedule();
+    this.wakeUp();
     return { ok: true };
+  }
+
+  /**
+   * 起動して、待っている文を渡す。眠っている会話の文脈が閾値を超えていれば、再開せずに新しい会話へ切り替えてから渡す（docs/design.md「統括」の太ったとき）。
+   */
+  private wakeUp(): void {
+    const s = this.deps.settings();
+    const id = s.sessionId;
+    if (!this.switching && id !== null && !this.deps.runs.aliveRun(id) && this.fat(id)) {
+      const r = this.fresh('auto');
+      if (r.ok) { this.chain = this.chain.then(() => this.flush()); return; }
+    }
+    this.chain = this.chain.then(() => this.ensure()).then(() => this.flush()).catch((e: unknown) => { console.error('[orchestrator] keeper failed', e instanceof Error ? e.message : e); });
+  }
+
+  /** その会話の文脈が、新しい会話へ切り替える閾値を超えているか。 */
+  private fat(id: string): boolean {
+    let tokens: number | null = null;
+    try { tokens = this.deps.contextTokens?.(id) ?? null; } catch { tokens = null; }
+    return tokens !== null && tokens > ORCHESTRATOR_CONTEXT_LIMIT;
+  }
+
+  /** 待っている文を、統括が手すきになるのを待って順に渡す。統括が動いていなければ捨てる。 */
+  private async flush(): Promise<void> {
+    const w = this.deps.waits ?? {};
+    while (this.queue.length > 0) {
+      const id = this.deps.settings().sessionId;
+      if (id === null || !this.deps.runs.aliveRun(id)) {
+        console.error(`[orchestrator] dropped ${this.queue.length} message(s): the orchestrator is not running`);
+        this.queue = [];
+        return;
+      }
+      const quiet = this.deps.quiet;
+      if (quiet) await this.waitFor(() => quiet(id), w.readyMs ?? SWITCH_READY_MS);
+      // 待つ間に落ちたなら、渡さずに残す。落ちた終わりの知らせが起動し直して、その後の渡しで続ける（捨てるのは止まった・利用者が止めたときだけ）。
+      if (!this.deps.runs.aliveRun(id)) return;
+      const send = this.queue.shift()!;
+      try { await send(id); } catch (e) { console.error('[orchestrator] could not deliver', e instanceof Error ? e.message : e); }
+    }
+  }
+
+  /** 手すきで止めて眠らせる。その終わりは利用者の停止でも失敗でもない。 */
+  private putToSleep(runId: string): void {
+    this.sleeps.add(runId);
+    this.clearIdle();
+    try { this.deps.runs.kill(runId); } catch (e) {
+      this.sleeps.delete(runId);
+      console.error('[orchestrator] could not put to sleep', e instanceof Error ? e.message : e);
+    }
+  }
+
+  private clearIdle(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+  }
+
+  /**
+   * 統括が idle のまま ORCHESTRATOR_IDLE_SLEEP_MS 続き、入力欄が空で、渡す文が無ければ、止めて眠らせる。
+   * 実行中の一覧が変わるたびに見直し、idle でなくなれば数え直す。
+   */
+  private watchIdle(): void {
+    const s = this.deps.settings();
+    const id = s.sessionId;
+    const run = id === null || !s.enabled ? null : this.deps.runs.aliveRun(id);
+    if (!run || id === null || this.switching || this.deps.liveStatus(id) !== 'idle') {
+      this.idleSince = null;
+      this.clearIdle();
+      return;
+    }
+    this.idleSince ??= this.now();
+    if (this.idleTimer) return;
+    const ms = this.deps.waits?.idleSleepMs ?? ORCHESTRATOR_IDLE_SLEEP_MS;
+    const wait = Math.max(0, ms - (this.now() - this.idleSince));
+    this.idleTimer = setTimeout(() => { this.idleTimer = null; void this.sleepIfIdle(); }, wait);
+    this.idleTimer.unref?.();
+  }
+
+  private async sleepIfIdle(): Promise<void> {
+    if (this.idleChecking) return;
+    const ms = this.deps.waits?.idleSleepMs ?? ORCHESTRATOR_IDLE_SLEEP_MS;
+    const id = this.deps.settings().sessionId;
+    if (this.idleSince === null || id === null) return;
+    if (this.now() - this.idleSince < ms) { this.watchIdle(); return; }
+    this.idleChecking = true;
+    try {
+      let quiet = true;
+      if (this.deps.quiet) { try { quiet = await this.deps.quiet(id); } catch { quiet = false; } }
+      const run = this.deps.runs.aliveRun(id);
+      if (!run || this.switching || this.queue.length > 0 || this.deps.liveStatus(id) !== 'idle' || this.deps.settings().sessionId !== id) return;
+      // 入力欄に打ちかけの文がある。眠らせず、また数え直す。
+      if (!quiet) { this.idleSince = this.now(); this.watchIdle(); return; }
+      this.putToSleep(run.id);
+    } finally {
+      this.idleChecking = false;
+    }
   }
 
   private now(): number { return (this.deps.now ?? Date.now)(); }
@@ -319,9 +436,14 @@ export class OrchestratorKeeper {
       this.failures = [];
     }
     const id = this.deps.settings().sessionId;
-    if (changed && this.launched === null && id !== null && this.deps.runs.aliveRun(id)) this.launched = UNKNOWN_SPEC;
-    this.schedule();
+    const alive = id !== null && this.deps.runs.aliveRun(id) !== null;
+    if (changed && this.launched === null && alive) this.launched = UNKNOWN_SPEC;
+    if (alive) this.set({ status: 'running' });
+    // 会話がまだ無ければ、パネルが会話を持てるように 1 回起動する。あれば眠ったまま、文が届くのを待つ。
+    else if (id === null && !this.halted) this.schedule();
+    else if (!this.halted && !this.switching) this.set({ status: 'asleep' });
     this.respec();
+    this.watchIdle();
   }
 
   /**
@@ -398,29 +520,35 @@ export class OrchestratorKeeper {
   }
 
   private onRunEnded(run: RunDto): void {
-    // keeper が自分で止めた run（切り替え、利用者の stop）。起動し直しは呼んだ側が決める。
+    // keeper が自分で止めた run（切り替え）。起動し直しは呼んだ側が決める。
     if (this.ownKills.delete(run.id)) return;
     const s = this.deps.settings();
+    if (this.sleeps.delete(run.id)) {
+      this.idleSince = null;
+      if (s.enabled && !this.halted && !this.switching) this.set({ status: 'asleep' });
+      return;
+    }
     if (this.respecs.delete(run.id)) {
-      // 指定が変わったための止め方。入り切りも失敗の数もそのままで、新しい指定で同じ会話を起動し直す。
-      if (s.enabled && !this.halted) { this.restarting = true; this.schedule(); }
+      // 指定や役の文が変わったための止め方。入り切りも失敗の数もそのままで眠らせ、次に起こすときに新しい指定で同じ会話を再開する。
+      if (s.enabled && !this.halted) {
+        this.restarting = true;
+        if (this.queue.length > 0) this.wakeUp();
+        else this.set({ status: 'asleep' });
+      }
       return;
     }
     if (!s.enabled || s.sessionId === null || run.sessionId !== s.sessionId) return;
-    if (run.endReason === 'killed') {
-      // 利用者が止めた。起動し直さず、入り切りも切にする。
-      this.deps.save({ enabled: false });
-      this.wasEnabled = false;
-      this.set({ status: 'off' });
+    this.idleSince = null;
+    this.clearIdle();
+    // 渡す文を待っている間に落ちた。失敗に数えて起動し直す。
+    if (this.queue.length > 0 && run.endReason !== 'killed') {
+      if (this.fail()) { this.queue = []; return; }
+      this.wakeUp();
       return;
     }
-    if (run.endReason === 'taken_over' || run.endReason === 'parked') {
-      this.halted = true;
-      this.set({ status: 'stopped', reason: 'user' });
-      return;
-    }
-    if (this.fail()) return;
-    this.schedule();
+    // 利用者が止めた（killed）、引き継ぎや休みで止まった、落ちた。どれも起動し直さず眠らせる。次に文が届いたら起こす。
+    if (run.endReason === 'killed') this.queue = [];
+    if (!this.halted) this.set({ status: 'asleep' });
   }
 
   /**

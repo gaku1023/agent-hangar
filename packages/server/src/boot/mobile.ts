@@ -130,8 +130,6 @@ export function bootMobile(p: {
    * 省けば、スマホの opencode の問い合わせと起動の依頼を断る（agent-missing）。
    */
   opencode?: { options: Pick<OpencodeOptionsService, 'last' | 'lastCommands'> };
-  /** 許可待ちのスマホの通知を統括が保留しているか（orchestrator/feed.ts の held）。省けば保留しない。 */
-  noticeHold?: (sessionId: string) => boolean;
   /** opencode のインストール先を探す口。既定は config/tools.ts の findOpencode。試験が差し替える。 */
   findOpencode?: () => string | null;
   /**
@@ -247,7 +245,7 @@ export function bootMobile(p: {
     cur?.bell.stop();
     cur = null;
     if (!link) return null;
-    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, ...(p.noticeHold ? { held: p.noticeHold } : {}) });
+    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true });
     const inbox = new MobileLaunchInbox({
       db, client: link.client, phoneKeys: link.phoneKeys, deviceId,
       dropsDir: path.join(p.home.home, 'drops'),

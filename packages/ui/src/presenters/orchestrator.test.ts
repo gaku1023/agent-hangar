@@ -101,7 +101,7 @@ describe('presentOrchestrator', () => {
 describe('presentOrchestrator の監視の状態（パネルのメニュー）', () => {
   it('動いているときは止まった印が無く、文脈の量を棒の割合とラベルにする', () => {
     const p = presentOrchestrator(store({ keeper: { status: 'running', contextTokens: 77_264 } }), ja)!;
-    expect(p.keeper).toEqual({ stopped: null, switching: false });
+    expect(p.keeper).toEqual({ stopped: null, asleep: false, switching: false });
     expect(p.context).toEqual({ ratio: 77_264 / 200_000, over: false, label: 'コンテキスト: 77.3k トークン' });
     expect(p.statusLabel).toBe('アイドル');
   });
@@ -114,12 +114,16 @@ describe('presentOrchestrator の監視の状態（パネルのメニュー）',
     expect(presentOrchestrator(store({ keeper: { status: 'running' } }), ja)!.context).toBeNull();
     expect(presentOrchestrator(store(), ja)!.context).toBeNull();
   });
-  it('利用者が止めたら停止中で、丸は ended、送れない', () => {
-    const p = presentOrchestrator(store({ keeper: { status: 'stopped', reason: 'user' } }), ja)!;
-    expect(p.keeper.stopped).toBe('user');
+  it('眠っている（常駐しない統括が手すきで止まった）ときは停止中の丸のまま、送れる（送れば起こす）', () => {
+    const p = presentOrchestrator(store({ live: [], keeper: { status: 'asleep' } }), ja)!;
+    expect(p.keeper.asleep).toBe(true);
+    expect(p.keeper.stopped).toBeNull();
     expect(p.statusLabel).toBe('停止中');
     expect(p.tone).toBe('ended');
-    expect(p.canSend).toBe(false);
+    expect(p.canSend).toBe(true);
+  });
+  it('起動の失敗で止まったときは送れない', () => {
+    expect(presentOrchestrator(store({ keeper: { status: 'stopped', reason: 'failures' } }), ja)!.canSend).toBe(false);
   });
   it('失敗で止まったときは理由つきの状態の行', () => {
     const p = presentOrchestrator(store({ keeper: { status: 'stopped', reason: 'failures' } }), ja)!;

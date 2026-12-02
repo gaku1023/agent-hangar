@@ -31,6 +31,28 @@ describe('POST /api/orchestrator/send', () => {
     expect(r.status).toBe(409);
     expect(t.runs.sendInput).not.toHaveBeenCalled();
   });
+  it('統括が眠っていれば keeper に起こさせ、待たずに 202 を返す。起きたら、そのときの統括の会話へ印を付けて渡す', async () => {
+    t.deps.updateSettings({ orchestrator: { enabled: true, sessionId: 'orch-1', agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null, history: [] } });
+    let pending: ((id: string) => Promise<void>) | null = null;
+    t.deps.orchestratorKeeper = {
+      fresh: vi.fn(), stopByUser: vi.fn(), wake: vi.fn(), state: vi.fn(), receiveHandoff: vi.fn(),
+      deliver: vi.fn((send: (id: string) => Promise<void>) => { pending = send; return { ok: true as const }; }),
+    } as never;
+    app = createApp(t.deps);
+    const r = await post('/api/orchestrator/send', { text: 'もう一回いって', origin: 'voice-held' });
+    expect(r.status).toBe(202);
+    expect(t.runs.sendInput).not.toHaveBeenCalled();
+    // 太って新しい会話に切り替わってから起きた。
+    (t.runs.listAlive as ReturnType<typeof vi.fn>).mockReturnValue({ runs: [{ id: 'r2', sessionId: 'orch-2', tmuxName: 'hg-orch2' }], tabs: [] });
+    await pending!('orch-2');
+    expect(t.runs.sendInput).toHaveBeenCalledWith('hg-orch2', '[voice] もう一回いって', true);
+  });
+  it('統括が眠っていても、切（keeper が断る）なら 409', async () => {
+    t.deps.updateSettings({ orchestrator: { enabled: true, sessionId: 'orch-1', agent: 'claude-code', model: 'sonnet', effort: 'medium', account: null, history: [] } });
+    t.deps.orchestratorKeeper = { fresh: vi.fn(), stopByUser: vi.fn(), wake: vi.fn(), state: vi.fn(), receiveHandoff: vi.fn(), deliver: vi.fn(() => ({ ok: false as const, error: 'off' as const })) } as never;
+    app = createApp(t.deps);
+    expect((await post('/api/orchestrator/send', { text: 'a' })).status).toBe(409);
+  });
   it('統括の run へ文を送り、待つ側の印も残す', async () => {
     alive();
     const r = await post('/api/orchestrator/send', { text: '進み具合は' });
@@ -89,6 +111,7 @@ describe('統括の keeperの口（fresh、stop、wake、state）', () => {
       wake: vi.fn(() => (error ? { ok: false as const, error } : { ok: true as const })),
       state: vi.fn(() => ({ status: 'running' as const, contextTokens: 1234 })),
       receiveHandoff: vi.fn(() => false),
+      deliver: vi.fn(() => (error ? { ok: false as const, error } : { ok: true as const })),
     };
     t.deps.orchestratorKeeper = k;
     app = createApp(t.deps);

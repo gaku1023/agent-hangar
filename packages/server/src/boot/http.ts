@@ -28,7 +28,7 @@ import { getSession, listDevices } from '../db/queries.ts';
 import { translatorOf } from '../i18n/message.ts';
 import { buildHandoff, HANDOFF_USER_WORDS } from '../orchestrator/handoff.ts';
 import { recentUserWords } from '../orchestrator/userWords.ts';
-import type { OrchestratorFeedParts } from './orchestratorFeed.ts';
+import type { OrchestratorInputParts } from './orchestratorInput.ts';
 import { createApp } from '../http/app.ts';
 import { promoteSession } from '../projects/promote.ts';
 import type { MobileParts } from './mobile.ts';
@@ -140,8 +140,8 @@ export function bootHttp(p: {
   peer?: Pick<PeerParts, 'syncNow' | 'callerText' | 'peerApproval'>;
   /** ほかの PC の会話の頼みを受ける部品（boot/peerChat.ts）。渡せば、bootstrap が保留を運ぶ。 */
   peerChat?: { host: Pick<PeerChatHost, 'queued' | 'local' | 'rush'>; asks: Pick<AskWatch, 'snapshot' | 'check'> };
-  /** 統括への出来事の送り込み（boot/orchestratorFeed.ts）。渡せば、統括を新しい会話へ切り替えられる（申し送りと引き継ぎを渡す口）。 */
-  orchestratorFeed?: Pick<OrchestratorFeedParts, 'feed' | 'inputEmpty' | 'sendEvent' | 'handoffFacts'>;
+  /** 統括の入力欄への口（boot/orchestratorInput.ts）。渡せば、統括を新しい会話へ切り替えられる（申し送りと引き継ぎを渡す口）。 */
+  orchestratorInput?: Pick<OrchestratorInputParts, 'inputEmpty' | 'sendEvent' | 'handoffFacts'>;
 }): HttpParts {
   const { home, delivery, sync, indexing, listening, runs, summary, trash, takeover } = p;
   const { db, settings, device } = home;
@@ -189,8 +189,8 @@ export function bootHttp(p: {
     return delivery.live.current().find((l) => (l.agent ?? 'claude-code') === r.provider && l.sessionId === r.psid)?.status ?? null;
   };
   const tr = translatorOf(home.language);
-  const switchDeps = (f: NonNullable<typeof p.orchestratorFeed>) => ({
-    quiet: async (id: string) => liveStatusOf(id) === 'idle' && f.feed.pending().length === 0 && (await f.inputEmpty(id)),
+  const switchDeps = (f: NonNullable<typeof p.orchestratorInput>) => ({
+    quiet: async (id: string) => liveStatusOf(id) === 'idle' && (await f.inputEmpty(id)),
     send: (id: string, text: string) => f.sendEvent(id, text),
     memoRequest: () => tr('mcp.orchestrator.handoffRequest'),
     handoff: (h: { previousId: string; memo: string | null }) => buildHandoff(tr, {
@@ -212,8 +212,8 @@ export function bootHttp(p: {
     providerOf: (id) => { const r = providerIdOf.get(id) as { provider: string } | undefined; return r && isAgentKind(r.provider) ? r.provider : null; },
     liveStatus: (id) => liveStatusOf(id),
     onLiveChange: (cb) => delivery.live.onChange(cb),
-    // 切り替え（docs/design.md「統括」の切り替えの手順）。手すきは、idle で、出来事と許可の保留が空で、入力欄が空のとき。
-    ...(p.orchestratorFeed ? switchDeps(p.orchestratorFeed) : {}),
+    // 切り替え（docs/design.md「統括」の切り替えの手順）と、起こしてから渡す文と、眠らせる時機。手すきは、idle で入力欄が空のとき。
+    ...(p.orchestratorInput ? switchDeps(p.orchestratorInput) : {}),
     startedAt: (id) => (db.prepare('select started_at s from sessions where id = ?').get(id) as { s: number | null } | undefined)?.s ?? null,
     contextTokens: (id) => getSession(db, delivery.live.current(), id, { deviceId: device.id, now: Date.now })?.stats.contextTokens ?? null,
     // 再開できる会話か（orchestrator/resumable.ts）。Claude Code は本文のコピーがあるとき、Codex と opencode はエージェント側の会話の id があるとき。
@@ -221,8 +221,6 @@ export function bootHttp(p: {
   });
   // 監視の状態（止まった、切り替え中）が変わったら、全部の画面へ配る。パネルのメニューと上端の棒が読む。
   orchestrator.onState((state) => { delivery.hub.broadcast({ type: 'orchestrator.state', state }); });
-  // 統括の文脈が太ったら、送り込みの側が idle を見て、新しい会話への切り替え（reason auto）を頼む（docs/design.md「統括」の太ったとき）。
-  p.orchestratorFeed?.feed.bindFresh(() => orchestrator.fresh('auto').ok);
   // AI の英語の返答と思考の翻訳（translate/）。plamo-translate のサーバは訳すときに起動し、使わなければ止める。
   const plamo = new PlamoTranslator(realPlamoDeps((m) => { console.log(`[translate] ${m}`); }), () => translateEnglishOf(home.settings.current), ramGuard(() => ramLink.port, TRANSLATE_START_ESTIMATE_BYTES));
   plamo.startWatch();
@@ -235,7 +233,7 @@ export function bootHttp(p: {
     helper: new VoiceHelper({ bin: voiceBin }),
     hasHelper: voiceBin !== null,
     settings: () => ({ voice: voiceOf(settings.current.voice), orchestratorSessionId: orchestratorOf(settings.current.orchestrator).sessionId }),
-    send: (text, origin) => sendToOrchestrator({ db, settings: () => settings.current, runs: runs.runs, language: home.language }, text, origin),
+    send: (text, origin) => sendToOrchestrator({ db, settings: () => settings.current, runs: runs.runs, language: home.language, orchestratorKeeper: orchestrator }, text, origin),
     broadcast: (ev) => { delivery.hub.broadcast(ev); },
     hintSource: () => ({
       sessionTitles: (titles.all() as { t: string | null }[]).map((r) => r.t ?? '').filter((x) => x !== ''),

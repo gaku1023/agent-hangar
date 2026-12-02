@@ -78,14 +78,14 @@ export type OrchestratorPillarProps = {
   approvals: ApprovalRowView[];
   rows: PeerChatRow[];
   loading: boolean;
-  /** 統括が動いていなければ入力欄は送れない。 */
+  /** 送れるか。統括が動いているか眠っている（送れば起こす）ときは送れ、起動の失敗で止まったときと切り替えの最中は送れない。 */
   canSend: boolean;
   sending: boolean;
   speak: SpeakPlan;
   /** 机の音声の状態。補助が使えるとき（available）だけ丸が VoicePill になる。 */
   voice?: import('@agent-hangar/shared').VoiceStateDto | null;
-  /** 監視の状態（パネルのメニュー）。stopped は止まった理由で、止まっていれば停止の代わりに再開を出す。switching の間は操作を押せない。 */
-  keeper: { stopped: null | 'user' | 'failures'; switching: boolean };
+  /** 監視の状態（パネルのメニュー）。stopped は起動の失敗が続いて止まったときで、停止の代わりに再開を出す。asleep は眠っている（常駐しない統括が手すきで止まった）とき。switching の間は操作を押せない。 */
+  keeper: { stopped: null | 'failures'; asleep: boolean; switching: boolean };
   /** 文脈の量（パネルの上端の棒）。ratio は棒の幅（0〜1）、over は自動の切り替えの閾値を超えたか、label はラベル。量が分からなければ null。 */
   context: { ratio: number; over: boolean; label: string } | null;
 };
@@ -97,7 +97,7 @@ const CONTEXT_FULL = (ORCHESTRATOR_CONTEXT_LIMIT * 4) / 3;
 export function keeperView(k: OrchestratorStateDto | null, t: Translate): Pick<OrchestratorPillarProps, 'keeper' | 'context'> {
   const tokens = k?.contextTokens;
   return {
-    keeper: { stopped: k?.status === 'stopped' ? k.reason : null, switching: k?.switching === true },
+    keeper: { stopped: k?.status === 'stopped' ? k.reason : null, asleep: k?.status === 'asleep', switching: k?.switching === true },
     context: tokens === undefined ? null : { ratio: Math.min(1, tokens / CONTEXT_FULL), over: tokens > ORCHESTRATOR_CONTEXT_LIMIT, label: t('orchestratorPane.context.label', { tokens: contextTokensLabel(tokens) }) },
   };
 }
@@ -124,7 +124,7 @@ export function presentOrchestrator(store: Store, t: Translate): OrchestratorPil
     sessionId, tone, statusLabel, ...kv,
     policy: store.settings?.permissionPolicy?.text ?? null,
     approvals: store.orchestrator.approvals.map((a) => ({ id: a.id, sessionId: a.sessionId, title: a.title, tool: permissionToolLabel(t, a.tool), head: headOf(a.input) })),
-    rows, loading: !store.orchestrator.loaded, canSend: live !== null && !kv.keeper.stopped && !kv.keeper.switching, sending: store.orchestrator.sending, speak, voice: store.voice,
+    rows, loading: !store.orchestrator.loaded, canSend: (live !== null || kv.keeper.asleep) && !kv.keeper.stopped && !kv.keeper.switching, sending: store.orchestrator.sending, speak, voice: store.voice,
   };
 }
 
