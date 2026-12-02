@@ -110,6 +110,14 @@ async function resolveTodoRefs(v) {
   return v;
 }
 
+// say の中の '@session:<名前>' を、list_sessions で引いた、その名前の会話の id に置き換える（統括の返答に会話の ID を書く場面用）。
+async function resolveSessionRefs(text) {
+  if (!text.includes('@session:')) return text;
+  const list = await callTool('list_sessions', {});
+  const sessions = Array.isArray(list) ? list : [];
+  return text.replace(/@session:([^\s、。)）]+)/g, (all, want) => sessions.find((s) => (s.name ?? '').includes(want))?.id ?? all);
+}
+
 const tfile = transcriptPath(claudeDir, cwd, sessionId);
 const tw = new TranscriptWriter({ file: tfile, sessionId, cwd, title: name || undefined });
 tw.contextTokens = scenario?.context ?? null;
@@ -255,10 +263,11 @@ if (!scenario) {
       out('\r\n\r\n');
       tw.user(step.user);
     } else if (step.say) {
+      const say = await resolveSessionRefs(step.say);
       out(`${c.green('●')} `);
-      await type(step.say, 18);
+      await type(say, 18);
       out('\r\n');
-      tw.text(step.say, Date.now(), !!step.final);
+      tw.text(say, Date.now(), !!step.final);
     } else if (step.tool) {
       out(`${c.green('●')} ${c.bold(step.tool)}(${step.arg})\r\n`);
       const id = tw.toolUse(step.tool === 'Update' ? 'Edit' : step.tool, step.input);
