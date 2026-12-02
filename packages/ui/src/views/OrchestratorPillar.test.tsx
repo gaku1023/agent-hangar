@@ -14,7 +14,7 @@ vi.mock('./primitives/pillarMotion.ts', () => ({ pillarOpen: vi.fn(() => null), 
 
 const base = (o: Partial<OrchestratorPillarProps> = {}): OrchestratorPillarProps => ({
   sessionId: 'o1', tone: 'idle', statusLabel: '待機中', policy: null, approvals: [], rows: [], loading: false, canSend: true, sending: false,
-  speak: { reply: null, notices: [], voiceOn: false }, keeper: { stopped: null, switching: false }, context: null, ...o,
+  speak: { reply: null, notices: [], voiceOn: false }, keeper: { stopped: null, asleep: false, switching: false }, context: null, ...o,
 });
 let port: FakeVoicePort;
 let actions: UiAction[];
@@ -240,14 +240,14 @@ describe('パネルのメニュー（右上の丸）', () => {
     expect(actions).toContainEqual({ type: 'orchestrator.control', op: 'stop' });
   });
   it('止まっているときは停止の代わりに再開', () => {
-    mount(base({ keeper: { stopped: 'user', switching: false }, tone: 'ended', canSend: false }));
+    mount(base({ keeper: { stopped: 'failures', asleep: false, switching: false }, tone: 'ended', canSend: false }));
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: /再開/ }));
     expect(actions).toContainEqual({ type: 'orchestrator.control', op: 'wake' });
     expect(screen.queryByRole('menuitem', { name: /停止/ })).toBeNull();
   });
   it('切り替え中は 会話を新しくする と 停止 を押せず、丸が脈打つ', () => {
-    const { container } = mount(base({ keeper: { stopped: null, switching: true }, statusLabel: '切り替え中', canSend: false }));
+    const { container } = mount(base({ keeper: { stopped: null, asleep: false, switching: true }, statusLabel: '切り替え中', canSend: false }));
     expect(container.querySelector('.orch-dot-close .orch-dot')?.getAttribute('data-switching')).toBe('true');
     openMenu();
     expect(screen.getByRole('menuitem', { name: /会話を新しくする/ }).getAttribute('aria-disabled')).toBe('true');

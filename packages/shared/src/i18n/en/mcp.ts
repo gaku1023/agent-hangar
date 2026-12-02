@@ -248,8 +248,6 @@ export const mcpEn: AreaDictionary<typeof mcpKeys> = {
   'mcp.deferAsk.description': 'Proceed with the recommended option for now; you can change it later',
   'mcp.held.changeOne': 'For the earlier question "{question}", change the answer to "{label}".',
   'mcp.held.changeTail': 'Please review the work you proceeded with provisionally.',
-  'mcp.orchestrator.feedHead': "[hangar] {n} events",
-  'mcp.orchestrator.feedLine': "- {kind} {id} \"{title}\" {tool}",
   'mcp.tool.writeHandoff': "Writes a handoff note for the next orchestrator when hangar switches the orchestrator to a new conversation. Use it only when hangar asks. Put the work in progress, what you promised the user, and what to watch out for in text.",
   'mcp.orchestrator.handoffTextParam': "The handoff note. Up to 4000 characters",
   'mcp.orchestrator.handoffNotAsked': "No handoff is being asked for now. You can write one only when hangar asks during a switch",

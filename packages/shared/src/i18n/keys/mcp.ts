@@ -247,8 +247,6 @@ export const mcpKeys = {
   'mcp.deferAsk.description': [],
   'mcp.held.changeOne': ['question', 'label'],
   'mcp.held.changeTail': [],
-  'mcp.orchestrator.feedHead': ['n'],
-  'mcp.orchestrator.feedLine': ['kind', 'id', 'title', 'tool'],
   'mcp.tool.writeHandoff': [],
   'mcp.orchestrator.handoffTextParam': [],
   'mcp.orchestrator.handoffNotAsked': [],

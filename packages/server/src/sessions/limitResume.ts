@@ -19,7 +19,7 @@ import { noteTurnStart } from '../mcp/waitTool.ts';
  *
  * 全部に同時に送る。ただし親子（session_spawns）があるときは、葉から根へ（孫、子、親の順）段ごとに数秒ずつずらし、
  * 親の文には同じ巡で送った子の名前を足す（親が子へ送り直さず、wait_for_session で待つように）。
- * 統括そのものには、出来事の経路（boot/orchestratorFeed.ts の sendEvent）で送る。
+ * 統括そのものには、hangar の文の経路（boot/orchestratorInput.ts の sendEvent）で送る。
  *
  * 送れなかった（入力欄が空でない、送信が投げた、統括の経路が断った）とき、送った後 60 秒動き出さないとき、
  * 送った後にまた使用制限に当たったときは、行に auto_failed_at を付け、今までどおり「リセット済み」の通知を出す。

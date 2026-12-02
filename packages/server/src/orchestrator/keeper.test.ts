@@ -96,29 +96,56 @@ describe('OrchestratorKeeper', () => {
     expect(t.keeper.state()).toEqual({ status: 'running' });
   });
 
-  it('sessionId があり run が無ければ、同じ会話を再開する', async () => {
+  it('起動時、sessionId があり run が無ければ、起動せず眠ったまま待つ', async () => {
     const t = rig({ enabled: true, sessionId: 'orch-9' });
     t.keeper.start();
     await t.settle();
-    expect(t.calls).toEqual(['resume:orch-9']);
+    expect(t.calls).toEqual([]);
+    expect(t.keeper.state()).toEqual({ status: 'asleep' });
     expect(t.setting().sessionId).toBe('orch-9');
   });
 
-  it('会話が消えている、または再開できる本文が無ければ、新しく起動して sessionId を書き換える', async () => {
+  it('動いている run があれば、起動時は running で何も起動しない', async () => {
+    const t = rig({ enabled: true, sessionId: 'orch-9' });
+    t.alive.add('orch-9');
+    t.keeper.start();
+    await t.settle();
+    expect(t.calls).toEqual([]);
+    expect(t.keeper.state()).toEqual({ status: 'running' });
+  });
+
+  it('wake で、sessionId の会話を再開する', async () => {
+    const t = rig({ enabled: true, sessionId: 'orch-9' });
+    t.keeper.start();
+    t.keeper.wake();
+    await t.settle();
+    expect(t.calls).toEqual(['resume:orch-9']);
+    expect(t.setting().sessionId).toBe('orch-9');
+    expect(t.keeper.state()).toEqual({ status: 'running' });
+  });
+
+  it('会話が消えている、または再開できる本文が無ければ、起こすときに新しく起動して sessionId を書き換える', async () => {
     const t = rig({ enabled: true, sessionId: 'gone' }, { resumable: false });
     t.keeper.start();
+    await t.settle();
+    expect(t.calls).toEqual([]);
+    t.keeper.wake();
     await t.settle();
     expect(t.calls).toEqual(['start:orch-1']);
     expect(t.setting().sessionId).toBe('orch-1');
   });
 
-  it('run が消えたら起動し直す', async () => {
+  it('文を渡す前でなければ、run が消えても起動し直さず眠る（lost・exited）', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();
     t.end('orch-1', 'lost');
     await t.settle();
-    expect(t.calls).toEqual(['start:orch-1', 'resume:orch-1']);
+    expect(t.calls).toEqual(['start:orch-1']);
+    expect(t.keeper.state()).toEqual({ status: 'asleep' });
+    t.end('orch-1', 'exited');
+    await t.settle();
+    expect(t.keeper.state()).toEqual({ status: 'asleep' });
   });
 
   it('統括でない会話の run が消えても何もしない', async () => {
@@ -130,49 +157,67 @@ describe('OrchestratorKeeper', () => {
     expect(t.calls).toEqual(['start:orch-1']);
   });
 
-  it('10 分に 3 回失敗したら止まり、自動では再試行しない。画面のパネルが読める状態に理由を出す', async () => {
-    const t = rig({ enabled: true });
+  it('渡す前に落ちたら、失敗に数えて起動し直し、文を渡す', async () => {
+    let endsLeft = 1;
+    const t = rig({ enabled: true, sessionId: 'orch-9' }, { sw: { quiet: (id) => { if (endsLeft > 0) { endsLeft -= 1; t.end(id, 'lost'); } return true; } } });
+    const got: string[] = [];
     t.keeper.start();
+    expect(t.keeper.deliver(async (id) => { got.push(id); })).toEqual({ ok: true });
     await t.settle();
-    t.end('orch-1', 'lost');
+    expect(t.calls).toEqual(['resume:orch-9', 'resume:orch-9']);
+    expect(got).toEqual(['orch-9']);
+    expect(t.keeper.state()).toEqual({ status: 'running' });
+  });
+
+  it('渡す前に 10 分に 3 回落ちたら止まり、待っていた文は捨てる。自動では再試行しない', async () => {
+    let endsLeft = 3;
+    const t = rig({ enabled: true, sessionId: 'orch-9' }, { sw: { quiet: (id) => { if (endsLeft > 0) { endsLeft -= 1; t.end(id, 'lost'); } return true; } } });
+    const got: string[] = [];
+    t.keeper.start();
+    t.keeper.deliver(async (id) => { got.push(id); });
     await t.settle();
-    t.advance(MIN);
-    t.end('orch-1', 'exited');
-    await t.settle();
-    t.advance(MIN);
-    expect(t.calls).toEqual(['start:orch-1', 'resume:orch-1', 'resume:orch-1']);
-    t.end('orch-1', 'lost');
-    await t.settle();
-    expect(t.calls).toHaveLength(3);
+    expect(t.calls).toEqual(['resume:orch-9', 'resume:orch-9', 'resume:orch-9']);
+    expect(got).toEqual([]);
     expect(t.keeper.state()).toEqual({ status: 'stopped', reason: 'failures' });
     // 時間がたっても、自分では起動しない。
     t.advance(60 * MIN);
     await t.settle();
     expect(t.calls).toHaveLength(3);
-    // 入れ直すと（設定を変えると）また始める。
-    t.keeper.apply();
+    // 文を送る（deliver）と、失敗の数を捨ててまた試す。
+    t.keeper.deliver(async (id) => { got.push(id); });
     await t.settle();
-    expect(t.calls).toHaveLength(3);
-    t.set({ enabled: false });
-    t.keeper.apply();
-    t.set({ enabled: true });
-    t.keeper.apply();
+    expect(t.calls).toHaveLength(4);
+    expect(got).toEqual(['orch-9']);
+    expect(t.keeper.state()).toEqual({ status: 'running' });
+  });
+
+  it('止まった状態から wake でも、失敗の数を捨ててすぐ起動する。入れ直しでも始め直す', async () => {
+    const t = rig({ enabled: true, sessionId: 'orch-9' }, { failStart: 3, resumable: false });
+    t.keeper.start();
+    t.keeper.wake();
     await t.settle();
-    expect(t.calls).toEqual(['start:orch-1', 'resume:orch-1', 'resume:orch-1', 'resume:orch-1']);
+    expect(t.keeper.state()).toEqual({ status: 'stopped', reason: 'failures' });
+    expect(t.calls).toEqual(['start:fail', 'start:fail', 'start:fail']);
+    t.keeper.wake();
+    await t.settle();
+    expect(t.calls.at(-1)).toBe('start:orch-1');
     expect(t.keeper.state()).toEqual({ status: 'running' });
   });
 
   it('10 分より前の失敗は数えない', async () => {
-    const t = rig({ enabled: true });
+    let endsLeft = 0;
+    const t = rig({ enabled: true, sessionId: 'orch-9' }, { sw: { quiet: (id) => { if (endsLeft > 0) { endsLeft -= 1; t.end(id, 'lost'); } return true; } } });
     t.keeper.start();
+    t.keeper.wake();
     await t.settle();
     for (let i = 0; i < 4; i++) {
       t.advance(6 * MIN);
-      t.end('orch-1', 'lost');
+      endsLeft = 1;
+      t.keeper.deliver(async () => {});
       await t.settle();
     }
     expect(t.keeper.state()).toEqual({ status: 'running' });
-    expect(t.calls.filter((c) => c.startsWith('resume'))).toHaveLength(4);
+    expect(t.calls.filter((c) => c.startsWith('resume'))).toHaveLength(5);
   });
 
   it('起動するのが投げたら失敗に数える。3 回で止まる', async () => {
@@ -184,15 +229,27 @@ describe('OrchestratorKeeper', () => {
     expect(t.setting().sessionId).toBeNull();
   });
 
-  it('利用者が止めたら（killed）起動し直さず、enabled を false にする', async () => {
+  it('外から止められたら（killed）起動し直さず眠る。enabled はそのまま', async () => {
     const t = rig({ enabled: true });
     t.keeper.start();
     await t.settle();
     t.end('orch-1', 'killed');
     await t.settle();
     expect(t.calls).toEqual(['start:orch-1']);
-    expect(t.setting().enabled).toBe(false);
-    expect(t.keeper.state()).toEqual({ status: 'off' });
+    expect(t.setting().enabled).toBe(true);
+    expect(t.keeper.state()).toEqual({ status: 'asleep' });
+  });
+
+  it('引き継ぎ（taken_over）や休み（parked）で止まっても、停止ではなく眠る', async () => {
+    for (const reason of ['taken_over', 'parked'] as const) {
+      const t = rig({ enabled: true });
+      t.keeper.start();
+      await t.settle();
+      t.end('orch-1', reason);
+      await t.settle();
+      expect(t.calls).toEqual(['start:orch-1']);
+      expect(t.keeper.state()).toEqual({ status: 'asleep' });
+    }
   });
 
   it('設定を切にすると、以後 run が消えても起動しない。stop すると購読を外す', async () => {
@@ -225,6 +282,11 @@ describe('OrchestratorKeeper', () => {
     t.set({ enabled: true });
     t.keeper.apply();
     await t.settle();
+    // 入れ直しても起動せず眠る。文を送ると同じ会話を再開する。
+    expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1']);
+    expect(t.keeper.state()).toEqual({ status: 'asleep' });
+    t.keeper.wake();
+    await t.settle();
     expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1', 'resume:orch-1']);
     expect(t.keeper.state()).toEqual({ status: 'running' });
   });
@@ -254,6 +316,8 @@ describe('OrchestratorKeeper', () => {
     await t.settle();
     expect(t.calls).toEqual(['start:orch-1@acc-2']);
     t.end('orch-1', 'lost');
+    await t.settle();
+    t.keeper.wake();
     await t.settle();
     expect(t.calls).toEqual(['start:orch-1@acc-2', 'resume:orch-1@acc-2']);
   });
@@ -324,12 +388,18 @@ describe('OrchestratorKeeper', () => {
       await t.settle();
       t.gone('orch-1');
       await t.settle();
+      expect(t.calls).toEqual(['start:orch-1#codex', 'kill:run-orch-1']);
+      t.keeper.wake();
+      await t.settle();
       expect(t.calls).toEqual(['start:orch-1#codex', 'kill:run-orch-1', 'resume:orch-1!stop']);
     });
 
-    it('動いていない統括の会話が別のアプリのものなら、再開せず新しい会話を起動して reason agent で残す', async () => {
+    it('動いていない統括の会話が別のアプリのものなら、起こすときに再開せず新しい会話を起動して reason agent で残す', async () => {
       const t = rig({ enabled: true, sessionId: 'orch-old', agent: 'codex' });
       t.keeper.start();
+      await t.settle();
+      expect(t.calls).toEqual([]);
+      t.keeper.wake();
       await t.settle();
       await t.settle();
       expect(t.calls).toEqual(['start:orch-1#codex']);
@@ -341,6 +411,7 @@ describe('OrchestratorKeeper', () => {
     const t = rig({ enabled: true, sessionId: 'lost-1' }, { resumable: false, applyOnSave: true });
     t.live('orch-1', 'idle');
     t.keeper.start();
+    t.keeper.wake();
     await t.settle();
     await t.settle();
     expect(t.calls).toEqual(['start:orch-1']);
@@ -357,6 +428,11 @@ describe('OrchestratorKeeper', () => {
         t.live('orch-1', 'idle');
         t.set({ effort: 'high' });
         t.keeper.apply();
+        await vi.advanceTimersByTimeAsync(0);
+        // 止めた後は眠る。起こすまで再開しない。
+        expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1']);
+        expect(t.keeper.state()).toEqual({ status: 'asleep' });
+        t.keeper.wake();
         await vi.advanceTimersByTimeAsync(RESPEC_GONE_MS - 1);
         expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1']);
         await vi.advanceTimersByTimeAsync(1);
@@ -371,19 +447,38 @@ describe('OrchestratorKeeper', () => {
       return t;
     };
 
-    it('idle なら、すぐ止めて同じ会話を新しい指定で再開する。入りのまま、失敗に数えない', async () => {
+    it('idle なら、すぐ止めて眠らせ、次に起こすとき同じ会話を新しい指定で再開する。入りのまま、失敗に数えない', async () => {
       const t = await running();
       t.live('orch-1', 'idle');
       t.set({ model: 'opus', account: 'acc-2' });
       t.keeper.apply();
       await t.settle();
+      expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1']);
+      expect(t.keeper.state()).toEqual({ status: 'asleep' });
       // 止めた claude が実行中の一覧に残っている間は再開しない（再開すると「hangar の外部で実行中」で断られる）。
+      t.keeper.wake();
+      await t.settle();
       expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1']);
       t.gone('orch-1');
       await t.settle();
       expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1', 'resume:orch-1@acc-2!stop']);
       expect(t.setting()).toMatchObject({ enabled: true, sessionId: 'orch-1', model: 'opus' });
       expect(t.keeper.state()).toEqual({ status: 'running' });
+    });
+
+    it('指定が変わって眠らせた後の deliver で、新しい指定・stray stop で再開してから文を渡す', async () => {
+      const t = await running();
+      t.live('orch-1', 'idle');
+      t.set({ effort: 'high' });
+      t.keeper.apply();
+      await t.settle();
+      t.gone('orch-1');
+      await t.settle();
+      const got: string[] = [];
+      t.keeper.deliver(async (id) => { got.push(id); });
+      await t.settle();
+      expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1', 'resume:orch-1!stop']);
+      expect(got).toEqual(['orch-1']);
     });
 
     it('busy の間は待ち、idle になったときに止めて再開する', async () => {
@@ -399,6 +494,7 @@ describe('OrchestratorKeeper', () => {
       t.live('orch-1', 'idle');
       await t.settle();
       t.gone('orch-1');
+      t.keeper.wake();
       await t.settle();
       expect(t.calls).toEqual(['start:orch-1', 'kill:run-orch-1', 'resume:orch-1!stop']);
       // 同じ指定ではもう止めない。
@@ -415,6 +511,7 @@ describe('OrchestratorKeeper', () => {
         t.keeper.apply();
         await t.settle();
         t.gone('orch-1');
+        t.keeper.wake();
         await t.settle();
       }
       expect(t.calls.filter((c) => c.startsWith('kill'))).toHaveLength(4);
@@ -455,6 +552,7 @@ describe('OrchestratorKeeper', () => {
       t.keeper.apply();
       await t.settle();
       t.gone('old-1');
+      t.keeper.wake();
       await t.settle();
       expect(t.calls).toEqual(['kill:run-old-1', 'resume:old-1!stop']);
       expect(t.setting().enabled).toBe(true);
@@ -572,6 +670,7 @@ describe('OrchestratorKeeper の切り替え（fresh）', () => {
   it('会話が消えて新しく起動したときは、reason gone で history に残す', async () => {
     const t = rig({ enabled: true, sessionId: 'lost' }, { resumable: false });
     t.keeper.start();
+    t.keeper.wake();
     await t.settle();
     expect(t.setting().sessionId).toBe('orch-1');
     expect(t.setting().history).toEqual([{ sessionId: 'lost', startedAt: null, endedAt: expect.any(Number), reason: 'gone' }]);
@@ -579,28 +678,42 @@ describe('OrchestratorKeeper の切り替え（fresh）', () => {
 });
 
 describe('OrchestratorKeeper の止める・起動する', () => {
-  it('stop で stopped: user になり、enabled は変わらない。起動し直さない', async () => {
+  it('stop で止めて眠らせる。enabled は変わらず、起動し直さない', async () => {
     const t = rig({ enabled: true, sessionId: 'orch-9' });
     t.keeper.start();
+    t.keeper.wake();
     await t.settle();
     expect(t.keeper.stopByUser()).toEqual({ ok: true });
     await t.settle();
-    expect(t.keeper.state()).toEqual({ status: 'stopped', reason: 'user' });
+    expect(t.keeper.state()).toEqual({ status: 'asleep' });
     expect(t.setting().enabled).toBe(true);
     expect(t.alive.has('orch-9')).toBe(false);
     expect(t.calls).toEqual(['resume:orch-9', 'kill:run-orch-9']);
   });
 
-  it('wake で止まった状態を捨てて同じ会話を再開し、running に戻る', async () => {
+  it('stop のあと deliver で、また起きて同じ会話を再開し、文を渡す', async () => {
     const t = rig({ enabled: true, sessionId: 'orch-9' });
     t.keeper.start();
+    t.keeper.wake();
     await t.settle();
     t.keeper.stopByUser();
+    await t.settle();
+    const got: string[] = [];
+    expect(t.keeper.deliver(async (id) => { got.push(id); })).toEqual({ ok: true });
+    await t.settle();
+    expect(t.keeper.state()).toEqual({ status: 'running' });
+    expect(t.calls).toEqual(['resume:orch-9', 'kill:run-orch-9', 'resume:orch-9']);
+    expect(got).toEqual(['orch-9']);
+  });
+
+  it('wake で眠りを捨てて同じ会話を再開し、running に戻る', async () => {
+    const t = rig({ enabled: true, sessionId: 'orch-9' });
+    t.keeper.start();
     await t.settle();
     expect(t.keeper.wake()).toEqual({ ok: true });
     await t.settle();
     expect(t.keeper.state()).toEqual({ status: 'running' });
-    expect(t.calls.at(-1)).toBe('resume:orch-9');
+    expect(t.calls).toEqual(['resume:orch-9']);
   });
 
   it('切のときは stop も wake も断る', () => {
@@ -614,7 +727,138 @@ describe('OrchestratorKeeper の止める・起動する', () => {
     t.tokens.set('orch-9', 120_000);
     t.keeper.start();
     await t.settle();
-    expect(t.keeper.state()).toEqual({ status: 'running', contextTokens: 120_000 });
+    expect(t.keeper.state()).toEqual({ status: 'asleep', contextTokens: 120_000 });
+  });
+
+  it('切のときの deliver は断る', () => {
+    const t = rig();
+    expect(t.keeper.deliver(async () => {})).toEqual({ ok: false, error: 'off' });
+  });
+});
+
+describe('OrchestratorKeeper の起こして渡す（deliver）', () => {
+  it('眠っていれば起こし、手すきになってから、積んだ順に、起こした会話の id で渡す', async () => {
+    let polls = 0;
+    const t = rig({ enabled: true, sessionId: 'orch-9' }, { sw: { quiet: () => { polls += 1; return polls > 3; } } });
+    t.keeper.start();
+    await t.settle();
+    expect(t.calls).toEqual([]);
+    const got: string[] = [];
+    const before = t.clock();
+    t.keeper.deliver(async (id) => { got.push(`a:${id}`); });
+    t.keeper.deliver(async (id) => { got.push(`b:${id}`); });
+    await t.settle();
+    expect(t.calls).toEqual(['resume:orch-9']);
+    expect(got).toEqual(['a:orch-9', 'b:orch-9']);
+    // 手すきを待った分だけ進んでいる（上限の前に渡す）。
+    expect(t.clock() - before).toBeGreaterThanOrEqual(3_000);
+    expect(t.clock() - before).toBeLessThan(120_000);
+  });
+
+  it('sessionId が無ければ新しく起動して渡す。動いていれば起動せずすぐ渡す', async () => {
+    const t = rig({ enabled: true });
+    t.keeper.start();
+    await t.settle();
+    const got: string[] = [];
+    t.keeper.deliver(async (id) => { got.push(id); });
+    await t.settle();
+    expect(t.calls).toEqual(['start:orch-1']);
+    expect(got).toEqual(['orch-1']);
+  });
+
+  it('眠っている会話の文脈が太っていれば、再開せず fresh(auto) で新しい会話へ切り替えてから渡す', async () => {
+    const t = rig({ enabled: true, sessionId: 'orch-9' });
+    t.tokens.set('orch-9', 150_001);
+    t.keeper.start();
+    await t.settle();
+    const got: string[] = [];
+    t.keeper.deliver(async (id) => { got.push(id); });
+    await t.settle();
+    expect(t.calls).toEqual(['start:orch-1']);
+    expect(t.setting().sessionId).toBe('orch-1');
+    expect(t.setting().history).toEqual([{ sessionId: 'orch-9', startedAt: 500, endedAt: expect.any(Number), reason: 'auto' }]);
+    expect(got).toEqual(['orch-1']);
+  });
+
+  it('文脈が閾値ちょうどなら、再開する', async () => {
+    const t = rig({ enabled: true, sessionId: 'orch-9' });
+    t.tokens.set('orch-9', 150_000);
+    t.keeper.start();
+    t.keeper.deliver(async () => {});
+    await t.settle();
+    expect(t.calls).toEqual(['resume:orch-9']);
+  });
+});
+
+describe('OrchestratorKeeper の手すきで眠らせる', () => {
+  const awake = async (quiet?: () => boolean) => {
+    const t = rig({ enabled: true, sessionId: 'orch-9' }, quiet ? { sw: { quiet } } : {});
+    t.keeper.start();
+    t.keeper.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    return t;
+  };
+  /** 実時間のタイマーと keeper の時計（deps.now）を、同じだけ進める。 */
+  const pass = async (t: Awaited<ReturnType<typeof awake>>, ms: number) => { t.advance(ms); await vi.advanceTimersByTimeAsync(ms); };
+
+  it('idle のまま 15 分続いたら、止めて眠らせる。手前では眠らせない', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = await awake();
+      t.live('orch-9', 'idle');
+      await pass(t, 15 * MIN - 1);
+      expect(t.calls).toEqual(['resume:orch-9']);
+      await pass(t, 1);
+      expect(t.calls).toEqual(['resume:orch-9', 'kill:run-orch-9']);
+      expect(t.keeper.state()).toEqual({ status: 'asleep' });
+      expect(t.setting().enabled).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('途中で busy になれば数え直す', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = await awake();
+      t.live('orch-9', 'idle');
+      await pass(t, 10 * MIN);
+      t.live('orch-9', 'busy');
+      await pass(t, 10 * MIN);
+      t.live('orch-9', 'idle');
+      await pass(t, 10 * MIN);
+      expect(t.calls).toEqual(['resume:orch-9']);
+      await pass(t, 5 * MIN);
+      expect(t.calls).toEqual(['resume:orch-9', 'kill:run-orch-9']);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('入力欄に打ちかけ（quiet が偽）なら眠らせず、数え直す', async () => {
+    vi.useFakeTimers();
+    try {
+      let quiet = false;
+      const t = await awake(() => quiet);
+      t.live('orch-9', 'idle');
+      await pass(t, 15 * MIN);
+      expect(t.calls).toEqual(['resume:orch-9']);
+      quiet = true;
+      await pass(t, 15 * MIN);
+      expect(t.calls).toEqual(['resume:orch-9', 'kill:run-orch-9']);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('眠らせた後の終わり（killed）は停止でも失敗でもない。deliver でまた起きる', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = await awake();
+      t.live('orch-9', 'idle');
+      await pass(t, 15 * MIN);
+      t.gone('orch-9');
+      const got: string[] = [];
+      t.keeper.deliver(async (id) => { got.push(id); });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(t.calls).toEqual(['resume:orch-9', 'kill:run-orch-9', 'resume:orch-9']);
+      expect(got).toEqual(['orch-9']);
+      expect(t.keeper.state()).toEqual({ status: 'running' });
+    } finally { vi.useRealTimers(); }
   });
 });
 
@@ -638,7 +882,9 @@ describe('OrchestratorKeeper の役の文の版', () => {
     t.live('old-1', 'idle');
     await t.settle();
     expect(t.calls).toEqual(['kill:run-old-1']);
+    expect(t.keeper.state()).toEqual({ status: 'asleep' });
     t.gone('old-1');
+    t.keeper.wake();
     await t.settle();
     expect(t.calls).toEqual(['kill:run-old-1', 'resume:old-1!stop']);
     expect(t.setting()).toMatchObject({ enabled: true, sessionId: 'old-1', history: [] });
@@ -661,6 +907,7 @@ describe('OrchestratorKeeper の役の文の版', () => {
     t.live('old-1', 'idle');
     await t.settle();
     t.gone('old-1');
+    t.keeper.wake();
     await t.settle();
     expect(t.calls).toEqual(['kill:run-old-1', 'resume:old-1!stop']);
     t.live('old-1', 'idle');
@@ -689,17 +936,18 @@ describe('OrchestratorKeeper の役の文の版', () => {
     t.live('old-1', 'idle');
     await t.settle();
     t.gone('old-1');
+    t.keeper.wake();
     await t.settle();
     expect(t.calls).toEqual(['kill:run-old-1', 'resume:old-1!stop']);
   });
 
-  it('切り替え中、利用者が止めた後は、版が違っても触らない', async () => {
+  it('利用者が止めた後は、版が違っても触らない', async () => {
     const { t } = await inherited('v1');
     t.keeper.stopByUser();
     await t.settle();
     t.live('old-1', 'idle');
     await t.settle();
     expect(t.calls).toEqual(['kill:run-old-1']);
-    expect(t.keeper.state()).toEqual({ status: 'stopped', reason: 'user' });
+    expect(t.keeper.state()).toEqual({ status: 'asleep' });
   });
 });

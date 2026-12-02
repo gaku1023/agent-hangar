@@ -120,7 +120,7 @@ export type AppDeps = {
   /** hook の受け口（/mcp/s/<id>/hook）が本文を読む口。sessions.provider の値から driver の許可と質問の面を返す。無ければ hook の本文は読まない。 */
   asksOf?: AsksOf;
   /** 統括の keeper（orchestrator/keeper.ts）。パネルの始め直す、止める、再開するが使う。無ければ統括は切とみなす。 */
-  orchestratorKeeper?: Pick<OrchestratorKeeper, 'fresh' | 'stopByUser' | 'wake' | 'state' | 'receiveHandoff'>;
+  orchestratorKeeper?: Pick<OrchestratorKeeper, 'fresh' | 'stopByUser' | 'wake' | 'state' | 'receiveHandoff' | 'deliver'>;
   /** notify_user の保留（live/unreadHold.ts）が動いているか。立っていれば、作業中の未読の数も保留がターンの終わりに積む。 */
   holdUnread?: boolean;
   /** デスクトップ通知の並び（sessions/stopNotices.ts）。Rust 側が `GET /api/notify/feed` で読む。無ければ経路を持たない。 */

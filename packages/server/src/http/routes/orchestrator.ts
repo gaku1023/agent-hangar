@@ -11,30 +11,45 @@ import { BODY_LIMITS, readJson, tooLargeResult } from './common.ts';
 /** 統括のパネルが使う経路の依存。 */
 export type OrchestratorRouteDeps = Pick<AppDeps, 'db' | 'settings' | 'runs' | 'orchestratorKeeper'> & LanguageDeps;
 
-export type SendToOrchestratorResult = { ok: true } | { ok: false; status: 400 | 409 | 500; error: string };
+/** queued は、統括が眠っていたので起こしてから渡すこと（呼び手は待たない。結果は統括の返事として届く）。 */
+export type SendToOrchestratorResult = { ok: true; queued?: true } | { ok: false; status: 400 | 409 | 500; error: string };
 
 /**
  * 統括の会話へ 1 本の文を送る。パネルの入力欄の経路と、声のサービスが同じ道を通る。
  * 頭の印は由来からここで付け直し（端末や声の補助からは受けない）、弱い声は索引が読む前から弱いターンと残す。
+ * 統括が眠っていれば（常駐しない、docs/design.md「統括」の起動の時機）、keeper に起こさせ、手すきになってから渡す。ここでは待たない。
  */
 export async function sendToOrchestrator(deps: OrchestratorRouteDeps, text: string, origin: OrchestratorOrigin): Promise<SendToOrchestratorResult> {
   const tr = translatorOf(deps.language);
   // 頭の印は端末から受けず、由来からサーバが付け直す。出来事や強い声を名乗らせないためである。
   const marked = markOrchestratorText(text, origin);
   if (marked === '') return { ok: false, status: 400, error: tr('common.field.required', { field: 'text' }) };
+  const runOf = (id: string) => deps.runs.listAlive().runs.find((r) => r.sessionId === id);
+  const put = async (sessionId: string, tmuxName: string): Promise<void> => {
+    // 送信する前に残す。mcp の send_to_session と同じで、wait_for_session が前のターンの idle を終わりと読まないためである。
+    noteTurnStart(deps.db, sessionId, { at: Date.now() });
+    // 弱い声は、索引がこの文を読む前から弱いターンと読ませる（orchestrator/turnMark.ts）。
+    if (marked.startsWith(VOICE_WINDOW_MARK)) noteWeakTurn(deps.db, sessionId);
+    await deps.runs.sendInput(tmuxName, sanitizeInput(marked), true);
+  };
   const sessionId = deps.settings().orchestrator?.sessionId ?? null;
-  const run = sessionId ? deps.runs.listAlive().runs.find((r) => r.sessionId === sessionId) : undefined;
-  if (!sessionId || !run) return { ok: false, status: 409, error: tr('orchestratorPane.error.notRunning') };
-  // 送信する前に残す。mcp の send_to_session と同じで、wait_for_session が前のターンの idle を終わりと読まないためである。
-  noteTurnStart(deps.db, sessionId, { at: Date.now() });
-  // 弱い声は、索引がこの文を読む前から弱いターンと読ませる（orchestrator/turnMark.ts）。
-  if (marked.startsWith(VOICE_WINDOW_MARK)) noteWeakTurn(deps.db, sessionId);
-  try {
-    await deps.runs.sendInput(run.tmuxName, sanitizeInput(marked), true);
-  } catch (e) {
-    return { ok: false, status: 500, error: tr('orchestratorPane.error.sendFailed', { reason: e instanceof Error ? e.message : String(e) }) };
+  const run = sessionId ? runOf(sessionId) : undefined;
+  if (sessionId && run) {
+    try {
+      await put(sessionId, run.tmuxName);
+    } catch (e) {
+      return { ok: false, status: 500, error: tr('orchestratorPane.error.sendFailed', { reason: e instanceof Error ? e.message : String(e) }) };
+    }
+    return { ok: true };
   }
-  return { ok: true };
+  // 眠っている。起こしてから渡す（渡すときの統括の会話は、太って切り替わった新しい会話のこともある）。
+  const r = deps.orchestratorKeeper?.deliver(async (id) => {
+    const now = runOf(id);
+    if (!now) throw new Error('the orchestrator is not running');
+    await put(id, now.tmuxName);
+  });
+  if (!r?.ok) return { ok: false, status: 409, error: tr(r?.error === 'switching' ? 'orchestratorPane.error.switching' : 'orchestratorPane.error.notRunning') };
+  return { ok: true, queued: true };
 }
 
 /**
@@ -63,6 +78,8 @@ export function orchestratorRoutes(api: Hono, deps: OrchestratorRouteDeps): void
     if (!isOrchestratorOrigin(origin)) return c.json({ error: tr('settings.error.badValue', { label: 'origin' }) }, 400);
     const r = await sendToOrchestrator(deps, text, origin);
     if (!r.ok) return c.json({ error: r.error }, r.status);
+    // 眠っていた統括を起こしてから渡す。待たずに 202 を返し、結果は統括の返事として届く。
+    if (r.queued) return c.json({ ok: true, queued: true }, 202);
     return c.json({ ok: true });
   });
 
@@ -78,7 +95,7 @@ export function orchestratorRoutes(api: Hono, deps: OrchestratorRouteDeps): void
     return c.json({ ok: true }, 202);
   });
 
-  // 止める（enabled は切らず、監視は stopped: user）と、止まった状態を捨てて起動する。
+  // 止める（enabled は切らず、眠らせる）と、止まった状態や眠りを捨てて起動する。
   for (const [path, act] of [['/orchestrator/stop', 'stopByUser'], ['/orchestrator/wake', 'wake']] as const) {
     api.post(path, (c) => {
       const r = deps.orchestratorKeeper?.[act]() ?? { ok: false as const, error: 'off' as const };
