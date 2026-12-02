@@ -33,6 +33,8 @@ export type LiveStep = {
   final?: boolean;
   /** 許可の問いを出し、1 か Enter（許可）・2（そのまま許可）・3（断る）が打たれるまで waiting で止まる。hangar へは PermissionRequest の hook と同じ本文を送る。 */
   ask?: { tool: string; input: string; description?: string; question?: string; always?: string };
+  /** 質問（AskUserQuestion）を出し、hangar が答え（「任せる」の仮の進め方）を返すまで waiting で止まる。 */
+  question?: { questions: { question: string; header?: string; options: { label: string; description?: string }[] }[] };
   /** hangar の MCP のツールを呼ぶ。args の '@todo:<文言>' は、その文言の TODO の id になる。 */
   mcp?: { tool: string; args?: Record<string, unknown> };
 };
