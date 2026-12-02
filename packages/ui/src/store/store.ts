@@ -430,7 +430,8 @@ export function applyServerEvent(store: Store, ev: ServerEvent): Store {
       const switched = (store.settings?.orchestrator?.sessionId ?? null) !== (ev.settings.orchestrator?.sessionId ?? null);
       return { ...store, settings: ev.settings, ...(switched ? { orchestrator: { ...store.orchestrator, events: [], loaded: false } } : {}) };
     }
-    case 'orchestrator.state': return { ...store, orchestrator: { ...store.orchestrator, keeper: ev.state } };
+    // 起動を待っていた印（waking）は、眠りから外れたら下ろす。
+    case 'orchestrator.state': return { ...store, orchestrator: { ...store.orchestrator, keeper: ev.state, ...(ev.state.status !== 'asleep' ? { waking: false } : {}) } };
     case 'summary.pending': return { ...store, summaryPending: { ...store.summaryPending, [ev.sessionId]: true }, summaryFailed: without(store.summaryFailed, ev.sessionId) };
     // 本文の差し替えは session.upsert が行う。ここは待ちの印を消し、失敗の理由を入れ替えるだけである。
     case 'summary.updated': {

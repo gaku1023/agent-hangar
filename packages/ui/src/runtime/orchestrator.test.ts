@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AutoApprovalDto, TranscriptEvent } from '@agent-hangar/shared';
 import { emptyOrchestrator, type OrchestratorSlice } from '../store/orchestrator.ts';
-import { createOrchestratorRunner } from './orchestrator.ts';
+import { unseen, createOrchestratorRunner } from './orchestrator.ts';
 
 const ev = (seq: number): TranscriptEvent => ({ kind: 'assistant', seq, text: `t${seq}` });
 const appr = (id: string): AutoApprovalDto => ({ id, at: 1, sessionId: 's', title: 'x', tool: 'Read', input: '/a', label: 'Yes', reason: 'r', policyText: null });
@@ -48,6 +48,23 @@ describe('createOrchestratorRunner', () => {
     expect(w.slice().sending).toBe(false);
     expect(w.fail).toHaveBeenCalled();
   });
+  it('送った文は会話に出るまで pending に残し、失敗したら外す', async () => {
+    const w = setup({ send: async () => { throw new Error('x'); } });
+    await w.r.run({ op: 'send', text: 'a' });
+    expect(w.slice().pending).toEqual([]);
+    const ok = setup();
+    await ok.r.run({ op: 'send', text: 'もう一回いって' });
+    expect(ok.slice().pending).toEqual(['もう一回いって']);
+    expect(ok.slice().waking).toBeFalsy();
+  });
+  it('眠っている統括へ送ったら（queued）、起動を待つ印を立て、running を読んだら下ろす', async () => {
+    const w = setup({ send: async () => ({ ok: true, queued: true }) });
+    await w.r.run({ op: 'send', text: 'a' });
+    expect(w.slice().waking).toBe(true);
+    await w.r.run({ op: 'load' });
+    await Promise.resolve();
+    expect(w.slice().waking).toBe(false);
+  });
 });
 
 describe('createOrchestratorRunner の監視の状態と操作', () => {
@@ -69,5 +86,14 @@ describe('createOrchestratorRunner の監視の状態と操作', () => {
     await w.r.run({ op: 'stop' });
     expect(w.fail).toHaveBeenCalled();
     expect(w.state).toHaveBeenCalled();
+  });
+});
+
+describe('unseen', () => {
+  const u = (seq: number, text: string): TranscriptEvent => ({ kind: 'user', seq, text });
+  it('会話に出た文（声の印は剥がす）は、出た数だけ古い方から外す', () => {
+    expect(unseen(['a', 'b', 'a'], [u(1, 'a'), u(2, '[voice] b')])).toEqual(['a']);
+    expect(unseen([], [u(1, 'a')])).toEqual([]);
+    expect(unseen(['c'], [u(1, '[hangar] c')])).toEqual(['c']);
   });
 });

@@ -1,4 +1,5 @@
-import type { AutoApprovalDto, EventsPageDto, OrchestratorOrigin, OrchestratorStateDto } from '@agent-hangar/shared';
+import type { AutoApprovalDto, EventsPageDto, OrchestratorOrigin, OrchestratorStateDto, TranscriptEvent } from '@agent-hangar/shared';
+import { userTextOfOrchestrator } from '../presenters/orchestrator.ts';
 import type { OrchestratorSlice } from '../store/orchestrator.ts';
 import type { EventsQuery } from './api.ts';
 
@@ -37,7 +38,7 @@ export function createOrchestratorRunner(deps: OrchestratorRunnerDeps) {
     const mine = ++stateGeneration;
     try {
       const keeper = await deps.state();
-      if (mine === stateGeneration) deps.set({ ...deps.get(), keeper });
+      if (mine === stateGeneration) deps.set({ ...deps.get(), keeper, ...(keeper.status !== 'asleep' ? { waking: false } : {}) });
     } catch { /* 状態が読めなくても会話は出す */ }
   }
   async function load(): Promise<void> {
@@ -48,16 +49,23 @@ export function createOrchestratorRunner(deps: OrchestratorRunnerDeps) {
     try {
       const [page, rec] = await Promise.all([deps.events(id, { agentId: null, latest: true }), deps.approvals()]);
       if (mine !== generation) return;
-      deps.set({ ...deps.get(), events: page.events, approvals: rec.approvals, loaded: true });
+      const cur = deps.get();
+      deps.set({ ...cur, events: page.events, approvals: rec.approvals, loaded: true, pending: unseen(cur.pending ?? [], page.events) });
     } catch (e) {
       if (mine === generation) deps.fail(e);
     }
   }
+  /** 送った文の吹き出しを先に出し、統括の会話に出たら外す。眠っている統括へ送ったら（202 の queued）、起動を待つ印を立てる。 */
   async function send(text: string, origin?: OrchestratorOrigin): Promise<void> {
-    deps.set({ ...deps.get(), sending: true });
+    deps.set({ ...deps.get(), sending: true, pending: [...(deps.get().pending ?? []), text] });
     try {
-      await deps.send(text, origin);
+      const r = await deps.send(text, origin);
+      if ((r as { queued?: unknown } | null)?.queued === true) deps.set({ ...deps.get(), waking: true });
     } catch (e) {
+      const p = [...(deps.get().pending ?? [])];
+      const i = p.lastIndexOf(text);
+      if (i >= 0) p.splice(i, 1);
+      deps.set({ ...deps.get(), pending: p });
       deps.fail(e);
     } finally {
       deps.set({ ...deps.get(), sending: false });
@@ -83,3 +91,17 @@ export function createOrchestratorRunner(deps: OrchestratorRunnerDeps) {
   };
 }
 export type OrchestratorRunner = ReturnType<typeof createOrchestratorRunner>;
+
+/** まだ統括の会話に出ていない送った文。会話の利用者の入力（印を剥がした文）に同じ文が出た数だけ、古い方から外す。 */
+export function unseen(pending: readonly string[], events: readonly TranscriptEvent[]): string[] {
+  if (pending.length === 0) return [];
+  const seen = new Map<string, number>();
+  for (const e of events) if (e.kind === 'user') { const t = userTextOfOrchestrator(e.text); if (t !== null) seen.set(t, (seen.get(t) ?? 0) + 1); }
+  const out: string[] = [];
+  for (const p of pending) {
+    const n = seen.get(p.trim()) ?? 0;
+    if (n > 0) seen.set(p.trim(), n - 1);
+    else out.push(p);
+  }
+  return out;
+}

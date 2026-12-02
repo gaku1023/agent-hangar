@@ -19,11 +19,57 @@ export type Speak = { key: string; text: string };
 
 /**
  * 読み上げる文の決まり（docs/design.md「統括」の読み上げ）。
- * reply は、最後のターンが音声で始まったときの最後の返答。notices は、出来事で始まったターンの notify_user の文。
- * 文字で打ったターンと、出来事で始まったターンの返答は読まない。
+ * reply は、最後のターンが音声で始まったときの最後の返答。typedReply は、最後のターンが打った文のときの最後の返答で、パネルの読み上げが入のときだけ読む。
+ * notices は、出来事で始まったターンの notify_user の文。出来事で始まったターンの返答は読まない。
  * voiceOn は、利用者の最後の入力が音声だったか（出来事のターンは数えない。画面がマイクを使った印と合わせて、notify_user を読むかを決める）。
+ * 読む文は speechText を通し、会話の ID と URL を読まない（リンクは字の部分だけを読む）。
  */
-export type SpeakPlan = { reply: Speak | null; notices: Speak[]; voiceOn: boolean };
+export type SpeakPlan = { reply: Speak | null; typedReply?: Speak | null; notices: Speak[]; voiceOn: boolean };
+
+/** 会話の ID（UUID か、その頭の 8 桁）。 */
+const SESSION_ID = /(?<![\w/\-[(#])([0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)(?![\w-])(\s*[（(]([^（）()\n]{1,80})[）)])?/g;
+/** インラインのコードとコードの囲み。中の字は変えない。 */
+const CODE = /(```[\s\S]*?```|`[^`\n]*`)/;
+
+/**
+ * 統括の返答の中の、素の会話の ID を、その会話を開く hangar のリンク（`[題名](hangar://session/<id>)`）にする（純粋）。
+ * 本文の Markdown の部品が会話のチップ（状態の丸と題名）で描く。この PC で分かる会話だけで、頭の 8 桁は 1 つに決まるときだけ替える。
+ * ID の直後の括弧書き（「01a1ff46（検索の並べ替え）」）は題名と重なるので一緒に外す。コードの中、リンクの中の ID は替えない。
+ */
+export function linkSessionIds(text: string, sessions: Readonly<Record<string, { name?: string | null }>>): string {
+  const ids = Object.keys(sessions);
+  if (ids.length === 0) return text;
+  const find = (raw: string): string | null => {
+    if (raw.length > 8) return sessions[raw] ? raw : null;
+    const hit = ids.filter((id) => id.startsWith(raw));
+    return hit.length === 1 ? hit[0]! : null;
+  };
+  return text.split(CODE).map((part, i) => (i % 2 === 1 ? part : part.replace(SESSION_ID, (all, raw: string, _p: string | undefined, paren: string | undefined) => {
+    const id = find(raw);
+    if (!id) return all;
+    const name = (sessions[id]?.name ?? paren ?? '').replace(/[[\]]/g, '').trim();
+    return `[${name}](hangar://session/${id})`;
+  }))).join('');
+}
+
+/** 読み上げる文（純粋）。リンクは字の部分だけにし、URL と会話の ID とコードの印を落とす。 */
+export function speechText(text: string): string {
+  return text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(?:https?|hangar):\/\/\S+/g, '')
+    .replace(/(?<![\w-])[0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?![\w-])/g, '')
+    .replace(/`/g, '')
+    .replace(/[（(]\s*[)）]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+/** 統括の会話の利用者の入力を、パネルに出す文にする。出来事（[hangar]）なら null。 */
+export function userTextOfOrchestrator(text: string): string | null {
+  if (text.startsWith(HANGAR_TAG)) return null;
+  const tag = voiceTagOf(text);
+  return stripPasted(tag !== undefined ? text.slice(tag.length) : text).trim();
+}
 
 type Turn = 'typed' | 'voice' | 'hangar';
 
@@ -34,8 +80,8 @@ const notifyText = (e: Extract<TranscriptEvent, { kind: 'tool_call' }>): string 
   return typeof t === 'string' ? t.trim() : '';
 };
 
-/** 統括の会話の本文を、パネルの列と読み上げの計画にする（純粋）。 */
-export function orchestratorRows(events: readonly TranscriptEvent[]): { rows: PeerChatRow[]; speak: SpeakPlan } {
+/** 統括の会話の本文を、パネルの列と読み上げの計画にする（純粋）。link は返答の文の会話の ID をリンクにする（linkSessionIds）。 */
+export function orchestratorRows(events: readonly TranscriptEvent[], link: (text: string) => string = (x) => x): { rows: PeerChatRow[]; speak: SpeakPlan } {
   const rows: PeerChatRow[] = [];
   const notices: Speak[] = [];
   let turn: Turn = 'typed';
@@ -54,16 +100,18 @@ export function orchestratorRows(events: readonly TranscriptEvent[]): { rows: Pe
       if (text !== '') rows.push({ kind: 'user', key: String(e.seq), text, from: null });
     } else if (e.kind === 'assistant') {
       if (turn === 'hangar' || e.text.trim() === '') continue;
-      rows.push({ kind: 'assistant', key: String(e.seq), text: e.text });
-      last = { key: String(e.seq), text: e.text };
+      const text = link(e.text);
+      rows.push({ kind: 'assistant', key: String(e.seq), text });
+      last = { key: String(e.seq), text: speechText(text) };
     } else if (isNotify(e)) {
       const text = notifyText(e);
       if (text === '' || !ok.has(e.toolId)) continue;
-      rows.push({ kind: 'assistant', key: `n${e.seq}`, text });
-      if (turn === 'hangar') notices.push({ key: `n${e.seq}`, text });
+      const shown = link(text);
+      rows.push({ kind: 'assistant', key: `n${e.seq}`, text: shown });
+      if (turn === 'hangar') notices.push({ key: `n${e.seq}`, text: speechText(shown) });
     }
   }
-  return { rows, speak: { reply: turn === 'voice' ? last : null, notices, voiceOn } };
+  return { rows, speak: { reply: turn === 'voice' ? last : null, typedReply: turn === 'typed' ? last : null, notices, voiceOn } };
 }
 
 export type ApprovalRowView = { id: string; sessionId: string; title: string; tool: string; head: string };
@@ -86,6 +134,8 @@ export type OrchestratorPillarProps = {
   voice?: import('@agent-hangar/shared').VoiceStateDto | null;
   /** 監視の状態（パネルのメニュー）。stopped は起動の失敗が続いて止まったときで、停止の代わりに再開を出す。asleep は眠っている（常駐しない統括が手すきで止まった）とき。switching の間は操作を押せない。 */
   keeper: { stopped: null | 'failures'; asleep: boolean; switching: boolean };
+  /** 眠っている統括へ送って、起動を待っている間だけ真。丸が脈打つ。 */
+  waking?: boolean;
   /** 文脈の量（パネルの上端の棒）。ratio は棒の幅（0〜1）、over は自動の切り替えの閾値を超えたか、label はラベル。量が分からなければ null。 */
   context: { ratio: number; over: boolean; label: string } | null;
 };
@@ -116,12 +166,17 @@ export function presentOrchestrator(store: Store, t: Translate): OrchestratorPil
   const kv = keeperView(store.orchestrator.keeper, t);
   // 止めた会話は、run が消えるまでの間も止まった色で見せる。
   const tone = kv.keeper.stopped ? 'ended' : live ?? 'ended';
+  const waking = store.orchestrator.waking === true && live === null;
   const statusLabel = kv.keeper.switching ? t('orchestratorPane.status.switching')
     : kv.keeper.stopped === 'failures' ? t('orchestratorPane.status.stoppedFailures')
+    : waking ? t('orchestratorPane.status.waking')
+    : kv.keeper.asleep && live === null ? t('orchestratorPane.status.asleep')
     : t(STATUS_KEY[tone]);
-  const { rows, speak } = orchestratorRows(store.orchestrator.events);
+  const { rows: logged, speak } = orchestratorRows(store.orchestrator.events, (x) => linkSessionIds(x, store.sessions));
+  // 送ったがまだ会話に出ていない文は、吹き出しを先に出す（眠っている統括は起動してから受け取る）。
+  const rows = [...logged, ...(store.orchestrator.pending ?? []).map((text, i): PeerChatRow => ({ kind: 'user', key: `pending-${i}`, text, from: null }))];
   return {
-    sessionId, tone, statusLabel, ...kv,
+    sessionId, tone, statusLabel, ...kv, waking,
     policy: store.settings?.permissionPolicy?.text ?? null,
     approvals: store.orchestrator.approvals.map((a) => ({ id: a.id, sessionId: a.sessionId, title: a.title, tool: permissionToolLabel(t, a.tool), head: headOf(a.input) })),
     rows, loading: !store.orchestrator.loaded, canSend: (live !== null || kv.keeper.asleep) && !kv.keeper.stopped && !kv.keeper.switching, sending: store.orchestrator.sending, speak, voice: store.voice,
