@@ -11966,7 +11966,10 @@ Paused の確定（`PUT /api/sessions/:id/state`、`POST /api/sessions/:id/state
 - **動き：** パネルの開閉は外側の箱だけの幅の伸び縮み（`primitives/pillarMotion.ts`。中身は開いたときの幅のまま切り抜き、折り返し直さない）で、長さは `--dur-pillar-in`、`--dur-pillar-out`、曲線は `--ease-enter`、`--ease-leave`。右の欄はパネルと同時に折りたたまれ、開くときも右端に寄ったまま開く（右の欄の動きは右の列の幅だけを動かし、左の列は `minmax(0, 1fr)` のまま）。丸とパネルの入れ替えは `usePresence`。記録の行の出入りは `useMotionList`（`growIn` と `collapseOut`）。読み上げている発言の左の印は `enter`。新しい動きは足さない。
 - **会話の取り方：** 統括の会話の本文の末尾のページ（`GET /api/sessions/:id/events?latest`）を、`transcript.appended` のたびに読み直して `Store.orchestrator` に置く（`runtime/orchestrator.ts`）。記録は `GET /api/orchestrator/approvals`（新しい順、`limit` と `since`）。送信は `POST /api/orchestrator/send`（`{ text, origin? }`、打鍵は `origin` を省き、マイクは `voice-held`）で、宛先は設定の `orchestrator.sessionId` の会話だけ。統括が眠っていれば起こしてから渡し、待たずに 202 を返す。起動の失敗で止まっているとき（`stopped`）と切り替えの最中は、パネルは入力欄を閉じる。眠っている間（`asleep`）は開いたままにする。
 - **描き分け：** 会話は `PeerChatLog` と同じ行にして、ほかの PC の会話の表示の部品をそのまま使う。`[hangar]` で始まる入力は発言として描かず、そのターンの返答も描かない（`notify_user` の文だけは統括の発言として描く。成功の結果が付いた呼び出しだけで、検証や宛先の誤りで失敗した再試行は描かず、読み上げにも入れない）。`[voice]` と `[voice:window]` の印は描かない。ほかのツールの呼び出しは描かない。
-- **読み上げ：** 読むのは、最後のターンが音声（`[voice]` か `[voice:window]`）で始まったときの最後の返答と、出来事で始まったターンの `notify_user` の文だけ。返答は作業中でなくなってから 1 度だけ読む。`notify_user` の文は、利用者の最後の入力が音声だったか、この画面でマイクを使ったあとだけ読む。パネルを出した時点で既にある分は読まない。新しい文を送る、Esc、マイクを押す、のどれでも止まる。
+  返答の中の素の会話の ID（UUID か頭の 8 桁）は、この PC で分かる会話で、頭の 8 桁が 1 つに決まるときだけ、その会話を開く hangar のリンク（`[題名](hangar://session/<id>)`）に替え、本文の会話のチップ（状態の丸と題名）で描く（`presenters/orchestrator.ts` の `linkSessionIds`、試作 2-A）。ID の直後の括弧書きは題名と重なるので外す。コードとリンクの中は替えない。役の文も、会話を ID でなく題名かリンクで書くよう求めている。
+  送ったがまだ会話に出ていない文は、吹き出しを先に出す（`Store.orchestrator.pending`。会話の利用者の入力に同じ文が出たら外す）。眠っている統括へ送って起動を待つ間（202 の `queued`）は、状態の行を「起動中」にし、丸を切り替え中と同じ `--breathe-period` で脈打たせる（`waking`。keeper が `asleep` 以外を配ったら下ろす。試作 1-A）。眠っている間の丸は停止中の色で、状態の行は「休止中」。
+- **読み上げ：** 読むのは、最後のターンが音声（`[voice]` か `[voice:window]`）で始まったときの最後の返答と、出来事で始まったターンの `notify_user` の文。入力欄のマイクの左の切り替え（スピーカーの絵、試作 3-B）を入にすると、打った文への最後の返答も読む。入・切は端末ごとに `localStorage`（鍵 `hangar.orchestrator.speakAll`）に残し、既定は切。切の間に来た返答は、入にしても読まない。絵の入れ替えは `fadeIn`。
+  読む文はリンクを字の部分だけにし、URL と会話の ID とコードの印を落とす（`speechText`）。返答は作業中でなくなってから 1 度だけ読む。`notify_user` の文は、利用者の最後の入力が音声だったか、この画面でマイクを使ったあとだけ読む。パネルを出した時点で既にある分は読まない。新しい文を送る、Esc、マイクを押す、のどれでも止まる。
 - **許可の確認：** 確認は統括へ送らないので、パネルには出ない。ホームの行、右下のカード、スマホで答える。
 
 ## 会話の保持期間

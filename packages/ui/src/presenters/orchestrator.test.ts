@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { translator, type LiveSessionDto, type TranscriptEvent } from '@agent-hangar/shared';
 import { initialStore, type Store } from '../store/store.ts';
-import { orchestratorRows, presentOrchestrator } from './orchestrator.ts';
+import { linkSessionIds, orchestratorRows, presentOrchestrator, speechText } from './orchestrator.ts';
 
 const ja = translator('ja');
 let seq = 0;
@@ -118,9 +118,18 @@ describe('presentOrchestrator の監視の状態（パネルのメニュー）',
     const p = presentOrchestrator(store({ live: [], keeper: { status: 'asleep' } }), ja)!;
     expect(p.keeper.asleep).toBe(true);
     expect(p.keeper.stopped).toBeNull();
-    expect(p.statusLabel).toBe('停止中');
+    expect(p.statusLabel).toBe('休止中');
     expect(p.tone).toBe('ended');
     expect(p.canSend).toBe(true);
+    expect(p.waking).toBe(false);
+  });
+  it('眠っている統括へ送ったら、起動を待つ間は起動中で、送った文の吹き出しを先に出す', () => {
+    const st = store({ live: [], keeper: { status: 'asleep' } });
+    st.orchestrator = { ...st.orchestrator, waking: true, pending: ['もう一回いって'] };
+    const p = presentOrchestrator(st, ja)!;
+    expect(p.waking).toBe(true);
+    expect(p.statusLabel).toBe('起動中');
+    expect(p.rows.at(-1)).toMatchObject({ kind: 'user', text: 'もう一回いって' });
   });
   it('起動の失敗で止まったときは送れない', () => {
     expect(presentOrchestrator(store({ keeper: { status: 'stopped', reason: 'failures' } }), ja)!.canSend).toBe(false);
@@ -135,5 +144,33 @@ describe('presentOrchestrator の監視の状態（パネルのメニュー）',
     expect(p.keeper.switching).toBe(true);
     expect(p.statusLabel).toBe('切り替え中');
     expect(p.canSend).toBe(false);
+  });
+});
+
+describe('会話の ID のリンクと読み上げの文', () => {
+  const sessions = { '01a1ff46-0000-7000-8000-000000000001': { name: '検索の並べ替え' }, '01a2b9c3-0000-7000-8000-000000000002': { name: null }, '01a2b9c3-ffff-7000-8000-000000000003': { name: '別' } };
+  it('頭の 8 桁が 1 つに決まる会話の ID を hangar のリンクにし、直後の括弧書きは外す', () => {
+    expect(linkSessionIds('01a1ff46（検索の並べ替え）は終わりました。', sessions)).toBe('[検索の並べ替え](hangar://session/01a1ff46-0000-7000-8000-000000000001)は終わりました。');
+  });
+  it('頭の 8 桁が 2 つに当たるとき、知らない ID、コードとリンクの中は替えない', () => {
+    const text = '01a2b9c3 と deadbeef と `01a1ff46` と [x](http://127.0.0.1:4177/#/session/01a1ff46-0000-7000-8000-000000000001)';
+    expect(linkSessionIds(text, sessions)).toBe(text);
+  });
+  it('完全な ID は、その会話のリンクにする。題名が無ければ括弧書きを字にする', () => {
+    expect(linkSessionIds('01a2b9c3-0000-7000-8000-000000000002 (翻訳) が質問中', sessions)).toBe('[翻訳](hangar://session/01a2b9c3-0000-7000-8000-000000000002) が質問中');
+  });
+  it('読み上げはリンクの字だけを読み、URL と会話の ID とコードの印を読まない', () => {
+    expect(speechText('[検索の並べ替え](hangar://session/01a1ff46-0000-7000-8000-000000000001)は終わりました。詳しくは http://127.0.0.1:4177/#/x を。01a2b9c3（）')).toBe('検索の並べ替えは終わりました。詳しくは を。');
+    expect(speechText('`npm test` が通った')).toBe('npm test が通った');
+  });
+  it('返答の文の会話の ID をリンクにして並べ、読み上げの文は題名だけにする。打ったターンの返事は typedReply', () => {
+    const { rows, speak } = orchestratorRows([user('進み具合は？'), ai('01a1ff46 は終わりました')], (x) => linkSessionIds(x, sessions));
+    expect(rows.at(-1)).toMatchObject({ kind: 'assistant', text: '[検索の並べ替え](hangar://session/01a1ff46-0000-7000-8000-000000000001) は終わりました' });
+    expect(speak.reply).toBeNull();
+    expect(speak.typedReply?.text).toBe('検索の並べ替え は終わりました');
+  });
+  it('声のターンの返事は、後に出来事のターンが来ない限り読む（出来事は統括へ送らない）', () => {
+    const { speak } = orchestratorRows([user('[voice] なんだって？'), ai('もう一度言います')]);
+    expect(speak.reply?.text).toBe('もう一度言います');
   });
 });

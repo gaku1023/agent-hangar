@@ -191,6 +191,22 @@ describe('統括のパネルの音声', () => {
     update(base({ speak: { reply: null, notices: [{ key: 'n3', text: '判断をお願いします' }], voiceOn: false } }));
     expect(port.calls.filter((c) => c.startsWith('speak'))).toEqual([]);
   });
+  it('読み上げが切なら打った文への返事は読まず、マイクの左の切り替えで入にすると次の返事から読む', () => {
+    const { update } = mount(base({ speak: { reply: null, typedReply: { key: '2', text: '前の返事' }, notices: [], voiceOn: false } }));
+    const toggle = screen.getByRole('button', { name: '返事の読み上げ' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    update(base({ speak: { reply: null, typedReply: { key: '4', text: '切の間の返事' }, notices: [], voiceOn: false } }));
+    expect(port.calls.filter((c) => c.startsWith('speak'))).toEqual([]);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    update(base({ speak: { reply: null, typedReply: { key: '6', text: 'もう一度言います' }, notices: [], voiceOn: false } }));
+    expect(port.calls.filter((c) => c.startsWith('speak'))).toEqual(['speak:ja:もう一度言います']);
+    fireEvent.click(toggle);
+  });
+  it('眠っている統括へ送って起動を待つ間は、丸が脈打つ', () => {
+    const { container } = mount(base({ tone: 'ended', waking: true }));
+    expect(container.querySelector('.orch-dot-close .orch-dot')?.getAttribute('data-switching')).toBe('true');
+  });
   it('新しい文を送ると読み上げを止める', () => {
     mount(base());
     fireEvent.change(screen.getByRole('textbox', { name: '統括へのメッセージ' }), { target: { value: 'あ' } });

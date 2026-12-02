@@ -65,6 +65,11 @@
 .orch-comp .pchat-box[data-multi='true'] textarea { flex-basis: 100%; }
 .orch-comp .pchat-box[data-multi='true'] > textarea + * { margin-left: auto; }
 .orch-comp .pchat-send { padding: 0 calc(var(--u) * 2); }
+/* 返事の読み上げの入・切（マイクの左）。切は薄い斜線のスピーカー、入は accent の塗り。 */
+.orch-speak { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer; transition: background var(--dur-hover-out) var(--ease-leave), color var(--dur-hover-out) var(--ease-leave); }
+.orch-speak:hover { transition-duration: var(--dur-instant); background: var(--surface); color: var(--ink); }
+.orch-speak[data-on='true'] { color: var(--accent); }
+.orch-speak > span { display: inline-flex; }
 
 /* 統括の声の丸（views/primitives/VoicePill.tsx、試作 A）。補助が使えるときに入力欄の右端のマイクの代わりに出る。
    状態は丸の見え方で見せる（切、周りの声、聞いている、ウィンドウ、会議）。聞き取った文は右端を支点に左へ伸びる丸薬になる。

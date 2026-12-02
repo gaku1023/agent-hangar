@@ -24,6 +24,7 @@ import { pillarClose, pillarOpen } from './primitives/pillarMotion.ts';
 import { useMotionList } from './primitives/useMotionList.ts';
 import { usePresence } from './primitives/usePresence.ts';
 import { setOrchestratorOpen, useOrchestratorOpen } from './orchestratorOpen.ts';
+import { setOrchestratorSpeakAll, useOrchestratorSpeakAll } from './orchestratorSpeak.ts';
 
 
 const ORCH_KEYS = KEYMAP.find((k) => k.id === 'orchestrator.toggle')!;
@@ -61,6 +62,8 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
   // 開閉はサイドバーの「統括」の行と共有する（orchestratorOpen.ts）。defaultOpen は最初の描画で 1 度だけ効く（覚えない）。
   useState(() => { if (props.defaultOpen !== undefined) setOrchestratorOpen(props.defaultOpen, false); });
   const open = useOrchestratorOpen();
+  // 読み上げの入・切（入力欄のマイクの左）。入の間は、打った文への返事も読む。
+  const speakAll = useOrchestratorSpeakAll();
   const presence = usePresence<HTMLElement>(open, (el) => pillarClose(el, el.firstElementChild as HTMLElement | null));
   const dot = useRef<HTMLButtonElement>(null);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
@@ -92,17 +95,20 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
   const spoken = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (orch.loading) return;
-    const { reply, notices, voiceOn } = orch.speak;
+    const { notices, voiceOn } = orch.speak;
+    const reply = orch.speak.reply ?? (speakAll ? orch.speak.typedReply ?? null : null);
     if (spoken.current === null) {
-      spoken.current = new Set([...(reply ? [reply.key] : []), ...notices.map((n) => n.key)]);
+      spoken.current = new Set([...(reply ? [reply.key] : []), ...(orch.speak.typedReply ? [orch.speak.typedReply.key] : []), ...notices.map((n) => n.key)]);
       return;
     }
     const done = spoken.current;
+    // 切の間の打った文への返事は、読んだものとして覚える（入にした瞬間に古い返事を読まない）。
+    if (!speakAll && orch.speak.typedReply) done.add(orch.speak.typedReply.key);
     const say = (s: { key: string; text: string }) => { done.add(s.key); speaker.speak(s.text); setSpeakingKey(s.key); };
     // 返答は、ターンが終わって（作業中でなくなって）から 1 度だけ読む。
     if (reply && !done.has(reply.key) && orch.tone !== 'busy') say(reply);
     if (voiceOn || micUsed.current) for (const n of notices) if (!done.has(n.key)) say(n);
-  }, [orch.loading, orch.speak, orch.tone, speaker]);
+  }, [orch.loading, orch.speak, orch.tone, speaker, speakAll]);
   // 読み終えたら印を消す。
   useEffect(() => {
     if (speakingKey === null) return;
@@ -150,7 +156,7 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
   return (
     <aside className="orch" data-open={open ? 'true' : undefined}>
       {!open && (
-        <button ref={dot} type="button" className="orch-dot" data-tone={orch.tone} data-phase={helper ? orch.voice?.phase : undefined} aria-label={t('orchestratorPane.pillar.open')} title={`${orch.statusLabel} ${anywhereKeys(ORCH_KEYS)}`} onClick={() => toggle(true)} />
+        <button ref={dot} type="button" className="orch-dot" data-tone={orch.tone} data-switching={orch.waking ? 'true' : undefined} data-phase={helper ? orch.voice?.phase : undefined} aria-label={t('orchestratorPane.pillar.open')} title={`${orch.statusLabel} ${anywhereKeys(ORCH_KEYS)}`} onClick={() => toggle(true)} />
       )}
       {presence.mounted && (
         <section ref={presence.ref} className="orch-panel" aria-label={t('orchestratorPane.pillar.region')} data-leaving={presence.leaving ? 'true' : undefined}>
@@ -159,7 +165,7 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
             {orch.policy !== null && <span className="orch-policy">{orch.policy}</span>}
             <kbd className="mono orch-keys">{anywhereKeys(ORCH_KEYS)}</kbd>
             <MenuButton label={t('orchestratorPane.menu.label')} faceClassName="orch-dot-close" title={orch.statusLabel} head={menuHead} items={menuItems}
-              face={<><span className="orch-dot" data-tone={orch.tone} data-switching={orch.keeper.switching ? 'true' : undefined} aria-hidden="true" /><span className="sr-only">{t('orchestratorPane.menu.label')}</span></>} />
+              face={<><span className="orch-dot" data-tone={orch.tone} data-switching={orch.keeper.switching || orch.waking ? 'true' : undefined} aria-hidden="true" /><span className="sr-only">{t('orchestratorPane.menu.label')}</span></>} />
             {orch.context && (
               <div className="orch-context" role="img" aria-label={orch.context.label} title={orch.context.label} data-over={orch.context.over ? 'true' : undefined}>
                 <i style={{ width: `${Math.round(orch.context.ratio * 1000) / 10}%` }} />
@@ -172,7 +178,8 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
             {switched && <div ref={divider} role="separator" className="orch-divider" />}
             <PeerChatLog rows={rows} loading={orch.loading} quietEmpty label={t('orchestratorPane.log.label')} onCancel={() => {}} onAnswer={() => {}} />
           </div>
-          <Composer canSend={orch.canSend} sending={orch.sending} port={port} voice={helper ? orch.voice! : null} voiceApi={voiceApi} onSend={send} onMic={() => { micUsed.current = true; }} />
+          <Composer canSend={orch.canSend} sending={orch.sending} port={port} voice={helper ? orch.voice! : null} voiceApi={voiceApi} onSend={send} onMic={() => { micUsed.current = true; }}
+            speakAll={speakAll} onSpeakAll={(on) => { if (!on) { speaker.stop(); setSpeakingKey(null); } setOrchestratorSpeakAll(on); }} />
           </div>
         </section>
       )}
@@ -208,7 +215,7 @@ const COMPOSER_ONE_LINE = 28;
 const COMPOSER_MAX = 8 * 22 + 6;
 
 /** 入力欄。右端にマイクと送るボタン。文が 2 行目に入ったら操作を下の段へ移し、幅をすべて文に使う（data-multi）。聞いている間は途中の文が欄に流れ、確定すると由来 voice-held で送る（印はサーバが由来から付ける）。 */
-function Composer(props: { canSend: boolean; sending: boolean; port: VoicePort; voice: VoiceStateDto | null; voiceApi: VoiceApi; onSend: (text: string, origin?: OrchestratorOrigin) => void; onMic: () => void }) {
+function Composer(props: { canSend: boolean; sending: boolean; port: VoicePort; voice: VoiceStateDto | null; voiceApi: VoiceApi; onSend: (text: string, origin?: OrchestratorOrigin) => void; onMic: () => void; speakAll: boolean; onSpeakAll: (on: boolean) => void }) {
   const t = useT();
   const [text, setText] = useState('');
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -259,11 +266,28 @@ function Composer(props: { canSend: boolean; sending: boolean; port: VoicePort; 
       <div ref={box} className="pchat-box" data-blocked={props.canSend ? undefined : 'true'}>
         <textarea ref={ta} rows={1} value={text} aria-label={t('orchestratorPane.composer.label')} placeholder={t('orchestratorPane.composer.placeholder')} disabled={!props.canSend}
           onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
+        <SpeakToggle on={props.speakAll} onChange={props.onSpeakAll} />
         {props.canSend && props.voice && <VoicePill state={props.voice} api={props.voiceApi} />}
         {props.canSend && !props.voice && <MicButton port={props.port} onInterim={onInterim} onSend={(s) => { props.onMic(); props.onSend(s, 'voice-held'); }} />}
         <button type="button" className="pchat-send" disabled={!ready} aria-label={t('orchestratorPane.composer.send')} onClick={submit}><Icon name="seeAll" /></button>
       </div>
     </div>
+  );
+}
+
+/** 返事の読み上げの入・切。入は塗りのスピーカー、切は斜線のスピーカーで、絵の入れ替えは fadeIn。 */
+function SpeakToggle(props: { on: boolean; onChange: (on: boolean) => void }) {
+  const t = useT();
+  const face = useRef<HTMLSpanElement>(null);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (face.current) fadeIn(face.current, '--dur-fast');
+  }, [props.on]);
+  return (
+    <button type="button" className="orch-speak" aria-pressed={props.on} aria-label={t('orchestratorPane.speak.label')} title={t('orchestratorPane.speak.label')} data-on={props.on ? 'true' : undefined} onClick={() => props.onChange(!props.on)}>
+      <span ref={face} key={props.on ? 'on' : 'off'}><Icon name={props.on ? 'speakOn' : 'speakOff'} /></span>
+    </button>
   );
 }
 
