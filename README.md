@@ -6,6 +6,7 @@
 
 Claude Code、Codex、opencode のセッションを、プロジェクトごとにまとめて管理するデスクトップアプリです。
 複数の会話を同時に実行し、対応が必要なものにだけ戻れます。
+席を外している間も、質問や使用制限で会話が停止したままになりません。
 
 ![会話を開くと、ターミナルの出力と右パネルの「現在」が進んでいく](docs/images/hero.webp)
 
@@ -28,7 +29,8 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
     <td>
       <b>3 つのエージェントを並べる</b><br><br>
       Claude Code、Codex、opencode の会話を、同じ画面で並べて実行できます。
-      Codex と opencode はベータで、設定の「連携」で有効にすると使えます。
+      サイドバーの会話を ⌥ を押しながら開くと、画面を分割して並べられます。
+      Codex と opencode はベータで、設定の「Codex」「opencode」の節で有効にすると使えます。
     </td>
     <td width="60%"><img src="docs/images/agents.webp" alt="Claude Code、Codex、opencode の 3 つのターミナルが並んで動作する"></td>
   </tr>
@@ -38,6 +40,7 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
       <b>画像をドロップして依頼する</b><br><br>
       スクリーンショットをターミナルにドロップすると、そのパスが入力されます。
       続けて依頼を書けば、エージェントが画像を読み込んで修正します。
+      返答に表示されるパスは、クリックで Finder や既定のアプリで開けます。
     </td>
   </tr>
 </table>
@@ -54,11 +57,11 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
     <td width="60%"><img src="docs/images/attention.webp" alt="3 本のうち 1 本が許可待ちで停止し、要対応に表示される。開いて許可すると再開する"></td>
   </tr>
   <tr>
-    <td width="60%"><img src="docs/images/split.webp" alt="2 つの会話を左右に並べ、境界をドラッグして幅を変更する"></td>
+    <td width="60%"><img src="docs/images/orchestrator.webp" alt="統括に文を送ると起動して答え、返答の会話の ID をクリックするとその会話へ移動する"></td>
     <td>
-      <b>並べて実行する</b><br><br>
-      サイドバーの会話を ⌥ を押しながら開くと、画面を分割して並べられます。
-      境界はドラッグで移動できます。
+      <b>統括に質問する</b><br><br>
+      設定で統括を有効にすると、すべての会話の状況を文や声で質問でき、会話への送信や停止も依頼できます。
+      統括は文を送信したときだけ起動し、15 分使わないと休止します。
     </td>
   </tr>
   <tr>
@@ -66,35 +69,58 @@ Claude Code、Codex、opencode のセッションを、プロジェクトごと�
       <b>使用量を見る</b><br><br>
       Claude Code と Codex の、5 時間と週の期間ごとの使用量をヘッダーで見られます。
       Claude Code も Codex も、アカウントを複数登録して切り替えられます。
+      使用制限で停止した会話には、リセット後に続きの指示を自動で送信します。
     </td>
     <td width="60%"><img src="docs/images/usage.webp" alt="ヘッダーの使用量を開くと、Claude Code と Codex の期間ごとの残量が表示される"></td>
   </tr>
 </table>
 
-## さかのぼる
+## 席を外す
 
 <table>
   <tr>
-    <td width="60%"><img src="docs/images/search.webp" alt="検索欄に語を入力すると一致箇所が強調され、会話を開いてターンの目次で移動できる"></td>
+    <td width="60%"><img src="docs/images/away.webp" alt="任せるを入にすると、質問に推奨の選択肢で仮に回答して会話が進み、ホームの紫の行から見直す"></td>
     <td>
-      <b>過去の会話を検索する</b><br><br>
-      名前、要約、トランスクリプトの中身から検索でき、結果は一致順と新しい順を切り替えられます。
-      開いた会話は、右パネルのターンの目次で読みたい箇所へ移動できます。
+      <b>離席中も会話を進める</b><br><br>
+      ヘッダーの「任せる」を入にするか、質問に 10 分間回答がないと、hangar が推奨の選択肢で仮に回答します。
+      元に戻せない操作と外部への操作は実行しません。
+      仮に回答した質問はホームに紫の行で表示され、「見直す」で確定または変更できます。
     </td>
   </tr>
   <tr>
     <td>
-      <b>⌘K で移動する</b><br><br>
-      会話の名前を数文字入力すれば、そこへ移動できます。
-      新しいセッションや設定などの操作も、同じ画面から実行できます。
+      <b>決まった時刻に実行する</b><br><br>
+      1 回だけ、曜日、N 分おきの予定で、新しい会話か既存の会話へ指示を送信します。
+      Paused の会話は、リマインダーの時刻に自動で再開できます。
+      設定の「一般」でバックグラウンド実行を有効にすると、ウィンドウを閉じた後も予定と通知が動作します。
     </td>
-    <td width="60%"><img src="docs/images/palette.webp" alt="⌘K のパレットで会話の名前を入力し、選択して移動する"></td>
+    <td width="60%"><img src="docs/images/schedules.webp" alt="予定に指示と曜日を入力して作成し、一覧の行を開いて一時停止する"></td>
   </tr>
 </table>
 
+## 外から続ける
+
+自分の Cloudflare アカウントで PC 間の同期を設定すると使えます。
+同期は上級者向けのベータです。
+手順は <a href="docs/cloud-sync.md">docs/cloud-sync.md</a> に記載しています。
+
+<table>
+  <tr>
+    <td width="60%"><img src="docs/images/mobile.webp" alt="スマホから新しい会話を依頼すると、PC で会話が始まる"></td>
+    <td>
+      <b>スマホで会話を続ける</b><br><br>
+      スマホのブラウザで入力待ちの会話を開き、送信、許可の確認や質問への回答、中断ができます。
+      PC に新しい会話の起動も依頼できます。
+    </td>
+  </tr>
+</table>
+
+**他の PC の会話を操作する**：他の PC で実行中の会話がサイドバーに表示され、この PC から閲覧、送信、回答ができます。
+ログインが切れたときの認証コードも、他の PC やスマホから入力できます。
+
 ## 片付ける
 
-hangar を MCP サーバとして登録すると、Claude Code 自身が会話の要約や状態を書き込みます。
+hangar を MCP サーバーとして登録すると、Claude Code 自身が会話の要約や状態を書き込みます。
 
 <table>
   <tr>
@@ -108,35 +134,26 @@ hangar を MCP サーバとして登録すると、Claude Code 自身が会話�
   <tr>
     <td>
       <b>TODO を消し込む</b><br><br>
-      プロジェクトの TODO を Claude Code が「済んだ」と提案し、根拠を添えます。
+      プロジェクトの TODO を Claude Code が完了と提案し、根拠を添えます。
       チェックを入れるのはユーザーです。
     </td>
-    <td width="60%"><img src="docs/images/todo.webp" alt="Claude が TODO の 1 件を済んだと提案し、チェックを入れる"></td>
+    <td width="60%"><img src="docs/images/todo.webp" alt="Claude が TODO の 1 件を完了と提案し、チェックを入れる"></td>
   </tr>
 </table>
 
 ![プロジェクトの画面。会話が Active、Paused、Done に分かれて並ぶ](docs/images/projects.png)
 
-## 外から頼む
+## さかのぼる
 
 <table>
   <tr>
-    <td width="60%"><img src="docs/images/mobile.webp" alt="スマホから新しい会話を依頼すると、PC で会話が始まる"></td>
+    <td width="60%"><img src="docs/images/search.webp" alt="検索欄に語を入力すると一致箇所が強調され、会話を開いてターンの目次で移動できる"></td>
     <td>
-      <b>スマホから会話を起動する</b><br><br>
-      自分の Cloudflare アカウントで PC 間の同期を設定すると、スマホのブラウザで受信箱を見て、PC に新しい会話を依頼できます。
-      同期は上級者向けのベータです。
-      手順は <a href="docs/cloud-sync.md">docs/cloud-sync.md</a> に記載しています。
+      <b>過去の会話を検索する</b><br><br>
+      名前、要約、トランスクリプトの中身から検索でき、結果は一致順と新しい順を切り替えられます。
+      開いた会話は、右パネルのターンの目次で読みたい箇所へ移動できます。
+      ⌘K では、会話の名前を数文字入力して移動できます。
     </td>
-  </tr>
-  <tr>
-    <td>
-      <b>決まった時刻に実行する</b><br><br>
-      1 回だけ、曜日、N 分おきの予定で、新しい会話か既存の会話へ指示を送信します。
-      予定は作成した PC で実行されます。
-      閉じていた間の回は、次の起動で最新の 1 回だけ実行します。
-    </td>
-    <td width="60%"><img src="docs/images/schedules.webp" alt="予定に指示と曜日を入力して作成し、一覧の行を開いて一時停止する"></td>
   </tr>
 </table>
 
@@ -170,12 +187,17 @@ Smart App Control がオンの PC では、オフにしないとインストー�
 
 ## 詳しい文書
 
+使う人向け：
+
 - [docs/install.md](docs/install.md)：インストール方法の詳細、v0.1.0 からの移行、zip からインストールする手順、psmux。
-- [docs/linux.md](docs/linux.md)：Linux にサーバだけ常駐させる手順（画面なし。Mac やスマホから操作する）。
+- [docs/linux.md](docs/linux.md)：Linux にサーバーだけ常駐させる手順（画面なし。Mac やスマホから操作する）。
 - [docs/usage.md](docs/usage.md)：初日にすること、使い方、ショートカット。
 - [docs/cloud-sync.md](docs/cloud-sync.md)：クラウド同期の始め方と制約、スマホ。
 - [docs/files-and-network.md](docs/files-and-network.md)：hangar が書くファイルと、hangar の通信先。
 - [docs/troubleshooting.md](docs/troubleshooting.md)：トラブルシューティング。
+
+開発する人向け：
+
 - [docs/development.md](docs/development.md)：clone して実行する手順、テスト、インストーラを作成する手順。README の画像の撮影方法は [scripts/readme-shots/README.md](scripts/readme-shots/README.md)。
 - [docs/verification.md](docs/verification.md)：実物で確認した範囲の記録。
 - [docs/release.md](docs/release.md)：リリースの手順。

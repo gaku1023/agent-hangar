@@ -35,12 +35,6 @@
     "file": "docs/images/new-session.webp",
     "bytes": 1238724
   },
-  "palette": {
-    "commit": "9f67773e031681886022694ed61648f994df1290",
-    "shotAt": "2026-12-02T12:28:50.657Z",
-    "file": "docs/images/palette.webp",
-    "bytes": 710230
-  },
   "projects": {
     "commit": "9f67773e031681886022694ed61648f994df1290",
     "shotAt": "2026-12-02T12:28:56.814Z",
@@ -58,12 +52,6 @@
     "shotAt": "2026-12-02T12:29:31.250Z",
     "file": "docs/images/search.webp",
     "bytes": 897988
-  },
-  "split": {
-    "commit": "9f67773e031681886022694ed61648f994df1290",
-    "shotAt": "2026-12-02T12:29:53.217Z",
-    "file": "docs/images/split.webp",
-    "bytes": 1373562
   },
   "todo": {
     "commit": "9f67773e031681886022694ed61648f994df1290",
