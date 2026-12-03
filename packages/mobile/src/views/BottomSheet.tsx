@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useViewport } from '../keyboard.ts';
 import { useSheetPhase } from '../presence.ts';
 
 type Props = {
@@ -20,6 +21,11 @@ export function BottomSheet({ open, title, closeText, closeLabel, onClose, child
   const { mounted, leaving } = useSheetPhase(open);
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const { inset, height } = useViewport();
+  // 中の検索欄でキーボードが出たら、下端をキーボードの上端に合わせ、見える範囲いっぱいの高さに固定する。
+  // 絞り込みで中身が減ってもシートの高さが変わらず、検索欄が下へずれてキーボードに隠れないため。
+  const kb = inset > 0;
+  const kbStyle = kb ? ({ '--kb': `${inset}px`, '--vvh': `${height}px` } as CSSProperties) : undefined;
   useEffect(() => {
     if (mounted && !leaving) ref.current?.focus({ preventScroll: true });
     // 開いたときだけ。
@@ -29,7 +35,7 @@ export function BottomSheet({ open, title, closeText, closeLabel, onClose, child
   return (
     <>
       <div className={`scrim ${leaving ? 'leaving' : ''}`} data-testid="sheet-scrim" onClick={onClose} />
-      <div ref={ref} className={`bsheet ${leaving ? 'leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} inert={leaving}>
+      <div ref={ref} className={`bsheet${kb ? ' kb' : ''}${leaving ? ' leaving' : ''}`} style={kbStyle} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} inert={leaving}>
         <div className="grab" aria-hidden="true" />
         <header className="bs-head">
           <span aria-hidden="true" />
