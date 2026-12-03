@@ -151,6 +151,11 @@ export type PeerChatHostDeps = {
   accountName?(sessionId: string): string | null;
   switchAccount?(sessionId: string, accountName: string): Promise<'ok' | 'account-unavailable' | 'resume-failed'>;
   /**
+   * 会話を止める（stop。区切りを付けたときと同じ RunManager.park の道で、シェルのタブは残す）。
+   * 投げれば host-error。無い組み立てでは host-error で断る。
+   */
+  stop?(sessionId: string): Promise<void>;
+  /**
    * Codex と opencode の走っているターンを API で止める（Codex は turn/interrupt、opencode は POST /api/session/{id}/interrupt）。
    * 止めにいったら true。口が無い、つながらない、止める相手が居ないときは false か投げる（host は画面の Escape に落ちる）。
    * 無い組み立てでは、Escape だけで止める。

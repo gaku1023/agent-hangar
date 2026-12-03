@@ -62,7 +62,7 @@ export type PeerChatParts = {
  */
 export function bootPeerChat(p: {
   home: Pick<HomeParts, 'db' | 'device' | 'settings' | 'home' | 'language'>;
-  runs: { runs: Pick<RunManager, 'sendInput' | 'resumeWith' | 'switchAccount'>; mux: RunsParts['mux']; accounts?: Pick<RunsParts['accounts'], 'store' | 'auth'> };
+  runs: { runs: Pick<RunManager, 'sendInput' | 'resumeWith' | 'switchAccount' | 'park'>; mux: RunsParts['mux']; accounts?: Pick<RunsParts['accounts'], 'store' | 'auth'> };
   delivery: { live: Pick<LiveHub, 'current' | 'onChange'>; /** 現在のカードの材料（サブエージェントと意図）。無ければ別の PC の画面は右の欄を出さない。 */ digester?: Pick<LiveDigester, 'digest'>; hub: { broadcast(ev: PeerChatHostEvent | SessionAskEvent): void }; hookDecisions?: PeerChatHostDeps['hookDecisions']; /** 「戻ってきた」の印（asks/away.ts）。 */ away?: { back(): void };
     /** Codex の状態の面と opencode の driver（確認の口と API での中断に使う）。無ければ Codex と opencode の確認を出さず、API で止めない。 */
     codexLive?: Pick<CodexLive, 'askHandle' | 'turnHandle'>; opencode?: Pick<OpencodeDriver, 'pendingOf'>;
@@ -142,6 +142,9 @@ export function bootPeerChat(p: {
     },
     resume: (sessionId) => p.runs.runs.resumeWith(sessionId),
     ...(p.runs.accounts ? { switchAccount: switchAccountOf(p.runs.runs, p.runs.accounts) } : {}),
+    stop: async (sessionId) => {
+      p.runs.runs.park(sessionId);
+    },
     ...(p.runs.accounts ? { accountName: accountNameOf(db, deviceId, (id) => sessionOf(id)?.provider ?? null, p.runs.accounts) } : {}),
     fetchBlob: (askId, from, n) => {
       const get = link()?.getBlob;

@@ -276,7 +276,7 @@ export function InboxScreen({ pairing, keys, reloadKeys, onKeys, onUnpaired, onN
             <ApprovalList rows={view.approvals} pairing={pairing} keys={keysRef.current} onAnswered={() => void load()} />
             <LaunchApprovalList rows={view.launchApprovals} pairing={pairing} keys={keysRef.current} onAnswered={() => void load()} />
             <WaitingList rows={view.waiting} now={pcNow} target={target} icons={view.agentIcons} chatOf={onOpenChat ? (r) => chatTargetOf(view, r) : undefined} onOpenChat={onOpenChat} />
-            <Sections view={view} now={pcNow} today={localDay(today)} target={target} />
+            <Sections view={view} now={pcNow} today={localDay(today)} target={target} chatOf={onOpenChat ? (r) => chatTargetOf(view, r) : undefined} onOpenChat={onOpenChat} />
           </>
         )}
       </div>
@@ -394,7 +394,9 @@ function WaitingCard({ row, now, target, icons, chat, onOpenChat }: { row: Row; 
 
 type SectionDef = { key: 'running' | 'returning' | 'done'; label: string; rows: Row[] };
 
-function Sections({ view, now, today, target }: { view: InboxView; now: number; today: string; target: string | null }): ReactNode {
+type OpenChat = { chatOf?: (r: Row) => ChatTarget | null; onOpenChat?: (t: ChatTarget) => void };
+
+function Sections({ view, now, today, target, chatOf, onOpenChat }: { view: InboxView; now: number; today: string; target: string | null } & OpenChat): ReactNode {
   // 読み直したときだけ作り直す（描くたびに新しい並びを渡すと usePresence が揃え直し続ける）。
   const defs = useMemo(
     (): SectionDef[] =>
@@ -412,7 +414,7 @@ function Sections({ view, now, today, target }: { view: InboxView; now: number; 
         <Fold key={p.key} phase={p.phase}>
           <section className="sec" aria-label={p.item.label}>
             <h2 className="sec-h">{p.item.label}</h2>
-            <SectionRows def={p.item} now={now} today={today} target={target} icons={view.agentIcons} />
+            <SectionRows def={p.item} now={now} today={today} target={target} icons={view.agentIcons} chatOf={chatOf} onOpenChat={onOpenChat} />
           </section>
         </Fold>
       ))}
@@ -420,13 +422,13 @@ function Sections({ view, now, today, target }: { view: InboxView; now: number; 
   );
 }
 
-function SectionRows({ def, now, today, target, icons }: { def: SectionDef; now: number; today: string; target: string | null; icons: boolean }): ReactNode {
+function SectionRows({ def, now, today, target, icons, chatOf, onOpenChat }: { def: SectionDef; now: number; today: string; target: string | null; icons: boolean } & OpenChat): ReactNode {
   const list = usePresence(def.rows, rowKey);
   return (
     <>
       {list.map((p) => (
         <Fold key={p.key} phase={p.phase}>
-          <ThinRow kind={def.key} row={p.item} now={now} today={today} target={target} icons={icons} />
+          <ThinRow kind={def.key} row={p.item} now={now} today={today} target={target} icons={icons} onOpen={openOf(p.item, chatOf, onOpenChat)} />
         </Fold>
       ))}
     </>
@@ -436,14 +438,20 @@ function SectionRows({ def, now, today, target, icons }: { def: SectionDef; now:
 /** コンテキストの使用率がこれを超えたら、バーを作業中の橙にする（試作 U2）。 */
 const CTX_HOT = 80;
 
-function ThinRow({ kind, row, now, today, target, icons }: { kind: SectionDef['key']; row: Row; now: number; today: string; target: string | null; icons: boolean }): ReactNode {
+/** 行を押して会話のページを開く口。PC が caps.chat を持たない行は undefined（今までどおり）。 */
+const openOf = (row: Row, chatOf: OpenChat['chatOf'], onOpenChat: OpenChat['onOpenChat']): (() => void) | undefined => {
+  const t = chatOf?.(row) ?? null;
+  return t && onOpenChat ? () => onOpenChat(t) : undefined;
+};
+
+function ThinRow({ kind, row, now, today, target, icons, onOpen }: { kind: SectionDef['key']; row: Row; now: number; today: string; target: string | null; icons: boolean; onOpen?: () => void }): ReactNode {
   const mark = targetCls(row, target);
   if (kind === 'running') {
     const unknown = row.status === 'unknown';
     const meta = unknown ? `${row.deviceName} · 不明` : `${row.deviceName} · ${row.startedAt !== null ? elapsed(now - row.startedAt) : ''}`;
     const u = row.usage;
     return (
-      <RowBox row={row} className={`thin ${unknown ? 'unknown' : ''}${u ? ' has-usage' : ''}${mark}`}>
+      <RowBox row={row} className={`thin ${unknown ? 'unknown' : ''}${u ? ' has-usage' : ''}${mark}`} onOpen={onOpen}>
         <span className={`dot ${unknown ? 'unknown' : 'busy'}`} aria-hidden="true" />
         <RowIcon row={row} icons={icons} />
         <span className="thin-text">
@@ -470,21 +478,31 @@ function ThinRow({ kind, row, now, today, target, icons }: { kind: SectionDef['k
   }
   if (kind === 'returning') {
     return (
-      <div className={`thin${mark}`} data-session-id={row.sessionId}>
+      <PlainOrOpen row={row} className={`thin${mark}`} onOpen={onOpen}>
         <span className="dot returning" aria-hidden="true" />
         <RowIcon row={row} icons={icons} />
         <span className="thin-text">{row.title || row.projectName}</span>
         <AccountTag name={row.accountName} color={row.accountColor} />
         <span className="thin-meta">{row.returnOn && row.returnOn < today ? monthDay(row.returnOn) : (row.returnTime ?? '今日')}</span>
-      </div>
+      </PlainOrOpen>
     );
   }
   return (
-    <div className={`thin${mark}`} data-session-id={row.sessionId}>
+    <PlainOrOpen row={row} className={`thin${mark}`} onOpen={onOpen}>
       <span className="dot done" aria-hidden="true" />
       <RowIcon row={row} icons={icons} />
       <span className="thin-text">{row.oneLiner?.trim() || row.title}</span>
       <span className="thin-meta">{row.at !== null ? clock(row.at) : ''}</span>
+    </PlainOrOpen>
+  );
+}
+
+/** 戻り予定と今日の完了の行。会話のページを開ける PC なら押せる箱、それ以外は今までどおり押せない箱（Remote Control へはつながない）。 */
+function PlainOrOpen({ row, className, onOpen, children }: { row: Row; className: string; onOpen?: () => void; children: ReactNode }): ReactNode {
+  if (onOpen) return <RowBox row={row} className={className} onOpen={onOpen}>{children}</RowBox>;
+  return (
+    <div className={className} data-session-id={row.sessionId}>
+      {children}
     </div>
   );
 }

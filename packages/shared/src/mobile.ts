@@ -100,8 +100,9 @@ export type MobileProject = { id: string; name: string; lastUsedAt: number | nul
  * input は設定「スマホからの送信を受ける」（phoneChatAccept）で、偽ならページは読むだけにし、入力欄と中断を出さない。
  * 画像を送れる印は、PC が受けるようになってから chat に足す。
  * chat.agents は、会話のページで受ける provider（PEER_CHAT_AGENT_PROVIDERS）。無い古い PC は Claude Code の会話だけを受ける。
+ * chat.stop は、会話のページからの停止（peer chat の stop）を受ける PC の印。無い古い PC には、ページのメニューに停止を出さない。
  */
-export type MobileCaps = { /** この PC がスマホからの起動を受けない（設定 phoneLaunchAccept が切）ときだけ false。 */ launch?: false; asks: boolean; images: boolean; effort: boolean; agents?: AgentKind[]; launchExtras?: boolean; chat?: { input: boolean; agents?: string[] } };
+export type MobileCaps = { /** この PC がスマホからの起動を受けない（設定 phoneLaunchAccept が切）ときだけ false。 */ launch?: false; asks: boolean; images: boolean; effort: boolean; agents?: AgentKind[]; launchExtras?: boolean; chat?: { input: boolean; agents?: string[]; stop?: boolean } };
 
 /** 1 台の PC が Worker に預ける受信箱の素。暗号化して置くので、Worker は中身を読めない。 */
 export type MobileFeed = {

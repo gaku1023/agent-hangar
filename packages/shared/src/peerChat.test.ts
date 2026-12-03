@@ -55,6 +55,7 @@ const ops: PeerChatRequest['op'][] = [
   { t: 'files', query: 'src/' },
   { t: 'commands' },
   { t: 'switch-account', account: '会社' },
+  { t: 'stop' },
   { t: 'older', before: 'u9' },
   { t: 'older', before: null, from: 'u2' },
   { t: 'older', before: 'u9', from: 'u2' },

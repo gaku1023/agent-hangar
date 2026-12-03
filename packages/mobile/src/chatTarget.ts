@@ -10,7 +10,28 @@ export function chatTargetOf(view: InboxView, row: Row): ChatTarget | null {
   const chat = view.feeds.find((f) => f.deviceId === row.deviceId)?.caps?.chat;
   if (!chat) return null;
   if (row.agent !== null && !(Array.isArray(chat.agents) && chat.agents.includes(row.agent))) return null;
-  return { sessionId: row.sessionId, deviceId: row.deviceId, deviceName: row.deviceName, projectName: row.projectName, title: row.title, input: chat.input };
+  return { sessionId: row.sessionId, deviceId: row.deviceId, deviceName: row.deviceName, projectName: row.projectName, title: row.title, input: chat.input, ...menuOf(view, row.deviceId), rcUrl: row.rcUrl, agent: row.agent };
+}
+
+/** ページのメニューの材料（その PC のアカウントの名前、停止を受けるか）。 */
+function menuOf(view: InboxView, deviceId: string): Pick<ChatTarget, 'accounts' | 'stop'> {
+  const feed = view.feeds.find((f) => f.deviceId === deviceId);
+  const accounts = Array.isArray(feed?.accounts) ? feed.accounts.map((a) => (typeof a?.name === 'string' ? a.name.trim() : '')).filter((n) => n.length > 0) : [];
+  return { accounts: [...new Set(accounts)], stop: feed?.caps?.chat?.stop === true };
+}
+
+/**
+ * 起動した会話の会話のページの宛先（起動後のシート）。受信箱の素にまだ行が無くても、PC の caps.chat があれば開ける。
+ * agent は起動したエージェント（Claude Code は null）。
+ */
+export function chatTargetOfLaunch(view: InboxView | null, l: { sessionId: string; deviceId: string; deviceName: string; projectName: string; title: string; agent: string | null }): ChatTarget | null {
+  if (!view) return null;
+  const row = [...view.waiting, ...view.running, ...view.returning, ...view.doneToday].find((r) => r.sessionId === l.sessionId);
+  if (row) return chatTargetOf(view, row);
+  const chat = view.feeds.find((f) => f.deviceId === l.deviceId)?.caps?.chat;
+  if (!chat) return null;
+  if (l.agent !== null && !(Array.isArray(chat.agents) && chat.agents.includes(l.agent))) return null;
+  return { sessionId: l.sessionId, deviceId: l.deviceId, deviceName: l.deviceName, projectName: l.projectName, title: l.title, input: chat.input, ...menuOf(view, l.deviceId), rcUrl: null, agent: l.agent };
 }
 
 /**
@@ -25,5 +46,5 @@ export function chatTargetOfNotice(view: InboxView, open: OpenTarget): ChatTarge
   const feed = view.feeds.find((f) => (open.deviceId ? f.deviceId === open.deviceId : !!open.pcName && f.deviceName === open.pcName));
   const chat = feed?.caps?.chat;
   if (!feed || !chat) return null;
-  return { sessionId: open.id, deviceId: feed.deviceId, deviceName: feed.deviceName, projectName: '', title: '', input: chat.input, focusAsk: true, speculative: true };
+  return { sessionId: open.id, deviceId: feed.deviceId, deviceName: feed.deviceName, projectName: '', title: '', input: chat.input, ...menuOf(view, feed.deviceId), rcUrl: null, agent: null, focusAsk: true, speculative: true };
 }
