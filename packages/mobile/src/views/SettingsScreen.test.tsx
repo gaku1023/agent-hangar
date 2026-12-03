@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openInbox, type InboxView } from '../inbox.ts';
 import { loadLaunchDefaults, saveLaunchDefaults } from '../launchDefaults.ts';
+import { loadLastLaunch, saveLastLaunch } from '../lastLaunch.ts';
 import * as push from '../push.ts';
 import { loadPairing, savePairing, type Pairing } from '../store.ts';
 import { feedOf, inboxOf, makeKey, ring } from '../test/fixtures.ts';
@@ -401,6 +402,7 @@ describe('SettingsScreen の接続', () => {
   it('外すと POST /m/leave を送り、通知の購読と、接続、既定を消して参加の画面へ', async () => {
     savePairing(pairing);
     saveLaunchDefaults({ pc: 'pc-1', account: null, permissionMode: '', model: '', effort: '' });
+    saveLastLaunch({ project: { scratch: true }, pc: 'pc-1', account: 'acc-1', agent: null });
     const { onLeft } = await setup();
     const dlg = await unpair();
     fireEvent.click(within(dlg).getByRole('button', { name: '接続を解除' }));
@@ -409,6 +411,7 @@ describe('SettingsScreen の接続', () => {
     expect(off).toHaveBeenCalledWith(pairing);
     expect(loadPairing()).toBeNull();
     expect(loadLaunchDefaults().pc).toBeNull();
+    expect(loadLastLaunch().pc).toBeNull();
   });
 
   it('401 でも外れたとみなす。404（古い Worker）はローカルだけ消して old を渡す', async () => {

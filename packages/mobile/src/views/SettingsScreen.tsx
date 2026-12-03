@@ -14,6 +14,7 @@ import {
   saveLaunchDefaults,
   type LaunchDefaults,
 } from '../launchDefaults.ts';
+import { clearLastLaunch } from '../lastLaunch.ts';
 import { usePresence, useSheetPhase } from '../presence.ts';
 import { pushQuiet, readPushStatus, setPushQuiet, turnOffPush, turnOnPush, type PushStatus, type Quiet } from '../push.ts';
 import { clearPairing, type Pairing } from '../store.ts';
@@ -267,6 +268,7 @@ export function SettingsScreen({ open, pairing, view, onClose, onRescan, onLeft 
     await turnOffPush(pairing).catch(() => undefined);
     await clearPairing();
     clearLaunchDefaults();
+    clearLastLaunch();
     onLeft(kind);
   };
   const closeConfirm = (): void => {
