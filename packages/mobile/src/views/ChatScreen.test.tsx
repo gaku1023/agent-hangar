@@ -394,5 +394,206 @@ describe('ChatScreen', () => {
       expect(screen.queryByRole('button', { name: '続きを読む' })).toBeNull();
     });
   });
+
+  describe('古い分（上端まで送ると読む）', () => {
+    /** 箱の高さを差し替える（jsdom は配置をしない）。 */
+    function geometry(box: HTMLElement, height: () => number) {
+      let top = 0;
+      Object.defineProperty(box, 'scrollHeight', { configurable: true, get: height });
+      Object.defineProperty(box, 'clientHeight', { configurable: true, get: () => 400 });
+      Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+      return { get top() { return top; } };
+    }
+
+    it('上端まで送ると older が 1 回だけ出て、項目が上に足され、見ている位置がずれない', async () => {
+      let release: (r: PeerChatReply) => void = () => {};
+      const f = fake(state([as('a3', '三'), as('a4', '四')]), (op) => (op.t === 'older' ? new Promise((r) => (release = r)) : { ok: true }));
+      await show(f);
+      await screen.findByText('三');
+      const box = screen.getByTestId('chat-scroll');
+      const g = geometry(box, () => (box.querySelectorAll('.it-as').length > 2 ? 1600 : 1000));
+      box.scrollTop = 0;
+      fireEvent.scroll(box);
+      fireEvent.scroll(box);
+      await waitFor(() => expect(f.ops.filter((o) => o.t === 'older')).toHaveLength(1));
+      expect(f.ops.find((o) => o.t === 'older')).toEqual({ t: 'older', before: 'a3' });
+      expect(screen.getByRole('status', { name: '読み込み中' })).toBeTruthy();
+      await act(async () => release({ ok: true, older: { items: [as('a1', '一'), as('a2', '二')], more: true } }));
+      await screen.findByText('一');
+      expect([...box.querySelectorAll('.it-as')].map((e) => e.textContent)).toEqual(['一', '二', '三', '四']);
+      expect(g.top).toBe(600);
+      expect(screen.queryByRole('status', { name: '読み込み中' })).toBeNull();
+    });
+
+    it('more が偽なら、もう一度上端へ送っても頼まない', async () => {
+      const f = fake(state([as('a3', '三')]), (op) => (op.t === 'older' ? { ok: true, older: { items: [as('a1', '一')], more: false } } : { ok: true }));
+      await show(f);
+      await screen.findByText('三');
+      const box = screen.getByTestId('chat-scroll');
+      geometry(box, () => 1000);
+      fireEvent.scroll(box);
+      await screen.findByText('一');
+      fireEvent.scroll(box);
+      await new Promise((r) => setTimeout(r, 30));
+      expect(f.ops.filter((o) => o.t === 'older')).toHaveLength(1);
+    });
+
+    it('上端から離れているときは頼まない', async () => {
+      const f = fake(state([as('a3', '三')]));
+      await show(f);
+      await screen.findByText('三');
+      const box = screen.getByTestId('chat-scroll');
+      const g = geometry(box, () => 1000);
+      box.scrollTop = 500;
+      void g;
+      fireEvent.scroll(box);
+      await new Promise((r) => setTimeout(r, 30));
+      expect(f.ops.filter((o) => o.t === 'older')).toHaveLength(0);
+    });
+  });
+
+  describe('止まった会話（再開して送る）', () => {
+    it('止まった会話では、送るボタンが「再開」になり、resume-send を送る', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'stopped' }));
+      await show(f);
+      await screen.findByText('x');
+      const box = screen.getByRole('textbox', { name: 'メッセージ' }) as HTMLTextAreaElement;
+      expect(box.placeholder).toBe('再開して送る…');
+      expect(screen.queryByRole('button', { name: '送る' })).toBeNull();
+      fireEvent.change(box, { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '再開' })));
+      expect(f.ops.find((o) => o.t === 'resume-send')).toEqual({ t: 'resume-send', text: '続けて', images: [], waitMs: 10_000 });
+      expect(f.ops.some((o) => o.t === 'send')).toBe(false);
+    });
+
+    it('再開できなかったら、文を入力欄に戻して理由を出す', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'stopped' }), () => ({ ok: false, reason: 'resume-failed' }));
+      await show(f);
+      await screen.findByText('x');
+      const box = screen.getByRole('textbox', { name: 'メッセージ' }) as HTMLTextAreaElement;
+      fireEvent.change(box, { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '再開' })));
+      await waitFor(() => expect(screen.getByRole('status').textContent).toContain('再開できませんでした'));
+      expect(box.value).toBe('続けて');
+    });
+
+    it('動いている会話では、今までどおり send', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'idle' }));
+      await show(f);
+      await screen.findByText('x');
+      expect(screen.getByRole('button', { name: '送る' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '再開' })).toBeNull();
+    });
+  });
+
+  describe('再開を受け付けない PC（launch が偽）', () => {
+    it('止まった会話では、入力欄を灰色にして「〈PC〉では再開できません」を出し、再開を押せない', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'stopped' }));
+      await show(f, target({ launch: false }));
+      await screen.findByText('x');
+      const box = screen.getByRole('textbox', { name: 'メッセージ' }) as HTMLTextAreaElement;
+      expect(box.placeholder).toBe('Mac では再開できません');
+      expect(box.disabled).toBe(true);
+      expect((screen.getByRole('button', { name: '再開' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(box.closest('.chat-composer')!.className).toContain('off');
+    });
+
+    it('動いている会話では、今までどおり送れる', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'busy' }));
+      await show(f, target({ launch: false }));
+      await screen.findByText('x');
+      const box = screen.getByRole('textbox', { name: 'メッセージ' }) as HTMLTextAreaElement;
+      expect(box.disabled).toBe(false);
+      expect(box.placeholder).toBe('返信');
+    });
+  });
+
+  describe('預けた文（押すとシート）', () => {
+    const mine = (queueId: string, text: string) => ({ queueId, from: { deviceId: 'phone-1', deviceName: 'iPhone' }, text, images: 0, at: 3, state: 'waiting' as const });
+    const other = (queueId: string, text: string) => ({ queueId, from: { deviceId: 'pc-2', deviceName: 'Windows' }, text, images: 0, at: 3, state: 'waiting' as const });
+
+    it('自分の預けた文を押すと、文と「中断して送信」「取り消す」のシートが出る。ほかの PC の文は押せない', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'busy', queued: [mine('q-1', 'README も'), other('q-2', '別の PC から')] }));
+      await show(f);
+      const bubble = await screen.findByRole('button', { name: 'README も' });
+      expect(screen.queryByRole('button', { name: /別の PC から/ })).toBeNull();
+      expect(screen.getByText('別の PC から')).toBeTruthy();
+      fireEvent.click(bubble);
+      const sheet = await screen.findByRole('dialog', { name: 'README も' });
+      expect(within(sheet).getByRole('button', { name: '中断して送信' })).toBeTruthy();
+      expect(within(sheet).getByRole('button', { name: '取り消す' })).toBeTruthy();
+    });
+
+    it('取り消すと cancel を送り、文を入力欄に戻して吹き出しを外す', async () => {
+      let queued = [mine('q-1', 'README も')];
+      const f = fake(() => state([as('a1', 'x')], { status: 'busy', queued }), (op) => {
+        if (op.t === 'cancel') queued = [];
+        return { ok: true };
+      });
+      await show(f);
+      fireEvent.click(await screen.findByRole('button', { name: 'README も' }));
+      const sheet = await screen.findByRole('dialog', { name: 'README も' });
+      await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: '取り消す' })));
+      expect(f.ops.find((o) => o.t === 'cancel')).toEqual({ t: 'cancel', queueId: 'q-1' });
+      expect((screen.getByRole('textbox', { name: 'メッセージ' }) as HTMLTextAreaElement).value).toBe('README も');
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'README も' })).toBeNull());
+    });
+
+    it('もう渡していて取り消せなければ、そう知らせて文は戻さない', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'busy', queued: [mine('q-1', 'README も')] }), () => ({ ok: false, reason: 'queue-expired' }));
+      await show(f);
+      fireEvent.click(await screen.findByRole('button', { name: 'README も' }));
+      const sheet = await screen.findByRole('dialog', { name: 'README も' });
+      await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: '取り消す' })));
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('すでに送信したため取り消せません'));
+      expect((screen.getByRole('textbox', { name: 'メッセージ' }) as HTMLTextAreaElement).value).toBe('');
+    });
+
+    it('中断して送信は rush を送る。質問が開いていて断られたら、その理由を出す', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'busy', queued: [mine('q-1', 'README も')] }), () => ({ ok: false, reason: 'ask-mismatch' }));
+      await show(f);
+      fireEvent.click(await screen.findByRole('button', { name: 'README も' }));
+      const sheet = await screen.findByRole('dialog', { name: 'README も' });
+      await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: '中断して送信' })));
+      expect(f.ops.find((o) => o.t === 'rush')).toEqual({ t: 'rush', queueId: 'q-1' });
+      await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Mac で質問が開いているため'));
+    });
+
+    it('送った直後の仮の行も、queueId が返れば押せる。キューに出ても 2 つに並ばない', async () => {
+      let queued: ReturnType<typeof mine>[] = [];
+      const f = fake(() => state([as('a1', 'x')], { status: 'busy', queued }), (op) => {
+        if (op.t === 'send') {
+          queued = [mine('q-9', '続けて')];
+          return { ok: true, queueId: 'q-9' };
+        }
+        return { ok: true };
+      });
+      await show(f);
+      await screen.findByText('x');
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
+      const bubble = await screen.findByRole('button', { name: '続けて' });
+      const n = f.ops.filter((o) => o.t === 'tail').length;
+      await waitFor(() => expect(f.ops.filter((o) => o.t === 'tail').length).toBeGreaterThan(n + 1));
+      expect(screen.getAllByText('続けて')).toHaveLength(1);
+      fireEvent.click(bubble);
+      const sheet = await screen.findByRole('dialog', { name: '続けて' });
+      await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: '中断して送信' })));
+      expect(f.ops.find((o) => o.t === 'rush')).toEqual({ t: 'rush', queueId: 'q-9' });
+    });
+
+    it('渡せずに消えた（gone）自分の文は、仮の行を外して入力欄に戻す', async () => {
+      let st = state([as('a1', 'x')], { status: 'busy' });
+      const f = fake(() => st, (op) => (op.t === 'send' ? { ok: true, queueId: 'q-7' } : { ok: true }));
+      await show(f);
+      await screen.findByText('x');
+      const box = screen.getByRole('textbox', { name: 'メッセージ' }) as HTMLTextAreaElement;
+      fireEvent.change(box, { target: { value: '消える文' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
+      st = state([as('a1', 'x')], { status: 'busy', gone: [{ queueId: 'q-7', reason: 'queue-expired' }] });
+      await waitFor(() => expect(box.value).toBe('消える文'));
+      expect(screen.queryByText('消える文', { selector: '.pending' })).toBeNull();
+    });
+  });
 });
 

@@ -2,7 +2,7 @@ import { peerChatJa } from '@agent-hangar/shared/src/i18n/ja/peerChat.ts';
 import { isRemoteControlUrl } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { PEER_CHAT_TEXT_MAX_BYTES, askTextValid, type PeerChatAsk, type PeerChatItem, type PeerChatOp, type PeerChatReply } from '@agent-hangar/shared/src/peerChat.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { CHAT_TAIL_WAIT_MS, applyChatState, chatCall, ChatError, emptyChat, type ChatFailure, type ChatState } from '../chat.ts';
+import { CHAT_TAIL_WAIT_MS, applyChatState, applyOlder, chatCall, ChatError, emptyChat, trimChat, type ChatFailure, type ChatState } from '../chat.ts';
 import type { UnpairedReason } from '../api.ts';
 import { usePresence } from '../presence.ts';
 import type { Pairing, PhoneKey } from '../store.ts';
@@ -30,6 +30,8 @@ export type ChatTarget = {
   accounts?: string[];
   /** PC が停止の頼みを受ける（caps.chat.stop）。 */
   stop?: boolean;
+  /** PC がスマホからの起動・再開を受ける（caps.launch が false でない）。偽なら止まった会話の入力欄を灰色にして送れなくする（試作の案 A）。 */
+  launch?: boolean;
 };
 
 type Call = (op: PeerChatOp, o: { sessionId: string; signal?: AbortSignal }) => Promise<PeerChatReply>;
@@ -60,6 +62,13 @@ export const CHAT_IDLE_MS = 10 * 60_000;
 
 /** 読み直しの最短の間（Worker は 1 台 1 分 120 回まで。長い待ちが空振りで返り続けても 1 分 30 回に収める）。 */
 export const CHAT_GAP_MS = 2_000;
+/** 上端からこの距離（px）まで送ったら、古い分を読む（試作の案 A）。 */
+const OLDER_EDGE_PX = 40;
+/**
+ * 末尾に付いているとき、手元に持つ項目の上限。上へ読み足した分は、末尾へ戻ったら手放す（設計書 5.4 節）。
+ * 最初の tail は約 100 項目なので、older の 3〜4 回分を持てる。
+ */
+const CHAT_KEEP_ITEMS = 400;
 /** 到着しなかったときの読み直しの間（1 回目、2 回目以降）。 */
 const RETRY_MS = [5_000, 15_000] as const;
 /** 会話が見つからない、または Claude Code の会話でないとき、読み続けても変わらない断り。 */
@@ -105,8 +114,14 @@ function refusalText(reason: string, device: string): string {
   }
 }
 
-/** 送った文。PC が渡すまで薄く出す。baseline は送ったときに見えていた項目で、新しい同じ文の項目が到着したら外す。 */
-type Local = { id: string; text: string; baseline: Set<string> };
+/**
+ * 送った文。PC が渡すまで薄く出す。baseline は送ったときに見えていた項目で、新しい同じ文の項目が到着したら外す。
+ * queueId は PC が預けたときの答えの ID。あれば押して取り消し・中断して送信ができる。
+ */
+type Local = { id: string; text: string; baseline: Set<string>; queueId?: string };
+
+/** 押して開いた預けた文（シートの中身）。 */
+type Picked = { queueId: string; text: string };
 
 export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose, onUnpaired, onGone, deps }: Props): ReactNode {
   const [chat, setChat] = useState<ChatState>(emptyChat);
@@ -116,12 +131,26 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [locals, setLocals] = useState<Local[]>([]);
+  const localsRef = useRef(locals);
+  localsRef.current = locals;
+  /** 押して開いた預けた文。閉じる動きの間も文を出しておくため、最後のものを lastPicked に残す。 */
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const lastPicked = useRef<Picked | null>(null);
+  if (picked) lastPicked.current = picked;
+  /** 取り消した、中断して送信を頼んだ預けた文の queueId。 */
+  const [cancelled, setCancelled] = useState<string[]>([]);
+  const [rushing, setRushing] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   /** 答えを送って、結果を待っている確認の askId と、自分が答えた確認の選択肢の名前。 */
   const [answering, setAnswering] = useState<string[]>([]);
   const [answered, setAnswered] = useState<Record<string, string>>({});
   /** 操作の無い時間で待ちを止めている。 */
   const [idle, setIdle] = useState(false);
+  /** older を頼んでいる。 */
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const olderBusy = useRef(false);
+  /** older の答えを足す直前の箱の高さと位置。足したあと、増えた高さだけ下げて見ている位置を保つ。 */
+  const anchor = useRef<{ height: number; top: number } | null>(null);
   /** メニュー（⋯）。accounts はアカウントの切り替えの候補を出している。 */
   const [menu, setMenu] = useState<'closed' | 'main' | 'accounts'>('closed');
   const [key] = useState(() => phoneKey);
@@ -214,7 +243,18 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
           if (reply.state) {
             const st = reply.state;
             cursor = st.cursor ?? cursor;
-            setChat((c) => applyChatState(c, st));
+            // 渡せずに消えた自分の文は、仮の行を外して入力欄に戻す（PC の画面と同じ）。
+            const gone = new Set((st.gone ?? []).map((g) => g.queueId));
+            const back = localsRef.current.filter((l) => l.queueId !== undefined && gone.has(l.queueId));
+            if (back.length > 0) {
+              const ids = new Set(back.map((l) => l.id));
+              setLocals((ls) => ls.filter((l) => !ids.has(l.id)));
+              setDraft((d) => [d.trim(), ...back.map((l) => l.text)].filter(Boolean).join('\n'));
+            }
+            setChat((c) => {
+              const n = applyChatState(c, st);
+              return stick.current ? trimChat(n, CHAT_KEEP_ITEMS) : n;
+            });
           }
           first = false;
           errors = 0;
@@ -267,6 +307,12 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   useLayoutEffect(() => {
     const box = scroller.current;
     if (!box || phase !== 'live') return;
+    const a = anchor.current;
+    if (a) {
+      anchor.current = null;
+      box.scrollTop = a.top + (box.scrollHeight - a.height);
+      return;
+    }
     if (!focusDone.current) {
       focusDone.current = true;
       const ask = target.focusAsk ? [...box.querySelectorAll<HTMLElement>('[data-open-ask]')].pop() : undefined;
@@ -278,13 +324,39 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   }, [chat.items, locals.length, phase, target.focusAsk]);
   const onScroll = (): void => {
     const box = scroller.current;
-    if (box) stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    if (!box) return;
+    stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    if (box.scrollTop <= OLDER_EDGE_PX) void loadOlder();
   };
 
-  const run = async (op: PeerChatOp): Promise<PeerChatReply | null> => {
+  // 古い分：上端まで送ったら 1 回だけ頼み、答えを先頭に足す。断りは more を変えない（また上端へ送れば頼み直す）。
+  const loadOlder = async (): Promise<void> => {
+    const before = chat.items[0]?.uuid;
+    if (olderBusy.current || phase !== 'live' || !chat.olderMore || !before) return;
+    olderBusy.current = true;
+    setLoadingOlder(true);
+    let r: PeerChatReply | null = null;
+    try {
+      r = await call({ t: 'older', before }, { sessionId: target.sessionId });
+    } catch (e) {
+      if (e instanceof ChatError && e.failure === 'unpaired') onUnpaired(e.unpairedReason);
+    }
+    if (!alive.current) return;
+    olderBusy.current = false;
+    setLoadingOlder(false);
+    if (!r?.ok) return;
+    // 古い接続先（older が付かない）は、無いものとして止める。
+    const older = r.older ?? { items: [], more: false };
+    const box = scroller.current;
+    if (box && older.items.length > 0) anchor.current = { height: box.scrollHeight, top: box.scrollTop };
+    setChat((c) => applyOlder(c, older.items, older.more));
+  };
+
+  /** 操作を送る。断りは欄の下に出す。say で、その操作に固有の断りの文に差し替える。 */
+  const run = async (op: PeerChatOp, say: Partial<Record<string, string>> = {}): Promise<PeerChatReply | null> => {
     try {
       const r = await call(op, { sessionId: target.sessionId });
-      if (!r.ok) setNotice(refusalText(r.reason, target.deviceName));
+      if (!r.ok) setNotice(say[r.reason] ?? refusalText(r.reason, target.deviceName));
       return r;
     } catch (e) {
       if (e instanceof ChatError && e.failure === 'unpaired') onUnpaired(e.unpairedReason);
@@ -293,9 +365,13 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     }
   };
 
+  /** 止まった会話は、送るボタンを「再開」にし、resume-send で再開して送る（試作の案 A）。 */
+  const stopped = chat.status === 'stopped';
+  /** PC がスマホからの再開を受けない（phoneLaunchAccept が切）。止まった会話の入力欄を灰色にする（試作の案 A）。 */
+  const noResume = stopped && target.launch === false;
   const send = async (): Promise<void> => {
     const text = draft.trim();
-    if (!text || sending || textBytes(text) > PEER_CHAT_TEXT_MAX_BYTES) return;
+    if (!text || sending || noResume || textBytes(text) > PEER_CHAT_TEXT_MAX_BYTES) return;
     setSending(true);
     setNotice(null);
     touch();
@@ -303,13 +379,37 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     setLocals((ls) => [...ls, local]);
     setDraft('');
     stick.current = true;
-    const r = await run({ t: 'send', text, images: [], waitMs: 10_000 });
+    const r = await run(stopped ? { t: 'resume-send', text, images: [], waitMs: 10_000 } : { t: 'send', text, images: [], waitMs: 10_000 });
     if (!alive.current) return;
     setSending(false);
     if (!r?.ok) {
       setLocals((ls) => ls.filter((l) => l.id !== local.id));
       setDraft((d) => d || text);
+    } else if (r.queueId) {
+      const queueId = r.queueId;
+      setLocals((ls) => ls.map((l) => (l.id === local.id ? { ...l, queueId } : l)));
     }
+  };
+
+  // 預けた文（試作の案 B）：押すとシートを出し、中断して送信か取り消すを選ぶ。
+  const cancelQueued = async (p: Picked): Promise<void> => {
+    setPicked(null);
+    setNotice(null);
+    touch();
+    const r = await run({ t: 'cancel', queueId: p.queueId }, { 'queue-expired': peerChatJa['peerChat.notice.cancelLate'] });
+    if (!alive.current || !r?.ok) return;
+    setCancelled((c) => [...c, p.queueId]);
+    setLocals((ls) => ls.filter((l) => l.queueId !== p.queueId));
+    setDraft((d) => [d.trim(), p.text].filter(Boolean).join('\n'));
+  };
+  const rushQueued = async (p: Picked): Promise<void> => {
+    setPicked(null);
+    setNotice(null);
+    touch();
+    setRushing((s) => [...s, p.queueId]);
+    const r = await run({ t: 'rush', queueId: p.queueId }, { 'ask-mismatch': peerChatJa['peerChat.notice.rushAskOpen'].replace('{device}', target.deviceName) });
+    // 通ったら、吹き出しが会話の項目に変わるまで「中断して送信しています」を出しておく。
+    if (alive.current && !r?.ok) setRushing((s) => s.filter((x) => x !== p.queueId));
   };
 
   const answer = async (ask: PeerChatAsk, keys: string[], label: string, text?: string): Promise<'code-rejected' | void> => {
@@ -384,6 +484,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
 
       <div className="chat-scroll" ref={scroller} onScroll={onScroll} onWheel={touch} onTouchStart={touch} onTouchMove={touch} onKeyDown={touch} data-testid="chat-scroll">
         <div className="chat-items">
+          {loadingOlder && <span className="chat-older-spin m-fade" role="status" aria-label={peerChatJa['peerChat.log.loading']} />}
           {phase === 'loading' && <p className="chat-note m-fade">{peerChatJa['peerChat.log.loading']}</p>}
           {phase === 'failed' && <p className="chat-note m-fade" role="status">{refusalText(failure ?? 'other', target.deviceName)}</p>}
           {empty && <p className="chat-note m-fade">{peerChatJa['peerChat.log.empty']}</p>}
@@ -402,18 +503,22 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
             />
           ))}
           {chat.queued
-            .filter((q) => q.from.deviceId !== pairing.deviceId)
-            .map((q) => (
-              <div key={q.queueId} className="it-user pending">
-                {q.text}
-                <small>{q.from.deviceName}</small>
-              </div>
-            ))}
-          {locals.map((l) => (
-            <div key={l.id} className="it-user pending m-rise">
-              {l.text}
-            </div>
-          ))}
+            .filter((q) => !cancelled.includes(q.queueId) && !locals.some((l) => l.queueId === q.queueId))
+            .map((q) =>
+              q.from.deviceId === pairing.deviceId ? (
+                <Pending key={q.queueId} text={q.text} tap={q.state === 'waiting' ? { queueId: q.queueId, text: q.text } : null} rushing={rushing.includes(q.queueId)} onPick={setPicked} />
+              ) : (
+                <div key={q.queueId} className="it-user pending">
+                  {q.text}
+                  <small>{q.from.deviceName}</small>
+                </div>
+              ),
+            )}
+          {locals.map((l) => {
+            const q = l.queueId !== undefined ? chat.queued.find((x) => x.queueId === l.queueId) : undefined;
+            const tap = l.queueId !== undefined && q?.state !== 'delivering' ? { queueId: l.queueId, text: l.text } : null;
+            return <Pending key={l.id} text={l.text} tap={tap} rushing={l.queueId !== undefined && rushing.includes(l.queueId)} rise onPick={setPicked} />;
+          })}
           {idle && phase === 'live' && (
             <button type="button" className="chat-more-read m-fade" onClick={touch}>
               続きを読む
@@ -433,11 +538,12 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
         </p>
       )}
       {target.input && phase !== 'failed' && (
-        <div className="chat-composer">
+        <div className={`chat-composer${noResume ? ' off' : ''}`}>
           <textarea
             rows={1}
             aria-label={peerChatJa['peerChat.composer.label']}
-            placeholder="返信"
+            disabled={noResume}
+            placeholder={noResume ? `${target.deviceName} では再開できません` : stopped ? '再開して送る…' : '返信'}
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
@@ -449,9 +555,15 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
               el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
             }}
           />
-          <button type="button" className="chat-send" aria-label={peerChatJa['peerChat.composer.send']} disabled={!draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
-            ↑
-          </button>
+          {stopped ? (
+            <button type="button" className="chat-send resume m-fade" disabled={noResume || !draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
+              再開
+            </button>
+          ) : (
+            <button type="button" className="chat-send" aria-label={peerChatJa['peerChat.composer.send']} disabled={!draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
+              ↑
+            </button>
+          )}
         </div>
       )}
       <BottomSheet open={menu !== 'closed'} title={menu === 'accounts' ? 'アカウントを切り替え' : target.title || target.projectName} titleHidden={menu !== 'accounts'} onClose={() => setMenu('closed')}>
@@ -488,7 +600,42 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
           </div>
         )}
       </BottomSheet>
+      {/* 預けた文のシート（試作の案 B）。⋯ のメニューと同じ形で、文を上に引いて出す。 */}
+      <BottomSheet open={picked !== null} title={lastPicked.current?.text ?? ''} titleHidden onClose={() => setPicked(null)}>
+        {lastPicked.current && (
+          <div className="chat-menu">
+            <p className="chat-quote" aria-hidden="true">
+              {lastPicked.current.text}
+            </p>
+            <button type="button" className="chat-menu-it" onClick={() => picked && void rushQueued(picked)}>
+              <span className="ic" aria-hidden="true">⏭</span>
+              {peerChatJa['peerChat.queued.rush']}
+            </button>
+            <button type="button" className="chat-menu-it danger" onClick={() => picked && void cancelQueued(picked)}>
+              <span className="ic" aria-hidden="true">✕</span>
+              {peerChatJa['peerChat.queued.cancel']}
+            </button>
+          </div>
+        )}
+      </BottomSheet>
     </div>
+  );
+}
+
+/** 自分の預けた文の吹き出し。PC がまだ渡していなければ押せる（tap）。 */
+function Pending({ text, tap, rushing, rise, onPick }: { text: string; tap: Picked | null; rushing: boolean; rise?: boolean; onPick: (p: Picked) => void }): ReactNode {
+  const cls = `it-user pending${rise ? ' m-rise' : ''}`;
+  const body = (
+    <>
+      {text}
+      {rushing && <small>{peerChatJa['peerChat.queued.rushing']}</small>}
+    </>
+  );
+  if (!tap || rushing) return <div className={cls}>{body}</div>;
+  return (
+    <button type="button" className={`${cls} tap`} aria-haspopup="dialog" onClick={() => onPick(tap)}>
+      {body}
+    </button>
   );
 }
 

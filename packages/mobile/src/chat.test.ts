@@ -1,6 +1,6 @@
 import { aadPhoneChat, aadPhoneChatReply, COMPAT_HEADER, open, parsePeerChatRequest, seal, type PeerChatReply } from '@agent-hangar/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyChatState, chatCall, ChatError, emptyChat, type ChatFailure } from './chat.ts';
+import { applyChatState, applyOlder, chatCall, ChatError, emptyChat, trimChat, type ChatFailure } from './chat.ts';
 import { at1, makeKey } from './test/fixtures.ts';
 import { json, WORKER } from './test/pairText.ts';
 
@@ -127,5 +127,35 @@ describe('applyChatState', () => {
     s = applyChatState(s, { sessionId: 's', status: 'busy', items: [ask('b@ask:k1', true)], queued: [], cursor: 'b', truncated: false });
     expect(s.items).toHaveLength(2);
     expect(s.items[1]!.ask!.answered?.label).toBe('はい');
+  });
+});
+
+describe('applyOlder と trimChat', () => {
+  const as = (uuid: string, text: string) => ({ uuid, at: 2, kind: 'assistant' as const, text });
+  const base = () => applyChatState(emptyChat(), { sessionId: 's', status: 'idle', items: [as('c', '3'), as('d', '4')], queued: [], cursor: 'd', truncated: false });
+
+  it('最初は古い分がある前提（olderMore が真）', () => {
+    expect(emptyChat().olderMore).toBe(true);
+  });
+
+  it('古い分を先頭に足し、もう持っている項目は重ねない。more を取る', () => {
+    const s = applyOlder(base(), [as('a', '1'), as('b', '2'), as('c', '3 重複')], false);
+    expect(s.items.map((i) => i.uuid)).toEqual(['a', 'b', 'c', 'd']);
+    expect(s.items[2]!.text).toBe('3');
+    expect(s.olderMore).toBe(false);
+  });
+
+  it('truncated の tail で差し替えたら、古い分をまた読めるようにする', () => {
+    let s = applyOlder(base(), [as('a', '1')], false);
+    s = applyChatState(s, { sessionId: 's', status: 'idle', items: [as('z', 'new')], queued: [], cursor: 'z', truncated: true });
+    expect(s.olderMore).toBe(true);
+  });
+
+  it('trimChat は古い側を捨てて max 件に縮め、古い分をまた読めるようにする。収まっていれば同じものを返す', () => {
+    const s = applyOlder(base(), [as('a', '1'), as('b', '2')], false);
+    const t = trimChat(s, 3);
+    expect(t.items.map((i) => i.uuid)).toEqual(['b', 'c', 'd']);
+    expect(t.olderMore).toBe(true);
+    expect(trimChat(s, 10)).toBe(s);
   });
 });
