@@ -11,6 +11,7 @@ import { chipOf, group, pick } from '../test/launchScreen.ts';
 import { WORKER } from '../test/pairText.ts';
 import type { PhoneKey } from '../store.ts';
 import { clearLaunchDefaults, saveLaunchDefaults } from '../launchDefaults.ts';
+import { clearLastLaunch, loadLastLaunch, saveLastLaunch } from '../lastLaunch.ts';
 import { NewSessionScreen, accountUsageSub } from './NewSessionScreen.tsx';
 
 let key: CryptoKey;
@@ -145,9 +146,9 @@ describe('NewSessionScreen', () => {
     expect(specOf(onLaunch).payload).toMatchObject({ projectId: null, scratch: true, accountId: 'acc-1', permissionMode: '', model: '' });
   });
 
-  it('PC とアカウントのチップは、前を選ぶまで押せず、選ぶと押せる', async () => {
+  it('PC のチップはプロジェクトを選ぶ前でも押せる。アカウントのチップは PC を選ぶまで押せず、選ぶと押せる', async () => {
     await setup();
-    expect(chipOf('PC')).toBeDisabled();
+    expect(chipOf('PC')).toBeEnabled();
     expect(chipOf('PC')).toHaveTextContent('PC');
     expect(chipOf('アカウント')).toBeDisabled();
     pick('プロジェクト', /project-a/);
@@ -400,11 +401,11 @@ describe('NewSessionScreen と古い PC、古い Worker', () => {
   });
 
   it('caps の無い（rc.1 の）PC を選ぶと「＋」と effort の欄を出さず、依頼に effort を入れない', async () => {
+    // 既定の effort は high。PC は 1 台なので、プロジェクトを選ぶ前から決まっている。
+    saveLaunchDefaults({ pc: null, account: null, permissionMode: '', model: '', effort: 'high' });
     const { onLaunch } = await setup([feedOf('pc-1', 'Mac', { caps: undefined })]);
-    // PC を選ぶ前は、どちらも出る（effort のチップは「＋」の代わりに画像の添付と並べて確かめる）。
-    expect(screen.getByRole('button', { name: '画像を添付' })).toBeInTheDocument();
-    pick('effort', 'high');
-    // PC は 1 台なので、プロジェクトを選ぶと決まる。
+    clearLaunchDefaults();
+    expect(chipOf('effort')).toBeNull();
     pick('プロジェクト', /project-a/);
     expect(chipOf('effort')).toBeNull();
     expect(screen.queryByRole('button', { name: '画像を添付' })).not.toBeInTheDocument();
@@ -522,5 +523,74 @@ describe('起動を受けない PC', () => {
     expect(chipOf('PC')!.textContent).toBe('PC');
     expect(screen.getByRole('button', { name: /選んでください/ })).toBeDisabled();
     expect(within(group('PC')).getByRole('radio', { name: /Mini/ })).toBeDisabled();
+  });
+});
+
+describe('NewSessionScreen と前回の構成', () => {
+  afterEach(() => {
+    clearLastLaunch();
+    clearLaunchDefaults();
+  });
+
+  it('始めると、プロジェクト、PC、アカウント、エージェントを前回の構成として保存する', async () => {
+    const { onLaunch } = await setup();
+    pick('プロジェクト', /project-a/);
+    pick('PC', /Mini/);
+    pick('アカウント', /アカウント 3/);
+    pick('権限モード', 'Plan');
+    fireEvent.change(prompt(), { target: { value: 'a' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mini で始める' }));
+    expect(onLaunch).toHaveBeenCalledTimes(1);
+    expect(loadLastLaunch()).toEqual({ project: { scratch: false, id: 'p-a' }, pc: 'pc-2', account: 'acc-3', agent: 'claude-code' });
+  });
+
+  it('前回の構成を、設定のデフォルトより優先して最初から選んでおく。権限は設定のデフォルトのまま', async () => {
+    saveLaunchDefaults({ pc: 'pc-1', account: 'acc-1', permissionMode: 'plan', model: '', effort: '' });
+    saveLastLaunch({ project: { scratch: false, id: 'p-b' }, pc: 'pc-2', account: 'acc-3', agent: 'claude-code' });
+    const { onLaunch } = await setup();
+    expect(chipOf('プロジェクト')).toHaveTextContent('project-b');
+    expect(chipOf('PC')).toHaveTextContent('Mini');
+    expect(chipOf('アカウント')).toHaveTextContent('アカウント 3');
+    expect(chipOf('権限モード')).toHaveTextContent('Plan');
+    fireEvent.change(prompt(), { target: { value: 'a' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mini で始める' }));
+    expect(specOf(onLaunch)).toMatchObject({ targetDevice: 'pc-2', accountId: 'acc-3', payload: { projectId: 'p-b', permissionMode: 'plan' } });
+  });
+
+  it('消えたプロジェクトは選ばず、PC とアカウントは残す', async () => {
+    saveLastLaunch({ project: { scratch: false, id: 'p-gone' }, pc: 'pc-2', account: 'acc-3', agent: null });
+    await setup();
+    expect(chipOf('プロジェクト')!.textContent).toBe('プロジェクト');
+    expect(chipOf('PC')).toHaveTextContent('Mini');
+    expect(chipOf('アカウント')).toHaveTextContent('アカウント 3');
+    expect(screen.getByRole('button', { name: 'プロジェクトを選んでください' })).toBeDisabled();
+  });
+
+  it('前回のクイックセッションも選んでおく', async () => {
+    saveLastLaunch({ project: { scratch: true }, pc: 'pc-1', account: 'acc-1', agent: null });
+    await setup();
+    expect(chipOf('プロジェクト')).toHaveTextContent('クイックセッション');
+    expect(chipOf('PC')).toHaveTextContent('Mac');
+  });
+});
+
+describe('プロジェクトを選ぶ前の PC と / の候補', () => {
+  it('プロジェクトを選ぶ前でも PC を選べ、/ でグローバルのスキルを問い合わせる（プロジェクトは null）', async () => {
+    const asker: Asker = {
+      commands: vi.fn(async () => [{ name: 'review', description: '', kind: 'skill' as const }]),
+      files: vi.fn(async () => []),
+      agentOptions: vi.fn(async () => null),
+      codexOptions: vi.fn(async () => null),
+    };
+    await setup(twoPcs(), undefined, { asker });
+    expect(chipOf('PC')).toBeEnabled();
+    pick('PC', /Mac/);
+    act(() => prompt().focus());
+    fireEvent.change(prompt(), { target: { value: '/', selectionStart: 1, selectionEnd: 1 } });
+    await waitFor(() => expect(asker.commands).toHaveBeenCalledWith('pc-1', null, 'acc-1'));
+    pick('プロジェクト', /project-a/);
+    act(() => prompt().focus());
+    fireEvent.change(prompt(), { target: { value: '/r', selectionStart: 2, selectionEnd: 2 } });
+    await waitFor(() => expect(asker.commands).toHaveBeenCalledWith('pc-1', 'p-a', 'acc-1'));
   });
 });
