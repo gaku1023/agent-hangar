@@ -53,7 +53,7 @@ const NO_ROW: string[] = [];
 const mb = (bytes: number): string => (Math.round((bytes / 1024 / 1024) * 10) / 10).toFixed(1);
 
 /** 候補を出せないときの見出しと文。expired は接続の期限切れ（401 expired）。 */
-function errorView(reason: AskFailure, pcName: string, what: string, expired = false): SuggestView {
+export function errorView(reason: AskFailure, pcName: string, what: string, expired = false): SuggestView {
   const manual = `${what}を手で入力しても、そのまま送れます。`;
   switch (reason) {
     case 'pc-offline':

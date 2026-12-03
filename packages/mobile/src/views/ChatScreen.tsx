@@ -7,6 +7,7 @@ import type { UnpairedReason } from '../api.ts';
 import { usePresence } from '../presence.ts';
 import type { Pairing, PhoneKey } from '../store.ts';
 import { BottomSheet } from './BottomSheet.tsx';
+import { ChatSuggest } from './ChatSuggest.tsx';
 import { Fold, Reveal } from './Fold.tsx';
 
 /** 会話のページが開く会話。通知から開いて受信箱の素に無い会話は、title が空で waiting が偽になる。 */
@@ -129,6 +130,19 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const [failure, setFailure] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [draft, setDraft] = useState('');
+  /** 入力欄。`/` と `@` の候補が打っている所とフォーカスを読む（段 3）。 */
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const [focused, setFocused] = useState(false);
+  const [caret, setCaret] = useState(0);
+  /** 候補やキーで書き換えたあと、打っている所を動かす先。 */
+  const pendingCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const c = pendingCaret.current;
+    if (c === null) return;
+    pendingCaret.current = null;
+    ta.current?.setSelectionRange(c, c);
+    setCaret(c);
+  }, [draft]);
   const [sending, setSending] = useState(false);
   const [locals, setLocals] = useState<Local[]>([]);
   const localsRef = useRef(locals);
@@ -538,32 +552,58 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
         </p>
       )}
       {target.input && phase !== 'failed' && (
-        <div className={`chat-composer${noResume ? ' off' : ''}`}>
-          <textarea
-            rows={1}
-            aria-label={peerChatJa['peerChat.composer.label']}
-            disabled={noResume}
-            placeholder={noResume ? `${target.deviceName} では再開できません` : stopped ? '再開して送る…' : '返信'}
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              touch();
-            }}
-            onInput={(e) => {
-              const el = e.currentTarget;
-              el.style.height = 'auto';
-              el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
-            }}
-          />
-          {stopped ? (
-            <button type="button" className="chat-send resume m-fade" disabled={noResume || !draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
-              再開
-            </button>
-          ) : (
-            <button type="button" className="chat-send" aria-label={peerChatJa['peerChat.composer.send']} disabled={!draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
-              ↑
-            </button>
+        <div className="chat-bottom">
+          {!noResume && (
+            <ChatSuggest
+              ta={ta}
+              value={draft}
+              caret={caret}
+              focused={focused}
+              onEdit={(v, c) => {
+                pendingCaret.current = c;
+                setDraft(v);
+                touch();
+              }}
+              call={(op) => call(op, { sessionId: target.sessionId })}
+              pcName={target.deviceName}
+              agent={target.agent ?? null}
+            />
           )}
+          <div className={`chat-composer${noResume ? ' off' : ''}`}>
+            <textarea
+              ref={ta}
+              rows={1}
+              aria-label={peerChatJa['peerChat.composer.label']}
+              disabled={noResume}
+              placeholder={noResume ? `${target.deviceName} では再開できません` : stopped ? '再開して送る…' : '返信'}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setCaret(e.target.selectionStart ?? e.target.value.length);
+                touch();
+              }}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? e.currentTarget.value.length)}
+              onFocus={(e) => {
+                setFocused(true);
+                setCaret(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
+              }}
+              onBlur={() => setFocused(false)}
+              onInput={(e) => {
+                const el = e.currentTarget;
+                el.style.height = 'auto';
+                el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+              }}
+            />
+            {stopped ? (
+              <button type="button" className="chat-send resume m-fade" disabled={noResume || !draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
+                再開
+              </button>
+            ) : (
+              <button type="button" className="chat-send" aria-label={peerChatJa['peerChat.composer.send']} disabled={!draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
+                ↑
+              </button>
+            )}
+          </div>
         </div>
       )}
       <BottomSheet open={menu !== 'closed'} title={menu === 'accounts' ? 'アカウントを切り替え' : target.title || target.projectName} titleHidden={menu !== 'accounts'} onClose={() => setMenu('closed')}>

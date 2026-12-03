@@ -589,6 +589,16 @@ button.it-user.tap:active { opacity: 0.7; transform: scale(0.98); }
 /* 再開を受け付けない PC の止まった会話（試作の案 A）。配置は変えず、欄とボタンを灰色にする。 */
 .chat-composer.off textarea { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-3); }
 .chat-composer.off .chat-send.resume { background: var(--line-strong); color: var(--ink-3); opacity: 1; }
+/* 会話のページの下端（段 3、試作の案 C）。入力中だけ欄の上に「/」「@」のキーの段を出し、打ちかけがあればその上に候補を浮かべる。 */
+.chat-bottom { flex: none; display: flex; flex-direction: column; background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
+.chat-bottom > .chat-composer { box-shadow: none; }
+.chat-keys-fold .fold-pad { padding-bottom: 0; }
+.chat-keys { display: flex; align-items: center; gap: 6px; padding: 8px 12px 0; }
+.chat-keys .cm-tl { height: 34px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+@keyframes m-pop-in { from { opacity: 0; transform: translateY(calc(var(--rise) * 1.5)) scale(0.98); } }
+@keyframes m-pop-out { to { opacity: 0; transform: translateY(var(--rise)); } }
+.chat-pop { margin: 8px 12px 0; max-height: min(232px, 36dvh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: 4px; background: var(--surface); border-radius: 16px; box-shadow: 0 6px 24px rgba(30, 40, 90, 0.16); transform-origin: bottom center; animation: m-pop-in var(--dur) var(--ease-out); }
+.chat-pop.leaving { animation: m-pop-out calc(var(--dur-exit) + var(--dur-fast)) var(--ease-in) forwards; pointer-events: none; }
 /* 古い分を読んでいる間、項目の上に出す回る輪。 */
 .chat-older-spin { align-self: center; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: m-spin var(--spin-period) linear infinite; }
 .wait-card[role="button"] { cursor: pointer; }

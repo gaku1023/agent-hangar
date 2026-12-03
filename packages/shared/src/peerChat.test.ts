@@ -457,6 +457,12 @@ describe('commands の答え（/ の候補）', () => {
     }
     expect(shared.parsePeerChatReply({ ok: true, commands: 'x' })).toBeNull();
   });
+  it('スキルかコマンドかの印（kind）は任意で、正しい値だけを残す（印の無い古い PC の答えも通る）', () => {
+    expect(shared.parsePeerChatReply({ ok: true, commands: [{ ...cmd, kind: 'skill' }, { ...cmd, name: 'b', kind: 'command' }, { ...cmd, name: 'c', kind: 'nope' }] })).toEqual({
+      ok: true,
+      commands: [{ ...cmd, kind: 'skill' }, { ...cmd, name: 'b', kind: 'command' }, { ...cmd, name: 'c' }],
+    });
+  });
   it('commands の op は欄を持たない', () => {
     expect(shared.parsePeerChatRequest({ v: 1, askId: 'a', expiresAt: 1, sessionId: 's', op: { t: 'commands', q: 1 } })?.op).toEqual({ t: 'commands' });
   });
