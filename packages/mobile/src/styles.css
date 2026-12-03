@@ -582,6 +582,16 @@ button.it-user.tap:active { opacity: 0.7; transform: scale(0.98); }
 .chat-composer { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
 .chat-composer textarea { flex: 1; min-width: 0; resize: none; border: 0; border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); padding: 10px 14px; font-size: 16px; line-height: 1.4; height: 42px; max-height: 140px; outline: none; }
 .chat-composer textarea:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+/* 添えた画像（入力欄の上）と、入力中だけのキーの段（入力欄の下）。試作の案 A。 */
+.chat-attach { flex: none; background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
+.chat-attach .cm-thumbs { padding: 10px 12px 2px; }
+.chat-attach + .chat-composer { box-shadow: none; }
+.chat-keys { flex: none; display: flex; gap: 6px; padding: 0 12px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); margin-top: calc(-1 * env(safe-area-inset-bottom)); }
+/* 送った直後の吹き出しの画像と、届いた後の画像の印。 */
+.it-ims { display: flex; gap: 4px; margin: 0 0 6px; }
+.it-ims img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.it-imgs { display: flex; gap: 4px; margin-top: 6px; }
+.it-imgs i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(255, 255, 255, 0.22); }
 .chat-send { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 18px; cursor: pointer; transition: opacity var(--dur-fast) var(--ease-out); }
 .chat-send:disabled { opacity: 0.35; cursor: default; }
 /* 止まった会話の送るボタンは「再開」の字の緑のボタン（試作の案 A）。 */

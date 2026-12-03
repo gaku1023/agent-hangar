@@ -1,12 +1,17 @@
 import { peerChatJa } from '@agent-hangar/shared/src/i18n/ja/peerChat.ts';
 import { isRemoteControlUrl } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { PEER_CHAT_TEXT_MAX_BYTES, askTextValid, type PeerChatAsk, type PeerChatItem, type PeerChatOp, type PeerChatReply } from '@agent-hangar/shared/src/peerChat.ts';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
 import { CHAT_TAIL_WAIT_MS, applyChatState, applyOlder, chatCall, ChatError, emptyChat, trimChat, type ChatFailure, type ChatState } from '../chat.ts';
+import { splitSentImages } from '../chatImages.ts';
+import { useAttachments, type PutImage, type Shrink } from '../images.ts';
 import type { UnpairedReason } from '../api.ts';
 import { usePresence } from '../presence.ts';
 import type { Pairing, PhoneKey } from '../store.ts';
+import { AttachSheet } from './AttachSheet.tsx';
 import { BottomSheet } from './BottomSheet.tsx';
+import { Thumbs } from './Composer.tsx';
+import { ImageIcon } from './icons.tsx';
 import { Fold, Reveal } from './Fold.tsx';
 
 /** 会話のページが開く会話。通知から開いて受信箱の素に無い会話は、title が空で waiting が偽になる。 */
@@ -32,6 +37,8 @@ export type ChatTarget = {
   stop?: boolean;
   /** PC がスマホからの起動・再開を受ける（caps.launch が false でない）。偽なら止まった会話の入力欄を灰色にして送れなくする（試作の案 A）。 */
   launch?: boolean;
+  /** PC が会話の送信に添えた画像を受ける（caps.chat.images、互換の版 14）。偽なら添付の ＋ を出さない。 */
+  images?: boolean;
 };
 
 type Call = (op: PeerChatOp, o: { sessionId: string; signal?: AbortSignal }) => Promise<PeerChatReply>;
@@ -51,7 +58,7 @@ type Props = {
   /** speculative の会話が読めなかった。 */
   onGone?: () => void;
   /** 試験で差し替える口と、読み直しの最短の間、操作の無い時間で待ちを止めるまでの長さ。 */
-  deps?: { call?: Call; gapMs?: number; idleMs?: number };
+  deps?: { call?: Call; gapMs?: number; idleMs?: number; putImage?: PutImage; shrink?: Shrink };
 };
 
 /**
@@ -75,6 +82,8 @@ const RETRY_MS = [5_000, 15_000] as const;
 const FATAL = new Set(['session-unknown', 'not-claude']);
 
 const textBytes = (s: string): number => new TextEncoder().encode(s).length;
+/** キーの段を押しても入力欄のフォーカスを外さない（段が消えないように）。 */
+const keepFocus = (e: SyntheticEvent): void => e.preventDefault();
 
 /** 断りの文。PC の画面と同じ辞書から引く。 */
 function refusalText(reason: string, device: string): string {
@@ -118,7 +127,12 @@ function refusalText(reason: string, device: string): string {
  * 送った文。PC が渡すまで薄く出す。baseline は送ったときに見えていた項目で、新しい同じ文の項目が到着したら外す。
  * queueId は PC が預けたときの答えの ID。あれば押して取り消し・中断して送信ができる。
  */
-type Local = { id: string; text: string; baseline: Set<string>; queueId?: string };
+type Local = { id: string; text: string; baseline: Set<string>; queueId?: string; /** 添えた画像のサムネイル（URL.createObjectURL）。外すときに放す。 */ images?: string[] };
+
+/** 仮の行の画像のサムネイルを放す。 */
+const releaseLocal = (l: Local): void => {
+  for (const u of l.images ?? []) URL.revokeObjectURL(u);
+};
 
 /** 押して開いた預けた文（シートの中身）。 */
 type Picked = { queueId: string; text: string };
@@ -133,6 +147,8 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const [locals, setLocals] = useState<Local[]>([]);
   const localsRef = useRef(locals);
   localsRef.current = locals;
+  // 閉じたら、仮の行の画像のサムネイルを放す。
+  useEffect(() => () => { for (const l of localsRef.current) releaseLocal(l); }, []);
   /** 押して開いた預けた文。閉じる動きの間も文を出しておくため、最後のものを lastPicked に残す。 */
   const [picked, setPicked] = useState<Picked | null>(null);
   const lastPicked = useRef<Picked | null>(null);
@@ -177,6 +193,15 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     (op, o) => (deps?.call ? deps.call(op, o) : chatCall(pairing, key, target.deviceId, op, { ...o, skewMs: skew.current })),
     [deps, pairing, key, target.deviceId],
   );
+  /** 添付の画像の置き場の ID（/m/blobs/<ID>/<番号>）。送れたら次の置き場に替える。 */
+  const [blobId, setBlobId] = useState(() => globalThis.crypto.randomUUID());
+  const att = useAttachments({ pairing, key, launchId: blobId, put: deps?.putImage, shrink: deps?.shrink });
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  /** PC が画像を受ける（caps.chat.images）ときだけ、入力中に ＋ を出す。 */
+  const canAttach = target.input && target.images === true;
+  /** キーの段が出ている間は、送るボタンを押しても入力欄のフォーカスを外さない（外すと段が消えて欄が下へずれ、押した所から外れる）。 */
+  const holdKeys = canAttach && focused ? keepFocus : undefined;
   const gapMs = deps?.gapMs ?? CHAT_GAP_MS;
   const idleMs = deps?.idleMs ?? CHAT_IDLE_MS;
 
@@ -287,8 +312,11 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   // 送った文が会話の項目として到着したら、薄い仮の行を外す。
   useEffect(() => {
     setLocals((ls) => {
-      const next = ls.filter((l) => !chat.items.some((i) => i.kind === 'user' && !l.baseline.has(i.uuid) && i.text.trim() === l.text.trim()));
-      return next.length === ls.length ? ls : next;
+      // 画像を添えた文は、PC が末尾にパスの行を足して渡すので、その行を外して比べる。
+      const next = ls.filter((l) => !chat.items.some((i) => i.kind === 'user' && !l.baseline.has(i.uuid) && splitSentImages(i.text).body.trim() === l.text.trim()));
+      if (next.length === ls.length) return ls;
+      for (const l of ls) if (!next.includes(l)) releaseLocal(l);
+      return next;
     });
   }, [chat.items]);
 
@@ -369,23 +397,37 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const stopped = chat.status === 'stopped';
   /** PC がスマホからの再開を受けない（phoneLaunchAccept が切）。止まった会話の入力欄を灰色にする（試作の案 A）。 */
   const noResume = stopped && target.launch === false;
+  /** 置き終えた画像（PC が受けないときは添えない）。置いている途中か失敗した画像があれば送れない。 */
+  const ready = canAttach ? att.ready : [];
+  const canSend = !sending && !noResume && textBytes(draft) <= PEER_CHAT_TEXT_MAX_BYTES && (draft.trim() !== '' || ready.length > 0) && !(canAttach && (att.busy || att.failed));
   const send = async (): Promise<void> => {
     const text = draft.trim();
-    if (!text || sending || noResume || textBytes(text) > PEER_CHAT_TEXT_MAX_BYTES) return;
+    if (!canSend) return;
     setSending(true);
     setNotice(null);
     touch();
-    const local: Local = { id: globalThis.crypto.randomUUID(), text, baseline: new Set(chat.items.map((i) => i.uuid)) };
+    const images = ready.map((i) => ({ n: i.n, mime: i.mime, bytes: i.data.length }));
+    const local: Local = { id: globalThis.crypto.randomUUID(), text, baseline: new Set(chat.items.map((i) => i.uuid)), ...(ready.length > 0 ? { images: ready.map((i) => URL.createObjectURL(new Blob([i.data as BlobPart], { type: i.mime }))) } : {}) };
     setLocals((ls) => [...ls, local]);
     setDraft('');
     stick.current = true;
-    const r = await run(stopped ? { t: 'resume-send', text, images: [], waitMs: 10_000 } : { t: 'send', text, images: [], waitMs: 10_000 });
+    // 画像は置き場の ID（blobId）で渡す。PC は /m/blobs/<blobId>/<番号> から取る（互換の版 14）。
+    const extra = images.length > 0 ? { blobId } : {};
+    const r = await run(stopped ? { t: 'resume-send', text, images, waitMs: 10_000, ...extra } : { t: 'send', text, images, waitMs: 10_000, ...extra });
     if (!alive.current) return;
     setSending(false);
     if (!r?.ok) {
+      // 画像は残し、同じ置き場のまま送り直せるようにする（PC は断ったときに置き場を消さない）。
+      releaseLocal(local);
       setLocals((ls) => ls.filter((l) => l.id !== local.id));
       setDraft((d) => d || text);
-    } else if (r.queueId) {
+      return;
+    }
+    if (images.length > 0) {
+      att.clear();
+      setBlobId(globalThis.crypto.randomUUID());
+    }
+    if (r.queueId) {
       const queueId = r.queueId;
       setLocals((ls) => ls.map((l) => (l.id === local.id ? { ...l, queueId } : l)));
     }
@@ -517,7 +559,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
           {locals.map((l) => {
             const q = l.queueId !== undefined ? chat.queued.find((x) => x.queueId === l.queueId) : undefined;
             const tap = l.queueId !== undefined && q?.state !== 'delivering' ? { queueId: l.queueId, text: l.text } : null;
-            return <Pending key={l.id} text={l.text} tap={tap} rushing={l.queueId !== undefined && rushing.includes(l.queueId)} rise onPick={setPicked} />;
+            return <Pending key={l.id} text={l.text} images={l.images} tap={tap} rushing={l.queueId !== undefined && rushing.includes(l.queueId)} rise onPick={setPicked} />;
           })}
           {idle && phase === 'live' && (
             <button type="button" className="chat-more-read m-fade" onClick={touch}>
@@ -537,6 +579,17 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
           {peerChatJa['peerChat.status.offline']}
         </p>
       )}
+      {canAttach && att.notice && (
+        <p className="chat-notice m-fade" role="status">
+          {att.notice}
+        </p>
+      )}
+      {/* 添えた画像は、入力欄の上に新規の欄と同じサムネイルで並べる（試作の案 A）。 */}
+      {canAttach && att.items.length > 0 && phase !== 'failed' && (
+        <div className="chat-attach">
+          <Thumbs att={att} />
+        </div>
+      )}
       {target.input && phase !== 'failed' && (
         <div className={`chat-composer${noResume ? ' off' : ''}`}>
           <textarea
@@ -549,6 +602,8 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
               setDraft(e.target.value);
               touch();
             }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             onInput={(e) => {
               const el = e.currentTarget;
               el.style.height = 'auto';
@@ -556,16 +611,25 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
             }}
           />
           {stopped ? (
-            <button type="button" className="chat-send resume m-fade" disabled={noResume || !draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
+            <button type="button" className="chat-send resume m-fade" disabled={!canSend} onPointerDown={holdKeys} onMouseDown={holdKeys} onClick={() => void send()}>
               再開
             </button>
           ) : (
-            <button type="button" className="chat-send" aria-label={peerChatJa['peerChat.composer.send']} disabled={!draft.trim() || sending || textBytes(draft) > PEER_CHAT_TEXT_MAX_BYTES} onClick={() => void send()}>
+            <button type="button" className="chat-send" aria-label={peerChatJa['peerChat.composer.send']} disabled={!canSend} onPointerDown={holdKeys} onMouseDown={holdKeys} onClick={() => void send()}>
               ↑
             </button>
           )}
         </div>
       )}
+      {/* 入力中だけ出すキーの段。段 3 の / と @ と同じ段に ＋ を並べる。 */}
+      {canAttach && focused && !noResume && phase !== 'failed' && (
+        <div className="chat-keys m-fade">
+          <button type="button" className="cm-tl plus" aria-label="画像を添付" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => setAttachOpen(true)}>
+            ＋
+          </button>
+        </div>
+      )}
+      <AttachSheet open={attachOpen && canAttach} onClose={() => setAttachOpen(false)} onFiles={(files) => void att.add(files)} />
       <BottomSheet open={menu !== 'closed'} title={menu === 'accounts' ? 'アカウントを切り替え' : target.title || target.projectName} titleHidden={menu !== 'accounts'} onClose={() => setMenu('closed')}>
         {/* 「アカウントを切り替え」を押すと、同じシートの中身を候補の一覧に差し替える（2026-12-03 に利用者が試作の案 A を選んだ）。 */}
         {menu === 'accounts' ? (
@@ -623,10 +687,17 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
 }
 
 /** 自分の預けた文の吹き出し。PC がまだ渡していなければ押せる（tap）。 */
-function Pending({ text, tap, rushing, rise, onPick }: { text: string; tap: Picked | null; rushing: boolean; rise?: boolean; onPick: (p: Picked) => void }): ReactNode {
+function Pending({ text, images, tap, rushing, rise, onPick }: { text: string; images?: string[]; tap: Picked | null; rushing: boolean; rise?: boolean; onPick: (p: Picked) => void }): ReactNode {
   const cls = `it-user pending${rise ? ' m-rise' : ''}`;
   const body = (
     <>
+      {images && images.length > 0 && (
+        <span className="it-ims" aria-hidden="true">
+          {images.map((u, i) => (
+            <img key={i} src={u} alt="" />
+          ))}
+        </span>
+      )}
       {text}
       {rushing && <small>{peerChatJa['peerChat.queued.rushing']}</small>}
     </>
@@ -658,9 +729,20 @@ function ChatItem({ item, rise, focus, input, hostOnly, unanswerable, busyAsk, m
   const cls = rise === null ? '' : ' m-rise';
   if (item.ask) return <AskCard item={item} ask={item.ask} cls={rise === null && !focus ? '' : ' m-rise'} style={riseStyle(rise ?? 0)} input={input} hostOnly={hostOnly} unanswerable={unanswerable} busy={busyAsk} myLabel={myLabel} onAnswer={onAnswer} />;
   if (item.kind === 'user') {
+    // PC が末尾に足した画像のパスの行は出さず、画像の印を枚数だけ出す（試作の案 A）。
+    const sent = splitSentImages(item.text);
     return (
       <div className={`it-user${cls}`} style={riseStyle(rise)}>
-        {item.text}
+        {sent.body}
+        {sent.images > 0 && (
+          <span className="it-imgs">
+            {Array.from({ length: sent.images }, (_, i) => (
+              <i key={i} role="img" aria-label="画像">
+                <ImageIcon size={13} />
+              </i>
+            ))}
+          </span>
+        )}
         {item.from && <small>{item.from.deviceName}</small>}
       </div>
     );

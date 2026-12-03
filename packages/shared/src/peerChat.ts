@@ -477,7 +477,7 @@ function readOp(v: unknown): PeerChatOp | null {
       if (!isStr(v.text) || !images) return null;
       if (v.waitMs !== undefined && (!isNat(v.waitMs) || v.waitMs > PEER_CHAT_WAIT_MAX_MS)) return null;
       if (v.blobId !== undefined && !isBlobId(v.blobId)) return null;
-      const out: PeerChatOp = v.waitMs === undefined ? { t: v.t, text: v.text, images } : { t: v.t, text: v.text, images, waitMs: v.waitMs };
+      const out: Extract<PeerChatOp, { t: 'send' | 'resume-send' }> = v.waitMs === undefined ? { t: v.t, text: v.text, images } : { t: v.t, text: v.text, images, waitMs: v.waitMs };
       if (v.blobId !== undefined) out.blobId = v.blobId;
       return out;
     }

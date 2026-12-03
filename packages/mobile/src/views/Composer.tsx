@@ -343,7 +343,7 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
 }
 
 /** 添付した画像のサムネイル。入るときは膨らんで現れ、外すときは縮んで消える。 */
-function Thumbs({ att }: { att: Attachments }): ReactNode {
+export function Thumbs({ att }: { att: Attachments }): ReactNode {
   const list = usePresence(att.items, (a) => String(a.id));
   return (
     <ul className="cm-thumbs" aria-label="添付した画像">

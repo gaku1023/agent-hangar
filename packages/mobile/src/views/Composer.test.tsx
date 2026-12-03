@@ -22,7 +22,7 @@ const FILES: FileHit[] = [
 ];
 
 function noAttachments(over: Partial<Attachments> = {}): Attachments {
-  return { items: [], add: vi.fn(async () => undefined), remove: vi.fn(), retry: vi.fn(), notice: null, busy: false, failed: false, ready: [], ...over };
+  return { items: [], add: vi.fn(async () => undefined), remove: vi.fn(), retry: vi.fn(), clear: vi.fn(), notice: null, busy: false, failed: false, ready: [], ...over };
 }
 
 type Opts = { agent?: 'codex' | 'opencode'; pc?: string | null; projectId?: string | null; accountId?: string | null; asker?: Partial<Asker>; attachments?: Attachments; initial?: string; canAsk?: boolean; canAttach?: boolean };

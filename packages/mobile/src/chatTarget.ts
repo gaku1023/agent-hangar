@@ -14,10 +14,10 @@ export function chatTargetOf(view: InboxView, row: Row): ChatTarget | null {
 }
 
 /** ページのメニューと入力欄の材料（その PC のアカウントの名前、停止を受けるか、スマホからの再開を受けるか）。 */
-function menuOf(view: InboxView, deviceId: string): Pick<ChatTarget, 'accounts' | 'stop' | 'launch'> {
+function menuOf(view: InboxView, deviceId: string): Pick<ChatTarget, 'accounts' | 'stop' | 'launch' | 'images'> {
   const feed = view.feeds.find((f) => f.deviceId === deviceId);
   const accounts = Array.isArray(feed?.accounts) ? feed.accounts.map((a) => (typeof a?.name === 'string' ? a.name.trim() : '')).filter((n) => n.length > 0) : [];
-  return { accounts: [...new Set(accounts)], stop: feed?.caps?.chat?.stop === true, launch: feed?.caps?.launch !== false };
+  return { accounts: [...new Set(accounts)], stop: feed?.caps?.chat?.stop === true, launch: feed?.caps?.launch !== false, images: feed?.caps?.chat?.images === true };
 }
 
 /**

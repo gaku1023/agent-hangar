@@ -197,6 +197,8 @@ export type Attachments = {
   remove: (id: number) => void;
   /** 失敗したものを送り直す。 */
   retry: (id: number) => void;
+  /** 全部外す（送り終えたとき）。送っている途中のものはやめ、サムネイルを放す。 */
+  clear: () => void;
   notice: string | null;
   busy: boolean;
   failed: boolean;
@@ -312,6 +314,15 @@ export function useAttachments(o: { pairing: Pairing; key: PhoneKey; launchId: s
     setItems((list) => list.filter((a) => a.id !== id));
   }, []);
 
+  const clear = useCallback(() => {
+    for (const s of slots.current.values()) {
+      s.ac?.abort();
+      URL.revokeObjectURL(s.url);
+    }
+    slots.current.clear();
+    setItems([]);
+  }, []);
+
   const retry = useCallback(
     (id: number) => {
       const a = items.find((x) => x.id === id);
@@ -326,6 +337,7 @@ export function useAttachments(o: { pairing: Pairing; key: PhoneKey; launchId: s
     add,
     remove,
     retry,
+    clear,
     notice: notice?.text ?? null,
     busy: items.some((a) => a.state === 'up'),
     failed: items.some((a) => a.state === 'fail'),

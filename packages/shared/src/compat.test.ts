@@ -11,7 +11,7 @@ describe('互換の版番号', () => {
     expect(Number.isSafeInteger(COMPAT_VERSION)).toBe(true);
     expect(COMPAT_VERSION).toBeGreaterThanOrEqual(CONFIG_BUNDLE_MIN_WORKER_COMPAT);
     expect(COMPAT_HEADER).toBe('x-hangar-compat');
-    expect(compatHeaders()).toEqual({ 'x-hangar-compat': '13' });
+    expect(compatHeaders()).toEqual({ 'x-hangar-compat': '14' });
   });
 
   it('版 12 は受け箱の口を知る Worker の版', () => {
