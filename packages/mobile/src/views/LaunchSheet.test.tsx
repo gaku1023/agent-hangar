@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { MobileFeed } from '@agent-hangar/shared/src/mobile.ts';
 import type { InboxView, Row } from '../inbox.ts';
 import type { LaunchSpec, RunState } from '../launchRun.ts';
 import { LaunchSheet } from './LaunchSheet.tsx';
@@ -44,9 +45,15 @@ const row = (over: Partial<Row> = {}): Row => ({
 
 const viewOf = (running: Row[]): InboxView => ({ approvals: [], launchApprovals: [], waiting: [], running, returning: [], doneToday: [], devices: [], unreadable: [], feeds: [], skewMs: 0, agentIcons: false });
 
+/** 会話のページに答える PC（caps.chat）の受信箱。 */
+const chatView = (running: Row[], chat: NonNullable<MobileFeed['caps']>['chat'] = { input: true, agents: ['claude-code', 'codex', 'opencode'], stop: true }): InboxView => ({
+  ...viewOf(running),
+  feeds: [{ v: 1, deviceId: 'pc-1', deviceName: 'Mac', caps: { asks: true, images: true, effort: true, chat }, accounts: [], projects: [], live: [], returns: [], done: [] } as unknown as MobileFeed],
+});
+
 type Over = Partial<{ spec: LaunchSpec; state: RunState; view: InboxView | null; open: boolean }>;
 function setup(o: Over = {}) {
-  const fns = { onClose: vi.fn(), onRetry: vi.fn(), onReconnect: vi.fn(), onWantRefresh: vi.fn() };
+  const fns = { onClose: vi.fn(), onRetry: vi.fn(), onReconnect: vi.fn(), onWantRefresh: vi.fn(), onOpenChat: vi.fn() };
   const ui = (p: Over) => <LaunchSheet spec={p.spec ?? spec()} state={p.state ?? { kind: 'sending' }} view={p.view ?? null} open={p.open ?? true} {...fns} />;
   const r = render(ui(o));
   return { ...fns, rerender: (p: Over) => r.rerender(ui(p)) };
@@ -130,6 +137,30 @@ describe('LaunchSheet（D2）', () => {
     const card = screen.getByRole('region', { name: '開始した会話' });
     expect(within(card).getByText('クイックセッション')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: '開く ›' })).toBeInTheDocument();
+  });
+
+  it('PC が会話のページに答える（caps.chat）なら、URL を待たずに「開く ›」を押せて、会話のページの宛先を渡す', () => {
+    vi.useFakeTimers();
+    const { onOpenChat, onWantRefresh } = setup({ state: started, view: chatView([]) });
+    const card = screen.getByRole('region', { name: '開始した会話' });
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: '開く ›' }));
+    expect(onOpenChat).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 's-1', deviceId: 'pc-1', deviceName: 'Mac', projectName: 'project-a', title: '会話 1', input: true, stop: true }));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(onWantRefresh).not.toHaveBeenCalled();
+  });
+
+  it('caps.chat.agents にある Codex の会話も、会話のページで開ける', () => {
+    const cxSpec = spec({ accountId: '', accountName: null, accountColor: null, payload: { projectId: 'p-a', scratch: false, accountId: '', permissionMode: 'auto', model: '', prompt: 'a', agent: 'codex' } });
+    const { onOpenChat } = setup({ spec: cxSpec, state: started, view: chatView([]) });
+    fireEvent.click(screen.getByRole('button', { name: '開く ›' }));
+    expect(onOpenChat).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 's-1', agent: 'codex' }));
+  });
+
+  it('受信箱の素に行が来たら、その行の URL をメニュー用に宛先へ添える', () => {
+    const { onOpenChat } = setup({ state: started, view: chatView([row({ rcUrl: 'https://claude.ai/code/session_abc' })]) });
+    fireEvent.click(screen.getByRole('button', { name: '開く ›' }));
+    expect(onOpenChat).toHaveBeenCalledWith(expect.objectContaining({ rcUrl: 'https://claude.ai/code/session_abc' }));
   });
 
   it('始まったあと URL が来るまで 3 秒ごとに受信箱の読み直しを頼み、URL が来たら止める。最大 20 回', () => {

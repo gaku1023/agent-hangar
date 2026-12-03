@@ -9,6 +9,8 @@ type Props = {
   closeText?: string;
   /** 読み上げの名前。画面の文字を含めること。 */
   closeLabel?: string;
+  /** 見出しを画面に出さない（読み上げの名前にだけ使う）。項目だけを並べるメニューに使う。 */
+  titleHidden?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
@@ -17,7 +19,7 @@ type Props = {
  * 下から出るシート。背景（scrim）をタップするか、右上の文字で閉じる。
  * 閉じるときは下がって消える（動きを減らす設定ではすぐ外す）。
  */
-export function BottomSheet({ open, title, closeText, closeLabel, onClose, children }: Props): ReactNode {
+export function BottomSheet({ open, title, closeText, closeLabel, titleHidden, onClose, children }: Props): ReactNode {
   const { mounted, leaving } = useSheetPhase(open);
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -37,6 +39,11 @@ export function BottomSheet({ open, title, closeText, closeLabel, onClose, child
       <div className={`scrim ${leaving ? 'leaving' : ''}`} data-testid="sheet-scrim" onClick={onClose} />
       <div ref={ref} className={`bsheet${kb ? ' kb' : ''}${leaving ? ' leaving' : ''}`} style={kbStyle} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} inert={leaving}>
         <div className="grab" aria-hidden="true" />
+        {titleHidden ? (
+          <h2 className="vh" id={id}>
+            {title}
+          </h2>
+        ) : (
         <header className="bs-head">
           <span aria-hidden="true" />
           <h2 className="bs-title" id={id}>
@@ -50,6 +57,7 @@ export function BottomSheet({ open, title, closeText, closeLabel, onClose, child
             <span aria-hidden="true" />
           )}
         </header>
+        )}
         <div className="bs-body">{children}</div>
       </div>
     </>

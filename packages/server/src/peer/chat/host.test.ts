@@ -1500,3 +1500,36 @@ describe('PeerChatHost: 起動を受けない設定', () => {
     expect((await s.ask({ t: 'resume-send', text: 'y', images: [] })).ok).toBe(true);
   });
 });
+
+describe('PeerChatHost: stop', () => {
+  it('会話を止め、ok で答える', async () => {
+    const got: string[] = [];
+    const s = await setup({ deps: { stop: async (sid) => { got.push(sid); } } });
+    expect(await s.ask({ t: 'stop' })).toEqual({ ok: true });
+    expect(got).toEqual(['s1']);
+  });
+
+  it('止める口が無い組み立てでは host-error', async () => {
+    const s = await setup();
+    expect(await s.ask({ t: 'stop' })).toEqual({ ok: false, reason: 'host-error' });
+  });
+
+  it('送る系として、設定が切れていれば refused-by-setting で、止めない', async () => {
+    let called = 0;
+    const s = await setup({ acceptFromPeers: false, deps: { stop: async () => { called++; } } });
+    expect(await s.ask({ t: 'stop' })).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(called).toBe(0);
+  });
+
+  it('この PC の会話でなければ session-unknown で、止めない', async () => {
+    let called = 0;
+    const s = await setup({ session: idleSession({ lock: true }), deps: { stop: async () => { called++; } } });
+    expect(await s.ask({ t: 'stop' })).toEqual({ ok: false, reason: 'session-unknown' });
+    expect(called).toBe(0);
+  });
+
+  it('止めに失敗したら host-error', async () => {
+    const s = await setup({ deps: { stop: async () => { throw new Error('x'); } } });
+    expect(await s.ask({ t: 'stop' })).toEqual({ ok: false, reason: 'host-error' });
+  });
+});

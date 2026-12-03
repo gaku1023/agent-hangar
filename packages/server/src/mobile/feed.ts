@@ -104,8 +104,8 @@ export const FEED_CAPS: MobileCaps = { asks: true, images: true, effort: true, l
  * 古い PC は依頼の agent を断らずに Claude を起動してしまうので、スマホは agents にそのエージェントのある PC にだけ、そのエージェントの依頼を出す。
  */
 export function feedCaps(opencodeEnabled: boolean, codexEnabled = false, chat: { input: boolean } | null = null): MobileCaps {
-  // 会話のページで受ける provider も添える（スマホは、ここに無い provider の行をページに入れない）。
-  const base: MobileCaps = chat ? { ...FEED_CAPS, chat: { input: chat.input, agents: [...PEER_CHAT_AGENT_PROVIDERS] } } : FEED_CAPS;
+  // 会話のページで受ける provider も添える（スマホは、ここに無い provider の行をページに入れない）。stop は停止の頼みを読む版の印。
+  const base: MobileCaps = chat ? { ...FEED_CAPS, chat: { input: chat.input, agents: [...PEER_CHAT_AGENT_PROVIDERS], stop: true } } : FEED_CAPS;
   if (!opencodeEnabled && !codexEnabled) return base;
   return { ...base, agents: AGENT_KINDS.filter((k) => k === 'claude-code' || (k === 'opencode' && opencodeEnabled) || (k === 'codex' && codexEnabled)) };
 }

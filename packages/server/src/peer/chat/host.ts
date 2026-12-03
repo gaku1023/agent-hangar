@@ -165,7 +165,7 @@ const refuse = (reason: Extract<PeerChatReply, { ok: false }>['reason']): PeerCh
  * cancel は入れない（送り主が自分のキューを取り戻すだけで、この PC の入力には触れない。
  * 設定を切ったあとも、預けた文を取り戻せるようにする）。
  */
-const SENDING: ReadonlySet<PeerChatRequest['op']['t']> = new Set(['send', 'answer', 'interrupt', 'resume-send', 'rush', 'switch-account']);
+const SENDING: ReadonlySet<PeerChatRequest['op']['t']> = new Set(['send', 'answer', 'interrupt', 'resume-send', 'rush', 'switch-account', 'stop']);
 /** 中断（Escape）を打ってから、急がせを始めるまでの間。Claude が中断を受けて入力欄を空けるのを待つ。 */
 const RUSH_AFTER_ESCAPE_MS = 300;
 
@@ -451,6 +451,16 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
         const r = deps.switchAccount ? await deps.switchAccount(sessionId, op.account) : 'resume-failed';
         view.poke(sessionId);
         return r === 'ok' ? { ok: true } : refuse(r);
+      }
+      case 'stop': {
+        if (!deps.stop) return refuse('host-error');
+        try {
+          await deps.stop(sessionId);
+        } catch {
+          return refuse('host-error');
+        }
+        view.poke(sessionId);
+        return { ok: true };
       }
     }
   }

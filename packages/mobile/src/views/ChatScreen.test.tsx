@@ -271,5 +271,128 @@ describe('ChatScreen', () => {
       expect(screen.getByPlaceholderText('認証コード').getAttribute('aria-invalid')).toBeNull();
     });
   });
+
+  describe('メニュー（⋯）', () => {
+    const RC = 'https://claude.ai/code/session_abc123';
+    const openMenu = async (): Promise<void> => {
+      await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'メニュー' })));
+    };
+
+    it('claude.ai で開くは、Remote Control の URL のときだけ出て、その URL を新しいタブで開くリンク', async () => {
+      await show(fake(state([as('a1', 'x')])), target({ rcUrl: RC }));
+      await screen.findByText('x');
+      await openMenu();
+      const link = screen.getByRole('link', { name: /claude\.ai で開く/ });
+      expect(link.getAttribute('href')).toBe(RC);
+      expect(link.getAttribute('target')).toBe('_blank');
+    });
+
+    it('URL が無いか Remote Control の URL でなければ、claude.ai で開くを出さない', async () => {
+      for (const rcUrl of [null, 'javascript:alert(1)', 'https://claude.ai.evil.example/code']) {
+        cleanup();
+        await show(fake(state([as('a1', 'x')])), target({ rcUrl, stop: true }));
+        await screen.findByText('x');
+        await openMenu();
+        expect(screen.queryByText(/claude\.ai で開く/)).toBeNull();
+      }
+    });
+
+    it('停止は、PC が受ける（stop）ときだけ出て、押すと stop を送りメニューを閉じる', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'busy' }));
+      await show(f, target({ stop: true }));
+      await screen.findByText('x');
+      await openMenu();
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: /停止/ })));
+      expect(f.ops.some((o) => o.t === 'stop')).toBe(true);
+      await waitFor(() => expect(screen.queryByRole('button', { name: /停止/ })).toBeNull());
+    });
+
+    it('PC が停止を受けない、送信を受けない（input が偽）、止まった会話では、停止を出さない', async () => {
+      for (const [t, st] of [[target({ stop: false }), 'busy'], [target({ stop: true, input: false }), 'busy'], [target({ stop: true }), 'stopped']] as const) {
+        cleanup();
+        await show(fake(state([as('a1', 'x')], { status: st })), t);
+        await screen.findByText('x');
+        const menu = screen.queryByRole('button', { name: 'メニュー' });
+        if (menu) {
+          await act(async () => fireEvent.click(menu));
+          expect(screen.queryByRole('button', { name: /停止/ })).toBeNull();
+        }
+      }
+    });
+
+    it('アカウントの切り替えは、ほかの名前を選ぶと switch-account を送る。今のアカウントは選べない', async () => {
+      const f = fake(state([as('a1', 'x')], { account: '個人' }));
+      await show(f, target({ accounts: ['個人', '会社'], agent: null }));
+      await screen.findByText('x');
+      await openMenu();
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: /アカウントを切り替え/ })));
+      expect((screen.getByRole('button', { name: /個人/ }) as HTMLButtonElement).disabled).toBe(true);
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: /会社/ })));
+      expect(f.ops.find((o) => o.t === 'switch-account')).toEqual({ t: 'switch-account', account: '会社' });
+    });
+
+    it('アカウントが 1 つだけ、Claude Code でない会話、送信を受けない PC では、切り替えを出さない', async () => {
+      for (const t of [target({ accounts: ['個人'], stop: true }), target({ accounts: ['個人', '会社'], agent: 'codex', stop: true }), target({ accounts: ['個人', '会社'], input: false, rcUrl: RC })]) {
+        cleanup();
+        await show(fake(state([as('a1', 'x')], { account: '個人' })), t);
+        await screen.findByText('x');
+        await openMenu();
+        expect(screen.queryByRole('button', { name: /アカウントを切り替え/ })).toBeNull();
+      }
+    });
+
+    it('どの項目も出ないときは、メニューのボタンを出さない', async () => {
+      await show(fake(state([as('a1', 'x')])), target({ rcUrl: null, stop: false, accounts: [] }));
+      await screen.findByText('x');
+      expect(screen.queryByRole('button', { name: 'メニュー' })).toBeNull();
+    });
+  });
+
+  describe('操作の無い時間で待ちを止める', () => {
+    const tails = (f: ReturnType<typeof fake>): number => f.ops.filter((o) => o.t === 'tail').length;
+
+    it('操作の無い時間が idleMs 続くと tail を止め、「続きを読む」を出す。押すとすぐ読み直して待ちを再開する', async () => {
+      const f = fake(state([as('a1', 'x')]));
+      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 60 } });
+      await screen.findByText('x');
+      const more = await screen.findByRole('button', { name: '続きを読む' }, { timeout: 2000 });
+      const n = tails(f);
+      await new Promise((r) => setTimeout(r, 80));
+      expect(tails(f)).toBe(n);
+      await act(async () => fireEvent.click(more));
+      await waitFor(() => expect(tails(f)).toBeGreaterThan(n));
+      expect(screen.queryByRole('button', { name: '続きを読む' })).toBeNull();
+    });
+
+    it('入力すると止めた待ちを再開する', async () => {
+      const f = fake(state([as('a1', 'x')]));
+      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 60 } });
+      await screen.findByRole('button', { name: '続きを読む' }, { timeout: 2000 });
+      const n = tails(f);
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: 'あ' } });
+      await waitFor(() => expect(tails(f)).toBeGreaterThan(n));
+      expect(screen.queryByRole('button', { name: '続きを読む' })).toBeNull();
+    });
+
+    it('スクロールの操作（タッチ、ホイール）を操作に数える', async () => {
+      const f = fake(state([as('a1', 'x')]));
+      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 60 } });
+      await screen.findByRole('button', { name: '続きを読む' }, { timeout: 2000 });
+      const n = tails(f);
+      fireEvent.wheel(screen.getByTestId('chat-scroll'));
+      await waitFor(() => expect(tails(f)).toBeGreaterThan(n));
+    });
+
+    it('操作が続いていれば止めない', async () => {
+      const f = fake(state([as('a1', 'x')]));
+      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 150 } });
+      await screen.findByText('x');
+      for (let i = 0; i < 6; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        fireEvent.touchStart(screen.getByTestId('chat-scroll'));
+      }
+      expect(screen.queryByRole('button', { name: '続きを読む' })).toBeNull();
+    });
+  });
 });
 

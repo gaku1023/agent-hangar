@@ -307,6 +307,10 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
           onRetry={() => run.current?.retry()}
           onReconnect={reconnect}
           onWantRefresh={onWantRefresh}
+          onOpenChat={(t) => {
+            setLaunch((l) => (l ? { ...l, open: false } : l));
+            openChat(t);
+          }}
         />
       )}
     </>

@@ -110,9 +110,11 @@ export type ChatState = {
   queued: PeerChatQueued[];
   status: PeerChatStatus | null;
   cursor: string | null;
+  /** 元の PC で会話が動いているアカウントの名前（PeerChatState.account）。分からなければ null。 */
+  account: string | null;
 };
 
-export const emptyChat = (): ChatState => ({ items: [], queued: [], status: null, cursor: null });
+export const emptyChat = (): ChatState => ({ items: [], queued: [], status: null, cursor: null, account: null });
 
 /** 項目を uuid で重ね書きする。確認は askId が同じものも置き換え、初めて見る確認は確認が呼んだ位置に入れる。 */
 function upsert(items: PeerChatItem[], incoming: PeerChatItem[]): PeerChatItem[] {
@@ -134,5 +136,6 @@ export function applyChatState(s: ChatState, st: PeerChatState): ChatState {
     queued: st.queued,
     status: st.status,
     cursor: st.cursor ?? s.cursor,
+    account: st.account ?? s.account,
   };
 }

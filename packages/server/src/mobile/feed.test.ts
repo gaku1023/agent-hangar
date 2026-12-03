@@ -54,8 +54,9 @@ describe('buildMobileFeed', () => {
     const db = seed();
     expect(buildMobileFeed(src(db)).caps?.chat).toBeUndefined();
     expect(buildMobileFeed(src(db, { chat: null })).caps?.chat).toBeUndefined();
-    expect(buildMobileFeed(src(db, { chat: { input: true } })).caps?.chat).toEqual({ input: true, agents: ['claude-code', 'codex', 'opencode'] });
-    expect(buildMobileFeed(src(db, { chat: { input: false }, opencodeEnabled: true })).caps).toMatchObject({ chat: { input: false, agents: ['claude-code', 'codex', 'opencode'] }, agents: ['claude-code', 'opencode'] });
+    // stop は、会話のページから停止（peer chat の stop）を受ける版の印。
+    expect(buildMobileFeed(src(db, { chat: { input: true } })).caps?.chat).toEqual({ input: true, agents: ['claude-code', 'codex', 'opencode'], stop: true });
+    expect(buildMobileFeed(src(db, { chat: { input: false }, opencodeEnabled: true })).caps).toMatchObject({ chat: { input: false, agents: ['claude-code', 'codex', 'opencode'], stop: true }, agents: ['claude-code', 'opencode'] });
   });
 
   it('この PC のできること（問い合わせ、画像、effort）を caps に全部 true で載せる', () => {

@@ -579,4 +579,65 @@ describe('InboxScreen の会話のページへの入口', () => {
     }
     expect(screen.queryByText('PC で答えてください')).toBeNull();
   });
+
+  it('caps.chat のある PC の作業中・今日のリマインダー・今日終わったの行も、押すと会話のページを開き、Remote Control を開かない', async () => {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    await serveFeeds([
+      feedOf('pc-1', 'Mac', {
+        caps: { asks: true, images: true, effort: true, chat: { input: true, agents: ['claude-code'], stop: true } },
+        live: [liveItem({ sessionId: 's-run', status: 'busy', rcUrl: 'https://claude.ai/code/session_run' })],
+        returns: [{ sessionId: 's-ret', projectName: 'project-a', title: '会話 1', accountId: 'acc-1', returnOn: today, returnTime: '18:00' }],
+        done: [{ sessionId: 's-done', projectName: 'project-a', title: '会話 2', oneLiner: '片付けた', doneAt: now() - MIN }],
+      }),
+    ]);
+    const onOpenChat = vi.fn();
+    const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);
+    await screen.findByText('片付けた');
+    for (const id of ['s-run', 's-ret', 's-done']) {
+      const row = container.querySelector(`[data-session-id="${id}"]`) as HTMLElement;
+      expect(row.tagName).toBe('DIV');
+      expect(row.getAttribute('role')).toBe('button');
+      fireEvent.click(row);
+      expect(onOpenChat).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: id, deviceId: 'pc-1', input: true, stop: true }));
+    }
+    expect(container.querySelector('a[href^="https://claude.ai"]')).toBeNull();
+    // 作業中の行は Remote Control の URL を宛先に添える（メニューの「claude.ai で開く」）。
+    expect(onOpenChat.mock.calls[0]![0]).toMatchObject({ rcUrl: 'https://claude.ai/code/session_run' });
+  });
+
+  it('caps.chat の無い PC の作業中の行は今までどおり Remote Control のリンクで、完了の行は押せない箱', async () => {
+    await serveFeeds([
+      feedOf('pc-1', 'Mac', {
+        live: [liveItem({ sessionId: 's-run', status: 'busy', rcUrl: 'https://claude.ai/code/session_run' })],
+        done: [{ sessionId: 's-done', projectName: 'project-a', title: '会話 2', oneLiner: '片付けた', doneAt: now() - MIN }],
+      }),
+    ]);
+    const onOpenChat = vi.fn();
+    const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);
+    await screen.findByText('片付けた');
+    expect((container.querySelector('[data-session-id="s-run"]') as HTMLElement).tagName).toBe('A');
+    const done = container.querySelector('[data-session-id="s-done"]') as HTMLElement;
+    expect(done.getAttribute('role')).toBeNull();
+    fireEvent.click(done);
+    expect(onOpenChat).not.toHaveBeenCalled();
+  });
+
+  it('宛先に、その PC のアカウントの名前の並びを添える', async () => {
+    await serveFeeds([
+      feedOf('pc-1', 'Mac', {
+        caps: { asks: true, images: true, effort: true, chat: { input: true } },
+        accounts: [
+          { id: 'acc-1', name: '個人', color: '#3366ff', fiveHour: null, sevenDay: null },
+          { id: 'acc-2', name: '会社', color: '#ff6633', fiveHour: null, sevenDay: null },
+        ],
+        live: [waiting('s-1')],
+      }),
+    ]);
+    const onOpenChat = vi.fn();
+    const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} onOpenChat={onOpenChat} />);
+    await screen.findByText('project-a');
+    fireEvent.click(container.querySelector('[data-session-id="s-1"]') as HTMLElement);
+    expect(onOpenChat).toHaveBeenLastCalledWith(expect.objectContaining({ accounts: ['個人', '会社'], stop: false, agent: null }));
+  });
 });

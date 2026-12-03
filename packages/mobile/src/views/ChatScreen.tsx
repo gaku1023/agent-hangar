@@ -1,10 +1,12 @@
 import { peerChatJa } from '@agent-hangar/shared/src/i18n/ja/peerChat.ts';
+import { isRemoteControlUrl } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { PEER_CHAT_TEXT_MAX_BYTES, askTextValid, type PeerChatAsk, type PeerChatItem, type PeerChatOp, type PeerChatReply } from '@agent-hangar/shared/src/peerChat.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CHAT_TAIL_WAIT_MS, applyChatState, chatCall, ChatError, emptyChat, type ChatFailure, type ChatState } from '../chat.ts';
 import type { UnpairedReason } from '../api.ts';
 import { usePresence } from '../presence.ts';
 import type { Pairing, PhoneKey } from '../store.ts';
+import { BottomSheet } from './BottomSheet.tsx';
 import { Fold, Reveal } from './Fold.tsx';
 
 /** 会話のページが開く会話。通知から開いて受信箱の素に無い会話は、title が空で waiting が偽になる。 */
@@ -20,6 +22,14 @@ export type ChatTarget = {
   focusAsk?: boolean;
   /** 受信箱の素に無い会話。1 度読めなければページを閉じて受信箱に印だけ付ける（onGone）。 */
   speculative?: boolean;
+  /** 行の Remote Control の URL。isRemoteControlUrl を通るときだけ、メニューに「claude.ai で開く」を出す。 */
+  rcUrl?: string | null;
+  /** 会話のエージェント（Claude Code は null）。アカウントの切り替えは Claude Code の会話だけ。 */
+  agent?: string | null;
+  /** その PC のアカウントの名前（受信箱の素の accounts）。切り替えの候補。 */
+  accounts?: string[];
+  /** PC が停止の頼みを受ける（caps.chat.stop）。 */
+  stop?: boolean;
 };
 
 type Call = (op: PeerChatOp, o: { sessionId: string; signal?: AbortSignal }) => Promise<PeerChatReply>;
@@ -38,9 +48,15 @@ type Props = {
   onUnpaired: (reason?: UnpairedReason) => void;
   /** speculative の会話が読めなかった。 */
   onGone?: () => void;
-  /** 試験で差し替える口と、読み直しの最短の間。 */
-  deps?: { call?: Call; gapMs?: number };
+  /** 試験で差し替える口と、読み直しの最短の間、操作の無い時間で待ちを止めるまでの長さ。 */
+  deps?: { call?: Call; gapMs?: number; idleMs?: number };
 };
+
+/**
+ * 入力・送信・スクロールの無い時間がこれだけ続いたら、長い待ちを止めて「続きを読む」を出す（設計書 5.10 節）。
+ * 見ている間は Durable Object がずっと稼働するので、開いたままのページで 1 日の無料枠を使い切らないため。
+ */
+export const CHAT_IDLE_MS = 10 * 60_000;
 
 /** 読み直しの最短の間（Worker は 1 台 1 分 120 回まで。長い待ちが空振りで返り続けても 1 分 30 回に収める）。 */
 export const CHAT_GAP_MS = 2_000;
@@ -104,7 +120,21 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   /** 答えを送って、結果を待っている確認の askId と、自分が答えた確認の選択肢の名前。 */
   const [answering, setAnswering] = useState<string[]>([]);
   const [answered, setAnswered] = useState<Record<string, string>>({});
+  /** 操作の無い時間で待ちを止めている。 */
+  const [idle, setIdle] = useState(false);
+  /** メニュー（⋯）。accounts はアカウントの切り替えの候補を出している。 */
+  const [menu, setMenu] = useState<'closed' | 'main' | 'accounts'>('closed');
   const [key] = useState(() => phoneKey);
+  const lastActive = useRef(Date.now());
+  /** 止めた待ちを再開する口（止めている間だけある）。 */
+  const wake = useRef<(() => void) | null>(null);
+  /** 操作を数える。待ちを止めていたら、すぐ読み直して再開する。 */
+  const touch = useCallback((): void => {
+    lastActive.current = Date.now();
+    const w = wake.current;
+    wake.current = null;
+    w?.();
+  }, []);
   const scroller = useRef<HTMLDivElement>(null);
   const seen = useRef<Set<string> | null>(null);
   const focusDone = useRef(false);
@@ -119,6 +149,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     [deps, pairing, key, target.deviceId],
   );
   const gapMs = deps?.gapMs ?? CHAT_GAP_MS;
+  const idleMs = deps?.idleMs ?? CHAT_IDLE_MS;
 
   // 監視：tail を長く待ち、返ったらすぐ次を頼む（見えている間だけ）。
   useEffect(() => {
@@ -139,6 +170,8 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
             const on = (): void => {
               if (document.visibilityState !== 'visible') return;
               document.removeEventListener('visibilitychange', on);
+              // 画面に戻ったのは、見に来た操作として数える（戻った直後に「続きを読む」で止めない）。
+              lastActive.current = Date.now();
               resolve();
             };
             document.addEventListener('visibilitychange', on);
@@ -150,9 +183,24 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
       setFailure(reason);
       setPhase('failed');
     };
+    // 操作の無い時間が続いたら、操作か「続きを読む」まで待ちを止める。
+    const awake = (): Promise<void> =>
+      first || Date.now() - lastActive.current < idleMs
+        ? Promise.resolve()
+        : new Promise((resolve) => {
+            setIdle(true);
+            const done = (): void => {
+              wake.current = null;
+              if (alive.current) setIdle(false);
+              resolve();
+            };
+            wake.current = done;
+            ctl.signal.addEventListener('abort', done, { once: true });
+          });
     void (async () => {
       while (!ctl.signal.aborted) {
         await visible();
+        await awake();
         if (ctl.signal.aborted) return;
         const began = Date.now();
         try {
@@ -194,7 +242,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
       alive.current = false;
       ctl.abort();
     };
-  }, [call, target.sessionId, target.speculative, gapMs]);
+  }, [call, target.sessionId, target.speculative, gapMs, idleMs]);
 
   // 送った文が会話の項目として到着したら、薄い仮の行を外す。
   useEffect(() => {
@@ -250,6 +298,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     if (!text || sending || textBytes(text) > PEER_CHAT_TEXT_MAX_BYTES) return;
     setSending(true);
     setNotice(null);
+    touch();
     const local: Local = { id: globalThis.crypto.randomUUID(), text, baseline: new Set(chat.items.map((i) => i.uuid)) };
     setLocals((ls) => [...ls, local]);
     setDraft('');
@@ -264,6 +313,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   };
 
   const answer = async (ask: PeerChatAsk, keys: string[], label: string, text?: string): Promise<'code-rejected' | void> => {
+    touch();
     setAnswering((a) => [...a, ask.askId]);
     setNotice(null);
     const r = await run({ t: 'answer', askId: ask.askId, keys, ...(text ? { text } : {}) });
@@ -277,7 +327,27 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const busy = chat.status === 'busy';
   const interrupt = async (): Promise<void> => {
     setNotice(null);
+    touch();
     await run({ t: 'interrupt' });
+  };
+
+  // メニュー（試作の案 A）：claude.ai で開く、アカウントの切り替え、停止。出せる項目が無ければボタンも出さない。
+  const rcUrl = target.rcUrl && isRemoteControlUrl(target.rcUrl) ? target.rcUrl : null;
+  const otherAccounts = (target.accounts ?? []).filter((a) => a !== chat.account);
+  const canSwitch = target.input && (target.agent ?? null) === null && (target.accounts ?? []).length > 1 && otherAccounts.length > 0;
+  const canStop = target.input && target.stop === true && chat.status !== null && chat.status !== 'stopped';
+  const hasMenu = rcUrl !== null || canSwitch || canStop;
+  const stopSession = async (): Promise<void> => {
+    setMenu('closed');
+    setNotice(null);
+    touch();
+    await run({ t: 'stop' });
+  };
+  const switchTo = async (account: string): Promise<void> => {
+    setMenu('closed');
+    setNotice(null);
+    touch();
+    await run({ t: 'switch-account', account });
   };
 
   const empty = phase === 'live' && chat.items.length === 0 && locals.length === 0;
@@ -298,16 +368,21 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
             {sub}
           </span>
         </div>
-        {target.input && busy ? (
-          <button type="button" className="chat-stop" onClick={() => void interrupt()}>
-            {peerChatJa['peerChat.composer.interrupt']}
-          </button>
-        ) : (
-          <span />
-        )}
+        <div className="chat-tools">
+          {target.input && busy && (
+            <button type="button" className="chat-icon chat-stop" aria-label={peerChatJa['peerChat.composer.interrupt']} onClick={() => void interrupt()}>
+              <span aria-hidden="true">■</span>
+            </button>
+          )}
+          {hasMenu && (
+            <button type="button" className="chat-icon chat-more" aria-label="メニュー" aria-haspopup="dialog" aria-expanded={menu !== 'closed'} onClick={() => { touch(); setMenu('main'); }}>
+              <span aria-hidden="true">⋯</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="chat-scroll" ref={scroller} onScroll={onScroll} data-testid="chat-scroll">
+      <div className="chat-scroll" ref={scroller} onScroll={onScroll} onWheel={touch} onTouchStart={touch} onTouchMove={touch} onKeyDown={touch} data-testid="chat-scroll">
         <div className="chat-items">
           {phase === 'loading' && <p className="chat-note m-fade">{peerChatJa['peerChat.log.loading']}</p>}
           {phase === 'failed' && <p className="chat-note m-fade" role="status">{refusalText(failure ?? 'other', target.deviceName)}</p>}
@@ -339,6 +414,11 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
               {l.text}
             </div>
           ))}
+          {idle && phase === 'live' && (
+            <button type="button" className="chat-more-read m-fade" onClick={touch}>
+              続きを読む
+            </button>
+          )}
         </div>
       </div>
 
@@ -359,7 +439,10 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
             aria-label={peerChatJa['peerChat.composer.label']}
             placeholder="返信"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              touch();
+            }}
             onInput={(e) => {
               const el = e.currentTarget;
               el.style.height = 'auto';
@@ -371,6 +454,40 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
           </button>
         </div>
       )}
+      <BottomSheet open={menu !== 'closed'} title={menu === 'accounts' ? 'アカウントを切り替え' : target.title || target.projectName} titleHidden={menu !== 'accounts'} onClose={() => setMenu('closed')}>
+        {/* 「アカウントを切り替え」を押すと、同じシートの中身を候補の一覧に差し替える（2026-12-03 に利用者が試作の案 A を選んだ）。 */}
+        {menu === 'accounts' ? (
+          <div className="chat-menu m-fade" key="accounts">
+            {(target.accounts ?? []).map((a) => (
+              <button key={a} type="button" className="chat-menu-it" disabled={a === chat.account} aria-current={a === chat.account ? 'true' : undefined} onClick={() => void switchTo(a)}>
+                <span className="ic" aria-hidden="true">{a === chat.account ? '✓' : ''}</span>
+                {a}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="chat-menu">
+            {rcUrl && (
+              <a className="chat-menu-it" href={rcUrl} target="_blank" rel="noopener noreferrer" onClick={() => setMenu('closed')}>
+                <span className="ic" aria-hidden="true">↗</span>
+                claude.ai で開く
+              </a>
+            )}
+            {canSwitch && (
+              <button type="button" className="chat-menu-it" onClick={() => setMenu('accounts')}>
+                <span className="ic" aria-hidden="true">⇄</span>
+                アカウントを切り替え
+              </button>
+            )}
+            {canStop && (
+              <button type="button" className="chat-menu-it danger" onClick={() => void stopSession()}>
+                <span className="ic" aria-hidden="true">■</span>
+                停止
+              </button>
+            )}
+          </div>
+        )}
+      </BottomSheet>
     </div>
   );
 }

@@ -291,7 +291,12 @@ export type PeerChatOp =
    * 会話を、元の PC の同じ名前のアカウントで再開し直す（動いていれば止めてから）。
    * アカウントの ID は PC ごとに違うので、名前で頼む。元の PC の既定のアカウントは変えない。
    */
-  | { t: 'switch-account'; account: string };
+  | { t: 'switch-account'; account: string }
+  /**
+   * 会話を止める（区切りを付けたときと同じ止め方。シェルのタブは残す）。
+   * スマホの会話のページのメニューの「停止」が使う。読む PC は受信箱の素の caps.chat.stop で名乗る。
+   */
+  | { t: 'stop' };
 
 /**
  * 頼み（封の中身）。
@@ -484,6 +489,8 @@ function readOp(v: unknown): PeerChatOp | null {
       return { t: 'commands' };
     case 'switch-account':
       return isStr(v.account) && v.account.length > 0 && v.account.length <= PEER_CHAT_ACCOUNT_MAX_CHARS ? { t: 'switch-account', account: v.account } : null;
+    case 'stop':
+      return { t: 'stop' };
     default:
       return null;
   }

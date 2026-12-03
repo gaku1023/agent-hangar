@@ -6,6 +6,8 @@ import { AccountTag } from './AccountTag.tsx';
 import { BottomSheet } from './BottomSheet.tsx';
 import { Reveal } from './Fold.tsx';
 import { openUrlOf } from './InboxScreen.tsx';
+import { chatTargetOfLaunch } from '../chatTarget.ts';
+import type { ChatTarget } from './ChatScreen.tsx';
 
 /** 始まったあと、会話の URL を受信箱の素から探して読み直しを頼む間隔と上限。 */
 export const URL_REFRESH_MS = 3_000;
@@ -88,6 +90,8 @@ type Props = {
   onReconnect: () => void;
   /** 受信箱を読み直してほしい。 */
   onWantRefresh: () => void;
+  /** 始まった会話を会話のページで開く（PC が caps.chat を持つとき）。 */
+  onOpenChat?: (target: ChatTarget) => void;
 };
 
 /**
@@ -95,7 +99,7 @@ type Props = {
  * 始まったら会話のカードを出し、受信箱の素に会話の URL が来たら開くリンクにする。
  * 閉じても依頼は続く（呼び手が持つ）。
  */
-export function LaunchSheet({ spec, state, view, open, onClose, onRetry, onReconnect, onWantRefresh }: Props): ReactNode {
+export function LaunchSheet({ spec, state, view, open, onClose, onRetry, onReconnect, onWantRefresh, onOpenChat }: Props): ReactNode {
   const steps = stepsOf(state);
   const sessionId = state.kind === 'started' ? state.sessionId : null;
   const row = sessionId ? findRow(view, sessionId) : null;
@@ -103,11 +107,16 @@ export function LaunchSheet({ spec, state, view, open, onClose, onRetry, onRecon
   const hasUrl = url !== null;
   // opencode と Codex には Remote Control が無いので、開くボタンを出さず、URL も待たない（一覧のその行がリンクでないのと同じ）。
   const opencode = spec.payload.agent === 'opencode' || spec.payload.agent === 'codex';
+  // PC が会話のページに答えるなら、URL を待たずにページで開く（Remote Control はページのメニューから開く）。
+  const chat =
+    sessionId && onOpenChat
+      ? chatTargetOfLaunch(view, { sessionId, deviceId: spec.targetDevice, deviceName: spec.pcName, projectName: spec.projectName ?? 'クイックセッション', title: state.kind === 'started' ? state.title : '', agent: spec.payload.agent && spec.payload.agent !== 'claude-code' ? spec.payload.agent : null })
+      : null;
 
   // 始まったあと、URL が来るまで受信箱を読み直してもらう。
   const want = useRef(onWantRefresh);
   want.current = onWantRefresh;
-  const gaveUp = useGaveUp(open && sessionId !== null && !hasUrl && !opencode, sessionId, () => want.current());
+  const gaveUp = useGaveUp(open && sessionId !== null && !hasUrl && !opencode && !chat, sessionId, () => want.current());
 
   const bad = state.kind === 'failed' || state.kind === 'unpaired';
   return (
@@ -151,7 +160,11 @@ export function LaunchSheet({ spec, state, view, open, onClose, onRetry, onRecon
                   <p className="intent">意図：{row.intent.trim()}</p>
                 </Reveal>
               )}
-              {opencode ? null : url ? (
+              {chat ? (
+                <button type="button" className="ns-start sm" onClick={() => onOpenChat?.(chat)}>
+                  開く ›
+                </button>
+              ) : opencode ? null : url ? (
                 <a className="ns-start sm" href={openUrlOf(url)} target="_blank" rel="noopener noreferrer">
                   開く ›
                 </a>
