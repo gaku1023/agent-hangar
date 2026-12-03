@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aadAsk, aadPhoneChat, aadPhoneChatReply, open, PEER_CHAT_REPLY_SEALED_MAX, peerChatExpiresAt, seal, type PeerChatReply, type PeerChatRequest } from '@agent-hangar/shared';
+import { aadAsk, aadImage, aadPhoneChat, aadPhoneChatReply, MOBILE_IMAGE_MAX_BYTES, open, PEER_CHAT_REPLY_SEALED_MAX, peerChatExpiresAt, seal, sealBytes, type PeerChatReply, type PeerChatRequest } from '@agent-hangar/shared';
 import { fixedPhoneKeys, PHONE_KEY_1, PHONE_KEY_2, phoneCryptoKey } from '../../test/phoneKeys.ts';
 import type { PeerChatSender } from '../peer/chat/hostTypes.ts';
 import { createPhoneChatEntry, type PhoneChatHost } from './chatHost.ts';
@@ -38,6 +38,48 @@ function setup(reply?: PeerChatReply) {
   const entry = createPhoneChatEntry({ deviceId: 'pc-a', phoneKeys: fixedPhoneKeys({ 1: PHONE_KEY_1, 2: PHONE_KEY_2 }), host: () => host, phoneName: (id) => (id === 'phone-1' ? 'iPhone' : null) });
   return { host, entry };
 }
+
+describe('スマホの会話の送信の画像（互換の版 14）', () => {
+  it('送り主に画像の口を付け、get は置き場から取ってフレームの世代の M と aadImage で開け、drop は置き場を消す', async () => {
+    const host = fakeHost();
+    const key = await phoneCryptoKey(PHONE_KEY_1);
+    const sealedImg = await sealBytes(key, aadImage('b-1', 2), new Uint8Array([1, 2, 3]));
+    const gets: string[] = [];
+    const drops: string[] = [];
+    const entry = createPhoneChatEntry({
+      deviceId: 'pc-a', phoneKeys: fixedPhoneKeys({ 1: PHONE_KEY_1 }), host: () => host, phoneName: () => null,
+      blobs: () => ({ get: async (phone, id, n) => { gets.push(`${phone}:${id}/${n}`); return sealedImg; }, drop: async (phone, id) => { drops.push(`${phone}:${id}`); } }),
+    });
+    await entry.handle(await frame('c-1'));
+    const images = host.seen[0]!.sender.images!;
+    expect([...await images.get('b-1', 2)]).toEqual([1, 2, 3]);
+    expect(gets).toEqual(['phone-1:b-1/2']);
+    // 別の番号の AAD では開けない。
+    await expect(images.get('b-1', 1)).rejects.toBeTruthy();
+    await images.drop('b-1');
+    expect(drops).toEqual(['phone-1:b-1']);
+  });
+
+  it('封が 1 枚の上限と封の分を超えていれば、開かずに投げる', async () => {
+    const host = fakeHost();
+    const entry = createPhoneChatEntry({
+      deviceId: 'pc-a', phoneKeys: fixedPhoneKeys({ 1: PHONE_KEY_1 }), host: () => host, phoneName: () => null,
+      blobs: () => ({ get: async () => new Uint8Array(MOBILE_IMAGE_MAX_BYTES + 29), drop: async () => {} }),
+    });
+    await entry.handle(await frame('c-1'));
+    await expect(host.seen[0]!.sender.images!.get('b-1', 0)).rejects.toBeTruthy();
+  });
+
+  it('画像の口が無ければ（古い Worker）、送り主に画像の口を付けない', async () => {
+    const { host, entry } = setup();
+    await entry.handle(await frame('c-1'));
+    expect(host.seen[0]!.sender.images).toBeUndefined();
+    const none = fakeHost();
+    const e2 = createPhoneChatEntry({ deviceId: 'pc-a', phoneKeys: fixedPhoneKeys({ 1: PHONE_KEY_1 }), host: () => none, phoneName: () => null, blobs: () => null });
+    await e2.handle(await frame('c-2'));
+    expect(none.seen[0]!.sender.images).toBeUndefined();
+  });
+});
 
 describe('スマホの会話の頼みの入口', () => {
   it('M で開いて宿主へ渡し、答えを同じ世代の M と aadPhoneChatReply で封じる。送り主はスマホで、名前は名簿から引く', async () => {

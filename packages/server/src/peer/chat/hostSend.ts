@@ -3,7 +3,7 @@ import { MOBILE_IMAGE_MAX_BYTES, openPeerChatBlob, PEER_CHAT_BLOB_MAX_BYTES, PEE
 import { pruneDrops, saveDrop } from '../../prompt/drops.ts';
 import { inputEmptyFor } from './inputBox.ts';
 import type { ChatView } from './hostView.ts';
-import type { PeerChatHostDeps } from './hostTypes.ts';
+import type { PeerChatHostDeps, PeerChatPhoneImages } from './hostTypes.ts';
 import type { PeerQueue } from './queue.ts';
 
 /**
@@ -28,6 +28,16 @@ import type { PeerQueue } from './queue.ts';
 export const RESUME_READY_MS = 15_000;
 const READY_STEP_MS = 100;
 const IMAGE_EXT: Readonly<Record<PeerBlobRef['mime'], string>> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+/**
+ * 画像の取り先。
+ * PC どうしの頼みは鍵の束（PeerKeyring）で、画像は /peer/blobs/<頼みの askId>/<n> にある。
+ * スマホの頼みは PhoneImageRoute で、画像は /m/blobs/<blobId>/<n> にある（互換の版 14）。
+ * null は鍵の束も画像の口も無い頼みで、画像が付いていれば断る。
+ */
+export type PhoneImageRoute = { images: PeerChatPhoneImages | undefined; blobId: string | undefined };
+export type ImageSource = PeerKeyring | PhoneImageRoute | null;
+const isPhoneRoute = (src: ImageSource): src is PhoneImageRoute => src !== null && 'blobId' in src;
 
 type Refuse = Extract<PeerChatReply, { ok: false }>;
 const refuse = (reason: Refuse['reason']): Refuse => ({ ok: false, reason });
@@ -75,15 +85,55 @@ async function placeImages(s: SendDeps, ring: PeerKeyring, askId: string, from: 
 }
 
 /**
+ * スマホの画像を取って drops に置く（中身は route.images.get が開けて返す）。
+ * 1 枚でも欠ければ、置いた分を消して理由を返す。
+ */
+async function placePhoneImages(s: SendDeps, images: PeerChatPhoneImages, blobId: string, refs: PeerBlobRef[]): Promise<{ paths: string[] } | { reason: 'too-large' | 'expired' }> {
+  const { deps } = s;
+  const saved: string[] = [];
+  const discard = (): void => removeFiles(saved.splice(0));
+  try {
+    pruneDrops(deps.dropsDir, deps.now());
+    for (const r of refs) {
+      const bytes = await images.get(blobId, r.n);
+      if (bytes.byteLength > MOBILE_IMAGE_MAX_BYTES) { discard(); return { reason: 'too-large' }; }
+      saved.push(saveDrop(deps.dropsDir, `phone-chat-${r.n + 1}.${IMAGE_EXT[r.mime]}`, bytes, deps.now()).path);
+    }
+    return { paths: saved };
+  } catch (e) {
+    discard();
+    console.error('[peer-chat] could not fetch the phone images', e instanceof Error ? e.constructor.name : typeof e);
+    return { reason: 'expired' };
+  }
+}
+
+/**
  * 画像を取る（無ければ何もしない）。
  * 取れなければ断りを返す。
  */
-async function stageImages(s: SendDeps, ring: PeerKeyring | null, askId: string, from: string, images: PeerBlobRef[]): Promise<{ paths: string[] } | Refuse> {
+async function stageImages(s: SendDeps, src: ImageSource, askId: string, from: string, images: PeerBlobRef[]): Promise<{ paths: string[] } | Refuse> {
   if (images.length === 0) return { paths: [] };
-  // 鍵の束が無い（スマホの頼み）なら画像を開けない。スマホの入口は画像の付いた頼みを先に断るので、ここへは来ない。
-  if (!ring) return refuse('too-large');
-  const placed = await placeImages(s, ring, askId, from, images);
+  // 鍵の束も画像の口も無い、置き場の ID（blobId）の無いスマホの頼みは、画像を開けない。
+  if (src === null) return refuse('too-large');
+  if (isPhoneRoute(src)) {
+    if (!src.images || src.blobId === undefined) return refuse('too-large');
+    const placed = await placePhoneImages(s, src.images, src.blobId, images);
+    return 'reason' in placed ? refuse(placed.reason) : { paths: placed.paths };
+  }
+  const placed = await placeImages(s, src, askId, from, images);
   return 'reason' in placed ? refuse(placed.reason) : { paths: placed.paths };
+}
+
+/**
+ * スマホの画像を添えた文がキューに入ったら、置き場を消す（失敗は捨てる。24 時間の掃除が消す）。
+ * 断ったときは消さない（スマホが同じ置き場のまま送り直せるように）。
+ */
+function dropPhoneBlobs(src: ImageSource, images: PeerBlobRef[], reply: PeerChatReply): PeerChatReply {
+  if (reply.ok && images.length > 0 && isPhoneRoute(src) && src.images && src.blobId !== undefined) {
+    const blobId = src.blobId;
+    void src.images.drop(blobId).catch((e: unknown) => console.error('[peer-chat] could not drop the phone images', e instanceof Error ? e.constructor.name : typeof e));
+  }
+  return reply;
 }
 
 /**
@@ -125,18 +175,18 @@ async function bounded(s: SendDeps, waitMs: number | undefined, work: (late: () 
  * 画像を置き、文をキューに入れる。
  * 待ちを過ぎていたら、キューに入れず画像を消して expired。
  */
-async function enqueue(s: SendDeps, ring: PeerKeyring | null, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], late: () => boolean): Promise<PeerChatReply> {
-  const staged = await stageImages(s, ring, askId, from.deviceId, images);
+async function enqueue(s: SendDeps, src: ImageSource, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], late: () => boolean): Promise<PeerChatReply> {
+  const staged = await stageImages(s, src, askId, from.deviceId, images);
   if ('ok' in staged) return staged;
   if (late()) { removeFiles(staged.paths); return refuse('expired'); }
   return commit(s, sessionId, from, text, images, staged.paths);
 }
 
-export async function sendOp(s: SendDeps, ring: PeerKeyring | null, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], waitMs?: number): Promise<PeerChatReply> {
+export async function sendOp(s: SendDeps, src: ImageSource, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], waitMs?: number): Promise<PeerChatReply> {
   // 止まった会話に預けても、いつ動き出すか分からない。
   // 再開して送るは resume-send で頼む。
   if (!s.deps.run(sessionId)) return refuse('session-unknown');
-  return bounded(s, waitMs, (late) => enqueue(s, ring, sessionId, askId, from, text, images, late));
+  return dropPhoneBlobs(src, images, await bounded(s, waitMs, (late) => enqueue(s, src, sessionId, askId, from, text, images, late)));
 }
 
 /**
@@ -171,11 +221,15 @@ async function ready(s: SendDeps, sessionId: string): Promise<boolean> {
  * 画面は現れたが、まだ入力欄が空でない（起動の確認など）ときは、キューに入れる（空いたら渡す。
  * 10 分で捨てる）。
  */
-export async function resumeSendOp(s: SendDeps, ring: PeerKeyring | null, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], waitMs?: number): Promise<PeerChatReply> {
+export async function resumeSendOp(s: SendDeps, src: ImageSource, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], waitMs?: number): Promise<PeerChatReply> {
+  return dropPhoneBlobs(src, images, await resumeSend(s, src, sessionId, askId, from, text, images, waitMs));
+}
+
+async function resumeSend(s: SendDeps, src: ImageSource, sessionId: string, askId: string, from: PeerChatDevice, text: string, images: PeerBlobRef[], waitMs?: number): Promise<PeerChatReply> {
   const { deps } = s;
-  if (deps.run(sessionId)) return bounded(s, waitMs, (late) => enqueue(s, ring, sessionId, askId, from, text, images, late));
+  if (deps.run(sessionId)) return bounded(s, waitMs, (late) => enqueue(s, src, sessionId, askId, from, text, images, late));
   return bounded(s, waitMs, async (late) => {
-    const staged = await stageImages(s, ring, askId, from.deviceId, images);
+    const staged = await stageImages(s, src, askId, from.deviceId, images);
     if ('ok' in staged) return staged;
     const { paths } = staged;
     const giveUp = (reason: 'expired' | 'resume-failed'): PeerChatReply => { removeFiles(paths); return refuse(reason); };

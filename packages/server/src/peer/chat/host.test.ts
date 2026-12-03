@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   deriveEpochKeys,
+  MOBILE_IMAGE_MAX_BYTES,
   PEER_CHAT_BLOB_MAX_BYTES,
   PEER_CHAT_COMMAND_DESCRIPTION_MAX,
   PEER_CHAT_COMMANDS_BYTES_MAX,
@@ -27,7 +28,7 @@ import { OPENCODE_EMPTY_AFTER_TURN, OPENCODE_TYPED } from './inputBox.opencode.f
 import { EDIT_SUBDIR } from './fileDialogs.fixtures.ts';
 import { createPeerChatHost, type PeerChatHost } from './host.ts';
 import { toPeerChatAsk, type AgentAskPort, type AgentAskQuestion, type AgentAskReply, type AgentPendingAsk } from '../../agent/pendingAsk.ts';
-import type { HostPane, HostSession, PeerChatHostDeps, PeerChatHostEvent } from './hostTypes.ts';
+import type { HostPane, HostSession, PeerChatHostDeps, PeerChatHostEvent, PeerChatSender } from './hostTypes.ts';
 
 // ---- 偽の世界 ----
 
@@ -142,10 +143,10 @@ async function setup(o: Partial<World> & { deps?: Partial<PeerChatHostDeps> } = 
     return { frame, reply: await openPeerChatReply(ring, route, frame.sealed) };
   }
   /** スマホの入口（mobile/chatHost.ts）と同じ道で、開けた頼みを渡す。封は試験では省く（中身をそのまま渡し、答えを JSON で返す）。 */
-  async function askPhone(op: PeerChatOp, over: { from?: string; sessionId?: string; id?: string } = {}): Promise<PeerChatReply> {
+  async function askPhone(op: PeerChatOp, over: { from?: string; sessionId?: string; id?: string; images?: PeerChatSender['images'] } = {}): Promise<PeerChatReply> {
     const id = over.id ?? `phone-ask-${++seq}`;
     const from = over.from ?? 'phone-1';
-    const out = await host.handleRequest({ id: from, kind: 'phone', name: 'iPhone' }, id, async () => ({ v: 1, askId: id, expiresAt: peerChatExpiresAt(Date.now()), sessionId: over.sessionId ?? 's1', op }), async (r) => JSON.stringify(r));
+    const out = await host.handleRequest({ id: from, kind: 'phone', name: 'iPhone', ...(over.images ? { images: over.images } : {}) }, id, async () => ({ v: 1, askId: id, expiresAt: peerChatExpiresAt(Date.now()), sessionId: over.sessionId ?? 's1', op }), async (r) => JSON.stringify(r));
     if (out === null) throw new Error('no reply');
     return JSON.parse(out) as PeerChatReply;
   }
@@ -1175,10 +1176,83 @@ describe('PeerChatHost: 送り主ごとの入り切り（スマホと PC）', ()
     expect(s.w.sent).toEqual([]);
   });
 
-  it('スマホからの画像は受けない（最初は文だけ）', async () => {
+  /** スマホの画像の口の偽物。get は開けた中身を返し、drop は消した置き場の ID を積む。 */
+  const phoneImages = (blobs: Record<string, Uint8Array>) => {
+    const dropped: string[] = [];
+    const gets: string[] = [];
+    const images: NonNullable<PeerChatSender['images']> = {
+      get: async (blobId, i) => {
+        gets.push(`${blobId}/${i}`);
+        const b = blobs[`${blobId}/${i}`];
+        if (!b) throw new Error('404');
+        return b;
+      },
+      drop: async (blobId) => { dropped.push(blobId); },
+    };
+    return { images, dropped, gets };
+  };
+  const png = (i: number) => ({ n: i, mime: 'image/png' as const, bytes: 3 });
+
+  it('スマホの画像は置き場の ID（blobId）から取って drops に置き、パスを文の末尾に足して渡し、置き場を消す', async () => {
     const s = await setup();
-    expect(await s.askPhone(send('pic', [{ n: 0, mime: 'image/png', bytes: 10 }]))).toEqual({ ok: false, reason: 'too-large' });
+    const p = phoneImages({ 'b-1/0': new Uint8Array([1, 2, 3]), 'b-1/1': new Uint8Array([4, 5]) });
+    const r = await s.askPhone({ t: 'send', text: 'look', images: [png(0), png(1)], blobId: 'b-1' }, { images: p.images });
+    expect(r.ok).toBe(true);
+    await settle(() => s.w.sent.length === 1);
+    const files = fs.readdirSync(s.dropsDir).sort();
+    expect(files).toHaveLength(2);
+    for (const f of files) expect(f).toMatch(/phone-chat-[12]\.png$/);
+    expect(s.w.sent[0]).toContain('look');
+    for (const f of files) expect(s.w.sent[0]).toContain(path.join(s.dropsDir, f));
+    expect(p.gets).toEqual(['b-1/0', 'b-1/1']);
+    await settle(() => p.dropped.length === 1);
+    expect(p.dropped).toEqual(['b-1']);
+  });
+
+  it('止まった会話への resume-send でも、スマホの画像を置いて渡す', async () => {
+    const s = await setup({ run: null });
+    const p = phoneImages({ 'b-2/0': new Uint8Array([9]) });
+    const r = await s.askPhone({ t: 'resume-send', text: 'wake', images: [png(0)], blobId: 'b-2' }, { images: p.images });
+    expect(r.ok).toBe(true);
+    await settle(() => s.w.sent.length === 1);
+    expect(s.w.sent[0]).toContain('wake');
+    expect(s.w.sent[0]).toMatch(/phone-chat-1\.png/);
+  });
+
+  it('blobId の無いスマホの画像、画像の口の無い送り主は too-large で断る', async () => {
+    const s = await setup();
+    const p = phoneImages({ 'b-1/0': new Uint8Array([1]) });
+    expect(await s.askPhone(send('pic', [png(0)]), { images: p.images })).toEqual({ ok: false, reason: 'too-large' });
+    expect(await s.askPhone({ t: 'send', text: 'pic', images: [png(0)], blobId: 'b-1' })).toEqual({ ok: false, reason: 'too-large' });
     expect(s.w.sent).toEqual([]);
+    expect(p.gets).toEqual([]);
+  });
+
+  it('スマホの画像が 1 枚でも取れなければ、置いた分を消し、何もキューに入れずに expired で断る（置き場は消さない）', async () => {
+    const s = await setup();
+    const p = phoneImages({ 'b-3/0': new Uint8Array([1]) });
+    const r = await s.askPhone({ t: 'send', text: 'two', images: [png(0), png(1)], blobId: 'b-3' }, { images: p.images });
+    expect(r).toEqual({ ok: false, reason: 'expired' });
+    expect(fs.readdirSync(s.dropsDir)).toEqual([]);
+    expect(s.w.sent).toEqual([]);
+    expect(s.state(await s.ask(tailOp())).queued).toEqual([]);
+    expect(p.dropped).toEqual([]);
+  });
+
+  it('開けたスマホの画像が 1 枚の上限を超えれば too-large で断る', async () => {
+    const s = await setup();
+    const p = phoneImages({ 'b-4/0': new Uint8Array(MOBILE_IMAGE_MAX_BYTES + 1) });
+    expect(await s.askPhone({ t: 'send', text: 'big', images: [png(0)], blobId: 'b-4' }, { images: p.images })).toEqual({ ok: false, reason: 'too-large' });
+    expect(fs.readdirSync(s.dropsDir)).toEqual([]);
+  });
+
+  it('PC どうしの頼みの blobId は使わず、今までどおり頼みの askId で /peer/blobs から取る', async () => {
+    const s = await setup();
+    s.w.blobs.set('pc-ask/0', await sealPeerChatBlob(s.ring, { requestId: 'pc-ask', from: 'pc-b', to: 'pc-a' }, 0, new Uint8Array([7])));
+    const r = await s.ask({ t: 'send', text: 'pc', images: [png(0)], blobId: 'other' }, { id: 'pc-ask' });
+    expect(r.ok).toBe(true);
+    await settle(() => s.w.sent.length === 1);
+    expect(s.w.sent[0]).toMatch(/peer-1\.png/);
   });
 });
 

@@ -22,6 +22,7 @@ import { E2eOpenError } from './e2e/seal.ts';
 import { openBytes, sealBytes } from './mobileCrypto.ts';
 import type { LiveAsideDto, LiveDigestDto, PermissionAskDto, PromptCommandDto, PromptCommandSource, SessionActivityDto, SessionLimitDto, WaitKind } from './api.ts';
 import { MOBILE_IMAGE_MAX_BYTES, MOBILE_IMAGES_PER_LAUNCH, MOBILE_REPLY_MAX_BYTES, type MobileImageRef } from './mobile.ts';
+import { isSafeKeyId } from './cloud.ts';
 
 /**
  * ほかの PC からの送信（send、answer、interrupt、resume-send）を受けるか（設定 peerChatAcceptFromPeers）。
@@ -277,10 +278,14 @@ export type PeerChatOp =
    * 元の PC は、画像の取り込みと再開を含む全体をこの長さに収め、過ぎたら expired で断って何も保留しない（頼み主が諦めたあとで預けて、二重に渡さないため）。
    * 省くと PEER_CHAT_SEND_WAIT_DEFAULT_MS。
    */
-  | { t: 'send'; text: string; images: PeerBlobRef[]; waitMs?: number }
+  /**
+   * blobId はスマホだけが付ける（互換の版 14）。スマホの画像は /m/blobs/<blobId>/<n> に、スマホ用の鍵と aadImage(blobId, n) で封じて置く。
+   * PC どうしの頼みは付けず、画像は /peer/blobs/<頼みの askId>/<n> に置く。
+   */
+  | { t: 'send'; text: string; images: PeerBlobRef[]; waitMs?: number; blobId?: string }
   | { t: 'answer'; askId: string; keys: string[]; text?: string }
   | { t: 'interrupt' }
-  | { t: 'resume-send'; text: string; images: PeerBlobRef[]; waitMs?: number }
+  | { t: 'resume-send'; text: string; images: PeerBlobRef[]; waitMs?: number; blobId?: string }
   | { t: 'cancel'; queueId: string }
   /** 預けた文を、走っているターンを中断（Escape）してから渡す。送った PC だけができる。 */
   | { t: 'rush'; queueId: string }
@@ -430,6 +435,9 @@ export const aadPeerChatReply = (epoch: number, r: PeerRoute): string => JSON.st
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isId = (v: unknown): v is string => isStr(v) && v.length > 0 && v.length <= PEER_CHAT_ID_MAX_CHARS;
+/** スマホの画像の置き場の ID（Worker の /m/blobs の依頼の ID と同じ形。64 字まで、R2 の鍵に入れてよい形）。 */
+const PEER_CHAT_BLOB_ID_MAX_CHARS = 64;
+const isBlobId = (v: unknown): v is string => isStr(v) && v.length <= PEER_CHAT_BLOB_ID_MAX_CHARS && isSafeKeyId(v);
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isNat = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -469,7 +477,10 @@ function readOp(v: unknown): PeerChatOp | null {
       const images = readImages(v.images);
       if (!isStr(v.text) || !images) return null;
       if (v.waitMs !== undefined && (!isNat(v.waitMs) || v.waitMs > PEER_CHAT_WAIT_MAX_MS)) return null;
-      return v.waitMs === undefined ? { t: v.t, text: v.text, images } : { t: v.t, text: v.text, images, waitMs: v.waitMs };
+      if (v.blobId !== undefined && !isBlobId(v.blobId)) return null;
+      const out: Extract<PeerChatOp, { t: 'send' | 'resume-send' }> = v.waitMs === undefined ? { t: v.t, text: v.text, images } : { t: v.t, text: v.text, images, waitMs: v.waitMs };
+      if (v.blobId !== undefined) out.blobId = v.blobId;
+      return out;
     }
     case 'answer': {
       if (!isId(v.askId) || !Array.isArray(v.keys) || v.keys.length > PEER_CHAT_KEYS_MAX || !optStr(v.text)) return null;

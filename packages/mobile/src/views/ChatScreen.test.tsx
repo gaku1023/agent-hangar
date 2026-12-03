@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import type { PeerChatAsk, PeerChatItem, PeerChatOp, PeerChatReply, PeerChatState } from '@agent-hangar/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatError } from '../chat.ts';
+import type { PutImage, Shrink } from '../images.ts';
 import { at1, makeKey } from '../test/fixtures.ts';
 import { ChatScreen, type ChatTarget } from './ChatScreen.tsx';
 
@@ -594,6 +595,95 @@ describe('ChatScreen', () => {
       await waitFor(() => expect(box.value).toBe('消える文'));
       expect(screen.queryByText('消える文', { selector: '.pending' })).toBeNull();
     });
+  });
+});
+
+describe('ChatScreen の画像の添付（段 4、試作の案 A）', () => {
+  type Put = { blobId: string; n: number; resolve: () => void; reject: (e: unknown) => void };
+  let puts: Put[];
+  const putImage: PutImage = (_p, _k, blobId, n) => new Promise<void>((resolve, reject) => puts.push({ blobId, n, resolve, reject }));
+  const shrink: Shrink = async (f) => ({ data: new Uint8Array(await f.arrayBuffer()), mime: 'image/jpeg' });
+
+  beforeEach(() => {
+    puts = [];
+    vi.stubGlobal('URL', Object.assign(Object.create(URL), { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const showWith = (f: ReturnType<typeof fake>, t: ChatTarget) => show(f, t, { deps: { call: (op) => f.call(op), gapMs: 10, putImage, shrink } });
+  const box = () => screen.getByRole('textbox', { name: 'メッセージ' });
+  const sendButton = () => screen.getByRole('button', { name: '送る' }) as HTMLButtonElement;
+  async function attach(name: string): Promise<void> {
+    const before = puts.length;
+    fireEvent.focus(box());
+    fireEvent.click(await screen.findByRole('button', { name: '画像を添付' }));
+    const dlg = await screen.findByRole('dialog', { name: '画像を添付' });
+    fireEvent.change(within(dlg).getByLabelText(/写真ライブラリ/), { target: { files: [new File([new Uint8Array(7)], name, { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(puts.length).toBe(before + 1));
+  }
+  const sendOps = (f: ReturnType<typeof fake>) => f.ops.filter((o) => o.t === 'send' || o.t === 'resume-send') as Extract<PeerChatOp, { t: 'send' }>[];
+
+  it('caps.chat.images の無い PC では、入力中も添付の ＋ を出さない', async () => {
+    await showWith(fake(state([as('a1', 'x')])), target());
+    await screen.findByText('x');
+    fireEvent.focus(box());
+    expect(screen.queryByRole('button', { name: '画像を添付' })).toBeNull();
+  });
+
+  it('置き終えた画像を置き場の ID（blobId）と一緒に送り、送れたらサムネイルを外し、次は別の置き場にする', async () => {
+    const f = fake(state([as('a1', 'x')]), () => ({ ok: true, queueId: 'q-1' }));
+    await showWith(f, target({ images: true }));
+    await screen.findByText('x');
+    await attach('a.jpg');
+    fireEvent.change(box(), { target: { value: 'この画像' } });
+    // 置いている間は送れない。
+    expect(sendButton().disabled).toBe(true);
+    await act(async () => puts[0]!.resolve());
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(sendOps(f)).toHaveLength(1));
+    expect(sendOps(f)[0]).toMatchObject({ t: 'send', text: 'この画像', images: [{ n: 0, mime: 'image/jpeg', bytes: 7 }], blobId: puts[0]!.blobId });
+    await waitFor(() => expect(screen.queryByRole('list', { name: '添付した画像' })).toBeNull());
+    await attach('b.jpg');
+    expect(puts[1]!.blobId).not.toBe(puts[0]!.blobId);
+  });
+
+  it('画像だけでも送れる。断られたらサムネイルを残し、同じ置き場のまま送り直せる', async () => {
+    let n = 0;
+    const f = fake(state([as('a1', 'x')]), () => (++n === 1 ? { ok: false, reason: 'expired' } : { ok: true, queueId: 'q-1' }));
+    await showWith(f, target({ images: true }));
+    await screen.findByText('x');
+    await attach('a.jpg');
+    await act(async () => puts[0]!.resolve());
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(sendOps(f)).toHaveLength(1));
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
+    expect(screen.getByRole('list', { name: '添付した画像' })).toBeTruthy();
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(sendOps(f)).toHaveLength(2));
+    expect(sendOps(f)[1]).toMatchObject({ text: '', blobId: sendOps(f)[0]!.blobId, images: [{ n: 0 }] });
+  });
+
+  it('PC が足した画像のパスの行は出さず、画像の印を枚数だけ出す。仮の吹き出しは到着で外れる', async () => {
+    let items: PeerChatItem[] = [as('a1', 'x')];
+    const f = fake(() => state(items), () => ({ ok: true, queueId: 'q-1' }));
+    await showWith(f, target({ images: true }));
+    await screen.findByText('x');
+    await attach('a.jpg');
+    await act(async () => puts[0]!.resolve());
+    fireEvent.change(box(), { target: { value: '見て' } });
+    await waitFor(() => expect(sendButton().disabled).toBe(false));
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(document.querySelector('.it-user.pending .it-ims img')).toBeTruthy());
+    items = [...items, user('u2', '見て\n\n/Users/me/.agent-hangar/drops/1-0-phone-chat-1.jpg')];
+    await waitFor(() => expect(document.querySelector('.it-user.pending')).toBeNull());
+    const bubble = document.querySelector('.it-user') as HTMLElement;
+    expect(bubble.textContent).toContain('見て');
+    expect(bubble.textContent).not.toContain('drops');
+    expect(within(bubble).getAllByRole('img', { name: '画像' })).toHaveLength(1);
   });
 });
 

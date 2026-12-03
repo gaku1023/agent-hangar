@@ -816,6 +816,27 @@ describe('PC の一覧と解除', () => {
     expect(bad.calls).toHaveLength(0);
   });
 
+  it('getMobileBlob に from を渡すと ?from=<スマホ> を付ける（会話の送信の画像、互換の版 14）。形の違う from は投げる', async () => {
+    const bytes = new Uint8Array([5, 6]);
+    const f = fakeFetch(() => new Response(bytes, { status: 200, headers: { 'content-type': 'application/octet-stream', 'x-hangar-compat': String(COMPAT_VERSION) } }));
+    const c = new HttpCloudClient({ url: 'https://w.example', token: 'tok', fetch: f.fetch });
+    expect([...await c.getMobileBlob('b-1', 1, 'phone-1')]).toEqual([5, 6]);
+    expect(f.calls[0]!.url).toBe('https://w.example/m/blobs/b-1/1?from=phone-1');
+    await expect(c.getMobileBlob('b-1', 1, '../x')).rejects.toMatchObject({ status: 400 });
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it('deleteMobileBlobs は DELETE /m/blobs/<ID>?from=<スマホ> を打つ。形の違う ID は外へ出さない', async () => {
+    const f = fakeFetch(() => json({ ok: true }));
+    const c = new HttpCloudClient({ url: 'https://w.example', token: 'tok', fetch: f.fetch });
+    await c.deleteMobileBlobs('b-1', 'phone-1');
+    expect(f.calls[0]!.url).toBe('https://w.example/m/blobs/b-1?from=phone-1');
+    expect(f.calls[0]!.init.method).toBe('DELETE');
+    await expect(c.deleteMobileBlobs('../x', 'phone-1')).rejects.toMatchObject({ status: 400 });
+    await expect(c.deleteMobileBlobs('b-1', 'a/b')).rejects.toMatchObject({ status: 400 });
+    expect(f.calls).toHaveLength(1);
+  });
+
   it('getPeerBlob は GET /peer/blobs/<askId>/<番号>?from=<PC> のバイト列をそのまま返す。404 と形の違う ID は投げる', async () => {
     const bytes = new Uint8Array([0, 1, 2, 250]);
     const f = fakeFetch(() => new Response(bytes, { status: 200, headers: { 'content-type': 'application/octet-stream', 'x-hangar-compat': String(COMPAT_VERSION) } }));

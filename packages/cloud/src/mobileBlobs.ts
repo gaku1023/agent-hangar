@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { MOBILE_IMAGE_MAX_BYTES, MOBILE_IMAGES_PER_LAUNCH, PEER_CHAT_BLOB_MAX_BYTES, MOBILE_IMAGES_PER_PHONE, isSafeKeyId } from '@agent-hangar/shared';
-import { authMiddleware, requireKind } from './auth.ts';
+import { authMiddleware, LIVE_PHONE_SQL, requireKind } from './auth.ts';
 import type { Env, Vars } from './env.ts';
 
 /**
@@ -136,6 +136,17 @@ peerBlobsApp.get('/:id/:n', async (c) => {
 
 export const blobsApp = new Hono<{ Bindings: Env; Variables: Vars }>();
 
+/** 解除されていないスマホの ID か。会話の送信の画像（?from=）を読む、消すときの確かめ。 */
+async function isLivePhone(db: D1Database, id: string): Promise<boolean> {
+  const now = Date.now();
+  return !!(await db.prepare(`select id from devices where id = ? and ${LIVE_PHONE_SQL}`).bind(id, now, now).first());
+}
+
+function blobResponse(obj: R2ObjectBody | null): Response {
+  if (!obj) return new Response(JSON.stringify({ error: 'not found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+  return new Response(obj.body, { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-length': String(obj.size) } });
+}
+
 /**
  * スマホが封をした画像を置く。本文は封をしたバイト列そのまま（application/octet-stream）。
  * 長さを名乗らない本文は 411、上限（MAX_BLOB_BYTES）を超える名乗りは本文を読まずに 413 で断る。
@@ -164,14 +175,33 @@ blobsApp.put('/:id/:n', authMiddleware(), requireKind('mobile'), async (c) => {
  * 宛先の PC が画像を読む。
  * 依頼の行が自分宛て（target_device が自分）で、受け取った（claimed）ときだけ読め、鍵は行の from_device から組む。
  * それ以外（ほかの PC、受け取る前、答えた後、無い依頼）は 404 である。スマホのトークンは 403。
+ * `?from=<スマホの ID>` を付けると（互換の版 14、会話の送信の画像）、依頼の行を見ずに、解除されていないそのスマホの下の画像を読む。
+ * 中身はスマホ用の鍵で封じてあり、その鍵は全部の PC が持つので、どの PC が読んでも守る境界は変わらない。
  */
 blobsApp.get('/:id/:n', authMiddleware(), requireKind('pc'), async (c) => {
   const id = c.req.param('id');
   const n = parseIndex(c.req.param('n'));
-  if (!isBlobLaunchId(id) || n === null) return c.json({ error: 'invalid key' }, 400);
+  const from = c.req.query('from');
+  if (!isBlobLaunchId(id) || n === null || (from !== undefined && !isBlobDeviceId(from))) return c.json({ error: 'invalid key' }, 400);
+  if (from !== undefined) {
+    if (!(await isLivePhone(c.env.DB, from))) return c.json({ error: 'not found' }, 404);
+    return blobResponse(await c.env.BUCKET.get(`${launchPrefix(from, id)}${n}`));
+  }
   const row = await c.env.DB.prepare("select from_device from launch_requests where id = ? and target_device = ? and status = 'claimed'").bind(id, c.get('device').id).first<{ from_device: string }>();
   if (!row) return c.json({ error: 'not found' }, 404);
-  const obj = await c.env.BUCKET.get(`${launchPrefix(row.from_device, id)}${n}`);
-  if (!obj) return c.json({ error: 'not found' }, 404);
-  return new Response(obj.body, { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-length': String(obj.size) } });
+  return blobResponse(await c.env.BUCKET.get(`${launchPrefix(row.from_device, id)}${n}`));
+});
+
+/**
+ * 会話の送信の画像（互換の版 14）を、受け取った PC が消す（DELETE /m/blobs/<ID>?from=<スマホの ID>）。
+ * 消すのはその ID の下の画像だけで、無くても 200 である。from が解除されていないスマホでなければ 404 で、何も消さない。
+ * 取り込みに失敗した画像も含め、消しそびれは 24 時間の掃除に任せる。
+ */
+blobsApp.delete('/:id', authMiddleware(), requireKind('pc'), async (c) => {
+  const id = c.req.param('id');
+  const from = c.req.query('from');
+  if (!isBlobLaunchId(id) || !isBlobDeviceId(from)) return c.json({ error: 'invalid key' }, 400);
+  if (!(await isLivePhone(c.env.DB, from))) return c.json({ error: 'not found' }, 404);
+  await deleteLaunchImages(c.env.BUCKET, from, id);
+  return c.json({ ok: true });
 });

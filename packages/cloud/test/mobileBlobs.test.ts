@@ -221,6 +221,66 @@ describe('GET /m/blobs/:id/:n（宛先の PC が読む）と答えでの削除',
   });
 });
 
+describe('GET /m/blobs/:id/:n?from=・DELETE /m/blobs/:id?from=（会話の送信の画像を PC が読み、消す。互換の版 14）', () => {
+  const getFrom = (token: string, id: string, n: number | string, from: string) => send(`/m/blobs/${id}/${n}?from=${encodeURIComponent(from)}`, { headers: auth(token) });
+  const delFrom = (token: string, id: string, from: string) => send(`/m/blobs/${id}?from=${encodeURIComponent(from)}`, { method: 'DELETE', headers: auth(token) });
+  const setup = async () => {
+    const pcA = await joinPc('pc-a');
+    const pcB = await joinPc('pc-b');
+    const phone = await joinPhone(pcA);
+    const body = Uint8Array.from({ length: 40 }, (_, i) => i * 5);
+    expect((await putBlob(phone.token, 'c-1', 0, body)).status).toBe(201);
+    return { pcA, pcB, phone, body };
+  };
+
+  it('依頼の行が無くても、解除されていないスマホの下の画像を本文そのままで読める（どの PC でも）', async () => {
+    const { pcA, pcB, phone, body } = await setup();
+    for (const pc of [pcA, pcB]) {
+      const r = await getFrom(pc, 'c-1', 0, phone.deviceId);
+      expect(r.status).toBe(200);
+      expect(r.headers.get('content-type')).toBe('application/octet-stream');
+      expect(new Uint8Array(await r.arrayBuffer())).toEqual(body);
+    }
+  });
+
+  it('置いていない番号、知らないスマホ、PC の ID は 404', async () => {
+    const { pcA, phone } = await setup();
+    expect((await getFrom(pcA, 'c-1', 1, phone.deviceId)).status).toBe(404);
+    expect((await getFrom(pcA, 'c-1', 0, 'phone-none')).status).toBe(404);
+    expect((await getFrom(pcA, 'c-1', 0, 'pc-b')).status).toBe(404);
+  });
+
+  it('解除したスマホの下は 404', async () => {
+    const { pcA, phone } = await setup();
+    expect((await post(phone.token, '/m/leave')).status).toBe(204);
+    expect((await getFrom(pcA, 'c-1', 0, phone.deviceId)).status).toBe(404);
+  });
+
+  it('スマホのトークンは 403、形の違う from・ID・番号は 400', async () => {
+    const { pcA, phone } = await setup();
+    expect((await getFrom(phone.token, 'c-1', 0, phone.deviceId)).status).toBe(403);
+    expect((await getFrom(pcA, 'c-1', 4, phone.deviceId)).status).toBe(400);
+    expect((await getFrom(pcA, 'a%2Fb', 0, phone.deviceId)).status).toBe(400);
+    expect((await getFrom(pcA, 'c-1', 0, 'a/b')).status).toBe(400);
+  });
+
+  it('DELETE はその ID の画像だけを消し、ほかの ID は残す。無くても 200', async () => {
+    const { pcA, phone } = await setup();
+    await putBlob(phone.token, 'c-1', 1);
+    await putBlob(phone.token, 'c-2', 0);
+    expect((await delFrom(pcA, 'c-1', phone.deviceId)).status).toBe(200);
+    expect(await keys('mobile/')).toEqual([`mobile/${phone.deviceId}/c-2/0`]);
+    expect((await delFrom(pcA, 'c-1', phone.deviceId)).status).toBe(200);
+  });
+
+  it('DELETE はスマホのトークンで 403、知らないスマホは 404 で何も消さない', async () => {
+    const { pcA, phone } = await setup();
+    expect((await delFrom(phone.token, 'c-1', phone.deviceId)).status).toBe(403);
+    expect((await delFrom(pcA, 'c-1', 'pc-b')).status).toBe(404);
+    expect(await keys('mobile/')).toEqual([`mobile/${phone.deviceId}/c-1/0`]);
+  });
+});
+
 describe('古い画像の掃除', () => {
   it('24 時間より古いものだけ、そのスマホの下で消す（sweepOldImages は uploaded を見る）', async () => {
     const pc = await joinPc('pc-a');

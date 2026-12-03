@@ -582,6 +582,13 @@ button.it-user.tap:active { opacity: 0.7; transform: scale(0.98); }
 .chat-composer { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
 .chat-composer textarea { flex: 1; min-width: 0; resize: none; border: 0; border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); padding: 10px 14px; font-size: 16px; line-height: 1.4; height: 42px; max-height: 140px; outline: none; }
 .chat-composer textarea:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+/* 添えた画像は入力欄とキーの段の上に並べる（試作の案 A）。 */
+.chat-attach .cm-thumbs { padding: 10px 12px 2px; }
+/* 送った直後の吹き出しの画像と、届いた後の画像の印。 */
+.it-ims { display: flex; gap: 4px; margin: 0 0 6px; }
+.it-ims img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.it-imgs { display: flex; gap: 4px; margin-top: 6px; }
+.it-imgs i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(255, 255, 255, 0.22); }
 .chat-send { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 18px; cursor: pointer; transition: opacity var(--dur-fast) var(--ease-out); }
 .chat-send:disabled { opacity: 0.35; cursor: default; }
 /* 止まった会話の送るボタンは「再開」の字の緑のボタン（試作の案 A）。 */
@@ -595,6 +602,7 @@ button.it-user.tap:active { opacity: 0.7; transform: scale(0.98); }
 .chat-keys-fold .fold-pad { padding-bottom: 0; }
 .chat-keys { display: flex; align-items: center; gap: 6px; padding: 8px 12px 0; }
 .chat-keys .cm-tl { height: 34px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.chat-keys .cm-tl.plus { background: var(--accent-soft); box-shadow: none; }
 @keyframes m-pop-in { from { opacity: 0; transform: translateY(calc(var(--rise) * 1.5)) scale(0.98); } }
 @keyframes m-pop-out { to { opacity: 0; transform: translateY(var(--rise)); } }
 .chat-pop { margin: 8px 12px 0; max-height: min(232px, 36dvh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: 4px; background: var(--surface); border-radius: 16px; box-shadow: 0 6px 24px rgba(30, 40, 90, 0.16); transform-origin: bottom center; animation: m-pop-in var(--dur) var(--ease-out); }
