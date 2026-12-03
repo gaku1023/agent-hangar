@@ -328,8 +328,9 @@ export type PeerChatFile = { path: string; changed: boolean };
 /**
  * commands の答えの 1 件。
  * 新しいセッションの欄の候補（PromptCommandDto）と同じ形で、説明は元の PC が PEER_CHAT_COMMAND_DESCRIPTION_MAX 字で切る。
+ * kind はスキルかコマンドかの印で、スマホの会話のページが候補を分けて並べるのに使う。印の無い古い PC の答えもあるので任意。
  */
-export type PeerChatCommand = PromptCommandDto;
+export type PeerChatCommand = PromptCommandDto & { kind?: 'skill' | 'command' };
 
 /**
  * 目次の 1 行（ターン = 利用者の指示の項目）。
@@ -711,7 +712,8 @@ export function parsePeerChatReply(v: unknown): PeerChatReply | null {
     const cmds: PeerChatCommand[] = [];
     for (const c of v.commands) {
       if (!isObj(c) || !isStr(c.name) || !isStr(c.description) || !(c.argumentHint === null || isStr(c.argumentHint)) || !isStr(c.source) || !COMMAND_SOURCES.has(c.source) || typeof c.uses !== 'number' || !Number.isFinite(c.uses)) return null;
-      cmds.push({ name: c.name, description: c.description, argumentHint: c.argumentHint, source: c.source as PromptCommandSource, uses: c.uses });
+      const kind: Pick<PeerChatCommand, 'kind'> = c.kind === 'skill' || c.kind === 'command' ? { kind: c.kind } : {};
+      cmds.push({ name: c.name, description: c.description, argumentHint: c.argumentHint, source: c.source as PromptCommandSource, uses: c.uses, ...kind });
     }
     out.commands = cmds;
   }

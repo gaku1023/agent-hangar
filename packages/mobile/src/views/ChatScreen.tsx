@@ -1,7 +1,7 @@
 import { peerChatJa } from '@agent-hangar/shared/src/i18n/ja/peerChat.ts';
 import { isRemoteControlUrl } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { PEER_CHAT_TEXT_MAX_BYTES, askTextValid, type PeerChatAsk, type PeerChatItem, type PeerChatOp, type PeerChatReply } from '@agent-hangar/shared/src/peerChat.ts';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CHAT_TAIL_WAIT_MS, applyChatState, applyOlder, chatCall, ChatError, emptyChat, trimChat, type ChatFailure, type ChatState } from '../chat.ts';
 import { splitSentImages } from '../chatImages.ts';
 import { useAttachments, type PutImage, type Shrink } from '../images.ts';
@@ -10,6 +10,7 @@ import { usePresence } from '../presence.ts';
 import type { Pairing, PhoneKey } from '../store.ts';
 import { AttachSheet } from './AttachSheet.tsx';
 import { BottomSheet } from './BottomSheet.tsx';
+import { ChatSuggest } from './ChatSuggest.tsx';
 import { Thumbs } from './Composer.tsx';
 import { ImageIcon } from './icons.tsx';
 import { Fold, Reveal } from './Fold.tsx';
@@ -82,8 +83,6 @@ const RETRY_MS = [5_000, 15_000] as const;
 const FATAL = new Set(['session-unknown', 'not-claude']);
 
 const textBytes = (s: string): number => new TextEncoder().encode(s).length;
-/** キーの段を押しても入力欄のフォーカスを外さない（段が消えないように）。 */
-const keepFocus = (e: SyntheticEvent): void => e.preventDefault();
 
 /** 断りの文。PC の画面と同じ辞書から引く。 */
 function refusalText(reason: string, device: string): string {
@@ -143,6 +142,19 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const [failure, setFailure] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [draft, setDraft] = useState('');
+  /** 入力欄。`/` と `@` の候補が打っている所とフォーカスを読む（段 3）。 */
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const [focused, setFocused] = useState(false);
+  const [caret, setCaret] = useState(0);
+  /** 候補やキーで書き換えたあと、打っている所を動かす先。 */
+  const pendingCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const c = pendingCaret.current;
+    if (c === null) return;
+    pendingCaret.current = null;
+    ta.current?.setSelectionRange(c, c);
+    setCaret(c);
+  }, [draft]);
   const [sending, setSending] = useState(false);
   const [locals, setLocals] = useState<Local[]>([]);
   const localsRef = useRef(locals);
@@ -197,11 +209,8 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const [blobId, setBlobId] = useState(() => globalThis.crypto.randomUUID());
   const att = useAttachments({ pairing, key, launchId: blobId, put: deps?.putImage, shrink: deps?.shrink });
   const [attachOpen, setAttachOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
   /** PC が画像を受ける（caps.chat.images）ときだけ、入力中に ＋ を出す。 */
   const canAttach = target.input && target.images === true;
-  /** キーの段が出ている間は、送るボタンを押しても入力欄のフォーカスを外さない（外すと段が消えて欄が下へずれ、押した所から外れる）。 */
-  const holdKeys = canAttach && focused ? keepFocus : undefined;
   const gapMs = deps?.gapMs ?? CHAT_GAP_MS;
   const idleMs = deps?.idleMs ?? CHAT_IDLE_MS;
 
@@ -584,49 +593,72 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
           {att.notice}
         </p>
       )}
-      {/* 添えた画像は、入力欄の上に新規の欄と同じサムネイルで並べる（試作の案 A）。 */}
-      {canAttach && att.items.length > 0 && phase !== 'failed' && (
-        <div className="chat-attach">
-          <Thumbs att={att} />
-        </div>
-      )}
       {target.input && phase !== 'failed' && (
-        <div className={`chat-composer${noResume ? ' off' : ''}`}>
-          <textarea
-            rows={1}
-            aria-label={peerChatJa['peerChat.composer.label']}
-            disabled={noResume}
-            placeholder={noResume ? `${target.deviceName} では再開できません` : stopped ? '再開して送る…' : '返信'}
-            value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              touch();
-            }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onInput={(e) => {
-              const el = e.currentTarget;
-              el.style.height = 'auto';
-              el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
-            }}
-          />
-          {stopped ? (
-            <button type="button" className="chat-send resume m-fade" disabled={!canSend} onPointerDown={holdKeys} onMouseDown={holdKeys} onClick={() => void send()}>
-              再開
-            </button>
-          ) : (
-            <button type="button" className="chat-send" aria-label={peerChatJa['peerChat.composer.send']} disabled={!canSend} onPointerDown={holdKeys} onMouseDown={holdKeys} onClick={() => void send()}>
-              ↑
-            </button>
+        <div className="chat-bottom">
+          {/* 添えた画像は、入力欄の上に新規の欄と同じサムネイルで並べる（試作の案 A）。 */}
+          {canAttach && att.items.length > 0 && (
+            <div className="chat-attach">
+              <Thumbs att={att} />
+            </div>
           )}
-        </div>
-      )}
-      {/* 入力中だけ出すキーの段。段 3 の / と @ と同じ段に ＋ を並べる。 */}
-      {canAttach && focused && !noResume && phase !== 'failed' && (
-        <div className="chat-keys m-fade">
-          <button type="button" className="cm-tl plus" aria-label="画像を添付" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => setAttachOpen(true)}>
-            ＋
-          </button>
+          {!noResume && (
+            <ChatSuggest
+              ta={ta}
+              value={draft}
+              caret={caret}
+              focused={focused}
+              onEdit={(v, c) => {
+                pendingCaret.current = c;
+                setDraft(v);
+                touch();
+              }}
+              call={(op) => call(op, { sessionId: target.sessionId })}
+              pcName={target.deviceName}
+              agent={target.agent ?? null}
+              extraKeys={
+                canAttach ? (
+                  <button type="button" className="cm-tl plus" aria-label="画像を添付" onClick={() => setAttachOpen(true)}>
+                    ＋
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
+          <div className={`chat-composer${noResume ? ' off' : ''}`}>
+            <textarea
+              ref={ta}
+              rows={1}
+              aria-label={peerChatJa['peerChat.composer.label']}
+              disabled={noResume}
+              placeholder={noResume ? `${target.deviceName} では再開できません` : stopped ? '再開して送る…' : '返信'}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setCaret(e.target.selectionStart ?? e.target.value.length);
+                touch();
+              }}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? e.currentTarget.value.length)}
+              onFocus={(e) => {
+                setFocused(true);
+                setCaret(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
+              }}
+              onBlur={() => setFocused(false)}
+              onInput={(e) => {
+                const el = e.currentTarget;
+                el.style.height = 'auto';
+                el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+              }}
+            />
+            {stopped ? (
+              <button type="button" className="chat-send resume m-fade" disabled={!canSend} onClick={() => void send()}>
+                再開
+              </button>
+            ) : (
+              <button type="button" className="chat-send" aria-label={peerChatJa['peerChat.composer.send']} disabled={!canSend} onClick={() => void send()}>
+                ↑
+              </button>
+            )}
+          </div>
         </div>
       )}
       <AttachSheet open={attachOpen && canAttach} onClose={() => setAttachOpen(false)} onFiles={(files) => void att.add(files)} />

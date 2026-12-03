@@ -9,7 +9,7 @@ import { createCodexAskPort } from '../provider/codex/answer.ts';
 import type { CodexLive } from '../provider/codex/live.ts';
 import { createOpencodeAskPort } from '../provider/opencode/answer.ts';
 import type { OpencodeDriver } from '../provider/opencode/driver.ts';
-import { listPromptCommands } from '../provider/claude-code/prompt/commands.ts';
+import { listPromptCommandsWithKind } from '../provider/claude-code/prompt/commands.ts';
 import { sanitizeInput } from '../mcp/screenTools.ts';
 import { noteTurnStart } from '../mcp/waitTool.ts';
 import { createPeerChatHost, type PeerChatHost } from '../peer/chat/host.ts';
@@ -152,8 +152,8 @@ export function bootPeerChat(p: {
     },
     dropsDir: path.join(p.home.home, 'drops'),
     files: (root, q) => listFilesIn(root, q),
-    // 新しいセッションの欄（GET /api/prompt/commands）と同じ一覧。
-    commands: (root) => listPromptCommands({ claudeDir: p.home.settings.current.claudeDir, projectPath: root, language: p.home.language() }),
+    // 新しいセッションの欄（GET /api/prompt/commands）と同じ一覧。スマホの会話のページが分けて並べるよう、スキルかコマンドかの印（kind）を添える。
+    commands: (root) => listPromptCommandsWithKind({ claudeDir: p.home.settings.current.claudeDir, projectPath: root, language: p.home.language() }),
     emit: (ev) => { p.delivery.hub.broadcast(ev); },
     ...(agentAsk ? { agentAsk } : {}),
     interruptApi: interruptApiOf(p.delivery, psidOf),
