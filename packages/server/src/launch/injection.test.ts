@@ -18,7 +18,10 @@ const BODY_JA = [
   'TODO を完了したと判断したら、update_project の propose_done に TODO の ID と根拠の一文を渡してください。',
   '完了にするのはユーザーです。確認できていないものは提案しないでください。',
   'claude などのエージェントをシェルや tmux から直接起動すると、hangar の一覧に通常の会話として表示され、未読と通知の対象になります。',
-  '補助の会話は create_session の silent: true で起動し、サブエージェントに起動を頼むときも同じ指示を渡してください。',
+  '別の会話を起動するときは create_session を使ってください。',
+  'silent: true（ミュート）は、結果を読むのが起動した会話だけで、ユーザーが画面を見ることも操作することもない会話（監視、調査、試験）にだけ付けます。',
+  'ユーザーがログインや承認で関わる会話、進みを見たい会話には付けません。迷ったら付けないでください。',
+  'サブエージェントに起動を頼むときも、同じ指示を渡してください。',
 ];
 /** 区切りの問いの段（launch.injection.status）。フォームで聞くのは、利用者が終わりを告げたとき、外の待ちを言ったとき、このセッションでやることが残っていないと自分で判断したとき。 */
 const STATUS_JA = [
@@ -309,7 +312,10 @@ describe('renderOpencodeInjectionEntries（opencode に足す段）', () => {
       + '依頼を完了したとき、方針が大きく変わったとき、作業を中断するときは、execute で `await tools.hangar.set_session_summary({ title, one_liner, body, state, next_steps })` を呼び、題名、2〜3 文の要約、進捗（state）、次のステップを更新してください。\n'
       + 'ユーザーがこのセッションを Done か Paused にしてと言ったら、execute で `await tools.hangar.propose_session_status({ status, note, confirmed: true })` を呼んでください。status は "done" か "paused"、note は根拠の一文です。Paused は、リマインダーの日付を return_on（YYYY-MM-DD）に、時刻を return_time（HH:MM）に必ず渡します。自動で再開するなら on_reminder: \"resume\"、通知だけなら \"notify\" を付けます。set_session_summary の state を変えても、セッションの状態は変わりません。\n'
       + 'claude などのエージェントをシェルや tmux から直接起動すると、hangar の一覧に通常の会話として表示され、未読と通知の対象になります。\n'
-      + '補助の会話は create_session の silent: true で起動し、サブエージェントに起動を頼むときも同じ指示を渡してください。\n');
+      + '別の会話を起動するときは create_session を使ってください。\n'
+      + 'silent: true（ミュート）は、結果を読むのが起動した会話だけで、ユーザーが画面を見ることも操作することもない会話（監視、調査、試験）にだけ付けます。\n'
+      + 'ユーザーがログインや承認で関わる会話、進みを見たい会話には付けません。迷ったら付けないでください。\n'
+      + 'サブエージェントに起動を頼むときも、同じ指示を渡してください。\n');
     expect(entries.find((e) => e.key === 'status')!.text).toBe(
       '頼まれたことが全部済んで次のステップが残っていないとき、ユーザーが終わりを告げたとき（「ありがとう」「ここまで」など）は、ターンの終わりに execute で `await tools.hangar.propose_session_status({ status: "done", note })` を confirmed なしで呼び、提案だけ出してください。ユーザーが外部の出来事（CI、レビュー、明日の確認など）を待つと言ったときは status: "paused" とリマインダーの日時（return_on の YYYY-MM-DD と return_time の HH:MM）を付けて同じようにします。\n'
       + 'ユーザーが Done か Paused にしてと言っていないのに、confirmed: true を渡さないでください。\n');
@@ -547,7 +553,7 @@ describe('notify_user の時機は、指示文とツールの説明で同じ言�
 
 describe('エージェントの直接起動の案内', () => {
   const input: InjectionInput = { projectName: 'alpha', projectPath: '/w/alpha', todos: [] };
-  it('Claude、Codex、opencode の最小限のどれにも、直接起動は通常の会話になり、補助は silent: true で起動する 1 文が入る', () => {
+  it('Claude、Codex、opencode の最小限のどれにも、直接起動は通常の会話になること、create_session と silent: true の基準が入る', () => {
     for (const language of ['ja', 'en'] as const) {
       for (const text of [renderInjection(input, language, MAC), renderCodexInjectionEntries(input, language, MAC, 'minimal').map((e) => e.text).join(''), renderOpencodeInjectionEntries(input, language, MAC, 'minimal').map((e) => e.text).join('')]) {
         expect(text, language).toContain('create_session');
@@ -555,5 +561,8 @@ describe('エージェントの直接起動の案内', () => {
         expect(text, language).toContain('tmux');
       }
     }
+    // 基準は、ユーザーが関わる会話には付けないこと、迷ったら付けないこと（2026-12-03）。
+    expect(renderInjection(input, 'ja', MAC)).toContain('ユーザーがログインや承認で関わる会話、進みを見たい会話には付けません。迷ったら付けないでください。');
+    expect(renderInjection(input, 'en', MAC)).toContain('When in doubt, leave it off.');
   });
 });
