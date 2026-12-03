@@ -3,6 +3,7 @@ import type { MobileAgent } from '@agent-hangar/shared/src/mobile.ts';
 import { AskError, debounce, type AskFailure, type Asker, type CommandHit, type FileHit } from '../ask.ts';
 import type { Attachment, Attachments } from '../images.ts';
 import { exitMs, phaseClass, usePresence } from '../presence.ts';
+import { suggestSheetMax, useViewport } from '../keyboard.ts';
 import { AttachSheet } from './AttachSheet.tsx';
 import { Fold } from './Fold.tsx';
 import { SuggestSheet, type SuggestView } from './SuggestSheet.tsx';
@@ -41,6 +42,11 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 
 /** 押しても欄のフォーカスを外さない（キーボードを閉じない）。 */
 const keepFocus = (e: SyntheticEvent): void => e.preventDefault();
+
+/** 伸ばした欄の下端とキーボード（か候補のシート）の間の空き。 */
+const FILL_GAP = 12;
+/** 伸ばしても、これより低くはしない（3 行と余白）。 */
+const FILL_MIN = 3 * 22 + 16;
 
 const ROW_ON = ['row'];
 const NO_ROW: string[] = [];
@@ -156,6 +162,30 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
     // 打ちかけが変わるたび（開いた、別の打ちかけに移った）に揃え直す。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open ? trigKey : null]);
+
+  // 入力中にキーボードが出ていれば、欄をキーボードの上端（候補のシートが出ていればその上）まで伸ばす。
+  // 高さは textarea に px で与える。既定の 5 行も px なので、伸び縮みが CSS の transition で動く。
+  const { inset } = useViewport();
+  const [fill, setFill] = useState<number | null>(null);
+  const fit = (): void => {
+    const b = box.current;
+    const t = ta.current;
+    if (!focused || inset <= 0 || !b || !t) {
+      setFill(null);
+      return;
+    }
+    const bottom = window.innerHeight - inset - (open ? suggestSheetMax() : 0) - FILL_GAP;
+    const chrome = b.offsetHeight - t.offsetHeight;
+    setFill(Math.max(FILL_MIN, Math.round(bottom - b.getBoundingClientRect().top - chrome)));
+  };
+  useLayoutEffect(fit);
+  useEffect(() => {
+    if (!focused || inset <= 0) return;
+    // 流れを送って欄の上端が動いたら測り直す。
+    const sc = scrollParent(box.current);
+    sc?.addEventListener('scroll', fit, { passive: true });
+    return () => sc?.removeEventListener('scroll', fit);
+  });
 
   const where = `${pc ?? ''}\n${projectId ?? ''}`;
   const fileQ = trig ? [...trig.q].slice(0, FILE_QUERY_MAX).join('') : '';
@@ -276,6 +306,7 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
           ref={ta}
           className="cm-ta"
           rows={5}
+          style={fill === null ? undefined : { height: fill }}
           value={value}
           placeholder="例：README の導入の節を修正して"
           onChange={(e) => {

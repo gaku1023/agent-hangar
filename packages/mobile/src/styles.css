@@ -299,7 +299,9 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 @keyframes m-scrim-out { to { opacity: 0; } }
 .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(28, 27, 46, 0.32); animation: m-fade var(--dur) var(--ease-out); }
 .scrim.leaving { animation: m-scrim-out calc(var(--dur-exit) + var(--dur-fast)) var(--ease-in) forwards; pointer-events: none; }
-.bsheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 560px; margin: 0 auto; max-height: 88dvh; display: flex; flex-direction: column; background: var(--bg); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(30, 40, 90, 0.18); padding-bottom: env(safe-area-inset-bottom); animation: m-bsheet-in var(--dur) var(--ease-out); }
+.bsheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 560px; margin: 0 auto; max-height: 88dvh; display: flex; flex-direction: column; background: var(--bg); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(30, 40, 90, 0.18); padding-bottom: env(safe-area-inset-bottom); animation: m-bsheet-in var(--dur) var(--ease-out); transition: bottom var(--dur) var(--ease-out), height var(--dur) var(--ease-out); }
+/* 中の検索欄でキーボードが出ている間は、下端をキーボードの上端に合わせ、見える範囲いっぱいの高さに固定する（--kb と --vvh は BottomSheet が入れる）。 */
+.bsheet.kb { bottom: var(--kb); height: calc(var(--vvh) - 8px - env(safe-area-inset-top)); max-height: none; padding-bottom: 0; }
 .bsheet.leaving { animation: m-bsheet-out calc(var(--dur-exit) + var(--dur-fast)) var(--ease-in) forwards; pointer-events: none; }
 .bsheet:focus { outline: none; }
 .grab { flex: none; width: 38px; height: 5px; border-radius: 9px; background: var(--line-strong); margin: 8px auto 4px; }
@@ -344,7 +346,7 @@ a.ns-start { display: flex; align-items: center; justify-content: center; }
 .cm-box { position: relative; background: var(--surface); border-radius: 16px; box-shadow: var(--surface-shadow), inset 0 0 0 1px var(--card-line); transition: box-shadow var(--dur-fast) var(--ease-out); }
 .cm-box.on { box-shadow: var(--surface-shadow), inset 0 0 0 2px var(--accent); }
 .cm-row .fold-pad { padding-bottom: 0; }
-.cm-ta { display: block; width: 100%; min-height: calc(5 * 22px + 16px); border: 0; outline: 0; background: none; resize: none; padding: 12px 14px 4px; font-size: 16px; line-height: 22px; border-radius: 16px 16px 0 0; color: var(--ink); }
+.cm-ta { display: block; width: 100%; height: calc(5 * 22px + 16px); min-height: calc(3 * 22px + 16px); transition: height var(--dur) var(--ease-out); border: 0; outline: 0; background: none; resize: none; padding: 12px 14px 4px; font-size: 16px; line-height: 22px; border-radius: 16px 16px 0 0; color: var(--ink); }
 .cm-ta::placeholder { color: #9a9bb0; }
 .cm-anote { margin: 0; padding: 0 14px 8px; font-size: 11.5px; color: var(--ink-3); }
 .cm-tools { display: flex; align-items: center; gap: 6px; margin: 0 2px 2px; padding: 6px 6px 6px; border-top: 1px solid var(--line); }
@@ -417,7 +419,7 @@ a.ns-start { display: flex; align-items: center; justify-content: center; }
 .cm-arow { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 14px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-line); font-size: 15px; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .cm-arow:active { transform: scale(0.99); background: var(--accent-soft); }
 .cm-arow:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
-.cm-arow i { flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); display: grid; place-items: center; font-style: normal; font-size: 16px; }
+.cm-arow i { flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-style: normal; }
 .cm-arow small { margin-left: auto; font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
 .cm-attach .cm-anote { padding: 2px 4px 0; }
 

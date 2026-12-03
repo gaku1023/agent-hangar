@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AskError, type Asker, type CommandHit, type FileHit } from '../ask.ts';
 import type { Attachment, Attachments } from '../images.ts';
+import { fakeViewport, type FakeViewport } from '../test/fakeViewport.ts';
 import { Composer, findTrigger, insertAt } from './Composer.tsx';
 
 afterEach(() => {
@@ -313,5 +314,39 @@ describe('Composer の画像', () => {
     fireEvent.change(within(dlg).getByLabelText(/写真ライブラリ/), { target: { files: [f] } });
     expect(attachments.add).toHaveBeenCalledWith([f]);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '画像を添付' })).toBeNull());
+  });
+});
+
+describe('Composer とキーボード', () => {
+  let vp: FakeViewport | null = null;
+  afterEach(() => {
+    vp?.restore();
+    vp = null;
+  });
+
+  it('キーボードが出ていなければ、欄の高さを指定しない（5 行のまま）', () => {
+    vp = fakeViewport(844);
+    const { ta } = setup();
+    expect(ta.style.height).toBe('');
+  });
+
+  it('入力中にキーボードが出たら、欄をキーボードの上端まで伸ばし、外したら戻す', () => {
+    vp = fakeViewport(844);
+    const { ta } = setup();
+    act(() => vp!.set(508));
+    // 欄の上端 0、キーボードの上端 508、下の空き 12 → 496。
+    expect(ta.style.height).toBe('496px');
+    act(() => ta.blur());
+    expect(ta.style.height).toBe('');
+  });
+
+  it('候補のシートが出たら、欄の下端をシートの上まで縮める', async () => {
+    vp = fakeViewport(844);
+    const { ta, type } = setup();
+    act(() => vp!.set(508));
+    type('/');
+    await waitFor(() => expect(sheet()).toBeInTheDocument());
+    // シートの高さは min(232, 844 × 0.45) = 232。
+    expect(ta.style.height).toBe(`${496 - 232}px`);
   });
 });

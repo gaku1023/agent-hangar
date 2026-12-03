@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useRef, type ReactNode, type SyntheticEvent } from 'react';
+import { useViewport } from '../keyboard.ts';
 import { capCommands, capFiles, type CommandHit, type FileHit } from '../ask.ts';
 import { useSheetPhase } from '../presence.ts';
 
@@ -23,27 +24,6 @@ type Props = {
 
 /** 欄から指を離しても文字の入力を続けられるよう、シートを押しても欄のフォーカスを外さない。 */
 const keepFocus = (e: SyntheticEvent): void => e.preventDefault();
-
-/**
- * キーボードが占める高さ。visualViewport が縮んだ分を、画面の下からの位置に使う。
- * visualViewport の無いブラウザでは 0（画面の下に出す）。
- */
-function useKeyboardInset(): number {
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const update = (): void => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
-    update();
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
-    return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
-    };
-  }, []);
-  return inset;
-}
 
 /** q に合う所を強める。HTML として読ませない（文字のまま並べる）。 */
 function Hl({ text, q }: { text: string; q: string }): ReactNode {
@@ -212,7 +192,7 @@ function Body({ view, onPick, onRetry, onDismiss }: { view: SuggestView } & Pick
  */
 export function SuggestSheet({ open, head, view, onPick, onRetry, onDismiss }: Props): ReactNode {
   const { mounted, leaving } = useSheetPhase(open && !!view);
-  const inset = useKeyboardInset();
+  const { inset } = useViewport();
   const last = useRef<{ head: string; view: SuggestView } | null>(null);
   if (open && view) last.current = { head, view };
   const shown = last.current;

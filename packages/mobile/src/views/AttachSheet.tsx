@@ -1,5 +1,6 @@
 import { useId, type ChangeEvent, type ReactNode } from 'react';
 import { BottomSheet } from './BottomSheet.tsx';
+import { CameraIcon, ImageIcon } from './icons.tsx';
 
 type Props = {
   open: boolean;
@@ -27,12 +28,16 @@ export function AttachSheet({ open, onClose, onFiles }: Props): ReactNode {
     <BottomSheet open={open} title="画像を添付" closeText="キャンセル" onClose={onClose}>
       <div className="cm-attach">
         <label className="cm-arow" htmlFor={libId}>
-          <i aria-hidden="true">🖼</i>
+          <i aria-hidden="true">
+            <ImageIcon />
+          </i>
           <span>写真ライブラリ</span>
           <input id={libId} className="vh" type="file" accept="image/*" multiple onChange={picked} />
         </label>
         <label className="cm-arow" htmlFor={camId}>
-          <i aria-hidden="true">📷</i>
+          <i aria-hidden="true">
+            <CameraIcon />
+          </i>
           <span>写真を撮る</span>
           <input id={camId} className="vh" type="file" accept="image/*" capture="environment" onChange={picked} />
         </label>

@@ -38,4 +38,11 @@ describe('AttachSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('絵文字を使わず、線のアイコン（SVG）を出す', () => {
+    render(<AttachSheet open onClose={vi.fn()} onFiles={vi.fn()} />);
+    const dlg = screen.getByRole('dialog', { name: '画像を添付' });
+    expect(dlg.textContent ?? '').not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(dlg.querySelectorAll('.cm-arow svg')).toHaveLength(2);
+  });
 });
