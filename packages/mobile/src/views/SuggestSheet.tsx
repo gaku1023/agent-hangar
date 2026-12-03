@@ -132,7 +132,7 @@ function Files({ q, list: given, onPick }: { q: string; list: FileHit[]; onPick:
   );
 }
 
-function Body({ view, onPick, onRetry, onDismiss }: { view: SuggestView } & Pick<Props, 'onPick' | 'onRetry' | 'onDismiss'>): ReactNode {
+export function SuggestBody({ view, onPick, onRetry, onDismiss }: { view: SuggestView } & Pick<Props, 'onPick' | 'onRetry' | 'onDismiss'>): ReactNode {
   switch (view.kind) {
     case 'need':
       return (
@@ -213,7 +213,7 @@ export function SuggestSheet({ open, head, view, onPick, onRetry, onDismiss }: P
         </button>
       </div>
       <div className="cm-cbody">
-        <Body view={shown.view} onPick={onPick} onRetry={onRetry} onDismiss={onDismiss} />
+        <SuggestBody view={shown.view} onPick={onPick} onRetry={onRetry} onDismiss={onDismiss} />
       </div>
     </section>
   );
