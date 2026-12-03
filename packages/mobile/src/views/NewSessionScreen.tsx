@@ -9,6 +9,7 @@ import { useAttachments, type PutImage, type Shrink } from '../images.ts';
 import type { InboxView } from '../inbox.ts';
 import { launchChoices } from '../launch.ts';
 import { AGENT_NAMES, DEFAULT_LABEL, EFFORT_OPTIONS, loadLaunchDefaults, MODEL_OPTIONS, PERMISSION_OPTIONS, permissionName } from '../launchDefaults.ts';
+import { loadLastLaunch, saveLastLaunch } from '../lastLaunch.ts';
 import type { LaunchSpec } from '../launchRun.ts';
 import { phaseClass, usePresence } from '../presence.ts';
 import type { Pairing, PhoneKey } from '../store.ts';
@@ -113,15 +114,23 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
   // 今そのプロジェクトに無い PC、その PC に無いアカウントは、下の候補の判定が無視する（今の初期値に戻す）。
   // caps で effort を使えない PC では effortSent が空にする。
   const [defaults] = useState(loadLaunchDefaults);
-  const [sel, setSel] = useState<Sel>(null);
-  const [pcPicked, setPcPicked] = useState<string | null>(defaults.pc);
-  const [acctPicked, setAcctPicked] = useState<string | null>(defaults.account);
+  // 前回の構成（プロジェクト、PC、アカウント、エージェント）は、設定のデフォルトより優先する。
+  // 今は無いプロジェクトは選ばない。PC とアカウントは下の候補の判定が無視する。
+  const [last] = useState(loadLastLaunch);
+  const [sel, setSel] = useState<Sel>(() => {
+    const p = last.project;
+    if (!p) return null;
+    if (p.scratch) return choices.scratchDeviceIds.length > 0 ? { scratch: true } : null;
+    return choices.projects.some((x) => x.id === p.id) ? { scratch: false, id: p.id } : null;
+  });
+  const [pcPicked, setPcPicked] = useState<string | null>(last.pc ?? defaults.pc);
+  const [acctPicked, setAcctPicked] = useState<string | null>(last.account ?? defaults.account);
   const [permissionMode, setPermissionMode] = useState(defaults.permissionMode);
   const [model, setModel] = useState(defaults.model);
   const [effort, setEffort] = useState(defaults.effort);
   // エージェント。opencode を選べるのは、caps.agents に opencode のある PC だけである（下の canOpencode）。
   // モード、モデル、自動承認は既定に持たない（モードとモデルは PC の一覧から選び、自動承認は危ない値なので毎回オフから）。
-  const [agentPicked, setAgentPicked] = useState<Agent>(defaults.agent === 'opencode' || defaults.agent === 'codex' ? defaults.agent : 'claude-code');
+  const [agentPicked, setAgentPicked] = useState<Agent>(last.agent ?? (defaults.agent === 'opencode' || defaults.agent === 'codex' ? defaults.agent : 'claude-code'));
   const [ocMode, setOcMode] = useState('');
   const [ocModel, setOcModel] = useState('');
   const [ocAuto, setOcAuto] = useState(false);
@@ -155,7 +164,9 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
 
   // 候補が 1 つなら選んだことにし、候補から外れた選択は外す（選び直したプロジェクトに PC が無いなど）。
   const project = sel && !sel.scratch ? (choices.projects.find((p) => p.id === sel.id) ?? null) : null;
-  const pcOptions = sel ? (sel.scratch ? choices.scratchDeviceIds : (project?.deviceIds ?? NO_PCS)) : NO_PCS;
+  // プロジェクトを選ぶ前は、動いている全 PC から選べる（PC とアカウントが決まれば / でグローバルのスキルが出る）。
+  // 選んだプロジェクトに無い PC は、下の判定が外す。
+  const pcOptions = sel ? (sel.scratch ? choices.scratchDeviceIds : (project?.deviceIds ?? NO_PCS)) : choices.scratchDeviceIds;
   // 起動を受けない設定の PC（caps.launch が false）は、候補の末尾に薄く出すだけで、選ばない。
   const refusing = useMemo(() => new Set(view.feeds.filter((f) => f.caps?.launch === false).map((f) => f.deviceId)), [view]);
   const usablePcs = pcOptions.filter((d) => !refusing.has(d));
@@ -304,7 +315,7 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
     const dflt = (label: string, v: string): Chip => ({ text: v ? `${label} ${v}` : `${label} ${DEFAULT_LABEL}`, dim: !v });
     switch (k) {
       case 'pc':
-        return { text: pc ? pcName : 'PC', dim: !pc, off: !sel };
+        return { text: pc ? pcName : 'PC', dim: !pc, off: pcOptions.length === 0 };
       case 'agent':
         return { text: AGENT_NAMES[cx ? 'codex' : oc ? 'opencode' : 'claude-code'], icon: <AgentIcon kind={cx ? 'codex' : oc ? 'opencode' : 'claude-code'} /> };
       case 'project':
@@ -501,6 +512,7 @@ export function NewSessionScreen({ view, pairing, phoneKey, deps, onLaunch, onCl
   const start = (): void => {
     if (!ready || !sel || !pc || (!noAccount && !account)) return;
     setSubmitted(true);
+    saveLastLaunch({ project: sel.scratch ? { scratch: true } : { scratch: false, id: sel.id }, pc, account, agent: cx ? 'codex' : oc ? 'opencode' : 'claude-code' });
     const images = att.ready;
     const imageRefs = images.length > 0 ? { images: images.map((i) => ({ n: i.n, mime: i.mime, bytes: i.data.length })) } : {};
     const target = { projectId: sel.scratch ? null : sel.id, scratch: sel.scratch };
