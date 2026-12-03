@@ -3828,7 +3828,7 @@ hangar が起動するセッションには、`--append-system-prompt` で短い
 
 指示は 3 つの段に分け、辞書の 3 つの鍵に置く（`launch/injection.ts`、2026-10-13 の決定）。
 起動のときは、段ごとに分けたまま driver に渡す（`renderInjectionEntries`、「Claude Code に固有の部分」の節）。
-常に足す段（`launch.injection.body`。MCP の道具の案内に続けて、claude などのエージェントをシェルや tmux から直接起動すると hangar の一覧に通常の会話として表示され、未読と通知の対象になること、補助の会話は `create_session` の `silent: true` で起動し、サブエージェントに起動を頼むときも同じ指示を渡すことを 1 文で書く。Codex と opencode の最小限（`launch.injection.codex.minimal`、`launch.injection.opencode.minimal`）にも同じ文を入れる。2026-11-30）、区切りの問いの段（`launch.injection.status`）、ターンの意図と短い手の説明の段（`launch.injection.live`）である。
+常に足す段（`launch.injection.body`。MCP の道具の案内に続けて、claude などのエージェントをシェルや tmux から直接起動すると hangar の一覧に通常の会話として表示され、未読と通知の対象になること、別の会話は `create_session` で起動すること、`silent: true` は結果を読むのが起動した会話だけで、ユーザーが画面を見ることも操作することもない会話（監視、調査、試験）にだけ付け、ユーザーがログインや承認で関わる会話と進みを見たい会話には付けず、迷ったら付けないこと、サブエージェントに起動を頼むときも同じ指示を渡すことを書く。`create_session` の `silent` と `mute_session` の説明にも同じ基準を同じ語で書く（2026-12-03。前は「補助の会話は silent: true で」とだけ書いていたため、統括が、利用者がログインで関わる担当の会話をミュートで起動した）。Codex と opencode の最小限（`launch.injection.codex.minimal`、`launch.injection.opencode.minimal`）にも同じ文を入れる。2026-11-30）、区切りの問いの段（`launch.injection.status`）、ターンの意図と短い手の説明の段（`launch.injection.live`）である。
 後の 2 つは設定の `askStatusAtEnd` と `liveHints` で入り切りし、どちらも既定は入りである（鍵の無い古い設定も入りとして読む）。
 
 4 つめの段として、`notify_user` で利用者に知らせる段（`launch.injection.notify`）を足す（Codex と opencode の最小限には、それぞれ `launch.injection.codex.notify` と `launch.injection.opencode.notify`）。
@@ -6745,9 +6745,9 @@ Done、Paused、Archived でも、開くまで残る。会話を削除すると�
 
 **ミュート**（静かな会話、2026-11-21）は、ミュートした時刻を `session_states.muted_at`（版 68、事実の時刻は `muted_changed_at`）に置き、ピン留めと同じく同期で 2 台の PC にそろう（`sessions/states.ts` の `setSessionMuted`、`POST /api/sessions/:id/mute`）。
 メニューには「ミュートする」を出さない（2026-11-30。画面からミュートするのは、次の完了までスヌーズに置き換えた）。ミュート中の会話にだけ、これまでどおり「ミュートを解除する」を出す。ミュート中は「未読に戻す」を出さない。
-ミュートは MCP から付けるほか、下の自動の場合にも付く（試験や監視用の補助の会話のため）。起動のときは `create_session` の `silent: true`、起動した後は `mute_session`（`session_id` を省くと呼んだ会話、`muted` を省くと true で、false なら解除。別の PC の会話にも付けられる）である。
+ミュートは MCP から付けるほか、下の自動の場合にも付く（監視、調査、試験の会話のため。付ける基準は起動のときの指示と同じ）。起動のときは `create_session` の `silent: true`、起動した後は `mute_session`（`session_id` を省くと呼んだ会話、`muted` を省くと true で、false なら解除。別の PC の会話にも付けられる）である。
 自動のミュート（2026-11-30）は、hangar が起動していない会話を索引が初めて見つけたとき、作業フォルダが OS の一時フォルダの下にある会話に付ける（`sessions/directLaunch.ts` の `silenceDirectLaunch`、呼ぶのは `indexer/write.ts` の `ensureIndexedSession`）。
-補助の会話を `claude` で直接起動すると、通常の会話としてサイドバー、未読、統括に載るためである。
+監視や調査の会話を `claude` で直接起動すると、通常の会話としてサイドバー、未読、統括に載るためである。
 一時フォルダは `os.tmpdir()` とその実体で、macOS と Linux では `/tmp` と `/private/tmp` も含める。Windows では `%TEMP%` で、大文字小文字は区別しない。クイックセッションの置き場は一時フォルダの外なので当たらない。
 判定は会話の行を作るときの 1 度だけで、利用者が後で解いたミュートは次の索引でも戻さない。hangar が起動した会話は、実行の開始で行が先にできているので当たらない。
 作業フォルダが Claude Code の一時の作業フォルダ（`<一時フォルダ>/claude-<uid>/<プロジェクトを符号にした名前>/<会話 ID>/...`。Windows では `claude`）なら、パスの会話 ID を親の候補にする。
