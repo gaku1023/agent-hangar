@@ -51,6 +51,8 @@ const ops: PeerChatRequest['op'][] = [
   { t: 'answer', askId: 'q-1', keys: ['1', '3'], text: '自由記述' },
   { t: 'interrupt' },
   { t: 'resume-send', text: '再開して送る', images: [img] },
+  { t: 'send', text: 'スマホから', images: [img], blobId: '0199b0d1-2b3c-7def-8000-0123456789ab' },
+  { t: 'resume-send', text: 'スマホから再開', images: [img], blobId: 'c-1', waitMs: 10_000 },
   { t: 'cancel', queueId: 'q-7' },
   { t: 'files', query: 'src/' },
   { t: 'commands' },
@@ -83,8 +85,8 @@ const state: PeerChatState = {
 };
 
 describe('互換の版と常時接続の種類', () => {
-  it('互換の版は 13。会話の問い合わせは t が chat の枠で運ぶので、t が peer の知らせの種類には chat が無い', () => {
-    expect(COMPAT_VERSION).toBe(13);
+  it('互換の版は 14。会話の問い合わせは t が chat の枠で運ぶので、t が peer の知らせの種類には chat が無い', () => {
+    expect(COMPAT_VERSION).toBe(14);
     expect(PEER_BELL_KINDS).not.toContain('chat');
   });
   it('パッケージの入口から取れる', () => {
@@ -172,6 +174,11 @@ describe('頼みの形の検査', () => {
       req({ t: 'send', text: 'a', images: [{ n: -1, mime: 'image/png', bytes: 1 }] }),
       req({ t: 'send', text: 'a', images: Array.from({ length: PEER_CHAT_IMAGES_MAX + 1 }, (_, n) => ({ ...img, n })) }),
       req({ t: 'resume-send', text: 'a', images: 'x' } as never),
+      req({ t: 'send', text: 'a', images: [img], blobId: '' }),
+      req({ t: 'send', text: 'a', images: [img], blobId: 'a/b' }),
+      req({ t: 'send', text: 'a', images: [img], blobId: '..' }),
+      req({ t: 'send', text: 'a', images: [img], blobId: 'a'.repeat(65) }),
+      req({ t: 'resume-send', text: 'a', images: [img], blobId: 3 } as never),
       req({ t: 'answer', askId: '', keys: ['1'] }),
       req({ t: 'answer', askId: 'a', keys: 'x' } as never),
       req({ t: 'answer', askId: 'a', keys: [1] } as never),

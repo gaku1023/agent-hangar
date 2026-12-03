@@ -61,10 +61,15 @@
  * 共有表にも MIN_DEVICE_COMPAT にも触れないので、版 12 の端末は今までどおり同期できる（MIN_DEVICE_COMPAT は 9 のまま）。
  * PC は、Worker が名乗る版が PHONE_CHAT_MIN_WORKER_COMPAT に到達するまで、受信箱の素の caps に chat を載せない。スマホは chat の無い PC の会話を今までどおり Remote Control で開く。
  *
+ * 版 14（スマホの会話の送信に画像を添える）：Worker の画像の口（/m/blobs）に、PC が依頼の行なしでスマホの画像を読む `GET /m/blobs/:id/:n?from=<スマホの ID>` と、読んだ後に消す `DELETE /m/blobs/:id?from=` が増える。
+ * 画像はスマホ用の鍵で封じたままで、Worker は読まない。D1 には書かない。
+ * 共有表にも MIN_DEVICE_COMPAT にも触れないので、版 13 の端末は今までどおり同期できる（MIN_DEVICE_COMPAT は 9 のまま）。
+ * PC は、Worker が名乗る版が PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT に到達するまで、受信箱の素の caps.chat に images を載せない。スマホは images の無い PC の会話のページに添付の ＋ を出さない。
+ *
  * Rust 側は同梱するサーバと同じ版を名乗るコピーを持つ（apps/desktop/src-tauri/src/health.rs の COMPAT_VERSION）。apps/desktop/test/config.test.ts がこの値と突き合わせる。
  * Rust 側は 4177 の既存のサーバと下限ではなく一致で比べるので、この版を上げると、上げた Rust 側は上げる前のサーバを採らず、上げる前の Rust 側は上げた後のサーバを採らない。
  */
-export const COMPAT_VERSION = 13;
+export const COMPAT_VERSION = 14;
 
 /**
  * PC の一覧と解除の口（GET /devices、POST /devices/:id/revoke）を持つ Worker の版。
@@ -132,6 +137,12 @@ export const EVENT_INBOX_MIN_WORKER_COMPAT = 12;
  * 端末に求める下限（MIN_DEVICE_COMPAT）は上げない。
  */
 export const PHONE_CHAT_MIN_WORKER_COMPAT = 13;
+
+/**
+ * スマホの会話の送信の画像を PC が読める口（GET /m/blobs/:id/:n?from=、DELETE /m/blobs/:id?from=）を持つ Worker の版。
+ * PC は、Worker がこの版を名乗るまで、受信箱の素の caps.chat に images を載せない。
+ */
+export const PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT = 14;
 
 /**
  * ほかの PC の会話をチャットの形で見て続ける機能（ピア チャット）を持つ、最初の hangar の版。

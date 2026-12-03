@@ -98,11 +98,11 @@ export type MobileProject = { id: string; name: string; lastUsedAt: number | nul
  * launchExtras は、起動の依頼の worktree と name を読む PC の印（互換の版 13 と同じ頃に足した）。古い PC は知らない欄を捨てて起動するので、スマホは印のある PC にだけ 2 つの欄を出す。
  * chat は、スマホの会話のページ（POST /m/chat）に答える PC の印である。Worker が版 13（PHONE_CHAT_MIN_WORKER_COMPAT）に到達したときだけ載せる。
  * input は設定「スマホからの送信を受ける」（phoneChatAccept）で、偽ならページは読むだけにし、入力欄と中断を出さない。
- * 画像を送れる印は、PC が受けるようになってから chat に足す。
+ * chat.images は、会話の送信に画像を添えられる印（互換の版 14 の Worker のときだけ。PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT）。無い古い PC には、ページに添付の ＋ を出さない。
  * chat.agents は、会話のページで受ける provider（PEER_CHAT_AGENT_PROVIDERS）。無い古い PC は Claude Code の会話だけを受ける。
  * chat.stop は、会話のページからの停止（peer chat の stop）を受ける PC の印。無い古い PC には、ページのメニューに停止を出さない。
  */
-export type MobileCaps = { /** この PC がスマホからの起動を受けない（設定 phoneLaunchAccept が切）ときだけ false。 */ launch?: false; asks: boolean; images: boolean; effort: boolean; agents?: AgentKind[]; launchExtras?: boolean; chat?: { input: boolean; agents?: string[]; stop?: boolean } };
+export type MobileCaps = { /** この PC がスマホからの起動を受けない（設定 phoneLaunchAccept が切）ときだけ false。 */ launch?: false; asks: boolean; images: boolean; effort: boolean; agents?: AgentKind[]; launchExtras?: boolean; chat?: { input: boolean; agents?: string[]; stop?: boolean; images?: boolean } };
 
 /** 1 台の PC が Worker に預ける受信箱の素。暗号化して置くので、Worker は中身を読めない。 */
 export type MobileFeed = {

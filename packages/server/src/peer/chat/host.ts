@@ -24,7 +24,7 @@ import type { HookChoice } from '../../sessions/hookDecisions.ts';
 import { pendingAskFromHook } from './hookCard.ts';
 import { AgentAsks } from './agentAsk.ts';
 import { createPeerAnswerer, type AnswerPane, type AnswerResult, type InterruptResult } from './answer.ts';
-import { inputEmptyOf, resumeSendOp, sendOp, type SendDeps } from './hostSend.ts';
+import { inputEmptyOf, resumeSendOp, sendOp, type ImageSource, type SendDeps } from './hostSend.ts';
 import type { PeerChatHostDeps, PeerChatSender } from './hostTypes.ts';
 import { ChatView, RECHECK_MS } from './hostView.ts';
 import { transcriptOlder, transcriptTurns } from './tail.ts';
@@ -397,6 +397,13 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     },
   };
 
+  /**
+   * 画像の取り先。ほかの PC は鍵の束（頼みの blobId は使わない）。
+   * スマホは送り主の画像の口と頼みの blobId（互換の版 14。無い古いスマホと口の無い入口は、画像の付いた頼みを too-large で断る）。
+   */
+  const imageSource = (ring: PeerKeyring | null, sender: PeerChatSender, blobId: string | undefined): ImageSource =>
+    sender.kind === 'phone' ? { images: sender.images, blobId } : ring;
+
   async function dispatch(ring: PeerKeyring | null, req: PeerChatRequest, sender: PeerChatSender): Promise<PeerChatReply> {
     const fromId = sender.id;
     const { sessionId, op } = req;
@@ -408,8 +415,6 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     if (SENDING.has(op.t) && !deps.acceptFrom(sender.kind)) return refuse('refused-by-setting');
     // 止まっている会話を起こす頼みは、起動の受け付けにも従う。
     if ((op.t === 'resume-send' || op.t === 'switch-account') && !deps.run(sessionId) && deps.acceptLaunchFrom?.(sender.kind) === false) return refuse('refused-by-setting');
-    // スマホからは、まず文だけを受ける（画像は、受信箱の素の caps に印を載せてから足す）。
-    if (sender.kind === 'phone' && (op.t === 'send' || op.t === 'resume-send') && op.images.length > 0) return refuse('too-large');
     const from: PeerChatDevice = { deviceId: fromId, deviceName: sender.name ?? deps.deviceName(fromId) };
     switch (op.t) {
       case 'tail':
@@ -419,9 +424,9 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
       case 'turns':
         return { ok: true, turns: transcriptTurns(sessionId, op.before !== undefined ? { before: op.before } : {}, view.tailDeps) };
       case 'send':
-        return sendOp(sendDeps, ring, sessionId, req.askId, from, op.text, op.images, op.waitMs);
+        return sendOp(sendDeps, imageSource(ring, sender, op.blobId), sessionId, req.askId, from, op.text, op.images, op.waitMs);
       case 'resume-send':
-        return resumeSendOp(sendDeps, ring, sessionId, req.askId, from, op.text, op.images, op.waitMs);
+        return resumeSendOp(sendDeps, imageSource(ring, sender, op.blobId), sessionId, req.askId, from, op.text, op.images, op.waitMs);
       case 'answer':
         return answerOp(sessionId, from, op);
       case 'interrupt': {
@@ -494,7 +499,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
 
   /**
    * 開けた頼みに答える（ほかの PC とスマホが分け合う本体）。
-   * ring は PC どうしの鍵の束で、画像を開くのに使う。スマホの頼みでは null（画像を受けない）。
+   * ring は PC どうしの鍵の束で、画像を開くのに使う。スマホの頼みでは null（画像は送り主の画像の口 sender.images から取る）。
    */
   function respondTo(sender: PeerChatSender, id: string, req: PeerChatRequest, ring: PeerKeyring | null, sealer: Sealer): Promise<string | null> {
     if (sender.kind === 'phone') phones.add(sender.id);

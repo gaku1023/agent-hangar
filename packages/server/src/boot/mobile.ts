@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type WebSocket from 'ws';
-import { codexEnabledOf, languageOf, EVENT_INBOX_MIN_WORKER_COMPAT, MOBILE_BELL_MIN_WORKER_COMPAT, opencodeEnabledOf, PHONE_CHAT_MIN_WORKER_COMPAT, phoneChatAcceptOf, phoneLaunchAcceptOf, translator, type MobileLaunchApprovalAnswer, type MobileLaunchResult, type PhoneChatBellAsk, type PeerBellKind, type PeerChatBellAsk, type PeerChatBellReply, type AccountsDto, type CloudDevicesDto, type MobileLaunchOut, type ServerEvent } from '@agent-hangar/shared';
+import { codexEnabledOf, languageOf, EVENT_INBOX_MIN_WORKER_COMPAT, MOBILE_BELL_MIN_WORKER_COMPAT, opencodeEnabledOf, PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT, PHONE_CHAT_MIN_WORKER_COMPAT, phoneChatAcceptOf, phoneLaunchAcceptOf, translator, type MobileLaunchApprovalAnswer, type MobileLaunchResult, type PhoneChatBellAsk, type PeerBellKind, type PeerChatBellAsk, type PeerChatBellReply, type AccountsDto, type CloudDevicesDto, type MobileLaunchOut, type ServerEvent } from '@agent-hangar/shared';
 import type { AccountStore } from '../config/accounts.ts';
 import type { Settings } from '../config/paths.ts';
 import type { Db } from '../db/open.ts';
@@ -205,9 +205,11 @@ export function bootMobile(p: {
    * スマホの会話のページに答えられるか（caps.chat）。宿主があり、Worker が版 13 を名乗ったときだけ。
    * input は設定 phoneChatAccept で、切ならページは読むだけになる。
    */
-  const chatCaps = (): { input: boolean } | null => {
-    if (!p.chat?.host || (cur?.link.client.lastWorkerCompat?.() ?? p.sync.mobileLink()?.client.lastWorkerCompat?.() ?? 0) < PHONE_CHAT_MIN_WORKER_COMPAT) return null;
-    return { input: p.home.settings ? phoneChatAcceptOf(p.home.settings.current) : true };
+  const chatCaps = (): { input: boolean; images: boolean } | null => {
+    const compat = cur?.link.client.lastWorkerCompat?.() ?? p.sync.mobileLink()?.client.lastWorkerCompat?.() ?? 0;
+    if (!p.chat?.host || compat < PHONE_CHAT_MIN_WORKER_COMPAT) return null;
+    // images は、スマホの画像の置き場を PC が読める Worker（版 14）のときだけ。
+    return { input: p.home.settings ? phoneChatAcceptOf(p.home.settings.current) : true, images: compat >= PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT };
   };
   const build = () => buildMobileFeed({
     db, deviceId, deviceName: p.home.device.name,
@@ -263,7 +265,19 @@ export function bootMobile(p: {
       onStarted: (e) => { void announceLaunch(e).catch((err: unknown) => console.error('[mobile] could not announce the started session', err instanceof Error ? err.constructor.name : typeof err)); },
     });
     const client = link.client;
-    const phoneChat = createPhoneChatEntry({ deviceId, phoneKeys: link.phoneKeys, host: () => p.chat?.host ?? null, phoneName: (id) => phoneNames.get(id) ?? null });
+    const phoneChat = createPhoneChatEntry({
+      deviceId,
+      phoneKeys: link.phoneKeys,
+      host: () => p.chat?.host ?? null,
+      phoneName: (id) => phoneNames.get(id) ?? null,
+      // スマホの会話の送信の画像の置き場（版 14 の Worker の口）。古い Worker なら付けず、宿主は画像の付いた頼みを断る。
+      blobs: () => {
+        const get = client.getMobileBlob?.bind(client);
+        const del = client.deleteMobileBlobs?.bind(client);
+        if (!get || !del || (client.lastWorkerCompat?.() ?? 0) < PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT) return null;
+        return { get: (phone, id, n) => get(id, n, phone), drop: (phone, id) => del(id, phone) };
+      },
+    });
     const bell = new MobileBell({
       target: () => {
         if (!started || stopped) return null;

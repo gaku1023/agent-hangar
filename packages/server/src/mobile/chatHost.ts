@@ -1,5 +1,6 @@
-import { aadPhoneChat, aadPhoneChatReply, open, parsePeerChatReply, parsePeerChatRequest, PEER_CHAT_REPLY_SEALED_MAX, seal, type PeerChatReply, type PeerChatRequest, type PhoneChatBellAsk, type PhoneChatBellReply } from '@agent-hangar/shared';
+import { aadImage, aadPhoneChat, aadPhoneChatReply, MOBILE_IMAGE_MAX_BYTES, open, openBytes, parsePeerChatReply, parsePeerChatRequest, PEER_CHAT_REPLY_SEALED_MAX, seal, type PeerChatReply, type PeerChatRequest, type PhoneChatBellAsk, type PhoneChatBellReply } from '@agent-hangar/shared';
 import type { PeerChatHost } from '../peer/chat/host.ts';
+import type { PeerChatPhoneImages } from '../peer/chat/hostTypes.ts';
 import type { PhoneKeySource } from '../sync/phoneKeys.ts';
 
 /**
@@ -22,7 +23,37 @@ export type PhoneChatEntryDeps = {
   host(): PhoneChatHost | null;
   /** スマホの名前（Worker の端末の一覧から）。分からなければ null で、宿主の既定の名前に任せる。 */
   phoneName(phoneId: string): string | null;
+  /**
+   * スマホの会話の送信の画像の置き場（互換の版 14 の Worker の GET・DELETE /m/blobs/<ID>?from=）。
+   * 口が無い（古い Worker、クラウドにつないでいない）なら null で、送り主に画像の口を付けない（宿主は画像の付いた頼みを断る）。
+   */
+  blobs?(): PhoneChatBlobs | null;
 };
+
+/** スマホの画像の置き場。get は封じたままのバイト列を返し、無ければ投げる。 */
+export type PhoneChatBlobs = {
+  get(phoneId: string, blobId: string, n: number): Promise<Uint8Array>;
+  drop(phoneId: string, blobId: string): Promise<void>;
+};
+
+/** 封（IV 12 バイトと認証タグ 16 バイト）の分。Worker の置ける大きさ（packages/cloud の SEAL_OVERHEAD_BYTES）と同じ。 */
+const SEAL_OVERHEAD_BYTES = 28;
+
+/**
+ * 送り主のスマホの画像の口。置き場から取り、フレームと同じ世代のスマホ用の鍵と aadImage(置き場の ID, 番号) で開ける。
+ * スマホは、画像を置いたときの鍵の世代と同じ世代で頼みを封じる（起動の依頼と同じ）。
+ */
+function phoneImages(blobs: PhoneChatBlobs, phoneId: string, key: CryptoKey): PeerChatPhoneImages {
+  return {
+    async get(blobId, n) {
+      const sealed = await blobs.get(phoneId, blobId, n);
+      // 封の大きさは、開く前に確かめる（上限に封の分を足した大きさまで）。
+      if (sealed.byteLength > MOBILE_IMAGE_MAX_BYTES + SEAL_OVERHEAD_BYTES) throw new RangeError('sealed image too large');
+      return openBytes(key, aadImage(blobId, n), sealed);
+    },
+    drop: (blobId) => blobs.drop(phoneId, blobId),
+  };
+}
 
 export type PhoneChatEntry = {
   handle(frame: PhoneChatBellAsk): Promise<PhoneChatBellReply | null>;
@@ -49,7 +80,9 @@ export function createPhoneChatEntry(d: PhoneChatEntryDeps): PhoneChatEntry {
           return sealed;
         };
         const name = d.phoneName(frame.from);
-        const sealed = await host.handleRequest({ id: frame.from, kind: 'phone', ...(name ? { name } : {}) }, frame.id, openReq, sealReply);
+        const blobs = d.blobs?.() ?? null;
+        const sender = { id: frame.from, kind: 'phone' as const, ...(name ? { name } : {}), ...(blobs ? { images: phoneImages(blobs, frame.from, key) } : {}) };
+        const sealed = await host.handleRequest(sender, frame.id, openReq, sealReply);
         return sealed === null ? null : { t: 'phone-chat-reply', id: frame.id, from: frame.from, sealed };
       } catch (e) {
         console.error('[mobile] could not answer the phone chat', e instanceof Error ? e.constructor.name : typeof e);

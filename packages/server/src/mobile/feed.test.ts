@@ -57,6 +57,9 @@ describe('buildMobileFeed', () => {
     // stop は、会話のページから停止（peer chat の stop）を受ける版の印。
     expect(buildMobileFeed(src(db, { chat: { input: true } })).caps?.chat).toEqual({ input: true, agents: ['claude-code', 'codex', 'opencode'], stop: true });
     expect(buildMobileFeed(src(db, { chat: { input: false }, opencodeEnabled: true })).caps).toMatchObject({ chat: { input: false, agents: ['claude-code', 'codex', 'opencode'], stop: true }, agents: ['claude-code', 'opencode'] });
+    // images は、会話の送信の画像を受ける印（Worker が版 14 のときだけ）。
+    expect(buildMobileFeed(src(db, { chat: { input: true, images: true } })).caps?.chat).toEqual({ input: true, agents: ['claude-code', 'codex', 'opencode'], stop: true, images: true });
+    expect(buildMobileFeed(src(db, { chat: { input: true, images: false } })).caps?.chat).not.toHaveProperty('images');
   });
 
   it('この PC のできること（問い合わせ、画像、effort）を caps に全部 true で載せる', () => {

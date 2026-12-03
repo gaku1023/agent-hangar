@@ -52,7 +52,17 @@ export type PeerChatSenderKind = 'pc' | 'phone';
  * id は Worker が端末トークンで知る ID で、頼みの中身では名乗れない。
  * name を省けば deps.deviceName で引く。
  */
-export type PeerChatSender = { id: string; kind: PeerChatSenderKind; name?: string };
+export type PeerChatSender = { id: string; kind: PeerChatSenderKind; name?: string; images?: PeerChatPhoneImages };
+
+/**
+ * スマホの送信に添えた画像の口（互換の版 14、mobile/chatHost.ts が組む）。
+ * get は置き場（GET /m/blobs/<blobId>/<n>?from=<スマホ>）から取り、スマホ用の鍵で開けた中身を返す。取れない、開けないときは投げる。
+ * drop は、文をキューに入れたあとで置き場を消す（DELETE /m/blobs/<blobId>?from=）。失敗は捨ててよい（24 時間の掃除が消す）。
+ */
+export type PeerChatPhoneImages = {
+  get(blobId: string, n: number): Promise<Uint8Array>;
+  drop(blobId: string): Promise<void>;
+};
 
 /** サーバから画面へ配る知らせ（T8 が受ける）。 */
 export type PeerChatHostEvent = Extract<ServerEvent, { type: 'peerChat.queue' | 'peerChat.delivered' }>;

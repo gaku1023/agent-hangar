@@ -166,6 +166,7 @@ export class SealedCloudClient implements CloudClient {
   answerLaunch?: CloudClient['answerLaunch'];
   bellTarget?: CloudClient['bellTarget'];
   getMobileBlob?: CloudClient['getMobileBlob'];
+  deleteMobileBlobs?: CloudClient['deleteMobileBlobs'];
   getPeerBlob?: CloudClient['getPeerBlob'];
   deleteMobileFeed?: CloudClient['deleteMobileFeed'];
   postNotice?: CloudClient['postNotice'];
@@ -197,7 +198,8 @@ export class SealedCloudClient implements CloudClient {
     if (w.peerChat) this.peerChat = w.peerChat;
     if (w.answerLaunch) this.answerLaunch = (id, ok, sealedAnswer) => w.answerLaunch!(id, ok, sealedAnswer);
     if (w.bellTarget) this.bellTarget = () => w.bellTarget!();
-    if (w.getMobileBlob) this.getMobileBlob = (launchId, n) => w.getMobileBlob!(launchId, n);
+    if (w.getMobileBlob) this.getMobileBlob = (launchId, n, from) => (from === undefined ? w.getMobileBlob!(launchId, n) : w.getMobileBlob!(launchId, n, from));
+    if (w.deleteMobileBlobs) this.deleteMobileBlobs = (id, from) => w.deleteMobileBlobs!(id, from);
     if (w.getPeerBlob) this.getPeerBlob = (askId, from, n) => w.getPeerBlob!(askId, from, n);
     if (w.deleteMobileFeed) this.deleteMobileFeed = () => w.deleteMobileFeed!();
     if (w.postNotice) this.postNotice = (sealed, epoch) => w.postNotice!(sealed, epoch);

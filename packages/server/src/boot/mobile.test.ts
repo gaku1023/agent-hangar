@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket as WsSocket } from 'ws';
-import { EVENT_INBOX_MIN_WORKER_COMPAT, PEER_LAUNCH_MIN_WORKER_COMPAT, PHONE_CHAT_MIN_WORKER_COMPAT, aadAnswer, aadPhoneChat, aadPhoneChatReply, peerChatExpiresAt, type PeerChatReply, aadAsk, aadFeed, aadImage, aadLaunch, aadReply, COMPAT_HEADER, COMPAT_VERSION, MOBILE_BELL_MIN_WORKER_COMPAT, open, quotePath, seal, sealBytes, type MobileAsk, type AccountsDto, type CloudDevicesDto, type LaunchParams, type LiveSessionDto, type MobileFeed, type MobileLaunchAnswer, type MobileLaunchOut, type ServerEvent } from '@agent-hangar/shared';
+import { EVENT_INBOX_MIN_WORKER_COMPAT, PEER_LAUNCH_MIN_WORKER_COMPAT, PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT, PHONE_CHAT_MIN_WORKER_COMPAT, aadAnswer, aadPhoneChat, aadPhoneChatReply, peerChatExpiresAt, type PeerChatReply, aadAsk, aadFeed, aadImage, aadLaunch, aadReply, COMPAT_HEADER, COMPAT_VERSION, MOBILE_BELL_MIN_WORKER_COMPAT, open, quotePath, seal, sealBytes, type MobileAsk, type AccountsDto, type CloudDevicesDto, type LaunchParams, type LiveSessionDto, type MobileFeed, type MobileLaunchAnswer, type MobileLaunchOut, type ServerEvent } from '@agent-hangar/shared';
 import { upsertShared } from '../db/shared.ts';
 import type { LaunchResult, RunListener } from '../runs/manager.ts';
 import type { SyncListener } from '../sync/engine.ts';
@@ -830,8 +830,15 @@ describe('bootMobile', () => {
           const s = await bellSetup({ boot: { chat: chatHost(), home: { db: openDb(':memory:'), device: { id: 'pc-a', name: 'PC A' }, home: '/h', settings: { current } } } });
           cleanups.push(() => s.mobile.stop(), () => s.w.close());
           s.mobile.start();
-          expect((await feedOf(s)).caps?.chat).toEqual({ input, agents: ['claude-code', 'codex', 'opencode'], stop: true });
+          expect((await feedOf(s)).caps?.chat).toEqual({ input, agents: ['claude-code', 'codex', 'opencode'], stop: true, images: true });
         }
+      });
+
+      it(`Worker が版 ${PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT} 未満なら caps.chat に images を載せない`, async () => {
+        const s = await bellSetup({ workerCompat: PHONE_CHAT_IMAGES_MIN_WORKER_COMPAT - 1, boot: { chat: chatHost() } });
+        cleanups.push(() => s.mobile.stop(), () => s.w.close());
+        s.mobile.start();
+        expect((await feedOf(s)).caps?.chat).toEqual({ input: true, agents: ['claude-code', 'codex', 'opencode'], stop: true });
       });
 
       it(`Worker が版 ${PHONE_CHAT_MIN_WORKER_COMPAT} 未満、または宿主が無ければ caps.chat を載せない`, async () => {

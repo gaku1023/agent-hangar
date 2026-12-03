@@ -326,7 +326,12 @@ export interface CloudClientBase {
    * スマホが置いた画像（封じたままのバイト列）を取る（GET /m/blobs/<依頼>/<番号>、互換の版 8 の Worker から）。
    * 自分宛てで、受け取った（claimed）依頼の画像だけが読める。無いもの、宛先でないものは CloudError(404)。偽物は実装しなくてよい。
    */
-  getMobileBlob?(launchId: string, n: number): Promise<Uint8Array>;
+  getMobileBlob?(launchId: string, n: number, from?: string): Promise<Uint8Array>;
+  /**
+   * スマホの会話の送信の画像の置き場（/m/blobs/<ID>/ の下）を消す（DELETE /m/blobs/<ID>?from=<スマホ>、互換の版 14 の Worker から）。
+   * 無くても成功する。偽物は実装しなくてよい。
+   */
+  deleteMobileBlobs?(id: string, from: string): Promise<void>;
   /**
    * ほかの PC が置いた画像（封じたままのバイト列、世代の 4 バイトつき）を取る（GET /peer/blobs/<askId>/<番号>?from=<置いた PC>、互換の版 11 の Worker から）。
    * 自分宛てに置かれたものだけが読める。無いもの、宛先でないものは CloudError(404)。偽物は実装しなくてよい。
@@ -799,6 +804,11 @@ export class HttpCloudClient implements WireCloudClient {
     return this.json<KeyboxesPutOut>('/phone-keyboxes', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ boxes }) });
   }
 
+  async deleteMobileBlobs(id: string, from: string): Promise<void> {
+    if (!isSafeKeyId(id) || !isSafeKeyId(from)) throw new CloudError(400, JSON.stringify({ error: 'invalid id' }));
+    await this.json<{ ok: boolean }>(`/m/blobs/${encodeURIComponent(id)}?from=${encodeURIComponent(from)}`, { method: 'DELETE' });
+  }
+
   async deleteMobileFeed(): Promise<void> {
     await this.json<{ ok: boolean }>('/m/feed', { method: 'DELETE' });
   }
@@ -859,10 +869,12 @@ export class HttpCloudClient implements WireCloudClient {
     }
   }
 
-  async getMobileBlob(launchId: string, n: number): Promise<Uint8Array> {
+  async getMobileBlob(launchId: string, n: number, from?: string): Promise<Uint8Array> {
     // ID は URL の断片に入る。Worker も入口で断るが、形の違うものは外へ出さない。番号は 0 から 1 依頼の上限の手前まで。
-    if (!isSafeKeyId(launchId) || !Number.isInteger(n) || n < 0 || n >= MOBILE_IMAGES_PER_LAUNCH) throw new CloudError(400, JSON.stringify({ error: 'invalid id' }));
-    const { res, d } = await this.send(`/m/blobs/${encodeURIComponent(launchId)}/${n}`, {}, this.transferTimeoutMs);
+    if (!isSafeKeyId(launchId) || !Number.isInteger(n) || n < 0 || n >= MOBILE_IMAGES_PER_LAUNCH || (from !== undefined && !isSafeKeyId(from))) throw new CloudError(400, JSON.stringify({ error: 'invalid id' }));
+    // from があれば、依頼の行を見ずにそのスマホの下から読む（会話の送信の画像、互換の版 14）。
+    const q = from === undefined ? '' : `?from=${encodeURIComponent(from)}`;
+    const { res, d } = await this.send(`/m/blobs/${encodeURIComponent(launchId)}/${n}${q}`, {}, this.transferTimeoutMs);
     try {
       return new Uint8Array(await d.race(res.arrayBuffer()));
     } catch (e) {
