@@ -13,11 +13,11 @@ export function chatTargetOf(view: InboxView, row: Row): ChatTarget | null {
   return { sessionId: row.sessionId, deviceId: row.deviceId, deviceName: row.deviceName, projectName: row.projectName, title: row.title, input: chat.input, ...menuOf(view, row.deviceId), rcUrl: row.rcUrl, agent: row.agent };
 }
 
-/** ページのメニューの材料（その PC のアカウントの名前、停止を受けるか）。 */
-function menuOf(view: InboxView, deviceId: string): Pick<ChatTarget, 'accounts' | 'stop'> {
+/** ページのメニューと入力欄の材料（その PC のアカウントの名前、停止を受けるか、スマホからの再開を受けるか）。 */
+function menuOf(view: InboxView, deviceId: string): Pick<ChatTarget, 'accounts' | 'stop' | 'launch'> {
   const feed = view.feeds.find((f) => f.deviceId === deviceId);
   const accounts = Array.isArray(feed?.accounts) ? feed.accounts.map((a) => (typeof a?.name === 'string' ? a.name.trim() : '')).filter((n) => n.length > 0) : [];
-  return { accounts: [...new Set(accounts)], stop: feed?.caps?.chat?.stop === true };
+  return { accounts: [...new Set(accounts)], stop: feed?.caps?.chat?.stop === true, launch: feed?.caps?.launch !== false };
 }
 
 /**

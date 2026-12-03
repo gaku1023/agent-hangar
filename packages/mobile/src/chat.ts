@@ -112,9 +112,11 @@ export type ChatState = {
   cursor: string | null;
   /** 元の PC で会話が動いているアカウントの名前（PeerChatState.account）。分からなければ null。 */
   account: string | null;
+  /** items の先頭より前に、まだ読める古い分がある（older の more）。最初は有ると見なす。 */
+  olderMore: boolean;
 };
 
-export const emptyChat = (): ChatState => ({ items: [], queued: [], status: null, cursor: null, account: null });
+export const emptyChat = (): ChatState => ({ items: [], queued: [], status: null, cursor: null, account: null, olderMore: true });
 
 /** 項目を uuid で重ね書きする。確認は askId が同じものも置き換え、初めて見る確認は確認が呼んだ位置に入れる。 */
 function upsert(items: PeerChatItem[], incoming: PeerChatItem[]): PeerChatItem[] {
@@ -137,5 +139,21 @@ export function applyChatState(s: ChatState, st: PeerChatState): ChatState {
     status: st.status,
     cursor: st.cursor ?? s.cursor,
     account: st.account ?? s.account,
+    olderMore: st.truncated ? true : s.olderMore,
   };
+}
+
+/** older の答え（古い順）を先頭に足す。もう持っている項目は重ねない。 */
+export function applyOlder(s: ChatState, items: PeerChatItem[], more: boolean): ChatState {
+  const have = new Set(s.items.map((i) => i.uuid));
+  return { ...s, items: [...items.filter((i) => !have.has(i.uuid)), ...s.items], olderMore: more };
+}
+
+/**
+ * 古い側を捨てて max 件に縮める（上へ読み足した分を、末尾に戻ったら手放す。設計書 5.4 節）。
+ * 捨てた分はまた older で読めるので、olderMore を真にする。収まっていれば同じものを返す。
+ */
+export function trimChat(s: ChatState, max: number): ChatState {
+  if (s.items.length <= max) return s;
+  return { ...s, items: s.items.slice(s.items.length - max), olderMore: true };
 }
