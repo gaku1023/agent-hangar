@@ -74,12 +74,12 @@ describe('PeerChatPane の状態ごとの描き分け', () => {
     expect(screen.getByRole('button', { name: /^送る/ })).toBeDisabled();
   });
 
-  it('作業中は「送信予約」と中断を出し、中断で interrupt を送る', () => {
+  it('作業中（Claude Code）は保留せずに「送る」で、保留の案内は出さず、中断も出す。中断で interrupt を送る', () => {
     const { actions } = mount(viewOf({ status: 'busy' }));
-    expect(screen.getByText('作業中に送ると、作業の終了後に送信します')).toBeInTheDocument();
-    type('あとで');
-    fireEvent.click(screen.getByRole('button', { name: /^送信予約/ }));
-    expect(actions[0]).toEqual({ type: 'peerChat.send', sessionId: 's1', body: { t: 'send', text: 'あとで' } });
+    expect(screen.queryByText('作業中に送ると、作業の終了後に送信します')).toBeNull();
+    type('いま');
+    fireEvent.click(screen.getByRole('button', { name: /^送る/ }));
+    expect(actions[0]).toEqual({ type: 'peerChat.send', sessionId: 's1', body: { t: 'send', text: 'いま' } });
     fireEvent.click(screen.getByRole('button', { name: /中断/ }));
     expect(actions[1]).toEqual({ type: 'peerChat.send', sessionId: 's1', body: { t: 'interrupt' } });
   });

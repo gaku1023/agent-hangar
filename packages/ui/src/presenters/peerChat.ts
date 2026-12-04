@@ -249,7 +249,9 @@ export function presentPeerChat(store: Store, sessionId: string, t: Translate): 
   const hostError = slice.link === 'host-error';
   const clockOff = slice.link === 'clock';
   const locked = slice.locked;
-  const kind: PeerChatComposerKind = offline || hostError || clockOff || locked ? 'blocked' : status === 'stopped' ? 'resume' : (status === 'busy' && !aside) || status === 'waiting' ? 'queue' : 'send';
+  // Claude Code は作業中でも入力を受け付け、ターンを切らずに次のツールの区切りで読む。元の PC もターンを待たずに渡すので、保留の形にしない（2026-12-05）。
+  const holdsWhileBusy = s!.provider !== 'claude-code';
+  const kind: PeerChatComposerKind = offline || hostError || clockOff || locked ? 'blocked' : status === 'stopped' ? 'resume' : (status === 'busy' && !aside && holdsWhileBusy) || status === 'waiting' ? 'queue' : 'send';
   const sendLabel = kind === 'resume' ? t('peerChat.composer.resume', { device }) : kind === 'queue' ? t('peerChat.composer.queue') : t('peerChat.composer.send');
   const hint = kind === 'queue' && slice.queued.length === 0 ? t(status === 'waiting' ? 'peerChat.composer.hintWaiting' : 'peerChat.composer.hintBusy') : kind === 'resume' ? t('peerChat.composer.hintStopped', { device }) : hostError ? t('peerChat.composer.hostError') : clockOff ? t('peerChat.composer.clock', { device }) : locked ? refusalText(t, 'refused-by-setting', device) : null;
   const statusLabel = offline ? t('peerChat.status.offline') : hostError ? t('peerChat.status.hostError') : clockOff ? t('peerChat.status.clock') : aside ? asideWord(t) : status ? t(STATUS_KEY[status]) : t('peerChat.log.loading');

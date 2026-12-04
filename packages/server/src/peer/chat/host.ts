@@ -203,6 +203,9 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     now: deps.now,
     turnState,
     accepting: acceptsSender,
+    // Claude Code は作業中に打った文をターンを切らずに受け付ける。手元で打つのと同じに、ターンの終わりを待たずに渡す。
+    // Codex と opencode は作業中の入力の扱いを確かめていないので、今までどおりターンが止まるまで保留する。
+    deliverWhileBusy: (sessionId) => deps.session(sessionId)?.provider === 'claude-code',
     inputEmpty: async (sessionId) => {
       const cap = await paneOf(sessionId)?.captureStyled();
       return cap != null && inputEmptyOf(deps, sessionId, cap);
