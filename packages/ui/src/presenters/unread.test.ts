@@ -48,8 +48,17 @@ describe('ホームのバナーの「未読」', () => {
     expect(g).toMatchObject({ label: '未読', count: 3, morning: false });
     expect(g.rows.map((r) => r.key)).toEqual(['unread:b', 'unread:a']);
     expect(g.rows[1]).toMatchObject({ name: 'a', text: '調査が終わりました', open: { type: 'session.open', id: 'a' }, lead: { kind: 'dot', live: 'busy' } });
-    expect(g.rows[1]!.trail.map((x) => x.text)).toEqual(['2 分前', '2']);
-    expect(g.rows[1]!.trail[1]!.tone).toBe('unread');
+    expect(g.rows[1]!.trail.map((x) => x.text)).toEqual(['2 分前']);
+    expect(g.rows[1]!.markRead).toEqual({ count: 2, label: '既読にする', ariaLabel: '既読にする、a', send: { type: 'session.seen.mark', ids: ['a'] } });
+  });
+  it('見出しに「すべて既読」を置き、並んでいる会話を全部渡す。0 件なら置かない', () => {
+    const store = storeOf([dto('a', { live: 'busy', unread: unread(2, NOW - 120_000) }), dto('b', { live: null, unread: unread(1, NOW - 60_000) })]);
+    const g = presentHomeScreen(stateWith(store), store, NOW).band.groups[1]!;
+    expect(g.headActions!.map((a) => [a.id, a.label, a.ariaLabel, a.primary, a.send])).toEqual([
+      ['readAll', 'すべて既読', 'すべて既読、未読', false, { type: 'session.seen.mark', ids: ['b', 'a'] }],
+    ]);
+    const empty = storeOf([dto('a', { live: 'busy' })]);
+    expect(presentHomeScreen(stateWith(empty), empty, NOW).band.groups[1]!.headActions ?? []).toEqual([]);
   });
   it('未読が無ければ 0 のバッジで行は無い。Done でも未読は残る', () => {
     const none = presentHomeScreen(stateWith(storeOf([dto('a', { live: 'busy' })])), storeOf([dto('a', { live: 'busy' })]), NOW).band.groups[1]!;

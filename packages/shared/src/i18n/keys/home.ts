@@ -8,6 +8,8 @@ export const homeKeys = {
   'home.band.pending': [],
   'home.band.confirmAll': [],
   'home.band.dismissAll': [],
+  'home.band.readAll': [],
+  'home.band.markRead': [],
   'home.band.attentionSummary': ['waiting', 'reminders'],
   'home.band.pendingSummary': ['n'],
   'home.band.collapse': [],
