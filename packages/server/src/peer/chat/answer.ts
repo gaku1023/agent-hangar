@@ -196,8 +196,14 @@ export type Dialog = {
    * 確認の題（罫線で挟んだ本体の上の見出しの 1 行目）。
    * 小文字で、空白の連なりは 1 つにする。
    * 罫線で挟んだ本体が読めなければ null。
+   * 題の後ろの出どころ（「· from the 〜 agent」など）は除く（fromAgent が立つ）。
    */
   title: string | null;
+  /**
+   * 子エージェントやワークフローの許可の確認（題の後ろに出どころが付く）か。
+   * この確認は PermissionRequest の hook を通らないので、登録の許可の中身（親の hook）を当てない。
+   */
+  fromAgent: boolean;
   /**
    * ファイルのツール（Edit、Write、NotebookEdit、Read）の確認のとき、その中身。
    * 見出しの題で決める（Bash などの命令の確認は null）。
@@ -408,6 +414,19 @@ function fileDialogOf(lines: string[], qTop: number): DialogFile | null {
  * 上の罫線（topAbs 行）の上にある見出しの 1 行目を、確認の題として返す。
  * 左端の罫線（確認の頭の実線）か画面の頭までを見出しとし、行が多すぎるときは null にする。
  */
+/**
+ * 題の後ろの出どころ（2.1.336。子エージェント、ワークフロー、クラウドの担い手、プラグイン）。
+ * 題は小文字にしてから当てる。担い手の名前は空白を含まない。
+ */
+const SOURCE_SUFFIX_RE = / · from (?:the \S+ agent|a subagent|the ".+" workflow|a workflow|a remote cloud agent|the \S+ plugin|a plugin)$/;
+
+/** 題から出どころを除いたものと、出どころが付いていたか。 */
+function splitSource(title: string | null): { title: string | null; fromAgent: boolean } {
+  if (title === null) return { title, fromAgent: false };
+  const bare = title.replace(SOURCE_SUFFIX_RE, '');
+  return { title: bare, fromAgent: bare !== title };
+}
+
 function titleAbove(lines: string[], topAbs: number): string | null {
   const head: string[] = [];
   for (let k = topAbs - 1; k >= 0; k--) {
@@ -506,7 +525,7 @@ export function parseDialog(screen: string): Dialog | null {
       ruled = aboveLines.slice(rt + 1, rb).join('\n');
     }
   }
-  const title = ruled === null ? null : titleAbove(lines, Math.max(0, first.i - ABOVE_LINES) + top);
+  const { title, fromAgent } = splitSource(ruled === null ? null : titleAbove(lines, Math.max(0, first.i - ABOVE_LINES) + top));
   const headerLines = aboveLines.slice(Math.max(0, top - HEADER_WINDOW), top).filter((l) => l.trim() !== '');
   const body = rules.length >= 2 ? aboveLines.slice(Math.max(0, top - HEADER_WINDOW)) : aboveLines;
 
@@ -525,6 +544,7 @@ export function parseDialog(screen: string): Dialog | null {
     mcp,
     header: headerLines.join(' ').toLowerCase(),
     title,
+    fromAgent,
     manyQuestions: step !== null,
     step,
     unanswered: chipLine && step ? questionTabs(chipLine).filter((t) => t.mark === '☐').length : 0,

@@ -2870,6 +2870,10 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   許可はツールと主な引数と、Yes と No の 2 行、質問は問いが 1 問のときの選択肢と自由な文である。
   askId は画面の確認と同じ決め方（`peerAskId`）である。答えは hook の待ちに決めるだけで、画面の照合は要らない。
 - hook を持たない run（入れる前の版で起動した run、外の端末、`disableAllHooks`）には待ちが無いので、今までどおり画面だけで答える。
+- 子エージェントの許可（2026-12-05）：裏の子エージェントやチームの担い手の許可は、親の画面に出るが、PermissionRequest の hook を通らない（2.1.336 の実機。登録の許可の中身も空のまま）。
+  題の後ろに出どころ（「Bash command · from the probe agent」）が付き、チームの担い手の許可は選択肢が Yes と No だけになる（`peer/chat/sourceDialogs.fixtures.ts`）。
+  題の比較は出どころを除いてから行い（`answer.ts` の `splitSource`、`Dialog.fromAgent`）、命令の確認なら罫線の間の命令を `input` にして画面のキーで答える。
+  登録の許可の中身は親の別の確認のものなので、この確認には当てない。それまでは題が命令の確認と一致せず、別の PC からは `answerable: false` になり、元の PC の画面でしか答えられなかった。
 - 利用者の設定の `PermissionRequest` の hook が先に決定を返したときは、そちらが効き、hangar の待ちは登録が待ちを抜けて閉じる。
 - 本物の claude を偽の API で動かす試験（`launch/hookWait.real.test.ts`）が、allow、No、質問の答え、画面で先に答えたときの待ちの閉じ方を確かめる。claude と tmux が無い環境では飛ばす。
 - Codex と opencode には hook が無い。確認の答えは、provider の口（Codex は app-server の応答、opencode は serve の reply）から、peer chat の宿主が送る。

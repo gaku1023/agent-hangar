@@ -139,7 +139,8 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
     const asked: PeerPendingAsk = { kind: 'question', tool: 'AskUserQuestion', input: q, question: q, options, multi: d.multi, allowText };
     return markUnanswerable(asked, d, session.cwd);
   }
-  const p = session.permission;
+  // 子エージェントの許可（題に出どころが付く）は hook を通らないので、登録の許可の中身は親の別の確認のものである。当てない。
+  const p = d.fromAgent ? null : session.permission;
   // ファイルのツールの確認は、罫線の間が差分なので、画面からは組まない。
   // 画面から input を組むのは、命令の確認（Bash command）だけにする。
   const fromScreen = !d.file && d.title !== null && isCommandTitle(d.title) ? d.ruled?.trim() : undefined;

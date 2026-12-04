@@ -6,6 +6,7 @@ import { readPermissionHook } from '../../provider/claude-code/hooks/permission.
 import { ChatView, pendingAskFrom, UNANSWERABLE_RECHECK_MS } from './hostView.ts';
 import { REAL_MANY_MULTI_TAB1 } from './questionDialogs.real.fixtures.ts';
 import { MCP_WITH_ARGS } from './mcpDialogs.fixtures.ts';
+import { BG_AGENT_BASH, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
 import type { HostSession } from './hostTypes.ts';
 import { currentPendingAsk, peerAskId } from './tail.ts';
 import { createHash } from 'node:crypto';
@@ -707,5 +708,44 @@ describe('フォルダの信頼の確認（本文も登録も無い会話）', (
   });
   it('live が waiting でなければ（重ねが外れた）確認を出さない', () => {
     expect(make(null).build('s1', 'pc-b', null).state.items).toEqual([]);
+  });
+});
+
+describe('子エージェントの許可（題に出どころが付き、hook が来ない）', () => {
+  const screens = [
+    { name: '裏の子エージェント（実機）', screen: BG_AGENT_BASH, command: 'touch ./probe-a.txt && echo done', no: '4' },
+    { name: 'チームの担い手（Yes と No だけ）', screen: TEAM_AGENT_BASH, command: 'cd /d/work; git add studies && git commit -m "wing ratio"', no: '2' },
+  ];
+  for (const c of screens) {
+    it(`${c.name}: hook が無くても、罫線の間の命令を input にして答えられる印のままにする`, () => {
+      const a = pendingAskFrom(session(), c.screen)!;
+      expect(a).toMatchObject({ kind: 'permission', input: c.command });
+      expect(a.tool).toBeUndefined();
+      expect(a.answerable).toBeUndefined();
+    });
+
+    it(`${c.name}: 親の古い hook の許可が残っていても、画面の命令を input にする`, () => {
+      const a = pendingAskFrom(session({ permission: { tool: 'Bash', input: 'npm test', description: null } }), c.screen)!;
+      expect(a.input).toBe(c.command);
+      expect(a.answerable).toBeUndefined();
+    });
+
+    it(`${c.name}: 別の PC からの Yes と No を、画面の番号で打つ`, async () => {
+      for (const [label, key] of [['Yes', '1'], ['No', c.no]] as const) {
+        const p = pendingAskFrom(session(), c.screen)!;
+        const ask = { askId: 'x', ...p } as PeerChatAsk;
+        const opt = ask.options.find((o) => o.label === label)!;
+        const sent: string[] = [];
+        const pane: AnswerPane = { capture: () => (sent.length > 0 ? '● done\n' : c.screen), sendKey: () => {}, sendText: (t) => { sent.push(t); } };
+        const r = await createPeerAnswerer({ pane: () => pane, cwd: () => '/p', sleep: async () => {} }).answerAsk('r', ask, [opt.key]);
+        expect(r).toEqual({ ok: true, label });
+        expect(sent).toEqual([key]);
+      }
+    });
+  }
+
+  it('出どころの付いた題でも、命令の確認でない題は答えられないまま', () => {
+    const screen = BG_AGENT_BASH.replace('Bash command · from the probe agent', 'Unknown tool · from the probe agent');
+    expect(pendingAskFrom(session(), screen)!.answerable).toBe(false);
   });
 });
