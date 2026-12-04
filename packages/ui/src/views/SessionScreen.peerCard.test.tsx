@@ -123,10 +123,10 @@ describe('セッション画面: ほかの PC の会話の右の欄（現在の�
     expect(screen.queryByRole('button', { name: '送信予約' })).toBeNull();
   });
 
-  it('作業中（裏でない）は、今までどおり「作業中」で、保留の案内を出す', () => {
+  it('作業中（裏でない）は、今までどおり「作業中」。Claude Code は作業中でも送れるので、保留の案内は出さない', () => {
     const { container } = screenOf({ card: card() });
     expect(container.querySelector('.pchat-bar')).toHaveTextContent('作業中');
-    expect(container.textContent).toContain('作業の終了後に送信します');
+    expect(container.textContent).not.toContain('作業の終了後に送信します');
   });
 });
 

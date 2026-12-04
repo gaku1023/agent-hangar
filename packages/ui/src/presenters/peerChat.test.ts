@@ -32,10 +32,14 @@ function store(slice: Partial<PeerChatSlice> | null, s: SessionDto = session()):
 const view = (st: Store) => presentPeerChat(st, 's1', ja);
 
 describe('ほかの PC の会話の画面の描き分け（presenters/peerChat）', () => {
-  it('作業中は「預ける」で、中断を出し、保留の案内を出す', () => {
+  it('作業中は Claude Code なら「送信」、Codex は「預ける」で、どちらも中断を出す', () => {
     const v = view(store({ status: 'busy', items: [user('u1', '調べて')] }))!;
-    expect(v).toMatchObject({ status: 'busy', statusLabel: '作業中', tone: 'busy', composer: { kind: 'queue', sendLabel: '送信予約', canInterrupt: true, offline: null } });
-    expect(v.composer.hint).toContain('作業の終了後に送信します');
+    // Claude Code は作業中でも入力を受け付けるので、保留せずに送る（元の PC がターンを切らずに入力欄へ渡す）。
+    expect(v).toMatchObject({ status: 'busy', statusLabel: '作業中', tone: 'busy', composer: { kind: 'send', sendLabel: '送る', hint: null, canInterrupt: true, offline: null } });
+    // Codex と opencode は今までどおり保留する。
+    const codex = view(store({ status: 'busy', items: [user('u1', '調べて')] }, session({ provider: 'codex' })))!;
+    expect(codex.composer).toMatchObject({ kind: 'queue', sendLabel: '送信予約', canInterrupt: true });
+    expect(codex.composer.hint).toContain('作業の終了後に送信します');
   });
 
   it('アイドルは「送る」で、中断は出さない', () => {
@@ -237,7 +241,7 @@ describe('チャットを出さない会話は、今までの読み取り専用�
 
   it('監視の状態が live なら、セッションの props に画面の値を載せる', () => {
     const p = presentSession(initialState(), store({ status: 'busy' }), NOW, 's1');
-    expect(p.peerChat?.view).toMatchObject({ device: 'Mac', composer: { kind: 'queue' } });
+    expect(p.peerChat?.view).toMatchObject({ device: 'Mac', composer: { kind: 'send' } });
   });
 
   it('ほかの PC にローカルより新しい続きがある（A → B → A、止まっていてローカルに古いコピー）会話も、チャットの対象。この PC で再開も出せる', () => {

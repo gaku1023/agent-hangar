@@ -8,7 +8,7 @@ const RUN = 'run-1';
 const MIN = 60_000;
 
 /** 外から渡すものを全部偽物にした組み立て。 */
-function setup(opts: { turn?: TurnState; empty?: boolean } = {}) {
+function setup(opts: { turn?: TurnState; empty?: boolean; whileBusy?: boolean } = {}) {
   const st = { turn: (opts.turn ?? 'busy') as TurnState, empty: opts.empty ?? true, deliverOk: true, delivered: [] as { runId: string; text: string; images: PeerBlobRef[] }[], deliverGate: null as null | Promise<void> };
   let n = 0;
   const q = new PeerQueue({
@@ -21,6 +21,7 @@ function setup(opts: { turn?: TurnState; empty?: boolean } = {}) {
       return st.deliverOk;
     },
     newId: () => `q${++n}`,
+    ...(opts.whileBusy !== undefined ? { deliverWhileBusy: () => opts.whileBusy! } : {}),
     pollMs: 1000,
   });
   const events: PeerQueueEvent[] = [];
@@ -205,6 +206,49 @@ describe('PeerQueue：渡す', () => {
     expect(st.delivered).toHaveLength(1);
     await advance(30_000);
     expect(st.delivered.map((d) => d.text)).toEqual(['one', 'two']);
+    q.dispose();
+  });
+});
+
+describe('PeerQueue：作業中でも渡す会話（Claude Code）', () => {
+  it('deliverWhileBusy が真なら、作業中（busy）でも入力欄が空なら渡す。ターンは中断しない', async () => {
+    const { q, st, events } = setup({ turn: 'busy', whileBusy: true });
+    q.add(RUN, MAC, 'hello', []);
+    await advance(1000);
+    expect(st.delivered.map((d) => d.text)).toEqual(['hello']);
+    expect(events.map((e) => e.type)).toEqual(['queued', 'delivering', 'delivered']);
+    q.dispose();
+  });
+
+  it('作業中に続けて来た文も、1 件ずつ順に渡す', async () => {
+    const { q, st } = setup({ turn: 'busy', whileBusy: true });
+    q.add(RUN, MAC, 'one', []);
+    q.add(RUN, WIN, 'two', []);
+    await advance(5000);
+    expect(st.delivered.map((d) => d.text)).toEqual(['one', 'two']);
+    q.dispose();
+  });
+
+  it('作業中でも、確認が出ている間（waiting）と打ちかけがあるときは渡さない', async () => {
+    const { q, st } = setup({ turn: 'waiting', whileBusy: true });
+    q.add(RUN, MAC, 'hello', []);
+    await advance(5000);
+    expect(st.delivered).toEqual([]);
+    st.turn = 'busy';
+    st.empty = false;
+    await advance(5000);
+    expect(st.delivered).toEqual([]);
+    st.empty = true;
+    await advance(1000);
+    expect(st.delivered.map((d) => d.text)).toEqual(['hello']);
+    q.dispose();
+  });
+
+  it('deliverWhileBusy が偽なら、作業中は今までどおり保留する', async () => {
+    const { q, st } = setup({ turn: 'busy', whileBusy: false });
+    q.add(RUN, MAC, 'hello', []);
+    await advance(5000);
+    expect(st.delivered).toEqual([]);
     q.dispose();
   });
 });

@@ -119,7 +119,8 @@ async function setup(o: Partial<World> & { deps?: Partial<PeerChatHostDeps> } = 
     files: async (root, q) => [{ path: `${root}:${q}`, changed: false }],
     commands: (root) => [{ name: `skill-of:${root}`, description: 'd', argumentHint: null, source: 'project', uses: 0 }],
     emit: (ev) => { w.events.push(ev); },
-    queue: { pollMs: 5, settleMs: 20 },
+    // 保留の試験は、作業中は保留する形で書いてある。作業中でも渡す既定（Claude Code）は、下の「作業中でも渡す」の試験が queue を差し替えて確かめる。
+    queue: { pollMs: 5, settleMs: 20, deliverWhileBusy: () => false },
     recheckMs: 20,
     ...o.deps,
   };
@@ -338,6 +339,26 @@ describe('PeerChatHost: 起動ごとの印', () => {
 });
 
 describe('PeerChatHost: send とキュー', () => {
+  it('Claude Code の会話は、作業中でもターンを待たず、中断もせずに入力欄へ渡す（手元で打つのと同じ）', async () => {
+    const s = await setup({ session: idleSession({ live: 'busy' }), deps: { queue: { pollMs: 5, settleMs: 20 } } });
+    s.w.pane.plain = RUNNING_SCREEN;
+    s.w.pane.styled = WIN_EMPTY_AFTER_TURN;
+    const r = await s.ask(send('while busy'));
+    expect(r.ok).toBe(true);
+    await settle(() => s.w.sent.length === 1);
+    expect(s.w.sent).toEqual(['while busy']);
+    expect(s.w.pane.events.filter((e) => e.startsWith('key:'))).toEqual([]);
+    expect(s.w.session!.live).toBe('busy');
+  });
+
+  it('Codex の会話は、作業中は今までどおり保留する', async () => {
+    const s = await setup({ session: idleSession({ provider: 'codex', live: 'busy' }), deps: { queue: { pollMs: 5, settleMs: 20 } } });
+    const r = await s.ask(send('hold me'));
+    expect(r.ok).toBe(true);
+    await new Promise((x) => setTimeout(x, 60));
+    expect(s.w.sent).toEqual([]);
+  });
+
   it('作業中の send はキューに入れ、止まって入力欄が空なら渡す。渡した文に送り主が付く', async () => {
     const s = await setup({ session: idleSession({ live: 'busy' }) });
     s.w.pane.plain = RUNNING_SCREEN;
@@ -442,7 +463,7 @@ describe('PeerChatHost: send とキュー', () => {
   });
 
   it('設定が切れていても、送り主はキューを取り消せる（文が戻る）', async () => {
-    const s = await setup({ session: idleSession({ live: 'busy' }), deps: { queue: { pollMs: 60_000, settleMs: 20 } } });
+    const s = await setup({ session: idleSession({ live: 'busy' }), deps: { queue: { pollMs: 60_000, settleMs: 20, deliverWhileBusy: () => false } } });
     const r = (await s.ask(send('mine'))) as { ok: true; queueId: string };
     s.w.acceptFromPeers = false;
     expect(await s.ask({ t: 'cancel', queueId: r.queueId })).toEqual({ ok: true });

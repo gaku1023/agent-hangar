@@ -4,6 +4,7 @@ import type { PeerBlobRef, PeerChatDevice, PeerChatQueued } from '@agent-hangar/
  * ほかの PC から来た文のキュー（U4、U11）。
  *
  * 作業中の会話に送られた文は、ターンが止まり、この PC の入力欄が空になるまでキューに入れる。
+ * ただし、作業中でも入力を受け付ける会話（deliverWhileBusy。Claude Code）は、ターンを待たずに入力欄が空なら渡す。
  * 裏の作業（シェル、サブエージェント）だけが動いている間は、本体が入力を受け付けているので止まっているのと同じに扱う（host.ts の turnState が idle を返す）。
  * 待たずに渡したいときは rush を使う。呼び手（host.ts）が Escape でターンを中断してから呼び、PEER_QUEUE_RUSH_MS の間は作業中でも渡す。
  * 入力欄に打ちかけがあれば渡さない（人が打っている最中に、ほかの PC の文が混ざらないように）。
@@ -66,6 +67,13 @@ export type PeerQueueDeps = {
    * 送り主には、文が戻る知らせ（gone）として到着する。省けば常に受ける。
    */
   accepting?(from: string): boolean;
+  /**
+   * 作業中（busy）でも入力欄へ渡してよい会話か。
+   * Claude Code は作業中に打った文を受け付け、ターンを切らずに次のツールの区切りで本体に読ませる（queued_command）。
+   * 手元で打つのと同じに、ほかの PC の文もターンの終わりを待たずに渡す（2026-12-05 の利用者の決定）。
+   * 確認が出ている間（waiting）と打ちかけがあるときは、これが真でも渡さない。省けば偽（ターンが止まるまで保留）。
+   */
+  deliverWhileBusy?(runId: string): boolean;
   pollMs?: number;
   expireMs?: number;
   settleMs?: number;
@@ -283,7 +291,7 @@ export class PeerQueue {
       if (rs.rushAt !== null && t0 - rs.rushAt >= (deps.rushMs ?? PEER_QUEUE_RUSH_MS)) rs.rushAt = null;
 
       const head = rs.items[0];
-      if (this.canDeliver(turn, rs) && head && head.state === 'waiting' && !rs.settle) {
+      if (this.canDeliver(turn, rs, runId) && head && head.state === 'waiting' && !rs.settle) {
         const empty = await this.emptyOf(runId);
         // 読んでいる間に、取り消しや dispose があるかもしれない
         if (this.disposed || this.runs.get(runId) !== rs || rs.items[0] !== head) return;
@@ -305,7 +313,7 @@ export class PeerQueue {
   private async deliverHead(runId: string, rs: RunState, item: Item): Promise<void> {
     const stillEmpty = await this.emptyOf(runId);
     if (this.disposed || this.runs.get(runId) !== rs || rs.items[0] !== item || item.state !== 'waiting') return;
-    if (!stillEmpty || !this.canDeliver(this.turnOf(runId), rs)) return;
+    if (!stillEmpty || !this.canDeliver(this.turnOf(runId), rs, runId)) return;
     item.state = 'delivering';
     this.emit({ type: 'delivering', runId, item: snap(item) });
     let ok = false;
@@ -322,9 +330,14 @@ export class PeerQueue {
     this.emit({ type: 'delivered', runId, item: snap(item), from: item.from });
   }
 
-  /** 渡してよいターンか。止まっていれば渡す。急がせている間は、確認が出ていなければ作業中でも渡す。 */
-  private canDeliver(turn: TurnState, rs: RunState): boolean {
-    return turn === 'idle' || (rs.rushAt !== null && turn === 'busy');
+  /** 渡してよいターンか。止まっていれば渡す。急がせている間と、作業中でも受け付ける会話（deliverWhileBusy）は、確認が出ていなければ作業中でも渡す。 */
+  private canDeliver(turn: TurnState, rs: RunState, runId: string): boolean {
+    return turn === 'idle' || (turn === 'busy' && (rs.rushAt !== null || this.whileBusy(runId)));
+  }
+
+  /** deliverWhileBusy を読む。投げたら偽（保留する側）に倒す。 */
+  private whileBusy(runId: string): boolean {
+    try { return this.deps.deliverWhileBusy?.(runId) === true; } catch { return false; }
   }
 
   /** 送り主ごとに受ける設定を読む。読めなければ（投げたら）受けるとみなす（設定の読み出しの失敗で、キューを捨てない）。 */
