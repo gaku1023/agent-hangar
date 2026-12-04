@@ -204,8 +204,8 @@ export type PeerChatHostDeps = {
   /** 確認への答えが通ったときに呼ぶ（「戻ってきた」の印。asks/away.ts）。この PC の画面とほかの PC のどちらの答えでも。 */
   onAnswered?(): void;
   newId?(): string;
-  /** キューの時計（試験で縮める）。 */
-  queue?: { pollMs?: number; expireMs?: number; settleMs?: number };
+  /** キューの時計（試験で縮める）。deliverWhileBusy を渡すと、作業中でも渡すかの既定（provider が claude-code なら真）を上書きする。 */
+  queue?: { pollMs?: number; expireMs?: number; settleMs?: number; deliverWhileBusy?: (sessionId: string) => boolean };
   /**
    * resume-send で、再開した画面が使えるのを待つ長さ。
    * 既定は RESUME_READY_MS。
