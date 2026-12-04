@@ -39,6 +39,18 @@ describe('スヌーズ', () => {
   });
 });
 
+describe('既読にする（ホームの未読の引き出し）', () => {
+  it('渡した会話を全部、開かずに既読にする', () => {
+    const r = transition(initialState(), storeOf([sess('a'), sess('b')]), act({ type: 'session.seen.mark', ids: ['a', 'b'] }));
+    expect(seens(r.effects)).toEqual([{ kind: 'api.markSeen', sessionId: 'a' }, { kind: 'api.markSeen', sessionId: 'b' }]);
+  });
+  it('未読に戻して開いたままの会話を含めたら、戻した印も外す', () => {
+    const open: State = transition(initialState(), storeOf([sess('a')]), hash('a')).state;
+    const kept = transition(open, storeOf([sess('a')]), act({ type: 'session.unread.mark', id: 'a' })).state;
+    expect(transition(kept, storeOf([sess('a')]), act({ type: 'session.seen.mark', ids: ['a'] })).state.unreadKept).toBeNull();
+  });
+});
+
 describe('未読に戻す', () => {
   it('開いていない会話は、送るだけで印を付けない', () => {
     const r = transition(initialState(), storeOf([sess('a')]), act({ type: 'session.unread.mark', id: 'a' }));

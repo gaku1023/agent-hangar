@@ -208,6 +208,8 @@ export type UiAction =
   | { type: 'session.spawn.detach'; id: SessionId }
   // 右クリックの 3 つ。未読に戻す、ピン留め、同じ設定で新しいセッション（設定を読んでから埋めたダイアログを開き、起動はしない）。
   | { type: 'session.unread.mark'; id: SessionId }
+  // ホームの未読の引き出しの「既読にする」と「すべて既読」。会話を開かずに既読にする。
+  | { type: 'session.seen.mark'; ids: SessionId[] }
   | { type: 'session.pin'; id: SessionId; pinned: boolean }
   | { type: 'session.mute'; id: SessionId; muted: boolean }
   | { type: 'session.snooze'; id: SessionId; snoozed: boolean }

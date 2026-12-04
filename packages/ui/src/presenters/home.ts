@@ -271,7 +271,7 @@ export type BandLead =
   // 統括の絵（サイドバーの「統括」の行と同じ）。統括の未読の行の先頭に置く。
   | { kind: 'orch' };
 /** 行の右端に並べる文字。tone の wait は入力待ちの色、busy は作業中の色、limit は使用制限の色である。 */
-export type BandTrail = { text: string; tone?: 'wait' | 'busy' | 'limit' | 'unread' };
+export type BandTrail = { text: string; tone?: 'wait' | 'busy' | 'limit' };
 /**
  * バナーの引き出しの 1 行（1 件 1 行）。
  * 名前（name）、薄い添え（context）、本文（text）、等幅の詳細（detail、いまの手など）、右端の文字（trail）、ボタン（actions）を並べる。
@@ -294,6 +294,8 @@ export type BandRow = { /** 行の下に開く確認（要対応の行）。 */ 
   section?: BandSection;
   /** 同じファイルの編集の警告。行の右端に琥珀のバッジを置き、押すと中身が開く（presenters/overlap.ts）。 */
   overlap?: OverlapProps | null;
+  /** 未読の数の丸を兼ねる「既読にする」のボタン（未読の行だけ）。trail の右に置き、ホバーとフォーカスで数が ✓ に替わる。 */
+  markRead?: { count: number; label: string; ariaLabel: string; send: UiAction };
   /** 右端の git のラベル（実行中の行だけ）。trail の左に置く。 */
   git?: { id: string; chip: GitChipProps } | null;
   /** セッションの行の右クリックと . で開くメニュー（1A）。セッションを開く行だけが持つ（withSessionMenus）。 */
@@ -415,13 +417,16 @@ function runningRowBody(t: Translate, r: RunningCard): BandRow {
   return { key: `run:${r.id}`, lead: { kind: 'dot', live: r.live, aside: r.aside }, name: r.name, context: r.meta, text, detail, tone: null, trail, open: { type: 'session.open', id: r.id }, actions: [], git: r.git ? { id: r.id, chip: r.git } : null };
 }
 
-function unreadRow(c: UnreadCard): BandRow {
+function unreadRow(t: Translate, c: UnreadCard): BandRow {
+  // 数の丸は「既読にする」のボタンを兼ねる（会話を開かずに既読にする）。
+  const label = t('home.band.markRead');
+  const markRead = { count: c.count, label, ariaLabel: t('home.band.actionFor', { action: label, name: c.name }), send: { type: 'session.seen.mark', ids: [c.id] } } satisfies BandRow['markRead'];
   // 統括は時刻の順のまま混ぜ、先頭の印だけ統括の絵にする。会話の画面には出さないので、押すとパネルを開く（パネルを開けば既読になる）。
   if (c.orchestrator) {
-    const row: BandRow = { key: `unread:${c.id}`, lead: { kind: 'orch' }, name: c.name, context: null, text: c.latest, detail: null, tone: null, trail: [{ text: c.ago }, { text: String(c.count), tone: 'unread' }], open: null, actions: [] };
+    const row: BandRow = { key: `unread:${c.id}`, lead: { kind: 'orch' }, name: c.name, context: null, text: c.latest, detail: null, tone: null, trail: [{ text: c.ago }], markRead, open: null, actions: [] };
     return c.orchestrator === 'current' ? { ...row, opensOrchestrator: true } : { ...row, open: { type: 'session.open', id: c.id } };
   }
-  const row: BandRow = { key: `unread:${c.id}`, lead: { kind: 'dot', live: c.live, aside: c.aside }, name: c.name, context: c.projectName, text: c.latest, detail: null, tone: null, trail: [{ text: c.ago }, { text: String(c.count), tone: 'unread' }], open: { type: 'session.open', id: c.id }, actions: [] };
+  const row: BandRow = { key: `unread:${c.id}`, lead: { kind: 'dot', live: c.live, aside: c.aside }, name: c.name, context: c.projectName, text: c.latest, detail: null, tone: null, trail: [{ text: c.ago }], markRead, open: { type: 'session.open', id: c.id }, actions: [] };
   return c.agent !== undefined ? { ...row, agent: c.agent } : row;
 }
 
@@ -451,6 +456,12 @@ function pendingHeadActions(t: Translate, confirm: ConfirmCard[]): BandAction[] 
   ];
 }
 
+/** 未読の群の見出しの「すべて既読」。並んでいる会話を全部渡す。0 件なら置かない。 */
+function unreadHeadActions(t: Translate, unread: UnreadCard[]): BandAction[] {
+  if (unread.length === 0) return [];
+  return [action(t, 'readAll', t('home.band.readAll'), t('home.band.unread'), { type: 'session.seen.mark', ids: unread.map((c) => c.id) })];
+}
+
 /**
  * ホームのバナー（上の件数の細いバーと、押した群の引き出し）に渡すものを組む。
  * 4 つの群は要対応、未読、実行中、確認待ちの順で、0 件でも群は残す（薄い錠剤として出す）。
@@ -469,7 +480,7 @@ export function presentHomeBand(home: BandInput, t: Translate, extra: BandGroup[
   const held = home.held ?? [];
   const groups: BandGroup[] = [
     { id: 'attention', label: t('home.band.attention'), icon: 'alert', tone: 'wait', count: home.attention.length + home.returning.length + held.length, summary: attentionSummary, morning: true, rows: [...home.attention.map((a) => attentionRow(t, a)), ...home.returning.map((r) => returnRow(t, r)), ...held.map((h, i) => heldRow(t, h, i === 0 && home.attention.length + home.returning.length > 0))] },
-    { id: 'unread', label: t('home.band.unread'), icon: 'unread', tone: 'unread', count: unread.reduce((n, c) => n + c.count, 0), summary: '', morning: false, rows: unread.map(unreadRow) },
+    { id: 'unread', label: t('home.band.unread'), icon: 'unread', tone: 'unread', count: unread.reduce((n, c) => n + c.count, 0), summary: '', morning: false, rows: unread.map((c) => unreadRow(t, c)), headActions: unreadHeadActions(t, unread) },
     { id: 'running', label: t('home.band.running'), icon: 'tool', tone: 'default', count: home.running.length, summary: '', morning: false, rows: home.running.map((r) => runningRow(t, r)) },
     { id: 'pending', label: t('home.band.pending'), icon: 'check', tone: 'cand', count: home.confirm.length, summary: t('home.band.pendingSummary', { n: home.confirm.length }), morning: true, rows: home.confirm.map((c) => confirmRow(t, c)), headActions: pendingHeadActions(t, home.confirm) },
     ...extra,

@@ -9,6 +9,8 @@ export const homeEn: AreaDictionary<typeof homeKeys> = {
   'home.band.pending': 'Pending review',
   'home.band.confirmAll': 'Confirm all',
   'home.band.dismissAll': 'Dismiss all',
+  'home.band.readAll': 'Mark all read',
+  'home.band.markRead': 'Mark as read',
   'home.band.attentionSummary': "Needs input {waiting}, today's reminders {reminders}",
   'home.band.pendingSummary': 'Suggestions {n}',
   'home.band.collapse': 'Collapse',

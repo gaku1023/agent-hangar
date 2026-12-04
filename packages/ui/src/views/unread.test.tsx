@@ -70,9 +70,19 @@ describe('ホームのバナーの「未読」', () => {
     const drawer = screen.getByRole('region', { name: '未読' });
     expect(drawer).toHaveTextContent('調査が終わりました');
     expect(drawer).toHaveTextContent('web-shop');
-    expect(drawer.querySelector('.c-end [data-tone="unread"]')).toHaveTextContent('2');
+    expect(drawer.querySelector('.c-end .c-read')).toHaveTextContent('2');
     fireEvent.click(within(drawer).getByRole('button', { name: '依存を更新する' }));
     expect(onAction).toHaveBeenCalledWith({ type: 'session.open', id: 'u1' });
+  });
+  it('数の丸を押すとその会話を、見出しの「すべて既読」を押すと並んだ会話を全部、開かずに既読にする', () => {
+    const { onAction } = mount([card, { ...card, id: 'u2', name: '文言を直す' }]);
+    fireEvent.click(screen.getByRole('button', { name: /未読/ }));
+    const drawer = screen.getByRole('region', { name: '未読' });
+    fireEvent.click(within(drawer).getByRole('button', { name: '既読にする、文言を直す' }));
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.seen.mark', ids: ['u2'] });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'すべて既読、未読' }));
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'session.seen.mark', ids: ['u1', 'u2'] });
+    expect(onAction).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'session.open' }));
   });
   it('未読が 0 なら 0 の見た目で、押せず、引き出しは出ない', () => {
     mount([]);

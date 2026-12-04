@@ -318,6 +318,7 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
         {r.overlap && <OverlapChip overlap={r.overlap} name={r.name} />}
         {r.git && <GitChip id={r.git.id} chip={r.git.chip} />}
         {r.trail.map((x, i) => <span key={i} data-tone={x.tone}>{x.text}</span>)}
+        {r.markRead && <MarkReadButton mark={r.markRead} />}
         {r.actions.map((a) => (a.reveal ? <RevealButton key={a.id} action={a} open={askOpen} onToggle={() => setAskOpen((v) => !v)} /> : <BandButton key={a.id} action={a} />))}
       </span>
       {menuAt && r.menu && !props.leaving && <SessionMenuPop menu={r.menu} at={menuAt} onClose={closeMenu} />}
@@ -325,6 +326,18 @@ function BandRowView(props: { row: BandRow; leaving?: boolean; rowRef?: (el: HTM
     {r.answerCard && !props.leaving && <RowAsk card={r.answerCard} open={askOpen} />}
     {r.heldCard && !props.leaving && <RowHeld card={r.heldCard} open={askOpen} />}
     </>
+  );
+}
+
+/** 未読の数の丸を兼ねる「既読にする」。行にホバーするか、フォーカスが来ると数が ✓ に替わる（styles/home.css）。 */
+function MarkReadButton(props: { mark: NonNullable<BandRow['markRead']> }) {
+  const emit = useEmit();
+  const m = props.mark;
+  return (
+    <button type="button" className="c-read" aria-label={m.ariaLabel} title={m.label} onClick={() => emit(m.send)}>
+      <span className="c-read-n">{m.count}</span>
+      <Icon name="check" />
+    </button>
   );
 }
 

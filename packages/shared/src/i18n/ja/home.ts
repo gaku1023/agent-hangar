@@ -9,6 +9,8 @@ export const homeJa: AreaDictionary<typeof homeKeys> = {
   'home.band.pending': '確認待ち',
   'home.band.confirmAll': 'すべて確定',
   'home.band.dismissAll': 'すべて却下',
+  'home.band.readAll': 'すべて既読',
+  'home.band.markRead': '既読にする',
   'home.band.attentionSummary': '入力待ち {waiting}、今日のリマインダー {reminders}',
   'home.band.pendingSummary': '提案 {n}',
   'home.band.collapse': '折りたたむ',

@@ -75,6 +75,7 @@ export function workbenchStep(state: State, store: Store, input: Input): Step | 
     case 'session.snooze': return { state, effects: [{ kind: 'api.setSnoozed', id: i.id, snoozed: i.snoozed }] };
     case 'session.duplicate': return { state, effects: [{ kind: 'api.loadDuplicate', id: i.id }] };
     // 開いている会話を未読に戻したときは、戻した未読がすぐ既読にならないよう、離れるまで印を持つ（screen.ts の seenStep）。
+    case 'session.seen.mark': return { state: { ...state, unreadKept: state.unreadKept !== null && i.ids.includes(state.unreadKept) ? null : state.unreadKept }, effects: i.ids.map((id) => ({ kind: 'api.markSeen' as const, sessionId: id })) };
     case 'session.unread.mark': return { state: { ...state, unreadKept: state.screen.name === 'session' && state.screen.id === i.id ? i.id : state.unreadKept }, effects: [{ kind: 'api.markUnread', id: i.id }] };
     case 'session.state.set': return { state: closePause(state, i.id), effects: [{ kind: 'api.setSessionState', id: i.id, body: stateBody(i) }] };
     case 'session.state.confirm': return { state: closePause(state, i.id), effects: [{ kind: 'api.confirmSessionState', id: i.id, body: { ...(i.returnOn !== undefined ? { returnOn: i.returnOn, ...(i.returnTime !== undefined ? { returnTime: i.returnTime } : {}) } : {}), ...(i.onReminder !== undefined ? { onReminder: i.onReminder } : {}), ...wakeBody(i) } }] };
