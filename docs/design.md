@@ -10552,6 +10552,8 @@ Claude Code、Codex、opencode の会話は、スマホの会話のページで�
 Codex と opencode は、PC が `caps.chat.agents` でその provider を受けると名乗るときだけである。
 名乗らない古い PC の Codex と opencode の会話、互換の版 13 に到着しない PC や Worker の会話は、今までどおり Claude の Remote Control（`claude --remote-control`）で開くか、PC で答える。
 スマホから会話の状態は変えない（Done や Paused にする操作は無い）。
+返答は PC の本文と同じ読み方（`shared/src/markdown.ts`）で Markdown として描く。スマホで開けないローカルのパスと hangar 自身のリンクは文字のまま出す。
+続けて呼んだツールと思考は 1 行にまとめ（`ChatTools.tsx`、PC の本文のまとめと同じ切り方）、最初は閉じて「ツール呼び出し N 回 · 失敗 M」だけを出す。押すと 1 件ずつの行が伸びて出る。
 
 **範囲。**
 見るのは、入力待ち（許可待ちと入力待ち）、実行中の会話、今日のリマインダー（今日戻る会話）、今日終わった会話、PC ごとの生存である。

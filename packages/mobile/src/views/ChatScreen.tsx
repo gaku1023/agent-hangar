@@ -14,6 +14,8 @@ import { ChatSuggest } from './ChatSuggest.tsx';
 import { Thumbs } from './Composer.tsx';
 import { ImageIcon } from './icons.tsx';
 import { Fold, Reveal } from './Fold.tsx';
+import { groupChat, ToolGroup } from './ChatTools.tsx';
+import { Markdown } from './Markdown.tsx';
 
 /** 会話のページが開く会話。通知から開いて受信箱の素に無い会話は、title が空で waiting が偽になる。 */
 export type ChatTarget = {
@@ -539,7 +541,14 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
           {phase === 'loading' && <p className="chat-note m-fade">{peerChatJa['peerChat.log.loading']}</p>}
           {phase === 'failed' && <p className="chat-note m-fade" role="status">{refusalText(failure ?? 'other', target.deviceName)}</p>}
           {empty && <p className="chat-note m-fade">{peerChatJa['peerChat.log.empty']}</p>}
-          {chat.items.map((it) => (
+          {groupChat(chat.items).map((row) => {
+            if (row.kind === 'tools') {
+              const rises = row.items.map((it) => fresh.get(it.uuid)).filter((n): n is number => n !== undefined);
+              const rise = rises.length > 0 ? Math.min(...rises) : null;
+              return <ToolGroup key={row.key} items={row.items} cls={rise === null ? '' : ' m-rise'} style={riseStyle(rise)} />;
+            }
+            const it = row.item;
+            return (
             <ChatItem
               key={it.uuid}
               item={it}
@@ -552,7 +561,8 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
               myLabel={it.ask ? (answered[it.ask.askId] ?? null) : null}
               onAnswer={answer}
             />
-          ))}
+            );
+          })}
           {chat.queued
             .filter((q) => !cancelled.includes(q.queueId) && !locals.some((l) => l.queueId === q.queueId))
             .map((q) =>
@@ -789,7 +799,7 @@ function ChatItem({ item, rise, focus, input, hostOnly, unanswerable, busyAsk, m
   if (item.kind === 'system') return <div className={`it-tool${cls}`} style={riseStyle(rise)}>{item.text}</div>;
   return (
     <div className={`it-as${cls}`} style={riseStyle(rise)}>
-      {item.text}
+      <Markdown text={item.text} />
     </div>
   );
 }
