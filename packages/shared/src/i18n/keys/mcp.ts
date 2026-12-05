@@ -44,6 +44,7 @@ export const mcpKeys = {
   'mcp.sendToSession.textRequired': [],
   'mcp.sendToSession.textTooLong': ['max'],
   'mcp.sendToSession.failed': ['reason'],
+  'mcp.sendToSession.inputBusy': ['seconds'],
   'mcp.sendToSession.askOpen': [],
   'mcp.sendToSession.failedWindows': ['reason'],
   'mcp.error.sessionNotFound': ['id'],

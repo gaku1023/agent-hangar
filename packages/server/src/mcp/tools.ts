@@ -59,6 +59,8 @@ export type ToolDeps = {
     /** tmux の名前の画面にいま見えている文字。画面が無ければ null。無ければ read_session_screen は断る。 */
     readScreen?(tmuxName: string): string | null;
     /** tmux の名前の画面へ、text を 1 つの入力として貼り、submit なら Enter で確定する。送信できなければ投げる。無ければ send_to_session は断る。 */
+    /** tmux の名前の画面の入力欄が空か。agent はその会話のエージェント。無ければ send_to_session は確かめずに貼る。 */
+    inputEmpty?(tmuxName: string, agent: string): Promise<boolean>;
     sendInput?(tmuxName: string, text: string, submit: boolean): Promise<void>;
   };
   /**
