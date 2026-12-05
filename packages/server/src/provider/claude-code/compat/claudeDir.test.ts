@@ -64,6 +64,15 @@ describe('claudeDirDrifts', () => {
     expect(isClaudeDirDrift('entry=teams')).toBe(false);
     expect(isClaudeDirDrift('entry=mcp-needs-auth-cache.json')).toBe(false);
   });
+  it('remote-settings-consent.json・gh-pr-status-cache.json・feedback・uploads（2.1.337 で現れた）はアカウントごとに持つ項目として知っている', () => {
+    const dir = path.join(tmp, 'second');
+    fs.mkdirSync(dir);
+    for (const n of ['feedback', 'uploads']) fs.mkdirSync(path.join(dir, n));
+    for (const n of ['remote-settings-consent.json', 'gh-pr-status-cache.json']) fs.writeFileSync(path.join(dir, n), '{}');
+    expect(claudeDirDrifts(dir)).toEqual([]);
+    for (const n of ['remote-settings-consent.json', 'gh-pr-status-cache.json', 'feedback', 'uploads']) expect(isClaudeDirDrift(`entry=${n}`), n).toBe(false);
+    expect(isClaudeDirDrift('entry=rn1.txt')).toBe(true);
+  });
   it('共有の項目やアカウントごとの項目を手で退避したコピー（<名前>.bak…）は見ない', () => {
     const dir = path.join(tmp, 'second');
     fs.mkdirSync(dir);

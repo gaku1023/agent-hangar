@@ -7,6 +7,8 @@ import { isRec, splitDriftValue, versionOfRecord, type CompatSink, type Drift } 
 // isolation-latch は 2.1.295 で現れた。atis-latch と同じ仲間で、side と sessionId だけを持つ行なので、meta として残す。
 // tools-used は 2.1.311 で現れた、その会話で使ったツールの名前（tools）と sessionId だけを持つ行で、meta として残す。
 // session-owner は 2.1.319 で現れた、会話の所有者（accountUuid、organizationUuid）と sessionId だけを持つ行で、meta として残す。
+// api-request-route と data-flow-records は 2.1.337 で現れた、会話の本文ではない記録の行で、meta として残す。
+// api-request-route は API の経路（provider、credential、sessionId）、data-flow-records はプラグインのフックや Remote Control の接続の記録（records、snapshot）である。
 // continued-in は、会話が裏のプロセスへ移ったとき（2.1.333 の ←）に元の本文の末尾に書かれる行で、meta として残したうえで、移った先の ID（continuedInSessionId）を読む。
 // 索引はそれを見て、元の行を移った先の ID へつなぎ替える（indexer/continuedIn.ts）。ID が無ければ欠けとしてずれにする。
 // api-request、api-request-blob、api-request-shape は 2.1.300 で現れた API の要求の記録で、正規化で捨てる（DROPPED_LINE_TYPES）。
@@ -19,6 +21,7 @@ export const KNOWN_META_TYPES: ReadonlySet<string> = new Set([
   'queue-operation', 'file-history-snapshot', 'file-history-delta', 'relocated', 'worktree-state', 'bridge-session',
   'cost-state', 'frame-link', 'started', 'history-suppression', 'failed', 'result', 'artifact-autoreact-ledger',
   'artifact-comment-monitor', 'fork-context-ref', 'continued-in', 'summary', 'isolation-latch', 'tools-used', 'session-owner',
+  'api-request-route', 'data-flow-records',
 ]);
 /** system の行の種類。turn_duration はターンの終わりの印として読む（live/aside.ts）。 */
 export const KNOWN_SYSTEM_SUBTYPES: ReadonlySet<string> = new Set([

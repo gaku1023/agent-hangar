@@ -8,7 +8,7 @@ import { isRec, splitDriftValue, type Drift } from './types.ts';
  * サンプルを足すときは、最も新しいサンプルの help.txt と揃える（サンプルの試験が突き合わせる）。
  */
 export const BUILTIN_SUBCOMMANDS: readonly string[] = [
-  'agents', 'attach', 'auth', 'auto-mode', 'doctor', 'gateway', 'import', 'install', 'kill', 'logs', 'mcp',
+  'accept-program', 'agents', 'attach', 'auth', 'auto-mode', 'doctor', 'gateway', 'import', 'install', 'kill', 'logs', 'mcp',
   'plugin', 'plugins', 'purge', 'respawn', 'rm', 'setup-token', 'stop', 'ultrareview', 'update', 'upgrade',
 ];
 /** サブコマンドの名前として受け付ける形。シェルの case に書くので、これ以外の文字は通さない。 */

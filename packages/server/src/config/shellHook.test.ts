@@ -313,14 +313,14 @@ describe('包み方の本体のサブコマンドの一覧', () => {
   it('渡さなければ組み込みの一覧を書く。daemon と project は書かない', () => {
     const home = path.join(dir, 'home');
     ensureShellScript(home, { url: 'http://127.0.0.1:4177', tokenFile: path.join(dir, 'token'), tmuxPath: null });
-    expect(caseLine(home)).toBe('    agents|attach|auth|auto-mode|doctor|gateway|import|install|kill|logs|mcp|plugin|plugins|purge|respawn|rm|setup-token|stop|ultrareview|update|upgrade) command claude "$@"; return ;;');
+    expect(caseLine(home)).toBe('    accept-program|agents|attach|auth|auto-mode|doctor|gateway|import|install|kill|logs|mcp|plugin|plugins|purge|respawn|rm|setup-token|stop|ultrareview|update|upgrade) command claude "$@"; return ;;');
   });
   it('名前の形でないものは書かない。1 つも残らなければ組み込みの一覧を書く', () => {
     const home = path.join(dir, 'home');
     ensureShellScript(home, { url: 'http://127.0.0.1:4177', tokenFile: path.join(dir, 'token'), tmuxPath: null, subcommands: ['b-c', 'a', 'bad;touch x', 'A'] });
     expect(caseLine(home)).toBe('    b-c|a) command claude "$@"; return ;;');
     ensureShellScript(home, { url: 'http://127.0.0.1:4177', tokenFile: path.join(dir, 'token'), tmuxPath: null, subcommands: ['$(x)'] });
-    expect(caseLine(home)).toContain('    agents|attach|');
+    expect(caseLine(home)).toContain('    accept-program|agents|attach|');
   });
 });
 

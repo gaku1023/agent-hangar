@@ -83,6 +83,7 @@ describe('subcommandsFromHelp', () => {
   });
   it('組み込みの一覧は 2.1.295 の Commands で、--help に無い daemon と project を持たない', () => {
     expect(BUILTIN_SUBCOMMANDS).toContain('purge');
+    expect(BUILTIN_SUBCOMMANDS).toContain('accept-program');
     expect(BUILTIN_SUBCOMMANDS).not.toContain('daemon');
     expect(BUILTIN_SUBCOMMANDS).not.toContain('project');
   });

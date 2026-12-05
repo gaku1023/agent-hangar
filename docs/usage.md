@@ -13,7 +13,7 @@ macOS の `.app` か Windows のインストーラでインストールすると
 これは上級者向けのベータです（始め方と、何を平文で保存するかは「[クラウド同期](cloud-sync.md#クラウド同期上級者向けのベータ)」の節にあります）。
 実行中のセッションを他の PC から奪う「引き継ぎ」は実装しません。
 
-動作を確認した Claude Code のバージョンは `2.1.319` です（サンプルは `packages/server/test/fixtures/claude/` にあります）。
+動作を確認した Claude Code のバージョンは `2.1.337` です（サンプルは `packages/server/test/fixtures/claude/` にあります）。
 より新しいバージョンでも動作しますが、hangar が未対応の形式を検出すると、`~/.agent-hangar/compat.json` に記録し、設定の「連携」の節と、初回の確認リストで通知します。
 
 ## 初日にすること
