@@ -91,6 +91,27 @@ export function OrchestratorPillar(props: { orch: OrchestratorPillarProps; port?
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // 開いたら入力欄へ焦点を移し、閉じたら開く前の要素（会話の端末など）へ戻す。
+  // 最初の描画（開いたまま始まる）では奪わない。閉じる前に焦点が別の場所へ移っていたら、それも奪わない。
+  const opener = useRef<HTMLElement | null>(null);
+  const focusReady = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusReady.current) { focusReady.current = true; return; }
+    if (open) {
+      const active = document.activeElement;
+      opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      const ta = presence.ref.current?.querySelector<HTMLTextAreaElement>('.orch-comp textarea');
+      if (ta && !ta.disabled) ta.focus({ preventScroll: true });
+      return;
+    }
+    const back = opener.current;
+    opener.current = null;
+    const active = document.activeElement;
+    const inPillar = !!active && !!active.closest('.orch');
+    if (back && back.isConnected && (!active || active === document.body || inPillar)) back.focus({ preventScroll: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   // 読み上げ。読み込みが済んだ時点の分は読まない（古い返答を、開いただけで読まない）。
   const spoken = useRef<Set<string> | null>(null);
   useEffect(() => {
