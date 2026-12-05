@@ -1,0 +1,17 @@
+{
+  "loggedIn": true,
+  "authMethod": "claude.ai",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": false,
+  "projectsDirectory": "/Users/me/.claude/projects",
+  "configDirectory": "/Users/me/.claude",
+  "loginExpiresAt": "2027-01-03T01:51:43.875Z",
+  "consoleProfileSignInOffered": true,
+  "email": "user@example.com",
+  "orgId": "00000000-0000-4000-8000-000000000000",
+  "orgName": "Example Org",
+  "subscriptionType": "max",
+  "storedClaudeAiLogin": true,
+  "planTier": "max_5x",
+  "storedLoginOrganizationUuid": "00000000-0000-4000-8000-000000000000"
+}

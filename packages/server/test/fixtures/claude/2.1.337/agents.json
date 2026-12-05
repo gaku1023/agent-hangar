@@ -1,0 +1,11 @@
+[
+  {
+    "pid": 88387,
+    "cwd": "/tmp/hangar-fixture/work",
+    "kind": "interactive",
+    "startedAt": 1796445635510,
+    "sessionId": "72c24f1e-f526-481a-a778-9550fbe41193",
+    "name": "hangar-fixture",
+    "status": "idle"
+  }
+]
