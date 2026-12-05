@@ -11,12 +11,15 @@ import { splitDriftValue, type CompatSink, type Drift } from './types.ts';
  * state も 2.1.308 で現れ、claude.ai のコネクタ（mcpsrv_ の ID）ごとの MCP の判定を持つ。どちらもアカウントに結びつく。
  * teams と mcp-needs-auth-cache.json は 2.1.319 で現れた。teams はエージェントチームの設定で、会話ごとに親のプロセスの PID などを持ち、会話が終われば要らない。
  * mcp-needs-auth-cache.json は認証が要る MCP の覚えで、アカウントに結びつく。どちらもアカウントごとのままにする。
+ * remote-settings-consent.json、gh-pr-status-cache.json、feedback、uploads は 2.1.337 で現れた。
+ * remote-settings-consent.json は組織の設定への同意で、remote-settings.json と同じくアカウントに結びつく。gh-pr-status-cache.json は PR の状態のキャッシュである。
+ * feedback（下書き）と uploads（会話ごとの添付画像）は、共有の項目（LINKED_ENTRIES）に入れず、アカウントごとに持つと決めた。
  */
 export const KNOWN_PER_ACCOUNT_ENTRIES: ReadonlySet<string> = new Set([
   '.claude.json', '.credentials.json', '.last-cleanup', '.last-update-result.json', 'backups', 'cache', 'daemon', 'daemon.log',
-  'downloads', 'ide', 'mcp-needs-auth-cache.json', 'policy-limits.json', 'policy-limits.json.signature.json', 'policy-limits.json.signature-iat.json', 'policy-limits.json.stamp.json',
-  'remote-settings.json', 'remote-settings.json.signature.json', 'remote-settings.json.signature-iat.json', 'remote-settings.json.synced-at',
-  'state', 'statsig', 'teams', 'telemetry', 'todos',
+  'downloads', 'feedback', 'gh-pr-status-cache.json', 'ide', 'mcp-needs-auth-cache.json', 'policy-limits.json', 'policy-limits.json.signature.json', 'policy-limits.json.signature-iat.json', 'policy-limits.json.stamp.json',
+  'remote-settings-consent.json', 'remote-settings.json', 'remote-settings.json.signature.json', 'remote-settings.json.signature-iat.json', 'remote-settings.json.synced-at',
+  'state', 'statsig', 'teams', 'telemetry', 'todos', 'uploads',
 ]);
 /** Claude Code が作るものではないので見ない名前。 */
 const IGNORED: ReadonlySet<string> = new Set(['.DS_Store']);

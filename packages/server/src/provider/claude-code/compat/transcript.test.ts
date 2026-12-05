@@ -48,6 +48,12 @@ describe('transcriptDrifts', () => {
     expect(transcriptDrifts({ type: 'session-owner', accountUuid: 'a', organizationUuid: 'o', sessionId: 's' })).toEqual([]);
     expect(isTranscriptDrift('type=session-owner')).toBe(false);
   });
+  it('api-request-route と data-flow-records（2.1.337 で現れた、経路とプラグインのフックの記録）は meta として知っている', () => {
+    expect(transcriptDrifts({ type: 'api-request-route', provider: 'p', credential: 'c', sessionId: 's' })).toEqual([]);
+    expect(transcriptDrifts({ type: 'data-flow-records', v: 1, sessionId: 's', records: [{ tool_name: 't', event_id: 'e', plugin_id: 'p' }], snapshot: {} })).toEqual([]);
+    expect(isTranscriptDrift('type=api-request-route')).toBe(false);
+    expect(isTranscriptDrift('type=data-flow-records')).toBe(false);
+  });
   it('api-request 系の行（2.1.300 で現れた、API の要求の記録）は捨てる種類として知っている', () => {
     for (const type of ['api-request', 'api-request-blob', 'api-request-shape']) {
       expect(transcriptDrifts({ type, sessionId: 's' }), type).toEqual([]);
