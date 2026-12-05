@@ -7,6 +7,7 @@ import { FakeVoicePort } from '../voice/fakeVoicePort.ts';
 import { OrchestratorPillar } from './OrchestratorPillar.tsx';
 import { LanguageRoot } from './primitives/language.tsx';
 import * as kit from './primitives/pillarMotion.ts';
+import { toggleOrchestratorOpen } from './orchestratorOpen.ts';
 
 vi.mock('./primitives/motionKit.ts', async (orig) => ({ ...(await orig<typeof import('./primitives/motionKit.ts')>()), fadeIn: vi.fn(() => null), collapseOut: vi.fn(() => Promise.resolve()) }));
 import * as motion from './primitives/motionKit.ts';
@@ -306,5 +307,47 @@ describe('新しい会話に切り替わったとき', () => {
     await waitFor(() => expect(container.querySelector('.orch-retired')).toBeNull());
     update(base({ sessionId: 'o2', rows: [r('9', '引き継ぎを読みました')] }));
     expect(divider.nextElementSibling?.textContent).toContain('引き継ぎを読みました');
+  });
+});
+
+describe('統括のパネルの焦点', () => {
+  const withOpener = () => {
+    const opener = document.createElement('textarea');
+    opener.className = 'xterm-helper-textarea';
+    document.body.appendChild(opener);
+    opener.focus();
+    return opener;
+  };
+  it('キーで開くと入力欄に焦点が移り、端末の textarea から外れる', () => {
+    const opener = withOpener();
+    mount(base(), false);
+    expect(document.activeElement).toBe(opener);
+    act(() => toggleOrchestratorOpen());
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /統括/ }));
+    expect(document.activeElement).not.toBe(opener);
+    opener.remove();
+  });
+  it('閉じると、開く前の要素へ焦点を戻す', async () => {
+    const opener = withOpener();
+    mount(base(), false);
+    act(() => toggleOrchestratorOpen());
+    act(() => toggleOrchestratorOpen());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    opener.remove();
+  });
+  it('開く前の要素が消えていたら、何もしない', async () => {
+    const opener = withOpener();
+    mount(base(), false);
+    act(() => toggleOrchestratorOpen());
+    opener.remove();
+    act(() => toggleOrchestratorOpen());
+    await waitFor(() => expect(screen.queryByRole('region', { name: '統括' })).toBeNull());
+    expect(document.activeElement).toBe(document.body);
+  });
+  it('最初から開いているときは、焦点を奪わない', () => {
+    const opener = withOpener();
+    mount(base(), true);
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 });
