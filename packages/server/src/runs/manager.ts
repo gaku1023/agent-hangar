@@ -8,6 +8,7 @@ import { softDeleteShared, upsertShared } from '../db/shared.ts';
 import { sessionTitleOf, setSessionName } from '../sessions/notes.ts';
 import { pinnedProjectOf } from '../sessions/move.ts';
 import { setSessionPlacement } from '../sessions/states.ts';
+import { inputEmptyFor } from '../peer/chat/inputBox.ts';
 import type { GetLanguage } from '../i18n/language.ts';
 import { errorText, msg, translatorOf, type Message } from '../i18n/message.ts';
 import { ensureSession, findSession } from '../indexer/write.ts';
@@ -2182,6 +2183,12 @@ export class RunManager {
     const names = panes.list();
     if (names !== null && !names.includes(tmuxName)) return null;
     return panes.capture(tmuxName);
+  }
+
+  /** tmux の名前の画面の入力欄が空か（MCP の send_to_session が貼る前に使う）。読めなければ空と言わない。 */
+  async inputEmpty(tmuxName: string, agent: string): Promise<boolean> {
+    const cap = await this.panes().captureStyled?.(tmuxName);
+    return cap != null && inputEmptyFor(agent, cap);
   }
 
   /**

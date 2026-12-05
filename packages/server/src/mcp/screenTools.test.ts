@@ -5,7 +5,7 @@ import { openDb, type Db } from '../db/open.ts';
 import { IndexerService } from '../indexer/service.ts';
 import { claudeTranscriptSource } from '../provider/claude-code/transcript/source.ts';
 import { copyFixtureClaudeDir, SESSION_ALPHA } from '../../test/fixtures.ts';
-import { MAX_SCREEN_LINES, MAX_SEND_CHARS } from './screenTools.ts';
+import { INPUT_WAIT_MS, MAX_SCREEN_LINES, MAX_SEND_CHARS, sendToSessionTool } from './screenTools.ts';
 import { callTool, ToolError, TOOL_NAMES, type ToolDeps } from './tools.ts';
 
 let dir: string;
@@ -132,6 +132,53 @@ describe('send_to_session', () => {
     addRun('d', 'hangar-rA');
     deps = { ...deps, runs: { ...deps.runs, sendInput: async () => { throw new Error('tmux paste-buffer failed: boom'); } } };
     expect(await refusal(send({ session_id: alphaId, text: 'x' }))).toContain('boom');
+  });
+});
+
+describe('send_to_session の入力欄の確かめ（#954）', () => {
+  const fakeClock = () => { let t = 0; return { now: () => t, sleep: async (ms: number) => { t += ms; } }; };
+  const withEmpty = (answers: boolean[]) => {
+    const asked: string[] = [];
+    deps = { ...deps, runs: { ...deps.runs, inputEmpty: async (name) => { asked.push(name); return answers.length > 1 ? answers.shift()! : answers[0]!; } } };
+    return asked;
+  };
+  const callSend = (args: Record<string, unknown>, clock = fakeClock()) => sendToSessionTool(deps, { sessionId: null }, args, clock);
+
+  it('入力欄に入力途中の文字があるあいだは貼り付けず、空いたら貼る', async () => {
+    addRun('d', 'hangar-rA');
+    const asked = withEmpty([false, false, true]);
+    const r = await callSend({ session_id: alphaId, text: 'x' });
+    expect(asked).toHaveLength(3);
+    expect(sends).toEqual([{ name: 'hangar-rA', text: 'x', submit: true }]);
+    expect(r).toMatchObject({ submitted: true });
+  });
+  it('入力欄が空なら待たずに貼る', async () => {
+    addRun('d', 'hangar-rA');
+    const asked = withEmpty([true]);
+    await callSend({ session_id: alphaId, text: 'x' });
+    expect(asked).toHaveLength(1);
+    expect(sends).toHaveLength(1);
+  });
+  it('待ちきれなければ貼らずに、理由つきのエラーで返す', async () => {
+    addRun('d', 'hangar-rA');
+    withEmpty([false]);
+    const m = await refusal(callSend({ session_id: alphaId, text: 'x' }));
+    expect(m).toContain('入力欄');
+    expect(sends).toHaveLength(0);
+  });
+  it('待つ時間は INPUT_WAIT_MS までである', async () => {
+    addRun('d', 'hangar-rA');
+    withEmpty([false]);
+    const clock = fakeClock();
+    await refusal(callSend({ session_id: alphaId, text: 'x' }, clock));
+    expect(clock.now()).toBeGreaterThanOrEqual(INPUT_WAIT_MS);
+    expect(clock.now()).toBeLessThan(INPUT_WAIT_MS + 1000);
+  });
+  it('submit が false でも、入力途中の文字があれば貼らない', async () => {
+    addRun('d', 'hangar-rA');
+    withEmpty([false]);
+    await refusal(callSend({ session_id: alphaId, text: 'x', submit: false }));
+    expect(sends).toHaveLength(0);
   });
 });
 

@@ -6,7 +6,7 @@ import { peerReadScreenTool } from './peerScreenTools.ts';
 import { peerSendTool, peerTargetOf } from './peerSessionTools.ts';
 import { remoteControlTool, remoteSpawnOf } from './peerTools.ts';
 import { ToolError, type ToolContext, type ToolDeps } from './tools.ts';
-import { noteTurnStart } from './waitTool.ts';
+import { noteTurnStart, type WaitClock } from './waitTool.ts';
 
 /**
  * send_to_session の text の上限（文字数）。
@@ -61,7 +61,12 @@ function requireTarget(deps: ToolDeps, id: string): void {
   if (!getSession(deps.db, deps.live(), id, { deviceId: deps.deviceId })) throw new ToolError(msg('mcp.error.sessionNotFound', { id }));
 }
 
-export async function sendToSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>) {
+/** 宛先の入力欄に入力途中の文字があるとき、空くのを待つ上限と見る間隔（#954）。 */
+export const INPUT_WAIT_MS = 30_000;
+const INPUT_POLL_MS = 500;
+const REAL_CLOCK: WaitClock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+
+export async function sendToSessionTool(deps: ToolDeps, ctx: ToolContext, args: Record<string, unknown>, clock: WaitClock = REAL_CLOCK) {
   const id = str(args.session_id);
   if (!id) throw new ToolError(msg('mcp.args.sessionIdRequired'));
   // 自分が起動した別の PC の会話は、sessions の行が同期で到着する前でも、結び付きの行で引く。
@@ -85,6 +90,15 @@ export async function sendToSessionTool(deps: ToolDeps, ctx: ToolContext, args: 
   // 確認には answer_ask で答えさせる（hangar が画面の確認を確かめてから選ぶ）。
   const target = getSession(deps.db, deps.live(), id, { deviceId: deps.deviceId });
   if (target?.live === 'waiting' && (target.waitingFor === 'permission' || target.waitingFor === 'question')) throw new ToolError(msg('mcp.sendToSession.askOpen'));
+  // 入力欄に入力途中の文字があるまま貼ると、その文字と本文が 1 つの入力になって送信される（#954）。空くまで待ち、待ちきれなければ送らずに断る。
+  if (deps.runs.inputEmpty) {
+    const agent = (deps.db.prepare('select provider from sessions where id = ?').get(id) as { provider: string } | undefined)?.provider ?? 'claude-code';
+    const until = clock.now() + INPUT_WAIT_MS;
+    while (!(await deps.runs.inputEmpty(name, agent))) {
+      if (clock.now() >= until) throw new ToolError(msg('mcp.sendToSession.inputBusy', { seconds: INPUT_WAIT_MS / 1000 }));
+      await clock.sleep(INPUT_POLL_MS);
+    }
+  }
   // 送信する前に残す。到着した直後に待ち始めた wait_for_session が、前のターンの idle を終わりと読まないためである。
   if (submit) noteTurnStart(deps.db, id, { at: Date.now() });
   // 統括が送った会話は、その終わりを統括へ出来事として伝える（orchestrator/involved.ts）。

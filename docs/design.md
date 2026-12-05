@@ -4655,6 +4655,8 @@ Done・Paused は画面で戻せ、何も失われないので、承認のバナ
   `text` は 8,000 字までで、それを越えたら断る（psmux は CreateProcess のコマンドライン 32,767 文字の上限に当たるため）。
   貼り付けの括弧を壊されないように、ESC を含む制御文字は落とす（改行とタブは残し、CRLF は LF にそろえる）。
   貼り付けが使えない裏（psmux が `set-buffer` か `paste-buffer` を断ったとき）では、1 行の `text` だけ素の文字で打ち込み、複数行は Windows の事情を言う文で断る。psmux の貼り付けは Windows の実機では未確認である。
+  貼る直前に、宛先の入力欄が空かを `RunManager.inputEmpty`（`peer/chat/inputBox.ts` の `inputEmptyFor` で、別の PC の文や統括の出来事を渡すときと同じ判定）で確かめる（#954）。
+  入力途中の文字があれば、500 ミリ秒おきに最大 30 秒（`INPUT_WAIT_MS`）待ち、空いたら貼る。待ちきれなければ貼らずに、`mcp.sendToSession.inputBusy` の文で断る。`submit` が false でも同じである。入力途中の文字と本文が混ざって 1 つの入力になるのを防ぐためである。
   動いていない会話には「`resume_session` で再開してから」と促して断る。ほかの PC で動く会話（その PC の名前を添える）と、hangar の外の端末で動く会話（run が無く live だけに載る）にも断る。
   結果は `{ session_id, sent_chars, submitted }` である。
 - `read_session_screen({ session_id?, lines? })`：そのセッションの主の画面の末尾を文字で返す（2026-10-27）。
