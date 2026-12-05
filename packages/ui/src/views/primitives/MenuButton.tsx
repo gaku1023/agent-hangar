@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon.tsx';
-import { place, type Placement } from './listboxModel.ts';
+import { placeMenu, type Placement } from './listboxModel.ts';
 import { leaveGhost } from './motionKit.ts';
 
 /**
@@ -100,7 +100,8 @@ export function MenuPop(props: { id?: string; label: string; items: MenuItem[]; 
   const reposition = useCallback(() => {
     const r = anchor();
     if (!r || !pop.current) return;
-    setPos(place({ top: r.top, bottom: r.bottom, left: r.left, width: r.width }, pop.current.offsetHeight, { width: window.innerWidth, height: window.innerHeight }, { minWidth, align }));
+    // 高さは中身の全体（scrollHeight）で測る。抑えた後の高さで測ると、次に測ったとき収まると取り違える。
+    setPos(placeMenu({ top: r.top, bottom: r.bottom, left: r.left, width: r.width }, pop.current.scrollHeight, { width: window.innerWidth, height: window.innerHeight }, { minWidth, align }));
   }, [anchor, minWidth, align]);
   useLayoutEffect(() => { reposition(); }, [reposition]);
 
@@ -121,11 +122,13 @@ export function MenuPop(props: { id?: string; label: string; items: MenuItem[]; 
     };
     document.addEventListener('mousedown', onDown);
     window.addEventListener('resize', reposition);
-    window.addEventListener('scroll', reposition, true);
+    // 面の中のスクロールでは測り直さない。
+    const onScroll = (e: Event) => { if (e.target instanceof Node && pop.current?.contains(e.target)) return; reposition(); };
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('resize', reposition);
-      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [reposition, ignore]);
 
@@ -164,8 +167,8 @@ export function MenuPop(props: { id?: string; label: string; items: MenuItem[]; 
 
   const firstDanger = props.items.findIndex((i) => i.danger);
   return createPortal(
-    <div ref={pop} id={props.id} role="menu" aria-label={props.label} className="menu-pop" data-up={pos?.up ? 'true' : undefined} onKeyDown={onMenuKey}
-      style={pos ? { left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom } : { visibility: 'hidden', left: 0, top: 0 }}>
+    <div ref={pop} id={props.id} role="menu" aria-label={props.label} className="menu-pop" data-up={pos?.up ? 'true' : undefined} data-scroll={pos?.maxHeight !== undefined ? 'true' : undefined} onKeyDown={onMenuKey}
+      style={pos ? { left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight } : { visibility: 'hidden', left: 0, top: 0 }}>
       {props.head && <div className="menu-head">{props.head}</div>}
       {props.items.map((item, i) => (
         <Fragment key={item.key}>

@@ -217,6 +217,9 @@
    取り消せない項目は区切りの後ろに危険色で置く。 */
 .menu-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; padding: calc(var(--u) * 1.5); border-radius: var(--r-lg); background: var(--glass-bg-menu); -webkit-backdrop-filter: var(--glass-blur-strong); backdrop-filter: var(--glass-blur-strong); box-shadow: var(--glass-edge), var(--glass-drop-lg); transform-origin: top right; animation: listbox-in var(--dur-menu-in) var(--ease-enter); }
 .menu-pop[data-up='true'] { transform-origin: bottom right; animation-name: listbox-in-up; }
+/* 画面に収まらない高さのメニューは、位置の計算（placeMenu）が高さを抑える。中をスクロールさせ、項目は縮めない。 */
+.menu-pop[data-scroll='true'] { overflow-y: auto; overscroll-behavior: contain; }
+.menu-pop[data-scroll='true'] > * { flex-shrink: 0; }
 .menu-item { display: flex; align-items: flex-start; gap: calc(var(--u) * 2.5); width: 100%; padding: calc(var(--u) * 1.5) calc(var(--u) * 2.5); border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .menu-item > .icon { margin-top: 1px; color: var(--ink-2); }
 .menu-item:hover, .menu-item:focus { outline: none; background: rgba(255, 255, 255, 0.92); box-shadow: inset 0 1px 0 #ffffff, 0 2px 8px -2px rgba(30, 40, 90, 0.16); }

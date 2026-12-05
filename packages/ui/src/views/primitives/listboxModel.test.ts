@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrangeSections, fitHeight, highlight, matches, place, roomFor, POPUP_FLOOR, type ListboxOption } from './listboxModel.ts';
+import { arrangeSections, fitHeight, highlight, matches, place, placeMenu, roomFor, POPUP_FLOOR, type ListboxOption } from './listboxModel.ts';
 
 const o = (value: string, sub?: string): ListboxOption => ({ value, label: value, sub });
 const flat = (s: ReturnType<typeof arrangeSections>) => s.map((x) => [x.title, x.items.map((i) => `${i.index}:${i.option.value}`)]);
@@ -67,6 +67,24 @@ describe('place', () => {
   it('ウィンドウからはみ出さないよう、左右に 8px を残して収める', () => {
     expect(place({ top: 100, bottom: 128, left: 900, width: 90 }, 100, viewport, { minWidth: 300 }).left).toBe(692);
     expect(place({ top: 100, bottom: 128, left: 2, width: 90 }, 100, viewport, { minWidth: 300, align: 'end' }).left).toBe(8);
+  });
+});
+
+describe('placeMenu', () => {
+  const viewport = { width: 1000, height: 800 };
+  it('片側に収まれば place と同じで、高さを抑えない', () => {
+    const face = { top: 100, bottom: 134, left: 200, width: 300 };
+    expect(placeMenu(face, 200, viewport)).toEqual(place(face, 200, viewport));
+  });
+  it('右クリックの点から上下どちらにも収まらなければ、下端に合わせて上へずらす', () => {
+    expect(placeMenu({ top: 450, bottom: 450, left: 100, width: 0 }, 600, viewport, { minWidth: 260 })).toEqual({ left: 100, width: 260, top: 192, up: false });
+  });
+  it('右クリックのメニューがウィンドウより高ければ、上端から置いて高さを抑える', () => {
+    expect(placeMenu({ top: 450, bottom: 450, left: 100, width: 0 }, 900, viewport, { minWidth: 260 })).toEqual({ left: 100, width: 260, top: 8, up: false, maxHeight: 784 });
+  });
+  it('ボタンから開いて収まらなければ、広いほうに開いて高さをその側に抑える', () => {
+    expect(placeMenu({ top: 300, bottom: 334, left: 200, width: 300 }, 600, viewport)).toEqual({ left: 200, width: 300, top: 340, up: false, maxHeight: 452 });
+    expect(placeMenu({ top: 500, bottom: 534, left: 200, width: 300 }, 600, viewport)).toEqual({ left: 200, width: 300, bottom: 306, up: true, maxHeight: 486 });
   });
 });
 
