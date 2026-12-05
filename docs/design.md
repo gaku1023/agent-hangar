@@ -1165,7 +1165,7 @@ type TranscriptEvent =
 Claude Code が user として書くが利用者の発言ではない 2 つの記録は、`system` に hangar の `subtype` を付けて分ける（2026-11-18）。
 
 - `compact_summary`：要約で続けた会話の頭（`isCompactSummary`）。本文は要約の全文。
-- `agent_message`：ほかのエージェント（サブエージェントの報告、チームの仲間、別の Claude のセッション）からの文（`isMeta` で `origin.kind` が `peer`）。本文は `origin.body` から、モデル向けの前置き（`[Subagent hand-back] … The report follows:`）と 2 字の字下げを外したもの。`from` は `origin.name`。
+- `agent_message`：ほかのエージェント（サブエージェントの報告、チームの仲間、別の Claude のセッション）からの文（`isMeta` で `origin.kind` が `peer`）。本文は `origin.body` から、モデル向けの前置き（`[Subagent hand-back] … The report follows:`）と 2 字の字下げを外したもの。`from` は `origin.name`。チームの仲間の文は `isMeta` も `origin` も持たない素の user（`Another Claude session sent a message:` に続く `<teammate-message teammate_id="…">`）で届くので、本文の形で見分け、タグの中身を本文に、`teammate_id` を `from` にする（待機の知らせの JSON は `result` を本文にする）。利用者の発言には数えず、目次にも出さない。
 
 会話の画面はこの 2 つを、ツールと同じ折りたたんだ行で描く（`presenters/tools.ts` の `noteView`、中身は `ToolBody` の `note`）。
 要約の頭はラベルが `compact`、行が「ここまでの要約 · ツール N 種」で、開くと `Summary:` の後ろの要約と、要約の前に使ったツール（`<tools-used-before-summary>`）を出す。
