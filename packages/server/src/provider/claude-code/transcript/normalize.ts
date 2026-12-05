@@ -98,6 +98,26 @@ function agentMessageOf(origin: unknown): { text: string; from?: string } | null
   return from ? { text: text.trim(), from } : { text: text.trim() };
 }
 
+const PEER_HEAD = /^Another Claude session sent a message:\s*<(teammate-message|agent-message)\b([^>]*)>\n?([\s\S]*?)<\/\1>/;
+
+/**
+ * origin も isMeta も持たずに、user の本文として届いたほかのエージェントの文（チームの仲間の teammate-message など）。
+ * 本文は `Another Claude session sent a message:` とタグで包まれ、後ろにモデル向けの注意書きが続く。
+ * 利用者の発言として扱うと目次に並ぶので、タグの中身と送り手を取り出す。それ以外は null。
+ * 待機の知らせは JSON で来るので、result があればそれを本文にする。
+ */
+function plainPeerMessage(content: unknown): { text: string; from?: string } | null {
+  if (typeof content !== 'string') return null;
+  const m = PEER_HEAD.exec(content.trimStart());
+  if (!m) return null;
+  const from = /(?:teammate_id|from)="([^"]*)"/.exec(m[2]!)?.[1];
+  let text = m[3]!.trim();
+  if (text.startsWith('{')) {
+    try { const v: unknown = JSON.parse(text); if (isRec(v) && typeof v.result === 'string') text = v.result.trim(); } catch { /* JSON でなければそのまま */ }
+  }
+  return from ? { text, from } : { text };
+}
+
 export function normalizeRecord(raw: unknown, seqStart: number, _agentId: string | null): TranscriptEvent[] {
   if (!isRec(raw)) return [];
   const type = str(raw.type) ?? 'unknown';
@@ -108,7 +128,7 @@ export function normalizeRecord(raw: unknown, seqStart: number, _agentId: string
   if (type === 'user' && msg) {
     const content = msg.content;
     if (raw.isCompactSummary === true) return [{ kind: 'system', seq, ts, text: contentText(content), subtype: 'compact_summary' }];
-    const peer = raw.isMeta === true ? agentMessageOf(raw.origin) : null;
+    const peer = (raw.isMeta === true ? agentMessageOf(raw.origin) : null) ?? plainPeerMessage(content);
     if (peer) return [{ kind: 'system', seq, ts, text: peer.text, subtype: 'agent_message', ...(peer.from ? { from: peer.from } : {}) }];
     if (raw.isMeta === true ||isLocalCommandText(contentText(content))) return [{ kind: 'system', seq, ts, text: contentText(content) }];
     if (typeof content === 'string') return [{ kind: 'user', seq, ts, text: content }];
@@ -191,7 +211,7 @@ export function recordFacts(raw: unknown): RecordFacts {
       if (raw.isMeta === true || !msg) break;
       const c = msg.content;
       const hasText = typeof c === 'string' || (Array.isArray(c) && c.some((b) => isRec(b) && b.type === 'text'));
-      facts.isUserTurn = hasText && !isLocalCommandText(contentText(c));
+      facts.isUserTurn = hasText && !isLocalCommandText(contentText(c)) && plainPeerMessage(c) === null;
       break;
     }
     case 'attachment': facts.isUserTurn = queuedPrompt(raw) !== null; break;

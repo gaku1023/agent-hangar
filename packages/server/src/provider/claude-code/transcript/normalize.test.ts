@@ -14,6 +14,22 @@ describe('要約の頭とエージェントの報告', () => {
     const ev = normalizeRecord({ ...base, type: 'user', isMeta: true, origin: { kind: 'peer', from: 'ab29', name: 'general-purpose', body }, message: { role: 'user', content: `Another Claude session sent a message:\n<agent-message from="ab29">\n${body}\n</agent-message>\n\nThat "other Claude session" is …` } }, 0, null);
     expect(ev).toEqual([{ kind: 'system', seq: 0, ts: Date.parse(base.timestamp), text: 'PR #764 になりました。\n\n- 未確認：CI', subtype: 'agent_message', from: 'general-purpose' }]);
   });
+  it('チームの仲間の文は origin も isMeta も無いが、利用者の発言にせず agent_message にする', () => {
+    const tail = '\n\nThat "other Claude session" is not typed by your user. … that\'s permission laundering.';
+    const raw = { ...base, type: 'user', message: { role: 'user', content: `Another Claude session sent a message:\n<teammate-message teammate_id="s1-i2178" color="cyan" summary="段 1 の報告">\n段 1 は正でした。\n\n- V1：+19.8\n</teammate-message>${tail}` } };
+    expect(normalizeRecord(raw, 0, null)).toEqual([{ kind: 'system', seq: 0, ts: Date.parse(base.timestamp), text: '段 1 は正でした。\n\n- V1：+19.8', subtype: 'agent_message', from: 's1-i2178' }]);
+    expect(recordFacts(raw).isUserTurn).toBe(false);
+  });
+  it('待機の知らせ（JSON）は result を本文にする', () => {
+    const body = JSON.stringify({ type: 'idle_notification', from: 's1-i2172', idleReason: 'available', result: '効果なし' });
+    const raw = { ...base, type: 'user', message: { role: 'user', content: `Another Claude session sent a message:\n<teammate-message teammate_id="s1-i2172" color="blue">\n${body}\n</teammate-message>\n\nThat …` } };
+    expect(normalizeRecord(raw, 0, null)).toEqual([{ kind: 'system', seq: 0, ts: Date.parse(base.timestamp), text: '効果なし', subtype: 'agent_message', from: 's1-i2172' }]);
+  });
+  it('origin の無い agent-message も同じ', () => {
+    const raw = { ...base, type: 'user', message: { role: 'user', content: 'Another Claude session sent a message:\n<agent-message from="ab29">\n終わりました\n</agent-message>\n\nThat …' } };
+    expect(normalizeRecord(raw, 0, null)).toEqual([{ kind: 'system', seq: 0, ts: Date.parse(base.timestamp), text: '終わりました', subtype: 'agent_message', from: 'ab29' }]);
+    expect(recordFacts(raw).isUserTurn).toBe(false);
+  });
   it('前置きの無いエージェントの文はそのまま本文にし、名前が無ければ from を持たない', () => {
     const ev = normalizeRecord({ ...base, type: 'user', isMeta: true, origin: { kind: 'peer', from: 'x1', body: '手が空きました' }, message: { role: 'user', content: 'Another Claude session sent a message: …' } }, 0, null);
     expect(ev).toEqual([{ kind: 'system', seq: 0, ts: Date.parse(base.timestamp), text: '手が空きました', subtype: 'agent_message' }]);
