@@ -13,7 +13,8 @@ export type ListboxGroup = { title: string; values: string[] };
 /** 描く単位。index は選ばれかけの行を数える通し番号で、群をまたいで続く。 */
 export type ListboxSection = { title: string | null; items: { option: ListboxOption; index: number }[] };
 export type Segment = { text: string; hit: boolean };
-export type Placement = { left: number; width: number; top?: number; bottom?: number; up: boolean };
+/** maxHeight は、どこに置いても収まらないときだけ付く。面はその高さで切って中をスクロールさせる。 */
+export type Placement = { left: number; width: number; top?: number; bottom?: number; up: boolean; maxHeight?: number };
 
 /** 検索欄を出す件数の下限。これより少ないと、打つより目で探すほうが速い。 */
 export const SEARCH_MIN = 8;
@@ -89,4 +90,21 @@ export function place(face: { top: number; bottom: number; left: number; width: 
   const above = roomFor(face, viewport, true);
   const up = popupHeight > below && above > below;
   return up ? { left, width, bottom: viewport.height - face.top + GAP, up } : { left, width, top: face.bottom + GAP, up };
+}
+
+/**
+ * メニューの面を置く位置。収まる側があれば place と同じに置く。
+ * 上下どちらにも収まらないとき、右クリックした点（幅 0）から開いたメニューは、macOS のメニューと同じく画面の中へ縦にずらす。
+ * ボタンから開いたメニューは、ボタンを隠さないよう広いほうに開き、その側の高さに抑える。
+ * どちらも、ウィンドウより高いときは高さを抑え、面の中をスクロールさせる。項目が画面の外に出て押せなくなるのを防ぐ。
+ */
+export function placeMenu(face: { top: number; bottom: number; left: number; width: number }, popupHeight: number, viewport: { width: number; height: number }, opts: { minWidth?: number; align?: 'start' | 'end' } = {}): Placement {
+  const at = place(face, popupHeight, viewport, opts);
+  const room = roomFor(face, viewport, at.up);
+  if (popupHeight <= room) return at;
+  const point = face.width === 0 && face.top === face.bottom;
+  if (!point) return { ...at, maxHeight: Math.max(POPUP_FLOOR, room) };
+  const whole = viewport.height - EDGE * 2;
+  if (popupHeight > whole) return { left: at.left, width: at.width, top: EDGE, up: false, maxHeight: whole };
+  return { left: at.left, width: at.width, top: Math.min(face.top, viewport.height - popupHeight - EDGE), up: false };
 }
