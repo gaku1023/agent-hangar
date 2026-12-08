@@ -242,6 +242,55 @@ describe('ChatScreen', () => {
       await waitFor(() => expect(working()).toBeNull());
     });
 
+    /** tail を 1 回ずつ手で返す口。release(state) で待っている tail に答える。 */
+    function gated() {
+      const waiters: ((s: PeerChatState) => void)[] = [];
+      const ops: PeerChatOp[] = [];
+      const call = (async (op: PeerChatOp) => {
+        ops.push(op);
+        if (op.t === 'tail') return { ok: true as const, state: await new Promise<PeerChatState>((r) => waiters.push(r)) };
+        return { ok: true };
+      }) as unknown as Call;
+      const release = async (s: PeerChatState): Promise<void> => {
+        await waitFor(() => expect(waiters.length).toBeGreaterThan(0));
+        await act(async () => {
+          waiters.shift()!(s);
+          await new Promise((r) => setTimeout(r, 0));
+        });
+      };
+      return { call, ops, release };
+    }
+    const sendText = async (text: string) => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: text } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: /^(送る|再開)$/ })));
+    };
+
+    it('送った文が項目にならず（/clear など）作業中にもならなければ、上限の時間で消す', async () => {
+      for (const status of ['idle', 'stopped'] as const) {
+        const f = fake(state([as('a1', 'x')], { status }));
+        await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 10, awaitMs: 120 } });
+        await screen.findByText('x');
+        await sendText('/clear');
+        expect(working()).toBeTruthy();
+        await waitFor(() => expect(working()).toBeNull(), { timeout: 2000 });
+        cleanup();
+      }
+    });
+
+    it('送った文が届いた tail がまだアイドルでも消さず、もう 1 回アイドルを受けたら消す（ちらつかない）', async () => {
+      const g = gated();
+      await show({ call: g.call, ops: g.ops } as ReturnType<typeof fake>, target(), { deps: { call: (op) => g.call(op), gapMs: 0 } });
+      await g.release(state([as('a1', 'x')]));
+      await screen.findByText('x');
+      await sendText('続けて');
+      expect(working()).toBeTruthy();
+      await g.release(state([as('a1', 'x'), user('u2', '続けて')]));
+      await waitFor(() => expect(document.querySelector('.it-user.pending')).toBeNull());
+      expect(working()).toBeTruthy();
+      await g.release(state([as('a1', 'x'), user('u2', '続けて')]));
+      await waitFor(() => expect(working()).toBeNull());
+    });
+
     it('作業中を経てアイドルに戻ったら消す', async () => {
       let st = state([as('a1', 'x')], { status: 'idle' });
       const f = fake(() => st);
