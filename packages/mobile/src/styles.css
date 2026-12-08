@@ -588,6 +588,21 @@ button.it-user.tap:active { opacity: 0.7; transform: scale(0.98); }
 .it-tools.open .it-tools-h .chev { transform: rotate(90deg); }
 .it-tools-h .bad { color: var(--error); }
 .it-tools-list { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
+/* 末尾の作業中の印（試作の案 B）。丸が脈打ち、横に今動いているツールの名前と要約を、明るい部分が左へ流れる文字で出す。
+   ツールが替わると文字を上から差し替える。動きを減らす設定では、丸と文字が止まって残る。 */
+.chat-working-f .fold-pad { padding-bottom: 0; }
+.chat-working { display: flex; align-items: center; gap: 8px; min-height: 20px; padding: 2px 0; }
+.chat-working-mk { flex: none; position: relative; width: 14px; height: 14px; }
+.chat-working-mk::before, .chat-working-mk::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--accent); }
+.chat-working-mk::after { animation: m-ping 1.6s var(--ease-out) infinite; }
+@keyframes m-ping { from { transform: scale(1); opacity: 0.55; } to { transform: scale(2.6); opacity: 0; } }
+.chat-working-tx {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11.5px/1.4 var(--font-mono); color: transparent;
+  background: linear-gradient(90deg, var(--ink-3) 0%, var(--ink-3) 40%, #c4c3d6 50%, var(--ink-3) 60%, var(--ink-3) 100%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: m-shine 2.2s linear infinite, m-swap var(--dur-fast) var(--ease-out);
+}
+@keyframes m-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 /* 返答の Markdown */
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }

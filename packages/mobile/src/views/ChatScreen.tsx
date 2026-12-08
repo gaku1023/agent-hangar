@@ -79,6 +79,8 @@ const OLDER_EDGE_PX = 40;
  * 最初の tail は約 100 項目なので、older の 3〜4 回分を持てる。
  */
 const CHAT_KEEP_ITEMS = 400;
+const WORKING = ['working'];
+const NONE_KEYS: string[] = [];
 /** 到着しなかったときの読み直しの間（1 回目、2 回目以降）。 */
 const RETRY_MS = [5_000, 15_000] as const;
 /** 会話が見つからない、または Claude Code の会話でないとき、読み続けても変わらない断り。 */
@@ -158,6 +160,11 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     setCaret(c);
   }, [draft]);
   const [sending, setSending] = useState(false);
+  /**
+   * 送ってから、元の PC が作業中と答えるまでの間（試作の案 B）。tail は最短 2 秒の間を空けるので、その間も作業中の印を出す。
+   * 作業中を見たら状態に任せて外す。送れなかったとき、送った文が届いて作業中でないと分かったとき、入力待ちになったときも外す。
+   */
+  const [awaiting, setAwaiting] = useState(false);
   const [locals, setLocals] = useState<Local[]>([]);
   const localsRef = useRef(locals);
   localsRef.current = locals;
@@ -320,6 +327,12 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     };
   }, [call, target.sessionId, target.speculative, gapMs, idleMs]);
 
+  // 送ってからの印は、作業中を見たか、仮の行が無くなって作業中でないと分かったか、入力待ちになったら外す。
+  useEffect(() => {
+    if (!awaiting) return;
+    if (chat.status === 'busy' || chat.status === 'waiting' || locals.length === 0) setAwaiting(false);
+  }, [awaiting, chat.status, locals.length]);
+
   // 送った文が会話の項目として到着したら、薄い仮の行を外す。
   useEffect(() => {
     setLocals((ls) => {
@@ -342,6 +355,12 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     else if (seen.current) for (const i of chat.items) seen.current.add(i.uuid);
   });
 
+  const busy = chat.status === 'busy';
+  /** 末尾の作業中の印（試作の案 B）。入力待ちは確認のカードが代わりに出るので出さない。 */
+  const working = phase === 'live' && (busy || (awaiting && chat.status !== 'waiting'));
+  const workingNow = usePresence(working ? WORKING : NONE_KEYS, (k) => k);
+  const activity = busy && chat.activity ? [chat.activity.tool, chat.activity.summary].map((x) => x.trim()).filter(Boolean).join(' · ') : '';
+
   // 位置：最初は末尾（通知から開いたときは問いの位置）。あとは、末尾にいれば末尾に付いていく。
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -360,7 +379,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
       return;
     }
     if (stick.current) box.scrollTop = box.scrollHeight;
-  }, [chat.items, locals.length, phase, target.focusAsk]);
+  }, [chat.items, locals.length, phase, target.focusAsk, working, activity]);
   const onScroll = (): void => {
     const box = scroller.current;
     if (!box) return;
@@ -415,6 +434,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     const text = draft.trim();
     if (!canSend) return;
     setSending(true);
+    setAwaiting(true);
     setNotice(null);
     touch();
     const images = ready.map((i) => ({ n: i.n, mime: i.mime, bytes: i.data.length }));
@@ -477,7 +497,6 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     else if (r && !r.ok && r.reason === 'code-rejected') return 'code-rejected';
   };
 
-  const busy = chat.status === 'busy';
   const interrupt = async (): Promise<void> => {
     setNotice(null);
     touch();
@@ -580,6 +599,19 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
             const tap = l.queueId !== undefined && q?.state !== 'delivering' ? { queueId: l.queueId, text: l.text } : null;
             return <Pending key={l.id} text={l.text} images={l.images} tap={tap} rushing={l.queueId !== undefined && rushing.includes(l.queueId)} rise onPick={setPicked} />;
           })}
+          {workingNow.map((p) => (
+            // 入りは高さを伸ばさず薄れから現す（末尾に付いているときのスクロールがずれないように）。出るときは折りたたむ。
+            <Fold key={p.key} phase={p.phase === 'enter' ? 'initial' : p.phase} className="chat-working-f">
+              <div className="chat-working" role="img" aria-label={peerChatJa['peerChat.status.busy']}>
+                <span className="chat-working-mk" aria-hidden="true" />
+                {activity && (
+                  <span key={activity} className="chat-working-tx">
+                    {activity}
+                  </span>
+                )}
+              </div>
+            </Fold>
+          ))}
           {idle && phase === 'live' && (
             <button type="button" className="chat-more-read m-fade" onClick={touch}>
               続きを読む

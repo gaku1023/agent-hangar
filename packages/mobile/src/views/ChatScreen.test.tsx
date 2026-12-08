@@ -197,6 +197,66 @@ describe('ChatScreen', () => {
     expect(screen.queryByRole('button', { name: '中断' })).toBeNull();
   });
 
+  describe('作業中の表示（試作の案 B）', () => {
+    const card = (tool: string, summary: string) => ({ activity: { tool, summary, question: null } }) as unknown as NonNullable<PeerChatState['card']>;
+    const working = () => document.querySelector('.chat-working');
+
+    it('作業中は末尾に脈打つ印と、今のツールの名前と要約を出す', async () => {
+      await show(fake(state([as('a1', 'x')], { status: 'busy', card: card('Bash', 'npm test') })));
+      await screen.findByText('Bash · npm test');
+      expect(working()).toBeTruthy();
+      expect(screen.getByRole('img', { name: '作業中' })).toBeTruthy();
+      expect(document.querySelector('.chat-items')!.lastElementChild!.contains(working())).toBe(true);
+    });
+
+    it('カードが無い作業中は、印だけを出す', async () => {
+      await show(fake(state([as('a1', 'x')], { status: 'busy' })));
+      await waitFor(() => expect(working()).toBeTruthy());
+      expect(working()!.querySelector('.chat-working-tx')).toBeNull();
+    });
+
+    it('アイドル、入力待ち、停止中では出さない', async () => {
+      for (const status of ['idle', 'waiting', 'stopped'] as const) {
+        await show(fake(state([as('a1', 'x')], { status })));
+        await screen.findByText('x');
+        expect(working()).toBeNull();
+        cleanup();
+      }
+    });
+
+    it('送った直後は、状態が作業中に変わる前から出す', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'idle' }), () => new Promise(() => {}));
+      await show(f);
+      await screen.findByText('x');
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
+      expect(working()).toBeTruthy();
+    });
+
+    it('送れなかったら消す', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'idle' }), () => ({ ok: false, reason: 'refused-by-setting' }));
+      await show(f);
+      await screen.findByText('x');
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
+      await waitFor(() => expect(working()).toBeNull());
+    });
+
+    it('作業中を経てアイドルに戻ったら消す', async () => {
+      let st = state([as('a1', 'x')], { status: 'idle' });
+      const f = fake(() => st);
+      await show(f);
+      await screen.findByText('x');
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
+      st = state([as('a1', 'x'), user('u2', '続けて')], { status: 'busy', card: card('Read', 'a.ts') });
+      await screen.findByText('Read · a.ts');
+      st = state([as('a1', 'x'), user('u2', '続けて'), as('a2', '済みました')], { status: 'idle' });
+      await screen.findByText('済みました');
+      await waitFor(() => expect(working()).toBeNull());
+    });
+  });
+
   it('戻るで onClose', async () => {
     const { onClose } = await show(fake(state([as('a1', 'x')])));
     await screen.findByText('x');
@@ -367,7 +427,8 @@ describe('ChatScreen', () => {
 
     it('入力すると止めた待ちを再開する', async () => {
       const f = fake(state([as('a1', 'x')]));
-      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 60 } });
+      // 再開を確かめる waitFor の 2 回目の確認（50ms 後）より前に、また止まらない長さにする。
+      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 250 } });
       await screen.findByRole('button', { name: '続きを読む' }, { timeout: 2000 });
       const n = tails(f);
       fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: 'あ' } });
