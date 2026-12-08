@@ -1,4 +1,5 @@
 import {
+  appendPaths,
   clampText,
   E2eOpenError,
   isEffort,
@@ -10,14 +11,18 @@ import {
   type LaunchApprovalAnswer,
   type LaunchPrepAsk,
   type LaunchPrepChoice,
+  MOBILE_IMAGE_MAX_BYTES,
   MOBILE_LAUNCH_ID_MAX,
   MOBILE_PROMPT_MAX,
+  openPeerChatBlob,
   openPeerLaunch,
+  PEER_CHAT_BLOB_MAX_BYTES,
   PEER_LAUNCH_TTL_MS,
   PeerUnknownEpochError,
   peerSealEpoch,
   sealPeerAnswer,
   type LaunchParams,
+  type MobileImageRef,
   type PeerKeyring,
   type PeerLaunchAnswer,
   type PeerLaunchApi,
@@ -111,7 +116,19 @@ export type PeerLaunchInboxDeps = {
     submit(accountId: string, code: string, url?: string): Promise<'ok' | 'rejected' | 'mismatch' | 'not-running'>;
     cancel(accountId: string): boolean;
   };
+  /**
+   * 起動の頼みに添えた画像（PeerLaunchRequest.images）の取り先と置き場。
+   * fetch は頼んだ PC が /peer/blobs/<頼みの ID>/<n> に置いた封を取る。save は開いた画像を drops に置いてパスを返し、remove は置いた分を消す。
+   * 省けば、画像つきの起動は image-missing で断る。
+   */
+  images?: {
+    fetch(askId: string, from: string, n: number): Promise<Uint8Array>;
+    save(name: string, bytes: Uint8Array): string;
+    remove(paths: string[]): void;
+  };
 };
+
+const IMAGE_EXT: Readonly<Record<MobileImageRef['mime'], string>> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 /** 起動先で保留した問い。request は元の起動の頼み。 */
 export type PeerPrepHeld = { approvalId: string; requestId: string; from: string; request: PeerLaunchRequest; ask: LaunchPrepAsk };
@@ -378,7 +395,7 @@ export class PeerLaunchInbox {
       return 'cancelled';
     }
     if (!markLaunching(db, approvalId)) return 'missing';
-    const res = await this.launch(held.r, held.l.from, prepChoiceOf(answer.choice)).catch((): PeerLaunchAnswer => ({ ok: false, reason: 'launch-failed' }));
+    const res = await this.launch(held.r, held.l, prepChoiceOf(answer.choice)).catch((): PeerLaunchAnswer => ({ ok: false, reason: 'launch-failed' }));
     if (isHeld(res)) {
       replaceLaunchApprovalAsk(db, approvalId, res.held);
       this.prepHeld({ approvalId, requestId: held.l.id, from: held.l.from, request: held.r, ask: res.held });
@@ -437,16 +454,15 @@ export class PeerLaunchInbox {
     if (isLoginOp(r.op)) return r.op === 'login-cancel' || accept.launch ? this.loginOp(r, fail) : fail('refused-by-setting');
     if (!accept.launch) return fail('refused-by-setting');
     if (r.op === 'wake') return this.control(r, l.from, fail);
-    return this.launch(r, l.from);
+    return this.launch(r, l);
   }
 
   /**
    * 起動の頼みを確かめて起動する。prepChoice は、保留した承認待ちに答えて起動し直すときの答え。
    * 会話の頼み（親の会話がある）で準備が問いを出したら、断らずに保留を返す（#882）。画面の頼みは今までどおり launch-failed で答える。
    */
-  private async launch(r: PeerLaunchRequest, from: string, prepChoice?: LaunchPrepChoice): Promise<PeerLaunchAnswer | Held> {
+  private async launch(r: PeerLaunchRequest, l: { id: string; from: string }, prepChoice?: LaunchPrepChoice): Promise<PeerLaunchAnswer | Held> {
     const fail = (reason: PeerLaunchRefusal, detail?: string): PeerLaunchAnswer => (detail ? { ok: false, reason, detail } : { ok: false, reason });
-    const l = { from };
     // 深さは 1 まで（D11）。頼んだ会話が、さらに別の PC から起動されたものなら断る。頼みの申告と、同期で到着した結び付きのどちらでも見る。
     if (r.spawnedRemotely === true || isSpawnedFromOtherDevice(this.deps.db, l.from, r.parentSessionId)) return fail('depth-exceeded');
     if (!r.scratch && !this.deps.hasProjectHere(r.projectId!)) return fail('project-missing');
@@ -478,10 +494,19 @@ export class PeerLaunchInbox {
     if (r.name) params.name = r.name;
     if (r.prompt) params.prompt = r.prompt;
     if (prepChoice) params.prepChoice = prepChoice;
+    // 添えた画像は、起動の直前に取って drops に置き、パスを文の末尾に足す（この PC の新規ダイアログの添付と同じ形）。
+    let placed: string[] = [];
+    if (r.images && r.images.length > 0) {
+      const got = await this.placeImages(l, r.images);
+      if (!got) return fail('image-missing');
+      placed = got;
+      params.prompt = appendPaths(r.prompt, placed);
+    }
     let res: LaunchResult;
     try {
       res = await this.deps.start(params);
     } catch (e) {
+      this.deps.images?.remove(placed);
       const ask = r.parentSessionId !== '' ? prepAskOf(e) : null;
       if (ask) return { held: ask };
       return fail('launch-failed', clampText(e instanceof Error ? e.message : String(e)) ?? undefined);
@@ -494,6 +519,32 @@ export class PeerLaunchInbox {
     let title: string;
     try { title = this.titleOf(res.sessionId, r.prompt); } catch { title = firstLine(r.prompt); }
     return { ok: true, sessionId: res.sessionId, title };
+  }
+
+  /**
+   * 起動の頼みに添えた画像を取って開き、drops に置く。1 枚でも欠ければ、置いた分を消して null。
+   * 封は頼んだ PC が会話の送信と同じ形（sealPeerChatBlob、宛先は頼みの ID）で封じたもの。
+   */
+  private async placeImages(l: { id: string; from: string }, refs: MobileImageRef[]): Promise<string[] | null> {
+    const io = this.deps.images;
+    if (!io) return null;
+    const saved: string[] = [];
+    try {
+      const ring = await this.deps.ring();
+      const route: PeerRoute = { requestId: l.id, from: l.from, to: this.deps.deviceId };
+      for (const ref of refs) {
+        const sealed = await io.fetch(l.id, l.from, ref.n);
+        if (sealed.byteLength > PEER_CHAT_BLOB_MAX_BYTES) throw new RangeError('sealed image too large');
+        const bytes = await openPeerChatBlob(ring, route, ref.n, sealed);
+        if (bytes.byteLength === 0 || bytes.byteLength > MOBILE_IMAGE_MAX_BYTES) throw new RangeError('image too large');
+        saved.push(io.save(`peer-${ref.n + 1}.${IMAGE_EXT[ref.mime]}`, bytes));
+      }
+      return saved;
+    } catch (e) {
+      io.remove(saved);
+      console.error('[peer] could not fetch the images of a launch request', e instanceof Error ? e.constructor.name : typeof e);
+      return null;
+    }
   }
 
   /**

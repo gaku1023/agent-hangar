@@ -120,7 +120,7 @@ export function NewSessionDialog(props: NewSessionProps) {
 
   // answer は、準備が止まって聞かれたことへの答え（LaunchPrepChoice）。同じ詳細に添え、新しい鍵で送り直す。
   const submit = (answer?: LaunchPrepChoice) => {
-    if (props.submitting || (uploading > 0 && !peer)) return;
+    if (props.submitting || uploading > 0) return;
     // チップの選んだ値が起動を止めているときは送らず、原因のチップ（赤い枠線、data-blocking）を揺らして目を向けさせる。
     if (lc.chipBlocked) {
       document.querySelectorAll<HTMLElement>('.dialog-new-session [data-blocking="true"]').forEach((el) => shakeX(el));
@@ -129,9 +129,10 @@ export function NewSessionDialog(props: NewSessionProps) {
     if (blocked) return;
     setStaleError(null);
     if (peer) {
-      // 選んだ別の PC へ頼む。添付はこの PC のファイルなので渡さない。準備の鍵も要らない（他の PC が自分で準備する）。
+      // 選んだ別の PC へ頼む。添付の画像は、この PC のサーバが封をして送り、接続先が文の末尾にパスを足す（画像以外は入力欄が受けない）。
+      // 準備の鍵は要らない（他の PC が自分で準備する）。
       const body = lc.buildPeer(seed ? [prompt.trim(), seed.quote].filter(Boolean).join('\n\n') : prompt.trim());
-      if (body) emit({ type: 'session.new.submitPeer', body });
+      if (body) emit({ type: 'session.new.submitPeer', body: attachments.length > 0 ? { ...body, images: attachments.map((a) => a.path) } : body });
       return;
     }
     const { params, place } = lc.build();
@@ -197,8 +198,8 @@ export function NewSessionDialog(props: NewSessionProps) {
         <button type="button" className="btn" onClick={close}>{t('common.button.cancel')}</button>
         <span className="spacer" />
         {preparing && prep && <CancelPrepButton onClick={() => emit({ type: 'launchPrep.cancel', key: prep.key })} />}
-        <button type="button" className={`btn ${lc.bypass ? 'btn-danger-fill' : 'btn-primary'}`} disabled={props.submitting || (uploading > 0 && !peer) || (blocked && !lc.chipBlocked)} aria-disabled={lc.chipBlocked && !props.submitting ? 'true' : undefined} aria-keyshortcuts={isMacClient() ? 'Meta+Enter' : 'Control+Enter'} onClick={() => submit()}>
-          {preparing ? t('launchPrep.button.preparing') : props.submitting ? t('newSession.button.starting') : uploading > 0 && !peer ? t('newSession.button.uploading') : peer ? t('newSession.pc.start', { device: peer.name }) : <>{lc.bypass ? t('newSession.button.startBypass') : t('newSession.button.start')}<span className="kc" aria-hidden="true">{keyLabel('⌘↵')}</span></>}
+        <button type="button" className={`btn ${lc.bypass ? 'btn-danger-fill' : 'btn-primary'}`} disabled={props.submitting || uploading > 0 || (blocked && !lc.chipBlocked)} aria-disabled={lc.chipBlocked && !props.submitting ? 'true' : undefined} aria-keyshortcuts={isMacClient() ? 'Meta+Enter' : 'Control+Enter'} onClick={() => submit()}>
+          {preparing ? t('launchPrep.button.preparing') : props.submitting ? t('newSession.button.starting') : uploading > 0 ? t('newSession.button.uploading') : peer ? t('newSession.pc.start', { device: peer.name }) : <>{lc.bypass ? t('newSession.button.startBypass') : t('newSession.button.start')}<span className="kc" aria-hidden="true">{keyLabel('⌘↵')}</span></>}
         </button>
       </>}
     >

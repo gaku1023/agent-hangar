@@ -202,6 +202,8 @@ export const mcpKeys = {
   'mcp.peer.refusal.codeMismatch': [],
   'mcp.peer.refusal.loginNotRunning': [],
   'mcp.peer.refusal.prepCancelled': [],
+  'mcp.peer.refusal.imageMissing': [],
+  'mcp.peer.screenImagesUnsupported': ['device', 'max'],
   'mcp.peer.login.refusedBySetting': ['device'],
   'mcp.peer.login.accountMissing': ['device'],
   'mcp.peer.login.agentMissing': ['device'],

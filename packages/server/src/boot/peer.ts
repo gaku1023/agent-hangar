@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { notifyRulesOf, type AgentKind, type PeerBellKind, type PeerKeyring, type PeerLaunchApi, type PeerLaunchIncoming, type ServerEvent, peerChatAcceptOf, peerLaunchAcceptOf } from '@agent-hangar/shared';
 import { parseLoginRequired } from '../provider/claude-code/screen/loginCode.ts';
 import { AGENT_ENTRY } from '../agent/entry.ts';
@@ -9,6 +11,7 @@ import { INTENT_MAX } from '../live/intents.ts';
 import { addUnread, noteUnread, NOTIFY_TARGETS } from '../live/unread.ts';
 import { MAX_SEND_CHARS, sanitizeInput } from '../mcp/screenTools.ts';
 import { lastReply, noteTurnStart } from '../mcp/waitTool.ts';
+import { pruneDrops, saveDrop } from '../prompt/drops.ts';
 import { PeerLaunchInbox, type PeerAccount, type PeerPrepHeld, type PeerPrepMirrored } from '../peer/launchInbox.ts';
 import { forwardPrepAnswer, peerKnowsPrep, sendPrep, type PrepSendDeps } from '../peer/launchPrep.ts';
 import { notifyApp } from '../live/appNotice.ts';
@@ -29,6 +32,11 @@ import type { DeliveryParts } from './delivery.ts';
 import type { HomeParts } from './home.ts';
 import { panesOf, type RunsParts } from './runs.ts';
 import type { PeerLink, SyncParts } from './sync.ts';
+
+/** 置いた画像を消す（無ければよい）。 */
+const removeFiles = (paths: string[]): void => {
+  for (const f of paths) { try { fs.unlinkSync(f); } catch { /* 無ければよい */ } }
+};
 
 /** 答えを送れなかった頼みを送り直す見回りの間隔。 */
 export const PEER_RESEND_MS = 30_000;
@@ -76,7 +84,7 @@ export function callerScreenReady(o: { db: Db; deviceId: string; now: () => numb
  * send と stop の頼み（D16）は、受け口が結び付きを確かめたうえで、この組みの入力の口と run の停止に渡す。
  */
 export function bootPeer(p: {
-  home: Pick<HomeParts, 'db' | 'device' | 'settings' | 'language'>;
+  home: Pick<HomeParts, 'db' | 'device' | 'settings' | 'language' | 'home'>;
   runs: {
     runs: Pick<RunManager, 'start' | 'sendInput' | 'kill' | 'on' | 'readScreen'>; accounts: RunsParts['accounts']; claudeBin: RunsParts['claudeBin'];
     /** 画面の裏（tmux、psmux）。渡せば、知らせを打つ前に呼び出し元の画面を読む（確認と打ちかけの間は打たない）。 */
@@ -92,6 +100,7 @@ export function bootPeer(p: {
 }): PeerParts & { inbox(): PeerLaunchInbox | null; relay: PeerRelay } {
   const { db } = p.home;
   const deviceId = p.home.device.id;
+  const dropsDir = path.join(p.home.home, 'drops');
   const accounts = p.runs.accounts;
   const placeHere = db.prepare('select 1 from project_roots r join projects p on p.id = r.project_id where r.project_id = ? and r.device_id = ? and r.deleted_at is null and r.resolved = 1 and p.deleted_at is null and p.is_scratch = 0');
   let cur: { link: ReturnType<SyncParts['peerLink']> & object; inbox: PeerLaunchInbox } | null = null;
@@ -295,6 +304,8 @@ export function bootPeer(p: {
       submit: (id, code, url) => accounts.auth.submitCode(id, code, url),
       cancel: (id) => accounts.auth.cancelLogin(id),
     },
+    // 起動の頼みに添えた画像。取り先は会話の送信と同じ口（GET /peer/blobs）で、置き場はこの PC の新規ダイアログの添付と同じ drops。
+    ...(link.getBlob ? { images: { fetch: link.getBlob, save: (name: string, bytes: Uint8Array) => { pruneDrops(dropsDir, now()); return saveDrop(dropsDir, name, bytes, now()).path; }, remove: removeFiles } } : {}),
   });
 
   /** 今の同期の口に合う受け口を返す。口が変わっていたら作り直す。 */

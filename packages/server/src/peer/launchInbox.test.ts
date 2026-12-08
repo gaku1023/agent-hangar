@@ -6,6 +6,7 @@ import {
   openPeerAnswer,
   PEER_LAUNCH_TTL_MS,
   randomEpochKey,
+  sealPeerChatBlob,
   sealPeerLaunch,
   type EpochKeys,
   type LaunchParams,
@@ -40,7 +41,7 @@ const started = (sessionId: string): LaunchResult => ({ run: { id: 'run-1', sess
 
 const ACCOUNTS: Record<string, PeerAccount> = { 'claude-code:work': { id: 'acc-work', loggedIn: true }, 'claude-code:out': { id: 'acc-out', loggedIn: false }, 'codex:cx': { id: 'acc-cx', loggedIn: true } };
 
-async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; ownRing?: PeerKeyring; canProcess?: () => boolean; db?: ReturnType<typeof openDb>; hasAgent?: PeerLaunchInboxDeps['hasAgent']; control?: PeerLaunchInboxDeps['control']; onStarted?: PeerLaunchInboxDeps['onStarted']; onPrepHeld?: PeerLaunchInboxDeps['onPrepHeld']; onPrepMirrored?: PeerLaunchInboxDeps['onPrepMirrored']; accept?: PeerLaunchInboxDeps['accept']; login?: PeerLaunchInboxDeps['login'] } = {}) {
+async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<LaunchResult>; ownRing?: PeerKeyring; canProcess?: () => boolean; db?: ReturnType<typeof openDb>; hasAgent?: PeerLaunchInboxDeps['hasAgent']; control?: PeerLaunchInboxDeps['control']; onStarted?: PeerLaunchInboxDeps['onStarted']; onPrepHeld?: PeerLaunchInboxDeps['onPrepHeld']; onPrepMirrored?: PeerLaunchInboxDeps['onPrepMirrored']; accept?: PeerLaunchInboxDeps['accept']; login?: PeerLaunchInboxDeps['login']; images?: PeerLaunchInboxDeps['images'] } = {}) {
   const db = o.db ?? openDb(':memory:');
   const key = randomEpochKey();
   const callerRing = await ringOf({ 1: key }, 1);
@@ -61,6 +62,7 @@ async function setup(o: { start?: (p: LaunchParams) => LaunchResult | Promise<La
     ...(o.control ? { control: o.control } : {}),
     ...(o.accept ? { accept: o.accept } : {}),
     ...(o.login ? { login: o.login } : {}),
+    ...(o.images ? { images: o.images } : {}),
     ...(o.onStarted ? { onStarted: o.onStarted } : {}),
     ...(o.onPrepHeld ? { onPrepHeld: o.onPrepHeld } : {}),
     ...(o.onPrepMirrored ? { onPrepMirrored: o.onPrepMirrored } : {}),
@@ -384,6 +386,67 @@ describe('PeerLaunchInbox', () => {
     const db = openDb(':memory:');
     expect((db.prepare("select name from pragma_table_info('peer_launches')").all() as { name: string }[]).map((r) => r.name)).toEqual(['id', 'from_device', 'handled_at', 'result', 'sealed_answer', 'ok', 'answered', 'session_id', 'parent_session_id']);
     void upsertShared;
+  });
+});
+
+describe('PeerLaunchInbox: 起動に添えた画像', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9]);
+  /** 頼んだ PC（pc-a）が置いた封を、宛先ごとに持つ。 */
+  const blobsOf = () => {
+    const store = new Map<string, Uint8Array>();
+    const saved: { name: string; bytes: Uint8Array }[] = [];
+    const removed: string[][] = [];
+    const io: NonNullable<PeerLaunchInboxDeps['images']> = {
+      fetch: async (askId, from, n) => { const b = store.get(`${askId}/${from}/${n}`); if (!b) throw new CloudError(404, 'not found'); return b; },
+      save: (name, bytes) => { saved.push({ name, bytes }); return `/home/me/.agent-hangar/drops/1-0-${name}`; },
+      remove: (paths) => { removed.push(paths); },
+    };
+    return { store, saved, removed, io };
+  };
+
+  it('画像を取って開き、drops に置いて、文の末尾にパスを足して起動する。題は元の文から作る', async () => {
+    const x = blobsOf();
+    const { inbox, post, start, answerOf, callerRing } = await setup({ images: x.io });
+    const route = { requestId: 'l1', from: 'pc-a', to: 'pc-b' };
+    x.store.set('l1/pc-a/0', await sealPeerChatBlob(callerRing, route, 0, PNG));
+    x.store.set('l1/pc-a/1', await sealPeerChatBlob(callerRing, route, 1, PNG));
+    await inbox.receive(await post('l1', request({ parentSessionId: '', prompt: 'これみて', images: [{ n: 0, mime: 'image/png', bytes: 5 }, { n: 1, mime: 'image/webp', bytes: 5 }] })));
+    expect(x.saved.map((s) => s.name)).toEqual(['peer-1.png', 'peer-2.webp']);
+    expect(x.saved[0]!.bytes).toEqual(PNG);
+    expect(start.mock.calls[0]![0].prompt).toBe('これみて\n\n/home/me/.agent-hangar/drops/1-0-peer-1.png\n/home/me/.agent-hangar/drops/1-0-peer-2.webp');
+    expect(await answerOf('l1')).toEqual({ ok: true, sessionId: 's-new', title: 'これみて' });
+  });
+
+  it('取れない画像が 1 枚でもあれば、置いた分を消して image-missing で断る。起動しない', async () => {
+    const x = blobsOf();
+    const { inbox, post, start, answerOf, callerRing } = await setup({ images: x.io });
+    x.store.set('l1/pc-a/0', await sealPeerChatBlob(callerRing, { requestId: 'l1', from: 'pc-a', to: 'pc-b' }, 0, PNG));
+    await inbox.receive(await post('l1', request({ parentSessionId: '', images: [{ n: 0, mime: 'image/png', bytes: 5 }, { n: 1, mime: 'image/png', bytes: 5 }] })));
+    expect(start).not.toHaveBeenCalled();
+    expect(x.removed).toEqual([['/home/me/.agent-hangar/drops/1-0-peer-1.png']]);
+    expect(await answerOf('l1')).toEqual({ ok: false, reason: 'image-missing' });
+  });
+
+  it('別の頼みの封（宛先が違う）は開けないので断る。画像の口が無い組み立ても断る', async () => {
+    const x = blobsOf();
+    const { inbox, post, start, answerOf, callerRing } = await setup({ images: x.io });
+    x.store.set('l1/pc-a/0', await sealPeerChatBlob(callerRing, { requestId: 'other', from: 'pc-a', to: 'pc-b' }, 0, PNG));
+    await inbox.receive(await post('l1', request({ parentSessionId: '', images: [{ n: 0, mime: 'image/png', bytes: 5 }] })));
+    expect(await answerOf('l1')).toEqual({ ok: false, reason: 'image-missing' });
+    const bare = await setup();
+    await bare.inbox.receive(await bare.post('l2', request({ parentSessionId: '', images: [{ n: 0, mime: 'image/png', bytes: 5 }] })));
+    expect(await bare.answerOf('l2')).toEqual({ ok: false, reason: 'image-missing' });
+    expect(start).not.toHaveBeenCalled();
+    expect(bare.start).not.toHaveBeenCalled();
+  });
+
+  it('起動に失敗したら、置いた画像を消す', async () => {
+    const x = blobsOf();
+    const { inbox, post, answerOf, callerRing } = await setup({ images: x.io, start: () => { throw new Error('だめ'); } });
+    x.store.set('l1/pc-a/0', await sealPeerChatBlob(callerRing, { requestId: 'l1', from: 'pc-a', to: 'pc-b' }, 0, PNG));
+    await inbox.receive(await post('l1', request({ parentSessionId: '', images: [{ n: 0, mime: 'image/png', bytes: 5 }] })));
+    expect(x.removed).toEqual([['/home/me/.agent-hangar/drops/1-0-peer-1.png']]);
+    expect(await answerOf('l1')).toMatchObject({ ok: false, reason: 'launch-failed' });
   });
 });
 

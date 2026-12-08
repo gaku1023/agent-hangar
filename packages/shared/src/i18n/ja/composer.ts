@@ -14,6 +14,8 @@ export const composerJa: AreaDictionary<typeof composerKeys> = {
   'composer.card.remove': '{name} を削除',
   'composer.card.sending': '送信中',
   'composer.attach.tooLarge': '{name} は 20 MB を超えているため添付できません',
+  'composer.attach.remoteImagesOnly': '{name} は別の PC へ送れません。PNG・JPEG・WebP の画像（5 MB まで）のみ対応しています',
+  'composer.attach.remoteTooMany': '別の PC へ送れる画像は {max} 枚までです',
   'composer.attach.failed': '{name} を添付できませんでした（{reason}）',
   'composer.attach.unavailable': '添付は使えません',
   'composer.tool.skill': 'スキル',

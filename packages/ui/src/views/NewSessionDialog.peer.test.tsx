@@ -106,14 +106,22 @@ describe('選んだ PC で使えない項目（テスト 22）', () => {
     pick('起動する PC', 'Mac');
     expectBlocked(startButton('Mac で起動'));
   });
-  it('別の PC を選んだ間は、添付と @ のファイルのチップを出さない。この PC に戻すと出る', () => {
+  it('別の PC を選んだ間は、@ のファイルのチップを出さない（この PC のファイル）。添付は画像だけ受けるので残す', () => {
     mount({ peers: [mac()] });
     expect(screen.getByRole('button', { name: /添付/ })).toBeInTheDocument();
     pick('起動する PC', 'Mac');
-    expect(screen.queryByRole('button', { name: /添付/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /添付/ })).toBeInTheDocument();
+    expect(screen.getByTestId('pc-picker')).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp');
     expect(screen.queryByRole('button', { name: /ファイル/ })).toBeNull();
     pick('起動する PC', 'この PC');
-    expect(screen.getByRole('button', { name: /添付/ })).toBeInTheDocument();
+    expect(screen.getByTestId('pc-picker')).not.toHaveAttribute('accept');
+  });
+  it('添付の画像は、保存先のパスを images に載せて頼む（文には足さない。接続先が自分の保存先のパスを足す）', () => {
+    const draft = { name: '', prompt: 'これみて', attachments: [{ path: '/h/drops/1-0-shot.png', name: 'shot.png', size: 10 }] };
+    const actions = mount({ peers: [mac()], draft });
+    pick('起動する PC', 'Mac');
+    fireEvent.click(startButton('Mac で起動'));
+    expect(actions.find((a) => a.type === 'session.new.submitPeer')).toMatchObject({ body: { device: 'pc-b', prompt: 'これみて', images: ['/h/drops/1-0-shot.png'] } });
   });
   it('新しいフォルダと worktree のチップは出さない（別の PC には頼めない）', () => {
     mount({ peers: [mac()], dirs: [{ name: 'url-short', path: '/w/url-short' }], desktop: true });

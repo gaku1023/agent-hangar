@@ -38,7 +38,7 @@ beforeEach(async () => {
   sent = [];
   toasts = [];
   parts = bootPeer({
-    home: { db, device: { id: ME, name: 'Win' } as never, settings: { current: {} } as never, language: () => 'ja' },
+    home: { db, home: '/nonexistent-hangar-home', device: { id: ME, name: 'Win' } as never, settings: { current: {} } as never, language: () => 'ja' },
     runs: { runs: { start: vi.fn(), sendInput: async (tmux: string, text: string, submit: boolean) => { sent.push({ tmux, text, submit }); } } as never, accounts: {} as never, claudeBin: () => null },
     delivery: { live: { current: () => live, onChange: () => () => {} }, hub: { broadcast: (ev: unknown) => { toasts.push(ev); } } },
     sync: {

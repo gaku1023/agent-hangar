@@ -281,6 +281,8 @@ export type PeerDeviceDto = {
 /** 画面から別の PC へ起動を頼む本体（POST /api/peer-launch）。人が選んだので承認は要らない（D8）。account は他の PC のアカウントの名前で、省けば他の PC の既定。 */
 export type PeerLaunchBody = {
   device: string; projectId: string | null; scratch: boolean; agent: AgentKind; account?: string; permissionMode?: string; model?: string; effort?: string; mode?: string; autoApprove?: boolean; name?: string; prompt?: string;
+  /** 添付の画像（この PC の保存先 drops に置いたファイルのパス）。サーバが封をして接続先へ送り、接続先が文の末尾にパスを足して起動する。PNG・JPEG・WebP だけで、PEER_LAUNCH_IMAGES_MAX 枚まで。 */
+  images?: string[];
 };
 /** 画面からの起動の答え。requested は頼みを置いた（起きたかどうかは後から toast で知らせる）、refused は置く前に断った。message は断りの文。 */
 export type PeerLaunchOutcomeDto = { status: 'requested'; requestId: string; device: string } | { status: 'refused'; reason: string; message: string };

@@ -21,7 +21,7 @@ describe('様子を組む', () => {
     const s = collectDeviceStatus(sources({ lanIps: () => ['192.168.0.9', '10.0.0.2'] }));
     expect(s).toEqual({
       accounts: [{ agent: 'claude-code', name: 'Main', logged_in: true }, { agent: 'codex', name: 'Work', logged_in: false }],
-      agents: ['claude-code', 'codex'], lan_ips: ['10.0.0.2', '192.168.0.9'], ssh_host_key: 'SHA256:abc', hangar_version: '1.2.3', peer_chat_agents: ['claude-code', 'codex', 'opencode'],
+      agents: ['claude-code', 'codex'], lan_ips: ['10.0.0.2', '192.168.0.9'], ssh_host_key: 'SHA256:abc', hangar_version: '1.2.3', peer_chat_agents: ['claude-code', 'codex', 'opencode'], launch_images: true,
     });
   });
 
