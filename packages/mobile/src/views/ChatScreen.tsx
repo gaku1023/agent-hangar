@@ -933,8 +933,8 @@ function AskCard({ item, ask, cls, style, input, hostOnly, unanswerable, busy, m
           <div className="ask-done">
             {doneLabel === '' && doneBy ? peerChatJa['peerChat.ask.answeredHere'].replace('{device}', doneBy) : (
               <>
-                <b>{doneLabel}</b>
-                {doneBy ? ` · ${doneBy}` : ''}
+                {doneLabel ? <b>{doneLabel}</b> : null}
+                {doneBy ? (doneLabel ? ` · ${doneBy}` : doneBy) : ''}
               </>
             )}
           </div>

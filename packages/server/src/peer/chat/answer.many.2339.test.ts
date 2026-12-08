@@ -32,6 +32,20 @@ describe('parseDialog: 2.1.339 の問いが複数ある質問', () => {
     expect(d.options.map((o) => o.first)).toEqual(['Submit answers', 'Cancel']);
     expect(d.unanswered).toBe(0);
   });
+  it('hook を介さず案内の行も無い確認のタブも、頭の行（Ask … Submit）で確認と認める', () => {
+    // 実機の確認のタブから、hook の文と案内の行（↑/↓ to navigate …）を除いた形。
+    const bare = REAL_2339_SUBMIT
+      .replace(/ {2}Hook PreToolUse:AskUserQuestion[^\n]*\n {2}settings\.json to update hooks\n\n/, '')
+      .replace(/ {2}↑\/↓ to navigate[^\n]*\n/, '');
+    expect(bare).not.toMatch(/Hook PreToolUse|to navigate/);
+    const d = parseDialog(bare)!;
+    expect(d).not.toBeNull();
+    expect(d.step).toEqual({ index: null, total: 2, submit: true });
+    expect(d.options.map((o) => o.first)).toEqual(['Submit answers', 'Cancel']);
+  });
+  it('頭の行が無い Submit answers・Cancel の箇条書きは確認と読まない', () => {
+    expect(parseDialog('● 次から選んで\n\n  1. Submit answers\n  2. Cancel\n')).toBeNull();
+  });
   it('答えた問いへ戻ったタブ：選んだ行の ✔ は label に含めない', () => {
     const d = parseDialog(REAL_2339_BACK1)!;
     expect(d.step).toEqual({ index: null, total: 2, submit: false });

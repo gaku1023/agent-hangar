@@ -126,6 +126,12 @@ describe('ChatScreen', () => {
     expect(document.querySelector('.ask-done b')).toBeNull();
   });
 
+  it('答えの文も答えた PC の名前も空なら、空の太字を出さない', async () => {
+    await show(fake(state([permission({ answered: { by: { deviceId: 'pc-1', deviceName: '' }, label: '', at: 3 } })])));
+    await waitFor(() => expect(document.querySelector('.ask-done')).toBeTruthy());
+    expect(document.querySelector('.ask-done b')).toBeNull();
+  });
+
   it('問いが複数ある質問は、今の問いと数（1/2）、説明つきの選択肢、自由記述の欄を出して答えられる', async () => {
     const q: PeerChatItem = {
       uuid: 'a@ask:q1', at: 2, kind: 'question', text: '試験の問い 1：色はどれ？',

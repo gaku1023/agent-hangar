@@ -562,10 +562,13 @@ export function parseDialog(screen: string): Dialog | null {
 }
 
 /**
- * 行 at の上（ABOVE_LINES 行まで）に、頭の行（← … ✔ Submit →）と、その下の「Review your answers」の見出しがあるか。
+ * 行 at の上（ABOVE_LINES 行まで）に、2.1.339 の頭の行（Ask … Submit）があるか、
+ * 頭の行（← … ✔ Submit →）と、その下の「Review your answers」の見出しがあるか。
  * 見出しは左端から始まる 1 行だけを見る（会話の本文の引用は頭に空白か記号が付く）。
  */
 function reviewBelowTabs(lines: string[], at: number): boolean {
+  // 2.1.339 の頭の行（Ask … Submit）は「Review your answers」の見出しを出さない。頭の行（すぐ上が確認の頭の実線のもの）があれば確認のタブとみなす。
+  if (askTabLineAt(lines.slice(Math.max(0, at - ABOVE_LINES), at)) !== undefined) return true;
   let review = false;
   for (let k = at - 1; k >= Math.max(0, at - ABOVE_LINES); k--) {
     const l = lines[k]!;
