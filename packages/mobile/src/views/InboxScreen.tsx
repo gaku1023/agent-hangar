@@ -241,7 +241,7 @@ export function InboxScreen({ pairing, keys, reloadKeys, onKeys, onUnpaired, onN
                 <span key={d.id} className={`alive ${d.alive ? '' : 'stale'}`}>
                   <span className="dot" aria-hidden="true" />
                   <span className="alive-name">{d.name}</span>
-                  <span className="alive-age">{d.alive && d.lastSeenAt !== null ? ago(pcNow - d.lastSeenAt) : '不明'}</span>
+                  <span className="alive-age">{d.alive && d.lastSeenAt !== null ? ago(pcNow - d.lastSeenAt) : 'オフライン'}</span>
                 </span>
               ))}
             </div>
@@ -447,12 +447,11 @@ const openOf = (row: Row, chatOf: OpenChat['chatOf'], onOpenChat: OpenChat['onOp
 function ThinRow({ kind, row, now, today, target, icons, onOpen }: { kind: SectionDef['key']; row: Row; now: number; today: string; target: string | null; icons: boolean; onOpen?: () => void }): ReactNode {
   const mark = targetCls(row, target);
   if (kind === 'running') {
-    const unknown = row.status === 'unknown';
-    const meta = unknown ? `${row.deviceName} · 不明` : `${row.deviceName} · ${row.startedAt !== null ? elapsed(now - row.startedAt) : ''}`;
+    const meta = `${row.deviceName} · ${row.startedAt !== null ? elapsed(now - row.startedAt) : ''}`;
     const u = row.usage;
     return (
-      <RowBox row={row} className={`thin ${unknown ? 'unknown' : ''}${u ? ' has-usage' : ''}${mark}`} onOpen={onOpen}>
-        <span className={`dot ${unknown ? 'unknown' : 'busy'}`} aria-hidden="true" />
+      <RowBox row={row} className={`thin${u ? ' has-usage' : ''}${mark}`} onOpen={onOpen}>
+        <span className="dot busy" aria-hidden="true" />
         <RowIcon row={row} icons={icons} />
         <span className="thin-text">
           <span className="thin-proj">{row.projectName}</span>

@@ -171,13 +171,13 @@ describe('InboxScreen', () => {
     expect(screen.queryByRole('button', { name: '接続し直す' })).toBeNull();
   });
 
-  it('3 分見ていない PC は灰色の丸と「不明」', async () => {
+  it('3 分見ていない PC は灰色の丸と「オフライン」で、その PC の会話は出さない', async () => {
     await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'busy', intent: '作業 1' })] })], { lastSeen: { 'pc-1': now() - 10 * MIN } });
     render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
     const alive = (await screen.findByText(/^Mac$/, { selector: '.alive-name' })).closest('.alive')!;
     expect(alive).toHaveClass('stale');
-    expect(within(alive as HTMLElement).getByText('不明')).toBeInTheDocument();
-    expect(screen.getByText('作業 1').closest('a')).toHaveClass('unknown');
+    expect(within(alive as HTMLElement).getByText('オフライン')).toBeInTheDocument();
+    expect(screen.queryByText('作業 1')).toBeNull();
   });
 
   it('見えたとき（visibilitychange）と下に引いたときに読み直す', async () => {
