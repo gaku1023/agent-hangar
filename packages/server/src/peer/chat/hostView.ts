@@ -125,9 +125,14 @@ export function pendingAskFrom(session: HostSession, screen: string): PeerPendin
   const d = parseDialog(screen);
   if (!d) return null;
   const rows = d.options.filter((o) => !CHAT_ROW.test(o.first));
-  const options = rows.filter((o) => !OTHER_ROW.test(o.first)).map((o) => ({ key: String(o.n), label: o.first }));
+  const options: PeerPendingAsk['options'] = rows.filter((o) => !OTHER_ROW.test(o.first)).map((o) => ({ key: String(o.n), label: o.first }));
   const allowText = rows.some((o) => OTHER_ROW.test(o.first));
   if (d.kind === 'question') {
+    // 質問の選択肢の下の行は説明（description）。許可の確認の続きの行は折り返したラベルなので、質問にだけ付ける。
+    for (const [k, o] of options.entries()) {
+      const rest = rows.find((r) => String(r.n) === o.key)?.rest;
+      if (rest) options[k] = { ...o, description: rest };
+    }
     const first = session.activity?.question || null;
     if (d.step) {
       // 問いが複数ある質問は、1 問ずつ確認にする。登録の問い（hook と本文）はいつも 1 問目なので、画面の今のタブの問いを使う。

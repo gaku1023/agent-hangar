@@ -114,9 +114,11 @@ export type ChatState = {
   account: string | null;
   /** items の先頭より前に、まだ読める古い分がある（older の more）。最初は有ると見なす。 */
   olderMore: boolean;
+  /** 今動いているツール（PeerChatState.card.activity）。カードが無い（作業中でない、古い接続先）ときは null。 */
+  activity: { tool: string; summary: string } | null;
 };
 
-export const emptyChat = (): ChatState => ({ items: [], queued: [], status: null, cursor: null, account: null, olderMore: true });
+export const emptyChat = (): ChatState => ({ items: [], queued: [], status: null, cursor: null, account: null, olderMore: true, activity: null });
 
 /** 項目を uuid で重ね書きする。確認は askId が同じものも置き換え、初めて見る確認は確認が呼んだ位置に入れる。 */
 function upsert(items: PeerChatItem[], incoming: PeerChatItem[]): PeerChatItem[] {
@@ -140,6 +142,7 @@ export function applyChatState(s: ChatState, st: PeerChatState): ChatState {
     cursor: st.cursor ?? s.cursor,
     account: st.account ?? s.account,
     olderMore: st.truncated ? true : s.olderMore,
+    activity: st.card?.activity ? { tool: st.card.activity.tool, summary: st.card.activity.summary } : null,
   };
 }
 

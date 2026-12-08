@@ -119,6 +119,34 @@ describe('ChatScreen', () => {
     expect(screen.queryByRole('button', { name: /いいえ/ })).toBeNull();
   });
 
+  it('選んだ行の分からない答え（元の PC で答えた、任せるで仮に進めた）は「{device} で答えました」と出す', async () => {
+    await show(fake(state([permission({ answered: { by: { deviceId: 'pc-1', deviceName: 'Mac' }, label: '', at: 3 } })])));
+    expect(await screen.findByText('Mac で答えました')).toBeTruthy();
+    // 空の太字の行は出さない。
+    expect(document.querySelector('.ask-done b')).toBeNull();
+  });
+
+  it('答えの文も答えた PC の名前も空なら、空の太字を出さない', async () => {
+    await show(fake(state([permission({ answered: { by: { deviceId: 'pc-1', deviceName: '' }, label: '', at: 3 } })])));
+    await waitFor(() => expect(document.querySelector('.ask-done')).toBeTruthy());
+    expect(document.querySelector('.ask-done b')).toBeNull();
+  });
+
+  it('問いが複数ある質問は、今の問いと数（1/2）、説明つきの選択肢、自由記述の欄を出して答えられる', async () => {
+    const q: PeerChatItem = {
+      uuid: 'a@ask:q1', at: 2, kind: 'question', text: '試験の問い 1：色はどれ？',
+      ask: { askId: 'q1', kind: 'question', tool: 'AskUserQuestion', input: '試験の問い 1：色はどれ？', options: [{ key: '1', label: '赤', description: '暖色' }, { key: '2', label: '青', description: '寒色' }], multi: false, allowText: true, step: { index: 1, total: 2 } },
+    };
+    const f = fake(state([q]));
+    await show(f);
+    expect(await screen.findByText('質問 1/2')).toBeTruthy();
+    expect(screen.getByText('暖色')).toBeTruthy();
+    // 会話の入力欄のほかに、確認の自由記述の欄がある。
+    expect(screen.getAllByRole('textbox').length).toBe(2);
+    fireEvent.click(screen.getByRole('button', { name: /青/ }));
+    await waitFor(() => expect(f.ops.find((o) => o.t === 'answer')).toEqual({ t: 'answer', askId: 'q1', keys: ['2'] }));
+  });
+
   it('input が偽なら入力欄も中断も出さず、確認は答えられない', async () => {
     await show(fake(state([permission()], { status: 'busy' })), target({ input: false }));
     await screen.findByText('npm test');
@@ -195,6 +223,115 @@ describe('ChatScreen', () => {
     await show(fake(state([as('a1', 'x')], { status: 'idle' })));
     await screen.findByText('x');
     expect(screen.queryByRole('button', { name: '中断' })).toBeNull();
+  });
+
+  describe('作業中の表示（試作の案 B）', () => {
+    const card = (tool: string, summary: string) => ({ activity: { tool, summary, question: null } }) as unknown as NonNullable<PeerChatState['card']>;
+    const working = () => document.querySelector('.chat-working');
+
+    it('作業中は末尾に脈打つ印と、今のツールの名前と要約を出す', async () => {
+      await show(fake(state([as('a1', 'x')], { status: 'busy', card: card('Bash', 'npm test') })));
+      await screen.findByText('Bash · npm test');
+      expect(working()).toBeTruthy();
+      expect(screen.getByRole('img', { name: '作業中' })).toBeTruthy();
+      expect(document.querySelector('.chat-items')!.lastElementChild!.contains(working())).toBe(true);
+    });
+
+    it('カードが無い作業中は、印だけを出す', async () => {
+      await show(fake(state([as('a1', 'x')], { status: 'busy' })));
+      await waitFor(() => expect(working()).toBeTruthy());
+      expect(working()!.querySelector('.chat-working-tx')).toBeNull();
+    });
+
+    it('アイドル、入力待ち、停止中では出さない', async () => {
+      for (const status of ['idle', 'waiting', 'stopped'] as const) {
+        await show(fake(state([as('a1', 'x')], { status })));
+        await screen.findByText('x');
+        expect(working()).toBeNull();
+        cleanup();
+      }
+    });
+
+    it('送った直後は、状態が作業中に変わる前から出す', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'idle' }), () => new Promise(() => {}));
+      await show(f);
+      await screen.findByText('x');
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
+      expect(working()).toBeTruthy();
+    });
+
+    it('送れなかったら消す', async () => {
+      const f = fake(state([as('a1', 'x')], { status: 'idle' }), () => ({ ok: false, reason: 'refused-by-setting' }));
+      await show(f);
+      await screen.findByText('x');
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
+      await waitFor(() => expect(working()).toBeNull());
+    });
+
+    /** tail を 1 回ずつ手で返す口。release(state) で待っている tail に答える。 */
+    function gated() {
+      const waiters: ((s: PeerChatState) => void)[] = [];
+      const ops: PeerChatOp[] = [];
+      const call = (async (op: PeerChatOp) => {
+        ops.push(op);
+        if (op.t === 'tail') return { ok: true as const, state: await new Promise<PeerChatState>((r) => waiters.push(r)) };
+        return { ok: true };
+      }) as unknown as Call;
+      const release = async (s: PeerChatState): Promise<void> => {
+        await waitFor(() => expect(waiters.length).toBeGreaterThan(0));
+        await act(async () => {
+          waiters.shift()!(s);
+          await new Promise((r) => setTimeout(r, 0));
+        });
+      };
+      return { call, ops, release };
+    }
+    const sendText = async (text: string) => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: text } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: /^(送る|再開)$/ })));
+    };
+
+    it('送った文が項目にならず（/clear など）作業中にもならなければ、上限の時間で消す', async () => {
+      for (const status of ['idle', 'stopped'] as const) {
+        const f = fake(state([as('a1', 'x')], { status }));
+        await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 10, awaitMs: 120 } });
+        await screen.findByText('x');
+        await sendText('/clear');
+        expect(working()).toBeTruthy();
+        await waitFor(() => expect(working()).toBeNull(), { timeout: 2000 });
+        cleanup();
+      }
+    });
+
+    it('送った文が届いた tail がまだアイドルでも消さず、もう 1 回アイドルを受けたら消す（ちらつかない）', async () => {
+      const g = gated();
+      await show({ call: g.call, ops: g.ops } as ReturnType<typeof fake>, target(), { deps: { call: (op) => g.call(op), gapMs: 0 } });
+      await g.release(state([as('a1', 'x')]));
+      await screen.findByText('x');
+      await sendText('続けて');
+      expect(working()).toBeTruthy();
+      await g.release(state([as('a1', 'x'), user('u2', '続けて')]));
+      await waitFor(() => expect(document.querySelector('.it-user.pending')).toBeNull());
+      expect(working()).toBeTruthy();
+      await g.release(state([as('a1', 'x'), user('u2', '続けて')]));
+      await waitFor(() => expect(working()).toBeNull());
+    });
+
+    it('作業中を経てアイドルに戻ったら消す', async () => {
+      let st = state([as('a1', 'x')], { status: 'idle' });
+      const f = fake(() => st);
+      await show(f);
+      await screen.findByText('x');
+      fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: '続けて' } });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '送る' })));
+      st = state([as('a1', 'x'), user('u2', '続けて')], { status: 'busy', card: card('Read', 'a.ts') });
+      await screen.findByText('Read · a.ts');
+      st = state([as('a1', 'x'), user('u2', '続けて'), as('a2', '済みました')], { status: 'idle' });
+      await screen.findByText('済みました');
+      await waitFor(() => expect(working()).toBeNull());
+    });
   });
 
   it('戻るで onClose', async () => {
@@ -367,8 +504,8 @@ describe('ChatScreen', () => {
 
     it('入力すると止めた待ちを再開する', async () => {
       const f = fake(state([as('a1', 'x')]));
-      // 再開の後、次に止まるまでの間に「続きを読む」が消えたことを見るので、止めるまでの時間を waitFor の間隔より十分長くする。
-      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 300 } });
+      // 再開を確かめる waitFor の 2 回目の確認（50ms 後）より前に、また止まらない長さにする。
+      await show(f, target(), { deps: { call: (op) => f.call(op), gapMs: 5, idleMs: 250 } });
       await screen.findByRole('button', { name: '続きを読む' }, { timeout: 2000 });
       const n = tails(f);
       fireEvent.change(screen.getByRole('textbox', { name: 'メッセージ' }), { target: { value: 'あ' } });
