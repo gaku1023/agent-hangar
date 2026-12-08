@@ -3,10 +3,9 @@ import type { MobileAgent } from '@agent-hangar/shared/src/mobile.ts';
 import { AskError, debounce, type AskFailure, type Asker, type CommandHit, type FileHit } from '../ask.ts';
 import type { Attachment, Attachments } from '../images.ts';
 import { exitMs, phaseClass, usePresence } from '../presence.ts';
-import { suggestSheetMax, useViewport } from '../keyboard.ts';
 import { AttachSheet } from './AttachSheet.tsx';
 import { Fold } from './Fold.tsx';
-import { SuggestSheet, type SuggestView } from './SuggestSheet.tsx';
+import { SuggestPanel, type SuggestView } from './SuggestSheet.tsx';
 
 /** 打ちかけの `/` か `@`。start は記号の位置、caret は打っている所。 */
 export type Trigger = { kind: '/' | '@'; q: string; start: number; caret: number };
@@ -43,10 +42,12 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 /** 押しても欄のフォーカスを外さない（キーボードを閉じない）。 */
 const keepFocus = (e: SyntheticEvent): void => e.preventDefault();
 
-/** 伸ばした欄の下端とキーボード（か候補のシート）の間の空き。 */
-const FILL_GAP = 12;
-/** 伸ばしても、これより低くはしない（3 行と余白）。 */
-const FILL_MIN = 3 * 22 + 16;
+/** 欄の高さの下限（5 行と余白）。CSS の .cm-ta の既定と同じ。 */
+const MIN_H = 5 * 22 + 16;
+/** 候補が開いている間の欄の高さ（2 行と余白）。候補と打っている行が、キーボードの上の狭い所に収まるため。 */
+const OPEN_H = 2 * 22 + 16;
+/** 欄の高さの上限は、画面の高さのこの割合（30dvh）。iOS はキーボードを出しても innerHeight を変えないので、入力中に上限が動かない。 */
+const MAX_RATIO = 0.3;
 
 const ROW_ON = ['row'];
 const NO_ROW: string[] = [];
@@ -113,8 +114,10 @@ export const FILE_QUERY_MAX = 200;
 type Result = { key: string; ok: true; list: CommandHit[] | FileHit[] } | { key: string; ok: false; reason: AskFailure; expired: boolean };
 
 /**
- * 初期プロンプトの欄。欄の上に添付した画像、下にツールバー（「＋」「/」「@」）。
- * `/` と `@` の候補は、キーボードの上のシート（SuggestSheet）に出す。
+ * 初期プロンプトの欄。上端にツールバー（「＋」「/」「@」）、その下に候補、添付した画像、欄の順。
+ * `/` と `@` の候補は、ツールバーのすぐ下、箱の中に開く（SuggestPanel）。
+ * iOS の入力補助バー（^ ∨ ✓）はキーボードの上に浮いて画面に重なり、visualViewport からも高さを測れない。
+ * 押すものをキーボードの近くに置かないため、ツールバーと候補を箱の上端に寄せる。
  */
 export function Composer({ id, value, onChange, asker, pc, pcName, projectId, projectName, accountId, accountName, agent, attachments: att, canAsk = true, canAttach = true }: Props): ReactNode {
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -144,8 +147,8 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
   }, [trigKey]);
   const open = !!trig && dismissed !== trigKey;
 
-  // 候補のシートが欄を覆わないよう、開いたら欄を流れの上の端へ揃える。
-  // 下の空き（cm-spacer）は欄にフォーカスがある間ずっと置く。シートの開け閉めのたびに流れの長さが変わり、欄が上下に跳ねないため。
+  // 箱の中に開いた候補がキーボードに隠れないよう、開いたら箱を流れの上の端へ揃える。
+  // 下の空き（cm-spacer）は欄にフォーカスがある間ずっと置く。流れが短くても上の端まで送れ、候補の開け閉めで箱が上下に跳ねないため。
   useEffect(() => {
     if (!open) return;
     const b = box.current;
@@ -163,29 +166,21 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open ? trigKey : null]);
 
-  // 入力中にキーボードが出ていれば、欄をキーボードの上端（候補のシートが出ていればその上）まで伸ばす。
-  // 高さは textarea に px で与える。既定の 5 行も px なので、伸び縮みが CSS の transition で動く。
-  const { inset } = useViewport();
-  const [fill, setFill] = useState<number | null>(null);
-  const fit = (): void => {
-    const b = box.current;
+  // 欄の高さは中身に合わせ、下限 5 行、上限は画面の高さの 30%。候補が開いている間は 2 行。
+  // キーボードの出し入れや流れのスクロールでは測り直さない（入力中に箱の大きさが変わらないため）。
+  useLayoutEffect(() => {
     const t = ta.current;
-    if (!focused || inset <= 0 || !b || !t) {
-      setFill(null);
+    if (!t) return;
+    if (open) {
+      t.style.height = `${OPEN_H}px`;
+      // 縮めてもブラウザは打っている所まで送り直さないので、末尾で打っているときは末尾まで送る。
+      if ((t.selectionEnd ?? t.value.length) >= t.value.length) t.scrollTop = t.scrollHeight;
       return;
     }
-    const bottom = window.innerHeight - inset - (open ? suggestSheetMax() : 0) - FILL_GAP;
-    const chrome = b.offsetHeight - t.offsetHeight;
-    setFill(Math.max(FILL_MIN, Math.round(bottom - b.getBoundingClientRect().top - chrome)));
-  };
-  useLayoutEffect(fit);
-  useEffect(() => {
-    if (!focused || inset <= 0) return;
-    // 流れを送って欄の上端が動いたら測り直す。
-    const sc = scrollParent(box.current);
-    sc?.addEventListener('scroll', fit, { passive: true });
-    return () => sc?.removeEventListener('scroll', fit);
-  });
+    t.style.height = 'auto';
+    const max = Math.max(MIN_H, Math.round(window.innerHeight * MAX_RATIO));
+    t.style.height = `${Math.min(max, Math.max(MIN_H, t.scrollHeight))}px`;
+  }, [value, open]);
 
   const where = `${pc ?? ''}\n${projectId ?? ''}`;
   const fileQ = trig ? [...trig.q].slice(0, FILE_QUERY_MAX).join('') : '';
@@ -291,6 +286,31 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
   return (
     <>
       <div ref={box} className={`cm-box ${focused ? 'on' : ''}`}>
+        <div className="cm-tools">
+          {canAttach && (
+            <button
+              type="button"
+              className="cm-tl plus"
+              aria-label="画像を添付"
+              onPointerDown={keepFocus}
+              onMouseDown={keepFocus}
+              onClick={() => {
+                ta.current?.blur();
+                setAttachOpen(true);
+              }}
+            >
+              ＋
+            </button>
+          )}
+          <button type="button" className="cm-tl key" aria-label="スキルとコマンド" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => startTrigger('/')}>
+            /
+          </button>
+          <button type="button" className="cm-tl key" aria-label="ファイル" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => startTrigger('@')}>
+            @
+          </button>
+          {n > 0 && <span className="cm-anote">{`${n}/4 枚`}</span>}
+        </div>
+        <SuggestPanel open={open} head={head} view={view} onPick={pick} onRetry={() => setRetryNo((x) => x + 1)} onDismiss={() => setDismissed(trigKey)} />
         {rowShown.map((r) => (
           <Fold key={r.key} phase={r.phase} className="cm-row">
             {n > 0 && <Thumbs att={att} />}
@@ -306,7 +326,6 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
           ref={ta}
           className="cm-ta"
           rows={5}
-          style={fill === null ? undefined : { height: fill }}
           value={value}
           placeholder="例：README の導入の節を修正して"
           onChange={(e) => {
@@ -320,23 +339,8 @@ export function Composer({ id, value, onChange, asker, pc, pcName, projectId, pr
           }}
           onBlur={() => setFocused(false)}
         />
-        {n > 0 && <p className="cm-anote">{`${n}/4 枚`}</p>}
-        <div className="cm-tools">
-          {canAttach && (
-            <button type="button" className="cm-tl plus" aria-label="画像を添付" onClick={() => setAttachOpen(true)}>
-              ＋
-            </button>
-          )}
-          <button type="button" className="cm-tl key" aria-label="スキルとコマンド" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => startTrigger('/')}>
-            /
-          </button>
-          <button type="button" className="cm-tl key" aria-label="ファイル" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => startTrigger('@')}>
-            @
-          </button>
-        </div>
       </div>
       {focused && <div className="cm-spacer" aria-hidden="true" />}
-      <SuggestSheet open={open} head={head} view={view} onPick={pick} onRetry={() => setRetryNo((x) => x + 1)} onDismiss={() => setDismissed(trigKey)} />
       <AttachSheet open={attachOpen && canAttach} onClose={() => setAttachOpen(false)} onFiles={(files) => void att.add(files)} />
     </>
   );

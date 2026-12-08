@@ -251,6 +251,48 @@ describe('buildMobileFeed', () => {
     expect(feed.live.map((l) => l.sessionId)).toEqual(['s3']);
   });
 
+  it('Done・Paused を付けて休んでいる会話は live に入れず、作業中なら入れる', () => {
+    const db = seed();
+    for (const id of ['done-idle', 'paused-idle', 'done-busy', 'paused-aside', 'plain-idle']) {
+      session(db, id);
+      run(db, `run-${id}`, id);
+    }
+    state(db, 'done-idle', { status: 'done' });
+    state(db, 'paused-idle', { status: 'paused', returnOn: '2026-10-17' });
+    state(db, 'done-busy', { status: 'done' });
+    state(db, 'paused-aside', { status: 'paused', returnOn: '2026-10-30' });
+    const feed = buildMobileFeed(src(db, {
+      live: [
+        liveOf('done-idle', { status: 'idle' }),
+        liveOf('paused-idle', { status: 'idle' }),
+        liveOf('done-busy', { status: 'busy' }),
+        liveOf('paused-aside', { status: 'busy', aside: { shell: true, agents: 0 } }),
+        liveOf('plain-idle', { status: 'idle' }),
+      ],
+    }));
+    expect(feed.live.map((l) => [l.sessionId, l.status]).sort()).toEqual([['done-busy', 'busy'], ['plain-idle', 'idle']]);
+    // 外した Paused は、戻りの日が来ていれば returns に、Done は done に載る。
+    expect(feed.returns.map((r) => r.sessionId)).toEqual(['paused-idle']);
+    expect(feed.done.map((d) => d.sessionId)).toEqual(['done-idle']);
+  });
+
+  it('裏だけが動いている会話（aside）はアイドル（idle）として送る', () => {
+    const db = seed();
+    session(db, 's1');
+    run(db, 'run1', 's1');
+    const feed = buildMobileFeed(src(db, { live: [liveOf('s1', { status: 'busy', aside: { shell: false, agents: 2 } })] }));
+    expect(feed.live[0]!.status).toBe('idle');
+  });
+
+  it('意図は作業中（busy）の行にだけ付ける', () => {
+    const db = seed();
+    session(db, 's1');
+    run(db, 'run1', 's1');
+    addIntent(db, 's1', '作業の意図', NOW - 1000);
+    expect(buildMobileFeed(src(db, { live: [liveOf('s1', { status: 'idle' })] })).live[0]!.intent).toBeNull();
+    expect(buildMobileFeed(src(db, { live: [liveOf('s1', { status: 'busy' })] })).live[0]!.intent).toBe('作業の意図');
+  });
+
   it('意図は最新の 1 つだけで、300 字で切られる', () => {
     const db = seed();
     session(db, 's1');
