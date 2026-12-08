@@ -28,6 +28,11 @@ export type PhoneChatEntryDeps = {
    * 口が無い（古い Worker、クラウドにつないでいない）なら null で、送り主に画像の口を付けない（宿主は画像の付いた頼みを断る）。
    */
   blobs?(): PhoneChatBlobs | null;
+  /**
+   * スマホがいま開いている会話の記録（mobile/phoneViewing.ts）。
+   * tail の頼みを開けたら begin を呼び、答えたら（倒れても）戻り値を呼ぶ。開いている会話にスマホの通知を送らないために使う。
+   */
+  viewing?: { begin(sessionId: string): () => void };
 };
 
 /** スマホの画像の置き場。get は封じたままのバイト列を返し、無ければ投げる。 */
@@ -68,9 +73,13 @@ export function createPhoneChatEntry(d: PhoneChatEntryDeps): PhoneChatEntry {
         const phoneKey = await d.phoneKeys.at(frame.epoch);
         if (!phoneKey) return null;
         const key = phoneKey.key;
+        const seen: { end: (() => void) | null } = { end: null };
         const openReq = async (): Promise<PeerChatRequest | null> => {
           const req = parsePeerChatRequest(await open<unknown>(key, aadPhoneChat(frame.id, d.deviceId), frame.sealed));
-          return req && req.askId === frame.id ? req : null;
+          if (!req || req.askId !== frame.id) return null;
+          // 会話のページは見えている間だけ tail を出し続けるので、tail の間を「開いている」と数える。
+          if (req.op.t === 'tail' && d.viewing && !seen.end) seen.end = d.viewing.begin(req.sessionId);
+          return req;
         };
         const sealReply = async (reply: PeerChatReply): Promise<string> => {
           const v = parsePeerChatReply(reply);
@@ -82,7 +91,12 @@ export function createPhoneChatEntry(d: PhoneChatEntryDeps): PhoneChatEntry {
         const name = d.phoneName(frame.from);
         const blobs = d.blobs?.() ?? null;
         const sender = { id: frame.from, kind: 'phone' as const, ...(name ? { name } : {}), ...(blobs ? { images: phoneImages(blobs, frame.from, key) } : {}) };
-        const sealed = await host.handleRequest(sender, frame.id, openReq, sealReply);
+        let sealed: string | null;
+        try {
+          sealed = await host.handleRequest(sender, frame.id, openReq, sealReply);
+        } finally {
+          seen.end?.();
+        }
         return sealed === null ? null : { t: 'phone-chat-reply', id: frame.id, from: frame.from, sealed };
       } catch (e) {
         console.error('[mobile] could not answer the phone chat', e instanceof Error ? e.constructor.name : typeof e);

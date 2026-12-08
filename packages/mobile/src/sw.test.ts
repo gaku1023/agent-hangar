@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { PhoneNotice } from '@agent-hangar/shared/src/mobile.ts';
 import { openPhoneNotice, sealPhoneNotice } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { clearPhoneKeys, savePhoneKey } from './store.ts';
+import { clearNoticeLog, clearPhoneKeys, loadNoticeLog, savePhoneKey } from './store.ts';
 import { makeKey, randomKeyBytes } from './test/fixtures.ts';
 
 // public/sw.js は素の JS で、shared の TS を読めない。
@@ -15,10 +15,21 @@ const GENERIC = 'hangar に新しい知らせがあります';
 type Shown = { title: string; options: NotificationOptions & { data?: unknown } };
 type Win = { url: string; focused: boolean; messages: unknown[]; focus: () => Promise<Win>; postMessage: (m: unknown) => void };
 
-function boot(windows: Win[] = []) {
+/** 出ている通知（getNotifications が返すもの）。close で外れる。 */
+type Live = { title: string; data: unknown; close: () => void };
+
+function boot(windows: Win[] = [], o: { noGet?: boolean; closeIgnored?: boolean; hangGet?: boolean } = {}) {
   const handlers: Record<string, (e: unknown) => void> = {};
   const shown: Shown[] = [];
   const opened: string[] = [];
+  const live: Live[] = [];
+  /** 呼ばれた順（show と get）。 */
+  const calls: string[] = [];
+  const add = (title: string, data: unknown): Live => {
+    const n: Live = { title, data, close: () => { if (!o.closeIgnored) live.splice(live.indexOf(n), 1); } };
+    live.push(n);
+    return n;
+  };
   const self = {
     location: { href: `${ORIGIN}/app/sw.js`, origin: ORIGIN },
     addEventListener: (type: string, f: (e: unknown) => void) => {
@@ -29,8 +40,19 @@ function boot(windows: Win[] = []) {
     crypto: globalThis.crypto,
     registration: {
       showNotification: async (title: string, options: NotificationOptions) => {
+        calls.push('show');
         shown.push({ title, options });
+        add(title, options.data);
       },
+      ...(o.noGet
+        ? {}
+        : {
+            getNotifications: (): Promise<Live[]> => {
+              calls.push('get');
+              // 固まる端末：いつまでも答えない。
+              return o.hangGet ? new Promise(() => {}) : Promise.resolve([...live]);
+            },
+          }),
     },
     clients: {
       claim: async () => undefined,
@@ -42,8 +64,14 @@ function boot(windows: Win[] = []) {
     },
   };
   new Function('self', code)(self);
-  return { handlers, shown, opened };
+  return { handlers, shown, opened, live, add, calls };
 }
+
+/** 通知の data から、通知ごとの印（nid）を除いたもの。 */
+const dataOf = (s: Shown): unknown => {
+  const { nid: _nid, ...rest } = (s.options.data ?? {}) as Record<string, unknown>;
+  return rest;
+};
 
 /** push の出来事を渡して、waitUntil に渡された仕事が終わるまで待つ。 */
 async function push(h: ReturnType<typeof boot>, text: string | null): Promise<void> {
@@ -56,6 +84,7 @@ const notice = (p: Partial<PhoneNotice> = {}): PhoneNotice => ({ title: '会話 
 
 beforeEach(async () => {
   await clearPhoneKeys();
+  await clearNoticeLog();
 });
 
 afterEach(async () => {
@@ -80,9 +109,10 @@ describe('sw.js の push', () => {
     const h = boot();
     await push(h, await sealPhoneNotice(key, 2, notice()));
     expect(h.shown).toHaveLength(1);
-    expect(h.shown[0]!.title).toBe('会話 a');
-    expect(h.shown[0]!.options.body).toBe('pc-a で入力を待っています');
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
+    expect(h.shown[0]!.title).toBe('【入力待ち】会話 a');
+    // 場面の欄が無い古い PC の入力待ちは、今までどおり PC の名前を出す。
+    expect(h.shown[0]!.options.body).toBe('入力待ちです\npc-a');
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
   });
 
   it('生の 32 バイトで封じても、取り出せない鍵で開ける', async () => {
@@ -90,15 +120,48 @@ describe('sw.js の push', () => {
     await savePhoneKey(1, await makeKey(raw));
     const h = boot();
     await push(h, await sealPhoneNotice(raw, 1, notice({ title: '題', pcName: 'pc-b' })));
-    expect(h.shown[0]).toMatchObject({ title: '題', options: { body: 'pc-b で入力を待っています' } });
+    expect(h.shown[0]).toMatchObject({ title: '【入力待ち】題', options: { body: '入力待ちです\npc-b' } });
   });
 
-  it('2 件以上なら見出しが「〈題〉ほか n 件」', async () => {
+  it('2 件以上なら見出しが「【入力待ち】〈題〉ほか n 件」', async () => {
     const key = await makeKey();
     await savePhoneKey(1, key);
     const h = boot();
     await push(h, await sealPhoneNotice(key, 1, notice({ count: 3 })));
-    expect(h.shown[0]!.title).toBe('会話 a ほか 2 件');
+    expect(h.shown[0]!.title).toBe('【入力待ち】会話 a ほか 2 件');
+  });
+
+  it.each([
+    ['done', '【完了】会話 a'],
+    ['ask', '【判断が必要】会話 a'],
+    ['progress', '【途中】会話 a'],
+  ] as const)('未読の場面（%s）を題の頭に【】で出し、本文の 2 行目にプロジェクトを出す', async (scene, title) => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: 'テストが通りました', scene, project: 'shopping', showPc: false })));
+    expect(h.shown[0]!.title).toBe(title);
+    expect(h.shown[0]!.options.body).toBe('テストが通りました\nshopping');
+  });
+
+  it('showPc が真なら、プロジェクトの後に PC の名前を出す', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: '済みました', scene: 'done', project: 'shopping', showPc: true })));
+    expect(h.shown[0]!.options.body).toBe('済みました\nshopping · pc-a');
+  });
+
+  it.each([
+    ['input', '【入力待ち】会話 a', '入力待ちです'],
+    ['permission', '【許可待ち】会話 a', '許可待ちです'],
+  ] as const)('問いの文が無い待ち（%s）は、場面の定型の文を本文にする', async (scene, title, body) => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'waiting', scene, showPc: false })));
+    expect(h.shown[0]!.title).toBe(title);
+    expect(h.shown[0]!.options.body).toBe(body);
   });
 
   it('未読（kind unread）は、題を会話の名前、本文を body にし、「ほか n 件」を付けない。押したときの開き先は同じ', async () => {
@@ -108,15 +171,16 @@ describe('sw.js の push', () => {
     await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: 'テストが通りました', count: 3 })));
     expect(h.shown[0]!.title).toBe('会話 a');
     expect(h.shown[0]!.options.body).toBe('テストが通りました');
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
   });
 
-  it('kind が waiting なら body があっても入力待ちとして読む', async () => {
+  it('kind が waiting で body があれば、問いの文を本文にする', async () => {
     const key = await makeKey();
     await savePhoneKey(1, key);
     const h = boot();
-    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'waiting', body: '無視される' })));
-    expect(h.shown[0]!.options.body).toBe('pc-a で入力を待っています');
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'waiting', scene: 'input', body: 'どちらの案で進めますか？', project: 'shopping', showPc: false })));
+    expect(h.shown[0]!.title).toBe('【入力待ち】会話 a');
+    expect(h.shown[0]!.options.body).toBe('どちらの案で進めますか？\nshopping');
   });
 
   it('世代の合う鍵を選ぶ（古い世代と新しい世代が両方ある）', async () => {
@@ -126,7 +190,7 @@ describe('sw.js の push', () => {
     await savePhoneKey(2, next);
     const h = boot();
     await push(h, await sealPhoneNotice(old, 1, notice({ title: '古い世代' })));
-    expect(h.shown[0]!.title).toBe('古い世代');
+    expect(h.shown[0]!.title).toBe('【入力待ち】古い世代');
   });
 
   it.each([
@@ -156,7 +220,7 @@ describe('sw.js の push', () => {
     expect(h.shown).toHaveLength(1);
     expect(h.shown[0]!.title).toBe('hangar');
     expect(h.shown[0]!.options.body).toBe(GENERIC);
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: null });
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: null });
   });
 
   it('通知の deviceId を、押したときのために data に持つ', async () => {
@@ -164,7 +228,7 @@ describe('sw.js の push', () => {
     await savePhoneKey(1, key);
     const h = boot();
     await push(h, await sealPhoneNotice(key, 1, notice({ deviceId: 'pc-1' })));
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: 's-1', deviceId: 'pc-1', pcName: 'pc-a' });
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: 's-1', deviceId: 'pc-1', pcName: 'pc-a' });
   });
 
   it('同じ会話の知らせは tag で重ね、鳴らし直す', async () => {
@@ -183,8 +247,8 @@ describe('sw.js の push', () => {
     const opened = await openPhoneNotice(key, sealed);
     const h = boot();
     await push(h, sealed);
-    expect(h.shown[0]!.title).toBe(`${opened.title} ほか 1 件`);
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: opened.sessionId, pcName: 'pc-c' });
+    expect(h.shown[0]!.title).toBe(`【入力待ち】${opened.title} ほか 1 件`);
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: opened.sessionId, pcName: 'pc-c' });
   });
 });
 
@@ -238,5 +302,90 @@ describe('sw.js の notificationclick', () => {
     expect(win.focused).toBe(true);
     expect(win.messages).toEqual([{ type: 'hangar-open', sessionId: 's-2' }]);
     expect(h.opened).toEqual([]);
+  });
+
+  it('押したら、同じ会話のほかの通知も閉じる。別の会話と汎用の知らせは残す。記録に件数を残す', async () => {
+    const h = boot();
+    h.add('a1', { sessionId: 's-1' });
+    h.add('a2', { sessionId: 's-1' });
+    h.add('b', { sessionId: 's-2' });
+    h.add('g', { sessionId: null });
+    await click(h, { sessionId: 's-1' });
+    expect(h.live.map((n) => n.title)).toEqual(['b', 'g']);
+    expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'click', same: 2, left: 0, get: true });
+  });
+});
+
+describe('sw.js の同じ会話の通知の束ね（iOS は tag で置き換えないので、閉じて 1 件にする）', () => {
+  it('届いたら、同じ会話の前の通知を閉じ、新しい 1 件だけ残す。別の会話は残す', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: '1 回目' })));
+    await push(h, await sealPhoneNotice(key, 1, notice({ sessionId: 's-2', kind: 'unread', body: '別' })));
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: '2 回目' })));
+    expect(h.shown).toHaveLength(3);
+    expect(h.live.map((n) => n.title)).toEqual(['会話 a', '会話 a']);
+    expect(h.live.map((n) => (n.data as { sessionId: string }).sessionId)).toEqual(['s-2', 's-1']);
+    expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'push', same: 1, left: 0, get: true });
+  });
+
+  it('汎用の知らせ（会話が分からない）は閉じない', async () => {
+    const h = boot();
+    await push(h, null);
+    await push(h, null);
+    expect(h.live).toHaveLength(2);
+  });
+
+  it('getNotifications が無い、または close が効かない端末でも、通知は必ず出し、効かなかったことを記録する', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const none = boot([], { noGet: true });
+    await push(none, await sealPhoneNotice(key, 1, notice()));
+    expect(none.shown).toHaveLength(1);
+    expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'push', get: false });
+    const stuck = boot([], { closeIgnored: true });
+    await push(stuck, await sealPhoneNotice(key, 1, notice()));
+    await push(stuck, await sealPhoneNotice(key, 1, notice()));
+    expect(stuck.shown).toHaveLength(2);
+    expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'push', same: 1, left: 1, get: true });
+  });
+
+  it('通知を先に出し、そのあとで出ている通知を数える（数えるのを待って出し遅れない）', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice()));
+    expect(h.calls[0]).toBe('show');
+    expect(h.calls).toContain('get');
+  });
+
+  it('getNotifications が固まっても通知は出し、後始末は 2 秒で切り上げる', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot([], { hangGet: true });
+    const t0 = Date.now();
+    await push(h, await sealPhoneNotice(key, 1, notice()));
+    expect(h.shown).toHaveLength(1);
+    expect(Date.now() - t0).toBeLessThan(3_500);
+  });
+
+  it('新しい通知は、同じ会話でも閉じない（通知ごとの印で見分ける）', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice()));
+    await push(h, await sealPhoneNotice(key, 1, notice()));
+    expect(h.live).toHaveLength(1);
+    expect((h.live[0]!.data as { nid?: unknown }).nid).toBe((h.shown[1]!.options.data as { nid?: unknown }).nid);
+  });
+
+  it('記録は新しい 20 件だけ持つ', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    const sealed = await sealPhoneNotice(key, 1, notice());
+    for (let i = 0; i < 25; i++) await push(h, sealed);
+    expect(await loadNoticeLog()).toHaveLength(20);
   });
 });

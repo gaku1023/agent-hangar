@@ -8,7 +8,7 @@
  */
 
 import { fromBase64Url, toBase64Url } from './e2e/bytes.ts';
-import { PHONE_NOTICE_ID_MAX, PHONE_NOTICE_TEXT_MAX, type PhoneNotice } from './mobile.ts';
+import { PHONE_NOTICE_ID_MAX, PHONE_NOTICE_PROJECT_MAX, PHONE_NOTICE_SCENES, PHONE_NOTICE_TEXT_MAX, type PhoneNotice, type PhoneNoticeScene } from './mobile.ts';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', { fatal: true });
@@ -106,7 +106,8 @@ async function noticeKey(key: CryptoKey | Uint8Array): Promise<CryptoKey> {
   return importMobileKey(key);
 }
 
-const clip = (s: string): string => [...s].slice(0, PHONE_NOTICE_TEXT_MAX).join('');
+const clip = (s: string, max = PHONE_NOTICE_TEXT_MAX): string => [...s].slice(0, max).join('');
+const isScene = (v: unknown): v is PhoneNoticeScene => typeof v === 'string' && (PHONE_NOTICE_SCENES as readonly string[]).includes(v);
 
 /**
  * 封じた通知の頭の世代を読む（service worker が、どの世代の M で開くかを決めるのに使う）。形が違えば null。
@@ -122,7 +123,7 @@ export function phoneNoticeEpoch(sealed: string): number | null {
  * スマホの通知の中身をスマホ用の鍵 M[epoch] で封じる（PC が呼ぶ）。
  * 戻りは `<世代>.<base64url(iv(12) || 暗号文 || タグ)>` で、封じ方は受信箱の素（seal）と同じ AES-256-GCM、AAD は aadPhoneNotice(世代) である。
  * Worker はこの文字列を `POST /notices` で受け、そのまま Web Push の本文にする。
- * 題と PC の名前は PHONE_NOTICE_TEXT_MAX 字で切る。key は取り出せない CryptoKey でも、生の 32 バイトでもよい。
+ * 題、PC の名前、本文は PHONE_NOTICE_TEXT_MAX 字、プロジェクトの名前は PHONE_NOTICE_PROJECT_MAX 字で切る。key は取り出せない CryptoKey でも、生の 32 バイトでもよい。
  */
 export async function sealPhoneNotice(key: CryptoKey | Uint8Array, epoch: number, notice: PhoneNotice): Promise<string> {
   if (!isNoticeEpoch(epoch)) throw new TypeError('世代の形が違います');
@@ -133,10 +134,16 @@ export async function sealPhoneNotice(key: CryptoKey | Uint8Array, epoch: number
   if (n.kind !== undefined && n.kind !== 'waiting' && n.kind !== 'unread') throw new TypeError('通知の形が違います');
   if (n.body !== undefined && typeof n.body !== 'string') throw new TypeError('通知の形が違います');
   if (n.deviceId !== undefined && (typeof n.deviceId !== 'string' || n.deviceId.length > PHONE_NOTICE_ID_MAX)) throw new TypeError('通知の形が違います');
+  if (n.scene !== undefined && !isScene(n.scene)) throw new TypeError('通知の形が違います');
+  if (n.project !== undefined && typeof n.project !== 'string') throw new TypeError('通知の形が違います');
+  if (n.showPc !== undefined && typeof n.showPc !== 'boolean') throw new TypeError('通知の形が違います');
   const body: PhoneNotice = { title: clip(n.title), pcName: clip(n.pcName), sessionId: n.sessionId, count: n.count };
   if (n.deviceId !== undefined) body.deviceId = n.deviceId;
   if (n.kind !== undefined) body.kind = n.kind;
   if (n.body !== undefined) body.body = clip(n.body);
+  if (n.scene !== undefined) body.scene = n.scene;
+  if (n.project !== undefined) body.project = clip(n.project, PHONE_NOTICE_PROJECT_MAX);
+  if (n.showPc !== undefined) body.showPc = n.showPc;
   return `${epoch}.${await seal(await noticeKey(key), aadPhoneNotice(epoch), body)}`;
 }
 
@@ -159,6 +166,9 @@ export async function openPhoneNotice(key: CryptoKey | Uint8Array, sealed: strin
   if (v.kind === 'waiting' || v.kind === 'unread') out.kind = v.kind;
   if (typeof v.body === 'string') out.body = v.body;
   if (typeof v.deviceId === 'string' && v.deviceId.length > 0 && v.deviceId.length <= PHONE_NOTICE_ID_MAX) out.deviceId = v.deviceId;
+  if (isScene(v.scene)) out.scene = v.scene;
+  if (typeof v.project === 'string') out.project = v.project;
+  if (typeof v.showPc === 'boolean') out.showPc = v.showPc;
   return out;
 }
 
