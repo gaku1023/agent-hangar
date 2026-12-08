@@ -41,6 +41,16 @@ export function remoteLiveOf(lock: SessionLockDto): LiveStatus {
 }
 
 /**
+ * 会話の動きを、この PC の登録（live）で、無ければ別の PC の run のロックで読む。
+ * 別の PC で動いている会話は、この PC の live が null なので、live だけを見ると終わったように見える。
+ * 黙った PC（stale）のロックは、動いているかが分からないので null（終わったものと同じ）にする。
+ */
+export function liveOrPeerOf(s: Pick<SessionDto, 'live' | 'lock'>): LiveStatus | null {
+  if (s.live !== null) return s.live;
+  return s.lock && !s.lock.stale ? remoteLiveOf(s.lock) : null;
+}
+
+/**
  * ほかの PC の run の裏だけの印（SessionLockDto の aside）。この PC の画面で busy に見えるときだけ返す。
  * 黙った PC（stale）と未知は、状態が分からないので印を付けない。
  */

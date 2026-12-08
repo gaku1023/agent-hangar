@@ -230,6 +230,14 @@ describe('宛先のコピー（別の Claude に渡す 1 行）', () => {
     expect(sessionAddressLine(store(), 's1')).toBe('hangar のセッション「画像の遅延読み込み」（session_id: s1、終了）');
     expect(sessionAddressLine(store(), 'ghost')).toBeNull();
   });
+  it('別の PC で動いている会話には終了と添えない。黙った PC のものは終了のまま', () => {
+    const lock = { deviceId: 'win', deviceName: 'win', runId: 'rX', heartbeatAt: NOW, stale: false, live: 'waiting' as const, liveAt: NOW, reason: null, aside: null };
+    const st = store();
+    st.sessions.s1 = { ...st.sessions.s1!, lock };
+    expect(sessionAddressLine(st, 's1')).toBe('hangar のセッション「画像の遅延読み込み」（session_id: s1）');
+    st.sessions.s1 = { ...st.sessions.s1!, lock: { ...lock, stale: true } };
+    expect(sessionAddressLine(st, 's1')).toBe('hangar のセッション「画像の遅延読み込み」（session_id: s1、終了）');
+  });
   it('英語でも 1 行にする', () => {
     const st = liveStore('alpha');
     st.settings = { ...st.settings, language: 'en' } as SettingsDto;
