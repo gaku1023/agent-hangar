@@ -3,7 +3,7 @@ import { isRemoteControlUrl } from '@agent-hangar/shared/src/mobileCrypto.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { UnpairedError, type UnpairedReason } from '../api.ts';
 import { ago, clock, dayLabel, elapsed, monthDay, usageLabel, waitedFor } from '../format.ts';
-import { localDay, readInbox, type InboxView, type Row } from '../inbox.ts';
+import { isWorking, localDay, readInbox, type InboxView, type Row } from '../inbox.ts';
 import { usePresence } from '../presence.ts';
 import { clearPairing, type Keyring, type Pairing } from '../store.ts';
 import { AccountTag } from './AccountTag.tsx';
@@ -318,8 +318,8 @@ function WaitingList({ rows, now, target, icons, chatOf, onOpenChat }: { rows: R
   );
 }
 
-function AccountDot({ color }: { color: string | null }): ReactNode {
-  return <span className="acct-dot" style={color ? { background: color } : undefined} aria-hidden="true" />;
+function AccountDot({ color, name }: { color: string | null; name?: string | null }): ReactNode {
+  return <span className="acct-dot" style={color ? { background: color } : undefined} title={name ?? undefined} aria-hidden="true" />;
 }
 
 /** 行の題名の左の絵。opencode を使っていない画面（icons が偽）では何も置かず、今までと同じ見た目にする。 */
@@ -392,7 +392,8 @@ function WaitingCard({ row, now, target, icons, chat, onOpenChat }: { row: Row; 
   );
 }
 
-type SectionDef = { key: 'running' | 'returning' | 'done'; label: string; rows: Row[] };
+/** idle は実行中の節の末尾に「アイドル N 件」の 1 行で畳む行（running の節だけが持つ）。 */
+type SectionDef = { key: 'running' | 'returning' | 'done'; label: string; rows: Row[]; idle?: Row[] };
 
 type OpenChat = { chatOf?: (r: Row) => ChatTarget | null; onOpenChat?: (t: ChatTarget) => void };
 
@@ -401,10 +402,10 @@ function Sections({ view, now, today, target, chatOf, onOpenChat }: { view: Inbo
   const defs = useMemo(
     (): SectionDef[] =>
       [
-        { key: 'running' as const, label: '実行中', rows: view.running },
+        { key: 'running' as const, label: '実行中', rows: view.running.filter(isWorking), idle: view.running.filter((r) => !isWorking(r)) },
         { key: 'returning' as const, label: '今日のリマインダー', rows: view.returning },
         { key: 'done' as const, label: '今日終わった', rows: view.doneToday },
-      ].filter((d) => d.rows.length > 0),
+      ].filter((d) => d.rows.length > 0 || (d.idle?.length ?? 0) > 0),
     [view],
   );
   const shown = usePresence(defs, (d) => d.key);
@@ -415,6 +416,7 @@ function Sections({ view, now, today, target, chatOf, onOpenChat }: { view: Inbo
           <section className="sec" aria-label={p.item.label}>
             <h2 className="sec-h">{p.item.label}</h2>
             <SectionRows def={p.item} now={now} today={today} target={target} icons={view.agentIcons} chatOf={chatOf} onOpenChat={onOpenChat} />
+            {p.item.idle && p.item.idle.length > 0 && <IdleFold rows={p.item.idle} now={now} today={today} target={target} icons={view.agentIcons} chatOf={chatOf} onOpenChat={onOpenChat} />}
           </section>
         </Fold>
       ))}
@@ -423,15 +425,46 @@ function Sections({ view, now, today, target, chatOf, onOpenChat }: { view: Inbo
 }
 
 function SectionRows({ def, now, today, target, icons, chatOf, onOpenChat }: { def: SectionDef; now: number; today: string; target: string | null; icons: boolean } & OpenChat): ReactNode {
-  const list = usePresence(def.rows, rowKey);
+  return <RowList kind={def.key} rows={def.rows} now={now} today={today} target={target} icons={icons} chatOf={chatOf} onOpenChat={onOpenChat} />;
+}
+
+function RowList({ kind, rows, now, today, target, icons, chatOf, onOpenChat }: { kind: SectionDef['key']; rows: Row[]; now: number; today: string; target: string | null; icons: boolean } & OpenChat): ReactNode {
+  const list = usePresence(rows, rowKey);
   return (
     <>
       {list.map((p) => (
         <Fold key={p.key} phase={p.phase}>
-          <ThinRow kind={def.key} row={p.item} now={now} today={today} target={target} icons={icons} onOpen={openOf(p.item, chatOf, onOpenChat)} />
+          <ThinRow kind={kind} row={p.item} now={now} today={today} target={target} icons={icons} onOpen={openOf(p.item, chatOf, onOpenChat)} />
         </Fold>
       ))}
     </>
+  );
+}
+
+/**
+ * アイドルの会話を「アイドル N 件」の 1 行に畳む（試作 2026-12-08-mobile-running の案 B）。
+ * 押すと高さを伸ばして開く。閉じている間の行は inert にして、押せず読み上げにも出さない。
+ * 通知から開いた会話がこの中にあれば開いておく。
+ */
+function IdleFold({ rows, now, today, target, icons, chatOf, onOpenChat }: { rows: Row[]; now: number; today: string; target: string | null; icons: boolean } & OpenChat): ReactNode {
+  const [open, setOpen] = useState(false);
+  const hasTarget = target !== null && rows.some((r) => r.sessionId === target);
+  useEffect(() => {
+    if (hasTarget) setOpen(true);
+  }, [hasTarget, target]);
+  return (
+    <div className={`idle-fold${open ? ' open' : ''}`}>
+      <button type="button" className="thin idle-sum" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="dot idle" aria-hidden="true" />
+        <span className="thin-text">{`アイドル ${rows.length} 件`}</span>
+        <span className="idle-chev" aria-hidden="true">›</span>
+      </button>
+      <div className="idle-body" inert={!open}>
+        <div className="idle-in">
+          <RowList kind="running" rows={rows} now={now} today={today} target={target} icons={icons} chatOf={chatOf} onOpenChat={onOpenChat} />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -447,26 +480,23 @@ const openOf = (row: Row, chatOf: OpenChat['chatOf'], onOpenChat: OpenChat['onOp
 function ThinRow({ kind, row, now, today, target, icons, onOpen }: { kind: SectionDef['key']; row: Row; now: number; today: string; target: string | null; icons: boolean; onOpen?: () => void }): ReactNode {
   const mark = targetCls(row, target);
   if (kind === 'running') {
-    const meta = `${row.deviceName} · ${row.startedAt !== null ? elapsed(now - row.startedAt) : ''}`;
+    // 案 B：1 行目に題名と経過、2 行目に小さくアカウントの色の点と「プロジェクト · PC」。作業中は橙の点が脈打つ。
     const u = row.usage;
     return (
-      <RowBox row={row} className={`thin${u ? ' has-usage' : ''}${mark}`} onOpen={onOpen}>
-        <span className="dot busy" aria-hidden="true" />
+      <RowBox row={row} className={`thin run${u ? ' has-usage' : ''}${mark}`} onOpen={onOpen}>
+        <span className={`dot ${isWorking(row) ? 'busy' : 'idle'}`} aria-hidden="true" />
         <RowIcon row={row} icons={icons} />
-        <span className="thin-text">
-          <span className="thin-proj">{row.projectName}</span>
-          <span className="thin-sep"> · </span>
-          <span className="thin-intent">{row.intent?.trim() || row.title}</span>
-        </span>
-        <AccountTag name={row.accountName} color={row.accountColor} />
-        {u ? (
-          <span className="thin-meta2">
-            <span className="thin-meta">{meta}</span>
-            <span className="thin-usage">{usageLabel(u)}</span>
+        <span className="thin-two">
+          <span className="thin-l1">
+            <span className="thin-title">{row.title.trim() || row.projectName}</span>
+            <span className="thin-el">{row.startedAt !== null ? elapsed(now - row.startedAt) : ''}</span>
           </span>
-        ) : (
-          <span className="thin-meta">{meta}</span>
-        )}
+          <span className="thin-sub">
+            <AccountDot color={row.accountColor} name={row.accountName} />
+            <span className="thin-where">{`${row.projectName} · ${row.deviceName}`}</span>
+            {u && <span className="thin-usage">{usageLabel(u)}</span>}
+          </span>
+        </span>
         {u && u.ctx !== null && (
           <span className="ctx-band" aria-hidden="true">
             <i className={u.ctx > CTX_HOT ? 'hot' : undefined} style={{ width: `${u.ctx}%` }} />

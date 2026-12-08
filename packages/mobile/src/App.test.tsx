@@ -127,7 +127,7 @@ describe('App', () => {
     status = 'started';
     feeds = [feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-new', title: '導入を直す', status: 'busy', intent: '導入の節を直す' })] })];
     // 始まったと分かった時点で受信箱を読み直し、実行中の行に出る。
-    expect(await screen.findByText('導入の節を直す')).toBeInTheDocument();
+    expect(await within(await screen.findByRole('region', { name: '実行中' })).findByText('導入を直す')).toBeInTheDocument();
     expect(inboxReads).toBeGreaterThan(before);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

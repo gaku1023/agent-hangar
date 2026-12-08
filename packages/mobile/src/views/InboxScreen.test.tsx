@@ -102,7 +102,7 @@ describe('InboxScreen', () => {
         live: [
           liveItem({ sessionId: 's-1', status: 'waiting', waiting: { kind: 'question', text: '質問 1' } }),
           liveItem({ sessionId: 's-2', status: 'waiting', waiting: { kind: 'question', text: '質問 2' }, rcUrl: 'https://claude.ai/code/session_abc123' }),
-          liveItem({ sessionId: 's-3', status: 'busy', intent: '試験を足す' }),
+          liveItem({ sessionId: 's-3', status: 'busy', title: '試験を足す' }),
         ],
       }),
     ]);
@@ -132,7 +132,7 @@ describe('InboxScreen', () => {
       feedOf('pc-1', `Mac${evil}`, {
         live: [
           liveItem({ sessionId: 's-1', status: 'waiting', title: `題${evil}`, projectName: `p${evil}`, waiting: { kind: 'question', text: `待ち${evil}` } }),
-          liveItem({ sessionId: 's-2', status: 'busy', intent: `意図${evil}` }),
+          liveItem({ sessionId: 's-2', status: 'busy', title: `意図${evil}` }),
         ],
         done: [{ sessionId: 's-3', projectName: 'project-a', title: '会話 3', oneLiner: `要約${evil}`, doneAt: now() - MIN }],
       }),
@@ -222,23 +222,60 @@ describe('InboxScreen', () => {
     vis.mockRestore();
   });
 
-  it('実行中の行は、意図があってもプロジェクト名を出し、丸はどれも作業中の橙', async () => {
+  it('実行中には作業中の会話だけを出し、1 行目に題名と経過、2 行目に「プロジェクト · PC」を置く', async () => {
     await serveFeeds([
       feedOf('pc-1', 'Mac', {
         live: [
-          liveItem({ sessionId: 's-1', status: 'busy', projectName: 'project-a', intent: '試験を足す' }),
-          liveItem({ sessionId: 's-2', status: 'idle', projectName: 'project-b', title: '会話 2', intent: null }),
+          liveItem({ sessionId: 's-1', status: 'busy', projectName: 'project-a', title: '会話 1', intent: '試験を足す', startedAt: Date.now() - 12 * MIN }),
+          liveItem({ sessionId: 's-2', status: 'idle', projectName: 'project-b', title: '会話 2' }),
         ],
       }),
     ]);
     render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
-    const a = (await screen.findByText('試験を足す')).closest('a')!;
-    expect(a.querySelector('.thin-text')).toHaveTextContent('project-a · 試験を足す');
-    expect(within(a).getByText('project-a')).toHaveClass('thin-proj');
-    const b = screen.getByText('会話 2').closest('a')!;
-    expect(b.querySelector('.thin-text')).toHaveTextContent('project-b · 会話 2');
+    const sec = await screen.findByRole('region', { name: '実行中' });
+    const a = within(sec).getByText('会話 1').closest('a')!;
+    expect(within(a).getByText('会話 1')).toHaveClass('thin-title');
+    expect(a.querySelector('.thin-el')).toHaveTextContent(/12/);
+    expect(a.querySelector('.thin-sub')).toHaveTextContent('project-a · Mac');
     expect(a.querySelector('.dot')).toHaveClass('busy');
-    expect(b.querySelector('.dot')).toHaveClass('busy');
+    // 意図は行に出さない（題名で何の会話かを読ませる）。
+    expect(within(a).queryByText('試験を足す')).toBeNull();
+    // アイドルの会話は末尾の 1 行に畳む。
+    const fold = within(sec).getByRole('button', { name: 'アイドル 1 件' });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    const body = sec.querySelector('.idle-body')!;
+    expect(body).toHaveAttribute('inert');
+    const b = within(body as HTMLElement).getByText('会話 2').closest('a')!;
+    expect(b.querySelector('.dot')).toHaveClass('idle');
+    expect(b.querySelector('.thin-sub')).toHaveTextContent('project-b · Mac');
+  });
+
+  it('「アイドル N 件」を押すと開き、もう一度押すと閉じる', async () => {
+    await serveFeeds([
+      feedOf('pc-1', 'Mac', {
+        live: [liveItem({ sessionId: 's-1', status: 'idle', title: '会話 1' }), liveItem({ sessionId: 's-2', status: 'idle', title: '会話 2' })],
+      }),
+    ]);
+    render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
+    const fold = await screen.findByRole('button', { name: 'アイドル 2 件' });
+    const sec = screen.getByRole('region', { name: '実行中' });
+    // 作業中の会話が無ければ、実行中の節にはアイドルの 1 行だけが残る。
+    expect([...sec.querySelectorAll('.thin')].filter((e) => !e.closest('.idle-body'))).toEqual([fold]);
+    expect(sec.querySelector('.idle-fold')).not.toHaveClass('open');
+    fireEvent.click(fold);
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    expect(sec.querySelector('.idle-fold')).toHaveClass('open');
+    expect(sec.querySelector('.idle-body')).not.toHaveAttribute('inert');
+    fireEvent.click(fold);
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('通知から開いた会話がアイドルなら、畳まずに開いておく', async () => {
+    await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'idle', title: '会話 1' })] })]);
+    render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} openSession={{ id: 's-1', n: 1 }} />);
+    const fold = await screen.findByRole('button', { name: 'アイドル 1 件' });
+    await waitFor(() => expect(fold).toHaveAttribute('aria-expanded', 'true'));
+    expect(screen.getByText('会話 1').closest('a')).toHaveClass('is-target');
   });
 
   it('戻る日を過ぎたものは日付、今日のものは時刻を出す', async () => {
@@ -335,11 +372,12 @@ describe('InboxScreen', () => {
     expect(within(card).queryByText(/アカウントで開く/)).not.toBeInTheDocument();
   });
 
-  it('実行中の行にもアカウントのチップが付く', async () => {
-    await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'busy', intent: '試験を足す' })] })]);
+  it('実行中の行のアカウントは、名前のチップでなく 2 行目の色の点で示す', async () => {
+    await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'busy', title: '会話 1' })] })]);
     render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
-    const row = (await screen.findByText('試験を足す')).closest('a')!;
-    expect(within(row).getByText('アカウント 1', { selector: '.acct-tag' })).toBeInTheDocument();
+    const row = (await screen.findByText('会話 1')).closest('a')!;
+    expect(row.querySelector('.acct-tag')).toBeNull();
+    expect(row.querySelector('.thin-sub .acct-dot')).toHaveAttribute('title', 'アカウント 1');
   });
 
   it('アカウントが受信箱の素に無い行は、チップを出さず、文言は「開く ›」', async () => {
@@ -347,7 +385,7 @@ describe('InboxScreen', () => {
       feedOf('pc-1', 'Mac', {
         live: [
           liveItem({ sessionId: 's-1', status: 'waiting', accountId: 'acc-gone', waiting: { kind: 'question', text: '質問 1' } }),
-          liveItem({ sessionId: 's-2', status: 'busy', accountId: 'acc-gone', intent: '試験を足す' }),
+          liveItem({ sessionId: 's-2', status: 'busy', accountId: 'acc-gone', title: '試験を足す' }),
         ],
       }),
     ]);
@@ -453,10 +491,10 @@ describe('InboxScreen', () => {
         feedOf('pc-1', 'Mac', {
           caps: OC_CAPS,
           live: [
-            liveItem({ sessionId: 's-claude', status: 'busy', intent: 'Claude の作業' }),
-            liveItem({ sessionId: 's-oc1', status: 'busy', agent: 'opencode', intent: '見出しの整理', usage: usage(34, 13_600, 0) }),
-            liveItem({ sessionId: 's-oc2', status: 'busy', agent: 'opencode', intent: '実験ログの集計', usage: usage(83, 148_000, 0.42) }),
-            liveItem({ sessionId: 's-oc3', status: 'busy', agent: 'opencode', intent: '使用量なし' }),
+            liveItem({ sessionId: 's-claude', status: 'busy', title: 'Claude の作業' }),
+            liveItem({ sessionId: 's-oc1', status: 'busy', agent: 'opencode', title: '見出しの整理', usage: usage(34, 13_600, 0) }),
+            liveItem({ sessionId: 's-oc2', status: 'busy', agent: 'opencode', title: '実験ログの集計', usage: usage(83, 148_000, 0.42) }),
+            liveItem({ sessionId: 's-oc3', status: 'busy', agent: 'opencode', title: '使用量なし' }),
           ],
         }),
       ]);
@@ -481,7 +519,7 @@ describe('InboxScreen', () => {
     });
 
     it('コンテキストの量が分からない（ctx が null）行は、数字だけ出してバーを出さない', async () => {
-      await serveFeeds([feedOf('pc-1', 'Mac', { caps: OC_CAPS, live: [liveItem({ sessionId: 's-oc', status: 'busy', agent: 'opencode', intent: 'ローカル', usage: usage(null, 9_000, null) })] })]);
+      await serveFeeds([feedOf('pc-1', 'Mac', { caps: OC_CAPS, live: [liveItem({ sessionId: 's-oc', status: 'busy', agent: 'opencode', title: 'ローカル', usage: usage(null, 9_000, null) })] })]);
       render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
       const row = (await screen.findByText('ローカル')).closest('.thin')!;
       expect(within(row as HTMLElement).getByText('9k')).toHaveClass('thin-usage');
@@ -494,7 +532,7 @@ describe('InboxScreen', () => {
           caps: OC_CAPS,
           live: [
             liveItem({ sessionId: 's-claude', status: 'waiting', waiting: { kind: 'question', text: '質問 1' } }),
-            liveItem({ sessionId: 's-oc', status: 'busy', agent: 'opencode', intent: '作業 oc' }),
+            liveItem({ sessionId: 's-oc', status: 'busy', agent: 'opencode', title: '作業 oc' }),
           ],
           done: [{ sessionId: 'd-1', projectName: 'project-a', title: '終わった会話', oneLiner: null, doneAt: Date.now() - MIN }],
         }),
@@ -511,7 +549,7 @@ describe('InboxScreen', () => {
     });
 
     it('opencode を有効にしていない PC だけなら絵を出さず、今までと同じ見た目', async () => {
-      await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'waiting', waiting: { kind: 'question', text: '質問 1' } }), liveItem({ sessionId: 's-2', status: 'busy', intent: '作業 2' })] })]);
+      await serveFeeds([feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'waiting', waiting: { kind: 'question', text: '質問 1' } }), liveItem({ sessionId: 's-2', status: 'busy', title: '作業 2' })] })]);
       const { container } = render(<InboxScreen pairing={pairing} keys={ring(key)} onUnpaired={vi.fn()} />);
       const card = (await screen.findByText('質問 1')).closest('a')!;
       expect(card.querySelector('.wait-title')!.textContent).toMatch(/^· /);
