@@ -14,7 +14,8 @@ import type { SessionTrash } from '../sessions/trash.ts';
 import { answerAsk } from '../mobile/asks.ts';
 import { MobileBell } from '../mobile/bell.ts';
 import { onAppNotice } from '../live/appNotice.ts';
-import { onUnreadReady } from '../live/unread.ts';
+import { onUnreadReady, readUnread } from '../live/unread.ts';
+import { isPresent, onPresenceLeft } from '../live/presence.ts';
 import { buildMobileFeed, sessionNoticeOf } from '../mobile/feed.ts';
 import { MobileLaunchInbox, type PhoneLaunchStarted } from '../mobile/launchInbox.ts';
 import { FEED_SAFETY_MS, MobileFeedPublisher } from '../mobile/publisher.ts';
@@ -251,7 +252,7 @@ export function bootMobile(p: {
     cur?.bell.stop();
     cur = null;
     if (!link) return null;
-    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, viewing: (sessionId) => isViewing(sessionId), phoneViewing, manyPcs: () => peers === true });
+    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, viewing: (sessionId) => isViewing(sessionId), phoneViewing, manyPcs: () => peers === true, present: () => isPresent(), stillUnread: (sessionId) => readUnread(db, sessionId) !== null });
     const inbox = new MobileLaunchInbox({
       db, client: link.client, phoneKeys: link.phoneKeys, deviceId,
       dropsDir: path.join(p.home.home, 'drops'),
@@ -434,16 +435,18 @@ export function bootMobile(p: {
         if (!sent.includes('phone')) return;
         const s = sessionNoticeOf(db, sessionId);
         if (s === null) return;
-        try { ensure()?.noticeUnread({ sessionId, title: s.title, text, scene: meta.kind, project: s.project }); } catch (e) { console.error('[mobile] could not schedule the unread notice', e instanceof Error ? e.constructor.name : typeof e); }
+        try { ensure()?.noticeUnread({ sessionId, title: s.title, text, scene: meta.kind, project: s.project, pcShows: sent.includes('os') }); } catch (e) { console.error('[mobile] could not schedule the unread notice', e instanceof Error ? e.constructor.name : typeof e); }
       }));
       // セッションに紐づかない知らせ（設定の同期など）のうち、出し先に phone を含むものも送る。sessionId は空で、スマホでは汎用の知らせとして開く。
       offs.push(onAppNotice((n) => {
         if (!n.sent.includes('phone')) return;
-        try { ensure()?.noticeUnread({ sessionId: '', title: 'Hangar', text: n.text }); } catch (e) { console.error('[mobile] could not schedule the app notice', e instanceof Error ? e.constructor.name : typeof e); }
+        try { ensure()?.noticeUnread({ sessionId: '', title: 'Hangar', text: n.text, pcShows: n.sent.includes('os') }); } catch (e) { console.error('[mobile] could not schedule the app notice', e instanceof Error ? e.constructor.name : typeof e); }
       }));
       offs.push(p.runs.runs.on({ remoteUrl: () => kick() }));
       offs.push(onRowChange((c) => { if (c.db === db && FEED_TABLES.has(c.table)) kick(); }));
       offs.push(p.sync.onCloudDevices(notePhones));
+      // 在席から離席に変わったら、在席の間に止めたスマホへの通知を判定し直す（live/presence.ts）。
+      offs.push(onPresenceLeft(() => { try { cur?.pub.presenceLeft(); } catch (e) { console.error('[mobile] could not recheck the held notices', e instanceof Error ? e.constructor.name : typeof e); } }));
       accounts.broadcast = wrapped;
       offs.push(() => { if (accounts.broadcast === wrapped) accounts.broadcast = original; });
       // 起動のときに同期が無かった端末で、cloud.json が後から現れたのを検出する見回り。書き手が居れば何もしない。

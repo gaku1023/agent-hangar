@@ -40,7 +40,7 @@ const fakePhone = (initial: string[] = []): FakePhone => {
   };
 };
 
-function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKeys?: Pick<PhoneKeySource, 'current'>; hasPhones?: () => boolean; viewing?: (sessionId: string) => boolean; manyPcs?: () => boolean; phoneViewing?: FakePhone } = {}) {
+function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKeys?: Pick<PhoneKeySource, 'current'>; hasPhones?: () => boolean; viewing?: (sessionId: string) => boolean; manyPcs?: () => boolean; phoneViewing?: FakePhone; present?: () => boolean; stillUnread?: (sessionId: string) => boolean } = {}) {
   const timers = new FakeTimers();
   const client = new FakeCloudClient({ deviceId: 'pc-a', now: () => timers.now, ...(o.minWorkerCompat !== undefined ? { minWorkerCompat: o.minWorkerCompat } : {}) });
   let feed = feedOf('会話 1');
@@ -54,6 +54,8 @@ function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKey
     now: () => timers.now,
     canWrite: o.canWrite ?? (() => true),
     hasPhones: o.hasPhones ?? (() => true),
+    ...(o.present ? { present: o.present } : {}),
+    ...(o.stillUnread ? { stillUnread: o.stillUnread } : {}),
     ...(o.viewing ? { viewing: o.viewing } : {}),
     ...(o.manyPcs ? { manyPcs: o.manyPcs } : {}),
     ...(o.phoneViewing ? { phoneViewing: o.phoneViewing } : {}),
@@ -489,6 +491,108 @@ describe('MobileFeedPublisher の未読の通知（notify_user）', () => {
     s.pub.stop();
     await s.timers.advance(UNREAD_COALESCE_MS);
     expect(s.client.notices).toHaveLength(1);
+  });
+});
+
+describe('MobileFeedPublisher は利用者がこの PC の前にいる間、スマホへ送らない', () => {
+  const sent = async (s: ReturnType<typeof setup>) => Promise.all(s.client.notices.map(async (n) => openPhoneNotice(await mKey(), n.sealed)));
+
+  it('在席の間は、PC が OS の通知を出した未読と入力待ちを送らない。送る時点で見る', async () => {
+    let here = true;
+    const s = setup({ present: () => here });
+    s.pub.noticeUnread({ sessionId: 's1', title: 'A', text: 'x', pcShows: true });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 1));
+    expect(await s.pub.flushNow()).toBe('written');
+    expect(s.client.notices).toHaveLength(0);
+    // 離れた後の新しい知らせは送る。
+    here = false;
+    s.pub.noticeUnread({ sessionId: 's2', title: 'B', text: 'y', pcShows: true });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await settle(() => s.client.notices.length === 1);
+    expect((await sent(s)).map((n) => n.sessionId)).toEqual(['s2']);
+  });
+
+  it('PC が OS の通知を出さなかった未読（その場面の OS の通知が切）は、在席でも送る', async () => {
+    const s = setup({ present: () => true });
+    s.pub.noticeUnread({ sessionId: 's1', title: 'A', text: 'x', pcShows: false });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await settle(() => s.client.notices.length === 1);
+  });
+
+  it('在席の間に止めた未読は、離席に変わったとき、まだ未読なら送る。PC で読んだものは送らない', async () => {
+    let here = true;
+    const unread = new Set(['s1', 's2']);
+    const s = setup({ present: () => here, stillUnread: (id) => unread.has(id) });
+    s.pub.noticeUnread({ sessionId: 's1', title: 'A', text: '済みました', pcShows: true });
+    s.pub.noticeUnread({ sessionId: 's2', title: 'B', text: '読んだ', pcShows: true });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await s.timers.advance(10);
+    expect(s.client.notices).toHaveLength(0);
+    unread.delete('s2');
+    here = false;
+    s.pub.presenceLeft();
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await settle(() => s.client.notices.length === 1);
+    await s.timers.advance(UNREAD_COALESCE_MS * 2);
+    expect(await sent(s)).toMatchObject([{ sessionId: 's1', body: '済みました' }]);
+  });
+
+  it('在席の間に要対応に入った会話は覚えずに保留し、離席に変わったとき、まだ待っていれば 1 回送る', async () => {
+    let here = true;
+    const s = setup({ present: () => here });
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 1));
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(0);
+    here = false;
+    s.pub.presenceLeft();
+    await settle(() => s.client.notices.length === 1);
+    expect(await sent(s)).toMatchObject([{ sessionId: 's1' }]);
+    // 送った後は、同じ待ちで鳴らさない。
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 2));
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(1);
+  });
+
+  it('在席の間に答えて待ちを抜けた会話は、離席に変わっても送らない', async () => {
+    let here = true;
+    const s = setup({ present: () => here });
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 1));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'busy')], 2));
+    await s.pub.flushNow();
+    here = false;
+    s.pub.presenceLeft();
+    await s.timers.advance(100);
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(0);
+  });
+
+  it('スマホの tail が切れても在席のままなら保留を続け、離席に変わったら 1 回送る（両方の保留が効く）', async () => {
+    let here = true;
+    const phone = fakePhone(['s1']);
+    const s = setup({ phoneViewing: phone, present: () => here });
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 1));
+    await s.pub.flushNow();
+    s.pub.noticeUnread({ sessionId: 's2', title: 'B', text: '済みました', pcShows: true });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    phone.leave('s1');
+    await s.timers.advance(100);
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(0);
+    here = false;
+    s.pub.presenceLeft();
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await settle(() => s.client.notices.length === 2);
+    expect((await sent(s)).map((n) => n.sessionId).sort()).toEqual(['s1', 's2']);
   });
 });
 

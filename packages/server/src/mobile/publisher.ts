@@ -41,6 +41,13 @@ export type MobileFeedPublisherDeps = {
    */
   hasPhones: () => boolean;
   /**
+   * 利用者がこの PC の前にいるか（live/presence.ts、OS の操作の無い時間）。真のあいだはスマホへの通知を送らず、PC の側に任せる。
+   * 判定は送る時点で行う。止めた通知は通知済みとして覚えずに保留し、離席に変わったら（presenceLeft）判定し直す。省くと、いない扱い。
+   */
+  present?: () => boolean;
+  /** その会話がまだ未読か（PC で開いて読んでいないか）。離席に変わったときに、止めた未読を送るかを決める。省くと、まだ未読の扱い。 */
+  stillUnread?: (sessionId: string) => boolean;
+  /**
    * どちらかの PC の画面でその会話を見ているか（live/viewing.ts の isViewing。印には期限がある）。真の会話にはスマホへの通知を送らない。
    * 見ている間は返答がその場で見えているからである。判定は送る時点で行う。省くと、どの会話も見ていない扱い。
    */
@@ -75,8 +82,8 @@ const noteNoticeError = (e: unknown): void => {
   console.error('[mobile] could not send the phone notice', e instanceof Error ? e.constructor.name : typeof e, typeof status === 'number' ? status : '');
 };
 
-/** まとめを待っている未読の知らせ 1 通分。 */
-type PendingUnread = { title: string; text: string; n: number; scene?: UnreadScene; project?: string };
+/** まとめを待っている未読の知らせ 1 通分。pcShows は、この PC が同じ知らせを OS の通知に出したか（出していなければ在席でもスマホへ送る）。 */
+type PendingUnread = { title: string; text: string; n: number; scene?: UnreadScene; project?: string; pcShows: boolean };
 
 /** 未読の知らせの場面（notify_user の kind）。 */
 export type UnreadScene = Extract<PhoneNoticeScene, 'done' | 'ask' | 'progress'>;
@@ -129,6 +136,8 @@ export class MobileFeedPublisher {
   private chain: Promise<unknown> = Promise.resolve();
   /** まとめを待っている未読の知らせ。会話の ID ごとに、題、最後の文、回数。 */
   private pendingUnread = new Map<string, PendingUnread>();
+  /** 在席の間に止めた未読の知らせ。離席に変わったら判定し直す。 */
+  private readonly heldUnread = new Map<string, PendingUnread>();
   /** スマホで開いている間、保留している入力待ちの会話。 */
   private readonly heldWaiting = new Set<string>();
   /** 最後に書けた素。保留した入力待ちを判定し直すのに使う。 */
@@ -157,10 +166,10 @@ export class MobileFeedPublisher {
    * 場面（scene）とプロジェクトの名前（project）も、最後の知らせのものを入れる（本文の文と場面を合わせる）。
    * 入力待ちの比較（lastWaiting）には混ぜない。スマホが無いか、止めた後なら何もしない。投げない。
    */
-  noticeUnread(n: { sessionId: string; title: string; text: string; scene?: UnreadScene; project?: string }): void {
+  noticeUnread(n: { sessionId: string; title: string; text: string; scene?: UnreadScene; project?: string; pcShows?: boolean }): void {
     if (this.stopped) return;
     const prev = this.pendingUnread.get(n.sessionId);
-    this.pendingUnread.set(n.sessionId, { title: n.title, text: n.text, n: (prev?.n ?? 0) + 1, ...(n.scene ? { scene: n.scene } : {}), ...(n.project ? { project: n.project } : {}) });
+    this.pendingUnread.set(n.sessionId, { title: n.title, text: n.text, n: (prev?.n ?? 0) + 1, ...(n.scene ? { scene: n.scene } : {}), ...(n.project ? { project: n.project } : {}), pcShows: n.pcShows === true || (prev?.pcShows ?? false) });
     this.scheduleUnread();
   }
 
@@ -168,6 +177,28 @@ export class MobileFeedPublisher {
     if (this.unreadTimer || this.stopped) return;
     this.unreadTimer = this.deps.timers.setTimeout(() => { this.unreadTimer = null; void this.sendUnread(); }, UNREAD_COALESCE_MS);
     this.unreadTimer.unref?.();
+  }
+
+  /**
+   * 在席から離席に変わった（live/presence.ts の onPresenceLeft）。在席の間に止めた通知を判定し直す。
+   * 未読は、まだ未読（stillUnread）のものだけを、まとめの待ちに戻す。入力待ちは、最後に書けた素でまだ待っていれば送る。投げない。
+   */
+  presenceLeft(): void {
+    if (this.stopped) return;
+    for (const [sessionId, u] of this.heldUnread) {
+      if (this.deps.stillUnread && !this.deps.stillUnread(sessionId)) continue;
+      const cur = this.pendingUnread.get(sessionId);
+      this.pendingUnread.set(sessionId, cur ? { ...cur, n: cur.n + u.n } : u);
+    }
+    this.heldUnread.clear();
+    if (this.pendingUnread.size > 0) this.scheduleUnread();
+    const run = this.chain.then(async () => {
+      const feed = this.lastFeed;
+      if (!feed || this.stopped) return;
+      const key = await this.deps.phoneKeys.current();
+      if (key && !this.stopped) await this.noticeNew(feed, key);
+    });
+    this.chain = run.catch(() => undefined);
   }
 
   private async sendUnread(): Promise<void> {
@@ -184,6 +215,12 @@ export class MobileFeedPublisher {
         if (sessionId && this.deps.viewing?.(sessionId)) continue;
         if (sessionId && this.phoneOpen(sessionId)) {
           this.holdUnread(sessionId, u);
+          continue;
+        }
+        // PC が OS の通知を出した未読は、在席の間は送らずに保留する（離席に変わったら presenceLeft が判定し直す）。
+        if (u.pcShows && this.here()) {
+          const cur = this.heldUnread.get(sessionId);
+          this.heldUnread.set(sessionId, cur ? { ...u, n: cur.n + u.n } : u);
           continue;
         }
         const sealed = await sealPhoneNotice(key.key, key.epoch, {
@@ -251,6 +288,7 @@ export class MobileFeedPublisher {
     if (this.unreadTimer) t.clearTimeout(this.unreadTimer);
     this.unreadTimer = null;
     this.pendingUnread = new Map();
+    this.heldUnread.clear();
     this.waiting = false;
   }
 
@@ -303,6 +341,15 @@ export class MobileFeedPublisher {
     this.lastFeed = feed;
     await this.noticeNew(feed, key);
     return 'written';
+  }
+
+  /** 利用者がこの PC の前にいるか。倒れたら、いない扱い（送る）。 */
+  private here(): boolean {
+    try {
+      return this.deps.present?.() === true;
+    } catch {
+      return false;
+    }
   }
 
   /** スマホでその会話の tail が残っているか。倒れたら、開いていない扱い（送る）。 */
@@ -363,8 +410,10 @@ export class MobileFeedPublisher {
     // PC の画面で見ている会話は、入ったことを覚えたうえで（閉じた後に同じ待ちで鳴らさない）知らせから外す。
     // スマホで開いている会話は、もう見ていないことがあるので、覚えずに保留し、tail が切れたら判定し直す（holdWaiting）。
     const held = new Set(entered.filter((l) => !this.deps.viewing?.(l.sessionId) && this.phoneOpen(l.sessionId)).map((l) => l.sessionId));
+    // 在席の間に入った会話（PC の画面で見ているものを除く）も、覚えずに保留する。離席に変わったら（presenceLeft）、最後に書けた素でまだ待っていれば送る。
+    if (this.here()) for (const l of entered) if (!this.deps.viewing?.(l.sessionId)) held.add(l.sessionId);
     this.lastWaiting = new Set(waiting.map((l) => l.sessionId).filter((id) => !held.has(id)));
-    for (const id of held) this.holdWaiting(id);
+    for (const id of held) if (this.phoneOpen(id)) this.holdWaiting(id);
     const fresh = entered.filter((l) => !held.has(l.sessionId) && !this.deps.viewing?.(l.sessionId)).sort((a, b) => a.statusAt - b.statusAt || a.sessionId.localeCompare(b.sessionId));
     const first = fresh[0];
     if (!first || this.stopped) return;
