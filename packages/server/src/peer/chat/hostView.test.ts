@@ -6,7 +6,7 @@ import { readPermissionHook } from '../../provider/claude-code/hooks/permission.
 import { ChatView, pendingAskFrom, UNANSWERABLE_RECHECK_MS } from './hostView.ts';
 import { REAL_MANY_MULTI_TAB1 } from './questionDialogs.real.fixtures.ts';
 import { MCP_WITH_ARGS } from './mcpDialogs.fixtures.ts';
-import { BG_AGENT_BASH, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
+import { AGENT_EDIT, AGENT_READ_NAS, BG_AGENT_BASH, TEAM_AGENT_BASH } from './sourceDialogs.fixtures.ts';
 import type { HostSession } from './hostTypes.ts';
 import { currentPendingAsk, peerAskId } from './tail.ts';
 import { createHash } from 'node:crypto';
@@ -732,6 +732,37 @@ describe('子エージェントの許可（題に出どころが付き、hook �
 
     it(`${c.name}: 別の PC からの Yes と No を、画面の番号で打つ`, async () => {
       for (const [label, key] of [['Yes', '1'], ['No', c.no]] as const) {
+        const p = pendingAskFrom(session(), c.screen)!;
+        const ask = { askId: 'x', ...p } as PeerChatAsk;
+        const opt = ask.options.find((o) => o.label === label)!;
+        const sent: string[] = [];
+        const pane: AnswerPane = { capture: () => (sent.length > 0 ? '● done\n' : c.screen), sendKey: () => {}, sendText: (t) => { sent.push(t); } };
+        const r = await createPeerAnswerer({ pane: () => pane, cwd: () => '/p', sleep: async () => {} }).answerAsk('r', ask, [opt.key]);
+        expect(r).toEqual({ ok: true, label });
+        expect(sent).toEqual([key]);
+      }
+    });
+  }
+
+  const files = [
+    { name: 'Read（NAS のパス）', screen: AGENT_READ_NAS, tool: 'Read', path: '\\\\nas\\share\\work\\pdfs\\3227_2015-07-22.pdf' },
+    { name: 'Edit（相対のパス）', screen: AGENT_EDIT, tool: 'Edit', path: 'notes\\a.txt' },
+  ];
+  for (const c of files) {
+    it(`ファイルの確認 ${c.name}: hook が無くても、画面の題とパスで答えられる印のままにする`, () => {
+      const a = pendingAskFrom(session(), c.screen)!;
+      expect(a).toMatchObject({ kind: 'permission', tool: c.tool, input: c.path });
+      expect(a.answerable).toBeUndefined();
+    });
+
+    it(`ファイルの確認 ${c.name}: 親の古い hook の許可が残っていても、画面の題とパスを使う`, () => {
+      const a = pendingAskFrom(session({ permission: { tool: 'Bash', input: 'npm test', description: null } }), c.screen)!;
+      expect(a).toMatchObject({ tool: c.tool, input: c.path });
+      expect(a.answerable).toBeUndefined();
+    });
+
+    it(`ファイルの確認 ${c.name}: 別の PC からの Yes と No を、画面の番号で打つ`, async () => {
+      for (const [label, key] of [['Yes', '1'], ['No', '2']] as const) {
         const p = pendingAskFrom(session(), c.screen)!;
         const ask = { askId: 'x', ...p } as PeerChatAsk;
         const opt = ask.options.find((o) => o.label === label)!;
