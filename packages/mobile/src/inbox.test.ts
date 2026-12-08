@@ -1,7 +1,7 @@
 import { COMPAT_HEADER, PEER_STALE_MS } from '@agent-hangar/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchInbox } from './api.ts';
-import { FEED_HIDE_AFTER_MS, openInbox, readInbox } from './inbox.ts';
+import { FEED_HIDE_AFTER_MS, isWorking, openInbox, readInbox } from './inbox.ts';
 import { feedOf, inboxOf, liveItem, makeKey, MIN, NOW, ring } from './test/fixtures.ts';
 import { json, WORKER } from './test/pairText.ts';
 
@@ -28,7 +28,24 @@ describe('openInbox', () => {
     expect(v.unreadable).toEqual([]);
   });
 
-  it('3 分見ていない PC の会話は unknown で running の末尾、waiting に出ない', async () => {
+  it('running は作業中（busy）を先、アイドル（idle）を後にし、isWorking は busy だけ', async () => {
+    const key = await makeKey();
+    const res = await inboxOf(key, [
+      feedOf('pc-1', 'Mac', {
+        live: [
+          liveItem({ sessionId: 's-idle-old', status: 'idle', startedAt: NOW - 300 * MIN }),
+          liveItem({ sessionId: 's-busy-new', status: 'busy', startedAt: NOW - 5 * MIN }),
+          liveItem({ sessionId: 's-busy-old', status: 'busy', startedAt: NOW - 60 * MIN }),
+          liveItem({ sessionId: 's-idle-new', status: 'idle', startedAt: NOW - 10 * MIN }),
+        ],
+      }),
+    ]);
+    const v = await openInbox(res, ring(key), now);
+    expect(v.running.map((r) => r.sessionId)).toEqual(['s-busy-old', 's-busy-new', 's-idle-old', 's-idle-new']);
+    expect(v.running.filter(isWorking).map((r) => r.sessionId)).toEqual(['s-busy-old', 's-busy-new']);
+  });
+
+  it('3 分見ていない PC（オフライン）の会話は running にも waiting にも出さない', async () => {
     const key = await makeKey();
     const res = await inboxOf(
       key,
@@ -40,11 +57,7 @@ describe('openInbox', () => {
     );
     const v = await openInbox(res, ring(key), now);
     expect(v.waiting).toEqual([]);
-    expect(v.running.map((r) => [r.sessionId, r.status])).toEqual([
-      ['s-fresh', 'busy'],
-      ['s-stale-busy', 'unknown'],
-      ['s-stale-wait', 'unknown'],
-    ]);
+    expect(v.running.map((r) => [r.sessionId, r.status])).toEqual([['s-fresh', 'busy']]);
     expect(v.devices).toEqual([
       { id: 'pc-1', name: 'Mac', lastSeenAt: NOW - PEER_STALE_MS - 1, alive: false },
       { id: 'pc-2', name: 'Mac 2', lastSeenAt: NOW - MIN, alive: true },
@@ -81,7 +94,7 @@ describe('openInbox', () => {
     ]);
   });
 
-  it('ちょうど 180,000 ms 前に見た PC はまだ生きている、1 ms 過ぎたら unknown', async () => {
+  it('ちょうど 180,000 ms 前に見た PC はまだ生きている、1 ms 過ぎたらオフラインで行を出さない', async () => {
     const key = await makeKey();
     const feeds = [feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'waiting' })] })];
     const edge = await openInbox(await inboxOf(key, feeds, { lastSeen: { 'pc-1': NOW - 180_000 } }), ring(key), now);
@@ -89,7 +102,8 @@ describe('openInbox', () => {
     expect(edge.waiting.map((r) => r.sessionId)).toEqual(['s-1']);
     const past = await openInbox(await inboxOf(key, feeds, { lastSeen: { 'pc-1': NOW - 180_001 } }), ring(key), now);
     expect(past.devices[0]!.alive).toBe(false);
-    expect(past.running.map((r) => r.status)).toEqual(['unknown']);
+    expect(past.running).toEqual([]);
+    expect(past.waiting).toEqual([]);
   });
 
   it('時計の差は res.now（Worker）から測る', async () => {
@@ -101,12 +115,12 @@ describe('openInbox', () => {
     expect(noNow.skewMs).toBe(0);
   });
 
-  it('一度も見ていない PC（lastSeenAt が null）も unknown', async () => {
+  it('一度も見ていない PC（lastSeenAt が null）もオフラインで行を出さない', async () => {
     const key = await makeKey();
     const res = await inboxOf(key, [feedOf('pc-1', 'Mac', { live: [liveItem({ sessionId: 's-1', status: 'waiting' })] })], { lastSeen: { 'pc-1': null } });
     const v = await openInbox(res, ring(key), now);
     expect(v.waiting).toEqual([]);
-    expect(v.running.map((r) => r.status)).toEqual(['unknown']);
+    expect(v.running).toEqual([]);
     expect(v.devices[0]!.alive).toBe(false);
   });
 

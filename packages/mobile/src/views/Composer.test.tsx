@@ -324,29 +324,79 @@ describe('Composer とキーボード', () => {
     vp = null;
   });
 
-  it('キーボードが出ていなければ、欄の高さを指定しない（5 行のまま）', () => {
-    vp = fakeViewport(844);
+  /** jsdom は折り返しを計らないので、中身の高さ（scrollHeight）を与える。 */
+  const contentHeight = (ta: HTMLTextAreaElement, h: number) => Object.defineProperty(ta, 'scrollHeight', { value: h, configurable: true });
+
+  it('ツール行（＋ / @）は欄の上に置く。キーボードの近くに来ないため', () => {
     const { ta } = setup();
-    expect(ta.style.height).toBe('');
+    const plus = screen.getByRole('button', { name: '画像を添付' });
+    expect(plus.compareDocumentPosition(ta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('入力中にキーボードが出たら、欄をキーボードの上端まで伸ばし、外したら戻す', () => {
-    vp = fakeViewport(844);
-    const { ta } = setup();
-    act(() => vp!.set(508));
-    // 欄の上端 0、キーボードの上端 508、下の空き 12 → 496。
-    expect(ta.style.height).toBe('496px');
-    act(() => ta.blur());
-    expect(ta.style.height).toBe('');
-  });
-
-  it('候補のシートが出たら、欄の下端をシートの上まで縮める', async () => {
-    vp = fakeViewport(844);
+  it('候補は画面の下のシートではなく、欄の箱の中、ツール行と欄の間に開く', async () => {
     const { ta, type } = setup();
-    act(() => vp!.set(508));
     type('/');
     await waitFor(() => expect(sheet()).toBeInTheDocument());
-    // シートの高さは min(232, 844 × 0.45) = 232。
-    expect(ta.style.height).toBe(`${496 - 232}px`);
+    const s = sheet()!;
+    expect(s.closest('.cm-box')).toBe(ta.closest('.cm-box'));
+    expect(screen.getByRole('button', { name: 'スキルとコマンド' }).compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(s.compareDocumentPosition(ta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('欄の高さは中身に合わせて伸び、5 行より低くせず、上限は画面の高さの 30%', () => {
+    vp = fakeViewport(844);
+    const { ta, type } = setup();
+    contentHeight(ta, 40);
+    type('短い');
+    expect(ta.style.height).toBe(`${5 * 22 + 16}px`);
+    contentHeight(ta, 200);
+    type('少し長い');
+    expect(ta.style.height).toBe('200px');
+    contentHeight(ta, 900);
+    type('とても長い');
+    // 844 × 0.3 = 253。
+    expect(ta.style.height).toBe('253px');
+  });
+
+  it('キーボードの出し入れや流れのスクロールでは、欄の高さを変えない', () => {
+    vp = fakeViewport(844);
+    const { ta, type } = setup();
+    contentHeight(ta, 200);
+    type('少し長い');
+    act(() => vp!.set(508));
+    act(() => {
+      ta.closest('.cm-box')!.parentElement!.dispatchEvent(new Event('scroll'));
+    });
+    expect(ta.style.height).toBe('200px');
+    act(() => vp!.set(844));
+    expect(ta.style.height).toBe('200px');
+  });
+
+  it('候補が開いている間は、欄を 2 行に縮め、閉じたら戻す', async () => {
+    vp = fakeViewport(844);
+    const { ta, type } = setup();
+    contentHeight(ta, 200);
+    type('/');
+    await waitFor(() => expect(sheet()).toBeInTheDocument());
+    expect(ta.style.height).toBe(`${2 * 22 + 16}px`);
+    fireEvent.click(within(sheet()!).getByRole('button', { name: '候補を閉じる' }));
+    await waitFor(() => expect(ta.style.height).toBe('200px'));
+  });
+
+  it('候補を開いて欄を縮めたら、末尾で打っているときは欄を末尾まで送り、打っている行を見せる', async () => {
+    const { ta, type } = setup();
+    contentHeight(ta, 300);
+    let top = 0;
+    Object.defineProperty(ta, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+    type('長い文 /');
+    await waitFor(() => expect(sheet()).toBeInTheDocument());
+    expect(top).toBe(300);
+  });
+
+  it('「＋」を押し下げても欄のフォーカスを外さない（押す途中で欄が縮んで、ボタンが動かないため）', () => {
+    setup();
+    const plus = screen.getByRole('button', { name: '画像を添付' });
+    expect(fireEvent.pointerDown(plus)).toBe(false);
+    expect(fireEvent.mouseDown(plus)).toBe(false);
   });
 });

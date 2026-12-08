@@ -5,7 +5,7 @@ import { asideOf } from '../lib/aside.ts';
 import { gitDetailRows, gitUnsafeFix, presentGitChip, presentGitFiles, type GitChipProps, type GitFilesView } from './git.ts';
 import { openForLabel, openLabel } from './editor.ts';
 import { baseName, splitLast } from '../lib/paths.ts';
-import { AGENT_DISPLAY_NAME, AGENT_UI_CAPS, DEFAULT_AGENT_KIND, stopReasonOf, translateEnglishOf, type LiveStatus, type NonDefaultAgentKind, type RunDto, type RunKind, type SessionDto, type SessionFilesDto, type SettingsDto, type StepCell, type StopReason, type TranscriptEvent, type Translate, type UiAction } from '@agent-hangar/shared';
+import { AGENT_DISPLAY_NAME, AGENT_UI_CAPS, DEFAULT_AGENT_KIND, liveOrPeerOf, stopReasonOf, translateEnglishOf, type LiveStatus, type NonDefaultAgentKind, type RunDto, type RunKind, type SessionDto, type SessionFilesDto, type SettingsDto, type StepCell, type StopReason, type TranscriptEvent, type Translate, type UiAction } from '@agent-hangar/shared';
 import { defaultSessionView } from '../mediator/sessionView.ts';
 import type { State } from '../mediator/types.ts';
 import { finishedReplies, pendingAskTexts } from './termReplies.ts';
@@ -563,7 +563,7 @@ const liveOf = (store: Store, s: SessionDto) => (s.live === null ? undefined : s
 /**
  * 別の Claude に渡す、そのセッションを指す 1 行（セッション画面の「宛先をコピー」）。
  * 動いていれば SendMessage の宛先（登録の名前。重なるときは [ref] 付き、LiveSessionDto.address）と hangar の session_id、
- * 終わっていれば session_id だけにして終了と添える（宛先はもう到着しない）。session_id は get_transcript などの MCP で使う。
+ * 終わっていれば session_id だけにして終了と添える（宛先はもう到着しない）。別の PC で動いている会話は終了と添えない。session_id は get_transcript などの MCP で使う。
  * 知らないセッションは null。
  */
 export function sessionAddressLine(store: Store, id: string): string | null {
@@ -573,7 +573,8 @@ export function sessionAddressLine(store: Store, id: string): string | null {
   const name = s.name ?? t('common.label.noName');
   const address = liveOf(store, s)?.address;
   if (address) return t('session.address.lineLive', { name, address, id });
-  return t(s.live === null ? 'session.address.lineEnded' : 'session.address.line', { name, id });
+  // 別の PC で動いている会話も、この PC の live は null なので、ロックも見て終了と見分ける。
+  return t(liveOrPeerOf(s) === null ? 'session.address.lineEnded' : 'session.address.line', { name, id });
 }
 
 export function presentSession(state: State, store: Store, now: number, id: string): SessionProps {

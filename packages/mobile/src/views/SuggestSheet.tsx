@@ -1,5 +1,4 @@
 import { useRef, type ReactNode, type SyntheticEvent } from 'react';
-import { useViewport } from '../keyboard.ts';
 import { capCommands, capFiles, type CommandHit, type FileHit } from '../ask.ts';
 import { useSheetPhase } from '../presence.ts';
 
@@ -187,33 +186,28 @@ export function SuggestBody({ view, onPick, onRetry, onDismiss }: { view: Sugges
 }
 
 /**
- * `/` と `@` の候補のシート。キーボードのすぐ上に、下から上がって出る。
- * 閉じる間は、最後の中身のまま下がって消える。
+ * `/` と `@` の候補。欄の箱の中、ツールバーのすぐ下に開く（会話の画面の候補と同じく、欄のそばに出す）。
+ * 画面の下に固定しない。iOS の入力補助バーがキーボードの上に浮いて重なり、その高さを測れないため。
+ * 開くと上から伸びて出て、閉じる間は最後の中身のまま縮んで消える。
  */
-export function SuggestSheet({ open, head, view, onPick, onRetry, onDismiss }: Props): ReactNode {
+export function SuggestPanel({ open, head, view, onPick, onRetry, onDismiss }: Props): ReactNode {
   const { mounted, leaving } = useSheetPhase(open && !!view);
-  const { inset } = useViewport();
   const last = useRef<{ head: string; view: SuggestView } | null>(null);
   if (open && view) last.current = { head, view };
   const shown = last.current;
   if (!mounted || !shown) return null;
   return (
-    <section
-      className={`cm-sheet ${leaving ? 'leaving' : ''}`}
-      aria-label="候補"
-      style={{ bottom: inset }}
-      onPointerDown={keepFocus}
-      onMouseDown={keepFocus}
-      inert={leaving}
-    >
-      <div className="cm-chd">
-        <span>{shown.head}</span>
-        <button type="button" className="cm-cx" aria-label="候補を閉じる" onClick={onDismiss}>
-          ✕
-        </button>
-      </div>
-      <div className="cm-cbody">
-        <SuggestBody view={shown.view} onPick={onPick} onRetry={onRetry} onDismiss={onDismiss} />
+    <section className={`cm-inl ${leaving ? 'leaving' : ''}`} aria-label="候補" onPointerDown={keepFocus} onMouseDown={keepFocus} inert={leaving}>
+      <div className="cm-inl-in">
+        <div className="cm-chd">
+          <span>{shown.head}</span>
+          <button type="button" className="cm-cx" aria-label="候補を閉じる" onClick={onDismiss}>
+            ✕
+          </button>
+        </div>
+        <div className="cm-cbody">
+          <SuggestBody view={shown.view} onPick={onPick} onRetry={onRetry} onDismiss={onDismiss} />
+        </div>
       </div>
     </section>
   );
