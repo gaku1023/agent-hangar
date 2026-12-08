@@ -50,3 +50,40 @@ ${RULE}
 
  Esc to cancel · Tab to amend
 `;
+
+/**
+ * 子エージェント recompute の Read の許可（実機、Claude Code、psmux、Windows、幅 120）。
+ * NAS のパスは \\\\nas\\share\\work に、親の返答の行は英語の文に置き換えた。
+ * ファイルの確認なので、罫線の間は Read(パス) である。
+ */
+export const AGENT_READ_NAS = `
+● The fetch agent is still waiting for its list.
+
+${SOLID}
+ Read file · from the recompute agent
+${RULE}
+ Read(\\\\nas\\share\\work\\pdfs\\3227_2015-07-22.pdf)
+${RULE}
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ Tab to amend · ctrl+x r to report unwanted prompt · Esc to cancel
+`;
+
+/** 子エージェント writer の Edit の許可（手元の Edit の実機の形に、出どころを足した）。 */
+export const AGENT_EDIT = `
+${SOLID}
+ Edit file · from the writer agent
+ notes\\a.txt
+${RULE}
+ 1  alpha
+ 2 -beta
+ 2 +BETA
+${RULE}
+ Do you want to make this edit to a.txt?
+ ❯ 1. Yes
+   2. No
+
+ Esc to cancel · Tab to amend
+`;

@@ -405,7 +405,8 @@ function fileDialogOf(lines: string[], qTop: number): DialogFile | null {
     if (l.trim() !== '') head.unshift(l.trim());
   }
   if (solid < 0 || head.length === 0) return null;
-  const spec = FILE_TITLES[head[0]!.toLowerCase().replace(/\s+/g, ' ')];
+  // 子エージェントの確認は、題の後ろに出どころ（「· from the 〜 agent」）が付くので、除いてから引く。
+  const spec = FILE_TITLES[splitSource(head[0]!.toLowerCase().replace(/\s+/g, ' ')).title!];
   if (!spec) return null;
   if (spec.lead === null) {
     const body = lines.slice(top + 1, bottom).filter((l) => l.trim() !== '');
