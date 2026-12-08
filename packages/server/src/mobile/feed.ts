@@ -140,8 +140,13 @@ function usageOf(db: Db, providerSessionId: string): MobileUsage | null {
 
 /** 会話の名前（受信箱の題と同じ決め方）。会話が無い、消してあるときは null。未読の通知の題に使う。 */
 export function sessionTitleOf(db: Db, sessionId: string): string | null {
+  return sessionNoticeOf(db, sessionId)?.title ?? null;
+}
+
+/** 会話の名前とプロジェクトの名前。スマホの通知の題と本文の 2 行目に使う。会話が無い、消してあるときは null。 */
+export function sessionNoticeOf(db: Db, sessionId: string): { title: string; project: string } | null {
   const s = db.prepare(`select ${SESSION_COLS} where s.id = ? and s.deleted_at is null`).get(sessionId) as SessionRow | undefined;
-  return s ? titleOf(s) || s.project_name || '' : null;
+  return s ? { title: titleOf(s) || s.project_name || '', project: s.project_name ?? '' } : null;
 }
 
 /**

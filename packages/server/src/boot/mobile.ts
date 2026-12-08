@@ -16,7 +16,7 @@ import { MobileBell } from '../mobile/bell.ts';
 import { onAppNotice } from '../live/appNotice.ts';
 import { onUnreadReady, readUnread } from '../live/unread.ts';
 import { isPresent, onPresenceLeft } from '../live/presence.ts';
-import { buildMobileFeed, sessionTitleOf } from '../mobile/feed.ts';
+import { buildMobileFeed, sessionNoticeOf } from '../mobile/feed.ts';
 import { MobileLaunchInbox, type PhoneLaunchStarted } from '../mobile/launchInbox.ts';
 import { FEED_SAFETY_MS, MobileFeedPublisher } from '../mobile/publisher.ts';
 import type { LiveHub } from '../agent/liveHub.ts';
@@ -30,6 +30,8 @@ import type { PhoneKeySource } from '../sync/phoneKeys.ts';
 import type { UsageTracker } from '../usage/statusline.ts';
 import type { SyncParts } from './sync.ts';
 import { createPhoneChatEntry, type PhoneChatHost } from '../mobile/chatHost.ts';
+import { PhoneViewing } from '../mobile/phoneViewing.ts';
+import { isViewing } from '../live/viewing.ts';
 
 /**
  * 変わったら受信箱の素を再構成するきっかけにする表。
@@ -199,6 +201,8 @@ export function bootMobile(p: {
   let checking = false;
   /** 読めた一覧（名簿）のスマホの名前。ID から引く。右下の通知「〈スマホの名前〉から起動」に使う（試作 F1）。 */
   let phoneNames = new Map<string, string>();
+  /** スマホがいま開いている会話（会話のページの tail の間）。つなぎ先が替わっても持ち越す。 */
+  const phoneViewing = new PhoneViewing();
   /** 知らないスマホの ID で一覧を最後に読み直した時刻。ID ごとに読み直しを間引く。 */
   const phoneRereadAt = new Map<string, number>();
 
@@ -248,7 +252,7 @@ export function bootMobile(p: {
     cur?.bell.stop();
     cur = null;
     if (!link) return null;
-    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, present: () => isPresent(), stillUnread: (sessionId) => readUnread(db, sessionId) !== null });
+    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, viewing: (sessionId) => isViewing(sessionId), phoneViewing, manyPcs: () => peers === true, present: () => isPresent(), stillUnread: (sessionId) => readUnread(db, sessionId) !== null });
     const inbox = new MobileLaunchInbox({
       db, client: link.client, phoneKeys: link.phoneKeys, deviceId,
       dropsDir: path.join(p.home.home, 'drops'),
@@ -271,6 +275,7 @@ export function bootMobile(p: {
       phoneKeys: link.phoneKeys,
       host: () => p.chat?.host ?? null,
       phoneName: (id) => phoneNames.get(id) ?? null,
+      viewing: phoneViewing,
       // スマホの会話の送信の画像の置き場（版 14 の Worker の口）。古い Worker なら付けず、宿主は画像の付いた頼みを断る。
       blobs: () => {
         const get = client.getMobileBlob?.bind(client);
@@ -426,11 +431,11 @@ export function bootMobile(p: {
       offs.push(onIntent(() => kick()));
       // notify_user の知らせのうち、出し先に phone を含むものをスマホへ送る（受信箱の素の書き込みとは別の通知）。
       // 聞くのはターンの終わりまで保留した後の知らせ（live/unreadHold.ts）で、返答を書き終えてから到着する。
-      offs.push(onUnreadReady((sessionId, text, _count, sent) => {
+      offs.push(onUnreadReady((sessionId, text, _count, sent, meta) => {
         if (!sent.includes('phone')) return;
-        const title = sessionTitleOf(db, sessionId);
-        if (title === null) return;
-        try { ensure()?.noticeUnread({ sessionId, title, text, pcShows: sent.includes('os') }); } catch (e) { console.error('[mobile] could not schedule the unread notice', e instanceof Error ? e.constructor.name : typeof e); }
+        const s = sessionNoticeOf(db, sessionId);
+        if (s === null) return;
+        try { ensure()?.noticeUnread({ sessionId, title: s.title, text, scene: meta.kind, project: s.project, pcShows: sent.includes('os') }); } catch (e) { console.error('[mobile] could not schedule the unread notice', e instanceof Error ? e.constructor.name : typeof e); }
       }));
       // セッションに紐づかない知らせ（設定の同期など）のうち、出し先に phone を含むものも送る。sessionId は空で、スマホでは汎用の知らせとして開く。
       offs.push(onAppNotice((n) => {

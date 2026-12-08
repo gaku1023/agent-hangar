@@ -311,10 +311,24 @@ export type MobileLaunchStatus = { id: string; status: 'pending' | 'claimed' | '
  * kind が 'unread' のときは notify_user の知らせで、題は会話の名前、body が本文、count はまとめた回数である（出し方は本文を使い、「ほか n 件」は付けない）。
  * kind が無いものは今までどおり入力待ちとして読む（古いスマホは kind と body を無視して入力待ちの文で出す）。
  * deviceId は通知を送った PC の ID（互換の版 13 と同じ頃に足した）。スマホは通知から会話のページを開くとき、これで宛先の PC を決める。無ければ（古い PC）pcName で探す。
+ *
+ * scene、project、showPc は、通知の文面を「【場面】会話の名前」と「1 文＋プロジェクト · PC の名前」にするための欄（0.24 の後に足した）。
+ * scene は場面で、done・ask・progress は notify_user の場面、input は入力待ち、permission は許可待ちである。
+ * 入力待ちの body は問いの文（無ければスマホが「入力待ちです」などを出す）。
+ * project はプロジェクトの名前、showPc は PC の名前を本文に出すか（つないだ PC が 2 台以上のときだけ真）。
+ * どれも省ける。古いスマホは読まずに今までの出し方で出し、古い PC の通知には付かない。
  */
-export type PhoneNotice = { title: string; pcName: string; sessionId: string; count: number; kind?: 'waiting' | 'unread'; body?: string; deviceId?: string };
+export type PhoneNotice = { title: string; pcName: string; sessionId: string; count: number; kind?: 'waiting' | 'unread'; body?: string; deviceId?: string; scene?: PhoneNoticeScene; project?: string; showPc?: boolean };
+/** 通知の場面。 */
+export const PHONE_NOTICE_SCENES = ['done', 'ask', 'progress', 'input', 'permission'] as const;
+export type PhoneNoticeScene = (typeof PHONE_NOTICE_SCENES)[number];
 /** 通知の題と PC の名前の字数の上限。封じる前に切る。 */
 export const PHONE_NOTICE_TEXT_MAX = 120;
+/**
+ * 通知のプロジェクトの名前の字数の上限。封じる前に切る。
+ * 全部の欄を 4 バイト文字で最大にしても、封じた文字列が PHONE_NOTICE_SEALED_MAX に収まる長さにしてある（120 字だと 3,153 字になり超えた）。
+ */
+export const PHONE_NOTICE_PROJECT_MAX = 40;
 /** 通知の会話の ID の字数の上限。 */
 export const PHONE_NOTICE_ID_MAX = 128;
 /**
