@@ -202,8 +202,6 @@ export function bootMobile(p: {
   let phoneNames = new Map<string, string>();
   /** スマホがいま開いている会話（会話のページの tail の間）。つなぎ先が替わっても持ち越す。 */
   const phoneViewing = new PhoneViewing();
-  /** スマホの通知を送らない会話：スマホで開いているか、どちらかの PC の画面で見ている会話。 */
-  const openSomewhere = (sessionId: string): boolean => phoneViewing.has(sessionId) || isViewing(sessionId);
   /** 知らないスマホの ID で一覧を最後に読み直した時刻。ID ごとに読み直しを間引く。 */
   const phoneRereadAt = new Map<string, number>();
 
@@ -253,7 +251,7 @@ export function bootMobile(p: {
     cur?.bell.stop();
     cur = null;
     if (!link) return null;
-    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, viewing: openSomewhere, manyPcs: () => peers === true });
+    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, viewing: (sessionId) => isViewing(sessionId), phoneViewing, manyPcs: () => peers === true });
     const inbox = new MobileLaunchInbox({
       db, client: link.client, phoneKeys: link.phoneKeys, deviceId,
       dropsDir: path.join(p.home.home, 'drops'),

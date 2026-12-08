@@ -22,7 +22,25 @@ const feedOf = (title: string): MobileFeed => ({
   done: [{ sessionId: 's1', projectName: 'project-a', title, oneLiner: null, doneAt: 1 }],
 });
 
-function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKeys?: Pick<PhoneKeySource, 'current'>; hasPhones?: () => boolean; viewing?: (sessionId: string) => boolean; manyPcs?: () => boolean } = {}) {
+/** スマホで開いている会話の偽物（mobile/phoneViewing.ts の has と whenGone）。leave で tail が切れたことにする。 */
+type FakePhone = { has(id: string): boolean; whenGone(id: string, cb: () => void): void; leave(id: string): void; waiting(id: string): number };
+const fakePhone = (initial: string[] = []): FakePhone => {
+  const open = new Set(initial);
+  const waiters = new Map<string, (() => void)[]>();
+  return {
+    has: (id) => open.has(id),
+    whenGone: (id, cb) => { waiters.set(id, [...(waiters.get(id) ?? []), cb]); },
+    leave: (id) => {
+      open.delete(id);
+      const cbs = waiters.get(id) ?? [];
+      waiters.delete(id);
+      for (const f of cbs) f();
+    },
+    waiting: (id) => waiters.get(id)?.length ?? 0,
+  };
+};
+
+function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKeys?: Pick<PhoneKeySource, 'current'>; hasPhones?: () => boolean; viewing?: (sessionId: string) => boolean; manyPcs?: () => boolean; phoneViewing?: FakePhone } = {}) {
   const timers = new FakeTimers();
   const client = new FakeCloudClient({ deviceId: 'pc-a', now: () => timers.now, ...(o.minWorkerCompat !== undefined ? { minWorkerCompat: o.minWorkerCompat } : {}) });
   let feed = feedOf('会話 1');
@@ -38,6 +56,7 @@ function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKey
     hasPhones: o.hasPhones ?? (() => true),
     ...(o.viewing ? { viewing: o.viewing } : {}),
     ...(o.manyPcs ? { manyPcs: o.manyPcs } : {}),
+    ...(o.phoneViewing ? { phoneViewing: o.phoneViewing } : {}),
     onError: (e) => errors.push(e),
   });
   const writes = (): number => client.calls.filter((c) => c.method === 'putMobileFeed').length;
@@ -504,6 +523,74 @@ describe('MobileFeedPublisher は開いている会話に通知を送らない',
     s.setFeed(withLive([liveOf('s5', 'waiting')], 3));
     await s.pub.flushNow();
     expect(s.client.notices).toHaveLength(1);
+  });
+});
+
+describe('MobileFeedPublisher はスマホで開いている会話の通知を捨てずに保留する（tail が残っても、もう見ていないことがある）', () => {
+  const sent = async (s: ReturnType<typeof setup>) => Promise.all(s.client.notices.map(async (n) => openPhoneNotice(await mKey(), n.sealed)));
+
+  it('未読は、tail が切れたら判定し直して送る', async () => {
+    const phone = fakePhone(['s1']);
+    const s = setup({ phoneViewing: phone });
+    s.pub.noticeUnread({ sessionId: 's1', title: 'A', text: '済みました' });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await s.timers.advance(10);
+    expect(s.client.notices).toHaveLength(0);
+    phone.leave('s1');
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await settle(() => s.client.notices.length === 1);
+    expect(await sent(s)).toMatchObject([{ sessionId: 's1', body: '済みました' }]);
+  });
+
+  it('保留の間に来た同じ会話の知らせとは 1 通にまとめ、最後の文を出す', async () => {
+    const phone = fakePhone(['s1']);
+    const s = setup({ phoneViewing: phone });
+    s.pub.noticeUnread({ sessionId: 's1', title: 'A', text: '途中' });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await s.timers.advance(10);
+    s.pub.noticeUnread({ sessionId: 's1', title: 'A', text: '結果' });
+    phone.leave('s1');
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await settle(() => s.client.notices.length === 1);
+    await s.timers.advance(UNREAD_COALESCE_MS * 2);
+    expect(await sent(s)).toMatchObject([{ sessionId: 's1', body: '結果', count: 2 }]);
+  });
+
+  it('入力待ちは lastWaiting に入れずに保留し、tail が切れて、まだ待っていれば 1 回送る', async () => {
+    const phone = fakePhone(['s1']);
+    const s = setup({ phoneViewing: phone });
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 1));
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(0);
+    // 開いている間に次の書き込みが来ても、保留のまま（二重に待たない）。
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 2));
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(0);
+    expect(phone.waiting('s1')).toBe(1);
+    phone.leave('s1');
+    await settle(() => s.client.notices.length === 1);
+    expect(await sent(s)).toMatchObject([{ sessionId: 's1' }]);
+    // 送った後は、同じ待ちで鳴らさない。
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 3));
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(1);
+  });
+
+  it('入力待ちは、tail が切れる前に答えて待ちを抜けていれば送らない', async () => {
+    const phone = fakePhone(['s1']);
+    const s = setup({ phoneViewing: phone });
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 1));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'busy')], 2));
+    await s.pub.flushNow();
+    phone.leave('s1');
+    await s.timers.advance(100);
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(0);
   });
 });
 

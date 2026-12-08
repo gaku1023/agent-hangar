@@ -98,14 +98,27 @@ async function sessionNotices(sessionId) {
   }
 }
 
+/** 後始末（出ている通知を数えて閉じる）にかける時間の上限。 */
+const CLOSE_BUDGET_MS = 2000;
+
+/** 仕事を CLOSE_BUDGET_MS で切り上げる（仕事そのものは止めず、待つのをやめる）。 */
+function withinBudget(job) {
+  let timer = null;
+  const limit = new Promise((resolve) => {
+    timer = setTimeout(resolve, CLOSE_BUDGET_MS);
+  });
+  return Promise.race([job.catch(() => undefined), limit]).finally(() => clearTimeout(timer));
+}
+
 /**
- * その会話の通知を閉じ、記録を残す。keep に渡した通知は閉じない。
+ * その会話の通知を閉じ、記録を残す。data.nid が keepNid の通知（いま出した通知）は閉じない。
  * iOS は tag で前の通知を置き換えないので、同じ会話の通知はここで閉じて 1 件にする。
  * 閉じた後にもう一度数え、残った数を記録する（iOS の版によって close が効かないという報告があり、実機で確かめるため）。
  */
-async function closeSession(ev, sessionId, before) {
+async function closeSession(ev, sessionId, keepNid) {
   if (!sessionId) return;
-  const list = before === undefined ? await sessionNotices(sessionId) : before;
+  const found = await sessionNotices(sessionId);
+  const list = found === null ? null : found.filter((n) => !keepNid || n.data.nid !== keepNid);
   if (list === null) {
     await addNoticeLog({ at: Date.now(), ev, same: 0, left: null, get: false });
     return;
@@ -188,13 +201,15 @@ self.addEventListener('push', (event) => {
       }
       const v = await openNotice(sealed);
       const t = v ? noticeText(v) : GENERIC;
-      const options = { body: t.body, icon: `${SCOPE}icon-192.png`, data: { sessionId: t.sessionId, ...(t.deviceId ? { deviceId: t.deviceId } : {}), ...(t.pcName ? { pcName: t.pcName } : {}) } };
+      // nid は通知ごとの印で、後始末で新しい通知を閉じないために使う。
+      const nid = t.sessionId ? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}` : null;
+      const options = { body: t.body, icon: `${SCOPE}icon-192.png`, data: { sessionId: t.sessionId, ...(t.deviceId ? { deviceId: t.deviceId } : {}), ...(t.pcName ? { pcName: t.pcName } : {}), ...(nid ? { nid } : {}) } };
       // 同じ会話の知らせは重ねて 1 つにし、また要対応に入ったら鳴らし直す。
       if (t.sessionId) Object.assign(options, { tag: `session:${t.sessionId}`, renotify: true });
-      // 前の通知は、新しい通知を出す前に数えておき、出した後に閉じる（iOS は push ごとに通知を出さないと購読を取り消すので、出すほうを先にする）。
-      const before = t.sessionId ? await sessionNotices(t.sessionId) : null;
+      // 通知は何よりも先に出す。iOS は push ごとに通知を出さないと購読を取り消すので、出ている通知を数える処理（固まりうる）を前に置かない。
       await self.registration.showNotification(t.title, options);
-      if (t.sessionId) await closeSession('push', t.sessionId, before);
+      // 出した後で、新しい通知を除いた同じ会話の通知を閉じる。固まっても push の仕事を長引かせないよう、CLOSE_BUDGET_MS で切り上げる。
+      if (t.sessionId) await withinBudget(closeSession('push', t.sessionId, nid));
     })(),
   );
 });
@@ -213,7 +228,8 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       // 押した通知の会話のほかの通知も閉じる（会話を開けば全部読める）。
-      if (id) await closeSession('click', id);
+      // 固まっても会話を開くのを遅らせないよう、CLOSE_BUDGET_MS で切り上げる。
+      if (id) await withinBudget(closeSession('click', id));
       const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const c of list) {
         if (!new URL(c.url).pathname.startsWith(SCOPE)) continue;

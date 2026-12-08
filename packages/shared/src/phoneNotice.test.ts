@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PHONE_NOTICE_SCENES, PHONE_NOTICE_SEALED_MAX, PHONE_NOTICE_TEXT_MAX, type PhoneNotice } from './mobile.ts';
+import { PHONE_NOTICE_ID_MAX, PHONE_NOTICE_PROJECT_MAX, PHONE_NOTICE_SCENES, PHONE_NOTICE_SEALED_MAX, PHONE_NOTICE_TEXT_MAX, type PhoneNotice } from './mobile.ts';
 import { MobileOpenError, aadPhoneNotice, importMobileKey, openPhoneNotice, phoneNoticeEpoch, seal, sealPhoneNotice } from './mobileCrypto.ts';
 import * as shared from './index.ts';
 
@@ -73,6 +73,20 @@ describe('スマホの通知の封じ（sealPhoneNotice / openPhoneNotice）', (
     expect(back.count).toBe(3);
   });
 
+  it('全部の欄を最大の字数（4 バイト文字）にしても、封じた文字列は上限に収まる', async () => {
+    const wide = '😀'.repeat(5000);
+    const full: PhoneNotice = {
+      title: wide, pcName: wide, body: wide, project: wide,
+      sessionId: 's'.repeat(PHONE_NOTICE_ID_MAX), deviceId: 'd'.repeat(PHONE_NOTICE_ID_MAX),
+      count: Number.MAX_SAFE_INTEGER, kind: 'waiting', scene: 'permission', showPc: true,
+    };
+    const sealed = await sealPhoneNotice(keyBytes(1), 999_999_999, full);
+    expect(sealed.length).toBeLessThanOrEqual(PHONE_NOTICE_SEALED_MAX);
+    const back = await openPhoneNotice(keyBytes(1), sealed);
+    for (const k of ['title', 'pcName', 'body'] as const) expect([...(back[k] ?? '')]).toHaveLength(PHONE_NOTICE_TEXT_MAX);
+    expect([...(back.project ?? '')]).toHaveLength(PHONE_NOTICE_PROJECT_MAX);
+  });
+
   it('形の違う通知と世代は封じる前に TypeError', async () => {
     await expect(sealPhoneNotice(keyBytes(1), 0, notice)).rejects.toBeInstanceOf(TypeError);
     await expect(sealPhoneNotice(keyBytes(1), 1, { ...notice, count: 0 })).rejects.toBeInstanceOf(TypeError);
@@ -107,12 +121,12 @@ describe('スマホの通知の kind と body（未読）', () => {
 });
 
 describe('スマホの通知の場面・プロジェクト・PC の名前を出すか', () => {
-  it('scene、project、showPc をそのまま開ける。project は PHONE_NOTICE_TEXT_MAX 字で切る', async () => {
+  it('scene、project、showPc をそのまま開ける。project は PHONE_NOTICE_PROJECT_MAX 字で切る', async () => {
     const key = keyBytes(1);
-    const long = 'p'.repeat(PHONE_NOTICE_TEXT_MAX + 5);
+    const long = 'p'.repeat(PHONE_NOTICE_PROJECT_MAX + 5);
     for (const scene of PHONE_NOTICE_SCENES) {
       const back = await openPhoneNotice(key, await sealPhoneNotice(key, 1, { ...notice, scene, project: long, showPc: true }));
-      expect(back).toEqual({ ...notice, scene, project: 'p'.repeat(PHONE_NOTICE_TEXT_MAX), showPc: true });
+      expect(back).toEqual({ ...notice, scene, project: 'p'.repeat(PHONE_NOTICE_PROJECT_MAX), showPc: true });
     }
   });
 

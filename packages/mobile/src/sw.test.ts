@@ -18,11 +18,13 @@ type Win = { url: string; focused: boolean; messages: unknown[]; focus: () => Pr
 /** 出ている通知（getNotifications が返すもの）。close で外れる。 */
 type Live = { title: string; data: unknown; close: () => void };
 
-function boot(windows: Win[] = [], o: { noGet?: boolean; closeIgnored?: boolean } = {}) {
+function boot(windows: Win[] = [], o: { noGet?: boolean; closeIgnored?: boolean; hangGet?: boolean } = {}) {
   const handlers: Record<string, (e: unknown) => void> = {};
   const shown: Shown[] = [];
   const opened: string[] = [];
   const live: Live[] = [];
+  /** 呼ばれた順（show と get）。 */
+  const calls: string[] = [];
   const add = (title: string, data: unknown): Live => {
     const n: Live = { title, data, close: () => { if (!o.closeIgnored) live.splice(live.indexOf(n), 1); } };
     live.push(n);
@@ -38,10 +40,19 @@ function boot(windows: Win[] = [], o: { noGet?: boolean; closeIgnored?: boolean 
     crypto: globalThis.crypto,
     registration: {
       showNotification: async (title: string, options: NotificationOptions) => {
+        calls.push('show');
         shown.push({ title, options });
         add(title, options.data);
       },
-      ...(o.noGet ? {} : { getNotifications: async () => [...live] }),
+      ...(o.noGet
+        ? {}
+        : {
+            getNotifications: (): Promise<Live[]> => {
+              calls.push('get');
+              // 固まる端末：いつまでも答えない。
+              return o.hangGet ? new Promise(() => {}) : Promise.resolve([...live]);
+            },
+          }),
     },
     clients: {
       claim: async () => undefined,
@@ -53,8 +64,14 @@ function boot(windows: Win[] = [], o: { noGet?: boolean; closeIgnored?: boolean 
     },
   };
   new Function('self', code)(self);
-  return { handlers, shown, opened, live, add };
+  return { handlers, shown, opened, live, add, calls };
 }
+
+/** 通知の data から、通知ごとの印（nid）を除いたもの。 */
+const dataOf = (s: Shown): unknown => {
+  const { nid: _nid, ...rest } = (s.options.data ?? {}) as Record<string, unknown>;
+  return rest;
+};
 
 /** push の出来事を渡して、waitUntil に渡された仕事が終わるまで待つ。 */
 async function push(h: ReturnType<typeof boot>, text: string | null): Promise<void> {
@@ -95,7 +112,7 @@ describe('sw.js の push', () => {
     expect(h.shown[0]!.title).toBe('【入力待ち】会話 a');
     // 場面の欄が無い古い PC の入力待ちは、今までどおり PC の名前を出す。
     expect(h.shown[0]!.options.body).toBe('入力待ちです\npc-a');
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
   });
 
   it('生の 32 バイトで封じても、取り出せない鍵で開ける', async () => {
@@ -154,7 +171,7 @@ describe('sw.js の push', () => {
     await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: 'テストが通りました', count: 3 })));
     expect(h.shown[0]!.title).toBe('会話 a');
     expect(h.shown[0]!.options.body).toBe('テストが通りました');
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
   });
 
   it('kind が waiting で body があれば、問いの文を本文にする', async () => {
@@ -203,7 +220,7 @@ describe('sw.js の push', () => {
     expect(h.shown).toHaveLength(1);
     expect(h.shown[0]!.title).toBe('hangar');
     expect(h.shown[0]!.options.body).toBe(GENERIC);
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: null });
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: null });
   });
 
   it('通知の deviceId を、押したときのために data に持つ', async () => {
@@ -211,7 +228,7 @@ describe('sw.js の push', () => {
     await savePhoneKey(1, key);
     const h = boot();
     await push(h, await sealPhoneNotice(key, 1, notice({ deviceId: 'pc-1' })));
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: 's-1', deviceId: 'pc-1', pcName: 'pc-a' });
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: 's-1', deviceId: 'pc-1', pcName: 'pc-a' });
   });
 
   it('同じ会話の知らせは tag で重ね、鳴らし直す', async () => {
@@ -231,7 +248,7 @@ describe('sw.js の push', () => {
     const h = boot();
     await push(h, sealed);
     expect(h.shown[0]!.title).toBe(`【入力待ち】${opened.title} ほか 1 件`);
-    expect(h.shown[0]!.options.data).toEqual({ sessionId: opened.sessionId, pcName: 'pc-c' });
+    expect(dataOf(h.shown[0]!)).toEqual({ sessionId: opened.sessionId, pcName: 'pc-c' });
   });
 });
 
@@ -332,6 +349,35 @@ describe('sw.js の同じ会話の通知の束ね（iOS は tag で置き換え�
     await push(stuck, await sealPhoneNotice(key, 1, notice()));
     expect(stuck.shown).toHaveLength(2);
     expect((await loadNoticeLog()).at(-1)).toMatchObject({ ev: 'push', same: 1, left: 1, get: true });
+  });
+
+  it('通知を先に出し、そのあとで出ている通知を数える（数えるのを待って出し遅れない）', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice()));
+    expect(h.calls[0]).toBe('show');
+    expect(h.calls).toContain('get');
+  });
+
+  it('getNotifications が固まっても通知は出し、後始末は 2 秒で切り上げる', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot([], { hangGet: true });
+    const t0 = Date.now();
+    await push(h, await sealPhoneNotice(key, 1, notice()));
+    expect(h.shown).toHaveLength(1);
+    expect(Date.now() - t0).toBeLessThan(3_500);
+  });
+
+  it('新しい通知は、同じ会話でも閉じない（通知ごとの印で見分ける）', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice()));
+    await push(h, await sealPhoneNotice(key, 1, notice()));
+    expect(h.live).toHaveLength(1);
+    expect((h.live[0]!.data as { nid?: unknown }).nid).toBe((h.shown[1]!.options.data as { nid?: unknown }).nid);
   });
 
   it('記録は新しい 20 件だけ持つ', async () => {

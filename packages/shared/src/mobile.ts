@@ -324,6 +324,11 @@ export const PHONE_NOTICE_SCENES = ['done', 'ask', 'progress', 'input', 'permiss
 export type PhoneNoticeScene = (typeof PHONE_NOTICE_SCENES)[number];
 /** 通知の題と PC の名前の字数の上限。封じる前に切る。 */
 export const PHONE_NOTICE_TEXT_MAX = 120;
+/**
+ * 通知のプロジェクトの名前の字数の上限。封じる前に切る。
+ * 全部の欄を 4 バイト文字で最大にしても、封じた文字列が PHONE_NOTICE_SEALED_MAX に収まる長さにしてある（120 字だと 3,153 字になり超えた）。
+ */
+export const PHONE_NOTICE_PROJECT_MAX = 40;
 /** 通知の会話の ID の字数の上限。 */
 export const PHONE_NOTICE_ID_MAX = 128;
 /**

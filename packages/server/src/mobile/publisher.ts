@@ -4,6 +4,7 @@ import { CloudError, type CloudClient } from '../sync/client.ts';
 import type { Timers } from '../sync/engine.ts';
 import type { PhoneKey } from '../sync/keyring.ts';
 import type { PhoneKeySource } from '../sync/phoneKeys.ts';
+import type { PhoneViewing } from './phoneViewing.ts';
 
 /** 変化のあと、まとめて書くまでの待ち。 */
 export const FEED_DEBOUNCE_MS = 2_000;
@@ -40,10 +41,15 @@ export type MobileFeedPublisherDeps = {
    */
   hasPhones: () => boolean;
   /**
-   * その会話をいま開いているか（スマホの会話のページ、どちらかの PC の画面）。真の会話にはスマホへの通知を送らない。
-   * 開いている間は返答がその場で見えているからである。判定は送る時点で行う。省くと、どの会話も開いていない扱い。
+   * どちらかの PC の画面でその会話を見ているか（live/viewing.ts の isViewing。印には期限がある）。真の会話にはスマホへの通知を送らない。
+   * 見ている間は返答がその場で見えているからである。判定は送る時点で行う。省くと、どの会話も見ていない扱い。
    */
   viewing?: (sessionId: string) => boolean;
+  /**
+   * スマホでその会話の tail が残っているか（mobile/phoneViewing.ts）。
+   * tail はページを離れた後も最大 25 秒ほど残るので、真でも捨てずに保留し、whenGone（tail が切れた）で判定し直す。
+   */
+  phoneViewing?: Pick<PhoneViewing, 'has' | 'whenGone'>;
   /** つないだ PC が 2 台以上か。真なら通知の本文に PC の名前を出させる（showPc）。省くと 1 台の扱い。 */
   manyPcs?: () => boolean;
   /** 今の時刻。既定は Date.now。 */
@@ -68,6 +74,9 @@ const noteNoticeError = (e: unknown): void => {
   const status = (e as { status?: unknown } | null)?.status;
   console.error('[mobile] could not send the phone notice', e instanceof Error ? e.constructor.name : typeof e, typeof status === 'number' ? status : '');
 };
+
+/** まとめを待っている未読の知らせ 1 通分。 */
+type PendingUnread = { title: string; text: string; n: number; scene?: UnreadScene; project?: string };
 
 /** 未読の知らせの場面（notify_user の kind）。 */
 export type UnreadScene = Extract<PhoneNoticeScene, 'done' | 'ask' | 'progress'>;
@@ -119,7 +128,11 @@ export class MobileFeedPublisher {
   private lastWaiting: Set<string> | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   /** まとめを待っている未読の知らせ。会話の ID ごとに、題、最後の文、回数。 */
-  private pendingUnread = new Map<string, { title: string; text: string; n: number; scene?: UnreadScene; project?: string }>();
+  private pendingUnread = new Map<string, PendingUnread>();
+  /** スマホで開いている間、保留している入力待ちの会話。 */
+  private readonly heldWaiting = new Set<string>();
+  /** 最後に書けた素。保留した入力待ちを判定し直すのに使う。 */
+  private lastFeed: MobileFeed | null = null;
   private unreadTimer: ReturnType<typeof setTimeout> | null = null;
   /** 最後に書けた素の PC の名前。未読の通知の pcName に入れる（まだ書けていなければ空）。 */
   private pcName = '';
@@ -148,7 +161,11 @@ export class MobileFeedPublisher {
     if (this.stopped) return;
     const prev = this.pendingUnread.get(n.sessionId);
     this.pendingUnread.set(n.sessionId, { title: n.title, text: n.text, n: (prev?.n ?? 0) + 1, ...(n.scene ? { scene: n.scene } : {}), ...(n.project ? { project: n.project } : {}) });
-    if (this.unreadTimer) return;
+    this.scheduleUnread();
+  }
+
+  private scheduleUnread(): void {
+    if (this.unreadTimer || this.stopped) return;
     this.unreadTimer = this.deps.timers.setTimeout(() => { this.unreadTimer = null; void this.sendUnread(); }, UNREAD_COALESCE_MS);
     this.unreadTimer.unref?.();
   }
@@ -165,6 +182,10 @@ export class MobileFeedPublisher {
       for (const [sessionId, u] of batch) {
         if (this.stopped) return;
         if (sessionId && this.deps.viewing?.(sessionId)) continue;
+        if (sessionId && this.phoneOpen(sessionId)) {
+          this.holdUnread(sessionId, u);
+          continue;
+        }
         const sealed = await sealPhoneNotice(key.key, key.epoch, {
           title: u.title, pcName: this.pcName, sessionId, count: u.n, kind: 'unread', body: u.text, deviceId: this.deps.deviceId,
           ...(u.scene ? { scene: u.scene } : {}), ...projectOf(u.project, u.title), showPc: this.showPc(),
@@ -279,8 +300,46 @@ export class MobileFeedPublisher {
     await put(sealed, key.epoch);
     this.lastHash = hash;
     this.lastWrittenAt = now;
+    this.lastFeed = feed;
     await this.noticeNew(feed, key);
     return 'written';
+  }
+
+  /** スマホでその会話の tail が残っているか。倒れたら、開いていない扱い（送る）。 */
+  private phoneOpen(sessionId: string): boolean {
+    try {
+      return this.deps.phoneViewing?.has(sessionId) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** 入力待ちの知らせを、tail が切れるまで保留する。同じ会話は 1 つだけ待つ。切れたら、最後に書けた素で判定し直す。 */
+  private holdWaiting(sessionId: string): void {
+    if (this.heldWaiting.has(sessionId) || !this.deps.phoneViewing) return;
+    this.heldWaiting.add(sessionId);
+    this.deps.phoneViewing.whenGone(sessionId, () => {
+      this.heldWaiting.delete(sessionId);
+      if (this.stopped) return;
+      const run = this.chain.then(async () => {
+        const feed = this.lastFeed;
+        if (!feed || this.stopped) return;
+        const key = await this.deps.phoneKeys.current();
+        if (key && !this.stopped) await this.noticeNew(feed, key);
+      });
+      this.chain = run.catch(() => undefined);
+    });
+  }
+
+  /** 未読の知らせを、tail が切れるまで保留する。切れたら、まとめの待ちに戻して判定し直す（その間に来た同じ会話の知らせと 1 通にする）。 */
+  private holdUnread(sessionId: string, u: PendingUnread): void {
+    if (!this.deps.phoneViewing) return;
+    this.deps.phoneViewing.whenGone(sessionId, () => {
+      if (this.stopped) return;
+      const cur = this.pendingUnread.get(sessionId);
+      this.pendingUnread.set(sessionId, cur ? { ...cur, n: cur.n + u.n } : u);
+      this.scheduleUnread();
+    });
   }
 
   /** 通知の本文に PC の名前を出すか。倒れたら出さない。 */
@@ -296,10 +355,17 @@ export class MobileFeedPublisher {
   private async noticeNew(feed: MobileFeed, key: PhoneKey): Promise<void> {
     const waiting = waitingOf(feed);
     const prev = this.lastWaiting;
-    this.lastWaiting = new Set(waiting.map((l) => l.sessionId));
-    if (prev === null) return;
-    // 開いている会話は、入ったことを覚えたうえで（閉じた後に同じ待ちで鳴らさない）知らせから外す。
-    const fresh = waiting.filter((l) => !prev.has(l.sessionId) && !this.deps.viewing?.(l.sessionId)).sort((a, b) => a.statusAt - b.statusAt || a.sessionId.localeCompare(b.sessionId));
+    if (prev === null) {
+      this.lastWaiting = new Set(waiting.map((l) => l.sessionId));
+      return;
+    }
+    const entered = waiting.filter((l) => !prev.has(l.sessionId));
+    // PC の画面で見ている会話は、入ったことを覚えたうえで（閉じた後に同じ待ちで鳴らさない）知らせから外す。
+    // スマホで開いている会話は、もう見ていないことがあるので、覚えずに保留し、tail が切れたら判定し直す（holdWaiting）。
+    const held = new Set(entered.filter((l) => !this.deps.viewing?.(l.sessionId) && this.phoneOpen(l.sessionId)).map((l) => l.sessionId));
+    this.lastWaiting = new Set(waiting.map((l) => l.sessionId).filter((id) => !held.has(id)));
+    for (const id of held) this.holdWaiting(id);
+    const fresh = entered.filter((l) => !held.has(l.sessionId) && !this.deps.viewing?.(l.sessionId)).sort((a, b) => a.statusAt - b.statusAt || a.sessionId.localeCompare(b.sessionId));
     const first = fresh[0];
     if (!first || this.stopped) return;
     try {
