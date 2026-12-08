@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isAgentKind, sealPeerLaunch, type PeerDeviceDto, type PeerLaunchBody, type PeerLaunchOutcomeDto, type PeerLaunchRefusal, type PeerLaunchRequest } from '@agent-hangar/shared';
+import { isAgentKind, MOBILE_IMAGE_MAX_BYTES, PEER_LAUNCH_IMAGES_MAX, sealPeerChatBlob, sealPeerLaunch, type MobileImageRef, type PeerDeviceDto, type PeerKeyring, type PeerLaunchBody, type PeerLaunchOutcomeDto, type PeerLaunchRefusal, type PeerLaunchRequest, type PeerRoute } from '@agent-hangar/shared';
 import { readPeerStatuses } from '../config/deviceStatus.ts';
 import type { Db } from '../db/open.ts';
 import { defaultLanguage, type GetLanguage } from '../i18n/language.ts';
@@ -68,6 +68,39 @@ function check(b: PeerLaunchBody): void {
 
 export type ScreenLaunchDeps = { db: Db; deviceId: string; peer: PeerCallDeps; language?: GetLanguage };
 
+/**
+ * 添付の画像を読み、封をして /peer/blobs/<頼みの ID>/<n> に置く。画像が無ければ何もしない。
+ * 接続先が画像を受け取れない版（様子に launch_images が無い）なら、黙って落とさずに断る（古い版は画像を読み捨てるため）。
+ * 読めない添付（保存先の外、画像でない、大きすぎる）と、枚数の超過も断る。
+ */
+async function placeImages(deps: ScreenLaunchDeps, body: PeerLaunchBody, peer: PeerDeviceStatus, route: PeerRoute, ring: PeerKeyring): Promise<{ images: MobileImageRef[] } | { refused: PeerLaunchOutcomeDto }> {
+  const refs = Array.isArray(body.images) ? body.images : [];
+  if (refs.length === 0) return { images: [] };
+  const lang = deps.language ?? defaultLanguage;
+  const refused = (reason: PeerCallRefusal | PeerLaunchRefusal, message: string) => ({ refused: { status: 'refused' as const, reason, message } });
+  if (peer.status?.launch_images !== true) return refused('device-outdated', render(lang(), peerRefusalMessage('device-outdated', peer.name, deps.peer)));
+  const put = deps.peer.images?.putBlob() ?? null;
+  if (!deps.peer.images || !put) return refused('worker-outdated', render(lang(), peerRefusalMessage('worker-outdated', peer.name, deps.peer)));
+  const unsupported = () => refused('image-missing', render(lang(), msg('mcp.peer.screenImagesUnsupported', { device: peer.name, max: PEER_LAUNCH_IMAGES_MAX })));
+  if (refs.length > PEER_LAUNCH_IMAGES_MAX) return unsupported();
+  const read: { bytes: Uint8Array; mime: MobileImageRef['mime'] }[] = [];
+  for (const ref of refs) {
+    const img = typeof ref === 'string' ? deps.peer.images.readImage(ref) : null;
+    if (!img || img.bytes.byteLength === 0 || img.bytes.byteLength > MOBILE_IMAGE_MAX_BYTES) return unsupported();
+    read.push(img);
+  }
+  const images: MobileImageRef[] = [];
+  for (const [n, img] of read.entries()) {
+    try {
+      await put(route.requestId, n, route.to, await sealPeerChatBlob(ring, route, n, img.bytes));
+    } catch (e) {
+      return refused('launch-failed', screenRefusalText(lang(), { device: peer.name, reason: 'launch-failed', detail: e instanceof Error ? e.message : String(e) }));
+    }
+    images.push({ n, mime: img.mime, bytes: img.bytes.byteLength });
+  }
+  return { images };
+}
+
 export async function launchFromScreen(deps: ScreenLaunchDeps, body: PeerLaunchBody): Promise<PeerLaunchOutcomeDto> {
   check(body);
   const lang = deps.language ?? defaultLanguage;
@@ -95,13 +128,20 @@ export async function launchFromScreen(deps: ScreenLaunchDeps, body: PeerLaunchB
   const route = choosePeerRoute(peer, deps.peer, now);
   if ('refuse' in route) return refuse(route.refuse, peer.name, render(lang(), peerRefusalMessage(route.refuse, peer.name, deps.peer)));
   const requestId = (deps.peer.newId ?? randomUUID)();
+  // 頼みの封と画像の封は同じ世代の鍵で封じる（途中で世代が変わっても食い違わない）。
+  const ring = await route.ring();
+  const keys = ring.current();
+  const fixed: PeerKeyring = { current: () => keys, at: (n) => ring.at(n) };
+  const placed = await placeImages(deps, body, peer, { requestId, from: deps.deviceId, to: peer.device_id }, fixed);
+  if ('refused' in placed) return placed.refused;
   const req: PeerLaunchRequest = {
     v: 1, createdAt: now, parentSessionId: SCREEN_CALLER, projectId: body.scratch ? null : body.projectId, scratch: body.scratch, agent: body.agent,
     account, permissionMode: body.agent === 'opencode' ? '' : str(body.permissionMode) ?? '', model: str(body.model) ?? '', prompt: str(body.prompt) ?? '',
     ...(str(body.effort) && body.agent !== 'opencode' ? { effort: str(body.effort)! } : {}), ...(str(body.mode) ? { mode: str(body.mode)! } : {}),
     ...(body.autoApprove === true ? { autoApprove: true } : {}), ...(str(body.name) ? { name: str(body.name)! } : {}),
+    ...(placed.images.length > 0 ? { images: placed.images } : {}),
   };
-  const sealed = await sealPeerLaunch(await route.ring(), { requestId, from: deps.deviceId, to: peer.device_id }, req);
+  const sealed = await sealPeerLaunch(fixed,{ requestId, from: deps.deviceId, to: peer.device_id }, req);
   await route.api.put({ id: requestId, to: peer.device_id, sealed, from: deps.deviceId });
   recordPeerRequest(deps.db, { requestId, to: peer.device_id, callerSessionId: SCREEN_CALLER, now });
   return { status: 'requested', requestId, device: peer.name };

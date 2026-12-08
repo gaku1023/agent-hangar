@@ -40,6 +40,16 @@ export type PeerCallDeps = {
   version?: string;
   /** 頼みの ID の作り方。既定は randomUUID。 */
   newId?: () => string;
+  /**
+   * 画面からの起動に添えた画像の扱い（新規ダイアログの添付）。
+   * readImage は保存先（drops）の画像を読む（peer/chat/viewImage.ts の readDropImage）。
+   * putBlob は封をした画像を /peer/blobs に置く（Worker の互換の版 11 から）。置けない Worker や同期の無いときは null を返す。
+   * どちらかを渡さない組み立てでは、画像つきの起動を断る。
+   */
+  images?: {
+    readImage(ref: string): { bytes: Uint8Array; mime: 'image/jpeg' | 'image/png' | 'image/webp' } | null;
+    putBlob(): ((askId: string, n: number, to: string, sealed: Uint8Array) => Promise<void>) | null;
+  };
 };
 
 /** list_devices の 1 行の素。 */

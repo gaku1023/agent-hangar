@@ -219,7 +219,13 @@ describe('PC どうしの封', () => {
     const ring = await ringOf({ 1: randomEpochKey() }, 1);
     const k = ring.current().peer;
     const wrap = async (aad: string, v: unknown) => `1.${toBase64Url(await sealJson(k, aad, v))}`;
-    const badReqs: unknown[] = [null, [], { ...request, v: 2 }, { ...request, agent: 'gpt' }, { ...request, prompt: 1 }, { ...request, projectId: 3 }, { ...request, autoApprove: 'yes' }];
+    const badReqs: unknown[] = [null, [], { ...request, v: 2 }, { ...request, agent: 'gpt' }, { ...request, prompt: 1 }, { ...request, projectId: 3 }, { ...request, autoApprove: 'yes' },
+      // 添えた画像は、並び、番号、種類、枚数（4 枚まで）を検める。
+      { ...request, images: {} }, { ...request, images: [{ n: -1, mime: 'image/png', bytes: 1 }] }, { ...request, images: [{ n: 0, mime: 'image/gif', bytes: 1 }] },
+      { ...request, images: [0, 1, 2, 3, 4].map((n) => ({ n, mime: 'image/png', bytes: 1 })) }];
+    // 形の合う画像は通り、知らない欄は落とす。
+    const withImages = { ...request, images: [{ n: 0, mime: 'image/png' as const, bytes: 10 }, { n: 3, mime: 'image/webp' as const, bytes: 20 }] };
+    expect(await openPeerLaunch(ring, route, await wrap(aadPeerLaunch(1, route), { ...withImages, images: withImages.images.map((i) => ({ ...i, extra: 1 })) }))).toEqual(withImages);
     for (const b of badReqs) await expect(openPeerLaunch(ring, route, await wrap(aadPeerLaunch(1, route), b))).rejects.toBeInstanceOf(E2eOpenError);
     const badAns: unknown[] = [{ ok: true }, { ok: false }, { ok: 'yes', sessionId: 's', title: 't' }];
     for (const b of badAns) await expect(openPeerAnswer(ring, route, await wrap(aadPeerAnswer(1, route), b))).rejects.toBeInstanceOf(E2eOpenError);

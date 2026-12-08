@@ -275,7 +275,8 @@ export function bootHttp(p: {
       }
     },
   });
-  const peerCallOf = (): PeerCallDeps => ({ link: () => (sync.canCarryPeer() ? sync.peerLink() : null), workerOk: () => sync.canCarryPeer(), workerCompat: () => sync.workerCompat(), creator: () => sync.creator(), version: VERSION });
+  const peerCallOf = (): PeerCallDeps => ({ link: () => (sync.canCarryPeer() ? sync.peerLink() : null), workerOk: () => sync.canCarryPeer(), workerCompat: () => sync.workerCompat(), creator: () => sync.creator(), version: VERSION,
+    images: { readImage: (ref) => readDropImage(dropsDir, ref), putBlob: () => { const l = sync.canCarryPeerChat() ? sync.peerChatLink() : null; return l ? l.api.putBlob.bind(l.api) : null; } } });
   const ram = bootRam({ home: home.home, settings: () => settings.current, translator: plamo, voice, isSessionRunning: (id) => p.opencode.serves.get(id) !== null, idleUnload: p.idleUnload });
   // 起動前の準備と翻訳の関門が RAM の上限を見る口。動作中の見回りは server.ts が動かす。
   ramLink.port = ram;

@@ -13,6 +13,8 @@ export const composerKeys = {
   'composer.card.remove': ['name'],
   'composer.card.sending': [],
   'composer.attach.tooLarge': ['name'],
+  'composer.attach.remoteImagesOnly': ['name'],
+  'composer.attach.remoteTooMany': ['max'],
   'composer.attach.failed': ['name', 'reason'],
   'composer.attach.unavailable': [],
   'composer.tool.skill': [],

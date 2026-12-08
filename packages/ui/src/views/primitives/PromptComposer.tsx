@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { PromptCommandDto } from '@agent-hangar/shared';
+import { MOBILE_IMAGE_MAX_BYTES, PEER_LAUNCH_IMAGES_MAX, type PromptCommandDto } from '@agent-hangar/shared';
 import { FILE_DRAG_EVENT, FILE_DROP_EVENT, parseDrag, parseDrop } from '../../runtime/fileDrop.ts';
 import { isComposing } from '../ime.ts';
 import { fitHeight, highlight, place, type Placement } from './listboxModel.ts';
@@ -17,6 +17,10 @@ const POP_MAX_HEIGHT = 300;
 const MAX_HEIGHT = 240;
 /** 添付 1 件の上限。サーバ（prompt/drops.ts の MAX_DROP_BYTES）と同じ。 */
 const MAX_BYTES = 20 * 1024 * 1024;
+/** 別の PC へ送る添付（remote）の上限。サーバが封をして送る画像の上限（shared の MOBILE_IMAGE_MAX_BYTES）と同じ。 */
+const REMOTE_MAX_BYTES = MOBILE_IMAGE_MAX_BYTES;
+/** 別の PC へ送れる添付は PNG・JPEG・WebP の画像だけ（サーバの readDropImage が読む種類）。 */
+const isRemoteImage = (name: string): boolean => /\.(png|jpe?g|webp)$/i.test(name);
 /** @ の問いを送るまでに待つ時間（ms）。 */
 const FILE_DEBOUNCE_MS = 120;
 /** 保存先へ送っている最中の添付。終わっても先の送信が残っている間は、result を持って待つ。 */
@@ -131,6 +135,8 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
   }, [assist, fileQuery, mentionStart, fileProject]);
 
   const picker = useRef<HTMLInputElement>(null);
+  const remoteRef = useRef(props.remote === true);
+  remoteRef.current = props.remote === true;
   // 送っている間に次の添付が来ても取りこぼさないよう、いまの一覧は ref で読む。
   const atts = useRef(props.attachments);
   atts.current = props.attachments;
@@ -167,10 +173,20 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
   };
   const nextId = useRef(0);
 
+  /**
+   * 別の PC へ送る添付（remote）か確かめる。画像の種類、大きさ、枚数の上限（PEER_LAUNCH_IMAGES_MAX）を見て、送れないものは知らせて落とす。
+   * size が null（Rust 側から来たもの）は大きさを見ない（超えていればサーバが断る）。taken はすでに受けた枚数。
+   */
+  const remoteOk = (name: string, size: number | null, taken: number): boolean => {
+    if (!isRemoteImage(name) || (size !== null && size > REMOTE_MAX_BYTES)) { assist.notify(t('composer.attach.remoteImagesOnly', { name })); return false; }
+    if (taken >= PEER_LAUNCH_IMAGES_MAX) { assist.notify(t('composer.attach.remoteTooMany', { max: PEER_LAUNCH_IMAGES_MAX })); return false; }
+    return true;
+  };
+
   /** 貼り付け、ブラウザでのドロップ、添付ボタンのどれも、ここで保存先へ送る。 */
   const send = (files: File[]) => {
-    if (props.remote) return;
     for (const f of files) {
+      if (props.remote && !remoteOk(f.name, f.size, atts.current.length + queue.current.length)) continue;
       if (f.size > MAX_BYTES) { assist.notify(t('composer.attach.tooLarge', { name: f.name })); continue; }
       const id = nextId.current++;
       setQueue([...queue.current, { id, name: f.name }]);
@@ -205,7 +221,14 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
       if (!d || !box.current) return;
       const hit = document.elementFromPoint(d.x, d.y);
       if (!hit || !box.current.contains(hit)) return;
-      add(d.paths.map(attachmentFromPath));
+      let got = d.paths.map(attachmentFromPath);
+      // 別の PC へ送るときは、送れる画像だけを受ける（効果は 1 度しか組まないので、remote は ref で読む）。
+      if (remoteRef.current) {
+        const kept: Attachment[] = [];
+        for (const a of got) if (remoteOk(a.name, a.size, atts.current.length + queue.current.length + kept.length)) kept.push(a);
+        got = kept;
+      }
+      add(got);
       ta.current?.focus();
     };
     window.addEventListener(FILE_DRAG_EVENT, onDrag);
@@ -401,8 +424,8 @@ export function PromptComposer(props: { id: string; value: string; onChange: (va
         <div className="pc-tools">
           <button type="button" className="pc-tool" onMouseDown={(e) => e.preventDefault()} onClick={() => startTrigger('/')}><span className="pc-tool-key" aria-hidden="true">/</span>{t('composer.tool.skill')}</button>
           {!props.remote && <button type="button" className="pc-tool" disabled={props.projectId === null} title={props.projectId === null ? t('composer.tool.fileNeedsProject') : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => startTrigger('@')}><span className="pc-tool-key" aria-hidden="true">@</span>{t('composer.tool.file')}</button>}
-          {!props.remote && <button type="button" className="pc-tool" title={t('composer.tool.pasteHint', { keys: keyLabel('⌘V') })} onClick={() => picker.current?.click()}><Icon name="attach" />{t('composer.tool.attach')}</button>}
-          <input ref={picker} type="file" multiple hidden data-testid="pc-picker" onChange={(e) => { send([...(e.target.files ?? [])]); e.target.value = ''; }} />
+          <button type="button" className="pc-tool" title={t('composer.tool.pasteHint', { keys: keyLabel('⌘V') })} onClick={() => picker.current?.click()}><Icon name="attach" />{t('composer.tool.attach')}</button>
+          <input ref={picker} type="file" multiple hidden accept={props.remote ? 'image/png,image/jpeg,image/webp' : undefined} data-testid="pc-picker" onChange={(e) => { send([...(e.target.files ?? [])]); e.target.value = ''; }} />
         </div>
         {open && createPortal(
           <div ref={pop} className="listbox-pop pc-pop" data-up={pos?.up ? 'true' : undefined}

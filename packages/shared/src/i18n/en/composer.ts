@@ -14,6 +14,8 @@ export const composerEn: AreaDictionary<typeof composerKeys> = {
   'composer.card.remove': 'Remove {name}',
   'composer.card.sending': 'Sending',
   'composer.attach.tooLarge': '{name} is over 20 MB and cannot be attached',
+  'composer.attach.remoteImagesOnly': 'Cannot send {name} to another PC. Only PNG, JPEG and WebP images up to 5 MB can be sent',
+  'composer.attach.remoteTooMany': 'Up to {max} images can be sent to another PC',
   'composer.attach.failed': 'Could not attach {name} ({reason})',
   'composer.attach.unavailable': 'Attachments are not available',
   'composer.tool.skill': 'Skills',

@@ -88,6 +88,7 @@ export function collectDeviceStatus(s: StatusSources): DeviceStatus {
     ...(tailnetIps.length > 0 ? { tailnet_ips: tailnetIps } : {}),
     peer_chat_agents: [...PEER_CHAT_AGENT_PROVIDERS],
     ...(s.acceptsLaunch?.() === false ? { accepts_launch: false as const } : {}),
+    launch_images: true,
   };
 }
 

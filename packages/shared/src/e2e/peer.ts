@@ -18,6 +18,7 @@
 
 import { isAgentKind, type AgentKind } from '../agents.ts';
 import { launchPrepAskOf, prepChoiceOf, type LaunchPrepAsk, type LaunchPrepChoice } from '../launchPrep.ts';
+import { MOBILE_IMAGES_PER_LAUNCH, type MobileImageRef } from '../mobile.ts';
 import { fromBase64Url, toBase64Url } from './bytes.ts';
 import type { EpochKeys } from './keys.ts';
 import { E2eOpenError, openJson, sealJson } from './seal.ts';
@@ -88,13 +89,35 @@ export type PeerLaunchRequest = {
   prepAsk?: LaunchPrepAsk;
   prepChoice?: LaunchPrepChoice;
   prepCancel?: boolean;
+  /**
+   * 起動の文に添える画像（新規ダイアログの添付）。launch のときだけ使う。
+   * 画像は頼んだ PC が会話の送信と同じ封（sealPeerChatBlob、宛先は頼みの ID）で /peer/blobs/<頼みの ID>/<n> に置く。
+   * 頼まれた PC は取って開き、drops に置いて、パスを文の末尾に足して起動する。
+   * 知らない古い PC は読み捨てるので、頼んだ PC は相手の様子の launch_images を見てから載せる。
+   */
+  images?: MobileImageRef[];
 };
+
+/** 起動の頼みに添えられる画像の枚数の上限（スマホの起動と同じ）。 */
+export const PEER_LAUNCH_IMAGES_MAX = MOBILE_IMAGES_PER_LAUNCH;
+const IMAGE_MIMES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** 画像の参照の並びを読む。形が違えば null。 */
+function readLaunchImages(v: unknown): MobileImageRef[] | null {
+  if (!Array.isArray(v) || v.length > PEER_LAUNCH_IMAGES_MAX) return null;
+  const out: MobileImageRef[] = [];
+  for (const r of v) {
+    if (!isObj(r) || !isNat(r.n) || r.n >= PEER_LAUNCH_IMAGES_MAX || !isStr(r.mime) || !IMAGE_MIMES.has(r.mime) || !isNat(r.bytes)) return null;
+    out.push({ n: r.n, mime: r.mime as MobileImageRef['mime'], bytes: r.bytes });
+  }
+  return out;
+}
 
 export const PEER_LAUNCH_OPS = ['launch', 'send', 'stop', 'wake', 'login', 'login-code', 'login-cancel', 'prep-ask', 'prep-answer'] as const;
 export type PeerLaunchOp = (typeof PEER_LAUNCH_OPS)[number];
 
 /** 頼まれた PC が起動を断る理由（計画の断る理由のうち、頼まれた PC が決めるもの）。 */
-export const PEER_LAUNCH_REFUSALS = ['project-missing', 'account-missing', 'account-logged-out', 'agent-missing', 'depth-exceeded', 'bad-payload', 'expired', 'launch-failed', 'not-spawned-by-caller', 'refused-by-setting', 'code-rejected', 'code-mismatch', 'login-not-running', 'prep-cancelled'] as const;
+export const PEER_LAUNCH_REFUSALS = ['project-missing', 'account-missing', 'account-logged-out', 'agent-missing', 'depth-exceeded', 'bad-payload', 'expired', 'launch-failed', 'not-spawned-by-caller', 'refused-by-setting', 'code-rejected', 'code-mismatch', 'login-not-running', 'prep-cancelled', 'image-missing'] as const;
 export type PeerLaunchRefusal = (typeof PEER_LAUNCH_REFUSALS)[number];
 
 /** 頼みへの答え（封の中身）。 */
@@ -143,6 +166,7 @@ const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 const isSeq = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 1;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const optStr = (v: unknown): boolean => v === undefined || isStr(v);
+const isNat = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
 function checkRoute(r: PeerRoute): void {
   if (!r || !isStr(r.requestId) || !isStr(r.from) || !isStr(r.to) || !r.requestId || !r.from || !r.to) throw new TypeError('頼みの宛先の形が違います');
@@ -153,7 +177,8 @@ function isRequest(v: unknown): v is PeerLaunchRequest {
   if (!(v.projectId === null || isStr(v.projectId)) || !isAgentKind(v.agent)) return false;
   if (!isStr(v.account) || !isStr(v.permissionMode) || !isStr(v.model) || !isStr(v.prompt)) return false;
   return optStr(v.effort) && optStr(v.mode) && optStr(v.name) && optStr(v.callerAccount) && (v.spawnedRemotely === undefined || typeof v.spawnedRemotely === 'boolean') && (v.autoApprove === undefined || typeof v.autoApprove === 'boolean') && (v.silent === undefined || typeof v.silent === 'boolean') && (v.op === undefined || (isStr(v.op) && (PEER_LAUNCH_OPS as readonly string[]).includes(v.op))) && optStr(v.targetSessionId) && optStr(v.loginUrl)
-    && optStr(v.prepFor) && (v.prepAsk === undefined || launchPrepAskOf(v.prepAsk) !== null) && (v.prepChoice === undefined || isObj(v.prepChoice)) && (v.prepCancel === undefined || typeof v.prepCancel === 'boolean');
+    && optStr(v.prepFor) && (v.prepAsk === undefined || launchPrepAskOf(v.prepAsk) !== null) && (v.prepChoice === undefined || isObj(v.prepChoice)) && (v.prepCancel === undefined || typeof v.prepCancel === 'boolean')
+    && (v.images === undefined || readLaunchImages(v.images) !== null);
 }
 
 function pickRequest(v: PeerLaunchRequest): PeerLaunchRequest {
@@ -183,6 +208,7 @@ function pickRequest(v: PeerLaunchRequest): PeerLaunchRequest {
   if (v.prepAsk !== undefined) out.prepAsk = launchPrepAskOf(v.prepAsk)!;
   if (v.prepChoice !== undefined) out.prepChoice = prepChoiceOf(v.prepChoice);
   if (v.prepCancel !== undefined) out.prepCancel = v.prepCancel;
+  if (v.images !== undefined) out.images = readLaunchImages(v.images)!;
   return out;
 }
 

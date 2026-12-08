@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deriveEpochKeys, openPeerLaunch, randomEpochKey, type DeviceStatus, type PeerKeyring, type PeerLaunchApi, type PeerLaunchBody } from '@agent-hangar/shared';
+import { deriveEpochKeys, openPeerChatBlob, openPeerLaunch, randomEpochKey, type DeviceStatus, type PeerKeyring, type PeerLaunchApi, type PeerLaunchBody } from '@agent-hangar/shared';
 import { openDb, type Db } from '../db/open.ts';
 import { upsertShared } from '../db/shared.ts';
 import { FakeCloudClient } from '../../test/fake-cloud.ts';
@@ -138,5 +138,61 @@ describe('起動を受けない PC', () => {
     expect((await a.peerLaunch.outbox(0)).launches).toHaveLength(0);
     putPeer({ status: { ...status(), accepts_launch: false }, lastSeen: NOW - PEER_ONLINE_MS - 1 });
     expect(listPeersForScreen(db, ME, peer, NOW)[0]!.state).toBe('offline');
+  });
+});
+
+describe('添付の画像', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  let puts: { askId: string; n: number; to: string; sealed: Uint8Array }[];
+  let canPut: boolean;
+  const withImages = () => {
+    puts = [];
+    canPut = true;
+    peer = {
+      ...peer,
+      images: {
+        readImage: (ref) => (ref.endsWith('.png') ? { bytes: PNG, mime: 'image/png' } : null),
+        putBlob: () => (canPut ? async (askId, n, to, sealed) => { puts.push({ askId, n, to, sealed }); } : null),
+      },
+    };
+    putPeer({ status: status({ launch_images: true }) });
+  };
+
+  it('画像を封じて頼みの ID の下に置き、頼みに images を載せる。接続先は同じ封を開ける', async () => {
+    withImages();
+    const r = await run(body({ images: ['/h/drops/1-0-a.png', '/h/drops/1-1-b.png'] }));
+    expect(r).toEqual({ status: 'requested', requestId: 'req-1', device: 'Mac' });
+    expect(puts.map((p) => [p.askId, p.n, p.to])).toEqual([['req-1', 0, PEER], ['req-1', 1, PEER]]);
+    const route = { requestId: 'req-1', from: ME, to: PEER };
+    expect(await openPeerChatBlob(ring, route, 1, puts[1]!.sealed)).toEqual(PNG);
+    const put = (await a.asDevice(PEER).wire.pullChanges(0, 10)).peerLaunches ?? [];
+    const opened = await openPeerLaunch(ring, route, put[0]!.sealed);
+    expect(opened.images).toEqual([{ n: 0, mime: 'image/png', bytes: PNG.byteLength }, { n: 1, mime: 'image/png', bytes: PNG.byteLength }]);
+  });
+
+  it('画像を受け取れない版の PC（launch_images が無い）には、黙って落とさず断る。何も置かない', async () => {
+    withImages();
+    putPeer();
+    const r = await run(body({ images: ['/h/drops/1-0-a.png'] }));
+    expect(r).toMatchObject({ status: 'refused', reason: 'device-outdated', message: expect.stringContaining('Mac') });
+    expect(puts).toEqual([]);
+    expect((await a.peerLaunch.outbox(0)).launches).toHaveLength(0);
+  });
+
+  it('読めない添付（画像でない、保存先の外）と、5 枚以上は断る。画像の口が無ければ worker-outdated', async () => {
+    withImages();
+    expect(await run(body({ images: ['/h/drops/1-0-a.log'] }))).toMatchObject({ status: 'refused', reason: 'image-missing', message: expect.stringContaining('PNG・JPEG・WebP') });
+    expect(await run(body({ images: ['1.png', '2.png', '3.png', '4.png', '5.png'] }))).toMatchObject({ status: 'refused', reason: 'image-missing' });
+    canPut = false;
+    expect(await run(body({ images: ['/h/drops/1-0-a.png'] }))).toMatchObject({ status: 'refused', reason: 'worker-outdated' });
+    expect(puts).toEqual([]);
+  });
+
+  it('画像が無ければ、今までどおり images を載せない', async () => {
+    withImages();
+    await run(body());
+    const put = (await a.asDevice(PEER).wire.pullChanges(0, 10)).peerLaunches ?? [];
+    const opened = await openPeerLaunch(ring, { requestId: 'req-1', from: ME, to: PEER }, put[0]!.sealed);
+    expect(opened).not.toHaveProperty('images');
   });
 });

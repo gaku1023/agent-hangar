@@ -9,10 +9,10 @@ import type { Attachment } from './promptComposerModel.ts';
 const cmd = (name: string, uses = 0, source: PromptCommandDto['source'] = 'user', argumentHint: string | null = null): PromptCommandDto => ({ name, description: `${name} の説明`, argumentHint, source, uses });
 const COMMANDS = [cmd('goal', 27, 'user', '<ゴール>'), cmd('find-session', 42), cmd('init', 0, 'builtin'), cmd('grill', 0)];
 
-function Host(props: { projectId?: string | null; onValue?: (v: string) => void; initial?: Attachment[]; onAttachments?: (a: Attachment[]) => void; onPending?: (n: number) => void }) {
+function Host(props: { projectId?: string | null; onValue?: (v: string) => void; initial?: Attachment[]; onAttachments?: (a: Attachment[]) => void; onPending?: (n: number) => void; remote?: boolean }) {
   const [value, setValue] = useState('');
   const [atts, setAtts] = useState<Attachment[]>(props.initial ?? []);
-  return <PromptComposer id="p" value={value} onChange={(v) => { setValue(v); props.onValue?.(v); }} projectId={props.projectId ?? null} attachments={atts} onAttachmentsChange={(a) => { setAtts(a); props.onAttachments?.(a); }} onPendingChange={props.onPending} />;
+  return <PromptComposer id="p" value={value} onChange={(v) => { setValue(v); props.onValue?.(v); }} projectId={props.projectId ?? null} attachments={atts} onAttachmentsChange={(a) => { setAtts(a); props.onAttachments?.(a); }} onPendingChange={props.onPending} remote={props.remote} />;
 }
 async function mount(assist: Partial<PromptAssist> = {}, host: Parameters<typeof Host>[0] = {}) {
   const full: PromptAssist = { ...NO_ASSIST, commands: vi.fn(() => Promise.resolve(COMMANDS)), ...assist };
@@ -783,6 +783,27 @@ describe('PromptComposer の添付', () => {
     await act(async () => {});
     expect(up).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('listitem', { name: '画面 1.png' })).toBeInTheDocument();
+  });
+  it('別の PC へ送る欄（remote）は、PNG・JPEG・WebP の画像だけを送り、ほかは知らせて落とす', async () => {
+    const up = upload();
+    const notify = vi.fn();
+    const { ta } = await mount({ upload: up, notify }, { remote: true });
+    fireEvent.paste(ta, { clipboardData: { files: [png(), new File(['x'], 'server.log')] } });
+    await act(async () => {});
+    expect(up).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith('server.log は別の PC へ送れません。PNG・JPEG・WebP の画像（5 MB まで）のみ対応しています');
+  });
+  it('別の PC へ送る欄は、5 MB を超える画像と、4 枚を超える分を落とす', async () => {
+    const up = upload();
+    const notify = vi.fn();
+    const { ta } = await mount({ upload: up, notify }, { remote: true });
+    const big = new File([new Uint8Array(1)], 'big.png');
+    Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
+    fireEvent.paste(ta, { clipboardData: { files: [big, ...[1, 2, 3, 4, 5].map((n) => new File([new Uint8Array([n])], 's' + n + '.png'))] } });
+    await act(async () => {});
+    expect(up).toHaveBeenCalledTimes(4);
+    expect(notify).toHaveBeenCalledWith('big.png は別の PC へ送れません。PNG・JPEG・WebP の画像（5 MB まで）のみ対応しています');
+    expect(notify).toHaveBeenCalledWith('別の PC へ送れる画像は 4 枚までです');
   });
   it('20 MB を超えるものは送らず、知らせを出す', async () => {
     const up = upload();
