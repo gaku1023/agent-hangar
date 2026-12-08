@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { isPresent, resetPresence } from '../../live/presence.ts';
 import { OsNoticeFeed } from '../../sessions/stopNotices.ts';
 import { createApp } from '../app.ts';
 import { H, testDeps, type TestWorld } from '../testing.ts';
@@ -13,7 +14,7 @@ beforeEach(async () => {
   feed = new OsNoticeFeed();
   app = createApp({ ...t.deps, osNotices: feed });
 });
-afterEach(() => { t.dispose(); });
+afterEach(() => { t.dispose(); resetPresence(); });
 
 describe('GET /api/notify/feed', () => {
   it('初めは今の番号だけを返し、続きは番号の後から返す', async () => {
@@ -36,6 +37,13 @@ describe('GET /api/notify/feed', () => {
     const t0 = Date.now();
     expect((await (await pending).json()).items).toEqual([]);
     expect(Date.now() - t0).toBeLessThan(5000);
+  });
+
+  it('idle（OS の操作の無い時間、ミリ秒）を添えて読むと、この PC の在席を記録する。形の違う値は捨てる', async () => {
+    await app.request('/api/notify/feed?wait=0&idle=abc', { headers: H });
+    expect(isPresent()).toBe(false);
+    await app.request('/api/notify/feed?wait=0&idle=5000', { headers: H });
+    expect(isPresent()).toBe(true);
   });
 
   it('鍵が無ければ断る', async () => {

@@ -22,7 +22,7 @@ const feedOf = (title: string): MobileFeed => ({
   done: [{ sessionId: 's1', projectName: 'project-a', title, oneLiner: null, doneAt: 1 }],
 });
 
-function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKeys?: Pick<PhoneKeySource, 'current'>; hasPhones?: () => boolean } = {}) {
+function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKeys?: Pick<PhoneKeySource, 'current'>; hasPhones?: () => boolean; present?: () => boolean } = {}) {
   const timers = new FakeTimers();
   const client = new FakeCloudClient({ deviceId: 'pc-a', now: () => timers.now, ...(o.minWorkerCompat !== undefined ? { minWorkerCompat: o.minWorkerCompat } : {}) });
   let feed = feedOf('会話 1');
@@ -36,6 +36,7 @@ function setup(o: { canWrite?: () => boolean; minWorkerCompat?: number; phoneKey
     now: () => timers.now,
     canWrite: o.canWrite ?? (() => true),
     hasPhones: o.hasPhones ?? (() => true),
+    ...(o.present ? { present: o.present } : {}),
     onError: (e) => errors.push(e),
   });
   const writes = (): number => client.calls.filter((c) => c.method === 'putMobileFeed').length;
@@ -467,6 +468,41 @@ describe('MobileFeedPublisher の未読の通知（notify_user）', () => {
     expect(await sent(s)).toMatchObject([{ sessionId: 's2', count: 1 }]);
     s.pub.stop();
     await s.timers.advance(UNREAD_COALESCE_MS);
+    expect(s.client.notices).toHaveLength(1);
+  });
+});
+
+describe('MobileFeedPublisher は利用者がこの PC の前にいる間、スマホへ送らない', () => {
+  it('在席の間は未読も入力待ちも送らない。送る時点で見る', async () => {
+    let here = true;
+    const s = setup({ present: () => here });
+    s.pub.noticeUnread({ sessionId: 's1', title: 'A', text: 'x' });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 1));
+    expect(await s.pub.flushNow()).toBe('written');
+    expect(s.client.notices).toHaveLength(0);
+    // 離れた後の新しい知らせは送る。
+    here = false;
+    s.pub.noticeUnread({ sessionId: 's2', title: 'B', text: 'y' });
+    await s.timers.advance(UNREAD_COALESCE_MS);
+    await settle(() => s.client.notices.length === 1);
+  });
+
+  it('在席の間に要対応に入った会話も覚え直し、離れた後に同じ待ちでは鳴らさない', async () => {
+    let here = true;
+    const s = setup({ present: () => here });
+    s.setFeed(withLive([]));
+    await s.pub.flushNow();
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 1));
+    await s.pub.flushNow();
+    here = false;
+    s.setFeed(withLive([liveOf('s1', 'waiting')], 2));
+    await s.pub.flushNow();
+    expect(s.client.notices).toHaveLength(0);
+    s.setFeed(withLive([liveOf('s1', 'waiting'), liveOf('s2', 'waiting')], 3));
+    await s.pub.flushNow();
     expect(s.client.notices).toHaveLength(1);
   });
 });

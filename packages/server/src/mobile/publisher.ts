@@ -39,6 +39,11 @@ export type MobileFeedPublisherDeps = {
    * 偽のあいだは、要対応に新しく入った会話があってもスマホへの通知（POST /notices）を送らない。
    */
   hasPhones: () => boolean;
+  /**
+   * 利用者がこの PC の前にいるか（live/presence.ts、OS の操作の無い時間）。真のあいだはスマホへの通知を送らず、PC の側に任せる。
+   * 判定は送る時点で行い、入力待ちの集合は覚え直す（離れた後に同じ待ちで鳴らさない）。省くと、いない扱い。
+   */
+  present?: () => boolean;
   /** 今の時刻。既定は Date.now。 */
   now?: () => number;
   /** 書き込みの失敗の受け手。既定はログに 1 行。 */
@@ -142,7 +147,7 @@ export class MobileFeedPublisher {
     if (this.stopped || batch.length === 0) return;
     try {
       const post = this.deps.client.postNotice?.bind(this.deps.client);
-      if (!post || !this.deps.hasPhones()) return;
+      if (!post || !this.deps.hasPhones() || this.here()) return;
       const key = await this.deps.phoneKeys.current();
       if (!key) return;
       for (const [sessionId, u] of batch) {
@@ -262,6 +267,15 @@ export class MobileFeedPublisher {
     return 'written';
   }
 
+  /** 利用者がこの PC の前にいるか。倒れたら、いない扱い（送る）。 */
+  private here(): boolean {
+    try {
+      return this.deps.present?.() === true;
+    } catch {
+      return false;
+    }
+  }
+
   /** 書けた素の要対応の会話を覚え直し、新しく入った会話があればスマホへ通知を 1 回送る。投げない。 */
   private async noticeNew(feed: MobileFeed, key: PhoneKey): Promise<void> {
     const waiting = waitingOf(feed);
@@ -273,7 +287,7 @@ export class MobileFeedPublisher {
     if (!first || this.stopped) return;
     try {
       const post = this.deps.client.postNotice?.bind(this.deps.client);
-      if (!post || !this.deps.hasPhones()) return;
+      if (!post || !this.deps.hasPhones() || this.here()) return;
       const sealed = await sealPhoneNotice(key.key, key.epoch, { title: first.title || first.projectName, pcName: feed.deviceName, sessionId: first.sessionId, count: fresh.length, deviceId: this.deps.deviceId });
       if (this.stopped) return;
       await post(sealed, key.epoch);

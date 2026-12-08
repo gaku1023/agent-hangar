@@ -38,6 +38,16 @@ pub struct Cursor {
 }
 
 impl Cursor {
+    /// 次に読む経路に、OS の操作の無い時間（ミリ秒、`crate::idle`）を添える。
+    /// サーバはこれで利用者がこの PC の前にいるかを判定し、いる間はスマホへの通知を送らない（server の live/presence.ts）。
+    /// 分からない（Linux など）なら添えない。
+    pub fn path_with_idle(&self, idle_ms: Option<u64>) -> String {
+        match idle_ms {
+            Some(ms) => format!("{}&idle={ms}", self.path()),
+            None => self.path(),
+        }
+    }
+
     /// 次に読む経路。まだ何も読んでいなければ、待たずに今の番号だけを聞く。
     pub fn path(&self) -> String {
         match &self.boot {
@@ -141,6 +151,18 @@ mod tests {
         assert_eq!(
             c.path(),
             format!("/api/notify/feed?after=3&boot={BOOT}&wait=25")
+        );
+    }
+
+    #[test]
+    fn the_os_idle_time_rides_on_every_read_when_known() {
+        let mut c = Cursor::default();
+        assert_eq!(c.path_with_idle(Some(1500)), "/api/notify/feed?wait=0&idle=1500");
+        assert_eq!(c.path_with_idle(None), "/api/notify/feed?wait=0");
+        c.take(&feed(BOOT, 3, "")).unwrap();
+        assert_eq!(
+            c.path_with_idle(Some(0)),
+            format!("/api/notify/feed?after=3&boot={BOOT}&wait=25&idle=0")
         );
     }
 

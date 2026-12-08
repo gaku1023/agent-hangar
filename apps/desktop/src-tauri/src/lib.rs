@@ -13,6 +13,7 @@ pub mod configapply;
 pub mod deeplink;
 pub mod filedrop;
 pub mod health;
+pub mod idle;
 pub mod instance;
 pub mod links;
 pub mod listeners;
@@ -2212,9 +2213,10 @@ fn watch_notices(app: AppHandle, addr: SocketAddr, token: String) {
         let mut cursor = notify::feed::Cursor::default();
         let auth = format!("Bearer {token}");
         loop {
+            // 読むたびに OS の操作の無い時間を添える。サーバは利用者が PC の前にいる間、スマホへの通知を送らない。
             let got = health::http_get_with(
                 addr,
-                &cursor.path(),
+                &cursor.path_with_idle(idle::idle_ms()),
                 &[("Authorization", auth.as_str())],
                 notify::feed::READ_TIMEOUT,
             );
