@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isAgentKind, isOnReminder, isNotifyKind, isQuietStatus, remoteAsideOf, remoteLiveOf, turnPhaseOf, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchPrepChoice, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type OnReminder, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
+import { isAgentKind, isOnReminder, isNotifyKind, isQuietStatus, liveOrPeerOf, remoteAsideOf, remoteLiveOf, turnPhaseOf, sessionPhaseOf, notifyRulesOf, orchestratorLineage, orchestratorOf, localDate, localTime, returnAtIso, returnAtMs, type AgentKind, type LaunchParams, type LaunchPrepChoice, type LaunchedBy, type LiveSessionDto, type NotifyKind, type NotifyPreference, type OnReminder, type PermissionAskDto, type PermissionPolicy, type ProjectDto, type ProjectStatus, type RunDto, type ServerEvent, type SessionDto, type SessionPhase, type SessionStateDto, type SummaryState, type TranscriptEvent, type UsageDto, type WakeOn } from '@agent-hangar/shared';
 import { listArtifacts } from '../artifacts/queries.ts';
 import { PRIMARY_ACCOUNT_ID, type Account, type AccountStore } from '../config/accounts.ts';
 import type { Db } from '../db/open.ts';
@@ -246,7 +246,8 @@ function resumeOf(deps: ToolDeps, s: SessionDto): { resume_command: string | nul
  * resume_command だけは Claude の UUID を使う。ほかの項目の id は hangar の sessions.id である。
  */
 function phaseOf(s: SessionDto): SessionPhase {
-  return sessionPhaseOf({ live: s.live, status: s.state?.status, parked: s.parked, woke: s.woke, providerSessionId: s.providerSessionId });
+  // 別の PC で動いている会話は、この PC の live が null なので、同期で届いたロックで読む（ended に見せない）。
+  return sessionPhaseOf({ live: liveOrPeerOf(s), status: s.state?.status, parked: s.parked, woke: s.woke, providerSessionId: s.providerSessionId });
 }
 
 function sessionBrief(deps: ToolDeps, s: SessionDto) {
