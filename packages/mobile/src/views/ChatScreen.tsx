@@ -61,7 +61,7 @@ type Props = {
   /** speculative の会話が読めなかった。 */
   onGone?: () => void;
   /** 試験で差し替える口と、読み直しの最短の間、操作の無い時間で待ちを止めるまでの長さ。 */
-  deps?: { call?: Call; gapMs?: number; idleMs?: number; putImage?: PutImage; shrink?: Shrink };
+  deps?: { call?: Call; gapMs?: number; idleMs?: number; awaitMs?: number; putImage?: PutImage; shrink?: Shrink };
 };
 
 /**
@@ -72,6 +72,11 @@ export const CHAT_IDLE_MS = 10 * 60_000;
 
 /** 読み直しの最短の間（Worker は 1 台 1 分 120 回まで。長い待ちが空振りで返り続けても 1 分 30 回に収める）。 */
 export const CHAT_GAP_MS = 2_000;
+/**
+ * 送った文を渡し終えてから、作業中を一度も見ないまま印を出しておく上限。
+ * /clear や /compact のように項目にならない文、止まった会話の再開が進まない場面で、印が残り続けないため。
+ */
+export const CHAT_AWAIT_MS = 15_000;
 /** 上端からこの距離（px）まで送ったら、古い分を読む（試作の案 A）。 */
 const OLDER_EDGE_PX = 40;
 /**
@@ -79,6 +84,8 @@ const OLDER_EDGE_PX = 40;
  * 最初の tail は約 100 項目なので、older の 3〜4 回分を持てる。
  */
 const CHAT_KEEP_ITEMS = 400;
+const WORKING = ['working'];
+const NONE_KEYS: string[] = [];
 /** 到着しなかったときの読み直しの間（1 回目、2 回目以降）。 */
 const RETRY_MS = [5_000, 15_000] as const;
 /** 会話が見つからない、または Claude Code の会話でないとき、読み続けても変わらない断り。 */
@@ -158,6 +165,19 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     setCaret(c);
   }, [draft]);
   const [sending, setSending] = useState(false);
+  /**
+   * 送ってから、元の PC が作業中と答えるまでの間（試作の案 B）。tail は最短 2 秒の間を空けるので、その間も作業中の印を出す。
+   * 作業中か入力待ちを見たら状態に任せて外す。送れなかったときも外す。
+   * 送った文が届いた tail がまだアイドルなら残し、そのあとのアイドルの tail をもう 1 回受けたら外す（届いた直後に消えて、次の周期で出直すちらつきを避ける）。
+   * 渡し終えてから CHAT_AWAIT_MS のうちに作業中を見なければ外す。
+   */
+  const [awaiting, setAwaiting] = useState(false);
+  /** 受けた tail の数。送った文が届いた tail のあとに、もう 1 回受けたかを数える。 */
+  const [tailSeq, setTailSeq] = useState(0);
+  /** 送った文が届いた（仮の行が無くなった）ときの tailSeq。まだなら null。 */
+  const arrivedSeq = useRef<number | null>(null);
+  const awaitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (awaitTimer.current) clearTimeout(awaitTimer.current); }, []);
   const [locals, setLocals] = useState<Local[]>([]);
   const localsRef = useRef(locals);
   localsRef.current = locals;
@@ -215,6 +235,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
   const canAttach = target.input && target.images === true;
   const gapMs = deps?.gapMs ?? CHAT_GAP_MS;
   const idleMs = deps?.idleMs ?? CHAT_IDLE_MS;
+  const awaitMs = deps?.awaitMs ?? CHAT_AWAIT_MS;
 
   // 監視：tail を長く待ち、返ったらすぐ次を頼む（見えている間だけ）。
   useEffect(() => {
@@ -296,6 +317,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
           errors = 0;
           setOffline(false);
           setPhase('live');
+          setTailSeq((n) => n + 1);
         } catch (e) {
           if (ctl.signal.aborted) return;
           if (e instanceof ChatError) {
@@ -320,6 +342,15 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     };
   }, [call, target.sessionId, target.speculative, gapMs, idleMs]);
 
+  // 送ってからの印を外す（awaiting の説明を見る）。
+  useEffect(() => {
+    if (!awaiting) return;
+    if (chat.status === 'busy' || chat.status === 'waiting') return setAwaiting(false);
+    if (locals.length > 0) return;
+    if (arrivedSeq.current === null) arrivedSeq.current = tailSeq;
+    else if (tailSeq > arrivedSeq.current) setAwaiting(false);
+  }, [awaiting, chat.status, locals.length, tailSeq]);
+
   // 送った文が会話の項目として到着したら、薄い仮の行を外す。
   useEffect(() => {
     setLocals((ls) => {
@@ -342,6 +373,12 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     else if (seen.current) for (const i of chat.items) seen.current.add(i.uuid);
   });
 
+  const busy = chat.status === 'busy';
+  /** 末尾の作業中の印（試作の案 B）。入力待ちは確認のカードが代わりに出るので出さない。 */
+  const working = phase === 'live' && (busy || (awaiting && chat.status !== 'waiting'));
+  const workingNow = usePresence(working ? WORKING : NONE_KEYS, (k) => k);
+  const activity = busy && chat.activity ? [chat.activity.tool, chat.activity.summary].map((x) => x.trim()).filter(Boolean).join(' · ') : '';
+
   // 位置：最初は末尾（通知から開いたときは問いの位置）。あとは、末尾にいれば末尾に付いていく。
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -360,7 +397,7 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
       return;
     }
     if (stick.current) box.scrollTop = box.scrollHeight;
-  }, [chat.items, locals.length, phase, target.focusAsk]);
+  }, [chat.items, locals.length, phase, target.focusAsk, working, activity]);
   const onScroll = (): void => {
     const box = scroller.current;
     if (!box) return;
@@ -415,6 +452,10 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     const text = draft.trim();
     if (!canSend) return;
     setSending(true);
+    setAwaiting(true);
+    arrivedSeq.current = null;
+    if (awaitTimer.current) clearTimeout(awaitTimer.current);
+    awaitTimer.current = null;
     setNotice(null);
     touch();
     const images = ready.map((i) => ({ n: i.n, mime: i.mime, bytes: i.data.length }));
@@ -428,12 +469,17 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     if (!alive.current) return;
     setSending(false);
     if (!r?.ok) {
+      setAwaiting(false);
       // 画像は残し、同じ置き場のまま送り直せるようにする（PC は断ったときに置き場を消さない）。
       releaseLocal(local);
       setLocals((ls) => ls.filter((l) => l.id !== local.id));
       setDraft((d) => d || text);
       return;
     }
+    awaitTimer.current = setTimeout(() => {
+      awaitTimer.current = null;
+      if (alive.current) setAwaiting(false);
+    }, awaitMs);
     if (images.length > 0) {
       att.clear();
       setBlobId(globalThis.crypto.randomUUID());
@@ -477,7 +523,6 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
     else if (r && !r.ok && r.reason === 'code-rejected') return 'code-rejected';
   };
 
-  const busy = chat.status === 'busy';
   const interrupt = async (): Promise<void> => {
     setNotice(null);
     touch();
@@ -580,6 +625,19 @@ export function ChatScreen({ target, pairing, phoneKey, skewMs, leaving, onClose
             const tap = l.queueId !== undefined && q?.state !== 'delivering' ? { queueId: l.queueId, text: l.text } : null;
             return <Pending key={l.id} text={l.text} images={l.images} tap={tap} rushing={l.queueId !== undefined && rushing.includes(l.queueId)} rise onPick={setPicked} />;
           })}
+          {workingNow.map((p) => (
+            // 入りは高さを伸ばさず薄れから現す（末尾に付いているときのスクロールがずれないように）。出るときは折りたたむ。
+            <Fold key={p.key} phase={p.phase === 'enter' ? 'initial' : p.phase} className="chat-working-f">
+              <div className="chat-working" role="img" aria-label={peerChatJa['peerChat.status.busy']}>
+                <span className="chat-working-mk" aria-hidden="true" />
+                {activity && (
+                  <span key={activity} className="chat-working-tx">
+                    {activity}
+                  </span>
+                )}
+              </div>
+            </Fold>
+          ))}
           {idle && phase === 'live' && (
             <button type="button" className="chat-more-read m-fade" onClick={touch}>
               続きを読む

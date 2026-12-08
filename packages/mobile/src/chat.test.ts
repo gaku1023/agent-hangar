@@ -128,6 +128,15 @@ describe('applyChatState', () => {
     expect(s.items).toHaveLength(2);
     expect(s.items[1]!.ask!.answered?.label).toBe('はい');
   });
+
+  it('カードの今の作業（activity）を持ち、カードが無ければ null にする', () => {
+    const card = { activity: { tool: 'Bash', summary: 'npm test', question: null } } as unknown as NonNullable<Parameters<typeof applyChatState>[1]['card']>;
+    let s = applyChatState(emptyChat(), { sessionId: 's', status: 'busy', items: [], queued: [], cursor: null, truncated: false, card });
+    expect(s.activity).toEqual({ tool: 'Bash', summary: 'npm test' });
+    s = applyChatState(s, { sessionId: 's', status: 'idle', items: [], queued: [], cursor: null, truncated: false });
+    expect(s.activity).toBeNull();
+    expect(emptyChat().activity).toBeNull();
+  });
 });
 
 describe('applyOlder と trimChat', () => {
