@@ -2841,7 +2841,7 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   - `hold`：message は、今は実行しない、別の形で出し直さない、依存しない作業を続け、最後に承認待ちを挙げて止まる、である。PermissionRequest の hook が複数並ぶと Claude Code は全部の終了を待つので、deny は hangar 自身の待ちが返す。
   - 利用者が拒否を押したときの `deny`＋`interrupt: true` は変えない。
   点いている間に開いた待ちは、すぐ同じに決める。
-  消えるのは、この PC の画面かほかの PC からの確認への答え（`peer/chat/host.ts` の `answerCurrent`、`onAnswered`）、画面からの会話への送信（`POST /api/sessions/:id/peer-chat/ops` の `send`・`resume-send`）、画面の入力全般（`POST /api/away/back`。画面が keydown と pointerdown で 1 回呼ぶ。端末の打鍵もこれで拾う）、API での切りである。
+  消えるのは、この PC の画面かほかの PC からの確認への答え（`peer/chat/host.ts` の `answerCurrent`、`onUserBack`）、スマホやほかの PC からの送信と中断（中継の頼みの `send`・`resume-send`・`interrupt`。頼みを動かす前に `onUserBack` を呼び、送った文で開く確認を即座に断らない）、画面からの会話への送信（`POST /api/sessions/:id/peer-chat/ops` の `send`・`resume-send`）、画面の入力全般（`POST /api/away/back`。画面が keydown と pointerdown で 1 回呼ぶ。端末の打鍵もこれで拾う）、API での切りである。
   ウィンドウが前に来ただけでは消さない。消えたあとは、次の待ちからまた数える。
   `deferAsk.enabled` が false のときは、時間でも手でも点かない。点いていて設定が切られたら消える。`minutes` が 0 なら時間では点かず、手でだけ点く。
   - API：`GET /api/away`（`{ on, since, by, deferAt }`。`deferAt` は時計が満ちる予定の時刻で、数えていないときは null）、`POST /api/away` `{ on: boolean }`（手で点け消す）、`POST /api/away/back`（本文なし。「戻ってきた」。点いていなくても 200 で、いまの状態を返す）。状態の変化は WebSocket の `away.changed` で配る。

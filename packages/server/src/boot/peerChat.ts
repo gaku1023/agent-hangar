@@ -158,7 +158,7 @@ export function bootPeerChat(p: {
     ...(agentAsk ? { agentAsk } : {}),
     interruptApi: interruptApiOf(p.delivery, psidOf),
     ...(p.delivery.hookDecisions ? { hookDecisions: p.delivery.hookDecisions } : {}),
-    ...(p.delivery.away ? { onAnswered: () => { p.delivery.away!.back(); } } : {}),
+    ...(p.delivery.away ? { onUserBack: () => { p.delivery.away!.back(); } } : {}),
   });
 
   // 確認の変化。待っている会話（Claude Code の hook、Codex と opencode の要求も実行中の一覧の待ちに映る）と、覚えている会話を、一覧が変わるたびに読み直す。

@@ -369,7 +369,7 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     if (!r.ok) return r;
     if (asked) view.recordAnswer(sessionId, asked, from, r.label);
     view.poke(sessionId);
-    deps.onAnswered?.();
+    deps.onUserBack?.();
     return r;
   }
 
@@ -419,6 +419,8 @@ export function createPeerChatHost(deps: PeerChatHostDeps): PeerChatHost {
     // 止まっている会話を起こす頼みは、起動の受け付けにも従う。
     if ((op.t === 'resume-send' || op.t === 'switch-account') && !deps.run(sessionId) && deps.acceptLaunchFrom?.(sender.kind) === false) return refuse('refused-by-setting');
     const from: PeerChatDevice = { deviceId: fromId, deviceName: sender.name ?? deps.deviceName(fromId) };
+    // スマホやほかの PC からの送信と中断は「戻ってきた」の印（手元の画面の送信と同じ。http/routes/peerChat.ts）。
+    if (op.t === 'send' || op.t === 'resume-send' || op.t === 'interrupt') deps.onUserBack?.();
     switch (op.t) {
       case 'tail':
         return { ok: true, state: await view.tail(sessionId, fromId, op.after, op.waitMs) };
