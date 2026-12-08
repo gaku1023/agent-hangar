@@ -41,9 +41,11 @@ export type MobileFeedPublisherDeps = {
   hasPhones: () => boolean;
   /**
    * 利用者がこの PC の前にいるか（live/presence.ts、OS の操作の無い時間）。真のあいだはスマホへの通知を送らず、PC の側に任せる。
-   * 判定は送る時点で行い、入力待ちの集合は覚え直す（離れた後に同じ待ちで鳴らさない）。省くと、いない扱い。
+   * 判定は送る時点で行う。止めた通知は通知済みとして覚えずに保留し、離席に変わったら（presenceLeft）判定し直す。省くと、いない扱い。
    */
   present?: () => boolean;
+  /** その会話がまだ未読か（PC で開いて読んでいないか）。離席に変わったときに、止めた未読を送るかを決める。省くと、まだ未読の扱い。 */
+  stillUnread?: (sessionId: string) => boolean;
   /** 今の時刻。既定は Date.now。 */
   now?: () => number;
   /** 書き込みの失敗の受け手。既定はログに 1 行。 */
@@ -66,6 +68,9 @@ const noteNoticeError = (e: unknown): void => {
   const status = (e as { status?: unknown } | null)?.status;
   console.error('[mobile] could not send the phone notice', e instanceof Error ? e.constructor.name : typeof e, typeof status === 'number' ? status : '');
 };
+
+/** まとめを待っている未読の知らせ 1 通分。pcShows は、この PC が同じ知らせを OS の通知に出したか（出していなければ在席でもスマホへ送る）。 */
+type PendingUnread = { title: string; text: string; n: number; pcShows: boolean };
 
 /** 要対応（スマホの受信箱の「要対応」）に出ている会話。受信箱と同じく、live の status が waiting のものである。 */
 const waitingOf = (feed: MobileFeed) => feed.live.filter((l) => l.status === 'waiting');
@@ -108,7 +113,11 @@ export class MobileFeedPublisher {
   private lastWaiting: Set<string> | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   /** まとめを待っている未読の知らせ。会話の ID ごとに、題、最後の文、回数。 */
-  private pendingUnread = new Map<string, { title: string; text: string; n: number }>();
+  private pendingUnread = new Map<string, PendingUnread>();
+  /** 在席の間に止めた未読の知らせ。離席に変わったら判定し直す。 */
+  private readonly heldUnread = new Map<string, PendingUnread>();
+  /** 最後に書けた素。在席の間に止めた入力待ちを判定し直すのに使う。 */
+  private lastFeed: MobileFeed | null = null;
   private unreadTimer: ReturnType<typeof setTimeout> | null = null;
   /** 最後に書けた素の PC の名前。未読の通知の pcName に入れる（まだ書けていなければ空）。 */
   private pcName = '';
@@ -132,13 +141,39 @@ export class MobileFeedPublisher {
    * 受信箱の素の書き込み（2 秒のデバウンスと 15 秒の間）とは別に、UNREAD_COALESCE_MS 待って、同じ会話の分を 1 通（kind unread、count は回数、本文は最後の文）にして送る。
    * 入力待ちの比較（lastWaiting）には混ぜない。スマホが無いか、止めた後なら何もしない。投げない。
    */
-  noticeUnread(n: { sessionId: string; title: string; text: string }): void {
+  noticeUnread(n: { sessionId: string; title: string; text: string; pcShows?: boolean }): void {
     if (this.stopped) return;
     const prev = this.pendingUnread.get(n.sessionId);
-    this.pendingUnread.set(n.sessionId, { title: n.title, text: n.text, n: (prev?.n ?? 0) + 1 });
-    if (this.unreadTimer) return;
+    this.pendingUnread.set(n.sessionId, { title: n.title, text: n.text, n: (prev?.n ?? 0) + 1, pcShows: n.pcShows === true || (prev?.pcShows ?? false) });
+    this.scheduleUnread();
+  }
+
+  private scheduleUnread(): void {
+    if (this.unreadTimer || this.stopped) return;
     this.unreadTimer = this.deps.timers.setTimeout(() => { this.unreadTimer = null; void this.sendUnread(); }, UNREAD_COALESCE_MS);
     this.unreadTimer.unref?.();
+  }
+
+  /**
+   * 在席から離席に変わった（live/presence.ts の onPresenceLeft）。在席の間に止めた通知を判定し直す。
+   * 未読は、まだ未読（stillUnread）のものだけを、まとめの待ちに戻す。入力待ちは、最後に書けた素でまだ待っていれば送る。投げない。
+   */
+  presenceLeft(): void {
+    if (this.stopped) return;
+    for (const [sessionId, u] of this.heldUnread) {
+      if (this.deps.stillUnread && !this.deps.stillUnread(sessionId)) continue;
+      const cur = this.pendingUnread.get(sessionId);
+      this.pendingUnread.set(sessionId, cur ? { ...cur, n: cur.n + u.n } : u);
+    }
+    this.heldUnread.clear();
+    if (this.pendingUnread.size > 0) this.scheduleUnread();
+    const run = this.chain.then(async () => {
+      const feed = this.lastFeed;
+      if (!feed || this.stopped) return;
+      const key = await this.deps.phoneKeys.current();
+      if (key && !this.stopped) await this.noticeNew(feed, key);
+    });
+    this.chain = run.catch(() => undefined);
   }
 
   private async sendUnread(): Promise<void> {
@@ -147,11 +182,17 @@ export class MobileFeedPublisher {
     if (this.stopped || batch.length === 0) return;
     try {
       const post = this.deps.client.postNotice?.bind(this.deps.client);
-      if (!post || !this.deps.hasPhones() || this.here()) return;
+      if (!post || !this.deps.hasPhones()) return;
       const key = await this.deps.phoneKeys.current();
       if (!key) return;
       for (const [sessionId, u] of batch) {
         if (this.stopped) return;
+        // PC が OS の通知を出した未読は、在席の間は送らずに保留する（離席に変わったら presenceLeft が判定し直す）。
+        if (u.pcShows && this.here()) {
+          const cur = this.heldUnread.get(sessionId);
+          this.heldUnread.set(sessionId, cur ? { ...u, n: cur.n + u.n } : u);
+          continue;
+        }
         const sealed = await sealPhoneNotice(key.key, key.epoch, { title: u.title, pcName: this.pcName, sessionId, count: u.n, kind: 'unread', body: u.text, deviceId: this.deps.deviceId });
         await post(sealed, key.epoch);
       }
@@ -214,6 +255,7 @@ export class MobileFeedPublisher {
     if (this.unreadTimer) t.clearTimeout(this.unreadTimer);
     this.unreadTimer = null;
     this.pendingUnread = new Map();
+    this.heldUnread.clear();
     this.waiting = false;
   }
 
@@ -263,6 +305,7 @@ export class MobileFeedPublisher {
     await put(sealed, key.epoch);
     this.lastHash = hash;
     this.lastWrittenAt = now;
+    this.lastFeed = feed;
     await this.noticeNew(feed, key);
     return 'written';
   }
@@ -280,14 +323,24 @@ export class MobileFeedPublisher {
   private async noticeNew(feed: MobileFeed, key: PhoneKey): Promise<void> {
     const waiting = waitingOf(feed);
     const prev = this.lastWaiting;
+    if (prev === null) {
+      this.lastWaiting = new Set(waiting.map((l) => l.sessionId));
+      return;
+    }
+    const entered = waiting.filter((l) => !prev.has(l.sessionId));
+    // 在席の間に入った会話は、通知済みとして覚えずに保留する。離席に変わったら（presenceLeft）、最後に書けた素でまだ待っていれば送る。
+    if (entered.length > 0 && this.here()) {
+      const held = new Set(entered.map((l) => l.sessionId));
+      this.lastWaiting = new Set(waiting.map((l) => l.sessionId).filter((id) => !held.has(id)));
+      return;
+    }
     this.lastWaiting = new Set(waiting.map((l) => l.sessionId));
-    if (prev === null) return;
-    const fresh = waiting.filter((l) => !prev.has(l.sessionId)).sort((a, b) => a.statusAt - b.statusAt || a.sessionId.localeCompare(b.sessionId));
+    const fresh = entered.sort((a, b) => a.statusAt - b.statusAt || a.sessionId.localeCompare(b.sessionId));
     const first = fresh[0];
     if (!first || this.stopped) return;
     try {
       const post = this.deps.client.postNotice?.bind(this.deps.client);
-      if (!post || !this.deps.hasPhones() || this.here()) return;
+      if (!post || !this.deps.hasPhones()) return;
       const sealed = await sealPhoneNotice(key.key, key.epoch, { title: first.title || first.projectName, pcName: feed.deviceName, sessionId: first.sessionId, count: fresh.length, deviceId: this.deps.deviceId });
       if (this.stopped) return;
       await post(sealed, key.epoch);

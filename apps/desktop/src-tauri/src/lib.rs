@@ -2201,6 +2201,21 @@ fn notify_feed(on: bool) {
     notify::feed::set_enabled(on);
 }
 
+/// 通知の許可を読み直す間隔（在席の知らせに使う、`watch_notices`）。
+const IDLE_STATUS_EVERY: Duration = Duration::from_secs(60);
+
+/// いまの OS の通知の許可の名前（`notify::status_name`）。5 秒で答えなければ未決とみなす。
+fn notice_status_now() -> &'static str {
+    let (tx, rx) = std::sync::mpsc::channel();
+    notify::status(move |raw| {
+        let _ = tx.send(raw);
+    });
+    match rx.recv_timeout(Duration::from_secs(5)) {
+        Ok(raw) => notify::status_name(raw),
+        Err(_) => "undetermined",
+    }
+}
+
 /// サーバが組んだ通知（`GET /api/notify/feed`）を読み続け、ウィンドウが前になければ OS へ渡す（notify::feed）。
 /// 長いポーリングで読むので、通知が無い間はサーバが応答を待たせ、Rust 側は 25 秒に 1 回だけ聞き直す。
 /// 読めなかったら（サーバが起き直している、止まっている）2 秒おいて読み直す。
@@ -2212,11 +2227,22 @@ fn watch_notices(app: AppHandle, addr: SocketAddr, token: String) {
     std::thread::spawn(move || {
         let mut cursor = notify::feed::Cursor::default();
         let auth = format!("Bearer {token}");
+        // OS の通知の許可。読むのに時間がかかりうるので、IDLE_STATUS_EVERY ごとに読み直す。
+        let mut status: (Option<Instant>, &'static str) = (None, "undetermined");
         loop {
+            let stale = match status.0 {
+                None => true,
+                Some(t) => t.elapsed() >= IDLE_STATUS_EVERY,
+            };
+            if stale {
+                status = (Some(Instant::now()), notice_status_now());
+            }
             // 読むたびに OS の操作の無い時間を添える。サーバは利用者が PC の前にいる間、スマホへの通知を送らない。
+            // この PC が通知を出せない（受け取るが切、許可が無い）ときは添えず、スマホへ送らせる（idle::idle_to_send）。
+            let idle = idle::idle_to_send(notify::feed::enabled(), status.1, idle::idle_ms());
             let got = health::http_get_with(
                 addr,
-                &cursor.path_with_idle(idle::idle_ms()),
+                &cursor.path_with_idle(idle),
                 &[("Authorization", auth.as_str())],
                 notify::feed::READ_TIMEOUT,
             );

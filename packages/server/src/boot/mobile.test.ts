@@ -167,10 +167,13 @@ describe('bootMobile', () => {
     noteUnreadReady('nope', '終わりました', 1, ['phone']);
     expect(noticeUnread).not.toHaveBeenCalled();
     noteUnreadReady('s1', '終わりました', 1, ['phone']);
-    expect(noticeUnread).toHaveBeenCalledWith({ sessionId: 's1', title: '会話の名前', text: '終わりました' });
+    expect(noticeUnread).toHaveBeenCalledWith({ sessionId: 's1', title: '会話の名前', text: '終わりました', pcShows: false });
+    // PC の OS の通知にも出した知らせは、在席の間は保留できるように pcShows を立てる。
+    noteUnreadReady('s1', 'OS にも出した', 1, ['phone', 'os']);
+    expect(noticeUnread).toHaveBeenLastCalledWith({ sessionId: 's1', title: '会話の名前', text: 'OS にも出した', pcShows: true });
     mobile.stop();
     noteUnreadReady('s1', '止めた後', 2, ['phone']);
-    expect(noticeUnread).toHaveBeenCalledTimes(1);
+    expect(noticeUnread).toHaveBeenCalledTimes(2);
   });
 
   it('登録の変化、意図、受信箱に関わる表の変化、アカウントの配りで nudge し、関わらない表では nudge しない', () => {

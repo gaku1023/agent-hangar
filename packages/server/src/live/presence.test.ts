@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { isPresent, notePresence, PRESENCE_REPORT_TTL_MS, PRESENT_IDLE_MS, resetPresence } from './presence.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isPresent, notePresence, onPresenceLeft, PRESENCE_REPORT_TTL_MS, PRESENT_IDLE_MS, resetPresence } from './presence.ts';
 
 afterEach(() => { resetPresence(); });
 
@@ -36,6 +36,54 @@ describe('利用者がこの PC の前にいるか（OS の操作の無い時間
     // 時刻の前後した知らせ（idle が大きい）で、在席を取り消さない。
     notePresence(500_000, 1_011_000);
     expect(isPresent(1_011_000)).toBe(true);
+  });
+
+  it('在席から離席に変わったら onPresenceLeft に 1 回知らせる（2 分の境を過ぎたとき）', () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    try {
+      const left = vi.fn();
+      const off = onPresenceLeft(left);
+      notePresence(0, Date.now());
+      // 操作の無いまま、知らせだけが 30 秒ごとに続く（最後の入力は 1_000_000）。
+      for (let i = 1; i <= 3; i++) {
+        vi.advanceTimersByTime(30_000);
+        notePresence(i * 30_000, Date.now());
+      }
+      vi.advanceTimersByTime(PRESENT_IDLE_MS - 90_000 - 1);
+      expect(left).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(left).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(PRESENT_IDLE_MS * 3);
+      expect(left).toHaveBeenCalledTimes(1);
+      off();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('知らせが途切れた（60 秒の TTL が切れた）ときも離席として知らせる', () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    try {
+      const left = vi.fn();
+      const off = onPresenceLeft(left);
+      notePresence(0, Date.now());
+      vi.advanceTimersByTime(PRESENCE_REPORT_TTL_MS - 1);
+      expect(left).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(left).toHaveBeenCalledTimes(1);
+      off();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('知らせの操作の無い時間がもう 2 分を超えていれば、すぐ離席として知らせる', () => {
+    const left = vi.fn();
+    const off = onPresenceLeft(left);
+    notePresence(0, 1_000_000);
+    notePresence(PRESENT_IDLE_MS + 5_000, 1_000_000 + PRESENT_IDLE_MS + 5_000);
+    expect(left).toHaveBeenCalledTimes(1);
+    off();
   });
 
   it('形の違う値は捨てる', () => {

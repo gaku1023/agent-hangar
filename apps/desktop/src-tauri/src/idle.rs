@@ -45,6 +45,17 @@ pub fn idle_ms() -> Option<u64> {
     None
 }
 
+/// サーバへ添える操作の無い時間。この PC が OS の通知を出せるとき（受け取るのスイッチが入っていて、OS の許可がある）だけ添える。
+/// 出せないのに添えると、サーバがスマホへ送らず、どこにも通知が出ないからである。
+/// `status` は `notify::status_name` の名前で、許可（granted）だけを出せるとみなす。
+pub fn idle_to_send(enabled: bool, status: &str, idle: Option<u64>) -> Option<u64> {
+    if enabled && status == "granted" {
+        idle
+    } else {
+        None
+    }
+}
+
 /// 秒（小数）をミリ秒にする。負、非数、大きすぎる値は None。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn millis_of(secs: f64) -> Option<u64> {
@@ -65,6 +76,19 @@ mod tests {
         assert_eq!(millis_of(-1.0), None);
         assert_eq!(millis_of(f64::NAN), None);
         assert_eq!(millis_of(f64::INFINITY), None);
+    }
+
+    #[test]
+    fn the_idle_time_is_sent_only_when_this_pc_can_show_notices() {
+        // 受け取るのスイッチが入っていて、OS の許可がある：送る。
+        assert_eq!(idle_to_send(true, "granted", Some(500)), Some(500));
+        // スイッチが切れている、許可が無い・未決・尋ねられない：送らない（サーバは在席とせず、スマホへ送る）。
+        assert_eq!(idle_to_send(false, "granted", Some(500)), None);
+        for status in ["denied", "undetermined", "unsupported"] {
+            assert_eq!(idle_to_send(true, status, Some(500)), None);
+        }
+        // 読めない：送らない。
+        assert_eq!(idle_to_send(true, "granted", None), None);
     }
 
     #[test]

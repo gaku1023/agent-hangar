@@ -21,6 +21,10 @@ export const PRESENCE_REPORT_TTL_MS = 60_000;
 
 let lastInputAt: number | null = null;
 let reportedAt: number | null = null;
+/** 最後に在席と判定したか。離席に変わったことを 1 回だけ知らせるために持つ。 */
+let wasPresent = false;
+let leaveTimer: ReturnType<typeof setTimeout> | null = null;
+const leaveListeners = new Set<() => void>();
 
 /** OS の操作の無い時間（ミリ秒、0 以上の整数）を記録する。形の違う値は捨てる。最後の入力の時刻は後ろへ戻さない。 */
 export function notePresence(idleMs: number, now = Date.now()): void {
@@ -28,6 +32,34 @@ export function notePresence(idleMs: number, now = Date.now()): void {
   const input = now - idleMs;
   lastInputAt = lastInputAt === null ? input : Math.max(lastInputAt, input);
   reportedAt = now;
+  settle(now);
+}
+
+/**
+ * 在席から離席に変わったことの購読（2 分の境を過ぎた、知らせが 60 秒途切れた）。戻り値を呼ぶと外す。
+ * スマホへの通知の書き手が、在席の間に保留した通知を送るのに使う（mobile/publisher.ts の presenceLeft）。
+ */
+export function onPresenceLeft(cb: () => void): () => void {
+  leaveListeners.add(cb);
+  return () => { leaveListeners.delete(cb); };
+}
+
+/** 今の判定に合わせ、離席に変わったら知らせ、在席なら離席になる時刻に見直しを予約する。 */
+function settle(now: number): void {
+  if (leaveTimer) clearTimeout(leaveTimer);
+  leaveTimer = null;
+  if (isPresent(now)) {
+    wasPresent = true;
+    const until = Math.min((lastInputAt ?? now) + PRESENT_IDLE_MS, (reportedAt ?? now) + PRESENCE_REPORT_TTL_MS) - now;
+    leaveTimer = setTimeout(() => settle(Date.now()), Math.max(0, until));
+    (leaveTimer as { unref?: () => void }).unref?.();
+    return;
+  }
+  if (!wasPresent) return;
+  wasPresent = false;
+  for (const cb of leaveListeners) {
+    try { cb(); } catch (e) { console.error('[presence] a listener failed', e instanceof Error ? e.constructor.name : typeof e); }
+  }
 }
 
 /** 利用者がいまこの PC の前にいるか。 */
@@ -41,4 +73,8 @@ export function isPresent(now = Date.now()): boolean {
 export function resetPresence(): void {
   lastInputAt = null;
   reportedAt = null;
+  wasPresent = false;
+  if (leaveTimer) clearTimeout(leaveTimer);
+  leaveTimer = null;
+  leaveListeners.clear();
 }
