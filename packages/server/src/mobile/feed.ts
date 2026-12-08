@@ -1,11 +1,20 @@
-import { AGENT_KINDS, addDays, PEER_CHAT_AGENT_PROVIDERS, clampText, isRemoteControlUrl, localDate, PRIMARY_ACCOUNT_ID, type Language, type LiveSessionDto, type MobileAccount, type MobileApproval, type MobileLaunchApproval, type MobileAgent, type MobileCaps, type MobileDoneItem, type MobileFeed, type MobileLiveItem, type MobileProject, type MobileReturnItem, type MobileUsage, type UsageDto } from '@agent-hangar/shared';
+import { AGENT_KINDS, addDays, PEER_CHAT_AGENT_PROVIDERS, clampText, isQuietStatus, isRemoteControlUrl, localDate, PRIMARY_ACCOUNT_ID, type Language, type LiveSessionDto, type MobileAccount, type MobileApproval, type MobileLaunchApproval, type MobileAgent, type MobileCaps, type MobileDoneItem, type MobileFeed, type MobileLiveItem, type MobileProject, type MobileReturnItem, type MobileUsage, type UsageDto } from '@agent-hangar/shared';
 import type { AgentKind } from '../agent/types.ts';
 import { waitingOf } from '../agent/waiting.ts';
 import type { Account } from '../config/accounts.ts';
 import { accountOfSession, displayName } from '../db/queries.ts';
 import type { Db } from '../db/open.ts';
+import { turnStart } from '../live/digest.ts';
 import { latestIntent } from '../live/intents.ts';
-import { isSessionSilenced } from '../sessions/states.ts';
+import { getSessionState, isSessionSilenced } from '../sessions/states.ts';
+
+/** 今のターンで書かれた意図（live/digest.ts の inThisTurn と同じ決め方）。無ければ null。 */
+function currentIntent(db: Db, sessionId: string): string | null {
+  const it = latestIntent(db, sessionId);
+  if (!it) return null;
+  const start = turnStart(db, sessionId);
+  return start?.ts == null || it.at >= start.ts ? it.text : null;
+}
 
 /** Done を受信箱に残す長さ。「今日」の絞り込みはスマホが自分の日付でするので、PC は少し広めに入れる。 */
 export const DONE_WINDOW_MS = 36 * 3_600_000;
@@ -159,20 +168,27 @@ export function buildMobileFeed(src: FeedSources): MobileFeed {
     if (!s || liveIds.has(s.id)) continue;
     const r = lastRunOf(db, s.id);
     if (!r || r.device_id !== deviceId || r.ended_at !== null) continue;
+    // 本体が入力を受け付けていて裏だけが動いているもの（aside）は、作業中ではなくアイドルとして送る（デスクトップのホームの working と同じ）。
+    const resting = l.status === 'idle' || (l.status === 'busy' && !!l.aside);
+    // Done・Archived・Paused を付けて休んでいる会話は、実行中に出さない（デスクトップの sessionPhaseOf で paused・done になるもの）。
+    // liveIds に入れないので、Paused は戻りの日が来ていれば returns、Done は done の側に載る。
+    if (resting && isQuietStatus(getSessionState(db, s.id)?.status)) continue;
     liveIds.add(s.id);
     const usage = s.provider === 'opencode' || s.provider === 'codex' ? usageOf(db, l.sessionId) : null;
+    // ミュートした会話（静かな会話）は要対応に入れない。スマホへの通知は要対応に新しく入った会話から出るためである（publisher.ts）。
+    const status = (l.status === 'waiting' && isSessionSilenced(db, s.id)) || resting ? 'idle' : l.status;
     liveItems.push({
       sessionId: s.id,
       projectId: s.project_id,
       projectName: s.project_name ?? '',
       title: titleOf(s, l),
       accountId: accountOf(s),
-      // ミュートした会話（静かな会話）は要対応に入れない。スマホへの通知は要対応に新しく入った会話から出るためである（publisher.ts）。
-      status: l.status === 'waiting' && isSessionSilenced(db, s.id) ? 'idle' : l.status,
+      status,
       statusAt: l.statusAt ?? r.started_at,
       startedAt: r.started_at,
       waiting: waitingOf(db, s.id, l, src.language),
-      intent: clampText(latestIntent(db, s.id)?.text),
+      // 意図は作業中の間の、今のターンのものだけを送る。前のターンの意図は、いまの作業を言っていない（デスクトップのホームと同じ）。
+      intent: status === 'busy' ? clampText(currentIntent(db, s.id)) : null,
       // Remote Control は Claude だけのもの。ほかのエージェントの行は claude.ai へつながない。
       rcUrl: s.provider === 'claude-code' ? rcUrlOf(db, s.id, r.started_at) : null,
       ...agentOf(s.provider),

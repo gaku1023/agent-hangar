@@ -1149,6 +1149,31 @@ describe('PeerChatHost: この PC の中からの送信（local.send、仮に進
   });
 });
 
+describe('PeerChatHost: 「戻ってきた」の印（asks/away.ts）', () => {
+  it('スマホやほかの PC からの send・resume-send・interrupt は、頼みを動かす前に onUserBack を呼ぶ', async () => {
+    for (const op of [send('x'), { t: 'resume-send', text: 'x', images: [] } as PeerChatOp, { t: 'interrupt' } as PeerChatOp]) {
+      let backs = 0;
+      let sentAtBack = -1;
+      const s = await setup({ deps: { onUserBack: () => { backs++; sentAtBack = s.w.sent.length; } } });
+      expect((await s.askPhone(op)).ok, JSON.stringify(op)).toBe(true);
+      expect(backs, JSON.stringify(op)).toBe(1);
+      expect(sentAtBack, JSON.stringify(op)).toBe(0);
+      let pcBacks = 0;
+      const p = await setup({ deps: { onUserBack: () => { pcBacks++; } } });
+      expect((await p.ask(op)).ok, JSON.stringify(op)).toBe(true);
+      expect(pcBacks, JSON.stringify(op)).toBe(1);
+    }
+  });
+
+  it('読むだけの頼みと、設定で断った頼みでは呼ばない', async () => {
+    let backs = 0;
+    const s = await setup({ acceptFromPhones: false, deps: { onUserBack: () => { backs++; } } });
+    for (const op of [tailOp(), { t: 'files', query: '' } as PeerChatOp, { t: 'commands' } as PeerChatOp]) await s.askPhone(op);
+    expect(await s.askPhone(send('x'))).toEqual({ ok: false, reason: 'refused-by-setting' });
+    expect(backs).toBe(0);
+  });
+});
+
 describe('PeerChatHost: 送り主ごとの入り切り（スマホと PC）', () => {
   const sending: PeerChatOp[] = [send('x'), { t: 'answer', askId: 'a', keys: ['1'] }, { t: 'interrupt' }, { t: 'resume-send', text: 'x', images: [] }, { t: 'rush', queueId: 'q' }];
 

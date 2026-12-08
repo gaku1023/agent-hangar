@@ -2841,7 +2841,7 @@ shell を通さない exec の形（`command` に node、`args` にスクリプ�
   - `hold`：message は、今は実行しない、別の形で出し直さない、依存しない作業を続け、最後に承認待ちを挙げて止まる、である。PermissionRequest の hook が複数並ぶと Claude Code は全部の終了を待つので、deny は hangar 自身の待ちが返す。
   - 利用者が拒否を押したときの `deny`＋`interrupt: true` は変えない。
   点いている間に開いた待ちは、すぐ同じに決める。
-  消えるのは、この PC の画面かほかの PC からの確認への答え（`peer/chat/host.ts` の `answerCurrent`、`onAnswered`）、画面からの会話への送信（`POST /api/sessions/:id/peer-chat/ops` の `send`・`resume-send`）、画面の入力全般（`POST /api/away/back`。画面が keydown と pointerdown で 1 回呼ぶ。端末の打鍵もこれで拾う）、API での切りである。
+  消えるのは、この PC の画面かほかの PC からの確認への答え（`peer/chat/host.ts` の `answerCurrent`、`onUserBack`）、スマホやほかの PC からの送信と中断（中継の頼みの `send`・`resume-send`・`interrupt`。頼みを動かす前に `onUserBack` を呼び、送った文で開く確認を即座に断らない）、画面からの会話への送信（`POST /api/sessions/:id/peer-chat/ops` の `send`・`resume-send`）、画面の入力全般（`POST /api/away/back`。画面が keydown と pointerdown で 1 回呼ぶ。端末の打鍵もこれで拾う）、API での切りである。
   ウィンドウが前に来ただけでは消さない。消えたあとは、次の待ちからまた数える。
   `deferAsk.enabled` が false のときは、時間でも手でも点かない。点いていて設定が切られたら消える。`minutes` が 0 なら時間では点かず、手でだけ点く。
   - API：`GET /api/away`（`{ on, since, by, deferAt }`。`deferAt` は時計が満ちる予定の時刻で、数えていないときは null）、`POST /api/away` `{ on: boolean }`（手で点け消す）、`POST /api/away/back`（本文なし。「戻ってきた」。点いていなくても 200 で、いまの状態を返す）。状態の変化は WebSocket の `away.changed` で配る。
@@ -4586,7 +4586,7 @@ Done・Paused は画面で戻せ、何も失われないので、承認のバナ
   開ける会話では `resume_hint` は `null` である。
   以前はローカルに本文が無い会話にも `claude -r <id>` を返しており、それを打った Claude が失敗していた。
 - `list_sessions`、`search_sessions`、`get_project` の直近のセッションには、会話を最後に動かした PC を `device: { name, platform, here }` で添える（0.6.1）。最後の run の PC で、run が無ければ作った PC（`home_device`）である。`here` はこの PC か。ほかの PC の会話は、パスやファイルの状態がこの PC と違うことがあるので、Claude が読み分けられるようにする（`runs/handover.ts` の `deviceOfSession`）。
-- `list_sessions` と `get_project` の直近のセッションには、生の `live` に加えて、画面と同じ見分けの `phase`（`preparing`、`running`、`waiting`、`paused`、`done`、`ended`）と、付けた状態の `status`（`paused`、`done`、`archived`、無ければ null）を返す。`wait_for_session` も `phase` を返す（`status` は従来どおり live）。決め方は shared の `sessionPhaseOf`（`liveFilter.ts`）で、会話の ID が決まっていない起動中の行は `preparing`、Paused と Done を付けて休んでいれば、プロセスが残っていても `paused` と `done`、作業中は状態が付いていても `running` とする。`create_session` の準備中の案内はこの `phase` を見るよう指す。既存の欄は消さない。
+- `list_sessions` と `get_project` の直近のセッションには、生の `live` に加えて、画面と同じ見分けの `phase`（`preparing`、`running`、`waiting`、`paused`、`done`、`ended`）と、付けた状態の `status`（`paused`、`done`、`archived`、無ければ null）を返す。`wait_for_session` も `phase` を返す（`status` は従来どおり live）。決め方は shared の `sessionPhaseOf`（`liveFilter.ts`）で、会話の ID が決まっていない起動中の行は `preparing`、Paused と Done を付けて休んでいれば、プロセスが残っていても `paused` と `done`、作業中は状態が付いていても `running` とする。別の PC で動いている会話は、この PC の `live` が null なので、同期で届いた run のロックの live で読む（shared の `liveOrPeerOf`。黙った PC のロックは null として `ended`）。画面の「宛先をコピー」の 1 行の「終了」も同じ判定にする。`create_session` の準備中の案内はこの `phase` を見るよう指す。既存の欄は消さない。
 - `get_transcript(session_id, { from_seq?, limit?, include_tools? })`：正規化イベントを返す。
 - `create_session({ project_id, name?, prompt?, model?, effort?, permission_mode?, scratch?, agent?, mode?, handoff?, worktree?, add_dirs?, account? })`：tmux で起動して run を返す。agent、mode、worktree、add_dirs は `POST /api/runs` と同じく `RunManager.start` にそのまま渡す。agent を省けば Claude Code で、mode は opencode のときだけ読む（Claude Code と Codex では捨てる）。
   返り値には、そのまま本文に貼れる 2 行の `announce` も入る（1 行目が題名で `name`、無ければ `prompt` の最初の空でない行の頭 60 字、2 行目が URL。どちらも無ければ URL だけ）。準備中の `preparing: true` の返り値にも入る。別の PC への起動（`device`）は URL を返さないので、`announce` も無い。
@@ -10595,9 +10595,12 @@ PC 側で権限モードやモデルや effort に上限は設けず、スマホ
 `/` と `@` の候補は PC に問い合わせて返してもらい（「常時接続と問い合わせ」）、画像は暗号化して R2 に預けて PC に取らせる（「画像」）。
 画像の添付のシートの「写真ライブラリ」と「写真を撮る」には、絵文字ではなく線のアイコン（`views/icons.tsx`、形は PC と同じ Lucide の Image と Camera）を置く。
 iOS はキーボードを出しても dvh も fixed の下端も変えないので、キーボードの高さは `visualViewport` が縮んだ分で測る（`keyboard.ts` の `useViewport`）。
-入力中にキーボードが出ていれば、初期プロンプトの欄を欄の上端からキーボードの上端（`/` と `@` の候補のシートが出ていればその上）まで伸ばす（試作 2A）。
+初期プロンプトの欄は、上端にツールバー（「＋」「/」「@」）を置き、`/` と `@` の候補はツールバーのすぐ下、欄の箱の中に表示する（2026-12-08 の試作 B、`SuggestPanel`）。
+iOS の入力補助バー（^ ∨ ✓）はキーボードの上に浮いた状態で画面に重なり、`visualViewport` からも高さを測定できない。そのため、操作する部品をキーボードの近くに置かない。
+欄の高さは内容に合わせて変え、下限は 5 行、上限は画面の高さの 30%、候補の表示中は 2 行にする。キーボードの表示とスクロールでは高さを変えない。
+以前は欄をキーボードの上端まで伸ばしていた（試作 2A）が、スクロールのたびに高さが変わり、ツールバーと候補のシートが補助バーの下に隠れた。
 BottomSheet は、中の検索欄などでキーボードが出たら、下端をキーボードの上端に合わせ、見える範囲いっぱいの高さに固定する（試作 1B）。プロジェクトの一覧を絞り込んでもシートの高さが変わらず、検索欄がキーボードに隠れない。
-どちらも高さと位置を既定の長さと曲線で動かす。
+BottomSheet は高さと位置を既定の長さと曲線で動かす。
 
 **Worker の表と口。**
 スマホ向けの表は、共有テーブル（`rows`、`SHARED_TABLES`）に足さず、専用の 3 表にする。
@@ -11059,10 +11062,23 @@ opencode の使用量（`session_live_stats`）は `FEED_TABLES` に入れない
 
 `GET /m/inbox` が読むのは `devices` と `mobile_feeds` だけで、行の数は PC の数程度である。
 `rows` と本文の索引（`files`）は読まない。
-Worker が最後に見てから 3 分（`PEER_STALE_MS`）を過ぎた PC は、スマホの画面で「不明」にする。
+Worker が最後に見てから 3 分（`PEER_STALE_MS`）を過ぎた PC は、スマホの生存の行で灰色の点と「オフライン」にする。
+その PC の素の live（入力待ちと実行中）は、受信箱に出さない。最後の素は PC が落ちる前のもので、いま動いているかは分からないからである（2026-12-08 の決定。それまでは状態を「不明」にして実行中の末尾に残していた）。
+戻りの日と今日の完了は、PC が落ちても変わらない事実なので、オフラインの PC の分も出す。
 更新が 7 日（`FEED_HIDE_AFTER_MS`）より古い素は、解除せずに去った PC のものとして、スマホは出さない（開けない封でも「開けない」と言わない）。
 最後に見たのが 7 日より前の PC も、生存の行に出さない。
-「不明」のまま出し続けないためである。
+「オフライン」のまま出し続けないためである。
+
+スマホのホームの「実行中」には、作業中（`busy`）の会話だけを出し、アイドル（`idle`）の会話は欄の末尾の「アイドル N 件」の 1 行に畳む（2026-12-08 の決定。それまではアイドルも作業中と同じ点で並べていた）。
+`InboxView.running` はオンラインの PC の待っていない live を、作業中、アイドルの順に持つ。会話のページの宛先探し（`chatTarget.ts`）と起動後のシートはアイドルの行も引くからである。画面が分けるときは `isWorking` を使う。
+行は 2 段で、1 行目に題名と経過、2 行目に小さくアカウントの色の点と「プロジェクト · PC」を置く（試作 2026-12-08-mobile-running の案 B）。
+何の会話かを題名で読ませるためで、それまでは「プロジェクト · 意図」を 1 行に詰め、行の幅ではプロジェクト名の先頭しか読めなかった。
+アカウントは名前のチップをやめて色の点だけにし、名前は点の `title` に持たせる。意図は行に出さず、起動後のシートでだけ使う。
+作業中の点はゆっくり脈打ち、「アイドル N 件」は押すと高さを伸ばして開く。閉じている間の行は `inert` にし、通知から開いた会話がその中にあれば開いておく。
+PC は素を組むときに次の 2 つを済ませる（`server/src/mobile/feed.ts` の `buildMobileFeed`）。
+- 本体が入力を受け付けていて裏だけが動いている会話（`aside`）は、`idle` として送る。デスクトップのホームの作業中（`working`）と同じ扱いである。
+- Done・Archived・Paused を付けてアイドルの会話（裏だけの会話を含む）は、live に入れない。デスクトップの `sessionPhaseOf` で paused・done になるものである。Paused は戻りの日が来ていれば returns に、Done は done に載る。作業中のものは、印が付いていても live に残す。
+意図（`intent`）は、作業中の行の、今のターンで書かれたものだけを送る（`live/digest.ts` の `inThisTurn` と同じ決め方）。前のターンの意図は、いまの作業を言っていないからである。
 `GET /m/inbox` の `devices[].name` には PC の ID が入る。
 Worker は PC の名前を持たず、名前は封じた名簿と素の中にしか無いからである。
 そのためスマホは、PC の名前を開けた素の `deviceName` から取り、行の PC 名にも生存の行にも使う（`packages/mobile/src/inbox.ts` の `openInbox`）。

@@ -34,5 +34,3 @@ export function useViewport(): Viewport {
   return v;
 }
 
-/** 候補のシート（.cm-sheet）の高さの上限。CSS の min(232px, 45dvh) と同じ。 */
-export const suggestSheetMax = (): number => Math.min(232, Math.round(window.innerHeight * 0.45));

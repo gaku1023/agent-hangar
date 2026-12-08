@@ -300,6 +300,16 @@ describe('MCP tools', () => {
       expect(r.resume_hint).toEqual(expect.stringContaining('この PC で再開'));
     }
   });
+  it('他の PC で動いている会話の phase は、同期で届いたロックの live で読み、ended にしない', () => {
+    deps = { ...deps, live: () => [] };
+    db.prepare("insert into devices (id, name, platform, last_seen_at, updated_at, origin_device) values ('other', 'win', 'win32', ?, 1, 'other')").run(Date.now());
+    db.prepare("insert into runs (id, session_id, device_id, kind, tmux_name, launch_params, pid, started_at, ended_at, end_reason, heartbeat_at, live_status, live_at, updated_at, origin_device) values ('rX', ?, 'other', 'start', 'hangar-rX', '{}', null, 1, null, null, ?, 'waiting', ?, 1, 'other')").run(alphaId, Date.now(), Date.now());
+    const row = (call('list_sessions') as unknown as Record<string, unknown>[]).find((s) => s.id === alphaId)!;
+    // live は加工前の値（この PC の登録）のまま返す。
+    expect(row).toMatchObject({ phase: 'waiting', live: null });
+    db.prepare("update runs set live_status = 'busy' where id = 'rX'").run();
+    expect((call('list_sessions') as unknown as Record<string, unknown>[]).find((s) => s.id === alphaId)).toMatchObject({ phase: 'running' });
+  });
   it('get_transcript はセッション別 URL では session_id を省け、既定でツールを落とす', () => {
     const plain = call('get_transcript', {}, { sessionId: alphaId });
     const kinds = (plain.events as { kind: string }[]).map((e) => e.kind);
