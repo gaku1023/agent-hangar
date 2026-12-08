@@ -15,7 +15,7 @@ import { answerAsk } from '../mobile/asks.ts';
 import { MobileBell } from '../mobile/bell.ts';
 import { onAppNotice } from '../live/appNotice.ts';
 import { onUnreadReady } from '../live/unread.ts';
-import { buildMobileFeed, sessionTitleOf } from '../mobile/feed.ts';
+import { buildMobileFeed, sessionNoticeOf } from '../mobile/feed.ts';
 import { MobileLaunchInbox, type PhoneLaunchStarted } from '../mobile/launchInbox.ts';
 import { FEED_SAFETY_MS, MobileFeedPublisher } from '../mobile/publisher.ts';
 import type { LiveHub } from '../agent/liveHub.ts';
@@ -253,7 +253,7 @@ export function bootMobile(p: {
     cur?.bell.stop();
     cur = null;
     if (!link) return null;
-    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, viewing: openSomewhere });
+    const pub = new MobileFeedPublisher({ build, client: link.client, phoneKeys: link.phoneKeys, deviceId, timers, now, canWrite: () => phones === true && p.sync.canCarryMobile(), hasPhones: () => phones === true, viewing: openSomewhere, manyPcs: () => peers === true });
     const inbox = new MobileLaunchInbox({
       db, client: link.client, phoneKeys: link.phoneKeys, deviceId,
       dropsDir: path.join(p.home.home, 'drops'),
@@ -432,11 +432,11 @@ export function bootMobile(p: {
       offs.push(onIntent(() => kick()));
       // notify_user の知らせのうち、出し先に phone を含むものをスマホへ送る（受信箱の素の書き込みとは別の通知）。
       // 聞くのはターンの終わりまで保留した後の知らせ（live/unreadHold.ts）で、返答を書き終えてから到着する。
-      offs.push(onUnreadReady((sessionId, text, _count, sent) => {
+      offs.push(onUnreadReady((sessionId, text, _count, sent, meta) => {
         if (!sent.includes('phone')) return;
-        const title = sessionTitleOf(db, sessionId);
-        if (title === null) return;
-        try { ensure()?.noticeUnread({ sessionId, title, text }); } catch (e) { console.error('[mobile] could not schedule the unread notice', e instanceof Error ? e.constructor.name : typeof e); }
+        const s = sessionNoticeOf(db, sessionId);
+        if (s === null) return;
+        try { ensure()?.noticeUnread({ sessionId, title: s.title, text, scene: meta.kind, project: s.project }); } catch (e) { console.error('[mobile] could not schedule the unread notice', e instanceof Error ? e.constructor.name : typeof e); }
       }));
       // セッションに紐づかない知らせ（設定の同期など）のうち、出し先に phone を含むものも送る。sessionId は空で、スマホでは汎用の知らせとして開く。
       offs.push(onAppNotice((n) => {

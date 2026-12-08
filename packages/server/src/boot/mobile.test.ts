@@ -167,10 +167,13 @@ describe('bootMobile', () => {
     noteUnreadReady('nope', '終わりました', 1, ['phone']);
     expect(noticeUnread).not.toHaveBeenCalled();
     noteUnreadReady('s1', '終わりました', 1, ['phone']);
-    expect(noticeUnread).toHaveBeenCalledWith({ sessionId: 's1', title: '会話の名前', text: '終わりました' });
+    expect(noticeUnread).toHaveBeenLastCalledWith({ sessionId: 's1', title: '会話の名前', text: '終わりました', scene: 'done', project: '' });
+    // 場面は知らせの kind をそのまま渡す。
+    noteUnreadReady('s1', 'どちらにしますか', 1, ['phone'], { kind: 'ask' });
+    expect(noticeUnread).toHaveBeenLastCalledWith({ sessionId: 's1', title: '会話の名前', text: 'どちらにしますか', scene: 'ask', project: '' });
     mobile.stop();
     noteUnreadReady('s1', '止めた後', 2, ['phone']);
-    expect(noticeUnread).toHaveBeenCalledTimes(1);
+    expect(noticeUnread).toHaveBeenCalledTimes(2);
   });
 
   it('登録の変化、意図、受信箱に関わる表の変化、アカウントの配りで nudge し、関わらない表では nudge しない', () => {

@@ -143,15 +143,34 @@ async function openNotice(sealed) {
   }
 }
 
-/** 通知の見出しと本文。受信箱の要対応の文と、用語集の「ほか N 件」に合わせる。 */
+/** 場面の語（設定の通知の場面と、用語集の入力待ち・許可待ち）。 */
+const SCENE_LABEL = { done: '完了', ask: '判断が必要', progress: '途中', input: '入力待ち', permission: '許可待ち' };
+/** 問いの文が無い待ちの本文。 */
+const WAIT_TEXT = { input: '入力待ちです', permission: '許可待ちです' };
+
+const textOf = (s) => (typeof s === 'string' ? s.trim() : '');
+
+/**
+ * 通知の見出しと本文。
+ * 見出しは「【場面】会話の名前」（iOS は 2 行目に from hangar を付けるので、場面を太字の頭に置く）。入力待ちが 2 件以上なら「ほか N 件」を付ける。
+ * 本文は 1 文（知らせの文、入力待ちの問いの文、無ければ定型の文）と、改行して「プロジェクト · PC の名前」。
+ * PC の名前は、つないだ PC が 2 台以上のとき（showPc）だけ出す。showPc の無い古い PC の入力待ちは、今までどおり出す。
+ */
 function noticeText(v) {
-  const title = v.title.trim() || 'hangar';
-  // 未読（notify_user）は、題を会話の名前、本文を知らせの文にする。数は本文に出さず、「ほか n 件」も付けない。
-  if (v.kind === 'unread' && typeof v.body === 'string' && v.body.trim()) return { title, body: v.body.trim(), sessionId: v.sessionId, deviceId: typeof v.deviceId === 'string' ? v.deviceId : '', pcName: v.pcName.trim() };
-  const pc = v.pcName.trim();
+  const name = textOf(v.title) || 'hangar';
+  const pc = textOf(v.pcName);
+  const said = textOf(v.body);
+  const unread = v.kind === 'unread' && said !== '';
+  // 場面の欄の無い古い PC の通知は、未読なら場面なし、そうでなければ入力待ちとして読む。
+  const scene = Object.prototype.hasOwnProperty.call(SCENE_LABEL, v.scene) ? v.scene : unread ? null : 'input';
+  const head = scene ? `【${SCENE_LABEL[scene]}】` : '';
+  const more = !unread && v.count >= 2 ? ` ほか ${v.count - 1} 件` : '';
+  const line = said || WAIT_TEXT[scene] || WAIT_TEXT.input;
+  const showPc = v.showPc === true || (v.showPc === undefined && !unread);
+  const place = [textOf(v.project), showPc ? pc : ''].filter((s) => s !== '').join(' · ');
   return {
-    title: v.count >= 2 ? `${title} ほか ${v.count - 1} 件` : title,
-    body: pc ? `${pc} で入力を待っています` : '入力を待っています',
+    title: `${head}${name}${more}`,
+    body: place ? `${line}\n${place}` : line,
     sessionId: v.sessionId,
     deviceId: typeof v.deviceId === 'string' ? v.deviceId : '',
     pcName: pc,

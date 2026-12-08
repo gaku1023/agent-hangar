@@ -92,8 +92,9 @@ describe('sw.js の push', () => {
     const h = boot();
     await push(h, await sealPhoneNotice(key, 2, notice()));
     expect(h.shown).toHaveLength(1);
-    expect(h.shown[0]!.title).toBe('会話 a');
-    expect(h.shown[0]!.options.body).toBe('pc-a で入力を待っています');
+    expect(h.shown[0]!.title).toBe('【入力待ち】会話 a');
+    // 場面の欄が無い古い PC の入力待ちは、今までどおり PC の名前を出す。
+    expect(h.shown[0]!.options.body).toBe('入力待ちです\npc-a');
     expect(h.shown[0]!.options.data).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
   });
 
@@ -102,15 +103,48 @@ describe('sw.js の push', () => {
     await savePhoneKey(1, await makeKey(raw));
     const h = boot();
     await push(h, await sealPhoneNotice(raw, 1, notice({ title: '題', pcName: 'pc-b' })));
-    expect(h.shown[0]).toMatchObject({ title: '題', options: { body: 'pc-b で入力を待っています' } });
+    expect(h.shown[0]).toMatchObject({ title: '【入力待ち】題', options: { body: '入力待ちです\npc-b' } });
   });
 
-  it('2 件以上なら見出しが「〈題〉ほか n 件」', async () => {
+  it('2 件以上なら見出しが「【入力待ち】〈題〉ほか n 件」', async () => {
     const key = await makeKey();
     await savePhoneKey(1, key);
     const h = boot();
     await push(h, await sealPhoneNotice(key, 1, notice({ count: 3 })));
-    expect(h.shown[0]!.title).toBe('会話 a ほか 2 件');
+    expect(h.shown[0]!.title).toBe('【入力待ち】会話 a ほか 2 件');
+  });
+
+  it.each([
+    ['done', '【完了】会話 a'],
+    ['ask', '【判断が必要】会話 a'],
+    ['progress', '【途中】会話 a'],
+  ] as const)('未読の場面（%s）を題の頭に【】で出し、本文の 2 行目にプロジェクトを出す', async (scene, title) => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: 'テストが通りました', scene, project: 'shopping', showPc: false })));
+    expect(h.shown[0]!.title).toBe(title);
+    expect(h.shown[0]!.options.body).toBe('テストが通りました\nshopping');
+  });
+
+  it('showPc が真なら、プロジェクトの後に PC の名前を出す', async () => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'unread', body: '済みました', scene: 'done', project: 'shopping', showPc: true })));
+    expect(h.shown[0]!.options.body).toBe('済みました\nshopping · pc-a');
+  });
+
+  it.each([
+    ['input', '【入力待ち】会話 a', '入力待ちです'],
+    ['permission', '【許可待ち】会話 a', '許可待ちです'],
+  ] as const)('問いの文が無い待ち（%s）は、場面の定型の文を本文にする', async (scene, title, body) => {
+    const key = await makeKey();
+    await savePhoneKey(1, key);
+    const h = boot();
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'waiting', scene, showPc: false })));
+    expect(h.shown[0]!.title).toBe(title);
+    expect(h.shown[0]!.options.body).toBe(body);
   });
 
   it('未読（kind unread）は、題を会話の名前、本文を body にし、「ほか n 件」を付けない。押したときの開き先は同じ', async () => {
@@ -123,12 +157,13 @@ describe('sw.js の push', () => {
     expect(h.shown[0]!.options.data).toEqual({ sessionId: 's-1', pcName: 'pc-a' });
   });
 
-  it('kind が waiting なら body があっても入力待ちとして読む', async () => {
+  it('kind が waiting で body があれば、問いの文を本文にする', async () => {
     const key = await makeKey();
     await savePhoneKey(1, key);
     const h = boot();
-    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'waiting', body: '無視される' })));
-    expect(h.shown[0]!.options.body).toBe('pc-a で入力を待っています');
+    await push(h, await sealPhoneNotice(key, 1, notice({ kind: 'waiting', scene: 'input', body: 'どちらの案で進めますか？', project: 'shopping', showPc: false })));
+    expect(h.shown[0]!.title).toBe('【入力待ち】会話 a');
+    expect(h.shown[0]!.options.body).toBe('どちらの案で進めますか？\nshopping');
   });
 
   it('世代の合う鍵を選ぶ（古い世代と新しい世代が両方ある）', async () => {
@@ -138,7 +173,7 @@ describe('sw.js の push', () => {
     await savePhoneKey(2, next);
     const h = boot();
     await push(h, await sealPhoneNotice(old, 1, notice({ title: '古い世代' })));
-    expect(h.shown[0]!.title).toBe('古い世代');
+    expect(h.shown[0]!.title).toBe('【入力待ち】古い世代');
   });
 
   it.each([
@@ -195,7 +230,7 @@ describe('sw.js の push', () => {
     const opened = await openPhoneNotice(key, sealed);
     const h = boot();
     await push(h, sealed);
-    expect(h.shown[0]!.title).toBe(`${opened.title} ほか 1 件`);
+    expect(h.shown[0]!.title).toBe(`【入力待ち】${opened.title} ほか 1 件`);
     expect(h.shown[0]!.options.data).toEqual({ sessionId: opened.sessionId, pcName: 'pc-c' });
   });
 });

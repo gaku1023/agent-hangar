@@ -8,7 +8,7 @@
  */
 
 import { fromBase64Url, toBase64Url } from './e2e/bytes.ts';
-import { PHONE_NOTICE_ID_MAX, PHONE_NOTICE_TEXT_MAX, type PhoneNotice } from './mobile.ts';
+import { PHONE_NOTICE_ID_MAX, PHONE_NOTICE_SCENES, PHONE_NOTICE_TEXT_MAX, type PhoneNotice, type PhoneNoticeScene } from './mobile.ts';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', { fatal: true });
@@ -107,6 +107,7 @@ async function noticeKey(key: CryptoKey | Uint8Array): Promise<CryptoKey> {
 }
 
 const clip = (s: string): string => [...s].slice(0, PHONE_NOTICE_TEXT_MAX).join('');
+const isScene = (v: unknown): v is PhoneNoticeScene => typeof v === 'string' && (PHONE_NOTICE_SCENES as readonly string[]).includes(v);
 
 /**
  * 封じた通知の頭の世代を読む（service worker が、どの世代の M で開くかを決めるのに使う）。形が違えば null。
@@ -133,10 +134,16 @@ export async function sealPhoneNotice(key: CryptoKey | Uint8Array, epoch: number
   if (n.kind !== undefined && n.kind !== 'waiting' && n.kind !== 'unread') throw new TypeError('通知の形が違います');
   if (n.body !== undefined && typeof n.body !== 'string') throw new TypeError('通知の形が違います');
   if (n.deviceId !== undefined && (typeof n.deviceId !== 'string' || n.deviceId.length > PHONE_NOTICE_ID_MAX)) throw new TypeError('通知の形が違います');
+  if (n.scene !== undefined && !isScene(n.scene)) throw new TypeError('通知の形が違います');
+  if (n.project !== undefined && typeof n.project !== 'string') throw new TypeError('通知の形が違います');
+  if (n.showPc !== undefined && typeof n.showPc !== 'boolean') throw new TypeError('通知の形が違います');
   const body: PhoneNotice = { title: clip(n.title), pcName: clip(n.pcName), sessionId: n.sessionId, count: n.count };
   if (n.deviceId !== undefined) body.deviceId = n.deviceId;
   if (n.kind !== undefined) body.kind = n.kind;
   if (n.body !== undefined) body.body = clip(n.body);
+  if (n.scene !== undefined) body.scene = n.scene;
+  if (n.project !== undefined) body.project = clip(n.project);
+  if (n.showPc !== undefined) body.showPc = n.showPc;
   return `${epoch}.${await seal(await noticeKey(key), aadPhoneNotice(epoch), body)}`;
 }
 
@@ -159,6 +166,9 @@ export async function openPhoneNotice(key: CryptoKey | Uint8Array, sealed: strin
   if (v.kind === 'waiting' || v.kind === 'unread') out.kind = v.kind;
   if (typeof v.body === 'string') out.body = v.body;
   if (typeof v.deviceId === 'string' && v.deviceId.length > 0 && v.deviceId.length <= PHONE_NOTICE_ID_MAX) out.deviceId = v.deviceId;
+  if (isScene(v.scene)) out.scene = v.scene;
+  if (typeof v.project === 'string') out.project = v.project;
+  if (typeof v.showPc === 'boolean') out.showPc = v.showPc;
   return out;
 }
 
