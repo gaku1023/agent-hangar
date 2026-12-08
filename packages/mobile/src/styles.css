@@ -541,6 +541,17 @@ button.set-it:active { background: var(--surface-2); }
 .m-rise { animation: m-rise var(--dur) var(--ease-out) backwards; }
 .chat { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg); box-shadow: -8px 0 24px rgba(30, 40, 90, 0.08); animation: m-page-in var(--dur) var(--ease-out); }
 .chat.leaving { animation: m-page-out calc(var(--dur-exit) + var(--dur-fast)) var(--ease-in) forwards; pointer-events: none; }
+
+/* 会話のページを指で払って戻る・進む（views/SwipeNav.tsx）。
+   包みはページと同じ大きさで、払う間だけ transform で動かす（ふだんは transform を持たず、中の fixed の基準を変えない）。
+   受信箱は会話の裏で 28% 左へずれ、戻るときに左から追ってくる（SWIPE.parallax と同じ値）。 */
+.swipe-page { position: fixed; inset: 0; z-index: 20; pointer-events: none; touch-action: pan-y; }
+.swipe-page > * { pointer-events: auto; }
+.swipe-page.drag > .chat:not(.leaving) { animation: none; }
+.under { transition: transform calc(var(--dur-exit) + var(--dur-fast)) var(--ease-in); }
+.under.pushed { transform: translateX(-28%); transition: transform var(--dur) var(--ease-out); }
+.swipe-peek { position: fixed; z-index: 15; right: 0; top: 46%; width: 5px; height: 64px; border-radius: 4px 0 0 4px; background: var(--accent); opacity: 0; transform: translateX(5px); pointer-events: none; transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur) var(--ease-out); }
+.swipe-peek.on { opacity: 0.85; transform: none; }
 .chat-head { flex: none; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; padding: calc(6px + env(safe-area-inset-top)) 6px 8px; box-shadow: 0 1px 0 var(--line); }
 .chat-back { width: 44px; height: 44px; border: 0; background: none; color: var(--accent); font-size: 28px; line-height: 1; cursor: pointer; }
 .chat-title { text-align: left; min-width: 0; }
