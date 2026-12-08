@@ -15,6 +15,7 @@ import { LaunchSheet } from './views/LaunchSheet.tsx';
 import { NewSessionScreen } from './views/NewSessionScreen.tsx';
 import { JoinScreen, type JoinNotice, type Resume } from './views/JoinScreen.tsx';
 import { SettingsScreen } from './views/SettingsScreen.tsx';
+import { SwipeNav } from './views/SwipeNav.tsx';
 
 type Screen =
   | { kind: 'loading' }
@@ -122,10 +123,25 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   // 設定の画面。n は開くたびに増やす番号で、開き直すたびに一覧から始める（key に使う）。
   const [settings, setSettings] = useState<{ open: boolean; n: number } | null>(null);
   // 会話のページ。n は開くたびに増やす番号（key に使う）。鍵は開いたときのものに固める。
-  const [chat, setChat] = useState<{ target: ChatTarget; key: PhoneKey; leaving: boolean; n: number } | null>(null);
+  // entry は開き方（drag は右端から左へ払って進んだとき。指に合わせて入る）。
+  const [chat, setChat] = useState<{ target: ChatTarget; key: PhoneKey; leaving: boolean; n: number; entry: 'tap' | 'drag' } | null>(null);
   const chatNo = useRef(0);
+  const chatRef = useRef(chat);
+  chatRef.current = chat;
+  // 戻った会話。右端から左へ払うと、同じ会話をまた開く（進む）。別の画面を開いたら消す。
+  const [ahead, setAhead] = useState<{ target: ChatTarget; key: PhoneKey } | null>(null);
+  // 増えるたびに、右端に進むの目印を出す。
+  const [peek, setPeek] = useState(0);
+  const underRef = useRef<HTMLDivElement>(null);
+  const leaveChat = useCallback(() => {
+    const c = chatRef.current;
+    if (!c) return;
+    setAhead({ target: c.target, key: c.key });
+    setPeek((n) => n + 1);
+  }, []);
   const toJoin = useCallback((notice: JoinNotice | null) => {
     setChat(null);
+    setAhead(null);
     run.current?.cancel();
     run.current = null;
     setLaunch(null);
@@ -136,7 +152,10 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   const onUnpaired = useCallback((reason?: UnpairedReason) => toJoin(reason === 'expired' ? 'expired' : null), [toJoin]);
   // 設定でこのスマホの接続を外した。古い Worker（口が無い）なら、PC の設定からも解除してもらう。
   const onLeft = useCallback((kind: 'left' | 'old') => toJoin(kind === 'old' ? 'left-old' : null), [toJoin]);
-  const onSettings = useCallback(() => setSettings((s) => ({ open: true, n: (s?.n ?? 0) + 1 })), []);
+  const onSettings = useCallback(() => {
+    setAhead(null);
+    setSettings((s) => ({ open: true, n: (s?.n ?? 0) + 1 }));
+  }, []);
   const onCloseSettings = useCallback(() => setSettings((s) => (s ? { ...s, open: false } : s)), []);
   // 「QR を読んで接続し直す」。今の接続は消さずに参加の画面へ進み、「受信箱に戻る」で戻れる（新しい QR で接続できたら置き換わる）。
   const onRescan = useCallback(() => {
@@ -144,6 +163,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
     setScreen({ kind: 'join', pairText: null, guide: false, rescan: true });
   }, []);
   const onNewSession = useCallback((view: InboxView) => {
+    setAhead(null);
     opened.current += 1;
     setSheet({ view, leaving: false, n: opened.current });
   }, []);
@@ -161,9 +181,11 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
   const openChat = useCallback((target: ChatTarget) => {
     if (screen.kind !== 'inbox') return;
     chatNo.current += 1;
-    setChat({ target, key: screen.current, leaving: false, n: chatNo.current });
+    setAhead(null);
+    setChat({ target, key: screen.current, leaving: false, n: chatNo.current, entry: 'tap' });
   }, [screen]);
   const onCloseChat = useCallback(() => {
+    leaveChat();
     const n = chatNo.current;
     const ms = exitMs();
     if (ms <= 0) {
@@ -172,7 +194,23 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
     }
     setChat((c) => (c ? { ...c, leaving: true } : c));
     setTimeout(() => setChat((c) => (c?.leaving && c.n === n ? null : c)), ms);
+  }, [leaveChat]);
+  // 指で払って戻りきった。ページはもう画面の外にあるので、退場の動きを付けずに外す。
+  const onSwipeBack = useCallback(() => {
+    leaveChat();
+    setChat(null);
+  }, [leaveChat]);
+  // 右端から左へ払い始めた。戻った会話を、指に合わせて開く。
+  const onForwardStart = useCallback(() => {
+    if (!ahead) return;
+    chatNo.current += 1;
+    setChat({ target: ahead.target, key: ahead.key, leaving: false, n: chatNo.current, entry: 'drag' });
+  }, [ahead]);
+  const onForwardCancel = useCallback(() => {
+    setChat(null);
+    setPeek((n) => n + 1);
   }, []);
+  const onForwardDone = useCallback(() => setAhead(null), []);
   // 通知から開いた会話。受信箱の素から宛先を決めて会話のページを開く。決められなければ受信箱のその行に印だけ付ける。
   const handled = useRef(0);
   useEffect(() => {
@@ -255,7 +293,7 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
     );
   return (
     <>
-      <div className="under" inert={(!!sheet && !sheet.leaving) || !!launch?.open || !!settings?.open || (!!chat && !chat.leaving)}>
+      <div ref={underRef} className={`under${chat && !chat.leaving ? ' pushed' : ''}`} inert={(!!sheet && !sheet.leaving) || !!launch?.open || !!settings?.open || (!!chat && !chat.leaving)}>
         <InboxScreen
           pairing={screen.pairing}
           keys={screen.keys}
@@ -281,19 +319,32 @@ export function App({ pairText, launchEveryMs, launchGiveUpMs, keyboxWait, openS
           onLeft={onLeft}
         />
       )}
-      {chat && (
-        <ChatScreen
-          key={chat.n}
-          target={chat.target}
-          pairing={screen.pairing}
-          phoneKey={chat.key}
-          skewMs={inboxView?.skewMs}
-          leaving={chat.leaving}
-          onClose={onCloseChat}
-          onUnpaired={onChatUnpaired}
-          onGone={onChatGone}
-        />
-      )}
+      <SwipeNav
+        page={
+          chat && (
+            <ChatScreen
+              key={chat.n}
+              target={chat.target}
+              pairing={screen.pairing}
+              phoneKey={chat.key}
+              skewMs={inboxView?.skewMs}
+              leaving={chat.leaving}
+              onClose={onCloseChat}
+              onUnpaired={onChatUnpaired}
+              onGone={onChatGone}
+            />
+          )
+        }
+        entry={chat?.entry ?? 'tap'}
+        under={underRef}
+        forward={!!ahead && !sheet && !settings?.open && !launch?.open}
+        peek={peek}
+        onBack={onSwipeBack}
+        onForwardStart={onForwardStart}
+        onForwardDone={onForwardDone}
+        onForwardCancel={onForwardCancel}
+      />
+
       {sheet && (
         <NewSessionScreen key={sheet.n} view={sheet.view} pairing={screen.pairing} phoneKey={screen.current} leaving={sheet.leaving} onClose={onCloseSheet} onLaunch={onLaunch} />
       )}
