@@ -53,6 +53,7 @@ const ALLOWED: Record<string, { lines: number; why: string }> = {
   'peer/chat/inputBox.opencode.fixtures.ts': { lines: 1, why: 'opencode 2.2.0 の実機の画面から切り出した入力欄のサンプル（試験だけが読む）。モデルの返答が日本語で写っている。文言ではない' },
   'peer/chat/questionDialogs.fixtures.ts': { lines: 12, why: '実機の画面から切り出したものと、それに合わせて作ったものの、質問のサンプル（試験だけが読む）。文言ではない' },
   'peer/chat/mcpDialogs.fixtures.ts': { lines: 2, why: 'Claude Code 2.1.332 の実機で採取した、hangar の MCP のツールの許可の確認（試験だけが読む）。ツールの説明と引数が日本語で写っている。文言ではない' },
+  'peer/chat/questionDialogs.2339.fixtures.ts': { lines: 5, why: 'Claude Code 2.1.339 の実機で採取した、問いが複数ある質問のタブの各段（試験だけが読む）。文言ではない' },
   'peer/chat/questionDialogs.real.fixtures.ts': { lines: 6, why: 'Claude Code 2.1.326 と 2.1.332 の実機で採取した、問いが複数ある質問（試験だけが読む）。文言ではない' },
   'platform/proc.ts': { lines: 1, why: LOG },
   'projects/scratch.ts': { lines: 1, why: FIRST_NAME },

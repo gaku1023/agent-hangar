@@ -143,6 +143,11 @@ export type DialogOption = {
    * */
   full: string;
   /**
+   * 1 行目の下の続きの行をつないだ文（無ければ空）。
+   * 質問では選択肢の説明（description）の行である（hostView.ts が説明として見せる）。
+   */
+  rest: string;
+  /**
    * 複数選択の箱の印。
    * 箱の無い行は null。
    */
@@ -471,15 +476,18 @@ export function parseDialog(screen: string): Dialog | null {
   if (!submitTab && !lines.slice(last.i + 1, last.i + 9).some((l) => FOOTER_RE.test(l))) return null;
 
   const first = group[0]!;
+  // 2.1.339 の問いが複数ある質問のタブの行（Ask  …  Submit）。答えた問いへ戻ったタブでは、選んだ行の後ろに「 ✔」が付くので外す。
+  const askTabs = askTabLineAt(lines.slice(Math.max(0, first.i - ABOVE_LINES), first.i));
   const options: DialogOption[] = group.map((g, k) => {
     const end = k + 1 < group.length ? group[k + 1]!.i : lines.length;
-    let full = g.text;
+    const text = askTabs !== undefined ? g.text.replace(PICKED_MARK_RE, '') : g.text;
+    const rest: string[] = [];
     for (let j = g.i + 1; j < end; j++) {
       const l = lines[j]!;
       if (!/^ {3,}\S/.test(l) || RULE_RE.test(l) || FOOTER_RE.test(l)) break;
-      full += ' ' + l.trim();
+      rest.push(l.trim());
     }
-    return { n: g.n, first: g.text, full, checked: g.checked };
+    return { n: g.n, first: text, full: [text, ...rest].join(' '), rest: rest.join(' '), checked: g.checked };
   });
 
   let q = first.i - 1;
@@ -529,9 +537,9 @@ export function parseDialog(screen: string): Dialog | null {
   const headerLines = aboveLines.slice(Math.max(0, top - HEADER_WINDOW), top).filter((l) => l.trim() !== '');
   const body = rules.length >= 2 ? aboveLines.slice(Math.max(0, top - HEADER_WINDOW)) : aboveLines;
 
-  // 質問の頭の「← ☐ 質問 ✔ Submit →」の行。
-  // Submit の印を除いた箱の数が 2 以上なら、質問が複数ある。
-  const chipLine = aboveLines.find((l) => (l.match(CHIP_RE)?.length ?? 0) > 0 && !OPTION_RE.test(l));
+  // 質問の頭の「← ☐ 質問 ✔ Submit →」の行（2.1.339 は「Ask  質問 ✔   質問   Submit」の行）。
+  // Submit を除いたタブの数が 2 以上なら、質問が複数ある。
+  const chipLine = askTabs ?? aboveLines.find((l) => (l.match(CHIP_RE)?.length ?? 0) > 0 && !OPTION_RE.test(l));
   const step = chipLine ? stepOf(chipLine, options) : null;
 
   return {
@@ -554,10 +562,13 @@ export function parseDialog(screen: string): Dialog | null {
 }
 
 /**
- * 行 at の上（ABOVE_LINES 行まで）に、頭の行（← … ✔ Submit →）と、その下の「Review your answers」の見出しがあるか。
+ * 行 at の上（ABOVE_LINES 行まで）に、2.1.339 の頭の行（Ask … Submit）があるか、
+ * 頭の行（← … ✔ Submit →）と、その下の「Review your answers」の見出しがあるか。
  * 見出しは左端から始まる 1 行だけを見る（会話の本文の引用は頭に空白か記号が付く）。
  */
 function reviewBelowTabs(lines: string[], at: number): boolean {
+  // 2.1.339 の頭の行（Ask … Submit）は「Review your answers」の見出しを出さない。頭の行（すぐ上が確認の頭の実線のもの）があれば確認のタブとみなす。
+  if (askTabLineAt(lines.slice(Math.max(0, at - ABOVE_LINES), at)) !== undefined) return true;
   let review = false;
   for (let k = at - 1; k >= Math.max(0, at - ABOVE_LINES); k--) {
     const l = lines[k]!;
@@ -572,8 +583,36 @@ const TAB_RE = /([☐☒☑✔✓])\s*([^☐☒☑✔✓←→]*)/g;
 /** 最後の確認のタブの、送る行。 */
 const SUBMIT_ROW_RE = /^submit answers\b/i;
 
-/** 頭の行の、問いのタブ（見出しが Submit の箱を除く）。 */
+/**
+ * 2.1.339 の問いが複数ある質問の頭の行（`  Ask  色 ✔   数   Submit`）。
+ * 箱の印は無く、今のタブは反転（文字の取り込みには出ない）、答えた問いは見出しの後ろに ✔ が付く。
+ * 見出しの間は 2 つ以上の空白で区切られる。
+ */
+const ASK_TABS_RE = /^\s*Ask {2,}(\S.*?) {2,}Submit\s*$/;
+/** 答えた問いへ戻ったタブで、選んだ行の後ろに付く印。 */
+const PICKED_MARK_RE = /\s+✔$/;
+
+/**
+ * 確認の上の行（lines）から、2.1.339 の頭の行を探す。
+ * 会話の本文の偽物と見分けるため、すぐ上（空行を除く）が左端からの実線（確認の頭）であるものだけにする。
+ */
+function askTabLineAt(lines: string[]): string | undefined {
+  for (let k = lines.length - 1; k >= 0; k--) {
+    if (!ASK_TABS_RE.test(lines[k]!)) continue;
+    let up = k - 1;
+    while (up >= 0 && lines[up]!.trim() === '') up--;
+    if (up >= 0 && SOLID_RE.test(lines[up]!)) return lines[k]!;
+  }
+  return undefined;
+}
+
+/**
+ * 頭の行の、問いのタブ（見出しが Submit の箱を除く）。
+ * 2.1.339 の形は、✔ の付いたタブを答えた（✔）、付かないタブをまだ答えていない（☐）として、以前の形と同じ印にそろえる。
+ */
 function questionTabs(chipLine: string): { mark: string; label: string }[] {
+  const ask = ASK_TABS_RE.exec(chipLine);
+  if (ask) return ask[1]!.split(/ {2,}/).map((t) => (PICKED_MARK_RE.test(t) ? { mark: '✔', label: t.replace(PICKED_MARK_RE, '') } : { mark: '☐', label: t.trim() }));
   return [...chipLine.matchAll(TAB_RE)].map((m) => ({ mark: m[1]!, label: m[2]!.trim() })).filter((t) => !/^submit$/i.test(t.label));
 }
 
