@@ -157,7 +157,10 @@ mod tests {
     #[test]
     fn the_os_idle_time_rides_on_every_read_when_known() {
         let mut c = Cursor::default();
-        assert_eq!(c.path_with_idle(Some(1500)), "/api/notify/feed?wait=0&idle=1500");
+        assert_eq!(
+            c.path_with_idle(Some(1500)),
+            "/api/notify/feed?wait=0&idle=1500"
+        );
         assert_eq!(c.path_with_idle(None), "/api/notify/feed?wait=0");
         c.take(&feed(BOOT, 3, "")).unwrap();
         assert_eq!(
