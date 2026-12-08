@@ -361,15 +361,17 @@ details.p-more summary { font-size: 12.5px; color: var(--accent); cursor: pointe
 a.ns-start { display: flex; align-items: center; justify-content: center; }
 .ls-err { display: flex; flex-direction: column; gap: 8px; }
 
-/* 初期プロンプトの欄（composer-proto の / 案 1、@ 案 1、画像 案 2）。欄の上に添付、下にツールバー。 */
+/* 初期プロンプトの欄（composer-proto の / 案 1、@ 案 1、画像 案 2。配置は 2026-12-08 の試作 B）。上端にツールバー、その下に候補、添付、欄。
+   押すものを箱の上端に寄せる。iOS の入力補助バーがキーボードの上に浮いて重なり、高さを測れないため。 */
 .vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; opacity: 0; }
 .cm-box { position: relative; background: var(--surface); border-radius: 16px; box-shadow: var(--surface-shadow), inset 0 0 0 1px var(--card-line); transition: box-shadow var(--dur-fast) var(--ease-out); }
 .cm-box.on { box-shadow: var(--surface-shadow), inset 0 0 0 2px var(--accent); }
 .cm-row .fold-pad { padding-bottom: 0; }
-.cm-ta { display: block; width: 100%; height: calc(5 * 22px + 16px); min-height: calc(3 * 22px + 16px); transition: height var(--dur) var(--ease-out); border: 0; outline: 0; background: none; resize: none; padding: 12px 14px 4px; font-size: 16px; line-height: 22px; border-radius: 16px 16px 0 0; color: var(--ink); }
+.cm-ta { display: block; width: 100%; height: calc(5 * 22px + 16px); min-height: calc(3 * 22px + 16px); border: 0; outline: 0; background: none; resize: none; padding: 8px 14px 8px; font-size: 16px; line-height: 22px; border-radius: 0 0 16px 16px; color: var(--ink); }
 .cm-ta::placeholder { color: #9a9bb0; }
 .cm-anote { margin: 0; padding: 0 14px 8px; font-size: 11.5px; color: var(--ink-3); }
-.cm-tools { display: flex; align-items: center; gap: 6px; margin: 0 2px 2px; padding: 6px 6px 6px; border-top: 1px solid var(--line); }
+.cm-tools .cm-anote { margin-left: auto; padding: 0 8px 0 0; }
+.cm-tools { display: flex; align-items: center; gap: 6px; margin: 2px 2px 0; padding: 6px 6px 6px; border-bottom: 1px solid var(--line); }
 .cm-spacer { height: min(232px, 45dvh); }
 .cm-tl { display: inline-flex; align-items: center; justify-content: center; height: 36px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .cm-tl:active { transform: scale(0.95); background: var(--accent-soft); }
@@ -398,9 +400,16 @@ a.ns-start { display: flex; align-items: center; justify-content: center; }
 .cm-x::before { content: ''; position: absolute; inset: -8px; }
 .cm-astrip { margin: 8px 14px 4px; }
 
-/* 候補のシート（キーボードのすぐ上）。下から上がって出て、閉じると下がって消える。 */
-.cm-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; max-width: 560px; margin: 0 auto; max-height: min(232px, 45dvh); display: flex; flex-direction: column; background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(30, 40, 90, 0.18); animation: m-bsheet-in var(--dur) var(--ease-out); transition: bottom var(--dur) var(--ease-out); }
-.cm-sheet.leaving { animation: m-bsheet-out calc(var(--dur-exit) + var(--dur-fast)) var(--ease-in) forwards; pointer-events: none; }
+/* 候補（箱の中、ツールバーのすぐ下）。上から伸びて出て、閉じると縮んで消える。一覧は 4 行ぶん（見出し 1 つと、詰めた 42px の行 4 つ）で止めて、中で送る。
+   ツールバー、候補、2 行の欄の合計を、iPhone でキーボードと補助バーの上に見える高さ（約 370px）に収めるため、行と見出しを詰める。 */
+.cm-inl { display: grid; grid-template-rows: 1fr; margin: 0 2px; background: var(--surface); border-bottom: 1px solid var(--line); animation: m-grow var(--dur) var(--ease-out); }
+.cm-inl.leaving { animation: m-collapse calc(var(--dur-exit) + var(--dur-fast)) var(--ease-in) forwards; pointer-events: none; }
+.cm-inl-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.cm-inl .cm-cbody { flex: none; max-height: calc(24px + 4 * 42px); padding-bottom: 2px; }
+.cm-inl .cm-chd { padding: 4px 8px 4px 14px; }
+.cm-inl .cm-cx { width: 26px; height: 26px; }
+.cm-inl .cm-cg { padding-top: 4px; }
+.cm-inl .cm-crow, .cm-inl .cm-frow { min-height: 42px; padding-top: 4px; padding-bottom: 4px; }
 .cm-chd { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px 8px; font-size: 12px; font-weight: 700; color: var(--ink-2); border-bottom: 1px solid var(--line); }
 .cm-chd > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cm-cx { flex: none; margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 50%; padding: 0; background: var(--surface-2); color: var(--ink-3); font-size: 13px; cursor: pointer; }
